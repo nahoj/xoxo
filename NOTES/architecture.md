@@ -6,3 +6,5 @@ coconut non maintenu : en intégrer ou librairiser une partie plutôt que de le 
 prompt: user expected to use starship or similar, so nothing sophisticated
 
 complétion plus rapide : comment ?
+
+IDE support is not high prio, but if an architecture choice (eg tree-sitter) makes it easy, that counts. to be confirmed.
