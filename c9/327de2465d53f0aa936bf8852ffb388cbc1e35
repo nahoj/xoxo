@@ -1,0 +1,16 @@
+NOTES/2026-11-15_first_session.txt
+  h_96cd7f7b70c4c3 1-109
+NOTES/architecture.md
+  h_96cd7f7b70c4c3 9-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c9327de2465d53f0aa936bf8852ffb388cbc1e35",
+  "prompts": {},
+  "humans": {
+    "h_96cd7f7b70c4c3": {
+      "author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
