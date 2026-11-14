@@ -1,0 +1,20 @@
+.gitignore
+  h_96cd7f7b70c4c3 1-2
+NOTES/architecture.md
+  h_96cd7f7b70c4c3 1-8
+NOTES/language.md
+  h_96cd7f7b70c4c3 1-69
+NOTES/references/xonsh-operator-precedence.md
+  h_96cd7f7b70c4c3 1-85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "eca6afacf660853a963842a471f1fbac8a5d4339",
+  "prompts": {},
+  "humans": {
+    "h_96cd7f7b70c4c3": {
+      "author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
