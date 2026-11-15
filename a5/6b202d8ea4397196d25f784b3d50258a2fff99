@@ -1,0 +1,19 @@
+dummy.txt
+  s_08ba8cc75b8a62::t_4b83dbc14cf39a 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a56b202d8ea4397196d25f784b3d50258a2fff99",
+  "prompts": {},
+  "sessions": {
+    "s_08ba8cc75b8a62": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "544f5986-4007-41a8-a8cf-93dbd5a0d1a9",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
