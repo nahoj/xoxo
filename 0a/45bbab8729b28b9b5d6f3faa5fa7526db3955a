@@ -1,0 +1,14 @@
+SPEC.md
+  h_96cd7f7b70c4c3 139-150,514-520
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0a45bbab8729b28b9b5d6f3faa5fa7526db3955a",
+  "prompts": {},
+  "humans": {
+    "h_96cd7f7b70c4c3": {
+      "author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
