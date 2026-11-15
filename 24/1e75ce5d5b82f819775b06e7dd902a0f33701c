@@ -1,0 +1,20 @@
+SPEC.md
+  s_d51366dac51b3b::t_8cdbb2f4a78851 30-33
+  s_d51366dac51b3b::t_168c087ebf34b8 1-29,34-424
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "241e75ce5d5b82f819775b06e7dd902a0f33701c",
+  "prompts": {},
+  "sessions": {
+    "s_d51366dac51b3b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a781ccf3-1419-44b8-8f6c-15e6ef0e6775",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
