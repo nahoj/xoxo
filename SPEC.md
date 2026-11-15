@@ -136,19 +136,18 @@ A `list` is accepted wherever Python accepts an expression: `x = a && b`,
 
 ### 3.2 Operators
 
-| Form | Left, right | Meaning |
-|---|---|---|
-| `a \| b` | U, U | one job; stdout of `a` goes to stdin of `b` |
-| `a \|& b` | U, U | same, with stderr too |
-| `x \|> f` | any, P | apply `f` to the value of `x` (§6.2). If `x` is a pipeline, its value here is its captured stdout. |
-| `p ?> f` | U, P | apply `f` to the `Result` of pipeline `p`, run with stdout and stderr captured (`OPEN-D`) |
-| `x \|$ p` | any, U | run pipeline `p` with the value of `x` on its stdin (§8.3). `\|> $ ` is the same operator. |
-| `f <\| x` | P, P | apply `f` to `x` |
-| `p <\| x` | U, P | run pipeline `p` with the value of `x` on its stdin |
-| `a && b` | any, U | Python's `and`: evaluate `a`; if it is true evaluate `b` |
-| `a \|\| b` | any, U | Python's `or` |
-| `! p` | U | `not` applied to the `Result` of pipeline `p` |
-| `NAME=v cmd` | | `cmd` with `NAME` added to its environment |
+- **Form** | **Left, right** | **Meaning**
+- `a | b`      | U, U   | one job; stdout of `a` goes to stdin of `b`
+- `a |& b`     | U, U   | same, with stderr too
+- `x |> f`     | any, P | apply `f` to the value of `x` (§6.2). If `x` is a pipeline, its value here is its captured stdout.
+- `p ?> f`     | U, P   | apply `f` to the `Result` of pipeline `p`, run with stdout and stderr captured (`OPEN-D`)
+- `x |$ p`     | any, U | run pipeline `p` with the value of `x` on its stdin (§8.3). `\|> $ ` is the same operator.
+- `f <| x`     | P, P   | apply `f` to `x`
+- `p <| x`     | U, P   | run pipeline `p` with the value of `x` on its stdin
+- `a && b`     | any, U | Python's `and`: evaluate `a`; if it is true evaluate `b`
+- `a || b`     | any, U | Python's `or`
+- `! p`        | U      | `not` applied to the `Result` of pipeline `p`
+- `NAME=v cmd` |        | `cmd` with `NAME` added to its environment
 
 `and` and `or` exist in P only and take P on their right. `&&` and `||`
 exist in both modes and take U on their right; a P operand on their right is
@@ -512,15 +511,13 @@ chains ending in P: `ls |> .splitlines() |> len` prints `30`.
 Because of rule 1, the completer knows its position from the text before the
 cursor, without guessing and without running anything:
 
-| Position | Candidates |
-|---|---|
-| U, command position (statement start, after `$ `, `\|`, `\|&`, `\|$ `, `&&`, `\|\|`) | commands, aliases |
-| U, argument position | external completers (carapace, fish, bash), paths |
-| after `$` | environment variables |
-| P (after `@ `, `@(`, `\|>`, `?>`, `<\|`, in a block) | Python names and attributes |
-| after `\|> .` when the left side is U | `str` attributes |
-| after `?> .` | `Result` attributes |
-
+- **Position**                                                                    | **Candidates**
+- U, command position (statement start, after `$ `, `|`, `|&`, `|$ `, `&&`, `||`) | commands, aliases
+- U, argument position                                                            | external completers (carapace, fish, bash), paths
+- after `$`                                                                       | environment variables
+- P (after `@ `, `@(`, `|>`, `?>`, `<|`, in a block)                              | Python names and attributes
+- after `|> .` when the left side is U                                            | `str` attributes
+- after `?> .`                                                                    | `Result` attribute
 
 ## 12. Runtime interface
 
