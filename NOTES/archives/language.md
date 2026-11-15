@@ -1,9 +1,9 @@
 A shell language mixing common Unix syntax with Python in a way strongly inspired by xonsh and simple coconut.
 
 References:
-- `../../xonsh/docs/tutorial.rst` (~57k chars, ~1800 lines)
-- `../../xonsh/docs/subprocess.rst` (~8k chars, ~300 lines)
-- `../../coconut/DOCS.md` (~228k chars, ~5k lines)
+- `../../../xonsh/docs/tutorial.rst` (~57k chars, ~1800 lines)
+- `../../../xonsh/docs/subprocess.rst` (~8k chars, ~300 lines)
+- `../../../coconut/DOCS.md` (~228k chars, ~5k lines)
 
 Key inherited aim from Xonsh: to bring the power and cleanliness of Python to the shell without making it less productive than regular shell.
 
@@ -38,7 +38,7 @@ Idées clés:
 ### Reference: Precedence
 
 https://docs.python.org/3/reference/expressions.html#operator-precedence
-[DOCS.md#Precedence](../../coconut/DOCS.md#Precedence)
+[DOCS.md#Precedence](../../../coconut/DOCS.md#Precedence)
 https://zsh.sourceforge.io/Doc/Release/Shell-Grammar.html#Shell-Grammar
 
 Bash/Zsh: `echo foo   | |&   && ||   ; & &| &! \n`
