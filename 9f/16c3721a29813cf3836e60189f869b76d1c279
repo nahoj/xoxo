@@ -1,0 +1,14 @@
+NOTES/archives/language.md
+  h_96cd7f7b70c4c3 4-6,41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9f16c3721a29813cf3836e60189f869b76d1c279",
+  "prompts": {},
+  "humans": {
+    "h_96cd7f7b70c4c3": {
+      "author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
