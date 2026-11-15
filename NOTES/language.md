@@ -61,8 +61,31 @@ Quand on commence à taper au prompt, on est en syntaxe Unix. Si on tape `@ `, d
 Dans du Python, une nouvelle ligne est par défaut du Python. Si elle commence par `$ `, donc, elle devient Unix.
 
 
-## Misc
+### U/P vs capture ou non vs synchrone ou non
 
-- `it` à la Kotlin? seulement si clean
+Yes/no parameters:
+* synchrone
+* "captured" input
+* captured stdout
+* captured stderr
+* env dédié ou partagé avec la commande parente
 
-- Brace expansion: use bracex lib or just part of the core grammar?
+#### Pour U dans U/P
+
+As its core, running a U command creates a process object that
+- is async
+- doesn't capture
+- doesn't share context
+
+However, language-side, a process object is awaited as soon as it is run and evals to a Result, unless the command ends with `&`. (Insert a sane generalization for pipelines.)
+
+If the command ends with >, 2> or &> (and no file descr after), then stdout and/or err is captured. The 2 can combine with `... 2> &` for instance.
+
+$() is a "predef" that
+- awaits
+- captures stdout, not stderr
+- evals as the stdout
+
+${} same except shared context (post-MVP)
+
+On pourra éventuellement décider d'ajouter d'autres sucres à l'avenir tq les !() $[] ![] xonsh.
