@@ -122,14 +122,14 @@ def test_a_trailing_backslash_continues_the_input(
     assert ran == ["echo a \\\nb"]
 
 
-def test_an_unclosed_quote_continues_the_input(
+def test_an_open_substitution_continues_the_input(
     repl: tuple[Repl, Any], ran: list[str], capfd: pytest.CaptureFixture[str]
 ) -> None:
     shell, pipe = repl
-    pipe.send_text(f"echo 'a{ENTER}b'{ENTER}{CTRL_D}")
+    pipe.send_text(f"echo $(a{ENTER}b){ENTER}{CTRL_D}")
     shell.run()
-    assert ran == ["echo 'a\nb'"]
-    assert "single quotes: not implemented yet" in capfd.readouterr().err
+    assert ran == ["echo $(a\nb)"]
+    assert "`$(…)`: not implemented yet" in capfd.readouterr().err
 
 
 def test_a_block_waits_for_the_empty_line(

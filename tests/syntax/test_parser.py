@@ -2,7 +2,7 @@ import pytest
 
 from xoxo.syntax import Mode, SourceFile, Span, XoxoSyntaxError, parse
 from xoxo.syntax import parser as parser_module
-from xoxo.syntax.nodes import Lit, Word
+from xoxo.syntax.nodes import Group, Lit, Word
 from xoxo.syntax.sexpr import sexpr
 from xoxo.syntax.tokens import Mode as TokMode
 from xoxo.syntax.tokens import ScanResult, Tok, Token
@@ -67,8 +67,19 @@ def test_structure_of_a_statement() -> None:
 
 # (text, message, span of the error)
 ERRORS = [
-    ("ls 'x'", "single quotes: not implemented yet", (3, 6)),
-    ("ls\nls $HOME", "`$` forms: not implemented yet", (6, 11)),
+    ("ls $(x)", "`$(…)`: not implemented yet", (3, 5)),
+    ('ls "a @(x)"', "`@(…)`: not implemented yet", (6, 8)),
+    ("ls a@(x)", "`@(…)`: not implemented yet", (4, 6)),
+    ("ls 'x", "unclosed quote", (3, 4)),
+    ("ls 'a\nb", "unclosed quote", (3, 4)),
+    ("ls '''x'", "unclosed quote", (3, 6)),
+    ('echo "x $A', "unclosed quote", (5, 6)),
+    ('echo """x', "unclosed quote", (5, 8)),
+    ("echo a'b\n$?\n\"c", "unclosed quote", (6, 7)),
+    ("ls a*", "glob patterns: not implemented yet", (3, 5)),
+    ("ls 'a'b*", "glob patterns: not implemented yet", (6, 8)),
+    ("A=*.py ls", "glob patterns: not implemented yet", (2, 6)),
+    ("A=~/x ls", "tilde expansion: not implemented yet", (2, 5)),
     ("ls *.py", "glob patterns: not implemented yet", (3, 7)),
     ("ls a?", "glob patterns: not implemented yet", (3, 5)),
     ("ls [ab]", "glob patterns: not implemented yet", (3, 7)),
@@ -135,9 +146,92 @@ def test_unhandled_token_kind_is_not_implemented(
 
 
 def test_sexpr_falls_back_to_a_generic_rendering() -> None:
-    lit = Lit(Span(0, 2), "ls", True, False)
-    assert sexpr(lit) == '(Lit text="ls" quoted=True in_dq=False)'
-    assert (
-        sexpr(Word(Span(0, 2), (lit,)))
-        == '(Word parts=((Lit text="ls" quoted=True in_dq=False)))'
-    )
+    group = Group(Span(0, 2), (), ())
+    assert sexpr(group) == "(Group body=() redirects=())"
+    assert sexpr(Word(Span(0, 2), (Lit(Span(0, 2), "ls", False, False),))) == "ls"
+
+
+def cmd(*items: str) -> str:
+    return f"(module (ulist (pipe (cmd {' '.join(items)}))))"
+
+
+# Words (T3.5). Bare text is shown as is, quoted text as 'x', text inside "…" as "x",
+# and `dq` marks a substitution inside "…".
+WORDS = [
+    ("echo 'a b' \"c $X d\" e\\ f", cmd("echo", "(word 'a b')", '(word "c " dq$X " d")', "(word e ' ' f)")),
+    ("rg '\\bfoo\\b' src", cmd("rg", "(word '\\\\bfoo\\\\b')", "src")),
+    ('echo "x\\"y" "a\\qb"', cmd("echo", '(word "x\\"y")', '(word "a\\\\qb")')),
+    ("echo ${X:-d} $?", cmd("echo", "(word ${X:-d})", "(word $?)")),
+    ("echo ${X:-} ${Y}", cmd("echo", "(word ${X:-})", "(word $Y)")),
+    ("echo a\"b\"'c'", cmd("echo", "(word a \"b\" 'c')")),
+    ("echo $X$Y x=$X", cmd("echo", "(word $X $Y)", "(word x= $X)")),
+    ('echo "${HOME}/x $?"', cmd("echo", '(word dq$HOME "/x " dq$?)')),
+    ('echo "a" "b"', cmd("echo", '(word "a")', '(word "b")')),
+    ('echo "a""b"', cmd("echo", '(word "ab")')),  # alike neighbours merge
+    ("echo 'a''b'", cmd("echo", "(word 'ab')")),
+    ("echo a'b'c", cmd("echo", "(word a 'b' c)")),
+    ('echo ""', cmd("echo", '(word "")')),  # an empty string is a word
+    ("echo ''", cmd("echo", "(word '')")),
+    ("echo ''''''", cmd("echo", "(word '')")),
+    ("echo a''b", cmd("echo", "(word a '' b)")),
+    ("echo '''a\nb'''", cmd("echo", "(word 'a\\nb')")),
+    ('echo """a "b"\nc"""', cmd("echo", '(word "a \\"b\\"\\nc")')),
+    ("echo 'a\nb'", cmd("echo", "(word 'a\\nb')")),
+    ('echo "a\\\nb"', cmd("echo", '(word "ab")')),  # backslash-newline in "…"
+    ('echo "\\$x \\@ \\\\"', cmd("echo", '(word "$x @ \\\\")')),
+    ("echo \\$HOME \\* \\;", cmd("echo", "(word '$' HOME)", "(word '*')", "(word ';')")),
+    ("echo a\\\\b", cmd("echo", "(word a '\\\\' b)")),
+    ("echo a\\\nb", cmd("echo", "ab")),  # the M1 rule: a continuation joins the word
+    ('echo a\\\n"b"', cmd("echo", '(word a "b")')),
+    ("echo a \\\n b", cmd("echo", "a", "b")),
+    ("echo user@host @scope/pkg HEAD@{1} a@", cmd("echo", "user@host", "@scope/pkg", "HEAD@{1}", "a@")),
+    ("echo a~ HEAD~3 x/~", cmd("echo", "a~", "HEAD~3", "x/~")),
+    ("echo \"~ *\" '~ *' \\~ \\?", cmd("echo", '(word "~ *")', "(word '~ *')", "(word '~')", "(word '?')")),
+    ('echo "a"~', cmd("echo", '(word "a" ~)')),
+    ("EDITOR=vim git rebase", cmd("(set EDITOR vim)", "git", "rebase")),
+    ('A=1 B="x y" cmd', cmd("(set A 1)", '(set B (word "x y"))', "cmd")),
+    ("FOO= cmd", cmd("(set FOO (word))", "cmd")),
+    ("A= B=1 cmd", cmd("(set A (word))", "(set B 1)", "cmd")),
+    ("A=$X$Y cmd", cmd("(set A (word $X $Y))", "cmd")),
+    ("A='' cmd", cmd("(set A (word ''))", "cmd")),
+    ("A=b=c cmd", cmd("(set A b=c)", "cmd")),
+    ('A="$X" cmd a=b', cmd("(set A (word dq$X))", "cmd", "a=b")),
+    ("A=1 a | B=2 b", "(module (ulist (pipe (cmd (set A 1) a) (cmd (set B 2) b))))"),
+    ("FOO=bar\\ baz cmd", cmd("(set FOO (word bar ' ' baz))", "cmd")),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), WORDS, ids=[w[0] for w in WORDS])
+def test_words(text: str, expected: str) -> None:
+    assert p(text) == expected
+
+
+def only_command(text: str):  # type: ignore[no-untyped-def]
+    module = parse(SourceFile("t", text))
+    return module.body.pieces[0].node.operands[0].pieces[0].node.elements[0]  # type: ignore[union-attr]
+
+
+def test_spans_of_words() -> None:
+    command = only_command('A=b ls "a b" c\\ d')
+    assert (command.span.start, command.span.end) == (0, 17)
+    (assign,) = command.assigns
+    assert (assign.span.start, assign.span.end, assign.value.span.end) == (0, 3, 3)
+    quoted = command.words[1]
+    assert (quoted.span.start, quoted.span.end) == (7, 12)
+    assert (quoted.parts[0].span.start, quoted.parts[0].span.end) == (8, 11)
+    escaped = command.words[2]
+    assert [(q.span.start, q.span.end) for q in escaped.parts] == [
+        (13, 14),
+        (14, 16),
+        (16, 17),
+    ]
+    assert [(q.quoted, q.in_dq) for q in escaped.parts] == [
+        (False, False),
+        (True, False),
+        (False, False),
+    ]
+
+
+def test_an_empty_value_has_a_span_after_the_equals_sign() -> None:
+    value = only_command("FOO= cmd").assigns[0].value
+    assert (value.span.start, value.span.end, value.parts) == (4, 4, ())

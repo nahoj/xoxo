@@ -23,10 +23,25 @@ def sexpr(node: object) -> str:
             return f"(ulist{_items(operands)})"
         case n.UPipeline(elements=elements):
             return f"(pipe{_items(elements)})"
-        case n.UCommand(words=words):
-            return f"(cmd{_items(words)})"
+        case n.UCommand(assigns=assigns, words=words):
+            return f"(cmd{_items(assigns)}{_items(words)})"
+        case n.EnvAssign(name=name, value=value):
+            return f"(set {name} {sexpr(value)})"
         case n.Word(parts=(n.Lit(text=text, quoted=False),)):
             return text
+        case n.Word(parts=parts):
+            return f"(word{_items(parts)})"
+        case n.Lit(text=text, quoted=False):
+            return text
+        case n.Lit(text=text, in_dq=False):
+            return repr(text)  # quoted: 'text'
+        case n.Lit(text=text):
+            return json.dumps(text)  # inside double quotes: "text"
+        case n.Var(name=name, default=default, in_dq=in_dq):
+            form = f"${name}" if default is None else f"${{{name}:-{default}}}"
+            return ("dq" if in_dq else "") + form
+        case n.Status(in_dq=in_dq):
+            return ("dq" if in_dq else "") + "$?"
         case tuple():
             return f"({' '.join(sexpr(item) for item in node)})"
         case _ if dataclasses.is_dataclass(node):

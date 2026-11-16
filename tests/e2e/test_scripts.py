@@ -70,14 +70,14 @@ def test_command_not_found(xoxo) -> None:  # type: ignore[no-untyped-def]
 
 
 def test_syntax_error_is_rendered(xoxo) -> None:  # type: ignore[no-untyped-def]
-    done = xoxo("-c", "echo ok\necho 'x'")
+    done = xoxo("-c", "echo ok\necho $(x)")
     assert done.returncode == 1
     assert done.stdout == ""  # nothing runs when the source does not compile
     assert done.stderr.splitlines() == [
         '  File "<string>", line 2',
-        "    echo 'x'",
-        "         ^^^",
-        "xoxo: single quotes: not implemented yet",
+        "    echo $(x)",
+        "         ^^",
+        "xoxo: `$(…)`: not implemented yet",
     ]
 
 

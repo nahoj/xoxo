@@ -1,7 +1,8 @@
 """Tokens to xoxo AST (ARCHITECTURE.md §8).
 
-Only literal pipelines are parsed for now. The scanner error that starts first in the
-text, and every token kind not handled yet, raises ``XoxoSyntaxError``.
+Pipelines of commands made of words (with their parts) and `NAME=value` prefixes are
+parsed so far. The scanner error that starts first in the text, an unclosed quote, and
+every token kind not handled yet, raises ``XoxoSyntaxError``.
 """
 
 import re
@@ -9,32 +10,27 @@ from typing import Literal
 
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.nodes import (
+    EnvAssign,
     Hole,
     Lit,
     Module,
     PRegion,
+    Status,
     UCommand,
     UList,
     UPipeline,
+    Var,
     Word,
+    WordPart,
 )
 from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile, Span
-from xoxo.syntax.tokens import Mode, Tok, Token
+from xoxo.syntax.tokens import Frame, Mode, QuoteFrame, Tok, Token
 
 # What the user sees for a token kind the parser does not handle yet.
 _NOT_IMPLEMENTED = {
-    Tok.W_ESC: "backslash escapes",
-    Tok.W_SQ: "single quotes",
-    Tok.W_TSQ: "single quotes",
-    Tok.DQ_OPEN: "double quotes",
-    Tok.VAR: "`$` forms",
-    Tok.VAR_BRACED: "`$` forms",
-    Tok.VAR_DEFAULT: "`$` forms",
-    Tok.STATUS: "`$` forms",
     Tok.SUBST_OPEN: "`$(…)`",
     Tok.PSUBST_OPEN: "`@(…)`",
-    Tok.ENV_ASSIGN: "`NAME=value` prefixes",
     Tok.BANG: "`!`",
     Tok.GROUP_OPEN: "groups",
     Tok.PIPE_AMP: "`|&`",
@@ -50,6 +46,13 @@ _NOT_IMPLEMENTED = {
     Tok.OPEN_P: "`@ `",
     Tok.OPEN_U: "`$ `",
 }
+# Tokens that start or continue a word.
+_WORD_START = frozenset(
+    {
+        Tok.W_TEXT, Tok.W_ESC, Tok.W_SQ, Tok.W_TSQ, Tok.DQ_OPEN, Tok.VAR,
+        Tok.VAR_BRACED, Tok.VAR_DEFAULT, Tok.STATUS, Tok.SUBST_OPEN, Tok.PSUBST_OPEN,
+    }
+)  # fmt: skip
 # Unquoted text that the shell would expand: errors until M3 implements expansion.
 _GLOB = re.compile(r"[*?]|\[[^\]]+\]")
 
@@ -62,14 +65,23 @@ _STATEMENT_ENDS = frozenset(
 def parse(src: SourceFile, *, default: Mode = Mode.U) -> Module:
     """Parse ``src`` into a ``Module``; raises ``XoxoSyntaxError``."""
     result = scan(src, default=default)
-    if result.diagnostics:
-        # Errors found after the fact come later in the list than the ones after them.
-        first = min(result.diagnostics, key=lambda d: d.span.start)
-        raise XoxoSyntaxError(first, src)
+    # Errors found after the fact come later in the list than the ones after them.
+    errors = [*result.diagnostics, *_unclosed_quotes(result.stack)]
+    if errors:
+        raise XoxoSyntaxError(min(errors, key=lambda d: d.span.start), src)
     tokens = result.tokens
     # Continuations only join lines; the parser does not need them.
     significant = [t for t in tokens if t.kind is not Tok.CONT]
     return _Parser(src, significant, default).module()
+
+
+def _unclosed_quotes(stack: list[Frame]) -> list[Diagnostic]:
+    """A quote frame left open at the end of a whole text is an error at its opener."""
+    return [
+        Diagnostic(Span(f.start, f.start + len(f.closer)), "unclosed quote")
+        for f in stack
+        if isinstance(f, QuoteFrame)
+    ]
 
 
 class _Parser:
@@ -92,6 +104,9 @@ class _Parser:
     def _fail(self, token: Token, message: str) -> XoxoSyntaxError:
         diagnostic = Diagnostic(Span(token.start, token.end), message)
         return XoxoSyntaxError(diagnostic, self.src)
+
+    def _fail_span(self, span: Span, message: str) -> XoxoSyntaxError:
+        return XoxoSyntaxError(Diagnostic(span, message), self.src)
 
     def _not_implemented(self, token: Token) -> XoxoSyntaxError:
         what = _NOT_IMPLEMENTED.get(token.kind, token.kind.name)
@@ -159,28 +174,18 @@ class _Parser:
         span = Span(elements[0].span.start, elements[-1].span.end)
         return UPipeline(span, False, tuple(elements), tuple(joins), frozenset())
 
-    @staticmethod
-    def _continues(token: Token) -> bool:
-        """Whether ``token`` is more text of the word before it."""
-        return token.kind is Tok.W_TEXT and not token.space_before
-
     def _command(self, previous: Token) -> UCommand:
-        """Words up to the next operator; ``previous`` is the token before them."""
+        """Env assignments and words up to the next operator; ``previous`` is the
+        token before them."""
+        assigns: list[EnvAssign] = []
         words: list[Word] = []
-        while (token := self._peek()) is not None and token.kind is Tok.W_TEXT:
-            self.i += 1
-            end = token.end
-            text = self.src.text[token.start : token.end]
-            while (nxt := self._peek()) is not None and self._continues(nxt):
-                self.i += 1  # `a\<newline>b` is one word
-                end = nxt.end
-                text += self.src.text[nxt.start : nxt.end]
-            span = Span(token.start, end)
-            if _GLOB.search(text):
-                raise self._fail(token, "glob patterns: not implemented yet")
-            if text.startswith("~") and token.space_before:
-                raise self._fail(token, "tilde expansion: not implemented yet")
-            words.append(Word(span, (Lit(span, text, False, False),)))
+        while (token := self._peek()) is not None:
+            if token.kind is Tok.ENV_ASSIGN and not words:
+                assigns.append(self._env_assign())
+            elif token.kind in _WORD_START:
+                words.append(self._word())
+            else:
+                break
         if not words:
             if previous.kind is Tok.PIPE:
                 raise self._fail(previous, "missing command after `|`")
@@ -188,5 +193,111 @@ class _Parser:
             token = self._peek()
             assert token is not None
             raise self._fail(token, "missing command before `|`")
-        span = Span(words[0].span.start, words[-1].span.end)
-        return UCommand(span, (), tuple(words), ())
+        first = assigns[0] if assigns else words[0]
+        return UCommand(
+            Span(first.span.start, words[-1].span.end), tuple(assigns), tuple(words), ()
+        )
+
+    def _env_assign(self) -> EnvAssign:
+        """`NAME=` and the word attached to it, which may be empty."""
+        token = self._next()
+        following = self._peek()
+        if (
+            following is None
+            or following.kind not in _WORD_START
+            or following.space_before
+        ):
+            value = Word(Span(token.end, token.end), ())
+        else:
+            value = self._word()
+        return EnvAssign(Span(token.start, value.span.end), str(token.value), value)
+
+    # --- words ---------------------------------------------------------------------
+
+    def _word(self) -> Word:
+        """The word at the current token: its parts up to the next whitespace."""
+        first = self.i
+        parts: list[WordPart] = []
+        while True:
+            self._part(parts)
+            token = self._peek()
+            if token is None or token.kind not in _WORD_START or token.space_before:
+                break
+        for index, part in enumerate(parts):
+            if isinstance(part, Lit) and not part.quoted:
+                self._check_expansion(part, tilde_ok=index > 0)
+        span = Span(self.tokens[first].start, self.tokens[self.i - 1].end)
+        return Word(span, tuple(parts))
+
+    def _check_expansion(self, part: Lit, *, tilde_ok: bool) -> None:
+        """Glob and tilde are errors until expansion is lowered (M3, T3.6)."""
+        if _GLOB.search(part.text):
+            raise self._fail_span(part.span, "glob patterns: not implemented yet")
+        if part.text.startswith("~") and not tilde_ok:
+            raise self._fail_span(part.span, "tilde expansion: not implemented yet")
+
+    def _part(self, parts: list[WordPart]) -> None:
+        """Read the token at the current position as a part of the word."""
+        token = self._next()
+        span = Span(token.start, token.end)
+        match token.kind:
+            case Tok.W_TEXT:
+                _add(parts, Lit(span, self._text(token), False, False))
+            case Tok.W_ESC:
+                _add(parts, Lit(span, str(token.value), True, False))
+            case Tok.W_SQ | Tok.W_TSQ:
+                width = 3 if token.kind is Tok.W_TSQ else 1
+                inner = self.src.text[token.start + width : token.end - width]
+                _add(parts, Lit(span, inner, True, False))
+            case Tok.DQ_OPEN:
+                self._double_quoted(parts, token)
+            case Tok.VAR | Tok.VAR_BRACED | Tok.VAR_DEFAULT | Tok.STATUS:
+                parts.append(self._substitution(token, in_dq=False))
+            case _:
+                self.i -= 1
+                raise self._not_implemented(token)
+
+    def _double_quoted(self, parts: list[WordPart], opener: Token) -> None:
+        """The parts between `"` and `"`, added to ``parts`` (an empty text if none)."""
+        before = len(parts)
+        while (token := self._peek()) is not None and token.kind is not Tok.DQ_CLOSE:
+            span = Span(token.start, token.end)
+            match token.kind:
+                case Tok.DQ_TEXT:
+                    _add(parts, Lit(span, self._text(token), True, True))
+                case Tok.DQ_ESC:
+                    escaped = "" if token.value == "\n" else str(token.value)
+                    _add(parts, Lit(span, escaped, True, True))
+                case Tok.VAR | Tok.VAR_BRACED | Tok.VAR_DEFAULT | Tok.STATUS:
+                    parts.append(self._substitution(token, in_dq=True))
+                case _:
+                    raise self._not_implemented(token)
+            self.i += 1
+        closer = self._next()  # the scanner closed every quote of a whole text
+        if len(parts) == before:  # `""` is a word: one empty argument
+            _add(parts, Lit(Span(opener.end, closer.start), "", True, True))
+
+    def _substitution(self, token: Token, *, in_dq: bool) -> Var | Status:
+        """`$NAME`, `${NAME}`, `${NAME:-default}` or `$?` as a part of a word."""
+        span = Span(token.start, token.end)
+        if token.kind is Tok.STATUS:
+            return Status(span, in_dq)
+        name = str(token.value)
+        default = None
+        if token.kind is Tok.VAR_DEFAULT:
+            text = self._text(token)
+            default = text[text.index(":-") + 2 :].removesuffix("}")
+        return Var(span, name, default, in_dq)
+
+    def _text(self, token: Token) -> str:
+        return self.src.text[token.start : token.end]
+
+
+def _add(parts: list[WordPart], lit: Lit) -> None:
+    """Append a text part, merging it into the one before when they are alike."""
+    last = parts[-1] if parts else None
+    if isinstance(last, Lit) and (last.quoted, last.in_dq) == (lit.quoted, lit.in_dq):
+        span = Span(last.span.start, lit.span.end)
+        parts[-1] = Lit(span, last.text + lit.text, lit.quoted, lit.in_dq)
+    else:
+        parts.append(lit)

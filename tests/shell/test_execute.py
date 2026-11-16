@@ -43,11 +43,11 @@ def test_exit_status() -> None:
 
 def test_syntax_error_is_reported(capsys: pytest.CaptureFixture[str]) -> None:
     backend, session = make()
-    assert run(session, "ok\nls 'x'") == 1
+    assert run(session, "ok\nls $(x)") == 1
     assert backend.started == []
     err = capsys.readouterr().err
-    assert err.startswith("  File \"<test>\", line 2\n    ls 'x'\n")
-    assert err.endswith("xoxo: single quotes: not implemented yet\n")
+    assert err.startswith('  File "<test>", line 2\n    ls $(x)\n')
+    assert err.endswith("xoxo: `$(…)`: not implemented yet\n")
 
 
 def test_other_exceptions_show_a_trimmed_traceback(
