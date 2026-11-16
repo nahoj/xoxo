@@ -113,7 +113,15 @@ class ScanState:
         value: str | int | None = None,
     ) -> Token:
         """Append a token and move the position to its end."""
-        token = Token(kind, start, end, mode, self.space_before(start), value)
+        # `space_before`, inlined: this is the hot path of every scan.
+        before = self.text[start - 1] if start else " "
+        if before in BLANKS:
+            space = True
+        elif before == "\n":
+            space = self.space_before(start)
+        else:
+            space = False
+        token = Token(kind, start, end, mode, space, value)
         self.tokens.append(token)
         self.pos = end
         return token

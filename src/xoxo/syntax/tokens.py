@@ -7,14 +7,20 @@ from xoxo.syntax.diagnostics import Diagnostic
 from xoxo.syntax.pylex import Field, StringScan
 
 
-class Mode(Enum):
+class _Enum(Enum):
+    """An enum hashed by identity: the scanner puts members in sets and dicts."""
+
+    __hash__ = object.__hash__
+
+
+class Mode(_Enum):
     """The mode of the text a token belongs to: Unix (U) or Python (P)."""
 
     U = auto()
     P = auto()
 
 
-class Tok(Enum):
+class Tok(_Enum):
     """Token kinds."""
 
     # statement structure
@@ -72,9 +78,13 @@ class Tok(Enum):
     ERROR = auto()  # unexpected input; the token carries a Diagnostic
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(slots=True)
 class Token:
-    """One token. Its text is ``text[start:end]`` of the scanned source."""
+    """One token. Its text is ``text[start:end]`` of the scanned source.
+
+    Tokens are never changed once scanned. They are not declared frozen only because
+    building a frozen dataclass costs four times as much, and a scan builds hundreds.
+    """
 
     kind: Tok
     start: int
@@ -85,7 +95,7 @@ class Token:
     diagnostic: Diagnostic | None = None  # set on ERROR tokens
 
 
-class FrameKind(Enum):
+class FrameKind(_Enum):
     """What an open frame of the scanner's stack is."""
 
     MODULE = auto()  # the root: always stack[0], holds the file's default mode

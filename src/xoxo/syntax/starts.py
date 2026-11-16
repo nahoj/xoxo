@@ -21,6 +21,7 @@ _ASSIGNMENT = re.compile(_ASSIGNMENT_OPERATOR)
 # An assignment operator word later on the line, after a target that holds spaces.
 _LATER_ASSIGNMENT = re.compile(rf"[ \t]{_ASSIGNMENT_OPERATOR}(?=[ \t]|$)", re.MULTILINE)
 _FIRST_WORD_ENDS = " \t\n;|&<>)"
+_PLAIN_WORD = re.compile(r"[^ \t\n;|&<>)'\"\\$@]*")
 
 ASSIGNMENT_HINT = "start the statement with `@ ` to write Python here"
 
@@ -63,7 +64,9 @@ def classify_statement(
     # Rule 4: assignment (OPEN-1).
     if _is_assignment(text, word_end, eof_is_eol):
         return Start(Mode.P)
-    if default is Mode.U and (target_end := _bad_target_end(text, pos, word_end)):
+    if default is Mode.U and (
+        target_end := _bad_target_end(text, pos, word_end, eof_is_eol)
+    ):
         return Start(Mode.P, bad_target_end=target_end)
     # Rule 5: statement keywords. Rule 6: the default of the context.
     keyword = _keyword(text, pos, eof_is_eol)
@@ -98,6 +101,16 @@ def _keyword(text: str, pos: int, eof_is_eol: bool) -> str:
 
 def _first_word_end(text: str, pos: int) -> int:
     """The end of the first word of a U statement, quotes and escapes respected."""
+    plain = _PLAIN_WORD.match(text, pos)
+    assert plain is not None  # the pattern matches the empty string
+    end = plain.end()
+    if text[end : end + 1] not in ("'", '"', "\\", "$", "@"):
+        return end  # the common case: a word of ordinary characters
+    return _first_word_end_slow(text, end)
+
+
+def _first_word_end_slow(text: str, pos: int) -> int:
+    """Like ``_first_word_end`` for a word with quotes, escapes or `$(`, `@(`."""
     i, n = pos, len(text)
     while i < n and text[i] not in _FIRST_WORD_ENDS:
         char = text[i]
@@ -154,7 +167,7 @@ def _is_assignment(text: str, word_end: int, eof_is_eol: bool) -> bool:
     return text[end] in _WHITESPACE
 
 
-def _bad_target_end(text: str, pos: int, word_end: int) -> int:
+def _bad_target_end(text: str, pos: int, word_end: int, eof_is_eol: bool) -> int:
     """For `a, b = …`, `d[a + b] = …`, `x: int = …` (P2): the end of the target, else 0.
 
     These need `@ `: the first word ends in `,` or `:`, or opens a `[` it does not
@@ -168,4 +181,8 @@ def _bad_target_end(text: str, pos: int, word_end: int) -> int:
     line_end = text.find("\n", word_end)
     rest = text[word_end : len(text) if line_end < 0 else line_end]
     operator = _LATER_ASSIGNMENT.search(rest)
-    return word_end + operator.start() if operator else 0
+    if operator is None:
+        return 0
+    if line_end < 0 and operator.end() == len(rest) and not eof_is_eol:
+        return 0  # the operator may still grow: `=` into `==`
+    return word_end + operator.start()

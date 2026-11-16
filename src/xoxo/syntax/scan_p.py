@@ -9,6 +9,7 @@ import re
 
 from xoxo.syntax.pylex import scan_py_string, string_start
 from xoxo.syntax.scan_pforms import PFormScanner
+from xoxo.syntax.scan_state import BLANKS
 from xoxo.syntax.tokens import Frame, FrameKind, Mode, Tok
 
 _NAME = re.compile(r"[^\W\d]\w*")
@@ -34,9 +35,11 @@ class PScanner(PFormScanner):
 
     def scan_p(self, frame: Frame) -> None:
         """Read one token of P text for the innermost ``P_REGION``, bracket or field."""
-        self.skip_blanks()
-        pos = self.pos
-        if pos >= self.n:
+        text, pos, n = self.text, self.pos, self.n
+        while pos < n and text[pos] in BLANKS:
+            pos += 1
+        self.pos = pos
+        if pos >= n:
             return
         if frame.kind is FrameKind.P_FFIELD:
             assert frame.replacement is not None

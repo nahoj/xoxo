@@ -101,7 +101,7 @@ class UWordScanner(ScanState):
         if frame.in_header and text.endswith(":") and self._u_ends_header(end - 1):
             end -= 1  # the colon that ends the header is not part of the word
             text = text[:-1]
-        brace = _BRACE_PATTERN.search(text)
+        brace = _BRACE_PATTERN.search(text) if "{" in text else None
         if brace:
             end = pos + brace.start()
         if end > pos:
@@ -124,8 +124,8 @@ class UWordScanner(ScanState):
         word = self.text[pos:end]
         if (
             boundary
-            and word.lower() in PREFIXES
             and self.text[end : end + 1] in ("'", '"')
+            and word.lower() in PREFIXES
         ):
             self._u_begin_word(frame)
             self.error(

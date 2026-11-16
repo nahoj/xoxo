@@ -33,19 +33,19 @@ def scan(
 
 class _Scanner(ModuleScanner, UOperatorScanner, PScanner):
     def run(self) -> ScanResult:
-        while self.pos < self.n:
-            frame = self.stack[-1]
-            kind = frame.kind
-            if kind is FrameKind.MODULE:
-                self.scan_module(frame)
-            elif kind is FrameKind.U_LIST:
-                self.scan_u_list(frame)
-            elif kind is FrameKind.U_DQ:
-                self.scan_u_dq(frame)
-            elif kind is FrameKind.P_STR:
-                self.scan_p_str(frame)
-            else:  # P_REGION, P_BRACKET, P_FFIELD
-                self.scan_p(frame)
+        handlers = {
+            FrameKind.MODULE: self.scan_module,
+            FrameKind.U_LIST: self.scan_u_list,
+            FrameKind.U_DQ: self.scan_u_dq,
+            FrameKind.P_STR: self.scan_p_str,
+            FrameKind.P_REGION: self.scan_p,
+            FrameKind.P_BRACKET: self.scan_p,
+            FrameKind.P_FFIELD: self.scan_p,
+        }
+        stack, n = self.stack, self.n
+        while self.pos < n:
+            frame = stack[-1]
+            handlers[frame.kind](frame)
         if self.eof_is_eol:
             self.finish_u()
         return self.result()
