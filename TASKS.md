@@ -235,7 +235,7 @@ previous milestone is built.
 
 ## M2 — Scanner, input status, completion contexts
 
-- [ ] T2.1 Python string lexer (`pylex`)
+- [x] T2.1 Python string lexer (`pylex`)
 - [ ] T2.2 Frame stack and P text
 - [ ] T2.3 Statement-start classification
 - [ ] T2.4 U word parts
