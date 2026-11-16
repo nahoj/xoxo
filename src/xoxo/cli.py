@@ -9,7 +9,7 @@ from xoxo import __version__
 from xoxo.shell.complete import complete_json
 from xoxo.shell.dump import Stage, dump
 from xoxo.shell.errors import report
-from xoxo.shell.execute import exit_code, open_script, run_file, run_source
+from xoxo.shell.execute import exit_status, open_script, run_file, run_source
 from xoxo.shell.repl import Repl
 from xoxo.shell.startup import start_session
 from xoxo.syntax import SourceFile, XoxoSyntaxError
@@ -70,7 +70,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         src = SourceFile("<string>", options.code)
         return run_source(session, src, interactive=False)
     except SystemExit as exit_:  # the `exit` command
-        return exit_code(exit_)
+        return exit_status(exit_)
 
 
 def _dump(options: argparse.Namespace) -> int:

@@ -68,6 +68,8 @@ _WORD_START = frozenset(
 _NO_STATEMENT = frozenset(
     {None, Tok.SEMI, Tok.NEWLINE, Tok.COMMENT, Tok.INDENT, Tok.HEADER_COLON}
 )
+# Tokens that hold no code.
+_BLANK = frozenset({Tok.NEWLINE, Tok.COMMENT})
 # Tokens that end a pipeline: the statement, a header's colon, an enclosing form.
 _PIPELINE_ENDS = frozenset(
     {Tok.NEWLINE, Tok.SEMI, Tok.COMMENT, Tok.HEADER_COLON, Tok.CLOSE}
@@ -127,8 +129,10 @@ class _Parser:
         diagnostic = Diagnostic(Span(token.start, token.end), message, hint)
         return XoxoSyntaxError(diagnostic, self.src)
 
-    def _fail_span(self, span: Span, message: str) -> XoxoSyntaxError:
-        return XoxoSyntaxError(Diagnostic(span, message), self.src)
+    def _fail_span(
+        self, span: Span, message: str, hint: str | None = None
+    ) -> XoxoSyntaxError:
+        return XoxoSyntaxError(Diagnostic(span, message, hint), self.src)
 
     def _not_implemented(self, token: Token) -> XoxoSyntaxError:
         what = _NOT_IMPLEMENTED.get(token.kind, token.kind.name)
@@ -195,14 +199,7 @@ class _Parser:
     def _empty_statement(self) -> bool:
         """Whether the `;` at the current token has no statement before it."""
         before = self.tokens[self.i - 1].kind if self.i else None
-        return before in (
-            None,
-            Tok.SEMI,
-            Tok.NEWLINE,
-            Tok.COMMENT,
-            Tok.INDENT,
-            Tok.HEADER_COLON,
-        )
+        return before in _NO_STATEMENT
 
     def _statement(self) -> Hole:
         """STMT_U [`$ `] pipeline: a hole for the pipeline, from its first token to its
@@ -235,24 +232,19 @@ class _Parser:
     def _result_form(self) -> Hole:
         """`?(L)`: one list, which `;` or a newline cannot split (A§8)."""
         opener = self._next()
-        following = self._peek()
-        if following is not None and following.kind is Tok.CLOSE:
-            raise self._fail_span(Span(opener.start, following.end), "missing command")
-        pipeline = self._pipeline(opener)
-        body = _ulist(pipeline, "result")
-        separator = self._peek()
-        if separator is not None and separator.kind is Tok.SEMI:
-            self.i += 1  # a last newline before the `)` separates nothing
-            if (after := self._peek()) is not None and after.kind is not Tok.CLOSE:
-                raise self._fail(
-                    separator, "`?(…)` holds one list", "use `$(…)` or a group"
-                )
+        body = self._lists(opener, "result")
         closer = self._peek()
-        if closer is None or closer.kind is not Tok.CLOSE:
+        if closer is None:
             raise self._fail(opener, "unclosed `?(`")
+        if not body:
+            raise self._fail_span(Span(opener.start, closer.end), "missing command")
+        if len(body) > 1:
+            raise self._fail_span(
+                body[1].span, "`?(…)` holds one list", "use `$(…)` or a group"
+            )
         self.i += 1
         whole = Span(opener.start, closer.end)
-        return Hole(whole, ResultForm(whole, body))
+        return Hole(whole, ResultForm(whole, body[0]))
 
     def _pipeline(self, start: Token) -> UPipeline:
         """[`!`] command (`|` or `|&` command)*"""
@@ -416,32 +408,52 @@ class _Parser:
 
     def _capture(self, opener: Token, *, in_dq: bool) -> Capture:
         """`$(L)` or `$(A; B)` (newlines separate too); the opener is read."""
-        lists: list[UList] = []
-        previous = opener
-        while (token := self._peek()) is not None and token.kind is not Tok.CLOSE:
-            if token.kind is Tok.SEMI:
-                raise self._fail(token, "empty statement")
-            pipeline = self._pipeline(previous)
-            lists.append(_ulist(pipeline, "capture"))
-            while (token := self._peek()) is not None and token.kind is Tok.COMMENT:
-                self.i += 1
-            if token is not None and token.kind is Tok.SEMI:
-                self.i += 1  # a separator; one before the `)` separates nothing
-                previous = token
+        lists = self._lists(opener, "capture")
         closer = self._peek()
         if closer is None:
             raise self._fail(opener, "unclosed `$(`")
         if not lists:
             raise self._fail_span(Span(opener.start, closer.end), "missing command")
         self.i += 1
-        return Capture(Span(opener.start, closer.end), tuple(lists), in_dq)
+        return Capture(Span(opener.start, closer.end), lists, in_dq)
+
+    def _lists(
+        self, opener: Token, context: Literal["capture", "result", "group"]
+    ) -> tuple[UList, ...]:
+        """The lists up to the `)` that closes ``opener``'s form (not consumed) or the
+        end of the tokens. `;` and newlines separate them, comments may stand between
+        them, and a separator with no list before it is an error (A§8)."""
+        lists: list[UList] = []
+        previous = opener
+        after_list = False
+        while (token := self._skip_comments()) and token.kind is not Tok.CLOSE:
+            if token.kind is not Tok.SEMI:
+                lists.append(_ulist(self._pipeline(previous), context))
+                after_list = True
+            elif after_list:
+                self.i += 1
+                previous = token
+                after_list = False
+            else:
+                raise self._fail(token, "empty statement")
+        return tuple(lists)
+
+    def _skip_comments(self) -> Token | None:
+        """The next token that is not a comment (not consumed)."""
+        while (token := self._peek()) is not None and token.kind is Tok.COMMENT:
+            self.i += 1
+        return token
 
     def _py_subst(self, opener: Token, *, in_dq: bool) -> PySubst:
         """`@(X)` as a part of a word; the opener is read, the region follows it."""
+        first = self.i
         region = self._region("expr", opener.end, Tok.CLOSE)
         closer = self._peek()
         if closer is None:
             raise self._fail(opener, "unclosed `@(`")
+        if all(t.kind in _BLANK for t in self.tokens[first : self.i]):
+            # the wrapping parentheses would make it an empty tuple (A§9.2)
+            raise self._fail_span(Span(opener.start, closer.end), "empty `@()`")
         self.i += 1
         return PySubst(Span(opener.start, closer.end), region, in_dq)
 

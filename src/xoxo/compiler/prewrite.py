@@ -7,6 +7,7 @@ the newlines and blanks that are legal inside `@(…)` stay legal. The ``PosMap`
 where every piece came from. Nothing is parsed here.
 """
 
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 
@@ -15,6 +16,7 @@ from xoxo.syntax.nodes import Hole, PRegion, Text
 from xoxo.syntax.source import Span
 
 PLACEHOLDER = "__xh{}__"
+PLACEHOLDER_RE = re.compile(r"__xh\d+__")  # the same names, to find them in text
 
 
 @dataclass(frozen=True, slots=True)

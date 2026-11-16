@@ -6,9 +6,10 @@ from prompt_toolkit.input import Input
 from prompt_toolkit.output import Output
 
 from xoxo.runtime import Session
+from xoxo.runtime.convert import exit_status
 from xoxo.runtime.types import Result
 from xoxo.shell.completer import LazyCompleter, session_completer
-from xoxo.shell.execute import exit_code, run_source
+from xoxo.shell.execute import run_source
 from xoxo.shell.keys import make_bindings
 from xoxo.shell.prompt import prompt_text
 from xoxo.syntax import SourceFile
@@ -54,7 +55,7 @@ class Repl:
             try:
                 self._execute(text)
             except SystemExit as exit_:
-                return exit_code(exit_)
+                return exit_status(exit_)
 
     def _warm_up(self) -> None:
         """Once the prompt is up, build the completion indexes in the background."""

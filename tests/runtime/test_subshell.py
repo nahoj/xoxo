@@ -51,6 +51,24 @@ def test_a_list_changed_in_place_is_restored(backend: FakeBackend) -> None:
     assert backend.env["PATH"] == ["/bin", "/usr/bin"]
 
 
+def test_a_dict_changed_in_place_is_restored(backend: FakeBackend) -> None:
+    backend.env["CONF"] = {"a": 1}
+    with subshell(backend):
+        backend.env["CONF"]["a"] = 2  # type: ignore[index]
+    assert backend.env["CONF"] == {"a": 1}
+
+
+def test_a_container_that_cannot_be_copied_is_kept(backend: FakeBackend) -> None:
+    class Stubborn(list[str]):
+        def __copy__(self) -> "Stubborn":
+            raise TypeError("no")
+
+    backend.env["S"] = value = Stubborn(["a"])
+    with subshell(backend):
+        pass
+    assert backend.env["S"] is value
+
+
 def test_the_mapping_is_restored_in_place(backend: FakeBackend) -> None:
     mapping = backend.env
     with subshell(backend):

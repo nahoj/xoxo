@@ -6,7 +6,14 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 
-from xoxo.runtime.convert import decode, strip_text, to_args, to_scalar, to_stdin_bytes
+from xoxo.runtime.convert import (
+    decode,
+    exit_status,
+    strip_text,
+    to_args,
+    to_scalar,
+    to_stdin_bytes,
+)
 from xoxo.runtime.types import ExpansionError, Result
 
 
@@ -156,3 +163,8 @@ STDIN_BAD = [
 def test_to_stdin_bytes_errors(value: object, word: str) -> None:
     with pytest.raises(ExpansionError, match=word):
         to_stdin_bytes(value)
+
+
+@pytest.mark.parametrize(("code", "status"), [(3, 3), (0, 0), (None, 0), ("boom", 1)])
+def test_exit_status(code: object, status: int) -> None:
+    assert exit_status(SystemExit(code)) == status

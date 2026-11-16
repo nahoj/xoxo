@@ -54,6 +54,12 @@ def strip_text(text: str) -> str:
     return text.rstrip("\n")
 
 
+def exit_status(leaving: SystemExit) -> int:
+    """The status that a ``SystemExit`` stands for, as the process would exit."""
+    code = leaving.code
+    return code if isinstance(code, int) else int(bool(code))
+
+
 def to_stdin_bytes(value: object) -> bytes:
     """The bytes a value feeds to a command's stdin (SPEC §8.3)."""
     if isinstance(value, str):

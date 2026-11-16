@@ -5,6 +5,7 @@ and put carets under what failed; any other exception is a Python traceback, who
 carets Python draws from the positions the compiler mapped to the xoxo source.
 """
 
+import itertools
 import os
 import sys
 import traceback
@@ -66,6 +67,21 @@ def _entries(tb: TracebackType | None) -> Iterator[TracebackType]:
         tb = tb.tb_next
 
 
+def _position(entry: TracebackType) -> tuple[int, int | None, int | None, int | None]:
+    """The line, end line, column and end column (UTF-8 bytes) of the instruction
+    that ``entry`` was executing; just its line when it has no position, or none was
+    recorded (``tb_lasti`` is -1)."""
+    lasti = entry.tb_lasti
+    if lasti >= 0:
+        positions = entry.tb_frame.f_code.co_positions()
+        line, end_line, col, end_col = next(
+            itertools.islice(positions, lasti // 2, None), (None,) * 4
+        )
+        if line is not None:
+            return line, end_line, col, end_col
+    return entry.tb_lineno, None, None, None
+
+
 def _innermost_source_position(tb: TracebackType | None) -> _Where | None:
     """Where the innermost frame that runs xoxo source was when it called on: the
     span of its current instruction (``co_positions``, UTF-8 byte columns), or its
@@ -76,11 +92,7 @@ def _innermost_source_position(tb: TracebackType | None) -> _Where | None:
         src = source_of(frame.f_code.co_filename)
         if src is None:
             continue
-        line, end_line, col, end_col = list(frame.f_code.co_positions())[
-            entry.tb_lasti // 2
-        ]
-        if line is None:
-            continue
+        line, end_line, col, end_col = _position(entry)
         start = src.offset_of_utf8(line, 0 if col is None else col)
         stop = start
         if col is not None and end_col is not None and end_line == line:

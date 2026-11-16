@@ -1522,7 +1522,7 @@ measure state copies on the real backend; a version claim needs a run on that ve
 
 ## M6 — Chains and semantics
 
-- [ ] T6.0 M5 review fixes
+- [x] T6.0 M5 review fixes
 - [ ] T6.1 Lists: `&&`, `||` and `@ X`
 - [ ] T6.2 Failure rules: `O.check` and statement wrapping
 - [ ] T6.3 Destination with redirections and `Ops.subshell`

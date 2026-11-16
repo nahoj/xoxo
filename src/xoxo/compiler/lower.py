@@ -18,7 +18,7 @@ from xoxo.compiler import abi
 from xoxo.compiler.checks import check_effect
 from xoxo.compiler.lower_u import ULowering, call
 from xoxo.compiler.posmap import map_syntax_error, remap
-from xoxo.compiler.prewrite import Rewritten, rewrite
+from xoxo.compiler.prewrite import PLACEHOLDER_RE, Rewritten, rewrite
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.nodes import (
     Capture,
@@ -34,8 +34,6 @@ from xoxo.syntax.source import SourceFile
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-
-_PLACEHOLDER = re.compile(r"__xh\d+__")
 
 
 def lower_module(mod: Module, src: SourceFile, *, interactive: bool) -> ast.Module:
@@ -80,10 +78,7 @@ class _Lowering:
             else:
                 tree = ast.parse(rewritten.text, mode="eval")
         except SyntaxError as error:
-            names = {
-                name: self.src.text[hole.span.start : hole.span.end]
-                for name, hole in rewritten.holes.items()
-            }
+            names = {name: self.source_of(h) for name, h in rewritten.holes.items()}
             raise map_syntax_error(
                 error, rewritten.posmap, generated, self.src, names
             ) from None
@@ -99,7 +94,7 @@ class _Lowering:
             return self.u.at(target, hole.span)
         if not isinstance(context, ast.Load):
             verb = "assign to" if isinstance(context, ast.Store) else "delete"
-            raise self.error(hole, f"cannot {verb} `{self._source_of(hole)}`")
+            raise self.error(hole, f"cannot {verb} `{self.source_of(hole)}`")
         if isinstance(node, StatusRef):
             return self.u.at(call(abi.LAST, [], []), hole.span)
         if isinstance(node, UList):
@@ -110,7 +105,7 @@ class _Lowering:
             return self.u.ulist(node.body)
         raise self.u.unsupported(hole.span, "this form")
 
-    def _source_of(self, hole: Hole) -> str:
+    def source_of(self, hole: Hole) -> str:
         return self.src.text[hole.span.start : hole.span.end]
 
     def error(self, hole: Hole, message: str) -> XoxoSyntaxError:
@@ -149,6 +144,19 @@ class _Substitution(ast.NodeTransformer):
             node.value = ast.copy_location(value, node.value)
         return node
 
+    def visit_JoinedStr(self, node: ast.JoinedStr) -> ast.AST:
+        """Python copies the source of `{x=}` into a string constant, here the
+        rewritten text: give it the text the user wrote (A§9.2)."""
+        self.generic_visit(node)
+        for value in node.values:
+            if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                value.value = PLACEHOLDER_RE.sub(self._source_text, value.value)
+        return node
+
+    def _source_text(self, found: re.Match[str]) -> str:
+        hole = self._holes.get(found[0])
+        return found[0] if hole is None else self._lowering.source_of(hole)
+
     def _placeholder(self, node: ast.expr) -> Hole | None:
         return self._holes.get(node.id) if isinstance(node, ast.Name) else None
 
@@ -167,7 +175,7 @@ class _Substitution(ast.NodeTransformer):
             for text in value if isinstance(value, list) else [value]:
                 if not isinstance(text, str):
                     continue
-                found = _PLACEHOLDER.search(text)
+                found = PLACEHOLDER_RE.search(text)
                 if found and (hole := self._holes.get(found[0])) is not None:
                     message = "a xoxo form cannot be used here"
                     raise self._lowering.error(hole, message)

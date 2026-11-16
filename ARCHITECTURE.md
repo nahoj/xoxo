@@ -1016,8 +1016,11 @@ the destination it started with (spec §3.3). Python's `print`, callable aliases
   umask; restore all on exit, also on an exception. The environment is restored in
   place (xonsh holds references to the mapping): added names deleted, changed ones set
   back. Snapshot values are kept by reference, except mutable containers (`$PATH` is an
-  `EnvPath`), which are copied with `copy.copy` so that `$PATH.append(…)` is undone; a
-  container that cannot be copied is kept by reference. (M5 deep-copied every value:
+  `EnvPath`), which are deep-copied so that `$PATH.append(…)` is undone (`copy.copy`
+  is not enough: `EnvPath` shares its list with its copy); a container that cannot be
+  copied is kept by reference. Most of the cost that remains (7 ms on xonsh's
+  environment) is xonsh's `EnvPath.__eq__`, which expands every path, in the
+  comparison that decides what to restore. (M5 deep-copied every value:
   9.3 ms per `$(…)` on xonsh's 277 variables, and `PROMPT_FIELDS` cannot be
   deep-copied; M5 review.)
 

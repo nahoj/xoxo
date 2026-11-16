@@ -12,7 +12,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
-from xoxo.runtime.convert import strip_text, to_stdin_bytes
+from xoxo.runtime.convert import exit_status, strip_text, to_stdin_bytes
 from xoxo.runtime.expand import Part, expand_word
 from xoxo.runtime.streams import TempFiles, destination, flush_std
 from xoxo.runtime.subshell import subshell
@@ -81,12 +81,6 @@ def _write_here_strings(cmds: Sequence[Command], files: TempFiles) -> list[Comma
         )
         for cmd in cmds
     ]
-
-
-def _exit_status(leaving: SystemExit) -> int:
-    """The status that a ``SystemExit`` stands for, as the process would exit."""
-    code = leaving.code
-    return code if isinstance(code, int) else int(bool(code))
 
 
 def _exactly_one(words: Sequence[str], what: str) -> str:
@@ -247,7 +241,7 @@ class Ops:
                     for thunk in thunks:
                         value = thunk()
                 except SystemExit as leaving:
-                    status = _exit_status(leaving)
+                    status = exit_status(leaving)
                     value = Result(status, (status,), cmd="exit")
             text = files.text(path)
         finally:

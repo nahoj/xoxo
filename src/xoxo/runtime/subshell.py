@@ -7,7 +7,7 @@ directory stack and the umask.
 
 import copy
 import os
-from collections.abc import Iterator
+from collections.abc import Iterator, MutableMapping, MutableSequence, MutableSet
 from contextlib import contextmanager
 
 from xoxo.runtime.backend import Backend
@@ -19,8 +19,8 @@ def subshell(backend: Backend) -> Iterator[None]:
     umask as they were: also when the body raises or calls `exit` (``SystemExit``).
 
     The environment is restored in place (xonsh holds references to the mapping):
-    added variables are deleted, changed ones reset to a copy taken at the start
-    (`$PATH` is a mutable list: the copy is deep).
+    added variables are deleted, changed ones reset to what they were at the start
+    (a mutable container, such as `$PATH`, is copied then).
     """
     cwd = os.getcwd()
     env = {name: _copy(value) for name, value in list(backend.env.items())}
@@ -37,11 +37,16 @@ def subshell(backend: Backend) -> Iterator[None]:
 
 
 def _copy(value: object) -> object:
-    """A copy that a later change to ``value`` (`$PATH.append(…)`) does not reach."""
-    try:
-        return copy.deepcopy(value)
-    except Exception:  # an object that cannot be copied is kept as it is
-        return value
+    """What ``value`` is now, for a later change in place (`$PATH.append(…)`) not to
+    reach it: a copy of a mutable container, any other value itself (strings, numbers
+    and paths cannot change; copying every variable took 9 ms). ``copy.copy`` is not
+    enough: xonsh's `EnvPath` shares its list with its copy."""
+    if isinstance(value, MutableSequence | MutableMapping | MutableSet):
+        try:
+            return copy.deepcopy(value)
+        except Exception:  # a container that cannot be copied is kept as it is
+            return value
+    return value
 
 
 def _restore_env(backend: Backend, saved: dict[str, object]) -> None:

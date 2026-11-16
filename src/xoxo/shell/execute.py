@@ -5,21 +5,18 @@ from pathlib import Path
 
 from xoxo.compiler import compile_xoxo
 from xoxo.runtime import Session
+from xoxo.runtime.convert import exit_status
 from xoxo.shell.errors import report
 from xoxo.syntax import SourceFile
 
-
-def exit_code(exit_: SystemExit) -> int:
-    """The process exit status that a ``SystemExit`` stands for."""
-    code = exit_.code
-    return code if isinstance(code, int) else int(bool(code))
+__all__ = ["exit_status", "open_script", "run_file", "run_source"]  # for `cli`
 
 
 def run_source(session: Session, src: SourceFile, *, interactive: bool) -> int:
     """Compile and run ``src``; return the exit status of ``$?`` afterwards.
 
     A syntax error or an uncaught exception is reported and gives 1. `exit N` raises
-    ``SystemExit``, which the caller handles (see ``exit_code``).
+    ``SystemExit``, which the caller handles (see ``exit_status``).
     """
     try:
         code = compile_xoxo(src, interactive=interactive)

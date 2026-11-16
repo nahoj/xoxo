@@ -365,6 +365,26 @@ def test_a_result_form_holds_the_result_and_never_raises() -> None:
     assert backend.started == [(Command(("ls",)),), (Command(("false",)),)]
 
 
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ('f"{$HOME=}"', "$HOME='/h'"),
+        ('f"{$? = }"', "$? = <rc=0>"),
+        ('f"x {y}"', "x 5"),
+        ('f"a {y=} b {$HOME}"', "a y=5 b /h"),
+        ('f"{y=:>3}"', "y=  5"),
+    ],
+)
+def test_a_debug_fstring_shows_the_source_not_the_placeholder(
+    text: str, expected: str
+) -> None:
+    """Python copies the text of `{x=}` into the string: it must be the user's."""
+    backend = FakeBackend()
+    backend.env["HOME"] = "/h"
+    _, namespace = run(f"y = 5\nout = {text}", backend)
+    assert namespace["out"] == expected
+
+
 def test_a_condition_in_a_function_returns_the_result() -> None:
     _, namespace = run("def f():\n    return $ make\nr = f()", FakeBackend([(2,)]))
     assert namespace["r"].rcs == (2,)  # type: ignore[attr-defined]

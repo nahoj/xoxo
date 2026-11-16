@@ -7,7 +7,6 @@ the source.
 """
 
 import ast
-import re
 from bisect import bisect_right
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -120,9 +119,6 @@ def _to_source(
     return src.line_col(offset)[0], src.utf8_col(offset)
 
 
-_PLACEHOLDER = re.compile(r"__xh\d+__")
-
-
 def map_syntax_error(
     error: SyntaxError,
     posmap: PosMap,
@@ -132,7 +128,9 @@ def map_syntax_error(
 ) -> XoxoSyntaxError:
     """A ``SyntaxError`` of the rewritten text as an error at the source. ``names``
     gives the source text of each placeholder, which the message may mention."""
-    message = _PLACEHOLDER.sub(lambda m: names.get(m[0], m[0]), error.msg)
+    message = error.msg
+    for name, text in names.items():  # `__xh1__` is not inside `__xh10__`
+        message = message.replace(name, text)
     start, stop = _error_range(error, rewritten, utf8=False)
     if start is None or stop is None:
         return XoxoSyntaxError(Diagnostic(Span(0, 0), message), src)

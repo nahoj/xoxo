@@ -1,5 +1,6 @@
 """Errors at run time are reported at the xoxo source (A§11, E5)."""
 
+import types
 from pathlib import Path
 
 import pytest
@@ -7,6 +8,7 @@ import pytest
 from tests.fakes import FakeBackend
 from xoxo.runtime import Session
 from xoxo.runtime.types import RedirectError
+from xoxo.shell.errors import _innermost_source_position
 from xoxo.shell.execute import run_source
 from xoxo.syntax import SourceFile
 
@@ -16,14 +18,13 @@ def run(
     *,
     interactive: bool = False,
     backend: FakeBackend | None = None,
-) -> tuple[int, list[str]]:
-    """The status and the lines on stderr (captured by the caller's ``capsys``)."""
+) -> int:
+    """The status; stderr is captured by the caller's ``capsys``."""
     backend = backend or FakeBackend()
     backend.env["HOME"] = "/h"
     session = Session(backend, {})
     session.namespace["__xoxo__"] = session.ops
-    status = run_source(session, SourceFile("<xoxo-1>", text), interactive=interactive)
-    return status, []
+    return run_source(session, SourceFile("<xoxo-1>", text), interactive=interactive)
 
 
 def errors(capsys: pytest.CaptureFixture[str], text: str, **kw: object) -> list[str]:
@@ -102,7 +103,7 @@ def test_a_failed_capture_in_a_function_has_its_line_even_when_interactive(
 
 
 def test_a_failed_capture_has_the_status_1(capsys: pytest.CaptureFixture[str]) -> None:
-    status, _ = run("@ x = $(false)", backend=FakeBackend([(1,)]))
+    status = run("@ x = $(false)", backend=FakeBackend([(1,)]))
     assert status == 1
 
 
@@ -135,3 +136,20 @@ def test_the_caret_is_under_the_name_after_a_capture_and_a_multibyte_name(
 def source_line_column(prefix: str) -> int:
     """The column in the printed line: four spaces of indent, then the characters."""
     return 4 + len(prefix)
+
+
+def test_a_traceback_entry_without_an_instruction_gives_its_whole_line() -> None:
+    """`tb_lasti` is -1 when no instruction was recorded: its line is all there is."""
+    session = Session(FakeBackend(), {})
+    session.namespace["__xoxo__"] = session.ops
+    src = SourceFile("<xoxo-1>", "@ import sys\n@ frame = sys._getframe()\n")
+    run_source(session, src, interactive=False)
+    frame = session.namespace["frame"]
+    entry = types.TracebackType(None, frame, -1, 2)  # type: ignore[arg-type]
+    where = _innermost_source_position(entry)
+    assert where is not None
+    assert (src.line_col(where.span.start)[0], where.span.start, where.span.end) == (
+        2,
+        src.offset(2, 0),
+        src.offset(2, len("@ frame = sys._getframe()")),
+    )
