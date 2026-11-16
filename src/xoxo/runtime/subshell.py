@@ -1,0 +1,53 @@
+"""A fork-less subshell (ARCHITECTURE.md §10.3, decision 42).
+
+Python cannot fork a shell cheaply, so a subshell is the same process with the state a
+command can change taken back afterwards: the directory, the environment, the
+directory stack and the umask.
+"""
+
+import copy
+import os
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+from xoxo.runtime.backend import Backend
+
+
+@contextmanager
+def subshell(backend: Backend) -> Iterator[None]:
+    """Run the body, then restore the directory, environment, directory stack and
+    umask as they were: also when the body raises or calls `exit` (``SystemExit``).
+
+    The environment is restored in place (xonsh holds references to the mapping):
+    added variables are deleted, changed ones reset to a copy taken at the start
+    (`$PATH` is a mutable list: the copy is deep).
+    """
+    cwd = os.getcwd()
+    env = {name: _copy(value) for name, value in list(backend.env.items())}
+    dirstack = list(backend.dirstack)
+    umask = os.umask(0)
+    os.umask(umask)
+    try:
+        yield
+    finally:
+        os.umask(umask)
+        backend.dirstack[:] = dirstack
+        backend.chdir(cwd)  # first: it sets `$PWD` and `$OLDPWD`, which the next resets
+        _restore_env(backend, env)
+
+
+def _copy(value: object) -> object:
+    """A copy that a later change to ``value`` (`$PATH.append(…)`) does not reach."""
+    try:
+        return copy.deepcopy(value)
+    except Exception:  # an object that cannot be copied is kept as it is
+        return value
+
+
+def _restore_env(backend: Backend, saved: dict[str, object]) -> None:
+    current = backend.env
+    for name in [name for name in current if name not in saved]:
+        del current[name]
+    for name, value in saved.items():
+        if name not in current or current[name] != value:
+            current[name] = value

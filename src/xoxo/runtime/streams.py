@@ -1,12 +1,16 @@
-"""Temp files and file descriptors (ARCHITECTURE.md §10.3). No fd swaps yet."""
+"""Temp files and file descriptors (ARCHITECTURE.md §10.3)."""
 
 import itertools
+import os
 import shutil
 import sys
 import tempfile
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from pathlib import Path
 
 from xoxo.runtime.convert import decode
+from xoxo.runtime.types import RedirectError
 
 
 class TempDir:
@@ -66,3 +70,40 @@ def flush_std() -> None:
     """
     sys.stdout.flush()
     sys.stderr.flush()
+
+
+@contextmanager
+def destination(targets: Mapping[int, str | Path]) -> Iterator[None]:
+    """Send file descriptors 0, 1 and 2 to files for the extent of a ``with`` (E4).
+
+    ``{1: path}`` opens ``path`` (truncated) as the new stdout, ``{0: path}`` reads it
+    as stdin. Children started inside inherit the swapped descriptor and so do
+    ``print``, callable aliases and ``os.system``. Python's buffers are flushed at both
+    ends; the descriptors are restored, in reverse order, also when the body raises.
+    A target that cannot be opened is a ``RedirectError``.
+    """
+    flush_std()
+    saved: list[tuple[int, int]] = []
+    try:
+        for fd, path in targets.items():
+            saved.append((fd, os.dup(fd)))  # not inheritable, unlike the dup2 target
+            _swap(fd, path)
+        yield
+    finally:
+        flush_std()
+        for fd, copy in reversed(saved):
+            os.dup2(copy, fd)
+            os.close(copy)
+
+
+def _swap(fd: int, path: str | Path) -> None:
+    """Make descriptor ``fd`` refer to the file at ``path``."""
+    flags = os.O_RDONLY if fd == 0 else os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+    try:
+        target = os.open(path, flags, 0o666)
+    except OSError as error:
+        raise RedirectError(f"{path}: {error.strerror}") from None
+    try:
+        os.dup2(target, fd)
+    finally:
+        os.close(target)

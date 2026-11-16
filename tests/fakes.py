@@ -1,5 +1,6 @@
 """Test doubles."""
 
+import os
 from collections.abc import Iterable, Mapping, MutableMapping, Sequence
 from pathlib import Path
 from typing import Literal
@@ -82,7 +83,11 @@ class FakeBackend:
         return None if value is None else str(value)
 
     def chdir(self, path: str) -> None:
-        self.env["PWD"] = path
+        """Like the real backend: the process changes directory."""
+        previous = os.getcwd()
+        os.chdir(path)
+        self.env["OLDPWD"] = previous
+        self.env["PWD"] = os.getcwd()
 
     def take_exit(self) -> int | None:
         status, self.exit_status = self.exit_status, None
