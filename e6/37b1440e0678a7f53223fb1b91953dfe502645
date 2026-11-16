@@ -1,0 +1,37 @@
+src/xoxo/syntax/diagnostics.py
+  s_3917767d12b561::t_2b3d8fedc443bc 27,29,35-52
+src/xoxo/compiler/__init__.py
+  s_3917767d12b561::t_2b3d8fedc443bc 11-20,36
+src/xoxo/cli.py
+  s_3917767d12b561::t_2b3d8fedc443bc 87
+tests/shell/test_errors.py
+  s_3917767d12b561::t_84a3aaf8d6b855 73,98-99
+  s_3917767d12b561::t_83e81418fea275 1-72,74-97,100-137
+src/xoxo/shell/errors.py
+  s_3917767d12b561::t_2b3d8fedc443bc 1-6,12-13,16-19,24-34,36-39,44-50,61-62,69-73,76-78,82-91
+  s_3917767d12b561::t_e3e4577def80fa 11,63-68,74-75,79-81
+src/xoxo/shell/execute.py
+  s_3917767d12b561::t_2b3d8fedc443bc 28
+tests/e2e/test_scripts.py
+  s_3917767d12b561::t_95b09195b3c763 171-172,174,176-177,226-232
+  s_3917767d12b561::t_2c85aa47eb6f0d 117-122,125-126,167-169
+  s_3917767d12b561::t_677e086766eccc 233-234
+TASKS.md
+  s_3917767d12b561::t_95b09195b3c763 1125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e637b1440e0678a7f53223fb1b91953dfe502645",
+  "prompts": {},
+  "sessions": {
+    "s_3917767d12b561": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84ae6f18-7f6e-461c-aee6-0fa50558db8c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
