@@ -21,8 +21,8 @@ def sexpr(node: object) -> str:
             return sexpr(inner)
         case n.UList(operands=operands):
             return f"(ulist{_items(operands)})"
-        case n.UPipeline(elements=elements):
-            return f"(pipe{_items(elements)})"
+        case n.UPipeline(bang=bang, elements=elements, joins=joins):
+            return f"(pipe{' !' if bang else ''}{_joined(elements, joins)})"
         case n.UCommand(assigns=assigns, words=words, redirects=redirects):
             return f"(cmd{_items(assigns)}{_items(words)}{_items(redirects)})"
         case n.Redir(fd=fd, op=op, target=target):
@@ -54,6 +54,14 @@ def sexpr(node: object) -> str:
             return f"({type(node).__name__}{values})"
         case _:
             return repr(node)
+
+
+def _joined(elements: tuple[object, ...], joins: tuple[str, ...]) -> str:
+    """The elements of a pipeline, with `|&` shown between its commands (`|` is not)."""
+    text = _items(elements[:1])
+    for join, element in zip(joins, elements[1:], strict=True):
+        text += (" |&" if join == "|&" else "") + _items((element,))
+    return text
 
 
 def _items(items: tuple[object, ...]) -> str:

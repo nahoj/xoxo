@@ -92,6 +92,8 @@ class _Lowering:
                 elts=[ast.Constant(join) for join in pipeline.joins], ctx=ast.Load()
             )
             keywords.append(ast.keyword("joins", joins))
+        if pipeline.bang:
+            keywords.append(ast.keyword("bang", ast.Constant(True)))
         return self._at(_call(abi.RUN, [cmds], keywords), pipeline.span)
 
     def _cmd(self, command: UCommand | Group) -> ast.Call:

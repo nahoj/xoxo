@@ -458,7 +458,7 @@ against 1 ms): budget restated per keystroke and met with line-start checkpoints
 - [x] T3.7 XonshBackend redirections
 - [x] T3.8 Temp files and `Ops.run` streams
 - [x] T3.9 Redirection syntax
-- [ ] T3.10 `|&` and `! p`
+- [x] T3.10 `|&` and `! p`
 - [ ] T3.11 Pure-U SPEC lines end to end
 
 Lessons from M2 that apply here: glob and tilde errors live in the parser until T3.6;

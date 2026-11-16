@@ -33,9 +33,7 @@ from xoxo.syntax.tokens import Frame, Mode, QuoteFrame, Tok, Token
 _NOT_IMPLEMENTED = {
     Tok.SUBST_OPEN: "`$(…)`",
     Tok.PSUBST_OPEN: "`@(…)`",
-    Tok.BANG: "`!`",
     Tok.GROUP_OPEN: "groups",
-    Tok.PIPE_AMP: "`|&`",
     Tok.AND_AND: "`&&` and `||`",
     Tok.OR_OR: "`&&` and `||`",
     Tok.AMP: "`&`",
@@ -55,6 +53,7 @@ _REDIRECTS: dict[str, tuple[int, RedirOp, int | None]] = {
     "2>": (2, ">", None), "2>>": (2, ">>", None),
     "2>&1": (2, "dup", 1), "1>&2": (1, "dup", 2), ">&2": (1, "dup", 2),
 }  # fmt: skip
+_JOINS: dict[Tok, Literal["|", "|&"]] = {Tok.PIPE: "|", Tok.PIPE_AMP: "|&"}
 # Tokens that start or continue a word.
 _WORD_START = frozenset(
     {
@@ -170,19 +169,27 @@ class _Parser:
         return Hole(span, ulist)
 
     def _pipeline(self, start: Token) -> UPipeline:
-        elements = [self._command(start)]
+        """[`!`] command (`|` or `|&` command)*"""
+        first = self._peek()
+        bang = first if first is not None and first.kind is Tok.BANG else None
+        if bang is not None:
+            self.i += 1
+        elements = [self._command(bang or start)]
         joins: list[Literal["|", "|&"]] = []
         while (token := self._peek()) is not None:
-            if token.kind is Tok.PIPE:
+            if token.kind in _JOINS:
                 self.i += 1
-                joins.append("|")
+                joins.append(_JOINS[token.kind])
                 elements.append(self._command(token))
             elif token.kind in (Tok.NEWLINE, Tok.SEMI, Tok.COMMENT):
                 break
             else:
                 raise self._not_implemented(token)
-        span = Span(elements[0].span.start, elements[-1].span.end)
-        return UPipeline(span, False, tuple(elements), tuple(joins), frozenset())
+        begin = elements[0].span.start if bang is None else bang.start
+        span = Span(begin, elements[-1].span.end)
+        return UPipeline(
+            span, bang is not None, tuple(elements), tuple(joins), frozenset()
+        )
 
     def _command(self, previous: Token) -> UCommand:
         """Env assignments and words up to the next operator; ``previous`` is the
@@ -195,13 +202,16 @@ class _Parser:
                 assigns.append(self._env_assign())
             elif token.kind is Tok.REDIR:
                 redirects.append(self._redirect())
+            elif token.kind is Tok.BANG:
+                raise self._fail(token, "`!` can only start a pipeline")
             elif token.kind in _WORD_START:
                 words.append(self._word())
             else:
                 break
         if not words:
-            if previous.kind is Tok.PIPE:
-                raise self._fail(previous, "missing command after `|`")
+            if previous.kind in _JOINS or previous.kind is Tok.BANG:
+                symbol = self._text(previous)
+                raise self._fail(previous, f"missing command after `{symbol}`")
             # Only a `|` can follow a statement start that has no word.
             token = self._peek()
             assert token is not None

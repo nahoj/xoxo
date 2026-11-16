@@ -163,6 +163,26 @@ def test_redirection_errors_are_one_line_with_status_1(xoxo, tmp_path: Path) -> 
     )
 
 
+def test_bang_inverts_the_status(xoxo) -> None:  # type: ignore[no-untyped-def]
+    assert xoxo("-c", "! false; echo $?").stdout == "0\n"
+    assert xoxo("-c", "! true; echo $?").stdout == "1\n"
+    done = xoxo("-c", "! false")
+    assert (done.stdout, done.returncode) == ("", 0)
+    done = xoxo("-c", "! true")
+    assert done.returncode == 1
+    assert xoxo("-c", "! grep -q x /dev/null; echo $?").stdout == "0\n"
+    assert xoxo("-c", "! echo hi | cat").stdout == "hi\n"
+
+
+def test_pipe_and(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", "sh -c 'echo e >&2' |& tr a-z A-Z")
+    assert (done.stdout, done.stderr, done.returncode) == ("E\n", "", 0)
+    done = xoxo("-c", "sh -c 'echo o; echo e >&2' |& sort")
+    assert done.stdout == "e\no\n"
+    done = xoxo("-c", "sh -c 'echo e >&2' | cat")  # a plain pipe leaves stderr alone
+    assert (done.stdout, done.stderr) == ("", "e\n")
+
+
 def test_a_glob_cannot_be_a_command(xoxo) -> None:  # type: ignore[no-untyped-def]
     done = xoxo("-c", "*.py")
     assert done.returncode == 1

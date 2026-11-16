@@ -307,3 +307,55 @@ def test_a_redirection_that_cannot_capture_needs_a_target() -> None:
         parse(SourceFile("t", "cat <"))
     with pytest.raises(XoxoSyntaxError, match="`>` needs a target"):
         parse(SourceFile("t", "ls > > f"))
+
+
+# `|&` and `!` (T3.10): `|&` is shown between the commands, `!` after `pipe`.
+PIPELINES = [
+    ("make |& tee log", "(module (ulist (pipe (cmd make) |& (cmd tee log))))"),
+    ("a | b |& c | d", "(module (ulist (pipe (cmd a) (cmd b) |& (cmd c) (cmd d))))"),
+    ("a|&b", "(module (ulist (pipe (cmd a) |& (cmd b))))"),
+    ("! grep -q x f", "(module (ulist (pipe ! (cmd grep -q x f))))"),
+    ("! a | b", "(module (ulist (pipe ! (cmd a) (cmd b))))"),
+    ("!  a |& b", "(module (ulist (pipe ! (cmd a) |& (cmd b))))"),
+    ("! A=1 a > f", "(module (ulist (pipe ! (cmd (set A 1) a (redir 1 > f)))))"),
+    ("a |&\n  b", "(module (ulist (pipe (cmd a) |& (cmd b))))"),  # a continued line
+    (
+        "!a",
+        "(module (ulist (pipe (cmd !a))))",
+    ),  # `!` is an operator before a space only
+]
+
+
+@pytest.mark.parametrize(("text", "expected"), PIPELINES, ids=[r[0] for r in PIPELINES])
+def test_pipelines(text: str, expected: str) -> None:
+    assert p(text) == expected
+
+
+def test_pipeline_node_fields() -> None:
+    module = parse(SourceFile("t", "ls; ! a |& b"))
+    pipeline = module.body.pieces[-1].node.operands[0].pieces[0].node  # type: ignore[union-attr]
+    assert (pipeline.bang, pipeline.joins) == (True, ("|&",))
+    assert (pipeline.span.start, pipeline.span.end) == (4, 12)
+    plain = (
+        parse(SourceFile("t", "a | b")).body.pieces[0].node.operands[0].pieces[0].node
+    )  # type: ignore[union-attr]
+    assert (plain.bang, plain.joins) == (False, ("|",))
+
+
+@pytest.mark.parametrize(
+    ("text", "message", "span"),
+    [
+        ("!", "missing command after `!`", (0, 1)),
+        ("! | a", "missing command after `!`", (0, 1)),
+        ("a |& | b", "missing command after `|&`", (2, 4)),
+        ("a |&", "missing command after `|&`", (2, 4)),
+        ("a | ! b", "`!` can only start a pipeline", (4, 5)),
+        ("A=1 ! b", "`!` can only start a pipeline", (4, 5)),
+    ],
+)
+def test_pipeline_errors(text: str, message: str, span: tuple[int, int]) -> None:
+    with pytest.raises(XoxoSyntaxError) as info:
+        parse(SourceFile("t", text))
+    diagnostic = info.value.diagnostic
+    assert diagnostic.message == message
+    assert (diagnostic.span.start, diagnostic.span.end) == span

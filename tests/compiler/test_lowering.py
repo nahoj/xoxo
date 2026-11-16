@@ -72,6 +72,14 @@ GOLDEN = [
         "O.run([O.cmd(['cmd'], env=[('A', O.word(('bare', '~/x'), glob=False)),"
         " ('B', '*.py'), ('C', O.word(('env', 'X'), glob=False)), ('D', 'a b')])])",
     ),
+    # `|&` and `!` (T3.10)
+    ("make |& tee log", "O.run([O.cmd(['make']), O.cmd(['tee', 'log'])], joins=('|&',))"),
+    (
+        "a | b |& c",
+        "O.run([O.cmd(['a']), O.cmd(['b']), O.cmd(['c'])], joins=('|', '|&'))",
+    ),
+    ("! grep -q x f", "O.run([O.cmd(['grep', '-q', 'x', 'f'])], bang=True)"),
+    ("! a | b", "O.run([O.cmd(['a']), O.cmd(['b'])], joins=('|',), bang=True)"),
     # redirections (T3.9)
     ("cat < f", "O.run([O.cmd(['cat'], redirects=[O.redir(0, '<', 'f')])])"),
     ("ls > $X", "O.run([O.cmd(['ls'], redirects=[O.redir(1, '>', O.word(('env', 'X')))])])"),
