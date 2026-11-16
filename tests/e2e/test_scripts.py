@@ -334,3 +334,46 @@ def test_spec_14_find_exec(xoxo, tmp_path: Path) -> None:  # type: ignore[no-unt
     assert (done.stdout, done.returncode) == ("", 0), done.stderr
     left = sorted(str(p.relative_to(work)) for p in work.rglob("*") if p.is_file())
     assert left == ["keep.txt", "sub/keep.py"]
+
+
+# --- SPEC §14, the lines of M5 --------------------------------------------------------
+
+
+def test_spec_14_m5_script(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    """The M5 lines in one `xoxo FILE` run, with `git` and `ping` as stand-ins."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name, body in {
+        "git": 'case "$1" in diff) exit 0;; rev-list) echo 42;; *) echo "git $*";; esac',
+        "ping": "exit 0",
+    }.items():
+        (bin_dir / name).write_text(f"#!/bin/sh\n{body}\n")
+        (bin_dir / name).chmod(0o755)
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "a.py").write_text("x\n")
+    script = tmp_path / "m5.xo"
+    script.write_text(
+        "@ import time\n"
+        "@ from pathlib import Path\n"
+        "@ n = 3\n"
+        "@ host = 'h'\n"
+        "@ todo = [1, 2]\n"
+        "$ type ls > /dev/null\n"
+        'git commit -m @(f"wip {n}")\n'
+        'echo "Hello $USER, you have @(len(todo)) items"\n'
+        'for f in Path("src").rglob("*.py"): $ wc -l @(f)\n'
+        'if $ git diff --quiet: print("clean")\n'
+        "while not $ ping -c1 -W1 @(host) > /dev/null: time.sleep(1)\n"
+        "@ x = 1\n"
+        "if x:\n"
+        "    $ echo in a block\n"
+        "n = $(git rev-list --count HEAD)\n"
+        "@ print(n)\n"
+    )
+    done = xoxo(str(script), path=bin_dir)
+    assert done.returncode == 0, done.stderr
+    lines = done.stdout.splitlines()
+    assert lines[0] == "git commit -m wip 3"
+    assert lines[1].endswith("you have 2 items") and lines[1].startswith("Hello ")
+    assert lines[2:] == ["1 src/a.py", "clean", "in a block", "42"]

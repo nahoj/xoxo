@@ -1123,7 +1123,7 @@ must come from the session, not from `os`.
 - [x] T5.8 `$(L)` and `Ops.capture`
 - [x] T5.9 Effect rule and display
 - [x] T5.10 Errors at xoxo positions
-- [ ] T5.11 M5 end to end
+- [x] T5.11 M5 end to end
 
 Lessons from M1–M3 that apply here: the scanner already handles every P form (M2): if a
 task seems to need a scanner change, stop and report; the parser trusts the frames

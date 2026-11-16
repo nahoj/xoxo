@@ -1,5 +1,7 @@
 """The REPL driven by prompt_toolkit's pipe input, with a real xonsh session."""
 
+import threading
+import time
 from collections.abc import Iterator
 from typing import Any
 
@@ -197,3 +199,28 @@ def test_an_expression_in_a_block_must_have_an_effect(
     assert captured.out == "next\n"
     assert "an expression statement must be a call" in captured.err
     assert "hint: prefix with `$ ` to run it as a command" in captured.err
+
+
+def test_tab_completes_a_name_assigned_in_an_earlier_input(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    """M4's Python provider over the live namespace. Completion runs in a thread, so
+    the keys after Tab wait for it."""
+    shell, pipe = repl
+
+    def type_keys() -> None:
+        pipe.send_text(f"@ answer = 42{ENTER}")
+        time.sleep(0.5)
+        pipe.send_text("@ ans")
+        time.sleep(0.1)
+        pipe.send_text("\t")
+        time.sleep(1.0)
+        pipe.send_text(f"{ENTER}")
+        time.sleep(0.5)
+        pipe.send_text(CTRL_D)
+
+    typist = threading.Thread(target=type_keys, daemon=True)
+    typist.start()
+    shell.run()
+    typist.join(5)
+    assert capfd.readouterr().out == "42\n"
