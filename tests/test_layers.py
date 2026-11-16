@@ -16,7 +16,12 @@ INTERNAL: dict[str, tuple[str, ...]] = {
     "xoxo.syntax": ("xoxo.syntax",),
     "xoxo.compiler": ("xoxo.compiler", "xoxo.syntax"),
     "xoxo.runtime": ("xoxo.runtime",),
-    "xoxo.completion": ("xoxo.completion", "xoxo.syntax", "xoxo.runtime.types"),
+    "xoxo.completion": (
+        "xoxo.completion",
+        "xoxo.syntax",
+        "xoxo.runtime.types",
+        "xoxo.config",
+    ),
     "xoxo.shell": (
         "xoxo.shell",
         "xoxo.syntax",

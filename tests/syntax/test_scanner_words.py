@@ -206,6 +206,9 @@ COMMENTS = [
         f'{S} W_TEXT[a] DQ_OPEN["] DQ_TEXT[# no] DQ_CLOSE["] COMMENT[# yes]',
     ),
     ("a 'x'#c", f"{S} W_TEXT[a] W_SQ['x'] W_TEXT[#c]"),
+    # an escaped blank does not end the word: found by the quoting round trip (T4.5)
+    ("a\\ #c", f"{S} W_TEXT[a] W_ESC[\\ ] W_TEXT[#c]"),
+    ("a b\\ #c d", f"{S} W_TEXT[a] W_TEXT[b] W_ESC[\\ ] W_TEXT[#c] W_TEXT[d]"),
 ]
 
 

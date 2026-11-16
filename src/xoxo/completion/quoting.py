@@ -9,8 +9,8 @@ one gets the shortest form that the scanner reads back as the name:
 - whitespace, several specials, or characters no backslash can express (a newline, a
   backquote): `'…'`; with a `'` in the name too, backslashes, or `"…"` when needed.
 
-A finished word is closed and followed by one space (unless the provider says
-``nospace``); a directory ends with `/` and keeps its quote open. A word with a
+A finished word is closed and followed by one space; a directory (ending with `/`) and
+a word that the provider says goes on (``nospace``) keep their quote open. A word with a
 substitution (its prefix is source text) is never rewritten: only what follows its last
 `/` is replaced.
 """
@@ -89,21 +89,19 @@ def _word(
         opener, body = _in_context(name, quote, start_of_word=False, place="argument")
         return _finish(opener + body, opener, cand, quote), start + begin
     # A value: the whole word is written again, with the directory typed so far.
-    directory = prefix[:slash]
-    head = ""
-    if not quote and (tilde := _TILDE_PREFIX.match(directory)):
-        head, directory = tilde.group(), directory[tilde.end() :]  # a real `~`
-    opener, body = _in_context(
-        directory + name, quote, start_of_word=not head, place=place
-    )
+    full, head = prefix[:slash] + name, ""
+    if not quote and prefix.startswith("~") and (tilde := _TILDE_PREFIX.match(full)):
+        head, full = tilde.group(), full[tilde.end() :]  # a real `~` stays unquoted
+    opener, body = _in_context(full, quote, start_of_word=not head, place=place)
     text = head + (quote or opener) + body
     return _finish(text, opener, cand, quote), start
 
 
 def _finish(text: str, opener: str, cand: Candidate, quote: Quote) -> str:
-    """Close the quote and add a space after a finished word; a directory stays open."""
+    """Close the quote and add a space after a finished word. A directory, and a word
+    that the provider says goes on (``nospace``), keep their quote open."""
     closer = quote or (opener[:1] if opener[:1] in ("'", '"') else "")
-    if cand.kind == "dir":
+    if cand.kind == "dir" or cand.nospace:
         return text
     return text + closer + ("" if cand.nospace else " ")
 

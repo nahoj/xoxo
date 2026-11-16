@@ -93,7 +93,9 @@ class ScanState:
             return True
         before = self.text[start - 1]
         if before in BLANKS:
-            return True
+            # An escaped blank (`a\ b`) does not separate words.
+            last = self.tokens[-1] if self.tokens else None
+            return not (last and last.kind is Tok.W_ESC and last.end == start)
         if before == "\n":
             # A backslash-newline is removed: what follows it is as separate from
             # what precedes it as the backslash was.

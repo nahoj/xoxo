@@ -221,7 +221,7 @@ shell.
 
 ```
 cli ──▶ shell ──▶ compiler ──▶ syntax
-          │  └──▶ completion ──▶ syntax, runtime.types
+          │  └──▶ completion ──▶ syntax, runtime.types, config
           └─────▶ runtime ──▶ (stdlib)         runtime.xonsh_backend ──▶ xonsh
 ```
 
@@ -230,7 +230,8 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
   generates are listed in `compiler/abi.py`, and a test checks `runtime.ops.Ops` has each.
 - `runtime` (all but `xonsh_backend`): stdlib only. Never imports `compiler`.
 - `runtime.xonsh_backend`: `runtime.backend`, `runtime.types`, `xonsh`.
-- `completion`: `syntax`, `runtime.types` (for `Result` attributes), stdlib. It reads
+- `completion`: `syntax`, `runtime.types` (for `Result` attributes), `config` (timeouts,
+  `carapace`), stdlib. It reads
   runtime data through `completion.sources.Sources` (§13.2), never through xonsh.
 - `shell`: everything. `shell.startup` is the only code that instantiates
   `XonshBackend`.
@@ -1156,12 +1157,25 @@ paths are part of its answer; paths are not merged blindly.
 
 ### 13.4 External provider: carapace
 
-`carapace <cmd> export <cmd> <argv…> <prefix>` in a subprocess, with
-`timeout=config.completion_timeout`. JSON `values[].value/display/description`,
-`nospace`, `messages` (E10). Values arrive unquoted, so xoxo quotes them (§13.6). Empty
-result with messages → shown as a non-inserting marker. Timeout or failure → marker
-`carapace: timed out` / `carapace: failed` (criterion P4). `carapace --list` (JSON keyed
-by command) is read once during warm-up.
+`carapace <cmd> export <cmd> <argv…> <prefix>` in a subprocess, run in the session's
+directory, with `timeout=config.completion_timeout` (the child is killed and reaped when
+it expires). JSON `values[].value/display/description`, `nospace`, `messages` (E10).
+Measured with carapace-bin 1.8.2 (T4.9):
+
+- Values are **whole words**, unquoted: `ls --color=a` gives `--color=always`, so a value
+  replaces the whole typed word and `Word`s are passed decoded (a word with a
+  substitution is not passed: marker, no call).
+- `nospace` is a **string of characters** (`/`, `=`, `,./:=@`): a value that ends with
+  one of them is not finished (no space after it; a quote stays open).
+- Values come grouped by `tag` in the order carapace wants: ranked with `ordered=True`.
+- carapace also answers files (`ls ./`), so a routed command is not given the paths
+  provider as well. `carapace --list` is a JSON object keyed by command (bridged zsh,
+  fish and bash completers included; each entry has a `group`).
+
+Empty result with messages → shown as a non-inserting marker. Timeout or failure →
+marker `carapace: timed out` / `carapace: failed` (criterion P4); a missing binary or
+`config.carapace = False` → `carapace: not available` and an empty command list.
+`carapace --list` is read once during warm-up (a failed read is asked again later).
 
 ### 13.5 Python completion, static only
 

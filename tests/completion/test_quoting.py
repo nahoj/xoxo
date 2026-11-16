@@ -93,7 +93,10 @@ ROWS = [
     ('ls "my d¦', dir_("my dir"), 'ls "my dir/'),
     ("ls '''x¦", file("a'b''c"), "ls '''a'''\\''''b'''\\'\\''''c''' "),
     ('ls """x¦', file('a"""b'), 'ls """a\\"\\"\\"b""" '),
-    ("ls 'x¦", file("y", nospace=True), "ls 'y'"),
+    ("ls 'x¦", file("y", nospace=True), "ls 'y"),
+    ("ls ¦", file("a b", nospace=True), "ls 'a b"),
+    ("ls ~/Do¦", of("value", "~/Docs/"), "ls ~/Docs/ "),
+    ("ls ~/Do¦", Candidate("~/Docs x/", "value", nospace=True), "ls ~/'Docs x/"),
     # a tilde that is real stays, whatever follows
     ("ls ~/Do¦", file("Docs x"), "ls ~/'Docs x' "),
     ("ls ~/¦", dir_("a b"), "ls ~/'a b/"),
