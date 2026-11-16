@@ -114,10 +114,16 @@ def test_glob(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
 def test_expansion_errors_are_one_line_with_status_1(xoxo) -> None:  # type: ignore[no-untyped-def]
     done = xoxo("-c", "echo *.zzz; echo not-reached")
     assert (done.stdout, done.returncode) == ("", 1)
-    assert done.stderr == "xoxo: no match for '*.zzz'\n"
+    assert done.stderr.splitlines() == [
+        '  File "<string>", line 1',
+        "    echo *.zzz; echo not-reached",
+        "         ^^^^^",
+        "xoxo: no match for '*.zzz'",
+    ]
     done = xoxo("-c", "echo $NOPE_XOXO")
     assert done.stdout == ""
-    assert (done.stderr, done.returncode) == ("xoxo: $NOPE_XOXO is not set\n", 1)
+    assert done.stderr.splitlines()[-1] == "xoxo: $NOPE_XOXO is not set"
+    assert done.returncode == 1
 
 
 def test_output_redirections(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
@@ -158,17 +164,17 @@ def test_redirection_errors_are_one_line_with_status_1(xoxo, tmp_path: Path) -> 
     (tmp_path / "b.log").write_text("")
     done = xoxo("-c", "echo hi > *.log; echo not-reached")
     assert (done.stdout, done.returncode) == ("", 1)
-    assert done.stderr == "xoxo: redirection target: expands to 2 words, expected one\n"
+    assert done.stderr.splitlines()[-1] == (
+        "xoxo: redirection target: expands to 2 words, expected one"
+    )
     done = xoxo("-c", "echo hi > /nonexistent/x")
-    assert (done.stderr, done.returncode) == (
-        "xoxo: /nonexistent/x: no such file or directory\n",
-        1,
+    assert done.stderr.splitlines()[-1] == (
+        "xoxo: /nonexistent/x: no such file or directory"
     )
+    assert done.returncode == 1
     done = xoxo("-c", "cat < nope")
-    assert (done.stderr, done.returncode) == (
-        "xoxo: nope: no such file or directory\n",
-        1,
-    )
+    assert done.stderr.splitlines()[-1] == "xoxo: nope: no such file or directory"
+    assert done.returncode == 1
 
 
 def test_bang_inverts_the_status(xoxo) -> None:  # type: ignore[no-untyped-def]
@@ -215,6 +221,15 @@ def test_command_not_found(xoxo) -> None:  # type: ignore[no-untyped-def]
 def test_a_capture_runs_in_a_subshell(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
     done = xoxo("-c", "echo $(cd /; pwd) $(pwd) $(FOO=1 env | grep FOO)")
     assert done.stdout == f"/ {tmp_path.resolve()} FOO=1\n", done.stderr
+
+
+def test_the_e2e_scenario_of_e5(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", "echo ok\n@ x = $(echo a) + undefined_é")
+    assert done.returncode == 1
+    lines = done.stderr.splitlines()
+    assert "    @ x = $(echo a) + undefined_é" in lines
+    caret = lines[lines.index("    @ x = $(echo a) + undefined_é") + 1]
+    assert (caret.index("^"), caret.count("^")) == (4 + len("@ x = $(echo a) + "), 11)
 
 
 def test_a_failed_capture_is_an_error(xoxo) -> None:  # type: ignore[no-untyped-def]

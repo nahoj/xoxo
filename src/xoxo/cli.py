@@ -84,7 +84,7 @@ def _dump(options: argparse.Namespace) -> int:
     try:
         print(dump(src, cast("Stage", options.dump)))
     except XoxoSyntaxError as error:
-        report(error)
+        report(error, interactive=False)
         return 1
     return 0
 

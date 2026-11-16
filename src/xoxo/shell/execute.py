@@ -25,7 +25,7 @@ def run_source(session: Session, src: SourceFile, *, interactive: bool) -> int:
         code = compile_xoxo(src, interactive=interactive)
         exec(code, session.namespace)
     except Exception as error:  # includes XoxoSyntaxError
-        report(error)
+        report(error, interactive=interactive)
         return 1
     return session.last_result.rc
 

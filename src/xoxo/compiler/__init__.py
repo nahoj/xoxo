@@ -8,7 +8,16 @@ from xoxo.compiler.lower import lower_module
 from xoxo.compiler.posmap import source_syntax_error
 from xoxo.syntax import SourceFile, parse
 
-__all__ = ["compile_xoxo"]
+__all__ = ["compile_xoxo", "source_of"]
+
+# The source of every compiled input, by name: tracebacks name them, and so do the
+# error reports that draw carets under the source (A§11).
+_SOURCES: dict[str, SourceFile] = {}
+
+
+def source_of(filename: str) -> SourceFile | None:
+    """The xoxo source compiled under ``filename``, or None for any other file."""
+    return _SOURCES.get(filename)
 
 
 def compile_xoxo(src: SourceFile, *, interactive: bool) -> CodeType:
@@ -24,6 +33,7 @@ def compile_xoxo(src: SourceFile, *, interactive: bool) -> CodeType:
     except SyntaxError as error:  # `return` outside a function, `nonlocal` at top
         raise source_syntax_error(error, src) from None
     _register_source(src)
+    _SOURCES[src.name] = src
     return code
 
 

@@ -1122,7 +1122,7 @@ must come from the session, not from `os`.
 - [x] T5.7 Destination and subshell
 - [x] T5.8 `$(L)` and `Ops.capture`
 - [x] T5.9 Effect rule and display
-- [ ] T5.10 Errors at xoxo positions
+- [x] T5.10 Errors at xoxo positions
 - [ ] T5.11 M5 end to end
 
 Lessons from M1–M3 that apply here: the scanner already handles every P form (M2): if a

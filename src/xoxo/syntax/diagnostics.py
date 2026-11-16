@@ -24,20 +24,29 @@ class XoxoSyntaxError(Exception):
 
     def render(self) -> str:
         """The user-facing report: location, source line, carets, message, hint."""
-        diagnostic, src = self.diagnostic, self.src
-        line, col = src.line_col(diagnostic.span.start)
-        text = src.line_text(line)
-        end_line, end_col = src.line_col(diagnostic.span.end)
-        end = end_col if end_line == line else len(text)
-        # Keep tabs in the padding so the carets stay under the source line.
-        padding = "".join(c if c == "\t" else " " for c in text[:col])
-        carets = "^" * max(end - col, 1)
+        diagnostic = self.diagnostic
         lines = [
-            f'  File "{src.name}", line {line}',
-            f"    {text}",
-            f"    {padding}{carets}",
+            *location_lines(self.src, diagnostic.span),
             f"xoxo: {diagnostic.message}",
         ]
         if diagnostic.hint:
             lines.append(f"hint: {diagnostic.hint}")
         return "\n".join(lines)
+
+
+def location_lines(src: SourceFile, span: Span) -> list[str]:
+    """Where ``span`` is: the file and line, the source line, carets under the span
+    (to the end of the first line when it goes on). The one caret renderer, for syntax
+    errors and for errors at run time."""
+    line, col = src.line_col(span.start)
+    text = src.line_text(line)
+    end_line, end_col = src.line_col(span.end)
+    end = end_col if end_line == line else len(text)
+    # Keep tabs in the padding so the carets stay under the source line.
+    padding = "".join(c if c == "\t" else " " for c in text[:col])
+    carets = "^" * max(end - col, 1)
+    return [
+        f'  File "{src.name}", line {line}',
+        f"    {text}",
+        f"    {padding}{carets}",
+    ]
