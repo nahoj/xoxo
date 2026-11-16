@@ -3,6 +3,7 @@ import linecache
 
 import pytest
 
+from tests.cases import PURE_U, SPEC_14
 from tests.fakes import FakeBackend
 from xoxo.compiler import compile_xoxo
 from xoxo.compiler.lower import lower_module
@@ -150,3 +151,38 @@ def test_compile_registers_the_source_in_linecache() -> None:
 def test_syntax_errors_propagate() -> None:
     with pytest.raises(XoxoSyntaxError, match="not implemented yet"):
         compile_xoxo(SourceFile("<xoxo-1>", "ls $(x)"), interactive=True)
+
+
+# SPEC §14, the lines that are pure Unix text (M3 exit): source -> lowering.
+SPEC_LINES = {
+    "ls -la | grep py": (
+        "O.run([O.cmd(['ls', '-la']), O.cmd(['grep', 'py'])], joins=('|',))"
+    ),
+    "EDITOR=vim git rebase -i HEAD~3": (
+        "O.run([O.cmd(['git', 'rebase', '-i', 'HEAD~3'], env=[('EDITOR', 'vim')])])"
+    ),
+    "find . -name '*.orig' -exec rm {} \\;": (
+        "O.run([O.cmd(['find', '.', '-name', '*.orig', '-exec', 'rm', '{}', ';'])])"
+    ),
+    "rg '\\bfoo\\b' src": "O.run([O.cmd(['rg', '\\\\bfoo\\\\b', 'src'])])",
+    "ssh user@host uptime": "O.run([O.cmd(['ssh', 'user@host', 'uptime'])])",
+    'echo "exit status: $?"': (
+        "O.run([O.cmd(['echo', O.word(('lit', 'exit status: '), ('status',))])])"
+    ),
+}
+
+
+def test_spec_lines_are_all_covered() -> None:
+    assert set(SPEC_LINES) == set(PURE_U)
+
+
+@pytest.mark.parametrize(("text", "expected"), SPEC_LINES.items())
+def test_spec_line_lowering(text: str, expected: str) -> None:
+    assert unparse(text) == expected.replace("O.", "__xoxo__.")
+
+
+@pytest.mark.parametrize("text", [line for line in SPEC_14 if line not in PURE_U])
+def test_the_other_spec_lines_are_not_implemented_yet(text: str) -> None:
+    """Never another reading (A§1 principle 5): an error until M5 and M6."""
+    with pytest.raises(XoxoSyntaxError):
+        compile_xoxo(SourceFile("<spec>", text), interactive=True)

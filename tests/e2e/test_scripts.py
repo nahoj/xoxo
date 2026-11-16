@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.cases import PURE_U
 from tests.conftest import STATE_VARS
 
 pytestmark = pytest.mark.e2e
@@ -19,12 +20,14 @@ def xoxo(tmp_path: Path):  # type: ignore[no-untyped-def]
     env = {**os.environ, **{name: str(state / name.lower()) for name in STATE_VARS}}
     env["HOME"] = str(state)
 
-    def run(*args: str) -> subprocess.CompletedProcess[str]:
+    def run(*args: str, path: Path | None = None) -> subprocess.CompletedProcess[str]:
+        """``path``: a directory of stand-in commands, first in PATH."""
+        child = env if path is None else {**env, "PATH": f"{path}:{env['PATH']}"}
         return subprocess.run(
             [sys.executable, "-m", "xoxo", *args],
             capture_output=True,
             text=True,
-            env=env,
+            env=child,
             cwd=tmp_path,
             timeout=60,
         )
@@ -239,3 +242,64 @@ def test_missing_script(xoxo) -> None:  # type: ignore[no-untyped-def]
 
 def test_no_rc_is_accepted(xoxo) -> None:  # type: ignore[no-untyped-def]
     assert xoxo("--no-rc", "-c", "echo hi").stdout == "hi\n"
+
+
+# --- SPEC §14, the lines that are pure Unix text (M3 exit) ---------------------------
+
+
+@pytest.fixture
+def stand_ins(tmp_path: Path) -> Path:
+    """A directory of harmless `git`, `rg` and `ssh`: each prints what it got."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    scripts = {
+        "git": 'printf \'git[%s] %s\\n\' "$EDITOR" "$*"',
+        "rg": 'printf \'rg %s %s\\n\' "$1" "$2"',  # echo would read `\\b` as an escape
+        "ssh": "printf 'ssh %s\\n' \"$*\"",
+    }
+    for name, body in scripts.items():
+        script = bin_dir / name
+        script.write_text(f"#!/bin/sh\n{body}\n")
+        script.chmod(0o755)
+    return bin_dir
+
+
+def test_spec_14_listing_pipeline(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    work = tmp_path / "work"
+    work.mkdir()
+    for name in ("a.py", "b.txt"):
+        (work / name).write_text("")
+    assert "ls -la | grep py" in PURE_U
+    done = xoxo("-c", f"cd {work}\nls -la | grep py")
+    assert done.returncode == 0, done.stderr
+    assert [line.split()[-1] for line in done.stdout.splitlines()] == ["a.py"]
+
+
+# (line, stdout): the commands that are not harmless run as stand-ins
+STAND_IN_LINES = [
+    ("EDITOR=vim git rebase -i HEAD~3", "git[vim] rebase -i HEAD~3\n"),
+    ("rg '\\bfoo\\b' src", "rg \\bfoo\\b src\n"),
+    ("ssh user@host uptime", "ssh user@host uptime\n"),
+    ('echo "exit status: $?"', "exit status: 0\n"),
+    ('false; echo "exit status: $?"', "exit status: 1\n"),
+]
+
+
+@pytest.mark.parametrize(("line", "stdout"), STAND_IN_LINES)
+def test_spec_14_line(xoxo, stand_ins: Path, line: str, stdout: str) -> None:  # type: ignore[no-untyped-def]
+    assert line in PURE_U or line.startswith("false;")
+    done = xoxo("-c", line, path=stand_ins)
+    assert (done.stdout, done.returncode) == (stdout, 0), done.stderr
+
+
+def test_spec_14_find_exec(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    work = tmp_path / "work"
+    (work / "sub").mkdir(parents=True)
+    for name in ("a.orig", "keep.txt", "sub/b.orig", "sub/keep.py"):
+        (work / name).write_text("")
+    line = "find . -name '*.orig' -exec rm {} \\;"
+    assert line in PURE_U
+    done = xoxo("-c", f"cd {work}\n{line}")
+    assert (done.stdout, done.returncode) == ("", 0), done.stderr
+    left = sorted(str(p.relative_to(work)) for p in work.rglob("*") if p.is_file())
+    assert left == ["keep.txt", "sub/keep.py"]

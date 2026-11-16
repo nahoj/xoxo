@@ -27,6 +27,18 @@ SPEC_14 = [
     "make -j8 2> ?> .err.splitlines() |> len",
 ]
 
+# The lines of SPEC §14 that are pure Unix text: M3 runs them (the others need `&&`,
+# groups, `@(…)`, captures or Python, from M5).
+PURE_U = [
+    "ls -la | grep py",
+    "EDITOR=vim git rebase -i HEAD~3",
+    "find . -name '*.orig' -exec rm {} \\;",
+    "rg '\\bfoo\\b' src",
+    "ssh user@host uptime",
+    'echo "exit status: $?"',
+]
+assert all(line in SPEC_14 for line in PURE_U)
+
 # The xoxo column of SPEC §12, with names for the parts.
 SPEC_12 = [
     "p",
