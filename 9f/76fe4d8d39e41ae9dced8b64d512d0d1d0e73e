@@ -1,0 +1,14 @@
+NOTES/architecture-input.md
+  h_96cd7f7b70c4c3 2,4,10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9f76fe4d8d39e41ae9dced8b64d512d0d1d0e73e",
+  "prompts": {},
+  "humans": {
+    "h_96cd7f7b70c4c3": {
+      "author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
