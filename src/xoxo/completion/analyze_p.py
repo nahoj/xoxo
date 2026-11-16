@@ -36,13 +36,15 @@ _PIPES = frozenset({Tok.VPIPE, Tok.RPIPE, Tok.LPIPE, Tok.UPIPE})
 _FINISHED = frozenset({Tok.PY_CLOSE, Tok.PY_STR, Tok.CLOSE, Tok.VAR, Tok.STATUS})
 
 
-def python_context(text: str, cursor: int, result: ScanResult) -> Context:
-    """The context at a cursor in Python text."""
+def python_context(
+    text: str, cursor: int, result: ScanResult, tokens: list[Token]
+) -> Context:
+    """The context at a cursor in Python text; ``tokens`` are those of the statement
+    at the cursor (the readers look no further back)."""
     top = result.stack[-1]
     if isinstance(top, PStringFrame):
         return _string(text, cursor, top)
-    reader = _Reader(text, cursor, result)
-    return reader.context()
+    return _Reader(text, cursor, result, tokens).context()
 
 
 def _string(text: str, cursor: int, frame: PStringFrame) -> Context:
@@ -54,11 +56,13 @@ def _string(text: str, cursor: int, frame: PStringFrame) -> Context:
 
 
 class _Reader:
-    def __init__(self, text: str, cursor: int, result: ScanResult) -> None:
+    def __init__(
+        self, text: str, cursor: int, result: ScanResult, tokens: list[Token]
+    ) -> None:
         self.text = text
         self.cursor = cursor
         self.result = result
-        self.real = [t for t in result.tokens if t.end > t.start]
+        self.real = [t for t in tokens if t.end > t.start]
         self.prefix = ""
         end = len(self.real)
         if end and self.real[-1].end == cursor and self._is_name(self.real[-1]):

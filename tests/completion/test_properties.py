@@ -6,7 +6,8 @@ from hypothesis import strategies as st
 
 from tests.cases import ALL
 from tests.syntax.test_rule1 import FRAGMENTS
-from xoxo.completion.analyze import analyze
+from tests.syntax.test_scan_cache import PIECES, apply_edit, edits
+from xoxo.completion.analyze import Analyzer, analyze
 from xoxo.completion.contexts import (
     CmdArg,
     CmdName,
@@ -89,3 +90,21 @@ def test_analyze_does_not_look_at_the_process(
     monkeypatch.chdir(tmp_path)
     (tmp_path / "git").write_text("")
     assert [analyze(t, c) for t, c in cases] == before
+
+
+@settings(max_examples=300, deadline=None)
+@given(
+    text=st.lists(st.sampled_from(PIECES), min_size=1, max_size=14).map("".join),
+    steps=edits(),
+    cursors=st.lists(st.integers(0, 1000), min_size=6),
+)
+def test_the_analyzer_equals_analyze_over_edit_sequences(
+    text: str, steps: list[tuple[int, int, str]], cursors: list[int]
+) -> None:
+    """Reusing the scan of the last call changes nothing but the time it takes."""
+    analyzer = Analyzer()
+    for edit, cursor in zip(steps, cursors, strict=False):
+        text = apply_edit(text, edit)
+        at = len(text) * cursor // 1000
+        assert analyzer.analyze(text, at) == analyze(text, at)
+        assert analyzer.analyze(text, len(text)) == analyze(text, len(text))

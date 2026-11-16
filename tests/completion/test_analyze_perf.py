@@ -1,22 +1,38 @@
 """Latency of ``analyze`` (A§13.8 F1). Run with `pytest -m perf`.
 
-Budget: 1 ms at the 99th percentile for a 2 kB buffer; the threshold is three times
-that (study §4.8).
+Budgets, at the 99th percentile: a cold analysis of a 300-character statement takes
+1 ms; through ``Analyzer``, after a one-character edit on the last line of a 10 kB
+buffer, 1 ms too, whatever the size of the buffer (decision 44). The thresholds are
+three times the budgets (study §4.8). A cold analysis of a full 2 kB buffer is only a
+guard.
 """
 
 import pytest
 
 from tests.cases import mixed_text
 from tests.syntax.test_scanner_perf import p99_ms
-from xoxo.completion.analyze import analyze
+from xoxo.completion.analyze import Analyzer, analyze
 
 pytestmark = pytest.mark.perf
 
-SIZES = [(100, 0.5), (2_000, 3.0)]
 
-
-@pytest.mark.parametrize(("size", "limit"), SIZES)
-def test_analyze_speed(size: int, limit: float) -> None:
+@pytest.mark.parametrize(("size", "limit"), [(100, 1.5), (300, 3.0), (2_000, 9.0)])
+def test_cold_analysis(size: int, limit: float) -> None:
     text = mixed_text(size)
-    cursor = len(text)
-    assert p99_ms(lambda: analyze(text, cursor)) <= limit
+    assert p99_ms(lambda: analyze(text, len(text))) <= limit
+
+
+@pytest.mark.parametrize("last_line", ["ls -la | grep py", "x = os.pa", "echo $HO"])
+def test_cached_analysis_after_an_edit_on_the_last_line(last_line: str) -> None:
+    """Whatever the context, the cost is that of the line being edited."""
+    base = mixed_text(10_000).rsplit("\n", 1)[0] + "\n" + last_line
+    analyzer = Analyzer()
+    texts = [base, base + "x"]
+    analyzer.analyze(base, len(base))
+    count = iter(range(10**6))
+
+    def keystroke() -> object:
+        text = texts[next(count) % 2]
+        return analyzer.analyze(text, len(text))
+
+    assert p99_ms(keystroke) <= 3.0

@@ -4,6 +4,10 @@ The scanner reads ``text[:cursor]`` as a prefix; its open frames say where the c
 is, and the tokens of the command say what is being typed. Nothing here looks at
 runtime state: the same text gives the same context whatever PATH, the namespace or
 the files are (completion criterion P1).
+
+``Analyzer`` keeps the scan of the previous call, so a keystroke costs the statement
+it edits, not the buffer (decision 44): the readers walk only the tokens after the
+last checkpoint.
 """
 
 from typing import cast
@@ -28,8 +32,8 @@ from xoxo.completion.contexts import (
     User,
     Word,
 )
-from xoxo.syntax.scanner import scan
-from xoxo.syntax.source import SourceFile, Span
+from xoxo.syntax.scan_cache import ScanCache
+from xoxo.syntax.source import Span
 from xoxo.syntax.tokens import (
     Frame,
     FrameKind,
@@ -41,10 +45,34 @@ from xoxo.syntax.tokens import (
 )
 
 
+class Analyzer:
+    """``analyze`` that resumes the scan of the last text (A§13.8, decision 44)."""
+
+    def __init__(self) -> None:
+        self._cache = ScanCache()
+
+    def analyze(self, text: str, cursor: int) -> Context:
+        """What the user is completing at ``cursor`` in ``text``."""
+        cursor = max(0, min(cursor, len(text)))
+        return _context(text, cursor, self._cache.scan(text, cursor))
+
+
 def analyze(text: str, cursor: int) -> Context:
-    """What the user is completing at ``cursor`` in ``text``."""
-    cursor = max(0, min(cursor, len(text)))
-    result = scan(SourceFile("<completion>", text), stop=cursor)
+    """What the user is completing at ``cursor`` in ``text``, scanned from scratch."""
+    return Analyzer().analyze(text, cursor)
+
+
+def _statement_tokens(result: ScanResult) -> list[Token]:
+    """The tokens after the last checkpoint: the statement at the end of the text.
+
+    Nothing before it can say what is being typed (a checkpoint is a line start with
+    no frame open), so the readers never walk the buffer.
+    """
+    checkpoints = result.checkpoints
+    return result.tokens[checkpoints[-1].tokens :] if checkpoints else result.tokens
+
+
+def _context(text: str, cursor: int, result: ScanResult) -> Context:
     last = _last_token(result)
     if last is not None and last.end == cursor:
         if last.kind is Tok.COMMENT:
@@ -55,16 +83,17 @@ def analyze(text: str, cursor: int) -> Context:
     top = result.stack[-1]
     if top.kind is FrameKind.MODULE:
         if result.next_default is Mode.P:
-            return python_context(text, cursor, result)
+            return python_context(text, cursor, result, _statement_tokens(result))
         return CmdName("", "", Span(cursor, cursor), stmt_start=True)
     frame = command_frame(result.stack)
+    tokens = _statement_tokens(result)
     if frame is None or top.kind not in (
         FrameKind.U_LIST,
         FrameKind.U_DQ,
         FrameKind.U_SQ,
     ):
-        return python_context(text, cursor, result)
-    return _Reader(text, cursor, result, frame).context()
+        return python_context(text, cursor, result, tokens)
+    return _Reader(text, cursor, result, frame, tokens).context()
 
 
 def _last_token(result: ScanResult) -> Token | None:
@@ -79,11 +108,16 @@ class _Reader:
     """The context of a cursor inside the command of a Unix list."""
 
     def __init__(
-        self, text: str, cursor: int, result: ScanResult, frame: Frame
+        self,
+        text: str,
+        cursor: int,
+        result: ScanResult,
+        frame: Frame,
+        tokens: list[Token],
     ) -> None:
         self.text = text
         self.cursor = cursor
-        self.view = read_command(result.tokens, frame)
+        self.view = read_command(tokens, frame)
         top = result.stack[-1]
         self.quote = cast("Quote", top.closer) if isinstance(top, QuoteFrame) else ""
         self.in_dq = top.kind is FrameKind.U_DQ
@@ -177,4 +211,4 @@ class _Reader:
         return prefix, Span(start, self.cursor)
 
 
-__all__ = ["CommandView", "analyze"]
+__all__ = ["Analyzer", "CommandView", "analyze"]
