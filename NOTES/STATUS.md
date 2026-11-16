@@ -1,0 +1,63 @@
+# Where we are
+
+Updated 2026-11-16 evening. Short orientation for the author; details live in the files below.
+
+## Read in this order
+
+1. This file.
+2. `ARCHITECTURE.md` §17 (decision table): every interim choice made by agents, with a
+   "Confirm" column. §18 is the MVP in/out list.
+3. `TASKS.md`: milestone table at the top; ticked boxes show progress. Each milestone's
+   review fixes are the first task of the next one (T3.0, T4.0, T5.0…).
+4. Background, only if needed: `NOTES/2026-11-16_spec-review-fable.md`,
+   `NOTES/2026-11-16_completion-study.md`, `NOTES/2026-11-16_oils-runtime-study.md`.
+
+## Progress
+
+| Milestone | State |
+|---|---|
+| M1 Walking skeleton | done, reviewed |
+| M2 Scanner, input status, completion contexts | done, reviewed |
+| M3 Unix words, redirections, stdin values | done, reviewed |
+| M4 Completion engine | done, reviewed (fixes in T5.0) |
+| M5 Python side | T5.0–T5.9 done; T5.10–T5.11 in progress |
+| M6 Chains and semantics | outline; detailed after the M5 review |
+| M7 Shell complete | outline |
+
+Process: one Sonnet session per milestone (one commit per task), then one Opus review
+that updates ARCHITECTURE.md/TASKS.md, writes the fixes as the next milestone's first
+task, and details the next milestone.
+
+## Decisions waiting for the author
+
+All in ARCHITECTURE.md §17; the ones that matter most:
+
+- **7** `&&`/`||`: only the last operand may be Python (`make && @ notify()`).
+- **8** `&` only on a single pipeline (not `a && b &`, not `( … ) &`).
+- **13** `?>` out of the MVP until the operator spelling pass (`make >?> .out` truncates a
+  file with one missing space; the review counted 8 constructs that change meaning with
+  one space).
+- **18** OPEN-8 failure rules (when a failing command raises).
+- **20** `and as in is or` no longer start Python at statement start.
+- **3** output destination via fd swap (`dup2`) rather than §12's ContextVar.
+- **46** redirections xonsh cannot run (`a 1>&2 | b`, `a > f | b`) are compile errors
+  until xoxo has its own runtime.
+- Lighter: 6, 14, 15, 22, 24, 28, 32, 34, 36, 41, 44, 45, 47.
+
+Also open: `MODULE` root frame vs reusing `P_REGION` (M1 review); `xoxo -c`/script on ^C
+(exit 130 vs traceback, M7); `$?` after an error reported at the prompt (M7).
+
+## Decided by the author (2026-11-16)
+
+- Runtime: xonsh. Oils studied, not adopted. Async/await for jobs not required.
+- Completion speed is a requirement; execution speed is secondary.
+- Python globs and splitting `$()` output: out of the MVP, sugar later.
+- Tab on an empty command name: ask first, like bash's "Display all N possibilities?".
+- History: the author uses atuin; a plain history file is enough, no effort on a native
+  history system.
+
+## Known limits worth trying by hand
+
+`cd \~/⇥` in a dir containing `~/`; `l⇥` at the first prompt; `vim $HOME/.con⇥`; `./⇥`;
+`git checkout ⇥`; `ls my⇥` with a `my dir` folder; `ls nosuch/⇥` (lone marker not shown,
+M7); `@ import o⇥`. xonsh costs about 28 ms per command (scripts in loops are slow).
