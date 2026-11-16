@@ -776,7 +776,7 @@ real process, several statements per run.
 - [x] T4.3 Sources and result types
 - [x] T4.4 Ranking
 - [x] T4.5 Insertion and quoting
-- [ ] T4.6 Providers: commands, env, users
+- [x] T4.6 Providers: commands, env, users
 - [ ] T4.7 Provider: paths
 - [ ] T4.8 Provider: Python static
 - [ ] T4.9 Provider: carapace

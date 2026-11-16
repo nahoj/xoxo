@@ -1,0 +1,24 @@
+"""Command names (ARCHITECTURE.md §13.3)."""
+
+from xoxo.completion.contexts import CmdName
+from xoxo.completion.results import Candidate, ProviderResult
+from xoxo.completion.sources import Sources
+from xoxo.syntax.keywords import STATEMENT_KEYWORDS
+
+
+def provide(ctx: CmdName, sources: Sources) -> ProviderResult:
+    """The commands and aliases that start with the prefix; at the start of a
+    statement also the keywords that start a Python statement."""
+    prefix = ctx.prefix
+    found = [
+        Candidate(name, "alias" if kind == "alias" else "command")
+        for name, kind in sources.commands().items()
+        if name.startswith(prefix)
+    ]
+    if ctx.stmt_start:
+        found += [
+            Candidate(word, "keyword")
+            for word in STATEMENT_KEYWORDS
+            if word.startswith(prefix)
+        ]
+    return ProviderResult(tuple(found))
