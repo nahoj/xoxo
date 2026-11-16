@@ -21,6 +21,11 @@ from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile, Span
 from xoxo.syntax.tokens import Mode, Tok, Token
 
+# Tokens that end a Python statement or start the next one.
+_STATEMENT_ENDS = frozenset(
+    {Tok.NEWLINE, Tok.SEMI, Tok.COMMENT, Tok.STMT_U, Tok.STMT_P}
+)
+
 
 def parse(src: SourceFile, *, default: Mode = Mode.U) -> Module:
     """Parse ``src`` into a ``Module``; raises ``XoxoSyntaxError``."""
@@ -73,12 +78,24 @@ class _Parser:
                 self.i += 1
             elif token.kind is Tok.SEMI:
                 raise self._fail(token, "empty statement")
+            elif token.kind is Tok.STMT_P:
+                raise self._python_statement()
             else:
                 raise self._not_implemented(token)
         if cursor < len(text):
             pieces.append(text[cursor:])
         whole = Span(0, len(text))
         return Module(whole, PRegion(whole, tuple(pieces), "module"), self.default)
+
+    def _python_statement(self) -> XoxoSyntaxError:
+        """The error for the Python statement that starts at the current token."""
+        first = self._next()
+        last = first
+        while (token := self._peek()) is not None and token.kind not in _STATEMENT_ENDS:
+            last = self._next()
+        span = Span(first.start, max(first.end, last.end))
+        diagnostic = Diagnostic(span, "Python statements: not implemented yet")
+        return XoxoSyntaxError(diagnostic, self.src)
 
     def _statement(self) -> Hole:
         """STMT_U pipeline [comment] [NEWLINE | SEMI]: a hole for the pipeline."""

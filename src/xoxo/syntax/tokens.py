@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from enum import Enum, auto
 
 from xoxo.syntax.diagnostics import Diagnostic
+from xoxo.syntax.pylex import Field, StringScan
 
 
 class Mode(Enum):
@@ -37,7 +38,8 @@ class Tok(Enum):
     AND_AND = auto()
     OR_OR = auto()
     BANG = auto()
-    REDIR = auto()
+    REDIR = auto()  # a redirection; the target is the next word
+    CAPTURE = auto()  # `>`, `2>` or `&>` with no target: output goes to the Result
     ENV_ASSIGN = auto()  # `NAME=` at command position
     GROUP_OPEN = auto()  # `(` at command position
     CLOSE = auto()  # `)` closing any U frame
@@ -86,6 +88,7 @@ class Token:
 class FrameKind(Enum):
     """What an open frame of the scanner's stack is."""
 
+    MODULE = auto()  # the root: always stack[0], holds the file's default mode
     U_LIST = auto()  # statement, `$ `, `$(`, `?(`, group, or `|$ ` pipeline
     U_DQ = auto()  # inside "…" / """…"""
     U_SQ = auto()  # inside an unclosed '…'
@@ -97,19 +100,32 @@ class FrameKind(Enum):
 
 @dataclass(slots=True)
 class Frame:
-    """An open construct. Mutable: the scanner updates it while scanning."""
+    """An open construct. Mutable: the scanner updates it while scanning.
+
+    ``kind`` and ``opener`` say what it is; the other fields are the state of the
+    kind that uses them (each says which).
+    """
 
     kind: FrameKind
     start: int  # offset of the opener
-    opener: Tok | None = None
-    list_ctx: bool = False  # `&&`/`||` legal here
-    pipeline_only: bool = False  # U after `|$ `: a pipeline, not a list
-    in_header: bool = False  # inside a compound-statement header
-    cmd_pos: bool = True  # U: the next word is a command name
-    redir_pending: bool = False  # U: the next word is a redirect target
-    after: Tok | None = None  # P: previous significant token
-    assign_seen: bool = False  # P: an assignment operator at depth 0
+    opener: Tok | None = None  # the token that pushed it (STMT_U, SUBST_OPEN, …)
     stmt_default: Mode = Mode.P  # default mode for statements that start inside
+    list_ctx: bool = False  # U_LIST: `&&`/`||` legal here
+    pipeline_only: bool = False  # U_LIST after `|$ `: a pipeline, not a list
+    in_header: bool = False  # P_REGION: a compound header; U_LIST: inside one
+    cmd_pos: bool = True  # U_LIST: the next word is a command name
+    redir_pending: bool = False  # U_LIST: the next word is a redirect target
+    assigns: bool = False  # U_LIST: `NAME=v` seen, no command word yet
+    assign_start: int = 0  # U_LIST: offset of the first of them
+    after: Tok | None = None  # U_LIST, P_REGION: previous significant token
+    after_text: str = ""  # P_REGION: its text, when it is a keyword or operator
+    header: str = ""  # P_REGION: the compound keyword that starts the statement
+    assign_seen: bool = False  # P_REGION: an assignment operator at depth 0
+    lambdas: int = 0  # P_REGION: `lambda`s waiting for their colon
+    closer: str = ""  # U_DQ, U_SQ: the quote that closes it; P_BRACKET: its bracket
+    string: StringScan | None = None  # P_STR: the literal being scanned
+    replacement: Field | None = None  # P_FFIELD: the replacement field being scanned
+    next_field: int = 0  # P_STR: index in ``string.fields`` of the next field
 
 
 @dataclass(slots=True)
@@ -119,3 +135,4 @@ class ScanResult:
     tokens: list[Token] = field(default_factory=list)
     stack: list[Frame] = field(default_factory=list)
     diagnostics: list[Diagnostic] = field(default_factory=list)
+    next_default: Mode = Mode.U  # the mode of a statement starting at the end

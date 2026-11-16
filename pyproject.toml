@@ -41,6 +41,10 @@ extend-exclude = ["*.md"]
 [tool.ruff.lint]
 select = ["E", "F", "B", "I", "UP", "SIM", "TCH", "RUF"]
 
+[tool.ruff.lint.per-file-ignores]
+# Test tables have one row per line, and rows can be long.
+"tests/**" = ["E501"]
+
 [tool.mypy]
 strict = true
 files = ["src"]

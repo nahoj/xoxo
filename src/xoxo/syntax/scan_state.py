@@ -1,0 +1,123 @@
+"""State and helpers shared by the scanner's frame handlers (ARCHITECTURE.md §7.1)."""
+
+from xoxo.syntax.diagnostics import Diagnostic
+from xoxo.syntax.source import Span
+from xoxo.syntax.tokens import Frame, FrameKind, Mode, ScanResult, Tok, Token
+
+BLANKS = " \t"
+
+_U_FRAMES = frozenset({FrameKind.U_LIST, FrameKind.U_DQ, FrameKind.U_SQ})
+_P_FRAMES = frozenset(
+    {FrameKind.P_REGION, FrameKind.P_BRACKET, FrameKind.P_STR, FrameKind.P_FFIELD}
+)
+
+
+class ScanState:
+    """The text, the position, the output and the frame stack of one scan.
+
+    Handlers (one per frame kind, in the mixins) read a token at ``pos`` through
+    these helpers. They talk to each other only through the stack: a frame that meets
+    something it does not own pops itself and leaves it to the frame below.
+    """
+
+    def __init__(self, text: str, default: Mode, *, complete: bool) -> None:
+        self.text = text
+        self.n = len(text)
+        self.pos = 0
+        # Whether the end of the text is a line end. It is for a whole input; it is
+        # not for a prefix scanned for completion, which may continue.
+        self.eof_is_eol = complete
+        self.tokens: list[Token] = []
+        self.diagnostics: list[Diagnostic] = []
+        self.stack: list[Frame] = [Frame(FrameKind.MODULE, 0, stmt_default=default)]
+        # The mode of a statement that starts on the current line (indentation rule).
+        self.line_default = default
+
+    # --- reading -------------------------------------------------------------------
+
+    @property
+    def top(self) -> Frame:
+        return self.stack[-1]
+
+    def space_before(self, start: int) -> bool:
+        """Whether whitespace (or the start of the text) precedes ``start``."""
+        if start == 0:
+            return True
+        before = self.text[start - 1]
+        if before in BLANKS:
+            return True
+        if before == "\n":
+            # A backslash-newline joins lines: no word boundary.
+            last = self.tokens[-1] if self.tokens else None
+            return not (last and last.kind is Tok.CONT and last.value == "\\")
+        return False
+
+    def at_eol(self, pos: int) -> bool:
+        """Whether ``pos`` is the end of a line."""
+        if pos >= self.n:
+            return self.eof_is_eol
+        return self.text[pos] == "\n"
+
+    def line_end(self, pos: int) -> int:
+        end = self.text.find("\n", pos)
+        return self.n if end < 0 else end
+
+    def skip_blanks(self) -> None:
+        text, pos, n = self.text, self.pos, self.n
+        while pos < n and text[pos] in BLANKS:
+            pos += 1
+        self.pos = pos
+
+    def mode_of(self, frame: Frame) -> Mode:
+        """The mode of the text inside ``frame``."""
+        if frame.kind in _U_FRAMES:
+            return Mode.U
+        if frame.kind in _P_FRAMES:
+            return Mode.P
+        return self.line_default
+
+    def outer_mode(self) -> Mode:
+        """The mode of the text that holds the top frame (where its opener is)."""
+        return (
+            self.mode_of(self.stack[-2]) if len(self.stack) > 1 else self.line_default
+        )
+
+    # --- writing -------------------------------------------------------------------
+
+    def emit(
+        self,
+        kind: Tok,
+        start: int,
+        end: int,
+        mode: Mode,
+        value: str | int | None = None,
+    ) -> Token:
+        """Append a token and move the position to its end."""
+        token = Token(kind, start, end, mode, self.space_before(start), value)
+        self.tokens.append(token)
+        self.pos = end
+        return token
+
+    def error(
+        self, start: int, end: int, message: str, hint: str | None = None
+    ) -> None:
+        """Append an ERROR token (in the mode of the text it is in) and move past it."""
+        diagnostic = Diagnostic(Span(start, end), message, hint)
+        mode = self.mode_of(self.top)
+        space = self.space_before(start)
+        self.tokens.append(Token(Tok.ERROR, start, end, mode, space, None, diagnostic))
+        self.diagnostics.append(diagnostic)
+        self.pos = end
+
+    def not_implemented(self, start: int, end: int, what: str) -> None:
+        self.error(start, end, f"{what}: not implemented yet")
+
+    def push(self, frame: Frame) -> Frame:
+        self.stack.append(frame)
+        return frame
+
+    def pop(self) -> None:
+        self.stack.pop()
+
+    def result(self) -> ScanResult:
+        return ScanResult(self.tokens, self.stack, self.diagnostics, self.line_default)
