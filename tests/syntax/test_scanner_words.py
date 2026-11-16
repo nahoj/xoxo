@@ -59,6 +59,7 @@ QUOTES = [
      f'{S} W_TEXT[echo] DQ_OPEN["] DQ_ESC[\\\\] DQ_TEXT[ ] DQ_ESC[\\"] DQ_TEXT[ ] '
      'DQ_ESC[\\$] DQ_TEXT[ ] DQ_ESC[\\@] DQ_CLOSE["]'),
     ('echo "\\bfoo \\d+"', f'{S} W_TEXT[echo] DQ_OPEN["] DQ_TEXT[\\bfoo \\d+] DQ_CLOSE["]'),
+    ('echo "a $"', f'{S} W_TEXT[echo] DQ_OPEN["] DQ_TEXT[a $] DQ_CLOSE["]'),
     ('echo "a$ b $"', f'{S} W_TEXT[echo] DQ_OPEN["] DQ_TEXT[a$ b $] DQ_CLOSE["]'),
     ('echo "@x a@b"', f'{S} W_TEXT[echo] DQ_OPEN["] DQ_TEXT[@x a@b] DQ_CLOSE["]'),
     ('echo "a\nb"', f'{S} W_TEXT[echo] DQ_OPEN["] DQ_TEXT[a\\nb] DQ_CLOSE["]'),
@@ -159,6 +160,8 @@ PREFIX_FORMS = [
     ('echo "$HO', 10, 'DQ_OPEN["] VAR[$HO]'),
     ('echo "${HO', 11, 'DQ_OPEN["] VAR_BRACED[${HO]'),
     ('echo "$', 7, 'DQ_OPEN["] VAR[$]'),
+    ('echo "a $', 9, 'DQ_OPEN["] DQ_TEXT[a ] VAR[$]'),
+    ('echo """a $', 11, 'DQ_OPEN["""] DQ_TEXT[a ] VAR[$]'),
 ]
 
 

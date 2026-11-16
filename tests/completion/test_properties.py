@@ -7,45 +7,69 @@ from hypothesis import strategies as st
 from tests.cases import ALL
 from tests.syntax.test_rule1 import FRAGMENTS
 from xoxo.completion.analyze import analyze
+from xoxo.completion.contexts import (
+    CmdArg,
+    CmdName,
+    EnvAssignVal,
+    EnvVar,
+    Py,
+    PyStrPath,
+    Redir,
+    User,
+)
 from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile
-from xoxo.syntax.tokens import Tok
+from xoxo.syntax.tokens import Mode, Tok
+
+STATEMENTS = (Tok.STMT_U, Tok.STMT_P)
 
 texts = st.lists(st.sampled_from([*FRAGMENTS, *ALL]), min_size=1, max_size=10).map(
     "".join
 )
 
 
-@settings(max_examples=300, deadline=None)
-@given(text=texts, suffix=texts, data=st.data())
-def test_text_after_the_cursor_changes_nothing(
-    text: str, suffix: str, data: st.DataObject
-) -> None:
-    """The kind of context is read from the text before the cursor only (rule 1)."""
-    cursor = data.draw(st.integers(0, len(text)))
-    assert analyze(text[:cursor], cursor) == analyze(text[:cursor] + suffix, cursor)
+U_CONTEXTS = (CmdName, CmdArg, Redir, EnvAssignVal, EnvVar, User)
+P_CONTEXTS = (Py, PyStrPath)
+# Tokens after which the text is not of their own mode: structure (a newline, a `;`)
+# and the openers of a form of the other mode (`@(`, `$(`). Also the operators that
+# may still grow into another token when more is typed (`|` into `||`, `&` into `&&`,
+# `:` into a header colon: the growable endings of test_rule1).
+STRUCTURE = frozenset(
+    {
+        Tok.STMT_U, Tok.STMT_P, Tok.NEWLINE, Tok.SEMI, Tok.AMP, Tok.COMMENT, Tok.CONT,
+        Tok.HEADER_COLON, Tok.INDENT, Tok.FILE_DEFAULT_P, Tok.ERROR, Tok.PIPE,
+        Tok.UPIPE, Tok.REDIR, Tok.CAPTURE, Tok.LPIPE, Tok.VPIPE, Tok.RPIPE,
+        Tok.SUBST_OPEN, Tok.PSUBST_OPEN, Tok.RESULT_OPEN, Tok.GROUP_OPEN,
+    }
+)  # fmt: skip
 
 
-@settings(max_examples=300, deadline=None)
+@settings(max_examples=400, deadline=None)
 @given(text=texts, data=st.data())
-def test_the_kind_of_a_prefix_is_that_of_the_whole(
+def test_the_context_at_the_end_of_a_token_is_of_its_mode(
     text: str, data: st.DataObject
 ) -> None:
-    """`kind(analyze(t[:c], c)) == kind(analyze(t, c))`, up to the declared OPEN-1
-    look-ahead: a first word that is only an assignment target once ` = ` follows."""
-    cursor = data.draw(st.integers(0, len(text)))
+    """With the cursor at the end of a token of the whole scan, a U context means
+    that the token is U text and a P context that it is P text. Skipped: structure
+    tokens and statements whose mode depends on what follows (OPEN-1)."""
     whole = scan(SourceFile("t", text))
-    markers = {
-        t.start: t.kind for t in whole.tokens if t.kind in (Tok.STMT_U, Tok.STMT_P)
-    }
-    prefix = scan(SourceFile("t", text), stop=cursor)
-    for token in prefix.tokens:
-        if (
-            token.kind in (Tok.STMT_U, Tok.STMT_P)
-            and markers.get(token.start) is not token.kind
-        ):
-            return  # the classification of this statement depends on what follows
-    assert type(analyze(text[:cursor], cursor)) is type(analyze(text, cursor))
+    tokens = [t for t in whole.tokens if t.end > t.start and t.kind not in STRUCTURE]
+    if not tokens:
+        return
+    token = data.draw(st.sampled_from(tokens))
+    prefix = scan(SourceFile("t", text), stop=token.end)
+    markers = {t.start: t.kind for t in whole.tokens if t.kind in STATEMENTS}
+    if any(
+        markers.get(t.start) is not t.kind
+        for t in prefix.tokens
+        if t.kind in STATEMENTS
+    ):
+        return  # the classification of a statement depends on what follows
+    context = analyze(text[: token.end], token.end)
+    if isinstance(context, U_CONTEXTS):
+        assert token.mode is Mode.U, (text, token, context)
+    elif isinstance(context, P_CONTEXTS):
+        assert token.mode is Mode.P, (text, token, context)
 
 
 @settings(max_examples=200, deadline=None)

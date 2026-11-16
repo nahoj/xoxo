@@ -6,7 +6,10 @@ runtime state: the same text gives the same context whatever PATH, the namespace
 the files are (completion criterion P1).
 """
 
-from xoxo.completion.command import (
+from typing import cast
+
+from xoxo.completion.analyze_p import python_context
+from xoxo.completion.analyze_u import (
     CommandView,
     WordView,
     command_frame,
@@ -25,7 +28,6 @@ from xoxo.completion.contexts import (
     User,
     Word,
 )
-from xoxo.completion.python import python_context
 from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile, Span
 from xoxo.syntax.tokens import Frame, FrameKind, Mode, ScanResult, Tok, Token
@@ -75,11 +77,8 @@ class _Reader:
         self.cursor = cursor
         self.view = read_command(result.tokens, frame)
         top = result.stack[-1]
-        self.quote: Quote = ""
-        if top.kind is FrameKind.U_DQ:
-            self.quote = '"'
-        elif top.kind is FrameKind.U_SQ:
-            self.quote = "'"
+        quoted = top.kind in (FrameKind.U_DQ, FrameKind.U_SQ)
+        self.quote = cast("Quote", top.closer) if quoted else ""
         self.in_dq = top.kind is FrameKind.U_DQ
         self.last = _last_token(result)
 
@@ -89,6 +88,8 @@ class _Reader:
             return self._new_word()
         current = words[-1]
         assert self.last is not None
+        if (error := current.error) is not None:
+            return Nothing(error.message)
         if self.last.kind in (Tok.VAR, Tok.VAR_BRACED, Tok.VAR_DEFAULT, Tok.STATUS):
             return self._variable(current, self.last)
         if current.role == "target":

@@ -15,6 +15,7 @@ _VALUE_PIPES = {"|>": Tok.VPIPE, "<|": Tok.LPIPE, "?>": Tok.RPIPE}
 _LIST_OPERATORS = {"&&": "and", "||": "or"}
 # What may follow a `&` that ends a statement (instead of being a bitwise and).
 _AFTER_AMPERSAND = ("\n", "#", ")", ";")
+_BLANKS = tuple(BLANKS)  # `"" in "ab"` is true; a tuple tests whole elements
 
 
 class PFormScanner(ScanState):
@@ -134,7 +135,7 @@ class PFormScanner(ScanState):
         return False
 
     def _pf_space_after(self, pos: int) -> bool:
-        return self.at_eol(pos) or self.text[pos : pos + 1] in tuple(BLANKS)
+        return self.at_eol(pos) or self.text[pos : pos + 1] in _BLANKS
 
     # --- `&&`, `||` and `&` --------------------------------------------------------
 

@@ -81,6 +81,8 @@ ERRORS = [
     ("; ls", "empty statement", (0, 1)),
     ("a ;; b", "empty statement", (3, 4)),
     ("a )", "unexpected `)`", (2, 3)),
+    # the earliest error in the text, though the other is found first
+    ("FOO=$(x $)", "`NAME=value` alone does nothing", (0, 10)),
 ]
 
 

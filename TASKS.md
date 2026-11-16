@@ -448,7 +448,7 @@ against 1 ms): budget restated per keystroke and met with line-start checkpoints
 
 ## M3 — Unix words, redirections, stdin values
 
-- [ ] T3.0 M2 review fixes
+- [x] T3.0 M2 review fixes
 - [ ] T3.1 Frame classes per kind
 - [ ] T3.2 Scanner handlers as modules
 - [ ] T3.3 Conversions (`runtime.convert`)

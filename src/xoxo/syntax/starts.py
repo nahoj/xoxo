@@ -12,6 +12,7 @@ from xoxo.syntax.keywords import HEADER_KEYWORDS, STATEMENT_KEYWORDS
 from xoxo.syntax.tokens import Mode, Tok
 
 _WHITESPACE = " \t\n"
+_WHITESPACE_CHARS = tuple(_WHITESPACE)  # a tuple: `"" in " \t\n"` would be true
 _WORD = re.compile(r"\w+")
 # What may follow a statement keyword for it to count (decision 20). The end of the
 # text is checked separately: it counts only for a complete text.
@@ -50,7 +51,7 @@ def classify_statement(
     char = text[pos]
     after = text[pos + 1 : pos + 2]
     # Rule 1: `$ ` and `@ `.
-    if char in "$@" and (after in tuple(_WHITESPACE) or (not after and eof_is_eol)):
+    if char in "$@" and (after in _WHITESPACE_CHARS or (not after and eof_is_eol)):
         if char == "$":
             return Start(Mode.U, Tok.OPEN_U, pos + 1)
         return Start(Mode.P, Tok.OPEN_P, pos + 1)

@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 # Valid string prefixes, lowercase. Python accepts any letter case.
 PREFIXES = frozenset({"r", "b", "u", "f", "t", "rb", "br", "fr", "rf", "tr", "rt"})
+_PREFIXES_OR_NONE = PREFIXES | {""}
 _FORMATTED = frozenset("ft")
 
 _IDENTIFIER = re.compile(r"[^\W\d]\w*")
@@ -80,7 +81,7 @@ def string_start(text: str, pos: int) -> int | None:
     quote_at = prefix.end()
     if quote_at >= len(text) or text[quote_at] not in "'\"":
         return None
-    if prefix.group().lower() not in PREFIXES | {""}:
+    if prefix.group().lower() not in _PREFIXES_OR_NONE:
         return None
     return quote_at
 

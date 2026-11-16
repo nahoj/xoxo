@@ -10,7 +10,7 @@ from typing import Literal
 
 from xoxo.syntax.source import Span
 
-Quote = Literal["", "'", '"']
+Quote = Literal["", "'", '"', "'''", '"""']  # the open quote, as written
 
 
 @dataclass(frozen=True, slots=True)

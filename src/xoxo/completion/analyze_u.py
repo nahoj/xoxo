@@ -7,6 +7,7 @@ environment assignments, its redirection targets and its arguments. A nested for
 
 from dataclasses import dataclass, field
 
+from xoxo.syntax.diagnostics import Diagnostic
 from xoxo.syntax.tokens import Frame, FrameKind, Tok, Token
 
 # Tokens that end a command: what follows is a new one.
@@ -47,6 +48,11 @@ class WordView:
     def end(self) -> int:
         return self.tokens[-1].end
 
+    @property
+    def error(self) -> Diagnostic | None:
+        """The first scanner error inside the word, if any (A§7.6)."""
+        return next((t.diagnostic for t in self.tokens if t.kind is Tok.ERROR), None)
+
 
 @dataclass(slots=True)
 class CommandView:
@@ -78,10 +84,12 @@ def read_command(tokens: list[Token], frame: Frame) -> CommandView:
     view = CommandView(Tok.STMT_U)
     depth = 0  # how deep in nested forms of the current word
     in_quote = False
+    covered = frame.start  # tokens found after the fact start before this: skipped
     for token in tokens:
         kind = token.kind
-        if token.start < frame.start:
+        if token.start < covered:
             continue
+        covered = max(covered, token.end)
         if token.start == frame.start and _opens(frame, kind):
             view = CommandView(kind)  # the opener of the frame itself
         elif depth:
@@ -93,7 +101,7 @@ def read_command(tokens: list[Token], frame: Frame) -> CommandView:
             view.redirect_pending = kind is Tok.REDIR and not _is_dup(token)
         elif kind is Tok.ENV_ASSIGN:
             view.words.append(WordView("assign", [token]))
-        elif kind in _PARTS or kind in _OPENERS or kind is Tok.CLOSE:
+        elif kind in _PARTS or kind in _OPENERS or kind in (Tok.CLOSE, Tok.ERROR):
             _add_part(view, token, in_quote)
             if kind in _OPENERS:
                 depth = 1
@@ -128,11 +136,12 @@ def _is_dup(token: Token) -> bool:
 
 
 def decode(text: str, tokens: list[Token]) -> str | None:
-    """The text that word-part tokens stand for; None when they have substitutions."""
+    """The text that word-part tokens stand for; None when they have substitutions
+    or errors."""
     parts: list[str] = []
     for token in tokens:
         kind = token.kind
-        if kind in _SUBSTITUTIONS:
+        if kind in _SUBSTITUTIONS or kind is Tok.ERROR:
             return None
         if kind in (Tok.W_ESC, Tok.DQ_ESC):
             parts.append("" if token.value == "\n" else str(token.value))

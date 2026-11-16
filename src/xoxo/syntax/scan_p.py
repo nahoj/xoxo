@@ -97,10 +97,13 @@ class PScanner(PFormScanner):
 
     def _p_operator(self, frame: Frame, pos: int, char: str) -> None:
         """An operator: a xoxo form if it is one, else a ``PY`` token."""
-        forms = {"?": self._pf_question, "|": self._pf_bar, "<": self._pf_angle}
-        if char in forms and forms[char](frame, pos):
-            return
-        if (char == "&" and self._pf_ampersand(frame, pos)) or self._pf_arrow(pos):
+        if (
+            (char == "?" and self._pf_question(frame, pos))
+            or (char == "|" and self._pf_bar(frame, pos))
+            or (char == "<" and self._pf_angle(frame, pos))
+            or (char == "&" and self._pf_ampersand(frame, pos))
+            or self._pf_arrow(pos)
+        ):
             return
         match = _OPERATOR.match(self.text, pos)
         assert match is not None

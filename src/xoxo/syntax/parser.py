@@ -1,7 +1,7 @@
 """Tokens to xoxo AST (ARCHITECTURE.md §8).
 
-Only literal pipelines are parsed for now. The first scanner ERROR, and every token
-kind not handled yet, raises ``XoxoSyntaxError``.
+Only literal pipelines are parsed for now. The scanner error that starts first in the
+text, and every token kind not handled yet, raises ``XoxoSyntaxError``.
 """
 
 import re
@@ -61,11 +61,12 @@ _STATEMENT_ENDS = frozenset(
 
 def parse(src: SourceFile, *, default: Mode = Mode.U) -> Module:
     """Parse ``src`` into a ``Module``; raises ``XoxoSyntaxError``."""
-    tokens = scan(src, default=default).tokens
-    for token in tokens:
-        if token.kind is Tok.ERROR:
-            assert token.diagnostic is not None
-            raise XoxoSyntaxError(token.diagnostic, src)
+    result = scan(src, default=default)
+    if result.diagnostics:
+        # Errors found after the fact come later in the list than the ones after them.
+        first = min(result.diagnostics, key=lambda d: d.span.start)
+        raise XoxoSyntaxError(first, src)
+    tokens = result.tokens
     # Continuations only join lines; the parser does not need them.
     significant = [t for t in tokens if t.kind is not Tok.CONT]
     return _Parser(src, significant, default).module()

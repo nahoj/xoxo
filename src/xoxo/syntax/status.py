@@ -103,7 +103,9 @@ def _starts_block(result: ScanResult) -> bool:
     tokens = result.tokens
     for i, token in enumerate(tokens):
         if token.kind is Tok.HEADER_COLON:
-            rest = [t.kind for t in tokens[i + 1 :] if t.kind is not Tok.COMMENT]
-            if not rest or rest[0] is Tok.NEWLINE:
+            after = i + 1
+            while after < len(tokens) and tokens[after].kind is Tok.COMMENT:
+                after += 1
+            if after == len(tokens) or tokens[after].kind is Tok.NEWLINE:
                 return True
     return False
