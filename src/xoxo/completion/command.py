@@ -1,0 +1,150 @@
+"""The command being typed, read from the scanner's tokens (ARCHITECTURE.md §13.1).
+
+``read_command`` collects the words of the command that holds the cursor: its
+environment assignments, its redirection targets and its arguments. A nested form
+(`$(…)`, `@(…)`) that is already closed is part of the word that holds it.
+"""
+
+from dataclasses import dataclass, field
+
+from xoxo.syntax.tokens import Frame, FrameKind, Tok, Token
+
+# Tokens that end a command: what follows is a new one.
+_BOUNDARIES = frozenset(
+    {
+        Tok.STMT_U, Tok.OPEN_U, Tok.PIPE, Tok.PIPE_AMP, Tok.AND_AND, Tok.OR_OR,
+        Tok.SEMI, Tok.AMP, Tok.UPIPE, Tok.NEWLINE, Tok.VPIPE, Tok.RPIPE, Tok.LPIPE,
+        Tok.OPEN_P,
+    }
+)  # fmt: skip
+_OPENERS = frozenset({Tok.SUBST_OPEN, Tok.PSUBST_OPEN, Tok.RESULT_OPEN, Tok.GROUP_OPEN})
+_PARTS = frozenset(
+    {
+        Tok.W_TEXT, Tok.W_ESC, Tok.W_SQ, Tok.W_TSQ, Tok.DQ_OPEN, Tok.DQ_TEXT,
+        Tok.DQ_ESC, Tok.DQ_CLOSE, Tok.VAR, Tok.VAR_BRACED, Tok.VAR_DEFAULT, Tok.STATUS,
+    }
+)  # fmt: skip
+_SUBSTITUTIONS = frozenset(
+    {
+        Tok.VAR, Tok.VAR_BRACED, Tok.VAR_DEFAULT, Tok.STATUS, Tok.SUBST_OPEN,
+        Tok.PSUBST_OPEN,
+    }
+)  # fmt: skip
+
+
+@dataclass(slots=True)
+class WordView:
+    """A word of the command as the tokens give it."""
+
+    role: str  # "arg", "assign" (`NAME=value`) or "target" (of a redirection)
+    tokens: list[Token] = field(default_factory=list)
+
+    @property
+    def start(self) -> int:
+        return self.tokens[0].start
+
+    @property
+    def end(self) -> int:
+        return self.tokens[-1].end
+
+
+@dataclass(slots=True)
+class CommandView:
+    """The command at the cursor."""
+
+    boundary: Tok  # the token that started it
+    words: list[WordView] = field(default_factory=list)
+    redirect_pending: bool = False  # a redirection is waiting for its target
+
+    @property
+    def args(self) -> list[WordView]:
+        return [w for w in self.words if w.role == "arg"]
+
+    @property
+    def has_assign(self) -> bool:
+        return any(w.role == "assign" for w in self.words)
+
+
+def command_frame(stack: list[Frame]) -> Frame | None:
+    """The innermost Unix list: the one whose command holds the cursor."""
+    for frame in reversed(stack):
+        if frame.kind is FrameKind.U_LIST:
+            return frame
+    return None
+
+
+def read_command(tokens: list[Token], frame: Frame) -> CommandView:
+    """The words of the command at the end of ``tokens``, inside ``frame``."""
+    view = CommandView(Tok.STMT_U)
+    depth = 0  # how deep in nested forms of the current word
+    in_quote = False
+    for token in tokens:
+        kind = token.kind
+        if token.start < frame.start:
+            continue
+        if token.start == frame.start and _opens(frame, kind):
+            view = CommandView(kind)  # the opener of the frame itself
+        elif depth:
+            _join(view, token)  # inside a nested form: part of the word around it
+            depth += (kind in _OPENERS) - (kind is Tok.CLOSE)
+        elif kind in _BOUNDARIES:
+            view = CommandView(kind)
+        elif kind in (Tok.REDIR, Tok.CAPTURE):
+            view.redirect_pending = kind is Tok.REDIR and not _is_dup(token)
+        elif kind is Tok.ENV_ASSIGN:
+            view.words.append(WordView("assign", [token]))
+        elif kind in _PARTS or kind in _OPENERS or kind is Tok.CLOSE:
+            _add_part(view, token, in_quote)
+            if kind in _OPENERS:
+                depth = 1
+            in_quote = (in_quote or kind is Tok.DQ_OPEN) and kind is not Tok.DQ_CLOSE
+    return view
+
+
+def _opens(frame: Frame, kind: Tok) -> bool:
+    """Whether a token of ``kind`` where ``frame`` starts is the frame's own opener."""
+    return kind is frame.opener or (kind is Tok.OPEN_U and frame.opener is Tok.STMT_U)
+
+
+def _join(view: CommandView, token: Token) -> None:
+    view.words[-1].tokens.append(token)
+
+
+def _add_part(view: CommandView, token: Token, in_quote: bool) -> None:
+    """A part of a word: it continues the last word or starts a new one."""
+    starts = view.redirect_pending or not (
+        view.words and (in_quote or not token.space_before)
+    )
+    if starts:
+        role = "target" if view.redirect_pending else "arg"
+        view.words.append(WordView(role, [token]))
+        view.redirect_pending = False
+    else:
+        view.words[-1].tokens.append(token)
+
+
+def _is_dup(token: Token) -> bool:
+    return isinstance(token.value, str) and token.value.endswith(("&1", "&2"))
+
+
+def decode(text: str, tokens: list[Token]) -> str | None:
+    """The text that word-part tokens stand for; None when they have substitutions."""
+    parts: list[str] = []
+    for token in tokens:
+        kind = token.kind
+        if kind in _SUBSTITUTIONS:
+            return None
+        if kind in (Tok.W_ESC, Tok.DQ_ESC):
+            parts.append("" if token.value == "\n" else str(token.value))
+        elif kind in (Tok.W_SQ, Tok.W_TSQ):
+            parts.append(_inside_single_quotes(text, token))
+        elif kind in (Tok.W_TEXT, Tok.DQ_TEXT):
+            parts.append(text[token.start : token.end])
+    return "".join(parts)
+
+
+def _inside_single_quotes(text: str, token: Token) -> str:
+    """The text of `'…'` or `'''…'''`, which may be unclosed at the cursor."""
+    quote = "'''" if token.kind is Tok.W_TSQ else "'"
+    inner = text[token.start + len(quote) : token.end]
+    return inner.removesuffix(quote) if text.startswith(quote, token.start) else inner

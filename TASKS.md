@@ -244,7 +244,7 @@ previous milestone is built.
 - [x] T2.7 Rule-1 property and scanner benchmark
 - [x] T2.8 `status()`
 - [x] T2.9 Multiline REPL input
-- [ ] T2.10 Completion contexts for U positions
+- [x] T2.10 Completion contexts for U positions
 - [ ] T2.11 Completion contexts for P positions and the full table
 
 The parser of M1 keeps rejecting every new token kind as "not implemented yet" (except

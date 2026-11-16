@@ -119,7 +119,9 @@ class ScanState:
         # `space_before`, inlined: this is the hot path of every scan.
         before = self.text[start - 1] if start else " "
         if before in BLANKS:
-            space = True
+            # An escaped blank (`a\ b`) does not separate words.
+            last = self.tokens[-1] if self.tokens else None
+            space = not (last and last.kind is Tok.W_ESC and last.end == start)
         elif before == "\n":
             space = self.space_before(start)
         else:

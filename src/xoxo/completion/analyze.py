@@ -1,0 +1,181 @@
+"""From the text before the cursor to a typed context (ARCHITECTURE.md §13.1).
+
+The scanner reads ``text[:cursor]`` as a prefix; its open frames say where the cursor
+is, and the tokens of the command say what is being typed. Nothing here looks at
+runtime state: the same text gives the same context whatever PATH, the namespace or
+the files are (completion criterion P1).
+"""
+
+from xoxo.completion.command import (
+    CommandView,
+    WordView,
+    command_frame,
+    decode,
+    read_command,
+)
+from xoxo.completion.contexts import (
+    CmdArg,
+    CmdName,
+    Context,
+    EnvAssignVal,
+    EnvVar,
+    Nothing,
+    Quote,
+    Redir,
+    User,
+    Word,
+)
+from xoxo.syntax.scanner import scan
+from xoxo.syntax.source import SourceFile, Span
+from xoxo.syntax.tokens import Frame, FrameKind, Mode, ScanResult, Tok, Token
+
+_PYTHON = Nothing("python completion: not implemented yet")
+
+
+def analyze(text: str, cursor: int) -> Context:
+    """What the user is completing at ``cursor`` in ``text``."""
+    cursor = max(0, min(cursor, len(text)))
+    result = scan(SourceFile("<completion>", text), stop=cursor)
+    last = _last_token(result)
+    if last is not None and last.end == cursor:
+        if last.kind is Tok.COMMENT:
+            return Nothing("a comment")
+        if last.kind is Tok.ERROR:
+            assert last.diagnostic is not None
+            return Nothing(last.diagnostic.message)
+    top = result.stack[-1]
+    if top.kind is FrameKind.MODULE:
+        if result.next_default is Mode.P:
+            return _python(result, cursor)
+        return CmdName("", "", Span(cursor, cursor), stmt_start=True)
+    frame = command_frame(result.stack)
+    if frame is None or top.kind not in (
+        FrameKind.U_LIST,
+        FrameKind.U_DQ,
+        FrameKind.U_SQ,
+    ):
+        return _python(result, cursor)
+    return _Reader(text, cursor, result, frame).context()
+
+
+def _python(result: ScanResult, cursor: int) -> Context:
+    """A position in Python text (completed from T2.11); after an error: nothing."""
+    real = [t for t in result.tokens if t.end > t.start]
+    if real and real[-1].end == cursor and real[-1].kind is Tok.PY:
+        real = real[:-1]  # the name being typed
+    if real and real[-1].kind is Tok.ERROR:
+        assert real[-1].diagnostic is not None
+        return Nothing(real[-1].diagnostic.message)
+    return _PYTHON
+
+
+def _last_token(result: ScanResult) -> Token | None:
+    """The last token that covers text (the statement markers have no width)."""
+    for token in reversed(result.tokens):
+        if token.end > token.start:
+            return token
+    return None
+
+
+class _Reader:
+    """The context of a cursor inside the command of a Unix list."""
+
+    def __init__(
+        self, text: str, cursor: int, result: ScanResult, frame: Frame
+    ) -> None:
+        self.text = text
+        self.cursor = cursor
+        self.view = read_command(result.tokens, frame)
+        top = result.stack[-1]
+        self.quote: Quote = ""
+        if top.kind is FrameKind.U_DQ:
+            self.quote = '"'
+        elif top.kind is FrameKind.U_SQ:
+            self.quote = "'"
+        self.in_dq = top.kind is FrameKind.U_DQ
+        self.last = _last_token(result)
+
+    def context(self) -> Context:
+        words = self.view.words
+        if not words or words[-1].end != self.cursor:
+            return self._new_word()
+        current = words[-1]
+        assert self.last is not None
+        if self.last.kind in (Tok.VAR, Tok.VAR_BRACED, Tok.VAR_DEFAULT, Tok.STATUS):
+            return self._variable(current, self.last)
+        if current.role == "target":
+            prefix, span = self._typed(current.tokens, current.start)
+            return Redir(prefix, self.quote, span)
+        if current.role == "assign":
+            name = str(current.tokens[0].value)
+            start = current.tokens[0].end
+            prefix, span = self._typed(current.tokens[1:], start)
+            return EnvAssignVal(name, prefix, self.quote, span)
+        return self._argument(current)
+
+    # --- positions ----------------------------------------------------------------
+
+    def _new_word(self) -> Context:
+        """The cursor follows whitespace or an operator: an empty word starts."""
+        span = Span(self.cursor, self.cursor)
+        if self.view.redirect_pending:
+            return Redir("", "", span)
+        args = self.view.args
+        if not args:
+            return CmdName("", "", span, self._stmt_start())
+        return CmdArg((*self._argv(args), Word("", "")), "", "", span)
+
+    def _argument(self, current: WordView) -> Context:
+        args = self.view.args
+        prefix, span = self._typed(current.tokens, current.start)
+        if (
+            current.tokens[0].kind is Tok.W_TEXT
+            and self.text[current.start] == "~"
+            and "/" not in prefix
+            and self.quote == ""
+            and decode(self.text, current.tokens) is not None
+        ):
+            return User(prefix[1:], Span(current.start + 1, self.cursor))
+        if len(args) == 1:
+            return CmdName(prefix, self.quote, span, self._stmt_start())
+        return CmdArg(self._argv(args), prefix, self.quote, span)
+
+    def _variable(self, current: WordView, token: Token) -> Context:
+        """`$NAME`, `${NAME` being typed; text after `${NAME:-` is a plain word."""
+        if token.kind is Tok.STATUS:
+            return Nothing("`$?` is not completed")
+        text = self.text[token.start : token.end]
+        if token.kind is Tok.VAR:
+            return EnvVar(
+                text[1:], False, self.in_dq, Span(token.start + 1, self.cursor)
+            )
+        if token.kind is Tok.VAR_DEFAULT:
+            start = token.start + text.index(":-") + 2
+            args = self.view.args
+            prefix = self.text[start : self.cursor]
+            return CmdArg(
+                self._argv(args), prefix, self.quote, Span(start, self.cursor)
+            )
+        if text.endswith("}"):
+            return Nothing("the variable is complete")
+        return EnvVar(text[2:], True, self.in_dq, Span(token.start + 2, self.cursor))
+
+    # --- helpers ------------------------------------------------------------------
+
+    def _stmt_start(self) -> bool:
+        return self.view.boundary is Tok.STMT_U and not self.view.has_assign
+
+    def _argv(self, args: list[WordView]) -> tuple[Word, ...]:
+        return tuple(
+            Word(self.text[w.start : w.end], decode(self.text, w.tokens)) for w in args
+        )
+
+    def _typed(self, tokens: list[Token], start: int) -> tuple[str, Span]:
+        """What is typed of a word (unquoted, or as written when it has a substitution)
+        and the span a candidate replaces."""
+        value = decode(self.text, tokens)
+        prefix = self.text[start : self.cursor] if value is None else value
+        return prefix, Span(start, self.cursor)
+
+
+__all__ = ["CommandView", "analyze"]

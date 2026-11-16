@@ -353,3 +353,12 @@ def test_modes_of_word_parts() -> None:
 def test_backslash_newline_keeps_the_boundary_before_the_backslash() -> None:
     tokens = scanned("a \\\nb").tokens
     assert [t.space_before for t in tokens if t.kind is Tok.W_TEXT] == [True, True]
+
+
+def test_an_escaped_blank_does_not_separate_words() -> None:
+    tokens = scanned("a\\ b c").tokens
+    assert [t.space_before for t in tokens if t.kind is Tok.W_TEXT] == [
+        True,
+        False,
+        True,
+    ]
