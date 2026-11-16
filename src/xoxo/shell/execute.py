@@ -1,0 +1,47 @@
+"""Running source text in a session (ARCHITECTURE.md §5.3)."""
+
+import sys
+from pathlib import Path
+
+from xoxo.compiler import compile_xoxo
+from xoxo.runtime import Session
+from xoxo.shell.errors import report
+from xoxo.syntax import SourceFile, XoxoSyntaxError
+
+
+def run_source(session: Session, src: SourceFile, *, interactive: bool) -> int:
+    """Compile and run ``src``; return the exit status of ``$?`` afterwards.
+
+    A syntax error is reported and gives 1; an uncaught exception is reported and
+    gives 1; `exit N` gives N.
+    """
+    try:
+        code = compile_xoxo(src, interactive=interactive)
+        exec(code, session.namespace)
+    except XoxoSyntaxError as error:
+        report(error)
+        return 1
+    except SystemExit as exit_:
+        return exit_.code if isinstance(exit_.code, int) else int(bool(exit_.code))
+    except Exception as error:
+        report(error)
+        return 1
+    return session.last_result.rc
+
+
+def open_script(path: str) -> SourceFile | None:
+    """Read a script; on failure print the reason and return None."""
+    try:
+        return SourceFile(path, Path(path).read_text(encoding="utf-8"))
+    except OSError as error:
+        print(f"xoxo: {path}: {error.strerror}", file=sys.stderr)
+        return None
+
+
+def run_file(session: Session, path: str, argv: list[str]) -> int:
+    """Run a script with ``sys.argv = [path, *argv]``; 2 if it cannot be read."""
+    src = open_script(path)
+    if src is None:
+        return 2
+    sys.argv = [path, *argv]
+    return run_source(session, src, interactive=False)

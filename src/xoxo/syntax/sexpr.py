@@ -1,5 +1,6 @@
-"""A compact s-expression printer for xoxo AST nodes, for parser tests."""
+"""A compact s-expression rendering of xoxo AST nodes, for tests and `--dump ast`."""
 
+import dataclasses
 import json
 
 from xoxo.syntax import nodes as n
@@ -26,8 +27,16 @@ def sexpr(node: object) -> str:
             return f"(cmd{_items(words)})"
         case n.Word(parts=(n.Lit(text=text, quoted=False),)):
             return text
+        case tuple():
+            return f"({' '.join(sexpr(item) for item in node)})"
+        case _ if dataclasses.is_dataclass(node):
+            fields = (f for f in dataclasses.fields(node) if f.name != "span")
+            values = "".join(
+                f" {f.name}={sexpr(getattr(node, f.name))}" for f in fields
+            )
+            return f"({type(node).__name__}{values})"
         case _:
-            raise NotImplementedError(f"sexpr: {type(node).__name__}")
+            return repr(node)
 
 
 def _items(items: tuple[object, ...]) -> str:

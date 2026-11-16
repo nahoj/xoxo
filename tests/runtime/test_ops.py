@@ -111,3 +111,13 @@ def test_env_is_the_backends() -> None:
     backend, session = make()
     session.ops.env["X"] = "1"
     assert backend.env == {"X": "1"}
+
+
+def test_exit_raises_system_exit_after_setting_last() -> None:
+    backend, session = make((3,))
+    backend.exit_status = 3
+    with pytest.raises(SystemExit) as info:
+        session.ops.run([session.ops.cmd(["exit", "3"])])
+    assert info.value.code == 3
+    assert session.last_result.rc == 3
+    assert backend.take_exit() is None  # cleared, the session stays usable

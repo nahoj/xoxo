@@ -60,7 +60,10 @@ class Ops:
         stdin: object = NO_STDIN,
         bang: bool = False,
     ) -> Result:
-        """Run a pipeline to completion and set ``$?``."""
+        """Run a pipeline to completion and set ``$?``.
+
+        Raises ``SystemExit`` when the pipeline was an `exit` command.
+        """
         if capture or stdin is not NO_STDIN or bang:
             _later("capture, stdin values and `!`", "M3 and M6")
         if not cmds or len(joins) != len(cmds) - 1:
@@ -72,6 +75,9 @@ class Ops:
         display = " | ".join(shlex.join(cmd.argv) for cmd in cmds)
         result = Result(rcs[-1], rcs, cmd=display)
         self._session.last_result = result
+        status = self._session.backend.take_exit()
+        if status is not None:  # the pipeline was `exit`: unwind like Python's exit
+            raise SystemExit(status)
         return result
 
     def last(self) -> Result:

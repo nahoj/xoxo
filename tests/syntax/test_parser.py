@@ -1,8 +1,9 @@
 import pytest
 
-from tests.sexpr import sexpr
-from xoxo.syntax import Mode, SourceFile, XoxoSyntaxError, parse
+from xoxo.syntax import Mode, SourceFile, Span, XoxoSyntaxError, parse
 from xoxo.syntax import parser as parser_module
+from xoxo.syntax.nodes import Lit, Word
+from xoxo.syntax.sexpr import sexpr
 from xoxo.syntax.tokens import Mode as TokMode
 from xoxo.syntax.tokens import ScanResult, Tok, Token
 
@@ -104,3 +105,12 @@ def test_unhandled_token_kind_is_not_implemented(
     )
     with pytest.raises(XoxoSyntaxError, match="W_ESC: not implemented yet"):
         parse(SourceFile("t", "ls \\x"))
+
+
+def test_sexpr_falls_back_to_a_generic_rendering() -> None:
+    lit = Lit(Span(0, 2), "ls", True, False)
+    assert sexpr(lit) == '(Lit text="ls" quoted=True in_dq=False)'
+    assert (
+        sexpr(Word(Span(0, 2), (lit,)))
+        == '(Word parts=((Lit text="ls" quoted=True in_dq=False)))'
+    )
