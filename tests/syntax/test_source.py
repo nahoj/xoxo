@@ -48,3 +48,32 @@ def test_line_col_out_of_range(offset: int) -> None:
 def test_offset_out_of_range(line: int, col: int) -> None:
     with pytest.raises(ValueError, match="out of range"):
         SourceFile("t", "ab").offset(line, col)
+
+
+# (text, [(line, utf8 column, offset)])
+UTF8_COLUMNS = [
+    ("ls", [(1, 0, 0), (1, 2, 2)]),
+    ("é1\nx", [(1, 0, 0), (1, 2, 1), (1, 3, 2), (2, 1, 4)]),
+    ("a😀b", [(1, 1, 1), (1, 5, 2), (1, 6, 3)]),
+    ("é", [(1, 1, 0)]),  # inside a character: that character
+]
+
+
+@pytest.mark.parametrize(("text", "rows"), UTF8_COLUMNS)
+def test_offset_of_utf8(text: str, rows: list[tuple[int, int, int]]) -> None:
+    src = SourceFile("t", text)
+    for line, col, offset in rows:
+        assert src.offset_of_utf8(line, col) == offset
+
+
+def test_offset_of_utf8_inverts_utf8_col() -> None:
+    src = SourceFile("t", "é😀 x\nñ\n\nz")
+    for offset in range(len(src.text) + 1):
+        line, _ = src.line_col(offset)
+        assert src.offset_of_utf8(line, src.utf8_col(offset)) == offset
+
+
+@pytest.mark.parametrize(("line", "col"), [(1, -1), (1, 4), (3, 0)])
+def test_offset_of_utf8_out_of_range(line: int, col: int) -> None:
+    with pytest.raises(ValueError):
+        SourceFile("t", "ls\nx").offset_of_utf8(line, col)

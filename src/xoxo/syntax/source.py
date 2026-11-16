@@ -57,6 +57,17 @@ class SourceFile:
         line, col = self.line_col(offset)
         return len(self.line_text(line)[:col].encode())
 
+    def offset_of_utf8(self, line: int, col: int) -> int:
+        """The offset of a (line, column in UTF-8 bytes) pair: the inverse of
+        ``utf8_col``. A column inside a character gives that character."""
+        text = self.line_text(line)
+        if col < 0 or col > len(text.encode()):
+            raise ValueError(f"column {col} out of range on line {line}")
+        chars = (
+            col if text.isascii() else len(text.encode()[:col].decode(errors="ignore"))
+        )
+        return self._line_starts[line - 1] + chars
+
     def line_text(self, line: int) -> str:
         """The text of a line, without its newline."""
         if not 1 <= line <= self.line_count:
