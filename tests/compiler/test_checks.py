@@ -4,7 +4,7 @@ import ast
 
 import pytest
 
-from xoxo.compiler.checks import check_function_side
+from xoxo.compiler.checks import check_effect, check_function_side
 from xoxo.syntax import SourceFile, XoxoSyntaxError
 
 WHERE = "`$(…)`"
@@ -39,3 +39,37 @@ def test_refused(code: str, what: str, covered: str) -> None:
 @pytest.mark.parametrize("code", FINE)
 def test_fine(code: str) -> None:
     check_function_side(ast.parse(code, mode="eval").body, SourceFile("t", code), WHERE)
+
+
+# (statement, refused)
+EFFECTS = [
+    ("f()", False),
+    ("a.b(c)", False),
+    ("await f()", False),
+    ("(yield)", False),
+    ("(yield from x)", False),
+    ("'doc'", False),
+    ("...", False),
+    ("x", True),
+    ("x + 1", True),
+    ("1", True),
+    ("None", True),
+    ("[f()]", True),
+    ("f'{x}'", True),
+    ("x.y", True),
+    ("(a, b)", True),
+]
+
+
+@pytest.mark.parametrize(("code", "refused"), EFFECTS)
+def test_check_effect(code: str, refused: bool) -> None:
+    wrapped = f"async def f():\n    {code}"
+    src = SourceFile("t", wrapped)
+    stmt = ast.parse(wrapped).body[0].body[0]  # type: ignore[attr-defined]
+    if refused:
+        with pytest.raises(XoxoSyntaxError) as raised:
+            check_effect(stmt, src)
+        span = raised.value.diagnostic.span
+        assert wrapped[span.start : span.end] == code
+    else:
+        check_effect(stmt, src)

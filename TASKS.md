@@ -1121,7 +1121,7 @@ must come from the session, not from `os`.
 - [x] T5.6 `@(X)`
 - [x] T5.7 Destination and subshell
 - [x] T5.8 `$(L)` and `Ops.capture`
-- [ ] T5.9 Effect rule and display
+- [x] T5.9 Effect rule and display
 - [ ] T5.10 Errors at xoxo positions
 - [ ] T5.11 M5 end to end
 

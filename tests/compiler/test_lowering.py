@@ -16,13 +16,14 @@ from xoxo.runtime.types import Command, CommandError, ExpansionError
 from xoxo.syntax import SourceFile, XoxoSyntaxError, parse
 
 
-def lowered(text: str) -> ast.Module:
+def lowered(text: str, *, interactive: bool = False) -> ast.Module:
     src = SourceFile("<test>", text)
-    return lower_module(parse(src), src, interactive=True)
+    return lower_module(parse(src), src, interactive=interactive)
 
 
-def unparse(text: str) -> str:
-    return ast.unparse(lowered(text))
+def unparse(text: str, *, interactive: bool = False) -> str:
+    """The lowering of a script, unless ``interactive``: only that shows expressions."""
+    return ast.unparse(lowered(text, interactive=interactive))
 
 
 # Golden table: source -> ast.unparse(lowered module). `O` stands for `__xoxo__`.
@@ -142,7 +143,7 @@ GOLDEN += [
     ("ok = ?(git diff --quiet)", "ok = O.run([O.cmd(['git', 'diff', '--quiet'])])"),
     ("def f():\n    return $ make", "def f():\n    return O.run([O.cmd(['make'])])"),
     ("if $ grep -q x f: y()", "if O.run([O.cmd(['grep', '-q', 'x', 'f'])]):\n    y()"),
-    ("@ True and $ true", "True and O.run([O.cmd(['true'])])"),
+    ("if x and $ true: y()", "if x and O.run([O.cmd(['true'])]):\n    y()"),
     # `$(L)` (T5.8)
     (
         "n = $(git rev-list --count HEAD)",
@@ -193,13 +194,88 @@ GOLDEN += [
         "for f in xs:\n    O.run([O.cmd(['wc', '-l', O.word(('value', f))])])",
     ),
     ("@ x = ?(a | b) or ?(c)", "x = O.run([O.cmd(['a']), O.cmd(['b'])], joins=('|',)) or O.run([O.cmd(['c'])])"),
-    ("if $ a:\n    pass\nelif $ b: 1", "if O.run([O.cmd(['a'])]):\n    pass\nelif O.run([O.cmd(['b'])]):\n    1"),
+    ("if $ a:\n    pass\nelif $ b: y()", "if O.run([O.cmd(['a'])]):\n    pass\nelif O.run([O.cmd(['b'])]):\n    y()"),
 ]  # fmt: skip
 
 
 @pytest.mark.parametrize(("text", "expected"), GOLDEN)
 def test_golden(text: str, expected: str) -> None:
     assert unparse(text) == expected.replace("O.", "__xoxo__.")
+
+
+# The effect rule and the display rule (T5.9): (source, script, interactive)
+EFFECTS = [
+    ("@ 1 + 1", None, "O.display(1 + 1)"),
+    ("@ None", None, "O.display(None)"),
+    ("@ x", None, "O.display(x)"),
+    ("@ f()", "f()", "O.display(f())"),
+    ("@ True and $ true", None, "O.display(True and O.run([O.cmd(['true'])]))"),
+    ("@ $HOME", None, "O.display(O.env['HOME'])"),
+    ("@ $(ls)", None, "O.display(O.capture(lambda: O.run([O.cmd(['ls'])])))"),
+    ("@ ?(ls)", "O.run([O.cmd(['ls'])])", "O.display(O.run([O.cmd(['ls'])]))"),
+    ("@ 'doc'", '"""doc"""', "O.display('doc')"),
+    ("@ ...", "...", "O.display(...)"),
+    ("@ await f()", "await f()", "O.display(await f())"),
+    ("make", "O.run([O.cmd(['make'])])", "O.run([O.cmd(['make'])])"),  # a U statement
+    ("$ make", "O.run([O.cmd(['make'])])", "O.run([O.cmd(['make'])])"),
+    ("x = 1\n@ x + 1", None, "x = 1\nO.display(x + 1)"),
+    # blocks and bodies: the rule applies even when interactive
+    ("if a:\n    f()", "if a:\n    f()", "if a:\n    f()"),
+    ("if a:\n    ?(ls)", "if a:\n    O.run([O.cmd(['ls'])])", "if a:\n    O.run([O.cmd(['ls'])])"),
+    ("if a:\n    $ make", "if a:\n    O.run([O.cmd(['make'])])", "if a:\n    O.run([O.cmd(['make'])])"),
+    ("if a:\n    make", None, None),
+    ("if a:\n    ls -la", None, None),
+    ("def f():\n    g()\n    'text'\n    ...", "def f():\n    g()\n    'text'\n    ...", "def f():\n    g()\n    'text'\n    ..."),
+    ("if a: x", None, None),
+    ("for f in xs: x + 1", None, None),
+    ("def f():\n    x", None, None),
+    ("class A:\n    x", None, None),
+    ("if a:\n    wc -l @(f)", None, None),
+    ("if a:\n    $(ls)", None, None),
+    ("if a:\n    $X", None, None),
+    ("if a:\n    $?", None, None),
+    ("if a:\n    1 + 1", None, None),
+    ("@ x = $(ls)\nwith a:\n    ls -la", None, None),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("text", "script", "interactive"), EFFECTS, ids=[e[0] for e in EFFECTS]
+)
+def test_effect_and_display_rules(
+    text: str, script: str | None, interactive: str | None
+) -> None:
+    for mode, expected in ((False, script), (True, interactive)):
+        if expected is None:
+            with pytest.raises(XoxoSyntaxError) as raised:
+                unparse(text, interactive=mode)
+            diagnostic = raised.value.diagnostic
+            assert diagnostic.message == "an expression statement must be a call"
+            assert diagnostic.hint == "prefix with `$ ` to run it as a command"
+        else:
+            assert unparse(text, interactive=mode) == expected.replace(
+                "O.", "__xoxo__."
+            )
+
+
+def test_the_error_is_at_the_statement() -> None:
+    text = "if a:\n    wc -l @(f)\n"
+    with pytest.raises(XoxoSyntaxError) as raised:
+        compile_xoxo(SourceFile("<t>", text), interactive=True)
+    span = raised.value.diagnostic.span
+    assert text[span.start : span.end] == "wc -l @(f)"
+
+
+def test_display_shows_what_displayhook_shows(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    session = Session(FakeBackend(), {})
+    namespace: dict[str, object] = {"__xoxo__": session.ops}
+    code = compile_xoxo(
+        SourceFile("<t>", "@ 1 + 1\n@ None\n@ True and $ true"), interactive=True
+    )
+    exec(code, namespace)
+    assert capsys.readouterr().out == "2\n<rc=0>\n"
 
 
 def test_locations_follow_the_source() -> None:

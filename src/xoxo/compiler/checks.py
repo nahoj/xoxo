@@ -1,7 +1,9 @@
 """Static rules on the Python AST (ARCHITECTURE.md §9.5, decision 26).
 
-The body of `$(…)` becomes a lambda, so `await`, `yield` and `:=` inside it would not
-mean what they say; they are compile errors, at their position in the source.
+Outside the interactive top level an expression statement must do something (it is a
+call, an `await`, a `yield`, a string or `...`): a bare `make` or `ls -la` is a mistake
+for a command. The body of `$(…)` becomes a lambda, so `await`, `yield` and `:=` inside
+it would not mean what they say. Both are compile errors, at their source position.
 """
 
 import ast
@@ -15,6 +17,28 @@ _FORBIDDEN: dict[type[ast.expr], str] = {
     ast.YieldFrom: "yield from",
     ast.NamedExpr: ":=",
 }
+
+
+_EFFECTS = (ast.Call, ast.Await, ast.Yield, ast.YieldFrom)
+
+
+def check_effect(stmt: ast.Expr, src: SourceFile) -> None:
+    """Refuse an expression statement that is not a call, `await`, `yield`, a string
+    or `...`. (A U form such as `?(ls)` is a call once lowered; the caller checks the
+    statement before that, so that a bare `$(…)` is refused too.)"""
+    value = stmt.value
+    if isinstance(value, _EFFECTS):
+        return
+    if isinstance(value, ast.Constant) and (
+        isinstance(value.value, str) or value.value is Ellipsis
+    ):
+        return
+    diagnostic = Diagnostic(
+        _span(stmt, src),
+        "an expression statement must be a call",
+        "prefix with `$ ` to run it as a command",
+    )
+    raise XoxoSyntaxError(diagnostic, src)
 
 
 def check_function_side(expr: ast.expr, src: SourceFile, where: str) -> None:

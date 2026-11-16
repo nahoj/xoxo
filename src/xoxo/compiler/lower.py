@@ -15,6 +15,7 @@ import re
 from typing import TYPE_CHECKING
 
 from xoxo.compiler import abi
+from xoxo.compiler.checks import check_effect
 from xoxo.compiler.lower_u import ULowering, call
 from xoxo.compiler.posmap import map_syntax_error, remap
 from xoxo.compiler.prewrite import Rewritten, rewrite
@@ -40,10 +41,11 @@ _PLACEHOLDER = re.compile(r"__xh\d+__")
 def lower_module(mod: Module, src: SourceFile, *, interactive: bool) -> ast.Module:
     """Lower a parsed module to a Python module (not yet compiled).
 
-    ``interactive`` has no effect until failure rules exist (milestone M6): every
-    statement is lowered as an interactive top-level one.
+    With ``interactive``, an expression statement of the module body is displayed;
+    elsewhere it must have an effect (A§9.5). Failure rules are M6: every U statement
+    is lowered as an interactive top-level one.
     """
-    tree = _Lowering(src).region(mod.body)
+    tree = _Lowering(src, interactive=interactive).region(mod.body)
     assert isinstance(tree, ast.Module)
     return tree
 
@@ -52,8 +54,9 @@ class _Lowering:
     """The lowering of one compilation: the placeholder counter is shared by all of
     its regions."""
 
-    def __init__(self, src: SourceFile) -> None:
+    def __init__(self, src: SourceFile, *, interactive: bool) -> None:
         self.src = src
+        self.interactive = interactive
         self.u = ULowering(src, self.expression)
         self.names: Iterator[int] = itertools.count()
 
@@ -120,11 +123,34 @@ class _Substitution(ast.NodeTransformer):
     def __init__(self, lowering: _Lowering, rewritten: Rewritten) -> None:
         self._lowering = lowering
         self._holes = rewritten.holes
+        self._top_level: set[int] = set()  # the statements of the module body
+
+    def visit_Module(self, node: ast.Module) -> ast.AST:
+        self._top_level = {id(stmt) for stmt in node.body}
+        return self.generic_visit(node)
 
     def visit(self, node: ast.AST) -> ast.AST:
         result = super().visit(node)
         self._refuse_leftovers(result)
         return result  # type: ignore[no-any-return]
+
+    def visit_Expr(self, node: ast.Expr) -> ast.AST:
+        """An expression statement: a U statement as it is; a Python expression is
+        displayed at the interactive top level, and must have an effect elsewhere."""
+        hole = self._placeholder(node.value)
+        if hole and isinstance(hole.node, UList) and hole.node.context == "stmt":
+            return self.generic_visit(node)
+        shown = self._lowering.interactive and id(node) in self._top_level
+        if not shown and not (hole and isinstance(hole.node, UList | ResultForm)):
+            check_effect(node, self._lowering.src)
+        self.generic_visit(node)
+        if shown:
+            value = call(abi.DISPLAY, [node.value], [])
+            node.value = ast.copy_location(value, node.value)
+        return node
+
+    def _placeholder(self, node: ast.expr) -> Hole | None:
+        return self._holes.get(node.id) if isinstance(node, ast.Name) else None
 
     def visit_Name(self, node: ast.Name) -> ast.AST:
         hole = self._holes.get(node.id)

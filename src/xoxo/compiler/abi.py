@@ -12,7 +12,8 @@ WORD = "word"
 REDIR = "redir"
 LAST = "last"
 CAPTURE = "capture"
+DISPLAY = "display"
 ENV = "env"  # an attribute: the typed environment, subscripted by `$NAME`
 
-METHODS = (CMD, RUN, WORD, REDIR, LAST, CAPTURE)
+METHODS = (CMD, RUN, WORD, REDIR, LAST, CAPTURE, DISPLAY)
 ATTRIBUTES = (ENV,)

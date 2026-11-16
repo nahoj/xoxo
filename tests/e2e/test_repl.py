@@ -136,10 +136,10 @@ def test_a_block_waits_for_the_empty_line(
     repl: tuple[Repl, Any], ran: list[str], capfd: pytest.CaptureFixture[str]
 ) -> None:
     shell, pipe = repl
-    pipe.send_text(f"if x:{ENTER}y{ENTER}{ENTER}echo after{ENTER}{CTRL_D}")
+    pipe.send_text(f"if x:{ENTER}y(){ENTER}{ENTER}echo after{ENTER}{CTRL_D}")
     shell.run()
     captured = capfd.readouterr()
-    assert ran == ["if x:\n    y\n    ", "echo after"]  # indented by the shell
+    assert ran == ["if x:\n    y()\n    ", "echo after"]  # indented by the shell
     assert captured.out == "after\n"
     assert "NameError: name 'x' is not defined" in captured.err
 
@@ -173,3 +173,27 @@ def test_enter_in_the_middle_of_the_text_inserts_a_newline(
     shell.run()
     assert ran == ["echo a\nb"]  # the first Enter did not run `echo ab`
     assert capfd.readouterr().out == "a\n"
+
+
+# --- display (T5.9) ----------------------------------------------------------------
+
+
+def test_a_python_expression_is_displayed(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"@ 1 + 1{ENTER}@ None{ENTER}@ True and $ true{ENTER}{CTRL_D}")
+    shell.run()
+    assert capfd.readouterr().out == "2\n<rc=0>\n"
+
+
+def test_an_expression_in_a_block_must_have_an_effect(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"if True:{ENTER}make{ENTER}{ENTER}echo next{ENTER}{CTRL_D}")
+    shell.run()
+    captured = capfd.readouterr()
+    assert captured.out == "next\n"
+    assert "an expression statement must be a call" in captured.err
+    assert "hint: prefix with `$ ` to run it as a command" in captured.err

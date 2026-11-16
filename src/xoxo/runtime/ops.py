@@ -6,6 +6,7 @@ values) exist so far; the other methods say which milestone adds them.
 """
 
 import shlex
+import sys
 from collections.abc import Callable, MutableMapping, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -256,6 +257,11 @@ class Ops:
         if not value:
             raise CommandError(value)
         return strip_text(text)
+
+    def display(self, value: object) -> None:
+        """What the REPL shows for an expression statement: ``sys.displayhook``, which
+        skips None, binds `_` and may be replaced (A§10.1)."""
+        sys.displayhook(value)
 
     def last(self) -> Result:
         """The result of the last pipeline: ``$?``."""
