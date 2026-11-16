@@ -1,0 +1,219 @@
+"""The engine: analysis, routing, ranking and insertion together (A§13.7)."""
+
+import random
+from pathlib import Path
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from tests.completion.contexts import CURSOR, P_TABLE, U_TABLE
+from tests.fakes import FakeSources
+from xoxo import completion
+from xoxo.completion import routes
+from xoxo.completion.contexts import CmdName, Context
+from xoxo.completion.engine import Engine
+from xoxo.completion.providers import carapace, python
+from xoxo.completion.results import Candidate, Completion, ProviderResult
+from xoxo.completion.sources import Sources
+
+
+@pytest.fixture(autouse=True)
+def without_carapace(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Whatever is installed here, `ls` is answered by the paths."""
+    monkeypatch.setattr(carapace, "commands", lambda: frozenset())
+
+
+def sources(**kw: object) -> FakeSources:
+    return FakeSources(
+        commands={
+            "git": "executable",
+            "gist": "executable",
+            "gs": "alias",
+            "ls": "executable",
+        },
+        env={"HOME": "/h", "HOSTNAME": "x"},
+        env_docs={"HOME": "The home directory."},
+        namespace={"alpha": 1},
+        **kw,  # type: ignore[arg-type]
+    )
+
+
+def complete(text: str, **kw: object) -> list[tuple[str, int, int]]:
+    """(text, start, end) of the completions at the ¦ of ``text`` (default: the end)."""
+    cursor = text.index(CURSOR) if CURSOR in text else len(text)
+    result = Engine(sources(**kw)).complete(text.replace(CURSOR, ""), cursor)
+    return [(c.text, c.start, c.end) for c in result.items]
+
+
+ROWS = [
+    ("gi", [("gist ", 0, 2), ("git ", 0, 2)]),
+    ("g", [("gist ", 0, 1), ("git ", 0, 1), ("global ", 0, 1), ("gs ", 0, 1)]),
+    ("echo $HO", [("HOME", 6, 8), ("HOSTNAME", 6, 8)]),
+    ("echo ${HO", [("HOME}", 7, 9), ("HOSTNAME}", 7, 9)]),
+    ("x = alp", [("alpha", 4, 7)]),
+    ("ls ~roo", [("root/", 4, 7)]),
+    ("gi¦t status", [("gist ", 0, 2), ("git ", 0, 2)]),  # the text after the cursor
+    ("# a comment", []),
+]
+
+
+@pytest.mark.parametrize(("text", "expected"), ROWS)
+def test_complete(text: str, expected: list[tuple[str, int, int]]) -> None:
+    assert complete(text) == expected
+
+
+def test_display_and_meta() -> None:
+    result = Engine(sources()).complete("echo $HO", 8)
+    assert [(c.display, c.meta) for c in result.items] == [
+        ("HOME", "The home directory."),
+        ("HOSTNAME", ""),
+    ]
+
+
+def test_paths_in_a_directory(tmp_path: Path) -> None:
+    (tmp_path / "my dir").mkdir()
+    (tmp_path / "my file").write_text("")
+    (tmp_path / ".hidden").write_text("")
+    (tmp_path / "src").mkdir()
+    assert complete("ls ", cwd=str(tmp_path)) == [
+        ("'my dir/", 3, 3),
+        ("'my file' ", 3, 3),
+        ("src/", 3, 3),
+    ]
+    assert complete("ls ./sr", cwd=str(tmp_path)) == [("./src/", 3, 7)]
+    assert complete("ls 'my f", cwd=str(tmp_path)) == [("'my file' ", 3, 8)]
+    assert complete("cd ", cwd=str(tmp_path)) == [("'my dir/", 3, 3), ("src/", 3, 3)]
+    assert complete("ls .", cwd=str(tmp_path)) == [(".hidden ", 3, 4)]
+
+
+def test_nothing_gives_its_reason_as_a_marker() -> None:
+    result = Engine(sources()).complete("# a comment", 11)
+    assert (result.items, result.markers) == ((), ("a comment",))
+
+
+def test_a_marker_from_a_provider(tmp_path: Path) -> None:
+    result = Engine(sources(cwd=str(tmp_path))).complete("ls nosuch/", 10)
+    assert result.items == ()
+    assert result.markers == ("paths: No such file or directory: nosuch/",)
+
+
+def test_a_failing_provider_is_a_marker(monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(ctx: Context, sources: Sources) -> ProviderResult:
+        raise RuntimeError("boom")
+
+    monkeypatch.setitem(routes.ROUTES, CmdName, (broken,))
+    result = Engine(sources()).complete("gi", 2)
+    assert (result.items, result.markers) == (
+        (),
+        ("completion failed: RuntimeError: boom",),
+    )
+
+
+def fake_provider(
+    *names: str, ordered: bool = False, prefix: str | None = None
+) -> routes.Provider:
+    def provide(ctx: Context, sources: Sources) -> ProviderResult:
+        found = tuple(Candidate(n, "value") for n in names)
+        return ProviderResult(found, ordered=ordered, prefix=prefix)
+
+    return provide
+
+
+def test_an_ordered_provider_keeps_its_order(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(
+        routes.ROUTES, CmdName, (fake_provider("zz", "aa", "mm", ordered=True),)
+    )
+    assert [t for t, *_ in complete("")] == ["zz ", "aa ", "mm "]
+    monkeypatch.setitem(routes.ROUTES, CmdName, (fake_provider("zz", "aa", "mm"),))
+    assert [t for t, *_ in complete("")] == ["aa ", "mm ", "zz "]
+
+
+def test_the_provider_may_say_which_part_of_the_word_it_continues(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(
+        routes.ROUTES, CmdName, (fake_provider("abc", "abd", prefix="ab"),)
+    )
+    assert [t for t, *_ in complete("xyz")] == ["abc ", "abd "]
+
+
+# --- properties --------------------------------------------------------------------
+
+
+def perturbed(seed: int) -> FakeSources:
+    rng = random.Random(seed)
+    names = ["git", "ls", "zz", "foo", "_x"]
+    return FakeSources(
+        commands={
+            n: rng.choice(["alias", "executable"]) for n in names if rng.random() < 0.5
+        },
+        env={n: "v" for n in ["HOME", "X", "PATH", "ZZ"] if rng.random() < 0.5},
+        namespace={n: rng.random() for n in ["os", "x", "y"] if rng.random() < 0.5},
+        cwd=rng.choice(["/", "/tmp", "/nonexistent"]),
+    )
+
+
+TEXTS = [
+    (marked.replace(CURSOR, ""), marked.index(CURSOR))
+    for _, marked, _ in [*U_TABLE, *P_TABLE]
+]
+
+
+@given(st.sampled_from(TEXTS), st.integers(0, 10**6), st.integers(0, 10**6))
+def test_the_context_never_depends_on_the_runtime(
+    case: tuple[str, int], first: int, second: int
+) -> None:
+    """Candidates change with the sources; what is being completed does not (P1)."""
+    text, cursor = case
+    one = Engine(perturbed(first)).context(text, cursor)
+    two = Engine(perturbed(second)).context(text, cursor)
+    assert one == two
+
+
+def test_candidates_depend_on_the_sources() -> None:
+    a = Engine(FakeSources(commands={"git": "executable"})).complete("g", 1)
+    b = Engine(FakeSources(commands={"gzip": "executable"})).complete("g", 1)
+    assert [i.text for i in a.items] != [i.text for i in b.items]
+
+
+@given(st.lists(st.text("abAB_.", min_size=1, max_size=3), max_size=8), st.randoms())
+def test_the_order_does_not_depend_on_the_order_of_a_providers_output(
+    names: list[str], rng: random.Random
+) -> None:
+    shuffled = list(names)
+    rng.shuffle(shuffled)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(routes.ROUTES, CmdName, (fake_provider(*names),))
+        one = Engine(sources()).complete("", 0)
+        patch.setitem(routes.ROUTES, CmdName, (fake_provider(*shuffled),))
+        two = Engine(sources()).complete("", 0)
+    assert one == two
+
+
+def test_the_sync_facade(tmp_path: Path) -> None:
+    result = completion.complete("gi", 2, sources())
+    assert [c.text for c in result.items] == ["gist ", "git "]
+    assert isinstance(result.items[0], Completion)
+
+
+def test_warm_up_builds_the_slow_indexes_in_a_thread(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    called: list[str] = []
+    monkeypatch.setattr(
+        carapace, "commands", lambda: called.append("carapace") or frozenset()
+    )
+    monkeypatch.setattr(python, "warm_up", lambda: called.append("modules"))
+
+    class Counting(FakeSources):
+        def commands(self) -> dict[str, str]:  # type: ignore[override]
+            called.append("commands")
+            return {}
+
+    thread = Engine(Counting()).warm_up()
+    thread.join(timeout=5)
+    assert (thread.daemon, sorted(called)) == (
+        True,
+        ["carapace", "commands", "modules"],
+    )

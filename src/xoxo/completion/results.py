@@ -22,11 +22,16 @@ class Candidate:
 @dataclass(frozen=True, slots=True)
 class ProviderResult:
     """The candidates of one provider; ``marker`` says why there are none, or fewer.
-    ``ordered``: the provider's own order is the one to show (carapace's tags)."""
+
+    ``ordered``: the provider's own order is the one to show (carapace's tags).
+    ``prefix``: the part of the typed word that the names continue (the last component
+    of a path); None when it is the whole word.
+    """
 
     candidates: tuple[Candidate, ...] = ()
     marker: str | None = None
     ordered: bool = False
+    prefix: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -66,7 +66,7 @@ def provide(
                 if is_dir
                 else Candidate(name, "file")
             )
-    return ProviderResult(tuple(found))
+    return ProviderResult(tuple(found), prefix=typed.name)
 
 
 def _is_dir(entry: os.DirEntry[str]) -> bool:

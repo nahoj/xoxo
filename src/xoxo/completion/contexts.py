@@ -148,6 +148,6 @@ class Nothing:
     reason: str
 
 
-Context = (
-    CmdName | CmdArg | Redir | EnvAssignVal | EnvVar | User | Py | PyStrPath | Nothing
-)
+# The contexts with something to complete: a typed prefix and the span it replaces.
+Located = CmdName | CmdArg | Redir | EnvAssignVal | EnvVar | User | Py | PyStrPath
+Context = Located | Nothing
