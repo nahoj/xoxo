@@ -1,0 +1,250 @@
+"""Statement-start classification: the six rules of A§7.3, in order (T2.3)."""
+
+import pytest
+
+from tests.syntax.helpers import scanned, show
+from xoxo.syntax.starts import ASSIGNMENT_HINT
+from xoxo.syntax.tokens import Mode, Tok
+
+MARKERS = {
+    Tok.STMT_U, Tok.STMT_P, Tok.OPEN_U, Tok.OPEN_P, Tok.DECORATOR_AT,
+    Tok.FILE_DEFAULT_P,
+}  # fmt: skip
+
+
+def marks(
+    text: str, default: Mode = Mode.U, stop: int | None = None, *, errors: bool = False
+) -> str:
+    """Only the statement markers and sigils of ``text`` (and ERRORs on request)."""
+    wanted = MARKERS | {Tok.ERROR} if errors else MARKERS
+    result = scanned(text, default, stop)
+    return " ".join(t.kind.name for t in result.tokens if t.kind in wanted)
+
+
+# --- rule 1: `$ ` and `@ ` ---------------------------------------------------------
+
+RULE_1 = [
+    ("$ type ls", Mode.U, "STMT_U OPEN_U"),
+    ("$ ls", Mode.P, "STMT_U OPEN_U"),
+    ("$\tls", Mode.U, "STMT_U OPEN_U"),
+    ("@ x = 1", Mode.U, "STMT_P OPEN_P"),
+    ("@ ls", Mode.P, "STMT_P OPEN_P"),
+    ("  $ ls", Mode.U, "STMT_U OPEN_U"),  # indented: Python by default, `$ ` wins
+    ("$ a; $ b", Mode.U, "STMT_U OPEN_U STMT_U OPEN_U"),
+    ("if x: $ ls", Mode.U, "STMT_P STMT_U OPEN_U"),
+]
+
+
+@pytest.mark.parametrize(("text", "default", "expected"), RULE_1)
+def test_rule_1(text: str, default: Mode, expected: str) -> None:
+    assert marks(text, default) == expected
+
+
+def test_open_form_tokens() -> None:
+    assert show("$ type ls") == "STMT_U OPEN_U[$] W_TEXT[type] W_TEXT[ls]"
+    assert show("@ x = 1") == "STMT_P OPEN_P[@] PY[x] PY[=] PY[1]"
+
+
+# --- rules 2 and 3: `@@` and decorators --------------------------------------------
+
+RULE_2_3 = [
+    ("@deco", Mode.U, "STMT_P DECORATOR_AT"),
+    ("@deco(1)\ndef f(): pass", Mode.U, "STMT_P DECORATOR_AT STMT_P STMT_P"),
+    ("@(x)", Mode.U, "STMT_U"),  # a command whose name is a value (A§3.4)
+    ("@(x)", Mode.P, "STMT_P DECORATOR_AT"),
+    ("@@", Mode.U, "FILE_DEFAULT_P"),
+    ("@@  # P by default\nls", Mode.U, "FILE_DEFAULT_P STMT_P"),
+    ("# c\n\n@@\nls", Mode.U, "FILE_DEFAULT_P STMT_P"),
+    ("@@\n$ ls\nx", Mode.U, "FILE_DEFAULT_P STMT_U OPEN_U STMT_P"),
+    ("@x", Mode.U, "STMT_P DECORATOR_AT"),
+    ("@1", Mode.U, "STMT_U"),
+    ("@ ", Mode.U, "STMT_P OPEN_P"),
+]
+
+
+@pytest.mark.parametrize(("text", "default", "expected"), RULE_2_3)
+def test_rules_2_and_3(text: str, default: Mode, expected: str) -> None:
+    assert marks(text, default) == expected
+
+
+MISPLACED_FILE_DEFAULT = [
+    ("ls\n@@", "STMT_U ERROR"),
+    ("@@ ls", "ERROR STMT_U"),
+    ("@@\n@@", "FILE_DEFAULT_P ERROR"),
+    ("if x:\n    @@", "STMT_P ERROR"),
+    ("ls; @@", "STMT_U ERROR"),
+]
+
+
+@pytest.mark.parametrize(("text", "expected"), MISPLACED_FILE_DEFAULT)
+def test_file_default_only_alone_on_the_first_line(text: str, expected: str) -> None:
+    assert marks(text, errors=True) == expected
+
+
+def test_file_default_changes_following_statements() -> None:
+    result = scanned("@@\nx\n")
+    assert result.stack[0].stmt_default is Mode.P
+    assert result.next_default is Mode.P
+
+
+# --- rule 4: assignment (OPEN-1) ---------------------------------------------------
+
+ASSIGNMENTS = [
+    ("x = 5", "STMT_P"),
+    ("x += 1", "STMT_P"),
+    ("x //= 2", "STMT_P"),
+    ("x **= 2", "STMT_P"),
+    ("x >>= 2", "STMT_P"),
+    ("x @= y", "STMT_P"),
+    ("x |= y", "STMT_P"),
+    ("$EDITOR = 'vim'", "STMT_P"),
+    ('$EDITOR = "vim"', "STMT_P"),
+    ('d["a b"] = 1', "STMT_P"),
+    ("d['a'] += 1", "STMT_P"),
+    ('d["k"] +=', "STMT_P"),
+    ("ls = 1", "STMT_P"),
+    ("x =\t5", "STMT_P"),
+    ("x =", "STMT_P"),  # a whole text ends the line
+    ("x =5", "STMT_U"),
+    ("x= 5", "STMT_U"),
+    ("x=5", "STMT_U"),  # an error once the statement ends (T2.5)
+    ("x == 5", "STMT_U"),
+    ("x <= 5", "STMT_U"),
+    ("x ! = 5", "STMT_U"),
+    ("test x = y", "STMT_U"),
+    ("[ a = b ]", "STMT_U"),
+    ("[[ a = b ]]", "STMT_U"),
+    ("echo = >f", "STMT_P"),
+    ("echo a = b", "STMT_U"),
+    ("@(x) = 1", "STMT_P"),
+]
+
+
+@pytest.mark.parametrize(("text", "expected"), ASSIGNMENTS)
+def test_rule_4(text: str, expected: str) -> None:
+    assert marks(text) == expected
+
+
+def test_assignment_look_ahead_needs_the_whole_operator() -> None:
+    """OPEN-1: a prefix of the text cannot know yet (the declared exception)."""
+    assert marks("x =", stop=3) == "STMT_U"
+    assert marks("x = ", stop=4) == "STMT_P"
+    assert marks("x", stop=1) == "STMT_U"
+
+
+# (statement, the target that is reported)
+BAD_TARGETS = [
+    ("a, b = 1, 2", "a, b"),
+    ("d[a + b] = 1", "d[a + b]"),
+    ("x: int = 1", "x: int"),
+    ("x[0], y = 1, 2", "x[0], y"),
+    ("self.a, self.b = 1, 2", "self.a, self.b"),
+    ("d[a + b] += 1", "d[a + b]"),
+    ("x: int =", "x: int"),
+]
+
+
+@pytest.mark.parametrize(("text", "target"), BAD_TARGETS)
+def test_bad_assignment_targets_say_to_use_at(text: str, target: str) -> None:
+    result = scanned(text)
+    assert marks(text, errors=True) == "STMT_P ERROR"
+    (diagnostic,) = result.diagnostics
+    assert diagnostic.hint == ASSIGNMENT_HINT
+    assert text[diagnostic.span.start : diagnostic.span.end] == target
+
+
+@pytest.mark.parametrize(
+    "text", ["a, b", "d[a + b]", "scp host: x", "x: int", "[ -f x ]", "echo a, b"]
+)
+def test_targets_without_assignment_are_commands(text: str) -> None:
+    assert marks(text) == "STMT_U"
+
+
+def test_bad_target_is_only_an_error_in_u() -> None:
+    assert marks("x: int = 1", default=Mode.P) == "STMT_P"
+    assert marks("  a, b = 1, 2") == "STMT_P"  # an indented line is Python
+
+
+# --- rule 5: statement keywords ----------------------------------------------------
+
+KEYWORDS = [
+    ("import json", "STMT_P"),
+    ("if x:", "STMT_P"),
+    ("if(x)", "STMT_P"),
+    ("else:", "STMT_P"),
+    ("try:", "STMT_P"),
+    ("pass", "STMT_P"),
+    ("pass; ls", "STMT_P STMT_U"),
+    ("return\n", "STMT_P"),
+    ("type ls", "STMT_P"),
+    ("match x:", "STMT_P"),
+    ("not x", "STMT_P"),
+    ("True", "STMT_P"),
+    ("lambda: 0", "STMT_P"),
+    ("import-im6 -x", "STMT_U"),
+    ("in.telnetd", "STMT_U"),
+    ("as -o x.o x.s", "STMT_U"),
+    ("and x", "STMT_U"),
+    ("or x", "STMT_U"),
+    ("is x", "STMT_U"),
+    ("if2 x", "STMT_U"),
+    ("typed ls", "STMT_U"),
+    ("importx", "STMT_U"),
+    ("$ type ls", "STMT_U OPEN_U"),
+    ("if.x", "STMT_U"),
+    ("if", "STMT_P"),  # a whole text ends the line
+]
+
+
+@pytest.mark.parametrize(("text", "expected"), KEYWORDS)
+def test_rule_5(text: str, expected: str) -> None:
+    assert marks(text) == expected
+
+
+def test_keyword_at_the_end_of_a_prefix_is_still_a_command() -> None:
+    """While `if` is being typed it is a command name (completion, row 3)."""
+    assert marks("if", stop=2) == "STMT_U"
+    assert marks("if ", stop=3) == "STMT_P"
+
+
+# (text, offset inside the first statement, its compound keyword)
+HEADERS = [
+    ("if x:", 4, "if"),
+    ("else :", 5, "else"),
+    ("async ", 6, "async"),
+    ("async def f():", 11, "def"),
+    ("x = 1", 4, ""),
+    ("import x", 8, ""),
+    ("while 1: x", 7, "while"),
+    ("match x:", 7, "match"),
+]
+
+
+@pytest.mark.parametrize(("text", "stop", "header"), HEADERS)
+def test_header_keyword_is_recorded(text: str, stop: int, header: str) -> None:
+    frame = scanned(text, stop=stop).stack[-1]
+    assert frame.header == header
+    assert frame.in_header is bool(header)
+
+
+# --- rule 6 and statement positions ------------------------------------------------
+
+POSITIONS = [
+    ("ls", Mode.U, "STMT_U"),
+    ("ls", Mode.P, "STMT_P"),
+    ("ls; import x", Mode.U, "STMT_U STMT_P"),
+    ("ls; x = 1", Mode.U, "STMT_U STMT_P"),
+    ("ls; @deco", Mode.U, "STMT_U STMT_P DECORATOR_AT"),
+    ("ls\nx = 1\nls", Mode.U, "STMT_U STMT_P STMT_U"),
+    ("if x: y", Mode.U, "STMT_P STMT_P"),
+    ("if x: ls -la", Mode.U, "STMT_P STMT_P"),  # after a header colon: Python
+    ("for f in files: $ wc -l", Mode.U, "STMT_P STMT_U OPEN_U"),
+    ("if x:\n    ls\nls", Mode.U, "STMT_P STMT_P STMT_U"),
+    ("if x:\n    $ ls\n    y = 1", Mode.U, "STMT_P STMT_U OPEN_U STMT_P"),
+    ("  a; b", Mode.U, "STMT_P STMT_P"),  # after `;` the line's default
+]
+
+
+@pytest.mark.parametrize(("text", "default", "expected"), POSITIONS)
+def test_positions(text: str, default: Mode, expected: str) -> None:
+    assert marks(text, default) == expected

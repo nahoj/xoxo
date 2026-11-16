@@ -1,0 +1,171 @@
+"""Classification of a statement start as Unix or Python (ARCHITECTURE.md §7.3).
+
+``classify_statement`` applies the six rules of §7.3 in order to the text at the first
+character of a statement. It is a pure function of the text: the scanner calls it and
+acts on the answer.
+"""
+
+import re
+from dataclasses import dataclass
+
+from xoxo.syntax.keywords import HEADER_KEYWORDS, STATEMENT_KEYWORDS
+from xoxo.syntax.tokens import Mode, Tok
+
+_WHITESPACE = " \t\n"
+_WORD = re.compile(r"\w+")
+# What may follow a statement keyword for it to count (decision 20). The end of the
+# text is checked separately: it counts only for a complete text.
+_AFTER_KEYWORD = " \t:(;\n"
+_ASSIGNMENT_OPERATOR = r"(?:[-+*/%@&|^]|//|\*\*|>>|<<)?="
+_ASSIGNMENT = re.compile(_ASSIGNMENT_OPERATOR)
+# An assignment operator word later on the line, after a target that holds spaces.
+_LATER_ASSIGNMENT = re.compile(rf"[ \t]{_ASSIGNMENT_OPERATOR}(?=[ \t]|$)", re.MULTILINE)
+_FIRST_WORD_ENDS = " \t\n;|&<>)"
+
+ASSIGNMENT_HINT = "start the statement with `@ ` to write Python here"
+
+
+@dataclass(frozen=True, slots=True)
+class Start:
+    """How a statement starts. ``sigil`` is the token of an explicit mode switch."""
+
+    mode: Mode
+    sigil: Tok | None = None  # OPEN_U, OPEN_P, DECORATOR_AT or FILE_DEFAULT_P
+    sigil_end: int = 0  # offset after the sigil
+    header: str = ""  # the compound keyword that starts a Python statement
+    bad_target_end: int = 0  # > 0: the first word is an invalid assignment target
+
+
+def classify_statement(
+    text: str, pos: int, default: Mode, *, eof_is_eol: bool, first_in_file: bool
+) -> Start | None:
+    """The §7.3 classification of the statement that starts at ``pos``.
+
+    ``default`` is the mode of a statement here by the indentation rule (§7.2).
+    ``eof_is_eol`` says whether the end of the text counts as a line end (a prefix
+    scanned for completion may continue). Returns None for a ``@@`` that is not
+    allowed here: the caller reports it.
+    """
+    char = text[pos]
+    after = text[pos + 1 : pos + 2]
+    # Rule 1: `$ ` and `@ `.
+    if char in "$@" and (after in tuple(_WHITESPACE) or (not after and eof_is_eol)):
+        if char == "$":
+            return Start(Mode.U, Tok.OPEN_U, pos + 1)
+        return Start(Mode.P, Tok.OPEN_P, pos + 1)
+    if char == "@":
+        # Rule 2: `@@`. Rule 3: a decorator.
+        if after == "@":
+            return _file_default(text, pos, eof_is_eol, first_in_file)
+        if after.isidentifier() or (after == "(" and default is Mode.P):
+            return Start(Mode.P, Tok.DECORATOR_AT, pos + 1)
+    word_end = _first_word_end(text, pos)
+    # Rule 4: assignment (OPEN-1).
+    if _is_assignment(text, word_end, eof_is_eol):
+        return Start(Mode.P)
+    if default is Mode.U and (target_end := _bad_target_end(text, pos, word_end)):
+        return Start(Mode.P, bad_target_end=target_end)
+    # Rule 5: statement keywords. Rule 6: the default of the context.
+    keyword = _keyword(text, pos, eof_is_eol)
+    mode = Mode.P if keyword in STATEMENT_KEYWORDS else default
+    return Start(mode, header=keyword if keyword in HEADER_KEYWORDS else "")
+
+
+def _file_default(
+    text: str, pos: int, eof_is_eol: bool, first_in_file: bool
+) -> Start | None:
+    """`@@` alone on a line, as the first statement of a file; else None."""
+    end = text.find("\n", pos + 2)
+    end = len(text) if end < 0 else end
+    rest = text[pos + 2 : end].strip(" \t")
+    alone = not rest or rest.startswith("#")
+    line_finished = end < len(text) or eof_is_eol
+    if first_in_file and alone and line_finished:
+        return Start(Mode.P, Tok.FILE_DEFAULT_P, pos + 2)
+    return None
+
+
+def _keyword(text: str, pos: int, eof_is_eol: bool) -> str:
+    """The word at ``pos`` if it is followed by what makes it a keyword, else ''."""
+    match = _WORD.match(text, pos)
+    if match is None or match.group()[0].isdigit():
+        return ""
+    end = match.end()
+    if end == len(text):
+        return match.group() if eof_is_eol else ""
+    return match.group() if text[end] in _AFTER_KEYWORD else ""
+
+
+def _first_word_end(text: str, pos: int) -> int:
+    """The end of the first word of a U statement, quotes and escapes respected."""
+    i, n = pos, len(text)
+    while i < n and text[i] not in _FIRST_WORD_ENDS:
+        char = text[i]
+        if char == "\\":
+            i += 2
+        elif char in "'\"":
+            i = _skip_quoted(text, i)
+        elif char in "$@" and text.startswith("(", i + 1):
+            i = _skip_parens(text, i + 1)
+        else:
+            i += 1
+    return min(i, n)
+
+
+def _skip_quoted(text: str, start: int) -> int:
+    quote = text[start]
+    closing = quote * 3 if text.startswith(quote * 3, start) else quote
+    i = start + len(closing)
+    while i < len(text):
+        if text[i] == "\\" and quote == '"':
+            i += 2
+        elif text.startswith(closing, i):
+            return i + len(closing)
+        else:
+            i += 1
+    return len(text)
+
+
+def _skip_parens(text: str, start: int) -> int:
+    depth = 0
+    for i in range(start, len(text)):
+        if text[i] == "(":
+            depth += 1
+        elif text[i] == ")":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+    return len(text)
+
+
+def _is_assignment(text: str, word_end: int, eof_is_eol: bool) -> bool:
+    """Whether a standalone assignment operator follows the first word."""
+    i = word_end
+    while i < len(text) and text[i] in " \t":
+        i += 1
+    if i == word_end:  # `x=5`: no whitespace, the operator is not standalone
+        return False
+    operator = _ASSIGNMENT.match(text, i)
+    if operator is None:
+        return False
+    end = operator.end()
+    if end == len(text):
+        return eof_is_eol
+    return text[end] in _WHITESPACE
+
+
+def _bad_target_end(text: str, pos: int, word_end: int) -> int:
+    """For `a, b = …`, `d[a + b] = …`, `x: int = …` (P2): the end of the target, else 0.
+
+    These need `@ `: the first word ends in `,` or `:`, or opens a `[` it does not
+    close, and an assignment operator follows later on the line.
+    """
+    word = text[pos:word_end]
+    open_bracket = word.find("[")
+    unbalanced = open_bracket > 0 and word.count("[") > word.count("]")
+    if not (word.endswith((",", ":")) or unbalanced):
+        return 0
+    line_end = text.find("\n", word_end)
+    rest = text[word_end : len(text) if line_end < 0 else line_end]
+    operator = _LATER_ASSIGNMENT.search(rest)
+    return word_end + operator.start() if operator else 0

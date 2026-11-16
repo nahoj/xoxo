@@ -42,7 +42,7 @@ def test_u_commands(text: str, expected: str) -> None:
 NOT_IMPLEMENTED = [
     "echo 'x'", 'echo "x"', "echo $HOME", "echo @(x)", "(cd x)", "a &", "a && b",
     "a &> f", "a < f", "a > f", "a \\ b", "ls *.py", "ls a?", "ls [ab]", "echo {a,b}",
-    "ls ~", "a || b", "a |& b", "a |> b", "a |$ b", "FOO=1 cmd", "! cmd", "@ x",
+    "ls ~", "a || b", "a |& b", "a |> b", "a |$ b", "FOO=1 cmd", "! cmd",
 ]  # fmt: skip
 
 

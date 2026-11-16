@@ -32,6 +32,7 @@ class ScanState:
         self.stack: list[Frame] = [Frame(FrameKind.MODULE, 0, stmt_default=default)]
         # The mode of a statement that starts on the current line (indentation rule).
         self.line_default = default
+        self.first_statement = True  # no statement seen yet (for `@@`)
 
     # --- reading -------------------------------------------------------------------
 

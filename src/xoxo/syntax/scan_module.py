@@ -1,15 +1,8 @@
 """Scanning between statements: lines, indentation and statement starts (§7.2, §7.3)."""
 
-import re
-
-from xoxo.syntax.keywords import HEADER_KEYWORDS, STATEMENT_KEYWORDS
 from xoxo.syntax.scan_state import ScanState
+from xoxo.syntax.starts import ASSIGNMENT_HINT, Start, classify_statement
 from xoxo.syntax.tokens import Frame, FrameKind, Mode, Tok
-
-_KEYWORD = re.compile(r"(?!\d)\w+(?=[ \t:(;\n]|$)")
-_ASSIGNMENT = re.compile(
-    r"\S+[ \t]+(?:[-+*/%@&|^]|//|\*\*|>>|<<)?=(?=[ \t\n]|$)"
-)  # fmt: skip
 
 
 class ModuleScanner(ScanState):
@@ -49,32 +42,47 @@ class ModuleScanner(ScanState):
                 self.emit(Tok.INDENT, start, self.pos, Mode.P, self.pos - start)
 
     def _start_statement(self, pos: int) -> None:
-        if self.line_default is Mode.P or self._starts_python(pos):
-            header = self._header(pos)
-            self.emit(Tok.STMT_P, pos, pos, Mode.P)
-            self.push(
-                Frame(
-                    FrameKind.P_REGION,
-                    pos,
-                    Tok.STMT_P,
-                    in_header=bool(header),
-                    header=header,
-                )
+        """Classify the statement at ``pos``, mark it and push its frame."""
+        first, self.first_statement = self.first_statement, False
+        start = classify_statement(
+            self.text,
+            pos,
+            self.line_default,
+            eof_is_eol=self.eof_is_eol,
+            first_in_file=first,
+        )
+        if start is None:
+            self.error(
+                pos,
+                pos + 2,
+                "`@@` must be alone on the first statement line of a file",
+                "write `@ ` before a Python statement",
             )
-        else:
+        elif start.sigil is Tok.FILE_DEFAULT_P:
+            self.emit(Tok.FILE_DEFAULT_P, pos, start.sigil_end, Mode.P)
+            self.stack[0].stmt_default = Mode.P
+        elif start.mode is Mode.U:
             self.emit(Tok.STMT_U, pos, pos, Mode.U)
-            self.push(Frame(FrameKind.U_LIST, pos, Tok.STMT_U, Mode.U, list_ctx=True))
+            frame = Frame(FrameKind.U_LIST, pos, Tok.STMT_U, Mode.U, list_ctx=True)
+            self.push(frame)
+            self._sigil(frame, start)
+        else:
+            self.emit(Tok.STMT_P, pos, pos, Mode.P)
+            frame = Frame(FrameKind.P_REGION, pos, Tok.STMT_P)
+            frame.header = start.header
+            frame.in_header = bool(start.header)
+            self.push(frame)
+            self._sigil(frame, start)
+            if start.bad_target_end:
+                self.error(
+                    pos,
+                    start.bad_target_end,
+                    "this assignment target cannot start a statement",
+                    ASSIGNMENT_HINT,
+                )
 
-    def _header(self, pos: int) -> str:
-        """The compound keyword that starts the statement at ``pos``, if any."""
-        keyword = _KEYWORD.match(self.text, pos)
-        if keyword and keyword.group() in HEADER_KEYWORDS:
-            return keyword.group()
-        return ""
-
-    def _starts_python(self, pos: int) -> bool:
-        """Whether the statement at ``pos`` is Python (§7.3 rules 4-5)."""
-        keyword = _KEYWORD.match(self.text, pos)
-        if keyword and keyword.group() in STATEMENT_KEYWORDS:
-            return True
-        return _ASSIGNMENT.match(self.text, pos) is not None
+    def _sigil(self, frame: Frame, start: Start) -> None:
+        """The token of an explicit `$ `, `@ ` or `@name` at the statement start."""
+        if start.sigil is not None:
+            self.emit(start.sigil, self.pos, start.sigil_end, start.mode)
+            frame.after = start.sigil

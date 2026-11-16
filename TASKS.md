@@ -237,7 +237,7 @@ previous milestone is built.
 
 - [x] T2.1 Python string lexer (`pylex`)
 - [x] T2.2 Frame stack and P text
-- [ ] T2.3 Statement-start classification
+- [x] T2.3 Statement-start classification
 - [ ] T2.4 U word parts
 - [ ] T2.5 U operators, redirections and captures
 - [ ] T2.6 Mode switches between U and P
