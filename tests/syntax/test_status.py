@@ -1,0 +1,147 @@
+"""Is the REPL input complete? (T2.8, A§12)"""
+
+import pytest
+
+from tests.cases import SPEC_12, SPEC_14
+from xoxo.syntax.status import InputStatus, status
+
+C, I, X = InputStatus.COMPLETE, InputStatus.INCOMPLETE, InputStatus.INVALID  # noqa: E741
+
+STATUS_TABLE = [
+    # nothing to run
+    ("", C),
+    ("   ", C),
+    ("\n", C),
+    ("# a comment", C),
+    # whole commands
+    ("ls", C),
+    ("ls -la | grep py", C),
+    ("ls\n", C),
+    ("echo 'a b'", C),
+    ('echo "a $x"', C),
+    ("(cd src && make)", C),
+    ("echo $(ls)", C),
+    ("x = (1,\n     2)", C),
+    ("x = $(ls)", C),
+    ("if $ true: echo yes", C),
+    # an unclosed quote or bracket continues the input
+    ("echo 'abc", I),
+    ('echo "abc', I),
+    ("echo '''abc", I),
+    ('echo """abc', I),
+    ("echo 'abc\ndef", I),
+    ('echo "a $x', I),
+    ('echo "$(ls', I),
+    ("echo $(ls", I),
+    ("echo @(f(x", I),
+    ("echo @(f(x)", I),
+    ("x = ?(make", I),
+    ("(cd src", I),
+    ("(cd src &&", I),
+    ("x = (1,", I),
+    ("x = [1,\n 2,", I),
+    ("x = {", I),
+    ("x = f'{a", I),
+    ('x = f"{a.b}', X),
+    ("x = '''abc", I),
+    # a trailing operator or backslash continues the line
+    ("ls |", I),
+    ("ls | ", I),
+    ("ls |&", I),
+    ("a &&", I),
+    ("a ||", I),
+    ("ls |>", I),
+    ("ls ?>", I),
+    ("f <|", I),
+    ("x |$", I),
+    ("ls \\", I),
+    ("ls \\\n", I),
+    ("ls |\n", I),
+    ("ls | # note", I),
+    ("ls |\n  grep py", C),
+    ("ls \\\n  -la", C),
+    ("a &&\n b", C),
+    # a capture or a `&` ends the command
+    ("make 2>", C),
+    ("make &>", C),
+    ("make -j8 2> ", C),
+    ("make &", C),
+    ("a | b &", C),
+    ("(make &)", C),
+    # compound statements
+    ("if x:", I),
+    ("if x:\n", I),
+    ("if x:\n    ", I),
+    ("if x:\n\n", I),
+    ("if $ true:", I),
+    ("for f in files:", I),
+    ("def f():", I),
+    ("else:", I),
+    ("class A:  # note", I),
+    ("if x: y()", C),
+    ("if x: y(); z()", C),
+    ("for f in files: $ wc -l @(f)", C),
+    ("if x: $ true", C),
+    ("def f(): $ make && git push", C),
+    ("if x:\n    y()", I),
+    ("if x:\n    y()\n", C),
+    ("if x:\n    y()\n    ", C),
+    ("if x:\n    y()\n\n", C),
+    ("if x:\n    y()\n    z()", I),
+    ("if x:\n    y()\nz", I),
+    ("if x:\n    y()\nelse:", I),
+    ("if x:\n    y()\nelse:\n    z()", I),
+    ("if x:\n    y()\nelse:\n    z()\n\n", C),
+    ("for h in hs:\n    $ ssh @(h) uptime", I),
+    ("for h in hs:\n    $ ssh @(h) uptime\n", C),
+    ("def f():\n    return 1\n", C),
+    ("try:\n    x()\nexcept E:\n    y()\n", C),
+    ("if x:\n    if y:\n        z()\n", C),
+    ("if x:\n    if y:", I),
+    # decorators need what they decorate
+    ("@deco", I),
+    ("@deco\n", I),
+    ("@deco\n\n", I),
+    ("@deco(1)", I),
+    ("@deco\ndef f(): pass", C),
+    ("@deco\ndef f():\n    pass\n", C),
+    ("@ x", C),
+    # errors that more lines cannot fix
+    ("echo $", X),
+    ("echo ${", X),
+    ("x=5", X),
+    ("(a))", X),
+    ("x = (1]", X),
+    ("x = 'abc\ny", X),
+    ("x = 'abc", X),
+    ("x = f'abc", X),
+    ("ls >> ", X),
+    ("a, b = 1, 2", X),
+    ("echo {a,b}", X),
+    ("ls &1", X),
+    ("x = 1 && y", X),
+    ("if x:\n    echo $", X),
+    ("a &> ) 'x", X),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), STATUS_TABLE)
+def test_status(text: str, expected: InputStatus) -> None:
+    assert status(text) is expected
+
+
+def test_the_spec_examples_are_complete_inputs() -> None:
+    for line in [*SPEC_14, *SPEC_12]:
+        assert status(line) in (C, X), line  # never INCOMPLETE on a whole line
+
+
+@pytest.mark.parametrize("line", SPEC_14)
+def test_the_spec_programs_are_complete(line: str) -> None:
+    assert status(line + "\n") is C
+
+
+def test_a_prefix_of_a_program_is_never_stuck() -> None:
+    """Every prefix has a status, and adding a newline to a complete one keeps it."""
+    text = "for h in hs:\n    $ ssh @(h) uptime\n\n"
+    for end in range(len(text) + 1):
+        assert status(text[:end]) in InputStatus

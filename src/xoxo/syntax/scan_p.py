@@ -26,8 +26,9 @@ _ASSIGNMENT_OPERATORS = frozenset(
 )  # fmt: skip
 _FORM = re.compile(r"\$|\?\(")  # the start of a xoxo form inside an f-string field
 _CLOSERS = {"(": ")", "[": "]", "{": "}"}
-# Previous tokens after which a line ends without ending the P statement.
-_CONTINUES_LINE = frozenset({Tok.VPIPE, Tok.LPIPE, Tok.RPIPE, Tok.UPIPE})
+# Previous tokens after which a line ends without ending the P statement. (A line
+# that ends in `|$ ` continues in the Unix pipeline that it starts.)
+_CONTINUES_LINE = frozenset({Tok.VPIPE, Tok.LPIPE, Tok.RPIPE})
 
 
 class PScanner(PFormScanner):

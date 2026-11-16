@@ -1,0 +1,91 @@
+"""Whether the text typed at the prompt is a whole input (ARCHITECTURE.md §12).
+
+The REPL asks on Enter: an incomplete input continues on the next line, a complete or
+invalid one is accepted (an invalid input is accepted so that its error is shown).
+"""
+
+from enum import Enum, auto
+
+from xoxo.syntax.scanner import scan
+from xoxo.syntax.source import SourceFile
+from xoxo.syntax.tokens import Frame, FrameKind, ScanResult, Tok
+
+# Tokens after which the line goes on: an operator that needs a right-hand side, or a
+# continuation (a backslash, or a newline after such an operator).
+_CONTINUING = frozenset(
+    {
+        Tok.PIPE, Tok.PIPE_AMP, Tok.AND_AND, Tok.OR_OR, Tok.VPIPE, Tok.RPIPE,
+        Tok.LPIPE, Tok.UPIPE, Tok.CONT,
+    }
+)  # fmt: skip
+_INSIGNIFICANT = frozenset({Tok.COMMENT, Tok.NEWLINE, Tok.INDENT})
+# Frames that end only at their closer: the input goes on while one is open.
+_OPEN_UNTIL_CLOSED = frozenset(
+    {FrameKind.U_DQ, FrameKind.U_SQ, FrameKind.P_BRACKET, FrameKind.P_FFIELD}
+)
+_DELIMITERS = frozenset(
+    {Tok.SUBST_OPEN, Tok.RESULT_OPEN, Tok.GROUP_OPEN, Tok.PSUBST_OPEN}
+)
+
+
+class InputStatus(Enum):
+    COMPLETE = auto()
+    INCOMPLETE = auto()
+    INVALID = auto()
+
+
+def status(text: str) -> InputStatus:
+    """Classify ``text`` as a whole input, one that needs more lines, or one with an
+    error that more lines cannot fix."""
+    result = scan(SourceFile("<input>", text))
+    if result.diagnostics:
+        return InputStatus.INVALID
+    if (verdict := _open_frames(result.stack[1:])) is not None:
+        return verdict
+    significant = [t for t in result.tokens if t.kind not in _INSIGNIFICANT]
+    if significant:
+        last = significant[-1].kind
+        if last in _CONTINUING or last is Tok.HEADER_COLON:
+            return InputStatus.INCOMPLETE  # an operator waits, or a header has no suite
+        if _ends_with_decorator(result):
+            return InputStatus.INCOMPLETE
+    if _starts_block(result) and text.rsplit("\n", 1)[-1].strip():
+        return InputStatus.INCOMPLETE  # a block ends with an empty line
+    return InputStatus.COMPLETE
+
+
+def _open_frames(frames: list[Frame]) -> InputStatus | None:
+    """The verdict of the frames still open at the end, if they decide it."""
+    for frame in frames:
+        if frame.kind in _OPEN_UNTIL_CLOSED or frame.opener in _DELIMITERS:
+            return InputStatus.INCOMPLETE
+    if frames and frames[-1].kind is FrameKind.P_STR:
+        literal = frames[-1].string
+        assert literal is not None
+        # A one-line Python string cannot go on over a newline.
+        return (
+            InputStatus.INCOMPLETE if len(literal.quote) == 3 else InputStatus.INVALID
+        )
+    return None
+
+
+def _ends_with_decorator(result: ScanResult) -> bool:
+    """Whether the last statement is a decorator line: a definition must follow."""
+    markers = [
+        i for i, t in enumerate(result.tokens) if t.kind in (Tok.STMT_U, Tok.STMT_P)
+    ]
+    if not markers:
+        return False
+    following = result.tokens[markers[-1] + 1 : markers[-1] + 2]
+    return bool(following) and following[0].kind is Tok.DECORATOR_AT
+
+
+def _starts_block(result: ScanResult) -> bool:
+    """Whether a compound header ends its line: its suite follows on the next lines."""
+    tokens = result.tokens
+    for i, token in enumerate(tokens):
+        if token.kind is Tok.HEADER_COLON:
+            rest = [t.kind for t in tokens[i + 1 :] if t.kind is not Tok.COMMENT]
+            if not rest or rest[0] is Tok.NEWLINE:
+                return True
+    return False

@@ -5,10 +5,12 @@ from xoxo.syntax.nodes import Module
 from xoxo.syntax.parser import parse
 from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile, Span
+from xoxo.syntax.status import InputStatus, status
 from xoxo.syntax.tokens import Mode
 
 __all__ = [
     "Diagnostic",
+    "InputStatus",
     "Mode",
     "Module",
     "SourceFile",
@@ -16,4 +18,5 @@ __all__ = [
     "XoxoSyntaxError",
     "parse",
     "scan",
+    "status",
 ]
