@@ -1,0 +1,190 @@
+"""The xoxo AST (ARCHITECTURE.md §6.2).
+
+U syntax is structured; P syntax stays text with holes for the xoxo forms inside it.
+Every node has a ``span`` into the source.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Literal
+
+if TYPE_CHECKING:
+    from xoxo.syntax.source import Span
+    from xoxo.syntax.tokens import Mode
+
+# --- P side ------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class PRegion:
+    """Python source with holes for xoxo forms. Text pieces are exact source slices."""
+
+    span: Span
+    pieces: tuple[str | Hole, ...]
+    kind: Literal["module", "expr"]
+
+
+@dataclass(frozen=True, slots=True)
+class Hole:
+    """A xoxo form inside Python text, replaced by a placeholder when lowering."""
+
+    span: Span
+    node: UList | UPipeline | Capture | ResultForm | EnvRef | StatusRef | UPipeRHS
+
+
+@dataclass(frozen=True, slots=True)
+class Module:
+    """A whole input (file or REPL entry); U statements are holes of ``body``."""
+
+    span: Span
+    body: PRegion  # kind="module"
+    default: Mode  # U, or P after a leading `@@`
+
+
+# --- U side ------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class UList:
+    """Pipelines joined by `&&` and `||`, possibly in the background."""
+
+    span: Span
+    operands: tuple[PRegion, ...]  # each kind="expr", starting with a U pipeline
+    ops: tuple[Literal["&&", "||"], ...]
+    tail: PRegion | None  # `@ X` as last operand
+    background: bool  # trailing `&`
+    context: Literal["stmt", "open", "capture", "result", "group"]
+
+
+@dataclass(frozen=True, slots=True)
+class UPipeline:
+    """Commands joined by `|` and `|&`."""
+
+    span: Span
+    bang: bool
+    elements: tuple[UCommand | Group, ...]
+    joins: tuple[Literal["|", "|&"], ...]
+    capture: frozenset[Literal["out", "err"]]  # target-less `>`, `2>`, `&>`
+
+
+@dataclass(frozen=True, slots=True)
+class UCommand:
+    """A command: env assignments, words (the first is the command), redirections."""
+
+    span: Span
+    assigns: tuple[EnvAssign, ...]
+    words: tuple[Word, ...]
+    redirects: tuple[Redir, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class EnvAssign:
+    span: Span
+    name: str
+    value: Word
+
+
+@dataclass(frozen=True, slots=True)
+class Group:
+    """`( L ; L … )` with its redirections."""
+
+    span: Span
+    body: tuple[UList, ...]
+    redirects: tuple[Redir, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Redir:
+    """A redirection; ``target`` is an fd number for `dup` (`2>&1`: fd=2, target=1)."""
+
+    span: Span
+    fd: int  # 0, 1, 2
+    op: Literal["<", "<<<", ">", ">>", "&>", "&>>", "dup"]
+    target: Word | int
+
+
+@dataclass(frozen=True, slots=True)
+class Word:
+    span: Span
+    parts: tuple[WordPart, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Lit:
+    """Literal text; ``quoted=False`` leaves glob and tilde active."""
+
+    span: Span
+    text: str
+    quoted: bool
+    in_dq: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Var:
+    """`$NAME`, `${NAME}`, `${NAME:-x}`."""
+
+    span: Span
+    name: str
+    default: str | None
+    in_dq: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Status:
+    """`$?` in a word."""
+
+    span: Span
+    in_dq: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Capture:
+    """`$(L)`, in a word (``in_dq`` says whether inside double quotes) or in P."""
+
+    span: Span
+    body: tuple[UList, ...]
+    in_dq: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class PySubst:
+    """`@(X)` in a word."""
+
+    span: Span
+    region: PRegion
+    in_dq: bool
+
+
+WordPart = Lit | Var | Status | Capture | PySubst
+
+
+@dataclass(frozen=True, slots=True)
+class ResultForm:
+    """`?(L)`."""
+
+    span: Span
+    body: UList
+
+
+@dataclass(frozen=True, slots=True)
+class EnvRef:
+    """`$NAME` in P."""
+
+    span: Span
+    name: str
+
+
+@dataclass(frozen=True, slots=True)
+class StatusRef:
+    """`$?` in P."""
+
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
+class UPipeRHS:
+    """The U side after `|$ `."""
+
+    span: Span
+    pipeline: UPipeline
