@@ -1,0 +1,24 @@
+src/xoxo/completion/rank.py
+  s_3917767d12b561::t_856f8df7ecb902 1-38
+tests/completion/test_rank.py
+  s_3917767d12b561::t_d2cfdad700b8a8 3,31,35-37
+  s_3917767d12b561::t_856f8df7ecb902 1-2,4-30,32-34,38-81
+TASKS.md
+  s_3917767d12b561::t_5da35b4df5d944 777
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "91000e6ffdb76a8646d3d991a438b95d9ca47fc2",
+  "prompts": {},
+  "sessions": {
+    "s_3917767d12b561": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84ae6f18-7f6e-461c-aee6-0fa50558db8c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
