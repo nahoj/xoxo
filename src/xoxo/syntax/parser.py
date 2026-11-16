@@ -53,8 +53,9 @@ _WORD_START = frozenset(
         Tok.VAR_BRACED, Tok.VAR_DEFAULT, Tok.STATUS, Tok.SUBST_OPEN, Tok.PSUBST_OPEN,
     }
 )  # fmt: skip
-# Unquoted text that the shell would expand: errors until M3 implements expansion.
-_GLOB = re.compile(r"[*?]|\[[^\]]+\]")
+# Glob characters in unquoted text: the pattern of ``runtime.expand``, which decides
+# what a glob is when the word is expanded (a test keeps the two equal).
+_GLOB = re.compile(r"[*?]|\[\]?[^\]]+\]")
 
 # Tokens that end a Python statement or start the next one.
 _STATEMENT_ENDS = frozenset(
@@ -193,10 +194,16 @@ class _Parser:
             token = self._peek()
             assert token is not None
             raise self._fail(token, "missing command before `|`")
+        self._check_command_name(words[0])
         first = assigns[0] if assigns else words[0]
-        return UCommand(
-            Span(first.span.start, words[-1].span.end), tuple(assigns), tuple(words), ()
-        )
+        span = Span(first.span.start, words[-1].span.end)
+        return UCommand(span, tuple(assigns), tuple(words), ())
+
+    def _check_command_name(self, word: Word) -> None:
+        """A glob in command position is an error (SPEC §5.1)."""
+        for part in word.parts:
+            if isinstance(part, Lit) and not part.quoted and _GLOB.search(part.text):
+                raise self._fail_span(part.span, "a glob cannot be a command name")
 
     def _env_assign(self) -> EnvAssign:
         """`NAME=` and the word attached to it, which may be empty."""
@@ -223,18 +230,8 @@ class _Parser:
             token = self._peek()
             if token is None or token.kind not in _WORD_START or token.space_before:
                 break
-        for index, part in enumerate(parts):
-            if isinstance(part, Lit) and not part.quoted:
-                self._check_expansion(part, tilde_ok=index > 0)
         span = Span(self.tokens[first].start, self.tokens[self.i - 1].end)
         return Word(span, tuple(parts))
-
-    def _check_expansion(self, part: Lit, *, tilde_ok: bool) -> None:
-        """Glob and tilde are errors until expansion is lowered (M3, T3.6)."""
-        if _GLOB.search(part.text):
-            raise self._fail_span(part.span, "glob patterns: not implemented yet")
-        if part.text.startswith("~") and not tilde_ok:
-            raise self._fail_span(part.span, "tilde expansion: not implemented yet")
 
     def _part(self, parts: list[WordPart]) -> None:
         """Read the token at the current position as a part of the word."""

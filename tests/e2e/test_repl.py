@@ -78,7 +78,7 @@ def test_syntax_error_does_not_end_the_loop(
     repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
 ) -> None:
     shell, pipe = repl
-    pipe.send_text(f"echo 'x'{ENTER}echo ok{ENTER}{CTRL_D}")
+    pipe.send_text(f"echo $(x){ENTER}echo ok{ENTER}{CTRL_D}")
     shell.run()
     captured = capfd.readouterr()
     assert captured.out == "ok\n"

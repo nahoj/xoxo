@@ -54,6 +54,70 @@ def test_dash_c(xoxo, code: str, stdout: str, status: int) -> None:  # type: ign
     assert (done.stdout, done.returncode) == (stdout, status), done.stderr
 
 
+def test_home_and_variables(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    home = str(tmp_path / "home")
+    assert xoxo("-c", "echo $HOME").stdout == f"{home}\n"
+    assert xoxo("-c", 'echo "$HOME/x" ~ ~/x').stdout == f"{home}/x {home} {home}/x\n"
+    assert xoxo("-c", "echo ${NOPE_XOXO:-dflt}").stdout == "dflt\n"
+    assert xoxo("-c", 'false; echo $? "rc=$?"').stdout == "1 rc=1\n"
+
+
+# (code, stdout): quoting and escapes reach the program as written
+QUOTING = [
+    ("echo 'a  b' \"c  d\" e\\ \\ f", "a  b c  d e  f\n"),
+    ("echo a'b'\"c\"d", "abcd\n"),
+    ('echo "" x', " x\n"),
+    ("printf '[%s]' ''; echo", "[]\n"),
+    ("echo '$HOME' \\$HOME \"\\$HOME\"", "$HOME $HOME $HOME\n"),
+    ("echo '*' \\* \"*\" ~x", "* * * ~x\n"),
+    ("echo a\\\nb", "ab\n"),
+    ("echo '''a\nb'''", "a\nb\n"),
+    ("echo user@host HEAD~3", "user@host HEAD~3\n"),
+    ("sh -c 'echo $0' 'x y'", "x y\n"),
+]
+
+
+@pytest.mark.parametrize(("code", "stdout"), QUOTING)
+def test_quoting(xoxo, code: str, stdout: str) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", code)
+    assert (done.stdout, done.returncode) == (stdout, 0), done.stderr
+
+
+def test_env_prefix(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", "FOO=bar sh -c 'echo $FOO'; A=1 B=\"x y\" sh -c 'echo $A $B'")
+    assert (done.stdout, done.returncode) == ("bar\n1 x y\n", 0), done.stderr
+    done = xoxo("-c", "FOO=bar true; sh -c 'echo [$FOO]'")
+    assert done.stdout == "[]\n"  # the prefix is for that command only
+    done = xoxo("-c", "FOO=~/*.zzz sh -c 'echo $FOO'")
+    assert done.stdout == f"{tmp_path / 'home'}/*.zzz\n"  # a tilde, but no glob
+
+
+def test_glob(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    for name in ("b.py", "a.py", "c.txt", ".h.py"):
+        (tmp_path / name).write_text("")
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "d.py").write_text("")
+    assert xoxo("-c", "echo *.py").stdout == "a.py b.py\n"
+    assert xoxo("-c", "echo */*.py **/*.py").stdout == "sub/d.py a.py b.py sub/d.py\n"
+    assert xoxo("-c", "echo '*.py' \"*.py\"").stdout == "*.py *.py\n"
+    assert xoxo("-c", "echo [ab].py ?.txt").stdout == "a.py b.py c.txt\n"
+
+
+def test_expansion_errors_are_one_line_with_status_1(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", "echo *.zzz; echo not-reached")
+    assert (done.stdout, done.returncode) == ("", 1)
+    assert done.stderr == "xoxo: no match for '*.zzz'\n"
+    done = xoxo("-c", "echo $NOPE_XOXO")
+    assert done.stdout == ""
+    assert (done.stderr, done.returncode) == ("xoxo: $NOPE_XOXO is not set\n", 1)
+
+
+def test_a_glob_cannot_be_a_command(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", "*.py")
+    assert done.returncode == 1
+    assert done.stderr.splitlines()[-1] == "xoxo: a glob cannot be a command name"
+
+
 def test_listing_pipeline(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
     for name in ("a.py", "b.py", "c.txt"):
         (tmp_path / name).write_text("")

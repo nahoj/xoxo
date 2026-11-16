@@ -1,8 +1,10 @@
+from pathlib import Path
+
 import pytest
 
 from tests.fakes import FakeBackend
 from xoxo.runtime import Session, ops
-from xoxo.runtime.types import Command, Result
+from xoxo.runtime.types import Command, ExpansionError, Result
 
 
 def make(*statuses: tuple[int, ...]) -> tuple[FakeBackend, Session]:
@@ -15,20 +17,35 @@ def test_cmd_builds_a_command_from_constant_words() -> None:
     assert session.ops.cmd(["ls", "-la"]) == Command(("ls", "-la"))
 
 
-@pytest.mark.parametrize(
-    "kwargs",
-    [{"redirects": [object()]}, {"env": [("A", "1")]}],
-)
-def test_cmd_rejects_what_comes_later(kwargs: dict[str, list[object]]) -> None:
+def test_cmd_rejects_redirections_until_t3_9() -> None:
     _, session = make()
     with pytest.raises(NotImplementedError, match="M3"):
-        session.ops.cmd(["ls"], **kwargs)  # type: ignore[arg-type]
+        session.ops.cmd(["ls"], redirects=[object()])
 
 
-def test_cmd_rejects_non_constant_words() -> None:
+def test_cmd_flattens_list_words() -> None:
     _, session = make()
-    with pytest.raises(NotImplementedError, match="M3"):
-        session.ops.cmd(["ls", ["a", "b"]])  # type: ignore[list-item]
+    command = session.ops.cmd(["ls", ["a", "b"], "c", [], ["d"]])
+    assert command == Command(("ls", "a", "b", "c", "d"))
+
+
+def test_a_command_must_have_a_word() -> None:
+    _, session = make()
+    with pytest.raises(ExpansionError, match="no word"):
+        session.ops.cmd([[]])
+
+
+def test_cmd_env_prefixes() -> None:
+    _, session = make()
+    command = session.ops.cmd(["git"], env=[("EDITOR", "vim"), ("A", ["b"])])
+    assert command == Command(("git",), env={"EDITOR": "vim", "A": "b"})
+
+
+@pytest.mark.parametrize("value", [[], ["a", "b"]])
+def test_an_env_value_is_exactly_one_string(value: list[str]) -> None:
+    _, session = make()
+    with pytest.raises(ExpansionError, match=f"A=: expands to {len(value)} words"):
+        session.ops.cmd(["x"], env=[("A", value)])
 
 
 # (statuses scripted, commands, joins, expected rc, expected rcs, expected cmd)
@@ -121,3 +138,31 @@ def test_exit_raises_system_exit_after_setting_last() -> None:
     assert info.value.code == 3
     assert session.last_result.rc == 3
     assert backend.take_exit() is None  # cleared, the session stays usable
+
+
+# --- words, expanded against the session -------------------------------------------
+
+
+def test_word_reads_the_backends_environment_and_the_last_status() -> None:
+    backend, session = make((3,))
+    backend.env["NAME"] = "x y"
+    o = session.ops
+    assert o.word(("lit", "a"), ("env", "NAME")) == ["ax y"]
+    assert o.word(("env_default", "NOPE", "d")) == ["d"]
+    o.run([o.cmd(["false"])])
+    assert o.word(("status",)) == ["3"]
+    assert o.word(("value", ["p", "q"]), ("bare", ".txt")) == ["p.txt", "q.txt"]
+
+
+def test_word_errors() -> None:
+    _, session = make()
+    with pytest.raises(ExpansionError, match=r"\$NOPE"):
+        session.ops.word(("env", "NOPE"))
+
+
+def test_word_without_glob(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "a.py").write_text("")
+    _, session = make()
+    assert session.ops.word(("bare", "*.py")) == ["a.py"]
+    assert session.ops.word(("bare", "*.py"), glob=False) == ["*.py"]

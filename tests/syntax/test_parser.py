@@ -76,15 +76,11 @@ ERRORS = [
     ('echo "x $A', "unclosed quote", (5, 6)),
     ('echo """x', "unclosed quote", (5, 8)),
     ("echo a'b\n$?\n\"c", "unclosed quote", (6, 7)),
-    ("ls a*", "glob patterns: not implemented yet", (3, 5)),
-    ("ls 'a'b*", "glob patterns: not implemented yet", (6, 8)),
-    ("A=*.py ls", "glob patterns: not implemented yet", (2, 6)),
-    ("A=~/x ls", "tilde expansion: not implemented yet", (2, 5)),
-    ("ls *.py", "glob patterns: not implemented yet", (3, 7)),
-    ("ls a?", "glob patterns: not implemented yet", (3, 5)),
-    ("ls [ab]", "glob patterns: not implemented yet", (3, 7)),
-    ("ls ~", "tilde expansion: not implemented yet", (3, 4)),
-    ("ls ~/src", "tilde expansion: not implemented yet", (3, 8)),
+    ("*.py", "a glob cannot be a command name", (0, 4)),
+    ("ls | a?", "a glob cannot be a command name", (5, 7)),
+    ("[ab] x", "a glob cannot be a command name", (0, 4)),
+    ("A=1 ./x/*", "a glob cannot be a command name", (4, 9)),
+    ("'a'*", "a glob cannot be a command name", (3, 4)),
     ("x = 5", "Python statements: not implemented yet", (0, 5)),
     ("ls |", "missing command after `|`", (3, 4)),
     ("ls | | wc", "missing command after `|`", (3, 4)),
@@ -106,12 +102,20 @@ def test_errors(text: str, message: str, span: tuple[int, int]) -> None:
     assert (diagnostic.span.start, diagnostic.span.end) == span
 
 
-# Text that looks like a pattern but is literal until M3 implements expansion.
+# Words that may be commands: no glob, whatever else they hold.
 @pytest.mark.parametrize(
-    "text", ["[ -f x ]", "ls a~b", "echo a[ b]", "echo ]", "echo []"]
-)
-def test_literal_text_is_accepted(text: str) -> None:
+    "text",
+    ["[ -f x ]", "[[ x", "ls a~b", "echo a[ b]", "echo ]", "echo []", "~/bin/x",
+     "'*' a", "\\* a", '"?" a', "ls *.py", "A=*.py ls", "./a[b"],
+)  # fmt: skip
+def test_text_that_can_be_a_command(text: str) -> None:
     assert parse(SourceFile("t", text))
+
+
+def test_the_parser_and_the_runtime_agree_on_what_a_glob_is() -> None:
+    from xoxo.runtime import expand
+
+    assert parser_module._GLOB.pattern == expand._GLOB.pattern
 
 
 # Continuations join lines; they are not tokens of the language.

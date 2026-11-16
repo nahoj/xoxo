@@ -1,9 +1,14 @@
 """xoxo AST to Python AST (ARCHITECTURE.md §9).
 
-Only U statements made of literal pipelines are lowered so far:
+Only U statements made of pipelines of words are lowered so far:
 
     ls -la | grep py  ->  __xoxo__.run([__xoxo__.cmd(['ls', '-la']),
                                         __xoxo__.cmd(['grep', 'py'])], joins=('|',))
+    ls *.py           ->  __xoxo__.run([__xoxo__.cmd(
+                              ['ls', __xoxo__.word(('bare', '*.py'))])])
+
+A word without expansion is a constant; any other is a call of ``__xoxo__.word`` on its
+parts, which gives a list of words.
 """
 
 import ast
@@ -11,15 +16,19 @@ import ast
 from xoxo.compiler import abi
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.nodes import (
+    EnvAssign,
     Group,
     Hole,
     Lit,
     Module,
     PRegion,
+    Status,
     UCommand,
     UList,
     UPipeline,
+    Var,
     Word,
+    WordPart,
 )
 from xoxo.syntax.source import SourceFile, Span
 
@@ -85,16 +94,63 @@ class _Lowering:
         return self._at(_call(abi.RUN, [cmds], keywords), pipeline.span)
 
     def _cmd(self, command: UCommand | Group) -> ast.Call:
-        if not isinstance(command, UCommand) or command.assigns or command.redirects:
+        if not isinstance(command, UCommand) or command.redirects:
             raise self._unsupported(command.span, "this command form")
         words = ast.List(elts=[self._word(w) for w in command.words], ctx=ast.Load())
-        return self._at(_call(abi.CMD, [words], []), command.span)
+        keywords: list[ast.keyword] = []
+        if command.assigns:
+            assigns = ast.List(
+                elts=[self._assign(a) for a in command.assigns], ctx=ast.Load()
+            )
+            keywords.append(ast.keyword("env", assigns))
+        return self._at(_call(abi.CMD, [words], keywords), command.span)
 
-    def _word(self, word: Word) -> ast.expr:
-        match word.parts:
-            case (Lit(text=text, quoted=False, in_dq=False),):
-                return self._at(ast.Constant(text), word.span)
-        raise self._unsupported(word.span, "this word form")
+    def _assign(self, assign: EnvAssign) -> ast.Tuple:
+        """`NAME=value` as ``(name, word)``; the value is not globbed (decision 45)."""
+        value = self._word(assign.value, glob=False)
+        return ast.Tuple(elts=[ast.Constant(assign.name), value], ctx=ast.Load())
+
+    def _word(self, word: Word, *, glob: bool = True) -> ast.expr:
+        """A constant when nothing in the word expands, else ``O.word(parts…)``."""
+        if (text := _constant(word, glob=glob)) is not None:
+            return self._at(ast.Constant(text), word.span)
+        parts: list[ast.expr] = [self._part(p) for p in word.parts]
+        keywords = [] if glob else [ast.keyword("glob", ast.Constant(False))]
+        return self._at(_call(abi.WORD, parts, keywords), word.span)
+
+    def _part(self, part: WordPart) -> ast.Tuple:
+        """A word part as the tuple ``Ops.word`` takes (ARCHITECTURE.md §9.4)."""
+        items: tuple[str, ...]
+        match part:
+            case Lit(text=text, quoted=quoted):
+                items = ("lit" if quoted else "bare", text)
+            case Var(name=name, default=None):
+                items = ("env", name)
+            case Var(name=name, default=str() as default):
+                items = ("env_default", name, default)
+            case Status():
+                items = ("status",)
+            case _:
+                raise self._unsupported(part.span, "this word form")
+        return ast.Tuple(elts=[ast.Constant(i) for i in items], ctx=ast.Load())
+
+
+def _constant(word: Word, *, glob: bool) -> str | None:
+    """The text of a word that nothing expands, else None.
+
+    Glob characters expand only when ``glob`` is set, a leading `~` always.
+    """
+    texts: list[str] = []
+    for index, part in enumerate(word.parts):
+        if not isinstance(part, Lit):
+            return None
+        if not part.quoted:
+            if index == 0 and part.text.startswith("~"):
+                return None
+            if glob and any(char in part.text for char in "*?["):
+                return None
+        texts.append(part.text)
+    return "".join(texts)
 
 
 def _call(method: str, args: list[ast.expr], keywords: list[ast.keyword]) -> ast.Call:

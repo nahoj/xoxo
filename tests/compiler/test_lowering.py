@@ -35,6 +35,43 @@ GOLDEN = [
         "O.run([O.cmd(['a']), O.cmd(['b']), O.cmd(['c'])], joins=('|', '|'))",
     ),
     ("ls # comment\n\n# more\n", "O.run([O.cmd(['ls'])])"),
+    # words (T3.6): a constant unless something in the word expands
+    ("ls *.py", "O.run([O.cmd(['ls', O.word(('bare', '*.py'))])])"),
+    ("echo ~/x", "O.run([O.cmd(['echo', O.word(('bare', '~/x'))])])"),
+    ("echo ~", "O.run([O.cmd(['echo', O.word(('bare', '~'))])])"),
+    (
+        'echo $HOME "$HOME/x"',
+        "O.run([O.cmd(['echo', O.word(('env', 'HOME')),"
+        " O.word(('env', 'HOME'), ('lit', '/x'))])])",
+    ),
+    (
+        "EDITOR=vim git rebase -i HEAD~3",
+        "O.run([O.cmd(['git', 'rebase', '-i', 'HEAD~3'], env=[('EDITOR', 'vim')])])",
+    ),
+    ("echo '*' a\\*", "O.run([O.cmd(['echo', '*', 'a*'])])"),
+    ("echo ${X:-d}", "O.run([O.cmd(['echo', O.word(('env_default', 'X', 'd'))])])"),
+    ("echo ${X:-}", "O.run([O.cmd(['echo', O.word(('env_default', 'X', ''))])])"),
+    ("echo $?", "O.run([O.cmd(['echo', O.word(('status',))])])"),
+    ("echo \"a b\" 'c d' e\\ f", "O.run([O.cmd(['echo', 'a b', 'c d', 'e f'])])"),
+    ('echo ""', "O.run([O.cmd(['echo', ''])])"),
+    (
+        'echo a"$X"b',
+        "O.run([O.cmd(['echo', O.word(('bare', 'a'), ('env', 'X'), ('bare', 'b'))])])",
+    ),
+    (  # lit and bare stay apart: globbing depends on it
+        "echo a*'b'*",
+        "O.run([O.cmd(['echo', O.word(('bare', 'a*'), ('lit', 'b'), ('bare', '*'))])])",
+    ),
+    ("echo a~ x[ a]", "O.run([O.cmd(['echo', 'a~', O.word(('bare', 'x['))"
+     ", 'a]'])])"),
+    ("echo \"~\" '~/x' \\~", "O.run([O.cmd(['echo', '~', '~/x', '~'])])"),
+    ("$EDITOR x", "O.run([O.cmd([O.word(('env', 'EDITOR')), 'x'])])"),
+    ("FOO= cmd", "O.run([O.cmd(['cmd'], env=[('FOO', '')])])"),
+    (  # env values: tilde and substitutions, never a glob
+        "A=~/x B=*.py C=$X D=a\\ b cmd",
+        "O.run([O.cmd(['cmd'], env=[('A', O.word(('bare', '~/x'), glob=False)),"
+        " ('B', '*.py'), ('C', O.word(('env', 'X'), glob=False)), ('D', 'a b')])])",
+    ),
 ]  # fmt: skip
 
 
@@ -87,4 +124,4 @@ def test_compile_registers_the_source_in_linecache() -> None:
 
 def test_syntax_errors_propagate() -> None:
     with pytest.raises(XoxoSyntaxError, match="not implemented yet"):
-        compile_xoxo(SourceFile("<xoxo-1>", "ls 'x'"), interactive=True)
+        compile_xoxo(SourceFile("<xoxo-1>", "ls $(x)"), interactive=True)

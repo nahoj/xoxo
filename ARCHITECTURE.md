@@ -265,7 +265,7 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `runtime.backend` | **the seam** | `Backend`, `Proc` protocols (§10.5) | types |
 | `runtime.session` | per-process state | `Session(backend, namespace)`: `.last_result`, `.ops` | backend, ops |
 | `runtime.ops` | ABI of generated code | `Ops` (§10.1); one instance per session, bound to `__xoxo__` in each exec namespace | expand, convert, streams, subshell, types |
-| `runtime.expand` | §5.3 word expansion | `expand_word(parts, env) -> list[str]`, `expand_one(parts, env) -> str` | convert |
+| `runtime.expand` | §5.3 word expansion | `expand_word(parts, env, *, glob=True) -> list[str]`, `expand_one(parts, env, *, glob=True) -> str` | convert |
 | `runtime.convert` | §8 conversions | `to_args(value) -> list[str]` (§8.1), `to_scalar(value) -> str`, `decode(bytes) -> str`, `strip_text(str) -> str` (§8.2), `to_stdin_bytes(value) -> bytes` (§8.3) | – |
 | `runtime.streams` | temp files and fds | `TempDir`, `temp_path() -> Path`, `destination(fd_targets) -> ContextManager` (fd swap), `flush_std()` | – |
 | `runtime.subshell` | fork-less subshell | `subshell(backend) -> ContextManager` (cwd, env, dirstack, umask) | backend |
@@ -764,7 +764,7 @@ already bind it). `await`, `yield`, `yield from` and `:=` inside a function side
 | pipeline `p` | `O.run([O.cmd(…), …], joins=("\|", "\|&"…), capture=…, bang=…)` → `Result` |
 | `p &` (statement) | `O.start([…])` → `Job` |
 | `?(p &)` | `O.start([…], capture=…)` |
-| command | `O.cmd(argv, redirects=[…], env=[(name, word), …])` |
+| command | `O.cmd(argv, redirects=[…], env=[(name, word), …])`; an env value that expands is `O.word(…, glob=False)` |
 | word, all literal | `'text'` (constant) |
 | word with expansion | `O.word(("bare", "*.py"), ("env", "HOME"), ("value", X), …)` → `list[str]` |
 | `@(X)` / `$(L)` part | `("value", X)` / `("value", O.capture(lambda: L))`; in `"…"`: `("scalar", …)` |
@@ -850,7 +850,8 @@ class Ops:
     env: MutableMapping[str, object]               # the backend's typed environment
     def cmd(self, argv: list[str | list[str]], *, redirects: list[list[Redirect]] = (),
             env: list[tuple[str, str | list[str]]] = ()) -> Command
-    def word(self, *parts: tuple[str, object]) -> list[str]
+    def word(self, *parts: tuple[object, ...], glob: bool = True) -> list[str]
+    # glob=False: the value of `NAME=value` (decision 45)
     def redir(self, fd: int, op: str, target: str | list[str] | int) -> list[Redirect]
     def run(self, cmds: list[Command], *, joins: tuple[str, ...] = (),
             capture: Literal["", "out", "err", "both"] = "",
