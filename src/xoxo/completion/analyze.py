@@ -25,11 +25,10 @@ from xoxo.completion.contexts import (
     User,
     Word,
 )
+from xoxo.completion.python import python_context
 from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile, Span
 from xoxo.syntax.tokens import Frame, FrameKind, Mode, ScanResult, Tok, Token
-
-_PYTHON = Nothing("python completion: not implemented yet")
 
 
 def analyze(text: str, cursor: int) -> Context:
@@ -46,7 +45,7 @@ def analyze(text: str, cursor: int) -> Context:
     top = result.stack[-1]
     if top.kind is FrameKind.MODULE:
         if result.next_default is Mode.P:
-            return _python(result, cursor)
+            return python_context(text, cursor, result)
         return CmdName("", "", Span(cursor, cursor), stmt_start=True)
     frame = command_frame(result.stack)
     if frame is None or top.kind not in (
@@ -54,19 +53,8 @@ def analyze(text: str, cursor: int) -> Context:
         FrameKind.U_DQ,
         FrameKind.U_SQ,
     ):
-        return _python(result, cursor)
+        return python_context(text, cursor, result)
     return _Reader(text, cursor, result, frame).context()
-
-
-def _python(result: ScanResult, cursor: int) -> Context:
-    """A position in Python text (completed from T2.11); after an error: nothing."""
-    real = [t for t in result.tokens if t.end > t.start]
-    if real and real[-1].end == cursor and real[-1].kind is Tok.PY:
-        real = real[:-1]  # the name being typed
-    if real and real[-1].kind is Tok.ERROR:
-        assert real[-1].diagnostic is not None
-        return Nothing(real[-1].diagnostic.message)
-    return _PYTHON
 
 
 def _last_token(result: ScanResult) -> Token | None:
@@ -150,7 +138,10 @@ class _Reader:
                 text[1:], False, self.in_dq, Span(token.start + 1, self.cursor)
             )
         if token.kind is Tok.VAR_DEFAULT:
-            start = token.start + text.index(":-") + 2
+            colon = text.index(":")  # `${NAME:` may not have its `-` yet
+            start = (
+                token.start + colon + (2 if text[colon + 1 :].startswith("-") else 1)
+            )
             args = self.view.args
             prefix = self.text[start : self.cursor]
             return CmdArg(

@@ -1,0 +1,214 @@
+"""Contexts in Python text (ARCHITECTURE.md §13.1, §13.5), read from the tokens.
+
+Only what the text shows is used: a chain of plain names (`os.path`), the fixed types
+of `$(…)`, `?(…)`, `$?` and of the left side of a value pipe that is a Unix pipeline.
+A base that needs inference (a call, a subscript) gives ``Nothing``.
+"""
+
+import keyword
+from typing import Literal, cast
+
+from xoxo.completion.contexts import (
+    Attr,
+    Context,
+    Module,
+    Names,
+    Nothing,
+    Py,
+    PyBase,
+    PyStrPath,
+    Typed,
+)
+from xoxo.runtime.types import Result
+from xoxo.syntax.source import Span
+from xoxo.syntax.tokens import Frame, FrameKind, ScanResult, Tok, Token
+
+_INFERENCE = Nothing("needs inference")
+_PIPES = frozenset({Tok.VPIPE, Tok.RPIPE, Tok.LPIPE, Tok.UPIPE})
+_OPENERS = frozenset({Tok.SUBST_OPEN, Tok.PSUBST_OPEN, Tok.RESULT_OPEN, Tok.GROUP_OPEN})
+# Tokens that, just before the cursor, leave no name to complete.
+_FINISHED = frozenset({Tok.PY_CLOSE, Tok.PY_STR, Tok.CLOSE, Tok.VAR, Tok.STATUS})
+
+
+def python_context(text: str, cursor: int, result: ScanResult) -> Context:
+    """The context at a cursor in Python text."""
+    top = result.stack[-1]
+    if top.kind is FrameKind.P_STR:
+        return _string(text, cursor, top)
+    reader = _Reader(text, cursor, result)
+    return reader.context()
+
+
+def _string(text: str, cursor: int, frame: Frame) -> Context:
+    """Inside a string literal: a path (`open("/us|`)."""
+    literal = frame.string
+    assert literal is not None
+    quote = cast("Literal['\\'', '\"']", literal.quote[0])
+    start = literal.body_start
+    return PyStrPath(text[start:cursor], quote, Span(start, cursor))
+
+
+class _Reader:
+    def __init__(self, text: str, cursor: int, result: ScanResult) -> None:
+        self.text = text
+        self.cursor = cursor
+        self.result = result
+        self.real = [t for t in result.tokens if t.end > t.start]
+        self.prefix = ""
+        end = len(self.real)
+        if end and self.real[-1].end == cursor and self._is_name(self.real[-1]):
+            self.prefix = self._text(self.real[-1])
+            end -= 1
+        self.before = self.real[:end]  # the tokens before the name being typed
+        self.span = Span(cursor - len(self.prefix), cursor)
+
+    def context(self) -> Context:
+        before = self.before
+        if before and before[-1].kind is Tok.ERROR:
+            assert before[-1].diagnostic is not None
+            return Nothing(before[-1].diagnostic.message)
+        if before and before[-1].end == self.cursor and before[-1].kind in _FINISHED:
+            return Nothing("nothing to complete here")
+        if module := self._module():
+            return module
+        if before and self._is_dot(before[-1]):
+            base = self._attribute_base(len(before) - 2)
+            return (
+                base if isinstance(base, Nothing) else Py(base, self.prefix, self.span)
+            )
+        return Py(Names(), self.prefix, self.span)
+
+    # --- tokens -------------------------------------------------------------------
+
+    def _text(self, token: Token) -> str:
+        return self.text[token.start : token.end]
+
+    def _is_name(self, token: Token) -> bool:
+        return token.kind is Tok.PY and self._text(token).isidentifier()
+
+    def _is_dot(self, token: Token) -> bool:
+        return token.kind is Tok.PY and self._text(token) == "."
+
+    # --- attributes ---------------------------------------------------------------
+
+    def _attribute_base(self, i: int) -> PyBase | Nothing:
+        """The base of the attribute after the `.` that follows ``self.real[i]``."""
+        if i < 0:
+            return _INFERENCE
+        token = self.real[i]
+        if token.kind is Tok.STATUS:
+            return Typed(Result)
+        if token.kind is Tok.CLOSE:
+            return self._closed_form(i)
+        if token.kind in _PIPES:  # `|> .name`: the shorthand for `it.name`
+            return self._pipe_value(i)
+        if self._is_name(token):
+            return self._name_chain(i)
+        return _INFERENCE
+
+    def _name_chain(self, i: int) -> PyBase | Nothing:
+        """`a.b.c` ending at ``self.real[i]``; `it` after a value pipe is its value."""
+        names = [self._text(self.real[i])]
+        while (
+            i >= 2
+            and self._is_dot(self.real[i - 1])
+            and self._is_name(self.real[i - 2])
+        ):
+            i -= 2
+            names.append(self._text(self.real[i]))
+        names.reverse()
+        if i >= 1 and self._is_dot(self.real[i - 1]):
+            return _INFERENCE  # the chain starts after a call or a subscript
+        if (
+            names[0] == "it"
+            and len(names) == 1
+            and i >= 1
+            and self.real[i - 1].kind in _PIPES
+        ):
+            return self._pipe_value(i - 1)
+        if names[0] in keyword.kwlist and names[0] not in ("None", "True", "False"):
+            return _INFERENCE
+        return Attr(tuple(names))
+
+    def _closed_form(self, i: int) -> PyBase | Nothing:
+        """The type of `$(…)` (text) and `?(…)` (a Result) that ends at ``real[i]``."""
+        depth = 0
+        for j in range(i, -1, -1):
+            kind = self.real[j].kind
+            if kind is Tok.CLOSE:
+                depth += 1
+            elif kind in _OPENERS:
+                depth -= 1
+                if depth == 0:
+                    if kind is Tok.SUBST_OPEN:
+                        return Typed(str)
+                    return Typed(Result) if kind is Tok.RESULT_OPEN else _INFERENCE
+        return _INFERENCE
+
+    def _pipe_value(self, i: int) -> PyBase | Nothing:
+        """The value that the value pipe at ``real[i]`` passes on."""
+        pipe = self.real[i]
+        if self._is_stage_of_unix_stage(pipe):
+            return {Tok.VPIPE: Typed(str), Tok.RPIPE: Typed(Result)}.get(
+                pipe.kind, _INFERENCE
+            )
+        if pipe.kind is not Tok.VPIPE or i == 0:
+            return _INFERENCE
+        left = self.real[i - 1]
+        if not self._is_name(left):
+            return _INFERENCE
+        base = self._name_chain(i - 1)
+        # a chain that is itself the result of an earlier pipe is not a plain name
+        start = i - 1 - 2 * (len(base.chain) - 1) if isinstance(base, Attr) else i
+        if start >= 1 and self.real[start - 1].kind in _PIPES:
+            return _INFERENCE
+        return base
+
+    def _is_stage_of_unix_stage(self, pipe: Token) -> bool:
+        """Whether ``pipe`` opened a Python stage after a Unix pipeline."""
+        return any(
+            f.kind is FrameKind.P_REGION
+            and f.opener is pipe.kind
+            and f.start == pipe.start
+            for f in self.result.stack
+        )
+
+    # --- imports ------------------------------------------------------------------
+
+    def _module(self) -> Context | None:
+        """`import a.b`, `from a.b import c`: module names."""
+        words = self._statement_tokens()
+        if not words or self._text(words[0]) not in ("import", "from"):
+            return None
+        texts = [self._text(t) for t in words]
+        if texts[0] == "from" and "import" in texts:
+            if texts[-1] == "as" or (len(texts) > 2 and texts[-2] == "as"):
+                return Nothing("a new name")
+            module = "".join(texts[1 : texts.index("import")])
+            return Py(Module(module, members=True), self.prefix, self.span)
+        if "as" in texts[1:]:
+            return Nothing("a new name") if texts[-1] == "as" else None
+        # the dotted name after the last comma (or after `import` / `from`)
+        start = max(
+            (i for i, t in enumerate(texts) if t in (",", "import", "from")), default=0
+        )
+        chain = texts[start + 1 :]
+        if chain and chain[-1] == ".":
+            return Py(Module("".join(chain[:-1])), self.prefix, self.span)
+        if chain and chain[-1] != "." and self.prefix == "":
+            return None  # a finished name: nothing is being typed
+        return Py(Module("".join(chain)), self.prefix, self.span)
+
+    def _statement_tokens(self) -> list[Token]:
+        """The Python tokens of the statement before the name being typed."""
+        region = next(
+            (f for f in reversed(self.result.stack) if f.kind is FrameKind.P_REGION),
+            None,
+        )
+        if region is None:
+            return []
+        return [
+            t
+            for t in self.before
+            if t.start >= region.start and t.kind in (Tok.PY, Tok.PY_OPEN)
+        ]

@@ -85,10 +85,61 @@ class User:
 
 
 @dataclass(frozen=True, slots=True)
+class Names:
+    """Python names: the namespace, builtins, keywords."""
+
+
+@dataclass(frozen=True, slots=True)
+class Attr:
+    """Attributes of the value that a chain of plain names stands for (`os.path`)."""
+
+    chain: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Typed:
+    """Attributes of a value whose class is known without running anything."""
+
+    cls: type
+
+
+@dataclass(frozen=True, slots=True)
+class Module:
+    """Module names under ``dotted`` (`import os.pa`); with ``members``, also what the
+    module holds (`from os import pa`)."""
+
+    dotted: str
+    members: bool = False
+
+
+PyBase = Names | Attr | Typed | Module
+
+
+@dataclass(frozen=True, slots=True)
+class Py:
+    """A Python name or attribute; ``span`` is the name being typed."""
+
+    base: PyBase
+    prefix: str
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
+class PyStrPath:
+    """Inside a Python string literal, where a path is expected."""
+
+    prefix: str
+    quote: Literal["'", '"']
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
 class Nothing:
     """Nowhere to complete; ``reason`` is for the status line."""
 
     reason: str
 
 
-Context = CmdName | CmdArg | Redir | EnvAssignVal | EnvVar | User | Nothing
+Context = (
+    CmdName | CmdArg | Redir | EnvAssignVal | EnvVar | User | Py | PyStrPath | Nothing
+)

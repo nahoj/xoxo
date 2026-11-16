@@ -6,19 +6,28 @@ source text that a candidate replaces (default: the quote and the prefix).
 """
 
 from collections.abc import Callable
+from typing import Literal
 
 from xoxo.completion.contexts import (
+    Attr,
     CmdArg,
     CmdName,
     Context,
     EnvAssignVal,
     EnvVar,
+    Module,
+    Names,
     Nothing,
+    Py,
+    PyBase,
+    PyStrPath,
     Quote,
     Redir,
+    Typed,
     User,
     Word,
 )
+from xoxo.runtime.types import Result
 from xoxo.syntax.source import Span
 
 Expected = Callable[[int], Context]
@@ -64,6 +73,30 @@ def user(prefix: str = "") -> Expected:
 
 def nothing(reason: str) -> Expected:
     return lambda c: Nothing(reason)
+
+
+def py(base: PyBase, prefix: str = "") -> Expected:
+    return lambda c: Py(base, prefix, _span(c, prefix))
+
+
+def names(prefix: str = "") -> Expected:
+    return py(Names(), prefix)
+
+
+def attr(*chain: str, prefix: str = "") -> Expected:
+    return py(Attr(chain), prefix)
+
+
+def typed(cls: type, prefix: str = "") -> Expected:
+    return py(Typed(cls), prefix)
+
+
+def module(dotted: str, prefix: str = "", *, members: bool = False) -> Expected:
+    return py(Module(dotted, members), prefix)
+
+
+def strpath(prefix: str, quote: Literal["'", '"']) -> Expected:
+    return lambda c: PyStrPath(prefix, quote, _span(c, prefix))
 
 
 def sub(raw: str) -> Word:
@@ -143,6 +176,88 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("64", f'd["{CURSOR}', name("d[", '"', start=True)),
 ]  # fmt: skip
 
+# Rows of the table for Python positions.
+P_TABLE: list[tuple[str, str, Expected]] = [
+    ("5", f"x = os.pa{CURSOR}", attr("os", prefix="pa")),
+    ("5", f"x = os.path.jo{CURSOR}", attr("os", "path", prefix="jo")),
+    ("5", f"x = os.{CURSOR}", attr("os")),
+    ("5", f"x = pa{CURSOR}", names("pa")),
+    ("7", f"@ os.pa{CURSOR}", attr("os", prefix="pa")),
+    ("7", f"@@\nos.pa{CURSOR}", attr("os", prefix="pa")),
+    ("8", f"type {CURSOR}", names()),
+    ("8", f"match {CURSOR}", names()),
+    ("16", f"echo @(os.pa{CURSOR}", attr("os", prefix="pa")),
+    ("17", f'echo "n=@(len(to{CURSOR}', names("to")),
+    ("27", f"ls |> .sp{CURSOR}", typed(str, "sp")),
+    ("27", f"ls |> it.sp{CURSOR}", typed(str, "sp")),
+    ("27", f"ls |> .{CURSOR}", typed(str)),
+    ("30", f"@ x |> .{CURSOR}", attr("x")),
+    ("30", f"@ x |> it.sp{CURSOR}", attr("x", prefix="sp")),
+    ("32", f"ls |> f | gr{CURSOR}", names("gr")),
+    ("34", f"print($(ls |> .sp{CURSOR}", typed(str, "sp")),
+    ("35", f"n = $(git rev-list --count HEAD |> in{CURSOR}", names("in")),
+    ("37", f"if $ git diff --quiet: pr{CURSOR}", names("pr")),
+    ("39", f"for f in files: wc{CURSOR}", names("wc")),
+    ("40", f"for f in files: $ wc -l @(f{CURSOR}", names("f")),
+    ("42", f"make && @ noti{CURSOR}", names("noti")),
+    ("43", f"if found && si{CURSOR}", nothing("`&&` is only valid in a Unix list")),
+    ("29", f"make 2> ?> .e{CURSOR}", typed(Result, "e")),
+    ("47", f"@ $?.{CURSOR}", typed(Result)),
+    ("47", f"x = $?.r{CURSOR}", typed(Result, "r")),
+    ("55", f"@my_deco{CURSOR}", names("my_deco")),
+    ("56", f"import o{CURSOR}", module("", "o")),
+    ("56", f"import os.pa{CURSOR}", module("os", "pa")),
+    ("56", f"import os, js{CURSOR}", module("", "js")),
+    ("56", f"from os import pa{CURSOR}", module("os", "pa", members=True)),
+    ("56", f"from os.pa{CURSOR}", module("os", "pa")),
+    ("56", f"from . import x{CURSOR}", module(".", "x", members=True)),
+    ("56", f"from os import (a, pa{CURSOR}", module("os", "pa", members=True)),
+    ("56", f"import os as {CURSOR}", nothing("a new name")),
+    ("57", f'$EDITOR = "vi{CURSOR}', strpath("vi", '"')),
+    ("57", f'@ open("/us{CURSOR}', strpath("/us", '"')),
+    ("57", f"x = 'a b{CURSOR}", strpath("a b", "'")),
+    ("57", f'x = """a{CURSOR}', strpath("a", '"')),
+    ("62", f"@ a & {CURSOR}", names()),
+    ("63", f'echo @(f"{{$(ls |> .sp{CURSOR}', typed(str, "sp")),
+    ("63", f'echo @(f"{{x.re{CURSOR}', attr("x", prefix="re")),
+    # `$(…)` and `?(…)` have a known type
+    ("-", f"x = $(ls).sp{CURSOR}", typed(str, "sp")),
+    ("-", f"x = ?(make).{CURSOR}", typed(Result)),
+    ("-", f"x = ?(make $(a)).o{CURSOR}", typed(Result, "o")),
+    # what needs inference gives nothing
+    ("-", f"x = f(a).b{CURSOR}", nothing("needs inference")),
+    ("-", f"x = d[0].b{CURSOR}", nothing("needs inference")),
+    ("-", f"x = a.b(c).d{CURSOR}", nothing("needs inference")),
+    ("-", f"ls |> f |> .sp{CURSOR}", nothing("needs inference")),
+    ("-", f"ls |> it[0].st{CURSOR}", nothing("needs inference")),
+    ("-", f"x = (1).b{CURSOR}", nothing("needs inference")),
+    ("-", f"x = f(a){CURSOR}", nothing("nothing to complete here")),
+    ("-", f"x = 'a'{CURSOR}", nothing("nothing to complete here")),
+    ("-", f"x = (a, b{CURSOR}", names("b")),
+    ("-", f"x = {CURSOR}", names()),
+    ("-", f"x = f({CURSOR}", names()),
+    ("-", f"x = a +{CURSOR}", names()),
+    ("-", f"if x:\n    {CURSOR}", names()),
+    ("-", f"if x:\n    y = os.{CURSOR}", attr("os")),
+    ("-", f"if x: {CURSOR}", names()),
+    ("-", f"@ x = $ {CURSOR}", nothing("`$ ` is not allowed here")),
+]
+
+# Rows for features that come later (A§18): they must fail until then.
+LATER: list[tuple[str, str, Expected, str]] = [
+    (
+        "28",
+        f"ls |> .splitlines() |> it[0].st{CURSOR}",
+        typed(str, "st"),
+        "later: inference through lists",
+    ),
+    ("31", f"@ foo() |> .{CURSOR}", names(), "later: inference through calls"),
+    ("51", f"ls *.p{CURSOR}", nothing("a glob"), "later: glob completion"),
+    ("52", f"echo {{a,b{CURSOR}", arg("echo", "{a,b"), "later: brace expansion"),
+    ("58", f"f = (x, y) => x.{CURSOR}", names(), "later: arrow lambdas"),
+    ("59", f"ls |> (it => it.sp{CURSOR}", names(), "later: arrow lambdas"),
+]
+
 # P8: closers that the editor inserted after the cursor change nothing.
 P8_PAIRS: list[tuple[str, str]] = [
     (f'git commit -m "fix{CURSOR}"', f'git commit -m "fix{CURSOR}'),
@@ -152,4 +267,8 @@ P8_PAIRS: list[tuple[str, str]] = [
     (f'echo "$HO{CURSOR}"', f'echo "$HO{CURSOR}'),
     (f"echo ${{HO{CURSOR}}}", f"echo ${{HO{CURSOR}"),
     (f"x = ?(git st{CURSOR})", f"x = ?(git st{CURSOR}"),
+    (f"echo @(os.pa{CURSOR})", f"echo @(os.pa{CURSOR}"),
+    (f"x = f(os.pa{CURSOR})", f"x = f(os.pa{CURSOR}"),
+    (f'x = f"{{os.pa{CURSOR}}}"', f'x = f"{{os.pa{CURSOR}'),
+    (f'$EDITOR = "vi{CURSOR}"', f'$EDITOR = "vi{CURSOR}'),
 ]
