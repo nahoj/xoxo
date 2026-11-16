@@ -228,7 +228,7 @@ def test_script_file(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-d
 
 def test_script_syntax_error_names_the_file(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
     script = tmp_path / "bad.xo"
-    script.write_text("echo ok\nx = 5\n")
+    script.write_text("echo ok\necho {a,b}\n")
     done = xoxo(str(script))
     assert done.returncode == 1
     assert f'File "{script}", line 2' in done.stderr

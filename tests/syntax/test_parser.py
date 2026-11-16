@@ -81,7 +81,6 @@ ERRORS = [
     ("[ab] x", "a glob cannot be a command name", (0, 4)),
     ("A=1 ./x/*", "a glob cannot be a command name", (4, 9)),
     ("'a'*", "a glob cannot be a command name", (3, 4)),
-    ("x = 5", "Python statements: not implemented yet", (0, 5)),
     ("ls |", "missing command after `|`", (3, 4)),
     ("ls | | wc", "missing command after `|`", (3, 4)),
     ("| ls", "missing command before `|`", (0, 1)),
@@ -163,9 +162,64 @@ def test_continuations(text: str, expected: str) -> None:
     assert p(text) == expected
 
 
-def test_default_p_is_not_implemented() -> None:
-    with pytest.raises(XoxoSyntaxError, match="not implemented yet"):
-        parse(SourceFile("t", "ls"), default=Mode.P)
+# Python text (T5.2): exact source slices, with a hole for each xoxo form. A text piece
+# is a JSON string; `$NAME` and `$?` are holes; `@ ` and `@@` are dropped.
+PYTHON_TABLE = [
+    ("x = 5", '(module "x = 5")'),
+    ("@ x = 1", '(module "x = 1")'),
+    ("import json", '(module "import json")'),
+    ('$EDITOR = "vim"', '(module $EDITOR " = \\"vim\\"")'),
+    ("$X += 'a'", "(module $X \" += 'a'\")"),
+    ("del $X", '(module "del " $X)'),
+    ("@ print($HOME, $?)", '(module "print(" $HOME ", " $? ")")'),
+    ('@ y = f"{$HOME}/x"', '(module "y = f\\"{" $HOME "}/x\\"")'),
+    ("x = $?.rc", '(module "x = " $? ".rc")'),
+    ("@ x = $?  # c", '(module "x = " $? "  # c")'),
+    ("@@\nx = ls", '(module "\\nx = ls")'),
+    ("$ type ls", f"(module {ls('type', 'ls')})"),
+    # blocks: a U statement on an indented line, after a header, a one-line body
+    ("for f in xs:\n    $ echo a\n    x = 1",
+     f'(module "for f in xs:\\n    " {ls("echo", "a")} "\\n    x = 1")'),
+    ("for f in xs: $ echo a", f'(module "for f in xs: " {ls("echo", "a")})'),
+    ("if x:\n    pass\nelse: $ ls", f'(module "if x:\\n    pass\\nelse: " {ls("ls")})'),
+    ("if x:\n    @ print(1)\n    $ ls | wc\n",
+     '(module "if x:\\n    " "print(1)\\n    " (ulist (pipe (cmd ls) (cmd wc))) "\\n")'),
+    ("@dec\ndef f(): pass", '(module "@dec\\ndef f(): pass")'),
+    ("if x:\n    # c\n\n    y = 1\n", '(module "if x:\\n    # c\\n\\n    y = 1\\n")'),
+    ("x = (1,\n  2)", '(module "x = (1,\\n  2)")'),
+    ("x = 1 \\\n  + 2", '(module "x = 1 \\\\\\n  + 2")'),
+    ("x = 5; ls -la", f'(module "x = 5; " {ls("ls", "-la")})'),
+    ("ls; x = 5", f'(module {ls("ls")} "; x = 5")'),
+    ("    $ ls", f'(module "    " {ls("ls")})'),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), PYTHON_TABLE)
+def test_python_text(text: str, expected: str) -> None:
+    assert p(text) == expected
+
+
+def test_a_file_default_of_p_is_the_default_of_the_module() -> None:
+    assert parse(SourceFile("t", "@@\nx = 1")).default is Mode.P
+    assert parse(SourceFile("t", "x = 1")).default is Mode.U
+
+
+def test_the_default_p_makes_statements_python() -> None:
+    module = parse(SourceFile("t", "ls"), default=Mode.P)
+    assert sexpr(module) == '(module "ls")'
+
+
+def test_holes_and_text_cover_the_source() -> None:
+    """Text pieces and hole spans, in order, rebuild the source but for `@ `."""
+    text = "if x:\n    @ y = f($A, $?)  # c\n    $ ls | wc\n"
+    module = parse(SourceFile("t", text))
+    rebuilt = "".join(
+        piece if isinstance(piece, str) else text[piece.span.start : piece.span.end]
+        for piece in module.body.pieces
+    )
+    assert rebuilt == text.replace("@ ", "")
+    holes = [h for h in module.body.pieces if not isinstance(h, str)]
+    assert [(h.span.start, h.span.end) for h in holes] == [(18, 20), (22, 24), (35, 44)]
 
 
 def test_unhandled_token_kind_is_not_implemented(

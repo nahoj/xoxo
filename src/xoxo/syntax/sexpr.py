@@ -42,6 +42,10 @@ def sexpr(node: object) -> str:
         case n.Var(name=name, default=default, in_dq=in_dq):
             form = f"${name}" if default is None else f"${{{name}:-{default}}}"
             return ("dq" if in_dq else "") + form
+        case n.EnvRef(name=name):
+            return f"${name}"
+        case n.StatusRef():
+            return "$?"
         case n.Status(in_dq=in_dq):
             return ("dq" if in_dq else "") + "$?"
         case tuple():

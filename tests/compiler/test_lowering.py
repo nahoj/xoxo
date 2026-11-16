@@ -190,7 +190,18 @@ def test_spec_line_lowering(text: str, expected: str) -> None:
     assert unparse(text) == expected.replace("O.", "__xoxo__.")
 
 
-@pytest.mark.parametrize("text", [line for line in SPEC_14 if line not in PURE_U])
+# SPEC §14 lines that M5 lowers as it goes (T5.11 pins them all).
+LOWERED_IN_M5 = {"$ type ls": "O.run([O.cmd(['type', 'ls'])])"}
+
+
+@pytest.mark.parametrize(("text", "expected"), LOWERED_IN_M5.items())
+def test_spec_lines_of_m5(text: str, expected: str) -> None:
+    assert unparse(text) == expected.replace("O.", "__xoxo__.")
+
+
+@pytest.mark.parametrize(
+    "text", [line for line in SPEC_14 if line not in PURE_U | LOWERED_IN_M5.keys()]
+)
 def test_the_other_spec_lines_are_not_implemented_yet(text: str) -> None:
     """Never another reading (A§1 principle 5): an error until M5 and M6."""
     with pytest.raises(XoxoSyntaxError):

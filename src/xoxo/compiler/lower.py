@@ -69,7 +69,7 @@ class _Lowering:
             elif isinstance(piece, Hole):
                 raise self._unsupported(piece.span, "this form")
             elif not _is_blank_text(piece):
-                raise self._unsupported(mod.body.span, "Python code")
+                raise self._unsupported(mod.body.span, "Python statements")
         return ast.Module(body=body, type_ignores=[])
 
     def _statement(self, ulist: UList) -> ast.stmt:

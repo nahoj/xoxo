@@ -10,6 +10,7 @@ from typing import Literal
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.nodes import (
     EnvAssign,
+    EnvRef,
     Hole,
     Lit,
     Module,
@@ -17,6 +18,7 @@ from xoxo.syntax.nodes import (
     Redir,
     RedirOp,
     Status,
+    StatusRef,
     UCommand,
     UList,
     UPipeline,
@@ -42,7 +44,6 @@ _NOT_IMPLEMENTED = {
     Tok.LPIPE: "`<|`",
     Tok.RPIPE: "`?>`",
     Tok.UPIPE: "`|$`",
-    Tok.OPEN_P: "`@ `",
     Tok.OPEN_U: "`$ `",
 }
 # The redirection operators as (fd, operation, fd merged into when it is a `dup`).
@@ -61,10 +62,17 @@ _WORD_START = frozenset(
         Tok.VAR_BRACED, Tok.VAR_DEFAULT, Tok.STATUS, Tok.SUBST_OPEN, Tok.PSUBST_OPEN,
     }
 )  # fmt: skip
-# Tokens that end a Python statement or start the next one.
-_STATEMENT_ENDS = frozenset(
-    {Tok.NEWLINE, Tok.SEMI, Tok.COMMENT, Tok.STMT_U, Tok.STMT_P}
+# After these, a `;` has no statement before it.
+_NO_STATEMENT = frozenset(
+    {None, Tok.SEMI, Tok.NEWLINE, Tok.COMMENT, Tok.INDENT, Tok.HEADER_COLON}
 )
+# Tokens of Python text that stay as they are in the source.
+_P_TEXT = frozenset(
+    {
+        Tok.PY, Tok.PY_STR, Tok.PY_OPEN, Tok.PY_CLOSE, Tok.INDENT, Tok.NEWLINE,
+        Tok.COMMENT, Tok.HEADER_COLON, Tok.DECORATOR_AT, Tok.SEMI, Tok.STMT_P,
+    }
+)  # fmt: skip
 
 
 def parse(src: SourceFile, *, default: Mode = Mode.U) -> Module:
@@ -94,6 +102,7 @@ class _Parser:
         self.src = src
         self.tokens = tokens
         self.default = default
+        self.file_default_p = False  # `@@` was seen
         self.i = 0
 
     # --- helpers -------------------------------------------------------------------
@@ -120,47 +129,70 @@ class _Parser:
     # --- grammar -------------------------------------------------------------------
 
     def module(self) -> Module:
-        text = self.src.text
-        pieces: list[str | Hole] = []
-        cursor = 0
-        while (token := self._peek()) is not None:
-            if token.kind is Tok.STMT_U:
-                hole = self._statement()
-                if cursor < hole.span.start:
-                    pieces.append(text[cursor : hole.span.start])
-                pieces.append(hole)
-                cursor = hole.span.end
-            elif token.kind in (Tok.NEWLINE, Tok.COMMENT):
-                self.i += 1
-            elif token.kind is Tok.SEMI:
-                raise self._fail(token, "empty statement")
-            elif token.kind is Tok.STMT_P:
-                raise self._python_statement()
-            else:
-                raise self._not_implemented(token)
-        if cursor < len(text):
-            pieces.append(text[cursor:])
-        whole = Span(0, len(text))
-        return Module(whole, PRegion(whole, tuple(pieces), "module"), self.default)
+        whole = Span(0, len(self.src.text))
+        region = self._region("module", whole)
+        return Module(whole, region, Mode.P if self.file_default_p else self.default)
 
-    def _python_statement(self) -> XoxoSyntaxError:
-        """The error for the Python statement that starts at the current token."""
-        first = self._next()
-        last = first
-        while (token := self._peek()) is not None and token.kind not in _STATEMENT_ENDS:
-            last = self._next()
-        span = Span(first.start, max(first.end, last.end))
-        diagnostic = Diagnostic(span, "Python statements: not implemented yet")
-        return XoxoSyntaxError(diagnostic, self.src)
+    def _region(
+        self, kind: Literal["module", "expr"], span: Span, closer: Tok | None = None
+    ) -> PRegion:
+        """The Python text of ``span`` and the xoxo forms in it: tokens are read up to
+        ``closer`` (not consumed) or the last one. Text pieces are exact source slices;
+        each form is a hole, and `@ ` and `@@` are dropped (A§8, A§9.2)."""
+        pieces = _Pieces(self.src.text, span.start)
+        while (token := self._peek()) is not None and token.kind is not closer:
+            match token.kind:
+                case Tok.STMT_U:
+                    pieces.hole(self._statement())
+                    continue
+                case Tok.VAR:
+                    node: EnvRef | StatusRef = EnvRef(_span(token), str(token.value))
+                    pieces.hole(Hole(_span(token), node))
+                case Tok.STATUS:
+                    pieces.hole(Hole(_span(token), StatusRef(_span(token))))
+                case Tok.OPEN_P:
+                    pieces.drop(token.start, self._after_blanks(token.end))
+                case Tok.FILE_DEFAULT_P:
+                    self.file_default_p = True
+                    pieces.drop(token.start, token.end)
+                case Tok.SEMI if self._empty_statement():
+                    raise self._fail(token, "empty statement")
+                case _ if token.kind in _P_TEXT:
+                    pass
+                case _:
+                    raise self._not_implemented(token)
+            self.i += 1
+        return PRegion(span, pieces.finish(span.end), kind)
+
+    def _after_blanks(self, offset: int) -> int:
+        """``offset`` moved past the spaces and tabs that follow it."""
+        text = self.src.text
+        while offset < len(text) and text[offset] in " \t":
+            offset += 1
+        return offset
+
+    def _empty_statement(self) -> bool:
+        """Whether the `;` at the current token has no statement before it."""
+        before = self.tokens[self.i - 1].kind if self.i else None
+        return before in (
+            None,
+            Tok.SEMI,
+            Tok.NEWLINE,
+            Tok.COMMENT,
+            Tok.INDENT,
+            Tok.HEADER_COLON,
+        )
 
     def _statement(self) -> Hole:
-        """STMT_U pipeline [comment] [NEWLINE | SEMI]: a hole for the pipeline."""
+        """STMT_U [`$ `] pipeline: a hole for the pipeline, from its first token to its
+        last (the comment, `;` and newline after it stay text)."""
         start = self._next()
-        pipeline = self._pipeline(start)
-        if (token := self._peek()) is not None and token.kind is Tok.SEMI:
-            self.i += 1
-        span = pipeline.span
-        operand = PRegion(span, (Hole(span, pipeline),), "expr")
+        following = self._peek()
+        opener = self._next() if following and following.kind is Tok.OPEN_U else start
+        pipeline = self._pipeline(opener)
+        first = opener.start if opener.kind is Tok.OPEN_U else pipeline.span.start
+        span = Span(first, pipeline.span.end)
+        operand = PRegion(span, (Hole(pipeline.span, pipeline),), "expr")
         ulist = UList(span, (operand,), (), None, False, "stmt")
         return Hole(span, ulist)
 
@@ -325,6 +357,38 @@ class _Parser:
 
     def _text(self, token: Token) -> str:
         return self.src.text[token.start : token.end]
+
+
+class _Pieces:
+    """The pieces of a region: the text of the source between its holes."""
+
+    def __init__(self, text: str, cursor: int) -> None:
+        self._text = text
+        self._cursor = cursor
+        self._pieces: list[str | Hole] = []
+
+    def hole(self, hole: Hole) -> None:
+        """A form at ``hole.span``, in place of its text."""
+        self.drop(hole.span.start, hole.span.end)
+        self._pieces.append(hole)
+
+    def drop(self, start: int, end: int) -> None:
+        """The text from ``start`` to ``end`` is not part of the region."""
+        self._cut(start)
+        self._cursor = end
+
+    def finish(self, end: int) -> tuple[str | Hole, ...]:
+        self._cut(end)
+        return tuple(self._pieces)
+
+    def _cut(self, end: int) -> None:
+        if self._cursor < end:
+            self._pieces.append(self._text[self._cursor : end])
+            self._cursor = end
+
+
+def _span(token: Token) -> Span:
+    return Span(token.start, token.end)
 
 
 def _add(parts: list[WordPart], lit: Lit) -> None:
