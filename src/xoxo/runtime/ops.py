@@ -67,20 +67,16 @@ def _wire(
     return wired
 
 
-def _write_here_strings(cmds: Sequence[Command], files: TempFiles) -> list[Command]:
-    """The commands with each here-string put in a temp file their stdin reads."""
-    return [
-        replace(
-            cmd,
-            redirects=tuple(
-                Redirect(0, "r", str(files.new(to_stdin_bytes(f"{r.target}\n"))))
-                if r.mode == "here"
-                else r
-                for r in cmd.redirects
-            ),
-        )
-        for cmd in cmds
-    ]
+def _write_here_strings(
+    redirects: Sequence[Redirect], files: TempFiles
+) -> tuple[Redirect, ...]:
+    """The redirections with each here-string put in a temp file that stdin reads."""
+    return tuple(
+        Redirect(0, "r", str(files.new(to_stdin_bytes(f"{r.target}\n"))))
+        if r.mode == "here"
+        else r
+        for r in redirects
+    )
 
 
 def _exactly_one(words: Sequence[str], what: str) -> str:
@@ -203,7 +199,11 @@ class Ops:
             out = files.new() if capture in ("out", "both") else None
             err = files.new() if capture in ("err", "both") else None
             stdin_file = None if feed is None else files.new(feed)
-            wired = _wire(_write_here_strings(cmds, files), joins, stdin_file, out, err)
+            with_files = [
+                replace(c, redirects=_write_here_strings(c.redirects, files))
+                for c in cmds
+            ]
+            wired = _wire(with_files, joins, stdin_file, out, err)
             flush_std()
             rcs = self._session.backend.start(wired, background=False).wait()
             result = Result(
@@ -235,14 +235,7 @@ class Ops:
         files = TempFiles(self._session.temp)
         path = files.new()
         try:
-            with subshell(self._session.backend), destination({1: path}):
-                try:
-                    value: object = None
-                    for thunk in thunks:
-                        value = thunk()
-                except SystemExit as leaving:
-                    status = exit_status(leaving)
-                    value = Result(status, (status,), cmd="exit")
+            value = self._in_subshell(thunks, [Redirect(1, "w", str(path))])
             text = files.text(path)
         finally:
             files.discard()
@@ -251,6 +244,37 @@ class Ops:
         if not value:
             raise CommandError(value)
         return strip_text(text)
+
+    def subshell(
+        self,
+        *thunks: Callable[[], object],
+        redirects: Sequence[list[Redirect]] = (),
+    ) -> object:
+        """`( L ; M )`: the thunks in turn in a subshell with the redirections applied
+        (SPEC §3.2); the value of the last. `exit` inside ends the group with its
+        status as a ``Result``, without raising: ``(exit 3)`` is `<rc=3>`."""
+        files = TempFiles(self._session.temp)
+        try:
+            flat = tuple(r for group in redirects for r in group)
+            return self._in_subshell(thunks, _write_here_strings(flat, files))
+        finally:
+            files.discard()
+
+    def _in_subshell(
+        self, thunks: Sequence[Callable[[], object]], redirects: Sequence[Redirect]
+    ) -> object:
+        """Run the thunks in a subshell under ``destination(redirects)``; a
+        ``SystemExit`` from `exit` (``run`` has cleared the backend's pending exit)
+        becomes a ``Result`` with its status."""
+        value: object = None
+        with subshell(self._session.backend), destination(redirects):
+            try:
+                for thunk in thunks:
+                    value = thunk()
+            except SystemExit as leaving:
+                status = exit_status(leaving)
+                value = Result(status, (status,), cmd="exit")
+        return value
 
     def check[T](self, value: T) -> T:
         """``value``, or a ``CommandError`` when it is a failed ``Result``: what a

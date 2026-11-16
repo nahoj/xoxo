@@ -5,12 +5,12 @@ import os
 import shutil
 import sys
 import tempfile
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
 from xoxo.runtime.convert import decode
-from xoxo.runtime.types import RedirectError
+from xoxo.runtime.types import Redirect, RedirectError
 
 
 class TempDir:
@@ -72,38 +72,53 @@ def flush_std() -> None:
     sys.stderr.flush()
 
 
-@contextmanager
-def destination(targets: Mapping[int, str | Path]) -> Iterator[None]:
-    """Send file descriptors 0, 1 and 2 to files for the extent of a ``with`` (E4).
+_OPEN_FLAGS = {
+    "r": os.O_RDONLY,
+    "w": os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
+    "a": os.O_WRONLY | os.O_CREAT | os.O_APPEND,
+}
 
-    ``{1: path}`` opens ``path`` (truncated) as the new stdout, ``{0: path}`` reads it
-    as stdin. Children started inside inherit the swapped descriptor and so do
-    ``print``, callable aliases and ``os.system``. Python's buffers are flushed at both
-    ends; the descriptors are restored, in reverse order, also when the body raises.
-    A target that cannot be opened is a ``RedirectError``.
+
+@contextmanager
+def destination(redirects: Sequence[Redirect]) -> Iterator[None]:
+    """Apply redirections to file descriptors 0, 1 and 2 for the extent of a ``with``.
+
+    They are applied in the written order: `r` opens a file read-only onto the fd, `w`
+    truncates one, `a` appends to one, and `dup` makes the fd another name for its
+    target *as it is at that point* (`2>&1 > f` leaves stderr where stdout was).
+    Children started inside inherit the swapped descriptors and so do ``print``,
+    callable aliases and ``os.system`` (E4). Python's buffers are flushed at both ends;
+    each fd is saved once and restored to what it was before, in reverse order, also
+    when the body raises. A target that cannot be opened is a ``RedirectError``.
     """
     flush_std()
-    saved: list[tuple[int, int]] = []
+    saved: dict[int, int] = {}
     try:
-        for fd, path in targets.items():
-            saved.append((fd, os.dup(fd)))  # not inheritable, unlike the dup2 target
-            _swap(fd, path)
+        for redirect in redirects:
+            if redirect.fd not in saved:  # not inheritable, unlike the dup2 target
+                saved[redirect.fd] = os.dup(redirect.fd)
+            _apply(redirect)
         yield
     finally:
         flush_std()
-        for fd, copy in reversed(saved):
+        for fd, copy in reversed(saved.items()):
             os.dup2(copy, fd)
             os.close(copy)
 
 
-def _swap(fd: int, path: str | Path) -> None:
-    """Make descriptor ``fd`` refer to the file at ``path``."""
-    flags = os.O_RDONLY if fd == 0 else os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+def _apply(redirect: Redirect) -> None:
+    """Make descriptor ``redirect.fd`` refer to what the redirection names."""
+    if redirect.mode == "dup":
+        os.dup2(int(redirect.target), redirect.fd)
+        return
+    if redirect.mode == "here":
+        raise ValueError("a here-string must be in a file first")
+    path = str(redirect.target)
     try:
-        target = os.open(path, flags, 0o666)
+        target = os.open(path, _OPEN_FLAGS[redirect.mode], 0o666)
     except OSError as error:
         raise RedirectError(f"{path}: {error.strerror}") from None
     try:
-        os.dup2(target, fd)
+        os.dup2(target, redirect.fd)
     finally:
         os.close(target)

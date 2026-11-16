@@ -554,6 +554,110 @@ def test_a_capture_inside_a_word_runs_before_the_outer_pipeline() -> None:
     ]
 
 
+# --- `( L ; M )`: subshell ----------------------------------------------------------
+
+
+def test_subshell_gives_the_value_of_the_last_thunk() -> None:
+    _, session = make()
+    assert session.ops.subshell(lambda: 1, lambda: 2) == 2
+
+
+def test_subshell_restores_the_directory_and_the_environment(tmp_path: Path) -> None:
+    backend, session = make()
+    before = Path.cwd()
+
+    def inside() -> None:
+        backend.chdir(str(tmp_path))
+        backend.env["NEW"] = "x"
+
+    session.ops.subshell(inside)
+    assert Path.cwd() == before
+    assert "NEW" not in backend.env
+
+
+def test_subshell_turns_exit_into_a_result_without_raising() -> None:
+    backend, session = make((3,))
+    o = session.ops
+    backend.exit_status = 3
+    value = o.subshell(lambda: o.run([o.cmd(["exit", "3"])]), lambda: "not reached")
+    assert isinstance(value, Result)
+    assert (value.rc, bool(value)) == (3, False)
+    assert session.last_result.rc == 3  # `$?`
+    assert backend.take_exit() is None
+
+
+def test_subshell_sends_the_output_to_the_redirection(tmp_path: Path) -> None:
+    _, session = make(stdout=[b"a\n", b"b\n"])
+    o = session.ops
+    target = tmp_path / "log"
+    o.subshell(
+        lambda: o.run([o.cmd(["a"])]),
+        lambda: o.run([o.cmd(["b"])]),
+        redirects=[o.redir(1, ">", str(target))],
+    )
+    assert target.read_text() == "a\nb\n"
+
+
+def test_subshell_appends(tmp_path: Path) -> None:
+    _, session = make(stdout=[b"new\n"])
+    o = session.ops
+    target = tmp_path / "log"
+    target.write_text("old\n")
+    o.subshell(lambda: o.run([o.cmd(["a"])]), redirects=[o.redir(1, ">>", str(target))])
+    assert target.read_text() == "old\nnew\n"
+
+
+def test_subshell_reads_its_stdin_from_a_file_or_a_here_string(tmp_path: Path) -> None:
+    _, session = make()
+    o = session.ops
+    source = tmp_path / "in"
+    source.write_text("from a file\n")
+    assert o.subshell(
+        lambda: os.read(0, 100), redirects=[o.redir(0, "<", str(source))]
+    ) == (b"from a file\n")
+    value = o.subshell(lambda: os.read(0, 100), redirects=[o.redir(0, "<<<", "here")])
+    assert value == b"here\n"
+
+
+def test_subshell_redirections_apply_in_the_written_order(tmp_path: Path) -> None:
+    """`2>&1 > f`: the dup takes stdout as it is when the dup is applied."""
+    _, session = make()
+    o = session.ops
+    target = tmp_path / "out"
+
+    def write_to_both() -> None:
+        os.write(1, b"o")
+        os.write(2, b"e")
+
+    with_dup_last = [o.redir(1, ">", str(target)), o.redir(2, "dup", 1)]
+    o.subshell(write_to_both, redirects=with_dup_last)
+    assert sorted(target.read_text()) == ["e", "o"]
+
+
+def test_nothing_is_left_behind_by_a_subshell_that_fails() -> None:
+    _, session = make()
+    o = session.ops
+
+    def boom() -> None:
+        raise RuntimeError("boom")
+
+    with pytest.raises(RuntimeError):
+        o.subshell(boom, redirects=[o.redir(0, "<<<", "x")])
+    assert list(session.temp._path.iterdir()) == []  # type: ignore[union-attr]
+
+
+def test_a_redirection_that_cannot_be_opened_is_a_redirect_error(
+    tmp_path: Path,
+) -> None:
+    _, session = make()
+    o = session.ops
+    with pytest.raises(RedirectError, match="missing"):
+        o.subshell(
+            lambda: pytest.fail("the body must not run"),
+            redirects=[o.redir(1, ">", str(tmp_path / "missing" / "x"))],
+        )
+
+
 # --- words, expanded against the session -------------------------------------------
 
 
