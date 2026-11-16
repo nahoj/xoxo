@@ -1,0 +1,125 @@
+"""Import rules of ARCHITECTURE.md section 5.2, checked on all of src/xoxo."""
+
+import ast
+import sys
+from pathlib import Path
+
+import pytest
+
+SRC = Path(__file__).parent.parent / "src"
+
+# Internal packages a module may import, by the package (or module) it lives in.
+# The first matching entry wins, so specific modules come before their package.
+INTERNAL: dict[str, tuple[str, ...]] = {
+    "xoxo.runtime.xonsh_backend": ("xoxo.runtime.backend", "xoxo.runtime.types"),
+    "xoxo.completion.ptk": ("xoxo.completion", "xoxo.syntax", "xoxo.runtime.types"),
+    "xoxo.syntax": ("xoxo.syntax",),
+    "xoxo.compiler": ("xoxo.compiler", "xoxo.syntax"),
+    "xoxo.runtime": ("xoxo.runtime",),
+    "xoxo.completion": ("xoxo.completion", "xoxo.syntax", "xoxo.runtime.types"),
+    "xoxo.shell": (
+        "xoxo.shell",
+        "xoxo.syntax",
+        "xoxo.compiler",
+        "xoxo.runtime",
+        "xoxo.completion",
+        "xoxo.config",
+    ),
+    "xoxo.cli": ("xoxo.shell", "xoxo.compiler", "xoxo.syntax"),
+    "xoxo.config": (),
+}
+
+# Third-party packages and the modules allowed to import them.
+THIRD_PARTY: dict[str, tuple[str, ...]] = {
+    "xonsh": ("xoxo.runtime.xonsh_backend",),
+    "prompt_toolkit": ("xoxo.shell", "xoxo.completion.ptk"),
+}
+
+# Modules that only one other module may import.
+RESTRICTED: dict[str, str] = {"xoxo.runtime.xonsh_backend": "xoxo.shell.startup"}
+
+
+def _within(name: str, prefix: str) -> bool:
+    return name == prefix or name.startswith(prefix + ".")
+
+
+def _imported_modules(module: str, tree: ast.AST, *, is_package: bool) -> list[str]:
+    """Absolute names of everything ``tree`` imports (relative imports resolved)."""
+    package = module if is_package else module.rpartition(".")[0]
+    names: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.extend(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            if node.level:
+                parts = package.split(".")[: len(package.split(".")) - (node.level - 1)]
+                base = ".".join([*parts, base] if base else parts)
+            names.append(base)
+    return names
+
+
+def violations(module: str, source: str, *, is_package: bool = False) -> list[str]:
+    """Rule violations of one module, as readable messages."""
+    allowed = next(
+        (v for k, v in INTERNAL.items() if _within(module, k)),
+        None,
+    )
+    if allowed is None:
+        return [f"{module}: not covered by any layer rule"]
+    found: list[str] = []
+    for name in _imported_modules(module, ast.parse(source), is_package=is_package):
+        top = name.partition(".")[0]
+        if top == "xoxo":
+            if name != "xoxo" and not any(_within(name, a) for a in allowed):
+                found.append(f"{module} imports {name}")
+            owner = RESTRICTED.get(name)
+            if owner and module != owner:
+                found.append(f"{module} imports {name}, reserved to {owner}")
+        elif top in THIRD_PARTY:
+            if not any(_within(module, m) for m in THIRD_PARTY[top]):
+                found.append(f"{module} imports {name}")
+        elif top not in sys.stdlib_module_names:
+            found.append(f"{module} imports unknown third-party {name}")
+    return found
+
+
+def _modules() -> list[tuple[str, Path]]:
+    paths = sorted((SRC / "xoxo").rglob("*.py"))
+    return [(".".join(p.relative_to(SRC).with_suffix("").parts), p) for p in paths]
+
+
+@pytest.mark.parametrize(("module", "path"), _modules())
+def test_module_respects_layers(module: str, path: Path) -> None:
+    is_package = module.endswith(".__init__")
+    name = module.removesuffix(".__init__")
+    if name in ("xoxo", "xoxo.__main__"):
+        return  # root files: version and entry point
+    assert violations(name, path.read_text(), is_package=is_package) == []
+
+
+BAD_MODULES = [
+    # (module, source, text expected in the single violation; "" = no violation)
+    ("xoxo.syntax.bad", "import xonsh", "imports xonsh"),
+    ("xoxo.syntax.bad", "from xoxo.runtime import x", "imports xoxo.runtime"),
+    ("xoxo.syntax.bad", "from ..compiler import y", "imports xoxo.compiler"),
+    ("xoxo.syntax.bad", "from . import x", ""),
+    ("xoxo.runtime.ops", "import prompt_toolkit", "imports prompt_toolkit"),
+    ("xoxo.runtime.ops", "import numpy", "unknown third-party numpy"),
+    ("xoxo.runtime.ops", "from xoxo.compiler import x", "imports xoxo.compiler"),
+    ("xoxo.completion.engine", "import prompt_toolkit", "imports prompt_toolkit"),
+    ("xoxo.shell.repl", "import xonsh", "imports xonsh"),
+    ("xoxo.shell.repl", "import xoxo.runtime.xonsh_backend", "reserved to"),
+    ("xoxo.runtime.xonsh_backend", "from xoxo.runtime.ops import O", "imports xoxo"),
+    ("xoxo.runtime.xonsh_backend", "import xonsh", ""),
+    ("xoxo.completion.ptk", "import prompt_toolkit", ""),
+    ("xoxo.shell.startup", "import xoxo.runtime.xonsh_backend", ""),
+    ("xoxo.compiler.lower", "import ast\nfrom xoxo import __version__", ""),
+]
+
+
+@pytest.mark.parametrize(("module", "source", "fragment"), BAD_MODULES)
+def test_fake_bad_modules_are_detected(module: str, source: str, fragment: str) -> None:
+    found = violations(module, source)
+    assert len(found) == (1 if fragment else 0)
+    assert all(fragment in message for message in found)

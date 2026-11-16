@@ -1,0 +1,51 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "xoxo"
+dynamic = ["version"]
+description = "A shell language mixing Unix shell syntax and Python, built on the xonsh runtime."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "xonsh==0.25.*",
+    "prompt_toolkit>=3.0.50",
+]
+
+[project.scripts]
+xoxo = "xoxo.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "hypothesis>=6",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "pre-commit>=4",
+]
+
+[tool.hatch.version]
+path = "src/xoxo/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/xoxo"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not perf'"
+
+[tool.ruff]
+extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "B", "I", "UP", "SIM", "TCH", "RUF"]
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = "xonsh.*"
+ignore_missing_imports = true
+follow_imports = "skip"

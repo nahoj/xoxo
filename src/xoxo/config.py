@@ -1,0 +1,24 @@
+"""User settings, read by the shell and completion."""
+
+import os
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+def _default_history_path() -> Path:
+    state = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
+    return Path(state) / "xoxo" / "history"
+
+
+@dataclass
+class Config:
+    """Settings that users may change from ``rc.xo``."""
+
+    prompt: str | Callable[[], str] = "$ "
+    history_path: Path = field(default_factory=_default_history_path)
+    completion_timeout: float = 2.0
+    carapace: bool = True
+
+
+config = Config()
