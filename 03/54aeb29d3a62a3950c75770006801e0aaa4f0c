@@ -1,0 +1,27 @@
+src/xoxo/completion/providers/commands.py
+  s_3917767d12b561::t_027539c680da5d 1-24
+tests/completion/test_providers.py
+  s_3917767d12b561::t_027539c680da5d 1-104
+src/xoxo/completion/providers/users.py
+  s_3917767d12b561::t_027539c680da5d 1-25
+src/xoxo/completion/providers/env.py
+  s_3917767d12b561::t_027539c680da5d 1-28
+TASKS.md
+  s_3917767d12b561::t_134063133302f5 779
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0354aeb29d3a62a3950c75770006801e0aaa4f0c",
+  "prompts": {},
+  "sessions": {
+    "s_3917767d12b561": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84ae6f18-7f6e-461c-aee6-0fa50558db8c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
