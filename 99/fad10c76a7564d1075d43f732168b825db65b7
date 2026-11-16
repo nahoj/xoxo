@@ -1,0 +1,59 @@
+.python-version
+  s_3917767d12b561::t_17e165492055eb 1
+src/xoxo/compiler/__init__.py
+  s_3917767d12b561::t_17e165492055eb 1
+.gitignore
+  s_3917767d12b561::t_17e165492055eb 3-7
+tests/conftest.py
+  s_3917767d12b561::t_ddaec40fb3148e 1-9
+tests/test_layers.py
+  s_3917767d12b561::t_aeca4c6c8dd69c 1,101-125
+  s_3917767d12b561::t_ddaec40fb3148e 2-100
+src/xoxo/runtime/__init__.py
+  s_3917767d12b561::t_17e165492055eb 1
+src/xoxo/completion/providers/__init__.py
+  s_3917767d12b561::t_17e165492055eb 1
+src/xoxo/syntax/__init__.py
+  s_3917767d12b561::t_17e165492055eb 1
+.pre-commit-config.yaml
+  s_3917767d12b561::t_17e165492055eb 1-24
+src/xoxo/__init__.py
+  s_3917767d12b561::t_17e165492055eb 1-3
+src/xoxo/shell/__init__.py
+  s_3917767d12b561::t_17e165492055eb 1
+TASKS.md
+  s_3917767d12b561::t_ba4eff1593c992 46
+README.md
+  s_3917767d12b561::t_17e165492055eb 1-9
+src/xoxo/cli.py
+  s_3917767d12b561::t_17e165492055eb 1-15
+src/xoxo/config.py
+  s_3917767d12b561::t_17e165492055eb 1-24
+src/xoxo/__main__.py
+  s_3917767d12b561::t_17e165492055eb 1-7
+src/xoxo/completion/__init__.py
+  s_3917767d12b561::t_17e165492055eb 1
+pyproject.toml
+  s_3917767d12b561::t_17e165492055eb 1-37,41-51
+  s_3917767d12b561::t_ba4eff1593c992 38-40
+.github/workflows/test.yml
+  s_3917767d12b561::t_17e165492055eb 1-27
+uv.lock
+  s_3917767d12b561::t_f155df61e9108f 1-669
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "99fad10c76a7564d1075d43f732168b825db65b7",
+  "prompts": {},
+  "sessions": {
+    "s_3917767d12b561": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84ae6f18-7f6e-461c-aee6-0fa50558db8c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
