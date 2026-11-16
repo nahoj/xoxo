@@ -1,0 +1,25 @@
+src/xoxo/runtime/xonsh_backend.py
+  s_3917767d12b561::t_b908391a015514 112-113
+tests/backend/test_xonsh_backend.py
+  s_3917767d12b561::t_b908391a015514 98-99,133-208,210
+tests/backend/test_xonsh_compat.py
+  s_3917767d12b561::t_acf3eae34286ae 6,84-149
+TASKS.md
+  s_3917767d12b561::t_b9d9426ecb23b3 458
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "afe2073355c0ff87b88cd45b40355997a871a5ff",
+  "prompts": {},
+  "sessions": {
+    "s_3917767d12b561": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84ae6f18-7f6e-461c-aee6-0fa50558db8c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
