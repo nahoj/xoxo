@@ -21,12 +21,29 @@ Updated 2026-11-16 night (M5 review). Short orientation for the author; details 
 | M3 Unix words, redirections, stdin values | done, reviewed |
 | M4 Completion engine | done, reviewed (fixes in T5.0) |
 | M5 Python side | done, reviewed (fixes in T6.0); 3.12 and 3.13 checked |
-| M6 Chains and semantics | detailed (T6.0–T6.10); next |
+| M6 Chains and semantics | **paused by the author after T6.3** (T6.0–T6.3 done, not yet reviewed; T6.4–T6.10 not started) |
 | M7 Shell complete | outline (history and Tab decisions recorded) |
 
 Process: one Sonnet session per milestone (one commit per task), then one Opus review
 that updates ARCHITECTURE.md/TASKS.md, writes the fixes as the next milestone's first
 task, and details the next milestone.
+
+## Resuming M6
+
+- The M6 review covers T6.0–T6.3 together with the rest of M6.
+- Ready for T6.4 (groups): `ULowering.ulist(node, *, checked)`, `abi.SUBSHELL`, `Ops.subshell`.
+- Operand `PRegion`s are single-hole pipelines; T6.5 extends them for value pipes.
+- Each remaining task removes only its own row of the parser's `_NOT_IMPLEMENTED`
+  table (GROUP_OPEN, CAPTURE, VPIPE, LPIPE, UPIPE, AMP), and adds its SPEC §14 lines to
+  `LOWERED_IN_M6`.
+- Open from T6.0–T6.3, for the reviewer:
+  - subshell env snapshot still ≈7 ms per `$(…)`, because xonsh's `EnvPath.__eq__`
+    expands every path when the env is compared at restore;
+  - a last operand `! p` is never checked, like bash `set -e`;
+  - `&& a` at statement start reports "`&`: not implemented yet" instead of
+    "missing command" (revisit in T6.9);
+  - one flaky `-m perf` run during T6.2, which passed on a re-run.
+- Run the 3.12 suite at the end of each task.
 
 ## Decisions waiting for the author
 
