@@ -778,7 +778,7 @@ real process, several statements per run.
 - [x] T4.5 Insertion and quoting
 - [x] T4.6 Providers: commands, env, users
 - [x] T4.7 Provider: paths
-- [ ] T4.8 Provider: Python static
+- [x] T4.8 Provider: Python static
 - [ ] T4.9 Provider: carapace
 - [ ] T4.10 Routes
 - [ ] T4.11 Engine
