@@ -8,7 +8,14 @@ import re
 
 from xoxo.syntax.keywords import OPEN_FORM_AFTER
 from xoxo.syntax.scan_state import BLANKS, ScanState
-from xoxo.syntax.tokens import Frame, FrameKind, Mode, Tok
+from xoxo.syntax.tokens import (
+    Mode,
+    PFieldFrame,
+    PFrame,
+    PRegionFrame,
+    Tok,
+    UListFrame,
+)
 
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _VALUE_PIPES = {"|>": Tok.VPIPE, "<|": Tok.LPIPE, "?>": Tok.RPIPE}
@@ -23,11 +30,11 @@ class PFormScanner(ScanState):
 
     # --- `$` and `?` ---------------------------------------------------------------
 
-    def _pf_dollar(self, frame: Frame, pos: int) -> None:
+    def _pf_dollar(self, frame: PFrame, pos: int) -> None:
         """`$NAME`, `$?`, `$(` and the open form `$ L`."""
         text = self.text
         after = text[pos + 1 : pos + 2]
-        in_field = frame.kind is FrameKind.P_FFIELD
+        in_field = isinstance(frame, PFieldFrame)
         if name := _NAME.match(text, pos + 1):
             self.emit(Tok.VAR, pos, name.end(), Mode.P, name.group())
             self.touch(frame, Tok.VAR)
@@ -49,11 +56,11 @@ class PFormScanner(ScanState):
                 "write `$NAME`, `$(…)`, `$?` or `$ command`",
             )
 
-    def _pf_question(self, frame: Frame, pos: int) -> bool:
+    def _pf_question(self, frame: PFrame, pos: int) -> bool:
         """`?(` opens a Result form and `?>` is a value pipe; else a plain `?`."""
         if self.text.startswith("?(", pos):
             self._pf_open_list(
-                frame, pos, Tok.RESULT_OPEN, frame.kind is FrameKind.P_FFIELD
+                frame, pos, Tok.RESULT_OPEN, isinstance(frame, PFieldFrame)
             )
             return True
         if self.text.startswith("?>", pos):
@@ -61,7 +68,7 @@ class PFormScanner(ScanState):
             return True
         return False
 
-    def _pf_open_list(self, frame: Frame, pos: int, kind: Tok, in_field: bool) -> None:
+    def _pf_open_list(self, frame: PFrame, pos: int, kind: Tok, in_field: bool) -> None:
         """`$(` or `?(`: a U list closed by `)`. Not yet allowed in f-string fields,
         but scanned all the same, so that completion still sees where it is."""
         if in_field:
@@ -71,9 +78,9 @@ class PFormScanner(ScanState):
         else:
             self.emit(kind, pos, pos + 2, Mode.P)
         self.touch(frame, kind)
-        self.push(Frame(FrameKind.U_LIST, pos, kind, Mode.U, list_ctx=True))
+        self.push(UListFrame(pos, kind))
 
-    def _pf_open_form(self, frame: Frame, pos: int) -> None:
+    def _pf_open_form(self, frame: PFrame, pos: int) -> None:
         """`$ L` in Python text: legal only where an expression starts (§7)."""
         if not self._pf_open_form_legal(frame):
             self.error(
@@ -85,16 +92,18 @@ class PFormScanner(ScanState):
             return
         self.emit(Tok.OPEN_U, pos, pos + 1, Mode.U)
         frame.after = Tok.OPEN_U
-        form = Frame(FrameKind.U_LIST, pos, Tok.OPEN_U, Mode.U, list_ctx=True)
-        form.in_header = frame.in_header
-        form.after = Tok.OPEN_U
-        self.push(form)
+        header = isinstance(frame, PRegionFrame) and frame.in_header
+        self.push(UListFrame(pos, Tok.OPEN_U, after=Tok.OPEN_U, in_header=header))
 
     @staticmethod
-    def _pf_open_form_legal(frame: Frame) -> bool:
+    def _pf_open_form_legal(frame: PFrame) -> bool:
         """Not in brackets or an assignment value; at a statement start or after one
         of the words of ``OPEN_FORM_AFTER``."""
-        if frame.opener is not Tok.STMT_P or frame.assign_seen:
+        if (
+            not isinstance(frame, PRegionFrame)
+            or frame.opener is not Tok.STMT_P
+            or frame.assign_seen
+        ):
             return False
         if frame.after is None:
             return True
@@ -105,11 +114,11 @@ class PFormScanner(ScanState):
 
     # --- value pipes ---------------------------------------------------------------
 
-    def _pf_value_pipe(self, frame: Frame, pos: int, kind: Tok) -> None:
+    def _pf_value_pipe(self, frame: PFrame, pos: int, kind: Tok) -> None:
         self.emit(kind, pos, pos + 2, Mode.P)
         self.touch(frame, kind)
 
-    def _pf_bar(self, frame: Frame, pos: int) -> bool:
+    def _pf_bar(self, frame: PFrame, pos: int) -> bool:
         """`|>`, `|$ ` and `||`; False for a plain `|`."""
         two = self.text[pos : pos + 2]
         if two == "|>":
@@ -117,17 +126,15 @@ class PFormScanner(ScanState):
         elif two == "|$" and self._pf_space_after(pos + 2):
             self.emit(Tok.UPIPE, pos, pos + 2, Mode.P)
             self.touch(frame, Tok.UPIPE)
-            right = Frame(FrameKind.U_LIST, pos, Tok.UPIPE, Mode.U, pipeline_only=True)
-            right.after = Tok.UPIPE
-            right.in_header = frame.in_header
-            self.push(right)
+            header = isinstance(frame, PRegionFrame) and frame.in_header
+            self.push(UListFrame(pos, Tok.UPIPE, after=Tok.UPIPE, in_header=header))
         elif two == "||":
             self._pf_list_operator(frame, pos, two)
         else:
             return False
         return True
 
-    def _pf_angle(self, frame: Frame, pos: int) -> bool:
+    def _pf_angle(self, frame: PFrame, pos: int) -> bool:
         """`<|` is a value pipe; False for Python's `<`."""
         if self.text.startswith("<|", pos):
             self._pf_value_pipe(frame, pos, Tok.LPIPE)
@@ -139,7 +146,7 @@ class PFormScanner(ScanState):
 
     # --- `&&`, `||` and `&` --------------------------------------------------------
 
-    def _pf_ampersand(self, frame: Frame, pos: int) -> bool:
+    def _pf_ampersand(self, frame: PFrame, pos: int) -> bool:
         """`&&`, and a `&` that ends the statement; False for a bitwise and."""
         if self.text.startswith("&&", pos):
             self._pf_list_operator(frame, pos, "&&")
@@ -153,7 +160,7 @@ class PFormScanner(ScanState):
             return True
         return False
 
-    def _pf_list_operator(self, frame: Frame, pos: int, operator: str) -> None:
+    def _pf_list_operator(self, frame: PFrame, pos: int, operator: str) -> None:
         """`&&`/`||` end a Python stage of a list; anywhere else they are errors."""
         if not self.bracketed(frame) and self._pf_in_list(frame):
             self.pop()
@@ -165,10 +172,12 @@ class PFormScanner(ScanState):
             f"in Python text, use `{_LIST_OPERATORS[operator]}`",
         )
 
-    def _pf_in_list(self, frame: Frame) -> bool:
+    def _pf_in_list(self, frame: PFrame) -> bool:
         parent = self.stack[-2]
-        return frame.kind is FrameKind.P_REGION and (
-            parent.kind is FrameKind.U_LIST and parent.list_ctx
+        return (
+            isinstance(frame, PRegionFrame)
+            and isinstance(parent, UListFrame)
+            and parent.list_ctx
         )
 
     # --- arrows --------------------------------------------------------------------

@@ -108,34 +108,110 @@ class FrameKind(_Enum):
     P_FFIELD = auto()  # `{…}` field of an f-string
 
 
+# Openers of the U lists that a `)` closes, and of every form that a `)` closes.
+DELIMITED_OPENERS = frozenset({Tok.SUBST_OPEN, Tok.RESULT_OPEN, Tok.GROUP_OPEN})
+PAREN_OPENERS = DELIMITED_OPENERS | {Tok.PSUBST_OPEN}
+
+
 @dataclass(slots=True)
 class Frame:
     """An open construct. Mutable: the scanner updates it while scanning.
 
-    ``kind`` and ``opener`` say what it is; the other fields are the state of the
-    kind that uses them (each says which).
+    One subclass per shape of state; ``kind`` says which (``QuoteFrame`` serves two).
+    The subclasses' own fields are keyword-only: only ``start`` and ``opener`` are
+    positional.
     """
 
     kind: FrameKind
     start: int  # offset of the opener
     opener: Tok | None = None  # the token that pushed it (STMT_U, SUBST_OPEN, …)
-    stmt_default: Mode = Mode.P  # default mode for statements that start inside
-    list_ctx: bool = False  # U_LIST: `&&`/`||` legal here
-    pipeline_only: bool = False  # U_LIST after `|$ `: a pipeline, not a list
-    in_header: bool = False  # P_REGION: a compound header; U_LIST: inside one
-    cmd_pos: bool = True  # U_LIST: the next word is a command name
-    redir_pending: bool = False  # U_LIST: the next word is a redirect target
-    assigns: bool = False  # U_LIST: `NAME=v` seen, no command word yet
-    assign_start: int = 0  # U_LIST: offset of the first of them
-    after: Tok | None = None  # U_LIST, P_REGION: previous significant token
-    after_text: str = ""  # P_REGION: its text, when it is a keyword or operator
-    header: str = ""  # P_REGION: the compound keyword that starts the statement
-    assign_seen: bool = False  # P_REGION: an assignment operator at depth 0
-    lambdas: int = 0  # P_REGION: `lambda`s waiting for their colon
-    closer: str = ""  # U_DQ, U_SQ: the quote that closes it; P_BRACKET: its bracket
-    string: StringScan | None = None  # P_STR: the literal being scanned
-    replacement: Field | None = None  # P_FFIELD: the replacement field being scanned
-    next_field: int = 0  # P_STR: index in ``string.fields`` of the next field
+
+
+@dataclass(slots=True, kw_only=True)
+class ModuleFrame(Frame):
+    """The root of the stack."""
+
+    kind: FrameKind = field(default=FrameKind.MODULE, init=False)
+    stmt_default: Mode  # the mode of a statement outside indentation and headers
+
+
+@dataclass(slots=True, kw_only=True)
+class UListFrame(Frame):
+    """A U list: a statement, `$ `, `$(`, `?(`, a group, or a pipeline after `|$ `."""
+
+    kind: FrameKind = field(default=FrameKind.U_LIST, init=False)
+    in_header: bool = False  # inside a compound-statement header
+    cmd_pos: bool = True  # the next word is a command name
+    redir_pending: bool = False  # the next word is a redirect target
+    assigns: bool = False  # `NAME=v` seen, no command word yet
+    assign_start: int = 0  # offset of the first of them
+    after: Tok | None = None  # previous significant token
+
+    @property
+    def list_ctx(self) -> bool:
+        """`&&` and `||` are legal here: every list but the pipeline after `|$ `."""
+        return self.opener is not Tok.UPIPE
+
+    @property
+    def pipeline_only(self) -> bool:
+        """The frame holds a pipeline (after `|$ `), not a list."""
+        return self.opener is Tok.UPIPE
+
+    @property
+    def delimited(self) -> bool:
+        """A `)` closes it: `$(`, `?(` or a group."""
+        return self.opener in DELIMITED_OPENERS
+
+
+@dataclass(slots=True, kw_only=True)
+class QuoteFrame(Frame):
+    """Inside `"…"`, `\"\"\"…\"\"\"` (U_DQ) or an unclosed `'…'` (U_SQ)."""
+
+    closer: str  # the quote that closes it
+
+
+@dataclass(slots=True, kw_only=True)
+class PFrame(Frame):
+    """A frame that holds P text."""
+
+    after: Tok | None = None  # previous significant token, and its text when it is
+    after_text: str = ""  # a keyword or operator (for the legality of `$ `)
+
+
+@dataclass(slots=True, kw_only=True)
+class PRegionFrame(PFrame):
+    """P text: a statement, `@ ` rest, `@(`, or the stage after a value pipe."""
+
+    kind: FrameKind = field(default=FrameKind.P_REGION, init=False)
+    in_header: bool = False  # a compound header
+    header: str = ""  # the compound keyword that starts the statement
+    assign_seen: bool = False  # an assignment operator at depth 0
+    lambdas: int = 0  # `lambda`s waiting for their colon
+
+
+@dataclass(slots=True, kw_only=True)
+class PBracketFrame(PFrame):
+    """`(`, `[` or `{` opened in P text."""
+
+    kind: FrameKind = field(default=FrameKind.P_BRACKET, init=False)
+    closer: str  # the bracket that closes it
+
+
+@dataclass(slots=True, kw_only=True)
+class PFieldFrame(PFrame):
+    """The `{…}` field of an f-string."""
+
+    kind: FrameKind = field(default=FrameKind.P_FFIELD, init=False)
+    replacement: Field  # the replacement field being scanned
+
+
+@dataclass(slots=True, kw_only=True)
+class PStringFrame(Frame):
+    """An unclosed Python string, or an f-string that holds xoxo forms."""
+
+    kind: FrameKind = field(default=FrameKind.P_STR, init=False)
+    string: StringScan  # the literal being scanned
+    next_field: int = 0  # index in ``string.fields`` of the next field
 
 
 @dataclass(slots=True)

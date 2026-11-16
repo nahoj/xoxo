@@ -8,7 +8,14 @@ from enum import Enum, auto
 
 from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile
-from xoxo.syntax.tokens import Frame, FrameKind, ScanResult, Tok
+from xoxo.syntax.tokens import (
+    PAREN_OPENERS,
+    Frame,
+    FrameKind,
+    PStringFrame,
+    ScanResult,
+    Tok,
+)
 
 # Tokens after which the line goes on: an operator that needs a right-hand side, or a
 # continuation (a backslash, or a newline after such an operator).
@@ -22,9 +29,6 @@ _INSIGNIFICANT = frozenset({Tok.COMMENT, Tok.NEWLINE, Tok.INDENT})
 # Frames that end only at their closer: the input goes on while one is open.
 _OPEN_UNTIL_CLOSED = frozenset(
     {FrameKind.U_DQ, FrameKind.U_SQ, FrameKind.P_BRACKET, FrameKind.P_FFIELD}
-)
-_DELIMITERS = frozenset(
-    {Tok.SUBST_OPEN, Tok.RESULT_OPEN, Tok.GROUP_OPEN, Tok.PSUBST_OPEN}
 )
 
 
@@ -75,15 +79,12 @@ def continuation_indent(text: str) -> str:
 def _open_frames(frames: list[Frame]) -> InputStatus | None:
     """The verdict of the frames still open at the end, if they decide it."""
     for frame in frames:
-        if frame.kind in _OPEN_UNTIL_CLOSED or frame.opener in _DELIMITERS:
+        if frame.kind in _OPEN_UNTIL_CLOSED or frame.opener in PAREN_OPENERS:
             return InputStatus.INCOMPLETE
-    if frames and frames[-1].kind is FrameKind.P_STR:
-        literal = frames[-1].string
-        assert literal is not None
+    if frames and isinstance(frames[-1], PStringFrame):
         # A one-line Python string cannot go on over a newline.
-        return (
-            InputStatus.INCOMPLETE if len(literal.quote) == 3 else InputStatus.INVALID
-        )
+        triple = len(frames[-1].string.quote) == 3
+        return InputStatus.INCOMPLETE if triple else InputStatus.INVALID
     return None
 
 

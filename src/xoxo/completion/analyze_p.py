@@ -21,11 +21,17 @@ from xoxo.completion.contexts import (
 )
 from xoxo.runtime.types import Result
 from xoxo.syntax.source import Span
-from xoxo.syntax.tokens import Frame, FrameKind, ScanResult, Tok, Token
+from xoxo.syntax.tokens import (
+    PAREN_OPENERS,
+    FrameKind,
+    PStringFrame,
+    ScanResult,
+    Tok,
+    Token,
+)
 
 _INFERENCE = Nothing("needs inference")
 _PIPES = frozenset({Tok.VPIPE, Tok.RPIPE, Tok.LPIPE, Tok.UPIPE})
-_OPENERS = frozenset({Tok.SUBST_OPEN, Tok.PSUBST_OPEN, Tok.RESULT_OPEN, Tok.GROUP_OPEN})
 # Tokens that, just before the cursor, leave no name to complete.
 _FINISHED = frozenset({Tok.PY_CLOSE, Tok.PY_STR, Tok.CLOSE, Tok.VAR, Tok.STATUS})
 
@@ -33,16 +39,15 @@ _FINISHED = frozenset({Tok.PY_CLOSE, Tok.PY_STR, Tok.CLOSE, Tok.VAR, Tok.STATUS}
 def python_context(text: str, cursor: int, result: ScanResult) -> Context:
     """The context at a cursor in Python text."""
     top = result.stack[-1]
-    if top.kind is FrameKind.P_STR:
+    if isinstance(top, PStringFrame):
         return _string(text, cursor, top)
     reader = _Reader(text, cursor, result)
     return reader.context()
 
 
-def _string(text: str, cursor: int, frame: Frame) -> Context:
+def _string(text: str, cursor: int, frame: PStringFrame) -> Context:
     """Inside a string literal: a path (`open("/us|`)."""
     literal = frame.string
-    assert literal is not None
     quote = cast("Literal['\\'', '\"']", literal.quote[0])
     start = literal.body_start
     return PyStrPath(text[start:cursor], quote, Span(start, cursor))
@@ -137,7 +142,7 @@ class _Reader:
             kind = self.real[j].kind
             if kind is Tok.CLOSE:
                 depth += 1
-            elif kind in _OPENERS:
+            elif kind in PAREN_OPENERS:
                 depth -= 1
                 if depth == 0:
                     if kind is Tok.SUBST_OPEN:

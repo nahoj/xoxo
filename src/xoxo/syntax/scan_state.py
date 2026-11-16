@@ -2,11 +2,21 @@
 
 from xoxo.syntax.diagnostics import Diagnostic
 from xoxo.syntax.source import Span
-from xoxo.syntax.tokens import Frame, FrameKind, Mode, ScanResult, Tok, Token
+from xoxo.syntax.tokens import (
+    Frame,
+    FrameKind,
+    Mode,
+    ModuleFrame,
+    PBracketFrame,
+    PFrame,
+    ScanResult,
+    Tok,
+    Token,
+    UListFrame,
+)
 
 BLANKS = " \t"
 
-_DELIMITERS = frozenset({Tok.SUBST_OPEN, Tok.RESULT_OPEN, Tok.GROUP_OPEN})
 _U_FRAMES = frozenset({FrameKind.U_LIST, FrameKind.U_DQ, FrameKind.U_SQ})
 _P_FRAMES = frozenset(
     {FrameKind.P_REGION, FrameKind.P_BRACKET, FrameKind.P_STR, FrameKind.P_FFIELD}
@@ -30,7 +40,7 @@ class ScanState:
         self.eof_is_eol = complete
         self.tokens: list[Token] = []
         self.diagnostics: list[Diagnostic] = []
-        self.stack: list[Frame] = [Frame(FrameKind.MODULE, 0, stmt_default=default)]
+        self.stack: list[Frame] = [ModuleFrame(0, stmt_default=default)]
         # The mode of a statement that starts on the current line (indentation rule).
         self.line_default = default
         self.first_statement = True  # no statement seen yet (for `@@`)
@@ -89,10 +99,10 @@ class ScanState:
     @staticmethod
     def closed_by_paren(frame: Frame) -> bool:
         """Whether a `)` ends ``frame``: `$(`, `?(`, a group, `@(`, a bracket."""
-        if frame.kind is FrameKind.U_LIST:
-            return frame.opener in _DELIMITERS
+        if isinstance(frame, UListFrame):
+            return frame.delimited
         return frame.opener is Tok.PSUBST_OPEN or (
-            frame.kind is FrameKind.P_BRACKET and frame.closer == ")"
+            isinstance(frame, PBracketFrame) and frame.closer == ")"
         )
 
     def paren_closes_below(self) -> bool:
@@ -156,8 +166,9 @@ class ScanState:
     @staticmethod
     def touch(frame: Frame, kind: Tok, text: str = "") -> None:
         """Remember the P token just read, for the rules that look at the one before."""
-        frame.after = kind
-        frame.after_text = text
+        if isinstance(frame, PFrame):
+            frame.after = kind
+            frame.after_text = text
 
     def push(self, frame: Frame) -> Frame:
         self.stack.append(frame)

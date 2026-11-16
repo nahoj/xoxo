@@ -10,11 +10,16 @@ statements), ``scan_ops`` and ``scan_u`` (Unix operators, Unix words), ``scan_p`
 (Python text), all on top of ``scan_state``.
 """
 
+from typing import TYPE_CHECKING, Any
+
 from xoxo.syntax.scan_module import ModuleScanner
 from xoxo.syntax.scan_ops import UOperatorScanner
 from xoxo.syntax.scan_p import PScanner
 from xoxo.syntax.source import SourceFile
 from xoxo.syntax.tokens import FrameKind, Mode, ScanResult
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 def scan(
@@ -33,7 +38,7 @@ def scan(
 
 class _Scanner(ModuleScanner, UOperatorScanner, PScanner):
     def run(self) -> ScanResult:
-        handlers = {
+        handlers: dict[FrameKind, Callable[[Any], None]] = {  # each takes its own frame
             FrameKind.MODULE: self.scan_module,
             FrameKind.U_LIST: self.scan_u_list,
             FrameKind.U_DQ: self.scan_u_dq,

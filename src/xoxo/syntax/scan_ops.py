@@ -7,7 +7,7 @@ to ``UWordScanner``.
 import re
 
 from xoxo.syntax.scan_u import UWordScanner
-from xoxo.syntax.tokens import Frame, FrameKind, Mode, Tok, Token
+from xoxo.syntax.tokens import Mode, PRegionFrame, Tok, Token, UListFrame
 
 # Redirections that start with a digit: only at the start of a word.
 _FD_REDIRECT = re.compile(r"2>&1|1>&2|2>>|2>")
@@ -25,12 +25,7 @@ _ENV_ONLY_HINT = "use `$NAME = …` to set an environment variable"
 class UOperatorScanner(UWordScanner):
     """The handler of ``U_LIST`` frames."""
 
-    @staticmethod
-    def delimited(frame: Frame) -> bool:
-        """Whether ``frame`` is a `$(`, `?(` or group list: a `)` closes it."""
-        return frame.opener in (Tok.SUBST_OPEN, Tok.RESULT_OPEN, Tok.GROUP_OPEN)
-
-    def scan_u_list(self, frame: Frame) -> None:
+    def scan_u_list(self, frame: UListFrame) -> None:
         """Read one token of Unix text: an operator or a part of a word."""
         self.skip_blanks()
         if self.pos >= self.n:
@@ -68,7 +63,7 @@ class UOperatorScanner(UWordScanner):
 
     # --- ends of commands and lists ------------------------------------------------
 
-    def _u_ends_command(self, frame: Frame) -> None:
+    def _u_ends_command(self, frame: UListFrame) -> None:
         """A command ends: a pending redirection is a capture; `NAME=v` alone is bad."""
         if frame.redir_pending:
             frame.redir_pending = False
@@ -106,13 +101,13 @@ class UOperatorScanner(UWordScanner):
     def finish_u(self) -> None:
         """At the end of a complete text, the open statements end."""
         for frame in reversed(self.stack):
-            if frame.kind is FrameKind.U_LIST and not self.delimited(frame):
+            if isinstance(frame, UListFrame) and not frame.delimited:
                 self._u_ends_command(frame)
 
-    def _u_newline(self, frame: Frame, pos: int) -> None:
+    def _u_newline(self, frame: UListFrame, pos: int) -> None:
         if frame.after in _CONTINUES_LINE:
             self.emit(Tok.CONT, pos, pos + 1, Mode.U)
-        elif not self.delimited(frame):
+        elif not frame.delimited:
             self._u_ends_command(frame)
             self.pop()  # ends the statement; the frame below consumes it
         elif frame.cmd_pos:
@@ -123,15 +118,15 @@ class UOperatorScanner(UWordScanner):
             frame.cmd_pos = True
             frame.after = Tok.SEMI
 
-    def _u_semicolon(self, frame: Frame, pos: int) -> None:
-        if self.delimited(frame):
+    def _u_semicolon(self, frame: UListFrame, pos: int) -> None:
+        if frame.delimited:
             self._u_emit(frame, Tok.SEMI, pos, pos + 1)
             frame.cmd_pos = True
         else:
             self.pop()
 
-    def _u_close(self, frame: Frame, pos: int) -> None:
-        if self.delimited(frame):
+    def _u_close(self, frame: UListFrame, pos: int) -> None:
+        if frame.delimited:
             self.pop()
             self.emit(Tok.CLOSE, pos, pos + 1, self.mode_of(self.top))
         elif self.paren_closes_below():
@@ -141,7 +136,7 @@ class UOperatorScanner(UWordScanner):
 
     # --- operators -----------------------------------------------------------------
 
-    def _u_bar(self, frame: Frame, pos: int) -> None:
+    def _u_bar(self, frame: UListFrame, pos: int) -> None:
         """`|`, `|&`, `||`, `|>` and `|$ ` (the last only before whitespace)."""
         two = self.text[pos : pos + 2]
         if two == "||":
@@ -155,12 +150,14 @@ class UOperatorScanner(UWordScanner):
         else:
             self._u_pipe(frame, pos, Tok.PIPE, 1)
 
-    def _u_pipe(self, frame: Frame, pos: int, kind: Tok, width: int) -> None:
+    def _u_pipe(self, frame: UListFrame, pos: int, kind: Tok, width: int) -> None:
         self._u_ends_command(frame)
         self._u_emit(frame, kind, pos, pos + width)
         frame.cmd_pos = True
 
-    def _u_list_operator(self, frame: Frame, pos: int, kind: Tok, width: int) -> None:
+    def _u_list_operator(
+        self, frame: UListFrame, pos: int, kind: Tok, width: int
+    ) -> None:
         """`&&` and `||`: they end a pipeline that was only a right-hand side."""
         self._u_ends_command(frame)
         if frame.pipeline_only:
@@ -169,7 +166,7 @@ class UOperatorScanner(UWordScanner):
         self._u_emit(frame, kind, pos, pos + width)
         frame.cmd_pos = True
 
-    def _u_value_pipe(self, frame: Frame, pos: int, operator: str) -> None:
+    def _u_value_pipe(self, frame: UListFrame, pos: int, operator: str) -> None:
         """`|>`, `?>`, `<|` (a Python stage follows) and `|$ ` (a pipeline follows)."""
         self._u_ends_command(frame)
         if frame.pipeline_only:
@@ -177,19 +174,15 @@ class UOperatorScanner(UWordScanner):
             return
         if operator == "|$ ":
             self._u_emit(frame, Tok.UPIPE, pos, pos + 2)
-            right = Frame(FrameKind.U_LIST, pos, Tok.UPIPE, Mode.U, pipeline_only=True)
-            right.after = Tok.UPIPE
-            right.in_header = frame.in_header
-            self.push(right)
+            self.push(
+                UListFrame(pos, Tok.UPIPE, after=Tok.UPIPE, in_header=frame.in_header)
+            )
         else:
             kind = _VALUE_PIPES[operator]
             self._u_emit(frame, kind, pos, pos + 2)
-            stage = Frame(FrameKind.P_REGION, pos, kind)
-            stage.after = kind
-            stage.in_header = frame.in_header
-            self.push(stage)
+            self.push(PRegionFrame(pos, kind, after=kind, in_header=frame.in_header))
 
-    def _u_ampersand(self, frame: Frame, pos: int) -> None:
+    def _u_ampersand(self, frame: UListFrame, pos: int) -> None:
         text = self.text
         if text.startswith("&&", pos):
             self._u_list_operator(frame, pos, Tok.AND_AND, 2)
@@ -205,14 +198,14 @@ class UOperatorScanner(UWordScanner):
                     "`&` must end the command",
                     "`2>&1` is written without spaces; `&&` joins commands",
                 )
-            elif self.delimited(frame):
+            elif frame.delimited:
                 self._u_emit(frame, Tok.AMP, pos, pos + 1)
             else:
                 self.pop()  # ends the statement; the frame below reads the `&`
 
     # --- redirections --------------------------------------------------------------
 
-    def _u_angle(self, frame: Frame, pos: int) -> None:
+    def _u_angle(self, frame: UListFrame, pos: int) -> None:
         text = self.text
         if text.startswith("<|", pos):
             self._u_value_pipe(frame, pos, "<|")
@@ -224,11 +217,13 @@ class UOperatorScanner(UWordScanner):
                     self._u_redirect_op(frame, pos, op)
                     return
 
-    def _u_redirect(self, frame: Frame, pos: int, match: re.Match[str] | None) -> None:
+    def _u_redirect(
+        self, frame: UListFrame, pos: int, match: re.Match[str] | None
+    ) -> None:
         assert match is not None
         self._u_redirect_op(frame, pos, match.group())
 
-    def _u_redirect_op(self, frame: Frame, pos: int, op: str) -> None:
+    def _u_redirect_op(self, frame: UListFrame, pos: int, op: str) -> None:
         if frame.redir_pending:  # a redirection right after one that has no target
             self._u_untargeted_redirect(command_ends=False)
             frame.redir_pending = False
@@ -236,16 +231,17 @@ class UOperatorScanner(UWordScanner):
         if not op.endswith(("&1", "&2")):  # `2>&1`, `1>&2`, `>&2` have no target
             frame.redir_pending = True
 
-    def _u_open_p(self, frame: Frame, pos: int) -> bool:
+    def _u_open_p(self, frame: UListFrame, pos: int) -> bool:
         """`@ ` after `&&` or `||`: a Python operand."""
         after = self.text[pos + 1 : pos + 2]
         if frame.after in (Tok.AND_AND, Tok.OR_OR) and (
             after in (" ", "\t", "\n") or (not after and self.eof_is_eol)
         ):
             self._u_emit(frame, Tok.OPEN_P, pos, pos + 1)
-            region = Frame(FrameKind.P_REGION, pos, Tok.OPEN_P)
-            region.after = Tok.OPEN_P
-            region.in_header = frame.in_header
-            self.push(region)
+            self.push(
+                PRegionFrame(
+                    pos, Tok.OPEN_P, after=Tok.OPEN_P, in_header=frame.in_header
+                )
+            )
             return True
         return False

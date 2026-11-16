@@ -8,7 +8,7 @@ environment assignments, its redirection targets and its arguments. A nested for
 from dataclasses import dataclass, field
 
 from xoxo.syntax.diagnostics import Diagnostic
-from xoxo.syntax.tokens import Frame, FrameKind, Tok, Token
+from xoxo.syntax.tokens import PAREN_OPENERS, Frame, FrameKind, Tok, Token
 
 # Tokens that end a command: what follows is a new one.
 _BOUNDARIES = frozenset(
@@ -18,7 +18,6 @@ _BOUNDARIES = frozenset(
         Tok.OPEN_P,
     }
 )  # fmt: skip
-_OPENERS = frozenset({Tok.SUBST_OPEN, Tok.PSUBST_OPEN, Tok.RESULT_OPEN, Tok.GROUP_OPEN})
 _PARTS = frozenset(
     {
         Tok.W_TEXT, Tok.W_ESC, Tok.W_SQ, Tok.W_TSQ, Tok.DQ_OPEN, Tok.DQ_TEXT,
@@ -94,16 +93,16 @@ def read_command(tokens: list[Token], frame: Frame) -> CommandView:
             view = CommandView(kind)  # the opener of the frame itself
         elif depth:
             _join(view, token)  # inside a nested form: part of the word around it
-            depth += (kind in _OPENERS) - (kind is Tok.CLOSE)
+            depth += (kind in PAREN_OPENERS) - (kind is Tok.CLOSE)
         elif kind in _BOUNDARIES:
             view = CommandView(kind)
         elif kind in (Tok.REDIR, Tok.CAPTURE):
             view.redirect_pending = kind is Tok.REDIR and not _is_dup(token)
         elif kind is Tok.ENV_ASSIGN:
             view.words.append(WordView("assign", [token]))
-        elif kind in _PARTS or kind in _OPENERS or kind in (Tok.CLOSE, Tok.ERROR):
+        elif kind in _PARTS or kind in PAREN_OPENERS or kind in (Tok.CLOSE, Tok.ERROR):
             _add_part(view, token, in_quote)
-            if kind in _OPENERS:
+            if kind in PAREN_OPENERS:
                 depth = 1
             in_quote = (in_quote or kind is Tok.DQ_OPEN) and kind is not Tok.DQ_CLOSE
     return view

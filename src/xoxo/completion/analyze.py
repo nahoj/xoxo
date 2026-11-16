@@ -30,7 +30,15 @@ from xoxo.completion.contexts import (
 )
 from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile, Span
-from xoxo.syntax.tokens import Frame, FrameKind, Mode, ScanResult, Tok, Token
+from xoxo.syntax.tokens import (
+    Frame,
+    FrameKind,
+    Mode,
+    QuoteFrame,
+    ScanResult,
+    Tok,
+    Token,
+)
 
 
 def analyze(text: str, cursor: int) -> Context:
@@ -77,8 +85,7 @@ class _Reader:
         self.cursor = cursor
         self.view = read_command(result.tokens, frame)
         top = result.stack[-1]
-        quoted = top.kind in (FrameKind.U_DQ, FrameKind.U_SQ)
-        self.quote = cast("Quote", top.closer) if quoted else ""
+        self.quote = cast("Quote", top.closer) if isinstance(top, QuoteFrame) else ""
         self.in_dq = top.kind is FrameKind.U_DQ
         self.last = _last_token(result)
 
