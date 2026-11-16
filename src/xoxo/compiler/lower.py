@@ -20,6 +20,7 @@ from xoxo.compiler.posmap import map_syntax_error, remap
 from xoxo.compiler.prewrite import Rewritten, rewrite
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.nodes import (
+    Capture,
     EnvRef,
     Hole,
     Module,
@@ -100,6 +101,8 @@ class _Lowering:
             return self.u.at(call(abi.LAST, [], []), hole.span)
         if isinstance(node, UList):
             return self.u.ulist(node)
+        if isinstance(node, Capture):
+            return self.u.capture(node)
         if isinstance(node, ResultForm):
             return self.u.ulist(node.body)
         raise self.u.unsupported(hole.span, "this form")

@@ -6,15 +6,22 @@ values) exist so far; the other methods say which milestone adds them.
 """
 
 import shlex
-from collections.abc import MutableMapping, Sequence
+from collections.abc import Callable, MutableMapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
-from xoxo.runtime.convert import to_stdin_bytes
+from xoxo.runtime.convert import strip_text, to_stdin_bytes
 from xoxo.runtime.expand import Part, expand_word
-from xoxo.runtime.streams import TempFiles, flush_std
-from xoxo.runtime.types import Command, ExpansionError, Redirect, Result
+from xoxo.runtime.streams import TempFiles, destination, flush_std
+from xoxo.runtime.subshell import subshell
+from xoxo.runtime.types import (
+    Command,
+    CommandError,
+    ExpansionError,
+    Redirect,
+    Result,
+)
 
 if TYPE_CHECKING:
     from xoxo.runtime.session import Session
@@ -73,6 +80,12 @@ def _write_here_strings(cmds: Sequence[Command], files: TempFiles) -> list[Comma
         )
         for cmd in cmds
     ]
+
+
+def _exit_status(leaving: SystemExit) -> int:
+    """The status that a ``SystemExit`` stands for, as the process would exit."""
+    code = leaving.code
+    return code if isinstance(code, int) else int(bool(code))
 
 
 def _exactly_one(words: Sequence[str], what: str) -> str:
@@ -214,6 +227,35 @@ class Ops:
         if status is not None:  # the pipeline was `exit`: unwind like Python's exit
             raise SystemExit(status)
         return result
+
+    def capture(self, *thunks: Callable[[], object]) -> object:
+        """`$(L)`, `$(A; B)`: the output of the lists, as a value (SPEC §4.1, §8.2).
+
+        The thunks run in turn in a subshell whose stdout is a temp file. If the last
+        gives a ``Result``, a failed one raises ``CommandError`` and a successful one
+        gives the text written, without its trailing newlines; any other value comes
+        back unchanged. `exit` inside ends the lists with its status (``$(exit 3)``
+        fails).
+        """
+        files = TempFiles(self._session.temp)
+        path = files.new()
+        try:
+            with subshell(self._session.backend), destination({1: path}):
+                try:
+                    value: object = None
+                    for thunk in thunks:
+                        value = thunk()
+                except SystemExit as leaving:
+                    status = _exit_status(leaving)
+                    value = Result(status, (status,), cmd="exit")
+            text = files.text(path)
+        finally:
+            files.discard()
+        if not isinstance(value, Result):
+            return value
+        if not value:
+            raise CommandError(value)
+        return strip_text(text)
 
     def last(self) -> Result:
         """The result of the last pipeline: ``$?``."""

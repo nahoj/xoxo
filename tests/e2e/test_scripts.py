@@ -49,6 +49,9 @@ COMMANDS = [
     ("echo before; exit 4", "before\n", 4),
     ("echo a | grep b", "", 1),
     ('if $ test -d /: print("yes")', "yes\n", 0),
+    ("echo $(echo a b)", "a b\n", 0),
+    ("n = $(printf '3\\n\\n')\n@ print(n * 2)", "33\n", 0),
+    ('echo "[$(echo x; echo y)]"', "[x\ny]\n", 0),
     ('if $ test -d /nope: print("yes")\nelse: print("no")', "no\n", 1),
 ]
 
@@ -209,15 +212,26 @@ def test_command_not_found(xoxo) -> None:  # type: ignore[no-untyped-def]
     assert "xoxo-no-such-command" in done.stderr
 
 
+def test_a_capture_runs_in_a_subshell(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", "echo $(cd /; pwd) $(pwd) $(FOO=1 env | grep FOO)")
+    assert done.stdout == f"/ {tmp_path.resolve()} FOO=1\n", done.stderr
+
+
+def test_a_failed_capture_is_an_error(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", "echo before\n@ x = $(false)\necho not-reached")
+    assert (done.stdout, done.returncode) == ("before\n", 1)
+    assert "exit status 1" in done.stderr
+
+
 def test_syntax_error_is_rendered(xoxo) -> None:  # type: ignore[no-untyped-def]
-    done = xoxo("-c", "echo ok\necho $(x)")
+    done = xoxo("-c", "echo ok\necho {a,b}")
     assert done.returncode == 1
     assert done.stdout == ""  # nothing runs when the source does not compile
     assert done.stderr.splitlines() == [
         '  File "<string>", line 2',
-        "    echo $(x)",
-        "         ^^",
-        "xoxo: `$(…)`: not implemented yet",
+        "    echo {a,b}",
+        "         ^^^^^",
+        "xoxo: brace expansion: not implemented yet",
     ]
 
 

@@ -9,6 +9,7 @@ from tests.fakes import FakeBackend, FakeProc
 from xoxo.runtime import Session, ops
 from xoxo.runtime.types import (
     Command,
+    CommandError,
     ExpansionError,
     Redirect,
     RedirectError,
@@ -429,6 +430,128 @@ def test_exit_raises_system_exit_after_setting_last() -> None:
     assert info.value.code == 3
     assert session.last_result.rc == 3
     assert backend.take_exit() is None  # cleared, the session stays usable
+
+
+# --- `$(L)`: capture ---------------------------------------------------------------
+
+
+def test_capture_gives_the_output_without_trailing_newlines() -> None:
+    _, session = make(stdout=[b"3\n\n"])
+    o = session.ops
+    assert o.capture(lambda: o.run([o.cmd(["printf"])])) == "3"
+
+
+def test_capture_keeps_inner_whitespace_and_decodes() -> None:
+    _, session = make(stdout=["a  b\nc é\n".encode()])
+    o = session.ops
+    assert o.capture(lambda: o.run([o.cmd(["x"])])) == "a  b\nc é"
+
+
+def test_capture_of_a_failed_command_raises_with_the_result() -> None:
+    _, session = make((2,), stdout=[b"partial\n"])
+    o = session.ops
+    with pytest.raises(CommandError) as info:
+        o.capture(lambda: o.run([o.cmd(["make", "-j8"])]))
+    assert info.value.result.rc == 2
+    assert str(info.value) == "make -j8: exit status 2"
+
+
+def test_only_the_last_list_decides_whether_a_capture_fails() -> None:
+    _, session = make((1,), (0,), stdout=[b"a\n", b"b\n"])
+    o = session.ops
+    value = o.capture(lambda: o.run([o.cmd(["a"])]), lambda: o.run([o.cmd(["b"])]))
+    assert value == "a\nb"
+    _, session = make((0,), (1,))
+    o = session.ops
+    with pytest.raises(CommandError):
+        o.capture(lambda: o.run([o.cmd(["a"])]), lambda: o.run([o.cmd(["b"])]))
+
+
+def test_capture_collects_the_output_of_every_list() -> None:
+    _, session = make(stdout=[b"a\n", b"b\n"])
+    o = session.ops
+    assert (
+        o.capture(lambda: o.run([o.cmd(["a"])]), lambda: o.run([o.cmd(["b"])]))
+        == "a\nb"
+    )
+
+
+def test_capture_returns_another_value_unchanged() -> None:
+    _, session = make()
+    assert session.ops.capture(lambda: 42) == 42
+
+
+def test_exit_inside_a_capture_fails_it() -> None:
+    backend, session = make((3,))
+    o = session.ops
+    backend.exit_status = 3
+    with pytest.raises(CommandError) as info:
+        o.capture(lambda: o.run([o.cmd(["exit", "3"])]))
+    assert info.value.result.rc == 3
+
+
+def test_exit_zero_inside_a_capture_is_an_empty_text() -> None:
+    backend, session = make((0,))
+    o = session.ops
+    backend.exit_status = 0
+    assert o.capture(lambda: o.run([o.cmd(["exit"])])) == ""
+
+
+def test_the_directory_and_the_environment_are_restored(tmp_path: Path) -> None:
+    backend, session = make()
+    o = session.ops
+    before = Path.cwd()
+    backend.env["A"] = "1"
+
+    def inside() -> None:
+        backend.chdir(str(tmp_path))
+        backend.env["A"] = "2"
+        backend.env["NEW"] = "x"
+
+    o.capture(inside)
+    assert Path.cwd() == before
+    assert (
+        dict(backend.env) == {"A": "1", "PWD": backend.env.get("PWD")}
+        or "NEW" not in backend.env
+    )
+    assert backend.env["A"] == "1"
+
+
+def test_nothing_is_left_behind_and_stdout_is_back() -> None:
+    _, session = make(stdout=[b"x\n"])
+    o = session.ops
+    before = os.fstat(1)
+    o.capture(lambda: o.run([o.cmd(["x"])]))
+    after = os.fstat(1)
+    assert (before.st_dev, before.st_ino) == (after.st_dev, after.st_ino)
+    assert list(session.temp._path.iterdir()) == []  # type: ignore[union-attr]
+
+
+def test_nothing_is_left_behind_after_an_error() -> None:
+    _, session = make((1,))
+    o = session.ops
+    with pytest.raises(CommandError):
+        o.capture(lambda: o.run([o.cmd(["false"])]))
+    assert list(session.temp._path.iterdir()) == []  # type: ignore[union-attr]
+
+
+def test_a_capture_inside_a_word_runs_before_the_outer_pipeline() -> None:
+    backend, session = make(stdout=[b"inner\n"])
+    o = session.ops
+    o.run(
+        [
+            o.cmd(
+                [
+                    "echo",
+                    o.word(("value", o.capture(lambda: o.run([o.cmd(["date"])])))),
+                ]
+            )
+        ]
+    )
+    assert backend.started == [
+        (Command(("date",)),),
+        (Command(("echo", "inner")),),
+    ]
 
 
 # --- words, expanded against the session -------------------------------------------

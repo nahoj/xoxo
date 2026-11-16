@@ -67,7 +67,7 @@ def test_structure_of_a_statement() -> None:
 
 # (text, message, span of the error)
 ERRORS = [
-    ("ls $(x)", "`$(…)`: not implemented yet", (3, 5)),
+    ("ls {a,b}", "brace expansion: not implemented yet", (3, 8)),
     ("ls 'x", "unclosed quote", (3, 4)),
     ("ls 'a\nb", "unclosed quote", (3, 4)),
     ("ls '''x'", "unclosed quote", (3, 6)),
@@ -87,6 +87,11 @@ ERRORS = [
     ("@(x)", "`@(…)` alone is not a statement", (0, 4)),
     ("echo a\n@(x)", "`@(…)` alone is not a statement", (7, 11)),
     ("echo @(x", "unclosed `@(`", (5, 7)),
+    ("echo $(ls", "unclosed `$(`", (5, 7)),
+    ("echo $()", "missing command", (5, 8)),
+    ("x = $(a ;; b)", "empty statement", (9, 10)),
+    ("x = $(; a)", "empty statement", (6, 7)),
+    ("x = $(a &&", "`&&` and `||`: not implemented yet", (8, 10)),
     ("x = ?(a; b)", "`?(…)` holds one list", (7, 8)),
     ("x = ?(a\nb)", "`?(…)` holds one list", (7, 8)),
     ("x = ?()", "missing command", (4, 7)),

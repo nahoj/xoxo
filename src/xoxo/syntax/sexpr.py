@@ -49,6 +49,8 @@ def sexpr(node: object) -> str:
             return ("dq" if in_dq else "") + form
         case n.PySubst(region=region, in_dq=in_dq):
             return ("dq" if in_dq else "") + f"(py{_items(region.pieces)})"
+        case n.Capture(body=body, in_dq=in_dq):
+            return ("dq" if in_dq else "") + f"(capture{_items(body)})"
         case n.EnvRef(name=name):
             return f"${name}"
         case n.StatusRef():

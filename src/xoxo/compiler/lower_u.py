@@ -15,8 +15,10 @@ import ast
 from collections.abc import Callable
 
 from xoxo.compiler import abi
+from xoxo.compiler.checks import check_function_side
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.nodes import (
+    Capture,
     EnvAssign,
     Group,
     Hole,
@@ -64,6 +66,17 @@ class ULowering:
         if len(ulist.operands) != 1 or ulist.tail or ulist.background:
             raise self.unsupported(ulist.span, "lists and background commands")
         return self._run(self._single_pipeline(ulist.operands[0]))
+
+    def capture(self, node: Capture) -> ast.Call:
+        """`$(A; B)` as `O.capture(lambda: A, lambda: B)`; no `await`, `yield` or `:=`
+        in the lists (decision 26)."""
+        thunks: list[ast.expr] = []
+        for ulist in node.body:
+            body = self.ulist(ulist)
+            check_function_side(body, self.src, "`$(…)`")
+            arguments = ast.arguments([], [], None, [], [], None, [])
+            thunks.append(self.at(ast.Lambda(arguments, body), ulist.span))
+        return self.at(call(abi.CAPTURE, thunks, []), node.span)
 
     def _single_pipeline(self, operand: PRegion) -> UPipeline:
         match operand.pieces:
@@ -126,13 +139,19 @@ class ULowering:
         keywords = [] if glob else [ast.keyword("glob", ast.Constant(False))]
         return self.at(call(abi.WORD, parts, keywords), word.span)
 
+    def _value(self, value: ast.expr, *, in_dq: bool) -> ast.Tuple:
+        """A word part for a Python value: any list inside double quotes is an error."""
+        kind = ast.Constant("scalar" if in_dq else "value")
+        return ast.Tuple(elts=[kind, value], ctx=ast.Load())
+
     def _part(self, part: WordPart) -> ast.Tuple:
         """A word part as the tuple ``Ops.word`` takes (ARCHITECTURE.md §9.4)."""
         items: tuple[str, ...]
         match part:
             case PySubst(region=region, in_dq=in_dq):
-                kind = ast.Constant("scalar" if in_dq else "value")
-                return ast.Tuple(elts=[kind, self._expression(region)], ctx=ast.Load())
+                return self._value(self._expression(region), in_dq=in_dq)
+            case Capture(in_dq=in_dq):
+                return self._value(self.capture(part), in_dq=in_dq)
             case Lit(text=text, quoted=quoted):
                 items = ("lit" if quoted else "bare", text)
             case Var(name=name, default=None):

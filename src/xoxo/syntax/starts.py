@@ -130,17 +130,20 @@ def _first_word_end_slow(text: str, pos: int) -> int:
 
 
 def _skip_quoted(text: str, start: int) -> int:
+    """The end of the quoted string at ``start``, or of its line if it is not closed
+    there: the look-ahead stops at the line end (rule 1), and a target of an
+    assignment is never a string over two lines."""
     quote = text[start]
     closing = quote * 3 if text.startswith(quote * 3, start) else quote
     i = start + len(closing)
-    while i < len(text):
+    while i < len(text) and text[i] != "\n":
         if text[i] == "\\" and quote == '"':
             i += 2
         elif text.startswith(closing, i):
             return i + len(closing)
         else:
             i += 1
-    return len(text)
+    return min(i, len(text))
 
 
 def _skip_parens(text: str, start: int) -> int:

@@ -26,8 +26,8 @@ class FakeBackend:
 
     ``statuses`` is a queue of per-command status tuples, one per started pipeline;
     when it is empty every command succeeds. ``stdout`` and ``stderr`` are queues of
-    what each pipeline writes: stdout to the `>` or `>>` target of its last command,
-    stderr once to each `2>` or `2>>` target. ``stdin_seen`` records what the first
+    what each pipeline writes: stdout to the `>` or `>>` target of its last command (to
+    the current fd 1 when it has none: the swapped one inside `$(…)`), stderr once to each `2>` or `2>>` target. ``stdin_seen`` records what the first
     command's `<` file held when the pipeline started.
     """
 
@@ -67,9 +67,13 @@ class FakeBackend:
         )
         out = self.stdout.pop(0) if self.stdout else b""
         err = self.stderr.pop(0) if self.stderr else b""
-        for redirect in commands[-1].redirects:
-            if redirect.fd == 1 and redirect.mode in ("w", "a"):
-                _write(redirect, out)
+        to_files = [
+            r for r in commands[-1].redirects if r.fd == 1 and r.mode in ("w", "a")
+        ]
+        for redirect in to_files:
+            _write(redirect, out)
+        if out and not to_files:
+            os.write(1, out)  # the current stdout: the swapped one inside `$(…)`
         written: set[str | int] = set()
         for command in commands:
             for redirect in command.redirects:

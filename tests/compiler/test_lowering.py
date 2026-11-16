@@ -12,7 +12,7 @@ from tests.syntax.test_rule1 import FRAGMENTS
 from xoxo.compiler import compile_xoxo
 from xoxo.compiler.lower import lower_module
 from xoxo.runtime import Session
-from xoxo.runtime.types import Command, ExpansionError
+from xoxo.runtime.types import Command, CommandError, ExpansionError
 from xoxo.syntax import SourceFile, XoxoSyntaxError, parse
 
 
@@ -143,6 +143,34 @@ GOLDEN += [
     ("def f():\n    return $ make", "def f():\n    return O.run([O.cmd(['make'])])"),
     ("if $ grep -q x f: y()", "if O.run([O.cmd(['grep', '-q', 'x', 'f'])]):\n    y()"),
     ("@ True and $ true", "True and O.run([O.cmd(['true'])])"),
+    # `$(L)` (T5.8)
+    (
+        "n = $(git rev-list --count HEAD)",
+        "n = O.capture(lambda: O.run([O.cmd(['git', 'rev-list', '--count', 'HEAD'])]))",
+    ),
+    (
+        "echo $(date)",
+        "O.run([O.cmd(['echo', O.word(('value', O.capture(lambda: O.run([O.cmd(['date'])]))))])])",
+    ),
+    (
+        'echo "$(git log -1 --format="%h")"',
+        "O.run([O.cmd(['echo', O.word(('scalar', O.capture(lambda:"
+        " O.run([O.cmd(['git', 'log', '-1', '--format=%h'])]))))])])",
+    ),
+    (
+        "@ x = $(a; b)",
+        "x = O.capture(lambda: O.run([O.cmd(['a'])]), lambda: O.run([O.cmd(['b'])]))",
+    ),
+    (
+        "echo $(echo $(echo a))",
+        "O.run([O.cmd(['echo', O.word(('value', O.capture(lambda: O.run([O.cmd(['echo',"
+        " O.word(('value', O.capture(lambda: O.run([O.cmd(['echo', 'a'])]))))])]))))])])",
+    ),
+    ("@ f($(ls), $?)", "f(O.capture(lambda: O.run([O.cmd(['ls'])])), O.last())"),
+    (
+        "@ x = $(echo @($HOME))",
+        "x = O.capture(lambda: O.run([O.cmd(['echo', O.word(('value', O.env['HOME']))])]))",
+    ),
     # `@(X)` (T5.6)
     (
         'git commit -m @(f"wip {n}")',
@@ -299,6 +327,32 @@ def test_values_are_evaluated_when_the_word_is() -> None:
     assert namespace["n"] == 2  # `:=` binds in the module
 
 
+def test_a_capture_runs_and_gives_its_text() -> None:
+    backend, namespace = run(
+        'n = $(printf 3)\nr = $(a; b)\necho $(echo x y) "$(echo z)"',
+        FakeBackend(stdout=[b"3\n\n", b"a\n", b"b\n", b"x y\n", b"z\n"]),
+    )
+    assert (namespace["n"], namespace["r"]) == ("3", "a\nb")
+    assert backend.started[-1] == (Command(("echo", "x y", "z")),)
+
+
+def test_a_failed_capture_raises_the_result() -> None:
+    with pytest.raises(CommandError) as info:
+        run("@ x = $(false)", FakeBackend([(1,)]))
+    assert info.value.result.rc == 1
+
+
+def test_a_lambda_of_the_users_is_not_looked_into() -> None:
+    backend, _ = run("echo $(echo @((lambda: (y := 1))()))")
+    assert len(backend.started) == 2
+
+
+def test_a_capture_in_a_class_body_does_not_see_the_class_names() -> None:
+    """The body is a lambda, and a lambda in a class does not see its names (A§9.4)."""
+    with pytest.raises(NameError, match="'x'"):
+        run("class A:\n    x = 1\n    y = $(echo @(x))")
+
+
 def test_a_block_with_a_command_runs_it_each_time() -> None:
     backend, _ = run("for f in ['a', 'b']:\n    $ echo a\n    pass")
     assert backend.started == [(Command(("echo", "a")),)] * 2
@@ -314,6 +368,32 @@ ERRORS = [
         "x = 1",
     ),
     ("echo @(1 +)", "invalid syntax", ")"),
+    ("echo $(echo @(x := 1))", "`:=` is not supported inside `$(…)` yet", "x := 1"),
+    (
+        "echo $(echo @(await x))",
+        "`await` is not supported inside `$(…)` yet",
+        "await x",
+    ),
+    (
+        "def f():\n    @ x = $(echo @(yield 1))",
+        "`yield` is not supported inside `$(…)` yet",
+        "yield 1",
+    ),
+    (
+        "def f():\n    @ x = $(echo @(yield from y))",
+        "`yield from` is not supported inside `$(…)` yet",
+        "yield from y",
+    ),
+    (
+        "@ x = $(echo $(echo @(é := 1)))",
+        "`:=` is not supported inside `$(…)` yet",
+        "é := 1",
+    ),
+    (
+        "@ x = $(echo @([y := 1 for z in q]))",
+        "`:=` is not supported inside `$(…)` yet",
+        "y := 1",
+    ),
     ("echo @(é é)", "invalid syntax. Perhaps you forgot a comma?", "é é"),
     ("$? = 1", "cannot assign to `$?`", "$?"),
     ("@ x = ($? := 1)", "cannot assign to `$?`", "$?"),
@@ -367,7 +447,7 @@ def test_compile_registers_the_source_in_linecache() -> None:
 
 def test_syntax_errors_propagate() -> None:
     with pytest.raises(XoxoSyntaxError, match="not implemented yet"):
-        compile_xoxo(SourceFile("<xoxo-1>", "ls $(x)"), interactive=True)
+        compile_xoxo(SourceFile("<xoxo-1>", "ls {a,b}"), interactive=True)
 
 
 # SPEC §14, the lines that are pure Unix text (M3 exit): source -> lowering.

@@ -78,7 +78,7 @@ def test_syntax_error_does_not_end_the_loop(
     repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
 ) -> None:
     shell, pipe = repl
-    pipe.send_text(f"echo $(x){ENTER}echo ok{ENTER}{CTRL_D}")
+    pipe.send_text(f"echo {{a,b}}{ENTER}echo ok{ENTER}{CTRL_D}")
     shell.run()
     captured = capfd.readouterr()
     assert captured.out == "ok\n"
@@ -126,10 +126,10 @@ def test_an_open_substitution_continues_the_input(
     repl: tuple[Repl, Any], ran: list[str], capfd: pytest.CaptureFixture[str]
 ) -> None:
     shell, pipe = repl
-    pipe.send_text(f"echo $(a{ENTER}b){ENTER}{CTRL_D}")
+    pipe.send_text(f"echo $(echo a{ENTER}echo b){ENTER}{CTRL_D}")
     shell.run()
-    assert ran == ["echo $(a\nb)"]
-    assert "`$(…)`: not implemented yet" in capfd.readouterr().err
+    assert ran == ["echo $(echo a\necho b)"]
+    assert capfd.readouterr().out == "a\nb\n"
 
 
 def test_a_block_waits_for_the_empty_line(

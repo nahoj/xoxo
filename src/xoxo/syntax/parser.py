@@ -9,6 +9,7 @@ from typing import Literal
 
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.nodes import (
+    Capture,
     EnvAssign,
     EnvRef,
     Hole,
@@ -36,7 +37,6 @@ from xoxo.syntax.tokens import Frame, Mode, QuoteFrame, Tok, Token
 
 # What the user sees for a token kind the parser does not handle yet.
 _NOT_IMPLEMENTED = {
-    Tok.SUBST_OPEN: "`$(…)`",
     Tok.GROUP_OPEN: "groups",
     Tok.AND_AND: "`&&` and `||`",
     Tok.OR_OR: "`&&` and `||`",
@@ -160,6 +160,11 @@ class _Parser:
                 case Tok.RESULT_OPEN:
                     pieces.hole(self._result_form())
                     continue
+                case Tok.SUBST_OPEN:
+                    self.i += 1
+                    capture = self._capture(token, in_dq=False)
+                    pieces.hole(Hole(capture.span, capture))
+                    continue
                 case Tok.VAR:
                     node: EnvRef | StatusRef = EnvRef(_span(token), str(token.value))
                     pieces.hole(Hole(_span(token), node))
@@ -216,19 +221,16 @@ class _Parser:
                 self.src,
             )
         first = opener.start if opener.kind is Tok.OPEN_U else pipeline.span.start
-        span = Span(first, pipeline.span.end)
-        operand = PRegion(span, (Hole(pipeline.span, pipeline),), "expr")
-        ulist = UList(span, (operand,), (), None, False, "stmt")
-        return Hole(span, ulist)
+        ulist = _ulist(pipeline, "stmt", first)
+        return Hole(ulist.span, ulist)
 
     def _open_form(self) -> Hole:
         """`$ L` in Python text: the list runs to the end of its frame (a header colon,
         the end of the statement, the `)` of an enclosing form)."""
         opener = self._next()
         pipeline = self._pipeline(opener)
-        span = Span(opener.start, pipeline.span.end)
-        operand = PRegion(span, (Hole(pipeline.span, pipeline),), "expr")
-        return Hole(span, UList(span, (operand,), (), None, False, "open"))
+        ulist = _ulist(pipeline, "open", opener.start)
+        return Hole(ulist.span, ulist)
 
     def _result_form(self) -> Hole:
         """`?(L)`: one list, which `;` or a newline cannot split (A§8)."""
@@ -237,9 +239,7 @@ class _Parser:
         if following is not None and following.kind is Tok.CLOSE:
             raise self._fail_span(Span(opener.start, following.end), "missing command")
         pipeline = self._pipeline(opener)
-        span = Span(pipeline.span.start, pipeline.span.end)
-        operand = PRegion(span, (Hole(span, pipeline),), "expr")
-        body = UList(span, (operand,), (), None, False, "result")
+        body = _ulist(pipeline, "result")
         separator = self._peek()
         if separator is not None and separator.kind is Tok.SEMI:
             self.i += 1  # a last newline before the `)` separates nothing
@@ -378,6 +378,8 @@ class _Parser:
                 self._double_quoted(parts, token)
             case Tok.PSUBST_OPEN:
                 parts.append(self._py_subst(token, in_dq=False))
+            case Tok.SUBST_OPEN:
+                parts.append(self._capture(token, in_dq=False))
             case Tok.VAR | Tok.VAR_BRACED | Tok.VAR_DEFAULT | Tok.STATUS:
                 parts.append(self._substitution(token, in_dq=False))
             case _:
@@ -401,12 +403,38 @@ class _Parser:
                     self.i += 1
                     parts.append(self._py_subst(token, in_dq=True))
                     continue
+                case Tok.SUBST_OPEN:
+                    self.i += 1
+                    parts.append(self._capture(token, in_dq=True))
+                    continue
                 case _:
                     raise self._not_implemented(token)
             self.i += 1
         closer = self._next()  # the scanner closed every quote of a whole text
         if len(parts) == before:  # `""` is a word: one empty argument
             _add(parts, Lit(Span(opener.end, closer.start), "", True, True))
+
+    def _capture(self, opener: Token, *, in_dq: bool) -> Capture:
+        """`$(L)` or `$(A; B)` (newlines separate too); the opener is read."""
+        lists: list[UList] = []
+        previous = opener
+        while (token := self._peek()) is not None and token.kind is not Tok.CLOSE:
+            if token.kind is Tok.SEMI:
+                raise self._fail(token, "empty statement")
+            pipeline = self._pipeline(previous)
+            lists.append(_ulist(pipeline, "capture"))
+            while (token := self._peek()) is not None and token.kind is Tok.COMMENT:
+                self.i += 1
+            if token is not None and token.kind is Tok.SEMI:
+                self.i += 1  # a separator; one before the `)` separates nothing
+                previous = token
+        closer = self._peek()
+        if closer is None:
+            raise self._fail(opener, "unclosed `$(`")
+        if not lists:
+            raise self._fail_span(Span(opener.start, closer.end), "missing command")
+        self.i += 1
+        return Capture(Span(opener.start, closer.end), tuple(lists), in_dq)
 
     def _py_subst(self, opener: Token, *, in_dq: bool) -> PySubst:
         """`@(X)` as a part of a word; the opener is read, the region follows it."""
@@ -431,6 +459,19 @@ class _Parser:
 
     def _text(self, token: Token) -> str:
         return self.src.text[token.start : token.end]
+
+
+def _ulist(
+    pipeline: UPipeline,
+    context: Literal["stmt", "open", "capture", "result", "group"],
+    start: int | None = None,
+) -> UList:
+    """The list that is just ``pipeline`` (lists with `&&` come in M6); its span starts
+    at ``start``, where its opener is."""
+    first = pipeline.span.start if start is None else start
+    span = Span(first, pipeline.span.end)
+    operand = PRegion(span, (Hole(pipeline.span, pipeline),), "expr")
+    return UList(span, (operand,), (), None, False, context)
 
 
 def _is_lone_subst(pipeline: UPipeline) -> bool:

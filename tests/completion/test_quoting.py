@@ -231,6 +231,8 @@ PLACES = {
     "redirection": ("ls > ", "", lambda c: str(c.redirects[0].target)),
     "assignment": ("A=", " ls", lambda c: c.env["A"]),
     "command": ("", "", lambda c: c.argv[0]),
+    # the inner command runs first, so it is the one that the recorder keeps
+    "capture": ("echo $(cat ", ")", lambda c: c.argv[1]),
 }
 
 
