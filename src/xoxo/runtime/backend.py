@@ -1,0 +1,61 @@
+"""The seam between xoxo and a process runtime (ARCHITECTURE.md §10.5).
+
+Data only: expanded argv lists and redirections to paths go in, exit statuses come
+out. No runtime object reaches generated code or users.
+"""
+
+from collections.abc import Mapping, MutableMapping, Sequence
+from typing import Literal, Protocol
+
+from xoxo.runtime.types import Command
+
+
+class Proc(Protocol):
+    """A started pipeline."""
+
+    pids: tuple[int, ...]
+
+    def wait(self) -> tuple[int, ...]:
+        """Wait; per-command statuses (signal n is 128+n, not started 127)."""
+        ...
+
+    @property
+    def done(self) -> bool: ...
+
+
+class Backend(Protocol):
+    """What xoxo needs from a process runtime."""
+
+    def start(self, commands: Sequence[Command], *, background: bool) -> Proc:
+        """Start commands joined by `|`; RedirectError if a target cannot be opened."""
+        ...
+
+    @property
+    def env(self) -> MutableMapping[str, object]:
+        """The environment with typed values (`$PATH` is a list)."""
+        ...
+
+    def env_str(self, name: str) -> str | None:
+        """The string a child process sees for ``name``."""
+        ...
+
+    @property
+    def dirstack(self) -> list[str]:
+        """The directory stack, mutable (for subshells)."""
+        ...
+
+    def chdir(self, path: str) -> None:
+        """Change directory, updating `$PWD` and `$OLDPWD`."""
+        ...
+
+    def take_exit(self) -> int | None:
+        """The pending `exit` status, cleared by the call."""
+        ...
+
+    def setup_interactive(self) -> None:
+        """Take terminal ownership and enable job control."""
+        ...
+
+    def command_names(self) -> Mapping[str, Literal["alias", "executable"]]:
+        """Every command name known to the runtime, with its kind."""
+        ...

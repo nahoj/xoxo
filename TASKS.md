@@ -47,7 +47,7 @@ previous milestone is built.
 - [x] T1.2 Source positions and diagnostics
 - [x] T1.3 Token types and a minimal scanner
 - [x] T1.4 xoxo AST nodes and a minimal parser
-- [ ] T1.5 Runtime value types and the Backend protocol
+- [x] T1.5 Runtime value types and the Backend protocol
 - [ ] T1.6 Session, Ops.run and FakeBackend
 - [ ] T1.7 Minimal lowering and `compile_xoxo`
 - [ ] T1.8 XonshBackend
