@@ -3,7 +3,7 @@
 import re
 
 from xoxo.syntax.pylex import PREFIXES
-from xoxo.syntax.scan_state import ScanState
+from xoxo.syntax.scan_state import NAME, ScanState
 from xoxo.syntax.tokens import (
     FrameKind,
     Mode,
@@ -22,7 +22,6 @@ _BARE = re.compile(
     r"(?:[^ \t\n'\"\\$@;|&<>()`]|@(?!\()|\\(?![ \t\n'\"\\$@;&|<>()*?\[\]{}~#!]|\Z))+"
 )
 _ENV_ASSIGN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
-_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 # `${NAME}` and `${NAME:-default}`, possibly cut short by the end of the text.
 _BRACED = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)?(?:(:-)([^\s}]*)|(:))?(\})?")
 # `{a,b}` and `{1..5}` are brace expansions; `{}`, `{x}` and `HEAD@{1}` are literal.
@@ -37,253 +36,270 @@ _DQ_TEXT = {
 }
 
 
-class UWordScanner(ScanState):
-    """Words and their parts: the Unix text between operators, and `"…"` frames."""
+def word_boundary(state: ScanState, frame: UListFrame, pos: int) -> bool:
+    """Whether a word starts at ``pos``; the word after `NAME=v` is a command."""
+    boundary = state.space_before(pos)
+    if frame.assigns and boundary and not frame.cmd_pos:
+        frame.cmd_pos = True
+    return boundary or frame.cmd_pos or frame.redir_pending
 
-    # --- helpers -------------------------------------------------------------------
 
-    def _u_word_boundary(self, frame: UListFrame, pos: int) -> bool:
-        """Whether a word starts at ``pos``; the word after `NAME=v` is a command."""
-        boundary = self.space_before(pos)
-        if frame.assigns and boundary and not frame.cmd_pos:
-            frame.cmd_pos = True
-        return boundary or frame.cmd_pos or frame.redir_pending
+def emit_u(
+    state: ScanState,
+    frame: UListFrame,
+    kind: Tok,
+    start: int,
+    end: int,
+    value: str | None = None,
+) -> None:
+    """Emit a token of the list and remember it as the previous significant one."""
+    state.emit(kind, start, end, Mode.U, value)
+    frame.after = kind
 
-    def _u_emit(
-        self,
-        frame: UListFrame,
-        kind: Tok,
-        start: int,
-        end: int,
-        value: str | None = None,
-    ) -> None:
-        self.emit(kind, start, end, Mode.U, value)
-        frame.after = kind
 
-    def _u_begin_word(self, frame: UListFrame) -> None:
-        """A word starts: a redirect target, the command name, or an argument."""
-        if frame.redir_pending:
-            frame.redir_pending = False  # the target is not the command
+def ends_header(state: ScanState, colon: int) -> bool:
+    """Whether the `:` at ``colon`` is followed by whitespace or the line end."""
+    return state.space_after(colon + 1)
+
+
+def _begin_word(frame: UListFrame) -> None:
+    """A word starts: a redirect target, the command name, or an argument."""
+    if frame.redir_pending:
+        frame.redir_pending = False  # the target is not the command
+        return
+    if frame.cmd_pos:
+        frame.assigns = False
+    frame.cmd_pos = False
+
+
+# --- word parts --------------------------------------------------------------------
+
+
+def word_part(state: ScanState, frame: UListFrame, pos: int, boundary: bool) -> None:
+    """Read one part of a word: text, a quote, a `$` form, an escape, `@(`."""
+    char = state.text[pos]
+    if char == "'":
+        _single_quoted(state, frame, pos)
+    elif char == '"':
+        _double_quote_open(state, frame, pos)
+    elif char == "$":
+        _dollar(state, frame, pos)
+    elif char == "\\" and _escapes(state, pos):
+        _escape(state, frame, pos)
+    elif char == "(":
+        _paren(state, frame, pos)
+    elif char == "`":
+        _begin_word(frame)
+        state.not_implemented(pos, pos + 1, "backquotes")
+    elif char == "@" and state.text.startswith("(", pos + 1):
+        _begin_word(frame)
+        emit_u(state, frame, Tok.PSUBST_OPEN, pos, pos + 2)
+        state.push(PRegionFrame(pos, Tok.PSUBST_OPEN))
+    else:
+        _bare(state, frame, pos, boundary)
+
+
+def _bare(state: ScanState, frame: UListFrame, pos: int, boundary: bool) -> None:
+    """A run of unquoted text, or the `NAME=` and `!` of a command position."""
+    match = _BARE.match(state.text, pos)
+    assert match is not None  # the other characters were dispatched before
+    end = match.end()
+    text = match.group()
+    if frame.cmd_pos and boundary and not frame.redir_pending:
+        if text == "{":
+            _begin_word(frame)
+            state.not_implemented(pos, end, "`{ …; }` grouping")
             return
-        if frame.cmd_pos:
-            frame.assigns = False
-        frame.cmd_pos = False
-
-    # --- word parts ----------------------------------------------------------------
-
-    def _u_word_part(self, frame: UListFrame, pos: int, boundary: bool) -> None:
-        char = self.text[pos]
-        if char == "'":
-            self._u_single_quoted(frame, pos)
-        elif char == '"':
-            self._u_double_quote_open(frame, pos)
-        elif char == "$":
-            self._u_dollar(frame, pos)
-        elif char == "\\" and self._u_escapes(pos):
-            self._u_escape(frame, pos)
-        elif char == "(":
-            self._u_paren(frame, pos)
-        elif char == "`":
-            self._u_begin_word(frame)
-            self.not_implemented(pos, pos + 1, "backquotes")
-        elif char == "@" and self.text.startswith("(", pos + 1):
-            self._u_begin_word(frame)
-            self._u_emit(frame, Tok.PSUBST_OPEN, pos, pos + 2)
-            self.push(PRegionFrame(pos, Tok.PSUBST_OPEN))
-        else:
-            self._u_bare(frame, pos, boundary)
-
-    def _u_bare(self, frame: UListFrame, pos: int, boundary: bool) -> None:
-        """A run of unquoted text, or the `NAME=` and `!` of a command position."""
-        match = _BARE.match(self.text, pos)
-        assert match is not None  # the other characters were dispatched before
-        end = match.end()
-        text = match.group()
-        if frame.cmd_pos and boundary and not frame.redir_pending:
-            if text == "{":
-                self._u_begin_word(frame)
-                self.not_implemented(pos, end, "`{ …; }` grouping")
-                return
-            if assign := _ENV_ASSIGN.match(text):
-                self._u_env_assign(frame, pos, pos + assign.end(), assign.group()[:-1])
-                return
-            if text == "!" and self._u_space_after(end):
-                self._u_emit(frame, Tok.BANG, pos, end)
-                return
-        if frame.in_header and text.endswith(":") and self._u_ends_header(end - 1):
-            end -= 1  # the colon that ends the header is not part of the word
-            text = text[:-1]
-        brace = _BRACE_PATTERN.search(text) if "{" in text else None
-        if brace:
-            end = pos + brace.start()
-        if end > pos:
-            self._u_text(frame, pos, end, boundary)
-        if brace:
-            self._u_begin_word(frame)
-            self.not_implemented(
-                pos + brace.start(), pos + brace.end(), "brace expansion"
-            )
-
-    def _u_space_after(self, pos: int) -> bool:
-        """Whether ``pos`` is at whitespace or the end of the line."""
-        return self.at_eol(pos) or self.text[pos : pos + 1] in (" ", "\t")
-
-    def _u_ends_header(self, colon: int) -> bool:
-        """Whether the `:` at ``colon`` is followed by whitespace or the line end."""
-        return self._u_space_after(colon + 1)
-
-    def _u_text(self, frame: UListFrame, pos: int, end: int, boundary: bool) -> None:
-        word = self.text[pos:end]
-        if (
-            boundary
-            and self.text[end : end + 1] in ("'", '"')
-            and word.lower() in PREFIXES
-        ):
-            self._u_begin_word(frame)
-            self.error(
-                pos,
-                end,
-                f"`{word}` before a quote is not a string prefix in a word",
-                'use `@(f"…")` for a Python string',
-            )
+        if assign := _ENV_ASSIGN.match(text):
+            _env_assign(state, frame, pos, pos + assign.end(), assign.group()[:-1])
             return
-        self._u_begin_word(frame)
-        self._u_emit(frame, Tok.W_TEXT, pos, end)
+        if text == "!" and state.space_after(end):
+            emit_u(state, frame, Tok.BANG, pos, end)
+            return
+    if frame.in_header and text.endswith(":") and ends_header(state, end - 1):
+        end -= 1  # the colon that ends the header is not part of the word
+        text = text[:-1]
+    brace = _BRACE_PATTERN.search(text) if "{" in text else None
+    if brace:
+        end = pos + brace.start()
+    if end > pos:
+        _text(state, frame, pos, end, boundary)
+    if brace:
+        _begin_word(frame)
+        state.not_implemented(pos + brace.start(), pos + brace.end(), "brace expansion")
 
-    def _u_env_assign(self, frame: UListFrame, pos: int, end: int, name: str) -> None:
-        if not frame.assigns:
-            frame.assign_start = pos
-        frame.assigns = True
+
+def _text(
+    state: ScanState, frame: UListFrame, pos: int, end: int, boundary: bool
+) -> None:
+    word = state.text[pos:end]
+    if (
+        boundary
+        and state.text[end : end + 1] in ("'", '"')
+        and word.lower() in PREFIXES
+    ):
+        _begin_word(frame)
+        state.error(
+            pos,
+            end,
+            f"`{word}` before a quote is not a string prefix in a word",
+            'use `@(f"…")` for a Python string',
+        )
+        return
+    _begin_word(frame)
+    emit_u(state, frame, Tok.W_TEXT, pos, end)
+
+
+def _env_assign(
+    state: ScanState, frame: UListFrame, pos: int, end: int, name: str
+) -> None:
+    if not frame.assigns:
+        frame.assign_start = pos
+    frame.assigns = True
+    frame.cmd_pos = False
+    emit_u(state, frame, Tok.ENV_ASSIGN, pos, end, name)
+
+
+def _escapes(state: ScanState, pos: int) -> bool:
+    """Whether the backslash at ``pos`` is an escape, a continuation or the end."""
+    nxt = state.text[pos + 1 : pos + 2]
+    return nxt in ("", "\n") or nxt in _ESCAPABLE
+
+
+def _escape(state: ScanState, frame: UListFrame, pos: int) -> None:
+    """`\\c` for a U-special `c`, or a line continuation."""
+    nxt = state.text[pos + 1 : pos + 2]
+    if nxt in ("", "\n"):  # a lone backslash may end the text
+        state.emit(Tok.CONT, pos, pos + 1 + len(nxt), Mode.U, "\\")
+    else:
+        _begin_word(frame)
+        emit_u(state, frame, Tok.W_ESC, pos, pos + 2, nxt)
+
+
+def _paren(state: ScanState, frame: UListFrame, pos: int) -> None:
+    if frame.cmd_pos and not frame.redir_pending:
+        emit_u(state, frame, Tok.GROUP_OPEN, pos, pos + 1)
         frame.cmd_pos = False
-        self._u_emit(frame, Tok.ENV_ASSIGN, pos, end, name)
+        state.push(UListFrame(pos, Tok.GROUP_OPEN))
+    else:
+        state.error(
+            pos,
+            pos + 1,
+            "`(` inside a word",
+            "quote it, or use `$(…)` or `@(…)`",
+        )
 
-    def _u_escapes(self, pos: int) -> bool:
-        """Whether the backslash at ``pos`` is an escape, a continuation or the end."""
-        nxt = self.text[pos + 1 : pos + 2]
-        return nxt in ("", "\n") or nxt in _ESCAPABLE
 
-    def _u_escape(self, frame: UListFrame, pos: int) -> None:
-        """`\\c` for a U-special `c`, or a line continuation."""
-        nxt = self.text[pos + 1 : pos + 2]
-        if nxt in ("", "\n"):  # a lone backslash may end the text
-            self.emit(Tok.CONT, pos, pos + 1 + len(nxt), Mode.U, "\\")
-        else:
-            self._u_begin_word(frame)
-            self._u_emit(frame, Tok.W_ESC, pos, pos + 2, nxt)
+# --- quotes ------------------------------------------------------------------------
 
-    def _u_paren(self, frame: UListFrame, pos: int) -> None:
-        if frame.cmd_pos and not frame.redir_pending:
-            self._u_emit(frame, Tok.GROUP_OPEN, pos, pos + 1)
-            frame.cmd_pos = False
-            self.push(UListFrame(pos, Tok.GROUP_OPEN))
-        else:
-            self.error(
-                pos,
-                pos + 1,
-                "`(` inside a word",
-                "quote it, or use `$(…)` or `@(…)`",
-            )
 
-    # --- quotes --------------------------------------------------------------------
+def _single_quoted(state: ScanState, frame: UListFrame, pos: int) -> None:
+    """`'…'` and `'''…'''`: a whole literal; an unclosed one leaves a frame."""
+    quote = "'''" if state.text.startswith("'''", pos) else "'"
+    kind = Tok.W_TSQ if len(quote) == 3 else Tok.W_SQ
+    close = state.text.find(quote, pos + len(quote))
+    _begin_word(frame)
+    if close < 0:
+        emit_u(state, frame, kind, pos, state.n)
+        state.push(QuoteFrame(FrameKind.U_SQ, pos, closer=quote))
+    else:
+        emit_u(state, frame, kind, pos, close + len(quote))
 
-    def _u_single_quoted(self, frame: UListFrame, pos: int) -> None:
-        """`'…'` and `'''…'''`: a whole literal; an unclosed one leaves a frame."""
-        quote = "'''" if self.text.startswith("'''", pos) else "'"
-        kind = Tok.W_TSQ if len(quote) == 3 else Tok.W_SQ
-        close = self.text.find(quote, pos + len(quote))
-        self._u_begin_word(frame)
-        if close < 0:
-            self._u_emit(frame, kind, pos, self.n)
-            self.push(QuoteFrame(FrameKind.U_SQ, pos, closer=quote))
-        else:
-            self._u_emit(frame, kind, pos, close + len(quote))
 
-    def _u_double_quote_open(self, frame: UListFrame, pos: int) -> None:
-        quote = '"""' if self.text.startswith('"""', pos) else '"'
-        self._u_begin_word(frame)
-        self._u_emit(frame, Tok.DQ_OPEN, pos, pos + len(quote))
-        self.push(QuoteFrame(FrameKind.U_DQ, pos, closer=quote))
+def _double_quote_open(state: ScanState, frame: UListFrame, pos: int) -> None:
+    quote = '"""' if state.text.startswith('"""', pos) else '"'
+    _begin_word(frame)
+    emit_u(state, frame, Tok.DQ_OPEN, pos, pos + len(quote))
+    state.push(QuoteFrame(FrameKind.U_DQ, pos, closer=quote))
 
-    def scan_u_dq(self, frame: QuoteFrame) -> None:
-        """Read one token inside `"…"` or `\"\"\"…\"\"\"`."""
-        text, pos = self.text, self.pos
-        char = text[pos]
-        if text.startswith(frame.closer, pos):
-            self.pop()
-            self.emit(Tok.DQ_CLOSE, pos, pos + len(frame.closer), Mode.U)
-            parent = self.top
-            assert isinstance(parent, UListFrame)  # a quote is opened by a U list
-            parent.after = Tok.DQ_CLOSE
-        elif char == "\\" and text[pos + 1 : pos + 2] in ("\\", '"', "$", "@", "\n"):
-            self.emit(Tok.DQ_ESC, pos, pos + 2, Mode.U, text[pos + 1])
-        elif char == "$":
-            self._u_dollar(None, pos)
-        elif char == "@" and text.startswith("(", pos + 1):
-            self.emit(Tok.PSUBST_OPEN, pos, pos + 2, Mode.U)
-            self.push(PRegionFrame(pos, Tok.PSUBST_OPEN))
-        else:
-            match = _DQ_TEXT[frame.closer].match(text, pos)
-            end = match.end() if match else pos + 1  # a lone `$` or backslash
-            self.emit(Tok.DQ_TEXT, pos, end, Mode.U)
 
-    # --- `$` -----------------------------------------------------------------------
+def scan_u_dq(state: ScanState, frame: QuoteFrame) -> None:
+    """Read one token inside `"…"` or `\"\"\"…\"\"\"`."""
+    text, pos = state.text, state.pos
+    char = text[pos]
+    if text.startswith(frame.closer, pos):
+        state.pop()
+        state.emit(Tok.DQ_CLOSE, pos, pos + len(frame.closer), Mode.U)
+        parent = state.top
+        assert isinstance(parent, UListFrame)  # a quote is opened by a U list
+        parent.after = Tok.DQ_CLOSE
+    elif char == "\\" and text[pos + 1 : pos + 2] in ("\\", '"', "$", "@", "\n"):
+        state.emit(Tok.DQ_ESC, pos, pos + 2, Mode.U, text[pos + 1])
+    elif char == "$":
+        _dollar(state, None, pos)
+    elif char == "@" and text.startswith("(", pos + 1):
+        state.emit(Tok.PSUBST_OPEN, pos, pos + 2, Mode.U)
+        state.push(PRegionFrame(pos, Tok.PSUBST_OPEN))
+    else:
+        match = _DQ_TEXT[frame.closer].match(text, pos)
+        end = match.end() if match else pos + 1  # a lone `$` or backslash
+        state.emit(Tok.DQ_TEXT, pos, end, Mode.U)
 
-    def _u_dollar(self, frame: UListFrame | None, pos: int) -> None:
-        """A `$` form: `$NAME`, `${NAME}`, `${NAME:-x}`, `$?` or `$(`; else an error."""
-        text = self.text
-        nxt = text[pos + 1 : pos + 2]
-        if frame is not None:
-            self._u_begin_word(frame)
-        if nxt == "(":
-            self._u_emit_form(frame, Tok.SUBST_OPEN, pos, pos + 2)
-            self.push(UListFrame(pos, Tok.SUBST_OPEN))
-        elif nxt == "?":
-            self._u_emit_form(frame, Tok.STATUS, pos, pos + 2)
-        elif nxt == "{":
-            self._u_braced(frame, pos)
-        elif name := _NAME.match(text, pos + 1):
-            self._u_emit_form(frame, Tok.VAR, pos, name.end(), name.group())
-        elif not nxt and not self.eof_is_eol:  # `$` is the start of a name being typed
-            self._u_emit_form(frame, Tok.VAR, pos, pos + 1, "")
-        elif frame is None:
-            self.emit(Tok.DQ_TEXT, pos, pos + 1, Mode.U)  # a lone `$` is literal
-        else:
-            self.error(
-                pos, pos + 1, "`$` must be followed by a name, `{`, `(` or `?`",
-                "write `\\$` or quote it",
-            )  # fmt: skip
 
-    def _u_emit_form(
-        self,
-        frame: UListFrame | None,
-        kind: Tok,
-        start: int,
-        end: int,
-        value: str | None = None,
-    ) -> None:
-        """Emit a `$` form; inside quotes (no list frame) there is no `after` to set."""
-        if frame is None:
-            self.emit(kind, start, end, Mode.U, value)
-        else:
-            self._u_emit(frame, kind, start, end, value)
+# --- `$` ---------------------------------------------------------------------------
 
-    def _u_braced(self, frame: UListFrame | None, pos: int) -> None:
-        """`${NAME}` or `${NAME:-default}`; cut short only when the text may go on."""
-        match = _BRACED.match(self.text, pos)
-        assert match is not None
-        name, dash, _default, colon, closing = match.groups()
-        end = match.end()
-        if closing:
-            well_formed = name is not None and not colon
-        else:
-            well_formed = end == self.n and not self.eof_is_eol  # still being typed
-        if well_formed:
-            kind = Tok.VAR_DEFAULT if dash or colon else Tok.VAR_BRACED
-            self._u_emit_form(frame, kind, pos, end, name or "")
-        else:
-            self.error(
-                pos,
-                max(end, pos + 2),
-                "malformed `${…}`",
-                "write `${NAME}` or `${NAME:-default}`; the default has no space",
-            )
+
+def _dollar(state: ScanState, frame: UListFrame | None, pos: int) -> None:
+    """A `$` form: `$NAME`, `${NAME}`, `${NAME:-x}`, `$?` or `$(`; else an error.
+
+    ``frame`` is None inside quotes: the form belongs to the quote, not to a list.
+    """
+    text = state.text
+    nxt = text[pos + 1 : pos + 2]
+    if frame is not None:
+        _begin_word(frame)
+    if nxt == "(":
+        _emit_form(state, frame, Tok.SUBST_OPEN, pos, pos + 2)
+        state.push(UListFrame(pos, Tok.SUBST_OPEN))
+    elif nxt == "?":
+        _emit_form(state, frame, Tok.STATUS, pos, pos + 2)
+    elif nxt == "{":
+        _braced(state, frame, pos)
+    elif name := NAME.match(text, pos + 1):
+        _emit_form(state, frame, Tok.VAR, pos, name.end(), name.group())
+    elif not nxt and not state.eof_is_eol:  # `$` is the start of a name being typed
+        _emit_form(state, frame, Tok.VAR, pos, pos + 1, "")
+    elif frame is None:
+        state.emit(Tok.DQ_TEXT, pos, pos + 1, Mode.U)  # a lone `$` is literal
+    else:
+        state.error(
+            pos, pos + 1, "`$` must be followed by a name, `{`, `(` or `?`",
+            "write `\\$` or quote it",
+        )  # fmt: skip
+
+
+def _emit_form(
+    state: ScanState,
+    frame: UListFrame | None,
+    kind: Tok,
+    start: int,
+    end: int,
+    value: str | None = None,
+) -> None:
+    """Emit a `$` form; inside quotes (no list frame) there is no `after` to set."""
+    if frame is None:
+        state.emit(kind, start, end, Mode.U, value)
+    else:
+        emit_u(state, frame, kind, start, end, value)
+
+
+def _braced(state: ScanState, frame: UListFrame | None, pos: int) -> None:
+    """`${NAME}` or `${NAME:-default}`; cut short only when the text may go on."""
+    match = _BRACED.match(state.text, pos)
+    assert match is not None
+    name, dash, _default, colon, closing = match.groups()
+    end = match.end()
+    if closing:
+        well_formed = name is not None and not colon
+    else:
+        well_formed = end == state.n and not state.eof_is_eol  # still being typed
+    if well_formed:
+        kind = Tok.VAR_DEFAULT if dash or colon else Tok.VAR_BRACED
+        _emit_form(state, frame, kind, pos, end, name or "")
+    else:
+        state.error(
+            pos,
+            max(end, pos + 2),
+            "malformed `${…}`",
+            "write `${NAME}` or `${NAME:-default}`; the default has no space",
+        )

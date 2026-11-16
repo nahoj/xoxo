@@ -5,21 +5,33 @@ kind reads a token at the current position; a frame that meets something it does
 own pops itself, and the frame below handles it. It never raises: unexpected input
 becomes an ``ERROR`` token and scanning continues.
 
-The handlers live in five modules, one per concern: ``scan_module`` (between
-statements), ``scan_ops`` and ``scan_u`` (Unix operators, Unix words), ``scan_p``
-(Python text), all on top of ``scan_state``.
+The handlers are functions of a ``ScanState`` and their frame, in modules of one
+concern each: ``scan_module`` (between statements), ``scan_ops`` and ``scan_u``
+(Unix operators, Unix words), ``scan_p`` and ``scan_pforms`` (Python text, the xoxo
+forms in it), all on top of ``scan_state``.
 """
 
-from typing import TYPE_CHECKING, Any
+from collections.abc import Callable
+from typing import Any
 
-from xoxo.syntax.scan_module import ModuleScanner
-from xoxo.syntax.scan_ops import UOperatorScanner
-from xoxo.syntax.scan_p import PScanner
+from xoxo.syntax.scan_module import scan_module
+from xoxo.syntax.scan_ops import finish_u, scan_u_list
+from xoxo.syntax.scan_p import scan_p, scan_p_str
+from xoxo.syntax.scan_state import ScanState
+from xoxo.syntax.scan_u import scan_u_dq
 from xoxo.syntax.source import SourceFile
 from xoxo.syntax.tokens import FrameKind, Mode, ScanResult
 
-if TYPE_CHECKING:
-    from collections.abc import Callable
+# Each handler takes the frame class of its kinds: the table cannot say so in a type.
+_HANDLERS: dict[FrameKind, Callable[[ScanState, Any], None]] = {
+    FrameKind.MODULE: scan_module,
+    FrameKind.U_LIST: scan_u_list,
+    FrameKind.U_DQ: scan_u_dq,
+    FrameKind.P_STR: scan_p_str,
+    FrameKind.P_REGION: scan_p,
+    FrameKind.P_BRACKET: scan_p,
+    FrameKind.P_FFIELD: scan_p,
+}
 
 
 def scan(
@@ -33,24 +45,11 @@ def scan(
     at that point, with the ``MODULE`` frame always at the bottom.
     """
     text = src.text if stop is None else src.text[:stop]
-    return _Scanner(text, default, complete=stop is None).run()
-
-
-class _Scanner(ModuleScanner, UOperatorScanner, PScanner):
-    def run(self) -> ScanResult:
-        handlers: dict[FrameKind, Callable[[Any], None]] = {  # each takes its own frame
-            FrameKind.MODULE: self.scan_module,
-            FrameKind.U_LIST: self.scan_u_list,
-            FrameKind.U_DQ: self.scan_u_dq,
-            FrameKind.P_STR: self.scan_p_str,
-            FrameKind.P_REGION: self.scan_p,
-            FrameKind.P_BRACKET: self.scan_p,
-            FrameKind.P_FFIELD: self.scan_p,
-        }
-        stack, n = self.stack, self.n
-        while self.pos < n:
-            frame = stack[-1]
-            handlers[frame.kind](frame)
-        if self.eof_is_eol:
-            self.finish_u()
-        return self.result()
+    state = ScanState(text, default, complete=stop is None)
+    stack, n = state.stack, state.n
+    while state.pos < n:
+        frame = stack[-1]
+        _HANDLERS[frame.kind](state, frame)
+    if state.eof_is_eol:
+        finish_u(state)
+    return state.result()

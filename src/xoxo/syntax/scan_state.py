@@ -1,5 +1,7 @@
 """State and helpers shared by the scanner's frame handlers (ARCHITECTURE.md §7.1)."""
 
+import re
+
 from xoxo.syntax.diagnostics import Diagnostic
 from xoxo.syntax.source import Span
 from xoxo.syntax.tokens import (
@@ -16,6 +18,10 @@ from xoxo.syntax.tokens import (
 )
 
 BLANKS = " \t"
+NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")  # a variable name
+VALUE_PIPES = {"|>": Tok.VPIPE, "?>": Tok.RPIPE, "<|": Tok.LPIPE}
+# What may follow a `&` that ends a statement (instead of an operand after it).
+AFTER_AMPERSAND = ("\n", "#", ")", ";")
 
 _U_FRAMES = frozenset({FrameKind.U_LIST, FrameKind.U_DQ, FrameKind.U_SQ})
 _P_FRAMES = frozenset(
@@ -23,12 +29,22 @@ _P_FRAMES = frozenset(
 )
 
 
+def _closed_by_paren(frame: Frame) -> bool:
+    """Whether a `)` ends ``frame``: `$(`, `?(`, a group, `@(`, a bracket."""
+    if isinstance(frame, UListFrame):
+        return frame.delimited
+    return frame.opener is Tok.PSUBST_OPEN or (
+        isinstance(frame, PBracketFrame) and frame.closer == ")"
+    )
+
+
 class ScanState:
     """The text, the position, the output and the frame stack of one scan.
 
-    Handlers (one per frame kind, in the mixins) read a token at ``pos`` through
-    these helpers. They talk to each other only through the stack: a frame that meets
-    something it does not own pops itself and leaves it to the frame below.
+    The handlers (functions of ``state`` and a frame, one module per concern) read a
+    token at ``pos`` through these helpers. They talk to each other only through the
+    stack: a frame that meets something it does not own pops itself and leaves it to
+    the frame below.
     """
 
     def __init__(self, text: str, default: Mode, *, complete: bool) -> None:
@@ -67,6 +83,10 @@ class ScanState:
             return True
         return False
 
+    def space_after(self, pos: int) -> bool:
+        """Whether ``pos`` is at whitespace or the end of the line."""
+        return self.at_eol(pos) or (pos < self.n and self.text[pos] in BLANKS)
+
     def at_eol(self, pos: int) -> bool:
         """Whether ``pos`` is the end of a line."""
         if pos >= self.n:
@@ -76,6 +96,10 @@ class ScanState:
     def line_end(self, pos: int) -> int:
         end = self.text.find("\n", pos)
         return self.n if end < 0 else end
+
+    def after_ampersand(self, pos: int) -> str:
+        """The rest of the line after the `&` at ``pos``, without leading blanks."""
+        return self.text[pos + 1 : self.line_end(pos)].lstrip(BLANKS)
 
     def skip_blanks(self) -> None:
         text, pos, n = self.text, self.pos, self.n
@@ -96,24 +120,9 @@ class ScanState:
         """Whether newlines in a P frame continue the line (it sits in brackets)."""
         return frame.kind is not FrameKind.P_REGION or frame.opener is Tok.PSUBST_OPEN
 
-    @staticmethod
-    def closed_by_paren(frame: Frame) -> bool:
-        """Whether a `)` ends ``frame``: `$(`, `?(`, a group, `@(`, a bracket."""
-        if isinstance(frame, UListFrame):
-            return frame.delimited
-        return frame.opener is Tok.PSUBST_OPEN or (
-            isinstance(frame, PBracketFrame) and frame.closer == ")"
-        )
-
     def paren_closes_below(self) -> bool:
         """Whether a `)` would end a frame below the top one."""
-        return any(self.closed_by_paren(f) for f in self.stack[:-1])
-
-    def outer_mode(self) -> Mode:
-        """The mode of the text that holds the top frame (where its opener is)."""
-        return (
-            self.mode_of(self.stack[-2]) if len(self.stack) > 1 else self.line_default
-        )
+        return any(_closed_by_paren(f) for f in self.stack[:-1])
 
     # --- writing -------------------------------------------------------------------
 

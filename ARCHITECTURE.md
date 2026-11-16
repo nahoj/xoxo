@@ -519,7 +519,10 @@ The handlers are plain functions over a `ScanState` (text, position, tokens, sta
 `emit`/`error`), one module per concern (§5.1). Handlers talk to each other only through
 the stack: a frame that meets something it does not own pops itself and leaves it to the
 frame below. (M2 built them as mixins of one class, which needed `_u_`/`_p_`/`_pf_`
-prefixes against name collisions and duplicated helpers; T3.2 turns them into modules.)
+prefixes against name collisions and duplicated helpers; T3.2 made them modules. The
+dispatch table `scanner._HANDLERS` pairs each frame kind with the handler of its frame
+class; the module imports form a DAG: `scan_ops` → `scan_u`, `scan_p` → `scan_pforms`,
+all → `scan_state`.)
 
 **A prefix is not a whole text.** With `stop`, the end of the text is not a line end:
 where a rule looks at the next character (`|$` + space, `$` + space, `:` + space, `&` +
