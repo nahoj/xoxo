@@ -1,0 +1,37 @@
+"""What providers read (ARCHITECTURE.md §13.2).
+
+The shell implements ``Sources`` over the session and the backend; tests use a
+dict-backed fake. That is what makes the runtime-independence property testable: the
+contexts never depend on a source, the candidates do.
+"""
+
+from collections.abc import Iterable, Mapping
+from typing import Protocol
+
+
+class Sources(Protocol):
+    """The runtime data that candidates are made of."""
+
+    def commands(self) -> Mapping[str, str]:
+        """Command names, each as `"alias"` or `"executable"`."""
+        ...
+
+    def env_names(self) -> Iterable[str]:
+        """The names of the environment variables."""
+        ...
+
+    def env_str(self, name: str) -> str | None:
+        """The string a child process sees for ``name`` (`$HOME/…` path prefixes)."""
+        ...
+
+    def env_doc(self, name: str) -> str | None:
+        """What is documented about a variable, or None."""
+        ...
+
+    def namespace(self) -> Mapping[str, object]:
+        """The live namespace of the session: read with ``getattr_static`` only."""
+        ...
+
+    def cwd(self) -> str:
+        """The current directory."""
+        ...

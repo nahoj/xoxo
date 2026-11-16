@@ -20,7 +20,7 @@ class ScanCache:
         # One snapshot, replaced whole: a completion thread may overlap the next call.
         self._last: tuple[str, ScanResult] | None = None
 
-    def scan(self, text: str, stop: int | None = None) -> ScanResult:
+    def scan(self, text: str, *, stop: int | None = None) -> ScanResult:
         """The result of ``scan(SourceFile(…, text), stop=stop)``."""
         scanned = text if stop is None else text[:stop]
         src = SourceFile("<cache>", text)

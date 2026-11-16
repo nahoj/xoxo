@@ -1,6 +1,6 @@
 """Test doubles."""
 
-from collections.abc import Mapping, MutableMapping, Sequence
+from collections.abc import Iterable, Mapping, MutableMapping, Sequence
 from pathlib import Path
 from typing import Literal
 
@@ -45,6 +45,8 @@ class FakeBackend:
         self.background: list[bool] = []
         self.events: list[str] = []
         self.env: MutableMapping[str, object] = {}
+        self.env_docs: dict[str, str] = {}
+        self.commands: dict[str, Literal["alias", "executable"]] = {}
         self.dirstack: list[str] = []
         self.exit_status: int | None = None
         self.interactive = False
@@ -90,9 +92,49 @@ class FakeBackend:
         self.interactive = True
 
     def command_names(self) -> Mapping[str, Literal["alias", "executable"]]:
-        return {}
+        return self.commands
+
+    def env_doc(self, name: str) -> str | None:
+        return self.env_docs.get(name)
 
 
 def _write(redirect: Redirect, data: bytes) -> None:
     with Path(str(redirect.target)).open("ab" if redirect.mode == "a" else "wb") as f:
         f.write(data)
+
+
+class FakeSources:
+    """Dict-backed ``Sources``: what completion reads, with nothing real behind it."""
+
+    def __init__(
+        self,
+        *,
+        commands: Mapping[str, str] | None = None,
+        env: Mapping[str, str] | None = None,
+        env_docs: Mapping[str, str] | None = None,
+        namespace: Mapping[str, object] | None = None,
+        cwd: str = "/",
+    ) -> None:
+        self._commands = dict(commands or {})
+        self.env = dict(env or {})
+        self.env_docs = dict(env_docs or {})
+        self._namespace = dict(namespace or {})
+        self._cwd = cwd
+
+    def commands(self) -> Mapping[str, str]:
+        return self._commands
+
+    def env_names(self) -> Iterable[str]:
+        return list(self.env)
+
+    def env_str(self, name: str) -> str | None:
+        return self.env.get(name)
+
+    def env_doc(self, name: str) -> str | None:
+        return self.env_docs.get(name)
+
+    def namespace(self) -> Mapping[str, object]:
+        return self._namespace
+
+    def cwd(self) -> str:
+        return self._cwd

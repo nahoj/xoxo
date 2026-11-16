@@ -54,7 +54,7 @@ class Analyzer:
     def analyze(self, text: str, cursor: int) -> Context:
         """What the user is completing at ``cursor`` in ``text``."""
         cursor = max(0, min(cursor, len(text)))
-        return _context(text, cursor, self._cache.scan(text, cursor))
+        return _context(text, cursor, self._cache.scan(text, stop=cursor))
 
 
 def analyze(text: str, cursor: int) -> Context:

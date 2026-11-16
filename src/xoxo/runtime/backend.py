@@ -59,3 +59,7 @@ class Backend(Protocol):
     def command_names(self) -> Mapping[str, Literal["alias", "executable"]]:
         """Every command name known to the runtime, with its kind."""
         ...
+
+    def env_doc(self, name: str) -> str | None:
+        """What the runtime documents about a variable, or None."""
+        ...

@@ -1,0 +1,34 @@
+"""``Sources`` for completion, over the session (ARCHITECTURE.md §13.2)."""
+
+import os
+from collections.abc import Iterable, Mapping
+
+from xoxo.runtime.session import Session
+
+
+class SessionSources:
+    """The commands, the environment and the namespace of a running session."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def commands(self) -> Mapping[str, str]:
+        return self._session.backend.command_names()
+
+    def env_names(self) -> Iterable[str]:
+        return list(self._session.backend.env)
+
+    def env_str(self, name: str) -> str | None:
+        return self._session.backend.env_str(name)
+
+    def env_doc(self, name: str) -> str | None:
+        return self._session.backend.env_doc(name)
+
+    def namespace(self) -> Mapping[str, object]:
+        return self._session.namespace
+
+    def cwd(self) -> str:
+        try:
+            return os.getcwd()
+        except OSError:  # the directory was removed under us
+            return self._session.backend.env_str("PWD") or "/"

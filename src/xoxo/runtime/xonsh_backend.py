@@ -153,3 +153,6 @@ class XonshBackend:
         )
         names.update(dict.fromkeys(XSH.aliases, "alias"))
         return names
+
+    def env_doc(self, name: str) -> str | None:
+        return XSH.env.get_docs(name).doc or None

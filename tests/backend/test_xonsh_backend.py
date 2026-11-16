@@ -355,3 +355,10 @@ def test_bang_and_a_failing_pipeline(session: Session) -> None:
     assert o.run([o.cmd(["false"])], bang=True).rc == 0
     assert o.last().rc == 0
     assert o.run([o.cmd(["true"])], bang=True).rc == 1
+
+
+def test_env_doc_of_a_documented_variable(xonsh_session: XonshBackend) -> None:
+    doc = xonsh_session.env_doc("XONSH_SHOW_TRACEBACK")
+    assert doc is not None
+    assert doc.startswith("Controls if a traceback is shown")
+    assert xonsh_session.env_doc("XOXO_UNDOCUMENTED_VARIABLE") is None
