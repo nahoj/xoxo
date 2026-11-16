@@ -5,6 +5,7 @@ import re
 from xoxo.syntax.diagnostics import Diagnostic
 from xoxo.syntax.source import Span
 from xoxo.syntax.tokens import (
+    Checkpoint,
     Frame,
     FrameKind,
     Mode,
@@ -60,6 +61,25 @@ class ScanState:
         # The mode of a statement that starts on the current line (indentation rule).
         self.line_default = default
         self.first_statement = True  # no statement seen yet (for `@@`)
+        self.checkpoints: list[Checkpoint] = []
+
+    @classmethod
+    def resumed(
+        cls, text: str, prior: ScanResult, at: Checkpoint, *, complete: bool
+    ) -> "ScanState":
+        """The state of a scan that continues ``prior`` from its checkpoint ``at``.
+
+        What precedes the checkpoint is copied; ``text`` must start with the text that
+        ``prior`` scanned up to ``at.offset``.
+        """
+        state = cls(text, at.stmt_default, complete=complete)
+        state.pos = at.offset
+        state.first_statement = not at.statement_seen
+        state.tokens = prior.tokens[: at.tokens]
+        state.diagnostics = prior.diagnostics[: at.diagnostics]
+        # Those up to and including ``at``: the scan does not pass it again.
+        state.checkpoints = [c for c in prior.checkpoints if c.offset <= at.offset]
+        return state
 
     # --- reading -------------------------------------------------------------------
 
@@ -186,5 +206,23 @@ class ScanState:
     def pop(self) -> None:
         self.stack.pop()
 
+    def checkpoint(self, frame: ModuleFrame) -> None:
+        """Record the line start at the position as a place where a scan can resume."""
+        self.checkpoints.append(
+            Checkpoint(
+                self.pos,
+                frame.stmt_default,
+                not self.first_statement,
+                len(self.tokens),
+                len(self.diagnostics),
+            )
+        )
+
     def result(self) -> ScanResult:
-        return ScanResult(self.tokens, self.stack, self.diagnostics, self.line_default)
+        return ScanResult(
+            self.tokens,
+            self.stack,
+            self.diagnostics,
+            self.line_default,
+            self.checkpoints,
+        )

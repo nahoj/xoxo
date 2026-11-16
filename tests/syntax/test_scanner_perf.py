@@ -1,7 +1,8 @@
 """Scan speed (A§13.8, A§7.1). Run with `pytest -m perf`.
 
-The budget for the analysis of a 2 kB buffer is 1 ms at the 99th percentile; the
-threshold here is three times that, to absorb slower CI machines (study §4.8).
+Budgets (A§13.8): a full scan of 2 kB is a guard at 3 ms p99; after a one-character
+edit on the last line of 10 kB, a cached scan costs at most 1 ms p99. The thresholds
+here are three times the budgets, to absorb slower CI machines (study §4.8).
 """
 
 import statistics
@@ -11,6 +12,7 @@ from collections.abc import Callable
 import pytest
 
 from tests.cases import mixed_text
+from xoxo.syntax.scan_cache import ScanCache
 from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile
 
@@ -38,7 +40,7 @@ def scan_of(size: int) -> Callable[[], object]:
 
 
 # (size in characters, p99 threshold in ms)
-SIZES = [(100, 0.5), (2_000, 3.0)]
+SIZES = [(100, 0.5), (2_000, 9.0)]
 
 
 @pytest.mark.parametrize(("size", "limit"), SIZES)
@@ -51,3 +53,13 @@ def test_scan_time_grows_linearly() -> None:
     small = statistics.median(timings_ms(scan_of(2_000), 60))
     large = statistics.median(timings_ms(scan_of(10_000), 30))
     assert large <= 7 * small
+
+
+def test_cached_scan_after_an_edit_on_the_last_line() -> None:
+    """The cost is that of the edited line, not of the 10 kB before it."""
+    text = mixed_text(10_000).rsplit("\n", 1)[0] + "\nls -la | grep py"
+    cache = ScanCache()
+    cache.scan(text)
+    edited = [text + "x", text]  # alternate: every call is a one-character edit
+    calls = iter(range(10**6))
+    assert p99_ms(lambda: cache.scan(edited[next(calls) % 2])) <= 3.0

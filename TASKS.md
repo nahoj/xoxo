@@ -771,7 +771,7 @@ real process, several statements per run.
 ## M4 — Completion engine
 
 - [x] T4.0 M3 review fixes
-- [ ] T4.1 Resumable scans (`syntax.scan_cache`)
+- [x] T4.1 Resumable scans (`syntax.scan_cache`)
 - [ ] T4.2 Cached analysis (`Analyzer`)
 - [ ] T4.3 Sources and result types
 - [ ] T4.4 Ranking

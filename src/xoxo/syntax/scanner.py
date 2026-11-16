@@ -20,7 +20,7 @@ from xoxo.syntax.scan_p import scan_p, scan_p_str
 from xoxo.syntax.scan_state import ScanState
 from xoxo.syntax.scan_u import scan_u_dq
 from xoxo.syntax.source import SourceFile
-from xoxo.syntax.tokens import FrameKind, Mode, ScanResult
+from xoxo.syntax.tokens import Checkpoint, FrameKind, Mode, ScanResult
 
 # Each handler takes the frame class of its kinds: the table cannot say so in a type.
 _HANDLERS: dict[FrameKind, Callable[[ScanState, Any], None]] = {
@@ -35,7 +35,11 @@ _HANDLERS: dict[FrameKind, Callable[[ScanState, Any], None]] = {
 
 
 def scan(
-    src: SourceFile, *, default: Mode = Mode.U, stop: int | None = None
+    src: SourceFile,
+    *,
+    default: Mode = Mode.U,
+    stop: int | None = None,
+    resume: tuple[ScanResult, Checkpoint] | None = None,
 ) -> ScanResult:
     """Scan ``src`` into tokens and open frames.
 
@@ -43,9 +47,17 @@ def scan(
     continue (what completion needs): where the rules look at what follows a word, the
     end of the text is not taken as a line end. The result's stack is the open frames
     at that point, with the ``MODULE`` frame always at the bottom.
+
+    ``resume`` is an earlier result and one of its checkpoints, at or before the first
+    character where ``src`` differs from the text of that result: the scan starts
+    there and gives the result of a whole scan (``default`` is then the earlier one).
     """
     text = src.text if stop is None else src.text[:stop]
-    state = ScanState(text, default, complete=stop is None)
+    complete = stop is None
+    if resume is None:
+        state = ScanState(text, default, complete=complete)
+    else:
+        state = ScanState.resumed(text, *resume, complete=complete)
     stack, n = state.stack, state.n
     while state.pos < n:
         frame = stack[-1]

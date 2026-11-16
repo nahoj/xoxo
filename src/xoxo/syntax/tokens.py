@@ -214,6 +214,20 @@ class PStringFrame(Frame):
     next_field: int = 0  # index in ``string.fields`` of the next field
 
 
+@dataclass(frozen=True, slots=True)
+class Checkpoint:
+    """The whole scanner state at a line start between statements (A§7.1).
+
+    Only the ``MODULE`` frame is open there, so this is all a scan needs to continue.
+    """
+
+    offset: int  # the line start
+    stmt_default: Mode  # of the MODULE frame
+    statement_seen: bool  # for the `@@` rule
+    tokens: int  # how many tokens precede the offset
+    diagnostics: int  # how many diagnostics precede the offset
+
+
 @dataclass(slots=True)
 class ScanResult:
     """Tokens, the frames still open at the end (or at ``stop``), and diagnostics."""
@@ -222,3 +236,4 @@ class ScanResult:
     stack: list[Frame] = field(default_factory=list)
     diagnostics: list[Diagnostic] = field(default_factory=list)
     next_default: Mode = Mode.U  # the mode of a statement starting at the end
+    checkpoints: list[Checkpoint] = field(default_factory=list)  # by offset

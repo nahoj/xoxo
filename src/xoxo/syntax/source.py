@@ -6,6 +6,7 @@ like Python's ``ast``; ``utf8_col`` gives the byte column that ``ast`` uses.
 
 from bisect import bisect_right
 from dataclasses import dataclass
+from functools import cached_property
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,8 +23,13 @@ class SourceFile:
     def __init__(self, name: str, text: str) -> None:
         self.name = name
         self.text = text
-        self._line_starts = [0]
-        self._line_starts.extend(i + 1 for i, c in enumerate(text) if c == "\n")
+
+    @cached_property
+    def _line_starts(self) -> list[int]:
+        """Computed on first use: scanning a text does not need it."""
+        starts = [0]
+        starts.extend(i + 1 for i, c in enumerate(self.text) if c == "\n")
+        return starts
 
     @property
     def line_count(self) -> int:

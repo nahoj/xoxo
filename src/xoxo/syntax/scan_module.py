@@ -24,6 +24,7 @@ def scan_module(state: ScanState, frame: ModuleFrame) -> None:
     if char == "\n":
         state.emit(Tok.NEWLINE, pos, pos + 1, state.line_default)
         state.line_default = frame.stmt_default
+        state.checkpoint(frame)
     elif char == ";":
         state.emit(Tok.SEMI, pos, pos + 1, state.line_default)
     elif char == "&":
