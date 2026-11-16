@@ -248,7 +248,11 @@ previous milestone is built.
 - [ ] T2.11 Completion contexts for P positions and the full table
 
 The parser of M1 keeps rejecting every new token kind as "not implemented yet" (except
-continuation tokens, which it skips); M3 and M5 teach it the new forms.
+continuation tokens, which it skips); M3 and M5 teach it the new forms. `W_TEXT` is the
+one kind it already accepts and lowers as a constant: once T2.4 lets glob characters
+(`*`, `?`, `[`) and a leading `~` into `W_TEXT`, the parser must reject such unquoted
+words ("globs: not implemented yet", "tilde expansion: not implemented yet") until M3
+expands them, or `ls *.py` would silently pass a literal `*.py` (A§1 principle 5).
 
 ### T2.1 Python string lexer (`pylex`)
 
@@ -270,7 +274,10 @@ continuation tokens, which it skips); M3 and M5 teach it the new forms.
   and strings.
 - **Files**: `src/xoxo/syntax/scanner.py`, `tests/syntax/test_scanner.py`.
 - **Start**: T2.1.
-- **Done**: the `Frame` stack of A§6.1/A§7.2 drives scanning; `P_REGION`, `P_BRACKET`,
+- **Done**: the `Frame` stack of A§6.1/A§7.2 drives scanning, with the root `MODULE`
+  frame always at the bottom (it holds `stmt_default`, so the scanner keeps no default
+  of its own; `stop=n` between statements returns `[MODULE]`: update T1.3's stop rows);
+  ERROR tokens take the mode of the text they are in; `P_REGION`, `P_BRACKET`,
   `P_STR`, `P_FFIELD` frames work; P text yields `PY`, `PY_STR`, `PY_OPEN`/`PY_CLOSE`,
   `NEWLINE` (only at bracket depth 0), `CONT` (backslash-newline, newlines inside
   brackets), `SEMI`, `COMMENT`, `INDENT`; `HEADER_COLON` per A§7.4 (first `:` at depth 0
@@ -400,7 +407,9 @@ continuation tokens, which it skips); M3 and M5 teach it the new forms.
   constructors, one row per line.
 - **Refs**: A§13.1, completion study §3.2, §4.1, §4.8.
 - **Pitfalls**: analyze must not look at any runtime state (it takes no `Sources`); the
-  OPEN-1 first word is a command while it is being typed (row 4).
+  OPEN-1 first word is a command while it is being typed (row 4). At a statement start
+  take the default mode from the scan (`MODULE`/frame `stmt_default` and the indentation
+  rule of A§7.2), do not re-derive it.
 
 ### T2.11 Completion contexts for P positions and the full table
 

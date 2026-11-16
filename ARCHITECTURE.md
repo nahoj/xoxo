@@ -225,7 +225,7 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 
 | Module | Concern | Public API | Depends on |
 |---|---|---|---|
-| `cli` | entry point | `main(argv: list[str] \| None = None) -> int`. `xoxo` (REPL), `xoxo FILE [ARGS…]`, `xoxo -c CODE`, `--no-rc`, `--complete TEXT [--cursor N]` (JSON output, like Oils' `compexport`), `--dump {tokens,ast,python} FILE` (debug) | shell, compiler, syntax |
+| `cli` | entry point | `main(argv: list[str] \| None = None) -> int`. `xoxo` (REPL), `xoxo FILE [ARGS…]`, `xoxo -c CODE`, `--no-rc`, `--complete TEXT [--cursor N]` (JSON output, like Oils' `compexport`), `--dump {tokens,ast,python} (-c CODE | FILE)` (debug) | shell, compiler, syntax |
 | `config` | user settings | `config: Config` (dataclass: `prompt: str \| Callable[[], str]`, `history_path: Path`, `completion_timeout: float = 2.0`, `carapace: bool = True`) | stdlib |
 | `syntax.source` | text and positions | `SourceFile(name, text)`: `.line_col(offset) -> (line, col)`, `.offset(line, col)`, `.utf8_col(offset)`, `.line_text(line)`; `Span(start, end)` | – |
 | `syntax.tokens` | token and frame types | `Tok` (enum), `Token`, `Mode`, `FrameKind`, `Frame` (§6.1) | – |
@@ -236,6 +236,7 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `syntax.parser` | tokens → AST | `parse(src: SourceFile, *, default: Mode = Mode.U) -> Module` (raises `XoxoSyntaxError`) | scanner, nodes |
 | `syntax.status` | input completeness | `status(text: str) -> InputStatus` (`COMPLETE`, `INCOMPLETE`, `INVALID`) | scanner |
 | `syntax.diagnostics` | errors | `Diagnostic(span, message, hint)`, `XoxoSyntaxError(diagnostic, src)` with `.render() -> str` | source |
+| `syntax.sexpr` | AST printer | `sexpr(node) -> str` (one-line s-expression; parser tests, `--dump ast`) | nodes |
 | `compiler` (`__init__`) | facade | `compile_xoxo(src: SourceFile, *, interactive: bool) -> CodeType` (registers source in `linecache`) | all of compiler |
 | `compiler.abi` | names used by generated code | `OPS = "__xoxo__"`, method name constants | – |
 | `compiler.posmap` | rewritten → source positions | `PosMap` (segments), `remap(tree, posmap, src)`, `map_syntax_error(err, posmap, src)` | source |
@@ -262,10 +263,11 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `completion.engine` | orchestration | `Engine(sources).complete(text, cursor) -> Completions`; timeouts, markers, warm-up | all above |
 | `completion.ptk` | ptk adapter | `XoxoCompleter(engine)` (`prompt_toolkit.completion.Completer`) | engine |
 | `shell.startup` | build a session | `start_session(*, interactive: bool, rc: bool) -> Session` | runtime, xonsh_backend |
-| `shell.execute` | run source | `run_source(session, src: SourceFile, *, interactive) -> int`, `run_file(session, path, argv) -> int` | compiler, errors |
+| `shell.execute` | run source | `run_source(session, src: SourceFile, *, interactive) -> int`, `run_file(session, path, argv) -> int` (both let `SystemExit` from `exit` propagate), `exit_code(SystemExit) -> int`, `open_script(path) -> SourceFile \| None` | compiler, errors |
 | `shell.repl` | input loop | `Repl(session).run() -> int` | keys, prompt, execute, completion.ptk |
 | `shell.keys` | key bindings | `make_bindings() -> KeyBindings` | syntax.status |
 | `shell.prompt` | prompt text | `prompt_text() -> AnyFormattedText` | config |
+| `shell.dump` | debug views | `dump(src, stage: Literal["tokens", "ast", "python"]) -> str` (`--dump`) | syntax, compiler |
 | `shell.errors` | user-facing errors | `report(exc, *, interactive) -> None` (trimmed tracebacks, syntax errors, one-line `CommandError`) | syntax.diagnostics |
 
 
@@ -319,8 +321,11 @@ class Token:
     space_before: bool             # whitespace (or start of line) precedes it; decides word
                                    # boundaries and `?>`, `|$ `, `$ `, `@ `
     value: str | int | None = None # e.g. variable name, redirect op, indent width
+    diagnostic: Diagnostic | None = None  # set on ERROR tokens (same object as in
+                                   # ScanResult.diagnostics)
 
 class FrameKind(Enum):
+    MODULE       # the root: always stack[0], never popped; holds the file's stmt_default
     U_LIST       # a U list: statement, `$ `, `$(`, `?(`, group; or a pipeline after `|$ `
     U_DQ         # inside "…" / """…"""
     U_SQ         # inside an unclosed '…' (only seen when the text ends there)
@@ -344,7 +349,8 @@ class Frame:                       # mutable; the scanner's stack
 
 class ScanResult:
     tokens: list[Token]
-    stack: list[Frame]             # frames still open at the end (or at `stop`)
+    stack: list[Frame]             # frames still open at the end (or at `stop`);
+                                   # stack[0] is the MODULE frame
     diagnostics: list[Diagnostic]
 ```
 
@@ -433,8 +439,8 @@ class Result:
     cmd: str                       # display form of the pipeline, for messages
     def __bool__(self) -> bool: return self.rc == 0
     def inverted(self) -> Result   # `! p`
-    def __eq__(self, other)        # Result vs int/str raises TypeError (§6.1 of the spec)
-    __hash__ = object.__hash__
+    def __eq__(self, other)        # by value; Result vs int/str raises TypeError (§6.1 of the spec)
+    def __hash__(self) -> int      # by value, consistent with __eq__ (all fields are immutable)
     def __repr__(self) -> str      # <rc=0>, <rc=1 err='…'> (truncated)
 
 class Job:                         # background pipeline, `p &`, `?(p &)`
@@ -471,6 +477,7 @@ review "Is rule 1 achievable?").
 
 | Frame | Pushed by | Popped by |
 |---|---|---|
+| `MODULE` (`stmt_default` U, or P after `@@`) | the scanner, before the first token | never |
 | `U_LIST` (`list_ctx=True`) | U statement start; `$ ` (open form); `$(`; `?(`; `(` at command position | statement end (`NEWLINE`, `SEMI`, `AMP`) for statement and `$ ` frames; `)` for the others; `HEADER_COLON` when `in_header`; for `$ ` also the `)` of an enclosing delimited form |
 | `U_LIST` (`pipeline_only=True`, `list_ctx=False`) | `\|$ ` | the end of the pipeline: a value pipe, `&&`/`\|\|` (error: not in a list), and the enders of the enclosing frame |
 | `U_DQ` | `"`, `"""` in U | matching quote |
@@ -479,9 +486,10 @@ review "Is rule 1 achievable?").
 | `P_BRACKET` | `(` `[` `{` in P | matching closer (mismatch: ERROR) |
 | `P_STR`, `P_FFIELD` | via `pylex` (PEP 701) | end quote / matching `}` |
 
-`stmt_default`: the module frame has U (or P after `@@`). Any statement inside an
-indented line or after a `HEADER_COLON` on the same line has default P. Statements after
-`;` take the default of the line's first statement.
+`stmt_default`: the `MODULE` frame has U (or P after `@@`); between statements the stack
+is `[MODULE]`, never empty, so `scan(stop=n)` (and `analyze`) always know the default.
+Any statement inside an indented line or after a `HEADER_COLON` on the same line has
+default P. Statements after `;` take the default of the line's first statement.
 
 ### 7.3 Statement start (spec §2, review P1/P2)
 
@@ -783,7 +791,8 @@ class Ops:
 every command; a `stdin` value is written to a temp file (§8.3) and becomes
 `Redirect(0, "r", tmp)` on the first command; `<<< word` likewise. (2) `flush_std()`.
 (3) `backend.start(commands, background=False).wait()`. (4) read and delete temp files;
-build `Result`; apply `bang`; set `session.last_result`. (5) return.
+build `Result`; apply `bang`; set `session.last_result`. (5) if `backend.take_exit()`
+is not `None` (the pipeline ran `exit`), raise `SystemExit(status)`; else return.
 
 Words are expanded when `cmd`/`word`/`redir` are evaluated, which Python does left to
 right before `run` is called: all words of a pipeline are expanded before any command
@@ -814,8 +823,8 @@ aliases and `os.system` follow it.
   stripped text of `tmp`; any other value is returned unchanged (spec §4.1, §12).
 - `subshell(thunk, redirects)`: snapshot cwd, `{k: copy(v) for k in env}`, dirstack and
   umask; run under `destination(redirects)`; restore everything; catch `SystemExit` from
-  `exit`, clear the backend's pending exit, and return `Result(rc=code)`. Redirections
-  of a group may be `<`, `>`, `>>`, `2>`, `2>>`, `&>`, `&>>` (review G2: the destination
+  `exit` (raised by `run`, which already cleared the backend's pending exit), and return
+  `Result(rc=code)`. Redirections of a group may be `<`, `>`, `>>`, `2>`, `2>>`, `&>`, `&>>` (review G2: the destination
   is a triple of fds); target-less captures on groups are not in the MVP.
 
 Temp files live in one private directory per session (`tempfile.mkdtemp(prefix="xoxo-")`,
@@ -832,7 +841,8 @@ removed at exit).
 class Proc(Protocol):
     pids: tuple[int, ...]
     def wait(self) -> tuple[int, ...]       # per-command statuses, normalized:
-                                            # signal n → 128+n; not started → 127
+                                            # signal n → 128+n; not started → 127;
+                                            # stopped (^Z) → 148 until jobs (M6/M7)
     @property
     def done(self) -> bool
 
@@ -858,11 +868,11 @@ path/fd-based (Oils study §7): no xonsh object reaches generated code or users.
 | Method | xonsh internals used |
 |---|---|
 | `__init__(namespace)` | `xonsh.built_ins.XSH.load(ctx=namespace, execer=xonsh.execer.Execer(filename="<xonsh>"))`; then pins `XONSH_SUBPROC_CMD_RAISE_ERROR=False`, `XONSH_CAPTURE_ALWAYS=False` (these change what `hiddenobject` does). xonsh's `Execer` stays `XSH.execer` for xonsh's own needs (string aliases, `source`), so xonsh code is never parsed as xoxo (review R5). No `.xonshrc`, no xontribs. |
-| `start` | build `cmds`: each `Command` → `[*argv, *redir_tuples]`, joined by `"\|"`, plus `"&"` when background; `Redirect` → `("<", p)`, `(">", p)`, `(">>", p)`, `("2>", p)`, `("2>>", p)`, `("2>&1",)`, `("1>&2",)`; `envs=[dict(c.env) or None for c in commands]`; `xonsh.procs.specs.run_subproc(cmds, captured="hiddenobject", envs=envs)`. `XonshError` from opening a target → `RedirectError`. Returns `XonshProc(cp)`. |
-| `XonshProc.wait` | `cp.end()`; `cp.proc is None` → `(127,)`; else `cp.pipestatus` with negative `-n` → `128+n`. |
+| `start` | build `cmds`: each `Command` → `[*argv, *redir_tuples]`, joined by `"\|"`, plus `"&"` when background; `Redirect` → `("<", p)`, `(">", p)`, `(">>", p)`, `("2>", p)`, `("2>>", p)`, `("2>&1",)`, `("1>&2",)`; `envs` parallel to `cmds` (xonsh indexes it by position in `cmds`, so `"\|"` and `"&"` entries get `None`; each command gets `dict(c.env) or None`); `xonsh.procs.specs.run_subproc(cmds, captured="hiddenobject", envs=envs)`. `XonshError` from opening a target → `RedirectError`. `run_subproc` raises `SystemExit` after `exit` (leaving `XSH.exit` set): caught, `start` returns a finished proc with that status, and `take_exit` reports it. Returns `XonshProc(cp)`. |
+| `XonshProc.wait` | `cp.end()`; `cp.proc is None` (xonsh started nothing, e.g. a command not found anywhere in the pipeline) → `(127,) * len(commands)`; else `cp.pipestatus` with negative `-n` → `128+n`, `None` (stopped) → 148. |
 | `env`, `env_str` | `XSH.env`, `XSH.env.get_detyped(name)` |
 | `dirstack` | `xonsh.dirstack.DIRSTACK` |
-| `chdir` | `os.chdir(path)`; `XSH.env["PWD"] = path` |
+| `chdir` | `os.chdir(path)`; `XSH.env["OLDPWD"]` = previous cwd, `XSH.env["PWD"] = os.getcwd()` |
 | `take_exit` | read `XSH.exit`, set it to `None` |
 | `setup_interactive` | `xonsh.main._setup_controlling_terminal()` (private), `xonsh.procs.jobs.ignore_sigtstp()`, `XSH.env["XONSH_INTERACTIVE"] = True` (E8) |
 | `command_names` | `XSH.commands_cache.all_commands` (keys) and `XSH.aliases` |
@@ -1126,7 +1136,8 @@ are documented in `tests/e2e/README` for releases; they are not part of CI.
   with a passing `test_xonsh_compat.py`.
 - **PEP 735 groups**: `dev = ["pytest>=8", "hypothesis>=6", "ruff>=0.8", "mypy>=1.13",
   "pre-commit>=4"]`.
-- **Lint/format**: ruff (template's rule set: E, F, B, I, UP, SIM, TCH, RUF), ruff format.
+- **Lint/format**: ruff (template's rule set: E, F, B, I, UP, SIM, TCH, RUF), ruff format;
+  `extend-exclude = ["*.md"]` (ruff would reformat code blocks in the design docs).
 - **Types**: mypy (the template's choice and xonsh's), `strict = true` for `xoxo.*`;
   `[[tool.mypy.overrides]] module = "xonsh.*"`, `ignore_missing_imports = true`,
   `follow_imports = "skip"`.
