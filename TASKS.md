@@ -1,7 +1,7 @@
 # xoxo build plan (MVP)
 
 Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S§n").
-Milestones M1–M4 are detailed; M5–M7 are outlined and will be detailed after the
+Milestones M1–M5 are detailed; M6–M7 are outlined and will be detailed after the
 previous milestone is built.
 
 
@@ -742,8 +742,35 @@ yet" in the parser (M5, M6).
 - **Refs**: S§14, M3 exit criteria.
 
 
+### M3 review (outcome)
+
+Accepted with fixes. 1948 tests (28 s, of which e2e ≈ 24 s), `-m perf` 5/5, ruff and
+mypy strict pass. T3.1–T3.2 did what they promised: one frame class per state shape,
+handler modules with a DAG of imports, no duplicated helpers; the scanner reads more
+simply than after M2. Deviations accepted and in ARCHITECTURE.md: `glob=False` on
+`expand_word`/`Ops.word` for `NAME=value` (decision 45), "exactly one string" in
+`Ops.cmd`, the lazy `TempDir` with `TempFiles` and `Session.close` at exit, `|&`
+skipping the stderr capture of its command (now part of a general rule, T4.0 fix 4),
+`RedirectError` without xonsh's prefix, `in_header` on the two frame classes that have
+it, `touch` ignoring non-P frames, compact `sexpr` forms, the `$(x)` examples in three
+tests (they must change again in T5.8). Rejected: here-string files made while words
+are expanded and adopted by `run` through their directory (T4.0 fix 3). Findings
+ruled: `<<<` is not globbed (decision 47); xonsh's refusal of stdout redirected
+mid-pipeline and of one fd redirected twice becomes a compile error (decision 46);
+`1>&2` ignoring a later `2> f` is documented with decision 28. No workaround before the
+own runtime. Defects: T4.0 (a redirection alone crashes the parser; found by fuzzing
+`compile_xoxo`, now a property).
+
+Lessons: a "not implemented yet" example must be a construct outside the MVP (`?>`,
+`{a,b}`), or the next milestone rewrites the test; a hypothesis property "compiles or
+raises `XoxoSyntaxError`" over the fragment grammar finds crashes that tables miss;
+e2e tests dominate the suite's time (A§15): one `xoxo -c` per behaviour that needs a
+real process, several statements per run.
+
+
 ## M4 — Completion engine
 
+- [ ] T4.0 M3 review fixes
 - [ ] T4.1 Resumable scans (`syntax.scan_cache`)
 - [ ] T4.2 Cached analysis (`Analyzer`)
 - [ ] T4.3 Sources and result types
@@ -764,6 +791,77 @@ cover the name only; `CmdArg.prefix` is the whole word (a provider that complete
 `--format=%` splits it); a word with a substitution has `value=None` and a raw prefix
 (A§13.1, A§13.6); Python providers must handle `Names`, `Attr`, `Typed(str | Result)`,
 `Module(dotted, members)`; contexts never depend on runtime state, candidates do.
+
+### T4.0 M3 review fixes
+
+- **Concern**: the defects found in the M3 review; no new feature.
+- **Files**: as listed per fix, with their tests.
+- **Start**: M3.
+- **Done**: each fix below, with the rows named; the four checks pass.
+  1. `src/xoxo/syntax/parser.py:212-218` (`_command`): a command made only of
+     redirections (`> f`, `< f`, `2>&1`, `> f; ls`) reaches `assert token is not
+     None` and crashes with `AssertionError` instead of a diagnostic (946 of 60k
+     random texts of the `test_rule1` fragments). Raise "missing command" at the
+     first redirection (A§8). Rows in `test_parser.py`. Add the property that found it,
+     in `tests/compiler/test_lowering.py`: `compile_xoxo` of texts drawn from
+     `test_rule1.FRAGMENTS`, `tests.cases.ALL` and redirection fragments (`> f`,
+     `2>&1`, `<<< x`, `|&`, `! `, `FOO=1 `) raises nothing but `XoxoSyntaxError`.
+  2. `src/xoxo/compiler/lower.py:116-120` (`_redir`): a `<<<` word is globbed, so
+     `cat <<< a*` fails with "no match". Lower it with `glob=False` (decision 47).
+     Golden rows `cat <<< a*` (constant `'a*'`), `cat <<< ~/x`
+     (`O.word(('bare', '~/x'), glob=False)`).
+  3. Here-strings made by `run` (A§6.4, A§10.1): `src/xoxo/runtime/ops.py:117-120`
+     (`Ops.redir` writes the temp file while the words are expanded) and
+     `ops.py:181-184` (`run` adopts every `r` target whose parent is the temp dir): an
+     expansion error in a later word leaves the file until the session ends, the
+     adoption guesses ownership from a path, and `start` (M6) would need it again.
+     `Ops.redir(0, "<<<", w)` returns `[Redirect(0, "here", w)]` and touches no file;
+     `_wire` writes each `here` redirect (`to_stdin_bytes(w + "\n")`) to a file of
+     the pipeline's `TempFiles` and puts `Redirect(0, "r", path)` in its place. Add
+     `"here"` to `Redirect.mode` (`runtime/types.py:15`); remove `TempDir.owns` and
+     `TempFiles.adopt` (`streams.py:29-31`, `55-57`). Rows: `redir(0, "<<<", "a b")`
+     makes no file; `run` gives the backend an `r` redirect whose file holds `a b\n`
+     and is gone afterwards; with a FakeBackend whose `wait` raises
+     `KeyboardInterrupt`, no file is left.
+  4. `ops.py:31-55` (`_wire`): wiring is added even for an fd that the command
+     redirects itself, so `a 2> f |& b` gives xonsh two stderr redirections ("Multiple
+     redirections for stderr"), and so would `?(a 2> /dev/null | b 2>)` in M6. Add a
+     wiring redirect to a command only for an fd that neither its own redirections
+     nor its `|&` route (S§3.3 "written redirections override this wiring", A§10.1);
+     the `|&` special case of the `err` loop becomes this rule. Rows over FakeBackend
+     (`|&` after `2> f`; `err` capture with `2> /dev/null` on the first command), and
+     one real-process row in `tests/backend/test_xonsh_backend.py`
+     (`sh -c 'echo e >&2' 2> f |& cat` writes `e` to `f`).
+  5. Decision 46 in the parser (`parser.py` `_pipeline`/`_command`): redirections
+     that xonsh refuses at run time become compile errors "not implemented yet" with
+     carets: stdout (`>`, `>>`, `&>`, `&>>`, `1>&2`, `>&2`) on a command followed by
+     `|`/`|&`; stdin (`<`, `<<<`) on a command after one; one fd redirected twice in a
+     command (`&>` counts for 1 and 2). Rows: `echo o 1>&2 | cat`, `a > f | b`,
+     `a 2>&1 >/dev/null | b`, `a | b < f`, `echo x | cat <<< y`, `cat < f <<< x`,
+     `a 2> f 2> g`, `a &> f 2>&1`; still accepted: `a 2>&1 | b`, `a < f | b > g`,
+     `a > f 2>&1`, `a 2>&1 > f`, `a 2> f |& b` (fix 4 makes it run). Extend
+     `tests/backend/test_xonsh_compat.py:152` to the stdin and the twice cases
+     (`Multiple inputs for stdin`, `Multiple redirections for stderr`), and add a
+     compat row pinning the dup orders of decision 28 (`2> f 1>&2` leaves `f` without
+     the stdout line).
+  6. One "exactly one string" check: `runtime/expand.py:69-73` (`expand_one`) is
+     used by no code; `Ops.redir` (`ops.py:109-112`) and `Ops.cmd` (`ops.py:151-154`)
+     each count the expanded list themselves. Remove `expand_one` and its tests
+     (`tests/runtime/test_expand.py:238-261`); one private helper in `ops.py` serves
+     both, with the messages they give now; move any row not yet in `test_ops.py`
+     there.
+  7. One glob rule: `lower.py:165` (`_constant`) takes any `*`, `?`, `[` for a glob,
+     while the parser (`parser.py:66`) and `runtime.expand` use the pattern in which
+     an unclosed `[` is literal, so `x[` lowers to a needless
+     `O.word(('bare', 'x['))` (golden row `test_lowering.py:66`). Move the pattern to
+     `syntax/nodes.py` as `GLOB`, with a `Lit.has_glob` property (unquoted and
+     matching), used by `_check_command_name` and `_constant`; the equality test
+     (`test_parser.py:118`) compares `nodes.GLOB` with `expand._GLOB`; the golden
+     row becomes `'x['` (A§9.4).
+- **Refs**: A§6.4, A§8, A§9.4, A§10.1, A§10.6, decisions 28, 46, 47.
+- **Pitfalls**: do fix 4 before fix 5, or `a 2> f |& b` (accepted by the parser)
+  still fails at run time; the e2e tests that check redirection messages keep passing
+  (`test_redirection_errors_are_one_line_with_status_1` uses unopenable targets).
 
 ### T4.1 Resumable scans (`syntax.scan_cache`)
 
@@ -980,40 +1078,326 @@ cover the name only; `CmdArg.prefix` is the whole word (a provider that complete
 - **Refs**: A§13.8, completion study §1.2, §4.8.
 
 
-## M5 — Python side (outline)
+## M5 — Python side
 
-- Parser: module `PRegion` with holes for U statements and P-embedded forms; `$ L`,
-  `?(L)`, `$(L)`, `@(X)` (in words and as `@(list)` in command position), `$NAME`
-  (also in f-string fields, which the scanner accepts since M2), `$?`, `@ ` statements.
-- `compiler.posmap`, `compiler.prewrite` (A§9.2), `ast.parse` per region, hole
-  substitution, position remapping, `SyntaxError` mapping and sentinel stripping.
-- Lowering of `$NAME` as `O.env[...]` subscripts, `$?`, `@(X)` parts, `?(L)`/`$ L`
-  values, `$(L)` (needs `capture` → `streams.destination` + `runtime.subshell`).
-- `compiler.checks`: effect rule, `await`/`yield`/`:=` errors; statement-level P display
-  at the interactive top level.
-- `shell.errors`: tracebacks trimmed, carets from `co_positions()` (A§11), also for
-  `ExpansionError`/`RedirectError` (one line since M3).
-- Exit: golden lowering rows for these forms; position tests (E5 scenario); `@ x = 1`,
-  blocks with `$ cmd`, `n = $(git rev-list --count HEAD)` run; Python completion (the
-  provider is M4's) sees names defined by executed code (e2e).
+- [ ] T5.0 M4 review fixes
+- [ ] T5.1 Positions: `PosMap` and byte columns
+- [ ] T5.2 Parser: Python statements, `$NAME` and `$?` in P
+- [ ] T5.3 Rewriting P regions (`compiler.prewrite`)
+- [ ] T5.4 Lowering P regions: parse, remap, substitute
+- [ ] T5.5 `$ L` and `?(L)`
+- [ ] T5.6 `@(X)`
+- [ ] T5.7 Destination and subshell
+- [ ] T5.8 `$(L)` and `Ops.capture`
+- [ ] T5.9 Effect rule and display
+- [ ] T5.10 Errors at xoxo positions
+- [ ] T5.11 M5 end to end
+
+Lessons from M1–M3 that apply here: the scanner already handles every P form (M2): if a
+task seems to need a scanner change, stop and report; the parser trusts the frames
+(where `$ ` is legal, where a header ends) and does not re-derive them; tables over
+token kinds (`_REDIRECTS`, `_JOINS` in the parser) keep the grammar readable; every
+compile path keeps the property of T4.0 ("compiles or raises `XoxoSyntaxError`"), and
+each task adds its fragments to it; a "not implemented yet" example in a test must be a
+construct outside the MVP (`?>`, `{a,b}`); e2e only where a real process or terminal is
+needed (A§15). Out of M5 and still "not implemented yet": value pipes, `&&`/`||`,
+groups, `&`, captures (M6). Failure rules are M6: every U statement stays unchecked, as at the
+interactive top level, except that `$(…)` raises (decision 18) from T5.8.
+
+### T5.0 M4 review fixes
+
+- **Concern**: the defects found in the M4 review; no new feature.
+- **Files**, **Done**: written by the M4 review.
+- **Start**: M4.
+
+### T5.1 Positions: `PosMap` and byte columns
+
+- **Concern**: rewritten-text positions back to source positions (A§9.2, E5).
+- **Files**: `src/xoxo/compiler/posmap.py`, `src/xoxo/syntax/source.py`
+  (`offset_of_utf8`), `tests/compiler/test_posmap.py`, `tests/syntax/test_source.py`.
+- **Start**: T5.0.
+- **Done**: a `PosMap` built while text is emitted (`copy(src_start, text)`, same
+  length; `replace(src_span, new_text)`); `to_source(offset, *, end=False)` (inside a
+  replaced piece: the piece's source start, or its source end for an end position);
+  `remap(tree, posmap, rewritten, src)` moves every node's `lineno`, `col_offset`,
+  `end_lineno`, `end_col_offset` from the rewritten text to the source (UTF-8 byte
+  columns on both sides); `map_syntax_error(error, posmap, rewritten, src, names) ->
+  XoxoSyntaxError` (placeholder names in the message replaced by the hole's source
+  text). `SourceFile.offset_of_utf8(line, col)` inverts `utf8_col`. Rows: a copy-only
+  map is the identity; a placeholder shorter and one longer than its hole; a hole over
+  two lines replaced by a one-line name (later lines move up); a dropped `@ ` at a
+  line start; multibyte text before and after a hole (`é = $X`); an end position at
+  the end of a replaced piece; a `SyntaxError` on a multibyte line.
+- **Refs**: A§9.2, A§11, E5.
+- **Pitfalls**: `SyntaxError.offset`/`end_offset` are 1-based character columns, AST
+  columns 0-based UTF-8 bytes; `end_offset` may be 0 or `None` (one character);
+  nodes without positions (`arguments`, `comprehension`, contexts) are skipped, and
+  end positions may be `None`; index line starts once per text, not per node.
+
+### T5.2 Parser: Python statements, `$NAME` and `$?` in P
+
+- **Concern**: P text in the AST: the module region's pieces and its simplest holes.
+- **Files**: `src/xoxo/syntax/parser.py`, `src/xoxo/syntax/sexpr.py`,
+  `tests/syntax/test_parser.py`.
+- **Start**: T5.0.
+- **Done**: a `STMT_P` statement contributes its source text to the module region up
+  to its end (A§8); P tokens (`PY`, `PY_STR`, `PY_OPEN`/`PY_CLOSE`, `INDENT`,
+  `NEWLINE`, `CONT`, `COMMENT`, `HEADER_COLON`, `DECORATOR_AT`) are text; `VAR` in P →
+  `Hole(EnvRef)`, `STATUS` in P → `Hole(StatusRef)`, also inside f-string fields
+  (`f"{$HOME}/x"` scans as `PY_STR VAR PY_STR`); `OPEN_P` at a statement start and
+  `FILE_DEFAULT_P` are dropped (the text pieces split around them); a U statement
+  after a `HEADER_COLON` or on an indented line (`STMT_U OPEN_U`) is a hole like a
+  top-level one, its span starting at the `$`. One reader collects P pieces until a
+  given closing token, so that T5.6 reuses it for `@(…)`. `OPEN_U` and `RESULT_OPEN`
+  in P, `SUBST_OPEN`, `PSUBST_OPEN` stay "not implemented yet" (T5.5–T5.8); the
+  lowering keeps rejecting P text until T5.4. `sexpr` renders `EnvRef` as `$NAME` and
+  `StatusRef` as `$?`. Rows: `x = 5`, `@ x = 1`, `import json`, `$EDITOR = "vim"`,
+  `del $X`, `print($HOME, $?)`, `@ y = f"{$HOME}/x"`, `@@⏎x = ls`, `$ type ls`, a
+  `for` block holding `$ echo a` on its second line, `for f in xs: $ echo a`, a
+  decorator line before a `def`, comments and blank lines inside a block.
+- **Refs**: A§6.2, A§7.3, A§8, S§2, S§6.1.
+- **Pitfalls**: text pieces are exact source slices (A§6.2): never re-emit text from
+  token values; the text between holes must be Python once each hole is a name (the
+  `$ ` belongs to its hole); `STMT_U` has zero width, so a hole's span starts at its
+  first real token.
+
+### T5.3 Rewriting P regions (`compiler.prewrite`)
+
+- **Concern**: a `PRegion` to Python text with placeholders, and its `PosMap`; nothing
+  is parsed.
+- **Files**: `src/xoxo/compiler/prewrite.py`, `tests/compiler/test_prewrite.py`.
+- **Start**: T5.1, T5.2.
+- **Done**: `rewrite(region, src, names) -> Rewritten(text, holes, posmap)`: text
+  pieces copied, each hole replaced by `__xh{n}__` with `n` from `names` (one counter
+  per compilation, shared by nested regions), the `holes` dict keyed by placeholder;
+  an `expr` region wrapped in `(`…`)` (A§9.2). The value-pipe rows of A§9.2 are M6 (the
+  parser still rejects those tokens). Rows: text, holes and posmap for `x = $HOME`,
+  `print($?)`, `@ x = 1` (dropped sigil), a U statement in a block, a hole spanning a
+  continuation line, an `expr` region holding a newline.
+- **Refs**: A§9.2.
+- **Pitfalls**: a pure function of its input (no parsing, no AST); placeholders must
+  not collide with user names (`__xh` is reserved; say so in the module docstring).
+
+### T5.4 Lowering P regions: parse, remap, substitute
+
+- **Concern**: the module region through `ast.parse`, with U statements, `$NAME` and
+  `$?` substituted.
+- **Files**: `src/xoxo/compiler/lower.py`, `src/xoxo/compiler/__init__.py`,
+  `tests/compiler/test_lowering.py`, `tests/compiler/test_positions.py`.
+- **Start**: T5.3.
+- **Done**: `lower_module` rewrites the module region, `ast.parse(mode="exec")`, remaps
+  (T5.1), then substitutes (A§9.2): a U statement's placeholder `Expr` takes the M3
+  lowering (`O.run(…)`), `EnvRef` → `O.env['NAME']` in the placeholder's context,
+  `StatusRef` → `O.last()`; a load-only hole in a store or `del` position, and any
+  placeholder left after substitution, is an ERROR at the hole. `compile_xoxo` turns
+  `SyntaxError` from `ast.parse` (mapped) and from `compile()` (already in source
+  positions, A§9.1) into `XoxoSyntaxError`. Golden rows: `x = 5`, `@ x = 1`,
+  `$EDITOR = "vim"` → `O.env['EDITOR'] = 'vim'`, `$X += 'a'`, `del $X`,
+  `print($HOME, $?)`, `@ y = f"{$HOME}/x"`, `import json` then a U statement, a `for`
+  block with a `$ ` statement, every M1–M3 row unchanged. Error rows: `$? = 1`,
+  `f($X=1)`, `def f($X): pass`, `x = (1 +` (position mapped), `return 1` at top level
+  (compile-time error), a syntax error after a multibyte hole. Exec rows over
+  FakeBackend: `@ x = 1` then `print(x)`; `$X = 'a'` then `echo $X` passes `a`.
+  `test_positions.py`: a `NameError` on `y = undefined_é` (second line, after a U
+  statement and a hole) has `co_positions()` at the source span of `undefined_é`.
+- **Refs**: A§9.1, A§9.2, A§9.4 (`$NAME`, `$?`), A§11, E5.
+- **Pitfalls**: remap before substituting (A§9.2); an unset `$NAME` read raises
+  whatever `XSH.env` raises (a `KeyError`): test the message, it is what users see;
+  no fast path for modules made only of U statements (one code path; execution speed
+  is not a goal); `interactive` still changes nothing here (T5.9).
+
+### T5.5 `$ L` and `?(L)`
+
+- **Concern**: the two forms that give P the `Result` of a U list.
+- **Files**: `src/xoxo/syntax/parser.py`, `src/xoxo/syntax/sexpr.py`,
+  `src/xoxo/compiler/lower.py`, `tests/syntax/test_parser.py`,
+  `tests/compiler/test_lowering.py`, `tests/e2e/test_scripts.py`.
+- **Start**: T5.4.
+- **Done**: `OPEN_U` in P → `Hole(UList(context="open"))` up to the end of its U
+  frame (header colon, statement end, the `)` of an enclosing form);
+  `RESULT_OPEN … CLOSE` → `Hole(ResultForm)`; both lower to the list's `O.run(…)`
+  (one pipeline until M6). `?(a; b)` and `?(a⏎b)` are errors (A§8). Golden rows:
+  `if $ git diff --quiet: print("clean")`, `while not $ ping -c1 -W1 h > /dev/null:
+  time.sleep(1)`, `ok = ?(git diff --quiet)`, `return $ make` in a `def`,
+  `if $ grep -q x f: y()`, `@ True and $ true`. Exec rows over FakeBackend:
+  `if $ false: …` takes the `else`; `r = ?(ls)` holds the `Result`. One e2e script:
+  `if $ test -d /: print("yes")`.
+- **Refs**: A§6.2, A§7.4, A§9.4, S§4.1, S§7, decision 18.
+- **Pitfalls**: `$ L` at a statement start is a U statement (T5.2), not this form;
+  where `$ ` is legal is the scanner's decision (A§7.4); `?(…)` never raises.
+
+### T5.6 `@(X)`
+
+- **Concern**: Python values in words.
+- **Files**: `src/xoxo/syntax/parser.py`, `src/xoxo/syntax/sexpr.py`,
+  `src/xoxo/compiler/lower.py`, `tests/syntax/test_parser.py`,
+  `tests/compiler/test_lowering.py`, `tests/runtime/test_ops.py`.
+- **Start**: T5.4.
+- **Done**: `PSUBST_OPEN … CLOSE` in a word → `PySubst(region)`, the region read by the
+  P reader of T5.2 (holes inside: `@($HOME)`), lowered as an `expr` region (rewrite,
+  `ast.parse(mode="eval")`, remap, substitute) into the part `("value", X)`, or
+  `("scalar", X)` inside `"…"` (A§9.4). `@(list)` in command position needs nothing
+  more (`Ops.cmd` flattens); `@(x)` alone as a top-level U statement is an ERROR with
+  hints `$ @(x)` / `@ x` (decision 34). Golden rows: `git commit -m @(f"wip {n}")`,
+  `echo "Hello $USER, you have @(len(todo)) items"` (A§9.6), `@(build) clean`,
+  `wc -l @(f)`, `echo @(names).txt`, `echo @($HOME)`, `echo @(⏎  x)`, `@(x)` (error),
+  `@(x = 1)` (mapped syntax error). Exec rows over FakeBackend: a list multiplies the
+  word, a list inside `"…"` is an `ExpansionError`, `@([])` alone → "the command
+  expands to no word", a `Path` and an `int` become strings.
+- **Refs**: A§6.2, A§9.2, A§9.4, S§3.4, S§5.1, S§8.1, decisions 14, 34.
+- **Pitfalls**: the placeholder counter is the compilation's (T5.3); `:=` in `@(…)` of
+  a top-level command is legal Python and binds in the module (only `$(…)` bodies
+  forbid it, T5.8); `@(…)` holes are evaluated when the word is, left to right
+  (decision 29).
+
+### T5.7 Destination and subshell
+
+- **Concern**: the runtime pieces of `$(L)` (A§10.3); groups reuse them in M6.
+- **Files**: `src/xoxo/runtime/streams.py` (`destination`),
+  `src/xoxo/runtime/subshell.py`, `tests/runtime/test_destination.py`,
+  `tests/runtime/test_subshell.py`, `tests/fakes.py`.
+- **Start**: T5.0.
+- **Done**: `destination({fd: path})` (a context manager: flush, `saved = os.dup(fd)`,
+  open the target, `os.dup2` onto `fd`, and on exit flush, restore, close; nested
+  uses restore in order; restored on exceptions). `subshell(backend)` (a context
+  manager: snapshot cwd, env, dirstack and umask; restore all on exit, also on an
+  exception or `SystemExit`). Rows with real children (`sh -c 'echo x'`) and `print`
+  under `destination({1: tmp})`, fd 1 restored afterwards, a nested swap, fd 2;
+  subshell rows: `backend.chdir` restored, a changed and an added variable, a
+  `pushd`, the umask, restore after an exception. FakeBackend gains whatever env and
+  dirstack behaviour these rows need.
+- **Refs**: A§10.3, A§10.5, A§14, E4, E7, decisions 3, 42.
+- **Pitfalls**: flush `sys.stdout` and `sys.stderr` at every swap (E4); pytest
+  captures fd 1 itself: assert on the target file, not on `capfd`; the saved fd from
+  `os.dup` is not inheritable, the `dup2` target is (children must inherit it);
+  restore the environment in place through `backend.env` (delete added keys, reset
+  changed ones), never by replacing the mapping: xonsh holds references to it; copy
+  values (`$PATH` is a mutable list).
+
+### T5.8 `$(L)` and `Ops.capture`
+
+- **Concern**: command substitution, in words and in P.
+- **Files**: `src/xoxo/syntax/parser.py`, `src/xoxo/syntax/sexpr.py`,
+  `src/xoxo/compiler/lower.py`, `src/xoxo/compiler/abi.py`,
+  `src/xoxo/compiler/checks.py`, `src/xoxo/runtime/ops.py`, `tests/fakes.py`,
+  parser/lowering/ops tests, `tests/compiler/test_checks.py`,
+  `tests/e2e/test_scripts.py`, and the three tests below.
+- **Start**: T5.6, T5.7.
+- **Done**: `SUBST_OPEN … CLOSE` → `Capture(body)` (lists separated by `SEMI`), as a
+  word part (`("value", …)`, `("scalar", …)` in `"…"`) and in P (`Hole(Capture)`);
+  lowered to `O.capture(lambda: A, lambda: B…)` (A§9.4). `Ops.capture(*thunks)` per
+  A§10.3: inside `subshell` and `destination({1: tmp})`, the value of the last thunk;
+  a `Result` that failed → `CommandError(result)` (decision 18), else
+  `strip_text(decode(tmp))`; a `SystemExit` from `exit` inside → a `Result` with
+  that status (so `$(exit 3)` raises); any other value unchanged (value pipes, M6).
+  `checks`: `await`, `yield`, `yield from`, `:=` inside a `$(…)` body are compile
+  errors "not supported inside `$(…)` yet" (decision 26). Golden rows:
+  `n = $(git rev-list --count HEAD)`, `echo $(date)`,
+  `echo "$(git log -1 --format="%h")"`, `x = $(a; b)`, `echo $(echo $(echo a))`,
+  `echo $(echo @(x := 1))` (error). Ops rows: value
+  stripped, failure raises with the `Result`, `$(exit 3)`, cwd restored after
+  `$(cd /tmp)`. e2e (one script): `echo $(echo a b)` prints `a b` (one argument),
+  `n = $(printf '3\n\n')` then `print(n * 2)` prints `33`. The three tests that use
+  `$(x)` as "not implemented yet" (`tests/e2e/test_repl.py`,
+  `tests/shell/test_execute.py`, `tests/test_cli.py`) switch to `echo {a,b}`; the
+  REPL continuation test keeps a real two-line `$(…)`.
+- **Refs**: A§9.4, A§10.1, A§10.3, S§4.1, S§4.4, S§5.2, S§8.1, S§8.2, decisions 18,
+  22, 26, 27.
+- **Pitfalls**: FakeBackend writes nothing to fd 1, so give it scripted stdout written
+  to the current fd 1 (the swapped one) for commands without an `out` target; the
+  capture runs while the outer words are expanded, before the outer pipeline starts
+  (decision 29, and A§10.1: its temp files are its own); a `$(…)` inside a class body
+  does not see the class's names (A§9.4): one row documents it.
+
+### T5.9 Effect rule and display
+
+- **Concern**: what a P expression statement may be, and what the REPL shows.
+- **Files**: `src/xoxo/compiler/checks.py`, `src/xoxo/compiler/lower.py`,
+  `src/xoxo/compiler/abi.py` (`DISPLAY`), `src/xoxo/runtime/ops.py` (`display`),
+  `tests/compiler/test_checks.py`, `tests/compiler/test_lowering.py`,
+  `tests/e2e/test_repl.py`.
+- **Start**: T5.8.
+- **Done**: with `interactive=True`, a P expression statement in the module body is
+  `O.display(expr)` (`sys.displayhook`, A§10.1); everywhere else (blocks, function
+  bodies, `interactive=False`) `checks.check_effect` per A§9.5: a call, `await`,
+  `yield`, a U form (`$ L`, `?(…)`), a string or `...`; anything else, a bare `$(…)`
+  included, is a compile error at the statement with hint "prefix with `$ ` to run it
+  as a command". U statements are unchanged. Rows: `@ 1 + 1` (interactive: shows `2`;
+  script: error), `make`, `ls -la`, `wc -l @(f)` in a block (errors), `f()`, `"doc"`,
+  `...`, `?(ls)` in a block (fine), `$(ls)` alone in a block (error), `@ None` (shows
+  nothing), `@ True and $ true` (shows `<rc=0>`, S§9.3). REPL e2e: `@ 1 + 1⏎` prints
+  `2`.
+- **Refs**: A§9.5, A§10.1, S§2, S§9.3, decision 21.
+- **Pitfalls**: "interactive top level" is the module body of a REPL entry, never a
+  block's body; display of value pipes and lists is M6.
+
+### T5.10 Errors at xoxo positions
+
+- **Concern**: runtime errors reported at the xoxo source (A§11).
+- **Files**: `src/xoxo/compiler/__init__.py` (`source_of`), `src/xoxo/shell/errors.py`,
+  `src/xoxo/shell/execute.py`, `src/xoxo/syntax/diagnostics.py`,
+  `tests/shell/test_errors.py`, `tests/compiler/test_positions.py`,
+  `tests/e2e/test_scripts.py`.
+- **Start**: T5.9.
+- **Done**: `compile_xoxo` registers each `SourceFile` (A§9.1); `report(exc, *,
+  interactive)`: `ExpansionError`/`RedirectError` → `xoxo: <message>` plus the source
+  line and carets of the innermost frame whose file is a registered xoxo source (its
+  `co_positions()` at `tb_lasti`); `CommandError` → one line `xoxo: make -j8: exit
+  status 2` at the interactive top level, with line and carets elsewhere; other
+  exceptions → the trimmed traceback (Python draws its own carets from the remapped
+  positions: check it). One caret renderer for these and `XoxoSyntaxError.render`.
+  Rows: unset `$NOPE` in a word (carets under the word), no glob match, a redirect
+  to a missing directory, `x = $(false)` in a script, a `NameError` inside a function
+  called from a later line (two xoxo frames), the E5 scenario without value pipes:
+  `x = $(echo a) + undefined_é` with the caret under `undefined_é`.
+- **Refs**: A§9.1, A§11, E5.
+- **Pitfalls**: `co_positions()` columns are UTF-8 bytes
+  (`SourceFile.offset_of_utf8`); positions may be `None` (fall back to the line); the
+  innermost frame is inside `xoxo/runtime`, the one to show is the innermost xoxo
+  source frame.
+
+### T5.11 M5 end to end
+
+- **Concern**: the M5 exit check.
+- **Files**: `tests/e2e/test_scripts.py`, `tests/e2e/test_repl.py`,
+  `tests/compiler/test_lowering.py`, `tests/cases.py`.
+- **Start**: T5.10.
+- **Done**: golden rows for every SPEC §14 line within M5 (`$ type ls`,
+  `git commit -m @(f"wip {n}")`, `echo "Hello $USER, you have @(len(todo)) items"`,
+  `for f in Path("src").rglob("*.py"): $ wc -l @(f)`, `if $ git diff --quiet:
+  print("clean")`, `while not $ ping -c1 -W1 @(host) > /dev/null: time.sleep(1)`) and
+  the A§9.6 examples without value pipes or lists; one `xoxo FILE` e2e run executes
+  the runnable ones with `PATH` stand-ins, plus `@ x = 1`, a block holding `$ cmd`,
+  and `n = $(git rev-list --count HEAD)`; REPL e2e: `@ answer = 42⏎` then `@ ans⇥`
+  inserts `answer` (M4's Python provider over the live namespace). Lines that need
+  `|>`, `&&`, `?>` or groups stay for M6.
+- **Refs**: S§14, A§9.6, M5 exit criteria.
 
 ## M6 — Chains and semantics (outline)
 
 - Value pipes `|>` (three function-side forms, free `it`), `<|` (P and U left), `|$ `
-  (A§9.3); paren guards; continuation newline rewrite.
-- Lists `&&`/`||` with bash precedence and the O-IJ checks; `@ X` last operand.
-- Groups and `O.subshell` with redirections (fd swap triple), `exit` inside.
-- Captures `>`, `2>`, `&>` where delivered; `p &`, `?(p &)`, `Job.wait`.
-- Failure rules (A§9.5, decision 18): `check` wrapping in scripts/blocks, `text`,
-  `capture` raising; display rule (decision 21).
+  (A§9.3); paren guards; continuation newline rewrite; the sentinel rows of A§9.2 in
+  `prewrite`; `check_function_side` (`await`/`yield`/`:=`).
+- Lists `&&`/`||` with bash precedence and the O-IJ checks; `@ X` last operand;
+  inside `$(…)` too (`root = $(cd @(d) && git rev-parse --show-toplevel)`).
+- Groups: `O.subshell` over M5's `subshell` and `destination`, with redirections
+  (decision 23), `exit` inside.
+- Captures `>`, `2>`, `&>` where delivered (a written redirect of the captured stream
+  on the last command is an error, A§8); `p &`, `?(p &)`, `Ops.start` and `Job.wait`
+  (temp files live until `wait`, A§10.1).
+- Failure rules (A§9.5, decision 18): `check` wrapping in scripts/blocks, `text`;
+  display rule for value pipes and lists (decision 21).
 - Exit: all MVP lines of SPEC §14 run in `xoxo -c` (e2e); failure-rule and display
   tables; destination tests with real children.
 
 ## M7 — Shell complete (outline)
 
 - History (`FileHistory`, auto-suggest), `config` and `rc.xo`, prompt callable (starship
-  example), background job notifications, `$?` for ^C, one-line `CommandError` reports.
+  example), background job notifications, `$?` for ^C and after an error reported at
+  the prompt (decision 30 says only pipelines set it; to confirm).
 - `xoxo FILE` script semantics (`check` everywhere), `--no-rc`.
+- The temp dir also removed when the shell ends on SIGHUP or SIGTERM (`atexit` does not
+  run on a fatal signal).
 - README usage; `tests/e2e/README` with the manual agent-tui scenarios (Tab menus,
   ^Z/`fg`, `less`, multiline blocks).
 - Exit: manual scenarios pass; full CI green including the perf step.

@@ -3,7 +3,8 @@
 Status: design for the MVP, 2026-11-16. Based on `SPEC.md` draft 0.4, the three studies
 in `NOTES/` (spec review, completion study, Oils runtime study) and the experiments in §4.
 Updated after the M2 review: §5, §6.1, §7.1, §7.5, §7.6, §10.2, §10.5, §12, §13,
-§15, decisions 44–45.
+§15, decisions 44–45. After the M3 review: §5.3, §6.4, §8, §9.4, §10.1–§10.3, §10.5,
+§10.6, §15, §19, decisions 28, 46–47.
 
 This document is the input for the build plan. It fixes the module layout, the data
 structures, the seams and the interim answers to the spec's open questions (§17). Where
@@ -243,7 +244,7 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 |---|---|---|---|
 | `cli` | entry point | `main(argv: list[str] \| None = None) -> int`. `xoxo` (REPL), `xoxo FILE [ARGS…]`, `xoxo -c CODE`, `--no-rc`, `--complete TEXT [--cursor N]` (JSON output, like Oils' `compexport`), `--dump {tokens,ast,python} (-c CODE | FILE)` (debug) | shell, compiler, syntax |
 | `config` | user settings | `config: Config` (dataclass: `prompt: str \| Callable[[], str]`, `history_path: Path`, `completion_timeout: float = 2.0`, `carapace: bool = True`) | stdlib |
-| `syntax.source` | text and positions | `SourceFile(name, text)`: `.line_col(offset) -> (line, col)`, `.offset(line, col)`, `.utf8_col(offset)`, `.line_text(line)`; `Span(start, end)` | – |
+| `syntax.source` | text and positions | `SourceFile(name, text)`: `.line_col(offset) -> (line, col)`, `.offset(line, col)`, `.utf8_col(offset)`, `.offset_of_utf8(line, utf8_col)` (M5: Python positions back to offsets), `.line_text(line)`; `Span(start, end)` | – |
 | `syntax.tokens` | token and frame types | `Tok` (enum), `Token`, `Mode`, `FrameKind`, `Frame` (§6.1) | – |
 | `syntax.keywords` | fixed word lists | `STATEMENT_KEYWORDS`, `HEADER_KEYWORDS`, `OPEN_FORM_AFTER` (§7.4) | – |
 | `syntax.pylex` | Python string lexing | `scan_py_string(text, pos) -> StringScan` (prefixes incl. `f`, `t`, `r`, `b`; PEP 701 nesting; reports f-string fields) | tokens |
@@ -255,7 +256,7 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `syntax.status` | input completeness | `status(text: str) -> InputStatus` (`COMPLETE`, `INCOMPLETE`, `INVALID`); `continuation_indent(text) -> str` (§12) | scanner |
 | `syntax.diagnostics` | errors | `Diagnostic(span, message, hint)`, `XoxoSyntaxError(diagnostic, src)` with `.render() -> str` | source |
 | `syntax.sexpr` | AST printer | `sexpr(node) -> str` (one-line s-expression; parser tests, `--dump ast`) | nodes |
-| `compiler` (`__init__`) | facade | `compile_xoxo(src: SourceFile, *, interactive: bool) -> CodeType` (registers source in `linecache`) | all of compiler |
+| `compiler` (`__init__`) | facade | `compile_xoxo(src: SourceFile, *, interactive: bool) -> CodeType` (registers source in `linecache` and in a registry of xoxo sources); `source_of(filename) -> SourceFile \| None` (for error carets, §11) | all of compiler |
 | `compiler.abi` | names used by generated code | `OPS = "__xoxo__"`, method name constants | – |
 | `compiler.posmap` | rewritten → source positions | `PosMap` (segments), `remap(tree, posmap, src)`, `map_syntax_error(err, posmap, src)` | source |
 | `compiler.prewrite` | P region → Python text | `rewrite(region: PRegion, src) -> Rewritten(text, holes: dict[str, Hole], posmap)` | nodes, posmap |
@@ -265,9 +266,9 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `runtime.backend` | **the seam** | `Backend`, `Proc` protocols (§10.5) | types |
 | `runtime.session` | per-process state | `Session(backend, namespace)`: `.last_result`, `.ops` | backend, ops |
 | `runtime.ops` | ABI of generated code | `Ops` (§10.1); one instance per session, bound to `__xoxo__` in each exec namespace | expand, convert, streams, subshell, types |
-| `runtime.expand` | §5.3 word expansion | `expand_word(parts, env, *, glob=True) -> list[str]`, `expand_one(parts, env, *, glob=True) -> str` | convert |
+| `runtime.expand` | §5.3 word expansion | `expand_word(parts, env, *, glob=True) -> list[str]` (the "exactly one string" checks live in `Ops.redir` and `Ops.cmd`, which receive expanded lists) | convert |
 | `runtime.convert` | §8 conversions | `to_args(value) -> list[str]` (§8.1), `to_scalar(value) -> str`, `decode(bytes) -> str`, `strip_text(str) -> str` (§8.2), `to_stdin_bytes(value) -> bytes` (§8.3) | – |
-| `runtime.streams` | temp files and fds | `TempDir` (`.temp_path() -> Path`, `.cleanup()`; created on first use), `TempFiles(temp)` (the files of one pipeline, `.new()`/`.text()`/`.discard()`), `destination(fd_targets) -> ContextManager` (fd swap, M6), `flush_std()` | – |
+| `runtime.streams` | temp files and fds | `TempDir` (`.temp_path() -> Path`, `.cleanup()`; created on first use), `TempFiles(temp)` (the files of one pipeline, `.new()`/`.text()`/`.discard()`), `destination(fd_targets) -> ContextManager` (fd swap, M5 for `$(…)`), `flush_std()` | – |
 | `runtime.subshell` | fork-less subshell | `subshell(backend) -> ContextManager` (cwd, env, dirstack, umask) | backend |
 | `runtime.xonsh_backend` | xonsh adapter | `XonshBackend` (§10.6) | backend, types, **xonsh** |
 | `completion` (`__init__`) | facade | `complete(text, cursor, sources) -> Completions` (sync; used by CLI and tests) | engine |
@@ -469,8 +470,10 @@ See §13.1.
 ```python
 class Redirect:                    # after expansion; what the backend receives
     fd: int                        # 0, 1, 2
-    mode: Literal["r", "w", "a", "dup"]
-    target: str | int              # path, or fd for "dup"
+    mode: Literal["r", "w", "a", "dup", "here"]
+    target: str | int              # path; fd for "dup"; for "here" (`<<< word`) the
+                                   # string, which Ops.run writes to a temp file and
+                                   # turns into an "r" redirect: the backend never sees it
 
 class Command:                     # §12 Command(words, redirects, env), expanded
     argv: tuple[str, ...]          # non-empty
@@ -700,6 +703,13 @@ Recursive descent over the token list. Input: `ScanResult`. Output: `Module`.
   - Chained `<|` (`f <| g <| x`) is an ERROR, hint `x |> g |> f` (review O-G).
   - `@(x)` alone as a top-level U statement is an ERROR with hints `$ @(x)` / `@ x`
     (review P6).
+  - A command needs a word: a statement or pipeline element made only of
+    redirections (`> f`, `2>&1`) is an ERROR "missing command".
+  - `?(…)` holds one list: a `;` or newline separating two lists in it is an ERROR
+    (hint: `$(…)` or a group).
+  - Redirections the xonsh backend cannot run (decision 46): stdout redirected on a
+    command followed by `|`/`|&`, stdin redirected on a command after one, one fd
+    redirected twice in a command. ERROR "not implemented yet".
   - `?>` and every other "not implemented yet" form.
 
 
@@ -710,7 +720,15 @@ Recursive descent over the token list. Input: `ScanResult`. Output: `Module`.
 `compile_xoxo(src, interactive)`: `parse` → `lower_module` → `ast.fix_missing_locations`
 → `compile(tree, src.name, "exec")`. The source is registered with
 `linecache.cache[src.name] = (len(text), None, lines, src.name)` (an `mtime` of `None`
-keeps the entry). REPL entries are named `<xoxo-N>`; files use their path.
+keeps the entry), and its `SourceFile` in the compiler's registry (`source_of(name)`),
+which `shell.errors` uses to draw carets from `co_positions()` (§11). REPL entries are
+named `<xoxo-N>`; files use their path.
+
+Python's own `SyntaxError`s come from two places: `ast.parse` of a rewritten region
+(positions in rewritten text, mapped through the region's `PosMap`, §9.2) and
+`compile()` of the lowered tree (symbol-table errors such as `return` outside a
+function or `nonlocal` at module level; positions already in source coordinates).
+Both become `XoxoSyntaxError`.
 
 ### 9.2 P regions: rewrite, parse, substitute (`compiler.prewrite`)
 
@@ -729,9 +747,19 @@ For each `PRegion`, build Python text from its pieces:
 Every emitted piece records a segment `(new_offset, src_offset, src_len, new_len)` in a
 `PosMap`. Then `ast.parse(text, mode="exec" | "eval")`. A `SyntaxError` is mapped back
 with `PosMap` and re-raised as `XoxoSyntaxError`, with sentinel names removed from the
-message. After lowering, every node's `lineno/col_offset/end_lineno/end_col_offset` is
-mapped (columns are UTF-8 byte offsets; E5). Positions inside a rewritten token snap to
-its source start or end.
+message. Every node of the parsed tree has its `lineno`, `col_offset`, `end_lineno`
+and `end_col_offset` mapped (columns are UTF-8 byte offsets; E5) before the holes are
+substituted: the lowered hole nodes already carry their source spans. Positions inside a rewritten token
+snap to its source start or end.
+
+Details fixed for M5: `@ ` (statement start) and a leading `@@` are dropped from the
+text, not blanked (blanking would indent the statement). An `expr` region (`@(…)`) is
+parsed as `(` + text + `)` in `eval` mode, so the newlines and leading blanks that are
+legal inside `@(…)` stay legal. A placeholder is replaced where it is a `Name`;
+`EnvRef` takes the `Name`'s context (`O.env["X"]` as a load, store or `del` target),
+every other hole is load-only (`$? = 1` is an ERROR at the hole). A placeholder left
+anywhere else after substitution (a keyword argument `f($X=1)`, a parameter, an
+attribute or import name) is an ERROR "a xoxo form cannot be used here" at the hole.
 
 Because value pipes are rewritten to `|` and sit exactly one level above `|`, Python's
 own precedence gives the spec's grouping (review Appendix A): `x |> len > 3` is
@@ -768,11 +796,11 @@ already bind it). `await`, `yield`, `yield from` and `:=` inside a function side
 | word, all literal | `'text'` (constant) |
 | word with expansion | `O.word(("bare", "*.py"), ("env", "HOME"), ("value", X), …)` → `list[str]` |
 | `@(X)` / `$(L)` part | `("value", X)` / `("value", O.capture(lambda: L))`; in `"…"`: `("scalar", …)` |
-| redirect | `O.redir(fd, op, word)` (target expands to exactly one string) |
+| redirect | `O.redir(fd, op, word)` (target expands to exactly one string); a `<<<` word that expands is `O.word(…, glob=False)` (decision 47) |
 | `a && b`, `a \|\| b` | `BoolOp(And/Or)`, folded left (bash precedence: `a \|\| b && c` = `(a or b) and c`) |
 | `@ X` last operand | `X` |
 | `( L )` with redirects | `O.subshell(lambda: L, redirects=[…])` |
-| `$(L)` | `O.capture(lambda: L)` (subshell + destination + check + strip; spec §12) |
+| `$(L)` | `O.capture(lambda: L)` (subshell + destination + check + strip; spec §12); `$(A; B)` is `O.capture(lambda: A, lambda: B)` (value of the last) |
 | `?(L)`, `$ L` as value | `L` |
 | `$NAME` (P) | `O.env["NAME"]` (a `Subscript`, so `=`, `+=`, `del` work natively) |
 | `$?` (P) | `O.last()` |
@@ -780,6 +808,15 @@ already bind it). `await`, `yield`, `yield from` and `:=` inside a function side
 Word part kinds: `lit` (quoted literal), `bare` (unquoted source text: tilde if at word
 start, glob characters active), `env`, `env_default`, `status`, `value` (§8.1, lists
 allowed), `scalar` (§8.1 scalars only, used inside double quotes).
+
+What counts as a glob in a `bare` part (`*`, `?`, a balanced `[…]`) is one pattern,
+`syntax.nodes.GLOB`: the parser uses it for "a glob cannot be a command name" and the
+lowering to decide that a word is constant. `runtime.expand` cannot import `syntax` and
+keeps a copy; a test keeps the two equal.
+
+Holes become Python expressions inside the region's tree, so their scoping is Python's:
+a `$(…)` body is a lambda and, inside a class body, does not see the class's own names
+(like any lambda there). Accepted.
 
 ### 9.5 Statement wrapping (failure rules, OPEN-8 as decided in §17)
 
@@ -860,20 +897,30 @@ class Ops:
     def start(self, cmds: list[Command], *, joins=(), capture="") -> Job
     def text(self, result: Result) -> str          # check, then strip (§8.2)
     def check(self, value: T) -> T                 # raise CommandError on failed Result
-    def capture(self, thunk: Callable[[], object]) -> object   # $(L)
+    def capture(self, *thunks: Callable[[], object]) -> object # $(L), $(A; B)
     def subshell(self, thunk: Callable[[], object], *, redirects=()) -> object  # ( L )
     def last(self) -> Result                       # $?
-    def display(self, value: object) -> None       # REPL display rule
+    def display(self, value: object) -> None       # REPL display rule: sys.displayhook
+                                                   # (skips None, binds `_`, replaceable)
 ```
 
-`run` does, in order: (1) build the backend command list: `|&` becomes
-`Redirect(2, "dup", 1)` on the left command; `capture="out"` adds
-`Redirect(1, "w", tmp)` to the last command; `"err"` adds `Redirect(2, "a", tmp)` to
-every command; a `stdin` value is written to a temp file (§8.3) and becomes
-`Redirect(0, "r", tmp)` on the first command; `<<< word` likewise. (2) `flush_std()`.
-(3) `backend.start(commands, background=False).wait()`. (4) read and delete temp files;
-build `Result`; apply `bang`; set `session.last_result`. (5) if `backend.take_exit()`
-is not `None` (the pipeline ran `exit`), raise `SystemExit(status)`; else return.
+`run` does, in order: (1) build the backend command list: each `here` redirect
+(`<<< word`) is written to a temp file (the word and a newline) and becomes
+`Redirect(0, "r", tmp)`; then the wiring is added, to a command only for an fd that
+neither its own redirections nor a `|&` already route (spec §3.3: written
+redirections override the wiring): `|&` → `Redirect(2, "dup", 1)` on the left command;
+`capture="out"` → `Redirect(1, "w", tmp)` on the last command; `"err"` →
+`Redirect(2, "a", tmp)` on every command; a `stdin` value is written to a temp file
+(§8.3) and becomes `Redirect(0, "r", tmp)` on the first command. (2) `flush_std()`.
+(3) `backend.start(commands, background=False).wait()`. (4) read and delete temp files
+(in a `finally`, so also on `RedirectError` and ^C); build `Result`; apply `bang`; set
+`session.last_result`. (5) if `backend.take_exit()` is not `None` (the pipeline ran
+`exit`), raise `SystemExit(status)`; else return. `start` (M6) does (1)–(3) and leaves
+(4) to `Job.wait`.
+
+Every temp file of a pipeline is made inside `run`/`start`, never while words are
+expanded: an expansion error in a later word then leaves nothing behind, and a nested
+`$(…)` that runs during the expansion cannot remove the outer pipeline's files.
 
 Words are expanded when `cmd`/`word`/`redir` are evaluated, which Python does left to
 right before `run` is called: all words of a pipeline are expanded before any command
@@ -888,8 +935,9 @@ Globbing is `glob.glob(pattern, recursive=True)`, sorted, with non-`bare` parts 
 by `glob.escape`, hidden files only for patterns starting with `.`. No match: an
 `ExpansionError`. A word containing `://` is not globbed (§17). Unset `$NAME`:
 `ExpansionError`. A glob in command position is an error (spec §5.1). A `NAME=value`
-value gets tilde expansion at its start and substitutions, but no globbing, and must
-give exactly one string, like a redirect target (decision 45). U uses the detyped
+value and a `<<<` word get tilde expansion at their start and substitutions, but no
+globbing (`glob=False`), and must give exactly one string, like a redirect target
+(decisions 45, 47). U uses the detyped
 string a child would see (`ls $PATH` is one argument; review G9). `convert.to_args`
 implements §8.1 (`bool`, `None` and `Result` are errors); `to_stdin_bytes` §8.3;
 `decode` uses UTF-8 with `surrogateescape`.
@@ -902,17 +950,20 @@ restore. Child processes inherit the swapped descriptor at start (E4), so a back
 job keeps the destination it started with (spec §3.3). Python's `print`, callable
 aliases and `os.system` follow it.
 
-- `capture(thunk)`: `with subshell(backend), destination({1: tmp}): value = thunk()`;
-  then if `value` is a `Result`: raise `CommandError` when it failed, else return the
-  stripped text of `tmp`; any other value is returned unchanged (spec §4.1, §12).
+- `capture(*thunks)`: `with subshell(backend), destination({1: tmp}): value = …` (each
+  thunk in turn, the value of the last); then if `value` is a `Result`: raise
+  `CommandError` when it failed, else return the stripped text of `tmp`; any other value
+  is returned unchanged (spec §4.1, §12).
 - `subshell(thunk, redirects)`: snapshot cwd, `{k: copy(v) for k in env}`, dirstack and
   umask; run under `destination(redirects)`; restore everything; catch `SystemExit` from
   `exit` (raised by `run`, which already cleared the backend's pending exit), and return
   `Result(rc=code)`. Redirections of a group may be `<`, `>`, `>>`, `2>`, `2>>`, `&>`, `&>>` (review G2: the destination
   is a triple of fds); target-less captures on groups are not in the MVP.
 
-Temp files live in one private directory per session (`tempfile.mkdtemp(prefix="xoxo-")`,
-removed at exit).
+Temp files live in one private directory per session (`streams.TempDir`:
+`tempfile.mkdtemp(prefix="xoxo-")` on first use, so a session that needs none makes
+none; removed by `Session.close`, which `shell.startup` registers with `atexit`). Each
+pipeline tracks its own files in a `TempFiles` and removes them when it ends.
 
 ### 10.4 Session state (`runtime.session`)
 
@@ -932,7 +983,8 @@ class Proc(Protocol):
 
 class Backend(Protocol):
     def start(self, commands: Sequence[Command], *, background: bool) -> Proc
-        # commands joined by `|`; raises RedirectError when a target cannot be opened
+        # commands joined by `|`, redirects "r"/"w"/"a"/"dup" only; raises
+        # RedirectError when a target cannot be opened or the redirections cannot run
     @property
     def env(self) -> MutableMapping[str, object]     # typed values ($PATH is a list)
     def env_str(self, name: str) -> str | None       # the string a child process sees
@@ -953,7 +1005,7 @@ path/fd-based (Oils study §7): no xonsh object reaches generated code or users.
 | Method | xonsh internals used |
 |---|---|
 | `__init__(namespace)` | `xonsh.built_ins.XSH.load(ctx=namespace, execer=xonsh.execer.Execer(filename="<xonsh>"))`; then pins `XONSH_SUBPROC_CMD_RAISE_ERROR=False`, `XONSH_CAPTURE_ALWAYS=False` (these change what `hiddenobject` does). xonsh's `Execer` stays `XSH.execer` for xonsh's own needs (string aliases, `source`), so xonsh code is never parsed as xoxo (review R5). No `.xonshrc`, no xontribs. |
-| `start` | build `cmds`: each `Command` → `[*argv, *redir_tuples]`, joined by `"\|"`, plus `"&"` when background; `Redirect` → `("<", p)`, `(">", p)`, `(">>", p)`, `("2>", p)`, `("2>>", p)`, `("2>&1",)`, `("1>&2",)`; `envs` parallel to `cmds` (xonsh indexes it by position in `cmds`, so `"\|"` and `"&"` entries get `None`; each command gets `dict(c.env) or None`); `xonsh.procs.specs.run_subproc(cmds, captured="hiddenobject", envs=envs)`. `XonshError` from opening a target → `RedirectError`. `run_subproc` raises `SystemExit` after `exit` (leaving `XSH.exit` set): caught, `start` returns a finished proc with that status, and `take_exit` reports it. Returns `XonshProc(cp)`. |
+| `start` | build `cmds`: each `Command` → `[*argv, *redir_tuples]`, joined by `"\|"`, plus `"&"` when background; `Redirect` → `("<", p)`, `(">", p)`, `(">>", p)`, `("2>", p)`, `("2>>", p)`, `("2>&1",)`, `("1>&2",)`; `envs` parallel to `cmds` (xonsh indexes it by position in `cmds`, so `"\|"` and `"&"` entries get `None`; each command gets `dict(c.env) or None`); `xonsh.procs.specs.run_subproc(cmds, captured="hiddenobject", envs=envs)`. `XonshError` from opening a target → `RedirectError` (message without xonsh's `xonsh: ` prefix). xonsh also raises `XonshError` ("Multiple redirections for stdout", "Multiple inputs for stdin") for a stdout redirect on a command before `\|`, a stdin redirect after one, and one fd redirected twice; the parser rejects those first (decision 46), so this path is a fallback. Dups as xonsh runs them: `2>&1` → stderr follows stdout's final target; `1>&2` → stdout goes to the stderr the command started with, whatever the order (decision 28). `run_subproc` raises `SystemExit` after `exit` (leaving `XSH.exit` set): caught, `start` returns a finished proc with that status, and `take_exit` reports it. Returns `XonshProc(cp)`. |
 | `XonshProc.wait` | `cp.end()`; `cp.proc is None` (xonsh started nothing, e.g. a command not found anywhere in the pipeline) → `(127,) * len(commands)`; else `cp.pipestatus` with negative `-n` → `128+n`, `None` (stopped) → 148. |
 | `env`, `env_str` | `XSH.env`, `XSH.env.get_detyped(name)` |
 | `dirstack` | `xonsh.dirstack.DIRSTACK` |
@@ -970,8 +1022,9 @@ must be written `$ @thread cmd` (spec §2: `@name` at statement start is a decor
 `tests/backend/test_xonsh_compat.py` fails loudly when any of these change: xonsh
 version, the `run_subproc` signature, `CommandPipeline.end/proc/pipestatus/returncode`,
 each redirect tuple form above, `XSH.exit`, `DIRSTACK`, `_setup_controlling_terminal`,
-`ignore_sigtstp`, `commands_cache.all_commands`, and the behaviour "uncaptured last
-command of a `hiddenobject` pipeline inherits fd 1".
+`ignore_sigtstp`, `commands_cache.all_commands`, the behaviour "uncaptured last
+command of a `hiddenobject` pipeline inherits fd 1", the dup orders of decision 28 and
+the refusals of decision 46 (when xonsh starts accepting one, the parser check can go).
 
 
 ## 11. Errors and source positions
@@ -1200,7 +1253,11 @@ span lines); relaxing the budget alone.
 
 Fast by default: everything except `tests/backend` and `tests/e2e` runs without xonsh
 and without processes. The xonsh session is booted once per test session (≈ 0.4 s).
-Target: the default run under 10 s.
+Target: the default run without `tests/e2e` under 10 s (3.5 s at M3). An e2e test
+starts `python -m xoxo`, which boots xonsh: 0.4–1.8 s each, ≈ 24 s of the 28 s run at
+M3. So e2e tests cover only what needs a real process and terminal, and put several
+statements in one `xoxo -c` run; behaviour that `Ops` over `FakeBackend` or
+`tests/backend` can show is tested there.
 
 ```
 tests/
@@ -1324,7 +1381,7 @@ spec). Everything is chosen to be cheap to change later.
 | 25 | `x \|> f` evaluation order | §12, review C5 | `F(X)` as written in §12 (`f` evaluated first). | the spec is the reference; changing it later touches one lowering rule | yes |
 | 26 | `await`/`yield`/`:=` in a function side or `$(…)` | review G4 | Compile error. | lambdas would misbehave silently | no |
 | 27 | `.out`/`.err` | review G10 | Decoded (UTF-8, `surrogateescape`), not stripped. `$(…)` and `p \|> f` values are stripped (§8.2). | keeps raw data available | no |
-| 28 | `2>&1` order | §5.4 | Merges into wherever stdout finally goes, whatever the order (xonsh semantics); `2>&1 > f` differs from bash. | xonsh maps it to `stderr=STDOUT` | yes (light) |
+| 28 | `2>&1`, `1>&2` order | §5.4 | `2>&1` merges into wherever stdout finally goes, whatever the order (xonsh semantics); `2>&1 > f` differs from bash. `1>&2`/`>&2` go to the stderr the command started with, whatever the order: `2> f 1>&2` sends stdout to the terminal (bash: to `f`); `1>&2 2> f` is as in bash. | xonsh maps `2>&1` to `stderr=STDOUT` and `1>&2` to the inherited stderr (M3, pinned by compat tests). A rewrite of `2> f 1>&2` into `> f 2>&1` in `Ops.cmd` was considered: it fixes only that spelling, which nobody writes. | yes (light) |
 | 29 | Expansion order | §3.3, review G12 | All words of a pipeline are expanded left to right before any command starts. | deterministic; both runtimes can do it | no |
 | 30 | `$?` | review C6 | Set by every pipeline when it ends, and by nothing else. | bash | no |
 | 31 | Brace expansion | §5.1 | Error "not implemented yet" in the MVP. | principle 5 | no |
@@ -1342,6 +1399,8 @@ spec). Everything is chosen to be cheap to change later.
 | 43 | Spec edits suggested by the completion study | §1, §2, §6, §11 | Treated as already made in this design: `\|` switches to U only in U; OPEN-1 look-ahead stated; §11 is normative via the context table; P lexing pinned (decision 6). | completion study §3.4 | yes (spec text) |
 | 44 | Analysis budget (F1) | completion study §1.2 | ≤ 1 ms p99 per keystroke whatever the buffer size, through line-start checkpoints and a scan cache (§7.1, §13.8); full scans stay linear (≈ 1 µs/char). | M2 measured 2.7 ms p99 on 2 kB; constant-factor tricks stay linear and duplicate rules in the scanner. | yes (light) |
 | 45 | `NAME=value` values | §3.2, §5.1 | Tilde at the start and substitutions; no globbing; exactly one string. | bash does not glob assignments; a glob there is almost always a mistake | yes (light) |
+| 46 | Redirections xonsh cannot run | §3.3, §5.4 | Compile errors "not implemented yet": stdout redirected on a command followed by `\|`/`\|&` (`a > f \| b`, `a >&2 \| b`, `a 2>&1 >/dev/null \| b`), stdin redirected on a command after one (`a \| b < f`), one fd redirected twice in a command (`< f <<< x`, `2> a 2> b`, `&> f 2>&1`). Written redirections override the wiring of `\|&`, captures and stdin values for their fd (§3.3), so `a 2> f \|& b` and `?(a 2> f \| b 2>)` run. | xonsh refuses them at run time ("Multiple redirections for stdout", M3 finding), after earlier statements have run; a static error has carets and principle 5's wording. Only `2>&1 >/dev/null \|` (stderr alone into the pipe) is common; xoxo spells it `@ ?(a 2>).err \|$ b` (M6). No workaround before the own runtime (§20), which lifts all three. | yes (light) |
+| 47 | `<<<` word | §5.3, §5.4 | Tilde and substitutions; no globbing (as decision 45). | A here-string is text, not a path; bash does not glob it. The letter of §5.3 made `cat <<< a*` a "no match" error (M3). | yes (light) |
 
 
 ## 18. MVP scope
@@ -1409,7 +1468,8 @@ code) and are next.
    `Backend` seam is where a faster runtime goes.
 4. **Error messages from Python's parser** mention rewritten text. Sentinel names are
    stripped, but some messages may still read oddly for xoxo-specific input.
-5. **`2>&1` ordering** differs from bash (decision 28).
+5. **Redirections on xonsh.** `2>&1`/`1>&2` ordering differs from bash (decision 28);
+   a few bash-valid forms are errors (decision 46). Both go away with the own runtime.
 6. **Python completion is shallow** in the MVP (no inference through calls).
 
 
