@@ -1,7 +1,7 @@
 # xoxo build plan (MVP)
 
 Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S§n").
-Milestones M1 and M2 are detailed; M3–M7 are outlined and will be detailed after the
+Milestones M1–M4 are detailed; M5–M7 are outlined and will be detailed after the
 previous milestone is built.
 
 
@@ -33,11 +33,11 @@ previous milestone is built.
 | | Milestone | Goal | Exit criteria |
 |---|---|---|---|
 | M1 | Walking skeleton | The whole pipeline end to end for literal commands and `\|` pipelines. | `uv run xoxo -c 'ls -la \| grep py'` prints the matching lines; the REPL runs the same line; scaffold, lint, types, layers and xonsh compat tests green. |
-| M2 | Scanner, input status, completion contexts | The full mode scanner of A§7, `status()` with multiline REPL input, and table-driven `text\|cursor → context` analysis. | Scanner tables, rule-1 property and `status` tables pass; the completion context table (A§13.1, study §3.2) passes for every MVP row; REPL accepts `ls \|⏎ grep py`; analyze ≤ 1 ms p99 on 2 kB. |
-| M3 | Unix words, redirections, stdin values | Every U word form and redirection of S§5 runs on xonsh, with temp-file wiring. | SPEC §14 lines that are pure U run in `xoxo -c`; expansion tables pass; `Ops.run` captures and stdin values pass with FakeBackend and real processes. |
-| M4 | Completion engine | Candidates in the REPL: commands, paths, env vars, `~user`, carapace arguments, xoxo quoting. | `xoxo --complete` works; Tab works in the REPL; routing, ranking, quoting round-trip and properties pass; budgets F1–F3, F5–F7 met. |
-| M5 | Python side | Python statements and blocks, P regions with holes, `$ L`, `?(L)`, `$(L)`, `@(X)`, `$NAME`, `$?`, errors at xoxo positions. | Lowering golden table for these forms; tracebacks and syntax errors point at xoxo spans; Python static completion. |
-| M6 | Chains and semantics | Value pipes, `&&`/`\|\|`, `!`, groups, subshells, destination, captures, background, failure and display rules. | All SPEC §14 lines in the MVP run; failure-rule and display tables pass. |
+| M2 | Scanner, input status, completion contexts | The full mode scanner of A§7, `status()` with multiline REPL input, and table-driven `text\|cursor → context` analysis. | Scanner tables, rule-1 property and `status` tables pass; the completion context table (A§13.1, study §3.2) passes for every MVP row; REPL accepts `ls \|⏎ grep py`; analyze ≤ 1 ms p99 on 2 kB (missed: 2.7 ms; restated by decision 44, met in T4.2). |
+| M3 | Unix words, redirections, stdin values | M2 review fixes and scanner restructure; every U word form and redirection of S§5 runs on xonsh, with temp-file wiring. | SPEC §14 lines that are pure U run in `xoxo -c`; expansion tables pass; `Ops.run` captures and stdin values pass with FakeBackend and real processes. |
+| M4 | Completion engine | Per-keystroke analysis independent of buffer size; candidates in the REPL: commands, paths, env vars, `~user`, Python names, carapace arguments, xoxo quoting. | `xoxo --complete` works; Tab works in the REPL; scan cache, routing, ranking, quoting round-trip and properties pass; budgets F1 (decision 44), F2, F3, F5–F7 met. |
+| M5 | Python side | Python statements and blocks, P regions with holes, `$ L`, `?(L)`, `$(L)`, `@(X)`, `$NAME`, `$?`, errors at xoxo positions. | Lowering golden table for these forms; tracebacks and syntax errors point at xoxo spans; Python completion on executed names. |
+| M6 | Chains and semantics | Value pipes, `&&`/`\|\|`, groups, subshells, destination, captures, background, failure and display rules. | All SPEC §14 lines in the MVP run; failure-rule and display tables pass. |
 | M7 | Shell complete | History, prompt, rc file, job control polish, error reporting, scripts, release checks. | Manual agent-tui scenarios pass; e2e suite green; CI with perf step green. |
 
 
@@ -430,56 +430,578 @@ expands them, or `ls *.py` would silently pass a literal `*.py` (A§1 principle 
 - **Refs**: A§13.1, A§13.8 (F1), completion study §3.2, §4.4, §4.8.
 
 
-## M3 — Unix words, redirections, stdin values (outline)
+### M2 review (outcome)
 
-- Parser: every U word part, env assigns, redirections, `|&`, `!`, `@(list)` command
-  position (parser accepts `@(…)` only after M5; until then "not implemented yet").
-- `runtime.convert` (§8 tables), `runtime.expand` (A§10.2: tilde, `$NAME`, `${…}`, `$?`,
-  globbing with `glob.escape` of non-bare parts, `://` rule, errors).
-- Lowering of words (`O.word` part kinds, constant fast path), redirections (`O.redir`),
-  env assigns (A§9.4).
-- `Ops.run` complete: `capture`, `stdin`, `bang`, `|&` as dup, `<<<` via temp file
-  (A§10.1); `streams.TempDir`, `temp_path`.
-- XonshBackend: every `Redirect` form (A§10.6 table); `RedirectError`.
-- Exit: expansion and conversion tables; `Ops.run` capture/stdin tests over FakeBackend
-  and real processes; pure-U SPEC §14 lines run in `xoxo -c`; compat test covers each
-  redirect tuple form.
-- Pitfall: redirect targets must be **paths**, never int fds (E2); `2>` capture appends
-  (`2>>`) the same temp file on every command.
+Accepted with fixes. 1529 tests, ruff, mypy and `-m perf` (at the 3 ms CI threshold)
+pass. Deviations, all accepted and now in ARCHITECTURE.md: the scanner's split into
+`scan_*` modules and `starts` (restructured in T3.1–T3.2: mixins and one all-kinds
+`Frame` record hid a missing concept, per-kind frame state), `Tok.CAPTURE`,
+`ScanResult.next_default`, prefix semantics of `scan(stop=n)`, non-frozen `Token`,
+post-hoc ERROR tokens (the parser must then raise the earliest, T3.0),
+`status()` INVALID for an unclosed one-quote Python string, `continuation_indent`,
+`CmdArg.index` as a property, `Module.members`, `completion/command.py` and
+`python.py` (renamed in T3.0), parser merging adjacent text and rejecting unquoted
+globs/`~` until T3.6, E501 ignored in tests, `STATE_VARS`. Perf miss (2.7 ms p99 on 2 kB
+against 1 ms): budget restated per keystroke and met with line-start checkpoints
+(decision 44, A§13.8), T4.1–T4.2. Defects: T3.0.
 
-## M4 — Completion engine (outline)
 
-- `completion.sources` + shell implementation over session/backend; `FakeSources`.
-- Providers: commands (+ statement keywords), paths, env, users; routes table and
-  `arg_route` cache (`cd`/`pushd` → dirs, carapace, paths).
-- carapace provider (subprocess `export`, JSON, `messages`, `nospace`, timeout marker;
-  `carapace --list` at warm-up).
-- `rank`, `quoting` (A§13.6) with the hypothesis round-trip test against M3 expansion.
-- `engine` (warm-up thread, timeouts, markers), `completion.ptk.XoxoCompleter`, REPL
-  hookup (`complete_in_thread=True`), `xoxo --complete TEXT [--cursor N]` JSON.
-- Exit: Tab works in the REPL; property tests (runtime independence, no-exec traps,
-  stable order); budgets F1–F3, F5–F7 (A§13.8) pass under `-m perf`.
+## M3 — Unix words, redirections, stdin values
+
+- [ ] T3.0 M2 review fixes
+- [ ] T3.1 Frame classes per kind
+- [ ] T3.2 Scanner handlers as modules
+- [ ] T3.3 Conversions (`runtime.convert`)
+- [ ] T3.4 Word expansion (`runtime.expand`)
+- [ ] T3.5 Parser: words and env assignments
+- [ ] T3.6 Lowering of words and env assignments
+- [ ] T3.7 XonshBackend redirections
+- [ ] T3.8 Temp files and `Ops.run` streams
+- [ ] T3.9 Redirection syntax
+- [ ] T3.10 `|&` and `! p`
+- [ ] T3.11 Pure-U SPEC lines end to end
+
+Lessons from M2 that apply here: glob and tilde errors live in the parser until T3.6;
+`W_TEXT` is bare source text (glob and tilde active); `ENV_ASSIGN`, `REDIR` and
+`CAPTURE` tokens exist without AST nodes so far; tokens are in emission order, not
+strictly in source order (A§7.6). `$(…)`, `@(…)` and captures stay "not implemented
+yet" in the parser (M5, M6).
+
+### T3.0 M2 review fixes
+
+- **Concern**: the defects found in the M2 review; no new feature.
+- **Files**: as listed per fix, with their tests.
+- **Start**: M2.
+- **Done**: each fix below, with the rows named; the four checks pass.
+  1. `src/xoxo/syntax/scan_u.py:25-30` (`_DQ_TEXT`): a `$` that ends a prefix inside
+     `"…"` is swallowed as text, because `\$(?![A-Za-z_{(?])` succeeds at the end of
+     the text: `echo "a $¦` gives `CmdArg`, not `EnvVar("", in_dq=True)` (outside
+     quotes `env $¦` is right). Add `|\Z` to the look-ahead of both patterns so that
+     `_u_dollar` decides (it already keeps a lone `$` literal at the end of a whole
+     text). Rows: scanner `show('echo "a $', stop=9)` → `… DQ_TEXT[a ] VAR[$]`; whole
+     text `echo "a $"` unchanged; context `echo "a $¦` → `EnvVar("", False, True, …)`.
+  2. `src/xoxo/completion/command.py:76` (`read_command`) and
+     `src/xoxo/completion/analyze.py:34`: ERROR tokens inside the word at the cursor
+     are skipped, so the prefix silently drops characters: `?(ls).¦` gives
+     `CmdName("?ls.")`, `print($(ls).¦` gives `CmdName("print($(ls).")` with a raw
+     prefix. A current word that holds an ERROR token gives `Nothing(<its message>)`
+     (A§7.6). Rows for both, plus `ls (x) fo¦` (error in an earlier word: still
+     `CmdArg`).
+  3. `src/xoxo/completion/contexts.py:13` (`Quote`): add `"'''"` and `'"""'`, the
+     open quote as written (A§13.1); `_Reader.__init__` in `analyze.py` reads it from
+     the frame (`QuoteFrame.closer` after T3.1; `Frame.closer` now). Rows: `echo
+     '''ab¦`, `echo """ab¦`.
+  4. Rename `src/xoxo/completion/command.py` → `analyze_u.py` and
+     `src/xoxo/completion/python.py` → `analyze_p.py` (A§5.1): M4 adds
+     `providers/commands.py` and `providers/python.py`.
+  5. `src/xoxo/syntax/parser.py:65-68`: the parser raises the first ERROR in list
+     order; post-hoc errors are appended later than errors after them in the text
+     (`FOO=$(x $)` reports the `$` at 8 before `NAME=value alone` at 0). Raise the
+     diagnostic with the smallest start (A§7.6). Row in `test_parser.py`.
+  6. `tests/completion/test_properties.py:21,31`: both properties hold by
+     construction (`analyze` scans only `text[:cursor]`, so appending a suffix cannot
+     change anything) and test nothing. Replace them with a property against the full
+     scan: for a cursor at the end of a token of `scan(t)` that is not one of the
+     growable endings of `test_rule1` and not in an OPEN-1 statement, a U context
+     (`CmdName`, `CmdArg`, `Redir`, `EnvAssignVal`, `EnvVar`, `User`) means that
+     token's mode is U, and `Py`/`PyStrPath` that it is P (`Nothing` is skipped).
+  7. `tests/syntax/test_rule1.py:20,23`: (a) `LOOK_AHEAD = 3` hides the last three
+     characters of every prefix; measured over 23k random texts with no look-ahead,
+     the only mismatch at the end of a prefix is `|$` growing into `|$ ` (two
+     characters): set it to 2 and say so. (b) `char_modes` compares characters that
+     one scan leaves uncovered (whitespace) with a whole-literal ERROR token of the
+     other, so the property fails on `f'{if $ a:\n    &&f'@(?>|$}=\n` (default P)
+     although every mode agrees; hypothesis has not drawn it yet, so CI would flake
+     one day. Compare only characters covered in both scans; add the text as a row.
+  8. `src/xoxo/syntax/status.py:101-109` (`_starts_block`): builds the rest of the
+     token list at every header colon (quadratic on long blocks); look at the next
+     non-comment token only.
+  9. Per-call allocations in the scan's hot path: `scan_p.py:100` (a dict of bound
+     methods per operator), `pylex.py:83` (`PREFIXES | {""}`, a new set for every
+     Python name), `scan_pforms.py:137` and `starts.py:53` (`tuple(...)` per call).
+     Module-level constants.
+- **Refs**: A§7.6, A§12, A§13.1, A§13.8.
+
+### T3.1 Frame classes per kind
+
+- **Concern**: one frame class per state shape (A§6.1); behaviour unchanged.
+- **Files**: `src/xoxo/syntax/tokens.py`, the `scan_*` modules,
+  `src/xoxo/syntax/status.py`, `src/xoxo/completion/analyze*.py`, tests that read
+  frames.
+- **Start**: T3.0.
+- **Done**: `Frame` (base: `kind`, `start`, `opener`), `ModuleFrame`, `UListFrame`,
+  `QuoteFrame`, `PFrame`, `PRegionFrame`, `PBracketFrame`, `PFieldFrame`,
+  `PStringFrame` as in A§6.1. `list_ctx`, `pipeline_only` and `delimited` are
+  properties of `UListFrame` computed from `opener`; `scan_state._DELIMITERS`,
+  `scan_ops.delimited`, `closed_by_paren` and `status._DELIMITERS` use them or one
+  shared set. `stmt_default` exists only on `ModuleFrame` (M2 sets it on every
+  `U_LIST` and never reads it there). `PStringFrame.string` and
+  `PFieldFrame.replacement` are required, so the `assert … is not None` before their
+  uses go. The whole suite passes unchanged, including the token tables; `-m perf` no
+  slower.
+- **Refs**: A§6.1, A§7.2.
+- **Pitfalls**: dataclass inheritance with defaults: give subclass fields `kw_only=True`
+  (or defaults) so that a required field never follows a defaulted one; keep
+  `slots=True`; `kind` stays a field (consumers switch on it, and `U_DQ`/`U_SQ` share
+  `QuoteFrame`).
+
+### T3.2 Scanner handlers as modules
+
+- **Concern**: replace the mixin class by modules of functions over `ScanState`
+  (A§7.1); behaviour unchanged.
+- **Files**: `src/xoxo/syntax/scanner.py`, `scan_state.py`, `scan_module.py`,
+  `scan_ops.py`, `scan_u.py`, `scan_p.py`, `scan_pforms.py`.
+- **Start**: T3.1.
+- **Done**: `ScanState` keeps the state and the shared helpers (`emit`, `error`,
+  `error_at`, `not_implemented`, `space_before`, a single `space_after`, `at_eol`,
+  `line_end`, `skip_blanks`, `push`, `pop`, `touch`, `mode_of`, `bracketed`,
+  `paren_closes_below`); each handler module exports its handlers (`scan_module`,
+  `scan_u_list`, `scan_u_dq`, `scan_p`, `scan_p_str`) taking `(state, frame)`, and its
+  helpers are module-private without the `_u_`/`_p_`/`_pf_` prefixes; `scanner.scan`
+  dispatches through one table keyed by frame kind; what M2 duplicated exists once
+  (`_u_space_after`/`_pf_space_after`, `_VALUE_PIPES`, `_AFTER_AMPERSAND`, `_NAME`,
+  the two `&`-ends-the-statement checks); the imports between handler modules form a
+  DAG (`scan_ops` → `scan_u`, `scan_p` → `scan_pforms`, all → `scan_state`). Suite
+  unchanged; `-m perf` no slower.
+- **Refs**: A§7.1, A§5.1.
+- **Pitfalls**: `emit` stays the one hot path (keep its inlined `space_before`); a
+  module function costs what a bound method costs, so no speed argument either way;
+  do not merge modules back into one file (one concern per module).
+
+### T3.3 Conversions (`runtime.convert`)
+
+- **Concern**: the conversion tables of S§8.
+- **Files**: `src/xoxo/runtime/convert.py`, `tests/runtime/test_convert.py`.
+- **Start**: T3.0 (independent of T3.1–T3.2).
+- **Done**: `to_args(value) -> list[str]` (S§8.1), `to_scalar(value) -> str` (the
+  scalar rows only; used inside `"…"`, where a list is an error, decision 14),
+  `decode(data: bytes) -> str` (UTF-8, `surrogateescape`), `strip_text(text) -> str`
+  (all trailing newlines), `to_stdin_bytes(value) -> bytes` (S§8.3). Errors are
+  `ExpansionError` naming the type. Table rows: one per spec row, plus `True`
+  (error, though `bool` is an `int`), `None`, a `Result`, `[1, "a", Path("p")]`,
+  `[]` (no argument), `[["x"]]` (error: an element must be a scalar row), `range(3)`,
+  a generator, `b"\xff"` round trip through `decode`/`os.fsencode`, `"a\n\n"` →
+  `"a"`, `""` and `"x\n"` to stdin unchanged.
+- **Refs**: S§8, A§10.2, decisions 14, 27.
+- **Pitfalls**: test `str`, `bytes` and `bool` before the iterable and number rows; a
+  `dict` is an iterable (its keys), per the spec, with no special case.
+
+### T3.4 Word expansion (`runtime.expand`)
+
+- **Concern**: S§5.3 steps 2–4 over the word part tuples of A§9.4.
+- **Files**: `src/xoxo/runtime/expand.py`, `tests/runtime/test_expand.py`.
+- **Start**: T3.3.
+- **Done**: `expand_word(parts, env) -> list[str]` and `expand_one(parts, env) -> str`
+  (exactly one result, else `ExpansionError` "expands to N words"), where `parts` are
+  `("lit", s)`, `("bare", s)`, `("env", name)`, `("env_default", name, default)`,
+  `("status",)`, `("value", x)`, `("scalar", x)`, and `env` is a small protocol
+  defined in `expand.py`: `env_str(name) -> str | None` and `last_status() -> int`
+  (`Ops` passes the backend's and the session's). Tilde on a leading `bare` part (`~`,
+  `~/x`, `~user/x`; an unknown user stays literal, as in bash), `$HOME` from
+  `env_str`; variables never split; unset → error naming it; `${X:-d}` when unset or
+  empty; `value` lists multiply the word left to right (`@(names).txt`); glob per
+  A§10.2 when a `bare` part has `*`, `?` or a balanced `[…]` and the word has no `://`.
+  Table rows: each part kind; `a~` and `HEAD~3` (no tilde); `$X` holding spaces (one
+  word); in a temp dir `*.py`, `**/*.py`, `.*`, hidden files excluded from `*`, `[ab]`,
+  unmatched `[`, `[]`, `'*'` quoted + bare `.py` (the star literal), `https://x/?a=1`,
+  no match (error naming the pattern), a home directory holding `[` (escaped).
+- **Refs**: S§5.1, S§5.3, A§10.2, decisions 29, 32, 45.
+- **Pitfalls**: everything that is not a `bare` part (tilde results, variable values,
+  `value` parts) is `glob.escape`d before globbing; `glob.glob(pattern,
+  recursive=True)` with the default `include_hidden=False` gives the spec's dot rule;
+  sort the matches; no filesystem access unless a glob is active.
+
+### T3.5 Parser: words and env assignments
+
+- **Concern**: every M3 word part and `NAME=value` prefixes in the AST.
+- **Files**: `src/xoxo/syntax/parser.py`, `src/xoxo/syntax/nodes.py` (only if a field
+  is missing), `tests/syntax/test_parser.py`.
+- **Start**: T3.2.
+- **Done**: words from `W_TEXT` (`Lit(quoted=False)`), `W_ESC` (`Lit(quoted=True)` of
+  the escaped character; backslash-newline adds nothing), `W_SQ`/`W_TSQ` (quoted
+  `Lit` of the content), `DQ_OPEN…DQ_CLOSE` (`Lit(in_dq=True)` for `DQ_TEXT` and
+  `DQ_ESC`, `Var`/`Status` with `in_dq=True`), `VAR`, `VAR_BRACED`, `VAR_DEFAULT`
+  (`Var(name, default)`), `STATUS`; adjacent `Lit`s with the same flags merge;
+  `ENV_ASSIGN` + its value word → `EnvAssign(name, Word)` (`FOO= cmd` gives an empty
+  word). A quote frame left open at the end of a whole text (`U_SQ`, `U_DQ`) is an error
+  "unclosed quote" at its opener. `SUBST_OPEN`, `PSUBST_OPEN`, `CAPTURE` stay "not
+  implemented yet". The glob/`~` guard stays. sexpr rows: `echo 'a b' "c $X d" e\ f`,
+  `rg '\bfoo\b' src`, `echo "x\"y" "a\qb"`, `echo ${X:-d} $?`, `echo a"b"'c'` (one
+  word, three parts), `EDITOR=vim git rebase`, `A=1 B="x y" cmd`, `FOO= cmd`,
+  `echo '''a⏎b'''`, unclosed `'` and `"`.
+- **Refs**: A§6.2, A§7.5, A§8, S§5.1, S§5.2.
+- **Pitfalls**: inside `"…"` every token belongs to the open word whatever its
+  `space_before` (as in `completion/analyze_u.py`); a `Lit`'s text is the value (quotes
+  removed, escapes applied), its span the source span; the M1 rule "`a\⏎b` is one word"
+  must survive.
+
+### T3.6 Lowering of words and env assignments
+
+- **Concern**: words and `NAME=value` prefixes to `Ops` calls; `Ops.word`, `Ops.cmd`
+  complete.
+- **Files**: `src/xoxo/compiler/lower.py`, `src/xoxo/compiler/abi.py`,
+  `src/xoxo/runtime/ops.py`, `src/xoxo/syntax/parser.py`, `src/xoxo/shell/errors.py`,
+  `tests/compiler/test_lowering.py`, `tests/runtime/test_ops.py`,
+  `tests/e2e/test_scripts.py`.
+- **Start**: T3.4, T3.5.
+- **Done**: a word whose parts are quoted `Lit`s and bare `Lit`s with no `*`, `?`, `[`
+  and no leading `~` lowers to a constant; any other word to `O.word(("bare", "*.py"),
+  ("lit", "x"), ("env", "HOME"), ("env_default", "X", "d"), ("status",))` (A§9.4);
+  env prefixes to `O.cmd(argv, env=[("EDITOR", word)])`. `Ops.word` expands with the
+  session (`backend.env_str`, `last_result.rc`); `Ops.cmd` flattens list words and
+  expands env values with tilde, no glob, exactly one string (decision 45). The
+  parser's glob/`~` guard goes; a glob in command position is an error (S§5.1).
+  `ExpansionError` reaches the user as one line `xoxo: <message>` (carets come with M5,
+  A§11). Golden rows: `ls *.py`, `echo ~/x`, `echo $HOME "$HOME/x"`, `EDITOR=vim git
+  rebase -i HEAD~3` (all words constant: `HEAD~3` has no tilde), `echo '*' a\*`
+  (constants), `echo ${X:-d}`. e2e: `xoxo -c 'echo $HOME'`; a glob in a temp dir; no match → message
+  and status 1; `FOO=bar sh -c 'echo $FOO'`.
+- **Refs**: A§9.4, A§10.1, A§10.2, A§11, decision 45.
+- **Pitfalls**: keep `lit` and `bare` pieces apart in `O.word` even when adjacent
+  (globbing depends on it); the leading `~` is bare only in the first part; `abi.py`
+  gains `WORD` and `test_abi.py` checks it.
+
+### T3.7 XonshBackend redirections
+
+- **Concern**: every `Redirect` reaches xonsh in its tuple form (A§10.6).
+- **Files**: `src/xoxo/runtime/xonsh_backend.py`, `tests/backend/test_xonsh_backend.py`,
+  `tests/backend/test_xonsh_compat.py`.
+- **Start**: T3.0.
+- **Done**: `start` maps `Redirect(0,"r",p)` → `("<", p)`, `(1,"w",p)` → `(">", p)`,
+  `(1,"a",p)` → `(">>", p)`, `(2,"w",p)` → `("2>", p)`, `(2,"a",p)` → `("2>>", p)`,
+  `(2,"dup",1)` → `("2>&1",)`, `(1,"dup",2)` → `("1>&2",)`; a target xonsh cannot open
+  raises `RedirectError` (message with the path). Real-process rows per form, plus a
+  missing directory; compat rows: each tuple form still accepted by `run_subproc`.
+- **Refs**: A§10.5, A§10.6, E2.
+- **Pitfalls**: targets are paths, never int fds (E2: the threadable predictor reads
+  argv); find out which exception xonsh raises for an unopenable target and test it.
+
+### T3.8 Temp files and `Ops.run` streams
+
+- **Concern**: captures, stdin values, `bang` and `|&` in `Ops.run` (A§10.1).
+- **Files**: `src/xoxo/runtime/streams.py` (`TempDir`, `temp_path`),
+  `src/xoxo/runtime/session.py`, `src/xoxo/runtime/ops.py`, `src/xoxo/shell/startup.py`
+  (remove the temp dir at exit), `tests/fakes.py`, `tests/runtime/test_ops.py`,
+  `tests/backend/test_xonsh_backend.py`.
+- **Start**: T3.3, T3.7.
+- **Done**: one private temp dir per session (`mkdtemp(prefix="xoxo-")`); `run` steps
+  (1)–(5) of A§10.1: `|&` → `Redirect(2, "dup", 1)` on the left command;
+  `capture="out"` → `Redirect(1, "w", tmp)` on the last command; `"err"` →
+  `Redirect(2, "a", tmp)` on every command; `"both"` both; `stdin=value` →
+  `to_stdin_bytes` into a temp file, `Redirect(0, "r", tmp)` on the first command;
+  outputs decoded (not stripped) into `Result.out`/`err`; temp files deleted, also on
+  exceptions; `bang` → `inverted()` before `$?` is set. FakeBackend writes scripted
+  outputs to `w`/`a` targets and records redirects. Real processes: captured `printf
+  'a\nb'`, stderr of a three-command pipeline, a stdin value through `wc -l`, `|&`, no
+  file left in the temp dir.
+- **Refs**: A§10.1, A§10.3, S§8.3, E2.
+- **Pitfalls**: `2>` capture appends the same file on every command; flush before start
+  (E4); the temp dir is per session, not per call.
+
+### T3.9 Redirection syntax
+
+- **Concern**: redirections from the source to the backend.
+- **Files**: `src/xoxo/syntax/parser.py`, `src/xoxo/compiler/lower.py`,
+  `src/xoxo/compiler/abi.py`, `src/xoxo/runtime/ops.py`, `tests/syntax/test_parser.py`,
+  `tests/compiler/test_lowering.py`, `tests/runtime/test_ops.py`,
+  `tests/e2e/test_scripts.py`.
+- **Start**: T3.6, T3.8.
+- **Done**: `REDIR` + target word → `Redir(fd, op, target)` (A§6.2: `2>&1` → `fd=2,
+  op="dup", target=1`; `&>` → `op="&>"`); `O.cmd(argv, redirects=[O.redir(1, ">",
+  word), …])`; `Ops.redir(fd, op, target) -> list[Redirect]` (target expanded to
+  exactly one string; `&>`/`&>>` give two; `<<< word` writes the word plus a newline to
+  a temp file, S§5.4). Rows: every operator of A§7.5, a target with `$X`, a glob target
+  matching two files (error), `cat <<< "a b"`, `sort < f > g 2>> e`. e2e: output to a
+  file, append, `2>&1` merged into a pipe.
+- **Refs**: A§6.2, A§9.4, A§10.1, S§5.4, decision 28.
+- **Pitfalls**: `CAPTURE` tokens stay "not implemented yet" until M6; redirect order is
+  kept as written (decision 28 for `2>&1`).
+
+### T3.10 `|&` and `! p`
+
+- **Concern**: the two remaining pipeline operators.
+- **Files**: `src/xoxo/syntax/parser.py`, `src/xoxo/compiler/lower.py`,
+  `tests/syntax/test_parser.py`, `tests/compiler/test_lowering.py`,
+  `tests/e2e/test_scripts.py`.
+- **Start**: T3.8.
+- **Done**: `PIPE_AMP` joins (`joins=("|&",)`), `BANG` → `UPipeline.bang` →
+  `bang=True`. Rows: `make |& tee log`, `! grep -q x f`, `! a | b`. e2e: `! false`
+  then `echo $?` prints 0; `sh -c 'echo e >&2' |& tr a-z A-Z` prints `E`.
+- **Refs**: A§8, A§9.4, S§3.2.
+
+### T3.11 Pure-U SPEC lines end to end
+
+- **Concern**: the M3 exit check.
+- **Files**: `tests/e2e/test_scripts.py`, `tests/compiler/test_lowering.py`.
+- **Start**: T3.9, T3.10.
+- **Done**: each pure-U line of SPEC §14 (`ls -la | grep py`, `EDITOR=vim git rebase -i
+  HEAD~3`, `find . -name '*.orig' -exec rm {} \;`, `rg '\bfoo\b' src`, `ssh user@host
+  uptime`, `echo "exit status: $?"`) has a golden lowering row, and runs in `xoxo -c` in
+  a temp dir where its commands are harmless (stand-ins through `PATH` scripts for
+  `git`, `rg`, `ssh`). Lines that need `&&`, groups or `@(…)` stay for M5–M6.
+- **Refs**: S§14, M3 exit criteria.
+
+
+## M4 — Completion engine
+
+- [ ] T4.1 Resumable scans (`syntax.scan_cache`)
+- [ ] T4.2 Cached analysis (`Analyzer`)
+- [ ] T4.3 Sources and result types
+- [ ] T4.4 Ranking
+- [ ] T4.5 Insertion and quoting
+- [ ] T4.6 Providers: commands, env, users
+- [ ] T4.7 Provider: paths
+- [ ] T4.8 Provider: Python static
+- [ ] T4.9 Provider: carapace
+- [ ] T4.10 Routes
+- [ ] T4.11 Engine
+- [ ] T4.12 `xoxo --complete`
+- [ ] T4.13 REPL completion
+- [ ] T4.14 Budgets F2, F3, F5–F7
+
+Lessons from M2 that apply here: spans are buffer-relative; `EnvVar` and `User` spans
+cover the name only; `CmdArg.prefix` is the whole word (a provider that completes
+`--format=%` splits it); a word with a substitution has `value=None` and a raw prefix
+(A§13.1, A§13.6); Python providers must handle `Names`, `Attr`, `Typed(str | Result)`,
+`Module(dotted, members)`; contexts never depend on runtime state, candidates do.
+
+### T4.1 Resumable scans (`syntax.scan_cache`)
+
+- **Concern**: line-start checkpoints and a scan cache (A§7.1, decision 44).
+- **Files**: `src/xoxo/syntax/tokens.py` (`Checkpoint`, `ScanResult.checkpoints`),
+  `src/xoxo/syntax/scanner.py`, `src/xoxo/syntax/scan_state.py`,
+  `src/xoxo/syntax/scan_module.py`, `src/xoxo/syntax/scan_cache.py`,
+  `tests/syntax/test_scan_cache.py`, `tests/syntax/test_scanner_perf.py`.
+- **Start**: T3.2.
+- **Done**: `scan` records `Checkpoint(offset, stmt_default, statement_seen, tokens,
+  diagnostics)` (the last two are counts) at each line start reached through a
+  `NEWLINE` token with only `MODULE` on the stack, and can start from one;
+  `ScanCache().scan(text, stop=None)` returns a result equal to `scan(SourceFile(…,
+  text), stop=stop)`: it finds the first offset where `text` differs from the cached
+  text, resumes from the last checkpoint at or before it (earlier tokens, diagnostics
+  and checkpoints copied), or scans from 0. Hypothesis: random programs and random edit
+  sequences (insert, delete, replace, at random offsets, in strings, brackets,
+  continuations, an `@@` first line), each step equal to a full scan (tokens, stack
+  kinds, diagnostics, `next_default`). Rows for the non-checkpoints: after `\⏎`, inside
+  `(`, inside `'''`, after a trailing `|`. Perf: after a one-character edit on the last
+  line of a 10 kB buffer, ≤ 1 ms p99 (CI 3 ms); full-scan guard 2 kB ≤ 3 ms p99, CI
+  threshold 9 ms (replaces the M2 threshold of 3 ms, which the full scan only just
+  meets).
+- **Refs**: A§7.1, A§13.8, decision 44, completion study §3.3 item 2.
+- **Pitfalls**: resume on the whole text with `pos = offset`, not on `text[offset:]`, so
+  spans stay buffer-relative and `space_before` sees the newline; a prefix scan
+  (`stop`) and a whole scan agree on every checkpoint (whole lines before it) but not
+  after the last one, so copy only what precedes the checkpoint; keep one snapshot and
+  replace it whole (ptk's completion thread may overlap the next call); the cache only
+  saves time: no result may depend on it.
+
+### T4.2 Cached analysis (`Analyzer`)
+
+- **Concern**: per-keystroke analysis in time independent of the buffer size.
+- **Files**: `src/xoxo/completion/analyze.py`, `analyze_u.py`, `analyze_p.py`,
+  `tests/completion/test_properties.py`, `tests/completion/test_analyze_perf.py`.
+- **Start**: T4.1.
+- **Done**: `Analyzer` holds a `ScanCache`; `Analyzer().analyze(text, cursor) ==
+  analyze(text, cursor)` (hypothesis over random edits and cursors); the readers walk
+  only the tokens of the statement at the cursor (from the last checkpoint, found by
+  bisection), instead of copying every token (`analyze_p._Reader.real`) or iterating
+  from 0 (`read_command`). F1 tests per A§13.8: cold on a 300-char statement ≤ 1 ms p99;
+  cached, last-line edit on 10 kB ≤ 1 ms p99 (CI 3 ms both).
+- **Refs**: A§13.1, A§13.8, decision 44.
+- **Pitfalls**: a statement inside brackets can span many lines: its cost is its length,
+  which is the documented bound; `analyze` stays a pure function of `(text, cursor)`.
+
+### T4.3 Sources and result types
+
+- **Concern**: what providers read (`Sources`) and return.
+- **Files**: `src/xoxo/completion/sources.py`, `src/xoxo/completion/results.py`,
+  `src/xoxo/shell/sources.py`, `src/xoxo/runtime/backend.py` (`env_doc`),
+  `src/xoxo/runtime/xonsh_backend.py`, `tests/fakes.py` (`FakeSources`,
+  `FakeBackend.env_doc`), `tests/shell/test_sources.py`, `tests/backend/test_xonsh_backend.py`.
+- **Start**: T3.0.
+- **Done**: `Sources` protocol of A§13.2 (with `env_str`); `SessionSources(session)`
+  over the backend (`command_names`, `env`, `env_str`, `env_doc`) and the namespace;
+  `Backend.env_doc` (A§10.5, A§10.6); `Candidate(name, kind, meta="", display=None,
+  nospace=False)` with `kind` one of `command`, `keyword`, `alias`, `file`, `dir`,
+  `env`, `user`, `py`, `value`; `ProviderResult(candidates, marker=None)`;
+  `Completions(items, markers)` with `Completion(text, start, end, display, meta)`.
+  Tests: `SessionSources` over FakeBackend; `env_doc` of a documented xonsh variable.
+- **Refs**: A§10.5, A§13.2, A§13.3, completion study §4.2.
+- **Pitfalls**: `Sources.namespace()` returns the live dict: providers read it with
+  `getattr_static` only (criterion P2).
+
+### T4.4 Ranking
+
+- **Concern**: a total, documented order (A§13.6).
+- **Files**: `src/xoxo/completion/rank.py`, `tests/completion/test_rank.py`.
+- **Start**: T4.3.
+- **Done**: case-sensitive prefix match; sort key `(hidden, provider_rank,
+  name.casefold(), name)`; hidden (`_`, `.`) only when the prefix starts with it; duplicates by name
+  removed (first kept). Rows per rule; hypothesis: shuffled input gives the same
+  output.
+- **Refs**: A§13.6, completion study §4.5, criterion P4.
+
+### T4.5 Insertion and quoting
+
+- **Concern**: the text inserted for a candidate in its context (A§13.6).
+- **Files**: `src/xoxo/completion/quoting.py`, `tests/completion/test_quoting.py`.
+- **Start**: T4.3, T3.6.
+- **Done**: `insertion(cand, ctx) -> (text, start)` for no quote, `'`, `"`, `'''`, `"""`
+  and Python strings; directories keep the quote open and end with `/`; finished words
+  get the closing quote and one space unless `nospace`; `${NAME` → `${NAME}`; raw-prefix
+  words (`value is None`) insert after the last `/` only. Hypothesis round trip: for
+  names drawn from all printable characters (space, quotes, `$`, `@(`, `*`, `?`, `[`,
+  `{a,b}`, `~` and `#` at the start, `!`, `=`), insert into `cmd ¦` in each quote
+  context, then parse (M3 parser) and expand (M3 `expand_word` with a fake env, globs
+  in an empty dir) → exactly `[name]`; Python strings round trip through
+  `ast.literal_eval`.
+- **Refs**: A§13.6, completion study §4.7, S§5.1, S§5.2.
+- **Pitfalls**: `NAME=` at command position would become an env assignment, a leading
+  `!` a bang, a brace pattern an error: the round trip finds these, so start it early.
+
+### T4.6 Providers: commands, env, users
+
+- **Concern**: the three simple in-process providers.
+- **Files**: `src/xoxo/completion/providers/commands.py`, `env.py`, `users.py`,
+  `tests/completion/test_providers.py`.
+- **Start**: T4.3.
+- **Done**: commands: `Sources.commands()` plus `STATEMENT_KEYWORDS` when
+  `stmt_start`; env: names with doc as meta, braced or not; users: `pwd.getpwall()`
+  read once per process. Rows over `FakeSources`.
+- **Refs**: A§13.3, A§13.5.
+
+### T4.7 Provider: paths
+
+- **Concern**: file and directory names for `CmdArg`, `Redir`, `EnvAssignVal`,
+  `PyStrPath`, and directories only for `cd`/`pushd`.
+- **Files**: `src/xoxo/completion/providers/paths.py`, `tests/completion/test_paths.py`.
+- **Start**: T4.3.
+- **Done**: relative to `Sources.cwd()`; `~`, `~user`, `$NAME/`, `${NAME}/` prefixes
+  resolved through `Sources` (A§13.6); words with `$(`, `@(`, `$?` → marker; hidden
+  entries only when the typed basename starts with `.`; `os.scandir` with
+  `DirEntry.is_dir()`; an unreadable directory → marker. Rows in a temp dir.
+- **Refs**: A§13.3, A§13.6, F2.
+- **Pitfalls**: the prefix is the decoded value (`'a b` → `a b`), except raw prefixes;
+  a symlink to a directory is a directory.
+
+### T4.8 Provider: Python static
+
+- **Concern**: `Py` contexts without running user code (A§13.5).
+- **Files**: `src/xoxo/completion/providers/python.py`,
+  `tests/completion/test_python_provider.py`.
+- **Start**: T4.3.
+- **Done**: `Names` (namespace ∪ builtins ∪ keywords); `Attr(chain)` walked with
+  `inspect.getattr_static` from the namespace; `Typed(cls)` from the class;
+  `Module(dotted)` from a `pkgutil.iter_modules` list cached at warm-up, `members` only
+  for modules in `sys.modules`. No-exec property: a namespace of trap objects
+  (`__getattr__`, `__dir__`, properties, descriptors and module `__getattr__` that
+  record calls) is never touched.
+- **Refs**: A§13.5, completion study §4.4, criterion P2.
+- **Pitfalls**: `dir(obj)` calls `__dir__`: list `type(obj).__mro__` dicts and the
+  instance `__dict__` (via `getattr_static`) instead; PEP 562 module `__getattr__` and
+  `__dir__` are user code too.
+
+### T4.9 Provider: carapace
+
+- **Concern**: arguments from carapace (A§13.4).
+- **Files**: `src/xoxo/completion/providers/carapace.py`,
+  `tests/completion/test_carapace.py`, `tests/completion/fake_carapace.py` (a script).
+- **Start**: T4.3.
+- **Done**: `carapace <cmd> export <cmd> <argv…> <prefix>` with decoded words; JSON
+  `values`, `nospace`, `messages`; `carapace --list` parsed for the route; a timeout
+  (`config.completion_timeout`) kills the process and returns the marker `carapace:
+  timed out`, a failure `carapace: failed`. Fake script cases: 10 ms answer, 3 s answer,
+  bad JSON, messages only, nospace.
+- **Refs**: A§13.4, E10, criterion P4.
+- **Pitfalls**: a word with `value=None` cannot be passed: marker, no call; record what
+  carapace returns for `--opt=` prefixes (whole word or value) in a fixture before
+  writing the split; kill the process on timeout so no zombie remains.
+
+### T4.10 Routes
+
+- **Concern**: which provider answers which context (A§13.3).
+- **Files**: `src/xoxo/completion/routes.py`, `tests/completion/test_routes.py`.
+- **Start**: T4.6–T4.9.
+- **Done**: `ROUTES` and `arg_route(cmd, sources)` resolved once per command and cached
+  (builtin spec `cd`/`pushd` → directories > carapace if listed > paths); aliases
+  resolved only to choose the route. F7: fake providers count calls for every row of
+  the context table: only routed providers run.
+- **Refs**: A§13.3, completion study §4.2, F7.
+
+### T4.11 Engine
+
+- **Concern**: orchestration (A§13.7).
+- **Files**: `src/xoxo/completion/engine.py`, `src/xoxo/completion/__init__.py`
+  (`complete`), `tests/completion/test_engine.py`.
+- **Start**: T4.2, T4.4, T4.5, T4.10.
+- **Done**: `Engine(sources).complete(text, cursor) -> Completions`: `Analyzer` →
+  route → providers → rank → insertion; `Nothing` gives its reason as a marker;
+  warm-up in a daemon thread (commands index, carapace list, module list); provider
+  timeouts end in markers. Properties: runtime independence (perturbed `FakeSources`
+  change candidates, never the context), stable order with shuffled providers.
+- **Refs**: A§13.7, A§13.8, criteria P1–P4.
+- **Pitfalls**: nothing completion-related may be imported before the first prompt
+  (F5): the shell creates the engine lazily.
+
+### T4.12 `xoxo --complete`
+
+- **Concern**: completion from the command line, for debugging and tests.
+- **Files**: `src/xoxo/cli.py`, `tests/test_cli.py`.
+- **Start**: T4.11.
+- **Done**: `xoxo --complete TEXT [--cursor N]` prints JSON (`context`, `items` with
+  `text`, `start`, `end`, `display`, `meta`, and `markers`); runs without a REPL;
+  e2e rows for a command, a path in a temp dir, an env var, a Python attribute.
+- **Refs**: A§5.3 (`cli`), A§16.
+
+### T4.13 REPL completion
+
+- **Concern**: Tab in the REPL.
+- **Files**: `src/xoxo/completion/ptk.py`, `src/xoxo/shell/repl.py`,
+  `tests/e2e/test_repl.py`.
+- **Start**: T4.11.
+- **Done**: `XoxoCompleter(engine)` yields ptk `Completion`s (start position relative to
+  the cursor, display, meta) and shows markers; `PromptSession(completer=…,
+  complete_in_thread=True, complete_while_typing=False)`; pipe-input tests: `gz⇥` →
+  `gzip ` with a fake index, Enter accepts the menu candidate, keys typed while a slow
+  fake provider runs are not lost (F6). Manual agent-tui scenario noted for M7.
+- **Refs**: A§12, A§13.7, E6.
+- **Pitfalls**: send Tab and following keys with small delays (E6); `ptk` is imported
+  only by `shell` and `completion/ptk.py` (`test_layers.py`).
+
+### T4.14 Budgets F2, F3, F5–F7
+
+- **Concern**: the M4 exit check of A§13.8.
+- **Files**: `tests/completion/test_perf.py`.
+- **Start**: T4.13.
+- **Done**: F2 (engine over a temp dir of 1k entries and a 5k-command index, p95 ≤ 30
+  ms warm), F3 (fake carapace 10 ms / 3 s), F5 (`python -X importtime -m xoxo -c ''`
+  imports no `xoxo.completion`; first `complete` ≤ 200 ms), F6 (from T4.13), F7 (from
+  T4.10) under `-m perf`, thresholds at 3×.
+- **Refs**: A§13.8, completion study §1.2, §4.8.
+
 
 ## M5 — Python side (outline)
 
 - Parser: module `PRegion` with holes for U statements and P-embedded forms; `$ L`,
-  `?(L)`, `$(L)`, `@(X)`, `$NAME`, `$?`, `@ ` statements.
+  `?(L)`, `$(L)`, `@(X)` (in words and as `@(list)` in command position), `$NAME`
+  (also in f-string fields, which the scanner accepts since M2), `$?`, `@ ` statements.
 - `compiler.posmap`, `compiler.prewrite` (A§9.2), `ast.parse` per region, hole
   substitution, position remapping, `SyntaxError` mapping and sentinel stripping.
 - Lowering of `$NAME` as `O.env[...]` subscripts, `$?`, `@(X)` parts, `?(L)`/`$ L`
   values, `$(L)` (needs `capture` → `streams.destination` + `runtime.subshell`).
 - `compiler.checks`: effect rule, `await`/`yield`/`:=` errors; statement-level P display
   at the interactive top level.
-- `shell.errors`: tracebacks trimmed, carets from `co_positions()` (A§11).
-- Python static completion provider (A§13.5).
+- `shell.errors`: tracebacks trimmed, carets from `co_positions()` (A§11), also for
+  `ExpansionError`/`RedirectError` (one line since M3).
 - Exit: golden lowering rows for these forms; position tests (E5 scenario); `@ x = 1`,
-  blocks with `$ cmd`, `n = $(git rev-list --count HEAD)` run; Py completion rows pass.
+  blocks with `$ cmd`, `n = $(git rev-list --count HEAD)` run; Python completion (the
+  provider is M4's) sees names defined by executed code (e2e).
 
 ## M6 — Chains and semantics (outline)
 
 - Value pipes `|>` (three function-side forms, free `it`), `<|` (P and U left), `|$ `
   (A§9.3); paren guards; continuation newline rewrite.
-- Lists `&&`/`||` with bash precedence and the O-IJ checks; `!`; `@ X` last operand.
+- Lists `&&`/`||` with bash precedence and the O-IJ checks; `@ X` last operand.
 - Groups and `O.subshell` with redirections (fd swap triple), `exit` inside.
 - Captures `>`, `2>`, `&>` where delivered; `p &`, `?(p &)`, `Job.wait`.
 - Failure rules (A§9.5, decision 18): `check` wrapping in scripts/blocks, `text`,
@@ -491,7 +1013,7 @@ expands them, or `ls *.py` would silently pass a literal `*.py` (A§1 principle 
 
 - History (`FileHistory`, auto-suggest), `config` and `rc.xo`, prompt callable (starship
   example), background job notifications, `$?` for ^C, one-line `CommandError` reports.
-- `xoxo FILE` script semantics (`check` everywhere), `--no-rc`, temp dir cleanup.
+- `xoxo FILE` script semantics (`check` everywhere), `--no-rc`.
 - README usage; `tests/e2e/README` with the manual agent-tui scenarios (Tab menus,
   ^Z/`fg`, `less`, multiline blocks).
 - Exit: manual scenarios pass; full CI green including the perf step.

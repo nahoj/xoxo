@@ -2,6 +2,8 @@
 
 Status: design for the MVP, 2026-11-16. Based on `SPEC.md` draft 0.4, the three studies
 in `NOTES/` (spec review, completion study, Oils runtime study) and the experiments in §4.
+Updated after the M2 review: §5, §6.1, §7.1, §7.5, §7.6, §10.2, §10.5, §12, §13,
+§15, decisions 44–45.
 
 This document is the input for the build plan. It fixes the module layout, the data
 structures, the seams and the interim answers to the spec's open questions (§17). Where
@@ -144,8 +146,17 @@ xoxo/
 │   │   ├── tokens.py
 │   │   ├── keywords.py
 │   │   ├── pylex.py
-│   │   ├── scanner.py
+│   │   ├── scanner.py        scan(): driver loop over the frame handlers
+│   │   ├── scan_state.py     ScanState: text, position, tokens, stack, emit/error
+│   │   ├── scan_module.py    between statements: lines, indentation, statement starts
+│   │   ├── starts.py         §7.3 classification, a pure function of the text
+│   │   ├── scan_ops.py       U_LIST handler: Unix operators, redirections, line ends
+│   │   ├── scan_u.py         Unix words and their parts; `"…"` frames
+│   │   ├── scan_p.py         P text: names, strings, brackets, header colons
+│   │   ├── scan_pforms.py    xoxo forms inside P text
+│   │   ├── scan_cache.py     resumable scans from line-start checkpoints (M4)
 │   │   ├── nodes.py
+│   │   ├── sexpr.py
 │   │   ├── parser.py
 │   │   ├── status.py
 │   │   └── diagnostics.py
@@ -171,6 +182,9 @@ xoxo/
 │   │   ├── __init__.py
 │   │   ├── contexts.py
 │   │   ├── analyze.py
+│   │   ├── analyze_u.py      the Unix command at the cursor, from the tokens
+│   │   ├── analyze_p.py      Python contexts, from the tokens
+│   │   ├── results.py        Candidate, ProviderResult, Completions
 │   │   ├── sources.py
 │   │   ├── routes.py
 │   │   ├── rank.py
@@ -192,6 +206,8 @@ xoxo/
 │       ├── repl.py
 │       ├── keys.py
 │       ├── prompt.py
+│       ├── sources.py        completion Sources over the session (M4)
+│       ├── dump.py
 │       └── errors.py
 └── tests/                    §15
 ```
@@ -231,10 +247,12 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `syntax.tokens` | token and frame types | `Tok` (enum), `Token`, `Mode`, `FrameKind`, `Frame` (§6.1) | – |
 | `syntax.keywords` | fixed word lists | `STATEMENT_KEYWORDS`, `HEADER_KEYWORDS`, `OPEN_FORM_AFTER` (§7.4) | – |
 | `syntax.pylex` | Python string lexing | `scan_py_string(text, pos) -> StringScan` (prefixes incl. `f`, `t`, `r`, `b`; PEP 701 nesting; reports f-string fields) | tokens |
-| `syntax.scanner` | the pushdown lexer | `scan(src: SourceFile, *, default: Mode = Mode.U, stop: int \| None = None) -> ScanResult` | tokens, keywords, pylex, diagnostics |
+| `syntax.scanner` | the pushdown lexer | `scan(src: SourceFile, *, default: Mode = Mode.U, stop: int \| None = None) -> ScanResult` | the handler modules below |
+| `syntax.scan_*`, `syntax.starts` | frame handlers (§7.1) | internal: one module per concern, functions over a `ScanState`; `starts.classify_statement(text, pos, default, …) -> Start` | tokens, keywords, pylex, diagnostics |
+| `syntax.scan_cache` | incremental scans (M4) | `ScanCache().scan(text, *, stop=None) -> ScanResult`: same result as `scan`, resumed from the last checkpoint in the unchanged prefix (§7.1) | scanner |
 | `syntax.nodes` | xoxo AST | dataclasses of §6.2 | source |
 | `syntax.parser` | tokens → AST | `parse(src: SourceFile, *, default: Mode = Mode.U) -> Module` (raises `XoxoSyntaxError`) | scanner, nodes |
-| `syntax.status` | input completeness | `status(text: str) -> InputStatus` (`COMPLETE`, `INCOMPLETE`, `INVALID`) | scanner |
+| `syntax.status` | input completeness | `status(text: str) -> InputStatus` (`COMPLETE`, `INCOMPLETE`, `INVALID`); `continuation_indent(text) -> str` (§12) | scanner |
 | `syntax.diagnostics` | errors | `Diagnostic(span, message, hint)`, `XoxoSyntaxError(diagnostic, src)` with `.render() -> str` | source |
 | `syntax.sexpr` | AST printer | `sexpr(node) -> str` (one-line s-expression; parser tests, `--dump ast`) | nodes |
 | `compiler` (`__init__`) | facade | `compile_xoxo(src: SourceFile, *, interactive: bool) -> CodeType` (registers source in `linecache`) | all of compiler |
@@ -254,7 +272,9 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `runtime.xonsh_backend` | xonsh adapter | `XonshBackend` (§10.6) | backend, types, **xonsh** |
 | `completion` (`__init__`) | facade | `complete(text, cursor, sources) -> Completions` (sync; used by CLI and tests) | engine |
 | `completion.contexts` | typed contexts | dataclasses of §13.1 | – |
-| `completion.analyze` | text → context | `analyze(text: str, cursor: int) -> Context` | syntax.scanner |
+| `completion.analyze` | text → context | `analyze(text: str, cursor: int) -> Context`; `Analyzer().analyze(text, cursor)`, the same over a `ScanCache` (M4) | syntax.scanner, analyze_u, analyze_p |
+| `completion.analyze_u`, `analyze_p` | the two halves of analysis | `read_command(tokens, frame) -> CommandView`; `python_context(text, cursor, result) -> Context` | syntax.tokens, contexts |
+| `completion.results` | provider output | `Candidate`, `ProviderResult(candidates, marker)`, `Completion(text, start, end, display, meta)`, `Completions(items, markers)` | – |
 | `completion.sources` | runtime data for completion | `Sources` protocol (§13.2) | – |
 | `completion.routes` | routing table | `ROUTES: dict[type[Context], tuple[Provider, …]]`, `arg_route(cmd, sources) -> Provider` | providers |
 | `completion.providers.*` | candidate producers | each: `provide(ctx, sources) -> ProviderResult` | sources, contexts |
@@ -263,6 +283,7 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `completion.engine` | orchestration | `Engine(sources).complete(text, cursor) -> Completions`; timeouts, markers, warm-up | all above |
 | `completion.ptk` | ptk adapter | `XoxoCompleter(engine)` (`prompt_toolkit.completion.Completer`) | engine |
 | `shell.startup` | build a session | `start_session(*, interactive: bool, rc: bool) -> Session` | runtime, xonsh_backend |
+| `shell.sources` | completion data (M4) | `SessionSources(session)`: `completion.sources.Sources` over the session and its backend | runtime, completion.sources |
 | `shell.execute` | run source | `run_source(session, src: SourceFile, *, interactive) -> int`, `run_file(session, path, argv) -> int` (both let `SystemExit` from `exit` propagate), `exit_code(SystemExit) -> int`, `open_script(path) -> SourceFile \| None` | compiler, errors |
 | `shell.repl` | input loop | `Repl(session).run() -> int` | keys, prompt, execute, completion.ptk |
 | `shell.keys` | key bindings | `make_bindings() -> KeyBindings` | syntax.status |
@@ -273,7 +294,9 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 
 ## 6. Core data structures
 
-All are frozen `dataclass(slots=True)` unless stated.
+All are frozen `dataclass(slots=True)` unless stated. `Token` is not declared frozen
+because a frozen dataclass costs four times as much to build and a scan builds hundreds;
+it is never changed once appended (a re-tag replaces the list element, §7.5).
 
 ### 6.1 Tokens and frames (`syntax.tokens`)
 
@@ -293,6 +316,7 @@ class Tok(Enum):
     # U operators
     PIPE, PIPE_AMP, AND_AND, OR_OR, BANG
     REDIR                          # `<`, `<<<`, `>`, `>>`, `2>`, `2>>`, `&>`, `&>>`, `2>&1`, `1>&2`, `>&2`
+    CAPTURE                        # `>`, `2>`, `&>` with no target (§7.5); op in .value
     ENV_ASSIGN                     # `NAME=` at command position; value is the next word
     GROUP_OPEN, CLOSE              # `(` at command position, `)` closing any U frame
     # value pipes (both modes)
@@ -334,25 +358,47 @@ class FrameKind(Enum):
     P_STR        # unclosed Python string
     P_FFIELD     # `{…}` field of an f-string
 
-class Frame:                       # mutable; the scanner's stack
-    kind: FrameKind
-    start: int                     # offset of the opener
-    opener: Tok | None
-    list_ctx: bool = False         # `&&`/`||` legal here (review C1)
-    pipeline_only: bool = False    # U after `|$ `: a pipeline, not a list
+# Frames are mutable (the scanner updates the top one) and come in one class per
+# state shape (M2 review: one record with every kind's fields hid which kind uses what).
+class Frame:          kind: FrameKind; start: int; opener: Tok | None   # the base
+class ModuleFrame(Frame):          # MODULE
+    stmt_default: Mode             # U, or P after `@@`
+class UListFrame(Frame):           # U_LIST
     in_header: bool = False        # inside a compound-statement header
-    cmd_pos: bool = True           # U: the next word is a command name
-    redir_pending: bool = False    # U: the next word is a redirect target
-    after: Tok | None = None       # P: previous significant token (for `$ ` legality)
-    assign_seen: bool = False      # P: `=`, `:=`, augmented assignment at depth 0
-    stmt_default: Mode = Mode.P    # default mode for statements that start inside
+    cmd_pos: bool = True           # the next word is a command name
+    redir_pending: bool = False    # the next word is a redirect target
+    assigns: bool = False          # `NAME=v` seen, no command word yet
+    assign_start: int = 0          # offset of the first of them
+    after: Tok | None = None       # previous significant token
+    # properties of the opener: list_ctx (`&&`/`||` legal: STMT_U, OPEN_U, `$(`, `?(`,
+    # group; review C1), pipeline_only (UPIPE), delimited (closed by `)`)
+class QuoteFrame(Frame):           # U_DQ, U_SQ
+    closer: str                    # the quote that closes it
+class PFrame(Frame):               # base of the P frames that hold P text
+    after: Tok | None = None       # previous significant token, and its text when a
+    after_text: str = ""           # keyword or operator (for `$ ` legality)
+class PRegionFrame(PFrame):        # P_REGION
+    in_header: bool = False; header: str = ""   # the compound keyword of the statement
+    assign_seen: bool = False      # `=`, `:=`, augmented assignment at depth 0
+    lambdas: int = 0               # `lambda`s waiting for their colon
+class PBracketFrame(PFrame):  closer: str            # P_BRACKET
+class PFieldFrame(PFrame):    replacement: Field     # P_FFIELD (pylex)
+class PStringFrame(Frame):         # P_STR
+    string: StringScan; next_field: int = 0
 
 class ScanResult:
     tokens: list[Token]
     stack: list[Frame]             # frames still open at the end (or at `stop`);
                                    # stack[0] is the MODULE frame
     diagnostics: list[Diagnostic]
+    next_default: Mode             # the mode of a statement that would start at the end
+                                   # (indentation and header colons applied)
+    checkpoints: list[Checkpoint]  # M4: resumable line starts (§7.1)
 ```
+
+The mode of statements outside the `MODULE` default (indented lines, text after a header
+colon) is scanner state (`line_default`), not a frame field: Python blocks are not
+frames.
 
 ### 6.2 xoxo AST (`syntax.nodes`)
 
@@ -468,6 +514,30 @@ context-sensitive rules below. It never raises: unexpected input becomes an `ERR
 token plus a `Diagnostic`, and scanning continues. With `stop=n` it scans `text[:n]` and
 returns the open frames, which is all completion needs.
 
+Code shape: `scanner.scan` runs a loop that calls the handler of the top frame's class.
+The handlers are plain functions over a `ScanState` (text, position, tokens, stack,
+`emit`/`error`), one module per concern (§5.1). Handlers talk to each other only through
+the stack: a frame that meets something it does not own pops itself and leaves it to the
+frame below. (M2 built them as mixins of one class, which needed `_u_`/`_p_`/`_pf_`
+prefixes against name collisions and duplicated helpers; T3.2 turns them into modules.)
+
+**A prefix is not a whole text.** With `stop`, the end of the text is not a line end:
+where a rule looks at the next character (`|$` + space, `$` + space, `:` + space, `&` +
+end of line, OPEN-1's ` = `, a keyword before end of line), an unknown next character
+keeps the reading that more typing can still extend (`$` alone is a variable being
+typed). A whole text ends with a line end (`finish_u` closes open commands).
+
+**Checkpoints (M4, decision 44).** A line start reached through a `NEWLINE` token with
+only `MODULE` on the stack is a checkpoint: the whole scanner state there is the offset,
+`MODULE.stmt_default`, whether a statement was seen (for `@@`), and the token and
+diagnostic counts. Look-aheads stop at the line end and rule 1 holds, so the tokens
+before a checkpoint depend only on the text before it, and scanning `text[k:]` from that
+state gives the remaining tokens shifted by `k` (checked on 72k checkpoints of random
+programs). Not a checkpoint: a line start after a backslash-newline (`CONT`), inside
+brackets, strings or a continued pipeline. Indented block lines are checkpoints (blocks
+are not frames). `ScanCache` keeps the last result and resumes from the last checkpoint
+at or before the first changed character.
+
 Every rule in §7.3–§7.6 has a row in the scanner tests (§15.1), and the property
 "modes of `scan(t[:n])` equal the modes of `scan(t)` restricted to `[0, n)`, except
 for the declared OPEN-1 look-ahead" is a hypothesis test (completion study §4.8,
@@ -571,7 +641,9 @@ spec).
   `>` is part of the redirect only for `2`; `1>&2` is accepted.
 - Redirect vs capture (spec §4.3, review C3): a `>`, `2>` or `&>` with no target word
   before a pipeline ender (`)`, `&&`, `||`, `|`, value pipe, `;`, `&`, end of line) is a
-  capture. Legality (delivered `Result` only) is checked by the parser.
+  capture: when the command ends, the scanner replaces its `REDIR` token by a `CAPTURE`
+  token. A redirection that has no target and cannot capture is an ERROR. Legality
+  (delivered `Result` only) is checked by the parser.
 - `in_header` (U inside `if $ …:` etc.): `:` followed by whitespace or end of line,
   outside groups, is `HEADER_COLON`. `host:` with no whitespace after stays text.
 - Newline inside a group, `$(` or `?(` is `;` (review G1), except after a trailing
@@ -582,8 +654,13 @@ spec).
 
 ### 7.6 Diagnostics produced by the scanner
 
-ERROR tokens carry `Diagnostic(span, message, hint)`. The parser turns the first one
-into `XoxoSyntaxError`; completion ignores them.
+ERROR tokens carry `Diagnostic(span, message, hint)`. Most are emitted in place; a few
+are found only when the construct ends (`NAME=value` alone, a redirection with no
+target) and are appended then, overlapping tokens already emitted. So tokens are in
+order of emission, not strictly of position: the parser raises the diagnostic with the
+smallest start, not the first in the list. Completion ignores errors outside the word at
+the cursor; a word that holds one gives `Nothing(message)` rather than a prefix with
+the bad characters dropped.
 
 
 ## 8. Parser (`syntax.parser`)
@@ -806,9 +883,12 @@ expansion (spec §5.3); then glob if any `bare` part has `*`, `?` or a balanced 
 Globbing is `glob.glob(pattern, recursive=True)`, sorted, with non-`bare` parts escaped
 by `glob.escape`, hidden files only for patterns starting with `.`. No match: an
 `ExpansionError`. A word containing `://` is not globbed (§17). Unset `$NAME`:
-`ExpansionError`. U uses the detyped string a child would see (`ls $PATH` is one
-argument; review G9). `convert.to_args` implements §8.1 (`bool`, `None` and `Result`
-are errors); `to_stdin_bytes` §8.3; `decode` uses UTF-8 with `surrogateescape`.
+`ExpansionError`. A glob in command position is an error (spec §5.1). A `NAME=value`
+value gets tilde expansion at its start and substitutions, but no globbing, and must
+give exactly one string, like a redirect target (decision 45). U uses the detyped
+string a child would see (`ls $PATH` is one argument; review G9). `convert.to_args`
+implements §8.1 (`bool`, `None` and `Result` are errors); `to_stdin_bytes` §8.3;
+`decode` uses UTF-8 with `surrogateescape`.
 
 ### 10.3 Destination, captures and subshells (`runtime.streams`, `runtime.subshell`)
 
@@ -858,6 +938,7 @@ class Backend(Protocol):
     def take_exit(self) -> int | None                # pending `exit` status, cleared
     def setup_interactive(self) -> None              # terminal ownership, job control
     def command_names(self) -> Mapping[str, Literal["alias", "executable"]]
+    def env_doc(self, name: str) -> str | None       # M4: description of a variable
 ```
 
 This is the only interface between xoxo and a process runtime. It is data-only and
@@ -876,6 +957,7 @@ path/fd-based (Oils study §7): no xonsh object reaches generated code or users.
 | `take_exit` | read `XSH.exit`, set it to `None` |
 | `setup_interactive` | `xonsh.main._setup_controlling_terminal()` (private), `xonsh.procs.jobs.ignore_sigtstp()`, `XSH.env["XONSH_INTERACTIVE"] = True` (E8) |
 | `command_names` | `XSH.commands_cache.all_commands` (keys) and `XSH.aliases` |
+| `env_doc` | `XSH.env.get_docs(name).doc` when the variable is documented, else `None` (M4) |
 
 `cd`, `exit`, `jobs`, `fg`, `bg`, `pushd`, `popd`, `alias`, … are xonsh aliases,
 resolved by `run_subproc` like any command (E7). xonsh decorator aliases (`@thread`)
@@ -930,7 +1012,10 @@ source and uses its `co_positions()` for the carets.
   the last logical line is a compound header with an empty suite; or the input started
   a multi-line block and the last line is not empty. A one-line compound statement
   (`if a: b()`) is `COMPLETE` (review P9). A trailing capture or `&` is `COMPLETE`.
-  Unrecoverable scanner errors → `INVALID`.
+  Any scanner diagnostic → `INVALID`. An unclosed one-quote Python string is `INVALID`
+  too: unlike U quotes, it cannot go on over a newline (Python's REPL answers the
+  same); an unclosed triple-quoted one is `INCOMPLETE`. `continuation_indent(text)`
+  gives the new line's indentation.
 - **History**: prompt_toolkit's `FileHistory` at `$XDG_STATE_HOME/xoxo/history`.
   xonsh's history backends are not used (§17).
 - **Prompt** (`shell.prompt`): `config.prompt`, a string or a callable returning text
@@ -950,18 +1035,21 @@ source and uses its `co_positions()` for the carets.
 From the completion study §4.1, MVP subset:
 
 ```python
-class Word:     raw: str; value: str | None        # value None when it has $X, $(…), @(…)
+class Word:     raw: str; value: str | None        # value None when it has $X, $?, $(…), @(…)
 class CmdName:  prefix: str; quote: Quote; span: Span; stmt_start: bool
-class CmdArg:   argv: tuple[Word, ...]; index: int; prefix: str; quote: Quote; span: Span
+class CmdArg:   argv: tuple[Word, ...]; prefix: str; quote: Quote; span: Span
+                # argv ends with the word being typed; index = len(argv) - 1 (property);
+                # env assignments and redirections are not in argv
 class Redir:    prefix: str; quote: Quote; span: Span
 class EnvAssignVal: name: str; prefix: str; quote: Quote; span: Span
-class EnvVar:   prefix: str; braced: bool; in_dq: bool; span: Span
-class User:     prefix: str; span: Span                       # ~ro|
+class EnvVar:   prefix: str; braced: bool; in_dq: bool; span: Span   # span: the name only
+class User:     prefix: str; span: Span                       # ~ro|; span: the name only
 class Py:       base: PyBase; prefix: str; span: Span
-                # PyBase = Names() | Attr(chain: tuple[str, ...]) | Typed(cls) | Module(dotted)
+                # PyBase = Names() | Attr(chain: tuple[str, ...]) | Typed(cls)
+                #        | Module(dotted, members: bool)   # members: `from x import |`
 class PyStrPath: prefix: str; quote: str; span: Span          # inside a P string
 class Nothing:  reason: str
-Quote = Literal["", "'", '"']
+Quote = Literal["", "'", '"', "'''", '"""']                   # the open quote, as written
 ```
 
 `analyze(text, cursor)` scans `text[:cursor]` with `stop=cursor` and reads the top
@@ -969,19 +1057,27 @@ frame plus the last partial token. It never looks at runtime state (criterion P1
 `Typed` covers the statically known bases: `str` after a U stage and `|> .` or
 `it.`, and after `$(…).`; `Result` after `$?.` and `?(…).`.
 
+Spans are offsets in the analyzed buffer. `prefix` is the unquoted text typed so far;
+for a word with a substitution (`$HOME/fo`, `@(d)/x`) its value is unknown, so `prefix`
+is the raw source text and `Word.value` is `None`: providers then work on the raw text
+(§13.6) and never evaluate the substitution. `CmdArg.prefix` is the whole word: a
+provider that completes the value part of `--opt=val` splits it itself.
+
 ### 13.2 Data sources (`completion.sources`)
 
 ```python
 class Sources(Protocol):
     def commands(self) -> Mapping[str, str]          # name → "alias" | "executable" (xonsh builtins are aliases)
     def env_names(self) -> Iterable[str]
+    def env_str(self, name: str) -> str | None       # for `$HOME/…` path prefixes (§13.6)
     def env_doc(self, name: str) -> str | None
     def namespace(self) -> Mapping[str, object]      # read with getattr_static only
     def cwd(self) -> str
 ```
 
-The shell implements it over the session and backend. Tests use a dict-backed fake,
-which is what makes the runtime-independence property testable (study §4.8).
+The shell implements it over the session and backend (`shell.sources`). Tests use a
+dict-backed fake, which is what makes the runtime-independence property testable (study
+§4.8).
 
 ### 13.3 Routing (`completion.routes`)
 
@@ -1030,7 +1126,12 @@ by command) is read once during warm-up.
   `'\''`. In an open `"`: escape `\\ \" \$` and `\@` before `(`. Directories keep the
   quote open and end with `/`; finished words get the closing quote and one space.
   Provider `nospace` honoured. `${NAME` completes to `${NAME}`. Python strings use
-  Python escaping.
+  Python escaping. In an open `'''`/`"""`: as in the one-quote form, and a finished
+  word is closed with the triple quote.
+- Words with a substitution (`Word.value is None`): the paths provider resolves a leading
+  `~`, `~user`, `$NAME` or `${NAME}` through `Sources` (never `$(…)`, `@(…)` or `$?`,
+  which would run or depend on code; those give a marker) and inserts only the part
+  after the last `/`, so the typed `$HOME/` stays as written.
 
 ### 13.7 Engine and threading (`completion.engine`, `completion.ptk`)
 
@@ -1044,7 +1145,7 @@ index, `carapace --list`, module list. Complete-while-typing is off in the MVP.
 
 | Budget (study §1.2) | MVP target | Test |
 |---|---|---|
-| F1 `analyze` | ≤ 1 ms p99 on 2 kB | `tests/completion/test_perf.py`: 100 B, 2 kB, 10 kB buffers |
+| F1 `analyze` | ≤ 1 ms p99 per keystroke, whatever the buffer size (decision 44): cold on a 300-char statement; through `Analyzer` after a one-character edit on the last line of a 10 kB buffer. Guard on full scans: 2 kB ≤ 3 ms p99 | `tests/completion/test_analyze_perf.py`, `tests/syntax/test_scanner_perf.py` (mixed SPEC text, `tests.cases.mixed_text`) |
 | F2 in-process kinds (commands, paths ≤ 1k entries, env, Py static) | p95 ≤ 30 ms warm | engine with real `Sources` over a temp dir and a synthetic 5k-command index |
 | F3 external provider | p95 ≤ 100 ms warm; hard timeout 2 s with a marker | fake carapace script with delays (10 ms, 3 s) |
 | F5 startup | no completion import before the first prompt; first Tab ≤ 200 ms | import-time check (`python -X importtime`) and a timed first `complete` |
@@ -1053,6 +1154,22 @@ index, `carapace --list`, module list. Complete-while-typing is off in the MVP.
 
 Perf tests carry the `perf` marker; CI runs them in a separate step with thresholds at
 3× the budgets (study §4.8).
+
+**F1 after M2 (review ruling).** Measured on Python 3.14 with dense mixed text (SPEC
+lines and blocks, ≈ 2.6 characters per token): the full scan costs ≈ 1 µs per character
+(2.6 µs per token, spread over the handlers with no hot spot). `analyze` p99: 0.07 ms on
+40 characters, 0.12 ms on 80, 0.52 ms on 300, 0.76 ms on 500, 1.4 ms on 1 kB, 2.7 ms on
+2 kB, 13–15 ms on 10 kB. The old target (1 ms on 2 kB) came from the study's rationale
+(analysis on every keystroke, sharing the highlighting scan, inside a 16 ms frame) and
+from E9's prototype, which scanned far less detail. In the MVP, analysis runs on Tab
+only, inside F2's 30 ms, so 2 ms is not visible; but the cost grows with the buffer, and
+highlighting and complete-while-typing will pay it on every keystroke. So the budget is
+restated per keystroke and met by checkpoints (§7.1): a keystroke rescans the current
+logical statement, not the buffer. Rejected: a regex fast path that emits several
+tokens per call (a second form of the word rules in the module that decides modes; at
+most ≈ 2× and still linear in the buffer); scoping analysis to the current statement
+without a cache (its start is only known by scanning from the top: strings and brackets
+span lines); relaxing the budget alone.
 
 
 ## 14. State
@@ -1088,9 +1205,13 @@ tests/
 ├── cases.py                  shared tables: SPEC §14 and §12 examples, review P6/P2 pairs
 ├── test_layers.py            import rules of §5.2
 ├── syntax/
-│   ├── test_scanner.py       table: (text, default) → [(token text, kind, mode)]
+│   ├── helpers.py            compact renderings: `show` (KIND[text] …), `modes`, `frames`
+│   ├── test_scanner*.py      tables per concern (frames/P text, words, ops, modes):
+│   │                         text → "STMT_U W_TEXT[ls] PIPE[|] …"
 │   ├── test_statement_start.py   §7.3 rows (keywords, OPEN-1, P2 errors, `@name`, `@@`)
 │   ├── test_rule1.py         hypothesis: mode of a prefix = mode in the full scan
+│   ├── test_scan_cache.py    M4: resumed scans equal full scans over random edits
+│   ├── test_scanner_perf.py  F1 full-scan guard (marker perf)
 │   ├── test_parser.py        source → compact s-expression of the xoxo AST
 │   ├── test_diagnostics.py   each ERROR rule: (text, message substring, span)
 │   └── test_status.py        (text, COMPLETE | INCOMPLETE | INVALID)
@@ -1108,12 +1229,15 @@ tests/
 │   ├── contexts.py           the table: ("text with | cursor", expected Context); seeded
 │   │                         with the study's 64 rows
 │   ├── test_contexts.py      runs the table
-│   ├── test_properties.py    prefix property, runtime independence (perturbed FakeSources),
-│   │                         no-exec (trap namespace), stable order (shuffled providers)
+│   ├── test_properties.py    mode agreement with the full scan, cached = uncached,
+│   │                         runtime independence (perturbed FakeSources), no-exec (trap
+│   │                         namespace), stable order (shuffled providers)
 │   ├── test_quoting.py       hypothesis round trip: insert into each quote context, then
 │   │                         parse + expand the word → exactly the name
 │   ├── test_routes.py        fake providers; call counts per kind (F7)
-│   └── test_perf.py          budgets of §13.8 (marker perf)
+│   ├── test_analyze_perf.py  F1 (marker perf)
+│   └── test_perf.py          F2, F3, F5–F7 (marker perf)
+├── shell/                    execute (FakeBackend), keys (Enter on a ptk Buffer), repl
 ├── backend/
 │   ├── test_xonsh_compat.py  every internal of §10.6 (fails loudly on change)
 │   └── test_xonsh_backend.py real pipelines: statuses, redirects, |&, env, 127, signals
@@ -1212,6 +1336,8 @@ spec). Everything is chosen to be cheap to change later.
 | 41 | Top-level `f(x)` without `@ ` | review A3 | Not adopted; `(` in a word gives an error with hint `@ `. | spec change; can be added later without breaking anything | yes (proposal) |
 | 42 | Subshell contents | §4.4, review G11 | Restore cwd, env, dirstack and umask; `exit` inside returns its status. | review R6, G11 | no |
 | 43 | Spec edits suggested by the completion study | §1, §2, §6, §11 | Treated as already made in this design: `\|` switches to U only in U; OPEN-1 look-ahead stated; §11 is normative via the context table; P lexing pinned (decision 6). | completion study §3.4 | yes (spec text) |
+| 44 | Analysis budget (F1) | completion study §1.2 | ≤ 1 ms p99 per keystroke whatever the buffer size, through line-start checkpoints and a scan cache (§7.1, §13.8); full scans stay linear (≈ 1 µs/char). | M2 measured 2.7 ms p99 on 2 kB; constant-factor tricks stay linear and duplicate rules in the scanner. | yes (light) |
+| 45 | `NAME=value` values | §3.2, §5.1 | Tilde at the start and substitutions; no globbing; exactly one string. | bash does not glob assignments; a glob there is almost always a mistake | yes (light) |
 
 
 ## 18. MVP scope
@@ -1290,7 +1416,8 @@ code) and are next.
   (`FdState`, `Process`, `Pipeline`, `JobControl`, `Waiter`) as the reference design.
   Builtins move behind a xoxo registry then. Each U command becomes a Python process
   object; `|` connects them one by one (spec §13 already allows that order).
-- **Highlighting.** A ptk `Lexer` over `scan()` tokens, styled by `Tok` and `Mode`.
+- **Highlighting.** A ptk `Lexer` over `ScanCache` tokens, styled by `Tok` and `Mode`
+  (one rescan of the current statement per keystroke, §7.1).
 - **tree-sitter grammar** for editors, checked against the completion context table and
   the scanner test table as a conformance suite (completion study §3.3).
 - **Completion**: jedi in safe mode on shadow Python (study §4.4), fish/bash persistent
