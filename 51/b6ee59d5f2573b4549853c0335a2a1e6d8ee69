@@ -1,0 +1,39 @@
+tests/runtime/test_ops.py
+  s_3917767d12b561::t_514307b39cc8e5 1-3,8,10-19,21-26,28-37,126-187,189-197,199-201,203-210,213-296,298-306
+src/xoxo/runtime/ops.py
+  s_3917767d12b561::t_bfabe58867cda9 4-5,10-11,17,35-51,53-69,140,142-143,147,149-166
+  s_3917767d12b561::t_1b0d3d8a941927 14,16,52,148
+tests/backend/test_xonsh_backend.py
+  s_3917767d12b561::t_5d0c0247711a67 2-3,9,261-340
+src/xoxo/shell/startup.py
+  s_3917767d12b561::t_b1b3bde509fe40 3,18
+src/xoxo/runtime/streams.py
+  s_3917767d12b561::t_3a3907489da89d 1,4,6-8,10,12-20,22-26,28-33
+  s_3917767d12b561::t_b1b3bde509fe40 3,21,27
+  s_3917767d12b561::t_1b0d3d8a941927 9,11,34-58
+src/xoxo/runtime/session.py
+  s_3917767d12b561::t_b1b3bde509fe40 7,12-13,19,21-24
+tests/fakes.py
+  s_3917767d12b561::t_2a8a8f6af56b31 73-76
+  s_3917767d12b561::t_ad0dcc5e361c82 4,7,27-30,33-39,41-43,57,60-72,77,94-98
+ARCHITECTURE.md
+  s_3917767d12b561::t_6520dce4561772 270
+TASKS.md
+  s_3917767d12b561::t_a346080788d816 459
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "51b6ee59d5f2573b4549853c0335a2a1e6d8ee69",
+  "prompts": {},
+  "sessions": {
+    "s_3917767d12b561": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84ae6f18-7f6e-461c-aee6-0fa50558db8c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
