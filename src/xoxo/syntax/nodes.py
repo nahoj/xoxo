@@ -6,6 +6,7 @@ Every node has a ``span`` into the source.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
@@ -113,6 +114,11 @@ class Word:
     parts: tuple[WordPart, ...]
 
 
+# The glob characters of an unquoted text; `[]` and an unclosed `[` are literal. The
+# runtime expands with the same pattern (A§9.4).
+GLOB = re.compile(r"[*?]|\[\]?[^\]]+\]")
+
+
 @dataclass(frozen=True, slots=True)
 class Lit:
     """Literal text; ``quoted=False`` leaves glob and tilde active."""
@@ -121,6 +127,11 @@ class Lit:
     text: str
     quoted: bool
     in_dq: bool
+
+    @property
+    def has_glob(self) -> bool:
+        """Whether the text is unquoted and holds a glob pattern."""
+        return not self.quoted and GLOB.search(self.text) is not None
 
 
 @dataclass(frozen=True, slots=True)

@@ -12,8 +12,8 @@ class Redirect:
     """A redirection after expansion; what the backend receives."""
 
     fd: int  # 0, 1, 2
-    mode: Literal["r", "w", "a", "dup"]
-    target: str | int  # a path, or an fd for "dup"
+    mode: Literal["r", "w", "a", "dup", "here"]
+    target: str | int  # a path; an fd for "dup"; the string of a here-string
 
 
 @dataclass(frozen=True, slots=True)

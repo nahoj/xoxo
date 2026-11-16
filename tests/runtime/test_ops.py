@@ -74,16 +74,39 @@ def test_a_redirection_target_is_exactly_one_string(target: list[str]) -> None:
         session.ops.redir(1, ">", target)
 
 
-def test_here_string_is_a_temp_file_with_a_newline() -> None:
+def test_a_here_string_is_not_written_by_redir() -> None:
+    _, session = make()
+    assert session.ops.redir(0, "<<<", "a b") == [Redirect(0, "here", "a b")]
+    assert session.temp._path is None  # no file, no directory
+
+
+def test_run_gives_a_here_string_to_stdin_as_a_file_with_a_newline() -> None:
     backend, session = make()
-    (redirect,) = session.ops.redir(0, "<<<", "a b")
-    assert (redirect.fd, redirect.mode) == (0, "r")
-    assert Path(str(redirect.target)).read_bytes() == b"a b\n"
-    assert session.temp.owns(str(redirect.target))
     o = session.ops
-    o.run([o.cmd(["cat"], redirects=[[redirect]])])
+    o.run([o.cmd(["cat"], redirects=[o.redir(0, "<<<", "a b")])])
+    (redirect,) = backend.started[0][0].redirects
+    assert (redirect.fd, redirect.mode) == (0, "r")
     assert backend.stdin_seen == [b"a b\n"]
     assert not Path(str(redirect.target)).exists()  # removed after the run
+
+
+def test_a_here_string_file_is_removed_when_the_wait_is_interrupted() -> None:
+    class Interrupted(FakeProc):
+        def wait(self) -> tuple[int, ...]:
+            raise KeyboardInterrupt
+
+    class Backend(FakeBackend):
+        def start(self, commands: Sequence[Command], *, background: bool) -> FakeProc:
+            super().start(commands, background=background)
+            return Interrupted((0,))
+
+    backend = Backend()
+    session = Session(backend, {})
+    SESSIONS.append(session)
+    o = session.ops
+    with pytest.raises(KeyboardInterrupt):
+        o.run([o.cmd(["cat"], redirects=[o.redir(0, "<<<", "x")])])
+    assert not any(f.exists() for f in temp_files(backend))
 
 
 def test_cmd_collects_redirections_in_the_order_written() -> None:
@@ -300,6 +323,33 @@ def test_wiring_comes_after_the_commands_own_redirections() -> None:
     redirects = backend.started[0][0].redirects
     assert redirects[0] == own
     assert [(r.fd, r.mode) for r in redirects[1:]] == [(0, "r"), (1, "w")]
+
+
+def test_pipe_and_leaves_a_stderr_that_the_command_redirects_itself() -> None:
+    backend, session = make()
+    o = session.ops
+    own = o.redir(2, ">", "f")
+    o.run([o.cmd(["a"], redirects=[own]), o.cmd(["b"])], joins=("|&",))
+    first, _ = backend.started[0]
+    assert first.redirects == (Redirect(2, "w", "f"),)  # no second one for stderr
+
+
+def test_a_capture_leaves_the_fds_that_a_command_redirects_itself() -> None:
+    backend, session = make(stderr=[b"e\n"])
+    o = session.ops
+    quiet = o.cmd(["a"], redirects=[o.redir(2, ">", "/dev/null")])
+    result = o.run([quiet, o.cmd(["b"])], joins=("|",), capture="err")
+    first, second = backend.started[0]
+    assert first.redirects == (Redirect(2, "w", "/dev/null"),)
+    assert [(r.fd, r.mode) for r in second.redirects] == [(2, "a")]
+    assert result.err == "e\n"
+
+
+def test_a_stdin_value_leaves_a_stdin_that_the_command_redirects_itself() -> None:
+    backend, session = make()
+    o = session.ops
+    o.run([o.cmd(["a"], redirects=[o.redir(0, "<", "f")])], stdin="x")
+    assert backend.started[0][0].redirects == (Redirect(0, "r", "f"),)
 
 
 def test_bang_inverts_the_result_before_it_becomes_last() -> None:

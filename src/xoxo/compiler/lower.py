@@ -114,9 +114,15 @@ class _Lowering:
         return self._at(_call(abi.CMD, [words], keywords), command.span)
 
     def _redir(self, redir: Redir) -> ast.Call:
-        """`O.redir(fd, op, target)`; a `dup` has the fd to merge into, not a word."""
+        """`O.redir(fd, op, target)`; a `dup` has the fd to merge into, not a word.
+
+        A `<<<` string is not globbed (decision 47).
+        """
         target = redir.target
-        value = ast.Constant(target) if isinstance(target, int) else self._word(target)
+        if isinstance(target, int):
+            value: ast.expr = ast.Constant(target)
+        else:
+            value = self._word(target, glob=redir.op != "<<<")
         args: list[ast.expr] = [ast.Constant(redir.fd), ast.Constant(redir.op), value]
         return self._at(_call(abi.REDIR, args, []), redir.span)
 
@@ -162,7 +168,7 @@ def _constant(word: Word, *, glob: bool) -> str | None:
         if not part.quoted:
             if index == 0 and part.text.startswith("~"):
                 return None
-            if glob and any(char in part.text for char in "*?["):
+            if glob and part.has_glob:
                 return None
         texts.append(part.text)
     return "".join(texts)

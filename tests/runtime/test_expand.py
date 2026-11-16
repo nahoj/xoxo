@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from xoxo.runtime.expand import Part, expand_one, expand_word
+from xoxo.runtime.expand import Part, expand_word
 from xoxo.runtime.types import ExpansionError, Result
 
 
@@ -233,33 +233,6 @@ def test_no_filesystem_access_without_a_glob(
 
     monkeypatch.setattr("xoxo.runtime.expand.find_matches", fail)
     assert words(bare("a[b"), lit("*"), ("env", "X"), bare("~")) == ["a[b*a b  c~"]
-
-
-# --- expand_one --------------------------------------------------------------------
-
-
-def one(*parts: Part) -> str:
-    return expand_one(parts, ENV)
-
-
-def test_expand_one() -> None:
-    assert one(bare("~/x")) == "/home/me/x"
-    assert one(lit("a"), ("env", "X")) == "aa b  c"
-
-
-@pytest.mark.parametrize(
-    ("parts", "count"), [([("value", ["a", "b"])], 2), ([("value", [])], 0)]
-)
-def test_expand_one_wants_exactly_one(parts: list[Part], count: int) -> None:
-    with pytest.raises(ExpansionError, match=f"expands to {count} words"):
-        expand_one(parts, ENV)
-
-
-def test_expand_one_with_a_glob_matching_twice(tree: Path) -> None:
-    with pytest.raises(ExpansionError, match="expands to 3 words"):
-        expand_one([bare("*.py")], ENV)
-    assert expand_one([bare("a.*")], ENV) == "a.py"
-    assert expand_one([bare("*.py")], ENV, glob=False) == "*.py"
 
 
 def test_unknown_part_is_a_bug() -> None:

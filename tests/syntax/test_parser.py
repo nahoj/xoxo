@@ -1,6 +1,6 @@
 import pytest
 
-from xoxo.syntax import Mode, SourceFile, Span, XoxoSyntaxError, parse
+from xoxo.syntax import Mode, SourceFile, Span, XoxoSyntaxError, nodes, parse
 from xoxo.syntax import parser as parser_module
 from xoxo.syntax.nodes import Group, Lit, Word
 from xoxo.syntax.sexpr import sexpr
@@ -88,6 +88,37 @@ ERRORS = [
     ("; ls", "empty statement", (0, 1)),
     ("a ;; b", "empty statement", (3, 4)),
     ("a )", "unexpected `)`", (2, 3)),
+    # a redirection alone has nothing to apply to
+    ("> f", "missing command", (0, 3)),
+    ("< f", "missing command", (0, 3)),
+    ("2>&1", "missing command", (0, 4)),
+    ("> f; ls", "missing command", (0, 3)),
+    ("a | 2> f", "missing command", (4, 8)),
+    ("\\", "missing command", (0, 1)),
+    ("a;\\\n", "missing command", (2, 4)),
+    # what xonsh refuses at run time (decision 46)
+    (
+        "echo o 1>&2 | cat",
+        "redirecting stdout before a pipe: not implemented yet",
+        (7, 11),
+    ),
+    ("a > f | b", "redirecting stdout before a pipe: not implemented yet", (2, 5)),
+    ("a &> f |& b", "redirecting stdout before a pipe: not implemented yet", (2, 6)),
+    (
+        "a 2>&1 >/dev/null | b",
+        "redirecting stdout before a pipe: not implemented yet",
+        (7, 17),
+    ),
+    ("a | b < f", "redirecting stdin after a pipe: not implemented yet", (6, 9)),
+    (
+        "echo x | cat <<< y",
+        "redirecting stdin after a pipe: not implemented yet",
+        (13, 18),
+    ),
+    ("cat < f <<< x", "redirecting stdin twice: not implemented yet", (8, 13)),
+    ("a 2> f 2> g", "redirecting stderr twice: not implemented yet", (7, 11)),
+    ("a &> f 2>&1", "redirecting stderr twice: not implemented yet", (7, 11)),
+    ("a > f 1>&2", "redirecting stdout twice: not implemented yet", (6, 10)),
     # the earliest error in the text, though the other is found first
     ("FOO=$(x $)", "`NAME=value` alone does nothing", (0, 10)),
 ]
@@ -105,7 +136,8 @@ def test_errors(text: str, message: str, span: tuple[int, int]) -> None:
 # Words that may be commands: no glob, whatever else they hold.
 @pytest.mark.parametrize(
     "text",
-    ["[ -f x ]", "[[ x", "ls a~b", "echo a[ b]", "echo ]", "echo []", "~/bin/x",
+    ["a 2>&1 | b", "a < f | b > g", "a > f 2>&1", "a 2>&1 > f", "a 2> f |& b",
+     "a 2> f 1>&2", "[ -f x ]", "[[ x", "ls a~b", "echo a[ b]", "echo ]", "echo []", "~/bin/x",
      "'*' a", "\\* a", '"?" a', "ls *.py", "A=*.py ls", "./a[b"],
 )  # fmt: skip
 def test_text_that_can_be_a_command(text: str) -> None:
@@ -115,7 +147,7 @@ def test_text_that_can_be_a_command(text: str) -> None:
 def test_the_parser_and_the_runtime_agree_on_what_a_glob_is() -> None:
     from xoxo.runtime import expand
 
-    assert parser_module._GLOB.pattern == expand._GLOB.pattern
+    assert nodes.GLOB.pattern == expand._GLOB.pattern
 
 
 # Continuations join lines; they are not tokens of the language.
@@ -264,7 +296,7 @@ REDIRECTIONS = [
     ("> f echo hi", cmd("echo", "hi", "(redir 1 > f)")),  # before the command name
     ("A=1 sort < f", cmd("(set A 1)", "sort", "(redir 0 < f)")),
     ("ls 2>&1 | wc", "(module (ulist (pipe (cmd ls (redir 2 dup 1)) (cmd wc))))"),
-    ("a > b | c < d", "(module (ulist (pipe (cmd a (redir 1 > b)) (cmd c (redir 0 < d)))))"),
+    ("a < b | c > d", "(module (ulist (pipe (cmd a (redir 0 < b)) (cmd c (redir 1 > d)))))"),
     ("ls 2>/dev/null", cmd("ls", "(redir 2 > /dev/null)")),
 ]  # fmt: skip
 

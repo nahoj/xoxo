@@ -5,7 +5,6 @@ parsed so far. The scanner error that starts first in the text, an unclosed quot
 every token kind not handled yet, raises ``XoxoSyntaxError``.
 """
 
-import re
 from typing import Literal
 
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
@@ -25,6 +24,7 @@ from xoxo.syntax.nodes import (
     Word,
     WordPart,
 )
+from xoxo.syntax.redirect_rules import refused_redirect
 from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile, Span
 from xoxo.syntax.tokens import Frame, Mode, QuoteFrame, Tok, Token
@@ -61,10 +61,6 @@ _WORD_START = frozenset(
         Tok.VAR_BRACED, Tok.VAR_DEFAULT, Tok.STATUS, Tok.SUBST_OPEN, Tok.PSUBST_OPEN,
     }
 )  # fmt: skip
-# Glob characters in unquoted text: the pattern of ``runtime.expand``, which decides
-# what a glob is when the word is expanded (a test keeps the two equal).
-_GLOB = re.compile(r"[*?]|\[\]?[^\]]+\]")
-
 # Tokens that end a Python statement or start the next one.
 _STATEMENT_ENDS = frozenset(
     {Tok.NEWLINE, Tok.SEMI, Tok.COMMENT, Tok.STMT_U, Tok.STMT_P}
@@ -185,6 +181,9 @@ class _Parser:
                 break
             else:
                 raise self._not_implemented(token)
+        if (refused := refused_redirect(elements)) is not None:
+            redir, message = refused
+            raise self._fail_span(redir.span, message)
         begin = elements[0].span.start if bang is None else bang.start
         span = Span(begin, elements[-1].span.end)
         return UPipeline(
@@ -209,12 +208,16 @@ class _Parser:
             else:
                 break
         if not words:
+            if redirects:  # a redirection needs a command to apply to
+                raise self._fail_span(redirects[0].span, "missing command")
             if previous.kind in _JOINS or previous.kind is Tok.BANG:
                 symbol = self._text(previous)
                 raise self._fail(previous, f"missing command after `{symbol}`")
-            # Only a `|` can follow a statement start that has no word.
             token = self._peek()
-            assert token is not None
+            if token is None:  # only line continuations follow the statement start
+                end = len(self.src.text)
+                raise self._fail_span(Span(previous.end, end), "missing command")
+            # Otherwise a `|` follows a statement start that has no word.
             raise self._fail(token, "missing command before `|`")
         self._check_command_name(words[0])
         items: list[EnvAssign | Word | Redir] = [*assigns, *words, *redirects]
@@ -224,7 +227,7 @@ class _Parser:
     def _check_command_name(self, word: Word) -> None:
         """A glob in command position is an error (SPEC §5.1)."""
         for part in word.parts:
-            if isinstance(part, Lit) and not part.quoted and _GLOB.search(part.text):
+            if isinstance(part, Lit) and part.has_glob:
                 raise self._fail_span(part.span, "a glob cannot be a command name")
 
     def _redirect(self) -> Redir:

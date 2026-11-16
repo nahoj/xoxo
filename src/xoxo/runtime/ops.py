@@ -35,24 +35,51 @@ def _wire(
     out: Path | None,
     err: Path | None,
 ) -> list[Command]:
-    """The commands with the redirections that `|&`, captures and stdin values add."""
-    extra: list[list[Redirect]] = [[] for _ in cmds]
-    for index, join in enumerate(joins):
-        if join == "|&":
-            extra[index].append(Redirect(2, "dup", 1))
-    if stdin is not None:
-        extra[0].append(Redirect(0, "r", str(stdin)))
-    if out is not None:
-        extra[-1].append(Redirect(1, "w", str(out)))
-    if err is not None:
+    """The commands with the redirections that `|&`, captures and stdin values add.
+
+    A command gets one for an fd only when it neither redirects that fd itself nor
+    sends it into the pipe with `|&` (written redirections override the wiring).
+    """
+    last = len(cmds) - 1
+    wired: list[Command] = []
+    for index, cmd in enumerate(cmds):
+        own = {r.fd for r in cmd.redirects}
+        added: list[Redirect] = []
+        piped_err = index < last and joins[index] == "|&"
+        if piped_err and 2 not in own:
+            added.append(Redirect(2, "dup", 1))
+        if index == 0 and stdin is not None and 0 not in own:
+            added.append(Redirect(0, "r", str(stdin)))
+        if index == last and out is not None and 1 not in own:
+            added.append(Redirect(1, "w", str(out)))
         # Every command appends to one file, but for a stderr that is in the pipe.
-        for index, redirects in enumerate(extra):
-            if index >= len(joins) or joins[index] != "|&":
-                redirects.append(Redirect(2, "a", str(err)))
+        if err is not None and 2 not in own and not piped_err:
+            added.append(Redirect(2, "a", str(err)))
+        wired.append(replace(cmd, redirects=(*cmd.redirects, *added)))
+    return wired
+
+
+def _write_here_strings(cmds: Sequence[Command], files: TempFiles) -> list[Command]:
+    """The commands with each here-string put in a temp file their stdin reads."""
     return [
-        replace(cmd, redirects=(*cmd.redirects, *added))
-        for cmd, added in zip(cmds, extra, strict=True)
+        replace(
+            cmd,
+            redirects=tuple(
+                Redirect(0, "r", str(files.new(to_stdin_bytes(f"{r.target}\n"))))
+                if r.mode == "here"
+                else r
+                for r in cmd.redirects
+            ),
+        )
+        for cmd in cmds
     ]
+
+
+def _exactly_one(words: Sequence[str], what: str) -> str:
+    """The only word of ``words``; anything else is an error about ``what``."""
+    if len(words) != 1:
+        raise ExpansionError(f"{what}: expands to {len(words)} words, expected one")
+    return words[0]
 
 
 def _display(cmds: Sequence[Command], joins: Sequence[str]) -> str:
@@ -101,23 +128,17 @@ class Ops:
 
         ``op`` is `<`, `<<<`, `>`, `>>`, `&>`, `&>>` or `dup` (``target`` is then the
         fd that ``fd`` is merged into); any other target must be exactly one string.
-        `<<<` writes its string and a newline to a temp file, that `run` removes.
+        A `<<<` string stays in the redirection: `run` puts it in a temp file.
         """
         if isinstance(target, int):
             return [Redirect(fd, "dup", target)]
         words = [target] if isinstance(target, str) else target
-        if len(words) != 1:
-            raise ExpansionError(
-                f"redirection target: expands to {len(words)} words, expected one"
-            )
-        (word,) = words
+        word = _exactly_one(words, "redirection target")
         match op:
             case "<":
                 return [Redirect(0, "r", word)]
             case "<<<":
-                path = self._session.temp.temp_path()
-                path.write_bytes(to_stdin_bytes(word + "\n"))
-                return [Redirect(0, "r", str(path))]
+                return [Redirect(0, "here", word)]
             case ">":
                 return [Redirect(fd, "w", word)]
             case ">>":
@@ -148,11 +169,7 @@ class Ops:
         prefixes: dict[str, str] = {}
         for name, value in env:
             values = [value] if isinstance(value, str) else value
-            if len(values) != 1:
-                raise ExpansionError(
-                    f"{name}=: expands to {len(values)} words, expected one"
-                )
-            prefixes[name] = values[0]
+            prefixes[name] = _exactly_one(values, f"{name}=")
         flat = tuple(r for group in redirects for r in group)
         return Command(tuple(words), flat, prefixes)
 
@@ -178,11 +195,7 @@ class Ops:
             out = files.new() if capture in ("out", "both") else None
             err = files.new() if capture in ("err", "both") else None
             stdin_file = None if feed is None else files.new(feed)
-            for command in cmds:  # here-strings made while the words were expanded
-                for r in command.redirects:
-                    if r.mode == "r" and self._session.temp.owns(str(r.target)):
-                        files.adopt(str(r.target))
-            wired = _wire(cmds, joins, stdin_file, out, err)
+            wired = _wire(_write_here_strings(cmds, files), joins, stdin_file, out, err)
             flush_std()
             rcs = self._session.backend.start(wired, background=False).wait()
             result = Result(

@@ -325,6 +325,23 @@ def test_pipe_and_merges_the_stderr_of_the_left_command(session: Session) -> Non
     assert result.cmd == "sh -c 'echo e >&2' |& tr a-z A-Z"
 
 
+def test_pipe_and_after_a_stderr_redirection_of_its_own(
+    session: Session, tmp_path: Path
+) -> None:
+    o = session.ops
+    errors = tmp_path / "f"
+    first = o.cmd(["sh", "-c", "echo e >&2"], redirects=[o.redir(2, ">", str(errors))])
+    result = o.run([first, o.cmd(["cat"])], joins=("|&",), capture="out")
+    assert (result.rc, result.out, errors.read_text()) == (0, "", "e\n")
+
+
+def test_a_here_string_reaches_stdin_of_a_real_command(session: Session) -> None:
+    o = session.ops
+    command = o.cmd(["cat"], redirects=[o.redir(0, "<<<", "a b")])
+    assert o.run([command], capture="out").out == "a b\n"
+    assert leftovers(session) == []
+
+
 def test_a_redirect_error_leaves_no_temp_file(session: Session) -> None:
     o = session.ops
     command = replace(o.cmd(["true"]), redirects=(Redirect(2, "w", "/nonexistent/x"),))

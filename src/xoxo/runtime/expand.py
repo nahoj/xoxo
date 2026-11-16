@@ -23,7 +23,7 @@ from xoxo.runtime.types import ExpansionError
 
 Part = tuple[object, ...]
 
-# The glob characters of an unquoted part; `[]` and an unclosed `[` are literal.
+# The glob characters of an unquoted part: the pattern of the parser (`nodes.GLOB`).
 _GLOB = re.compile(r"[*?]|\[\]?[^\]]+\]")
 
 
@@ -64,14 +64,6 @@ def expand_word(
         else:
             raise ExpansionError(f"no match for {text!r}")
     return words
-
-
-def expand_one(parts: Sequence[Part], env: ExpandEnv, *, glob: bool = True) -> str:
-    """The one string that ``parts`` expand to; anything else is an error."""
-    words = expand_word(parts, env, glob=glob)
-    if len(words) != 1:
-        raise ExpansionError(f"expands to {len(words)} words, expected one")
-    return words[0]
 
 
 def _is_glob(part: Part) -> bool:

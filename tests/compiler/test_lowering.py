@@ -1,10 +1,14 @@
 import ast
+import contextlib
 import linecache
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
-from tests.cases import PURE_U, SPEC_14
+from tests.cases import ALL, PURE_U, SPEC_14
 from tests.fakes import FakeBackend
+from tests.syntax.test_rule1 import FRAGMENTS
 from xoxo.compiler import compile_xoxo
 from xoxo.compiler.lower import lower_module
 from xoxo.runtime import Session
@@ -63,8 +67,13 @@ GOLDEN = [
         "echo a*'b'*",
         "O.run([O.cmd(['echo', O.word(('bare', 'a*'), ('lit', 'b'), ('bare', '*'))])])",
     ),
-    ("echo a~ x[ a]", "O.run([O.cmd(['echo', 'a~', O.word(('bare', 'x['))"
-     ", 'a]'])])"),
+    ("echo a~ x[ a]", "O.run([O.cmd(['echo', 'a~', 'x[', 'a]'])])"),
+    ("cat <<< a*", "O.run([O.cmd(['cat'], redirects=[O.redir(0, '<<<', 'a*')])])"),
+    (
+        "cat <<< ~/x",
+        "O.run([O.cmd(['cat'], redirects=[O.redir(0, '<<<', "
+        "O.word(('bare', '~/x'), glob=False))])])",
+    ),
     ("echo \"~\" '~/x' \\~", "O.run([O.cmd(['echo', '~', '~/x', '~'])])"),
     ("$EDITOR x", "O.run([O.cmd([O.word(('env', 'EDITOR')), 'x'])])"),
     ("FOO= cmd", "O.run([O.cmd(['cmd'], env=[('FOO', '')])])"),
@@ -186,3 +195,21 @@ def test_the_other_spec_lines_are_not_implemented_yet(text: str) -> None:
     """Never another reading (A§1 principle 5): an error until M5 and M6."""
     with pytest.raises(XoxoSyntaxError):
         compile_xoxo(SourceFile("<spec>", text), interactive=True)
+
+
+# Fragments that start and end redirections, pipes and prefixes.
+REDIRECTION_FRAGMENTS = ["> f", "2>&1", "<<< x", "|&", "! ", "FOO=1 ", "< f", "&> f"]
+
+
+@settings(max_examples=500, deadline=None)
+@given(
+    text=st.lists(
+        st.sampled_from([*FRAGMENTS, *ALL, *REDIRECTION_FRAGMENTS]),
+        min_size=1,
+        max_size=8,
+    ).map(" ".join)
+)
+def test_compiling_raises_nothing_but_syntax_errors(text: str) -> None:
+    """Found by fuzzing: `> f` alone crashed the parser with an AssertionError."""
+    with contextlib.suppress(XoxoSyntaxError):
+        compile_xoxo(SourceFile("<fuzz>", text), interactive=True)

@@ -149,17 +149,41 @@ def test_unopenable_target_raises_xonsh_error(xonsh_session: XonshBackend) -> No
         )
 
 
-def test_xonsh_refuses_stdout_redirected_in_the_middle_of_a_pipeline(
-    xonsh_session: XonshBackend,
+# What xonsh refuses at run time, which the parser refuses first (decision 46):
+# (commands as run_subproc takes them, message). Valid in bash, errors in xonsh; if
+# xonsh ever accepts one, the test fails and the limit can be dropped from the docs.
+REFUSED = [
+    ([["echo", "o", ("1>&2",)], "|", ["cat"]], "Multiple redirections"),
+    ([["echo", "o"], "|", ["cat", ("<", "/dev/null")]], "Multiple inputs for stdin"),
+    ([["cat", ("<", "/dev/null"), ("<", "/dev/null")]], "Multiple inputs for stdin"),
+    (
+        [["true", ("2>", "/dev/null"), ("2>", "/dev/null")]],
+        "Multiple redirections for stderr",
+    ),
+]
+
+
+@pytest.mark.parametrize(("commands", "message"), REFUSED)
+def test_xonsh_refuses_what_the_parser_refuses(
+    xonsh_session: XonshBackend, commands: list[object], message: str
 ) -> None:
-    """A known limit: `echo o 1>&2 | cat` is valid in bash, an error in xonsh. If xonsh
-    ever accepts it, this test fails and the limit can be dropped from the docs."""
     from xonsh.procs.specs import run_subproc
     from xonsh.tools import XonshError
 
-    with pytest.raises(XonshError, match="Multiple redirections"):
-        run_subproc(
-            [["echo", "o", ("1>&2",)], "|", ["cat"]],
-            captured="hiddenobject",
-            envs=[None] * 3,
-        )
+    envs = [None] * len(commands)
+    with pytest.raises(XonshError, match=message):
+        run_subproc(commands, captured="hiddenobject", envs=envs)
+
+
+def test_dup_orders_of_decision_28(xonsh_session: XonshBackend, tmp_path: Path) -> None:
+    """`2> f 1>&2`: stdout joins the stderr that already goes to `f` in bash, but
+    xonsh leaves the stdout line out of `f`; the order is as xonsh does it."""
+    from xonsh.procs.specs import run_subproc
+
+    target = tmp_path / "f"
+    run_subproc(
+        [["sh", "-c", "echo o; echo e >&2", ("2>", str(target)), ("1>&2",)]],
+        captured="hiddenobject",
+        envs=[None],
+    ).end()
+    assert target.read_text() == "e\n"
