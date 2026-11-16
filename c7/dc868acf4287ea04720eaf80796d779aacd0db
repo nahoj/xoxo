@@ -1,0 +1,25 @@
+tests/completion/test_paths.py
+  s_3917767d12b561::t_c93bc755fa1a32 1-100,102-130,133-165
+  s_3917767d12b561::t_07cb5588b4f8db 101,131-132
+src/xoxo/completion/providers/paths.py
+  s_3917767d12b561::t_c45961985b5189 54,108-110,122-136,138-143,176-178,181
+  s_3917767d12b561::t_ad85752fce628b 1-53,55-107,111-121,137,144-175,179-180,182-196
+TASKS.md
+  s_3917767d12b561::t_d00406f41e2b2b 780
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c7dc868acf4287ea04720eaf80796d779aacd0db",
+  "prompts": {},
+  "sessions": {
+    "s_3917767d12b561": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84ae6f18-7f6e-461c-aee6-0fa50558db8c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
