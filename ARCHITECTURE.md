@@ -267,7 +267,7 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `runtime.ops` | ABI of generated code | `Ops` (§10.1); one instance per session, bound to `__xoxo__` in each exec namespace | expand, convert, streams, subshell, types |
 | `runtime.expand` | §5.3 word expansion | `expand_word(parts, env, *, glob=True) -> list[str]`, `expand_one(parts, env, *, glob=True) -> str` | convert |
 | `runtime.convert` | §8 conversions | `to_args(value) -> list[str]` (§8.1), `to_scalar(value) -> str`, `decode(bytes) -> str`, `strip_text(str) -> str` (§8.2), `to_stdin_bytes(value) -> bytes` (§8.3) | – |
-| `runtime.streams` | temp files and fds | `TempDir`, `temp_path() -> Path`, `destination(fd_targets) -> ContextManager` (fd swap), `flush_std()` | – |
+| `runtime.streams` | temp files and fds | `TempDir` (`.temp_path() -> Path`, `.cleanup()`; created on first use), `TempFiles(temp)` (the files of one pipeline, `.new()`/`.text()`/`.discard()`), `destination(fd_targets) -> ContextManager` (fd swap, M6), `flush_std()` | – |
 | `runtime.subshell` | fork-less subshell | `subshell(backend) -> ContextManager` (cwd, env, dirstack, umask) | backend |
 | `runtime.xonsh_backend` | xonsh adapter | `XonshBackend` (§10.6) | backend, types, **xonsh** |
 | `completion` (`__init__`) | facade | `complete(text, cursor, sources) -> Completions` (sync; used by CLI and tests) | engine |

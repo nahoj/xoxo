@@ -1,9 +1,12 @@
 import os
+from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Literal
 
 import pytest
 
+from xoxo.runtime import Session
 from xoxo.runtime.types import Command, Redirect, RedirectError
 from xoxo.runtime.xonsh_backend import XonshBackend
 
@@ -255,3 +258,83 @@ def test_command_names(xonsh_session: XonshBackend) -> None:
     names = xonsh_session.command_names()
     assert names["cd"] == "alias"
     assert names["sh"] == "executable"
+
+
+# --- Ops.run over real processes (captures, stdin values, `|&`) ---------------------
+
+
+@pytest.fixture
+def session(xonsh_session: XonshBackend) -> Iterator[Session]:
+    session = Session(xonsh_session, {})
+    yield session
+    session.close()
+
+
+def leftovers(session: Session) -> list[Path]:
+    directory = session.temp._path
+    return [] if directory is None else list(directory.iterdir())
+
+
+def test_capture_out_of_a_real_command(session: Session) -> None:
+    o = session.ops
+    result = o.run([o.cmd(["printf", "a\nb"])], capture="out")
+    assert (result.out, result.err, result.rc) == ("a\nb", None, 0)
+    assert leftovers(session) == []
+
+
+def test_capture_out_comes_from_the_last_command(session: Session) -> None:
+    o = session.ops
+    cmds = [o.cmd(["printf", "b\na\n"]), o.cmd(["sort"])]
+    result = o.run(cmds, joins=("|",), capture="out")
+    assert result.out == "a\nb\n"
+
+
+def test_capture_err_of_a_three_command_pipeline(session: Session) -> None:
+    o = session.ops
+    cmds = [
+        o.cmd(["sh", "-c", "echo e1 >&2; echo data"]),
+        o.cmd(["sh", "-c", "cat; echo e2 >&2"]),  # waits for the end of its input
+        o.cmd(["cat"]),
+    ]
+    result = o.run(cmds, joins=("|", "|"), capture="err")
+    assert (result.out, result.err) == (None, "e1\ne2\n")
+    assert leftovers(session) == []
+
+
+def test_capture_both(session: Session) -> None:
+    o = session.ops
+    result = o.run([o.cmd(["sh", "-c", "echo o; echo e >&2"])], capture="both")
+    assert (result.out, result.err) == ("o\n", "e\n")
+
+
+def test_a_stdin_value_through_wc(session: Session) -> None:
+    o = session.ops
+    result = o.run([o.cmd(["wc", "-l"])], stdin="a\nb\nc", capture="out")
+    assert result.out is not None
+    assert result.out.strip() == "3"  # the newline rule: the last line counts
+    assert o.run([o.cmd(["wc", "-c"])], stdin=b"\xff\xfe", capture="out").out == "2\n"
+    assert o.run([o.cmd(["wc", "-l"])], stdin=["x", "y"], capture="out").out == "2\n"
+    assert leftovers(session) == []
+
+
+def test_pipe_and_merges_the_stderr_of_the_left_command(session: Session) -> None:
+    o = session.ops
+    cmds = [o.cmd(["sh", "-c", "echo e >&2"]), o.cmd(["tr", "a-z", "A-Z"])]
+    result = o.run(cmds, joins=("|&",), capture="out")
+    assert result.out == "E\n"
+    assert result.cmd == "sh -c 'echo e >&2' |& tr a-z A-Z"
+
+
+def test_a_redirect_error_leaves_no_temp_file(session: Session) -> None:
+    o = session.ops
+    command = replace(o.cmd(["true"]), redirects=(Redirect(2, "w", "/nonexistent/x"),))
+    with pytest.raises(RedirectError, match="/nonexistent/x"):
+        o.run([command], capture="both", stdin="in")
+    assert leftovers(session) == []
+
+
+def test_bang_and_a_failing_pipeline(session: Session) -> None:
+    o = session.ops
+    assert o.run([o.cmd(["false"])], bang=True).rc == 0
+    assert o.last().rc == 0
+    assert o.run([o.cmd(["true"])], bang=True).rc == 1

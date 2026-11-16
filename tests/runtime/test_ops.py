@@ -1,15 +1,40 @@
+import os
+from collections.abc import Iterator, Sequence
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from tests.fakes import FakeBackend
+from tests.fakes import FakeBackend, FakeProc
 from xoxo.runtime import Session, ops
-from xoxo.runtime.types import Command, ExpansionError, Result
+from xoxo.runtime.types import (
+    Command,
+    ExpansionError,
+    Redirect,
+    RedirectError,
+    Result,
+)
+
+SESSIONS: list[Session] = []
 
 
-def make(*statuses: tuple[int, ...]) -> tuple[FakeBackend, Session]:
-    backend = FakeBackend(statuses)
-    return backend, Session(backend, {})
+@pytest.fixture(autouse=True)
+def close_sessions() -> Iterator[None]:
+    """Remove the temp directories that the sessions of a test made."""
+    yield
+    while SESSIONS:
+        SESSIONS.pop().close()
+
+
+def make(
+    *statuses: tuple[int, ...],
+    stdout: Sequence[bytes] = (),
+    stderr: Sequence[bytes] = (),
+) -> tuple[FakeBackend, Session]:
+    backend = FakeBackend(statuses, stdout=stdout, stderr=stderr)
+    session = Session(backend, {})
+    SESSIONS.append(session)
+    return backend, session
 
 
 def test_cmd_builds_a_command_from_constant_words() -> None:
@@ -98,22 +123,187 @@ def test_stdout_is_flushed_before_the_pipeline_starts(
     assert backend.events == ["flush", "start"]
 
 
-@pytest.mark.parametrize(
-    "kwargs",
-    [{"capture": "out"}, {"stdin": "x"}, {"stdin": None}, {"bang": True}],
-)
-def test_run_options_of_later_milestones(kwargs: dict[str, object]) -> None:
-    backend, session = make()
-    with pytest.raises(NotImplementedError, match="not implemented yet"):
-        session.ops.run([session.ops.cmd(["ls"])], **kwargs)  # type: ignore[arg-type]
-    assert backend.started == []
+# --- captures, stdin values, `|&` and `!` -------------------------------------------
 
 
-def test_pipe_and_is_not_implemented() -> None:
+def temp_files(backend: FakeBackend) -> list[Path]:
+    """Every temp file that the pipelines of a test were wired to."""
+    return [
+        Path(str(r.target))
+        for commands in backend.started
+        for command in commands
+        for r in command.redirects
+        if r.mode != "dup"
+    ]
+
+
+def test_capture_out_goes_to_the_last_command() -> None:
+    backend, session = make(stdout=[b"a\nb\n"])
+    o = session.ops
+    result = o.run([o.cmd(["ls"]), o.cmd(["sort"])], joins=("|",), capture="out")
+    first, last = backend.started[0]
+    assert first.redirects == ()
+    (redirect,) = last.redirects
+    assert (redirect.fd, redirect.mode) == (1, "w")
+    assert (result.out, result.err) == ("a\nb\n", None)  # decoded, not stripped
+    assert result.rc == 0
+    assert not Path(str(redirect.target)).exists()  # deleted
+
+
+def test_capture_err_is_appended_by_every_command() -> None:
+    backend, session = make(stderr=[b"e1\ne2\n"])
+    o = session.ops
+    cmds = [o.cmd(["a"]), o.cmd(["b"]), o.cmd(["c"])]
+    result = o.run(cmds, joins=("|", "|"), capture="err")
+    targets = {r.target for c in backend.started[0] for r in c.redirects}
+    assert len(targets) == 1  # one file, appended to by all three
+    assert all(c.redirects[0].mode == "a" for c in backend.started[0])
+    assert all(c.redirects[0].fd == 2 for c in backend.started[0])
+    assert (result.out, result.err) == (None, "e1\ne2\n")
+
+
+def test_capture_both_uses_two_files() -> None:
+    backend, session = make(stdout=[b"out\n"], stderr=[b"err\n"])
+    o = session.ops
+    result = o.run([o.cmd(["x"])], capture="both")
+    assert (result.out, result.err) == ("out\n", "err\n")
+    (command,) = backend.started[0]
+    assert sorted((r.fd, r.mode) for r in command.redirects) == [(1, "w"), (2, "a")]
+    assert len({r.target for r in command.redirects}) == 2
+
+
+def test_no_capture_leaves_out_and_err_none() -> None:
     _, session = make()
-    cmds = [session.ops.cmd(["a"]), session.ops.cmd(["b"])]
-    with pytest.raises(NotImplementedError, match="M3"):
-        session.ops.run(cmds, joins=("|&",))
+    result = session.ops.run([session.ops.cmd(["x"])])
+    assert (result.out, result.err) == (None, None)
+
+
+def test_undecodable_output_survives() -> None:
+    _, session = make(stdout=[b"a\xffb"])
+    result = session.ops.run([session.ops.cmd(["x"])], capture="out")
+    assert result.out is not None
+    assert os.fsencode(result.out) == b"a\xffb"
+
+
+@pytest.mark.parametrize(
+    ("value", "written"),
+    [
+        ("a b", b"a b\n"),
+        ("a\n", b"a\n"),
+        ("", b""),
+        (b"raw", b"raw"),
+        (["x", "y"], b"x\ny\n"),
+        ([], b""),
+    ],
+)
+def test_stdin_value_is_written_to_a_file_for_the_first_command(
+    value: object, written: bytes
+) -> None:
+    backend, session = make()
+    o = session.ops
+    o.run([o.cmd(["wc"]), o.cmd(["cat"])], joins=("|",), stdin=value)
+    first, second = backend.started[0]
+    (redirect,) = first.redirects
+    assert (redirect.fd, redirect.mode) == (0, "r")
+    assert second.redirects == ()
+    assert backend.stdin_seen == [written]
+    assert not Path(str(redirect.target)).exists()
+
+
+def test_stdin_none_is_a_value_that_is_an_error() -> None:
+    backend, session = make()
+    with pytest.raises(ExpansionError, match="None"):
+        session.ops.run([session.ops.cmd(["x"])], stdin=None)
+    assert backend.started == []  # nothing ran, nothing was left behind
+
+
+def test_pipe_and_redirects_stderr_of_the_left_command() -> None:
+    backend, session = make()
+    o = session.ops
+    result = o.run([o.cmd(["make"]), o.cmd(["tee", "log"])], joins=("|&",))
+    first, second = backend.started[0]
+    assert first.redirects == (Redirect(2, "dup", 1),)
+    assert second.redirects == ()
+    assert result.cmd == "make |& tee log"
+
+
+def test_pipe_and_with_a_stderr_capture() -> None:
+    backend, session = make(stderr=[b"e\n"])
+    o = session.ops
+    result = o.run(
+        [o.cmd(["a"]), o.cmd(["b"]), o.cmd(["c"])], joins=("|&", "|"), capture="err"
+    )
+    first, second, third = backend.started[0]
+    assert first.redirects == (Redirect(2, "dup", 1),)  # its stderr is in the pipe
+    assert [r.fd for r in second.redirects] == [2]
+    assert [r.fd for r in third.redirects] == [2]
+    assert result.err == "e\n"
+
+
+def test_wiring_comes_after_the_commands_own_redirections() -> None:
+    backend, session = make()
+    o = session.ops
+    own = Redirect(2, "w", "/dev/null")
+    command = replace(o.cmd(["x"]), redirects=(own,))
+    o.run([command], capture="out", stdin="in")
+    redirects = backend.started[0][0].redirects
+    assert redirects[0] == own
+    assert [(r.fd, r.mode) for r in redirects[1:]] == [(0, "r"), (1, "w")]
+
+
+def test_bang_inverts_the_result_before_it_becomes_last() -> None:
+    _, session = make((1,), (0,))
+    o = session.ops
+    failed = o.run([o.cmd(["false"])], bang=True)
+    assert failed.rc == 0
+    assert bool(o.last()) is True  # `! false` succeeded: $? is 0
+    succeeded = o.run([o.cmd(["true"])], bang=True)
+    assert succeeded.rc == 1
+    assert o.last() is succeeded
+
+
+def test_temp_files_are_removed_when_the_backend_fails() -> None:
+    class Failing(FakeBackend):
+        def start(self, commands: Sequence[Command], *, background: bool) -> FakeProc:
+            self.started.append(tuple(commands))
+            raise RedirectError("/nonexistent/x: no such file or directory")
+
+    backend = Failing()
+    session = Session(backend, {})
+    SESSIONS.append(session)
+    with pytest.raises(RedirectError):
+        session.ops.run([session.ops.cmd(["x"])], capture="both", stdin="in")
+    files = temp_files(backend)
+    assert len(files) == 3
+    assert not any(f.exists() for f in files)
+    assert session.last_result == Result(0)  # unchanged
+
+
+def test_one_temp_directory_per_session_removed_by_close() -> None:
+    backend, session = make()
+    o = session.ops
+    o.run([o.cmd(["x"])], capture="out")
+    o.run([o.cmd(["y"])], capture="err")
+    directories = {f.parent for f in temp_files(backend)}
+    assert len(directories) == 1
+    (directory,) = directories
+    assert directory.name.startswith("xoxo-")
+    assert list(directory.iterdir()) == []  # no file left in it
+    session.close()
+    assert not directory.exists()
+
+
+def test_a_session_that_needs_no_temp_file_makes_no_directory() -> None:
+    _, session = make()
+    session.ops.run([session.ops.cmd(["x"])])
+    assert session.temp._path is None
+
+
+def test_exit_still_raises_after_a_capture() -> None:
+    backend, session = make((3,))
+    backend.exit_status = 3
+    with pytest.raises(SystemExit):
+        session.ops.run([session.ops.cmd(["exit", "3"])], capture="out")
 
 
 @pytest.mark.parametrize(("count", "joins"), [(0, ()), (1, ("|",)), (2, ())])

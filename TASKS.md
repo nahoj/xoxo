@@ -456,7 +456,7 @@ against 1 ms): budget restated per keystroke and met with line-start checkpoints
 - [x] T3.5 Parser: words and env assignments
 - [x] T3.6 Lowering of words and env assignments
 - [x] T3.7 XonshBackend redirections
-- [ ] T3.8 Temp files and `Ops.run` streams
+- [x] T3.8 Temp files and `Ops.run` streams
 - [ ] T3.9 Redirection syntax
 - [ ] T3.10 `|&` and `! p`
 - [ ] T3.11 Pure-U SPEC lines end to end

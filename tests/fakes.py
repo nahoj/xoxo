@@ -1,9 +1,10 @@
 """Test doubles."""
 
 from collections.abc import Mapping, MutableMapping, Sequence
+from pathlib import Path
 from typing import Literal
 
-from xoxo.runtime.types import Command
+from xoxo.runtime.types import Command, Redirect
 
 
 class FakeProc:
@@ -23,11 +24,23 @@ class FakeBackend:
     """Records the commands it starts and returns scripted statuses.
 
     ``statuses`` is a queue of per-command status tuples, one per started pipeline;
-    when it is empty every command succeeds.
+    when it is empty every command succeeds. ``stdout`` and ``stderr`` are queues of
+    what each pipeline writes: stdout to the `>` or `>>` target of its last command,
+    stderr once to each `2>` or `2>>` target. ``stdin_seen`` records what the first
+    command's `<` file held when the pipeline started.
     """
 
-    def __init__(self, statuses: Sequence[tuple[int, ...]] = ()) -> None:
+    def __init__(
+        self,
+        statuses: Sequence[tuple[int, ...]] = (),
+        *,
+        stdout: Sequence[bytes] = (),
+        stderr: Sequence[bytes] = (),
+    ) -> None:
         self.statuses = list(statuses)
+        self.stdout = list(stdout)
+        self.stderr = list(stderr)
+        self.stdin_seen: list[bytes | None] = []
         self.started: list[tuple[Command, ...]] = []
         self.background: list[bool] = []
         self.events: list[str] = []
@@ -41,7 +54,26 @@ class FakeBackend:
         self.started.append(tuple(commands))
         self.background.append(background)
         scripted = self.statuses.pop(0) if self.statuses else (0,) * len(commands)
+        self._write_outputs(commands)
         return FakeProc(scripted)
+
+    def _write_outputs(self, commands: Sequence[Command]) -> None:
+        stdin = [r for r in commands[0].redirects if (r.fd, r.mode) == (0, "r")]
+        self.stdin_seen.append(
+            Path(str(stdin[-1].target)).read_bytes() if stdin else None
+        )
+        out = self.stdout.pop(0) if self.stdout else b""
+        err = self.stderr.pop(0) if self.stderr else b""
+        for redirect in commands[-1].redirects:
+            if redirect.fd == 1 and redirect.mode in ("w", "a"):
+                _write(redirect, out)
+        written: set[str | int] = set()
+        for command in commands:
+            for redirect in command.redirects:
+                writes_stderr = redirect.fd == 2 and redirect.mode in ("w", "a")
+                if writes_stderr and redirect.target not in written:
+                    _write(redirect, err)
+                    written.add(redirect.target)
 
     def env_str(self, name: str) -> str | None:
         value = self.env.get(name)
@@ -59,3 +91,8 @@ class FakeBackend:
 
     def command_names(self) -> Mapping[str, Literal["alias", "executable"]]:
         return {}
+
+
+def _write(redirect: Redirect, data: bytes) -> None:
+    with Path(str(redirect.target)).open("ab" if redirect.mode == "a" else "wb") as f:
+        f.write(data)
