@@ -44,7 +44,7 @@ previous milestone is built.
 ## M1 — Walking skeleton
 
 - [x] T1.1 Project scaffold and tooling
-- [ ] T1.2 Source positions and diagnostics
+- [x] T1.2 Source positions and diagnostics
 - [ ] T1.3 Token types and a minimal scanner
 - [ ] T1.4 xoxo AST nodes and a minimal parser
 - [ ] T1.5 Runtime value types and the Backend protocol
