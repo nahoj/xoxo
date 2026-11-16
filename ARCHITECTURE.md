@@ -1097,8 +1097,10 @@ class CmdName:  prefix: str; quote: Quote; span: Span; stmt_start: bool
 class CmdArg:   argv: tuple[Word, ...]; prefix: str; quote: Quote; span: Span
                 # argv ends with the word being typed; index = len(argv) - 1 (property);
                 # env assignments and redirections are not in argv
-class Redir:    prefix: str; quote: Quote; span: Span
-class EnvAssignVal: name: str; prefix: str; quote: Quote; span: Span
+class Redir:    prefix: str; quote: Quote; span: Span; raw: bool = False
+class EnvAssignVal: name: str; prefix: str; quote: Quote; span: Span; raw: bool = False
+                # raw: the prefix is source text (the word has a substitution); CmdArg.raw is
+                # argv[-1].value is None
 class EnvVar:   prefix: str; braced: bool; in_dq: bool; span: Span   # span: the name only
 class User:     prefix: str; span: Span                       # ~ro|; span: the name only
 class Py:       base: PyBase; prefix: str; span: Span
@@ -1188,7 +1190,15 @@ by command) is read once during warm-up.
 - Words with a substitution (`Word.value is None`): the paths provider resolves a leading
   `~`, `~user`, `$NAME` or `${NAME}` through `Sources` (never `$(…)`, `@(…)` or `$?`,
   which would run or depend on code; those give a marker) and inserts only the part
-  after the last `/`, so the typed `$HOME/` stays as written.
+  after the last `/`, so the typed `$HOME/` stays as written. (`raw` on the context says
+  which: a decoded prefix and a source prefix can be the same string, `\$HOME/` and
+  `$HOME/`.) A word whose prefix is a value is written again whole, with its directory
+  and, if real, its leading `~…/` kept; so a name is quoted for the word it ends up in:
+  `ls =` and `ls +=` get `'='` (the statement would be Python, §7.3 rule 4), a command
+  name `a=b` gets `'a=b'` (an env assignment), a leading `@` at a command is escaped.
+  The same name run in each quote context through the compiler yields exactly itself
+  (`tests/completion/test_quoting.py`). Python strings keep the typed head up to the last
+  `/`, escape the rest, and are never closed.
 
 ### 13.7 Engine and threading (`completion.engine`, `completion.ptk`)
 

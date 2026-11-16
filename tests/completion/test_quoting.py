@@ -1,0 +1,263 @@
+"""Insertion and quoting: tables, and the round trip through the compiler."""
+
+import ast
+import string
+from collections.abc import Sequence
+from pathlib import Path
+
+import pytest
+from hypothesis import assume, given, settings
+from hypothesis import strategies as st
+
+from tests.fakes import FakeBackend
+from xoxo.compiler import compile_xoxo
+from xoxo.completion.analyze import analyze
+from xoxo.completion.quoting import insertion
+from xoxo.completion.results import Candidate, Kind
+from xoxo.runtime import Session
+from xoxo.runtime.types import Command
+from xoxo.syntax import SourceFile, scan
+from xoxo.syntax.tokens import QuoteFrame
+
+CURSOR = "¦"
+
+
+def apply(text: str, cand: Candidate) -> str:
+    """The buffer after inserting ``cand`` at the cursor of ``text``."""
+    cursor = text.index(CURSOR)
+    buffer = text.replace(CURSOR, "")
+    ctx = analyze(buffer, cursor)
+    inserted, start = insertion(cand, ctx)
+    return buffer[:start] + inserted + buffer[cursor:]
+
+
+def file(name: str, **kw: bool) -> Candidate:
+    return Candidate(name, "file", **kw)
+
+
+def dir_(name: str) -> Candidate:
+    return Candidate(name, "dir")
+
+
+def of(kind: Kind, name: str) -> Candidate:
+    return Candidate(name, kind)
+
+
+# (text with the cursor, candidate, buffer after the insertion)
+ROWS = [
+    # no quote: as is, or the shortest form that reads back as the name
+    ("git ch¦", of("command", "checkout"), "git checkout "),
+    ("ls fo¦", file("foo"), "ls foo "),
+    ("ls fo¦", file("foo", nospace=True), "ls foo"),
+    ("ls ¦", file("a b"), "ls 'a b' "),
+    ("ls ¦", file("it's"), "ls it\\'s "),
+    ("ls ¦", file("it's here"), "ls it\\'s\\ here "),
+    ("ls ¦", file("a*"), "ls a\\* "),
+    ("ls ¦", file("a*b?"), "ls 'a*b?' "),
+    ("ls ¦", file("~x"), "ls \\~x "),
+    ("ls ¦", file("x~"), "ls x~ "),
+    ("ls ¦", file("#x"), "ls \\#x "),
+    ("ls ¦", file("!"), "ls \\! "),
+    ("ls ¦", file("a$b"), "ls a\\$b "),
+    ("ls ¦", file("a@b"), "ls a@b "),
+    ("ls ¦", file("a@(b"), "ls 'a@(b' "),
+    ("ls ¦", file("a=b"), "ls a=b "),
+    ("ls ¦", file("{a,b}"), "ls '{a,b}' "),
+    ("ls ¦", file("a`b"), "ls 'a`b' "),
+    ("ls ¦", file("a\nb"), "ls 'a\nb' "),
+    ("ls ¦", file("it's\nx"), 'ls "it\'s\nx" '),
+    ("ls ¦", file('say "hi" $x'), "ls 'say \"hi\" $x' "),
+    # the name of a command is no assignment
+    ("¦", of("command", "a=b"), "'a=b' "),
+    ("¦", of("keyword", "if"), "if "),
+    ("¦", of("command", "@x"), "\\@x "),
+    ("ls ¦", file("@x"), "ls @x "),
+    ("ls ¦", file("="), "ls '=' "),
+    ("ls ¦", file("+="), "ls '+=' "),
+    ("ls a ¦", file("="), "ls a = "),
+    ("x=1 ¦", of("command", "a=b"), "x=1 'a=b' "),
+    # directories keep the quote open
+    ("ls sr¦", dir_("src"), "ls src/"),
+    ("ls ¦", dir_("my dir"), "ls 'my dir/"),
+    ("ls ¦", dir_("it's"), "ls it\\'s/"),
+    ("ls sub/¦", dir_("my dir"), "ls 'sub/my dir/"),
+    ("ls sub/fo¦", file("foo"), "ls sub/foo "),
+    ("ls my\\ dir/fo¦", file("foo"), "ls 'my dir/foo' "),
+    # an open quote is kept, and closed with a space after a file
+    ("ls 'my d¦", file("my dir"), "ls 'my dir' "),
+    ("ls 'my d¦", dir_("my dir"), "ls 'my dir/"),
+    ("ls 'my d¦", file("it's"), "ls 'it'\\''s' "),
+    ("ls 'a/my d¦", file(["a", "my dir"][1]), "ls 'a/my dir' "),
+    ('ls "my d¦', file('a"b$c\\d'), 'ls "a\\"b\\$c\\\\d" '),
+    ('ls "my d¦', file("a@(b"), 'ls "a\\@(b" '),
+    ('ls "my d¦', dir_("my dir"), 'ls "my dir/'),
+    ("ls '''x¦", file("a'b''c"), "ls '''a'''\\''''b'''\\'\\''''c''' "),
+    ('ls """x¦', file('a"""b'), 'ls """a\\"\\"\\"b""" '),
+    ("ls 'x¦", file("y", nospace=True), "ls 'y'"),
+    # a tilde that is real stays, whatever follows
+    ("ls ~/Do¦", file("Docs x"), "ls ~/'Docs x' "),
+    ("ls ~/¦", dir_("a b"), "ls ~/'a b/"),
+    ("ls ~root/¦", file("x"), "ls ~root/x "),
+    ("ls '~/Do¦", file("Docs"), "ls '~/Docs' "),
+    # a word with a substitution is not written again
+    ("ls $HOME/Do¦", file("Docs"), "ls $HOME/Docs "),
+    ("ls $HOME/Do¦", file("Docs x"), "ls $HOME/'Docs x' "),
+    ("ls $HOME/Do¦", dir_("Docs"), "ls $HOME/Docs/"),
+    ("ls ${HOME}/a/Do¦", file("D"), "ls ${HOME}/a/D "),
+    ('ls "$HOME/my d¦', file("my dir"), 'ls "$HOME/my dir" '),
+    ('ls "$HOME/a b/d¦', file('my"dir'), 'ls "$HOME/a b/my\\"dir" '),
+    ('ls $HOME/"my d¦', file("my dir"), 'ls $HOME/"my dir" '),
+    ("ls $HOME/'it¦", file("it's"), "ls $HOME/'it'\\''s' "),
+    # other targets of a path
+    ("ls > ou¦", file("out"), "ls > out "),
+    ("ls > $HOME/ou¦", file("o ut"), "ls > $HOME/'o ut' "),
+    ("A=fo¦", file("foo bar"), "A='foo bar' "),
+    ("A=$HOME/¦ ls", file("x"), "A=$HOME/x  ls"),
+    # names that are not paths replace the whole word
+    ("git checkout ma¦", of("value", "main"), "git checkout main "),
+    ("git checkout ma¦", of("value", "ma in"), "git checkout 'ma in' "),
+    # variables, users, Python
+    ("echo $HO¦", of("env", "HOME"), "echo $HOME"),
+    ("echo ${HO¦", of("env", "HOME"), "echo ${HOME}"),
+    ('echo "$HO¦', of("env", "HOME"), 'echo "$HOME'),
+    ("ls ~ro¦", of("user", "root"), "ls ~root/"),
+    ("x = os.pa¦", of("py", "path"), "x = os.path"),
+    ("x = pri¦", of("py", "print"), "x = print"),
+    # a Python string: its own escapes, never closed
+    ('x = open("/et¦', dir_("etc"), 'x = open("/etc/'),
+    ('x = open("/etc/pa¦', file("passwd"), 'x = open("/etc/passwd'),
+    ("x = open('/tmp/x¦", file("it's"), "x = open('/tmp/it\\'s"),
+    ('x = open("/tmp/x¦', file("it's"), "x = open(\"/tmp/it's"),
+    ('x = open("/tmp/x¦', file('a"b\\c'), 'x = open("/tmp/a\\"b\\\\c'),
+    ('x = open("x¦', file("a\nb\t\x7f\u0085"), 'x = open("a\\nb\\t\\x7f\\x85'),
+]
+
+
+@pytest.mark.parametrize(
+    ("text", "cand", "expected"), ROWS, ids=[f"{r[0]}-{r[1].name}" for r in ROWS]
+)
+def test_insertion(text: str, cand: Candidate, expected: str) -> None:
+    assert apply(text, cand) == expected
+
+
+def test_nothing_has_no_insertion() -> None:
+    ctx = analyze("# c", 3)
+    with pytest.raises(ValueError, match="nothing to insert"):
+        insertion(file("x"), ctx)
+
+
+# --- the round trip --------------------------------------------------------------------
+
+HOME = "/h"
+ALPHABET = string.printable + "é€\u0085"
+FRAGMENTS = [
+    " ", "'", '"', "$", "$X", "${X}", "@(", "@", "(", ")", "*", "?", "[", "]", "{a,b}",
+    "{", "}", "~", "#", "!", "=", "\\", "\n", "`", ";", "&", "|", "<", ">", "-", "a",
+]  # fmt: skip
+names = st.one_of(
+    st.text(
+        alphabet=ALPHABET.replace("\x00", "").replace("/", ""), min_size=1, max_size=6
+    ),
+    st.lists(st.sampled_from(FRAGMENTS), min_size=1, max_size=5).map("".join),
+)
+
+
+class Recorder(FakeBackend):
+    """Records the commands and touches no file (a redirect target need not exist)."""
+
+    def _write_outputs(self, commands: Sequence[Command]) -> None:
+        self.stdin_seen.append(None)
+
+
+def run_command(text: str, monkeypatch: pytest.MonkeyPatch, cwd: Path) -> Command:
+    """The one command that ``text`` runs, expanded over a fake session, in ``cwd``."""
+    monkeypatch.chdir(cwd)
+    backend = Recorder()
+    backend.env.update({"HOME": HOME, "X": "x v"})
+    session = Session(backend, {})
+    try:
+        code = compile_xoxo(SourceFile("<test>", text), interactive=True)
+        exec(code, {"__xoxo__": session.ops})
+    finally:
+        session.close()
+    (command,) = backend.started[0]
+    return command
+
+
+def close_quote(word: str, after: str) -> str:
+    """``word`` followed by ``after``, with the quote that the word leaves open (a
+    directory) closed between them."""
+    open_quotes = [
+        f.closer
+        for f in scan(SourceFile("<test>", word)).stack
+        if isinstance(f, QuoteFrame)
+    ]
+    return word + "".join(reversed(open_quotes)) + after
+
+
+# (what is typed before the cursor, the directory it stands for)
+TYPED = [
+    ("", ""),
+    ("'", ""),
+    ('"', ""),
+    ("'''", ""),
+    ('"""', ""),
+    ("sub/", "sub/"),
+    ("'my dir/", "my dir/"),
+    ('"my dir/', "my dir/"),
+    ("my\\ dir/", "my dir/"),
+    ("~/", HOME + "/"),
+    ("$X/", "x v/"),
+    ('"$X/', "x v/"),
+    ("${X}/a/", "x v/a/"),
+    ("$X/'", "x v/"),
+]
+# (text before the word, text after it, how to read the word back from the command)
+PLACES = {
+    "argument": ("ls ", "", lambda c: c.argv[1]),
+    "redirection": ("ls > ", "", lambda c: str(c.redirects[0].target)),
+    "assignment": ("A=", " ls", lambda c: c.env["A"]),
+    "command": ("", "", lambda c: c.argv[0]),
+}
+
+
+@settings(max_examples=300, deadline=None)
+@given(
+    name=names,
+    typed=st.sampled_from(TYPED),
+    place=st.sampled_from(sorted(PLACES)),
+    is_dir=st.booleans(),
+)
+def test_words_round_trip(
+    name: str,
+    typed: tuple[str, str],
+    place: str,
+    is_dir: bool,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """Insert a name in each place and quote context: compiling and expanding the
+    result gives exactly the word that was meant."""
+    quote_typed, directory = typed
+    assume(place != "command" or not directory)  # commands are not paths
+    before, after, read = PLACES[place]
+    text = before + quote_typed
+    ctx = analyze(text, len(text))
+    kind: Kind = "dir" if is_dir else "file" if place != "command" else "command"
+    inserted, start = insertion(Candidate(name, kind), ctx)
+    finished = (text[:start] + inserted).removesuffix(" " if not is_dir else "\0")
+    buffer = close_quote(finished, after)
+    expected = directory + name + ("/" if kind == "dir" else "")
+    if kind == "command":
+        expected = name  # a command name is not a path
+    with pytest.MonkeyPatch.context() as patch:
+        command = run_command(buffer, patch, tmp_path_factory.mktemp("empty"))
+    assert read(command) == expected, buffer
+
+
+@settings(max_examples=300, deadline=None)
+@given(name=names, quote=st.sampled_from(["'", '"']))
+def test_python_strings_round_trip(name: str, quote: str) -> None:
+    text = f"x = open({quote}/tmp/x"
+    inserted, start = insertion(Candidate(name, "file"), analyze(text, len(text)))
+    literal = (text[:start] + inserted)[len("x = open(") :]
+    assert ast.literal_eval(literal + quote) == "/tmp/" + name

@@ -54,13 +54,18 @@ def arg(
     return lambda c: CmdArg(words, prefix, quote, _span(c, raw))
 
 
-def redir(prefix: str = "", quote: Quote = "", *, raw: str | None = None) -> Expected:
+def redir(
+    prefix: str = "", quote: Quote = "", *, source: bool = False, raw: str | None = None
+) -> Expected:
+    """``source``: the prefix is source text, as for a word with a substitution."""
     raw = quote + prefix if raw is None else raw
-    return lambda c: Redir(prefix, quote, _span(c, raw))
+    return lambda c: Redir(prefix, quote, _span(c, raw), source)
 
 
-def assign(var: str, prefix: str = "", quote: Quote = "") -> Expected:
-    return lambda c: EnvAssignVal(var, prefix, quote, _span(c, quote + prefix))
+def assign(
+    var: str, prefix: str = "", quote: Quote = "", *, source: bool = False
+) -> Expected:
+    return lambda c: EnvAssignVal(var, prefix, quote, _span(c, quote + prefix), source)
 
 
 def env(prefix: str = "", *, braced: bool = False, in_dq: bool = False) -> Expected:
@@ -142,6 +147,8 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("19", f"cat < 'a b{CURSOR}", redir("a b", "'")),
     ("20", f"make 2> {CURSOR}", redir("")),
     ("20", f"make &> o{CURSOR}", redir("o")),
+    ("19", f"ls > $HOME/fo{CURSOR}", redir("$HOME/fo", source=True)),
+    ("21", f"FOO=$HOME/fo{CURSOR}", assign("FOO", "$HOME/fo", source=True)),
     ("21", f"FOO={CURSOR}", assign("FOO")),
     ("21", f"FOO=ba{CURSOR}", assign("FOO", "ba")),
     ("21", f'FOO="a b{CURSOR}', assign("FOO", "a b", '"')),

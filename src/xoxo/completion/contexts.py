@@ -46,24 +46,32 @@ class CmdArg:
     def index(self) -> int:
         return len(self.argv) - 1
 
+    @property
+    def raw(self) -> bool:
+        """Whether the prefix is source text (the word has a substitution)."""
+        return self.argv[-1].value is None
+
 
 @dataclass(frozen=True, slots=True)
 class Redir:
-    """The target of a redirection."""
+    """The target of a redirection. ``raw``: the prefix is source text (the word has a
+    substitution), not a decoded value."""
 
     prefix: str
     quote: Quote
     span: Span
+    raw: bool = False
 
 
 @dataclass(frozen=True, slots=True)
 class EnvAssignVal:
-    """The value of a `NAME=value` prefix of a command."""
+    """The value of a `NAME=value` prefix of a command; ``raw`` as for ``Redir``."""
 
     name: str
     prefix: str
     quote: Quote
     span: Span
+    raw: bool = False
 
 
 @dataclass(frozen=True, slots=True)

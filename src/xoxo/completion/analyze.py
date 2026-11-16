@@ -134,13 +134,13 @@ class _Reader:
         if self.last.kind in (Tok.VAR, Tok.VAR_BRACED, Tok.VAR_DEFAULT, Tok.STATUS):
             return self._variable(current, self.last)
         if current.role == "target":
-            prefix, span = self._typed(current.tokens, current.start)
-            return Redir(prefix, self.quote, span)
+            prefix, span, raw = self._typed(current.tokens, current.start)
+            return Redir(prefix, self.quote, span, raw)
         if current.role == "assign":
             name = str(current.tokens[0].value)
             start = current.tokens[0].end
-            prefix, span = self._typed(current.tokens[1:], start)
-            return EnvAssignVal(name, prefix, self.quote, span)
+            prefix, span, raw = self._typed(current.tokens[1:], start)
+            return EnvAssignVal(name, prefix, self.quote, span, raw)
         return self._argument(current)
 
     # --- positions ----------------------------------------------------------------
@@ -157,7 +157,7 @@ class _Reader:
 
     def _argument(self, current: WordView) -> Context:
         args = self.view.args
-        prefix, span = self._typed(current.tokens, current.start)
+        prefix, span, _ = self._typed(current.tokens, current.start)
         if (
             current.tokens[0].kind is Tok.W_TEXT
             and self.text[current.start] == "~"
@@ -203,12 +203,12 @@ class _Reader:
             Word(self.text[w.start : w.end], decode(self.text, w.tokens)) for w in args
         )
 
-    def _typed(self, tokens: list[Token], start: int) -> tuple[str, Span]:
-        """What is typed of a word (unquoted, or as written when it has a substitution)
-        and the span a candidate replaces."""
+    def _typed(self, tokens: list[Token], start: int) -> tuple[str, Span, bool]:
+        """What is typed of a word (unquoted, or as written when it has a substitution:
+        then the flag is set) and the span a candidate replaces."""
         value = decode(self.text, tokens)
         prefix = self.text[start : self.cursor] if value is None else value
-        return prefix, Span(start, self.cursor)
+        return prefix, Span(start, self.cursor), value is None
 
 
 __all__ = ["Analyzer", "CommandView", "analyze"]
