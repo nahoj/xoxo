@@ -110,6 +110,14 @@ class ScanState:
         self.diagnostics.append(diagnostic)
         self.pos = end
 
+    def error_at(
+        self, start: int, end: int, message: str, hint: str | None = None
+    ) -> None:
+        """Append an ERROR token for text already scanned (it overlaps that text)."""
+        pos = self.pos
+        self.error(start, end, message, hint)
+        self.pos = pos
+
     def not_implemented(self, start: int, end: int, what: str) -> None:
         self.error(start, end, f"{what}: not implemented yet")
 

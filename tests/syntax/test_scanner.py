@@ -37,25 +37,9 @@ def test_u_commands(text: str, expected: str) -> None:
     assert show(text) == expected
 
 
-# What the scanner does not do yet: an ERROR token saying so, then scanning goes on.
-NOT_IMPLEMENTED = [
-    "a &", "a && b", "a &> f", "a < f", "a > f", "a || b", "a |& b", "a |> b",
-    "a |$ b",
-]  # fmt: skip
-
-
-@pytest.mark.parametrize("text", NOT_IMPLEMENTED)
-def test_not_implemented(text: str) -> None:
-    result = scanned(text)
-    errors = [t for t in result.tokens if t.kind is Tok.ERROR]
-    assert errors
-    assert "not implemented yet" in result.diagnostics[0].message
-    assert errors[0].diagnostic == result.diagnostics[0]
-    assert result.diagnostics[0].span.start == errors[0].start
-
-
 def test_scanning_continues_after_an_error() -> None:
-    assert show("a & b") == "STMT_U W_TEXT[a] ERROR[&] W_TEXT[b]"
+    assert show("a 'x") == "STMT_U W_TEXT[a] W_SQ['x]"
+    assert show("a $ b") == "STMT_U W_TEXT[a] ERROR[$] W_TEXT[b]"
 
 
 def test_unmatched_close_paren() -> None:

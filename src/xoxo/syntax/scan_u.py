@@ -12,7 +12,7 @@ _ESCAPABLE = " \t'\"\\$@;&|<>()*?[]{}~#!"
 
 # Bare text: any run without a character that starts another kind of part.
 _BARE = re.compile(
-    r"(?:[^ \t\n'\"\\$@;|&<>()]|@(?!\()|\\(?![ \t\n'\"\\$@;&|<>()*?\[\]{}~#!]|\Z))+"
+    r"(?:[^ \t\n'\"\\$@;|&<>()`]|@(?!\()|\\(?![ \t\n'\"\\$@;&|<>()*?\[\]{}~#!]|\Z))+"
 )
 _ENV_ASSIGN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -29,45 +29,11 @@ _DQ_TEXT = {
     ),
 }
 
-# What the scanner does not do yet (M2 tasks T2.5 and T2.6): an ERROR token.
-_NOT_IMPLEMENTED = {
-    "&": "`&`, `&&` and `&>`",
-    "<": "input redirection",
-    ">": "output redirection",
-}
-_PIPE_FORMS = "|&>$"  # `||`, `|&`, `|>`, `|$`
 
-_DELIMITERS = frozenset({Tok.SUBST_OPEN, Tok.RESULT_OPEN, Tok.GROUP_OPEN})
+class UWordScanner(ScanState):
+    """Words and their parts: the Unix text between operators, and `"…"` frames."""
 
-
-class UScanner(ScanState):
-    """Handlers of ``U_LIST`` and ``U_DQ`` frames."""
-
-    # --- lists ---------------------------------------------------------------------
-
-    def scan_u_list(self, frame: Frame) -> None:
-        """Read one token of Unix text: a word part or an operator."""
-        self.skip_blanks()
-        if self.pos >= self.n:
-            return
-        pos = self.pos
-        char = self.text[pos]
-        boundary = self._u_word_boundary(frame, pos)
-        if char == "\n":
-            self._u_newline(frame, pos)
-        elif char == ";":
-            self._u_semicolon(frame, pos)
-        elif char == "#" and boundary:
-            self.emit(Tok.COMMENT, pos, self.line_end(pos), Mode.U)
-        elif char == "|":
-            self._u_pipe(frame, pos)
-        elif char == ")":
-            self._u_close(frame, pos)
-        elif char in _NOT_IMPLEMENTED:
-            self.not_implemented(pos, pos + 1, _NOT_IMPLEMENTED[char])
-            frame.cmd_pos = False
-        else:
-            self._u_word_part(frame, pos, boundary)
+    # --- helpers -------------------------------------------------------------------
 
     def _u_word_boundary(self, frame: Frame, pos: int) -> bool:
         """Whether a word starts at ``pos``; the word after `NAME=v` is a command."""
@@ -83,50 +49,13 @@ class UScanner(ScanState):
         frame.after = kind
 
     def _u_begin_word(self, frame: Frame) -> None:
-        """A word starts: it is the command name, a redirect target, or an argument."""
+        """A word starts: a redirect target, the command name, or an argument."""
+        if frame.redir_pending:
+            frame.redir_pending = False  # the target is not the command
+            return
         if frame.cmd_pos:
             frame.assigns = False
         frame.cmd_pos = False
-        frame.redir_pending = False
-
-    # --- line and list ends --------------------------------------------------------
-
-    @staticmethod
-    def delimited(frame: Frame) -> bool:
-        """Whether ``frame`` is closed by a `)` (`$(`, `?(`, a group)."""
-        return frame.opener in _DELIMITERS
-
-    def _u_newline(self, frame: Frame, pos: int) -> None:
-        if not self.delimited(frame):
-            self.pop()  # ends the statement; the frame below consumes it
-        elif frame.cmd_pos:
-            self.emit(Tok.CONT, pos, pos + 1, Mode.U)  # nothing to separate
-        else:
-            self.emit(Tok.SEMI, pos, pos + 1, Mode.U)  # a newline is a `;` here (G1)
-            frame.cmd_pos = True
-
-    def _u_semicolon(self, frame: Frame, pos: int) -> None:
-        if self.delimited(frame):
-            self._u_emit(frame, Tok.SEMI, pos, pos + 1)
-            frame.cmd_pos = True
-        else:
-            self.pop()
-
-    def _u_close(self, frame: Frame, pos: int) -> None:
-        if self.delimited(frame):
-            self.pop()
-            self.emit(Tok.CLOSE, pos, pos + 1, self.mode_of(self.top))
-        elif any(self.delimited(f) for f in self.stack if f.kind is FrameKind.U_LIST):
-            self.pop()  # the `)` belongs to a form below
-        else:
-            self.error(pos, pos + 1, "unexpected `)`")
-
-    def _u_pipe(self, frame: Frame, pos: int) -> None:
-        if self.text[pos + 1 : pos + 2] in tuple(_PIPE_FORMS):
-            self.not_implemented(pos, pos + 2, f"`{self.text[pos : pos + 2]}`")
-        else:
-            self._u_emit(frame, Tok.PIPE, pos, pos + 1)
-        frame.cmd_pos = True
 
     # --- word parts ----------------------------------------------------------------
 
@@ -142,6 +71,9 @@ class UScanner(ScanState):
             self._u_escape(frame, pos)
         elif char == "(":
             self._u_paren(frame, pos)
+        elif char == "`":
+            self._u_begin_word(frame)
+            self.not_implemented(pos, pos + 1, "backquotes")
         elif char == "@" and self.text.startswith("(", pos + 1):
             self._u_begin_word(frame)
             self._u_emit(frame, Tok.PSUBST_OPEN, pos, pos + 2)
@@ -155,13 +87,20 @@ class UScanner(ScanState):
         assert match is not None  # the other characters were dispatched before
         end = match.end()
         text = match.group()
-        if frame.cmd_pos and boundary:
+        if frame.cmd_pos and boundary and not frame.redir_pending:
+            if text == "{":
+                self._u_begin_word(frame)
+                self.not_implemented(pos, end, "`{ …; }` grouping")
+                return
             if assign := _ENV_ASSIGN.match(text):
                 self._u_env_assign(frame, pos, pos + assign.end(), assign.group()[:-1])
                 return
-            if text == "!" and (self.at_eol(end) or self.text[end] in " \t"):
+            if text == "!" and self._u_space_after(end):
                 self._u_emit(frame, Tok.BANG, pos, end)
                 return
+        if frame.in_header and text.endswith(":") and self._u_ends_header(end - 1):
+            end -= 1  # the colon that ends the header is not part of the word
+            text = text[:-1]
         brace = _BRACE_PATTERN.search(text)
         if brace:
             end = pos + brace.start()
@@ -172,6 +111,14 @@ class UScanner(ScanState):
             self.not_implemented(
                 pos + brace.start(), pos + brace.end(), "brace expansion"
             )
+
+    def _u_space_after(self, pos: int) -> bool:
+        """Whether ``pos`` is at whitespace or the end of the line."""
+        return self.at_eol(pos) or self.text[pos : pos + 1] in (" ", "\t")
+
+    def _u_ends_header(self, colon: int) -> bool:
+        """Whether the `:` at ``colon`` is followed by whitespace or the line end."""
+        return self._u_space_after(colon + 1)
 
     def _u_text(self, frame: Frame, pos: int, end: int, boundary: bool) -> None:
         word = self.text[pos:end]
@@ -213,7 +160,7 @@ class UScanner(ScanState):
             self._u_emit(frame, Tok.W_ESC, pos, pos + 2, nxt)
 
     def _u_paren(self, frame: Frame, pos: int) -> None:
-        if frame.cmd_pos:
+        if frame.cmd_pos and not frame.redir_pending:
             self._u_emit(frame, Tok.GROUP_OPEN, pos, pos + 1)
             frame.cmd_pos = False
             self.push(

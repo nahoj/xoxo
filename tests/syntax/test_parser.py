@@ -76,7 +76,6 @@ ERRORS = [
     ("ls ~/src", "tilde expansion: not implemented yet", (3, 8)),
     ("x = 5", "Python statements: not implemented yet", (0, 5)),
     ("ls |", "missing command after `|`", (3, 4)),
-    ("ls |\nls", "missing command after `|`", (3, 4)),
     ("ls | | wc", "missing command after `|`", (3, 4)),
     ("| ls", "missing command before `|`", (0, 1)),
     ("; ls", "empty statement", (0, 1)),
@@ -102,6 +101,19 @@ def test_literal_text_is_accepted(text: str) -> None:
     assert parse(SourceFile("t", text))
 
 
+# Continuations join lines; they are not tokens of the language.
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("ls |\n  grep py", "(module (ulist (pipe (cmd ls) (cmd grep py))))"),
+        ("ls \\\n  -la", "(module (ulist (pipe (cmd ls -la))))"),
+        ("ls a\\\nb", "(module (ulist (pipe (cmd ls ab))))"),
+    ],
+)
+def test_continuations(text: str, expected: str) -> None:
+    assert p(text) == expected
+
+
 def test_default_p_is_not_implemented() -> None:
     with pytest.raises(XoxoSyntaxError, match="not implemented yet"):
         parse(SourceFile("t", "ls"), default=Mode.P)
@@ -110,13 +122,13 @@ def test_default_p_is_not_implemented() -> None:
 def test_unhandled_token_kind_is_not_implemented(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    token = Token(Tok.RPIPE, 3, 5, TokMode.U, True)
+    token = Token(Tok.FILE_DEFAULT_P, 3, 5, TokMode.U, True)
     stmt = Token(Tok.STMT_U, 0, 0, TokMode.U, True)
     word = Token(Tok.W_TEXT, 0, 2, TokMode.U, True)
     monkeypatch.setattr(
         parser_module, "scan", lambda *a, **k: ScanResult(tokens=[stmt, word, token])
     )
-    with pytest.raises(XoxoSyntaxError, match="RPIPE: not implemented yet"):
+    with pytest.raises(XoxoSyntaxError, match="FILE_DEFAULT_P: not implemented yet"):
         parse(SourceFile("t", "ls \\x"))
 
 

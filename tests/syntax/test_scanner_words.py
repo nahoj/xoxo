@@ -276,7 +276,6 @@ COMMAND_POSITION = [
     ("FOO= cmd", f"{S} ENV_ASSIGN[FOO=] W_TEXT[cmd]"),
     ("FOO='a b' cmd", f"{S} ENV_ASSIGN[FOO=] W_SQ['a b'] W_TEXT[cmd]"),
     ("FOO=$X cmd", f"{S} ENV_ASSIGN[FOO=] VAR[$X] W_TEXT[cmd]"),
-    ("FOO=(a) cmd", f"{S} ENV_ASSIGN[FOO=] ERROR[(] W_TEXT[a] ERROR[)] W_TEXT[cmd]"),
     ("cmd FOO=1", f"{S} W_TEXT[cmd] W_TEXT[FOO=1]"),
     ("foo-bar=1 cmd", f"{S} W_TEXT[foo-bar=1] W_TEXT[cmd]"),
     ("a | B=1 c", f"{S} W_TEXT[a] PIPE[|] ENV_ASSIGN[B=] W_TEXT[1] W_TEXT[c]"),

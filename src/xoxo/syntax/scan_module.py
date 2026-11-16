@@ -22,6 +22,8 @@ class ModuleScanner(ScanState):
             self.line_default = frame.stmt_default
         elif char == ";":
             self.emit(Tok.SEMI, pos, pos + 1, self.line_default)
+        elif char == "&":
+            self.emit(Tok.AMP, pos, pos + 1, self.line_default)
         elif char == "#":
             self.emit(Tok.COMMENT, pos, self.line_end(pos), self.line_default)
         elif char == ")":

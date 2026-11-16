@@ -37,6 +37,18 @@ _NOT_IMPLEMENTED = {
     Tok.ENV_ASSIGN: "`NAME=value` prefixes",
     Tok.BANG: "`!`",
     Tok.GROUP_OPEN: "groups",
+    Tok.PIPE_AMP: "`|&`",
+    Tok.AND_AND: "`&&` and `||`",
+    Tok.OR_OR: "`&&` and `||`",
+    Tok.AMP: "`&`",
+    Tok.REDIR: "redirections",
+    Tok.CAPTURE: "captures",
+    Tok.VPIPE: "`|>`",
+    Tok.LPIPE: "`<|`",
+    Tok.RPIPE: "`?>`",
+    Tok.UPIPE: "`|$`",
+    Tok.OPEN_P: "`@ `",
+    Tok.OPEN_U: "`$ `",
 }
 # Unquoted text that the shell would expand: errors until M3 implements expansion.
 _GLOB = re.compile(r"[*?]|\[[^\]]+\]")
@@ -54,7 +66,9 @@ def parse(src: SourceFile, *, default: Mode = Mode.U) -> Module:
         if token.kind is Tok.ERROR:
             assert token.diagnostic is not None
             raise XoxoSyntaxError(token.diagnostic, src)
-    return _Parser(src, tokens, default).module()
+    # Continuations only join lines; the parser does not need them.
+    significant = [t for t in tokens if t.kind is not Tok.CONT]
+    return _Parser(src, significant, default).module()
 
 
 class _Parser:
@@ -144,19 +158,28 @@ class _Parser:
         span = Span(elements[0].span.start, elements[-1].span.end)
         return UPipeline(span, False, tuple(elements), tuple(joins), frozenset())
 
+    @staticmethod
+    def _continues(token: Token) -> bool:
+        """Whether ``token`` is more text of the word before it."""
+        return token.kind is Tok.W_TEXT and not token.space_before
+
     def _command(self, previous: Token) -> UCommand:
         """Words up to the next operator; ``previous`` is the token before them."""
         words: list[Word] = []
         while (token := self._peek()) is not None and token.kind is Tok.W_TEXT:
             self.i += 1
-            span = Span(token.start, token.end)
+            end = token.end
             text = self.src.text[token.start : token.end]
+            while (nxt := self._peek()) is not None and self._continues(nxt):
+                self.i += 1  # `a\<newline>b` is one word
+                end = nxt.end
+                text += self.src.text[nxt.start : nxt.end]
+            span = Span(token.start, end)
             if _GLOB.search(text):
                 raise self._fail(token, "glob patterns: not implemented yet")
             if text.startswith("~") and token.space_before:
                 raise self._fail(token, "tilde expansion: not implemented yet")
-            lit = Lit(span, text, False, False)
-            words.append(Word(span, (lit,)))
+            words.append(Word(span, (Lit(span, text, False, False),)))
         if not words:
             if previous.kind is Tok.PIPE:
                 raise self._fail(previous, "missing command after `|`")

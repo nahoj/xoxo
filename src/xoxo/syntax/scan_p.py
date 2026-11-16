@@ -7,6 +7,7 @@ scanner only tracks what decides where a P region ends: strings, brackets, newli
 
 import re
 
+from xoxo.syntax.keywords import OPEN_FORM_AFTER
 from xoxo.syntax.pylex import scan_py_string, string_start
 from xoxo.syntax.scan_state import ScanState
 from xoxo.syntax.tokens import Frame, FrameKind, Mode, Tok
@@ -64,6 +65,8 @@ class PScanner(ScanState):
             self.emit(Tok.COMMENT, pos, self.line_end(pos), Mode.P)
         elif char == ";" and not self.bracketed(frame):
             self.pop()  # ends the statement; the frame below consumes it
+        elif char == "$":
+            self._p_dollar(frame, pos)
         elif char == "\\" and self.text.startswith("\n", pos + 1):
             self.emit(Tok.CONT, pos, pos + 2, Mode.P, "\\")
         elif char == ":" and self._p_header_colon(frame, pos):
@@ -104,10 +107,44 @@ class PScanner(ScanState):
         operator = match.group()
         if operator in _ASSIGNMENT_OPERATORS and frame.kind is FrameKind.P_REGION:
             frame.assign_seen = True
-        if operator == "$":
-            self.not_implemented(pos, pos + 1, "`$` forms")
-            return
         self._p_token(frame, Tok.PY, pos, match)
+
+    def _p_dollar(self, frame: Frame, pos: int) -> None:
+        after = self.text[pos + 1 : pos + 2]
+        if after in (" ", "\t", "\n") or (not after and self.eof_is_eol):
+            self._p_open_form(frame, pos)
+        else:
+            self.not_implemented(pos, pos + 1, "`$` forms")
+
+    def _p_open_form(self, frame: Frame, pos: int) -> None:
+        """`$ L` in Python text: legal only where an expression starts (§7)."""
+        if not self._p_open_form_legal(frame):
+            self.error(
+                pos,
+                pos + 1,
+                "`$ ` is not allowed here",
+                "use `?(…)` for a Result or `$(…)` for the output",
+            )
+            return
+        self.emit(Tok.OPEN_U, pos, pos + 1, Mode.U)
+        frame.after = Tok.OPEN_U
+        form = Frame(FrameKind.U_LIST, pos, Tok.OPEN_U, Mode.U, list_ctx=True)
+        form.in_header = frame.in_header
+        form.after = Tok.OPEN_U
+        self.push(form)
+
+    @staticmethod
+    def _p_open_form_legal(frame: Frame) -> bool:
+        """Not in brackets or an assignment value; at a statement start or after one
+        of the words of ``OPEN_FORM_AFTER``."""
+        if frame.opener is not Tok.STMT_P or frame.assign_seen:
+            return False
+        if frame.after is None:
+            return True
+        word = frame.after_text
+        if word == "in":
+            return frame.header == "for"
+        return frame.after is Tok.PY and word in OPEN_FORM_AFTER
 
     def _p_newline(self, frame: Frame, pos: int) -> None:
         if self.bracketed(frame) or frame.after in _CONTINUES_LINE:

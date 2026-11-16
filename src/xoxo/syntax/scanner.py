@@ -5,13 +5,14 @@ kind reads a token at the current position; a frame that meets something it does
 own pops itself, and the frame below handles it. It never raises: unexpected input
 becomes an ``ERROR`` token and scanning continues.
 
-The handlers live in four modules, one per concern: ``scan_module`` (between
-statements), ``scan_u`` (Unix text), ``scan_p`` (Python text) on top of ``scan_state``.
+The handlers live in five modules, one per concern: ``scan_module`` (between
+statements), ``scan_ops`` and ``scan_u`` (Unix operators, Unix words), ``scan_p``
+(Python text), all on top of ``scan_state``.
 """
 
 from xoxo.syntax.scan_module import ModuleScanner
+from xoxo.syntax.scan_ops import UOperatorScanner
 from xoxo.syntax.scan_p import PScanner
-from xoxo.syntax.scan_u import UScanner
 from xoxo.syntax.source import SourceFile
 from xoxo.syntax.tokens import FrameKind, Mode, ScanResult
 
@@ -30,7 +31,7 @@ def scan(
     return _Scanner(text, default, complete=stop is None).run()
 
 
-class _Scanner(ModuleScanner, UScanner, PScanner):
+class _Scanner(ModuleScanner, UOperatorScanner, PScanner):
     def run(self) -> ScanResult:
         while self.pos < self.n:
             frame = self.stack[-1]
@@ -45,4 +46,6 @@ class _Scanner(ModuleScanner, UScanner, PScanner):
                 self.scan_p_str(frame)
             else:  # P_REGION, P_BRACKET, P_FFIELD
                 self.scan_p(frame)
+        if self.eof_is_eol:
+            self.finish_u()
         return self.result()

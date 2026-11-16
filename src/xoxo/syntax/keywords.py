@@ -23,7 +23,8 @@ HEADER_KEYWORDS = frozenset(
     }
 )  # fmt: skip
 
-# Tokens after which a `$ ` open form is legal inside Python text.
+# Words after which a `$ ` open form is legal inside Python text (`in` only in the
+# header of a `for`).
 OPEN_FORM_AFTER = frozenset(
     {
         "return", "if", "elif", "while", "in", "with", "not", "and", "or",
