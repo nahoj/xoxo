@@ -1077,6 +1077,38 @@ cover the name only; `CmdArg.prefix` is the whole word (a provider that complete
   T4.10) under `-m perf`, thresholds at 3×.
 - **Refs**: A§13.8, completion study §1.2, §4.8.
 
+### M4 review (outcome)
+
+Accepted with fixes. 2445 tests (40 s), `-m perf` 21/21, ruff and mypy strict pass.
+The design held: one scanner feeds analysis, one provider per context, contexts never
+read the runtime, and the round trip through the compiler pins insertion for hostile
+names in every quote context. `--complete` on about 150 tricky inputs gave the expected
+kind every time. Deviations accepted and in ARCHITECTURE.md: `ProviderResult.ordered`
+and `.prefix`; aliases routed as typed (A§13.3); `completion` importing `config`; dict
+reads instead of `inspect.getattr_static` (A§13.5); carapace's measured behaviour
+(A§13.4); `Engine.context()`; a failing provider is a marker (now any failure in
+`complete`, T5.0 fix 5); the scanner fix for `a\ #b`; the T4.0 extras. Changed:
+the stored `raw` flag on `Redir`/`EnvAssignVal` becomes a `word: Word` on every word
+context, from which `raw` and `tilde` are derived (fix 1); `Engine.warm_up()` returns
+no thread and runs in the shell's warm-up thread (fix 5); routes give at most one
+provider (fix 2). Findings ruled: xonsh's `CommandsCache` is not thread-safe (a Tab
+during the warm-up can see the old, empty index; no corruption under the GIL); xoxo
+serializes its calls with a lock rather than giving up the warm-up thread (A§10.6,
+A§13.7). F2 is exceeded only by command names with an empty or one-letter prefix (5.3k
+names: 33–38 ms p95 here); a quoting fast path brings it to 24 ms, streaming is the
+next step if needed (A§13.8). Defects: T5.0 (a `\~/` word lists and inserts the home
+directory; a metaclass hook runs during Python completion; carapace sees neither the
+session's environment nor `/dev/null` as stdin; `$HOME/…` words of carapace commands
+and command names with `/` complete nothing).
+
+Lessons: a flag computed from decoded text loses what the source said (an escaped `~`
+decodes like a real one): keep the source word (`Word.raw`) next to the value and derive
+flags from it; a round-trip test is only as good as its typed-prefix table (it had no
+`\~/`); a trap test must put the trap on every object the code inspects, the
+descriptor's class included; perf thresholds at 3× hide a budget already missed: read
+the measured p95, not only the verdict; anything a subprocess sees (env, stdin, cwd)
+must come from the session, not from `os`.
+
 
 ## M5 — Python side
 
@@ -1102,13 +1134,89 @@ each task adds its fragments to it; a "not implemented yet" example in a test mu
 construct outside the MVP (`?>`, `{a,b}`); e2e only where a real process or terminal is
 needed (A§15). Out of M5 and still "not implemented yet": value pipes, `&&`/`||`,
 groups, `&`, captures (M6). Failure rules are M6: every U statement stays unchecked, as at the
-interactive top level, except that `$(…)` raises (decision 18) from T5.8.
+interactive top level, except that `$(…)` raises (decision 18) from T5.8. Completion
+already handles `$(…)`, `@(…)`, `$?` (contexts, the paths marker, carapace not asked
+about such a word): M5 changes no completion rule; `$X = …` and `$EDITOR = "vim"`
+statements are P, which the "second word" quoting already covers (A§13.6).
 
 ### T5.0 M4 review fixes
 
-- **Concern**: the defects found in the M4 review; no new feature.
-- **Files**, **Done**: written by the M4 review.
+- **Concern**: the defects found in the M4 review, and two routing gaps the review
+  counts as M4 scope (A§13.3 as updated: fixes 2 and 3).
+- **Files**: as listed per fix, with their tests.
 - **Start**: M4.
+- **Done**: each fix below, with the rows named; the four checks pass.
+  0. Delete the empty file `f` at the repo root (added by the T4.0 commit).
+  1. Tilde from the source, not the value (A§13.1, A§13.6). Today `rm -r \~/⇥`,
+     `ls '~'/⇥` and `ls "~"/⇥` list `$HOME` and insert `~/name`, which then means the
+     home directory: `paths._tilde_is_real` (`providers/paths.py:175-181`) and
+     `quoting._word` (`quoting.py:93`) test the decoded prefix, where `\~` and `~`
+     are the same. `contexts.py`: `Word.tilde` property (`raw.startswith("~")`);
+     `CmdName` (`:26`), `Redir` (`:56`) and `EnvAssignVal` (`:67`) carry `word: Word`
+     (the word typed so far; for `EnvAssignVal` the part after `=`) instead of the
+     stored `raw` flag; `raw` (`word.value is None`) is a property on all four, and
+     `CmdArg.word` is `argv[-1]` (`analyze.py:87, 138, 143, 152, 155, 170` build
+     them). `_tilde_is_real` and `_word` use `ctx.word.tilde`. Rows in
+     `test_paths.py` (`ls \~/`, `ls '~'/` list `./~`) and `test_quoting.py`
+     (`ls \~/¦` + `inside` → `ls \~/inside `); the round trip's `TYPED`
+     (`test_quoting.py:202-217`) gains `("\\~/", "~/")` and `("'~'/", "~/")`.
+  2. One route, read from the word (A§13.3). `cat $HOME/.co⇥`, `vim $XDG_CONFIG_HOME/⇥`
+     give only `carapace: not asked…` for every carapace command (`carapace.py:54-58`).
+     `routes.py:43-69`: `ROUTES: dict[type[Context], Provider | None]`;
+     `route(ctx, sources) -> Provider | None`; a `CmdArg` goes to the builtin spec of
+     `argv[0]`, else to `PATHS` when `ctx.raw` or the prefix starts with a literal
+     `~` (`not ctx.word.tilde`: carapace would read it as home), else carapace if
+     listed, else `PATHS`. `engine.py:39-51` runs that one provider (no loop, no marker
+     de-duplication). The carapace marker stays for an earlier word with a
+     substitution. Rows in `test_routes.py` (F7 table gains `git $HOME/x¦`,
+     `git \~/x¦`, `cd $HOME/¦`) and `test_engine.py`.
+  3. Command names with a `/` (A§13.3): `./run⇥`, `~/bin/x⇥`, `.venv/bin/py⇥` complete
+     nothing today. `routes.route`: a `CmdName` whose prefix contains `/` →
+     `EXECUTABLES = partial(paths.provide, executables=True)` (directories, and files
+     for which `os.access(entry.path, os.X_OK)`); `paths.provide` accepts `CmdName`.
+     Rows in `test_paths.py`, `test_routes.py`, and `test_quoting.py` (`./a b` at a
+     command → `'./a b' `).
+  4. P2 hole (A§13.5): `providers/python.py:102-105` `_is_data_descriptor` calls
+     `hasattr(type(obj), "__set__")`, which runs a metaclass `__getattr__` or
+     `__getattribute__` of the descriptor's class (`@ a.d.⇥` with `d = D()`,
+     `D(metaclass=M)`: `M.__getattr__('__set__')` ran). Look `__set__`/`__delete__` up
+     in `_class_dict(k)` for `k` in `_mro(type(obj))`. Trap row: give `TrapDescriptor`
+     the metaclass `TrapMeta` (`tests/completion/test_python_provider.py:147`).
+  5. Threads and failures (A§10.6, A§13.7). `runtime/xonsh_backend.py:150-155`
+     `command_names` under a module-level `threading.Lock` (xonsh's `update_cache`
+     records the new mtimes and alias checksum before it builds the new dict: a Tab
+     during the warm-up gets the old, empty one). `engine.py:54-66`: `warm_up()` runs
+     the three steps in the calling thread, each in `contextlib.suppress(Exception)`
+     (today an exception in the thread prints a traceback over the prompt); only
+     `LazyCompleter` (`shell/completer.py:40-50`) starts a thread. `Engine.complete`
+     (`engine.py:32-52`): one `try` around analysis, provider, rank and insertion; any
+     exception → `Completions(markers=("completion failed: <type>: <msg>",))`. Rows:
+     a raising `commands()` during `warm_up` (no exception, the next call works); a
+     monkeypatched `analyze` that raises gives the marker; a second thread calling
+     `command_names` while the first is inside xonsh's `update_cache` (monkeypatched to
+     wait on an `Event` after a `$PATH` change) gets the new names, not the old dict
+     (`tests/backend/test_xonsh_backend.py`).
+  6. carapace's process (A§13.4): `providers/carapace.py:24-26, 70-79` run with
+     `env=sources.child_env()` and `stdin=subprocess.DEVNULL`, the binary found with
+     `shutil.which("carapace", path=<that env's PATH>)`; `executable`, `commands` and
+     `provide` take `sources` (route already has them, fix 2). New
+     `Sources.child_env() -> Mapping[str, str]` (`completion/sources.py`):
+     `SessionSources` gives `{name: backend.env_str(name)}` for every set name;
+     `FakeSources` its env. Rows over `fake_carapace.py`: a variable set in the
+     sources reaches the script; the script reads stdin and gets EOF at once.
+  7. F2 (A§13.8): `quoting.py:121` `_bare` returns `("", name)` at once when
+     `name` has none of `_SPECIAL | _SPECIAL_AT_START | _NO_BACKSLASH | {"@", "="}`
+     (`frozenset.isdisjoint`); measured on 5.3k commands, empty prefix: 26 → 18 ms
+     median, 33 → 24 ms p95. `quoting.py:104-106` (`_finish`): drop the dead
+     `cand.nospace` test after the early return. The round trip covers the fast path.
+  8. `paths._decode_source` (`providers/paths.py:131-135`) drops the backslash of an
+     unquoted `\c` for any `c`, while the scanner keeps `\b` (decision 14). Move
+     `scan_u._ESCAPABLE` (`syntax/scan_u.py:18`) to `syntax/tokens.py` as
+     `U_ESCAPABLE`, used by both. Row: `nocmd \b$X/` lists `\b<value of X>/`.
+- **Refs**: A§10.6, A§13, completion study §1.1 (P2, P4, P7), §1.2 (F2).
+- **Pitfalls**: fix 1 before fix 2 (the route reads `word.tilde`); the `${X:-¦` case
+  (`analyze.py:182`) builds a `CmdArg` whose `argv[-1]` is the whole word: leave it
+  (M7); keep `analyze` free of runtime reads (the new fields are text).
 
 ### T5.1 Positions: `PosMap` and byte columns
 
@@ -1300,7 +1408,9 @@ interactive top level, except that `$(…)` raises (decision 18) from T5.8.
   `n = $(printf '3\n\n')` then `print(n * 2)` prints `33`. The three tests that use
   `$(x)` as "not implemented yet" (`tests/e2e/test_repl.py`,
   `tests/shell/test_execute.py`, `tests/test_cli.py`) switch to `echo {a,b}`; the
-  REPL continuation test keeps a real two-line `$(…)`.
+  REPL continuation test keeps a real two-line `$(…)`. The insertion round trip
+  (`tests/completion/test_quoting.py`, `PLACES`) gains a place inside a capture:
+  `echo $(cat ¦)`, read back from the inner command.
 - **Refs**: A§9.4, A§10.1, A§10.3, S§4.1, S§4.4, S§5.2, S§8.1, S§8.2, decisions 18,
   22, 26, 27.
 - **Pitfalls**: FakeBackend writes nothing to fd 1, so give it scripted stdout written
@@ -1400,4 +1510,13 @@ interactive top level, except that `$(…)` raises (decision 18) from T5.8.
   run on a fatal signal).
 - README usage; `tests/e2e/README` with the manual agent-tui scenarios (Tab menus,
   ^Z/`fg`, `less`, multiline blocks).
+- Completion follow-ups from the M4 review: show markers outside the menu (a lone
+  marker is applied by ptk and the menu closes: `ls nosuch/⇥` shows nothing); a marker
+  when an attribute chain's first name is not defined (`x = os.pa⇥` without
+  `import os` is silent); `${X:-¦` completes paths in the default part (today "no
+  directory before a substitution": `CmdArg.raw` comes from the whole word); carapace
+  file lists come in its order (`cat ~/⇥` codepoint, `cd ~/⇥` casefold): sort within
+  one tag by the A§13.6 key; F2 streaming if command names exceed 30 ms p95 on the
+  target machines (A§13.8); the author's call on an empty-prefix command name (5.3k
+  items today; bash asks before showing them).
 - Exit: manual scenarios pass; full CI green including the perf step.

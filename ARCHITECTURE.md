@@ -4,7 +4,8 @@ Status: design for the MVP, 2026-11-16. Based on `SPEC.md` draft 0.4, the three 
 in `NOTES/` (spec review, completion study, Oils runtime study) and the experiments in §4.
 Updated after the M2 review: §5, §6.1, §7.1, §7.5, §7.6, §10.2, §10.5, §12, §13,
 §15, decisions 44–45. After the M3 review: §5.3, §6.4, §8, §9.4, §10.1–§10.3, §10.5,
-§10.6, §15, §19, decisions 28, 46–47.
+§10.6, §15, §19, decisions 28, 46–47. After the M4 review: §5.3, §10.5, §10.6, §12,
+§13, §14.
 
 This document is the input for the build plan. It fixes the module layout, the data
 structures, the seams and the interim answers to the spec's open questions (§17). Where
@@ -273,21 +274,23 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `runtime.subshell` | fork-less subshell | `subshell(backend) -> ContextManager` (cwd, env, dirstack, umask) | backend |
 | `runtime.xonsh_backend` | xonsh adapter | `XonshBackend` (§10.6) | backend, types, **xonsh** |
 | `completion` (`__init__`) | facade | `complete(text, cursor, sources) -> Completions` (sync; used by CLI and tests) | engine |
-| `completion.contexts` | typed contexts | dataclasses of §13.1 | – |
+| `completion.contexts` | typed contexts | dataclasses of §13.1 | syntax.source |
 | `completion.analyze` | text → context | `analyze(text: str, cursor: int) -> Context`; `Analyzer().analyze(text, cursor)`, the same over a `ScanCache` (M4) | syntax.scanner, analyze_u, analyze_p |
 | `completion.analyze_u`, `analyze_p` | the two halves of analysis | `read_command(tokens, frame) -> CommandView`; `python_context(text, cursor, result) -> Context` | syntax.tokens, contexts |
 | `completion.results` | provider output | `Candidate`, `ProviderResult(candidates, marker, ordered, prefix)` (`prefix`: the part of the word the names continue, None = all of it), `Completion(text, start, end, display, meta)`, `Completions(items, markers)` | – |
 | `completion.sources` | runtime data for completion | `Sources` protocol (§13.2) | – |
-| `completion.routes` | routing table | `ROUTES: dict[type[Context], tuple[Provider, …]]`, `route(ctx) -> tuple[Provider, …]`, `arg_route(cmd: str \| None) -> Provider` (no `sources`: `Sources` cannot expand an alias, so an alias is routed as typed) | providers |
+| `completion.routes` | routing table | `ROUTES: dict[type[Context], Provider \| None]`, `route(ctx, sources) -> Provider \| None` (at most one provider per context, §13.3); an alias is routed as typed (`Sources` cannot expand one) | providers |
 | `completion.providers.*` | candidate producers | each: `provide(ctx, sources) -> ProviderResult` | sources, contexts |
 | `completion.rank` | ordering | `rank(cands, prefix) -> list[Candidate]` | – |
 | `completion.quoting` | insertion text | `insertion(cand, ctx) -> (text, start)` (§13.6) | contexts |
-| `completion.engine` | orchestration | `Engine(sources).complete(text, cursor) -> Completions`, `.context(text, cursor)`, `.warm_up() -> Thread`; a failing provider is a marker | all above |
+| `completion.engine` | orchestration | `Engine(sources).complete(text, cursor) -> Completions` (never raises: a failure is a marker), `.context(text, cursor)`, `.warm_up()` (synchronous; the caller picks the thread, §13.7) | all above |
 | `completion.ptk` | ptk adapter | `XoxoCompleter(engine)` (`prompt_toolkit.completion.Completer`) | engine |
 | `shell.startup` | build a session | `start_session(*, interactive: bool, rc: bool) -> Session` | runtime, xonsh_backend |
 | `shell.sources` | completion data (M4) | `SessionSources(session)`: `completion.sources.Sources` over the session and its backend | runtime, completion.sources |
+| `shell.completer` | the REPL's completer (M4) | `LazyCompleter(factory)`: builds `XoxoCompleter` on first use; `.start()` (from the prompt's `pre_run`) builds it and warms it up in one daemon thread (F5) | completion (imported lazily) |
+| `shell.complete` | `--complete` (M4) | `complete_json(text, cursor) -> str` over a fresh session | sources, startup, completion (lazily) |
 | `shell.execute` | run source | `run_source(session, src: SourceFile, *, interactive) -> int`, `run_file(session, path, argv) -> int` (both let `SystemExit` from `exit` propagate), `exit_code(SystemExit) -> int`, `open_script(path) -> SourceFile \| None` | compiler, errors |
-| `shell.repl` | input loop | `Repl(session).run() -> int` | keys, prompt, execute, completion.ptk |
+| `shell.repl` | input loop | `Repl(session).run() -> int` | keys, prompt, execute, completer |
 | `shell.keys` | key bindings | `make_bindings() -> KeyBindings` | syntax.status |
 | `shell.prompt` | prompt text | `prompt_text() -> AnyFormattedText` | config |
 | `shell.dump` | debug views | `dump(src, stage: Literal["tokens", "ast", "python"]) -> str` (`--dump`) | syntax, compiler |
@@ -995,6 +998,7 @@ class Backend(Protocol):
     def take_exit(self) -> int | None                # pending `exit` status, cleared
     def setup_interactive(self) -> None              # terminal ownership, job control
     def command_names(self) -> Mapping[str, Literal["alias", "executable"]]
+        # called from the completion and warm-up threads (§13.7): must be thread-safe
     def env_doc(self, name: str) -> str | None       # M4: description of a variable
 ```
 
@@ -1013,7 +1017,7 @@ path/fd-based (Oils study §7): no xonsh object reaches generated code or users.
 | `chdir` | `os.chdir(path)`; `XSH.env["OLDPWD"]` = previous cwd, `XSH.env["PWD"] = os.getcwd()` |
 | `take_exit` | read `XSH.exit`, set it to `None` |
 | `setup_interactive` | `xonsh.main._setup_controlling_terminal()` (private), `xonsh.procs.jobs.ignore_sigtstp()`, `XSH.env["XONSH_INTERACTIVE"] = True` (E8) |
-| `command_names` | `XSH.commands_cache.all_commands` (keys) and `XSH.aliases` |
+| `command_names` | `XSH.commands_cache.all_commands` (keys) and `XSH.aliases`, under a lock: `CommandsCache.update_cache` is check-then-rebuild with no lock (it records the new `$PATH` mtimes and alias checksum before the new dict is built), so a second caller meanwhile gets the old, possibly empty, dict. xoxo's own calls are the only concurrent ones: its execution path never reaches the cache (`captured="hiddenobject"` short-circuits `predict_threadable`), and the cache only replaces its dict whole, so the GIL keeps every read consistent. |
 | `env_doc` | `XSH.env.get_docs(name).doc` when the variable is documented, else `None` (M4) |
 
 `cd`, `exit`, `jobs`, `fg`, `bg`, `pushd`, `popd`, `alias`, … are xonsh aliases,
@@ -1052,7 +1056,7 @@ source and uses its `co_positions()` for the carets.
   run `~/.config/xoxo/rc.xo` unless `--no-rc`. Nothing related to completion is
   imported before the first prompt (budget F5).
 - **Input loop** (`shell.repl.Repl`): one `PromptSession(multiline=True,
-  key_bindings=…, completer=XoxoCompleter(engine), complete_in_thread=True,
+  key_bindings=…, completer=LazyCompleter(…), complete_in_thread=True,
   complete_while_typing=False, history=FileHistory(config.history_path),
   auto_suggest=AutoSuggestFromHistory())`. Each accepted input is compiled with
   `interactive=True` as `<xoxo-N>` and executed (`shell.execute.run_source`). ^C at the
@@ -1094,14 +1098,18 @@ From the completion study §4.1, MVP subset:
 
 ```python
 class Word:     raw: str; value: str | None        # value None when it has $X, $?, $(…), @(…)
-class CmdName:  prefix: str; quote: Quote; span: Span; stmt_start: bool
+                # tilde (property): raw starts with `~`, i.e. a `~` neither quoted nor
+                # escaped: the home directory (`\~/`, `'~'/` are a directory named `~`)
+class CmdName:  word: Word; prefix: str; quote: Quote; span: Span; stmt_start: bool
 class CmdArg:   argv: tuple[Word, ...]; prefix: str; quote: Quote; span: Span
-                # argv ends with the word being typed; index = len(argv) - 1 (property);
-                # env assignments and redirections are not in argv
-class Redir:    prefix: str; quote: Quote; span: Span; raw: bool = False
-class EnvAssignVal: name: str; prefix: str; quote: Quote; span: Span; raw: bool = False
-                # raw: the prefix is source text (the word has a substitution); CmdArg.raw is
-                # argv[-1].value is None
+                # argv ends with the word being typed (`word` = argv[-1], property);
+                # index = len(argv) - 1 (property); env assignments and redirections are
+                # not in argv
+class Redir:    word: Word; prefix: str; quote: Quote; span: Span
+class EnvAssignVal: name: str; word: Word; prefix: str; quote: Quote; span: Span
+                # on these four: `word` is the word typed so far (for EnvAssignVal, the
+                # part after `=`); `raw` (property) = word.value is None: the prefix is
+                # source text, not a value
 class EnvVar:   prefix: str; braced: bool; in_dq: bool; span: Span   # span: the name only
 class User:     prefix: str; span: Span                       # ~ro|; span: the name only
 class Py:       base: PyBase; prefix: str; span: Span
@@ -1131,8 +1139,9 @@ class Sources(Protocol):
     def env_names(self) -> Iterable[str]
     def env_str(self, name: str) -> str | None       # for `$HOME/…` path prefixes (§13.6)
     def env_doc(self, name: str) -> str | None
-    def namespace(self) -> Mapping[str, object]      # read with getattr_static only
+    def namespace(self) -> Mapping[str, object]      # read from dicts only (§13.5)
     def cwd(self) -> str
+    def child_env(self) -> Mapping[str, str]         # what a child sees (carapace, §13.4)
 ```
 
 The shell implements it over the session and backend (`shell.sources`). Tests use a
@@ -1143,28 +1152,37 @@ dict-backed fake, which is what makes the runtime-independence property testable
 
 | Context | Providers |
 |---|---|
-| `CmdName` | `commands` (PATH index, aliases); at statement start also `STATEMENT_KEYWORDS` |
-| `CmdArg` | `arg_route(argv[0])`, resolved once per command and cached: builtin spec (`cd`, `pushd` → directories) > carapace (if the command is in `carapace --list`) > paths |
+| `CmdName` | `commands` (PATH index, aliases); at statement start also `STATEMENT_KEYWORDS`. A prefix with a `/` (`./run`, `~/bin/x`, `.venv/bin/py`): `executables` (paths: directories and executable files) |
+| `CmdArg` | the first that applies: builtin spec by `argv[0]` as typed (`cd`, `pushd` → directories); paths for a word carapace cannot read as typed (a substitution, `ctx.raw`, or a literal leading `~`: `prefix` starts with `~` and not `word.tilde`); carapace (if `argv[0]` is in `carapace --list`); paths |
 | `Redir`, `EnvAssignVal`, `PyStrPath` | `paths` |
 | `EnvVar` | `env` (prefix match; doc as meta) |
 | `User` | `users` (`pwd.getpwall()`, cached) |
 | `Py` | `python` (static, §13.5) |
 | `Nothing` | none; the reason goes to the status line |
 
-One provider set per kind, so provider order never matters (study §4.2). Aliases are
-resolved only to choose the route; the text is never rewritten. A route declares whether
-paths are part of its answer; paths are not merged blindly.
+At most one provider per context, so provider order never matters (study §4.2): the
+table maps a kind to `Provider | None`, and every choice above is read from the text
+(the carapace list aside, which only says whether carapace knows the command). An
+alias is routed as typed (`ll` → paths, unless carapace lists `ll`): `Sources` does not
+expand aliases, and the route must not change when an alias does. A route declares
+whether paths are part of its answer (carapace answers files itself); paths are not
+merged blindly.
 
 ### 13.4 External provider: carapace
 
 `carapace <cmd> export <cmd> <argv…> <prefix>` in a subprocess, run in the session's
-directory, with `timeout=config.completion_timeout` (the child is killed and reaped when
-it expires). JSON `values[].value/display/description`, `nospace`, `messages` (E10).
+directory and environment (`Sources.child_env()`: xoxo never syncs `os.environ`, so the
+session's `$PATH`, `$GIT_DIR`, … reach carapace only this way; the binary is found on
+that `$PATH` too), with stdin from `/dev/null` (a bridged bash or zsh completer must not
+read the terminal) and `timeout=config.completion_timeout` (the child is killed and
+reaped when it expires). JSON `values[].value/display/description`, `nospace`,
+`messages` (E10).
 Measured with carapace-bin 1.8.2 (T4.9):
 
 - Values are **whole words**, unquoted: `ls --color=a` gives `--color=always`, so a value
-  replaces the whole typed word and `Word`s are passed decoded (a word with a
-  substitution is not passed: marker, no call).
+  replaces the whole typed word and `Word`s are passed decoded. The word being completed
+  never has a substitution (§13.3 routes it to paths); an earlier one with one is not
+  passed: marker, no call.
 - `nospace` is a **string of characters** (`/`, `=`, `,./:=@`): a value that ends with
   one of them is not finished (no space after it; a quote stays open).
 - Values come grouped by `tag` in the order carapace wants: ranked with `ordered=True`.
@@ -1180,8 +1198,14 @@ marker `carapace: timed out` / `carapace: failed` (criterion P4); a missing bina
 ### 13.5 Python completion, static only
 
 - Names: namespace keys ∪ `builtins` ∪ Python keywords.
-- Attributes: a chain of plain names walked with `inspect.getattr_static` from the
-  namespace; `Typed(cls)` bases use the class.
+- Attributes: a chain of plain names walked from the namespace by reading dicts only:
+  the module's or instance's `__dict__` (`object.__getattribute__`) and the class
+  chain's, through `type.__dict__["__mro__"]` and `type.__dict__["__dict__"]`.
+  `inspect.getattr_static` is not used: it reads `cls.__dict__` through the metaclass,
+  which may be user code (M4 trap test). The same holds for every test on a found
+  object: whether it is a data descriptor (`__set__`/`__delete__`) is read from its
+  class chain's dicts, never with `hasattr`. A data descriptor in the chain stops the
+  walk with a marker. `Typed(cls)` bases use the class.
 - `import x` / `from x import`: `pkgutil.iter_modules` (cached at warm-up); attributes
   only of modules already in `sys.modules`.
 - Calls, subscripts, `it[0].x` and other expressions: no candidates in the MVP (jedi
@@ -1206,8 +1230,13 @@ marker `carapace: timed out` / `carapace: failed` (criterion P4); a missing bina
   which would run or depend on code; those give a marker) and inserts only the part
   after the last `/`, so the typed `$HOME/` stays as written. (`raw` on the context says
   which: a decoded prefix and a source prefix can be the same string, `\$HOME/` and
-  `$HOME/`.) A word whose prefix is a value is written again whole, with its directory
-  and, if real, its leading `~…/` kept; so a name is quoted for the word it ends up in:
+  `$HOME/`.) The source text is decoded by `paths._decode_source`, a small second reader
+  of U words (quotes, `\c`, `$NAME`, `${NAME:-x}`); it takes the escapable characters
+  from the scanner (`\b` stays `\b`, decision 14). A `~` is the home directory only when
+  `word.tilde` says so: `\~/` and `'~'/` list a directory named `~`.
+  A word whose prefix is a value is written again whole, with its directory
+  and, if real (`word.tilde`), its leading `~…/` kept; so a name is quoted for the word
+  it ends up in:
   `ls =` and `ls +=` get `'='` (the statement would be Python, §7.3 rule 4), a command
   name `a=b` gets `'a=b'` (an env assignment), a leading `@` at a command is escaped.
   The same name run in each quote context through the compiler yields exactly itself
@@ -1218,9 +1247,24 @@ marker `carapace: timed out` / `carapace: failed` (criterion P4); a missing bina
 
 `XoxoCompleter.get_completions` runs on prompt_toolkit's completion thread
 (`complete_in_thread=True`, E6); ptk drops results for a document that changed, which is
-the "generation counter" of the study. `Engine.complete` = `analyze` → route → providers
-→ rank → insertion. Warm-up after the first prompt is idle, in a daemon thread: commands
-index, `carapace --list`, module list. Complete-while-typing is off in the MVP.
+the "generation counter" of the study, and runs one completion at a time
+(`Buffer._only_one_at_a_time`), so the `Analyzer`'s scan cache is never shared.
+`Engine.complete` = `analyze` → route → provider → rank → insertion; any exception in
+it becomes the marker `completion failed: …` (completion never raises into the prompt).
+Complete-while-typing is off in the MVP.
+
+Warm-up: `shell.completer.LazyCompleter.start()`, from the first prompt's `pre_run`,
+starts one daemon thread that imports the engine and calls `Engine.warm_up()`
+(synchronous): commands index, `carapace --list`, module list. A step that fails is
+skipped silently (an exception in a thread would print over the prompt); the first Tab
+that needs it does the work again. Threads that may overlap: the warm-up, ptk's
+completion thread, and the main thread once the user runs a command. Shared state:
+xonsh's `CommandsCache` (not thread-safe: `XonshBackend.command_names` holds a lock,
+§10.6), `XSH.env` and the namespace (read only), and `functools.cache` lists (computed
+twice at worst). Free-threaded Python is not supported.
+
+A marker alone is not visible yet: ptk applies a lone completion and closes the menu
+(M7: show markers outside the menu).
 
 ### 13.8 Latency budgets and how they are tested
 
@@ -1235,6 +1279,18 @@ index, `carapace --list`, module list. Complete-while-typing is off in the MVP.
 
 Perf tests carry the `perf` marker; CI runs them in a separate step with thresholds at
 3× the budgets (study §4.8).
+
+**F2 after M4 (review).** Measured on this machine, warm, real session (5.3k commands,
+59 `$PATH` entries): every kind but one stays under 6 ms (paths in 1k entries 5–8 ms,
+`$` 1.4 ms for 266 variables, Python names 0.5 ms; `xonsh`'s cache refresh is 1.7 ms
+of it). The exception is a command name with an empty or one-letter prefix: all 5.3k
+names are ranked and quoted, 26–30 ms median and 33–38 ms p95, over the budget;
+quoting is 60 % of it (`quoting._bare` walks every character). A fast path for names
+with no special character brings it to 18 ms / 24 ms (T5.0). The cost is linear in
+the number of candidates, so a slower machine or a larger `$PATH` can still exceed
+30 ms there; the next step, if measured, is to stream items to ptk with the insertion
+computed per yielded item (time to menu = analysis + provider + rank, ≈ 10 ms). F3:
+carapace answers `ls -` in 25 ms and `git ` in 45 ms. Warm-up: 80 ms in its thread.
 
 **F1 after M2 (review ruling).** Measured on Python 3.14 with dense mixed text (SPEC
 lines and blocks, ≈ 2.6 characters per token): the full scan costs ≈ 1 µs per character
@@ -1269,7 +1325,7 @@ span lines); relaxing the budget alone.
 | History | `FileHistory` file | the REPL on accept |
 | Source of compiled inputs | `linecache.cache` | `compile_xoxo` |
 | Temp files | session temp dir | `Ops.run`, `capture`, removed after reading |
-| Completion caches | `Engine` (commands index keyed by `$PATH`, routes per command, carapace list, module list, users) | warm-up thread, provider calls |
+| Completion caches | xonsh's `CommandsCache` (commands, keyed by `$PATH` mtimes and aliases), `Engine`'s `Analyzer` (last scan), `functools.cache` in the providers (carapace list per binary, module list, users) | warm-up thread, provider calls |
 | Settings | `xoxo.config.config` | rc file |
 
 
@@ -1495,6 +1551,12 @@ code) and are next.
 5. **Redirections on xonsh.** `2>&1`/`1>&2` ordering differs from bash (decision 28);
    a few bash-valid forms are errors (decision 46). Both go away with the own runtime.
 6. **Python completion is shallow** in the MVP (no inference through calls).
+7. **Completion cost grows with the candidate count.** Only command names with an
+   empty or one-letter prefix come near F2 (§13.8); streaming items to ptk is the
+   remedy if they exceed it.
+8. **xonsh state read from threads.** The warm-up and completion threads read xonsh's
+   commands cache and env (§13.7). The cache is serialized by xoxo; a future xonsh that
+   calls it from the main thread during execution would need the same lock.
 
 
 ## 20. Future
