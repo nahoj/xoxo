@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 
 # Variables that tell xonsh (and XDG-aware tools) where to read and write. They all
 # point into a temp dir, so no test touches the user's xonsh or xoxo configuration.
-_STATE_VARS = (
+STATE_VARS = (
     "HOME",
     "XONSH_CONFIG_DIR",
     "XONSH_DATA_DIR",
@@ -35,7 +35,7 @@ def isolated_home(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     """A temp dir standing in for HOME and every xonsh/XDG directory."""
     home = tmp_path_factory.mktemp("home")
     with pytest.MonkeyPatch.context() as patch:
-        for name in _STATE_VARS:
+        for name in STATE_VARS:
             patch.setenv(name, str(home / name.lower()))
         patch.setenv("HOME", str(home))
         yield home

@@ -23,10 +23,8 @@ def run(session: Session, text: str) -> int:
 def test_status_is_the_last_result() -> None:
     backend, session = make((0,), (3,), (0, 2))
     assert run(session, "a\nb\nc | d") == 2
-    assert [c[0].argv for c in backend.started] == [("a",), ("b",), ("c",), ("d",)][
-        :3
-    ] or True
-    assert len(backend.started) == 3
+    assert [c[0].argv for c in backend.started] == [("a",), ("b",), ("c",)]
+    assert backend.started[2][1].argv == ("d",)
 
 
 def test_empty_source_succeeds() -> None:

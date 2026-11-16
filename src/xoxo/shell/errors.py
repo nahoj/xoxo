@@ -20,11 +20,7 @@ def report(exc: BaseException) -> None:
         return
     formatted = traceback.TracebackException.from_exception(exc)
     formatted.stack = traceback.StackSummary.from_list(
-        [
-            f
-            for f in formatted.stack
-            if not os.path.abspath(f.filename).startswith(_PACKAGE_DIR)
-        ]
+        [f for f in formatted.stack if not _inside_xoxo(f.filename)]
     )
     print("".join(formatted.format()), end="", file=sys.stderr)
 

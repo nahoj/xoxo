@@ -16,7 +16,7 @@ from xonsh.procs.specs import run_subproc
 from xonsh.tools import XonshError
 
 from xoxo.runtime.backend import Proc
-from xoxo.runtime.types import Command, RedirectError
+from xoxo.runtime.types import Command, Redirect, RedirectError
 
 # Redirect tuples understood by xonsh, by (fd, mode) and by (fd, target fd) for dups.
 _REDIRECTS = {
@@ -44,15 +44,18 @@ def _status(code: int | None) -> int:
 class XonshProc:
     """A started xonsh pipeline."""
 
-    def __init__(self, pipeline: Any) -> None:
+    def __init__(self, pipeline: Any, command_count: int) -> None:
         self._pipeline = pipeline
+        self._command_count = command_count
         # Callable aliases run as threads inside xonsh and have no pid.
         self.pids = tuple(int(p.pid) for p in pipeline.procs if p and p.pid)
 
     def wait(self) -> tuple[int, ...]:
         self._pipeline.end()
-        if self._pipeline.proc is None:  # xonsh could not start it (e.g. not found)
-            return (_NOT_FOUND,)
+        if self._pipeline.proc is None:
+            # xonsh started nothing (a command was not found): it aborts the whole
+            # pipeline, so every command reports the same status.
+            return (_NOT_FOUND,) * self._command_count
         return tuple(_status(code) for code in self._pipeline.pipestatus)
 
     @property
@@ -76,8 +79,9 @@ class _ExitedProc:
         return (self._status,)
 
 
-def _redirect(redirect: Any) -> tuple[str, ...]:
+def _redirect(redirect: Redirect) -> tuple[str, ...]:
     if redirect.mode == "dup":
+        assert isinstance(redirect.target, int)
         return (_DUPS[(redirect.fd, redirect.target)],)
     return (_REDIRECTS[(redirect.fd, redirect.mode)], str(redirect.target))
 
@@ -110,7 +114,7 @@ class XonshBackend:
         except SystemExit as exit_:  # `exit`: reported through take_exit
             code = exit_.code
             return _ExitedProc(code if isinstance(code, int) else int(bool(code)))
-        return XonshProc(pipeline)
+        return XonshProc(pipeline, len(commands))
 
     @property
     def env(self) -> MutableMapping[str, object]:

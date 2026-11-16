@@ -55,7 +55,8 @@ class Result:
             )
         return NotImplemented
 
-    __hash__ = object.__hash__
+    def __hash__(self) -> int:
+        return hash(self._key())
 
     def __repr__(self) -> str:
         err = (self.err or "").strip()

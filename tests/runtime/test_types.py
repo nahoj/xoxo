@@ -57,7 +57,7 @@ def test_compare_by_value() -> None:
 def test_hashable() -> None:
     a = Result(0)
     assert {a: 1}[a] == 1
-    assert len({a, Result(0), a}) == 2  # identity hash, as documented
+    assert len({a, Result(0), a}) == 1  # hashed by value
 
 
 def test_command_defaults() -> None:

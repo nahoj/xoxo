@@ -7,20 +7,17 @@ from pathlib import Path
 
 import pytest
 
+from tests.conftest import STATE_VARS
+
 pytestmark = pytest.mark.e2e
 
 
 @pytest.fixture
 def xoxo(tmp_path: Path):  # type: ignore[no-untyped-def]
     """Run ``python -m xoxo ARGS`` in a temp dir with a temp HOME."""
-    env = {
-        **os.environ,
-        "HOME": str(tmp_path / "home"),
-        "XONSH_CONFIG_DIR": str(tmp_path / "home" / "xonsh"),
-        "XONSH_DATA_DIR": str(tmp_path / "home" / "data"),
-        "XDG_CONFIG_HOME": str(tmp_path / "home" / "config"),
-        "XDG_STATE_HOME": str(tmp_path / "home" / "state"),
-    }
+    state = tmp_path / "home"
+    env = {**os.environ, **{name: str(state / name.lower()) for name in STATE_VARS}}
+    env["HOME"] = str(state)
 
     def run(*args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(

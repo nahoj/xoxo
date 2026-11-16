@@ -22,6 +22,7 @@ STATUSES = [
     ([sh("exit 3")], (3,)),
     ([sh("exit 2"), Command(("cat",)), sh("exit 5")], (2, 0, 5)),
     ([Command(("xoxo-no-such-command",))], (127,)),
+    ([Command(("echo", "a")), Command(("xoxo-no-such-command",))], (127, 127)),
     ([sh("kill -TERM $$")], (143,)),
     ([sh("kill -KILL $$")], (137,)),
 ]

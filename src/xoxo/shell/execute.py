@@ -6,7 +6,7 @@ from pathlib import Path
 from xoxo.compiler import compile_xoxo
 from xoxo.runtime import Session
 from xoxo.shell.errors import report
-from xoxo.syntax import SourceFile, XoxoSyntaxError
+from xoxo.syntax import SourceFile
 
 
 def exit_code(exit_: SystemExit) -> int:
@@ -24,10 +24,7 @@ def run_source(session: Session, src: SourceFile, *, interactive: bool) -> int:
     try:
         code = compile_xoxo(src, interactive=interactive)
         exec(code, session.namespace)
-    except XoxoSyntaxError as error:
-        report(error)
-        return 1
-    except Exception as error:
+    except Exception as error:  # includes XoxoSyntaxError
         report(error)
         return 1
     return session.last_result.rc
