@@ -1,0 +1,1289 @@
+# xoxo architecture
+
+Status: design for the MVP, 2026-11-16. Based on `SPEC.md` draft 0.4, the three studies
+in `NOTES/` (spec review, completion study, Oils runtime study) and the experiments in §4.
+
+This document is the input for the build plan. It fixes the module layout, the data
+structures, the seams and the interim answers to the spec's open questions (§17). Where
+it deviates from the spec, the deviation is listed in §17 with a "confirm" flag.
+
+Reading guide: §1–§3 give the shape of the system; §5 is the module map; §6–§12 the
+compiler, runtime and REPL in detail; §13 completion; §15–§16 tests and tooling;
+§17 decisions; §18 MVP scope; §19 risks.
+
+
+## 1. Principles
+
+1. **One scanner, two consumers.** The pushdown scanner in `xoxo.syntax` is the single
+   source of truth for modes. The compiler and completion both use it, so they cannot
+   disagree (the main cause of xonsh's unpredictable completion).
+2. **Python parses Python.** P text is never parsed by xoxo. Each P region is rewritten
+   by token substitution and handed to the running interpreter's `ast.parse`
+   (spec review, Appendix A; verified in E5). xoxo parses only U syntax.
+3. **One seam to xonsh.** Only `xoxo/runtime/xonsh_backend.py` imports `xonsh`. It
+   implements a small `Backend` protocol (§10.5) that takes fully expanded argv lists and
+   redirections to paths, and returns exit statuses. Word expansion, captures, stdin
+   values, the current destination and subshells are xoxo's own pure-Python code, so a
+   later runtime of xoxo's own replaces one module.
+4. **xonsh is a library, not the front end.** xoxo does not replace `XSH.execer`, does
+   not reuse `PromptToolkitShell`, and does not use xonsh's completer chain. It uses
+   xonsh's process pipeline, environment, aliases and builtins (`cd`, `exit`, `jobs`,
+   `fg`, …), job table and commands cache.
+5. **Unimplemented means error, not "something else".** A construct of the spec that
+   the MVP does not implement is a compile error ("not implemented yet"), never a silent
+   different reading. Adding it later then changes no working program.
+6. **Completion latency is a requirement.** Budgets (§13.8) are tested in CI. Execution
+   speed is not optimized.
+
+
+## 2. Overview and data flow
+
+### 2.1 Execution
+
+```
+source text ──▶ scanner ──────────▶ tokens + frame stack ──▶ parser ──▶ xoxo AST
+ (SourceFile)   (modes, §7)                                  (§8)      Program
+                                                                          │
+                                                                          ▼
+                                    lowering (§9): for each P region:
+                                      rewrite P text (holes, sentinels) ──▶ ast.parse
+                                      ──▶ substitute holes with lowered U nodes
+                                      ──▶ value pipes, `it`, lists, checks, display
+                                      ──▶ remap positions to the xoxo source
+                                                                          │
+                                                                          ▼
+                                    Python ast.Module ──▶ compile() ──▶ exec(code, ns)
+                                                                          │
+                     generated code calls  __xoxo__.run / capture / …  (Ops, §10.1)
+                                                                          │
+                     word expansion, temp files, fd swaps (pure Python)   ▼
+                                    Backend.start(commands) ──▶ xonsh run_subproc
+```
+
+### 2.2 Completion
+
+```
+text before cursor ──▶ scanner (same code, stops at cursor) ──▶ frame stack + last token
+        ──▶ analyze() ──▶ typed Context (CmdName, CmdArg, Redir, EnvVar, Py, …)
+        ──▶ ROUTES[type(context)] ──▶ providers (one fixed set per kind)
+        ──▶ rank (total, documented key) ──▶ quote/insert (xoxo rules) ──▶ ptk menu
+   runs in ptk's completion thread; external providers have a hard timeout
+```
+
+### 2.3 Processes and threads
+
+One process, one thread for execution (the REPL loop calls `exec`). prompt_toolkit's
+completion runs on its own worker thread. xonsh may start reader threads and
+`ProcProxyThread`s for callable aliases internally. Background jobs are child processes
+in xonsh's job table; there is no background Python evaluation in the MVP (§17, R1).
+
+
+## 3. Key decisions at a glance
+
+- Bypass `Execer`; compile to Python AST ourselves; call
+  `xonsh.procs.specs.run_subproc(cmds, captured="hiddenobject", envs=…)` only (E1, E2).
+- All stream wiring (captures, stdin values, `2>` over every command) is done with
+  redirections to temporary file paths; xonsh's own capture modes are never used (E2).
+- The current destination is a swap of file descriptors 0/1/2 (`os.dup2`) for the
+  dynamic extent, not a `ContextVar` plus `sys.stdout` proxy (E4).
+- Own prompt_toolkit REPL; xonsh's terminal setup and job control are reused (E6, E8).
+- Python ≥ 3.12, so the scanner's PEP 701 f-string lexing and `ast.parse` agree.
+- Failure rules (OPEN-8), `&&`/`||` operands (OPEN-I/J), `&` (R1) follow the spec
+  review's recommendations; see §17.
+
+
+## 4. Experiments
+
+All in `scratchpad/arch/` (not kept), with `xonsh[ptk]==0.25.0` from PyPI in a uv venv on
+Python 3.14.4, `XONSH_CONFIG_DIR`/`XONSH_DATA_DIR` pointed at the scratchpad, no rc file.
+
+**Version check.** The `xonsh` on PATH (`~/.local/xonsh-env`, Python 3.11) is an
+editable install of the checkout `../xonsh` at `b3c9e1e3` = `0.25.0-12-g…`. Against
+PyPI 0.25.0, the only difference in modules xoxo touches is in `procs/specs.py`, and it
+is Windows-only (`.bat`/`.cmd` handling). `pipelines.py`, `built_ins.py`, `environ.py`,
+`dirstack.py` and the ptk shell are identical.
+
+| # | Tried | Result |
+|---|---|---|
+| E1 | `XSH.load(execer=Execer())` headless, then `run_subproc` directly with hand-built `cmds` | Works. Boot ≈ 0.4 s warm. `captured="hiddenobject"` returns a `HiddenCommandPipeline`; the uncaptured last command inherits fd 1. `.pipestatus` gives every status (`[2, 0, 5]`), `.returncode` the last. A word `">"` inside argv stays an argument (rule 4 holds). `envs=[{…}]` sets per-command env. `("2>&1",)` on the left command gives `\|&`. Command not found: xonsh prints its message, `cp.proc is None`, `returncode == 1`. About 28 ms per `/bin/true` (noted, not optimized). |
+| E2 | Captures and stdin through redirect tuples | Redirect tuples with **int fds break** xonsh's threadable predictor (`predict_shell` reads argv, which includes the flattened tuples). With **file paths** everything works: `("2>>", tmp)` on every command collects stderr of the whole pipeline, `(">", tmp)` on the last command captures stdout, `("<", tmp)` gives stdin from a value, `("<", "/dev/fd/N")` streams from a pipe with a writer thread. No fd leaks. A Python callable is accepted as a pipeline stage. `"&"` as last element starts a background job in xonsh's job table; `.end()` waits. |
+| E4 | Current destination as an fd-1 swap (`os.dup2` of a temp file) around: two uncaptured pipelines, `print`, a callable alias alone and in a pipeline, `os.system` | All output lands in the buffer, then the terminal is restored. Ordering is wrong unless Python's buffered `sys.stdout` is flushed **before each pipeline start** and at the swap boundaries. |
+| E5 | Appendix A pipeline: rewrite P text (U holes → names, `\|>` → `\| sentinel \|`, `.m` → `it.m`), `ast.parse`, NodeTransformer for pipes, remap every node's `(lineno, col_offset)` (UTF-8 byte columns) through an offset map, register the source in `linecache`, `compile`, `exec` | Works. A `NameError` in `x = $(ls -la \|> .splitlines()) \|> len \|> it * 2 + undefined_é` shows the **xoxo source line with the caret under `undefined_é`**. Python's own `SyntaxError` carries rewritten-text positions and must be mapped the same way. |
+| E6 | Own `PromptSession(multiline=True)` with an Enter binding that asks a `status(text)` function, and `complete_in_thread=True`, driven with `create_pipe_input` | Continuation works (`ls \|⏎ grep (a⏎ b)` is one input). The completer runs on a worker thread; Tab inserts its single candidate (`gz` → `gzip`). |
+| E7 | xonsh builtins through `run_subproc`; subshell snapshot/restore | `cd` changes `os.getcwd()` and `$PWD`; children see it. `XSH.env` is not `os.environ` (`UPDATE_OS_ENVIRON` off); children get `XSH.env`'s detyped values. `exit 3` sets `XSH.exit` and `run_subproc` raises `SystemExit(3)`. Snapshot of cwd, env and `DIRSTACK`, then restore, works. `Env` has public `swap`, `get_detyped`, `detype`, `get_docs`, and iterates its keys. |
+| E8 | Real terminal (agent-tui): minimal ptk loop + `run_subproc`, after `xonsh.main._setup_controlling_terminal()`, `ignore_sigtstp()`, `$XONSH_INTERACTIVE = True` | `sleep 20` + ^C: child killed, `returncode -2`, REPL survives. `cat` reads the terminal. `sleep 30` + ^Z: stopped; `jobs` lists it; `fg` resumes it. `less` works full screen and returns. |
+| E9 | Scanner speed in pure Python on 2 kB of mixed U/P text | Char loop with a mode stack: 0.16 ms median, 0.20 ms p99. Regex-per-mode token loop: 0.39 ms / 0.52 ms. Both fit the 1 ms budget at this level of detail; the real scanner must be benchmarked (§13.8). |
+| E10 | Completion data from xonsh | `commands_cache.all_commands`: dict of 5266 names, 17 ms cold, 1.9 ms warm. `carapace git export git ch`: 40 ms, JSON with `values`, `messages`, `nospace`. `carapace --list` prints JSON keyed by completer name. |
+
+Conclusion: no key assumption failed. Two constraints came out of it: redirect targets
+must be paths (E2), and `sys.stdout` must be flushed before each pipeline (E4).
+
+
+## 5. Code layout
+
+### 5.1 Tree
+
+```
+xoxo/
+├── pyproject.toml            uv project, hatchling backend, PEP 735 groups (§16)
+├── uv.lock
+├── .pre-commit-config.yaml   ruff, ruff-format, mypy (as in xontrib-template)
+├── .github/workflows/test.yml
+├── README.md                 short usage
+├── ARCHITECTURE.md
+├── SPEC.md
+├── NOTES/
+├── src/xoxo/
+│   ├── __init__.py           __version__
+│   ├── __main__.py           python -m xoxo
+│   ├── cli.py                argument parsing, entry point
+│   ├── config.py             user settings object (prompt, history path, timeouts)
+│   ├── syntax/               text → tokens → xoxo AST. stdlib only.
+│   │   ├── __init__.py
+│   │   ├── source.py
+│   │   ├── tokens.py
+│   │   ├── keywords.py
+│   │   ├── pylex.py
+│   │   ├── scanner.py
+│   │   ├── nodes.py
+│   │   ├── parser.py
+│   │   ├── status.py
+│   │   └── diagnostics.py
+│   ├── compiler/             xoxo AST → Python AST → code. stdlib + syntax.
+│   │   ├── __init__.py
+│   │   ├── abi.py
+│   │   ├── posmap.py
+│   │   ├── prewrite.py
+│   │   ├── lower.py
+│   │   └── checks.py
+│   ├── runtime/              semantics of §3–§9, backend-agnostic. stdlib only…
+│   │   ├── __init__.py
+│   │   ├── types.py
+│   │   ├── backend.py
+│   │   ├── session.py
+│   │   ├── ops.py
+│   │   ├── expand.py
+│   │   ├── convert.py
+│   │   ├── streams.py
+│   │   ├── subshell.py
+│   │   └── xonsh_backend.py  …except this module, the only importer of xonsh
+│   ├── completion/           stdlib + syntax + runtime.types
+│   │   ├── __init__.py
+│   │   ├── contexts.py
+│   │   ├── analyze.py
+│   │   ├── sources.py
+│   │   ├── routes.py
+│   │   ├── rank.py
+│   │   ├── quoting.py
+│   │   ├── engine.py
+│   │   ├── ptk.py
+│   │   └── providers/
+│   │       ├── __init__.py
+│   │       ├── commands.py
+│   │       ├── paths.py
+│   │       ├── env.py
+│   │       ├── users.py
+│   │       ├── python.py
+│   │       └── carapace.py
+│   └── shell/                wires everything; the only place that picks a backend
+│       ├── __init__.py
+│       ├── startup.py
+│       ├── execute.py
+│       ├── repl.py
+│       ├── keys.py
+│       ├── prompt.py
+│       └── errors.py
+└── tests/                    §15
+```
+
+`src/` layout (the template uses a flat layout; `src/` keeps tests honest against the
+installed package and is hatchling's default). No `xontrib` entry point: xoxo is its own
+shell.
+
+### 5.2 Dependency rules
+
+```
+cli ──▶ shell ──▶ compiler ──▶ syntax
+          │  └──▶ completion ──▶ syntax, runtime.types
+          └─────▶ runtime ──▶ (stdlib)         runtime.xonsh_backend ──▶ xonsh
+```
+
+- `syntax`: stdlib only. Knows nothing of Python's `ast` beyond lexing strings.
+- `compiler`: `syntax` + stdlib (`ast`). Does not import `runtime`: the names it
+  generates are listed in `compiler/abi.py`, and a test checks `runtime.ops.Ops` has each.
+- `runtime` (all but `xonsh_backend`): stdlib only. Never imports `compiler`.
+- `runtime.xonsh_backend`: `runtime.backend`, `runtime.types`, `xonsh`.
+- `completion`: `syntax`, `runtime.types` (for `Result` attributes), stdlib. It reads
+  runtime data through `completion.sources.Sources` (§13.2), never through xonsh.
+- `shell`: everything. `shell.startup` is the only code that instantiates
+  `XonshBackend`.
+- `prompt_toolkit` is imported only by `shell` and `completion/ptk.py`.
+
+`tests/test_layers.py` parses every module's imports with `ast` and enforces these rules.
+
+### 5.3 Modules
+
+| Module | Concern | Public API | Depends on |
+|---|---|---|---|
+| `cli` | entry point | `main(argv: list[str] \| None = None) -> int`. `xoxo` (REPL), `xoxo FILE [ARGS…]`, `xoxo -c CODE`, `--no-rc`, `--complete TEXT [--cursor N]` (JSON output, like Oils' `compexport`), `--dump {tokens,ast,python} FILE` (debug) | shell, compiler, syntax |
+| `config` | user settings | `config: Config` (dataclass: `prompt: str \| Callable[[], str]`, `history_path: Path`, `completion_timeout: float = 2.0`, `carapace: bool = True`) | stdlib |
+| `syntax.source` | text and positions | `SourceFile(name, text)`: `.line_col(offset) -> (line, col)`, `.offset(line, col)`, `.utf8_col(offset)`, `.line_text(line)`; `Span(start, end)` | – |
+| `syntax.tokens` | token and frame types | `Tok` (enum), `Token`, `Mode`, `FrameKind`, `Frame` (§6.1) | – |
+| `syntax.keywords` | fixed word lists | `STATEMENT_KEYWORDS`, `HEADER_KEYWORDS`, `OPEN_FORM_AFTER` (§7.4) | – |
+| `syntax.pylex` | Python string lexing | `scan_py_string(text, pos) -> StringScan` (prefixes incl. `f`, `t`, `r`, `b`; PEP 701 nesting; reports f-string fields) | tokens |
+| `syntax.scanner` | the pushdown lexer | `scan(src: SourceFile, *, default: Mode = Mode.U, stop: int \| None = None) -> ScanResult` | tokens, keywords, pylex, diagnostics |
+| `syntax.nodes` | xoxo AST | dataclasses of §6.2 | source |
+| `syntax.parser` | tokens → AST | `parse(src: SourceFile, *, default: Mode = Mode.U) -> Module` (raises `XoxoSyntaxError`) | scanner, nodes |
+| `syntax.status` | input completeness | `status(text: str) -> InputStatus` (`COMPLETE`, `INCOMPLETE`, `INVALID`) | scanner |
+| `syntax.diagnostics` | errors | `Diagnostic(span, message, hint)`, `XoxoSyntaxError(diagnostic, src)` with `.render() -> str` | source |
+| `compiler` (`__init__`) | facade | `compile_xoxo(src: SourceFile, *, interactive: bool) -> CodeType` (registers source in `linecache`) | all of compiler |
+| `compiler.abi` | names used by generated code | `OPS = "__xoxo__"`, method name constants | – |
+| `compiler.posmap` | rewritten → source positions | `PosMap` (segments), `remap(tree, posmap, src)`, `map_syntax_error(err, posmap, src)` | source |
+| `compiler.prewrite` | P region → Python text | `rewrite(region: PRegion, src) -> Rewritten(text, holes: dict[str, Hole], posmap)` | nodes, posmap |
+| `compiler.lower` | AST lowering | `lower_module(mod: Module, src, *, interactive) -> ast.Module` | prewrite, nodes, abi, checks |
+| `compiler.checks` | static rules on Python AST | `check_effect(stmt)`, `check_function_side(expr)` (no `await`/`yield`/`:=`), `free_it(expr) -> bool` | – |
+| `runtime.types` | values crossing the seam and visible to users | `Command`, `Redirect`, `Result`, `Job`, `CommandError`, `ExpansionError`, `RedirectError` (§6.4) | – |
+| `runtime.backend` | **the seam** | `Backend`, `Proc` protocols (§10.5) | types |
+| `runtime.session` | per-process state | `Session(backend, namespace)`: `.last_result`, `.ops` | backend, ops |
+| `runtime.ops` | ABI of generated code | `Ops` (§10.1); one instance per session, bound to `__xoxo__` in each exec namespace | expand, convert, streams, subshell, types |
+| `runtime.expand` | §5.3 word expansion | `expand_word(parts, env) -> list[str]`, `expand_one(parts, env) -> str` | convert |
+| `runtime.convert` | §8 conversions | `to_args(value) -> list[str]` (§8.1), `to_scalar(value) -> str`, `decode(bytes) -> str`, `strip_text(str) -> str` (§8.2), `to_stdin_bytes(value) -> bytes` (§8.3) | – |
+| `runtime.streams` | temp files and fds | `TempDir`, `temp_path() -> Path`, `destination(fd_targets) -> ContextManager` (fd swap), `flush_std()` | – |
+| `runtime.subshell` | fork-less subshell | `subshell(backend) -> ContextManager` (cwd, env, dirstack, umask) | backend |
+| `runtime.xonsh_backend` | xonsh adapter | `XonshBackend` (§10.6) | backend, types, **xonsh** |
+| `completion` (`__init__`) | facade | `complete(text, cursor, sources) -> Completions` (sync; used by CLI and tests) | engine |
+| `completion.contexts` | typed contexts | dataclasses of §13.1 | – |
+| `completion.analyze` | text → context | `analyze(text: str, cursor: int) -> Context` | syntax.scanner |
+| `completion.sources` | runtime data for completion | `Sources` protocol (§13.2) | – |
+| `completion.routes` | routing table | `ROUTES: dict[type[Context], tuple[Provider, …]]`, `arg_route(cmd, sources) -> Provider` | providers |
+| `completion.providers.*` | candidate producers | each: `provide(ctx, sources) -> ProviderResult` | sources, contexts |
+| `completion.rank` | ordering | `rank(cands, prefix) -> list[Candidate]` | – |
+| `completion.quoting` | insertion text | `insertion(cand, ctx) -> (text, start)` (§13.6) | contexts |
+| `completion.engine` | orchestration | `Engine(sources).complete(text, cursor) -> Completions`; timeouts, markers, warm-up | all above |
+| `completion.ptk` | ptk adapter | `XoxoCompleter(engine)` (`prompt_toolkit.completion.Completer`) | engine |
+| `shell.startup` | build a session | `start_session(*, interactive: bool, rc: bool) -> Session` | runtime, xonsh_backend |
+| `shell.execute` | run source | `run_source(session, src: SourceFile, *, interactive) -> int`, `run_file(session, path, argv) -> int` | compiler, errors |
+| `shell.repl` | input loop | `Repl(session).run() -> int` | keys, prompt, execute, completion.ptk |
+| `shell.keys` | key bindings | `make_bindings() -> KeyBindings` | syntax.status |
+| `shell.prompt` | prompt text | `prompt_text() -> AnyFormattedText` | config |
+| `shell.errors` | user-facing errors | `report(exc, *, interactive) -> None` (trimmed tracebacks, syntax errors, one-line `CommandError`) | syntax.diagnostics |
+
+
+## 6. Core data structures
+
+All are frozen `dataclass(slots=True)` unless stated.
+
+### 6.1 Tokens and frames (`syntax.tokens`)
+
+```python
+class Mode(Enum): U; P            # mode of the text a token belongs to
+
+class Tok(Enum):
+    # statement structure
+    STMT_U, STMT_P                 # zero-width markers at each statement start (§7.3)
+    NEWLINE, SEMI, AMP, COMMENT, CONT   # CONT: backslash-newline or continuation newline
+    HEADER_COLON                   # `:` ending a compound header (P) or a U region in it
+    INDENT                         # leading whitespace of a logical line (width in .value)
+    # open forms and sigils
+    OPEN_U, OPEN_P                 # `$ `, `@ ` (sigil + whitespace)
+    DECORATOR_AT                   # `@` directly followed by a name at statement start
+    FILE_DEFAULT_P                 # `@@` as first statement of a file
+    # U operators
+    PIPE, PIPE_AMP, AND_AND, OR_OR, BANG
+    REDIR                          # `<`, `<<<`, `>`, `>>`, `2>`, `2>>`, `&>`, `&>>`, `2>&1`, `1>&2`, `>&2`
+    ENV_ASSIGN                     # `NAME=` at command position; value is the next word
+    GROUP_OPEN, CLOSE              # `(` at command position, `)` closing any U frame
+    # value pipes (both modes)
+    VPIPE                          # `|>`
+    RPIPE                          # `?>`   (recognized, "not implemented yet" in the MVP)
+    LPIPE                          # `<|`
+    UPIPE                          # `|$ `
+    # U word parts
+    W_TEXT                         # unquoted literal text (glob/tilde/brace active)
+    W_ESC                          # `\c`
+    W_SQ, W_TSQ                    # '…', '''…''' (whole string, may be unclosed at EOF)
+    DQ_OPEN, DQ_TEXT, DQ_ESC, DQ_CLOSE   # "…", """…"""
+    VAR, VAR_BRACED, VAR_DEFAULT, STATUS # $NAME, ${NAME}, ${NAME:-x}, $?
+    SUBST_OPEN                     # `$(`
+    PSUBST_OPEN                    # `@(`
+    RESULT_OPEN                    # `?(` (P only)
+    # P
+    PY                             # an opaque chunk of Python source (identifiers, ops, numbers)
+    PY_STR                         # a complete Python string literal (f-string fields as sub-tokens)
+    PY_OPEN, PY_CLOSE              # ( [ { and their closers inside P
+    ERROR                          # unexpected input; a Diagnostic is attached
+
+class Token:
+    kind: Tok; start: int; end: int
+    mode: Mode
+    space_before: bool             # whitespace (or start of line) precedes it; decides word
+                                   # boundaries and `?>`, `|$ `, `$ `, `@ `
+    value: str | int | None = None # e.g. variable name, redirect op, indent width
+
+class FrameKind(Enum):
+    U_LIST       # a U list: statement, `$ `, `$(`, `?(`, group; or a pipeline after `|$ `
+    U_DQ         # inside "…" / """…"""
+    U_SQ         # inside an unclosed '…' (only seen when the text ends there)
+    P_REGION     # P text: statement, `@ ` rest, `@(`, stage after a value pipe
+    P_BRACKET    # ( [ { opened in P
+    P_STR        # unclosed Python string
+    P_FFIELD     # `{…}` field of an f-string
+
+class Frame:                       # mutable; the scanner's stack
+    kind: FrameKind
+    start: int                     # offset of the opener
+    opener: Tok | None
+    list_ctx: bool = False         # `&&`/`||` legal here (review C1)
+    pipeline_only: bool = False    # U after `|$ `: a pipeline, not a list
+    in_header: bool = False        # inside a compound-statement header
+    cmd_pos: bool = True           # U: the next word is a command name
+    redir_pending: bool = False    # U: the next word is a redirect target
+    after: Tok | None = None       # P: previous significant token (for `$ ` legality)
+    assign_seen: bool = False      # P: `=`, `:=`, augmented assignment at depth 0
+    stmt_default: Mode = Mode.P    # default mode for statements that start inside
+
+class ScanResult:
+    tokens: list[Token]
+    stack: list[Frame]             # frames still open at the end (or at `stop`)
+    diagnostics: list[Diagnostic]
+```
+
+### 6.2 xoxo AST (`syntax.nodes`)
+
+Every node has `span: Span`. U nodes are structured; P text stays text with holes.
+
+```python
+# --- P side --------------------------------------------------------------------------
+class PRegion:                     # Python source with holes for xoxo forms
+    pieces: tuple[str | Hole, ...] # text pieces are exact source slices
+    kind: Literal["module", "expr"]
+class Hole:
+    node: UList | Capture | ResultForm | EnvRef | StatusRef | UPipeRHS
+    # also: sentinel tokens for value pipes are kept as text ("|>", "<|", "|$ ")
+    # and rewritten by compiler.prewrite (§9.2)
+
+class Module:                      # a whole input (file or REPL entry)
+    body: PRegion                  # kind="module"; U statements are Holes holding UList
+    default: Mode                  # U, or P after a leading `@@`
+
+# --- U side --------------------------------------------------------------------------
+class UList:
+    operands: tuple[PRegion, ...]  # each kind="expr"; starts with a Hole(UPipeline)…
+    ops: tuple[Literal["&&", "||"], ...]
+    tail: PRegion | None           # `@ X` as last operand (review O-IJ)
+    background: bool               # trailing `&`
+    context: Literal["stmt", "open", "capture", "result", "group"]
+class UPipeline:
+    bang: bool
+    elements: tuple[UCommand | Group, ...]
+    joins: tuple[Literal["|", "|&"], ...]
+    capture: frozenset[Literal["out", "err"]]   # target-less `>`, `2>`, `&>`
+class UCommand:
+    assigns: tuple[EnvAssign, ...]
+    words: tuple[Word, ...]        # words[0] is the command (may be @(list))
+    redirects: tuple[Redir, ...]
+class EnvAssign: name: str; value: Word
+class Group:                       # ( L ; L … )
+    body: tuple[UList, ...]
+    redirects: tuple[Redir, ...]
+class Redir:
+    fd: int                        # 0, 1, 2
+    op: Literal["<", "<<<", ">", ">>", "&>", "&>>", "dup"]
+    target: Word | int             # int for dup (2>&1 → fd=2, target=1)
+class Word: parts: tuple[WordPart, ...]
+WordPart = (Lit(text, quoted: bool, in_dq: bool)   # quoted=False: glob/tilde active
+          | Var(name, default: str | None, in_dq)  # $NAME, ${NAME}, ${NAME:-x}
+          | Status(in_dq)                          # $?
+          | Capture(in_dq)                         # $(L), see below
+          | PySubst(region: PRegion, in_dq))       # @(X)
+class Capture:   body: tuple[UList, ...]           # $(L) (`;`/newline-separated)
+class ResultForm: body: UList                      # ?(L)
+class EnvRef:    name: str                         # $NAME in P
+class StatusRef: pass                              # $? in P
+class UPipeRHS:  pipeline: UPipeline               # the U side after `|$ `
+```
+
+Operands are `PRegion(kind="expr")` because by the grammar (§3.1) an operand is "a
+Python expression with one more level, chain", whose first stage is U: `ls |> len > 3`
+is `Compare(chain(ls, len), 3)`. A plain pipeline operand is a `PRegion` with a single
+`Hole(UPipeline)` and takes a fast path (no `ast.parse`).
+
+### 6.3 Completion contexts
+
+See §13.1.
+
+### 6.4 Runtime values (`runtime.types`)
+
+```python
+class Redirect:                    # after expansion; what the backend receives
+    fd: int                        # 0, 1, 2
+    mode: Literal["r", "w", "a", "dup"]
+    target: str | int              # path, or fd for "dup"
+
+class Command:                     # §12 Command(words, redirects, env), expanded
+    argv: tuple[str, ...]          # non-empty
+    redirects: tuple[Redirect, ...]
+    env: Mapping[str, str]         # NAME=v prefixes (detyped strings)
+
+class Result:
+    rc: int                        # last command (pipefail later); signals → 128+n
+    rcs: tuple[int, ...]           # every command
+    out: str | None                # captured stdout, decoded, NOT stripped
+    err: str | None                # captured stderr, decoded, NOT stripped
+    cmd: str                       # display form of the pipeline, for messages
+    def __bool__(self) -> bool: return self.rc == 0
+    def inverted(self) -> Result   # `! p`
+    def __eq__(self, other)        # Result vs int/str raises TypeError (§6.1 of the spec)
+    __hash__ = object.__hash__
+    def __repr__(self) -> str      # <rc=0>, <rc=1 err='…'> (truncated)
+
+class Job:                         # background pipeline, `p &`, `?(p &)`
+    cmd: str
+    def wait(self) -> Result       # idempotent; deletes temp files; sets $?
+    @property
+    def done(self) -> bool
+
+class CommandError(Exception):     result: Result      # message: "make -j8: exit status 2"
+class ExpansionError(Exception):   pass                # unset var, no glob match, bad value
+class RedirectError(ExpansionError): pass              # target cannot be opened
+```
+
+`.outerr` is not in the MVP (§17). No awaitable `Job` (§17).
+
+
+## 7. Scanner (`syntax.scanner`)
+
+### 7.1 Shape
+
+A hand-written pushdown lexer. One function per frame kind; each reads one token at
+`pos` and may push or pop frames. Regexes compiled per frame kind do the bulk matching
+(word text, Python identifiers and operators), with explicit code for the
+context-sensitive rules below. It never raises: unexpected input becomes an `ERROR`
+token plus a `Diagnostic`, and scanning continues. With `stop=n` it scans `text[:n]` and
+returns the open frames, which is all completion needs.
+
+Every rule in §7.3–§7.6 has a row in the scanner tests (§15.1), and the property
+"modes of `scan(t[:n])` equal the modes of `scan(t)` restricted to `[0, n)`, except
+for the declared OPEN-1 look-ahead" is a hypothesis test (completion study §4.8,
+review "Is rule 1 achievable?").
+
+### 7.2 Frames
+
+| Frame | Pushed by | Popped by |
+|---|---|---|
+| `U_LIST` (`list_ctx=True`) | U statement start; `$ ` (open form); `$(`; `?(`; `(` at command position | statement end (`NEWLINE`, `SEMI`, `AMP`) for statement and `$ ` frames; `)` for the others; `HEADER_COLON` when `in_header`; for `$ ` also the `)` of an enclosing delimited form |
+| `U_LIST` (`pipeline_only=True`, `list_ctx=False`) | `\|$ ` | the end of the pipeline: a value pipe, `&&`/`\|\|` (error: not in a list), and the enders of the enclosing frame |
+| `U_DQ` | `"`, `"""` in U | matching quote |
+| `U_SQ` | `'`, `'''` (only remains on the stack when unclosed) | matching quote |
+| `P_REGION` | P statement start; `@ ` (rest of text); `@(`; a value pipe `\|>`, `<\|`, `?>` inside a U list | `@(`: its `)`; stage: next value pipe at depth 0 that switches mode (`\|$ `), `&&`, `\|\|`, `;`, `&` not followed by an operand, end of line (unless continued), the `)` of the enclosing U frame, `HEADER_COLON` |
+| `P_BRACKET` | `(` `[` `{` in P | matching closer (mismatch: ERROR) |
+| `P_STR`, `P_FFIELD` | via `pylex` (PEP 701) | end quote / matching `}` |
+
+`stmt_default`: the module frame has U (or P after `@@`). Any statement inside an
+indented line or after a `HEADER_COLON` on the same line has default P. Statements after
+`;` take the default of the line's first statement.
+
+### 7.3 Statement start (spec §2, review P1/P2)
+
+At each statement start (start of a logical line not inside brackets or a continuation,
+after `;`, after a `HEADER_COLON`), the scanner emits `STMT_U` or `STMT_P` and pushes the
+matching frame. Rules, tried in order:
+
+1. `$` + whitespace → U (`OPEN_U`). `@` + whitespace → P (`OPEN_P`).
+2. `@@` alone as the first statement of a file → `FILE_DEFAULT_P`; anywhere else, ERROR
+   (§17 OPEN-F).
+3. `@` + identifier → decorator line, P.
+4. **Assignment (OPEN-1).** Lex the first word with U word rules (quotes respected); if
+   the next token after whitespace is a standalone assignment operator (`=`, `+=`, `-=`,
+   `*=`, `/=`, `//=`, `%=`, `**=`, `@=`, `&=`, `|=`, `^=`, `>>=`, `<<=`) followed by
+   whitespace, the statement is P. If the first word ends in `,` or `:`, or contains an
+   unbalanced `[`, and an assignment operator follows, it is an ERROR with hint `@ `
+   (review P2). This is the one bounded look-ahead.
+5. **Keyword.** A word from `STATEMENT_KEYWORDS` followed by whitespace, `:`, `(`, `;`
+   or end of line → P. `import-im6`, `in.telnetd` stay commands.
+6. Otherwise the frame's `stmt_default`.
+
+`STATEMENT_KEYWORDS` = the spec's list minus `and`, `as`, `in`, `is`, `or`, which cannot
+start a Python statement (review P1; §17). `type` and `match` stay P (settled in the
+spec).
+
+### 7.4 P text
+
+- Strings: `pylex` lexes every Python string form with PEP 701 rules (Python ≥ 3.12, so
+  it matches `ast.parse`). Inside f-string fields, xoxo forms `$NAME` are recognized; the
+  MVP rejects `$(`, `?(`, `$ ` inside fields ("not implemented yet").
+- `$NAME` → `VAR`; `$?` → `STATUS`; `$(` → push `U_LIST`; `?(` → push `U_LIST`
+  (`RESULT_OPEN`); `$` + whitespace → open form, legal only when (a) `P_BRACKET` depth in
+  this region is 0, (b) `assign_seen` is false, and (c) `after` is a statement start or
+  one of `OPEN_FORM_AFTER` = `return`, `if`, `elif`, `while`, `in` (inside a `for`
+  header), `with`, `not`, `and`, `or`, `==`, `!=`, `<`, `<=`, `>`, `>=`, `is`. Otherwise
+  ERROR with hint `?(…)`/`$(…)` (spec §7). `$` + anything else: ERROR.
+- `|>`, `<|`, `?>` → value-pipe tokens (stay in P). `|$ ` (followed by whitespace) →
+  `UPIPE` and push `U_LIST(pipeline_only)`.
+- `&&`, `||`: if the innermost non-P frame is a `U_LIST` with `list_ctx`, they end the
+  P stage (pop `P_REGION`); otherwise ERROR with hint `and`/`or` (spec §3.1, review C1).
+- `;`, newline at bracket depth 0 (without trailing continuation operator or backslash)
+  end the statement. A trailing `|>`, `<|`, `|$`, `?>` continues the line (§10); the
+  rewriter later turns that newline into a space.
+- `&` at depth 0 in a statement: followed by an operand on the same line → Python `&`;
+  else it ends the statement (spec §7). Inside a U list, `&` followed by anything but a
+  comment or `)` is ERROR (review P5).
+- Header colon: in a statement that started with a `HEADER_KEYWORDS` word (`if elif else
+  while for with def class try except finally match case async`), the first `:` at
+  bracket depth 0 that is not the `:` of a pending `lambda` and not part of `:=` is
+  `HEADER_COLON`. The text after it on the same line is a new statement (default P).
+- `@` after an operand is Python's matrix multiplication. `@(` in P is not special.
+- `=>`: recognized and reported "arrow lambdas: not implemented yet" (§18).
+
+### 7.5 U text
+
+- Word boundaries: unquoted space/tab. A word is a run of part tokens with
+  `space_before=False` after the first.
+- `#` at word start → `COMMENT` to end of line.
+- Escapes (spec §5.1 plus review G6, §17): `\` before a U-special character (whitespace,
+  `' " \ $ @ ; & | < > ( ) * ? [ ] { } ~ # !`) escapes it; before anything else the
+  backslash is kept literally (`rg \bfoo\b`). Backslash-newline → `CONT`.
+- `'…'`, `'''…'''` literal. `"…"`, `"""…"""` push `U_DQ`: inside, `$NAME`, `${NAME}`,
+  `$?`, `$(`, `@(` are parts; `\\ \" \$ \@` and backslash-newline are escapes; any other
+  backslash and a `$` not followed by a name, `{`, `(` or `?` are literal (review G5).
+- `$NAME`, `${NAME}`, `${NAME:-default}` (default: literal text without whitespace or
+  `}` in the MVP), `$?`, `$(` (push `U_LIST`), `@(` (push `P_REGION`). `$` followed by
+  anything else outside quotes: ERROR (spec §5.1).
+- A word made only of `f`, `r`, `b`, `u`, `rb`, `br`, `fr`, `rf` directly followed by a
+  quote: ERROR with hint `@(f"…")` (review G7).
+- Command position (`cmd_pos`): `NAME=` → `ENV_ASSIGN` (stays at command position);
+  `(` → `GROUP_OPEN` (push `U_LIST`, context group); `!` + whitespace → `BANG`. A
+  statement made only of `NAME=value` is ERROR (spec §3.2).
+- `(` elsewhere in a word (not `$(`, `@(`): ERROR (spec §5.1). `[ ] { }` are word
+  characters.
+- Operators, longest match first: `|&`, `||`, `|>`, `|$ ` (only before whitespace;
+  `|$NAME` is `|` then `$NAME`), `|`, `&&`, `&>>`, `&>`, `&` (statement end),
+  `<<<`, `<|`, `<`, `2>&1`, `1>&2`, `>&2`, `2>>`, `2>`, `>>`, `>`, `;`, `)`.
+  `?>` is the operator only with whitespace before (spec §3.2). A digit directly before
+  `>` is part of the redirect only for `2`; `1>&2` is accepted.
+- Redirect vs capture (spec §4.3, review C3): a `>`, `2>` or `&>` with no target word
+  before a pipeline ender (`)`, `&&`, `||`, `|`, value pipe, `;`, `&`, end of line) is a
+  capture. Legality (delivered `Result` only) is checked by the parser.
+- `in_header` (U inside `if $ …:` etc.): `:` followed by whitespace or end of line,
+  outside groups, is `HEADER_COLON`. `host:` with no whitespace after stays text.
+- Newline inside a group, `$(` or `?(` is `;` (review G1), except after a trailing
+  operator or backslash. Elsewhere a newline ends the statement unless the line ends
+  with `|`, `|&`, `|>`, `?>`, `|$`, `<|`, `&&`, `||`, or backslash (§10).
+- Brace patterns (`{a,b}`, `{1..5}`) in unquoted text: ERROR "brace expansion: not
+  implemented yet" (§18). `{}`, `{x}` stay literal.
+
+### 7.6 Diagnostics produced by the scanner
+
+ERROR tokens carry `Diagnostic(span, message, hint)`. The parser turns the first one
+into `XoxoSyntaxError`; completion ignores them.
+
+
+## 8. Parser (`syntax.parser`)
+
+Recursive descent over the token list. Input: `ScanResult`. Output: `Module`.
+
+- The module-level `PRegion` is built by copying source text for P tokens and inserting
+  a `Hole` for each U statement (from `STMT_U` to the statement end, excluding the
+  terminating `NEWLINE`/`SEMI`), for each `$ L` open form, `$(…)`, `?(…)`, `$NAME`,
+  `$?` and `|$ ` right-hand side found in P text. `@ ` and `@@` are dropped from the text.
+- U grammar (spec §3.1, with review O-IJ):
+
+  ```
+  list     := operand ( ('&&' | '||') operand )* [ ('&&' | '||') '@ ' p_expr ] [ '&' ]
+  operand  := chain                       # starts with a U pipeline
+  chain    := pipeline ( vpipe stage )*   # collected as a PRegion(kind="expr")
+  pipeline := [ '!' ] element ( ('|' | '|&') element )* capture*
+  element  := command | group
+  group    := '(' list ( (';' | NEWLINE) list )* ')' redirect*
+  command  := env_assign* word ( word | redirect )*
+  ```
+
+- Static checks done here (each with a test row):
+  - An operand followed by `&&`/`||` must end in a U stage (pipeline, `x |$ p`,
+    `p <| x`); else ERROR, hint `if`/`and` (review O-IJ).
+  - Captures only on the last pipeline of `?(…)`, of `$ L` used as a P value, or of a
+    background statement; and only if that command has no explicit redirect of the same
+    stream. Elsewhere ERROR (spec §4.3).
+  - `&`: only after a list that is a single pipeline of commands (no groups, no value
+    pipes, no `&&`/`||`), at statement level or as the last token of `?(…)`. Else ERROR
+    (review R1, §17).
+  - A pipeline that receives stdin twice (`x |$ a <| y`, `x |$ a < f`) is an ERROR.
+  - A group as a non-only element of a pipeline (`(a; b) | c`) is an ERROR (spec §3.2).
+  - Chained `<|` (`f <| g <| x`) is an ERROR, hint `x |> g |> f` (review O-G).
+  - `@(x)` alone as a top-level U statement is an ERROR with hints `$ @(x)` / `@ x`
+    (review P6).
+  - `?>` and every other "not implemented yet" form.
+
+
+## 9. Lowering (`compiler`)
+
+### 9.1 Entry point
+
+`compile_xoxo(src, interactive)`: `parse` → `lower_module` → `ast.fix_missing_locations`
+→ `compile(tree, src.name, "exec")`. The source is registered with
+`linecache.cache[src.name] = (len(text), None, lines, src.name)` (an `mtime` of `None`
+keeps the entry). REPL entries are named `<xoxo-N>`; files use their path.
+
+### 9.2 P regions: rewrite, parse, substitute (`compiler.prewrite`)
+
+For each `PRegion`, build Python text from its pieces:
+
+| Source | Rewritten to |
+|---|---|
+| a `Hole` | placeholder name `__xh{n}__` (`n` unique per compilation) |
+| `\|>` | `\| __xoxo_vp__ \|` |
+| `<\|` | `\| __xoxo_lp__ \|` |
+| `\|$ ` + hole | `\| __xoxo_up__ \| __xh{n}__` |
+| a function side starting with `.name` (after a value pipe) | `__xoxo_it__.name` |
+| a P bracket `(` whose contents hold a value pipe at depth 0 | `__xoxo_paren__(` (so the AST keeps the grouping; unwrapped in lowering) |
+| a newline continued by a trailing value pipe | a space |
+
+Every emitted piece records a segment `(new_offset, src_offset, src_len, new_len)` in a
+`PosMap`. Then `ast.parse(text, mode="exec" | "eval")`. A `SyntaxError` is mapped back
+with `PosMap` and re-raised as `XoxoSyntaxError`, with sentinel names removed from the
+message. After lowering, every node's `lineno/col_offset/end_lineno/end_col_offset` is
+mapped (columns are UTF-8 byte offsets; E5). Positions inside a rewritten token snap to
+its source start or end.
+
+Because value pipes are rewritten to `|` and sit exactly one level above `|`, Python's
+own precedence gives the spec's grouping (review Appendix A): `x |> len > 3` is
+`Compare(chain, 3)`, `not x |> f` is `Not(chain)`, `x |> f if c else g` is
+`IfExp(chain, …)`.
+
+### 9.3 Value pipe chains (`compiler.lower`)
+
+Flatten the left spine of each `BinOp(BitOr)`; split at sentinel names; fold left:
+
+| Stage form (spec §6.2, §12) | Lowered |
+|---|---|
+| U pipeline `p` as first stage, followed by `\|>` or `\|$ ` | `__xoxo__.text(__xoxo__.run(P, capture="out"))` (raises on failure, strips; spec §8.3) |
+| `v \|> f` (no free `it`, not `.attr`) | `F(V)` (§12 literally; see §17 C5) |
+| `v \|> .m(…)` | `V.m(…)` (the `__xoxo_it__` placeholder replaced by `V`) |
+| `v \|> g(it)` (free `it`) | `(lambda it: G)(V)` |
+| `f <\| x` (P left) | `F(X)` |
+| `p <\| x` (U left) | `__xoxo__.run(P, stdin=X)` |
+| `v \|$ p` | `__xoxo__.feed(V, P)` (V first, then the words of `p`) |
+
+Free `it` (`checks.free_it`): occurrences not bound by a lambda parameter, a
+comprehension target or a nested value pipe (inner pipes are lowered first, so they
+already bind it). `await`, `yield`, `yield from` and `:=` inside a function side or a
+`$(…)` body are compile errors ("not supported inside a value pipe yet", review G4).
+
+### 9.4 U nodes
+
+| xoxo | Python (`O` = `__xoxo__`) |
+|---|---|
+| pipeline `p` | `O.run([O.cmd(…), …], joins=("\|", "\|&"…), capture=…, bang=…)` → `Result` |
+| `p &` (statement) | `O.start([…])` → `Job` |
+| `?(p &)` | `O.start([…], capture=…)` |
+| command | `O.cmd(argv, redirects=[…], env=[(name, word), …])` |
+| word, all literal | `'text'` (constant) |
+| word with expansion | `O.word(("bare", "*.py"), ("env", "HOME"), ("value", X), …)` → `list[str]` |
+| `@(X)` / `$(L)` part | `("value", X)` / `("value", O.capture(lambda: L))`; in `"…"`: `("scalar", …)` |
+| redirect | `O.redir(fd, op, word)` (target expands to exactly one string) |
+| `a && b`, `a \|\| b` | `BoolOp(And/Or)`, folded left (bash precedence: `a \|\| b && c` = `(a or b) and c`) |
+| `@ X` last operand | `X` |
+| `( L )` with redirects | `O.subshell(lambda: L, redirects=[…])` |
+| `$(L)` | `O.capture(lambda: L)` (subshell + destination + check + strip; spec §12) |
+| `?(L)`, `$ L` as value | `L` |
+| `$NAME` (P) | `O.env["NAME"]` (a `Subscript`, so `=`, `+=`, `del` work natively) |
+| `$?` (P) | `O.last()` |
+
+Word part kinds: `lit` (quoted literal), `bare` (unquoted source text: tilde if at word
+start, glob characters active), `env`, `env_default`, `status`, `value` (§8.1, lists
+allowed), `scalar` (§8.1 scalars only, used inside double quotes).
+
+### 9.5 Statement wrapping (failure rules, OPEN-8 as decided in §17)
+
+| Statement | Interactive top level | Elsewhere (scripts, blocks, functions) |
+|---|---|---|
+| U statement (list) | the expression, unchecked; `$?` is set by `run` | last operand wrapped: `A and O.check(B)`, single pipeline `O.check(P)` |
+| U statement whose root is a value pipe ending in P | `O.display(expr)` | unchecked expression (its pipelines already raise per §9.3) |
+| P expression statement | `O.display(expr)` | effect rule (below) |
+| `p &` | `O.start(…)` | same |
+
+`O.check(v)` returns `v`, or raises `CommandError` when `v` is a failed `Result`.
+
+Effect rule (spec §2): outside the interactive top level, an expression statement must
+be a call, `await`, `yield`, a U form (`$ L`, `?(…)`), a value pipe, a string or `...`.
+Anything else is a compile error with hint "prefix with `$ ` to run it as a command"
+(this catches `make`, `ls -la`, `wc -l @(f)` in a block). A bare `$(…)` statement is an
+error too (review C6).
+
+### 9.6 Lowering examples (seed of the golden table, §15.2)
+
+```
+ls -la | grep py                         (interactive)
+  O.run([O.cmd(['ls', '-la']), O.cmd(['grep', 'py'])], joins=('|',))
+
+test -d build || mkdir build && cd build (script)
+  (O.run([O.cmd(['test', '-d', 'build'])]) or O.run([O.cmd(['mkdir', 'build'])])) \
+      and O.check(O.run([O.cmd(['cd', 'build'])]))
+
+echo "Hello $USER, you have @(len(todo)) items"
+  O.run([O.cmd(['echo', O.word(('lit', 'Hello '), ('env', 'USER'), ('lit', ', you have '),
+                               ('scalar', len(todo)), ('lit', ' items'))])])
+
+n = $(git rev-list --count HEAD |> int)
+  n = O.capture(lambda: int(O.text(O.run([O.cmd(['git', 'rev-list', '--count', 'HEAD'])],
+                                         capture='out'))))
+
+for f in Path("src").rglob("*.py"): $ wc -l @(f)
+  for f in Path('src').rglob('*.py'):
+      O.check(O.run([O.cmd(['wc', '-l', O.word(('value', f))])]))
+
+if $ git diff --quiet: print("clean")
+  if O.run([O.cmd(['git', 'diff', '--quiet'])]):
+      print('clean')
+
+r = ?(make -j8 &>)
+  r = O.run([O.cmd(['make', '-j8'])], capture='both')
+
+ls -la |> .splitlines() |> len           (interactive)
+  O.display(len(O.text(O.run([O.cmd(['ls', '-la'])], capture='out')).splitlines()))
+
+@ rows |> json.dumps |$ jq '.[] | .name'
+  O.feed(json.dumps(rows), [O.cmd(['jq', '.[] | .name'])])
+
+(cd src && make)
+  O.subshell(lambda: O.run([O.cmd(['cd', 'src'])]) and O.run([O.cmd(['make'])]))
+```
+
+
+## 10. Runtime
+
+### 10.1 `Ops`: the ABI of generated code (`runtime.ops`)
+
+One `Ops` instance per `Session`, injected as `__xoxo__` into every namespace the shell
+executes in. Signatures:
+
+```python
+class Ops:
+    env: MutableMapping[str, object]               # the backend's typed environment
+    def cmd(self, argv: list[str | list[str]], *, redirects: list[list[Redirect]] = (),
+            env: list[tuple[str, str | list[str]]] = ()) -> Command
+    def word(self, *parts: tuple[str, object]) -> list[str]
+    def redir(self, fd: int, op: str, target: str | list[str] | int) -> list[Redirect]
+    def run(self, cmds: list[Command], *, joins: tuple[str, ...] = (),
+            capture: Literal["", "out", "err", "both"] = "",
+            stdin: object = NO_STDIN, bang: bool = False) -> Result
+    def feed(self, value: object, cmds: list[Command], **kw) -> Result   # x |$ p
+    def start(self, cmds: list[Command], *, joins=(), capture="") -> Job
+    def text(self, result: Result) -> str          # check, then strip (§8.2)
+    def check(self, value: T) -> T                 # raise CommandError on failed Result
+    def capture(self, thunk: Callable[[], object]) -> object   # $(L)
+    def subshell(self, thunk: Callable[[], object], *, redirects=()) -> object  # ( L )
+    def last(self) -> Result                       # $?
+    def display(self, value: object) -> None       # REPL display rule
+```
+
+`run` does, in order: (1) build the backend command list: `|&` becomes
+`Redirect(2, "dup", 1)` on the left command; `capture="out"` adds
+`Redirect(1, "w", tmp)` to the last command; `"err"` adds `Redirect(2, "a", tmp)` to
+every command; a `stdin` value is written to a temp file (§8.3) and becomes
+`Redirect(0, "r", tmp)` on the first command; `<<< word` likewise. (2) `flush_std()`.
+(3) `backend.start(commands, background=False).wait()`. (4) read and delete temp files;
+build `Result`; apply `bang`; set `session.last_result`. (5) return.
+
+Words are expanded when `cmd`/`word`/`redir` are evaluated, which Python does left to
+right before `run` is called: all words of a pipeline are expanded before any command
+starts (review G12).
+
+### 10.2 Expansion and conversions (`runtime.expand`, `runtime.convert`)
+
+`expand_word(parts, env)`: tilde on a leading `bare` part; substitute `env`,
+`env_default`, `status`, `value`, `scalar`; a list value multiplies the word like a brace
+expansion (spec §5.3); then glob if any `bare` part has `*`, `?` or a balanced `[…]`.
+Globbing is `glob.glob(pattern, recursive=True)`, sorted, with non-`bare` parts escaped
+by `glob.escape`, hidden files only for patterns starting with `.`. No match: an
+`ExpansionError`. A word containing `://` is not globbed (§17). Unset `$NAME`:
+`ExpansionError`. U uses the detyped string a child would see (`ls $PATH` is one
+argument; review G9). `convert.to_args` implements §8.1 (`bool`, `None` and `Result`
+are errors); `to_stdin_bytes` §8.3; `decode` uses UTF-8 with `surrogateescape`.
+
+### 10.3 Destination, captures and subshells (`runtime.streams`, `runtime.subshell`)
+
+`destination({1: path})` (and `{0: …}`, `{2: …}`) is a context manager:
+`flush_std()`, `saved = os.dup(fd)`, `os.dup2(target_fd, fd)`, and on exit flush and
+restore. Child processes inherit the swapped descriptor at start (E4), so a background
+job keeps the destination it started with (spec §3.3). Python's `print`, callable
+aliases and `os.system` follow it.
+
+- `capture(thunk)`: `with subshell(backend), destination({1: tmp}): value = thunk()`;
+  then if `value` is a `Result`: raise `CommandError` when it failed, else return the
+  stripped text of `tmp`; any other value is returned unchanged (spec §4.1, §12).
+- `subshell(thunk, redirects)`: snapshot cwd, `{k: copy(v) for k in env}`, dirstack and
+  umask; run under `destination(redirects)`; restore everything; catch `SystemExit` from
+  `exit`, clear the backend's pending exit, and return `Result(rc=code)`. Redirections
+  of a group may be `<`, `>`, `>>`, `2>`, `2>>`, `&>`, `&>>` (review G2: the destination
+  is a triple of fds); target-less captures on groups are not in the MVP.
+
+Temp files live in one private directory per session (`tempfile.mkdtemp(prefix="xoxo-")`,
+removed at exit).
+
+### 10.4 Session state (`runtime.session`)
+
+`Session(backend, namespace)` holds `last_result: Result` (initially `<rc=0>`), the
+`Ops` instance and the temp directory. There is one session per process.
+
+### 10.5 The seam: `Backend` (`runtime.backend`)
+
+```python
+class Proc(Protocol):
+    pids: tuple[int, ...]
+    def wait(self) -> tuple[int, ...]       # per-command statuses, normalized:
+                                            # signal n → 128+n; not started → 127
+    @property
+    def done(self) -> bool
+
+class Backend(Protocol):
+    def start(self, commands: Sequence[Command], *, background: bool) -> Proc
+        # commands joined by `|`; raises RedirectError when a target cannot be opened
+    @property
+    def env(self) -> MutableMapping[str, object]     # typed values ($PATH is a list)
+    def env_str(self, name: str) -> str | None       # the string a child process sees
+    @property
+    def dirstack(self) -> list[str]                  # mutable, for subshell()
+    def chdir(self, path: str) -> None               # os.chdir + $PWD/$OLDPWD
+    def take_exit(self) -> int | None                # pending `exit` status, cleared
+    def setup_interactive(self) -> None              # terminal ownership, job control
+    def command_names(self) -> Mapping[str, Literal["alias", "executable"]]
+```
+
+This is the only interface between xoxo and a process runtime. It is data-only and
+path/fd-based (Oils study §7): no xonsh object reaches generated code or users.
+
+### 10.6 `XonshBackend` (`runtime.xonsh_backend`)
+
+| Method | xonsh internals used |
+|---|---|
+| `__init__(namespace)` | `xonsh.built_ins.XSH.load(ctx=namespace, execer=xonsh.execer.Execer(filename="<xonsh>"))`; then pins `XONSH_SUBPROC_CMD_RAISE_ERROR=False`, `XONSH_CAPTURE_ALWAYS=False` (these change what `hiddenobject` does). xonsh's `Execer` stays `XSH.execer` for xonsh's own needs (string aliases, `source`), so xonsh code is never parsed as xoxo (review R5). No `.xonshrc`, no xontribs. |
+| `start` | build `cmds`: each `Command` → `[*argv, *redir_tuples]`, joined by `"\|"`, plus `"&"` when background; `Redirect` → `("<", p)`, `(">", p)`, `(">>", p)`, `("2>", p)`, `("2>>", p)`, `("2>&1",)`, `("1>&2",)`; `envs=[dict(c.env) or None for c in commands]`; `xonsh.procs.specs.run_subproc(cmds, captured="hiddenobject", envs=envs)`. `XonshError` from opening a target → `RedirectError`. Returns `XonshProc(cp)`. |
+| `XonshProc.wait` | `cp.end()`; `cp.proc is None` → `(127,)`; else `cp.pipestatus` with negative `-n` → `128+n`. |
+| `env`, `env_str` | `XSH.env`, `XSH.env.get_detyped(name)` |
+| `dirstack` | `xonsh.dirstack.DIRSTACK` |
+| `chdir` | `os.chdir(path)`; `XSH.env["PWD"] = path` |
+| `take_exit` | read `XSH.exit`, set it to `None` |
+| `setup_interactive` | `xonsh.main._setup_controlling_terminal()` (private), `xonsh.procs.jobs.ignore_sigtstp()`, `XSH.env["XONSH_INTERACTIVE"] = True` (E8) |
+| `command_names` | `XSH.commands_cache.all_commands` (keys) and `XSH.aliases` |
+
+`cd`, `exit`, `jobs`, `fg`, `bg`, `pushd`, `popd`, `alias`, … are xonsh aliases,
+resolved by `run_subproc` like any command (E7). xonsh decorator aliases (`@thread`)
+must be written `$ @thread cmd` (spec §2: `@name` at statement start is a decorator).
+
+`tests/backend/test_xonsh_compat.py` fails loudly when any of these change: xonsh
+version, the `run_subproc` signature, `CommandPipeline.end/proc/pipestatus/returncode`,
+each redirect tuple form above, `XSH.exit`, `DIRSTACK`, `_setup_controlling_terminal`,
+`ignore_sigtstp`, `commands_cache.all_commands`, and the behaviour "uncaptured last
+command of a `hiddenobject` pipeline inherits fd 1".
+
+
+## 11. Errors and source positions
+
+| Error | Where it is raised | What the user sees |
+|---|---|---|
+| Scanner/parser diagnostic | `XoxoSyntaxError` | `File "<xoxo-3>", line 1` + source line + carets under the span + `xoxo: <message>` + `hint: …` |
+| Python syntax error in a P region | `ast.parse`, mapped by `PosMap` | same format; sentinel names stripped from the message |
+| Static check (effect, `it`, captures, `&`, …) | `compiler.checks` / parser | same format |
+| `CommandError` | `Ops.check`, `Ops.text`, `Ops.capture` | top level: one line `xoxo: make -j8: exit status 2`; in a block, plus the innermost xoxo frame's source line and carets |
+| `ExpansionError` / `RedirectError` | `runtime.expand`, backend | one line + the command's source line and carets |
+| any other exception | user code | traceback with frames inside `xoxo/` removed; xoxo source lines from `linecache`; columns already in source coordinates (E5) |
+| `KeyboardInterrupt` during a statement | | `^C`; `$?` = 130 |
+
+`shell.errors.report` finds the innermost frame whose filename is a registered xoxo
+source and uses its `co_positions()` for the carets.
+
+
+## 12. REPL (`shell`)
+
+- **Startup** (`shell.startup.start_session`): create the namespace `{"__name__":
+  "__main__", "__builtins__": builtins}`, `XonshBackend(namespace)`, `Session`,
+  `namespace["__xoxo__"] = session.ops`; if interactive, `backend.setup_interactive()`;
+  run `~/.config/xoxo/rc.xo` unless `--no-rc`. Nothing related to completion is
+  imported before the first prompt (budget F5).
+- **Input loop** (`shell.repl.Repl`): one `PromptSession(multiline=True,
+  key_bindings=…, completer=XoxoCompleter(engine), complete_in_thread=True,
+  complete_while_typing=False, history=FileHistory(config.history_path),
+  auto_suggest=AutoSuggestFromHistory())`. Each accepted input is compiled with
+  `interactive=True` as `<xoxo-N>` and executed (`shell.execute.run_source`). ^C at the
+  prompt clears the buffer; ^D on an empty buffer exits; `exit` (xonsh alias) raises
+  `SystemExit` and ends the loop.
+- **Continuation** (`shell.keys`): Enter at the end of the buffer calls
+  `syntax.status(text)`: `COMPLETE` or `INVALID` → accept (an invalid input is accepted
+  so its error is shown); `INCOMPLETE` → insert a newline and indentation (the current
+  line's, plus four spaces after a `HEADER_COLON` at end of line). Enter elsewhere, or
+  Alt+Enter, inserts a newline. Enter while the completion menu is open accepts the
+  candidate.
+- **`status(text)`** (spec §10, review "Incomplete input"): `INCOMPLETE` when, at the
+  end of the text, the scanner's stack holds an unclosed quote, bracket, `$(`, `?(`,
+  `@(` or group; or the last token is a trailing continuation operator or backslash; or
+  the last logical line is a compound header with an empty suite; or the input started
+  a multi-line block and the last line is not empty. A one-line compound statement
+  (`if a: b()`) is `COMPLETE` (review P9). A trailing capture or `&` is `COMPLETE`.
+  Unrecoverable scanner errors → `INVALID`.
+- **History**: prompt_toolkit's `FileHistory` at `$XDG_STATE_HOME/xoxo/history`.
+  xonsh's history backends are not used (§17).
+- **Prompt** (`shell.prompt`): `config.prompt`, a string or a callable returning text
+  with ANSI escapes (wrapped in ptk `ANSI`). Default `"$ "`. Starship, from `rc.xo`:
+  `xoxo.config.prompt = lambda: $(starship prompt --status=@($?.rc))`. Nothing else
+  (no xonsh prompt fields), as asked in `NOTES/architecture-input.md`.
+- **Job control**: xonsh's, through `setup_interactive` (E8). Background job
+  notifications are printed by xonsh.
+- **Highlighting**: later. It falls out of the scanner: a ptk `Lexer` mapping token
+  kinds to styles (§20).
+
+
+## 13. Completion
+
+### 13.1 Contexts (`completion.contexts`)
+
+From the completion study §4.1, MVP subset:
+
+```python
+class Word:     raw: str; value: str | None        # value None when it has $X, $(…), @(…)
+class CmdName:  prefix: str; quote: Quote; span: Span; stmt_start: bool
+class CmdArg:   argv: tuple[Word, ...]; index: int; prefix: str; quote: Quote; span: Span
+class Redir:    prefix: str; quote: Quote; span: Span
+class EnvAssignVal: name: str; prefix: str; quote: Quote; span: Span
+class EnvVar:   prefix: str; braced: bool; in_dq: bool; span: Span
+class User:     prefix: str; span: Span                       # ~ro|
+class Py:       base: PyBase; prefix: str; span: Span
+                # PyBase = Names() | Attr(chain: tuple[str, ...]) | Typed(cls) | Module(dotted)
+class PyStrPath: prefix: str; quote: str; span: Span          # inside a P string
+class Nothing:  reason: str
+Quote = Literal["", "'", '"']
+```
+
+`analyze(text, cursor)` scans `text[:cursor]` with `stop=cursor` and reads the top
+frame plus the last partial token. It never looks at runtime state (criterion P1).
+`Typed` covers the statically known bases: `str` after a U stage and `|> .` or
+`it.`, and after `$(…).`; `Result` after `$?.` and `?(…).`.
+
+### 13.2 Data sources (`completion.sources`)
+
+```python
+class Sources(Protocol):
+    def commands(self) -> Mapping[str, str]          # name → "alias" | "executable" (xonsh builtins are aliases)
+    def env_names(self) -> Iterable[str]
+    def env_doc(self, name: str) -> str | None
+    def namespace(self) -> Mapping[str, object]      # read with getattr_static only
+    def cwd(self) -> str
+```
+
+The shell implements it over the session and backend. Tests use a dict-backed fake,
+which is what makes the runtime-independence property testable (study §4.8).
+
+### 13.3 Routing (`completion.routes`)
+
+| Context | Providers |
+|---|---|
+| `CmdName` | `commands` (PATH index, aliases); at statement start also `STATEMENT_KEYWORDS` |
+| `CmdArg` | `arg_route(argv[0])`, resolved once per command and cached: builtin spec (`cd`, `pushd` → directories) > carapace (if the command is in `carapace --list`) > paths |
+| `Redir`, `EnvAssignVal`, `PyStrPath` | `paths` |
+| `EnvVar` | `env` (prefix match; doc as meta) |
+| `User` | `users` (`pwd.getpwall()`, cached) |
+| `Py` | `python` (static, §13.5) |
+| `Nothing` | none; the reason goes to the status line |
+
+One provider set per kind, so provider order never matters (study §4.2). Aliases are
+resolved only to choose the route; the text is never rewritten. A route declares whether
+paths are part of its answer; paths are not merged blindly.
+
+### 13.4 External provider: carapace
+
+`carapace <cmd> export <cmd> <argv…> <prefix>` in a subprocess, with
+`timeout=config.completion_timeout`. JSON `values[].value/display/description`,
+`nospace`, `messages` (E10). Values arrive unquoted, so xoxo quotes them (§13.6). Empty
+result with messages → shown as a non-inserting marker. Timeout or failure → marker
+`carapace: timed out` / `carapace: failed` (criterion P4). `carapace --list` (JSON keyed
+by command) is read once during warm-up.
+
+### 13.5 Python completion, static only
+
+- Names: namespace keys ∪ `builtins` ∪ Python keywords.
+- Attributes: a chain of plain names walked with `inspect.getattr_static` from the
+  namespace; `Typed(cls)` bases use the class.
+- `import x` / `from x import`: `pkgutil.iter_modules` (cached at warm-up); attributes
+  only of modules already in `sys.modules`.
+- Calls, subscripts, `it[0].x` and other expressions: no candidates in the MVP (jedi
+  later, study §4.4). Never call user code (criterion P2). Insert names only, never an
+  automatic `(` or `[`.
+
+### 13.6 Ranking and insertion (`completion.rank`, `completion.quoting`)
+
+- Prefix match (case-sensitive; smart-case later). No silent fuzzy tier.
+- Sort key `(hidden, provider_rank, name.casefold(), name)`; `hidden` = leading `_` or
+  `.`, shown only when the prefix starts with it; `provider_rank` keeps carapace's order
+  when it declares one. The sort is total.
+- U insertion (study §4.7): no quote and no specials → as is; whitespace or many
+  specials → open `'…`; a name with `'` → backslash escapes. In an open `'`: raw, `'` →
+  `'\''`. In an open `"`: escape `\\ \" \$` and `\@` before `(`. Directories keep the
+  quote open and end with `/`; finished words get the closing quote and one space.
+  Provider `nospace` honoured. `${NAME` completes to `${NAME}`. Python strings use
+  Python escaping.
+
+### 13.7 Engine and threading (`completion.engine`, `completion.ptk`)
+
+`XoxoCompleter.get_completions` runs on prompt_toolkit's completion thread
+(`complete_in_thread=True`, E6); ptk drops results for a document that changed, which is
+the "generation counter" of the study. `Engine.complete` = `analyze` → route → providers
+→ rank → insertion. Warm-up after the first prompt is idle, in a daemon thread: commands
+index, `carapace --list`, module list. Complete-while-typing is off in the MVP.
+
+### 13.8 Latency budgets and how they are tested
+
+| Budget (study §1.2) | MVP target | Test |
+|---|---|---|
+| F1 `analyze` | ≤ 1 ms p99 on 2 kB | `tests/completion/test_perf.py`: 100 B, 2 kB, 10 kB buffers |
+| F2 in-process kinds (commands, paths ≤ 1k entries, env, Py static) | p95 ≤ 30 ms warm | engine with real `Sources` over a temp dir and a synthetic 5k-command index |
+| F3 external provider | p95 ≤ 100 ms warm; hard timeout 2 s with a marker | fake carapace script with delays (10 ms, 3 s) |
+| F5 startup | no completion import before the first prompt; first Tab ≤ 200 ms | import-time check (`python -X importtime`) and a timed first `complete` |
+| F6 never block typing | completion off the UI thread | REPL test with ptk pipe input: keys typed while a slow fake provider runs are not lost |
+| F7 no wasted work | only routed providers run | fake providers count calls per context table row |
+
+Perf tests carry the `perf` marker; CI runs them in a separate step with thresholds at
+3× the budgets (study §4.8).
+
+
+## 14. State
+
+| State | Lives in | Mutated by |
+|---|---|---|
+| Environment (typed) | `XSH.env` (via `backend.env`) | `$NAME = …` (`O.env`), xonsh builtins (`cd` sets `$PWD`), `subshell` restore |
+| cwd | the process (`os.getcwd()`) | `cd` (xonsh alias), `subshell` restore, Python code |
+| Directory stack | `xonsh.dirstack.DIRSTACK` | `pushd`/`popd`, `subshell` restore |
+| Current destination | file descriptors 0/1/2 of the process | `runtime.streams.destination` only |
+| `$?` (last `Result`) | `Session.last_result` | `Ops.run`, `Job.wait` (every pipeline when it ends) |
+| User namespace | `Session.namespace` (dict; also `XSH.ctx`) | executed code |
+| Aliases, builtins | `XSH.aliases` | `alias` builtin, rc file |
+| Job table | xonsh (`XSH.all_jobs`) | `run_subproc` with `"&"`, `jobs`/`fg`/`bg` |
+| Pending `exit` | `XSH.exit` | xonsh's `exit`; read by `backend.take_exit` |
+| History | `FileHistory` file | the REPL on accept |
+| Source of compiled inputs | `linecache.cache` | `compile_xoxo` |
+| Temp files | session temp dir | `Ops.run`, `capture`, removed after reading |
+| Completion caches | `Engine` (commands index keyed by `$PATH`, routes per command, carapace list, module list, users) | warm-up thread, provider calls |
+| Settings | `xoxo.config.config` | rc file |
+
+
+## 15. Testing
+
+Fast by default: everything except `tests/backend` and `tests/e2e` runs without xonsh
+and without processes. The xonsh session is booted once per test session (≈ 0.4 s).
+Target: the default run under 10 s.
+
+```
+tests/
+├── conftest.py               markers (e2e, perf), fixtures: FakeBackend, FakeSources, xonsh_session
+├── fakes.py                  FakeBackend (records Commands, scripted statuses), FakeSources
+├── cases.py                  shared tables: SPEC §14 and §12 examples, review P6/P2 pairs
+├── test_layers.py            import rules of §5.2
+├── syntax/
+│   ├── test_scanner.py       table: (text, default) → [(token text, kind, mode)]
+│   ├── test_statement_start.py   §7.3 rows (keywords, OPEN-1, P2 errors, `@name`, `@@`)
+│   ├── test_rule1.py         hypothesis: mode of a prefix = mode in the full scan
+│   ├── test_parser.py        source → compact s-expression of the xoxo AST
+│   ├── test_diagnostics.py   each ERROR rule: (text, message substring, span)
+│   └── test_status.py        (text, COMPLETE | INCOMPLETE | INVALID)
+├── compiler/
+│   ├── test_lowering.py      golden: source → ast.unparse(lowered) (seed: §9.6, all of SPEC §14)
+│   ├── test_positions.py     tracebacks and syntax errors point at the xoxo span (E5)
+│   └── test_checks.py        effect rule, free `it`, await/yield/:= errors
+├── runtime/
+│   ├── test_expand.py        word expansion table (FakeBackend env, temp dir for globs)
+│   ├── test_convert.py       §8 tables
+│   ├── test_ops.py           Ops over FakeBackend: Commands built, captures, check rules
+│   ├── test_destination.py   fd swap with real child processes (`sh -c`)
+│   └── test_subshell.py      cwd/env/dirstack/umask restored; exit inside
+├── completion/
+│   ├── contexts.py           the table: ("text with | cursor", expected Context); seeded
+│   │                         with the study's 64 rows
+│   ├── test_contexts.py      runs the table
+│   ├── test_properties.py    prefix property, runtime independence (perturbed FakeSources),
+│   │                         no-exec (trap namespace), stable order (shuffled providers)
+│   ├── test_quoting.py       hypothesis round trip: insert into each quote context, then
+│   │                         parse + expand the word → exactly the name
+│   ├── test_routes.py        fake providers; call counts per kind (F7)
+│   └── test_perf.py          budgets of §13.8 (marker perf)
+├── backend/
+│   ├── test_xonsh_compat.py  every internal of §10.6 (fails loudly on change)
+│   └── test_xonsh_backend.py real pipelines: statuses, redirects, |&, env, 127, signals
+└── e2e/
+    ├── test_scripts.py       `xoxo -c` and files: SPEC §14 lines with real commands
+    └── test_repl.py          ptk pipe input: continuation, Tab, display, `$?`, ^C
+```
+
+Table rows are written as compact Python literals so a row is one line. Golden lowering
+tests compare `ast.unparse` output; `pytest --update-golden` rewrites expected values in
+`tests/compiler/golden/`. A few manual agent-tui scenarios (Tab menus, ^Z/`fg`, `less`)
+are documented in `tests/e2e/README` for releases; they are not part of CI.
+
+
+## 16. Tooling
+
+- **uv** drives everything; no mise (uv covers Python, the venv and the tools).
+- **Build**: hatchling. **Python**: `requires-python = ">=3.12"`; developed on 3.14.
+- **Dependencies**: `xonsh==0.25.*`, `prompt_toolkit>=3.0.50`. The xonsh pin moves only
+  with a passing `test_xonsh_compat.py`.
+- **PEP 735 groups**: `dev = ["pytest>=8", "hypothesis>=6", "ruff>=0.8", "mypy>=1.13",
+  "pre-commit>=4"]`.
+- **Lint/format**: ruff (template's rule set: E, F, B, I, UP, SIM, TCH, RUF), ruff format.
+- **Types**: mypy (the template's choice and xonsh's), `strict = true` for `xoxo.*`;
+  `[[tool.mypy.overrides]] module = "xonsh.*"`, `ignore_missing_imports = true`,
+  `follow_imports = "skip"`.
+- **pytest**: `testpaths = ["tests"]`, markers `e2e`, `perf`; default
+  `addopts = "-m 'not perf'"`.
+- **Entry point**: `[project.scripts] xoxo = "xoxo.cli:main"`.
+- **CI** (`.github/workflows/test.yml`, from the template): Linux, Python 3.12–3.14;
+  `uv sync`, `uv run ruff check`, `uv run ruff format --check`, `uv run mypy src`,
+  `uv run pytest`, then `uv run pytest -m perf`. macOS later.
+
+Commands:
+
+```
+uv sync                       # create .venv with dev group
+uv run xoxo                   # REPL
+uv run pytest                 # tests (no perf)
+uv run pytest -m perf         # latency budgets
+uv run ruff check --fix && uv run ruff format
+uv run mypy src
+uv run xoxo --complete 'git ch'      # completion as JSON, for debugging
+uv run xoxo --dump python file.xo    # lowered Python
+```
+
+
+## 17. Decisions
+
+"Confirm" = needs the author's confirmation (a deviation from or an addition to the
+spec). Everything is chosen to be cheap to change later.
+
+| # | Topic | Spec § / tag | Decision (MVP) | Rationale | Confirm |
+|---|---|---|---|---|---|
+| 1 | Running on xonsh | §13, first session | Bypass `Execer`; own Python AST; call only `run_subproc(…, captured="hiddenobject")`. xonsh's `Execer` stays `XSH.execer` for xonsh code. | E1; no xonsh parser on the path; avoids two front ends on one execer (review R5). | no |
+| 2 | Stream wiring | §3.3, §4.3, §8.3 | Captures, `2>` over every command, stdin values: redirections to temp-file paths. Never xonsh's capture modes. | E2; avoids xonsh's threadable/PTY guessing; one mechanism. | no |
+| 3 | Current destination | §3.3, §12 | fd 0/1/2 swap with `dup2` for the dynamic extent; flush `sys.stdout` before each pipeline. No `ContextVar`/`sys.stdout` proxy. | E4; covers children, `print`, aliases at once (review R2). Output of other user threads during a capture goes to the capture. | yes (§12 wording) |
+| 4 | REPL | – | Own ptk `PromptSession`; reuse xonsh terminal/job control only. | `PromptToolkitShell` is tied to the execer in `default`, `_push`, the Enter binding and its completer (E6, E8). | no |
+| 5 | History | §13 | ptk `FileHistory`; no xonsh history backend. | Simple; xonsh's history is coupled to its shell. | no |
+| 6 | Python version | §6, completion S2 | `>=3.12`. | PEP 701 lexing then matches `ast.parse` on every supported version; no spec change needed for rule 1. | yes (light) |
+| 7 | `&&`/`\|\|` legality and P operands | §3.1, §7, OPEN-I, OPEN-J (blocker C1) | List context (review C1); an operand followed by `&&`/`\|\|` must end in U; `@ X` only as last operand; OPEN-I disappears. | review O-IJ; `make && @ notify()` still works. | yes |
+| 8 | `L &` | §4.2 (blocker R1) | `&` only on a statement that is one pipeline of commands, and as `?(p &)`. `a && b &`, `( … ) &` are errors. | cwd is process-global; no fork (review R1). | yes |
+| 9 | OPEN-A | §4.1 | Whole list. | spec draft, review | no |
+| 10 | OPEN-B | §3.1 | bash: equal precedence, left associative. | spec draft, review O-B | no |
+| 11 | OPEN-H | §6.2 | Coconut's level (just above `\|`). | spec draft; enables Appendix A | no |
+| 12 | OPEN-G | §6.2 | One level, left associative; chained `<\|` is an error. | review O-G | yes (light) |
+| 13 | OPEN-K | §4.3 | `?(L)` and target-less `>`, `2>`, `&>` in. `?>` **out of the MVP** until the spelling pass (review P6: one space truncates a file). `.outerr` dropped; `&>` = `> 2>`. | review O-K, R4 | yes |
+| 14 | OPEN-E | §5.2 | As stated, plus: lone `$` literal in `"…"`; `@(list)` in `"…"` is an error; `${NAME:-x}` default is literal without whitespace or `}`; bare-word `\` escapes only U-special characters (`rg \bfoo\b` works); a string prefix glued to a quote (`f"…"`) is an error. | review G5, G6, G7; language.md "\ sans quotes" | yes |
+| 15 | OPEN-F | §2 | `@@` only as the first statement of a file; no `$$`; nothing at the prompt. | keeps rule 1 per file (review O-F, A5) | yes |
+| 16 | OPEN-1 | §2 | Yes, with the first word lexed by U rules; `a, b = …`, `d[a + b] = …`, `x: int = …` at top level are errors with hint `@ `. | review P2 | no (details: light) |
+| 17 | OPEN-5 | §5.1 | No `@name` shorthand. | spec draft | no |
+| 18 | OPEN-8 | §9.2 | Never raise: `?(…)`, `$ L` as value, `! p`, non-last operands of `&&`/`\|\|`. Always raise `CommandError`: `$(L)` whose value is a failed `Result`; a failed pipeline left of `\|>` or `\|$`. Statements in scripts/blocks/functions: raise when the last operand fails (bash `set -e` rule, static). Interactive top-level statements: never raise; set `$?`. Command not found: `Result` with rc 127. Expansion errors: exceptions. | review O-8; YSH does the same for `$(…)` (Oils study) | yes |
+| 19 | OPEN-M | §5.1 | Out of the MVP (author: sugar later). | author | no |
+| 20 | Statement keywords | §2, review P1 | A keyword counts when followed by whitespace, `:`, `(`, `;` or EOL. `and as in is or` removed from the list. `type`/`match` stay P (settled); review's `type`-lookahead proposal not adopted. | review P1; `as -o x.o x.s` keeps working | yes |
+| 21 | Display rule | §9.3, review C2 | Display when the root is a P node or a value pipe ending in P and the value is not `None`; pipelines, groups, `&&`, `\|\|`, `\|$`, `p <\| x` display nothing. | fixes the spec's own example | yes (light) |
+| 22 | Newline in groups | review G1 | Inside `( … )`, `$(`, `?(`: newline = `;` (unless continued); `$(a; b)` allowed. | bash | yes (light) |
+| 23 | Group redirections | review G2 | `<`, `>`, `>>`, `2>`, `2>>`, `&>`, `&>>` on groups (fd swap of 0/1/2); no target-less captures on groups. | free with decision 3 | no |
+| 24 | Signal statuses | review G10 | `rc = 128 + n` for a signal (xonsh gives `-n`, E8). | bash users read `$?` | yes (light) |
+| 25 | `x \|> f` evaluation order | §12, review C5 | `F(X)` as written in §12 (`f` evaluated first). | the spec is the reference; changing it later touches one lowering rule | yes |
+| 26 | `await`/`yield`/`:=` in a function side or `$(…)` | review G4 | Compile error. | lambdas would misbehave silently | no |
+| 27 | `.out`/`.err` | review G10 | Decoded (UTF-8, `surrogateescape`), not stripped. `$(…)` and `p \|> f` values are stripped (§8.2). | keeps raw data available | no |
+| 28 | `2>&1` order | §5.4 | Merges into wherever stdout finally goes, whatever the order (xonsh semantics); `2>&1 > f` differs from bash. | xonsh maps it to `stderr=STDOUT` | yes (light) |
+| 29 | Expansion order | §3.3, review G12 | All words of a pipeline are expanded left to right before any command starts. | deterministic; both runtimes can do it | no |
+| 30 | `$?` | review C6 | Set by every pipeline when it ends, and by nothing else. | bash | no |
+| 31 | Brace expansion | §5.1 | Error "not implemented yet" in the MVP. | principle 5 | no |
+| 32 | Globbing details | review G8 | `glob.glob(recursive=True)`, sorted; unmatched `[`/`]` and `[]` literal; a word containing `://` is not globbed. | `curl https://x/api?a=1` | yes |
+| 33 | `&` followed by text | review P5 | In a list, `&` followed by anything but a comment or `)` is an error. | `make 2> &1` typo | no |
+| 34 | `@(x)` alone at top level | review P6 | Error with hints `$ @(x)` / `@ x`. | silent wrong reading otherwise | yes (light) |
+| 35 | Builtins | §13 | xonsh's aliases as they are; no xoxo registry yet; xonsh decorator aliases need `$ @thread cmd`. | no speculative abstraction; the registry comes with the own runtime | no |
+| 36 | Configuration | – | `~/.config/xoxo/rc.xo` (xoxo syntax); `~/.xonshrc` and xontribs not loaded; settings in `xoxo.config`. | xonsh rc files are xonsh syntax | yes (light) |
+| 37 | Script arguments | review G9 | `sys.argv` in P. | no positional parameter syntax yet | no |
+| 38 | One-line nested compound statements | §2 | Out (`if a: if b: x()` and `else` binding); a simple statement after a header is in. | needs a rewrite to indented blocks | no |
+| 39 | Arrow lambdas | §6.3 | Out (error "not implemented yet"). | cover grammar; review P8 open points | no |
+| 40 | Awaitable jobs | §13 | Out; `Job.wait()` only. | author | no |
+| 41 | Top-level `f(x)` without `@ ` | review A3 | Not adopted; `(` in a word gives an error with hint `@ `. | spec change; can be added later without breaking anything | yes (proposal) |
+| 42 | Subshell contents | §4.4, review G11 | Restore cwd, env, dirstack and umask; `exit` inside returns its status. | review R6, G11 | no |
+| 43 | Spec edits suggested by the completion study | §1, §2, §6, §11 | Treated as already made in this design: `\|` switches to U only in U; OPEN-1 look-ahead stated; §11 is normative via the context table; P lexing pinned (decision 6). | completion study §3.4 | yes (spec text) |
+
+
+## 18. MVP scope
+
+### In
+
+- **Statements**: U statements (lists); every Python statement; statement-start rules
+  (§7.3); `;`; blocks with P default; a simple statement after a header on the same
+  line; decorators; `@@` as first line of a file.
+- **U**: commands; words (bare text, escapes, `'…'`, `"…"`, triple quotes, `$NAME`,
+  `${NAME}`, `${NAME:-default}`, `$?`, `$(L)`, `@(X)`, globs `* ? […] **`, `~`,
+  `~user`); `NAME=v cmd`; `@(list)` in command position; all redirections of §5.4;
+  target-less captures `>`, `2>`, `&>` where delivered; pipelines `|`, `|&`; `! p`;
+  `&&`/`||` (decision 7); groups `( L )` with redirections; `p &` and `?(p &)`;
+  comments; continuation lines.
+- **Forms**: `$ L` (statement and the allowed P positions of §7), `?(L)`, `$(L)`
+  (subshell, capture, strip), `@(X)`, `$NAME` in P (read, assign, augment, `del`), `$?`.
+- **Value pipes**: `|>` with all three function-side forms and `it`; `<|` (P and U left
+  sides); `|$ `.
+- **Semantics**: `Result`, `CommandError`, failure rules (decision 18), display rule,
+  effect rule, subshells, current destination.
+- **Shell**: REPL with multiline input, history, auto-suggest, completion, prompt
+  callable, job control and ^C through xonsh; `xoxo FILE`, `xoxo -c`, rc file,
+  `--complete`, `--dump`.
+- **Completion**: contexts and table, commands, paths, env vars, `~user`, Python static
+  names/attributes/modules, carapace for arguments, xoxo quoting, timeouts with markers,
+  budgets F1–F3, F5–F7.
+- **Errors** at xoxo source positions (§11).
+
+### Out (later)
+
+| Item | Why |
+|---|---|
+| `?>` | spelling pass pending (decision 13) |
+| `.outerr` | needs a reader loop; `2>&1 >` covers the need |
+| `${ L }`, `<(…)`, `{ …; }` | post-MVP in the spec |
+| Brace expansion | not essential; error until implemented |
+| Arrow lambdas, one-line nested compound statements | §17 rows 38–39 |
+| Splitting capture, `$=NAME` (OPEN-M), glob/word list in P | author: sugar later |
+| `&` on lists and groups; awaitable jobs | decisions 8, 40 |
+| `await`/`yield`/`:=` in function sides | decision 26 |
+| `it` lint (review P7) | diagnostics, not semantics |
+| jedi, fish and bash coprocesses, carapace static-tree and narrowing caches, xompletions adapter, fuzzy tier, complete-while-typing | completion study §4.9 "later" |
+| Highlighting | cheap once the scanner exists (§20) |
+| `.xo` imports (import hook), xontribs, `.xonshrc` | not needed for an interactive shell |
+| `pipefail` option, bash-style unmatched glob option | runtime options, later |
+
+Borderline calls: **`|$ ` and `<|` are in**: they share the stdin-from-value mechanism
+with `<<<` and are the U side of value pipes. **Arrow lambdas are out**: they are pure P
+sugar, and `lambda` works. **Brace expansion is out but an error**, so adding it later
+breaks nothing. **carapace is the only external completer**: it covers the most commands
+with structured, unquoted output; fish/bash bridges need persistent coprocesses (more
+code) and are next.
+
+
+## 19. Risks
+
+1. **fd-level destination and threads.** A user thread printing during `$(…)` writes
+   into the capture. Acceptable for a single-threaded shell; documented.
+2. **xonsh internals.** `_setup_controlling_terminal` is private; `run_subproc`, the
+   redirect tuple forms, `XSH.exit` and `DIRSTACK` are internal. Mitigation: exact
+   version range and `test_xonsh_compat.py`.
+3. **Per-command overhead.** ≈ 28 ms per `/bin/true` on xonsh (E1; the Oils study saw
+   17–36 ms). Loops over many commands in scripts will feel slow. Accepted for now; the
+   `Backend` seam is where a faster runtime goes.
+4. **Error messages from Python's parser** mention rewritten text. Sentinel names are
+   stripped, but some messages may still read oddly for xoxo-specific input.
+5. **`2>&1` ordering** differs from bash (decision 28).
+6. **Python completion is shallow** in the MVP (no inference through calls).
+
+
+## 20. Future
+
+- **Own runtime.** Implement `Backend` in pure Python: `os.posix_spawn`/`fork+exec` per
+  command, process groups and terminal hand-off, using Oils' `core/process.py`
+  (`FdState`, `Process`, `Pipeline`, `JobControl`, `Waiter`) as the reference design.
+  Builtins move behind a xoxo registry then. Each U command becomes a Python process
+  object; `|` connects them one by one (spec §13 already allows that order).
+- **Highlighting.** A ptk `Lexer` over `scan()` tokens, styled by `Tok` and `Mode`.
+- **tree-sitter grammar** for editors, checked against the completion context table and
+  the scanner test table as a conformance suite (completion study §3.3).
+- **Completion**: jedi in safe mode on shadow Python (study §4.4), fish/bash persistent
+  coprocesses, carapace static-tree cache, narrowing cache.
+- **Language**: `?>` (respelled), splitting capture and `$=NAME`, a word-list form in P,
+  arrow lambdas, Coconut-like one-line nested blocks, `.xo` import hook, none-aware and
+  composition operators (spec §6.4).
