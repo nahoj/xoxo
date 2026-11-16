@@ -1,0 +1,158 @@
+"""The conversion tables of SPEC §8: one row per behaviour."""
+
+import os
+from collections.abc import Iterator
+from pathlib import Path, PurePosixPath
+
+import pytest
+
+from xoxo.runtime.convert import decode, strip_text, to_args, to_scalar, to_stdin_bytes
+from xoxo.runtime.types import ExpansionError, Result
+
+
+def gen() -> Iterator[object]:
+    yield "a"
+    yield 2
+
+
+class FsPath:
+    """An `os.PathLike` that is not a `Path`."""
+
+    def __fspath__(self) -> str:
+        return "/fs/path"
+
+
+class BytesPath:
+    def __fspath__(self) -> bytes:
+        return b"/b/\xff"
+
+
+# (value, arguments)
+ARGS = [
+    ("x y", ["x y"]),
+    ("", [""]),
+    (Path("a/b"), ["a/b"]),
+    (PurePosixPath("c"), ["c"]),
+    (FsPath(), ["/fs/path"]),
+    (b"bytes", ["bytes"]),
+    (b"\xff", [os.fsdecode(b"\xff")]),
+    (BytesPath(), [os.fsdecode(b"/b/\xff")]),
+    (3, ["3"]),
+    (-1, ["-1"]),
+    (1.5, ["1.5"]),
+    (["a", "b"], ["a", "b"]),
+    (("a", 1, 2.5), ["a", "1", "2.5"]),
+    ([1, "a", Path("p")], ["1", "a", "p"]),
+    ([], []),
+    ((), []),
+    (range(3), ["0", "1", "2"]),
+    (gen(), ["a", "2"]),
+    ({"k": 1}, ["k"]),  # a dict is an iterable: its keys
+    ({"x"}, ["x"]),
+    ([b"b", Path("q")], ["b", "q"]),
+]
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"), ARGS, ids=[repr(v)[:24] for v, _ in ARGS]
+)
+def test_to_args(value: object, expected: list[str]) -> None:
+    assert to_args(value) == expected
+
+
+# (value, a word of the message)
+BAD = [
+    (None, "None"),
+    (True, "bool"),
+    (False, "bool"),
+    (Result(0), "Result"),
+    (object(), "object"),
+    ([["x"]], "list"),  # an element must be a scalar
+    ([None], "None"),
+    ([True], "bool"),
+    (["a", ("b",)], "tuple"),
+    (lambda: 1, "function"),
+]
+
+
+@pytest.mark.parametrize(("value", "word"), BAD, ids=[w + repr(v)[:20] for v, w in BAD])
+def test_to_args_errors_name_the_type(value: object, word: str) -> None:
+    with pytest.raises(ExpansionError, match=word):
+        to_args(value)
+
+
+# `to_scalar` is the scalar rows only: inside "…" a list is an error (decision 14).
+SCALARS = [
+    ("a", "a"), (Path("p"), "p"), (b"b", "b"), (7, "7"), (0.5, "0.5"), (FsPath(), "/fs/path"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("value", "expected"), SCALARS)
+def test_to_scalar(value: object, expected: str) -> None:
+    assert to_scalar(value) == expected
+
+
+@pytest.mark.parametrize(
+    ("value", "word"), [(["a"], "list"), ([], "list"), (None, "None"), (True, "bool")]
+)
+def test_to_scalar_refuses_everything_else(value: object, word: str) -> None:
+    with pytest.raises(ExpansionError, match=word):
+        to_scalar(value)
+
+
+def test_decode_and_back() -> None:
+    assert decode(b"h\xc3\xa9") == "hé"
+    assert decode(b"") == ""
+    raw = b"a\xffb"
+    assert os.fsencode(decode(raw)) == raw  # undecodable bytes survive a round trip
+
+
+STRIPS = [
+    ("a\n\n", "a"), ("a", "a"), ("a\nb\n", "a\nb"), ("\n\n", ""), ("", ""),
+    ("a \n", "a "), ("a\r\n", "a\r"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), STRIPS)
+def test_strip_text(text: str, expected: str) -> None:
+    assert strip_text(text) == expected
+
+
+# (value, bytes written)
+STDIN = [
+    ("x", b"x\n"),
+    ("x\n", b"x\n"),
+    ("x\n\n", b"x\n\n"),
+    ("", b""),
+    ("\n", b"\n"),
+    ("é", "é\n".encode()),
+    (decode(b"a\xff"), b"a\xff\n"),
+    (b"raw", b"raw"),
+    (b"", b""),
+    (["a", "b"], b"a\nb\n"),
+    ([], b""),
+    (("a",), b"a\n"),
+    (["a", b"b"], b"a\nb\n"),
+    (["a\n"], b"a\n\n"),  # each element is a line, whatever it ends with
+    ([""], b"\n"),
+    ((s for s in ("x", "y")), b"x\ny\n"),
+]
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"), STDIN, ids=[repr(v)[:30] for v, _ in STDIN]
+)
+def test_to_stdin_bytes(value: object, expected: bytes) -> None:
+    assert to_stdin_bytes(value) == expected
+
+
+STDIN_BAD = [
+    (None, "None"), (3, "int"), (True, "bool"), (Result(0), "Result"), ([1], "int"),
+    (["a", None], "None"), ([["a"]], "list"), (Path("p"), "PosixPath"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("value", "word"), STDIN_BAD, ids=[w for _, w in STDIN_BAD])
+def test_to_stdin_bytes_errors(value: object, word: str) -> None:
+    with pytest.raises(ExpansionError, match=word):
+        to_stdin_bytes(value)

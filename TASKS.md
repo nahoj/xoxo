@@ -451,7 +451,7 @@ against 1 ms): budget restated per keystroke and met with line-start checkpoints
 - [x] T3.0 M2 review fixes
 - [x] T3.1 Frame classes per kind
 - [x] T3.2 Scanner handlers as modules
-- [ ] T3.3 Conversions (`runtime.convert`)
+- [x] T3.3 Conversions (`runtime.convert`)
 - [ ] T3.4 Word expansion (`runtime.expand`)
 - [ ] T3.5 Parser: words and env assignments
 - [ ] T3.6 Lowering of words and env assignments

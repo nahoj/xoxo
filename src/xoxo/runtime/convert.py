@@ -1,0 +1,79 @@
+"""Conversions between Python values, arguments, text and stdin (SPEC §8).
+
+Pure functions of values; the expansion (``expand``) and ``Ops`` use them.
+"""
+
+import os
+from collections.abc import Iterable
+
+from xoxo.runtime.types import ExpansionError
+
+_SCALARS = (str, bytes, os.PathLike, int, float)
+
+
+def _describe(value: object) -> str:
+    return "None" if value is None else type(value).__name__
+
+
+def _is_scalar(value: object) -> bool:
+    """Whether ``to_scalar`` has a row for it (a `bool` has none, though an `int`)."""
+    return isinstance(value, _SCALARS) and not isinstance(value, bool)
+
+
+def to_scalar(value: object) -> str:
+    """One argument from a `str`, path, `bytes`, `int` or `float` (SPEC §8.1).
+
+    This is the conversion inside `"…"`, where a list is an error (decision 14).
+    """
+    if isinstance(value, str):
+        return value
+    if isinstance(value, bytes | os.PathLike):
+        return os.fsdecode(value)
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        return str(value)
+    raise ExpansionError(f"cannot use a {_describe(value)} as an argument")
+
+
+def to_args(value: object) -> list[str]:
+    """The arguments a value stands for: one for a scalar, one per element of another
+    iterable, none for an empty one (SPEC §8.1)."""
+    if _is_scalar(value):
+        return [to_scalar(value)]
+    if isinstance(value, Iterable):
+        return [to_scalar(item) for item in value]
+    raise ExpansionError(f"cannot use a {_describe(value)} as an argument")
+
+
+def decode(data: bytes) -> str:
+    """Process output as text: UTF-8, undecodable bytes kept as surrogate escapes."""
+    return data.decode("utf-8", "surrogateescape")
+
+
+def strip_text(text: str) -> str:
+    """Captured text as a value: without its trailing newlines (SPEC §8.2)."""
+    return text.rstrip("\n")
+
+
+def to_stdin_bytes(value: object) -> bytes:
+    """The bytes a value feeds to a command's stdin (SPEC §8.3)."""
+    if isinstance(value, str):
+        data = _encode(value)
+        return data if not data or data.endswith(b"\n") else data + b"\n"
+    if isinstance(value, bytes):
+        return value
+    if isinstance(value, Iterable):
+        return b"".join(_line(item) for item in value)
+    raise ExpansionError(f"cannot send a {_describe(value)} to stdin")
+
+
+def _encode(text: str) -> bytes:
+    return text.encode("utf-8", "surrogateescape")
+
+
+def _line(item: object) -> bytes:
+    """An element of an iterable value: one line."""
+    if isinstance(item, str):
+        return _encode(item) + b"\n"
+    if isinstance(item, bytes):
+        return item + b"\n"
+    raise ExpansionError(f"cannot send a {_describe(item)} to stdin")
