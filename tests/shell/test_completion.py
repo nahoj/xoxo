@@ -1,0 +1,196 @@
+"""Tab in the REPL: ptk's completer, pipe input, and keys typed during a slow provider."""
+
+import threading
+import time
+from typing import Any
+
+import pytest
+from prompt_toolkit.completion import CompleteEvent
+from prompt_toolkit.document import Document
+from prompt_toolkit.input import create_pipe_input
+from prompt_toolkit.output import DummyOutput
+
+from tests.fakes import FakeBackend, FakeSources
+from xoxo.completion import routes
+from xoxo.completion.contexts import CmdName, Context
+from xoxo.completion.engine import Engine
+from xoxo.completion.providers import carapace
+from xoxo.completion.ptk import XoxoCompleter
+from xoxo.completion.results import Candidate, ProviderResult
+from xoxo.completion.sources import Sources
+from xoxo.runtime import Session
+from xoxo.shell.completer import LazyCompleter
+from xoxo.shell.repl import Repl
+
+TAB, ENTER, CTRL_D = "\t", "\r", "\x04"
+
+
+@pytest.fixture(autouse=True)
+def without_carapace(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(carapace, "commands", lambda: frozenset())
+
+
+def completer(**commands: str) -> XoxoCompleter:
+    return XoxoCompleter(Engine(FakeSources(commands=commands)))
+
+
+def completions(text: str, shell: XoxoCompleter) -> list[Any]:
+    document = Document(text, len(text))
+    return list(
+        shell.get_completions(document, CompleteEvent(completion_requested=True))
+    )
+
+
+def test_completions_are_relative_to_the_cursor() -> None:
+    found = completions("ls | gi", completer(git="executable", gist="alias"))
+    assert [(c.text, c.start_position) for c in found] == [("gist ", -2), ("git ", -2)]
+    assert found[0].display_meta_text == ""
+
+
+def test_the_display_and_meta_come_from_the_engine() -> None:
+    shell = XoxoCompleter(
+        Engine(FakeSources(env={"HOME": "/h"}, env_docs={"HOME": "Home."}))
+    )
+    (found,) = completions("echo $HO", shell)
+    assert (found.text, found.display_text, found.display_meta_text) == (
+        "HOME",
+        "HOME",
+        "Home.",
+    )
+
+
+def test_a_marker_is_shown_and_inserts_nothing() -> None:
+    (marker,) = completions("# a comment", completer())
+    assert (marker.text, marker.start_position, marker.display_text) == (
+        "",
+        0,
+        "a comment",
+    )
+
+
+# --- the REPL --------------------------------------------------------------------
+
+
+def run_repl(
+    keys: list[tuple[float, str]], shell_completer: Any = None, **commands: str
+) -> FakeBackend:
+    """Type ``keys`` (each after a delay) into a REPL over a fake backend."""
+    backend = FakeBackend()
+    session = Session(backend, {})
+    session.namespace["__xoxo__"] = session.ops
+    shell_completer = shell_completer or completer(**commands)
+    with create_pipe_input() as pipe:
+        shell = Repl(
+            session, input=pipe, output=DummyOutput(), completer=shell_completer
+        )
+
+        def type_keys() -> None:
+            for delay, text in keys:
+                time.sleep(delay)
+                pipe.send_text(text)
+
+        typist = threading.Thread(target=type_keys)
+        typist.start()
+        shell.run()
+        typist.join()
+    return backend
+
+
+def argvs(backend: FakeBackend) -> list[tuple[str, ...]]:
+    return [commands[0].argv for commands in backend.started]
+
+
+def test_tab_completes_a_command_and_enter_runs_it() -> None:
+    backend = run_repl(
+        [(0, "gzi"), (0.05, TAB), (0.3, ENTER), (0.1, CTRL_D)],
+        gzip="executable",
+        gzexe="alias",
+    )
+    assert argvs(backend) == [("gzip",)]
+
+
+def test_enter_accepts_the_candidate_of_the_menu_without_running() -> None:
+    keys = [
+        (0, "gz"),
+        (0.05, TAB),
+        (0.3, TAB),
+        (0.2, ENTER),
+        (0.2, ENTER),
+        (0.1, CTRL_D),
+    ]
+    backend = run_repl(keys, gzip="executable", gzexe="alias")
+    # the first Enter takes the candidate (`gzexe`, first in order), the second runs it
+    assert argvs(backend) == [("gzexe",)]
+
+
+def slow_routes(monkeypatch: pytest.MonkeyPatch, seconds: float) -> None:
+    def slow(ctx: Context, sources: Sources) -> ProviderResult:
+        time.sleep(seconds)
+        return ProviderResult((Candidate("echo", "command"),))
+
+    monkeypatch.setitem(routes.ROUTES, CmdName, (slow,))
+
+
+def test_keys_typed_while_a_provider_is_slow_are_not_lost(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """F6: the completion runs off the UI thread; the keys after Tab reach the buffer,
+    and the answer for the old text is dropped."""
+    slow_routes(monkeypatch, 0.6)
+    keys = [(0, "ec"), (0.05, TAB), (0.1, "ho hi"), (0.1, ENTER), (0.9, CTRL_D)]
+    started = time.perf_counter()
+    backend = run_repl(keys)
+    assert argvs(backend) == [("echo", "hi")]
+    assert time.perf_counter() - started < 5
+
+
+def test_the_prompt_stays_usable_during_a_slow_completion(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    slow_routes(monkeypatch, 0.5)
+    keys = [
+        (0, "ec"),
+        (0.05, TAB),
+        (0.05, "ho a"),
+        (0.05, ENTER),
+        (0.05, "true"),
+        (0.05, ENTER),
+        (0.8, CTRL_D),
+    ]
+    backend = run_repl(keys)
+    assert argvs(backend) == [("echo", "a"), ("true",)]
+
+
+# --- lazy ------------------------------------------------------------------------
+
+
+def test_the_lazy_completer_is_made_once_on_first_use() -> None:
+    made: list[XoxoCompleter] = []
+
+    def factory() -> XoxoCompleter:
+        made.append(completer(git="executable"))
+        return made[-1]
+
+    lazy = LazyCompleter(factory)
+    assert made == []
+    for _ in range(2):
+        found = list(lazy.get_completions(Document("gi", 2), CompleteEvent()))
+        assert [c.text for c in found] == ["git "]
+    assert len(made) == 1
+
+
+def test_start_builds_the_completer_and_warms_it_up_once() -> None:
+    warmed: list[str] = []
+
+    class Warm(XoxoCompleter):
+        def warm_up(self) -> None:
+            warmed.append("up")
+
+    lazy = LazyCompleter(lambda: Warm(Engine(FakeSources())))
+    lazy.start()
+    lazy.start()
+    for _ in range(100):
+        if warmed:
+            break
+        time.sleep(0.02)
+    assert warmed == ["up"]

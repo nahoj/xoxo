@@ -1,11 +1,13 @@
 """The interactive input loop (ARCHITECTURE.md §12)."""
 
 from prompt_toolkit import PromptSession
+from prompt_toolkit.completion import Completer
 from prompt_toolkit.input import Input
 from prompt_toolkit.output import Output
 
 from xoxo.runtime import Session
 from xoxo.runtime.types import Result
+from xoxo.shell.completer import LazyCompleter, session_completer
 from xoxo.shell.execute import exit_code, run_source
 from xoxo.shell.keys import make_bindings
 from xoxo.shell.prompt import prompt_text
@@ -23,11 +25,16 @@ class Repl:
         *,
         input: Input | None = None,
         output: Output | None = None,
+        completer: Completer | None = None,
     ) -> None:
         self.session = session
+        self.completer = completer or LazyCompleter(lambda: session_completer(session))
         self.prompt: PromptSession[str] = PromptSession(
             multiline=True,
             key_bindings=make_bindings(),
+            completer=self.completer,
+            complete_in_thread=True,
+            complete_while_typing=False,
             input=input,
             output=output,
         )
@@ -37,7 +44,7 @@ class Repl:
         """Loop until ^D on an empty line or `exit`; return the exit status."""
         while True:
             try:
-                text = self.prompt.prompt(prompt_text())
+                text = self.prompt.prompt(prompt_text(), pre_run=self._warm_up)
             except KeyboardInterrupt:  # ^C at the prompt clears the line
                 continue
             except EOFError:  # ^D on an empty line
@@ -48,6 +55,11 @@ class Repl:
                 self._execute(text)
             except SystemExit as exit_:
                 return exit_code(exit_)
+
+    def _warm_up(self) -> None:
+        """Once the prompt is up, build the completion indexes in the background."""
+        if isinstance(self.completer, LazyCompleter):
+            self.completer.start()
 
     def _execute(self, text: str) -> None:
         self.count += 1
