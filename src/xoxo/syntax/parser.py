@@ -15,6 +15,7 @@ from xoxo.syntax.nodes import (
     Lit,
     Module,
     PRegion,
+    PySubst,
     Redir,
     RedirOp,
     ResultForm,
@@ -36,7 +37,6 @@ from xoxo.syntax.tokens import Frame, Mode, QuoteFrame, Tok, Token
 # What the user sees for a token kind the parser does not handle yet.
 _NOT_IMPLEMENTED = {
     Tok.SUBST_OPEN: "`$(…)`",
-    Tok.PSUBST_OPEN: "`@(…)`",
     Tok.GROUP_OPEN: "groups",
     Tok.AND_AND: "`&&` and `||`",
     Tok.OR_OR: "`&&` and `||`",
@@ -137,17 +137,18 @@ class _Parser:
     # --- grammar -------------------------------------------------------------------
 
     def module(self) -> Module:
-        whole = Span(0, len(self.src.text))
-        region = self._region("module", whole)
-        return Module(whole, region, Mode.P if self.file_default_p else self.default)
+        region = self._region("module", 0)
+        return Module(
+            region.span, region, Mode.P if self.file_default_p else self.default
+        )
 
     def _region(
-        self, kind: Literal["module", "expr"], span: Span, closer: Tok | None = None
+        self, kind: Literal["module", "expr"], start: int, closer: Tok | None = None
     ) -> PRegion:
-        """The Python text of ``span`` and the xoxo forms in it: tokens are read up to
-        ``closer`` (not consumed) or the last one. Text pieces are exact source slices;
-        each form is a hole, and `@ ` and `@@` are dropped (A§8, A§9.2)."""
-        pieces = _Pieces(self.src.text, span.start)
+        """The Python text from ``start`` and the xoxo forms in it: tokens are read up
+        to ``closer`` (not consumed) or the last one. Text pieces are exact source
+        slices; each form is a hole, and `@ ` and `@@` are dropped (A§8, A§9.2)."""
+        pieces = _Pieces(self.src.text, start)
         while (token := self._peek()) is not None and token.kind is not closer:
             match token.kind:
                 case Tok.STMT_U:
@@ -176,7 +177,8 @@ class _Parser:
                 case _:
                     raise self._not_implemented(token)
             self.i += 1
-        return PRegion(span, pieces.finish(span.end), kind)
+        end = len(self.src.text) if token is None else token.start
+        return PRegion(Span(start, end), pieces.finish(end), kind)
 
     def _after_blanks(self, offset: int) -> int:
         """``offset`` moved past the spaces and tabs that follow it."""
@@ -204,6 +206,15 @@ class _Parser:
         following = self._peek()
         opener = self._next() if following and following.kind is Tok.OPEN_U else start
         pipeline = self._pipeline(opener)
+        if opener.kind is not Tok.OPEN_U and _is_lone_subst(pipeline):
+            raise XoxoSyntaxError(
+                Diagnostic(
+                    pipeline.span,
+                    "`@(…)` alone is not a statement",
+                    "write `$ @(x)` to run the command, `@ x` for the value",
+                ),
+                self.src,
+            )
         first = opener.start if opener.kind is Tok.OPEN_U else pipeline.span.start
         span = Span(first, pipeline.span.end)
         operand = PRegion(span, (Hole(pipeline.span, pipeline),), "expr")
@@ -365,6 +376,8 @@ class _Parser:
                 _add(parts, Lit(span, inner, True, False))
             case Tok.DQ_OPEN:
                 self._double_quoted(parts, token)
+            case Tok.PSUBST_OPEN:
+                parts.append(self._py_subst(token, in_dq=False))
             case Tok.VAR | Tok.VAR_BRACED | Tok.VAR_DEFAULT | Tok.STATUS:
                 parts.append(self._substitution(token, in_dq=False))
             case _:
@@ -384,12 +397,25 @@ class _Parser:
                     _add(parts, Lit(span, escaped, True, True))
                 case Tok.VAR | Tok.VAR_BRACED | Tok.VAR_DEFAULT | Tok.STATUS:
                     parts.append(self._substitution(token, in_dq=True))
+                case Tok.PSUBST_OPEN:
+                    self.i += 1
+                    parts.append(self._py_subst(token, in_dq=True))
+                    continue
                 case _:
                     raise self._not_implemented(token)
             self.i += 1
         closer = self._next()  # the scanner closed every quote of a whole text
         if len(parts) == before:  # `""` is a word: one empty argument
             _add(parts, Lit(Span(opener.end, closer.start), "", True, True))
+
+    def _py_subst(self, opener: Token, *, in_dq: bool) -> PySubst:
+        """`@(X)` as a part of a word; the opener is read, the region follows it."""
+        region = self._region("expr", opener.end, Tok.CLOSE)
+        closer = self._peek()
+        if closer is None:
+            raise self._fail(opener, "unclosed `@(`")
+        self.i += 1
+        return PySubst(Span(opener.start, closer.end), region, in_dq)
 
     def _substitution(self, token: Token, *, in_dq: bool) -> Var | Status:
         """`$NAME`, `${NAME}`, `${NAME:-default}` or `$?` as a part of a word."""
@@ -405,6 +431,23 @@ class _Parser:
 
     def _text(self, token: Token) -> str:
         return self.src.text[token.start : token.end]
+
+
+def _is_lone_subst(pipeline: UPipeline) -> bool:
+    """Whether a statement is `@(x)` and nothing else (decision 34)."""
+    match pipeline:
+        case UPipeline(
+            elements=(
+                UCommand(
+                    assigns=(),
+                    redirects=(),
+                    words=(Word(parts=(PySubst(),)),),
+                ),
+            ),
+            bang=False,
+        ):
+            return True
+    return False
 
 
 class _Pieces:

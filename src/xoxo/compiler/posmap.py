@@ -138,6 +138,8 @@ def map_syntax_error(
         return XoxoSyntaxError(Diagnostic(Span(0, 0), message), src)
     first = posmap.to_source(start)
     last = max(posmap.to_source(stop, end=True), first)
+    if last == first < len(src.text) and src.text[first] != "\n":
+        last = first + 1  # text added by the rewriting (a `)`) stands for the next one
     return XoxoSyntaxError(Diagnostic(Span(first, last), message), src)
 
 

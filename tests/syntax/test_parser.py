@@ -68,8 +68,6 @@ def test_structure_of_a_statement() -> None:
 # (text, message, span of the error)
 ERRORS = [
     ("ls $(x)", "`$(…)`: not implemented yet", (3, 5)),
-    ('ls "a @(x)"', "`@(…)`: not implemented yet", (6, 8)),
-    ("ls a@(x)", "`@(…)`: not implemented yet", (4, 6)),
     ("ls 'x", "unclosed quote", (3, 4)),
     ("ls 'a\nb", "unclosed quote", (3, 4)),
     ("ls '''x'", "unclosed quote", (3, 6)),
@@ -86,6 +84,9 @@ ERRORS = [
     ("| ls", "missing command before `|`", (0, 1)),
     ("; ls", "empty statement", (0, 1)),
     ("a ;; b", "empty statement", (3, 4)),
+    ("@(x)", "`@(…)` alone is not a statement", (0, 4)),
+    ("echo a\n@(x)", "`@(…)` alone is not a statement", (7, 11)),
+    ("echo @(x", "unclosed `@(`", (5, 7)),
     ("x = ?(a; b)", "`?(…)` holds one list", (7, 8)),
     ("x = ?(a\nb)", "`?(…)` holds one list", (7, 8)),
     ("x = ?()", "missing command", (4, 7)),
@@ -227,7 +228,28 @@ OPEN_TABLE = [
 ]  # fmt: skip
 
 
-@pytest.mark.parametrize(("text", "expected"), PYTHON_TABLE + OPEN_TABLE)
+# `@(X)` in words (T5.6): `(py …)` is the region, `dq` marks one inside "…".
+SUBST_TABLE = [
+    ('git commit -m @(f"wip {n}")',
+     '(module (ulist (pipe (cmd git commit -m (word (py "f\\"wip {n}\\""))))))'),
+    ('echo "Hello $USER, you have @(len(todo)) items"',
+     '(module (ulist (pipe (cmd echo (word "Hello " dq$USER ", you have " dq(py "len(todo)") " items")))))'),
+    ("@(build) clean", '(module (ulist (pipe (cmd (word (py "build")) clean))))'),
+    ("wc -l @(f)", '(module (ulist (pipe (cmd wc -l (word (py "f"))))))'),
+    ("echo @(names).txt", '(module (ulist (pipe (cmd echo (word (py "names") .txt)))))'),
+    ("echo @($HOME)", '(module (ulist (pipe (cmd echo (word (py $HOME))))))'),
+    ("echo @(\n  x)", '(module (ulist (pipe (cmd echo (word (py "\\n  x"))))))'),
+    ("echo @(f(a, (b, c)))", '(module (ulist (pipe (cmd echo (word (py "f(a, (b, c))"))))))'),
+    ("echo a@(x)b", '(module (ulist (pipe (cmd echo (word a (py "x") b)))))'),
+    ("$ @(x)", '(module (ulist (pipe (cmd (word (py "x"))))))'),
+    ("@(x) | cat", '(module (ulist (pipe (cmd (word (py "x"))) (cmd cat))))'),
+    ("@(x) -v", '(module (ulist (pipe (cmd (word (py "x")) -v))))'),
+    ("@(x) > f", '(module (ulist (pipe (cmd (word (py "x")) (redir 1 > f)))))'),
+    ("echo @(f'{x}') @(  y  )", '(module (ulist (pipe (cmd echo (word (py "f\'{x}\'")) (word (py "  y  "))))))'),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), PYTHON_TABLE + OPEN_TABLE + SUBST_TABLE)
 def test_python_text(text: str, expected: str) -> None:
     assert p(text) == expected
 

@@ -12,6 +12,7 @@ parts, which gives a list of words.
 """
 
 import ast
+from collections.abc import Callable
 
 from xoxo.compiler import abi
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
@@ -21,6 +22,7 @@ from xoxo.syntax.nodes import (
     Hole,
     Lit,
     PRegion,
+    PySubst,
     Redir,
     Status,
     UCommand,
@@ -34,10 +36,14 @@ from xoxo.syntax.source import SourceFile, Span
 
 
 class ULowering:
-    """Lowers the U nodes of one source."""
+    """Lowers the U nodes of one source. ``expression`` lowers the Python region of
+    an `@(X)`."""
 
-    def __init__(self, src: SourceFile) -> None:
+    def __init__(
+        self, src: SourceFile, expression: Callable[[PRegion], ast.expr]
+    ) -> None:
         self.src = src
+        self._expression = expression
 
     def unsupported(self, span: Span, what: str) -> XoxoSyntaxError:
         return XoxoSyntaxError(
@@ -124,6 +130,9 @@ class ULowering:
         """A word part as the tuple ``Ops.word`` takes (ARCHITECTURE.md §9.4)."""
         items: tuple[str, ...]
         match part:
+            case PySubst(region=region, in_dq=in_dq):
+                kind = ast.Constant("scalar" if in_dq else "value")
+                return ast.Tuple(elts=[kind, self._expression(region)], ctx=ast.Load())
             case Lit(text=text, quoted=quoted):
                 items = ("lit" if quoted else "bare", text)
             case Var(name=name, default=None):

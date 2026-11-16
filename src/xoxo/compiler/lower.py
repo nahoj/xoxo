@@ -53,7 +53,7 @@ class _Lowering:
 
     def __init__(self, src: SourceFile) -> None:
         self.src = src
-        self.u = ULowering(src)
+        self.u = ULowering(src, self.expression)
         self.names: Iterator[int] = itertools.count()
 
     def region(self, region: PRegion) -> ast.AST:
@@ -61,6 +61,12 @@ class _Lowering:
         rewritten = rewrite(region, self.names)
         tree = self._parse(rewritten, region)
         return _Substitution(self, rewritten).visit(tree)
+
+    def expression(self, region: PRegion) -> ast.expr:
+        """The expression of an `expr` region (`@(X)`)."""
+        tree = self.region(region)
+        assert isinstance(tree, ast.Expression)
+        return tree.body
 
     def _parse(self, rewritten: Rewritten, region: PRegion) -> ast.AST:
         generated = SourceFile("<rewritten>", rewritten.text)

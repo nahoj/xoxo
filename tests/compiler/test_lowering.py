@@ -12,7 +12,7 @@ from tests.syntax.test_rule1 import FRAGMENTS
 from xoxo.compiler import compile_xoxo
 from xoxo.compiler.lower import lower_module
 from xoxo.runtime import Session
-from xoxo.runtime.types import Command
+from xoxo.runtime.types import Command, ExpansionError
 from xoxo.syntax import SourceFile, XoxoSyntaxError, parse
 
 
@@ -143,6 +143,27 @@ GOLDEN += [
     ("def f():\n    return $ make", "def f():\n    return O.run([O.cmd(['make'])])"),
     ("if $ grep -q x f: y()", "if O.run([O.cmd(['grep', '-q', 'x', 'f'])]):\n    y()"),
     ("@ True and $ true", "True and O.run([O.cmd(['true'])])"),
+    # `@(X)` (T5.6)
+    (
+        'git commit -m @(f"wip {n}")',
+        "O.run([O.cmd(['git', 'commit', '-m', O.word(('value', f'wip {n}'))])])",
+    ),
+    (
+        'echo "Hello $USER, you have @(len(todo)) items"',
+        "O.run([O.cmd(['echo', O.word(('lit', 'Hello '), ('env', 'USER'),"
+        " ('lit', ', you have '), ('scalar', len(todo)), ('lit', ' items'))])])",
+    ),
+    ("$ @(build) clean", "O.run([O.cmd([O.word(('value', build)), 'clean'])])"),
+    ("wc -l @(f)", "O.run([O.cmd(['wc', '-l', O.word(('value', f))])])"),
+    ("echo @(names).txt", "O.run([O.cmd(['echo', O.word(('value', names), ('bare', '.txt'))])])"),
+    ("echo @($HOME)", "O.run([O.cmd(['echo', O.word(('value', O.env['HOME']))])])"),
+    ("echo @(\n  x)", "O.run([O.cmd(['echo', O.word(('value', x))])])"),
+    ("echo @(x := 1)", "O.run([O.cmd(['echo', O.word(('value', (x := 1)))])])"),
+    ("echo @(a, b) 'c'", "O.run([O.cmd(['echo', O.word(('value', (a, b))), 'c'])])"),
+    (
+        "for f in xs:\n    $ wc -l @(f)",
+        "for f in xs:\n    O.run([O.cmd(['wc', '-l', O.word(('value', f))])])",
+    ),
     ("@ x = ?(a | b) or ?(c)", "x = O.run([O.cmd(['a']), O.cmd(['b'])], joins=('|',)) or O.run([O.cmd(['c'])])"),
     ("if $ a:\n    pass\nelif $ b: 1", "if O.run([O.cmd(['a'])]):\n    pass\nelif O.run([O.cmd(['b'])]):\n    1"),
 ]  # fmt: skip
@@ -245,6 +266,39 @@ def test_a_condition_in_a_function_returns_the_result() -> None:
     assert namespace["r"].rcs == (2,)  # type: ignore[attr-defined]
 
 
+def test_a_list_multiplies_the_word() -> None:
+    backend, _ = run("names = ['a', 'b']\necho @(names).txt x@(names)")
+    assert backend.started == [(Command(("echo", "a.txt", "b.txt", "xa", "xb")),)]
+
+
+def test_a_list_in_double_quotes_is_an_error() -> None:
+    with pytest.raises(ExpansionError, match="cannot use a list"):
+        run('names = ["a", "b"]\necho "@(names)"')
+
+
+def test_an_empty_list_alone_is_no_command() -> None:
+    with pytest.raises(ExpansionError, match="the command expands to no word"):
+        run("$ @([])")
+
+
+def test_a_list_in_command_position_is_the_command() -> None:
+    backend, _ = run("cmd = ['git', 'status']\n$ @(cmd) -s")
+    assert backend.started == [(Command(("git", "status", "-s")),)]
+
+
+def test_a_path_and_an_int_become_strings() -> None:
+    backend, _ = run(
+        "import pathlib\nn = 3\necho @(pathlib.Path('p/q')) @(n) \"x@(n)\""
+    )
+    assert backend.started == [(Command(("echo", "p/q", "3", "x3")),)]
+
+
+def test_values_are_evaluated_when_the_word_is() -> None:
+    backend, namespace = run("n = 0\necho @(n := n + 1) @(n := n + 1) @(n)")
+    assert backend.started == [(Command(("echo", "1", "2", "2")),)]
+    assert namespace["n"] == 2  # `:=` binds in the module
+
+
 def test_a_block_with_a_command_runs_it_each_time() -> None:
     backend, _ = run("for f in ['a', 'b']:\n    $ echo a\n    pass")
     assert backend.started == [(Command(("echo", "a")),)] * 2
@@ -252,6 +306,15 @@ def test_a_block_with_a_command_runs_it_each_time() -> None:
 
 # (source, message, the source text under the error)
 ERRORS = [
+    ("@(x)", "`@(…)` alone is not a statement", "@(x)"),
+    ("echo ok\n@(x)", "`@(…)` alone is not a statement", "@(x)"),
+    (
+        "echo @(x = 1)",
+        "invalid syntax. Maybe you meant '==' or ':=' instead of '='?",
+        "x = 1",
+    ),
+    ("echo @(1 +)", "invalid syntax", ")"),
+    ("echo @(é é)", "invalid syntax. Perhaps you forgot a comma?", "é é"),
     ("$? = 1", "cannot assign to `$?`", "$?"),
     ("@ x = ($? := 1)", "cannot assign to `$?`", "$?"),
     ("@ del $?", "cannot delete `$?`", "$?"),
@@ -339,6 +402,21 @@ def test_spec_line_lowering(text: str, expected: str) -> None:
 LOWERED_IN_M5 = {
     "$ type ls": "O.run([O.cmd(['type', 'ls'])])",
     "if not r: print(r.err)": "if not r:\n    print(r.err)",
+    'echo "Hello $USER, you have @(len(todo)) items"': (
+        "O.run([O.cmd(['echo', O.word(('lit', 'Hello '), ('env', 'USER'),"
+        " ('lit', ', you have '), ('scalar', len(todo)), ('lit', ' items'))])])"
+    ),
+    'git commit -m @(f"wip {n}")': (
+        "O.run([O.cmd(['git', 'commit', '-m', O.word(('value', f'wip {n}'))])])"
+    ),
+    'for f in Path("src").rglob("*.py"): $ wc -l @(f)': (
+        "for f in Path('src').rglob('*.py'):\n"
+        "    O.run([O.cmd(['wc', '-l', O.word(('value', f))])])"
+    ),
+    "while not $ ping -c1 -W1 @(host) > /dev/null: time.sleep(1)": (
+        "while not O.run([O.cmd(['ping', '-c1', '-W1', O.word(('value', host))],"
+        " redirects=[O.redir(1, '>', '/dev/null')])]):\n    time.sleep(1)"
+    ),
     'if $ git diff --quiet: print("clean")': (
         "if O.run([O.cmd(['git', 'diff', '--quiet'])]):\n    print('clean')"
     ),
