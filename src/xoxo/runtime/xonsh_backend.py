@@ -109,8 +109,8 @@ class XonshBackend:
             envs.append(None)
         try:
             pipeline = run_subproc(cmds, captured="hiddenobject", envs=envs)
-        except XonshError as error:
-            raise RedirectError(str(error)) from error
+        except XonshError as error:  # a redirect target that cannot be opened
+            raise RedirectError(str(error).removeprefix("xonsh: ")) from error
         except SystemExit as exit_:  # `exit`: reported through take_exit
             code = exit_.code
             return _ExitedProc(code if isinstance(code, int) else int(bool(code)))

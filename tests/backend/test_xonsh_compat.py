@@ -3,6 +3,7 @@
 import inspect
 import os
 import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -80,3 +81,69 @@ def test_isolated_from_the_user_configuration(
 )
 def test_pins(xonsh_session: XonshBackend, name: str) -> None:
     assert xonsh_session.env[name] is False
+
+
+# Each redirect tuple form that XonshBackend sends, as run_subproc takes it:
+# (argv with its redirects, where "F" is a file, starting content of F, F afterwards).
+# `2>&1` and `1>&2` have no target: the first merges stderr into the file of stdout.
+REDIRECT_FORMS = [
+    (["cat", ("<", "F")], "in\n", None),  # stdout is the terminal; F is untouched
+    (["sh", "-c", "echo o", (">", "F")], "old\n", "o\n"),
+    (["sh", "-c", "echo o", (">>", "F")], "old\n", "old\no\n"),
+    (["sh", "-c", "echo e >&2", ("2>", "F")], "old\n", "e\n"),
+    (["sh", "-c", "echo e >&2", ("2>>", "F")], "old\n", "old\ne\n"),
+    (["sh", "-c", "echo o; echo e >&2", (">", "F"), ("2>&1",)], "", "o\ne\n"),
+]
+
+
+@pytest.mark.parametrize(
+    ("argv", "before", "after"),
+    REDIRECT_FORMS,
+    ids=[str(r[0][-1]) for r in REDIRECT_FORMS],
+)
+def test_redirect_tuple_forms(
+    xonsh_session: XonshBackend,
+    tmp_path: Path,
+    capfd: pytest.CaptureFixture[str],
+    argv: list[object],
+    before: str,
+    after: str | None,
+) -> None:
+    from xonsh.procs.specs import run_subproc
+
+    target = tmp_path / "F"
+    target.write_text(before)
+    words = [
+        tuple(str(target) if w == "F" else w for w in item)
+        if isinstance(item, tuple)
+        else item
+        for item in argv
+    ]
+    pipeline = run_subproc([words], captured="hiddenobject", envs=[None])
+    pipeline.end()
+    assert pipeline.pipestatus == [0]
+    assert target.read_text() == (before if after is None else after)
+    assert capfd.readouterr().out == ("in\n" if after is None else "")
+
+
+def test_stdout_to_stderr_tuple_form(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
+) -> None:
+    from xonsh.procs.specs import run_subproc
+
+    pipeline = run_subproc(
+        [["echo", "o", ("1>&2",)]], captured="hiddenobject", envs=[None]
+    )
+    pipeline.end()
+    captured = capfd.readouterr()
+    assert (captured.out, captured.err) == ("", "o\n")
+
+
+def test_unopenable_target_raises_xonsh_error(xonsh_session: XonshBackend) -> None:
+    from xonsh.procs.specs import run_subproc
+    from xonsh.tools import XonshError
+
+    with pytest.raises(XonshError, match="/nonexistent/x"):
+        run_subproc(
+            [["true", (">", "/nonexistent/x")]], captured="hiddenobject", envs=[None]
+        )

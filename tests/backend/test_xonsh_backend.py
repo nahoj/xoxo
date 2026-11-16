@@ -95,6 +95,8 @@ REDIRECTS = [
     ("echo hi", [(1, "w", "T")], "hi\n"),
     ("echo hi; echo e >&2", [(1, "w", "T"), (2, "dup", 1)], "hi\ne\n"),
     ("echo e >&2", [(2, "w", "T")], "e\n"),
+    ("echo o; echo e >&2", [(2, "a", "T")], "e\n"),
+    ("echo o; echo e >&2", [(1, "w", "T"), (2, "a", "T")], "o\ne\n"),
 ]
 
 
@@ -128,10 +130,84 @@ def test_append_and_input_redirections(
     assert out.read_text() == "old\nABC\n"
 
 
-def test_unopenable_redirect_target(xonsh_session: XonshBackend) -> None:
-    command = Command(("cat",), redirects=(Redirect(0, "r", "/nonexistent/x"),))
-    with pytest.raises(RedirectError, match="nonexistent"):
+def test_stderr_append(xonsh_session: XonshBackend, tmp_path: Path) -> None:
+    err = tmp_path / "err"
+    err.write_text("old\n")
+    command = Command(
+        ("sh", "-c", "echo new >&2"), redirects=(Redirect(2, "a", str(err)),)
+    )
+    assert run(xonsh_session, command) == (0,)
+    assert err.read_text() == "old\nnew\n"
+
+
+def test_stdout_to_stderr(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
+) -> None:
+    command = Command(("echo", "o"), redirects=(Redirect(1, "dup", 2),))
+    assert run(xonsh_session, command) == (0,)
+    captured = capfd.readouterr()
+    assert (captured.out, captured.err) == ("", "o\n")
+
+
+def test_stdin_and_stdout_redirects_in_a_pipeline(
+    xonsh_session: XonshBackend, tmp_path: Path
+) -> None:
+    data, out = tmp_path / "in", tmp_path / "out"
+    data.write_text("b\na\n")
+    first = Command(("sort",), redirects=(Redirect(0, "r", str(data)),))
+    last = Command(("head", "-1"), redirects=(Redirect(1, "w", str(out)),))
+    assert run(xonsh_session, first, last) == (0, 0)
+    assert out.read_text() == "a\n"
+
+
+# What xonsh cannot open: a missing directory, a directory, a file without permission.
+@pytest.mark.parametrize(
+    ("fd", "mode"), [(0, "r"), (1, "w"), (1, "a"), (2, "w"), (2, "a")]
+)
+def test_missing_directory_is_a_redirect_error(
+    xonsh_session: XonshBackend, fd: int, mode: Literal["r", "w", "a"]
+) -> None:
+    command = Command(("true",), redirects=(Redirect(fd, mode, "/nonexistent/dir/x"),))
+    with pytest.raises(RedirectError, match="/nonexistent/dir/x"):
         xonsh_session.start([command], background=False)
+
+
+def test_a_directory_is_a_redirect_error(
+    xonsh_session: XonshBackend, tmp_path: Path
+) -> None:
+    command = Command(("true",), redirects=(Redirect(1, "w", str(tmp_path)),))
+    with pytest.raises(RedirectError, match=str(tmp_path)):
+        xonsh_session.start([command], background=False)
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can open anything")
+def test_a_forbidden_file_is_a_redirect_error(
+    xonsh_session: XonshBackend, tmp_path: Path
+) -> None:
+    target = tmp_path / "locked"
+    target.write_text("")
+    target.chmod(0o444)
+    command = Command(("true",), redirects=(Redirect(1, "w", str(target)),))
+    with pytest.raises(RedirectError, match="locked"):
+        xonsh_session.start([command], background=False)
+
+
+def test_the_message_names_the_path_without_xonsh_noise(
+    xonsh_session: XonshBackend,
+) -> None:
+    command = Command(("true",), redirects=(Redirect(1, "w", "/nonexistent/x"),))
+    with pytest.raises(RedirectError) as info:
+        xonsh_session.start([command], background=False)
+    assert str(info.value) == "/nonexistent/x: no such file or directory"
+
+
+def test_the_session_is_usable_after_a_redirect_error(
+    xonsh_session: XonshBackend,
+) -> None:
+    command = Command(("true",), redirects=(Redirect(1, "w", "/nonexistent/x"),))
+    with pytest.raises(RedirectError):
+        xonsh_session.start([command], background=False)
+    assert run(xonsh_session, sh("exit 0")) == (0,)
 
 
 def test_exit_is_reported_through_take_exit(xonsh_session: XonshBackend) -> None:
