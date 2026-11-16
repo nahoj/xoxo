@@ -276,9 +276,9 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `completion.contexts` | typed contexts | dataclasses of §13.1 | – |
 | `completion.analyze` | text → context | `analyze(text: str, cursor: int) -> Context`; `Analyzer().analyze(text, cursor)`, the same over a `ScanCache` (M4) | syntax.scanner, analyze_u, analyze_p |
 | `completion.analyze_u`, `analyze_p` | the two halves of analysis | `read_command(tokens, frame) -> CommandView`; `python_context(text, cursor, result) -> Context` | syntax.tokens, contexts |
-| `completion.results` | provider output | `Candidate`, `ProviderResult(candidates, marker)`, `Completion(text, start, end, display, meta)`, `Completions(items, markers)` | – |
+| `completion.results` | provider output | `Candidate`, `ProviderResult(candidates, marker, ordered)`, `Completion(text, start, end, display, meta)`, `Completions(items, markers)` | – |
 | `completion.sources` | runtime data for completion | `Sources` protocol (§13.2) | – |
-| `completion.routes` | routing table | `ROUTES: dict[type[Context], tuple[Provider, …]]`, `arg_route(cmd, sources) -> Provider` | providers |
+| `completion.routes` | routing table | `ROUTES: dict[type[Context], tuple[Provider, …]]`, `route(ctx) -> tuple[Provider, …]`, `arg_route(cmd: str \| None) -> Provider` (no `sources`: `Sources` cannot expand an alias, so an alias is routed as typed) | providers |
 | `completion.providers.*` | candidate producers | each: `provide(ctx, sources) -> ProviderResult` | sources, contexts |
 | `completion.rank` | ordering | `rank(cands, prefix) -> list[Candidate]` | – |
 | `completion.quoting` | insertion text | `insertion(cand, ctx) -> (text, start)` (§13.6) | contexts |

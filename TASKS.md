@@ -780,7 +780,7 @@ real process, several statements per run.
 - [x] T4.7 Provider: paths
 - [x] T4.8 Provider: Python static
 - [x] T4.9 Provider: carapace
-- [ ] T4.10 Routes
+- [x] T4.10 Routes
 - [ ] T4.11 Engine
 - [ ] T4.12 `xoxo --complete`
 - [ ] T4.13 REPL completion

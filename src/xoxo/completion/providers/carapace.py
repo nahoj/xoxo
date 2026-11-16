@@ -98,4 +98,4 @@ def _result(document: dict[str, Any]) -> ProviderResult:
     messages = [str(m) for m in document.get("messages") or []]
     if not found and messages:
         return ProviderResult(marker="carapace: " + "; ".join(messages))
-    return ProviderResult(found)
+    return ProviderResult(found, ordered=bool(found))

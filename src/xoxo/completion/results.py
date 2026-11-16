@@ -21,10 +21,12 @@ class Candidate:
 
 @dataclass(frozen=True, slots=True)
 class ProviderResult:
-    """The candidates of one provider; ``marker`` says why there are none, or fewer."""
+    """The candidates of one provider; ``marker`` says why there are none, or fewer.
+    ``ordered``: the provider's own order is the one to show (carapace's tags)."""
 
     candidates: tuple[Candidate, ...] = ()
     marker: str | None = None
+    ordered: bool = False
 
 
 @dataclass(frozen=True, slots=True)
