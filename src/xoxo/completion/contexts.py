@@ -21,15 +21,28 @@ class Word:
     raw: str
     value: str | None
 
+    @property
+    def tilde(self) -> bool:
+        """Whether the word starts with a `~` that is neither quoted nor escaped: the
+        home directory (`\\~/` and `'~'/` name a directory called `~`)."""
+        return self.raw.startswith("~")
+
 
 @dataclass(frozen=True, slots=True)
 class CmdName:
-    """The name of a command. ``stmt_start``: it starts a statement (keywords apply)."""
+    """The name of a command; ``word`` is what is typed of it, ``prefix`` its unquoted
+    text. ``stmt_start``: it starts a statement (keywords apply)."""
 
+    word: Word
     prefix: str
     quote: Quote
     span: Span
     stmt_start: bool
+
+    @property
+    def raw(self) -> bool:
+        """Whether the prefix is source text (the word has a substitution)."""
+        return self.word.value is None
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,13 +56,18 @@ class CmdArg:
     span: Span
 
     @property
+    def word(self) -> Word:
+        """The word being completed."""
+        return self.argv[-1]
+
+    @property
     def index(self) -> int:
         return len(self.argv) - 1
 
     @property
     def raw(self) -> bool:
         """Whether the prefix is source text (the word has a substitution)."""
-        return self.argv[-1].value is None
+        return self.word.value is None
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,21 +75,30 @@ class Redir:
     """The target of a redirection. ``raw``: the prefix is source text (the word has a
     substitution), not a decoded value."""
 
+    word: Word
     prefix: str
     quote: Quote
     span: Span
-    raw: bool = False
+
+    @property
+    def raw(self) -> bool:
+        return self.word.value is None
 
 
 @dataclass(frozen=True, slots=True)
 class EnvAssignVal:
-    """The value of a `NAME=value` prefix of a command; ``raw`` as for ``Redir``."""
+    """The value of a `NAME=value` prefix of a command; ``word`` is the part after the
+    `=`, ``raw`` as for ``Redir``."""
 
     name: str
+    word: Word
     prefix: str
     quote: Quote
     span: Span
-    raw: bool = False
+
+    @property
+    def raw(self) -> bool:
+        return self.word.value is None
 
 
 @dataclass(frozen=True, slots=True)

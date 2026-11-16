@@ -32,3 +32,8 @@ class SessionSources:
             return os.getcwd()
         except OSError:  # the directory was removed under us
             return self._session.backend.env_str("PWD") or "/"
+
+    def child_env(self) -> Mapping[str, str]:
+        backend = self._session.backend
+        values = ((name, backend.env_str(name)) for name in list(backend.env))
+        return {name: value for name, value in values if value is not None}

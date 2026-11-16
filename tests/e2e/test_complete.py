@@ -59,6 +59,7 @@ def test_a_command(complete) -> None:  # type: ignore[no-untyped-def]
     document = complete("zzz-")
     assert document["context"] == {
         "kind": "CmdName",
+        "word": {"kind": "Word", "raw": "zzz-", "value": "zzz-"},
         "prefix": "zzz-",
         "quote": "",
         "span": {"kind": "Span", "start": 0, "end": 4},

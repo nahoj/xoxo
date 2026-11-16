@@ -27,7 +27,7 @@ TAB, ENTER, CTRL_D = "\t", "\r", "\x04"
 
 @pytest.fixture(autouse=True)
 def without_carapace(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(carapace, "commands", lambda: frozenset())
+    monkeypatch.setattr(carapace, "commands", lambda _s: frozenset())
 
 
 def completer(**commands: str) -> XoxoCompleter:

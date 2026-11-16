@@ -35,3 +35,7 @@ class Sources(Protocol):
     def cwd(self) -> str:
         """The current directory."""
         ...
+
+    def child_env(self) -> Mapping[str, str]:
+        """The environment a child process sees (what carapace is run with)."""
+        ...

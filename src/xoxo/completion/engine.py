@@ -1,12 +1,12 @@
 """From a buffer and a cursor to completions (ARCHITECTURE.md §13.7).
 
-``analyze`` says what is being typed, the routes say which providers answer, their
+``analyze`` says what is being typed, the routes say which provider answers, its
 candidates are ranked and each is turned into the text that replaces the typed word.
-A provider that fails ends in a marker, not in an error: completion never raises into
-the prompt.
+Any failure ends in a marker, not in an error: completion never raises into the prompt.
 """
 
-import threading
+import contextlib
+from functools import partial
 
 from xoxo.completion.analyze import Analyzer
 from xoxo.completion.contexts import Context, Located, Nothing
@@ -30,40 +30,38 @@ class Engine:
         return self._analyzer.analyze(text, cursor)
 
     def complete(self, text: str, cursor: int) -> Completions:
-        """The completions at ``cursor``, best first, and the markers to show."""
+        """The completions at ``cursor``, best first, and the markers to show. A failure
+        anywhere is a marker, not an error."""
+        try:
+            return self._complete(text, cursor)
+        except Exception as error:
+            marker = f"completion failed: {type(error).__name__}: {error}"
+            return Completions(markers=(marker,))
+
+    def _complete(self, text: str, cursor: int) -> Completions:
         ctx = self.context(text, cursor)
         if isinstance(ctx, Nothing):
             return Completions(markers=(ctx.reason,))
-        items: list[Completion] = []
-        markers: list[str] = []
-        for provider in route(ctx):
-            try:
-                result = provider(ctx, self._sources)
-            except Exception as error:  # a provider's bug is a marker, not a crash
-                markers.append(f"completion failed: {type(error).__name__}: {error}")
-                continue
-            if result.marker and result.marker not in markers:
-                markers.append(result.marker)
-            prefix = (
-                getattr(ctx, "prefix", "") if result.prefix is None else result.prefix
-            )
-            ranked = rank(result.candidates, prefix, ordered=result.ordered)
-            items.extend(_completion(candidate, ctx) for candidate in ranked)
-        return Completions(tuple(items), tuple(markers))
+        provider = route(ctx, self._sources)
+        if provider is None:
+            return Completions()
+        result = provider(ctx, self._sources)
+        prefix = getattr(ctx, "prefix", "") if result.prefix is None else result.prefix
+        ranked = rank(result.candidates, prefix, ordered=result.ordered)
+        items = tuple(_completion(candidate, ctx) for candidate in ranked)
+        return Completions(items, (result.marker,) if result.marker else ())
 
-    def warm_up(self) -> threading.Thread:
-        """Build the slow indexes in a daemon thread: the commands, carapace's list,
-        the module names. The first Tab then finds them ready."""
-        thread = threading.Thread(
-            target=self._warm_up, name="xoxo-warm-up", daemon=True
-        )
-        thread.start()
-        return thread
-
-    def _warm_up(self) -> None:
-        self._sources.commands()
-        carapace.commands()
-        python.warm_up()
+    def warm_up(self) -> None:
+        """Build the slow indexes in the calling thread: the commands, carapace's list,
+        the module names. The first Tab then finds them ready. A step that fails is
+        skipped: the Tab that needs it does the work again."""
+        for step in (
+            self._sources.commands,
+            partial(carapace.commands, self._sources),
+            python.warm_up,
+        ):
+            with contextlib.suppress(Exception):
+                step()
 
 
 def _completion(candidate: Candidate, ctx: Located) -> Completion:

@@ -39,10 +39,16 @@ def _span(cursor: int, raw: str) -> Span:
 
 
 def name(
-    prefix: str = "", quote: Quote = "", *, start: bool = False, raw: str | None = None
+    prefix: str = "",
+    quote: Quote = "",
+    *,
+    start: bool = False,
+    raw: str | None = None,
+    source: bool = False,
 ) -> Expected:
     raw = quote + prefix if raw is None else raw
-    return lambda c: CmdName(prefix, quote, _span(c, raw), start)
+    word = Word(raw, None if source else prefix)
+    return lambda c: CmdName(word, prefix, quote, _span(c, raw), start)
 
 
 def arg(
@@ -59,13 +65,16 @@ def redir(
 ) -> Expected:
     """``source``: the prefix is source text, as for a word with a substitution."""
     raw = quote + prefix if raw is None else raw
-    return lambda c: Redir(prefix, quote, _span(c, raw), source)
+    word = Word(raw, None if source else prefix)
+    return lambda c: Redir(word, prefix, quote, _span(c, raw))
 
 
 def assign(
     var: str, prefix: str = "", quote: Quote = "", *, source: bool = False
 ) -> Expected:
-    return lambda c: EnvAssignVal(var, prefix, quote, _span(c, quote + prefix), source)
+    raw = quote + prefix
+    word = Word(raw, None if source else prefix)
+    return lambda c: EnvAssignVal(var, word, prefix, quote, _span(c, raw))
 
 
 def env(prefix: str = "", *, braced: bool = False, in_dq: bool = False) -> Expected:
@@ -186,7 +195,7 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("54", f"@{CURSOR}", name("@", start=True)),
     ("60", f"x = 5 && {CURSOR}", nothing("`&&` is only valid in a Unix list")),
     ("61", f"make & {CURSOR}", name(start=True)),
-    ("64", f'd["{CURSOR}', name("d[", '"', start=True)),
+    ("64", f'd["{CURSOR}', name("d[", '"', start=True, raw='d["')),
 ]  # fmt: skip
 
 # Rows of the table for Python positions.

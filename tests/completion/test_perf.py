@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.completion.test_carapace import ENV
 from tests.completion.test_carapace import fake as fake
 from tests.conftest import STATE_VARS
 from tests.fakes import FakeSources
@@ -46,7 +47,7 @@ def busy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Engine:
     for number in range(1_000):
         (tmp_path / f"entry-{number:04}").write_text("")
     commands = {f"cmd-{number:04}": "executable" for number in range(5_000)}
-    monkeypatch.setattr(carapace, "commands", lambda: frozenset())
+    monkeypatch.setattr(carapace, "commands", lambda _s: frozenset())
     return Engine(FakeSources(commands=commands, cwd=str(tmp_path), env={"HOME": "/h"}))
 
 
@@ -72,8 +73,9 @@ def test_f2_in_process_kinds(busy: Engine, text: str, limit: float) -> None:
 
 
 def test_f3_a_fast_carapace(fake: Path) -> None:
-    engine = Engine(FakeSources(cwd="/"))
-    carapace.commands()  # warm: the list is read once
+    sources = FakeSources(cwd="/", env=ENV)
+    engine = Engine(sources)
+    carapace.commands(sources)  # warm: the list is read once
     engine.complete("fast a", 6)
     assert p95_ms(lambda: engine.complete("fast a", 6), runs=20) <= 300.0  # 3 x 100 ms
 
@@ -83,8 +85,9 @@ def test_f3_a_slow_carapace_ends_in_a_marker_at_the_timeout(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(config, "completion_timeout", 0.5)
-    carapace.commands()
-    engine = Engine(FakeSources(cwd="/"))
+    sources = FakeSources(cwd="/", env=ENV)
+    carapace.commands(sources)
+    engine = Engine(sources)
     started = time.perf_counter()
     result = engine.complete("slow a", 6)
     elapsed = time.perf_counter() - started

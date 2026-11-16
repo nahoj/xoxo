@@ -25,7 +25,10 @@ from xoxo.completion.contexts import (
 from xoxo.completion.providers import carapace
 from xoxo.completion.results import ProviderResult
 
-NAMES = ("commands", "env", "users", "python", "paths", "directories", "carapace")
+NAMES = (
+    "commands", "env", "users", "python", "paths", "directories", "executables",
+    "carapace",
+)  # fmt: skip
 
 
 @pytest.fixture
@@ -47,14 +50,14 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> Counter[str]:
         routes,
         "ROUTES",
         {
-            CmdName: (fakes["commands"],),
-            Redir: (fakes["paths"],),
-            EnvAssignVal: (fakes["paths"],),
-            PyStrPath: (fakes["paths"],),
-            EnvVar: (fakes["env"],),
-            User: (fakes["users"],),
-            Py: (fakes["python"],),
-            Nothing: (),
+            CmdName: fakes["commands"],
+            Redir: fakes["paths"],
+            EnvAssignVal: fakes["paths"],
+            PyStrPath: fakes["paths"],
+            EnvVar: fakes["env"],
+            User: fakes["users"],
+            Py: fakes["python"],
+            Nothing: None,
         },
     )
     monkeypatch.setattr(
@@ -62,19 +65,22 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> Counter[str]:
         "BUILTIN_SPECS",
         {"cd": fakes["directories"], "pushd": fakes["directories"]},
     )
-    monkeypatch.setattr(carapace, "commands", lambda: frozenset({"git", "cd"}))
+    monkeypatch.setattr(carapace, "commands", lambda _s: frozenset({"git", "cd"}))
     return counter
 
 
 def expected_provider(ctx: Context) -> str | None:
-    """The name of the one provider that may answer ``ctx``."""
+    """The name of the one provider that may answer ``ctx`` (A§13.3, as a table)."""
     match ctx:
         case CmdName():
-            return "commands"
+            return "executables" if "/" in ctx.prefix else "commands"
         case CmdArg():
-            return {"cd": "directories", "pushd": "directories", "git": "carapace"}.get(
-                str(ctx.argv[0].value), "paths"
-            )
+            command = str(ctx.argv[0].value)
+            if command in ("cd", "pushd"):
+                return "directories"
+            if ctx.raw or (ctx.prefix.startswith("~") and not ctx.word.tilde):
+                return "paths"  # carapace cannot read the word as typed
+            return "carapace" if command == "git" else "paths"
         case Redir() | EnvAssignVal() | PyStrPath():
             return "paths"
         case EnvVar():
@@ -91,6 +97,13 @@ def rows() -> Iterator[tuple[str, str]]:
         yield row, marked
     for command in ("cd", "pushd", "git", "ls", "$EDITOR", "'git'"):  # arguments
         yield command, f"{command} x{CURSOR}"
+    for text in (
+        "git $HOME/x", "git ${HOME}/x", "git \\~/x", "git '~'/x", "git ~/x", "git x/y",
+        "cd $HOME/", "ls $HOME/x", "git --a=$HOME/x", "git @(x)/y", "git $(x)/y",
+        "./run", "~/bin/x", ".venv/bin/py", "$HOME/bin/x", "'my dir/x", "ls | ./x",
+        "FOO=1 ./x", "ls x/y",
+    ):  # fmt: skip
+        yield text, text + CURSOR
 
 
 ROWS = list(rows())
@@ -103,7 +116,7 @@ def test_only_the_routed_provider_runs(
     cursor = marked.index(CURSOR)
     ctx = analyze(marked.replace(CURSOR, ""), cursor)
     sources = FakeSources()
-    for provider in routes.route(ctx):
+    if provider := routes.route(ctx, sources):
         provider(ctx, sources)
     expected = expected_provider(ctx)
     assert calls == (Counter() if expected is None else Counter({expected: 1}))
@@ -126,33 +139,18 @@ def test_every_kind_of_context_is_in_the_table() -> None:
     }
 
 
-# (command, provider), by the precedence of A§13.3: builtin spec > carapace > paths
-ARG_ROUTES = [
-    ("cd", "directories"),
-    ("pushd", "directories"),
-    ("git", "carapace"),
-    ("ls", "paths"),
-    (None, "paths"),
-]
-
-
-@pytest.mark.parametrize(("command", "name"), ARG_ROUTES)
-def test_arg_route(command: str | None, name: str, calls: Counter[str]) -> None:
-    routes.arg_route(command)(None, FakeSources())
-    assert calls == Counter({name: 1})
-
-
 def test_an_alias_is_routed_as_typed(calls: Counter[str]) -> None:
     """`ll` may stand for `ls -l`, but the route is chosen by the name, not rewritten."""
     ctx = analyze("ll x", 4)
     assert isinstance(ctx, CmdArg)
     sources = FakeSources(commands={"ll": "alias"})
-    for provider in routes.route(ctx):
-        provider(ctx, sources)
+    provider = routes.route(ctx, sources)
+    assert provider is not None
+    provider(ctx, sources)
     assert calls == Counter({"paths": 1})
 
 
 def test_the_real_tables() -> None:
-    assert routes.ROUTES[CmdName] == (routes.COMMANDS,)
+    assert routes.ROUTES[CmdName] is routes.COMMANDS
     assert set(routes.BUILTIN_SPECS) == {"cd", "pushd"}
-    assert routes.route(Nothing("x")) == ()
+    assert routes.route(Nothing("x"), FakeSources()) is None

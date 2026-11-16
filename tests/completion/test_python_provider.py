@@ -144,12 +144,6 @@ def record(what: str) -> None:
     CALLS.append(what)
 
 
-class TrapDescriptor:
-    def __get__(self, obj: object, cls: type | None = None) -> object:
-        record("descriptor.__get__")
-        return 1
-
-
 class TrapMeta(type):
     def __getattribute__(cls, name: str) -> object:
         record(f"meta.__getattribute__({name})")
@@ -162,6 +156,12 @@ class TrapMeta(type):
     def __instancecheck__(cls, obj: object) -> bool:
         record("meta.__instancecheck__")
         return False
+
+
+class TrapDescriptor(metaclass=TrapMeta):
+    def __get__(self, obj: object, cls: type | None = None) -> object:
+        record("descriptor.__get__")
+        return 1
 
 
 class Trap(metaclass=TrapMeta):

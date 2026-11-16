@@ -8,7 +8,8 @@ Commands: ``fast`` answers after 10 ms, ``slow`` after 3 s (it writes its pid to
 ``$FAKE_CARAPACE_PID`` first), ``badjson`` and ``crash`` fail, ``messages`` has only
 messages, ``nospace`` has values and a ``nospace`` set, ``opt`` answers whole
 `--opt=value` words as carapace does, ``argv`` returns the argv it received as values,
-``empty`` has nothing to say.
+``empty`` has nothing to say, ``env`` answers the value of ``$FAKE_CARAPACE_VAR``,
+``stdin`` reads its stdin and answers what it got (``eof`` when it ended at once).
 """
 
 import json
@@ -26,6 +27,8 @@ COMMANDS = [
     "opt",
     "argv",
     "empty",
+    "env",
+    "stdin",
 ]
 
 
@@ -83,6 +86,10 @@ def main(argv: list[str]) -> None:
                 for v in ("always", "auto", "never")
             ]
         )
+    elif command == "env":
+        reply([{"value": os.environ.get("FAKE_CARAPACE_VAR", "unset")}])
+    elif command == "stdin":
+        reply([{"value": sys.stdin.read() or "eof"}])
     elif command == "argv":
         reply([{"value": word} for word in words])
     else:

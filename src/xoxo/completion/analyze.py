@@ -84,7 +84,7 @@ def _context(text: str, cursor: int, result: ScanResult) -> Context:
     if top.kind is FrameKind.MODULE:
         if result.next_default is Mode.P:
             return python_context(text, cursor, result, _statement_tokens(result))
-        return CmdName("", "", Span(cursor, cursor), stmt_start=True)
+        return CmdName(Word("", ""), "", "", Span(cursor, cursor), stmt_start=True)
     frame = command_frame(result.stack)
     tokens = _statement_tokens(result)
     if frame is None or top.kind not in (
@@ -134,13 +134,13 @@ class _Reader:
         if self.last.kind in (Tok.VAR, Tok.VAR_BRACED, Tok.VAR_DEFAULT, Tok.STATUS):
             return self._variable(current, self.last)
         if current.role == "target":
-            prefix, span, raw = self._typed(current.tokens, current.start)
-            return Redir(prefix, self.quote, span, raw)
+            word, prefix, span = self._typed(current.tokens, current.start)
+            return Redir(word, prefix, self.quote, span)
         if current.role == "assign":
             name = str(current.tokens[0].value)
             start = current.tokens[0].end
-            prefix, span, raw = self._typed(current.tokens[1:], start)
-            return EnvAssignVal(name, prefix, self.quote, span, raw)
+            word, prefix, span = self._typed(current.tokens[1:], start)
+            return EnvAssignVal(name, word, prefix, self.quote, span)
         return self._argument(current)
 
     # --- positions ----------------------------------------------------------------
@@ -149,15 +149,15 @@ class _Reader:
         """The cursor follows whitespace or an operator: an empty word starts."""
         span = Span(self.cursor, self.cursor)
         if self.view.redirect_pending:
-            return Redir("", "", span)
+            return Redir(Word("", ""), "", "", span)
         args = self.view.args
         if not args:
-            return CmdName("", "", span, self._stmt_start())
+            return CmdName(Word("", ""), "", "", span, self._stmt_start())
         return CmdArg((*self._argv(args), Word("", "")), "", "", span)
 
     def _argument(self, current: WordView) -> Context:
         args = self.view.args
-        prefix, span, _ = self._typed(current.tokens, current.start)
+        word, prefix, span = self._typed(current.tokens, current.start)
         if (
             current.tokens[0].kind is Tok.W_TEXT
             and self.text[current.start] == "~"
@@ -167,7 +167,7 @@ class _Reader:
         ):
             return User(prefix[1:], Span(current.start + 1, self.cursor))
         if len(args) == 1:
-            return CmdName(prefix, self.quote, span, self._stmt_start())
+            return CmdName(word, prefix, self.quote, span, self._stmt_start())
         return CmdArg(self._argv(args), prefix, self.quote, span)
 
     def _variable(self, current: WordView, token: Token) -> Context:
@@ -203,12 +203,16 @@ class _Reader:
             Word(self.text[w.start : w.end], decode(self.text, w.tokens)) for w in args
         )
 
-    def _typed(self, tokens: list[Token], start: int) -> tuple[str, Span, bool]:
-        """What is typed of a word (unquoted, or as written when it has a substitution:
-        then the flag is set) and the span a candidate replaces."""
+    def _typed(self, tokens: list[Token], start: int) -> tuple[Word, str, Span]:
+        """What is typed of a word: the word, its prefix (unquoted, or as written when
+        it has a substitution) and the span a candidate replaces."""
+        raw = self.text[start : self.cursor]
         value = decode(self.text, tokens)
-        prefix = self.text[start : self.cursor] if value is None else value
-        return prefix, Span(start, self.cursor), value is None
+        return (
+            Word(raw, value),
+            raw if value is None else value,
+            Span(start, self.cursor),
+        )
 
 
 __all__ = ["Analyzer", "CommandView", "analyze"]

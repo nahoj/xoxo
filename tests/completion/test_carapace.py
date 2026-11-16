@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 
 import pytest
@@ -22,24 +22,34 @@ REAL = shutil.which("carapace")
 CURSOR = "¦"
 
 
+# What the session's environment is, as ``fake`` and the tests set it.
+ENV: dict[str, str] = {}
+
+
+def sources(cwd: str = "/") -> FakeSources:
+    return FakeSources(cwd=cwd, env=ENV)
+
+
 @pytest.fixture(autouse=True)
-def forget_the_list() -> Iterator[None]:
-    carapace._read_list.cache_clear()
+def forget_the_list(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Each test reads the list afresh, in the environment it sets up."""
+    monkeypatch.setattr(carapace, "_LISTS", {})
+    monkeypatch.setattr(sys.modules[__name__], "ENV", {})
     yield
-    carapace._read_list.cache_clear()
 
 
 @pytest.fixture
-def fake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A `carapace` on PATH that runs the fake script; returns the pid file of `slow`."""
+def fake(tmp_path: Path) -> Path:
+    """A `carapace` on the session's PATH that runs the fake script; returns the pid
+    file of `slow`. Nothing is set in the real environment: carapace must get its PATH
+    and variables from the sources."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     shim = bin_dir / "carapace"
     shim.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{FAKE}" "$@"\n')
     shim.chmod(0o755)
     pid_file = tmp_path / "pid"
-    monkeypatch.setenv("PATH", str(bin_dir))
-    monkeypatch.setenv("FAKE_CARAPACE_PID", str(pid_file))
+    ENV.update({"PATH": str(bin_dir), "FAKE_CARAPACE_PID": str(pid_file)})
     return pid_file
 
 
@@ -47,11 +57,11 @@ def ask(text: str, cwd: str = "/") -> ProviderResult:
     cursor = text.index(CURSOR)
     ctx = analyze(text.replace(CURSOR, ""), cursor)
     assert isinstance(ctx, CmdArg), ctx
-    return carapace.provide(ctx, FakeSources(cwd=cwd))
+    return carapace.provide(ctx, sources(cwd))
 
 
 def test_the_listed_commands_come_from_carapace_list(fake: Path) -> None:
-    assert {"fast", "slow", "messages"} <= carapace.commands()
+    assert {"fast", "slow", "messages"} <= carapace.commands(sources())
 
 
 def test_the_list_is_read_once(fake: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -59,13 +69,13 @@ def test_the_list_is_read_once(fake: Path, monkeypatch: pytest.MonkeyPatch) -> N
     run = carapace._run
 
     def counting(
-        argv: list[str], *, cwd: str | None
+        argv: list[str], *, cwd: str | None, env: Mapping[str, str]
     ) -> "subprocess.CompletedProcess[str]":
         calls.append(argv)
-        return run(argv, cwd=cwd)
+        return run(argv, cwd=cwd, env=env)
 
     monkeypatch.setattr(carapace, "_run", counting)
-    assert carapace.commands() == carapace.commands()
+    assert carapace.commands(sources()) == carapace.commands(sources())
     assert len(calls) == 1
 
 
@@ -73,9 +83,9 @@ def test_a_failed_list_is_asked_again(
     fake: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(config, "completion_timeout", 0.0001)
-    assert carapace.commands() == frozenset()  # too slow to answer
+    assert carapace.commands(sources()) == frozenset()  # too slow to answer
     monkeypatch.setattr(config, "completion_timeout", 5.0)
-    assert "fast" in carapace.commands()
+    assert "fast" in carapace.commands(sources())
 
 
 def test_a_fast_answer(fake: Path) -> None:
@@ -163,17 +173,33 @@ def test_the_command_runs_in_the_session_directory(fake: Path, tmp_path: Path) -
     assert fake.read_text().strip() == str(elsewhere.resolve())
 
 
-def test_without_carapace_there_is_a_marker_and_no_error(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_a_variable_of_the_session_reaches_carapace(fake: Path) -> None:
+    ENV["FAKE_CARAPACE_VAR"] = "from the session"
+    assert [c.name for c in ask("env ¦").candidates] == ["from the session"]
+
+
+def test_carapace_is_found_on_the_session_path_not_the_process_path(
+    fake: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("PATH", str(tmp_path))
-    assert carapace.commands() == frozenset()
+    monkeypatch.setenv("PATH", "/nonexistent")
+    assert "fast" in carapace.commands(sources())
+    ENV["PATH"] = "/nonexistent"
+    assert carapace.commands(sources()) == frozenset()
+
+
+def test_carapace_reads_no_terminal(fake: Path) -> None:
+    assert [c.name for c in ask("stdin ¦").candidates] == ["eof"]
+
+
+def test_without_carapace_there_is_a_marker_and_no_error(tmp_path: Path) -> None:
+    ENV["PATH"] = str(tmp_path)
+    assert carapace.commands(sources()) == frozenset()
     assert ask("fast ¦") == ProviderResult(marker="carapace: not available")
 
 
 def test_the_user_can_turn_it_off(fake: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(config, "carapace", False)
-    assert carapace.commands() == frozenset()
+    assert carapace.commands(sources()) == frozenset()
     assert ask("fast ¦").marker == "carapace: not available"
 
 
@@ -184,11 +210,13 @@ real = pytest.mark.skipif(REAL is None, reason="carapace is not installed")
 
 @real
 def test_real_list_has_git() -> None:
-    assert {"git", "ls"} <= carapace.commands()
+    ENV.update(os.environ)
+    assert {"git", "ls"} <= carapace.commands(sources())
 
 
 @real
 def test_real_branches_and_whole_word_options(tmp_path: Path) -> None:
+    ENV.update(os.environ)
     env = {**os.environ, "GIT_AUTHOR_NAME": "n", "GIT_AUTHOR_EMAIL": "a@b",
            "GIT_COMMITTER_NAME": "n", "GIT_COMMITTER_EMAIL": "a@b"}  # fmt: skip
     for args in (["init", "-q", "."], ["commit", "-q", "--allow-empty", "-m", "x"],

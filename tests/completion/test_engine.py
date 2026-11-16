@@ -1,6 +1,7 @@
 """The engine: analysis, routing, ranking and insertion together (A§13.7)."""
 
 import random
+import threading
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,7 @@ from tests.completion.contexts import CURSOR, P_TABLE, U_TABLE
 from tests.fakes import FakeSources
 from xoxo import completion
 from xoxo.completion import routes
+from xoxo.completion.analyze import Analyzer
 from xoxo.completion.contexts import CmdName, Context
 from xoxo.completion.engine import Engine
 from xoxo.completion.providers import carapace, python
@@ -21,7 +23,7 @@ from xoxo.completion.sources import Sources
 @pytest.fixture(autouse=True)
 def without_carapace(monkeypatch: pytest.MonkeyPatch) -> None:
     """Whatever is installed here, `ls` is answered by the paths."""
-    monkeypatch.setattr(carapace, "commands", lambda: frozenset())
+    monkeypatch.setattr(carapace, "commands", lambda _s: frozenset())
 
 
 def sources(**kw: object) -> FakeSources:
@@ -102,7 +104,7 @@ def test_a_failing_provider_is_a_marker(monkeypatch: pytest.MonkeyPatch) -> None
     def broken(ctx: Context, sources: Sources) -> ProviderResult:
         raise RuntimeError("boom")
 
-    monkeypatch.setitem(routes.ROUTES, CmdName, (broken,))
+    monkeypatch.setitem(routes.ROUTES, CmdName, broken)
     result = Engine(sources()).complete("gi", 2)
     assert (result.items, result.markers) == (
         (),
@@ -122,10 +124,10 @@ def fake_provider(
 
 def test_an_ordered_provider_keeps_its_order(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(
-        routes.ROUTES, CmdName, (fake_provider("zz", "aa", "mm", ordered=True),)
+        routes.ROUTES, CmdName, fake_provider("zz", "aa", "mm", ordered=True)
     )
     assert [t for t, *_ in complete("")] == ["zz ", "aa ", "mm "]
-    monkeypatch.setitem(routes.ROUTES, CmdName, (fake_provider("zz", "aa", "mm"),))
+    monkeypatch.setitem(routes.ROUTES, CmdName, fake_provider("zz", "aa", "mm"))
     assert [t for t, *_ in complete("")] == ["aa ", "mm ", "zz "]
 
 
@@ -133,7 +135,7 @@ def test_the_provider_may_say_which_part_of_the_word_it_continues(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setitem(
-        routes.ROUTES, CmdName, (fake_provider("abc", "abd", prefix="ab"),)
+        routes.ROUTES, CmdName, fake_provider("abc", "abd", prefix="ab")
     )
     assert [t for t, *_ in complete("xyz")] == ["abc ", "abd "]
 
@@ -184,9 +186,9 @@ def test_the_order_does_not_depend_on_the_order_of_a_providers_output(
     shuffled = list(names)
     rng.shuffle(shuffled)
     with pytest.MonkeyPatch.context() as patch:
-        patch.setitem(routes.ROUTES, CmdName, (fake_provider(*names),))
+        patch.setitem(routes.ROUTES, CmdName, fake_provider(*names))
         one = Engine(sources()).complete("", 0)
-        patch.setitem(routes.ROUTES, CmdName, (fake_provider(*shuffled),))
+        patch.setitem(routes.ROUTES, CmdName, fake_provider(*shuffled))
         two = Engine(sources()).complete("", 0)
     assert one == two
 
@@ -197,23 +199,74 @@ def test_the_sync_facade(tmp_path: Path) -> None:
     assert isinstance(result.items[0], Completion)
 
 
-def test_warm_up_builds_the_slow_indexes_in_a_thread(
+def test_warm_up_builds_the_slow_indexes_in_the_calling_thread(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    called: list[str] = []
+    called: list[tuple[str, str]] = []
+
+    def record(name: str) -> None:
+        called.append((name, threading.current_thread().name))
+
     monkeypatch.setattr(
-        carapace, "commands", lambda: called.append("carapace") or frozenset()
+        carapace, "commands", lambda _s: record("carapace") or frozenset()
     )
-    monkeypatch.setattr(python, "warm_up", lambda: called.append("modules"))
+    monkeypatch.setattr(python, "warm_up", lambda: record("modules"))
 
     class Counting(FakeSources):
         def commands(self) -> dict[str, str]:  # type: ignore[override]
-            called.append("commands")
+            record("commands")
             return {}
 
-    thread = Engine(Counting()).warm_up()
-    thread.join(timeout=5)
-    assert (thread.daemon, sorted(called)) == (
-        True,
-        ["carapace", "commands", "modules"],
+    assert Engine(Counting()).warm_up() is None
+    here = threading.current_thread().name
+    assert called == [("commands", here), ("carapace", here), ("modules", here)]
+
+
+def test_a_failing_warm_up_step_is_skipped(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No exception reaches the caller (a thread would print it over the prompt), and
+    the steps after it still run."""
+    called: list[str] = []
+
+    class Failing(FakeSources):
+        def commands(self) -> dict[str, str]:  # type: ignore[override]
+            raise OSError("no PATH")
+
+    monkeypatch.setattr(python, "warm_up", lambda: called.append("modules"))
+    Engine(Failing()).warm_up()
+    assert called == ["modules"]
+    assert Engine(FakeSources(commands={"git": "executable"})).complete("gi", 2).items
+
+
+def test_an_analysis_failure_is_a_marker(monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(self: object, text: str, cursor: int) -> Context:
+        raise ValueError("bad scan")
+
+    monkeypatch.setattr(Analyzer, "analyze", broken)
+    result = Engine(sources()).complete("gi", 2)
+    assert (result.items, result.markers) == (
+        (),
+        ("completion failed: ValueError: bad scan",),
     )
+
+
+# (text, expected): A§13.3 as updated: one route, read from the word
+EXECUTABLE_ROWS = [
+    ("./r", [("./run.sh ", 0, 3), ("./runner/", 0, 3)]),
+    ("sub/", [("sub/tool ", 0, 4)]),
+    ("'./a b", [("'./a b' ", 0, 6)]),
+]
+
+
+@pytest.mark.parametrize(("text", "expected"), EXECUTABLE_ROWS)
+def test_a_command_name_with_a_slash_is_a_path(
+    text: str, expected: list[tuple[str, int, int]], tmp_path: Path
+) -> None:
+    for name, mode in (("run.sh", 0o755), ("run.txt", 0o644), ("a b", 0o755)):
+        (tmp_path / name).write_text("")
+        (tmp_path / name).chmod(mode)
+    (tmp_path / "runner").mkdir()
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "tool").write_text("")
+    (tmp_path / "sub" / "tool").chmod(0o755)
+    (tmp_path / "sub" / "notes").write_text("")
+    assert complete(text, cwd=str(tmp_path)) == expected

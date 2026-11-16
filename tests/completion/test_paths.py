@@ -7,7 +7,7 @@ import pytest
 
 from tests.fakes import FakeSources
 from xoxo.completion.analyze import analyze
-from xoxo.completion.contexts import CmdArg, EnvAssignVal, PyStrPath, Redir
+from xoxo.completion.contexts import CmdArg, CmdName, EnvAssignVal, PyStrPath, Redir
 from xoxo.completion.providers import paths
 from xoxo.completion.results import ProviderResult
 
@@ -25,6 +25,8 @@ def tree(tmp_path: Path) -> Path:
     (tmp_path / "sub" / ".h").write_text("")
     (tmp_path / "my dir").mkdir()
     (tmp_path / "my dir" / "f.txt").write_text("")
+    (tmp_path / "~").mkdir()
+    (tmp_path / "~" / "inner").write_text("")
     (tmp_path / "link").symlink_to("sub")
     (tmp_path / "broken").symlink_to("nowhere")
     return tmp_path
@@ -49,10 +51,11 @@ def listed(text: str, root: Path, **kw: object) -> set[tuple[str, str]]:
 
 HERE = {
     ("a.txt", "file"), ("b.py", "file"), ("it's", "file"), ("broken", "file"),
-    ("sub", "dir"), ("my dir", "dir"), ("link", "dir"),
+    ("sub", "dir"), ("my dir", "dir"), ("link", "dir"), ("~", "dir"),
 }  # fmt: skip
 SUB = {("x.txt", "file")}
 MY_DIR = {("f.txt", "file")}
+TILDE_DIR = {("inner", "file")}  # a directory named `~`
 
 # (text with the cursor, entries): a value, a quote, a Redir, an assignment
 ROWS = [
@@ -83,6 +86,11 @@ ROWS = [
     ("ls $HOME/x¦", SUB),
     ('ls "$HOME/¦', SUB),
     ("ls $HOME/../my\\ dir/¦", MY_DIR),
+    ("ls \\~/¦", TILDE_DIR),  # an escaped or quoted `~` is a name
+    ("ls '~/¦", TILDE_DIR),
+    ("ls '~'/¦", TILDE_DIR),
+    ('x = open("~/¦', TILDE_DIR),  # Python has no `~`
+    ('ls "~"/¦', TILDE_DIR),
     ("ls ${D:-sub}/¦", SUB),
     ("ls $D/../sub/¦", SUB),
     # a Python string
@@ -105,6 +113,7 @@ def test_directories_only(tree: Path) -> None:
         ("sub", "dir"),
         ("my dir", "dir"),
         ("link", "dir"),
+        ("~", "dir"),
     }
     assert listed("cd sub/¦", tree, dirs_only=True) == set()
 
@@ -125,8 +134,6 @@ MARKERS = [
     ("ls ~nosuchuserxyz/¦", "paths: no user nosuchuserxyz"),
     ("ls nosuch/¦", "paths: No such file or directory: nosuch/"),
     ("ls a.txt/¦", "paths: Not a directory: a.txt/"),
-    ("ls '~/¦", "paths: No such file or directory: ~/"),  # a quoted `~` is a name
-    ('x = open("~/¦', "paths: No such file or directory: ~/"),  # Python has no `~`
 ]
 
 
@@ -134,6 +141,27 @@ MARKERS = [
 def test_markers(text: str, marker: str, tree: Path) -> None:
     result = provide(text, tree)
     assert (result.candidates, result.marker) == ((), marker)
+
+
+def test_a_backslash_before_an_ordinary_character_stays(tree: Path) -> None:
+    """The scanner keeps `\\b` (decision 14), so the directory listed is `\\bsub/`."""
+    result = provide("ls \\b$D/¦", tree, env={"D": "sub"})
+    assert (result.candidates, result.marker) == (
+        (),
+        "paths: No such file or directory: \\bsub/",
+    )
+
+
+def test_executables_are_directories_and_runnable_files(tree: Path) -> None:
+    (tree / "run.sh").write_text("")
+    (tree / "run.sh").chmod(0o755)
+    ctx = analyze("./¦".replace(CURSOR, ""), 2)
+    assert isinstance(ctx, CmdName)
+    result = paths.provide(ctx, FakeSources(cwd=str(tree)), executables=True)
+    assert {(c.name, c.kind) for c in result.candidates} == {
+        ("sub", "dir"), ("my dir", "dir"), ("link", "dir"), ("~", "dir"),
+        ("run.sh", "file"),
+    }  # fmt: skip
 
 
 def test_a_missing_home_is_a_marker(tree: Path) -> None:

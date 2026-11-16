@@ -138,3 +138,6 @@ class FakeSources:
 
     def cwd(self) -> str:
         return self._cwd
+
+    def child_env(self) -> Mapping[str, str]:
+        return dict(self.env)

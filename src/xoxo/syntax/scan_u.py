@@ -5,6 +5,7 @@ import re
 from xoxo.syntax.pylex import PREFIXES
 from xoxo.syntax.scan_state import NAME, ScanState
 from xoxo.syntax.tokens import (
+    U_ESCAPABLE,
     FrameKind,
     Mode,
     PRegionFrame,
@@ -12,10 +13,6 @@ from xoxo.syntax.tokens import (
     Tok,
     UListFrame,
 )
-
-# Characters a backslash can escape in a word (A§7.5); before any other character the
-# backslash stands for itself (`rg \bfoo\b`). A newline is a line continuation.
-_ESCAPABLE = " \t'\"\\$@;&|<>()*?[]{}~#!"
 
 # Bare text: any run without a character that starts another kind of part.
 _BARE = re.compile(
@@ -163,7 +160,7 @@ def _env_assign(
 def _escapes(state: ScanState, pos: int) -> bool:
     """Whether the backslash at ``pos`` is an escape, a continuation or the end."""
     nxt = state.text[pos + 1 : pos + 2]
-    return nxt in ("", "\n") or nxt in _ESCAPABLE
+    return nxt in ("", "\n") or nxt in U_ESCAPABLE
 
 
 def _escape(state: ScanState, frame: UListFrame, pos: int) -> None:

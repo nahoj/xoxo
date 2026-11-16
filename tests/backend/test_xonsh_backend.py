@@ -1,10 +1,12 @@
 import os
+import threading
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 from typing import Literal
 
 import pytest
+from xonsh.built_ins import XSH
 
 from xoxo.runtime import Session
 from xoxo.runtime.types import Command, Redirect, RedirectError
@@ -362,3 +364,40 @@ def test_env_doc_of_a_documented_variable(xonsh_session: XonshBackend) -> None:
     assert doc is not None
     assert doc.startswith("Controls if a traceback is shown")
     assert xonsh_session.env_doc("XOXO_UNDOCUMENTED_VARIABLE") is None
+
+
+def test_command_names_wait_for_the_cache_to_be_rebuilt(
+    xonsh_session: XonshBackend, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """xonsh records the new `$PATH` before it builds the new index: a second caller
+    meanwhile must wait for it, not get the old, empty one (A§10.6)."""
+    program = tmp_path / "xoxo-new-command"
+    program.write_text("#!/bin/sh\n")
+    program.chmod(0o755)
+    cache = XSH.commands_cache
+    inside, release = threading.Event(), threading.Event()
+    real = cache._iter_binaries
+
+    def slow_binaries(paths: object) -> Iterator[tuple[str, str]]:
+        inside.set()
+        release.wait(5)
+        yield from real(paths)
+
+    monkeypatch.setattr(cache, "_iter_binaries", slow_binaries)
+    monkeypatch.setitem(XSH.env, "PATH", [str(tmp_path)])
+    answers: dict[str, object] = {}
+
+    def ask(who: str) -> None:
+        answers[who] = xonsh_session.command_names()
+
+    first = threading.Thread(target=ask, args=("first",))
+    first.start()
+    assert inside.wait(5)
+    second = threading.Thread(target=ask, args=("second",))
+    second.start()
+    second.join(0.3)
+    release.set()
+    first.join(5)
+    second.join(5)
+    assert "xoxo-new-command" in answers["first"]  # type: ignore[operator]
+    assert "xoxo-new-command" in answers["second"]  # type: ignore[operator]

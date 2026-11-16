@@ -6,6 +6,7 @@ and job table. xoxo never uses its parser, its capture modes or its shell.
 
 import os
 import signal
+import threading
 from collections.abc import Mapping, MutableMapping, Sequence
 from typing import Any, Literal
 
@@ -27,6 +28,9 @@ _REDIRECTS = {
     (2, "a"): "2>>",
 }
 _DUPS = {(2, 1): "2>&1", (1, 2): "1>&2"}
+
+# Serializes xonsh's commands cache, which is not thread-safe (completion threads).
+_COMMANDS_LOCK = threading.Lock()
 
 # Status of a command that could not be started, as in a shell.
 _NOT_FOUND = 127
@@ -148,9 +152,12 @@ class XonshBackend:
         XSH.env["XONSH_INTERACTIVE"] = True
 
     def command_names(self) -> Mapping[str, Literal["alias", "executable"]]:
-        names: dict[str, Literal["alias", "executable"]] = dict.fromkeys(
-            XSH.commands_cache.all_commands, "executable"
-        )
+        # `update_cache` records the new `$PATH` before it builds the new dict: a
+        # second caller meanwhile would get the old one, possibly empty (A§10.6).
+        with _COMMANDS_LOCK:
+            names: dict[str, Literal["alias", "executable"]] = dict.fromkeys(
+                XSH.commands_cache.all_commands, "executable"
+            )
         names.update(dict.fromkeys(XSH.aliases, "alias"))
         return names
 

@@ -5,7 +5,7 @@ import pwd
 import pytest
 
 from tests.fakes import FakeSources
-from xoxo.completion.contexts import CmdName, EnvVar, User
+from xoxo.completion.contexts import CmdName, EnvVar, User, Word
 from xoxo.completion.providers import commands, env, users
 from xoxo.completion.results import Candidate
 from xoxo.syntax.source import Span
@@ -47,7 +47,7 @@ COMMAND_ROWS = [
 
 @pytest.mark.parametrize(("prefix", "start", "expected"), COMMAND_ROWS)
 def test_commands(prefix: str, start: bool, expected: set[tuple[str, str]]) -> None:
-    ctx = CmdName(prefix, "", SPAN, start)
+    ctx = CmdName(Word(prefix, prefix), prefix, "", SPAN, start)
     result = commands.provide(ctx, FakeSources(commands=COMMANDS))
     assert (names(result.candidates), result.marker) == (expected, None)
 

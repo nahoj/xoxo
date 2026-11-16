@@ -32,6 +32,7 @@ from xoxo.completion.contexts import (
     User,
 )
 from xoxo.completion.results import Candidate
+from xoxo.syntax.keywords import STATEMENT_KEYWORDS
 
 # Characters that end or change a word wherever they are.
 _SPECIAL = frozenset(" \t'\"\\$;&|<>()*?[]{}")
@@ -39,8 +40,14 @@ _SPECIAL = frozenset(" \t'\"\\$;&|<>()*?[]{}")
 _SPECIAL_AT_START = frozenset("~#!")
 # What no backslash can express: a continuation, and the unimplemented backquote.
 _NO_BACKSLASH = frozenset("\n`")
+# A name with none of these (and not a keyword) is written as it is: the common case,
+# checked first (the commands of `$PATH` go through here, F2).
+_PLAIN_CHECK = _SPECIAL | _SPECIAL_AT_START | _NO_BACKSLASH | {"@", "=", ":"}
 _QUOTES = re.compile(r"'+")
 _ENV_ASSIGN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
+# A command name that the scanner would take for the start of a Python statement
+# (A§7.3 rule 5; whitespace, `(` and `;` after the keyword are quoted anyway).
+_KEYWORD_START = re.compile(f"(?:{'|'.join(sorted(STATEMENT_KEYWORDS))})(?::|\\Z)")
 # A word that makes the statement Python when it follows the first word (A§7.3 rule 4).
 _ASSIGNMENT_OPERATOR = re.compile(r"(?:[-+*/%@&|^]|//|\*\*|>>|<<)?=")
 # Where a word is: the command name, the word after it, or any other.
@@ -51,15 +58,14 @@ _TILDE_PREFIX = re.compile(r"~[^/\s]*/")
 def insertion(cand: Candidate, ctx: Context) -> tuple[str, int]:
     """The text to insert for ``cand`` and the buffer offset where it starts."""
     match ctx:
-        case CmdName(prefix, quote, span):
-            return _word(cand, prefix, quote, span.start, "command", raw=False)
-        case CmdArg(_, prefix, quote, span):
-            place: Place = "second" if ctx.index == 1 else "argument"
-            return _word(cand, prefix, quote, span.start, place, raw=ctx.raw)
-        case Redir(prefix, quote, span, raw) | EnvAssignVal(
-            _, prefix, quote, span, raw
-        ):
-            return _word(cand, prefix, quote, span.start, "argument", raw=raw)
+        case CmdName():
+            if cand.kind == "keyword" and not ctx.quote:
+                return cand.name + " ", ctx.span.start
+            return _word(cand, ctx, "command")
+        case CmdArg():
+            return _word(cand, ctx, "second" if ctx.index == 1 else "argument")
+        case Redir() | EnvAssignVal():
+            return _word(cand, ctx, "argument")
         case EnvVar(braced=braced, span=span):
             return cand.name + ("}" if braced else ""), span.start
         case User(span=span):
@@ -77,9 +83,10 @@ def insertion(cand: Candidate, ctx: Context) -> tuple[str, int]:
 
 
 def _word(
-    cand: Candidate, prefix: str, quote: Quote, start: int, place: Place, *, raw: bool
+    cand: Candidate, ctx: CmdName | CmdArg | Redir | EnvAssignVal, place: Place
 ) -> tuple[str, int]:
-    """A name for a word whose typed part is ``prefix`` and starts at ``start``."""
+    """A name for the word of ``ctx``, whose typed part is ``ctx.prefix``."""
+    prefix, quote, start, raw = ctx.prefix, ctx.quote, ctx.span.start, ctx.raw
     is_path = cand.kind in ("file", "dir")
     slash = prefix.rfind("/") + 1 if is_path else 0
     name = cand.name + ("/" if cand.kind == "dir" else "")
@@ -90,7 +97,7 @@ def _word(
         return _finish(opener + body, opener, cand, quote), start + begin
     # A value: the whole word is written again, with the directory typed so far.
     full, head = prefix[:slash] + name, ""
-    if not quote and prefix.startswith("~") and (tilde := _TILDE_PREFIX.match(full)):
+    if not quote and ctx.word.tilde and (tilde := _TILDE_PREFIX.match(full)):
         head, full = tilde.group(), full[tilde.end() :]  # a real `~` stays unquoted
     opener, body = _in_context(full, quote, start_of_word=not head, place=place)
     text = head + (quote or opener) + body
@@ -103,7 +110,7 @@ def _finish(text: str, opener: str, cand: Candidate, quote: Quote) -> str:
     closer = quote or (opener[:1] if opener[:1] in ("'", '"') else "")
     if cand.kind == "dir" or cand.nospace:
         return text
-    return text + closer + ("" if cand.nospace else " ")
+    return text + closer + " "
 
 
 def _in_context(
@@ -121,6 +128,8 @@ def _in_context(
 def _bare(name: str, *, start_of_word: bool, place: Place) -> tuple[str, str]:
     """``name`` in a word with no quote open: ``(opener, text)``, the opener being the
     quote that the text opens (the closer is the same character)."""
+    if _PLAIN_CHECK.isdisjoint(name) and name not in STATEMENT_KEYWORDS:
+        return "", name
     marks = [
         i
         for i, char in enumerate(name)
@@ -132,6 +141,7 @@ def _bare(name: str, *, start_of_word: bool, place: Place) -> tuple[str, str]:
     unescapable = (
         any(char in _NO_BACKSLASH for char in name)
         or (start_of_word and place == "command" and bool(_ENV_ASSIGN.match(name)))
+        or (start_of_word and place == "command" and bool(_KEYWORD_START.match(name)))
         or (
             start_of_word
             and place == "second"

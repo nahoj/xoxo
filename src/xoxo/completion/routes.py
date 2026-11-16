@@ -1,9 +1,10 @@
 """Which provider answers which context (ARCHITECTURE.md §13.3).
 
-One provider set per kind of context, so the order of providers never matters. An
-argument is answered by the first of: the directories of a builtin (`cd`, `pushd`), the
-commands carapace has a completer for (carapace answers files too), the paths. A
-command name is never rewritten to choose the route: an alias is routed as itself.
+One provider per context, chosen from the text alone, so there is no order to get
+wrong. An argument goes to the first that applies: the directories of a builtin (`cd`,
+`pushd`), the paths for a word carapace cannot read as typed, carapace for the commands
+it has a completer for (it answers files too), the paths. A command name is never
+rewritten to choose the route: an alias is routed as itself.
 """
 
 from collections.abc import Callable
@@ -35,35 +36,42 @@ USERS: Provider = users.provide
 PYTHON: Provider = python.provide
 PATHS: Provider = paths.provide
 DIRECTORIES: Provider = partial(paths.provide, dirs_only=True)
+EXECUTABLES: Provider = partial(paths.provide, executables=True)
 CARAPACE: Provider = carapace.provide
 
 # What a builtin takes as arguments, by the name that the user types.
 BUILTIN_SPECS: dict[str, Provider] = {"cd": DIRECTORIES, "pushd": DIRECTORIES}
 
-ROUTES: dict[type[Context], tuple[Provider, ...]] = {
-    CmdName: (COMMANDS,),
-    Redir: (PATHS,),
-    EnvAssignVal: (PATHS,),
-    PyStrPath: (PATHS,),
-    EnvVar: (ENV,),
-    User: (USERS,),
-    Py: (PYTHON,),
-    Nothing: (),
+ROUTES: dict[type[Context], Provider | None] = {
+    CmdName: COMMANDS,
+    Redir: PATHS,
+    EnvAssignVal: PATHS,
+    PyStrPath: PATHS,
+    EnvVar: ENV,
+    User: USERS,
+    Py: PYTHON,
+    Nothing: None,
 }
 
 
-def route(ctx: Context) -> tuple[Provider, ...]:
-    """The providers that answer ``ctx``; none runs for a context without one."""
+def route(ctx: Context, sources: Sources) -> Provider | None:
+    """The provider that answers ``ctx``; None for a context without candidates."""
+    if isinstance(ctx, CmdName) and "/" in ctx.prefix:
+        return EXECUTABLES  # a path to a program, not a name in the index
     if isinstance(ctx, CmdArg):
-        return (arg_route(ctx.argv[0].value),)
+        return arg_route(ctx, sources)
     return ROUTES[type(ctx)]
 
 
-def arg_route(command: str | None) -> Provider:
-    """The provider of the arguments of ``command``; None when its name has a
-    substitution (`$EDITOR file`), which is then like any other command."""
+def arg_route(ctx: CmdArg, sources: Sources) -> Provider:
+    """The provider of an argument, by the command as typed (None when its name has a
+    substitution, `$EDITOR file`, which is then like any other command)."""
+    command = ctx.argv[0].value
     if command in BUILTIN_SPECS:
         return BUILTIN_SPECS[command]
-    if command in carapace.commands():
+    # carapace reads a `~` as home and cannot read a substitution
+    if ctx.raw or (ctx.prefix.startswith("~") and not ctx.word.tilde):
+        return PATHS
+    if command in carapace.commands(sources):
         return CARAPACE
     return PATHS

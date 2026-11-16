@@ -101,8 +101,12 @@ def _static_attribute(obj: object, name: str) -> object:
 
 def _is_data_descriptor(obj: object) -> bool:
     """Whether reading the attribute would run code (a property, a slot, …)."""
-    kind = type(obj)
-    return hasattr(kind, "__set__") or hasattr(kind, "__delete__")
+    # Read from the class chain's dicts: `hasattr` could run a metaclass's hook.
+    return any(
+        name in _class_dict(klass)
+        for klass in _mro(type(obj))
+        for name in ("__set__", "__delete__")
+    )
 
 
 def _members(obj: object) -> _Found:

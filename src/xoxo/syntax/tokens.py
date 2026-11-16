@@ -6,6 +6,10 @@ from enum import Enum, auto
 from xoxo.syntax.diagnostics import Diagnostic
 from xoxo.syntax.pylex import Field, StringScan
 
+# Characters a backslash can escape in a word (A§7.5); before any other character the
+# backslash stands for itself (`rg \bfoo\b`). A newline is a line continuation.
+U_ESCAPABLE = " \t'\"\\$@;&|<>()*?[]{}~#!"
+
 
 class _Enum(Enum):
     """An enum hashed by identity: the scanner puts members in sets and dicts."""

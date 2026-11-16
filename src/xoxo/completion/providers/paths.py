@@ -12,9 +12,10 @@ import pwd
 import re
 from typing import NamedTuple
 
-from xoxo.completion.contexts import CmdArg, EnvAssignVal, PyStrPath, Redir
+from xoxo.completion.contexts import CmdArg, CmdName, EnvAssignVal, PyStrPath, Redir
 from xoxo.completion.results import Candidate, ProviderResult
 from xoxo.completion.sources import Sources
+from xoxo.syntax.tokens import U_ESCAPABLE
 
 _VARIABLE = re.compile(
     r"\$(?:\{(?P<braced>[A-Za-z_][A-Za-z0-9_]*)(?::-(?P<default>[^}]*))?\}"
@@ -34,14 +35,20 @@ class _Refused(Exception):
     """The word cannot be resolved without running code or guessing; it is a marker."""
 
 
+PathContext = CmdName | CmdArg | Redir | EnvAssignVal | PyStrPath
+
+
 def provide(
-    ctx: CmdArg | Redir | EnvAssignVal | PyStrPath,
+    ctx: PathContext,
     sources: Sources,
     *,
     dirs_only: bool = False,
+    executables: bool = False,
 ) -> ProviderResult:
     """The entries of the directory that the word names, that start with its last
-    component. Hidden entries only when that component starts with a `.`."""
+    component. Hidden entries only when that component starts with a `.`. With
+    ``dirs_only`` the directories, with ``executables`` the directories and the files
+    that can be run."""
     try:
         typed = _typed(ctx, sources)
         directory = _directory(typed.directory, sources.cwd(), ctx, sources)
@@ -60,7 +67,7 @@ def provide(
         if not name.startswith(typed.name) or (name[0] == "." and not show_hidden):
             continue
         is_dir = _is_dir(entry)
-        if is_dir or not dirs_only:
+        if is_dir or _wants_file(entry, dirs_only=dirs_only, executables=executables):
             found.append(
                 Candidate(name, "dir", display=name + "/")
                 if is_dir
@@ -76,10 +83,15 @@ def _is_dir(entry: os.DirEntry[str]) -> bool:
         return False
 
 
+def _wants_file(entry: os.DirEntry[str], *, dirs_only: bool, executables: bool) -> bool:
+    """Whether a file is a candidate (a directory always is)."""
+    return not dirs_only and (not executables or os.access(entry.path, os.X_OK))
+
+
 # --- what was typed ----------------------------------------------------------------
 
 
-def _typed(ctx: CmdArg | Redir | EnvAssignVal | PyStrPath, sources: Sources) -> _Typed:
+def _typed(ctx: PathContext, sources: Sources) -> _Typed:
     if isinstance(ctx, PyStrPath):
         return _split(_python_value(ctx.prefix, ctx.quote))
     if not ctx.raw:
@@ -106,6 +118,9 @@ def _python_value(body: str, quote: str) -> str:
 
 
 _QUOTES = ("'''", '"""', "'", '"')
+# What a backslash escapes, unquoted and in `"…"` (a lone backslash stands for itself).
+_UNQUOTED = (*U_ESCAPABLE, "\n")
+_IN_DQ = ("\\", '"', "$", "@", "\n")
 
 
 def _decode_source(raw: str, split: int, sources: Sources) -> tuple[str, str]:
@@ -128,9 +143,7 @@ def _decode_source(raw: str, split: int, sources: Sources) -> tuple[str, str]:
         elif quote in ("'", "'''"):
             out.append(char)
             i += 1
-        elif (
-            char == "\\" and i + 1 < len(raw) and (not quote or raw[i + 1] in '\\"$@\n')
-        ):
+        elif char == "\\" and raw[i + 1 : i + 2] in (_IN_DQ if quote else _UNQUOTED):
             out.append("" if raw[i + 1] == "\n" else raw[i + 1])
             i += 2
         elif raw.startswith(("$(", "$?", "@("), i):
@@ -160,25 +173,20 @@ def _variable(match: re.Match[str], sources: Sources) -> str:
 # --- where to look -----------------------------------------------------------------
 
 
-def _directory(
-    typed: str,
-    cwd: str,
-    ctx: CmdArg | Redir | EnvAssignVal | PyStrPath,
-    sources: Sources,
-) -> str:
+def _directory(typed: str, cwd: str, ctx: PathContext, sources: Sources) -> str:
     """The directory to list: ``typed`` with a leading `~` resolved, made absolute."""
     if typed.startswith("~") and _tilde_is_real(ctx):
         typed = _home(typed, sources)
     return os.path.join(cwd, typed) if typed else cwd
 
 
-def _tilde_is_real(ctx: CmdArg | Redir | EnvAssignVal | PyStrPath) -> bool:
+def _tilde_is_real(ctx: PathContext) -> bool:
     """A `~` at the start of an unquoted word is the home directory; quoted, in Python
     or after a substitution it is a name. (The prefix of a word with a substitution is
     source text: a quote before the `~` shows in it.)"""
     if isinstance(ctx, PyStrPath):
         return False
-    return ctx.prefix.startswith("~") and (ctx.raw or ctx.quote == "")
+    return ctx.word.tilde
 
 
 def _home(typed: str, sources: Sources) -> str:

@@ -21,7 +21,7 @@ class XoxoCompleter(Completer):
         self._engine = engine
 
     def warm_up(self) -> None:
-        """Build the engine's slow indexes in the background."""
+        """Build the engine's slow indexes; the caller picks the thread."""
         self._engine.warm_up()
 
     def get_completions(
