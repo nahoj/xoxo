@@ -782,7 +782,7 @@ real process, several statements per run.
 - [x] T4.9 Provider: carapace
 - [x] T4.10 Routes
 - [x] T4.11 Engine
-- [ ] T4.12 `xoxo --complete`
+- [x] T4.12 `xoxo --complete`
 - [ ] T4.13 REPL completion
 - [ ] T4.14 Budgets F2, F3, F5–F7
 

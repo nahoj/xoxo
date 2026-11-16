@@ -1,0 +1,109 @@
+"""`xoxo --complete` as a subprocess: a real session, no REPL."""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.conftest import STATE_VARS
+
+pytestmark = pytest.mark.e2e
+
+
+@pytest.fixture
+def complete(tmp_path: Path):  # type: ignore[no-untyped-def]
+    """Run ``xoxo --complete TEXT [--cursor N]`` in ``tmp_path``; returns the JSON."""
+    state = tmp_path / "home"
+    work = tmp_path / "work"
+    work.mkdir()
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name in ("zzz-one", "zzz-two"):
+        script = bin_dir / name
+        script.write_text("#!/bin/sh\n")
+        script.chmod(0o755)
+    env = {**os.environ, **{name: str(state / name.lower()) for name in STATE_VARS}}
+    env["HOME"] = str(state)
+    env["PATH"] = f"{bin_dir}:{env['PATH']}"
+
+    def run(text: str, cursor: int | None = None) -> dict[str, Any]:
+        args = ["--complete", text] + (
+            [] if cursor is None else ["--cursor", str(cursor)]
+        )
+        done = subprocess.run(
+            [sys.executable, "-m", "xoxo", *args],
+            capture_output=True,
+            text=True,
+            env=env,
+            cwd=work,
+            timeout=60,
+        )
+        assert done.returncode == 0, done.stderr
+        assert done.stdout.count("\n") == 1  # one line of JSON
+        result: dict[str, Any] = json.loads(done.stdout)
+        return result
+
+    run.work = work  # type: ignore[attr-defined]
+    return run
+
+
+def texts(document: dict[str, Any]) -> list[str]:
+    return [item["text"] for item in document["items"]]
+
+
+def test_a_command(complete) -> None:  # type: ignore[no-untyped-def]
+    document = complete("zzz-")
+    assert document["context"] == {
+        "kind": "CmdName",
+        "prefix": "zzz-",
+        "quote": "",
+        "span": {"kind": "Span", "start": 0, "end": 4},
+        "stmt_start": True,
+    }
+    assert texts(document) == ["zzz-one ", "zzz-two "]
+    assert document["markers"] == []
+    first = document["items"][0]
+    assert (first["start"], first["end"], first["display"]) == (0, 4, "zzz-one")
+
+
+def test_a_path_in_the_current_directory(complete) -> None:  # type: ignore[no-untyped-def]
+    work = complete.work
+    (work / "alpha.txt").write_text("")
+    (work / "my dir").mkdir()
+    (work / ".hidden").write_text("")
+    document = complete("xoxo-no-such-command ")
+    assert texts(document) == ["alpha.txt ", "'my dir/"]
+    assert complete("xoxo-no-such-command my")["items"][0]["text"] == "'my dir/"
+    assert document["context"]["kind"] == "CmdArg"
+
+
+def test_an_environment_variable(complete) -> None:  # type: ignore[no-untyped-def]
+    document = complete("echo $HOM")
+    assert document["context"]["kind"] == "EnvVar"
+    assert texts(document) == ["HOME"]
+    assert complete("echo ${HOM")["items"][0]["text"] == "HOME}"
+
+
+def test_a_python_attribute(complete) -> None:  # type: ignore[no-untyped-def]
+    document = complete("x = str.up")
+    assert document["context"]["kind"] == "Py"
+    assert document["context"]["base"] == {"kind": "Attr", "chain": ["str"]}
+    assert texts(document) == ["upper"]
+
+
+def test_the_cursor(complete) -> None:  # type: ignore[no-untyped-def]
+    assert texts(complete("zzz-o zzz-t", 5)) == ["zzz-one "]
+    assert texts(complete("zzz-o zzz-t")) == []  # an argument: no such file
+
+
+def test_a_marker(complete) -> None:  # type: ignore[no-untyped-def]
+    document = complete("# a comment")
+    assert (document["context"], document["items"], document["markers"]) == (
+        {"kind": "Nothing", "reason": "a comment"},
+        [],
+        ["a comment"],
+    )

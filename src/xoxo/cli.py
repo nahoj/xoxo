@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from typing import cast
 
 from xoxo import __version__
+from xoxo.shell.complete import complete_json
 from xoxo.shell.dump import Stage, dump
 from xoxo.shell.errors import report
 from xoxo.shell.execute import exit_code, open_script, run_file, run_source
@@ -23,6 +24,17 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("-c", dest="code", metavar="CODE", help="run CODE and exit")
     parser.add_argument("--no-rc", action="store_true", help="do not run rc.xo")
     parser.add_argument(
+        "--complete",
+        metavar="TEXT",
+        help="print the completions of TEXT at --cursor as JSON, and exit",
+    )
+    parser.add_argument(
+        "--cursor",
+        type=int,
+        metavar="N",
+        help="with --complete: the cursor offset (default: the end of TEXT)",
+    )
+    parser.add_argument(
         "--dump",
         choices=["tokens", "ast", "python"],
         help="print a compilation stage of CODE or FILE instead of running it",
@@ -36,6 +48,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run the ``xoxo`` command and return its exit status."""
     parser = _parser()
     options = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    if options.complete is not None:
+        print(complete_json(options.complete, options.cursor))
+        return 0
+    if options.cursor is not None:
+        parser.error("--cursor needs --complete")
     has_source = options.code is not None or options.file is not None
     if options.dump and not has_source:
         parser.error("--dump needs -c CODE or a FILE")

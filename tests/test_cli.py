@@ -58,3 +58,10 @@ def test_dump_needs_a_source(capsys: pytest.CaptureFixture[str]) -> None:
         main(["--dump", "ast"])
     assert info.value.code == 2
     assert "--dump needs" in capsys.readouterr().err
+
+
+def test_cursor_needs_complete(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as info:
+        main(["--cursor", "3", "-c", "true"])
+    assert info.value.code == 2
+    assert "--cursor needs --complete" in capsys.readouterr().err
