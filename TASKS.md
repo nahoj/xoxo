@@ -774,7 +774,7 @@ real process, several statements per run.
 - [x] T4.1 Resumable scans (`syntax.scan_cache`)
 - [x] T4.2 Cached analysis (`Analyzer`)
 - [x] T4.3 Sources and result types
-- [ ] T4.4 Ranking
+- [x] T4.4 Ranking
 - [ ] T4.5 Insertion and quoting
 - [ ] T4.6 Providers: commands, env, users
 - [ ] T4.7 Provider: paths
