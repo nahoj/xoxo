@@ -1,0 +1,28 @@
+src/xoxo/completion/providers/python.py
+  s_3917767d12b561::t_4d958ea3e7b5c3 58,60,123-128
+  s_3917767d12b561::t_d28b4934e9799a 20,33,53,70,84,108-111,116-117,120,159,164,172
+  s_3917767d12b561::t_025a0134cd0b25 1-4,8-19,21-32,34-52,54-57,59,61-69,71-78,80-83,85-86,102-107,112-115,118-119,121-122,129-158,160-163,165-171,173-193,195-202
+  s_3917767d12b561::t_c12532d50996a0 5-7,79,87-101,194
+tests/completion/test_python_provider.py
+  s_3917767d12b561::t_4d958ea3e7b5c3 53
+  s_3917767d12b561::t_c1a2dcba64ef43 1-52,54-238
+  s_3917767d12b561::t_516ee34c07b307 239
+TASKS.md
+  s_3917767d12b561::t_db368b79a6cce5 781
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "225aad9ec3bc2159123f7eebef517c106fa1fb19",
+  "prompts": {},
+  "sessions": {
+    "s_3917767d12b561": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84ae6f18-7f6e-461c-aee6-0fa50558db8c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
