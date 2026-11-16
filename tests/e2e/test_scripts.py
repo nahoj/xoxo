@@ -76,7 +76,7 @@ def test_syntax_error_is_rendered(xoxo) -> None:  # type: ignore[no-untyped-def]
     assert done.stderr.splitlines() == [
         '  File "<string>", line 2',
         "    echo 'x'",
-        "         ^",
+        "         ^^^",
         "xoxo: single quotes: not implemented yet",
     ]
 

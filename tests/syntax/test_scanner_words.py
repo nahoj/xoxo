@@ -1,0 +1,351 @@
+"""Everything inside a U word (T2.4): escapes, quotes, `$` forms, command-position forms."""
+
+import pytest
+
+from tests.syntax.helpers import frames, modes, scanned, show
+from xoxo.syntax.tokens import Tok
+
+S = "STMT_U"
+
+ESCAPES = [
+    ("a\\ b", f"{S} W_TEXT[a] W_ESC[\\ ] W_TEXT[b]"),
+    ("\\*.py", f"{S} W_ESC[\\*] W_TEXT[.py]"),
+    ("echo \\$HOME", f"{S} W_TEXT[echo] W_ESC[\\$] W_TEXT[HOME]"),
+    ("echo \\@(x)", f"{S} W_TEXT[echo] W_ESC[\\@] ERROR[(] W_TEXT[x] ERROR[)]"),
+    ("echo \\;", f"{S} W_TEXT[echo] W_ESC[\\;]"),
+    ("echo \\\\", f"{S} W_TEXT[echo] W_ESC[\\\\]"),
+    ("echo \\'\\\"", f"{S} W_TEXT[echo] W_ESC[\\'] W_ESC[\\\"]"),
+    ("echo \\# \\! \\~ \\{ \\}",
+     f"{S} W_TEXT[echo] W_ESC[\\#] W_ESC[\\!] W_ESC[\\~] W_ESC[\\{{] W_ESC[\\}}]"),
+    ("echo \\< \\> \\| \\&", f"{S} W_TEXT[echo] W_ESC[\\<] W_ESC[\\>] W_ESC[\\|] W_ESC[\\&]"),
+    # before an ordinary character the backslash stays (decision 14)
+    ("rg \\bfoo\\b src", f"{S} W_TEXT[rg] W_TEXT[\\bfoo\\b] W_TEXT[src]"),
+    ("echo a\\nb", f"{S} W_TEXT[echo] W_TEXT[a\\nb]"),
+    ("echo \\", f"{S} W_TEXT[echo] CONT[\\]"),
+    ("echo a\\\nb", f"{S} W_TEXT[echo] W_TEXT[a] CONT[\\\\n] W_TEXT[b]"),
+    ("echo a \\\n b", f"{S} W_TEXT[echo] W_TEXT[a] CONT[\\\\n] W_TEXT[b]"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), ESCAPES)
+def test_escapes(text: str, expected: str) -> None:
+    assert show(text) == expected
+
+
+def test_backslash_newline_joins_the_word() -> None:
+    tokens = scanned("a\\\nb c").tokens
+    spaces = [(t.kind.name, t.space_before) for t in tokens if t.kind is not Tok.STMT_U]
+    assert spaces == [
+        ("W_TEXT", True), ("CONT", False), ("W_TEXT", False), ("W_TEXT", True)
+    ]  # fmt: skip
+
+
+QUOTES = [
+    ("echo 'a b'", f"{S} W_TEXT[echo] W_SQ['a b']"),
+    ("echo ''", f"{S} W_TEXT[echo] W_SQ['']"),
+    ("echo 'a\nb'", f"{S} W_TEXT[echo] W_SQ['a\\nb']"),
+    ("echo '$x \\n \"'", f"{S} W_TEXT[echo] W_SQ['$x \\n \"']"),
+    ("echo '''a'b\n'''", f"{S} W_TEXT[echo] W_TSQ['''a'b\\n''']"),
+    ("echo a'b'c", f"{S} W_TEXT[echo] W_TEXT[a] W_SQ['b'] W_TEXT[c]"),
+    ("echo 'a''b'", f"{S} W_TEXT[echo] W_SQ['a'] W_SQ['b']"),
+    ("echo \"a $x b\"",
+     f'{S} W_TEXT[echo] DQ_OPEN["] DQ_TEXT[a ] VAR[$x] DQ_TEXT[ b] DQ_CLOSE["]'),
+    ('echo ""', f'{S} W_TEXT[echo] DQ_OPEN["] DQ_CLOSE["]'),
+    ('echo "${HOME}/x"',
+     f'{S} W_TEXT[echo] DQ_OPEN["] VAR_BRACED[${{HOME}}] DQ_TEXT[/x] DQ_CLOSE["]'),
+    ('echo "${X:-d}$?"',
+     f'{S} W_TEXT[echo] DQ_OPEN["] VAR_DEFAULT[${{X:-d}}] STATUS[$?] DQ_CLOSE["]'),
+    ('echo "\\\\ \\" \\$ \\@"',
+     f'{S} W_TEXT[echo] DQ_OPEN["] DQ_ESC[\\\\] DQ_TEXT[ ] DQ_ESC[\\"] DQ_TEXT[ ] '
+     'DQ_ESC[\\$] DQ_TEXT[ ] DQ_ESC[\\@] DQ_CLOSE["]'),
+    ('echo "\\bfoo \\d+"', f'{S} W_TEXT[echo] DQ_OPEN["] DQ_TEXT[\\bfoo \\d+] DQ_CLOSE["]'),
+    ('echo "a$ b $"', f'{S} W_TEXT[echo] DQ_OPEN["] DQ_TEXT[a$ b $] DQ_CLOSE["]'),
+    ('echo "@x a@b"', f'{S} W_TEXT[echo] DQ_OPEN["] DQ_TEXT[@x a@b] DQ_CLOSE["]'),
+    ('echo "a\nb"', f'{S} W_TEXT[echo] DQ_OPEN["] DQ_TEXT[a\\nb] DQ_CLOSE["]'),
+    ('echo "a\\\nb"',
+     f'{S} W_TEXT[echo] DQ_OPEN["] DQ_TEXT[a] DQ_ESC[\\\\n] DQ_TEXT[b] DQ_CLOSE["]'),
+    ('echo """a "b" c"""',
+     f'{S} W_TEXT[echo] DQ_OPEN["""] DQ_TEXT[a "b" c] DQ_CLOSE["""]'),
+    ('echo """a""b\n$x"""',
+     f'{S} W_TEXT[echo] DQ_OPEN["""] DQ_TEXT[a""b\\n] VAR[$x] DQ_CLOSE["""]'),
+    ('echo "a"b', f'{S} W_TEXT[echo] DQ_OPEN["] DQ_TEXT[a] DQ_CLOSE["] W_TEXT[b]'),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), QUOTES)
+def test_quotes(text: str, expected: str) -> None:
+    assert show(text) == expected
+
+
+NESTED = [
+    ('echo "$(ls)"',
+     f'{S} W_TEXT[echo] DQ_OPEN["] SUBST_OPEN[$(] W_TEXT[ls] CLOSE[)] DQ_CLOSE["]'),
+    ('echo "n=@(len(x))"',
+     f'{S} W_TEXT[echo] DQ_OPEN["] DQ_TEXT[n=] PSUBST_OPEN[@(] PY[len] PY_OPEN[(] PY[x] '
+     'PY_CLOSE[)] CLOSE[)] DQ_CLOSE["]'),
+    ('echo "$(git log -1 --format="%h")"',
+     f'{S} W_TEXT[echo] DQ_OPEN["] SUBST_OPEN[$(] W_TEXT[git] W_TEXT[log] W_TEXT[-1] '
+     'W_TEXT[--format=] DQ_OPEN["] DQ_TEXT[%h] DQ_CLOSE["] CLOSE[)] DQ_CLOSE["]'),
+    ("echo $(ls)x", f"{S} W_TEXT[echo] SUBST_OPEN[$(] W_TEXT[ls] CLOSE[)] W_TEXT[x]"),
+    ("echo @(a)@(b)",
+     f"{S} W_TEXT[echo] PSUBST_OPEN[@(] PY[a] CLOSE[)] PSUBST_OPEN[@(] PY[b] CLOSE[)]"),
+    ("echo $(echo $(ls))",
+     f"{S} W_TEXT[echo] SUBST_OPEN[$(] W_TEXT[echo] SUBST_OPEN[$(] W_TEXT[ls] CLOSE[)] "
+     "CLOSE[)]"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), NESTED)
+def test_nested_forms(text: str, expected: str) -> None:
+    assert show(text) == expected
+
+
+DOLLAR = [
+    ("echo $HOME", f"{S} W_TEXT[echo] VAR[$HOME]"),
+    ("echo $_a1", f"{S} W_TEXT[echo] VAR[$_a1]"),
+    ("echo $HOME/bin", f"{S} W_TEXT[echo] VAR[$HOME] W_TEXT[/bin]"),
+    ("echo x$A$B", f"{S} W_TEXT[echo] W_TEXT[x] VAR[$A] VAR[$B]"),
+    ("echo ${HOME}", f"{S} W_TEXT[echo] VAR_BRACED[${{HOME}}]"),
+    ("echo ${HOME:-/tmp}", f"{S} W_TEXT[echo] VAR_DEFAULT[${{HOME:-/tmp}}]"),
+    ("echo ${HOME:-}", f"{S} W_TEXT[echo] VAR_DEFAULT[${{HOME:-}}]"),
+    ("echo $?", f"{S} W_TEXT[echo] STATUS[$?]"),
+    ("echo $(ls)", f"{S} W_TEXT[echo] SUBST_OPEN[$(] W_TEXT[ls] CLOSE[)]"),
+    ("$HOME/bin/x", f"{S} VAR[$HOME] W_TEXT[/bin/x]"),
+]
+
+
+@pytest.mark.parametrize(("text", "expected"), DOLLAR)
+def test_dollar_forms(text: str, expected: str) -> None:
+    assert show(text) == expected
+
+
+# `$` followed by anything else outside quotes is an error (spec §5.1).
+BAD_DOLLAR = [
+    ("echo $", "ERROR[$]"),
+    ("echo $ x", "ERROR[$] W_TEXT[x]"),
+    ("echo $1", "ERROR[$] W_TEXT[1]"),
+    ("echo $-", "ERROR[$] W_TEXT[-]"),
+    ("echo a$", "W_TEXT[a] ERROR[$]"),
+    ("echo ${", "ERROR[${]"),
+    ("echo ${}", "ERROR[${}]"),
+    ("echo ${a b}", "ERROR[${a] W_TEXT[b}]"),
+    ("echo ${A:-a b}", "ERROR[${A:-a] W_TEXT[b}]"),
+    ("echo ${A/x}", "ERROR[${A] W_TEXT[/x}]"),
+    ("echo ${A:}", "ERROR[${A:}]"),
+    ("echo ${A", "ERROR[${A]"),
+]
+
+
+@pytest.mark.parametrize(("text", "tail"), BAD_DOLLAR)
+def test_bad_dollar(text: str, tail: str) -> None:
+    assert show(text) == f"{S} W_TEXT[echo] {tail}"
+    assert scanned(text).diagnostics
+
+
+def test_dollar_hint() -> None:
+    (diagnostic,) = scanned("echo $ x").diagnostics
+    assert diagnostic.hint == "write `\\$` or quote it"
+
+
+# A prefix of the text may still become a variable.
+PREFIX_FORMS = [
+    ("echo $", 6, "VAR[$]"),
+    ("echo $HO", 8, "VAR[$HO]"),
+    ("echo ${", 7, "VAR_BRACED[${]"),
+    ("echo ${HO", 9, "VAR_BRACED[${HO]"),
+    ("echo ${HOME:", 12, "VAR_DEFAULT[${HOME:]"),
+    ("echo ${HOME:-", 13, "VAR_DEFAULT[${HOME:-]"),
+    ("echo ${HOME:-/t", 15, "VAR_DEFAULT[${HOME:-/t]"),
+    ('echo "$HO', 10, 'DQ_OPEN["] VAR[$HO]'),
+    ('echo "${HO', 11, 'DQ_OPEN["] VAR_BRACED[${HO]'),
+    ('echo "$', 7, 'DQ_OPEN["] VAR[$]'),
+]
+
+
+@pytest.mark.parametrize(("text", "stop", "tail"), PREFIX_FORMS)
+def test_variable_being_typed(text: str, stop: int, tail: str) -> None:
+    assert show(text, stop=stop) == f"{S} W_TEXT[echo] {tail}"
+
+
+def test_variable_names_in_tokens() -> None:
+    values = [t.value for t in scanned("$A ${B} ${C:-x} $?").tokens if t.value]
+    assert values == ["A", "B", "C"]
+
+
+GLUED_PREFIXES = [
+    'echo f"x"', "echo r'x'", 'echo rb"x"', "echo Rb'x'", "echo u'x'", "echo fr'x'",
+    "echo t'x'",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("text", GLUED_PREFIXES)
+def test_string_prefix_glued_to_a_quote_is_an_error(text: str) -> None:
+    result = scanned(text)
+    (diagnostic,) = result.diagnostics
+    assert text[diagnostic.span.start : diagnostic.span.end] == text[5:-3].rstrip("'\"")
+    assert diagnostic.hint == 'use `@(f"…")` for a Python string'
+
+
+NOT_PREFIXES = ['echo abc"x"', 'echo "f"x', "echo a-f'x'", "echo f 'x'", "echo bar'x'"]
+
+
+@pytest.mark.parametrize("text", NOT_PREFIXES)
+def test_other_text_before_a_quote_is_fine(text: str) -> None:
+    assert not scanned(text).diagnostics
+
+
+COMMENTS = [
+    ("a #c", f"{S} W_TEXT[a] COMMENT[#c]"),
+    ("a#c d#", f"{S} W_TEXT[a#c] W_TEXT[d#]"),
+    ("a | #c", f"{S} W_TEXT[a] PIPE[|] COMMENT[#c]"),
+    (
+        'a "# no" # yes',
+        f'{S} W_TEXT[a] DQ_OPEN["] DQ_TEXT[# no] DQ_CLOSE["] COMMENT[# yes]',
+    ),
+    ("a 'x'#c", f"{S} W_TEXT[a] W_SQ['x'] W_TEXT[#c]"),
+]
+
+
+@pytest.mark.parametrize(("text", "expected"), COMMENTS)
+def test_comment_only_at_word_start(text: str, expected: str) -> None:
+    assert show(text) == expected
+
+
+BRACES = [
+    ("echo {a,b}", f"{S} W_TEXT[echo] ERROR[{{a,b}}]"),
+    ("echo x{a,b}y", f"{S} W_TEXT[echo] W_TEXT[x] ERROR[{{a,b}}] W_TEXT[y]"),
+    ("echo {1..5}", f"{S} W_TEXT[echo] ERROR[{{1..5}}]"),
+    ("echo {a..e}", f"{S} W_TEXT[echo] ERROR[{{a..e}}]"),
+    ("echo {a,}", f"{S} W_TEXT[echo] ERROR[{{a,}}]"),
+    ("echo {}", f"{S} W_TEXT[echo] W_TEXT[{{}}]"),
+    ("echo {x}", f"{S} W_TEXT[echo] W_TEXT[{{x}}]"),
+    ("echo HEAD@{1}", f"{S} W_TEXT[echo] W_TEXT[HEAD@{{1}}]"),
+    ("find . -exec rm {} \\;",
+     f"{S} W_TEXT[find] W_TEXT[.] W_TEXT[-exec] W_TEXT[rm] W_TEXT[{{}}] W_ESC[\\;]"),
+    ("echo ${HOME}", f"{S} W_TEXT[echo] VAR_BRACED[${{HOME}}]"),
+    ("echo a{,b", f"{S} W_TEXT[echo] W_TEXT[a{{,b]"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), BRACES)
+def test_brace_patterns_are_errors_and_other_braces_are_text(
+    text: str, expected: str
+) -> None:
+    assert show(text) == expected
+
+
+def test_brace_error_says_not_implemented() -> None:
+    (diagnostic,) = scanned("echo {a,b}").diagnostics
+    assert diagnostic.message == "brace expansion: not implemented yet"
+
+
+PARENS = [
+    ("a(b)", f"{S} W_TEXT[a] ERROR[(] W_TEXT[b] ERROR[)]"),
+    ("echo (x)", f"{S} W_TEXT[echo] ERROR[(] W_TEXT[x] ERROR[)]"),
+    ("(cd x)", f"{S} GROUP_OPEN[(] W_TEXT[cd] W_TEXT[x] CLOSE[)]"),
+    ("((a))", f"{S} GROUP_OPEN[(] GROUP_OPEN[(] W_TEXT[a] CLOSE[)] CLOSE[)]"),
+]
+
+
+@pytest.mark.parametrize(("text", "expected"), PARENS)
+def test_parens(text: str, expected: str) -> None:
+    assert show(text) == expected
+
+
+AT = [
+    ("ssh user@host", f"{S} W_TEXT[ssh] W_TEXT[user@host]"),
+    ("npm i @scope/pkg", f"{S} W_TEXT[npm] W_TEXT[i] W_TEXT[@scope/pkg]"),
+    ("curl -d @file", f"{S} W_TEXT[curl] W_TEXT[-d] W_TEXT[@file]"),
+    ("git log HEAD@{1}", f"{S} W_TEXT[git] W_TEXT[log] W_TEXT[HEAD@{{1}}]"),
+    ("echo a@ b", f"{S} W_TEXT[echo] W_TEXT[a@] W_TEXT[b]"),
+    ("@(build) clean",
+     f"{S} PSUBST_OPEN[@(] PY[build] CLOSE[)] W_TEXT[clean]"),
+    ("echo @(x)y", f"{S} W_TEXT[echo] PSUBST_OPEN[@(] PY[x] CLOSE[)] W_TEXT[y]"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), AT)
+def test_at_sign_is_literal_except_before_a_paren(text: str, expected: str) -> None:
+    assert show(text) == expected
+
+
+COMMAND_POSITION = [
+    ("FOO=1 cmd", f"{S} ENV_ASSIGN[FOO=] W_TEXT[1] W_TEXT[cmd]"),
+    ("A=1 B=2 cmd x",
+     f"{S} ENV_ASSIGN[A=] W_TEXT[1] ENV_ASSIGN[B=] W_TEXT[2] W_TEXT[cmd] W_TEXT[x]"),
+    ("FOO= cmd", f"{S} ENV_ASSIGN[FOO=] W_TEXT[cmd]"),
+    ("FOO='a b' cmd", f"{S} ENV_ASSIGN[FOO=] W_SQ['a b'] W_TEXT[cmd]"),
+    ("FOO=$X cmd", f"{S} ENV_ASSIGN[FOO=] VAR[$X] W_TEXT[cmd]"),
+    ("FOO=(a) cmd", f"{S} ENV_ASSIGN[FOO=] ERROR[(] W_TEXT[a] ERROR[)] W_TEXT[cmd]"),
+    ("cmd FOO=1", f"{S} W_TEXT[cmd] W_TEXT[FOO=1]"),
+    ("foo-bar=1 cmd", f"{S} W_TEXT[foo-bar=1] W_TEXT[cmd]"),
+    ("a | B=1 c", f"{S} W_TEXT[a] PIPE[|] ENV_ASSIGN[B=] W_TEXT[1] W_TEXT[c]"),
+    ("! cmd", f"{S} BANG[!] W_TEXT[cmd]"),
+    ("a | ! b", f"{S} W_TEXT[a] PIPE[|] BANG[!] W_TEXT[b]"),
+    ("!cmd", f"{S} W_TEXT[!cmd]"),
+    ("echo ! x", f"{S} W_TEXT[echo] W_TEXT[!] W_TEXT[x]"),
+    ("echo hi!", f"{S} W_TEXT[echo] W_TEXT[hi!]"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), COMMAND_POSITION)
+def test_command_position_forms(text: str, expected: str) -> None:
+    assert show(text) == expected
+
+
+# Words from SPEC §14.
+SPEC_WORDS = [
+    ("rg '\\bfoo\\b' src", f"{S} W_TEXT[rg] W_SQ['\\bfoo\\b'] W_TEXT[src]"),
+    ("EDITOR=vim git rebase -i HEAD~3",
+     f"{S} ENV_ASSIGN[EDITOR=] W_TEXT[vim] W_TEXT[git] W_TEXT[rebase] W_TEXT[-i] "
+     "W_TEXT[HEAD~3]"),
+    ("find . -name '*.orig' -exec rm {} \\;",
+     f"{S} W_TEXT[find] W_TEXT[.] W_TEXT[-name] W_SQ['*.orig'] W_TEXT[-exec] "
+     "W_TEXT[rm] W_TEXT[{}] W_ESC[\\;]"),
+    ('echo "Hello $USER, you have @(len(todo)) items"',
+     f'{S} W_TEXT[echo] DQ_OPEN["] DQ_TEXT[Hello ] VAR[$USER] DQ_TEXT[, you have ] '
+     'PSUBST_OPEN[@(] PY[len] PY_OPEN[(] PY[todo] PY_CLOSE[)] CLOSE[)] '
+     'DQ_TEXT[ items] DQ_CLOSE["]'),
+    ('echo "exit status: $?"',
+     f'{S} W_TEXT[echo] DQ_OPEN["] DQ_TEXT[exit status: ] STATUS[$?] DQ_CLOSE["]'),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), SPEC_WORDS)
+def test_spec_examples(text: str, expected: str) -> None:
+    assert show(text) == expected
+
+
+# Frames open at the end of a prefix.
+FRAMES = [
+    ("echo 'abc", ["MODULE", "U_LIST", "U_SQ"]),
+    ("echo '''a'b", ["MODULE", "U_LIST", "U_SQ"]),
+    ('echo "abc', ["MODULE", "U_LIST", "U_DQ"]),
+    ('echo """a"b', ["MODULE", "U_LIST", "U_DQ"]),
+    ('echo "a $x', ["MODULE", "U_LIST", "U_DQ"]),
+    ('echo "$(ls', ["MODULE", "U_LIST", "U_DQ", "U_LIST"]),
+    ('echo "$(ls "x', ["MODULE", "U_LIST", "U_DQ", "U_LIST", "U_DQ"]),
+    ('echo "$(ls "x")', ["MODULE", "U_LIST", "U_DQ"]),
+    ('echo "@(f(x', ["MODULE", "U_LIST", "U_DQ", "P_REGION", "P_BRACKET"]),
+    ("echo $(ls", ["MODULE", "U_LIST", "U_LIST"]),
+    ("echo $(ls)", ["MODULE", "U_LIST"]),
+    ("(cd x", ["MODULE", "U_LIST", "U_LIST"]),
+    ("echo @(a + ", ["MODULE", "U_LIST", "P_REGION"]),
+    ("echo @(a + b)", ["MODULE", "U_LIST"]),
+]
+
+
+@pytest.mark.parametrize(("text", "expected"), FRAMES)
+def test_open_frames(text: str, expected: list[str]) -> None:
+    assert frames(text) == expected
+
+
+def test_quote_frames_remember_their_quote() -> None:
+    assert scanned('echo """a').stack[-1].closer == '"""'
+    assert scanned("echo 'a").stack[-1].closer == "'"
+
+
+def test_modes_of_word_parts() -> None:
+    # An opener belongs to the text that holds it; its contents have their own mode.
+    assert modes("echo @(x)") == "UUUPU"
+    assert modes('echo "$(ls)"') == "UUUUUUU"

@@ -39,6 +39,8 @@ class _Scanner(ModuleScanner, UScanner, PScanner):
                 self.scan_module(frame)
             elif kind is FrameKind.U_LIST:
                 self.scan_u_list(frame)
+            elif kind is FrameKind.U_DQ:
+                self.scan_u_dq(frame)
             elif kind is FrameKind.P_STR:
                 self.scan_p_str(frame)
             else:  # P_REGION, P_BRACKET, P_FFIELD

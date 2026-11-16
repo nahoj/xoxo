@@ -37,12 +37,10 @@ def test_u_commands(text: str, expected: str) -> None:
     assert show(text) == expected
 
 
-# One row per character that starts something A§7 defines and is not scanned yet:
-# an ERROR token saying so, then scanning goes on.
+# What the scanner does not do yet: an ERROR token saying so, then scanning goes on.
 NOT_IMPLEMENTED = [
-    "echo 'x'", 'echo "x"', "echo $HOME", "echo @(x)", "(cd x)", "a &", "a && b",
-    "a &> f", "a < f", "a > f", "a \\ b", "ls *.py", "ls a?", "ls [ab]", "echo {a,b}",
-    "ls ~", "a || b", "a |& b", "a |> b", "a |$ b", "FOO=1 cmd", "! cmd",
+    "a &", "a && b", "a &> f", "a < f", "a > f", "a || b", "a |& b", "a |> b",
+    "a |$ b",
 ]  # fmt: skip
 
 
@@ -57,10 +55,7 @@ def test_not_implemented(text: str) -> None:
 
 
 def test_scanning_continues_after_an_error() -> None:
-    got = show("a 'x' b")
-    assert got == "STMT_U W_TEXT[a] ERROR(') W_TEXT[x] ERROR(') W_TEXT[b]".replace(
-        "ERROR(')", "ERROR[']"
-    )
+    assert show("a & b") == "STMT_U W_TEXT[a] ERROR[&] W_TEXT[b]"
 
 
 def test_unmatched_close_paren() -> None:

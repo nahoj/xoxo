@@ -67,8 +67,13 @@ def test_structure_of_a_statement() -> None:
 
 # (text, message, span of the error)
 ERRORS = [
-    ("ls 'x'", "single quotes: not implemented yet", (3, 4)),
-    ("ls\nls $HOME", "`$` forms: not implemented yet", (6, 7)),
+    ("ls 'x'", "single quotes: not implemented yet", (3, 6)),
+    ("ls\nls $HOME", "`$` forms: not implemented yet", (6, 11)),
+    ("ls *.py", "glob patterns: not implemented yet", (3, 7)),
+    ("ls a?", "glob patterns: not implemented yet", (3, 5)),
+    ("ls [ab]", "glob patterns: not implemented yet", (3, 7)),
+    ("ls ~", "tilde expansion: not implemented yet", (3, 4)),
+    ("ls ~/src", "tilde expansion: not implemented yet", (3, 8)),
     ("x = 5", "Python statements: not implemented yet", (0, 5)),
     ("ls |", "missing command after `|`", (3, 4)),
     ("ls |\nls", "missing command after `|`", (3, 4)),
@@ -89,6 +94,14 @@ def test_errors(text: str, message: str, span: tuple[int, int]) -> None:
     assert (diagnostic.span.start, diagnostic.span.end) == span
 
 
+# Text that looks like a pattern but is literal until M3 implements expansion.
+@pytest.mark.parametrize(
+    "text", ["[ -f x ]", "ls a~b", "echo a[ b]", "echo ]", "echo []"]
+)
+def test_literal_text_is_accepted(text: str) -> None:
+    assert parse(SourceFile("t", text))
+
+
 def test_default_p_is_not_implemented() -> None:
     with pytest.raises(XoxoSyntaxError, match="not implemented yet"):
         parse(SourceFile("t", "ls"), default=Mode.P)
@@ -97,13 +110,13 @@ def test_default_p_is_not_implemented() -> None:
 def test_unhandled_token_kind_is_not_implemented(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    token = Token(Tok.W_ESC, 3, 5, TokMode.U, True)
+    token = Token(Tok.RPIPE, 3, 5, TokMode.U, True)
     stmt = Token(Tok.STMT_U, 0, 0, TokMode.U, True)
     word = Token(Tok.W_TEXT, 0, 2, TokMode.U, True)
     monkeypatch.setattr(
         parser_module, "scan", lambda *a, **k: ScanResult(tokens=[stmt, word, token])
     )
-    with pytest.raises(XoxoSyntaxError, match="W_ESC: not implemented yet"):
+    with pytest.raises(XoxoSyntaxError, match="RPIPE: not implemented yet"):
         parse(SourceFile("t", "ls \\x"))
 
 

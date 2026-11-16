@@ -4,6 +4,7 @@ Only literal pipelines are parsed for now. The first scanner ERROR, and every to
 kind not handled yet, raises ``XoxoSyntaxError``.
 """
 
+import re
 from typing import Literal
 
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
@@ -20,6 +21,25 @@ from xoxo.syntax.nodes import (
 from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile, Span
 from xoxo.syntax.tokens import Mode, Tok, Token
+
+# What the user sees for a token kind the parser does not handle yet.
+_NOT_IMPLEMENTED = {
+    Tok.W_ESC: "backslash escapes",
+    Tok.W_SQ: "single quotes",
+    Tok.W_TSQ: "single quotes",
+    Tok.DQ_OPEN: "double quotes",
+    Tok.VAR: "`$` forms",
+    Tok.VAR_BRACED: "`$` forms",
+    Tok.VAR_DEFAULT: "`$` forms",
+    Tok.STATUS: "`$` forms",
+    Tok.SUBST_OPEN: "`$(…)`",
+    Tok.PSUBST_OPEN: "`@(…)`",
+    Tok.ENV_ASSIGN: "`NAME=value` prefixes",
+    Tok.BANG: "`!`",
+    Tok.GROUP_OPEN: "groups",
+}
+# Unquoted text that the shell would expand: errors until M3 implements expansion.
+_GLOB = re.compile(r"[*?]|\[[^\]]+\]")
 
 # Tokens that end a Python statement or start the next one.
 _STATEMENT_ENDS = frozenset(
@@ -59,7 +79,8 @@ class _Parser:
         return XoxoSyntaxError(diagnostic, self.src)
 
     def _not_implemented(self, token: Token) -> XoxoSyntaxError:
-        return self._fail(token, f"{token.kind.name}: not implemented yet")
+        what = _NOT_IMPLEMENTED.get(token.kind, token.kind.name)
+        return self._fail(token, f"{what}: not implemented yet")
 
     # --- grammar -------------------------------------------------------------------
 
@@ -129,7 +150,12 @@ class _Parser:
         while (token := self._peek()) is not None and token.kind is Tok.W_TEXT:
             self.i += 1
             span = Span(token.start, token.end)
-            lit = Lit(span, self.src.text[token.start : token.end], False, False)
+            text = self.src.text[token.start : token.end]
+            if _GLOB.search(text):
+                raise self._fail(token, "glob patterns: not implemented yet")
+            if text.startswith("~") and token.space_before:
+                raise self._fail(token, "tilde expansion: not implemented yet")
+            lit = Lit(span, text, False, False)
             words.append(Word(span, (lit,)))
         if not words:
             if previous.kind is Tok.PIPE:

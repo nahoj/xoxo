@@ -49,56 +49,56 @@ class PScanner(ScanState):
                 return
         char = self.text[pos]
         if char.isalpha() or char == "_":
-            self._name(frame, pos)
+            self._p_name(frame, pos)
         elif char in "'\"":
-            self._string(frame, pos)
+            self._p_string(frame, pos)
         elif char.isdigit():
-            self._token(frame, Tok.PY, pos, _NUMBER.match(self.text, pos))
+            self._p_token(frame, Tok.PY, pos, _NUMBER.match(self.text, pos))
         elif char == "\n":
-            self._newline(frame, pos)
+            self._p_newline(frame, pos)
         elif char in "([{":
-            self._open(frame, pos, char)
+            self._p_open(frame, pos, char)
         elif char in ")]}":
-            self._close(frame, pos, char)
+            self._p_close(frame, pos, char)
         elif char == "#":
             self.emit(Tok.COMMENT, pos, self.line_end(pos), Mode.P)
         elif char == ";" and not self.bracketed(frame):
             self.pop()  # ends the statement; the frame below consumes it
         elif char == "\\" and self.text.startswith("\n", pos + 1):
             self.emit(Tok.CONT, pos, pos + 2, Mode.P, "\\")
-        elif char == ":" and self._header_colon(frame, pos):
+        elif char == ":" and self._p_header_colon(frame, pos):
             return
         else:
-            self._operator(frame, pos)
+            self._p_operator(frame, pos)
 
     # --- tokens --------------------------------------------------------------------
 
-    def _touch(self, frame: Frame, kind: Tok, text: str = "") -> None:
+    def _p_touch(self, frame: Frame, kind: Tok, text: str = "") -> None:
         """Remember the token just read, for the rules that look at the one before."""
         frame.after = kind
         frame.after_text = text
 
-    def _token(
+    def _p_token(
         self, frame: Frame, kind: Tok, pos: int, match: re.Match[str] | None
     ) -> None:
         assert match is not None
         self.emit(kind, pos, match.end(), Mode.P)
-        self._touch(frame, kind, match.group())
+        self._p_touch(frame, kind, match.group())
 
-    def _name(self, frame: Frame, pos: int) -> None:
+    def _p_name(self, frame: Frame, pos: int) -> None:
         match = _NAME.match(self.text, pos)
         assert match is not None
         if string_start(self.text, pos) is not None:  # a string prefix: `rb"…"`
-            self._string(frame, pos)
+            self._p_string(frame, pos)
             return
         word = match.group()
         if word == "lambda":
             frame.lambdas += 1
         elif frame.header == "async" and frame.after_text == "async":
             frame.header = word  # `async for`, `async with`, `async def`
-        self._token(frame, Tok.PY, pos, match)
+        self._p_token(frame, Tok.PY, pos, match)
 
-    def _operator(self, frame: Frame, pos: int) -> None:
+    def _p_operator(self, frame: Frame, pos: int) -> None:
         match = _OPERATOR.match(self.text, pos)
         assert match is not None
         operator = match.group()
@@ -107,15 +107,15 @@ class PScanner(ScanState):
         if operator == "$":
             self.not_implemented(pos, pos + 1, "`$` forms")
             return
-        self._token(frame, Tok.PY, pos, match)
+        self._p_token(frame, Tok.PY, pos, match)
 
-    def _newline(self, frame: Frame, pos: int) -> None:
+    def _p_newline(self, frame: Frame, pos: int) -> None:
         if self.bracketed(frame) or frame.after in _CONTINUES_LINE:
             self.emit(Tok.CONT, pos, pos + 1, Mode.P)
         else:
             self.pop()  # ends the statement; the frame below consumes it
 
-    def _header_colon(self, frame: Frame, pos: int) -> bool:
+    def _p_header_colon(self, frame: Frame, pos: int) -> bool:
         """The colon that ends a compound header; the text after it is a statement."""
         if self.text.startswith(":=", pos):
             return False
@@ -123,7 +123,7 @@ class PScanner(ScanState):
             return False
         if frame.lambdas:  # the colon of a lambda
             frame.lambdas -= 1
-            self._touch(frame, Tok.PY, ":")
+            self._p_touch(frame, Tok.PY, ":")
             self.emit(Tok.PY, pos, pos + 1, Mode.P)
             return True
         if not frame.in_header:
@@ -135,16 +135,19 @@ class PScanner(ScanState):
 
     # --- brackets ------------------------------------------------------------------
 
-    def _open(self, frame: Frame, pos: int, char: str) -> None:
+    def _p_open(self, frame: Frame, pos: int, char: str) -> None:
         self.emit(Tok.PY_OPEN, pos, pos + 1, Mode.P)
-        self._touch(frame, Tok.PY_OPEN, char)
+        self._p_touch(frame, Tok.PY_OPEN, char)
         self.push(Frame(FrameKind.P_BRACKET, pos, Tok.PY_OPEN, closer=_CLOSERS[char]))
 
-    def _close(self, frame: Frame, pos: int, char: str) -> None:
-        if frame.kind is FrameKind.P_BRACKET and char == frame.closer:
+    def _p_close(self, frame: Frame, pos: int, char: str) -> None:
+        if frame.opener is Tok.PSUBST_OPEN and char == ")":  # the end of `@(…)`
+            self.pop()
+            self.emit(Tok.CLOSE, pos, pos + 1, self.mode_of(self.top))
+        elif frame.kind is FrameKind.P_BRACKET and char == frame.closer:
             self.emit(Tok.PY_CLOSE, pos, pos + 1, Mode.P)
             self.pop()
-            self._touch(self.top, Tok.PY_CLOSE, char)
+            self._p_touch(self.top, Tok.PY_CLOSE, char)
         elif frame.kind is FrameKind.P_BRACKET:
             self.error(
                 pos, pos + 1, f"unexpected `{char}`", f"expected `{frame.closer}`"
@@ -154,7 +157,7 @@ class PScanner(ScanState):
 
     # --- strings -------------------------------------------------------------------
 
-    def _string(self, frame: Frame, pos: int) -> None:
+    def _p_string(self, frame: Frame, pos: int) -> None:
         """A string literal: one PY_STR token, or frames when it holds xoxo forms."""
         literal = scan_py_string(self.text, pos)
         assert literal is not None
@@ -169,7 +172,7 @@ class PScanner(ScanState):
             self.push(Frame(FrameKind.P_STR, pos, string=literal))
             return
         self.emit(Tok.PY_STR, pos, literal.end, Mode.P)
-        self._touch(frame, Tok.PY_STR)
+        self._p_touch(frame, Tok.PY_STR)
         if not literal.closed:  # the text ends inside it
             self.push(Frame(FrameKind.P_STR, pos, string=literal))
 
@@ -189,4 +192,4 @@ class PScanner(ScanState):
         self.emit(Tok.PY_STR, pos, literal.end, Mode.P)
         if literal.closed:
             self.pop()
-            self._touch(self.top, Tok.PY_STR)
+            self._p_touch(self.top, Tok.PY_STR)
