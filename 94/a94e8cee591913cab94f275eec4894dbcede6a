@@ -1,0 +1,39 @@
+src/xoxo/shell/errors.py
+  s_3917767d12b561::t_9e4e3fc6603d14 23
+.github/workflows/test.yml
+  s_3917767d12b561::t_9e4e3fc6603d14 27
+tests/shell/test_execute.py
+  s_3917767d12b561::t_9e4e3fc6603d14 26-27
+tests/runtime/test_types.py
+  s_3917767d12b561::t_9e4e3fc6603d14 60
+tests/backend/test_xonsh_backend.py
+  s_3917767d12b561::t_9e4e3fc6603d14 25
+src/xoxo/runtime/types.py
+  s_3917767d12b561::t_9e4e3fc6603d14 58-59
+src/xoxo/runtime/xonsh_backend.py
+  s_3917767d12b561::t_9e4e3fc6603d14 19,47,49,55-58,82,117
+  s_3917767d12b561::t_4ef9b634eb0a43 84
+src/xoxo/shell/execute.py
+  s_3917767d12b561::t_9e4e3fc6603d14 27
+  s_3917767d12b561::t_e60bcef5e7c402 9
+tests/conftest.py
+  s_3917767d12b561::t_8a46edcadcfaef 15,38
+tests/e2e/test_scripts.py
+  s_3917767d12b561::t_4a983dce85331c 10-11,18-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "94a94e8cee591913cab94f275eec4894dbcede6a",
+  "prompts": {},
+  "sessions": {
+    "s_3917767d12b561": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84ae6f18-7f6e-461c-aee6-0fa50558db8c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
