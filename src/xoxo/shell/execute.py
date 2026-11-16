@@ -9,11 +9,17 @@ from xoxo.shell.errors import report
 from xoxo.syntax import SourceFile, XoxoSyntaxError
 
 
+def exit_code(exit_: SystemExit) -> int:
+    """The process exit status that a ``SystemExit`` stands for."""
+    code = exit_.code
+    return code if isinstance(code, int) else int(bool(code))
+
+
 def run_source(session: Session, src: SourceFile, *, interactive: bool) -> int:
     """Compile and run ``src``; return the exit status of ``$?`` afterwards.
 
-    A syntax error is reported and gives 1; an uncaught exception is reported and
-    gives 1; `exit N` gives N.
+    A syntax error or an uncaught exception is reported and gives 1. `exit N` raises
+    ``SystemExit``, which the caller handles (see ``exit_code``).
     """
     try:
         code = compile_xoxo(src, interactive=interactive)
@@ -21,8 +27,6 @@ def run_source(session: Session, src: SourceFile, *, interactive: bool) -> int:
     except XoxoSyntaxError as error:
         report(error)
         return 1
-    except SystemExit as exit_:
-        return exit_.code if isinstance(exit_.code, int) else int(bool(exit_.code))
     except Exception as error:
         report(error)
         return 1
@@ -39,7 +43,10 @@ def open_script(path: str) -> SourceFile | None:
 
 
 def run_file(session: Session, path: str, argv: list[str]) -> int:
-    """Run a script with ``sys.argv = [path, *argv]``; 2 if it cannot be read."""
+    """Run a script with ``sys.argv = [path, *argv]``; 2 if it cannot be read.
+
+    Like ``run_source``, lets ``SystemExit`` from `exit` propagate.
+    """
     src = open_script(path)
     if src is None:
         return 2

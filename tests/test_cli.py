@@ -53,8 +53,8 @@ def test_dump_missing_file(capsys: pytest.CaptureFixture[str]) -> None:
     assert "/nonexistent/s.xo" in capsys.readouterr().err
 
 
-def test_no_arguments_is_not_implemented_yet(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    assert main([]) == 2
-    assert "not implemented yet" in capsys.readouterr().err
+def test_dump_needs_a_source(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as info:
+        main(["--dump", "ast"])
+    assert info.value.code == 2
+    assert "--dump needs" in capsys.readouterr().err

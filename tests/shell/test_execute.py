@@ -5,7 +5,7 @@ import pytest
 
 from tests.fakes import FakeBackend
 from xoxo.runtime import Session
-from xoxo.shell.execute import run_file, run_source
+from xoxo.shell.execute import exit_code, run_file, run_source
 from xoxo.syntax import SourceFile
 
 
@@ -37,7 +37,9 @@ def test_empty_source_succeeds() -> None:
 def test_exit_status() -> None:
     backend, session = make((3,), (0,))
     backend.exit_status = 3
-    assert run(session, "exit 3\nnever") == 3
+    with pytest.raises(SystemExit) as info:
+        run(session, "exit 3\nnever")
+    assert exit_code(info.value) == 3
     assert len(backend.started) == 1
 
 
@@ -83,3 +85,8 @@ def test_run_file_missing(capsys: pytest.CaptureFixture[str]) -> None:
     _, session = make()
     assert run_file(session, "/nonexistent/s.xo", []) == 2
     assert "/nonexistent/s.xo" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("code", "status"), [(3, 3), (0, 0), (None, 0), ("boom", 1)])
+def test_exit_code(code: object, status: int) -> None:
+    assert exit_code(SystemExit(code)) == status

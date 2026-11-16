@@ -8,7 +8,8 @@ from typing import cast
 from xoxo import __version__
 from xoxo.shell.dump import Stage, dump
 from xoxo.shell.errors import report
-from xoxo.shell.execute import open_script, run_file, run_source
+from xoxo.shell.execute import exit_code, open_script, run_file, run_source
+from xoxo.shell.repl import Repl
 from xoxo.shell.startup import start_session
 from xoxo.syntax import SourceFile, XoxoSyntaxError
 
@@ -35,21 +36,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run the ``xoxo`` command and return its exit status."""
     parser = _parser()
     options = parser.parse_args(sys.argv[1:] if argv is None else argv)
-    if options.code is None and options.file is None:
-        parser.print_usage(sys.stderr)
-        print("xoxo: the interactive shell is not implemented yet", file=sys.stderr)
-        return 2
+    has_source = options.code is not None or options.file is not None
+    if options.dump and not has_source:
+        parser.error("--dump needs -c CODE or a FILE")
     if options.dump:
         return _dump(options)
+    if not has_source:
+        return _repl(options)
     session = start_session(interactive=False, rc=not options.no_rc)
-    if options.code is not None:
+    try:
+        if options.code is None:
+            return run_file(session, options.file, options.args)
         # As in `python -c`: a name after the code is the first script argument.
         rest = [options.file] if options.file else []
         sys.argv = ["-c", *rest, *options.args]
-        return run_source(
-            session, SourceFile("<string>", options.code), interactive=False
-        )
-    return run_file(session, options.file, options.args)
+        src = SourceFile("<string>", options.code)
+        return run_source(session, src, interactive=False)
+    except SystemExit as exit_:  # the `exit` command
+        return exit_code(exit_)
 
 
 def _dump(options: argparse.Namespace) -> int:
@@ -66,3 +70,8 @@ def _dump(options: argparse.Namespace) -> int:
         report(error)
         return 1
     return 0
+
+
+def _repl(options: argparse.Namespace) -> int:
+    session = start_session(interactive=True, rc=not options.no_rc)
+    return Repl(session).run()

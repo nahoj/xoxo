@@ -52,7 +52,7 @@ previous milestone is built.
 - [x] T1.7 Minimal lowering and `compile_xoxo`
 - [x] T1.8 XonshBackend
 - [x] T1.9 Execution path and `xoxo -c` / `xoxo FILE`
-- [ ] T1.10 Bare REPL
+- [x] T1.10 Bare REPL
 
 ### T1.1 Project scaffold and tooling
 
