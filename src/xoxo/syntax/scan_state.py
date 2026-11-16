@@ -6,6 +6,7 @@ from xoxo.syntax.tokens import Frame, FrameKind, Mode, ScanResult, Tok, Token
 
 BLANKS = " \t"
 
+_DELIMITERS = frozenset({Tok.SUBST_OPEN, Tok.RESULT_OPEN, Tok.GROUP_OPEN})
 _U_FRAMES = frozenset({FrameKind.U_LIST, FrameKind.U_DQ, FrameKind.U_SQ})
 _P_FRAMES = frozenset(
     {FrameKind.P_REGION, FrameKind.P_BRACKET, FrameKind.P_STR, FrameKind.P_FFIELD}
@@ -77,6 +78,24 @@ class ScanState:
             return Mode.P
         return self.line_default
 
+    @staticmethod
+    def bracketed(frame: Frame) -> bool:
+        """Whether newlines in a P frame continue the line (it sits in brackets)."""
+        return frame.kind is not FrameKind.P_REGION or frame.opener is Tok.PSUBST_OPEN
+
+    @staticmethod
+    def closed_by_paren(frame: Frame) -> bool:
+        """Whether a `)` ends ``frame``: `$(`, `?(`, a group, `@(`, a bracket."""
+        if frame.kind is FrameKind.U_LIST:
+            return frame.opener in _DELIMITERS
+        return frame.opener is Tok.PSUBST_OPEN or (
+            frame.kind is FrameKind.P_BRACKET and frame.closer == ")"
+        )
+
+    def paren_closes_below(self) -> bool:
+        """Whether a `)` would end a frame below the top one."""
+        return any(self.closed_by_paren(f) for f in self.stack[:-1])
+
     def outer_mode(self) -> Mode:
         """The mode of the text that holds the top frame (where its opener is)."""
         return (
@@ -120,6 +139,12 @@ class ScanState:
 
     def not_implemented(self, start: int, end: int, what: str) -> None:
         self.error(start, end, f"{what}: not implemented yet")
+
+    @staticmethod
+    def touch(frame: Frame, kind: Tok, text: str = "") -> None:
+        """Remember the P token just read, for the rules that look at the one before."""
+        frame.after = kind
+        frame.after_text = text
 
     def push(self, frame: Frame) -> Frame:
         self.stack.append(frame)

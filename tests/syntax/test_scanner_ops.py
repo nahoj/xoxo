@@ -15,7 +15,7 @@ OPERATORS = [
     ("a|b||c&&d", f"{S} W_TEXT[a] PIPE[|] W_TEXT[b] OR_OR[||] W_TEXT[c] AND_AND[&&] W_TEXT[d]"),
     ("a |> f", f"{S} W_TEXT[a] VPIPE[|>] PY[f]"),
     ("a |> .upper() |> len",
-     f"{S} W_TEXT[a] VPIPE[|>] PY[.] PY[upper] PY_OPEN[(] PY_CLOSE[)] PY[|] PY[>] PY[len]"),
+     f"{S} W_TEXT[a] VPIPE[|>] PY[.] PY[upper] PY_OPEN[(] PY_CLOSE[)] VPIPE[|>] PY[len]"),
     ("a ?> f", f"{S} W_TEXT[a] RPIPE[?>] PY[f]"),
     ("a <| x", f"{S} W_TEXT[a] LPIPE[<|] PY[x]"),
     ("a |$ b", f"{S} W_TEXT[a] UPIPE[|$] W_TEXT[b]"),

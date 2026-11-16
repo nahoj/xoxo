@@ -17,7 +17,6 @@ _ANY_REDIRECT = ("&>>", "&>", "<<<", "<", ">&2", ">>", ">")
 # Previous tokens after which a newline continues the list (§10).
 _CONTINUES_LINE = frozenset({Tok.PIPE, Tok.PIPE_AMP, Tok.AND_AND, Tok.OR_OR, Tok.UPIPE})
 _VALUE_PIPES = {"|>": Tok.VPIPE, "?>": Tok.RPIPE, "<|": Tok.LPIPE}
-_DELIMITERS = frozenset({Tok.SUBST_OPEN, Tok.RESULT_OPEN, Tok.GROUP_OPEN})
 # What may follow a `&` that ends a statement.
 _AFTER_AMPERSAND = ("\n", "#", ")", ";")
 _ENV_ONLY_HINT = "use `$NAME = …` to set an environment variable"
@@ -28,8 +27,8 @@ class UOperatorScanner(UWordScanner):
 
     @staticmethod
     def delimited(frame: Frame) -> bool:
-        """Whether ``frame`` is closed by a `)` (`$(`, `?(`, a group)."""
-        return frame.opener in _DELIMITERS
+        """Whether ``frame`` is a `$(`, `?(` or group list: a `)` closes it."""
+        return frame.opener in (Tok.SUBST_OPEN, Tok.RESULT_OPEN, Tok.GROUP_OPEN)
 
     def scan_u_list(self, frame: Frame) -> None:
         """Read one token of Unix text: an operator or a part of a word."""
@@ -135,7 +134,7 @@ class UOperatorScanner(UWordScanner):
         if self.delimited(frame):
             self.pop()
             self.emit(Tok.CLOSE, pos, pos + 1, self.mode_of(self.top))
-        elif any(self.delimited(f) for f in self.stack if f.kind is FrameKind.U_LIST):
+        elif self.paren_closes_below():
             self.pop()  # the `)` belongs to a form below
         else:
             self.error(pos, pos + 1, "unexpected `)`")
@@ -180,12 +179,14 @@ class UOperatorScanner(UWordScanner):
             self._u_emit(frame, Tok.UPIPE, pos, pos + 2)
             right = Frame(FrameKind.U_LIST, pos, Tok.UPIPE, Mode.U, pipeline_only=True)
             right.after = Tok.UPIPE
+            right.in_header = frame.in_header
             self.push(right)
         else:
             kind = _VALUE_PIPES[operator]
             self._u_emit(frame, kind, pos, pos + 2)
             stage = Frame(FrameKind.P_REGION, pos, kind)
             stage.after = kind
+            stage.in_header = frame.in_header
             self.push(stage)
 
     def _u_ampersand(self, frame: Frame, pos: int) -> None:
@@ -244,6 +245,7 @@ class UOperatorScanner(UWordScanner):
             self._u_emit(frame, Tok.OPEN_P, pos, pos + 1)
             region = Frame(FrameKind.P_REGION, pos, Tok.OPEN_P)
             region.after = Tok.OPEN_P
+            region.in_header = frame.in_header
             self.push(region)
             return True
         return False

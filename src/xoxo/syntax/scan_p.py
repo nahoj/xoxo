@@ -7,9 +7,8 @@ scanner only tracks what decides where a P region ends: strings, brackets, newli
 
 import re
 
-from xoxo.syntax.keywords import OPEN_FORM_AFTER
 from xoxo.syntax.pylex import scan_py_string, string_start
-from xoxo.syntax.scan_state import ScanState
+from xoxo.syntax.scan_pforms import PFormScanner
 from xoxo.syntax.tokens import Frame, FrameKind, Mode, Tok
 
 _NAME = re.compile(r"[^\W\d]\w*")
@@ -24,18 +23,14 @@ _ASSIGNMENT_OPERATORS = frozenset(
     {"=", "+=", "-=", "*=", "/=", "//=", "%=", "**=", "@=", "&=", "|=", "^=", ">>=",
      "<<=", ":="}
 )  # fmt: skip
+_FORM = re.compile(r"\$|\?\(")  # the start of a xoxo form inside an f-string field
 _CLOSERS = {"(": ")", "[": "]", "{": "}"}
 # Previous tokens after which a line ends without ending the P statement.
 _CONTINUES_LINE = frozenset({Tok.VPIPE, Tok.LPIPE, Tok.RPIPE, Tok.UPIPE})
 
 
-class PScanner(ScanState):
+class PScanner(PFormScanner):
     """Handlers of ``P_REGION``, ``P_BRACKET``, ``P_STR`` and ``P_FFIELD`` frames."""
-
-    @staticmethod
-    def bracketed(frame: Frame) -> bool:
-        """Whether newlines in ``frame`` continue the line (it sits inside brackets)."""
-        return frame.kind is not FrameKind.P_REGION or frame.opener is Tok.PSUBST_OPEN
 
     def scan_p(self, frame: Frame) -> None:
         """Read one token of P text for the innermost ``P_REGION``, bracket or field."""
@@ -66,27 +61,22 @@ class PScanner(ScanState):
         elif char == ";" and not self.bracketed(frame):
             self.pop()  # ends the statement; the frame below consumes it
         elif char == "$":
-            self._p_dollar(frame, pos)
+            self._pf_dollar(frame, pos)
         elif char == "\\" and self.text.startswith("\n", pos + 1):
             self.emit(Tok.CONT, pos, pos + 2, Mode.P, "\\")
         elif char == ":" and self._p_header_colon(frame, pos):
             return
         else:
-            self._p_operator(frame, pos)
+            self._p_operator(frame, pos, char)
 
     # --- tokens --------------------------------------------------------------------
-
-    def _p_touch(self, frame: Frame, kind: Tok, text: str = "") -> None:
-        """Remember the token just read, for the rules that look at the one before."""
-        frame.after = kind
-        frame.after_text = text
 
     def _p_token(
         self, frame: Frame, kind: Tok, pos: int, match: re.Match[str] | None
     ) -> None:
         assert match is not None
         self.emit(kind, pos, match.end(), Mode.P)
-        self._p_touch(frame, kind, match.group())
+        self.touch(frame, kind, match.group())
 
     def _p_name(self, frame: Frame, pos: int) -> None:
         match = _NAME.match(self.text, pos)
@@ -101,50 +91,19 @@ class PScanner(ScanState):
             frame.header = word  # `async for`, `async with`, `async def`
         self._p_token(frame, Tok.PY, pos, match)
 
-    def _p_operator(self, frame: Frame, pos: int) -> None:
+    def _p_operator(self, frame: Frame, pos: int, char: str) -> None:
+        """An operator: a xoxo form if it is one, else a ``PY`` token."""
+        forms = {"?": self._pf_question, "|": self._pf_bar, "<": self._pf_angle}
+        if char in forms and forms[char](frame, pos):
+            return
+        if (char == "&" and self._pf_ampersand(frame, pos)) or self._pf_arrow(pos):
+            return
         match = _OPERATOR.match(self.text, pos)
         assert match is not None
         operator = match.group()
         if operator in _ASSIGNMENT_OPERATORS and frame.kind is FrameKind.P_REGION:
             frame.assign_seen = True
         self._p_token(frame, Tok.PY, pos, match)
-
-    def _p_dollar(self, frame: Frame, pos: int) -> None:
-        after = self.text[pos + 1 : pos + 2]
-        if after in (" ", "\t", "\n") or (not after and self.eof_is_eol):
-            self._p_open_form(frame, pos)
-        else:
-            self.not_implemented(pos, pos + 1, "`$` forms")
-
-    def _p_open_form(self, frame: Frame, pos: int) -> None:
-        """`$ L` in Python text: legal only where an expression starts (§7)."""
-        if not self._p_open_form_legal(frame):
-            self.error(
-                pos,
-                pos + 1,
-                "`$ ` is not allowed here",
-                "use `?(…)` for a Result or `$(…)` for the output",
-            )
-            return
-        self.emit(Tok.OPEN_U, pos, pos + 1, Mode.U)
-        frame.after = Tok.OPEN_U
-        form = Frame(FrameKind.U_LIST, pos, Tok.OPEN_U, Mode.U, list_ctx=True)
-        form.in_header = frame.in_header
-        form.after = Tok.OPEN_U
-        self.push(form)
-
-    @staticmethod
-    def _p_open_form_legal(frame: Frame) -> bool:
-        """Not in brackets or an assignment value; at a statement start or after one
-        of the words of ``OPEN_FORM_AFTER``."""
-        if frame.opener is not Tok.STMT_P or frame.assign_seen:
-            return False
-        if frame.after is None:
-            return True
-        word = frame.after_text
-        if word == "in":
-            return frame.header == "for"
-        return frame.after is Tok.PY and word in OPEN_FORM_AFTER
 
     def _p_newline(self, frame: Frame, pos: int) -> None:
         if self.bracketed(frame) or frame.after in _CONTINUES_LINE:
@@ -160,31 +119,38 @@ class PScanner(ScanState):
             return False
         if frame.lambdas:  # the colon of a lambda
             frame.lambdas -= 1
-            self._p_touch(frame, Tok.PY, ":")
+            self.touch(frame, Tok.PY, ":")
             self.emit(Tok.PY, pos, pos + 1, Mode.P)
             return True
         if not frame.in_header:
             return False
-        self.emit(Tok.HEADER_COLON, pos, pos + 1, Mode.P)
-        self.pop()
-        self.line_default = Mode.P
+        if frame.opener is Tok.STMT_P:
+            self.emit(Tok.HEADER_COLON, pos, pos + 1, Mode.P)
+            self.pop()
+            self.line_default = Mode.P
+        else:  # inside a form of the header: the colon ends all of them
+            self.pop()
+            while self.top.in_header and self.top.opener is not Tok.STMT_P:
+                self.pop()
         return True
 
     # --- brackets ------------------------------------------------------------------
 
     def _p_open(self, frame: Frame, pos: int, char: str) -> None:
         self.emit(Tok.PY_OPEN, pos, pos + 1, Mode.P)
-        self._p_touch(frame, Tok.PY_OPEN, char)
+        self.touch(frame, Tok.PY_OPEN, char)
         self.push(Frame(FrameKind.P_BRACKET, pos, Tok.PY_OPEN, closer=_CLOSERS[char]))
 
     def _p_close(self, frame: Frame, pos: int, char: str) -> None:
         if frame.opener is Tok.PSUBST_OPEN and char == ")":  # the end of `@(…)`
             self.pop()
             self.emit(Tok.CLOSE, pos, pos + 1, self.mode_of(self.top))
+        elif char == ")" and not self.bracketed(frame) and self.paren_closes_below():
+            self.pop()  # a Python stage ends at the `)` of the form around it
         elif frame.kind is FrameKind.P_BRACKET and char == frame.closer:
             self.emit(Tok.PY_CLOSE, pos, pos + 1, Mode.P)
             self.pop()
-            self._p_touch(self.top, Tok.PY_CLOSE, char)
+            self.touch(self.top, Tok.PY_CLOSE, char)
         elif frame.kind is FrameKind.P_BRACKET:
             self.error(
                 pos, pos + 1, f"unexpected `{char}`", f"expected `{frame.closer}`"
@@ -204,12 +170,12 @@ class PScanner(ScanState):
             self.error(pos, literal.end, "unterminated string literal")
             return
         text = self.text
-        has_forms = any("$" in text[f.start : f.end] for f in literal.fields)
+        has_forms = any(_FORM.search(text, f.start, f.end) for f in literal.fields)
         if literal.fields and (has_forms or not literal.closed):
             self.push(Frame(FrameKind.P_STR, pos, string=literal))
             return
         self.emit(Tok.PY_STR, pos, literal.end, Mode.P)
-        self._p_touch(frame, Tok.PY_STR)
+        self.touch(frame, Tok.PY_STR)
         if not literal.closed:  # the text ends inside it
             self.push(Frame(FrameKind.P_STR, pos, string=literal))
 
@@ -229,4 +195,4 @@ class PScanner(ScanState):
         self.emit(Tok.PY_STR, pos, literal.end, Mode.P)
         if literal.closed:
             self.pop()
-            self._p_touch(self.top, Tok.PY_STR)
+            self.touch(self.top, Tok.PY_STR)

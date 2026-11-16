@@ -1,0 +1,377 @@
+"""Every transition between U and P (T2.6)."""
+
+import pytest
+
+from tests.syntax.helpers import frames, modes, scanned, show
+from xoxo.syntax.tokens import Mode, Tok
+
+S = "STMT_U"
+P = "STMT_P"
+
+# --- xoxo forms in Python text ------------------------------------------------------
+
+P_FORMS = [
+    ("x = $HOME", f"{P} PY[x] PY[=] VAR[$HOME]"),
+    ("$EDITOR = 'vim'", f"{P} VAR[$EDITOR] PY[=] PY_STR['vim']"),
+    ("$PATH += ['/x']",
+     f"{P} VAR[$PATH] PY[+=] PY_OPEN[[] PY_STR['/x'] PY_CLOSE[]]"),
+    ("x = $? + 1", f"{P} PY[x] PY[=] STATUS[$?] PY[+] PY[1]"),
+    ("if $?: pass",
+     f"{P} PY[if] STATUS[$?] HEADER_COLON[:] {P} PY[pass]"),
+    ("x = $(ls)", f"{P} PY[x] PY[=] SUBST_OPEN[$(] W_TEXT[ls] CLOSE[)]"),
+    ("x = ?(make -j8 &>)",
+     f"{P} PY[x] PY[=] RESULT_OPEN[?(] W_TEXT[make] W_TEXT[-j8] CAPTURE[&>] CLOSE[)]"),
+    ("x = f($(ls), 1)",
+     f"{P} PY[x] PY[=] PY[f] PY_OPEN[(] SUBST_OPEN[$(] W_TEXT[ls] CLOSE[)] PY[,] PY[1] PY_CLOSE[)]"),
+    ("n = $(git rev-list --count HEAD |> int)",
+     f"{P} PY[n] PY[=] SUBST_OPEN[$(] W_TEXT[git] W_TEXT[rev-list] W_TEXT[--count] "
+     "W_TEXT[HEAD] VPIPE[|>] PY[int] CLOSE[)]"),
+    ("x = a @ b @= c", f"{P} PY[x] PY[=] PY[a] PY[@] PY[b] PY[@=] PY[c]"),
+    ("x = $(a) $(b)",
+     f"{P} PY[x] PY[=] SUBST_OPEN[$(] W_TEXT[a] CLOSE[)] SUBST_OPEN[$(] W_TEXT[b] CLOSE[)]"),
+    ("x = a ? b", f"{P} PY[x] PY[=] PY[a] PY[?] PY[b]"),
+    ("x = a < b | c", f"{P} PY[x] PY[=] PY[a] PY[<] PY[b] PY[|] PY[c]"),
+    ("x |= 1", f"{P} PY[x] PY[|=] PY[1]"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), P_FORMS)
+def test_forms_in_python_text(text: str, expected: str) -> None:
+    assert show(text) == expected
+
+
+BAD_DOLLAR_IN_P = [
+    ("x = $", f"{P} PY[x] PY[=] ERROR[$]"),
+    ("x = $1", f"{P} PY[x] PY[=] ERROR[$] PY[1]"),
+    ("x = ${a}", f"{P} PY[x] PY[=] ERROR[$] PY_OPEN[{{] PY[a] PY_CLOSE[}}]"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), BAD_DOLLAR_IN_P)
+def test_dollar_followed_by_anything_else_is_an_error(text: str, expected: str) -> None:
+    assert show(text) == expected
+
+
+def test_a_prefix_may_still_become_a_variable() -> None:
+    assert show("x = $", stop=5) == f"{P} PY[x] PY[=] VAR[$]"
+    assert show("x = $HO", stop=7) == f"{P} PY[x] PY[=] VAR[$HO]"
+
+
+# The open form `$ L` (A§7.4): where an expression starts, and nowhere else.
+OPEN_FORMS_ALLOWED = [
+    "$ make",  # a statement
+    "if $ test -d x: y",
+    "elif $ a: b",
+    "while $ a: b",
+    "with $ a: b",
+    "return $ make",
+    "if not $ a: b",
+    "while not $ ping -c1 host: x",
+    "if a and $ b: c",
+    "if a or $ b: c",
+    "if a == $ b: c",
+    "if a != $ b: c",
+    "if a < $ b: c",
+    "if a >= $ b: c",
+    "if a is $ b: c",
+    "for x in $ ls: y",
+    "async for x in $ ls: y",
+    "return not $ a",
+]
+
+
+@pytest.mark.parametrize("text", OPEN_FORMS_ALLOWED)
+def test_open_form_allowed(text: str) -> None:
+    assert not scanned(text).diagnostics
+    assert Tok.OPEN_U in {t.kind for t in scanned(text).tokens}
+
+
+OPEN_FORMS_REJECTED = [
+    "x = $ make",
+    "x += $ make",
+    "  x: int = $ make",
+    "x = print($ ls)",
+    "x = [$ ls]",
+    "x = ($ ls)",
+    "x = f(1, $ ls)",
+    "a |> $ ls",
+    "@ x = $ y",
+    "f = lambda: $ x",
+    "if x in $ ls: y",
+    "while x in $ ls: y",
+    "x = 1 if $ a else 2",
+    'x = f"{$ ls}"',
+    "return x, $ ls",
+    "assert $ x",
+]
+
+
+@pytest.mark.parametrize("text", OPEN_FORMS_REJECTED)
+def test_open_form_rejected(text: str) -> None:
+    result = scanned(text, default=Mode.P if text.startswith("  ") else Mode.U)
+    errors = [d for d in result.diagnostics if "`$ ` is not allowed here" in d.message]
+    assert errors
+    assert errors[0].hint == "use `?(…)` for a Result or `$(…)` for the output"
+
+
+def test_open_form_inside_at_paren_is_an_error() -> None:
+    assert show("echo @($ ls)") == (
+        f"{S} W_TEXT[echo] PSUBST_OPEN[@(] ERROR[$] PY[ls] CLOSE[)]"
+    )
+
+
+def test_open_form_after_a_value_pipe_is_an_error() -> None:
+    assert show("$ a |> $ b") == f"{S} OPEN_U[$] W_TEXT[a] VPIPE[|>] ERROR[$] PY[b]"
+
+
+def test_open_form_tokens() -> None:
+    assert show("return $ make") == f"{P} PY[return] OPEN_U[$] W_TEXT[make]"
+    assert frames("return $ make") == ["MODULE", "P_REGION", "U_LIST"]
+
+
+# --- list operators and `&` in Python text -----------------------------------------
+
+LIST_OPERATORS = [
+    # a stage of a U list ends at `&&` and `||`
+    ("ls |> f && x", f"{S} W_TEXT[ls] VPIPE[|>] PY[f] AND_AND[&&] W_TEXT[x]"),
+    ("ls |> f || x", f"{S} W_TEXT[ls] VPIPE[|>] PY[f] OR_OR[||] W_TEXT[x]"),
+    ("make && @ x && y", f"{S} W_TEXT[make] AND_AND[&&] OPEN_P[@] PY[x] AND_AND[&&] W_TEXT[y]"),
+    ("make && @ x || @ y",
+     f"{S} W_TEXT[make] AND_AND[&&] OPEN_P[@] PY[x] OR_OR[||] OPEN_P[@] PY[y]"),
+    ("echo $(a |> f && b)",
+     f"{S} W_TEXT[echo] SUBST_OPEN[$(] W_TEXT[a] VPIPE[|>] PY[f] AND_AND[&&] W_TEXT[b] "
+     "CLOSE[)]"),
+    ("if $ a |> f && b: c",
+     f"{P} PY[if] OPEN_U[$] W_TEXT[a] VPIPE[|>] PY[f] AND_AND[&&] W_TEXT[b] "
+     f"HEADER_COLON[:] {P} PY[c]"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), LIST_OPERATORS)
+def test_list_operators_end_a_python_stage(text: str, expected: str) -> None:
+    assert show(text) == expected
+
+
+NOT_A_LIST = [
+    ("if found && size > limit: x", "&&", "and"),
+    ("x = 5 && y", "&&", "and"),
+    ("@ a || b", "||", "or"),
+    ("x = (a && b)", "&&", "and"),
+    ("x = [a || b]", "||", "or"),
+    ("echo @(a && b)", "&&", "and"),
+    ("@ a |> f && b", "&&", "and"),
+    ("@ x |> f |$ g && h", "&&", "and"),
+]
+
+
+@pytest.mark.parametrize(("text", "operator", "word"), NOT_A_LIST)
+def test_list_operators_outside_a_list_are_errors(
+    text: str, operator: str, word: str
+) -> None:
+    result = scanned(text)
+    (diagnostic,) = [d for d in result.diagnostics if operator in d.message]
+    assert diagnostic.message == f"`{operator}` is only valid in a Unix list"
+    assert diagnostic.hint == f"in Python text, use `{word}`"
+    assert text[diagnostic.span.start : diagnostic.span.end] == operator
+
+
+AMPERSAND = [
+    ("@ a & b", f"{P} OPEN_P[@] PY[a] PY[&] PY[b]"),
+    ("@ a &", f"{P} OPEN_P[@] PY[a] AMP[&]"),
+    ("@ a & # c", f"{P} OPEN_P[@] PY[a] AMP[&] COMMENT[# c]"),
+    ("@ a &; b", f"{P} OPEN_P[@] PY[a] AMP[&] SEMI[;] {S} W_TEXT[b]"),
+    ("@ a &\nb", f"{P} OPEN_P[@] PY[a] AMP[&] NEWLINE[\\n] {S} W_TEXT[b]"),
+    ("x = a &= b", f"{P} PY[x] PY[=] PY[a] PY[&=] PY[b]"),
+    ("x = (a &)", f"{P} PY[x] PY[=] PY_OPEN[(] PY[a] PY[&] PY_CLOSE[)]"),
+    ("x = [a & b]", f"{P} PY[x] PY[=] PY_OPEN[[] PY[a] PY[&] PY[b] PY_CLOSE[]]"),
+    ("ls |> f &", f"{S} W_TEXT[ls] VPIPE[|>] PY[f] AMP[&]"),
+    ("ls |> f & g", f"{S} W_TEXT[ls] VPIPE[|>] PY[f] PY[&] PY[g]"),
+    ("ls |> f & ; g", f"{S} W_TEXT[ls] VPIPE[|>] PY[f] AMP[&] SEMI[;] {S} W_TEXT[g]"),
+    ("echo @(a & b)", f"{S} W_TEXT[echo] PSUBST_OPEN[@(] PY[a] PY[&] PY[b] CLOSE[)]"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), AMPERSAND)
+def test_ampersand_in_python_text(text: str, expected: str) -> None:
+    assert show(text) == expected
+
+
+def test_ampersand_at_the_end_of_a_prefix_wants_an_operand() -> None:
+    """Rows 61 and 62: `&` ends a Unix statement; after Python text it may be `&`."""
+    assert show("@ a &", stop=5) == f"{P} OPEN_P[@] PY[a] PY[&]"
+    assert show("make &", stop=6) == f"{S} W_TEXT[make] AMP[&]"
+
+
+# --- value pipes ------------------------------------------------------------------
+
+VALUE_PIPES = [
+    ("@ rows |> json.dumps |$ jq .",
+     f"{P} OPEN_P[@] PY[rows] VPIPE[|>] PY[json] PY[.] PY[dumps] UPIPE[|$] W_TEXT[jq] "
+     "W_TEXT[.]"),
+    ("@ f <| x", f"{P} OPEN_P[@] PY[f] LPIPE[<|] PY[x]"),
+    ("@ x ?> f", f"{P} OPEN_P[@] PY[x] RPIPE[?>] PY[f]"),
+    ("x = (y |$ cat)",
+     f"{P} PY[x] PY[=] PY_OPEN[(] PY[y] UPIPE[|$] W_TEXT[cat] PY_CLOSE[)]"),
+    ("x = y |$PAGER", f"{P} PY[x] PY[=] PY[y] PY[|] VAR[$PAGER]"),
+    ("@ x |$ a | b", f"{P} OPEN_P[@] PY[x] UPIPE[|$] W_TEXT[a] PIPE[|] W_TEXT[b]"),
+    ("@ x |>\n f", f"{P} OPEN_P[@] PY[x] VPIPE[|>] CONT[\\n] PY[f]"),
+    ("@ x |$\n cat", f"{P} OPEN_P[@] PY[x] UPIPE[|$] CONT[\\n] W_TEXT[cat]"),
+    ("x = f => 1", f"{P} PY[x] PY[=] PY[f] ERROR[=>] PY[1]"),
+    ("ls |> (x => x)",
+     f"{S} W_TEXT[ls] VPIPE[|>] PY_OPEN[(] PY[x] ERROR[=>] PY[x] PY_CLOSE[)]"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), VALUE_PIPES)
+def test_value_pipes(text: str, expected: str) -> None:
+    assert show(text) == expected
+
+
+def test_arrow_lambdas_are_not_implemented_yet() -> None:
+    (diagnostic,) = scanned("x = f => 1").diagnostics
+    assert diagnostic.message == "arrow lambdas: not implemented yet"
+
+
+# `x >= y` and `x == y` contain `=` and `>`, but no arrow.
+@pytest.mark.parametrize(
+    "text", ["x = a >= b", "x = a == b", "x = a <= b", "x = a != b"]
+)
+def test_comparisons_are_not_arrows(text: str) -> None:
+    assert not scanned(text).diagnostics
+
+
+# --- stages end where A§7.2 says ---------------------------------------------------
+
+STAGE_ENDS = [
+    ("ls |> f; g", f"{S} W_TEXT[ls] VPIPE[|>] PY[f] SEMI[;] {S} W_TEXT[g]"),
+    ("ls |> f\ng", f"{S} W_TEXT[ls] VPIPE[|>] PY[f] NEWLINE[\\n] {S} W_TEXT[g]"),
+    ("echo $(ls |> len) x",
+     f"{S} W_TEXT[echo] SUBST_OPEN[$(] W_TEXT[ls] VPIPE[|>] PY[len] CLOSE[)] W_TEXT[x]"),
+    ("echo $(ls |> len\nls)",
+     f"{S} W_TEXT[echo] SUBST_OPEN[$(] W_TEXT[ls] VPIPE[|>] PY[len] SEMI[\\n] W_TEXT[ls] "
+     "CLOSE[)]"),
+    ("(ls |> len)", f"{S} GROUP_OPEN[(] W_TEXT[ls] VPIPE[|>] PY[len] CLOSE[)]"),
+    ("echo $(a |$ b |> f)",
+     f"{S} W_TEXT[echo] SUBST_OPEN[$(] W_TEXT[a] UPIPE[|$] W_TEXT[b] VPIPE[|>] PY[f] "
+     "CLOSE[)]"),
+    ("echo $(a |> f |$ b)",
+     f"{S} W_TEXT[echo] SUBST_OPEN[$(] W_TEXT[a] VPIPE[|>] PY[f] UPIPE[|$] W_TEXT[b] "
+     "CLOSE[)]"),
+    ("if $ ls |> len: x",
+     f"{P} PY[if] OPEN_U[$] W_TEXT[ls] VPIPE[|>] PY[len] HEADER_COLON[:] {P} PY[x]"),
+    ("if $ ls |> f |$ g: x",
+     f"{P} PY[if] OPEN_U[$] W_TEXT[ls] VPIPE[|>] PY[f] UPIPE[|$] W_TEXT[g] "
+     f"HEADER_COLON[:] {P} PY[x]"),
+    ("if $ ls |> (lambda x: x): y",
+     f"{P} PY[if] OPEN_U[$] W_TEXT[ls] VPIPE[|>] PY_OPEN[(] PY[lambda] PY[x] PY[:] PY[x] "
+     f"PY_CLOSE[)] HEADER_COLON[:] {P} PY[y]"),
+    ("ls |> lambda x: x", f"{S} W_TEXT[ls] VPIPE[|>] PY[lambda] PY[x] PY[:] PY[x]"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), STAGE_ENDS)
+def test_where_stages_end(text: str, expected: str) -> None:
+    assert show(text) == expected
+
+
+def test_a_stray_paren_after_a_stage_is_an_error() -> None:
+    assert show("ls |> f)") == f"{S} W_TEXT[ls] VPIPE[|>] PY[f] ERROR[)]"
+
+
+# --- f-string fields ----------------------------------------------------------------
+
+FSTRINGS = [
+    ('x = f"{$HOME}"', f'{P} PY[x] PY[=] PY_STR[f"{{] VAR[$HOME] PY_STR[}}"]'),
+    ('x = f"a{$A}b{$B!r}c"',
+     f'{P} PY[x] PY[=] PY_STR[f"a{{] VAR[$A] PY_STR[}}b{{] VAR[$B] PY_STR[!r}}c"]'),
+    ('x = f"{a} {$B:>5}"',
+     f'{P} PY[x] PY[=] PY_STR[f"{{] PY[a] PY_STR[}} {{] VAR[$B] PY_STR[:>5}}"]'),
+    ('x = f"{$(ls)}"',
+     f'{P} PY[x] PY[=] PY_STR[f"{{] ERROR[$(] W_TEXT[ls] CLOSE[)] PY_STR[}}"]'),
+    ('x = f"{?(ls)}"',
+     f'{P} PY[x] PY[=] PY_STR[f"{{] ERROR[?(] W_TEXT[ls] CLOSE[)] PY_STR[}}"]'),
+    ('x = f"{$ ls}"', f'{P} PY[x] PY[=] PY_STR[f"{{] ERROR[$] PY[ls] PY_STR[}}"]'),
+    ('x = f"{$?}"', f'{P} PY[x] PY[=] PY_STR[f"{{] STATUS[$?] PY_STR[}}"]'),
+    ('x = f"{x["$"]}"', f'{P} PY[x] PY[=] PY_STR[f"{{] PY[x] PY_OPEN[[] PY_STR["$"] PY_CLOSE[]] PY_STR[}}"]'),
+    ('x = f"{{$HOME}}"', f'{P} PY[x] PY[=] PY_STR[f"{{{{$HOME}}}}"]'),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), FSTRINGS)
+def test_fstring_fields(text: str, expected: str) -> None:
+    assert show(text) == expected
+
+
+def test_fstring_field_errors_say_not_implemented() -> None:
+    (diagnostic,) = scanned('x = f"{$(ls)}"').diagnostics
+    assert diagnostic.message == "`$(…)` in an f-string: not implemented yet"
+
+
+# --- nested forms and the frames they leave open (completion study, §3.2) -----------
+
+NESTED_FRAMES = [
+    # row 16 and 17
+    ("echo @(os.pa", ["MODULE", "U_LIST", "P_REGION"]),
+    ('echo "n=@(len(to', ["MODULE", "U_LIST", "U_DQ", "P_REGION", "P_BRACKET"]),
+    # row 34
+    ("x = ?(git st", ["MODULE", "P_REGION", "U_LIST"]),
+    ("x = print($(ls |> .sp", ["MODULE", "P_REGION", "P_BRACKET", "U_LIST", "P_REGION"]),
+    # row 33, 39, 40, 42, 46
+    ("@ rows |> json.dumps |$ jq |", ["MODULE", "P_REGION", "U_LIST"]),
+    ("for f in files: $ wc -l @(f", ["MODULE", "U_LIST", "P_REGION"]),
+    ("make && @ noti", ["MODULE", "U_LIST", "P_REGION"]),
+    ("def f(): $ make && git pu", ["MODULE", "U_LIST"]),
+    # row 63, bare and in double quotes
+    ('echo @(f"{$(ls |> .sp',
+     ["MODULE", "U_LIST", "P_REGION", "P_STR", "P_FFIELD", "U_LIST", "P_REGION"]),
+    ('echo "@(f"{$(ls |> .sp',
+     ["MODULE", "U_LIST", "U_DQ", "P_REGION", "P_STR", "P_FFIELD", "U_LIST", "P_REGION"]),
+    ('echo @(f"{$(ls)}', ["MODULE", "U_LIST", "P_REGION", "P_STR"]),
+    ('echo @(f"{$(ls)}")', ["MODULE", "U_LIST"]),
+    # a quote inside `$(` inside a quote
+    ('echo "$(echo "$(ls |> f', ["MODULE", "U_LIST", "U_DQ", "U_LIST", "U_DQ", "U_LIST", "P_REGION"]),
+    ("x = (a, $(ls |> .sp", ["MODULE", "P_REGION", "P_BRACKET", "U_LIST", "P_REGION"]),
+    ("x = $(a (b", ["MODULE", "P_REGION", "U_LIST"]),
+    ("x = (a, [b", ["MODULE", "P_REGION", "P_BRACKET", "P_BRACKET"]),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), NESTED_FRAMES)
+def test_nested_frames(text: str, expected: list[str]) -> None:
+    assert frames(text) == expected
+
+
+def test_nested_forms_close_in_order() -> None:
+    text = 'echo "n=@(len($(ls |> f)))" x'
+    assert frames(text) == ["MODULE", "U_LIST"]
+    assert not scanned(text).diagnostics
+
+
+# --- modes -------------------------------------------------------------------------
+
+MODES = [
+    # an opener and its closer belong to the text that holds them
+    ("echo $(ls)", "UUUUU"),
+    ("x = $(ls)", "PPPPUP"),
+    ("x = $HOME", "PPPP"),
+    ("echo @(x)", "UUUPU"),
+    ("ls |> len", "UUUP"),
+    ("@ x |$ ls", "PPPPU"),
+    ("if $ a: b", "PPUUPPP"),
+]
+
+
+@pytest.mark.parametrize(("text", "expected"), MODES)
+def test_modes_of_tokens(text: str, expected: str) -> None:
+    assert modes(text) == expected
+
+
+def test_error_tokens_take_the_mode_of_their_text() -> None:
+    result = scanned("x = $ ls\necho 'a")
+    assert [(t.kind, t.mode) for t in result.tokens if t.kind is Tok.ERROR] == [
+        (Tok.ERROR, Mode.P)
+    ]
+    assert [t.kind for t in scanned("a $ b").tokens if t.kind is Tok.ERROR] == [
+        Tok.ERROR
+    ]
+    assert [t.mode for t in scanned("a $ b").tokens if t.kind is Tok.ERROR] == [Mode.U]
