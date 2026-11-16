@@ -49,7 +49,7 @@ previous milestone is built.
 - [x] T1.4 xoxo AST nodes and a minimal parser
 - [x] T1.5 Runtime value types and the Backend protocol
 - [x] T1.6 Session, Ops.run and FakeBackend
-- [ ] T1.7 Minimal lowering and `compile_xoxo`
+- [x] T1.7 Minimal lowering and `compile_xoxo`
 - [ ] T1.8 XonshBackend
 - [ ] T1.9 Execution path and `xoxo -c` / `xoxo FILE`
 - [ ] T1.10 Bare REPL
