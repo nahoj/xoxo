@@ -1115,7 +1115,7 @@ must come from the session, not from `os`.
 - [x] T5.0 M4 review fixes
 - [x] T5.1 Positions: `PosMap` and byte columns
 - [x] T5.2 Parser: Python statements, `$NAME` and `$?` in P
-- [ ] T5.3 Rewriting P regions (`compiler.prewrite`)
+- [x] T5.3 Rewriting P regions (`compiler.prewrite`)
 - [ ] T5.4 Lowering P regions: parse, remap, substitute
 - [ ] T5.5 `$ L` and `?(L)`
 - [ ] T5.6 `@(X)`

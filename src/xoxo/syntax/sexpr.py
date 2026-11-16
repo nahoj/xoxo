@@ -11,6 +11,8 @@ def sexpr(node: object) -> str:
     match node:
         case str():
             return json.dumps(node)
+        case n.Text(text=text):
+            return json.dumps(text)
         case n.Module(body=body):
             return f"(module{_items(body.pieces)})"
         case n.PRegion(kind="expr", pieces=(n.Hole(node=inner),)):

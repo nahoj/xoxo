@@ -18,11 +18,20 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True, slots=True)
-class PRegion:
-    """Python source with holes for xoxo forms. Text pieces are exact source slices."""
+class Text:
+    """A stretch of Python source, unchanged: ``text`` is the source at ``span``. Text
+    that the region drops (`@ `, `@@`) lies between two pieces."""
 
     span: Span
-    pieces: tuple[str | Hole, ...]
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class PRegion:
+    """Python source with holes for xoxo forms."""
+
+    span: Span
+    pieces: tuple[Text | Hole, ...]
     kind: Literal["module", "expr"]
 
 

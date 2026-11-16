@@ -19,6 +19,7 @@ from xoxo.syntax.nodes import (
     RedirOp,
     Status,
     StatusRef,
+    Text,
     UCommand,
     UList,
     UPipeline,
@@ -365,7 +366,7 @@ class _Pieces:
     def __init__(self, text: str, cursor: int) -> None:
         self._text = text
         self._cursor = cursor
-        self._pieces: list[str | Hole] = []
+        self._pieces: list[Text | Hole] = []
 
     def hole(self, hole: Hole) -> None:
         """A form at ``hole.span``, in place of its text."""
@@ -377,13 +378,14 @@ class _Pieces:
         self._cut(start)
         self._cursor = end
 
-    def finish(self, end: int) -> tuple[str | Hole, ...]:
+    def finish(self, end: int) -> tuple[Text | Hole, ...]:
         self._cut(end)
         return tuple(self._pieces)
 
     def _cut(self, end: int) -> None:
         if self._cursor < end:
-            self._pieces.append(self._text[self._cursor : end])
+            span = Span(self._cursor, end)
+            self._pieces.append(Text(span, self._text[self._cursor : end]))
             self._cursor = end
 
 

@@ -1,0 +1,88 @@
+"""``rewrite``: a P region as Python text, with its placeholders and position map."""
+
+import itertools
+
+import pytest
+
+from xoxo.compiler.prewrite import Rewritten, rewrite
+from xoxo.syntax import SourceFile, parse
+from xoxo.syntax.nodes import EnvRef, Hole, PRegion, Text
+from xoxo.syntax.sexpr import sexpr
+from xoxo.syntax.source import Span
+
+
+def rewritten(text: str) -> Rewritten:
+    return rewrite(parse(SourceFile("t", text)).body, itertools.count())
+
+
+def holes(result: Rewritten) -> dict[str, str]:
+    return {name: sexpr(hole) for name, hole in result.holes.items()}
+
+
+# (source, rewritten text, holes by placeholder)
+ROWS = [
+    ("x = 5", "x = 5", {}),
+    ("x = $HOME", "x = __xh0__", {"__xh0__": "$HOME"}),
+    ("@ print($?)", "print(__xh0__)", {"__xh0__": "$?"}),
+    ("@ x = 1", "x = 1", {}),
+    ("@ print($A, $B)", "print(__xh0__, __xh1__)", {"__xh0__": "$A", "__xh1__": "$B"}),
+    ("$X += 'a'", "__xh0__ += 'a'", {"__xh0__": "$X"}),
+    ("@@\nx = 1", "\nx = 1", {}),
+    # a U statement in a block is a hole like any other
+    (
+        "for f in xs:\n    $ wc -l f\n    @ y = 1",
+        "for f in xs:\n    __xh0__\n    y = 1",
+        {"__xh0__": "(ulist (pipe (cmd wc -l f)))"},
+    ),
+    ("for f in xs: $ echo a", "for f in xs: __xh0__", {"__xh0__": "(ulist (pipe (cmd echo a)))"}),
+    # a hole that spans a continuation line is one name
+    ("x = 1\nls \\\n  -l\ny = 2", "x = 1\n__xh0__\ny = 2", {"__xh0__": "(ulist (pipe (cmd ls -l)))"}),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected", "expected_holes"), ROWS)
+def test_rewrite(text: str, expected: str, expected_holes: dict[str, str]) -> None:
+    result = rewritten(text)
+    assert (result.text, holes(result)) == (expected, expected_holes)
+
+
+def test_the_map_leads_back_to_the_source() -> None:
+    result = rewritten("@ x = $HOME + 1")
+    assert result.text == "x = __xh0__ + 1"
+    # `x` is at 0 (source 2), the placeholder stands for `$HOME` (source 6-11), and the
+    # text after it goes on at source 11.
+    assert result.posmap.to_source(0) == 2
+    assert result.posmap.to_source(4) == 6
+    assert result.posmap.to_source(11, end=True) == 11
+    assert result.posmap.to_source(12) == 12
+
+
+def test_a_dropped_sigil_in_a_block_keeps_the_indent() -> None:
+    result = rewritten("if x:\n    @ y = 1")
+    assert result.text == "if x:\n    y = 1"
+    assert result.posmap.to_source(10) == 12  # the `y`
+
+
+def test_the_counter_is_shared_between_regions() -> None:
+    names = itertools.count()
+    first = rewrite(parse(SourceFile("t", "x = $A")).body, names)
+    second = rewrite(parse(SourceFile("t", "y = $B")).body, names)
+    assert (list(first.holes), list(second.holes)) == (["__xh0__"], ["__xh1__"])
+
+
+def test_an_expr_region_is_wrapped_in_parentheses() -> None:
+    src = "@(\n  x +\n  1)"
+    region = PRegion(Span(2, 12), (Text(Span(2, 12), src[2:12]),), "expr")
+    result = rewrite(region, itertools.count())
+    assert result.text == "(\n  x +\n  1)"
+    # the added parentheses stand for nothing in the source
+    assert result.posmap.to_source(0) == 2
+    assert result.posmap.to_source(1) == 2
+    assert result.posmap.to_source(len(result.text), end=True) == 12
+
+
+def test_an_expr_region_with_a_hole() -> None:
+    hole = Hole(Span(7, 12), EnvRef(Span(7, 12), "HOME"))
+    region = PRegion(Span(7, 12), (hole,), "expr")
+    result = rewrite(region, itertools.count())
+    assert (result.text, list(result.holes)) == ("(__xh0__)", ["__xh0__"])

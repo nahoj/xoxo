@@ -214,11 +214,12 @@ def test_holes_and_text_cover_the_source() -> None:
     text = "if x:\n    @ y = f($A, $?)  # c\n    $ ls | wc\n"
     module = parse(SourceFile("t", text))
     rebuilt = "".join(
-        piece if isinstance(piece, str) else text[piece.span.start : piece.span.end]
-        for piece in module.body.pieces
+        text[piece.span.start : piece.span.end] for piece in module.body.pieces
     )
     assert rebuilt == text.replace("@ ", "")
-    holes = [h for h in module.body.pieces if not isinstance(h, str)]
+    texts = [p for p in module.body.pieces if isinstance(p, nodes.Text)]
+    assert all(text[t.span.start : t.span.end] == t.text for t in texts)
+    holes = [h for h in module.body.pieces if isinstance(h, nodes.Hole)]
     assert [(h.span.start, h.span.end) for h in holes] == [(18, 20), (22, 24), (35, 44)]
 
 

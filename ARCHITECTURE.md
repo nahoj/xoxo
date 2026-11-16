@@ -261,7 +261,7 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `compiler` (`__init__`) | facade | `compile_xoxo(src: SourceFile, *, interactive: bool) -> CodeType` (registers source in `linecache` and in a registry of xoxo sources); `source_of(filename) -> SourceFile \| None` (for error carets, §11) | all of compiler |
 | `compiler.abi` | names used by generated code | `OPS = "__xoxo__"`, method name constants | – |
 | `compiler.posmap` | rewritten → source positions | `PosMap` (segments), `remap(tree, posmap, src)`, `map_syntax_error(err, posmap, src)` | source |
-| `compiler.prewrite` | P region → Python text | `rewrite(region: PRegion, src) -> Rewritten(text, holes: dict[str, Hole], posmap)` | nodes, posmap |
+| `compiler.prewrite` | P region → Python text | `rewrite(region: PRegion, names: Iterator[int]) -> Rewritten(text, holes: dict[str, Hole], posmap)` | nodes, posmap |
 | `compiler.lower` | AST lowering | `lower_module(mod: Module, src, *, interactive) -> ast.Module` | prewrite, nodes, abi, checks |
 | `compiler.checks` | static rules on Python AST | `check_effect(stmt)`, `check_function_side(expr)` (no `await`/`yield`/`:=`), `free_it(expr) -> bool` | – |
 | `runtime.types` | values crossing the seam and visible to users | `Command`, `Redirect`, `Result`, `Job`, `CommandError`, `ExpansionError`, `RedirectError` (§6.4) | – |
@@ -412,8 +412,11 @@ Every node has `span: Span`. U nodes are structured; P text stays text with hole
 ```python
 # --- P side --------------------------------------------------------------------------
 class PRegion:                     # Python source with holes for xoxo forms
-    pieces: tuple[str | Hole, ...] # text pieces are exact source slices
+    pieces: tuple[Text | Hole, ...]
     kind: Literal["module", "expr"]
+class Text:                        # (M5) an exact source slice: `span` and its `text`;
+                                   # dropped text (`@ `, `@@`) lies between two pieces
+                                   # (a bare `str` lost where each piece came from)
 class Hole:
     node: UList | Capture | ResultForm | EnvRef | StatusRef | UPipeRHS
     # also: sentinel tokens for value pipes are kept as text ("|>", "<|", "|$ ")
