@@ -580,3 +580,28 @@ def test_word_without_glob(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     _, session = make()
     assert session.ops.word(("bare", "*.py")) == ["a.py"]
     assert session.ops.word(("bare", "*.py"), glob=False) == ["*.py"]
+
+
+# --- `check`: what a statement that must not fail is wrapped in ----------------------
+
+
+def test_check_returns_what_it_is_given() -> None:
+    _, session = make((0,))
+    ok = session.ops.run([session.ops.cmd(["a"])])
+    for value in (ok, 5, None, "x", Result(0)):
+        assert session.ops.check(value) is value
+
+
+def test_check_raises_the_failed_result() -> None:
+    _, session = make((2,))
+    failed = session.ops.run([session.ops.cmd(["make", "-j8"])])
+    with pytest.raises(CommandError, match=r"make -j8: exit status 2") as raised:
+        session.ops.check(failed)
+    assert raised.value.result is failed
+    assert session.last_result is failed  # `$?` stays what `run` made
+
+
+def test_check_does_not_raise_for_an_inverted_success() -> None:
+    _, session = make((1,))
+    inverted = session.ops.run([session.ops.cmd(["false"])], bang=True)
+    assert session.ops.check(inverted) is inverted

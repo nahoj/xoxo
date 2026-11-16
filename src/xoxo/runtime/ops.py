@@ -252,6 +252,13 @@ class Ops:
             raise CommandError(value)
         return strip_text(text)
 
+    def check[T](self, value: T) -> T:
+        """``value``, or a ``CommandError`` when it is a failed ``Result``: what a
+        statement that must not fail is wrapped in (A§9.5, decision 18)."""
+        if isinstance(value, Result) and not value:
+            raise CommandError(value)
+        return value
+
     def display(self, value: object) -> None:
         """What the REPL shows for an expression statement: ``sys.displayhook``, which
         skips None, binds `_` and may be replaced (A§10.1)."""

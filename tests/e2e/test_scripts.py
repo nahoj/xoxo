@@ -42,8 +42,11 @@ COMMANDS = [
     ("echo one\n\n# comment\necho two # trailing", "one\ntwo\n", 0),
     ("true", "", 0),
     ("false", "", 1),
-    ("false; true", "", 0),
     ("true; false", "", 1),
+    ("false; echo not-reached", "", 1),  # a failed command stops a script (decision 18)
+    ("false || true", "", 0),
+    ("false && echo not-reached", "", 1),
+    ("sh -c 'exit 7'; echo not-reached", "", 7),
     ("exit 3", "", 3),
     ("exit 3; echo not-reached", "", 3),
     ("echo before; exit 4", "before\n", 4),
@@ -67,7 +70,7 @@ def test_home_and_variables(xoxo, tmp_path: Path) -> None:  # type: ignore[no-un
     assert xoxo("-c", "echo $HOME").stdout == f"{home}\n"
     assert xoxo("-c", 'echo "$HOME/x" ~ ~/x').stdout == f"{home}/x {home} {home}/x\n"
     assert xoxo("-c", "echo ${NOPE_XOXO:-dflt}").stdout == "dflt\n"
-    assert xoxo("-c", 'false; echo $? "rc=$?"').stdout == "1 rc=1\n"
+    assert xoxo("-c", 'false || echo $? "rc=$?"').stdout == "1 rc=1\n"
 
 
 # (code, stdout): quoting and escapes reach the program as written
@@ -312,13 +315,13 @@ STAND_IN_LINES = [
     ("rg '\\bfoo\\b' src", "rg \\bfoo\\b src\n"),
     ("ssh user@host uptime", "ssh user@host uptime\n"),
     ('echo "exit status: $?"', "exit status: 0\n"),
-    ('false; echo "exit status: $?"', "exit status: 1\n"),
+    ('false || echo "exit status: $?"', "exit status: 1\n"),
 ]
 
 
 @pytest.mark.parametrize(("line", "stdout"), STAND_IN_LINES)
 def test_spec_14_line(xoxo, stand_ins: Path, line: str, stdout: str) -> None:  # type: ignore[no-untyped-def]
-    assert line in PURE_U or line.startswith("false;")
+    assert line in PURE_U or line.startswith("false ||")
     done = xoxo("-c", line, path=stand_ins)
     assert (done.stdout, done.returncode) == (stdout, 0), done.stderr
 
@@ -346,6 +349,7 @@ def test_spec_14_m5_script(xoxo, tmp_path: Path) -> None:  # type: ignore[no-unt
     for name, body in {
         "git": 'case "$1" in diff) exit 0;; rev-list) echo 42;; *) echo "git $*";; esac',
         "ping": "exit 0",
+        "type": "exit 0",  # a builtin of sh, not a program
     }.items():
         (bin_dir / name).write_text(f"#!/bin/sh\n{body}\n")
         (bin_dir / name).chmod(0o755)
@@ -377,3 +381,17 @@ def test_spec_14_m5_script(xoxo, tmp_path: Path) -> None:  # type: ignore[no-unt
     assert lines[0] == "git commit -m wip 3"
     assert lines[1].endswith("you have 2 items") and lines[1].startswith("Hello ")
     assert lines[2:] == ["1 src/a.py", "clean", "in a block", "42"]
+
+
+def test_a_failed_command_stops_a_script_with_its_status(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    script = tmp_path / "stop.xo"
+    script.write_text("echo before\nsh -c 'exit 5'\necho after\n")
+    done = xoxo(str(script))
+    assert (done.stdout, done.returncode) == ("before\n", 5)
+    assert "line 2\n    sh -c 'exit 5'\n    ^^^^^^^^^^^^^" in done.stderr
+    assert done.stderr.endswith("xoxo: sh -c 'exit 5': exit status 5\n")
+
+
+def test_command_not_found_stops_a_script_like_any_failure(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", "xoxo-no-such-command\necho after")
+    assert (done.stdout, done.returncode) == ("", 127)

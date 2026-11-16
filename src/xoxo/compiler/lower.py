@@ -133,9 +133,10 @@ class _Substitution(ast.NodeTransformer):
         """An expression statement: a U statement as it is; a Python expression is
         displayed at the interactive top level, and must have an effect elsewhere."""
         hole = self._placeholder(node.value)
-        if hole and isinstance(hole.node, UList) and hole.node.context == "stmt":
-            return self.generic_visit(node)
         shown = self._lowering.interactive and id(node) in self._top_level
+        if hole and isinstance(hole.node, UList) and hole.node.context == "stmt":
+            node.value = self._lowering.u.ulist(hole.node, checked=not shown)
+            return node
         if not shown and not (hole and isinstance(hole.node, UList | ResultForm)):
             check_effect(node, self._lowering.src)
         self.generic_visit(node)

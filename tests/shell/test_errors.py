@@ -153,3 +153,39 @@ def test_a_traceback_entry_without_an_instruction_gives_its_whole_line() -> None
         src.offset(2, 0),
         src.offset(2, len("@ frame = sys._getframe()")),
     )
+
+
+def test_a_failed_command_in_a_script_has_its_line_and_carets(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    backend = FakeBackend([(0,), (1,)])
+    assert errors(capsys, "echo ok\nfalse\necho after", backend=backend) == [
+        '  File "<xoxo-1>", line 2',
+        "    false",
+        "    ^^^^^",
+        "xoxo: false: exit status 1",
+    ]
+    assert len(backend.started) == 2  # `echo after` did not run
+
+
+def test_a_script_gives_the_status_of_the_failed_command() -> None:
+    assert run("make", backend=FakeBackend([(2,)])) == 2
+
+
+def test_a_failed_last_operand_is_the_failure(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    backend = FakeBackend([(0,), (3,)])
+    lines = errors(capsys, "a && b -x", backend=backend)
+    assert lines == [
+        '  File "<xoxo-1>", line 1',
+        "    a && b -x",
+        "         ^^^^",
+        "xoxo: b -x: exit status 3",
+    ]
+
+
+def test_a_failed_command_at_the_interactive_top_level_is_silent(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert errors(capsys, "false", interactive=True, backend=FakeBackend([(1,)])) == []

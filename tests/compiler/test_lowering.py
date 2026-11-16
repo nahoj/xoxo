@@ -118,11 +118,11 @@ GOLDEN += [
     ('$EDITOR = "vim"', "O.env['EDITOR'] = 'vim'"),
     ("$X += 'a'", "O.env['X'] += 'a'"),
     ("del $X", "del O.env['X']"),
-    ("@ print($HOME, $?)", "print(O.env['HOME'], O.last())"),
+    ("@ print($HOME, $?)", "O.display(print(O.env['HOME'], O.last()))"),
     ('@ y = f"{$HOME}/x"', "y = f\"{O.env['HOME']}/x\""),
     ("import json\nls", "import json\nO.run([O.cmd(['ls'])])"),
-    ("for f in xs:\n    $ echo a", "for f in xs:\n    O.run([O.cmd(['echo', 'a'])])"),
-    ("for f in xs: $ echo a", "for f in xs:\n    O.run([O.cmd(['echo', 'a'])])"),
+    ("for f in xs:\n    $ echo a", "for f in xs:\n    O.check(O.run([O.cmd(['echo', 'a'])]))"),
+    ("for f in xs: $ echo a", "for f in xs:\n    O.check(O.run([O.cmd(['echo', 'a'])]))"),
     ("x = 1; ls; y = 2", "x = 1\nO.run([O.cmd(['ls'])])\ny = 2"),
     ("def f():\n    return $HOME\n$ f", "def f():\n    return O.env['HOME']\nO.run([O.cmd(['f'])])"),
     ("@@\nx = 1\n$ ls", "x = 1\nO.run([O.cmd(['ls'])])"),
@@ -167,7 +167,7 @@ GOLDEN += [
         "O.run([O.cmd(['echo', O.word(('value', O.capture(lambda: O.run([O.cmd(['echo',"
         " O.word(('value', O.capture(lambda: O.run([O.cmd(['echo', 'a'])]))))])]))))])])",
     ),
-    ("@ f($(ls), $?)", "f(O.capture(lambda: O.run([O.cmd(['ls'])])), O.last())"),
+    ("@ f($(ls), $?)", "O.display(f(O.capture(lambda: O.run([O.cmd(['ls'])])), O.last()))"),
     (
         "@ x = $(echo @($HOME))",
         "x = O.capture(lambda: O.run([O.cmd(['echo', O.word(('value', O.env['HOME']))])]))",
@@ -191,7 +191,7 @@ GOLDEN += [
     ("echo @(a, b) 'c'", "O.run([O.cmd(['echo', O.word(('value', (a, b))), 'c'])])"),
     (
         "for f in xs:\n    $ wc -l @(f)",
-        "for f in xs:\n    O.run([O.cmd(['wc', '-l', O.word(('value', f))])])",
+        "for f in xs:\n    O.check(O.run([O.cmd(['wc', '-l', O.word(('value', f))])]))",
     ),
     ("@ x = ?(a | b) or ?(c)", "x = O.run([O.cmd(['a']), O.cmd(['b'])], joins=('|',)) or O.run([O.cmd(['c'])])"),
     ("if $ a:\n    pass\nelif $ b: y()", "if O.run([O.cmd(['a'])]):\n    pass\nelif O.run([O.cmd(['b'])]):\n    y()"),
@@ -200,7 +200,8 @@ GOLDEN += [
 
 @pytest.mark.parametrize(("text", "expected"), GOLDEN)
 def test_golden(text: str, expected: str) -> None:
-    assert unparse(text) == expected.replace("O.", "__xoxo__.")
+    """As at the prompt: nothing is checked there (T6.2 has its own table)."""
+    assert unparse(text, interactive=True) == expected.replace("O.", "__xoxo__.")
 
 
 # Lists (T6.1), lowered as at the interactive top level: nothing is checked there.
@@ -232,6 +233,48 @@ def test_lists(text: str, expected: str) -> None:
     assert unparse(text, interactive=True) == expected.replace("O.", "__xoxo__.")
 
 
+# Failure rules (T6.2), as in a script: the last operand of a statement is checked.
+CHECKED = [
+    ("make", "O.check(O.run([O.cmd(['make'])]))"),
+    ("a | b", "O.check(O.run([O.cmd(['a']), O.cmd(['b'])], joins=('|',)))"),
+    ("test -d build || mkdir build && cd build",
+     "(O.run([O.cmd(['test', '-d', 'build'])]) or O.run([O.cmd(['mkdir', 'build'])]))"
+     " and O.check(O.run([O.cmd(['cd', 'build'])]))"),
+    ("a && b", "O.run([O.cmd(['a'])]) and O.check(O.run([O.cmd(['b'])]))"),
+    ("a || b", "O.run([O.cmd(['a'])]) or O.check(O.run([O.cmd(['b'])]))"),
+    ("a; b", "O.check(O.run([O.cmd(['a'])]))\nO.check(O.run([O.cmd(['b'])]))"),
+    # never checked: a tail, `! p`, a condition, a result, a capture
+    ("make && @ notify()", "O.run([O.cmd(['make'])]) and notify()"),
+    ("! true", "O.run([O.cmd(['true'])], bang=True)"),
+    ("a && ! b", "O.run([O.cmd(['a'])]) and O.run([O.cmd(['b'])], bang=True)"),
+    ("if $ make:\n    pass", "if O.run([O.cmd(['make'])]):\n    pass"),
+    ("x = ?(make)", "x = O.run([O.cmd(['make'])])"),
+    ("x = $(a && b)",
+     "x = O.capture(lambda: O.run([O.cmd(['a'])]) and O.run([O.cmd(['b'])]))"),
+    # a body and a function are not the top level, even when it is interactive
+    ("def build():\n    $ make", "def build():\n    O.check(O.run([O.cmd(['make'])]))"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), CHECKED)
+def test_failure_rules_in_a_script(text: str, expected: str) -> None:
+    assert unparse(text) == expected.replace("O.", "__xoxo__.")
+
+
+def test_a_def_body_is_checked_when_interactive() -> None:
+    expected = (
+        "def build():\n    __xoxo__.check(__xoxo__.run([__xoxo__.cmd(['make'])]))"
+    )
+    assert unparse("def build():\n    $ make", interactive=True) == expected
+
+
+def test_the_interactive_top_level_checks_nothing() -> None:
+    expected = (
+        "__xoxo__.run([__xoxo__.cmd(['a'])]) and __xoxo__.run([__xoxo__.cmd(['b'])])"
+    )
+    assert unparse("a && b", interactive=True) == expected
+
+
 # The effect rule and the display rule (T5.9): (source, script, interactive)
 EFFECTS = [
     ("@ 1 + 1", None, "O.display(1 + 1)"),
@@ -245,13 +288,14 @@ EFFECTS = [
     ("@ 'doc'", '"""doc"""', "O.display('doc')"),
     ("@ ...", "...", "O.display(...)"),
     ("@ await f()", "await f()", "O.display(await f())"),
-    ("make", "O.run([O.cmd(['make'])])", "O.run([O.cmd(['make'])])"),  # a U statement
-    ("$ make", "O.run([O.cmd(['make'])])", "O.run([O.cmd(['make'])])"),
+    # a U statement: checked unless it is at the interactive top level
+    ("make", "O.check(O.run([O.cmd(['make'])]))", "O.run([O.cmd(['make'])])"),
+    ("$ make", "O.check(O.run([O.cmd(['make'])]))", "O.run([O.cmd(['make'])])"),
     ("x = 1\n@ x + 1", None, "x = 1\nO.display(x + 1)"),
     # blocks and bodies: the rule applies even when interactive
     ("if a:\n    f()", "if a:\n    f()", "if a:\n    f()"),
     ("if a:\n    ?(ls)", "if a:\n    O.run([O.cmd(['ls'])])", "if a:\n    O.run([O.cmd(['ls'])])"),
-    ("if a:\n    $ make", "if a:\n    O.run([O.cmd(['make'])])", "if a:\n    O.run([O.cmd(['make'])])"),
+    ("if a:\n    $ make", "if a:\n    O.check(O.run([O.cmd(['make'])]))", "if a:\n    O.check(O.run([O.cmd(['make'])]))"),
     ("if a:\n    make", None, None),
     ("if a:\n    ls -la", None, None),
     ("def f():\n    g()\n    'text'\n    ...", "def f():\n    g()\n    'text'\n    ...", "def f():\n    g()\n    'text'\n    ..."),
@@ -308,7 +352,7 @@ def test_display_shows_what_displayhook_shows(
 
 
 def test_locations_follow_the_source() -> None:
-    tree = lowered("ls\né | grep é")
+    tree = lowered("ls\né | grep é", interactive=True)
     ast.fix_missing_locations(tree)
     first, second = tree.body
     assert (first.lineno, first.col_offset, first.end_col_offset) == (1, 0, 2)
@@ -366,7 +410,7 @@ def test_env_augmented_assignment_and_del() -> None:
 
 
 def test_status_is_the_last_result() -> None:
-    _, namespace = run("false\nrc = $?.rc\nok = bool($?)", FakeBackend([(1,)]))
+    _, namespace = run("x = ?(false)\nrc = $?.rc\nok = bool($?)", FakeBackend([(1,)]))
     assert (namespace["rc"], namespace["ok"]) == (1, False)
 
 
@@ -435,6 +479,34 @@ def test_a_list_keeps_the_operand_that_decided() -> None:
     )
     assert namespace["a"] == 5
     assert namespace["b"].rc == 2  # type: ignore[attr-defined]
+
+
+def test_a_failed_statement_of_a_script_raises_and_stops_it() -> None:
+    backend = FakeBackend([(0,), (2,)])
+    with pytest.raises(CommandError) as raised:
+        run("echo a\nmake -j8\necho after", backend)
+    assert raised.value.result.rc == 2
+    assert backend.started == [(Command(("echo", "a")),), (Command(("make", "-j8")),)]
+
+
+def test_a_failure_that_is_not_the_last_operand_does_not_raise() -> None:
+    backend, _ = run(
+        "false || true\nfalse && x\necho end", FakeBackend([(1,), (0,), (1,)])
+    )
+    assert [c[0].argv[0] for c in backend.started] == ["false", "true", "false", "echo"]
+
+
+def test_an_inverted_result_is_never_raised() -> None:
+    run("! true\ntrue && ! true", FakeBackend([(0,), (0,), (0,)]))
+
+
+def test_the_interactive_top_level_sets_the_status_and_goes_on() -> None:
+    backend = FakeBackend([(1,), (0,)])
+    session = Session(backend, {})
+    code = compile_xoxo(SourceFile("<xoxo-1>", "false\n@ rc = $?.rc"), interactive=True)
+    namespace: dict[str, object] = {"__xoxo__": session.ops}
+    exec(code, namespace)
+    assert namespace["rc"] == 1
 
 
 def test_the_chain_of_bash_is_left_associative() -> None:
@@ -629,7 +701,7 @@ def test_spec_lines_are_all_covered() -> None:
 
 @pytest.mark.parametrize(("text", "expected"), SPEC_LINES.items())
 def test_spec_line_lowering(text: str, expected: str) -> None:
-    assert unparse(text) == expected.replace("O.", "__xoxo__.")
+    assert unparse(text, interactive=True) == expected.replace("O.", "__xoxo__.")
 
 
 # SPEC §14 lines that M5 lowers as it goes (T5.11 pins them all).
@@ -645,7 +717,7 @@ LOWERED_IN_M5 = {
     ),
     'for f in Path("src").rglob("*.py"): $ wc -l @(f)': (
         "for f in Path('src').rglob('*.py'):\n"
-        "    O.run([O.cmd(['wc', '-l', O.word(('value', f))])])"
+        "    O.check(O.run([O.cmd(['wc', '-l', O.word(('value', f))])]))"
     ),
     "while not $ ping -c1 -W1 @(host) > /dev/null: time.sleep(1)": (
         "while not O.run([O.cmd(['ping', '-c1', '-W1', O.word(('value', host))],"
@@ -659,7 +731,7 @@ LOWERED_IN_M5 = {
 
 @pytest.mark.parametrize(("text", "expected"), LOWERED_IN_M5.items())
 def test_spec_lines_of_m5(text: str, expected: str) -> None:
-    assert unparse(text) == expected.replace("O.", "__xoxo__.")
+    assert unparse(text, interactive=True) == expected.replace("O.", "__xoxo__.")
 
 
 # SPEC §14 lines that M6 lowers, as at the interactive top level (T6.10 pins them all).

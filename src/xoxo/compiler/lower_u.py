@@ -61,15 +61,20 @@ class ULowering:
         node.end_col_offset = self.src.utf8_col(end)
         return node
 
-    def ulist(self, ulist: UList) -> ast.expr:
+    def ulist(self, ulist: UList, *, checked: bool = False) -> ast.expr:
         """The expression that runs a list: its operands joined by `and` and `or`,
         left to right as in bash (`a || b && c` is `(a or b) and c`, decision 10); a
-        tail `@ X` is the last one."""
+        tail `@ X` is the last one.
+
+        A ``checked`` list raises ``CommandError`` when its last operand fails, as
+        bash's `set -e` does (A§9.5): not when the tail is last, nor for `! p`.
+        """
         if ulist.background:
             raise self.unsupported(ulist.span, "background commands")
-        values: list[ast.expr] = [
-            self._run(self._single_pipeline(o)) for o in ulist.operands
-        ]
+        pipelines = [self._single_pipeline(o) for o in ulist.operands]
+        values: list[ast.expr] = [self._run(p) for p in pipelines]
+        if checked and ulist.tail is None and not pipelines[-1].bang:
+            values[-1] = self.at(call(abi.CHECK, [values[-1]], []), pipelines[-1].span)
         if ulist.tail is not None:
             values.append(self._expression(ulist.tail))
         folded: ast.expr = values[0]

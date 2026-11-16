@@ -20,8 +20,8 @@ DUMPS = [
     (
         "python",
         "ls -la | grep py",
-        "__xoxo__.run([__xoxo__.cmd(['ls', '-la']), __xoxo__.cmd(['grep', 'py'])], "
-        "joins=('|',))",
+        "__xoxo__.check(__xoxo__.run([__xoxo__.cmd(['ls', '-la']), "
+        "__xoxo__.cmd(['grep', 'py'])], joins=('|',)))",
     ),
 ]  # fmt: skip
 

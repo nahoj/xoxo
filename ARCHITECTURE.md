@@ -870,7 +870,8 @@ a `$(…)` body is a lambda and, inside a class body, does not see the class's o
 | `p &` | `O.start(…)` | same |
 
 `O.check(v)` returns `v`, or raises `CommandError` when `v` is a failed `Result`.
-Never wrapped: `$ L` as a value, `?(…)`, non-last operands, a single `! p`, a tail
+Never wrapped: `$ L` as a value, `?(…)`, non-last operands, a last operand that is `! p` (bash's `set -e` does not
+abort on an inverted status, whatever its place in the list), a tail
 `@ X`, the lists of `$(…)` (only its value counts, decision 18). The lists of a group
 are statements of the context that holds the group (bash: a subshell inherits
 `set -e`). "Interactive top level" is the module body of a REPL entry; a block typed at
