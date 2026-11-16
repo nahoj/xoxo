@@ -348,3 +348,8 @@ def test_modes_of_word_parts() -> None:
     # An opener belongs to the text that holds it; its contents have their own mode.
     assert modes("echo @(x)") == "UUUPU"
     assert modes('echo "$(ls)"') == "UUUUUUU"
+
+
+def test_backslash_newline_keeps_the_boundary_before_the_backslash() -> None:
+    tokens = scanned("a \\\nb").tokens
+    assert [t.space_before for t in tokens if t.kind is Tok.W_TEXT] == [True, True]

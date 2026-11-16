@@ -49,9 +49,12 @@ class ScanState:
         if before in BLANKS:
             return True
         if before == "\n":
-            # A backslash-newline joins lines: no word boundary.
+            # A backslash-newline is removed: what follows it is as separate from
+            # what precedes it as the backslash was.
             last = self.tokens[-1] if self.tokens else None
-            return not (last and last.kind is Tok.CONT and last.value == "\\")
+            if last and last.kind is Tok.CONT and last.value == "\\":
+                return last.space_before
+            return True
         return False
 
     def at_eol(self, pos: int) -> bool:

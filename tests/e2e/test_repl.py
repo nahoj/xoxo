@@ -9,7 +9,9 @@ from prompt_toolkit.output import DummyOutput
 
 from xoxo.runtime import Session
 from xoxo.runtime.xonsh_backend import XonshBackend
+from xoxo.shell import repl as repl_module
 from xoxo.shell.repl import Repl
+from xoxo.syntax import SourceFile
 
 pytestmark = pytest.mark.e2e
 
@@ -81,3 +83,93 @@ def test_syntax_error_does_not_end_the_loop(
     captured = capfd.readouterr()
     assert captured.out == "ok\n"
     assert "not implemented yet" in captured.err
+
+
+# --- multiline input (T2.9) ---------------------------------------------------------
+
+
+@pytest.fixture
+def ran(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The texts the REPL ran, in order."""
+    texts: list[str] = []
+    real = repl_module.run_source
+
+    def record(session: Session, src: SourceFile, *, interactive: bool) -> int:
+        texts.append(src.text)
+        return real(session, src, interactive=interactive)
+
+    monkeypatch.setattr(repl_module, "run_source", record)
+    return texts
+
+
+def test_a_trailing_pipe_continues_the_input(
+    repl: tuple[Repl, Any], ran: list[str], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"echo hello |{ENTER}tr a-z A-Z{ENTER}{CTRL_D}")
+    shell.run()
+    assert capfd.readouterr().out == "HELLO\n"
+    assert ran == ["echo hello |\ntr a-z A-Z"]
+
+
+def test_a_trailing_backslash_continues_the_input(
+    repl: tuple[Repl, Any], ran: list[str], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"echo a \\{ENTER}b{ENTER}{CTRL_D}")
+    shell.run()
+    assert capfd.readouterr().out == "a b\n"
+    assert ran == ["echo a \\\nb"]
+
+
+def test_an_unclosed_quote_continues_the_input(
+    repl: tuple[Repl, Any], ran: list[str], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"echo 'a{ENTER}b'{ENTER}{CTRL_D}")
+    shell.run()
+    assert ran == ["echo 'a\nb'"]
+    assert "single quotes: not implemented yet" in capfd.readouterr().err
+
+
+def test_a_block_waits_for_the_empty_line(
+    repl: tuple[Repl, Any], ran: list[str], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"if x:{ENTER}y{ENTER}{ENTER}echo after{ENTER}{CTRL_D}")
+    shell.run()
+    captured = capfd.readouterr()
+    assert ran == ["if x:\n    y\n    ", "echo after"]  # indented by the shell
+    assert captured.out == "after\n"
+    assert "Python statements: not implemented yet" in captured.err
+
+
+def test_a_one_line_compound_statement_runs_at_once(
+    repl: tuple[Repl, Any], ran: list[str], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"if x: y(){ENTER}echo next{ENTER}{CTRL_D}")
+    shell.run()
+    assert ran == ["if x: y()", "echo next"]
+    assert capfd.readouterr().out == "next\n"
+
+
+def test_alt_enter_inserts_a_newline_in_a_whole_input(
+    repl: tuple[Repl, Any], ran: list[str], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"echo a\x1b\recho b{ENTER}{CTRL_D}")
+    shell.run()
+    assert capfd.readouterr().out == "a\nb\n"
+    assert ran == ["echo a\necho b"]
+
+
+def test_enter_in_the_middle_of_the_text_inserts_a_newline(
+    repl: tuple[Repl, Any], ran: list[str], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    left, ctrl_e = "\x1b[D", "\x05"
+    pipe.send_text(f"echo ab{left}{ENTER}{ctrl_e}{ENTER}{CTRL_D}")
+    shell.run()
+    assert ran == ["echo a\nb"]  # the first Enter did not run `echo ab`
+    assert capfd.readouterr().out == "a\n"

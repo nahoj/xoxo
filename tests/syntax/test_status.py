@@ -3,7 +3,7 @@
 import pytest
 
 from tests.cases import SPEC_12, SPEC_14
-from xoxo.syntax.status import InputStatus, status
+from xoxo.syntax.status import InputStatus, continuation_indent, status
 
 C, I, X = InputStatus.COMPLETE, InputStatus.INCOMPLETE, InputStatus.INVALID  # noqa: E741
 
@@ -145,3 +145,26 @@ def test_a_prefix_of_a_program_is_never_stuck() -> None:
     text = "for h in hs:\n    $ ssh @(h) uptime\n\n"
     for end in range(len(text) + 1):
         assert status(text[:end]) in InputStatus
+
+
+# What the next line of an incomplete input starts with.
+INDENTS = [
+    ("ls |", ""),
+    ("if x:", "    "),
+    ("if x:\n", "    "),
+    ("if x:\n    y()", "    "),
+    ("if x:\n    y()\n    ", "    "),
+    ("if x:\n    if y:", "        "),
+    ("  if x:", "      "),
+    ("for h in hs:  # each", "    "),
+    ("if $ true:", "    "),
+    ("def f(): $ make &&", ""),
+    ("echo 'a", ""),
+    ("", ""),
+    ("if x:\n\tz()", "\t"),
+]
+
+
+@pytest.mark.parametrize(("text", "indent"), INDENTS)
+def test_continuation_indent(text: str, indent: str) -> None:
+    assert continuation_indent(text) == indent

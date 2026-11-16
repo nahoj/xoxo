@@ -7,6 +7,7 @@ from prompt_toolkit.output import Output
 from xoxo.runtime import Session
 from xoxo.runtime.types import Result
 from xoxo.shell.execute import exit_code, run_source
+from xoxo.shell.keys import make_bindings
 from xoxo.shell.prompt import prompt_text
 from xoxo.syntax import SourceFile
 
@@ -14,7 +15,7 @@ _SIGINT_STATUS = 128 + 2
 
 
 class Repl:
-    """Reads a line at a time and runs it; each input is compiled as ``<xoxo-N>``."""
+    """Reads an input of one or more lines and runs it, as ``<xoxo-N>``."""
 
     def __init__(
         self,
@@ -24,7 +25,12 @@ class Repl:
         output: Output | None = None,
     ) -> None:
         self.session = session
-        self.prompt: PromptSession[str] = PromptSession(input=input, output=output)
+        self.prompt: PromptSession[str] = PromptSession(
+            multiline=True,
+            key_bindings=make_bindings(),
+            input=input,
+            output=output,
+        )
         self.count = 0
 
     def run(self) -> int:

@@ -28,6 +28,9 @@ _DELIMITERS = frozenset(
 )
 
 
+INDENT_STEP = "    "
+
+
 class InputStatus(Enum):
     COMPLETE = auto()
     INCOMPLETE = auto()
@@ -52,6 +55,21 @@ def status(text: str) -> InputStatus:
     if _starts_block(result) and text.rsplit("\n", 1)[-1].strip():
         return InputStatus.INCOMPLETE  # a block ends with an empty line
     return InputStatus.COMPLETE
+
+
+def continuation_indent(text: str) -> str:
+    """The leading whitespace of the line that continues an incomplete ``text``: that
+    of its last line, and four spaces more after the colon of a compound header."""
+    last_line = text.rsplit("\n", 1)[-1]
+    indent = last_line[: len(last_line) - len(last_line.lstrip(" \t"))]
+    tokens = [
+        t
+        for t in scan(SourceFile("<input>", text)).tokens
+        if t.kind not in _INSIGNIFICANT
+    ]
+    if tokens and tokens[-1].kind is Tok.HEADER_COLON:
+        return indent + INDENT_STEP
+    return indent
 
 
 def _open_frames(frames: list[Frame]) -> InputStatus | None:
