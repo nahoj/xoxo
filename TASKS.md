@@ -1,8 +1,8 @@
 # xoxo build plan (MVP)
 
 Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S§n").
-Milestones M1–M5 are detailed; M6–M7 are outlined and will be detailed after the
-previous milestone is built.
+Milestones M1–M6 are detailed; M7 is outlined and will be detailed after M6 is built
+and reviewed.
 
 
 ## Conventions for implementers
@@ -23,6 +23,9 @@ previous milestone is built.
 - **Clean code.** One concern per module as in A§5.3; respect the import rules of A§5.2
   (`tests/test_layers.py` enforces them). When a change does not fit the current
   structure, restructure instead of piling on. Type every public function.
+- **Python versions.** 3.12 is the lowest supported version (decision 6). The last
+  task of a milestone also runs the suite on it:
+  `UV_PROJECT_ENVIRONMENT=/tmp/xoxo-py312 uv run --python 3.12 pytest`.
 - **Tests first-class.** Table-driven, one row per behaviour (A§15). No test may touch
   the user's xonsh or xoxo configuration: the xonsh session fixture sets
   `XONSH_CONFIG_DIR`, `XONSH_DATA_DIR` and `HOME`-independent paths to a temp dir.
@@ -1483,29 +1486,411 @@ statements are P, which the "second word" quoting already covers (A§13.6).
   `|>`, `&&`, `?>` or groups stay for M6.
 - **Refs**: S§14, A§9.6, M5 exit criteria.
 
-## M6 — Chains and semantics (outline)
+### M5 review (outcome)
 
-- Value pipes `|>` (three function-side forms, free `it`), `<|` (P and U left), `|$ `
-  (A§9.3); paren guards; continuation newline rewrite; the sentinel rows of A§9.2 in
-  `prewrite`; `check_function_side` (`await`/`yield`/`:=`).
-- Lists `&&`/`||` with bash precedence and the O-IJ checks; `@ X` last operand;
-  inside `$(…)` too (`root = $(cd @(d) && git rev-parse --show-toplevel)`).
-- Groups: `O.subshell` over M5's `subshell` and `destination`, with redirections
-  (decision 23), `exit` inside.
-- Captures `>`, `2>`, `&>` where delivered (a written redirect of the captured stream
-  on the last command is an error, A§8); `p &`, `?(p &)`, `Ops.start` and `Job.wait`
-  (temp files live until `wait`, A§10.1).
-- Failure rules (A§9.5, decision 18): `check` wrapping in scripts/blocks, `text`;
-  display rule for value pipes and lists (decision 21).
-- Exit: all MVP lines of SPEC §14 run in `xoxo -c` (e2e); failure-rule and display
-  tables; destination tests with real children.
+Accepted with fixes. 2825 tests (50 s), `-m perf` 21/21, ruff and mypy strict pass. The
+whole suite also passes on Python 3.12.16 and 3.13.18 (the position and caret tests are
+not gated by version; only the t-string rows of `test_pylex.py` are), and the error
+reports of the E5 scenario, a failed `$(…)` in a function and an unset variable are the
+same on 3.12, 3.13 and 3.14: 3.12 support stands (decision 6). The design held: one
+reader of P pieces serves the module and `@(…)`; positions move to the source before
+the holes are substituted, so each hole carries its own span and Python draws its own
+carets on the xoxo line (E5 reproduced); the effect and display rules match decisions
+18 and 21; `$(…)` restores cwd, environment, dirstack and umask and turns `exit` into a
+status. Deviations accepted and in ARCHITECTURE.md: `Text` pieces with spans (A§6.2),
+`rewrite` without `src`, `compiler/lower_u.py` with a callback for `@(X)` (A§5.3), one
+`_region` reader and "empty statement" (A§8), the two scanner fixes (A§7.3), the T5.0
+extras (keyword-named commands quoted, A§13.6), `report(exc, *, interactive)` and the
+shared `location_lines` (A§11). Defects (T6.0): a comment inside `?(…)`, or on its own
+line between the lists of `$(…)`, is a syntax error; `f"{$HOME=}"` prints the
+placeholder (`__xh0__='/h'`); the subshell deep-copies the whole environment (9.3 ms per
+`$(…)` on xonsh's 277 variables, and `PROMPT_FIELDS` cannot be copied); `echo @()` runs
+`echo` with no argument (the wrapping parentheses make an empty tuple); the caret finder
+skips a frame whose instruction has no position instead of using its line; three small
+duplications. Ruled: the one-line `CommandError` rule at the prompt reads `co_name ==
+"<module>"`, so a failure inside a nested `$(…)` (a lambda) at the prompt gets carets:
+accepted (A§11). A user name `__xh0__` would be taken for a placeholder: reserved by the
+docs; a diagnostic can wait (M7).
+
+Lessons: a rewriting that adds text (the parentheses of an `expr` region) can make legal
+what the user did not write: test the empty form of every bracket; anything Python
+copies from the source text into a value (`f"{x=}"`) shows the rewritten text; a
+snapshot measured on FakeBackend's five variables says nothing about xonsh's 277:
+measure state copies on the real backend; a version claim needs a run on that version
+(Conventions now say how).
+
+
+## M6 — Chains and semantics
+
+- [ ] T6.0 M5 review fixes
+- [ ] T6.1 Lists: `&&`, `||` and `@ X`
+- [ ] T6.2 Failure rules: `O.check` and statement wrapping
+- [ ] T6.3 Destination with redirections and `Ops.subshell`
+- [ ] T6.4 Groups
+- [ ] T6.5 Value pipes: parsing and rewriting
+- [ ] T6.6 Value pipes: lowering `|>`
+- [ ] T6.7 `<|` and `|$`
+- [ ] T6.8 Target-less captures
+- [ ] T6.9 Background: `p &`, `?(p &)`, `Job`
+- [ ] T6.10 M6 end to end
+
+Lessons from M5 that apply here: the scanner already emits every M6 token (check with
+`xoxo --dump tokens -c '…'`): if a task seems to need a scanner change, stop and report,
+and after any scanner change run the rule-1, statement-start and scan-cache properties
+with extra seeds (`--hypothesis-seed=1` to `6`). In the parser, `_ulist` (to become
+`_list`) is where operands, `@ X` tails and groups attach, and `_PIPELINE_ENDS` /
+`_NOT_IMPLEMENTED` say what is still refused: each task removes its own rows and no
+other. In the compiler, `_Substitution.visit_Expr` (`lower.py`) and `ULowering.ulist`
+are where display, the effect rule, `O.check` and the interactive/script split are
+decided; nothing else may test `interactive`. `Ops.capture` already turns `SystemExit`
+into a status and passes a non-`Result` value through (`$(… |> f)` needs nothing more).
+FakeBackend writes a command's scripted stdout to the live fd 1 when it has no `out`
+target, so captures and group redirections can be tested without processes. Lowering
+stays one code path per form (no fast paths: execution speed is not a goal); every new
+compile path joins the "compiles or raises `XoxoSyntaxError`" property. Still "not
+implemented yet" after M6: `?>` (decision 13), `{a,b}`, `! ( … )`, captures on groups,
+`&` on lists and groups (decision 8).
+
+### T6.0 M5 review fixes
+
+- **Concern**: the defects found in the M5 review.
+- **Files**: as listed per fix, with their tests.
+- **Start**: M5.
+- **Done**: each fix below, with the rows named; the four checks pass.
+  1. Comments between lists (A§8). `x = ?(ls # c⏎)` gives "unclosed `?(`",
+     `x = ?(ls⏎# c⏎)` "`?(…)` holds one list", `x = $(ls⏎# c⏎b)` "missing command":
+     `_result_form` (`parser.py:235-255`) never skips a `COMMENT`, and `_capture`
+     (`:417-437`) skips one only right after a list (a comment line scans as
+     `COMMENT CONT`, with no `SEMI`). One reader `_lists(opener, context) ->
+     tuple[UList, ...]` that skips `COMMENT` and `SEMI` tokens between lists and stops
+     at `CLOSE` ("unclosed `$(`" / "missing command" as today); `_capture` builds its
+     `Capture` from it, `_result_form` adds the "holds one list" check (more than one
+     list); groups reuse it (T6.4). Rows in `test_parser.py`: the three inputs above,
+     `x = $(# c⏎ls)`, `x = ?(⏎ls⏎)`.
+  2. Debug f-strings (A§9.2). `@ print(f"{$HOME=}")` prints `__xh0__='/h'`: Python
+     copies the source text of `{x=}` into a `Constant` of the `JoinedStr`, here the
+     rewritten text. `_Substitution.visit_JoinedStr` (`lower.py:120-173`): in each `str`
+     `Constant` of `values`, replace this region's placeholder names by their holes'
+     source text. Rows: `f"{$HOME=}"` gives `$HOME='/h'`, `f"{$? = }"` gives
+     `$? = <rc=0>`, `f"x {y}"` is unchanged.
+  3. Subshell snapshot (A§10.3). `subshell.py:26, 39-44` deep-copies every variable:
+     9.3 ms per `$(…)` on xonsh's environment (277 names, mean of 100 calls), and
+     `PROMPT_FIELDS` cannot be deep-copied (kept by reference). Copy with `copy.copy`
+     the values that are a `MutableSequence`, `MutableMapping` or `MutableSet` (`$PATH`
+     is an `EnvPath`), keep the others by reference (strings, numbers, paths), keep the
+     `try` for a container whose copy fails. Rows in `test_subshell.py`: a dict value
+     changed in place is restored; the xonsh row (`:100`) also undoes
+     `$PATH.append(…)`. Put the time measured after the change in the commit body (no
+     perf test).
+  4. `@()` (A§8). `echo @()` runs `echo` alone: the region is wrapped in `(`…`)`
+     (A§9.2) and `()` is an empty tuple. `_py_subst` (`parser.py:439-446`): a region with
+     no token but newlines, comments and blanks is an ERROR "empty `@()`" at the form.
+     Rows: `echo @()`, `echo @( )`, `echo @(⏎)`; `echo @(())` stays legal (an explicit
+     empty tuple: no argument, S§8.1).
+  5. Caret finder (A§11). `errors.py:79-83` skips a frame whose instruction has no
+     position (`line is None`: `continue`), and builds `list(co_positions())` to index it
+     with `tb_lasti // 2`, which is `-1` when `tb_lasti` is `-1` (the `traceback` module
+     guards that case). Read the entry with `next(itertools.islice(code.co_positions(),
+     lasti // 2, None))` when `lasti >= 0`; otherwise, or when its line is `None`, use
+     `entry.tb_lineno` and the whole line. Row: a `types.TracebackType(None, frame, -1,
+     2)` over a frame of compiled xoxo code gives line 2, whole.
+  6. One placeholder pattern. `posmap.py:123` and `lower.py:38` each compile
+     `__xh\d+__`, `prewrite.PLACEHOLDER` formats it. `prewrite` exports
+     `PLACEHOLDER_RE`, which `lower` imports; `map_syntax_error` (`posmap.py:126-143`)
+     replaces the keys of `names` with `str.replace` (a name ends in `__`, so `__xh1__`
+     is not inside `__xh10__`) and needs no pattern.
+  7. One exit status. `shell/execute.py:12-15` `exit_code` and `runtime/ops.py:86-89`
+     `_exit_status` are the same function: keep `runtime.convert.exit_status`, used by
+     `Ops`, `shell.repl`, `cli` and the tests of `test_execute.py`.
+  8. `parser.py:68-70` `_NO_STATEMENT` is unused while `_empty_statement` (`:195-205`)
+     spells the same set again: use the constant.
+  9. `tests/shell/test_errors.py:14-26`: `run` returns `(status, [])`; return the
+     status.
+- **Refs**: A§8, A§9.2, A§10.3, A§11.
+- **Pitfalls**: fix 1 is the list reader that groups reuse: give it the opener (for the
+  messages) and the context, nothing group-specific; fix 2: run its rows on 3.12 too
+  (Conventions), the f-string AST changed in 3.12.
+
+### T6.1 Lists: `&&`, `||` and `@ X`
+
+- **Concern**: U lists of pipelines, in every list context (A§8 grammar).
+- **Files**: `src/xoxo/syntax/parser.py`, `src/xoxo/syntax/sexpr.py`,
+  `src/xoxo/compiler/lower_u.py`, `tests/syntax/test_parser.py`,
+  `tests/compiler/test_lowering.py`.
+- **Start**: T6.0.
+- **Done**: `_list(opener, context)` replaces `_ulist` (`parser.py:464-474`): an operand
+  (`_pipeline`), then while `AND_AND`/`OR_OR`: after the operator, `OPEN_P` starts the
+  tail `@ X`, a `PRegion(kind="expr")` read by `_region` up to the end of the list, which
+  must be the last operand (ERROR "`@ X` must be the last operand", hint `if`); anything
+  else is another operand. `_region` takes a set of ender tokens instead of one
+  `closer` (`_PIPELINE_ENDS` plus `AND_AND`, `OR_OR`, `AMP` for a tail).
+  `_statement`, `_open_form` and `_lists` call `_list`; the "`@(…)` alone" check
+  (decision 34) stays for a list of one operand. `sexpr`: `(and A B)`, `(or A B)`
+  folded left, the tail as its region. `ULowering.ulist` (`lower_u.py:64-68`): operands
+  folded left into `BoolOp` (`a || b && c` → `(A or B) and C`, decision 10); the tail
+  through the `expression` callback. Remove `AND_AND`, `OR_OR` from `_NOT_IMPLEMENTED`.
+  Golden rows: `test -d build || mkdir build && cd build` (unchecked until T6.2),
+  `make && @ notify()`, `a && b || c && d`, `x = $(cd /tmp && pwd)`, `r = ?(a || b)`,
+  `if $ a && b: x()`, `root = $(cd @(d) && git rev-parse --show-toplevel)` (S§14).
+  Error rows: `a &&` at the end of a script ("missing command after `&&`"),
+  `&& a`, `a && @ x && b`. Exec rows over FakeBackend: `false && echo x` starts one
+  command, `false || echo x` two; `$?` after `false && b` is `false`'s;
+  `?(true && @ 5)` is `5`.
+- **Refs**: A§6.2, A§8, A§9.4, S§3.1, S§4.1, decisions 7, 9, 10, 22.
+- **Pitfalls**: bash precedence: `&&` and `||` are equal and left associative, unlike
+  Python's `and`/`or`; a `BoolOp` keeps the value of the operand that decided
+  (`false || false` is the second `Result`), which is what `?(…)` returns; the
+  operand-ends-in-U check (O-IJ) needs value pipes and comes with T6.5; nothing raises
+  until T6.2.
+
+### T6.2 Failure rules: `O.check` and statement wrapping
+
+- **Concern**: when a failed command raises (decision 18, A§9.5).
+- **Files**: `src/xoxo/compiler/abi.py`, `src/xoxo/compiler/lower.py`,
+  `src/xoxo/compiler/lower_u.py`, `src/xoxo/runtime/ops.py`,
+  `src/xoxo/shell/execute.py`, `tests/compiler/test_lowering.py`,
+  `tests/runtime/test_ops.py`, `tests/shell/test_errors.py`,
+  `tests/shell/test_execute.py`, `tests/e2e/test_scripts.py`.
+- **Start**: T6.1.
+- **Done**: `Ops.check(value)`: `value`, or `CommandError` when it is a failed `Result`
+  (`abi.CHECK`). `ULowering.ulist(node, *, checked)`: a checked list wraps its last
+  operand, `A and O.check(B)`, a lone pipeline `O.check(P)`; never a tail `@ X` or a
+  lone `! p`. `_Substitution.visit_Expr` passes `checked` for a U statement outside the
+  interactive top level (A§9.5); `$ L` as a value, `?(…)` and the lists of `$(…)` are
+  never checked. `run_source` returns `CommandError.result.rc` for a failed command
+  (decision 49), 1 for other errors. Golden rows: A§9.6 `test -d build || mkdir build
+  && cd build (script)` and the `for … $ wc -l @(f)` row; `make` at the interactive top
+  level (unchanged); a `def` body holding `make` compiled with `interactive=True`
+  (wrapped); `if $ make: …`, `x = ?(make)`, `! true` in a script (not wrapped). Exec
+  rows: a script `false⏎echo after` stops at `false` with `xoxo: false: exit status 1`
+  under the line and carets, and status 1; `make` scripted to 2 gives status 2;
+  `false || true` and `false && x` do not raise; at the interactive top level `false`
+  sets `$?` and prints nothing.
+- **Refs**: A§9.5, A§10.1, A§11, S§9.2, decisions 18, 30, 49.
+- **Pitfalls**: "interactive top level" is the module body of a REPL entry only (a block
+  typed at the prompt is checked); `xoxo -c` is a script (`cli.py:71`); command not
+  found is rc 127 and raises in a script like any failure; `O.check` returns its
+  argument unchanged so `$?` and the value stay what `run` made; the e2e tests that ran
+  failing commands in scripts may now stop early: fix the scripts, not the rule.
+
+### T6.3 Destination with redirections and `Ops.subshell`
+
+- **Concern**: the runtime of groups (A§10.3, decision 23).
+- **Files**: `src/xoxo/runtime/streams.py`, `src/xoxo/runtime/ops.py`,
+  `src/xoxo/compiler/abi.py`, `tests/runtime/test_destination.py`,
+  `tests/runtime/test_ops.py`, `tests/compiler/test_abi.py`.
+- **Start**: T6.0.
+- **Done**: `destination(redirects: Sequence[Redirect])` (`streams.py:76-96`) replaces
+  the `{fd: path}` mapping: in the written order, `r` opens read-only onto 0, `w`
+  truncates, `a` appends, `dup` is `os.dup2(target, fd)` of the current target; restore
+  in reverse as today. `Ops.subshell(*thunks, redirects=())`: `here` redirects written
+  to temp files first (as `run` does); then one private helper shared with `capture`
+  (`ops.py:232-259`): the thunks in turn inside `subshell(backend)` and
+  `destination(…)`, the value of the last, `SystemExit` → `Result(status, (status,),
+  cmd="exit")`. `capture` passes `[Redirect(1, "w", tmp)]`. `abi.SUBSHELL`. Rows with
+  real children (as T5.7): `>`, `>>`, `2>`, `&>` (`w` then `dup 2→1`), `<`,
+  `> f 2>&1`, `2>&1 > f` (stderr stays: decision 50), `1>&2`. Ops rows over
+  FakeBackend: `subshell` restores cwd after `cd`; `exit 3` inside gives `<rc=3>`
+  without raising; the value of the last thunk; temp files removed after an error.
+- **Refs**: A§10.1, A§10.3, S§3.3, S§4.4, decisions 3, 23, 28, 42, 50.
+- **Pitfalls**: flush at both ends (E4); one fd may be named twice on a group
+  (`&> f 2> g`: decision 46 is about xonsh's commands only): save each fd once and
+  restore it to the original, not to an intermediate target; a target that cannot be
+  opened is a `RedirectError` and restores what was swapped (existing row).
+
+### T6.4 Groups
+
+- **Concern**: `( L ; L … )` with redirections, as a pipeline's only element.
+- **Files**: `src/xoxo/syntax/parser.py`, `src/xoxo/syntax/sexpr.py`,
+  `src/xoxo/compiler/lower_u.py`, `tests/syntax/test_parser.py`,
+  `tests/compiler/test_lowering.py`, `tests/e2e/test_scripts.py`.
+- **Start**: T6.2, T6.3.
+- **Done**: `GROUP_OPEN` where a command may start → `Group(_lists(…, "group"),
+  redirects)`; redirections after the `)` are read as a command's (`_redirect`); the
+  decision 46 refusals do not apply (xoxo swaps the fds itself). Checks (A§8): a group
+  with another element in its pipeline (`(a; b) | c`, `a | (b)`) is an ERROR (S§3.2);
+  `! ( … )` and a capture after a group are "not implemented yet"; `()` is "missing
+  command". Lowering (`lower_u.py:99-101` today refuses it): a pipeline that is a group
+  → `O.subshell(lambda: A, lambda: B, redirects=[O.redir(…), …])`; the group's lists are
+  checked when the statement holding the group is (A§9.5: `(false; echo x)` in a script
+  raises at `false`, like bash's `set -e` in a subshell). Remove `GROUP_OPEN` from
+  `_NOT_IMPLEMENTED`. Golden rows: `(cd src && make)` (A§9.6, interactive and script),
+  `(cd src; make) > log`, `(a; b) &> f`, `x = $( (cd /; pwd) )`,
+  `if $ (cd x && make): y()`. Error rows: the three checks above. Exec rows over
+  FakeBackend: `(cd /tmp)` then the cwd is unchanged; `(exit 3)` sets `$?` to 3 and
+  the script goes on. e2e: `(cd / && pwd) > out` then `cat out` prints `/`, and the
+  shell's own cwd has not moved.
+- **Refs**: A§6.2, A§8, A§9.4, A§9.5, A§10.3, S§3.2, S§4.4, decisions 22, 23, 42.
+- **Pitfalls**: inside the group a newline is `;` (decision 22); `( … ) &` is T6.9's
+  error, not this task's; a group inside `$(…)` is a subshell in a subshell (each
+  restores; nothing special).
+
+### T6.5 Value pipes: parsing and rewriting
+
+- **Concern**: chains in the xoxo AST and in the rewritten text; no lowering yet.
+- **Files**: `src/xoxo/syntax/nodes.py` (`Pipe`, `Guard`), `src/xoxo/syntax/parser.py`,
+  `src/xoxo/syntax/sexpr.py`, `src/xoxo/compiler/prewrite.py`,
+  `src/xoxo/compiler/abi.py` (sentinel names), `tests/syntax/test_parser.py`,
+  `tests/compiler/test_prewrite.py`.
+- **Start**: T6.1.
+- **Done**: pieces per A§6.2: `VPIPE`/`LPIPE` in P → `Pipe(span, op)`; `UPIPE` →
+  `Pipe(span, "|$")` and `Hole(UPipeRHS(pipeline))` for the U pipeline after it (read
+  by `_pipeline`, which now also ends at value-pipe tokens); a `PY_OPEN` whose bracket
+  holds a `Pipe` at its own depth → `Guard` (the parser keeps a stack of open P
+  brackets); a `Pipe` ending a line spans the newline and the next line's indentation
+  (the next token's start). A list operand whose pipeline is followed by a value pipe is
+  `PRegion(kind="expr")`: `Hole(UPipeline)` then the pieces `_region` reads up to the
+  list's enders. Checks (A§8): an operand followed by `&&`/`||` must end in a U stage
+  (pipeline, `x |$ p`, `p <| x`), else ERROR hint `if …:` / `and` (O-IJ); chained `<|`
+  ERROR hint `x |> g |> f` (O-G); a pipeline given stdin twice (`x |$ a <| y`,
+  `x |$ a < f`) ERROR. `prewrite` emits the rows of A§9.2 (`| __xoxo_vp__ |`,
+  `| __xoxo_lp__ |`, `| __xoxo_up__ |` before the hole's placeholder,
+  `__xoxo_it__.name` for a function side starting with `.name`, `__xoxo_paren__(`),
+  each with its `PosMap` entry. Until T6.6 the substitution refuses a sentinel name
+  ("`|>`: not implemented yet" at its `Pipe`). Parser rows (sexpr): `ls -la |>
+  .splitlines() |> len`, `@ rows |> json.dumps |$ jq .`, `p <| x`, `@ f <| g(x)`,
+  `@ (x |> f) | y`, `ls |>⏎    len`, `x = $(git log |> len)`, `make && x |$ p`;
+  prewrite rows: text and `PosMap` for each, a `"|>"` inside a string untouched;
+  error rows for the three checks.
+- **Refs**: A§6.2, A§8, A§9.2, S§6.2, decisions 11, 12.
+- **Pitfalls**: text pieces stay exact source slices: a sentinel is never searched for
+  in text; `.name` only when the `.` is followed by an identifier start (`|> .5 * it`
+  is a float); a P statement made only of Python with pipes (`@ rows |> f`) is a module
+  region holding `Pipe` pieces, not a list; the region of an operand starts at the
+  pipeline's hole, so its span starts at the first word.
+
+### T6.6 Value pipes: lowering `|>`
+
+- **Concern**: chains to calls (A§9.3).
+- **Files**: `src/xoxo/compiler/vpipes.py` (new), `src/xoxo/compiler/lower.py`,
+  `src/xoxo/compiler/checks.py` (`free_it`), `src/xoxo/compiler/abi.py` (`TEXT`),
+  `src/xoxo/runtime/ops.py` (`text`), `tests/compiler/test_vpipes.py`,
+  `tests/compiler/test_lowering.py`, `tests/compiler/test_checks.py`,
+  `tests/compiler/test_positions.py`, `tests/runtime/test_ops.py`.
+- **Start**: T6.2, T6.5.
+- **Done**: `vpipes`: split the left spine of a `BitOr` at sentinel names (none: not a
+  chain; a `__xoxo_paren__(…)` call is unwrapped and ends the spine, which keeps
+  `(x |> f) | y` apart from `x |> (f | y)`), join the operands between two sentinels
+  back with `|`, and fold per A§9.3 with a callback for a first stage that is a
+  `Hole(UPipeline)` placeholder (`O.text(O.run(P, capture="out"))`, built by
+  `ULowering`). `v |> f` → `F(V)`; `.m(…)` → `V.m(…)`; free `it` → `(lambda it: G)(V)`.
+  `_Substitution.visit_BinOp` folds after visiting its children (inner chains first).
+  `checks.free_it`; `check_function_side(stage, "a value pipe")` on each stage put in a
+  lambda. `Ops.text(result)`: check, then `strip_text(result.out)`. Statement rules
+  (A§9.5): a U statement whose operand is a chain ending in P is displayed at the
+  interactive top level and unchecked elsewhere; the effect rule accepts a value pipe.
+  Golden rows: `n = $(git rev-list --count HEAD |> int)` and `ls -la |> .splitlines()
+  |> len (interactive)` (A§9.6), `rm $(fd -e pyc |> .splitlines())` (S§14),
+  `@ x |> f(it, 1)`, `@ x |> (lambda v: v)`, `@ x |> g |> f`, `@ y = x |> len > 3`
+  (a `Compare`), `@ y = not x |> f`, `@ y = x |> f if c else g`, `@ (x |> f) | y`, a
+  chain inside a function side, `@ x |> [i for i in it]`. Exec rows over FakeBackend:
+  `echo a b |> .split()` gives `['a', 'b']`; a failed first stage raises
+  `CommandError`; `$(echo 3 |> int)` is `3`. Positions: a `NameError` in a function
+  side has its carets under the name (`test_positions.py`).
+- **Refs**: A§9.2, A§9.3, A§9.5, A§10.1, S§6.2, S§8.2, S§9.3, decisions 11, 21, 25, 26.
+- **Pitfalls**: `F(V)` evaluates `f` before `v` (decision 25); `it` bound by a lambda
+  parameter or a comprehension target is not free; generated `Call`/`Lambda` nodes take
+  the span of the stage they replace (Python's carets come from them).
+
+### T6.7 `<|` and `|$`
+
+- **Concern**: Python values as stdin (S§8.3).
+- **Files**: `src/xoxo/compiler/vpipes.py`, `src/xoxo/compiler/lower_u.py`,
+  `src/xoxo/compiler/abi.py` (`FEED`), `src/xoxo/runtime/ops.py` (`feed`),
+  `tests/compiler/test_lowering.py`, `tests/runtime/test_ops.py`,
+  `tests/e2e/test_scripts.py`.
+- **Start**: T6.6.
+- **Done**: `p <| x` (U left) → `O.run(P, stdin=X)`; `f <| x` (P left) → `F(X)`;
+  `v |$ p` → `O.feed(V, [cmds], joins=…)`, `V` evaluated before the words of `p`;
+  a pipeline on the left of `|$` gives its captured stdout (S§8.3:
+  `ls |$ wc -l` → `O.feed(O.text(O.run(ls, capture="out")), …)`); `p <| x |> f`
+  captures `p`. `Ops.feed(value, cmds, **kw)` is `run(cmds, stdin=value, **kw)`.
+  Display (decision 21): `|$` and `p <| x` statements show nothing. Golden rows:
+  `jq '.[] | .name' <| json.dumps(rows)`, `@ rows |> json.dumps |$ jq '.[] | .name'`
+  (A§9.6, S§14), `ls |> it.upper() |$ wc -l`, `cat <| x |> len`. Exec rows over
+  FakeBackend: the stdin file holds the §8.3 bytes (a list → one line per item); the
+  order of evaluation of both forms; `$?` is set. e2e: `@ ["a", "b"] |$ wc -l` prints
+  `2`.
+- **Refs**: A§9.3, A§10.1, S§6.2, S§8.3, decisions 12, 21.
+- **Pitfalls**: the stdin temp file is made inside `run` (A§10.1), never while words
+  are expanded; a `|$` operand ends in U and may be followed by `&&` (T6.5's check).
+
+### T6.8 Target-less captures
+
+- **Concern**: `>`, `2>`, `&>` without a target where a `Result` is delivered (S§4.3,
+  decision 13).
+- **Files**: `src/xoxo/syntax/parser.py`, `src/xoxo/syntax/sexpr.py`,
+  `src/xoxo/compiler/lower_u.py`, `tests/syntax/test_parser.py`,
+  `tests/compiler/test_lowering.py`, `tests/runtime/test_ops.py`.
+- **Start**: T6.1.
+- **Done**: `CAPTURE` tokens after a pipeline's last command fill `UPipeline.capture`
+  (`>` out, `2>` err, `&>` both) and lower to `capture="out" | "err" | "both"`. Legal
+  only on the last pipeline of `?(…)`, of `$ L` used as a P value, or of a background
+  statement (T6.9), and only when the last command does not redirect that stream itself
+  (A§8); elsewhere an ERROR saying where captures go. Remove `CAPTURE` from
+  `_NOT_IMPLEMENTED`. Golden rows: `r = ?(make -j8 &>)` (A§9.6), `if not r:
+  print(r.err)` (S§14), `x = ($ ls >).out`, `?(a | b 2>)`. Error rows: `ls >` as a
+  statement, `?(ls > f >)`, `x = $(ls >)`, `?(a > | b)`. Exec rows over FakeBackend:
+  `?(echo hi >).out == "hi\n"`, `.err` with `2>`, both with `&>`.
+- **Refs**: A§6.4, A§8, A§10.1, S§4.3, decisions 2, 13, 27.
+- **Pitfalls**: `?>` stays "not implemented yet" (decision 13); a capture on a group is
+  "not implemented yet" (A§10.3); `.out`/`.err` are not stripped (decision 27).
+
+### T6.9 Background: `p &`, `?(p &)`, `Job`
+
+- **Concern**: background pipelines (S§4.2, decision 8).
+- **Files**: `src/xoxo/syntax/parser.py`, `src/xoxo/compiler/lower_u.py`,
+  `src/xoxo/compiler/abi.py` (`START`), `src/xoxo/runtime/ops.py` (`start`),
+  `tests/fakes.py`, `tests/syntax/test_parser.py`, `tests/compiler/test_lowering.py`,
+  `tests/runtime/test_ops.py`, `tests/backend/test_xonsh_backend.py`.
+- **Start**: T6.8.
+- **Done**: `AMP` ending a list: legal only after a single pipeline of commands (no
+  group, no value pipe, no `&&`/`||`), as a statement or as the last token of `?(…)`;
+  else an ERROR (decision 8). `UList.background` → `O.start([cmds], joins=…,
+  capture=…)`. `Ops.start`: steps (1)–(2) of `run`, then `backend.start(…,
+  background=True)`, returning a `Job` whose `wait()` does step (4) (read and delete the
+  temp files, build the `Result`, set `$?`), once. A background statement is never
+  checked or displayed. Remove `AMP` from `_NOT_IMPLEMENTED`. Golden rows: `make &`,
+  `j = ?(sleep 1 &)`, `j = ?(make &> &)`. Error rows: `a && b &`, `(a; b) &`,
+  `ls |> len &`, `x = $(sleep 1 &)`. Exec rows over FakeBackend: `background=True`
+  recorded; `wait()` returns the captured `Result` and is idempotent; the temp files
+  exist until `wait`. Backend row: a real `sleep 0.1 &`, `wait()` gives rc 0, `done`.
+- **Refs**: A§6.4, A§8, A§10.1, A§10.3, S§4.2, decisions 8, 33, 40.
+- **Pitfalls**: a job keeps the destination it started with (fds inherited at start,
+  A§10.3); `&` belongs to a statement or the end of `?(…)` only (decision 8), hence
+  the `$(…)` error; xonsh prints job notifications in interactive mode; `$?` is set by
+  `wait`, not by `start` (decision 30: a pipeline sets it when it ends).
+
+### T6.10 M6 end to end
+
+- **Concern**: the M6 exit check.
+- **Files**: `tests/e2e/test_scripts.py`, `tests/e2e/test_repl.py`,
+  `tests/compiler/test_lowering.py`, `tests/cases.py`, `tests/runtime/test_ops.py`.
+- **Start**: T6.9.
+- **Done**: golden rows for every SPEC §14 line in the MVP (all but `make -j8 2> ?>
+  …`, decision 13) and every A§9.6 example; `test_the_other_spec_lines_are_not_
+  implemented_yet` keeps only the `?>` line. One `xoxo FILE` e2e run executes the
+  runnable lines with `PATH` stand-ins (`git`, `make`, `fd`, `jq` as small scripts). A
+  failure-rule table over FakeBackend (statement form × interactive top level / script
+  → raises or not: U statement, last and non-last operand, tail, `?(…)`, `$ L` value,
+  `! p`, `$(…)`, group, chain ending in P, `|$`, background) and a display table
+  (decision 21: P expression, `None`, chain ending in P, pipeline, group, `&&`, `||`,
+  `|$`, `p <| x`). REPL e2e: `ls |> len⏎` prints a number; `false⏎` prints nothing,
+  then `@ $?⏎` shows `<rc=1>`. Destination rows with real children for groups:
+  `(echo a; sh -c 'echo b >&2') &> f`. The suite passes on Python 3.12 (Conventions).
+- **Refs**: S§14, A§9.5, A§9.6, M6 exit criteria.
+
 
 ## M7 — Shell complete (outline)
 
-- History (`FileHistory`, auto-suggest), `config` and `rc.xo`, prompt callable (starship
-  example), background job notifications, `$?` for ^C and after an error reported at
-  the prompt (decision 30 says only pipelines set it; to confirm).
-- `xoxo FILE` script semantics (`check` everywhere), `--no-rc`.
+- History, as decided by the author (decision 5): what prompt_toolkit does by default,
+  nothing more (the author uses atuin): `FileHistory` at A§12's path,
+  `AutoSuggestFromHistory`, ptk's history search.
+- `config` and `rc.xo`, prompt callable (starship example), background job
+  notifications, `$?` for ^C and after an error reported at the prompt (decision 30
+  says only pipelines set it; to confirm).
+- Scripts: `--no-rc`; ^C in `xoxo -c`/`xoxo FILE` (exit 130 vs traceback). The failure
+  rules of scripts are M6 (T6.2).
 - The temp dir also removed when the shell ends on SIGHUP or SIGTERM (`atexit` does not
   run on a fatal signal).
 - README usage; `tests/e2e/README` with the manual agent-tui scenarios (Tab menus,
@@ -1517,6 +1902,13 @@ statements are P, which the "second word" quoting already covers (A§13.6).
   directory before a substitution": `CmdArg.raw` comes from the whole word); carapace
   file lists come in its order (`cat ~/⇥` codepoint, `cd ~/⇥` casefold): sort within
   one tag by the A§13.6 key; F2 streaming if command names exceed 30 ms p95 on the
-  target machines (A§13.8); the author's call on an empty-prefix command name (5.3k
-  items today; bash asks before showing them).
+  target machines (A§13.8).
+- Tab on an empty command-name prefix asks first, like bash's "Display all N
+  possibilities? (y or n)" (author, decision 48); the 5.3k-name list, the one F2 case
+  near its budget, is then built only after "y".
+- From the M5 review, can wait: a name of the user's own that matches `__xh\d+__` in P
+  text is taken for a placeholder (reserved by the docs); a diagnostic "reserved name"
+  at the parser would make it an error.
+- CI: the perf step, and the suite on the lowest and the newest supported Python (3.12
+  and 3.14).
 - Exit: manual scenarios pass; full CI green including the perf step.
