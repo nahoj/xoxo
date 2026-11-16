@@ -21,8 +21,11 @@ def sexpr(node: object) -> str:
             return f"(pregion {kind}{_items(pieces)})"
         case n.Hole(node=inner):
             return sexpr(inner)
-        case n.UList(operands=operands):
-            return f"(ulist{_items(operands)})"
+        case n.UList(operands=operands, context=context):
+            name = "ulist" if context == "stmt" else f"ulist:{context}"
+            return f"({name}{_items(operands)})"
+        case n.ResultForm(body=body):
+            return f"(result {sexpr(body)})"
         case n.UPipeline(bang=bang, elements=elements, joins=joins):
             return f"(pipe{' !' if bang else ''}{_joined(elements, joins)})"
         case n.UCommand(assigns=assigns, words=words, redirects=redirects):

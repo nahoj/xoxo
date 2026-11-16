@@ -86,6 +86,13 @@ ERRORS = [
     ("| ls", "missing command before `|`", (0, 1)),
     ("; ls", "empty statement", (0, 1)),
     ("a ;; b", "empty statement", (3, 4)),
+    ("x = ?(a; b)", "`?(…)` holds one list", (7, 8)),
+    ("x = ?(a\nb)", "`?(…)` holds one list", (7, 8)),
+    ("x = ?()", "missing command", (4, 7)),
+    ("x = ?(ls", "unclosed `?(`", (4, 6)),
+    ("return $ \n", "missing command", (7, 8)),
+    ("x = ?(a && b)", "`&&` and `||`: not implemented yet", (8, 10)),
+    ("x = ?(a 2>)", "captures: not implemented yet", (8, 10)),
     ("a )", "unexpected `)`", (2, 3)),
     # a redirection alone has nothing to apply to
     ("> f", "missing command", (0, 3)),
@@ -194,9 +201,41 @@ PYTHON_TABLE = [
 ]  # fmt: skip
 
 
-@pytest.mark.parametrize(("text", "expected"), PYTHON_TABLE)
+# `$ L` and `?(L)` in Python text (T5.5); `:open` and `:result` name the list's context.
+OPEN_TABLE = [
+    ('if $ git diff --quiet: print("clean")',
+     '(module "if " (ulist:open (pipe (cmd git diff --quiet))) ": print(\\"clean\\")")'),
+    ("while not $ ping -c1 -W1 h > /dev/null: time.sleep(1)",
+     '(module "while not " (ulist:open (pipe (cmd ping -c1 -W1 h (redir 1 > /dev/null)))) ": time.sleep(1)")'),
+    ("def f():\n    return $ make\n",
+     '(module "def f():\\n    return " (ulist:open (pipe (cmd make))) "\\n")'),
+    ("if $ grep -q x f: y()",
+     '(module "if " (ulist:open (pipe (cmd grep -q x f))) ": y()")'),
+    ("@ True and $ true", '(module "True and " (ulist:open (pipe (cmd true))))'),
+    ("if $ ls # c\n    x", '(module "if " (ulist:open (pipe (cmd ls))) " # c\\n    x")'),
+    ("if $ a:\n  pass\nelif $ b: 1",
+     '(module "if " (ulist:open (pipe (cmd a))) ":\\n  pass\\nelif " (ulist:open (pipe (cmd b))) ": 1")'),
+    ("ok = ?(git diff --quiet)",
+     '(module "ok = " (result (ulist:result (pipe (cmd git diff --quiet)))))'),
+    ("x = f(?(ls), 2)", '(module "x = f(" (result (ulist:result (pipe (cmd ls)))) ", 2)")'),
+    ("@ x = ?(a) + ?(b)",
+     '(module "x = " (result (ulist:result (pipe (cmd a)))) " + " (result (ulist:result (pipe (cmd b)))))'),
+    ("x = ?(a | b > f)",
+     '(module "x = " (result (ulist:result (pipe (cmd a) (cmd b (redir 1 > f))))))'),
+    ("x = ?(a\n)", '(module "x = " (result (ulist:result (pipe (cmd a)))))'),
+    ("x = ?(a |\n  b)", '(module "x = " (result (ulist:result (pipe (cmd a) (cmd b)))))'),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), PYTHON_TABLE + OPEN_TABLE)
 def test_python_text(text: str, expected: str) -> None:
     assert p(text) == expected
+
+
+def test_a_result_form_with_two_lists_has_a_hint() -> None:
+    with pytest.raises(XoxoSyntaxError) as raised:
+        parse(SourceFile("t", "x = ?(a; b)"))
+    assert raised.value.diagnostic.hint == "use `$(…)` or a group"
 
 
 def test_a_file_default_of_p_is_the_default_of_the_module() -> None:

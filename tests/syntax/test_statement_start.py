@@ -160,6 +160,21 @@ def test_targets_without_assignment_are_commands(text: str) -> None:
     assert marks(text) == "STMT_U"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "else: x = 1",
+        "try: x = 1",
+        "finally: x = 1",
+        "x = 1\nelse: y = 2",
+        "type: int = 1",
+    ],
+)
+def test_a_keywords_colon_is_not_a_targets(text: str) -> None:
+    """Found in M5: `else: x = 1` was reported as the target `else:` (rule 5 first)."""
+    assert "ERROR" not in marks(text, errors=True)
+
+
 def test_bad_target_is_only_an_error_in_u() -> None:
     assert marks("x: int = 1", default=Mode.P) == "STMT_P"
     assert marks("  a, b = 1, 2") == "STMT_P"  # an indented line is Python

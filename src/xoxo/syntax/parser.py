@@ -17,6 +17,7 @@ from xoxo.syntax.nodes import (
     PRegion,
     Redir,
     RedirOp,
+    ResultForm,
     Status,
     StatusRef,
     Text,
@@ -67,6 +68,10 @@ _WORD_START = frozenset(
 _NO_STATEMENT = frozenset(
     {None, Tok.SEMI, Tok.NEWLINE, Tok.COMMENT, Tok.INDENT, Tok.HEADER_COLON}
 )
+# Tokens that end a pipeline: the statement, a header's colon, an enclosing form.
+_PIPELINE_ENDS = frozenset(
+    {Tok.NEWLINE, Tok.SEMI, Tok.COMMENT, Tok.HEADER_COLON, Tok.CLOSE}
+)
 # Tokens of Python text that stay as they are in the source.
 _P_TEXT = frozenset(
     {
@@ -116,8 +121,10 @@ class _Parser:
         self.i += 1
         return token
 
-    def _fail(self, token: Token, message: str) -> XoxoSyntaxError:
-        diagnostic = Diagnostic(Span(token.start, token.end), message)
+    def _fail(
+        self, token: Token, message: str, hint: str | None = None
+    ) -> XoxoSyntaxError:
+        diagnostic = Diagnostic(Span(token.start, token.end), message, hint)
         return XoxoSyntaxError(diagnostic, self.src)
 
     def _fail_span(self, span: Span, message: str) -> XoxoSyntaxError:
@@ -145,6 +152,12 @@ class _Parser:
             match token.kind:
                 case Tok.STMT_U:
                     pieces.hole(self._statement())
+                    continue
+                case Tok.OPEN_U:
+                    pieces.hole(self._open_form())
+                    continue
+                case Tok.RESULT_OPEN:
+                    pieces.hole(self._result_form())
                     continue
                 case Tok.VAR:
                     node: EnvRef | StatusRef = EnvRef(_span(token), str(token.value))
@@ -197,6 +210,39 @@ class _Parser:
         ulist = UList(span, (operand,), (), None, False, "stmt")
         return Hole(span, ulist)
 
+    def _open_form(self) -> Hole:
+        """`$ L` in Python text: the list runs to the end of its frame (a header colon,
+        the end of the statement, the `)` of an enclosing form)."""
+        opener = self._next()
+        pipeline = self._pipeline(opener)
+        span = Span(opener.start, pipeline.span.end)
+        operand = PRegion(span, (Hole(pipeline.span, pipeline),), "expr")
+        return Hole(span, UList(span, (operand,), (), None, False, "open"))
+
+    def _result_form(self) -> Hole:
+        """`?(L)`: one list, which `;` or a newline cannot split (A§8)."""
+        opener = self._next()
+        following = self._peek()
+        if following is not None and following.kind is Tok.CLOSE:
+            raise self._fail_span(Span(opener.start, following.end), "missing command")
+        pipeline = self._pipeline(opener)
+        span = Span(pipeline.span.start, pipeline.span.end)
+        operand = PRegion(span, (Hole(span, pipeline),), "expr")
+        body = UList(span, (operand,), (), None, False, "result")
+        separator = self._peek()
+        if separator is not None and separator.kind is Tok.SEMI:
+            self.i += 1  # a last newline before the `)` separates nothing
+            if (after := self._peek()) is not None and after.kind is not Tok.CLOSE:
+                raise self._fail(
+                    separator, "`?(…)` holds one list", "use `$(…)` or a group"
+                )
+        closer = self._peek()
+        if closer is None or closer.kind is not Tok.CLOSE:
+            raise self._fail(opener, "unclosed `?(`")
+        self.i += 1
+        whole = Span(opener.start, closer.end)
+        return Hole(whole, ResultForm(whole, body))
+
     def _pipeline(self, start: Token) -> UPipeline:
         """[`!`] command (`|` or `|&` command)*"""
         first = self._peek()
@@ -210,7 +256,7 @@ class _Parser:
                 self.i += 1
                 joins.append(_JOINS[token.kind])
                 elements.append(self._command(token))
-            elif token.kind in (Tok.NEWLINE, Tok.SEMI, Tok.COMMENT):
+            elif token.kind in _PIPELINE_ENDS:
                 break
             else:
                 raise self._not_implemented(token)
@@ -250,8 +296,9 @@ class _Parser:
             if token is None:  # only line continuations follow the statement start
                 end = len(self.src.text)
                 raise self._fail_span(Span(previous.end, end), "missing command")
-            # Otherwise a `|` follows a statement start that has no word.
-            raise self._fail(token, "missing command before `|`")
+            if token.kind in _JOINS:  # a `|` follows a start that has no word
+                raise self._fail(token, "missing command before `|`")
+            raise self._fail(previous, "missing command")
         self._check_command_name(words[0])
         items: list[EnvAssign | Word | Redir] = [*assigns, *words, *redirects]
         span = Span(min(i.span.start for i in items), max(i.span.end for i in items))

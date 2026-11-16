@@ -19,7 +19,15 @@ from xoxo.compiler.lower_u import ULowering, call
 from xoxo.compiler.posmap import map_syntax_error, remap
 from xoxo.compiler.prewrite import Rewritten, rewrite
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
-from xoxo.syntax.nodes import EnvRef, Hole, Module, PRegion, StatusRef, UList
+from xoxo.syntax.nodes import (
+    EnvRef,
+    Hole,
+    Module,
+    PRegion,
+    ResultForm,
+    StatusRef,
+    UList,
+)
 from xoxo.syntax.source import SourceFile
 
 if TYPE_CHECKING:
@@ -86,6 +94,8 @@ class _Lowering:
             return self.u.at(call(abi.LAST, [], []), hole.span)
         if isinstance(node, UList):
             return self.u.ulist(node)
+        if isinstance(node, ResultForm):
+            return self.u.ulist(node.body)
         raise self.u.unsupported(hole.span, "this form")
 
     def _source_of(self, hole: Hole) -> str:

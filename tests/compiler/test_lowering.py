@@ -129,6 +129,22 @@ GOLDEN += [
     ("for $X in y: pass", "for O.env['X'] in y:\n    pass"),
     ("@ with a as $X: pass", "with a as O.env['X']:\n    pass"),
     ("@dec\ndef f(): pass", "@dec\ndef f():\n    pass"),
+    # `$ L` and `?(L)` (T5.5)
+    (
+        'if $ git diff --quiet: print("clean")',
+        "if O.run([O.cmd(['git', 'diff', '--quiet'])]):\n    print('clean')",
+    ),
+    (
+        "while not $ ping -c1 -W1 h > /dev/null: time.sleep(1)",
+        "while not O.run([O.cmd(['ping', '-c1', '-W1', 'h'],"
+        " redirects=[O.redir(1, '>', '/dev/null')])]):\n    time.sleep(1)",
+    ),
+    ("ok = ?(git diff --quiet)", "ok = O.run([O.cmd(['git', 'diff', '--quiet'])])"),
+    ("def f():\n    return $ make", "def f():\n    return O.run([O.cmd(['make'])])"),
+    ("if $ grep -q x f: y()", "if O.run([O.cmd(['grep', '-q', 'x', 'f'])]):\n    y()"),
+    ("@ True and $ true", "True and O.run([O.cmd(['true'])])"),
+    ("@ x = ?(a | b) or ?(c)", "x = O.run([O.cmd(['a']), O.cmd(['b'])], joins=('|',)) or O.run([O.cmd(['c'])])"),
+    ("if $ a:\n    pass\nelif $ b: 1", "if O.run([O.cmd(['a'])]):\n    pass\nelif O.run([O.cmd(['b'])]):\n    1"),
 ]  # fmt: skip
 
 
@@ -203,6 +219,30 @@ def test_status_is_the_last_result() -> None:
 def test_reading_an_unset_variable_raises_what_the_environment_raises() -> None:
     with pytest.raises(KeyError, match="NOPE"):
         run("@ x = $NOPE")
+
+
+def test_a_failed_command_in_a_condition_takes_the_else() -> None:
+    _, namespace = run(
+        "if $ false:\n    which = 'then'\nelse:\n    which = 'else'",
+        FakeBackend([(1,)]),
+    )
+    assert namespace["which"] == "else"
+
+
+def test_a_succeeding_command_in_a_condition_takes_the_then() -> None:
+    _, namespace = run("if $ true: which = 'then'\nelse: which = 'else'")
+    assert namespace["which"] == "then"
+
+
+def test_a_result_form_holds_the_result_and_never_raises() -> None:
+    backend, namespace = run("r = ?(ls)\nbad = ?(false)", FakeBackend([(0,), (3,)]))
+    assert (namespace["r"].rc, namespace["bad"].rc) == (0, 3)  # type: ignore[attr-defined]
+    assert backend.started == [(Command(("ls",)),), (Command(("false",)),)]
+
+
+def test_a_condition_in_a_function_returns_the_result() -> None:
+    _, namespace = run("def f():\n    return $ make\nr = f()", FakeBackend([(2,)]))
+    assert namespace["r"].rcs == (2,)  # type: ignore[attr-defined]
 
 
 def test_a_block_with_a_command_runs_it_each_time() -> None:
@@ -299,6 +339,9 @@ def test_spec_line_lowering(text: str, expected: str) -> None:
 LOWERED_IN_M5 = {
     "$ type ls": "O.run([O.cmd(['type', 'ls'])])",
     "if not r: print(r.err)": "if not r:\n    print(r.err)",
+    'if $ git diff --quiet: print("clean")': (
+        "if O.run([O.cmd(['git', 'diff', '--quiet'])]):\n    print('clean')"
+    ),
 }
 
 

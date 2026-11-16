@@ -48,6 +48,8 @@ COMMANDS = [
     ("exit 3; echo not-reached", "", 3),
     ("echo before; exit 4", "before\n", 4),
     ("echo a | grep b", "", 1),
+    ('if $ test -d /: print("yes")', "yes\n", 0),
+    ('if $ test -d /nope: print("yes")\nelse: print("no")', "no\n", 1),
 ]
 
 

@@ -65,12 +65,15 @@ def classify_statement(
     # Rule 4: assignment (OPEN-1).
     if _is_assignment(text, word_end, eof_is_eol):
         return Start(Mode.P)
-    if default is Mode.U and (
-        target_end := _bad_target_end(text, pos, word_end, eof_is_eol)
+    # Rule 5 comes first for `else: x = 1`: a keyword's colon is not a target's.
+    keyword = _keyword(text, pos, eof_is_eol)
+    if (
+        default is Mode.U
+        and keyword not in STATEMENT_KEYWORDS
+        and (target_end := _bad_target_end(text, pos, word_end, eof_is_eol))
     ):
         return Start(Mode.P, bad_target_end=target_end)
     # Rule 5: statement keywords. Rule 6: the default of the context.
-    keyword = _keyword(text, pos, eof_is_eol)
     mode = Mode.P if keyword in STATEMENT_KEYWORDS else default
     return Start(mode, header=keyword if keyword in HEADER_KEYWORDS else "")
 

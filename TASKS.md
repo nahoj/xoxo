@@ -1117,7 +1117,7 @@ must come from the session, not from `os`.
 - [x] T5.2 Parser: Python statements, `$NAME` and `$?` in P
 - [x] T5.3 Rewriting P regions (`compiler.prewrite`)
 - [x] T5.4 Lowering P regions: parse, remap, substitute
-- [ ] T5.5 `$ L` and `?(L)`
+- [x] T5.5 `$ L` and `?(L)`
 - [ ] T5.6 `@(X)`
 - [ ] T5.7 Destination and subshell
 - [ ] T5.8 `$(L)` and `Ops.capture`
