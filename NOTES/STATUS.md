@@ -53,8 +53,8 @@ Also open: `MODULE` root frame vs reusing `P_REGION` (M1 review); `xoxo -c`/scri
 - Completion speed is a requirement; execution speed is secondary.
 - Python globs and splitting `$()` output: out of the MVP, sugar later.
 - Tab on an empty command name: ask first, like bash's "Display all N possibilities?".
-- History: the author uses atuin; a plain history file is enough, no effort on a native
-  history system.
+- History: the author uses atuin. Use what prompt_toolkit does by default (`FileHistory`,
+  auto-suggest, its search); nothing beyond that.
 
 ## Known limits worth trying by hand
 
