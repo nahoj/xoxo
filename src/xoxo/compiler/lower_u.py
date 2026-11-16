@@ -62,10 +62,25 @@ class ULowering:
         return node
 
     def ulist(self, ulist: UList) -> ast.expr:
-        """The expression that runs a list (one pipeline until M6)."""
-        if len(ulist.operands) != 1 or ulist.tail or ulist.background:
-            raise self.unsupported(ulist.span, "lists and background commands")
-        return self._run(self._single_pipeline(ulist.operands[0]))
+        """The expression that runs a list: its operands joined by `and` and `or`,
+        left to right as in bash (`a || b && c` is `(a or b) and c`, decision 10); a
+        tail `@ X` is the last one."""
+        if ulist.background:
+            raise self.unsupported(ulist.span, "background commands")
+        values: list[ast.expr] = [
+            self._run(self._single_pipeline(o)) for o in ulist.operands
+        ]
+        if ulist.tail is not None:
+            values.append(self._expression(ulist.tail))
+        folded: ast.expr = values[0]
+        for op, value in zip(ulist.ops, values[1:], strict=True):
+            kind = ast.And if op == "&&" else ast.Or
+            if isinstance(folded, ast.BoolOp) and isinstance(folded.op, kind):
+                folded.values.append(value)  # a run of one operator is one `BoolOp`
+            else:
+                folded = ast.BoolOp(kind(), [folded, value])
+            folded = self.at(folded, ulist.span)
+        return folded
 
     def capture(self, node: Capture) -> ast.Call:
         """`$(A; B)` as `O.capture(lambda: A, lambda: B)`; no `await`, `yield` or `:=`

@@ -91,7 +91,7 @@ ERRORS = [
     ("echo $()", "missing command", (5, 8)),
     ("x = $(a ;; b)", "empty statement", (9, 10)),
     ("x = $(; a)", "empty statement", (6, 7)),
-    ("x = $(a &&", "`&&` and `||`: not implemented yet", (8, 10)),
+    ("x = $(a &&", "missing command after `&&`", (8, 10)),
     ("x = ?(a; b)", "`?(…)` holds one list", (9, 10)),
     ("x = ?(a\nb)", "`?(…)` holds one list", (8, 9)),
     ("x = ?(a\n# c\nb)", "`?(…)` holds one list", (12, 13)),
@@ -103,7 +103,14 @@ ERRORS = [
     ("x = ?()", "missing command", (4, 7)),
     ("x = ?(ls", "unclosed `?(`", (4, 6)),
     ("return $ \n", "missing command", (7, 8)),
-    ("x = ?(a && b)", "`&&` and `||`: not implemented yet", (8, 10)),
+    ("a &&", "missing command after `&&`", (2, 4)),
+    ("a ||\n", "missing command after `||`", (2, 4)),
+    ("&& a", "`&`: not implemented yet", (0, 1)),  # the scanner starts no U statement
+    ("a && && b", "missing command after `&&`", (2, 4)),
+    ("a && @ x && b", "`@ X` must be the last operand", (9, 11)),
+    ("a && @ x || b", "`@ X` must be the last operand", (9, 11)),
+    ("a && @", "`@` needs an expression", (5, 6)),
+    ("a && @ # c", "`@` needs an expression", (5, 6)),
     ("x = ?(a 2>)", "captures: not implemented yet", (8, 10)),
     ("a )", "unexpected `)`", (2, 3)),
     # a redirection alone has nothing to apply to
@@ -247,6 +254,42 @@ OPEN_TABLE = [
 ]  # fmt: skip
 
 
+# Lists (T6.1): `(and A B)` and `(or A B)` are folded left; a tail is its region.
+LIST_TABLE = [
+    ("a && b", "(module (ulist (and (pipe (cmd a)) (pipe (cmd b)))))"),
+    ("a || b", "(module (ulist (or (pipe (cmd a)) (pipe (cmd b)))))"),
+    ("a && b || c && d",
+     "(module (ulist (and (or (and (pipe (cmd a)) (pipe (cmd b))) (pipe (cmd c))) (pipe (cmd d)))))"),
+    ("a | b && c | d",
+     "(module (ulist (and (pipe (cmd a) (cmd b)) (pipe (cmd c) (cmd d)))))"),
+    ("a &&\n  b", "(module (ulist (and (pipe (cmd a)) (pipe (cmd b)))))"),
+    ("make && @ notify()",
+     '(module (ulist (and (pipe (cmd make)) (pregion expr "notify()"))))'),
+    ("a || @ f(1, 2)  # c",
+     '(module (ulist (or (pipe (cmd a)) (pregion expr "f(1, 2)  "))) "# c")'),
+    ("a && b || @ x if y else z",
+     '(module (ulist (or (and (pipe (cmd a)) (pipe (cmd b))) (pregion expr "x if y else z"))))'),
+    ("a && @ {1: 2}[1]; b",
+     '(module (ulist (and (pipe (cmd a)) (pregion expr "{1: 2}[1]"))) "; " (ulist (pipe (cmd b))))'),
+    ("@(x) && b",
+     '(module (ulist (and (pipe (cmd (word (py "x")))) (pipe (cmd b)))))'),
+    ("$ a && b", "(module (ulist (and (pipe (cmd a)) (pipe (cmd b)))))"),
+    ("x = $(cd /tmp && pwd)",
+     '(module "x = " (capture (ulist:capture (and (pipe (cmd cd /tmp)) (pipe (cmd pwd))))))'),
+    ("r = ?(a || b)", '(module "r = " (result (ulist:result (or (pipe (cmd a)) (pipe (cmd b))))))'),
+    ("x = $(a && b; c)",
+     '(module "x = " (capture (ulist:capture (and (pipe (cmd a)) (pipe (cmd b)))) (ulist:capture (pipe (cmd c)))))'),
+    ("if $ a && b: x()",
+     '(module "if " (ulist:open (and (pipe (cmd a)) (pipe (cmd b)))) ": x()")'),
+    ("if $ a && @ f(): x",
+     '(module "if " (ulist:open (and (pipe (cmd a)) (pregion expr "f()"))) ": x")'),
+    ("x = $(a && @ f(1) )",
+     '(module "x = " (capture (ulist:capture (and (pipe (cmd a)) (pregion expr "f(1) ")))))'),
+    ("root = $(cd @(d) && git rev-parse --show-toplevel)",
+     '(module "root = " (capture (ulist:capture (and (pipe (cmd cd (word (py "d")))) (pipe (cmd git rev-parse --show-toplevel))))))'),
+]  # fmt: skip
+
+
 # `@(X)` in words (T5.6): `(py …)` is the region, `dq` marks one inside "…".
 SUBST_TABLE = [
     ('git commit -m @(f"wip {n}")',
@@ -268,7 +311,9 @@ SUBST_TABLE = [
 ]  # fmt: skip
 
 
-@pytest.mark.parametrize(("text", "expected"), PYTHON_TABLE + OPEN_TABLE + SUBST_TABLE)
+@pytest.mark.parametrize(
+    ("text", "expected"), PYTHON_TABLE + OPEN_TABLE + LIST_TABLE + SUBST_TABLE
+)
 def test_python_text(text: str, expected: str) -> None:
     assert p(text) == expected
 

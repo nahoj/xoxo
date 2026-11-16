@@ -21,9 +21,9 @@ def sexpr(node: object) -> str:
             return f"(pregion {kind}{_items(pieces)})"
         case n.Hole(node=inner):
             return sexpr(inner)
-        case n.UList(operands=operands, context=context):
+        case n.UList(operands=operands, ops=ops, tail=tail, context=context):
             name = "ulist" if context == "stmt" else f"ulist:{context}"
-            return f"({name}{_items(operands)})"
+            return f"({name} {_folded(ops, (*operands, *([tail] if tail else [])))})"
         case n.ResultForm(body=body):
             return f"(result {sexpr(body)})"
         case n.UPipeline(bang=bang, elements=elements, joins=joins):
@@ -67,6 +67,14 @@ def sexpr(node: object) -> str:
             return f"({type(node).__name__}{values})"
         case _:
             return repr(node)
+
+
+def _folded(ops: tuple[str, ...], operands: tuple[object, ...]) -> str:
+    """The operands of a list as nested `(and A B)` and `(or A B)`, folded left."""
+    text = sexpr(operands[0])
+    for op, operand in zip(ops, operands[1:], strict=True):
+        text = f"({'and' if op == '&&' else 'or'} {text} {sexpr(operand)})"
+    return text
 
 
 def _joined(elements: tuple[object, ...], joins: tuple[str, ...]) -> str:

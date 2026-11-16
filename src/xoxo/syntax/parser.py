@@ -38,8 +38,6 @@ from xoxo.syntax.tokens import Frame, Mode, QuoteFrame, Tok, Token
 # What the user sees for a token kind the parser does not handle yet.
 _NOT_IMPLEMENTED = {
     Tok.GROUP_OPEN: "groups",
-    Tok.AND_AND: "`&&` and `||`",
-    Tok.OR_OR: "`&&` and `||`",
     Tok.AMP: "`&`",
     Tok.CAPTURE: "captures",
     Tok.VPIPE: "`|>`",
@@ -71,9 +69,12 @@ _NO_STATEMENT = frozenset(
 # Tokens that hold no code.
 _BLANK = frozenset({Tok.NEWLINE, Tok.COMMENT})
 # Tokens that end a pipeline: the statement, a header's colon, an enclosing form.
+_LIST_OPS: dict[Tok, Literal["&&", "||"]] = {Tok.AND_AND: "&&", Tok.OR_OR: "||"}
 _PIPELINE_ENDS = frozenset(
-    {Tok.NEWLINE, Tok.SEMI, Tok.COMMENT, Tok.HEADER_COLON, Tok.CLOSE}
+    {Tok.NEWLINE, Tok.SEMI, Tok.COMMENT, Tok.HEADER_COLON, Tok.CLOSE, *_LIST_OPS}
 )
+# Tokens that end the `@ X` that closes a list (it extends as far as Python text does).
+_TAIL_ENDS = _PIPELINE_ENDS | {Tok.AMP}
 # Tokens of Python text that stay as they are in the source.
 _P_TEXT = frozenset(
     {
@@ -141,19 +142,19 @@ class _Parser:
     # --- grammar -------------------------------------------------------------------
 
     def module(self) -> Module:
-        region = self._region("module", 0)
+        region = self._region("module", 0, frozenset())
         return Module(
             region.span, region, Mode.P if self.file_default_p else self.default
         )
 
     def _region(
-        self, kind: Literal["module", "expr"], start: int, closer: Tok | None = None
+        self, kind: Literal["module", "expr"], start: int, enders: frozenset[Tok]
     ) -> PRegion:
         """The Python text from ``start`` and the xoxo forms in it: tokens are read up
-        to ``closer`` (not consumed) or the last one. Text pieces are exact source
-        slices; each form is a hole, and `@ ` and `@@` are dropped (A§8, A§9.2)."""
+        to one of ``enders`` (not consumed) or the last one. Text pieces are exact
+        source slices; each form is a hole; `@ ` and `@@` are dropped (A§8, A§9.2)."""
         pieces = _Pieces(self.src.text, start)
-        while (token := self._peek()) is not None and token.kind is not closer:
+        while (token := self._peek()) is not None and token.kind not in enders:
             match token.kind:
                 case Tok.STMT_U:
                     pieces.hole(self._statement())
@@ -189,6 +190,11 @@ class _Parser:
         end = len(self.src.text) if token is None else token.start
         return PRegion(Span(start, end), pieces.finish(end), kind)
 
+    def _blank_since(self, first: int) -> bool:
+        """Whether the tokens read since index ``first`` hold no code: a region made of
+        them would be an empty tuple once wrapped in parentheses (A§9.2)."""
+        return all(t.kind in _BLANK for t in self.tokens[first : self.i])
+
     def _after_blanks(self, offset: int) -> int:
         """``offset`` moved past the spaces and tabs that follow it."""
         text = self.src.text
@@ -202,31 +208,32 @@ class _Parser:
         return before in _NO_STATEMENT
 
     def _statement(self) -> Hole:
-        """STMT_U [`$ `] pipeline: a hole for the pipeline, from its first token to its
-        last (the comment, `;` and newline after it stay text)."""
+        """STMT_U [`$ `] list: a hole for the list, from its first token to its last
+        (the comment, `;` and newline after it stay text)."""
         start = self._next()
         following = self._peek()
         opener = self._next() if following and following.kind is Tok.OPEN_U else start
-        pipeline = self._pipeline(opener)
-        if opener.kind is not Tok.OPEN_U and _is_lone_subst(pipeline):
+        first = opener.start if opener.kind is Tok.OPEN_U else None
+        ulist = self._list(opener, "stmt", first)
+        if (
+            opener.kind is not Tok.OPEN_U
+            and (lone := _lone_subst_pipeline(ulist)) is not None
+        ):
             raise XoxoSyntaxError(
                 Diagnostic(
-                    pipeline.span,
+                    lone.span,
                     "`@(…)` alone is not a statement",
                     "write `$ @(x)` to run the command, `@ x` for the value",
                 ),
                 self.src,
             )
-        first = opener.start if opener.kind is Tok.OPEN_U else pipeline.span.start
-        ulist = _ulist(pipeline, "stmt", first)
         return Hole(ulist.span, ulist)
 
     def _open_form(self) -> Hole:
         """`$ L` in Python text: the list runs to the end of its frame (a header colon,
         the end of the statement, the `)` of an enclosing form)."""
         opener = self._next()
-        pipeline = self._pipeline(opener)
-        ulist = _ulist(pipeline, "open", opener.start)
+        ulist = self._list(opener, "open", opener.start)
         return Hole(ulist.span, ulist)
 
     def _result_form(self) -> Hole:
@@ -245,6 +252,49 @@ class _Parser:
         self.i += 1
         whole = Span(opener.start, closer.end)
         return Hole(whole, ResultForm(whole, body[0]))
+
+    def _list(
+        self,
+        previous: Token,
+        context: Literal["stmt", "open", "capture", "result", "group"],
+        start: int | None = None,
+    ) -> UList:
+        """pipeline (`&&` or `||` pipeline)* [`&&` or `||` `@ X`]: the list that starts
+        after ``previous``, with its span from ``start`` (where its opener is)."""
+        operands = [self._operand(previous)]
+        ops: list[Literal["&&", "||"]] = []
+        tail: PRegion | None = None
+        while (token := self._peek()) is not None and token.kind in _LIST_OPS:
+            self.i += 1
+            ops.append(_LIST_OPS[token.kind])
+            following = self._peek()
+            if following is None or following.kind is not Tok.OPEN_P:
+                operands.append(self._operand(token))
+                continue
+            tail = self._tail()
+            if (after := self._peek()) is not None and after.kind in _LIST_OPS:
+                raise self._fail(
+                    after, "`@ X` must be the last operand", "use `if …:` instead"
+                )
+            break
+        first = operands[0].span.start if start is None else start
+        span = Span(first, (tail or operands[-1]).span.end)
+        return UList(span, tuple(operands), tuple(ops), tail, False, context)
+
+    def _operand(self, previous: Token) -> PRegion:
+        """A pipeline as an operand of a list."""
+        pipeline = self._pipeline(previous)
+        return PRegion(pipeline.span, (Hole(pipeline.span, pipeline),), "expr")
+
+    def _tail(self) -> PRegion:
+        """`@ X` as the last operand: Python up to the end of the list."""
+        opener = self._next()
+        start = self._after_blanks(opener.end)
+        first = self.i
+        region = self._region("expr", start, _TAIL_ENDS)
+        if self._blank_since(first):
+            raise self._fail(opener, "`@` needs an expression")
+        return region
 
     def _pipeline(self, start: Token) -> UPipeline:
         """[`!`] command (`|` or `|&` command)*"""
@@ -292,15 +342,19 @@ class _Parser:
         if not words:
             if redirects:  # a redirection needs a command to apply to
                 raise self._fail_span(redirects[0].span, "missing command")
-            if previous.kind in _JOINS or previous.kind is Tok.BANG:
+            if (
+                previous.kind in _JOINS
+                or previous.kind in _LIST_OPS
+                or previous.kind is Tok.BANG
+            ):
                 symbol = self._text(previous)
                 raise self._fail(previous, f"missing command after `{symbol}`")
             token = self._peek()
             if token is None:  # only line continuations follow the statement start
                 end = len(self.src.text)
                 raise self._fail_span(Span(previous.end, end), "missing command")
-            if token.kind in _JOINS:  # a `|` follows a start that has no word
-                raise self._fail(token, "missing command before `|`")
+            if token.kind in _JOINS or token.kind in _LIST_OPS:  # an operator follows
+                raise self._fail(token, f"missing command before `{self._text(token)}`")
             raise self._fail(previous, "missing command")
         self._check_command_name(words[0])
         items: list[EnvAssign | Word | Redir] = [*assigns, *words, *redirects]
@@ -428,7 +482,7 @@ class _Parser:
         after_list = False
         while (token := self._skip_comments()) and token.kind is not Tok.CLOSE:
             if token.kind is not Tok.SEMI:
-                lists.append(_ulist(self._pipeline(previous), context))
+                lists.append(self._list(previous, context))
                 after_list = True
             elif after_list:
                 self.i += 1
@@ -447,12 +501,11 @@ class _Parser:
     def _py_subst(self, opener: Token, *, in_dq: bool) -> PySubst:
         """`@(X)` as a part of a word; the opener is read, the region follows it."""
         first = self.i
-        region = self._region("expr", opener.end, Tok.CLOSE)
+        region = self._region("expr", opener.end, frozenset({Tok.CLOSE}))
         closer = self._peek()
         if closer is None:
             raise self._fail(opener, "unclosed `@(`")
-        if all(t.kind in _BLANK for t in self.tokens[first : self.i]):
-            # the wrapping parentheses would make it an empty tuple (A§9.2)
+        if self._blank_since(first):
             raise self._fail_span(Span(opener.start, closer.end), "empty `@()`")
         self.i += 1
         return PySubst(Span(opener.start, closer.end), region, in_dq)
@@ -473,21 +526,15 @@ class _Parser:
         return self.src.text[token.start : token.end]
 
 
-def _ulist(
-    pipeline: UPipeline,
-    context: Literal["stmt", "open", "capture", "result", "group"],
-    start: int | None = None,
-) -> UList:
-    """The list that is just ``pipeline`` (lists with `&&` come in M6); its span starts
-    at ``start``, where its opener is."""
-    first = pipeline.span.start if start is None else start
-    span = Span(first, pipeline.span.end)
-    operand = PRegion(span, (Hole(pipeline.span, pipeline),), "expr")
-    return UList(span, (operand,), (), None, False, context)
-
-
-def _is_lone_subst(pipeline: UPipeline) -> bool:
-    """Whether a statement is `@(x)` and nothing else (decision 34)."""
+def _lone_subst_pipeline(ulist: UList) -> UPipeline | None:
+    """The pipeline of a statement that is `@(x)` and nothing else (decision 34)."""
+    match ulist:
+        case UList(
+            operands=(PRegion(pieces=(Hole(node=UPipeline() as pipeline),)),), tail=None
+        ):
+            pass
+        case _:
+            return None
     match pipeline:
         case UPipeline(
             elements=(
@@ -499,8 +546,8 @@ def _is_lone_subst(pipeline: UPipeline) -> bool:
             ),
             bang=False,
         ):
-            return True
-    return False
+            return pipeline
+    return None
 
 
 class _Pieces:

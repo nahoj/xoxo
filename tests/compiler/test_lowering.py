@@ -203,6 +203,35 @@ def test_golden(text: str, expected: str) -> None:
     assert unparse(text) == expected.replace("O.", "__xoxo__.")
 
 
+# Lists (T6.1), lowered as at the interactive top level: nothing is checked there.
+LISTS = [
+    ("test -d build || mkdir build && cd build",
+     "(O.run([O.cmd(['test', '-d', 'build'])]) or O.run([O.cmd(['mkdir', 'build'])]))"
+     " and O.run([O.cmd(['cd', 'build'])])"),
+    ("make && @ notify()", "O.run([O.cmd(['make'])]) and notify()"),
+    ("a && b || c && d",
+     "(O.run([O.cmd(['a'])]) and O.run([O.cmd(['b'])]) or O.run([O.cmd(['c'])]))"
+     " and O.run([O.cmd(['d'])])"),
+    ("a && b && c",
+     "O.run([O.cmd(['a'])]) and O.run([O.cmd(['b'])]) and O.run([O.cmd(['c'])])"),
+    ("a | b || c", "O.run([O.cmd(['a']), O.cmd(['b'])], joins=('|',)) or O.run([O.cmd(['c'])])"),
+    ("x = $(cd /tmp && pwd)",
+     "x = O.capture(lambda: O.run([O.cmd(['cd', '/tmp'])]) and O.run([O.cmd(['pwd'])]))"),
+    ("r = ?(a || b)", "r = O.run([O.cmd(['a'])]) or O.run([O.cmd(['b'])])"),
+    ("if $ a && b: x()",
+     "if O.run([O.cmd(['a'])]) and O.run([O.cmd(['b'])]):\n    x()"),
+    ("root = $(cd @(d) && git rev-parse --show-toplevel)",
+     "root = O.capture(lambda: O.run([O.cmd(['cd', O.word(('value', d))])])"
+     " and O.run([O.cmd(['git', 'rev-parse', '--show-toplevel'])]))"),
+    ("a || @ x if y else z", "O.run([O.cmd(['a'])]) or (x if y else z)"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), LISTS)
+def test_lists(text: str, expected: str) -> None:
+    assert unparse(text, interactive=True) == expected.replace("O.", "__xoxo__.")
+
+
 # The effect rule and the display rule (T5.9): (source, script, interactive)
 EFFECTS = [
     ("@ 1 + 1", None, "O.display(1 + 1)"),
@@ -383,6 +412,35 @@ def test_a_debug_fstring_shows_the_source_not_the_placeholder(
     backend.env["HOME"] = "/h"
     _, namespace = run(f"y = 5\nout = {text}", backend)
     assert namespace["out"] == expected
+
+
+def test_a_failed_first_operand_skips_the_rest_of_an_and() -> None:
+    backend, _ = run("false && echo x", FakeBackend([(1,)]))
+    assert backend.started == [(Command(("false",)),)]
+
+
+def test_a_failed_first_operand_runs_the_rest_of_an_or() -> None:
+    backend, _ = run("false || echo x", FakeBackend([(1,)]))
+    assert backend.started == [(Command(("false",)),), (Command(("echo", "x")),)]
+
+
+def test_status_after_a_skipped_operand_is_the_one_that_ran() -> None:
+    _, namespace = run("false && b\nrc = $?.rc", FakeBackend([(1,)]))
+    assert namespace["rc"] == 1
+
+
+def test_a_list_keeps_the_operand_that_decided() -> None:
+    _, namespace = run(
+        "a = ?(true && @ 5)\nb = ?(false || false)", FakeBackend([(0,), (1,), (2,)])
+    )
+    assert namespace["a"] == 5
+    assert namespace["b"].rc == 2  # type: ignore[attr-defined]
+
+
+def test_the_chain_of_bash_is_left_associative() -> None:
+    """`true || a && b` runs `b`: it is `(true || a) && b`, unlike Python's."""
+    backend, _ = run("true || a && b")
+    assert backend.started == [(Command(("true",)),), (Command(("b",)),)]
 
 
 def test_a_condition_in_a_function_returns_the_result() -> None:
@@ -604,8 +662,31 @@ def test_spec_lines_of_m5(text: str, expected: str) -> None:
     assert unparse(text) == expected.replace("O.", "__xoxo__.")
 
 
+# SPEC §14 lines that M6 lowers, as at the interactive top level (T6.10 pins them all).
+LOWERED_IN_M6 = {
+    "test -d build || mkdir build && cd build": (
+        "(O.run([O.cmd(['test', '-d', 'build'])]) or O.run([O.cmd(['mkdir', 'build'])]))"
+        " and O.run([O.cmd(['cd', 'build'])])"
+    ),
+    "root = $(cd @(d) && git rev-parse --show-toplevel)": (
+        "root = O.capture(lambda: O.run([O.cmd(['cd', O.word(('value', d))])])"
+        " and O.run([O.cmd(['git', 'rev-parse', '--show-toplevel'])]))"
+    ),
+}
+
+
+@pytest.mark.parametrize(("text", "expected"), LOWERED_IN_M6.items())
+def test_spec_lines_of_m6(text: str, expected: str) -> None:
+    assert unparse(text, interactive=True) == expected.replace("O.", "__xoxo__.")
+
+
 @pytest.mark.parametrize(
-    "text", [line for line in SPEC_14 if line not in PURE_U | LOWERED_IN_M5.keys()]
+    "text",
+    [
+        line
+        for line in SPEC_14
+        if line not in PURE_U | LOWERED_IN_M5.keys() | LOWERED_IN_M6.keys()
+    ],
 )
 def test_the_other_spec_lines_are_not_implemented_yet(text: str) -> None:
     """Never another reading (A§1 principle 5): an error until M5 and M6."""
