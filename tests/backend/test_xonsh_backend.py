@@ -1,0 +1,180 @@
+import os
+from pathlib import Path
+from typing import Literal
+
+import pytest
+
+from xoxo.runtime.types import Command, Redirect, RedirectError
+from xoxo.runtime.xonsh_backend import XonshBackend
+
+
+def sh(script: str, **env: str) -> Command:
+    return Command(("sh", "-c", script), env=env)
+
+
+def run(backend: XonshBackend, *commands: Command) -> tuple[int, ...]:
+    return backend.start(commands, background=False).wait()
+
+
+# (commands, expected statuses)
+STATUSES = [
+    ([sh("exit 0")], (0,)),
+    ([sh("exit 3")], (3,)),
+    ([sh("exit 2"), Command(("cat",)), sh("exit 5")], (2, 0, 5)),
+    ([Command(("xoxo-no-such-command",))], (127,)),
+    ([sh("kill -TERM $$")], (143,)),
+    ([sh("kill -KILL $$")], (137,)),
+]
+
+
+@pytest.mark.parametrize(("commands", "statuses"), STATUSES)
+def test_statuses(
+    xonsh_session: XonshBackend,
+    commands: list[Command],
+    statuses: tuple[int, ...],
+) -> None:
+    assert run(xonsh_session, *commands) == statuses
+
+
+def test_pids(xonsh_session: XonshBackend) -> None:
+    proc = xonsh_session.start([sh("exit 0"), Command(("cat",))], background=False)
+    assert len(proc.pids) == 2
+    proc.wait()
+    assert proc.done
+
+
+def test_redirect_character_stays_an_argument(
+    xonsh_session: XonshBackend,
+    capfd: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    assert run(xonsh_session, Command(("echo", ">", "x"))) == (0,)
+    assert capfd.readouterr().out == "> x\n"
+    assert not (tmp_path / "x").exists()
+
+
+def test_uncaptured_output_goes_to_fd_1(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
+) -> None:
+    run(xonsh_session, sh("echo out; echo err >&2"))
+    captured = capfd.readouterr()
+    assert (captured.out, captured.err) == ("out\n", "err\n")
+
+
+def test_per_command_env(xonsh_session: XonshBackend, tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    command = Command(
+        ("sh", "-c", 'echo "$A-$B"'),
+        redirects=(Redirect(1, "w", str(out)),),
+        env={"A": "1", "B": "two words"},
+    )
+    other = sh('echo "[$A]"', B="x")
+    assert run(xonsh_session, command) == (0,)
+    assert out.read_text() == "1-two words\n"
+    assert run(xonsh_session, other) == (0,)  # the prefix did not leak
+    assert "A" not in xonsh_session.env
+
+
+def test_env_only_applies_to_its_own_command(
+    xonsh_session: XonshBackend, tmp_path: Path
+) -> None:
+    out = tmp_path / "out"
+    first = sh('echo "${A-unset}"; exit 0', A="1")
+    second = Command(
+        ("sh", "-c", 'echo "${A-unset}"'), redirects=(Redirect(1, "w", str(out)),)
+    )
+    run(xonsh_session, first, second)
+    assert out.read_text() == "unset\n"
+
+
+# (script, redirections as (fd, mode, target); "T" is the temp file, expected content)
+REDIRECTS = [
+    ("echo hi", [(1, "w", "T")], "hi\n"),
+    ("echo hi; echo e >&2", [(1, "w", "T"), (2, "dup", 1)], "hi\ne\n"),
+    ("echo e >&2", [(2, "w", "T")], "e\n"),
+]
+
+
+@pytest.mark.parametrize(("script", "specs", "expected"), REDIRECTS)
+def test_redirections_to_paths(
+    xonsh_session: XonshBackend,
+    tmp_path: Path,
+    script: str,
+    specs: list[tuple[int, Literal["r", "w", "a", "dup"], str | int]],
+    expected: str,
+) -> None:
+    target = tmp_path / "t"
+    redirects = tuple(
+        Redirect(fd, mode, str(target) if t == "T" else t) for fd, mode, t in specs
+    )
+    assert run(xonsh_session, Command(("sh", "-c", script), redirects)) == (0,)
+    assert target.read_text() == expected
+
+
+def test_append_and_input_redirections(
+    xonsh_session: XonshBackend, tmp_path: Path
+) -> None:
+    data, out = tmp_path / "in", tmp_path / "out"
+    data.write_text("abc\n")
+    out.write_text("old\n")
+    command = Command(
+        ("tr", "a-z", "A-Z"),
+        redirects=(Redirect(0, "r", str(data)), Redirect(1, "a", str(out))),
+    )
+    assert run(xonsh_session, command) == (0,)
+    assert out.read_text() == "old\nABC\n"
+
+
+def test_unopenable_redirect_target(xonsh_session: XonshBackend) -> None:
+    command = Command(("cat",), redirects=(Redirect(0, "r", "/nonexistent/x"),))
+    with pytest.raises(RedirectError, match="nonexistent"):
+        xonsh_session.start([command], background=False)
+
+
+def test_exit_is_reported_through_take_exit(xonsh_session: XonshBackend) -> None:
+    assert xonsh_session.take_exit() is None
+    assert run(xonsh_session, Command(("exit", "3"))) == (3,)
+    assert xonsh_session.take_exit() == 3
+    assert xonsh_session.take_exit() is None
+    assert run(xonsh_session, sh("exit 0")) == (0,)  # the session is usable again
+
+
+def test_env_and_env_str(xonsh_session: XonshBackend) -> None:
+    xonsh_session.env["XOXO_TEST_VAR"] = "v"
+    assert xonsh_session.env_str("XOXO_TEST_VAR") == "v"
+    assert xonsh_session.env_str("XOXO_TEST_UNSET") is None
+    assert xonsh_session.env_str("PATH") == os.environ["PATH"]  # detyped string
+
+
+def test_chdir_updates_pwd_and_oldpwd(
+    xonsh_session: XonshBackend, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before = os.getcwd()
+    monkeypatch.chdir(before)  # restores the cwd afterwards
+    xonsh_session.chdir(str(tmp_path))
+    assert os.getcwd() == str(tmp_path)
+    assert xonsh_session.env["PWD"] == str(tmp_path)
+    assert xonsh_session.env["OLDPWD"] == before
+
+
+def test_cd_alias_changes_directory(
+    xonsh_session: XonshBackend, tmp_path: Path
+) -> None:
+    before = os.getcwd()
+    try:
+        assert run(xonsh_session, Command(("cd", str(tmp_path)))) == (0,)
+        assert os.getcwd() == str(tmp_path)
+    finally:
+        os.chdir(before)
+
+
+def test_dirstack_is_mutable_list(xonsh_session: XonshBackend) -> None:
+    assert isinstance(xonsh_session.dirstack, list)
+
+
+def test_command_names(xonsh_session: XonshBackend) -> None:
+    names = xonsh_session.command_names()
+    assert names["cd"] == "alias"
+    assert names["sh"] == "executable"

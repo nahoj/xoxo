@@ -1,0 +1,151 @@
+"""The only module that imports xonsh (ARCHITECTURE.md §10.6).
+
+xonsh is used as a library: its subprocess pipeline, environment, aliases, builtins
+and job table. xoxo never uses its parser, its capture modes or its shell.
+"""
+
+import os
+import signal
+from collections.abc import Mapping, MutableMapping, Sequence
+from typing import Any, Literal
+
+from xonsh.built_ins import XSH
+from xonsh.dirstack import DIRSTACK
+from xonsh.execer import Execer
+from xonsh.procs.specs import run_subproc
+from xonsh.tools import XonshError
+
+from xoxo.runtime.backend import Proc
+from xoxo.runtime.types import Command, RedirectError
+
+# Redirect tuples understood by xonsh, by (fd, mode) and by (fd, target fd) for dups.
+_REDIRECTS = {
+    (0, "r"): "<",
+    (1, "w"): ">",
+    (1, "a"): ">>",
+    (2, "w"): "2>",
+    (2, "a"): "2>>",
+}
+_DUPS = {(2, 1): "2>&1", (1, 2): "1>&2"}
+
+# Status of a command that could not be started, as in a shell.
+_NOT_FOUND = 127
+# Status of a stopped (^Z) command, as in bash.
+_STOPPED = 128 + signal.SIGTSTP
+
+
+def _status(code: int | None) -> int:
+    """xonsh gives -n for a command killed by signal n; shells report 128+n."""
+    if code is None:
+        return _STOPPED
+    return 128 - code if code < 0 else code
+
+
+class XonshProc:
+    """A started xonsh pipeline."""
+
+    def __init__(self, pipeline: Any) -> None:
+        self._pipeline = pipeline
+        # Callable aliases run as threads inside xonsh and have no pid.
+        self.pids = tuple(int(p.pid) for p in pipeline.procs if p and p.pid)
+
+    def wait(self) -> tuple[int, ...]:
+        self._pipeline.end()
+        if self._pipeline.proc is None:  # xonsh could not start it (e.g. not found)
+            return (_NOT_FOUND,)
+        return tuple(_status(code) for code in self._pipeline.pipestatus)
+
+    @property
+    def done(self) -> bool:
+        pipeline = self._pipeline
+        return bool(
+            pipeline.ended or pipeline.proc is None or pipeline.proc.poll() is not None
+        )
+
+
+class _ExitedProc:
+    """What ``start`` returns for a pipeline that ended in `exit`."""
+
+    pids: tuple[int, ...] = ()
+    done = True
+
+    def __init__(self, status: int) -> None:
+        self._status = status
+
+    def wait(self) -> tuple[int, ...]:
+        return (self._status,)
+
+
+def _redirect(redirect: Any) -> tuple[str, ...]:
+    if redirect.mode == "dup":
+        return (_DUPS[(redirect.fd, redirect.target)],)
+    return (_REDIRECTS[(redirect.fd, redirect.mode)], str(redirect.target))
+
+
+class XonshBackend:
+    """``Backend`` implemented with xonsh. Load it once per process."""
+
+    def __init__(self, namespace: dict[str, Any]) -> None:
+        XSH.load(ctx=namespace, execer=Execer(filename="<xonsh>"))
+        # These two change what a "hiddenobject" pipeline does.
+        XSH.env["XONSH_SUBPROC_CMD_RAISE_ERROR"] = False
+        XSH.env["XONSH_CAPTURE_ALWAYS"] = False
+
+    def start(self, commands: Sequence[Command], *, background: bool) -> Proc:
+        cmds: list[Any] = []
+        envs: list[dict[str, str] | None] = []  # parallel to cmds, `|` included
+        for i, command in enumerate(commands):
+            if i:
+                cmds.append("|")
+                envs.append(None)
+            cmds.append([*command.argv, *map(_redirect, command.redirects)])
+            envs.append(dict(command.env) or None)
+        if background:
+            cmds.append("&")
+            envs.append(None)
+        try:
+            pipeline = run_subproc(cmds, captured="hiddenobject", envs=envs)
+        except XonshError as error:
+            raise RedirectError(str(error)) from error
+        except SystemExit as exit_:  # `exit`: reported through take_exit
+            code = exit_.code
+            return _ExitedProc(code if isinstance(code, int) else int(bool(code)))
+        return XonshProc(pipeline)
+
+    @property
+    def env(self) -> MutableMapping[str, object]:
+        return XSH.env  # type: ignore[no-any-return]
+
+    def env_str(self, name: str) -> str | None:
+        value = XSH.env.get_detyped(name)
+        return None if value is None else str(value)
+
+    @property
+    def dirstack(self) -> list[str]:
+        return DIRSTACK  # type: ignore[no-any-return]
+
+    def chdir(self, path: str) -> None:
+        previous = os.getcwd()
+        os.chdir(path)
+        XSH.env["OLDPWD"] = previous
+        XSH.env["PWD"] = os.getcwd()
+
+    def take_exit(self) -> int | None:
+        status = XSH.exit
+        XSH.exit = None
+        return None if status is None else int(status)
+
+    def setup_interactive(self) -> None:
+        from xonsh.main import _setup_controlling_terminal
+        from xonsh.procs.jobs import ignore_sigtstp
+
+        _setup_controlling_terminal()
+        ignore_sigtstp()
+        XSH.env["XONSH_INTERACTIVE"] = True
+
+    def command_names(self) -> Mapping[str, Literal["alias", "executable"]]:
+        names: dict[str, Literal["alias", "executable"]] = dict.fromkeys(
+            XSH.commands_cache.all_commands, "executable"
+        )
+        names.update(dict.fromkeys(XSH.aliases, "alias"))
+        return names
