@@ -784,7 +784,7 @@ real process, several statements per run.
 - [x] T4.11 Engine
 - [x] T4.12 `xoxo --complete`
 - [x] T4.13 REPL completion
-- [ ] T4.14 Budgets F2, F3, F5–F7
+- [x] T4.14 Budgets F2, F3, F5–F7
 
 Lessons from M2 that apply here: spans are buffer-relative; `EnvVar` and `User` spans
 cover the name only; `CmdArg.prefix` is the whole word (a provider that completes
