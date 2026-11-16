@@ -110,6 +110,28 @@ GOLDEN = [
 ]  # fmt: skip
 
 
+# Python (T5.4): the text as written, with `$NAME` and `$?` substituted.
+GOLDEN += [
+    ("x = 5", "x = 5"),
+    ("@ x = 1", "x = 1"),
+    ('$EDITOR = "vim"', "O.env['EDITOR'] = 'vim'"),
+    ("$X += 'a'", "O.env['X'] += 'a'"),
+    ("del $X", "del O.env['X']"),
+    ("@ print($HOME, $?)", "print(O.env['HOME'], O.last())"),
+    ('@ y = f"{$HOME}/x"', "y = f\"{O.env['HOME']}/x\""),
+    ("import json\nls", "import json\nO.run([O.cmd(['ls'])])"),
+    ("for f in xs:\n    $ echo a", "for f in xs:\n    O.run([O.cmd(['echo', 'a'])])"),
+    ("for f in xs: $ echo a", "for f in xs:\n    O.run([O.cmd(['echo', 'a'])])"),
+    ("x = 1; ls; y = 2", "x = 1\nO.run([O.cmd(['ls'])])\ny = 2"),
+    ("def f():\n    return $HOME\n$ f", "def f():\n    return O.env['HOME']\nO.run([O.cmd(['f'])])"),
+    ("@@\nx = 1\n$ ls", "x = 1\nO.run([O.cmd(['ls'])])"),
+    ("@ $X = $Y", "O.env['X'] = O.env['Y']"),
+    ("for $X in y: pass", "for O.env['X'] in y:\n    pass"),
+    ("@ with a as $X: pass", "with a as O.env['X']:\n    pass"),
+    ("@dec\ndef f(): pass", "@dec\ndef f():\n    pass"),
+]  # fmt: skip
+
+
 @pytest.mark.parametrize(("text", "expected"), GOLDEN)
 def test_golden(text: str, expected: str) -> None:
     assert unparse(text) == expected.replace("O.", "__xoxo__.")
@@ -142,6 +164,89 @@ def test_exec_against_ops_over_fake_backend() -> None:
         (Command(("echo", "done")),),
     ]
     assert session.last_result.rc == 0
+
+
+def run(
+    text: str, backend: FakeBackend | None = None
+) -> tuple[FakeBackend, dict[str, object]]:
+    """Compile ``text`` (a script) and run it over a fake backend."""
+    backend = backend or FakeBackend()
+    session = Session(backend, {})
+    namespace: dict[str, object] = {"__xoxo__": session.ops}
+    exec(compile_xoxo(SourceFile("<xoxo-1>", text), interactive=False), namespace)
+    return backend, namespace
+
+
+def test_python_assignments_run() -> None:
+    _, namespace = run("@ x = 1\nx += 1\nls")
+    assert namespace["x"] == 2
+
+
+def test_env_assignments_reach_the_commands() -> None:
+    backend, _ = run("$X = 'a'\necho $X")
+    assert backend.started == [(Command(("echo", "a")),)]
+    assert backend.env["X"] == "a"
+
+
+def test_env_augmented_assignment_and_del() -> None:
+    backend = FakeBackend()
+    backend.env["X"] = "a"
+    run("$X += 'b'\n$Y = $X\ndel $X", backend)
+    assert backend.env == {"Y": "ab"}
+
+
+def test_status_is_the_last_result() -> None:
+    _, namespace = run("false\nrc = $?.rc\nok = bool($?)", FakeBackend([(1,)]))
+    assert (namespace["rc"], namespace["ok"]) == (1, False)
+
+
+def test_reading_an_unset_variable_raises_what_the_environment_raises() -> None:
+    with pytest.raises(KeyError, match="NOPE"):
+        run("@ x = $NOPE")
+
+
+def test_a_block_with_a_command_runs_it_each_time() -> None:
+    backend, _ = run("for f in ['a', 'b']:\n    $ echo a\n    pass")
+    assert backend.started == [(Command(("echo", "a")),)] * 2
+
+
+# (source, message, the source text under the error)
+ERRORS = [
+    ("$? = 1", "cannot assign to `$?`", "$?"),
+    ("@ x = ($? := 1)", "cannot assign to `$?`", "$?"),
+    ("@ del $?", "cannot delete `$?`", "$?"),
+    ("$? += 1", "cannot assign to `$?`", "$?"),
+    ("@ f($X=1)", "a xoxo form cannot be used here", "$X"),
+    ("@ def f($X): pass", "a xoxo form cannot be used here", "$X"),
+    ("def f($X): pass", "a xoxo form cannot be used here", "$X"),
+    ("@ x.$Y", "a xoxo form cannot be used here", "$Y"),
+    ("@ import $X", "a xoxo form cannot be used here", "$X"),
+    ("@ from m import $X", "a xoxo form cannot be used here", "$X"),
+    ("@ lambda $X: 1", "a xoxo form cannot be used here", "$X"),
+    ("@ x = (1 +", "'(' was never closed", "("),
+    ("@ x = 1 +", "invalid syntax", ""),
+    ("é = 1 +\nx = 2", "invalid syntax", ""),
+    ("@ x = 1 +  $X é", "invalid syntax", "é"),
+    ("@ f(a b)", "invalid syntax. Perhaps you forgot a comma?", "a b"),
+    ("@ x = )", "unmatched `)`", ")"),  # the scanner's, not Python's
+    ("@ x = 1\n  y = 2", "unexpected indent", " "),
+    ("return 1", "'return' outside function", "return 1"),
+    ("é = 1; return 1", "'return' outside function", "return 1"),
+    ("nonlocal x", "nonlocal declaration not allowed at module level", "nonlocal x"),
+]
+
+
+@pytest.mark.parametrize(
+    ("text", "message", "covered"), ERRORS, ids=[e[0] for e in ERRORS]
+)
+def test_errors(text: str, message: str, covered: str) -> None:
+    with pytest.raises(XoxoSyntaxError) as raised:
+        compile_xoxo(SourceFile("<test>", text), interactive=True)
+    span = raised.value.diagnostic.span
+    assert (raised.value.diagnostic.message, text[span.start : span.end]) == (
+        message,
+        covered,
+    )
 
 
 def test_compile_registers_the_source_in_linecache() -> None:
@@ -191,7 +296,10 @@ def test_spec_line_lowering(text: str, expected: str) -> None:
 
 
 # SPEC §14 lines that M5 lowers as it goes (T5.11 pins them all).
-LOWERED_IN_M5 = {"$ type ls": "O.run([O.cmd(['type', 'ls'])])"}
+LOWERED_IN_M5 = {
+    "$ type ls": "O.run([O.cmd(['type', 'ls'])])",
+    "if not r: print(r.err)": "if not r:\n    print(r.err)",
+}
 
 
 @pytest.mark.parametrize(("text", "expected"), LOWERED_IN_M5.items())

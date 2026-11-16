@@ -133,24 +133,49 @@ def map_syntax_error(
     """A ``SyntaxError`` of the rewritten text as an error at the source. ``names``
     gives the source text of each placeholder, which the message may mention."""
     message = _PLACEHOLDER.sub(lambda m: names.get(m[0], m[0]), error.msg)
-    start = _error_offset(error.lineno, error.offset, rewritten)
-    if start is None:
+    start, stop = _error_range(error, rewritten, utf8=False)
+    if start is None or stop is None:
         return XoxoSyntaxError(Diagnostic(Span(0, 0), message), src)
-    stop = _error_offset(error.end_lineno, error.end_offset, rewritten)
-    # An end that is missing, or 0 or less, means one character.
-    if stop is None or error.end_offset is None or error.end_offset <= 0:
-        stop = min(start + 1, len(rewritten.text))
     first = posmap.to_source(start)
     last = max(posmap.to_source(stop, end=True), first)
     return XoxoSyntaxError(Diagnostic(Span(first, last), message), src)
 
 
-def _error_offset(line: int | None, column: int | None, text: SourceFile) -> int | None:
-    """The offset in ``text`` of a ``SyntaxError`` position (a line from 1, a column of
-    characters from 1), clamped to the text."""
+def source_syntax_error(error: SyntaxError, src: SourceFile) -> XoxoSyntaxError:
+    """A ``SyntaxError`` of ``compile`` as an error at the source: the tree it compiled
+    had source positions already. When CPython could not read the line (``text`` is
+    None) its columns are UTF-8 bytes, else characters."""
+    start, stop = _error_range(error, src, utf8=error.text is None)
+    span = Span(0, 0) if start is None or stop is None else Span(start, stop)
+    return XoxoSyntaxError(Diagnostic(span, error.msg), src)
+
+
+def _error_range(
+    error: SyntaxError, text: SourceFile, *, utf8: bool
+) -> tuple[int | None, int | None]:
+    """The offsets in ``text`` that a ``SyntaxError`` covers (None: no position). An
+    end that is missing, or 0 or less, means one character."""
+    start = _error_offset(error.lineno, error.offset, text, utf8)
+    if start is None:
+        return None, None
+    stop = _error_offset(error.end_lineno, error.end_offset, text, utf8)
+    if stop is None or error.end_offset is None or error.end_offset <= 0:
+        stop = min(start + 1, len(text.text))
+    return start, stop
+
+
+def _error_offset(
+    line: int | None, column: int | None, text: SourceFile, utf8: bool
+) -> int | None:
+    """The offset in ``text`` of a ``SyntaxError`` position (a line from 1, a column
+    from 1 in characters or, with ``utf8``, bytes), clamped to the text."""
     if line is None or column is None:
         return None
     if line > text.line_count:
         return len(text.text)
-    chars = len(text.line_text(line))
-    return text.offset(line, min(max(column - 1, 0), chars))
+    column = max(column - 1, 0)
+    if utf8:
+        return text.offset_of_utf8(
+            line, min(column, len(text.line_text(line).encode()))
+        )
+    return text.offset(line, min(column, len(text.line_text(line))))

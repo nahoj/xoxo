@@ -167,7 +167,8 @@ xoxo/
 │   │   ├── abi.py
 │   │   ├── posmap.py
 │   │   ├── prewrite.py
-│   │   ├── lower.py
+│   │   ├── lower.py          P regions: rewrite, parse, remap, substitute the holes
+│   │   ├── lower_u.py        U nodes (M5): pipelines, commands, words
 │   │   └── checks.py
 │   ├── runtime/              semantics of §3–§9, backend-agnostic. stdlib only…
 │   │   ├── __init__.py
@@ -260,9 +261,10 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `syntax.sexpr` | AST printer | `sexpr(node) -> str` (one-line s-expression; parser tests, `--dump ast`) | nodes |
 | `compiler` (`__init__`) | facade | `compile_xoxo(src: SourceFile, *, interactive: bool) -> CodeType` (registers source in `linecache` and in a registry of xoxo sources); `source_of(filename) -> SourceFile \| None` (for error carets, §11) | all of compiler |
 | `compiler.abi` | names used by generated code | `OPS = "__xoxo__"`, method name constants | – |
-| `compiler.posmap` | rewritten → source positions | `PosMap` (segments), `remap(tree, posmap, src)`, `map_syntax_error(err, posmap, src)` | source |
+| `compiler.posmap` | rewritten → source positions | `PosMap` (`copy`, `replace`, `to_source`), `remap(tree, posmap, rewritten, src)`, `map_syntax_error(err, posmap, rewritten, src, names)`, `source_syntax_error(err, src)` (for `compile()`) | source |
 | `compiler.prewrite` | P region → Python text | `rewrite(region: PRegion, names: Iterator[int]) -> Rewritten(text, holes: dict[str, Hole], posmap)` | nodes, posmap |
-| `compiler.lower` | AST lowering | `lower_module(mod: Module, src, *, interactive) -> ast.Module` | prewrite, nodes, abi, checks |
+| `compiler.lower` | P regions to Python AST (M5) | `lower_module(mod: Module, src, *, interactive) -> ast.Module` | prewrite, posmap, lower_u, nodes, abi, checks |
+| `compiler.lower_u` | U nodes to Python AST (M5) | `ULowering(src)`: `.ulist(node) -> ast.expr`, `.at(node, span)`; `call(method, args, keywords)` | nodes, abi |
 | `compiler.checks` | static rules on Python AST | `check_effect(stmt)`, `check_function_side(expr)` (no `await`/`yield`/`:=`), `free_it(expr) -> bool` | – |
 | `runtime.types` | values crossing the seam and visible to users | `Command`, `Redirect`, `Result`, `Job`, `CommandError`, `ExpansionError`, `RedirectError` (§6.4) | – |
 | `runtime.backend` | **the seam** | `Backend`, `Proc` protocols (§10.5) | types |

@@ -141,7 +141,7 @@ def test_a_block_waits_for_the_empty_line(
     captured = capfd.readouterr()
     assert ran == ["if x:\n    y\n    ", "echo after"]  # indented by the shell
     assert captured.out == "after\n"
-    assert "Python statements: not implemented yet" in captured.err
+    assert "NameError: name 'x' is not defined" in captured.err
 
 
 def test_a_one_line_compound_statement_runs_at_once(

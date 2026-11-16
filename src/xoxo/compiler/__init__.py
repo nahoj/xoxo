@@ -5,6 +5,7 @@ import linecache
 from types import CodeType
 
 from xoxo.compiler.lower import lower_module
+from xoxo.compiler.posmap import source_syntax_error
 from xoxo.syntax import SourceFile, parse
 
 __all__ = ["compile_xoxo"]
@@ -18,7 +19,10 @@ def compile_xoxo(src: SourceFile, *, interactive: bool) -> CodeType:
     """
     tree = lower_module(parse(src), src, interactive=interactive)
     ast.fix_missing_locations(tree)
-    code = compile(tree, src.name, "exec")
+    try:
+        code = compile(tree, src.name, "exec")
+    except SyntaxError as error:  # `return` outside a function, `nonlocal` at top
+        raise source_syntax_error(error, src) from None
     _register_source(src)
     return code
 
