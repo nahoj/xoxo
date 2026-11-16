@@ -15,6 +15,8 @@ from xoxo.syntax.nodes import (
     Lit,
     Module,
     PRegion,
+    Redir,
+    RedirOp,
     Status,
     UCommand,
     UList,
@@ -37,7 +39,6 @@ _NOT_IMPLEMENTED = {
     Tok.AND_AND: "`&&` and `||`",
     Tok.OR_OR: "`&&` and `||`",
     Tok.AMP: "`&`",
-    Tok.REDIR: "redirections",
     Tok.CAPTURE: "captures",
     Tok.VPIPE: "`|>`",
     Tok.LPIPE: "`<|`",
@@ -46,6 +47,14 @@ _NOT_IMPLEMENTED = {
     Tok.OPEN_P: "`@ `",
     Tok.OPEN_U: "`$ `",
 }
+# The redirection operators as (fd, operation, fd merged into when it is a `dup`).
+_REDIRECTS: dict[str, tuple[int, RedirOp, int | None]] = {
+    "<": (0, "<", None), "<<<": (0, "<<<", None),
+    ">": (1, ">", None), ">>": (1, ">>", None),
+    "&>": (1, "&>", None), "&>>": (1, "&>>", None),
+    "2>": (2, ">", None), "2>>": (2, ">>", None),
+    "2>&1": (2, "dup", 1), "1>&2": (1, "dup", 2), ">&2": (1, "dup", 2),
+}  # fmt: skip
 # Tokens that start or continue a word.
 _WORD_START = frozenset(
     {
@@ -180,9 +189,12 @@ class _Parser:
         token before them."""
         assigns: list[EnvAssign] = []
         words: list[Word] = []
+        redirects: list[Redir] = []
         while (token := self._peek()) is not None:
             if token.kind is Tok.ENV_ASSIGN and not words:
                 assigns.append(self._env_assign())
+            elif token.kind is Tok.REDIR:
+                redirects.append(self._redirect())
             elif token.kind in _WORD_START:
                 words.append(self._word())
             else:
@@ -195,15 +207,27 @@ class _Parser:
             assert token is not None
             raise self._fail(token, "missing command before `|`")
         self._check_command_name(words[0])
-        first = assigns[0] if assigns else words[0]
-        span = Span(first.span.start, words[-1].span.end)
-        return UCommand(span, tuple(assigns), tuple(words), ())
+        items: list[EnvAssign | Word | Redir] = [*assigns, *words, *redirects]
+        span = Span(min(i.span.start for i in items), max(i.span.end for i in items))
+        return UCommand(span, tuple(assigns), tuple(words), tuple(redirects))
 
     def _check_command_name(self, word: Word) -> None:
         """A glob in command position is an error (SPEC §5.1)."""
         for part in word.parts:
             if isinstance(part, Lit) and not part.quoted and _GLOB.search(part.text):
                 raise self._fail_span(part.span, "a glob cannot be a command name")
+
+    def _redirect(self) -> Redir:
+        """A redirection and its target word (a `dup` has none)."""
+        token = self._next()
+        fd, op, merged = _REDIRECTS[str(token.value)]
+        if merged is not None:
+            return Redir(Span(token.start, token.end), fd, op, merged)
+        following = self._peek()
+        if following is None or following.kind not in _WORD_START:
+            raise self._fail(token, f"`{token.value}` needs a target")
+        target = self._word()
+        return Redir(Span(token.start, target.span.end), fd, op, target)
 
     def _env_assign(self) -> EnvAssign:
         """`NAME=` and the word attached to it, which may be empty."""

@@ -112,6 +112,57 @@ def test_expansion_errors_are_one_line_with_status_1(xoxo) -> None:  # type: ign
     assert (done.stderr, done.returncode) == ("xoxo: $NOPE_XOXO is not set\n", 1)
 
 
+def test_output_redirections(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    (tmp_path / "home").mkdir()
+    done = xoxo("-c", "echo one > out; echo two >> out; echo three > 'a b'; cat out")
+    assert (done.stdout, done.returncode) == ("one\ntwo\n", 0), done.stderr
+    assert (tmp_path / "a b").read_text() == "three\n"
+    done = xoxo("-c", "echo x > $HOME/h; echo y >> ~/h; cat ~/h")
+    assert done.stdout == "x\ny\n", done.stderr
+
+
+def test_error_and_both_redirections(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    both = "sh -c 'echo o; echo e >&2'"
+    done = xoxo("-c", f"{both} 2> err; {both} 2>> err; {both} &> all; {both} &>> all")
+    assert done.stdout == "o\no\n"  # stderr went to the file, stdout to the terminal
+    assert (tmp_path / "err").read_text() == "e\ne\n"
+    assert (tmp_path / "all").read_text().splitlines().count("o") == 2
+    assert (tmp_path / "all").read_text().splitlines().count("e") == 2
+
+
+def test_stderr_merged_into_a_pipe(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", "sh -c 'echo o; echo e >&2' 2>&1 | tr a-z A-Z")
+    assert (done.stdout, done.returncode) == ("O\nE\n", 0), done.stderr
+    done = xoxo("-c", "sh -c 'echo o' 1>&2")
+    assert (done.stdout, done.stderr) == ("", "o\n")
+
+
+def test_input_redirections(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    (tmp_path / "in").write_text("b\na\n")
+    done = xoxo("-c", 'sort < in > sorted; cat sorted; cat <<< "a b"; wc -l < in')
+    assert (done.stdout, done.returncode) == ("a\nb\na b\n2\n", 0), done.stderr
+    done = xoxo("-c", "tr a-z A-Z <<< $HOME/x | tr -d /")
+    assert done.stdout.endswith("X\n")
+
+
+def test_redirection_errors_are_one_line_with_status_1(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    (tmp_path / "a.log").write_text("")
+    (tmp_path / "b.log").write_text("")
+    done = xoxo("-c", "echo hi > *.log; echo not-reached")
+    assert (done.stdout, done.returncode) == ("", 1)
+    assert done.stderr == "xoxo: redirection target: expands to 2 words, expected one\n"
+    done = xoxo("-c", "echo hi > /nonexistent/x")
+    assert (done.stderr, done.returncode) == (
+        "xoxo: /nonexistent/x: no such file or directory\n",
+        1,
+    )
+    done = xoxo("-c", "cat < nope")
+    assert (done.stderr, done.returncode) == (
+        "xoxo: nope: no such file or directory\n",
+        1,
+    )
+
+
 def test_a_glob_cannot_be_a_command(xoxo) -> None:  # type: ignore[no-untyped-def]
     done = xoxo("-c", "*.py")
     assert done.returncode == 1

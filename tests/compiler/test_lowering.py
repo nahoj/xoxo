@@ -72,6 +72,23 @@ GOLDEN = [
         "O.run([O.cmd(['cmd'], env=[('A', O.word(('bare', '~/x'), glob=False)),"
         " ('B', '*.py'), ('C', O.word(('env', 'X'), glob=False)), ('D', 'a b')])])",
     ),
+    # redirections (T3.9)
+    ("cat < f", "O.run([O.cmd(['cat'], redirects=[O.redir(0, '<', 'f')])])"),
+    ("ls > $X", "O.run([O.cmd(['ls'], redirects=[O.redir(1, '>', O.word(('env', 'X')))])])"),
+    ("ls 2>&1", "O.run([O.cmd(['ls'], redirects=[O.redir(2, 'dup', 1)])])"),
+    ('cat <<< "a b"', "O.run([O.cmd(['cat'], redirects=[O.redir(0, '<<<', 'a b')])])"),
+    (
+        "sort < f > g 2>> e",
+        "O.run([O.cmd(['sort'], redirects=[O.redir(0, '<', 'f'),"
+        " O.redir(1, '>', 'g'), O.redir(2, '>>', 'e')])])",
+    ),
+    ("ls > *.log", "O.run([O.cmd(['ls'], redirects=[O.redir(1, '>', O.word(('bare', '*.log')))])])"),
+    ("ls &> ~/o", "O.run([O.cmd(['ls'], redirects=[O.redir(1, '&>', O.word(('bare', '~/o')))])])"),
+    (
+        "A=1 sort < f | wc 2>&1",
+        "O.run([O.cmd(['sort'], redirects=[O.redir(0, '<', 'f')], env=[('A', '1')]),"
+        " O.cmd(['wc'], redirects=[O.redir(2, 'dup', 1)])], joins=('|',))",
+    ),
 ]  # fmt: skip
 
 

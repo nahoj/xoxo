@@ -23,8 +23,10 @@ def sexpr(node: object) -> str:
             return f"(ulist{_items(operands)})"
         case n.UPipeline(elements=elements):
             return f"(pipe{_items(elements)})"
-        case n.UCommand(assigns=assigns, words=words):
-            return f"(cmd{_items(assigns)}{_items(words)})"
+        case n.UCommand(assigns=assigns, words=words, redirects=redirects):
+            return f"(cmd{_items(assigns)}{_items(words)}{_items(redirects)})"
+        case n.Redir(fd=fd, op=op, target=target):
+            return f"(redir {fd} {op} {sexpr(target)})"
         case n.EnvAssign(name=name, value=value):
             return f"(set {name} {sexpr(value)})"
         case n.Word(parts=(n.Lit(text=text, quoted=False),)):

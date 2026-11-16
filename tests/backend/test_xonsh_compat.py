@@ -147,3 +147,19 @@ def test_unopenable_target_raises_xonsh_error(xonsh_session: XonshBackend) -> No
         run_subproc(
             [["true", (">", "/nonexistent/x")]], captured="hiddenobject", envs=[None]
         )
+
+
+def test_xonsh_refuses_stdout_redirected_in_the_middle_of_a_pipeline(
+    xonsh_session: XonshBackend,
+) -> None:
+    """A known limit: `echo o 1>&2 | cat` is valid in bash, an error in xonsh. If xonsh
+    ever accepts it, this test fails and the limit can be dropped from the docs."""
+    from xonsh.procs.specs import run_subproc
+    from xonsh.tools import XonshError
+
+    with pytest.raises(XonshError, match="Multiple redirections"):
+        run_subproc(
+            [["echo", "o", ("1>&2",)], "|", ["cat"]],
+            captured="hiddenobject",
+            envs=[None] * 3,
+        )

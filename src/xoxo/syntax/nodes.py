@@ -94,13 +94,16 @@ class Group:
     redirects: tuple[Redir, ...]
 
 
+RedirOp = Literal["<", "<<<", ">", ">>", "&>", "&>>", "dup"]
+
+
 @dataclass(frozen=True, slots=True)
 class Redir:
     """A redirection; ``target`` is an fd number for `dup` (`2>&1`: fd=2, target=1)."""
 
     span: Span
     fd: int  # 0, 1, 2
-    op: Literal["<", "<<<", ">", ">>", "&>", "&>>", "dup"]
+    op: RedirOp
     target: Word | int
 
 

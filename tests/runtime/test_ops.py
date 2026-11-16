@@ -42,10 +42,61 @@ def test_cmd_builds_a_command_from_constant_words() -> None:
     assert session.ops.cmd(["ls", "-la"]) == Command(("ls", "-la"))
 
 
-def test_cmd_rejects_redirections_until_t3_9() -> None:
+# --- redirections --------------------------------------------------------------------
+
+# (fd, op, target, redirects)
+REDIRS = [
+    (0, "<", "in", [Redirect(0, "r", "in")]),
+    (1, ">", "out", [Redirect(1, "w", "out")]),
+    (1, ">>", "out", [Redirect(1, "a", "out")]),
+    (2, ">", "err", [Redirect(2, "w", "err")]),
+    (2, ">>", "err", [Redirect(2, "a", "err")]),
+    (1, "&>", "both", [Redirect(1, "w", "both"), Redirect(2, "dup", 1)]),
+    (1, "&>>", "both", [Redirect(1, "a", "both"), Redirect(2, "dup", 1)]),
+    (2, "dup", 1, [Redirect(2, "dup", 1)]),
+    (1, "dup", 2, [Redirect(1, "dup", 2)]),
+    (1, ">", ["one"], [Redirect(1, "w", "one")]),  # a word that expanded to a list
+]
+
+
+@pytest.mark.parametrize(("fd", "op", "target", "expected"), REDIRS)
+def test_redir(
+    fd: int, op: str, target: str | list[str] | int, expected: list[Redirect]
+) -> None:
     _, session = make()
-    with pytest.raises(NotImplementedError, match="M3"):
-        session.ops.cmd(["ls"], redirects=[object()])
+    assert session.ops.redir(fd, op, target) == expected
+
+
+@pytest.mark.parametrize("target", [[], ["a", "b"]])
+def test_a_redirection_target_is_exactly_one_string(target: list[str]) -> None:
+    _, session = make()
+    with pytest.raises(ExpansionError, match=f"expands to {len(target)} words"):
+        session.ops.redir(1, ">", target)
+
+
+def test_here_string_is_a_temp_file_with_a_newline() -> None:
+    backend, session = make()
+    (redirect,) = session.ops.redir(0, "<<<", "a b")
+    assert (redirect.fd, redirect.mode) == (0, "r")
+    assert Path(str(redirect.target)).read_bytes() == b"a b\n"
+    assert session.temp.owns(str(redirect.target))
+    o = session.ops
+    o.run([o.cmd(["cat"], redirects=[[redirect]])])
+    assert backend.stdin_seen == [b"a b\n"]
+    assert not Path(str(redirect.target)).exists()  # removed after the run
+
+
+def test_cmd_collects_redirections_in_the_order_written() -> None:
+    o = make()[1].ops
+    command = o.cmd(
+        ["sort"],
+        redirects=[o.redir(0, "<", "f"), o.redir(1, ">", "g"), o.redir(2, ">>", "e")],
+    )
+    assert command.redirects == (
+        Redirect(0, "r", "f"),
+        Redirect(1, "w", "g"),
+        Redirect(2, "a", "e"),
+    )
 
 
 def test_cmd_flattens_list_words() -> None:

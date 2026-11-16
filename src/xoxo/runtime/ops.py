@@ -1,15 +1,15 @@
 """`Ops`: the ABI of generated code (ARCHITECTURE.md §10.1).
 
 One instance per session, bound to ``__xoxo__`` in every namespace the shell executes
-in. Words, `NAME=value` prefixes and pipelines (with captures and stdin values) exist
-so far; the other methods say which milestone adds them.
+in. Words, `NAME=value` prefixes, redirections and pipelines (with captures and stdin
+values) exist so far; the other methods say which milestone adds them.
 """
 
 import shlex
 from collections.abc import MutableMapping, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, NoReturn
+from typing import TYPE_CHECKING, Literal
 
 from xoxo.runtime.convert import to_stdin_bytes
 from xoxo.runtime.expand import Part, expand_word
@@ -26,10 +26,6 @@ class _NoStdin:
 
 
 NO_STDIN = _NoStdin()  # "no stdin value", since None is a value
-
-
-def _later(what: str, milestone: str) -> NoReturn:
-    raise NotImplementedError(f"{what}: not implemented yet ({milestone})")
 
 
 def _wire(
@@ -100,19 +96,50 @@ class Ops:
         """
         return expand_word(parts, self._expansion_env, glob=glob)
 
+    def redir(self, fd: int, op: str, target: str | list[str] | int) -> list[Redirect]:
+        """The redirections that one written redirection stands for (SPEC §5.4).
+
+        ``op`` is `<`, `<<<`, `>`, `>>`, `&>`, `&>>` or `dup` (``target`` is then the
+        fd that ``fd`` is merged into); any other target must be exactly one string.
+        `<<<` writes its string and a newline to a temp file, that `run` removes.
+        """
+        if isinstance(target, int):
+            return [Redirect(fd, "dup", target)]
+        words = [target] if isinstance(target, str) else target
+        if len(words) != 1:
+            raise ExpansionError(
+                f"redirection target: expands to {len(words)} words, expected one"
+            )
+        (word,) = words
+        match op:
+            case "<":
+                return [Redirect(0, "r", word)]
+            case "<<<":
+                path = self._session.temp.temp_path()
+                path.write_bytes(to_stdin_bytes(word + "\n"))
+                return [Redirect(0, "r", str(path))]
+            case ">":
+                return [Redirect(fd, "w", word)]
+            case ">>":
+                return [Redirect(fd, "a", word)]
+            case "&>":  # stderr goes wherever stdout does (decision 28)
+                return [Redirect(1, "w", word), Redirect(2, "dup", 1)]
+            case "&>>":
+                return [Redirect(1, "a", word), Redirect(2, "dup", 1)]
+        raise ValueError(f"unknown redirection {op!r}")
+
     def cmd(
         self,
         argv: Sequence[str | list[str]],
         *,
-        redirects: Sequence[object] = (),
+        redirects: Sequence[list[Redirect]] = (),
         env: Sequence[tuple[str, str | list[str]]] = (),
     ) -> Command:
         """A command from expanded words: a word that expanded to a list is flattened.
 
-        Each ``env`` value must be exactly one string (decision 45).
+        ``redirects`` are the results of ``redir``, in the order written. Each ``env``
+        value must be exactly one string (decision 45).
         """
-        if redirects:
-            _later("redirections", "M3")
         words = [
             w for item in argv for w in ([item] if isinstance(item, str) else item)
         ]
@@ -126,7 +153,8 @@ class Ops:
                     f"{name}=: expands to {len(values)} words, expected one"
                 )
             prefixes[name] = values[0]
-        return Command(tuple(words), env=prefixes)
+        flat = tuple(r for group in redirects for r in group)
+        return Command(tuple(words), flat, prefixes)
 
     def run(
         self,
@@ -150,6 +178,10 @@ class Ops:
             out = files.new() if capture in ("out", "both") else None
             err = files.new() if capture in ("err", "both") else None
             stdin_file = None if feed is None else files.new(feed)
+            for command in cmds:  # here-strings made while the words were expanded
+                for r in command.redirects:
+                    if r.mode == "r" and self._session.temp.owns(str(r.target)):
+                        files.adopt(str(r.target))
             wired = _wire(cmds, joins, stdin_file, out, err)
             flush_std()
             rcs = self._session.backend.start(wired, background=False).wait()

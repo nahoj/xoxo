@@ -9,5 +9,6 @@ OPS = "__xoxo__"  # the ``Ops`` instance, bound in every execution namespace
 CMD = "cmd"
 RUN = "run"
 WORD = "word"
+REDIR = "redir"
 
-METHODS = (CMD, RUN, WORD)
+METHODS = (CMD, RUN, WORD, REDIR)

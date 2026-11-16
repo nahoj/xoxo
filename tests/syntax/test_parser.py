@@ -239,3 +239,71 @@ def test_spans_of_words() -> None:
 def test_an_empty_value_has_a_span_after_the_equals_sign() -> None:
     value = only_command("FOO= cmd").assigns[0].value
     assert (value.span.start, value.span.end, value.parts) == (4, 4, ())
+
+
+# Redirections (T3.9): `(redir fd op target)`; a `dup` has the fd to merge into.
+REDIRECTIONS = [
+    ("cat < f", cmd("cat", "(redir 0 < f)")),
+    ('cat <<< "a b"', cmd("cat", '(redir 0 <<< (word "a b"))')),
+    ("ls > f", cmd("ls", "(redir 1 > f)")),
+    ("ls >> f", cmd("ls", "(redir 1 >> f)")),
+    ("ls &> f", cmd("ls", "(redir 1 &> f)")),
+    ("ls &>> f", cmd("ls", "(redir 1 &>> f)")),
+    ("ls 2> f", cmd("ls", "(redir 2 > f)")),
+    ("ls 2>> f", cmd("ls", "(redir 2 >> f)")),
+    ("ls 2>&1", cmd("ls", "(redir 2 dup 1)")),
+    ("ls 1>&2", cmd("ls", "(redir 1 dup 2)")),
+    ("ls >&2", cmd("ls", "(redir 1 dup 2)")),
+    ("ls >f", cmd("ls", "(redir 1 > f)")),  # no space needed
+    ("echo a>f", cmd("echo", "a", "(redir 1 > f)")),
+    ("ls > $X/out", cmd("ls", "(redir 1 > (word $X /out))")),
+    ("ls > '~/a b'", cmd("ls", "(redir 1 > (word '~/a b'))")),
+    ("ls > *.log", cmd("ls", "(redir 1 > *.log)")),  # one target after expansion
+    ("sort < f > g 2>> e", cmd("sort", "(redir 0 < f)", "(redir 1 > g)", "(redir 2 >> e)")),
+    ("echo hi 2>&1 > f", cmd("echo", "hi", "(redir 2 dup 1)", "(redir 1 > f)")),  # as written
+    ("> f echo hi", cmd("echo", "hi", "(redir 1 > f)")),  # before the command name
+    ("A=1 sort < f", cmd("(set A 1)", "sort", "(redir 0 < f)")),
+    ("ls 2>&1 | wc", "(module (ulist (pipe (cmd ls (redir 2 dup 1)) (cmd wc))))"),
+    ("a > b | c < d", "(module (ulist (pipe (cmd a (redir 1 > b)) (cmd c (redir 0 < d)))))"),
+    ("ls 2>/dev/null", cmd("ls", "(redir 2 > /dev/null)")),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"), REDIRECTIONS, ids=[r[0] for r in REDIRECTIONS]
+)
+def test_redirections(text: str, expected: str) -> None:
+    assert p(text) == expected
+
+
+def test_spans_of_redirections() -> None:
+    command = only_command("ls >> out 2>&1 < 'a b'")
+    appended, dup, source = command.redirects
+    assert [(r.span.start, r.span.end) for r in command.redirects] == [
+        (3, 9),
+        (10, 14),
+        (15, 22),
+    ]
+    assert (appended.target.span.start, appended.target.span.end) == (6, 9)
+    assert (dup.fd, dup.op, dup.target) == (2, "dup", 1)
+    assert (command.span.start, command.span.end) == (0, 22)
+    assert source.target.parts[0].text == "a b"
+
+
+@pytest.mark.parametrize(
+    ("text", "span"),
+    [("ls >", (3, 4)), ("ls 2>", (3, 5)), ("ls &>", (3, 5)), ("ls > | wc", (3, 4))],
+)
+def test_a_redirection_without_a_target_is_a_capture_for_later(
+    text: str, span: tuple[int, int]
+) -> None:
+    with pytest.raises(XoxoSyntaxError, match="captures: not implemented yet") as info:
+        parse(SourceFile("t", text))
+    assert (info.value.diagnostic.span.start, info.value.diagnostic.span.end) == span
+
+
+def test_a_redirection_that_cannot_capture_needs_a_target() -> None:
+    with pytest.raises(XoxoSyntaxError, match="`<` needs a target"):
+        parse(SourceFile("t", "cat <"))
+    with pytest.raises(XoxoSyntaxError, match="`>` needs a target"):
+        parse(SourceFile("t", "ls > > f"))

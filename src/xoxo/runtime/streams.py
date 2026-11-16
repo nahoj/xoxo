@@ -26,6 +26,10 @@ class TempDir:
             self._path = Path(tempfile.mkdtemp(prefix="xoxo-"))
         return self._path / str(next(self._numbers))
 
+    def owns(self, path: str) -> bool:
+        """Whether ``path`` is a file of this directory."""
+        return self._path is not None and Path(path).parent == self._path
+
     def cleanup(self) -> None:
         """Remove the directory and what is left in it."""
         if self._path is not None:
@@ -47,6 +51,10 @@ class TempFiles:
         if content is not None:
             path.write_bytes(content)
         return path
+
+    def adopt(self, path: str) -> None:
+        """Take over a temp file that another operation made (a here-string)."""
+        self._paths.append(Path(path))
 
     def text(self, path: Path) -> str:
         """What a command wrote there, decoded; nothing if it never ran."""

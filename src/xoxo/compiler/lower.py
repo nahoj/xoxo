@@ -22,6 +22,7 @@ from xoxo.syntax.nodes import (
     Lit,
     Module,
     PRegion,
+    Redir,
     Status,
     UCommand,
     UList,
@@ -94,16 +95,28 @@ class _Lowering:
         return self._at(_call(abi.RUN, [cmds], keywords), pipeline.span)
 
     def _cmd(self, command: UCommand | Group) -> ast.Call:
-        if not isinstance(command, UCommand) or command.redirects:
+        if not isinstance(command, UCommand):
             raise self._unsupported(command.span, "this command form")
         words = ast.List(elts=[self._word(w) for w in command.words], ctx=ast.Load())
         keywords: list[ast.keyword] = []
+        if command.redirects:
+            redirects = ast.List(
+                elts=[self._redir(r) for r in command.redirects], ctx=ast.Load()
+            )
+            keywords.append(ast.keyword("redirects", redirects))
         if command.assigns:
             assigns = ast.List(
                 elts=[self._assign(a) for a in command.assigns], ctx=ast.Load()
             )
             keywords.append(ast.keyword("env", assigns))
         return self._at(_call(abi.CMD, [words], keywords), command.span)
+
+    def _redir(self, redir: Redir) -> ast.Call:
+        """`O.redir(fd, op, target)`; a `dup` has the fd to merge into, not a word."""
+        target = redir.target
+        value = ast.Constant(target) if isinstance(target, int) else self._word(target)
+        args: list[ast.expr] = [ast.Constant(redir.fd), ast.Constant(redir.op), value]
+        return self._at(_call(abi.REDIR, args, []), redir.span)
 
     def _assign(self, assign: EnvAssign) -> ast.Tuple:
         """`NAME=value` as ``(name, word)``; the value is not globbed (decision 45)."""
