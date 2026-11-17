@@ -55,6 +55,40 @@ CHAINS = [
      "int(O.text(O.run([O.cmd(['ls']), O.cmd(['wc'])], joins=('|',), capture='out')))"),
     ("a && b |> f",
      "O.run([O.cmd(['a'])]) and f(O.text(O.run([O.cmd(['b'])], capture='out')))"),
+    # `<|` and `|$` (T6.7)
+    ("p <| x", "O.check(O.run([O.cmd(['p'])], stdin=x))"),
+    ("jq . <| json.dumps(rows)", "O.check(O.run([O.cmd(['jq', '.'])], stdin=json.dumps(rows)))"),
+    ("p | q <| x", "O.check(O.run([O.cmd(['p']), O.cmd(['q'])], joins=('|',), stdin=x))"),
+    ("! p <| x", "O.run([O.cmd(['p'])], stdin=x, bang=True)"),
+    ("cat <| x |> len", "len(O.text(O.run([O.cmd(['cat'])], capture='out', stdin=x)))"),
+    ("@ y = f <| g(x)", "y = f(g(x))"),
+    ("@ y = f <| g(x) |> h", "y = h(f(g(x)))"),
+    ("@ y = x |> f <| z", "y = f(x)(z)"),  # left associative: `(x |> f) <| z`
+    ("@ y = f(it) <| z", "y = (lambda it: f(it))(z)"),
+    ("@ y = f <| (g <| x)", "y = f(g(x))"),
+    ("@ x |$ p", "O.feed(x, [O.cmd(['p'])])"),
+    ("@ rows |> json.dumps |$ jq .", "O.feed(json.dumps(rows), [O.cmd(['jq', '.'])])"),
+    ("@ x |$ p | q", "O.feed(x, [O.cmd(['p']), O.cmd(['q'])], joins=('|',))"),
+    ("@ x |$ ! p", "O.feed(x, [O.cmd(['p'])], bang=True)"),
+    ("x |$ ! p",
+     "O.feed(O.text(O.run([O.cmd(['x'])], capture='out')), [O.cmd(['p'])], bang=True)"),
+    ("ls |$ wc -l",
+     "O.check(O.feed(O.text(O.run([O.cmd(['ls'])], capture='out')), [O.cmd(['wc', '-l'])]))"),
+    ("ls |> it.upper() |$ wc -l",
+     "O.check(O.feed((lambda it: it.upper())(O.text(O.run([O.cmd(['ls'])], capture='out'))),"
+     " [O.cmd(['wc', '-l'])]))"),
+    ("p <| x |$ q",
+     "O.check(O.feed(O.text(O.run([O.cmd(['p'])], capture='out', stdin=x)), [O.cmd(['q'])]))"),
+    ("@ x |$ a |> f",  # the output of `x |$ a` is the value
+     "f(O.text(O.feed(x, [O.cmd(['a'])], capture='out')))"),
+    ("@ x |$ a |$ b",
+     "O.feed(O.text(O.feed(x, [O.cmd(['a'])], capture='out')), [O.cmd(['b'])])"),
+    ("make && x |$ p",
+     "O.run([O.cmd(['make'])]) and O.check(O.feed(O.text(O.run([O.cmd(['x'])], capture='out')), [O.cmd(['p'])]))"),
+    ("a <| x && b", "O.run([O.cmd(['a'])], stdin=x) and O.check(O.run([O.cmd(['b'])]))"),
+    ("a |$ b || c",
+     "O.feed(O.text(O.run([O.cmd(['a'])], capture='out')), [O.cmd(['b'])])"
+     " or O.check(O.run([O.cmd(['c'])]))"),
     ("make && @ g(x |> f)", "O.run([O.cmd(['make'])]) and g(f(x))"),
     ("if $ ls |> len:\n    pass",
      "if len(O.text(O.run([O.cmd(['ls'])], capture='out'))):\n    pass"),
@@ -93,6 +127,12 @@ STATEMENTS = [
      "O.run([O.cmd(['a'])]) and f(O.text(O.run([O.cmd(['b'])], capture='out')))",
      "O.run([O.cmd(['a'])]) and f(O.text(O.run([O.cmd(['b'])], capture='out')))"),
     ("a || @ x |> f", "O.run([O.cmd(['a'])]) or f(x)", "O.run([O.cmd(['a'])]) or f(x)"),
+    # `|$` and `p <| x` show nothing, at the prompt or as a P statement
+    ("p <| x", "O.run([O.cmd(['p'])], stdin=x)", "O.check(O.run([O.cmd(['p'])], stdin=x))"),
+    ("x |$ p", "O.feed(O.text(O.run([O.cmd(['x'])], capture='out')), [O.cmd(['p'])])",
+     "O.check(O.feed(O.text(O.run([O.cmd(['x'])], capture='out')), [O.cmd(['p'])]))"),
+    ("@ x |$ p", "O.feed(x, [O.cmd(['p'])])", "O.feed(x, [O.cmd(['p'])])"),
+    ("@ f <| x", "O.display(f(x))", "f(x)"),
     # a block is not the top level
     ("if x:\n    $ ls |> len",
      "if x:\n    len(O.text(O.run([O.cmd(['ls'])], capture='out')))",
@@ -179,3 +219,84 @@ def test_await_and_yield_are_refused_in_a_stage_that_becomes_a_lambda() -> None:
         XoxoSyntaxError, match="`await` is not supported inside a value pipe"
     ):
         unparse("@ y = x |> f(it, await g())")
+
+
+def test_a_stdin_value_is_written_as_spec_8_3_says(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for text, expected in [
+        ("@ 'ab' |$ cat", b"ab\n"),
+        ("@ 'ab\\n' |$ cat", b"ab\n"),
+        ("@ b'ab' |$ cat", b"ab"),
+        ("@ ['a', 'b'] |$ cat", b"a\nb\n"),
+        ("cat <| ['a', 'b']", b"a\nb\n"),
+        ("cat <| 'x'", b"x\n"),
+    ]:
+        backend = FakeBackend()
+        shown(text, backend, monkeypatch)
+        assert backend.stdin_seen == [expected], text
+
+
+def test_p_left_of_a_value_pipe_into_a_command_gets_its_stdin_from_the_value(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    backend = FakeBackend(stdout=[b"3\n"])
+    assert shown("cat <| 'x' |> int", backend, monkeypatch) == [3]
+    assert backend.stdin_seen == [b"x\n"]
+
+
+def test_the_value_comes_before_the_words_of_a_feed() -> None:
+    seen: list[str] = []
+
+    def value() -> str:
+        seen.append("value")
+        return "v"
+
+    def word() -> str:
+        seen.append("word")
+        return "w"
+
+    session = Session(FakeBackend(), {})
+    namespace = {"__xoxo__": session.ops, "value": value, "word": word}
+    code = compile_xoxo(
+        SourceFile("<xoxo-1>", "@ value() |$ echo @(word())"), interactive=False
+    )
+    exec(code, namespace)
+    assert seen == ["value", "word"]
+
+
+def test_the_words_come_before_the_stdin_of_a_run() -> None:
+    """`p <| x` is written p first: its words are evaluated first."""
+    seen: list[str] = []
+
+    def value() -> str:
+        seen.append("value")
+        return "v"
+
+    def word() -> str:
+        seen.append("word")
+        return "w"
+
+    session = Session(FakeBackend(), {})
+    namespace = {"__xoxo__": session.ops, "value": value, "word": word}
+    code = compile_xoxo(
+        SourceFile("<xoxo-1>", "echo @(word()) <| value()"), interactive=False
+    )
+    exec(code, namespace)
+    assert seen == ["word", "value"]
+
+
+def test_status_is_set_by_a_stdin_pipe(monkeypatch: pytest.MonkeyPatch) -> None:
+    backend = FakeBackend([(4,)])
+    session = Session(backend, {})
+    monkeypatch.setattr("sys.displayhook", lambda value: None)
+    code = compile_xoxo(SourceFile("<xoxo-1>", "@ 'x' |$ cat"), interactive=True)
+    exec(code, {"__xoxo__": session.ops})
+    assert session.last_result.rc == 4
+
+
+def test_a_failed_stage_before_a_feed_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    backend = FakeBackend([(1,)])
+    with pytest.raises(CommandError):
+        shown("false |$ cat", backend, monkeypatch)
+    assert len(backend.started) == 1  # `cat` never ran

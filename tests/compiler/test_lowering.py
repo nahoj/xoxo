@@ -824,6 +824,12 @@ LOWERED_IN_M6 = {
         "O.run([O.cmd(['rm', O.word(('value',"
         " O.capture(lambda: O.run([O.cmd(['fd', '-e', 'pyc'])])).splitlines()))])])"
     ),
+    "jq '.[] | .name' <| json.dumps(rows)": (
+        "O.run([O.cmd(['jq', '.[] | .name'])], stdin=json.dumps(rows))"
+    ),
+    "@ rows |> json.dumps |$ jq '.[] | .name'": (
+        "O.feed(json.dumps(rows), [O.cmd(['jq', '.[] | .name'])])"
+    ),
     "(cd src && make)": (
         "O.subshell(lambda: O.run([O.cmd(['cd', 'src'])]) and O.run([O.cmd(['make'])]))"
     ),
@@ -851,28 +857,6 @@ def test_the_other_spec_lines_are_not_implemented_yet(text: str) -> None:
     """Never another reading (A§1 principle 5): an error until M5 and M6."""
     with pytest.raises(XoxoSyntaxError):
         compile_xoxo(SourceFile("<spec>", text), interactive=True)
-
-
-# `<|` and `|$` lower in T6.7: until then each one says so at its own position.
-@pytest.mark.parametrize(
-    ("text", "op", "span"),
-    [
-        ("p <| x", "<|", (2, 4)),
-        ("@ f <| x", "<|", (4, 6)),
-        ("@ rows |> json.dumps |$ jq .", "|$", (21, 23)),
-        ("x |$ p", "|$", (2, 4)),
-        ("make && x |$ p", "|$", (10, 12)),
-        ("a && @ f <| x", "<|", (9, 11)),
-    ],
-)
-def test_stdin_pipes_are_not_implemented_yet(
-    text: str, op: str, span: tuple[int, int]
-) -> None:
-    with pytest.raises(XoxoSyntaxError) as raised:
-        compile_xoxo(SourceFile("<t>", text), interactive=True)
-    diagnostic = raised.value.diagnostic
-    assert diagnostic.message == f"`{op}`: not implemented yet"
-    assert (diagnostic.span.start, diagnostic.span.end) == span
 
 
 # Fragments that start and end redirections, pipes and prefixes.

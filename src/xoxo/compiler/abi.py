@@ -8,6 +8,7 @@ OPS = "__xoxo__"  # the ``Ops`` instance, bound in every execution namespace
 
 CMD = "cmd"
 RUN = "run"
+FEED = "feed"
 WORD = "word"
 REDIR = "redir"
 LAST = "last"
@@ -24,5 +25,5 @@ PIPE_SENTINELS = {"|>": "__xoxo_vp__", "<|": "__xoxo_lp__", "|$": "__xoxo_up__"}
 IT = "__xoxo_it__"  # `.name` as a function side: the value, `it`, before the dot
 PAREN = "__xoxo_paren__"  # a grouping bracket that holds a value pipe
 
-METHODS = (CMD, RUN, WORD, REDIR, LAST, CAPTURE, SUBSHELL, CHECK, TEXT, DISPLAY)
+METHODS = (CMD, RUN, FEED, WORD, REDIR, LAST, CAPTURE, SUBSHELL, CHECK, TEXT, DISPLAY)
 ATTRIBUTES = (ENV,)

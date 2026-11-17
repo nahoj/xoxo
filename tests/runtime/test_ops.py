@@ -726,3 +726,24 @@ def test_text_raises_when_the_pipeline_failed() -> None:
     with pytest.raises(CommandError) as info:
         o.text(o.run([o.cmd(["make"])], capture="out"))
     assert info.value.result.rc == 2
+
+
+# --- `v |$ p`: feed ----------------------------------------------------------------
+
+
+def test_feed_is_run_with_the_value_as_stdin() -> None:
+    backend, session = make((0,))
+    o = session.ops
+    result = o.feed(["a", "b"], [o.cmd(["wc", "-l"])])
+    assert result.rc == 0
+    assert backend.stdin_seen == [b"a\nb\n"]
+    assert session.last_result is result
+
+
+def test_feed_passes_the_options_of_run() -> None:
+    _, session = make((0,), stdout=[b"2\n"])
+    o = session.ops
+    result = o.feed("x", [o.cmd(["wc"])], capture="out")
+    assert result.out == "2\n"
+    with pytest.raises(ExpansionError):
+        o.feed(3, [o.cmd(["wc"])])  # SPEC §8.3: anything else is an error

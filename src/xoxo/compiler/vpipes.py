@@ -9,14 +9,18 @@ them are joined back with `|`: they are one stage), and folds from the left:
     x |> .m(a)      ->  x.m(a)
     x |> g(it, 1)   ->  (lambda it: g(it, 1))(x)
 
-The caller decides what the first stage is when it is a U pipeline.
+A U pipeline is a stage too: `p` takes no input, `p <| x` takes `x` on stdin, and
+`v |$ p` takes `v`; its output is the text that follows when a `|>` or `|$` comes
+next. Anything that is not a ``|>`` on the left of `<|` is the function side.
 """
 
 import ast
-from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Protocol
 
 from xoxo.compiler import abi
 from xoxo.compiler.checks import check_function_side, free_it
+from xoxo.syntax.nodes import UPipeline
 from xoxo.syntax.source import SourceFile
 
 _OPS = {name: op for op, name in abi.PIPE_SENTINELS.items()}
@@ -50,26 +54,75 @@ def is_chain(node: ast.expr) -> bool:
     return any(sentinel_op(o) for o in operands(spine(node)))
 
 
-def fold(
-    items: list[ast.expr],
-    src: SourceFile,
-    first_stage: Callable[[ast.Name], ast.expr | None],
-) -> ast.expr:
-    """The chain whose spine operands are ``items`` as calls. ``first_stage`` gives the
-    value of a first stage that is a name standing for a U pipeline (None when it is
-    not one)."""
+class Lowerer(Protocol):
+    """What ``fold`` needs of U nodes: which names stand for U pipelines, and how a U
+    pipeline runs (``capture``: its stripped text is wanted, as a Python value)."""
+
+    def pipeline(self, node: ast.expr) -> UPipeline | None:
+        """The pipeline that the name ``node`` stands for as a first stage."""
+
+    def rhs(self, node: ast.expr) -> UPipeline | None:
+        """The pipeline that the name ``node`` stands for after a `|$`."""
+
+    def run(
+        self, pipeline: UPipeline, stdin: ast.expr | None, *, capture: bool
+    ) -> ast.expr:
+        """`p` or `p <| x`."""
+
+    def feed(self, value: ast.expr, pipeline: UPipeline, *, capture: bool) -> ast.expr:
+        """`v |$ p`."""
+
+
+@dataclass(frozen=True, slots=True)
+class _Pending:
+    """A U stage that has not said yet whether its output is wanted as a value (the
+    next stage is a `|>` or a `|$`) or it is the end of the chain."""
+
+    pipeline: UPipeline
+    stdin: ast.expr | None  # `p <| x`
+    value: ast.expr | None  # `v |$ p`
+
+    def build(self, low: Lowerer, *, capture: bool) -> ast.expr:
+        if self.value is not None:
+            return low.feed(self.value, self.pipeline, capture=capture)
+        return low.run(self.pipeline, self.stdin, capture=capture)
+
+
+def fold(items: list[ast.expr], src: SourceFile, low: Lowerer) -> tuple[ast.expr, bool]:
+    """The chain whose spine operands are ``items`` as one expression, and whether it
+    ends in a U stage (`p <| x`, `v |$ p`: a ``Result``, not a Python value)."""
+    ops: list[str] = []
     stages: list[list[ast.expr]] = [[]]
     for item in items:
-        if sentinel_op(item):
+        if op := sentinel_op(item):
+            ops.append(op)
             stages.append([])
         else:
             stages[-1].append(item)
-    value: ast.expr = _join(stages[0])
-    if isinstance(value, ast.Name) and (lowered := first_stage(value)) is not None:
-        value = lowered
-    for stage in stages[1:]:
-        value = _apply(value, _join(stage), src)
-    return value
+    head = _join(stages[0])
+    first = low.pipeline(head)
+    state: ast.expr | _Pending = head if first is None else _Pending(first, None, None)
+    for op, parts in zip(ops, stages[1:], strict=True):
+        stage = _join(parts)
+        if op == "|$":
+            pipeline = low.rhs(stage)
+            assert pipeline is not None  # the parser puts one after every `|$`
+            state = _Pending(pipeline, None, _value(state, low))
+        elif op == "<|":
+            if isinstance(state, _Pending):
+                state = _Pending(state.pipeline, stage, None)
+            else:
+                state = _apply(stage, state, src)
+        else:
+            state = _apply(_value(state, low), stage, src)
+    if isinstance(state, _Pending):
+        return state.build(low, capture=False), True
+    return state, False
+
+
+def _value(state: ast.expr | _Pending, low: Lowerer) -> ast.expr:
+    """The state as a Python value: a U stage gives its output as text."""
+    return state.build(low, capture=True) if isinstance(state, _Pending) else state
 
 
 def _join(parts: list[ast.expr]) -> ast.expr:

@@ -30,6 +30,7 @@ from xoxo.syntax.nodes import (
     UCommand,
     UList,
     UPipeline,
+    UPipeRHS,
     Var,
     Word,
     WordPart,
@@ -125,17 +126,41 @@ class ULowering:
                 return self._run(pipeline, checked=checked)
         return self._expression(operand)
 
-    def first_stage(self, pipeline: UPipeline) -> ast.expr:
-        """A U pipeline that a value pipe takes the output of: its stripped text, and
-        it fails when the pipeline does (A§9.3)."""
-        run = self._run(pipeline, capture="out")
-        return self.at(call(abi.TEXT, [run], []), pipeline.span)
+    def run(
+        self, pipeline: UPipeline, stdin: ast.expr | None, *, capture: bool
+    ) -> ast.expr:
+        """`p`, `p <| x`; when ``capture``, the stripped text of its output, which
+        raises when the pipeline fails (A§9.3)."""
+        run = self._run(pipeline, capture="out" if capture else "", stdin=stdin)
+        return self._text(run, pipeline) if capture else run
+
+    def feed(self, value: ast.expr, pipeline: UPipeline, *, capture: bool) -> ast.expr:
+        """`v |$ p` as `O.feed(V, [cmds], …)`: ``V`` comes before the words of `p`."""
+        cmds, keywords = self._pipeline_args(pipeline, "out" if capture else "")
+        feed = self.at(call(abi.FEED, [value, cmds], keywords), pipeline.span)
+        return self._text(feed, pipeline) if capture else feed
+
+    def _text(self, result: ast.expr, pipeline: UPipeline) -> ast.expr:
+        return self.at(call(abi.TEXT, [result], []), pipeline.span)
 
     def _run(
-        self, pipeline: UPipeline, *, checked: bool = False, capture: str = ""
+        self,
+        pipeline: UPipeline,
+        *,
+        checked: bool = False,
+        capture: str = "",
+        stdin: ast.expr | None = None,
     ) -> ast.Call:
         if isinstance(group := pipeline.elements[0], Group):
             return self._subshell(group, checked=checked)
+        cmds, keywords = self._pipeline_args(pipeline, capture, stdin)
+        return self.at(call(abi.RUN, [cmds], keywords), pipeline.span)
+
+    def _pipeline_args(
+        self, pipeline: UPipeline, capture: str, stdin: ast.expr | None = None
+    ) -> tuple[ast.List, list[ast.keyword]]:
+        """The command list and the keywords (`joins`, `capture`, `stdin`, `bang`) of
+        a run."""
         cmds = ast.List(elts=[self._cmd(c) for c in pipeline.elements], ctx=ast.Load())
         keywords: list[ast.keyword] = []
         if pipeline.joins:
@@ -145,9 +170,11 @@ class ULowering:
             keywords.append(ast.keyword("joins", joins))
         if capture:
             keywords.append(ast.keyword("capture", ast.Constant(capture)))
+        if stdin is not None:
+            keywords.append(ast.keyword("stdin", stdin))
         if pipeline.bang:
             keywords.append(ast.keyword("bang", ast.Constant(True)))
-        return self.at(call(abi.RUN, [cmds], keywords), pipeline.span)
+        return cmds, keywords
 
     def _cmd(self, command: UCommand | Group) -> ast.Call:
         if not isinstance(command, UCommand):
@@ -219,10 +246,14 @@ class ULowering:
 
 
 def _bang(operand: PRegion) -> bool:
-    """Whether the operand is a plain `! p`."""
-    match operand.pieces:
-        case (Hole(node=UPipeline(bang=True)),):
-            return True
+    """Whether the pipeline that gives the operand's value is a `! p`: the first one,
+    or the one after the last `|$`."""
+    pieces = operand.pieces
+    match pieces[-1], pieces[0]:
+        case Hole(node=UPipeRHS(pipeline=pipeline)), _:
+            return pipeline.bang
+        case _, Hole(node=UPipeline(bang=bang)):
+            return bang
     return False
 
 

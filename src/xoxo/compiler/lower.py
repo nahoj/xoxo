@@ -64,9 +64,6 @@ class _Lowering:
         """Rewrite, parse, move to source positions, substitute the holes."""
         rewritten = rewrite(region, self.names)
         tree = self._parse(rewritten, region)
-        for pipe in rewritten.pipes:  # T6.7 lowers the others
-            if pipe.op != "|>":
-                raise self.u.unsupported(pipe.span, f"`{pipe.op}`")
         return _Substitution(self, rewritten).visit(tree)
 
     def expression(self, region: PRegion) -> ast.expr:
@@ -133,6 +130,7 @@ class _Substitution(ast.NodeTransformer):
         self._lowering = lowering
         self._holes = rewritten.holes
         self._top_level: set[int] = set()  # the statements of the module body
+        self._ends_in_u: set[int] = set()  # the chains that end in a command
 
     def visit_Module(self, node: ast.Module) -> ast.AST:
         self._top_level = {id(stmt) for stmt in node.body}
@@ -161,7 +159,7 @@ class _Substitution(ast.NodeTransformer):
         ):
             check_effect(node, self._lowering.src)
         self.generic_visit(node)
-        if shown:
+        if shown and id(node.value) not in self._ends_in_u:
             value = call(abi.DISPLAY, [node.value], [])
             node.value = ast.copy_location(value, node.value)
         return node
@@ -174,7 +172,7 @@ class _Substitution(ast.NodeTransformer):
             return self.generic_visit(node)
         nodes = vpipes.spine(node)
         items: list[ast.expr] = [
-            item if index == 0 and self._u_stage(item) else self.visit_expr(item)
+            item if self._u_stage(index, item) else self.visit_expr(item)
             for index, item in enumerate(vpipes.operands(nodes))
         ]
         if not any(vpipes.sentinel_op(item) for item in items):
@@ -182,7 +180,10 @@ class _Substitution(ast.NodeTransformer):
             for bitor, item in zip(reversed(nodes), items[1:], strict=True):
                 bitor.right = item
             return node
-        return vpipes.fold(items, self._lowering.src, self._first_stage)
+        folded, ends_in_u = vpipes.fold(items, self._lowering.src, self)
+        if ends_in_u:
+            self._ends_in_u.add(id(folded))
+        return folded
 
     def visit_expr(self, node: ast.expr) -> ast.expr:
         """``visit`` for an expression, which stays one."""
@@ -190,16 +191,30 @@ class _Substitution(ast.NodeTransformer):
         assert isinstance(result, ast.expr)
         return result
 
-    def _u_stage(self, node: ast.expr) -> bool:
-        """Whether ``node`` is the placeholder of a U pipeline (a first stage)."""
-        hole = self._placeholder(node)
-        return hole is not None and isinstance(hole.node, UPipeline | UPipeRHS)
+    def _u_stage(self, index: int, node: ast.expr) -> bool:
+        """Whether ``node`` is the placeholder of a U pipeline, which is a first stage
+        or after a `|$`: the fold takes it as it is."""
+        return (index == 0 and self.pipeline(node) is not None) or (
+            self.rhs(node) is not None
+        )
 
-    def _first_stage(self, name: ast.Name) -> ast.expr | None:
-        hole = self._holes.get(name.id)
-        if hole is None or not isinstance(hole.node, UPipeline):
-            return None
-        return self._lowering.u.first_stage(hole.node)
+    # What ``vpipes.fold`` asks of the U side (``vpipes.Lowerer``).
+
+    def pipeline(self, node: ast.expr) -> UPipeline | None:
+        hole = self._placeholder(node)
+        return hole.node if hole and isinstance(hole.node, UPipeline) else None
+
+    def rhs(self, node: ast.expr) -> UPipeline | None:
+        hole = self._placeholder(node)
+        return hole.node.pipeline if hole and isinstance(hole.node, UPipeRHS) else None
+
+    def run(
+        self, pipeline: UPipeline, stdin: ast.expr | None, *, capture: bool
+    ) -> ast.expr:
+        return self._lowering.u.run(pipeline, stdin, capture=capture)
+
+    def feed(self, value: ast.expr, pipeline: UPipeline, *, capture: bool) -> ast.expr:
+        return self._lowering.u.feed(value, pipeline, capture=capture)
 
     def visit_Call(self, node: ast.Call) -> ast.AST:
         """`__xoxo_paren__(x)` only kept a grouping apart from a chain: it is `x`."""

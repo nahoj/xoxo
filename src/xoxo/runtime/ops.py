@@ -223,6 +223,18 @@ class Ops:
             raise SystemExit(status)
         return result
 
+    def feed(
+        self,
+        value: object,
+        cmds: Sequence[Command],
+        *,
+        joins: Sequence[Literal["|", "|&"]] = (),
+        capture: Literal["", "out", "err", "both"] = "",
+        bang: bool = False,
+    ) -> Result:
+        """`v |$ p`: run the pipeline with ``value`` as its stdin (SPEC §8.3)."""
+        return self.run(cmds, joins=joins, capture=capture, stdin=value, bang=bang)
+
     def capture(self, *thunks: Callable[[], object]) -> object:
         """`$(L)`, `$(A; B)`: the output of the lists, as a value (SPEC §4.1, §8.2).
 

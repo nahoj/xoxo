@@ -410,3 +410,17 @@ def test_a_group_runs_in_a_subshell_with_its_redirections(xoxo, tmp_path: Path) 
     assert (done.stdout, done.returncode) == ("", 3)
     done = xoxo("-c", "(exit 3) || echo after")
     assert (done.stdout, done.returncode) == ("after\n", 0)
+
+
+def test_value_pipes_with_real_commands(xoxo) -> None:  # type: ignore[no-untyped-def]
+    assert xoxo("-c", '@ ["a", "b"] |$ wc -l').stdout == "2\n"
+    assert xoxo("-c", "@ 'x y' |$ tr a-z A-Z").stdout == "X Y\n"
+    assert xoxo("-c", "tr a-z A-Z <| 'abc'").stdout == "ABC\n"
+    assert xoxo("-c", "echo a b |> .split() |$ cat").stdout == "a\nb\n"
+    assert xoxo("-c", "echo hi |> it.upper() |$ cat").stdout == "HI\n"
+    done = xoxo("-c", "@ print(len('abc' |> list))")
+    assert done.stdout == "3\n", done.stderr
+    done = xoxo("-c", "n = $(echo 41) |> int\n@ print(n + 1)")
+    assert done.stdout == "42\n", done.stderr
+    done = xoxo("-c", "false |> len\necho not-reached")
+    assert (done.stdout, done.returncode) == ("", 1)
