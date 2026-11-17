@@ -1530,9 +1530,10 @@ measure state copies on the real backend; a version claim needs a run on that ve
 - [ ] T6.5 Value pipes: parsing and rewriting
 - [ ] T6.6 Value pipes: lowering `|>`
 - [ ] T6.7 `<|` and `|$`
-- [ ] T6.8 Target-less captures
-- [ ] T6.9 Background: `p &`, `?(p &)`, `Job`
-- [ ] T6.10 M6 end to end
+- [ ] T6.8 Capture forms: syntax (`![…]`, `!(…)`, flags)
+- [ ] T6.9 Capture forms: lowering and runtime (`O.result`, `$(` flags)
+- [ ] T6.10 Background: `p &`, `!(p)`, `Job`
+- [ ] T6.11 M6 end to end
 
 Lessons from M5 that apply here: the scanner already emits every M6 token (check with
 `xoxo --dump tokens -c '…'`): if a task seems to need a scanner change, stop and report,
@@ -1543,13 +1544,21 @@ with extra seeds (`--hypothesis-seed=1` to `6`). In the parser, `_ulist` (to bec
 other. In the compiler, `_Substitution.visit_Expr` (`lower.py`) and `ULowering.ulist`
 are where display, the effect rule, `O.check` and the interactive/script split are
 decided; nothing else may test `interactive`. `Ops.capture` already turns `SystemExit`
-into a status and passes a non-`Result` value through (`$(… |> f)` needs nothing more).
+into a status and passes a non-`Result` value through; decision 57 removes that (T6.9).
 FakeBackend writes a command's scripted stdout to the live fd 1 when it has no `out`
 target, so captures and group redirections can be tested without processes. Lowering
 stays one code path per form (no fast paths: execution speed is not a goal); every new
 compile path joins the "compiles or raises `XoxoSyntaxError`" property. Still "not
-implemented yet" after M6: `?>` (decision 13), `{a,b}`, `! ( … )`, captures on groups,
-`&` on lists and groups (decision 8).
+implemented yet" after M6: `{a,b}`, `! ( … )`, `&` on lists and groups (decision 8).
+
+Specified on 2026-11-17, not implemented, for the M6 review to put in its fix task:
+decisions 41 (call at statement start is P), 51 (`CommandError` base class), 52
+(reserved xonsh forms), 53 (mode after `;`), 54 (`.returncode`, `.pipestatus`; about 15
+uses in `src/`), 55 (`$LAST_RETURN_CODE`), 58 (decorator aliases), 59 (`~` after `=`),
+60 (prompt), 61 (named redirections). Do not implement them in M6 tasks. Decision 57
+(capture forms) **is** M6: T6.5 adds its "ends in U" check, T6.8–T6.10 implement the rest
+(rewritten on 2026-11-17; they replace the former "target-less captures" and
+"`?(p &)`" tasks).
 
 ### T6.0 M5 review fixes
 
@@ -1721,7 +1730,7 @@ implemented yet" after M6: `?>` (decision 13), `{a,b}`, `! ( … )`, captures on
   the script goes on. e2e: `(cd / && pwd) > out` then `cat out` prints `/`, and the
   shell's own cwd has not moved.
 - **Refs**: A§6.2, A§8, A§9.4, A§9.5, A§10.3, S§3.2, S§4.4, decisions 22, 23, 42.
-- **Pitfalls**: inside the group a newline is `;` (decision 22); `( … ) &` is T6.9's
+- **Pitfalls**: inside the group a newline is `;` (decision 22); `( … ) &` is T6.10's
   error, not this task's; a group inside `$(…)` is a subshell in a subshell (each
   restores; nothing special).
 
@@ -1749,9 +1758,11 @@ implemented yet" after M6: `?>` (decision 13), `{a,b}`, `! ( … )`, captures on
   each with its `PosMap` entry. Until T6.6 the substitution refuses a sentinel name
   ("`|>`: not implemented yet" at its `Pipe`). Parser rows (sexpr): `ls -la |>
   .splitlines() |> len`, `@ rows |> json.dumps |$ jq .`, `p <| x`, `@ f <| g(x)`,
-  `@ (x |> f) | y`, `ls |>⏎    len`, `x = $(git log |> len)`, `make && x |$ p`;
+  `@ (x |> f) | y`, `ls |>⏎    len`, `x = $(git log) |> len`, `make && x |$ p`;
   prewrite rows: text and `PosMap` for each, a `"|>"` inside a string untouched;
-  error rows for the three checks.
+  error rows for the three checks, and for a fourth (decision 57): the last operand of a
+  `$(…)` or `?(…)` list must end in U, so `x = $(git log |> len)` is an ERROR with hint
+  `$(git log) |> len`.
 - **Refs**: A§6.2, A§8, A§9.2, S§6.2, decisions 11, 12.
 - **Pitfalls**: text pieces stay exact source slices: a sentinel is never searched for
   in text; `.name` only when the `.` is followed by an identifier start (`|> .5 * it`
@@ -1779,13 +1790,13 @@ implemented yet" after M6: `?>` (decision 13), `{a,b}`, `! ( … )`, captures on
   lambda. `Ops.text(result)`: check, then `strip_text(result.out)`. Statement rules
   (A§9.5): a U statement whose operand is a chain ending in P is displayed at the
   interactive top level and unchecked elsewhere; the effect rule accepts a value pipe.
-  Golden rows: `n = $(git rev-list --count HEAD |> int)` and `ls -la |> .splitlines()
-  |> len (interactive)` (A§9.6), `rm $(fd -e pyc |> .splitlines())` (S§14),
+  Golden rows: `n = $(git rev-list --count HEAD) |> int` and `ls -la |> .splitlines()
+  |> len (interactive)` (A§9.6), `rm @($(fd -e pyc).splitlines())` (S§14),
   `@ x |> f(it, 1)`, `@ x |> (lambda v: v)`, `@ x |> g |> f`, `@ y = x |> len > 3`
   (a `Compare`), `@ y = not x |> f`, `@ y = x |> f if c else g`, `@ (x |> f) | y`, a
   chain inside a function side, `@ x |> [i for i in it]`. Exec rows over FakeBackend:
   `echo a b |> .split()` gives `['a', 'b']`; a failed first stage raises
-  `CommandError`; `$(echo 3 |> int)` is `3`. Positions: a `NameError` in a function
+  `CommandError`; `$(echo 3) |> int` is `3`. Positions: a `NameError` in a function
   side has its carets under the name (`test_positions.py`).
 - **Refs**: A§9.2, A§9.3, A§9.5, A§10.1, S§6.2, S§8.2, S§9.3, decisions 11, 21, 25, 26.
 - **Pitfalls**: `F(V)` evaluates `f` before `v` (decision 25); `it` bound by a lambda
@@ -1815,68 +1826,116 @@ implemented yet" after M6: `?>` (decision 13), `{a,b}`, `! ( … )`, captures on
 - **Pitfalls**: the stdin temp file is made inside `run` (A§10.1), never while words
   are expanded; a `|$` operand ends in U and may be followed by `&&` (T6.5's check).
 
-### T6.8 Target-less captures
+### T6.8 Capture forms: syntax (`![…]`, `!(…)`, flags)
 
-- **Concern**: `>`, `2>`, `&>` without a target where a `Result` is delivered (S§4.3,
-  decision 13).
-- **Files**: `src/xoxo/syntax/parser.py`, `src/xoxo/syntax/sexpr.py`,
-  `src/xoxo/compiler/lower_u.py`, `tests/syntax/test_parser.py`,
-  `tests/compiler/test_lowering.py`, `tests/runtime/test_ops.py`.
-- **Start**: T6.1.
-- **Done**: `CAPTURE` tokens after a pipeline's last command fill `UPipeline.capture`
-  (`>` out, `2>` err, `&>` both) and lower to `capture="out" | "err" | "both"`. Legal
-  only on the last pipeline of `?(…)`, of `$ L` used as a P value, or of a background
-  statement (T6.9), and only when the last command does not redirect that stream itself
-  (A§8); elsewhere an ERROR saying where captures go. Remove `CAPTURE` from
-  `_NOT_IMPLEMENTED`. Golden rows: `r = ?(make -j8 &>)` (A§9.6), `if not r:
-  print(r.err)` (S§14), `x = ($ ls >).out`, `?(a | b 2>)`. Error rows: `ls >` as a
-  statement, `?(ls > f >)`, `x = $(ls >)`, `?(a > | b)`. Exec rows over FakeBackend:
-  `?(echo hi >).out == "hi\n"`, `.err` with `2>`, both with `&>`.
-- **Refs**: A§6.4, A§8, A§10.1, S§4.3, decisions 2, 13, 27.
-- **Pitfalls**: `?>` stays "not implemented yet" (decision 13); a capture on a group is
-  "not implemented yet" (A§10.3); `.out`/`.err` are not stripped (decision 27).
+- **Concern**: decision 57 in the scanner, parser and completion analysis: `?(` becomes
+  `![`, `!(` is new, capture flags; `?>` and target-less captures go (S§4.1–§4.3, S§7).
+- **Files**: `src/xoxo/syntax/tokens.py`, `scan_state.py`, `scan_pforms.py`,
+  `scan_u.py`, `scan_ops.py`, `scan_p.py`, `status.py`, `nodes.py`, `parser.py`,
+  `sexpr.py`, `starts.py`; `src/xoxo/completion/analyze_u.py`, `analyze_p.py`,
+  `contexts.py`; `src/xoxo/compiler/lower.py`, `checks.py` (renames only);
+  `tests/syntax/`, `tests/completion/`.
+- **Start**: T6.7.
+- **Done**: tokens as A§6.1: `RESULT_OPEN` is `![` (closed by `]` at `square == 0`,
+  A§7.5), `JOB_OPEN` is `!(`, `CAPTURE_FLAGS` after `$(`, `![`, `!(` (A§7.4); `CAPTURE`
+  and `RPIPE` removed (`?` is a glob character, `x ?> f` in P is Python's syntax error).
+  `![`/`!(` at a statement start make it P (A§7.3 rule 6, the `![` half; the `(` half is
+  decision 41, not this task: here only a first word starting with `![` or `!(`); in a
+  U word elsewhere, ERROR (A§7.5). Nodes as A§6.2: `ResultForm(body, streams)`,
+  `JobForm(pipeline, streams)`, `Capture.streams`, `UPipeline.capture` removed, list
+  context `"job"`. Parser checks (A§8): flag letters and no-op flags; the three forms end
+  in U (T6.5's check extended to `![`/`!(`); `!(…)` is one pipeline of commands; `&`
+  inside a form is an ERROR (hint `!(p)`); `![…]` holds one list. `status`: an unclosed
+  `![`/`!(` is `INCOMPLETE`. Completion: `Typed(Result)` after `![…].`, `Typed(Job)`
+  after `!(…).`, a `CaptureFlags` context right after `$(-`, `![-`, `!(-` (candidates
+  `o`, `e`, `O`, `E` with a one-word description), command position after the flag word.
+  Lowering: `ResultForm` without streams lowers as `?(L)` did (`L`) until T6.9. Rows
+  (scanner, sexpr, errors): `![make]`, `![-oe make -j8]`, `x = ![[ -f x ]]`,
+  `![ls *.[ch]]`, `!(make)`, `!(-o pytest)`, `$(-e make)`, `$(-eO make)`,
+  `echo $(-e make)`, `![-e make].err` at statement start (P), `$(⏎ls)`; errors:
+  `$(-o ls)`, `$(-O ls)`, `![-O ls]`, `![-x ls]`, `!(a && b)`, `!((a; b))`,
+  `!(ls |> len)`, `![ls |> len]`, `$(ls |> len)`, `![make &]`, `echo ![ls]`,
+  `echo !(ls)`, `ls >` (no target), `?(ls)` (a glob then `(`: the U-word `(` error).
+  Completion rows: `$(-⇥`, `![-o ⇥` (commands), `@ ![ls].⇥`, `@ !(ls).⇥`.
+- **Refs**: A§6.1, A§6.2, A§7.2–A§7.5, A§8, A§13.1, S§2, S§4, S§7, decisions 8, 52, 57.
+- **Pitfalls**: `[`/`]` are word characters in U, so the `]` closing `![` is found by
+  counting (`square`), quotes and escapes excluded; a flag word is `-` + letters +
+  whitespace, so `$(-)` and `$(-1)` are commands (and then a "no command" style error is
+  fine); after any scanner change run the rule-1, statement-start and scan-cache
+  properties with seeds 1–6 (M6 lessons); the `?(` spelling disappears everywhere,
+  including test tables and `--dump` fixtures.
 
-### T6.9 Background: `p &`, `?(p &)`, `Job`
+### T6.9 Capture forms: lowering and runtime (`O.result`, `$(` flags)
 
-- **Concern**: background pipelines (S§4.2, decision 8).
+- **Concern**: `![…]` and `$(…)` with their streams (S§4.3, A§10.3); the `Result`
+  properties.
+- **Files**: `src/xoxo/compiler/lower.py`, `lower_u.py`, `abi.py` (`RESULT`),
+  `src/xoxo/runtime/ops.py`, `streams.py`, `types.py`, `tests/compiler/test_lowering.py`,
+  `tests/runtime/test_ops.py`, `tests/runtime/test_types.py`, `tests/fakes.py`.
+- **Start**: T6.8.
+- **Done**: `![L]` → `O.result(lambda: L, capture=…)` always (one path per form);
+  `$(L)` → `O.capture(…, streams=…)`. `Ops.result` and `Ops.capture` as A§10.3
+  (`capture` no longer passes a non-`Result` value through). `Result.out`/`.err` are
+  properties raising `NotCapturedError(AttributeError)` with the flag as hint when the
+  stream was not captured (A§6.4). Golden rows: `r = ![-oe make -j8]` (A§9.6),
+  `ok = ![git diff --quiet]`, `n = $(git rev-list --count HEAD) |> int`,
+  `log = $(-e make)`. Exec rows over FakeBackend: `![-o echo hi].out == "hi\n"`;
+  `.err` with `-e`; both with `-oe` and kept apart; `![-o a && b].out` holds both
+  commands' output; `![echo hi].out` raises `NotCapturedError` whose message names
+  `![-o …]`; `$(-e sh -c 'echo a; echo b >&2; echo c')` is `"a\nb\nc"` (real
+  processes, order exact); `$(-eO …)` holds stderr only and stdout reaches the
+  destination; a failed `![…]` does not raise and sets `$?`; a failed `$(-e …)` raises.
+- **Refs**: A§6.4, A§9.4, A§9.6, A§10.1, A§10.3, S§4.1, S§4.3, S§12, decisions 3, 18, 27,
+  57.
+- **Pitfalls**: `![…]` is not a subshell (cwd changes inside it persist), `$(…)` is;
+  `.out`/`.err` are not stripped (decision 27); the destination swap also captures what
+  Python code writes during `L` (decision 3), as `$(…)` already does.
+
+### T6.10 Background: `p &`, `!(p)`, `Job`
+
+- **Concern**: background pipelines and job values (S§4.2, decisions 8, 57).
 - **Files**: `src/xoxo/syntax/parser.py`, `src/xoxo/compiler/lower_u.py`,
   `src/xoxo/compiler/abi.py` (`START`), `src/xoxo/runtime/ops.py` (`start`),
-  `tests/fakes.py`, `tests/syntax/test_parser.py`, `tests/compiler/test_lowering.py`,
-  `tests/runtime/test_ops.py`, `tests/backend/test_xonsh_backend.py`.
-- **Start**: T6.8.
+  `src/xoxo/runtime/types.py` (`Job`), `tests/fakes.py`, `tests/syntax/test_parser.py`,
+  `tests/compiler/test_lowering.py`, `tests/runtime/test_ops.py`,
+  `tests/backend/test_xonsh_backend.py`.
+- **Start**: T6.9.
 - **Done**: `AMP` ending a list: legal only after a single pipeline of commands (no
-  group, no value pipe, no `&&`/`||`), as a statement or as the last token of `?(…)`;
-  else an ERROR (decision 8). `UList.background` → `O.start([cmds], joins=…,
-  capture=…)`. `Ops.start`: steps (1)–(2) of `run`, then `backend.start(…,
-  background=True)`, returning a `Job` whose `wait()` does step (4) (read and delete the
-  temp files, build the `Result`, set `$?`), once. A background statement is never
-  checked or displayed. Remove `AMP` from `_NOT_IMPLEMENTED`. Golden rows: `make &`,
-  `j = ?(sleep 1 &)`, `j = ?(make &> &)`. Error rows: `a && b &`, `(a; b) &`,
-  `ls |> len &`, `x = $(sleep 1 &)`. Exec rows over FakeBackend: `background=True`
-  recorded; `wait()` returns the captured `Result` and is idempotent; the temp files
-  exist until `wait`. Backend row: a real `sleep 0.1 &`, `wait()` gives rc 0, `done`.
-- **Refs**: A§6.4, A§8, A§10.1, A§10.3, S§4.2, decisions 8, 33, 40.
+  group, no value pipe, no `&&`/`||`) at statement level; else an ERROR (decision 8).
+  `UList.background` → `O.start([cmds], joins=…)`; `JobForm` → `O.start([cmds],
+  joins=…, capture=…)` (per-pipeline capture of A§10.1 step (1)). `Ops.start`: steps
+  (1)–(2) of `run`, then `backend.start(…, background=True)`, returning a `Job` whose
+  `wait()` does step (4) (read and delete the temp files, build the `Result`, set
+  `$?`), once. `Job.__bool__` and `Result` attribute names raise with the hint
+  `.wait()` (A§6.4). A background statement is never checked or displayed; a `!(…)`
+  statement at the interactive top level displays the `Job`. Remove `AMP` from
+  `_NOT_IMPLEMENTED`. Golden rows: `make &`, `j = !(sleep 1)`, `j = !(-oe make)`.
+  Error rows: `a && b &`, `(a; b) &`, `ls |> len &`. Exec rows over FakeBackend:
+  `background=True` recorded; `wait()` returns the captured `Result` and is idempotent;
+  the temp files exist until `wait`; `bool(j)` and `j.out` raise with the hint. Backend
+  row: a real `!(sleep 0.1)`, `wait()` gives returncode 0, `done`.
+- **Refs**: A§6.4, A§8, A§10.1, A§10.3, S§4.1, S§4.2, decisions 8, 33, 40, 57.
 - **Pitfalls**: a job keeps the destination it started with (fds inherited at start,
-  A§10.3); `&` belongs to a statement or the end of `?(…)` only (decision 8), hence
-  the `$(…)` error; xonsh prints job notifications in interactive mode; `$?` is set by
-  `wait`, not by `start` (decision 30: a pipeline sets it when it ends).
+  A§10.3); xonsh prints job notifications in interactive mode; `$?` is set by `wait`,
+  not by `start` (decision 30: a pipeline sets it when it ends).
 
-### T6.10 M6 end to end
+### T6.11 M6 end to end
 
 - **Concern**: the M6 exit check.
 - **Files**: `tests/e2e/test_scripts.py`, `tests/e2e/test_repl.py`,
   `tests/compiler/test_lowering.py`, `tests/cases.py`, `tests/runtime/test_ops.py`.
-- **Start**: T6.9.
-- **Done**: golden rows for every SPEC §14 line in the MVP (all but `make -j8 2> ?>
-  …`, decision 13) and every A§9.6 example; `test_the_other_spec_lines_are_not_
-  implemented_yet` keeps only the `?>` line. One `xoxo FILE` e2e run executes the
-  runnable lines with `PATH` stand-ins (`git`, `make`, `fd`, `jq` as small scripts). A
-  failure-rule table over FakeBackend (statement form × interactive top level / script
-  → raises or not: U statement, last and non-last operand, tail, `?(…)`, `$ L` value,
-  `! p`, `$(…)`, group, chain ending in P, `|$`, background) and a display table
+- **Start**: T6.10.
+- **Done**: golden rows for every SPEC §14 line in the MVP and every A§9.6 example;
+  `test_the_other_spec_lines_are_not_implemented_yet` keeps no line (or is removed).
+  One `xoxo FILE` e2e run executes the runnable lines with `PATH` stand-ins (`git`,
+  `make`, `fd`, `jq` as small scripts). A failure-rule table over FakeBackend
+  (statement form × interactive top level / script → raises or not: U statement, last
+  and non-last operand, tail, `![…]`, `!(…)` then `.wait()`, `$ L` value, `! p`,
+  `$(…)`, `$(-e …)`, group, chain ending in P, `|$`, background) and a display table
   (decision 21: P expression, `None`, chain ending in P, pipeline, group, `&&`, `||`,
-  `|$`, `p <| x`). REPL e2e: `ls |> len⏎` prints a number; `false⏎` prints nothing,
-  then `@ $?⏎` shows `<rc=1>`. Destination rows with real children for groups:
+  `|$`, `p <| x`, `![…]`). REPL e2e: `ls |> len⏎` prints a number; `false⏎` prints
+  nothing, then `@ $?⏎` shows `<rc=1>` (decision 54 renames it `<returncode=1>` in the
+  M6 review's fixes). Destination rows with real children for groups:
   `(echo a; sh -c 'echo b >&2') &> f`. The suite passes on Python 3.12 (Conventions).
 - **Refs**: S§14, A§9.5, A§9.6, M6 exit criteria.
 

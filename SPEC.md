@@ -1,7 +1,10 @@
 # xoxo language specification
 
-**Status: DRAFT 0.4 (2026-11-15).** Nothing here is settled. Items tagged
-`OPEN-x` are decisions still to be confirmed; they are listed in §15.
+**Status: DRAFT 0.4 (2026-11-15), amended 2026-11-17.** Nothing here is
+settled. Items tagged `OPEN-x` are decisions still to be confirmed; they are
+listed in §15. Amendments since 0.4 are decisions 41 and 51–61 of
+`ARCHITECTURE.md` §17; the most visible is the capture forms (`![…]`,
+`!(…)`, flags), which replace `?(…)`, `?>` and target-less captures.
 
 Changes from 0.3:
 
@@ -38,7 +41,7 @@ A xoxo program is a Python program with two additions:
   is an operand of an expression. Evaluating it runs the command; its value
   is a `Result`.
 - **Operators that chain stages.** Some come from the shell (`|`, `|&`,
-  `&&`, `||`), some are functional (`|>`, `<|`, `|$`, `?>`). The Python side
+  `&&`, `||`), some are functional (`|>`, `<|`, `|$`). The Python side
   (P) also gets the placeholder `it`, arrow lambdas and one-line nested
   blocks.
 
@@ -49,32 +52,37 @@ the language waits for it immediately, unless the list ends with `&`.
 Text is U:
 
 - at the start of a top-level statement (§2);
-- after `$ `, and inside `$(…)`, `?(…)`, `${ … }` and `( … )` groups;
+- after `$ `, and inside `$(…)`, `![…]`, `!(…)`, `${ … }` and `( … )`
+  groups;
 - after `|`, `|&`, `|$ `, `&&`, `||`.
 
 Text is P everywhere else, in particular after `@ `, inside `@(…)`, and after
-`|>`, `?>`, `<|`.
+`|>`, `<|`.
 
 Design rules:
 
 1. **Lexical modes.** Whether a character belongs to U or P is found by
    scanning the text left to right, tracking quotes and brackets. It never
    depends on runtime state (defined names, existing commands, aliases).
-2. **Sigils.** `$` introduces Unix and `@` introduces Python. `?` (in `?(` and
-   `?>`) asks for a `Result`. In P, `@` after an operand stays Python's
-   matrix multiplication.
+2. **Sigils.** `$` introduces Unix and `@` introduces Python. `!` (in `![`
+   and `!(`) asks for a process object: a `Result` or a `Job`. In P, `@`
+   after an operand stays Python's matrix multiplication.
 3. **Open and delimited forms.** An open form (`$ `, `@ `, with a space)
    switches the mode and extends to the right as far as it can, so a line is
    typed left to right without closing anything. It is allowed only where
    an expression starts and nothing can follow it (§7). A delimited form
-   (`$(…)`, `?(…)`, `@(…)`) is used inside something else; its sigil is
-   always written outside the parentheses. Open forms never capture;
-   `$(…)` captures.
+   (`$(…)`, `![…]`, `!(…)`, `@(…)`) is used inside something else; its
+   sigil is always written outside the brackets. Open forms never capture;
+   `$(…)` captures stdout, and flags right after the opening bracket of
+   `$(`, `![`, `!(` change what is captured (§4.3).
 4. **No re-interpretation of values.** A value inserted into a command is
    never split on whitespace nor globbed. One value is one argument; a list
    is several.
-5. **Unix parts read like bash, Python parts read like Python.** `|`, `&`,
-   `<`, `>` keep their bash meaning in U and their Python meaning in P.
+5. **Unix parts read like a Unix shell, Python parts read like Python.**
+   `|`, `&`, `<`, `>` keep their shell meaning in U and their Python meaning
+   in P. xoxo aims to be better than both bash and xonsh: where they differ,
+   neither has priority, and the better design is chosen case by case
+   (author, 2026-11-17).
 6. **Visible wiring.** Where the stdin, stdout and stderr of a pipeline go,
    relative to the current destination, is decided by the operators around
    it and known from the text. The current destination itself is dynamically
@@ -91,13 +99,22 @@ A program is a sequence of statements separated by newlines or `;`.
 |---|---|
 | `$ ` | a U statement |
 | `@ ` | a P statement |
-| `@name` (decorator line) | P |
+| `@name` (decorator line, nothing after it) | P |
 | `WORD = …`, `WORD += …` etc. (`OPEN-1`) | a P assignment |
 | a Python keyword (list below) | P |
+| a first word containing an unquoted `(` other than in `$(`, `@(`, or starting with `![` | P |
 | anything else | the **default mode** of the context |
 
 The rows are tried in this order, so `match = …` and `type = …` are
 assignments.
+
+**Calls at statement start.** The first word is lexed with U rules; when it
+contains a `(` that does not open `$(` or `@(`, the statement is P:
+`print(x)`, `os.chdir(d)`, `$PATH.append(p)`, `json.loads(s)["k"]`,
+`!(make)`. The same holds for a first word starting with `![`
+(`![-e make].err`). Elsewhere in a U word these are errors (§5.1), so the
+rule gives a meaning to text that had none. A statement starting with `(` is
+a group (§4.4), and one starting with `@(` is a command (§3.4).
 
 The keywords are fixed by this specification, not taken from the running
 interpreter, so that the meaning of a script does not change with the Python
@@ -111,6 +128,13 @@ The default mode is **U at top level** and **P inside a block** (including
 function bodies). `$ ` and `@ ` are valid everywhere, so marked code can be
 moved in and out of blocks unchanged.
 
+After `;`, the default mode of the next statement is the mode the previous
+statement started in, whatever made it so (sigil, keyword, assignment, call,
+default). The other rows of the table still apply. So `@ x = 3; print(x)`
+and `import os; os.getcwd()` are P throughout, `ls; cd src` is U throughout,
+and in a block `$ make; echo done` runs two commands. At the start of a line,
+the default mode is the context's again.
+
 ```
 ls -la                     # top level: U by default
 @ x = compute()            # P, marked
@@ -123,7 +147,12 @@ for h in hosts:            # P, block keyword
 A U statement is a `list` (§3.1). `$ L` as a statement is the same as `L` in
 U mode.
 
-A decorator line starts with `@` immediately followed by a name. In U mode,
+A decorator line starts with `@` immediately followed by a name, and ends
+after the decorator expression, as in Python. `@name` followed by more text
+on the same line is an error: it is how xonsh writes its decorator aliases
+(`@thread cmd`, `@json curl …`), which xoxo does not have; the hint gives the
+xoxo form (a value pipe such as `curl … |> json.loads`, or nothing for
+`@thread`/`@unthread`, since capture behaviour is fixed, §4.3). In U mode,
 a statement starting with `@(` is a command (§3.4); decorators of the form
 `@(expr)` are only available where the default mode is P.
 
@@ -175,22 +204,21 @@ Outside of statement start, Python keywords mean nothing in U.
 list      := expr ( ('&&' | '||') expr )*      # each expr starts with a U stage
 expr      := a Python expression, with one more level: chain
 chain     := stage ( vpipe stage )*            # left associative
-vpipe     := '|>' | '?>' | '<|'                # the next stage is P
+vpipe     := '|>' | '<|'                       # the next stage is P
            | '|$ '                             # the next stage is U
 stage     := pipeline                          # U
            | p_stage                           # P
            | '@ ' p_stage                      # P, as an operand of && / || (OPEN-J)
-pipeline  := [ '!' ] element ( ('|' | '|&') element )* capture*
+pipeline  := [ '!' ] element ( ('|' | '|&') element )*
 element   := command | group
 group     := '(' list ( ';' list )* ')' redirect*
 command   := env_assign* word ( word | redirect )*
 env_assign:= NAME '=' word
-capture   := '>' | '2>' | '&>'                 # without a target (§4.3)
 p_stage   := a Python expression made of `|` (bitwise or) and tighter operators
 ```
 
 A `list` starts in U. It appears as a U statement, after `$ `, and inside
-`$(…)`, `?(…)`, `${ … }` and groups. `&&` and `||` exist only in a list: in
+`$(…)`, `![…]`, `!(…)`, `${ … }` and groups. `&&` and `||` exist only in a list: in
 P text they are a syntax error, with a hint to use `and`/`or`. So
 `if found && size > limit:` is rejected instead of running the command
 `size` with its output redirected to a file named `limit`.
@@ -202,7 +230,7 @@ Precedence, tightest first:
 
 1. inside a command: words and redirections;
 2. inside a P stage: Python's arithmetic and bitwise operators;
-3. `|` `|&` `|>` `?>` `|$` `<|`: one level, left associative;
+3. `|` `|&` `|>` `|$` `<|`: one level, left associative;
 4. Python's comparisons, `not`, `and`, `or`, conditional expression, lambda
    (`OPEN-H`);
 5. `&&` `||`: equal precedence, left associative, as in bash (`OPEN-B`);
@@ -211,7 +239,7 @@ Precedence, tightest first:
 ### 3.2 Operators
 
 `|`, `|&` are **stream pipes**: their commands run concurrently, connected
-by pipes. `|>`, `?>`, `<|`, `|$` are **value pipes**: the stage on the left
+by pipes. `|>`, `<|`, `|$` are **value pipes**: the stage on the left
 finishes, its value is computed and passed to the right.
 
 | Form | Left, right | Meaning |
@@ -219,7 +247,6 @@ finishes, its value is computed and passed to the right.
 | `a \| b` | U, U | one job; stdout of `a` goes to stdin of `b` |
 | `a \|& b` | U, U | same, with stderr too |
 | `x \|> f` | any, P | apply `f` to the value of `x` (§6.2). If `x` is a pipeline, its value here is its stdout, captured as text. |
-| `p ?> f` | U, P | apply `f` to the `Result` of pipeline `p`. Nothing is captured unless `p` ends with a capture (§4.3). |
 | `x \|$ p` | any, U | run pipeline `p` with the value of `x` on its stdin (§8.3) |
 | `f <\| x` | P, P | apply `f` to `x` |
 | `p <\| x` | U, P | run pipeline `p` with the value of `x` on its stdin |
@@ -241,8 +268,6 @@ Lexical details:
 
 - `|$` is the operator only when followed by whitespace. `ls |$PAGER` is a
   pipe into the command named by `$PAGER`.
-- In U, `?>` is the operator only when preceded by whitespace. `ls file?>out`
-  is a glob followed by a redirection.
 - `<|` is not valid in bash nor in Python, so it needs no rule.
 
 Restrictions:
@@ -271,8 +296,8 @@ is started before the words of the following commands are expanded is
 unspecified.
 
 The **current destination** is where the stdout of commands goes by default.
-It is the terminal, except during the evaluation of `$(…)` (a capture
-buffer) and of a redirected group (`( L ) > file`). It is dynamically
+It is the terminal, except during the evaluation of a form that captures
+stdout (a capture buffer, §4.3) and of a redirected group (`( L ) > file`). It is dynamically
 scoped: it also applies to commands run by functions called during that
 evaluation, and Python's `sys.stdout` follows it. It is fixed when a job is
 started, so a background job keeps the destination it started with.
@@ -282,8 +307,8 @@ For each pipeline the wiring is read from the text:
 | Stream | Goes to / comes from |
 |---|---|
 | stdin of the first command | the value on the left of `\|$` or on the right of `<\|`; otherwise inherited |
-| stdout of the last command | followed by `\|>`: captured as text. Ending with `>` or `&>`: into the `Result` (§4.3). Otherwise the current destination. |
-| stderr | inherited, unless `\|&`, `2>` or `&>` |
+| stdout of the last command | followed by `\|>`: captured as text. Otherwise the current destination. |
+| stderr | inherited, unless `\|&` or a capture flag (§4.3) |
 
 Redirections written in a command (§5.4) override this wiring for that
 command.
@@ -311,20 +336,26 @@ build = ["make", "-j8"]
 | `L` or `$ L` as a statement | current destination | discarded; recorded as `$?` (display: §9.3) |
 | `L &` as a statement | current destination | a job, registered with the runtime |
 | `$ L` as a P value (§7) | current destination | the value of `L`: a `Result`, or a Python value when `L` ends in P |
-| `?(L)` | current destination | same as `$ L` |
-| `?(L &)` | current destination | the job; `.wait()` gives its `Result` |
-| `$(L)` | captured; runs as a subshell | the captured text, trailing newlines stripped; or the value of `L` when it is not a `Result` |
+| `![L]` | current destination, unless flags (§4.3) | the `Result` of `L`, after it ends |
+| `!(p)` | current destination, unless flags | a `Job`: `p` is started and not waited for |
+| `$(L)` | captured; runs as a subshell | the captured text, a `str`, trailing newlines stripped |
 | `${ L }` (post-MVP) | captured, in the current context | same as `$(L)` |
 
-`$ L` and `?(L)` are the same thing, open and delimited. Where an open form
-is not allowed (an assignment value, inside brackets), `?(L)` is used:
+Each delimited form has one type: `$(…)` is a `str`, `![…]` a `Result`,
+`!(…)` a `Job`. So `L` must end in a U stage there; a list ending in P is an
+error whose hint moves the P part out (`$(ls) |> .splitlines()`). In
+`!(p)`, `p` is one pipeline of commands (no `&&`, `||`, group or value
+pipe), like a background statement (§4.2).
+
+`![L]` is the delimited form of `$ L`. Where an open form is not allowed (an
+assignment value, inside brackets), `![L]` is used:
 
 ```
 if $ git diff --quiet: print("clean")
-ok = ?(git diff --quiet)
+ok = ![git diff --quiet]
 ```
 
-`$(…)`, `?(…)` and `$ ` cover the whole list, across `&&` and `||`
+`$(…)`, `![…]` and `$ ` cover the whole list, across `&&` and `||`
 (`OPEN-A`):
 
 ```
@@ -333,57 +364,66 @@ ref  = $(git symbolic-ref -q --short HEAD || git rev-parse --short HEAD)
 ```
 
 In `$(L)`, the captured text is everything written to the capture buffer
-while `L` is evaluated, by every command of the list. When `L` ends in a P
-stage its value is returned unchanged and the text is dropped:
+while `L` is evaluated, by every command of the list. A value pipe applies to
+it from outside:
 
 ```
-files = $(ls |> .splitlines())        # a list
-n = $(git rev-list --count HEAD |> int)
+files = $(ls) |> .splitlines()
+n = $(git rev-list --count HEAD) |> int
 ```
 
 In a U word, `$(L)` gives the same value, converted to arguments by §8.1,
-and `@(X)` is the value of `X`, converted the same way.
+and `@(X)` is the value of `X`, converted the same way. `![…]` and `!(…)`
+are not words: a `Result` or a `Job` is not an argument.
 
 ### 4.2 Background
 
 `&` ends a statement like `;` does. The statement is then evaluated as a
-whole in the background and must end in a U stage. Inside `?(…)`, a final
-`&` makes the value the job instead of its `Result`: `j = ?(make &)`.
+whole in the background and must end in a U stage. To keep the job as a
+value, use `!(p)`: `j = !(make)`, then `j.wait()` gives its `Result`. `&`
+inside `$(…)`, `![…]` or `!(…)` is an error.
 
-### 4.3 Captures (`OPEN-K`)
+A `Job` is not a `Result`: its truth value and the `Result` attributes
+(`.returncode`, `.out`, …) are errors whose hint is `.wait()` or `![…]`, so
+that no wait is hidden in an attribute access.
 
-A redirection operator with no target, followed by whitespace and then the
-end of the pipeline, is a **capture**. It puts output into the `Result`:
+### 4.3 Capture flags
 
-| Capture | Into the `Result` |
-|---|---|
-| `>` | stdout of the last command, as `.out` |
-| `2>` | stderr of every command of the pipeline, as `.err` |
-| `&>` (same as `> 2>`) | both, plus `.outerr`: both streams interleaved in the order they were read (exact within each stream, best effort between them) |
+A word made of `-` and letters, written right after the opening bracket of
+`$(`, `![` or `!(`, says which streams are captured. `o` is stdout and `e`
+stderr. A lowercase letter adds the stream to the form's default, an
+uppercase one removes it.
 
-Without a capture, `.out` and `.err` are `None`.
+| Form | Default | With flags |
+|---|---|---|
+| `$(…)` | stdout | `$(-e L)`: stdout and stderr in one text, in the order written; `$(-eO L)`: stderr only |
+| `![…]`, `!(…)` | nothing | `-o`: stdout into `.out`; `-e`: stderr into `.err`; `-oe`: both, separately |
 
-A capture is allowed only at the end of a pipeline whose `Result` is
-delivered to Python:
+A flag that changes nothing (`$(-o …)`, `![-O …]`), one that leaves `$(…)`
+with nothing to capture (`$(-O …)`) and any other letter are errors; the
+other letters are kept for later variants. A command name never starts with
+`-`, so the flag word takes nothing that works.
 
-- the last pipeline of `?(…)`, or of `$ L` used as a P value;
-- a pipeline followed by `?>`;
-- a pipeline followed by `&` (the job's `Result` holds the capture).
+The behaviour of a form does not depend on the command: `![vim f]` and
+`!(fzf)` capture nothing, so interactive programs keep the terminal. A
+stream not captured goes to the current destination (stdout) or is inherited
+(stderr).
 
-Anywhere else it is an error, because the capture would be lost (end of a
-statement, before `&&`, `||`, `|`, `|>`, `|$`, inside `$(…)`). To discard a
-stream, redirect it to `/dev/null`.
+A capture covers what every command of the list writes to that stream: in
+`![-e a | b]` the stderr of `a` and `b` is captured, whereas `a | b 2> f`
+redirects only that of `b`.
+
+Reading `.out` or `.err` of a `Result` that did not capture that stream is an
+error whose hint gives the flag (`![-o …]`); it is not `None`. A xonsh user
+who writes `![cmd].out` is told, rather than handed `None`.
 
 ```
-r = ?(make -j8 &>)
+r = ![-oe make -j8]
 if not r: print(r.err)
-make -j8 2> ?> .err.splitlines() |> len
-pytest 2> &
+log = $(-e make -j8)
+n = ![-e make -j8].err.splitlines() |> len
+j = !(-o pytest -x)
 ```
-
-A capture at the end of a pipeline applies to the whole pipeline: in
-`a | b 2>` the stderr of `a` and `b` is captured, whereas `a | b 2> f`
-redirects only the stderr of `b`.
 
 ### 4.4 Subshells
 
@@ -421,7 +461,7 @@ A word is a run of adjacent parts with no whitespace between them.
 | `$(L)` | value of the list `L`, converted by §8.1. Captured text is one argument. |
 | `@(X)` | value of the Python expression `X`, converted by §8.1 |
 | `*` `?` `[…]` `**` | glob |
-| `~`, `~user` | home directory, at the start of a word or of an `env_assign` value |
+| `~`, `~user` | home directory, at the start of a word and after an unquoted `=` (`NAME=~/x`, `--prefix=~/x`, as in xonsh) |
 | `{a,b}`, `{1..5}`, `{a..e}` | brace expansion; `{}` and `{x}` are literal |
 | strings | §5.2 |
 
@@ -431,13 +471,16 @@ A word is a run of adjacent parts with no whitespace between them.
 `@` is special only in `@(`. Elsewhere it is literal: `user@host`,
 `@scope/pkg`, `HEAD@{1}`, `curl -d @file` need no quoting (`OPEN-5`).
 
-`(` inside a word is an error, except in `$(`, `@(`.
+`(` inside a word is an error, except in `$(`, `@(`, and in the first word
+of a statement, which it makes P (§2).
 
-xonsh's forms are reserved so that they can come back as sugar (§6.4)
-without changing a working program: a word starting with `$[`, `![`, `!(` or
-`@$(` is an error whose hint gives the xoxo form (`cmd` or `$ cmd`; `?(…)`;
-`?(… &>)`; `@($(…).split())`). `@$(` inside a word (`user@$(hostname)`) stays
-a literal `@` followed by a substitution.
+A word starting with `$[` (xonsh's uncaptured run) or `@$(` (xonsh's
+splitting capture) is an error whose hint gives the xoxo form (`cmd` or
+`$ cmd`; `@($(…).split())`); `@$(` may come back as sugar (§6.4). `@$(`
+inside a word (`user@$(hostname)`) stays a literal `@` followed by a
+substitution. A word starting with `![` or `!(` is an error except as the
+first word of a statement, which is then P (§2): their values are not
+arguments (§8.1).
 
 A glob in command position is an error.
 
@@ -493,10 +536,17 @@ Results are never split or expanded again.
 | `2> word`, `2>> word` | stderr to file |
 | `&> word`, `&>> word` | stdout and stderr to file |
 | `2>&1`, `1>&2`, `>&2` | merge one stream into the other; written without spaces |
-| `>`, `2>`, `&>` without a target | capture (§4.3) |
 
-The target must expand to exactly one string. There are no heredocs: use a
+Every redirection operator has a target, which must expand to exactly one
+string. There are no heredocs: use a
 triple-quoted string with `<<<`, or `<|`.
+
+xonsh's named redirections are errors whose hint gives the bash spelling: a
+word that is exactly `o`, `e`, `a`, `out`, `err` or `all` directly followed
+by `>` or `>>` (`cmd e> f` → `cmd 2> f`), and the words made of two of these
+names around `>` or `>&` (`e>o`, `err>out`, `o>&e` → `2>&1`, `1>&2`). Bash
+reads `e> f` as the argument `e` with stdout into `f`; nobody writes that on
+purpose, and `echo e >f` or `echo 'e'>f` still say it.
 
 
 ## 6. Python side
@@ -509,17 +559,20 @@ P is Python (the version of the running interpreter) plus the operators of
 | Form | Value |
 |---|---|
 | `$ L` | where allowed (§7): the value of `L` (§4.1) |
-| `$(L)`, `?(L)` | §4.1 |
+| `$(L)`, `![L]`, `!(p)` | §4.1 |
 | `$NAME` | environment variable, as the typed Python value held by the runtime (`$PATH` is a list). Assignable and deletable. |
 | `$?` | the `Result` of the last command |
 
 `$?` is a `Result` rather than an `int`, so that `if $?:` means success as
 `if $ cmd:` does. Comparing a `Result` with an `int` raises `TypeError`, so
-`$? == 0` fails loudly; write `$?.rc == 0`.
+`$? == 0` fails loudly; write `$?.returncode == 0`.
+
+The runtime also keeps the environment variable `$LAST_RETURN_CODE` (an
+`int`, as in xonsh) equal to `$?.returncode`.
 
 In P, `@` and `@=` after an operand are Python's matrix multiplication.
 
-### 6.2 The function side of `|>`, `?>` and `<|`
+### 6.2 The function side of `|>` and `<|`
 
 `x |> f` and `f <| x` apply the function side `f` to the value `x`. It is
 one of:
@@ -539,7 +592,7 @@ ls -la |> .splitlines() |> len
 curl -s $API/items |> json.loads |> it["items"][:3]
 jq '.[] | .name' <| json.dumps(rows)
 @ rows |> json.dumps |$ jq '.[] | .name' |> .splitlines()
-make -j8 2> ?> .err.splitlines() |> len
+![-e make -j8] |> .err.splitlines() |> len
 ```
 
 `it` is bound by the nearest enclosing value pipe. Elsewhere it is an
@@ -569,12 +622,14 @@ operators, implicit lambdas `(=> _ + 1)`. Not planned: implicit application
 `f x`, operator functions, pattern matching, `data`, `where`, tail call
 optimization.
 
-From xonsh: `$[…]`, `![…]`, `!(…)`, `@$(…)` may come back later as sugar;
-they are reserved meanwhile (§5.1). `XONSH.md` lists every difference from
+From xonsh: `![…]` and `!(…)` are xoxo forms, with fixed capture rules
+instead of xonsh's (§4.3); `@$(…)` may come back later as sugar and is
+reserved meanwhile; `$[…]` is an error (§5.1). `XONSH.md` lists every difference from
 xonsh visible to a user.
 `! (…)` with a space is a negated group. Not planned: `${expr}`, macros,
 `?`/`??` help suffixes, backquote globs, `p"…"` path strings, `and`/`or`
-between commands, the `e>o` family of redirections.
+between commands, decorator aliases (§2), the `e>o` family of redirections
+(errors, §5.4).
 
 
 ## 7. Where things end
@@ -584,10 +639,11 @@ All rules apply to unquoted text outside brackets opened in the region.
 **A command** ends before the first of:
 
 - `|`, `|&` (the pipeline continues with another command)
-- `|>`, `?>`, `|$ `, `<|`
+- `|>`, `|$ `, `<|`
 - `&&`, `||`
 - `;`, a standalone `&`, end of line
-- the `)` closing the enclosing `$(`, `?(`, `@(` or group
+- the `)` closing the enclosing `$(`, `!(`, `@(` or group, or the `]`
+  closing the enclosing `![`
 - in the header of a compound statement: a `:` followed by whitespace or end
   of line
 
@@ -599,6 +655,9 @@ if $ whoami == "root":      # WRONG: runs `whoami == root`
 if $(whoami) == "root":
 if $ whoami |> it == "root":
 ```
+
+Inside `![…]`, unquoted `[` and `]` nest, so a `]` ends the form only when
+every `[` opened inside it is closed: `![[ -f x ]]`, `![ls *.[ch]]`.
 
 **P text** follows Python's grammar. Scanning left to right, it continues
 until `|$ `, `&&` or `||`, after which the text is U, or until `;`, a `&`
@@ -618,7 +677,7 @@ are allowed only:
 
 They are not allowed in the value of an assignment (`=`, augmented,
 annotated, `:=`), inside brackets opened in P (call arguments, displays,
-subscripts, parentheses), or as a word of a command. Use `?(…)`, `$(…)`,
+subscripts, parentheses), or as a word of a command. Use `![…]`, `$(…)`,
 `@(…)` there: with parentheses, the sigil is written outside, so `($ L)`
 and `(@ X)` are errors.
 
@@ -626,7 +685,7 @@ and `(@ X)` are errors.
 if $ test -d .git && git diff --quiet: print("clean")
 while not $ ping -c1 -W1 @(host) > /dev/null: time.sleep(1)
 return $ make
-x = ?(make)                 # not: x = $ make, nor x = ($ make)
+x = ![make]                 # not: x = $ make, nor x = ($ make)
 print($(ls))                # not: print($ ls)
 ```
 
@@ -642,7 +701,7 @@ print($(ls))                # not: print($ ls)
 | `bytes` | one, `os.fsdecode(v)` |
 | `int`, `float` | one, `str(v)` |
 | other iterable | one per element, converted by the rows above; empty gives no argument |
-| `None`, a `Result`, anything else | error |
+| `None`, a `Result`, a `Job`, anything else | error |
 
 ### 8.2 Captured output to Python value
 
@@ -687,8 +746,8 @@ Not decided. The questions are:
   not abort. xonsh (`$XONSH_SUBPROC_RAISE_ERROR`, on by default, also at the
   prompt) checks the last command executed, so the same line raises.
 
-`?(…)`, `$ L` used as a value and `?>` never raise: their value is the
-`Result`. At the prompt, the status of a statement is recorded as `$?` for
+`![…]`, `$ L` used as a value and `Job.wait()` never raise: their value is
+the `Result`. At the prompt, the status of a statement is recorded as `$?` for
 the prompt to show.
 
 ### 9.3 Display
@@ -700,20 +759,19 @@ nothing.
 
 ```
 ls |> .splitlines() |> len        # root is a value pipe ending in P: prints 30
-@ True and $ true                 # root is `and`: prints <rc=0>
+@ True and $ true                 # root is `and`: prints <returncode=0>
 true && @ True                    # root is &&: prints nothing
 ```
 
-A `Result` displays compactly: `<rc=0>`, `<rc=1 err='…'>`.
+A `Result` displays compactly: `<returncode=0>`, `<returncode=1 err='…'>`.
 
 
 ## 10. Lines, comments, continuation
 
 - `#` starts a comment in both modes (at the start of a word in U).
-- U text continues on the next line after a trailing `|`, `|&`, `|>`, `?>`,
+- U text continues on the next line after a trailing `|`, `|&`, `|>`,
   `|$`, `<|`, `&&`, `||` or backslash, and inside an unclosed quote,
-  `$(`, `?(`, `@(` or group.
-- A capture (`>`, `2>`, `&>`) at the end of a line is not a continuation.
+  `$(`, `![`, `!(`, `@(` or group.
 - P follows Python's rules, plus continuation after the same trailing
   operators (except `|`).
 - Blocks use Python's indentation rules; continuation lines are exempt.
@@ -726,12 +784,14 @@ cursor, without guessing and without running anything:
 
 | Position | Candidates |
 |---|---|
-| U, command position (statement start, after `$ `, `$(`, `?(`, `(`, `\|`, `\|&`, `\|$ `, `&&`, `\|\|`) | commands, aliases |
+| U, command position (statement start, after `$ `, `$(`, `![`, `!(`, `(`, `\|`, `\|&`, `\|$ `, `&&`, `\|\|`, after a flag word) | commands, aliases |
+| right after `$(-`, `![-`, `!(-` | capture flags |
 | U, argument position | external completers (carapace, fish, bash), paths |
 | after `$` | environment variables |
-| P (after `@ `, `@(`, `\|>`, `?>`, `<\|`, in a block) | Python names and attributes |
-| after `\|> .` when the left side is U | `str` attributes |
-| after `?> .` | `Result` attributes |
+| P (after `@ `, `@(`, `\|>`, `<\|`, in a block) | Python names and attributes |
+| after `\|> .` when the left side is U, after `$(…).` | `str` attributes |
+| after `![…].` | `Result` attributes |
+| after `!(…).` | `Job` attributes |
 
 
 ## 12. Python equivalents
@@ -744,18 +804,17 @@ of a pipeline, its words expanded when reached.
 | xoxo | Python |
 |---|---|
 | `p` | `run(P).wait()` |
-| `p &` | `run(P)` |
-| `p 2>` (capture) | `run(P, stderr=CAPTURE).wait()` |
+| `p &`, `!(p)` | `run(P)` |
+| `![-e p]` | `run(P, stderr=CAPTURE).wait()` |
 | `! p` | `run(P).wait().inverted()` |
 | `a && b`, `a \|\| b` | `A and B`, `A or B` |
 | `x \|> f` | `f(X)` |
 | `x \|> g(it)` | `(lambda it: g(it))(X)` |
 | `x \|> .m()` | `X.m()` |
 | `p \|> f` | `f(run(P, stdout=CAPTURE).wait().text())` |
-| `p ?> f` | `f(run(P, …captures…).wait())` |
 | `x \|$ p`, `p <\| x` | `run(P, stdin=X).wait()` |
 | `f <\| x` | `f(X)` |
-| `$ L`, `?(L)` | `L` |
+| `$ L`, `![L]` | `L` |
 | `$(L)` | `capture(lambda: L)` |
 | `( L )` | `with subshell(): L` |
 | `( L ) > f` | `with subshell(), destination(open(f, "w")): L` |
@@ -767,8 +826,8 @@ with
 ```python
 def capture(thunk):
     with subshell(), destination(Buffer()) as buf:
-        value = thunk()
-    return buf.text() if isinstance(value, Result) else value
+        thunk()                     # L ends in U: its value is a Result
+    return buf.text()
 ```
 
 `destination` sets the current destination (§3.3) in a `ContextVar`.
@@ -785,27 +844,33 @@ provisional.
   list of `Command(words, redirects, env)` joined by `|` or `|&`, and each
   stream is "inherit", "capture", a destination or a value to write. The job
   starts at once and runs asynchronously.
-- `Job`: a running pipeline. `.wait()` blocks and returns the `Result`; a
-  job is also awaitable (`await job`), for asynchronous Python code. The
+- `Job`: a running pipeline, the value of `!(p)`. `.wait()` blocks and
+  returns the `Result` (again on later calls); a job is also awaitable
+  (`await job`), for asynchronous Python code. A `Job` will also give access
+  to its captured streams while it runs (streaming, post-MVP). The
   language waits implicitly, so code that runs commands is ordinary
   synchronous Python.
-- `Result`: `.rc` (last command, or `pipefail`), `.rcs` (every command),
-  `.out`, `.err`, `.outerr` (`None` when not captured), true when `rc == 0`,
-  `.inverted()`.
+- `Result`: `.returncode` (last command, or `pipefail`), `.pipestatus`
+  (every command), `.out`, `.err` (an error when not captured, §4.3), true
+  when `returncode == 0`, `.inverted()`. The names are those of xonsh's
+  `CommandPipeline` and Python's `CompletedProcess`.
 - `CommandError(result)`.
 - `subshell()`, `destination(d)`: context managers (§12).
 
-Everything else (`&&`, `||`, `|>`, `<|`, `?>`, `it`) compiles to ordinary
+Everything else (`&&`, `||`, `|>`, `<|`, `it`) compiles to ordinary
 Python.
 
-The first implementation maps `run` onto the xonsh runtime, which takes a
-whole pipeline at once. A later runtime may instead make each command a
-Python process object and connect them one by one (start `a` with its stdout
-on a pipe, then start `b` reading from it); §3.3 leaves the order of starts
-unspecified so that both are conforming.
+The implementation maps `run` onto the xonsh runtime, which takes a whole
+pipeline at once. §3.3 leaves the order of starts unspecified, so a runtime
+that starts commands one by one, connecting each to the previous one, would
+also conform.
 
 Aliases, builtins (`cd`, `exit`, …), job control, history, the prompt and
 the error-raising options belong to the runtime and have no syntax.
+
+`source FILE` runs a xoxo file in the current session (post-MVP).
+`source-xonsh` and `source-bash` run xonsh and bash files, as xonsh's
+`source` and `source-bash` do.
 
 
 ## 14. Examples
@@ -823,9 +888,9 @@ echo "exit status: $?"
 $ type ls
 
 ls -la |> .splitlines() |> len
-n = $(git rev-list --count HEAD |> int)
+n = $(git rev-list --count HEAD) |> int
 git commit -m @(f"wip {n}")
-rm $(fd -e pyc |> .splitlines())
+rm @($(fd -e pyc).splitlines())
 jq '.[] | .name' <| json.dumps(rows)
 @ rows |> json.dumps |$ jq '.[] | .name'
 root = $(cd @(d) && git rev-parse --show-toplevel)
@@ -834,9 +899,10 @@ for f in Path("src").rglob("*.py"): $ wc -l @(f)
 if $ git diff --quiet: print("clean")
 while not $ ping -c1 -W1 @(host) > /dev/null: time.sleep(1)
 
-r = ?(make -j8 &>)
+r = ![-oe make -j8]
 if not r: print(r.err)
-make -j8 2> ?> .err.splitlines() |> len
+![-e make -j8].err.splitlines() |> len
+j = !(make -j8)
 ```
 
 
@@ -844,13 +910,12 @@ make -j8 2> ?> .err.splitlines() |> len
 
 | Tag | Question | Draft choice |
 |---|---|---|
-| `OPEN-A` | Do `$ `, `$(`, `?(` cover one pipeline or the whole `&&`/`\|\|` list? | the whole list, so that `$(cd d && cmd)` captures `cmd` |
+| `OPEN-A` | Do `$ `, `$(`, `![` cover one pipeline or the whole `&&`/`\|\|` list? | the whole list, so that `$(cd d && cmd)` captures `cmd` |
 | `OPEN-B` | Precedence of `&&`/`\|\|`: bash's (equal, left associative, looser than every Python operator) or Python's `and`/`or` levels? | bash's |
 | `OPEN-H` | Where do value pipes sit among Python operators, i.e. how far does a P stage extend? | Coconut's level: looser than `\|`, tighter than comparisons |
 | `OPEN-I` | A P operand of `&&`/`\|\|` that is `None` | false, as with `and`/`or` |
 | `OPEN-J` | After `&&`/`\|\|`, is `@ X` a Python operand (`make && @ notify()`), or a command given as a value, like `@(build) clean` (`true && @ True` runs `True`)? In the second reading `&&`/`\|\|` join only commands, `OPEN-I` disappears, and a Python action after a command is written `if $ make: notify()`. | to think about |
-| `OPEN-K` | Spelling and scope of the `Result` forms: `?(L)`, `?>`, captures without a target (`>`, `2>`, `&>`) | as stated |
-| `OPEN-G` | All value pipes at one level, left associative; `\|$` needs a space after, `?>` a space before in U | as stated |
+| `OPEN-G` | All value pipes at one level, left associative; `\|$` needs a space after | as stated |
 | `OPEN-E` | String rules of §5.2 (bash rules in double quotes, no `r'…'`) | as stated |
 | `OPEN-F` | `@@` / `$$` limited to the top level | yes |
 | `OPEN-M` | A short form for an env var holding a command with arguments (`$EDITOR`) | to find |
@@ -859,19 +924,19 @@ make -j8 2> ?> .err.splitlines() |> len
 | `OPEN-8` | When does a failing command raise (§9.2)? | none yet |
 
 Settled so far: eager evaluation, no deferred command objects; open forms
-switch the mode and never capture, `$(…)` captures, `?(L)` is `$ L`
-delimited, sigils are written outside parentheses; where open forms are allowed (§7); `$(…)` and `( … )` are
+switch the mode and never capture, `$(…)` captures, `![L]` is `$ L`
+delimited, sigils are written outside brackets; where open forms are allowed (§7); `$(…)` and `( … )` are
 subshells without fork; the current destination is dynamically scoped;
 every Python keyword means P at statement start; `else` binds to the
 innermost header; `$?` is the last status; the display rule of §9.3;
-expression statements without effect are an error in P;
+expression statements without effect are an error in P; the capture forms
+`$(…)`, `![…]`, `!(…)` with flags (decision 57, was `OPEN-K`);
 `${NAME:-default}`; P
 extensions specified here rather than taken from the Coconut package; glob
 without match is an error in the first version; `it` is the pipe
 placeholder.
 
-A pass on the spelling of the operators (`|$`, `?>`, `?(`) is planned once
-their semantics are agreed.
+A pass on the spelling of `|$` is planned once its semantics are agreed.
 
 Candidates left out: a `glob()` helper or word-list form for P, a `lines`
 helper, `$'…'`, process substitution `<(…)`, streaming P stages, path

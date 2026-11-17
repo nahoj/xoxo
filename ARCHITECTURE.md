@@ -29,8 +29,8 @@ compiler, runtime and REPL in detail; §13 completion; §15–§16 tests and too
 3. **One seam to xonsh.** Only `xoxo/runtime/xonsh_backend.py` imports `xonsh`. It
    implements a small `Backend` protocol (§10.5) that takes fully expanded argv lists and
    redirections to paths, and returns exit statuses. Word expansion, captures, stdin
-   values, the current destination and subshells are xoxo's own pure-Python code, so a
-   later runtime of xoxo's own replaces one module.
+   values, the current destination and subshells are xoxo's own pure-Python code, so
+   what xoxo needs from xonsh stays small and visible.
 4. **xonsh is a library, not the front end.** xoxo does not replace `XSH.execer`, does
    not reuse `PromptToolkitShell`, and does not use xonsh's completer chain. It uses
    xonsh's process pipeline, environment, aliases and builtins (`cd`, `exit`, `jobs`,
@@ -327,12 +327,11 @@ class Tok(Enum):
     # U operators
     PIPE, PIPE_AMP, AND_AND, OR_OR, BANG
     REDIR                          # `<`, `<<<`, `>`, `>>`, `2>`, `2>>`, `&>`, `&>>`, `2>&1`, `1>&2`, `>&2`
-    CAPTURE                        # `>`, `2>`, `&>` with no target (§7.5); op in .value
     ENV_ASSIGN                     # `NAME=` at command position; value is the next word
-    GROUP_OPEN, CLOSE              # `(` at command position, `)` closing any U frame
+    GROUP_OPEN, CLOSE              # `(` at command position; `)` or (for `![`) `]`
+                                   # closing a U frame
     # value pipes (both modes)
     VPIPE                          # `|>`
-    RPIPE                          # `?>`   (recognized, "not implemented yet" in the MVP)
     LPIPE                          # `<|`
     UPIPE                          # `|$ `
     # U word parts
@@ -343,7 +342,9 @@ class Tok(Enum):
     VAR, VAR_BRACED, VAR_DEFAULT, STATUS # $NAME, ${NAME}, ${NAME:-x}, $?
     SUBST_OPEN                     # `$(`
     PSUBST_OPEN                    # `@(`
-    RESULT_OPEN                    # `?(` (P only)
+    RESULT_OPEN                    # `![` (P only; decision 57)
+    JOB_OPEN                       # `!(` (P only)
+    CAPTURE_FLAGS                  # `-oe…` right after `$(`, `![`, `!(`; letters in .value
     # P
     PY                             # an opaque chunk of Python source (identifiers, ops, numbers)
     PY_STR                         # a complete Python string literal (f-string fields as sub-tokens)
@@ -354,14 +355,15 @@ class Token:
     kind: Tok; start: int; end: int
     mode: Mode
     space_before: bool             # whitespace (or start of line) precedes it; decides word
-                                   # boundaries and `?>`, `|$ `, `$ `, `@ `
+                                   # boundaries and `|$ `, `$ `, `@ `
     value: str | int | None = None # e.g. variable name, redirect op, indent width
     diagnostic: Diagnostic | None = None  # set on ERROR tokens (same object as in
                                    # ScanResult.diagnostics)
 
 class FrameKind(Enum):
     MODULE       # the root: always stack[0], never popped; holds the file's stmt_default
-    U_LIST       # a U list: statement, `$ `, `$(`, `?(`, group; or a pipeline after `|$ `
+    U_LIST       # a U list: statement, `$ `, `$(`, `![`, `!(`, group; or a pipeline
+                 # after `|$ `
     U_DQ         # inside "…" / """…"""
     U_SQ         # inside an unclosed '…' (only seen when the text ends there)
     P_REGION     # P text: statement, `@ ` rest, `@(`, stage after a value pipe
@@ -381,8 +383,10 @@ class UListFrame(Frame):           # U_LIST
     assigns: bool = False          # `NAME=v` seen, no command word yet
     assign_start: int = 0          # offset of the first of them
     after: Tok | None = None       # previous significant token
-    # properties of the opener: list_ctx (`&&`/`||` legal: STMT_U, OPEN_U, `$(`, `?(`,
-    # group; review C1), pipeline_only (UPIPE), delimited (closed by `)`)
+    square: int = 0                # `![` only: unquoted `[` opened and not closed (§7.5)
+    # properties of the opener: list_ctx (`&&`/`||` legal: STMT_U, OPEN_U, `$(`, `![`,
+    # `!(`, group; review C1), pipeline_only (UPIPE), delimited (closed by `)`, or `]`
+    # for `![`)
 class QuoteFrame(Frame):           # U_DQ, U_SQ
     closer: str                    # the quote that closes it
 class PFrame(Frame):               # base of the P frames that hold P text
@@ -424,7 +428,7 @@ class Text:                        # (M5) an exact source slice: `span` and its 
                                    # dropped text (`@ `, `@@`) lies between two pieces
                                    # (a bare `str` lost where each piece came from)
 class Hole:
-    node: UList | UPipeline | Capture | ResultForm | EnvRef | StatusRef | UPipeRHS
+    node: UList | UPipeline | Capture | ResultForm | JobForm | EnvRef | StatusRef | UPipeRHS
     # UPipeline: the first stage of a list operand (below)
 class Pipe:                        # (M6) a value pipe operator: `span`, `op`
     op: Literal["|>", "<|", "|$"]  # `|$` is followed by Hole(UPipeRHS); a Pipe that
@@ -442,12 +446,11 @@ class UList:
     ops: tuple[Literal["&&", "||"], ...]
     tail: PRegion | None           # `@ X` as last operand (review O-IJ)
     background: bool               # trailing `&`
-    context: Literal["stmt", "open", "capture", "result", "group"]
+    context: Literal["stmt", "open", "capture", "result", "job", "group"]
 class UPipeline:
     bang: bool
     elements: tuple[UCommand | Group, ...]
     joins: tuple[Literal["|", "|&"], ...]
-    capture: frozenset[Literal["out", "err"]]   # target-less `>`, `2>`, `&>`
 class UCommand:
     assigns: tuple[EnvAssign, ...]
     words: tuple[Word, ...]        # words[0] is the command (may be @(list))
@@ -466,8 +469,10 @@ WordPart = (Lit(text, quoted: bool, in_dq: bool)   # quoted=False: glob/tilde ac
           | Status(in_dq)                          # $?
           | Capture(in_dq)                         # $(L), see below
           | PySubst(region: PRegion, in_dq))       # @(X)
-class Capture:   body: tuple[UList, ...]           # $(L) (`;`/newline-separated)
-class ResultForm: body: UList                      # ?(L)
+Streams = frozenset[Literal["out", "err"]]       # resolved from the flags (spec §4.3)
+class Capture:    body: tuple[UList, ...]; streams: Streams  # $(L), $(-e L); default {out}
+class ResultForm: body: UList; streams: Streams    # ![L], ![-oe L]; default {}
+class JobForm:    pipeline: UPipeline; streams: Streams   # !(p), !(-o p)
 class EnvRef:    name: str                         # $NAME in P
 class StatusRef: pass                              # $? in P
 class UPipeRHS:  pipeline: UPipeline               # the U side after `|$ `
@@ -501,33 +506,38 @@ class Command:                     # §12 Command(words, redirects, env), expand
     redirects: tuple[Redirect, ...]
     env: Mapping[str, str]         # NAME=v prefixes (detyped strings)
 
-class Result:
-    rc: int                        # last command (pipefail later); signals → 128+n
-    rcs: tuple[int, ...]           # every command
-    out: str | None                # captured stdout, decoded, NOT stripped
-    err: str | None                # captured stderr, decoded, NOT stripped
+class Result:                      # field names: decision 54
+    returncode: int                # last command (pipefail later); signals → 128+n
+    pipestatus: tuple[int, ...]    # every command
+    out: str                       # captured stdout, decoded, NOT stripped; a property:
+    err: str                       # reading a stream that was not captured raises
+                                   # NotCapturedError (an AttributeError) with the hint
+                                   # `![-o …]` / `![-e …]` (decision 57); stored as None
     cmd: str                       # display form of the pipeline, for messages
-    def __bool__(self) -> bool: return self.rc == 0
+    def __bool__(self) -> bool: return self.returncode == 0
     def inverted(self) -> Result   # `! p`
     def __eq__(self, other)        # by value; Result vs int/str raises TypeError (§6.1 of the spec)
     def __hash__(self) -> int      # by value, consistent with __eq__ (all fields are immutable)
-    def __repr__(self) -> str      # <rc=0>, <rc=1 err='…'> (truncated)
+    def __repr__(self) -> str      # <returncode=0>, <returncode=1 err='…'> (truncated)
 
-class Job:                         # background pipeline, `p &`, `?(p &)`
+class Job:                         # background pipeline: `p &`, `!(p)` (decision 57)
     cmd: str
     def wait(self) -> Result       # idempotent; deletes temp files; sets $?
     @property
     def done(self) -> bool
+    # __bool__ raises TypeError, and `Result` attribute names (`returncode`, `out`, …)
+    # raise AttributeError, both with the hint `.wait()` / `![…]`: no hidden wait
 
 class CommandError(subprocess.CalledProcessError):     # decision 51
     result: Result                 # message: "make -j8: exit status 2"
-                                   # returncode=result.rc, cmd=result.cmd,
+                                   # returncode=result.returncode, cmd=result.cmd,
                                    # output=result.out, stderr=result.err
 class ExpansionError(Exception):   pass                # unset var, no glob match, bad value
 class RedirectError(ExpansionError): pass              # target cannot be opened
 ```
 
-`.outerr` is not in the MVP (§17). No awaitable `Job` (§17).
+No `.outerr` (decision 57: `![-oe …]` keeps the streams apart, `$(-e …)` merges them).
+No awaitable `Job` (§17).
 
 
 ## 7. Scanner (`syntax.scanner`)
@@ -578,18 +588,19 @@ review "Is rule 1 achievable?").
 | Frame | Pushed by | Popped by |
 |---|---|---|
 | `MODULE` (`stmt_default` U, or P after `@@`) | the scanner, before the first token | never |
-| `U_LIST` (`list_ctx=True`) | U statement start; `$ ` (open form); `$(`; `?(`; `(` at command position | statement end (`NEWLINE`, `SEMI`, `AMP`) for statement and `$ ` frames; `)` for the others; `HEADER_COLON` when `in_header`; for `$ ` also the `)` of an enclosing delimited form |
+| `U_LIST` (`list_ctx=True`) | U statement start; `$ ` (open form); `$(`; `![`; `!(`; `(` at command position | statement end (`NEWLINE`, `SEMI`, `AMP`) for statement and `$ ` frames; `)` for the others (`]` at `square == 0` for `![`); `HEADER_COLON` when `in_header`; for `$ ` also the `)` of an enclosing delimited form |
 | `U_LIST` (`pipeline_only=True`, `list_ctx=False`) | `\|$ ` | the end of the pipeline: a value pipe, `&&`/`\|\|` (error: not in a list), and the enders of the enclosing frame |
 | `U_DQ` | `"`, `"""` in U | matching quote |
 | `U_SQ` | `'`, `'''` (only remains on the stack when unclosed) | matching quote |
-| `P_REGION` | P statement start; `@ ` (rest of text); `@(`; a value pipe `\|>`, `<\|`, `?>` inside a U list | `@(`: its `)`; stage: next value pipe at depth 0 that switches mode (`\|$ `), `&&`, `\|\|`, `;`, `&` not followed by an operand, end of line (unless continued), the `)` of the enclosing U frame, `HEADER_COLON` |
+| `P_REGION` | P statement start; `@ ` (rest of text); `@(`; a value pipe `\|>`, `<\|` inside a U list | `@(`: its `)`; stage: next value pipe at depth 0 that switches mode (`\|$ `), `&&`, `\|\|`, `;`, `&` not followed by an operand, end of line (unless continued), the `)` of the enclosing U frame, `HEADER_COLON` |
 | `P_BRACKET` | `(` `[` `{` in P | matching closer (mismatch: ERROR) |
 | `P_STR`, `P_FFIELD` | via `pylex` (PEP 701) | end quote / matching `}` |
 
 `stmt_default`: the `MODULE` frame has U (or P after `@@`); between statements the stack
 is `[MODULE]`, never empty, so `scan(stop=n)` (and `analyze`) always know the default.
 Any statement inside an indented line or after a `HEADER_COLON` on the same line has
-default P. Statements after `;` take the default of the line's first statement.
+default P. A statement after `;` takes the mode the previous statement started in
+(decision 53).
 
 ### 7.3 Statement start (spec §2, review P1/P2)
 
@@ -600,7 +611,10 @@ matching frame. Rules, tried in order:
 1. `$` + whitespace → U (`OPEN_U`). `@` + whitespace → P (`OPEN_P`).
 2. `@@` alone as the first statement of a file → `FILE_DEFAULT_P`; anywhere else, ERROR
    (§17 OPEN-F).
-3. `@` + identifier → decorator line, P.
+3. `@` + identifier → decorator line, P. After the decorator expression (a dotted name,
+   then optionally one balanced `(…)`), anything but end of line or a comment is an
+   ERROR whose hint gives the xoxo form (decision 58: `@thread cmd` → `cmd`,
+   `@json curl …` → `curl … |> json.loads`).
 4. **Assignment (OPEN-1).** Lex the first word with U word rules (quotes respected); if
    the next token after whitespace is a standalone assignment operator (`=`, `+=`, `-=`,
    `*=`, `/=`, `//=`, `%=`, `**=`, `@=`, `&=`, `|=`, `^=`, `>>=`, `<<=`) followed by
@@ -611,7 +625,12 @@ matching frame. Rules, tried in order:
    string in the first word ends the look-ahead at the end of its line (rule 1).
 5. **Keyword.** A word from `STATEMENT_KEYWORDS` followed by whitespace, `:`, `(`, `;`
    or end of line → P. `import-im6`, `in.telnetd` stay commands.
-6. Otherwise the frame's `stmt_default`.
+6. **Call (decision 41).** The first word, lexed with U word rules (the same look-ahead
+   as rule 4), contains an unquoted `(` not opening `$(` or `@(`, or starts with `![`
+   (decision 57) → P. A statement
+   starting with `(` (group) or `@(` (command) is not concerned.
+7. Otherwise the statement default: after `;`, the mode the previous statement started
+   in (decision 53); elsewhere the frame's `stmt_default`.
 
 `STATEMENT_KEYWORDS` = the spec's list minus `and`, `as`, `in`, `is`, `or`, which cannot
 start a Python statement (review P1; §17). `type` and `match` stay P (settled in the
@@ -621,19 +640,20 @@ spec).
 
 - Strings: `pylex` lexes every Python string form with PEP 701 rules (Python ≥ 3.12, so
   it matches `ast.parse`). Inside f-string fields, xoxo forms `$NAME` are recognized; the
-  MVP rejects `$(`, `?(`, `$ ` inside fields ("not implemented yet").
-- `$NAME` → `VAR`; `$?` → `STATUS`; `$(` → push `U_LIST`; `?(` → push `U_LIST`
-  (`RESULT_OPEN`); `$` + whitespace → open form, legal only when (a) `P_BRACKET` depth in
+  MVP rejects `$(`, `![`, `!(`, `$ ` inside fields ("not implemented yet").
+- `$NAME` → `VAR`; `$?` → `STATUS`; `$(`, `![` (`RESULT_OPEN`), `!(` (`JOB_OPEN`) → push
+  `U_LIST`, then a `-` followed by letters and whitespace right after the opener is
+  `CAPTURE_FLAGS` (letters checked by the parser); `$` + whitespace → open form, legal only when (a) `P_BRACKET` depth in
   this region is 0, (b) `assign_seen` is false, and (c) `after` is a statement start or
   one of `OPEN_FORM_AFTER` = `return`, `if`, `elif`, `while`, `in` (inside a `for`
   header), `with`, `not`, `and`, `or`, `==`, `!=`, `<`, `<=`, `>`, `>=`, `is`. Otherwise
-  ERROR with hint `?(…)`/`$(…)` (spec §7). `$` + anything else: ERROR.
-- `|>`, `<|`, `?>` → value-pipe tokens (stay in P). `|$ ` (followed by whitespace) →
+  ERROR with hint `![…]`/`$(…)` (spec §7). `$` + anything else: ERROR.
+- `|>`, `<|` → value-pipe tokens (stay in P). `|$ ` (followed by whitespace) →
   `UPIPE` and push `U_LIST(pipeline_only)`.
 - `&&`, `||`: if the innermost non-P frame is a `U_LIST` with `list_ctx`, they end the
   P stage (pop `P_REGION`); otherwise ERROR with hint `and`/`or` (spec §3.1, review C1).
 - `;`, newline at bracket depth 0 (without trailing continuation operator or backslash)
-  end the statement. A trailing `|>`, `<|`, `|$`, `?>` continues the line (§10); the
+  end the statement. A trailing `|>`, `<|`, `|$` continues the line (§10); the
   rewriter later turns that newline into a space.
 - `&` at depth 0 in a statement: followed by an operand on the same line → Python `&`;
   else it ends the statement (spec §7). Inside a U list, `&` followed by anything but a
@@ -649,7 +669,7 @@ spec).
 
 - Word boundaries: unquoted space/tab. A word is a run of part tokens with
   `space_before=False` after the first.
-- `#` at word start → `COMMENT` to end of line.
+- `#` at word start → `COMMENT` to end of line (also after `;`, unlike xonsh).
 - Escapes (spec §5.1 plus review G6, §17): `\` before a U-special character (whitespace,
   `' " \ $ @ ; & | < > ( ) * ? [ ] { } ~ # !`) escapes it; before anything else the
   backslash is kept literally (`rg \bfoo\b`). Backslash-newline → `CONT`.
@@ -657,7 +677,7 @@ spec).
   `$?`, `$(`, `@(` are parts; `\\ \" \$ \@` and backslash-newline are escapes; any other
   backslash and a `$` not followed by a name, `{`, `(` or `?` are literal (review G5).
 - `$NAME`, `${NAME}`, `${NAME:-default}` (default: literal text without whitespace or
-  `}` in the MVP), `$?`, `$(` (push `U_LIST`), `@(` (push `P_REGION`). `$` followed by
+  `}` in the MVP), `$?`, `$(` (push `U_LIST`; flags as in P text), `@(` (push `P_REGION`). `$` followed by
   anything else outside quotes: ERROR (spec §5.1).
 - A word made only of `f`, `r`, `b`, `u`, `rb`, `br`, `fr`, `rf` directly followed by a
   quote: ERROR with hint `@(f"…")` (review G7).
@@ -666,24 +686,29 @@ spec).
   statement made only of `NAME=value` is ERROR (spec §3.2).
 - `(` elsewhere in a word (not `$(`, `@(`): ERROR (spec §5.1). `[ ] { }` are word
   characters.
-- Reserved xonsh forms (spec §5.1, decision 52): a word starting with `$[`, `![`, `!(` or
-  `@$(`, and a command whose first word starts with `$NAME=`: ERROR with the xoxo form as
-  hint. `@$(` after other text in a word stays `@` + `$(`.
+- Reserved xonsh forms (spec §5.1, decision 52): a word starting with `$[` or `@$(`,
+  and a command whose first word starts with `$NAME=`: ERROR with the xoxo form as hint.
+  `@$(` after other text in a word stays `@` + `$(`. A word starting with `![` or `!(`
+  (not the first word of a statement, which §7.3 rule 6 makes P): ERROR, their values
+  are not arguments (decision 57).
+- Inside a `U_LIST` opened by `![`: an unquoted `[` increments `square`, an unquoted
+  `]` decrements it, and a `]` at `square == 0` is the `CLOSE` (spec §7:
+  `![[ -f x ]]`).
+- xonsh's named redirections (decision 61): a word that is exactly `o`, `e`, `a`, `out`,
+  `err` or `all` directly followed by `>` or `>>`, and a word made of two of these names
+  around `>` or `>&` (`e>o`, `err>out`, `o>&e`): ERROR with the bash spelling as hint.
 - Operators, longest match first: `|&`, `||`, `|>`, `|$ ` (only before whitespace;
   `|$NAME` is `|` then `$NAME`), `|`, `&&`, `&>>`, `&>`, `&` (statement end),
   `<<<`, `<|`, `<`, `2>&1`, `1>&2`, `>&2`, `2>>`, `2>`, `>>`, `>`, `;`, `)`.
-  `?>` is the operator only with whitespace before (spec §3.2). A digit directly before
+  `?` is only a glob character (decision 57 removed `?>`). A digit directly before
   `>` is part of the redirect only for `2`; `1>&2` is accepted.
-- Redirect vs capture (spec §4.3, review C3): a `>`, `2>` or `&>` with no target word
-  before a pipeline ender (`)`, `&&`, `||`, `|`, value pipe, `;`, `&`, end of line) is a
-  capture: when the command ends, the scanner replaces its `REDIR` token by a `CAPTURE`
-  token. A redirection that has no target and cannot capture is an ERROR. Legality
-  (delivered `Result` only) is checked by the parser.
+- A redirection with no target word is an ERROR (decision 57 removed target-less
+  captures; review C3's rule is gone).
 - `in_header` (U inside `if $ …:` etc.): `:` followed by whitespace or end of line,
   outside groups, is `HEADER_COLON`. `host:` with no whitespace after stays text.
-- Newline inside a group, `$(` or `?(` is `;` (review G1), except after a trailing
-  operator or backslash. Elsewhere a newline ends the statement unless the line ends
-  with `|`, `|&`, `|>`, `?>`, `|$`, `<|`, `&&`, `||`, or backslash (§10).
+- Newline inside a group, `$(`, `![` or `!(` is `;` (review G1), except after a
+  trailing operator or backslash. Elsewhere a newline ends the statement unless the line
+  ends with `|`, `|&`, `|>`, `|$`, `<|`, `&&`, `||`, or backslash (§10).
 - Brace patterns (`{a,b}`, `{1..5}`) in unquoted text: ERROR "brace expansion: not
   implemented yet" (§18). `{}`, `{x}` stay literal.
 
@@ -704,11 +729,11 @@ Recursive descent over the token list. Input: `ScanResult`. Output: `Module`.
 
 - The module-level `PRegion` is built by copying source text for P tokens and inserting
   a `Hole` for each U statement (from `STMT_U` to the statement end, excluding the
-  terminating `NEWLINE`/`SEMI`), for each `$ L` open form, `$(…)`, `?(…)`, `$NAME`,
+  terminating `NEWLINE`/`SEMI`), for each `$ L` open form, `$(…)`, `![…]`, `!(…)`, `$NAME`,
   `$?` and `|$ ` right-hand side found in P text. `@ ` and `@@` are dropped from the text.
 - One reader (`_region`) collects P pieces for the module, for `@(…)` and (M6) for list
   operands that continue with a value pipe and for `@ X` tails; it stops at a set of
-  ender tokens. One reader of list sequences serves `$(…)`, `?(…)` and groups: lists
+  ender tokens. One reader of list sequences serves `$(…)`, `![…]`, `!(…)` and groups: lists
   are separated by `;` or newlines, comments may stand between them (M5 review).
 - U grammar (spec §3.1, with review O-IJ):
 
@@ -716,7 +741,7 @@ Recursive descent over the token list. Input: `ScanResult`. Output: `Module`.
   list     := operand ( ('&&' | '||') operand )* [ ('&&' | '||') '@ ' p_expr ] [ '&' ]
   operand  := chain                       # starts with a U pipeline
   chain    := pipeline ( vpipe stage )*   # collected as a PRegion(kind="expr")
-  pipeline := [ '!' ] element ( ('|' | '|&') element )* capture*
+  pipeline := [ '!' ] element ( ('|' | '|&') element )*
   element  := command | group
   group    := '(' list ( (';' | NEWLINE) list )* ')' redirect*
   command  := env_assign* word ( word | redirect )*
@@ -725,12 +750,16 @@ Recursive descent over the token list. Input: `ScanResult`. Output: `Module`.
 - Static checks done here (each with a test row):
   - An operand followed by `&&`/`||` must end in a U stage (pipeline, `x |$ p`,
     `p <| x`); else ERROR, hint `if`/`and` (review O-IJ).
-  - Captures only on the last pipeline of `?(…)`, of `$ L` used as a P value, or of a
-    background statement; and only if that command has no explicit redirect of the same
-    stream. Elsewhere ERROR (spec §4.3).
+  - Capture flags (decision 57): letters `o`, `e`, `O`, `E` only; resolved against the
+    form's default (`$(` {out}, `![`/`!(` {}) into `streams`; a letter that changes
+    nothing, or `$(…)` left with no stream, is an ERROR.
+  - `$(…)`, `![…]`, `!(…)` must end in a U stage: a last operand ending in P or an
+    `@ X` tail is an ERROR whose hint moves the P part out (`$(ls) |> .splitlines()`).
+  - `!(…)` holds one pipeline of commands (no `&&`/`||`, group, value pipe, `|$`, `<|`);
+    else ERROR, hint `![…]` (decision 8).
   - `&`: only after a list that is a single pipeline of commands (no groups, no value
-    pipes, no `&&`/`||`), at statement level or as the last token of `?(…)`. Else ERROR
-    (review R1, §17).
+    pipes, no `&&`/`||`), at statement level. Inside `$(…)`, `![…]`, `!(…)`: ERROR
+    (hint `!(p)` for a job value). Else ERROR (review R1, §17).
   - A pipeline that receives stdin twice (`x |$ a <| y`, `x |$ a < f`) is an ERROR.
   - A group as a non-only element of a pipeline (`(a; b) | c`) is an ERROR (spec §3.2).
   - Chained `<|` (`f <| g <| x`) is an ERROR, hint `x |> g |> f` (review O-G).
@@ -738,8 +767,8 @@ Recursive descent over the token list. Input: `ScanResult`. Output: `Module`.
     (review P6).
   - A command needs a word: a statement or pipeline element made only of
     redirections (`> f`, `2>&1`) is an ERROR "missing command".
-  - `?(…)` holds one list: a `;` or newline separating two lists in it is an ERROR
-    (hint: `$(…)` or a group).
+  - `![…]` holds one list: a `;` or newline separating two lists in it is an ERROR
+    (hint: a group).
   - Redirections the xonsh backend cannot run (decision 46): stdout redirected on a
     command followed by `|`/`|&`, stdin redirected on a command after one, one fd
     redirected twice in a command. ERROR "not implemented yet".
@@ -749,7 +778,7 @@ Recursive descent over the token list. Input: `ScanResult`. Output: `Module`.
     parentheses (§9.2), which would read it as an empty tuple (M5 review).
   - `! ( … )` is "not implemented yet" (M6: the inverted `Result` and `$?` would
     disagree).
-  - `?>` and every other "not implemented yet" form.
+  - Every "not implemented yet" form.
 
 
 ## 9. Lowering (`compiler`)
@@ -840,7 +869,8 @@ already bind it). `await`, `yield`, `yield from` and `:=` inside a function side
 |---|---|
 | pipeline `p` | `O.run([O.cmd(…), …], joins=("\|", "\|&"…), capture=…, bang=…)` → `Result` |
 | `p &` (statement) | `O.start([…])` → `Job` |
-| `?(p &)` | `O.start([…], capture=…)` |
+| `!(p)`, `!(-o p)` | `O.start([…], capture=…)` → `Job` (`"" \| "out" \| "err" \| "both"`) |
+| `![L]`, `![-oe L]` | `O.result(lambda: L, capture=…)` → `Result` |
 | command | `O.cmd(argv, redirects=[…], env=[(name, word), …])`; an env value that expands is `O.word(…, glob=False)` |
 | word, all literal | `'text'` (constant) |
 | word with expansion | `O.word(("bare", "*.py"), ("env", "HOME"), ("value", X), …)` → `list[str]` |
@@ -849,8 +879,8 @@ already bind it). `await`, `yield`, `yield from` and `:=` inside a function side
 | `a && b`, `a \|\| b` | `BoolOp(And/Or)`, folded left (bash precedence: `a \|\| b && c` = `(a or b) and c`) |
 | `@ X` last operand | `X` |
 | `( L ; M )` with redirects | `O.subshell(lambda: L, lambda: M, redirects=[…])` (value of the last; the lists are statements of the group's context, §9.5) |
-| `$(L)` | `O.capture(lambda: L)` (subshell + destination + check + strip; spec §12); `$(A; B)` is `O.capture(lambda: A, lambda: B)` (value of the last) |
-| `?(L)`, `$ L` as value | `L` |
+| `$(L)`, `$(-e L)` | `O.capture(lambda: L, streams=…)` (subshell + destination + check + strip; spec §12); `streams` is `"out"`, `"err"` or `"both"` (merged); `$(A; B)` is `O.capture(lambda: A, lambda: B)` (value of the last) |
+| `$ L` as value | `L` |
 | `$NAME` (P) | `O.env["NAME"]` (a `Subscript`, so `=`, `+=`, `del` work natively) |
 | `$?` (P) | `O.last()` |
 
@@ -877,7 +907,7 @@ a `$(…)` body is a lambda and, inside a class body, does not see the class's o
 | `p &` | `O.start(…)` | same |
 
 `O.check(v)` returns `v`, or raises `CommandError` when `v` is a failed `Result`.
-Never wrapped: `$ L` as a value, `?(…)`, non-last operands, a last operand that is `! p` (bash's `set -e` does not
+Never wrapped: `$ L` as a value, `![…]`, `!(…)`, non-last operands, a last operand that is `! p` (bash's `set -e` does not
 abort on an inverted status, whatever its place in the list), a tail
 `@ X`, the lists of `$(…)` (only its value counts, decision 18). The lists of a group
 are statements of the context that holds the group (bash: a subshell inherits
@@ -887,7 +917,7 @@ the prompt is "elsewhere". `xoxo -c` and `xoxo FILE` are scripts. A script stopp
 gives 1.
 
 Effect rule (spec §2): outside the interactive top level, an expression statement must
-be a call, `await`, `yield`, a U form (`$ L`, `?(…)`), a value pipe, a string or `...`.
+be a call, `await`, `yield`, a U form (`$ L`, `![…]`, `!(…)`), a value pipe, a string or `...`.
 Anything else is a compile error with hint "prefix with `$ ` to run it as a command"
 (this catches `make`, `ls -la`, `wc -l @(f)` in a block). A bare `$(…)` statement is an
 error too (review C6).
@@ -906,9 +936,8 @@ echo "Hello $USER, you have @(len(todo)) items"
   O.run([O.cmd(['echo', O.word(('lit', 'Hello '), ('env', 'USER'), ('lit', ', you have '),
                                ('scalar', len(todo)), ('lit', ' items'))])])
 
-n = $(git rev-list --count HEAD |> int)
-  n = O.capture(lambda: int(O.text(O.run([O.cmd(['git', 'rev-list', '--count', 'HEAD'])],
-                                         capture='out'))))
+n = $(git rev-list --count HEAD) |> int
+  n = int(O.capture(lambda: O.run([O.cmd(['git', 'rev-list', '--count', 'HEAD'])])))
 
 for f in Path("src").rglob("*.py"): $ wc -l @(f)
   for f in Path('src').rglob('*.py'):
@@ -918,8 +947,11 @@ if $ git diff --quiet: print("clean")
   if O.run([O.cmd(['git', 'diff', '--quiet'])]):
       print('clean')
 
-r = ?(make -j8 &>)
-  r = O.run([O.cmd(['make', '-j8'])], capture='both')
+r = ![-oe make -j8]
+  r = O.result(lambda: O.run([O.cmd(['make', '-j8'])]), capture='both')
+
+j = !(make -j8)
+  j = O.start([O.cmd(['make', '-j8'])])
 
 ls -la |> .splitlines() |> len           (interactive)
   O.display(len(O.text(O.run([O.cmd(['ls', '-la'])], capture='out')).splitlines()))
@@ -951,10 +983,13 @@ class Ops:
             capture: Literal["", "out", "err", "both"] = "",
             stdin: object = NO_STDIN, bang: bool = False) -> Result
     def feed(self, value: object, cmds: list[Command], **kw) -> Result   # x |$ p
-    def start(self, cmds: list[Command], *, joins=(), capture="") -> Job
+    def start(self, cmds: list[Command], *, joins=(), capture="") -> Job   # p &, !(p)
     def text(self, result: Result) -> str          # check, then strip (§8.2)
     def check(self, value: T) -> T                 # raise CommandError on failed Result
-    def capture(self, *thunks: Callable[[], object]) -> object # $(L), $(A; B)
+    def capture(self, *thunks: Callable[[], Result],
+                streams: Literal["out", "err", "both"] = "out") -> str  # $(L), $(A; B)
+    def result(self, thunk: Callable[[], Result], *,
+               capture: Literal["", "out", "err", "both"] = "") -> Result  # ![L]
     def subshell(self, *thunks: Callable[[], object], redirects=()) -> object  # ( L; M )
     def last(self) -> Result                       # $?
     def display(self, value: object) -> None       # REPL display rule: sys.displayhook
@@ -973,7 +1008,10 @@ redirections override the wiring): `|&` → `Redirect(2, "dup", 1)` on the left 
 (in a `finally`, so also on `RedirectError` and ^C); build `Result`; apply `bang`; set
 `session.last_result`. (5) if `backend.take_exit()` is not `None` (the pipeline ran
 `exit`), raise `SystemExit(status)`; else return. `start` (M6) does (1)–(3) and leaves
-(4) to `Job.wait`.
+(4) to `Job.wait`. The `capture` argument of `run` is used by value pipes
+(`capture="out"`, §9.3) and, through `start`, by `!(…)`; `![…]` and `$(…)` capture
+with `destination` instead (§10.3), so that the capture covers every command of the
+list.
 
 Every temp file of a pipeline is made inside `run`/`start`, never while words are
 expanded: an expansion error in a later word then leaves nothing behind, and a nested
@@ -985,7 +1023,8 @@ starts (review G12).
 
 ### 10.2 Expansion and conversions (`runtime.expand`, `runtime.convert`)
 
-`expand_word(parts, env)`: tilde on a leading `bare` part; substitute `env`,
+`expand_word(parts, env)`: tilde on a leading `bare` part and after an unquoted `=`
+in a `bare` part (decision 59: `--prefix=~/x`); substitute `env`,
 `env_default`, `status`, `value`, `scalar`; a list value multiplies the word like a brace
 expansion (spec §5.3); then glob if any `bare` part has `*`, `?` or a balanced `[…]`.
 Globbing is `glob.glob(pattern, recursive=True)`, sorted, with non-`bare` parts escaped
@@ -1007,19 +1046,27 @@ implements §8.1 (`bool`, `None` and `Result` are errors); `to_stdin_bytes` §8.
 merges into; on exit flush and restore in reverse. (M5 took `{fd: path}`, which is all
 `$(…)` needs; groups need the modes, M6.) Group redirections are applied by xoxo, so
 their dups follow bash's order (`( … ) 2>&1 > f` leaves stderr on the terminal), while a
-command's follow xonsh's (decision 28); the own runtime makes both bash's (decision 50).
+command's follow xonsh's (decision 28, decision 50).
 Child processes inherit the swapped descriptor at start (E4), so a background job keeps
 the destination it started with (spec §3.3). Python's `print`, callable aliases and
 `os.system` follow it.
 
-- `capture(*thunks)`: the thunks in a subshell under `destination([Redirect(1, "w",
-  tmp)])` (each in turn, the value of the last); then if `value` is a `Result`: raise
-  `CommandError` when it failed, else return the stripped text of `tmp`; any other value
-  is returned unchanged (spec §4.1, §12).
+- `capture(*thunks, streams)`: the thunks in a subshell under `destination(…)` (each in
+  turn, the value of the last, a `Result`: the parser guarantees `L` ends in U):
+  `"out"` → `[Redirect(1, "w", tmp)]`; `"both"` → that plus `Redirect(2, "dup", 1)`
+  (one file, so the order is exact); `"err"` → `[Redirect(2, "w", tmp)]`. Then raise
+  `CommandError` when the value failed, else return the stripped text of `tmp` (spec
+  §4.1, §4.3, §12). M5's pass-through of a non-`Result` value goes (decision 57).
+- `Ops.result(thunk, capture)`: no subshell; with `capture=""` it returns `thunk()`.
+  Otherwise the thunk runs under `destination` with fd 1 and/or fd 2 to their own temp
+  files, and the value is the `Result` with `.out`/`.err` replaced by their decoded
+  text (`dataclasses.replace`). Never raises on failure (decision 18); `$?` stays the
+  last pipeline's `Result`.
 - `Ops.subshell(*thunks, redirects)` (M6): the same helper under
   `destination(redirects)`, returning the value of the last thunk. Both turn a
   `SystemExit` from `exit` (raised by `run`, which already cleared the backend's
-  pending exit) into `Result(rc=code)`: `$(exit 3)` fails, `(exit 3)` is `<rc=3>`.
+  pending exit) into `Result(returncode=code)`: `$(exit 3)` fails, `(exit 3)` is
+  `<returncode=3>`.
 - `runtime.subshell.subshell(backend)`: snapshot cwd, the environment, dirstack and
   umask; restore all on exit, also on an exception. The environment is restored in
   place (xonsh holds references to the mapping): added names deleted, changed ones set
@@ -1034,7 +1081,7 @@ the destination it started with (spec §3.3). Python's `print`, callable aliases
 
 Redirections of a group may be `<`, `<<<`, `>`, `>>`, `2>`, `2>>`, `&>`, `&>>`, `2>&1`,
 `1>&2` (review G2: the destination is a triple of fds; a `<<<` string is written to a
-temp file first, as in `run`); target-less captures on groups are not in the MVP.
+temp file first, as in `run`).
 
 Temp files live in one private directory per session (`streams.TempDir`:
 `tempfile.mkdtemp(prefix="xoxo-")` on first use, so a session that needs none makes
@@ -1043,7 +1090,7 @@ pipeline tracks its own files in a `TempFiles` and removes them when it ends.
 
 ### 10.4 Session state (`runtime.session`)
 
-`Session(backend, namespace)` holds `last_result: Result` (initially `<rc=0>`), the
+`Session(backend, namespace)` holds `last_result: Result` (initially `<returncode=0>`), the
 `Ops` instance and the temp directory. There is one session per process.
 
 ### 10.5 The seam: `Backend` (`runtime.backend`)
@@ -1149,11 +1196,11 @@ tracebacks land on the xoxo source.
   Alt+Enter, inserts a newline. Enter while the completion menu is open accepts the
   candidate.
 - **`status(text)`** (spec §10, review "Incomplete input"): `INCOMPLETE` when, at the
-  end of the text, the scanner's stack holds an unclosed quote, bracket, `$(`, `?(`,
-  `@(` or group; or the last token is a trailing continuation operator or backslash; or
+  end of the text, the scanner's stack holds an unclosed quote, bracket, `$(`, `![`,
+  `!(`, `@(` or group; or the last token is a trailing continuation operator or backslash; or
   the last logical line is a compound header with an empty suite; or the input started
   a multi-line block and the last line is not empty. A one-line compound statement
-  (`if a: b()`) is `COMPLETE` (review P9). A trailing capture or `&` is `COMPLETE`.
+  (`if a: b()`) is `COMPLETE` (review P9). A trailing `&` is `COMPLETE`.
   Any scanner diagnostic → `INVALID`. An unclosed one-quote Python string is `INVALID`
   too: unlike U quotes, it cannot go on over a newline (Python's REPL answers the
   same); an unclosed triple-quoted one is `INCOMPLETE`. `continuation_indent(text)`
@@ -1165,8 +1212,8 @@ tracebacks land on the xoxo source.
 - **Tab on an empty command name** (author, decision 48): asks first, like bash's
   "Display all N possibilities? (y or n)", before listing every command.
 - **Prompt** (`shell.prompt`): `config.prompt`, a string or a callable returning text
-  with ANSI escapes (wrapped in ptk `ANSI`). Default `"$ "`. Starship, from `rc.xo`:
-  `xoxo.config.prompt = lambda: $(starship prompt --status=@($?.rc))`. Nothing else
+  with ANSI escapes (wrapped in ptk `ANSI`). Default `"xoxo$ "` (decision 60). Starship, from `rc.xo`:
+  `xoxo.config.prompt = lambda: $(starship prompt --status=@($?.returncode))`. Nothing else
   (no xonsh prompt fields), as asked in `NOTES/archives/architecture-input.md`.
 - **Job control**: xonsh's, through `setup_interactive` (E8). Background job
   notifications are printed by xonsh.
@@ -1207,7 +1254,9 @@ Quote = Literal["", "'", '"', "'''", '"""']                   # the open quote, 
 `analyze(text, cursor)` scans `text[:cursor]` with `stop=cursor` and reads the top
 frame plus the last partial token. It never looks at runtime state (criterion P1).
 `Typed` covers the statically known bases: `str` after a U stage and `|> .` or
-`it.`, and after `$(…).`; `Result` after `$?.` and `?(…).`.
+`it.`, and after `$(…).`; `Result` after `$?.` and `![…].`; `Job` after `!(…).`.
+Right after `$(-`, `![-`, `!(-` the candidates are the flag letters (`CaptureFlags`
+context, decision 57); after the flag word, command position.
 
 Spans are offsets in the analyzed buffer. `prefix` is the unquoted text typed so far;
 for a word with a substitution (`$HOME/fo`, `@(d)/x`) its value is unknown, so `prefix`
@@ -1527,23 +1576,23 @@ spec). Everything is chosen to be cheap to change later.
 | 5 | History | §13 | prompt_toolkit's defaults only: `FileHistory`, `AutoSuggestFromHistory`, its search; no xonsh history backend, nothing beyond (author, 2026-11-16: uses atuin). | Simple; xonsh's history is coupled to its shell. | no (author) |
 | 6 | Python version | §6, completion S2 | `>=3.12`. | PEP 701 lexing then matches `ast.parse` on every supported version; no spec change needed for rule 1. | yes (light) |
 | 7 | `&&`/`\|\|` legality and P operands | §3.1, §7, OPEN-I, OPEN-J (blocker C1) | List context (review C1); an operand followed by `&&`/`\|\|` must end in U; `@ X` only as last operand; OPEN-I disappears. | review O-IJ; `make && @ notify()` still works. | yes |
-| 8 | `L &` | §4.2 (blocker R1) | `&` only on a statement that is one pipeline of commands, and as `?(p &)`. `a && b &`, `( … ) &` are errors. | cwd is process-global; no fork (review R1). | yes |
+| 8 | `L &` | §4.2 (blocker R1) | `&` only on a statement that is one pipeline of commands; the same restriction for `!(p)` (decision 57, was `?(p &)`). `a && b &`, `( … ) &` are errors. | cwd is process-global; no fork (review R1). | yes |
 | 9 | OPEN-A | §4.1 | Whole list. | spec draft, review | no |
 | 10 | OPEN-B | §3.1 | bash: equal precedence, left associative. | spec draft, review O-B | no |
 | 11 | OPEN-H | §6.2 | Coconut's level (just above `\|`). | spec draft; enables Appendix A | no |
 | 12 | OPEN-G | §6.2 | One level, left associative; chained `<\|` is an error. | review O-G | yes (light) |
-| 13 | OPEN-K | §4.3 | `?(L)` and target-less `>`, `2>`, `&>` in. `?>` **out of the MVP** until the spelling pass (review P6: one space truncates a file). `.outerr` dropped; `&>` = `> 2>`. | review O-K, R4 | yes |
+| 13 | OPEN-K | §4.3 | **Superseded by decision 57.** Was: `?(L)` and target-less `>`, `2>`, `&>` in; `?>` out of the MVP (review P6: one space truncates a file); `.outerr` dropped. | review O-K, R4 | no |
 | 14 | OPEN-E | §5.2 | As stated, plus: lone `$` literal in `"…"`; `@(list)` in `"…"` is an error; `${NAME:-x}` default is literal without whitespace or `}`; bare-word `\` escapes only U-special characters (`rg \bfoo\b` works); a string prefix glued to a quote (`f"…"`) is an error. | review G5, G6, G7; language.md "\ sans quotes" | yes |
 | 15 | OPEN-F | §2 | `@@` only as the first statement of a file; no `$$`; nothing at the prompt. | keeps rule 1 per file (review O-F, A5) | yes |
 | 16 | OPEN-1 | §2 | Yes, with the first word lexed by U rules; `a, b = …`, `d[a + b] = …`, `x: int = …` at top level are errors with hint `@ `. | review P2 | no (details: light) |
 | 17 | OPEN-5 | §5.1 | No `@name` shorthand. | spec draft | no |
-| 18 | OPEN-8 | §9.2 | Never raise: `?(…)`, `$ L` as value, `! p`, non-last operands of `&&`/`\|\|`. Always raise `CommandError`: `$(L)` whose value is a failed `Result`; a failed pipeline left of `\|>` or `\|$`. Statements in scripts/blocks/functions: raise when the last operand fails (bash `set -e` rule, static). Interactive top-level statements: never raise; set `$?`. Command not found: `Result` with rc 127. Expansion errors: exceptions. | review O-8; YSH does the same for `$(…)` (Oils study) | yes |
+| 18 | OPEN-8 | §9.2 | Never raise: `![…]` (was `?(…)`), `Job.wait()`, `$ L` as value, `! p`, non-last operands of `&&`/`\|\|`. Always raise `CommandError`: `$(L)` whose value is a failed `Result`; a failed pipeline left of `\|>` or `\|$`. Statements in scripts/blocks/functions: raise when the last operand fails (bash `set -e` rule, static). Interactive top-level statements: never raise; set `$?`. Command not found: `Result` with rc 127. Expansion errors: exceptions. | review O-8; YSH does the same for `$(…)` (Oils study) | yes |
 | 19 | OPEN-M | §5.1 | Out of the MVP (author: sugar later). | author | no |
 | 20 | Statement keywords | §2, review P1 | A keyword counts when followed by whitespace, `:`, `(`, `;` or EOL. `and as in is or` removed from the list. `type`/`match` stay P (settled); review's `type`-lookahead proposal not adopted. | review P1; `as -o x.o x.s` keeps working | yes |
 | 21 | Display rule | §9.3, review C2 | Display when the root is a P node or a value pipe ending in P and the value is not `None`; pipelines, groups, `&&`, `\|\|`, `\|$`, `p <\| x` display nothing. | fixes the spec's own example | yes (light) |
-| 22 | Newline in groups | review G1 | Inside `( … )`, `$(`, `?(`: newline = `;` (unless continued); `$(a; b)` allowed. | bash | yes (light) |
-| 23 | Group redirections | review G2 | `<`, `>`, `>>`, `2>`, `2>>`, `&>`, `&>>` on groups (fd swap of 0/1/2); no target-less captures on groups. | free with decision 3 | no |
-| 24 | Signal statuses | review G10 | `rc = 128 + n` for a signal (xonsh gives `-n`, E8). | bash users read `$?` | yes (light) |
+| 22 | Newline in groups | review G1 | Inside `( … )`, `$(`, `![`, `!(`: newline = `;` (unless continued); `$(a; b)` allowed. | bash | yes (light) |
+| 23 | Group redirections | review G2 | `<`, `>`, `>>`, `2>`, `2>>`, `&>`, `&>>` on groups (fd swap of 0/1/2). | free with decision 3 | no |
+| 24 | Signal statuses | review G10 | `returncode = 128 + n` for a signal (xonsh gives `-n`, E8). | bash users read `$?` | yes (light) |
 | 25 | `x \|> f` evaluation order | §12, review C5 | `F(X)` as written in §12 (`f` evaluated first). | the spec is the reference; changing it later touches one lowering rule | yes |
 | 26 | `await`/`yield`/`:=` in a function side or `$(…)` | review G4 | Compile error. | lambdas would misbehave silently | no |
 | 27 | `.out`/`.err` | review G10 | Decoded (UTF-8, `surrogateescape`), not stripped. `$(…)` and `p \|> f` values are stripped (§8.2). | keeps raw data available | no |
@@ -1554,24 +1603,33 @@ spec). Everything is chosen to be cheap to change later.
 | 32 | Globbing details | review G8 | `glob.glob(recursive=True)`, sorted; unmatched `[`/`]` and `[]` literal; a word containing `://` is not globbed. | `curl https://x/api?a=1` | yes |
 | 33 | `&` followed by text | review P5 | In a list, `&` followed by anything but a comment or `)` is an error. | `make 2> &1` typo | no |
 | 34 | `@(x)` alone at top level | review P6 | Error with hints `$ @(x)` / `@ x`. | silent wrong reading otherwise | yes (light) |
-| 35 | Builtins | §13 | xonsh's aliases as they are; no xoxo registry yet; xonsh decorator aliases need `$ @thread cmd`. | no speculative abstraction; the registry comes with the own runtime | no |
+| 35 | Builtins | §13 | xonsh's aliases as they are; no xoxo registry yet. xonsh decorator aliases: decision 58. | no speculative abstraction | no |
 | 36 | Configuration | – | `~/.config/xoxo/rc.xo` (xoxo syntax); `~/.xonshrc` and xontribs not loaded; settings in `xoxo.config`. | xonsh rc files are xonsh syntax | yes (light) |
 | 37 | Script arguments | review G9 | `sys.argv` in P. | no positional parameter syntax yet | no |
 | 38 | One-line nested compound statements | §2 | Out (`if a: if b: x()` and `else` binding); a simple statement after a header is in. | needs a rewrite to indented blocks | no |
 | 39 | Arrow lambdas | §6.3 | Out (error "not implemented yet"). | cover grammar; review P8 open points | no |
 | 40 | Awaitable jobs | §13 | Out; `Job.wait()` only. | author | no |
-| 41 | Top-level `f(x)` without `@ ` | review A3 | Not adopted; `(` in a word gives an error with hint `@ `. | spec change; can be added later without breaking anything | yes (proposal) |
+| 41 | Top-level `f(x)` without `@ ` | review A3, spec §2 | A statement whose first word contains an unquoted `(` other than `$(`, `@(`, or starts with `![`, is P (§7.3 rule 6). | the most frequent xonsh habit; the text was an error before, so nothing that ran changes meaning | no (author, 2026-11-17) |
 | 42 | Subshell contents | §4.4, review G11 | Restore cwd, env, dirstack and umask; `exit` inside returns its status. | review R6, G11 | no |
 | 43 | Spec edits suggested by the completion study | §1, §2, §6, §11 | Treated as already made in this design: `\|` switches to U only in U; OPEN-1 look-ahead stated; §11 is normative via the context table; P lexing pinned (decision 6). | completion study §3.4 | yes (spec text) |
 | 44 | Analysis budget (F1) | completion study §1.2 | ≤ 1 ms p99 per keystroke whatever the buffer size, through line-start checkpoints and a scan cache (§7.1, §13.8); full scans stay linear (≈ 1 µs/char). | M2 measured 2.7 ms p99 on 2 kB; constant-factor tricks stay linear and duplicate rules in the scanner. | yes (light) |
 | 45 | `NAME=value` values | §3.2, §5.1 | Tilde at the start and substitutions; no globbing; exactly one string. | bash does not glob assignments; a glob there is almost always a mistake | yes (light) |
-| 46 | Redirections xonsh cannot run | §3.3, §5.4 | Compile errors "not implemented yet": stdout redirected on a command followed by `\|`/`\|&` (`a > f \| b`, `a >&2 \| b`, `a 2>&1 >/dev/null \| b`), stdin redirected on a command after one (`a \| b < f`), one fd redirected twice in a command (`< f <<< x`, `2> a 2> b`, `&> f 2>&1`). Written redirections override the wiring of `\|&`, captures and stdin values for their fd (§3.3), so `a 2> f \|& b` and `?(a 2> f \| b 2>)` run. | xonsh refuses them at run time ("Multiple redirections for stdout", M3 finding), after earlier statements have run; a static error has carets and principle 5's wording. Only `2>&1 >/dev/null \|` (stderr alone into the pipe) is common; xoxo spells it `@ ?(a 2>).err \|$ b` (M6). No workaround before the own runtime (§20), which lifts all three. | yes (light) |
+| 46 | Redirections xonsh cannot run | §3.3, §5.4 | Compile errors "not implemented yet": stdout redirected on a command followed by `\|`/`\|&` (`a > f \| b`, `a >&2 \| b`, `a 2>&1 >/dev/null \| b`), stdin redirected on a command after one (`a \| b < f`), one fd redirected twice in a command (`< f <<< x`, `2> a 2> b`, `&> f 2>&1`). Written redirections override the wiring of `\|&`, captures and stdin values for their fd (§3.3), so `a 2> f \|& b` and `![-e a 2> f \| b]` run. | xonsh refuses them at run time ("Multiple redirections for stdout", M3 finding), after earlier statements have run; a static error has carets and principle 5's wording. Only `2>&1 >/dev/null \|` (stderr alone into the pipe) is common; xoxo spells it `@ $(-eO a) \|$ b` (decision 57). No workaround on xonsh; not planned. | yes (light) |
 | 47 | `<<<` word | §5.3, §5.4 | Tilde and substitutions; no globbing (as decision 45). | A here-string is text, not a path; bash does not glob it. The letter of §5.3 made `cat <<< a*` a "no match" error (M3). | yes (light) |
 | 48 | Tab on an empty command name | completion study §1.2 (F2) | Ask first, like bash's "Display all N possibilities? (y or n)", then list every command. | 5.3k names are noise, and they are the one F2 case near its budget (§13.8): it is paid only after "y". | no (author, 2026-11-16) |
-| 49 | Exit status of a script stopped by a failure | §9.2, decision 18 | The failed command's status (`CommandError.result.rc`), as bash `set -e`; any other uncaught error gives 1. | bash scripts and CI read it | yes (light) |
-| 50 | Group redirections | review G2, decision 28 | Applied by xoxo in the written order (bash's): `( … ) 2>&1 > f` leaves stderr on the terminal, unlike a command's `2>&1 > f` on xonsh (decision 28). | groups use xoxo's own fd swap (decision 3); mimicking xonsh's order there would copy a deviation into new code. The own runtime makes commands agree. | yes (light) |
+| 49 | Exit status of a script stopped by a failure | §9.2, decision 18 | The failed command's status (`CommandError.returncode`), as bash `set -e`; any other uncaught error gives 1. | bash scripts and CI read it | yes (light) |
+| 50 | Group redirections | review G2, decision 28 | Applied by xoxo in the written order (bash's): `( … ) 2>&1 > f` leaves stderr on the terminal, unlike a command's `2>&1 > f` on xonsh (decision 28). | groups use xoxo's own fd swap (decision 3); mimicking xonsh's order there would copy a deviation into new code. | yes (light) |
 | 51 | `CommandError` base class | §13, decision 18 | Subclass of `subprocess.CalledProcessError` (`returncode`, `cmd`, `output`, `stderr` filled from the `Result`), still carrying `.result`. | xonsh raises `CalledProcessError`, so `except CalledProcessError:` in xonsh code and habits keeps working; standard Python name for the same thing (`XONSH.md`, xonsh comparison 2026-11-17). | yes (light) |
-| 52 | Reserved xonsh forms | §3.2, §5.1, §6.4 | Errors with the xoxo form as hint: a word starting with `$[`, `![`, `!(`, `@$(`; a command whose first word starts with `$NAME=`. | Before: `@$(cmd)` ran `@` + output, `![cmd]` ran a command named `![cmd`, `$FOO=1 cmd` ran a command named after `$FOO`; all silent, and principle 5 requires the error so the sugar can come later. | yes (light) |
+| 52 | Reserved xonsh forms | §3.2, §5.1, §6.4 | Errors with the xoxo form as hint: a word starting with `$[`, `@$(` (`![`, `!(` became forms, decision 57); a command whose first word starts with `$NAME=` (xonsh: `$NAME='v' cmd`). | Before: `@$(cmd)` ran `@` + output, `![cmd]` ran a command named `![cmd`, `$FOO=1 cmd` ran a command named after `$FOO`; all silent, and principle 5 requires the error so the sugar can come later. | yes (light) |
+| 53 | Mode after `;` | spec §2 | The statement after `;` defaults to the mode the previous one started in; sigils, keywords, assignments and calls still apply. At a line start, the context's default again. | `@ x = 3; print(x)` and `$ make; echo done` (in a block) read as written; still lexical. | no (author, 2026-11-17) |
+| 54 | `Result` field names | spec §6.1, §13 | `.returncode` and `.pipestatus`; `.rc` and `.rcs` removed, no alias. `repr`: `<returncode=0>`. | xonsh's `CommandPipeline` and Python's `CompletedProcess`/`CalledProcessError` (decision 51) use these names. | no (author, 2026-11-17) |
+| 55 | `$LAST_RETURN_CODE` | spec §6.1 | An `int` env var set wherever `$?` is set (decision 30), in scripts too. | xonsh prompt habits and tools read it; one line where `$?` is set. | no (author, 2026-11-17) |
+| 56 | `source` | spec §13 | `source FILE` runs a xoxo file in the current session (post-MVP). `source-xonsh` runs a xonsh file (xonsh's `source`), `source-bash` stays xonsh's. Until it is done, `source` is xonsh's. | a xoxo shell sources xoxo; compat names as xonsh does with `source-bash`. | no (author, 2026-11-17) |
+| 57 | Capture forms | spec §1, §4.1–§4.3, §7, §12; A§6, §7, §8, §9.4, §10.1, §10.3 | `$(L)`: `str` (stdout). `![L]`: `Result`, waited for. `!(p)`: `Job`, not waited for; `p` one pipeline of commands (decision 8). `L` must end in U in all three. Flag word right after the bracket: `o` stdout, `e` stderr, lowercase adds to the default, uppercase removes; defaults `$(` = `o`, `![`/`!(` = none; no-op flags and other letters are errors. `$(-e L)` merges both streams in order. Reading an uncaptured `.out`/`.err`, and a `Job`'s truth or `Result` attributes, are errors with hints. A statement whose first word starts with `![` or `!(` is P. Removed: `?(…)`, `?>`, target-less captures, `?(p &)`. `$[…]` stays an error. | One type per form; constant capture behaviour, so no threadable guessing and no `@thread`/`@unthread`; removes the one-space traps of decision 13; xonsh's spellings with a fixed meaning. Streaming will come through `Job`, which needs captures through pipes rather than temp files (decision 2), not before. | no (author, 2026-11-17) |
+| 58 | Decorator aliases | spec §2 | Not supported. `@name` followed by more text on the line is an error whose hint gives the xoxo form (`@json curl …` → `curl … \|> json.loads`; `@thread`: nothing needed). Python decorators alone on their line are P, as before. | Their roles (capture mode, failure mode, output conversion) are covered by decisions 57, 18 and value pipes; keeps `@name` free. | no (author, 2026-11-17) |
+| 59 | `~` after `=` | spec §5.1 | Tilde expansion at the start of a word and after any unquoted `=` (`--prefix=~/x`), as xonsh. | `./configure --prefix=~/.local` works; superset of bash's assignment-like rule. | no (author, 2026-11-17) |
+| 60 | Default prompt | §12 | `xoxo$ ` (configurable). | tells xoxo from bash at a glance (author). Docs still write examples after `$ `, which pastes as the U sigil. | no (author, 2026-11-17) |
+| 61 | xonsh's named redirections | spec §5.4 | Errors with the bash spelling as hint: a word exactly `o`, `e`, `a`, `out`, `err`, `all` glued to `>`/`>>`, and `e>o`-style words (two names around `>` or `>&`). | Bash reads `e> f` as the argument `e`; silent for a xonsh user. Only nushell shares the names; bash, zsh, YSH, elvish, fish use fd numbers (round 2 note §5). | no (author, 2026-11-17) |
 
 
 ## 18. MVP scope
@@ -1584,11 +1642,11 @@ spec). Everything is chosen to be cheap to change later.
 - **U**: commands; words (bare text, escapes, `'…'`, `"…"`, triple quotes, `$NAME`,
   `${NAME}`, `${NAME:-default}`, `$?`, `$(L)`, `@(X)`, globs `* ? […] **`, `~`,
   `~user`); `NAME=v cmd`; `@(list)` in command position; all redirections of §5.4;
-  target-less captures `>`, `2>`, `&>` where delivered; pipelines `|`, `|&`; `! p`;
-  `&&`/`||` (decision 7); groups `( L )` with redirections; `p &` and `?(p &)`;
+  pipelines `|`, `|&`; `! p`;
+  `&&`/`||` (decision 7); groups `( L )` with redirections; `p &` and `!(p)`;
   comments; continuation lines.
-- **Forms**: `$ L` (statement and the allowed P positions of §7), `?(L)`, `$(L)`
-  (subshell, capture, strip), `@(X)`, `$NAME` in P (read, assign, augment, `del`), `$?`.
+- **Forms**: `$ L` (statement and the allowed P positions of §7), `![L]`, `!(p)`,
+  `$(L)` (subshell, capture, strip), capture flags (decision 57), `@(X)`, `$NAME` in P (read, assign, augment, `del`), `$?`.
 - **Value pipes**: `|>` with all three function-side forms and `it`; `<|` (P and U left
   sides); `|$ `.
 - **Semantics**: `Result`, `CommandError`, failure rules (decision 18), display rule,
@@ -1605,8 +1663,7 @@ spec). Everything is chosen to be cheap to change later.
 
 | Item | Why |
 |---|---|
-| `?>` | spelling pass pending (decision 13) |
-| `.outerr` | needs a reader loop; `2>&1 >` covers the need |
+| Streaming captured output through `Job` | needs captures through pipes (decision 57) |
 | `${ L }`, `<(…)`, `{ …; }` | post-MVP in the spec |
 | Brace expansion | not essential; error until implemented |
 | Arrow lambdas, one-line nested compound statements | §17 rows 38–39 |
@@ -1614,6 +1671,7 @@ spec). Everything is chosen to be cheap to change later.
 | `&` on lists and groups; awaitable jobs | decisions 8, 40 |
 | `await`/`yield`/`:=` in function sides | decision 26 |
 | `it` lint (review P7) | diagnostics, not semantics |
+| `source` of xoxo files, `source-xonsh` | decision 56 |
 | jedi, fish and bash coprocesses, carapace static-tree and narrowing caches, xompletions adapter, fuzzy tier, complete-while-typing | completion study §4.9 "later" |
 | Highlighting | cheap once the scanner exists (§20) |
 | `.xo` imports (import hook), xontribs, `.xonshrc` | not needed for an interactive shell |
@@ -1640,7 +1698,7 @@ code) and are next.
 4. **Error messages from Python's parser** mention rewritten text. Sentinel names are
    stripped, but some messages may still read oddly for xoxo-specific input.
 5. **Redirections on xonsh.** `2>&1`/`1>&2` ordering differs from bash (decision 28);
-   a few bash-valid forms are errors (decision 46). Both go away with the own runtime.
+   a few bash-valid forms are errors (decision 46). Both are rare spellings.
 6. **Python completion is shallow** in the MVP (no inference through calls).
 7. **Completion cost grows with the candidate count.** Only command names with an
    empty or one-letter prefix come near F2 (§13.8); streaming items to ptk is the
@@ -1652,17 +1710,17 @@ code) and are next.
 
 ## 20. Future
 
-- **Own runtime.** Implement `Backend` in pure Python: `os.posix_spawn`/`fork+exec` per
-  command, process groups and terminal hand-off, using Oils' `core/process.py`
-  (`FdState`, `Process`, `Pipeline`, `JobControl`, `Waiter`) as the reference design.
-  Builtins move behind a xoxo registry then. Each U command becomes a Python process
-  object; `|` connects them one by one (spec §13 already allows that order).
+- **Own runtime: a possibility, not a plan** (author, 2026-11-17). Nothing is deferred
+  to it: a feature xonsh's runtime cannot carry is either done on xonsh or left out.
+  If it is ever needed, `Backend` would be implemented in pure Python
+  (`os.posix_spawn`/`fork+exec`, process groups, terminal hand-off), with Oils'
+  `core/process.py` as the reference design.
 - **Highlighting.** A ptk `Lexer` over `ScanCache` tokens, styled by `Tok` and `Mode`
   (one rescan of the current statement per keystroke, §7.1).
 - **tree-sitter grammar** for editors, checked against the completion context table and
   the scanner test table as a conformance suite (completion study §3.3).
 - **Completion**: jedi in safe mode on shadow Python (study §4.4), fish/bash persistent
   coprocesses, carapace static-tree cache, narrowing cache.
-- **Language**: `?>` (respelled), splitting capture and `$=NAME`, a word-list form in P,
+- **Language**: streaming through `Job` (decision 57), splitting capture and `$=NAME`, a word-list form in P,
   arrow lambdas, Coconut-like one-line nested blocks, `.xo` import hook, none-aware and
   composition operators (spec §6.4).
