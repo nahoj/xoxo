@@ -1,0 +1,51 @@
+src/xoxo/compiler/abi.py
+  s_ed4e6d14fca635::t_1eb9d59bf5df0e 17,39
+src/xoxo/compiler/lower.py
+  s_ed4e6d14fca635::t_1eb9d59bf5df0e 110,161
+tests/syntax/test_parser.py
+  s_ed4e6d14fca635::t_1eb9d59bf5df0e 109,126-127,550-602
+  s_ed4e6d14fca635::t_cf8c352136c594 603-605
+tests/backend/test_xonsh_backend.py
+  s_ed4e6d14fca635::t_1eb9d59bf5df0e 448-473
+tests/runtime/test_ops.py
+  s_ed4e6d14fca635::t_1eb9d59bf5df0e 890-995
+src/xoxo/compiler/lower_u.py
+  s_ed4e6d14fca635::t_1eb9d59bf5df0e 26,76-80,107-114
+  s_ed4e6d14fca635::t_71c92cda4f9ef4 115
+src/xoxo/syntax/sexpr.py
+  s_ed4e6d14fca635::t_1eb9d59bf5df0e 30-32,34
+src/xoxo/runtime/ops.py
+  s_ed4e6d14fca635::t_1eb9d59bf5df0e 23,240-290
+  s_ed4e6d14fca635::t_3a482d0744576c 291
+src/xoxo/runtime/types.py
+  s_ed4e6d14fca635::t_1eb9d59bf5df0e 119-124,126-128,151-161
+  s_ed4e6d14fca635::t_0ef5865a36fb05 162
+src/xoxo/runtime/xonsh_backend.py
+  s_ed4e6d14fca635::t_1eb9d59bf5df0e 101-103
+tests/runtime/test_types.py
+  s_ed4e6d14fca635::t_1eb9d59bf5df0e 99-117
+src/xoxo/syntax/parser.py
+  s_ed4e6d14fca635::t_1eb9d59bf5df0e 97,228-229,281-291,317-318,333-354,591,593
+tests/compiler/test_lowering.py
+  s_ed4e6d14fca635::t_1eb9d59bf5df0e 238-248,368-370,877,972-1009
+tests/e2e/test_scripts.py
+  s_ed4e6d14fca635::t_1eb9d59bf5df0e 445-460
+TASKS.md
+  s_ed4e6d14fca635::t_522bfef2fa0e10 1535
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "287e3395f507ae00f17d4f78ab87d8d5e0d0154a",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
