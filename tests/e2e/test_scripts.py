@@ -395,3 +395,18 @@ def test_a_failed_command_stops_a_script_with_its_status(xoxo, tmp_path: Path) -
 def test_command_not_found_stops_a_script_like_any_failure(xoxo) -> None:  # type: ignore[no-untyped-def]
     done = xoxo("-c", "xoxo-no-such-command\necho after")
     assert (done.stdout, done.returncode) == ("", 127)
+
+
+def test_a_group_runs_in_a_subshell_with_its_redirections(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", "(cd / && pwd) > out\ncat out\npwd")
+    assert (done.stdout, done.returncode) == (f"/\n{tmp_path}\n", 0), done.stderr
+    done = xoxo("-c", "(echo a; sh -c 'echo b >&2') &> both\ncat both")
+    assert (done.stdout, done.returncode) == ("a\nb\n", 0), done.stderr
+    done = xoxo("-c", "(echo a; echo b) >> log\n(echo c) >> log\ncat log")
+    assert done.stdout == "a\nb\nc\n"
+    done = xoxo("-c", "(false; echo not-reached)")
+    assert (done.stdout, done.returncode) == ("", 1)
+    done = xoxo("-c", "(exit 3); echo not-reached")  # a failed group stops a script
+    assert (done.stdout, done.returncode) == ("", 3)
+    done = xoxo("-c", "(exit 3) || echo after")
+    assert (done.stdout, done.returncode) == ("after\n", 0)

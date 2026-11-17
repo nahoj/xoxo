@@ -233,6 +233,56 @@ def test_lists(text: str, expected: str) -> None:
     assert unparse(text, interactive=True) == expected.replace("O.", "__xoxo__.")
 
 
+# Groups (T6.4): (source, interactive top level, script). The lists of a group are
+# checked when the statement that holds it is.
+GROUPS = [
+    ("(cd src && make)",
+     "O.subshell(lambda: O.run([O.cmd(['cd', 'src'])]) and O.run([O.cmd(['make'])]))",
+     "O.check(O.subshell(lambda: O.run([O.cmd(['cd', 'src'])])"
+     " and O.check(O.run([O.cmd(['make'])]))))"),
+    ("(cd src; make) > log",
+     "O.subshell(lambda: O.run([O.cmd(['cd', 'src'])]), lambda: O.run([O.cmd(['make'])]),"
+     " redirects=[O.redir(1, '>', 'log')])",
+     "O.check(O.subshell(lambda: O.check(O.run([O.cmd(['cd', 'src'])])),"
+     " lambda: O.check(O.run([O.cmd(['make'])])), redirects=[O.redir(1, '>', 'log')]))"),
+    ("(a; b) &> f",
+     "O.subshell(lambda: O.run([O.cmd(['a'])]), lambda: O.run([O.cmd(['b'])]),"
+     " redirects=[O.redir(1, '&>', 'f')])",
+     "O.check(O.subshell(lambda: O.check(O.run([O.cmd(['a'])])),"
+     " lambda: O.check(O.run([O.cmd(['b'])])), redirects=[O.redir(1, '&>', 'f')]))"),
+    ("(false; echo x)",
+     "O.subshell(lambda: O.run([O.cmd(['false'])]), lambda: O.run([O.cmd(['echo', 'x'])]))",
+     "O.check(O.subshell(lambda: O.check(O.run([O.cmd(['false'])])),"
+     " lambda: O.check(O.run([O.cmd(['echo', 'x'])]))))"),
+    ("(a) 2>&1 > f",
+     "O.subshell(lambda: O.run([O.cmd(['a'])]),"
+     " redirects=[O.redir(2, 'dup', 1), O.redir(1, '>', 'f')])",
+     "O.check(O.subshell(lambda: O.check(O.run([O.cmd(['a'])])),"
+     " redirects=[O.redir(2, 'dup', 1), O.redir(1, '>', 'f')]))"),
+    ("((a; b); c)",
+     "O.subshell(lambda: O.subshell(lambda: O.run([O.cmd(['a'])]),"
+     " lambda: O.run([O.cmd(['b'])])), lambda: O.run([O.cmd(['c'])]))",
+     "O.check(O.subshell(lambda: O.check(O.subshell(lambda: O.check(O.run([O.cmd(['a'])])),"
+     " lambda: O.check(O.run([O.cmd(['b'])])))), lambda: O.check(O.run([O.cmd(['c'])]))))"),
+    ("(a) && b",
+     "O.subshell(lambda: O.run([O.cmd(['a'])])) and O.run([O.cmd(['b'])])",
+     "O.subshell(lambda: O.check(O.run([O.cmd(['a'])]))) and O.check(O.run([O.cmd(['b'])]))"),
+    ("x = $( (cd /; pwd) )",
+     "x = O.capture(lambda: O.subshell(lambda: O.run([O.cmd(['cd', '/'])]),"
+     " lambda: O.run([O.cmd(['pwd'])])))",
+     None),
+    ("if $ (cd x && make):\n    y()",
+     "if O.subshell(lambda: O.run([O.cmd(['cd', 'x'])]) and O.run([O.cmd(['make'])])):\n    y()",
+     None),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "interactive", "script"), GROUPS)
+def test_groups(text: str, interactive: str, script: str | None) -> None:
+    assert unparse(text, interactive=True) == interactive.replace("O.", "__xoxo__.")
+    assert unparse(text) == (script or interactive).replace("O.", "__xoxo__.")
+
+
 # Failure rules (T6.2), as in a script: the last operand of a statement is checked.
 CHECKED = [
     ("make", "O.check(O.run([O.cmd(['make'])]))"),
@@ -461,6 +511,30 @@ def test_a_debug_fstring_shows_the_source_not_the_placeholder(
 def test_a_failed_first_operand_skips_the_rest_of_an_and() -> None:
     backend, _ = run("false && echo x", FakeBackend([(1,)]))
     assert backend.started == [(Command(("false",)),)]
+
+
+def test_exit_in_a_group_sets_the_status_and_the_script_goes_on() -> None:
+    backend = FakeBackend([(3,)])
+    backend.exit_status = 3
+    session = Session(backend, {})
+    namespace: dict[str, object] = {"__xoxo__": session.ops}
+    code = compile_xoxo(SourceFile("<xoxo-1>", "(exit 3)\nx = $?.rc"), interactive=True)
+    exec(code, namespace)
+    assert namespace["x"] == 3
+
+
+def test_a_failing_command_in_a_group_stops_a_script() -> None:
+    with pytest.raises(CommandError, match="false: exit status 1"):
+        run("(false; echo x)", FakeBackend([(1,)]))
+
+
+def test_a_group_runs_its_commands_in_turn() -> None:
+    backend, _ = run("(a; b && c)")
+    assert backend.started == [
+        (Command(("a",)),),
+        (Command(("b",)),),
+        (Command(("c",)),),
+    ]
 
 
 def test_a_failed_first_operand_runs_the_rest_of_an_or() -> None:
@@ -740,6 +814,9 @@ LOWERED_IN_M6 = {
         "(O.run([O.cmd(['test', '-d', 'build'])]) or O.run([O.cmd(['mkdir', 'build'])]))"
         " and O.run([O.cmd(['cd', 'build'])])"
     ),
+    "(cd src && make)": (
+        "O.subshell(lambda: O.run([O.cmd(['cd', 'src'])]) and O.run([O.cmd(['make'])]))"
+    ),
     "root = $(cd @(d) && git rev-parse --show-toplevel)": (
         "root = O.capture(lambda: O.run([O.cmd(['cd', O.word(('value', d))])])"
         " and O.run([O.cmd(['git', 'rev-parse', '--show-toplevel'])]))"
@@ -767,7 +844,20 @@ def test_the_other_spec_lines_are_not_implemented_yet(text: str) -> None:
 
 
 # Fragments that start and end redirections, pipes and prefixes.
-REDIRECTION_FRAGMENTS = ["> f", "2>&1", "<<< x", "|&", "! ", "FOO=1 ", "< f", "&> f"]
+REDIRECTION_FRAGMENTS = [
+    "> f",
+    "2>&1",
+    "<<< x",
+    "|&",
+    "! ",
+    "FOO=1 ",
+    "< f",
+    "&> f",
+    "(a; b)",
+    "(",
+    ")",
+    "! (a)",
+]
 
 
 @settings(max_examples=500, deadline=None)

@@ -28,6 +28,8 @@ def sexpr(node: object) -> str:
             return f"(result {sexpr(body)})"
         case n.UPipeline(bang=bang, elements=elements, joins=joins):
             return f"(pipe{' !' if bang else ''}{_joined(elements, joins)})"
+        case n.Group(body=body, redirects=redirects):
+            return f"(group{_items(body)}{_items(redirects)})"
         case n.UCommand(assigns=assigns, words=words, redirects=redirects):
             return f"(cmd{_items(assigns)}{_items(words)}{_items(redirects)})"
         case n.Redir(fd=fd, op=op, target=target):

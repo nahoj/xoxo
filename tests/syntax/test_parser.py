@@ -2,7 +2,7 @@ import pytest
 
 from xoxo.syntax import Mode, SourceFile, Span, XoxoSyntaxError, nodes, parse
 from xoxo.syntax import parser as parser_module
-from xoxo.syntax.nodes import Group, Lit, Word
+from xoxo.syntax.nodes import Lit, Word
 from xoxo.syntax.sexpr import sexpr
 from xoxo.syntax.tokens import Mode as TokMode
 from xoxo.syntax.tokens import ScanResult, Tok, Token
@@ -113,6 +113,19 @@ ERRORS = [
     ("a && @ # c", "`@` needs an expression", (5, 6)),
     ("x = ?(a 2>)", "captures: not implemented yet", (8, 10)),
     ("a )", "unexpected `)`", (2, 3)),
+    ("()", "missing command", (0, 2)),
+    ("(\n)", "missing command", (0, 3)),
+    ("(a", "unclosed `(`", (0, 1)),
+    ("(a) | b", "a group cannot be part of a pipeline", (0, 3)),
+    ("a | (b)", "a group cannot be part of a pipeline", (4, 7)),
+    ("a | (b) > f", "a group cannot be part of a pipeline", (4, 11)),
+    ("! (a)", "`! ( … )`: not implemented yet", (2, 3)),
+    ("(a) x", "a group takes redirections, not arguments", (4, 5)),
+    ("(a) > f x", "a group takes redirections, not arguments", (8, 9)),
+    ("(a) &", "`&`: not implemented yet", (4, 5)),
+    ("(a) &>", "captures: not implemented yet", (4, 6)),
+    ("(a;; b)", "empty statement", (3, 4)),
+    ("(; a)", "empty statement", (1, 2)),
     # a redirection alone has nothing to apply to
     ("> f", "missing command", (0, 3)),
     ("< f", "missing command", (0, 3)),
@@ -290,6 +303,57 @@ LIST_TABLE = [
 ]  # fmt: skip
 
 
+# Groups (T6.4): `(group LISTS… REDIRECTS…)`, one list per `;` or newline.
+GROUP_TABLE = [
+    ("(cd src && make)",
+     "(module (ulist (pipe (group (ulist:group (and (pipe (cmd cd src)) (pipe (cmd make))))))))"),
+    ("(cd src; make) > log",
+     "(module (ulist (pipe (group (ulist:group (pipe (cmd cd src))) (ulist:group (pipe (cmd make))) (redir 1 > log)))))"),
+    ("(a; b) &> f",
+     "(module (ulist (pipe (group (ulist:group (pipe (cmd a))) (ulist:group (pipe (cmd b))) (redir 1 &> f)))))"),
+    ("(a\nb)",
+     "(module (ulist (pipe (group (ulist:group (pipe (cmd a))) (ulist:group (pipe (cmd b)))))))"),
+    ("(a;\n b;)",
+     "(module (ulist (pipe (group (ulist:group (pipe (cmd a))) (ulist:group (pipe (cmd b)))))))"),
+    ("(a # c\n b)",
+     "(module (ulist (pipe (group (ulist:group (pipe (cmd a))) (ulist:group (pipe (cmd b)))))))"),
+    ("(a) 2>&1 > f",
+     "(module (ulist (pipe (group (ulist:group (pipe (cmd a))) (redir 2 dup 1) (redir 1 > f)))))"),
+    ("(a) < in 2> err",
+     "(module (ulist (pipe (group (ulist:group (pipe (cmd a))) (redir 0 < in) (redir 2 > err)))))"),
+    ("((a; b); c)",
+     "(module (ulist (pipe (group (ulist:group (pipe (group (ulist:group (pipe (cmd a))) (ulist:group (pipe (cmd b)))))) (ulist:group (pipe (cmd c)))))))"),
+    ("(a) && (b) || c",
+     "(module (ulist (or (and (pipe (group (ulist:group (pipe (cmd a))))) (pipe (group (ulist:group (pipe (cmd b)))))) (pipe (cmd c)))))"),
+    ("(a | b)",
+     "(module (ulist (pipe (group (ulist:group (pipe (cmd a) (cmd b)))))))"),
+    ("(a); b",
+     "(module (ulist (pipe (group (ulist:group (pipe (cmd a)))))) \"; \" (ulist (pipe (cmd b))))"),
+    ("x = $( (cd /; pwd) )",
+     '(module "x = " (capture (ulist:capture (pipe (group (ulist:group (pipe (cmd cd /))) (ulist:group (pipe (cmd pwd))))))))'),
+    ("if $ (cd x && make): y()",
+     '(module "if " (ulist:open (pipe (group (ulist:group (and (pipe (cmd cd x)) (pipe (cmd make))))))) ": y()")'),
+    ("(a) > f 2> g",
+     "(module (ulist (pipe (group (ulist:group (pipe (cmd a))) (redir 1 > f) (redir 2 > g)))))"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), GROUP_TABLE)
+def test_groups(text: str, expected: str) -> None:
+    assert sexpr(parse(SourceFile("t", text))) == expected
+
+
+def test_a_group_may_redirect_what_a_command_may_not() -> None:
+    """Decision 46 is about xonsh's commands: xoxo swaps the fds of a group itself."""
+    parse(SourceFile("t", "(a) > f 2> g 2>&1"))
+
+
+def test_spans_of_a_group() -> None:
+    module = parse(SourceFile("t", "(a; b) > f"))
+    group = module.body.pieces[0].node.operands[0].pieces[0].node.elements[0]  # type: ignore[union-attr]
+    assert (group.span.start, group.span.end) == (0, 10)
+
+
 # `@(X)` in words (T5.6): `(py …)` is the region, `dq` marks one inside "…".
 SUBST_TABLE = [
     ('git commit -m @(f"wip {n}")',
@@ -362,8 +426,8 @@ def test_unhandled_token_kind_is_not_implemented(
 
 
 def test_sexpr_falls_back_to_a_generic_rendering() -> None:
-    group = Group(Span(0, 2), (), ())
-    assert sexpr(group) == "(Group body=() redirects=())"
+    rhs = nodes.UPipeRHS(Span(0, 2), None)  # type: ignore[arg-type]
+    assert sexpr(rhs) == "(UPipeRHS pipeline=None)"
     assert sexpr(Word(Span(0, 2), (Lit(Span(0, 2), "ls", False, False),))) == "ls"
 
 

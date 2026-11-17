@@ -12,6 +12,7 @@ from xoxo.syntax.nodes import (
     Capture,
     EnvAssign,
     EnvRef,
+    Group,
     Hole,
     Lit,
     Module,
@@ -37,7 +38,6 @@ from xoxo.syntax.tokens import Frame, Mode, QuoteFrame, Tok, Token
 
 # What the user sees for a token kind the parser does not handle yet.
 _NOT_IMPLEMENTED = {
-    Tok.GROUP_OPEN: "groups",
     Tok.AMP: "`&`",
     Tok.CAPTURE: "captures",
     Tok.VPIPE: "`|>`",
@@ -297,23 +297,33 @@ class _Parser:
         return region
 
     def _pipeline(self, start: Token) -> UPipeline:
-        """[`!`] command (`|` or `|&` command)*"""
+        """[`!`] element (`|` or `|&` element)*, an element being a command or a group
+        (which must be alone)."""
         first = self._peek()
         bang = first if first is not None and first.kind is Tok.BANG else None
         if bang is not None:
             self.i += 1
-        elements = [self._command(bang or start)]
+            if (group := self._peek()) is not None and group.kind is Tok.GROUP_OPEN:
+                raise self._fail(group, "`! ( … )`: not implemented yet")
+        elements = [self._element(bang or start)]
         joins: list[Literal["|", "|&"]] = []
         while (token := self._peek()) is not None:
             if token.kind in _JOINS:
                 self.i += 1
                 joins.append(_JOINS[token.kind])
-                elements.append(self._command(token))
+                elements.append(self._element(token))
             elif token.kind in _PIPELINE_ENDS:
                 break
             else:
                 raise self._not_implemented(token)
-        if (refused := refused_redirect(elements)) is not None:
+        if len(elements) > 1:
+            for element in elements:
+                if isinstance(element, Group):
+                    raise self._fail_span(
+                        element.span, "a group cannot be part of a pipeline"
+                    )
+        commands = [e for e in elements if isinstance(e, UCommand)]
+        if (refused := refused_redirect(commands)) is not None:
             redir, message = refused
             raise self._fail_span(redir.span, message)
         begin = elements[0].span.start if bang is None else bang.start
@@ -321,6 +331,32 @@ class _Parser:
         return UPipeline(
             span, bang is not None, tuple(elements), tuple(joins), frozenset()
         )
+
+    def _element(self, previous: Token) -> UCommand | Group:
+        """A group where one starts, else a command."""
+        token = self._peek()
+        if token is not None and token.kind is Tok.GROUP_OPEN:
+            return self._group()
+        return self._command(previous)
+
+    def _group(self) -> Group:
+        """`( L ; L … )` and the redirections after the `)`."""
+        opener = self._next()
+        body = self._lists(opener, "group")
+        closer = self._peek()
+        if closer is None:
+            raise self._fail(opener, "unclosed `(`")
+        if not body:
+            raise self._fail_span(Span(opener.start, closer.end), "missing command")
+        self.i += 1
+        redirects: list[Redir] = []
+        while (token := self._peek()) is not None and token.kind is Tok.REDIR:
+            redirects.append(self._redirect())
+        token = self._peek()
+        if token is not None and token.kind in _WORD_START:
+            raise self._fail(token, "a group takes redirections, not arguments")
+        end = redirects[-1].span.end if redirects else closer.end
+        return Group(Span(opener.start, end), body, tuple(redirects))
 
     def _command(self, previous: Token) -> UCommand:
         """Env assignments and words up to the next operator; ``previous`` is the

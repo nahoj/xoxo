@@ -72,7 +72,7 @@ class ULowering:
         if ulist.background:
             raise self.unsupported(ulist.span, "background commands")
         pipelines = [self._single_pipeline(o) for o in ulist.operands]
-        values: list[ast.expr] = [self._run(p) for p in pipelines]
+        values: list[ast.expr] = [self._run(p, checked=checked) for p in pipelines]
         if checked and ulist.tail is None and not pipelines[-1].bang:
             values[-1] = self.at(call(abi.CHECK, [values[-1]], []), pipelines[-1].span)
         if ulist.tail is not None:
@@ -90,13 +90,32 @@ class ULowering:
     def capture(self, node: Capture) -> ast.Call:
         """`$(A; B)` as `O.capture(lambda: A, lambda: B)`; no `await`, `yield` or `:=`
         in the lists (decision 26)."""
+        thunks = self._thunks(node.body, "`$(…)`", checked=False)
+        return self.at(call(abi.CAPTURE, thunks, []), node.span)
+
+    def _thunks(
+        self, lists: tuple[UList, ...], what: str, *, checked: bool
+    ) -> list[ast.expr]:
+        """One lambda per list, which may not use `await`, `yield` or `:=`."""
         thunks: list[ast.expr] = []
-        for ulist in node.body:
-            body = self.ulist(ulist)
-            check_function_side(body, self.src, "`$(…)`")
+        for ulist in lists:
+            body = self.ulist(ulist, checked=checked)
+            check_function_side(body, self.src, what)
             arguments = ast.arguments([], [], None, [], [], None, [])
             thunks.append(self.at(ast.Lambda(arguments, body), ulist.span))
-        return self.at(call(abi.CAPTURE, thunks, []), node.span)
+        return thunks
+
+    def _subshell(self, group: Group, *, checked: bool) -> ast.Call:
+        """`( A ; B ) > f` as `O.subshell(lambda: A, lambda: B, redirects=[…])`; the
+        lists are checked when the statement that holds the group is (A§9.5)."""
+        thunks = self._thunks(group.body, "a group", checked=checked)
+        keywords: list[ast.keyword] = []
+        if group.redirects:
+            redirects = ast.List(
+                elts=[self._redir(r) for r in group.redirects], ctx=ast.Load()
+            )
+            keywords.append(ast.keyword("redirects", redirects))
+        return self.at(call(abi.SUBSHELL, thunks, keywords), group.span)
 
     def _single_pipeline(self, operand: PRegion) -> UPipeline:
         match operand.pieces:
@@ -104,7 +123,9 @@ class ULowering:
                 return pipeline
         raise self.unsupported(operand.span, "Python expressions")
 
-    def _run(self, pipeline: UPipeline) -> ast.Call:
+    def _run(self, pipeline: UPipeline, *, checked: bool = False) -> ast.Call:
+        if isinstance(group := pipeline.elements[0], Group):
+            return self._subshell(group, checked=checked)
         cmds = ast.List(elts=[self._cmd(c) for c in pipeline.elements], ctx=ast.Load())
         keywords: list[ast.keyword] = []
         if pipeline.joins:
