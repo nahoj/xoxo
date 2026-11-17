@@ -224,3 +224,36 @@ def test_tab_completes_a_name_assigned_in_an_earlier_input(
     shell.run()
     typist.join(5)
     assert capfd.readouterr().out == "42\n"
+
+
+# --- M6 (T6.11) ---------------------------------------------------------------------
+
+
+def test_a_value_pipe_at_the_prompt_shows_its_value(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"echo hello |> len{ENTER}{CTRL_D}")
+    shell.run()
+    assert capfd.readouterr().out == "5\n"
+
+
+def test_a_failed_command_shows_nothing_and_sets_the_status(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"false{ENTER}@ $?{ENTER}{CTRL_D}")
+    shell.run()
+    assert capfd.readouterr().out == "<rc=1>\n"
+
+
+def test_a_group_and_a_job_at_the_prompt(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(
+        f"(echo a; sh -c 'echo b >&2') &> /dev/null{ENTER}"
+        f"j = !(-o echo job){ENTER}@ j.wait().out{ENTER}{CTRL_D}"
+    )
+    shell.run()
+    assert capfd.readouterr().out == "'job\\n'\n"

@@ -458,3 +458,91 @@ def test_background_jobs_with_real_commands(xoxo) -> None:  # type: ignore[no-un
     done = xoxo("-c", "j = !(false)\n@ print(bool(j))")
     assert done.returncode == 1
     assert "a Job has no truth value" in done.stderr
+
+
+# --- the runnable lines of SPEC §14 as one script (T6.11) ---------------------------
+
+STAND_INS = {
+    "git": """case "$1" in
+  rev-list) echo 7;;
+  diff) exit 0;;
+  rev-parse) pwd;;
+  *) echo "git $*";;
+esac""",
+    "make": 'echo "make $*"',
+    "fd": "echo a.pyc; echo b.pyc",
+    "jq": """exec python3 -c 'import json, sys; print(*[r["name"] for r in json.load(sys.stdin)], sep="\\n")'""",
+}
+
+SPEC_SCRIPT = """\
+@ import json
+@ from pathlib import Path
+@ d = "."
+@ todo = [1, 2]
+@ rows = [{"name": "a"}, {"name": "b"}]
+$USER = "bob"
+mkdir -p src && touch x.py a.pyc b.pyc src/m.py
+ls -la | grep py
+EDITOR=vim git rebase -i HEAD~3
+test -d build || mkdir build && cd build
+@ print(Path.cwd().name)
+cd ..
+find . -name '*.orig' -exec rm {} \\;
+echo "Hello $USER, you have @(len(todo)) items"
+echo "exit status: $?"
+(cd src && make)
+@ print(Path.cwd().name)
+n = $(git rev-list --count HEAD) |> int
+@ print(n + 1)
+git commit -m @(f"wip {n}")
+rm @($(fd -e pyc).splitlines())
+@ rows |> json.dumps |$ jq '.[] | .name'
+jq '.[] | .name' <| json.dumps(rows)
+root = $(cd @(d) && git rev-parse --show-toplevel)
+@ print(root == str(Path.cwd()))
+for f in Path("src").rglob("*.py"): $ wc -l @(f)
+if $ git diff --quiet: print("clean")
+r = ![-oe make -j8]
+if not r: print(r.err)
+@ print(r.out.strip())
+![-e make -j8].err.splitlines() |> len
+j = !(make -j8)
+@ print(j.wait().rc)
+"""
+
+
+def test_the_runnable_lines_of_spec_14(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name, body in STAND_INS.items():
+        program = bin_dir / name
+        program.write_text(f"#!/bin/sh\n{body}\n")
+        program.chmod(0o755)
+    script = tmp_path / "spec.xo"
+    script.write_text(SPEC_SCRIPT)
+    done = xoxo(str(script), path=bin_dir)
+    assert done.returncode == 0, done.stderr
+    lines = done.stdout.splitlines()
+    listing, rest = lines[:3], lines[3:]
+    assert [line.split()[-1] for line in listing] == ["a.pyc", "b.pyc", "x.py"]
+    assert rest == [
+        "git rebase -i HEAD~3",
+        "build",
+        "Hello bob, you have 2 items",
+        "exit status: 0",
+        "make ",  # `(cd src && make)`
+        tmp_path.name,  # and the group did not move the shell
+        "8",
+        "git commit -m wip 7",
+        "a",
+        "b",
+        "a",
+        "b",
+        "True",
+        "0 src/m.py",
+        "clean",
+        "make -j8",  # `![-oe …]` printed by the script
+        "make -j8",  # `![-e …]`: stdout is not captured
+        "make -j8",  # the job
+        "0",
+    ]

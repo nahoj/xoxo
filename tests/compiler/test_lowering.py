@@ -890,18 +890,139 @@ def test_spec_lines_of_m6(text: str, expected: str) -> None:
     assert unparse(text, interactive=True) == expected.replace("O.", "__xoxo__.")
 
 
+def test_every_spec_line_is_lowered() -> None:
+    """M6 is complete: no line of SPEC §14 is left "not implemented yet" (T6.11)."""
+    known = PURE_U | LOWERED_IN_M5.keys() | LOWERED_IN_M6.keys()
+    assert [line for line in SPEC_14 if line not in known] == []
+    for line in SPEC_14:
+        compile_xoxo(SourceFile("<spec>", line), interactive=True)
+
+
+# The examples of A§9.6, as at the prompt unless the source says `(script)`.
+A96 = [
+    ("ls -la | grep py",
+     "O.run([O.cmd(['ls', '-la']), O.cmd(['grep', 'py'])], joins=('|',))", True),
+    ("test -d build || mkdir build && cd build",
+     "(O.run([O.cmd(['test', '-d', 'build'])]) or O.run([O.cmd(['mkdir', 'build'])]))"
+     " and O.check(O.run([O.cmd(['cd', 'build'])]))", False),
+    ('echo "Hello $USER, you have @(len(todo)) items"',
+     "O.run([O.cmd(['echo', O.word(('lit', 'Hello '), ('env', 'USER'),"
+     " ('lit', ', you have '), ('scalar', len(todo)), ('lit', ' items'))])])", True),
+    ("n = $(git rev-list --count HEAD) |> int",
+     "n = int(O.capture(lambda: O.run([O.cmd(['git', 'rev-list', '--count', 'HEAD'])])))",
+     True),
+    ('for f in Path("src").rglob("*.py"): $ wc -l @(f)',
+     "for f in Path('src').rglob('*.py'):\n"
+     "    O.check(O.run([O.cmd(['wc', '-l', O.word(('value', f))])]))", True),
+    ('if $ git diff --quiet: print("clean")',
+     "if O.run([O.cmd(['git', 'diff', '--quiet'])]):\n    print('clean')", True),
+    ("r = ![-oe make -j8]",
+     "r = O.result(lambda: O.run([O.cmd(['make', '-j8'])]), capture='both')", True),
+    ("j = !(make -j8)", "j = O.start([O.cmd(['make', '-j8'])])", True),
+    ("ls -la |> .splitlines() |> len",
+     "O.display(len(O.text(O.run([O.cmd(['ls', '-la'])], capture='out')).splitlines()))",
+     True),
+    ("@ rows |> json.dumps |$ jq '.[] | .name'",
+     "O.feed(json.dumps(rows), [O.cmd(['jq', '.[] | .name'])])", True),
+    ("(cd src && make)",
+     "O.subshell(lambda: O.run([O.cmd(['cd', 'src'])]) and O.run([O.cmd(['make'])]))",
+     True),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected", "interactive"), A96)
+def test_the_examples_of_the_architecture(
+    text: str, expected: str, *, interactive: bool
+) -> None:
+    got = unparse(text, interactive=interactive)
+    assert got.replace("__xoxo__", "O") == expected
+
+
+def run_as(
+    text: str, statuses: list[tuple[int, ...]], *, interactive: bool
+) -> FakeBackend:
+    backend = FakeBackend(statuses)
+    session = Session(backend, {"__xoxo__": None})
+    namespace: dict[str, object] = {"__xoxo__": session.ops}
+    code = compile_xoxo(SourceFile("<xoxo-1>", text), interactive=interactive)
+    exec(code, namespace)
+    return backend
+
+
+# Failure rules (decision 18, A§9.5): (source, statuses, raises at the prompt, in a
+# script). `$?` is set either way; only a statement that must not fail raises.
+FAILURES = [
+    ("false", [(1,)], False, True),  # U statement
+    ("true && false", [(0,), (1,)], False, True),  # last operand
+    ("false && true", [(1,)], False, False),  # not the last operand
+    ("false || @ 1", [(1,)], False, False),  # a tail
+    ("! true", [(0,)], False, False),  # `! p`
+    ("x = ![false]", [(1,)], False, False),  # a Result never raises
+    ("x = ![-e false]", [(1,)], False, False),
+    ("j = !(false)\n@ j.wait()", [(1,)], False, False),  # nor a job after wait
+    ("x = $(false)", [(1,)], True, True),  # a value that failed
+    ("x = $(-e false)", [(1,)], True, True),
+    ("if $ false: pass", [(1,)], False, False),  # `$ L` as a value
+    ("(false; true)", [(1,), (0,)], False, True),  # the lists of a group
+    ("(true; false)", [(0,), (1,)], False, True),
+    ("false |> len", [(1,)], True, True),  # a chain ending in P
+    ("@ x = $(echo) |> len", [(1,)], True, True),
+    ("cat <| 'x'", [(1,)], False, True),  # `p <| x`
+    ("@ 'x' |$ cat", [(1,)], False, False),  # `|$` as a P statement
+    ("x |$ cat", [(0,), (1,)], False, True),  # `|$` as a U statement
+    ("false &", [(1,)], False, False),  # background
+]  # fmt: skip
+
+
 @pytest.mark.parametrize(
-    "text",
-    [
-        line
-        for line in SPEC_14
-        if line not in PURE_U | LOWERED_IN_M5.keys() | LOWERED_IN_M6.keys()
-    ],
+    ("text", "statuses", "at_prompt", "in_script"),
+    FAILURES,
+    ids=[f[0] for f in FAILURES],
 )
-def test_the_other_spec_lines_are_not_implemented_yet(text: str) -> None:
-    """Never another reading (A§1 principle 5): an error until M5 and M6."""
-    with pytest.raises(XoxoSyntaxError):
-        compile_xoxo(SourceFile("<spec>", text), interactive=True)
+def test_failure_rules(
+    text: str, statuses: list[tuple[int, ...]], *, at_prompt: bool, in_script: bool
+) -> None:
+    for interactive, raises in ((True, at_prompt), (False, in_script)):
+        if raises:
+            with pytest.raises(CommandError):
+                run_as(text, statuses, interactive=interactive)
+        else:
+            run_as(text, statuses, interactive=interactive)
+
+
+# Display (decision 21), at the prompt: (source, statuses, stdout, what is printed)
+DISPLAYS = [
+    ("@ 1 + 1", [], b"", "2\n"),  # a P expression
+    ("@ None", [], b"", ""),
+    ("@ 'a'", [], b"", "'a'\n"),
+    ("echo hi |> len", [(0,)], b"hi\n", "2\n"),  # a chain ending in P
+    ("ls", [], b"", ""),  # a pipeline
+    ("(ls)", [], b"", ""),  # a group
+    ("a && b", [], b"", ""),
+    ("a || b", [(1,), (0,)], b"", ""),
+    ("x |$ cat", [], b"", ""),
+    ("cat <| 'x'", [], b"", ""),
+    ("@ ![true]", [], b"", "<rc=0>\n"),  # a Result is a P value
+    ("make &", [], b"", ""),
+    ("!(make)", [], b"", "<job 'make' done>\n"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("text", "statuses", "stdout", "shown"), DISPLAYS, ids=[d[0] for d in DISPLAYS]
+)
+def test_display_rules(
+    text: str,
+    statuses: list[tuple[int, ...]],
+    stdout: bytes,
+    shown: str,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    backend = FakeBackend(statuses, stdout=[stdout] if stdout else [])
+    session = Session(backend, {})
+    code = compile_xoxo(SourceFile("<xoxo-1>", text), interactive=True)
+    exec(code, {"__xoxo__": session.ops})
+    assert capsys.readouterr().out == shown
 
 
 # Fragments that start and end redirections, pipes and prefixes.
