@@ -1,0 +1,14 @@
+AGENTS.md
+  h_96cd7f7b70c4c3 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "55f3e918bf8d4a37d7c3b783f04e5fa04ee6e88b",
+  "prompts": {},
+  "humans": {
+    "h_96cd7f7b70c4c3": {
+      "author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
