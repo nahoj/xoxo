@@ -5,6 +5,7 @@ from xoxo.runtime.types import (
     CommandError,
     ExpansionError,
     Job,
+    NotCapturedError,
     Redirect,
     RedirectError,
     Result,
@@ -93,3 +94,37 @@ def test_job_wait_is_idempotent() -> None:
     assert job.done
     assert job.wait() is job.wait()
     assert len(calls) == 1
+
+
+def test_a_stream_that_was_not_captured_is_an_error_not_none() -> None:
+    result = Result(0, (0,), out="o\n")
+    assert result.out == "o\n"
+    with pytest.raises(NotCapturedError, match=r"!\[-e …\]"):
+        _ = result.err
+    with pytest.raises(NotCapturedError, match=r"!\[-o …\]"):
+        _ = Result(0).out
+    assert (result.stream("out"), result.stream("err")) == ("o\n", None)
+
+
+def test_not_captured_is_an_attribute_error() -> None:
+    """So that `getattr` with a default and `hasattr` work as they do for any attribute."""
+    result = Result(0)
+    assert issubclass(NotCapturedError, AttributeError)
+    assert getattr(result, "out", "default") == "default"
+    assert not hasattr(result, "err")
+
+
+def test_an_empty_capture_is_not_an_error() -> None:
+    assert (Result(0, out="", err="").out, Result(0, out="", err="").err) == ("", "")
+
+
+def test_with_streams_keeps_the_rest() -> None:
+    result = Result(2, (0, 2), cmd="a | b").with_streams("o", None)
+    assert (result.rc, result.rcs, result.cmd, result.out) == (2, (0, 2), "a | b", "o")
+    assert result.stream("err") is None
+
+
+def test_a_result_is_frozen() -> None:
+    result = Result(0)
+    with pytest.raises(AttributeError):
+        result.rc = 1  # type: ignore[misc]

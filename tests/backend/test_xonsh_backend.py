@@ -280,7 +280,7 @@ def leftovers(session: Session) -> list[Path]:
 def test_capture_out_of_a_real_command(session: Session) -> None:
     o = session.ops
     result = o.run([o.cmd(["printf", "a\nb"])], capture="out")
-    assert (result.out, result.err, result.rc) == ("a\nb", None, 0)
+    assert (result.out, result.stream("err"), result.rc) == ("a\nb", None, 0)
     assert leftovers(session) == []
 
 
@@ -299,7 +299,7 @@ def test_capture_err_of_a_three_command_pipeline(session: Session) -> None:
         o.cmd(["cat"]),
     ]
     result = o.run(cmds, joins=("|", "|"), capture="err")
-    assert (result.out, result.err) == (None, "e1\ne2\n")
+    assert (result.stream("out"), result.err) == (None, "e1\ne2\n")
     assert leftovers(session) == []
 
 
@@ -401,3 +401,47 @@ def test_command_names_wait_for_the_cache_to_be_rebuilt(
     second.join(5)
     assert "xoxo-new-command" in answers["first"]  # type: ignore[operator]
     assert "xoxo-new-command" in answers["second"]  # type: ignore[operator]
+
+
+# --- capture forms with real processes (T6.9) --------------------------------------
+
+INTERLEAVED = sh("echo a; echo b >&2; echo c")
+
+
+def test_capture_both_keeps_the_order_of_the_writes(session: Session) -> None:
+    """`$(-e L)`: one file, so the interleaving is exact."""
+    o = session.ops
+    assert o.capture(lambda: o.run([INTERLEAVED]), streams="both") == "a\nb\nc"
+
+
+def test_capture_err_alone_leaves_stdout_to_the_destination(
+    session: Session, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """`$(-eO L)`: stderr is the value; stdout reaches the destination."""
+    o = session.ops
+    assert o.capture(lambda: o.run([INTERLEAVED]), streams="err") == "b"
+    assert capfd.readouterr().out == "a\nc\n"
+
+
+def test_a_result_with_both_streams_keeps_them_apart(session: Session) -> None:
+    o = session.ops
+    value = o.result(lambda: o.run([INTERLEAVED]), capture="both")
+    assert (value.out, value.err, value.rc) == ("a\nc\n", "b\n", 0)  # type: ignore[attr-defined]
+    assert leftovers(session) == []
+
+
+def test_a_failed_result_with_a_stream_does_not_raise(session: Session) -> None:
+    o = session.ops
+    value = o.result(lambda: o.run([sh("echo bad >&2; exit 4")]), capture="err")
+    assert (value.rc, value.err) == (4, "bad\n")  # type: ignore[attr-defined]
+    assert o.last().rc == 4
+
+
+def test_a_result_without_flags_lets_the_streams_through(
+    session: Session, capfd: pytest.CaptureFixture[str]
+) -> None:
+    o = session.ops
+    value = o.result(lambda: o.run([INTERLEAVED]))
+    assert value.rc == 0  # type: ignore[attr-defined]
+    seen = capfd.readouterr()
+    assert (seen.out, seen.err) == ("a\nc\n", "b\n")

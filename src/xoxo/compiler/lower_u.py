@@ -27,6 +27,7 @@ from xoxo.syntax.nodes import (
     PRegion,
     PySubst,
     Redir,
+    ResultForm,
     Status,
     UCommand,
     UList,
@@ -92,10 +93,22 @@ class ULowering:
     def capture(self, node: Capture) -> ast.Call:
         """`$(A; B)` as `O.capture(lambda: A, lambda: B)`; no `await`, `yield` or `:=`
         in the lists (decision 26)."""
-        if node.streams != STDOUT:
-            raise self.unsupported(node.span, "capture flags")
         thunks = self._thunks(node.body, "`$(…)`", checked=False)
-        return self.at(call(abi.CAPTURE, thunks, []), node.span)
+        keywords: list[ast.keyword] = []
+        if node.streams != STDOUT:
+            streams = ast.Constant(_STREAMS[node.streams])
+            keywords.append(ast.keyword("streams", streams))
+        return self.at(call(abi.CAPTURE, thunks, keywords), node.span)
+
+    def result(self, node: ResultForm) -> ast.Call:
+        """`![L]` as `O.result(lambda: L)`, `![-oe L]` with `capture='both'`: not a
+        subshell, and the list is not checked (a `Result` never raises)."""
+        (thunk,) = self._thunks((node.body,), "`![…]`", checked=False)
+        keywords: list[ast.keyword] = []
+        if node.streams:
+            capture = ast.Constant(_STREAMS[node.streams])
+            keywords.append(ast.keyword("capture", capture))
+        return self.at(call(abi.RESULT, [thunk], keywords), node.span)
 
     def _thunks(
         self, lists: tuple[UList, ...], what: str, *, checked: bool
@@ -246,6 +259,14 @@ class ULowering:
             case _:
                 raise self.unsupported(part.span, "this word form")
         return ast.Tuple(elts=[ast.Constant(i) for i in items], ctx=ast.Load())
+
+
+# The `streams` and `capture` argument of the runtime for the streams of a form.
+_STREAMS = {
+    frozenset({"out"}): "out",
+    frozenset({"err"}): "err",
+    frozenset({"out", "err"}): "both",
+}
 
 
 def _bang(operand: PRegion) -> bool:

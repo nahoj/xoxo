@@ -11,6 +11,7 @@ from xoxo.runtime.types import (
     Command,
     CommandError,
     ExpansionError,
+    NotCapturedError,
     Redirect,
     RedirectError,
     Result,
@@ -173,7 +174,7 @@ def test_run(
     assert backend.started == [tuple(commands)]
     assert backend.background == [False]
     assert result == Result(rc, rcs, cmd=display)
-    assert result.out is None
+    assert result.stream("out") is None
     assert session.last_result is result
 
 
@@ -220,7 +221,10 @@ def test_capture_out_goes_to_the_last_command() -> None:
     assert first.redirects == ()
     (redirect,) = last.redirects
     assert (redirect.fd, redirect.mode) == (1, "w")
-    assert (result.out, result.err) == ("a\nb\n", None)  # decoded, not stripped
+    assert (result.stream("out"), result.stream("err")) == (
+        "a\nb\n",
+        None,
+    )  # decoded, not stripped
     assert result.rc == 0
     assert not Path(str(redirect.target)).exists()  # deleted
 
@@ -234,7 +238,7 @@ def test_capture_err_is_appended_by_every_command() -> None:
     assert len(targets) == 1  # one file, appended to by all three
     assert all(c.redirects[0].mode == "a" for c in backend.started[0])
     assert all(c.redirects[0].fd == 2 for c in backend.started[0])
-    assert (result.out, result.err) == (None, "e1\ne2\n")
+    assert (result.stream("out"), result.stream("err")) == (None, "e1\ne2\n")
 
 
 def test_capture_both_uses_two_files() -> None:
@@ -250,7 +254,7 @@ def test_capture_both_uses_two_files() -> None:
 def test_no_capture_leaves_out_and_err_none() -> None:
     _, session = make()
     result = session.ops.run([session.ops.cmd(["x"])])
-    assert (result.out, result.err) == (None, None)
+    assert (result.stream("out"), result.stream("err")) == (None, None)
 
 
 def test_undecodable_output_survives() -> None:
@@ -476,9 +480,11 @@ def test_capture_collects_the_output_of_every_list() -> None:
     )
 
 
-def test_capture_returns_another_value_unchanged() -> None:
+def test_capture_of_a_value_that_is_not_a_result_is_an_error() -> None:
+    """Decision 57: `$(…)` ends in a command, the parser sees to it."""
     _, session = make()
-    assert session.ops.capture(lambda: 42) == 42
+    with pytest.raises(TypeError, match="must end in a command, not int"):
+        session.ops.capture(lambda: 42)
 
 
 def test_exit_inside_a_capture_fails_it() -> None:
@@ -503,10 +509,11 @@ def test_the_directory_and_the_environment_are_restored(tmp_path: Path) -> None:
     before = Path.cwd()
     backend.env["A"] = "1"
 
-    def inside() -> None:
+    def inside() -> Result:
         backend.chdir(str(tmp_path))
         backend.env["A"] = "2"
         backend.env["NEW"] = "x"
+        return Result(0)
 
     o.capture(inside)
     assert Path.cwd() == before
@@ -747,3 +754,136 @@ def test_feed_passes_the_options_of_run() -> None:
     assert result.out == "2\n"
     with pytest.raises(ExpansionError):
         o.feed(3, [o.cmd(["wc"])])  # SPEC §8.3: anything else is an error
+
+
+# --- `![L]`, `![-oe L]`: result; `$(-e L)`: capture flags --------------------------
+
+
+def echo(o: ops.Ops, *words: str) -> Result:
+    return o.run([o.cmd(["echo", *words])])
+
+
+def test_result_without_capture_is_the_value_of_the_thunk() -> None:
+    _, session = make((0,))
+    o = session.ops
+    value = o.result(lambda: echo(o, "hi"))
+    assert isinstance(value, Result)
+    assert session.last_result is value
+
+
+def test_a_result_captures_stdout_into_out() -> None:
+    _, session = make((0,), stdout=[b"hi\n"])
+    o = session.ops
+    value = o.result(lambda: echo(o, "hi"), capture="out")
+    assert isinstance(value, Result)
+    assert value.out == "hi\n"  # not stripped (decision 27)
+    assert value.stream("err") is None
+    assert value.rc == 0
+
+
+def test_a_result_captures_stderr_into_err() -> None:
+    _, session = make((0,), stderr=[b"warn\n"])
+    o = session.ops
+    value = o.result(lambda: echo(o, "hi"), capture="err")
+    assert isinstance(value, Result)
+    assert value.err == "warn\n"
+    assert value.stream("out") is None
+
+
+def test_a_result_keeps_both_streams_apart() -> None:
+    _, session = make((0,), stdout=[b"o\n"], stderr=[b"e\n"])
+    o = session.ops
+    value = o.result(lambda: echo(o, "hi"), capture="both")
+    assert isinstance(value, Result)
+    assert (value.out, value.err) == ("o\n", "e\n")
+
+
+def test_a_result_of_a_list_holds_the_output_of_every_command() -> None:
+    """`![-o a && b].out`: the commands of the list write to the same capture."""
+    _, session = make((0,), (0,), stdout=[b"a\n", b"b\n"])
+    o = session.ops
+    value = o.result(
+        lambda: o.run([o.cmd(["a"])]) and o.run([o.cmd(["b"])]), capture="out"
+    )
+    assert isinstance(value, Result)
+    assert value.out == "a\nb\n"
+
+
+def test_a_failed_result_does_not_raise_and_sets_the_status() -> None:
+    _, session = make((3,), stdout=[b"partial\n"])
+    o = session.ops
+    value = o.result(lambda: o.run([o.cmd(["make"])]), capture="out")
+    assert isinstance(value, Result)
+    assert (value.rc, value.out) == (3, "partial\n")
+    assert session.last_result.rc == 3  # `$?` is the last pipeline's
+
+
+def test_a_result_is_not_a_subshell(tmp_path: Path) -> None:
+    backend, session = make()
+    before = Path.cwd()
+
+    def inside() -> Result:
+        backend.chdir(str(tmp_path))
+        return Result(0)
+
+    try:
+        session.ops.result(inside)
+        assert Path.cwd() == tmp_path  # a `cd` inside `![…]` stays
+    finally:
+        os.chdir(before)
+
+
+def test_a_result_without_the_flag_says_which_one_to_write() -> None:
+    _, session = make((0,))
+    o = session.ops
+    value = o.result(lambda: echo(o, "hi"))
+    assert isinstance(value, Result)
+    with pytest.raises(NotCapturedError, match=r"!\[-o …\]"):
+        _ = value.out
+    with pytest.raises(NotCapturedError, match=r"!\[-e …\]"):
+        _ = value.err
+
+
+def test_the_stream_that_was_not_captured_reaches_the_destination(
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    _, session = make((0,), stdout=[b"shown\n"], stderr=[b"kept\n"])
+    o = session.ops
+    value = o.result(lambda: echo(o, "hi"), capture="err")
+    assert isinstance(value, Result)
+    assert value.err == "kept\n"
+    assert capfd.readouterr().out == "shown\n"
+
+
+def test_temp_files_of_a_result_are_removed() -> None:
+    _, session = make((0,), stdout=[b"x\n"], stderr=[b"y\n"])
+    o = session.ops
+    o.result(lambda: echo(o, "x"), capture="both")
+    temp = session.temp
+    assert temp._path is None or not list(temp._path.iterdir())
+
+
+def test_capture_err_alone_leaves_stdout_to_the_destination(
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    """`$(-eO L)`: stderr is the value, stdout goes where it would have gone."""
+    _, session = make((0,), stdout=[b"out\n"], stderr=[b"err\n"])
+    o = session.ops
+    text = o.capture(lambda: echo(o, "x"), streams="err")
+    assert text == "err"
+    assert capfd.readouterr().out == "out\n"
+
+
+def test_capture_both_is_one_text() -> None:
+    _, session = make((0,), stdout=[b"out\n"], stderr=[b"err\n"])
+    o = session.ops
+    text = o.capture(lambda: echo(o, "x"), streams="both")
+    assert text == "out\nerr"
+
+
+def test_a_failed_capture_with_flags_raises() -> None:
+    _, session = make((2,), stderr=[b"boom\n"])
+    o = session.ops
+    with pytest.raises(CommandError) as info:
+        o.capture(lambda: o.run([o.cmd(["make"])]), streams="both")
+    assert info.value.result.rc == 2

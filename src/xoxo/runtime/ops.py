@@ -36,6 +36,19 @@ class _NoStdin:
 NO_STDIN = _NoStdin()  # "no stdin value", since None is a value
 
 
+def _capture_redirects(
+    streams: Literal["out", "err", "both"], path: Path
+) -> list[Redirect]:
+    """The destination of `$(…)`: stdout, stderr, or both in the one file."""
+    target = str(path)
+    if streams == "err":
+        return [Redirect(2, "w", target)]
+    redirects = [Redirect(1, "w", target)]
+    if streams == "both":
+        redirects.append(Redirect(2, "dup", 1))
+    return redirects
+
+
 def _wire(
     cmds: Sequence[Command],
     joins: Sequence[Literal["|", "|&"]],
@@ -235,27 +248,65 @@ class Ops:
         """`v |$ p`: run the pipeline with ``value`` as its stdin (SPEC §8.3)."""
         return self.run(cmds, joins=joins, capture=capture, stdin=value, bang=bang)
 
-    def capture(self, *thunks: Callable[[], object]) -> object:
-        """`$(L)`, `$(A; B)`: the output of the lists, as a value (SPEC §4.1, §8.2).
+    def capture(
+        self,
+        *thunks: Callable[[], object],
+        streams: Literal["out", "err", "both"] = "out",
+    ) -> str:
+        """`$(L)`, `$(A; B)`, `$(-e L)`: what the lists write, as text (SPEC §4.1/§4.3).
 
-        The thunks run in turn in a subshell whose stdout is a temp file. If the last
-        gives a ``Result``, a failed one raises ``CommandError`` and a successful one
-        gives the text written, without its trailing newlines; any other value comes
-        back unchanged. `exit` inside ends the lists with its status (``$(exit 3)``
-        fails).
+        The thunks run in turn in a subshell whose ``streams`` go to a temp file: one
+        file for `both`, so that the order is exact. The value of the last is a
+        ``Result`` (the parser sees to it): a failed one raises ``CommandError``, a
+        successful one gives the text written, without its trailing newlines. `exit`
+        inside ends the lists with its status (``$(exit 3)`` fails). A stream that is
+        not captured goes to the current destination.
         """
         files = TempFiles(self._session.temp)
         path = files.new()
         try:
-            value = self._in_subshell(thunks, [Redirect(1, "w", str(path))])
+            value = self._in_subshell(thunks, _capture_redirects(streams, path))
             text = files.text(path)
         finally:
             files.discard()
         if not isinstance(value, Result):
-            return value
+            raise TypeError(f"`$(…)` must end in a command, not {type(value).__name__}")
         if not value:
             raise CommandError(value)
         return strip_text(text)
+
+    def result(
+        self,
+        thunk: Callable[[], object],
+        *,
+        capture: Literal["", "out", "err", "both"] = "",
+    ) -> object:
+        """`![L]`, `![-oe L]`: the ``Result`` of the list; it never raises on failure.
+
+        Not a subshell: a `cd` inside stays. With ``capture``, the streams go to
+        their own temp files while the list runs and become the ``.out`` and ``.err``
+        of the result; a stream not captured goes to the current destination.
+        """
+        if not capture:
+            return thunk()
+        files = TempFiles(self._session.temp)
+        out = files.new() if capture in ("out", "both") else None
+        err = files.new() if capture in ("err", "both") else None
+        redirects = [
+            Redirect(fd, "w", str(path))
+            for fd, path in ((1, out), (2, err))
+            if path is not None
+        ]
+        try:
+            with destination(redirects):
+                value = thunk()
+            texts = (
+                None if out is None else files.text(out),
+                None if err is None else files.text(err),
+            )
+        finally:
+            files.discard()
+        return value.with_streams(*texts) if isinstance(value, Result) else value
 
     def subshell(
         self,
@@ -300,7 +351,7 @@ class Ops:
         failed, else the text without its trailing newlines (SPEC §8.2)."""
         if not result:
             raise CommandError(result)
-        return strip_text(result.out or "")
+        return strip_text(result.out)
 
     def display(self, value: object) -> None:
         """What the REPL shows for an expression statement: ``sys.displayhook``, which

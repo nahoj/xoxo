@@ -448,10 +448,22 @@ class _Parser:
                 )
             break
         first = operands[0].span.start if start is None else start
+        if context in _VALUE_FORMS and tail is not None:
+            self._tail_in_form(tail)
         if tail is None and context in _VALUE_FORMS and not flows[-1].ends_in_u:
             self._ends_in_python(context, first, operands[-1], flows[-1])
         span = Span(first, (tail or operands[-1]).span.end)
         return UList(span, tuple(operands), tuple(ops), tail, False, context)
+
+    def _tail_in_form(self, tail: PRegion) -> None:
+        """`$(a && @ x)`: the value of the form is that of a command (A§8)."""
+        opener = self._forms[-1]
+        form = f"{opener}…{_CLOSERS_OF[opener]}"
+        raise self._fail_span(
+            tail.span,
+            f"`{form}` must end in a command, not Python code",
+            f"move the Python part out of `{form}`, or use `if …:`",
+        )
 
     def _ends_in_python(
         self, context: str, first: int, operand: PRegion, flow: "_Flow"

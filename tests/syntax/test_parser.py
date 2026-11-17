@@ -297,8 +297,6 @@ LIST_TABLE = [
      '(module "if " (ulist:open (and (pipe (cmd a)) (pipe (cmd b)))) ": x()")'),
     ("if $ a && @ f(): x",
      '(module "if " (ulist:open (and (pipe (cmd a)) (pregion expr "f()"))) ": x")'),
-    ("x = $(a && @ f(1) )",
-     '(module "x = " (capture (ulist:capture (and (pipe (cmd a)) (pregion expr "f(1) ")))))'),
     ("root = $(cd @(d) && git rev-parse --show-toplevel)",
      '(module "root = " (capture (ulist:capture (and (pipe (cmd cd (word (py "d")))) (pipe (cmd git rev-parse --show-toplevel))))))'),
 ]  # fmt: skip
@@ -462,8 +460,6 @@ FORM_TABLE = [
     ("![ls *.[ch]]", "(module (result (ulist:result (pipe (cmd ls *.[ch])))))"),
     ("x = ![a && b]",
      '(module "x = " (result (ulist:result (and (pipe (cmd a)) (pipe (cmd b))))))'),
-    ("x = ![a && @ f()]",
-     '(module "x = " (result (ulist:result (and (pipe (cmd a)) (pregion expr "f()")))))'),
     ("!(make)", "(module (job (pipe (cmd make))))"),
     ("!(-o pytest)", "(module (job out (pipe (cmd pytest))))"),
     ("j = !(-oe make -j8)", '(module "j = " (job err+out (pipe (cmd make -j8))))'),
@@ -494,6 +490,12 @@ def test_capture_forms(text: str, expected: str) -> None:
 
 
 FORM_ERRORS = [
+    ("x = ![a && @ f()]", "`![…]` must end in a command, not Python code",
+     "move the Python part out of `![…]`, or use `if …:`", (13, 16)),
+    ("x = $(a && @ f(1) )", "`$(…)` must end in a command, not Python code",
+     "move the Python part out of `$(…)`, or use `if …:`", (13, 18)),
+    ("x = $(a || @ f())", "`$(…)` must end in a command, not Python code",
+     "move the Python part out of `$(…)`, or use `if …:`", (13, 16)),
     ("$(-o ls)", "`o` changes nothing: out is already captured here", None, (3, 4)),
     ("$(-O ls)", "`$(…)` would capture nothing", None, (2, 4)),
     ("$(-eOO ls)", "`O` changes nothing: out is not captured anyway here", None, (5, 6)),

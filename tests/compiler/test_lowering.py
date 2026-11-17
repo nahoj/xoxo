@@ -12,7 +12,12 @@ from tests.syntax.test_rule1 import FRAGMENTS
 from xoxo.compiler import compile_xoxo
 from xoxo.compiler.lower import lower_module
 from xoxo.runtime import Session
-from xoxo.runtime.types import Command, CommandError, ExpansionError
+from xoxo.runtime.types import (
+    Command,
+    CommandError,
+    ExpansionError,
+    NotCapturedError,
+)
 from xoxo.syntax import SourceFile, XoxoSyntaxError, parse
 
 
@@ -140,7 +145,8 @@ GOLDEN += [
         "while not O.run([O.cmd(['ping', '-c1', '-W1', 'h'],"
         " redirects=[O.redir(1, '>', '/dev/null')])]):\n    time.sleep(1)",
     ),
-    ("ok = ![git diff --quiet]", "ok = O.run([O.cmd(['git', 'diff', '--quiet'])])"),
+    ("ok = ![git diff --quiet]",
+     "ok = O.result(lambda: O.run([O.cmd(['git', 'diff', '--quiet'])]))"),
     ("def f():\n    return $ make", "def f():\n    return O.run([O.cmd(['make'])])"),
     ("if $ grep -q x f: y()", "if O.run([O.cmd(['grep', '-q', 'x', 'f'])]):\n    y()"),
     ("if x and $ true: y()", "if x and O.run([O.cmd(['true'])]):\n    y()"),
@@ -193,7 +199,9 @@ GOLDEN += [
         "for f in xs:\n    $ wc -l @(f)",
         "for f in xs:\n    O.check(O.run([O.cmd(['wc', '-l', O.word(('value', f))])]))",
     ),
-    ("@ x = ![a | b] or ![c]", "x = O.run([O.cmd(['a']), O.cmd(['b'])], joins=('|',)) or O.run([O.cmd(['c'])])"),
+    ("@ x = ![a | b] or ![c]",
+     "x = O.result(lambda: O.run([O.cmd(['a']), O.cmd(['b'])], joins=('|',)))"
+     " or O.result(lambda: O.run([O.cmd(['c'])]))"),
     ("if $ a:\n    pass\nelif $ b: y()", "if O.run([O.cmd(['a'])]):\n    pass\nelif O.run([O.cmd(['b'])]):\n    y()"),
 ]  # fmt: skip
 
@@ -218,7 +226,19 @@ LISTS = [
     ("a | b || c", "O.run([O.cmd(['a']), O.cmd(['b'])], joins=('|',)) or O.run([O.cmd(['c'])])"),
     ("x = $(cd /tmp && pwd)",
      "x = O.capture(lambda: O.run([O.cmd(['cd', '/tmp'])]) and O.run([O.cmd(['pwd'])]))"),
-    ("r = ![a || b]", "r = O.run([O.cmd(['a'])]) or O.run([O.cmd(['b'])])"),
+    ("r = ![a || b]",
+     "r = O.result(lambda: O.run([O.cmd(['a'])]) or O.run([O.cmd(['b'])]))"),
+    ("log = $(-e make)",
+     "log = O.capture(lambda: O.run([O.cmd(['make'])]), streams='both')"),
+    ("log = $(-eO make)",
+     "log = O.capture(lambda: O.run([O.cmd(['make'])]), streams='err')"),
+    ("echo $(-e make)",
+     "O.run([O.cmd(['echo', O.word(('value', O.capture(lambda: O.run([O.cmd(['make'])]),"
+     " streams='both')))])])"),
+    ("r = ![-o make]", "r = O.result(lambda: O.run([O.cmd(['make'])]), capture='out')"),
+    ("r = ![-e make]", "r = O.result(lambda: O.run([O.cmd(['make'])]), capture='err')"),
+    ("r = ![-oe a && b]",
+     "r = O.result(lambda: O.run([O.cmd(['a'])]) and O.run([O.cmd(['b'])]), capture='both')"),
     ("if $ a && b: x()",
      "if O.run([O.cmd(['a'])]) and O.run([O.cmd(['b'])]):\n    x()"),
     ("root = $(cd @(d) && git rev-parse --show-toplevel)",
@@ -298,7 +318,7 @@ CHECKED = [
     ("! true", "O.run([O.cmd(['true'])], bang=True)"),
     ("a && ! b", "O.run([O.cmd(['a'])]) and O.run([O.cmd(['b'])], bang=True)"),
     ("if $ make:\n    pass", "if O.run([O.cmd(['make'])]):\n    pass"),
-    ("x = ![make]", "x = O.run([O.cmd(['make'])])"),
+    ("x = ![make]", "x = O.result(lambda: O.run([O.cmd(['make'])]))"),
     ("x = $(a && b)",
      "x = O.capture(lambda: O.run([O.cmd(['a'])]) and O.run([O.cmd(['b'])]))"),
     # a body and a function are not the top level, even when it is interactive
@@ -334,7 +354,8 @@ EFFECTS = [
     ("@ True and $ true", None, "O.display(True and O.run([O.cmd(['true'])]))"),
     ("@ $HOME", None, "O.display(O.env['HOME'])"),
     ("@ $(ls)", None, "O.display(O.capture(lambda: O.run([O.cmd(['ls'])])))"),
-    ("@ ![ls]", "O.run([O.cmd(['ls'])])", "O.display(O.run([O.cmd(['ls'])]))"),
+    ("@ ![ls]", "O.result(lambda: O.run([O.cmd(['ls'])]))",
+     "O.display(O.result(lambda: O.run([O.cmd(['ls'])])))"),
     ("@ 'doc'", '"""doc"""', "O.display('doc')"),
     ("@ ...", "...", "O.display(...)"),
     ("@ await f()", "await f()", "O.display(await f())"),
@@ -344,7 +365,8 @@ EFFECTS = [
     ("x = 1\n@ x + 1", None, "x = 1\nO.display(x + 1)"),
     # blocks and bodies: the rule applies even when interactive
     ("if a:\n    f()", "if a:\n    f()", "if a:\n    f()"),
-    ("if a:\n    ![ls]", "if a:\n    O.run([O.cmd(['ls'])])", "if a:\n    O.run([O.cmd(['ls'])])"),
+    ("if a:\n    ![ls]", "if a:\n    O.result(lambda: O.run([O.cmd(['ls'])]))",
+     "if a:\n    O.result(lambda: O.run([O.cmd(['ls'])]))"),
     ("if a:\n    $ make", "if a:\n    O.check(O.run([O.cmd(['make'])]))", "if a:\n    O.check(O.run([O.cmd(['make'])]))"),
     ("if a:\n    make", None, None),
     ("if a:\n    ls -la", None, None),
@@ -549,10 +571,11 @@ def test_status_after_a_skipped_operand_is_the_one_that_ran() -> None:
 
 def test_a_list_keeps_the_operand_that_decided() -> None:
     _, namespace = run(
-        "a = ![true && @ 5]\nb = ![false || false]", FakeBackend([(0,), (1,), (2,)])
+        "a = ![true && false]\nb = ![false || false]",
+        FakeBackend([(0,), (1,), (2,), (3,)]),
     )
-    assert namespace["a"] == 5
-    assert namespace["b"].rc == 2  # type: ignore[attr-defined]
+    assert namespace["a"].rc == 1  # the second operand decided
+    assert namespace["b"].rc == 3  # the second, which is the last operand evaluated
 
 
 def test_a_failed_statement_of_a_script_raises_and_stops_it() -> None:
@@ -830,6 +853,13 @@ LOWERED_IN_M6 = {
     "@ rows |> json.dumps |$ jq '.[] | .name'": (
         "O.feed(json.dumps(rows), [O.cmd(['jq', '.[] | .name'])])"
     ),
+    "r = ![-oe make -j8]": (
+        "r = O.result(lambda: O.run([O.cmd(['make', '-j8'])]), capture='both')"
+    ),
+    "![-e make -j8].err.splitlines() |> len": (
+        "O.display(len(O.result(lambda: O.run([O.cmd(['make', '-j8'])]),"
+        " capture='err').err.splitlines()))"
+    ),
     "(cd src && make)": (
         "O.subshell(lambda: O.run([O.cmd(['cd', 'src'])]) and O.run([O.cmd(['make'])]))"
     ),
@@ -859,19 +889,15 @@ def test_the_other_spec_lines_are_not_implemented_yet(text: str) -> None:
         compile_xoxo(SourceFile("<spec>", text), interactive=True)
 
 
-# Capture flags lower in T6.9, `!(…)` in T6.10: until then they say so.
+# `!(…)` lowers in T6.10: until then it says so.
 @pytest.mark.parametrize(
     ("text", "what", "span"),
     [
-        ("x = ![-e make]", "capture flags", (4, 14)),
-        ("x = ![-oe make].err", "capture flags", (4, 15)),
-        ("x = $(-e make)", "capture flags", (4, 14)),
-        ("echo $(-e make)", "capture flags", (5, 15)),
         ("j = !(make)", "`!(…)`", (4, 11)),
         ("!(-o make).wait()", "`!(…)`", (0, 10)),
     ],
 )
-def test_flags_and_jobs_are_not_implemented_yet(
+def test_jobs_are_not_implemented_yet(
     text: str, what: str, span: tuple[int, int]
 ) -> None:
     with pytest.raises(XoxoSyntaxError) as raised:
@@ -920,3 +946,29 @@ def test_compiling_raises_nothing_but_syntax_errors(text: str) -> None:
     """Found by fuzzing: `> f` alone crashed the parser with an AssertionError."""
     with contextlib.suppress(XoxoSyntaxError):
         compile_xoxo(SourceFile("<fuzz>", text), interactive=True)
+
+
+def test_a_result_form_holds_the_streams_that_the_flags_ask_for() -> None:
+    backend = FakeBackend([(0,), (0,), (0,)], stdout=[b"hi\n", b"a\n", b"b\n"])
+    _, namespace = run(
+        "r = ![-o echo hi]\nboth = ![-o a && b]\nplain = ![c]",
+        backend,
+    )
+    assert namespace["r"].out == "hi\n"  # type: ignore[attr-defined]
+    assert namespace["both"].out == "a\nb\n"  # type: ignore[attr-defined]
+
+
+def test_a_result_form_without_the_flag_says_so() -> None:
+    _, namespace = run("r = ![echo hi]", FakeBackend([(0,)], stdout=[b"hi\n"]))
+    with pytest.raises(NotCapturedError, match=r"!\[-o …\]"):
+        namespace["r"].out  # type: ignore[attr-defined]  # noqa: B018
+
+
+def test_a_failed_result_form_does_not_raise_and_sets_the_status() -> None:
+    _, namespace = run("r = ![-e false]\nrc = $?.rc", FakeBackend([(1,)]))
+    assert (namespace["r"].rc, namespace["rc"]) == (1, 1)  # type: ignore[attr-defined]
+
+
+def test_a_failed_capture_with_flags_raises() -> None:
+    with pytest.raises(CommandError):
+        run("x = $(-e false)", FakeBackend([(1,)]))

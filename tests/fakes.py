@@ -27,7 +27,8 @@ class FakeBackend:
     ``statuses`` is a queue of per-command status tuples, one per started pipeline;
     when it is empty every command succeeds. ``stdout`` and ``stderr`` are queues of
     what each pipeline writes: stdout to the `>` or `>>` target of its last command (to
-    the current fd 1 when it has none: the swapped one inside `$(…)`), stderr once to each `2>` or `2>>` target. ``stdin_seen`` records what the first
+    the current fd 1 when it has none: the swapped one inside `$(…)`), stderr once to each `2>` or `2>>` target
+    (to the current fd 2 when there is none). ``stdin_seen`` records what the first
     command's `<` file held when the pipeline started.
     """
 
@@ -81,6 +82,8 @@ class FakeBackend:
                 if writes_stderr and redirect.target not in written:
                     _write(redirect, err)
                     written.add(redirect.target)
+        if err and not written:
+            os.write(2, err)  # the current stderr: the swapped one inside `![-e …]`
 
     def env_str(self, name: str) -> str | None:
         value = self.env.get(name)

@@ -424,3 +424,21 @@ def test_value_pipes_with_real_commands(xoxo) -> None:  # type: ignore[no-untype
     assert done.stdout == "42\n", done.stderr
     done = xoxo("-c", "false |> len\necho not-reached")
     assert (done.stdout, done.returncode) == ("", 1)
+
+
+def test_capture_forms_with_real_commands(xoxo) -> None:  # type: ignore[no-untyped-def]
+    code = (
+        "r = ![-oe sh -c 'echo o; echo e >&2; exit 3']\n"
+        "@ print(r.rc, repr(r.out), repr(r.err))\n"
+        "log = $(-e sh -c 'echo a; echo b >&2; echo c')\n"
+        "@ print(repr(log))\n"
+        "ok = ![true]\n"
+        "@ print(bool(ok))\n"
+    )
+    done = xoxo("-c", code)
+    assert done.stdout == "3 'o\\n' 'e\\n'\n'a\\nb\\nc'\nTrue\n", done.stderr
+    done = xoxo("-c", "r = ![echo hi]\n@ print(r.out)")
+    assert done.returncode == 1
+    assert "stdout was not captured: write `![-o …]`" in done.stderr
+    done = xoxo("-c", "x = $(-e sh -c 'echo e >&2; exit 2')\necho not-reached")
+    assert (done.stdout, done.returncode) == ("", 2)

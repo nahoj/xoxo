@@ -13,6 +13,7 @@ WORD = "word"
 REDIR = "redir"
 LAST = "last"
 CAPTURE = "capture"
+RESULT = "result"
 SUBSHELL = "subshell"
 CHECK = "check"
 TEXT = "text"
@@ -25,5 +26,18 @@ PIPE_SENTINELS = {"|>": "__xoxo_vp__", "<|": "__xoxo_lp__", "|$": "__xoxo_up__"}
 IT = "__xoxo_it__"  # `.name` as a function side: the value, `it`, before the dot
 PAREN = "__xoxo_paren__"  # a grouping bracket that holds a value pipe
 
-METHODS = (CMD, RUN, FEED, WORD, REDIR, LAST, CAPTURE, SUBSHELL, CHECK, TEXT, DISPLAY)
+METHODS = (
+    CMD,
+    RUN,
+    FEED,
+    WORD,
+    REDIR,
+    LAST,
+    CAPTURE,
+    RESULT,
+    SUBSHELL,
+    CHECK,
+    TEXT,
+    DISPLAY,
+)
 ATTRIBUTES = (ENV,)

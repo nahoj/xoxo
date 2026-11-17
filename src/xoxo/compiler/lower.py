@@ -105,9 +105,7 @@ class _Lowering:
         if isinstance(node, Capture):
             return self.u.capture(node)
         if isinstance(node, ResultForm):
-            if node.streams:
-                raise self.u.unsupported(hole.span, "capture flags")
-            return self.u.ulist(node.body)
+            return self.u.result(node)
         if isinstance(node, JobForm):
             raise self.u.unsupported(hole.span, "`!(…)`")
         raise self.u.unsupported(hole.span, "this form")

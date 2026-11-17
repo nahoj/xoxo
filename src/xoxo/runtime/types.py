@@ -1,7 +1,7 @@
 """Values that cross the backend seam and reach users (ARCHITECTURE.md §6.4)."""
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Literal
 
 _REPR_ERR_MAX = 40
@@ -25,25 +25,74 @@ class Command:
     env: Mapping[str, str] = field(default_factory=dict)  # detyped strings
 
 
-@dataclass(frozen=True, slots=True, eq=False)
+class NotCapturedError(AttributeError):
+    """`.out` or `.err` of a ``Result`` whose stream was not captured: the message says
+    which flag captures it. An ``AttributeError``, so ``getattr(r, "out", d)`` works."""
+
+
+@dataclass(frozen=True, slots=True, eq=False, init=False)
 class Result:
-    """What a pipeline returns. True when it succeeded; never equal to an int or str."""
+    """What a pipeline returns. True when it succeeded; never equal to an int or str.
+
+    ``out`` and ``err`` are the captured streams, decoded and not stripped; reading
+    one that was not captured is an error, not None (SPEC §4.3): ``stream`` reads
+    without raising.
+    """
 
     rc: int  # last command; a signal n is 128+n
-    rcs: tuple[int, ...] = ()  # every command
-    out: str | None = None  # captured stdout, decoded, not stripped
-    err: str | None = None  # captured stderr, decoded, not stripped
-    cmd: str = ""  # display form of the pipeline, for messages
+    rcs: tuple[int, ...]  # every command
+    _out: str | None
+    _err: str | None
+    cmd: str  # display form of the pipeline, for messages
+
+    def __init__(
+        self,
+        rc: int,
+        rcs: tuple[int, ...] = (),
+        out: str | None = None,
+        err: str | None = None,
+        cmd: str = "",
+    ) -> None:
+        for name, value in (
+            ("rc", rc),
+            ("rcs", rcs),
+            ("_out", out),
+            ("_err", err),
+            ("cmd", cmd),
+        ):
+            object.__setattr__(self, name, value)
+
+    @property
+    def out(self) -> str:
+        """The captured stdout; an error when it was not captured."""
+        if self._out is None:
+            raise NotCapturedError("stdout was not captured: write `![-o …]`")
+        return self._out
+
+    @property
+    def err(self) -> str:
+        """The captured stderr; an error when it was not captured."""
+        if self._err is None:
+            raise NotCapturedError("stderr was not captured: write `![-e …]`")
+        return self._err
+
+    def stream(self, name: Literal["out", "err"]) -> str | None:
+        """A captured stream, or None when it was not captured."""
+        return self._out if name == "out" else self._err
+
+    def with_streams(self, out: str | None, err: str | None) -> "Result":
+        """The same result with the text of the streams that were captured."""
+        return Result(self.rc, self.rcs, out, err, self.cmd)
 
     def __bool__(self) -> bool:
         return self.rc == 0
 
     def inverted(self) -> "Result":
         """The result of `! p`: success becomes failure and the reverse."""
-        return replace(self, rc=int(self.rc == 0))
+        return Result(int(self.rc == 0), self.rcs, self._out, self._err, self.cmd)
 
     def _key(self) -> tuple[object, ...]:
-        return (self.rc, self.rcs, self.out, self.err, self.cmd)
+        return (self.rc, self.rcs, self._out, self._err, self.cmd)
 
     def __eq__(self, other: object) -> bool:
         if isinstance(other, Result):
@@ -59,7 +108,7 @@ class Result:
         return hash(self._key())
 
     def __repr__(self) -> str:
-        err = (self.err or "").strip()
+        err = (self._err or "").strip()
         if not err:
             return f"<rc={self.rc}>"
         if len(err) > _REPR_ERR_MAX:
