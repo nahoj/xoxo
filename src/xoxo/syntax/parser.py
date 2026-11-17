@@ -232,7 +232,8 @@ class _Parser:
             self.i += 1
         end = len(self.src.text) if token is None else token.start
         self.flow = flow
-        return PRegion(Span(start, end), pieces.finish(end), kind)
+        ends_in_u = flow.ends_in_u or leading is None
+        return PRegion(Span(start, end), pieces.finish(end), kind, ends_in_u)
 
     def _value_pipe(self, token: Token, pieces: "_Pieces", flow: "_Flow") -> None:
         """A `|>`, `<|` or `|$` (and the U pipeline after it) in a region, with the

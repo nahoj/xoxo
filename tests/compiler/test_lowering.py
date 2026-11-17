@@ -814,6 +814,16 @@ LOWERED_IN_M6 = {
         "(O.run([O.cmd(['test', '-d', 'build'])]) or O.run([O.cmd(['mkdir', 'build'])]))"
         " and O.run([O.cmd(['cd', 'build'])])"
     ),
+    "ls -la |> .splitlines() |> len": (
+        "O.display(len(O.text(O.run([O.cmd(['ls', '-la'])], capture='out')).splitlines()))"
+    ),
+    "n = $(git rev-list --count HEAD) |> int": (
+        "n = int(O.capture(lambda: O.run([O.cmd(['git', 'rev-list', '--count', 'HEAD'])])))"
+    ),
+    "rm @($(fd -e pyc).splitlines())": (
+        "O.run([O.cmd(['rm', O.word(('value',"
+        " O.capture(lambda: O.run([O.cmd(['fd', '-e', 'pyc'])])).splitlines()))])])"
+    ),
     "(cd src && make)": (
         "O.subshell(lambda: O.run([O.cmd(['cd', 'src'])]) and O.run([O.cmd(['make'])]))"
     ),
@@ -843,21 +853,19 @@ def test_the_other_spec_lines_are_not_implemented_yet(text: str) -> None:
         compile_xoxo(SourceFile("<spec>", text), interactive=True)
 
 
-# Value pipes lower in T6.6: until then each one says so at its own position.
+# `<|` and `|$` lower in T6.7: until then each one says so at its own position.
 @pytest.mark.parametrize(
     ("text", "op", "span"),
     [
-        ("ls |> len", "|>", (3, 5)),
-        ("@ rows |> f", "|>", (7, 9)),
         ("p <| x", "<|", (2, 4)),
-        ("@ rows |> json.dumps |$ jq .", "|>", (7, 9)),
+        ("@ f <| x", "<|", (4, 6)),
+        ("@ rows |> json.dumps |$ jq .", "|$", (21, 23)),
         ("x |$ p", "|$", (2, 4)),
-        ("make && x |> f", "|>", (10, 12)),
-        ("x = $(git log) |> len", "|>", (15, 17)),
-        ("a && @ x |> f", "|>", (9, 11)),
+        ("make && x |$ p", "|$", (10, 12)),
+        ("a && @ f <| x", "<|", (9, 11)),
     ],
 )
-def test_value_pipes_are_not_implemented_yet(
+def test_stdin_pipes_are_not_implemented_yet(
     text: str, op: str, span: tuple[int, int]
 ) -> None:
     with pytest.raises(XoxoSyntaxError) as raised:

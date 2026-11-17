@@ -14,6 +14,7 @@ LAST = "last"
 CAPTURE = "capture"
 SUBSHELL = "subshell"
 CHECK = "check"
+TEXT = "text"
 DISPLAY = "display"
 ENV = "env"  # an attribute: the typed environment, subscripted by `$NAME`
 
@@ -23,5 +24,5 @@ PIPE_SENTINELS = {"|>": "__xoxo_vp__", "<|": "__xoxo_lp__", "|$": "__xoxo_up__"}
 IT = "__xoxo_it__"  # `.name` as a function side: the value, `it`, before the dot
 PAREN = "__xoxo_paren__"  # a grouping bracket that holds a value pipe
 
-METHODS = (CMD, RUN, WORD, REDIR, LAST, CAPTURE, SUBSHELL, CHECK, DISPLAY)
+METHODS = (CMD, RUN, WORD, REDIR, LAST, CAPTURE, SUBSHELL, CHECK, TEXT, DISPLAY)
 ATTRIBUTES = (ENV,)

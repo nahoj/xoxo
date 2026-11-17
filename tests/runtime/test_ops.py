@@ -709,3 +709,20 @@ def test_check_does_not_raise_for_an_inverted_success() -> None:
     _, session = make((1,))
     inverted = session.ops.run([session.ops.cmd(["false"])], bang=True)
     assert session.ops.check(inverted) is inverted
+
+
+# --- `p |> f`: text ----------------------------------------------------------------
+
+
+def test_text_is_the_captured_output_without_trailing_newlines() -> None:
+    _, session = make(stdout=[b"a b\n\n"])
+    o = session.ops
+    assert o.text(o.run([o.cmd(["echo"])], capture="out")) == "a b"
+
+
+def test_text_raises_when_the_pipeline_failed() -> None:
+    _, session = make((2,), stdout=[b"partial\n"])
+    o = session.ops
+    with pytest.raises(CommandError) as info:
+        o.text(o.run([o.cmd(["make"])], capture="out"))
+    assert info.value.result.rc == 2

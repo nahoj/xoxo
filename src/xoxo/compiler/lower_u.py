@@ -23,7 +23,6 @@ from xoxo.syntax.nodes import (
     Group,
     Hole,
     Lit,
-    Pipe,
     PRegion,
     PySubst,
     Redir,
@@ -72,10 +71,10 @@ class ULowering:
         """
         if ulist.background:
             raise self.unsupported(ulist.span, "background commands")
-        pipelines = [self._single_pipeline(o) for o in ulist.operands]
-        values: list[ast.expr] = [self._run(p, checked=checked) for p in pipelines]
-        if checked and ulist.tail is None and not pipelines[-1].bang:
-            values[-1] = self.at(call(abi.CHECK, [values[-1]], []), pipelines[-1].span)
+        values = [self._operand(o, checked=checked) for o in ulist.operands]
+        last = ulist.operands[-1]
+        if checked and ulist.tail is None and last.ends_in_u and not _bang(last):
+            values[-1] = self.at(call(abi.CHECK, [values[-1]], []), last.span)
         if ulist.tail is not None:
             values.append(self._expression(ulist.tail))
         folded: ast.expr = values[0]
@@ -118,15 +117,23 @@ class ULowering:
             keywords.append(ast.keyword("redirects", redirects))
         return self.at(call(abi.SUBSHELL, thunks, keywords), group.span)
 
-    def _single_pipeline(self, operand: PRegion) -> UPipeline:
+    def _operand(self, operand: PRegion, *, checked: bool) -> ast.expr:
+        """A plain pipeline runs; a chain is a Python expression with the pipeline as
+        its first stage (T6.6)."""
         match operand.pieces:
             case (Hole(node=UPipeline() as pipeline),):
-                return pipeline
-        if pipe := next((p for p in operand.pieces if isinstance(p, Pipe)), None):
-            raise self.unsupported(pipe.span, f"`{pipe.op}`")
-        raise self.unsupported(operand.span, "Python expressions")
+                return self._run(pipeline, checked=checked)
+        return self._expression(operand)
 
-    def _run(self, pipeline: UPipeline, *, checked: bool = False) -> ast.Call:
+    def first_stage(self, pipeline: UPipeline) -> ast.expr:
+        """A U pipeline that a value pipe takes the output of: its stripped text, and
+        it fails when the pipeline does (A§9.3)."""
+        run = self._run(pipeline, capture="out")
+        return self.at(call(abi.TEXT, [run], []), pipeline.span)
+
+    def _run(
+        self, pipeline: UPipeline, *, checked: bool = False, capture: str = ""
+    ) -> ast.Call:
         if isinstance(group := pipeline.elements[0], Group):
             return self._subshell(group, checked=checked)
         cmds = ast.List(elts=[self._cmd(c) for c in pipeline.elements], ctx=ast.Load())
@@ -136,6 +143,8 @@ class ULowering:
                 elts=[ast.Constant(join) for join in pipeline.joins], ctx=ast.Load()
             )
             keywords.append(ast.keyword("joins", joins))
+        if capture:
+            keywords.append(ast.keyword("capture", ast.Constant(capture)))
         if pipeline.bang:
             keywords.append(ast.keyword("bang", ast.Constant(True)))
         return self.at(call(abi.RUN, [cmds], keywords), pipeline.span)
@@ -207,6 +216,14 @@ class ULowering:
             case _:
                 raise self.unsupported(part.span, "this word form")
         return ast.Tuple(elts=[ast.Constant(i) for i in items], ctx=ast.Load())
+
+
+def _bang(operand: PRegion) -> bool:
+    """Whether the operand is a plain `! p`."""
+    match operand.pieces:
+        case (Hole(node=UPipeline(bang=True)),):
+            return True
+    return False
 
 
 def _constant(word: Word, *, glob: bool) -> str | None:

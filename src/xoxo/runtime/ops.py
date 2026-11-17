@@ -283,6 +283,13 @@ class Ops:
             raise CommandError(value)
         return value
 
+    def text(self, result: Result) -> str:
+        """The output of a pipeline that ran to give a value: ``CommandError`` when it
+        failed, else the text without its trailing newlines (SPEC §8.2)."""
+        if not result:
+            raise CommandError(result)
+        return strip_text(result.out or "")
+
     def display(self, value: object) -> None:
         """What the REPL shows for an expression statement: ``sys.displayhook``, which
         skips None, binds `_` and may be replaced (A§10.1)."""

@@ -57,3 +57,23 @@ def test_every_statement_has_its_source_position() -> None:
         (n.lineno, n.col_offset) for n in ast.walk(tree) if isinstance(n, ast.stmt)
     ]
     assert lines == [(1, 0), (2, 0), (3, 4), (4, 4)]
+
+
+def test_a_name_error_in_a_function_side_points_at_the_name() -> None:
+    """`x |> undefined_f` calls `undefined_f(x)`: the carets are under the name."""
+    line = "@ y = 5 |> undefined_f"
+    start = line.index("undefined_f")
+    assert failing_position(line) == (1, 1, start, start + len("undefined_f"))
+
+
+def test_a_name_error_in_a_stage_with_it_points_at_the_name() -> None:
+    line = "@ y = 5 |> f(it, undefined_é)"
+    start = len(line[: line.index("undefined_é")].encode())
+    width = len("undefined_é".encode())
+    assert failing_position(f"f = print\n{line}") == (2, 2, start, start + width)
+
+
+def test_a_name_error_after_a_u_first_stage_points_at_the_function() -> None:
+    line = "ls |> undefined_g"
+    start = line.index("undefined_g")
+    assert failing_position(line) == (1, 1, start, start + len("undefined_g"))

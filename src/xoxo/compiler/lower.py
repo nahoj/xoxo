@@ -14,7 +14,7 @@ import itertools
 import re
 from typing import TYPE_CHECKING
 
-from xoxo.compiler import abi
+from xoxo.compiler import abi, vpipes
 from xoxo.compiler.checks import check_effect
 from xoxo.compiler.lower_u import ULowering, call
 from xoxo.compiler.posmap import map_syntax_error, remap
@@ -29,6 +29,8 @@ from xoxo.syntax.nodes import (
     ResultForm,
     StatusRef,
     UList,
+    UPipeline,
+    UPipeRHS,
 )
 from xoxo.syntax.source import SourceFile
 
@@ -62,9 +64,9 @@ class _Lowering:
         """Rewrite, parse, move to source positions, substitute the holes."""
         rewritten = rewrite(region, self.names)
         tree = self._parse(rewritten, region)
-        if rewritten.pipes:  # T6.6 lowers them
-            pipe = rewritten.pipes[0]
-            raise self.u.unsupported(pipe.span, f"`{pipe.op}`")
+        for pipe in rewritten.pipes:  # T6.7 lowers the others
+            if pipe.op != "|>":
+                raise self.u.unsupported(pipe.span, f"`{pipe.op}`")
         return _Substitution(self, rewritten).visit(tree)
 
     def expression(self, region: PRegion) -> ast.expr:
@@ -115,6 +117,15 @@ class _Lowering:
         return XoxoSyntaxError(Diagnostic(hole.span, message), self.src)
 
 
+def _is_python_chain(ulist: UList) -> bool:
+    """A U statement that is one chain ending in Python: `ls |> len`."""
+    return (
+        len(ulist.operands) == 1
+        and ulist.tail is None
+        and not ulist.operands[0].ends_in_u
+    )
+
+
 class _Substitution(ast.NodeTransformer):
     """Replaces each placeholder name by its hole, and refuses any left elsewhere."""
 
@@ -138,14 +149,64 @@ class _Substitution(ast.NodeTransformer):
         hole = self._placeholder(node.value)
         shown = self._lowering.interactive and id(node) in self._top_level
         if hole and isinstance(hole.node, UList) and hole.node.context == "stmt":
-            node.value = self._lowering.u.ulist(hole.node, checked=not shown)
+            ulist = hole.node
+            node.value = self._lowering.u.ulist(ulist, checked=not shown)
+            if shown and _is_python_chain(ulist):  # `ls |> len` shows its value
+                value = call(abi.DISPLAY, [node.value], [])
+                node.value = ast.copy_location(value, node.value)
             return node
-        if not shown and not (hole and isinstance(hole.node, UList | ResultForm)):
+        pipes = vpipes.is_chain(node.value)
+        if not shown and not (
+            pipes or (hole and isinstance(hole.node, UList | ResultForm))
+        ):
             check_effect(node, self._lowering.src)
         self.generic_visit(node)
         if shown:
             value = call(abi.DISPLAY, [node.value], [])
             node.value = ast.copy_location(value, node.value)
+        return node
+
+    def visit_BinOp(self, node: ast.BinOp) -> ast.AST:
+        """A `|` is a value pipe chain when it holds sentinels. The operands of its
+        left spine are visited first (inner chains, holes), then folded: the spine
+        itself is not visited node by node, which would fold its prefixes."""
+        if not isinstance(node.op, ast.BitOr):
+            return self.generic_visit(node)
+        nodes = vpipes.spine(node)
+        items: list[ast.expr] = [
+            item if index == 0 and self._u_stage(item) else self.visit_expr(item)
+            for index, item in enumerate(vpipes.operands(nodes))
+        ]
+        if not any(vpipes.sentinel_op(item) for item in items):
+            nodes[-1].left = items[0]
+            for bitor, item in zip(reversed(nodes), items[1:], strict=True):
+                bitor.right = item
+            return node
+        return vpipes.fold(items, self._lowering.src, self._first_stage)
+
+    def visit_expr(self, node: ast.expr) -> ast.expr:
+        """``visit`` for an expression, which stays one."""
+        result = self.visit(node)
+        assert isinstance(result, ast.expr)
+        return result
+
+    def _u_stage(self, node: ast.expr) -> bool:
+        """Whether ``node`` is the placeholder of a U pipeline (a first stage)."""
+        hole = self._placeholder(node)
+        return hole is not None and isinstance(hole.node, UPipeline | UPipeRHS)
+
+    def _first_stage(self, name: ast.Name) -> ast.expr | None:
+        hole = self._holes.get(name.id)
+        if hole is None or not isinstance(hole.node, UPipeline):
+            return None
+        return self._lowering.u.first_stage(hole.node)
+
+    def visit_Call(self, node: ast.Call) -> ast.AST:
+        """`__xoxo_paren__(x)` only kept a grouping apart from a chain: it is `x`."""
+        self.generic_visit(node)
+        func = node.func
+        if isinstance(func, ast.Name) and func.id == abi.PAREN:
+            return node.args[0]
         return node
 
     def visit_JoinedStr(self, node: ast.JoinedStr) -> ast.AST:

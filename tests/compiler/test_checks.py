@@ -4,7 +4,7 @@ import ast
 
 import pytest
 
-from xoxo.compiler.checks import check_effect, check_function_side
+from xoxo.compiler.checks import check_effect, check_function_side, free_it
 from xoxo.syntax import SourceFile, XoxoSyntaxError
 
 WHERE = "`$(…)`"
@@ -73,3 +73,32 @@ def test_check_effect(code: str, refused: bool) -> None:
         assert wrapped[span.start : span.end] == code
     else:
         check_effect(stmt, src)
+
+
+# (expression, whether `it` is free in it)
+IT = [
+    ("it", True),
+    ("f(it, 1)", True),
+    ("it.a", True),
+    ("x", False),
+    ("item", False),
+    ("it = 1" and "(lambda it: it)", False),
+    ("(lambda: it)", True),
+    ("(lambda a=it: a)", True),
+    ("(lambda it=1: it)", False),
+    ("(lambda *it: it)", False),
+    ("[i for i in it]", True),
+    ("[it for it in xs]", False),
+    ("[it for x in xs for it in x]", False),
+    ("[x for it in xs for x in it]", False),
+    ("[x for x in xs if it]", True),
+    ("{it: 1 for it in xs}", False),
+    ("{k: it for k in xs}", True),
+    ("(it for it in it)", True),
+    ("f(it)[it for it in xs]" and "f([i for i in xs], it)", True),
+]
+
+
+@pytest.mark.parametrize(("code", "free"), IT)
+def test_free_it(code: str, free: bool) -> None:
+    assert free_it(ast.parse(code, mode="eval").body) is free

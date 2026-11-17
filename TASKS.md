@@ -1528,7 +1528,7 @@ measure state copies on the real backend; a version claim needs a run on that ve
 - [x] T6.3 Destination with redirections and `Ops.subshell`
 - [x] T6.4 Groups
 - [x] T6.5 Value pipes: parsing and rewriting
-- [ ] T6.6 Value pipes: lowering `|>`
+- [x] T6.6 Value pipes: lowering `|>`
 - [ ] T6.7 `<|` and `|$`
 - [ ] T6.8 Capture forms: syntax (`![…]`, `!(…)`, flags)
 - [ ] T6.9 Capture forms: lowering and runtime (`O.result`, `$(` flags)

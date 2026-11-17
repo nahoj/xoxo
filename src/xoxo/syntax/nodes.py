@@ -33,6 +33,9 @@ class PRegion:
     span: Span
     pieces: tuple[Text | Hole | Pipe | Guard, ...]
     kind: Literal["module", "expr"]
+    # A list operand: whether the value is a command's (a plain pipeline, `x |$ p`,
+    # `p <| x`) and not Python's (`ls |> len`); only the parser knows (A§8).
+    ends_in_u: bool = True
 
 
 @dataclass(frozen=True, slots=True)

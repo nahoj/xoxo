@@ -424,6 +424,8 @@ Every node has `span: Span`. U nodes are structured; P text stays text with hole
 class PRegion:                     # Python source with holes for xoxo forms
     pieces: tuple[Text | Hole | Pipe | Guard, ...]
     kind: Literal["module", "expr"]
+    ends_in_u: bool = True         # (M6) a list operand: its value is a command's, not
+                                   # Python's (`ls |> len` is False); set by the parser
 class Text:                        # (M5) an exact source slice: `span` and its `text`;
                                    # dropped text (`@ `, `@@`) lies between two pieces
                                    # (a bare `str` lost where each piece came from)

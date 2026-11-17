@@ -69,3 +69,41 @@ def _span(node: ast.AST, src: SourceFile) -> Span:
     start = src.offset_of_utf8(line, col)
     end = start if end_col is None else src.offset_of_utf8(end_line, end_col)
     return Span(start, end)
+
+
+_COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)
+
+
+def free_it(node: ast.AST, *, bound: bool = False) -> bool:
+    """Whether ``it`` occurs free in ``node`` (SPEC §6.2): not bound by a lambda
+    parameter or a comprehension target (nested value pipes are lowered first, to
+    lambdas, so they bind it the same way)."""
+    if isinstance(node, ast.Name):
+        return node.id == "it" and isinstance(node.ctx, ast.Load) and not bound
+    if isinstance(node, ast.Lambda):
+        args = node.args
+        names = [a.arg for a in (*args.posonlyargs, *args.args, *args.kwonlyargs)]
+        names += [a.arg for a in (args.vararg, args.kwarg) if a is not None]
+        defaults = [*args.defaults, *(d for d in args.kw_defaults if d is not None)]
+        inner = bound or "it" in names
+        return any(free_it(d, bound=bound) for d in defaults) or free_it(
+            node.body, bound=inner
+        )
+    if isinstance(node, _COMPREHENSIONS):
+        targets = (
+            n.id
+            for g in node.generators
+            for n in ast.walk(g.target)
+            if isinstance(n, ast.Name)
+        )
+        inner = bound or "it" in targets
+        first, *rest = node.generators
+        outside = free_it(first.iter, bound=bound)
+        inside = [first.ifs, *(g.ifs for g in rest), *([g.iter] for g in rest)]
+        parts: list[ast.AST] = [i for group in inside for i in group]
+        if isinstance(node, ast.DictComp):
+            parts += [node.key, node.value]
+        else:
+            parts.append(node.elt)
+        return outside or any(free_it(p, bound=inner) for p in parts)
+    return any(free_it(c, bound=bound) for c in ast.iter_child_nodes(node))
