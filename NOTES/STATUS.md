@@ -64,6 +64,10 @@ All in ARCHITECTURE.md §17; the ones that matter most:
   `set -e`); **50** group redirections follow bash's order, while a command's follow
   xonsh's (decision 28) until xoxo has its own runtime.
 
+From the xonsh comparison (2026-11-17): **51** `CommandError` subclasses
+`CalledProcessError`, **52** xonsh forms reserved (both specified, not implemented);
+the rest is in `NOTES/2026-11-17_xonsh-alignment.md` (decision 41 recommended).
+
 Also open: `MODULE` root frame vs reusing `P_REGION` (M1 review); `xoxo -c`/script on ^C
 (exit 130 vs traceback, M7); `$?` after an error reported at the prompt (M7).
 

@@ -6,7 +6,8 @@ Updated after the M2 review: §5, §6.1, §7.1, §7.5, §7.6, §10.2, §10.5, §
 §15, decisions 44–45. After the M3 review: §5.3, §6.4, §8, §9.4, §10.1–§10.3, §10.5,
 §10.6, §15, §19, decisions 28, 46–47. After the M4 review: §5.3, §10.5, §10.6, §12,
 §13, §14. After the M5 review: §5, §6.2, §7.3, §8, §9.2–§9.5, §10.1, §10.3, §11, §12,
-§13.6, decisions 5, 48–50.
+§13.6, decisions 5, 48–50. After the xonsh comparison (2026-11-17, `XONSH.md`): §6.4,
+§7.5, decisions 51–52.
 
 This document is the input for the build plan. It fixes the module layout, the data
 structures, the seams and the interim answers to the spec's open questions (§17). Where
@@ -518,7 +519,10 @@ class Job:                         # background pipeline, `p &`, `?(p &)`
     @property
     def done(self) -> bool
 
-class CommandError(Exception):     result: Result      # message: "make -j8: exit status 2"
+class CommandError(subprocess.CalledProcessError):     # decision 51
+    result: Result                 # message: "make -j8: exit status 2"
+                                   # returncode=result.rc, cmd=result.cmd,
+                                   # output=result.out, stderr=result.err
 class ExpansionError(Exception):   pass                # unset var, no glob match, bad value
 class RedirectError(ExpansionError): pass              # target cannot be opened
 ```
@@ -662,6 +666,9 @@ spec).
   statement made only of `NAME=value` is ERROR (spec §3.2).
 - `(` elsewhere in a word (not `$(`, `@(`): ERROR (spec §5.1). `[ ] { }` are word
   characters.
+- Reserved xonsh forms (spec §5.1, decision 52): a word starting with `$[`, `![`, `!(` or
+  `@$(`, and a command whose first word starts with `$NAME=`: ERROR with the xoxo form as
+  hint. `@$(` after other text in a word stays `@` + `$(`.
 - Operators, longest match first: `|&`, `||`, `|>`, `|$ ` (only before whitespace;
   `|$NAME` is `|` then `$NAME`), `|`, `&&`, `&>>`, `&>`, `&` (statement end),
   `<<<`, `<|`, `<`, `2>&1`, `1>&2`, `>&2`, `2>>`, `2>`, `>>`, `>`, `;`, `)`.
@@ -1563,6 +1570,8 @@ spec). Everything is chosen to be cheap to change later.
 | 48 | Tab on an empty command name | completion study §1.2 (F2) | Ask first, like bash's "Display all N possibilities? (y or n)", then list every command. | 5.3k names are noise, and they are the one F2 case near its budget (§13.8): it is paid only after "y". | no (author, 2026-11-16) |
 | 49 | Exit status of a script stopped by a failure | §9.2, decision 18 | The failed command's status (`CommandError.result.rc`), as bash `set -e`; any other uncaught error gives 1. | bash scripts and CI read it | yes (light) |
 | 50 | Group redirections | review G2, decision 28 | Applied by xoxo in the written order (bash's): `( … ) 2>&1 > f` leaves stderr on the terminal, unlike a command's `2>&1 > f` on xonsh (decision 28). | groups use xoxo's own fd swap (decision 3); mimicking xonsh's order there would copy a deviation into new code. The own runtime makes commands agree. | yes (light) |
+| 51 | `CommandError` base class | §13, decision 18 | Subclass of `subprocess.CalledProcessError` (`returncode`, `cmd`, `output`, `stderr` filled from the `Result`), still carrying `.result`. | xonsh raises `CalledProcessError`, so `except CalledProcessError:` in xonsh code and habits keeps working; standard Python name for the same thing (`XONSH.md`, xonsh comparison 2026-11-17). | yes (light) |
+| 52 | Reserved xonsh forms | §3.2, §5.1, §6.4 | Errors with the xoxo form as hint: a word starting with `$[`, `![`, `!(`, `@$(`; a command whose first word starts with `$NAME=`. | Before: `@$(cmd)` ran `@` + output, `![cmd]` ran a command named `![cmd`, `$FOO=1 cmd` ran a command named after `$FOO`; all silent, and principle 5 requires the error so the sugar can come later. | yes (light) |
 
 
 ## 18. MVP scope

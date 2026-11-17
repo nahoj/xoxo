@@ -250,6 +250,9 @@ Restrictions:
 - A statement made only of `NAME=value` is an error (use `$NAME = …`), so
   that a Python assignment typed without spaces does not silently become an
   environment variable.
+- A command whose first word starts with `$NAME=` is an error with the hint
+  `NAME=value cmd`: it is xonsh's spelling of the environment prefix, and
+  would otherwise run a command named after the value of `$NAME`.
 - A pipeline that receives stdin twice (`x |$ a <| y`, `x |$ a < file`) is
   an error.
 - In the first version a group is a whole pipeline: `( a; b ) | c` is an
@@ -287,8 +290,9 @@ command.
 
 ### 3.4 Lists in command position
 
-When the first word of a command is `@(expr)`, the value must be a list of
-strings: the command and its first arguments.
+When the first word of a command is `@(expr)`, the value is converted by §8.1
+like any other word: a string is the command name, a list of strings is the
+command and its first arguments (as in xonsh).
 
 ```
 build = ["make", "-j8"]
@@ -429,6 +433,12 @@ A word is a run of adjacent parts with no whitespace between them.
 
 `(` inside a word is an error, except in `$(`, `@(`.
 
+xonsh's forms are reserved so that they can come back as sugar (§6.4)
+without changing a working program: a word starting with `$[`, `![`, `!(` or
+`@$(` is an error whose hint gives the xoxo form (`cmd` or `$ cmd`; `?(…)`;
+`?(… &>)`; `@($(…).split())`). `@$(` inside a word (`user@$(hostname)`) stays
+a literal `@` followed by a substitution.
+
 A glob in command position is an error.
 
 `#` at the start of a word begins a comment.
@@ -559,7 +569,9 @@ operators, implicit lambdas `(=> _ + 1)`. Not planned: implicit application
 `f x`, operator functions, pattern matching, `data`, `where`, tail call
 optimization.
 
-From xonsh: `$[…]`, `![…]`, `!(…)`, `@$(…)` may come back later as sugar.
+From xonsh: `$[…]`, `![…]`, `!(…)`, `@$(…)` may come back later as sugar;
+they are reserved meanwhile (§5.1). `XONSH.md` lists every difference from
+xonsh visible to a user.
 `! (…)` with a space is a negated group. Not planned: `${expr}`, macros,
 `?`/`??` help suffixes, backquote globs, `p"…"` path strings, `and`/`or`
 between commands, the `e>o` family of redirections.
