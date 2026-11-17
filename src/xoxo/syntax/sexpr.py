@@ -27,8 +27,11 @@ def sexpr(node: object) -> str:
             return f"(pregion {kind}{_items(pieces)})"
         case n.Hole(node=inner):
             return sexpr(inner)
-        case n.UList(operands=operands, ops=ops, tail=tail, context=context):
+        case n.UList(
+            operands=operands, ops=ops, tail=tail, context=context, background=bg
+        ):
             name = "ulist" if context == "stmt" else f"ulist:{context}"
+            name += "&" if bg else ""
             return f"({name} {_folded(ops, (*operands, *([tail] if tail else [])))})"
         case n.ResultForm(body=body, streams=streams):
             return f"(result{_streams(streams, n.NO_STREAMS)} {sexpr(body)})"

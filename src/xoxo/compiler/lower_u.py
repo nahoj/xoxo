@@ -23,6 +23,7 @@ from xoxo.syntax.nodes import (
     EnvAssign,
     Group,
     Hole,
+    JobForm,
     Lit,
     PRegion,
     PySubst,
@@ -72,8 +73,11 @@ class ULowering:
         A ``checked`` list raises ``CommandError`` when its last operand fails, as
         bash's `set -e` does (A§9.5): not when the tail is last, nor for `! p`.
         """
-        if ulist.background:
-            raise self.unsupported(ulist.span, "background commands")
+        if ulist.background:  # `p &`: one pipeline; never checked or displayed
+            (operand,) = ulist.operands
+            (pipeline,) = (p.node for p in operand.pieces if isinstance(p, Hole))
+            assert isinstance(pipeline, UPipeline)
+            return self._start(pipeline, "", ulist.span)
         values = [self._operand(o, checked=checked) for o in ulist.operands]
         last = ulist.operands[-1]
         if checked and ulist.tail is None and last.ends_in_u and not _bang(last):
@@ -99,6 +103,15 @@ class ULowering:
             streams = ast.Constant(_STREAMS[node.streams])
             keywords.append(ast.keyword("streams", streams))
         return self.at(call(abi.CAPTURE, thunks, keywords), node.span)
+
+    def job(self, node: JobForm) -> ast.Call:
+        """`!(p)`, `!(-o p)` as `O.start([cmds], capture=…)`: a `Job`."""
+        streams = _STREAMS.get(node.streams, "")
+        return self._start(node.pipeline, streams, node.span)
+
+    def _start(self, pipeline: UPipeline, capture: str, span: Span) -> ast.Call:
+        cmds, keywords = self._pipeline_args(pipeline, capture)
+        return self.at(call(abi.START, [cmds], keywords), span)
 
     def result(self, node: ResultForm) -> ast.Call:
         """`![L]` as `O.result(lambda: L)`, `![-oe L]` with `capture='both'`: not a

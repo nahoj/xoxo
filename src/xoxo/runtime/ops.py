@@ -20,6 +20,7 @@ from xoxo.runtime.types import (
     Command,
     CommandError,
     ExpansionError,
+    Job,
     Redirect,
     Result,
 )
@@ -235,6 +236,58 @@ class Ops:
         if status is not None:  # the pipeline was `exit`: unwind like Python's exit
             raise SystemExit(status)
         return result
+
+    def start(
+        self,
+        cmds: Sequence[Command],
+        *,
+        joins: Sequence[Literal["|", "|&"]] = (),
+        capture: Literal["", "out", "err", "both"] = "",
+    ) -> Job:
+        """`p &`, `!(p)`: start the pipeline in the background and return its ``Job``.
+
+        Steps (1)-(3) of ``run``; the job's ``wait`` does the rest: it reads and deletes
+        the temp files, builds the ``Result`` and sets ``$?``, once (A§10.1). The job
+        keeps the destination it started with: the descriptors are inherited here.
+        """
+        if not cmds or len(joins) != len(cmds) - 1:
+            raise ValueError("a pipeline needs one join between each pair of commands")
+        files = TempFiles(self._session.temp)
+        try:
+            out = files.new() if capture in ("out", "both") else None
+            err = files.new() if capture in ("err", "both") else None
+            with_files = [
+                replace(c, redirects=_write_here_strings(c.redirects, files))
+                for c in cmds
+            ]
+            wired = _wire(with_files, joins, None, out, err)
+            flush_std()
+            proc = self._session.backend.start(wired, background=True)
+            status = self._session.backend.take_exit()
+        except BaseException:
+            files.discard()
+            raise
+        if status is not None:  # `exit &`: nothing to wait for
+            files.discard()
+            raise SystemExit(status)
+        display = _display(cmds, joins)
+
+        def finish() -> Result:
+            try:
+                rcs = proc.wait()
+                result = Result(
+                    rcs[-1],
+                    rcs,
+                    None if out is None else files.text(out),
+                    None if err is None else files.text(err),
+                    display,
+                )
+            finally:
+                files.discard()
+            self._session.last_result = result
+            return result
+
+        return Job(display, finish, lambda: proc.done)
 
     def feed(
         self,

@@ -887,3 +887,109 @@ def test_a_failed_capture_with_flags_raises() -> None:
     with pytest.raises(CommandError) as info:
         o.capture(lambda: o.run([o.cmd(["make"])]), streams="both")
     assert info.value.result.rc == 2
+
+
+# --- `p &`, `!(p)`: start -----------------------------------------------------------
+
+
+def test_start_runs_in_the_background_and_does_not_wait() -> None:
+    backend, session = make((0,))
+    o = session.ops
+    job = o.start([o.cmd(["sleep", "1"])])
+    assert backend.background == [True]
+    assert backend.started == [(Command(("sleep", "1")),)]
+    assert job.cmd == "sleep 1"
+    assert session.last_result.rc == 0  # untouched: `$?` is set by wait, not start
+    assert repr(session.last_result) == "<rc=0>"
+
+
+def test_start_leaves_last_alone_until_wait() -> None:
+    _, session = make((3,))
+    o = session.ops
+    job = o.start([o.cmd(["make"])])
+    assert session.last_result.rc == 0
+    result = job.wait()
+    assert (result.rc, result.cmd) == (3, "make")
+    assert session.last_result is result
+
+
+def test_wait_is_idempotent_and_sets_status_once() -> None:
+    _, session = make((2,), (0,))
+    o = session.ops
+    job = o.start([o.cmd(["make"])])
+    first = job.wait()
+    o.run([o.cmd(["true"])])  # `$?` moves on
+    assert job.wait() is first
+    assert session.last_result.rc == 0  # a second wait does not set it again
+
+
+def test_a_job_with_a_pipeline_has_its_statuses() -> None:
+    _, session = make((1, 0))
+    o = session.ops
+    job = o.start([o.cmd(["a"]), o.cmd(["b"])], joins=("|",))
+    result = job.wait()
+    assert (result.rc, result.rcs, result.cmd) == (0, (1, 0), "a | b")
+
+
+def test_the_streams_of_a_job_are_read_by_wait() -> None:
+    backend, session = make((0,), stdout=[b"hi\n"], stderr=[b"w\n"])
+    o = session.ops
+    job = o.start([o.cmd(["x"])], capture="both")
+    files = temp_files(backend)
+    assert files and all(f.exists() for f in files)  # they exist until wait
+    result = job.wait()
+    assert (result.out, result.err) == ("hi\n", "w\n")
+    assert not any(f.exists() for f in files)
+
+
+def test_a_job_without_capture_has_no_streams() -> None:
+    _, session = make((0,))
+    o = session.ops
+    result = o.start([o.cmd(["x"])]).wait()
+    assert (result.stream("out"), result.stream("err")) == (None, None)
+
+
+def test_done_follows_the_process() -> None:
+    _, session = make((0,))
+    o = session.ops
+    job = o.start([o.cmd(["x"])])
+    assert job.done  # the fake process is already over
+    job.wait()
+    assert job.done
+
+
+def test_start_removes_its_temp_files_when_the_backend_refuses(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    backend, session = make()
+
+    def refuse(commands: object, *, background: bool) -> None:
+        raise RedirectError("cannot open")
+
+    monkeypatch.setattr(backend, "start", refuse)
+    o = session.ops
+    with pytest.raises(RedirectError):
+        o.start([o.cmd(["x"])], capture="out")
+    directory = session.temp._path
+    assert directory is None or list(directory.iterdir()) == []
+
+
+def test_start_checks_the_joins() -> None:
+    _, session = make()
+    o = session.ops
+    with pytest.raises(ValueError, match="one join"):
+        o.start([o.cmd(["a"]), o.cmd(["b"])])
+
+
+def test_a_job_keeps_the_destination_it_started_with(tmp_path: Path) -> None:
+    """The descriptors are inherited at start: the redirections of the command are
+    the ones the backend received, whatever happens to the destination later."""
+    backend, session = make((0,))
+    o = session.ops
+    target = tmp_path / "log"
+    job = o.start([o.cmd(["x"], redirects=[o.redir(1, ">", str(target))])])
+    (command,) = backend.started[0]
+    assert [(r.fd, r.mode, r.target) for r in command.redirects] == [
+        (1, "w", str(target))
+    ]
+    job.wait()

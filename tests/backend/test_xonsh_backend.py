@@ -445,3 +445,29 @@ def test_a_result_without_flags_lets_the_streams_through(
     assert value.rc == 0  # type: ignore[attr-defined]
     seen = capfd.readouterr()
     assert (seen.out, seen.err) == ("a\nc\n", "b\n")
+
+
+# --- background jobs with real processes (T6.10) ------------------------------------
+
+
+def test_a_real_background_job_is_waited_for(session: Session) -> None:
+    o = session.ops
+    job = o.start([o.cmd(["sleep", "0.1"])])
+    assert not job.done  # `sleep` has not finished yet
+    result = job.wait()
+    assert result.rc == 0
+    assert job.done
+    assert o.last() is result
+
+
+def test_a_real_job_captures_its_stdout_until_wait(session: Session) -> None:
+    o = session.ops
+    job = o.start([sh("sleep 0.1; echo late")], capture="out")
+    assert leftovers(session) != []  # the capture file waits for the job
+    assert job.wait().out == "late\n"
+    assert leftovers(session) == []
+
+
+def test_a_real_job_reports_its_status(session: Session) -> None:
+    o = session.ops
+    assert o.start([sh("exit 5")]).wait().rc == 5

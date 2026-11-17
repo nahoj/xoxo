@@ -116,8 +116,16 @@ class Result:
         return f"<rc={self.rc} err={err!r}>"
 
 
+# What a ``Result`` has and a ``Job`` does not: a wait is never hidden in an attribute.
+_RESULT_NAMES = frozenset(
+    {"rc", "rcs", "returncode", "pipestatus", "out", "err", "stream", "inverted"}
+)
+
+
 class Job:
-    """A background pipeline (`p &`, `?(p &)`); used from milestone M6."""
+    """A background pipeline (`p &`, `!(p)`). It is not a ``Result``: its truth value
+    and the ``Result`` attributes are errors whose hint is `.wait()`, so that no wait
+    is hidden in an attribute access."""
 
     def __init__(
         self,
@@ -139,6 +147,18 @@ class Job:
     @property
     def done(self) -> bool:
         return self._result is not None or self._is_done()
+
+    def __bool__(self) -> bool:
+        raise TypeError("a Job has no truth value: use `.wait()` for its Result")
+
+    def __getattr__(self, name: str) -> object:
+        if name in _RESULT_NAMES:
+            hint = f"use `.wait().{name}`, or `![…]` to run and wait"
+            raise AttributeError(f"a Job has no `.{name}`: {hint}")
+        raise AttributeError(f"'Job' object has no attribute {name!r}")
+
+    def __repr__(self) -> str:
+        return f"<job {self.cmd!r} {'done' if self.done else 'running'}>"
 
 
 class CommandError(Exception):

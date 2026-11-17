@@ -47,7 +47,6 @@ from xoxo.syntax.tokens import Frame, Mode, QuoteFrame, Tok, Token
 
 # What the user sees for a token kind the parser does not handle yet.
 _NOT_IMPLEMENTED = {
-    Tok.AMP: "`&`",
     Tok.OPEN_U: "`$ `",
 }
 # The redirection operators as (fd, operation, fd merged into when it is a `dup`).
@@ -95,7 +94,7 @@ _U_ENDS = _TAIL_ENDS | {Tok.PY_CLOSE}
 # The list contexts whose last operand must end in a command (decision 57).
 _VALUE_FORMS = frozenset({"capture", "result", "job"})
 # The closer of each form that takes capture flags.
-_CLOSERS_OF = {"$(": ")", "![": "]", "!(": ")"}
+_CLOSERS_OF = {"$(": ")", "![": "]", "!(": ")", "(": ")"}
 _STREAM_FLAGS: dict[str, Literal["out", "err"]] = {"o": "out", "e": "err"}
 # Tokens of Python text that stay as they are in the source.
 _P_TEXT = frozenset(
@@ -226,6 +225,8 @@ class _Parser:
                     pieces.drop(token.start, token.end)
                 case Tok.SEMI if self._empty_statement():
                     raise self._fail(token, "empty statement")
+                case Tok.AMP:
+                    raise self._lone_amp(token)
                 case Tok.PY_OPEN if self.i in self.guards:
                     pieces.guard(Guard(_span(token)))
                     flow.depth += 1
@@ -277,6 +278,17 @@ class _Parser:
         if top:
             flow.left, flow.fed = rhs, True
 
+    def _lone_amp(self, token: Token) -> XoxoSyntaxError:
+        """A `&` that no Unix pipeline came before."""
+        before = self.tokens[self.i - 1].kind if self.i else None
+        if before in _NO_STATEMENT:
+            return self._fail(token, "missing command before `&`")
+        return self._fail(
+            token,
+            "`&` can only end a Unix pipeline",
+            "in Python text it is the bitwise and, which needs an operand",
+        )
+
     def _blank_since(self, first: int) -> bool:
         """Whether the tokens read since index ``first`` hold no code: a region made of
         them would be an empty tuple once wrapped in parentheses (A§9.2)."""
@@ -302,6 +314,8 @@ class _Parser:
         opener = self._next() if following and following.kind is Tok.OPEN_U else start
         first = opener.start if opener.kind is Tok.OPEN_U else None
         ulist = self._list(opener, "stmt", first)
+        if (amp := self._peek()) is not None and amp.kind is Tok.AMP:
+            ulist = self._background(ulist, amp)
         if (
             opener.kind is not Tok.OPEN_U
             and (lone := _lone_subst_pipeline(ulist)) is not None
@@ -315,6 +329,28 @@ class _Parser:
                 self.src,
             )
         return Hole(ulist.span, ulist)
+
+    def _background(self, ulist: UList, amp: Token) -> UList:
+        """`p &`: the statement starts the pipeline in the background. Only one
+        pipeline of commands can (decision 8): no list, group, value pipe or `!`."""
+        match ulist:
+            case UList(
+                operands=(PRegion(pieces=(Hole(node=UPipeline() as pipeline),)),),
+                tail=None,
+            ) if not pipeline.bang and all(
+                isinstance(e, UCommand) for e in pipeline.elements
+            ):
+                pass
+            case _:
+                raise self._fail(
+                    amp,
+                    "`&` can only follow one pipeline of commands",
+                    "use `!(p)` for a job you keep; a list or a group cannot run "
+                    "in the background yet",
+                )
+        self.i += 1
+        span = Span(ulist.span.start, amp.end)
+        return UList(span, ulist.operands, ulist.ops, ulist.tail, True, ulist.context)
 
     def _open_form(self) -> Hole:
         """`$ L` in Python text: the list runs to the end of its frame (a header colon,
@@ -552,7 +588,9 @@ class _Parser:
     def _group(self) -> Group:
         """`( L ; L … )` and the redirections after the `)`."""
         opener = self._next()
+        self._forms.append("(")
         body = self._lists(opener, "group")
+        self._forms.pop()
         closer = self._peek()
         if closer is None:
             raise self._fail(opener, "unclosed `(`")

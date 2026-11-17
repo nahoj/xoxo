@@ -1532,7 +1532,7 @@ measure state copies on the real backend; a version claim needs a run on that ve
 - [x] T6.7 `<|` and `|$`
 - [x] T6.8 Capture forms: syntax (`![…]`, `!(…)`, flags)
 - [x] T6.9 Capture forms: lowering and runtime (`O.result`, `$(` flags)
-- [ ] T6.10 Background: `p &`, `!(p)`, `Job`
+- [x] T6.10 Background: `p &`, `!(p)`, `Job`
 - [ ] T6.11 M6 end to end
 
 Lessons from M5 that apply here: the scanner already emits every M6 token (check with

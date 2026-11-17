@@ -98,6 +98,9 @@ class XonshBackend:
         # These two change what a "hiddenobject" pipeline does.
         XSH.env["XONSH_SUBPROC_CMD_RAISE_ERROR"] = False
         XSH.env["XONSH_CAPTURE_ALWAYS"] = False
+        # Not interactive until `setup_interactive`: xonsh prints a notice for every
+        # background job it starts when it thinks it is.
+        XSH.env["XONSH_INTERACTIVE"] = False
 
     def start(self, commands: Sequence[Command], *, background: bool) -> Proc:
         cmds: list[Any] = []

@@ -107,7 +107,7 @@ class _Lowering:
         if isinstance(node, ResultForm):
             return self.u.result(node)
         if isinstance(node, JobForm):
-            raise self.u.unsupported(hole.span, "`!(…)`")
+            return self.u.job(node)
         raise self.u.unsupported(hole.span, "this form")
 
     def source_of(self, hole: Hole) -> str:
@@ -158,7 +158,7 @@ class _Substitution(ast.NodeTransformer):
             return node
         pipes = vpipes.is_chain(node.value)
         if not shown and not (
-            pipes or (hole and isinstance(hole.node, UList | ResultForm))
+            pipes or (hole and isinstance(hole.node, UList | ResultForm | JobForm))
         ):
             check_effect(node, self._lowering.src)
         self.generic_visit(node)

@@ -14,6 +14,7 @@ REDIR = "redir"
 LAST = "last"
 CAPTURE = "capture"
 RESULT = "result"
+START = "start"
 SUBSHELL = "subshell"
 CHECK = "check"
 TEXT = "text"
@@ -35,6 +36,7 @@ METHODS = (
     LAST,
     CAPTURE,
     RESULT,
+    START,
     SUBSHELL,
     CHECK,
     TEXT,

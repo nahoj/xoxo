@@ -235,6 +235,17 @@ LISTS = [
     ("echo $(-e make)",
      "O.run([O.cmd(['echo', O.word(('value', O.capture(lambda: O.run([O.cmd(['make'])]),"
      " streams='both')))])])"),
+    ("make &", "O.start([O.cmd(['make'])])"),
+    ("make -j8 | tee log &",
+     "O.start([O.cmd(['make', '-j8']), O.cmd(['tee', 'log'])], joins=('|',))"),
+    ("$ make &", "O.start([O.cmd(['make'])])"),
+    ("j = !(sleep 1)", "j = O.start([O.cmd(['sleep', '1'])])"),
+    ("j = !(-oe make)", "j = O.start([O.cmd(['make'])], capture='both')"),
+    ("j = !(-o make)", "j = O.start([O.cmd(['make'])], capture='out')"),
+    ("j = !(a | b > f)",
+     "j = O.start([O.cmd(['a']), O.cmd(['b'], redirects=[O.redir(1, '>', 'f')])],"
+     " joins=('|',))"),
+    ("!(make).wait()", "O.display(O.start([O.cmd(['make'])]).wait())"),
     ("r = ![-o make]", "r = O.result(lambda: O.run([O.cmd(['make'])]), capture='out')"),
     ("r = ![-e make]", "r = O.result(lambda: O.run([O.cmd(['make'])]), capture='err')"),
     ("r = ![-oe a && b]",
@@ -354,6 +365,9 @@ EFFECTS = [
     ("@ True and $ true", None, "O.display(True and O.run([O.cmd(['true'])]))"),
     ("@ $HOME", None, "O.display(O.env['HOME'])"),
     ("@ $(ls)", None, "O.display(O.capture(lambda: O.run([O.cmd(['ls'])])))"),
+    # `p &` is never checked or displayed; `!(p)` is a P value (shown at the prompt)
+    ("make &", "O.start([O.cmd(['make'])])", "O.start([O.cmd(['make'])])"),
+    ("!(make)", "O.start([O.cmd(['make'])])", "O.display(O.start([O.cmd(['make'])]))"),
     ("@ ![ls]", "O.result(lambda: O.run([O.cmd(['ls'])]))",
      "O.display(O.result(lambda: O.run([O.cmd(['ls'])])))"),
     ("@ 'doc'", '"""doc"""', "O.display('doc')"),
@@ -860,6 +874,7 @@ LOWERED_IN_M6 = {
         "O.display(len(O.result(lambda: O.run([O.cmd(['make', '-j8'])]),"
         " capture='err').err.splitlines()))"
     ),
+    "j = !(make -j8)": "j = O.start([O.cmd(['make', '-j8'])])",
     "(cd src && make)": (
         "O.subshell(lambda: O.run([O.cmd(['cd', 'src'])]) and O.run([O.cmd(['make'])]))"
     ),
@@ -887,24 +902,6 @@ def test_the_other_spec_lines_are_not_implemented_yet(text: str) -> None:
     """Never another reading (A§1 principle 5): an error until M5 and M6."""
     with pytest.raises(XoxoSyntaxError):
         compile_xoxo(SourceFile("<spec>", text), interactive=True)
-
-
-# `!(…)` lowers in T6.10: until then it says so.
-@pytest.mark.parametrize(
-    ("text", "what", "span"),
-    [
-        ("j = !(make)", "`!(…)`", (4, 11)),
-        ("!(-o make).wait()", "`!(…)`", (0, 10)),
-    ],
-)
-def test_jobs_are_not_implemented_yet(
-    text: str, what: str, span: tuple[int, int]
-) -> None:
-    with pytest.raises(XoxoSyntaxError) as raised:
-        compile_xoxo(SourceFile("<t>", text), interactive=True)
-    diagnostic = raised.value.diagnostic
-    assert diagnostic.message == f"{what}: not implemented yet"
-    assert (diagnostic.span.start, diagnostic.span.end) == span
 
 
 # Fragments that start and end redirections, pipes and prefixes.
@@ -972,3 +969,41 @@ def test_a_failed_result_form_does_not_raise_and_sets_the_status() -> None:
 def test_a_failed_capture_with_flags_raises() -> None:
     with pytest.raises(CommandError):
         run("x = $(-e false)", FakeBackend([(1,)]))
+
+
+def test_a_background_statement_starts_a_job_and_goes_on() -> None:
+    backend, _ = run("make &\necho after", FakeBackend([(2,), (0,)]))
+    assert backend.started == [(Command(("make",)),), (Command(("echo", "after")),)]
+    assert backend.background == [True, False]
+
+
+def test_a_background_statement_is_not_checked() -> None:
+    """A failing job does not stop a script: nothing waits for it."""
+    backend, _ = run("make &\necho after", FakeBackend([(2,), (0,)]))
+    assert len(backend.started) == 2
+
+
+def test_a_job_value_waits_when_asked_to() -> None:
+    _, namespace = run(
+        "j = !(-o make)\nbefore = $?.rc\nr = j.wait()\nafter = $?.rc",
+        FakeBackend([(3,)], stdout=[b"out\n"]),
+    )
+    assert namespace["before"] == 0  # `$?` is set by wait
+    assert (namespace["r"].rc, namespace["r"].out) == (3, "out\n")  # type: ignore[attr-defined]
+    assert namespace["after"] == 3
+
+
+def test_a_job_is_not_a_truth_value_nor_a_result() -> None:
+    _, namespace = run("j = !(make)")
+    job = namespace["j"]
+    with pytest.raises(TypeError, match=r"\.wait\(\)"):
+        bool(job)
+    with pytest.raises(AttributeError, match=r"\.wait\(\)\.out"):
+        job.out  # type: ignore[attr-defined]  # noqa: B018
+
+
+def test_a_job_at_the_prompt_is_displayed(capsys: pytest.CaptureFixture[str]) -> None:
+    session = Session(FakeBackend(), {})
+    code = compile_xoxo(SourceFile("<xoxo-1>", "!(make)\nmake &"), interactive=True)
+    exec(code, {"__xoxo__": session.ops})
+    assert capsys.readouterr().out == "<job 'make' done>\n"  # `make &` shows nothing

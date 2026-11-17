@@ -96,6 +96,25 @@ def test_job_wait_is_idempotent() -> None:
     assert len(calls) == 1
 
 
+def test_a_job_is_not_a_result() -> None:
+    job = Job("sleep 1", lambda: Result(0), lambda: False)
+    with pytest.raises(TypeError, match=r"\.wait\(\)"):
+        bool(job)
+    for name in ("rc", "returncode", "out", "err", "pipestatus"):
+        with pytest.raises(AttributeError, match=rf"\.{name}.*\.wait\(\)"):
+            getattr(job, name)
+    assert not hasattr(job, "nothing_like_it")
+    assert job.wait().rc == 0  # nothing was waited for by the checks above
+
+
+def test_a_job_has_a_repr() -> None:
+    state = {"done": False}
+    job = Job("sleep 1", lambda: Result(0), lambda: state["done"])
+    assert repr(job) == "<job 'sleep 1' running>"
+    job.wait()
+    assert repr(job) == "<job 'sleep 1' done>"
+
+
 def test_a_stream_that_was_not_captured_is_an_error_not_none() -> None:
     result = Result(0, (0,), out="o\n")
     assert result.out == "o\n"

@@ -442,3 +442,19 @@ def test_capture_forms_with_real_commands(xoxo) -> None:  # type: ignore[no-unty
     assert "stdout was not captured: write `![-o …]`" in done.stderr
     done = xoxo("-c", "x = $(-e sh -c 'echo e >&2; exit 2')\necho not-reached")
     assert (done.stdout, done.returncode) == ("", 2)
+
+
+def test_background_jobs_with_real_commands(xoxo) -> None:  # type: ignore[no-untyped-def]
+    code = (
+        "j = !(-o sh -c 'sleep 0.1; echo late')\n"
+        "@ print(j.done)\n"
+        "r = j.wait()\n"
+        "@ print(r.rc, repr(r.out), j.done)\n"
+    )
+    done = xoxo("-c", code)
+    assert done.stdout == "False\n0 'late\\n' True\n", done.stderr
+    done = xoxo("-c", "sh -c 'echo job' > out &\nsleep 0.3\ncat out")
+    assert done.stdout == "job\n", done.stderr
+    done = xoxo("-c", "j = !(false)\n@ print(bool(j))")
+    assert done.returncode == 1
+    assert "a Job has no truth value" in done.stderr

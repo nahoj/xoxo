@@ -106,7 +106,7 @@ ERRORS = [
     ("return $ \n", "missing command", (7, 8)),
     ("a &&", "missing command after `&&`", (2, 4)),
     ("a ||\n", "missing command after `||`", (2, 4)),
-    ("&& a", "`&`: not implemented yet", (0, 1)),  # the scanner starts no U statement
+    ("&& a", "missing command before `&`", (0, 1)),  # the scanner starts no U statement
     ("a && && b", "missing command after `&&`", (2, 4)),
     ("a && @ x && b", "`@ X` must be the last operand", (9, 11)),
     ("a && @ x || b", "`@ X` must be the last operand", (9, 11)),
@@ -123,7 +123,8 @@ ERRORS = [
     ("! (a)", "`! ( … )`: not implemented yet", (2, 3)),
     ("(a) x", "a group takes redirections, not arguments", (4, 5)),
     ("(a) > f x", "a group takes redirections, not arguments", (8, 9)),
-    ("(a) &", "`&`: not implemented yet", (4, 5)),
+    ("(a) &", "`&` can only follow one pipeline of commands", (4, 5)),
+    ("(a &)", "`&` is not allowed inside `(…)`", (3, 4)),
     ("(a) &>", "`&>` needs a target", (4, 6)),
     ("(a;; b)", "empty statement", (3, 4)),
     ("(; a)", "empty statement", (1, 2)),
@@ -543,6 +544,62 @@ def test_capture_form_errors(
         parse(SourceFile("t", text))
     diagnostic = info.value.diagnostic
     assert (diagnostic.message, diagnostic.hint) == (message, hint)
+    assert (diagnostic.span.start, diagnostic.span.end) == span
+
+
+# Background (T6.10): `(ulist& …)` is a list that starts in the background.
+BACKGROUND_TABLE = [
+    ("make &", "(module (ulist& (pipe (cmd make))))"),
+    ("make -j8 &  # c", '(module (ulist& (pipe (cmd make -j8))) "  # c")'),
+    ("a | b &", "(module (ulist& (pipe (cmd a) (cmd b))))"),
+    ("a > f 2>&1 &", "(module (ulist& (pipe (cmd a (redir 1 > f) (redir 2 dup 1)))))"),
+    ("$ make &", "(module (ulist& (pipe (cmd make))))"),
+    ("a &; b", '(module (ulist& (pipe (cmd a))) "; " (ulist (pipe (cmd b))))'),
+    ("a &\nb", '(module (ulist& (pipe (cmd a))) "\\n" (ulist (pipe (cmd b))))'),
+    ("a; b &", '(module (ulist (pipe (cmd a))) "; " (ulist& (pipe (cmd b))))'),
+    ("if $ a: $ b &",
+     '(module "if " (ulist:open (pipe (cmd a))) ": " (ulist& (pipe (cmd b))))'),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), BACKGROUND_TABLE)
+def test_background(text: str, expected: str) -> None:
+    assert sexpr(parse(SourceFile("t", text))) == expected
+
+
+def test_a_background_list_spans_its_ampersand() -> None:
+    module = parse(SourceFile("t", "make -j8 &"))
+    ulist = module.body.pieces[0].node  # type: ignore[union-attr]
+    assert ulist.background is True
+    assert (ulist.span.start, ulist.span.end) == (0, 10)
+
+
+BACKGROUND_ERRORS = [
+    ("a && b &", "`&` can only follow one pipeline of commands", (7, 8)),
+    ("a || b &", "`&` can only follow one pipeline of commands", (7, 8)),
+    ("(a; b) &", "`&` can only follow one pipeline of commands", (7, 8)),
+    ("a && @ f() &", "`&` can only follow one pipeline of commands", (11, 12)),
+    ("ls |> len &", "`&` can only follow one pipeline of commands", (10, 11)),
+    ("ls <| x &", "`&` can only follow one pipeline of commands", (8, 9)),
+    ("x |$ cat &", "`&` can only follow one pipeline of commands", (9, 10)),
+    ("! a &", "`&` can only follow one pipeline of commands", (4, 5)),
+    ("& a", "missing command before `&`", (0, 1)),
+    ("a; & b", "missing command before `&`", (3, 4)),
+    ("x = 1 &", "`&` can only end a Unix pipeline", (6, 7)),
+    ("!(a) &", "`&` can only end a Unix pipeline", (5, 6)),
+    ("x = $(a &)", "`&` is not allowed inside `$(…)`", (8, 9)),
+    ("x = ![a &]", "`&` is not allowed inside `![…]`", (8, 9)),
+    ("x = !(a &)", "`&` is not allowed inside `!(…)`", (8, 9)),
+    ("(a &)", "`&` is not allowed inside `(…)`", (3, 4)),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "message", "span"), BACKGROUND_ERRORS)
+def test_background_errors(text: str, message: str, span: tuple[int, int]) -> None:
+    with pytest.raises(XoxoSyntaxError) as info:
+        parse(SourceFile("t", text))
+    diagnostic = info.value.diagnostic
+    assert diagnostic.message == message
     assert (diagnostic.span.start, diagnostic.span.end) == span
 
 
