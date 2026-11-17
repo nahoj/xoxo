@@ -11,8 +11,9 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 
+from xoxo.compiler import abi
 from xoxo.compiler.posmap import PosMap
-from xoxo.syntax.nodes import Hole, PRegion, Text
+from xoxo.syntax.nodes import Guard, Hole, Pipe, PRegion, Text
 from xoxo.syntax.source import Span
 
 PLACEHOLDER = "__xh{}__"
@@ -26,6 +27,7 @@ class Rewritten:
     text: str
     holes: dict[str, Hole]
     posmap: PosMap
+    pipes: tuple[Pipe, ...] = ()
 
 
 def rewrite(region: PRegion, names: Iterator[int]) -> Rewritten:
@@ -36,17 +38,49 @@ def rewrite(region: PRegion, names: Iterator[int]) -> Rewritten:
     wrapped = region.kind == "expr"
     if wrapped:
         _emit(posmap, parts, "(", Span(region.span.start, region.span.start))
+    pipes: list[Pipe] = []
+    previous: Pipe | None = None  # the piece before, when it is a `|>`
     for piece in region.pieces:
-        if isinstance(piece, Text):
-            posmap.copy(piece.span.start, piece.text)
-            parts.append(piece.text)
-        else:
-            name = PLACEHOLDER.format(next(names))
-            holes[name] = piece
-            _emit(posmap, parts, name, piece.span)
+        match piece:
+            case Text():
+                _text(posmap, parts, piece, after_pipe=previous is not None)
+            case Pipe(op=op, span=span):
+                sentinel = abi.PIPE_SENTINELS[op]
+                tail = " " if op == "|$" else ""
+                _emit(posmap, parts, f"| {sentinel} |{tail}", span)
+                pipes.append(piece)
+            case Guard(span=span):
+                _emit(posmap, parts, f"{abi.PAREN}(", span)
+            case Hole():
+                name = PLACEHOLDER.format(next(names))
+                holes[name] = piece
+                _emit(posmap, parts, name, piece.span)
+        previous = piece if isinstance(piece, Pipe) and piece.op == "|>" else None
     if wrapped:
         _emit(posmap, parts, ")", Span(region.span.end, region.span.end))
-    return Rewritten("".join(parts), holes, posmap)
+    return Rewritten("".join(parts), holes, posmap, tuple(pipes))
+
+
+def _text(posmap: PosMap, parts: list[str], piece: Text, *, after_pipe: bool) -> None:
+    """A text piece, copied. After a `|>`, a function side that starts with `.name`
+    gets the value in front of the dot (`.5` is a float, not an attribute)."""
+    text = piece.text
+    blanks = len(text) - len(text.lstrip(" \t"))
+    dotted = text[blanks : blanks + 2]
+    if after_pipe and len(dotted) == 2 and dotted[0] == "." and _starts_name(dotted[1]):
+        dot = piece.span.start + blanks
+        posmap.copy(piece.span.start, text[:blanks])
+        parts.append(text[:blanks])
+        _emit(posmap, parts, abi.IT, Span(dot, dot))
+        posmap.copy(dot, text[blanks:])
+        parts.append(text[blanks:])
+        return
+    posmap.copy(piece.span.start, text)
+    parts.append(text)
+
+
+def _starts_name(char: str) -> bool:
+    return char == "_" or char.isalpha()
 
 
 def _emit(posmap: PosMap, parts: list[str], text: str, stands_for: Span) -> None:

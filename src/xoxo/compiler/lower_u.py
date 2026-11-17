@@ -23,6 +23,7 @@ from xoxo.syntax.nodes import (
     Group,
     Hole,
     Lit,
+    Pipe,
     PRegion,
     PySubst,
     Redir,
@@ -121,6 +122,8 @@ class ULowering:
         match operand.pieces:
             case (Hole(node=UPipeline() as pipeline),):
                 return pipeline
+        if pipe := next((p for p in operand.pieces if isinstance(p, Pipe)), None):
+            raise self.unsupported(pipe.span, f"`{pipe.op}`")
         raise self.unsupported(operand.span, "Python expressions")
 
     def _run(self, pipeline: UPipeline, *, checked: bool = False) -> ast.Call:

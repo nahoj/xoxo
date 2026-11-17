@@ -31,7 +31,7 @@ class PRegion:
     """Python source with holes for xoxo forms."""
 
     span: Span
-    pieces: tuple[Text | Hole, ...]
+    pieces: tuple[Text | Hole | Pipe | Guard, ...]
     kind: Literal["module", "expr"]
 
 
@@ -41,6 +41,23 @@ class Hole:
 
     span: Span
     node: UList | UPipeline | Capture | ResultForm | EnvRef | StatusRef | UPipeRHS
+
+
+@dataclass(frozen=True, slots=True)
+class Pipe:
+    """A value pipe operator. A `|$` is followed by a ``Hole`` holding a ``UPipeRHS``;
+    one that ends a line spans the newline and the next line's indentation."""
+
+    span: Span
+    op: Literal["|>", "<|", "|$"]
+
+
+@dataclass(frozen=True, slots=True)
+class Guard:
+    """A P `(` whose bracket holds a ``Pipe`` at its own depth (`(x |> f) | y`): the
+    rewritten text keeps the grouping in the AST."""
+
+    span: Span
 
 
 @dataclass(frozen=True, slots=True)

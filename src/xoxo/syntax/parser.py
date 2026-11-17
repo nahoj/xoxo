@@ -5,6 +5,8 @@ parsed so far. The scanner error that starts first in the text, an unclosed quot
 every token kind not handled yet, raises ``XoxoSyntaxError``.
 """
 
+import keyword
+from dataclasses import dataclass, field
 from typing import Literal
 
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
@@ -13,9 +15,11 @@ from xoxo.syntax.nodes import (
     EnvAssign,
     EnvRef,
     Group,
+    Guard,
     Hole,
     Lit,
     Module,
+    Pipe,
     PRegion,
     PySubst,
     Redir,
@@ -27,6 +31,7 @@ from xoxo.syntax.nodes import (
     UCommand,
     UList,
     UPipeline,
+    UPipeRHS,
     Var,
     Word,
     WordPart,
@@ -40,10 +45,7 @@ from xoxo.syntax.tokens import Frame, Mode, QuoteFrame, Tok, Token
 _NOT_IMPLEMENTED = {
     Tok.AMP: "`&`",
     Tok.CAPTURE: "captures",
-    Tok.VPIPE: "`|>`",
-    Tok.LPIPE: "`<|`",
     Tok.RPIPE: "`?>`",
-    Tok.UPIPE: "`|$`",
     Tok.OPEN_U: "`$ `",
 }
 # The redirection operators as (fd, operation, fd merged into when it is a `dup`).
@@ -66,6 +68,17 @@ _WORD_START = frozenset(
 _NO_STATEMENT = frozenset(
     {None, Tok.SEMI, Tok.NEWLINE, Tok.COMMENT, Tok.INDENT, Tok.HEADER_COLON}
 )
+# The value pipe operators.
+_VALUE_PIPES: dict[Tok, Literal["|>", "<|", "|$"]] = {
+    Tok.VPIPE: "|>",
+    Tok.LPIPE: "<|",
+    Tok.UPIPE: "|$",
+}
+# Tokens that open and close a bracket or a form, for matching them up.
+_OPENERS = frozenset(
+    {Tok.PY_OPEN, Tok.SUBST_OPEN, Tok.PSUBST_OPEN, Tok.RESULT_OPEN, Tok.GROUP_OPEN}
+)
+_CLOSERS = frozenset({Tok.PY_CLOSE, Tok.CLOSE})
 # Tokens that hold no code.
 _BLANK = frozenset({Tok.NEWLINE, Tok.COMMENT})
 # Tokens that end a pipeline: the statement, a header's colon, an enclosing form.
@@ -75,6 +88,10 @@ _PIPELINE_ENDS = frozenset(
 )
 # Tokens that end the `@ X` that closes a list (it extends as far as Python text does).
 _TAIL_ENDS = _PIPELINE_ENDS | {Tok.AMP}
+# A pipeline after `|$` may stand in a P bracket, whose closer ends it too.
+_U_ENDS = _TAIL_ENDS | {Tok.PY_CLOSE}
+# The list contexts whose last operand must end in a command (decision 57).
+_VALUE_FORMS = frozenset({"capture", "result"})
 # Tokens of Python text that stay as they are in the source.
 _P_TEXT = frozenset(
     {
@@ -113,6 +130,9 @@ class _Parser:
         self.default = default
         self.file_default_p = False  # `@@` was seen
         self.i = 0
+        self.guards = _guard_indices(src.text, tokens)
+        self.flow = _Flow()  # of the region read last
+        self._forms: list[str] = []  # the openers of the `$(` and `?(` being read
 
     # --- helpers -------------------------------------------------------------------
 
@@ -148,13 +168,29 @@ class _Parser:
         )
 
     def _region(
-        self, kind: Literal["module", "expr"], start: int, enders: frozenset[Tok]
+        self,
+        kind: Literal["module", "expr"],
+        start: int,
+        enders: frozenset[Tok],
+        leading: Hole | None = None,
     ) -> PRegion:
         """The Python text from ``start`` and the xoxo forms in it: tokens are read up
         to one of ``enders`` (not consumed) or the last one. Text pieces are exact
-        source slices; each form is a hole; `@ ` and `@@` are dropped (A§8, A§9.2)."""
+        source slices; each form is a hole, each value pipe a ``Pipe`` and each P
+        bracket that holds one a ``Guard``; `@ ` and `@@` are dropped (A§8, A§9.2).
+        ``leading`` is the U pipeline that starts an operand. ``self.flow`` says
+        what the region does with its value pipes."""
         pieces = _Pieces(self.src.text, start)
+        flow = _Flow()
+        if leading is not None:
+            pieces.hole(leading)
+            if isinstance(leading.node, UPipeline):
+                flow.left = leading.node
         while (token := self._peek()) is not None and token.kind not in enders:
+            if token.kind in _VALUE_PIPES:
+                self._value_pipe(token, pieces, flow)
+                continue
+            flow.left = None
             match token.kind:
                 case Tok.STMT_U:
                     pieces.hole(self._statement())
@@ -182,13 +218,55 @@ class _Parser:
                     pieces.drop(token.start, token.end)
                 case Tok.SEMI if self._empty_statement():
                     raise self._fail(token, "empty statement")
+                case Tok.PY_OPEN if self.i in self.guards:
+                    pieces.guard(Guard(_span(token)))
+                    flow.depth += 1
+                case Tok.PY_OPEN:
+                    flow.depth += 1
+                case Tok.PY_CLOSE:
+                    flow.depth -= 1
                 case _ if token.kind in _P_TEXT:
                     pass
                 case _:
                     raise self._not_implemented(token)
             self.i += 1
         end = len(self.src.text) if token is None else token.start
+        self.flow = flow
         return PRegion(Span(start, end), pieces.finish(end), kind)
+
+    def _value_pipe(self, token: Token, pieces: "_Pieces", flow: "_Flow") -> None:
+        """A `|>`, `<|` or `|$` (and the U pipeline after it) in a region, with the
+        checks that need to know what stands on its left (A§8)."""
+        op = _VALUE_PIPES[token.kind]
+        following = self.tokens[self.i + 1] if self.i + 1 < len(self.tokens) else None
+        end = token.end
+        if following is not None and "\n" in self.src.text[token.end : following.start]:
+            end = following.start  # the pipe, the newline and the indentation
+        pipe = Pipe(Span(token.start, end), op)
+        top = flow.depth == 0
+        if op == "<|" and top:
+            if any(p.op == "<|" for p in flow.top):
+                raise self._fail_span(
+                    pipe.span, "`<|` cannot be chained", "write `x |> g |> f`"
+                )
+            left = flow.left
+            if left is not None and (flow.fed or _reads_stdin(left) is not None):
+                raise self._fail_span(pipe.span, "stdin is given twice")
+        if top:
+            flow.top.append(pipe)
+            flow.ends_in_u = op == "|$" or (op == "<|" and flow.left is not None)
+        flow.left = None
+        pieces.pipe(pipe)
+        self.i += 1
+        if op != "|$":
+            return
+        rhs = self._pipeline(token)
+        if (redir := _reads_stdin(rhs)) is not None:
+            raise self._fail_span(redir.span, "stdin is given twice")
+        pieces.drop(pipe.span.end, rhs.span.start)
+        pieces.hole(Hole(rhs.span, UPipeRHS(rhs.span, rhs)))
+        if top:
+            flow.left, flow.fed = rhs, True
 
     def _blank_since(self, first: int) -> bool:
         """Whether the tokens read since index ``first`` hold no code: a region made of
@@ -239,7 +317,9 @@ class _Parser:
     def _result_form(self) -> Hole:
         """`?(L)`: one list, which `;` or a newline cannot split (A§8)."""
         opener = self._next()
+        self._forms.append("?(")
         body = self._lists(opener, "result")
+        self._forms.pop()
         closer = self._peek()
         if closer is None:
             raise self._fail(opener, "unclosed `?(`")
@@ -262,14 +342,22 @@ class _Parser:
         """pipeline (`&&` or `||` pipeline)* [`&&` or `||` `@ X`]: the list that starts
         after ``previous``, with its span from ``start`` (where its opener is)."""
         operands = [self._operand(previous)]
+        flows = [self.flow]
         ops: list[Literal["&&", "||"]] = []
         tail: PRegion | None = None
         while (token := self._peek()) is not None and token.kind in _LIST_OPS:
+            if not flows[-1].ends_in_u:
+                raise self._fail_span(
+                    operands[-1].span,
+                    "an operand of `&&` and `||` must end in a command",
+                    "use `if …:` or Python's `and`",
+                )
             self.i += 1
             ops.append(_LIST_OPS[token.kind])
             following = self._peek()
             if following is None or following.kind is not Tok.OPEN_P:
                 operands.append(self._operand(token))
+                flows.append(self.flow)
                 continue
             tail = self._tail()
             if (after := self._peek()) is not None and after.kind in _LIST_OPS:
@@ -278,13 +366,35 @@ class _Parser:
                 )
             break
         first = operands[0].span.start if start is None else start
+        if tail is None and context in _VALUE_FORMS and not flows[-1].ends_in_u:
+            self._ends_in_python(context, first, operands[-1], flows[-1])
         span = Span(first, (tail or operands[-1]).span.end)
         return UList(span, tuple(operands), tuple(ops), tail, False, context)
 
+    def _ends_in_python(
+        self, context: str, first: int, operand: PRegion, flow: "_Flow"
+    ) -> None:
+        """`$(git log |> len)`: the form holds a command; the Python part goes out."""
+        opener = self._forms[-1]
+        pipe = flow.top[0]
+        inside = self.src.text[first : pipe.span.start].strip()
+        outside = self.src.text[pipe.span.start : operand.span.end].strip()
+        raise self._fail_span(
+            operand.span,
+            f"`{opener}…)` must end in a command, not Python code",
+            f"write `{opener}{inside}) {outside}`",
+        )
+
     def _operand(self, previous: Token) -> PRegion:
-        """A pipeline as an operand of a list."""
+        """A pipeline as an operand of a list; value pipes after it make the operand
+        a chain, a region that starts with the pipeline's hole (A§6.2)."""
         pipeline = self._pipeline(previous)
-        return PRegion(pipeline.span, (Hole(pipeline.span, pipeline),), "expr")
+        hole = Hole(pipeline.span, pipeline)
+        following = self._peek()
+        if following is None or following.kind not in _VALUE_PIPES:
+            self.flow = _Flow(ends_in_u=True)
+            return PRegion(pipeline.span, (hole,), "expr")
+        return self._region("expr", pipeline.span.start, _TAIL_ENDS, hole)
 
     def _tail(self) -> PRegion:
         """`@ X` as the last operand: Python up to the end of the list."""
@@ -312,7 +422,7 @@ class _Parser:
                 self.i += 1
                 joins.append(_JOINS[token.kind])
                 elements.append(self._element(token))
-            elif token.kind in _PIPELINE_ENDS:
+            elif token.kind in _U_ENDS or token.kind in _VALUE_PIPES:
                 break
             else:
                 raise self._not_implemented(token)
@@ -498,7 +608,9 @@ class _Parser:
 
     def _capture(self, opener: Token, *, in_dq: bool) -> Capture:
         """`$(L)` or `$(A; B)` (newlines separate too); the opener is read."""
+        self._forms.append("$(")
         lists = self._lists(opener, "capture")
+        self._forms.pop()
         closer = self._peek()
         if closer is None:
             raise self._fail(opener, "unclosed `$(`")
@@ -592,19 +704,29 @@ class _Pieces:
     def __init__(self, text: str, cursor: int) -> None:
         self._text = text
         self._cursor = cursor
-        self._pieces: list[Text | Hole] = []
+        self._pieces: list[Text | Hole | Pipe | Guard] = []
 
     def hole(self, hole: Hole) -> None:
         """A form at ``hole.span``, in place of its text."""
         self.drop(hole.span.start, hole.span.end)
         self._pieces.append(hole)
 
+    def pipe(self, pipe: Pipe) -> None:
+        """A value pipe at ``pipe.span``, in place of its text."""
+        self.drop(pipe.span.start, pipe.span.end)
+        self._pieces.append(pipe)
+
+    def guard(self, guard: Guard) -> None:
+        """A bracket that holds a value pipe, in place of its `(`."""
+        self.drop(guard.span.start, guard.span.end)
+        self._pieces.append(guard)
+
     def drop(self, start: int, end: int) -> None:
         """The text from ``start`` to ``end`` is not part of the region."""
         self._cut(start)
         self._cursor = end
 
-    def finish(self, end: int) -> tuple[Text | Hole, ...]:
+    def finish(self, end: int) -> tuple[Text | Hole | Pipe | Guard, ...]:
         self._cut(end)
         return tuple(self._pieces)
 
@@ -613,6 +735,56 @@ class _Pieces:
             span = Span(self._cursor, end)
             self._pieces.append(Text(span, self._text[self._cursor : end]))
             self._cursor = end
+
+
+@dataclass(slots=True)
+class _Flow:
+    """What the value pipes of a region say about it, while it is read."""
+
+    ends_in_u: bool = False  # the region ends in a command
+    top: list[Pipe] = field(default_factory=list)  # the pipes outside any bracket
+    depth: int = 0  # P brackets open
+    left: UPipeline | None = None  # the pipeline just before the next token
+    fed: bool = False  # `left` already has its stdin from a `|$`
+
+
+def _reads_stdin(pipeline: UPipeline) -> Redir | None:
+    """The stdin redirection of the first command of a pipeline, if any."""
+    first = pipeline.elements[0]
+    if isinstance(first, UCommand):
+        return next((r for r in first.redirects if r.fd == 0), None)
+    return None
+
+
+def _guard_indices(text: str, tokens: list[Token]) -> frozenset[int]:
+    """The tokens of the P `(` that group a value pipe: a bracket whose own depth holds
+    a `|>`, `<|` or `|$`, and that is not the parenthesis of a call."""
+    guards: set[int] = set()
+    open_brackets: list[tuple[int, bool]] = []  # (index, holds a pipe)
+    for index, token in enumerate(tokens):
+        if token.kind in _OPENERS:
+            open_brackets.append((index, False))
+        elif token.kind in _CLOSERS:
+            if open_brackets:
+                opened, holds = open_brackets.pop()
+                first = tokens[opened]
+                grouping = first.kind is Tok.PY_OPEN and text[first.start] == "("
+                if holds and grouping and not _is_call(text, tokens, opened):
+                    guards.add(opened)
+        elif token.kind in _VALUE_PIPES and open_brackets:
+            open_brackets[-1] = (open_brackets[-1][0], True)
+    return frozenset(guards)
+
+
+def _is_call(text: str, tokens: list[Token], index: int) -> bool:
+    """Whether the `(` at ``index`` follows what it could be called on."""
+    if index == 0:
+        return False
+    before = tokens[index - 1]
+    if before.kind in (Tok.PY_CLOSE, Tok.PY_STR):
+        return True
+    name = text[before.start : before.end]
+    return before.kind is Tok.PY and name.isidentifier() and not keyword.iskeyword(name)
 
 
 def _span(token: Token) -> Span:

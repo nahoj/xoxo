@@ -17,5 +17,11 @@ CHECK = "check"
 DISPLAY = "display"
 ENV = "env"  # an attribute: the typed environment, subscripted by `$NAME`
 
+# Names that stand for syntax in the text handed to `ast.parse` (A§9.2). Never in the
+# lowered code: the value pipe lowering replaces them.
+PIPE_SENTINELS = {"|>": "__xoxo_vp__", "<|": "__xoxo_lp__", "|$": "__xoxo_up__"}
+IT = "__xoxo_it__"  # `.name` as a function side: the value, `it`, before the dot
+PAREN = "__xoxo_paren__"  # a grouping bracket that holds a value pipe
+
 METHODS = (CMD, RUN, WORD, REDIR, LAST, CAPTURE, SUBSHELL, CHECK, DISPLAY)
 ATTRIBUTES = (ENV,)

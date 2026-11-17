@@ -13,6 +13,12 @@ def sexpr(node: object) -> str:
             return json.dumps(node)
         case n.Text(text=text):
             return json.dumps(text)
+        case n.Pipe(op=op):
+            return op
+        case n.Guard():
+            return "(guard)"
+        case n.UPipeRHS(pipeline=pipeline):
+            return f"(rhs {sexpr(pipeline)})"
         case n.Module(body=body):
             return f"(module{_items(body.pieces)})"
         case n.PRegion(kind="expr", pieces=(n.Hole(node=inner),)):

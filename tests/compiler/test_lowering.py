@@ -843,6 +843,30 @@ def test_the_other_spec_lines_are_not_implemented_yet(text: str) -> None:
         compile_xoxo(SourceFile("<spec>", text), interactive=True)
 
 
+# Value pipes lower in T6.6: until then each one says so at its own position.
+@pytest.mark.parametrize(
+    ("text", "op", "span"),
+    [
+        ("ls |> len", "|>", (3, 5)),
+        ("@ rows |> f", "|>", (7, 9)),
+        ("p <| x", "<|", (2, 4)),
+        ("@ rows |> json.dumps |$ jq .", "|>", (7, 9)),
+        ("x |$ p", "|$", (2, 4)),
+        ("make && x |> f", "|>", (10, 12)),
+        ("x = $(git log) |> len", "|>", (15, 17)),
+        ("a && @ x |> f", "|>", (9, 11)),
+    ],
+)
+def test_value_pipes_are_not_implemented_yet(
+    text: str, op: str, span: tuple[int, int]
+) -> None:
+    with pytest.raises(XoxoSyntaxError) as raised:
+        compile_xoxo(SourceFile("<t>", text), interactive=True)
+    diagnostic = raised.value.diagnostic
+    assert diagnostic.message == f"`{op}`: not implemented yet"
+    assert (diagnostic.span.start, diagnostic.span.end) == span
+
+
 # Fragments that start and end redirections, pipes and prefixes.
 REDIRECTION_FRAGMENTS = [
     "> f",

@@ -1,3 +1,5 @@
+import dataclasses
+
 import pytest
 
 from xoxo.syntax import Mode, SourceFile, Span, XoxoSyntaxError, nodes, parse
@@ -354,6 +356,101 @@ def test_spans_of_a_group() -> None:
     assert (group.span.start, group.span.end) == (0, 10)
 
 
+# Value pipes (T6.5): `|>`, `<|`, `|$` are pieces of their own, `(rhs P)` is the U side
+# of a `|$`, `(guard)` a P bracket that holds a pipe, and the text pieces are exact.
+CHAIN_TABLE = [
+    ("ls -la |> .splitlines() |> len",
+     '(module (ulist (pregion expr (pipe (cmd ls -la)) " " |> " .splitlines() " |> " len")))'),
+    ("@ rows |> json.dumps |$ jq .",
+     '(module "rows " |> " json.dumps " |$ (rhs (pipe (cmd jq .))))'),
+    ("p <| x", '(module (ulist (pregion expr (pipe (cmd p)) " " <| " x")))'),
+    ("@ f <| g(x)", '(module "f " <| " g(x)")'),
+    ("@ (x |> f) | y", '(module (guard) "x " |> " f) | y")'),
+    ("@ x |> (f | y)", '(module "x " |> " (f | y)")'),
+    ("@ f(x |> g) | y", '(module "f(x " |> " g) | y")'),
+    ("@ x |> f(it) <| (g <| y)", '(module "x " |> " f(it) " <| " " (guard) "g " <| " y)")'),
+    ("@ [x |> f for x in y]", '(module "[x " |> " f for x in y]")'),
+    ("ls |>\n    len", '(module (ulist (pregion expr (pipe (cmd ls)) " " |> "len")))'),
+    ("@ x |>\n    len", '(module "x " |> "len")'),
+    ("x = $(git log) |> len",
+     '(module "x = " (capture (ulist:capture (pipe (cmd git log)))) " " |> " len")'),
+    ("make && x |$ p",
+     '(module (ulist (and (pipe (cmd make)) (pregion expr (pipe (cmd x)) " " |$ (rhs (pipe (cmd p)))))))'),
+    ("a <| x && b",
+     '(module (ulist (and (pregion expr (pipe (cmd a)) " " <| " x ") (pipe (cmd b)))))'),
+    ("jq . <| json.dumps(rows) || b",
+     '(module (ulist (or (pregion expr (pipe (cmd jq .)) " " <| " json.dumps(rows) ") (pipe (cmd b)))))'),
+    ("a |$ b && c",
+     '(module (ulist (and (pregion expr (pipe (cmd a)) " " |$ (rhs (pipe (cmd b))) " ") (pipe (cmd c)))))'),
+    ("x |$ a |> f", '(module (ulist (pregion expr (pipe (cmd x)) " " |$ (rhs (pipe (cmd a))) " " |> " f")))'),
+    ("a && b |> f; c",
+     '(module (ulist (and (pipe (cmd a)) (pregion expr (pipe (cmd b)) " " |> " f"))) "; " (ulist (pipe (cmd c))))'),
+    ("if $ a |> f: pass",
+     '(module "if " (ulist:open (pregion expr (pipe (cmd a)) " " |> " f")) ": pass")'),
+    ("@ y = x |> len > 3", '(module "y = x " |> " len > 3")'),
+    ("@ x |> f  # c", '(module "x " |> " f  # c")'),
+    ('@ s = "a |> b"', '(module "s = \\"a |> b\\"")'),
+    ("@ (x |$ a) + 1", '(module (guard) "x " |$ (rhs (pipe (cmd a))) ") + 1")'),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), CHAIN_TABLE)
+def test_chains(text: str, expected: str) -> None:
+    assert sexpr(parse(SourceFile("t", text))) == expected
+
+
+CHAIN_ERRORS = [
+    ("x = $(git log |> len)", "`$(…)` must end in a command, not Python code",
+     "write `$(git log) |> len`", (6, 20)),
+    ("x = ?(a |> f)", "`?(…)` must end in a command, not Python code",
+     "write `?(a) |> f`", (6, 12)),
+    ("x = $(a && b |> f)", "`$(…)` must end in a command, not Python code",
+     "write `$(a && b) |> f`", (11, 17)),
+    ("echo $(a |> f)", "`$(…)` must end in a command, not Python code",
+     "write `$(a) |> f`", (7, 13)),
+    ("a |> f && b", "an operand of `&&` and `||` must end in a command",
+     "use `if …:` or Python's `and`", (0, 7)),
+    ("a <| x |> f || b", "an operand of `&&` and `||` must end in a command",
+     "use `if …:` or Python's `and`", (0, 12)),
+    ("f <| g <| x", "`<|` cannot be chained", "write `x |> g |> f`", (7, 9)),
+    ("@ f <| g <| x", "`<|` cannot be chained", "write `x |> g |> f`", (9, 11)),
+    ("x |$ a <| y", "stdin is given twice", None, (7, 9)),
+    ("x |$ a < f", "stdin is given twice", None, (7, 10)),
+    ("x |$ a <<< y", "stdin is given twice", None, (7, 12)),
+    ("cat < f <| x", "stdin is given twice", None, (8, 10)),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "message", "hint", "span"), CHAIN_ERRORS)
+def test_chain_errors(
+    text: str, message: str, hint: str | None, span: tuple[int, int]
+) -> None:
+    with pytest.raises(XoxoSyntaxError) as info:
+        parse(SourceFile("t", text))
+    diagnostic = info.value.diagnostic
+    assert (diagnostic.message, diagnostic.hint) == (message, hint)
+    assert (diagnostic.span.start, diagnostic.span.end) == span
+
+
+def test_a_pipe_that_ends_a_line_spans_the_newline_and_the_indentation() -> None:
+    module = parse(SourceFile("t", "@ x |>\n    len"))
+    pipe = next(p for p in module.body.pieces if isinstance(p, nodes.Pipe))
+    assert (pipe.op, pipe.span.start, pipe.span.end) == ("|>", 4, 11)
+
+
+def test_a_pipe_inside_a_string_is_not_one() -> None:
+    module = parse(SourceFile("t", "@ s = '|>'"))
+    assert not any(isinstance(p, nodes.Pipe) for p in module.body.pieces)
+
+
+def test_the_region_of_a_chain_starts_at_its_pipeline() -> None:
+    module = parse(SourceFile("t", "echo a |> f"))
+    ulist = module.body.pieces[0].node  # type: ignore[union-attr]
+    region = ulist.operands[0]
+    assert (region.span.start, region.span.end) == (0, 11)
+    assert isinstance(region.pieces[0], nodes.Hole)
+
+
 # `@(X)` in words (T5.6): `(py …)` is the region, `dq` marks one inside "…".
 SUBST_TABLE = [
     ('git commit -m @(f"wip {n}")',
@@ -426,8 +523,13 @@ def test_unhandled_token_kind_is_not_implemented(
 
 
 def test_sexpr_falls_back_to_a_generic_rendering() -> None:
-    rhs = nodes.UPipeRHS(Span(0, 2), None)  # type: ignore[arg-type]
-    assert sexpr(rhs) == "(UPipeRHS pipeline=None)"
+
+    @dataclasses.dataclass
+    class Other:
+        span: Span
+        name: str
+
+    assert sexpr(Other(Span(0, 2), "x")) == '(Other name="x")'
     assert sexpr(Word(Span(0, 2), (Lit(Span(0, 2), "ls", False, False),))) == "ls"
 
 

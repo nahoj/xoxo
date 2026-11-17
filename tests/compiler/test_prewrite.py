@@ -40,7 +40,27 @@ ROWS = [
 ]  # fmt: skip
 
 
-@pytest.mark.parametrize(("text", "expected", "expected_holes"), ROWS)
+# Value pipes (T6.5): sentinel names, `it` before a `.name`, a guard for a grouping `(`
+PIPE_ROWS = [
+    ("@ ls |> .splitlines() |> len",
+     "ls | __xoxo_vp__ | __xoxo_it__.splitlines() | __xoxo_vp__ | len", {}),
+    ("@ rows |> json.dumps |$ jq .",
+     "rows | __xoxo_vp__ | json.dumps | __xoxo_up__ | __xh0__", {"__xh0__": "(rhs (pipe (cmd jq .)))"}),
+    ("@ f <| g(x)", "f | __xoxo_lp__ | g(x)", {}),
+    ("@ (x |> f) | y", "__xoxo_paren__(x | __xoxo_vp__ | f) | y", {}),
+    ("@ f(x |> g) | y", "f(x | __xoxo_vp__ | g) | y", {}),
+    ("@ x |>\n    len", "x | __xoxo_vp__ |len", {}),
+    ("@ x |> .5 * it", "x | __xoxo_vp__ | .5 * it", {}),
+    ("@ x |> . a", "x | __xoxo_vp__ | . a", {}),
+    ("@ x |> ._p", "x | __xoxo_vp__ | __xoxo_it__._p", {}),
+    ("@ x |> f.g", "x | __xoxo_vp__ | f.g", {}),
+    ("@ x <| .a", "x | __xoxo_lp__ | .a", {}),
+    ('@ s = "a |> b"', 's = "a |> b"', {}),
+    ("x = $(git log) |> len", "x = __xh0__ | __xoxo_vp__ | len", {"__xh0__": "(capture (ulist:capture (pipe (cmd git log))))"}),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected", "expected_holes"), [*ROWS, *PIPE_ROWS])
 def test_rewrite(text: str, expected: str, expected_holes: dict[str, str]) -> None:
     result = rewritten(text)
     assert (result.text, holes(result)) == (expected, expected_holes)
@@ -86,3 +106,13 @@ def test_an_expr_region_with_a_hole() -> None:
     region = PRegion(Span(7, 12), (hole,), "expr")
     result = rewrite(region, itertools.count())
     assert (result.text, list(result.holes)) == ("(__xh0__)", ["__xh0__"])
+
+
+def test_the_map_leads_back_to_the_source_through_pipes() -> None:
+    result = rewritten("@ x |> .a")
+    assert result.text == "x | __xoxo_vp__ | __xoxo_it__.a"
+    assert result.posmap.to_source(0) == 2  # `x`
+    assert result.posmap.to_source(4) == 4  # the sentinel stands for `|>`
+    assert result.posmap.to_source(result.text.index("__xoxo_it__")) == 7  # the dot
+    assert result.posmap.to_source(len(result.text) - 1) == 8  # `a`
+    assert [p.op for p in result.pipes] == ["|>"]

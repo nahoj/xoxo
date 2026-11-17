@@ -62,6 +62,9 @@ class _Lowering:
         """Rewrite, parse, move to source positions, substitute the holes."""
         rewritten = rewrite(region, self.names)
         tree = self._parse(rewritten, region)
+        if rewritten.pipes:  # T6.6 lowers them
+            pipe = rewritten.pipes[0]
+            raise self.u.unsupported(pipe.span, f"`{pipe.op}`")
         return _Substitution(self, rewritten).visit(tree)
 
     def expression(self, region: PRegion) -> ast.expr:
