@@ -150,8 +150,13 @@ def _skip_quoted(text: str, start: int) -> int:
 
 
 def _skip_parens(text: str, start: int) -> int:
+    """The end of the `(…)` at ``start``, or of its line if it is not closed there: like
+    quotes, the look-ahead stops at the line end, so that what is before a checkpoint
+    depends only on the text before it (A§7.1)."""
     depth = 0
     for i in range(start, len(text)):
+        if text[i] == "\n":
+            return i
         if text[i] == "(":
             depth += 1
         elif text[i] == ")":

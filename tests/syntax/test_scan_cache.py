@@ -1,7 +1,7 @@
 """``ScanCache`` gives the results of ``scan`` (A§7.1, decision 44)."""
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from tests.cases import ALL
@@ -158,6 +158,11 @@ def apply_edit(text: str, edit: tuple[int, int, str]) -> str:
     return text[:a] + replacement + text[b:]
 
 
+@example(  # found by hypothesis; before the fix a look-ahead crossed a newline
+    text="$(-e ls( L )\n  @deco\ndef f(): pass\n)x = $?",
+    steps=[(0, 0, "ls")],
+    cursors=[341, 0, 0, 0, 0, 0],
+)
 @settings(max_examples=300, deadline=None)
 @given(text=programs, steps=edits(), cursors=st.lists(st.integers(0, 1000), min_size=6))
 def test_random_edit_sequences(

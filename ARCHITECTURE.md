@@ -572,7 +572,7 @@ typed). A whole text ends with a line end (`finish_u` closes open commands).
 **Checkpoints (M4, decision 44).** A line start reached through a `NEWLINE` token with
 only `MODULE` on the stack is a checkpoint: the whole scanner state there is the offset,
 `MODULE.stmt_default`, whether a statement was seen (for `@@`), and the token and
-diagnostic counts. Look-aheads stop at the line end and rule 1 holds, so the tokens
+diagnostic counts. Look-aheads stop at the line end and rule 1 holds, so (no classification look-ahead crossing a newline) the tokens
 before a checkpoint depend only on the text before it, and scanning `text[k:]` from that
 state gives the remaining tokens shifted by `k` (checked on 72k checkpoints of random
 programs). Not a checkpoint: a line start after a backslash-newline (`CONT`), inside
@@ -624,7 +624,7 @@ matching frame. Rules, tried in order:
    unbalanced `[`, and an assignment operator follows, it is an ERROR with hint `@ `
    (review P2). This is the one bounded look-ahead. The P2 error does not apply when
    the first word is a statement keyword: `else: x = 1` is rule 5 (M5 fix). A quoted
-   string in the first word ends the look-ahead at the end of its line (rule 1).
+   string in the first word ends the look-ahead at the end of its line (rule 1). So does a `$(` or `@(` in the first word: its look-ahead stops at the line end, closed or not.
 5. **Keyword.** A word from `STATEMENT_KEYWORDS` followed by whitespace, `:`, `(`, `;`
    or end of line → P. `import-im6`, `in.telnetd` stay commands.
 6. **Call (decision 41).** The first word, lexed with U word rules (the same look-ahead

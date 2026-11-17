@@ -111,6 +111,8 @@ ASSIGNMENTS = [
     ("x == 5", "STMT_U"),
     ("x <= 5", "STMT_U"),
     ("x ! = 5", "STMT_U"),
+    ("$(a\nb) = 1", "STMT_U"),  # the look-ahead stops at the line end
+    ("@(a\nb) = 1", "STMT_U"),
     ("test x = y", "STMT_U"),
     ("[ a = b ]", "STMT_U"),
     ("[[ a = b ]]", "STMT_U"),
