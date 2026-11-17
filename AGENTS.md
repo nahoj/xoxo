@@ -6,3 +6,4 @@ xoxo is a shell that mixes Unix shell syntax and Python.
 - `SPEC.md`: the language (agent-written, 30k chars, >800 lines)
 - `ARCHITECTURE.md`: (agent-written, >100k chars, >500 lines)
 - `TASKS.md`: milestones and tasks (agent-written)
+- `NOTES/STATUS.md` (agent-written)
