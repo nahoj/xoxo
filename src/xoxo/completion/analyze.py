@@ -10,6 +10,7 @@ it edits, not the buffer (decision 44): the readers walk only the tokens after t
 last checkpoint.
 """
 
+import re
 from typing import cast
 
 from xoxo.completion.analyze_p import python_context
@@ -21,6 +22,7 @@ from xoxo.completion.analyze_u import (
     read_command,
 )
 from xoxo.completion.contexts import (
+    CaptureFlags,
     CmdArg,
     CmdName,
     Context,
@@ -35,6 +37,7 @@ from xoxo.completion.contexts import (
 from xoxo.syntax.scan_cache import ScanCache
 from xoxo.syntax.source import Span
 from xoxo.syntax.tokens import (
+    FLAG_OPENERS,
     Frame,
     FrameKind,
     Mode,
@@ -117,6 +120,7 @@ class _Reader:
     ) -> None:
         self.text = text
         self.cursor = cursor
+        self.frame = frame
         self.view = read_command(tokens, frame)
         top = result.stack[-1]
         self.quote = cast("Quote", top.closer) if isinstance(top, QuoteFrame) else ""
@@ -127,6 +131,8 @@ class _Reader:
         words = self.view.words
         if not words or words[-1].end != self.cursor:
             return self._new_word()
+        if self._is_flag_word(words):
+            return CaptureFlags("", Span(self.cursor, self.cursor))
         current = words[-1]
         assert self.last is not None
         if (error := current.error) is not None:
@@ -142,6 +148,20 @@ class _Reader:
             word, prefix, span = self._typed(current.tokens[1:], start)
             return EnvAssignVal(name, word, prefix, self.quote, span)
         return self._argument(current)
+
+    def _is_flag_word(self, words: list[WordView]) -> bool:
+        """Whether the only word so far is `-` and letters, right after the opener of
+        a form that takes capture flags (`$(-e`, `![-o`)."""
+        frame, word = self.frame, words[0]
+        return (
+            frame.opener in FLAG_OPENERS
+            and len(words) == 1
+            and word.start == frame.start + 2
+            and len(word.tokens) == 1
+            and word.tokens[0].kind is Tok.W_TEXT
+            and re.fullmatch(r"-[A-Za-z]*", self.text[word.start : self.cursor])
+            is not None
+        )
 
     # --- positions ----------------------------------------------------------------
 

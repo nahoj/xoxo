@@ -34,11 +34,11 @@ _ASSIGNMENT_OPERATORS = frozenset(
     {"=", "+=", "-=", "*=", "/=", "//=", "%=", "**=", "@=", "&=", "|=", "^=", ">>=",
      "<<=", ":="}
 )  # fmt: skip
-_FORM = re.compile(r"\$|\?\(")  # the start of a xoxo form inside an f-string field
+_FORM = re.compile(r"\$|!\[|!\(")  # the start of a xoxo form inside an f-string field
 _CLOSERS = {"(": ")", "[": "]", "{": "}"}
 # Previous tokens after which a line ends without ending the P statement. (A line
 # that ends in `|$ ` continues in the Unix pipeline that it starts.)
-_CONTINUES_LINE = frozenset({Tok.VPIPE, Tok.LPIPE, Tok.RPIPE})
+_CONTINUES_LINE = frozenset({Tok.VPIPE, Tok.LPIPE})
 
 
 def _in_header(frame: Frame) -> bool:
@@ -111,7 +111,7 @@ def _name(state: ScanState, frame: PFrame, pos: int) -> None:
 def _operator(state: ScanState, frame: PFrame, pos: int, char: str) -> None:
     """An operator: a xoxo form if it is one, else a ``PY`` token."""
     if (
-        (char == "?" and scan_pforms.question(state, frame, pos))
+        (char == "!" and scan_pforms.bang(state, frame, pos))
         or (char == "|" and scan_pforms.bar(state, frame, pos))
         or (char == "<" and scan_pforms.angle(state, frame, pos))
         or (char == "&" and scan_pforms.ampersand(state, frame, pos))
@@ -156,6 +156,12 @@ def _header_colon(state: ScanState, frame: PFrame, pos: int) -> bool:
     return True
 
 
+def _ends_stage_at_square(state: ScanState, frame: PFrame) -> bool:
+    """Whether the `]` ends the Python stage of the `![` that holds it (`![a && @ x]`):
+    the stage is not inside a bracket of its own."""
+    return not state.bracketed(frame) and state.bracket_closes_below()
+
+
 # --- brackets ----------------------------------------------------------------------
 
 
@@ -169,8 +175,10 @@ def _close(state: ScanState, frame: PFrame, pos: int, char: str) -> None:
     if frame.opener is Tok.PSUBST_OPEN and char == ")":  # the end of `@(…)`
         state.pop()
         state.emit(Tok.CLOSE, pos, pos + 1, state.mode_of(state.top))
-    elif char == ")" and not state.bracketed(frame) and state.paren_closes_below():
-        state.pop()  # a Python stage ends at the `)` of the form around it
+    elif (
+        char == ")" and not state.bracketed(frame) and state.paren_closes_below()
+    ) or (char == "]" and _ends_stage_at_square(state, frame)):
+        state.pop()  # a Python stage ends at the `)` or `]` of the form around it
     elif isinstance(frame, PBracketFrame) and char == frame.closer:
         state.emit(Tok.PY_CLOSE, pos, pos + 1, Mode.P)
         state.pop()

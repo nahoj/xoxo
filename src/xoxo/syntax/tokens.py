@@ -49,13 +49,11 @@ class Tok(_Enum):
     OR_OR = auto()
     BANG = auto()
     REDIR = auto()  # a redirection; the target is the next word
-    CAPTURE = auto()  # `>`, `2>` or `&>` with no target: output goes to the Result
     ENV_ASSIGN = auto()  # `NAME=` at command position
     GROUP_OPEN = auto()  # `(` at command position
     CLOSE = auto()  # `)` closing any U frame
     # value pipes (both modes)
     VPIPE = auto()  # `|>`
-    RPIPE = auto()  # `?>`
     LPIPE = auto()  # `<|`
     UPIPE = auto()  # `|$ `
     # U word parts
@@ -73,7 +71,9 @@ class Tok(_Enum):
     STATUS = auto()  # $?
     SUBST_OPEN = auto()  # `$(`
     PSUBST_OPEN = auto()  # `@(`
-    RESULT_OPEN = auto()  # `?(` (P only)
+    RESULT_OPEN = auto()  # `![` (P only), closed by `]`
+    JOB_OPEN = auto()  # `!(` (P only)
+    CAPTURE_FLAGS = auto()  # `-oe…` right after `$(`, `![`, `!(`; the letters in .value
     # P
     PY = auto()  # an opaque chunk of Python source
     PY_STR = auto()  # a complete Python string literal
@@ -103,7 +103,7 @@ class FrameKind(_Enum):
     """What an open frame of the scanner's stack is."""
 
     MODULE = auto()  # the root: always stack[0], holds the file's default mode
-    U_LIST = auto()  # statement, `$ `, `$(`, `?(`, group, or `|$ ` pipeline
+    U_LIST = auto()  # statement, `$ `, `$(`, `![`, `!(`, group, or `|$ ` pipeline
     U_DQ = auto()  # inside "…" / """…"""
     U_SQ = auto()  # inside an unclosed '…'
     P_REGION = auto()  # P text
@@ -112,9 +112,14 @@ class FrameKind(_Enum):
     P_FFIELD = auto()  # `{…}` field of an f-string
 
 
-# Openers of the U lists that a `)` closes, and of every form that a `)` closes.
-DELIMITED_OPENERS = frozenset({Tok.SUBST_OPEN, Tok.RESULT_OPEN, Tok.GROUP_OPEN})
+# Openers of the U lists that end only at their closer (`)`, or `]` for `![`), and of
+# every form that a `)` or `]` closes.
+DELIMITED_OPENERS = frozenset(
+    {Tok.SUBST_OPEN, Tok.RESULT_OPEN, Tok.JOB_OPEN, Tok.GROUP_OPEN}
+)
 PAREN_OPENERS = DELIMITED_OPENERS | {Tok.PSUBST_OPEN}
+# The forms that take capture flags right after their opener (A§7.4).
+FLAG_OPENERS = frozenset({Tok.SUBST_OPEN, Tok.RESULT_OPEN, Tok.JOB_OPEN})
 
 
 @dataclass(slots=True)
@@ -141,7 +146,8 @@ class ModuleFrame(Frame):
 
 @dataclass(slots=True, kw_only=True)
 class UListFrame(Frame):
-    """A U list: a statement, `$ `, `$(`, `?(`, a group, or a pipeline after `|$ `."""
+    """A U list: a statement, `$ `, `$(`, `![`, `!(`, a group, or a pipeline after
+    `|$ `."""
 
     kind: FrameKind = field(default=FrameKind.U_LIST, init=False)
     in_header: bool = False  # inside a compound-statement header
@@ -149,6 +155,7 @@ class UListFrame(Frame):
     redir_pending: bool = False  # the next word is a redirect target
     assigns: bool = False  # `NAME=v` seen, no command word yet
     assign_start: int = 0  # offset of the first of them
+    square: int = 0  # `![`: the `[` read and not yet closed by a `]` (A§7.5)
     after: Tok | None = None  # previous significant token
 
     @property
@@ -163,7 +170,7 @@ class UListFrame(Frame):
 
     @property
     def delimited(self) -> bool:
-        """A `)` closes it: `$(`, `?(` or a group."""
+        """It ends only at its closer: `$(`, `![`, `!(` or a group."""
         return self.opener in DELIMITED_OPENERS
 
 

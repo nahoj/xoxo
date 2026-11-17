@@ -24,6 +24,7 @@ from xoxo.syntax.nodes import (
     Capture,
     EnvRef,
     Hole,
+    JobForm,
     Module,
     PRegion,
     ResultForm,
@@ -104,7 +105,11 @@ class _Lowering:
         if isinstance(node, Capture):
             return self.u.capture(node)
         if isinstance(node, ResultForm):
+            if node.streams:
+                raise self.u.unsupported(hole.span, "capture flags")
             return self.u.ulist(node.body)
+        if isinstance(node, JobForm):
+            raise self.u.unsupported(hole.span, "`!(…)`")
         raise self.u.unsupported(hole.span, "this form")
 
     def source_of(self, hole: Hole) -> str:

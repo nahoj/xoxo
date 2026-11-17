@@ -92,6 +92,14 @@ def word_part(state: ScanState, frame: UListFrame, pos: int, boundary: bool) -> 
         _begin_word(frame)
         emit_u(state, frame, Tok.PSUBST_OPEN, pos, pos + 2)
         state.push(PRegionFrame(pos, Tok.PSUBST_OPEN))
+    elif char == "!" and boundary and state.text.startswith(("![", "!("), pos):
+        _begin_word(frame)
+        state.error(
+            pos,
+            pos + 2,
+            "`![…]` and `!(…)` are not words",
+            "a Result or a Job is not an argument; use `$(…)` for the output",
+        )
     else:
         _bare(state, frame, pos, boundary)
 
@@ -102,6 +110,9 @@ def _bare(state: ScanState, frame: UListFrame, pos: int, boundary: bool) -> None
     assert match is not None  # the other characters were dispatched before
     end = match.end()
     text = match.group()
+    if frame.opener is Tok.RESULT_OPEN:  # a `]` that closes `![` ends the word
+        end = pos + _square_run(frame, text)
+        text = text[: end - pos]
     if frame.cmd_pos and boundary and not frame.redir_pending:
         if text == "{":
             _begin_word(frame)
@@ -124,6 +135,19 @@ def _bare(state: ScanState, frame: UListFrame, pos: int, boundary: bool) -> None
     if brace:
         _begin_word(frame)
         state.not_implemented(pos + brace.start(), pos + brace.end(), "brace expansion")
+
+
+def _square_run(frame: UListFrame, text: str) -> int:
+    """How much of ``text`` belongs to the word inside `![`: `[` and `]` are counted,
+    and a `]` with none open closes the form (A§7.5, `![[ -f x ]]`)."""
+    for index, char in enumerate(text):
+        if char == "[":
+            frame.square += 1
+        elif char == "]":
+            if frame.square == 0:
+                return index
+            frame.square -= 1
+    return len(text)
 
 
 def _text(

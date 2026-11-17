@@ -10,6 +10,7 @@ from typing import Literal
 
 from xoxo.completion.contexts import (
     Attr,
+    CaptureFlags,
     CmdArg,
     CmdName,
     Context,
@@ -27,7 +28,7 @@ from xoxo.completion.contexts import (
     User,
     Word,
 )
-from xoxo.runtime.types import Result
+from xoxo.runtime.types import Job, Result
 from xoxo.syntax.source import Span
 
 Expected = Callable[[int], Context]
@@ -83,6 +84,11 @@ def env(prefix: str = "", *, braced: bool = False, in_dq: bool = False) -> Expec
 
 def user(prefix: str = "") -> Expected:
     return lambda c: User(prefix, _span(c, prefix))
+
+
+def flags() -> Expected:
+    """The flag word after `$(`, `![`, `!(`: one more letter at the cursor."""
+    return lambda c: CaptureFlags("", Span(c, c))
 
 
 def nothing(reason: str) -> Expected:
@@ -146,9 +152,19 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("15", f"echo ${{HOME:-/t{CURSOR}", arg("echo", sub("${HOME:-/t"), prefix="/t")),
     ("18", f'echo "$(git log -1 --format="%{CURSOR}',
      arg("git", "log", "-1", Word('--format="%', "--format=%"), prefix="--format=%", quote='"', raw='--format="%')),
-    ("err", f"?(ls).{CURSOR}", nothing("`(` inside a word")),
+    ("err", f"echo ![ls].{CURSOR}", nothing("`![…]` and `!(…)` are not words")),
     ("err", f"print($(ls).{CURSOR}", nothing("`(` inside a word")),
     ("err", f"ls (x) fo{CURSOR}", arg("ls", sub("(x)"), "fo", prefix="fo")),
+    ("cf", f"x = $(-{CURSOR}", flags()),
+    ("cf", f"echo $(-{CURSOR}", flags()),
+    ("cf", f"x = $(-e{CURSOR}", flags()),
+    ("cf", f"x = ![-{CURSOR}", flags()),
+    ("cf", f"![-o{CURSOR}", flags()),
+    ("cf", f"x = !(-{CURSOR}", flags()),
+    ("cf", f"x = ![-o {CURSOR}", name("", start=False)),  # commands, after the flag word
+    ("cf", f"x = $(-eO ls {CURSOR}", arg("ls", "")),
+    ("cf", f"x = $(a -{CURSOR}", arg("a", "-", prefix="-")),  # not right after the opener
+    ("cf", f"x = $( -{CURSOR}", name("-")),  # a space first: a command
     ("19", f"ls > ou{CURSOR}", redir("ou")),
     ("19", f"ls 2>> {CURSOR}", redir("")),
     ("19", f"cat < {CURSOR}", redir("")),
@@ -174,7 +190,7 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("25", f"ls |$PA{CURSOR}", env("PA")),
     ("26", f"ls |$ {CURSOR}", name()),
     ("33", f"@ rows |> json.dumps |$ jq {CURSOR}", arg("jq", "")),
-    ("34", f"x = ?(git st{CURSOR}", arg("git", "st", prefix="st")),
+    ("34", f"x = ![git st{CURSOR}", arg("git", "st", prefix="st")),
     ("34", f"n = $(echo {CURSOR}", arg("echo", "")),
     ("36", f"if $ git diff --qu{CURSOR}", arg("git", "diff", "--qu", prefix="--qu")),
     ("36", f"if $ {CURSOR}", name()),
@@ -223,7 +239,7 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("40", f"for f in files: $ wc -l @(f{CURSOR}", names("f")),
     ("42", f"make && @ noti{CURSOR}", names("noti")),
     ("43", f"if found && si{CURSOR}", nothing("`&&` is only valid in a Unix list")),
-    ("29", f"make 2> ?> .e{CURSOR}", typed(Result, "e")),
+    ("29", f"@ ![-e make].e{CURSOR}", typed(Result, "e")),
     ("47", f"@ $?.{CURSOR}", typed(Result)),
     ("47", f"x = $?.r{CURSOR}", typed(Result, "r")),
     ("55", f"@my_deco{CURSOR}", names("my_deco")),
@@ -242,10 +258,15 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("62", f"@ a & {CURSOR}", names()),
     ("63", f'echo @(f"{{$(ls |> .sp{CURSOR}', typed(str, "sp")),
     ("63", f'echo @(f"{{x.re{CURSOR}', attr("x", prefix="re")),
-    # `$(…)` and `?(…)` have a known type
+    # `$(…)` and `![…]` have a known type
     ("-", f"x = $(ls).sp{CURSOR}", typed(str, "sp")),
-    ("-", f"x = ?(make).{CURSOR}", typed(Result)),
-    ("-", f"x = ?(make $(a)).o{CURSOR}", typed(Result, "o")),
+    ("-", f"x = ![make].{CURSOR}", typed(Result)),
+    ("-", f"@ ![ls].{CURSOR}", typed(Result)),
+    ("-", f"@ ![-e ls].er{CURSOR}", typed(Result, "er")),
+    ("-", f"@ !(ls).{CURSOR}", typed(Job)),
+    ("-", f"@ !(-o ls).wa{CURSOR}", typed(Job, "wa")),
+    ("-", f"![ls].{CURSOR}", typed(Result)),  # a statement that starts with `![` is P
+    ("-", f"x = ![make $(a)].o{CURSOR}", typed(Result, "o")),
     # what needs inference gives nothing
     ("-", f"x = f(a).b{CURSOR}", nothing("needs inference")),
     ("-", f"x = d[0].b{CURSOR}", nothing("needs inference")),
@@ -288,7 +309,7 @@ P8_PAIRS: list[tuple[str, str]] = [
     (f"(cd sr{CURSOR})", f"(cd sr{CURSOR}"),
     (f'echo "$HO{CURSOR}"', f'echo "$HO{CURSOR}'),
     (f"echo ${{HO{CURSOR}}}", f"echo ${{HO{CURSOR}"),
-    (f"x = ?(git st{CURSOR})", f"x = ?(git st{CURSOR}"),
+    (f"x = ![git st{CURSOR}]", f"x = ![git st{CURSOR}"),
     (f"echo @(os.pa{CURSOR})", f"echo @(os.pa{CURSOR}"),
     (f"x = f(os.pa{CURSOR})", f"x = f(os.pa{CURSOR}"),
     (f'x = f"{{os.pa{CURSOR}}}"', f'x = f"{{os.pa{CURSOR}'),

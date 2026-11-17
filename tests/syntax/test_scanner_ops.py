@@ -16,7 +16,6 @@ OPERATORS = [
     ("a |> f", f"{S} W_TEXT[a] VPIPE[|>] PY[f]"),
     ("a |> .upper() |> len",
      f"{S} W_TEXT[a] VPIPE[|>] PY[.] PY[upper] PY_OPEN[(] PY_CLOSE[)] VPIPE[|>] PY[len]"),
-    ("a ?> f", f"{S} W_TEXT[a] RPIPE[?>] PY[f]"),
     ("a <| x", f"{S} W_TEXT[a] LPIPE[<|] PY[x]"),
     ("a |$ b", f"{S} W_TEXT[a] UPIPE[|$] W_TEXT[b]"),
     ("a |$ b |$ c", f"{S} W_TEXT[a] UPIPE[|$] W_TEXT[b] UPIPE[|$] W_TEXT[c]"),
@@ -34,15 +33,15 @@ def test_operators(text: str, expected: str) -> None:
     assert show(text) == expected
 
 
-# `|$` is an operator only before whitespace; `?>` only after whitespace (spec §3.2).
+# `|$` is an operator only before whitespace; `?` is a glob character (decision 57).
 CONTEXT_SENSITIVE = [
     ("ls |$PAGER", f"{S} W_TEXT[ls] PIPE[|] VAR[$PAGER]"),
     ("ls |$ pager", f"{S} W_TEXT[ls] UPIPE[|$] W_TEXT[pager]"),
     ("ls |$", f"{S} W_TEXT[ls] UPIPE[|$]"),
     ("ls |$\tx", f"{S} W_TEXT[ls] UPIPE[|$] W_TEXT[x]"),
     ("ls file?>out", f"{S} W_TEXT[ls] W_TEXT[file?] REDIR[>] W_TEXT[out]"),
-    ("ls file ?> f", f"{S} W_TEXT[ls] W_TEXT[file] RPIPE[?>] PY[f]"),
-    ("ls ?>f", f"{S} W_TEXT[ls] RPIPE[?>] PY[f]"),
+    ("ls file ?> f", f"{S} W_TEXT[ls] W_TEXT[file] W_TEXT[?] REDIR[>] W_TEXT[f]"),
+    ("ls ?>f", f"{S} W_TEXT[ls] W_TEXT[?] REDIR[>] W_TEXT[f]"),
     ("ls a?", f"{S} W_TEXT[ls] W_TEXT[a?]"),
 ]  # fmt: skip
 
@@ -101,38 +100,36 @@ def test_redirections(text: str, expected: str) -> None:
 # A `&` that is followed by text in a list is an error (review P5).
 def test_ampersand_followed_by_text_is_an_error() -> None:
     result = scanned("make 2> &1")
-    assert show("make 2> &1").startswith(f"{S} W_TEXT[make] CAPTURE[2>] ERROR[&]")
+    assert show("make 2> &1").startswith(f"{S} W_TEXT[make] REDIR[2>] ERROR[&]")
     assert (
         result.diagnostics[0].hint
         == "`2>&1` is written without spaces; `&&` joins commands"
     )
 
 
-# --- captures: a `>`, `2>` or `&>` with no target ----------------------------------
+# --- a `>`, `2>` or `&>` with no target is an error (decision 57: no captures) -------
 
-CAPTURES = [
-    ("make >", f"{S} W_TEXT[make] CAPTURE[>]"),
-    ("make 2>", f"{S} W_TEXT[make] CAPTURE[2>]"),
-    ("make &>", f"{S} W_TEXT[make] CAPTURE[&>]"),
-    ("make -j8 &>", f"{S} W_TEXT[make] W_TEXT[-j8] CAPTURE[&>]"),
-    ("(make -j8 &>)", f"{S} GROUP_OPEN[(] W_TEXT[make] W_TEXT[-j8] CAPTURE[&>] CLOSE[)]"),
-    ("make 2> && x", f"{S} W_TEXT[make] CAPTURE[2>] AND_AND[&&] W_TEXT[x]"),
-    ("make 2> || x", f"{S} W_TEXT[make] CAPTURE[2>] OR_OR[||] W_TEXT[x]"),
-    ("a | b 2>", f"{S} W_TEXT[a] PIPE[|] W_TEXT[b] CAPTURE[2>]"),
-    ("a 2> | b", f"{S} W_TEXT[a] CAPTURE[2>] PIPE[|] W_TEXT[b]"),
-    ("a 2> |> f", f"{S} W_TEXT[a] CAPTURE[2>] VPIPE[|>] PY[f]"),
-    ("a 2> ?> f", f"{S} W_TEXT[a] CAPTURE[2>] RPIPE[?>] PY[f]"),
-    ("a 2> ; b", f"{S} W_TEXT[a] CAPTURE[2>] SEMI[;] {S} W_TEXT[b]"),
-    ("a 2> &", f"{S} W_TEXT[a] CAPTURE[2>] AMP[&]"),
-    ("a 2> # c", f"{S} W_TEXT[a] CAPTURE[2>] COMMENT[# c]"),
-    ("a 2>\nb", f"{S} W_TEXT[a] CAPTURE[2>] NEWLINE[\\n] {S} W_TEXT[b]"),
+UNTARGETED = [
+    ("make >", f"{S} W_TEXT[make] REDIR[>] ERROR[>]"),
+    ("make 2>", f"{S} W_TEXT[make] REDIR[2>] ERROR[2>]"),
+    ("make &>", f"{S} W_TEXT[make] REDIR[&>] ERROR[&>]"),
+    ("make -j8 &>", f"{S} W_TEXT[make] W_TEXT[-j8] REDIR[&>] ERROR[&>]"),
+    ("(make -j8 &>)", f"{S} GROUP_OPEN[(] W_TEXT[make] W_TEXT[-j8] REDIR[&>] ERROR[&>] CLOSE[)]"),
+    ("make 2> && x", f"{S} W_TEXT[make] REDIR[2>] ERROR[2>] AND_AND[&&] W_TEXT[x]"),
+    ("a | b 2>", f"{S} W_TEXT[a] PIPE[|] W_TEXT[b] REDIR[2>] ERROR[2>]"),
+    ("a 2> | b", f"{S} W_TEXT[a] REDIR[2>] ERROR[2>] PIPE[|] W_TEXT[b]"),
+    ("a 2> |> f", f"{S} W_TEXT[a] REDIR[2>] ERROR[2>] VPIPE[|>] PY[f]"),
+    ("a 2> ; b", f"{S} W_TEXT[a] REDIR[2>] ERROR[2>] SEMI[;] {S} W_TEXT[b]"),
+    ("a 2> &", f"{S} W_TEXT[a] REDIR[2>] ERROR[2>] AMP[&]"),
+    ("a 2> # c", f"{S} W_TEXT[a] REDIR[2>] COMMENT[# c] ERROR[2>]"),
+    ("a 2>\nb", f"{S} W_TEXT[a] REDIR[2>] ERROR[2>] NEWLINE[\\n] {S} W_TEXT[b]"),
     ("a 2> f", f"{S} W_TEXT[a] REDIR[2>] W_TEXT[f]"),
-    ("a 2> f &>", f"{S} W_TEXT[a] REDIR[2>] W_TEXT[f] CAPTURE[&>]"),
+    ("a 2> f &>", f"{S} W_TEXT[a] REDIR[2>] W_TEXT[f] REDIR[&>] ERROR[&>]"),
 ]  # fmt: skip
 
 
-@pytest.mark.parametrize(("text", "expected"), CAPTURES)
-def test_captures(text: str, expected: str) -> None:
+@pytest.mark.parametrize(("text", "expected"), UNTARGETED)
+def test_a_redirection_without_target_is_an_error(text: str, expected: str) -> None:
     assert show(text) == expected
 
 
@@ -150,7 +147,7 @@ def test_a_redirection_right_after_one_without_target_is_an_error() -> None:
     assert show("a <2>&1") == f"{S} W_TEXT[a] REDIR[<] ERROR[<] REDIR[2>&1]"
 
 
-def test_a_prefix_cannot_tell_a_capture_from_a_target_to_come() -> None:
+def test_a_prefix_has_a_redirection_that_may_get_its_target() -> None:
     assert show("make 2>", stop=7) == f"{S} W_TEXT[make] REDIR[2>]"
     assert show("make 2> ", stop=8) == f"{S} W_TEXT[make] REDIR[2>]"
 
@@ -163,7 +160,6 @@ CONTINUATION = [
     ("a &&\nb", f"{S} W_TEXT[a] AND_AND[&&] CONT[\\n] W_TEXT[b]"),
     ("a ||\nb", f"{S} W_TEXT[a] OR_OR[||] CONT[\\n] W_TEXT[b]"),
     ("a |>\nf", f"{S} W_TEXT[a] VPIPE[|>] CONT[\\n] PY[f]"),
-    ("a ?>\nf", f"{S} W_TEXT[a] RPIPE[?>] CONT[\\n] PY[f]"),
     ("a <|\nf", f"{S} W_TEXT[a] LPIPE[<|] CONT[\\n] PY[f]"),
     ("a |$\nb", f"{S} W_TEXT[a] UPIPE[|$] CONT[\\n] W_TEXT[b]"),
     ("a \\\nb", f"{S} W_TEXT[a] CONT[\\\\n] W_TEXT[b]"),
@@ -171,7 +167,7 @@ CONTINUATION = [
     ("ls |\n  grep", f"{S} W_TEXT[ls] PIPE[|] CONT[\\n] W_TEXT[grep]"),
     ("a &\nb", f"{S} W_TEXT[a] AMP[&] NEWLINE[\\n] {S} W_TEXT[b]"),
     ("a\nb", f"{S} W_TEXT[a] NEWLINE[\\n] {S} W_TEXT[b]"),
-    ("a 2>\nb", f"{S} W_TEXT[a] CAPTURE[2>] NEWLINE[\\n] {S} W_TEXT[b]"),
+    ("a 2>\nb", f"{S} W_TEXT[a] REDIR[2>] ERROR[2>] NEWLINE[\\n] {S} W_TEXT[b]"),
 ]  # fmt: skip
 
 

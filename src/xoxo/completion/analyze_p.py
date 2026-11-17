@@ -1,7 +1,8 @@
 """Contexts in Python text (ARCHITECTURE.md §13.1, §13.5), read from the tokens.
 
 Only what the text shows is used: a chain of plain names (`os.path`), the fixed types
-of `$(…)`, `?(…)`, `$?` and of the left side of a value pipe that is a Unix pipeline.
+of `$(…)`, `![…]`, `!(…)`, `$?` and of the left side of a value pipe that is a Unix
+pipeline.
 A base that needs inference (a call, a subscript) gives ``Nothing``.
 """
 
@@ -19,7 +20,7 @@ from xoxo.completion.contexts import (
     PyStrPath,
     Typed,
 )
-from xoxo.runtime.types import Result
+from xoxo.runtime.types import Job, Result
 from xoxo.syntax.source import Span
 from xoxo.syntax.tokens import (
     PAREN_OPENERS,
@@ -31,7 +32,13 @@ from xoxo.syntax.tokens import (
 )
 
 _INFERENCE = Nothing("needs inference")
-_PIPES = frozenset({Tok.VPIPE, Tok.RPIPE, Tok.LPIPE, Tok.UPIPE})
+# The fixed type of each delimited form: what a value pipe or a `.` after it works on.
+_FORM_TYPES: dict[Tok, Typed] = {
+    Tok.SUBST_OPEN: Typed(str),
+    Tok.RESULT_OPEN: Typed(Result),
+    Tok.JOB_OPEN: Typed(Job),
+}
+_PIPES = frozenset({Tok.VPIPE, Tok.LPIPE, Tok.UPIPE})
 # Tokens that, just before the cursor, leave no name to complete.
 _FINISHED = frozenset({Tok.PY_CLOSE, Tok.PY_STR, Tok.CLOSE, Tok.VAR, Tok.STATUS})
 
@@ -140,7 +147,8 @@ class _Reader:
         return Attr(tuple(names))
 
     def _closed_form(self, i: int) -> PyBase | Nothing:
-        """The type of `$(…)` (text) and `?(…)` (a Result) that ends at ``real[i]``."""
+        """The type of `$(…)` (text), `![…]` (a Result) and `!(…)` (a Job) that ends at
+        ``real[i]``."""
         depth = 0
         for j in range(i, -1, -1):
             kind = self.real[j].kind
@@ -149,18 +157,14 @@ class _Reader:
             elif kind in PAREN_OPENERS:
                 depth -= 1
                 if depth == 0:
-                    if kind is Tok.SUBST_OPEN:
-                        return Typed(str)
-                    return Typed(Result) if kind is Tok.RESULT_OPEN else _INFERENCE
+                    return _FORM_TYPES.get(kind, _INFERENCE)
         return _INFERENCE
 
     def _pipe_value(self, i: int) -> PyBase | Nothing:
         """The value that the value pipe at ``real[i]`` passes on."""
         pipe = self.real[i]
         if self._is_stage_of_unix_stage(pipe):
-            return {Tok.VPIPE: Typed(str), Tok.RPIPE: Typed(Result)}.get(
-                pipe.kind, _INFERENCE
-            )
+            return Typed(str) if pipe.kind is Tok.VPIPE else _INFERENCE
         if pipe.kind is not Tok.VPIPE or i == 0:
             return _INFERENCE
         left = self.real[i - 1]

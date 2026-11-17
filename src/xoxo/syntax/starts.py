@@ -1,8 +1,8 @@
 """Classification of a statement start as Unix or Python (ARCHITECTURE.md §7.3).
 
-``classify_statement`` applies the six rules of §7.3 in order to the text at the first
-character of a statement. It is a pure function of the text: the scanner calls it and
-acts on the answer.
+``classify_statement`` applies the rules of §7.3 in order to the text at the first
+character of a statement (the `![`/`!(` half of rule 6 comes before the look-aheads). It
+is a pure function of the text: the scanner calls it and acts on the answer.
 """
 
 import re
@@ -61,6 +61,9 @@ def classify_statement(
             return _file_default(text, pos, eof_is_eol, first_in_file)
         if after.isidentifier() or (after == "(" and default is Mode.P):
             return Start(Mode.P, Tok.DECORATOR_AT, pos + 1)
+    # Rule 6, its `![` and `!(` half (decision 57): a form that makes a process object.
+    if text.startswith(("![", "!("), pos):
+        return Start(Mode.P)
     word_end = _first_word_end(text, pos)
     # Rule 4: assignment (OPEN-1).
     if _is_assignment(text, word_end, eof_is_eol):

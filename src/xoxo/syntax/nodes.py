@@ -43,7 +43,16 @@ class Hole:
     """A xoxo form inside Python text, replaced by a placeholder when lowering."""
 
     span: Span
-    node: UList | UPipeline | Capture | ResultForm | EnvRef | StatusRef | UPipeRHS
+    node: (
+        UList
+        | UPipeline
+        | Capture
+        | ResultForm
+        | JobForm
+        | EnvRef
+        | StatusRef
+        | UPipeRHS
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,7 +93,7 @@ class UList:
     ops: tuple[Literal["&&", "||"], ...]
     tail: PRegion | None  # `@ X` as last operand
     background: bool  # trailing `&`
-    context: Literal["stmt", "open", "capture", "result", "group"]
+    context: Literal["stmt", "open", "capture", "result", "job", "group"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,7 +104,6 @@ class UPipeline:
     bang: bool
     elements: tuple[UCommand | Group, ...]
     joins: tuple[Literal["|", "|&"], ...]
-    capture: frozenset[Literal["out", "err"]]  # target-less `>`, `2>`, `&>`
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,13 +189,21 @@ class Status:
     in_dq: bool
 
 
+# The streams a form captures, resolved from its flags (SPEC §4.3).
+Streams = frozenset[Literal["out", "err"]]
+STDOUT: Streams = frozenset({"out"})
+NO_STREAMS: Streams = frozenset()
+
+
 @dataclass(frozen=True, slots=True)
 class Capture:
-    """`$(L)`, in a word (``in_dq`` says whether inside double quotes) or in P."""
+    """`$(L)` or `$(-e L)`, in a word (``in_dq`` says whether inside double quotes) or
+    in P. Without flags it captures stdout."""
 
     span: Span
     body: tuple[UList, ...]
     in_dq: bool = False
+    streams: Streams = STDOUT
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,10 +220,20 @@ WordPart = Lit | Var | Status | Capture | PySubst
 
 @dataclass(frozen=True, slots=True)
 class ResultForm:
-    """`?(L)`."""
+    """`![L]` or `![-oe L]`: one list; it captures nothing without flags."""
 
     span: Span
     body: UList
+    streams: Streams = NO_STREAMS
+
+
+@dataclass(frozen=True, slots=True)
+class JobForm:
+    """`!(p)` or `!(-o p)`: one pipeline of commands, started and not waited for."""
+
+    span: Span
+    pipeline: UPipeline
+    streams: Streams = NO_STREAMS
 
 
 @dataclass(frozen=True, slots=True)

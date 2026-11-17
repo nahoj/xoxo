@@ -11,12 +11,15 @@ from typing import Literal
 
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.nodes import (
+    NO_STREAMS,
+    STDOUT,
     Capture,
     EnvAssign,
     EnvRef,
     Group,
     Guard,
     Hole,
+    JobForm,
     Lit,
     Module,
     Pipe,
@@ -27,6 +30,7 @@ from xoxo.syntax.nodes import (
     ResultForm,
     Status,
     StatusRef,
+    Streams,
     Text,
     UCommand,
     UList,
@@ -44,8 +48,6 @@ from xoxo.syntax.tokens import Frame, Mode, QuoteFrame, Tok, Token
 # What the user sees for a token kind the parser does not handle yet.
 _NOT_IMPLEMENTED = {
     Tok.AMP: "`&`",
-    Tok.CAPTURE: "captures",
-    Tok.RPIPE: "`?>`",
     Tok.OPEN_U: "`$ `",
 }
 # The redirection operators as (fd, operation, fd merged into when it is a `dup`).
@@ -91,7 +93,10 @@ _TAIL_ENDS = _PIPELINE_ENDS | {Tok.AMP}
 # A pipeline after `|$` may stand in a P bracket, whose closer ends it too.
 _U_ENDS = _TAIL_ENDS | {Tok.PY_CLOSE}
 # The list contexts whose last operand must end in a command (decision 57).
-_VALUE_FORMS = frozenset({"capture", "result"})
+_VALUE_FORMS = frozenset({"capture", "result", "job"})
+# The closer of each form that takes capture flags.
+_CLOSERS_OF = {"$(": ")", "![": "]", "!(": ")"}
+_STREAM_FLAGS: dict[str, Literal["out", "err"]] = {"o": "out", "e": "err"}
 # Tokens of Python text that stay as they are in the source.
 _P_TEXT = frozenset(
     {
@@ -132,7 +137,7 @@ class _Parser:
         self.i = 0
         self.guards = _guard_indices(src.text, tokens)
         self.flow = _Flow()  # of the region read last
-        self._forms: list[str] = []  # the openers of the `$(` and `?(` being read
+        self._forms: list[str] = []  # the openers of the `$(`, `![`, `!(` being read
 
     # --- helpers -------------------------------------------------------------------
 
@@ -200,6 +205,9 @@ class _Parser:
                     continue
                 case Tok.RESULT_OPEN:
                     pieces.hole(self._result_form())
+                    continue
+                case Tok.JOB_OPEN:
+                    pieces.hole(self._job_form())
                     continue
                 case Tok.SUBST_OPEN:
                     self.i += 1
@@ -316,28 +324,101 @@ class _Parser:
         return Hole(ulist.span, ulist)
 
     def _result_form(self) -> Hole:
-        """`?(L)`: one list, which `;` or a newline cannot split (A§8)."""
+        """`![L]`, `![-oe L]`: one list, which `;` or a newline cannot split (A§8)."""
         opener = self._next()
-        self._forms.append("?(")
+        streams = self._streams(opener, "![", NO_STREAMS)
         body = self._lists(opener, "result")
         self._forms.pop()
         closer = self._peek()
         if closer is None:
-            raise self._fail(opener, "unclosed `?(`")
+            raise self._fail(opener, "unclosed `![`")
         if not body:
             raise self._fail_span(Span(opener.start, closer.end), "missing command")
         if len(body) > 1:
             raise self._fail_span(
-                body[1].span, "`?(…)` holds one list", "use `$(…)` or a group"
+                body[1].span, "`![…]` holds one list", "use `$(…)` or a group"
             )
         self.i += 1
         whole = Span(opener.start, closer.end)
-        return Hole(whole, ResultForm(whole, body[0]))
+        return Hole(whole, ResultForm(whole, body[0], streams))
+
+    def _job_form(self) -> Hole:
+        """`!(p)`, `!(-o p)`: one pipeline of commands (A§8)."""
+        opener = self._next()
+        streams = self._streams(opener, "!(", NO_STREAMS)
+        body = self._lists(opener, "job")
+        self._forms.pop()
+        closer = self._peek()
+        if closer is None:
+            raise self._fail(opener, "unclosed `!(`")
+        if not body:
+            raise self._fail_span(Span(opener.start, closer.end), "missing command")
+        if len(body) > 1:
+            raise self._fail_span(
+                body[1].span, "`!(…)` holds one pipeline", "use `![…]` or a group"
+            )
+        pipeline = self._job_pipeline(body[0])
+        self.i += 1
+        whole = Span(opener.start, closer.end)
+        return Hole(whole, JobForm(whole, pipeline, streams))
+
+    def _job_pipeline(self, ulist: UList) -> UPipeline:
+        """The pipeline of commands that `!(…)` holds: no `&&`, `||`, `@ X`, group,
+        value pipe or `!`."""
+        match ulist:
+            case UList(
+                operands=(PRegion(pieces=(Hole(node=UPipeline() as pipeline),)),),
+                tail=None,
+            ) if not pipeline.bang and all(
+                isinstance(e, UCommand) for e in pipeline.elements
+            ):
+                return pipeline
+        raise self._fail_span(
+            ulist.span,
+            "`!(…)` holds one pipeline of commands",
+            "use `![…]` for a list, a group or `!`",
+        )
+
+    def _streams(self, opener: Token, form: str, default: Streams) -> Streams:
+        """The flags right after ``opener`` resolved against the form's ``default``
+        (SPEC §4.3): a lowercase letter adds a stream, an uppercase one removes it. A
+        flag that changes nothing, an unknown letter and `$(…)` left with no stream
+        are errors. Registers ``form`` as the one being read."""
+        self._forms.append(form)
+        token = self._peek()
+        if token is None or token.kind is not Tok.CAPTURE_FLAGS:
+            return default
+        self.i += 1
+        streams = set(default)
+        for offset, letter in enumerate(str(token.value)):
+            span = Span(token.start + 1 + offset, token.start + 2 + offset)
+            name = _STREAM_FLAGS.get(letter.lower())
+            if name is None:
+                raise self._fail_span(
+                    span,
+                    f"unknown capture flag `{letter}`",
+                    "flags are `o` and `e` (add a stream), `O` and `E` (remove it)",
+                )
+            adds = letter.islower()
+            if adds == (name in streams):
+                state = "already captured" if adds else "not captured anyway"
+                raise self._fail_span(
+                    span, f"`{letter}` changes nothing: {name} is {state} here"
+                )
+            if adds:
+                streams.add(name)
+            else:
+                streams.discard(name)
+        if not streams:
+            raise self._fail_span(
+                _span(token), f"`{form}…{_CLOSERS_OF[form]}` would capture nothing"
+            )
+        return frozenset(streams)
 
     def _list(
         self,
         previous: Token,
-        context: Literal["stmt", "open", "capture", "result", "group"],
+        context: Literal["stmt", "open", "capture", "result", "job", "group"],
         start: int | None = None,
     ) -> UList:
         """pipeline (`&&` or `||` pipeline)* [`&&` or `||` `@ X`]: the list that starts
@@ -377,13 +458,14 @@ class _Parser:
     ) -> None:
         """`$(git log |> len)`: the form holds a command; the Python part goes out."""
         opener = self._forms[-1]
+        closer = _CLOSERS_OF[opener]
         pipe = flow.top[0]
         inside = self.src.text[first : pipe.span.start].strip()
         outside = self.src.text[pipe.span.start : operand.span.end].strip()
         raise self._fail_span(
             operand.span,
-            f"`{opener}…)` must end in a command, not Python code",
-            f"write `{opener}{inside}) {outside}`",
+            f"`{opener}…{closer}` must end in a command, not Python code",
+            f"write `{opener}{inside}{closer} {outside}`",
         )
 
     def _operand(self, previous: Token) -> PRegion:
@@ -423,6 +505,13 @@ class _Parser:
                 self.i += 1
                 joins.append(_JOINS[token.kind])
                 elements.append(self._element(token))
+            elif token.kind is Tok.AMP and self._forms:
+                opener = self._forms[-1]
+                raise self._fail(
+                    token,
+                    f"`&` is not allowed inside `{opener}…{_CLOSERS_OF[opener]}`",
+                    "use `!(p)` for a job you keep",
+                )
             elif token.kind in _U_ENDS or token.kind in _VALUE_PIPES:
                 break
             else:
@@ -439,9 +528,7 @@ class _Parser:
             raise self._fail_span(redir.span, message)
         begin = elements[0].span.start if bang is None else bang.start
         span = Span(begin, elements[-1].span.end)
-        return UPipeline(
-            span, bang is not None, tuple(elements), tuple(joins), frozenset()
-        )
+        return UPipeline(span, bang is not None, tuple(elements), tuple(joins))
 
     def _element(self, previous: Token) -> UCommand | Group:
         """A group where one starts, else a command."""
@@ -609,7 +696,7 @@ class _Parser:
 
     def _capture(self, opener: Token, *, in_dq: bool) -> Capture:
         """`$(L)` or `$(A; B)` (newlines separate too); the opener is read."""
-        self._forms.append("$(")
+        streams = self._streams(opener, "$(", STDOUT)
         lists = self._lists(opener, "capture")
         self._forms.pop()
         closer = self._peek()
@@ -618,10 +705,10 @@ class _Parser:
         if not lists:
             raise self._fail_span(Span(opener.start, closer.end), "missing command")
         self.i += 1
-        return Capture(Span(opener.start, closer.end), lists, in_dq)
+        return Capture(Span(opener.start, closer.end), lists, in_dq, streams)
 
     def _lists(
-        self, opener: Token, context: Literal["capture", "result", "group"]
+        self, opener: Token, context: Literal["capture", "result", "job", "group"]
     ) -> tuple[UList, ...]:
         """The lists up to the `)` that closes ``opener``'s form (not consumed) or the
         end of the tokens. `;` and newlines separate them, comments may stand between

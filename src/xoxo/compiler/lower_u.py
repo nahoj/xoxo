@@ -18,6 +18,7 @@ from xoxo.compiler import abi
 from xoxo.compiler.checks import check_function_side
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.nodes import (
+    STDOUT,
     Capture,
     EnvAssign,
     Group,
@@ -91,6 +92,8 @@ class ULowering:
     def capture(self, node: Capture) -> ast.Call:
         """`$(A; B)` as `O.capture(lambda: A, lambda: B)`; no `await`, `yield` or `:=`
         in the lists (decision 26)."""
+        if node.streams != STDOUT:
+            raise self.unsupported(node.span, "capture flags")
         thunks = self._thunks(node.body, "`$(…)`", checked=False)
         return self.at(call(abi.CAPTURE, thunks, []), node.span)
 

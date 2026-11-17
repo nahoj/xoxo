@@ -8,17 +8,12 @@ import re
 
 from xoxo.syntax.scan_state import AFTER_AMPERSAND, VALUE_PIPES, ScanState
 from xoxo.syntax.scan_u import emit_u, ends_header, word_boundary, word_part
-from xoxo.syntax.tokens import (
-    Mode,
-    PRegionFrame,
-    Tok,
-    Token,
-    UListFrame,
-)
+from xoxo.syntax.tokens import FLAG_OPENERS, Mode, PRegionFrame, Tok, UListFrame
 
 # Redirections that start with a digit: only at the start of a word.
 _FD_REDIRECT = re.compile(r"2>&1|1>&2|2>>|2>")
-_CAPTURING = frozenset({">", "2>", "&>"})  # redirections that may have no target
+# A flag word: `-` and letters, then whitespace (`$(-)` and `$(-1)` are commands).
+_FLAGS = re.compile(r"-([A-Za-z]+)")
 _ANY_REDIRECT = ("&>>", "&>", "<<<", "<", ">&2", ">>", ">")
 
 # Previous tokens after which a newline continues the list (§10).
@@ -50,17 +45,34 @@ def scan_u_list(state: ScanState, frame: UListFrame) -> None:
     elif char == ")":
         _ends_command(state, frame)
         _close(state, frame, pos)
+    elif char == "]" and frame.opener is Tok.RESULT_OPEN and frame.square == 0:
+        _ends_command(state, frame)
+        state.pop()
+        state.emit(Tok.CLOSE, pos, pos + 1, state.mode_of(state.top))
+    elif char == "-" and _capture_flags(state, frame, pos):
+        return
     elif char == ":" and frame.in_header and ends_header(state, pos):
         _ends_command(state, frame)
         state.pop()  # the colon ends the header: the Python frame below reads it
     elif char in "12" and boundary and (fd_redirect := _FD_REDIRECT.match(text, pos)):
         _redirect_op(state, frame, pos, fd_redirect.group())
-    elif char == "?" and text.startswith("?>", pos) and state.space_before(pos):
-        _value_pipe(state, frame, pos, "?>")
     elif char == "@" and _open_p(state, frame, pos):
         return
     else:
         word_part(state, frame, pos, boundary)
+
+
+def _capture_flags(state: ScanState, frame: UListFrame, pos: int) -> bool:
+    """The flag word right after `$(`, `![` or `!(`: `-oe`, `-eO` (A§4.3)."""
+    if frame.opener not in FLAG_OPENERS or frame.after is not None:
+        return False
+    if pos != frame.start + 2:
+        return False
+    flags = _FLAGS.match(state.text, pos)
+    if flags is None or not state.space_after(flags.end()):
+        return False
+    emit_u(state, frame, Tok.CAPTURE_FLAGS, pos, flags.end(), flags.group(1))
+    return True
 
 
 def finish_u(state: ScanState) -> None:
@@ -74,10 +86,10 @@ def finish_u(state: ScanState) -> None:
 
 
 def _ends_command(state: ScanState, frame: UListFrame) -> None:
-    """A command ends: a pending redirection is a capture; `NAME=v` alone is bad."""
+    """A command ends: a pending redirection has no target; `NAME=v` alone is bad."""
     if frame.redir_pending:
         frame.redir_pending = False
-        _untargeted_redirect(state, command_ends=True)
+        _untargeted_redirect(state)
     if frame.assigns:
         frame.assigns = False
         state.error_at(
@@ -88,25 +100,14 @@ def _ends_command(state: ScanState, frame: UListFrame) -> None:
         )
 
 
-def _untargeted_redirect(state: ScanState, *, command_ends: bool) -> None:
-    """The redirection just read got no target: a capture, or an error.
-
-    It is a capture (A§7.5) when the command ends here and the operator is one
-    that can capture. The ERROR token overlaps the redirection it refers to.
-    """
+def _untargeted_redirect(state: ScanState) -> None:
+    """The redirection just read got no target: an error, overlapping it."""
     tokens = state.tokens
     index = len(tokens) - 1
     while tokens[index].kind in (Tok.COMMENT, Tok.CONT):
         index -= 1
     token = tokens[index]
-    if token.kind is not Tok.REDIR:
-        return
-    if command_ends and token.value in _CAPTURING:
-        tokens[index] = Token(
-            Tok.CAPTURE, token.start, token.end, token.mode, token.space_before,
-            token.value,
-        )  # fmt: skip
-    else:
+    if token.kind is Tok.REDIR:
         state.error_at(token.start, token.end, f"`{token.value}` needs a target")
 
 
@@ -134,7 +135,8 @@ def _semicolon(state: ScanState, frame: UListFrame, pos: int) -> None:
 
 
 def _close(state: ScanState, frame: UListFrame, pos: int) -> None:
-    if frame.delimited:
+    """A `)`: it closes `$(`, `!(` and a group; `![` has its own closer, `]`."""
+    if frame.delimited and frame.opener is not Tok.RESULT_OPEN:
         state.pop()
         state.emit(Tok.CLOSE, pos, pos + 1, state.mode_of(state.top))
     elif state.paren_closes_below():
@@ -180,7 +182,7 @@ def _list_operator(
 
 
 def _value_pipe(state: ScanState, frame: UListFrame, pos: int, operator: str) -> None:
-    """`|>`, `?>`, `<|` (a Python stage follows) and `|$ ` (a pipeline follows)."""
+    """`|>`, `<|` (a Python stage follows) and `|$ ` (a pipeline follows)."""
     _ends_command(state, frame)
     if frame.pipeline_only:
         state.pop()  # value pipes are left associative: the pipeline ends here
@@ -203,9 +205,17 @@ def _ampersand(state: ScanState, frame: UListFrame, pos: int) -> None:
     elif text.startswith(("&>>", "&>"), pos):
         _angle(state, frame, pos)
     else:
-        _ends_command(state, frame)
         rest = state.after_ampersand(pos)
-        if rest and not rest.startswith(AFTER_AMPERSAND):
+        ends = (
+            (*AFTER_AMPERSAND, "]")
+            if frame.opener is Tok.RESULT_OPEN
+            else AFTER_AMPERSAND
+        )
+        bad = bool(rest) and not rest.startswith(ends)
+        if bad:
+            frame.redir_pending = False  # the error below says what `2> &1` meant
+        _ends_command(state, frame)
+        if bad:
             state.error(
                 pos,
                 pos + 1,
@@ -236,7 +246,7 @@ def _angle(state: ScanState, frame: UListFrame, pos: int) -> None:
 
 def _redirect_op(state: ScanState, frame: UListFrame, pos: int, op: str) -> None:
     if frame.redir_pending:  # a redirection right after one that has no target
-        _untargeted_redirect(state, command_ends=False)
+        _untargeted_redirect(state)
         frame.redir_pending = False
     emit_u(state, frame, Tok.REDIR, pos, pos + len(op), op)
     if not op.endswith(("&1", "&2")):  # `2>&1`, `1>&2`, `>&2` have no target

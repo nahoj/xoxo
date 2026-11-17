@@ -19,6 +19,7 @@ import re
 from typing import Literal
 
 from xoxo.completion.contexts import (
+    CaptureFlags,
     CmdArg,
     CmdName,
     Context,
@@ -70,6 +71,8 @@ def insertion(cand: Candidate, ctx: Context) -> tuple[str, int]:
             return cand.name + ("}" if braced else ""), span.start
         case User(span=span):
             return cand.name + "/", span.start
+        case CaptureFlags(span=span):
+            return cand.name, span.start
         case Py(span=span):
             return cand.name, span.start
         case PyStrPath(prefix, quote, span):

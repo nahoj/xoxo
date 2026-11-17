@@ -11,6 +11,7 @@ from tests.fakes import FakeSources
 from xoxo.completion import routes
 from xoxo.completion.analyze import analyze
 from xoxo.completion.contexts import (
+    CaptureFlags,
     CmdArg,
     CmdName,
     Context,
@@ -27,7 +28,7 @@ from xoxo.completion.results import ProviderResult
 
 NAMES = (
     "commands", "env", "users", "python", "paths", "directories", "executables",
-    "carapace",
+    "carapace", "flags",
 )  # fmt: skip
 
 
@@ -56,6 +57,7 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> Counter[str]:
             PyStrPath: fakes["paths"],
             EnvVar: fakes["env"],
             User: fakes["users"],
+            CaptureFlags: fakes["flags"],
             Py: fakes["python"],
             Nothing: None,
         },
@@ -87,6 +89,8 @@ def expected_provider(ctx: Context) -> str | None:
             return "env"
         case User():
             return "users"
+        case CaptureFlags():
+            return "flags"
         case Py():
             return "python"
     return None
@@ -133,6 +137,7 @@ def test_every_kind_of_context_is_in_the_table() -> None:
         EnvAssignVal,
         EnvVar,
         User,
+        CaptureFlags,
         Py,
         PyStrPath,
         Nothing,

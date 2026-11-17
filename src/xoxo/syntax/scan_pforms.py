@@ -1,6 +1,6 @@
 """The xoxo forms inside Python text (ARCHITECTURE.md §7.4).
 
-`$NAME`, `$?`, `$(`, `?(`, the open form `$ `, the value pipes, `|$ `, and the
+`$NAME`, `$?`, `$(`, `![`, `!(`, the open form `$ `, the value pipes, `|$ `, and the
 operators `&&`, `||`, `&` that end a Python stage of a Unix list. ``scan_p`` calls
 these; each returns whether it read the operator at ``pos``, when it may not.
 """
@@ -48,23 +48,26 @@ def dollar(state: ScanState, frame: PFrame, pos: int) -> None:
         )
 
 
-def question(state: ScanState, frame: PFrame, pos: int) -> bool:
-    """`?(` opens a Result form and `?>` is a value pipe; else a plain `?`."""
-    if state.text.startswith("?(", pos):
+def bang(state: ScanState, frame: PFrame, pos: int) -> bool:
+    """`![` opens a Result form (closed by `]`) and `!(` a Job form; else the `!` is
+    not ours (`!=`)."""
+    text = state.text
+    if text.startswith("![", pos):
         _open_list(state, frame, pos, Tok.RESULT_OPEN)
-        return True
-    if state.text.startswith("?>", pos):
-        _value_pipe(state, frame, pos, Tok.RPIPE)
-        return True
-    return False
+    elif text.startswith("!(", pos):
+        _open_list(state, frame, pos, Tok.JOB_OPEN)
+    else:
+        return False
+    return True
 
 
 def _open_list(state: ScanState, frame: PFrame, pos: int, kind: Tok) -> None:
-    """`$(` or `?(`: a U list closed by `)`. Not yet allowed in f-string fields,
-    but scanned all the same, so that completion still sees where it is."""
+    """`$(`, `![` or `!(`: a U list closed by `)` (`]`). Not yet allowed in f-string
+    fields, but scanned all the same, so that completion still sees where it is."""
     if isinstance(frame, PFieldFrame):
+        closer = "]" if kind is Tok.RESULT_OPEN else ")"
         state.not_implemented(
-            pos, pos + 2, f"`{state.text[pos : pos + 2]}…)` in an f-string"
+            pos, pos + 2, f"`{state.text[pos : pos + 2]}…{closer}` in an f-string"
         )
     else:
         state.emit(kind, pos, pos + 2, Mode.P)
@@ -79,7 +82,7 @@ def _open_form(state: ScanState, frame: PFrame, pos: int) -> None:
             pos,
             pos + 1,
             "`$ ` is not allowed here",
-            "use `?(…)` for a Result or `$(…)` for the output",
+            "use `![…]` for a Result or `$(…)` for the output",
         )
         return
     state.emit(Tok.OPEN_U, pos, pos + 1, Mode.U)

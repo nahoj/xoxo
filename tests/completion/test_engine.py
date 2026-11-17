@@ -57,12 +57,24 @@ ROWS = [
     ("ls ~roo", [("root/", 4, 7)]),
     ("gi¦t status", [("gist ", 0, 2), ("git ", 0, 2)]),  # the text after the cursor
     ("# a comment", []),
+    # capture flags: the four letters, inserted at the cursor
+    ("x = $(-", [("o", 7, 7), ("e", 7, 7), ("O", 7, 7), ("E", 7, 7)]),
+    ("![-o", [("o", 4, 4), ("e", 4, 4), ("O", 4, 4), ("E", 4, 4)]),
+    ("x = $(-e g", [("gist ", 9, 10), ("git ", 9, 10), ("gs ", 9, 10)]),
 ]
 
 
 @pytest.mark.parametrize(("text", "expected"), ROWS)
 def test_complete(text: str, expected: list[tuple[str, int, int]]) -> None:
     assert complete(text) == expected
+
+
+def test_the_flag_letters_have_a_description() -> None:
+    result = Engine(sources()).complete("$(-", 3)
+    assert [(c.display, c.meta) for c in result.items][:2] == [
+        ("o", "capture stdout (adds it)"),
+        ("e", "capture stderr (adds it)"),
+    ]
 
 
 def test_display_and_meta() -> None:

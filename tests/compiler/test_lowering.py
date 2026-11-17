@@ -130,7 +130,7 @@ GOLDEN += [
     ("for $X in y: pass", "for O.env['X'] in y:\n    pass"),
     ("@ with a as $X: pass", "with a as O.env['X']:\n    pass"),
     ("@dec\ndef f(): pass", "@dec\ndef f():\n    pass"),
-    # `$ L` and `?(L)` (T5.5)
+    # `$ L` and `![L]` (T5.5)
     (
         'if $ git diff --quiet: print("clean")',
         "if O.run([O.cmd(['git', 'diff', '--quiet'])]):\n    print('clean')",
@@ -140,7 +140,7 @@ GOLDEN += [
         "while not O.run([O.cmd(['ping', '-c1', '-W1', 'h'],"
         " redirects=[O.redir(1, '>', '/dev/null')])]):\n    time.sleep(1)",
     ),
-    ("ok = ?(git diff --quiet)", "ok = O.run([O.cmd(['git', 'diff', '--quiet'])])"),
+    ("ok = ![git diff --quiet]", "ok = O.run([O.cmd(['git', 'diff', '--quiet'])])"),
     ("def f():\n    return $ make", "def f():\n    return O.run([O.cmd(['make'])])"),
     ("if $ grep -q x f: y()", "if O.run([O.cmd(['grep', '-q', 'x', 'f'])]):\n    y()"),
     ("if x and $ true: y()", "if x and O.run([O.cmd(['true'])]):\n    y()"),
@@ -193,7 +193,7 @@ GOLDEN += [
         "for f in xs:\n    $ wc -l @(f)",
         "for f in xs:\n    O.check(O.run([O.cmd(['wc', '-l', O.word(('value', f))])]))",
     ),
-    ("@ x = ?(a | b) or ?(c)", "x = O.run([O.cmd(['a']), O.cmd(['b'])], joins=('|',)) or O.run([O.cmd(['c'])])"),
+    ("@ x = ![a | b] or ![c]", "x = O.run([O.cmd(['a']), O.cmd(['b'])], joins=('|',)) or O.run([O.cmd(['c'])])"),
     ("if $ a:\n    pass\nelif $ b: y()", "if O.run([O.cmd(['a'])]):\n    pass\nelif O.run([O.cmd(['b'])]):\n    y()"),
 ]  # fmt: skip
 
@@ -218,7 +218,7 @@ LISTS = [
     ("a | b || c", "O.run([O.cmd(['a']), O.cmd(['b'])], joins=('|',)) or O.run([O.cmd(['c'])])"),
     ("x = $(cd /tmp && pwd)",
      "x = O.capture(lambda: O.run([O.cmd(['cd', '/tmp'])]) and O.run([O.cmd(['pwd'])]))"),
-    ("r = ?(a || b)", "r = O.run([O.cmd(['a'])]) or O.run([O.cmd(['b'])])"),
+    ("r = ![a || b]", "r = O.run([O.cmd(['a'])]) or O.run([O.cmd(['b'])])"),
     ("if $ a && b: x()",
      "if O.run([O.cmd(['a'])]) and O.run([O.cmd(['b'])]):\n    x()"),
     ("root = $(cd @(d) && git rev-parse --show-toplevel)",
@@ -298,7 +298,7 @@ CHECKED = [
     ("! true", "O.run([O.cmd(['true'])], bang=True)"),
     ("a && ! b", "O.run([O.cmd(['a'])]) and O.run([O.cmd(['b'])], bang=True)"),
     ("if $ make:\n    pass", "if O.run([O.cmd(['make'])]):\n    pass"),
-    ("x = ?(make)", "x = O.run([O.cmd(['make'])])"),
+    ("x = ![make]", "x = O.run([O.cmd(['make'])])"),
     ("x = $(a && b)",
      "x = O.capture(lambda: O.run([O.cmd(['a'])]) and O.run([O.cmd(['b'])]))"),
     # a body and a function are not the top level, even when it is interactive
@@ -334,7 +334,7 @@ EFFECTS = [
     ("@ True and $ true", None, "O.display(True and O.run([O.cmd(['true'])]))"),
     ("@ $HOME", None, "O.display(O.env['HOME'])"),
     ("@ $(ls)", None, "O.display(O.capture(lambda: O.run([O.cmd(['ls'])])))"),
-    ("@ ?(ls)", "O.run([O.cmd(['ls'])])", "O.display(O.run([O.cmd(['ls'])]))"),
+    ("@ ![ls]", "O.run([O.cmd(['ls'])])", "O.display(O.run([O.cmd(['ls'])]))"),
     ("@ 'doc'", '"""doc"""', "O.display('doc')"),
     ("@ ...", "...", "O.display(...)"),
     ("@ await f()", "await f()", "O.display(await f())"),
@@ -344,7 +344,7 @@ EFFECTS = [
     ("x = 1\n@ x + 1", None, "x = 1\nO.display(x + 1)"),
     # blocks and bodies: the rule applies even when interactive
     ("if a:\n    f()", "if a:\n    f()", "if a:\n    f()"),
-    ("if a:\n    ?(ls)", "if a:\n    O.run([O.cmd(['ls'])])", "if a:\n    O.run([O.cmd(['ls'])])"),
+    ("if a:\n    ![ls]", "if a:\n    O.run([O.cmd(['ls'])])", "if a:\n    O.run([O.cmd(['ls'])])"),
     ("if a:\n    $ make", "if a:\n    O.check(O.run([O.cmd(['make'])]))", "if a:\n    O.check(O.run([O.cmd(['make'])]))"),
     ("if a:\n    make", None, None),
     ("if a:\n    ls -la", None, None),
@@ -460,7 +460,7 @@ def test_env_augmented_assignment_and_del() -> None:
 
 
 def test_status_is_the_last_result() -> None:
-    _, namespace = run("x = ?(false)\nrc = $?.rc\nok = bool($?)", FakeBackend([(1,)]))
+    _, namespace = run("x = ![false]\nrc = $?.rc\nok = bool($?)", FakeBackend([(1,)]))
     assert (namespace["rc"], namespace["ok"]) == (1, False)
 
 
@@ -483,7 +483,7 @@ def test_a_succeeding_command_in_a_condition_takes_the_then() -> None:
 
 
 def test_a_result_form_holds_the_result_and_never_raises() -> None:
-    backend, namespace = run("r = ?(ls)\nbad = ?(false)", FakeBackend([(0,), (3,)]))
+    backend, namespace = run("r = ![ls]\nbad = ![false]", FakeBackend([(0,), (3,)]))
     assert (namespace["r"].rc, namespace["bad"].rc) == (0, 3)  # type: ignore[attr-defined]
     assert backend.started == [(Command(("ls",)),), (Command(("false",)),)]
 
@@ -549,7 +549,7 @@ def test_status_after_a_skipped_operand_is_the_one_that_ran() -> None:
 
 def test_a_list_keeps_the_operand_that_decided() -> None:
     _, namespace = run(
-        "a = ?(true && @ 5)\nb = ?(false || false)", FakeBackend([(0,), (1,), (2,)])
+        "a = ![true && @ 5]\nb = ![false || false]", FakeBackend([(0,), (1,), (2,)])
     )
     assert namespace["a"] == 5
     assert namespace["b"].rc == 2  # type: ignore[attr-defined]
@@ -859,6 +859,28 @@ def test_the_other_spec_lines_are_not_implemented_yet(text: str) -> None:
         compile_xoxo(SourceFile("<spec>", text), interactive=True)
 
 
+# Capture flags lower in T6.9, `!(…)` in T6.10: until then they say so.
+@pytest.mark.parametrize(
+    ("text", "what", "span"),
+    [
+        ("x = ![-e make]", "capture flags", (4, 14)),
+        ("x = ![-oe make].err", "capture flags", (4, 15)),
+        ("x = $(-e make)", "capture flags", (4, 14)),
+        ("echo $(-e make)", "capture flags", (5, 15)),
+        ("j = !(make)", "`!(…)`", (4, 11)),
+        ("!(-o make).wait()", "`!(…)`", (0, 10)),
+    ],
+)
+def test_flags_and_jobs_are_not_implemented_yet(
+    text: str, what: str, span: tuple[int, int]
+) -> None:
+    with pytest.raises(XoxoSyntaxError) as raised:
+        compile_xoxo(SourceFile("<t>", text), interactive=True)
+    diagnostic = raised.value.diagnostic
+    assert diagnostic.message == f"{what}: not implemented yet"
+    assert (diagnostic.span.start, diagnostic.span.end) == span
+
+
 # Fragments that start and end redirections, pipes and prefixes.
 REDIRECTION_FRAGMENTS = [
     "> f",
@@ -873,6 +895,16 @@ REDIRECTION_FRAGMENTS = [
     "(",
     ")",
     "! (a)",
+    "|>",
+    "<|",
+    "|$ ",
+    "x |> .a",
+    "(x |> f)",
+    "![",
+    "!(",
+    "]",
+    "$(-e ",
+    "![-o ",
 ]
 
 

@@ -12,6 +12,7 @@ from functools import partial
 from typing import Any
 
 from xoxo.completion.contexts import (
+    CaptureFlags,
     CmdArg,
     CmdName,
     Context,
@@ -23,7 +24,15 @@ from xoxo.completion.contexts import (
     Redir,
     User,
 )
-from xoxo.completion.providers import carapace, commands, env, paths, python, users
+from xoxo.completion.providers import (
+    carapace,
+    commands,
+    env,
+    flags,
+    paths,
+    python,
+    users,
+)
 from xoxo.completion.results import ProviderResult
 from xoxo.completion.sources import Sources
 
@@ -33,6 +42,7 @@ Provider = Callable[[Any, Sources], ProviderResult]
 COMMANDS: Provider = commands.provide
 ENV: Provider = env.provide
 USERS: Provider = users.provide
+FLAGS: Provider = flags.provide
 PYTHON: Provider = python.provide
 PATHS: Provider = paths.provide
 DIRECTORIES: Provider = partial(paths.provide, dirs_only=True)
@@ -49,6 +59,7 @@ ROUTES: dict[type[Context], Provider | None] = {
     PyStrPath: PATHS,
     EnvVar: ENV,
     User: USERS,
+    CaptureFlags: FLAGS,
     Py: PYTHON,
     Nothing: None,
 }

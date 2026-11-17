@@ -60,7 +60,6 @@ def test_structure_of_a_statement() -> None:
     pipeline = operand.pieces[0].node
     assert pipeline.joins == ("|",)
     assert pipeline.bang is False
-    assert pipeline.capture == frozenset()
     assert [w.parts[0].text for w in pipeline.elements[0].words] == ["ls", "-la"]
     assert pipeline.elements[0].words[1].parts[0].quoted is False
     spans = [pipeline.span, pipeline.elements[0].span, hole.span]
@@ -94,16 +93,16 @@ ERRORS = [
     ("x = $(a ;; b)", "empty statement", (9, 10)),
     ("x = $(; a)", "empty statement", (6, 7)),
     ("x = $(a &&", "missing command after `&&`", (8, 10)),
-    ("x = ?(a; b)", "`?(…)` holds one list", (9, 10)),
-    ("x = ?(a\nb)", "`?(…)` holds one list", (8, 9)),
-    ("x = ?(a\n# c\nb)", "`?(…)` holds one list", (12, 13)),
-    ("x = ?(a ;; b)", "empty statement", (9, 10)),
+    ("x = ![a; b]", "`![…]` holds one list", (9, 10)),
+    ("x = ![a\nb]", "`![…]` holds one list", (8, 9)),
+    ("x = ![a\n# c\nb]", "`![…]` holds one list", (12, 13)),
+    ("x = ![a ;; b]", "empty statement", (9, 10)),
     ("echo @()", "empty `@()`", (5, 8)),
     ("echo @( )", "empty `@()`", (5, 9)),
     ("echo @(\n)", "empty `@()`", (5, 9)),
     ("echo @(# c\n)", "empty `@()`", (5, 12)),
-    ("x = ?()", "missing command", (4, 7)),
-    ("x = ?(ls", "unclosed `?(`", (4, 6)),
+    ("x = ![]", "missing command", (4, 7)),
+    ("x = ![ls", "unclosed `![`", (4, 6)),
     ("return $ \n", "missing command", (7, 8)),
     ("a &&", "missing command after `&&`", (2, 4)),
     ("a ||\n", "missing command after `||`", (2, 4)),
@@ -113,7 +112,7 @@ ERRORS = [
     ("a && @ x || b", "`@ X` must be the last operand", (9, 11)),
     ("a && @", "`@` needs an expression", (5, 6)),
     ("a && @ # c", "`@` needs an expression", (5, 6)),
-    ("x = ?(a 2>)", "captures: not implemented yet", (8, 10)),
+    ("x = ![a 2>]", "`2>` needs a target", (8, 10)),
     ("a )", "unexpected `)`", (2, 3)),
     ("()", "missing command", (0, 2)),
     ("(\n)", "missing command", (0, 3)),
@@ -125,7 +124,7 @@ ERRORS = [
     ("(a) x", "a group takes redirections, not arguments", (4, 5)),
     ("(a) > f x", "a group takes redirections, not arguments", (8, 9)),
     ("(a) &", "`&`: not implemented yet", (4, 5)),
-    ("(a) &>", "captures: not implemented yet", (4, 6)),
+    ("(a) &>", "`&>` needs a target", (4, 6)),
     ("(a;; b)", "empty statement", (3, 4)),
     ("(; a)", "empty statement", (1, 2)),
     # a redirection alone has nothing to apply to
@@ -235,7 +234,7 @@ PYTHON_TABLE = [
 ]  # fmt: skip
 
 
-# `$ L` and `?(L)` in Python text (T5.5); `:open` and `:result` name the list's context.
+# `$ L` and `![L]` in Python text (T5.5); `:open` and `:result` name the list's context.
 OPEN_TABLE = [
     ('if $ git diff --quiet: print("clean")',
      '(module "if " (ulist:open (pipe (cmd git diff --quiet))) ": print(\\"clean\\")")'),
@@ -249,23 +248,23 @@ OPEN_TABLE = [
     ("if $ ls # c\n    x", '(module "if " (ulist:open (pipe (cmd ls))) " # c\\n    x")'),
     ("if $ a:\n  pass\nelif $ b: 1",
      '(module "if " (ulist:open (pipe (cmd a))) ":\\n  pass\\nelif " (ulist:open (pipe (cmd b))) ": 1")'),
-    ("ok = ?(git diff --quiet)",
+    ("ok = ![git diff --quiet]",
      '(module "ok = " (result (ulist:result (pipe (cmd git diff --quiet)))))'),
-    ("x = f(?(ls), 2)", '(module "x = f(" (result (ulist:result (pipe (cmd ls)))) ", 2)")'),
-    ("@ x = ?(a) + ?(b)",
+    ("x = f(![ls], 2)", '(module "x = f(" (result (ulist:result (pipe (cmd ls)))) ", 2)")'),
+    ("@ x = ![a] + ![b]",
      '(module "x = " (result (ulist:result (pipe (cmd a)))) " + " (result (ulist:result (pipe (cmd b)))))'),
-    ("x = ?(a | b > f)",
+    ("x = ![a | b > f]",
      '(module "x = " (result (ulist:result (pipe (cmd a) (cmd b (redir 1 > f))))))'),
-    ("x = ?(a\n)", '(module "x = " (result (ulist:result (pipe (cmd a)))))'),
-    ("x = ?(ls # c\n)", '(module "x = " (result (ulist:result (pipe (cmd ls)))))'),
-    ("x = ?(ls\n# c\n)", '(module "x = " (result (ulist:result (pipe (cmd ls)))))'),
-    ("x = ?(\nls\n)", '(module "x = " (result (ulist:result (pipe (cmd ls)))))'),
+    ("x = ![a\n]", '(module "x = " (result (ulist:result (pipe (cmd a)))))'),
+    ("x = ![ls # c\n]", '(module "x = " (result (ulist:result (pipe (cmd ls)))))'),
+    ("x = ![ls\n# c\n]", '(module "x = " (result (ulist:result (pipe (cmd ls)))))'),
+    ("x = ![\nls\n]", '(module "x = " (result (ulist:result (pipe (cmd ls)))))'),
     ("x = $(ls\n# c\nb)",
      '(module "x = " (capture (ulist:capture (pipe (cmd ls))) (ulist:capture (pipe (cmd b)))))'),
     ("x = $(# c\nls)", '(module "x = " (capture (ulist:capture (pipe (cmd ls)))))'),
     ("x = $(a; # c\n b;)",
      '(module "x = " (capture (ulist:capture (pipe (cmd a))) (ulist:capture (pipe (cmd b)))))'),
-    ("x = ?(a |\n  b)", '(module "x = " (result (ulist:result (pipe (cmd a) (cmd b)))))'),
+    ("x = ![a |\n  b]", '(module "x = " (result (ulist:result (pipe (cmd a) (cmd b)))))'),
 ]  # fmt: skip
 
 
@@ -291,7 +290,7 @@ LIST_TABLE = [
     ("$ a && b", "(module (ulist (and (pipe (cmd a)) (pipe (cmd b)))))"),
     ("x = $(cd /tmp && pwd)",
      '(module "x = " (capture (ulist:capture (and (pipe (cmd cd /tmp)) (pipe (cmd pwd))))))'),
-    ("r = ?(a || b)", '(module "r = " (result (ulist:result (or (pipe (cmd a)) (pipe (cmd b))))))'),
+    ("r = ![a || b]", '(module "r = " (result (ulist:result (or (pipe (cmd a)) (pipe (cmd b))))))'),
     ("x = $(a && b; c)",
      '(module "x = " (capture (ulist:capture (and (pipe (cmd a)) (pipe (cmd b)))) (ulist:capture (pipe (cmd c)))))'),
     ("if $ a && b: x()",
@@ -402,8 +401,8 @@ def test_chains(text: str, expected: str) -> None:
 CHAIN_ERRORS = [
     ("x = $(git log |> len)", "`$(…)` must end in a command, not Python code",
      "write `$(git log) |> len`", (6, 20)),
-    ("x = ?(a |> f)", "`?(…)` must end in a command, not Python code",
-     "write `?(a) |> f`", (6, 12)),
+    ("x = ![a |> f]", "`![…]` must end in a command, not Python code",
+     "write `![a] |> f`", (6, 12)),
     ("x = $(a && b |> f)", "`$(…)` must end in a command, not Python code",
      "write `$(a && b) |> f`", (11, 17)),
     ("echo $(a |> f)", "`$(…)` must end in a command, not Python code",
@@ -451,6 +450,100 @@ def test_the_region_of_a_chain_starts_at_its_pipeline() -> None:
     assert isinstance(region.pieces[0], nodes.Hole)
 
 
+# Capture forms (T6.8, decision 57): `(result …)`, `(job …)`, `(capture …)`; the streams
+# are shown when they are not the form's default (`$(`: out; `![`, `!(`: none).
+FORM_TABLE = [
+    ("![make]", "(module (result (ulist:result (pipe (cmd make)))))"),
+    ("![-oe make -j8]", "(module (result err+out (ulist:result (pipe (cmd make -j8)))))"),
+    ("![-o make]", "(module (result out (ulist:result (pipe (cmd make)))))"),
+    ("![-e make]", "(module (result err (ulist:result (pipe (cmd make)))))"),
+    ("x = ![[ -f x ]]",
+     '(module "x = " (result (ulist:result (pipe (cmd [ -f x ])))))'),
+    ("![ls *.[ch]]", "(module (result (ulist:result (pipe (cmd ls *.[ch])))))"),
+    ("x = ![a && b]",
+     '(module "x = " (result (ulist:result (and (pipe (cmd a)) (pipe (cmd b))))))'),
+    ("x = ![a && @ f()]",
+     '(module "x = " (result (ulist:result (and (pipe (cmd a)) (pregion expr "f()")))))'),
+    ("!(make)", "(module (job (pipe (cmd make))))"),
+    ("!(-o pytest)", "(module (job out (pipe (cmd pytest))))"),
+    ("j = !(-oe make -j8)", '(module "j = " (job err+out (pipe (cmd make -j8))))'),
+    ("!(a | b)", "(module (job (pipe (cmd a) (cmd b))))"),
+    ("!(a > f)", "(module (job (pipe (cmd a (redir 1 > f)))))"),
+    ("$(-e make)",
+     "(module (ulist (pipe (cmd (word (capture err+out (ulist:capture (pipe (cmd make)))))))))"),
+    ("$(-eO make)",
+     "(module (ulist (pipe (cmd (word (capture err (ulist:capture (pipe (cmd make)))))))))"),
+    ("echo $(-e make)",
+     "(module (ulist (pipe (cmd echo (word (capture err+out (ulist:capture (pipe (cmd make)))))))))"),
+    ('echo "$(-e make)"',
+     '(module (ulist (pipe (cmd echo (word dq(capture err+out (ulist:capture (pipe (cmd make)))))))))'),
+    ("$(-eE ls)", "(module (ulist (pipe (cmd (word (capture (ulist:capture (pipe (cmd ls)))))))))"),
+    ("![-e make].err",
+     '(module (result err (ulist:result (pipe (cmd make)))) ".err")'),
+    ("x = $(\nls)", '(module "x = " (capture (ulist:capture (pipe (cmd ls)))))'),
+    ("x = $(-e\nls)", '(module "x = " (capture err+out (ulist:capture (pipe (cmd ls)))))'),
+    ("x = $(- ls)", '(module "x = " (capture (ulist:capture (pipe (cmd - ls)))))'),
+    ("x = $(-1)", '(module "x = " (capture (ulist:capture (pipe (cmd -1)))))'),
+    ("if $ a: ![b]", '(module "if " (ulist:open (pipe (cmd a))) ": " (result (ulist:result (pipe (cmd b)))))'),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), FORM_TABLE)
+def test_capture_forms(text: str, expected: str) -> None:
+    assert sexpr(parse(SourceFile("t", text))) == expected
+
+
+FORM_ERRORS = [
+    ("$(-o ls)", "`o` changes nothing: out is already captured here", None, (3, 4)),
+    ("$(-O ls)", "`$(…)` would capture nothing", None, (2, 4)),
+    ("$(-eOO ls)", "`O` changes nothing: out is not captured anyway here", None, (5, 6)),
+    ("$(-ee ls)", "`e` changes nothing: err is already captured here", None, (4, 5)),
+    ("![-O ls]", "`O` changes nothing: out is not captured anyway here", None, (3, 4)),
+    ("![-oo ls]", "`o` changes nothing: out is already captured here", None, (4, 5)),
+    ("![-x ls]", "unknown capture flag `x`",
+     "flags are `o` and `e` (add a stream), `O` and `E` (remove it)", (3, 4)),
+    ("!(-oX ls)", "unknown capture flag `X`",
+     "flags are `o` and `e` (add a stream), `O` and `E` (remove it)", (4, 5)),
+    ("!(a && b)", "`!(…)` holds one pipeline of commands",
+     "use `![…]` for a list, a group or `!`", (2, 8)),
+    ("!((a; b))", "`!(…)` holds one pipeline of commands",
+     "use `![…]` for a list, a group or `!`", (2, 8)),
+    ("!(! a)", "`!(…)` holds one pipeline of commands",
+     "use `![…]` for a list, a group or `!`", (2, 5)),
+    ("!(a; b)", "`!(…)` holds one pipeline", "use `![…]` or a group", (5, 6)),
+    ("!(ls |> len)", "`!(…)` must end in a command, not Python code",
+     "write `!(ls) |> len`", (2, 11)),
+    ("![ls |> len]", "`![…]` must end in a command, not Python code",
+     "write `![ls] |> len`", (2, 11)),
+    ("$(ls |> len)", "`$(…)` must end in a command, not Python code",
+     "write `$(ls) |> len`", (2, 11)),
+    ("![make &]", "`&` is not allowed inside `![…]`", "use `!(p)` for a job you keep", (7, 8)),
+    ("!(make &)", "`&` is not allowed inside `!(…)`", "use `!(p)` for a job you keep", (7, 8)),
+    ("$(make &)", "`&` is not allowed inside `$(…)`", "use `!(p)` for a job you keep", (7, 8)),
+    ("echo ![ls]", "`![…]` and `!(…)` are not words",
+     "a Result or a Job is not an argument; use `$(…)` for the output", (5, 7)),
+    ("echo !(ls)", "`![…]` and `!(…)` are not words",
+     "a Result or a Job is not an argument; use `$(…)` for the output", (5, 7)),
+    ("ls >", "`>` needs a target", None, (3, 4)),
+    ("?(ls)", "`(` inside a word", "quote it, or use `$(…)` or `@(…)`", (1, 2)),
+    ("x = ![ls", "unclosed `![`", None, (4, 6)),
+    ("x = !(ls", "unclosed `!(`", None, (4, 6)),
+    ("x = !()", "missing command", None, (4, 7)),
+    ("x = ![ls )", "unexpected `)`", None, (9, 10)),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "message", "hint", "span"), FORM_ERRORS)
+def test_capture_form_errors(
+    text: str, message: str, hint: str | None, span: tuple[int, int]
+) -> None:
+    with pytest.raises(XoxoSyntaxError) as info:
+        parse(SourceFile("t", text))
+    diagnostic = info.value.diagnostic
+    assert (diagnostic.message, diagnostic.hint) == (message, hint)
+    assert (diagnostic.span.start, diagnostic.span.end) == span
+
+
 # `@(X)` in words (T5.6): `(py …)` is the region, `dq` marks one inside "…".
 SUBST_TABLE = [
     ('git commit -m @(f"wip {n}")',
@@ -481,7 +574,7 @@ def test_python_text(text: str, expected: str) -> None:
 
 def test_a_result_form_with_two_lists_has_a_hint() -> None:
     with pytest.raises(XoxoSyntaxError) as raised:
-        parse(SourceFile("t", "x = ?(a; b)"))
+        parse(SourceFile("t", "x = ![a; b]"))
     assert raised.value.diagnostic.hint == "use `$(…)` or a group"
 
 
@@ -672,15 +765,15 @@ def test_spans_of_redirections() -> None:
     ("text", "span"),
     [("ls >", (3, 4)), ("ls 2>", (3, 5)), ("ls &>", (3, 5)), ("ls > | wc", (3, 4))],
 )
-def test_a_redirection_without_a_target_is_a_capture_for_later(
+def test_a_redirection_without_a_target_is_an_error(
     text: str, span: tuple[int, int]
 ) -> None:
-    with pytest.raises(XoxoSyntaxError, match="captures: not implemented yet") as info:
+    with pytest.raises(XoxoSyntaxError, match="needs a target") as info:
         parse(SourceFile("t", text))
     assert (info.value.diagnostic.span.start, info.value.diagnostic.span.end) == span
 
 
-def test_a_redirection_that_cannot_capture_needs_a_target() -> None:
+def test_other_redirections_need_a_target() -> None:
     with pytest.raises(XoxoSyntaxError, match="`<` needs a target"):
         parse(SourceFile("t", "cat <"))
     with pytest.raises(XoxoSyntaxError, match="`>` needs a target"):

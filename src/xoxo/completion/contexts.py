@@ -120,6 +120,15 @@ class User:
 
 
 @dataclass(frozen=True, slots=True)
+class CaptureFlags:
+    """The flag word right after `$(`, `![` or `!(` (`$(-e`): one more letter. ``span``
+    is empty, at the cursor."""
+
+    prefix: str
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
 class Names:
     """Python names: the namespace, builtins, keywords."""
 
@@ -176,5 +185,15 @@ class Nothing:
 
 
 # The contexts with something to complete: a typed prefix and the span it replaces.
-Located = CmdName | CmdArg | Redir | EnvAssignVal | EnvVar | User | Py | PyStrPath
+Located = (
+    CmdName
+    | CmdArg
+    | Redir
+    | EnvAssignVal
+    | EnvVar
+    | User
+    | CaptureFlags
+    | Py
+    | PyStrPath
+)
 Context = Located | Nothing

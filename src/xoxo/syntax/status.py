@@ -21,7 +21,7 @@ from xoxo.syntax.tokens import (
 # continuation (a backslash, or a newline after such an operator).
 _CONTINUING = frozenset(
     {
-        Tok.PIPE, Tok.PIPE_AMP, Tok.AND_AND, Tok.OR_OR, Tok.VPIPE, Tok.RPIPE,
+        Tok.PIPE, Tok.PIPE_AMP, Tok.AND_AND, Tok.OR_OR, Tok.VPIPE,
         Tok.LPIPE, Tok.UPIPE, Tok.CONT,
     }
 )  # fmt: skip

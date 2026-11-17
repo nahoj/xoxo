@@ -73,8 +73,8 @@ ROWS: list[tuple[str, list[Piece], type[ast.AST], str]] = [
     ("x = $A + 1", [("copy", 0, "x = "), ("replace", (4, 6), "__xh0__"), ("copy", 6, " + 1")], ast.Name, "$A"),
     ("x = $LONG_NAME + 1", [("copy", 0, "x = "), ("replace", (4, 14), "h"), ("copy", 14, " + 1")], ast.BinOp, "$LONG_NAME + 1"),
     # a hole over two lines, replaced by a one-line name: the next line moves up
-    ("x = ?(ls\n -l)\ny = 2", [("copy", 0, "x = "), ("replace", (4, 13), "__xh0__"), ("copy", 13, "\ny = 2")], ast.Assign, "x = ?(ls\n -l)"),
-    ("x = ?(ls\n -l)\ny = 2", [("copy", 0, "x = "), ("replace", (4, 13), "__xh0__"), ("copy", 13, "\ny = 2")], ast.Constant, "2"),
+    ("x = ![ls\n -l]\ny = 2", [("copy", 0, "x = "), ("replace", (4, 13), "__xh0__"), ("copy", 13, "\ny = 2")], ast.Assign, "x = ![ls\n -l]"),
+    ("x = ![ls\n -l]\ny = 2", [("copy", 0, "x = "), ("replace", (4, 13), "__xh0__"), ("copy", 13, "\ny = 2")], ast.Constant, "2"),
     # a dropped `@ ` at the start of a line
     ("@ x = 1\n@ y = 2", [("copy", 2, "x = 1\n"), ("copy", 10, "y = 2")], ast.Assign, "x = 1"),
     # multibyte text before and after a hole (columns are bytes)
@@ -99,7 +99,7 @@ def test_remap(
 
 
 def test_a_node_on_a_later_line_after_a_multiline_hole() -> None:
-    src_text = "x = ?(ls\n -l)\ny = 2"
+    src_text = "x = ![ls\n -l]\ny = 2"
     pieces: list[Piece] = [
         ("copy", 0, "x = "),
         ("replace", (4, 13), "__xh0__"),

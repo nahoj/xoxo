@@ -19,8 +19,27 @@ P_FORMS = [
     ("if $?: pass",
      f"{P} PY[if] STATUS[$?] HEADER_COLON[:] {P} PY[pass]"),
     ("x = $(ls)", f"{P} PY[x] PY[=] SUBST_OPEN[$(] W_TEXT[ls] CLOSE[)]"),
-    ("x = ?(make -j8 &>)",
-     f"{P} PY[x] PY[=] RESULT_OPEN[?(] W_TEXT[make] W_TEXT[-j8] CAPTURE[&>] CLOSE[)]"),
+    ("x = ![make -j8]",
+     f"{P} PY[x] PY[=] RESULT_OPEN[![] W_TEXT[make] W_TEXT[-j8] CLOSE[]]"),
+    ("x = ![-oe make -j8]",
+     f"{P} PY[x] PY[=] RESULT_OPEN[![] CAPTURE_FLAGS[-oe] W_TEXT[make] W_TEXT[-j8] CLOSE[]]"),
+    ("j = !(-o pytest)",
+     f"{P} PY[j] PY[=] JOB_OPEN[!(] CAPTURE_FLAGS[-o] W_TEXT[pytest] CLOSE[)]"),
+    ("x = $(-eO make)",
+     f"{P} PY[x] PY[=] SUBST_OPEN[$(] CAPTURE_FLAGS[-eO] W_TEXT[make] CLOSE[)]"),
+    ("x = ![[ -f x ]]",
+     f"{P} PY[x] PY[=] RESULT_OPEN[![] W_TEXT[[] W_TEXT[-f] W_TEXT[x] W_TEXT[]] CLOSE[]]"),
+    ("x = ![ls *.[ch]]",
+     f"{P} PY[x] PY[=] RESULT_OPEN[![] W_TEXT[ls] W_TEXT[*.[ch]] CLOSE[]]"),
+    ("![ls].err", f"{P} RESULT_OPEN[![] W_TEXT[ls] CLOSE[]] PY[.] PY[err]"),
+    ("x = $(-) $(-1)",
+     f"{P} PY[x] PY[=] SUBST_OPEN[$(] W_TEXT[-] CLOSE[)] SUBST_OPEN[$(] W_TEXT[-1] CLOSE[)]"),
+    ("x = $( -e ls)",
+     f"{P} PY[x] PY[=] SUBST_OPEN[$(] W_TEXT[-e] W_TEXT[ls] CLOSE[)]"),
+    ("x = $(ls -e)", f"{P} PY[x] PY[=] SUBST_OPEN[$(] W_TEXT[ls] W_TEXT[-e] CLOSE[)]"),
+    ("x = $(-e\nls)",
+     f"{P} PY[x] PY[=] SUBST_OPEN[$(] CAPTURE_FLAGS[-e] CONT[\\n] W_TEXT[ls] CLOSE[)]"),
+    ("echo $(-e make)", f"{S} W_TEXT[echo] SUBST_OPEN[$(] CAPTURE_FLAGS[-e] W_TEXT[make] CLOSE[)]"),
     ("x = f($(ls), 1)",
      f"{P} PY[x] PY[=] PY[f] PY_OPEN[(] SUBST_OPEN[$(] W_TEXT[ls] CLOSE[)] PY[,] PY[1] PY_CLOSE[)]"),
     ("n = $(git rev-list --count HEAD |> int)",
@@ -111,7 +130,7 @@ def test_open_form_rejected(text: str) -> None:
     result = scanned(text, default=Mode.P if text.startswith("  ") else Mode.U)
     errors = [d for d in result.diagnostics if "`$ ` is not allowed here" in d.message]
     assert errors
-    assert errors[0].hint == "use `?(…)` for a Result or `$(…)` for the output"
+    assert errors[0].hint == "use `![…]` for a Result or `$(…)` for the output"
 
 
 def test_open_form_inside_at_paren_is_an_error() -> None:
@@ -209,7 +228,6 @@ VALUE_PIPES = [
      f"{P} OPEN_P[@] PY[rows] VPIPE[|>] PY[json] PY[.] PY[dumps] UPIPE[|$] W_TEXT[jq] "
      "W_TEXT[.]"),
     ("@ f <| x", f"{P} OPEN_P[@] PY[f] LPIPE[<|] PY[x]"),
-    ("@ x ?> f", f"{P} OPEN_P[@] PY[x] RPIPE[?>] PY[f]"),
     ("x = (y |$ cat)",
      f"{P} PY[x] PY[=] PY_OPEN[(] PY[y] UPIPE[|$] W_TEXT[cat] PY_CLOSE[)]"),
     ("x = y |$PAGER", f"{P} PY[x] PY[=] PY[y] PY[|] VAR[$PAGER]"),
@@ -288,8 +306,6 @@ FSTRINGS = [
      f'{P} PY[x] PY[=] PY_STR[f"{{] PY[a] PY_STR[}} {{] VAR[$B] PY_STR[:>5}}"]'),
     ('x = f"{$(ls)}"',
      f'{P} PY[x] PY[=] PY_STR[f"{{] ERROR[$(] W_TEXT[ls] CLOSE[)] PY_STR[}}"]'),
-    ('x = f"{?(ls)}"',
-     f'{P} PY[x] PY[=] PY_STR[f"{{] ERROR[?(] W_TEXT[ls] CLOSE[)] PY_STR[}}"]'),
     ('x = f"{$ ls}"', f'{P} PY[x] PY[=] PY_STR[f"{{] ERROR[$] PY[ls] PY_STR[}}"]'),
     ('x = f"{$?}"', f'{P} PY[x] PY[=] PY_STR[f"{{] STATUS[$?] PY_STR[}}"]'),
     ('x = f"{x["$"]}"', f'{P} PY[x] PY[=] PY_STR[f"{{] PY[x] PY_OPEN[[] PY_STR["$"] PY_CLOSE[]] PY_STR[}}"]'),
@@ -314,7 +330,8 @@ NESTED_FRAMES = [
     ("echo @(os.pa", ["MODULE", "U_LIST", "P_REGION"]),
     ('echo "n=@(len(to', ["MODULE", "U_LIST", "U_DQ", "P_REGION", "P_BRACKET"]),
     # row 34
-    ("x = ?(git st", ["MODULE", "P_REGION", "U_LIST"]),
+    ("x = ![git st", ["MODULE", "P_REGION", "U_LIST"]),
+    ("x = !(git st", ["MODULE", "P_REGION", "U_LIST"]),
     ("x = print($(ls |> .sp", ["MODULE", "P_REGION", "P_BRACKET", "U_LIST", "P_REGION"]),
     # row 33, 39, 40, 42, 46
     ("@ rows |> json.dumps |$ jq |", ["MODULE", "P_REGION", "U_LIST"]),

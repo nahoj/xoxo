@@ -14,7 +14,7 @@ from xoxo.syntax.tokens import PAREN_OPENERS, Frame, FrameKind, Tok, Token
 _BOUNDARIES = frozenset(
     {
         Tok.STMT_U, Tok.OPEN_U, Tok.PIPE, Tok.PIPE_AMP, Tok.AND_AND, Tok.OR_OR,
-        Tok.SEMI, Tok.AMP, Tok.UPIPE, Tok.NEWLINE, Tok.VPIPE, Tok.RPIPE, Tok.LPIPE,
+        Tok.SEMI, Tok.AMP, Tok.UPIPE, Tok.NEWLINE, Tok.VPIPE, Tok.LPIPE,
         Tok.OPEN_P,
     }
 )  # fmt: skip
@@ -96,8 +96,10 @@ def read_command(tokens: list[Token], frame: Frame) -> CommandView:
             depth += (kind in PAREN_OPENERS) - (kind is Tok.CLOSE)
         elif kind in _BOUNDARIES:
             view = CommandView(kind)
-        elif kind in (Tok.REDIR, Tok.CAPTURE):
-            view.redirect_pending = kind is Tok.REDIR and not _is_dup(token)
+        elif kind is Tok.CAPTURE_FLAGS:
+            pass  # not a word: the command still starts after it
+        elif kind is Tok.REDIR:
+            view.redirect_pending = not _is_dup(token)
         elif kind is Tok.ENV_ASSIGN:
             view.words.append(WordView("assign", [token]))
         elif kind in _PARTS or kind in PAREN_OPENERS or kind in (Tok.CLOSE, Tok.ERROR):

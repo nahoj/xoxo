@@ -24,7 +24,7 @@ _EFFECTS = (ast.Call, ast.Await, ast.Yield, ast.YieldFrom)
 
 def check_effect(stmt: ast.Expr, src: SourceFile) -> None:
     """Refuse an expression statement that is not a call, `await`, `yield`, a string
-    or `...`. (A U form such as `?(ls)` is a call once lowered; the caller checks the
+    or `...`. (A U form such as `![ls]` is a call once lowered; the caller checks the
     statement before that, so that a bare `$(…)` is refused too.)"""
     value = stmt.value
     if isinstance(value, _EFFECTS):

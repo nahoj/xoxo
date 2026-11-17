@@ -20,7 +20,7 @@ from xoxo.syntax.tokens import (
 
 BLANKS = " \t"
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")  # a variable name
-VALUE_PIPES = {"|>": Tok.VPIPE, "?>": Tok.RPIPE, "<|": Tok.LPIPE}
+VALUE_PIPES = {"|>": Tok.VPIPE, "<|": Tok.LPIPE}
 # What may follow a `&` that ends a statement (instead of an operand after it).
 AFTER_AMPERSAND = ("\n", "#", ")", ";")
 
@@ -31,9 +31,9 @@ _P_FRAMES = frozenset(
 
 
 def _closed_by_paren(frame: Frame) -> bool:
-    """Whether a `)` ends ``frame``: `$(`, `?(`, a group, `@(`, a bracket."""
+    """Whether a `)` ends ``frame``: `$(`, `!(`, a group, `@(`, a bracket."""
     if isinstance(frame, UListFrame):
-        return frame.delimited
+        return frame.delimited and frame.opener is not Tok.RESULT_OPEN
     return frame.opener is Tok.PSUBST_OPEN or (
         isinstance(frame, PBracketFrame) and frame.closer == ")"
     )
@@ -145,6 +145,13 @@ class ScanState:
     def paren_closes_below(self) -> bool:
         """Whether a `)` would end a frame below the top one."""
         return any(_closed_by_paren(f) for f in self.stack[:-1])
+
+    def bracket_closes_below(self) -> bool:
+        """Whether a `]` would end a frame below the top one: the `![` around it."""
+        return any(
+            isinstance(f, UListFrame) and f.opener is Tok.RESULT_OPEN
+            for f in self.stack[:-1]
+        )
 
     # --- writing -------------------------------------------------------------------
 

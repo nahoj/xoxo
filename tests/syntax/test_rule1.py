@@ -70,9 +70,9 @@ def check_prefixes(text: str, default: Mode) -> None:
 
 FRAGMENTS = [
     "ls", "-la", "x", "1", "git", "cd", "make", " ", "  ", "\n", "\n    ", ";", "#",
-    "|", "||", "&&", "&", "|&", "|>", "<|", "?>", "|$ ", "|$", "<", ">", ">>", "2>",
+    "|", "||", "&&", "&", "|&", "|>", "<|", "|$ ", "|$", "<", ">", ">>", "2>",
     "2>&1", "&>", "'", '"', "'''", '"""', "f'", 'f"', "\\", "\\\n", "$", "$ ", "@", "@ ",
-    "@@", "$X", "${X}", "${X:-d}", "$?", "$(", "?(", "@(", "(", ")", "[", "]", "{", "}",
+    "@@", "$X", "${X}", "${X:-d}", "$?", "$(", "![", "!(", "$(-e ", "@(", "(", ")", "[", "]", "{", "}",
     "{a,b}", "=", "==", "+=", ":", "if", "else", "for", "in", "def", "lambda", "not",
     "return", "import", ".", ",", "~", "*", "!", "=>", "FOO=1", "host:", "@deco",
     "$ ls", "@ x", "if $ a:", "x = $(ls)", "print(", "f(a, b)",
@@ -98,7 +98,7 @@ def test_modes_of_a_prefix_on_whole_lines(lines: str, tail: str) -> None:
 # Found by hypothesis: one scan leaves the whitespace bare, the other covers it with
 # the ERROR token of a whole literal, so the modes were compared against nothing.
 REGRESSIONS = [
-    ("f'{if $ a:\n    &&f'@(?>|$}=\n", Mode.P),
+    ("f'{if $ a:\n    &&f'@(|$}=\n", Mode.P),
     # the look-ahead of rule 4 stops at the line end, also inside a quote
     ("'\n'x = $(ls)", Mode.U),
     ('"""a\nb""" = 1', Mode.U),

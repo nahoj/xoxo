@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 Kind = Literal[
-    "command", "keyword", "alias", "file", "dir", "env", "user", "py", "value"
+    "command", "keyword", "alias", "file", "dir", "env", "user", "py", "value", "flag"
 ]
 
 

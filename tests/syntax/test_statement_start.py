@@ -132,6 +132,26 @@ def test_assignment_look_ahead_needs_the_whole_operator() -> None:
     assert marks("x", stop=1) == "STMT_U"
 
 
+# Rule 6, the `![` and `!(` half (decision 57): a first word that makes a process object.
+PROCESS_FORMS = [
+    ("![make]", Mode.U, "STMT_P"),
+    ("!(make)", Mode.U, "STMT_P"),
+    ("![-e make].err.splitlines()", Mode.U, "STMT_P"),
+    ("!(sleep 1).wait()", Mode.U, "STMT_P"),
+    ("![ls] = 1", Mode.U, "STMT_P"),
+    ("a; ![ls]", Mode.U, "STMT_U STMT_P"),
+    ("! ls", Mode.U, "STMT_U"),  # an inverted pipeline is still Unix
+    ("!ls", Mode.U, "STMT_U"),
+    ("echo ![ls]", Mode.U, "STMT_U"),
+    ("x = ![ls]", Mode.U, "STMT_P"),  # an assignment, as before
+]
+
+
+@pytest.mark.parametrize(("text", "default", "expected"), PROCESS_FORMS)
+def test_rule_6_process_forms(text: str, default: Mode, expected: str) -> None:
+    assert marks(text, default) == expected
+
+
 # (statement, the target that is reported)
 BAD_TARGETS = [
     ("a, b = 1, 2", "a, b"),

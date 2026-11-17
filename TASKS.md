@@ -1530,7 +1530,7 @@ measure state copies on the real backend; a version claim needs a run on that ve
 - [x] T6.5 Value pipes: parsing and rewriting
 - [x] T6.6 Value pipes: lowering `|>`
 - [x] T6.7 `<|` and `|$`
-- [ ] T6.8 Capture forms: syntax (`![…]`, `!(…)`, flags)
+- [x] T6.8 Capture forms: syntax (`![…]`, `!(…)`, flags)
 - [ ] T6.9 Capture forms: lowering and runtime (`O.result`, `$(` flags)
 - [ ] T6.10 Background: `p &`, `!(p)`, `Job`
 - [ ] T6.11 M6 end to end

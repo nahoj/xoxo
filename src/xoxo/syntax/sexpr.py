@@ -30,8 +30,10 @@ def sexpr(node: object) -> str:
         case n.UList(operands=operands, ops=ops, tail=tail, context=context):
             name = "ulist" if context == "stmt" else f"ulist:{context}"
             return f"({name} {_folded(ops, (*operands, *([tail] if tail else [])))})"
-        case n.ResultForm(body=body):
-            return f"(result {sexpr(body)})"
+        case n.ResultForm(body=body, streams=streams):
+            return f"(result{_streams(streams, n.NO_STREAMS)} {sexpr(body)})"
+        case n.JobForm(pipeline=pipeline, streams=streams):
+            return f"(job{_streams(streams, n.NO_STREAMS)} {sexpr(pipeline)})"
         case n.UPipeline(bang=bang, elements=elements, joins=joins):
             return f"(pipe{' !' if bang else ''}{_joined(elements, joins)})"
         case n.Group(body=body, redirects=redirects):
@@ -57,8 +59,9 @@ def sexpr(node: object) -> str:
             return ("dq" if in_dq else "") + form
         case n.PySubst(region=region, in_dq=in_dq):
             return ("dq" if in_dq else "") + f"(py{_items(region.pieces)})"
-        case n.Capture(body=body, in_dq=in_dq):
-            return ("dq" if in_dq else "") + f"(capture{_items(body)})"
+        case n.Capture(body=body, in_dq=in_dq, streams=streams):
+            shown = _streams(streams, n.STDOUT)
+            return ("dq" if in_dq else "") + f"(capture{shown}{_items(body)})"
         case n.EnvRef(name=name):
             return f"${name}"
         case n.StatusRef():
@@ -75,6 +78,13 @@ def sexpr(node: object) -> str:
             return f"({type(node).__name__}{values})"
         case _:
             return repr(node)
+
+
+def _streams(streams: frozenset[str], default: frozenset[str]) -> str:
+    """The streams of a capture form, unless they are its default: ` err+out`."""
+    if streams == default:
+        return ""
+    return " " + ("+".join(sorted(streams)) or "none")
 
 
 def _folded(ops: tuple[str, ...], operands: tuple[object, ...]) -> str:
