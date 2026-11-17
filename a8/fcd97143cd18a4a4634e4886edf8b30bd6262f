@@ -1,0 +1,14 @@
+NOTES/2026-11-17_xonsh-alignment-feedback.md
+  h_96cd7f7b70c4c3 1-55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a8fcd97143cd18a4a4634e4886edf8b30bd6262f",
+  "prompts": {},
+  "humans": {
+    "h_96cd7f7b70c4c3": {
+      "author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
