@@ -2,7 +2,7 @@
 
 Reviewer: Claude (Fable 5.2), 2026-11-16.
 
-Read: `SPEC.md` (all), `NOTES/archives/language.md`, `NOTES/architecture-input.md`,
+Read: `SPEC.md` (all), `NOTES/archives/language.md`, `archives/architecture-input.md`,
 `NOTES/2026-11-15_first_session.txt`, `NOTES/archives/xonsh-operator-precedence.md`,
 `../xonsh/xonsh/procs/specs.py`, parts of `built_ins.py`, `procs/pipelines.py`,
 `procs/proxies.py`, `environ.py` (xonsh at `b3c9e1e3`), and the precedence, pipes and

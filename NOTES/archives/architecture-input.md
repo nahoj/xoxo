@@ -1,5 +1,5 @@
 
-project structure: consistent with xonsh ecosystem = similar structure to a `../../xontrib-template` of the "uv-managed project with `hatchling` backend and PEP 735 dependency groups" variety. if uv not enough to drive everything, add mise for the rest.
+project structure: consistent with xonsh ecosystem = similar structure to a `../../../xontrib-template` of the "uv-managed project with `hatchling` backend and PEP 735 dependency groups" variety. if uv not enough to drive everything, add mise for the rest.
 
 prompt text: user expected to use starship or similar, so nothing beyond what ptk does by default.
 

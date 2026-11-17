@@ -1160,7 +1160,7 @@ tracebacks land on the xoxo source.
 - **Prompt** (`shell.prompt`): `config.prompt`, a string or a callable returning text
   with ANSI escapes (wrapped in ptk `ANSI`). Default `"$ "`. Starship, from `rc.xo`:
   `xoxo.config.prompt = lambda: $(starship prompt --status=@($?.rc))`. Nothing else
-  (no xonsh prompt fields), as asked in `NOTES/architecture-input.md`.
+  (no xonsh prompt fields), as asked in `NOTES/archives/architecture-input.md`.
 - **Job control**: xonsh's, through `setup_interactive` (E8). Background job
   notifications are printed by xonsh.
 - **Highlighting**: later. It falls out of the scanner: a ptk `Lexer` mapping token
