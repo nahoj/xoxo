@@ -1,0 +1,39 @@
+TASKS.md
+  s_ed4e6d14fca635::t_4fbcbfe0c2dfb2 1529
+src/xoxo/compiler/lower_u.py
+  s_ed4e6d14fca635::t_118971e10ad84f 75,93-99,101-103,106-118,126-128
+src/xoxo/syntax/sexpr.py
+  s_ed4e6d14fca635::t_d47cd94bf5555a 31-32
+tests/compiler/test_lowering.py
+  s_ed4e6d14fca635::t_cefa3bb61bee95 847-860
+  s_ed4e6d14fca635::t_abd914827357e2 236-285,516,518-539,817-818
+  s_ed4e6d14fca635::t_58ec21aac2bbcb 517
+  s_ed4e6d14fca635::t_3f4404596be0a8 819
+src/xoxo/syntax/parser.py
+  s_ed4e6d14fca635::t_d47cd94bf5555a 15,300-301,306-308,314,319-326,335-359
+  s_ed4e6d14fca635::t_c5fc366a7126c2 360
+tests/syntax/test_parser.py
+  s_ed4e6d14fca635::t_79444e96b4830a 5,429-430
+  s_ed4e6d14fca635::t_94e5ef60cd74c2 116-128,306-335,337-354
+  s_ed4e6d14fca635::t_77a6bf22b93673 336
+  s_ed4e6d14fca635::t_ca22b2023ede4c 355-356
+tests/e2e/test_scripts.py
+  s_ed4e6d14fca635::t_58ec21aac2bbcb 398-408
+  s_ed4e6d14fca635::t_4fbcbfe0c2dfb2 409-412
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fcf0ea138ddf14600ddc28a55dbe19ad5f719ff8",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
