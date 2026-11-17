@@ -1,0 +1,22 @@
+AGENTS.md
+  h_96cd7f7b70c4c3 1-8
+ARCHITECTURE.md
+  h_96cd7f7b70c4c3 1163
+NOTES/2026-11-16_spec-review-fable.md
+  h_96cd7f7b70c4c3 5
+NOTES/INTENT.md
+  h_96cd7f7b70c4c3 1-33
+NOTES/archives/architecture-input.md
+  h_96cd7f7b70c4c3 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "337e54003545b9b66e0fcd95ee6ac1fa3218ebfb",
+  "prompts": {},
+  "humans": {
+    "h_96cd7f7b70c4c3": {
+      "author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
