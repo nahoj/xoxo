@@ -1,0 +1,25 @@
+ARCHITECTURE.md
+  s_ed4e6d14fca635::t_0327bdf1a7670a 575,627
+src/xoxo/syntax/starts.py
+  s_ed4e6d14fca635::t_0327bdf1a7670a 153-155,158-159
+tests/syntax/test_scan_cache.py
+  s_ed4e6d14fca635::t_b8b5d53d692843 4,161-165
+tests/syntax/test_statement_start.py
+  s_ed4e6d14fca635::t_b8b5d53d692843 114-115
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a13ad234f712b7ca95cea8ce97544190cedfa8cf",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
