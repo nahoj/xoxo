@@ -1,0 +1,57 @@
+tests/e2e/test_scripts.py
+  s_ed4e6d14fca635::t_32a7dca7f9e501 427-444
+tests/syntax/test_parser.py
+  s_ed4e6d14fca635::t_b068b7e5945d52 493,495,497
+  s_ed4e6d14fca635::t_693a225486e951 494,496,498
+tests/fakes.py
+  s_ed4e6d14fca635::t_c94531f0e12d33 30-31,85-86
+tests/compiler/test_lowering.py
+  s_ed4e6d14fca635::t_751d7a50bc18cb 15-20
+  s_ed4e6d14fca635::t_32a7dca7f9e501 958
+  s_ed4e6d14fca635::t_b068b7e5945d52 148-149,202-204,229-230,240-241,321,357-358,368-369,574-575,577-578,856-862,892,900
+  s_ed4e6d14fca635::t_4b5d6cf875e8ef 231-239,949-957,959-974
+tests/runtime/test_types.py
+  s_ed4e6d14fca635::t_56d40965dff8c2 8,97-130
+tests/runtime/test_ops.py
+  s_ed4e6d14fca635::t_a9e7a710a2ed5a 14,224-227,757-877,879-889
+  s_ed4e6d14fca635::t_09f05f6f885960 177,241,257,483-484,486-487,512,516
+  s_ed4e6d14fca635::t_56d40965dff8c2 878
+tests/backend/test_xonsh_backend.py
+  s_ed4e6d14fca635::t_09f05f6f885960 283,302
+  s_ed4e6d14fca635::t_befaa7a9f1ce7e 404-447
+src/xoxo/compiler/abi.py
+  s_ed4e6d14fca635::t_a5adb32d308ab1 29-42
+  s_ed4e6d14fca635::t_48752b663a919e 16
+src/xoxo/runtime/types.py
+  s_ed4e6d14fca635::t_48752b663a919e 4,28-33,35-40,43-85,92,95,111
+src/xoxo/syntax/parser.py
+  s_ed4e6d14fca635::t_80b9dc78b3663a 461,464-465
+  s_ed4e6d14fca635::t_7bc5678d972aee 451-452,458-460,462-463,466
+  s_ed4e6d14fca635::t_a523c8eda6862f 467
+src/xoxo/compiler/lower_u.py
+  s_ed4e6d14fca635::t_a5adb32d308ab1 30,97-111,264-269
+  s_ed4e6d14fca635::t_8ace06b143c88a 270-271
+src/xoxo/compiler/lower.py
+  s_ed4e6d14fca635::t_a5adb32d308ab1 108
+TASKS.md
+  s_ed4e6d14fca635::t_c6cd68454be089 1534
+src/xoxo/runtime/ops.py
+  s_ed4e6d14fca635::t_48752b663a919e 39-51,251-255,257-263,268,273,278-310,354
+  s_ed4e6d14fca635::t_7bc5678d972aee 256
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "44bdf97f78918247c41ae7aba16601460d0c03bb",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
