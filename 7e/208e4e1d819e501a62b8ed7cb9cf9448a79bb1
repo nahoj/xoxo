@@ -1,0 +1,83 @@
+ARCHITECTURE.md
+  s_ed4e6d14fca635::t_77c9b7e7673fba 1058-1072
+  s_ed4e6d14fca635::t_e12554d8b90e0f 999-1004
+  s_ed4e6d14fca635::t_d5284c2f9761b5 2488-2493
+  s_ed4e6d14fca635::t_5e901169ecf0c7 1198-1215
+  s_ed4e6d14fca635::t_9396d5bfced5cc 707-731
+  s_ed4e6d14fca635::t_74c94c1681e1dd 18-21
+  s_ed4e6d14fca635::t_1e982db689cc64 2405-2406
+  s_ed4e6d14fca635::t_80d68f69210a2f 1452-1453
+  s_ed4e6d14fca635::t_f3c30fe98a8796 765-766
+  s_ed4e6d14fca635::t_f5cd0cfe10e77c 460-461
+  s_ed4e6d14fca635::t_214ad60a4d94dd 825-826
+  s_ed4e6d14fca635::t_d9f0f971b39717 905-980
+  s_ed4e6d14fca635::t_c0afe96c9043c0 2362-2364,2366-2367
+  s_ed4e6d14fca635::t_882f84553e3995 2440-2448
+  s_ed4e6d14fca635::t_0c7fc30c22c19b 288-289
+  s_ed4e6d14fca635::t_4b6ea4b97c75d7 178
+  s_ed4e6d14fca635::t_3b1d87f8ff9497 2003-2018
+  s_ed4e6d14fca635::t_68f21c029ea7d1 1018-1019
+  s_ed4e6d14fca635::t_71341b148b9d59 2172
+  s_ed4e6d14fca635::t_722a2b58f3ad8f 2365
+  s_ed4e6d14fca635::t_8931d452d90a8c 1646-1650
+  s_ed4e6d14fca635::t_2f6cd47d4dbcb7 1734-1736
+  s_ed4e6d14fca635::t_cf3715f20d8a35 476-482
+  s_ed4e6d14fca635::t_71fda9e9be2e8b 1148-1149
+  s_ed4e6d14fca635::t_24afb95fbfc577 1517-1522
+  s_ed4e6d14fca635::t_f8908d3260f146 656-660
+  s_ed4e6d14fca635::t_fdb6bdf5cfc8f7 2184-2185
+  s_ed4e6d14fca635::t_1fdff57c5cb6dc 2511-2513
+  s_ed4e6d14fca635::t_ee78d2070a2c49 2309
+TASKS.md
+  s_ed4e6d14fca635::t_dd8513d2ff40be 3500-3652,3654-3681,3684-3767,3770-3794
+  s_ed4e6d14fca635::t_033a61c7376dc7 5,52,3256,3261-3269,3276-3290,3296-3308
+  s_ed4e6d14fca635::t_672cfe360b0f78 3768-3769
+  s_ed4e6d14fca635::t_6c6ab7b01cd2dd 3653,3682-3683
+  s_ed4e6d14fca635::t_fa15ca3b8bb3c5 3273-3275
+NOTES/2026-11-18_nested-blocks-design.md
+  s_ed4e6d14fca635::t_c134a0220dfbea 877
+  s_ed4e6d14fca635::t_c4bc3c59ae6f3e 340-346
+  s_ed4e6d14fca635::t_995a25acf2f60c 1097-1101
+  s_ed4e6d14fca635::t_37d6f6cae833fa 445-446
+  s_ed4e6d14fca635::t_f0bb4f05ab2c27 851
+  s_ed4e6d14fca635::t_e75e63060ccf3a 435
+  s_ed4e6d14fca635::t_750d1504fb253a 1-10,19-44,46-339,347-398,401-434,436-444,447-484,489,498-530,535-724,726-733,736-819,822-824,826-827,829-836,840-850,852-876,878-960,962-986,992-1075,1078-1096,1102-1168
+  s_ed4e6d14fca635::t_4b9b121dfd02b0 820-821
+  s_ed4e6d14fca635::t_4f8d0e607bc772 531-534
+  s_ed4e6d14fca635::t_c31ed85266760f 837-839
+  s_ed4e6d14fca635::t_a34872755b8639 485-488,490-497
+  s_ed4e6d14fca635::t_722a2b58f3ad8f 725
+  s_ed4e6d14fca635::t_ca2d34ed2006a4 825
+  s_ed4e6d14fca635::t_a9d4086aceaa5a 987-989
+  s_ed4e6d14fca635::t_197d35284f7e1f 828
+  s_ed4e6d14fca635::t_79bef96dde0575 11-18
+  s_ed4e6d14fca635::t_672cfe360b0f78 1076-1077
+  s_ed4e6d14fca635::t_da133d3a868917 734-735
+  s_ed4e6d14fca635::t_6c6ab7b01cd2dd 45,399-400,961,990-991
+SPEC.md
+  s_ed4e6d14fca635::t_6dc7ba33edae9b 181-184,188-189,192-218,223-227,230-239
+  s_ed4e6d14fca635::t_7353cc135eb929 824-825
+  s_ed4e6d14fca635::t_2fc67bbc0c320a 3-9
+  s_ed4e6d14fca635::t_6c6ab7b01cd2dd 228-229
+  s_ed4e6d14fca635::t_cc7e4dd586f486 950-953
+  s_ed4e6d14fca635::t_cff269b85eb03a 982-984
+NOTES/STATUS.md
+  s_ed4e6d14fca635::t_a5ee45d3c0d053 41
+  s_ed4e6d14fca635::t_da317a95c0f86f 3-5,16-18,27-30,42,51-53,59-66,164-189,218-222
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7e208e4e1d819e501a62b8ed7cb9cf9448a79bb1",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
