@@ -1,0 +1,44 @@
+ARCHITECTURE.md
+  s_ed4e6d14fca635::t_f721515f4dfc84 1875-1877
+  s_ed4e6d14fca635::t_cb8249432e574d 1862-1874,2156
+tests/completion/test_jedi.py
+  s_ed4e6d14fca635::t_e0ab98d7b7bb9a 3,6,8,79-83,154,264-276,309-310,321
+  s_ed4e6d14fca635::t_33e586e63db767 15,350-385
+  s_ed4e6d14fca635::t_80c5b94e0519db 386-387
+tests/completion/test_jedi_compat.py
+  s_ed4e6d14fca635::t_33e586e63db767 1-3,5-20,24-25,27-34,36-51,65-77
+  s_ed4e6d14fca635::t_536ab92e125e39 4,21-23,26,35,52-64
+tests/shell/test_sources.py
+  s_ed4e6d14fca635::t_d0b20a2a2f47f9 68-89,98-111
+  s_ed4e6d14fca635::t_448cf0874d9877 90-97
+src/xoxo/shell/sources.py
+  s_ed4e6d14fca635::t_448cf0874d9877 26
+  s_ed4e6d14fca635::t_8ae8b6156e8200 27
+tests/completion/test_python_provider.py
+  s_ed4e6d14fca635::t_995cbf1e1d79f5 210-222,244-247
+  s_ed4e6d14fca635::t_448cf0874d9877 259
+TASKS.md
+  s_ed4e6d14fca635::t_f721515f4dfc84 3258
+pyproject.toml
+  s_ed4e6d14fca635::t_a0b7f36296906f 14
+src/xoxo/completion/providers/jedi.py
+  s_ed4e6d14fca635::t_9e7f5fd8f7389e 107,114-137,244,265
+uv.lock
+  s_ed4e6d14fca635::t_37fe6169243311 680
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "826ea2f37611aa4811f1fb3fa789000fa7f384da",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
