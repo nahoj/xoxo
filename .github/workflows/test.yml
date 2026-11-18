@@ -10,6 +10,7 @@ permissions:
 jobs:
   testing:
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.12", "3.13", "3.14"]
     runs-on: ubuntu-latest
@@ -24,4 +25,7 @@ jobs:
       - run: uv run ruff format --check
       - run: uv run mypy src
       - run: uv run pytest
-      - run: uv run pytest -m perf || [ $? -eq 5 ]
+      # The latency budgets run on the lowest and the newest Python only. carapace is
+      # not installed on the runner: its tests skip, and completion falls back to paths.
+      - run: uv run pytest -m perf
+        if: matrix.python-version == '3.12' || matrix.python-version == '3.14'

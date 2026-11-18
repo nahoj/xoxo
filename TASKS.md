@@ -2004,7 +2004,7 @@ task should include a few minutes of that.
 - [x] T7.9 Completion follow-ups
 - [x] T7.10 Reserved placeholder names
 - [x] T7.11 README and manual scenarios
-- [ ] T7.12 CI
+- [x] T7.12 CI
 - [ ] T7.13 M7 end to end
 
 The T7.0 tasks come first and in order: T7.0c–e implement the author's decisions of
