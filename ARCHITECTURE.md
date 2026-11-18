@@ -1268,7 +1268,7 @@ tracebacks land on the xoxo source.
 
 M6 state (M6 review): startup, the input loop, continuation, `status` and the prompt
 callable are built (T7.1: the rc file; T7.2: the default prompt `xoxo$ `, robust
-callable; T7.3: history, auto-suggest); job notices and the bullets marked "(M7)" below are not. The M7 tasks are
+callable; T7.3: history, auto-suggest; T7.4: the Tab question); job notices and the bullets marked "(M7)" below are not. The M7 tasks are
 named per bullet.
 
 - **Startup** (`shell.startup.start_session`): create the namespace `{"__name__":
@@ -1317,7 +1317,7 @@ named per bullet.
   warning line), `AutoSuggestFromHistory()`, ptk's own history search (^R, and Up/Down
   over whole multi-line entries). Blank inputs are not stored (ptk default). xonsh's
   history backends are not used; no `history` command.
-- **Tab on an empty command name** (M7, T7.4; author, decision 48): when the context
+- **Tab on an empty command name** (T7.4; author, decision 48): when the context
   is `CmdName` with an empty prefix (an empty prompt, after `|`, `&&`, `;`), Tab first
   prints, above the prompt like bash, "Display all N possibilities? (y or n)" with `N` =
   the number of command names (a dict size, no ranking), and reads one key: `y`, `Y` or

@@ -1996,7 +1996,7 @@ task should include a few minutes of that.
 - [x] T7.1 rc file and configuration
 - [x] T7.2 Prompt
 - [x] T7.3 History and auto-suggest
-- [ ] T7.4 Tab on an empty command name
+- [x] T7.4 Tab on an empty command name
 - [ ] T7.5 Background jobs at the prompt
 - [ ] T7.6 Scripts: ^C and standard input
 - [ ] T7.7 Errors at the prompt: `$?` and command not found

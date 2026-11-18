@@ -52,7 +52,7 @@ class Repl:
         self.completer = completer or LazyCompleter(lambda: session_completer(session))
         self.prompt: PromptSession[str] = PromptSession(
             multiline=True,
-            key_bindings=make_bindings(),
+            key_bindings=make_bindings(self.completer),
             completer=self.completer,
             complete_in_thread=True,
             complete_while_typing=False,

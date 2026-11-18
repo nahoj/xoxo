@@ -2,6 +2,7 @@
 
 import threading
 import time
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -21,8 +22,9 @@ from xoxo.completion.sources import Sources
 from xoxo.runtime import Session
 from xoxo.shell.completer import LazyCompleter
 from xoxo.shell.repl import Repl
+from xoxo.syntax.keywords import STATEMENT_KEYWORDS
 
-TAB, ENTER, CTRL_D = "\t", "\r", "\x04"
+TAB, ENTER, CTRL_D, CTRL_U = "\t", "\r", "\x04", "\x15"
 
 
 @pytest.fixture(autouse=True)
@@ -194,3 +196,107 @@ def test_start_builds_the_completer_and_warms_it_up_once() -> None:
             break
         time.sleep(0.02)
     assert warmed == ["up"]
+
+
+# --- Tab on an empty command name (decision 48) ----------------------------------
+
+
+class Recording(XoxoCompleter):
+    """Records how many candidates each completion produced."""
+
+    def __init__(self, **commands: str) -> None:
+        super().__init__(Engine(FakeSources(commands=commands)))
+        self.sizes: list[int] = []
+
+    def get_completions(
+        self, document: Document, complete_event: CompleteEvent
+    ) -> Iterator[Any]:
+        found = list(super().get_completions(document, complete_event))
+        self.sizes.append(len(found))
+        yield from found
+
+
+NAMES = {"alpha": "executable", "beta": "alias", "gamma": "executable"}
+QUESTION = (
+    f"Display all {len(NAMES) + len(STATEMENT_KEYWORDS)} possibilities? (y or n)\n"
+)
+PROBE = 0.4  # time for a completion thread to answer
+
+
+def tab_then(
+    text: str, answer: str, capfd: pytest.CaptureFixture[str]
+) -> tuple[Recording, str]:
+    shell = Recording(**NAMES)
+    keys = [(0, text), (0.05, TAB), (0.2, answer), (PROBE, CTRL_U + CTRL_D)]
+    run_repl(keys, shell)
+    return shell, capfd.readouterr().out
+
+
+def test_tab_on_an_empty_buffer_asks_first(capfd: pytest.CaptureFixture[str]) -> None:
+    shell, out = tab_then("", "n", capfd)
+    assert out == QUESTION
+    assert shell.sizes == []  # nothing was listed
+
+
+def test_any_other_key_than_y_closes_the_question_and_is_dropped(
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    shell = Recording(**NAMES)
+    keys = [(0, TAB), (0.2, "x"), (0.1, "true"), (0.1, ENTER), (0.2, CTRL_D)]
+    backend = run_repl(keys, shell)
+    assert argvs(backend) == [("true",)]  # the `x` did not reach the buffer
+    assert shell.sizes == []
+
+
+@pytest.mark.parametrize("answer", ["y", "Y", " "])
+def test_yes_opens_the_menu_of_every_name(
+    answer: str, capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, out = tab_then("", answer, capfd)
+    assert out == QUESTION
+    assert shell.sizes == [len(NAMES) + len(STATEMENT_KEYWORDS)]
+
+
+def test_the_question_is_asked_again_by_the_next_tab(
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    shell = Recording(**NAMES)
+    keys = [(0, TAB), (0.2, "n"), (0.1, TAB), (0.2, "n"), (0.1, CTRL_D)]
+    run_repl(keys, shell)
+    assert capfd.readouterr().out == QUESTION * 2
+
+
+@pytest.mark.parametrize("text", ["ls | ", "true && ", "a; ", "x = $("])
+def test_the_question_follows_every_command_position(
+    text: str, capfd: pytest.CaptureFixture[str]
+) -> None:
+    _, out = tab_then(text, "n", capfd)
+    assert out.endswith("possibilities? (y or n)\n") and out.count("Display") == 1
+
+
+def test_the_question_counts_no_keyword_after_a_pipe(
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    _, out = tab_then("ls | ", "n", capfd)
+    assert out == f"Display all {len(NAMES)} possibilities? (y or n)\n"
+
+
+@pytest.mark.parametrize("text", ["a", "ls ", "echo $", "'"])
+def test_no_question_with_something_typed_or_for_an_argument(
+    text: str, capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell = Recording(**NAMES)
+    run_repl([(0, text), (0.05, TAB), (PROBE, CTRL_U + CTRL_D)], shell)
+    assert capfd.readouterr().out == ""
+    assert shell.sizes != []  # the completion ran as before
+
+
+def test_the_engine_counts_and_withholds_the_names() -> None:
+    engine = Engine(FakeSources(commands=NAMES))
+    assert engine.empty_name_count("", 0) == len(NAMES) + len(STATEMENT_KEYWORDS)
+    assert engine.empty_name_count("ls | ", 5) == len(NAMES)
+    assert engine.empty_name_count("a", 1) is None
+    assert engine.empty_name_count("ls ", 3) is None
+    assert engine.complete("", 0, all_names=False).items == ()
+    assert len(engine.complete("", 0).items) == len(NAMES) + len(STATEMENT_KEYWORDS)
+    assert len(engine.complete("a", 1, all_names=False).items) > 0

@@ -19,6 +19,19 @@ class XoxoCompleter(Completer):
 
     def __init__(self, engine: Engine) -> None:
         self._engine = engine
+        self._all_names = False
+
+    def empty_name_count(self, text: str, cursor: int) -> int | None:
+        """The size of the list a Tab on an empty command name would open, or None
+        when the cursor is not at one (§12, decision 48). Never raises."""
+        try:
+            return self._engine.empty_name_count(text, cursor)
+        except Exception:
+            return None
+
+    def list_all_names_once(self) -> None:
+        """The next completion may list every command name: the user said "y"."""
+        self._all_names = True
 
     def warm_up(self) -> None:
         """Build the engine's slow indexes; the caller picks the thread."""
@@ -28,7 +41,8 @@ class XoxoCompleter(Completer):
         self, document: Document, complete_event: CompleteEvent
     ) -> Iterator[Completion]:
         cursor = document.cursor_position
-        completions = self._engine.complete(document.text, cursor)
+        all_names, self._all_names = self._all_names, False
+        completions = self._engine.complete(document.text, cursor, all_names=all_names)
         for item in completions.items:
             yield Completion(
                 item.text,

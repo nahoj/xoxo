@@ -1,8 +1,12 @@
 """Key bindings of the prompt: Enter and multiline input (ARCHITECTURE.md §12)."""
 
+from typing import Protocol, runtime_checkable
+
+from prompt_toolkit.application import run_in_terminal
 from prompt_toolkit.buffer import Buffer
-from prompt_toolkit.filters import is_searching
+from prompt_toolkit.filters import Condition, is_searching
 from prompt_toolkit.key_binding import KeyBindings
+from prompt_toolkit.key_binding.bindings.completion import generate_completions
 from prompt_toolkit.key_binding.key_processor import KeyPressEvent
 
 from xoxo.syntax import InputStatus, continuation_indent, status
@@ -25,9 +29,63 @@ def handle_enter(buffer: Buffer) -> None:
         buffer.insert_text("\n")
 
 
-def make_bindings() -> KeyBindings:
-    """Enter as above, and Alt+Enter, which always inserts a newline."""
+@runtime_checkable
+class NameLister(Protocol):
+    """What Tab needs of the completer to ask before listing every command name."""
+
+    def empty_name_count(self, text: str, cursor: int) -> int | None: ...
+
+    def list_all_names_once(self) -> None: ...
+
+
+def name_lister(completer: object) -> NameLister | None:
+    """``completer`` if it can count and list command names (the engine's does)."""
+    if isinstance(completer, NameLister):
+        return completer
+    return None
+
+
+class _Question:
+    """Whether the "Display all N possibilities?" question waits for its answer."""
+
+    pending = False
+
+
+def handle_tab(
+    event: KeyPressEvent, question: _Question, lister: NameLister | None
+) -> None:
+    """Tab: on an empty command name with no menu open, ask "Display all N
+    possibilities? (y or n)" first (decision 48); everywhere else prompt_toolkit's own
+    completion."""
+    buffer = event.current_buffer
+    count = None
+    if lister is not None and buffer.complete_state is None:
+        count = lister.empty_name_count(buffer.text, buffer.cursor_position)
+    if count is None:
+        generate_completions(event)
+        return
+    question.pending = True
+    run_in_terminal(lambda: print(f"Display all {count} possibilities? (y or n)"))
+
+
+def make_bindings(completer: object = None) -> KeyBindings:
+    """Enter as above, Alt+Enter (always a newline), and Tab with its question."""
     bindings = KeyBindings()
+    question = _Question()
+    lister = name_lister(completer)
+
+    @bindings.add("tab", filter=~Condition(lambda: question.pending))
+    def _(event: KeyPressEvent) -> None:
+        handle_tab(event, question, lister)
+
+    @bindings.add("<any>", filter=Condition(lambda: question.pending), eager=True)
+    def _(event: KeyPressEvent) -> None:
+        """The answer: y, Y or space lists every name; any other key is dropped."""
+        question.pending = False
+        if event.data in ("y", "Y", " "):
+            if lister is not None:
+                lister.list_all_names_once()
+            generate_completions(event)
 
     @bindings.add("enter", filter=~is_searching)  # ^R's own Enter ends the search
     def _(event: KeyPressEvent) -> None:

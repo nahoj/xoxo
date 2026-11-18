@@ -7,15 +7,17 @@ Any failure ends in a marker, not in an error: completion never raises into the 
 
 import contextlib
 from functools import partial
+from typing import TypeGuard
 
 from xoxo.completion.analyze import Analyzer
-from xoxo.completion.contexts import Context, Located, Nothing
+from xoxo.completion.contexts import CmdName, Context, Located, Nothing
 from xoxo.completion.providers import carapace, python
 from xoxo.completion.quoting import insertion
 from xoxo.completion.rank import rank
 from xoxo.completion.results import Candidate, Completion, Completions
 from xoxo.completion.routes import route
 from xoxo.completion.sources import Sources
+from xoxo.syntax.keywords import STATEMENT_KEYWORDS
 
 
 class Engine:
@@ -29,19 +31,35 @@ class Engine:
         """What is being completed at ``cursor``: a function of the text alone."""
         return self._analyzer.analyze(text, cursor)
 
-    def complete(self, text: str, cursor: int) -> Completions:
+    def empty_name_count(self, text: str, cursor: int) -> int | None:
+        """How many names a command name with nothing typed would list (the commands
+        and aliases, plus the statement keywords at a statement start), or None when
+        the cursor is not at such a name. No ranking: the shell asks before listing
+        (decision 48)."""
+        ctx = self.context(text, cursor)
+        if not _is_empty_name(ctx):
+            return None
+        count = len(self._sources.commands())
+        return count + len(STATEMENT_KEYWORDS) if ctx.stmt_start else count
+
+    def complete(
+        self, text: str, cursor: int, *, all_names: bool = True
+    ) -> Completions:
         """The completions at ``cursor``, best first, and the markers to show. A failure
-        anywhere is a marker, not an error."""
+        anywhere is a marker, not an error. With ``all_names`` False a command name
+        with nothing typed gets none (the shell lists them only after a "y")."""
         try:
-            return self._complete(text, cursor)
+            return self._complete(text, cursor, all_names)
         except Exception as error:
             marker = f"completion failed: {type(error).__name__}: {error}"
             return Completions(markers=(marker,))
 
-    def _complete(self, text: str, cursor: int) -> Completions:
+    def _complete(self, text: str, cursor: int, all_names: bool) -> Completions:
         ctx = self.context(text, cursor)
         if isinstance(ctx, Nothing):
             return Completions(markers=(ctx.reason,))
+        if not all_names and _is_empty_name(ctx):
+            return Completions()
         provider = route(ctx, self._sources)
         if provider is None:
             return Completions()
@@ -62,6 +80,11 @@ class Engine:
         ):
             with contextlib.suppress(Exception):
                 step()
+
+
+def _is_empty_name(ctx: Context) -> TypeGuard[CmdName]:
+    """A command name with nothing typed: not even a quote."""
+    return isinstance(ctx, CmdName) and not ctx.word.raw
 
 
 def _completion(candidate: Candidate, ctx: Located) -> Completion:

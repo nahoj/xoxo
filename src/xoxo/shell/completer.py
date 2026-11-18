@@ -54,6 +54,18 @@ class LazyCompleter(Completer):
                 self._completer = self._factory()
             return self._completer
 
+    def empty_name_count(self, text: str, cursor: int) -> int | None:
+        """What the engine says about a Tab on an empty command name; builds the
+        engine now if it is not ready (never guesses from the text)."""
+        count = getattr(self._get(), "empty_name_count", None)
+        return None if count is None else count(text, cursor)
+
+    def list_all_names_once(self) -> None:
+        """Let the next completion list every command name."""
+        once = getattr(self._get(), "list_all_names_once", None)
+        if once is not None:
+            once()
+
     def get_completions(
         self, document: Document, complete_event: CompleteEvent
     ) -> Iterable[Completion]:
