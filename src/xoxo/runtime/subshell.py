@@ -12,6 +12,9 @@ from contextlib import contextmanager
 
 from xoxo.runtime.backend import Backend
 
+# Like `$?`, it keeps the status of what ran inside, so a subshell does not restore it.
+LAST_RETURN_CODE = "LAST_RETURN_CODE"
+
 
 @contextmanager
 def subshell(backend: Backend) -> Iterator[None]:
@@ -23,7 +26,11 @@ def subshell(backend: Backend) -> Iterator[None]:
     (a mutable container, such as `$PATH`, is copied then).
     """
     cwd = os.getcwd()
-    env = {name: _copy(value) for name, value in list(backend.env.items())}
+    env = {
+        name: _copy(value)
+        for name, value in list(backend.env.items())
+        if name != LAST_RETURN_CODE
+    }
     dirstack = list(backend.dirstack)
     umask = os.umask(0)
     os.umask(umask)
@@ -51,7 +58,7 @@ def _copy(value: object) -> object:
 
 def _restore_env(backend: Backend, saved: dict[str, object]) -> None:
     current = backend.env
-    for name in [name for name in current if name not in saved]:
+    for name in [n for n in current if n not in saved and n != LAST_RETURN_CODE]:
         del current[name]
     for name, value in saved.items():
         if name not in current or current[name] != value:

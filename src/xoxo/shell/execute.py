@@ -25,8 +25,8 @@ def run_source(session: Session, src: SourceFile, *, interactive: bool) -> int:
         exec(code, session.namespace)
     except Exception as error:  # includes XoxoSyntaxError
         report(error, interactive=interactive)
-        return error.result.rc if isinstance(error, CommandError) else 1
-    return session.last_result.rc
+        return error.result.returncode if isinstance(error, CommandError) else 1
+    return session.last_result.returncode
 
 
 def open_script(path: str) -> SourceFile | None:

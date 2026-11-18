@@ -49,7 +49,7 @@ class Repl:
             except KeyboardInterrupt:  # ^C at the prompt clears the line
                 continue
             except EOFError:  # ^D on an empty line
-                return self.session.last_result.rc
+                return self.session.last_result.returncode
             if not text.strip():
                 continue
             try:

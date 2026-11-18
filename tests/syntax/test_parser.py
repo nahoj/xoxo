@@ -220,7 +220,7 @@ PYTHON_TABLE = [
     ("del $X", '(module "del " $X)'),
     ("@ print($HOME, $?)", '(module "print(" $HOME ", " $? ")")'),
     ('@ y = f"{$HOME}/x"', '(module "y = f\\"{" $HOME "}/x\\"")'),
-    ("x = $?.rc", '(module "x = " $? ".rc")'),
+    ("x = $?.returncode", '(module "x = " $? ".returncode")'),
     ("@ x = $?  # c", '(module "x = " $? "  # c")'),
     ("@@\nx = ls", '(module "\\nx = ls")'),
     ("$ type ls", f"(module {ls('type', 'ls')})"),

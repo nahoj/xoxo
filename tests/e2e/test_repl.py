@@ -187,7 +187,7 @@ def test_a_python_expression_is_displayed(
     shell, pipe = repl
     pipe.send_text(f"@ 1 + 1{ENTER}@ None{ENTER}@ True and $ true{ENTER}{CTRL_D}")
     shell.run()
-    assert capfd.readouterr().out == "2\n<rc=0>\n"
+    assert capfd.readouterr().out == "2\n<returncode=0>\n"
 
 
 def test_an_expression_in_a_block_must_have_an_effect(
@@ -245,7 +245,7 @@ def test_a_failed_command_shows_nothing_and_sets_the_status(
     shell, pipe = repl
     pipe.send_text(f"false{ENTER}@ $?{ENTER}{CTRL_D}")
     shell.run()
-    assert capfd.readouterr().out == "<rc=1>\n"
+    assert capfd.readouterr().out == "<returncode=1>\n"
 
 
 def test_a_group_and_a_job_at_the_prompt(

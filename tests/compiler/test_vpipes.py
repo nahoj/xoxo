@@ -294,7 +294,7 @@ def test_status_is_set_by_a_stdin_pipe(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("sys.displayhook", lambda value: None)
     code = compile_xoxo(SourceFile("<xoxo-1>", "@ 'x' |$ cat"), interactive=True)
     exec(code, {"__xoxo__": session.ops})
-    assert session.last_result.rc == 4
+    assert session.last_result.returncode == 4
 
 
 def test_a_failed_stage_before_a_feed_raises(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -549,15 +549,13 @@ class RedirectError(ExpansionError): pass              # target cannot be opened
 No `.outerr` (decision 57: `![-oe …]` keeps the streams apart, `$(-e …)` merges them).
 No awaitable `Job` (§17).
 
-M6 state (M6 review): `Result` is a hand-written frozen class with `__slots__` (not a
-dataclass: `out`/`err` are properties over stored `None`-able texts), accepted. Its
-fields are still `rc`/`rcs` and `repr` `<rc=0>`, and `CommandError` is a plain
-`Exception`, until T7.0c applies decisions 54 and 51. T7.0c also removes
-`Result.stream()` (used by tests only) and `Result.with_streams()` (one caller,
-`Ops.result`): `Ops` builds the final `Result` itself (§10.3). The stored texts are
-named `_stdout`/`_stderr`, not `_out`/`_err`: `NotCapturedError` is an
+`Result` is a hand-written frozen class with `__slots__` (not a dataclass: `out`/`err`
+are properties over stored `None`-able texts), accepted in the M6 review. The stored
+texts are named `_stdout`/`_stderr`, not `_out`/`_err`: `NotCapturedError` is an
 `AttributeError`, and Python appends "Did you mean: '_out'?" to it when a slot's name
-is close to the attribute read (T7.0a). `Job(cmd, finish, is_done)` takes the
+is close to the attribute read. `Ops` builds every `Result`, including the one with
+captured streams (§10.3). `CommandError` reads the stored texts (`None` when not
+captured), never the raising properties. `Job(cmd, finish, is_done)` takes the
 continuation that `Ops.start` builds (step (4) of §10.1) and a `done` probe.
 
 
@@ -1074,10 +1072,10 @@ redirections override the wiring): `|&` → `Redirect(2, "dup", 1)` on the left 
 (in a `finally`, so also on `RedirectError` and ^C); build `Result`; apply `bang`; set
 `session.last_result`. (5) if `backend.take_exit()` is not `None` (the pipeline ran
 `exit`), raise `SystemExit(status)`; else return. `start` (M6) does (1)–(3) and leaves
-(4) to `Job.wait` (through the `finish` closure it gives the `Job`). M6 wrote steps
-(1)–(2) and the building of the `Result` twice, in `run` and `start`: T7.0b moves them
-into two private helpers (`_prepare(cmds, joins, files, capture, stdin) -> (wired, out,
-err)` and `_result(rcs, files, out, err, display) -> Result`) that both call. The `capture` argument of `run` is used by value pipes
+(4) to `Job.wait` (through the `finish` closure it gives the `Job`). Steps (1)–(2) and the
+building of the `Result` are one private class, `_Plan(session, cmds, joins, capture,
+stdin)` (its `files`, `wired` commands and `result(statuses)`), that `run` and `start`
+both use (T7.0b). The `capture` argument of `run` is used by value pipes
 (`capture="out"`, §9.3) and, through `start`, by `!(…)`; `![…]` and `$(…)` capture
 with `destination` instead (§10.3), so that the capture covers every command of the
 list.
@@ -1130,8 +1128,7 @@ the destination it started with (spec §3.3). Python's `print`, callable aliases
   `capture=""` it returns `thunk()`. Otherwise the thunk runs under `destination` with
   fd 1 and/or fd 2 to their own temp files (`"w"` each, so `![-oe …]` keeps them
   apart), and the value is a new `Result` with the list's statuses and `cmd` and the
-  decoded texts as `.out`/`.err`, built by `Ops` (M6 called
-  `Result.with_streams(out, err)`; T7.0c builds it in `Ops` and removes the method).
+  decoded texts as `.out`/`.err`, built by `Ops`.
   Never raises on failure (decision 18); `$?` stays the last pipeline's `Result`, so
   `$?.out` is not captured even right after `![-o …]`.
 - `Ops.subshell(*thunks, stdin, redirects, capture)` (M6; `stdin` and `capture` T7.0a):
@@ -1175,8 +1172,8 @@ run, e2e about 3 (T7.0b points `tempfile.tempdir` at pytest's own temp dir).
 `Session(backend, namespace)` holds `last_result: Result` (initially `<returncode=0>`), the
 `Ops` instance and the temp directory. There is one session per process.
 `last_result` is written in three places (`Ops.run`, `Job.wait` through `Ops.start`,
-and the REPL on ^C); T7.0c makes it a property whose setter also sets
-`$LAST_RETURN_CODE` (decision 55), so the three stay one. `$LAST_RETURN_CODE` is
+and the REPL on ^C); it is a property whose setter also sets `$LAST_RETURN_CODE`
+(decision 55; set once at creation too), so the three stay one. `$LAST_RETURN_CODE` is
 excluded from the subshell's restore (§10.3): `$(false)` must leave it at 1, as it
 leaves `$?`.
 

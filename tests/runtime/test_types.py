@@ -1,3 +1,6 @@
+import subprocess
+import traceback
+
 import pytest
 
 from xoxo.runtime.types import (
@@ -12,26 +15,26 @@ from xoxo.runtime.types import (
 )
 
 
-@pytest.mark.parametrize(("rc", "truth"), [(0, True), (1, False), (127, False)])
-def test_truth(rc: int, truth: bool) -> None:
-    assert bool(Result(rc)) is truth
+@pytest.mark.parametrize(("returncode", "truth"), [(0, True), (1, False), (127, False)])
+def test_truth(returncode: int, truth: bool) -> None:
+    assert bool(Result(returncode)) is truth
 
 
 def test_inverted() -> None:
     ok = Result(0, (0, 0), out="x", cmd="a | b")
-    assert ok.inverted().rc == 1
-    assert Result(2).inverted().rc == 0
+    assert ok.inverted().returncode == 1
+    assert Result(2).inverted().returncode == 0
     assert ok.inverted() == Result(1, (0, 0), out="x", cmd="a | b")
-    assert ok.rc == 0  # the original is unchanged
+    assert ok.returncode == 0  # the original is unchanged
 
 
 REPRS = [
-    (Result(0), "<rc=0>"),
-    (Result(0, (0,), out="data"), "<rc=0>"),
-    (Result(1, err=""), "<rc=1>"),
-    (Result(1, err="boom\n"), "<rc=1 err='boom'>"),
-    (Result(2, err="x" * 40), f"<rc=2 err='{'x' * 40}'>"),
-    (Result(2, err="x" * 41), f"<rc=2 err='{'x' * 40}…'>"),
+    (Result(0), "<returncode=0>"),
+    (Result(0, (0,), out="data"), "<returncode=0>"),
+    (Result(1, err=""), "<returncode=1>"),
+    (Result(1, err="boom\n"), "<returncode=1 err='boom'>"),
+    (Result(2, err="x" * 40), f"<returncode=2 err='{'x' * 40}'>"),
+    (Result(2, err="x" * 41), f"<returncode=2 err='{'x' * 40}…'>"),
 ]
 
 
@@ -42,7 +45,7 @@ def test_repr(result: Result, text: str) -> None:
 
 @pytest.mark.parametrize("other", [0, 1, "x", ""])
 def test_compare_with_int_or_str_raises(other: object) -> None:
-    with pytest.raises(TypeError, match=r"\.rc"):
+    with pytest.raises(TypeError, match=r"\.returncode"):
         _ = Result(0) == other
     with pytest.raises(TypeError):
         _ = Result(0) != other
@@ -100,11 +103,11 @@ def test_a_job_is_not_a_result() -> None:
     job = Job("sleep 1", lambda: Result(0), lambda: False)
     with pytest.raises(TypeError, match=r"\.wait\(\)"):
         bool(job)
-    for name in ("rc", "returncode", "out", "err", "pipestatus"):
+    for name in ("returncode", "out", "err", "pipestatus"):
         with pytest.raises(AttributeError, match=rf"\.{name}.*\.wait\(\)"):
             getattr(job, name)
     assert not hasattr(job, "nothing_like_it")
-    assert job.wait().rc == 0  # nothing was waited for by the checks above
+    assert job.wait().returncode == 0  # nothing was waited for by the checks above
 
 
 def test_a_job_has_a_repr() -> None:
@@ -122,7 +125,7 @@ def test_a_stream_that_was_not_captured_is_an_error_not_none() -> None:
         _ = result.err
     with pytest.raises(NotCapturedError, match=r"!\[-o …\]"):
         _ = Result(0).out
-    assert (result.stream("out"), result.stream("err")) == ("o\n", None)
+    assert (getattr(result, "out", None), getattr(result, "err", None)) == ("o\n", None)
 
 
 def test_not_captured_is_an_attribute_error() -> None:
@@ -137,13 +140,34 @@ def test_an_empty_capture_is_not_an_error() -> None:
     assert (Result(0, out="", err="").out, Result(0, out="", err="").err) == ("", "")
 
 
-def test_with_streams_keeps_the_rest() -> None:
-    result = Result(2, (0, 2), cmd="a | b").with_streams("o", None)
-    assert (result.rc, result.rcs, result.cmd, result.out) == (2, (0, 2), "a | b", "o")
-    assert result.stream("err") is None
+def test_the_stored_texts_do_not_invite_a_wrong_suggestion() -> None:
+    """With `_out`, Python appends "Did you mean: '_out'?" to the AttributeError."""
+    with pytest.raises(NotCapturedError) as info:
+        _ = Result(0).out
+    assert "Did you mean" not in "".join(traceback.format_exception(info.value))
 
 
 def test_a_result_is_frozen() -> None:
     result = Result(0)
     with pytest.raises(AttributeError):
-        result.rc = 1  # type: ignore[misc]
+        result.returncode = 1  # type: ignore[misc]
+
+
+def test_a_command_error_is_a_called_process_error() -> None:
+    result = Result(3, (3,), out="o\n", err="e\n", cmd="sh -c 'exit 3'")
+    error = CommandError(result)
+    assert isinstance(error, subprocess.CalledProcessError)
+    assert (error.returncode, error.cmd, error.output, error.stdout, error.stderr) == (
+        3,
+        "sh -c 'exit 3'",
+        "o\n",
+        "o\n",
+        "e\n",
+    )
+    assert error.result is result
+    assert str(error) == "sh -c 'exit 3': exit status 3"
+
+
+def test_a_command_error_of_a_result_without_captures_has_no_output() -> None:
+    error = CommandError(Result(1, cmd="false"))
+    assert (error.output, error.stderr) == (None, None)

@@ -242,6 +242,8 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("29", f"@ ![-e make].e{CURSOR}", typed(Result, "e")),
     ("47", f"@ $?.{CURSOR}", typed(Result)),
     ("47", f"x = $?.r{CURSOR}", typed(Result, "r")),
+    ("54", f"@ $?.pi{CURSOR}", typed(Result, "pi")),
+    ("54", f"@ ![ls].re{CURSOR}", typed(Result, "re")),
     ("55", f"@my_deco{CURSOR}", names("my_deco")),
     ("56", f"import o{CURSOR}", module("", "o")),
     ("56", f"import os.pa{CURSOR}", module("os", "pa")),

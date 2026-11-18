@@ -280,7 +280,11 @@ def leftovers(session: Session) -> list[Path]:
 def test_capture_out_of_a_real_command(session: Session) -> None:
     o = session.ops
     result = o.run([o.cmd(["printf", "a\nb"])], capture="out")
-    assert (result.out, result.stream("err"), result.rc) == ("a\nb", None, 0)
+    assert (result.out, getattr(result, "err", None), result.returncode) == (
+        "a\nb",
+        None,
+        0,
+    )
     assert leftovers(session) == []
 
 
@@ -299,7 +303,7 @@ def test_capture_err_of_a_three_command_pipeline(session: Session) -> None:
         o.cmd(["cat"]),
     ]
     result = o.run(cmds, joins=("|", "|"), capture="err")
-    assert (result.stream("out"), result.err) == (None, "e1\ne2\n")
+    assert (getattr(result, "out", None), result.err) == (None, "e1\ne2\n")
     assert leftovers(session) == []
 
 
@@ -334,7 +338,7 @@ def test_pipe_and_after_a_stderr_redirection_of_its_own(
     errors = tmp_path / "f"
     first = o.cmd(["sh", "-c", "echo e >&2"], redirects=[o.redir(2, ">", str(errors))])
     result = o.run([first, o.cmd(["cat"])], joins=("|&",), capture="out")
-    assert (result.rc, result.out, errors.read_text()) == (0, "", "e\n")
+    assert (result.returncode, result.out, errors.read_text()) == (0, "", "e\n")
 
 
 def test_a_here_string_reaches_stdin_of_a_real_command(session: Session) -> None:
@@ -354,9 +358,9 @@ def test_a_redirect_error_leaves_no_temp_file(session: Session) -> None:
 
 def test_bang_and_a_failing_pipeline(session: Session) -> None:
     o = session.ops
-    assert o.run([o.cmd(["false"])], bang=True).rc == 0
-    assert o.last().rc == 0
-    assert o.run([o.cmd(["true"])], bang=True).rc == 1
+    assert o.run([o.cmd(["false"])], bang=True).returncode == 0
+    assert o.last().returncode == 0
+    assert o.run([o.cmd(["true"])], bang=True).returncode == 1
 
 
 def test_env_doc_of_a_documented_variable(xonsh_session: XonshBackend) -> None:
@@ -426,15 +430,15 @@ def test_capture_err_alone_leaves_stdout_to_the_destination(
 def test_a_result_with_both_streams_keeps_them_apart(session: Session) -> None:
     o = session.ops
     value = o.result(lambda: o.run([INTERLEAVED]), capture="both")
-    assert (value.out, value.err, value.rc) == ("a\nc\n", "b\n", 0)  # type: ignore[attr-defined]
+    assert (value.out, value.err, value.returncode) == ("a\nc\n", "b\n", 0)  # type: ignore[attr-defined]
     assert leftovers(session) == []
 
 
 def test_a_failed_result_with_a_stream_does_not_raise(session: Session) -> None:
     o = session.ops
     value = o.result(lambda: o.run([sh("echo bad >&2; exit 4")]), capture="err")
-    assert (value.rc, value.err) == (4, "bad\n")  # type: ignore[attr-defined]
-    assert o.last().rc == 4
+    assert (value.returncode, value.err) == (4, "bad\n")  # type: ignore[attr-defined]
+    assert o.last().returncode == 4
 
 
 def test_a_result_without_flags_lets_the_streams_through(
@@ -442,7 +446,7 @@ def test_a_result_without_flags_lets_the_streams_through(
 ) -> None:
     o = session.ops
     value = o.result(lambda: o.run([INTERLEAVED]))
-    assert value.rc == 0  # type: ignore[attr-defined]
+    assert value.returncode == 0  # type: ignore[attr-defined]
     seen = capfd.readouterr()
     assert (seen.out, seen.err) == ("a\nc\n", "b\n")
 
@@ -455,7 +459,7 @@ def test_a_real_background_job_is_waited_for(session: Session) -> None:
     job = o.start([o.cmd(["sleep", "0.1"])])
     assert not job.done  # `sleep` has not finished yet
     result = job.wait()
-    assert result.rc == 0
+    assert result.returncode == 0
     assert job.done
     assert o.last() is result
 
@@ -470,4 +474,4 @@ def test_a_real_job_captures_its_stdout_until_wait(session: Session) -> None:
 
 def test_a_real_job_reports_its_status(session: Session) -> None:
     o = session.ops
-    assert o.start([sh("exit 5")]).wait().rc == 5
+    assert o.start([sh("exit 5")]).wait().returncode == 5

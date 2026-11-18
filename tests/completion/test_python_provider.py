@@ -65,7 +65,9 @@ ATTR_ROWS = [
     (Attr(("nope",)), "", set()),
     (Attr(("os", "nope", "x")), "", set()),
     (Typed(str), "str", {"strip"}),
-    (Typed(Result), "", {"rc", "rcs", "out", "err", "cmd"}),
+    (Typed(Result), "", {"returncode", "pipestatus", "out", "err", "cmd"}),
+    (Typed(Result), "re", {"returncode"}),
+    (Typed(Result), "pi", {"pipestatus"}),
 ]
 
 

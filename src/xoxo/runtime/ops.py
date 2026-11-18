@@ -159,7 +159,7 @@ class _ExpansionEnv:
         return self._session.backend.env_str(name)
 
     def last_status(self) -> int:
-        return self._session.last_result.rc
+        return self._session.last_result.returncode
 
 
 class Ops:
@@ -359,7 +359,7 @@ class Ops:
     ) -> object:
         """`( L ; M )`: the thunks in turn in a subshell with the redirections applied
         (SPEC §3.2); the value of the last. `exit` inside ends the group with its
-        status as a ``Result``, without raising: ``(exit 3)`` is `<rc=3>`.
+        status as a ``Result``, without raising: ``(exit 3)`` is `<returncode=3>`.
 
         As a stage of a chain (A§9.4), a ``stdin`` value is written to a temp file of
         the call that the group reads ahead of its own redirections, and ``capture``
@@ -407,7 +407,9 @@ class Ops:
             )
         finally:
             files.discard()
-        return value.with_streams(*texts) if isinstance(value, Result) else value
+        if not isinstance(value, Result):
+            return value
+        return Result(value.returncode, value.pipestatus, *texts, value.cmd)
 
     def _in_subshell(
         self, thunks: Sequence[Callable[[], object]], redirects: Sequence[Redirect]

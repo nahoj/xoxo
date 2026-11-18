@@ -22,7 +22,7 @@ def test_the_sources_are_those_of_the_backend_and_the_namespace() -> None:
     _, session = fake_session()
     sources = SessionSources(session)
     assert dict(sources.commands()) == {"ls": "executable", "ll": "alias"}
-    assert sorted(sources.env_names()) == ["HOME", "N"]
+    assert sorted(sources.env_names()) == ["HOME", "LAST_RETURN_CODE", "N"]
     assert sources.env_str("HOME") == "/home/me"
     assert sources.env_str("N") == "3"  # the string a child process sees
     assert sources.env_str("NOPE") is None
@@ -33,7 +33,11 @@ def test_the_sources_are_those_of_the_backend_and_the_namespace() -> None:
 
 def test_child_env_is_what_a_child_process_sees() -> None:
     _, session = fake_session()
-    assert SessionSources(session).child_env() == {"HOME": "/home/me", "N": "3"}
+    assert SessionSources(session).child_env() == {
+        "HOME": "/home/me",
+        "N": "3",
+        "LAST_RETURN_CODE": "0",
+    }
 
 
 def test_the_namespace_is_the_live_dict() -> None:

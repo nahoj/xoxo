@@ -1,4 +1,5 @@
 import os
+import subprocess
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -149,7 +150,7 @@ def test_an_env_value_is_exactly_one_string(value: list[str]) -> None:
         session.ops.cmd(["x"], env=[("A", value)])
 
 
-# (statuses scripted, commands, joins, expected rc, expected rcs, expected cmd)
+# (statuses scripted, commands, joins, expected returncode, expected pipestatus, expected cmd)
 RUNS = [
     ((), [["ls"]], (), 0, (0,), "ls"),
     (((3,),), [["sh", "-c", "exit 3"]], (), 3, (3,), "sh -c 'exit 3'"),
@@ -159,13 +160,15 @@ RUNS = [
 ]  # fmt: skip
 
 
-@pytest.mark.parametrize(("scripted", "cmds", "joins", "rc", "rcs", "display"), RUNS)
+@pytest.mark.parametrize(
+    ("scripted", "cmds", "joins", "returncode", "pipestatus", "display"), RUNS
+)
 def test_run(
     scripted: tuple[tuple[int, ...], ...],
     cmds: list[list[str]],
     joins: tuple[str, ...],
-    rc: int,
-    rcs: tuple[int, ...],
+    returncode: int,
+    pipestatus: tuple[int, ...],
     display: str,
 ) -> None:
     backend, session = make(*scripted)
@@ -173,15 +176,15 @@ def test_run(
     result = session.ops.run(commands, joins=joins)  # type: ignore[arg-type]
     assert backend.started == [tuple(commands)]
     assert backend.background == [False]
-    assert result == Result(rc, rcs, cmd=display)
-    assert result.stream("out") is None
+    assert result == Result(returncode, pipestatus, cmd=display)
+    assert getattr(result, "out", None) is None
     assert session.last_result is result
 
 
 def test_last_is_updated_by_every_run() -> None:
     _, session = make((1,), (0,))
     o = session.ops
-    assert repr(o.last()) == "<rc=0>"
+    assert repr(o.last()) == "<returncode=0>"
     first = o.run([o.cmd(["false"])])
     assert o.last() is first
     assert not o.last()
@@ -221,11 +224,11 @@ def test_capture_out_goes_to_the_last_command() -> None:
     assert first.redirects == ()
     (redirect,) = last.redirects
     assert (redirect.fd, redirect.mode) == (1, "w")
-    assert (result.stream("out"), result.stream("err")) == (
+    assert (getattr(result, "out", None), getattr(result, "err", None)) == (
         "a\nb\n",
         None,
     )  # decoded, not stripped
-    assert result.rc == 0
+    assert result.returncode == 0
     assert not Path(str(redirect.target)).exists()  # deleted
 
 
@@ -238,7 +241,10 @@ def test_capture_err_is_appended_by_every_command() -> None:
     assert len(targets) == 1  # one file, appended to by all three
     assert all(c.redirects[0].mode == "a" for c in backend.started[0])
     assert all(c.redirects[0].fd == 2 for c in backend.started[0])
-    assert (result.stream("out"), result.stream("err")) == (None, "e1\ne2\n")
+    assert (getattr(result, "out", None), getattr(result, "err", None)) == (
+        None,
+        "e1\ne2\n",
+    )
 
 
 def test_capture_both_uses_two_files() -> None:
@@ -254,7 +260,7 @@ def test_capture_both_uses_two_files() -> None:
 def test_no_capture_leaves_out_and_err_none() -> None:
     _, session = make()
     result = session.ops.run([session.ops.cmd(["x"])])
-    assert (result.stream("out"), result.stream("err")) == (None, None)
+    assert (getattr(result, "out", None), getattr(result, "err", None)) == (None, None)
 
 
 def test_undecodable_output_survives() -> None:
@@ -361,10 +367,10 @@ def test_bang_inverts_the_result_before_it_becomes_last() -> None:
     _, session = make((1,), (0,))
     o = session.ops
     failed = o.run([o.cmd(["false"])], bang=True)
-    assert failed.rc == 0
+    assert failed.returncode == 0
     assert bool(o.last()) is True  # `! false` succeeded: $? is 0
     succeeded = o.run([o.cmd(["true"])], bang=True)
-    assert succeeded.rc == 1
+    assert succeeded.returncode == 1
     assert o.last() is succeeded
 
 
@@ -423,7 +429,7 @@ def test_run_checks_the_joins(count: int, joins: tuple[str, ...]) -> None:
 def test_env_is_the_backends() -> None:
     backend, session = make()
     session.ops.env["X"] = "1"
-    assert backend.env == {"X": "1"}
+    assert backend.env == {"X": "1", "LAST_RETURN_CODE": 0}
 
 
 def test_exit_raises_system_exit_after_setting_last() -> None:
@@ -432,7 +438,7 @@ def test_exit_raises_system_exit_after_setting_last() -> None:
     with pytest.raises(SystemExit) as info:
         session.ops.run([session.ops.cmd(["exit", "3"])])
     assert info.value.code == 3
-    assert session.last_result.rc == 3
+    assert session.last_result.returncode == 3
     assert backend.take_exit() is None  # cleared, the session stays usable
 
 
@@ -456,7 +462,7 @@ def test_capture_of_a_failed_command_raises_with_the_result() -> None:
     o = session.ops
     with pytest.raises(CommandError) as info:
         o.capture(lambda: o.run([o.cmd(["make", "-j8"])]))
-    assert info.value.result.rc == 2
+    assert info.value.result.returncode == 2
     assert str(info.value) == "make -j8: exit status 2"
 
 
@@ -493,7 +499,7 @@ def test_exit_inside_a_capture_fails_it() -> None:
     backend.exit_status = 3
     with pytest.raises(CommandError) as info:
         o.capture(lambda: o.run([o.cmd(["exit", "3"])]))
-    assert info.value.result.rc == 3
+    assert info.value.result.returncode == 3
 
 
 def test_exit_zero_inside_a_capture_is_an_empty_text() -> None:
@@ -588,8 +594,8 @@ def test_subshell_turns_exit_into_a_result_without_raising() -> None:
     backend.exit_status = 3
     value = o.subshell(lambda: o.run([o.cmd(["exit", "3"])]), lambda: "not reached")
     assert isinstance(value, Result)
-    assert (value.rc, bool(value)) == (3, False)
-    assert session.last_result.rc == 3  # `$?`
+    assert (value.returncode, bool(value)) == (3, False)
+    assert session.last_result.returncode == 3  # `$?`
     assert backend.take_exit() is None
 
 
@@ -781,7 +787,7 @@ def test_text_raises_when_the_pipeline_failed() -> None:
     o = session.ops
     with pytest.raises(CommandError) as info:
         o.text(o.run([o.cmd(["make"])], capture="out"))
-    assert info.value.result.rc == 2
+    assert info.value.result.returncode == 2
 
 
 # --- `v |$ p`: feed ----------------------------------------------------------------
@@ -791,7 +797,7 @@ def test_feed_is_run_with_the_value_as_stdin() -> None:
     backend, session = make((0,))
     o = session.ops
     result = o.feed(["a", "b"], [o.cmd(["wc", "-l"])])
-    assert result.rc == 0
+    assert result.returncode == 0
     assert backend.stdin_seen == [b"a\nb\n"]
     assert session.last_result is result
 
@@ -826,8 +832,8 @@ def test_a_result_captures_stdout_into_out() -> None:
     value = o.result(lambda: echo(o, "hi"), capture="out")
     assert isinstance(value, Result)
     assert value.out == "hi\n"  # not stripped (decision 27)
-    assert value.stream("err") is None
-    assert value.rc == 0
+    assert getattr(value, "err", None) is None
+    assert value.returncode == 0
 
 
 def test_a_result_captures_stderr_into_err() -> None:
@@ -836,7 +842,7 @@ def test_a_result_captures_stderr_into_err() -> None:
     value = o.result(lambda: echo(o, "hi"), capture="err")
     assert isinstance(value, Result)
     assert value.err == "warn\n"
-    assert value.stream("out") is None
+    assert getattr(value, "out", None) is None
 
 
 def test_a_result_keeps_both_streams_apart() -> None:
@@ -863,8 +869,8 @@ def test_a_failed_result_does_not_raise_and_sets_the_status() -> None:
     o = session.ops
     value = o.result(lambda: o.run([o.cmd(["make"])]), capture="out")
     assert isinstance(value, Result)
-    assert (value.rc, value.out) == (3, "partial\n")
-    assert session.last_result.rc == 3  # `$?` is the last pipeline's
+    assert (value.returncode, value.out) == (3, "partial\n")
+    assert session.last_result.returncode == 3  # `$?` is the last pipeline's
 
 
 def test_a_result_is_not_a_subshell(tmp_path: Path) -> None:
@@ -935,7 +941,7 @@ def test_a_failed_capture_with_flags_raises() -> None:
     o = session.ops
     with pytest.raises(CommandError) as info:
         o.capture(lambda: o.run([o.cmd(["make"])]), streams="both")
-    assert info.value.result.rc == 2
+    assert info.value.result.returncode == 2
 
 
 # --- `p &`, `!(p)`: start -----------------------------------------------------------
@@ -948,17 +954,19 @@ def test_start_runs_in_the_background_and_does_not_wait() -> None:
     assert backend.background == [True]
     assert backend.started == [(Command(("sleep", "1")),)]
     assert job.cmd == "sleep 1"
-    assert session.last_result.rc == 0  # untouched: `$?` is set by wait, not start
-    assert repr(session.last_result) == "<rc=0>"
+    assert (
+        session.last_result.returncode == 0
+    )  # untouched: `$?` is set by wait, not start
+    assert repr(session.last_result) == "<returncode=0>"
 
 
 def test_start_leaves_last_alone_until_wait() -> None:
     _, session = make((3,))
     o = session.ops
     job = o.start([o.cmd(["make"])])
-    assert session.last_result.rc == 0
+    assert session.last_result.returncode == 0
     result = job.wait()
-    assert (result.rc, result.cmd) == (3, "make")
+    assert (result.returncode, result.cmd) == (3, "make")
     assert session.last_result is result
 
 
@@ -969,7 +977,7 @@ def test_wait_is_idempotent_and_sets_status_once() -> None:
     first = job.wait()
     o.run([o.cmd(["true"])])  # `$?` moves on
     assert job.wait() is first
-    assert session.last_result.rc == 0  # a second wait does not set it again
+    assert session.last_result.returncode == 0  # a second wait does not set it again
 
 
 def test_a_job_with_a_pipeline_has_its_statuses() -> None:
@@ -977,7 +985,7 @@ def test_a_job_with_a_pipeline_has_its_statuses() -> None:
     o = session.ops
     job = o.start([o.cmd(["a"]), o.cmd(["b"])], joins=("|",))
     result = job.wait()
-    assert (result.rc, result.rcs, result.cmd) == (0, (1, 0), "a | b")
+    assert (result.returncode, result.pipestatus, result.cmd) == (0, (1, 0), "a | b")
 
 
 def test_the_streams_of_a_job_are_read_by_wait() -> None:
@@ -995,7 +1003,7 @@ def test_a_job_without_capture_has_no_streams() -> None:
     _, session = make((0,))
     o = session.ops
     result = o.start([o.cmd(["x"])]).wait()
-    assert (result.stream("out"), result.stream("err")) == (None, None)
+    assert (getattr(result, "out", None), getattr(result, "err", None)) == (None, None)
 
 
 def test_done_follows_the_process() -> None:
@@ -1042,3 +1050,54 @@ def test_a_job_keeps_the_destination_it_started_with(tmp_path: Path) -> None:
         (1, "w", str(target))
     ]
     job.wait()
+
+
+# --- `$LAST_RETURN_CODE` (decision 55) ----------------------------------------------
+
+
+def test_last_return_code_follows_the_last_result() -> None:
+    backend, session = make((1,), (0, 2))
+    o = session.ops
+    assert backend.env["LAST_RETURN_CODE"] == 0  # set at creation
+    o.run([o.cmd(["false"])])
+    assert backend.env["LAST_RETURN_CODE"] == 1
+    o.run([o.cmd(["a"]), o.cmd(["b"])], joins=("|",))
+    assert backend.env["LAST_RETURN_CODE"] == 2
+
+
+def test_a_failed_capture_leaves_last_return_code_at_its_status() -> None:
+    backend, session = make((1,))
+    o = session.ops
+    with pytest.raises(CommandError):
+        o.capture(lambda: o.run([o.cmd(["false"])]))
+    assert backend.env["LAST_RETURN_CODE"] == 1  # the subshell did not restore it
+    assert session.last_result.returncode == 1
+
+
+def test_a_failed_group_leaves_last_return_code_at_its_status() -> None:
+    backend, session = make((1,))
+    o = session.ops
+    o.subshell(lambda: o.run([o.cmd(["false"])]))
+    assert backend.env["LAST_RETURN_CODE"] == 1
+
+
+def test_a_job_sets_last_return_code_when_it_is_waited_for() -> None:
+    backend, session = make((4,))
+    o = session.ops
+    job = o.start([o.cmd(["make"])])
+    assert backend.env["LAST_RETURN_CODE"] == 0
+    job.wait()
+    assert backend.env["LAST_RETURN_CODE"] == 4
+
+
+def test_the_exit_status_of_a_failed_capture_is_the_error_status() -> None:
+    _, session = make((3,))
+    o = session.ops
+    with pytest.raises(subprocess.CalledProcessError) as info:
+        o.capture(lambda: o.run([o.cmd(["sh", "-c", "echo x; exit 3"])]), streams="err")
+    error = info.value
+    assert (error.returncode, error.cmd, error.output) == (
+        3,
+        "sh -c 'echo x; exit 3'",
+        None,
+    )

@@ -455,7 +455,7 @@ def test_display_shows_what_displayhook_shows(
         SourceFile("<t>", "@ 1 + 1\n@ None\n@ True and $ true"), interactive=True
     )
     exec(code, namespace)
-    assert capsys.readouterr().out == "2\n<rc=0>\n"
+    assert capsys.readouterr().out == "2\n<returncode=0>\n"
 
 
 def test_locations_follow_the_source() -> None:
@@ -484,7 +484,7 @@ def test_exec_against_ops_over_fake_backend() -> None:
         (Command(("ls", "-la")), Command(("grep", "py"))),
         (Command(("echo", "done")),),
     ]
-    assert session.last_result.rc == 0
+    assert session.last_result.returncode == 0
 
 
 def run(
@@ -513,11 +513,13 @@ def test_env_augmented_assignment_and_del() -> None:
     backend = FakeBackend()
     backend.env["X"] = "a"
     run("$X += 'b'\n$Y = $X\ndel $X", backend)
-    assert backend.env == {"Y": "ab"}
+    assert backend.env == {"LAST_RETURN_CODE": 0, "Y": "ab"}
 
 
 def test_status_is_the_last_result() -> None:
-    _, namespace = run("x = ![false]\nrc = $?.rc\nok = bool($?)", FakeBackend([(1,)]))
+    _, namespace = run(
+        "x = ![false]\nrc = $?.returncode\nok = bool($?)", FakeBackend([(1,)])
+    )
     assert (namespace["rc"], namespace["ok"]) == (1, False)
 
 
@@ -541,7 +543,7 @@ def test_a_succeeding_command_in_a_condition_takes_the_then() -> None:
 
 def test_a_result_form_holds_the_result_and_never_raises() -> None:
     backend, namespace = run("r = ![ls]\nbad = ![false]", FakeBackend([(0,), (3,)]))
-    assert (namespace["r"].rc, namespace["bad"].rc) == (0, 3)  # type: ignore[attr-defined]
+    assert (namespace["r"].returncode, namespace["bad"].returncode) == (0, 3)  # type: ignore[attr-defined]
     assert backend.started == [(Command(("ls",)),), (Command(("false",)),)]
 
 
@@ -549,7 +551,7 @@ def test_a_result_form_holds_the_result_and_never_raises() -> None:
     ("text", "expected"),
     [
         ('f"{$HOME=}"', "$HOME='/h'"),
-        ('f"{$? = }"', "$? = <rc=0>"),
+        ('f"{$? = }"', "$? = <returncode=0>"),
         ('f"x {y}"', "x 5"),
         ('f"a {y=} b {$HOME}"', "a y=5 b /h"),
         ('f"{y=:>3}"', "y=  5"),
@@ -575,7 +577,9 @@ def test_exit_in_a_group_sets_the_status_and_the_script_goes_on() -> None:
     backend.exit_status = 3
     session = Session(backend, {})
     namespace: dict[str, object] = {"__xoxo__": session.ops}
-    code = compile_xoxo(SourceFile("<xoxo-1>", "(exit 3)\nx = $?.rc"), interactive=True)
+    code = compile_xoxo(
+        SourceFile("<xoxo-1>", "(exit 3)\nx = $?.returncode"), interactive=True
+    )
     exec(code, namespace)
     assert namespace["x"] == 3
 
@@ -600,7 +604,7 @@ def test_a_failed_first_operand_runs_the_rest_of_an_or() -> None:
 
 
 def test_status_after_a_skipped_operand_is_the_one_that_ran() -> None:
-    _, namespace = run("false && b\nrc = $?.rc", FakeBackend([(1,)]))
+    _, namespace = run("false && b\nrc = $?.returncode", FakeBackend([(1,)]))
     assert namespace["rc"] == 1
 
 
@@ -609,15 +613,17 @@ def test_a_list_keeps_the_operand_that_decided() -> None:
         "a = ![true && false]\nb = ![false || false]",
         FakeBackend([(0,), (1,), (2,), (3,)]),
     )
-    assert namespace["a"].rc == 1  # the second operand decided
-    assert namespace["b"].rc == 3  # the second, which is the last operand evaluated
+    assert namespace["a"].returncode == 1  # the second operand decided
+    assert (
+        namespace["b"].returncode == 3
+    )  # the second, which is the last operand evaluated
 
 
 def test_a_failed_statement_of_a_script_raises_and_stops_it() -> None:
     backend = FakeBackend([(0,), (2,)])
     with pytest.raises(CommandError) as raised:
         run("echo a\nmake -j8\necho after", backend)
-    assert raised.value.result.rc == 2
+    assert raised.value.result.returncode == 2
     assert backend.started == [(Command(("echo", "a")),), (Command(("make", "-j8")),)]
 
 
@@ -635,7 +641,9 @@ def test_an_inverted_result_is_never_raised() -> None:
 def test_the_interactive_top_level_sets_the_status_and_goes_on() -> None:
     backend = FakeBackend([(1,), (0,)])
     session = Session(backend, {})
-    code = compile_xoxo(SourceFile("<xoxo-1>", "false\n@ rc = $?.rc"), interactive=True)
+    code = compile_xoxo(
+        SourceFile("<xoxo-1>", "false\n@ rc = $?.returncode"), interactive=True
+    )
     namespace: dict[str, object] = {"__xoxo__": session.ops}
     exec(code, namespace)
     assert namespace["rc"] == 1
@@ -649,7 +657,7 @@ def test_the_chain_of_bash_is_left_associative() -> None:
 
 def test_a_condition_in_a_function_returns_the_result() -> None:
     _, namespace = run("def f():\n    return $ make\nr = f()", FakeBackend([(2,)]))
-    assert namespace["r"].rcs == (2,)  # type: ignore[attr-defined]
+    assert namespace["r"].pipestatus == (2,)  # type: ignore[attr-defined]
 
 
 def test_a_list_multiplies_the_word() -> None:
@@ -697,7 +705,7 @@ def test_a_capture_runs_and_gives_its_text() -> None:
 def test_a_failed_capture_raises_the_result() -> None:
     with pytest.raises(CommandError) as info:
         run("@ x = $(false)", FakeBackend([(1,)]))
-    assert info.value.result.rc == 1
+    assert info.value.result.returncode == 1
 
 
 def test_a_lambda_of_the_users_is_not_looked_into() -> None:
@@ -1027,7 +1035,7 @@ DISPLAYS = [
     ("a || b", [(1,), (0,)], b"", ""),
     ("x |$ cat", [], b"", ""),
     ("cat <| 'x'", [], b"", ""),
-    ("@ ![true]", [], b"", "<rc=0>\n"),  # a Result is a P value
+    ("@ ![true]", [], b"", "<returncode=0>\n"),  # a Result is a P value
     ("make &", [], b"", ""),
     ("!(make)", [], b"", "<job 'make' done>\n"),
 ]  # fmt: skip
@@ -1115,8 +1123,8 @@ def test_a_result_form_without_the_flag_says_so() -> None:
 
 
 def test_a_failed_result_form_does_not_raise_and_sets_the_status() -> None:
-    _, namespace = run("r = ![-e false]\nrc = $?.rc", FakeBackend([(1,)]))
-    assert (namespace["r"].rc, namespace["rc"]) == (1, 1)  # type: ignore[attr-defined]
+    _, namespace = run("r = ![-e false]\nrc = $?.returncode", FakeBackend([(1,)]))
+    assert (namespace["r"].returncode, namespace["rc"]) == (1, 1)  # type: ignore[attr-defined]
 
 
 def test_a_failed_capture_with_flags_raises() -> None:
@@ -1138,11 +1146,11 @@ def test_a_background_statement_is_not_checked() -> None:
 
 def test_a_job_value_waits_when_asked_to() -> None:
     _, namespace = run(
-        "j = !(-o make)\nbefore = $?.rc\nr = j.wait()\nafter = $?.rc",
+        "j = !(-o make)\nbefore = $?.returncode\nr = j.wait()\nafter = $?.returncode",
         FakeBackend([(3,)], stdout=[b"out\n"]),
     )
     assert namespace["before"] == 0  # `$?` is set by wait
-    assert (namespace["r"].rc, namespace["r"].out) == (3, "out\n")  # type: ignore[attr-defined]
+    assert (namespace["r"].returncode, namespace["r"].out) == (3, "out\n")  # type: ignore[attr-defined]
     assert namespace["after"] == 3
 
 

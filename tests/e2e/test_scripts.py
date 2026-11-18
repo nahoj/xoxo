@@ -58,6 +58,14 @@ COMMANDS = [
     ('echo "[$(echo x; echo y)]"', "[x\ny]\n", 0),
     ('if $ test -d /nope: print("yes")\nelse: print("no")', "no\n", 1),
     ('@ x = "hi" |$ (cat; echo z) |> .split()\n@ print(x)', "['hi', 'z']\n", 0),
+    ("![false]\necho $LAST_RETURN_CODE", "1\n", 0),  # `![…]` never raises (decision 55)
+    (
+        "import subprocess\ntry:\n    x = $(-e sh -c 'echo x; exit 3')\n"
+        "except subprocess.CalledProcessError as e:\n"
+        "    print(e.returncode, e.cmd, e.output, $LAST_RETURN_CODE)",
+        "3 sh -c 'echo x; exit 3' None 3\n",
+        3,  # the script ends with the status of the last command
+    ),
     ("(false; echo in) || echo not-reached", "in\n", 0),
     ("echo a && (false; echo not-reached)", "a\n", 1),
 ]
@@ -433,7 +441,7 @@ def test_value_pipes_with_real_commands(xoxo) -> None:  # type: ignore[no-untype
 def test_capture_forms_with_real_commands(xoxo) -> None:  # type: ignore[no-untyped-def]
     code = (
         "r = ![-oe sh -c 'echo o; echo e >&2; exit 3']\n"
-        "@ print(r.rc, repr(r.out), repr(r.err))\n"
+        "@ print(r.returncode, repr(r.out), repr(r.err))\n"
         "log = $(-e sh -c 'echo a; echo b >&2; echo c')\n"
         "@ print(repr(log))\n"
         "ok = ![true]\n"
@@ -453,7 +461,7 @@ def test_background_jobs_with_real_commands(xoxo) -> None:  # type: ignore[no-un
         "j = !(-o sh -c 'sleep 0.1; echo late')\n"
         "@ print(j.done)\n"
         "r = j.wait()\n"
-        "@ print(r.rc, repr(r.out), j.done)\n"
+        "@ print(r.returncode, repr(r.out), j.done)\n"
     )
     done = xoxo("-c", code)
     assert done.stdout == "False\n0 'late\\n' True\n", done.stderr
@@ -511,7 +519,7 @@ if not r: print(r.err)
 @ print(r.out.strip())
 ![-e make -j8].err.splitlines() |> len
 j = !(make -j8)
-@ print(j.wait().rc)
+@ print(j.wait().returncode)
 """
 
 
