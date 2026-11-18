@@ -220,13 +220,23 @@ def test_the_user_can_turn_it_off(fake: Path, monkeypatch: pytest.MonkeyPatch) -
 real = pytest.mark.skipif(REAL is None, reason="carapace is not installed")
 
 
+@pytest.fixture
+def patient(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The real carapace under `-n auto`'s load, in a fresh temp HOME, can take more
+    than the 2 s that a keystroke allows (the M9 review saw `--list` time out in a
+    third of the parallel runs); these rows test its answers, not its speed (F3)."""
+    monkeypatch.setattr(config, "completion_timeout", 30.0)
+
+
 @real
+@pytest.mark.usefixtures("patient")
 def test_real_list_has_git() -> None:
     ENV.update(os.environ)
     assert {"git", "ls"} <= carapace.commands(sources())
 
 
 @real
+@pytest.mark.usefixtures("patient")
 def test_real_branches_and_whole_word_options(tmp_path: Path) -> None:
     ENV.update(os.environ)
     env = {**os.environ, "GIT_AUTHOR_NAME": "n", "GIT_AUTHOR_EMAIL": "a@b",

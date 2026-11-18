@@ -18,7 +18,11 @@ F8 for a long statement), §13.9 (frozen modules, the import guard, memory and G
 (decisions 74, 75, 84, 85 updated; 88–90 new), §18, §19, §20. After T9.1 (2026-11-18,
 M9 designed: one-line nested blocks, `NOTES/2026-11-18_nested-blocks-design.md`): §5.1,
 §5.3, §6.2, §7.2–§7.4, §7.6, §8 (new §8.1), §9.1, §9.2, §9.5, §9.6, §11, §12, §12.1,
-§13.1, §13.9, §15, §17 (38 updated, 91–96 new), §18, §19, §20.
+§13.1, §13.9, §15, §17 (38 updated, 91–96 new), §18, §19, §20. After the M9 review
+(2026-11-18, M9 accepted with fixes T10.0a–c): §5.3 (the `syntax.nesting` and
+`syntax.highlight` rows), §7.3 (`@ ` before a compound header), §8.1 (the order of the
+plan's error and the parser's), §12 (^C before `main`), §13.8 (`-m perf` after M9),
+§13.9 (names bound inside a header's comprehension or lambda), §17 (decisions 68, 91, 96 updated), §18, §20.
 
 This document is the input for the build plan. It fixes the module layout, the data
 structures, the seams and the interim answers to the spec's open questions (§17). Where
@@ -283,10 +287,10 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `syntax.scanner` | the pushdown lexer | `scan(src: SourceFile, *, default: Mode = Mode.U, stop: int \| None = None) -> ScanResult` | the handler modules below |
 | `syntax.scan_*`, `syntax.starts` | frame handlers (§7.1) | internal: one module per concern, functions over a `ScanState`; `starts.classify_statement(text, pos, default, …) -> Start` | tokens, keywords, pylex, diagnostics |
 | `syntax.scan_cache` | incremental scans (M4) | `ScanCache().scan(text, *, stop=None) -> ScanResult`: same result as `scan`, resumed from the last checkpoint in the unchanged prefix (§7.1). M8: one cache per REPL, shared by the lexer and the completion `Analyzer` (§12.1) | scanner |
-| `syntax.highlight` | highlighting classes (M8) | `spans(text, result: ScanResult) -> list[Styled]`: `Styled(start, end, cls)` covering the text in order, `cls` a dotted class name (`u.command`, `p.keyword`, …; §12.1) | tokens, keywords |
+| `syntax.highlight` | highlighting classes (M8) | `spans(text, result: ScanResult, start=0, end=None) -> list[Styled]`: `Styled(start, end, cls)` covering the text (or the window of checkpoints around `start`–`end`, decision 90) in order, `cls` a dotted class name (`u.command`, `p.keyword`, …; §12.1); `window(result, start, end)`: the offsets of that window (T9.0b) | tokens |
 | `syntax.nodes` | xoxo AST | dataclasses of §6.2 | source |
 | `syntax.parser` | tokens → AST | `parse(src: SourceFile, *, default: Mode = Mode.U) -> Module` (raises `XoxoSyntaxError`) | scanner, nodes, nesting |
-| `syntax.nesting` | nested lines (M9) | `plan(text, tokens) -> NestPlan(nests, shifts, diagnostics)`: the depth of each line of nested headers and the binding of clauses (§8.1); a pure function of the parser's tokens | tokens, keywords, diagnostics |
+| `syntax.nesting` | nested lines (M9) | `plan(text, tokens) -> NestPlan(nests, shifts, diagnostics)`: the depth of each line of nested headers and the binding of clauses (§8.1); a pure function of the parser's tokens | tokens, source, diagnostics |
 | `syntax.status` | input completeness | `status(text: str) -> InputStatus` (`COMPLETE`, `INCOMPLETE`, `INVALID`); `continuation_indent(text) -> str` (§12) | scanner |
 | `syntax.redirect_rules` | decision 46 (M3) | `refused_redirect(commands) -> (Redir, message) \| None`: the first redirection of a pipeline that xonsh cannot run | nodes |
 | `syntax.diagnostics` | errors | `Diagnostic(span, message, hint)`, `XoxoSyntaxError(diagnostic, src)` with `.render() -> str` | source |
@@ -729,6 +733,18 @@ and makes `status()` `INVALID`. A backslash-newline after a header colon (or a `
 skipped like blanks before the statement is classified (T9.2: before, `if a: \⏎ if b:
 x()` classified the backslash and read `if b:` as plain Python).
 
+**`@ ` before a compound header (M9 review, T10.0a).** Rule 1 returns before rule 5,
+so a statement written `@ if a:` has no header: its colon is a plain `PY` token and the
+text after it is no statement start. S§2 says that `$ ` and `@ ` are valid everywhere
+(so that marked code moves in and out of blocks unchanged), but today `@ if True: $
+echo hi` is "`$ ` is not allowed here", `@ if True:` is `COMPLETE` for `status()` (Enter
+runs it: "expected an indented block"), and `if a: @ if b: x()` is no nest point (Python's
+"invalid syntax" at the second `if`). T10.0a: after `@ ` and its blanks, rule 5's keyword
+gives the statement its header, as without the sigil; the header's word and the spans
+of §7.3's errors start at the keyword, not at the `@`. `syntax.nesting` and the parser
+already skip an `OPEN_P` before a header's keyword (§8.1, the `@ ` dropped after a
+`Nest`).
+
 `STATEMENT_KEYWORDS` = the spec's list minus `and`, `as`, `in`, `is`, `or`, which cannot
 start a Python statement (review P1; §17). `type` and `match` stay P (settled in the
 spec).
@@ -962,6 +978,12 @@ the parser calls it once per module and turns its answer into `Nest` and `Shift`
   (depth, line indentation); `shifts` maps the index of the first token of a logical
   line (its `INDENT`, else its statement marker) to its depth, when > 0. A text with no
   nest point has an empty plan, and lowering is then exactly as before M9.
+- **Errors in text order (M9 review, T10.0c).** The parser raises the plan's first
+  diagnostic when it starts, before it reads the module, so a decision-93 error on line
+  3 hides a parser error on line 1 (`> f` ⏎ `if a: for x in y: f(x)` ⏎ `else: z()`
+  reports the `else`, not "missing command"); every other error is the first of the
+  text (the scanner's are sorted, §7.6, and the parser stops at its first). T10.0c
+  raises whichever comes first.
 
 Example (`→` is a tab of the rewritten text):
 
@@ -1598,7 +1620,16 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   script; before T7.6 ptk warned "Input is not a terminal"). ^C in a script (decision 68, interim): no traceback; the
   session is closed (temp dir removed) and the process kills itself with SIGINT after
   restoring the default handler, so the caller sees a death by SIGINT (bash's
-  convention; status 130 in a shell).
+  convention; status 130 in a shell). Before the session exists, `cli.main` catches
+  the `KeyboardInterrupt` (T9.0c, T9.4c). Its imports run before that guard: the M9
+  review saw, under load, a ^C 50–100 ms after the start print a traceback from
+  `import argparse` or `typing` in `cli.py`, and once lose the signal altogether
+  (CPython ignores a `KeyboardInterrupt` raised in an import lock's weakref callback:
+  "Exception ignored", then `sleep 5` ran and the status was 0). T10.0b: the entry
+  module's first statement sets SIGINT to `SIG_DFL` through the built-in `_signal`
+  (no import of `enum`), and `main` puts Python's handler back as its first statement
+  inside the guard, so a ^C before it is a silent death by SIGINT with nothing to
+  clean. Python's own start (site, `.pth` files, `runpy`) stays outside any xoxo code.
 - **Signals** (T7.8): SIGTERM and SIGHUP close the session (temp dir) and re-raise
   with the default handler, in scripts and in the REPL; SIGHUP at the REPL also sends
   SIGHUP to xonsh's jobs first (`Backend.hangup_jobs`), as bash does. The handlers
@@ -1919,7 +1950,10 @@ inferences). T9.0c measures one shape per module family after one shared warm-up
 brings the run back near 20 s; the other shapes stay correctness rows in
 `test_jedi.py`. The 3× threshold of F4 (450 ms) is the project rule; the real p95 is
 20–137 ms, and `Counter` (134–137 ms) sits near the 150 ms budget, which only a
-milestone's re-measurement sees.
+milestone's re-measurement sees. **After M9** (M9 review): 40 tests, 31 s on 3.14 and
+34 s on 3.12, all green on both (T9.0c's 25 s target is missed by the cold first Tab's
+subprocess, about 4 s; accepted); F1, F4 (with T9.7's header shape) and F8 unchanged by
+nesting, which adds no checkpoint, no frame and no scan state that crosses a line.
 
 **F6 during jedi's warm-up** (M8 review, measured with GC callbacks): the long stalls
 are not jedi's parsing but the cycle collector, which holds the GIL. On 3.12 a full
@@ -2015,7 +2049,12 @@ Study §4.4's "jedi path", designed by the M7 review and measured by T8.3
   chain whose first name a header of the line binds gets an `Expr` base with that
   shadow instead of the static `Attr`. Still a function of the text (P1), and source
   only (P2). The headers of earlier lines that enclose the cursor are not included
-  (§20).
+  (§20). Built in T9.7 as written (`shadow._headers`, `header_names`). The M9 review
+  found `_bound_names` walking the whole header: a comprehension's target or a
+  lambda's parameter counts as bound although it does not leak (`if any(p.ok for p in
+  ps): p.na⇥` sends `p` to jedi, which finds it undefined, instead of the session's
+  `p`); T10.0c keeps the names of the headers' own scope only (a `:=` in a
+  comprehension still binds, PEP 572).
 - **No live objects (P2).** jedi's `Interpreter` probes the objects it is given.
   Measured in the M7 review (jedi 0.20.1 in safe mode,
   `allow_unsafe_interpreter_executions = False`): for `trap.`, `trap.x.`, `trap[0].` it
@@ -2336,7 +2375,7 @@ spec). Everything is chosen to be cheap to change later.
 | 65 | rc file | decision 36, spec §13 (M6 review) | `$XDG_CONFIG_HOME/xoxo/rc.xo`, interactive shell only, run as a script (failure rules of scripts) in the user namespace before the first prompt; an error is reported and the shell starts anyway; `--no-rc` skips it. | bash's `.bashrc` rule; a broken rc must not lock the user out. | yes (light) |
 | 66 | Background job notices | §4.2 (M6 review) | Only for `p &` at the interactive shell: `[N] PID` at start, `[N]+  Done  cmd` before the next prompt (bash's format, xonsh's job numbers); xonsh's job-dict line is suppressed; `!(p)` jobs get none; a finished `p &` does not set `$?`. | xonsh prints a `repr` of its job dict; bash's lines are what users read. | yes (light) |
 | 67 | `$?` after an error reported at the prompt | decision 30, spec §6.1 (M6 review) | Interim: a run-time error other than `CommandError` sets `$?` to `<returncode=1>`; after a `CommandError` `$?` is already the failed command's `Result`; a syntax error leaves `$?` alone. Options: (a) the interim; (b) decision 30 as written: only pipelines set `$?`, so `@ 1/0` leaves the previous status; (c) bash: syntax errors set it too (bash uses 2). | (a) makes `$?` say "the last input failed" for anything that ran; (b) is the letter of decision 30; (c) is bash. | **yes (author)** |
-| 68 | ^C in a script | spec §13 (M6 review; open since M1) | Interim: no traceback; close the session (temp dir); restore the default SIGINT handler and kill the process with SIGINT, so the caller sees a death by SIGINT (status 130 in a shell; bash's convention, which lets a calling loop stop). Options: (a) the interim; (b) one line `^C` on stderr and `exit(130)` (the caller does not see a signal); (c) Python's traceback (today). | (a) is what bash and well-behaved tools do; (b) is simpler; (c) leaks xoxo internals. | **yes (author)** |
+| 68 | ^C in a script | spec §13 (M6 review; open since M1) | Interim: no traceback; close the session (temp dir); restore the default SIGINT handler and kill the process with SIGINT, so the caller sees a death by SIGINT (status 130 in a shell; bash's convention, which lets a calling loop stop). Options: (a) the interim; (b) one line `^C` on stderr and `exit(130)` (the caller does not see a signal); (c) Python's traceback (today). | (a) is what bash and well-behaved tools do; (b) is simpler; (c) leaks xoxo internals. Before the session exists: `cli.main`'s guard (T9.0c, T9.4c); before `main` runs, `SIG_DFL` from the entry module's first statement (M9 review, T10.0b). | **yes (author)** |
 | 69 | Standard input not a terminal | (M6 review) | `xoxo` with no `-c` and no FILE, whose stdin is not a terminal, reads stdin to the end and runs it as a script `<stdin>` (no rc, no prompt). | bash and python do; today prompt_toolkit warns "Input is not a terminal" and draws prompts and blank lines around the output. | yes (light) |
 | 70 | Command not found | decision 18 (M6 review) | One line `xoxo: NAME: command not found` on the current stderr, status 127, in the REPL and in scripts; nothing from xonsh (its message, "For full traceback set …", command suggestions, Debian's `command-not-found`). In a script the failure rule then reports the failed command as for any failure. M8: decision 73 (where the line goes, hints). | Before T7.7 a missing command printed three lines from xonsh, one of them localized, then xoxo's own; bash prints one. | yes (light) |
 | 71 | Call before P2 error | §7.3 rules 4 and 6 (T7.6a) | A call in the first word (rule 6's condition) wins over the P2 "assignment target" error: the statement is P and Python reports what is wrong. `print(1, 2, sep = "-")` and `d[f(a), b] = 1` run; `d[a + b] = 1`, `a, b = …`, `x: int = …` still give the error. | T7.0d's rule 6 met rule 4's look-ahead: a keyword argument was read as a target (found by the rule-1 property). | yes (light) |
@@ -2359,12 +2398,12 @@ spec). Everything is chosen to be cheap to change later.
 | 88 | Where jedi runs | §13.9, F6 (M8 review) | Interim: a daemon thread of the shell's process, with `gc.freeze()` after jedi's import and after each warm-up shape (T9.0c). Options: (a) the thread alone; (b) a helper process (design B gives jedi only source and importable names, so it needs nothing of the session but `sys.path`): no GIL or collector shared with the prompt, nothing jedi loads lands in the shell (56 MB, 400 k objects), a timed-out job can be killed; costs a process start after the first prompt, a pipe per request (well under 1 ms) and its lifecycle (^D, SIGHUP, the death of the shell); (c) the interim: the thread plus `gc.freeze()`, so later collections skip what existed at each freeze (acyclic garbage is still freed by reference counting; a cycle among frozen objects that dies later is kept). | measured: the worst keystroke during the warm-up is a full collection holding the GIL (83–93 ms on 3.12, under 26 ms on 3.14), and after the warm-up every full collection walks jedi's 400 k objects (F2's 5k names: 24 → 108–140 ms p95 on 3.12, 18 → 50 ms on 3.14). With the freezes: F2 20–23 ms, the worst warm-up pause 29 ms on 3.12 and 10 ms on 3.14. M9 does not depend on it. | yes (author) |
 | 89 | Which modules jedi is told about | §13.9 (T8.5, M8 review) | A module, or a class of one, is declared only when that module and each loaded package above it have a `SourceFileLoader`, `ExtensionFileLoader`, `BuiltinImporter` or (T9.0a) `FrozenImporter` loader, read by identity from `__spec__`; another loader (an import hook) gets the marker. | jedi asks every finder of `sys.meta_path`; a loader without a file made it import the module and read live objects (a trap fired in T8.5); a frozen module is read from its file. | no |
 | 90 | Highlighting reads statements, not the buffer | §12.1 (T8.2, M8 review) | `spans(text, result, start, end)` reads from the checkpoint before `start` to the one after `end`; the lexer keeps each window it read for the lines of the same statement (T9.0b). | F8: the whole buffer's tokens cost 7 ms at 10 kB; per line, a 10 kB bracketed statement cost 171 ms per keystroke. | no |
-| 91 | Nested headers: which, and what may follow a colon | S§2 One-line blocks (M9) | Every compound header's colon may be followed on its line by nothing (a block), a comment, simple statements separated by `;` (Python), or one compound statement (Coconut): `if while for with try def class match` and the `async` forms, and after a clause's own colon. Scanner errors (live): a clause (`elif else except finally`) or `case` after a colon or a `;` ("starts its own line"); a decorator there; a compound statement after a `;`; anything after the colon of `match`. A `case` body may nest (Coconut's may not). | Coconut's grammar (`suite := ':' (block \| stmt)`, checked with Coconut 3.2.0) and Python's rules; each error was already Python's "invalid syntax". | yes (light) |
+| 91 | Nested headers: which, and what may follow a colon | S§2 One-line blocks (M9) | Every compound header's colon may be followed on its line by nothing (a block), a comment, simple statements separated by `;` (Python), or one compound statement (Coconut): `if while for with try def class match` and the `async` forms, and after a clause's own colon. Scanner errors (live): a clause (`elif else except finally`) or `case` after a colon or a `;` ("starts its own line"); a decorator there; a compound statement after a `;`; anything after the colon of `match`. A `case` body may nest (Coconut's may not). Built in T9.2–T9.5; a header written with `@ ` (`if a: @ if b: x()`) nests too, as S§2's "`@ ` is valid everywhere" asks (T10.0a: today it does not). | Coconut's grammar (`suite := ':' (block \| stmt)`, checked with Coconut 3.2.0) and Python's rules; each error was already Python's "invalid syntax". | yes (light) |
 | 92 | Clause binding after nested headers | S§2, S§15 | A clause line at the indentation of a line of nested headers belongs to the innermost header of that line that accepts it (A§8.1's table): `with`, `def`, `class`, `match` and complete statements are skipped, so clause lines climb outwards; `elif` like `else`; an indented block after a line ending with a header colon is the innermost header's. A clause line may hold nested headers. | Coconut does exactly this (checked); C's dangling `else` agrees for `if`; S§15 already settles "`else` binds to the innermost header". | yes (light) |
 | 93 | Ambiguous `else` | S§2 (M9) | Interim: an error when decision 92 gives an `else` to a `for`, `while` or `try` while an outer header of the same line also accepts it ("this `else` would belong to the `for` loop of line N, not to the `if`"; hint: the loop on its own line, or the `if`'s body on the next lines). Options: (a) Coconut: no error, the loop's or the `try`'s `else`; (b) the interim; (c) C's: only an `if` takes the `else` of a nested line. | `if a: for f in fs: g(f)⏎else: y()` reads as the `if`'s `else` to most readers and is the loop's in Coconut; the error keeps (a) and (c) open without changing a working program (A§1 principle 5). | **yes (author)** |
 | 94 | Mode after a header colon | A§7.2 (SPEC unchanged: the interim is the MVP's rule) | P, as on the next line, at every depth; the §7.3 rules apply at each statement start; after `;`, decision 53. Options: (a) P (interim, the MVP's rule); (b) U after a colon on a line whose own default is U (top level of a U file): `for f in fs: rm @(f)` and `if $ test -d x: cd x` run commands, but a body changes mode when moved to the next line, P2's target errors apply in one-line bodies (`if a: a, b = b, a`), and `if a: x \|> f` changes meaning; (c) U after every colon. | Python and Coconut; S§2's "blocks are P" holds for the whole block; `$ ` is one keystroke and the highlighting shows the mode while typing. (b) is what a bash or xonsh user types first. | **yes (author)** |
 | 95 | Lowering of nested lines | A§8.1, A§9.2 (M9) | Rewrite to indented Python before `ast.parse`: a nest point becomes a newline and leading tabs, one per virtual level, and the lines of its block (and clause lines bound to an inner header) get the same tabs; `syntax.nesting` decides the depths, Python parses the blocks and reports indentation errors. `PosMap` maps offsets; `line N` in Python's messages and the warnings of `ast.parse` are mapped to source lines. Not: building the blocks in the parser. | A§1 principle 2; a leading tab shifts every width uniformly under Python's tab rule and its consistency check; Coconut also compiles to indented text. | no |
-| 96 | jedi: the line's headers in the shadow | A§13.9 (M9) | Interim: when the statement at the cursor follows header colons on its line, the shadow carries those headers as indented Python, and a plain chain whose first name a header binds (`for p in ps: p.na⇥`) goes to jedi instead of the static path's "`p` is not defined". Options: (a) nothing (the marker, as M8); (b) the interim; (c) also the headers of earlier lines that enclose the cursor. | the INTENT's own example (`with …: for …: print(line.st⇥`) gets candidates; a function of the text (P1), source only (P2). | yes (light) |
+| 96 | jedi: the line's headers in the shadow | A§13.9 (M9) | Interim: when the statement at the cursor follows header colons on its line, the shadow carries those headers as indented Python, and a plain chain whose first name a header binds (`for p in ps: p.na⇥`) goes to jedi instead of the static path's "`p` is not defined". Options: (a) nothing (the marker, as M8); (b) the interim; (c) also the headers of earlier lines that enclose the cursor. Built in T9.7 (b); a header's comprehension and lambda names are not its bindings (T10.0c). | the INTENT's own example (`with …: for …: print(line.st⇥`) gets candidates; a function of the text (P1), source only (P2). | yes (light) |
 
 
 ## 18. MVP scope
@@ -2445,7 +2484,11 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   headers in jedi's shadow (§13.9, optional). M8 parts that M9 touches: the
   highlighting rules after a header colon (soft keywords, command position) and its
   window per statement (§12.1), the shadow's walk-back and chain boundaries (§13.9),
-  the completion contexts after each header colon.
+  the completion contexts after each header colon. Done and reviewed 2026-11-18
+  (accepted with fixes, T10.0a–c: `@ ` before a compound header, ^C before `main`,
+  tidying); decisions 93 and 94 stay the author's, built as their interims.
+- **M10**: the M9 review's fixes first (T10.0a–c); its scope after them is the
+  direction session's (polish, §20).
 
 
 ## 19. Risks
@@ -2518,4 +2561,8 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   records nothing from xoxo: it needs a hook before and after each command, and ^R
   bound to `atuin search`); `source` of xoxo files (decision 56); `type` (decision 87);
   a login shell; `?(…)` at a statement start gets Python's plain "invalid syntax"
-  (`?(` was a pre-decision-57 xoxo form, never xonsh's: no hint planned).
+  (`?(` was a pre-decision-57 xoxo form, never xonsh's: no hint planned); xonsh's
+  builtins are names of every session, so `@ ⇥` offers `aliases`, `compilex`,
+  `evalx`, `execx`, `events`, `printx`, `print_color`, `default_aliases`,
+  `XonshError` and `XonshCalledProcessError` among Python's (M9 review; xonsh links
+  them into `builtins`).

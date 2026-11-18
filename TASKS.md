@@ -1,10 +1,11 @@
 # xoxo build plan (MVP)
 
 Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S§n").
-Milestones M1–M8 are detailed (M8 by the M7 review) and reviewed; M9 has its review
-fixes (T9.0a–c, by the M8 review) and the tasks its design task T9.1 detailed. M7 completed the
-MVP (A§18); M8 and M9 follow the author's post-MVP order (A§18 "After the MVP"), with
-the same loop: one implementer session, one commit per task, then a review.
+Milestones M1–M9 are detailed and reviewed (M9's tasks by its design task T9.1). M10
+holds the M9 review's fixes (T10.0a–c); its scope after them is the direction session's.
+M7 completed the MVP (A§18); M8 and M9 follow the author's post-MVP order (A§18 "After
+the MVP"), with the same loop: implementer sessions, one commit per task, then a
+review.
 
 
 ## Conventions for implementers
@@ -59,7 +60,8 @@ the same loop: one implementer session, one commit per task, then a review.
 | M6 | Chains and semantics | Value pipes, `&&`/`\|\|`, groups, subshells, destination, captures, background, failure and display rules. | All SPEC §14 lines in the MVP run; failure-rule and display tables pass. |
 | M7 | Shell complete | M6 review fixes and the author's decisions 41, 51–55, 58, 59, 61; rc file, prompt, history, Tab on an empty command name, job notices, scripts on ^C and stdin, errors at the prompt, signals, completion follow-ups, README, CI. | The decided language is implemented (no `.rc`, `?(`, "Today …" left); the manual agent-tui scenarios of `tests/e2e/README.md` pass on Python 3.12; the suite and `-m perf` pass on 3.12 and 3.14; the CI workflow's steps pass locally (no remote yet: the author pushes). Met (M7 review); the MVP is complete. |
 | M8 | Highlighting and Python inference | M7 review fixes (T8.0a–d); highlighting over the shared scan (A§12.1); jedi on shadow Python for calls, subscripts, literals and value-pipe stages (A§13.9), decided by a measurement first; smart case (A§13.6). | The REPL colors by mode and token kind within F8; Tab after `f(x).`, `d["k"].`, `"a".`, `x \|> f \|> .` completes through jedi within F4, with the P2 traps green and a marker on timeout; the M7 review fixes pass their rows; the suite and `-m perf` pass on 3.12 and 3.14; seeds 1–6; the manual scenarios pass. Met (M8 review), but for two F2 rows of `-m perf` on 3.12 after jedi's warm-up; fixes in T9.0a–c. |
-| M9 | One-line nested blocks | M8 review fixes (T9.0a–c); Coconut-like one-line nested blocks (`with …: for …: print(…)`, `if a: if b: x()` then `else` binding; S§2, decisions 91–96, designed in T9.1; 93 and 94 for the author, built as their interims): scanner errors, the nesting plan, the rewriting to indented Python, Python's messages at source lines, rows after header colons, the line's headers in jedi's shadow. | The T9.0 rows pass. S§2's one-line blocks run as specified: the SPEC §14 nesting lines in `xoxo -c` and at the prompt; the plan table and the collapse property pass (seeds 1–6); tracebacks and syntax errors (with Python's `line N`) point at the source; completion and highlighting rows after header colons pass; the suite, `-m perf` (F1, F4, F8 unchanged) and seeds 1–6 of the scanner properties pass on 3.12 and 3.14; the manual scenarios pass. |
+| M9 | One-line nested blocks | M8 review fixes (T9.0a–c); Coconut-like one-line nested blocks (`with …: for …: print(…)`, `if a: if b: x()` then `else` binding; S§2, decisions 91–96, designed in T9.1; 93 and 94 for the author, built as their interims): scanner errors, the nesting plan, the rewriting to indented Python, Python's messages at source lines, rows after header colons, the line's headers in jedi's shadow. | The T9.0 rows pass. S§2's one-line blocks run as specified: the SPEC §14 nesting lines in `xoxo -c` and at the prompt; the plan table and the collapse property pass (seeds 1–6); tracebacks and syntax errors (with Python's `line N`) point at the source; completion and highlighting rows after header colons pass; the suite, `-m perf` (F1, F4, F8 unchanged) and seeds 1–6 of the scanner properties pass on 3.12 and 3.14; the manual scenarios pass. Met (M9 review), but for `@ ` before a compound header (S§2: not a header) and a ^C before `main`'s guard; fixes in T10.0a–c. |
+| M10 | M9 review fixes; then the direction session's scope | T10.0a–c (`@ ` before a compound header, ^C before `main`, tidying); what follows is planned by the direction session (polish, A§20). | The T10.0 rows pass; the suite, `-m perf` and seeds 1–6 pass on 3.12 and 3.14 (the rest is set with the scope). |
 
 
 ## M1 — Walking skeleton
@@ -3276,7 +3278,7 @@ one polling loop had the same race; one helper now.
 - [x] T9.5 Nested lines lowered
 - [x] T9.6 Completion and highlighting after header colons
 - [x] T9.7 jedi: the line's headers in the shadow (optional)
-- [ ] T9.4b U after a header colon at top level (only if decision 94 is answered U)
+- [ ] T9.4b U after a header colon at top level (only if decision 94 is answered U; after M10's T10.0a when it comes)
 - [x] T9.8 M9 end to end
 
 The author's third post-MVP wish: Coconut's statement nesting
@@ -3839,3 +3841,230 @@ row, XONSH.md §2. After T9.6.
   answers to decisions 93 and 94 if they have come. README: one nested line among the
   examples.
 - **Refs**: M9 exit criteria, A§8.1, A§9.2, A§12, A§13.9, A§15.
+
+### M9 review (outcome)
+
+Accepted with fixes (T10.0a–c). Runs of the review (2026-11-18, `-n auto`, 8 cores):
+Python 3.14, 4712 passed, 1 skipped, 4 xfailed, 1 failed (73 s); Python 3.12, 4702
+passed, 9 skipped, 4 xfailed, 3 failed (75 s). The failures were flakes under load:
+`test_carapace.py`'s two real-carapace rows (the 2 s keystroke timeout on carapace's
+first `--list` in a fresh temp HOME, 0.4 s unloaded; also seeds 3 and 6) and
+`test_ctrl_c_at_startup_is_a_silent_sigint_death[0.05]` (a real defect: T10.0b). The
+review gave the carapace rows a 30 s timeout; after it, four parallel runs on 3.14
+(4713 passed, 1 skipped, 4 xfailed each, 71–74 s) and one on 3.12 (4705 passed, 71 s)
+were clean, and seeds 3 and 6 too. `-m perf` 40/40 on 3.14 (31 s) and on 3.12 (34 s);
+hypothesis seeds 1–6 on `tests/syntax`, `tests/completion` and `tests/compiler`, 3797
+passed each on 3.14 (but the carapace row, fixed) and 3789 passed each on 3.12; ruff,
+ruff format and mypy strict clean; the runs left the count of `/tmp/xoxo-*` unchanged
+(2544 empty ones from before 2026-11-18 01:21, older runs').
+
+Tried by hand (HOME, XDG_* and TMPDIR in a scratch dir): `xoxo -c` with the SPEC §14
+lines and twenty more nested lines (`for i in range(3): if i % 2: print("odd", i);
+print("x")` runs both calls in the inner block; `def f(x): if x: return $(echo yes)`;
+`class A: def f(self): return 1`; `async def f(): async for x in g(): print(x)`;
+`while True: if True: break` ⏎ `else: …` (the `if`'s); f-string, slice, lambda, dict
+and walrus colons in headers; a backslash after a colon); scripts (the traceback of
+`1 / x` on line 3 under a nested header, `line 1, in f` inside a nested `def`, the
+`SyntaxWarning` at its source line, a `TabError`); `--complete` after nested colons
+(`CmdName` after `$ `, `line.st` through jedi with the `with` and `for` headers);
+`--dump python`; the REPL through agent-tui (scenarios 22 and 23 again; `for f in
+["a", "b"]: echo @(f)` gives the effect error with the `$ ` hint; a `;` after `$ echo`
+in a nested body stays in the inner block); ^C at startup with 8 busy loops beside it.
+
+The design held: Python reads every block and reports every indentation error; xoxo
+decides only depths (`syntax.nesting` is pure, 240 lines); a text with no nest point
+lowers exactly as before (a copy of the old `rewrite` in the test); the collapse
+property compares with Python's own AST; the scanner gained two fields that a line
+start resets, no checkpoint and no frame, so F1 and F8 did not move; the shadow's
+headers are a function of the text (P1) and source only (P2).
+
+Deviations accepted and recorded: T9.0a's P2 trap rows live in `test_jedi.py` and
+`test_python_provider.py` (`test_properties.py` has no P2 property; its "P2" is rule
+4's target); T9.0b's `window()` returns the end of the last token past the end; T9.0c's
+`-m perf` at 29–34 s against a 25 s target (the cold first Tab's subprocess, about 4 s;
+A§13.8); T9.2's `a;\⏎` is now `a;` and a continuation, as in bash; T9.3's `]` row cannot
+reach Python (the scanner's "unexpected `]`" comes first; tested with `if`/`else`);
+T9.6's `;` after a header colon is `p.operator` (a separator takes the line's mode, P
+there); T9.7's `case` opener is tested by rendering (a `case` follows a `match` of an
+earlier line) and its A§5.3 row; T9.8 did not rerun scenarios 3–12 and 14–21 by hand
+(M9 changed nothing in `shell/` or `runtime/`). Not accepted: T9.5's "`@ if b:` after a
+colon is no nest point" (S§2 says `@ ` is valid everywhere: T10.0a) and T9.4c's
+"a ^C during the import of `xoxo.cli` is not covered" (T10.0b).
+
+Turned into fixes (T10.0): `@ ` before a compound header gives no header (`@ if True:
+$ echo hi` is "`$ ` is not allowed here", `@ if True:` is `COMPLETE` for `status()`,
+`if a: @ if b: x()` is Python's "invalid syntax"); a ^C in `cli.py`'s imports prints a
+traceback, and once was lost (status 0); a header's comprehension target or lambda
+parameter counts as a name it binds (T9.7); decision 93's hint speaks of "the loop"
+and "the `if`" for a `try` inside a `for`; the plan's error is raised before the
+parser reads the module, so it hides an earlier error; two spellings of the clause
+keywords, two computations of "the source line of rewritten line N", and a dead
+assertion in the collapse property.
+
+Not a fix, for the direction session (A§20): xonsh's builtins (`aliases`, `evalx`,
+`execx`, `compilex`, `events`, `printx`, `print_color`, `XonshError`, …) are names of
+every session and `@ ⇥` offers them.
+
+Lessons: a sigil that "is valid everywhere" is a row at every new statement start (the
+review found `@ ` before a header by trying it after a colon; it had been broken at
+line start since the MVP). A guard against an early signal covers the imports before it
+too: the first line that runs decides, and Python's own start is the only window left.
+A test that calls a real tool with the keystroke timeout tests the machine's load, not
+the code: real-tool rows get a long timeout, and the budget rows measure speed. Run
+the uv commands of a manual check with the real HOME (only xoxo gets the temp one):
+`uv run` under a temp HOME drops the user's `exclude-newer` and rewrites `uv.lock`.
+
+
+## M10 — M9 review fixes, then the direction session's scope
+
+- [ ] T10.0a M9 review fixes: `@ ` before a compound header
+- [ ] T10.0b M9 review fixes: ^C before `main`'s guard
+- [ ] T10.0c M9 review fixes: tidying (names a header binds, decision 93's hint, the order of errors, duplicates)
+
+The M9 review's fixes. What M10 does after them is the direction session's to plan
+(the author's post-MVP order ends with polish: A§18, A§20, `NOTES/STATUS.md`); a
+direction session that adds tasks here also sets the milestone's row. T9.4b (M9, only
+if decision 94 is answered U) goes after T10.0a when the answer comes: both change what
+a statement after a header colon is.
+
+Order: T10.0a → T10.0b → T10.0c (independent but for the files of T10.0c item 4, which
+T10.0a also touches: `scan_p.py`). Run seeds 1–6 after T10.0a (scanner) and `-m perf`
+after T10.0a and T10.0c (scanner, completion); the 3.12 suite in the last of them.
+
+### T10.0a M9 review fixes: `@ ` before a compound header
+
+- **Concern**: S§2 "`$ ` and `@ ` are valid everywhere" for a compound statement (A§7.3
+  "`@ ` before a compound header", decision 91).
+- **Files**: `src/xoxo/syntax/starts.py`, `src/xoxo/syntax/scan_module.py`,
+  `src/xoxo/syntax/scan_p.py`, `tests/syntax/test_statement_start.py`,
+  `tests/syntax/test_diagnostics.py`, `tests/syntax/test_status.py`,
+  `tests/syntax/test_highlight.py`, `tests/syntax/test_nesting.py`,
+  `tests/syntax/test_rule1.py` (`FRAGMENTS`), `tests/compiler/test_nested.py`
+  (`REWRITTEN`), `tests/compiler/test_lowering.py`, `tests/completion/contexts.py`,
+  `tests/e2e/test_scripts.py`.
+- **Start**: M9 review.
+- **Done**:
+  1. `classify_statement`, rule 1's `@ ` branch: the first word after the sigil and its
+     blanks goes through rule 5's `_keyword` (same `eof_is_eol`); a word of
+     `HEADER_KEYWORDS` gives `Start(Mode.P, Tok.OPEN_P, pos + 1, header=word)`. `$ ` is
+     unchanged (a U statement has no header). The statement's `PRegionFrame` is then
+     `in_header`, and `scan_p._name`'s `async` rule sees the word after `async` as it
+     does without the sigil.
+  2. Every user of the header's start offset reads the keyword's, not the `@`'s
+     (`scan_p._misplaced_header` matches `_IDENTIFIER` at `frame.start` today): `if a:
+     @ else: b()` → "`else` starts its own line" at `else`; `x(); @ if a: y()` → "a
+     compound statement cannot follow `;`" at `if`; `match x: @ f()` keeps its error at
+     the `@` (any statement after `match …:`).
+  3. Rows (`test_statement_start.py`): `@ if True: $ echo hi` → `STMT_P OPEN_P PY PY
+     HEADER_COLON STMT_U …`; the modes of `@ for f in fs: $ echo @(f); echo x` (P, U,
+     U); `@ async for x in g(): f(x)` (header `for`); `@ x: int = 1` and `@ ifx = 1` (no
+     header); `@ ` alone at the end of the text as today. `test_status.py`:
+     `@ if a:` `INCOMPLETE` with four spaces (today `COMPLETE`, so Enter runs it and
+     Python says "expected an indented block"); `if a: @ else: b()` `INVALID`.
+  4. Nesting and lowering: `if a: @ if b: x()` → skeleton `if a:⏎→if b: x()`
+     (`test_nesting.py`) and rewritten `if a:\n\tif b: x()` (`REWRITTEN`); golden rows
+     for `@ with open(p) as fh: for line in fh: print(line)` and `@ if a: $ ls`.
+  5. e2e (`test_scripts.py`): `xoxo -c '@ if True: $ echo hi'` prints `hi`; `xoxo -c
+     'if True: @ if True: print(1)'` prints `1`; `xoxo -c '@ for f in ["a"]: $ echo
+     @(f)'` prints `a`.
+  6. Highlighting and completion: `@ if a: $ ls` → `sigil p.keyword[if] p.name[a] …
+     sigil u.command[ls]`; context `@ for f in fs: $ gi¦` → `CmdName`; `@ for p in ps:
+     p.na¦` → the `Expr` shadow of T9.7 (`for p in ps:⏎    p.na`).
+  7. `FRAGMENTS` gains `@ if a: ` and `@ for x in y: `; the rule-1, statement-start and
+     scan-cache properties pass with seeds 1–6; `-m perf` (F1).
+- **Refs**: S§2 (mode switches), A§7.3, A§8.1, decision 91.
+- **Pitfalls**: a decorator `@name` is rule 3, untouched; `@ ` followed by a newline or
+  the end of a prefix keeps today's behaviour; `syntax.nesting` and the parser already
+  skip an `OPEN_P` before the keyword (`_keyword_token`, the `@ ` dropped after a
+  `Nest`): check them with the rows of item 4 rather than changing them.
+
+### T10.0b M9 review fixes: ^C before `main`'s guard
+
+- **Concern**: decision 68 before `cli.main` runs (A§12 "Scripts").
+- **Files**: `src/xoxo/__main__.py`, `src/xoxo/cli.py`, `pyproject.toml`
+  (`[project.scripts]`), `tests/test_cli.py`, `tests/e2e/test_scripts.py`.
+- **Start**: T10.0a.
+- **Done**:
+  1. `xoxo/__main__.py`: after the docstring, `import _signal` and
+     `_signal.signal(_signal.SIGINT, _signal.SIG_DFL)` (a comment says why: a ^C before
+     `main`'s guard is a silent death by SIGINT with nothing to clean; `_signal` is
+     built in, `signal` imports `enum`); then `def run() -> None` that imports
+     `xoxo.cli.main` and exits with its status, and `if __name__ == "__main__": run()`.
+     `[project.scripts]` becomes `xoxo = "xoxo.__main__:run"`, so the console script
+     takes the same first line (`uv sync` regenerates `.venv/bin/xoxo`).
+  2. `cli.main`: the first statement inside its `try` puts Python's handler back,
+     `signal.signal(signal.SIGINT, signal.default_int_handler)`; the rest as today
+     (T9.0c's guard, `interrupted(None)`). `cli.py` does not change SIGINT at import
+     (tests import it).
+  3. Rows (`test_cli.py`): the first two statements of `xoxo/__main__.py` after its
+     docstring are the `_signal` ones (read with `ast`, so a later edit cannot move
+     them); `pyproject.toml`'s script is `xoxo.__main__:run`; `main(["--version"])`
+     in-process leaves SIGINT's handler `signal.default_int_handler`. e2e: the ^C row's
+     delays become 0.05, 0.1, 0.2 and 0.4 s (the review's traceback landed at 0.1 s in
+     `import typing`), and the row also runs the console script next to
+     `sys.executable` (skip if it is missing).
+  4. In the commit body, not as a test: the review's stress check, 15 runs at each of
+     0.02, 0.05 and 0.1 s with 8 busy loops (`python -c 'while 1: pass'`) beside it,
+     SIGINT to the process group of `python -m xoxo -c 'sleep 5'` started with a temp
+     `TMPDIR`; a failure is a status other than -2, any stderr, or a leftover in
+     `TMPDIR`. Before: 3 of 45 (a traceback from `cli.py`'s `import argparse` at 0.05 s
+     and from `import typing` at 0.1 s; once "Exception ignored while calling weakref
+     callback … KeyboardInterrupt" and status 0, the ^C lost). After: the count, and
+     where any failure landed; one in Python's own start (site, `.pth`, `runpy`, before
+     `__main__`'s first line) is out of reach: report it, do not chase it.
+- **Refs**: A§12 (Scripts), decision 68, T9.0c item 3, T9.4c.
+- **Pitfalls**: never change SIGINT in a module that tests import (`xoxo.cli`,
+  `xoxo.shell.*`); `--version` stays fast and needs no xonsh; the REPL's ^C at the
+  prompt and `guarded`'s for scripts rely on `KeyboardInterrupt`, which item 2 brings
+  back before either runs.
+
+### T10.0c M9 review fixes: tidying (names a header binds, decision 93's hint, the order of errors, duplicates)
+
+- **Concern**: small defects and duplicates of M9 (decisions 93, 96; A§8.1, A§9.1).
+- **Files**: `src/xoxo/completion/shadow.py`, `src/xoxo/syntax/nesting.py`,
+  `src/xoxo/syntax/parser.py`, `src/xoxo/syntax/scan_p.py`, `src/xoxo/syntax/keywords.py`,
+  `src/xoxo/compiler/posmap.py`, `src/xoxo/compiler/lower.py`,
+  `tests/completion/test_shadow.py`, `tests/completion/contexts.py`,
+  `tests/syntax/test_nesting.py`, `tests/syntax/test_diagnostics.py`,
+  `tests/compiler/test_nested.py`.
+- **Start**: T10.0b.
+- **Done**:
+  1. Names a header binds (decision 96, A§13.9): `shadow._bound_names` walks the whole
+     rendered header, so a comprehension's target and a lambda's parameters count:
+     `header_names` of `if any(p.ok for p in ps): p.na` is `{"p"}` (the chain goes to
+     jedi, which finds `p` undefined, instead of the session's `p`), and of `for x in
+     map(lambda q: q, z): q.re` `{"q", "x"}`. Skip the subtrees of `ast.Lambda`,
+     `ast.ListComp`, `ast.SetComp`, `ast.DictComp` and `ast.GeneratorExp`, but keep a
+     `:=` target inside a comprehension (it binds in the enclosing scope, PEP 572).
+     Rows (`test_shadow.py`, `contexts.py`): those two → `frozenset()` and `{"x"}`, and
+     `p.na` keeps `Attr(("p",))`; `if any((y := p) for p in ps): y.¦` binds `y`; `for p
+     in ps: p.na¦` unchanged.
+  2. Decision 93's hint names the two headers. Today it is always "write the loop on its
+     own line for its `else`, or the body of the `if` on the next lines", also for
+     `for i in r: try: x()⏎except E: y()⏎else: z()` (a `try` inside a `for`). New:
+     "write the `for` loop on its own line for its `else`, or the body of the `if` on
+     the next lines", with the inner header named as in the message (`` `for` loop``,
+     `` `while` loop``, `` `try` ``) and the outer by its keyword. Rows
+     (`test_nesting.py`): the `if`/`for` row, the `for`/`try` row, a `while` inside an
+     `if`. The message itself is unchanged.
+  3. Errors in text order (A§8.1): `_Parser.__init__` raises the plan's first
+     diagnostic before the module is read, so `> f⏎if a: for x in y: f(x)⏎else: z()`
+     reports the `else` of line 3, not "missing command" on line 1. Read the module
+     first; on a parser error raise whichever of it and the plan's diagnostic starts
+     first; with none, raise the plan's. Rows (`test_diagnostics.py`): that text →
+     "missing command"; the same with `> f` as a last line → decision 93's error;
+     the decision-93 rows alone unchanged.
+  4. One `CLAUSE_KEYWORDS = frozenset({"elif", "else", "except", "finally"})` in
+     `syntax.keywords`, used by `scan_p` and `nesting` (each spells it now).
+  5. "The source line of the start of rewritten line N" is computed by
+     `posmap._source_line` and again in `lower._Lowering._warn_again` (T9.3): one
+     public `posmap.source_line(line, posmap, rewritten, src) -> int`, called by both;
+     the rows of `test_posmap.py` and `test_positions.py` unchanged.
+  6. `test_nested.test_collapsed_blocks_read_as_the_original` asserts `"__xoxo__" not
+     in text` on the joined source, which never holds one: remove it (the dump equality
+     already says the lowering reads as Python's).
+- **Refs**: A§8.1, A§9.1, A§9.2, A§13.9, decisions 93, 96.
+- **Pitfalls**: item 1 stays a function of the header text (P1, no namespace lookup);
+  the wording of item 2 is the interim's (decision 93 may later drop the error, not
+  reword it); item 3 raises one error, the first of the text, and does not change
+  which errors exist.

@@ -1,7 +1,9 @@
 # Where we are
 
-Updated 2026-11-18 (M8 reviewed and fixed (T9.0a–c); M9 built (T9.2–T9.8) on the
-interims of decisions 93 and 94; next: the M9 review by an Opus session). Short orientation for the author; details live in the files below.
+Updated 2026-11-18 (M9 reviewed: accepted with fixes T10.0a–c, built on the interims
+of decisions 93 and 94; next: T10.0a–c for a Sonnet implementer, then a direction
+session plans the rest of M10). Short orientation for the author; details live in the
+files below.
 
 ## Read in this order
 
@@ -9,8 +11,8 @@ interims of decisions 93 and 94; next: the M9 review by an Opus session). Short 
 2. `ARCHITECTURE.md` §17 (decision table): every interim choice made by agents, with a
    "Confirm" column. §18 is the MVP in/out list and what came after it.
 3. `TASKS.md`: milestone table at the top; ticked boxes show progress. Each milestone's
-   review fixes are the first task of the next one (T3.0, … T8.0a–d, T9.0a–c). The M8
-   review's outcome is at the end of M8.
+   review fixes are the first task of the next one (T3.0, … T9.0a–c, T10.0a–c). The M9
+   review's outcome is at the end of M9.
 4. `XONSH.md`: every user-visible difference from xonsh.
 5. For M9's two questions: `NOTES/2026-11-18_nested-blocks-design.md` (§2, Q3 and
    Q6), or SPEC §2 "One-line blocks" in the T9.1 commit's diff.
@@ -22,11 +24,11 @@ interims of decisions 93 and 94; next: the M9 review by an Opus session). Short 
 
 **Since you left:**
 
-1. M8 is done and reviewed: colours as you type, jedi after `f(x).`, smart case.
-2. T9.0a–c fixed the review's findings (`os.…().⇥`, P2 holes, GC on 3.12, `-m perf` 30 s; ^D was a harness race, not a hang).
-3. T9.1 designed one-line nested blocks: SPEC §2 rewritten, decisions 91–96; for you: **93** and **94**.
-4. To confirm from M8: **85** (jedi gets no live object, now measured), **88**, **84**.
-5. Next: T9.2–T9.8 (Sonnet) build M9 on the interims of 93 and 94; your answers stay cheap.
+1. M8 and M9 are done and reviewed: colours, jedi, smart case; one-line nested blocks (`with open(p) as fh: for line in fh: print(line)`, `else` binding), with jedi seeing the line's headers.
+2. For you: **93** (ambiguous `else`: an error now) and **94** (mode after a colon: P now); both interims are built, so either answer is cheap. From M8: **85**, **88**, **84**.
+3. M9 review fixes, T10.0a–c (next): `@ if a:` is no header (S§2 says `@ ` is valid everywhere); a ^C in the first 100 ms can print a traceback; tidying.
+4. Please delete `~/.cache/xoxo` in your real HOME: an implementer's probe created it (jedi's cache); agents may not touch your HOME.
+5. After T10.0a–c, a direction session plans the rest of M10 (polish, A§20).
 
 | Milestone | State |
 |---|---|
@@ -38,7 +40,8 @@ interims of decisions 93 and 94; next: the M9 review by an Opus session). Short 
 | M6 Chains and semantics | done, reviewed (fixes in T7.0a–b); 3.12 checked |
 | M7 Shell complete | done, reviewed (fixes in T8.0a–d); **MVP complete** |
 | M8 Highlighting and Python inference | done, reviewed 2026-11-18: accepted with fixes (T9.0a–c); 3.12 checked (two F2 perf rows failed there; fixed in T9.0c) |
-| M9 One-line nested blocks | T9.0a–T9.8 done (design in `NOTES/2026-11-18_nested-blocks-design.md`); awaiting the M9 review; 93 and 94 for the author (interims built) |
+| M9 One-line nested blocks | done, reviewed 2026-11-18: accepted with fixes (T10.0a–c); 3.12 checked; 93 and 94 for the author (interims built; T9.4b only if 94 is answered U) |
+| M10 | T10.0a–c (the M9 review's fixes), next; then the direction session sets its scope |
 
 ## Process
 
@@ -53,30 +56,39 @@ interims of decisions 93 and 94; next: the M9 review by an Opus session). Short 
   in ARCHITECTURE.md §17 marked "to confirm", and stops for the author only for a
   language (SPEC) change or a large gap.
 - One Opus review per milestone: it checks the work, writes the next milestone's first
-  task (the fixes) and details the next milestone. M9 differs: its design task T9.1 was
-  an Opus session of its own, which detailed T9.2 and later; with the author away, they
-  build the interims of the two decisions that are the author's (93, 94).
+  task (the fixes) and details the next milestone. M9's design task T9.1 was an Opus
+  session of its own, which detailed T9.2 and later; with the author away, they built
+  the interims of the two decisions that are the author's (93, 94). Nothing was planned
+  after M9, so M10 holds only the review's fixes; the workflow's direction session
+  decides what follows them (or stops for you).
+- Since T9.4c the suite runs in parallel (`pytest -n auto`, about 75 s instead of 135 s);
+  `-m perf` stays serial (refused under `-n`).
 - Post-MVP milestones follow the author's priorities: syntax highlighting, jedi-based
   completion (both M8), Coconut-like one-line nested blocks (M9), then polish.
 
 ## Resuming
 
-- T9.2 (scanner: what may follow a header colon or a `;`, the backslash after a colon)
-  or T9.3 (Python's `line N` and warnings at source lines; independent). Then T9.4 (the
-  nesting plan, `syntax.nesting`), T9.5 (the rewriting to indented Python, with the
-  golden table and the collapse property), T9.6 (completion and highlighting rows),
-  T9.7 (optional: the line's headers in jedi's shadow), T9.8 (end to end, XONSH.md's
-  rows). `TASKS.md` M9 has the order and what T9.1 learned.
+- T10.0a (scanner: `@ ` before a compound header gives it its header), T10.0b (SIGINT
+  at its default action from the entry module's first line until `main`'s guard; the
+  console script goes through `xoxo.__main__:run`), T10.0c (tidying: the names a
+  header binds, decision 93's hint, the order of errors, duplicates). Then the
+  direction session plans the rest of M10.
 - Decision 93 is built as an error with its final wording; decision 94 needs nothing
-  (its interim is today's behaviour); T9.4b is added only if you answer U.
+  (its interim is the MVP's rule); T9.4b (detailed only as an outline in M9) is done
+  after T10.0a if you answer U.
+- Give the temp HOME/XDG_* to xoxo only (`env HOME=… .venv/bin/python -m xoxo`), not to
+  `uv`: under a temp HOME uv loses the user's `exclude-newer` and rewrites `uv.lock`
+  (seen by the M9 review, restored). `uv run pytest` isolates every test by itself.
 - Never run anything against the real HOME: manual runs use temp `HOME`/`XDG_*`/`TMPDIR`
   (`tests/e2e/README.md`, Setup); the suite checks the real `~/.local/state/xoxo`,
   `~/.config/xoxo`, `~/.cache/xoxo` at the end of each run.
 - `-m perf` before a commit that touches a budgeted path and at a milestone's end; the
-  3.12 suite at the end of each task; seeds 1–6 after a scanner change.
+  3.12 suite in a milestone's last task; seeds 1–6 after a scanner change.
 
 ## For the author to check by hand
 
+- `~/.cache/xoxo/jedi` in your real HOME (made by a T9.8 probe; delete it) and 2544
+  empty `/tmp/xoxo-*` directories from runs before 2026-11-18 01:21 (none since).
 - Scenario 11 of `tests/e2e/README.md` in a real terminal: the completion markers in the
   bottom toolbar (decision 79). agent-tui cannot draw ptk's toolbar.
 - The colours on your own terminal (decision 84): `ls -la | grep py`, `x = $(ls) |> len
@@ -108,7 +120,9 @@ From the M6 review:
   bash: syntax errors set it too (bash uses 2).
 - **68** ^C in `xoxo -c` / `xoxo FILE`. Interim: no traceback, temp dir removed, the
   process dies of SIGINT (what bash does; a calling loop can stop). Options: (a) the
-  interim; (b) one line `^C` and `exit(130)`; (c) Python's traceback.
+  interim; (b) one line `^C` and `exit(130)`; (c) Python's traceback. Before `main`
+  runs the interim needs SIGINT's default action from the entry module's first line
+  (T10.0b; the M9 review saw a traceback, and once a lost ^C, in the first 100 ms).
 - Lighter: **62** the first-word look-ahead stops at the line end; **63** a P statement
   that is a chain ending in a command (`@ rows |$ jq .`) is checked in scripts like a U
   statement; **64** xonsh's `@thread`-style aliases are removed; **65** `rc.xo` is read
@@ -189,8 +203,9 @@ New with T9.1, one-line nested blocks (2026-11-18; SPEC §2 "One-line blocks"):
   Coconut's; **92** a clause on the next line binds to the innermost header of the
   line that can take it, skipping `with`, `def`, `class`, `match` and complete
   statements (Coconut, C); **96** jedi's shadow carries the line's headers, so `for p
-  in ps: p.na⇥` completes (optional task T9.7). **95** (the rewriting to indented
-  Python with tabs as virtual levels) needs no confirmation.
+  in ps: p.na⇥` completes (built in T9.7; T10.0c stops counting a comprehension's or a
+  lambda's names as the header's). **95** (the rewriting to indented Python with tabs
+  as virtual levels) needs no confirmation. The M9 review asks nothing new of you.
 
 Also open: `MODULE` root frame vs reusing `P_REGION` (M1 review).
 
@@ -222,6 +237,10 @@ candidate, A§20).
 `cd \~/⇥` in a dir containing `~/`; `l⇥` at the first prompt; `vim $HOME/.con⇥`; `./⇥`;
 `git checkout ⇥`; `ls my⇥` with a `my dir` folder; `@ import o⇥`; `@ os.getcwd().⇥`
 (frozen modules, fixed in T9.0a); typing inside a pasted literal of a few hundred lines
-(T9.0b). A class defined at the prompt is never inferred (`k.m().⇥`); a header of an
-earlier line is not in the shadow (`for p in ps:` ⏎ `p.⇥` gives the marker). xonsh costs about 28 ms per command (scripts
+(T9.0b); nested lines (`for f in fs: if f.endswith(".py"): $ wc -l @(f)`, then an
+`else:` line with Alt+Enter). A class defined at the prompt is never inferred
+(`k.m().⇥`); a header of an earlier line is not in the shadow (`for p in ps:` ⏎ `p.⇥`
+gives the marker); until T10.0a, `@ if a: $ ls` is an error and `if a: @ if b: x()`
+Python's "invalid syntax"; `@ ⇥` offers xonsh's builtins (`evalx`, `printx`, …)
+among Python's names (a polish candidate, A§20). xonsh costs about 28 ms per command (scripts
 in loops are slow); each `$(…)` about 7 ms more for the subshell snapshot.
