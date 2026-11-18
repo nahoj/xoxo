@@ -105,6 +105,9 @@ class XonshBackend:
         # (decisions 58, 64): not run, not offered as command names.
         for name in [n for n in XSH.aliases if str(n).startswith("@")]:
             del XSH.aliases[name]
+        # `source` stays xonsh's until xoxo has its own (decision 56): `source-xonsh`
+        # is the name that keeps meaning "a xonsh file".
+        XSH.aliases["source-xonsh"] = XSH.aliases["source"]
 
     def start(self, commands: Sequence[Command], *, background: bool) -> Proc:
         cmds: list[Any] = []

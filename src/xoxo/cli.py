@@ -22,7 +22,9 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"xoxo {__version__}")
     parser.add_argument("-c", dest="code", metavar="CODE", help="run CODE and exit")
-    parser.add_argument("--no-rc", action="store_true", help="do not run rc.xo")
+    parser.add_argument(
+        "--no-rc", action="store_true", help="do not run rc.xo (the REPL only)"
+    )
     parser.add_argument(
         "--complete",
         metavar="TEXT",
@@ -60,7 +62,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _dump(options)
     if not has_source:
         return _repl(options)
-    session = start_session(interactive=False, rc=not options.no_rc)
+    session = start_session(interactive=False, rc=False)
     try:
         if options.code is None:
             return run_file(session, options.file, options.args)
@@ -90,5 +92,8 @@ def _dump(options: argparse.Namespace) -> int:
 
 
 def _repl(options: argparse.Namespace) -> int:
-    session = start_session(interactive=True, rc=not options.no_rc)
+    try:
+        session = start_session(interactive=True, rc=not options.no_rc)
+    except SystemExit as exit_:  # `exit N` in rc.xo
+        return exit_status(exit_)
     return Repl(session).run()

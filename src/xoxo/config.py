@@ -11,6 +11,14 @@ def _default_history_path() -> Path:
     return Path(state) / "xoxo" / "history"
 
 
+def rc_path() -> Path:
+    """The rc file: ``$XDG_CONFIG_HOME/xoxo/rc.xo``, else ``~/.config/xoxo/rc.xo``.
+
+    Read from the environment when called, not at import."""
+    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(base) / "xoxo" / "rc.xo"
+
+
 @dataclass
 class Config:
     """Settings that users may change from ``rc.xo``."""

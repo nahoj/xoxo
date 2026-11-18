@@ -487,3 +487,14 @@ def test_a_real_job_captures_its_stdout_until_wait(session: Session) -> None:
 def test_a_real_job_reports_its_status(session: Session) -> None:
     o = session.ops
     assert o.start([sh("exit 5")]).wait().returncode == 5
+
+
+def test_source_xonsh_is_xonshs_source(
+    xonsh_session: XonshBackend, tmp_path: Path
+) -> None:
+    """Decision 56: `source-xonsh` runs a xonsh file; `source` stays xonsh's too."""
+    assert XSH.aliases["source-xonsh"] is XSH.aliases["source"]
+    script = tmp_path / "f.xsh"
+    script.write_text("$XOXO_SOURCED = 'yes'\n")
+    assert run(xonsh_session, Command(("source-xonsh", str(script)))) == (0,)
+    assert XSH.env["XOXO_SOURCED"] == "yes"

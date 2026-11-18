@@ -3,6 +3,7 @@
 import threading
 import time
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -258,3 +259,24 @@ def test_a_group_and_a_job_at_the_prompt(
     )
     shell.run()
     assert capfd.readouterr().out == "'job\\n'\n"
+
+
+def test_rc_names_are_usable_at_the_prompt(
+    session: Session,
+    repl: tuple[Repl, Any],
+    capfd: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from xoxo.shell.startup import _run_rc
+
+    (tmp_path / "xoxo").mkdir()
+    (tmp_path / "xoxo" / "rc.xo").write_text(
+        "greeting = 'hello'\ndef shout(s):\n    return s.upper()\n"
+    )
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    _run_rc(session)
+    shell, pipe = repl
+    pipe.send_text(f"@ print(shout(greeting)){ENTER}{CTRL_D}")
+    shell.run()
+    assert capfd.readouterr().out == "HELLO\n"

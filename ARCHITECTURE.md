@@ -1267,7 +1267,7 @@ tracebacks land on the xoxo source.
 ## 12. REPL (`shell`)
 
 M6 state (M6 review): startup, the input loop, continuation, `status` and the prompt
-callable are built; the rc file, history, auto-suggest, the default prompt
+callable are built (T7.1: the rc file too); history, auto-suggest, the default prompt
 `xoxo$ `, job notices and the bullets marked "(M7)" below are not. The M7 tasks are
 named per bullet.
 
@@ -1276,7 +1276,7 @@ named per bullet.
   `namespace["__xoxo__"] = session.ops`; if interactive, `backend.setup_interactive()`
   and run the rc file unless `--no-rc`. Nothing related to completion is imported
   before the first prompt (budget F5).
-- **rc file** (M7, T7.1, decisions 36, 65): `$XDG_CONFIG_HOME/xoxo/rc.xo` (default
+- **rc file** (T7.1, decisions 36, 65): `$XDG_CONFIG_HOME/xoxo/rc.xo` (default
   `~/.config/xoxo/rc.xo`), read only by the interactive shell (bash's `.bashrc` rule:
   `xoxo FILE`, `xoxo -c` and stdin scripts never read it). A missing file is fine. It is
   run as a script (`run_source(…, interactive=False)`, so the failure rules of scripts

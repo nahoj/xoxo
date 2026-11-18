@@ -26,6 +26,7 @@ def xoxo(tmp_path: Path, tmp_path_factory: pytest.TempPathFactory):  # type: ign
         child = env if path is None else {**env, "PATH": f"{path}:{env['PATH']}"}
         return subprocess.run(
             [sys.executable, "-m", "xoxo", *args],
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             env=child,
@@ -567,3 +568,23 @@ def test_the_runnable_lines_of_spec_14(xoxo, tmp_path: Path) -> None:  # type: i
         "make -j8",  # the job
         "0",
     ]
+
+
+def test_rc_is_not_read_by_scripts(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    rc = tmp_path / "home" / "xdg_config_home" / "xoxo" / "rc.xo"
+    rc.parent.mkdir(parents=True)
+    rc.write_text("echo from-rc\n")
+    for args in (("-c", "echo hi"), ("-c", "echo hi", "--no-rc")):
+        assert xoxo(*args).stdout == "hi\n"
+    script = tmp_path / "s.xo"
+    script.write_text("echo hi\n")
+    assert xoxo(str(script)).stdout == "hi\n"
+
+
+def test_exit_in_rc_ends_the_shell_with_its_status(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    rc = tmp_path / "home" / "xdg_config_home" / "xoxo" / "rc.xo"
+    rc.parent.mkdir(parents=True)
+    rc.write_text("echo from-rc\nexit 3\necho not-reached\n")
+    done = xoxo()  # the REPL, stdin is not a terminal
+    assert (done.stdout, done.returncode) == ("from-rc\n", 3), done.stderr
+    assert xoxo("--no-rc").returncode == 0  # the rc is skipped; stdin ends at once
