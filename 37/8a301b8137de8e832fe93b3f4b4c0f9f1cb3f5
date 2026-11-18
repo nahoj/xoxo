@@ -1,0 +1,28 @@
+src/xoxo/compiler/lower.py
+  s_ed4e6d14fca635::t_1fefa061a13a66 15,21,79,81-85,91-92,96-107
+  s_ed4e6d14fca635::t_96b6b107a9fd5c 108
+src/xoxo/compiler/posmap.py
+  s_ed4e6d14fca635::t_626a773377df44 10,123-136,146-149
+tests/compiler/test_positions.py
+  s_ed4e6d14fca635::t_6bce46e430b57e 5,14,82-131
+tests/compiler/test_posmap.py
+  s_ed4e6d14fca635::t_6bce46e430b57e 224-245
+TASKS.md
+  s_ed4e6d14fca635::t_f3a4e6de37ff0a 3263
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "378a301b8137de8e832fe93b3f4b4c0f9f1cb3f5",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
