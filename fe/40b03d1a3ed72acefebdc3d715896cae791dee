@@ -1,0 +1,27 @@
+src/xoxo/syntax/keywords.py
+  s_ed4e6d14fca635::t_a339471b862cf2 7-13
+tests/syntax/test_diagnostics.py
+  s_ed4e6d14fca635::t_3f386859937193 70-115
+TASKS.md
+  s_ed4e6d14fca635::t_e5a79784106582 2005
+src/xoxo/syntax/parser.py
+  s_ed4e6d14fca635::t_a339471b862cf2 13,236-242
+ARCHITECTURE.md
+  s_ed4e6d14fca635::t_0617afb6df949f 887-890
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fe40b03d1a3ed72acefebdc3d715896cae791dee",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
