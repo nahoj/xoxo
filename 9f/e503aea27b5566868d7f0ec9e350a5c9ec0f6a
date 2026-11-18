@@ -1,0 +1,46 @@
+tests/completion/contexts.py
+  s_ed4e6d14fca635::t_f84541fa2dd1fc 370-375,377
+  s_ed4e6d14fca635::t_d1f46b1c1e19d8 376
+TASKS.md
+  s_ed4e6d14fca635::t_f84541fa2dd1fc 3922
+src/xoxo/syntax/keywords.py
+  s_ed4e6d14fca635::t_876b3e6d967e91 33-35
+tests/completion/test_shadow.py
+  s_ed4e6d14fca635::t_f84541fa2dd1fc 126-143
+tests/syntax/test_nesting.py
+  s_ed4e6d14fca635::t_f84541fa2dd1fc 185-202
+src/xoxo/compiler/lower.py
+  s_ed4e6d14fca635::t_f246715763837a 21
+  s_ed4e6d14fca635::t_876b3e6d967e91 101
+src/xoxo/completion/shadow.py
+  s_ed4e6d14fca635::t_8fc573f5b38eea 388-390,392-394,396,402-428
+  s_ed4e6d14fca635::t_7812fad6cc8fff 429-430
+src/xoxo/syntax/nesting.py
+  s_ed4e6d14fca635::t_b0d17d9d22bbf6 182-187
+  s_ed4e6d14fca635::t_876b3e6d967e91 14,105
+src/xoxo/compiler/posmap.py
+  s_ed4e6d14fca635::t_876b3e6d967e91 126,147
+src/xoxo/syntax/scan_p.py
+  s_ed4e6d14fca635::t_b0d17d9d22bbf6 11
+  s_ed4e6d14fca635::t_876b3e6d967e91 178
+src/xoxo/syntax/parser.py
+  s_ed4e6d14fca635::t_e7775606faac48 172-182
+tests/syntax/test_parser.py
+  s_ed4e6d14fca635::t_f84541fa2dd1fc 973-983
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9fe503aea27b5566868d7f0ec9e350a5c9ec0f6a",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
