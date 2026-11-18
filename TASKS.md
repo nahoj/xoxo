@@ -1,8 +1,9 @@
 # xoxo build plan (MVP)
 
 Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S§n").
-Milestones M1–M7 are detailed; M7 was detailed by the M6 review. M7 completes the
-MVP (A§18).
+Milestones M1–M8 are detailed (M8 by the M7 review); M9 is outlined. M7 completed the
+MVP (A§18); M8 and M9 follow the author's post-MVP order (A§18 "After the MVP"), with
+the same loop: one implementer session, one commit per task, then a review.
 
 
 ## Conventions for implementers
@@ -41,7 +42,9 @@ MVP (A§18).
 | M4 | Completion engine | Per-keystroke analysis independent of buffer size; candidates in the REPL: commands, paths, env vars, `~user`, Python names, carapace arguments, xoxo quoting. | `xoxo --complete` works; Tab works in the REPL; scan cache, routing, ranking, quoting round-trip and properties pass; budgets F1 (decision 44), F2, F3, F5–F7 met. |
 | M5 | Python side | Python statements and blocks, P regions with holes, `$ L`, `?(L)`, `$(L)`, `@(X)`, `$NAME`, `$?`, errors at xoxo positions. | Lowering golden table for these forms; tracebacks and syntax errors point at xoxo spans; Python completion on executed names. |
 | M6 | Chains and semantics | Value pipes, `&&`/`\|\|`, groups, subshells, destination, captures, background, failure and display rules. | All SPEC §14 lines in the MVP run; failure-rule and display tables pass. |
-| M7 | Shell complete | M6 review fixes and the author's decisions 41, 51–55, 58, 59, 61; rc file, prompt, history, Tab on an empty command name, job notices, scripts on ^C and stdin, errors at the prompt, signals, completion follow-ups, README, CI. | The decided language is implemented (no `.rc`, `?(`, "Today …" left); the manual agent-tui scenarios of `tests/e2e/README.md` pass on Python 3.12; the suite and `-m perf` pass on 3.12 and 3.14; the CI workflow's steps pass locally (no remote yet: the author pushes). |
+| M7 | Shell complete | M6 review fixes and the author's decisions 41, 51–55, 58, 59, 61; rc file, prompt, history, Tab on an empty command name, job notices, scripts on ^C and stdin, errors at the prompt, signals, completion follow-ups, README, CI. | The decided language is implemented (no `.rc`, `?(`, "Today …" left); the manual agent-tui scenarios of `tests/e2e/README.md` pass on Python 3.12; the suite and `-m perf` pass on 3.12 and 3.14; the CI workflow's steps pass locally (no remote yet: the author pushes). Met (M7 review); the MVP is complete. |
+| M8 | Highlighting and Python inference | M7 review fixes (T8.0a–d); highlighting over the shared scan (A§12.1); jedi on shadow Python for calls, subscripts, literals and value-pipe stages (A§13.9), decided by a measurement first; smart case (A§13.6). | The REPL colors by mode and token kind within F8; Tab after `f(x).`, `d["k"].`, `"a".`, `x \|> f \|> .` completes through jedi within F4, with the P2 traps green and a marker on timeout; the M7 review fixes pass their rows; the suite and `-m perf` pass on 3.12 and 3.14; seeds 1–6; the manual scenarios pass. |
+| M9 | One-line nested blocks (outline) | Coconut-like `with …: for …: print(…)` and `if a: if b: x()` / `else` binding (S§2, decision 38): a SPEC amendment drafted by an Opus design task and confirmed by the author, then scanner, parser, lowering, completion and highlighting. | Outlined below; detailed by the M8 review once the author has answered T9.1. |
 
 
 ## M1 — Walking skeleton
@@ -2643,3 +2646,562 @@ properties with `--hypothesis-seed=1` to `6`.
   of the shell (M6 lessons) with what is found either fixed (if small) or listed in
   `NOTES/STATUS.md` for the M7 review.
 - **Refs**: M7 exit criteria, A§12, A§15.
+
+### M7 review (outcome)
+
+Accepted with fixes; **the MVP is complete**. Runs of the review (2026-11-18): Python
+3.14, 3707 passed, 1 skipped, 6 xfailed (97 s); Python 3.12, 3699 passed, 9 skipped, 6
+xfailed; `-m perf` 22/22 three times (3.14 twice, 3.12 once), none flaky; hypothesis
+seeds 1–6 on `tests/syntax`, `tests/completion` and `tests/compiler`, 2916 passed each;
+ruff, ruff format and mypy strict clean; a full run leaves the count of `/tmp/xoxo-*`
+unchanged. The exit criteria hold: no `.rc`, `<rc=`, `?(` (but the parser's error row)
+or "Today" remark is left; the suites and budgets pass on 3.12 and 3.14; T7.12 ran the
+CI steps in a clean clone; the manual scenarios pass on 3.12 except scenario 11 (the
+bottom toolbar), which agent-tui cannot draw and the author checks in a terminal
+(decision 79). Every item of A§18 "In" is built.
+
+Tried by hand (HOME, XDG_* and TMPDIR in a scratch dir): scripts through `-c` and
+stdin; the REPL through agent-tui on 3.14 and 3.12 (prompt, Tab question then `n`, ^C,
+`y`; path menus; job notices; `!(…)` jobs; a block; ^Z, `jobs`, ^D twice, `fg`, ^C;
+errors and `$?`; `cd -`; `history`; `x |> len`; hang-up with a running `sleep` leaves
+no process and no temp dir). The design held: `XonshBackend` is still the only module
+that touches xonsh, and every M7 behaviour that needed xonsh's internals sits behind a
+`Backend` method or an alias change there, pinned by compat rows; the `last_result`
+setter keeps `$?` and `$LAST_RETURN_CODE` one; `shell.execute` holds every script
+entry point and the one function per interim decision (67, 68) that T7.6–T7.7 asked
+for; markers left the menu without touching the engine (`on_markers`).
+
+Deviations accepted and recorded in ARCHITECTURE.md: T7.5 wraps xonsh's
+`print_one_job` and has its own ^D check (decision 80, A§10.6, A§12); T7.6's ^C logic
+lives in `shell.execute` (`guarded`, `_interrupted`; `cli` cannot import the runtime);
+T7.7 uses `locate_executable` (decision 82) and pins `$SUGGEST_COMMANDS` and
+`$XONSH_SHOW_TRACEBACK`; T7.8's handlers replace xonsh's (decision 83); T7.9 shows
+markers in the bottom toolbar (decision 79), does not stream F2 (12.5–13 ms median,
+14–17 ms p95 for an empty or one-letter prefix) and asks carapace about a `${X:-`
+default for a command it knows (A§13.3); T7.10's `RESERVED_NAME` lives in
+`syntax.keywords` (the parser cannot import the compiler; A§5.3); T7.11's README uses
+`which` because S§14's `$ type ls` fails (decision 87, for the author); T7.0c's
+`$LAST_RETURN_CODE` is exported to children, as xonsh does (decision 77); T7.0d leaves
+`?(ls)` at a statement start to Python's "invalid syntax" (`?(` was never xonsh's;
+A§20); T7.1 resets `$?` after the rc (decision 81); ^C at the Tab question counts as
+"any other key" (A§12); `job_mark` of a job xonsh already cleared is `+` (A§12). The
+tilde after `a=` listed as open by T7.0e is escaped since T7.9 (`a=\~x`; the round-trip
+alphabet has `=~`). The README's "atuin works alongside" was wrong (atuin needs shell
+hooks): corrected by this review.
+
+Turned into fixes (T8.0): a failed `$(…)` drops what it captured
+(`CommandError.output` is `None`, decision 78); `jobs` and `fg` print xonsh's job
+dicts, and `fg` then ^C leaves `$?` at 0 (decision 74); after ^R, Enter only ends the
+search and the next Enter inserts a newline (decision 76); a history file whose
+directory disappears makes ptk raise at the next save; `history` prints xonsh's "backend
+is not ready" text (decision 72); a command not found ignores `2>/dev/null`, and `x`,
+`export`, `alias` get no hint (decision 73); `cd -` prints nothing (decision 75); test
+isolation of HOME and XDG only for tests that boot xonsh (the T7.3 incident); the
+prompt's "reported once" flag is a class attribute; `analyze._OPENERS` spells the
+opener texts a second time.
+
+Lessons: the manual scenarios said "`jobs` lists it", and a list that was a Python
+`repr` passed: a scenario names the exact text to see. A wrapper around one
+third-party function, pinned by a compat row (T7.5), costs less than toggling global
+state and keeps xonsh's other duties. Isolation that only some tests request leaks
+through the first script that runs outside them: make it autouse. A library's "safe
+mode" is a claim to test with the trap namespace before designing on it: jedi's runs
+user code (A§13.9).
+
+
+## M8 — Highlighting and Python inference
+
+- [ ] T8.0a M7 review fixes: errors and commands
+- [ ] T8.0b M7 review fixes: job lines
+- [ ] T8.0c M7 review fixes: line editing, history file, `cd -`
+- [ ] T8.0d M7 review fixes: test isolation and tidying
+- [ ] T8.1 Highlighting classes (`syntax.highlight`)
+- [ ] T8.2 Highlighting in the REPL (`shell.lexer`, shared scan, F8)
+- [ ] T8.3 jedi: measurement and design check
+- [ ] T8.4 Shadow Python (`completion.shadow`)
+- [ ] T8.5 jedi provider
+- [ ] T8.6 jedi through value-pipe stages
+- [ ] T8.7 Smart case
+- [ ] T8.8 M8 end to end
+
+The first post-MVP milestone, in the author's order (highlighting, completion, then
+nested blocks). The T8.0 tasks come first and in order. T8.1–T8.2 (highlighting) and
+T8.3–T8.6 (jedi) are independent of each other but are done in this order; T8.3
+writes no product code: it measures and settles decision 85 before T8.4–T8.5 build on
+it, and if it changes the design it updates A§13.9 and the Done lists of T8.4–T8.6 in
+the same commit (stop and report instead if the change is large). T8.7 is last and
+small: decision 86 waits for the author's confirmation like every "light" decision,
+so it is built as the interim.
+
+From M7 for M8 implementers: `XonshBackend` stays the only importer of xonsh, and
+user-facing text comes from xoxo's layers (T8.0a moves the last piece out of the
+backend); jedi is imported only by `completion/providers/jedi.py`, never before the
+first prompt (F5), and no object of the session reaches it (P2, decision 85). Every
+manual scenario names the exact text to see. Never run anything against the real HOME:
+tests have an autouse isolation after T8.0d, and every manual run uses temp
+`HOME`/`XDG_*`/`TMPDIR` (`tests/e2e/README.md`, Setup). After a scanner change, run the
+rule-1, statement-start and scan-cache properties with seeds 1–6 (M8 does not plan
+one).
+
+### T8.0a M7 review fixes: errors and commands
+
+- **Concern**: what the shell says when a command fails or is not found (decisions 72,
+  73, 78).
+- **Files**: `src/xoxo/runtime/backend.py`, `src/xoxo/runtime/notfound.py` (new),
+  `src/xoxo/runtime/ops.py`, `src/xoxo/runtime/xonsh_backend.py`, `tests/fakes.py`,
+  `tests/runtime/test_ops.py`, `tests/runtime/test_notfound.py` (new),
+  `tests/backend/test_xonsh_backend.py`, `tests/backend/test_xonsh_compat.py`,
+  `tests/e2e/test_repl.py`, `tests/e2e/test_scripts.py`, `tests/test_layers.py` (the
+  new module), `XONSH.md`.
+- **Start**: M7 review.
+- **Done**:
+  1. Decision 78. In `Ops.capture` (`ops.py`), a failed last `Result` raises
+     `CommandError` of a new `Result(value.returncode, value.pipestatus, out, err,
+     value.cmd)` that holds the text the capture read (decoded, not stripped, as `.out`
+     always is: decision 27): streams `out` or `both` → `out=text`, `err=None`; `err` →
+     `err=text`, `out=None`. `$?` stays the pipeline's own `Result` (unchanged). Today
+     `e.output` is `None` for every failed `$(…)`. Rows (`test_ops.py`, FakeBackend with
+     scripted output): `$(…)` of a command writing `x\n` and failing with 3 →
+     `e.output == "x\n"`, `e.stderr is None`, `e.returncode == 3`; `-e` (merged) →
+     `.output` holds both streams in order, `.stderr is None`; `-eO` → `.output is
+     None`, `.stderr` the text. e2e script: `try:⏎    x = $(sh -c "echo out; exit
+     4")⏎except subprocess.CalledProcessError as e:⏎    print(repr(e.output))` prints
+     `'out\n'`. The one-line report (`str(e)`) does not change.
+  2. Decision 73, the message moves. `Proc` gains `not_found: int | None` (A§10.5): the
+     index of the first command the backend could not find, or `None`.
+     `XonshBackend.start` keeps deciding (`_not_found`, unchanged) but no longer writes:
+     it returns `_ExitedProc(*[127] * n, not_found=i)`; `XonshProc` and every fake set
+     `not_found = None` (FakeBackend: a command whose name it is told is missing gives
+     `not_found`). `Ops.run` and `Ops.start` call one private helper right after
+     `backend.start` (before the plan's files are read): when `proc.not_found` is set it
+     writes `runtime.notfound.not_found_message(name, session.namespace)` where that
+     command's stderr goes, read from its wired redirections (`plan.wired[i]`, so the
+     capture files that `_wire` added count): the last fd-2 redirection with mode `w`
+     or `a` → that file, opened in that mode; a fd-2 `dup` to 1 → the last fd-1
+     redirection with mode `w` or `a`, if any; otherwise the current fd 2
+     (`os.write(2, …)` after `flush_std()`). An `OSError` on the file → the current fd
+     2. Rows (`test_ops.py`): `nosuch` → fd 2; `nosuch 2> f` → `f` holds the line and fd
+     2 nothing; `nosuch 2>> f` appends; `nosuch &> f`; `nosuch 2>&1 > f` → `f`
+     (decision 28); `nosuch 2>&1 | cat` → fd 2; `![-e nosuch].err` and `$(-e nosuch)`
+     hold the line (the capture's file); `nosuch &` writes the line and announces no
+     job. e2e script: `nosuch 2>/dev/null || echo missing` prints only `missing` (the
+     script goes on: the left operand of `||` is not checked).
+  3. Decision 73, the hint. `runtime/notfound.py` (stdlib only; A§5.3):
+     `not_found_message(name: str, namespace: Mapping[str, object]) -> str` returns
+     `xoxo: NAME: command not found\n`, then at most one `hint: …\n` line: for a
+     `name.isidentifier()` that is a key of `namespace` (not of `builtins`):
+     "`NAME` is a Python name: `@ NAME` for its value"; else by name: `export` →
+     "set a variable with `$NAME = \"value\"`, or `NAME=value cmd` for one command";
+     `unset` → "`del $NAME`"; `alias` → "`aliases[\"name\"] = \"cmd args\"`"; `history`
+     → "the history is prompt_toolkit's: Up, and ^R to search"; `type` → "`which NAME`
+     says what a name runs". Rows (`test_notfound.py`, a table): each name with and
+     without a namespace entry; `print` (a builtin, not in the namespace) gets none. e2e
+     REPL (pipe input): `x = [1]⏎x |> len⏎` prints the not-found line, the hint, then
+     `xoxo: x: exit status 127` (the value pipe's `CommandError`, decision 18).
+  4. Decision 72. `XonshBackend.__init__` deletes `XSH.aliases["history"]` (next to the
+     `@` aliases). Rows: backend: no `history` alias; compat: xonsh still defines one
+     (a rename is noticed); e2e REPL: `history⏎@ $?⏎` shows the not-found line, its
+     hint and `<returncode=127>`.
+  5. `XONSH.md`: §4's command-not-found row (the hint, the line follows `2>`), §9's
+     history row ("no `history` command; it says where history is").
+- **Refs**: A§10.5, A§10.6, A§12 (Errors at the prompt, History), decisions 18, 27, 28,
+  51, 70, 72, 73, 78.
+- **Pitfalls**: the backend still decides "not found" (it knows aliases and the
+  runtime's lookup); `Ops` only writes the words. The message goes out before the
+  plan's files are read, so a capture sees it. `Ops` must not grow a second copy of
+  `_wire`'s rules: read the final redirections of the wired command. `namespace` is
+  read, never called (a key test, no `getattr`).
+
+### T8.0b M7 review fixes: job lines
+
+- **Concern**: decision 74: `jobs`, `fg` and `bg` in bash's words.
+- **Files**: `src/xoxo/runtime/jobs.py`, `src/xoxo/runtime/xonsh_backend.py`,
+  `tests/runtime/test_ops.py` (or a new `tests/runtime/test_jobs.py` for the line
+  formats), `tests/backend/test_xonsh_backend.py`,
+  `tests/backend/test_xonsh_compat.py`, `tests/test_layers.py` (`xonsh_backend` may
+  import `runtime.jobs`, A§5.2), `tests/e2e/README.md` (scenarios 8 and 9 with the
+  exact lines), `XONSH.md` (§9, job control).
+- **Start**: T8.0a.
+- **Done**:
+  1. `runtime.jobs.job_line(number, mark, state, cmd) -> str`: bash's
+     `[1]+  Stopped                 sleep 30` (the column of `notice_line`, which
+     becomes a call of it); `state` is `Running`, `Stopped`, or `status_text(code)`
+     for an ended job; a running background job's command ends with ` &`, as bash.
+     Rows: each state, the padding, a mark of `-` and of a space.
+  2. `XonshBackend.__init__` replaces the aliases `jobs`, `fg` and `bg` with xoxo
+     functions of the module (xonsh's callable-alias signature, `(args, stdin=None)`
+     returning `(out, err, status)`; `fg` and `bg` keep xonsh's `@unthreadable`, so
+     they run on the main thread with the terminal). They read xonsh's table only
+     through `get_jobs()` and `get_tasks()`. `jobs`: one `job_line` per job in
+     increasing number, mark by `job_mark`, state from xonsh's `status` ("running",
+     "stopped"/"suspended", "done"). `fg`, `bg`: the job argument is none, `N`, `%N`,
+     `+`, `%+`, `%%`, `-` or `%-` (anything else: `fg: %x: no such job`, status 1;
+     no job: `fg: no current job`, status 1, bash's words); `fg` prints the command,
+     `bg` prints `[N]+ cmd &`, then each calls xonsh's `resume_job(args, wording)` with
+     the job number and xonsh's own print silenced (T7.5's `_SILENT`); `fg` returns the
+     job's status as `XonshProc.wait` normalizes it (148 if it was stopped again),
+     read from the job's pipeline after the resume; `bg` returns 0.
+  3. Rows (backend, real processes): `sleep 0.3 &` then `jobs` prints
+     `[1]+  Running                 sleep 0.3 &`; `sh -c 'sleep 0.2; exit 3' &` then
+     `fg %1` prints `sh -c 'sleep 0.2; exit 3'` and gives 3; `fg %9` and `fg` with no
+     job give bash's messages and 1; compat: `resume_job`'s signature, the `status`
+     values, `fg.__xonsh_threadable__ is False`. Manual scenario 9: `sleep 30`, Ctrl+z,
+     `jobs` prints `[1]+  Stopped                 sleep 30`; `fg` prints `sleep 30`;
+     Ctrl+c; `@ $?` shows `<returncode=130>`.
+- **Refs**: A§10.6, A§12 (Job control), decisions 66, 74, 80; xonsh `procs/jobs.py`
+  `jobs` (`:583`), `resume_job` (`:596`), `fg` (`:639`), `bg` (`:651`).
+- **Pitfalls**: xonsh's "Stopped" line after ^Z is a signal message of its pipeline
+  (`pipelines.py:58`) and stays; `jobs` output goes to the alias's stdout (so
+  `jobs | cat` works), error messages to its stderr; never change xonsh's job table
+  beyond what `resume_job` does.
+
+### T8.0c M7 review fixes: line editing, history file, `cd -`
+
+- **Concern**: decisions 75 and 76; the history file going away mid-session.
+- **Files**: `src/xoxo/shell/keys.py`, `src/xoxo/shell/repl.py`,
+  `src/xoxo/runtime/xonsh_backend.py`, `tests/shell/test_keys.py`,
+  `tests/e2e/test_repl.py`, `tests/backend/test_xonsh_backend.py`,
+  `tests/backend/test_xonsh_compat.py`, `tests/e2e/README.md` (scenario 7),
+  `XONSH.md` (a `cd -` row in §9).
+- **Start**: T8.0b.
+- **Done**:
+  1. Decision 76. A binding for Enter with `filter=is_searching`: call
+     `prompt_toolkit.search.accept_search()`, put the default buffer's cursor at the end
+     of its text, then `handle_enter(buffer)`. The existing `~is_searching` binding is
+     unchanged. Rows (pipe input, `send_later` as T7.3's): with `echo hello` in the
+     history, `^R hel ⏎` prints `hello` with no second Enter; T7.3's
+     `test_ctrl_r_searches_the_history` (`{CTRL_R}hel{ENTER}{CTRL_E}{ENTER}`) is
+     rewritten to that. Scenario 7 of `tests/e2e/README.md` says so.
+  2. History file errors. `make_history` returns a `FileHistory` subclass whose
+     `store_string` catches `OSError`: the first time it prints the same line as at
+     startup (`xoxo: history: <path>: <reason>; not saved`); entries stay in ptk's
+     memory list (ptk's `append_string` adds them before `store_string`). Row (pipe
+     input): delete the history directory after the first input; the second input
+     runs, one warning line, no traceback, Up still recalls both.
+  3. Decision 75. `XonshBackend.__init__` wraps `XSH.aliases["cd"]`: after a `cd -`
+     that succeeds, the wrapper returns xonsh's result with the new directory and a
+     newline as stdout (bash prints `$PWD`). Rows (backend): `cd /tmp` prints nothing;
+     `cd /tmp` then `cd -` prints the first directory; `cd -` with no `$OLDPWD` keeps
+     xonsh's message and status. Compat: `xonsh.dirstack.cd` returns `(out, err,
+     status)`.
+- **Refs**: A§12 (Continuation, History, `cd -`), decisions 5, 75, 76.
+- **Pitfalls**: the search binding must not fire with the completion menu open or
+  outside a search; the `cd` wrapper keeps xonsh's threadability attributes, if `cd`
+  has any (it has none in 0.25: a compat row says so).
+
+### T8.0d M7 review fixes: test isolation and tidying
+
+- **Concern**: the T7.3 incident (a run wrote the real `~/.local/state/xoxo/history`),
+  state kept in classes, a second spelling of the opener texts.
+- **Files**: `tests/conftest.py`, the e2e helpers (`tests/e2e/*.py`),
+  `src/xoxo/shell/prompt.py`, `src/xoxo/shell/repl.py`, `tests/shell/test_prompt.py`,
+  `src/xoxo/syntax/tokens.py`, `src/xoxo/completion/analyze.py`,
+  `src/xoxo/completion/providers/python.py`, `tests/syntax/` (one row).
+- **Start**: T8.0c.
+- **Done**:
+  1. `isolated_home` (`conftest.py`) becomes session-scoped and **autouse**: every test,
+     and every process a test starts, sees `HOME` and each of `STATE_VARS` in a temp
+     dir (today only the tests that boot xonsh do). The e2e helpers pass the same
+     values to `python -m xoxo`. A session-scoped autouse check records, before the
+     run, whether `~/.local/state/xoxo`, `~/.config/xoxo` and `~/.cache/xoxo` exist and
+     their mtimes, with the real home from `pwd.getpwuid(os.getuid()).pw_dir`, and
+     fails at the end of the session naming any that changed. The "Tests first-class"
+     convention at the top of this file says so (it names the xonsh fixture today).
+  2. `prompt._Failing.reported` (a class attribute shared by every session) becomes
+     the state of an object that `Repl` owns and passes to `prompt_text`; the tests stop
+     resetting a class attribute.
+  3. `analyze._OPENERS` (`Tok` → opener text) moves to `syntax.tokens` as
+     `FLAG_OPENER_TEXT`, next to `FLAG_OPENERS`; a row asserts its keys are
+     `FLAG_OPENERS` (M6 lesson: sets of token kinds live in `syntax.tokens`).
+  4. `providers/python.py`: the "is not defined" return (`return iter(\n()\n), f"…"`)
+     names its marker first, so it reads as one line.
+- **Refs**: TASKS conventions ("No test may touch the user's … configuration"), A§15,
+  M6 and M7 lessons.
+- **Pitfalls**: with `HOME` patched for every test, rows that expect a real home
+  directory (paths provider `~/` rows, `config.rc_path()`) read it from the fixture;
+  the end-of-session check must not create the directories it looks at.
+
+### T8.1 Highlighting classes (`syntax.highlight`)
+
+- **Concern**: tokens → styled spans, a pure function (A§12.1).
+- **Files**: `src/xoxo/syntax/highlight.py` (new), `tests/syntax/test_highlight.py`
+  (new).
+- **Start**: T8.0d.
+- **Done**: `Styled(start, end, cls)` (frozen dataclass, slots) and `spans(text: str,
+  result: ScanResult) -> list[Styled]`, with the classes and the command-position rule
+  of A§12.1, read from `Tok`, `Token.mode` and `Token.space_before`. A word of several
+  parts gets one span per part; every part of a command's first word is `u.command`.
+  Zero-width tokens give no span. Rows (a compact rendering, `cls[text]` per span, gaps
+  omitted), one per class and per command-position rule: `ls -la | grep py`;
+  `FOO=1 make -j4` (`u.assign[FOO=]`, then `make` is the command);
+  `cat < f.txt | wc -l` (`<` and `f.txt` are not the command); `! grep x f`;
+  `(cd src; ls)`; `a && b || c; d &`; `echo "a $HOME @(x)" 'b' \$`;
+  `x = $(git log -1) |> len`; `@ print(x)`; `$ type ls`; `print(1)` (`p.builtin`);
+  `if x: pass`; `match = 3` (an assignment, `match` is a name); `match x:` (keyword);
+  `for f in fs: $ wc -l @(f)`; `@deco`; `@@` (first line of a file); a U comment and
+  a P comment; `![-e make] |> .err`; `@ "x" |$ cat`; `jq . <| data`; `echo e> f`
+  (`error`); `ls {a,b}` (`error`). Property (hypothesis, the rule-1 fragments of
+  `test_rule1.py`): spans are in order, do not overlap and stay in the text; a span's
+  mode prefix is its token's mode; every `ERROR` token is covered by `error` spans. Every
+  SPEC §14 line and `tests.cases.mixed_text` gives spans without an exception.
+- **Refs**: A§6.1, A§7, A§12.1, decision 84.
+- **Pitfalls**: decide command position from tokens, never by re-reading text (the
+  scanner decided where words end, and `space_before` says where a word starts); a
+  `$ ` statement inside a block is a U list; a value pipe's U stage after `|$ ` starts
+  with a command; keep `syntax` free of ptk (A§5.2).
+
+### T8.2 Highlighting in the REPL (`shell.lexer`, shared scan, F8)
+
+- **Concern**: the ptk side of A§12.1 and the scan shared with completion.
+- **Files**: `src/xoxo/shell/lexer.py` (new), `src/xoxo/shell/repl.py`,
+  `src/xoxo/shell/completer.py`, `src/xoxo/completion/engine.py`,
+  `src/xoxo/completion/analyze.py`, `src/xoxo/config.py`, `tests/shell/test_lexer.py`
+  (new), `tests/shell/test_lexer_perf.py` (new, marker perf), `tests/shell/test_repl.py`,
+  `tests/e2e/README.md` (a scenario), `README.md` (settings), `XONSH.md` (§9: a
+  highlighting row).
+- **Start**: T8.1.
+- **Done**: `XoxoLexer(cache: ScanCache)` (a ptk `Lexer`): `lex_document(document)`
+  scans `document.text` once through the cache and returns `get_line(n)`, which builds
+  the fragments of line `n` from `syntax.highlight.spans` (bisect over the span starts;
+  a line past the end gives `[]`), each with style `class:xoxo.<mode> class:xoxo.<cls>`
+  (for example `class:xoxo.u class:xoxo.u.command`). `make_style(overrides) -> Style`:
+  the default classes of A§12.1 (ANSI color names, no backgrounds, chosen so that
+  `u.command` and `p.keyword` stand out and `u.word`/`p.name` stay plain), updated by
+  `overrides`. `Config` gains `highlight: bool = True` and `style: dict[str, str]`
+  (default empty). `Repl` builds one `ScanCache` and passes it to `XoxoLexer` and to
+  `session_completer(…, cache=cache)`, which gives it to `Engine(sources,
+  cache=cache)` and on to `Analyzer(cache)` (`Analyzer()` without one still makes its
+  own: the CLI and tests). `PromptSession(lexer=…, style=…)`; with `config.highlight`
+  False, no lexer. Rows: the fragments of a two-line input, line by line; a
+  `config.style` override reaches the style; `highlight=False` → no lexer; the lexer
+  and the analyzer hold the same cache object; an input typed at the prompt still runs
+  the same (pipe input). Perf (F8, A§13.8): a one-character edit at the end of a
+  10 kB `tests.cases.mixed_text` buffer, `lex_document` plus `get_line` for its last 40
+  lines, ≤ 2 ms p99 (CI 3×); a 300-character statement from an empty cache ≤ 1 ms p99.
+  F5's import check still passes (the lexer imports nothing from `completion`).
+  Manual scenario (exact colors are the style's; the scenario checks classes by their
+  ANSI codes in `agent-tui screenshot`): `ls -la | grep py` shows `ls` and `grep` in
+  the command style; typing `x = 1` turns `x` from the command style to a Python name
+  as `=` comes; `echo e> f` shows `e>` in the error style; `config.highlight = False`
+  in the rc gives a plain prompt.
+- **Refs**: A§12.1, A§13.7, A§13.8 (F1, F5, F8), A§14, decision 84.
+- **Pitfalls**: ptk calls the lexer on the UI thread at each render and caches it per
+  text: no work in `get_line` beyond its line; the cache is shared with the completion
+  thread, which is safe only because `ScanCache` replaces its snapshot whole (do not
+  add mutable state to it); the default style must read on dark and light terminals.
+
+### T8.3 jedi: measurement and design check
+
+- **Concern**: settle decision 85 and the warm-up list by measurement (A§13.9) before
+  any product code.
+- **Files**: `pyproject.toml`, `uv.lock` (jedi), `NOTES/2026-11-19_jedi-measurement.md`
+  (new; the script in an appendix, as in the completion study), `ARCHITECTURE.md`
+  (§13.8, §13.9, decision 85's row).
+- **Start**: T8.2.
+- **Done**:
+  1. `jedi>=0.19` is a dependency (`uv add jedi`); the 3.12 environment syncs.
+  2. A script (in the note's appendix, run with `uv run python -I`, never under `src/`
+     or `tests/`) measures, on 3.12 and 3.14, for the shapes of A§13.9's measurement
+     list plus `it`-chains (`__xoxo_v0__ = …; it = …; it[0].`): import time; first
+     completion in a fresh process with an empty jedi cache directory; warm median and
+     p95 over 20 runs. For (A) `jedi.Interpreter` over a namespace filtered to plain
+     objects (modules without `__getattr__`, instances whose class chain defines no
+     `__getattr__`, `__getattribute__`, `__dir__` and whose metaclass is `type`) and
+     (B) `jedi.Script` with `InterpreterEnvironment()` over the shadow source with the
+     declarations of A§13.9.
+  3. P2: the trap objects of `tests/completion/test_properties.py`, plus an instance
+     whose class defines `__getattr__`, `__getattribute__`, `__dir__`, a property, a
+     `__wrapped__` property; a class with a metaclass `__getattribute__`; a module
+     object with a module `__getattr__`; a list holding a trap; a dict whose values are
+     traps. For each design and each trap: does it fire. And imports: `sys.modules`
+     before and after a completion whose declarations name a pure-Python module not yet
+     imported (it must stay unimported) and a compiled module that is imported.
+  4. The warm-up: which shapes to infer once so that the first Tab on each measured
+     shape is ≤ 300 ms (F4); how long that warm-up takes; while it runs in its thread,
+     the extra latency of a keystroke in a ptk pipe-input session and whether any key
+     is lost.
+  5. The outcome, in A§13.9 and decision 85's row: design (B) stays unless (A) passes
+     every trap of item 3, containers included; the warm-up list; the F4 numbers in
+     A§13.8. If the outcome changes what T8.4–T8.6 say, update them in this commit; if
+     the change is large (neither design passes P2, or F4 cannot hold), stop and report.
+- **Refs**: A§13.8 (F4), A§13.9, completion study §1.1 (P2), §1.2 (F4), §4.4,
+  decision 85.
+- **Pitfalls**: point `jedi.settings.cache_directory` at a temp dir per cold run (the
+  run's `HOME` is a temp dir too); measure cold numbers in fresh processes; the GIL
+  measurement needs the warm-up and the typing in one process.
+
+### T8.4 Shadow Python (`completion.shadow`)
+
+- **Concern**: the expression before a `.` as plain Python, from the tokens (A§13.9).
+- **Files**: `src/xoxo/completion/shadow.py` (new), `src/xoxo/completion/contexts.py`
+  (`Expr`, `Shadow`), `src/xoxo/completion/analyze_p.py`,
+  `src/xoxo/shell/complete.py` (`--complete` JSON of the new base),
+  `tests/completion/contexts.py`, `tests/completion/test_shadow.py` (new),
+  `tests/completion/test_properties.py`.
+- **Start**: T8.3.
+- **Done**: `Shadow(source: str, line: int, column: int, free_names: tuple[str, ...],
+  env: tuple[tuple[str, str], ...])` (`env`: placeholder → variable name; the
+  provider types them, analysis reads no runtime state) and `Expr(shadow)` as a
+  `PyBase`. `shadow_of(text, cursor, tokens, dot) -> Shadow | Nothing` walks back from
+  the `.` at `tokens[dot]` over one primary (A§13.9) within the statement's tokens; the
+  source is the preamble (placeholder declarations; `from xoxo.runtime.types import
+  Result, Job` only when used) plus `text[start:dot] + "." + prefix` with each xoxo
+  form replaced by its placeholder. `analyze_p` returns `Py(Expr(…), prefix, span)`
+  where it returned `_INFERENCE` for a base after a `.`, when `shadow_of` finds a
+  primary; the other `Nothing` reasons stay. Rows (`test_shadow.py`, text with `¦` →
+  shadow source and free names): `f(x).¦`; `d["k"][0].up¦`; `"a b".spl¦` (no free
+  name); `Path(p).parent.na¦`; `$(ls).split()[0].st¦` (`__xoxo_s0__: str`);
+  `![ls].out.spl¦` (`Result`); `$HOME.spl¦` (an `env` placeholder); `(a + b).¦`;
+  `x[1:2].¦`; `obj.m(a, b=f(c)).¦`; `[1, 2].¦`; `{1: 2}.¦`; `f(x)(y).¦`;
+  `print(f(x).¦` (the primary starts at `f`); `y = g().¦`; `if f().¦`;
+  `[i for i in x][0].¦`; `ls @(f(x).na¦` and `ls @(f(x).na¦)` (P8: the same shadow).
+  The rows of `tests/completion/contexts.py` that were `Nothing("needs inference")`
+  become `Py(Expr(…))`; every other row is unchanged. Properties: P1 and P8 as today.
+- **Refs**: A§13.1, A§13.9, completion study §4.4, criteria P1, P8.
+- **Pitfalls**: never walk before the statement's first token (`_statement_tokens`);
+  value-pipe stages are T8.6: here `x |> f(y).¦`'s base is `f(y)`, and `|> .a` and `it`
+  keep their MVP contexts; a static base (`os.pa¦`, `$(ls).¦` → `Typed`) must stay
+  static: only `_INFERENCE` sites change.
+
+### T8.5 jedi provider
+
+- **Concern**: `Expr` bases answered by jedi (A§13.9).
+- **Files**: `src/xoxo/completion/providers/jedi.py` (new),
+  `src/xoxo/completion/routes.py`, `src/xoxo/completion/engine.py` (warm-up),
+  `src/xoxo/completion/sources.py`, `src/xoxo/shell/sources.py` (the kind of an env
+  value), `src/xoxo/config.py` (`jedi: bool = True`), `tests/fakes.py` (FakeSources),
+  `tests/completion/test_jedi.py` (new), `tests/completion/test_jedi_perf.py` (new,
+  marker perf), `tests/completion/test_properties.py`, `tests/completion/test_perf.py`
+  (F5, F6), `tests/test_layers.py` (jedi only in this module), `tests/conftest.py`
+  (jedi's cache dir), `README.md`, `tests/e2e/README.md` (a scenario).
+- **Start**: T8.4.
+- **Done**: as A§13.9, with T8.3's outcome: declarations of the free names from
+  `Sources.namespace()` (type rules of A§13.9, reading classes through `type.__dict__`
+  with the helpers of `providers/python.py`, moved to a shared private module if both
+  need them); env placeholders typed through `Sources` (`str`, or `list[str]` for a
+  sequence value); jedi in one worker thread, a wait of
+  `config.completion_timeout`, the marker `python: jedi timed out`, a one-entry answer
+  cache keyed by the shadow source; the markers `python: jedi is not available`,
+  `python: jedi is off`, ``python: `x` cannot be inferred``; candidates matching the
+  prefix with jedi's `type` as meta; `ROUTES` sends `Py` with an `Expr` base to jedi;
+  `Engine.warm_up()` imports jedi and runs T8.3's list; `jedi.settings.cache_directory
+  = $XDG_CACHE_HOME/xoxo/jedi`, set once. Rows (`test_jedi.py`, real jedi): each shape
+  of A§13.9's list gives its expected names; `rows[0].pa¦` with `rows = [Path("x")]`
+  gives `parent`…; a free name of a class defined at the prompt (not importable) gives
+  the marker; the P2 trap namespace of `test_properties.py` run over jedi rows fires
+  no trap; `sys.modules` is the same before and after; a monkeypatched slow jedi gives
+  the timeout marker, and a second call with the same text answers from the cache;
+  `config.jedi = False` and a failing import give their markers. Perf (F4): warm p95 ≤
+  150 ms per shape (CI 3×); after `warm_up()`, the first completion of each warmed
+  shape ≤ 300 ms. F5: `python -X importtime -m xoxo -c pass` imports no jedi; F6: keys
+  typed while a slow jedi answers are not lost. Manual scenario: `from pathlib import
+  Path⏎Path("x").re⇥` shows `read_text`, `read_bytes`, …; `@ "a b".upper().sp⇥`.
+- **Refs**: A§5.2, A§13.3, A§13.8 (F4–F6), A§13.9, A§14, criteria P2, P4, decision 85.
+- **Pitfalls**: no object of the session reaches jedi (no `Interpreter`, unless T8.3
+  chose it); `jedi.settings` are process-wide: set them once, in the provider; the
+  worker thread is a daemon and never prints; a jedi exception becomes the engine's
+  `completion failed` marker like any provider's.
+
+### T8.6 jedi through value-pipe stages
+
+- **Concern**: the input of a value-pipe stage after Python stages (A§13.9, study
+  §4.4's shadow).
+- **Files**: `src/xoxo/completion/shadow.py`, `src/xoxo/completion/analyze_p.py`,
+  `tests/completion/test_shadow.py`, `tests/completion/contexts.py`,
+  `tests/completion/test_jedi.py`.
+- **Start**: T8.5.
+- **Done**: where `_pipe_value` returns `_INFERENCE` today (a stage whose input is not
+  a plain name or a U pipeline), the shadow assigns one placeholder per stage, left to
+  right from the chain's first operand: `A |> f |> .m() |> it[0].¦` →
+  `__xoxo_v0__ = A`, `__xoxo_v1__ = f(__xoxo_v0__)`, `__xoxo_v2__ = __xoxo_v1__.m()`,
+  `it = __xoxo_v2__`, then `it[0].`. A U first stage gives `__xoxo_v0__: str` (`|>`
+  after U, S§8.2); a `|$` stage gives `Result`; `f <| x` gives `f(x)`. A stage is an
+  `it` stage when one of its `PY` tokens is the name `it` (a stage that binds `it`
+  itself is then read as one: harmless for completion, and simpler than `free_it`,
+  which lives in the compiler), a `.`-stage when it starts with `.`, else a function
+  applied to the value. The chain's first operand starts after the nearest token, at
+  the chain's bracket depth, among: the statement start (`STMT_P`, `@ `), an opening
+  bracket, `,`, `=` and the augmented assignments, `:`, a comparison operator, `not`,
+  `and`, `or`, `if`, `else`, `lambda`, `return`, `yield`, `in`, `assert`, `del` (S§3.1:
+  value pipes sit above comparisons). Rows: `json.loads(s) |> it["items"][0].¦`;
+  `@ x |> f |> .¦`; `ls |> .splitlines() |> it[0].¦` (U first stage);
+  `y = d |> .get("k") |> .¦`; `if xs |> len |> .bit¦` (`len` gives an `int`: jedi
+  offers `bit_length`); over jedi, the expected names for three of them. The MVP's static
+  rows (`ls |> .spl¦` → `Typed(str)`, `@ x |> .ap¦` with a plain name) are unchanged.
+- **Refs**: A§13.9, S§3.1, S§6.2, completion study §4.4.
+- **Pitfalls**: only the shapes that were `Nothing` change; a chain inside `@(…)` or
+  `$(…)` starts at its opener; an incomplete earlier stage (an unclosed bracket) means
+  the cursor is inside it, not after the chain.
+
+### T8.7 Smart case
+
+- **Concern**: decision 86 (A§13.6).
+- **Files**: `src/xoxo/completion/rank.py`, the providers that filter by prefix
+  (`commands`, `paths`, `env`, `python`, `jedi`), `src/xoxo/completion/results.py`
+  (a tier), `tests/completion/test_rank.py`, `tests/completion/test_paths.py`,
+  `tests/completion/test_quoting.py`, `tests/completion/test_properties.py`.
+- **Start**: T8.6.
+- **Done**: a prefix with no uppercase letter matches case-insensitively too; exact-case
+  matches form tier 0 and the others tier 1; the sort key becomes `(tier, hidden,
+  provider_rank, name.casefold(), name)`. A prefix with an uppercase letter matches
+  exactly. Insertion writes the candidate's own spelling (a path is written again
+  whole already; a source-text word keeps its head up to the last `/`, the name after
+  it is the candidate's). Carapace's values are not filtered again. Rows: `ls readme¦`
+  with `readme.txt` and `README.md` → `readme.txt` then `README.md`; `ls READ¦` → only
+  `README.md`; `$path¦` → `PATH`; a command `Xvfb` for `xv¦`; `@ os.environ.Get¦`
+  (an uppercase letter: exact only). The quoting round trip and the order property
+  (shuffled providers) pass with seeds 1–6.
+- **Refs**: A§13.6, completion study P5, P6, decision 86.
+- **Pitfalls**: the hidden rule still looks at the typed prefix (`.`, `_`); an empty
+  prefix is tier 0 for everything (no change); F2's numbers must not move (measure the
+  empty and one-letter command prefix again and record them in the commit body).
+
+### T8.8 M8 end to end
+
+- **Concern**: the M8 exit check.
+- **Files**: `tests/e2e/README.md`, `tests/e2e/test_repl.py`, `NOTES/STATUS.md`.
+- **Start**: T8.7.
+- **Done**: on 3.12 and 3.14: the suite, `-m perf`, seeds 1–6 of the three scanner
+  properties and of the quoting round trip; every manual scenario of
+  `tests/e2e/README.md` (the new ones: highlighting, jedi, `x |> len`'s hint, `jobs`
+  and `fg`, ^R then Enter, `cd -`) with agent-tui and temp `HOME`/`XDG_*`/`TMPDIR`,
+  each result in the commit body, with the exact text seen. A few minutes of free use
+  of the shell; what is found is fixed if small or listed in `NOTES/STATUS.md` for the
+  M8 review.
+- **Refs**: M8 exit criteria, A§12.1, A§13.9, A§15.
+
+
+## M9 — One-line nested blocks (outline)
+
+The author's third post-MVP wish: Coconut's statement nesting
+(`with open(p) as fh: for line in fh: print(line.rstrip())`, `if a: if b: x()` then
+`else:` binding to the innermost header). S§2 ("One-line blocks") already states it in
+three sentences; decision 38 kept it out of the MVP. It changes the language, so it
+starts with a design task and the author's answer; the M8 review details the rest.
+
+- **T9.1 Design (an Opus session, no code).** Read S§2, decision 38, A§7.3–§7.4 (header
+  colons, statement starts), A§9.5, and Coconut's `DOCS.md` ("Statement Nesting",
+  around line 3020, and the compound-statement sections it links: `match`, `case`,
+  `if`/`else`). Draft the S§2 section as `NOTES/<date>_one-line-blocks.md`: which
+  headers may nest on one line (`if`, `elif`, `else`, `for`, `while`, `with`, `try`,
+  `except`, `finally`, `def`, `class`, `async` forms, `match`/`case`); where a clause on
+  the next line binds (`else`, `elif`, `except`, `finally`, `case`: the innermost
+  header, as S§2 says) and whether it may itself be followed by headers on its line
+  (Coconut's `else: match …:`); an indented block after a line of nested headers
+  (belongs to the innermost); `;` and simple statements after the last header; U
+  statements there (`for f in fs: if f.is_file(): $ wc -l @(f)`: the mode after each
+  header colon); decorators; how `status()` decides continuation for such a line in the
+  REPL; how errors and tracebacks point into it; what stays an error. Each choice goes
+  into A§17 as a decision marked **yes (author)**, with options and an interim; the
+  session stops there for the author (the SPEC text is the author's to accept).
+- **T9.2 Scanner and `status`**: a header colon followed by another header on the same
+  logical line (`HEADER_COLON` then a statement start, A§7.3), checkpoints and the
+  rule-1, statement-start and scan-cache properties (seeds 1–6); continuation for a
+  line of nested headers.
+- **T9.3 Parser**: a line of nested headers as nested compound nodes; clause binding;
+  errors with spans.
+- **T9.4 Lowering**: to Python's nested AST with positions on the one line; failure and
+  effect rules inside (A§9.5); golden rows; tracebacks point at the right header.
+- **T9.5 Completion and highlighting**: context rows after each header colon; the
+  classes of T8.1 for keywords after a colon.
+- **T9.6 M9 end to end**.

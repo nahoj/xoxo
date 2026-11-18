@@ -107,7 +107,8 @@ files are not read.
 
 History is prompt_toolkit's own: a file at `$XDG_STATE_HOME/xoxo/history`
 (`~/.local/state/xoxo/history`), Up and Down, `^R` for the search, Right arrow to accept
-the grey suggestion. If you use atuin, it works alongside: nothing here replaces it.
+the grey suggestion. atuin does not record xoxo's commands yet: it needs shell hooks
+that xoxo does not have.
 
 Tab completes command names, paths (also after `--opt=`), `$VARIABLES`, `~user`, Python
 names and attributes of what you already defined or imported, and capture flags. Tab on

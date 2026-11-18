@@ -1,15 +1,17 @@
 # Where we are
 
-Updated 2026-11-18 (M7 implemented, **waiting for its review**). Short orientation
-for the author; details live in the files below.
+Updated 2026-11-18 (M7 reviewed: **the MVP is complete**; M8 detailed; resume at
+**T8.0a**). Short orientation for the author; details live in the files below.
 
 ## Read in this order
 
 1. This file.
 2. `ARCHITECTURE.md` §17 (decision table): every interim choice made by agents, with a
-   "Confirm" column. §18 is the MVP in/out list.
+   "Confirm" column. §18 is the MVP in/out list and, since the M7 review, what comes
+   after it.
 3. `TASKS.md`: milestone table at the top; ticked boxes show progress. Each milestone's
-   review fixes are the first task of the next one (T3.0, T4.0, … T7.0a–e).
+   review fixes are the first task of the next one (T3.0, T4.0, … T8.0a–d). The M7
+   review's outcome is at the end of M7.
 4. `XONSH.md`: every user-visible difference from xonsh.
 5. Background, only if needed: `NOTES/2026-11-16_spec-review-fable.md`,
    `NOTES/2026-11-16_completion-study.md`, `NOTES/2026-11-16_oils-runtime-study.md`,
@@ -24,8 +26,10 @@ for the author; details live in the files below.
 | M3 Unix words, redirections, stdin values | done, reviewed |
 | M4 Completion engine | done, reviewed (fixes in T5.0) |
 | M5 Python side | done, reviewed (fixes in T6.0); 3.12 and 3.13 checked |
-| M6 Chains and semantics | done, reviewed 2026-11-18: accepted with fixes (T7.0a–b); 3.12 checked |
-| M7 Shell complete | implemented (T7.0a–T7.13, plus T7.6a); **to review** |
+| M6 Chains and semantics | done, reviewed (fixes in T7.0a–b); 3.12 checked |
+| M7 Shell complete | done, reviewed 2026-11-18: accepted with fixes (T8.0a–d); 3.12 checked; **MVP complete** |
+| M8 Highlighting and Python inference | detailed (T8.0a–T8.8); **next: T8.0a** |
+| M9 One-line nested blocks | outlined; starts with an Opus design task that stops for the author |
 
 ## Process
 
@@ -38,41 +42,29 @@ for the author; details live in the files below.
 - After the MVP (M7), post-MVP features follow the author's priorities: syntax
   highlighting, jedi-based completion, Coconut-like one-line nested blocks, then
   polish.
+- Post-MVP milestones follow the same loop.
 
-## M7 review: what to look at
+## Resuming at T8.0a
 
-Found by the implementer (not decided, not in TASKS):
-
-- Free use of the shell (agent-tui, 3.12): `alias ll=…` and `export Z=9` are "command not
-  found" (xonsh has no such commands; `aliases[...]` is Python), `history` prints
-  xonsh's "history backend is not ready" text (the author uses atuin: remove the alias
-  or give it a message), `x |> len` at a statement start is a command `x` (needs
-  `@ x |> len`; a hint would help), `cd -` prints nothing.
-- SPEC §14 `$ type ls` fails: `type` is a shell builtin, not a program.
-- After `^R` ends, the cursor stays at the match, so a second Enter inserts a newline
-  until End (ptk's multiline behaviour, T7.3).
-- ptk raises at the next history save if the state directory is deleted mid-session.
-- The bottom toolbar (T7.9 markers) cannot be seen in agent-tui (no CPR answer); check
-  in a real terminal (`tests/e2e/README.md` scenario 11).
-- A command-not-found line goes to the current fd 2, not to a per-command `2>` (T7.7).
-- `Backend.job_mark` for a job already cleared from xonsh's queue says `+` (T7.5).
-- The `Tab` question uses a pending flag in `shell.keys`; a ^C while it waits is taken as
-  "any other key".
-- Decision 71 (call before P2 error) is new and light; the P2/rule-6 interplay was
-  found by the rule-1 property after T7.0d.
-- During T7.3 a debug run of the implementer wrote one line to the real
-  `~/.local/state/xoxo/history` (a script run before the test isolation fixture); the
-  file and its directory were removed. No other run touched the real HOME.
-
-## Resuming M7 (historical)
-
-- T7.0a–b fix what the M6 review found; T7.0c–e implement the author's decisions of
-  2026-11-17 that M6 left out (41, 51–55, 58, 59, 61; 56 and 60 come with T7.1 and
-  T7.2). Until T7.0c, code and tests still show `.rc`, `.rcs` and `<rc=…>`.
-- T7.6 and T7.7 implement the interim choices of decisions 68 and 67 (below) in one
-  function each, so another option is a small change.
+- T8.0a–d fix what the M7 review found: the not-found line and its hints, a failed
+  `$(…)` keeping its text, `history` removed (a); `jobs`/`fg`/`bg` in bash's words (b);
+  Enter during ^R, a vanished history file, `cd -` (c); test isolation made autouse,
+  small tidying (d).
+- T8.1–T8.2: highlighting over the scan that completion already does (one shared
+  cache), budget F8.
+- T8.3 measures jedi before any code (decision 85: jedi gets no live object of the
+  session); T8.4–T8.6 build the shadow Python and the provider; T8.7 smart case.
+- Never run anything against the real HOME: manual runs use temp `HOME`/`XDG_*`/`TMPDIR`
+  (`tests/e2e/README.md`, Setup); after T8.0d every test is isolated and a session-end
+  check names any change to the real `~/.local/state/xoxo`, `~/.config/xoxo`,
+  `~/.cache/xoxo`.
 - Run the 3.12 suite at the end of each task; after a scanner change, the three
   properties with seeds 1–6.
+
+## For the author to check by hand
+
+- Scenario 11 of `tests/e2e/README.md` in a real terminal: the completion markers in the
+  bottom toolbar (decision 79). agent-tui cannot draw ptk's toolbar.
 
 ## Decisions waiting for the author
 
@@ -89,7 +81,7 @@ All in ARCHITECTURE.md §17; the ones that matter most:
   failed command exits with its status), 50 (group redirections in bash's order), 51
   (`CommandError` subclasses `CalledProcessError`), 52 (xonsh forms reserved).
 
-New with the M6 review (2026-11-18):
+From the M6 review:
 
 - **67** `$?` after an error reported at the prompt. Interim: a run-time error other
   than a failed command sets `$?` to `<returncode=1>`; a failed command's `Result` is
@@ -98,14 +90,43 @@ New with the M6 review (2026-11-18):
   bash: syntax errors set it too (bash uses 2).
 - **68** ^C in `xoxo -c` / `xoxo FILE`. Interim: no traceback, temp dir removed, the
   process dies of SIGINT (what bash does; a calling loop can stop). Options: (a) the
-  interim; (b) one line `^C` and `exit(130)`; (c) Python's traceback (today).
-- Lighter: **62** the first-word look-ahead stops at the line end (T6.10a); **63** a P
-  statement that is a chain ending in a command (`@ rows |$ jq .`) is checked in
-  scripts like a U statement; **64** xonsh's `@thread`-style aliases are removed from
-  its alias table; **65** `rc.xo` is read by the interactive shell only, run as a
-  script, an error in it does not stop the shell; **66** bash-style job notices for
-  `p &` at the prompt only; **69** `xoxo` reading a non-terminal stdin runs it as a
-  script; **70** a command not found prints one line `xoxo: NAME: command not found`; **71** a call in the first word wins over the P2 assignment-target error.
+  interim; (b) one line `^C` and `exit(130)`; (c) Python's traceback.
+- Lighter: **62** the first-word look-ahead stops at the line end; **63** a P statement
+  that is a chain ending in a command (`@ rows |$ jq .`) is checked in scripts like a U
+  statement; **64** xonsh's `@thread`-style aliases are removed; **65** `rc.xo` is read
+  by the interactive shell only, run as a script, an error in it does not stop the
+  shell; **66** bash-style job notices for `p &` at the prompt only; **69** `xoxo`
+  reading a non-terminal stdin runs it as a script; **70** a command not found prints
+  one line `xoxo: NAME: command not found` (with decision 73's additions); **71** a call
+  in the first word wins over the P2 assignment-target error.
+
+New with the M7 review (2026-11-18):
+
+- **87** `type`. `$ type ls` (SPEC §14's example) is a command not found: xonsh has no
+  `type`, and `type` at a statement start is Python (decision 20). Interim: (a) as now,
+  with a hint pointing to `which`; the README uses `which`. Options: (b) a xoxo `type`
+  command with bash's answer (alias, builtin or file); (c) SPEC §14's example becomes
+  `$ which ls`. M8 does not depend on it.
+- **85** jedi gets no live object of the session. jedi's `Interpreter` in "safe" mode
+  still calls user `__getattr__` and `__dir__` and reads live containers (measured), so
+  the interim gives jedi only source: the shadow expression plus declarations of the
+  free names from their importable types (`rows: list[pathlib.Path]`). A name whose type
+  cannot be named gets a marker, not a guess. T8.3 measures again and may adopt a
+  filtered `Interpreter` only if every P2 trap passes.
+- **Atuin.** atuin records nothing from xoxo today (it needs shell hooks; the README
+  said otherwise and is corrected). Options: (a) nothing (interim); (b) xoxo calls
+  `atuin history start`/`end` around each command and binds ^R to `atuin search`, as
+  its bash and zsh hooks do (a polish task, A§20); (c) read atuin's database for the
+  history. No decision number yet; nothing in M8 depends on it.
+- Lighter: **72** no `history` command (xonsh's alias only said its backend was not
+  ready); **73** the not-found line follows the command's `2>` and gets one hint line
+  (`x |> len` → "`x` is a Python name: `@ x` for its value"; `export`, `unset`,
+  `alias`, `history`, `type`); **74** `jobs`/`fg`/`bg` in bash's words, `%N` accepted;
+  **75** `cd -` prints the directory; **76** Enter during ^R runs the line; **78** a
+  failed `$(…)`'s `CalledProcessError.output` holds the captured text; **79** completion
+  markers in the bottom toolbar; **84** highlighting is lexical (scanner tokens), ANSI
+  color names, `config.highlight` and `config.style`; **86** smart case for in-process
+  completion kinds.
 
 Also open: `MODULE` root frame vs reusing `P_REGION` (M1 review).
 
@@ -116,11 +137,11 @@ Feedback in `NOTES/2026-11-17_xonsh-alignment-feedback.md` and
 statement P; **53** after `;` the mode of the previous statement; **54**
 `.returncode`/`.pipestatus` (no `.rc`/`.rcs`); **55** `$LAST_RETURN_CODE`; **56**
 `source` runs xoxo (post-MVP), `source-xonsh`/`source-bash`; **57** capture forms
-`$(…)` `str`, `![…]` `Result`, `!(…)` `Job`, flags `-o`/`-e`/`-O`/`-E` (done in M6);
-**58** no decorator aliases; **59** `~` after any `=`; **60** prompt `xoxo$ `; **61**
-xonsh's `e>` family is an error. `#` stays a comment at the start of a word only. The
-own runtime is a possibility, not a plan. All but 57 are implemented in T7.0c–e, T7.1
-and T7.2.
+`$(…)` `str`, `![…]` `Result`, `!(…)` `Job`, flags `-o`/`-e`/`-O`/`-E`; **58** no
+decorator aliases; **59** `~` after any `=`; **60** prompt `xoxo$ `; **61** xonsh's
+`e>` family is an error. `#` stays a comment at the start of a word only. The own
+runtime is a possibility, not a plan. All are implemented (56's `source` is a polish
+candidate, A§20).
 
 ## Decided by the author (2026-11-16)
 
@@ -135,7 +156,8 @@ and T7.2.
 ## Known limits worth trying by hand
 
 `cd \~/⇥` in a dir containing `~/`; `l⇥` at the first prompt; `vim $HOME/.con⇥`; `./⇥`;
-`git checkout ⇥`; `ls my⇥` with a `my dir` folder; `ls nosuch/⇥` (lone marker not shown,
-T7.9); `@ import o⇥`; `(echo a; echo b) |> len` (T7.0a). xonsh costs about 28 ms per
-command (scripts in loops are slow); each `$(…)` about 7 ms more for the subshell
-snapshot.
+`git checkout ⇥`; `ls my⇥` with a `my dir` folder; `@ import o⇥`. Until T8.0:
+`jobs` prints xonsh's dicts, `fg` then ^C leaves `$?` at 0, Enter after ^R only ends
+the search (End, then Enter), `nosuch 2>/dev/null` still prints its line. Until T8.5: `f(x).⇥`,
+`"a".upper().⇥` and other calls or subscripts before a `.` give no candidates. xonsh costs about 28 ms per command (scripts in loops are
+slow); each `$(…)` about 7 ms more for the subshell snapshot.
