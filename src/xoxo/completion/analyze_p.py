@@ -23,7 +23,7 @@ from xoxo.completion.contexts import (
     PyStrPath,
     Typed,
 )
-from xoxo.completion.shadow import NEEDS_INFERENCE, shadow_of
+from xoxo.completion.shadow import NEEDS_INFERENCE, header_names, shadow_of
 from xoxo.runtime.types import Job, Result
 from xoxo.syntax.source import Span
 from xoxo.syntax.tokens import (
@@ -162,6 +162,10 @@ class _Reader:
             return self._inferred(self._pipe_value(i - 1))
         if names[0] in keyword.kwlist and names[0] not in ("None", "True", "False"):
             return _INFERENCE
+        if names[0] in header_names(self.text, self.real):
+            # a header of the line binds it (`for p in ps: p.na¦`): inference, with the
+            # headers in the shadow (decision 96)
+            return self._expr() if infer else _INFERENCE
         return Attr(tuple(names))
 
     def _closed_form(self, i: int) -> PyBase | Nothing:

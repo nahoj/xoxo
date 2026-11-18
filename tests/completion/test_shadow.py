@@ -60,6 +60,21 @@ ROWS: list[tuple[str, str, tuple[str, ...], tuple[tuple[str, str], ...]]] = [
     (f"@ (x |> f |> .a.{CURSOR}", "__xoxo_v0__ = x\n__xoxo_v1__ = f(__xoxo_v0__)\nit = __xoxo_v1__\nit.a.", ("x", "f"), ()),
     (f"@ $(ls) |> .strip() |> .{CURSOR}", "__xoxo_s0__: str\n__xoxo_v0__ = __xoxo_s0__\n__xoxo_v1__ = __xoxo_v0__.strip()\nit = __xoxo_v1__\nit.", (), ()),
     (f"@ $HOME |> f |> .{CURSOR}", "__xoxo_v0__ = __xoxo_s0__\n__xoxo_v1__ = f(__xoxo_v0__)\nit = __xoxo_v1__\nit.", ("f",), (("__xoxo_s0__", "HOME"),)),
+    # the headers of the line before the statement (M9, decision 96)
+    (f"for p in ps: p.na{CURSOR}", "for p in ps:\n    p.na", ("ps",), ()),
+    (f"with open(f) as fh: for line in fh: print(line.st{CURSOR}", "with open(f) as fh:\n    for line in fh:\n        line.st", ("open", "f"), ()),
+    (f"try: x()\nexcept OSError as e: e.er{CURSOR}", "try: pass\nexcept OSError as e:\n    e.er", ("OSError",), ()),
+    (f"def f(x: str): x.up{CURSOR}", "def f(x: str):\n    x.up", ("str",), ()),
+    (f"for i, s in enumerate(xs): if s: s.up{CURSOR}", "for i, s in enumerate(xs):\n    if s:\n        s.up", ("enumerate", "xs"), ()),
+    (f"for f in $(ls) |> .split(): f.up{CURSOR}", "__xoxo_s0__: str\n__xoxo_v0__ = __xoxo_s0__\n__xoxo_v1__ = __xoxo_v0__.split()\nfor f in __xoxo_v1__:\n    f.up", (), ()),
+    (f"else: for x in y: x.a{CURSOR}", "if True: pass\nelse:\n    for x in y:\n        x.a", ("y",), ()),
+    (f"for p in ps: f(p).na{CURSOR}", "for p in ps:\n    f(p).na", ("f", "ps"), ()),
+    (f"for p in ps: x = 1; p.na{CURSOR}", "for p in ps:\n    p.na", ("ps",), ()),
+    (f"for p in ps: p |> f |> .a{CURSOR}", "for p in ps:\n    __xoxo_v0__ = p\n    __xoxo_v1__ = f(__xoxo_v0__)\n    it = __xoxo_v1__\n    it.a", ("ps", "f"), ()),
+    (f"for p in $PATH: p.up{CURSOR}", "for p in __xoxo_s0__:\n    p.up", (), (("__xoxo_s0__", "PATH"),)),
+    # a header that is not Python gives no headers (the shadow of M8)
+    (f"if $ test -d x: f(x).{CURSOR}", "f(x).", ("f", "x"), ()),
+    (f"for p in @(xs): f(p).{CURSOR}", "f(p).", ("f", "p"), ()),
     # P8: closers that the editor inserted after the cursor change nothing
     (f"ls @(f(x).na{CURSOR}", "f(x).na", ("f", "x"), ()),
     (f"ls @(f(x).na{CURSOR})", "f(x).na", ("f", "x"), ()),

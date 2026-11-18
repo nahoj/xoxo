@@ -8,8 +8,10 @@ never walks before the statement's first token: the tokens it is given are that
 statement's.
 """
 
+import ast
 import keyword
 import re
+from dataclasses import dataclass
 
 from xoxo.completion.contexts import Nothing, Shadow
 from xoxo.syntax.tokens import PAREN_OPENERS, Mode, Tok, Token
@@ -70,7 +72,17 @@ def shadow_of(
         pipe = _enclosing_pipe(tokens, text, start)
         if pipe is not None:
             return _stage_shadow(text, cursor, tokens, dot, start=start, pipe=pipe)
-    return render.shadow([], expression)
+    return render.shadow([], expression, headers=_headers(render, text, tokens, start))
+
+
+def header_names(text: str, tokens: list[Token]) -> frozenset[str]:
+    """The names that the headers before the cursor's statement, on its logical line,
+    bind (`for p in ps: p.na¦` binds `p`); empty without a header or when a header
+    cannot be read (§13.9, decision 96)."""
+    if not any(t.kind is Tok.HEADER_COLON for t in tokens):
+        return frozenset()
+    headers = _headers(_Render(text, tokens), text, tokens, len(tokens))
+    return headers.bound if headers else frozenset()
 
 
 class _Walk:
@@ -166,6 +178,7 @@ class _Render:
         self.placeholders: list[tuple[str, str]] = []  # (name, declared type)
         self.env: list[tuple[str, str]] = []  # (placeholder, variable)
         self.free: list[str] = []
+        self.bound: frozenset[str] = frozenset()  # names that the line's headers bind
 
     def _placeholder(self) -> str:
         return f"__xoxo_s{len(self.placeholders) + len(self.env)}__"
@@ -243,19 +256,158 @@ class _Render:
             and self.walk.text_of(i - 1) in ("(", ",")
         )
 
-    def shadow(self, lines: list[str], expression: str, *, drop: str = "") -> Shadow:
+    def shadow(
+        self,
+        lines: list[str],
+        expression: str,
+        *,
+        drop: str = "",
+        headers: "_Headers | None" = None,
+    ) -> Shadow:
         """The shadow with ``lines`` (assignments) before the final ``expression``;
-        ``drop`` is a name that is not free (`it`, bound by the pipe)."""
+        ``drop`` is a name that is not free (`it`, bound by the pipe). With
+        ``headers``, they come first and the rest is one level deeper per header."""
         header: list[str] = []
+        before: list[str] = []
+        if headers is not None:
+            indent = "    " * headers.depth
+            before = headers.lines
+            lines = [indent + line for line in lines]
+            expression = indent + expression
+            self.bound = headers.bound
         imported = sorted({t for _, t in self.placeholders if t in ("Job", "Result")})
         if imported:
             header.append(f"from xoxo.runtime.types import {', '.join(imported)}")
         header += [f"{name}: {declared}" for name, declared in self.placeholders]
-        source = "\n".join([*header, *lines, expression])
+        source = "\n".join([*header, *before, *lines, expression])
         line = source.count("\n") + 1
         column = len(source) - (source.rfind("\n") + 1)
-        free = tuple(dict.fromkeys(n for n in self.free if n != drop))
+        free = tuple(
+            dict.fromkeys(n for n in self.free if n != drop and n not in self.bound)
+        )
         return Shadow(source, line, column, free, tuple(self.env))
+
+
+# --- the headers of the line (M9, decision 96) ---------------------------------------
+
+# What a clause header needs before it to be Python, at its indentation.
+_DUMMY_OPENERS = {
+    "elif": "if True: pass",
+    "else": "if True: pass",
+    "except": "try: pass",
+    "finally": "try: pass",
+    "case": "match None:",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class _Headers:
+    lines: list[str]  # the headers as indented Python (and the stages of their pipes)
+    depth: int  # the indentation level of what follows them
+    bound: frozenset[str]  # the names they bind
+
+
+def _headers(
+    render: _Render, text: str, tokens: list[Token], before: int
+) -> _Headers | None:
+    """The headers whose colon precedes ``tokens[before]`` on the logical line, as
+    indented Python; None without one, or when one is not Python that can be read (a
+    foreign form, a `$ ` list, a value pipe in a bracket)."""
+    colons = [j for j in range(before) if tokens[j].kind is Tok.HEADER_COLON]
+    if not colons:
+        return None
+    marks = (len(render.placeholders), len(render.env), len(render.free))
+    headers = _render_headers(render, text, tokens, colons)
+    if headers is None:  # leave no trace of the headers in the placeholders
+        del render.placeholders[marks[0] :], render.env[marks[1] :]
+        del render.free[marks[2] :]
+    return headers
+
+
+def _render_headers(
+    render: _Render, text: str, tokens: list[Token], colons: list[int]
+) -> _Headers | None:
+    lines: list[str] = []
+    level = 0
+    start = 0
+    for colon in colons:
+        while start < colon and tokens[start].kind is Tok.INDENT:
+            start += 1
+        if start >= colon:
+            return None
+        rendered = _render_header(render, text, tokens, start, colon)
+        if rendered is None:
+            return None
+        stages, header = rendered
+        word = text[tokens[start].start : tokens[start].end]
+        indent = "    " * level
+        if word in _DUMMY_OPENERS:
+            lines.append(indent + _DUMMY_OPENERS[word])
+            if word == "case":
+                level += 1
+                indent = "    " * level
+        lines += [indent + line for line in (*stages, header)]
+        level += 1
+        start = colon + 1
+    source = "\n".join([*lines, "    " * level + "pass"])
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError):
+        return None
+    return _Headers(lines, level, _bound_names(tree))
+
+
+def _render_header(
+    render: _Render, text: str, tokens: list[Token], start: int, colon: int
+) -> tuple[list[str], str] | None:
+    """One header ``tokens[start:colon + 1]`` as source, with the assignments of the
+    stages of a value pipe in it (the pipe's chain is replaced by its last value)."""
+    pipes = [j for j in range(start, colon) if tokens[j].kind in _PIPES]
+    if not pipes:
+        body = render.range(start, colon + 1)
+        return None if body is None else ([], body)
+    depth = 0
+    for j in range(start, colon):
+        if tokens[j].kind in _OPENERS:
+            depth += 1
+        elif tokens[j].kind in _CLOSERS:
+            depth -= 1
+        elif depth > 0 and tokens[j].kind in _PIPES:
+            return None  # a pipe in brackets: not a chain of the header
+    first, chain = _chain(tokens, text, pipes[-1])
+    if first <= start:
+        return None
+    # the colon closes the last stage, as a pipe would
+    stages = _chain_lines(render, first, [*chain, colon])
+    keyword_part = render.range(start, first)
+    if stages is None or keyword_part is None:
+        return None
+    return stages[:-1], f"{keyword_part} __xoxo_v{len(chain)}__:"
+
+
+def _bound_names(tree: ast.AST) -> frozenset[str]:
+    """The names that the statements of ``tree`` bind, as the headers do."""
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            names.add(node.id)
+        elif isinstance(node, ast.arg):
+            names.add(node.arg)
+        elif isinstance(
+            node,
+            ast.ExceptHandler
+            | ast.FunctionDef
+            | ast.AsyncFunctionDef
+            | ast.ClassDef
+            | ast.MatchAs
+            | ast.MatchStar,
+        ):
+            names.add(node.name or "")
+        elif isinstance(node, ast.MatchMapping):
+            names.add(node.rest or "")
+    return frozenset(
+        n for n in names if n and n != "it" and not n.startswith("__xoxo_")
+    )
 
 
 def _closer_of(tokens: list[Token], i: int) -> int | None:
@@ -344,6 +496,7 @@ def _stage_shadow(
         return NEEDS_INFERENCE
     first, pipes = _chain(tokens, text, pipe)
     render = _Render(text, tokens)
+    headers = _headers(render, text, tokens, start)
     lines = _chain_lines(render, first, pipes)
     if lines is None:
         return NEEDS_INFERENCE
@@ -356,7 +509,7 @@ def _stage_shadow(
             return NEEDS_INFERENCE
         shorthand = start == pipe + 1 and render.walk.is_dot(start)
         expression = ("it" if shorthand else "") + body + "." + prefix
-    return render.shadow(lines, expression, drop="it")
+    return render.shadow(lines, expression, drop="it", headers=headers)
 
 
 _SIMPLE = re.compile(r"[A-Za-z_][\w.]*")

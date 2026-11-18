@@ -97,6 +97,12 @@ ROWS: list[tuple[str, dict[str, Any], dict[str, Any], set[str]]] = [
     ("@ print(len(x).bit", {"x": "s"}, {}, {"bit_length"}),
     ("@ [i for i in x][0].up", {"x": ["a"]}, {}, {"upper"}),
     ("ls @(Path(p).parent.na", {"Path": Path, "p": "x"}, {}, {"name"}),  # P8
+    # names bound by a header of the line (M9, decision 96)
+    ("for p in ps: p.na", {"ps": [Path("x")]}, {}, {"name"}),
+    ("with open(f) as fh: for line in fh: print(line.st", {"open": open, "f": "x"}, {}, {"startswith", "strip"}),
+    ("def f(x: str): x.up", {}, {}, {"upper"}),
+    ("for f in $(ls) |> .split(): f.up", {}, {}, {"upper"}),
+    ("for i, s in enumerate(xs): if s: s.up", {"xs": ["a"], "enumerate": enumerate}, {}, {"upper"}),
 ]  # fmt: skip
 
 
@@ -331,6 +337,20 @@ def test_no_trap_fires(text: str, traps: Any) -> None:
     traps.CALLS.clear()
     done = complete(f"@ {text}" + CURSOR, namespace=namespace)
     assert traps.CALLS == []
+    assert not any(m.startswith("completion failed") for m in done.markers)
+
+
+@pytest.mark.parametrize(
+    "text", ["for t in rows: t.", "for t in rows: t.method().", "with mod as m: m."]
+)
+def test_no_trap_fires_for_a_name_bound_by_a_header(text: str, traps: Any) -> None:
+    namespace = trap_namespace(traps)
+    traps.CALLS.clear()
+    Engine(FakeSources()).warm_up()
+    modules = set(sys.modules)
+    done = complete(text + CURSOR, namespace=namespace)
+    assert traps.CALLS == []
+    assert set(sys.modules) == modules
     assert not any(m.startswith("completion failed") for m in done.markers)
 
 

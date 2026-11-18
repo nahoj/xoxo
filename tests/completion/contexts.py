@@ -354,11 +354,28 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("91", f"if a: for f in fs: {CURSOR}", names()),
     ("91", f"if a: for f in fs: pri{CURSOR}", names("pri")),
     ("91", f"else: for x in y: {CURSOR}", names()),
-    ("91", f"with open(p) as fh: fh.re{CURSOR}", attr("fh", prefix="re")),
-    # the names of the line's headers are not inferred before T9.7 (a marker)
-    ("91", f"for p in ps: p.na{CURSOR}", attr("p", prefix="na")),
-    ("91", f"for f in xs |> sorted: f.{CURSOR}", attr("f")),
-    ("91", f"if a: f(x).{CURSOR}", expr("f(x).", free=("f", "x"))),
+    (
+        "91",
+        f"with open(p) as fh: fh.re{CURSOR}",
+        expr("with open(p) as fh:\n    fh.re", prefix="re", free=("open", "p")),
+    ),
+    # a name that a header of the line binds is inferred, with the headers (T9.7)
+    (
+        "91",
+        f"for p in ps: p.na{CURSOR}",
+        expr("for p in ps:\n    p.na", prefix="na", free=("ps",)),
+    ),
+    ("91", f"for p in ps: os.pa{CURSOR}", attr("os", prefix="pa")),
+    # the chain does not reach into the header: it is the header's stages, then `f.`
+    (
+        "91",
+        f"for f in xs |> sorted: f.{CURSOR}",
+        expr(
+            "__xoxo_v0__ = xs\n__xoxo_v1__ = sorted(__xoxo_v0__)\nfor f in __xoxo_v1__:\n    f.",
+            free=("xs", "sorted"),
+        ),
+    ),
+    ("91", f"if a: f(x).{CURSOR}", expr("if a:\n    f(x).", free=("f", "x", "a"))),
     ("91", f"if f(x).{CURSOR}", expr("f(x).", free=("f", "x"))),
     ("-", f"@ x = $ {CURSOR}", nothing("`$ ` is not allowed here")),
 ]

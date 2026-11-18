@@ -35,6 +35,7 @@ SHAPES = [
     "@ ![ls].out.spl",
     "ls |> .splitlines() |> it[0].st",
     "if xs |> len |> .bit",
+    "for p in ps: p.na",
 ]
 MEASURED = [row for text in SHAPES for row in ROWS if row[0] == text and row[3]]
 
