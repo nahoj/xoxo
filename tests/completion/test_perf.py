@@ -82,8 +82,8 @@ def jedi_warmed_up() -> None:
 def test_f2_after_jedi_has_warmed_up(
     jedi_warmed_up: None, busy: Engine, text: str, limit: float
 ) -> None:
-    """T9.0c: the two rows that failed on 3.12 when they ran after jedi's rows (the
-    cycle collector walked jedi's 400 k objects at every full collection)."""
+    """T9.0c: the two rows that failed when they ran after jedi's rows (the cycle
+    collector walked jedi's 400 k objects at every full collection)."""
     busy.complete(text, len(text))  # warm
     assert p95_ms(lambda: busy.complete(text, len(text))) <= limit
 

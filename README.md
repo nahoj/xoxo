@@ -15,10 +15,28 @@ owes much to xonsh and to Coconut (value pipes). It is not POSIX-compatible.
 
 ## Install and run
 
-    uv tool install .      # the `xoxo` command, from a checkout
-    xoxo                   # the interactive shell
+    uv tool install --managed-python .   # the `xoxo` command, from a checkout
+    xoxo                                 # the interactive shell
 
-or, without installing, `uv sync` then `uv run xoxo`. It needs Python 3.12 or newer.
+or, without installing, `uv sync` then `uv run xoxo`. It needs Python 3.14 or newer.
+
+Why `--managed-python`: a shell's Python must survive system upgrades. A venv or pipx
+environment points at the system interpreter and breaks when the distribution replaces
+it. A uv-managed Python lives in `~/.local/share/uv/python`, and the tool environment
+links its minor version, so patch upgrades keep it working. (The option cannot go in
+`pyproject.toml`: `uv tool install` reads only the user's uv config. `requires-python`
+alone already selects 3.14, and uv downloads it if none is present.) Micromamba is an
+alternative: xonsh's install docs recommend it for the same reason.
+
+xoxo brings its own xonsh (`xonsh==0.25.*`). Do not install it into an existing xonsh
+environment; the two coexist, and xoxo does not read xonsh's rc files.
+
+Imports at the prompt come from xoxo's own environment. Two ways to add libraries:
+directly, `uv tool install --managed-python --with requests --with rich .`; or listed in
+a file, one requirement per line, at `~/.config/xoxo/requirements.txt`, then
+`uv tool install --managed-python --with-requirements ~/.config/xoxo/requirements.txt .`.
+After editing the file, run the same command again: uv keeps the list it installed, not
+the file's path.
 
 Other ways to run it:
 

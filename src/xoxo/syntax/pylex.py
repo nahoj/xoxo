@@ -1,7 +1,7 @@
 """Lexing of Python string literals (ARCHITECTURE.md §5.3, §7.4).
 
 The scanner uses this to find where a Python string ends, so that quotes and brackets
-inside strings never confuse the modes. The rules are the ones of Python 3.12 and later
+inside strings never confuse the modes. The rules are the ones of Python 3.14
 (PEP 701): f-strings and t-strings may nest strings, reuse their own quote and hold
 replacement fields inside the fields' format specs. They are fixed here, not taken from
 the running interpreter, so that the mode of the text after a string never depends on

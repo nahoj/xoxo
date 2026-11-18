@@ -21,10 +21,9 @@ ANSI = re.compile(rb"\x1b(\[[0-?]*[ -/]*[@-~]|\][^\x07]*\x07|.)")
 def spawn_on_a_pty(cwd: Path, env: dict[str, str]) -> tuple[int, int]:
     """Start ``python -m xoxo`` in ``cwd`` as a session leader whose controlling
     terminal is a new pty; returns (pid, the master's fd). Not ``pty.fork()``: the test
-    process has threads, and Python code would run in the forked child (Python 3.12+
-    warns). ``setsid`` comes before the file actions, so opening the slave makes it
-    the child's controlling terminal; ``sh`` only changes directory and execs. Python
-    3.12's ``posix_spawn`` has no ``setsid`` option: ``setsid --ctty`` stands in."""
+    process has threads, and Python code would run in the forked child (Python warns).
+    ``setsid`` comes before the file actions, so opening the slave makes it the child's
+    controlling terminal; ``sh`` only changes directory and execs."""
     master, slave = os.openpty()
     try:
         name = os.ttyname(slave)
@@ -41,17 +40,7 @@ def spawn_on_a_pty(cwd: Path, env: dict[str, str]) -> tuple[int, int]:
             str(cwd),
             sys.executable,
         ]
-        if sys.version_info >= (3, 13):
-            pid = os.posix_spawn(
-                "/bin/sh", script, env, file_actions=actions, setsid=True
-            )
-        else:  # no `setsid` option before 3.13: util-linux's does it, then TIOCSCTTY on fd 0
-            pid = os.posix_spawn(
-                "/usr/bin/setsid",
-                ["setsid", "--ctty", *script],
-                env,
-                file_actions=actions,
-            )
+        pid = os.posix_spawn("/bin/sh", script, env, file_actions=actions, setsid=True)
     except BaseException:
         os.close(master)
         raise

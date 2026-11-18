@@ -29,7 +29,7 @@ live in the files below.
 
 1. M8–M11 are done and reviewed. M11: your notes 2 and 4 (Enter mid-line; Alt+Right, Ctrl+Right, Up with a prefix), smart case through carapace, `from xoxo import CommandError`, `source FILE`, messages for a bare `$(…)` and `@if`.
 2. The M11 review found two defects. Under load, a failed last command of a pipeline could read as success: xonsh reaps it twice (T12.0a). `cd my⇥⏎` with a `my dir/` folder still opened a new line inside the quote (T12.0b, decision 101).
-3. Next: T12.0a–b, then T12.1 designs your note 1 (clause lines in Python's columns).
+3. Python 3.14 is now the only supported version (your decision; T12.0c: one suite, README install with `--managed-python`). Next: T12.1 designs your note 1 (clause lines in Python's columns).
 4. For you: **94** (mode after a colon: P now), **93** (now T12.1's), **85**, **88**, **87** (`type`), atuin; the light ones 97–101 (interims built or planned).
 5. By hand in Konsole: scenario 11 (toolbar).
 
@@ -82,7 +82,7 @@ Moved verbatim to `NOTES/2026-11-18_author-notes.md`. How each is taken:
 | M9 One-line nested blocks | done, reviewed 2026-11-18: accepted with fixes (T10.0a–c); 3.12 checked; 93 and 94 for the author (interims built; T9.4b only if 94 is answered U) |
 | M10 M9 review fixes | done (T10.0a–c), reviewed 2026-11-18: accepted, the review fixed its own findings; 3.12 checked |
 | M11 Everyday use | done, reviewed 2026-11-18: accepted with fixes (T12.0a–b: a pipeline's last status under load; `cd my⇥⏎` with a quoted directory); 3.12 checked |
-| M12 Clause lines in Python's columns | T12.0a–b (the M11 review's fixes), then T12.1 (design, Opus), which details the rest |
+| M12 Clause lines in Python's columns | T12.0a–c done (the M11 review's fixes; Python 3.14 only), then T12.1 (design, Opus), which details the rest |
 
 ## Process
 
@@ -128,8 +128,8 @@ Moved verbatim to `NOTES/2026-11-18_author-notes.md`. How each is taken:
 - Never run anything against the real HOME: manual runs use temp `HOME`/`XDG_*`/`TMPDIR`
   (`tests/e2e/README.md`, Setup); the suite checks the real `~/.local/state/xoxo`,
   `~/.config/xoxo`, `~/.cache/xoxo` at the end of each run.
-- `-m perf` before a commit that touches a budgeted path and at a milestone's end; the
-  3.12 suite in a milestone's last task; seeds 1–6 after a scanner change.
+- `-m perf` before a commit that touches a budgeted path and at a milestone's end;
+  seeds 1–6 after a scanner change (Python 3.14 only, no second suite).
 
 ## For the author to check by hand
 

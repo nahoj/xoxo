@@ -38,9 +38,8 @@ review.
 - **Clean code.** One concern per module as in A§5.3; respect the import rules of A§5.2
   (`tests/test_layers.py` enforces them). When a change does not fit the current
   structure, restructure instead of piling on. Type every public function.
-- **Python versions.** 3.12 is the lowest supported version (decision 6). The last
-  task of a milestone also runs the suite on it:
-  `UV_PROJECT_ENVIRONMENT=/tmp/xoxo-py312 uv run --python 3.12 pytest -n auto`.
+- **Python versions.** Python 3.14 only (decision 6, T12.0c): one suite, no second
+  environment.
 - **Parallel tests.** Parametrize ids must not depend on the hash seed (no `repr` of a
   set: sort it), or xdist's workers collect different tests. A test that fails only
   under `-n` is fixed; if it cannot be, pin it with `@pytest.mark.xdist_group("name")`
@@ -67,7 +66,7 @@ review.
 | M9 | One-line nested blocks | M8 review fixes (T9.0a–c); Coconut-like one-line nested blocks (`with …: for …: print(…)`, `if a: if b: x()` then `else` binding; S§2, decisions 91–96, designed in T9.1; 93 and 94 for the author, built as their interims): scanner errors, the nesting plan, the rewriting to indented Python, Python's messages at source lines, rows after header colons, the line's headers in jedi's shadow. | The T9.0 rows pass. S§2's one-line blocks run as specified: the SPEC §14 nesting lines in `xoxo -c` and at the prompt; the plan table and the collapse property pass (seeds 1–6); tracebacks and syntax errors (with Python's `line N`) point at the source; completion and highlighting rows after header colons pass; the suite, `-m perf` (F1, F4, F8 unchanged) and seeds 1–6 of the scanner properties pass on 3.12 and 3.14; the manual scenarios pass. Met (M9 review), but for `@ ` before a compound header (S§2: not a header) and a ^C before `main`'s guard; fixes in T10.0a–c. |
 | M10 | M9 review fixes | T10.0a–c (`@ ` before a compound header, ^C before `main`, tidying). | The T10.0 rows pass; the suite, `-m perf` and seeds 1–6 pass on 3.12 and 3.14. Met (M10 review, which also fixed its own findings); what follows is the direction session's (M11, polish, A§20). |
 | M11 | Everyday use | The author's notes 2 and 4 of 2026-11-18 (`NOTES/2026-11-18_author-notes.md`): Enter runs a whole input from anywhere on its last line, Alt+Right and Ctrl+Right take a word of the grey suggestion, Up with a prefix searches the history (decisions 97, 98); one completion candidate leaves no menu, smart case through carapace's file values (decision 86), xonsh's builtins out of `@ ⇥`; `from xoxo import CommandError, Result, Job` (decision 99); messages for a bare `$(…)` and `@if`; `source FILE` runs xoxo (decisions 56, 100); no `pty.fork` in the test process. | Enter in the middle of `echo abc` runs it; `ec` Alt+Right gives `echo `, `ec` Up the last `echo` entry; `cd my⇥⏎` runs at once; `cat readm⇥` finds `README.md` with carapace present; `try: x = $(false)` ⏎ `except CommandError:` catches after `from xoxo import CommandError`; `source f.xo` defines its names in the session and `source .venv/bin/activate` points to `source-bash`; the T11 rows pass; no DeprecationWarning from the tests' own code; the suite, `-m perf` and seeds 1–6 pass on 3.12 and 3.14; the manual scenarios pass (new: 24, 25). Met (T11.7, 2026-11-18: suite, `-m perf`, seeds 1–6 on 3.14; suite and `-m perf` on 3.12; scenarios 1–4, 7, 15, 21, 22, 24, 25 by hand with agent-tui on 3.12, carapace present). Met (M11 review), with two gaps. `cd my⇥⏎` with a directory whose name needs quoting still continues the open quote (the task's rows used a file). Under load a pipeline's last status can read 0, the flake of `test_statuses`. Fixes in T12.0a–b. |
-| M12 | Clause lines in Python's columns (outline) | The M11 review's fixes (T12.0a: a pipeline's last status lost under load; T12.0b: Tab closes a quote it opened after a directory, decision 101); then the author's note 1: a clause on the line after a one-line nested block lines up with its header as in Python (`@ if a: x()` ⏎ `  else: y()`; `else:` at column 0 there is an error), instead of decision 92's innermost header (and decision 93's error); designed by T12.1 (an Opus session), which details T12.2 and later. | The T12.0 rows pass; the review's stress of a 3-command pipeline gives no wrong status; `cd my⇥⏎` runs with a directory `my dir/`; the rest set by T12.1. |
+| M12 | Clause lines in Python's columns (outline) | The M11 review's fixes (T12.0a: a pipeline's last status lost under load; T12.0b: Tab closes a quote it opened after a directory, decision 101); then the author's note 1: a clause on the line after a one-line nested block lines up with its header as in Python (`@ if a: x()` ⏎ `  else: y()`; `else:` at column 0 there is an error), instead of decision 92's innermost header (and decision 93's error); designed by T12.1 (an Opus session), which details T12.2 and later. | The T12.0 rows pass; Python 3.14 is the only supported version (T12.0c); the review's stress of a 3-command pipeline gives no wrong status; `cd my⇥⏎` runs with a directory `my dir/`; the rest set by T12.1. |
 
 
 ## M1 — Walking skeleton
@@ -4661,7 +4660,7 @@ Lessons:
 
 - [x] T12.0a M11 review fixes: a pipeline's last status lost under load (xonsh reaps it twice)
 - [x] T12.0b M11 review fixes: Tab closes a quote it opened after a directory (`cd my⇥⏎`)
-- [ ] T12.0c Python 3.14 only (the author's decision of 2026-11-18)
+- [x] T12.0c Python 3.14 only (the author's decision of 2026-11-18)
 - [ ] T12.1 Design: a clause on the next line lines up with its header (an Opus session, no code)
 - [ ] T12.2 and later: detailed by T12.1
 

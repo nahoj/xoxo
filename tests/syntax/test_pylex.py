@@ -1,12 +1,9 @@
 import ast
 import itertools
-import sys
 
 import pytest
 
 from xoxo.syntax.pylex import PREFIXES, scan_py_string, string_start
-
-T_STRINGS = sys.version_info >= (3, 14)  # ast.parse knows t-strings from 3.14
 
 
 def prefix_cases() -> list[str]:
@@ -44,17 +41,10 @@ def test_complete_literal(literal: str) -> None:
     assert scan_py_string(literal, 0) == scan  # nothing after it: same result
 
 
-def accepted_by_python(literal: str) -> bool:
-    prefix = literal[: len(literal) - len(literal.lstrip("rbufRBUFtT"))]
-    return "t" not in prefix.lower() or T_STRINGS
-
-
 @pytest.mark.filterwarnings("ignore::SyntaxWarning")
 @pytest.mark.parametrize("literal", COMPLETE)
 def test_agrees_with_ast(literal: str) -> None:
     """Python parses the literal as one string ending exactly where pylex says."""
-    if not accepted_by_python(literal):
-        pytest.skip("t-strings need Python 3.14")
     try:
         tree = ast.parse(literal, mode="eval")
     except SyntaxError:

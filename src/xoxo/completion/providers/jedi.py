@@ -46,8 +46,8 @@ WARM_UP = (
 )
 
 # A job that takes longer than this (seconds) parsed a big module (a first `numpy`
-# inference: 1 s, and F2 after it 16 -> 46 ms p95 on 3.14, 19 -> 83 ms on 3.12, back to
-# 19-20 ms with a freeze): its heap is frozen too. Not after every job.
+# inference: 1 s, and F2 after it 16 -> 46 ms p95, back to 19-20 ms with a freeze):
+# its heap is frozen too. Not after every job.
 SLOW_JOB = 0.5
 
 _Names = tuple[tuple[str, str], ...]  # (name, jedi's type)
@@ -84,7 +84,7 @@ def warm_up() -> None:
     ``gc.freeze()`` after jedi's import and after each shape (decision 88's interim):
     jedi leaves about 400 k tracked objects in the shell, and every full collection
     would walk them (the longest pause during the warm-up, and later F2's 5k command
-    names on 3.12: 24 -> 108-140 ms p95). A frozen object is skipped by every later
+    names: 24 -> 108-140 ms p95). A frozen object is skipped by every later
     collection. The cost: a cycle among frozen objects that dies later is never freed
     (acyclic garbage still is, by reference counting), and whatever else the shell
     held at that moment is frozen with it (small, and it lives as long as the shell)."""

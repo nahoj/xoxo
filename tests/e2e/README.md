@@ -14,7 +14,7 @@ Never use your own configuration or history. A temporary directory stands for al
         XDG_DATA_HOME=$T/d XDG_CACHE_HOME=$T/ca XONSH_CONFIG_DIR=$T/x \
         XONSH_DATA_DIR=$T/xd TMPDIR=$T $PWD/.venv/bin/python -m xoxo
 
-(from the repo root; use `/tmp/xoxo-py312/bin/python` to check Python 3.12). The
+(from the repo root). The
 variables must be inside the command, after `env`: agent-tui starts the program from its
 daemon, so `HOME=$T/h agent-tui run …` runs xoxo in your real home. Type `echo $HOME`
 first to check. Then
