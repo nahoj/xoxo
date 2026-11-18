@@ -1,6 +1,6 @@
 # Where we are
 
-Updated 2026-11-18 (M6 reviewed; M7 detailed; **resume at T7.0a**). Short orientation
+Updated 2026-11-18 (M7 implemented, **waiting for its review**). Short orientation
 for the author; details live in the files below.
 
 ## Read in this order
@@ -25,7 +25,7 @@ for the author; details live in the files below.
 | M4 Completion engine | done, reviewed (fixes in T5.0) |
 | M5 Python side | done, reviewed (fixes in T6.0); 3.12 and 3.13 checked |
 | M6 Chains and semantics | done, reviewed 2026-11-18: accepted with fixes (T7.0a–b); 3.12 checked |
-| M7 Shell complete | detailed (T7.0a–T7.13); **resume at T7.0a** |
+| M7 Shell complete | implemented (T7.0a–T7.13, plus T7.6a); **to review** |
 
 ## Process
 
@@ -39,7 +39,32 @@ for the author; details live in the files below.
   highlighting, jedi-based completion, Coconut-like one-line nested blocks, then
   polish.
 
-## Resuming M7
+## M7 review: what to look at
+
+Found by the implementer (not decided, not in TASKS):
+
+- Free use of the shell (agent-tui, 3.12): `alias ll=…` and `export Z=9` are "command not
+  found" (xonsh has no such commands; `aliases[...]` is Python), `history` prints
+  xonsh's "history backend is not ready" text (the author uses atuin: remove the alias
+  or give it a message), `x |> len` at a statement start is a command `x` (needs
+  `@ x |> len`; a hint would help), `cd -` prints nothing.
+- SPEC §14 `$ type ls` fails: `type` is a shell builtin, not a program.
+- After `^R` ends, the cursor stays at the match, so a second Enter inserts a newline
+  until End (ptk's multiline behaviour, T7.3).
+- ptk raises at the next history save if the state directory is deleted mid-session.
+- The bottom toolbar (T7.9 markers) cannot be seen in agent-tui (no CPR answer); check
+  in a real terminal (`tests/e2e/README.md` scenario 11).
+- A command-not-found line goes to the current fd 2, not to a per-command `2>` (T7.7).
+- `Backend.job_mark` for a job already cleared from xonsh's queue says `+` (T7.5).
+- The `Tab` question uses a pending flag in `shell.keys`; a ^C while it waits is taken as
+  "any other key".
+- Decision 71 (call before P2 error) is new and light; the P2/rule-6 interplay was
+  found by the rule-1 property after T7.0d.
+- During T7.3 a debug run of the implementer wrote one line to the real
+  `~/.local/state/xoxo/history` (a script run before the test isolation fixture); the
+  file and its directory were removed. No other run touched the real HOME.
+
+## Resuming M7 (historical)
 
 - T7.0a–b fix what the M6 review found; T7.0c–e implement the author's decisions of
   2026-11-17 that M6 left out (41, 51–55, 58, 59, 61; 56 and 60 come with T7.1 and

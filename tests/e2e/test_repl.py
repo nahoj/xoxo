@@ -473,3 +473,21 @@ def test_command_not_found_is_one_line_in_the_repl(
     captured = capfd.readouterr()
     assert captured.out == ""
     assert captured.err == "xoxo: nosuch-xoxo: command not found\n"
+
+
+def test_tab_on_an_empty_command_name_asks_first(
+    session: Session, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """T7.4 on the real session: the question shows, `n` leaves the line alone."""
+    from xoxo.completion.engine import Engine
+    from xoxo.completion.ptk import XoxoCompleter
+    from xoxo.shell.sources import SessionSources
+
+    completer = XoxoCompleter(Engine(SessionSources(session)))
+    with create_pipe_input() as pipe:
+        shell = Repl(session, input=pipe, output=DummyOutput(), completer=completer)
+        send_later(pipe, "\t", "n", f"echo after{ENTER}{CTRL_D}", delay=0.3)
+        shell.run()
+    out = capfd.readouterr().out
+    assert out.startswith("Display all ") and "possibilities? (y or n)\n" in out
+    assert out.endswith("after\n")

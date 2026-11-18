@@ -2005,7 +2005,7 @@ task should include a few minutes of that.
 - [x] T7.10 Reserved placeholder names
 - [x] T7.11 README and manual scenarios
 - [x] T7.12 CI
-- [ ] T7.13 M7 end to end
+- [x] T7.13 M7 end to end
 
 The T7.0 tasks come first and in order: T7.0c–e implement the author's decisions of
 2026-11-17 that M6 left out (41, 51–55, 58, 59, 61; 56 and 60 are T7.1 and T7.2), so
