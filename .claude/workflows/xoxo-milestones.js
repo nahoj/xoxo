@@ -46,6 +46,11 @@ Rules for every role:
   decisions waiting for the author (follow their interim choices).
 - Never touch the author's real HOME: every manual run uses a temp HOME, XDG_CONFIG_HOME,
   XDG_DATA_HOME, XDG_STATE_HOME, XDG_CACHE_HOME and TMPDIR (the test suite has a guard).
+  agent-tui starts programs from its daemon, which does not see your shell's variables:
+  \`HOME=$T/h agent-tui run …\` runs xoxo in the REAL home (the M11 review wrote the
+  author's history file that way). Put the variables inside the command, as in
+  tests/e2e/README.md "Setup": \`agent-tui run -- env HOME=$T/h XDG_…=… python -m xoxo\`,
+  and type \`echo $HOME\` first in every session to check.
 - Long commands: Bash with run_in_background, then wait for its notification. Never write
   \`while pgrep -f …\` loops: pgrep -f matches the loop's own command line, so they never
   end. When you finish, nothing you started may still run (tests, REPLs, agent-tui
@@ -113,9 +118,10 @@ const HYGIENE_SCHEMA = {
   properties: {
     tree: { type: 'string', description: '"clean" or the git status lines' },
     killed: { type: 'array', items: { type: 'string' } },
+    real_home: { type: 'array', items: { type: 'string' }, description: 'step 4: "mtime path" lines, empty if none' },
     notes: { type: 'string' },
   },
-  required: ['tree', 'killed', 'notes'],
+  required: ['tree', 'killed', 'real_home', 'notes'],
 }
 
 const REVIEW_SCHEMA = {
@@ -227,7 +233,12 @@ not a developer.
    agent-tui daemon, an IDE, a terminal, or anything you are not sure is a leftover.
 3. agent-tui: list its sessions; if stopped or stale ones remain, clean them up
    (its cleanup command with --yes).
-Output: tree ("clean" or the status lines), killed (one "pid cmd" per entry), notes.`
+4. The author's real home: run
+   \`find ~/.config/xoxo ~/.local/state/xoxo ~/.cache/xoxo -mmin -180 -printf '%TY-%Tm-%Td %TH:%TM %p\\n' 2>/dev/null | sort | tail -20\`
+   and report its lines as they are. Do not open, change or delete these files (the
+   author uses xoxo too; the orchestrator judges).
+Output: tree ("clean" or the status lines), killed (one "pid cmd" per entry), real_home
+(step 4's lines), notes.`
 
 function reviewPrompt(milestone, reports, arbitrations) {
   return `You are the reviewer of xoxo milestone ${milestone}. Sonnet implementers wrote it;
@@ -321,6 +332,19 @@ function stop(reason, more) {
   return Object.assign({ stopped: reason, reviews, history }, more || {})
 }
 
+// After every session that may have run things: tree, leftovers, the real home.
+async function hygiene(after) {
+  phase('Hygiene')
+  const h = await agent(HYGIENE_PROMPT, {
+    label: `hygiene after ${after}`, phase: 'Hygiene', schema: HYGIENE_SCHEMA,
+    model: 'haiku', effort: 'low', agentType: GP,
+  })
+  if (!h) return
+  history.push({ step: 'hygiene', after, tree: h.tree, killed: h.killed, real_home: h.real_home })
+  if (h.tree !== 'clean') log(`tree not clean after ${after}: ${h.tree}`)
+  if (h.real_home.length) log(`real home changed (last 3 h) after ${after}: ${h.real_home.length} entries`)
+}
+
 for (let round = 0; round < 60; round++) {
   phase('Plan')
   const plan = await agent(PLAN_PROMPT, {
@@ -364,15 +388,7 @@ for (let round = 0; round < 60; round++) {
       }
       if (!finished) return stop('still blocked after two arbitrations', { batch })
 
-      phase('Hygiene')
-      const h = await agent(HYGIENE_PROMPT, {
-        label: `hygiene after ${batch.join('+')}`, phase: 'Hygiene', schema: HYGIENE_SCHEMA,
-        model: 'haiku', effort: 'low', agentType: GP,
-      })
-      if (h) {
-        history.push({ step: 'hygiene', tree: h.tree, killed: h.killed })
-        if (h.tree !== 'clean') log(`tree not clean after ${batch.join('+')}: ${h.tree}`)
-      }
+      await hygiene(batch.join('+'))
     }
     continue
   }
@@ -385,6 +401,7 @@ for (let round = 0; round < 60; round++) {
     })
     if (!rv) return stop('agent unavailable (review)')
     history.push({ step: 'review', milestone: plan.milestone, verdict: rv.verdict, commit: rv.commit, next: rv.next, summary: rv.summary, author: rv.author_decisions })
+    await hygiene(`review ${plan.milestone}`)
     reports = []
     arbitrations = []
     reviews++
@@ -401,6 +418,7 @@ for (let round = 0; round < 60; round++) {
     })
     if (!d) return stop('agent unavailable (design)')
     history.push({ step: 'design', task: plan.design_task, commit: d.commit, safe: d.safe_to_build, summary: d.summary, author: d.author_decisions })
+    await hygiene(`design ${plan.design_task || plan.milestone}`)
     if (!d.safe_to_build) return stop('the design waits for the author', { design: d })
     continue
   }
@@ -413,6 +431,7 @@ for (let round = 0; round < 60; round++) {
     })
     if (!dn) return stop('agent unavailable (direction)')
     history.push({ step: 'direction', decision: dn.decision, commit: dn.commit, summary: dn.summary })
+    await hygiene(`direction after ${plan.milestone}`)
     if (dn.decision === 'no_clear_direction') return stop('no clear direction', { direction: dn })
     continue
   }
