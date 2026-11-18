@@ -1,13 +1,17 @@
 """Key bindings of the prompt: Enter and multiline input (ARCHITECTURE.md §12)."""
 
 import re
+from collections.abc import Callable
 from typing import Protocol, runtime_checkable
 
 from prompt_toolkit.application import get_app, run_in_terminal
 from prompt_toolkit.buffer import Buffer
 from prompt_toolkit.filters import Condition, is_searching
 from prompt_toolkit.key_binding import KeyBindings
-from prompt_toolkit.key_binding.bindings.completion import generate_completions
+from prompt_toolkit.key_binding.bindings.completion import (
+    display_completions_like_readline,
+    generate_completions,
+)
 from prompt_toolkit.key_binding.bindings.named_commands import get_by_name
 from prompt_toolkit.key_binding.key_processor import KeyPressEvent
 from prompt_toolkit.search import accept_search
@@ -89,15 +93,25 @@ class _Question:
 
 
 def handle_tab(
-    event: KeyPressEvent, question: _Question, lister: NameLister | None
+    event: KeyPressEvent,
+    question: _Question,
+    lister: NameLister | None,
+    readline_like: bool = False,
 ) -> None:
     """Tab: on an empty command name with no menu open, ask "Display all N
     possibilities? (y or n)" first (decision 48); everywhere else prompt_toolkit's own
-    completion."""
+    completion. With ``complete_style=READLINE_LIKE`` the candidates are printed
+    above the prompt and prompt_toolkit asks its own question when they fill more
+    than a screen."""
     buffer = event.current_buffer
     count = None
     if lister is not None and buffer.complete_state is None:
         count = lister.empty_name_count(buffer.text, buffer.cursor_position)
+    if readline_like:
+        if count is not None and lister is not None:
+            lister.list_all_names_once()
+        display_completions_like_readline(event)
+        return
     if count is None:
         generate_completions(event)
         return
@@ -105,16 +119,19 @@ def handle_tab(
     run_in_terminal(lambda: print(f"Display all {count} possibilities? (y or n)"))
 
 
-def make_bindings(completer: object = None) -> KeyBindings:
+def make_bindings(
+    completer: object = None, readline_like: Callable[[], bool] = lambda: False
+) -> KeyBindings:
     """Enter as above, Alt+Enter (always a newline), Tab with its question, and
-    Alt+Right, Ctrl+Right (a word of the suggestion)."""
+    Alt+Right, Ctrl+Right (a word of the suggestion). ``readline_like`` says, at each
+    Tab, whether the session's ``complete_style`` is ``READLINE_LIKE``."""
     bindings = KeyBindings()
     question = _Question()
     lister = name_lister(completer)
 
     @bindings.add("tab", filter=~Condition(lambda: question.pending))
     def _(event: KeyPressEvent) -> None:
-        handle_tab(event, question, lister)
+        handle_tab(event, question, lister, readline_like())
 
     @bindings.add("<any>", filter=Condition(lambda: question.pending), eager=True)
     def _(event: KeyPressEvent) -> None:

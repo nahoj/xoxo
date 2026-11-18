@@ -769,3 +769,60 @@ def test_tab_on_an_empty_command_name_asks_first(
     out = capfd.readouterr().out
     assert out.startswith("Display all ") and "possibilities? (y or n)\n" in out
     assert out.endswith("after\n")
+
+
+def test_prompt_toolkit_settings_are_passed_on(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`config.prompt_toolkit` reaches the `PromptSession`; its `key_bindings` are
+    added to xoxo's, not in their place."""
+    from prompt_toolkit.key_binding import KeyBindings
+    from prompt_toolkit.shortcuts import CompleteStyle
+
+    from xoxo.config import config
+
+    extra = KeyBindings()
+
+    @extra.add("c-t")
+    def _(event: Any) -> None:
+        pass
+
+    monkeypatch.setattr(
+        config,
+        "prompt_toolkit",
+        {"complete_style": CompleteStyle.READLINE_LIKE, "key_bindings": extra},
+    )
+    with create_pipe_input() as pipe:
+        shell = Repl(session, input=pipe, output=DummyOutput())
+    assert shell.prompt.complete_style == CompleteStyle.READLINE_LIKE
+    assert shell.prompt.key_bindings is not None
+    keys = {
+        tuple(getattr(key, "value", key) for key in binding.keys)
+        for binding in shell.prompt.key_bindings.bindings
+    }
+    assert {("c-t",), ("c-i",), ("c-m",)} <= keys
+
+
+def test_readline_display_completes_on_tab(
+    session: Session, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """With READLINE_LIKE, Tab completes through ptk's readline display (a fixed
+    completer: the real one depends on what the `$PATH` holds)."""
+    from prompt_toolkit.completion import WordCompleter
+    from prompt_toolkit.shortcuts import CompleteStyle
+
+    from xoxo.config import config
+
+    monkeypatch.setattr(
+        config, "prompt_toolkit", {"complete_style": CompleteStyle.READLINE_LIKE}
+    )
+    with create_pipe_input() as pipe:
+        shell = Repl(
+            session,
+            input=pipe,
+            output=DummyOutput(),
+            completer=WordCompleter(["echo", "exit"]),
+        )
+        send_later(pipe, "ech", "\t", f" hi{ENTER}{CTRL_D}", delay=0.3)
+        shell.run()
+    assert capfd.readouterr().out.endswith("hi\n")

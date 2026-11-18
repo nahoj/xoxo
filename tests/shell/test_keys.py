@@ -1,12 +1,24 @@
 """The Enter key's decisions, on a buffer without a terminal (A§12 "Continuation")."""
 
 from collections.abc import Iterator
+from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 
 import pytest
 from prompt_toolkit.buffer import Buffer, CompletionState
-from prompt_toolkit.completion import Completion
+from prompt_toolkit.completion import CompleteEvent, Completer, Completion
+from prompt_toolkit.document import Document
 
-from xoxo.shell.keys import handle_enter, make_bindings, suggestion_piece
+from xoxo.shell.keys import (
+    _Question,
+    handle_enter,
+    handle_tab,
+    make_bindings,
+    suggestion_piece,
+)
+
+if TYPE_CHECKING:
+    from prompt_toolkit.key_binding.key_processor import KeyPressEvent
 
 
 class RecordingBuffer(Buffer):
@@ -142,3 +154,55 @@ def test_alt_right_and_ctrl_right_are_bound() -> None:
     keys = list(bound_keys())
     assert ("escape", "right") in keys
     assert ("c-right",) in keys
+
+
+class Names(Completer):
+    """Candidates starting with the word before the cursor; counts as a name lister
+    on an empty buffer, and records that every name was asked for."""
+
+    def __init__(self, *names: str) -> None:
+        self.names = names
+        self.all_asked = False
+
+    def get_completions(
+        self, document: Document, complete_event: CompleteEvent
+    ) -> Iterator[Completion]:
+        word = document.get_word_before_cursor()
+        for name in self.names:
+            if name.startswith(word):
+                yield Completion(name, -len(word))
+
+    def empty_name_count(self, text: str, cursor: int) -> int | None:
+        return len(self.names) if not text else None
+
+    def list_all_names_once(self) -> None:
+        self.all_asked = True
+
+
+def readline_tab(text: str, completer: Names) -> Buffer:
+    buffer = Buffer(completer=completer)
+    buffer.text = text
+    buffer.cursor_position = len(text)
+    event = SimpleNamespace(current_buffer=buffer, app=None)
+    question = _Question()
+    handle_tab(cast("KeyPressEvent", event), question, completer, readline_like=True)
+    assert not question.pending  # never xoxo's question in readline mode
+    return buffer
+
+
+def test_readline_tab_inserts_the_common_part_without_a_menu() -> None:
+    buffer = readline_tab("x a", Names("abc1", "abc2"))
+    assert buffer.text == "x abc"
+    assert buffer.complete_state is None
+
+
+def test_readline_tab_inserts_a_single_candidate() -> None:
+    buffer = readline_tab("x a", Names("abc"))
+    assert buffer.text == "x abc"
+
+
+def test_readline_tab_on_an_empty_name_lists_every_name() -> None:
+    names = Names("abc")
+    buffer = readline_tab("", names)
+    assert names.all_asked
+    assert buffer.text == "abc"

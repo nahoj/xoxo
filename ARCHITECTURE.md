@@ -1553,6 +1553,12 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   (`shell.execute.run_source`). ^C at the prompt clears the buffer; ^D on an empty buffer
   exits with `$?`'s status; `exit` (xonsh alias) raises `SystemExit` and ends the loop.
   Before each prompt: job notices (below), then the prompt text.
+  `config.prompt_toolkit` (a dict) is passed on to `PromptSession` over these
+  arguments, except `key_bindings`, merged after xoxo's, and `input`/`output`. With
+  `complete_style=READLINE_LIKE`, Tab calls ptk's `display_completions_like_readline`
+  (blocking, on the main thread) instead of opening the menu; on an empty command
+  name it lists every name without xoxo's question, since ptk asks its own when the
+  list is longer than a screen.
 - **Continuation** (`shell.keys`): Enter at the end of the buffer calls
   `syntax.status(text)`: `COMPLETE` or `INVALID` → accept (an invalid input is accepted
   so its error is shown); `INCOMPLETE` → insert a newline and indentation (the current
@@ -2272,7 +2278,7 @@ Study §4.4's "jedi path", designed by the M7 review and measured by T8.3
 | Completion caches | xonsh's `CommandsCache` (commands, keyed by `$PATH` mtimes and aliases), `Engine`'s `Analyzer` (last scan), `functools.cache` in the providers (carapace list per binary, module list, users) | warm-up thread, provider calls |
 | Last scan (M8) | the REPL's `ScanCache`, shared by the lexer (UI thread) and the `Analyzer` (completion thread) (§12.1) | each keystroke (lexer), each Tab (analysis) |
 | jedi (M8) | the jedi worker thread, its one-entry answer cache, jedi's parse cache in memory and in `$XDG_CACHE_HOME/xoxo/jedi` (§13.9) | warm-up, jedi requests |
-| Settings | `xoxo.config.config` | rc file (read once, before the first prompt; `history_path` is read when the `PromptSession` is built; M8: `highlight` and `style` too) |
+| Settings | `xoxo.config.config` | rc file (read once, before the first prompt; `history_path` is read when the `PromptSession` is built; M8: `highlight` and `style` too; `prompt_toolkit` too) |
 
 
 ## 15. Testing

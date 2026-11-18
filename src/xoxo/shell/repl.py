@@ -10,7 +10,9 @@ from prompt_toolkit.completion import Completer
 from prompt_toolkit.document import Document
 from prompt_toolkit.history import FileHistory, History, InMemoryHistory
 from prompt_toolkit.input import Input
+from prompt_toolkit.key_binding import KeyBindingsBase, merge_key_bindings
 from prompt_toolkit.output import Output
+from prompt_toolkit.shortcuts import CompleteStyle
 
 from xoxo.config import config
 from xoxo.runtime import Session
@@ -82,19 +84,32 @@ class Repl:
         self.completer = completer or LazyCompleter(
             lambda: session_completer(session, self._show_markers, self.cache)
         )
+        options = dict(config.prompt_toolkit)
+        bindings: KeyBindingsBase = make_bindings(
+            self.completer,
+            readline_like=lambda: (
+                self.prompt.complete_style == CompleteStyle.READLINE_LIKE
+            ),
+        )
+        extra_bindings = options.pop("key_bindings", None)
+        if extra_bindings is not None:  # added to xoxo's, after them: they win
+            bindings = merge_key_bindings([bindings, extra_bindings])
         self.prompt: PromptSession[str] = PromptSession(
-            multiline=True,
-            key_bindings=make_bindings(self.completer),
-            completer=self.completer,
-            complete_in_thread=True,
-            complete_while_typing=False,
-            history=make_history(config.history_path),
-            auto_suggest=AutoSuggestFromHistory(),
-            enable_history_search=True,
-            lexer=XoxoLexer(self.cache) if config.highlight else None,
-            style=make_style(config.style),
-            input=input,
-            output=output,
+            **{
+                "multiline": True,
+                "key_bindings": bindings,
+                "completer": self.completer,
+                "complete_in_thread": True,
+                "complete_while_typing": False,
+                "history": make_history(config.history_path),
+                "auto_suggest": AutoSuggestFromHistory(),
+                "enable_history_search": True,
+                "lexer": XoxoLexer(self.cache) if config.highlight else None,
+                "style": make_style(config.style),
+                **options,
+                "input": input,
+                "output": output,
+            }
         )
         self.count = 0
         self._prompt_state = PromptState()

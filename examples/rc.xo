@@ -41,6 +41,20 @@ config.highlight = True
 # sigil form pipe comment error; a mode alone (`xoxo.u`, `xoxo.p`) tints all of its.
 # config.style = {"u.command": "bold ansiblue", "comment": "italic ansibrightblack"}
 
+# --- prompt_toolkit -----------------------------------------------------------------
+# Keyword arguments for prompt_toolkit's PromptSession, over xoxo's own. Default: {}.
+# `key_bindings` are added to xoxo's (yours win on the same key), not replacing them.
+# See https://python-prompt-toolkit.readthedocs.io (PromptSession).
+#
+# Candidates printed under the prompt like `ls`, as in bash (xonsh's
+# $COMPLETIONS_DISPLAY = "readline"); MULTI_COLUMN is xonsh's "multi"; the default,
+# COLUMN, is a menu under the cursor.
+# from prompt_toolkit.shortcuts import CompleteStyle
+# config.prompt_toolkit = {"complete_style": CompleteStyle.READLINE_LIKE}
+#
+# Other examples: {"mouse_support": True}, {"wrap_lines": False},
+# {"key_bindings": my_bindings} (a prompt_toolkit KeyBindings).
+
 # --- Environment and aliases --------------------------------------------------------
 # $EDITOR = "micro"
 # $PATH.insert(0, str(Path("~/.local/bin").expanduser()))   # $PATH is a list
