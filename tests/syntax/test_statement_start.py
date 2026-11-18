@@ -3,7 +3,7 @@
 import pytest
 
 from tests.syntax.helpers import scanned, show
-from xoxo.syntax.starts import ASSIGNMENT_HINT
+from xoxo.syntax.starts import ASSIGNMENT_HINT, classify_statement
 from xoxo.syntax.tokens import Mode, Tok
 
 MARKERS = {
@@ -55,6 +55,24 @@ def test_a_header_after_the_p_sigil() -> None:
 def test_an_async_header_after_the_p_sigil() -> None:
     result = scanned("@ async for x in g(): f(x)", Mode.U)
     assert [t.kind.name for t in result.tokens if t.kind is Tok.HEADER_COLON]
+
+
+# The header that a statement start gives (rule 5's keyword, also after `@ `: T10.0a);
+# `$ ` gives none; a `match` or `case` needs a subject (M10 review). The scanner turns
+# `async` into the next word.
+HEADERS = [
+    ("if a:", "if"), ("@ if a:", "if"), ("@  for x in y:", "for"), ("@\tif a:", "if"),
+    ("@ async for x in g():", "async"), ("@ x: int = 1", ""), ("@ ifx = 1", ""),
+    ("@ x = 1", ""), ("$ if a:", ""), ("match x:", "match"), ("@ match x:", "match"),
+    ("case 1:", "case"), ("match(x)", "match"), ("match: int = 1", ""),
+    ("@ match: int = 1", ""), ("case : int = 1", ""),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "header"), HEADERS)
+def test_the_header_of_a_statement_start(text: str, header: str) -> None:
+    start = classify_statement(text, 0, Mode.U, eof_is_eol=True, first_in_file=False)
+    assert start is not None and start.header == header
 
 
 def test_open_form_tokens() -> None:
@@ -471,6 +489,8 @@ NOT_MISPLACED = [
     "async def f(): async for x in g(): await x",
     "class A: def f(self): return 1", "case 1: if a: f()", "match x:\n    case 1: f()",
     "if a:\n    else: b()", "x = 1; y = 2", "if a: x = 1; y = 2",
+    # a `match` or `case` without a subject is a name (M10 review): Python's annotations
+    "match: int = 1", "x = 1; match: int = 2", "if a: case: int = 1", "@ match : int = 1",
 ]  # fmt: skip
 
 

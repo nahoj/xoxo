@@ -23,6 +23,11 @@ M9 designed: one-line nested blocks, `NOTES/2026-11-18_nested-blocks-design.md`)
 `syntax.highlight` rows), §7.3 (`@ ` before a compound header), §8.1 (the order of the
 plan's error and the parser's), §12 (^C before `main`), §13.8 (`-m perf` after M9),
 §13.9 (names bound inside a header's comprehension or lambda), §17 (decisions 68, 91, 96 updated), §18, §20.
+After the M10 review (2026-11-18, M10 accepted; the review fixed its findings itself):
+§5.1 (`__main__.py`), §7.3 (`@ ` before a header built; `match` and `case` need a
+subject), §8.1 (the order of errors built; the scanner's come first), §12 (^C before
+`main` built and measured; Python's own start), §12.1 (soft keywords after `@ `), §16
+(the entry point), §17 (decisions 68, 91 updated), §18, §20.
 
 This document is the input for the build plan. It fixes the module layout, the data
 structures, the seams and the interim answers to the spec's open questions (§17). Where
@@ -157,7 +162,7 @@ xoxo/
 ├── NOTES/
 ├── src/xoxo/
 │   ├── __init__.py           __version__
-│   ├── __main__.py           python -m xoxo
+│   ├── __main__.py           python -m xoxo and the console script (`run`)
 │   ├── cli.py                argument parsing, entry point
 │   ├── config.py             user settings object (prompt, history path, timeouts)
 │   ├── syntax/               text → tokens → xoxo AST. stdlib only.
@@ -733,17 +738,20 @@ and makes `status()` `INVALID`. A backslash-newline after a header colon (or a `
 skipped like blanks before the statement is classified (T9.2: before, `if a: \⏎ if b:
 x()` classified the backslash and read `if b:` as plain Python).
 
-**`@ ` before a compound header (M9 review, T10.0a).** Rule 1 returns before rule 5,
-so a statement written `@ if a:` has no header: its colon is a plain `PY` token and the
-text after it is no statement start. S§2 says that `$ ` and `@ ` are valid everywhere
-(so that marked code moves in and out of blocks unchanged), but today `@ if True: $
-echo hi` is "`$ ` is not allowed here", `@ if True:` is `COMPLETE` for `status()` (Enter
-runs it: "expected an indented block"), and `if a: @ if b: x()` is no nest point (Python's
-"invalid syntax" at the second `if`). T10.0a: after `@ ` and its blanks, rule 5's keyword
-gives the statement its header, as without the sigil; the header's word and the spans
-of §7.3's errors start at the keyword, not at the `@`. `syntax.nesting` and the parser
-already skip an `OPEN_P` before a header's keyword (§8.1, the `@ ` dropped after a
-`Nest`).
+**`@ ` before a compound header (M9 review, T10.0a).** S§2 says that `$ ` and `@ ` are
+valid everywhere (so that marked code moves in and out of blocks unchanged). Until
+T10.0a rule 1 returned before rule 5, so `@ if a:` had no header (`@ if True: $ echo
+hi` was "`$ ` is not allowed here", `@ if True:` `COMPLETE`, `if a: @ if b: x()` no nest
+point). Now, after `@ ` and its blanks, rule 5's keyword gives the statement its header,
+as without the sigil; the spans of the errors above start at the keyword, not at the
+`@`; `syntax.nesting`, the parser and the shadow's headers (§13.9) skip the `OPEN_P`,
+and highlighting reads the word after `@ ` as a statement's first (§12.1). `$ ` gives
+no header (a U statement has none).
+
+**A `match` or `case` needs a subject (M10 review).** `match` and `case` directly
+followed by `:` (after blanks) give no header: `match: int = 1` and `if a: case: int =
+1` annotate a name, as in Python (M9 had made them "the cases of `match` go on the next
+lines" and "`case` starts its own line"). `starts._header` decides it for rules 1 and 5.
 
 `STATEMENT_KEYWORDS` = the spec's list minus `and`, `as`, `in`, `is`, `or`, which cannot
 start a Python statement (review P1; §17). `type` and `match` stay P (settled in the
@@ -978,12 +986,13 @@ the parser calls it once per module and turns its answer into `Nest` and `Shift`
   (depth, line indentation); `shifts` maps the index of the first token of a logical
   line (its `INDENT`, else its statement marker) to its depth, when > 0. A text with no
   nest point has an empty plan, and lowering is then exactly as before M9.
-- **Errors in text order (M9 review, T10.0c).** The parser raises the plan's first
-  diagnostic when it starts, before it reads the module, so a decision-93 error on line
-  3 hides a parser error on line 1 (`> f` ⏎ `if a: for x in y: f(x)` ⏎ `else: z()`
-  reports the `else`, not "missing command"); every other error is the first of the
-  text (the scanner's are sorted, §7.6, and the parser stops at its first). T10.0c
-  raises whichever comes first.
+- **Errors in text order (M9 review, T10.0c).** The parser reads the module, then
+  raises whichever of its first error and the plan's first diagnostic starts first (`>
+  f` ⏎ `if a: for x in y: f(x)` ⏎ `else: z()` reports "missing command", not the
+  `else`; before T10.0c the plan's came first). The scanner's errors still come before
+  both, wherever they are: it runs first and its errors are the live ones (§7.6), so
+  `> f` ⏎ `echo "abc` reports the unclosed quote of line 2 (M10 review: accepted, as
+  since M2).
 
 Example (`→` is a tab of the rewritten text):
 
@@ -1629,7 +1638,17 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   module's first statement sets SIGINT to `SIG_DFL` through the built-in `_signal`
   (no import of `enum`), and `main` puts Python's handler back as its first statement
   inside the guard, so a ^C before it is a silent death by SIGINT with nothing to
-  clean. Python's own start (site, `.pth` files, `runpy`) stays outside any xoxo code.
+  clean; the console script is `xoxo.__main__:run`, so it takes the same first line.
+  Python's own start (site, `.pth` files, `runpy`, the console script's wrapper) stays
+  outside any xoxo code: the M10 review measured 29 of 96 runs dying there with a
+  traceback at 0.05 s, 4 of 96 at 0.1 s, with 16 starts at once on 8 cores (none with
+  8 at once); in 528 runs at 0.05–0.5 s every failure was there (one a lost ^C: status
+  0, in the console script's wrapper). The e2e row tries again after a death whose
+  traceback names no file of the package (never after a status 0). Left: inside
+  `main`'s guard a ^C during `_run`'s imports (xonsh's, a few hundred ms) is the
+  guard's silent death, but CPython still ignores a `KeyboardInterrupt` raised in an
+  import lock's weakref callback (the lost ^C above); not seen since T10.0b. Keeping
+  `SIG_DFL` until just before the session is created would close it (§20).
 - **Signals** (T7.8): SIGTERM and SIGHUP close the session (temp dir) and re-raise
   with the default handler, in scripts and in the REPL; SIGHUP at the REPL also sends
   SIGHUP to xonsh's jobs first (`Backend.hangup_jobs`), as bash does. The handlers
@@ -1677,8 +1696,9 @@ no parser (a parser error shows on Enter, as today).
   After a header colon (and in M9 after each one of a nested line) the reading restarts
   at the statement marker as at a line start: keywords, soft keywords (`for x in xs:
   match x:` gives `match` the keyword class, `if a: match = 3` a name), command position
-  after `$ `. A nested line is one checkpoint window (decision 90); nesting adds no
-  checkpoint and no frame.
+  after `$ `. The word after `@ ` is a statement's first too (`@ match x:`, `@ type X =
+  int`: keywords; M10 review). A nested line is one checkpoint window (decision 90);
+  nesting adds no checkpoint and no frame.
 - **ptk side** (`shell.lexer.XoxoLexer`): `lex_document(document)` scans once and
   returns `get_line(n)`, which builds the fragments of line `n` only (ptk asks for the
   visible lines). `spans(text, result, start, end)` reads only the statements around the
@@ -2282,7 +2302,8 @@ are documented in `tests/e2e/README` for releases; they are not part of CI.
   `follow_imports = "skip"`.
 - **pytest**: `testpaths = ["tests"]`, markers `e2e`, `perf`; default
   `addopts = "-m 'not perf'"`.
-- **Entry point**: `[project.scripts] xoxo = "xoxo.cli:main"`.
+- **Entry point**: `[project.scripts] xoxo = "xoxo.__main__:run"` (T10.0b: the
+  entry module's first line sets SIGINT's default action, §12 "Scripts").
 - **CI** (`.github/workflows/test.yml`, from the template): Linux, Python 3.12–3.14;
   `uv sync`, `uv run ruff check`, `uv run ruff format --check`, `uv run mypy src`,
   `uv run pytest`, then `uv run pytest -m perf`. macOS later.
@@ -2375,7 +2396,7 @@ spec). Everything is chosen to be cheap to change later.
 | 65 | rc file | decision 36, spec §13 (M6 review) | `$XDG_CONFIG_HOME/xoxo/rc.xo`, interactive shell only, run as a script (failure rules of scripts) in the user namespace before the first prompt; an error is reported and the shell starts anyway; `--no-rc` skips it. | bash's `.bashrc` rule; a broken rc must not lock the user out. | yes (light) |
 | 66 | Background job notices | §4.2 (M6 review) | Only for `p &` at the interactive shell: `[N] PID` at start, `[N]+  Done  cmd` before the next prompt (bash's format, xonsh's job numbers); xonsh's job-dict line is suppressed; `!(p)` jobs get none; a finished `p &` does not set `$?`. | xonsh prints a `repr` of its job dict; bash's lines are what users read. | yes (light) |
 | 67 | `$?` after an error reported at the prompt | decision 30, spec §6.1 (M6 review) | Interim: a run-time error other than `CommandError` sets `$?` to `<returncode=1>`; after a `CommandError` `$?` is already the failed command's `Result`; a syntax error leaves `$?` alone. Options: (a) the interim; (b) decision 30 as written: only pipelines set `$?`, so `@ 1/0` leaves the previous status; (c) bash: syntax errors set it too (bash uses 2). | (a) makes `$?` say "the last input failed" for anything that ran; (b) is the letter of decision 30; (c) is bash. | **yes (author)** |
-| 68 | ^C in a script | spec §13 (M6 review; open since M1) | Interim: no traceback; close the session (temp dir); restore the default SIGINT handler and kill the process with SIGINT, so the caller sees a death by SIGINT (status 130 in a shell; bash's convention, which lets a calling loop stop). Options: (a) the interim; (b) one line `^C` on stderr and `exit(130)` (the caller does not see a signal); (c) Python's traceback (today). | (a) is what bash and well-behaved tools do; (b) is simpler; (c) leaks xoxo internals. Before the session exists: `cli.main`'s guard (T9.0c, T9.4c); before `main` runs, `SIG_DFL` from the entry module's first statement (M9 review, T10.0b). | **yes (author)** |
+| 68 | ^C in a script | spec §13 (M6 review; open since M1) | Interim: no traceback; close the session (temp dir); restore the default SIGINT handler and kill the process with SIGINT, so the caller sees a death by SIGINT (status 130 in a shell; bash's convention, which lets a calling loop stop). Options: (a) the interim; (b) one line `^C` on stderr and `exit(130)` (the caller does not see a signal); (c) Python's traceback (today). | (a) is what bash and well-behaved tools do; (b) is simpler; (c) leaks xoxo internals. Before the session exists: `cli.main`'s guard (T9.0c, T9.4c); before `main` runs, `SIG_DFL` from the entry module's first statement (M9 review, T10.0b; built, and the console script goes through it); Python's own start is out of reach (A§12). | **yes (author)** |
 | 69 | Standard input not a terminal | (M6 review) | `xoxo` with no `-c` and no FILE, whose stdin is not a terminal, reads stdin to the end and runs it as a script `<stdin>` (no rc, no prompt). | bash and python do; today prompt_toolkit warns "Input is not a terminal" and draws prompts and blank lines around the output. | yes (light) |
 | 70 | Command not found | decision 18 (M6 review) | One line `xoxo: NAME: command not found` on the current stderr, status 127, in the REPL and in scripts; nothing from xonsh (its message, "For full traceback set …", command suggestions, Debian's `command-not-found`). In a script the failure rule then reports the failed command as for any failure. M8: decision 73 (where the line goes, hints). | Before T7.7 a missing command printed three lines from xonsh, one of them localized, then xoxo's own; bash prints one. | yes (light) |
 | 71 | Call before P2 error | §7.3 rules 4 and 6 (T7.6a) | A call in the first word (rule 6's condition) wins over the P2 "assignment target" error: the statement is P and Python reports what is wrong. `print(1, 2, sep = "-")` and `d[f(a), b] = 1` run; `d[a + b] = 1`, `a, b = …`, `x: int = …` still give the error. | T7.0d's rule 6 met rule 4's look-ahead: a keyword argument was read as a target (found by the rule-1 property). | yes (light) |
@@ -2398,7 +2419,7 @@ spec). Everything is chosen to be cheap to change later.
 | 88 | Where jedi runs | §13.9, F6 (M8 review) | Interim: a daemon thread of the shell's process, with `gc.freeze()` after jedi's import and after each warm-up shape (T9.0c). Options: (a) the thread alone; (b) a helper process (design B gives jedi only source and importable names, so it needs nothing of the session but `sys.path`): no GIL or collector shared with the prompt, nothing jedi loads lands in the shell (56 MB, 400 k objects), a timed-out job can be killed; costs a process start after the first prompt, a pipe per request (well under 1 ms) and its lifecycle (^D, SIGHUP, the death of the shell); (c) the interim: the thread plus `gc.freeze()`, so later collections skip what existed at each freeze (acyclic garbage is still freed by reference counting; a cycle among frozen objects that dies later is kept). | measured: the worst keystroke during the warm-up is a full collection holding the GIL (83–93 ms on 3.12, under 26 ms on 3.14), and after the warm-up every full collection walks jedi's 400 k objects (F2's 5k names: 24 → 108–140 ms p95 on 3.12, 18 → 50 ms on 3.14). With the freezes: F2 20–23 ms, the worst warm-up pause 29 ms on 3.12 and 10 ms on 3.14. M9 does not depend on it. | yes (author) |
 | 89 | Which modules jedi is told about | §13.9 (T8.5, M8 review) | A module, or a class of one, is declared only when that module and each loaded package above it have a `SourceFileLoader`, `ExtensionFileLoader`, `BuiltinImporter` or (T9.0a) `FrozenImporter` loader, read by identity from `__spec__`; another loader (an import hook) gets the marker. | jedi asks every finder of `sys.meta_path`; a loader without a file made it import the module and read live objects (a trap fired in T8.5); a frozen module is read from its file. | no |
 | 90 | Highlighting reads statements, not the buffer | §12.1 (T8.2, M8 review) | `spans(text, result, start, end)` reads from the checkpoint before `start` to the one after `end`; the lexer keeps each window it read for the lines of the same statement (T9.0b). | F8: the whole buffer's tokens cost 7 ms at 10 kB; per line, a 10 kB bracketed statement cost 171 ms per keystroke. | no |
-| 91 | Nested headers: which, and what may follow a colon | S§2 One-line blocks (M9) | Every compound header's colon may be followed on its line by nothing (a block), a comment, simple statements separated by `;` (Python), or one compound statement (Coconut): `if while for with try def class match` and the `async` forms, and after a clause's own colon. Scanner errors (live): a clause (`elif else except finally`) or `case` after a colon or a `;` ("starts its own line"); a decorator there; a compound statement after a `;`; anything after the colon of `match`. A `case` body may nest (Coconut's may not). Built in T9.2–T9.5; a header written with `@ ` (`if a: @ if b: x()`) nests too, as S§2's "`@ ` is valid everywhere" asks (T10.0a: today it does not). | Coconut's grammar (`suite := ':' (block \| stmt)`, checked with Coconut 3.2.0) and Python's rules; each error was already Python's "invalid syntax". | yes (light) |
+| 91 | Nested headers: which, and what may follow a colon | S§2 One-line blocks (M9) | Every compound header's colon may be followed on its line by nothing (a block), a comment, simple statements separated by `;` (Python), or one compound statement (Coconut): `if while for with try def class match` and the `async` forms, and after a clause's own colon. Scanner errors (live): a clause (`elif else except finally`) or `case` after a colon or a `;` ("starts its own line"); a decorator there; a compound statement after a `;`; anything after the colon of `match`. A `case` body may nest (Coconut's may not). Built in T9.2–T9.5; a header written with `@ ` (`if a: @ if b: x()`) nests too, as S§2's "`@ ` is valid everywhere" asks (T10.0a); a `match` or `case` with no subject before its colon is a name (`match: int = 1`, M10 review). | Coconut's grammar (`suite := ':' (block \| stmt)`, checked with Coconut 3.2.0) and Python's rules; each error was already Python's "invalid syntax". | yes (light) |
 | 92 | Clause binding after nested headers | S§2, S§15 | A clause line at the indentation of a line of nested headers belongs to the innermost header of that line that accepts it (A§8.1's table): `with`, `def`, `class`, `match` and complete statements are skipped, so clause lines climb outwards; `elif` like `else`; an indented block after a line ending with a header colon is the innermost header's. A clause line may hold nested headers. | Coconut does exactly this (checked); C's dangling `else` agrees for `if`; S§15 already settles "`else` binds to the innermost header". | yes (light) |
 | 93 | Ambiguous `else` | S§2 (M9) | Interim: an error when decision 92 gives an `else` to a `for`, `while` or `try` while an outer header of the same line also accepts it ("this `else` would belong to the `for` loop of line N, not to the `if`"; hint: the loop on its own line, or the `if`'s body on the next lines). Options: (a) Coconut: no error, the loop's or the `try`'s `else`; (b) the interim; (c) C's: only an `if` takes the `else` of a nested line. | `if a: for f in fs: g(f)⏎else: y()` reads as the `if`'s `else` to most readers and is the loop's in Coconut; the error keeps (a) and (c) open without changing a working program (A§1 principle 5). | **yes (author)** |
 | 94 | Mode after a header colon | A§7.2 (SPEC unchanged: the interim is the MVP's rule) | P, as on the next line, at every depth; the §7.3 rules apply at each statement start; after `;`, decision 53. Options: (a) P (interim, the MVP's rule); (b) U after a colon on a line whose own default is U (top level of a U file): `for f in fs: rm @(f)` and `if $ test -d x: cd x` run commands, but a body changes mode when moved to the next line, P2's target errors apply in one-line bodies (`if a: a, b = b, a`), and `if a: x \|> f` changes meaning; (c) U after every colon. | Python and Coconut; S§2's "blocks are P" holds for the whole block; `$ ` is one keystroke and the highlighting shows the mode while typing. (b) is what a bash or xonsh user types first. | **yes (author)** |
@@ -2487,8 +2508,11 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   the completion contexts after each header colon. Done and reviewed 2026-11-18
   (accepted with fixes, T10.0a–c: `@ ` before a compound header, ^C before `main`,
   tidying); decisions 93 and 94 stay the author's, built as their interims.
-- **M10**: the M9 review's fixes first (T10.0a–c); its scope after them is the
-  direction session's (polish, §20).
+- **M10**: the M9 review's fixes (T10.0a–c: `@ ` before a compound header, ^C before
+  `main`, tidying). Done and reviewed 2026-11-18 (accepted; the review fixed its own
+  findings: soft keywords after `@ ` highlighted as names, `match: int = 1` refused, a
+  tautological SIGINT row, the ^C row's flake in Python's own start). What follows is
+  the direction session's (polish, §20).
 
 
 ## 19. Risks
@@ -2565,4 +2589,9 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   builtins are names of every session, so `@ ⇥` offers `aliases`, `compilex`,
   `evalx`, `execx`, `events`, `printx`, `print_color`, `default_aliases`,
   `XonshError` and `XonshCalledProcessError` among Python's (M9 review; xonsh links
-  them into `builtins`).
+  them into `builtins`). From the M10 review: `@if a:` (no space) is read as a xonsh
+  decorator alias with the value-pipe hint; a keyword after `@` could get "`@ ` needs
+  its space"; Enter on the still-empty first line of a block indents eight spaces, not
+  four (`status.continuation_indent` adds a step while the header colon is the last
+  token); SIGINT at its default action until the session is created, not until `main`
+  (§12 "Scripts": the last lost-^C window, in the imports of `_run`).

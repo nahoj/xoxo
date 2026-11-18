@@ -17,6 +17,7 @@ _WORD = re.compile(r"\w+")
 # What may follow a statement keyword for it to count (decision 20). The end of the
 # text is checked separately: it counts only for a complete text.
 _AFTER_KEYWORD = " \t:(;\n"
+_SOFT_HEADERS = frozenset({"match", "case"})  # headers only with a subject
 _ASSIGNMENT_OPERATOR = r"(?:[-+*/%@&|^]|//|\*\*|>>|<<)?="
 _ASSIGNMENT = re.compile(_ASSIGNMENT_OPERATOR)
 # An assignment operator word later on the line, after a target that holds spaces.
@@ -79,7 +80,7 @@ def classify_statement(
             while word < len(text) and text[word] in " \t":
                 word += 1
             keyword = _keyword(text, word, eof_is_eol) if word < len(text) else ""
-            header = keyword if keyword in HEADER_KEYWORDS else ""
+            header = _header(text, word, keyword)
             return Start(Mode.P, Tok.OPEN_P, pos + 1, header=header)
         return Start(Mode.P, Tok.OPEN_P, pos + 1)
     if char == "@":
@@ -112,7 +113,21 @@ def classify_statement(
     mode = Mode.P if keyword in STATEMENT_KEYWORDS else default
     if mode is Mode.U and _has_call_paren(text, pos, word_end):
         mode = Mode.P
-    return Start(mode, header=keyword if keyword in HEADER_KEYWORDS else "")
+    return Start(mode, header=_header(text, pos, keyword))
+
+
+def _header(text: str, pos: int, keyword: str) -> str:
+    """``keyword`` (at ``pos``) if it starts a compound header, else ''. A `match` or a
+    `case` needs a subject: `match: int = 1` annotates a name (M10 review)."""
+    if keyword not in HEADER_KEYWORDS:
+        return ""
+    if keyword in _SOFT_HEADERS:
+        rest = pos + len(keyword)
+        while rest < len(text) and text[rest] in " \t":
+            rest += 1
+        if text.startswith(":", rest):
+            return ""
+    return keyword
 
 
 def _alias_text(text: str, pos: int) -> tuple[int, int, str] | None:

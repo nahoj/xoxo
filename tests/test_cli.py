@@ -20,9 +20,15 @@ def test_version(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def test_main_restores_pythons_sigint_handler() -> None:
-    with pytest.raises(SystemExit):
-        main(["--version"])
-    assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
+    """From another handler (the entry module's is `SIG_DFL`; `SIG_IGN` here, so that a
+    stray ^C cannot kill the test run), not from the one the test process has."""
+    before = signal.signal(signal.SIGINT, signal.SIG_IGN)
+    try:
+        with pytest.raises(SystemExit):
+            main(["--version"])
+        assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
+    finally:
+        signal.signal(signal.SIGINT, before)
 
 
 def test_entry_module_sets_sigint_first() -> None:

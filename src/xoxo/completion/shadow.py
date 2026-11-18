@@ -422,8 +422,6 @@ def _collect(node: ast.AST, names: set[str], *, comprehension: bool) -> None:
         names.add(node.name or "")
     elif isinstance(node, ast.MatchMapping):
         names.add(node.rest or "")
-    elif isinstance(node, ast.NamedExpr) and isinstance(node.target, ast.Name):
-        names.add(node.target.id)
     for child in ast.iter_child_nodes(node):
         _collect(child, names, comprehension=inside)
 

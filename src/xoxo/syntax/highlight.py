@@ -231,7 +231,9 @@ def spans(
         else:
             cls = _OPERATOR_CLASS.get(kind)
             _after_operator(stack[-1], kind)
-            if kind in (Tok.OPEN_P, Tok.DECORATOR_AT):
+            if kind is Tok.OPEN_P:  # `@ match x:` as `match x:` (S§2, M10 review)
+                py = _PythonState(statement_start=py.statement_start)
+            elif kind is Tok.DECORATOR_AT:
                 py = _PythonState()
             elif token.mode is Mode.P:
                 py = _PythonState(previous="\0")  # not a name, not the start

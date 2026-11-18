@@ -79,6 +79,7 @@ COMMANDS = [
     ("@ if True: $ echo hi", "hi\n", 0),  # `@ ` before a compound header (S§2)
     ("if True: @ if True: print(1)", "1\n", 0),
     ('@ for f in ["a"]: $ echo @(f)', "a\n", 0),
+    ("x = 0; match: int = 1; print(match)", "1\n", 0),  # a name (M10 review)
     ("echo a; echo b", "a\nb\n", 0),
     ("x = 2; print(x * 2); echo ok", "", 1),  # `echo ok` is Python after `;`: an error
     ("$ @thread echo hi", "", 127),  # xonsh's alias is removed (decision 64)
@@ -732,6 +733,16 @@ def test_ctrl_c_kills_the_script_with_sigint_and_leaves_no_temp_dir(
     assert list(temp.iterdir()) == []
 
 
+def died_in_pythons_start(status: int, err: str) -> bool:
+    """Whether a run that ``status`` says ended early printed the traceback of a ^C in
+    Python's own start (site, `.pth` files, runpy, the console script's wrapper): one
+    that names no file of the package. A status of 0 is a lost ^C, never excused."""
+    import xoxo
+
+    package = str(Path(xoxo.__file__).parent)
+    return status != 0 and "KeyboardInterrupt" in err and package not in err
+
+
 @pytest.mark.parametrize("console_script", [False, True], ids=["module", "script"])
 @pytest.mark.parametrize("delay", [0.05, 0.1, 0.2, 0.4])
 def test_ctrl_c_at_startup_is_a_silent_sigint_death(
@@ -739,7 +750,11 @@ def test_ctrl_c_at_startup_is_a_silent_sigint_death(
 ) -> None:
     """T9.0c (decision 68): whatever moment the signal lands, in an import or in the
     session's start, no traceback and no temp dir (it used to print a
-    `KeyboardInterrupt` traceback from an import)."""
+    `KeyboardInterrupt` traceback from an import). A signal that lands in Python's own
+    start, before the entry module's first line, is out of xoxo's reach (T10.0b): under
+    load that start can outlast the delay (the M10 review saw 29 of 96 at 0.05 s with 16
+    starts at once on 8 cores, all in `site`, `os`, `runpy` or `abc`), so the row tries
+    again then, up to five times."""
     import signal
     import time
 
@@ -754,19 +769,22 @@ def test_ctrl_c_at_startup_is_a_silent_sigint_death(
         if not script.exists():
             pytest.skip("no console script next to the interpreter")
         command = [str(script)]
-    shell = subprocess.Popen(
-        [*command, "-c", "sleep 5"],
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        env=env,
-        cwd=tmp_path,
-        text=True,
-        start_new_session=True,
-    )
-    time.sleep(delay)
-    os.killpg(shell.pid, signal.SIGINT)
-    out, err = shell.communicate(timeout=30)
+    for _attempt in range(5):
+        shell = subprocess.Popen(
+            [*command, "-c", "sleep 5"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env=env,
+            cwd=tmp_path,
+            text=True,
+            start_new_session=True,
+        )
+        time.sleep(delay)
+        os.killpg(shell.pid, signal.SIGINT)
+        out, err = shell.communicate(timeout=30)
+        if not died_in_pythons_start(shell.returncode, err):
+            break
     assert shell.returncode == -signal.SIGINT
     assert (out, err) == ("", "")
     assert list(temp.iterdir()) == []

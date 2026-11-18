@@ -63,6 +63,12 @@ ROWS = [
     ("type X = int", "p.keyword[type] p.name[X] p.operator[=] p.builtin[int]"),
     ("type(x)", "p.name[type] p.operator[(] p.name[x] p.operator[)]"),
     ("match.x = 1", "p.name[match] p.operator[.] p.name[x] p.operator[=] p.number[1]"),
+    ("match: int = 1", "p.name[match] p.operator[:] p.builtin[int] p.operator[=] p.number[1]"),
+    # after `@ `, as without it (S§2; M10 review)
+    ("@ match x:", "sigil[@] p.keyword[match] p.name[x] p.operator[:]"),
+    ("match x:\n    @ case 1: f()", "p.keyword[match] p.name[x] p.operator[:] sigil[@] p.keyword[case] p.number[1] p.operator[:] p.name[f] p.operator[(] p.operator[)]"),
+    ("@ type X = int", "sigil[@] p.keyword[type] p.name[X] p.operator[=] p.builtin[int]"),
+    ("@ match = 3", "sigil[@] p.name[match] p.operator[=] p.number[3]"),
     # a `$ ` statement inside a block is a U list
     (
         "for f in fs: $ wc -l @(f)",

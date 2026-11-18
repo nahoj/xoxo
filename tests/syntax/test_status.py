@@ -181,6 +181,8 @@ INDENTS = [
     ("", ""),
     ("if x:\n\tz()", "\t"),
     ("if a: for b in c:", "    "),
+    ("@ if a:", "    "),  # `@ ` before a header (T10.0a)
+    ("if a: @ for b in c:", "    "),
     ("    if a: for b in c:", "        "),
     ("if a: for b in c:\n    f(b)", "    "),
 ]
