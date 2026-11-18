@@ -1,0 +1,27 @@
+XONSH.md
+  s_ed4e6d14fca635::t_b060e6921b054b 43,163
+tests/e2e/README.md
+  s_ed4e6d14fca635::t_b060e6921b054b 136-147
+NOTES/STATUS.md
+  s_ed4e6d14fca635::t_465727b8d47e35 3-4,41,225-226
+README.md
+  s_ed4e6d14fca635::t_b060e6921b054b 74
+TASKS.md
+  s_ed4e6d14fca635::t_a6a607575b0ec2 3280
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bbfc920cff6120140c33161637af9f12f103438b",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
