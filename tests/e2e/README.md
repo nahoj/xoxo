@@ -54,7 +54,9 @@ Each gives the keys, then what to see.
 
 7. **Auto-suggest and ^R.** Run `echo hello` and `echo other`. At the prompt type `ec`:
    a grey `ho other` follows; ArrowRight accepts it. Ctrl+u, then Ctrl+r and `hel`:
-   `echo hello` is found; Enter runs it at once (decision 76).
+   `echo hello` is found; Enter runs it at once (decision 76). Ctrl+u, `ec`,
+   Alt+ArrowRight: `echo ` is taken (one word of the suggestion); Ctrl+u, `ec`,
+   ArrowUp: the last `echo` entry, not the last entry (decision 98).
 
 8. **Background job and its notice.** `sleep 2 &` ⏎ prints `[1] PID`. `jobs` ⏎ lists
    it as `[1]+  Running                 sleep 2 &`. After two seconds, press Enter on an

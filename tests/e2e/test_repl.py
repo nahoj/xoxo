@@ -1,5 +1,6 @@
 """The REPL driven by prompt_toolkit's pipe input, with a real xonsh session."""
 
+import re
 import threading
 import time
 from collections.abc import Iterator
@@ -460,6 +461,78 @@ def test_right_arrow_accepts_the_history_suggestion(
         send_later(pipe, "ec", RIGHT, f"{ENTER}{CTRL_D}")
         shell.run()
     assert capfd.readouterr().out == "hello\n"
+
+
+ALT_RIGHT, ALT_RIGHT_2, CTRL_RIGHT, HOME = (
+    "\x1b[1;3C",
+    "\x1b\x1b[C",
+    "\x1b[1;5C",
+    "\x1b[H",
+)
+
+
+def key_parts(keys: str) -> list[str]:
+    """``keys`` cut into text runs and single keys: ptk reads the suggestion between
+    keys, so a key that needs it must not arrive in the same chunk as the text."""
+    return re.findall(r"[^\x1b\r]+|\x1b\x1b\[C|\x1b\[[0-9;]*[A-Za-z]|\r", keys)
+
+
+def run_with_history(
+    session: Session, history_file: Path, entries: list[str], *parts: str
+) -> None:
+    """Run the prompt on a history of ``entries`` (oldest first) and ``parts``."""
+    history_file.parent.mkdir(parents=True)
+    history_file.write_text(
+        "".join(
+            f"\n# 2026-01-01 00:00:0{i}.000000\n"
+            + "".join(f"+{line}\n" for line in e.split("\n"))
+            for i, e in enumerate(entries)
+        )
+    )
+    with create_pipe_input() as pipe:
+        shell = Repl(session, input=pipe, output=DummyOutput())
+        send_later(pipe, *parts, delay=0.3)
+        shell.run()
+
+
+# (history, keys typed, output)
+HISTORY_KEYS = [
+    (["echo one", "ls -d /"], f"ec{UP}{ENTER}", "one\n"),
+    (["echo one", "ls -d /"], f"{UP}{ENTER}", "/\n"),
+    (["echo one", "ls -d /"], f"zz{UP}{ENTER}", ""),
+    (["for i in range(1):\n    print(i)"], f"for{UP}{ENTER}{ENTER}", "0\n"),
+    (["echo one two"], f"ech{ALT_RIGHT}{ENTER}", "\n"),
+    (["echo one two"], f"ech{ALT_RIGHT}{ALT_RIGHT}{ENTER}", "one\n"),
+    (["echo one two"], f"ech{CTRL_RIGHT}{CTRL_RIGHT}{ENTER}", "one\n"),
+    (["echo one two"], f"ech{ALT_RIGHT_2}{ALT_RIGHT_2}{ENTER}", "one\n"),
+    (["echo /etc/host"], f"echo{ALT_RIGHT * 3}{ENTER}", "/etc/host\n"),
+]
+
+
+@pytest.mark.parametrize(("entries", "keys", "out"), HISTORY_KEYS)
+def test_history_keys(
+    session: Session,
+    isolated_history: Path,
+    capfd: pytest.CaptureFixture[str],
+    entries: list[str],
+    keys: str,
+    out: str,
+) -> None:
+    run_with_history(session, isolated_history, entries, *key_parts(keys), CTRL_D)
+    assert capfd.readouterr().out == out
+
+
+def test_alt_right_without_a_suggestion_moves_a_word(
+    session: Session, isolated_history: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    run_with_history(
+        session,
+        isolated_history,
+        [],
+        *key_parts(f"echo x{HOME}{ALT_RIGHT}y{ENTER}"),
+        CTRL_D,
+    )
+    assert "echoy: command not found" in capfd.readouterr().err
 
 
 def test_enter_during_ctrl_r_runs_the_line_found(

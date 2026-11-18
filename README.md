@@ -117,10 +117,12 @@ files are not read.
 ## History and completion
 
 History is prompt_toolkit's own: a file at `$XDG_STATE_HOME/xoxo/history`
-(`~/.local/state/xoxo/history`), Up and Down, `^R` for the search, Right arrow to accept
-the grey suggestion. Enter runs the input when it is whole, wherever the cursor is on
-its last line; Alt+Enter always starts a new line. atuin does not record xoxo's commands yet: it needs shell hooks
-that xoxo does not have.
+(`~/.local/state/xoxo/history`), Up and Down, `^R` for the search. Right (or Ctrl+E,
+Ctrl+F) takes the whole grey suggestion; Alt+Right, Ctrl+Right or Alt+F one word of it.
+Up and Down with text typed go through the entries that start with it. Enter runs the
+input when it is whole, wherever the cursor is on its last line; Alt+Enter always
+starts a new line. atuin does not record xoxo's commands yet: it needs shell hooks that
+xoxo does not have.
 
 Tab completes command names, paths (also after `--opt=`), `$VARIABLES`, `~user`, Python
 names and attributes of what you already defined or imported, and capture flags. Tab on

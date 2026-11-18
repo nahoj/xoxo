@@ -1589,7 +1589,7 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   which only said its backend was not ready: decision 72). A file that becomes
   unwritable during the session (its directory deleted) gives the warning line once
   and the session goes on in memory (T8.0c; ptk raised at the next save). atuin does
-  not see xoxo's commands: it needs shell hooks (§20). (T11.2, planned; the author's
+  not see xoxo's commands: it needs shell hooks (§20). (T11.2, built; the author's
   note 4, decision 98) xonsh's keys on top of ptk's: `enable_history_search=True`, so
   Up and Down with text before the cursor walk the entries that start with it; Alt+Right
   and Ctrl+Right take the suggestion's next word (ptk's Alt+F piece), and move a word

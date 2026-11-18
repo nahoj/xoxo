@@ -1,16 +1,20 @@
 """Key bindings of the prompt: Enter and multiline input (ARCHITECTURE.md §12)."""
 
+import re
 from typing import Protocol, runtime_checkable
 
-from prompt_toolkit.application import run_in_terminal
+from prompt_toolkit.application import get_app, run_in_terminal
 from prompt_toolkit.buffer import Buffer
 from prompt_toolkit.filters import Condition, is_searching
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.key_binding.bindings.completion import generate_completions
+from prompt_toolkit.key_binding.bindings.named_commands import get_by_name
 from prompt_toolkit.key_binding.key_processor import KeyPressEvent
 from prompt_toolkit.search import accept_search
 
 from xoxo.syntax import InputStatus, continuation_indent, status
+
+forward_word = get_by_name("forward-word")
 
 
 def handle_enter(buffer: Buffer) -> None:
@@ -33,6 +37,29 @@ def handle_enter(buffer: Buffer) -> None:
         buffer.insert_text("\n" + continuation_indent(text))
     else:
         buffer.insert_text("\n")
+
+
+def suggestion_piece(suggestion: str) -> str:
+    """The next piece of a suggestion to take: a word with its blanks, or a path
+    component with its ``/`` (what prompt_toolkit's Alt+F takes)."""
+    pieces = re.split(r"([^\s/]+(?:\s+|/))", suggestion)
+    return next((piece for piece in pieces if piece), "")
+
+
+def suggestion_available() -> bool:
+    """Whether a grey suggestion shows after the cursor, at the end of the text."""
+    buffer = get_app().current_buffer
+    return (
+        buffer.suggestion is not None
+        and len(buffer.suggestion.text) > 0
+        and buffer.document.is_cursor_at_the_end
+    )
+
+
+def take_suggestion_piece(buffer: Buffer) -> None:
+    """Insert the suggestion's next piece (Alt+Right, Ctrl+Right)."""
+    if buffer.suggestion is not None:
+        buffer.insert_text(suggestion_piece(buffer.suggestion.text))
 
 
 @runtime_checkable
@@ -75,7 +102,8 @@ def handle_tab(
 
 
 def make_bindings(completer: object = None) -> KeyBindings:
-    """Enter as above, Alt+Enter (always a newline), and Tab with its question."""
+    """Enter as above, Alt+Enter (always a newline), Tab with its question, and
+    Alt+Right, Ctrl+Right (a word of the suggestion)."""
     bindings = KeyBindings()
     question = _Question()
     lister = name_lister(completer)
@@ -104,6 +132,17 @@ def make_bindings(completer: object = None) -> KeyBindings:
         buffer = event.app.current_buffer
         buffer.cursor_position = len(buffer.text)
         handle_enter(buffer)
+
+    @bindings.add("escape", "right", filter=Condition(suggestion_available))
+    @bindings.add("c-right", filter=Condition(suggestion_available))
+    def _(event: KeyPressEvent) -> None:
+        """Take one word of the grey suggestion (xonsh's Alt+Right, Ctrl+Right)."""
+        take_suggestion_piece(event.current_buffer)
+
+    @bindings.add("escape", "right", filter=~Condition(suggestion_available))
+    def _(event: KeyPressEvent) -> None:
+        """Without a suggestion, Alt+Right moves a word, as Alt+F does."""
+        forward_word.call(event)
 
     @bindings.add("escape", "enter")
     def _(event: KeyPressEvent) -> None:

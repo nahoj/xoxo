@@ -6,7 +6,7 @@ import pytest
 from prompt_toolkit.buffer import Buffer, CompletionState
 from prompt_toolkit.completion import Completion
 
-from xoxo.shell.keys import handle_enter, make_bindings
+from xoxo.shell.keys import handle_enter, make_bindings, suggestion_piece
 
 
 class RecordingBuffer(Buffer):
@@ -106,3 +106,23 @@ def test_enter_and_alt_enter_are_bound() -> None:
     keys = list(bound_keys())
     assert ("c-m",) in keys
     assert ("escape", "c-m") in keys
+
+
+# (suggestion, piece taken)
+PIECES = [
+    ("echo one two", "echo "),
+    (" /etc/hostname", " /"),
+    ("etc/hostname", "etc/"),
+    ("hostname", "hostname"),
+]
+
+
+@pytest.mark.parametrize(("suggestion", "piece"), PIECES)
+def test_suggestion_piece(suggestion: str, piece: str) -> None:
+    assert suggestion_piece(suggestion) == piece
+
+
+def test_alt_right_and_ctrl_right_are_bound() -> None:
+    keys = list(bound_keys())
+    assert ("escape", "right") in keys
+    assert ("c-right",) in keys
