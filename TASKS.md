@@ -4851,6 +4851,20 @@ manual run uses temp `HOME`/`XDG_*`/`TMPDIR`, given to xoxo only, never to `uv`
      tests/completion and tests/compiler, ruff and mypy clean (a new mypy target may
      report new errors: fix them).
   4. Remove `/tmp/xoxo-py312` (an agent-made environment outside the repo).
+  5. README "Install and run" (the author, 2026-11-18): the command becomes
+     `uv tool install --managed-python .`, with a short paragraph:
+     - Why: a shell's Python must survive system upgrades. A venv or pipx env points at
+       the system interpreter and breaks when the distribution replaces it. A uv-managed
+       Python lives in `~/.local/share/uv/python`, and the tool env links its minor
+       version, so patch upgrades keep it working.
+     - `--managed-python` cannot go in `pyproject.toml`: `uv tool install` reads only
+       the user's uv config, not the project's (checked with uv 0.13.7). `requires-python`
+       alone already selects 3.14, and uv downloads it if none is present.
+     - Micromamba is an alternative: xonsh's install docs recommend it for the same reason.
+     - xoxo brings its own xonsh (`xonsh==0.25.*`). Do not install it into an existing
+       xonsh environment; the two coexist, and xoxo does not read xonsh's rc files.
+     - Imports at the prompt come from xoxo's own environment: add libraries with
+       `uv tool install --managed-python --with requests .`.
 - **Refs**: decision 6, A§7 strings, the tooling section, Conventions.
 - **Pitfalls**: do not edit history (review outcomes, met exit criteria, dated NOTES
   files). `uv lock` under a temp HOME once rewrote `uv.lock` wrongly: run it with the
