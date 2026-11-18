@@ -1,0 +1,51 @@
+# Example rc file for xoxo: copy it to ~/.config/xoxo/rc.xo ($XDG_CONFIG_HOME/xoxo/rc.xo).
+#
+# It runs once, before the first prompt, in xoxo syntax and in the namespace you work in:
+# what it defines (names, imports, functions) is there at the prompt.
+# Every setting below is shown with its default value unless the comment says otherwise.
+# Keep this file in step with src/xoxo/config.py.
+
+from pathlib import Path
+from xoxo.config import config
+
+# --- Prompt -------------------------------------------------------------------------
+# A string, or a function returning text (ANSI escapes allowed). Commands the function
+# runs do not change `$?`. Default: "xoxo$ ".
+
+# Starship (https://starship.rs): `$?` is the Result of the last statement.
+config.prompt = lambda: $(starship prompt --status=@($?.returncode))
+
+# --- History ------------------------------------------------------------------------
+# prompt_toolkit's file history. Default: $XDG_STATE_HOME/xoxo/history.
+# config.history_path = Path("~/.xoxo_history").expanduser()
+#
+# atuin: not supported yet (xoxo has no pre/post-command hooks to feed it; see
+# NOTES/STATUS.md, "Atuin").
+
+# --- Completion ---------------------------------------------------------------------
+# Command arguments come from carapace (https://carapace.sh) when the `carapace`
+# binary is on $PATH: nothing to set up, no `carapace _carapace` to source.
+config.carapace = True
+config.completion_timeout = 2.0   # seconds an external completer may take
+config.jedi = True                # attributes after calls, subscripts, literals
+
+# Optional, for carapace: let it fall back to other shells' completers (bash, fish,
+# zsh…) for commands it has no spec for. This is carapace's own setting.
+# $CARAPACE_BRIDGES = "zsh,fish,bash"
+
+# --- Highlighting -------------------------------------------------------------------
+config.highlight = True
+# Class name -> prompt_toolkit style, over the defaults (ANSI color names). Classes:
+# u.command u.word u.string u.escape u.variable u.operator u.redirect u.assign
+# p.keyword p.builtin p.number p.string p.operator p.name p.variable
+# sigil form pipe comment error; a mode alone (`xoxo.u`, `xoxo.p`) tints all of its.
+# config.style = {"u.command": "bold ansiblue", "comment": "italic ansibrightblack"}
+
+# --- Environment and aliases --------------------------------------------------------
+# $EDITOR = "micro"
+# $PATH.insert(0, str(Path("~/.local/bin").expanduser()))   # $PATH is a list
+# aliases["ll"] = "ls -la"        # string aliases are run in xonsh syntax
+
+# --- Other files --------------------------------------------------------------------
+# source ~/.config/xoxo/local.xo         # another xoxo file, in this session
+# source-bash ~/.profile.d/something.sh  # a bash file's environment changes

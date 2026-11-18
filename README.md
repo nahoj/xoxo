@@ -86,7 +86,7 @@ the first prompt, in xoxo syntax and in the namespace you work in, so what it de
 there at the prompt. A missing file is fine; an error in it is reported and the shell
 starts anyway; `exit N` in it ends the shell.
 
-Settings are attributes of `config`:
+Settings are attributes of `config` (`examples/rc.xo` is a commented rc file with all of them):
 
     from pathlib import Path
     from xoxo.config import config

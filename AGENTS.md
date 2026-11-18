@@ -8,3 +8,4 @@ xoxo is a shell that mixes Unix shell syntax and Python.
 - `TASKS.md`: milestones and tasks (agent-written)
 - `XONSH.md`: every user-visible difference from xonsh, with the reason (agent-written, ~250 lines). Update it when a change to the spec touches a row.
 - `NOTES/STATUS.md` (agent-written)
+- `examples/rc.xo`: commented example rc file. Update it when `src/xoxo/config.py` or what an rc file can do changes.

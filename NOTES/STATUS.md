@@ -23,7 +23,6 @@ Moved verbatim to `NOTES/2026-11-18_author-notes.md`. How each is taken:
 2. Enter in the middle of a whole command: T11.1 (decision 97). It runs when the input
    is whole and nothing but blanks follows the cursor's line; with text below the
    cursor (editing a recalled block) Enter still inserts a newline, as xonsh does.
-3. The colours: decision 84 answered, (a) keep. Nothing to do.
 4. Accepting the grey suggestion: Right (or Ctrl+E, Ctrl+F) took it all and Alt+F a
    word, said only in the README. T11.2 (decision 98) adds xonsh's keys: Alt+Right and
    Ctrl+Right take a word, and Up with text typed searches the history by that prefix
