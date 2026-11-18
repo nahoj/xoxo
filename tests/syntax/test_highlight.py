@@ -230,3 +230,11 @@ def test_window_is_the_checkpoints_around_the_range() -> None:
 def test_window_of_an_empty_scan_is_empty() -> None:
     result = scan(SourceFile("t", ""), default=Mode.U)
     assert window(result, 0, 0) == (0, 0)
+
+
+def test_an_error_on_an_earlier_line_cuts_a_span_that_crosses_into_the_window() -> None:
+    """`match x: '''…`: the error covers the opening quote of a string that goes on
+    over the next lines; the window of a later line sees the string cut by it."""
+    text = "match x: '''if x:\n    "
+    result = scan(SourceFile("t", text), default=Mode.P)
+    assert spans(text, result, 18, 22) == [Styled(10, 22, "p.string")]

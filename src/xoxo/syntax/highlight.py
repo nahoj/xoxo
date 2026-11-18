@@ -240,13 +240,13 @@ def spans(
         # A `;` in Python text is a Python operator: the mode of the token decides.
         if cls[:2] in ("u.", "p.") and cls[0] != token.mode.name.lower():
             cls = f"{token.mode.name.lower()}.{cls[2:]}"
-        if token.end <= start or token.start >= stop:
-            continue
         if kind is Tok.ERROR:
+            # Also one outside the window: it may cut a span that crosses lines (a
+            # string that starts under it, as after `match x:`).
             errors.append((token.start, token.end))
-        else:
+        elif token.end > start and token.start < stop:
             out.append(Styled(token.start, token.end, cls))
-    return _with_errors(out, errors)
+    return [s for s in _with_errors(out, errors) if s.end > start and s.start < stop]
 
 
 @dataclass(slots=True)

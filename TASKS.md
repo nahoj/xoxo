@@ -3261,7 +3261,7 @@ one polling loop had the same race; one helper now.
 - [x] T9.1 Design: one-line nested blocks (an Opus session, no code)
 - [x] T9.2 Scanner: what may follow a header colon or a `;`
 - [x] T9.3 Python's messages and warnings at source lines
-- [ ] T9.4 The nesting plan (`syntax.nesting`)
+- [x] T9.4 The nesting plan (`syntax.nesting`)
 - [ ] T9.5 Nested lines lowered
 - [ ] T9.6 Completion and highlighting after header colons
 - [ ] T9.7 jedi: the line's headers in the shadow (optional)
