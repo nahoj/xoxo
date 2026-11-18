@@ -1,0 +1,56 @@
+src/xoxo/syntax/nesting.py
+  s_6c29f50156cd3e::t_686c61fad21964 283-284
+  s_6c29f50156cd3e::t_292fb2c0ca4def 60,180-184,208-211,219
+  s_6c29f50156cd3e::t_d0c5f4f2843ea7 1-12,27-34,39-42,44-45,50-58,66-67,70-114,116-117,119-179,185-207,212-218,220-282,285-300,305-314,328-333,336,339,344-346
+  s_6c29f50156cd3e::t_d752da15554844 115,118
+  s_6c29f50156cd3e::t_16f33ab039c4da 347-348
+TASKS.md
+  s_6c29f50156cd3e::t_3d7edd04dadc8a 4666
+src/xoxo/compiler/prewrite.py
+  s_6c29f50156cd3e::t_8b9a476cb02212 16,51-54
+tests/compiler/test_lowering.py
+  s_6c29f50156cd3e::t_b1a4807d875774 974-994,1012,1016
+  s_6c29f50156cd3e::t_aa5383cb5e9408 1015
+tests/e2e/test_scripts.py
+  s_6c29f50156cd3e::t_a5a64c97e5805e 934
+  s_6c29f50156cd3e::t_5a0de7f660b04c 929-933,935-951
+src/xoxo/syntax/sexpr.py
+  s_6c29f50156cd3e::t_8b9a476cb02212 20-23
+src/xoxo/syntax/nodes.py
+  s_6c29f50156cd3e::t_8b9a476cb02212 34,78-79,86-89,92
+src/xoxo/syntax/parser.py
+  s_6c29f50156cd3e::t_af39fbba14e5c0 209-210
+  s_6c29f50156cd3e::t_8b9a476cb02212 33,219,222-224,906,908-909
+  s_6c29f50156cd3e::t_292fb2c0ca4def 207-208,221,875-877,884,907,916
+  s_6c29f50156cd3e::t_61b1081100ebad 220
+tests/syntax/test_nesting.py
+  s_6c29f50156cd3e::t_111c3da773e83e 37-40
+  s_6c29f50156cd3e::t_11d0492861db35 1-2,15,19-20,23-35,45-49,61,65,68-69,73-81,88-89,92-96,99-100,103-104,107-109,113,116-117,120-121,124-125,128-129,134,138,141-142,150,155-179,181,184-185,187-188,191,201-202,205,207-209,212-214,217-312,316-332,336-340,345-347,352,359-374,379-380
+  s_6c29f50156cd3e::t_0091ed634f6c9e 85,154,189,192
+  s_6c29f50156cd3e::t_0e212a78cba304 36,41-42,62,182-183,186,190
+tests/syntax/test_parser.py
+  s_6c29f50156cd3e::t_3c05335e62ebeb 938-940,942,945,948-949,953,955,961,964-966,968-978,987,991,994,999-1000
+tests/compiler/test_positions.py
+  s_6c29f50156cd3e::t_aa5383cb5e9408 167-172,179-184,193-225
+ARCHITECTURE.md
+  s_6c29f50156cd3e::t_3d7edd04dadc8a 1034-1037,2580,2583,2590-2592
+  s_6c29f50156cd3e::t_e9fa2af325308c 489,506,508-509,973,1042-1044,1061,1065,1068,1120-1121,1160
+tests/compiler/test_nested.py
+  s_6c29f50156cd3e::t_742e939105c2ad 1,4-6,26,33,68,100-104,106-107,113-115,121-124,188,196-207,209-210,212,214-215,217-219
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "05427068a85ae57f2afe79081b50b1a10989956c",
+  "prompts": {},
+  "sessions": {
+    "s_6c29f50156cd3e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b70495b-4cd8-4025-b30a-dafda233ac75",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
