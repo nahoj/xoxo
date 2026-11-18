@@ -44,6 +44,22 @@ ROWS: list[tuple[str, str, tuple[str, ...], tuple[tuple[str, str], ...]]] = [
     (f"@ x |> f(y).{CURSOR}", "f(y).", ("f", "y"), ()),  # a stage's base is its call
     (f"@ f(x).\n@ g(y).{CURSOR}", "g(y).", ("g", "y"), ()),
     (f"if a:\n    f(\n        x, y).{CURSOR}", "f(\n        x, y).", ("f", "x", "y"), ()),
+    # the stages before the one at the cursor (T8.6)
+    (f'@ json.loads(s) |> it["items"][0].{CURSOR}', '__xoxo_v0__ = json.loads(s)\nit = __xoxo_v0__\nit["items"][0].', ("json", "s"), ()),
+    (f"@ x |> f |> .{CURSOR}", "__xoxo_v0__ = x\n__xoxo_v1__ = f(__xoxo_v0__)\nit = __xoxo_v1__\nit.", ("x", "f"), ()),
+    (f"@ A |> f |> .m() |> it[0].{CURSOR}", "__xoxo_v0__ = A\n__xoxo_v1__ = f(__xoxo_v0__)\n__xoxo_v2__ = __xoxo_v1__.m()\nit = __xoxo_v2__\nit[0].", ("A", "f"), ()),
+    (f"ls |> .splitlines() |> it[0].st{CURSOR}", "__xoxo_v0__: str\n__xoxo_v1__ = __xoxo_v0__.splitlines()\nit = __xoxo_v1__\nit[0].st", (), ()),
+    (f"ls | grep x |> .a.b().{CURSOR}", "__xoxo_v0__: str\nit = __xoxo_v0__\nit.a.b().", (), ()),
+    (f'y = d |> .get("k") |> .{CURSOR}', '__xoxo_v0__ = d\n__xoxo_v1__ = __xoxo_v0__.get("k")\nit = __xoxo_v1__\nit.', ("d",), ()),
+    (f"if xs |> len |> .bit{CURSOR}", "__xoxo_v0__ = xs\n__xoxo_v1__ = len(__xoxo_v0__)\nit = __xoxo_v1__\nit.bit", ("xs", "len"), ()),
+    (f"@ x |$ wc |> .{CURSOR}", "__xoxo_v0__ = x\n__xoxo_v1__: str\nit = __xoxo_v1__\nit.", ("x",), ()),
+    (f"@ f <| x |> .a.{CURSOR}", "__xoxo_v0__ = f\n__xoxo_v1__ = __xoxo_v0__(x)\nit = __xoxo_v1__\nit.a.", ("f", "x"), ()),
+    (f"@ x |> (lambda y: y)  |> .{CURSOR}", "__xoxo_v0__ = x\n__xoxo_v1__ = ((lambda y: y))(__xoxo_v0__)\nit = __xoxo_v1__\nit.", ("x",), ()),
+    (f"@ x |> g(it[0]).{CURSOR}", "__xoxo_v0__ = x\nit = __xoxo_v0__\ng(it[0]).", ("x", "g"), ()),
+    (f"@ x |> it[0] |> it.up{CURSOR}", "__xoxo_v0__ = x\nit = __xoxo_v0__\n__xoxo_v1__ = it[0]\nit = __xoxo_v1__\nit.up", ("x",), ()),
+    (f"@ (x |> f |> .a.{CURSOR}", "__xoxo_v0__ = x\n__xoxo_v1__ = f(__xoxo_v0__)\nit = __xoxo_v1__\nit.a.", ("x", "f"), ()),
+    (f"@ $(ls) |> .strip() |> .{CURSOR}", "__xoxo_s0__: str\n__xoxo_v0__ = __xoxo_s0__\n__xoxo_v1__ = __xoxo_v0__.strip()\nit = __xoxo_v1__\nit.", (), ()),
+    (f"@ $HOME |> f |> .{CURSOR}", "__xoxo_v0__ = __xoxo_s0__\n__xoxo_v1__ = f(__xoxo_v0__)\nit = __xoxo_v1__\nit.", ("f",), (("__xoxo_s0__", "HOME"),)),
     # P8: closers that the editor inserted after the cursor change nothing
     (f"ls @(f(x).na{CURSOR}", "f(x).na", ("f", "x"), ()),
     (f"ls @(f(x).na{CURSOR})", "f(x).na", ("f", "x"), ()),
@@ -51,9 +67,8 @@ ROWS: list[tuple[str, str, tuple[str, ...], tuple[tuple[str, str], ...]]] = [
 ROWS = [row for row in ROWS if row[1] is not None]
 
 NO_SHADOW = [
-    f"@ x |> .a.{CURSOR}",  # the shorthand of a value pipe (T8.6)
-    f"@ x |> f |> .a.b().{CURSOR}",
-    f"@ ls |> it[0].{CURSOR}",  # `it` after a pipe (T8.6)
+    f"@ |> .{CURSOR}",  # no first operand
+    f"@ x <| .{CURSOR}",  # `<|` does not bind `it`
     f"@ (x |> f).{CURSOR}",  # a value pipe inside the expression
     f"@ lambda.{CURSOR}",
 ]

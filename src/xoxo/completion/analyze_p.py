@@ -121,7 +121,7 @@ class _Reader:
         if token.kind is Tok.CLOSE:
             return self._closed_form(i)
         if token.kind in _PIPES:  # `|> .name`: the shorthand for `it.name`
-            return self._pipe_value(i)
+            return self._inferred(self._pipe_value(i))
         if self._is_name(token):
             return self._name_chain(i)
         return self._expr()
@@ -133,10 +133,11 @@ class _Reader:
         shadow = shadow_of(self.text, self.cursor, self.real, dot)
         if isinstance(shadow, Nothing):
             return shadow
-        # `it` after a value pipe is the pipe's value: inferred through the stages
-        if "it" in shadow.free_names and any(t.kind in _PIPES for t in self.before):
-            return _INFERENCE
         return Expr(shadow)
+
+    def _inferred(self, base: PyBase | Nothing) -> PyBase | Nothing:
+        """``base``, or the shadow of the expression when the static reading gave up."""
+        return self._expr() if base is _INFERENCE else base
 
     def _name_chain(self, i: int, *, infer: bool = True) -> PyBase | Nothing:
         """`a.b.c` ending at ``self.real[i]``; `it` after a value pipe is its value."""
@@ -158,7 +159,7 @@ class _Reader:
             and i >= 1
             and self.real[i - 1].kind in _PIPES
         ):
-            return self._pipe_value(i - 1)
+            return self._inferred(self._pipe_value(i - 1))
         if names[0] in keyword.kwlist and names[0] not in ("None", "True", "False"):
             return _INFERENCE
         return Attr(tuple(names))

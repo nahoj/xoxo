@@ -73,6 +73,13 @@ ROWS: list[tuple[str, dict[str, Any], dict[str, Any], set[str]]] = [
     ('@ collections.Counter("ab").most', {"collections": collections}, {}, {"most_common"}),
     ("@ obj.joinpath(\"x\").na", {"obj": pathlib.PurePosixPath("a/b")}, {}, {"name"}),
     ("@ x |> f(y).bi", {"f": len, "y": "s"}, {}, set()),  # a stage's base: no crash
+    # the input of a value-pipe stage after Python stages (T8.6)
+    ("ls |> .splitlines() |> it[0].st", {}, {}, {"startswith", "strip"}),
+    ("if xs |> len |> .bit", {"xs": ["a"]}, {}, {"bit_length", "bit_count"}),
+    ("@ s |> str.upper |> .sp", {"s": "x"}, {}, {"split", "splitlines"}),
+    ("@ x |$ wc |> .st", {"x": "a"}, {}, {"startswith", "strip"}),
+    ("@ $(ls) |> .split() |> it[0].up", {}, {}, {"upper"}),
+    ("@ p |> Path |> .parent |> .na", {"p": "x", "Path": Path}, {}, {"name"}),
     ("y = len(x).bit", {"x": "s"}, {}, {"bit_length"}),
     ("if len(x).bit", {"x": "s"}, {}, {"bit_length"}),
     ("@ print(len(x).bit", {"x": "s"}, {}, {"bit_length"}),

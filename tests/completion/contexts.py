@@ -307,9 +307,35 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("-", f"x = f(a).b{CURSOR}", expr("f(a).b", prefix="b", free=("f", "a"))),
     ("-", f"x = d[0].b{CURSOR}", expr("d[0].b", prefix="b", free=("d",))),
     ("-", f"x = a.b(c).d{CURSOR}", expr("a.b(c).d", prefix="d", free=("a", "c"))),
-    ("-", f"ls |> f |> .sp{CURSOR}", nothing("needs inference")),  # T8.6
-    ("-", f"ls |> it[0].st{CURSOR}", nothing("needs inference")),  # T8.6
+    # the input of a stage after Python stages: the stages before it are assignments
+    (
+        "-",
+        f"ls |> f |> .sp{CURSOR}",
+        expr(
+            "__xoxo_v0__: str\n__xoxo_v1__ = f(__xoxo_v0__)\nit = __xoxo_v1__\nit.sp",
+            prefix="sp",
+            free=("f",),
+        ),
+    ),
+    (
+        "-",
+        f"ls |> it[0].st{CURSOR}",
+        expr("__xoxo_v0__: str\nit = __xoxo_v0__\nit[0].st", prefix="st"),
+    ),
     ("-", f"x = (1).b{CURSOR}", expr("(1).b", prefix="b")),
+    (
+        "28",
+        f"ls |> .splitlines() |> it[0].st{CURSOR}",
+        expr(
+            "__xoxo_v0__: str\n__xoxo_v1__ = __xoxo_v0__.splitlines()\nit = __xoxo_v1__\nit[0].st",
+            prefix="st",
+        ),
+    ),
+    (
+        "31",
+        f"@ foo() |> .{CURSOR}",
+        expr("__xoxo_v0__ = foo()\nit = __xoxo_v0__\nit.", free=("foo",)),
+    ),
     ("-", f"x = f(a){CURSOR}", nothing("nothing to complete here")),
     ("-", f"x = 'a'{CURSOR}", nothing("nothing to complete here")),
     ("-", f"x = (a, b{CURSOR}", names("b")),
@@ -324,13 +350,6 @@ P_TABLE: list[tuple[str, str, Expected]] = [
 
 # Rows for features that come later (A§18): they must fail until then.
 LATER: list[tuple[str, str, Expected, str]] = [
-    (
-        "28",
-        f"ls |> .splitlines() |> it[0].st{CURSOR}",
-        typed(str, "st"),
-        "later: inference through lists",
-    ),
-    ("31", f"@ foo() |> .{CURSOR}", names(), "later: inference through calls"),
     ("51", f"ls *.p{CURSOR}", nothing("a glob"), "later: glob completion"),
     ("52", f"echo {{a,b{CURSOR}", arg("echo", "{a,b"), "later: brace expansion"),
     ("58", f"f = (x, y) => x.{CURSOR}", names(), "later: arrow lambdas"),

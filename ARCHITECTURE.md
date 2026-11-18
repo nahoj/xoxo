@@ -1772,7 +1772,15 @@ Study §4.4's "jedi path", designed by the M7 review and measured by T8.3
   clash. `Shadow(source, line, column, free_names, env)`: `free_names` are the plain names
   the expression reads, which the provider declares (below); `env` maps each `$NAME`
   placeholder to its variable. Building the shadow is a
-  function of the text (P1) and runs nothing.
+  function of the text (P1) and runs nothing. **Value-pipe stages (T8.6):** when the
+  primary is in a stage that is a `.` stage (`|> .a.`, read as `it.a.`) or has a free `it`,
+  the stages before it become assignments `__xoxo_v{k}__` from the chain's first operand
+  (after the nearest boundary or opening bracket at the chain's depth), `it` is bound to
+  the last one, then comes the primary. A Unix pipeline on the left of `|>`, and the
+  stage after `|$`, give `str` (S§3.2: the text of its stdout; the task text said
+  `Result` for `|$`, but a `|>` after it receives text, S§6.2's `|$ jq … |> .splitlines()`).
+  `<|` stages apply the value on their left to the stage (`f <| x` is `f(x)`) and do not
+  bind `it`.
 - **No live objects (P2).** jedi's `Interpreter` probes the objects it is given.
   Measured in the M7 review (jedi 0.20.1 in safe mode,
   `allow_unsafe_interpreter_executions = False`): for `trap.`, `trap.x.`, `trap[0].` it
