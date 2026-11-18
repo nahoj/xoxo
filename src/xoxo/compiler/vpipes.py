@@ -88,9 +88,12 @@ class _Pending:
         return low.run(self.pipeline, self.stdin, capture=capture)
 
 
-def fold(items: list[ast.expr], src: SourceFile, low: Lowerer) -> tuple[ast.expr, bool]:
-    """The chain whose spine operands are ``items`` as one expression, and whether it
-    ends in a U stage (`p <| x`, `v |$ p`: a ``Result``, not a Python value)."""
+def fold(
+    items: list[ast.expr], src: SourceFile, low: Lowerer
+) -> tuple[ast.expr, UPipeline | None]:
+    """The chain whose spine operands are ``items`` as one expression, and the
+    pipeline it ends in when the last stage is a U one (`p <| x`, `v |$ p`: a
+    ``Result``, not a Python value)."""
     ops: list[str] = []
     stages: list[list[ast.expr]] = [[]]
     for item in items:
@@ -116,8 +119,8 @@ def fold(items: list[ast.expr], src: SourceFile, low: Lowerer) -> tuple[ast.expr
         else:
             state = _apply(_value(state, low), stage, src)
     if isinstance(state, _Pending):
-        return state.build(low, capture=False), True
-    return state, False
+        return state.build(low, capture=False), state.pipeline
+    return state, None
 
 
 def _value(state: ast.expr | _Pending, low: Lowerer) -> ast.expr:

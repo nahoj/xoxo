@@ -56,6 +56,9 @@ COMMANDS = [
     ("n = $(printf '3\\n\\n')\n@ print(n * 2)", "33\n", 0),
     ('echo "[$(echo x; echo y)]"', "[x\ny]\n", 0),
     ('if $ test -d /nope: print("yes")\nelse: print("no")', "no\n", 1),
+    ('@ x = "hi" |$ (cat; echo z) |> .split()\n@ print(x)', "['hi', 'z']\n", 0),
+    ("(false; echo in) || echo not-reached", "in\n", 0),
+    ("echo a && (false; echo not-reached)", "a\n", 1),
 ]
 
 

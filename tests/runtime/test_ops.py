@@ -626,6 +626,55 @@ def test_subshell_reads_its_stdin_from_a_file_or_a_here_string(tmp_path: Path) -
     assert value == b"here\n"
 
 
+def test_subshell_reads_a_stdin_value_from_a_temp_file_that_is_removed() -> None:
+    _, session = make()
+    o = session.ops
+    value = o.subshell(lambda: os.read(0, 100), stdin="hi")
+    assert value == b"hi\n"  # the §8.3 bytes of a str
+    assert list(session.temp._path.iterdir()) == []  # type: ignore[union-attr]
+
+
+def test_a_stdin_value_comes_ahead_of_the_redirections_of_the_group(
+    tmp_path: Path,
+) -> None:
+    _, session = make()
+    o = session.ops
+    source = tmp_path / "in"
+    source.write_text("from a file\n")
+    value = o.subshell(
+        lambda: os.read(0, 100), stdin="hi", redirects=[o.redir(0, "<", str(source))]
+    )
+    assert value == b"from a file\n"  # the written redirection wins
+
+
+def test_subshell_captures_the_output_of_every_list() -> None:
+    _, session = make((0,), (0,), stdout=[b"a\n", b"b\n"])
+    o = session.ops
+    value = o.subshell(
+        lambda: o.run([o.cmd(["a"])]), lambda: o.run([o.cmd(["b"])]), capture="out"
+    )
+    assert isinstance(value, Result)
+    assert value.out == "a\nb\n"
+    with pytest.raises(NotCapturedError):
+        _ = value.err
+
+
+def test_subshell_without_capture_gives_a_result_that_did_not_capture() -> None:
+    _, session = make((0,), stdout=[b"a\n"])
+    o = session.ops
+    value = o.subshell(lambda: o.run([o.cmd(["a"])]))
+    with pytest.raises(NotCapturedError):
+        _ = value.out  # type: ignore[attr-defined]
+
+
+def test_a_cd_inside_a_captured_group_does_not_stay(tmp_path: Path) -> None:
+    backend, session = make()
+    o = session.ops
+    before = Path.cwd()
+    o.subshell(lambda: backend.chdir(str(tmp_path)), capture="out")
+    assert Path.cwd() == before
+
+
 def test_subshell_redirections_apply_in_the_written_order(tmp_path: Path) -> None:
     """`2>&1 > f`: the dup takes stdout as it is when the dup is applied."""
     _, session = make()

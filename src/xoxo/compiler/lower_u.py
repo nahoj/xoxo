@@ -50,6 +50,9 @@ class ULowering:
     ) -> None:
         self.src = src
         self._expression = expression
+        # Whether the group lists of the chain being lowered are checked: ``run`` and
+        # ``feed`` are called back by the chain's fold, which cannot pass it on.
+        self._chain_checked = False
 
     def unsupported(self, span: Span, what: str) -> XoxoSyntaxError:
         return XoxoSyntaxError(
@@ -78,12 +81,18 @@ class ULowering:
             (pipeline,) = (p.node for p in operand.pieces if isinstance(p, Hole))
             assert isinstance(pipeline, UPipeline)
             return self._start(pipeline, "", ulist.span)
-        values = [self._operand(o, checked=checked) for o in ulist.operands]
+        last_index = len(ulist.operands) - 1
+        values = [
+            self._operand(
+                o, checked=checked and index == last_index and ulist.tail is None
+            )
+            for index, o in enumerate(ulist.operands)
+        ]
         last = ulist.operands[-1]
         if checked and ulist.tail is None and last.ends_in_u and not _bang(last):
             values[-1] = self.at(call(abi.CHECK, [values[-1]], []), last.span)
         if ulist.tail is not None:
-            values.append(self._expression(ulist.tail))
+            values.append(self._chain(ulist.tail, checked=False))
         folded: ast.expr = values[0]
         for op, value in zip(ulist.ops, values[1:], strict=True):
             kind = ast.And if op == "&&" else ast.Or
@@ -135,16 +144,29 @@ class ULowering:
             thunks.append(self.at(ast.Lambda(arguments, body), ulist.span))
         return thunks
 
-    def _subshell(self, group: Group, *, checked: bool) -> ast.Call:
+    def _subshell(
+        self,
+        group: Group,
+        *,
+        checked: bool,
+        capture: str = "",
+        stdin: ast.expr | None = None,
+    ) -> ast.Call:
         """`( A ; B ) > f` as `O.subshell(lambda: A, lambda: B, redirects=[…])`; the
-        lists are checked when the statement that holds the group is (A§9.5)."""
+        lists are checked when the statement that holds the group is (A§9.5). As a
+        stage of a chain it also takes the value of `<|`/`|$` (``stdin``, evaluated
+        before the redirect targets) and the ``capture`` of a value that is read."""
         thunks = self._thunks(group.body, "a group", checked=checked)
         keywords: list[ast.keyword] = []
+        if stdin is not None:
+            keywords.append(ast.keyword("stdin", stdin))
         if group.redirects:
             redirects = ast.List(
                 elts=[self._redir(r) for r in group.redirects], ctx=ast.Load()
             )
             keywords.append(ast.keyword("redirects", redirects))
+        if capture:
+            keywords.append(ast.keyword("capture", ast.Constant(capture)))
         return self.at(call(abi.SUBSHELL, thunks, keywords), group.span)
 
     def _operand(self, operand: PRegion, *, checked: bool) -> ast.expr:
@@ -153,18 +175,40 @@ class ULowering:
         match operand.pieces:
             case (Hole(node=UPipeline() as pipeline),):
                 return self._run(pipeline, checked=checked)
-        return self._expression(operand)
+        return self._chain(operand, checked=checked)
+
+    def _chain(self, region: PRegion, *, checked: bool) -> ast.expr:
+        """A Python region that may hold a chain, lowered with the group lists of
+        its stages checked or not. Chains nest through `$(…)`: the flag is restored."""
+        saved, self._chain_checked = self._chain_checked, checked
+        try:
+            return self._expression(region)
+        finally:
+            self._chain_checked = saved
 
     def run(
         self, pipeline: UPipeline, stdin: ast.expr | None, *, capture: bool
     ) -> ast.expr:
         """`p`, `p <| x`; when ``capture``, the stripped text of its output, which
         raises when the pipeline fails (A§9.3)."""
-        run = self._run(pipeline, capture="out" if capture else "", stdin=stdin)
+        run = self._run(
+            pipeline,
+            checked=self._chain_checked,
+            capture="out" if capture else "",
+            stdin=stdin,
+        )
         return self._text(run, pipeline) if capture else run
 
     def feed(self, value: ast.expr, pipeline: UPipeline, *, capture: bool) -> ast.expr:
         """`v |$ p` as `O.feed(V, [cmds], …)`: ``V`` comes before the words of `p`."""
+        if isinstance(group := pipeline.elements[0], Group):
+            run = self._subshell(
+                group,
+                checked=self._chain_checked,
+                capture="out" if capture else "",
+                stdin=value,
+            )
+            return self._text(run, pipeline) if capture else run
         cmds, keywords = self._pipeline_args(pipeline, "out" if capture else "")
         feed = self.at(call(abi.FEED, [value, cmds], keywords), pipeline.span)
         return self._text(feed, pipeline) if capture else feed
@@ -181,7 +225,7 @@ class ULowering:
         stdin: ast.expr | None = None,
     ) -> ast.Call:
         if isinstance(group := pipeline.elements[0], Group):
-            return self._subshell(group, checked=checked)
+            return self._subshell(group, checked=checked, capture=capture, stdin=stdin)
         cmds, keywords = self._pipeline_args(pipeline, capture, stdin)
         return self.at(call(abi.RUN, [cmds], keywords), pipeline.span)
 
@@ -206,8 +250,7 @@ class ULowering:
         return cmds, keywords
 
     def _cmd(self, command: UCommand | Group) -> ast.Call:
-        if not isinstance(command, UCommand):
-            raise self.unsupported(command.span, "this command form")
+        assert isinstance(command, UCommand)  # the parser puts a group alone
         words = ast.List(elts=[self._word(w) for w in command.words], ctx=ast.Load())
         keywords: list[ast.keyword] = []
         if command.redirects:

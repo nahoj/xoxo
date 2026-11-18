@@ -106,7 +106,13 @@ ERRORS = [
     ("return $ \n", "missing command", (7, 8)),
     ("a &&", "missing command after `&&`", (2, 4)),
     ("a ||\n", "missing command after `||`", (2, 4)),
-    ("&& a", "missing command before `&`", (0, 1)),  # the scanner starts no U statement
+    (
+        "&& a",
+        "missing command before `&&`",
+        (0, 2),
+    ),  # the scanner starts no U statement
+    ("{1} @( \\\n![-o  it ) not ", "unexpected `not`", (20, 23)),  # no token kind names
+    ("@( |$  a ; it $( ]", "unexpected `;`", (9, 10)),
     ("a && && b", "missing command after `&&`", (2, 4)),
     ("a && @ x && b", "`@ X` must be the last operand", (9, 11)),
     ("a && @ x || b", "`@ X` must be the last operand", (9, 11)),
@@ -416,6 +422,7 @@ CHAIN_ERRORS = [
     ("x |$ a < f", "stdin is given twice", None, (7, 10)),
     ("x |$ a <<< y", "stdin is given twice", None, (7, 12)),
     ("cat < f <| x", "stdin is given twice", None, (8, 10)),
+    ("x |$ (cat) < f", "stdin is given twice", None, (11, 14)),
 ]  # fmt: skip
 
 
@@ -661,7 +668,7 @@ def test_holes_and_text_cover_the_source() -> None:
     assert [(h.span.start, h.span.end) for h in holes] == [(18, 20), (22, 24), (35, 44)]
 
 
-def test_unhandled_token_kind_is_not_implemented(
+def test_unhandled_token_kind_is_unexpected_text(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     token = Token(Tok.FILE_DEFAULT_P, 3, 5, TokMode.U, True)
@@ -670,7 +677,7 @@ def test_unhandled_token_kind_is_not_implemented(
     monkeypatch.setattr(
         parser_module, "scan", lambda *a, **k: ScanResult(tokens=[stmt, word, token])
     )
-    with pytest.raises(XoxoSyntaxError, match="FILE_DEFAULT_P: not implemented yet"):
+    with pytest.raises(XoxoSyntaxError, match=r"unexpected `\\x`"):
         parse(SourceFile("t", "ls \\x"))
 
 

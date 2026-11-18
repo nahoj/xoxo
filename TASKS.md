@@ -1988,7 +1988,7 @@ task should include a few minutes of that.
 
 ## M7 — Shell complete
 
-- [ ] T7.0a M6 review fixes: defects
+- [x] T7.0a M6 review fixes: defects
 - [ ] T7.0b M6 review fixes: tidying and test hygiene
 - [ ] T7.0c `Result` names, `CommandError`, `$LAST_RETURN_CODE` (decisions 54, 51, 55)
 - [ ] T7.0d Statement starts: calls, `;`, decorator aliases (decisions 41, 53, 58, 64)

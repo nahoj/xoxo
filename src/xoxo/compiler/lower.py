@@ -133,7 +133,7 @@ class _Substitution(ast.NodeTransformer):
         self._lowering = lowering
         self._holes = rewritten.holes
         self._top_level: set[int] = set()  # the statements of the module body
-        self._ends_in_u: set[int] = set()  # the chains that end in a command
+        self._ends_in_u: dict[int, UPipeline] = {}  # chain -> the command it ends in
 
     def visit_Module(self, node: ast.Module) -> ast.AST:
         self._top_level = {id(stmt) for stmt in node.body}
@@ -162,7 +162,11 @@ class _Substitution(ast.NodeTransformer):
         ):
             check_effect(node, self._lowering.src)
         self.generic_visit(node)
-        if shown and id(node.value) not in self._ends_in_u:
+        if (last := self._ends_in_u.get(id(node.value))) is not None:
+            if not shown and not last.bang:  # checked like a U statement
+                value = call(abi.CHECK, [node.value], [])
+                node.value = ast.copy_location(value, node.value)
+        elif shown:
             value = call(abi.DISPLAY, [node.value], [])
             node.value = ast.copy_location(value, node.value)
         return node
@@ -183,9 +187,9 @@ class _Substitution(ast.NodeTransformer):
             for bitor, item in zip(reversed(nodes), items[1:], strict=True):
                 bitor.right = item
             return node
-        folded, ends_in_u = vpipes.fold(items, self._lowering.src, self)
-        if ends_in_u:
-            self._ends_in_u.add(id(folded))
+        folded, last = vpipes.fold(items, self._lowering.src, self)
+        if last is not None:
+            self._ends_in_u[id(folded)] = last
         return folded
 
     def visit_expr(self, node: ast.expr) -> ast.expr:

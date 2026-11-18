@@ -43,7 +43,7 @@ from xoxo.syntax.nodes import (
 from xoxo.syntax.redirect_rules import refused_redirect
 from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile, Span
-from xoxo.syntax.tokens import Frame, Mode, QuoteFrame, Tok, Token
+from xoxo.syntax.tokens import PAREN_OPENERS, Frame, Mode, QuoteFrame, Tok, Token
 
 # What the user sees for a token kind the parser does not handle yet.
 _NOT_IMPLEMENTED = {
@@ -76,9 +76,6 @@ _VALUE_PIPES: dict[Tok, Literal["|>", "<|", "|$"]] = {
     Tok.UPIPE: "|$",
 }
 # Tokens that open and close a bracket or a form, for matching them up.
-_OPENERS = frozenset(
-    {Tok.PY_OPEN, Tok.SUBST_OPEN, Tok.PSUBST_OPEN, Tok.RESULT_OPEN, Tok.GROUP_OPEN}
-)
 _CLOSERS = frozenset({Tok.PY_CLOSE, Tok.CLOSE})
 # Tokens that hold no code.
 _BLANK = frozenset({Tok.NEWLINE, Tok.COMMENT})
@@ -160,7 +157,8 @@ class _Parser:
         return XoxoSyntaxError(Diagnostic(span, message, hint), self.src)
 
     def _not_implemented(self, token: Token) -> XoxoSyntaxError:
-        what = _NOT_IMPLEMENTED.get(token.kind, token.kind.name)
+        if (what := _NOT_IMPLEMENTED.get(token.kind)) is None:
+            return self._fail(token, f"unexpected `{self._text(token)}`")
         return self._fail(token, f"{what}: not implemented yet")
 
     # --- grammar -------------------------------------------------------------------
@@ -282,6 +280,16 @@ class _Parser:
         """A `&` that no Unix pipeline came before."""
         before = self.tokens[self.i - 1].kind if self.i else None
         if before in _NO_STATEMENT:
+            following = (
+                self.tokens[self.i + 1] if self.i + 1 < len(self.tokens) else None
+            )
+            if (
+                following is not None
+                and following.kind is Tok.AMP
+                and following.start == token.end
+            ):
+                span = Span(token.start, following.end)
+                return self._fail_span(span, "missing command before `&&`")
             return self._fail(token, "missing command before `&`")
         return self._fail(
             token,
@@ -887,11 +895,9 @@ class _Flow:
 
 
 def _reads_stdin(pipeline: UPipeline) -> Redir | None:
-    """The stdin redirection of the first command of a pipeline, if any."""
+    """The stdin redirection of the first command of a pipeline, or of its group."""
     first = pipeline.elements[0]
-    if isinstance(first, UCommand):
-        return next((r for r in first.redirects if r.fd == 0), None)
-    return None
+    return next((r for r in first.redirects if r.fd == 0), None)
 
 
 def _guard_indices(text: str, tokens: list[Token]) -> frozenset[int]:
@@ -900,7 +906,7 @@ def _guard_indices(text: str, tokens: list[Token]) -> frozenset[int]:
     guards: set[int] = set()
     open_brackets: list[tuple[int, bool]] = []  # (index, holds a pipe)
     for index, token in enumerate(tokens):
-        if token.kind in _OPENERS:
+        if token.kind in PAREN_OPENERS or token.kind is Tok.PY_OPEN:
             open_brackets.append((index, False))
         elif token.kind in _CLOSERS:
             if open_brackets:

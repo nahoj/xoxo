@@ -1,6 +1,6 @@
 import ast
-import contextlib
 import linecache
+import re
 
 import pytest
 from hypothesis import given, settings
@@ -17,8 +17,10 @@ from xoxo.runtime.types import (
     CommandError,
     ExpansionError,
     NotCapturedError,
+    Result,
 )
 from xoxo.syntax import SourceFile, XoxoSyntaxError, parse
+from xoxo.syntax.tokens import Tok
 
 
 def lowered(text: str, *, interactive: bool = False) -> ast.Module:
@@ -297,7 +299,25 @@ GROUPS = [
      " lambda: O.check(O.run([O.cmd(['b'])])))), lambda: O.check(O.run([O.cmd(['c'])]))))"),
     ("(a) && b",
      "O.subshell(lambda: O.run([O.cmd(['a'])])) and O.run([O.cmd(['b'])])",
-     "O.subshell(lambda: O.check(O.run([O.cmd(['a'])]))) and O.check(O.run([O.cmd(['b'])]))"),
+     "O.subshell(lambda: O.run([O.cmd(['a'])])) and O.check(O.run([O.cmd(['b'])]))"),
+    ("(echo a; echo b) |> len",
+     "O.display(len(O.text(O.subshell(lambda: O.run([O.cmd(['echo', 'a'])]),"
+     " lambda: O.run([O.cmd(['echo', 'b'])]), capture='out'))))",
+     "len(O.text(O.subshell(lambda: O.check(O.run([O.cmd(['echo', 'a'])])),"
+     " lambda: O.check(O.run([O.cmd(['echo', 'b'])])), capture='out')))"),
+    ("(cat) <| \"hi\"",
+     "O.subshell(lambda: O.run([O.cmd(['cat'])]), stdin='hi')",
+     "O.check(O.subshell(lambda: O.check(O.run([O.cmd(['cat'])])), stdin='hi'))"),
+    ("@ \"x\" |$ (cat; echo z)",
+     "O.subshell(lambda: O.run([O.cmd(['cat'])]), lambda: O.run([O.cmd(['echo', 'z'])]),"
+     " stdin='x')",
+     "O.check(O.subshell(lambda: O.run([O.cmd(['cat'])]),"
+     " lambda: O.run([O.cmd(['echo', 'z'])]), stdin='x'))"),
+    ("(echo a) |$ wc -l",
+     "O.feed(O.text(O.subshell(lambda: O.run([O.cmd(['echo', 'a'])]), capture='out')),"
+     " [O.cmd(['wc', '-l'])])",
+     "O.check(O.feed(O.text(O.subshell(lambda: O.check(O.run([O.cmd(['echo', 'a'])])),"
+     " capture='out')), [O.cmd(['wc', '-l'])]))"),
     ("x = $( (cd /; pwd) )",
      "x = O.capture(lambda: O.subshell(lambda: O.run([O.cmd(['cd', '/'])]),"
      " lambda: O.run([O.cmd(['pwd'])])))",
@@ -968,7 +988,11 @@ FAILURES = [
     ("false |> len", [(1,)], True, True),  # a chain ending in P
     ("@ x = $(echo) |> len", [(1,)], True, True),
     ("cat <| 'x'", [(1,)], False, True),  # `p <| x`
-    ("@ 'x' |$ cat", [(1,)], False, False),  # `|$` as a P statement
+    ("@ 'x' |$ cat", [(1,)], False, True),  # `|$` as a P statement (decision 63)
+    ("@ str(1) |$ cat", [(1,)], False, True),
+    ("(false; echo in) || echo x", [(1,), (0,)], False, False),  # group lists: last operand only
+    ("(false; echo in) && echo x", [(1,), (0,), (0,)], False, False),
+    ("echo a && (false; echo b)", [(0,), (1,)], False, True),
     ("x |$ cat", [(0,), (1,)], False, True),  # `|$` as a U statement
     ("false &", [(1,)], False, False),  # background
 ]  # fmt: skip
@@ -1062,8 +1086,13 @@ REDIRECTION_FRAGMENTS = [
 )
 def test_compiling_raises_nothing_but_syntax_errors(text: str) -> None:
     """Found by fuzzing: `> f` alone crashed the parser with an AssertionError."""
-    with contextlib.suppress(XoxoSyntaxError):
+    try:
         compile_xoxo(SourceFile("<fuzz>", text), interactive=True)
+    except XoxoSyntaxError as error:  # no message names a token kind
+        words = set(
+            re.findall(r"\w+", re.sub(r"`[^`]*`", "", error.diagnostic.message))
+        )
+        assert not words & {kind.name for kind in Tok}
 
 
 def test_a_result_form_holds_the_streams_that_the_flags_ask_for() -> None:
@@ -1128,3 +1157,26 @@ def test_a_job_at_the_prompt_is_displayed(capsys: pytest.CaptureFixture[str]) ->
     code = compile_xoxo(SourceFile("<xoxo-1>", "!(make)\nmake &"), interactive=True)
     exec(code, {"__xoxo__": session.ops})
     assert capsys.readouterr().out == "<job 'make' done>\n"  # `make &` shows nothing
+
+
+def test_a_group_as_a_chain_stage_gives_the_output_of_every_list(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    backend = FakeBackend([(0,), (0,)], stdout=[b"a\n", b"b\n"])
+    session = Session(backend, {})
+    code = compile_xoxo(
+        SourceFile("<xoxo-1>", "(echo a; echo b) |> len"), interactive=True
+    )
+    exec(code, {"__xoxo__": session.ops})
+    assert capsys.readouterr().out == "3\n"  # "a\nb"
+
+
+def test_a_group_after_a_value_pipe_runs_both_lists() -> None:
+    backend, namespace = run('@ r = "hi" |$ (cat; echo z)', FakeBackend([(0,), (0,)]))
+    assert [cmds[0].argv for cmds in backend.started] == [("cat",), ("echo", "z")]
+    assert isinstance(namespace["r"], Result)
+
+
+def test_a_guard_after_a_job_form_closes_with_its_own_paren() -> None:
+    _, namespace = run("@ x = (!(true) |> (lambda j: 1)) | 2", FakeBackend([(0,)]))
+    assert namespace["x"] == 3

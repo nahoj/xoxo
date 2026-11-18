@@ -66,9 +66,9 @@ CHAINS = [
     ("@ y = x |> f <| z", "y = f(x)(z)"),  # left associative: `(x |> f) <| z`
     ("@ y = f(it) <| z", "y = (lambda it: f(it))(z)"),
     ("@ y = f <| (g <| x)", "y = f(g(x))"),
-    ("@ x |$ p", "O.feed(x, [O.cmd(['p'])])"),
-    ("@ rows |> json.dumps |$ jq .", "O.feed(json.dumps(rows), [O.cmd(['jq', '.'])])"),
-    ("@ x |$ p | q", "O.feed(x, [O.cmd(['p']), O.cmd(['q'])], joins=('|',))"),
+    ("@ x |$ p", "O.check(O.feed(x, [O.cmd(['p'])]))"),
+    ("@ rows |> json.dumps |$ jq .", "O.check(O.feed(json.dumps(rows), [O.cmd(['jq', '.'])]))"),
+    ("@ x |$ p | q", "O.check(O.feed(x, [O.cmd(['p']), O.cmd(['q'])], joins=('|',)))"),
     ("@ x |$ ! p", "O.feed(x, [O.cmd(['p'])], bang=True)"),
     ("x |$ ! p",
      "O.feed(O.text(O.run([O.cmd(['x'])], capture='out')), [O.cmd(['p'])], bang=True)"),
@@ -82,7 +82,7 @@ CHAINS = [
     ("@ x |$ a |> f",  # the output of `x |$ a` is the value
      "f(O.text(O.feed(x, [O.cmd(['a'])], capture='out')))"),
     ("@ x |$ a |$ b",
-     "O.feed(O.text(O.feed(x, [O.cmd(['a'])], capture='out')), [O.cmd(['b'])])"),
+     "O.check(O.feed(O.text(O.feed(x, [O.cmd(['a'])], capture='out')), [O.cmd(['b'])]))"),
     ("make && x |$ p",
      "O.run([O.cmd(['make'])]) and O.check(O.feed(O.text(O.run([O.cmd(['x'])], capture='out')), [O.cmd(['p'])]))"),
     ("a <| x && b", "O.run([O.cmd(['a'])], stdin=x) and O.check(O.run([O.cmd(['b'])]))"),
@@ -131,7 +131,9 @@ STATEMENTS = [
     ("p <| x", "O.run([O.cmd(['p'])], stdin=x)", "O.check(O.run([O.cmd(['p'])], stdin=x))"),
     ("x |$ p", "O.feed(O.text(O.run([O.cmd(['x'])], capture='out')), [O.cmd(['p'])])",
      "O.check(O.feed(O.text(O.run([O.cmd(['x'])], capture='out')), [O.cmd(['p'])]))"),
-    ("@ x |$ p", "O.feed(x, [O.cmd(['p'])])", "O.feed(x, [O.cmd(['p'])])"),
+    ("@ x |$ p", "O.feed(x, [O.cmd(['p'])])", "O.check(O.feed(x, [O.cmd(['p'])]))"),
+    ("@ x |$ ! p", "O.feed(x, [O.cmd(['p'])], bang=True)",
+     "O.feed(x, [O.cmd(['p'])], bang=True)"),  # `! p` is never checked
     ("@ f <| x", "O.display(f(x))", "f(x)"),
     # a block is not the top level
     ("if x:\n    $ ls |> len",

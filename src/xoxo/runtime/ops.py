@@ -340,6 +340,46 @@ class Ops:
         their own temp files while the list runs and become the ``.out`` and ``.err``
         of the result; a stream not captured goes to the current destination.
         """
+        return self._capturing(thunk, capture)
+
+    def subshell(
+        self,
+        *thunks: Callable[[], object],
+        redirects: Sequence[list[Redirect]] = (),
+        stdin: object = NO_STDIN,
+        capture: Literal["", "out", "err", "both"] = "",
+    ) -> object:
+        """`( L ; M )`: the thunks in turn in a subshell with the redirections applied
+        (SPEC §3.2); the value of the last. `exit` inside ends the group with its
+        status as a ``Result``, without raising: ``(exit 3)`` is `<rc=3>`.
+
+        As a stage of a chain (A§9.4), a ``stdin`` value is written to a temp file of
+        the call that the group reads ahead of its own redirections, and ``capture``
+        does what ``result`` does around the subshell.
+        """
+
+        def run() -> object:
+            files = TempFiles(self._session.temp)
+            try:
+                flat = list(
+                    _write_here_strings(tuple(r for g in redirects for r in g), files)
+                )
+                if stdin is not NO_STDIN:
+                    feed = files.new(to_stdin_bytes(stdin))
+                    flat.insert(0, Redirect(0, "r", str(feed)))
+                return self._in_subshell(thunks, flat)
+            finally:
+                files.discard()
+
+        return self._capturing(run, capture)
+
+    def _capturing(
+        self,
+        thunk: Callable[[], object],
+        capture: Literal["", "out", "err", "both"],
+    ) -> object:
+        """The value of ``thunk``; with ``capture``, its streams go to their own temp
+        files meanwhile and become the ``.out`` and ``.err`` of a ``Result`` value."""
         if not capture:
             return thunk()
         files = TempFiles(self._session.temp)
@@ -360,21 +400,6 @@ class Ops:
         finally:
             files.discard()
         return value.with_streams(*texts) if isinstance(value, Result) else value
-
-    def subshell(
-        self,
-        *thunks: Callable[[], object],
-        redirects: Sequence[list[Redirect]] = (),
-    ) -> object:
-        """`( L ; M )`: the thunks in turn in a subshell with the redirections applied
-        (SPEC §3.2); the value of the last. `exit` inside ends the group with its
-        status as a ``Result``, without raising: ``(exit 3)`` is `<rc=3>`."""
-        files = TempFiles(self._session.temp)
-        try:
-            flat = tuple(r for group in redirects for r in group)
-            return self._in_subshell(thunks, _write_here_strings(flat, files))
-        finally:
-            files.discard()
 
     def _in_subshell(
         self, thunks: Sequence[Callable[[], object]], redirects: Sequence[Redirect]
