@@ -302,6 +302,9 @@ AT_KEYWORDS = [
     ("@import os", "import", "@import"),
     ("@if.x", "if", "@if"),
     ("@if", "if", "@if"),  # a complete text
+    # after a header colon or a `;`: this message, not "a decorator starts its own line"
+    ("for x in y: @if x: f(x)", "if", "@if"),
+    ("x(); @import os", "import", "@import"),
 ]
 
 

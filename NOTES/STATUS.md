@@ -1,8 +1,16 @@
 # Where we are
 
-Updated 2026-11-18 (direction session after M10: M11 planned from your notes of today
-and A§20's polish; M12 outlined for your note 1; next: M11's implementers). Short
-orientation for the author; details live in the files below.
+Updated 2026-11-18 (M11 review: accepted with two fixes, T12.0a–b; next: their
+implementers, then T12.1's design session). Short orientation for the author; details
+live in the files below.
+
+**Since you left:**
+
+1. M8–M11 are done and reviewed. M11: your notes 2 and 4 (Enter mid-line; Alt+Right, Ctrl+Right, Up with a prefix), smart case through carapace, `from xoxo import CommandError`, `source FILE`, messages for a bare `$(…)` and `@if`.
+2. The M11 review found two defects. Under load, a failed last command of a pipeline could read as success: xonsh reaps it twice (T12.0a). `cd my⇥⏎` with a `my dir/` folder still opened a new line inside the quote (T12.0b, decision 101).
+3. Next: T12.0a–b, then T12.1 designs your note 1 (clause lines in Python's columns).
+4. For you: **94** (mode after a colon: P now), **93** (now T12.1's), **85**, **88**, **87** (`type`), atuin; the light ones 97–101 (interims built or planned).
+5. By hand in Konsole: `ec` then Alt+Right, Ctrl+Right or Up; scenario 11 (toolbar).
 
 ## Your notes of 2026-11-18
 
@@ -28,25 +36,18 @@ Moved verbatim to `NOTES/2026-11-18_author-notes.md`. How each is taken:
 2. `ARCHITECTURE.md` §17 (decision table): every interim choice made by agents, with a
    "Confirm" column. §18 is the MVP in/out list and what came after it.
 3. `TASKS.md`: milestone table at the top; ticked boxes show progress. Each milestone's
-   review fixes are the first task of the next one (T3.0, … T9.0a–c, T10.0a–c). The M10
-   review's outcome is at the end of M10 (it fixed its findings itself).
+   review fixes are the first task of the next one (T3.0, … T9.0a–c, T10.0a–c,
+   T12.0a–b). Each review's outcome is at the end of its milestone ("M11 review
+   (outcome)").
 4. `XONSH.md`: every user-visible difference from xonsh.
 5. For M9's two questions: `NOTES/2026-11-18_nested-blocks-design.md` (§2, Q3 and
-   Q6), or SPEC §2 "One-line blocks" in the T9.1 commit's diff. M11's plan: `TASKS.md`
-   "M11 — Everyday use" (its intro says where each task comes from).
+   Q6), or SPEC §2 "One-line blocks" in the T9.1 commit's diff. M12's plan: `TASKS.md`
+   "M12" (T12.0a–b, then T12.1's questions).
 6. Background, only if needed: `NOTES/2026-11-19_jedi-measurement.md`,
    `NOTES/2026-11-16_completion-study.md`, `NOTES/2026-11-16_spec-review-fable.md`,
    `NOTES/2026-11-17_xonsh-alignment-2.md`.
 
 ## Progress
-
-**Since you left:**
-
-1. M8–M10 are done and reviewed: colours, jedi, smart case; one-line nested blocks, also after `@ `; a ^C at startup is a silent death.
-2. M11 (done, awaiting its review): your notes 2 and 4 (Enter mid-line, the suggestion and history keys), `cd my⇥⏎` in one Enter, smart case through carapace (`cat readme⇥`), `from xoxo import CommandError`, `source FILE`, clearer messages for a bare `$(…)` and `@if`.
-3. M12 (outline): your note 1, clause lines in Python's columns, designed first by T12.1.
-4. For you: **94** (mode after a colon: P now), **93** (now T12.1's), **85**, **88**, **87** (`type`), atuin; the new light ones 97–100 (M11's interims).
-5. Next: the M11 review (its fixes, if any, come first), then T12.1.
 
 | Milestone | State |
 |---|---|
@@ -60,8 +61,8 @@ Moved verbatim to `NOTES/2026-11-18_author-notes.md`. How each is taken:
 | M8 Highlighting and Python inference | done, reviewed 2026-11-18: accepted with fixes (T9.0a–c); 3.12 checked (two F2 perf rows failed there; fixed in T9.0c) |
 | M9 One-line nested blocks | done, reviewed 2026-11-18: accepted with fixes (T10.0a–c); 3.12 checked; 93 and 94 for the author (interims built; T9.4b only if 94 is answered U) |
 | M10 M9 review fixes | done (T10.0a–c), reviewed 2026-11-18: accepted, the review fixed its own findings; 3.12 checked |
-| M11 Everyday use | done (T11.1–T11.7, 2026-11-18); 3.12 and 3.14 checked; awaiting its Opus review |
-| M12 Clause lines in Python's columns | outline: T12.1 (design, Opus) details it after M11 |
+| M11 Everyday use | done, reviewed 2026-11-18: accepted with fixes (T12.0a–b: a pipeline's last status under load; `cd my⇥⏎` with a quoted directory); 3.12 checked |
+| M12 Clause lines in Python's columns | T12.0a–b (the M11 review's fixes), then T12.1 (design, Opus), which details the rest |
 
 ## Process
 
@@ -92,12 +93,12 @@ Moved verbatim to `NOTES/2026-11-18_author-notes.md`. How each is taken:
 
 ## Resuming
 
-- Next: M11's implementers, from T11.1 (`TASKS.md`, "M11 — Everyday use": order,
-  checks and the files of each task). Then the M11 review, whose fixes open M12
-  (T12.0…), then T12.1's design session.
-- M11 needs nothing from you: its choices are light decisions with interims (97–100,
-  86 updated). A (b) for 97 or 98 is one condition in `shell/keys.py` or one option of
-  the `PromptSession`.
+- Next: the implementers of T12.0a (xonsh reaps a pipeline's last process twice: a
+  wrapper of `proc_untraced_waitpid` under the `Popen`'s lock) and T12.0b (Tab closes a
+  quote it opened after a directory). Then T12.1's design session (`TASKS.md`, "M12").
+- Nothing there needs you: decision 101 (T12.0b) is a light interim. A (b) for 97 or
+  98 is one condition in `shell/keys.py` or one option of the `PromptSession`; a (b)
+  for 101 is one branch of `completion/quoting.py`.
 - Decision 93 is built as an error with its final wording; decision 94 needs nothing
   (its interim is the MVP's rule); T9.4b (detailed only as an outline in M9) is done
   first if you answer U.
@@ -115,7 +116,8 @@ Moved verbatim to `NOTES/2026-11-18_author-notes.md`. How each is taken:
 - Scenario 11 of `tests/e2e/README.md` in a real terminal: the completion markers in the
   bottom toolbar (decision 79). agent-tui cannot draw ptk's toolbar.
 - After M11: Enter in the middle of a line, `ec` then Alt+Right, Ctrl+Right or Up, in
-  your Konsole (agent-tui cannot send Ctrl+Right).
+  your Konsole (agent-tui cannot send Ctrl+Right). The M11 review ran the rest of
+  scenario 7 and scenarios 4, 13, 21, 24 and 25 with agent-tui.
 
 ## Decisions waiting for the author
 
@@ -248,6 +250,15 @@ M11:
   `README.md`), through carapace's `CARAPACE_MATCH`.
 - **84** answered by your note 3: the colours stay.
 
+New with the M11 review (2026-11-18), light:
+
+- **101** Tab on a directory whose name needs quoting. Interim (T12.0b): a quote that
+  Tab opened is closed, with no space: `cd my⇥` → `cd 'my dir/'` (xonsh), so ⏎ runs.
+  A quote you typed stays open after a directory: `cd 'my⇥` → `cd 'my dir/` (zsh).
+  Before, the quote stayed open and ⏎ continued the string. Options: (b) backslashes
+  when the only specials are blanks: `cd my\ dir/` (bash, zsh, fish); (c) as before.
+  The next Tab goes on either way.
+
 Also open: `MODULE` root frame vs reusing `P_REGION` (M1 review).
 
 ## Decided by the author (2026-11-17)
@@ -275,17 +286,32 @@ candidate, A§20).
 
 ## Known limits worth trying by hand
 
-`cd \~/⇥` in a dir containing `~/`; `l⇥` at the first prompt; `vim $HOME/.con⇥`; `./⇥`;
-`git checkout ⇥`; `ls my⇥` with a `my dir` folder; `@ import o⇥`; `@ os.getcwd().⇥`
-(frozen modules, fixed in T9.0a); typing inside a pasted literal of a few hundred lines
-(T9.0b); nested lines (`for f in fs: if f.endswith(".py"): $ wc -l @(f)`, then an
-`else:` line with Alt+Enter). A class defined at the prompt is never inferred
-(`k.m().⇥`); a header of an earlier line is not in the shadow (`for p in ps:` ⏎ `p.⇥`
-gives the marker); `@ ⇥` offers xonsh's builtins (`evalx`, `printx`, …) among Python's
-names; `@if a:` (no space) says "xonsh decorator aliases are not supported"; Enter on
-the empty first line of a block indents eight spaces (M11 takes the last three:
-T11.3, T11.4, T11.1). Seen by the direction session: `cd my⇥` leaves a one-line menu
-that eats the next Enter, and `cat readme⇥` finds nothing when carapace knows the
-command (T11.3); `source .venv/bin/activate` prints xonsh's exception (T11.5);
-`for f in *.txt; do …; done` gives Python's "invalid syntax" (A§20). xonsh costs about 28 ms per command (scripts
-in loops are slow); each `$(…)` about 7 ms more for the subshell snapshot.
+Completion:
+
+- `cd \~/⇥` in a directory that contains `~/`; `l⇥` at the first prompt;
+  `vim $HOME/.con⇥`; `./⇥`; `git checkout ⇥`; `@ import o⇥`; `@ os.getcwd().⇥`
+  (frozen modules, fixed in T9.0a).
+- A class defined at the prompt is never inferred (`k.m().⇥`). A header of an earlier
+  line is not in the shadow (`for p in ps:` ⏎ `p.⇥` gives the marker).
+- `cd my⇥⏎` with a `my dir` folder starts a new line inside the open quote (T12.0b).
+
+Editing and nested lines:
+
+- Typing inside a pasted literal of a few hundred lines (T9.0b).
+- Nested lines: `for f in fs: if f.endswith(".py"): $ wc -l @(f)`, then an `else:` line
+  with Alt+Enter.
+
+Runtime and scripts:
+
+- Under load, `false | false | sh -c 'exit 5'` can report 0 for its last command
+  (T12.0a).
+- A script that catches a failed `$(…)` and ends with `print(…)` exits with the failed
+  command's status: a script's status is `$?` (A§20).
+- `for f in *.txt; do …; done` gives Python's "invalid syntax" (A§20).
+- xonsh costs about 28 ms per command, so scripts with loops are slow. Each `$(…)` adds
+  about 7 ms for the subshell snapshot.
+
+M11 fixed the earlier entries: `@ ⇥` offered xonsh's builtins, `@if a:` said "xonsh
+decorator aliases are not supported", Enter indented a block's empty first line by eight
+spaces, one candidate left a menu, `cat readme⇥` found nothing, and `source
+.venv/bin/activate` printed xonsh's exception.

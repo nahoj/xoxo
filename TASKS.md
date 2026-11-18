@@ -1,10 +1,11 @@
 # xoxo build plan (MVP)
 
 Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S§n").
-Milestones M1–M10 are detailed and reviewed (M9's tasks by its design task T9.1; M10
-held only the M9 review's fixes, T10.0a–c, and its review fixed its own findings). M11
-(everyday use: the author's notes of 2026-11-18 and A§20's polish) is detailed by the
-direction session after M10; M12 is an outline whose design task T12.1 details it (the
+Milestones M1–M11 are detailed and reviewed (M9's tasks by its design task T9.1; M10
+held only the M9 review's fixes, T10.0a–c, and its review fixed its own findings; M11,
+everyday use, was detailed by the direction session after M10 from the author's notes of
+2026-11-18 and A§20's polish, and accepted with fixes). M12 starts with the M11 review's
+fixes (T12.0a–b); the rest of it is an outline whose design task T12.1 details it (the
 author's note 1).
 M7 completed the MVP (A§18); M8 and M9 follow the author's post-MVP order (A§18 "After
 the MVP"), with the same loop: implementer sessions, one commit per task, then a
@@ -65,8 +66,8 @@ review.
 | M8 | Highlighting and Python inference | M7 review fixes (T8.0a–d); highlighting over the shared scan (A§12.1); jedi on shadow Python for calls, subscripts, literals and value-pipe stages (A§13.9), decided by a measurement first; smart case (A§13.6). | The REPL colors by mode and token kind within F8; Tab after `f(x).`, `d["k"].`, `"a".`, `x \|> f \|> .` completes through jedi within F4, with the P2 traps green and a marker on timeout; the M7 review fixes pass their rows; the suite and `-m perf` pass on 3.12 and 3.14; seeds 1–6; the manual scenarios pass. Met (M8 review), but for two F2 rows of `-m perf` on 3.12 after jedi's warm-up; fixes in T9.0a–c. |
 | M9 | One-line nested blocks | M8 review fixes (T9.0a–c); Coconut-like one-line nested blocks (`with …: for …: print(…)`, `if a: if b: x()` then `else` binding; S§2, decisions 91–96, designed in T9.1; 93 and 94 for the author, built as their interims): scanner errors, the nesting plan, the rewriting to indented Python, Python's messages at source lines, rows after header colons, the line's headers in jedi's shadow. | The T9.0 rows pass. S§2's one-line blocks run as specified: the SPEC §14 nesting lines in `xoxo -c` and at the prompt; the plan table and the collapse property pass (seeds 1–6); tracebacks and syntax errors (with Python's `line N`) point at the source; completion and highlighting rows after header colons pass; the suite, `-m perf` (F1, F4, F8 unchanged) and seeds 1–6 of the scanner properties pass on 3.12 and 3.14; the manual scenarios pass. Met (M9 review), but for `@ ` before a compound header (S§2: not a header) and a ^C before `main`'s guard; fixes in T10.0a–c. |
 | M10 | M9 review fixes | T10.0a–c (`@ ` before a compound header, ^C before `main`, tidying). | The T10.0 rows pass; the suite, `-m perf` and seeds 1–6 pass on 3.12 and 3.14. Met (M10 review, which also fixed its own findings); what follows is the direction session's (M11, polish, A§20). |
-| M11 | Everyday use | The author's notes 2 and 4 of 2026-11-18 (`NOTES/2026-11-18_author-notes.md`): Enter runs a whole input from anywhere on its last line, Alt+Right and Ctrl+Right take a word of the grey suggestion, Up with a prefix searches the history (decisions 97, 98); one completion candidate leaves no menu, smart case through carapace's file values (decision 86), xonsh's builtins out of `@ ⇥`; `from xoxo import CommandError, Result, Job` (decision 99); messages for a bare `$(…)` and `@if`; `source FILE` runs xoxo (decisions 56, 100); no `pty.fork` in the test process. | Enter in the middle of `echo abc` runs it; `ec` Alt+Right gives `echo `, `ec` Up the last `echo` entry; `cd my⇥⏎` runs at once; `cat readm⇥` finds `README.md` with carapace present; `try: x = $(false)` ⏎ `except CommandError:` catches after `from xoxo import CommandError`; `source f.xo` defines its names in the session and `source .venv/bin/activate` points to `source-bash`; the T11 rows pass; no DeprecationWarning from the tests' own code; the suite, `-m perf` and seeds 1–6 pass on 3.12 and 3.14; the manual scenarios pass (new: 24, 25). Met (T11.7, 2026-11-18: suite, `-m perf`, seeds 1–6 on 3.14; suite and `-m perf` on 3.12; scenarios 1–4, 7, 15, 21, 22, 24, 25 by hand with agent-tui on 3.12, carapace present); what follows is the M11 review. |
-| M12 | Clause lines in Python's columns (outline) | The author's note 1: a clause on the line after a one-line nested block lines up with its header as in Python (`@ if a: x()` ⏎ `  else: y()`; `else:` at column 0 there is an error), instead of decision 92's innermost header (and decision 93's error); designed by T12.1 (an Opus session), which details T12.2 and later. | Set by T12.1. |
+| M11 | Everyday use | The author's notes 2 and 4 of 2026-11-18 (`NOTES/2026-11-18_author-notes.md`): Enter runs a whole input from anywhere on its last line, Alt+Right and Ctrl+Right take a word of the grey suggestion, Up with a prefix searches the history (decisions 97, 98); one completion candidate leaves no menu, smart case through carapace's file values (decision 86), xonsh's builtins out of `@ ⇥`; `from xoxo import CommandError, Result, Job` (decision 99); messages for a bare `$(…)` and `@if`; `source FILE` runs xoxo (decisions 56, 100); no `pty.fork` in the test process. | Enter in the middle of `echo abc` runs it; `ec` Alt+Right gives `echo `, `ec` Up the last `echo` entry; `cd my⇥⏎` runs at once; `cat readm⇥` finds `README.md` with carapace present; `try: x = $(false)` ⏎ `except CommandError:` catches after `from xoxo import CommandError`; `source f.xo` defines its names in the session and `source .venv/bin/activate` points to `source-bash`; the T11 rows pass; no DeprecationWarning from the tests' own code; the suite, `-m perf` and seeds 1–6 pass on 3.12 and 3.14; the manual scenarios pass (new: 24, 25). Met (T11.7, 2026-11-18: suite, `-m perf`, seeds 1–6 on 3.14; suite and `-m perf` on 3.12; scenarios 1–4, 7, 15, 21, 22, 24, 25 by hand with agent-tui on 3.12, carapace present). Met (M11 review), with two gaps. `cd my⇥⏎` with a directory whose name needs quoting still continues the open quote (the task's rows used a file). Under load a pipeline's last status can read 0, the flake of `test_statuses`. Fixes in T12.0a–b. |
+| M12 | Clause lines in Python's columns (outline) | The M11 review's fixes (T12.0a: a pipeline's last status lost under load; T12.0b: Tab closes a quote it opened after a directory, decision 101); then the author's note 1: a clause on the line after a one-line nested block lines up with its header as in Python (`@ if a: x()` ⏎ `  else: y()`; `else:` at column 0 there is an error), instead of decision 92's innermost header (and decision 93's error); designed by T12.1 (an Opus session), which details T12.2 and later. | The T12.0 rows pass; the review's stress of a 3-command pipeline gives no wrong status; `cd my⇥⏎` runs with a directory `my dir/`; the rest set by T12.1. |
 
 
 ## M1 — Walking skeleton
@@ -4544,9 +4545,122 @@ from xoxo's layers, not from the backend. Every manual run uses temp
 - **Pitfalls**: agent-tui cannot send Ctrl+Right: the pipe rows of T11.2 are its check;
   scenario 11 (the toolbar) stays the author's, in a real terminal.
 
+### M11 review (outcome)
+
+Accepted with fixes (T12.0a–b). Runs of the review (2026-11-18, `-n auto`, 8 cores),
+before its fixes:
+
+- Python 3.14: 4870 passed, 1 skipped, 4 xfailed (90 s).
+- Python 3.12: 4862 passed, 9 skipped, 4 xfailed (76 s).
+- `-m perf`: 40/40 on 3.14 (28 s).
+- Seeds 1–6 on `tests/syntax`, `tests/completion` and `tests/compiler`: 3888 passed each
+  (25–27 s).
+- Neither suite printed a warnings summary.
+
+After them:
+
+- 3.14: 4872 passed, 1 skipped, 4 xfailed (90 s). The run before it hit the flake below:
+  1 failed, 4871 passed.
+- 3.12: 4864 passed, 9 skipped, 4 xfailed (93 s).
+- `-m perf`: 40/40 on 3.14 (29 s).
+- Seeds 1–6: 3890 passed each (25–27 s).
+- ruff, ruff format and mypy strict are clean, and the runs left no `xoxo-*` in
+  `/tmp` but the 3.12 venv.
+
+The flake that T11.2 and T11.6 dismissed is a real defect. The review's own second run
+on 3.14 hit it too (`test_statuses[commands2-statuses2]` got `(2, 0, 0)`, 1 failed, 4871
+passed): in a pipeline, xonsh reaps the last process twice (T12.0a, with the
+measurement). T11.7 reported "no flaky tests".
+
+Tried by hand (HOME, XDG_* and TMPDIR in a scratch dir, Python 3.14, carapace-bin
+1.8.2):
+
+- REPL through agent-tui:
+  - `cd my⇥⏎` with `my dir/`: a new line inside the open quote, nothing runs (T12.0b).
+  - `echo abc`, Left twice, ⏎ runs it.
+  - `ec` Up gives `echo abc`, Up again `echo other`.
+  - `ech` Alt+Right twice gives `echo abc`, and ⏎ prints `abc`.
+  - `cat readm⇥` offers `readme.txt` then `README.md`.
+  - `for i in range(2):` ⏎ ⏎ keeps four spaces. The block runs; recalled with Up, one ⏎
+    runs it again.
+  - `source f.xo` then `@ Y`.
+  - `source .venv/bin/activate` gives the error and the hint; `source-bash` on it, then
+    `which python` names the venv's.
+- `xoxo -c`:
+  - `@if`, `@True`, `@import os` at a line start and `for x in [1]: @if x: …` (the
+    review's fix).
+  - A bare `$(false)` in a block, and `@ $(echo hi)` in a script.
+  - `from xoxo import CommandError` catching a failed `$(false)`.
+  - `source` of a file with a syntax error, of a failing file under
+    `if $ source f1.xo:`, in `$(source f.xo)` and with ARGS.
+- `--complete`: `@ eva` and `@ print` (no xonsh names), `@ alia` (`aliases` stays);
+  `cd 'my dir/'⇥` and `cd my\ dir/⇥` (both `'my dir/sub/`).
+- The pipeline stress of T12.0a, with a log of every `os.waitpid` of the last pid.
+
+The work held. Enter (T11.1) decides on the whole text and the cursor's line, in a few
+lines of `keys.py`. The history keys (T11.2) are ptk's own `enable_history_search` and
+two bindings. Smart case through carapace (T11.3) is one variable in the child's
+environment and one flag on `Candidate`. xonsh's builtins are data across the
+`Backend` seam. `from xoxo import …` is lazy, and `test_layers` now checks the package
+module. `source` (T11.5) is a runner passed across the seam, so `runtime` imports no
+`shell`. The pty row (T11.6) forks nothing in the test process.
+
+Deviations accepted and recorded:
+
+- T11.1's `continuation_indent` rule (no step when the last line is already indented
+  past the header's line, A§12) instead of "the colon on the last line", which broke
+  the `if x:\n` row. Its incomplete-input e2e row sends `\x03` before ^D (a non-empty
+  buffer ignores ^D).
+- T11.2's `echo /etc/host` row for the task's `cat /etc/hostname`. Alt+Right without a
+  suggestion is Alt+F's `forward-word`, as the task asked; ptk's own Alt+Right went to
+  the next word's start.
+- T11.3: no Tab-time hook to close a menu of one (ptk has no public one). Its compat
+  row runs in a fresh process. Its e2e rows use a file and `subdir/`: accepted as rows,
+  but not as the criterion's case, which is T12.0b.
+- T11.4's `@ $(ls)` rows outside `EFFECTS` (refused in a script, shown at the prompt).
+- T11.6's `posix_spawn(setsid=True)`, which exists only from Python 3.13. T11.7 found
+  that with the 3.12 suite and spawns `/usr/bin/setsid --ctty` there (util-linux).
+- T11.7 did not run scenario 13 by hand; the review did.
+
+Not accepted:
+
+- "`cd my⇥⏎` runs" (A§12, T11.3, T11.7). It does for a file and for a directory with
+  no quoting. For the criterion's own case, a quoted directory, Enter continues the
+  quote: T12.0b, decision 101.
+- "A pipestatus race under load, not caused by these changes" (T11.2, T11.6). A failed
+  last command reads as success: T12.0a.
+
+Found and fixed by the review (with rows):
+
+- `@if` after a header colon or a `;` (`for x in y: @if x: f(x)`, `x(); @import os`)
+  said "a decorator starts its own line". `scan_module._misplaced` now leaves a
+  `@keyword` to T11.4's message (A§7.3; two `AT_KEYWORDS` rows).
+- The compat row of xonsh's builtins asked for the session fixture it does not use.
+- Docs: A§12 said `cd my⇥⏎` ran; decision 98 still said "planned"; A§5.2 gains the
+  package module's rule.
+
+Not fixes, recorded in A§20:
+
+- A script that catches a failed `$(…)` and ends with a Python statement exits with
+  that command's status (a script's status is `$?`).
+- A failing sourced file is reported twice.
+- The bash-file hint names `source-xonsh FILE` for the same file (T11.5's wording).
+
+Lessons:
+
+- A flaky row is a measurement to make, not a verdict to give. Two implementers saw
+  `(2, 0, 0)`, re-ran, and moved on, and it was a lost exit status. Run the case alone
+  in a loop under load before you call it noise.
+- An exit criterion's own example is the row. A task that swaps it for a case that
+  passes (a file for the directory) hides the gap; say that the criterion is not met.
+- Two readers of one process (xonsh's thread and its main thread) need one lock, and
+  CPython's `Popen` has one: a status lost to ECHILD reads 0, not an error.
+
 
 ## M12 — Clause lines in Python's columns (outline)
 
+- [ ] T12.0a M11 review fixes: a pipeline's last status lost under load (xonsh reaps it twice)
+- [ ] T12.0b M11 review fixes: Tab closes a quote it opened after a directory (`cd my⇥⏎`)
 - [ ] T12.1 Design: a clause on the next line lines up with its header (an Opus session, no code)
 - [ ] T12.2 and later: detailed by T12.1
 
@@ -4560,15 +4674,154 @@ innermost header of the line that can take it, whatever its column; decision 93'
 error covers the disputed `else`; `@ if a: x()` ⏎ `else: y()` runs `y()`, `  else:`
 there is Python's "unexpected indent", and `if a: if b: x() else: y()` on one line is
 "invalid syntax". It is a SPEC change (S§2 "One-line blocks") that the author asked
-for, so it starts with a design task, as M9 did. M11's review fixes, if any, come first
-(T12.0…).
+for, so it starts with a design task, as M9 did. The M11 review's fixes come first
+(T12.0a–b, below).
+
+Order: T12.0a and T12.0b are independent (no shared file but `ARCHITECTURE.md`), in
+this order; then T12.1. `-m perf` after T12.0b (completion insertion, F2); the 3.12
+suite in T12.0b, the last of them (M10's rule). No scanner change: no seeds. Every
+manual run uses temp `HOME`/`XDG_*`/`TMPDIR`, given to xoxo only, never to `uv`
+(NOTES/STATUS.md "Resuming").
+
+### T12.0a M11 review fixes: a pipeline's last status lost under load (xonsh reaps it twice)
+
+- **Concern**: in a pipeline of two or more commands, the last command's status can
+  read 0 under load (A§10.6, M11 review). xonsh 0.25.0 reaps that process twice. The
+  main thread's `xonsh.procs.jobs.wait_for_active_job` calls `proc_untraced_waitpid`
+  (`os.waitpid(proc.pid, WUNTRACED)`, then `proc.returncode = WEXITSTATUS`), outside
+  `Popen`'s lock. Meanwhile `xonsh.procs.pipelines.PrevProcCloser.run`, a thread that
+  xonsh starts for every pipeline of more than one command, loops on `proc.poll()`.
+  When the main thread reaps first, the poller's `waitpid` gets ECHILD, and CPython's
+  `Popen._internal_poll` sets `returncode = 0` (its fallback when the status is
+  gone). The review logged every `os.waitpid` of the last pid in each wrong run: the
+  main thread got `(pid, 1280)` (exit 5), then `PrevProcCloser`'s `poll` got
+  `ChildProcessError`. Through `XonshBackend`, `sh -c 'exit 2' | cat | sh -c 'exit 5'`
+  400 times with 12 `python3 -c 'while 1: pass'` beside it on 8 cores gave `(2, 0, 0)`
+  10 times, and never in 300 unloaded runs. So a failed last command reads as
+  success: `$?`, the failure rules (decision 18) and `.pipestatus` are wrong. This is
+  the flake of `tests/backend/test_xonsh_backend.py::test_statuses[commands2-statuses2]`
+  that T11.2 and T11.6 saw and the review's own run hit. A single command starts no
+  poller (`len(procs) == 1` returns at once) and is not affected.
+- **Files**: `src/xoxo/runtime/xonsh_backend.py`, `tests/backend/test_xonsh_backend.py`,
+  `tests/backend/test_xonsh_compat.py`, `ARCHITECTURE.md` (§10.6 the `XonshProc.wait`
+  row, §19 risk 2).
+- **Start**: M11 review.
+- **Done**:
+  1. `XonshBackend.__init__` installs, once per process (as `_install_silent_job_print`
+     does), a wrapper of `xonsh.procs.jobs.proc_untraced_waitpid`. While the original
+     runs, the wrapper holds the `Popen`'s own lock (`proc._waitpid_lock`, read with
+     `getattr`). So the `waitpid` and the assignment of `returncode` are one step for
+     every `poll()` and `wait()` of that process. A concurrent `poll()` (a non-blocking
+     acquire) then returns `None`, and `PrevProcCloser` tries again after its sleep; a
+     `wait()` waits for the lock. A proc without that lock (xonsh's `ProcProxy`,
+     `PopenThread`, or `None`) goes through unchanged. The wrapper returns what xonsh
+     returns and raises what it raises (`ChildProcessError` with
+     `raise_child_process_error=True`). `wait_for_active_job` finds the function among
+     the module's globals at each call (check it), so replacing the attribute of
+     `xonsh.procs.jobs` covers it. A comment says why, with the measurement. If you find
+     a simpler way that leaves one reaper per pid, use it and describe it in A§10.6.
+  2. Rows (`test_xonsh_backend.py`), deterministic. Start `subprocess.Popen(["sh",
+     "-c", "exit 5"])` and wait until it has exited without reaping it
+     (`os.waitid(P_PID, pid, WEXITED | WNOWAIT)`). Monkeypatch `os.waitpid` with a
+     version that reaps, then blocks on an `Event` before it returns. In a thread, call
+     the installed `xonsh.procs.jobs.proc_untraced_waitpid(proc, hang=True)`. While it
+     waits on the event, the test's `proc.poll()` returns `None`. After the event is set
+     and the thread joined, `proc.returncode == 5`. Check by hand, once, that the same
+     row with xonsh's original function gives `poll() == 0`, and say so in the commit
+     body. A second row: `proc_untraced_waitpid(None, hang=False)` and a `ProcProxy`-like
+     object without `_waitpid_lock` go through.
+  3. Compat rows (`test_xonsh_compat.py`), so an xonsh upgrade shows here:
+     `inspect.signature(xonsh.procs.jobs.proc_untraced_waitpid)` has the parameters
+     `proc, hang, task, raise_child_process_error`; `subprocess.Popen` instances have
+     `_waitpid_lock`; `PrevProcCloser.run`'s source still calls `proc.poll()`
+     (`inspect.getsource`); after the backend is built, a 2-command pipeline through
+     `XonshBackend.start` calls the wrapper (count its calls through a spy that wraps
+     the installed one).
+  4. In the commit body, not as a test: the review's stress before and after. Put the
+     3-command pipeline above through `XonshBackend` 400 times in one process, with 12
+     busy loops beside it, temp HOME and TMPDIR. Count the wrong statuses: 10 of 400
+     before; expected 0 after. Then run `pytest -n auto tests/backend` 10 times in a
+     row with no failure.
+  5. A§10.6: the row says "(T12.0a, built)" and names the wrapper. §19 risk 2: the
+     wrapped function and its compat row.
+- **Refs**: A§10.5, A§10.6, A§19 risk 2; decisions 18, 30; CPython's
+  `subprocess.Popen._internal_poll` (ECHILD gives 0, bpo-15756).
+- **Pitfalls**: do not retry in `XonshProc.wait` instead. Once `returncode` is 0 the
+  status is gone, and a retry only hides the bug. Hold the lock for the one call
+  only. `hang=True` blocks in `waitpid` until the job ends or stops (^Z gives
+  `WIFSTOPPED`), and a `with` block releases the lock on a `KeyboardInterrupt` there.
+  Check that the job-control rows still pass: ^Z, `fg`, `bg`, `jobs`, `p &` and its
+  notice, and the REPL's ^C rows. Install the wrapper once, not once per backend:
+  tests build several backends in one process, and a wrapper of a wrapper would take
+  the lock twice. The lock is not reentrant, so that deadlocks.
+
+### T12.0b M11 review fixes: Tab closes a quote it opened after a directory (`cd my⇥⏎`)
+
+- **Concern**: M11's exit criterion "`cd my⇥⏎` runs at once" still fails for its own
+  case, a directory whose name needs quoting. Tab writes `cd 'my dir/` and leaves the
+  quote open (A§13.6, study P7: "a directory keeps the quote open"). So the input is
+  `INCOMPLETE`, and Enter (T11.1, T11.3) starts a new line inside the string. The M11
+  review saw this at the prompt with agent-tui. T11.3's rows used a file and a
+  directory without blanks instead, and A§12 said it ran. bash, zsh and fish write
+  `my\ dir/`, and xonsh `'my dir/'`: in each the word is whole. Decision 101
+  (interim): a quote that the insertion opened is closed after a directory or a
+  `nospace` value too, with no space after it. A quote the user typed stays open after
+  them, as zsh does (`cd 'my⇥` → `cd 'my dir/`). The next Tab still goes on: the
+  engine writes a closed word again whole (`cd 'my dir/'⇥` →
+  `'my dir/sub/`, checked with `--complete`).
+- **Files**: `src/xoxo/completion/quoting.py` (`_finish`, the module docstring),
+  `tests/completion/test_quoting.py`, `tests/completion/test_paths.py` or
+  `test_engine.py` (wherever a directory's insertion goes through the engine),
+  `tests/e2e/test_repl.py`, `tests/e2e/README.md` (scenario 4), `ARCHITECTURE.md`
+  (§12 "Continuation", §13.6, decision 101).
+- **Start**: T12.0a (independent of it).
+- **Done**:
+  1. `_finish(text, opener, cand, quote)`: with no typed quote (`quote` empty) and a
+     quote opened by this insertion (`opener` is `'` or `"`), a directory or a
+     `nospace` word gets the closing quote and no space. A typed quote stays open
+     after them (today). A finished word gets the closer and one space (today). The
+     substitution path (`raw`) calls `_finish` too: `ls $HOME/my⇥` → `ls $HOME/'my
+     dir/'`. Python strings (`_python_string`) never close (A§13.6), unchanged.
+  2. Rows in `test_quoting.py`'s table: `("ls ¦", dir_("my dir"), "ls 'my dir/'")`,
+     `("ls sub/¦", dir_("my dir"), "ls 'sub/my dir/'")`, `("ls ~/¦", dir_("a b"),
+     "ls ~/'a b/'")`, `("ls --prefix=~/¦", dir_("my dir"), "ls --prefix=~/'my dir/'")`,
+     `("ls ¦", file("a b", nospace=True), "ls 'a b'")`, `("ls ~/Do¦", Candidate("~/Docs
+     x/", "value", nospace=True), "ls ~/'Docs x/'")`, and a `raw` row with
+     `$HOME/`. Unchanged: `("ls 'my d¦", dir_("my dir"), "ls 'my dir/")`, `('ls "my d¦',
+     dir_("my dir"), 'ls "my dir/')`, `("ls 'x¦", file("y", nospace=True), "ls 'y")`,
+     `("ls sr¦", dir_("src"), "ls src/")`, `("ls ¦", dir_("it's"), "ls it\\'s/")`. Change
+     the section comment "directories keep the quote open" to say whose quote. The
+     round-trip property `test_words_round_trip` passes unchanged: `close_quote` closes
+     only what is still open. A next-Tab row: the context of `cd 'my dir/'¦` offers
+     `'my dir/sub/'` for a directory `sub` (engine or `--complete` row).
+  3. e2e (`test_repl.py`): add the row T11.3 meant next to
+     `test_one_candidate_leaves_no_menu_so_enter_runs_the_line`. With a directory
+     `my dir/`: `cd my`, Tab, Enter, then `pwd`, Enter prints `…/my dir`. A second row:
+     `cd 'my`, Tab, Enter runs nothing (the user's quote stays open, the input
+     continues), then `\x03` and ^D, as T11.1's incomplete row.
+  4. Docs: scenario 4 (`ls my` Tab gives `ls 'my dir/'`; `cd my` Tab ⏎ goes there; `ls
+     'my` Tab keeps the user's quote open); A§12 "Continuation" (T12.0b built: `cd
+     my⇥⏎` runs); A§13.6 and decision 101 "(T12.0b, built)".
+  5. `-m perf` (F2: the insertion of every candidate goes through `_finish`); the 3.12
+     suite (`UV_PROJECT_ENVIRONMENT=/tmp/xoxo-py312 uv run --python 3.12 pytest -n
+     auto`); by hand with agent-tui, temp HOME: `cd my⇥⏎` then `pwd`; `cd my⇥⇥`
+     (`sub/` inside); `cd 'my⇥` then `'` and ⏎.
+- **Refs**: A§12 "Continuation", A§13.6, decisions 86, 97, 101; completion study P7
+  and §4.7 (left as written: A§13.6 records the change).
+- **Pitfalls**: the highlighting of a closed word `'my dir/'` and its `status`
+  (`COMPLETE`) need no change, but check both rows. ptk sees a candidate that rewrites
+  the typed `my`, so it leaves a menu of one, and T11.3's Enter rule closes it: check
+  that with the e2e row, not only the unit rows. Do not touch the ranking or the
+  display text (`display` stays `my dir/`).
 
 ### T12.1 Design: a clause on the next line lines up with its header (an Opus session of its own, no code)
 
 - Read the author's note 1, S§2 "One-line blocks", S§15 (the settled "`else` binds to
   the innermost header"), decisions 91–95 and their rows, A§7.3 (`@ ` before a compound
   header), A§8.1 (the nesting plan: levels, slots, the accept table, decision 93), A§9.2
-  (the rewriting with tabs), A§12 (`status`, `continuation_indent`, Alt+Enter),
+  (the rewriting with tabs), A§12 (`status`, `continuation_indent` as T11.1 left it:
+  its step only when the last line is not indented past the header's line; Enter
+  away from the end, decision 97; Alt+Enter),
   A§12.1 and A§13.9 (what highlighting and the shadow read of nested lines),
   `NOTES/2026-11-18_nested-blocks-design.md` (§2, Q3, Q6) and Coconut's "Statement
   Nesting".

@@ -151,7 +151,7 @@ def _misplaced(state: ScanState, pos: int, start: Start) -> bool:
             "end the line after `match …:`",
         )
         return True
-    if start.sigil is Tok.DECORATOR_AT:
+    if start.sigil is Tok.DECORATOR_AT and not start.at_keyword:  # `@if`: its own
         state.error_at(
             pos,
             pos + 1,

@@ -276,7 +276,7 @@ def test_xonshs_cd_returns_the_triple_and_has_no_threading_attribute() -> None:
     os.chdir(dirstack.XSH.env["OLDPWD"])
 
 
-def test_the_builtins_xonsh_links_are_known(xonsh_session: XonshBackend) -> None:
+def test_the_builtins_xonsh_links_are_known() -> None:
     """Completion leaves out the names `XSH.load` adds to `builtins` (except `aliases`,
     decision 73); an xonsh upgrade that adds one shows here. A fresh process: in this
     one xonsh may be loaded already, and the diff around `XSH.load` empty."""

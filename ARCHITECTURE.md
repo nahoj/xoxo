@@ -35,6 +35,11 @@ author's notes of that day, `NOTES/2026-11-18_author-notes.md`; M12 outlined): �
 carapace, xonsh's builtins), §17 (84 answered, 86 and 56 updated, 92–93 to be revisited
 by T12.1, 97–100 new), §18, §20. Each planned change says "(T11.n, planned)" until its
 task builds it.
+After the M11 review (2026-11-18, M11 accepted with fixes T12.0a–b): §5.2 (the package
+module), §7.3 (`@if` after a colon or a `;`), §10.6 and §19 (xonsh reaps a pipeline's
+last process twice: its status can read 0, T12.0a), §12 ("Continuation": `cd my⇥⏎` with
+a quoted directory still continues the quote), §13.6 (a quote that Tab opened is closed
+after a directory: T12.0b), §17 (98 built, 101 new), §18, §20.
 
 This document is the input for the build plan. It fixes the module layout, the data
 structures, the seams and the interim answers to the spec's open questions (§17). Where
@@ -280,6 +285,8 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
   runtime data through `completion.sources.Sources` (§13.2), never through xonsh.
 - `shell`: everything. `shell.startup` is the only code that instantiates
   `XonshBackend`.
+- The package module `xoxo` (`__init__.py`): `runtime.types` only, inside a module
+  `__getattr__` (PEP 562), so `import xoxo` loads nothing more (M11, T11.4, decision 99).
 - `prompt_toolkit` is imported only by `shell` and `completion/ptk.py`.
 - `jedi` (M8) is imported only by `completion/providers/jedi.py`, and only from the
   warm-up thread or the jedi worker (never before the first prompt, F5).
@@ -690,7 +697,9 @@ matching frame. Rules, tried in order:
    `@json curl …` → `curl … |> json.loads`). An identifier that is a
    hard keyword (`@if a:`, `@for …`, `@import os`) is never a decorator: the ERROR
    says "`@ ` needs a space before `if`" with the hint "`@ if …`"; soft keywords
-   (`@match`) stay decorator names.
+   (`@match`) stay decorator names. The same message after a header colon or a `;`
+   (`for x in y: @if x: f(x)`), where any other decorator is "a decorator starts its own
+   line" (M11 review).
 4. **Assignment (OPEN-1).** Lex the first word with U word rules (quotes respected); if
    the next token after whitespace is a standalone assignment operator (`=`, `+=`, `-=`,
    `*=`, `/=`, `//=`, `%=`, `**=`, `@=`, `&=`, `|=`, `^=`, `>>=`, `<<=`) followed by
@@ -1466,7 +1475,7 @@ backend cannot word it differently.
 |---|---|
 | `__init__(namespace)` | `xonsh.built_ins.XSH.load(ctx=namespace, execer=xonsh.execer.Execer(filename="<xonsh>"))`; then pins `XONSH_SUBPROC_CMD_RAISE_ERROR=False`, `XONSH_CAPTURE_ALWAYS=False` (these change what `hiddenobject` does) and `XONSH_INTERACTIVE=False` until `setup_interactive` (M6: xonsh printed a job-information dict for every background job of a script otherwise). T7.0d also removed the 13 decorator aliases (`@thread`, `@json`, `@error_raise`, … : every alias whose name starts with `@`) from `XSH.aliases` (decision 64), and T7.1 adds `source-xonsh` as a second name for xonsh's `source` (decision 56); T11.5 then replaces `source` by xoxo's (`define_source`, §12 "`source`"). xonsh's `Execer` stays `XSH.execer` for xonsh's own needs (string aliases, `source`), so xonsh code is never parsed as xoxo (review R5). No `.xonshrc`, no xontribs. |
 | `start` | build `cmds`: each `Command` → `[*argv, *redir_tuples]`, joined by `"\|"`, plus `"&"` when background; `Redirect` → `("<", p)`, `(">", p)`, `(">>", p)`, `("2>", p)`, `("2>>", p)`, `("2>&1",)`, `("1>&2",)`; `envs` parallel to `cmds` (xonsh indexes it by position in `cmds`, so `"\|"` and `"&"` entries get `None`; each command gets `dict(c.env) or None`); `xonsh.procs.specs.run_subproc(cmds, captured="hiddenobject", envs=envs)`. `XonshError` from opening a target → `RedirectError` (message without xonsh's `xonsh: ` prefix). xonsh also raises `XonshError` ("Multiple redirections for stdout", "Multiple inputs for stdin") for a stdout redirect on a command before `\|`, a stdin redirect after one, and one fd redirected twice; the parser rejects those first (decision 46), so this path is a fallback. Dups as xonsh runs them: `2>&1` → stderr follows stdout's final target; `1>&2` → stdout goes to the stderr the command started with, whatever the order (decision 28). `run_subproc` raises `SystemExit` after `exit` (leaving `XSH.exit` set): caught, `start` returns a finished proc with that status, and `take_exit` reports it. Returns `XonshProc(cp)`. |
-| `XonshProc.wait` | `cp.end()`; `cp.proc is None` (xonsh started nothing, e.g. a command not found anywhere in the pipeline) → `(127,) * len(commands)`; else `cp.pipestatus` with negative `-n` → `128+n`, `None` (stopped) → 148. |
+| `XonshProc.wait` | `cp.end()`; `cp.proc is None` (xonsh started nothing, e.g. a command not found anywhere in the pipeline) → `(127,) * len(commands)`; else `cp.pipestatus` with negative `-n` → `128+n`, `None` (stopped) → 148. M11 review: in a pipeline of two or more commands xonsh reaps the last process twice, so under load its status can read 0. The main thread's `xonsh.procs.jobs.wait_for_active_job` reaps it with a raw `os.waitpid` (`proc_untraced_waitpid`) and then sets `proc.returncode`. Meanwhile `PrevProcCloser`'s thread calls `proc.poll()`, whose `waitpid` gets ECHILD, and CPython's `Popen` then sets `returncode = 0` (its fallback for an unknown status). The review measured `sh -c 'exit 2' \| cat \| sh -c 'exit 5'` 400 times with 12 busy loops on 8 cores: `(2, 0, 0)` 10 times, never unloaded. (T12.0a, planned) a wrapper of `proc_untraced_waitpid` holds that `Popen`'s `_waitpid_lock` across the `waitpid` and the assignment, so a concurrent `poll()` returns `None` and tries again. |
 | `env`, `env_str` | `XSH.env`, `XSH.env.get_detyped(name)` |
 | `dirstack` | `xonsh.dirstack.DIRSTACK` |
 | `chdir` | `os.chdir(path)`; `XSH.env["OLDPWD"]` = previous cwd, `XSH.env["PWD"] = os.getcwd()` |
@@ -1560,9 +1569,13 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   `continuation_indent` adds its step only when the last line is not already indented
   past the header's own line, so Enter on the still-empty first line of a block keeps
   four spaces (eight before).
-  (T11.3) A menu that holds one candidate (already in the text: ptk leaves it
-  open when the candidate rewrites the text before the cursor, `cd my⇥` → `cd 'my
-  dir/`) does not hold Enter back: it closes and Enter goes on, so `cd my⇥⏎` runs.
+  (T11.3, built) A menu that holds one candidate (already in the text: ptk leaves it
+  open when the candidate rewrites the text before the cursor, `echo my⇥` → `echo 'my
+  file.txt' `) does not hold Enter back: it closes and Enter goes on, so `echo my⇥⏎`
+  runs. Not yet for a directory whose name needs quoting (M11 review): `cd my⇥` gives
+  `cd 'my dir/` with the quote open (§13.6), so Enter continues the string on a new
+  line. (T12.0b, planned) Tab closes a quote it opened, also after a directory
+  (decision 101), and `cd my⇥⏎` runs.
 - **`status(text)`** (spec §10, review "Incomplete input"): `INCOMPLETE` when, at the
   end of the text, the scanner's stack holds an unclosed quote, bracket, `$(`, `![`,
   `!(`, `@(` or group; or the last token is a trailing continuation operator or backslash; or
@@ -1954,7 +1967,12 @@ marker `carapace: timed out` / `carapace: failed` (criterion P4); a missing bina
   specials → open `'…`; a name with `'` → backslash escapes. In an open `'`: raw, `'` →
   `'\''`. In an open `"`: escape `\\ \" \$` and `\@` before `(`. Directories keep the
   quote open and end with `/`; finished words get the closing quote and one space.
-  Provider `nospace` honoured. `${NAME` completes to `${NAME}`. Python strings use
+  Provider `nospace` honoured. (T12.0b, planned; decision 101, M11 review) A quote that
+  the insertion opened is closed after a directory or a `nospace` value too, with no
+  space (`cd my⇥` → `cd 'my dir/'`, as xonsh writes it), so the word is whole and Enter
+  runs it. A quote the user typed stays open after them (`cd 'my⇥` → `cd 'my dir/`, as
+  zsh). The next Tab still goes on: a closed word is written again whole
+  (`cd 'my dir/'⇥` → `'my dir/sub/'`). `${NAME` completes to `${NAME}`. Python strings use
   Python escaping. In an open `'''`/`"""`: as in the one-quote form, and a finished
   word is closed with the triple quote.
 - Words with a substitution (`Word.value is None`): the paths provider resolves a leading
@@ -2482,9 +2500,10 @@ spec). Everything is chosen to be cheap to change later.
 | 95 | Lowering of nested lines | A§8.1, A§9.2 (M9) | Rewrite to indented Python before `ast.parse`: a nest point becomes a newline and leading tabs, one per virtual level, and the lines of its block (and clause lines bound to an inner header) get the same tabs; `syntax.nesting` decides the depths, Python parses the blocks and reports indentation errors. `PosMap` maps offsets; `line N` in Python's messages and the warnings of `ast.parse` are mapped to source lines. Not: building the blocks in the parser. | A§1 principle 2; a leading tab shifts every width uniformly under Python's tab rule and its consistency check; Coconut also compiles to indented text. | no |
 | 96 | jedi: the line's headers in the shadow | A§13.9 (M9) | Interim: when the statement at the cursor follows header colons on its line, the shadow carries those headers as indented Python, and a plain chain whose first name a header binds (`for p in ps: p.na⇥`) goes to jedi instead of the static path's "`p` is not defined". Options: (a) nothing (the marker, as M8); (b) the interim; (c) also the headers of earlier lines that enclose the cursor. Built in T9.7 (b); a header's comprehension and lambda names are not its bindings (T10.0c). | the INTENT's own example (`with …: for …: print(line.st⇥`) gets candidates; a function of the text (P1), source only (P2). | yes (light) |
 | 97 | Enter away from the end | A§12 "Continuation" (M11, the author's note 2) | (T11.1, built) Enter runs a whole input (`COMPLETE` or `INVALID`) wherever the cursor is on its last line with text; with text on a line below the cursor it inserts a newline at the cursor; an incomplete input is continued as before; Alt+Enter is always a newline. Options: (a) the interim (xonsh's and IPython's rule); (b) also with text below the cursor (a newline inside a recalled block then needs Alt+Enter). | the author: "when the command may be complete, Enter should submit it"; xonsh runs a line that compiles wherever the cursor is, and inserts a newline when text follows below. | yes (light) |
-| 98 | Keys of the suggestion and the history | decision 5 (M11, the author's note 4) | (T11.2, planned) xonsh's keys: Alt+Right and Ctrl+Right take a word of the grey suggestion (ptk's Alt+F piece) and move a word without one; Up and Down with text before the cursor walk the entries that start with it (ptk's `enable_history_search`, xonsh's default). Right, Ctrl+F, Ctrl+E and Alt+F stay ptk's; Tab stays completion. Options: (a) the interim; (b) Up as before (ptk's default, decision 5) and only the word keys. | the author looked for the key with Tab, Up and Alt+Right, xonsh's habits; both are ptk features (decision 5 asks for nothing beyond ptk's own). | yes (light) |
+| 98 | Keys of the suggestion and the history | decision 5 (M11, the author's note 4) | (T11.2, built) xonsh's keys: Alt+Right and Ctrl+Right take a word of the grey suggestion (ptk's Alt+F piece) and move a word without one; Up and Down with text before the cursor walk the entries that start with it (ptk's `enable_history_search`, xonsh's default). Right, Ctrl+F, Ctrl+E and Alt+F stay ptk's; Tab stays completion. Options: (a) the interim; (b) Up as before (ptk's default, decision 5) and only the word keys. | the author looked for the key with Tab, Up and Alt+Right, xonsh's habits; both are ptk features (decision 5 asks for nothing beyond ptk's own). | yes (light) |
 | 99 | Where the runtime names live | S§13, decision 51 (M11) | `from xoxo import CommandError, Result, Job` (lazy, so `import xoxo` loads nothing more); they are not bound in the session's namespace. Options: (a) the interim (Python's habit: import what you name); (b) also bound in every session, as xonsh links `XonshCalledProcessError` into `builtins`. | S§13 names them and XONSH.md says `$(…)` raises `CommandError`, but no session could name it (`except CommandError` was a `NameError`); `subprocess.CalledProcessError` keeps working (decision 51). | yes (light) |
 | 100 | `source FILE` | S§13, decision 56 (M11) | (T11.5, built) The file runs as a script in the session's namespace (decision 18's rules: a failed command stops it; its status is `source`'s, judged by the caller's rule); `source FILE ARGS…` sets `sys.argv` to `[FILE, *ARGS]` while it runs (without ARGS, unchanged); the path is relative to the working directory (no `$PATH` search, bash's `sourcepath`); a syntax error in a file not named `.xo` adds a hint toward `source-bash` and `source-xonsh`; `source` alone: status 2; `exit` in the file ends the shell. Not covered: `source` in a capture or a pipeline. | bash's behaviour where it has one; scripts already follow decision 18; `.venv/bin/activate` is the file most `source`d by hand, and `source-bash` runs it. | yes (light) |
+| 101 | Tab after a directory whose name needs quoting | A§13.6, completion study P7 (M11 review) | Interim (T12.0b, planned): a quote that the insertion opened is closed after a directory or a `nospace` value too, with no space after it (`cd my⇥` → `cd 'my dir/'`, xonsh's spelling); a quote the user typed stays open after them (`cd 'my⇥` → `cd 'my dir/`, zsh's). Options: (a) the interim; (b) backslashes for a name whose only specials are blanks (`cd my\ dir/`, as bash, zsh and fish write it), quotes otherwise; (c) as M11 left it, the quote open (Enter then continues the string). | M11's exit criterion `cd my⇥⏎` failed for a directory with a blank: the open quote made the input incomplete, so Enter went to a new line inside the string. The next Tab still continues, since a closed word is written again whole (checked with `--complete`). | yes (light) |
 
 
 ## 18. MVP scope
@@ -2580,11 +2599,14 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   a menu that held Enter back; smart case did not reach carapace's file values,
   decision 86), and §20's polish: `from xoxo import CommandError, Result, Job`
   (decision 99), messages for a bare `$(…)` and `@if`, xonsh's builtins out of `@ ⇥`,
-  `source FILE` (decisions 56, 100), the tests' `pty.fork` warning. No SPEC change. Built by T11.1–T11.7 (2026-11-18); the M11 review follows.
+  `source FILE` (decisions 56, 100), the tests' `pty.fork` warning. No SPEC change. Built by T11.1–T11.7 (2026-11-18).
+  Reviewed 2026-11-18 and accepted with fixes. T12.0a: xonsh reaps a pipeline's last
+  process twice, so under load a failed last command reads 0. T12.0b: `cd my⇥⏎` with a
+  quoted directory, decision 101. The review fixed `@if` after a colon itself.
 - **M12 Clause lines in Python's columns** (outline): the author's note 1, a clause on
   the line after a one-line nested block lines up with its header as in Python
   (`@ if a: x()` ⏎ `  else: y()`); a SPEC change of S§2 designed by T12.1, which
-  revisits decisions 92 and 93.
+  revisits decisions 92 and 93. The M11 review's fixes (T12.0a–b) come first.
 
 
 ## 19. Risks
@@ -2593,7 +2615,10 @@ then polish. Each is a milestone with the same loop (implementer, then review).
    into the capture. Acceptable for a single-threaded shell; documented.
 2. **xonsh internals.** `_setup_controlling_terminal` is private; `run_subproc`, the
    redirect tuple forms, `XSH.exit` and `DIRSTACK` are internal. Mitigation: exact
-   version range and `test_xonsh_compat.py`.
+   version range and `test_xonsh_compat.py`. xonsh's own threads can race with its main
+   thread. The M11 review found one: two reapers of a pipeline's last process, so a
+   status could read 0 under load (§10.6). T12.0a wraps `proc_untraced_waitpid`, so a
+   compat row pins it.
 3. **Per-command overhead.** ≈ 28 ms per `/bin/true` on xonsh (E1; the Oils study saw
    17–36 ms). Loops over many commands in scripts will feel slow. Accepted for now; the
    `Backend` seam is where a faster runtime goes.
@@ -2671,4 +2696,13 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   M11: hints for bash's compound syntax (`for f in *.txt; do …; done`, `if [ … ]; then`
   give Python's "invalid syntax"); `$((…))` runs its text as a command; xonsh's
   two-line exception when one of its own aliases fails (`source-xonsh` of a missing
-  file: `Exception in {'cls': 'ProcProxy', …}`).
+  file: `Exception in {'cls': 'ProcProxy', …}`). From the M11 review:
+  - A script that catches a failed `$(…)` (`except CommandError:`) and ends with a
+    Python statement exits with that command's status. A script's status is `$?`, the
+    last command's (decisions 30, 49), so `print` changes nothing.
+  - A sourced file whose command fails is reported twice: its own error, then
+    `source FILE: exit status N`. That is the caller's failure rule. Under
+    `if $ source f.xo:` the file's error still shows.
+  - The hint for a bash file names `source-xonsh FILE` for that same file (T11.5's
+    wording). A venv made by uv has `activate.xsh` beside it; one made by
+    `python -m venv` has none.
