@@ -15,12 +15,16 @@ from xoxo.runtime import Session
 from xoxo.shell.sources import SessionSources
 
 
-def session_completer(session: Session) -> Completer:
-    """The completer over a running session."""
+def session_completer(
+    session: Session,
+    on_markers: Callable[[tuple[str, ...], Document], None] | None = None,
+) -> Completer:
+    """The completer over a running session; ``on_markers`` is told what each
+    completion has to say outside the menu."""
     from xoxo.completion import Engine
     from xoxo.completion.ptk import XoxoCompleter
 
-    return XoxoCompleter(Engine(SessionSources(session)))
+    return XoxoCompleter(Engine(SessionSources(session)), on_markers)
 
 
 class LazyCompleter(Completer):

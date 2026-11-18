@@ -73,6 +73,10 @@ def _attributes(
     obj = namespace.get(first, _MISSING)
     if obj is _MISSING:
         obj = vars(builtins).get(first, _MISSING)
+    if obj is _MISSING:
+        return iter(
+            ()
+        ), f"python: `{first}` is not defined, so its attributes are unknown"
     for name in rest:
         if obj is _MISSING:
             break

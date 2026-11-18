@@ -94,13 +94,15 @@ def _wants_file(entry: os.DirEntry[str], *, dirs_only: bool, executables: bool) 
 def _typed(ctx: PathContext, sources: Sources) -> _Typed:
     if isinstance(ctx, PyStrPath):
         return _split(_python_value(ctx.prefix, ctx.quote))
+    start = ctx.value_start if isinstance(ctx, CmdArg) else 0  # `--opt=value`
+    prefix = ctx.prefix[start:]
     if not ctx.raw:
-        return _split(ctx.prefix)
+        return _split(prefix)
     # Source text: split at the last `/` of the text, then decode each side.
-    slash = ctx.prefix.rfind("/") + 1
+    slash = prefix.rfind("/") + 1
     if not slash:
         raise _Refused("paths: no directory before a substitution")
-    decoded = _decode_source(ctx.prefix, slash, sources)
+    decoded = _decode_source(prefix, slash, sources)
     return _Typed(*decoded)
 
 
@@ -186,6 +188,8 @@ def _tilde_is_real(ctx: PathContext) -> bool:
     source text: a quote before the `~` shows in it.)"""
     if isinstance(ctx, PyStrPath):
         return False
+    if isinstance(ctx, CmdArg) and ctx.value_start:
+        return ctx.value_tilde
     return ctx.word.tilde
 
 

@@ -54,6 +54,12 @@ class CmdArg:
     prefix: str
     quote: Quote
     span: Span
+    # `--opt=value`, `a=b`: where the value starts in ``prefix`` (just after the first
+    # unquoted `=` that is not the word's first character), else 0. Paths complete the
+    # value only; ``value_tilde``: it starts with a `~` that is the home directory
+    # (decision 59).
+    value_start: int = 0
+    value_tilde: bool = False
 
     @property
     def word(self) -> Word:
@@ -122,10 +128,13 @@ class User:
 @dataclass(frozen=True, slots=True)
 class CaptureFlags:
     """The flag word right after `$(`, `![` or `!(` (`$(-e`): one more letter. ``span``
-    is empty, at the cursor."""
+    is empty, at the cursor. ``opener`` is the form's opener and ``typed`` the letters
+    already after the `-`: what a letter changes depends on both (SPEC §4.3)."""
 
     prefix: str
     span: Span
+    opener: str = "$("
+    typed: str = ""
 
 
 @dataclass(frozen=True, slots=True)

@@ -53,12 +53,17 @@ def name(
 
 
 def arg(
-    *argv: str | Word, prefix: str = "", quote: Quote = "", raw: str | None = None
+    *argv: str | Word,
+    prefix: str = "",
+    quote: Quote = "",
+    raw: str | None = None,
+    value: int = 0,
+    tilde: bool = False,
 ) -> Expected:
     """The words are plain strings (raw = value) or ``Word``; the last is the one typed."""
     words = tuple(Word(w, w) if isinstance(w, str) else w for w in argv)
     raw = quote + prefix if raw is None else raw
-    return lambda c: CmdArg(words, prefix, quote, _span(c, raw))
+    return lambda c: CmdArg(words, prefix, quote, _span(c, raw), value, tilde)
 
 
 def redir(
@@ -86,9 +91,9 @@ def user(prefix: str = "") -> Expected:
     return lambda c: User(prefix, _span(c, prefix))
 
 
-def flags() -> Expected:
+def flags(opener: str = "$(", typed: str = "") -> Expected:
     """The flag word after `$(`, `![`, `!(`: one more letter at the cursor."""
-    return lambda c: CaptureFlags("", Span(c, c))
+    return lambda c: CaptureFlags("", Span(c, c), opener, typed)
 
 
 def nothing(reason: str) -> Expected:
@@ -149,19 +154,28 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("13", f"echo ${{HO{CURSOR}", env("HO", braced=True)),
     ("13", f'echo "${{HO{CURSOR}', env("HO", braced=True, in_dq=True)),
     ("14", f"echo '$HO{CURSOR}", arg("echo", Word("'$HO", "$HO"), prefix="$HO", quote="'")),
-    ("15", f"echo ${{HOME:-{CURSOR}", arg("echo", sub("${HOME:-"), prefix="")),
-    ("15", f"echo ${{HOME:-/t{CURSOR}", arg("echo", sub("${HOME:-/t"), prefix="/t")),
+    ("15", f"echo ${{HOME:-{CURSOR}", arg("echo", "", prefix="")),
+    ("15", f"echo ${{HOME:-/t{CURSOR}", arg("echo", "/t", prefix="/t")),
+    ("15", f"cat ${{X:-/us{CURSOR}", arg("cat", "/us", prefix="/us")),
     ("18", f'echo "$(git log -1 --format="%{CURSOR}',
-     arg("git", "log", "-1", Word('--format="%', "--format=%"), prefix="--format=%", quote='"', raw='--format="%')),
+     arg("git", "log", "-1", Word('--format="%', "--format=%"), prefix="--format=%", quote='"', raw='--format="%', value=9)),
+    ("19", f"ls --prefix=/us{CURSOR}", arg("ls", "--prefix=/us", prefix="--prefix=/us", value=9)),
+    ("19", f"ls a=b{CURSOR}", arg("ls", "a=b", prefix="a=b", value=2)),
+    ("19", f"ls --prefix=~/{CURSOR}", arg("ls", "--prefix=~/", prefix="--prefix=~/", value=9, tilde=True)),
+    ("19", f"ls --prefix={CURSOR}", arg("ls", "--prefix=", prefix="--prefix=", value=9)),
+    ("19", f"ls =x{CURSOR}", arg("ls", "=x", prefix="=x")),  # a leading `=` is no option
+    ("19", f"ls '--a=b{CURSOR}", arg("ls", Word("'--a=b", "--a=b"), prefix="--a=b", quote="'")),
+    ("19", f"ls -x --o=/{CURSOR}", arg("ls", "-x", "--o=/", prefix="--o=/", value=4)),
     ("err", f"echo ![ls].{CURSOR}", nothing("`![…]` and `!(…)` are not words")),
     ("err", f"echo print($(ls).{CURSOR}", nothing("`(` inside a word")),
     ("err", f"ls (x) fo{CURSOR}", arg("ls", sub("(x)"), "fo", prefix="fo")),
     ("cf", f"x = $(-{CURSOR}", flags()),
     ("cf", f"echo $(-{CURSOR}", flags()),
-    ("cf", f"x = $(-e{CURSOR}", flags()),
-    ("cf", f"x = ![-{CURSOR}", flags()),
-    ("cf", f"![-o{CURSOR}", flags()),
-    ("cf", f"x = !(-{CURSOR}", flags()),
+    ("cf", f"x = $(-e{CURSOR}", flags("$(", "e")),
+    ("cf", f"x = ![-{CURSOR}", flags("![")),
+    ("cf", f"![-o{CURSOR}", flags("![", "o")),
+    ("cf", f"![-oe{CURSOR}", flags("![", "oe")),
+    ("cf", f"x = !(-{CURSOR}", flags("!(")),
     ("cf", f"x = ![-o {CURSOR}", name("", start=False)),  # commands, after the flag word
     ("cf", f"x = $(-eO ls {CURSOR}", arg("ls", "")),
     ("cf", f"x = $(a -{CURSOR}", arg("a", "-", prefix="-")),  # not right after the opener

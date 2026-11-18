@@ -61,13 +61,15 @@ def test_the_display_and_meta_come_from_the_engine() -> None:
     )
 
 
-def test_a_marker_is_shown_and_inserts_nothing() -> None:
-    (marker,) = completions("# a comment", completer())
-    assert (marker.text, marker.start_position, marker.display_text) == (
-        "",
-        0,
-        "a comment",
+def test_a_marker_is_given_to_the_shell_and_is_not_a_candidate() -> None:
+    told: list[tuple[tuple[str, ...], str]] = []
+    shell = XoxoCompleter(
+        Engine(FakeSources()), lambda markers, doc: told.append((markers, doc.text))
     )
+    assert completions("# a comment", shell) == []  # nothing for ptk to apply
+    assert told == [(("a comment",), "# a comment")]
+    completions("ls ", shell)
+    assert told[-1][0] == ()  # told each time, also when there is nothing to say
 
 
 # --- the REPL --------------------------------------------------------------------
@@ -300,3 +302,47 @@ def test_the_engine_counts_and_withholds_the_names() -> None:
     assert engine.complete("", 0, all_names=False).items == ()
     assert len(engine.complete("", 0).items) == len(NAMES) + len(STATEMENT_KEYWORDS)
     assert len(engine.complete("a", 1, all_names=False).items) > 0
+
+
+# --- markers outside the menu (T7.9) ---------------------------------------------------
+
+
+def test_a_marker_shows_in_the_toolbar_until_the_next_key(tmp_path: Any) -> None:
+    """`ls nosuch/⇥` has no candidate: the reason shows below the prompt, and goes
+    with the next keystroke."""
+    backend = FakeBackend()
+    session = Session(backend, {})
+    session.namespace["__xoxo__"] = session.ops
+    sources = FakeSources(cwd=str(tmp_path))
+    seen: list[str | None] = []
+    with create_pipe_input() as pipe:
+        shell = Repl(
+            session,
+            input=pipe,
+            output=DummyOutput(),
+            completer=None,
+        )
+        shell.completer = XoxoCompleter(Engine(sources), shell._show_markers)
+        shell.prompt.completer = shell.completer  # type: ignore[assignment]
+
+        def toolbar() -> str | None:
+            bar = shell.prompt.bottom_toolbar
+            return None if bar is None else str(bar())  # type: ignore[operator]
+
+        def type_keys() -> None:
+            pipe.send_text("ls nosuch/")
+            time.sleep(0.1)
+            pipe.send_text(TAB)
+            time.sleep(0.5)
+            seen.append(toolbar())
+            pipe.send_text("x")
+            time.sleep(0.2)
+            seen.append(toolbar())
+            pipe.send_text("\x15" + CTRL_D)
+
+        typist = threading.Thread(target=type_keys)
+        typist.start()
+        shell.run()
+        typist.join()
+    assert seen[0] is not None and "No such file or directory" in seen[0]
+    assert seen[1] is None

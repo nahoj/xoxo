@@ -294,7 +294,7 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `completion.sources` | runtime data for completion | `Sources` protocol (§13.2) | – |
 | `completion.routes` | routing table | `ROUTES: dict[type[Context], Provider \| None]`, `route(ctx, sources) -> Provider \| None` (at most one provider per context, §13.3); an alias is routed as typed (`Sources` cannot expand one) | providers |
 | `completion.providers.*` | candidate producers | each: `provide(ctx, sources) -> ProviderResult` | sources, contexts |
-| `completion.providers.flags` | capture flags (M6) | `provide(ctx: CaptureFlags, sources)`: `o`, `e`, `O`, `E` with a one-word description | contexts, results |
+| `completion.providers.flags` | capture flags (M6) | `provide(ctx: CaptureFlags, sources)`: the letters `o`, `e`, `O`, `E` that change something, given the opener and the letters typed (T7.9), with a description | contexts, results |
 | `completion.rank` | ordering | `rank(cands, prefix) -> list[Candidate]` | – |
 | `completion.quoting` | insertion text | `insertion(cand, ctx) -> (text, start)` (§13.6) | contexts |
 | `completion.engine` | orchestration | `Engine(sources).complete(text, cursor) -> Completions` (never raises: a failure is a marker), `.context(text, cursor)`, `.warm_up()` (synchronous; the caller picks the thread, §13.7) | all above |
@@ -1411,9 +1411,9 @@ class Py:       base: PyBase; prefix: str; span: Span
                 # PyBase = Names() | Attr(chain: tuple[str, ...]) | Typed(cls)
                 #        | Module(dotted, members: bool)   # members: `from x import |`
 class PyStrPath: prefix: str; quote: str; span: Span          # inside a P string
-class CaptureFlags: prefix: str; span: Span                   # (M6) `$(-e|`: one more letter;
-                # span empty at the cursor. T7.9 adds the opener and the letters typed,
-                # so that only letters that change something are offered
+class CaptureFlags: prefix: str; span: Span; opener: str; typed: str  # `$(-e|`: one more
+                # letter; span empty at the cursor; `opener` (`$(`, `![`, `!(`) and the
+                # letters typed, so that only letters that change something are offered (T7.9)
 class Nothing:  reason: str
 Quote = Literal["", "'", '"', "'''", '"""']                   # the open quote, as written
 ```
@@ -1428,8 +1428,12 @@ context, decision 57); after the flag word, command position.
 Spans are offsets in the analyzed buffer. `prefix` is the unquoted text typed so far;
 for a word with a substitution (`$HOME/fo`, `@(d)/x`) its value is unknown, so `prefix`
 is the raw source text and `Word.value` is `None`: providers then work on the raw text
-(§13.6) and never evaluate the substitution. `CmdArg.prefix` is the whole word: a
-provider that completes the value part of `--opt=val` splits it itself.
+(§13.6) and never evaluate the substitution. `CmdArg.prefix` is the whole word;
+`CmdArg.value_start` (T7.9) says where the value of `--opt=value` / `a=b` starts in it
+(after the first unquoted `=` that is not the word's first character; 0 if none) and
+`value_tilde` whether it begins with a home-directory `~` (decision 59): the paths
+provider and the insertion use them, carapace is still asked about the whole word. The
+default of `${NAME:-…` is a `CmdArg` whose last word is the default alone (plain text).
 
 ### 13.2 Data sources (`completion.sources`)
 
@@ -1458,7 +1462,7 @@ dict-backed fake, which is what makes the runtime-independence property testable
 | `EnvVar` | `env` (prefix match; doc as meta) |
 | `User` | `users` (`pwd.getpwall()`, cached) |
 | `Py` | `python` (static, §13.5) |
-| `CaptureFlags` | `flags` (M6: `o`, `e`, `O`, `E` with a description, in that order) |
+| `CaptureFlags` | `flags` (`o`, `e`, `O`, `E` with a description, in that order; only those that change something: after `$(-` `e`, `O`; after `![-` `o`, `e`; T7.9) |
 | `Nothing` | none; the reason goes to the status line |
 
 At most one provider per context, so provider order never matters (study §4.2): the
@@ -1566,8 +1570,11 @@ xonsh's `CommandsCache` (not thread-safe: `XonshBackend.command_names` holds a l
 §10.6), `XSH.env` and the namespace (read only), and `functools.cache` lists (computed
 twice at worst). Free-threaded Python is not supported.
 
-A marker alone is not visible yet: ptk applies a lone completion and closes the menu
-(M7: show markers outside the menu).
+Markers are not menu rows (ptk applies a lone completion and closes the menu): the
+completer hands them to `on_markers`, and the REPL shows them in ptk's bottom toolbar
+(`Repl._show_markers`), cleared by the next change of the text or the cursor, and shown
+only while the buffer is the one asked about (T7.9). A terminal that does not answer
+cursor-position requests (the agent-tui harness) does not draw the toolbar at all.
 
 ### 13.8 Latency budgets and how they are tested
 
@@ -1594,6 +1601,9 @@ the number of candidates, so a slower machine or a larger `$PATH` can still exce
 30 ms there; the next step, if measured, is to stream items to ptk with the insertion
 computed per yielded item (time to menu = analysis + provider + rank, ≈ 10 ms). F3:
 carapace answers `ls -` in 25 ms and `git ` in 45 ms. Warm-up: 80 ms in its thread.
+**F2 in T7.9** (same machine, 5k synthetic commands, warm): an empty or one-letter prefix
+12.5-13 ms median, 14-17 ms p95; `cmd-1` 2.7 ms. Under 30 ms, so item 7 (streaming)
+is not done; the Tab on an empty name pays it only after "y" (decision 48).
 
 **F1 after M2 (review ruling).** Measured on Python 3.14 with dense mixed text (SPEC
 lines and blocks, ≈ 2.6 characters per token): the full scan costs ≈ 1 µs per character

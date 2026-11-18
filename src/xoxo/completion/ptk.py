@@ -5,11 +5,10 @@
 has changed meanwhile, which is all the "generation counter" the engine needs.
 """
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 from prompt_toolkit.completion import CompleteEvent, Completer, Completion
 from prompt_toolkit.document import Document
-from prompt_toolkit.formatted_text import FormattedText
 
 from xoxo.completion.engine import Engine
 
@@ -17,9 +16,16 @@ from xoxo.completion.engine import Engine
 class XoxoCompleter(Completer):
     """The completions of an ``Engine`` for the text before the cursor."""
 
-    def __init__(self, engine: Engine) -> None:
+    def __init__(
+        self,
+        engine: Engine,
+        on_markers: Callable[[tuple[str, ...], Document], None] | None = None,
+    ) -> None:
         self._engine = engine
         self._all_names = False
+        # Where the markers go: the shell shows them outside the menu, since a menu
+        # of only markers would be applied as a completion that inserts nothing.
+        self._on_markers = on_markers
 
     def empty_name_count(self, text: str, cursor: int) -> int | None:
         """The size of the list a Tab on an empty command name would open, or None
@@ -50,6 +56,5 @@ class XoxoCompleter(Completer):
                 display=item.display,
                 display_meta=item.meta,
             )
-        for marker in completions.markers:
-            # A marker is shown in the menu and inserts nothing.
-            yield Completion("", display=FormattedText([("italic", marker)]))
+        if self._on_markers is not None:
+            self._on_markers(completions.markers, document)

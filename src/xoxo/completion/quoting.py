@@ -91,7 +91,8 @@ def _word(
     """A name for the word of ``ctx``, whose typed part is ``ctx.prefix``."""
     prefix, quote, start, raw = ctx.prefix, ctx.quote, ctx.span.start, ctx.raw
     is_path = cand.kind in ("file", "dir")
-    slash = prefix.rfind("/") + 1 if is_path else 0
+    value = ctx.value_start if isinstance(ctx, CmdArg) and is_path else 0
+    slash = max(prefix.rfind("/") + 1, value) if is_path else 0  # `--opt=` stays
     name = cand.name + ("/" if cand.kind == "dir" else "")
     if raw:
         # Source text: keep it up to the last `/` and the quote that is open there.
@@ -100,8 +101,12 @@ def _word(
         return _finish(opener + body, opener, cand, quote), start + begin
     # A value: the whole word is written again, with the directory typed so far.
     full, head = prefix[:slash] + name, ""
-    if not quote and ctx.word.tilde and (tilde := _TILDE_PREFIX.match(full)):
-        head, full = tilde.group(), full[tilde.end() :]  # a real `~` stays unquoted
+    real_tilde = (
+        isinstance(ctx, CmdArg) and ctx.value_tilde if value else ctx.word.tilde
+    )
+    if not quote and real_tilde and (tilde := _TILDE_PREFIX.match(full, value)):
+        # a real `~` stays unquoted, after the `--opt=` that precedes it
+        head, full = full[:value] + tilde.group(), full[tilde.end() :]
     opener, body = _in_context(full, quote, start_of_word=not head, place=place)
     text = head + (quote or opener) + body
     return _finish(text, opener, cand, quote), start

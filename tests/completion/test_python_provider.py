@@ -62,7 +62,6 @@ ATTR_ROWS = [
     (Attr(("Plain",)), "", {"shared", "method", "__init__"}),
     (Attr(("plain",)), "", {"shared", "method", "own"}),  # class chain and instance
     (Attr(("plain", "method")), "__c", {"__call__"}),
-    (Attr(("nope",)), "", set()),
     (Attr(("os", "nope", "x")), "", set()),
     (Typed(str), "str", {"strip"}),
     (Typed(Result), "", {"returncode", "pipestatus", "out", "err", "cmd"}),
@@ -78,6 +77,18 @@ def test_attributes(base: PyBase, prefix: str, contains: set[str]) -> None:
     assert contains <= found
     assert found or not contains  # nothing is found only where nothing is expected
     assert result.marker is None
+
+
+def test_an_undefined_first_name_says_so() -> None:
+    """`x = os.pa⇥` before `import os`: not silent (T7.9)."""
+    result = run(Attr(("nope",)), "", os=os)
+    assert result.candidates == ()
+    assert (
+        result.marker == "python: `nope` is not defined, so its attributes are unknown"
+    )
+    result = run(Attr(("nope", "x")), "", os=os)  # the first name, not a later one
+    assert result.marker is not None and "`nope`" in result.marker
+    assert run(Attr(("os", "nope")), "", os=os).marker is None  # a missing attribute
 
 
 def test_instance_members_have_the_type_of_their_value() -> None:

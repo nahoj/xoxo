@@ -92,9 +92,42 @@ def _run(
     )
 
 
+_FILE_TAGS = ("files", "directories")
+
+
+def _sorted_file_lists(values: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The values in carapace's order, except that each run of one file tag is sorted
+    by the key of A§13.6 (`cat ~/⇥` came by codepoint, `cd ~/⇥` by casefold): the
+    other tags keep the order carapace chose, which may mean something."""
+    out: list[dict[str, Any]] = []
+    run: list[dict[str, Any]] = []
+
+    def flush() -> None:
+        run.sort(key=_path_key)
+        out.extend(run)
+        run.clear()
+
+    for value in values:
+        if run and value.get("tag") != run[0].get("tag"):
+            flush()
+        if str(value.get("tag", "")).startswith(_FILE_TAGS):
+            run.append(value)
+        else:
+            flush()
+            out.append(value)
+    flush()
+    return out
+
+
+def _path_key(value: dict[str, Any]) -> tuple[bool, str, str]:
+    name = str(value["value"])
+    return name.startswith(("_", ".")), name.casefold(), name
+
+
 def _result(document: dict[str, Any]) -> ProviderResult:
     """The candidates of carapace's JSON document, or its messages when it has none."""
     nospace = document.get("nospace") or ""
+    values = _sorted_file_lists(document["values"])
     found = tuple(
         Candidate(
             value["value"],
@@ -105,7 +138,7 @@ def _result(document: dict[str, Any]) -> ProviderResult:
             if isinstance(nospace, str)
             else bool(nospace),
         )
-        for value in document["values"]
+        for value in values
         if value["value"]
     )
     messages = [str(m) for m in document.get("messages") or []]

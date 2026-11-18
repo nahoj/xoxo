@@ -5,7 +5,9 @@ from pathlib import Path
 
 from prompt_toolkit import PromptSession
 from prompt_toolkit.auto_suggest import AutoSuggestFromHistory
+from prompt_toolkit.buffer import Buffer
 from prompt_toolkit.completion import Completer
+from prompt_toolkit.document import Document
 from prompt_toolkit.history import FileHistory, History, InMemoryHistory
 from prompt_toolkit.input import Input
 from prompt_toolkit.output import Output
@@ -49,7 +51,9 @@ class Repl:
         completer: Completer | None = None,
     ) -> None:
         self.session = session
-        self.completer = completer or LazyCompleter(lambda: session_completer(session))
+        self.completer = completer or LazyCompleter(
+            lambda: session_completer(session, self._show_markers)
+        )
         self.prompt: PromptSession[str] = PromptSession(
             multiline=True,
             key_bindings=make_bindings(self.completer),
@@ -62,6 +66,30 @@ class Repl:
             output=output,
         )
         self.count = 0
+        # Markers show in the bottom toolbar until the next keystroke.
+        self.prompt.default_buffer.on_text_changed += self._clear_markers
+        self.prompt.default_buffer.on_cursor_position_changed += self._clear_markers
+
+    def _show_markers(self, markers: tuple[str, ...], document: Document) -> None:
+        """What a completion says besides its candidates (a failure, a refusal, a
+        missing tool), from the completion thread: shown in the toolbar for as long as
+        the buffer is as it was when asked."""
+        buffer = self.prompt.default_buffer
+        if not markers:
+            self._clear_markers(buffer)
+            return
+        text = " | ".join(markers)
+
+        def toolbar() -> str:
+            return text if buffer.document == document else ""
+
+        self.prompt.bottom_toolbar = toolbar
+        self.prompt.app.invalidate()
+
+    def _clear_markers(self, buffer: Buffer) -> None:
+        if self.prompt.bottom_toolbar is not None:
+            self.prompt.bottom_toolbar = None
+            self.prompt.app.invalidate()
 
     def run(self) -> int:
         """Loop until ^D on an empty line or `exit`; return the exit status."""

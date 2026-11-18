@@ -47,6 +47,8 @@ from xoxo.syntax.tokens import (
     Token,
 )
 
+_OPENERS = {Tok.SUBST_OPEN: "$(", Tok.RESULT_OPEN: "![", Tok.JOB_OPEN: "!("}
+
 
 class Analyzer:
     """``analyze`` that resumes the scan of the last text (A§13.8, decision 44)."""
@@ -132,7 +134,10 @@ class _Reader:
         if not words or words[-1].end != self.cursor:
             return self._new_word()
         if self._is_flag_word(words):
-            return CaptureFlags("", Span(self.cursor, self.cursor))
+            assert self.frame.opener is not None
+            opener = _OPENERS[self.frame.opener]
+            typed = self.text[words[0].start + 1 : self.cursor]
+            return CaptureFlags("", Span(self.cursor, self.cursor), opener, typed)
         current = words[-1]
         assert self.last is not None
         if (error := current.error) is not None:
@@ -188,7 +193,26 @@ class _Reader:
             return User(prefix[1:], Span(current.start + 1, self.cursor))
         if len(args) == 1:
             return CmdName(word, prefix, self.quote, span, self._stmt_start())
-        return CmdArg(self._argv(args), prefix, self.quote, span)
+        start, tilde = self._value_start(current, word)
+        return CmdArg(self._argv(args), prefix, self.quote, span, start, tilde)
+
+    def _value_start(self, current: WordView, word: Word) -> tuple[int, bool]:
+        """For `--opt=value` and `a=b`: the offset of the value in the typed prefix, and
+        whether it starts with a home-directory `~`; (0, False) when there is no
+        unquoted `=` after the first character."""
+        for index, token in enumerate(current.tokens):
+            if token.kind is not Tok.W_TEXT:
+                continue
+            eq = self.text.find("=", max(token.start, current.start + 1), token.end)
+            if eq < 0:
+                continue
+            if word.value is None:  # source text: offsets are those of the text
+                start = eq + 1 - current.start
+            else:
+                before = decode(self.text, current.tokens[:index]) or ""
+                start = len(before) + eq + 1 - token.start
+            return start, self.text.startswith("~", eq + 1, token.end)
+        return 0, False
 
     def _variable(self, current: WordView, token: Token) -> Context:
         """`$NAME`, `${NAME` being typed; text after `${NAME:-` is a plain word."""
@@ -204,11 +228,10 @@ class _Reader:
             start = (
                 token.start + colon + (2 if text[colon + 1 :].startswith("-") else 1)
             )
-            args = self.view.args
             prefix = self.text[start : self.cursor]
-            return CmdArg(
-                self._argv(args), prefix, self.quote, Span(start, self.cursor)
-            )
+            # The default is a word of its own, plain text: paths complete in it.
+            argv = (*self._argv(self.view.args)[:-1], Word(prefix, prefix))
+            return CmdArg(argv, prefix, self.quote, Span(start, self.cursor))
         if text.endswith("}"):
             return Nothing("the variable is complete")
         return EnvVar(text[2:], True, self.in_dq, Span(token.start + 2, self.cursor))

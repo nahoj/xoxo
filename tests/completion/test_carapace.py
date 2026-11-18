@@ -123,6 +123,18 @@ def test_nospace_is_a_set_of_characters(fake: Path) -> None:
     ]
 
 
+def test_a_file_list_is_sorted_by_the_key_of_the_ranking(fake: Path) -> None:
+    """T7.9: carapace lists a directory by codepoint; within one file tag the order is
+    (hidden, casefold, name) as for our own paths."""
+    names = [c.name for c in ask("files ¦").candidates]
+    assert names == ["a", "B", "c", ".h", "_x"]
+
+
+def test_other_tags_keep_carapaces_order(fake: Path) -> None:
+    names = [c.name for c in ask("mixed ¦").candidates]
+    assert names == ["z", "A", "b", "a"]  # only the run of `files` is sorted
+
+
 def test_messages_alone_are_a_marker(fake: Path) -> None:
     result = ask("messages ¦")
     assert (result.candidates, result.marker) == (

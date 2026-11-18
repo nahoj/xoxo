@@ -57,9 +57,14 @@ ROWS = [
     ("ls ~roo", [("root/", 4, 7)]),
     ("gi¦t status", [("gist ", 0, 2), ("git ", 0, 2)]),  # the text after the cursor
     ("# a comment", []),
-    # capture flags: the four letters, inserted at the cursor
-    ("x = $(-", [("o", 7, 7), ("e", 7, 7), ("O", 7, 7), ("E", 7, 7)]),
-    ("![-o", [("o", 4, 4), ("e", 4, 4), ("O", 4, 4), ("E", 4, 4)]),
+    # capture flags: the letters that change something, inserted at the cursor (S§4.3)
+    ("x = $(-", [("e", 7, 7), ("O", 7, 7)]),
+    ("x = $(-e", [("O", 8, 8)]),
+    ("![-", [("o", 3, 3), ("e", 3, 3)]),
+    ("!(-", [("o", 3, 3), ("e", 3, 3)]),
+    ("![-o", [("e", 4, 4)]),
+    ("![-oe", []),
+    ("$(-O", [("e", 4, 4)]),
     ("x = $(-e g", [("gist ", 9, 10), ("git ", 9, 10), ("gs ", 9, 10)]),
 ]
 
@@ -71,9 +76,9 @@ def test_complete(text: str, expected: list[tuple[str, int, int]]) -> None:
 
 def test_the_flag_letters_have_a_description() -> None:
     result = Engine(sources()).complete("$(-", 3)
-    assert [(c.display, c.meta) for c in result.items][:2] == [
-        ("o", "capture stdout (adds it)"),
+    assert [(c.display, c.meta) for c in result.items] == [
         ("e", "capture stderr (adds it)"),
+        ("O", "do not capture stdout (removes it)"),
     ]
 
 

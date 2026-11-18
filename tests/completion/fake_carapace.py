@@ -29,6 +29,8 @@ COMMANDS = [
     "empty",
     "env",
     "stdin",
+    "files",
+    "mixed",
 ]
 
 
@@ -86,6 +88,12 @@ def main(argv: list[str]) -> None:
                 for v in ("always", "auto", "never")
             ]
         )
+    elif command == "files":  # in codepoint order, as carapace lists a directory
+        names = ["B", "_x", ".h", "a", "c"]
+        reply([{"value": n, "tag": "files"} for n in names])
+    elif command == "mixed":
+        tags = [("z", "commands"), ("b", "files"), ("A", "files"), ("a", "commands")]
+        reply([{"value": n, "tag": t} for n, t in tags])
     elif command == "env":
         reply([{"value": os.environ.get("FAKE_CARAPACE_VAR", "unset")}])
     elif command == "stdin":

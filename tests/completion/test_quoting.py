@@ -119,6 +119,16 @@ ROWS = [
     ('ls "$HOME/a b/d¦', file('my"dir'), 'ls "$HOME/a b/my\\"dir" '),
     ('ls $HOME/"my d¦', file("my dir"), 'ls $HOME/"my dir" '),
     ("ls $HOME/'it¦", file("it's"), "ls $HOME/'it'\\''s' "),
+    # `--opt=value` and `a=b`: the option stays, the value is the path (T7.9)
+    ("ls --prefix=/us¦", dir_("usr"), "ls --prefix=/usr/"),
+    ("ls --prefix=us¦", file("usr"), "ls --prefix=usr "),
+    ("ls --prefix=¦", file("a b"), "ls '--prefix=a b' "),  # one word, quoted whole
+    ("ls --prefix=~/¦", dir_("my dir"), "ls --prefix=~/'my dir/"),
+    ("ls --prefix=~/Do¦", file("Docs"), "ls --prefix=~/Docs "),
+    ("ls a=$HOME/Do¦", file("Docs"), "ls a=$HOME/Docs "),
+    # the default of `${NAME:-…}` is a word of its own (T7.9)
+    ("echo ${X:-/us¦", dir_("usr"), "echo ${X:-/usr/"),
+    ("echo ${X:-¦", file("a"), "echo ${X:-a "),
     # other targets of a path
     ("ls > ou¦", file("out"), "ls > out "),
     ("ls > $HOME/ou¦", file("o ut"), "ls > $HOME/'o ut' "),

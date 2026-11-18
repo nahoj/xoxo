@@ -93,6 +93,15 @@ ROWS = [
     ('ls "~"/¦', TILDE_DIR),
     ("ls ${D:-sub}/¦", SUB),
     ("ls $D/../sub/¦", SUB),
+    # `--opt=value`, `a=b`, and the default of `${NAME:-…}` (T7.9)
+    ("ls --prefix=¦", HERE),
+    ("ls --prefix=sub/¦", SUB),
+    ("ls --prefix=~/¦", SUB),  # a real `~` after the `=`
+    ("ls a=s¦", {("sub", "dir")}),
+    ("ls --prefix=$HOME/¦", SUB),
+    ("ls ${X:-¦", HERE),
+    ("ls ${X:-sub/¦", SUB),
+    ("ls ${X:-~/¦", SUB),
     # a Python string
     ('x = open("¦', HERE),
     ('x = open("sub/¦', SUB),
