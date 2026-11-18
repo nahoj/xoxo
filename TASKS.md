@@ -2003,7 +2003,7 @@ task should include a few minutes of that.
 - [x] T7.8 Signals and the temp directory
 - [x] T7.9 Completion follow-ups
 - [x] T7.10 Reserved placeholder names
-- [ ] T7.11 README and manual scenarios
+- [x] T7.11 README and manual scenarios
 - [ ] T7.12 CI
 - [ ] T7.13 M7 end to end
 

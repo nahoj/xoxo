@@ -1,0 +1,107 @@
+# Manual scenarios (agent-tui)
+
+What a pipe cannot show (terminal ownership, ^Z, the y/n question, notices between
+prompts, bracketed paste) is checked by hand in a real terminal, with agent-tui. Run
+them before a release and after a change to `shell/`, `runtime/xonsh_backend.py` or the
+completion UI. The automated rows are in `test_repl.py` and `test_scripts.py`.
+
+## Setup
+
+Never use your own configuration or history. A temporary directory stands for all of it:
+
+    T=$(mktemp -d)
+    agent-tui run env HOME=$T/h XDG_CONFIG_HOME=$T/c XDG_STATE_HOME=$T/s \
+        XDG_DATA_HOME=$T/d XDG_CACHE_HOME=$T/ca XONSH_CONFIG_DIR=$T/x \
+        XONSH_DATA_DIR=$T/xd TMPDIR=$T $PWD/.venv/bin/python -m xoxo
+
+(from the repo root; use `/tmp/xoxo-py312/bin/python` to check Python 3.12). Then
+`agent-tui type "…"`, `agent-tui press Enter`, `agent-tui screenshot`; keys are named
+`Tab`, `Ctrl+z`, `Ctrl+d`, `Ctrl+c`, `Ctrl+r`, `Ctrl+u`, `ArrowRight`, … With one session
+no `--session` is needed; end with `agent-tui kill --yes` and remove `$T`.
+
+The harness answers no cursor-position request, so ptk prints a "CPR" warning line at
+the top: ignore it. For the same reason **the bottom toolbar (scenario 11) is not drawn
+in agent-tui**; look at it in a real terminal.
+
+Check the temp directory (`ls $T/xoxo-*`) after each run that ends the shell: it must
+be empty of `xoxo-*` entries.
+
+## Scenarios
+
+Each gives the keys, then what to see.
+
+1. **Prompt.** Start: the prompt is `xoxo$ `. `echo hi` ⏎ prints `hi`; `@ $?` ⏎ shows
+   `<returncode=0>`; `false` ⏎ then `@ $?` ⏎ shows `<returncode=1>`.
+
+2. **Tab on a command name.** `gzi` Tab completes to `gzip ` (or lists names
+   starting with `gzi`). `l` Tab opens a menu; Tab again moves in it; Enter takes the
+   candidate (a second Enter runs the line).
+
+3. **Tab on an empty command name (decision 48).** On an empty prompt, Tab: the line
+   `Display all N possibilities? (y or n)` appears (N about 5000). Press `n`: no menu,
+   buffer unchanged. Tab, `y`: the menu opens with the names. Also after `ls | `.
+   `ls ` Tab lists files instead (no question).
+
+4. **Tab on paths.** In a directory with `my dir/`: `ls my` Tab gives `ls 'my dir/`;
+   `cd ~/` Tab lists your (temp) home; `echo --prefix=/us` Tab gives `--prefix=/usr/`;
+   `echo ${X:-/us` Tab completes inside the default.
+
+5. **Tab with carapace** (if `carapace` is installed): `git checkout ` Tab shows
+   branches; `ls -` Tab shows options. Without it: no error, paths only.
+
+6. **Capture flags.** `x = $(-` Tab offers `e` and `O` only; `![-oe` Tab offers
+   nothing.
+
+7. **Auto-suggest and ^R.** Run `echo hello` and `echo other`. At the prompt type `ec`:
+   a grey `ho other` follows; ArrowRight accepts it. Ctrl+u, then Ctrl+r and `hel`:
+   `echo hello` is found; Enter ends the search; Ctrl+e then Enter runs it.
+
+8. **Background job and its notice.** `sleep 2 &` ⏎ prints `[1] PID`. `jobs` ⏎ lists
+   it. After two seconds, press Enter on an empty prompt: `[1]+  Done    sleep 2`
+   appears above the prompt. `@ $?` is unchanged by it.
+
+9. **^Z, `jobs`, `fg`, ^D with stopped jobs.** `sleep 30` ⏎, Ctrl+z: `Stopped`
+   and the prompt. `jobs` lists it as stopped. Ctrl+d: `There are stopped jobs.` and the
+   shell stays; `fg` ⏎ resumes it; Ctrl+c ends it. Run `sleep 30` and Ctrl+z again,
+   then Ctrl+d twice: the second leaves.
+
+10. **^C during `sleep` (status 130).** `sleep 30` ⏎, Ctrl+c: `^C` and the prompt;
+    `@ $?` shows `<returncode=130>`. ^C at an empty prompt or in a typed line clears the
+    line. A background `sleep 30 &` survives a ^C.
+
+11. **Markers in the toolbar** (real terminal only). `cd nosuch/` Tab: a line at the
+    bottom says why (`paths: No such file or directory: nosuch/`); the next key removes
+    it. `x = os.pa` Tab (no `import os`): "`os` is not defined".
+
+12. **Full-screen program.** `less /etc/passwd` ⏎: it takes the screen; `q` returns to
+    the prompt, intact. Same for `vim` or `htop`.
+
+13. **A multi-line block.** Type `for i in range(2):` ⏎: the next line is indented by
+    four spaces and has no prompt text. `$ echo item @(i)` ⏎, then an empty ⏎: the
+    block runs (`item 0`, `item 1`). Also `echo a |` ⏎ continues the line; `echo "a`
+    ⏎ continues inside the quote.
+
+14. **A pasted block** (bracketed paste; type it as one `agent-tui type` with the
+    newlines). Paste `for i in range(2):` / `    $ echo p @(i)` / (empty line): it
+    lands as one input without running per line; ⏎ runs it.
+
+15. **Errors.** `nosuch` ⏎: one line `xoxo: nosuch: command not found`, and
+    `@ $?` shows `<returncode=127>`. `@ 1/0` ⏎ shows a traceback, then `@ $?` shows
+    `<returncode=1>`. `ls {a,b}` ⏎ shows a syntax error with carets and does not change
+    `$?`.
+
+16. **rc file and the prompt callable.** Put in `$T/c/xoxo/rc.xo`:
+
+        from xoxo.config import config
+        config.prompt = lambda: "[" + $(echo p) + "]$ "
+
+    Start: the prompt is `[p]$ `; `false` ⏎ then `@ $?` ⏎ still shows `<returncode=1>`.
+    An rc with a mistake (`ls {a,b}`) is reported with its path and the shell starts.
+
+17. **Starship** (if installed): `config.prompt = lambda: $(starship prompt
+    --status=@($?.returncode))` in the rc: the starship prompt shows, and after `false`
+    it shows the failing status.
+
+18. **Hang-up.** `x = $(echo a)` ⏎, `sleep 60` ⏎, then close the terminal (or
+    `agent-tui kill`). In another shell: no `sleep 60` is left running and `$T` holds no
+    `xoxo-*` entry.
