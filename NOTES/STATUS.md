@@ -43,7 +43,13 @@ Updated 2026-11-18 (M8 reviewed and fixed (T9.0a–c); M9 designed (T9.1); resum
 
 ## Process
 
-- One Sonnet implementer session per milestone, one commit per task.
+- Since 2026-11-18 the loop is the workflow `.claude/workflows/xoxo-milestones.js`
+  (Claude Code's Workflow tool; run it by name `xoxo-milestones`). It plans from
+  TASKS/STATUS/git, runs Sonnet implementers on 2–4 tasks each, an Opus arbiter on a
+  stop, a cleanup pass, then the Opus review, design or direction session, and stops
+  for the author, at a quota block (resumable) or when no clear direction remains.
+- Sonnet implementer sessions of 2–4 tasks (formerly one per milestone), one commit per
+  task.
 - The orchestrator (Opus) settles the design gaps the implementer reports, records them
   in ARCHITECTURE.md §17 marked "to confirm", and stops for the author only for a
   language (SPEC) change or a large gap.

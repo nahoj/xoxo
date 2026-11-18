@@ -3262,6 +3262,7 @@ one polling loop had the same race; one helper now.
 - [x] T9.2 Scanner: what may follow a header colon or a `;`
 - [x] T9.3 Python's messages and warnings at source lines
 - [x] T9.4 The nesting plan (`syntax.nesting`)
+- [ ] T9.4c Tests in parallel (`pytest-xdist`)
 - [ ] T9.5 Nested lines lowered
 - [ ] T9.6 Completion and highlighting after header colons
 - [ ] T9.7 jedi: the line's headers in the shadow (optional)
@@ -3624,6 +3625,42 @@ session did not stop: the tasks build the interims (see the order above).
   parser's token list (no `CONT`), so indices must come from that list; the plan never
   decides a mode and never reports what Python reports (an unexpected indent, an
   inconsistent dedent, a clause with no header): only decision 93's error is its own.
+
+### T9.4c Tests in parallel (`pytest-xdist`)
+
+- **Concern**: the length of the test loop. Each task waits on two full suites of about
+  135 s, seeds and `-m perf`. The author approved `pytest-xdist` on 2026-11-18 to shorten
+  implementation sessions.
+- **Files**: `pyproject.toml` (dev group), `uv.lock`, `tests/conftest.py` and any fixture
+  that assumes one process, `TASKS.md` (Conventions), `.github/workflows/test.yml`,
+  `tests/e2e/README.md` if it lists commands.
+- **Start**: T9.4. It goes before T9.5, so that M9's remaining tasks profit from it.
+- **Done**:
+  1. `pytest-xdist` in the dev group. `uv run pytest -n auto` passes on 3.14 and 3.12
+     with the same passed, skipped and xfailed counts as a serial run. Record the serial
+     and parallel wall-clock times on both versions in the commit body.
+  2. `-m perf` stays serial, because its budgets are timing-sensitive. Make that
+     automatic: under xdist, the perf tests either run in one worker with nothing else
+     or are refused with a clear message saying to run them serially. A
+     `pytest -n auto -m perf` must never pass on noise.
+  3. Fixtures shared by a session work per worker: the session-wide
+     `tempfile.tempdir` fixture, the real-HOME guard `real_home_is_left_alone` (it
+     checks once, in the controller or per worker, never racing), the hypothesis example
+     database, and every test that counts `/tmp/xoxo-*` or reads `/proc` of its
+     children.
+  4. A test that is flaky only under xdist is fixed. If it cannot be fixed, it is pinned
+     to one worker (`xdist_group` with `--dist loadgroup`) and the reason is written next
+     to it. Run the parallel suite 3 times on 3.14 and once on 3.12, and report any
+     failure.
+  5. The Conventions give `uv run pytest -n auto` as the default, with the serial command
+     kept for debugging; the seeds command uses `-n auto` too. The CI workflow uses
+     `-n auto` for the suite and stays serial for perf.
+- **Refs**: TASKS Conventions; `tests/conftest.py`; A§15.
+- **Pitfalls**:
+  - pty and agent-tui tests, and timing-sensitive e2e rows (^C, ^D, the jedi warm-up),
+    may need `xdist_group`.
+  - `--hypothesis-seed` must reach every worker.
+  - Never let xdist hide a real failure behind `--reruns`; no rerun plugin.
 
 ### T9.5 Nested lines lowered
 
