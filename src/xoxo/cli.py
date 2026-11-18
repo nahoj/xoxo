@@ -9,7 +9,14 @@ from xoxo import __version__
 from xoxo.shell.complete import complete_json
 from xoxo.shell.dump import Stage, dump
 from xoxo.shell.errors import report
-from xoxo.shell.execute import exit_status, open_script, run_file, run_source
+from xoxo.shell.execute import (
+    exit_status,
+    guarded,
+    open_script,
+    run_file,
+    run_source,
+    run_stdin,
+)
 from xoxo.shell.repl import Repl
 from xoxo.shell.startup import start_session
 from xoxo.syntax import SourceFile, XoxoSyntaxError
@@ -60,19 +67,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("--dump needs -c CODE or a FILE")
     if options.dump:
         return _dump(options)
-    if not has_source:
+    if not has_source and sys.stdin.isatty():
         return _repl(options)
     session = start_session(interactive=False, rc=False)
-    try:
-        if options.code is None:
-            return run_file(session, options.file, options.args)
-        # As in `python -c`: a name after the code is the first script argument.
-        rest = [options.file] if options.file else []
-        sys.argv = ["-c", *rest, *options.args]
-        src = SourceFile("<string>", options.code)
-        return run_source(session, src, interactive=False)
-    except SystemExit as exit_:  # the `exit` command
-        return exit_status(exit_)
+    if not has_source:  # decision 69: a script on standard input
+        return guarded(session, lambda: run_stdin(session))
+    if options.code is None:
+        return guarded(session, lambda: run_file(session, options.file, options.args))
+    # As in `python -c`: a name after the code is the first script argument.
+    rest = [options.file] if options.file else []
+    sys.argv = ["-c", *rest, *options.args]
+    src = SourceFile("<string>", options.code)
+    return guarded(session, lambda: run_source(session, src, interactive=False))
 
 
 def _dump(options: argparse.Namespace) -> int:

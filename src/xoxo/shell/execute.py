@@ -1,7 +1,11 @@
 """Running source text in a session (ARCHITECTURE.md §5.3)."""
 
+import os
+import signal
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import NoReturn
 
 from xoxo.compiler import compile_xoxo
 from xoxo.runtime import Session
@@ -10,7 +14,14 @@ from xoxo.runtime.types import CommandError
 from xoxo.shell.errors import report
 from xoxo.syntax import SourceFile
 
-__all__ = ["exit_status", "open_script", "run_file", "run_source"]  # for `cli`
+__all__ = [  # for `cli`
+    "exit_status",
+    "guarded",
+    "open_script",
+    "run_file",
+    "run_source",
+    "run_stdin",
+]
 
 
 def run_source(session: Session, src: SourceFile, *, interactive: bool) -> int:
@@ -48,3 +59,32 @@ def run_file(session: Session, path: str, argv: list[str]) -> int:
         return 2
     sys.argv = [path, *argv]
     return run_source(session, src, interactive=False)
+
+
+def run_stdin(session: Session) -> int:
+    """Read standard input to the end and run it as the script `<stdin>` (decision 69),
+    with ``sys.argv = ["<stdin>"]``."""
+    sys.argv = ["<stdin>"]
+    text = sys.stdin.read()
+    return run_source(session, SourceFile("<stdin>", text), interactive=False)
+
+
+def guarded(session: Session, run: Callable[[], int]) -> int:
+    """Run a script: `exit` gives its status, ^C is ``_interrupted``."""
+    try:
+        return run()
+    except SystemExit as exit_:  # the `exit` command
+        return exit_status(exit_)
+    except KeyboardInterrupt:
+        _interrupted(session)
+
+
+def _interrupted(session: Session) -> NoReturn:
+    """^C in a script (decision 68, interim: what bash does): print nothing, remove the
+    session's temp dir, and die of SIGINT so that the caller sees the signal (and a
+    calling loop can stop). The author's other options: one line `^C` and `exit(130)`,
+    or Python's traceback."""
+    session.close()
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+    os.kill(os.getpid(), signal.SIGINT)
+    os._exit(128 + signal.SIGINT)  # not reached: the default action ends the process

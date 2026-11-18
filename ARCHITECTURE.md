@@ -1361,10 +1361,10 @@ named per bullet.
   (decision 70), in the REPL and in scripts; xonsh's own lines (its message,
   "For full traceback set …", suggestions, Debian's `command-not-found`) are not
   shown.
-- **Scripts** (M7, T7.6): `xoxo FILE`, `xoxo -c CODE`, and `xoxo` with a standard
+- **Scripts** (T7.6): `xoxo FILE`, `xoxo -c CODE`, and `xoxo` with a standard
   input that is not a terminal, which reads it to the end and runs it as a script
-  named `<stdin>` (decision 69; today ptk warns "Input is not a terminal" and draws
-  prompts around the output). ^C in a script (decision 68, interim): no traceback; the
+  named `<stdin>` (decision 69; `sys.stdin.isatty()` is the test, so `xoxo < /dev/null` is an empty
+  script; before T7.6 ptk warned "Input is not a terminal"). ^C in a script (decision 68, interim): no traceback; the
   session is closed (temp dir removed) and the process kills itself with SIGINT after
   restoring the default handler, so the caller sees a death by SIGINT (bash's
   convention; status 130 in a shell).

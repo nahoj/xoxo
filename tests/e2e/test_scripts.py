@@ -21,12 +21,15 @@ def xoxo(tmp_path: Path, tmp_path_factory: pytest.TempPathFactory):  # type: ign
     env["HOME"] = str(state)
     env["TMPDIR"] = str(tmp_path_factory.mktemp("tmp"))  # the session's temp dir
 
-    def run(*args: str, path: Path | None = None) -> subprocess.CompletedProcess[str]:
-        """``path``: a directory of stand-in commands, first in PATH."""
+    def run(
+        *args: str, path: Path | None = None, stdin: str = ""
+    ) -> subprocess.CompletedProcess[str]:
+        """``path``: a directory of stand-in commands, first in PATH; ``stdin``: the
+        text of a pipe (never a terminal)."""
         child = env if path is None else {**env, "PATH": f"{path}:{env['PATH']}"}
         return subprocess.run(
             [sys.executable, "-m", "xoxo", *args],
-            stdin=subprocess.DEVNULL,
+            input=stdin,
             capture_output=True,
             text=True,
             env=child,
@@ -582,10 +585,128 @@ def test_rc_is_not_read_by_scripts(xoxo, tmp_path: Path) -> None:  # type: ignor
     assert xoxo(str(script)).stdout == "hi\n"
 
 
-def test_exit_in_rc_ends_the_shell_with_its_status(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+def test_exit_in_rc_ends_the_shell_with_its_status(tmp_path: Path) -> None:
+    """The REPL needs a terminal now (a pipe is a script, decision 69): a pty."""
+    import pty
+
     rc = tmp_path / "home" / "xdg_config_home" / "xoxo" / "rc.xo"
     rc.parent.mkdir(parents=True)
     rc.write_text("echo from-rc\nexit 3\necho not-reached\n")
-    done = xoxo()  # the REPL, stdin is not a terminal
-    assert (done.stdout, done.returncode) == ("from-rc\n", 3), done.stderr
-    assert xoxo("--no-rc").returncode == 0  # the rc is skipped; stdin ends at once
+    state = tmp_path / "home"
+    env = {**os.environ, **{name: str(state / name.lower()) for name in STATE_VARS}}
+    env["HOME"] = str(state)
+    master, slave = pty.openpty()
+    shell = subprocess.Popen(
+        [sys.executable, "-m", "xoxo"],
+        stdin=slave,
+        stdout=slave,
+        stderr=slave,
+        env=env,
+        cwd=tmp_path,
+        start_new_session=True,
+    )
+    os.close(slave)
+    assert shell.wait(timeout=60) == 3
+    out = b""
+    try:
+        while chunk := os.read(master, 4096):
+            out += chunk
+    except OSError:  # EIO: the slave side is closed
+        pass
+    os.close(master)
+    assert b"from-rc" in out and b"not-reached" not in out
+
+
+# --- a script on standard input (decision 69) -------------------------------------------
+
+
+def test_stdin_is_a_script(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo(stdin="echo hi\n")
+    assert (done.stdout, done.stderr, done.returncode) == ("hi\n", "", 0)
+
+
+def test_stdin_script_stops_at_a_failure_with_its_status(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo(stdin="false\necho no\n")
+    assert (done.stdout, done.returncode) == ("", 1)
+
+
+def test_stdin_script_from_a_file_and_from_nothing(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    script = tmp_path / "s.xo"
+    script.write_text("echo from-file\n")
+    with script.open() as handle:
+        done = subprocess.run(
+            [sys.executable, "-m", "xoxo"],
+            stdin=handle,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            env={**os.environ, "HOME": str(tmp_path)},
+        )
+    assert (done.stdout, done.returncode) == ("from-file\n", 0)
+    assert xoxo(stdin="").returncode == 0  # an empty script, as in bash
+
+
+def test_stdin_script_has_its_name_in_errors_and_argv(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo(stdin="@ import sys; print(sys.argv)\nls {a,b}\n")
+    assert done.stdout == ""  # the syntax error is found before anything runs
+    assert '"<stdin>", line 2' in done.stderr
+    done = xoxo(stdin="@ import sys; print(sys.argv)\n")
+    assert done.stdout == "['<stdin>']\n"
+
+
+def test_the_stdin_script_does_not_read_the_rc(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    rc = tmp_path / "home" / "xdg_config_home" / "xoxo" / "rc.xo"
+    rc.parent.mkdir(parents=True)
+    rc.write_text("echo from-rc\n")
+    assert xoxo(stdin="echo hi\n").stdout == "hi\n"
+
+
+# --- ^C in a script (decision 68, interim) ---------------------------------------------
+
+
+@pytest.mark.parametrize("how", ["file", "code", "stdin"])
+def test_ctrl_c_kills_the_script_with_sigint_and_leaves_no_temp_dir(
+    tmp_path: Path, how: str
+) -> None:
+    import signal
+    import time
+
+    state = tmp_path / "home"
+    temp = tmp_path / "tmp"
+    temp.mkdir()
+    env = {**os.environ, **{name: str(state / name.lower()) for name in STATE_VARS}}
+    env["HOME"], env["TMPDIR"] = str(state), str(temp)
+    code = "x = $(echo a)\nsleep 10\n"
+    args = [sys.executable, "-m", "xoxo"]
+    if how == "code":
+        args += ["-c", code]
+    elif how == "file":
+        (tmp_path / "s.xo").write_text(code)
+        args += [str(tmp_path / "s.xo")]
+    stdin_file = None
+    if how == "stdin":  # a file, not a pipe: its writer must not outlive the test
+        (tmp_path / "in.xo").write_text(code)
+        stdin_file = (tmp_path / "in.xo").open()
+    shell = subprocess.Popen(
+        args,
+        stdin=stdin_file or subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=env,
+        cwd=tmp_path,
+        text=True,
+        start_new_session=True,  # its own process group, as a terminal's ^C reaches it
+    )
+    deadline = time.monotonic() + 30
+    children = Path(f"/proc/{shell.pid}/task/{shell.pid}/children")
+    while time.monotonic() < deadline:  # wait until the `sleep` runs
+        pids = children.read_text().split() if children.exists() else []
+        if any("sleep" in Path(f"/proc/{p}/cmdline").read_text() for p in pids):
+            break
+        time.sleep(0.05)
+    time.sleep(0.2)
+    os.killpg(shell.pid, signal.SIGINT)
+    out, err = shell.communicate(timeout=30)
+    assert shell.returncode == -signal.SIGINT
+    assert (out, err) == ("", "")
+    assert list(temp.iterdir()) == []
