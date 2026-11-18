@@ -1,0 +1,41 @@
+SPEC.md
+  s_6c29f50156cd3e::t_963cca0360c2cb 6,8-9,848,1005-1008
+  s_6c29f50156cd3e::t_633571da0ec708 3
+  s_6c29f50156cd3e::t_8a3fb583b0f16e 199-202,204-209,212-221,223-224,227-231,233-234,236-238,240-241,244-247,250-253,256-263
+  s_6c29f50156cd3e::t_9f59ff5f4cf523 264
+TASKS.md
+  s_6c29f50156cd3e::t_9c400d50957bea 5036-5037,5141-5143,5151
+  s_6c29f50156cd3e::t_8c8ebcee629d7b 8-9,69,4659,4664-4669
+  s_6c29f50156cd3e::t_1942aac6d0c3a7 4690-4705,4937-5035,5038-5140,5144-5150,5152
+NOTES/2026-11-19_author-notes.md
+  s_6c29f50156cd3e::t_9e8a87117ea803 1-26
+XONSH.md
+  s_6c29f50156cd3e::t_21f7d0bec4d2e3 163
+ARCHITECTURE.md
+  s_6c29f50156cd3e::t_4b81075bd47309 766-784
+  s_6c29f50156cd3e::t_7b705fe4395ba1 1658-1667,2215-2218,2577-2578,2580,2587-2590,2690-2697,2742-2744
+  s_6c29f50156cd3e::t_9852cd760b8237 973,977-1012,1014-1021,1033-1049,1051-1065,1068-1077
+  s_6c29f50156cd3e::t_52deaa9a67a2f5 1013,1117-1118,1157-1178,1568
+  s_6c29f50156cd3e::t_8b2bfd9d3529e5 2384
+  s_6c29f50156cd3e::t_bc99057ee94cf9 43-47,204,317,488-489,506-511
+NOTES/STATUS.md
+  s_6c29f50156cd3e::t_5ec104e48fd7c2 3-60,62-63
+NOTES/2026-11-19_clause-columns-design.md
+  s_6c29f50156cd3e::t_c4b674fe84708c 1-268
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f7bae9489a07228e76af7775e8749b2f5ce3222f",
+  "prompts": {},
+  "sessions": {
+    "s_6c29f50156cd3e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b70495b-4cd8-4025-b30a-dafda233ac75",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
