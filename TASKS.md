@@ -1,7 +1,8 @@
 # xoxo build plan (MVP)
 
 Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S§n").
-Milestones M1–M8 are detailed (M8 by the M7 review); M9 is outlined. M7 completed the
+Milestones M1–M8 are detailed (M8 by the M7 review) and reviewed; M9 has its review
+fixes (T9.0a–c, by the M8 review) and an outline that its design task T9.1 details. M7 completed the
 MVP (A§18); M8 and M9 follow the author's post-MVP order (A§18 "After the MVP"), with
 the same loop: one implementer session, one commit per task, then a review.
 
@@ -13,7 +14,9 @@ the same loop: one implementer session, one commit per task, then a review.
   - `uv run pytest`: tests (excludes `perf`); `uv run pytest -m perf`: latency budgets
   - `uv run ruff check --fix && uv run ruff format`: lint and format
   - `uv run mypy src`: type check (strict)
-  - all four must pass before a commit.
+  - all four must pass before a commit. `-m perf` must pass before a commit that
+    touches a budgeted path (scanner, completion, lexer, jedi provider) and in the last
+    task of a milestone (M8 review: it is not run for every task).
 - **One commit per task.** Message: `T<id>: <title>`, a blank line, optionally a short
   body, then `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`. Tick the task's
   checkbox in this file in the same commit.
@@ -45,8 +48,8 @@ the same loop: one implementer session, one commit per task, then a review.
 | M5 | Python side | Python statements and blocks, P regions with holes, `$ L`, `?(L)`, `$(L)`, `@(X)`, `$NAME`, `$?`, errors at xoxo positions. | Lowering golden table for these forms; tracebacks and syntax errors point at xoxo spans; Python completion on executed names. |
 | M6 | Chains and semantics | Value pipes, `&&`/`\|\|`, groups, subshells, destination, captures, background, failure and display rules. | All SPEC §14 lines in the MVP run; failure-rule and display tables pass. |
 | M7 | Shell complete | M6 review fixes and the author's decisions 41, 51–55, 58, 59, 61; rc file, prompt, history, Tab on an empty command name, job notices, scripts on ^C and stdin, errors at the prompt, signals, completion follow-ups, README, CI. | The decided language is implemented (no `.rc`, `?(`, "Today …" left); the manual agent-tui scenarios of `tests/e2e/README.md` pass on Python 3.12; the suite and `-m perf` pass on 3.12 and 3.14; the CI workflow's steps pass locally (no remote yet: the author pushes). Met (M7 review); the MVP is complete. |
-| M8 | Highlighting and Python inference | M7 review fixes (T8.0a–d); highlighting over the shared scan (A§12.1); jedi on shadow Python for calls, subscripts, literals and value-pipe stages (A§13.9), decided by a measurement first; smart case (A§13.6). | The REPL colors by mode and token kind within F8; Tab after `f(x).`, `d["k"].`, `"a".`, `x \|> f \|> .` completes through jedi within F4, with the P2 traps green and a marker on timeout; the M7 review fixes pass their rows; the suite and `-m perf` pass on 3.12 and 3.14; seeds 1–6; the manual scenarios pass. |
-| M9 | One-line nested blocks (outline) | Coconut-like `with …: for …: print(…)` and `if a: if b: x()` / `else` binding (S§2, decision 38): a SPEC amendment drafted by an Opus design task and confirmed by the author, then scanner, parser, lowering, completion and highlighting. | Outlined below; detailed by the M8 review once the author has answered T9.1. |
+| M8 | Highlighting and Python inference | M7 review fixes (T8.0a–d); highlighting over the shared scan (A§12.1); jedi on shadow Python for calls, subscripts, literals and value-pipe stages (A§13.9), decided by a measurement first; smart case (A§13.6). | The REPL colors by mode and token kind within F8; Tab after `f(x).`, `d["k"].`, `"a".`, `x \|> f \|> .` completes through jedi within F4, with the P2 traps green and a marker on timeout; the M7 review fixes pass their rows; the suite and `-m perf` pass on 3.12 and 3.14; seeds 1–6; the manual scenarios pass. Met (M8 review), but for two F2 rows of `-m perf` on 3.12 after jedi's warm-up; fixes in T9.0a–c. |
+| M9 | One-line nested blocks (outline) | M8 review fixes (T9.0a–c); Coconut-like `with …: for …: print(…)` and `if a: if b: x()` / `else` binding (S§2, decision 38): a SPEC amendment drafted by an Opus design task (T9.1) and confirmed by the author, then scanner, parser, lowering, completion and highlighting. | The T9.0 rows pass; the rest is set by T9.1's session, which details T9.2 and later once the author has answered. |
 
 
 ## M1 — Walking skeleton
@@ -3172,38 +3175,311 @@ one).
   M8 review.
 - **Refs**: M8 exit criteria, A§12.1, A§13.9, A§15.
 
+### M8 review (outcome)
+
+Accepted with fixes (T9.0a–c). Runs of the review (2026-11-18): Python 3.14, 4176
+passed, 1 skipped, 4 xfailed (124 s); Python 3.12, 4168 passed, 9 skipped, 4 xfailed
+(123 s); `-m perf` 53/53 on 3.14 (51 s), 51/53 on 3.12 (55 s: F2's `cmd-` and empty
+rows, 118–140 ms p95 against 90, fail when they run after the jedi rows and pass alone,
+24 ms; jedi's heap in the cycle collector, fixed by T9.0c); hypothesis seeds 1–6 on
+`tests/syntax`, `tests/completion` and `tests/compiler`, 3282 passed each; ruff, ruff
+format and mypy strict clean; a full run leaves the count of `/tmp/xoxo-*` unchanged.
+The exit criteria hold but `-m perf` on 3.12; the gaps below are turned into fixes.
+
+Tried by hand (HOME, XDG_* and TMPDIR in a scratch dir): the REPL through agent-tui
+(ANSI codes of `ls -la | grep py && x = 1`, `if True: y = $(ls -1 | wc -l) |> int  # n`,
+`echo "a $HOME" @(x) e> f`; `pathlib.Path("x").re⇥` lists `read_bytes`, `read_text`, …;
+`os.getcwd().spl⇥`, `os.path.join("a", "b").spl⇥`, `os.environ.get("HOME").spl⇥` list
+nothing); the REPL in a pty (the first prompt in 240 ms with jedi on or off: F5 holds;
+^D 0–2.5 s after it, during the warm-up on an empty jedi cache, about 150 runs); the
+provider in-process (traps, imports, GC pauses, memory); the highlighting window
+property with 20 000 extra examples; a 10 kB bracketed literal at the prompt.
+
+The design held: jedi is imported by its provider only and after the first prompt;
+`syntax.highlight` is a pure function of the scan; the lexer and the analyzer share one
+`ScanCache` safely (a snapshot replaced whole); the shadow is a function of the text
+(P1, P8 green); smart case is one function (`rank.tier`) that every in-process provider
+calls.
+
+Deviations accepted and recorded in ARCHITECTURE.md: T8.2's `spans(text, result,
+start, end)` window per statement instead of one reading and a bisect per line (A§12.1,
+decision 90; correct: every checkpoint resets the reading, and no scanner error crosses
+a line; T9.0b fixes its cost on one long statement); T8.5 declares a module only when
+jedi reads it from a file (decision 89; T9.0a adds frozen modules); T8.6 types a Unix
+pipeline and a `|$` stage as `str`, which S§3.2 and S§6.2 say (the task said `Result`);
+T8.0b leaves ended jobs out of `jobs` (decision 74); jedi's worker is a thread of its
+own rather than A§13.9's `ThreadPoolExecutor` (the interpreter joins an executor's
+threads at exit); T8.1's class `p.variable` and the group's parentheses as
+`u.operator`; T8.7 leaves carapace's values on exact matching; the default colours
+(decision 84, for the author: weak spots measured in A§12.1).
+
+Answers to the points the orchestrator raised: `-m perf` at 50 s is fine for CI but not
+for every task: the conventions now ask for it on budgeted paths and at a milestone's
+end, and T9.0c removes the repeated warm-ups (target ≤ 25 s). F4's 450 ms threshold is
+the project's 3× rule and stays; typing during the warm-up keeps every key (p95 21–29 ms
+on a first session), and its worst stalls are full GC collections holding the GIL
+(83–93 ms on 3.12, under 26 ms on 3.14), which no thread priority, step size or yield
+reaches; after the warm-up, every full collection walks jedi's 400 k objects (F2's 5k
+names: 24 → 108–140 ms p95 on 3.12). The cheap fix is `gc.freeze()` after jedi's import
+and after each warm-up shape: measured, F2 back to 20–23 ms and the worst warm-up pause
+77 → 29 ms on 3.12 (30 → 10 ms on 3.14); T9.0c does it, and decision 88 (a helper
+process instead) is for the author. The hidden imports are wider
+than recorded (package `__init__`s run) and the `_is_read` filter misses frozen modules:
+T9.0a. The flaky ^C test was the test's own race: it read `/proc/<pid>/cmdline` of
+children that can end in between (xonsh's `uname -p` at startup, the `echo` of
+`$(echo a)`), and in the `[code]` variant matched "sleep" in a not-yet-exec'd child's
+copy of the shell's command line; fixed by the review (one `wait_for_child` helper for
+the three tests that polled `/proc`, by argv[0], skipping vanished children).
+
+Turned into fixes (T9.0): `os.…().⇥` and every frozen stdlib module give a marker
+instead of candidates; `cls in (list, …)` runs a user metaclass's `__eq__` and
+`env_is_sequence` a user `__class__` (P2); jedi's `__import__` of a compiled module runs
+its packages' `__init__.py` and swaps `sys.path` (P2, decision 85); a long bracketed
+statement re-read for every visible line (171 ms per keystroke at 10 kB); `-m perf` 50 s;
+^C in the first half second of a script prints a traceback (decision 68); ^D during the
+warm-up left the process alive in 2 runs of about 150 (cause not found: SIGABRT with
+the fault handler printed nothing, so the end of finalization); `cd -` before any `cd`
+prints `$PWD` (decision 75); jedi's heap slows every later in-process completion on
+3.12 (`-m perf` fails two F2 rows there); a stale docstring and a substring test.
+
+Lessons: a trap list covers every protocol a check can reach, not only attribute access:
+`==` through a metaclass and `isinstance` through `__class__` were both missed and one
+new trap found both. A rule about loaders measured on the modules the tests use
+(`pathlib`, `subprocess`) missed the most common one (`os` is frozen): a row per kind of
+loader. "No import" needs the import system's rule that a submodule imports its
+packages first. A cost bounded "per statement" is tested with the worst statement (one
+long literal), not only with typical text. A budget is measured in the process as the
+user has it: F2 passed alone and failed with jedi warmed up beside it. A flaky test may be the test: three copies of
+one polling loop had the same race; one helper now.
+
 
 ## M9 — One-line nested blocks (outline)
+
+- [ ] T9.0a M8 review fixes: what jedi is told and what it may import
+- [ ] T9.0b M8 review fixes: highlighting per statement
+- [ ] T9.0c M8 review fixes: `-m perf` time, jedi's heap and GC, ^C at startup, ^D during the warm-up, small fixes
+- [ ] T9.1 Design: one-line nested blocks (an Opus session, no code; stops for the author)
+- [ ] T9.2 and later: detailed by T9.1's session once the author has answered
 
 The author's third post-MVP wish: Coconut's statement nesting
 (`with open(p) as fh: for line in fh: print(line.rstrip())`, `if a: if b: x()` then
 `else:` binding to the innermost header). S§2 ("One-line blocks") already states it in
 three sentences; decision 38 kept it out of the MVP. It changes the language, so it
-starts with a design task and the author's answer; the M8 review details the rest.
+starts with a design task and the author's answer.
 
-- **T9.1 Design (an Opus session, no code).** Read S§2, decision 38, A§7.3–§7.4 (header
-  colons, statement starts), A§9.5, and Coconut's `DOCS.md` ("Statement Nesting",
-  around line 3020, and the compound-statement sections it links: `match`, `case`,
-  `if`/`else`). Draft the S§2 section as `NOTES/<date>_one-line-blocks.md`: which
-  headers may nest on one line (`if`, `elif`, `else`, `for`, `while`, `with`, `try`,
-  `except`, `finally`, `def`, `class`, `async` forms, `match`/`case`); where a clause on
-  the next line binds (`else`, `elif`, `except`, `finally`, `case`: the innermost
-  header, as S§2 says) and whether it may itself be followed by headers on its line
-  (Coconut's `else: match …:`); an indented block after a line of nested headers
-  (belongs to the innermost); `;` and simple statements after the last header; U
-  statements there (`for f in fs: if f.is_file(): $ wc -l @(f)`: the mode after each
-  header colon); decorators; how `status()` decides continuation for such a line in the
-  REPL; how errors and tracebacks point into it; what stays an error. Each choice goes
-  into A§17 as a decision marked **yes (author)**, with options and an interim; the
-  session stops there for the author (the SPEC text is the author's to accept).
-- **T9.2 Scanner and `status`**: a header colon followed by another header on the same
-  logical line (`HEADER_COLON` then a statement start, A§7.3), checkpoints and the
-  rule-1, statement-start and scan-cache properties (seeds 1–6); continuation for a
-  line of nested headers.
-- **T9.3 Parser**: a line of nested headers as nested compound nodes; clause binding;
-  errors with spans.
-- **T9.4 Lowering**: to Python's nested AST with positions on the one line; failure and
+Order: the T9.0 tasks are independent of T9.1; a Sonnet implementer does them in order
+(a, b, c) while T9.1, which writes no code, runs in its own Opus session. T9.2 and
+later wait for the author's answer to T9.1 and for T9.0.
+
+From M8 for M9 implementers: jedi is imported by `completion/providers/jedi.py` only,
+never before the first prompt (F5), and after T9.0a it imports nothing itself;
+highlighting reads statements between checkpoints (decision 90), so a change to where
+checkpoints fall shows in F8; every manual run uses temp `HOME`/`XDG_*`/`TMPDIR`
+(`tests/e2e/README.md`, Setup).
+
+### T9.0a M8 review fixes: what jedi is told and what it may import
+
+- **Concern**: criterion P2 and the declarations of A§13.9 (decisions 85, 89).
+- **Files**: `src/xoxo/completion/providers/jedi.py`, `src/xoxo/shell/sources.py`,
+  `tests/completion/test_jedi.py` (and its trap module text),
+  `tests/completion/test_jedi_compat.py` (new), `tests/completion/test_properties.py`,
+  `tests/shell/` or `tests/backend/test_xonsh_backend.py` (the `env_is_sequence`
+  rows), `pyproject.toml`, `uv.lock`, `ARCHITECTURE.md` (§13.9, decision 85's row).
+- **Start**: M8 review.
+- **Done**:
+  1. Frozen modules (decision 89). `_LOADERS` gains `importlib.machinery.FrozenImporter`
+     (jedi skips a spec whose origin is `frozen` and reads the module's file through
+     `PathFinder`). Rows (`test_jedi.py`, real jedi): `@ os.getcwd().spl` → `split`,
+     `splitlines`; `@ os.path.join("a", "b").spl`; `@ os.environ.get("H").spl`;
+     `@ io.StringIO("x").getv` → `getvalue`; `@ codecs.lookup("utf-8").na` → `name`;
+     a `DECLARATIONS` row `("@ o.f(x).", {"o": os}, "import os\nimport os as o\no.f(x).")`.
+     Today each gives the marker "`os` cannot be inferred" on 3.12 and 3.14 (seen in the
+     REPL by the review); `os` is the most common module at a prompt.
+  2. Identity only. `_declare`'s `cls in (list, tuple, set, frozenset, dict)` compares
+     with `==`, which calls a user metaclass's `__eq__` (the review's trap fired five
+     times on `@ t.m().up⇥`): test with `is`. The trap module gains a metaclass with a
+     recording `__eq__` (and `type`'s `__hash__`) and an instance of its class; rows: a
+     shape over it fires nothing, through jedi and through the static provider; the P2
+     property of `test_properties.py` gets the same trap.
+  3. `SessionSources.env_is_sequence` reads the type, not the value: `isinstance(value,
+     Sequence)` reads a user `__class__` (the ABC check). `cls = type(value)`, then
+     `issubclass(cls, Sequence) and not issubclass(cls, (str, bytes))`. Rows: an env
+     value whose class has a recording `__class__` property records nothing; with the
+     real backend, `$PATH` (xonsh's `EnvPath`) is still a sequence.
+  4. The import guard (decision 85). jedi imports with `__import__` in one function,
+     `jedi.inference.compiled.access.load_module(inference_state, dotted_name,
+     sys_path)`, which also swaps `sys.path` process-wide; the import system first runs
+     the `__init__.py` of the packages above the module (the review saw `yaml`,
+     `yaml.cyaml` and `yaml._yaml` imported by `m.f().get_⇥` with `def f(): import
+     yaml; return yaml.CLoader("")`). `_load()` replaces that module attribute once with
+     a wrapper: a name in `sys.modules` → `access.create_access_path(inference_state,
+     sys.modules[name])` (what the original returns after its import, with no swap);
+     anything else → `None` (the original's answer for a module it cannot import). The
+     review's prototype kept every row of `ROWS` passing. Rows: a trap-dir module with
+     `def f(): import M; return M` for a compiled stdlib module `M` that the test process
+     has not loaded (the first of `syslog`, `_lsprof`, `mmap`, `_curses` not in
+     `sys.modules`; skip if none): `@ lazy.f().⇥` leaves `M` unloaded and emits no
+     warning; `sys.modules` is the same before and after every row of `ROWS`. Compat
+     (`test_jedi_compat.py`): `load_module`'s parameters are `(inference_state,
+     dotted_name, sys_path)`; `access.create_access_path` exists; jedi's in-process path
+     (`jedi.inference.compiled.subprocess.functions.load_module`) reaches the wrapper (a
+     counting wrapper sees the call for a source that imports a compiled module); `_load`
+     twice wraps once.
+  5. `pyproject.toml`: `jedi>=0.19,<0.21` (the wrapper is pinned by compat rows, as
+     xonsh's internals are; a new jedi is a deliberate upgrade, risk 2 of A§19).
+  6. A§13.9's "Imports" paragraph says that jedi imports nothing; decision 85's row
+     drops the exception.
+- **Refs**: A§13.9, A§19 (risks 2, 9), decisions 85, 89, criterion P2.
+- **Pitfalls**: the wrapper never imports (no `importlib` fallback); `create_access_path`
+  is jedi's internal API like `load_module`: both pinned; the wrapper is installed under
+  the provider's lock, before the worker runs a job.
+
+### T9.0b M8 review fixes: highlighting per statement
+
+- **Concern**: decision 90; F8 for one long statement.
+- **Files**: `src/xoxo/syntax/highlight.py`, `src/xoxo/shell/lexer.py`,
+  `tests/shell/test_lexer.py`, `tests/shell/test_lexer_perf.py`,
+  `tests/syntax/test_highlight.py`, `ARCHITECTURE.md` (§12.1, §13.8 if the numbers
+  differ).
+- **Start**: T9.0a.
+- **Done**:
+  1. `syntax.highlight.window(result, start, end) -> tuple[int, int]`: the text offsets
+     of the checkpoint at or before `start` and of the first at or after `end` (0 and
+     the text's end past the ends), from the bisect that `_token_range` does today (one
+     helper for both).
+  2. `XoxoLexer.lex_document`: `get_line(n)` takes the window of its line and keeps
+     `spans(text, result, a, b)` per window in a dict local to that `lex_document` call,
+     so the lines of one statement read its tokens once. Today a 300-line dict literal
+     (10 kB, no checkpoint inside its brackets) costs 171 ms per keystroke (40 visible
+     lines × the whole statement). Rows: 40 lines of one bracketed literal → `spans`
+     runs once (counted with monkeypatch); 40 one-line statements → one run per line;
+     the line-by-line fragment rows and "the fragments rebuild the text" unchanged.
+  3. Perf (F8, A§13.8): a keystroke at the end of that literal (before its closing `}`),
+     `lex_document` plus the last 40 lines, ≤ 20 ms p99 (CI 3×: 60 ms); the two F8 rows
+     unchanged.
+  4. The window property (`test_the_spans_of_a_line_are_those_of_the_whole_text_that_touch_it`)
+     samples, besides `FRAGMENTS`, atoms that cross lines: triple quotes of both kinds,
+     `"`, `$(`, `(`, a backslash at a line end, a newline, an indent (the review ran
+     20 000 such examples green; the row keeps it so if the scanner's errors change).
+- **Refs**: A§12.1, A§13.8 (F1, F8), decision 90.
+- **Pitfalls**: no state on the lexer object (ptk caches `lex_document`'s result per
+  document); the scan of a long statement (9 ms at 10 kB) is decision 44's known limit,
+  not this task's.
+
+### T9.0c M8 review fixes: `-m perf` time, jedi's heap and GC, ^C at startup, ^D during the warm-up, small fixes
+
+- **Concern**: the time of the perf run, jedi's objects in every collection (decision
+  88's interim), decision 68 before the session exists, a rare hang at exit, decision
+  75's first `cd -`, tidying.
+- **Files**: `tests/completion/test_jedi_perf.py`, `tests/completion/test_perf.py`,
+  `src/xoxo/completion/providers/jedi.py`, `src/xoxo/cli.py`,
+  `src/xoxo/shell/execute.py`, `tests/e2e/test_scripts.py`, `tests/e2e/test_repl.py`,
+  `src/xoxo/runtime/xonsh_backend.py`, `tests/backend/test_xonsh_backend.py`,
+  `src/xoxo/completion/analyze_p.py`, `src/xoxo/completion/shadow.py`, `XONSH.md`
+  (the `cd -` row).
+- **Start**: T9.0b.
+- **Done**:
+  1. `-m perf` time (A§13.8). It went from 24 tests in 8 s to 53 in 50 s, 42 s of it in
+     `test_f4_warm_p95`, which runs the whole warm-up in each of its 29 cases. One
+     module-scoped fixture warms up once; the p95 is measured on one shape per family:
+     `"a b".upper().spl`, `rows[0].pa`, `d["k"].up`, `Path("x").re`,
+     `subprocess.run(["x"]).std`, `re.match("a", "b").gr`,
+     `collections.Counter("ab").most`, `![ls].out.spl`, `ls |> .splitlines() |>
+     it[0].st`, `if xs |> len |> .bit`; every shape stays a correctness row of
+     `test_jedi.ROWS`. The commit body gives the run's time before and after (target
+     ≤ 25 s on this machine).
+  2. jedi's heap and the cycle collector (A§13.8, decision 88). After the warm-up jedi
+     leaves 400 k tracked objects in the shell, and every full collection walks them:
+     F2's 5k command names went from 24 to 108–140 ms p95 on 3.12 (18 → 50 ms on 3.14),
+     and `-m perf` on 3.12 fails `test_f2_in_process_kinds[cmd-]` and `[]` when they run
+     after `test_jedi_perf.py`. `warm_up()` calls `gc.freeze()` after `_load()` and after
+     each shape of `WARM_UP` (the review measured, on an empty jedi cache: F2 20–23 ms
+     p95 on 3.12 afterwards; the worst collection during the warm-up 77 → 29 ms on 3.12,
+     30 → 10 ms on 3.14; the warm-up's time unchanged). A comment says why and what it
+     costs (a cycle among frozen objects that dies later is kept). Rows (perf): F2's
+     `cmd-` and empty rows after a warm-up in the same process (a fixture that warms
+     jedi up first), ≤ 90 ms p95 on 3.12 and 3.14; the whole `-m perf` passes on 3.12.
+     Note in A§13.9 whether a later big module (a first `numpy` inference) needs a
+     freeze too: measure F2 after one; if it does, freeze after a job whose answer took
+     more than 0.5 s, not after every job.
+  3. ^C before the session exists (decision 68). ^C in the first half second of
+     `xoxo -c …` or `xoxo FILE` prints a Python `KeyboardInterrupt` traceback from an
+     import (seen by the review). `cli.py` keeps only `argparse` and `sys` (and
+     `__version__`) at module level and imports the rest in `main()`; `main()` catches a
+     `KeyboardInterrupt` that comes before `guarded` (or the REPL's loop) takes over and
+     dies of SIGINT with no output, through the same function as `_interrupted` (which
+     closes the session first). Row (e2e, delays 0.05, 0.2 and 0.4 s after the start,
+     its own process group): `xoxo -c 'sleep 5'` then SIGINT → status `-2`, stderr
+     empty, the temp dir empty, whatever moment the signal lands.
+  4. ^D during the warm-up. ^D 0–2.5 s after the first prompt, with an empty jedi cache,
+     left the process alive after the REPL had ended in 2 runs of about 150 in the
+     review (`NOTES/STATUS.md`). Find the cause: a pty, a random delay,
+     `PYTHONFAULTHANDLER=1` (SIGABRT printed nothing, which points to the end of
+     interpreter finalization), and a native stack (`gdb -p` or `eu-stack -p`, after
+     `prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY)` in the child before `exec`) of a
+     process still there 10 s after ^D. Fix it if it is xoxo's (its daemon threads, a
+     lock at exit); report it with the stack if it is CPython's or a library's. Row
+     (e2e): ^D 0.3 s after the first prompt with an empty jedi cache exits 0 within 10 s
+     and leaves no temp dir.
+  5. Decision 75: `cd -` before any `cd` (`$OLDPWD` unset, empty or `.`, xonsh's start
+     value) gives bash's `cd: OLDPWD not set` on stderr and status 1 (today it prints
+     `$PWD`). Rows (backend); XONSH.md's `cd -` row.
+  6. Tidying: `analyze_p.py`'s module docstring still says the input of a value-pipe
+     stage after Python stages is `Nothing` (T8.6 made it a shadow);
+     `shadow._attribute_or_keyword` tests `text_of(i - 1) in "(,"`, a substring test
+     that an empty text passes: `in ("(", ",")`.
+- **Refs**: A§13.8, A§13.9, decisions 68, 75, 88; M8 review.
+- **Pitfalls**: the ^C row must not depend on timing to pass (any moment gives the same
+  result); `cli` must stay importable without xonsh for `--version`.
+
+### T9.1 Design: one-line nested blocks (an Opus session of its own, no code)
+
+A separate Opus session after the M8 review, in parallel with T9.0. It drafts the
+language, records the choices, stops for the author, and once the author has answered
+details T9.2 and later in this file (as a review details the next milestone).
+
+- Read S§2, decision 38, A§7.3–§7.4 (header colons, statement starts), A§9.5, A§12.1,
+  A§13.1, A§13.9, and Coconut's `DOCS.md` ("Statement Nesting", around line 3020, and
+  the compound-statement sections it links: `match`, `case`, `if`/`else`).
+- Draft the S§2 section as `NOTES/<date>_one-line-blocks.md`: which headers may nest on
+  one line (`if`, `elif`, `else`, `for`, `while`, `with`, `try`, `except`, `finally`,
+  `def`, `class`, `async` forms, `match`/`case`); where a clause on the next line binds
+  (`else`, `elif`, `except`, `finally`, `case`: the innermost header, as S§2 says) and
+  whether it may itself be followed by headers on its line (Coconut's `else: match …:`);
+  an indented block after a line of nested headers (belongs to the innermost); `;` and
+  simple statements after the last header; U statements there (`for f in fs: if
+  f.is_file(): $ wc -l @(f)`: the mode after each header colon); decorators; how
+  `status()` decides continuation for such a line in the REPL; how errors and
+  tracebacks point into it; what stays an error.
+- M8 parts the design must say something about: highlighting after a header colon
+  (`_soft_keyword_starts` looks for the colon of its statement; `match`/`case` after a
+  colon on the same line; command position after a colon) and its window per
+  statement (decision 90: a line of nested headers is one statement between
+  checkpoints); completion contexts after each colon (statement-start rules); the
+  shadow of A§13.9: its walk-back and its value-pipe chains stop at a header colon
+  (`_BOUNDARY_TOKENS`), and a name bound by a header of the same line (`for f in fs:
+  f.na⇥`) is not in the namespace, so it gets the marker; whether the shadow should
+  carry the line's headers as Python (`for f in fs:` lets jedi infer `f` from `fs`) is
+  a choice to record.
+- Each choice goes into A§17 as a decision marked **yes (author)**, with options and an
+  interim; the session stops there for the author (the SPEC text is the author's to
+  accept). After the answer, the same session (or a new Opus one) details T9.2 and
+  later, with Files, Done rows, Refs and Pitfalls, and sets the M9 exit criteria in the
+  milestone table.
+
+### T9.2 and later (outline, for T9.1's session to detail)
+
+- **Scanner and `status`**: a header colon followed by another header on the same
+  logical line (`HEADER_COLON` then a statement start, A§7.3), checkpoints, the rule-1,
+  statement-start and scan-cache properties (seeds 1–6); continuation for a line of
+  nested headers.
+- **Parser**: a line of nested headers as nested compound nodes; clause binding; errors
+  with spans.
+- **Lowering**: to Python's nested AST with positions on the one line; failure and
   effect rules inside (A§9.5); golden rows; tracebacks point at the right header.
-- **T9.5 Completion and highlighting**: context rows after each header colon; the
-  classes of T8.1 for keywords after a colon.
-- **T9.6 M9 end to end**.
+- **Completion and highlighting**: context rows after each header colon; the classes of
+  T8.1 for keywords and command position after a colon (soft keywords included); the
+  shadow's bounds (and, if T9.1 says so, the line's headers in the shadow); F8 and F4
+  unchanged.
+- **End to end**: the suite, `-m perf`, seeds 1–6 on 3.12 and 3.14; the manual
+  scenarios with the exact text seen.

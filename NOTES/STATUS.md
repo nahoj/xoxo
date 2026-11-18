@@ -1,23 +1,31 @@
 # Where we are
 
-Updated 2026-11-18 (M7 reviewed: **the MVP is complete**; M8 detailed; resume at
-**T8.0a**). Short orientation for the author; details live in the files below.
+Updated 2026-11-18 (M8 reviewed: accepted with fixes; resume at **T9.0a**, the fixes,
+for a Sonnet implementer, and **T9.1**, the M9 design, for an Opus session of its own,
+in parallel). Short orientation for the author; details live in the files below.
 
 ## Read in this order
 
 1. This file.
 2. `ARCHITECTURE.md` §17 (decision table): every interim choice made by agents, with a
-   "Confirm" column. §18 is the MVP in/out list and, since the M7 review, what comes
-   after it.
+   "Confirm" column. §18 is the MVP in/out list and what came after it.
 3. `TASKS.md`: milestone table at the top; ticked boxes show progress. Each milestone's
-   review fixes are the first task of the next one (T3.0, T4.0, … T8.0a–d). The M7
-   review's outcome is at the end of M7.
+   review fixes are the first task of the next one (T3.0, … T8.0a–d, T9.0a–c). The M8
+   review's outcome is at the end of M8.
 4. `XONSH.md`: every user-visible difference from xonsh.
-5. Background, only if needed: `NOTES/2026-11-16_spec-review-fable.md`,
-   `NOTES/2026-11-16_completion-study.md`, `NOTES/2026-11-16_oils-runtime-study.md`,
+5. Background, only if needed: `NOTES/2026-11-19_jedi-measurement.md`,
+   `NOTES/2026-11-16_completion-study.md`, `NOTES/2026-11-16_spec-review-fable.md`,
    `NOTES/2026-11-17_xonsh-alignment-2.md`.
 
 ## Progress
+
+**Since you left:**
+
+1. M8 is done and reviewed: colours as you type, jedi after `f(x).`, smart case.
+2. Accepted with fixes T9.0a–c (`os.…().⇥` empty, P2 holes, GC on 3.12, ^D hang, …).
+3. To confirm: **85** (jedi gets no live object, now measured). New: **88**, **84**.
+4. Suite and seeds pass on 3.14 and 3.12; `-m perf`: 2 F2 rows fail on 3.12 (T9.0c).
+5. Next: T9.0a–c (Sonnet) with T9.1, M9's design (Opus), which stops for you.
 
 | Milestone | State |
 |---|---|
@@ -27,9 +35,9 @@ Updated 2026-11-18 (M7 reviewed: **the MVP is complete**; M8 detailed; resume at
 | M4 Completion engine | done, reviewed (fixes in T5.0) |
 | M5 Python side | done, reviewed (fixes in T6.0); 3.12 and 3.13 checked |
 | M6 Chains and semantics | done, reviewed (fixes in T7.0a–b); 3.12 checked |
-| M7 Shell complete | done, reviewed 2026-11-18: accepted with fixes (T8.0a–d); 3.12 checked; **MVP complete** |
-| M8 Highlighting and Python inference | implemented (T8.0a–T8.8), **awaiting the M8 review**; 3.12 checked |
-| M9 One-line nested blocks | outlined; starts with an Opus design task that stops for the author |
+| M7 Shell complete | done, reviewed (fixes in T8.0a–d); **MVP complete** |
+| M8 Highlighting and Python inference | done, reviewed 2026-11-18: accepted with fixes (T9.0a–c); 3.12 checked (two F2 perf rows fail there until T9.0c) |
+| M9 One-line nested blocks | T9.0a–c detailed; T9.1 (design, Opus) next, stops for the author; T9.2+ detailed by T9.1's session |
 
 ## Process
 
@@ -38,48 +46,34 @@ Updated 2026-11-18 (M7 reviewed: **the MVP is complete**; M8 detailed; resume at
   in ARCHITECTURE.md §17 marked "to confirm", and stops for the author only for a
   language (SPEC) change or a large gap.
 - One Opus review per milestone: it checks the work, writes the next milestone's first
-  task (the fixes) and details the next milestone.
-- After the MVP (M7), post-MVP features follow the author's priorities: syntax
-  highlighting, jedi-based completion, Coconut-like one-line nested blocks, then
-  polish.
-- Post-MVP milestones follow the same loop.
+  task (the fixes) and details the next milestone. M9 differs: its design task T9.1 is
+  an Opus session of its own, which details T9.2 and later after the author's answer.
+- Post-MVP milestones follow the author's priorities: syntax highlighting, jedi-based
+  completion (both M8), Coconut-like one-line nested blocks (M9), then polish.
 
-## M8 for the reviewer
+## Resuming
 
-- Done: T8.0a–T8.8. jedi measured (`NOTES/2026-11-19_jedi-measurement.md`): design B stays,
-  warm-up list W2; the provider declares only modules that jedi reads from files (an
-  import hook makes jedi import and read live objects); a `|$` stage and a Unix
-  pipeline give `str` to the next `|>` (not `Result`, as T8.6's text said); carapace's
-  values keep the exact prefix test in `rank`. The one measured P2 exception (jedi imports
-  a not-yet-loaded compiled module that a parsed module imports) is in decision 85.
-- jedi's cache: `$XDG_CACHE_HOME/xoxo/jedi` (`~/.cache/xoxo/jedi`), set once at first
-  use; tests and manual runs have it under the temp `XDG_CACHE_HOME`.
-- Known flaky: `tests/e2e/test_scripts.py::test_ctrl_c_kills_the_script_with_sigint_and_leaves_no_temp_dir`
-  failed once in a full run ([code] variant, FileNotFoundError family) and passed on re-run.
-- Free use: Tab after `.` on names that jedi cannot declare gives the marker (only
-  visible in a real terminal's toolbar); a class defined at the prompt is never inferred.
-
-## Resuming (history of M8's start)
-
-- T8.0a–d fix what the M7 review found: the not-found line and its hints, a failed
-  `$(…)` keeping its text, `history` removed (a); `jobs`/`fg`/`bg` in bash's words (b);
-  Enter during ^R, a vanished history file, `cd -` (c); test isolation made autouse,
-  small tidying (d).
-- T8.1–T8.2: highlighting over the scan that completion already does (one shared
-  cache), budget F8.
-- T8.3 measures jedi before any code (decision 85: jedi gets no live object of the
-  session); T8.4–T8.6 build the shadow Python and the provider; T8.7 smart case.
+- T9.0a: frozen modules for jedi, identity-only checks, a wrapper of jedi's one import
+  function (decision 85), `jedi>=0.19,<0.21`. T9.0b: highlighting keeps one reading per
+  statement (decision 90). T9.0c: `-m perf` back near 20 s, `gc.freeze()` after
+  jedi's warm-up (decision 88's interim), ^C in a script's first
+  half second, the ^D hang, `cd -` before any `cd`, tidying.
+- T9.1 (Opus, no code): `TASKS.md` says what to read and decide, including what M8's
+  highlighting and jedi shadow must do after a header colon.
 - Never run anything against the real HOME: manual runs use temp `HOME`/`XDG_*`/`TMPDIR`
-  (`tests/e2e/README.md`, Setup); after T8.0d every test is isolated and a session-end
-  check names any change to the real `~/.local/state/xoxo`, `~/.config/xoxo`,
-  `~/.cache/xoxo`.
-- Run the 3.12 suite at the end of each task; after a scanner change, the three
-  properties with seeds 1–6.
+  (`tests/e2e/README.md`, Setup); the suite checks the real `~/.local/state/xoxo`,
+  `~/.config/xoxo`, `~/.cache/xoxo` at the end of each run.
+- `-m perf` before a commit that touches a budgeted path and at a milestone's end; the
+  3.12 suite at the end of each task; seeds 1–6 after a scanner change.
 
 ## For the author to check by hand
 
 - Scenario 11 of `tests/e2e/README.md` in a real terminal: the completion markers in the
   bottom toolbar (decision 79). agent-tui cannot draw ptk's toolbar.
+- The colours on your own terminal (decision 84): `ls -la | grep py`, `x = $(ls) |> len
+  # c`, `echo "a $HOME" e> f`. The review computed the contrast with xterm, Tango,
+  Solarized and VS Code palettes (A§12.1); blue operators on dark, comments on Solarized
+  Dark and yellow strings on light xterm are the weak spots.
 
 ## Decisions waiting for the author
 
@@ -122,16 +116,6 @@ New with the M7 review (2026-11-18):
   with a hint pointing to `which`; the README uses `which`. Options: (b) a xoxo `type`
   command with bash's answer (alias, builtin or file); (c) SPEC §14's example becomes
   `$ which ls`. M8 does not depend on it.
-- **85** jedi gets no live object of the session. jedi's `Interpreter` in "safe" mode
-  still calls user `__getattr__` and `__dir__` and reads live containers (measured), so
-  the interim gives jedi only source: the shadow expression plus declarations of the
-  free names from their importable types (`rows: list[pathlib.Path]`). A name whose type
-  cannot be named gets a marker, not a guess. T8.3 measured again
-  (`NOTES/2026-11-19_jedi-measurement.md`): a filtered `Interpreter` still fires traps
-  held by containers and by attributes of plain instances, so this interim stands. For
-  the author: jedi imports a compiled module not yet loaded that a parsed module imports
-  (its C initialisation runs, no user Python); P2's "no import of a module not yet
-  imported" has that one measured exception, which the design cannot close from outside.
 - **Atuin.** atuin records nothing from xoxo today (it needs shell hooks; the README
   said otherwise and is corrected). Options: (a) nothing (interim); (b) xoxo calls
   `atuin history start`/`end` around each command and binds ^R to `atuin search`, as
@@ -144,8 +128,34 @@ New with the M7 review (2026-11-18):
   **75** `cd -` prints the directory; **76** Enter during ^R runs the line; **78** a
   failed `$(…)`'s `CalledProcessError.output` holds the captured text; **79** completion
   markers in the bottom toolbar; **84** highlighting is lexical (scanner tokens), ANSI
-  color names, `config.highlight` and `config.style`; **86** smart case for in-process
-  completion kinds.
+  color names, `config.highlight` and `config.style` (the colours: M8 review block);
+  **86** smart case for in-process completion kinds.
+
+New with the M8 review (2026-11-18):
+
+- **85** jedi gets no live object (answered by measurement; confirm). jedi's
+  `Interpreter`, even over a namespace filtered to plain objects, runs user code
+  (T8.3: traps held by containers and by attributes of plain instances fire), so jedi
+  gets source only: the expression plus declarations of the free names from their
+  importable types (`rows: list[pathlib.Path]`); a name whose type cannot be named gets
+  a marker, not a guess. T8.3 left one exception (jedi imports a compiled module not
+  loaded yet); the review found it runs package `__init__`s too, and T9.0a closes it by
+  wrapping jedi's one import function. To confirm: design B, and "completion imports
+  nothing" with no exception.
+- **88** Where jedi runs. Typing never loses a key, but a full GC collection holds the
+  GIL: up to 93 ms on 3.12 during the warm-up (under 26 ms on 3.14), and afterwards it
+  walks jedi's 400 k objects at every full collection (a Tab listing 5k commands: 24 →
+  108–140 ms p95 on 3.12). Interim (measured, T9.0c): the thread plus `gc.freeze()`
+  after jedi's import and each warm-up shape (that Tab back to 20–23 ms; the worst
+  warm-up pause 29 ms on 3.12). Options: (a) the thread alone; (b) a helper process (no
+  shared GIL or GC, killable on timeout, nothing loaded in the shell, 56 MB less; costs
+  a process and its lifecycle). M9 does not depend on it.
+- **84** the default colours (the implementer's): (a) keep; (b) operators, redirections
+  and pipes bold without colour, comments italic without colour; (c) yours.
+- Lighter: **89** jedi is told only about modules read from files (and frozen ones);
+  **90** highlighting reads per statement. Added to M7's **74**: ended jobs are not
+  listed by `jobs`; to **75**: `cd -` before any `cd` gets bash's "OLDPWD not set"
+  (T9.0c).
 
 Also open: `MODULE` root frame vs reusing `P_REGION` (M1 review).
 
@@ -175,8 +185,10 @@ candidate, A§20).
 ## Known limits worth trying by hand
 
 `cd \~/⇥` in a dir containing `~/`; `l⇥` at the first prompt; `vim $HOME/.con⇥`; `./⇥`;
-`git checkout ⇥`; `ls my⇥` with a `my dir` folder; `@ import o⇥`. Until T8.0:
-`jobs` prints xonsh's dicts, `fg` then ^C leaves `$?` at 0, Enter after ^R only ends
-the search (End, then Enter), `nosuch 2>/dev/null` still prints its line. Until T8.5: `f(x).⇥`,
-`"a".upper().⇥` and other calls or subscripts before a `.` give no candidates. xonsh costs about 28 ms per command (scripts in loops are
-slow); each `$(…)` about 7 ms more for the subshell snapshot.
+`git checkout ⇥`; `ls my⇥` with a `my dir` folder; `@ import o⇥`. Until T9.0a:
+`@ os.getcwd().⇥`, `@ os.path.join(a, b).⇥` and other calls through `os`, `os.path`,
+`codecs`, `stat` (frozen modules) give no candidates. Until T9.0b: typing inside a
+pasted literal of a few hundred lines lags. A class defined at the prompt is never
+inferred (`k.m().⇥`), nor the name of a `for` header on the same line
+(`for p in ps: p.⇥`). xonsh costs about 28 ms per command (scripts
+in loops are slow); each `$(…)` about 7 ms more for the subshell snapshot.

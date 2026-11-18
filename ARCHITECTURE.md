@@ -12,7 +12,10 @@ M6 review (2026-11-18): §5.1, §5.3, §6.4, §7.3, §7.4, §8, §9.2, §9.4, §
 §10.3, §10.4, §10.6, §12, §13.1, §13.3, §14, §15, decisions 62–70. After the M7 review
 (2026-11-18, MVP complete; post-MVP M8 designed): §5, §10.5, §10.6, §12 (new §12.1
 highlighting), §13.1, §13.3, §13.5, §13.6, §13.8, §13.9 (new, jedi), §14, §15, §16,
-§18, §19, §20, decisions 72–87.
+§18, §19, §20, decisions 72–87. After the M8 review (2026-11-18): §12.1 (the window
+per statement, the colours' contrast), §13.8 (F4, F6 during the warm-up, F2 after it,
+F8 for a long statement), §13.9 (frozen modules, the import guard, memory and GC), §17
+(decisions 74, 75, 84, 85 updated; 88–90 new), §18, §19, §20.
 
 This document is the input for the build plan. It fixes the module layout, the data
 structures, the seams and the interim answers to the spec's open questions (§17). Where
@@ -1476,17 +1479,37 @@ no parser (a parser error shows on Enter, as today).
   returns `get_line(n)`, which builds the fragments of line `n` only (ptk asks for the
   visible lines). `spans(text, result, start, end)` reads only the statements around the
   window (from the last checkpoint at or before `start` to the first at or after `end`):
-  reading the whole buffer's tokens took 7 ms at 10 kB, over F8 (T8.2). A fragment's
+  reading the whole buffer's tokens took 7 ms at 10 kB, over F8 (T8.2, a deviation from
+  "spans of the whole text, bisect per line", accepted by the M8 review). The window
+  equals the whole reading because every checkpoint is a statement start, where the
+  reading state is reset, and no scanner error overlaps a token across a line (property
+  `test_the_spans_of_a_line_are_those_of_the_whole_text_that_touch_it`). Its cost is
+  per *statement*, and a line inside a long bracketed statement (a pasted 10 kB dict
+  literal has no checkpoint inside) re-read that statement for every visible line:
+  171 ms per keystroke (M8 review). So `lex_document` keeps the spans of each
+  checkpoint window it has read, and the lines of one statement share them (T9.0b,
+  decision 90). A fragment's
   style is `class:xoxo.<mode> class:xoxo.<cls>` (both the mode and the full name, so
   `xoxo.p` tints Python). ptk caches the result per
   text. `PromptSession(lexer=…, style=make_style(config.style))`; the default style
   uses ANSI color names only (terminal themes apply) and no backgrounds; `config.style`
   maps class names to ptk style strings and overrides it; `config.highlight = False`
   passes no lexer. The auto-suggestion and the completion menu keep ptk's styles.
+  Default (T8.2): `u.command` bold green, `p.keyword` and sigils bold magenta, numbers
+  magenta, strings yellow, variables, builtins, forms and `NAME=` cyan, operators and
+  redirections blue, pipes bold blue, comments italic bright black, errors red
+  underlined. Contrast with the common palettes (M8 review, WCAG ratio): on dark
+  backgrounds the blue operators and pipes are faint with xterm's and Tango's palettes
+  (2.1–2.2) and comments vanish on Solarized Dark (its bright black is the background,
+  1.0); on light backgrounds green, yellow and cyan are faint with xterm's palette
+  (1.7–2.2) and yellow with Tango's (2.5). Every ANSI-named style has such cases; the
+  choice is the author's (decision 84).
 - **Budget F8** (§13.8): a keystroke at the end of a 10 kB buffer (scan through the
   shared cache plus the fragments of 40 visible lines) ≤ 2 ms p99; a 300-character
-  statement from scratch ≤ 1 ms p99. The lexer is imported with the REPL (it needs
-  only `syntax`), so F5 is unchanged.
+  statement from scratch ≤ 1 ms p99; a keystroke in a 10 kB statement ≤ 20 ms p99
+  (T9.0b: the scan of that statement, 9 ms, and one reading of its tokens, 6 ms). The
+  lexer is imported with the REPL (it needs only `syntax`), so F5 is unchanged
+  (M8 review: the first prompt in a pty in 240 ms with or without jedi).
 
 
 ## 13. Completion
@@ -1708,13 +1731,34 @@ cursor-position requests (the agent-tui harness) does not draw the toolbar at al
 | F2 in-process kinds (commands, paths ≤ 1k entries, env, Py static) | p95 ≤ 30 ms warm | engine with real `Sources` over a temp dir and a synthetic 5k-command index |
 | F3 external provider | p95 ≤ 100 ms warm; hard timeout 2 s with a marker | fake carapace script with delays (10 ms, 3 s) |
 | F5 startup | no completion import before the first prompt; first Tab ≤ 200 ms | import-time check (`python -X importtime`) and a timed first `complete` |
-| F6 never block typing | completion off the UI thread | REPL test with ptk pipe input: keys typed while a slow fake provider runs are not lost |
+| F6 never block typing | completion off the UI thread; no key lost while jedi's warm-up runs (keystroke p95 21–29 ms on a first session, ≤ 16 ms with a populated cache; T8.3) | REPL test with ptk pipe input: keys typed while a slow fake provider runs are not lost |
 | F7 no wasted work | only routed providers run | fake providers count calls per context table row |
 | F4 jedi inference (M8) | p95 ≤ 150 ms warm per shape of §13.9's measured list (measured 20–137 ms, T8.3); the first Tab after warm-up ≤ 300 ms for the warmed shapes (measured ≤ 149 ms); hard timeout `config.completion_timeout` with a marker | `tests/completion/test_jedi_perf.py` (marker perf), real jedi on stdlib shapes |
-| F8 highlighting (M8) | a keystroke at the end of a 10 kB buffer (shared-cache scan + fragments of 40 lines) ≤ 2 ms p99; a 300-character statement from scratch ≤ 1 ms p99 | `tests/shell/test_lexer_perf.py` (marker perf), `tests.cases.mixed_text` |
+| F8 highlighting (M8) | a keystroke at the end of a 10 kB buffer (shared-cache scan + fragments of 40 lines) ≤ 2 ms p99; a 300-character statement from scratch ≤ 1 ms p99; a keystroke in one 10 kB statement ≤ 20 ms p99 (T9.0b) | `tests/shell/test_lexer_perf.py` (marker perf), `tests.cases.mixed_text` |
 
 Perf tests carry the `perf` marker; CI runs them in a separate step with thresholds at
-3× the budgets (study §4.8).
+3× the budgets (study §4.8). **`-m perf` after M8** (M8 review): 53 tests in 50 s, of
+which jedi's F4 rows take about 42 s (each of 29 shapes runs the whole warm-up, then 21
+inferences). T9.0c measures one shape per module family after one shared warm-up and
+brings the run back near 20 s; the other shapes stay correctness rows in
+`test_jedi.py`. The 3× threshold of F4 (450 ms) is the project rule; the real p95 is
+20–137 ms, and `Counter` (134–137 ms) sits near the 150 ms budget, which only a
+milestone's re-measurement sees.
+
+**F6 during jedi's warm-up** (M8 review, measured with GC callbacks): the long stalls
+are not jedi's parsing but the cycle collector, which holds the GIL. On 3.12 a full
+(generation 2) collection during the warm-up takes 83–93 ms (the worst keystroke of
+T8.3, 117 ms, was on 3.12); 3.14's incremental collector stays under 26 ms. After the
+warm-up jedi holds about 400 k tracked objects and 56 MB, which every later full
+collection of the session walks. Thread priority, smaller warm-up steps or yielding do
+not touch a collection. The same heap slows every in-process completion afterwards:
+F2's 5k command names go from 24 to 108–140 ms p95 on 3.12 once jedi has warmed up in
+the process (18 → 50 ms on 3.14), so `-m perf` on 3.12 fails F2's `cmd-` and empty rows
+when they run after the jedi rows (they pass alone). `gc.freeze()` after jedi's import
+and after each warm-up shape moves those objects out of every later collection
+(measured: F2 back to 20–23 ms p95 on 3.12; the worst pause during the warm-up 77 → 29
+ms on 3.12, 30 → 10 ms on 3.14). T9.0c does it (decision 88's interim); a helper
+process would remove the sharing altogether.
 
 **F2 after M4 (review).** Measured on this machine, warm, real session (5.3k commands,
 59 `$PATH` entries): every kind but one stays under 6 ms (paths in 1k entries 5–8 ms,
@@ -1804,29 +1848,55 @@ Study §4.4's "jedi path", designed by the M7 review and measured by T8.3
   of it, only when the module and each package above it that is loaded has a
   `SourceFileLoader`, an `ExtensionFileLoader` or the `BuiltinImporter` for loader (read
   from `__spec__` by identity); a class of another module (one defined at the prompt, or
-  loaded by a hook) gets no declaration and the marker. An env placeholder is `str`, or
+  loaded by a hook) gets no declaration and the marker (decision 89). The frozen stdlib
+  modules of 3.11+ (`os`, `os.path`, `posixpath`, `codecs`, `abc`, `stat`, …) have the
+  `FrozenImporter`: jedi skips a spec whose origin is `frozen` and reads the file
+  through `PathFinder` (with no file it finds nothing), so it is a loader of the list
+  too (T9.0a; before it, `os.getcwd().spl⇥` gave "`os` cannot be inferred"). Classes
+  are compared by identity only: `cls in (list, …)` calls a user metaclass's `__eq__`
+  (M8 review, a trap row), and `isinstance` reads a user `__class__`. An env placeholder is `str`, or
   `list[str]` when `Sources.env_is_sequence(name)` (§13.2). T8.3 tried `Interpreter` over a namespace filtered to provably plain
   objects: it fires traps held by containers and by the attributes of plain instances,
   so design B (this one) stays (decision 85). A class is read through
   `type.__dict__["__module__"].__get__(cls)` and `type.__dict__["__qualname__"].__get__(cls)`
-  (`__qualname__` is not in the class's own dict). One exception to "no import" remains,
-  measured: jedi imports a compiled module (even one with stubs) that a parsed module
-  imports and that is not loaded yet, which runs its initialisation but no Python code of
-  the user; a pure-Python module is never imported.
-- **Threading and timeout.** jedi runs in one daemon worker thread
-  (`ThreadPoolExecutor(max_workers=1)`, made by the warm-up or the first request). The
+  (`__qualname__` is not in the class's own dict). **Imports.** T8.3 measured one
+  exception to "no import": jedi imports a compiled module that a parsed module imports
+  and that is not loaded yet. The M8 review measured more: jedi does it with
+  `__import__` (`jedi.inference.compiled.access.load_module`, its one import site), so
+  the import system first runs the `__init__.py` of the packages above it, which is
+  library Python (`def f(): import yaml; …` then `m.f().get_⇥` imported `yaml`,
+  `yaml.cyaml` and `yaml._yaml`); meanwhile it swaps `sys.path` process-wide, and a
+  failed import makes it `warnings.warn` from its thread. So the provider wraps that
+  function once, at load (T9.0a, decision 85): a module already in `sys.modules` gives
+  jedi's access to it without the swap, anything else gives nothing. The prototype kept
+  `yaml` unimported and every shape row passing. With it, jedi imports nothing; it still
+  swaps `sys.path` while it looks a module up (`get_module_info`), a narrow race with
+  user code that runs during the warm-up or a timed-out job (§19).
+- **Threading and timeout.** jedi runs in one daemon worker thread (`_Worker`: a queue
+  and a thread of its own, made by the warm-up or the first request; not a
+  `ThreadPoolExecutor`, whose threads the interpreter joins at exit, so ^D during the
+  warm-up would wait for it). The M8 review pressed ^D 0–2.5 s after the first prompt
+  on an empty cache about 150 times: all exited 0 with no temp dir left but 2, where
+  the process stayed after the REPL had ended and SIGABRT with the fault handler
+  printed nothing (the end of finalization, where daemon threads are frozen); T9.0c
+  looks for the cause. The
   provider submits the shadow and waits up to `config.completion_timeout`; on timeout it
   returns the marker `python: jedi timed out` (P4) and leaves the job running; its
   answer is kept in a one-entry cache keyed by the shadow source, so the next Tab on
   the same text answers at once. jedi cannot be cancelled; ptk runs one completion at
   a time, so at most one request waits behind a running job. The GIL: jedi competes
-  with the UI thread in 5 ms slices, so typing stays live (an F6 row with a slow jedi).
+  with the UI thread in 5 ms slices, so typing stays live (an F6 row with a slow jedi);
+  the cycle collector is the exception, it holds the GIL for a whole collection (up to
+  93 ms on 3.12 during the warm-up; §13.8), and every later full collection walks
+  jedi's objects (F2 on 3.12: 24 → 108–140 ms p95) until T9.0c freezes them
+  (`gc.freeze()`, decision 88). Memory: the warm-up adds about 56 MB and 400 k objects
+  to the shell's process.
 - **Warm-up.** `Engine.warm_up()` (its thread, after the first prompt) imports jedi and
   infers a fixed list of shapes once (`"".`, `pathlib.Path("").`,
   `subprocess.run([]).`, a `Result` placeholder, `re.match("", "").`, a
   `list[pathlib.Path]` subscript; T8.3's W2) so that the first Tab finds their modules
   parsed: 0.7–0.8 s in its thread with a populated cache, 2.0–2.3 s on the first
-  session ever; typing loses no key (keystroke p95 ≤ 29 ms during it). jedi's cache directory is
+  session ever (3.6 s on 3.12 in the M8 review, with GC callbacks timing it); typing loses no key (keystroke p95 ≤ 29 ms during it). jedi's cache directory is
   `$XDG_CACHE_HOME/xoxo/jedi` (`jedi.settings.cache_directory`); tests point it at a
   temp dir. The cache matters: a first completion in a fresh process is 0.9–1.4 s with
   an empty cache directory and 0.16–0.36 s with a populated one.
@@ -2069,8 +2139,8 @@ spec). Everything is chosen to be cheap to change later.
 | 71 | Call before P2 error | §7.3 rules 4 and 6 (T7.6a) | A call in the first word (rule 6's condition) wins over the P2 "assignment target" error: the statement is P and Python reports what is wrong. `print(1, 2, sep = "-")` and `d[f(a), b] = 1` run; `d[a + b] = 1`, `a, b = …`, `x: int = …` still give the error. | T7.0d's rule 6 met rule 4's look-ahead: a keyword argument was read as a target (found by the rule-1 property). | yes (light) |
 | 72 | `history` | decision 5 (M7 review) | xonsh's `history` alias is removed (it only said that xonsh's history backend was not ready, with xonsh `@events` advice); `history` is then a command not found, with decision 73's hint. | xoxo has no xonsh history. | yes (light) |
 | 73 | Command not found: where and what | decision 70 (M7 review) | `Ops` writes the line; the backend only says which command it could not find (`Proc.not_found`). The line goes where that command's stderr goes when it is a file (`2> f`, `2>> f`, `&> f`, a capture's file as in `![-e nosuch]`), else to the current fd 2 (`2>&1` or `\|&` into a pipe that never started). One `hint:` line follows for a name bound in the user namespace ("`x` is a Python name: `@ x` for its value") and for `export` (`$NAME = "value"`), `unset` (`del $NAME`), `alias` (`aliases["name"] = "cmd args"`), `history` (Up and ^R), `type` (`which NAME`). | bash writes the message to the command's stderr (`cmd 2>/dev/null \|\| echo missing` is a common probe); `x \|> len` at a statement start ran a command `x` with no word of why; xonsh and bash users type `export` and `alias`. | yes (light) |
-| 74 | Job lines | decision 66 (M7 review) | `jobs`, `fg`, `bg` print bash's lines (`[1]+  Stopped                 sleep 30`; `fg` the command; `bg` `[1]+ sleep 30 &`), not xonsh's job dicts; they take bash's `%N`, `%+`, `%-` besides xonsh's `N`, `+`, `-`; `fg` gives the job's status. xonsh's "Stopped" after ^Z stays. | decision 66's notices are bash's; xonsh's `jobs` printed `{'num': 1, 'status': 'stopped', …}` and `fg` then ^C left `$?` at 0. | yes (light) |
-| 75 | `cd -` | (M7 review) | Prints the directory it changed to, as bash (xonsh prints nothing). | the user sees where `-` led. | yes (light) |
+| 74 | Job lines | decision 66 (M7 review) | `jobs`, `fg`, `bg` print bash's lines (`[1]+  Stopped                 sleep 30`; `fg` the command; `bg` `[1]+ sleep 30 &`), not xonsh's job dicts; they take bash's `%N`, `%+`, `%-` besides xonsh's `N`, `+`, `-`; `fg` gives the job's status. xonsh's "Stopped" after ^Z stays. A job that ended is not listed by `jobs` (xonsh never marks one "done"; the notice before the prompt reports it; T8.0b). | decision 66's notices are bash's; xonsh's `jobs` printed `{'num': 1, 'status': 'stopped', …}` and `fg` then ^C left `$?` at 0. | yes (light) |
+| 75 | `cd -` | (M7 review) | Prints the directory it changed to, as bash (xonsh prints nothing). Before any `cd`, bash's `cd: OLDPWD not set` and status 1 (T9.0c; xonsh's `$OLDPWD` starts as `.`, so T8.0c's `cd -` printed `$PWD`). | the user sees where `-` led. | yes (light) |
 | 76 | Enter during ^R | decision 5 (M7 review) | Ends the search, moves the cursor to the end and acts as Enter there: a complete line runs, as in bash. | ptk's own Enter only ended the search; the cursor stayed at the match, so the next Enter inserted a newline. | yes (light) |
 | 77 | `$LAST_RETURN_CODE` in the environment | decision 55 (M7 review) | An ordinary variable: offered after `$`, exported to child processes. | xonsh does the same: its interactive shell sets it in `XSH.env`, whose `detype` exports ints. | no |
 | 78 | `CommandError` of a failed `$(…)` | decision 51 (M7 review) | It carries what the capture read: `.output` is the captured text (`$(…)`, and merged `$(-e …)` with `.stderr` None, like `check_output(stderr=STDOUT)`); `$(-eO …)` gives `.stderr`. `.result` is the pipeline's `Result` with that text as `.out`/`.err`. | M7 gave `None`: the text was read, then dropped; `except CalledProcessError as e: print(e.output)` is the Python habit. | yes (light) |
@@ -2079,10 +2149,13 @@ spec). Everything is chosen to be cheap to change later.
 | 81 | `$?` after the rc file | decision 65 (T7.1) | `<returncode=0>` at the first prompt, whatever the rc's last command did. | the user's first `$?` is their own. | no |
 | 82 | Not-found lookup | decision 70 (T7.7) | `xonsh.procs.executables.locate_executable` (a stat per `$PATH` entry), not the commands cache. | what xonsh launches with, so the check and the launch cannot disagree; a stat per entry is small next to xonsh's 28 ms per command (§19). | no |
 | 83 | Exit signals | §10.3 (T7.8) | SIGTERM and SIGHUP handlers replace xonsh's (`SystemExit(sig)`): they close the session and die of the signal (SIGHUP at the prompt hangs up the jobs first). SIGINT, SIGTSTP, SIGTTIN, SIGTTOU stay xonsh's. | xonsh's left the temp dir behind; the caller still sees the signal. | no |
-| 84 | Highlighting | §12.1 (M8) | Lexical only (scanner tokens; no runtime state, no parser); classes by mode and token kind; default style with ANSI color names and no backgrounds; `config.highlight`, `config.style`. An unknown command is not marked (§20). | shows how a line is read (U or P) as it is typed, which is what lexical modes are for; ANSI names follow the terminal's theme. | yes (light) |
-| 85 | jedi without live objects | §13.9, criterion P2 (M8) | Interim: `jedi.Script` over the shadow source, the free names declared from their importable types; no object of the session reaches jedi. T8.3 tried `Interpreter` over a filtered namespace: it fires traps (containers, attributes of plain instances), so B stays. One worker thread; a timeout gives a marker; jedi is a dependency, `config.jedi` turns it off. | jedi's `Interpreter` in safe mode still calls `__getattr__` and `__dir__` of user objects and reads live containers (M7 review measurement); P2 is a requirement. | yes |
+| 84 | Highlighting | §12.1 (M8) | Lexical only (scanner tokens; no runtime state, no parser); classes by mode and token kind; default style with ANSI color names and no backgrounds; `config.highlight`, `config.style`. An unknown command is not marked (§20). The default colours (T8.2, §12.1) are the implementer's; the M8 review found three weak spots: blue operators and pipes on dark xterm and Tango palettes, comments in bright black on Solarized Dark (invisible), green, yellow and cyan on a light xterm palette. Options: (a) keep them (interim); (b) operators, redirections and pipes bold with no colour, comments italic with no colour; (c) the author's own. | shows how a line is read (U or P) as it is typed, which is what lexical modes are for; ANSI names follow the terminal's theme. | yes (light; the colours: author) |
+| 85 | jedi without live objects | §13.9, criterion P2 (M8) | Interim: `jedi.Script` over the shadow source, the free names declared from their importable types; no object of the session reaches jedi. T8.3 tried `Interpreter` over a filtered namespace: it fires traps (containers, attributes of plain instances), so B stays. One worker thread; a timeout gives a marker; jedi is a dependency, `config.jedi` turns it off. T8.3's one exception (jedi imports a compiled module not loaded yet) is wider than recorded: its `__import__` runs the `__init__.py` of the packages above it (M8 review); T9.0a closes it with a wrapper of jedi's one import function, so jedi imports nothing. For the author: confirm B, and the rule "nothing is imported for completion" with no exception. | jedi's `Interpreter` in safe mode still calls `__getattr__` and `__dir__` of user objects and reads live containers (M7 review measurement); P2 is a requirement. | yes (author) |
 | 86 | Smart case | §13.6, study P6 (M8) | A prefix with no uppercase letter also matches case-insensitively, as a second tier after the exact-case matches, for in-process kinds (commands, paths, env vars, Python names); carapace keeps its own matching. | zsh's and fish's habit; a fixed rule of the text, so the set stays predictable. | yes (light) |
 | 87 | `type` | SPEC §2, §14 (M7 review) | Nothing yet: `type` at a statement start is Python (decision 20), `$ type ls` is a command not found (xonsh has no `type`), and decision 73's hint points to `which`; the README uses `which`. Options: (a) as now; (b) a xoxo `type` command (bash's answer: alias, builtin or file); (c) SPEC §14's example becomes `$ which ls`. | SPEC §14 shows `$ type ls`, which fails. | **yes (author)** |
+| 88 | Where jedi runs | §13.9, F6 (M8 review) | Interim: a daemon thread of the shell's process, with `gc.freeze()` after jedi's import and after each warm-up shape (T9.0c). Options: (a) the thread alone; (b) a helper process (design B gives jedi only source and importable names, so it needs nothing of the session but `sys.path`): no GIL or collector shared with the prompt, nothing jedi loads lands in the shell (56 MB, 400 k objects), a timed-out job can be killed; costs a process start after the first prompt, a pipe per request (well under 1 ms) and its lifecycle (^D, SIGHUP, the death of the shell); (c) the interim: the thread plus `gc.freeze()`, so later collections skip what existed at each freeze (acyclic garbage is still freed by reference counting; a cycle among frozen objects that dies later is kept). | measured: the worst keystroke during the warm-up is a full collection holding the GIL (83–93 ms on 3.12, under 26 ms on 3.14), and after the warm-up every full collection walks jedi's 400 k objects (F2's 5k names: 24 → 108–140 ms p95 on 3.12, 18 → 50 ms on 3.14). With the freezes: F2 20–23 ms, the worst warm-up pause 29 ms on 3.12 and 10 ms on 3.14. M9 does not depend on it. | yes (author) |
+| 89 | Which modules jedi is told about | §13.9 (T8.5, M8 review) | A module, or a class of one, is declared only when that module and each loaded package above it have a `SourceFileLoader`, `ExtensionFileLoader`, `BuiltinImporter` or (T9.0a) `FrozenImporter` loader, read by identity from `__spec__`; another loader (an import hook) gets the marker. | jedi asks every finder of `sys.meta_path`; a loader without a file made it import the module and read live objects (a trap fired in T8.5); a frozen module is read from its file. | no |
+| 90 | Highlighting reads statements, not the buffer | §12.1 (T8.2, M8 review) | `spans(text, result, start, end)` reads from the checkpoint before `start` to the one after `end`; the lexer keeps each window it read for the lines of the same statement (T9.0b). | F8: the whole buffer's tokens cost 7 ms at 10 kB; per line, a 10 kB bracketed statement cost 171 ms per keystroke. | no |
 
 
 ## 18. MVP scope
@@ -2150,11 +2223,17 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   come first (T8.0a–d). Not taken now, with the reason: fish and bash coprocesses
   (carapace already bridges the bash, zsh and fish completers it knows), carapace's
   static-tree cache (F3 is met: 25–45 ms), the narrowing cache (useful only with
-  complete-while-typing, which stays off).
+  complete-while-typing, which stays off). Done and reviewed 2026-11-18 (accepted with
+  fixes, T9.0a–c: frozen modules and the import guard for jedi, highlighting per
+  statement, `gc.freeze()` after jedi's warm-up, `-m perf` time and small fixes).
 - **M9 One-line nested blocks** (decision 38, SPEC §2 "One-line blocks"): a language
-  change. An Opus design task first drafts the SPEC section from Coconut's
-  "Statement Nesting" and records its choices as decisions to confirm; the
-  implementation follows (`TASKS.md`).
+  change. An Opus design task (T9.1, a session of its own) first drafts the SPEC
+  section from Coconut's "Statement Nesting" in `NOTES/`, records its choices as
+  decisions to confirm and stops for the author; that session then details T9.2 and
+  later (`TASKS.md`). M8 parts that M9 touches: the highlighting rules after a header
+  colon (soft keywords, command position) and its window per statement (§12.1), the
+  shadow's walk-back and chain boundaries (§13.9), the completion contexts after each
+  header colon.
 
 
 ## 19. Risks
@@ -2183,9 +2262,17 @@ then polish. Each is a milestone with the same loop (implementer, then review).
    it cannot be cancelled; the timeout marker and the warm-up bound what the user sees.
    Its safe mode still runs user code through live objects (§13.9), so no object of
    the session may reach it: a future change that hands jedi the namespace must pass
-   the P2 traps first. In-process, it shares the GIL with the prompt.
+   the P2 traps first. In-process, it shares the GIL and the cycle collector with the
+   prompt (a full collection on 3.12 stalls a keystroke up to 93 ms during the
+   warm-up, and walks jedi's heap afterwards: decision 88, `gc.freeze()` in T9.0c),
+   adds about 56 MB, and swaps `sys.path` while it looks a
+   module up, a narrow race with user code running during the warm-up or a timed-out
+   job. jedi's import function is wrapped (T9.0a): a jedi upgrade that renames it is
+   caught by a compat row, not by a user.
 10. **Highlighting on every keystroke (M8).** The first per-keystroke cost of the
-    shell: F8 guards it; a scanner change that slows full scans shows there first.
+    shell: F8 guards it; a scanner change that slows full scans shows there first. Its
+    cost is per statement (decision 90): one very long statement (a pasted literal)
+    is scanned and read once per keystroke, about 15 ms at 10 kB.
 
 
 ## 20. Future
@@ -2203,7 +2290,7 @@ then polish. Each is a milestone with the same loop (implementer, then review).
 - **Completion**: jedi on shadow Python is §13.9 (M8). Later: fish/bash persistent
   coprocesses, carapace static-tree cache, narrowing cache, complete-while-typing (off;
   in-process kinds only if ever), keyword arguments and signatures from jedi in the
-  meta column.
+  meta column, jedi in a helper process (decision 88).
 - **Language**: streaming through `Job` (decision 57), splitting capture and `$=NAME`, a word-list form in P,
   arrow lambdas, Coconut-like one-line nested blocks (M9), `.xo` import hook, none-aware and
   composition operators (spec §6.4).

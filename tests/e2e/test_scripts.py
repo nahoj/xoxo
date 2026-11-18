@@ -665,6 +665,27 @@ def test_the_stdin_script_does_not_read_the_rc(xoxo, tmp_path: Path) -> None:  #
 # --- ^C in a script (decision 68, interim) ---------------------------------------------
 
 
+def wait_for_child(pid: int, program: str) -> int:
+    """The pid of the child of ``pid`` that runs ``program``, once it runs (30 s at
+    most). The program is argv[0] of the child: a child that has not exec'd yet has the
+    shell's own command line, which holds the `-c` text. A child may end between the
+    two reads of `/proc` (xonsh runs `uname -p` at startup; `$(echo a)` an `echo`): it
+    is skipped (M8 review: both were the flaky failures of the ^C test)."""
+    import time
+
+    children = Path(f"/proc/{pid}/task/{pid}/children")
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        with contextlib.suppress(OSError):
+            for child in children.read_text().split():
+                with contextlib.suppress(OSError):
+                    argv0 = Path(f"/proc/{child}/cmdline").read_bytes().split(b"\0")[0]
+                    if Path(os.fsdecode(argv0)).name == program:
+                        return int(child)
+        time.sleep(0.05)
+    raise AssertionError(f"no `{program}` child of {pid} after 30 s")
+
+
 @pytest.mark.parametrize("how", ["file", "code", "stdin"])
 def test_ctrl_c_kills_the_script_with_sigint_and_leaves_no_temp_dir(
     tmp_path: Path, how: str
@@ -698,13 +719,7 @@ def test_ctrl_c_kills_the_script_with_sigint_and_leaves_no_temp_dir(
         text=True,
         start_new_session=True,  # its own process group, as a terminal's ^C reaches it
     )
-    deadline = time.monotonic() + 30
-    children = Path(f"/proc/{shell.pid}/task/{shell.pid}/children")
-    while time.monotonic() < deadline:  # wait until the `sleep` runs
-        pids = children.read_text().split() if children.exists() else []
-        if any("sleep" in Path(f"/proc/{p}/cmdline").read_text() for p in pids):
-            break
-        time.sleep(0.05)
+    wait_for_child(shell.pid, "sleep")
     time.sleep(0.2)
     os.killpg(shell.pid, signal.SIGINT)
     out, err = shell.communicate(timeout=30)
@@ -769,13 +784,7 @@ def run_until_sleeping(
         start_new_session=True,
         **popen,  # type: ignore[arg-type]
     )
-    children = Path(f"/proc/{shell.pid}/task/{shell.pid}/children")
-    deadline = time.monotonic() + 30
-    while time.monotonic() < deadline:
-        pids = children.read_text().split() if children.exists() else []
-        if any("sleep" in Path(f"/proc/{p}/cmdline").read_text() for p in pids):
-            break
-        time.sleep(0.05)
+    wait_for_child(shell.pid, "sleep")
     time.sleep(0.2)
     return shell, temp
 
@@ -831,15 +840,7 @@ def test_the_repl_hung_up_leaves_no_temp_dir_and_hangs_up_its_jobs(
         os.close(slave)
         time.sleep(3)  # the first prompt
         os.write(master, b"x = $(echo a)\rsleep 30\r")
-        children = Path(f"/proc/{shell.pid}/task/{shell.pid}/children")
-        deadline = time.monotonic() + 30
-        sleeper = None
-        while time.monotonic() < deadline and sleeper is None:
-            for pid in children.read_text().split() if children.exists() else []:
-                if "sleep" in Path(f"/proc/{pid}/cmdline").read_text():
-                    sleeper = int(pid)
-            time.sleep(0.05)
-        assert sleeper is not None
+        sleeper = wait_for_child(shell.pid, "sleep")
         time.sleep(0.2)
         os.kill(shell.pid, signal.SIGHUP)
         assert shell.wait(timeout=30) == -1
