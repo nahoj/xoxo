@@ -133,6 +133,15 @@ def test_one_line_statements_are_read_once_each(
     assert len(calls) == 40
 
 
+def test_a_nested_line_of_three_headers_is_read_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    text = "with open(p) as fh: for line in fh: if line: print(line)"
+    calls = counting_spans(monkeypatch)
+    assert len(lines(text)) == 1
+    assert len(calls) == 1
+
+
 def test_the_reading_is_not_kept_between_calls(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

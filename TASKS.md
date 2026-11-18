@@ -3274,7 +3274,7 @@ one polling loop had the same race; one helper now.
 - [x] T9.4 The nesting plan (`syntax.nesting`)
 - [x] T9.4c Tests in parallel (`pytest-xdist`)
 - [x] T9.5 Nested lines lowered
-- [ ] T9.6 Completion and highlighting after header colons
+- [x] T9.6 Completion and highlighting after header colons
 - [ ] T9.7 jedi: the line's headers in the shadow (optional)
 - [ ] T9.4b U after a header colon at top level (only if decision 94 is answered U)
 - [ ] T9.8 M9 end to end

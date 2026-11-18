@@ -231,6 +231,11 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("45", f"ls -la \\\n --colo{CURSOR}", arg("ls", "-la", "--colo", prefix="--colo")),
     ("45", f"ls |\n gr{CURSOR}", name("gr")),
     ("46", f"def f(): $ make && git pu{CURSOR}", arg("git", "pu", prefix="pu")),
+    # after header colons (M9, decision 91): a `$ ` statement after a colon is U
+    ("91", f"if a: if b: $ gi{CURSOR}", name("gi")),
+    ("91", f"for f in fs: if f: $ wc -l {CURSOR}", arg("wc", "-l", "")),
+    ("91", f"if $ test -d x: for f in $(ls {CURSOR}", arg("ls", "")),
+    ("91", f"for f in fs: $ echo @(f); ec{CURSOR}", name("ec", start=True)),
     ("48", f"echo $?{CURSOR}", nothing("`$?` is not completed")),
     ("49", f"# x{CURSOR}", nothing("a comment")),
     ("49", f"echo a # b{CURSOR}", nothing("a comment")),
@@ -345,6 +350,16 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("-", f"if x:\n    {CURSOR}", names()),
     ("-", f"if x:\n    y = os.{CURSOR}", attr("os")),
     ("-", f"if x: {CURSOR}", names()),
+    # after header colons (M9, decision 91): the default after a colon is P
+    ("91", f"if a: for f in fs: {CURSOR}", names()),
+    ("91", f"if a: for f in fs: pri{CURSOR}", names("pri")),
+    ("91", f"else: for x in y: {CURSOR}", names()),
+    ("91", f"with open(p) as fh: fh.re{CURSOR}", attr("fh", prefix="re")),
+    # the names of the line's headers are not inferred before T9.7 (a marker)
+    ("91", f"for p in ps: p.na{CURSOR}", attr("p", prefix="na")),
+    ("91", f"for f in xs |> sorted: f.{CURSOR}", attr("f")),
+    ("91", f"if a: f(x).{CURSOR}", expr("f(x).", free=("f", "x"))),
+    ("91", f"if f(x).{CURSOR}", expr("f(x).", free=("f", "x"))),
     ("-", f"@ x = $ {CURSOR}", nothing("`$ ` is not allowed here")),
 ]
 
@@ -367,6 +382,11 @@ P8_PAIRS: list[tuple[str, str]] = [
     (f"x = ![git st{CURSOR}]", f"x = ![git st{CURSOR}"),
     (f"echo @(os.pa{CURSOR})", f"echo @(os.pa{CURSOR}"),
     (f"x = f(os.pa{CURSOR})", f"x = f(os.pa{CURSOR}"),
+    (f"if a: for f in fs: f(os.pa{CURSOR})", f"if a: for f in fs: f(os.pa{CURSOR}"),
+    (
+        f"with open(p) as fh: $ cat @(fh.na{CURSOR})",
+        f"with open(p) as fh: $ cat @(fh.na{CURSOR}",
+    ),
     (f'x = f"{{os.pa{CURSOR}}}"', f'x = f"{{os.pa{CURSOR}'),
     (f'$EDITOR = "vi{CURSOR}"', f'$EDITOR = "vi{CURSOR}'),
 ]

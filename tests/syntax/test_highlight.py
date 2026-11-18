@@ -93,6 +93,16 @@ ROWS = [
     ("x(); if a: y()", "p.name[x] p.operator[(] p.operator[)] u.operator[;] error[if] p.name[a] p.operator[:] p.name[y] p.operator[(] p.operator[)]"),
     ("if a: case(x)", "p.keyword[if] p.name[a] p.operator[:] p.name[case] p.operator[(] p.name[x] p.operator[)]"),
     ("if a: match = {}", "p.keyword[if] p.name[a] p.operator[:] p.name[match] p.operator[=] p.operator[{] p.operator[}]"),
+    # headers on one line (M9): every keyword of a header is a keyword, a soft keyword
+    # after a colon is one only where Python's grammar has it
+    (
+        "with open(p) as fh: for line in fh: print(line)",
+        "p.keyword[with] p.builtin[open] p.operator[(] p.name[p] p.operator[)] p.keyword[as] p.name[fh] p.operator[:] p.keyword[for] p.name[line] p.keyword[in] p.name[fh] p.operator[:] p.builtin[print] p.operator[(] p.name[line] p.operator[)]",
+    ),
+    ("for x in xs: match x:", "p.keyword[for] p.name[x] p.keyword[in] p.name[xs] p.operator[:] p.keyword[match] p.name[x] p.operator[:]"),
+    ("if a: match = 3", "p.keyword[if] p.name[a] p.operator[:] p.name[match] p.operator[=] p.number[3]"),
+    ("if a: $ ls -la", "p.keyword[if] p.name[a] p.operator[:] sigil[$] u.command[ls] u.word[-la]"),
+    ("if $ test -d x: $ cd x; make", "p.keyword[if] sigil[$] u.command[test] u.word[-d] u.word[x] p.operator[:] sigil[$] u.command[cd] u.word[x] p.operator[;] u.command[make]"),
     # nothing to show
     ("", ""),
     ("   ", ""),
