@@ -11,7 +11,11 @@ SRC = Path(__file__).parent.parent / "src"
 # Internal packages a module may import, by the package (or module) it lives in.
 # The first matching entry wins, so specific modules come before their package.
 INTERNAL: dict[str, tuple[str, ...]] = {
-    "xoxo.runtime.xonsh_backend": ("xoxo.runtime.backend", "xoxo.runtime.types"),
+    "xoxo.runtime.xonsh_backend": (
+        "xoxo.runtime.backend",
+        "xoxo.runtime.jobs",
+        "xoxo.runtime.types",
+    ),
     "xoxo.completion.ptk": ("xoxo.completion", "xoxo.syntax", "xoxo.runtime.types"),
     "xoxo.syntax": ("xoxo.syntax",),
     "xoxo.compiler": ("xoxo.compiler", "xoxo.syntax"),

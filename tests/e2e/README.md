@@ -57,12 +57,13 @@ Each gives the keys, then what to see.
    `echo hello` is found; Enter ends the search; Ctrl+e then Enter runs it.
 
 8. **Background job and its notice.** `sleep 2 &` ⏎ prints `[1] PID`. `jobs` ⏎ lists
-   it. After two seconds, press Enter on an empty prompt: `[1]+  Done    sleep 2`
-   appears above the prompt. `@ $?` is unchanged by it.
+   it as `[1]+  Running                 sleep 2 &`. After two seconds, press Enter on an
+   empty prompt: `[1]+  Done                    sleep 2` appears above the prompt. `@ $?` is unchanged by it.
 
 9. **^Z, `jobs`, `fg`, ^D with stopped jobs.** `sleep 30` ⏎, Ctrl+z: `Stopped`
-   and the prompt. `jobs` lists it as stopped. Ctrl+d: `There are stopped jobs.` and the
-   shell stays; `fg` ⏎ resumes it; Ctrl+c ends it. Run `sleep 30` and Ctrl+z again,
+   and the prompt. `jobs` prints `[1]+  Stopped                 sleep 30`. Ctrl+d:
+   `There are stopped jobs.` and the shell stays; `fg` ⏎ prints `sleep 30` and resumes
+   it; Ctrl+c ends it, and `@ $?` shows `<returncode=130>`. Run `sleep 30` and Ctrl+z again,
    then Ctrl+d twice: the second leaves.
 
 10. **^C during `sleep` (status 130).** `sleep 30` ⏎, Ctrl+c: `^C` and the prompt;

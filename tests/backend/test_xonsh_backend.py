@@ -545,6 +545,117 @@ def test_the_job_number_is_xonshs_and_jobs_still_prints_the_table(
     )
 
 
+# --- `jobs`, `fg`, `bg` in bash's words (T8.0b, decision 74) ---------------------------
+
+
+def test_jobs_prints_bashs_lines_in_increasing_number(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
+) -> None:
+    first = xonsh_session.start([Command(("sleep", "5"))], background=True)
+    second = xonsh_session.start(
+        [Command(("sleep", "4")), Command(("cat",))], background=True
+    )
+    try:
+        capfd.readouterr()
+        assert run(xonsh_session, Command(("jobs",))) == (0,)
+        one, two = first.job_number, second.job_number
+        assert capfd.readouterr().out == (
+            f"[{one}]-  Running                 sleep 5 &\n"
+            f"[{two}]+  Running                 sleep 4 | cat &\n"
+        )
+    finally:
+        for proc in (first, second):
+            for pid in proc.pids:
+                os.kill(pid, 9)
+            proc.wait()
+
+
+def test_jobs_shows_a_stopped_job_without_the_ampersand(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
+) -> None:
+    from xonsh.procs import jobs as xonsh_jobs
+
+    proc = xonsh_session.start([sh("sleep 5")], background=True)
+    assert proc.job_number is not None
+    job = xonsh_jobs.get_jobs()[proc.job_number]
+    job["status"] = "stopped"
+    try:
+        capfd.readouterr()
+        run(xonsh_session, Command(("jobs",)))
+        assert capfd.readouterr().out == (
+            f"[{proc.job_number}]+  Stopped                 sh -c 'sleep 5'\n"
+        )
+    finally:
+        os.kill(proc.pids[-1], 9)
+        proc.wait()
+
+
+def test_jobs_with_no_job_prints_nothing(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
+) -> None:
+    capfd.readouterr()
+    assert run(xonsh_session, Command(("jobs",))) == (0,)
+    assert capfd.readouterr().out == ""
+
+
+def test_jobs_output_goes_through_a_pipe(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
+) -> None:
+    proc = xonsh_session.start([Command(("sleep", "5"))], background=True)
+    try:
+        capfd.readouterr()
+        run(xonsh_session, Command(("jobs",)), Command(("wc", "-l")))
+        assert capfd.readouterr().out.strip() == "1"
+    finally:
+        os.kill(proc.pids[-1], 9)
+        proc.wait()
+
+
+def test_fg_prints_the_command_and_gives_the_status_of_the_job(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
+) -> None:
+    proc = xonsh_session.start([sh("sleep 0.2; exit 3")], background=True)
+    capfd.readouterr()
+    assert run(xonsh_session, Command(("fg", f"%{proc.job_number}"))) == (3,)
+    captured = capfd.readouterr()
+    assert (captured.out, captured.err) == ("sh -c 'sleep 0.2; exit 3'\n", "")
+
+
+def test_fg_without_argument_takes_the_current_job(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
+) -> None:
+    first = xonsh_session.start([Command(("sleep", "5"))], background=True)
+    xonsh_session.start([sh("sleep 0.2; exit 2")], background=True)
+    try:
+        capfd.readouterr()
+        assert run(xonsh_session, Command(("fg",))) == (2,)
+        assert capfd.readouterr().out == "sh -c 'sleep 0.2; exit 2'\n"
+    finally:
+        os.kill(first.pids[-1], 9)
+        first.wait()
+
+
+def test_fg_and_bg_errors_are_bashs_with_status_1(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
+) -> None:
+    capfd.readouterr()
+    for name in ("fg", "bg"):
+        assert run(xonsh_session, Command((name,))) == (1,)
+        assert capfd.readouterr().err == f"{name}: no current job\n"
+        assert run(xonsh_session, Command((name, "%9"))) == (1,)
+        assert capfd.readouterr().err == f"{name}: %9: no such job\n"
+
+
+def test_bg_prints_the_job_and_returns_0(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
+) -> None:
+    proc = xonsh_session.start([Command(("sleep", "0.2"))], background=True)
+    capfd.readouterr()
+    assert run(xonsh_session, Command(("bg", f"%{proc.job_number}"))) == (0,)
+    assert capfd.readouterr().out == f"[{proc.job_number}]+ sleep 0.2 &\n"
+    proc.wait()
+
+
 def test_stopped_jobs_counts_suspended_ones(xonsh_session: XonshBackend) -> None:
     from xonsh.procs import jobs as xonsh_jobs
 

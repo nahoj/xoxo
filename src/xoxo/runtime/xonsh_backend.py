@@ -5,6 +5,7 @@ and job table. xoxo never uses its parser, its capture modes or its shell.
 """
 
 import os
+import shlex
 import signal
 import threading
 from collections.abc import Mapping, MutableMapping, Sequence
@@ -16,9 +17,10 @@ from xonsh.execer import Execer
 from xonsh.procs import jobs as xonsh_jobs
 from xonsh.procs.executables import is_explicit_path, locate_executable
 from xonsh.procs.specs import run_subproc
-from xonsh.tools import XonshError
+from xonsh.tools import XonshError, unthreadable
 
 from xoxo.runtime.backend import Proc
+from xoxo.runtime.jobs import JobError, job_line, resolve_job
 from xoxo.runtime.types import Command, Redirect, RedirectError
 
 # Redirect tuples understood by xonsh, by (fd, mode) and by (fd, target fd) for dups.
@@ -135,6 +137,112 @@ def _job_number(pipeline: Any) -> int | None:
     return None
 
 
+def _live_jobs() -> list[int]:
+    """The numbers of the jobs that have not ended, the current one first."""
+    jobs = xonsh_jobs.get_jobs()
+    return [t for t in xonsh_jobs.get_tasks() if (job := jobs.get(t)) and _alive(job)]
+
+
+def _alive(job: Mapping[str, Any]) -> bool:
+    obj = job.get("obj")
+    return obj is not None and obj.poll() is None
+
+
+def _job_mark(number: int) -> str:
+    """`+` for the current job, `-` for the previous one, else a space: xonsh's
+    `format_job_string("posix")` rule over its task queue. A job that ended may
+    already be gone from the queue (xonsh clears the dead ones when it starts the next
+    job): it then counts as the most recent one, which is what a lone `p &` is."""
+    jobs = xonsh_jobs.get_jobs()
+    order = [
+        t
+        for t in xonsh_jobs.get_tasks()
+        if t == number or ((job := jobs.get(t)) and job["obj"].poll() is None)
+    ]
+    if number not in order:
+        order.insert(0, number)
+    if order[0] == number:
+        return "+"
+    return "-" if order[1] == number else " "
+
+
+def _job_command(job: Mapping[str, Any]) -> str:
+    """The job's command line as the shell would show it, without the `&`."""
+    words: list[str] = []
+    for item in job["cmds"]:
+        if item == "&":
+            continue
+        if isinstance(item, list):
+            words.extend(
+                " ".join(w) if isinstance(w, tuple) else shlex.quote(str(w))
+                for w in item
+            )
+        else:
+            words.append(str(item))
+    return " ".join(words)
+
+
+def _job_state(job: Mapping[str, Any]) -> str:
+    # xonsh says "stopped" once its job loop saw the stop, "suspended" before that
+    if job["status"] in ("stopped", "suspended"):
+        return "Stopped"
+    return "Running"
+
+
+def _jobs_alias(args: Sequence[str], stdin: Any = None) -> tuple[str, None, int]:
+    """bash's `jobs`: one line per job that has not ended, oldest first."""
+    with xonsh_jobs.use_main_jobs():
+        table = xonsh_jobs.get_jobs()
+        lines = []
+        for number in sorted(_live_jobs()):
+            job = table[number]
+            state = _job_state(job)
+            mark = _job_mark(number)
+            tail = " &" if job["bg"] and state == "Running" else ""
+            lines.append(job_line(number, mark, state, _job_command(job) + tail))
+    return "".join(f"{line}\n" for line in lines), None, 0
+
+
+def _resume(wording: Literal["fg", "bg"], args: Sequence[str]) -> tuple[Any, ...]:
+    """Shared by `fg` and `bg`: the job to act on, bash's messages, and the call of
+    xonsh's `resume_job` with its own job print silenced."""
+    try:
+        number = resolve_job(wording, list(args), _live_jobs())
+    except JobError as error:
+        return None, f"{error}\n", 1
+    job = xonsh_jobs.get_jobs()[number]
+    command = _job_command(job)
+    if wording == "fg":
+        print(command, flush=True)
+    else:
+        mark = _job_mark(number)
+        print(f"[{number}]{mark} {command} &", flush=True)
+    _SILENT.on = True
+    try:
+        failure = xonsh_jobs.resume_job([str(number)], wording)
+    finally:
+        _SILENT.on = False
+    if failure is not None:  # xonsh's own refusal: not expected after resolve_job
+        return None, failure[1] or None, 1
+    if wording == "bg":
+        job["bg"] = True
+        xonsh_jobs._continue(job)
+        return None, None, 0
+    statuses = tuple(_status(code) for code in job["pipeline"].pipestatus)
+    return None, None, statuses[-1] if statuses else 0
+
+
+@unthreadable  # type: ignore[untyped-decorator]
+def _fg_alias(args: Sequence[str], stdin: Any = None) -> tuple[Any, ...]:
+    """bash's `fg`: runs on the main thread, which owns the terminal."""
+    return _resume("fg", args)
+
+
+def _bg_alias(args: Sequence[str], stdin: Any = None) -> tuple[Any, ...]:
+    with xonsh_jobs.use_main_jobs():
+        return _resume("bg", args)
+
+
 def _redirect(redirect: Redirect) -> tuple[str, ...]:
     if redirect.mode == "dup":
         assert isinstance(redirect.target, int)
@@ -164,6 +272,11 @@ class XonshBackend:
         # is the name that keeps meaning "a xonsh file".
         XSH.aliases["source-xonsh"] = XSH.aliases["source"]
         _install_silent_job_print()
+        # bash's words for the job table (decision 74); fg and bg keep xonsh's
+        # threading attributes (`fg` is unthreadable: it takes the terminal).
+        XSH.aliases["jobs"] = _jobs_alias
+        XSH.aliases["fg"] = _fg_alias
+        XSH.aliases["bg"] = _bg_alias
         # xonsh's suggestions go with its message, which is replaced (decision 70).
         XSH.env["SUGGEST_COMMANDS"] = False
         # Setting it by hand also stops xonsh's "For full traceback set …" line.
@@ -217,21 +330,7 @@ class XonshBackend:
         XSH.env["PWD"] = os.getcwd()
 
     def job_mark(self, number: int) -> str:
-        # xonsh's `format_job_string("posix")` rule over its task queue. A job that
-        # ended may already be gone from the queue (xonsh clears the dead ones when it
-        # starts the next job): it then counts as the most recent one, which is what a
-        # lone `p &` is.
-        jobs = xonsh_jobs.get_jobs()
-        order = [
-            t
-            for t in xonsh_jobs.get_tasks()
-            if t == number or ((job := jobs.get(t)) and job["obj"].poll() is None)
-        ]
-        if number not in order:
-            order.insert(0, number)
-        if order[0] == number:
-            return "+"
-        return "-" if order[1] == number else " "
+        return _job_mark(number)
 
     def hangup_jobs(self) -> None:
         xonsh_jobs.hup_all_jobs()

@@ -178,7 +178,8 @@ P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)
 | aliases | `aliases[…] = …`, `alias` | same mapping. **String aliases are run by xonsh, in xonsh syntax** [open, notes] |
 | `source FILE` | runs a xonsh file; `source-bash`, `source-zsh` | runs a xoxo file [later] (decision 56); `source-xonsh` for xonsh files, `source-bash` as in xonsh. Until then `source` is xonsh's |
 | decorator aliases | `@thread`, `@unthread`, `@error_raise`, `@lines`, `@json`, `@path`… | none (decisions 58, 64: removed from the alias table too): capture is fixed (decision 57), failures follow decision 18, conversions are value pipes (`\|> json.loads`, `\|> .splitlines()`, `\|> Path`) |
-| builtins (`cd`, `pushd`, `jobs`, `fg`, `exit`, …) | xonsh's | the same, run by xonsh; settings they read (`$AUTO_PUSHD`, `$CDPATH`, …) apply |
+| builtins (`cd`, `pushd`, `exit`, …) | xonsh's | the same, run by xonsh; settings they read (`$AUTO_PUSHD`, `$CDPATH`, …) apply |
+| `jobs`, `fg`, `bg` | xonsh's: `jobs` prints job dicts, `fg`/`bg` take a number or `+`/`-` | bash's words: `[1]+  Stopped                 sleep 30`, `fg` prints the command, `bg` prints `[1]+ cmd &`; `%N`, `%+`, `%%`, `%-` accepted; `fg` gives the job's status (130 after ^C, 148 if stopped again); `fg: %9: no such job`, `fg: no current job` with status 1 (decision 74) |
 | settings of xonsh's shell (`$AUTO_CD`, `$XONSH_SHOW_TRACEBACK`, `$PROMPT`, `$XONSH_HISTORY_*`, `$COMPLETIONS_*`) | yes | no effect: xoxo has its own REPL |
 | `$XONSH_SUBPROC_*RAISE_ERROR`, `$XONSH_CAPTURE_ALWAYS` | yes | pinned by xoxo, do not change them |
 | `xonsh -c` | yes | `xoxo -c` |

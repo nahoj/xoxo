@@ -30,9 +30,41 @@ def status_text(code: int) -> str:
     return f"Exit {code}"
 
 
+def job_line(number: int, mark: str, state: str, cmd: str) -> str:
+    """bash's line for a job: `[1]+  Stopped                 sleep 30`. ``state`` is
+    `Running`, `Stopped` or ``status_text`` of an ended job; ``mark`` is `+`, `-` or a
+    space; a running background job's ``cmd`` already ends with ` &`."""
+    return f"[{number}]{mark}  {state:<{_STATUS_WIDTH}}{cmd}"
+
+
 def notice_line(number: int, mark: str, code: int, cmd: str) -> str:
     """`[1]+  Done                    sleep 1`."""
-    return f"[{number}]{mark}  {status_text(code):<{_STATUS_WIDTH}}{cmd}"
+    return job_line(number, mark, status_text(code), cmd)
+
+
+class JobError(Exception):
+    """A job argument of `fg` or `bg` that names no job; the message is bash's."""
+
+
+def resolve_job(name: str, args: Sequence[str], live: Sequence[int]) -> int:
+    """The job number that `fg`/`bg` (``name``) act on: no argument or `+`, `%+`, `%%`
+    is the current job, `-`/`%-` the previous one, `N`/`%N` job N. ``live`` holds the
+    numbers of the jobs that have not ended, the current one first."""
+    if len(args) > 1:
+        raise JobError(f"{name}: too many arguments")
+    arg = args[0] if args else "+"
+    spec = arg.removeprefix("%") or "%"  # a lone `%` is `%%`
+    if spec in ("+", "%"):
+        if not live:
+            raise JobError(f"{name}: no current job")
+        return live[0]
+    if spec == "-":
+        if len(live) < 2:
+            raise JobError(f"{name}: no previous job")
+        return live[1]
+    if spec.isdigit() and int(spec) in live:
+        return int(spec)
+    raise JobError(f"{name}: {arg}: no such job")
 
 
 class BackgroundJobs:

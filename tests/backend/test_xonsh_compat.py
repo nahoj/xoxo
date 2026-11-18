@@ -226,3 +226,39 @@ def test_xonsh_prints_no_traceback_hint_when_the_variable_is_set(
 
     assert XSH.env["XONSH_SHOW_TRACEBACK"] is False
     assert XSH.env["SUGGEST_COMMANDS"] is False
+
+
+# --- the job table that `jobs`, `fg` and `bg` read (decision 74) ---------------------
+
+
+def test_the_job_functions_xoxo_replaces_still_have_the_shape_it_relies_on() -> None:
+    from xonsh.procs import jobs
+
+    parameters = list(inspect.signature(jobs.resume_job).parameters)
+    assert parameters == ["args", "wording"]
+    assert jobs.fg.__xonsh_threadable__ is False
+    assert callable(jobs.get_jobs) and callable(jobs.get_tasks)
+    assert callable(jobs._continue) and callable(jobs.use_main_jobs)
+
+
+def test_a_job_has_the_keys_and_statuses_xoxo_reads(
+    xonsh_session: XonshBackend,
+) -> None:
+    """`cmds` holds lists of words and "|" and ends with "&" for a background job;
+    `status` starts as "running"; `obj` has `poll`; the stop writes "stopped"."""
+    from xonsh.procs import jobs
+
+    proc = xonsh_session.start(
+        [Command(("sleep", "5")), Command(("cat",))], background=True
+    )
+    try:
+        assert proc.job_number is not None
+        job = jobs.get_jobs()[proc.job_number]
+        assert job["cmds"] == [["sleep", "5"], "|", ["cat"], "&"]
+        assert (job["status"], job["bg"]) == ("running", True)
+        assert job["obj"].poll() is None
+    finally:
+        for pid in proc.pids:
+            os.kill(pid, 9)
+        proc.wait()
+    assert '"stopped"' in inspect.getsource(jobs.proc_untraced_waitpid)
