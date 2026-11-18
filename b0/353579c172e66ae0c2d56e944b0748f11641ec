@@ -1,0 +1,25 @@
+pyproject.toml
+  s_ed4e6d14fca635::t_da3bb4dc3c6ce1 39-40
+tests/e2e/test_pty.py
+  s_ed4e6d14fca635::t_cca7367d7afe2a 125-128
+  s_ed4e6d14fca635::t_1e361d1459d9ce 21-56,66,110-111,134
+  s_ed4e6d14fca635::t_942e41101c7026 102-109,112-124,129-133,135-138
+TASKS.md
+  s_ed4e6d14fca635::t_e17d4504fa1fe5 4169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b0353579c172e66ae0c2d56e944b0748f11641ec",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
