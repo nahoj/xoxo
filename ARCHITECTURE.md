@@ -1515,6 +1515,8 @@ class Py:       base: PyBase; prefix: str; span: Span
                 # PyBase = Names() | Attr(chain: tuple[str, ...]) | Typed(cls)
                 #        | Module(dotted, members: bool)   # members: `from x import |`
                 #        | Expr(shadow: Shadow)            # M8: any other base (§13.9)
+class Shadow:   source: str; line: int; column: int; free_names: tuple[str, ...];
+                env: tuple[tuple[str, str], ...]   # §13.9; the cursor is at the end of source
 class PyStrPath: prefix: str; quote: str; span: Span          # inside a P string
 class CaptureFlags: prefix: str; span: Span; opener: str; typed: str  # `$(-e|`: one more
                 # letter; span empty at the cursor; `opener` (`$(`, `![`, `!(`) and the

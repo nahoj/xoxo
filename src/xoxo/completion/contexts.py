@@ -165,7 +165,34 @@ class Module:
     members: bool = False
 
 
-PyBase = Names | Attr | Typed | Module
+@dataclass(frozen=True, slots=True)
+class Shadow:
+    """The expression before a `.` as plain Python, for jedi (ARCHITECTURE.md §13.9).
+
+    ``source`` is a preamble (the declarations of the placeholders of fixed type) and
+    the expression with each xoxo form replaced by a placeholder, ending at the cursor
+    (``line``, 1-based, and ``column``, 0-based, in ``source``). ``free_names`` are the
+    plain names that the expression reads, which the provider declares in front of
+    ``source``; ``env`` maps a placeholder (`__xoxo_s2__`) to the variable it stands
+    for (`HOME`), which the provider types.
+    """
+
+    source: str
+    line: int
+    column: int
+    free_names: tuple[str, ...] = ()
+    env: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class Expr:
+    """Attributes of an expression that only inference can type (a call, a subscript,
+    a literal, a parenthesized expression, a mix of them)."""
+
+    shadow: Shadow
+
+
+PyBase = Names | Attr | Typed | Module | Expr
 
 
 @dataclass(frozen=True, slots=True)

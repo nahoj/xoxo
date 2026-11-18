@@ -3,7 +3,9 @@
 Only what the text shows is used: a chain of plain names (`os.path`), the fixed types
 of `$(…)`, `![…]`, `!(…)`, `$?` and of the left side of a value pipe that is a Unix
 pipeline.
-A base that needs inference (a call, a subscript) gives ``Nothing``.
+A base that needs inference (a call, a subscript, a literal) is the shadow of its
+expression (``completion.shadow``), for jedi; the input of a value-pipe stage after
+Python stages is still ``Nothing``.
 """
 
 import keyword
@@ -12,6 +14,7 @@ from typing import Literal, cast
 from xoxo.completion.contexts import (
     Attr,
     Context,
+    Expr,
     Module,
     Names,
     Nothing,
@@ -20,6 +23,7 @@ from xoxo.completion.contexts import (
     PyStrPath,
     Typed,
 )
+from xoxo.completion.shadow import NEEDS_INFERENCE, shadow_of
 from xoxo.runtime.types import Job, Result
 from xoxo.syntax.source import Span
 from xoxo.syntax.tokens import (
@@ -31,7 +35,7 @@ from xoxo.syntax.tokens import (
     Token,
 )
 
-_INFERENCE = Nothing("needs inference")
+_INFERENCE = NEEDS_INFERENCE
 # The fixed type of each delimited form: what a value pipe or a `.` after it works on.
 _FORM_TYPES: dict[Tok, Typed] = {
     Tok.SUBST_OPEN: Typed(str),
@@ -120,9 +124,21 @@ class _Reader:
             return self._pipe_value(i)
         if self._is_name(token):
             return self._name_chain(i)
-        return _INFERENCE
+        return self._expr()
 
-    def _name_chain(self, i: int) -> PyBase | Nothing:
+    def _expr(self) -> PyBase | Nothing:
+        """The shadow of the expression before the `.` that precedes the name being
+        typed (a call, a subscript, a literal, …), for inference."""
+        dot = len(self.before) - 1
+        shadow = shadow_of(self.text, self.cursor, self.real, dot)
+        if isinstance(shadow, Nothing):
+            return shadow
+        # `it` after a value pipe is the pipe's value: inferred through the stages
+        if "it" in shadow.free_names and any(t.kind in _PIPES for t in self.before):
+            return _INFERENCE
+        return Expr(shadow)
+
+    def _name_chain(self, i: int, *, infer: bool = True) -> PyBase | Nothing:
         """`a.b.c` ending at ``self.real[i]``; `it` after a value pipe is its value."""
         names = [self._text(self.real[i])]
         while (
@@ -134,7 +150,8 @@ class _Reader:
             names.append(self._text(self.real[i]))
         names.reverse()
         if i >= 1 and self._is_dot(self.real[i - 1]):
-            return _INFERENCE  # the chain starts after a call or a subscript
+            # the chain starts after a call or a subscript
+            return self._expr() if infer else _INFERENCE
         if (
             names[0] == "it"
             and len(names) == 1
@@ -170,7 +187,7 @@ class _Reader:
         left = self.real[i - 1]
         if not self._is_name(left):
             return _INFERENCE
-        base = self._name_chain(i - 1)
+        base = self._name_chain(i - 1, infer=False)
         # a chain that is itself the result of an earlier pipe is not a plain name
         start = i - 1 - 2 * (len(base.chain) - 1) if isinstance(base, Attr) else i
         if start >= 1 and self.real[start - 1].kind in _PIPES:

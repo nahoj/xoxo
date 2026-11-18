@@ -109,3 +109,24 @@ def test_a_marker(complete) -> None:  # type: ignore[no-untyped-def]
         [],
         ["a comment"],
     )
+
+
+def test_an_expression_that_needs_inference_is_its_shadow(complete) -> None:  # type: ignore[no-untyped-def]
+    document = complete("@ f($(ls)).na")
+    assert document["context"] == {
+        "kind": "Py",
+        "base": {
+            "kind": "Expr",
+            "shadow": {
+                "kind": "Shadow",
+                "source": "__xoxo_s0__: str\nf(__xoxo_s0__).na",
+                "line": 2,
+                "column": 17,
+                "free_names": ["f"],
+                "env": [],
+            },
+        },
+        "prefix": "na",
+        "span": {"kind": "Span", "start": 11, "end": 13},
+    }
+    assert document["markers"] == ["needs inference"]  # until the jedi provider

@@ -16,6 +16,7 @@ from xoxo.completion.contexts import (
     Context,
     EnvAssignVal,
     EnvVar,
+    Expr,
     Module,
     Names,
     Nothing,
@@ -24,6 +25,7 @@ from xoxo.completion.contexts import (
     PyStrPath,
     Quote,
     Redir,
+    Shadow,
     Typed,
     User,
     Word,
@@ -114,6 +116,20 @@ def attr(*chain: str, prefix: str = "") -> Expected:
 
 def typed(cls: type, prefix: str = "") -> Expected:
     return py(Typed(cls), prefix)
+
+
+def expr(
+    source: str,
+    *,
+    prefix: str = "",
+    free: tuple[str, ...] = (),
+    env: tuple[tuple[str, str], ...] = (),
+) -> Expected:
+    """An expression for inference: ``source`` is the shadow, ending with the prefix,
+    and the cursor is at its end."""
+    lines = source.split("\n")
+    shadow = Shadow(source, len(lines), len(lines[-1]), free, env)
+    return py(Expr(shadow), prefix)
 
 
 def module(dotted: str, prefix: str = "", *, members: bool = False) -> Expected:
@@ -287,13 +303,13 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("-", f"@ !(-o ls).wa{CURSOR}", typed(Job, "wa")),
     ("-", f"![ls].{CURSOR}", typed(Result)),  # a statement that starts with `![` is P
     ("-", f"x = ![make $(a)].o{CURSOR}", typed(Result, "o")),
-    # what needs inference gives nothing
-    ("-", f"x = f(a).b{CURSOR}", nothing("needs inference")),
-    ("-", f"x = d[0].b{CURSOR}", nothing("needs inference")),
-    ("-", f"x = a.b(c).d{CURSOR}", nothing("needs inference")),
-    ("-", f"ls |> f |> .sp{CURSOR}", nothing("needs inference")),
-    ("-", f"ls |> it[0].st{CURSOR}", nothing("needs inference")),
-    ("-", f"x = (1).b{CURSOR}", nothing("needs inference")),
+    # what needs inference is the shadow of its expression, for jedi (A§13.9)
+    ("-", f"x = f(a).b{CURSOR}", expr("f(a).b", prefix="b", free=("f", "a"))),
+    ("-", f"x = d[0].b{CURSOR}", expr("d[0].b", prefix="b", free=("d",))),
+    ("-", f"x = a.b(c).d{CURSOR}", expr("a.b(c).d", prefix="d", free=("a", "c"))),
+    ("-", f"ls |> f |> .sp{CURSOR}", nothing("needs inference")),  # T8.6
+    ("-", f"ls |> it[0].st{CURSOR}", nothing("needs inference")),  # T8.6
+    ("-", f"x = (1).b{CURSOR}", expr("(1).b", prefix="b")),
     ("-", f"x = f(a){CURSOR}", nothing("nothing to complete here")),
     ("-", f"x = 'a'{CURSOR}", nothing("nothing to complete here")),
     ("-", f"x = (a, b{CURSOR}", names("b")),

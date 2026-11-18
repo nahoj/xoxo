@@ -16,7 +16,7 @@ import types
 from collections.abc import Iterator, Mapping
 from functools import cache
 
-from xoxo.completion.contexts import Attr, Module, Names, Py, Typed
+from xoxo.completion.contexts import Attr, Expr, Module, Names, Py, Typed
 from xoxo.completion.results import Candidate, Kind, ProviderResult
 from xoxo.completion.sources import Sources
 
@@ -31,6 +31,8 @@ def provide(ctx: Py, sources: Sources) -> ProviderResult:
         found = _names(sources.namespace())
     elif isinstance(base, Typed):
         found = _members(base.cls)
+    elif isinstance(base, Expr):
+        return ProviderResult((), "needs inference")  # until the jedi provider (T8.5)
     elif isinstance(base, Attr):
         found, marker = _attributes(base, sources.namespace())
     else:
