@@ -28,6 +28,13 @@ After the M10 review (2026-11-18, M10 accepted; the review fixed its findings it
 subject), §8.1 (the order of errors built; the scanner's come first), §12 (^C before
 `main` built and measured; Python's own start), §12.1 (soft keywords after `@ `), §16
 (the entry point), §17 (decisions 68, 91 updated), §18, §20.
+After the direction session that followed M10 (2026-11-18, M11 planned from the
+author's notes of that day, `NOTES/2026-11-18_author-notes.md`; M12 outlined): §7.3
+(rule 3: `@if`), §9.5 (a bare `$(…)`), §10.5 (`define_source`, `runtime_builtins`),
+§12 (Enter, history keys, one candidate, `source`), §13.4–§13.6 (smart case through
+carapace, xonsh's builtins), §17 (84 answered, 86 and 56 updated, 92–93 to be revisited
+by T12.1, 97–100 new), §18, §20. Each planned change says "(T11.n, planned)" until its
+task builds it.
 
 This document is the input for the build plan. It fixes the module layout, the data
 structures, the seams and the interim answers to the spec's open questions (§17). Where
@@ -680,7 +687,10 @@ matching frame. Rules, tried in order:
 3. `@` + identifier → decorator line, P. After the decorator expression (a dotted name,
    then optionally one balanced `(…)`), anything but end of line or a comment is an
    ERROR whose hint gives the xoxo form (decision 58: `@thread cmd` → `cmd`,
-   `@json curl …` → `curl … |> json.loads`).
+   `@json curl …` → `curl … |> json.loads`). (T11.4, planned) An identifier that is a
+   hard keyword (`@if a:`, `@for …`, `@import os`) is never a decorator: the ERROR
+   says "`@ ` needs a space before `if`" with the hint "`@ if …`"; soft keywords
+   (`@match`) stay decorator names.
 4. **Assignment (OPEN-1).** Lex the first word with U word rules (quotes respected); if
    the next token after whitespace is a standalone assignment operator (`=`, `+=`, `-=`,
    `*=`, `/=`, `//=`, `%=`, `**=`, `@=`, `&=`, `|=`, `^=`, `>>=`, `<<=`) followed by
@@ -1185,7 +1195,9 @@ Effect rule (spec §2): outside the interactive top level, an expression stateme
 be a call, `await`, `yield`, a U form (`$ L`, `![…]`, `!(…)`), a value pipe, a string or `...`.
 Anything else is a compile error with hint "prefix with `$ ` to run it as a command"
 (this catches `make`, `ls -la`, `wc -l @(f)` in a block). A bare `$(…)` statement is an
-error too (review C6).
+error too (review C6); (T11.4, planned) with its own message, "the output of `$(…)` is
+not used", and hint "run it with `$ cmd`, or keep it: `x = $(cmd)`" (the generic hint
+would make `$ $(cmd)`).
 
 ### 9.6 Lowering examples (seed of the golden table, §15.2)
 
@@ -1431,6 +1443,12 @@ class Backend(Protocol):
     def job_mark(self, number: int) -> str           # M7: `+`, `-` or a space (`jobs`)
     def stopped_jobs(self) -> int                    # M7: ^D asks first when > 0
     def hangup_jobs(self) -> None                    # M7: SIGHUP to every job (T7.8)
+    def define_source(self, run: Callable[[Sequence[str]], int]) -> None
+        # M11 (T11.5, planned): `source ARGS…` calls run(ARGS) on the main thread and
+        # gives its status; the runner (shell) says what is wrong (decision 100)
+    def runtime_builtins(self) -> frozenset[str]     # M11 (T11.3, planned): names the
+        # runtime put in `builtins` for itself (xonsh's `evalx`, `printx`, …), which
+        # completion leaves out; `aliases` is not one of them
 ```
 
 This is the only interface between xoxo and a process runtime. It is data-only and
@@ -1534,7 +1552,16 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   candidate. While ^R's search is active, Enter is ptk's own (it ends the search; the
   cursor stays at the match, so a second Enter inserts a newline until End). T8.0c
   (decision 76): Enter during the search ends it, moves the cursor to the end and acts
-  as Enter there, so the line found runs, as in bash.
+  as Enter there, so the line found runs, as in bash. (T11.1, planned; the author's
+  note 2, decision 97) Enter runs a whole input (`COMPLETE` or `INVALID`) wherever the
+  cursor is on its last line with text (only blanks after the cursor's line); with
+  text below the cursor (editing a recalled block) it inserts a newline at the cursor,
+  as xonsh and IPython do; an `INCOMPLETE` input is continued as before.
+  `continuation_indent` adds its step only when the header colon ends the last line,
+  so Enter on the still-empty first line of a block keeps four spaces (eight before).
+  (T11.3, planned) A menu that holds one candidate (already in the text: ptk leaves it
+  open when the candidate rewrites the text before the cursor, `cd my⇥` → `cd 'my
+  dir/`) does not hold Enter back: it closes and Enter goes on, so `cd my⇥⏎` runs.
 - **`status(text)`** (spec §10, review "Incomplete input"): `INCOMPLETE` when, at the
   end of the text, the scanner's stack holds an unclosed quote, bracket, `$(`, `![`,
   `!(`, `@(` or group; or the last token is a trailing continuation operator or backslash; or
@@ -1561,7 +1588,12 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   which only said its backend was not ready: decision 72). A file that becomes
   unwritable during the session (its directory deleted) gives the warning line once
   and the session goes on in memory (T8.0c; ptk raised at the next save). atuin does
-  not see xoxo's commands: it needs shell hooks (§20).
+  not see xoxo's commands: it needs shell hooks (§20). (T11.2, planned; the author's
+  note 4, decision 98) xonsh's keys on top of ptk's: `enable_history_search=True`, so
+  Up and Down with text before the cursor walk the entries that start with it; Alt+Right
+  and Ctrl+Right take the suggestion's next word (ptk's Alt+F piece), and move a word
+  when no suggestion shows; Right, Ctrl+F, Ctrl+E (the whole suggestion) and Alt+F stay
+  ptk's.
 - **Tab on an empty command name** (T7.4; author, decision 48): when the context
   is `CmdName` with an empty prefix (an empty prompt, after `|`, `&&`, `;`), Tab first
   prints, above the prompt like bash, "Display all N possibilities? (y or n)" with `N` =
@@ -1657,6 +1689,16 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   `setup_interactive`), SIGTTIN and SIGTTOU stay xonsh's.
 - **`cd -`** (T8.0c, decision 75): prints the directory it went to, as bash; xonsh's
   `cd -` prints nothing.
+- **`source`** (T11.5, planned; S§13, decisions 56, 100): `source FILE ARGS…` runs a
+  xoxo file in the session's namespace as a script (`shell.execute.source_file`, given
+  to the backend by `start_session` through `Backend.define_source`, since `runtime`
+  imports neither `shell` nor `compiler`); xonsh's alias is `unthreadable`, so the file
+  runs on the main thread. A failed command stops the file (decision 18); its status is
+  `source`'s; ARGS set `sys.argv` while it runs; no `$PATH` search; a syntax error in a
+  file not named `.xo` gets a hint toward `source-bash` and `source-xonsh` (xonsh's
+  `source`, decision 56), the forms for `.venv/bin/activate` and `activate.xsh`.
+  `source` inside a capture or a pipeline is not covered (the file's commands write to
+  the shell's own descriptors): T11.5 records what it does here.
 - **Highlighting**: §12.1 (M8).
 
 ### 12.1 Highlighting (M8)
@@ -1860,6 +1902,12 @@ Measured with carapace-bin 1.8.2 (T4.9):
   provider as well. `carapace --list` is a JSON object keyed by command (bridged zsh,
   fish and bash completers included; each entry has a `group`).
 
+(T11.3, planned; decision 86) A prefix with no uppercase letter runs carapace with
+`CARAPACE_MATCH=1` (its case-insensitive matching, in the child's environment only);
+a value whose case differs from the prefix is kept only under a file tag (`files`,
+`directories`) and ranked after the exact-case ones, so `cat readme⇥` finds
+`README.md`; options and other values stay exact.
+
 Empty result with messages → shown as a non-inserting marker. Timeout or failure →
 marker `carapace: timed out` / `carapace: failed` (criterion P4); a missing binary or
 `config.carapace = False` → `carapace: not available` and an empty command list.
@@ -1867,7 +1915,10 @@ marker `carapace: timed out` / `carapace: failed` (criterion P4); a missing bina
 
 ### 13.5 Python completion, static only
 
-- Names: namespace keys ∪ `builtins` ∪ Python keywords.
+- Names: namespace keys ∪ `builtins` ∪ Python keywords. (T11.3, planned) Less the
+  names the runtime linked into `builtins` for itself (`Sources.runtime_builtins()`:
+  xonsh's `evalx`, `execx`, `compilex`, `events`, `printx`, `print_color`,
+  `default_aliases`, `XonshError`, `XonshCalledProcessError`), which stay usable.
 - Attributes: a chain of plain names walked from the namespace by reading dicts only:
   the module's or instance's `__dict__` (`object.__getattribute__`) and the class
   chain's, through `type.__dict__["__mro__"]` and `type.__dict__["__dict__"]`.
@@ -1890,7 +1941,9 @@ marker `carapace: timed out` / `carapace: failed` (criterion P4); a missing bina
   also matches case-insensitively (`readme⇥` finds `README.md`), as a second tier
   after the exact-case matches; a prefix with an uppercase letter matches exactly.
   Insertion replaces the typed word with the candidate's own spelling. Carapace keeps
-  its own matching (it filters by prefix itself).
+  its own matching (it filters by prefix itself), except (T11.3, planned) its file
+  values, which follow smart case through `CARAPACE_MATCH` (§13.4): tier 1 within its
+  ordered list.
 - Sort key `(tier, hidden, provider_rank, name.casefold(), name)`, tier 0 exact case, 1 other case (carapace's values are matched exactly, tier 0); `hidden` = leading `_` or
   `.`, shown only when the prefix starts with it; `provider_rank` keeps carapace's order
   when it declares one. The sort is total.
@@ -2384,7 +2437,7 @@ spec). Everything is chosen to be cheap to change later.
 | 53 | Mode after `;` | spec §2 | The statement after `;` defaults to the mode the previous one started in; sigils, keywords, assignments and calls still apply. At a line start, the context's default again. | `@ x = 3; print(x)` and `$ make; echo done` (in a block) read as written; still lexical. | no (author, 2026-11-17) |
 | 54 | `Result` field names | spec §6.1, §13 | `.returncode` and `.pipestatus`; `.rc` and `.rcs` removed, no alias. `repr`: `<returncode=0>`. | xonsh's `CommandPipeline` and Python's `CompletedProcess`/`CalledProcessError` (decision 51) use these names. | no (author, 2026-11-17) |
 | 55 | `$LAST_RETURN_CODE` | spec §6.1 | An `int` env var set wherever `$?` is set (decision 30), in scripts too. | xonsh prompt habits and tools read it; one line where `$?` is set. | no (author, 2026-11-17) |
-| 56 | `source` | spec §13 | `source FILE` runs a xoxo file in the current session (post-MVP). `source-xonsh` runs a xonsh file (xonsh's `source`), `source-bash` stays xonsh's. Until it is done, `source` is xonsh's. | a xoxo shell sources xoxo; compat names as xonsh does with `source-bash`. | no (author, 2026-11-17) |
+| 56 | `source` | spec §13 | `source FILE` runs a xoxo file in the current session (post-MVP; T11.5, planned, details in decision 100). `source-xonsh` runs a xonsh file (xonsh's `source`), `source-bash` stays xonsh's. Until it is done, `source` is xonsh's. | a xoxo shell sources xoxo; compat names as xonsh does with `source-bash`. | no (author, 2026-11-17) |
 | 57 | Capture forms | spec §1, §4.1–§4.3, §7, §12; A§6, §7, §8, §9.4, §10.1, §10.3 | `$(L)`: `str` (stdout). `![L]`: `Result`, waited for. `!(p)`: `Job`, not waited for; `p` one pipeline of commands (decision 8). `L` must end in U in all three. Flag word right after the bracket: `o` stdout, `e` stderr, lowercase adds to the default, uppercase removes; defaults `$(` = `o`, `![`/`!(` = none; no-op flags and other letters are errors. `$(-e L)` merges both streams in order. Reading an uncaptured `.out`/`.err`, and a `Job`'s truth or `Result` attributes, are errors with hints. A statement whose first word starts with `![` or `!(` is P. Removed: `?(…)`, `?>`, target-less captures, `?(p &)`. `$[…]` stays an error. | One type per form; constant capture behaviour, so no threadable guessing and no `@thread`/`@unthread`; removes the one-space traps of decision 13; xonsh's spellings with a fixed meaning. Streaming will come through `Job`, which needs captures through pipes rather than temp files (decision 2), not before. | no (author, 2026-11-17) |
 | 58 | Decorator aliases | spec §2 | Not supported. `@name` followed by more text on the line is an error whose hint gives the xoxo form (`@json curl …` → `curl … \|> json.loads`; `@thread`: nothing needed). Python decorators alone on their line are P, as before. | Their roles (capture mode, failure mode, output conversion) are covered by decisions 57, 18 and value pipes; keeps `@name` free. | no (author, 2026-11-17) |
 | 59 | `~` after `=` | spec §5.1 | Tilde expansion at the start of a word and after any unquoted `=` (`--prefix=~/x`), as xonsh. | `./configure --prefix=~/.local` works; superset of bash's assignment-like rule. | no (author, 2026-11-17) |
@@ -2412,19 +2465,23 @@ spec). Everything is chosen to be cheap to change later.
 | 81 | `$?` after the rc file | decision 65 (T7.1) | `<returncode=0>` at the first prompt, whatever the rc's last command did. | the user's first `$?` is their own. | no |
 | 82 | Not-found lookup | decision 70 (T7.7) | `xonsh.procs.executables.locate_executable` (a stat per `$PATH` entry), not the commands cache. | what xonsh launches with, so the check and the launch cannot disagree; a stat per entry is small next to xonsh's 28 ms per command (§19). | no |
 | 83 | Exit signals | §10.3 (T7.8) | SIGTERM and SIGHUP handlers replace xonsh's (`SystemExit(sig)`): they close the session and die of the signal (SIGHUP at the prompt hangs up the jobs first). SIGINT, SIGTSTP, SIGTTIN, SIGTTOU stay xonsh's. | xonsh's left the temp dir behind; the caller still sees the signal. | no |
-| 84 | Highlighting | §12.1 (M8) | Lexical only (scanner tokens; no runtime state, no parser); classes by mode and token kind; default style with ANSI color names and no backgrounds; `config.highlight`, `config.style`. An unknown command is not marked (§20). The default colours (T8.2, §12.1) are the implementer's; the M8 review found three weak spots: blue operators and pipes on dark xterm and Tango palettes, comments in bright black on Solarized Dark (invisible), green, yellow and cyan on a light xterm palette. Options: (a) keep them (interim); (b) operators, redirections and pipes bold with no colour, comments italic with no colour; (c) the author's own. | shows how a line is read (U or P) as it is typed, which is what lexical modes are for; ANSI names follow the terminal's theme. | yes (light; the colours: author) |
+| 84 | Highlighting | §12.1 (M8) | Lexical only (scanner tokens; no runtime state, no parser); classes by mode and token kind; default style with ANSI color names and no backgrounds; `config.highlight`, `config.style`. An unknown command is not marked (§20). The default colours (T8.2, §12.1) are the implementer's; the M8 review found three weak spots: blue operators and pipes on dark xterm and Tango palettes, comments in bright black on Solarized Dark (invisible), green, yellow and cyan on a light xterm palette. Options: (a) keep them (interim); (b) operators, redirections and pipes bold with no colour, comments italic with no colour; (c) the author's own. The author (note 3 of 2026-11-18): the colours are fine on their themes (IntelliJ Light and One Dark Vivid, Konsole), so (a). | shows how a line is read (U or P) as it is typed, which is what lexical modes are for; ANSI names follow the terminal's theme. | yes (light); the colours: (a), author 2026-11-18 |
 | 85 | jedi without live objects | §13.9, criterion P2 (M8) | Interim: `jedi.Script` over the shadow source, the free names declared from their importable types; no object of the session reaches jedi. T8.3 tried `Interpreter` over a filtered namespace: it fires traps (containers, attributes of plain instances), so B stays. One worker thread; a timeout gives a marker; jedi is a dependency, `config.jedi` turns it off. T8.3's one exception (jedi imports a compiled module not loaded yet) was wider than recorded: its `__import__` ran the `__init__.py` of the packages above it (M8 review); T9.0a closed it with a wrapper of jedi's one import function (`_guard_imports`), so jedi imports nothing. For the author: confirm B, and the rule "nothing is imported for completion", with no exception. | jedi's `Interpreter` in safe mode still calls `__getattr__` and `__dir__` of user objects and reads live containers (M7 review measurement); P2 is a requirement. | yes (author) |
-| 86 | Smart case | §13.6, study P6 (M8) | A prefix with no uppercase letter also matches case-insensitively, as a second tier after the exact-case matches, for in-process kinds (commands, paths, env vars, Python names); carapace keeps its own matching. | zsh's and fish's habit; a fixed rule of the text, so the set stays predictable. | yes (light) |
+| 86 | Smart case | §13.6, study P6 (M8) | A prefix with no uppercase letter also matches case-insensitively, as a second tier after the exact-case matches, for in-process kinds (commands, paths, env vars, Python names); carapace keeps its own matching. M11 (T11.3, planned): carapace's file values too, through `CARAPACE_MATCH=1` (a case-differing value kept only under a file tag, after the exact ones): without it `cat readme⇥` found nothing for every command carapace knows, against the README. | zsh's and fish's habit; a fixed rule of the text, so the set stays predictable. | yes (light) |
 | 87 | `type` | SPEC §2, §14 (M7 review) | Nothing yet: `type` at a statement start is Python (decision 20), `$ type ls` is a command not found (xonsh has no `type`), and decision 73's hint points to `which`; the README uses `which`. Options: (a) as now; (b) a xoxo `type` command (bash's answer: alias, builtin or file); (c) SPEC §14's example becomes `$ which ls`. | SPEC §14 shows `$ type ls`, which fails. | **yes (author)** |
 | 88 | Where jedi runs | §13.9, F6 (M8 review) | Interim: a daemon thread of the shell's process, with `gc.freeze()` after jedi's import and after each warm-up shape (T9.0c). Options: (a) the thread alone; (b) a helper process (design B gives jedi only source and importable names, so it needs nothing of the session but `sys.path`): no GIL or collector shared with the prompt, nothing jedi loads lands in the shell (56 MB, 400 k objects), a timed-out job can be killed; costs a process start after the first prompt, a pipe per request (well under 1 ms) and its lifecycle (^D, SIGHUP, the death of the shell); (c) the interim: the thread plus `gc.freeze()`, so later collections skip what existed at each freeze (acyclic garbage is still freed by reference counting; a cycle among frozen objects that dies later is kept). | measured: the worst keystroke during the warm-up is a full collection holding the GIL (83–93 ms on 3.12, under 26 ms on 3.14), and after the warm-up every full collection walks jedi's 400 k objects (F2's 5k names: 24 → 108–140 ms p95 on 3.12, 18 → 50 ms on 3.14). With the freezes: F2 20–23 ms, the worst warm-up pause 29 ms on 3.12 and 10 ms on 3.14. M9 does not depend on it. | yes (author) |
 | 89 | Which modules jedi is told about | §13.9 (T8.5, M8 review) | A module, or a class of one, is declared only when that module and each loaded package above it have a `SourceFileLoader`, `ExtensionFileLoader`, `BuiltinImporter` or (T9.0a) `FrozenImporter` loader, read by identity from `__spec__`; another loader (an import hook) gets the marker. | jedi asks every finder of `sys.meta_path`; a loader without a file made it import the module and read live objects (a trap fired in T8.5); a frozen module is read from its file. | no |
 | 90 | Highlighting reads statements, not the buffer | §12.1 (T8.2, M8 review) | `spans(text, result, start, end)` reads from the checkpoint before `start` to the one after `end`; the lexer keeps each window it read for the lines of the same statement (T9.0b). | F8: the whole buffer's tokens cost 7 ms at 10 kB; per line, a 10 kB bracketed statement cost 171 ms per keystroke. | no |
 | 91 | Nested headers: which, and what may follow a colon | S§2 One-line blocks (M9) | Every compound header's colon may be followed on its line by nothing (a block), a comment, simple statements separated by `;` (Python), or one compound statement (Coconut): `if while for with try def class match` and the `async` forms, and after a clause's own colon. Scanner errors (live): a clause (`elif else except finally`) or `case` after a colon or a `;` ("starts its own line"); a decorator there; a compound statement after a `;`; anything after the colon of `match`. A `case` body may nest (Coconut's may not). Built in T9.2–T9.5; a header written with `@ ` (`if a: @ if b: x()`) nests too, as S§2's "`@ ` is valid everywhere" asks (T10.0a); a `match` or `case` with no subject before its colon is a name (`match: int = 1`, M10 review). | Coconut's grammar (`suite := ':' (block \| stmt)`, checked with Coconut 3.2.0) and Python's rules; each error was already Python's "invalid syntax". | yes (light) |
-| 92 | Clause binding after nested headers | S§2, S§15 | A clause line at the indentation of a line of nested headers belongs to the innermost header of that line that accepts it (A§8.1's table): `with`, `def`, `class`, `match` and complete statements are skipped, so clause lines climb outwards; `elif` like `else`; an indented block after a line ending with a header colon is the innermost header's. A clause line may hold nested headers. | Coconut does exactly this (checked); C's dangling `else` agrees for `if`; S§15 already settles "`else` binds to the innermost header". | yes (light) |
-| 93 | Ambiguous `else` | S§2 (M9) | Interim: an error when decision 92 gives an `else` to a `for`, `while` or `try` while an outer header of the same line also accepts it ("this `else` would belong to the `for` loop of line N, not to the `if`"; hint: the loop on its own line, or the `if`'s body on the next lines). Options: (a) Coconut: no error, the loop's or the `try`'s `else`; (b) the interim; (c) C's: only an `if` takes the `else` of a nested line. | `if a: for f in fs: g(f)⏎else: y()` reads as the `if`'s `else` to most readers and is the loop's in Coconut; the error keeps (a) and (c) open without changing a working program (A§1 principle 5). | **yes (author)** |
+| 92 | Clause binding after nested headers | S§2, S§15 | A clause line at the indentation of a line of nested headers belongs to the innermost header of that line that accepts it (A§8.1's table): `with`, `def`, `class`, `match` and complete statements are skipped, so clause lines climb outwards; `elif` like `else`; an indented block after a line ending with a header colon is the innermost header's. A clause line may hold nested headers. | Coconut does exactly this (checked); C's dangling `else` agrees for `if`; S§15 already settles "`else` binds to the innermost header". The author's note 1 (2026-11-18) asks for Python's columns instead (`@ if a: x()` ⏎ `  else: y()`, and `else:` at column 0 there an error): M12's design task T12.1 revisits this row. | yes (light); T12.1 |
+| 93 | Ambiguous `else` | S§2 (M9) | Interim: an error when decision 92 gives an `else` to a `for`, `while` or `try` while an outer header of the same line also accepts it ("this `else` would belong to the `for` loop of line N, not to the `if`"; hint: the loop on its own line, or the `if`'s body on the next lines). Options: (a) Coconut: no error, the loop's or the `try`'s `else`; (b) the interim; (c) C's: only an `if` takes the `else` of a nested line. | `if a: for f in fs: g(f)⏎else: y()` reads as the `if`'s `else` to most readers and is the loop's in Coconut; the error keeps (a) and (c) open without changing a working program (A§1 principle 5). The author's note 1 (2026-11-18) points to a fourth answer, the column of the clause (Python's rule), which T12.1 designs; the interim stays until then. | **yes (author)**; T12.1 |
 | 94 | Mode after a header colon | A§7.2 (SPEC unchanged: the interim is the MVP's rule) | P, as on the next line, at every depth; the §7.3 rules apply at each statement start; after `;`, decision 53. Options: (a) P (interim, the MVP's rule); (b) U after a colon on a line whose own default is U (top level of a U file): `for f in fs: rm @(f)` and `if $ test -d x: cd x` run commands, but a body changes mode when moved to the next line, P2's target errors apply in one-line bodies (`if a: a, b = b, a`), and `if a: x \|> f` changes meaning; (c) U after every colon. | Python and Coconut; S§2's "blocks are P" holds for the whole block; `$ ` is one keystroke and the highlighting shows the mode while typing. (b) is what a bash or xonsh user types first. | **yes (author)** |
 | 95 | Lowering of nested lines | A§8.1, A§9.2 (M9) | Rewrite to indented Python before `ast.parse`: a nest point becomes a newline and leading tabs, one per virtual level, and the lines of its block (and clause lines bound to an inner header) get the same tabs; `syntax.nesting` decides the depths, Python parses the blocks and reports indentation errors. `PosMap` maps offsets; `line N` in Python's messages and the warnings of `ast.parse` are mapped to source lines. Not: building the blocks in the parser. | A§1 principle 2; a leading tab shifts every width uniformly under Python's tab rule and its consistency check; Coconut also compiles to indented text. | no |
 | 96 | jedi: the line's headers in the shadow | A§13.9 (M9) | Interim: when the statement at the cursor follows header colons on its line, the shadow carries those headers as indented Python, and a plain chain whose first name a header binds (`for p in ps: p.na⇥`) goes to jedi instead of the static path's "`p` is not defined". Options: (a) nothing (the marker, as M8); (b) the interim; (c) also the headers of earlier lines that enclose the cursor. Built in T9.7 (b); a header's comprehension and lambda names are not its bindings (T10.0c). | the INTENT's own example (`with …: for …: print(line.st⇥`) gets candidates; a function of the text (P1), source only (P2). | yes (light) |
+| 97 | Enter away from the end | A§12 "Continuation" (M11, the author's note 2) | (T11.1, planned) Enter runs a whole input (`COMPLETE` or `INVALID`) wherever the cursor is on its last line with text; with text on a line below the cursor it inserts a newline at the cursor; an incomplete input is continued as before; Alt+Enter is always a newline. Options: (a) the interim (xonsh's and IPython's rule); (b) also with text below the cursor (a newline inside a recalled block then needs Alt+Enter). | the author: "when the command may be complete, Enter should submit it"; xonsh runs a line that compiles wherever the cursor is, and inserts a newline when text follows below. | yes (light) |
+| 98 | Keys of the suggestion and the history | decision 5 (M11, the author's note 4) | (T11.2, planned) xonsh's keys: Alt+Right and Ctrl+Right take a word of the grey suggestion (ptk's Alt+F piece) and move a word without one; Up and Down with text before the cursor walk the entries that start with it (ptk's `enable_history_search`, xonsh's default). Right, Ctrl+F, Ctrl+E and Alt+F stay ptk's; Tab stays completion. Options: (a) the interim; (b) Up as before (ptk's default, decision 5) and only the word keys. | the author looked for the key with Tab, Up and Alt+Right, xonsh's habits; both are ptk features (decision 5 asks for nothing beyond ptk's own). | yes (light) |
+| 99 | Where the runtime names live | S§13, decision 51 (M11) | (T11.4, planned) `from xoxo import CommandError, Result, Job` (lazy, so `import xoxo` loads nothing more); they are not bound in the session's namespace. Options: (a) the interim (Python's habit: import what you name); (b) also bound in every session, as xonsh links `XonshCalledProcessError` into `builtins`. | S§13 names them and XONSH.md says `$(…)` raises `CommandError`, but no session could name it (`except CommandError` was a `NameError`); `subprocess.CalledProcessError` keeps working (decision 51). | yes (light) |
+| 100 | `source FILE` | S§13, decision 56 (M11) | (T11.5, planned) The file runs as a script in the session's namespace (decision 18's rules: a failed command stops it; its status is `source`'s, judged by the caller's rule); `source FILE ARGS…` sets `sys.argv` to `[FILE, *ARGS]` while it runs (without ARGS, unchanged); the path is relative to the working directory (no `$PATH` search, bash's `sourcepath`); a syntax error in a file not named `.xo` adds a hint toward `source-bash` and `source-xonsh`; `source` alone: status 2; `exit` in the file ends the shell. Not covered: `source` in a capture or a pipeline. | bash's behaviour where it has one; scripts already follow decision 18; `.venv/bin/activate` is the file most `source`d by hand, and `source-bash` runs it. | yes (light) |
 
 
 ## 18. MVP scope
@@ -2513,6 +2570,18 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   findings: soft keywords after `@ ` highlighted as names, `match: int = 1` refused, a
   tautological SIGINT row, the ^C row's flake in Python's own start). What follows is
   the direction session's (polish, §20).
+- **M11 Everyday use** (planned by the direction session after M10, 2026-11-18): the
+  author's notes 2 and 4 of that day (`NOTES/2026-11-18_author-notes.md`: Enter in the
+  middle of a whole line, the keys of the grey suggestion and of the history,
+  decisions 97–98), what a session at the prompt showed (one completion candidate left
+  a menu that held Enter back; smart case did not reach carapace's file values,
+  decision 86), and §20's polish: `from xoxo import CommandError, Result, Job`
+  (decision 99), messages for a bare `$(…)` and `@if`, xonsh's builtins out of `@ ⇥`,
+  `source FILE` (decisions 56, 100), the tests' `pty.fork` warning. No SPEC change.
+- **M12 Clause lines in Python's columns** (outline): the author's note 1, a clause on
+  the line after a one-line nested block lines up with its header as in Python
+  (`@ if a: x()` ⏎ `  else: y()`); a SPEC change of S§2 designed by T12.1, which
+  revisits decisions 92 and 93.
 
 
 ## 19. Risks
@@ -2581,10 +2650,11 @@ then polish. Each is a milestone with the same loop (implementer, then review).
 - **Language**: streaming through `Job` (decision 57), splitting capture and `$=NAME`, a word-list form in P,
   arrow lambdas, Coconut-like one-line nested blocks (M9), `.xo` import hook, none-aware and
   composition operators (spec §6.4).
-- **Polish candidates** (after M9, or when the author asks): atuin integration (atuin
+- **Polish candidates** (after M9, or when the author asks; M11 takes `source`,
+  xonsh's builtins in `@ ⇥`, `@if` and the eight spaces): atuin integration (atuin
   records nothing from xoxo: it needs a hook before and after each command, and ^R
-  bound to `atuin search`); `source` of xoxo files (decision 56); `type` (decision 87);
-  a login shell; `?(…)` at a statement start gets Python's plain "invalid syntax"
+  bound to `atuin search`; for the author); `source` of xoxo files (decision 56; T11.5);
+  `type` (decision 87, for the author); a login shell; `?(…)` at a statement start gets Python's plain "invalid syntax"
   (`?(` was a pre-decision-57 xoxo form, never xonsh's: no hint planned); xonsh's
   builtins are names of every session, so `@ ⇥` offers `aliases`, `compilex`,
   `evalx`, `execx`, `events`, `printx`, `print_color`, `default_aliases`,
@@ -2593,5 +2663,9 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   decorator alias with the value-pipe hint; a keyword after `@` could get "`@ ` needs
   its space"; Enter on the still-empty first line of a block indents eight spaces, not
   four (`status.continuation_indent` adds a step while the header colon is the last
-  token); SIGINT at its default action until the session is created, not until `main`
-  (§12 "Scripts": the last lost-^C window, in the imports of `_run`).
+  token; T11.1); SIGINT at its default action until the session is created, not until
+  `main` (§12 "Scripts": the last lost-^C window, in the imports of `_run`). Left after
+  M11: hints for bash's compound syntax (`for f in *.txt; do …; done`, `if [ … ]; then`
+  give Python's "invalid syntax"); `$((…))` runs its text as a command; xonsh's
+  two-line exception when one of its own aliases fails (`source-xonsh` of a missing
+  file: `Exception in {'cls': 'ProcProxy', …}`).

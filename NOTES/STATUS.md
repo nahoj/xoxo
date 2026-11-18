@@ -1,8 +1,26 @@
 # Where we are
 
-Updated 2026-11-18 (M10 reviewed: accepted; the review fixed its own findings, so no
-fix task follows; next: the direction session plans M11 or stops for you). Short
+Updated 2026-11-18 (direction session after M10: M11 planned from your notes of today
+and A§20's polish; M12 outlined for your note 1; next: M11's implementers). Short
 orientation for the author; details live in the files below.
+
+## Your notes of 2026-11-18
+
+Moved verbatim to `NOTES/2026-11-18_author-notes.md`. How each is taken:
+
+1. Clause lines indented by Python's norms (`@ if …: …` ⏎ `  else: …`): a SPEC change of
+   S§2 you asked for, so M12 starts with a design task (T12.1, an Opus session) that
+   revisits decisions 92 and 93 (the column of the clause instead of the innermost
+   header); M12 comes after M11.
+2. Enter in the middle of a whole command: T11.1 (decision 97). It runs when the input
+   is whole and nothing but blanks follows the cursor's line; with text below the
+   cursor (editing a recalled block) Enter still inserts a newline, as xonsh does.
+3. The colours: decision 84 answered, (a) keep. Nothing to do.
+4. Accepting the grey suggestion: Right (or Ctrl+E, Ctrl+F) took it all and Alt+F a
+   word, said only in the README. T11.2 (decision 98) adds xonsh's keys: Alt+Right and
+   Ctrl+Right take a word, and Up with text typed searches the history by that prefix
+   (so `ec` Up gives the last `echo …`).
+5. Scenario 11 not tried: it stays below, in "For the author to check by hand".
 
 ## Read in this order
 
@@ -14,7 +32,8 @@ orientation for the author; details live in the files below.
    review's outcome is at the end of M10 (it fixed its findings itself).
 4. `XONSH.md`: every user-visible difference from xonsh.
 5. For M9's two questions: `NOTES/2026-11-18_nested-blocks-design.md` (§2, Q3 and
-   Q6), or SPEC §2 "One-line blocks" in the T9.1 commit's diff.
+   Q6), or SPEC §2 "One-line blocks" in the T9.1 commit's diff. M11's plan: `TASKS.md`
+   "M11 — Everyday use" (its intro says where each task comes from).
 6. Background, only if needed: `NOTES/2026-11-19_jedi-measurement.md`,
    `NOTES/2026-11-16_completion-study.md`, `NOTES/2026-11-16_spec-review-fable.md`,
    `NOTES/2026-11-17_xonsh-alignment-2.md`.
@@ -23,11 +42,11 @@ orientation for the author; details live in the files below.
 
 **Since you left:**
 
-1. M8–M10 are done and reviewed: colours, jedi, smart case; one-line nested blocks (`with open(p) as fh: for line in fh: print(line)`), also after `@ ` (`@ if a: $ ls`); a ^C at startup is a silent death.
-2. For you: **93** (ambiguous `else`: an error now) and **94** (mode after a colon: P now); both interims are built, so either answer is cheap. From M8: **85**, **88**, **84**.
-3. The M10 review fixed its findings itself (soft keywords after `@ ` coloured as names; `match: int = 1` refused since M9; a ^C row flaky under load; weak rows): no fix task.
-4. Please delete `~/.cache/xoxo` in your real HOME: an implementer's probe created it (jedi's cache); agents may not touch your HOME.
-5. Next: the direction session plans M11 (polish, A§20) or stops for you.
+1. M8–M10 are done and reviewed: colours, jedi, smart case; one-line nested blocks, also after `@ `; a ^C at startup is a silent death.
+2. M11 (planned, not started): your notes 2 and 4 (Enter mid-line, the suggestion and history keys), `cd my⇥⏎` in one Enter, smart case through carapace (`cat readme⇥`), `from xoxo import CommandError`, `source FILE`, clearer messages for a bare `$(…)` and `@if`.
+3. M12 (outline): your note 1, clause lines in Python's columns, designed first by T12.1.
+4. For you: **94** (mode after a colon: P now), **93** (now T12.1's), **85**, **88**, **87** (`type`), atuin; the new light ones 97–100 (M11's interims).
+5. Next: M11's implementers (T11.1 first), then its review, then T12.1.
 
 | Milestone | State |
 |---|---|
@@ -41,7 +60,8 @@ orientation for the author; details live in the files below.
 | M8 Highlighting and Python inference | done, reviewed 2026-11-18: accepted with fixes (T9.0a–c); 3.12 checked (two F2 perf rows failed there; fixed in T9.0c) |
 | M9 One-line nested blocks | done, reviewed 2026-11-18: accepted with fixes (T10.0a–c); 3.12 checked; 93 and 94 for the author (interims built; T9.4b only if 94 is answered U) |
 | M10 M9 review fixes | done (T10.0a–c), reviewed 2026-11-18: accepted, the review fixed its own findings; 3.12 checked |
-| M11 | not planned yet: the direction session's (polish, A§20) |
+| M11 Everyday use | planned 2026-11-18 by the direction session (T11.1–T11.7); not started |
+| M12 Clause lines in Python's columns | outline: T12.1 (design, Opus) details it after M11 |
 
 ## Process
 
@@ -62,8 +82,9 @@ orientation for the author; details live in the files below.
   after M9, so M10 held only the review's fixes. The workflow reviews a milestone as
   soon as its tasks are ticked, and runs the direction session only when the last
   review leaves no task: a milestone of fixes alone is reviewed and its review's fixes
-  start the next one. The M10 review's findings were all small, so it fixed them itself
-  and the direction session comes next.
+  start the next one. The M10 review's findings were all small, so it fixed them itself;
+  the direction session then planned M11 from your notes and A§20 (no SPEC change) and
+  outlined M12 for your note 1 (a SPEC change you asked for, designed first).
 - Since T9.4c the suite runs in parallel (`pytest -n auto`, about 75 s instead of 135 s);
   `-m perf` stays serial (refused under `-n`).
 - Post-MVP milestones follow the author's priorities: syntax highlighting, jedi-based
@@ -71,8 +92,12 @@ orientation for the author; details live in the files below.
 
 ## Resuming
 
-- Next: the direction session (the workflow's `plan_next`): it plans M11 in TASKS.md
-  (polish candidates in A§20, including the M10 review's) or stops for you.
+- Next: M11's implementers, from T11.1 (`TASKS.md`, "M11 — Everyday use": order,
+  checks and the files of each task). Then the M11 review, whose fixes open M12
+  (T12.0…), then T12.1's design session.
+- M11 needs nothing from you: its choices are light decisions with interims (97–100,
+  86 updated). A (b) for 97 or 98 is one condition in `shell/keys.py` or one option of
+  the `PromptSession`.
 - Decision 93 is built as an error with its final wording; decision 94 needs nothing
   (its interim is the MVP's rule); T9.4b (detailed only as an outline in M9) is done
   first if you answer U.
@@ -87,14 +112,10 @@ orientation for the author; details live in the files below.
 
 ## For the author to check by hand
 
-- `~/.cache/xoxo/jedi` in your real HOME (made by a T9.8 probe; delete it) and 2544
-  empty `/tmp/xoxo-*` directories from runs before 2026-11-18 01:21 (none since).
 - Scenario 11 of `tests/e2e/README.md` in a real terminal: the completion markers in the
   bottom toolbar (decision 79). agent-tui cannot draw ptk's toolbar.
-- The colours on your own terminal (decision 84): `ls -la | grep py`, `x = $(ls) |> len
-  # c`, `echo "a $HOME" e> f`. The review computed the contrast with xterm, Tango,
-  Solarized and VS Code palettes (A§12.1); blue operators on dark, comments on Solarized
-  Dark and yellow strings on light xterm are the weak spots.
+- After M11: Enter in the middle of a line, `ec` then Alt+Right, Ctrl+Right or Up, in
+  your Konsole (agent-tui cannot send Ctrl+Right).
 
 ## Decisions waiting for the author
 
@@ -173,8 +194,6 @@ New with the M8 review (2026-11-18):
   warm-up pause 29 ms on 3.12). Options: (a) the thread alone; (b) a helper process (no
   shared GIL or GC, killable on timeout, nothing loaded in the shell, 56 MB less; costs
   a process and its lifecycle). M9 does not depend on it.
-- **84** the default colours (the implementer's): (a) keep; (b) operators, redirections
-  and pipes bold without colour, comments italic without colour; (c) yours.
 - Lighter: **89** jedi is told only about modules read from files (and frozen ones);
   **90** highlighting reads per statement. Added to M7's **74**: ended jobs are not
   listed by `jobs`; to **75**: `cd -` before any `cd` gets bash's "OLDPWD not set"
@@ -189,7 +208,9 @@ New with T9.1, one-line nested blocks (2026-11-18; SPEC §2 "One-line blocks"):
   ("this `else` would belong to the `for` loop of line N, not to the `if`"). Options:
   (a) Coconut: the loop's or the `try`'s `else`, no error; (b) the interim; (c) C's:
   only an `if` takes the `else` of a nested line. The interim refuses exactly the
-  disputed texts, so (a) or (c) later changes no working program.
+  disputed texts, so (a) or (c) later changes no working program. Your note 1 points to
+  a fourth answer, the clause's column (Python's rule): T12.1 designs it and revisits
+  92 with it; no need to answer 93 before.
 - **94** The mode after a header colon. Interim: (a) P, as on the next line (today's
   rule, Python and Coconut): `for f in fs: $ rm @(f)`, and `for f in fs: rm @(f)` is
   the effect error with the hint `$ `. Options: (a) the interim; (b) U after a colon
@@ -207,6 +228,25 @@ New with T9.1, one-line nested blocks (2026-11-18; SPEC §2 "One-line blocks"):
   in ps: p.na⇥` completes (built in T9.7; since T10.0c a comprehension's or a lambda's
   names are not the header's). **95** (the rewriting to indented Python with tabs as
   virtual levels) needs no confirmation. The M9 and M10 reviews ask nothing new of you.
+
+New with the M11 plan (direction session, 2026-11-18), all light, built as interims by
+M11:
+
+- **97** Enter away from the end runs a whole input when only blanks follow the
+  cursor's line; with text below the cursor it inserts a newline (xonsh, IPython).
+  Option: (b) run even with text below (a newline inside a recalled block then needs
+  Alt+Enter).
+- **98** xonsh's keys: Alt+Right and Ctrl+Right take a word of the suggestion; Up and
+  Down with text typed search the history by prefix. Option: (b) Up as before (ptk's
+  default, your decision 5), only the word keys.
+- **99** `from xoxo import CommandError, Result, Job`; not bound in every session.
+  Option: (b) bound in every session too, as xonsh links its error into `builtins`.
+- **100** `source FILE ARGS…`: the file runs as a script (a failed command stops it;
+  its status is `source`'s); ARGS set `sys.argv` meanwhile; no `$PATH` search; a hint
+  toward `source-bash` for a file not named `.xo` that does not parse.
+- **86** updated: smart case also for carapace's file values (`cat readme⇥` finds
+  `README.md`), through carapace's `CARAPACE_MATCH`.
+- **84** answered by your note 3: the colours stay.
 
 Also open: `MODULE` root frame vs reusing `P_REGION` (M1 review).
 
@@ -243,6 +283,9 @@ candidate, A§20).
 (`k.m().⇥`); a header of an earlier line is not in the shadow (`for p in ps:` ⏎ `p.⇥`
 gives the marker); `@ ⇥` offers xonsh's builtins (`evalx`, `printx`, …) among Python's
 names; `@if a:` (no space) says "xonsh decorator aliases are not supported"; Enter on
-the empty first line of a block indents eight spaces (the last three are polish
-candidates, A§20). xonsh costs about 28 ms per command (scripts
+the empty first line of a block indents eight spaces (M11 takes the last three:
+T11.3, T11.4, T11.1). Seen by the direction session: `cd my⇥` leaves a one-line menu
+that eats the next Enter, and `cat readme⇥` finds nothing when carapace knows the
+command (T11.3); `source .venv/bin/activate` prints xonsh's exception (T11.5);
+`for f in *.txt; do …; done` gives Python's "invalid syntax" (A§20). xonsh costs about 28 ms per command (scripts
 in loops are slow); each `$(…)` about 7 ms more for the subshell snapshot.

@@ -2,8 +2,10 @@
 
 Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S§n").
 Milestones M1–M10 are detailed and reviewed (M9's tasks by its design task T9.1; M10
-held only the M9 review's fixes, T10.0a–c, and its review fixed its own findings). What
-follows M10 is the direction session's to plan (M11).
+held only the M9 review's fixes, T10.0a–c, and its review fixed its own findings). M11
+(everyday use: the author's notes of 2026-11-18 and A§20's polish) is detailed by the
+direction session after M10; M12 is an outline whose design task T12.1 details it (the
+author's note 1).
 M7 completed the MVP (A§18); M8 and M9 follow the author's post-MVP order (A§18 "After
 the MVP"), with the same loop: implementer sessions, one commit per task, then a
 review.
@@ -63,6 +65,8 @@ review.
 | M8 | Highlighting and Python inference | M7 review fixes (T8.0a–d); highlighting over the shared scan (A§12.1); jedi on shadow Python for calls, subscripts, literals and value-pipe stages (A§13.9), decided by a measurement first; smart case (A§13.6). | The REPL colors by mode and token kind within F8; Tab after `f(x).`, `d["k"].`, `"a".`, `x \|> f \|> .` completes through jedi within F4, with the P2 traps green and a marker on timeout; the M7 review fixes pass their rows; the suite and `-m perf` pass on 3.12 and 3.14; seeds 1–6; the manual scenarios pass. Met (M8 review), but for two F2 rows of `-m perf` on 3.12 after jedi's warm-up; fixes in T9.0a–c. |
 | M9 | One-line nested blocks | M8 review fixes (T9.0a–c); Coconut-like one-line nested blocks (`with …: for …: print(…)`, `if a: if b: x()` then `else` binding; S§2, decisions 91–96, designed in T9.1; 93 and 94 for the author, built as their interims): scanner errors, the nesting plan, the rewriting to indented Python, Python's messages at source lines, rows after header colons, the line's headers in jedi's shadow. | The T9.0 rows pass. S§2's one-line blocks run as specified: the SPEC §14 nesting lines in `xoxo -c` and at the prompt; the plan table and the collapse property pass (seeds 1–6); tracebacks and syntax errors (with Python's `line N`) point at the source; completion and highlighting rows after header colons pass; the suite, `-m perf` (F1, F4, F8 unchanged) and seeds 1–6 of the scanner properties pass on 3.12 and 3.14; the manual scenarios pass. Met (M9 review), but for `@ ` before a compound header (S§2: not a header) and a ^C before `main`'s guard; fixes in T10.0a–c. |
 | M10 | M9 review fixes | T10.0a–c (`@ ` before a compound header, ^C before `main`, tidying). | The T10.0 rows pass; the suite, `-m perf` and seeds 1–6 pass on 3.12 and 3.14. Met (M10 review, which also fixed its own findings); what follows is the direction session's (M11, polish, A§20). |
+| M11 | Everyday use | The author's notes 2 and 4 of 2026-11-18 (`NOTES/2026-11-18_author-notes.md`): Enter runs a whole input from anywhere on its last line, Alt+Right and Ctrl+Right take a word of the grey suggestion, Up with a prefix searches the history (decisions 97, 98); one completion candidate leaves no menu, smart case through carapace's file values (decision 86), xonsh's builtins out of `@ ⇥`; `from xoxo import CommandError, Result, Job` (decision 99); messages for a bare `$(…)` and `@if`; `source FILE` runs xoxo (decisions 56, 100); no `pty.fork` in the test process. | Enter in the middle of `echo abc` runs it; `ec` Alt+Right gives `echo `, `ec` Up the last `echo` entry; `cd my⇥⏎` runs at once; `cat readm⇥` finds `README.md` with carapace present; `try: x = $(false)` ⏎ `except CommandError:` catches after `from xoxo import CommandError`; `source f.xo` defines its names in the session and `source .venv/bin/activate` points to `source-bash`; the T11 rows pass; no DeprecationWarning from the tests' own code; the suite, `-m perf` and seeds 1–6 pass on 3.12 and 3.14; the manual scenarios pass (new: 24, 25). |
+| M12 | Clause lines in Python's columns (outline) | The author's note 1: a clause on the line after a one-line nested block lines up with its header as in Python (`@ if a: x()` ⏎ `  else: y()`; `else:` at column 0 there is an error), instead of decision 92's innermost header (and decision 93's error); designed by T12.1 (an Opus session), which details T12.2 and later. | Set by T12.1. |
 
 
 ## M1 — Walking skeleton
@@ -4153,3 +4157,447 @@ follows it: a header rule for `match` or `case` needs its subject. A row that as
 the state the test process already has tests nothing: start it from another state. A
 timing row promises only what the code controls, and excuses the rest by evidence
 (the files of the traceback), not by a longer delay.
+
+
+## M11 — Everyday use
+
+- [ ] T11.1 Enter: a whole input runs from anywhere on its last line
+- [ ] T11.2 Suggestions and history: Alt+Right, Ctrl+Right, Up with a prefix
+- [ ] T11.3 Completion: one candidate, smart case through carapace, xonsh's builtins
+- [ ] T11.4 Runtime names and two messages: `from xoxo import CommandError`, a bare `$(…)`, `@if`
+- [ ] T11.5 `source FILE` runs a xoxo file
+- [ ] T11.6 Tests: no `pty.fork` in a threaded process
+- [ ] T11.7 M11 end to end
+
+Planned by the direction session after M10 (2026-11-18), from the author's notes of
+that day (`NOTES/2026-11-18_author-notes.md`: notes 2 and 4 here, note 1 in M12, note
+3 confirms decision 84), the polish candidates of A§20 and a session at the prompt
+(agent-tui, temp HOME) that found T11.3's first two items. It changes no SPEC rule:
+what it decides is recorded as decisions 97–100 (and 86 updated), "yes (light)". M10's
+review left no fix, so there is no T11.0.
+
+Order: T11.1 → T11.2 → T11.3 share `shell/keys.py` and go in this order; T11.4,
+T11.5 and T11.6 are independent of them and of each other; T11.7 is last. Seeds 1–6
+after T11.1 (`syntax/status.py`) and T11.4 (scanner); `-m perf` after T11.3
+(completion) and T11.4 (scanner), and in T11.7; the 3.12 suite in T11.7.
+
+From M10 for M11 implementers: prompt_toolkit is imported only by `shell` and
+`completion/ptk.py`, xonsh only by `runtime/xonsh_backend.py`, and `runtime` imports
+neither `shell` nor `compiler` (A§5.2; `tests/test_layers.py`); user-facing text comes
+from xoxo's layers, not from the backend. Every manual run uses temp
+`HOME`/`XDG_*`/`TMPDIR` (`tests/e2e/README.md`, Setup), given to xoxo only, never to
+`uv` (NOTES/STATUS.md "Resuming"). Key bindings are checked with pipe input
+(`tests/e2e/test_repl.py`, `send_later`) and with agent-tui, which can send
+`Alt+ArrowRight` but not Ctrl+Right.
+
+### T11.1 Enter: a whole input runs from anywhere on its last line
+
+- **Concern**: the author's note 2 (decision 97): Enter with the cursor in the middle of
+  a whole line splits it today (A§12 "Continuation": "Enter elsewhere … inserts a
+  newline"); and Enter on the still-empty first line of a block indents eight spaces,
+  not four (A§20, M10 review).
+- **Files**: `src/xoxo/shell/keys.py`, `src/xoxo/syntax/status.py`,
+  `tests/shell/test_keys.py`, `tests/syntax/test_status.py` (`INDENTS`),
+  `tests/e2e/test_repl.py`, `tests/e2e/README.md` (scenario 13, new scenario 24),
+  `README.md` ("History and completion"), `ARCHITECTURE.md` (§12 "Continuation").
+- **Start**: M10 review.
+- **Done**:
+  1. `handle_enter`, after the menu case: when no line after the cursor's holds
+     anything but blanks (the cursor is on the last line that has text, or on a blank
+     line after it) and `status(text)` is not `INCOMPLETE`, the input is accepted
+     (`validate_and_handle`) wherever the cursor is on that line. Otherwise as today:
+     at the end of the text, a newline and `continuation_indent(text)`; elsewhere, a
+     newline at the cursor (with text below the cursor, as when editing a recalled
+     block: xonsh's and IPython's rule). `status` is computed once. Alt+Enter (always a
+     newline) and Enter during ^R (decision 76) are unchanged.
+  2. Rows (`test_keys.py`, a table `ELSEWHERE` of text, cursor, accepted, text after):
+     `echo abc` at 6 and at 0 → accepted, text unchanged (the author's case); `if x:
+     y()` at 3 → accepted; `echo $` at 2 → accepted (invalid: its error shows); `ls |`
+     at 2 → `ls\n |`; `echo 'a b` at 7 → `echo 'a\n b`; `ls |\ngrep py` at 2 (text
+     below) → `ls\n |\ngrep py`, and at 8 (on its last line) → accepted; `if x:\n
+     y()\n    ` at 2 → a newline (text below), at 12 (inside `y()`, only blanks below)
+     → accepted. `test_enter_elsewhere_inserts_a_newline` (`echo a` at 4) becomes a
+     row with text below the cursor.
+  3. `continuation_indent` adds its step only when the header colon is on the last
+     line itself, so Enter on the still-empty first line of a block keeps that line's
+     indentation: `for i in r:\n    ` → four spaces (eight today). Rows: `INDENTS`
+     gains that text and `if a: for b in c:\n    ` → four spaces; its decision-91 rows
+     (`if a: for b in c:` → four spaces, `@ if a:`) are unchanged; `AT_THE_END` gains
+     `("if x:\n    ", False, "if x:\n    \n    ")`.
+  4. e2e (`test_repl.py`): `test_enter_in_the_middle_of_the_text_inserts_a_newline`
+     becomes "Enter in the middle of a whole line runs it": `echo abc`, Left, Left,
+     Enter → `abc` printed, one input in the history; `ls |`, Left, Left, Enter runs
+     nothing (an incomplete input: a newline at the cursor).
+  5. Docs: scenario 13 says Enter on the empty first line keeps four spaces; a new
+     scenario 24 ("Enter in the middle of a line": `echo abc`, ArrowLeft twice, Enter →
+     `abc`; `echo a` Alt+Enter `echo b`, ArrowUp, Enter → a third line, nothing runs);
+     `README.md`: "Enter runs the input when it is whole, wherever the cursor is on its
+     last line; Alt+Enter always starts a new line."; A§12 "Continuation" (built).
+- **Refs**: A§12 "Continuation", decisions 76, 91, 97; author's note 2.
+- **Pitfalls**: the whole text decides (`status(text)`), not the text before the cursor
+  (IPython's check for a multi-line input), since the whole input runs; the menu case
+  stays first (T11.3 changes it for a menu of one candidate); the `INDENTS` rows of
+  nested headers must not move; `syntax/` changed: seeds 1–6.
+
+### T11.2 Suggestions and history: Alt+Right, Ctrl+Right, Up with a prefix
+
+- **Concern**: the author's note 4 (decision 98). The grey suggestion
+  (`AutoSuggestFromHistory`) is taken by Right, Ctrl+F and Ctrl+E (all of it) and Alt+F
+  (a word): ptk's bindings, said only in the README. The author tried Tab, Up and
+  Alt+Right; xonsh binds Alt+Right and Ctrl+Right to take a word of it, and its Up with
+  text typed searches the history by that prefix (`enable_history_search=True` in
+  `PromptToolkitShell`). Today Alt+Right does nothing and Up replaces the typed text
+  with the previous entry, whatever it is.
+- **Files**: `src/xoxo/shell/keys.py`, `src/xoxo/shell/repl.py`,
+  `tests/e2e/test_repl.py`, `tests/shell/test_repl.py` (if the session's options are
+  asserted there), `tests/e2e/README.md` (scenario 7), `README.md` ("History and
+  completion"), `ARCHITECTURE.md` (§12 "History").
+- **Start**: T11.1 (same files).
+- **Done**:
+  1. `Repl`'s `PromptSession(…, enable_history_search=True)`: Up and Down walk the
+     entries that start with the text before the cursor (ptk's history search); on an
+     empty line, every entry, as today. Rows (pipe input, as
+     `test_right_arrow_accepts_the_history_suggestion`): with `echo one` then `ls -d /`
+     in the history, `ec` Up Enter prints `one`; Up on the empty line, Enter runs `ls -d
+     /`; `zz` Up leaves `zz`; a two-line entry `for i in range(1):⏎    print(i)` comes
+     back whole from `for` Up and runs (`0`).
+  2. `make_bindings`, with the condition of ptk's `load_auto_suggest_bindings` (a
+     non-empty suggestion, the cursor at the end of the text): Alt+Right (`"escape",
+     "right"`, which ptk reads from `\x1b[1;3C` and `\x1b\x1b[C`) and Ctrl+Right
+     (`"c-right"`, `\x1b[1;5C`) insert the suggestion's next piece as ptk's Alt+F does:
+     the first non-empty item of `re.split(r"([^\s/]+(?:\s+|/))", suggestion)`, a word
+     with its blanks or a path component with its `/` (one helper). Without a
+     suggestion, Ctrl+Right stays ptk's `forward-word` and Alt+Right does the same
+     (Alt+F's). Right, Ctrl+F, Ctrl+E and Alt+F stay ptk's. Rows (pipe input, history
+     `echo one two`): `ech` Alt+Right Enter runs `echo ` (an empty line); `ech`
+     Alt+Right Alt+Right Enter prints `one`; the same with Ctrl+Right and with
+     `\x1b\x1b[C`; history `cat /etc/hostname`: `cat` then Alt+Right three times gives
+     `cat /etc/hostname` (` /`, `etc/`, `hostname`); `echo x` (no suggestion),
+     Home, Alt+Right moves the cursor after `echo` (typing `y` there gives `echoy x`).
+  3. Docs: README "History and completion": "Right (or Ctrl+E, Ctrl+F) takes the whole
+     grey suggestion; Alt+Right, Ctrl+Right or Alt+F one word of it. Up and Down with
+     text typed go through the entries that start with it." Scenario 7 gains
+     `ec` Alt+Right and `ec` Up. A§12 "History" (built).
+- **Refs**: A§12 "History", decisions 5, 98; author's note 4; xonsh 0.25's
+  `shells/ptk_shell/key_bindings.py` (`create_alias([Keys.ControlRight], ["escape",
+  "f"])`, `["escape", "right"]`) and `shells/ptk_shell/__init__.py`
+  (`enable_history_search=True`).
+- **Pitfalls**: with `enable_history_search` on, ptk turns `complete_while_typing` off
+  (`PromptSession`: both cannot hold; it is off already, A§12); Up in a multi-line
+  buffer still moves between its lines first (ptk's `auto_up`); with the completion
+  menu open, Right, Alt+Right and Ctrl+Right do what they did before (no suggestion
+  shows then: check it); Tab is unchanged (completion), as in xonsh and fish.
+
+### T11.3 Completion: one candidate, smart case through carapace, xonsh's builtins
+
+- **Concern**: three things an everyday user meets at Tab. (a) One candidate that
+  rewrites the text before the cursor (quoting: `cd my⇥` → `cd 'my dir/`; smart case:
+  `foo readm⇥` → `README.md `) is inserted with a one-line menu left open (ptk selects
+  it when there is no common suffix to insert), so the next Enter only closes the menu
+  and a second Enter runs the line (A§4 E6 says Tab inserts a single candidate). (b)
+  Smart case (decision 86) stops at carapace, which matches by itself and exactly: `cat
+  readm⇥` and `vim readm⇥` (every command carapace knows) offer nothing while the
+  README says "`readme` finds `README.md`" (seen with carapace-bin 1.8.2 installed). (c)
+  `@ ⇥` offers the names xonsh links into `builtins` for its own shell among Python's
+  (A§20, M9 review).
+- **Files**: `src/xoxo/shell/keys.py`, `src/xoxo/completion/providers/carapace.py`,
+  `src/xoxo/completion/rank.py`, `src/xoxo/completion/results.py` (if a candidate needs
+  its tier), `src/xoxo/completion/providers/python.py`, `src/xoxo/completion/sources.py`,
+  `src/xoxo/shell/sources.py`, `src/xoxo/runtime/backend.py`,
+  `src/xoxo/runtime/xonsh_backend.py`, `tests/fakes.py`,
+  `tests/completion/fake_carapace.py`, `tests/completion/test_carapace.py`,
+  `tests/completion/test_rank.py`, `tests/completion/test_smart_case.py`,
+  `tests/completion/test_python_provider.py`, `tests/shell/test_keys.py`,
+  `tests/backend/test_xonsh_compat.py`, `tests/e2e/test_repl.py`, `tests/e2e/README.md`
+  (scenarios 4 and 21), `ARCHITECTURE.md` (§10.5, §13.4, §13.5, §13.6, decision 86).
+- **Start**: T11.2 (`keys.py`).
+- **Done**:
+  1. One candidate. `handle_enter`: a menu that holds exactly one candidate (already in
+     the text) is closed and Enter goes on as without a menu (T11.1's rule), so `cd
+     my⇥⏎` runs `cd 'my dir/'`. A menu of several keeps today's rule (Enter takes the
+     selected candidate; a second Enter runs). Rows (`test_keys.py`): a
+     `CompletionState` of one completion, selected → accepted, `complete_state` None;
+     of two, one selected → not accepted (today's row). e2e (pipe input, a directory
+     with `my dir/`): `cd my`, Tab, Enter, then `pwd`, Enter prints `…/my dir`. If ptk
+     offers a public hook to close that menu at Tab already (bash shows nothing after
+     inserting the only match), use it as well; do not override `PromptSession`'s
+     private methods for it.
+  2. Smart case through carapace (decision 86, updated). When the prefix has no
+     uppercase letter, `carapace.provide` runs carapace with `CARAPACE_MATCH=1` in the
+     child's environment (carapace's case-insensitive matching: with carapace-bin
+     1.8.2, `carapace cat export '' rea` gives no value and with the variable
+     `README.md`, tag `files`). Of what comes back, a value whose case differs from the
+     prefix is kept only when its tag is a file tag (`files…`, `directories…`, as
+     `_FILE_TAGS`), and comes after the exact-case values (tier 1; carapace's order
+     within each tier); options, branches and other values stay exact. `rank.rank(…,
+     ordered=True)` gives such a value tier 1 instead of dropping it (one `rank`
+     function; the provider says which values may match by case). A prefix with an
+     uppercase letter: no variable, as today. Rows (`fake_carapace.py` honours
+     `CARAPACE_MATCH` and returns tags): `cat rea` with `README.md` and `readme.txt` →
+     `readme.txt`, then `README.md`; `cat REA` → exact matches only, and the variable
+     not set; a fake flag answer with `-A` under a flag tag for the prefix `-a` →
+     dropped; a real-carapace row (skipped without carapace, as `test_real_*`): `cat
+     rea` in a temp directory with `README.md` → `README.md`. `test_smart_case.py`: the
+     same through the engine. Scenario 21 runs with carapace present.
+  3. xonsh's builtins. `XonshBackend.__init__` records the names `XSH.load` adds to
+     `builtins` (a diff around the call), less `aliases` (the way to define an alias,
+     decision 73's hint), as `runtime_builtins() -> frozenset[str]` (A§10.5);
+     `Sources.runtime_builtins()` passes it on (`SessionSources`; `FakeSources`: empty
+     by default); `python._names` skips them. They stay usable (`@ evalx("1")` still
+     runs); only completion leaves them out. Rows: `test_python_provider.py` (sources
+     with `{"evalx"}`: `@ eva` offers `eval`, not `evalx`); compat
+     (`test_xonsh_compat.py`): after the backend is built, the set is `compilex`,
+     `evalx`, `execx`, `events`, `printx`, `print_color`, `default_aliases`,
+     `XonshError`, `XonshCalledProcessError`, `__xonsh__` (what xonsh 0.25 links;
+     adjust to what the diff finds and list it in the commit), so an upgrade that adds
+     one shows there.
+  4. `-m perf` (F2, F3: Python names, carapace).
+- **Refs**: A§4 E6, A§10.5, A§13.4–§13.6, decision 86, A§20; README "History and
+  completion".
+- **Pitfalls**: the variable goes into carapace's environment only (`_run`'s `env`),
+  never into the session's; the file tags are the ones `_sorted_file_lists` already
+  uses; `rank` stays a total order (its property rows); the tier does not change what
+  ptk shows; `Backend` stays data-only (a set of names, no xonsh object); if xonsh is
+  already loaded in the process when the backend is built (tests), the diff is empty:
+  the compat row builds the backend the way the other compat rows do.
+
+### T11.4 Runtime names and two messages: `from xoxo import CommandError`, a bare `$(…)`, `@if`
+
+- **Concern**: (a) S§13 lists `CommandError(result)`, `Result` and `Job` as the
+  runtime interface and XONSH.md says a failed `$(…)` raises `CommandError`, but no
+  session can name them: `except CommandError` is a `NameError` and `from xoxo import
+  CommandError` an `ImportError`; only `subprocess.CalledProcessError` (its base,
+  decision 51) catches it (decision 99). (b) A bare `$(…)` statement where the effect
+  rule applies (A§9.5, review C6) says "an expression statement must be a call" with
+  the hint "prefix with `$ ` to run it as a command", which would make `$ $(cmd)` (the
+  output run as a command). (c) `@if a: x()` (no space) says "xonsh decorator aliases
+  are not supported" with the value-pipe hint (A§20, M10 review).
+- **Files**: `src/xoxo/__init__.py`, `tests/test_layers.py`, `tests/test_cli.py` (or a
+  new `tests/test_package.py`), `src/xoxo/compiler/checks.py`,
+  `src/xoxo/compiler/lower.py`, `src/xoxo/syntax/starts.py`,
+  `src/xoxo/syntax/scan_module.py`, `tests/compiler/test_checks.py`,
+  `tests/compiler/test_lowering.py`, `tests/syntax/test_statement_start.py`
+  (`ALIAS_ERRORS`), `tests/e2e/test_scripts.py`, `README.md` (the tour), `XONSH.md`
+  (§4), `ARCHITECTURE.md` (§5.2 if the layer rule needs a line, §7.3 rule 3, §9.5,
+  decision 99).
+- **Start**: M10 review (independent of T11.1–T11.3).
+- **Done**:
+  1. `xoxo/__init__.py` exports `CommandError`, `Result` and `Job` of
+     `xoxo.runtime.types` lazily (a module `__getattr__`, PEP 562, with `__all__` and
+     `TYPE_CHECKING` imports for mypy), so `import xoxo` and `xoxo --version` import
+     nothing more. `tests/test_layers.py`: the package module `xoxo` itself may import
+     `xoxo.runtime.types` (an entry that matches `xoxo` only, placed so that no other
+     module matches it: the first matching entry wins). The names are not bound in the
+     session's namespace (decision 99, interim). Rows: in a subprocess, `import xoxo`
+     leaves `xoxo.runtime` out of `sys.modules`; `xoxo.CommandError is
+     xoxo.runtime.types.CommandError`; `xoxo -c` with `from xoxo import CommandError` ⏎
+     `try:` ⏎ `    x = $(false)` ⏎ `except CommandError as e:` ⏎ `    print(e.returncode,
+     e.result.returncode)` prints `1 1`; the same `except subprocess.CalledProcessError`
+     still catches; `from xoxo import Result, Job` ⏎ `print(isinstance(![true], Result),
+     isinstance(!(true), Job))` prints `True True`. README's tour: "a failed command is
+     an error" gains "(`CommandError`: `from xoxo import CommandError` to catch it)";
+     XONSH.md's exception-type row says the same.
+  2. A bare `$(…)` statement where the effect rule applies: message "the output of
+     `$(…)` is not used", hint "run it with `$ cmd`, or keep it: `x = $(cmd)`". Other
+     expression statements keep today's message and hint. Rows (`test_checks.py` or
+     `test_lowering.py`, where the effect rule's rows are): `if True:` ⏎ `    $(ls)`;
+     `try: $(false)` ⏎ `except E: pass` (a one-line body); `if True:` ⏎ `    ls -la`
+     keeps the old message; `$(ls)` at the interactive top level is still displayed.
+  3. `@` directly followed by a Python hard keyword (`keyword.kwlist`: `@if a:`, `@for
+     x in y: f(x)`, `@import os`) is never a decorator: message "`@ ` needs a space
+     before `if`" (the keyword as typed), hint "`@ if …`", spanning the `@` and the
+     keyword. Soft keywords are valid decorator names (`@match`, `@case`, `@type`):
+     rule 3 and today's message. Rows next to `ALIAS_ERRORS`: those three; `@thread
+     cmd` and `@json curl x` unchanged; `@match x:` unchanged; `@if` alone at the end
+     of a text (a prefix, `eof_is_eol` as today's rule-3 rows). The rule-1,
+     statement-start and scan-cache properties with seeds 1–6; `-m perf` (F1).
+- **Refs**: S§2 (statements without effect; decorators), S§13, A§7.3 (rule 3), A§9.5,
+  decisions 51, 58, 64, 99; XONSH.md §4.
+- **Pitfalls**: `xoxo/__init__.py` keeps no import at module level (the console script
+  and `--version` load it; F5); the new message is for a `$(…)` that is the whole
+  statement, not `f($(a))` (a call) or `$(a) + $(b)`; a dotted name whose first part
+  is a keyword (`@if.x`) gets the new message too (it is not valid Python either way).
+
+### T11.5 `source FILE` runs a xoxo file
+
+- **Concern**: S§13 and decision 56 (the author's, 2026-11-17): `source FILE` runs a
+  xoxo file in the current session. Today `source` is xonsh's, which refuses a file
+  that does not end in `.xsh` with xonsh's two lines (`Exception in {'cls':
+  'ProcProxy', …}` and a `RuntimeError`): `source env.xo` fails, and so does a bash
+  habit, `source .venv/bin/activate`, with nothing pointing to `source-bash`
+  (which works, as `source-xonsh .venv/bin/activate.xsh` does).
+- **Files**: `src/xoxo/runtime/backend.py`, `src/xoxo/runtime/xonsh_backend.py`,
+  `tests/fakes.py`, `src/xoxo/shell/execute.py`, `src/xoxo/shell/startup.py`,
+  `tests/shell/test_execute.py`, `tests/shell/test_startup.py`,
+  `tests/backend/test_xonsh_backend.py`, `tests/e2e/test_scripts.py`,
+  `tests/e2e/test_repl.py`, `tests/e2e/README.md` (new scenario 25), `README.md`
+  ("Configuration"), `XONSH.md` (§9, the `source FILE` row), `ARCHITECTURE.md` (§10.5,
+  §12 "`source`", decisions 56, 100).
+- **Start**: M10 review (independent of T11.1–T11.4).
+- **Done**:
+  1. `Backend.define_source(run: Callable[[Sequence[str]], int]) -> None` (A§10.5):
+     `XonshBackend` sets `XSH.aliases["source"]` to an `unthreadable` callable alias
+     (as `_fg_alias`) returning `(None, None, run(args))` for `source ARGS…`; the text
+     of every message comes from the runner (xoxo's layers, as since T8.0a), not from
+     the backend. `source-xonsh` stays xonsh's `source` (the comment in `__init__`
+     changes: `source` is xoxo's now); `source-bash` is unchanged. `FakeBackend` keeps
+     the runner and calls it for a command named `source`.
+  2. `shell.execute.source_file(session, args) -> int` (decision 100): `source` alone
+     prints `source: filename argument required` on stderr and gives 2 (bash's words
+     and status); else FILE is `args[0]` and ARGS the rest. Read with `open_script`
+     (an unreadable file: its line, status 1); with ARGS, `sys.argv` is
+     `[FILE, *ARGS]` while the file runs and is put back afterwards, also after an
+     error (without ARGS it is left alone, as bash keeps the caller's positional
+     parameters); the file runs as a script in the session's namespace (`run_source(…,
+     interactive=False)`): a failed command stops it (decision 18), an error is
+     reported at the file's positions, and its status is `source`'s, which the
+     caller's failure rule then judges like any command's. A syntax error in a file
+     whose name does not end in `.xo` gets one more line after the report: ``hint:
+     `source-bash FILE` runs a bash file, `source-xonsh FILE` a xonsh one`` (FILE as
+     typed). `exit N` in the file ends the shell or the script with N, as in bash.
+     No `$PATH` search for a name without `/` (bash's `sourcepath`): the path is
+     relative to the working directory.
+  3. `start_session` calls `backend.define_source` with `source_file` bound to the
+     session (`functools.partial`), for every session (scripts source too). The rc
+     file is still run by `_run_rc`, not through `source`.
+  4. Rows. `test_execute.py`: a file defining `Y = 3` (in the namespace afterwards);
+     ARGS (`sys.argv` inside, and restored); a missing file (status 1, its line); a
+     failing command in the file (its status; the rest of the file does not run); a
+     bash file (`deactivate () {` …: the error, then the hint); a `.xo` file with a
+     syntax error (no hint). e2e (`test_scripts.py`): `xoxo -c` with `source f.xo` ⏎
+     `print(Y)` prints `3`; `source missing.xo` ⏎ `echo after` stops with status 1
+     before `echo` (decision 18); `source` alone: status 2 and its line; `exit 4` in a
+     sourced file: `xoxo -c` exits with 4. REPL (pipe input, `test_repl.py`): `source
+     f.xo` then `@ Y` shows `3`; after sourcing a file whose last command fails, `@ $?`
+     shows that status.
+  5. Docs: README "Configuration" (`source FILE` runs a xoxo file in the session; for a
+     virtualenv, `source-bash .venv/bin/activate`, or `source-xonsh
+     .venv/bin/activate.xsh` when it has one, which also gives `deactivate`); XONSH.md
+     §9's `source FILE` row (built); scenario 25 (`source f.xo`; `source
+     .venv/bin/activate` → an error and the hint; `source-bash` it, then `which
+     python`); A§12 "`source`".
+- **Refs**: S§13, decisions 18, 37, 49, 56, 65, 100; A§5.2 (`runtime` imports neither
+  `shell` nor `compiler`: the runner is passed in), A§10.5, A§12 (rc file, Scripts).
+- **Pitfalls**: the alias runs on the main thread (`unthreadable`): the file uses the
+  session, the signal handlers and the terminal; `exit` in the file raises
+  `SystemExit` inside xonsh's alias call: check that it reaches the outer `start`
+  (`take_exit`) as xonsh's own `exit` does, with the row above; `source` inside a
+  capture or a pipeline (`$(source f.xo)`, `source f.xo | cat`) is not covered: the
+  file's commands write to the shell's own descriptors, not to the file objects xonsh
+  hands the alias; record what it does in A§12 as a limit, build nothing more; a ^C in
+  a sourced file is a ^C at the prompt (back to the prompt, `$?` 130): check it once by
+  hand; `--no-rc` and `_run_rc` are unchanged.
+
+### T11.6 Tests: no `pty.fork` in a threaded process
+
+- **Concern**: `tests/e2e/test_pty.py` (T9.0c) forks with `pty.fork()` in the pytest
+  process, which has threads by then: Python 3.12+ warns ("This process … is
+  multi-threaded, use of forkpty() may lead to deadlocks in the child") in every run's
+  summary, and the child runs Python (`os.chdir`, `os.execve`) after that fork.
+- **Files**: `tests/e2e/test_pty.py`, `pyproject.toml` (`[tool.pytest.ini_options]
+  filterwarnings`).
+- **Start**: M10 review (independent).
+- **Done**:
+  1. Start the shell without forking the test process: `os.openpty()` for the pair,
+     then `os.posix_spawn` with `setsid=True` and file actions that open the slave by
+     name (`os.ttyname(slave)`: `os.POSIX_SPAWN_OPEN` on fd 0 with `O_RDWR`, then
+     `POSIX_SPAWN_DUP2` to 1 and 2), so the child is a session leader whose controlling
+     terminal is the pty, as `pty.fork`'s child; the working directory through
+     `/bin/sh -c 'cd "$1" && exec "$2" -m xoxo' sh DIR PYTHON` (Python's `posix_spawn`
+     has no chdir action), or another way with no Python code in the child. The parent
+     closes the slave. The row's behaviour and assertions are unchanged (^D 0.3 s after
+     the prompt, status 0 within 10 s, no temp dir left).
+  2. `pyproject.toml`: `filterwarnings` turns that warning (by its message, `use of
+     forkpty\(\) may lead to deadlocks`) into an error, so it cannot come back unseen;
+     a full run's warnings summary has nothing from the tests' own code (list in the
+     commit body any third-party warning left).
+  3. Once, by hand: the child's terminal is its controlling one (`@
+     os.tcgetpgrp(0) == os.getpgrp()` typed into it shows `True`, or an equivalent
+     check in the row); the row passes 20 times in a row beside a `-n auto` run (in
+     the commit body, not a test).
+- **Refs**: T9.0c item on ^D during the warm-up, A§15.
+- **Pitfalls**: the session must exist before the slave is opened, or the pty is not
+  the child's controlling terminal (glibc's `posix_spawn` applies `setsid` before the
+  file actions); without a controlling terminal xonsh's `setup_interactive` has no job
+  control and the row would still pass while testing less.
+
+### T11.7 M11 end to end
+
+- **Concern**: M11's exit criteria on Python 3.12 and 3.14.
+- **Files**: `tests/e2e/README.md`, `README.md`, `TASKS.md`, `NOTES/STATUS.md`,
+  `ARCHITECTURE.md` (§12, §13.8 if `-m perf` moved, §18).
+- **Start**: T11.6 and every other T11 task.
+- **Done**:
+  1. The suite (`-n auto`), `-m perf` and seeds 1–6 on 3.14; the suite and `-m perf`
+     on 3.12 (`UV_PROJECT_ENVIRONMENT=/tmp/xoxo-py312 uv run --python 3.12 …`); no
+     DeprecationWarning from the tests' own code in either summary.
+  2. By hand with agent-tui on 3.12, temp HOME/XDG_*/TMPDIR (Setup), with carapace on
+     the `PATH` when it is installed: scenarios 4 (`cd my⇥⏎` runs at once), 7 (with
+     `ec` Alt+Right and `ec` Up), 13, 15 (a `$(false)` in a block: the new message), 21
+     (`cat readme⇥`), 24, 25, and 1, 2, 3, 22 (the keys M11 touched). Each scenario names
+     the exact text to see; fix the scenario text where M11 changed it.
+  3. README read against what M11 changed (keys, smart case, `from xoxo import
+     CommandError`, `source`).
+  4. TASKS.md (ticks, the M11 row "Met …" or what is missing), NOTES/STATUS.md (resume
+     point: the M11 review), A§18 (M11 built).
+- **Refs**: the M11 row of the milestone table; `tests/e2e/README.md` (Setup).
+- **Pitfalls**: agent-tui cannot send Ctrl+Right: the pipe rows of T11.2 are its check;
+  scenario 11 (the toolbar) stays the author's, in a real terminal.
+
+
+## M12 — Clause lines in Python's columns (outline)
+
+- [ ] T12.1 Design: a clause on the next line lines up with its header (an Opus session, no code)
+- [ ] T12.2 and later: detailed by T12.1
+
+The author's note 1 of 2026-11-18 (`NOTES/2026-11-18_author-notes.md`, in French):
+"although one-line nested Python blocks are allowed, when P text goes over a newline it
+should be indented by Python's norms". Its examples: `if True: if False: ... else:
+...` on one line ("else goes with innermost if"); `@ if ...: ...` ⏎ `else: ...` a
+syntax error; `@ if ...: ...` ⏎ `  else: ...` valid "unless it adds lots of complexity
+to the impl". Today (decision 92, built in M9) a clause on the next line binds to the
+innermost header of the line that can take it, whatever its column; decision 93's
+error covers the disputed `else`; `@ if a: x()` ⏎ `else: y()` runs `y()`, `  else:`
+there is Python's "unexpected indent", and `if a: if b: x() else: y()` on one line is
+"invalid syntax". It is a SPEC change (S§2 "One-line blocks") that the author asked
+for, so it starts with a design task, as M9 did. M11's review fixes, if any, come first
+(T12.0…).
+
+### T12.1 Design: a clause on the next line lines up with its header (an Opus session of its own, no code)
+
+- Read the author's note 1, S§2 "One-line blocks", S§15 (the settled "`else` binds to
+  the innermost header"), decisions 91–95 and their rows, A§7.3 (`@ ` before a compound
+  header), A§8.1 (the nesting plan: levels, slots, the accept table, decision 93), A§9.2
+  (the rewriting with tabs), A§12 (`status`, `continuation_indent`, Alt+Enter),
+  A§12.1 and A§13.9 (what highlighting and the shadow read of nested lines),
+  `NOTES/2026-11-18_nested-blocks-design.md` (§2, Q3, Q6) and Coconut's "Statement
+  Nesting".
+- Questions to settle, each with options, consequences and an interim:
+  1. The column rule: a clause line binds to the header of the line above (or of an
+     earlier line of its level) whose keyword starts at the clause keyword's column,
+     as Python's `else` lines up with its `if`; what replaces decisions 92 and 93
+     (`if a: for f in fs: g(f)` ⏎ `else:` at column 0 is the `if`'s, at the column of
+     `for` the loop's, so 93's error may go); a clause at the column of no header (an
+     error, its words); width with tabs (Python's rule, as A§8.1); headers written
+     after `@ ` (the keyword's column, which the author's note asks for) and a clause
+     written with `@ ` (`@ else:`, T10.0a).
+  2. The block after a line that ends with a header colon (today the innermost
+     header's, at any deeper indentation, decision 92): keep it, or ask it to be deeper
+     than the innermost header's column, as Python's norm would.
+  3. The same-line clause of the note's first example (`if a: if b: x() else: y()`):
+     keep it an error (today), or allow a clause after a simple statement on its line,
+     bound to the innermost header (a new place for `else:`; its interplay with Python's
+     conditional expression `x if c else y`).
+  4. The REPL: `status` and `continuation_indent` for a clause line (Alt+Enter after
+     `@ if a: x()` gives column 0 today), highlighting and completion after such a
+     line, errors at the right line and column.
+  5. The cost: what the column rule changes in `syntax.nesting` (A§8.1's slots per
+     width) and whether the `@ ` case is "lots of complexity"; what it changes for
+     programs that work today (a clause at column 0 under a nested line now binds
+     elsewhere or is an error: say which rows of M9 change).
+- Output, as T9.1: `NOTES/<date>_clause-columns-design.md`; S§2 (allowed here: new rules
+  tagged with their decision numbers, interims marked), XONSH.md §8's row, A§8.1, A§17
+  (92, 93 rewritten; new rows), TASKS.md (T12.2 and later in the usual format, the last
+  one end to end on 3.12; the M12 row's exit criteria), NOTES/STATUS.md (what the author
+  is asked). Stop for the author only for what neither the note nor Python's rule
+  answers; build the rest as interims.
