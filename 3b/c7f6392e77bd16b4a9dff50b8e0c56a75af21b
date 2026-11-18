@@ -1,0 +1,33 @@
+tests/e2e/test_repl.py
+  s_ed4e6d14fca635::t_b81c39965f11f6 283-290,292-293,303-308
+  s_ed4e6d14fca635::t_dbff7846c8e103 291,294-302
+TASKS.md
+  s_ed4e6d14fca635::t_ca4c06222663e6 1997
+src/xoxo/config.py
+  s_ed4e6d14fca635::t_5a60d5d0da20aa 8-9,28
+tests/shell/test_prompt.py
+  s_ed4e6d14fca635::t_dbff7846c8e103 39-41
+  s_ed4e6d14fca635::t_b81c39965f11f6 1-38,42-119
+ARCHITECTURE.md
+  s_ed4e6d14fca635::t_0114f8d2fe771e 309,1270-1271
+src/xoxo/shell/prompt.py
+  s_ed4e6d14fca635::t_5a60d5d0da20aa 3-4,7-15,17-18,20-42
+src/xoxo/shell/repl.py
+  s_ed4e6d14fca635::t_dbff7846c8e103 48-50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3bc7f6392e77bd16b4a9dff50b8e0c56a75af21b",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
