@@ -1,0 +1,40 @@
+src/xoxo/shell/keys.py
+  s_ed4e6d14fca635::t_3fccd94c83651e 11,91,95-101
+  s_ed4e6d14fca635::t_3eadb797fbdae7 102
+tests/backend/test_xonsh_backend.py
+  s_ed4e6d14fca635::t_ae23fe6f222fb4 587,589-591
+  s_ed4e6d14fca635::t_bc4266ce02159e 548-570,582,586,593-594
+  s_ed4e6d14fca635::t_03633b7d7d19ca 571-581,583-585,588,592
+tests/backend/test_xonsh_compat.py
+  s_ed4e6d14fca635::t_bc4266ce02159e 265-274
+tests/e2e/test_repl.py
+  s_ed4e6d14fca635::t_6fae2898162e38 421-429,438-447
+  s_ed4e6d14fca635::t_bee1b52e725f29 430-437
+  s_ed4e6d14fca635::t_3fccd94c83651e 406,416
+src/xoxo/runtime/xonsh_backend.py
+  s_ed4e6d14fca635::t_7095d7b4c1d2f7 246-259,291
+tests/e2e/README.md
+  s_ed4e6d14fca635::t_6fae2898162e38 57
+XONSH.md
+  s_ed4e6d14fca635::t_6fae2898162e38 182
+src/xoxo/shell/repl.py
+  s_ed4e6d14fca635::t_a0d9558ff07301 28-51,54-55,61,63
+TASKS.md
+  s_ed4e6d14fca635::t_3935f9aa8e9c21 2716
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "51a5a74823f96171370451fe038fcab83bf4fc82",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
