@@ -104,10 +104,35 @@ def _load() -> Any:
             except Exception:  # a broken install: ImportError, or an error at import
                 _failed = True
                 return None
+            _guard_imports()
             jedi.settings.cache_directory = str(cache_directory())
             _environment = jedi.InterpreterEnvironment()
             _jedi = jedi
         return _jedi
+
+
+def _guard_imports() -> None:
+    """Make jedi import nothing (decision 85). jedi imports a compiled module with
+    `__import__` in one function, `access.load_module`, which runs the `__init__.py` of
+    the packages above the module and swaps `sys.path` process-wide. It is replaced once
+    by a function that answers for a module already in `sys.modules` (what the original
+    returns after its import, with no swap) and with None, the original's answer for a
+    module it cannot import, for any other. Called under the lock, before any job."""
+    from jedi.inference.compiled import access
+
+    original = access.load_module
+    if getattr(original, "__xoxo_guard__", False):
+        return
+
+    def load_module(inference_state: Any, dotted_name: str, sys_path: Any) -> Any:
+        module = sys.modules.get(dotted_name)
+        if module is None:
+            return None
+        return access.create_access_path(inference_state, module)
+
+    load_module.__xoxo_guard__ = True  # type: ignore[attr-defined]
+    load_module.__wrapped__ = original  # type: ignore[attr-defined]  # for the compat rows
+    access.load_module = load_module
 
 
 # --- the worker thread and the one-entry cache ---------------------------------------
@@ -216,7 +241,7 @@ def _declare(name: str, obj: object) -> tuple[list[str], str] | None:
     if issubclass(cls, type):
         reference = _reference(obj, imports)  # type: ignore[arg-type]
         return None if reference is None else (imports, f"{name} = {reference}")
-    if cls in (list, tuple, set, frozenset, dict):
+    if any(cls is kind for kind in (list, tuple, set, frozenset, dict)):
         return _declare_container(name, obj)
     reference = _reference(cls, imports)
     return None if reference is None else (imports, f"{name}: {reference}")
@@ -237,6 +262,7 @@ _LOADERS = (
     importlib.machinery.SourceFileLoader,
     importlib.machinery.ExtensionFileLoader,
     importlib.machinery.BuiltinImporter,
+    importlib.machinery.FrozenImporter,
 )
 
 

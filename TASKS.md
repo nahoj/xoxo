@@ -3255,7 +3255,7 @@ one polling loop had the same race; one helper now.
 
 ## M9 — One-line nested blocks (outline)
 
-- [ ] T9.0a M8 review fixes: what jedi is told and what it may import
+- [x] T9.0a M8 review fixes: what jedi is told and what it may import
 - [ ] T9.0b M8 review fixes: highlighting per statement
 - [ ] T9.0c M8 review fixes: `-m perf` time, jedi's heap and GC, ^C at startup, ^D during the warm-up, small fixes
 - [ ] T9.1 Design: one-line nested blocks (an Opus session, no code; stops for the author)

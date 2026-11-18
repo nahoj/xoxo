@@ -677,7 +677,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "jedi", specifier = ">=0.19" },
+    { name = "jedi", specifier = ">=0.19,<0.21" },
     { name = "prompt-toolkit", specifier = ">=3.0.50" },
     { name = "xonsh", specifier = "==0.25.*" },
 ]

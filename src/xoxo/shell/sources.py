@@ -23,7 +23,8 @@ class SessionSources:
 
     def env_is_sequence(self, name: str) -> bool:
         value = self._session.backend.env.get(name)
-        return isinstance(value, Sequence) and not isinstance(value, str | bytes)
+        cls = type(value)  # not isinstance: it reads a user `__class__`
+        return issubclass(cls, Sequence) and not issubclass(cls, str | bytes)
 
     def env_doc(self, name: str) -> str | None:
         return self._session.backend.env_doc(name)

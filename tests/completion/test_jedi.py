@@ -1,14 +1,18 @@
 """Python inference through jedi (A§13.9), with the real jedi unless a row says so."""
 
+import codecs
 import collections
 import importlib
+import io
 import itertools
+import os
 import pathlib
 import re
 import subprocess
 import sys
 import threading
 import time
+import warnings
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -72,6 +76,11 @@ ROWS: list[tuple[str, dict[str, Any], dict[str, Any], set[str]]] = [
     ('@ re.match("a", "b").gr', {"re": re}, {}, {"group", "groups", "groupdict"}),
     ('@ collections.Counter("ab").most', {"collections": collections}, {}, {"most_common"}),
     ("@ obj.joinpath(\"x\").na", {"obj": pathlib.PurePosixPath("a/b")}, {}, {"name"}),
+    ('@ os.getcwd().spl', {"os": os}, {}, {"split", "splitlines"}),  # frozen
+    ('@ os.path.join("a", "b").spl', {"os": os}, {}, {"split", "splitlines"}),
+    ('@ os.environ.get("H").spl', {"os": os}, {}, {"split", "splitlines"}),
+    ('@ io.StringIO("x").getv', {"io": io}, {}, {"getvalue"}),
+    ('@ codecs.lookup("utf-8").na', {"codecs": codecs}, {}, {"name"}),
     ("@ x |> f(y).bi", {"f": len, "y": "s"}, {}, set()),  # a stage's base: no crash
     # the input of a value-pipe stage after Python stages (T8.6)
     ("ls |> .splitlines() |> it[0].st", {}, {}, {"startswith", "strip"}),
@@ -142,6 +151,7 @@ def request(marked: str, namespace: dict[str, Any], **sources: Any) -> str:
 DECLARATIONS: list[tuple[str, dict[str, Any], str]] = [
     ("@ m.f(x).", {"m": pathlib}, "import pathlib\nimport pathlib as m\nm.f(x)."),
     ("@ C(x).", {"C": Path}, "import pathlib\nC = pathlib.Path\nC(x)."),
+    ("@ o.f(x).", {"o": os}, "import os\nimport os as o\no.f(x)."),  # frozen
     ("@ p.f(x).", {"p": Path("x")}, "import pathlib\np: pathlib.PosixPath\np.f(x)."),
     ("@ s.f(x).", {"s": "text"}, "import builtins\ns: builtins.str\ns.f(x)."),
     ("@ r[0].f(x).", {"r": [Path("x")]}, "import pathlib\nr: list[pathlib.PosixPath]\nr[0].f(x)."),
@@ -251,6 +261,19 @@ class Holder:
         self.inner = inner
 
 
+class EqMeta(type):
+    def __eq__(cls, other):
+        record("eqmeta.__eq__")
+        return False
+
+    __hash__ = type.__hash__
+
+
+class EqTrap(metaclass=EqMeta):
+    def m(self):
+        return "s"
+
+
 def trapped_module():
     module = types.ModuleType("trapped")
     module.x = 1
@@ -283,6 +306,8 @@ def trap_namespace(traps: Any) -> dict[str, Any]:
         "d": {"k": trap},
         "holder": traps.Holder(trap),
         "meta": traps.TrapMeta,
+        "eq": traps.EqTrap(),
+        "EqTrap": traps.EqTrap,
     }
 
 
@@ -293,7 +318,7 @@ TRAP_TEXTS = [
     "trap.", "trap.prop.", "trap.method().", "trap.descriptor.", "trap.zzz.",
     "Trap.", "Trap().", "Trap.descriptor.", "mod.", "mod.x.", "rows[0].",
     'd["k"].', "holder.inner.", "holder.inner.method().", "meta.", "meta(1).",
-    "trap.method().x.", "rows[0].method().",
+    "trap.method().x.", "rows[0].method().", "eq.m().up", "eq.", "EqTrap.",
 ]  # fmt: skip
 
 
@@ -320,6 +345,44 @@ def test_sys_modules_is_the_same_after_a_completion() -> None:
     for text in ('@ Path("x").re', "@ rows[0].pa", '@ subprocess.run(["x"]).std'):
         complete(text + CURSOR, namespace=namespace)
     assert set(sys.modules) - before == set()
+
+
+@pytest.mark.parametrize(
+    ("marked", "namespace", "sources", "expected"),
+    ROWS,
+    ids=[row[0] for row in ROWS],
+)
+def test_no_row_of_the_shapes_changes_sys_modules(
+    marked: str, namespace: dict[str, Any], sources: dict[str, Any], expected: set[str]
+) -> None:
+    Engine(FakeSources()).warm_up()
+    before = set(sys.modules)
+    complete(marked + CURSOR, namespace=namespace, **sources)
+    assert set(sys.modules) - before == set()
+
+
+def test_a_compiled_module_that_a_source_imports_is_not_imported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    unloaded = [
+        m for m in ("syslog", "_lsprof", "mmap", "_curses") if m not in sys.modules
+    ]
+    if not unloaded:
+        pytest.skip("every candidate compiled module is loaded already")
+    target = unloaded[0]
+    (tmp_path / "xoxo_lazy.py").write_text(
+        f"def f():\n    import {target}\n    return {target}\n"
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    importlib.invalidate_caches()
+    lazy = importlib.import_module("xoxo_lazy")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            complete("@ lazy.f()." + CURSOR, namespace={"lazy": lazy})
+        assert target not in sys.modules
+    finally:
+        sys.modules.pop("xoxo_lazy", None)
 
 
 # --- threading, timeout and the cache ------------------------------------------------

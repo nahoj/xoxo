@@ -1859,19 +1859,22 @@ Study §4.4's "jedi path", designed by the M7 review and measured by T8.3
   objects: it fires traps held by containers and by the attributes of plain instances,
   so design B (this one) stays (decision 85). A class is read through
   `type.__dict__["__module__"].__get__(cls)` and `type.__dict__["__qualname__"].__get__(cls)`
-  (`__qualname__` is not in the class's own dict). **Imports.** T8.3 measured one
-  exception to "no import": jedi imports a compiled module that a parsed module imports
-  and that is not loaded yet. The M8 review measured more: jedi does it with
-  `__import__` (`jedi.inference.compiled.access.load_module`, its one import site), so
-  the import system first runs the `__init__.py` of the packages above it, which is
-  library Python (`def f(): import yaml; …` then `m.f().get_⇥` imported `yaml`,
-  `yaml.cyaml` and `yaml._yaml`); meanwhile it swaps `sys.path` process-wide, and a
-  failed import makes it `warnings.warn` from its thread. So the provider wraps that
-  function once, at load (T9.0a, decision 85): a module already in `sys.modules` gives
-  jedi's access to it without the swap, anything else gives nothing. The prototype kept
-  `yaml` unimported and every shape row passing. With it, jedi imports nothing; it still
-  swaps `sys.path` while it looks a module up (`get_module_info`), a narrow race with
-  user code that runs during the warm-up or a timed-out job (§19).
+  (`__qualname__` is not in the class's own dict). **Imports.** jedi imports nothing. It imports a compiled module that a parsed module
+  imports and that is not loaded yet with `__import__`, in one function
+  (`jedi.inference.compiled.access.load_module(inference_state, dotted_name, sys_path)`),
+  so the import system first runs the `__init__.py` of the packages above it, which is
+  library Python (the M8 review: `def f(): import yaml; …` then `m.f().get_⇥` imported
+  `yaml`, `yaml.cyaml` and `yaml._yaml`); meanwhile it swaps `sys.path` process-wide, and
+  a failed import makes it `warnings.warn` from its thread. So `_load()` replaces that
+  function once (T9.0a, decision 85, `_guard_imports`): a module already in
+  `sys.modules` gives jedi's access to it (`access.create_access_path`, what the original
+  returns after its import) with no swap; anything else gives `None`, the original's
+  answer for a module it cannot import. The wrapper never imports. It and
+  `create_access_path` are jedi's internal API: `jedi>=0.19,<0.21` and
+  `tests/completion/test_jedi_compat.py` pin them (a new jedi is a deliberate upgrade,
+  risk 2 of §19). With it, jedi imports nothing; it still swaps `sys.path` while it looks
+  a module up (`get_module_info`), a narrow race with user code that runs during the
+  warm-up or a timed-out job (§19).
 - **Threading and timeout.** jedi runs in one daemon worker thread (`_Worker`: a queue
   and a thread of its own, made by the warm-up or the first request; not a
   `ThreadPoolExecutor`, whose threads the interpreter joins at exit, so ^D during the
@@ -2150,7 +2153,7 @@ spec). Everything is chosen to be cheap to change later.
 | 82 | Not-found lookup | decision 70 (T7.7) | `xonsh.procs.executables.locate_executable` (a stat per `$PATH` entry), not the commands cache. | what xonsh launches with, so the check and the launch cannot disagree; a stat per entry is small next to xonsh's 28 ms per command (§19). | no |
 | 83 | Exit signals | §10.3 (T7.8) | SIGTERM and SIGHUP handlers replace xonsh's (`SystemExit(sig)`): they close the session and die of the signal (SIGHUP at the prompt hangs up the jobs first). SIGINT, SIGTSTP, SIGTTIN, SIGTTOU stay xonsh's. | xonsh's left the temp dir behind; the caller still sees the signal. | no |
 | 84 | Highlighting | §12.1 (M8) | Lexical only (scanner tokens; no runtime state, no parser); classes by mode and token kind; default style with ANSI color names and no backgrounds; `config.highlight`, `config.style`. An unknown command is not marked (§20). The default colours (T8.2, §12.1) are the implementer's; the M8 review found three weak spots: blue operators and pipes on dark xterm and Tango palettes, comments in bright black on Solarized Dark (invisible), green, yellow and cyan on a light xterm palette. Options: (a) keep them (interim); (b) operators, redirections and pipes bold with no colour, comments italic with no colour; (c) the author's own. | shows how a line is read (U or P) as it is typed, which is what lexical modes are for; ANSI names follow the terminal's theme. | yes (light; the colours: author) |
-| 85 | jedi without live objects | §13.9, criterion P2 (M8) | Interim: `jedi.Script` over the shadow source, the free names declared from their importable types; no object of the session reaches jedi. T8.3 tried `Interpreter` over a filtered namespace: it fires traps (containers, attributes of plain instances), so B stays. One worker thread; a timeout gives a marker; jedi is a dependency, `config.jedi` turns it off. T8.3's one exception (jedi imports a compiled module not loaded yet) is wider than recorded: its `__import__` runs the `__init__.py` of the packages above it (M8 review); T9.0a closes it with a wrapper of jedi's one import function, so jedi imports nothing. For the author: confirm B, and the rule "nothing is imported for completion" with no exception. | jedi's `Interpreter` in safe mode still calls `__getattr__` and `__dir__` of user objects and reads live containers (M7 review measurement); P2 is a requirement. | yes (author) |
+| 85 | jedi without live objects | §13.9, criterion P2 (M8) | Interim: `jedi.Script` over the shadow source, the free names declared from their importable types; no object of the session reaches jedi. T8.3 tried `Interpreter` over a filtered namespace: it fires traps (containers, attributes of plain instances), so B stays. One worker thread; a timeout gives a marker; jedi is a dependency, `config.jedi` turns it off. T8.3's one exception (jedi imports a compiled module not loaded yet) was wider than recorded: its `__import__` ran the `__init__.py` of the packages above it (M8 review); T9.0a closed it with a wrapper of jedi's one import function (`_guard_imports`), so jedi imports nothing. For the author: confirm B, and the rule "nothing is imported for completion", with no exception. | jedi's `Interpreter` in safe mode still calls `__getattr__` and `__dir__` of user objects and reads live containers (M7 review measurement); P2 is a requirement. | yes (author) |
 | 86 | Smart case | §13.6, study P6 (M8) | A prefix with no uppercase letter also matches case-insensitively, as a second tier after the exact-case matches, for in-process kinds (commands, paths, env vars, Python names); carapace keeps its own matching. | zsh's and fish's habit; a fixed rule of the text, so the set stays predictable. | yes (light) |
 | 87 | `type` | SPEC §2, §14 (M7 review) | Nothing yet: `type` at a statement start is Python (decision 20), `$ type ls` is a command not found (xonsh has no `type`), and decision 73's hint points to `which`; the README uses `which`. Options: (a) as now; (b) a xoxo `type` command (bash's answer: alias, builtin or file); (c) SPEC §14's example becomes `$ which ls`. | SPEC §14 shows `$ type ls`, which fails. | **yes (author)** |
 | 88 | Where jedi runs | §13.9, F6 (M8 review) | Interim: a daemon thread of the shell's process, with `gc.freeze()` after jedi's import and after each warm-up shape (T9.0c). Options: (a) the thread alone; (b) a helper process (design B gives jedi only source and importable names, so it needs nothing of the session but `sys.path`): no GIL or collector shared with the prompt, nothing jedi loads lands in the shell (56 MB, 400 k objects), a timed-out job can be killed; costs a process start after the first prompt, a pipe per request (well under 1 ms) and its lifecycle (^D, SIGHUP, the death of the shell); (c) the interim: the thread plus `gc.freeze()`, so later collections skip what existed at each freeze (acyclic garbage is still freed by reference counting; a cycle among frozen objects that dies later is kept). | measured: the worst keystroke during the warm-up is a full collection holding the GIL (83–93 ms on 3.12, under 26 ms on 3.14), and after the warm-up every full collection walks jedi's 400 k objects (F2's 5k names: 24 → 108–140 ms p95 on 3.12, 18 → 50 ms on 3.14). With the freezes: F2 20–23 ms, the worst warm-up pause 29 ms on 3.12 and 10 ms on 3.14. M9 does not depend on it. | yes (author) |

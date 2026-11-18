@@ -65,3 +65,47 @@ def test_cwd_of_a_removed_directory_falls_back_to_pwd(
     monkeypatch.chdir(gone)
     gone.rmdir()
     assert SessionSources(session).cwd() == "/was/here"
+
+
+# --- env_is_sequence reads the type, not the value (T9.0a, P2) ------------------------
+
+
+def test_an_env_value_with_a_recording_class_property_is_not_read() -> None:
+    seen: list[str] = []
+
+    class Recording:
+        @property  # type: ignore[misc]
+        def __class__(self) -> type:  # type: ignore[override]
+            seen.append("__class__")
+            return str
+
+    backend, session = fake_session()
+    backend.env["R"] = Recording()
+    assert SessionSources(session).env_is_sequence("R") is False
+    assert seen == []
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ([1], True),
+        (("a",), True),
+        ("abc", False),
+        (b"abc", False),
+        (3, False),
+        (None, False),
+    ],
+)
+def test_env_is_sequence_by_type(value: object, expected: bool) -> None:
+    backend, session = fake_session()
+    backend.env["V"] = value
+    assert SessionSources(session).env_is_sequence("V") is expected
+
+
+def test_path_of_the_real_backend_is_a_sequence(xonsh_session: object) -> None:
+    from xoxo.runtime.xonsh_backend import XonshBackend
+
+    assert isinstance(xonsh_session, XonshBackend)
+    session = Session(xonsh_session, {})
+    assert SessionSources(session).env_is_sequence("PATH") is True
+    assert SessionSources(session).env_is_sequence("HOME") is False

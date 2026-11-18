@@ -207,6 +207,19 @@ class Trap(metaclass=TrapMeta):
         record("method")
 
 
+class EqMeta(type):
+    def __eq__(cls, other: object) -> bool:
+        record("eqmeta.__eq__")
+        return False
+
+    __hash__ = type.__hash__
+
+
+class EqTrap(metaclass=EqMeta):
+    def m(self) -> str:
+        return "s"
+
+
 def trapped_module() -> types.ModuleType:
     module = types.ModuleType("trapped")
     module.x = 1  # type: ignore[attr-defined]
@@ -228,6 +241,10 @@ def trapped_module() -> types.ModuleType:
         Attr(("mod",)),
         Attr(("mod", "x")),
         Typed(Trap),
+        Attr(("eq",)),
+        Attr(("eq", "m")),
+        Attr(("EqTrap",)),
+        Typed(EqTrap),
         Module("trapped", members=True),
     ],
     ids=repr,
@@ -239,7 +256,7 @@ def test_user_code_never_runs(base: PyBase, monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setitem(sys.modules, "trapped", module)
     trap = Trap()
     CALLS.clear()
-    result = run(base, "", trap=trap, Trap=Trap, mod=module)
+    result = run(base, "", trap=trap, Trap=Trap, mod=module, eq=EqTrap(), EqTrap=EqTrap)
     list(result.candidates)
     assert CALLS == []
 
