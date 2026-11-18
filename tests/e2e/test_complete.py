@@ -78,8 +78,8 @@ def test_a_path_in_the_current_directory(complete) -> None:  # type: ignore[no-u
     (work / "my dir").mkdir()
     (work / ".hidden").write_text("")
     document = complete("xoxo-no-such-command ")
-    assert texts(document) == ["alpha.txt ", "'my dir/"]
-    assert complete("xoxo-no-such-command my")["items"][0]["text"] == "'my dir/"
+    assert texts(document) == ["alpha.txt ", "'my dir/'"]
+    assert complete("xoxo-no-such-command my")["items"][0]["text"] == "'my dir/'"
     assert document["context"]["kind"] == "CmdArg"
 
 

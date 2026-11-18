@@ -1572,9 +1572,9 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   (T11.3, built) A menu that holds one candidate (already in the text: ptk leaves it
   open when the candidate rewrites the text before the cursor, `echo my⇥` → `echo 'my
   file.txt' `) does not hold Enter back: it closes and Enter goes on, so `echo my⇥⏎`
-  runs. Not yet for a directory whose name needs quoting (M11 review): `cd my⇥` gives
+  runs. Until T12.0b not for a directory whose name needs quoting (M11 review): `cd my⇥` gives
   `cd 'my dir/` with the quote open (§13.6), so Enter continues the string on a new
-  line. (T12.0b, planned) Tab closes a quote it opened, also after a directory
+  line. (T12.0b, built) Tab closes a quote it opened, also after a directory
   (decision 101), and `cd my⇥⏎` runs.
 - **`status(text)`** (spec §10, review "Incomplete input"): `INCOMPLETE` when, at the
   end of the text, the scanner's stack holds an unclosed quote, bracket, `$(`, `![`,
@@ -1965,9 +1965,9 @@ marker `carapace: timed out` / `carapace: failed` (criterion P4); a missing bina
   when it declares one. The sort is total.
 - U insertion (study §4.7): no quote and no specials → as is; whitespace or many
   specials → open `'…`; a name with `'` → backslash escapes. In an open `'`: raw, `'` →
-  `'\''`. In an open `"`: escape `\\ \" \$` and `\@` before `(`. Directories keep the
-  quote open and end with `/`; finished words get the closing quote and one space.
-  Provider `nospace` honoured. (T12.0b, planned; decision 101, M11 review) A quote that
+  `'\''`. In an open `"`: escape `\\ \" \$` and `\@` before `(`. Directories end with
+  `/`; finished words get the closing quote and one space. Provider `nospace`
+  honoured. (T12.0b, built; decision 101, M11 review) A quote that
   the insertion opened is closed after a directory or a `nospace` value too, with no
   space (`cd my⇥` → `cd 'my dir/'`, as xonsh writes it), so the word is whole and Enter
   runs it. A quote the user typed stays open after them (`cd 'my⇥` → `cd 'my dir/`, as
@@ -2503,7 +2503,7 @@ spec). Everything is chosen to be cheap to change later.
 | 98 | Keys of the suggestion and the history | decision 5 (M11, the author's note 4) | (T11.2, built) xonsh's keys: Alt+Right and Ctrl+Right take a word of the grey suggestion (ptk's Alt+F piece) and move a word without one; Up and Down with text before the cursor walk the entries that start with it (ptk's `enable_history_search`, xonsh's default). Right, Ctrl+F, Ctrl+E and Alt+F stay ptk's; Tab stays completion. Options: (a) the interim; (b) Up as before (ptk's default, decision 5) and only the word keys. | the author looked for the key with Tab, Up and Alt+Right, xonsh's habits; both are ptk features (decision 5 asks for nothing beyond ptk's own). | yes (light) |
 | 99 | Where the runtime names live | S§13, decision 51 (M11) | `from xoxo import CommandError, Result, Job` (lazy, so `import xoxo` loads nothing more); they are not bound in the session's namespace. Options: (a) the interim (Python's habit: import what you name); (b) also bound in every session, as xonsh links `XonshCalledProcessError` into `builtins`. | S§13 names them and XONSH.md says `$(…)` raises `CommandError`, but no session could name it (`except CommandError` was a `NameError`); `subprocess.CalledProcessError` keeps working (decision 51). | yes (light) |
 | 100 | `source FILE` | S§13, decision 56 (M11) | (T11.5, built) The file runs as a script in the session's namespace (decision 18's rules: a failed command stops it; its status is `source`'s, judged by the caller's rule); `source FILE ARGS…` sets `sys.argv` to `[FILE, *ARGS]` while it runs (without ARGS, unchanged); the path is relative to the working directory (no `$PATH` search, bash's `sourcepath`); a syntax error in a file not named `.xo` adds a hint toward `source-bash` and `source-xonsh`; `source` alone: status 2; `exit` in the file ends the shell. Not covered: `source` in a capture or a pipeline. | bash's behaviour where it has one; scripts already follow decision 18; `.venv/bin/activate` is the file most `source`d by hand, and `source-bash` runs it. | yes (light) |
-| 101 | Tab after a directory whose name needs quoting | A§13.6, completion study P7 (M11 review) | Interim (T12.0b, planned): a quote that the insertion opened is closed after a directory or a `nospace` value too, with no space after it (`cd my⇥` → `cd 'my dir/'`, xonsh's spelling); a quote the user typed stays open after them (`cd 'my⇥` → `cd 'my dir/`, zsh's). Options: (a) the interim; (b) backslashes for a name whose only specials are blanks (`cd my\ dir/`, as bash, zsh and fish write it), quotes otherwise; (c) as M11 left it, the quote open (Enter then continues the string). | M11's exit criterion `cd my⇥⏎` failed for a directory with a blank: the open quote made the input incomplete, so Enter went to a new line inside the string. The next Tab still continues, since a closed word is written again whole (checked with `--complete`). | yes (light) |
+| 101 | Tab after a directory whose name needs quoting | A§13.6, completion study P7 (M11 review) | Interim (T12.0b, built): a quote that the insertion opened is closed after a directory or a `nospace` value too, with no space after it (`cd my⇥` → `cd 'my dir/'`, xonsh's spelling); a quote the user typed stays open after them (`cd 'my⇥` → `cd 'my dir/`, zsh's). Options: (a) the interim; (b) backslashes for a name whose only specials are blanks (`cd my\ dir/`, as bash, zsh and fish write it), quotes otherwise; (c) as M11 left it, the quote open (Enter then continues the string). | M11's exit criterion `cd my⇥⏎` failed for a directory with a blank: the open quote made the input incomplete, so Enter went to a new line inside the string. The next Tab still continues, since a closed word is written again whole (checked with `--complete`). | yes (light) |
 
 
 ## 18. MVP scope

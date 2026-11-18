@@ -10,7 +10,8 @@ one gets the shortest form that the scanner reads back as the name:
   backquote): `'…'`; with a `'` in the name too, backslashes, or `"…"` when needed.
 
 A finished word is closed and followed by one space; a directory (ending with `/`) and
-a word that the provider says goes on (``nospace``) keep their quote open. A word with a
+a word that the provider says goes on (``nospace``) are closed with no space, except in
+a quote that the user typed, which stays open (decision 101). A word with a
 substitution (its prefix is source text) is never rewritten: only what follows its last
 `/` is replaced.
 """
@@ -114,10 +115,11 @@ def _word(
 
 def _finish(text: str, opener: str, cand: Candidate, quote: Quote) -> str:
     """Close the quote and add a space after a finished word. A directory, and a word
-    that the provider says goes on (``nospace``), keep their quote open."""
+    that the provider says goes on (``nospace``), keep a quote that the user typed
+    open; one that this insertion opened is closed, with no space (decision 101)."""
     closer = quote or (opener[:1] if opener[:1] in ("'", '"') else "")
     if cand.kind == "dir" or cand.nospace:
-        return text
+        return text if quote else text + closer
     return text + closer + " "
 
 

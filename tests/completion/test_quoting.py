@@ -82,11 +82,11 @@ ROWS = [
     ("ls ¦", file("+="), "ls '+=' "),
     ("ls a ¦", file("="), "ls a = "),
     ("x=1 ¦", of("command", "a=b"), "x=1 'a=b' "),
-    # directories keep the quote open
+    # a directory closes a quote that this insertion opened, no space; a typed one stays
     ("ls sr¦", dir_("src"), "ls src/"),
-    ("ls ¦", dir_("my dir"), "ls 'my dir/"),
+    ("ls ¦", dir_("my dir"), "ls 'my dir/'"),
     ("ls ¦", dir_("it's"), "ls it\\'s/"),
-    ("ls sub/¦", dir_("my dir"), "ls 'sub/my dir/"),
+    ("ls sub/¦", dir_("my dir"), "ls 'sub/my dir/'"),
     ("ls sub/fo¦", file("foo"), "ls sub/foo "),
     ("ls my\\ dir/fo¦", file("foo"), "ls 'my dir/foo' "),
     # an open quote is kept, and closed with a space after a file
@@ -100,12 +100,12 @@ ROWS = [
     ("ls '''x¦", file("a'b''c"), "ls '''a'''\\''''b'''\\'\\''''c''' "),
     ('ls """x¦', file('a"""b'), 'ls """a\\"\\"\\"b""" '),
     ("ls 'x¦", file("y", nospace=True), "ls 'y"),
-    ("ls ¦", file("a b", nospace=True), "ls 'a b"),
+    ("ls ¦", file("a b", nospace=True), "ls 'a b'"),
     ("ls ~/Do¦", of("value", "~/Docs/"), "ls ~/Docs/ "),
-    ("ls ~/Do¦", Candidate("~/Docs x/", "value", nospace=True), "ls ~/'Docs x/"),
+    ("ls ~/Do¦", Candidate("~/Docs x/", "value", nospace=True), "ls ~/'Docs x/'"),
     # a tilde that is real stays, whatever follows
     ("ls ~/Do¦", file("Docs x"), "ls ~/'Docs x' "),
-    ("ls ~/¦", dir_("a b"), "ls ~/'a b/"),
+    ("ls ~/¦", dir_("a b"), "ls ~/'a b/'"),
     ("ls ~root/¦", file("x"), "ls ~root/x "),
     ("ls '~/Do¦", file("Docs"), "ls '~/Docs' "),
     ("ls \\~/¦", file("inside"), "ls \\~/inside "),
@@ -114,6 +114,7 @@ ROWS = [
     ("ls $HOME/Do¦", file("Docs"), "ls $HOME/Docs "),
     ("ls $HOME/Do¦", file("Docs x"), "ls $HOME/'Docs x' "),
     ("ls $HOME/Do¦", dir_("Docs"), "ls $HOME/Docs/"),
+    ("ls $HOME/my¦", dir_("my dir"), "ls $HOME/'my dir/'"),
     ("ls ${HOME}/a/Do¦", file("D"), "ls ${HOME}/a/D "),
     ('ls "$HOME/my d¦', file("my dir"), 'ls "$HOME/my dir" '),
     ('ls "$HOME/a b/d¦', file('my"dir'), 'ls "$HOME/a b/my\\"dir" '),
@@ -121,9 +122,9 @@ ROWS = [
     ("ls $HOME/'it¦", file("it's"), "ls $HOME/'it'\\''s' "),
     # `--opt=value` and `a=b`: the option stays, the value is the path (T7.9)
     ("ls --prefix=/us¦", dir_("usr"), "ls --prefix=/usr/"),
+    ("ls --prefix=~/¦", dir_("my dir"), "ls --prefix=~/'my dir/'"),
     ("ls --prefix=us¦", file("usr"), "ls --prefix=usr "),
     ("ls --prefix=¦", file("a b"), "ls '--prefix=a b' "),  # one word, quoted whole
-    ("ls --prefix=~/¦", dir_("my dir"), "ls --prefix=~/'my dir/"),
     ("ls --prefix=~/Do¦", file("Docs"), "ls --prefix=~/Docs "),
     ("ls a=$HOME/Do¦", file("Docs"), "ls a=$HOME/Docs "),
     # the default of `${NAME:-…}` is a word of its own (T7.9)

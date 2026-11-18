@@ -96,14 +96,17 @@ def test_paths_in_a_directory(tmp_path: Path) -> None:
     (tmp_path / ".hidden").write_text("")
     (tmp_path / "src").mkdir()
     assert complete("ls ", cwd=str(tmp_path)) == [
-        ("'my dir/", 3, 3),
+        ("'my dir/'", 3, 3),
         ("'my file' ", 3, 3),
         ("src/", 3, 3),
     ]
     assert complete("ls ./sr", cwd=str(tmp_path)) == [("./src/", 3, 7)]
     assert complete("ls 'my f", cwd=str(tmp_path)) == [("'my file' ", 3, 8)]
-    assert complete("cd ", cwd=str(tmp_path)) == [("'my dir/", 3, 3), ("src/", 3, 3)]
+    assert complete("cd ", cwd=str(tmp_path)) == [("'my dir/'", 3, 3), ("src/", 3, 3)]
     assert complete("ls .", cwd=str(tmp_path)) == [(".hidden ", 3, 4)]
+    # a directory closed by the insertion goes on with the next Tab (decision 101)
+    (tmp_path / "my dir" / "sub").mkdir()
+    assert complete("cd 'my dir/'", cwd=str(tmp_path)) == [("'my dir/sub/'", 3, 12)]
 
 
 def test_nothing_gives_its_reason_as_a_marker() -> None:

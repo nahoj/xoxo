@@ -45,7 +45,7 @@ Each gives the keys, then what to see.
    buffer unchanged. Tab, `y`: the menu opens with the names. Also after `ls | `.
    `ls ` Tab lists files instead (no question).
 
-4. **Tab on paths.** In a directory with `my dir/`: `ls my` Tab gives `ls 'my dir/` (the quote stays open on a directory); in a directory
+4. **Tab on paths.** In a directory with `my dir/`: `ls my` Tab gives `ls 'my dir/'` (closed, no space; decision 101), `cd my` Tab ⏎ goes there, `ls 'my` Tab keeps the user's quote open (`ls 'my dir/`); in a directory
    with `my file.txt`, `echo my` Tab ⏎ prints `my file.txt` at once (one candidate leaves
    no menu: no second ⏎);
    `cd ~/` Tab lists your (temp) home; `echo --prefix=/us` Tab gives `--prefix=/usr/`;

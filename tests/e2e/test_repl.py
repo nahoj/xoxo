@@ -295,6 +295,7 @@ def test_tab_is_smart_case_in_the_repl(
     [
         ("my file.txt", "echo my", "my file.txt"),  # a finished word: quoted, closed
         ("subdir/", "echo sub", "subdir/"),  # a directory: its `/`, nothing quoted
+        ("my dir/", "echo my", "my dir/"),  # a directory with a blank: closed (101)
     ],
 )
 def test_one_candidate_leaves_no_menu_so_enter_runs_the_line(
@@ -306,8 +307,8 @@ def test_one_candidate_leaves_no_menu_so_enter_runs_the_line(
     typed: str,
     expected: str,
 ) -> None:
-    """T11.3: after Tab with one candidate the first Enter runs the line. (A directory
-    whose name has a blank keeps its quote open, A§13.7: Enter then continues it.)"""
+    """T11.3, T12.0b: after Tab with one candidate the first Enter runs the line, also
+    for a directory whose name has a blank (Tab closes the quote it opened)."""
     if make.endswith("/"):
         (tmp_path / make).mkdir()
     else:
@@ -317,6 +318,44 @@ def test_one_candidate_leaves_no_menu_so_enter_runs_the_line(
     keys = [(0.5, typed), (0.1, "\t"), (1.0, ENTER), (0.5, CTRL_D)]
     type_keys_into(shell, pipe, keys)
     assert capfd.readouterr().out.strip() == expected
+
+
+def test_cd_into_a_directory_with_a_blank_runs_at_once(
+    repl: tuple[Repl, Any],
+    capfd: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """T12.0b: `cd my⇥⏎` goes into `my dir/`, then `pwd` shows it."""
+    (tmp_path / "my dir").mkdir()
+    monkeypatch.chdir(tmp_path)
+    shell, pipe = repl
+    keys = [
+        # xonsh's `cd` resolves against its own $PWD, which `chdir` leaves alone
+        (0.5, f"cd {tmp_path}{ENTER}"),
+        (0.5, "cd my"),
+        (0.1, "\t"),
+        (1.0, ENTER),
+        (1.0, f"pwd{ENTER}"),
+        (0.5, CTRL_D),
+    ]
+    type_keys_into(shell, pipe, keys)
+    assert capfd.readouterr().out.strip().endswith("my dir")
+
+
+def test_a_quote_the_user_typed_stays_open_after_a_directory(
+    repl: tuple[Repl, Any],
+    ran: list[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """T12.0b: `cd 'my⇥⏎` does not run: the user's quote is still open."""
+    (tmp_path / "my dir").mkdir()
+    monkeypatch.chdir(tmp_path)
+    shell, pipe = repl
+    keys = [(0.5, "cd 'my"), (0.1, "\t"), (1.0, ENTER), (0.5, "\x03"), (0.3, CTRL_D)]
+    type_keys_into(shell, pipe, keys)
+    assert ran == []
 
 
 # --- M6 (T6.11) ---------------------------------------------------------------------
