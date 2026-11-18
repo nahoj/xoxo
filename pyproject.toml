@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [project.scripts]
-xoxo = "xoxo.cli:main"
+xoxo = "xoxo.__main__:run"
 
 [dependency-groups]
 dev = [

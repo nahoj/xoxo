@@ -48,6 +48,10 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the ``xoxo`` command and return its exit status."""
     try:
+        import signal
+
+        # `xoxo.__main__` left SIGINT at its default action until here
+        signal.signal(signal.SIGINT, signal.default_int_handler)
         parser = _parser()
         options = parser.parse_args(sys.argv[1:] if argv is None else argv)
         return _run(parser, options)

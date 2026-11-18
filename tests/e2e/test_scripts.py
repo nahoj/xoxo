@@ -732,9 +732,10 @@ def test_ctrl_c_kills_the_script_with_sigint_and_leaves_no_temp_dir(
     assert list(temp.iterdir()) == []
 
 
-@pytest.mark.parametrize("delay", [0.05, 0.2, 0.4])
+@pytest.mark.parametrize("console_script", [False, True], ids=["module", "script"])
+@pytest.mark.parametrize("delay", [0.05, 0.1, 0.2, 0.4])
 def test_ctrl_c_at_startup_is_a_silent_sigint_death(
-    tmp_path: Path, delay: float
+    tmp_path: Path, delay: float, console_script: bool
 ) -> None:
     """T9.0c (decision 68): whatever moment the signal lands, in an import or in the
     session's start, no traceback and no temp dir (it used to print a
@@ -747,8 +748,14 @@ def test_ctrl_c_at_startup_is_a_silent_sigint_death(
     temp.mkdir()
     env = {**os.environ, **{name: str(state / name.lower()) for name in STATE_VARS}}
     env["HOME"], env["TMPDIR"] = str(state), str(temp)
+    command = [sys.executable, "-m", "xoxo"]
+    if console_script:
+        script = Path(sys.executable).parent / "xoxo"
+        if not script.exists():
+            pytest.skip("no console script next to the interpreter")
+        command = [str(script)]
     shell = subprocess.Popen(
-        [sys.executable, "-m", "xoxo", "-c", "sleep 5"],
+        [*command, "-c", "sleep 5"],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

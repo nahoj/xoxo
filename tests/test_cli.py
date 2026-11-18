@@ -1,5 +1,11 @@
 """Command-line parsing and `--dump`, in process (nothing here starts a session)."""
 
+import ast
+import importlib.util
+import signal
+import tomllib
+from pathlib import Path
+
 import pytest
 
 from xoxo import __version__
@@ -11,6 +17,29 @@ def test_version(capsys: pytest.CaptureFixture[str]) -> None:
         main(["--version"])
     assert info.value.code == 0
     assert capsys.readouterr().out == f"xoxo {__version__}\n"
+
+
+def test_main_restores_pythons_sigint_handler() -> None:
+    with pytest.raises(SystemExit):
+        main(["--version"])
+    assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
+
+
+def test_entry_module_sets_sigint_first() -> None:
+    """T10.0b: the first two statements after the docstring (read with `ast`)."""
+    # never imported here: it would set SIGINT to its default action in the test process
+    spec = importlib.util.find_spec("xoxo.__main__")
+    assert spec is not None and spec.origin is not None
+    tree = ast.parse(Path(spec.origin).read_text())
+    first, second = tree.body[1:3]
+    assert ast.unparse(first) == "import _signal"
+    assert ast.unparse(second) == "_signal.signal(_signal.SIGINT, _signal.SIG_DFL)"
+
+
+def test_console_script_goes_through_the_entry_module() -> None:
+    root = Path(__file__).parent.parent
+    scripts = tomllib.loads((root / "pyproject.toml").read_text())["project"]["scripts"]
+    assert scripts["xoxo"] == "xoxo.__main__:run"
 
 
 DUMPS = [
