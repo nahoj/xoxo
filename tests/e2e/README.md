@@ -94,7 +94,8 @@ Each gives the keys, then what to see.
 15. **Errors.** `nosuch` ⏎: one line `xoxo: nosuch: command not found`, and
     `@ $?` shows `<returncode=127>`. `@ 1/0` ⏎ shows a traceback, then `@ $?` shows
     `<returncode=1>`. `ls {a,b}` ⏎ shows a syntax error with carets and does not change
-    `$?`.
+    `$?`. `if True:` ⏎ `    $(false)` ⏎ ⏎ shows ``xoxo: the output of `$(…)` is not
+    used``; `@if True: 1` ⏎ shows ``xoxo: `@ ` needs a space before `if```.
 
 16. **rc file and the prompt callable.** Put in `$T/c/xoxo/rc.xo`:
 

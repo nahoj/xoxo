@@ -43,10 +43,10 @@ Moved verbatim to `NOTES/2026-11-18_author-notes.md`. How each is taken:
 **Since you left:**
 
 1. M8–M10 are done and reviewed: colours, jedi, smart case; one-line nested blocks, also after `@ `; a ^C at startup is a silent death.
-2. M11 (planned, not started): your notes 2 and 4 (Enter mid-line, the suggestion and history keys), `cd my⇥⏎` in one Enter, smart case through carapace (`cat readme⇥`), `from xoxo import CommandError`, `source FILE`, clearer messages for a bare `$(…)` and `@if`.
+2. M11 (done, awaiting its review): your notes 2 and 4 (Enter mid-line, the suggestion and history keys), `cd my⇥⏎` in one Enter, smart case through carapace (`cat readme⇥`), `from xoxo import CommandError`, `source FILE`, clearer messages for a bare `$(…)` and `@if`.
 3. M12 (outline): your note 1, clause lines in Python's columns, designed first by T12.1.
 4. For you: **94** (mode after a colon: P now), **93** (now T12.1's), **85**, **88**, **87** (`type`), atuin; the new light ones 97–100 (M11's interims).
-5. Next: M11's implementers (T11.1 first), then its review, then T12.1.
+5. Next: the M11 review (its fixes, if any, come first), then T12.1.
 
 | Milestone | State |
 |---|---|
@@ -60,7 +60,7 @@ Moved verbatim to `NOTES/2026-11-18_author-notes.md`. How each is taken:
 | M8 Highlighting and Python inference | done, reviewed 2026-11-18: accepted with fixes (T9.0a–c); 3.12 checked (two F2 perf rows failed there; fixed in T9.0c) |
 | M9 One-line nested blocks | done, reviewed 2026-11-18: accepted with fixes (T10.0a–c); 3.12 checked; 93 and 94 for the author (interims built; T9.4b only if 94 is answered U) |
 | M10 M9 review fixes | done (T10.0a–c), reviewed 2026-11-18: accepted, the review fixed its own findings; 3.12 checked |
-| M11 Everyday use | planned 2026-11-18 by the direction session (T11.1–T11.7); not started |
+| M11 Everyday use | done (T11.1–T11.7, 2026-11-18); 3.12 and 3.14 checked; awaiting its Opus review |
 | M12 Clause lines in Python's columns | outline: T12.1 (design, Opus) details it after M11 |
 
 ## Process

@@ -2580,7 +2580,7 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   a menu that held Enter back; smart case did not reach carapace's file values,
   decision 86), and §20's polish: `from xoxo import CommandError, Result, Job`
   (decision 99), messages for a bare `$(…)` and `@if`, xonsh's builtins out of `@ ⇥`,
-  `source FILE` (decisions 56, 100), the tests' `pty.fork` warning. No SPEC change.
+  `source FILE` (decisions 56, 100), the tests' `pty.fork` warning. No SPEC change. Built by T11.1–T11.7 (2026-11-18); the M11 review follows.
 - **M12 Clause lines in Python's columns** (outline): the author's note 1, a clause on
   the line after a one-line nested block lines up with its header as in Python
   (`@ if a: x()` ⏎ `  else: y()`); a SPEC change of S§2 designed by T12.1, which
