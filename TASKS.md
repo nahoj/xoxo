@@ -3259,7 +3259,7 @@ one polling loop had the same race; one helper now.
 - [x] T9.0b M8 review fixes: highlighting per statement
 - [x] T9.0c M8 review fixes: `-m perf` time, jedi's heap and GC, ^C at startup, ^D during the warm-up, small fixes
 - [x] T9.1 Design: one-line nested blocks (an Opus session, no code)
-- [ ] T9.2 Scanner: what may follow a header colon or a `;`
+- [x] T9.2 Scanner: what may follow a header colon or a `;`
 - [x] T9.3 Python's messages and warnings at source lines
 - [ ] T9.4 The nesting plan (`syntax.nesting`)
 - [ ] T9.5 Nested lines lowered

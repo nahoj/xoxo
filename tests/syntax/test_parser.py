@@ -29,6 +29,8 @@ PARSE_TABLE = [
     ("a; b", f'(module {ls("a")} "; " {ls("b")})'),
     ("a;", f'(module {ls("a")} ";")'),
     ("a;b", f'(module {ls("a")} ";" {ls("b")})'),
+    # a backslash-newline after a `;` is skipped (T9.2); it was a "missing command"
+    ("a;\\\n", f'(module {ls("a")} ' + r'";\\\n")'),
     ("a\nb", f'(module {ls("a")} "\\n" {ls("b")})'),
     ("a\n\n  \nb\n", f'(module {ls("a")} "\\n\\n  \\n" {ls("b")} "\\n")'),
     ("ls # list", f'(module {ls("ls")} " # list")'),
@@ -141,7 +143,6 @@ ERRORS = [
     ("> f; ls", "missing command", (0, 3)),
     ("a | 2> f", "missing command", (4, 8)),
     ("\\", "missing command", (0, 1)),
-    ("a;\\\n", "missing command", (2, 4)),
     # what xonsh refuses at run time (decision 46)
     (
         "echo o 1>&2 | cat",

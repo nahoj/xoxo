@@ -1,5 +1,7 @@
 """Scanning between statements: lines, indentation and statement starts (§7.2, §7.3)."""
 
+import re
+
 from xoxo.syntax.scan_state import ScanState
 from xoxo.syntax.starts import (
     ALIAS_MESSAGE,
@@ -16,11 +18,13 @@ from xoxo.syntax.tokens import (
     UListFrame,
 )
 
+_WORD = re.compile(r"\w+")
+
 
 def scan_module(state: ScanState, frame: ModuleFrame) -> None:
     """Read between statements: indentation, line ends, `;`, `&`, a statement start."""
     text, pos = state.text, state.pos
-    if pos == 0 or text[pos - 1] == "\n":
+    if (pos == 0 or text[pos - 1] == "\n") and not _continued(state, pos):
         _line_start(state, frame)
     state.skip_blanks()
     pos = state.pos
@@ -30,10 +34,16 @@ def scan_module(state: ScanState, frame: ModuleFrame) -> None:
     if char == "\n":
         state.emit(Tok.NEWLINE, pos, pos + 1, state.line_default)
         state.line_default = state.statement_mode = frame.stmt_default
+        state.after_stmt = None
         state.checkpoint(frame)
     elif char == ";":
         state.emit(Tok.SEMI, pos, pos + 1, state.line_default)
         state.line_default = state.statement_mode  # decision 53
+        state.after_stmt = (Tok.SEMI, "")
+    elif char == "\\" and state.after_stmt and text.startswith("\n", pos + 1):
+        # A backslash-newline after a colon or a `;` is skipped before the statement
+        # is classified (T9.2): what follows is the statement.
+        state.emit(Tok.CONT, pos, pos + 2, state.line_default, "\\")
     elif char == "&":
         state.emit(Tok.AMP, pos, pos + 1, state.line_default)
     elif char == "#":
@@ -44,10 +54,18 @@ def scan_module(state: ScanState, frame: ModuleFrame) -> None:
         _statement(state, frame, pos)
 
 
+def _continued(state: ScanState, pos: int) -> bool:
+    """Whether ``pos`` follows the backslash-newline that skipped to the next line
+    after a header colon or a `;`: not a line start."""
+    last = state.tokens[-1] if state.tokens else None
+    return bool(state.after_stmt and last and last.kind is Tok.CONT and last.end == pos)
+
+
 def _line_start(state: ScanState, frame: ModuleFrame) -> None:
     """Read the indentation of a line: an indented line is Python by default."""
     text, start = state.text, state.pos
     state.line_default = state.statement_mode = frame.stmt_default
+    state.after_stmt = None
     state.skip_blanks()
     if state.pos == start:
         return
@@ -60,6 +78,7 @@ def _line_start(state: ScanState, frame: ModuleFrame) -> None:
 def _statement(state: ScanState, frame: ModuleFrame, pos: int) -> None:
     """Classify the statement at ``pos``, mark it and push its frame."""
     first, state.first_statement = state.first_statement, False
+    state.follows, state.after_stmt = state.after_stmt, None
     start = classify_statement(
         state.text,
         pos,
@@ -84,6 +103,7 @@ def _statement(state: ScanState, frame: ModuleFrame, pos: int) -> None:
         u_frame = UListFrame(pos, Tok.STMT_U)
         state.push(u_frame)
         _sigil(state, u_frame, start)
+        _misplaced(state, pos, start)
     else:
         state.emit(Tok.STMT_P, pos, pos, Mode.P)
         p_frame = PRegionFrame(
@@ -91,7 +111,9 @@ def _statement(state: ScanState, frame: ModuleFrame, pos: int) -> None:
         )
         state.push(p_frame)
         _sigil(state, p_frame, start)
-        if start.bad_target_end:
+        if _misplaced(state, pos, start):
+            pass
+        elif start.bad_target_end:
             state.error(
                 pos,
                 start.bad_target_end,
@@ -101,6 +123,35 @@ def _statement(state: ScanState, frame: ModuleFrame, pos: int) -> None:
         elif start.alias is not None:
             begin, end, name = start.alias
             state.error(begin, end, ALIAS_MESSAGE, alias_hint(name))
+
+
+def _misplaced(state: ScanState, pos: int, start: Start) -> bool:
+    """The errors of a statement that follows a header colon or a `;` and may not
+    (A§7.3, decision 91): any after the colon of a `match`, a decorator after either.
+    The clauses and compound statements are decided at their own colon
+    (``scan_p._header_colon``). Reports whether it found one."""
+    follows = state.follows
+    if follows is None:
+        return False
+    if follows == (Tok.HEADER_COLON, "match"):
+        word = _WORD.match(state.text, pos)
+        end = word.end() if word else pos + 1
+        state.error_at(
+            pos,
+            end,
+            "the cases of `match` go on the next lines",
+            "end the line after `match …:`",
+        )
+        return True
+    if start.sigil is Tok.DECORATOR_AT:
+        state.error_at(
+            pos,
+            pos + 1,
+            "a decorator starts its own line",
+            "put it on the line before the definition",
+        )
+        return True
+    return False
 
 
 def _sigil(state: ScanState, frame: UListFrame | PRegionFrame, start: Start) -> None:

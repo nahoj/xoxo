@@ -35,6 +35,7 @@ _ASSIGNMENT_OPERATORS = frozenset(
      "<<=", ":="}
 )  # fmt: skip
 _FORM = re.compile(r"\$|!\[|!\(")  # the start of a xoxo form inside an f-string field
+_CLAUSES = frozenset({"elif", "else", "except", "finally"})
 _CLOSERS = {"(": ")", "[": "]", "{": "}"}
 # Previous tokens after which a line ends without ending the P statement. (A line
 # that ends in `|$ ` continues in the Unix pipeline that it starts.)
@@ -149,11 +150,48 @@ def _header_colon(state: ScanState, frame: PFrame, pos: int) -> bool:
         state.emit(Tok.HEADER_COLON, pos, pos + 1, Mode.P)
         state.pop()
         state.line_default = Mode.P
+        _misplaced_header(state, frame)
+        state.after_stmt = (Tok.HEADER_COLON, frame.header)
     else:  # inside a form of the header: the colon ends all of them
         state.pop()
         while _in_header(state.top) and state.top.opener is not Tok.STMT_P:
             state.pop()
     return True
+
+
+def _misplaced_header(state: ScanState, frame: PRegionFrame) -> None:
+    """A header that follows a colon or a `;` on its line (M9, A§7.3, decision 91): a
+    clause or a `case` starts its own line, a compound statement does not follow a
+    `;`. Decided here, at the colon: `case(x)` and `match(y)` are calls without one.
+    The span is the keyword."""
+    follows = state.follows
+    if follows is None or follows == (Tok.HEADER_COLON, "match"):
+        return  # the statements after a `match` colon have their own error
+    word = frame.header
+    start = frame.start
+    first = _IDENTIFIER.match(state.text, start)
+    end = first.end() if first else start + 1  # `async def`: the span is `async`
+    if word in _CLAUSES:
+        state.error_at(
+            start,
+            end,
+            f"`{word}` starts its own line",
+            "put it at the start of the next line, at the indentation of its header",
+        )
+    elif word == "case":
+        state.error_at(
+            start,
+            end,
+            "`case` starts its own line",
+            "put it at the start of the next line, in the block of its `match`",
+        )
+    elif follows[0] is Tok.SEMI:
+        state.error_at(
+            start,
+            end,
+            "a compound statement cannot follow `;`",
+            "start it on its own line",
+        )
 
 
 def _ends_stage_at_square(state: ScanState, frame: PFrame) -> bool:

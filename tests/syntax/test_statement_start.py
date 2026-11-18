@@ -402,3 +402,100 @@ POSITIONS = [
 @pytest.mark.parametrize(("text", "default", "expected"), POSITIONS)
 def test_positions(text: str, default: Mode, expected: str) -> None:
     assert marks(text, default) == expected
+
+
+# --- after a header colon or a `;` (M9, T9.2, decision 91) -----------------------------
+
+# (text, message, the text under the error's span); the clauses, `case`, compound
+# statements after `;`, decorators and what follows a `match` header.
+MISPLACED = [
+    ("if a: else: b()", "`else` starts its own line", "else"),
+    ("try: x(); except E: y()", "`except` starts its own line", "except"),
+    ("if a: elif b: c()", "`elif` starts its own line", "elif"),
+    ("if a: finally: b()", "`finally` starts its own line", "finally"),
+    ("match x: case 1: f()", "the cases of `match` go on the next lines", "case"),
+    ("match x: y()", "the cases of `match` go on the next lines", "y"),
+    ("match x: $ ls", "the cases of `match` go on the next lines", "$"),
+    ("for x in xs: case 1: f()", "`case` starts its own line", "case"),
+    ("x(); if a: y()", "a compound statement cannot follow `;`", "if"),
+    ("x(); async def f(): pass", "a compound statement cannot follow `;`", "async"),
+    ("if a: x(); for b in c: d()", "a compound statement cannot follow `;`", "for"),
+    ("if a: @dec", "a decorator starts its own line", "@"),
+    ("x(); @dec", "a decorator starts its own line", "@"),
+    ("if a: @dec(1)", "a decorator starts its own line", "@"),
+]
+
+
+@pytest.mark.parametrize(("text", "message", "covered"), MISPLACED)
+def test_a_statement_that_may_not_follow_a_colon_or_a_semicolon(
+    text: str, message: str, covered: str
+) -> None:
+    diagnostics = scanned(text).diagnostics
+    assert [(d.message, text[d.span.start : d.span.end]) for d in diagnostics] == [
+        (message, covered)
+    ]
+
+
+NOT_MISPLACED = [
+    "if a: x() else: y()",  # no statement start before `else`: Python's error
+    "sleep 1 & for x in y: z()",  # the `&` error of review P5, no other
+    "if a: case(x)", "if a: match(y)", "x = 1; match(y)", "if a: case = 1",
+    "if a: match = {}", "if a: @ x()", "if a: if b: x()", "with a: for b in c: d()",
+    "else: for x in y: z()", "def f(): for x in y: yield x",
+    "async def f(): async for x in g(): await x",
+    "class A: def f(self): return 1", "case 1: if a: f()", "match x:\n    case 1: f()",
+    "if a:\n    else: b()", "x = 1; y = 2", "if a: x = 1; y = 2",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("text", NOT_MISPLACED)
+def test_what_may_follow_a_colon_or_a_semicolon(text: str) -> None:
+    messages = [d.message for d in scanned(text).diagnostics]
+    assert not any(
+        "starts its own line" in m or "cannot follow" in m or "go on the next" in m
+        for m in messages
+    ), messages
+
+
+def test_a_clause_on_its_own_line_is_not_misplaced_after_an_earlier_line() -> None:
+    assert not scanned("if a: x()\nelse: y()\n").diagnostics
+
+
+BACKSLASH = [
+    ("if a: \\\n  if b: x()", "STMT_P STMT_P STMT_P"),
+    ("if a: \\\n  $ ls", "STMT_P STMT_U OPEN_U"),
+    ("x = 1; \\\n y = 2", "STMT_P STMT_P"),
+    ("if a: \\\n  for b in c: \\\n    $ ls", "STMT_P STMT_P STMT_U OPEN_U"),
+]
+
+
+@pytest.mark.parametrize(("text", "expected"), BACKSLASH)
+def test_a_backslash_after_a_colon_or_a_semicolon_is_skipped(
+    text: str, expected: str
+) -> None:
+    assert marks(text) == expected
+
+
+def test_the_header_after_a_backslash_has_its_colon() -> None:
+    kinds = [t.kind for t in scanned("if a: \\\n  if b: x()").tokens]
+    assert kinds.count(Tok.HEADER_COLON) == 2
+    assert Tok.INDENT not in kinds  # the continued line is not a line start
+
+
+def test_a_backslash_that_is_not_after_a_colon_is_unchanged() -> None:
+    assert marks("ls \\\n  -la") == "STMT_U"
+
+
+# The mode of each statement of a nested line (decisions 53, 94 (a)).
+NESTED_MODES = [
+    ("if a: for f in fs: $ wc -l @(f); echo done", "STMT_P STMT_P STMT_U OPEN_U STMT_U"),
+    ("if $ test -d x: $ cd x; make", "STMT_P OPEN_U STMT_U OPEN_U STMT_U"),
+    ("for f in fs: rm @(f)", "STMT_P STMT_P"),
+    ("if a: x: int = 1", "STMT_P STMT_P"),
+    ("if a: a, b = b, a", "STMT_P STMT_P"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), NESTED_MODES)
+def test_the_mode_of_each_statement_of_a_nested_line(text: str, expected: str) -> None:
+    assert marks(text, errors=True) == expected

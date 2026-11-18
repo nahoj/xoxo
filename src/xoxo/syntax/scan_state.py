@@ -63,6 +63,12 @@ class ScanState:
         # The mode the last statement started in: a `;` gives it to the next one on the
         # line (decision 53). Not in a checkpoint: a line start sets it again.
         self.statement_mode = default
+        # What ended the previous statement of the line: a header colon (with its
+        # header word) or a `;`; None at a line start (M9, A§7.3). Like
+        # `statement_mode`, not in a checkpoint. ``follows`` is its value when the
+        # statement being read began: a header colon tells there what it follows.
+        self.after_stmt: tuple[Tok, str] | None = None
+        self.follows: tuple[Tok, str] | None = None
         self.first_statement = True  # no statement seen yet (for `@@`)
         self.checkpoints: list[Checkpoint] = []
 

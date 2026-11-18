@@ -99,6 +99,16 @@ STATUS_TABLE = [
     ("try:\n    x()\nexcept E:\n    y()\n", C),
     ("if x:\n    if y:\n        z()\n", C),
     ("if x:\n    if y:", I),
+    # nested lines (M9, decision 91)
+    ("if a: for b in c:", I),
+    ("    if a: for b in c:", I),
+    ("if a: if b: x()", C),
+    ("if a: for b in c:\n    f(b)", I),
+    ("if a: for b in c:\n    f(b)\n", C),
+    ("if a: for b in c: \\\n", I),
+    ("if a: else: b()", X),
+    ("if a: @dec", X),
+    ("x(); if a: y()", X),
     # decorators need what they decorate
     ("@deco", I),
     ("@deco\n", I),
@@ -166,6 +176,9 @@ INDENTS = [
     ("echo 'a", ""),
     ("", ""),
     ("if x:\n\tz()", "\t"),
+    ("if a: for b in c:", "    "),
+    ("    if a: for b in c:", "        "),
+    ("if a: for b in c:\n    f(b)", "    "),
 ]
 
 

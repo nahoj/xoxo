@@ -88,6 +88,11 @@ ROWS = [
     ("ls {a,b}", "u.command[ls] error[{a,b}]"),
     ("x=1", "error[x=1]"),
     (")", "error[)]"),
+    # after a header colon or a `;` (M9, decision 91): errors on the keyword
+    ("if a: else: b()", "p.keyword[if] p.name[a] p.operator[:] error[else] p.operator[:] p.name[b] p.operator[(] p.operator[)]"),
+    ("x(); if a: y()", "p.name[x] p.operator[(] p.operator[)] u.operator[;] error[if] p.name[a] p.operator[:] p.name[y] p.operator[(] p.operator[)]"),
+    ("if a: case(x)", "p.keyword[if] p.name[a] p.operator[:] p.name[case] p.operator[(] p.name[x] p.operator[)]"),
+    ("if a: match = {}", "p.keyword[if] p.name[a] p.operator[:] p.name[match] p.operator[=] p.operator[{] p.operator[}]"),
     # nothing to show
     ("", ""),
     ("   ", ""),
