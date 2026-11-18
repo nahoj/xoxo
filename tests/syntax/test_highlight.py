@@ -1,0 +1,162 @@
+"""Highlighting classes (A§12.1): tokens to styled spans, a pure function."""
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from tests.cases import ALL, SPEC_14, mixed_text
+from tests.syntax.test_rule1 import FRAGMENTS
+from xoxo.syntax import Mode, SourceFile, scan
+from xoxo.syntax.highlight import Styled, spans
+from xoxo.syntax.tokens import Tok
+
+
+def render(text: str, default: Mode = Mode.U) -> str:
+    """`cls[text]` per span, space separated; the text between spans is left out."""
+    result = scan(SourceFile("t", text), default=default)
+    return " ".join(f"{s.cls}[{text[s.start : s.end]}]" for s in spans(text, result))
+
+
+# (text, rendering): one row per class and per command-position rule
+ROWS = [
+    # command position: the first word, after `|`, `&&`, `||`, `;`, `&`
+    ("ls -la | grep py", "u.command[ls] u.word[-la] u.operator[|] u.command[grep] u.word[py]"),
+    ("a && b || c; d &", "u.command[a] u.operator[&&] u.command[b] u.operator[||] u.command[c] u.operator[;] u.command[d] u.operator[&]"),
+    ("a |& b", "u.command[a] u.operator[|&] u.command[b]"),
+    # `NAME=value` prefixes are skipped
+    ("FOO=1 make -j4", "u.assign[FOO=] u.word[1] u.command[make] u.word[-j4]"),
+    ("FOO=$(x) cmd", "u.assign[FOO=] form[$(] u.command[x] form[)] u.command[cmd]"),
+    # redirections and their targets are not the command
+    ("cat < f.txt | wc -l", "u.command[cat] u.redirect[<] u.word[f.txt] u.operator[|] u.command[wc] u.word[-l]"),
+    ("ls > out 2> err", "u.command[ls] u.redirect[>] u.word[out] u.redirect[2>] u.word[err]"),
+    ("ls 2>&1 | cat", "u.command[ls] u.redirect[2>&1] u.operator[|] u.command[cat]"),
+    ("> f cat", "u.redirect[>] u.word[f] u.command[cat]"),
+    # `!`, groups, substitutions
+    ("! grep x f", "u.operator[!] u.command[grep] u.word[x] u.word[f]"),
+    ("(cd src; ls)", "u.operator[(] u.command[cd] u.word[src] u.operator[;] u.command[ls] u.operator[)]"),
+    ("(a) > f", "u.operator[(] u.command[a] u.operator[)] u.redirect[>] u.word[f]"),
+    ("echo $(ls | wc)", "u.command[echo] form[$(] u.command[ls] u.operator[|] u.command[wc] form[)]"),
+    ("ls $(echo a)b", "u.command[ls] form[$(] u.command[echo] u.word[a] form[)] u.word[b]"),
+    # words of several parts: one span per part, all `u.command` in the first word
+    (
+        "echo \"a $HOME @(x)\" 'b' \\$",
+        "u.command[echo] u.string[\"] u.string[a ] u.variable[$HOME] u.string[ ] form[@(] p.name[x] form[)] u.string[\"] u.string['b'] u.escape[\\$]",
+    ),
+    ("a\"b\"$X c", "u.command[a] u.command[\"] u.command[b] u.command[\"] u.command[$X] u.word[c]"),
+    ("echo ~/x *.py ${A:-d} ${B} $?", "u.command[echo] u.word[~/x] u.word[*.py] u.variable[${A:-d}] u.variable[${B}] u.variable[$?]"),
+    ("echo 'a b", "u.command[echo] u.string['a b]"),
+    # Python after `x =`, in `@ `, after a value pipe
+    ("x = $(git log -1) |> len", "p.name[x] p.operator[=] form[$(] u.command[git] u.word[log] u.word[-1] form[)] pipe[|>] p.builtin[len]"),
+    ("@ print(x)", "sigil[@] p.builtin[print] p.operator[(] p.name[x] p.operator[)]"),
+    ("print(1)", "p.builtin[print] p.operator[(] p.number[1] p.operator[)]"),
+    ("$ type ls", "sigil[$] u.command[type] u.word[ls]"),
+    ("@ x = 3.5e2 + 0x1f - 1", "sigil[@] p.name[x] p.operator[=] p.number[3.5e2] p.operator[+] p.number[0x1f] p.operator[-] p.number[1]"),
+    ("x = None or True", "p.name[x] p.operator[=] p.builtin[None] p.keyword[or] p.builtin[True]"),
+    ("x = a.print", "p.name[x] p.operator[=] p.name[a] p.operator[.] p.name[print]"),
+    ('x = f"a{b}c" + "s"', 'p.name[x] p.operator[=] p.string[f"a{b}c"] p.operator[+] p.string["s"]'),
+    ("x = $NAME + $?", "p.name[x] p.operator[=] p.variable[$NAME] p.operator[+] p.variable[$?]"),
+    # keywords, soft keywords
+    ("if x: pass", "p.keyword[if] p.name[x] p.operator[:] p.keyword[pass]"),
+    ("match = 3", "p.name[match] p.operator[=] p.number[3]"),
+    ("match x:", "p.keyword[match] p.name[x] p.operator[:]"),
+    ("case _:", "p.keyword[case] p.name[_] p.operator[:]"),
+    ("type X = int", "p.keyword[type] p.name[X] p.operator[=] p.builtin[int]"),
+    ("type(x)", "p.name[type] p.operator[(] p.name[x] p.operator[)]"),
+    ("match.x = 1", "p.name[match] p.operator[.] p.name[x] p.operator[=] p.number[1]"),
+    # a `$ ` statement inside a block is a U list
+    (
+        "for f in fs: $ wc -l @(f)",
+        "p.keyword[for] p.name[f] p.keyword[in] p.name[fs] p.operator[:] sigil[$] u.command[wc] u.word[-l] form[@(] p.name[f] form[)]",
+    ),
+    (
+        "for i in x:\n    $ echo @(i)\n    y = 1",
+        "p.keyword[for] p.name[i] p.keyword[in] p.name[x] p.operator[:] sigil[$] u.command[echo] form[@(] p.name[i] form[)] p.name[y] p.operator[=] p.number[1]",
+    ),
+    ("@deco", "sigil[@] p.name[deco]"),
+    ("@@", "sigil[@@]"),
+    # comments
+    ("ls # c", "u.command[ls] comment[# c]"),
+    ("x = 1 # c", "p.name[x] p.operator[=] p.number[1] comment[# c]"),
+    # capture forms and value pipes
+    ("![-e make] |> .err", "form[![] form[-e] u.command[make] form[]] pipe[|>] p.operator[.] p.name[err]"),
+    ("j = !(make -j8)", "p.name[j] p.operator[=] form[!(] u.command[make] u.word[-j8] form[)]"),
+    ('@ "x" |$ cat', 'sigil[@] p.string["x"] pipe[|$] u.command[cat]'),
+    ("x |$ (cat; echo z)", "u.command[x] pipe[|$] u.operator[(] u.command[cat] u.operator[;] u.command[echo] u.word[z] u.operator[)]"),
+    ("jq . <| data", "u.command[jq] u.word[.] pipe[<|] p.name[data]"),
+    # errors: the scanner's diagnostics, over what they overlap
+    ("echo e> f", "u.command[echo] error[e>] u.word[f]"),
+    ("ls {a,b}", "u.command[ls] error[{a,b}]"),
+    ("x=1", "error[x=1]"),
+    (")", "error[)]"),
+    # nothing to show
+    ("", ""),
+    ("   ", ""),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), ROWS)
+def test_classes(text: str, expected: str) -> None:
+    assert render(text) == expected
+
+
+def test_a_file_that_starts_with_the_p_default() -> None:
+    assert render("x = 1", Mode.P) == "p.name[x] p.operator[=] p.number[1]"
+
+
+def test_zero_width_tokens_give_no_span() -> None:
+    text = "ls\n"
+    result = scan(SourceFile("t", text))
+    assert any(t.start == t.end for t in result.tokens)
+    assert all(s.start < s.end for s in spans(text, result))
+
+
+def test_styled_is_a_small_value() -> None:
+    assert Styled(0, 2, "u.command") == Styled(0, 2, "u.command")
+    assert not hasattr(Styled(0, 1, "x"), "__dict__")  # slots
+
+
+# --- properties -----------------------------------------------------------------
+
+
+def check_spans(text: str, default: Mode) -> None:
+    result = scan(SourceFile("t", text), default=default)
+    found = spans(text, result)
+    end = 0
+    for span in found:
+        assert 0 <= span.start < span.end <= len(text), (text, span)
+        assert span.start >= end, (text, found)  # in order, no overlap
+        end = span.end
+        if span.cls == "error":
+            continue
+        prefix = span.cls.partition(".")[0]
+        if prefix in ("u", "p"):
+            owners = [
+                t
+                for t in result.tokens
+                if t.kind is not Tok.ERROR
+                and t.start <= span.start
+                and span.end <= t.end
+            ]
+            assert any(t.mode.name.lower() == prefix for t in owners), (text, span)
+    covered = [(s.start, s.end) for s in found if s.cls == "error"]
+    for token in result.tokens:
+        if token.kind is Tok.ERROR and token.start < token.end:
+            assert any(a <= token.start and token.end <= b for a, b in covered), (
+                text,
+                token,
+            )
+
+
+@settings(max_examples=400, deadline=None)
+@given(text=st.lists(st.sampled_from(FRAGMENTS), min_size=1, max_size=12).map("".join))
+@pytest.mark.parametrize("default", [Mode.U, Mode.P])
+def test_spans_are_ordered_in_the_text_and_cover_the_errors(
+    text: str, default: Mode
+) -> None:
+    check_spans(text, default)
+
+
+@pytest.mark.parametrize("text", [*ALL, *SPEC_14, mixed_text(2000)])
+def test_every_example_gives_spans_without_an_exception(text: str) -> None:
+    check_spans(text, Mode.U)
+    check_spans(text + "\n", Mode.U)

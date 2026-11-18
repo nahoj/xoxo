@@ -1,0 +1,299 @@
+"""Highlighting classes: tokens to styled spans (ARCHITECTURE.md §12.1).
+
+A pure function of the scan. Everything is read from the token kinds, their mode and
+whether whitespace precedes them; the scanner already decided where words end, so
+nothing here re-reads the text except to tell the kind of a Python chunk (a keyword, a
+number, a name).
+"""
+
+import builtins
+import keyword
+from dataclasses import dataclass
+
+from xoxo.syntax.tokens import Mode, ScanResult, Tok, Token
+
+__all__ = ["Styled", "spans"]
+
+
+@dataclass(frozen=True, slots=True)
+class Styled:
+    """``text[start:end]`` has the class ``cls``: a dotted name whose first part is the
+    mode (`u.command`, `p.keyword`), or one that both modes share (`sigil`, `form`,
+    `pipe`, `comment`, `error`)."""
+
+    start: int
+    end: int
+    cls: str
+
+
+# Tokens that make up the text of a U word, and the class of each.
+_WORD_CLASS = {
+    Tok.W_TEXT: "u.word",
+    Tok.W_ESC: "u.escape",
+    Tok.DQ_ESC: "u.escape",
+    Tok.W_SQ: "u.string",
+    Tok.W_TSQ: "u.string",
+    Tok.DQ_OPEN: "u.string",
+    Tok.DQ_TEXT: "u.string",
+    Tok.DQ_CLOSE: "u.string",
+    Tok.VAR: "u.variable",
+    Tok.VAR_BRACED: "u.variable",
+    Tok.VAR_DEFAULT: "u.variable",
+    Tok.STATUS: "u.variable",
+}
+# The parts of a word that start it, and the inner ones that only continue it.
+_STARTS_WORD = frozenset(
+    {Tok.W_TEXT, Tok.W_ESC, Tok.W_SQ, Tok.W_TSQ, Tok.DQ_OPEN, Tok.VAR}
+    | {Tok.VAR_BRACED, Tok.VAR_DEFAULT, Tok.STATUS}
+)
+_INSIDE_QUOTES = frozenset({Tok.DQ_TEXT, Tok.DQ_ESC, Tok.DQ_CLOSE})
+_FORMS = frozenset(
+    {Tok.SUBST_OPEN, Tok.PSUBST_OPEN, Tok.RESULT_OPEN, Tok.JOB_OPEN, Tok.CAPTURE_FLAGS}
+)
+# After these a command name may follow.
+_COMMAND_NEXT = frozenset(
+    {
+        Tok.PIPE,
+        Tok.PIPE_AMP,
+        Tok.AND_AND,
+        Tok.OR_OR,
+        Tok.SEMI,
+        Tok.AMP,
+        Tok.BANG,
+        Tok.UPIPE,
+        Tok.OPEN_U,
+        Tok.STMT_U,
+    }
+)
+_OPERATOR_CLASS = {
+    Tok.PIPE: "u.operator",
+    Tok.PIPE_AMP: "u.operator",
+    Tok.AND_AND: "u.operator",
+    Tok.OR_OR: "u.operator",
+    Tok.SEMI: "u.operator",
+    Tok.AMP: "u.operator",
+    Tok.BANG: "u.operator",
+    Tok.GROUP_OPEN: "u.operator",
+    Tok.REDIR: "u.redirect",
+    Tok.ENV_ASSIGN: "u.assign",
+    Tok.OPEN_U: "sigil",
+    Tok.OPEN_P: "sigil",
+    Tok.DECORATOR_AT: "sigil",
+    Tok.FILE_DEFAULT_P: "sigil",
+    Tok.VPIPE: "pipe",
+    Tok.LPIPE: "pipe",
+    Tok.UPIPE: "pipe",
+    Tok.COMMENT: "comment",
+    Tok.PY_STR: "p.string",
+    Tok.PY_OPEN: "p.operator",
+    Tok.PY_CLOSE: "p.operator",
+    Tok.HEADER_COLON: "p.operator",
+    Tok.ERROR: "error",
+}
+
+_SOFT_KEYWORDS = frozenset({"match", "case", "type"})
+_BUILTIN_VALUES = frozenset({"True", "False", "None"})
+_BUILTINS = frozenset(dir(builtins))
+# What may follow a soft keyword that is really a name (`match = 3`, `match.x`).
+_NOT_AFTER_SOFT = frozenset(
+    {"=", ".", ",", ":", ")", "]", "}", ";", "+=", "-=", "*=", "/=", "|=", "&="}
+)
+
+
+class _List:
+    """The state of one U list while the tokens are read."""
+
+    __slots__ = ("cmd_pos", "group", "in_word", "redir", "word")
+
+    def __init__(self, *, group: bool = False) -> None:
+        self.group = group  # opened by a group's `(`, closed by its `)`
+        self.cmd_pos = True  # the next word is a command name
+        self.in_word = False  # the previous token was part of a word
+        self.redir = False  # the next word is a redirection target
+        self.word = "arg"  # the word being read: command, arg or target
+
+
+def _python_class(token: Token, text: str, previous: str, soft: bool) -> str:
+    """The class of a Python chunk: from its text, the one thing that is not a token
+    kind (the scanner does not split keywords from names)."""
+    word = text[token.start : token.end]
+    if word in _BUILTIN_VALUES:
+        return "p.builtin"
+    if previous == ".":
+        return "p.name"
+    if word in _SOFT_KEYWORDS:
+        return "p.keyword" if soft else "p.name"
+    if keyword.iskeyword(word):
+        return "p.keyword"
+    if word in _BUILTINS:
+        return "p.builtin"
+    first = word[:1]
+    if first.isdigit() or (first == "." and word[1:2].isdigit()):
+        return "p.number"
+    if first.isidentifier():
+        return "p.name"
+    return "p.operator"
+
+
+def _soft_keyword_starts(tokens: list[Token], i: int, text: str) -> bool:
+    """Whether the `match`, `case` or `type` at ``tokens[i]``, first of its statement,
+    is a keyword: a compound header with a colon for the first two, a name after it
+    for `type`; `match = 3`, `type(x)` and `match.x` are names."""
+    word = text[tokens[i].start : tokens[i].end]
+    j = i + 1
+    nxt = tokens[j] if j < len(tokens) else None
+    if nxt is None or nxt.kind in (Tok.NEWLINE, Tok.STMT_P, Tok.STMT_U, Tok.COMMENT):
+        return False
+    after = text[nxt.start : nxt.end]
+    if after in _NOT_AFTER_SOFT:
+        return False
+    if word == "type":
+        return nxt.kind is Tok.PY and after.isidentifier()
+    while j < len(tokens) and tokens[j].kind not in (Tok.STMT_P, Tok.STMT_U):
+        if tokens[j].kind is Tok.HEADER_COLON:
+            return True
+        j += 1
+    return False
+
+
+def spans(text: str, result: ScanResult) -> list[Styled]:
+    """The styled spans of ``text``, in order, not overlapping, from its scan. Text that
+    no span covers is plain. Zero-width tokens give none; an ``ERROR`` token wins over
+    what it overlaps."""
+    tokens = result.tokens
+    out: list[Styled] = []
+    errors: list[tuple[int, int]] = []
+    stack = [_List()]
+    py = _PythonState()
+    for i, token in enumerate(tokens):
+        kind = token.kind
+        if kind in (Tok.STMT_U, Tok.STMT_P):
+            stack = [_List()]
+            py = _PythonState(statement_start=kind is Tok.STMT_P)
+            continue
+        if kind is Tok.PY:
+            soft = py.statement_start and _soft_keyword_starts(tokens, i, text)
+            cls: str | None = _python_class(token, text, py.previous, soft)
+            py = _PythonState(previous=text[token.start : token.end])
+        elif kind is Tok.CLOSE:
+            cls = _close(stack)
+        elif kind in _FORMS or kind is Tok.GROUP_OPEN:
+            cls = _open_form(stack, token)
+        elif kind in _WORD_CLASS or kind in _INSIDE_QUOTES:
+            cls = _word_part(stack[-1], token)
+        else:
+            cls = _OPERATOR_CLASS.get(kind)
+            _after_operator(stack[-1], kind)
+            if kind in (Tok.OPEN_P, Tok.DECORATOR_AT):
+                py = _PythonState()
+            elif token.mode is Mode.P:
+                py = _PythonState(previous="\0")  # not a name, not the start
+        if cls is None or token.start == token.end:
+            continue
+        # A `;` in Python text is a Python operator: the mode of the token decides.
+        if cls[:2] in ("u.", "p.") and cls[0] != token.mode.name.lower():
+            cls = f"{token.mode.name.lower()}.{cls[2:]}"
+        if kind is Tok.ERROR:
+            errors.append((token.start, token.end))
+        else:
+            out.append(Styled(token.start, token.end, cls))
+    return _with_errors(out, errors)
+
+
+@dataclass(slots=True)
+class _PythonState:
+    previous: str = ""  # the text of the previous Python chunk, `.` makes a name
+    statement_start: bool = False  # the next chunk is the first of its statement
+
+
+def _open_form(stack: list[_List], token: Token) -> str:
+    """`$(`, `![`, `!(`, `@(`, the flags after them, and a group's `(`: a form starts
+    (or continues) a word in the list it is in; the first four also open a list."""
+    kind = token.kind
+    top = stack[-1]
+    if kind is Tok.CAPTURE_FLAGS:
+        return "form"
+    if kind is Tok.GROUP_OPEN:
+        top.cmd_pos = False  # the group stands where a command would
+        top.in_word = False
+    else:
+        _start_or_continue_word(top, token)
+    stack.append(_List(group=kind is Tok.GROUP_OPEN))
+    return "u.operator" if kind is Tok.GROUP_OPEN else "form"
+
+
+def _close(stack: list[_List]) -> str:
+    """`)` or `]`: it closes the innermost form; the word it was part of goes on."""
+    if len(stack) == 1:
+        return "u.operator"  # an unbalanced closer; the scanner reports it
+    return "u.operator" if stack.pop().group else "form"
+
+
+def _start_or_continue_word(top: _List, token: Token) -> None:
+    if not top.in_word or token.space_before:
+        top.word = _next_word_kind(top)
+    top.in_word = True
+
+
+def _word_part(top: _List, token: Token) -> str:
+    """The class of a piece of a word: the command class wins for every part of a
+    command's first word (but for escapes, which keep theirs)."""
+    kind = token.kind
+    if token.mode is Mode.P:  # `$NAME` and `$?` in Python text are values, not words
+        return "p.variable"
+    if kind not in _INSIDE_QUOTES:
+        _start_or_continue_word(top, token)
+    cls = _WORD_CLASS[kind]
+    if top.word == "command" and cls != "u.escape":
+        return "u.command"
+    return cls
+
+
+def _next_word_kind(top: _List) -> str:
+    """What the word that starts now is: a redirection's target, the command's name,
+    or an argument (the value of a `NAME=` prefix is one too)."""
+    if top.redir:
+        top.redir = False
+        return "target"
+    if top.cmd_pos:
+        top.cmd_pos = False
+        return "command"
+    return "arg"
+
+
+def _after_operator(top: _List, kind: Tok) -> None:
+    top.in_word = False
+    if kind in _COMMAND_NEXT:
+        top.cmd_pos = True
+        top.redir = False
+    elif kind is Tok.REDIR:
+        top.redir = True
+    elif kind is Tok.ENV_ASSIGN:  # the next part is its value, in the same word
+        top.in_word = True
+        top.word = "arg"
+
+
+def _with_errors(out: list[Styled], errors: list[tuple[int, int]]) -> list[Styled]:
+    """``out`` with each error range as an ``error`` span and the parts of earlier
+    spans under it cut away."""
+    if not errors:
+        return out
+    merged: list[tuple[int, int]] = []
+    for start, end in sorted(errors):
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(end, merged[-1][1]))
+        else:
+            merged.append((start, end))
+    result: list[Styled] = [Styled(s, e, "error") for s, e in merged]
+    for span in out:
+        start = span.start
+        for err_start, err_end in merged:
+            if err_end <= start or err_start >= span.end:
+                continue
+            if err_start > start:
+                result.append(Styled(start, err_start, span.cls))
+            start = max(start, err_end)
+        if start < span.end:
+            result.append(Styled(start, span.end, span.cls))
+    result.sort(key=lambda s: s.start)
+    return result

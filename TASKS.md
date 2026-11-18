@@ -2717,7 +2717,7 @@ user code (A§13.9).
 - [x] T8.0b M7 review fixes: job lines
 - [x] T8.0c M7 review fixes: line editing, history file, `cd -`
 - [x] T8.0d M7 review fixes: test isolation and tidying
-- [ ] T8.1 Highlighting classes (`syntax.highlight`)
+- [x] T8.1 Highlighting classes (`syntax.highlight`)
 - [ ] T8.2 Highlighting in the REPL (`shell.lexer`, shared scan, F8)
 - [ ] T8.3 jedi: measurement and design check
 - [ ] T8.4 Shadow Python (`completion.shadow`)

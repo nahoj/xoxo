@@ -1462,10 +1462,10 @@ no parser (a parser error shows on Enter, as today).
   flags, `$ `, `|$ `, skipping `NAME=value` words and redirections with their targets),
   `u.word`, `u.string` (`'…'`, `"…"` and triple forms), `u.escape`, `u.variable`
   (`$NAME`, `${…}`, `$?`), `u.operator` (`|`, `|&`, `&&`, `||`, `;`, `&`, `!`), `u.redirect`,
-  `u.assign` (`NAME=`). P: `p.keyword` (`keyword.kwlist`, and `match`, `case`, `type`
+  `u.assign` (`NAME=`); a group's `(` and `)` are `u.operator`. P: `p.keyword` (`keyword.kwlist`, and `match`, `case`, `type`
   where they start a statement), `p.builtin`
   (`True`, `False`, `None` and the names of `builtins`), `p.number`, `p.string`
-  (`PY_STR`), `p.operator`, `p.name`. Both: `sigil` (`$ `, `@ `, `@@`, the decorator
+  (`PY_STR`), `p.operator`, `p.name`, `p.variable` (`$NAME`, `$?` in Python text; T8.1). Both: `sigil` (`$ `, `@ `, `@@`, the decorator
   `@`), `form` (`$(`, `@(`, `![`, `!(`, their `)`/`]`, `CAPTURE_FLAGS`), `pipe` (`|>`,
   `<|`, `|$ `), `comment`, `error` (an `ERROR` token: the scanner's diagnostics, the
   only errors shown while typing). A word made of several parts gets one class per
