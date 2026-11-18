@@ -4863,8 +4863,13 @@ manual run uses temp `HOME`/`XDG_*`/`TMPDIR`, given to xoxo only, never to `uv`
      - Micromamba is an alternative: xonsh's install docs recommend it for the same reason.
      - xoxo brings its own xonsh (`xonsh==0.25.*`). Do not install it into an existing
        xonsh environment; the two coexist, and xoxo does not read xonsh's rc files.
-     - Imports at the prompt come from xoxo's own environment: add libraries with
-       `uv tool install --managed-python --with requests .`.
+     - Imports at the prompt come from xoxo's own environment. Two ways to add
+       libraries: directly, `uv tool install --managed-python --with requests --with
+       rich .`; or listed in an unversioned file, one requirement per line, at the
+       conventional path `~/.config/xoxo/requirements.txt`, then `uv tool install
+       --managed-python --with-requirements ~/.config/xoxo/requirements.txt .`. After
+       editing the file, run the same command again: uv keeps the list it installed, not
+       the file's path.
 - **Refs**: decision 6, A§7 strings, the tooling section, Conventions.
 - **Pitfalls**: do not edit history (review outcomes, met exit criteria, dated NOTES
   files). `uv lock` under a temp HOME once rewrote `uv.lock` wrongly: run it with the
