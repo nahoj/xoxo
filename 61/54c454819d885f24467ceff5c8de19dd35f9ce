@@ -1,0 +1,37 @@
+src/xoxo/completion/shadow.py
+  s_ed4e6d14fca635::t_68c4b295be22a3 5-8,15,29-44,52-56,58,63-64,73,122-124,133-134,149-152,157-160,162-168,170-171,173-258,276-284,286-334,336-344,355-356
+  s_ed4e6d14fca635::t_18b2edfe60c700 275
+  s_ed4e6d14fca635::t_7319a5b3f147b9 12,70,80-82,285,335,345-354,357-368,370-399
+  s_ed4e6d14fca635::t_10fba79e61d429 57,59-60,65-69,71-72
+ARCHITECTURE.md
+  s_ed4e6d14fca635::t_568bf52db133d2 1775-1783
+tests/e2e/README.md
+  s_ed4e6d14fca635::t_f07510b79c75c0 124-125
+tests/completion/test_shadow.py
+  s_ed4e6d14fca635::t_67c327d382ece1 47-56,58-62
+  s_ed4e6d14fca635::t_f648c1ffec37b9 57,70-71
+tests/completion/test_jedi.py
+  s_ed4e6d14fca635::t_b68c7a9c15eaa7 76-82
+tests/completion/contexts.py
+  s_ed4e6d14fca635::t_67c327d382ece1 310-324,326-338
+src/xoxo/completion/analyze_p.py
+  s_ed4e6d14fca635::t_18b2edfe60c700 124,138-141,162
+TASKS.md
+  s_ed4e6d14fca635::t_f07510b79c75c0 2725
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6154c454819d885f24467ceff5c8de19dd35f9ce",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
