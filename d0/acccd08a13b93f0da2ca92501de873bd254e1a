@@ -1,0 +1,43 @@
+tests/shell/test_keys.py
+  s_c11e7b327fd6a6::t_730bbe0d7b3630 188
+  s_c11e7b327fd6a6::t_6e8ac49c6ea41b 4,9-10,12-18,157-187,189-208
+  s_c11e7b327fd6a6::t_90c57d29af1c49 5,19-21
+src/xoxo/shell/keys.py
+  s_c11e7b327fd6a6::t_30b1839764cd95 4
+  s_c11e7b327fd6a6::t_c3b7216092b418 122-124,126-127,134
+  s_c11e7b327fd6a6::t_8f24a5a30f1af7 11-14
+  s_c11e7b327fd6a6::t_82ff30a93831ff 96-99,103-105,110-114
+XONSH.md
+  s_c11e7b327fd6a6::t_8ed509c4ffbfe9 179
+src/xoxo/config.py
+  s_c11e7b327fd6a6::t_48ce56d7fd3323 7
+  s_c11e7b327fd6a6::t_0f49667b46d042 39-42
+ARCHITECTURE.md
+  s_c11e7b327fd6a6::t_8ed509c4ffbfe9 1556-1561,2281
+src/xoxo/shell/repl.py
+  s_c11e7b327fd6a6::t_90c57d29af1c49 13,88
+  s_c11e7b327fd6a6::t_d0bb5308cb93ea 87,89-96,98-112
+  s_c11e7b327fd6a6::t_f9d09f75f321ed 15
+examples/rc.xo
+  s_c11e7b327fd6a6::t_6473c9ecbe13bc 44-48,50-57
+  s_c11e7b327fd6a6::t_5ccd55622bce53 49
+tests/e2e/test_repl.py
+  s_c11e7b327fd6a6::t_6e8ac49c6ea41b 772-808,812-819,826-828
+  s_c11e7b327fd6a6::t_327f5e2da09d1f 809-811,820-825
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d0acccd08a13b93f0da2ca92501de873bd254e1a",
+  "prompts": {},
+  "sessions": {
+    "s_c11e7b327fd6a6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5503fca8-69ac-4ee6-bd36-aa9078cb50c9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
