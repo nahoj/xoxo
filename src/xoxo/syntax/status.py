@@ -63,7 +63,9 @@ def status(text: str) -> InputStatus:
 
 def continuation_indent(text: str) -> str:
     """The leading whitespace of the line that continues an incomplete ``text``: that
-    of its last line, and four spaces more after the colon of a compound header."""
+    of its last line, and four spaces more after the colon of a compound header, unless
+    the last line is already indented past the header's own line (the empty first line
+    of its block)."""
     last_line = text.rsplit("\n", 1)[-1]
     indent = last_line[: len(last_line) - len(last_line.lstrip(" \t"))]
     tokens = [
@@ -72,7 +74,11 @@ def continuation_indent(text: str) -> str:
         if t.kind not in _INSIGNIFICANT
     ]
     if tokens and tokens[-1].kind is Tok.HEADER_COLON:
-        return indent + INDENT_STEP
+        header_start = text.rfind("\n", 0, tokens[-1].start) + 1
+        header_line = text[header_start : tokens[-1].start]
+        header_indent = header_line[: len(header_line) - len(header_line.lstrip(" \t"))]
+        if len(indent) <= len(header_indent):
+            return indent + INDENT_STEP
     return indent
 
 

@@ -41,6 +41,7 @@ AT_THE_END = [
     ("if x: y()", True, "if x: y()"),
     ("make 2>", True, "make 2>"),
     ("echo $", True, "echo $"),  # an invalid input is accepted, to show its error
+    ("if x:\n    ", False, "if x:\n    \n    "),
 ]
 
 
@@ -51,13 +52,26 @@ def test_enter_at_the_end(text: str, accepted: bool, after: str) -> None:
     assert buffer.cursor_position == len(buffer.text)
 
 
-def test_enter_elsewhere_inserts_a_newline() -> None:
-    buffer = press_enter("echo a", cursor=4)
-    assert (buffer.accepted, buffer.text, buffer.cursor_position) == (
-        False,
-        "echo\n a",
-        5,
-    )
+# (text, cursor, accepted, text after)
+ELSEWHERE = [
+    ("echo abc", 6, True, "echo abc"),
+    ("echo abc", 0, True, "echo abc"),
+    ("if x: y()", 3, True, "if x: y()"),
+    ("echo $", 2, True, "echo $"),
+    ("ls |", 2, False, "ls\n |"),
+    ("echo 'a b", 7, False, "echo 'a\n b"),
+    ("ls |\ngrep py", 2, False, "ls\n |\ngrep py"),
+    ("ls |\ngrep py", 8, True, "ls |\ngrep py"),
+    ("if x:\n    y()\n    ", 2, False, "if\n x:\n    y()\n    "),
+    ("if x:\n    y()\n    ", 12, True, "if x:\n    y()\n    "),
+    ("echo a\necho b", 4, False, "echo\n a\necho b"),
+]
+
+
+@pytest.mark.parametrize(("text", "cursor", "accepted", "after"), ELSEWHERE)
+def test_enter_elsewhere(text: str, cursor: int, accepted: bool, after: str) -> None:
+    buffer = press_enter(text, cursor)
+    assert (buffer.accepted, buffer.text) == (accepted, after)
 
 
 def test_enter_with_a_selected_candidate_accepts_the_candidate() -> None:

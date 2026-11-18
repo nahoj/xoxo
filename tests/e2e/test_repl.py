@@ -168,15 +168,25 @@ def test_alt_enter_inserts_a_newline_in_a_whole_input(
     assert ran == ["echo a\necho b"]
 
 
-def test_enter_in_the_middle_of_the_text_inserts_a_newline(
+def test_enter_in_the_middle_of_a_whole_line_runs_it(
     repl: tuple[Repl, Any], ran: list[str], capfd: pytest.CaptureFixture[str]
 ) -> None:
     shell, pipe = repl
-    left, ctrl_e = "\x1b[D", "\x05"
-    pipe.send_text(f"echo ab{left}{ENTER}{ctrl_e}{ENTER}{CTRL_D}")
+    left = "\x1b[D"
+    pipe.send_text(f"echo abc{left}{left}{ENTER}{CTRL_D}")
     shell.run()
-    assert ran == ["echo a\nb"]  # the first Enter did not run `echo ab`
-    assert capfd.readouterr().out == "a\n"
+    assert ran == ["echo abc"]
+    assert capfd.readouterr().out == "abc\n"
+
+
+def test_enter_in_the_middle_of_an_incomplete_input_inserts_a_newline(
+    repl: tuple[Repl, Any], ran: list[str]
+) -> None:
+    shell, pipe = repl
+    left = "\x1b[D"
+    pipe.send_text(f"ls |{left}{left}{ENTER}\x03{CTRL_D}")
+    shell.run()
+    assert ran == []  # Enter at `ls|` only split the line: nothing ran
 
 
 # --- display (T5.9) ----------------------------------------------------------------

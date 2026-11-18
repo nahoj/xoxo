@@ -118,7 +118,8 @@ files are not read.
 
 History is prompt_toolkit's own: a file at `$XDG_STATE_HOME/xoxo/history`
 (`~/.local/state/xoxo/history`), Up and Down, `^R` for the search, Right arrow to accept
-the grey suggestion. atuin does not record xoxo's commands yet: it needs shell hooks
+the grey suggestion. Enter runs the input when it is whole, wherever the cursor is on
+its last line; Alt+Enter always starts a new line. atuin does not record xoxo's commands yet: it needs shell hooks
 that xoxo does not have.
 
 Tab completes command names, paths (also after `--opt=`), `$VARIABLES`, `~user`, Python

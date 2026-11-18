@@ -78,7 +78,8 @@ Each gives the keys, then what to see.
     the prompt, intact. Same for `vim` or `htop`.
 
 13. **A multi-line block.** Type `for i in range(2):` ⏎: the next line is indented by
-    four spaces and has no prompt text. `$ echo item @(i)` ⏎, then an empty ⏎: the
+    four spaces and has no prompt text (⏎ again on that still-empty line keeps four
+    spaces, not eight). `$ echo item @(i)` ⏎, then an empty ⏎: the
     block runs (`item 0`, `item 1`). Also `echo a |` ⏎ continues the line; `echo "a`
     ⏎ continues inside the quote.
 
@@ -145,3 +146,7 @@ Each gives the keys, then what to see.
 
 23. **Names bound by a header** (decision 96). `from pathlib import Path` ⏎, `ps =
     [Path("x")]` ⏎, `for p in ps: p.na` Tab completes `name`.
+
+24. **Enter in the middle of a line** (decision 97). Type `echo abc`, ArrowLeft twice,
+    ⏎: `abc` is printed. Type `echo a`, Alt+Enter, `echo b`, ArrowUp, ⏎: a third line
+    starts (text is below the cursor), nothing runs.

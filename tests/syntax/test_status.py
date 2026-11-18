@@ -185,6 +185,8 @@ INDENTS = [
     ("if a: @ for b in c:", "    "),
     ("    if a: for b in c:", "        "),
     ("if a: for b in c:\n    f(b)", "    "),
+    ("for i in r:\n    ", "    "),  # Enter on the block's empty first line
+    ("if a: for b in c:\n    ", "    "),
 ]
 
 

@@ -14,15 +14,20 @@ from xoxo.syntax import InputStatus, continuation_indent, status
 
 
 def handle_enter(buffer: Buffer) -> None:
-    """Enter: accept a candidate of the open menu; at the end of the text, run the
-    input if it is whole and continue it on a new indented line if it is not; anywhere
-    else, insert a newline."""
+    """Enter: accept a candidate of the open menu; run the whole input when only blanks
+    follow the cursor's line and it is whole (wherever the cursor is on that line);
+    otherwise continue it: at the end of the text on a new indented line, elsewhere
+    with a newline at the cursor."""
     if buffer.complete_state is not None and buffer.complete_state.current_completion:
         buffer.complete_state = None  # the candidate is already in the text
         return
     text = buffer.text
-    at_end = buffer.cursor_position == len(text)
-    if at_end and status(text) is not InputStatus.INCOMPLETE:
+    cursor = buffer.cursor_position
+    at_end = cursor == len(text)
+    input_status = status(text)
+    line_end = text.find("\n", cursor)
+    on_last_line = line_end < 0 or not text[line_end:].strip()
+    if on_last_line and input_status is not InputStatus.INCOMPLETE:
         buffer.validate_and_handle()  # an invalid input is accepted: its error shows
     elif at_end:
         buffer.insert_text("\n" + continuation_indent(text))
