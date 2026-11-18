@@ -1,0 +1,29 @@
+TASKS.md
+  s_ed4e6d14fca635::t_1d45e33f8a93a8 2722,3089,3093,3102-3103
+pyproject.toml
+  s_ed4e6d14fca635::t_f4d3c9fe76a248 14
+ARCHITECTURE.md
+  s_ed4e6d14fca635::t_1d45e33f8a93a8 1711,1751-1752,1790-1797,1808-1811,1813-1814,1830-1832,2065
+NOTES/2026-11-19_jedi-measurement.md
+  s_ed4e6d14fca635::t_c6e0a12ddf00b7 1-607
+NOTES/STATUS.md
+  s_ed4e6d14fca635::t_50822b61a01d88 114-119
+uv.lock
+  s_ed4e6d14fca635::t_0ddc1982917938 212-223,406-414,664,680
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8a1eb2e2b6c6740548ff9c6a7e702c25153d1987",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
