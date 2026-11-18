@@ -1,0 +1,47 @@
+src/xoxo/syntax/pylex.py
+  s_6c29f50156cd3e::t_68657e1cb62ada 4
+pyproject.toml
+  s_6c29f50156cd3e::t_68657e1cb62ada 10
+  s_6c29f50156cd3e::t_75e4d6a4b9437e 44-46
+ARCHITECTURE.md
+  s_6c29f50156cd3e::t_6906952388235f 129,781,2035-2036,2374-2375,2390,2420
+TASKS.md
+  s_6c29f50156cd3e::t_6906952388235f 41-42,69,4663
+src/xoxo/completion/providers/jedi.py
+  s_6c29f50156cd3e::t_89c136fa20bb49 49-50
+  s_6c29f50156cd3e::t_6906952388235f 87
+tests/completion/test_perf.py
+  s_6c29f50156cd3e::t_68657e1cb62ada 85-86
+NOTES/STATUS.md
+  s_6c29f50156cd3e::t_bbb37aa4fb9a1c 32,85
+  s_6c29f50156cd3e::t_e77f1a3fcdaae3 131-132
+tests/e2e/test_pty.py
+  s_6c29f50156cd3e::t_68657e1cb62ada 43
+  s_6c29f50156cd3e::t_6cbae49e1fc3f9 24-26
+XONSH.md
+  s_6c29f50156cd3e::t_68657e1cb62ada 157
+README.md
+  s_6c29f50156cd3e::t_6906952388235f 18-39
+tests/e2e/README.md
+  s_6c29f50156cd3e::t_68657e1cb62ada 17
+.github/workflows/test.yml
+  s_6c29f50156cd3e::t_68657e1cb62ada 15,28
+uv.lock
+  s_6c29f50156cd3e::t_0e1c4ead8ce596 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2967a7c99086c82632a583f6d788315e997b8dd8",
+  "prompts": {},
+  "sessions": {
+    "s_6c29f50156cd3e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b70495b-4cd8-4025-b30a-dafda233ac75",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
