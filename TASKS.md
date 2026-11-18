@@ -4166,7 +4166,7 @@ timing row promises only what the code controls, and excuses the rest by evidenc
 - [x] T11.3 Completion: one candidate, smart case through carapace, xonsh's builtins
 - [ ] T11.4 Runtime names and two messages: `from xoxo import CommandError`, a bare `$(…)`, `@if`
 - [ ] T11.5 `source FILE` runs a xoxo file
-- [ ] T11.6 Tests: no `pty.fork` in a threaded process
+- [x] T11.6 Tests: no `pty.fork` in a threaded process
 - [ ] T11.7 M11 end to end
 
 Planned by the direction session after M10 (2026-11-18), from the author's notes of

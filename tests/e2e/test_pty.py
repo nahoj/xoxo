@@ -2,7 +2,6 @@
 
 import contextlib
 import os
-import pty
 import re
 import select
 import signal
@@ -19,6 +18,42 @@ pytestmark = pytest.mark.e2e
 ANSI = re.compile(rb"\x1b(\[[0-?]*[ -/]*[@-~]|\][^\x07]*\x07|.)")
 
 
+def spawn_on_a_pty(cwd: Path, env: dict[str, str]) -> tuple[int, int]:
+    """Start ``python -m xoxo`` in ``cwd`` as a session leader whose controlling
+    terminal is a new pty; returns (pid, the master's fd). Not ``pty.fork()``: the test
+    process has threads, and Python code would run in the forked child (Python 3.12+
+    warns). ``setsid`` comes before the file actions, so opening the slave makes it
+    the child's controlling terminal; ``sh`` only changes directory and execs."""
+    master, slave = os.openpty()
+    try:
+        name = os.ttyname(slave)
+        actions = [
+            (os.POSIX_SPAWN_OPEN, 0, name, os.O_RDWR, 0),
+            (os.POSIX_SPAWN_DUP2, 0, 1),
+            (os.POSIX_SPAWN_DUP2, 0, 2),
+        ]
+        pid = os.posix_spawn(
+            "/bin/sh",
+            [
+                "sh",
+                "-c",
+                'cd "$1" && exec "$2" -m xoxo',
+                "sh",
+                str(cwd),
+                sys.executable,
+            ],
+            env,
+            file_actions=actions,
+            setsid=True,
+        )
+    except BaseException:
+        os.close(master)
+        raise
+    finally:
+        os.close(slave)
+    return pid, master
+
+
 def test_ctrl_d_during_the_warm_up_exits_and_leaves_no_temp_dir(tmp_path: Path) -> None:
     """T9.0c: ^D 0.3 s after the first prompt, with an empty jedi cache (so the warm-up
     is running), ends the process with status 0 within 10 s."""
@@ -28,10 +63,7 @@ def test_ctrl_d_during_the_warm_up_exits_and_leaves_no_temp_dir(tmp_path: Path) 
     env = {**os.environ, **{n: str(state / n.lower()) for n in STATE_VARS}}
     env.update(HOME=str(state), TMPDIR=str(temp), TERM="xterm-256color")
     state.mkdir()
-    pid, fd = pty.fork()
-    if pid == 0:  # pragma: no cover - the child
-        os.chdir(state)
-        os.execve(sys.executable, [sys.executable, "-m", "xoxo"], env)
+    pid, fd = spawn_on_a_pty(state, env)
     try:
         deadline = time.monotonic() + 30
         seen, sent = b"", False
@@ -66,4 +98,41 @@ def test_ctrl_d_during_the_warm_up_exits_and_leaves_no_temp_dir(tmp_path: Path) 
             os.waitpid(pid, 0)
         except (ProcessLookupError, ChildProcessError):
             pass
+        os.close(fd)
+
+
+def test_the_child_has_the_pty_as_its_controlling_terminal(tmp_path: Path) -> None:
+    """T11.6: the shell is its terminal's foreground process group (job control works)."""
+    state = tmp_path / "home"
+    state.mkdir()
+    env = {**os.environ, **{n: str(state / n.lower()) for n in STATE_VARS}}
+    env.update(HOME=str(state), TMPDIR=str(tmp_path), TERM="xterm-256color")
+    pid, fd = spawn_on_a_pty(state, env)
+    try:
+        deadline = time.monotonic() + 30
+        seen, sent = b"", False
+        while time.monotonic() < deadline:
+            ready, _, _ = select.select([fd], [], [], 0.05)
+            if not ready:
+                continue
+            data = os.read(fd, 65536)
+            seen += data
+            if b"\x1b[6n" in data:
+                os.write(fd, b"\x1b[1;1R")
+            text = ANSI.sub(b"", seen)
+            if not sent and b"xoxo$" in text:
+                time.sleep(0.3)
+                os.write(
+                    fd,
+                    b'@ __import__("os").tcgetpgrp(0) == __import__("os").getpgrp()\r',
+                )
+                sent = True
+            if sent and b"True" in text.split(b"getpgrp()", 1)[-1]:
+                break
+        else:
+            pytest.fail(f"no `True` in 30 s: {ANSI.sub(b'', seen)!r}")
+    finally:
+        with contextlib.suppress(ProcessLookupError, ChildProcessError):
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
         os.close(fd)

@@ -36,6 +36,8 @@ packages = ["src/xoxo"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-m 'not perf'"
+# A fork of the threaded test process (`pty.fork`) must not come back unseen (T11.6).
+filterwarnings = ["error:.*use of forkpty\\(\\) may lead to deadlocks:DeprecationWarning"]
 
 [tool.ruff]
 extend-exclude = ["*.md"]
