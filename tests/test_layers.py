@@ -36,6 +36,8 @@ INTERNAL: dict[str, tuple[str, ...]] = {
     ),
     "xoxo.cli": ("xoxo.shell", "xoxo.compiler", "xoxo.syntax"),
     "xoxo.config": (),
+    # the package module itself (an exact match, see `violations`): the lazy names
+    "xoxo": ("xoxo.runtime.types",),
 }
 
 # Third-party packages and the modules allowed to import them.
@@ -72,7 +74,11 @@ def _imported_modules(module: str, tree: ast.AST, *, is_package: bool) -> list[s
 def violations(module: str, source: str, *, is_package: bool = False) -> list[str]:
     """Rule violations of one module, as readable messages."""
     allowed = next(
-        (v for k, v in INTERNAL.items() if _within(module, k)),
+        (
+            v
+            for k, v in INTERNAL.items()
+            if _within(module, k) and (k != "xoxo" or module == "xoxo")
+        ),
         None,
     )
     if allowed is None:
@@ -103,8 +109,8 @@ def _modules() -> list[tuple[str, Path]]:
 def test_module_respects_layers(module: str, path: Path) -> None:
     is_package = module.endswith(".__init__")
     name = module.removesuffix(".__init__")
-    if name in ("xoxo", "xoxo.__main__"):
-        return  # root files: version and entry point
+    if name == "xoxo.__main__":
+        return  # the entry point
     assert violations(name, path.read_text(), is_package=is_package) == []
 
 
@@ -128,6 +134,10 @@ BAD_MODULES = [
     ("xoxo.completion.providers.jedi", "import jedi", ""),
     ("xoxo.shell.startup", "import xoxo.runtime.xonsh_backend", ""),
     ("xoxo.compiler.lower", "import ast\nfrom xoxo import __version__", ""),
+    ("xoxo", "from xoxo.runtime.types import Result", ""),
+    ("xoxo", "import xoxo.runtime.ops", "imports xoxo.runtime.ops"),
+    ("xoxo", "import xoxo.shell", "imports xoxo.shell"),
+    ("xoxo.unknown", "import xoxo.runtime.types", "not covered"),
 ]
 
 

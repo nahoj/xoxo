@@ -5,6 +5,7 @@ character of a statement (the `![`/`!(` half of rule 6 comes before the look-ahe
 is a pure function of the text: the scanner calls it and acts on the answer.
 """
 
+import keyword as _pykeyword
 import re
 from dataclasses import dataclass
 
@@ -57,6 +58,7 @@ class Start:
     alias: tuple[int, int, str] | None = (
         None  # `@name text`: (start, end, name) of text
     )
+    at_keyword: str = ""  # `@if …`: the hard keyword typed right after the `@`
 
 
 def classify_statement(
@@ -88,6 +90,9 @@ def classify_statement(
         if after == "@":
             return _file_default(text, pos, eof_is_eol, first_in_file)
         if after.isidentifier():
+            typed = _at_keyword(text, pos, eof_is_eol)
+            if typed:
+                return Start(Mode.P, Tok.DECORATOR_AT, pos + 1, at_keyword=typed)
             return Start(
                 Mode.P, Tok.DECORATOR_AT, pos + 1, alias=_alias_text(text, pos)
             )
@@ -128,6 +133,20 @@ def _header(text: str, pos: int, keyword: str) -> str:
         if text.startswith(":", rest):
             return ""
     return keyword
+
+
+def _at_keyword(text: str, pos: int, eof_is_eol: bool) -> str:
+    """The hard Python keyword that follows the `@` at ``pos`` directly (`@if a:`), or
+    ''. `@if` is never a decorator, whatever follows; at the end of a prefix the word
+    may still grow (`@iffy`), so it counts only for a complete text."""
+    name = _DECORATOR_NAME.match(text, pos + 1)
+    assert name is not None
+    first = name.group().partition(".")[0]
+    if not _pykeyword.iskeyword(first):
+        return ""
+    if pos + 1 + len(first) == len(text) and not eof_is_eol:
+        return ""
+    return first
 
 
 def _alias_text(text: str, pos: int) -> tuple[int, int, str] | None:

@@ -88,7 +88,7 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 | … in a script | raises if the *last executed* command of the statement failed: `test -f x && source x` raises when `x` is missing | raises if the *last operand* failed, statically, like bash `set -e`: the same line does not raise |
 | `$(failing)` | raises | raises `CommandError` |
 | `![…]`, `!(…)` | never raise | `![…]` and `Job.wait()` never raise |
-| exception type | `subprocess.CalledProcessError` | `CommandError`, a subclass of `subprocess.CalledProcessError` (decision 51) |
+| exception type | `subprocess.CalledProcessError` | `CommandError`, a subclass of `subprocess.CalledProcessError` (decision 51); `from xoxo import CommandError` to catch it by name (decision 99) |
 | script exit status after a failure | 1 | the failed command's status (decision 49) |
 | killed by signal n | status `-n` | `128 + n` (decision 24, bash) |
 | command not found | status 1; xonsh's message, suggestions, and the system's `command-not-found` | status 127 and one line `xoxo: NAME: command not found` (bash; decision 70), written where the command's `2>` goes, plus one `hint:` line for a Python name (`x \|> len`) and for `export`, `unset`, `alias`, `history`, `type` (decision 73) |

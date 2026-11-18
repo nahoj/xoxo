@@ -958,3 +958,30 @@ def test_spec_14_nested_lines(xoxo, tmp_path: Path) -> None:  # type: ignore[no-
     assert lines[:2] == ["one", "two"]
     assert lines[2].split() == ["20000", "src/big.py"]
     assert sorted(lines[3:]) == ["p", "src/big.py", "src/small.py"]
+
+
+def test_command_error_is_importable_and_caught(xoxo) -> None:  # type: ignore[no-untyped-def]
+    code = (
+        "from xoxo import CommandError\n"
+        "try:\n"
+        "    x = $(false)\n"
+        "except CommandError as e:\n"
+        "    print(e.returncode, e.result.returncode)\n"
+    )
+    assert xoxo("-c", code).stdout == "1 1\n"
+    code = (
+        "import subprocess\n"
+        "try:\n"
+        "    x = $(false)\n"
+        "except subprocess.CalledProcessError:\n"
+        "    print('caught')\n"
+    )
+    assert xoxo("-c", code).stdout == "caught\n"
+
+
+def test_result_and_job_are_importable(xoxo) -> None:  # type: ignore[no-untyped-def]
+    code = (
+        "from xoxo import Result, Job\n"
+        "print(isinstance(![true], Result), isinstance(!(true), Job))\n"
+    )
+    assert xoxo("-c", code).stdout == "True True\n"

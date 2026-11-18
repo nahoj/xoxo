@@ -3,6 +3,8 @@
 import ast
 import importlib.util
 import signal
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
@@ -100,3 +102,25 @@ def test_cursor_needs_complete(capsys: pytest.CaptureFixture[str]) -> None:
         main(["--cursor", "3", "-c", "true"])
     assert info.value.code == 2
     assert "--cursor needs --complete" in capsys.readouterr().err
+
+
+def _python(code: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=60
+    )
+
+
+def test_import_xoxo_loads_no_runtime() -> None:
+    done = _python("import sys, xoxo; print('xoxo.runtime' in sys.modules)")
+    assert done.stdout == "False\n", done.stderr
+
+
+def test_runtime_names_are_importable_from_the_package() -> None:
+    import xoxo
+    from xoxo.runtime import types
+
+    assert xoxo.CommandError is types.CommandError
+    assert xoxo.Result is types.Result
+    assert xoxo.Job is types.Job
+    with pytest.raises(AttributeError):
+        xoxo.Nothing  # noqa: B018

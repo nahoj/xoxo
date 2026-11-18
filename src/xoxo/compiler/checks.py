@@ -22,10 +22,11 @@ _FORBIDDEN: dict[type[ast.expr], str] = {
 _EFFECTS = (ast.Call, ast.Await, ast.Yield, ast.YieldFrom)
 
 
-def check_effect(stmt: ast.Expr, src: SourceFile) -> None:
+def check_effect(stmt: ast.Expr, src: SourceFile, *, capture: bool = False) -> None:
     """Refuse an expression statement that is not a call, `await`, `yield`, a string
     or `...`. (A U form such as `![ls]` is a call once lowered; the caller checks the
-    statement before that, so that a bare `$(…)` is refused too.)"""
+    statement before that, so that a bare `$(…)` is refused too, with its own message
+    when ``capture`` says the statement is one.)"""
     value = stmt.value
     if isinstance(value, _EFFECTS):
         return
@@ -33,6 +34,13 @@ def check_effect(stmt: ast.Expr, src: SourceFile) -> None:
         isinstance(value.value, str) or value.value is Ellipsis
     ):
         return
+    if capture:
+        diagnostic = Diagnostic(
+            _span(stmt, src),
+            "the output of `$(…)` is not used",
+            "run it with `$ cmd`, or keep it: `x = $(cmd)`",
+        )
+        raise XoxoSyntaxError(diagnostic, src)
     diagnostic = Diagnostic(
         _span(stmt, src),
         "an expression statement must be a call",

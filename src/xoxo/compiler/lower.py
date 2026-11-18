@@ -175,7 +175,8 @@ class _Substitution(ast.NodeTransformer):
         if not shown and not (
             pipes or (hole and isinstance(hole.node, UList | ResultForm | JobForm))
         ):
-            check_effect(node, self._lowering.src)
+            capture = hole is not None and isinstance(hole.node, Capture)
+            check_effect(node, self._lowering.src, capture=capture)
         self.generic_visit(node)
         if (last := self._ends_in_u.get(id(node.value))) is not None:
             if not shown and not last.bang:  # checked like a U statement

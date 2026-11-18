@@ -391,7 +391,6 @@ EFFECTS = [
     ("@ f()", "f()", "O.display(f())"),
     ("@ True and $ true", None, "O.display(True and O.run([O.cmd(['true'])]))"),
     ("@ $HOME", None, "O.display(O.env['HOME'])"),
-    ("@ $(ls)", None, "O.display(O.capture(lambda: O.run([O.cmd(['ls'])])))"),
     # `p &` is never checked or displayed; `!(p)` is a P value (shown at the prompt)
     ("make &", "O.start([O.cmd(['make'])], announce=True)",
      "O.start([O.cmd(['make'])], announce=True)"),
@@ -418,7 +417,6 @@ EFFECTS = [
     ("def f():\n    x", None, None),
     ("class A:\n    x", None, None),
     ("if a:\n    wc -l @(f)", None, None),
-    ("if a:\n    $(ls)", None, None),
     ("if a:\n    $X", None, None),
     ("if a:\n    $?", None, None),
     ("if a:\n    1 + 1", None, None),
@@ -443,6 +441,33 @@ def test_effect_and_display_rules(
             assert unparse(text, interactive=mode) == expected.replace(
                 "O.", "__xoxo__."
             )
+
+
+# a bare `$(…)` where the effect rule applies (T11.4): its own message
+BARE_CAPTURES = [
+    "if True:\n    $(ls)",
+    "try: $(false)\nexcept E: pass",
+    "if a:\n    $(-e ls)",
+]
+SCRIPT_CAPTURES = ["@ $(ls)"]  # refused in a script, shown at the prompt
+
+
+@pytest.mark.parametrize("text", BARE_CAPTURES)
+def test_a_bare_capture_says_its_output_is_unused(text: str) -> None:
+    with pytest.raises(XoxoSyntaxError) as raised:
+        unparse(text, interactive=True)
+    diagnostic = raised.value.diagnostic
+    assert diagnostic.message == "the output of `$(…)` is not used"
+    assert diagnostic.hint == "run it with `$ cmd`, or keep it: `x = $(cmd)`"
+    assert text[diagnostic.span.start : diagnostic.span.end].startswith("$(")
+
+
+@pytest.mark.parametrize("text", SCRIPT_CAPTURES)
+def test_a_capture_at_the_interactive_top_level_is_displayed(text: str) -> None:
+    unparse(text, interactive=True)  # no error
+    with pytest.raises(XoxoSyntaxError) as raised:
+        unparse(text, interactive=False)
+    assert raised.value.diagnostic.message == "the output of `$(…)` is not used"
 
 
 def test_the_error_is_at_the_statement() -> None:

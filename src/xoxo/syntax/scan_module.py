@@ -120,6 +120,14 @@ def _statement(state: ScanState, frame: ModuleFrame, pos: int) -> None:
                 "this assignment target cannot start a statement",
                 ASSIGNMENT_HINT,
             )
+        elif start.at_keyword:
+            word = start.at_keyword
+            state.error(
+                pos,
+                pos + 1 + len(word),
+                f"`@ ` needs a space before `{word}`",
+                f"`@ {word} …`",
+            )
         elif start.alias is not None:
             begin, end, name = start.alias
             state.error(begin, end, ALIAS_MESSAGE, alias_hint(name))

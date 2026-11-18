@@ -51,7 +51,7 @@ which, whatever the rest looks like.
 
 What a command does with its output depends on the form around it:
 
-    $(cmd)       # its output, as a string (a failed command is an error)
+    $(cmd)       # its output, as a string (a failed command is an error: `CommandError`, `from xoxo import CommandError` to catch it)
     ![cmd]       # runs it and gives a `Result`: .returncode .pipestatus .out .err
     !(cmd)       # starts it and gives a `Job`: .wait(), .done
     cmd &        # in the background; the shell says when it ends

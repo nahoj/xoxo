@@ -295,6 +295,32 @@ def test_decorators_that_are_not_aliases(text: str) -> None:
     assert "ERROR" not in marks(text, errors=True)
 
 
+# (text, the keyword, the text of the error)
+AT_KEYWORDS = [
+    ("@if a: x()", "if", "@if"),
+    ("@for x in y: f(x)", "for", "@for"),
+    ("@import os", "import", "@import"),
+    ("@if.x", "if", "@if"),
+    ("@if", "if", "@if"),  # a complete text
+]
+
+
+@pytest.mark.parametrize(("text", "word", "error"), AT_KEYWORDS)
+def test_at_before_a_keyword_needs_a_space(text: str, word: str, error: str) -> None:
+    (diagnostic,) = scanned(text).diagnostics
+    assert diagnostic.message == f"`@ ` needs a space before `{word}`"
+    assert diagnostic.hint == f"`@ {word} …`"
+    assert text[diagnostic.span.start : diagnostic.span.end] == error
+
+
+@pytest.mark.parametrize(
+    "text", ["@match x:", "@case", "@type", "@iffy", "@thread cmd", "@json curl x"]
+)
+def test_at_before_a_soft_keyword_or_name_is_unchanged(text: str) -> None:
+    messages = [d.message for d in scanned(text).diagnostics]
+    assert not any("needs a space" in m for m in messages)
+
+
 # (statement, the target that is reported)
 BAD_TARGETS = [
     ("a, b = 1, 2", "a, b"),
