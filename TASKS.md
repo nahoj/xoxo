@@ -2711,7 +2711,7 @@ user code (A§13.9).
 
 ## M8 — Highlighting and Python inference
 
-- [ ] T8.0a M7 review fixes: errors and commands
+- [x] T8.0a M7 review fixes: errors and commands
 - [ ] T8.0b M7 review fixes: job lines
 - [ ] T8.0c M7 review fixes: line editing, history file, `cd -`
 - [ ] T8.0d M7 review fixes: test isolation and tidying

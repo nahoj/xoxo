@@ -76,6 +76,7 @@ class XonshProc:
         self._pipeline = pipeline
         self._command_count = command_count
         self.job_number = job_number
+        self.not_found: int | None = None
         # Callable aliases run as threads inside xonsh and have no pid.
         self.pids = tuple(int(p.pid) for p in pipeline.procs if p and p.pid)
 
@@ -103,8 +104,9 @@ class _ExitedProc:
     job_number: int | None = None
     done = True
 
-    def __init__(self, *statuses: int) -> None:
+    def __init__(self, *statuses: int, not_found: int | None = None) -> None:
         self._statuses = statuses
+        self.not_found = not_found
 
     def wait(self) -> tuple[int, ...]:
         return self._statuses
@@ -155,6 +157,9 @@ class XonshBackend:
         # (decisions 58, 64): not run, not offered as command names.
         for name in [n for n in XSH.aliases if str(n).startswith("@")]:
             del XSH.aliases[name]
+        # xonsh's `history` only says that its backend is not ready (decision 72):
+        # xoxo has none, and the not-found line points to prompt_toolkit's.
+        XSH.aliases.pop("history", None)
         # `source` stays xonsh's until xoxo has its own (decision 56): `source-xonsh`
         # is the name that keeps meaning "a xonsh file".
         XSH.aliases["source-xonsh"] = XSH.aliases["source"]
@@ -165,11 +170,10 @@ class XonshBackend:
         XSH.env["XONSH_SHOW_TRACEBACK"] = False
 
     def start(self, commands: Sequence[Command], *, background: bool) -> Proc:
-        for command in commands:
+        for index, command in enumerate(commands):
             if _not_found(command.argv):
-                # xonsh aborts the whole pipeline; so does this, without its noise
-                os.write(2, f"xoxo: {command.argv[0]}: command not found\n".encode())
-                return _ExitedProc(*[_NOT_FOUND] * len(commands))
+                # xonsh aborts the whole pipeline; so does this. `Ops` says why.
+                return _ExitedProc(*[_NOT_FOUND] * len(commands), not_found=index)
         cmds: list[Any] = []
         envs: list[dict[str, str] | None] = []  # parallel to cmds, `|` included
         for i, command in enumerate(commands):

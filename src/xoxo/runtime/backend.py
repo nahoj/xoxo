@@ -18,6 +18,10 @@ class Proc(Protocol):
     """The runtime's number for a background start (`jobs`, `fg %N`); None for a
     foreground one or a pipeline with no process of its own."""
 
+    not_found: int | None
+    """The index of the first command the runtime could not find (nothing was
+    started, every status is 127), or None. The caller says so (decision 73)."""
+
     def wait(self) -> tuple[int, ...]:
         """Wait; per-command statuses (signal n is 128+n, not started 127)."""
         ...

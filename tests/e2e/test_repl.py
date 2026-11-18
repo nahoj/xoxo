@@ -475,6 +475,35 @@ def test_command_not_found_is_one_line_in_the_repl(
     assert captured.err == "xoxo: nosuch-xoxo: command not found\n"
 
 
+def test_a_python_name_used_as_a_command_gets_a_hint(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    """Decision 73: the line, its hint, then the value pipe's own error (decision 18)."""
+    shell, pipe = repl
+    pipe.send_text(f"x = [1]{ENTER}x |> len{ENTER}{CTRL_D}")
+    shell.run()
+    assert capfd.readouterr().err == (
+        "xoxo: x: command not found\n"
+        "hint: `x` is a Python name: `@ x` for its value\n"
+        "xoxo: x: exit status 127\n"
+    )
+
+
+def test_there_is_no_history_command(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    """Decision 72: not-found with its hint; `$?` is 127."""
+    shell, pipe = repl
+    pipe.send_text(f"history{ENTER}@ $?{ENTER}{CTRL_D}")
+    shell.run()
+    captured = capfd.readouterr()
+    assert captured.err == (
+        "xoxo: history: command not found\n"
+        "hint: the history is prompt_toolkit's: Up, and ^R to search\n"
+    )
+    assert captured.out == "<returncode=127>\n"
+
+
 def test_tab_on_an_empty_command_name_asks_first(
     session: Session, capfd: pytest.CaptureFixture[str]
 ) -> None:

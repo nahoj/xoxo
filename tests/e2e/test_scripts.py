@@ -68,7 +68,7 @@ COMMANDS = [
         "import subprocess\ntry:\n    x = $(-e sh -c 'echo x; exit 3')\n"
         "except subprocess.CalledProcessError as e:\n"
         "    print(e.returncode, e.cmd, e.output, $LAST_RETURN_CODE)",
-        "3 sh -c 'echo x; exit 3' None 3\n",
+        "3 sh -c 'echo x; exit 3' x\n 3\n",  # decision 78: `e.output` holds the text
         3,  # the script ends with the status of the last command
     ),
     ('print(1, 2, sep = "-")', "1-2\n", 0),  # a keyword argument is no assignment
@@ -720,6 +720,22 @@ def test_command_not_found_in_a_script(xoxo) -> None:  # type: ignore[no-untyped
     assert lines[0] == "xoxo: nosuch-xoxo: command not found"
     assert lines[-1] == "xoxo: nosuch-xoxo a: exit status 127"  # names the statement
     assert "xonsh" not in done.stderr and "traceback" not in done.stderr
+
+
+def test_a_failed_capture_keeps_its_text_in_the_error(xoxo) -> None:  # type: ignore[no-untyped-def]
+    """Decision 78."""
+    code = (
+        'import subprocess\ntry:\n    x = $(sh -c "echo out; exit 4")\n'
+        "except subprocess.CalledProcessError as e:\n    print(repr(e.output))"
+    )
+    done = xoxo("-c", code)
+    assert (done.stdout, done.returncode) == ("'out\\n'\n", 4), done.stderr
+
+
+def test_command_not_found_follows_a_stderr_redirection(xoxo) -> None:  # type: ignore[no-untyped-def]
+    """Decision 73: the left operand of `||` is not checked, the script goes on."""
+    done = xoxo("-c", "nosuch-xoxo 2>/dev/null || echo missing")
+    assert (done.stdout, done.stderr, done.returncode) == ("missing\n", "", 0)
 
 
 def test_command_not_found_goes_to_the_current_stderr(xoxo) -> None:  # type: ignore[no-untyped-def]

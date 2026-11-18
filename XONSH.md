@@ -91,7 +91,7 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 | exception type | `subprocess.CalledProcessError` | `CommandError`, a subclass of `subprocess.CalledProcessError` (decision 51) |
 | script exit status after a failure | 1 | the failed command's status (decision 49) |
 | killed by signal n | status `-n` | `128 + n` (decision 24, bash) |
-| command not found | status 1; xonsh's message, suggestions, and the system's `command-not-found` | status 127 and one line `xoxo: NAME: command not found` (bash; decision 70) |
+| command not found | status 1; xonsh's message, suggestions, and the system's `command-not-found` | status 127 and one line `xoxo: NAME: command not found` (bash; decision 70), written where the command's `2>` goes, plus one `hint:` line for a Python name (`x \|> len`) and for `export`, `unset`, `alias`, `history`, `type` (decision 73) |
 | tuning | `$XONSH_SUBPROC_RAISE_ERROR`, `$XONSH_SUBPROC_CMD_RAISE_ERROR` | no option; xoxo pins xonsh's own to off |
 
 
@@ -173,7 +173,7 @@ P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)
 | script extension | `.xsh` | `.xo` (no import hook yet) |
 | script arguments | `$ARGS`, `$ARG0`…, `sys.argv` | `sys.argv` (decision 37) |
 | prompt | `$PROMPT` with `{fields}`, `$RIGHT_PROMPT`… | `config.prompt` (`from xoxo.config import config` in `rc.xo`), a string or a callable (starship: `lambda: $(starship prompt --status=@($?.returncode))`); commands the callable runs do not change `$?` |
-| history | xonsh backends (json, sqlite), `history` command | prompt_toolkit's `FileHistory` (atuin recommended); no `history` command |
+| history | xonsh backends (json, sqlite), `history` command | prompt_toolkit's `FileHistory` (atuin recommended); no `history` command: `history` is a command not found whose hint says where the history is (decision 72) |
 | completion | xonsh completers, xontribs | own engine; carapace for arguments; xonsh completers are not used |
 | aliases | `aliases[…] = …`, `alias` | same mapping. **String aliases are run by xonsh, in xonsh syntax** [open, notes] |
 | `source FILE` | runs a xonsh file; `source-bash`, `source-zsh` | runs a xoxo file [later] (decision 56); `source-xonsh` for xonsh files, `source-bash` as in xonsh. Until then `source` is xonsh's |

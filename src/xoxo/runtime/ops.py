@@ -5,6 +5,7 @@ in: words, `NAME=value` prefixes and redirections, pipelines and jobs, captures,
 groups, `![…]` results, and the checks and display of statements.
 """
 
+import os
 import shlex
 import sys
 from collections.abc import Callable, MutableMapping, Sequence
@@ -12,8 +13,10 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
+from xoxo.runtime.backend import Proc
 from xoxo.runtime.convert import exit_status, strip_text, to_stdin_bytes
 from xoxo.runtime.expand import Part, expand_word
+from xoxo.runtime.notfound import not_found_message
 from xoxo.runtime.streams import TempFiles, destination, flush_std
 from xoxo.runtime.subshell import subshell
 from xoxo.runtime.types import (
@@ -79,6 +82,24 @@ def _wire(
             added.append(Redirect(2, "a", str(err)))
         wired.append(replace(cmd, redirects=(*cmd.redirects, *added)))
     return wired
+
+
+def _stderr_file(cmd: Command) -> tuple[str, str] | None:
+    """The file and mode that the written redirections send ``cmd``'s stderr to, or
+    None for the current stderr: the last fd-2 redirection, or the last fd-1 one for
+    `2>&1`."""
+    own = [r for r in cmd.redirects if r.fd == 2]
+    if not own:
+        return None
+    last = own[-1]
+    if last.mode == "dup":
+        own = [r for r in cmd.redirects if r.fd == 1 and r.mode in ("w", "a")]
+        if not own:
+            return None
+        last = own[-1]
+    if last.mode in ("w", "a"):
+        return str(last.target), last.mode
+    return None
 
 
 def _write_here_strings(
@@ -249,9 +270,9 @@ class Ops:
         plan = _Plan(self._session, cmds, joins, capture, stdin)
         try:
             flush_std()
-            result = plan.result(
-                self._session.backend.start(plan.wired, background=False).wait()
-            )
+            proc = self._session.backend.start(plan.wired, background=False)
+            self._report_not_found(proc, plan)
+            result = plan.result(proc.wait())
         finally:
             plan.files.discard()
         if bang:
@@ -283,6 +304,7 @@ class Ops:
         try:
             flush_std()
             proc = self._session.backend.start(plan.wired, background=True)
+            self._report_not_found(proc, plan)
             status = self._session.backend.take_exit()
         except BaseException:
             plan.files.discard()
@@ -303,6 +325,25 @@ class Ops:
             return result
 
         return Job(plan.display, finish, lambda: proc.done)
+
+    def _report_not_found(self, proc: Proc, plan: _Plan) -> None:
+        """Write the not-found line where the command's stderr goes (decision 73),
+        before the plan's files are read, so that a capture sees it."""
+        if proc.not_found is None:
+            return
+        name = plan.wired[proc.not_found].argv[0]
+        text = not_found_message(name, self._session.namespace).encode()
+        target = _stderr_file(plan.wired[proc.not_found])
+        if target is not None:
+            path, mode = target
+            try:
+                with Path(path).open("ab" if mode == "a" else "wb") as file:
+                    file.write(text)
+                return
+            except OSError:
+                pass
+        flush_std()
+        os.write(2, text)
 
     def feed(
         self,
@@ -340,7 +381,12 @@ class Ops:
         if not isinstance(value, Result):
             raise TypeError(f"`$(…)` must end in a command, not {type(value).__name__}")
         if not value:
-            raise CommandError(value)
+            # The error holds what the capture read; `$?` stays the pipeline's own
+            # result (decision 78).
+            kept = (text, None) if streams != "err" else (None, text)
+            raise CommandError(
+                Result(value.returncode, value.pipestatus, kept[0], kept[1], value.cmd)
+            )
         return strip_text(text)
 
     def result(

@@ -466,6 +466,45 @@ def test_capture_of_a_failed_command_raises_with_the_result() -> None:
     assert str(info.value) == "make -j8: exit status 2"
 
 
+def test_a_failed_capture_keeps_the_text_it_read() -> None:
+    """Decision 78: `e.output` holds the captured text; `$?` is the pipeline's own."""
+    _, session = make((3,), stdout=[b"x\n"])
+    o = session.ops
+    with pytest.raises(CommandError) as info:
+        o.capture(lambda: o.run([o.cmd(["x"])]))
+    error = info.value
+    assert (error.output, error.stderr, error.returncode) == ("x\n", None, 3)
+    assert session.last_result.returncode == 3
+    assert str(error) == "x: exit status 3"
+
+
+def test_a_failed_merged_capture_holds_both_streams_in_order() -> None:
+    _, session = make((1,))
+    o = session.ops
+
+    def both() -> Result:
+        os.write(1, b"out\n")
+        os.write(2, b"err\n")
+        return o.run([o.cmd(["x"])])
+
+    with pytest.raises(CommandError) as info:
+        o.capture(both, streams="both")
+    assert (info.value.output, info.value.stderr) == ("out\nerr\n", None)
+
+
+def test_a_failed_stderr_capture_holds_stderr() -> None:
+    _, session = make((1,))
+    o = session.ops
+
+    def err() -> Result:
+        os.write(2, b"err\n")
+        return o.run([o.cmd(["x"])])
+
+    with pytest.raises(CommandError) as info:
+        o.capture(err, streams="err")
+    assert (info.value.output, info.value.stderr) == (None, "err\n")
+
+
 def test_only_the_last_list_decides_whether_a_capture_fails() -> None:
     _, session = make((1,), (0,), stdout=[b"a\n", b"b\n"])
     o = session.ops
@@ -1167,3 +1206,112 @@ def test_status_text(code: int, text: str) -> None:
     from xoxo.runtime.jobs import status_text
 
     assert status_text(code) == text
+
+
+# --- command not found: where the line goes (decision 73) ----------------------------
+
+LINE = "xoxo: nosuch: command not found\n"
+
+
+def not_found_run(
+    capfd: pytest.CaptureFixture[str],
+    *commands: Command,
+    joins: tuple[str, ...] = (),
+    capture: str = "",
+) -> tuple[Result, str, str]:
+    backend, session = make()
+    backend.missing = {"nosuch"}
+    result = session.ops.run(commands, joins=joins, capture=capture)  # type: ignore[arg-type]
+    captured = capfd.readouterr()
+    return result, captured.out, captured.err
+
+
+def nosuch(*redirects: Redirect) -> Command:
+    return Command(("nosuch",), redirects)
+
+
+def test_not_found_goes_to_the_current_stderr(
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    result, out, err = not_found_run(capfd, nosuch())
+    assert (result.returncode, out, err) == (127, "", LINE)
+
+
+def test_not_found_follows_a_stderr_redirection(
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    f = tmp_path / "f"
+    result, out, err = not_found_run(capfd, nosuch(Redirect(2, "w", str(f))))
+    assert (result.returncode, out, err) == (127, "", "")
+    assert f.read_text() == LINE
+
+
+def test_not_found_appends_with_2_double_greater(
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    f = tmp_path / "f"
+    f.write_text("before\n")
+    not_found_run(capfd, nosuch(Redirect(2, "a", str(f))))
+    assert f.read_text() == "before\n" + LINE
+
+
+def test_not_found_follows_ampersand_greater(
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    f = tmp_path / "f"
+    redirects = (Redirect(1, "w", str(f)), Redirect(2, "dup", 1))
+    _, _, err = not_found_run(capfd, nosuch(*redirects))
+    assert (f.read_text(), err) == (LINE, "")
+
+
+def test_not_found_follows_stdout_whatever_the_order_of_2_dup_1(
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """Decision 28: `2>&1 > f` sends stderr where stdout goes."""
+    f = tmp_path / "f"
+    redirects = (Redirect(2, "dup", 1), Redirect(1, "w", str(f)))
+    _, _, err = not_found_run(capfd, nosuch(*redirects))
+    assert (f.read_text(), err) == (LINE, "")
+
+
+def test_not_found_with_2_dup_1_into_a_pipe_goes_to_stderr(
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    _, out, err = not_found_run(
+        capfd, nosuch(Redirect(2, "dup", 1)), Command(("cat",)), joins=("|",)
+    )
+    assert (out, err) == ("", LINE)
+
+
+def test_not_found_is_in_the_capture(capfd: pytest.CaptureFixture[str]) -> None:
+    result, out, err = not_found_run(capfd, nosuch(), capture="err")
+    assert (result.err, out, err) == (LINE, "", "")
+    result, out, err = not_found_run(capfd, nosuch(), capture="both")
+    assert (result.out, result.err, err) == ("", LINE, "")
+
+
+def test_not_found_in_a_capture_of_stdout_goes_to_stderr(
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    result, _, err = not_found_run(capfd, nosuch(), capture="out")
+    assert (result.out, err) == ("", LINE)
+
+
+def test_not_found_falls_back_to_stderr_when_the_file_cannot_open(
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    redirects = (Redirect(2, "w", str(tmp_path / "no" / "f")),)
+    _, _, err = not_found_run(capfd, nosuch(*redirects))
+    assert err == LINE
+
+
+def test_not_found_in_the_background_writes_the_line_and_no_job(
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    backend, session = make()
+    backend.missing = {"nosuch"}
+    session.interactive = True
+    job = session.ops.start([nosuch()], announce=True)
+    err = capfd.readouterr().err
+    assert err == LINE  # no `[1] PID` line
+    assert job.wait().returncode == 127

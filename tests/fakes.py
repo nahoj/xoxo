@@ -15,6 +15,7 @@ class FakeProc:
         self.pids = tuple(range(1000, 1000 + len(statuses)))
         self.job_number = job_number
         self.finished = True  # tests set False for a job that is still running
+        self.not_found: int | None = None
         self._statuses = statuses
 
     def wait(self) -> tuple[int, ...]:
@@ -59,6 +60,8 @@ class FakeBackend:
         self.procs: list[FakeProc] = []
         self.marks: dict[int, str] = {}
         self.stopped = 0
+        self.missing: set[str] = set()
+        """Command names that are "not found": nothing starts, every status is 127."""
         self._jobs = 0
 
     def job_mark(self, number: int) -> str:
@@ -74,6 +77,12 @@ class FakeBackend:
         self.events.append("start")
         self.started.append(tuple(commands))
         self.background.append(background)
+        for index, command in enumerate(commands):
+            if command.argv[0] in self.missing:
+                proc = FakeProc((127,) * len(commands))
+                proc.not_found = index
+                self.procs.append(proc)
+                return proc
         scripted = self.statuses.pop(0) if self.statuses else (0,) * len(commands)
         self._write_outputs(commands)
         number = None

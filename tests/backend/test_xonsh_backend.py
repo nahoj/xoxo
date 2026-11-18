@@ -268,6 +268,13 @@ def test_no_alias_name_starts_with_an_at(xonsh_session: XonshBackend) -> None:
     assert not [name for name in xonsh_session.command_names() if name.startswith("@")]
 
 
+def test_there_is_no_history_alias(xonsh_session: XonshBackend) -> None:
+    """Decision 72."""
+    assert "history" not in XSH.aliases
+    assert "history" not in xonsh_session.command_names()
+    assert run(xonsh_session, Command(("history",))) == (127,)
+
+
 def test_a_removed_decorator_alias_is_a_command_not_found(
     xonsh_session: XonshBackend,
 ) -> None:
@@ -556,16 +563,14 @@ def test_stopped_jobs_counts_suspended_ones(xonsh_session: XonshBackend) -> None
 # --- command not found (decision 70) ---------------------------------------------------
 
 
-def not_found(name: str) -> str:
-    return f"xoxo: {name}: command not found\n"
-
-
-def test_not_found_is_one_line_and_127(
+def test_not_found_writes_nothing_and_reports_the_index(
     xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    assert run(xonsh_session, Command(("nosuch-xoxo",))) == (127,)
+    """Decision 73: the backend decides, `Ops` says it (see test_ops.py)."""
+    proc = xonsh_session.start((Command(("nosuch-xoxo",)),), background=False)
+    assert (proc.wait(), proc.not_found) == ((127,), 0)
     captured = capfd.readouterr()
-    assert (captured.out, captured.err) == ("", not_found("nosuch-xoxo"))
+    assert (captured.out, captured.err) == ("", "")
 
 
 def test_not_found_in_a_pipeline_starts_nothing(
@@ -573,14 +578,20 @@ def test_not_found_in_a_pipeline_starts_nothing(
 ) -> None:
     marker = tmp_path / "ran"
     left = Command(("touch", str(marker)))
-    assert run(xonsh_session, left, Command(("nosuch-xoxo",))) == (127, 127)
+    for commands, index in (
+        ((left, Command(("nosuch-xoxo",))), 1),
+        ((Command(("nosuch-xoxo",)), Command(("cat",))), 0),
+    ):
+        proc = xonsh_session.start(commands, background=False)
+        assert (proc.wait(), proc.not_found) == ((127, 127), index)
     assert not marker.exists()
-    assert capfd.readouterr().err == not_found("nosuch-xoxo")
-    assert run(xonsh_session, Command(("nosuch-xoxo",)), Command(("cat",))) == (
-        127,
-        127,
-    )
-    assert capfd.readouterr().err == not_found("nosuch-xoxo")
+    assert capfd.readouterr().err == ""
+
+
+def test_a_started_pipeline_has_no_not_found(xonsh_session: XonshBackend) -> None:
+    proc = xonsh_session.start((Command(("true",)),), background=False)
+    proc.wait()
+    assert proc.not_found is None
 
 
 def test_what_exists_runs_as_before(
@@ -624,4 +635,4 @@ def test_a_path_that_exists_but_cannot_run_is_xonshs_message_without_the_hint(
         run(xonsh_session, Command(("./plain",)))
     # a bare name never means a file of the current directory (no `$PATH` entry)
     assert run(xonsh_session, Command(("plain",))) == (127,)
-    assert capfd.readouterr().err == not_found("plain")
+    assert capfd.readouterr().err == ""

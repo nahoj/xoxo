@@ -192,6 +192,7 @@ xoxo/
 │   │   ├── streams.py
 │   │   ├── subshell.py
 │   │   ├── jobs.py           M7: the `p &` jobs announced at the prompt, bash's lines
+│   │   ├── notfound.py       M8: the not-found line and its hint (decision 73)
 │   │   └── xonsh_backend.py  …except this module, the only importer of xonsh
 │   ├── completion/           stdlib + syntax + runtime.types
 │   │   ├── __init__.py

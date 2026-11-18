@@ -17,6 +17,13 @@ def test_xonsh_version_range(xonsh_session: XonshBackend) -> None:
     assert xonsh.__version__.startswith("0.25."), xonsh.__version__
 
 
+def test_xonsh_still_defines_a_history_alias() -> None:
+    """Decision 72: `XonshBackend` removes it; if xonsh drops it, notice."""
+    from xonsh.aliases import make_default_aliases
+
+    assert "history" in make_default_aliases()
+
+
 def test_xonsh_still_defines_decorator_aliases() -> None:
     """XonshBackend removes them (decision 64); a rename in xonsh would let some
     through, so this says what to look for."""
