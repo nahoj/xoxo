@@ -1,0 +1,28 @@
+TASKS.md
+  s_ed4e6d14fca635::t_55dd8f92b9c12d 2727
+tests/e2e/test_repl.py
+  s_ed4e6d14fca635::t_35c194fc6b8738 231-233,235-238,240,252-260,268-271,274-276
+  s_ed4e6d14fca635::t_723c8bd4bc763d 272-273
+  s_ed4e6d14fca635::t_a5bfdbb31d2d1d 234,239,241-251,261-267,277-279
+NOTES/STATUS.md
+  s_ed4e6d14fca635::t_55dd8f92b9c12d 31,47-62
+tests/e2e/README.md
+  s_ed4e6d14fca635::t_55dd8f92b9c12d 131-135
+  s_ed4e6d14fca635::t_793585fcb3c55a 124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f57a9c7646ebb652b9dc96765ea57902283b36db",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
