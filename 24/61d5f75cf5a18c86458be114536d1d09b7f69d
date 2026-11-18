@@ -1,0 +1,23 @@
+examples/rc.xo
+  s_067c06e4ee673c::t_c4b7aac45ff0c2 1-51
+README.md
+  s_067c06e4ee673c::t_68e43242cd0cb6 89
+AGENTS.md
+  s_067c06e4ee673c::t_68e43242cd0cb6 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2461d5f75cf5a18c86458be114536d1d09b7f69d",
+  "prompts": {},
+  "sessions": {
+    "s_067c06e4ee673c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1a509550-bf55-4f17-8f6f-023c3f173b0f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
