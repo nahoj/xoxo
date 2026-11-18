@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import Literal, TypeGuard
 
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
+from xoxo.syntax.keywords import RESERVED_NAME
 from xoxo.syntax.nodes import (
     NO_STREAMS,
     STDOUT,
@@ -232,6 +233,13 @@ class _Parser:
                     flow.depth += 1
                 case Tok.PY_CLOSE:
                     flow.depth -= 1
+                case Tok.PY if reserved := RESERVED_NAME.search(self._text(token)):
+                    start = token.start + reserved.start()
+                    raise self._fail_span(
+                        Span(start, start + len(reserved.group())),
+                        f"`{reserved.group()}` is a name reserved by xoxo",
+                        "choose another name",
+                    )
                 case _ if token.kind in _P_TEXT:
                     pass
                 case _:

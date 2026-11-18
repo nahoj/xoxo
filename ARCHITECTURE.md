@@ -884,8 +884,10 @@ legal inside `@(…)` stay legal. A placeholder is replaced where it is a `Name`
 every other hole is load-only (`$? = 1` is an ERROR at the hole). A placeholder left
 anywhere else after substitution (a keyword argument `f($X=1)`, a parameter, an
 attribute or import name, a `match` capture) is an ERROR "a xoxo form cannot be used
-here" at the hole. The check skips string constants (the user's own text; `__xh` names
-are reserved), except the debug text of an f-string: `f"{$X=}"` gets the hole's source
+here" at the hole. The check skips string constants (the user's own text). The names `__xh{n}__` and
+`__xoxo_{vp,lp,up,it,paren}__` are reserved: the parser (`syntax.keywords.RESERVED_NAME`)
+refuses a `PY` token that holds one, with the error "`__xh0__` is a name reserved by
+xoxo" at the name; strings and comments are text (T7.10), except the debug text of an f-string: `f"{$X=}"` gets the hole's source
 text (`$X=`), as Python copies the source of `{x=}` into a constant (M5 review). The
 wrapping parentheses make `@(a, b)` a tuple (two arguments) and would make `@()` an
 empty one, which the parser refuses (§8).

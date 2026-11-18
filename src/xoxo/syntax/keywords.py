@@ -4,6 +4,13 @@ The lists are fixed by the specification, not taken from the running interpreter
 that the meaning of a script does not change with the Python version.
 """
 
+import re
+
+# Names that the compiler makes up in the Python text of a region (A§9.2): `__xh{n}__`
+# stands for a hole, the others for value pipes and groups. A user name of this form
+# would be taken for one of them, so the parser refuses it (T7.10).
+RESERVED_NAME = re.compile(r"(?<!\w)(?:__xh\d+__|__xoxo_(?:vp|lp|up|it|paren)__)(?!\w)")
+
 # Words that make a statement Python when they start it. The spec's list minus `and`,
 # `as`, `in`, `is`, `or`, which cannot start a Python statement.
 STATEMENT_KEYWORDS = frozenset(
