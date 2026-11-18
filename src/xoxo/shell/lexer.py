@@ -6,6 +6,7 @@ a line only when prompt_toolkit asks for that line. It imports nothing from
 ``completion``, so the first prompt stays as fast as F5 says.
 """
 
+from bisect import bisect_right
 from collections.abc import Callable, Mapping
 
 from prompt_toolkit.document import Document
@@ -13,7 +14,7 @@ from prompt_toolkit.formatted_text import StyleAndTextTuples
 from prompt_toolkit.lexers import Lexer
 from prompt_toolkit.styles import Style
 
-from xoxo.syntax.highlight import Styled, spans
+from xoxo.syntax.highlight import Styled, spans, window
 from xoxo.syntax.scan_cache import ScanCache
 
 # The default colors: ANSI names only (the terminal's theme applies), no backgrounds.
@@ -74,6 +75,11 @@ class XoxoLexer(Lexer):
         for line in lines:
             offsets.append(offsets[-1] + len(line) + 1)
 
+        # The spans of each window of statements, read once for all its lines (a long
+        # literal is one statement). Local to this call: ptk caches the result per
+        # document, and the lexer holds no state.
+        read: dict[tuple[int, int], list[Styled]] = {}
+
         def get_line(number: int) -> StyleAndTextTuples:
             if not 0 <= number < len(lines):
                 return []
@@ -81,7 +87,10 @@ class XoxoLexer(Lexer):
             end = begin + len(lines[number])
             # Only the statements around this line are read (F8): ptk asks for the
             # visible lines, not for the whole buffer.
-            return _fragments(text, spans(text, result, begin, end), begin, end)
+            key = window(result, begin, end)
+            if key not in read:
+                read[key] = spans(text, result, *key)
+            return _fragments(text, read[key], begin, end)
 
         return get_line
 
@@ -93,7 +102,10 @@ def _fragments(
     to it, with the plain text between them."""
     out: StyleAndTextTuples = []
     position = begin
-    for span in found:
+    # the spans are in order and do not overlap: skip those that end before the line
+    for span in found[bisect_right(found, begin, key=lambda s: s.end) :]:
+        if span.start >= end:
+            break
         start, stop = max(span.start, position), min(span.end, end)
         if stop <= start:
             continue

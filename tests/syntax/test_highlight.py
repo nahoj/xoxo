@@ -7,7 +7,7 @@ from hypothesis import strategies as st
 from tests.cases import ALL, SPEC_14, mixed_text
 from tests.syntax.test_rule1 import FRAGMENTS
 from xoxo.syntax import Mode, SourceFile, scan
-from xoxo.syntax.highlight import Styled, spans
+from xoxo.syntax.highlight import Styled, spans, window
 from xoxo.syntax.tokens import Tok
 
 
@@ -179,6 +179,20 @@ def check_windows(text: str, default: Mode) -> None:
         assert spans(text, result, start, end) == expected, (text, start, end)
 
 
+# atoms that cross lines (T9.0b): the window must hold whatever the scanner reports late
+CROSSING = [
+    *FRAGMENTS, "'''", '"""', '"', "$(", "(", "\\\n", "\n", "\n    ", "x = (",
+    "d = {", "if x:\n    ", "echo 'a\n", "$(ls\n",
+]  # fmt: skip
+
+
+@settings(max_examples=400, deadline=None)
+@given(text=st.lists(st.sampled_from(CROSSING), min_size=1, max_size=14).map("".join))
+@pytest.mark.parametrize("default", [Mode.U, Mode.P])
+def test_the_windows_hold_over_atoms_that_cross_lines(text: str, default: Mode) -> None:
+    check_windows(text, default)
+
+
 @settings(max_examples=400, deadline=None)
 @given(text=st.lists(st.sampled_from(FRAGMENTS), min_size=1, max_size=12).map("".join))
 @pytest.mark.parametrize("default", [Mode.U, Mode.P])
@@ -191,3 +205,23 @@ def test_the_spans_of_a_line_are_those_of_the_whole_text_that_touch_it(
 @pytest.mark.parametrize("text", [*ALL, mixed_text(3000)])
 def test_the_windows_of_every_example(text: str) -> None:
     check_windows(text, Mode.U)
+
+
+def test_window_is_the_checkpoints_around_the_range() -> None:
+    text = "ls\nd = {\n  1,\n  2}\npwd\n"
+    result = scan(SourceFile("t", text), default=Mode.U)
+    offsets = [c.offset for c in result.checkpoints]
+    # the lines of the literal share the window of their statement
+    inside = [text.index("1,"), text.index("2}")]
+    windows = {window(result, o, o + 2) for o in inside}
+    assert len(windows) == 1
+    a, b = windows.pop()
+    assert a in offsets and a <= inside[0] and b >= inside[1] + 2
+    # past the ends
+    assert window(result, 0, 0)[0] == 0
+    assert window(result, len(text), len(text) + 5)[1] == result.tokens[-1].end
+
+
+def test_window_of_an_empty_scan_is_empty() -> None:
+    result = scan(SourceFile("t", ""), default=Mode.U)
+    assert window(result, 0, 0) == (0, 0)

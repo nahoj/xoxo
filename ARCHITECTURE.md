@@ -1487,8 +1487,9 @@ no parser (a parser error shows on Enter, as today).
   per *statement*, and a line inside a long bracketed statement (a pasted 10 kB dict
   literal has no checkpoint inside) re-read that statement for every visible line:
   171 ms per keystroke (M8 review). So `lex_document` keeps the spans of each
-  checkpoint window it has read, and the lines of one statement share them (T9.0b,
-  decision 90). A fragment's
+  checkpoint window it has read (`syntax.highlight.window`, in a dict local to the
+  call), and the lines of one statement share them (T9.0b, decision 90); `_fragments`
+  finds the first span of a line by a bisect. A fragment's
   style is `class:xoxo.<mode> class:xoxo.<cls>` (both the mode and the full name, so
   `xoxo.p` tints Python). ptk caches the result per
   text. `PromptSession(lexer=…, style=make_style(config.style))`; the default style
@@ -1507,7 +1508,7 @@ no parser (a parser error shows on Enter, as today).
 - **Budget F8** (§13.8): a keystroke at the end of a 10 kB buffer (scan through the
   shared cache plus the fragments of 40 visible lines) ≤ 2 ms p99; a 300-character
   statement from scratch ≤ 1 ms p99; a keystroke in a 10 kB statement ≤ 20 ms p99
-  (T9.0b: the scan of that statement, 9 ms, and one reading of its tokens, 6 ms). The
+  (T9.0b: the scan of that statement, 6–9 ms, one reading of its tokens, 5–7 ms, and the lines' fragments found by a bisect over the spans; measured 11 ms median). The
   lexer is imported with the REPL (it needs only `syntax`), so F5 is unchanged
   (M8 review: the first prompt in a pty in 240 ms with or without jedi).
 

@@ -2,7 +2,7 @@
 
 Budgets at the 99th percentile: after a one-character edit at the end of a 10 kB
 buffer, the lexer (scan through the shared cache) and the fragments of the 40 lines
-that are on screen take 2 ms; a 300-character statement from an empty cache takes
+that are on screen take 2 ms; the same in one 10 kB bracketed literal, 20 ms; a 300-character statement from an empty cache takes
 1 ms. The thresholds are three times the budgets, for slower CI machines.
 """
 
@@ -37,6 +37,22 @@ def test_f8_a_keystroke_at_the_end_of_a_big_buffer() -> None:
         return keystroke_and_render(lexer, texts[next(count) % 2])
 
     assert p99_ms(keystroke) <= 6.0  # 3 x 2 ms
+
+
+def test_f8_a_keystroke_in_one_long_literal() -> None:
+    """One statement of 300 lines with no checkpoint inside (T9.0b): the 40 visible
+    lines read its tokens once, not once per line (171 ms before)."""
+    body = "".join(f"    'key{i}': [{i}, {i + 1}, 'value{i}'],\n" for i in range(300))
+    base = "d = {\n" + body + "    'last': 1"
+    lexer = XoxoLexer(ScanCache())
+    texts = [base, base + "x"]
+    keystroke_and_render(lexer, base)
+    count = iter(range(10**6))
+
+    def keystroke() -> object:
+        return keystroke_and_render(lexer, texts[next(count) % 2])
+
+    assert p99_ms(keystroke) <= 60.0  # 3 x 20 ms
 
 
 def test_f8_a_statement_from_an_empty_cache() -> None:

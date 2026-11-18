@@ -101,6 +101,48 @@ def test_the_fragments_of_every_line_rebuild_the_text() -> None:
         assert got == text
 
 
+def counting_spans(monkeypatch: pytest.MonkeyPatch) -> list[tuple[int, int]]:
+    import xoxo.shell.lexer as lexer_module
+
+    calls: list[tuple[int, int]] = []
+    real = lexer_module.spans
+
+    def counting(text: str, result: Any, start: int = 0, end: int | None = None) -> Any:
+        calls.append((start, end or 0))
+        return real(text, result, start, end)
+
+    monkeypatch.setattr(lexer_module, "spans", counting)
+    return calls
+
+
+def test_the_lines_of_one_statement_are_read_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    text = "d = {\n" + "".join(f"    'k{i}': {i},\n" for i in range(40)) + "}"
+    calls = counting_spans(monkeypatch)
+    assert len(lines(text)) == 42
+    assert len(calls) == 1
+
+
+def test_one_line_statements_are_read_once_each(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    text = "\n".join(f"echo {i}" for i in range(40))
+    calls = counting_spans(monkeypatch)
+    lines(text)
+    assert len(calls) == 40
+
+
+def test_the_reading_is_not_kept_between_calls(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    lexer = XoxoLexer(ScanCache())
+    calls = counting_spans(monkeypatch)
+    for _ in range(2):
+        lexer.lex_document(Document("echo a\necho b"))(0)
+    assert len(calls) == 2
+
+
 # --- the style ---------------------------------------------------------------------
 
 

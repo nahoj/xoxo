@@ -157,18 +157,41 @@ def _soft_keyword_starts(tokens: list[Token], i: int, text: str) -> bool:
     return False
 
 
-def _token_range(result: ScanResult, start: int, stop: int) -> range:
-    """The tokens to read for the text ``start:stop``: from the last checkpoint (a line
-    start between statements, where the reading state is the initial one) at or before
-    ``start`` to the first one at or after ``stop``, so that whole statements are read
-    (the scanner reports some errors after the fact, over text that came before)."""
+def _checkpoint_bounds(
+    result: ScanResult, start: int, stop: int
+) -> tuple[int, int, int, int]:
+    """The checkpoint (a line start between statements, where the reading state is the
+    initial one) at or before ``start`` and the first one at or after ``stop``, so that
+    whole statements are read (the scanner reports some errors after the fact, over text
+    that came before): as (first token, end token, first offset, end offset). Past the
+    ends: token 0 and offset 0; the token count and the end of the last token."""
     checkpoints = result.checkpoints
+    tokens = result.tokens
     first = bisect_right(checkpoints, start, key=lambda c: c.offset) - 1
     last = bisect_left(checkpoints, stop, key=lambda c: c.offset)
-    return range(
-        checkpoints[first].tokens if first >= 0 else 0,
-        checkpoints[last].tokens if last < len(checkpoints) else len(result.tokens),
+    low = checkpoints[first] if first >= 0 else None
+    high = checkpoints[last] if last < len(checkpoints) else None
+    return (
+        low.tokens if low else 0,
+        high.tokens if high else len(tokens),
+        low.offset if low else 0,
+        high.offset if high else (tokens[-1].end if tokens else 0),
     )
+
+
+def window(result: ScanResult, start: int, end: int) -> tuple[int, int]:
+    """The text offsets ``(a, b)`` of the statements around ``start:end``: the
+    checkpoint at or before ``start`` and the first at or after ``end`` (0, and the end
+    of the last token, past the ends). Lines of one statement give the same window, so
+    a caller can read the spans of ``(a, b)`` once for all of them."""
+    _, _, a, b = _checkpoint_bounds(result, start, end)
+    return a, b
+
+
+def _token_range(result: ScanResult, start: int, stop: int) -> range:
+    """The tokens to read for the text ``start:stop`` (see ``_checkpoint_bounds``)."""
+    first, last, _, _ = _checkpoint_bounds(result, start, stop)
+    return range(first, last)
 
 
 def spans(
