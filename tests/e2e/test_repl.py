@@ -21,11 +21,12 @@ ENTER, CTRL_C, CTRL_D = "\r", "\x03", "\x04"
 
 
 @pytest.fixture
-def session(xonsh_session: XonshBackend) -> Session:
+def session(xonsh_session: XonshBackend) -> Iterator[Session]:
     namespace: dict[str, Any] = {"__name__": "__main__"}
     session = Session(xonsh_session, namespace)
     namespace["__xoxo__"] = session.ops
-    return session
+    yield session
+    session.close()
 
 
 @pytest.fixture

@@ -1,6 +1,7 @@
 import ast
 import linecache
 import re
+import warnings
 
 import pytest
 from hypothesis import given, settings
@@ -1087,7 +1088,9 @@ REDIRECTION_FRAGMENTS = [
 def test_compiling_raises_nothing_but_syntax_errors(text: str) -> None:
     """Found by fuzzing: `> f` alone crashed the parser with an AssertionError."""
     try:
-        compile_xoxo(SourceFile("<fuzz>", text), interactive=True)
+        with warnings.catch_warnings():  # Python warns about `x is 1` and the like
+            warnings.simplefilter("ignore", SyntaxWarning)
+            compile_xoxo(SourceFile("<fuzz>", text), interactive=True)
     except XoxoSyntaxError as error:  # no message names a token kind
         words = set(
             re.findall(r"\w+", re.sub(r"`[^`]*`", "", error.diagnostic.message))

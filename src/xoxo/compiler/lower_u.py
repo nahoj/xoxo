@@ -1,6 +1,7 @@
 """U nodes to Python AST (ARCHITECTURE.md §9.4).
 
-Only pipelines of words are lowered so far:
+Lists, pipelines, groups, captures, `![…]`, `!(…)` and the words of commands, with the
+checks that the failure rules ask for (A§9.4, A§9.5). For example:
 
     ls -la | grep py  ->  __xoxo__.run([__xoxo__.cmd(['ls', '-la']),
                                         __xoxo__.cmd(['grep', 'py'])], joins=('|',))

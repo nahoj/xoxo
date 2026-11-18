@@ -1,8 +1,8 @@
 """`Ops`: the ABI of generated code (ARCHITECTURE.md §10.1).
 
 One instance per session, bound to ``__xoxo__`` in every namespace the shell executes
-in. Words, `NAME=value` prefixes, redirections and pipelines (with captures and stdin
-values) exist so far; the other methods say which milestone adds them.
+in: words, `NAME=value` prefixes and redirections, pipelines and jobs, captures,
+groups, `![…]` results, and the checks and display of statements.
 """
 
 import shlex
@@ -108,6 +108,47 @@ def _display(cmds: Sequence[Command], joins: Sequence[str]) -> str:
     return " ".join(parts)
 
 
+class _Plan:
+    """A pipeline ready to start: the temp files of its captures, here-strings and
+    stdin value, and the commands wired to them (A§10.1 steps 1-2)."""
+
+    def __init__(
+        self,
+        session: "Session",
+        cmds: Sequence[Command],
+        joins: Sequence[Literal["|", "|&"]],
+        capture: Literal["", "out", "err", "both"],
+        stdin: object = NO_STDIN,
+    ) -> None:
+        if not cmds or len(joins) != len(cmds) - 1:
+            raise ValueError("a pipeline needs one join between each pair of commands")
+        feed = None if stdin is NO_STDIN else to_stdin_bytes(stdin)
+        self.files = TempFiles(session.temp)
+        try:
+            self.out = self.files.new() if capture in ("out", "both") else None
+            self.err = self.files.new() if capture in ("err", "both") else None
+            stdin_file = None if feed is None else self.files.new(feed)
+            with_files = [
+                replace(c, redirects=_write_here_strings(c.redirects, self.files))
+                for c in cmds
+            ]
+            self.wired = _wire(with_files, joins, stdin_file, self.out, self.err)
+        except BaseException:
+            self.files.discard()
+            raise
+        self.display = _display(cmds, joins)
+
+    def result(self, statuses: tuple[int, ...]) -> Result:
+        """The ``Result`` of the run, with the texts the files hold."""
+        return Result(
+            statuses[-1],
+            statuses,
+            None if self.out is None else self.files.text(self.out),
+            None if self.err is None else self.files.text(self.err),
+            self.display,
+        )
+
+
 class _ExpansionEnv:
     """The session as word expansion reads it."""
 
@@ -205,30 +246,14 @@ class Ops:
         Captures and a stdin value go through temp files; they are removed whatever
         happens. Raises ``SystemExit`` when the pipeline was an `exit` command.
         """
-        if not cmds or len(joins) != len(cmds) - 1:
-            raise ValueError("a pipeline needs one join between each pair of commands")
-        feed = None if stdin is NO_STDIN else to_stdin_bytes(stdin)
-        files = TempFiles(self._session.temp)
+        plan = _Plan(self._session, cmds, joins, capture, stdin)
         try:
-            out = files.new() if capture in ("out", "both") else None
-            err = files.new() if capture in ("err", "both") else None
-            stdin_file = None if feed is None else files.new(feed)
-            with_files = [
-                replace(c, redirects=_write_here_strings(c.redirects, files))
-                for c in cmds
-            ]
-            wired = _wire(with_files, joins, stdin_file, out, err)
             flush_std()
-            rcs = self._session.backend.start(wired, background=False).wait()
-            result = Result(
-                rcs[-1],
-                rcs,
-                None if out is None else files.text(out),
-                None if err is None else files.text(err),
-                _display(cmds, joins),
+            result = plan.result(
+                self._session.backend.start(plan.wired, background=False).wait()
             )
         finally:
-            files.discard()
+            plan.files.discard()
         if bang:
             result = result.inverted()
         self._session.last_result = result
@@ -250,44 +275,27 @@ class Ops:
         the temp files, builds the ``Result`` and sets ``$?``, once (A§10.1). The job
         keeps the destination it started with: the descriptors are inherited here.
         """
-        if not cmds or len(joins) != len(cmds) - 1:
-            raise ValueError("a pipeline needs one join between each pair of commands")
-        files = TempFiles(self._session.temp)
+        plan = _Plan(self._session, cmds, joins, capture)
         try:
-            out = files.new() if capture in ("out", "both") else None
-            err = files.new() if capture in ("err", "both") else None
-            with_files = [
-                replace(c, redirects=_write_here_strings(c.redirects, files))
-                for c in cmds
-            ]
-            wired = _wire(with_files, joins, None, out, err)
             flush_std()
-            proc = self._session.backend.start(wired, background=True)
+            proc = self._session.backend.start(plan.wired, background=True)
             status = self._session.backend.take_exit()
         except BaseException:
-            files.discard()
+            plan.files.discard()
             raise
         if status is not None:  # `exit &`: nothing to wait for
-            files.discard()
+            plan.files.discard()
             raise SystemExit(status)
-        display = _display(cmds, joins)
 
         def finish() -> Result:
             try:
-                rcs = proc.wait()
-                result = Result(
-                    rcs[-1],
-                    rcs,
-                    None if out is None else files.text(out),
-                    None if err is None else files.text(err),
-                    display,
-                )
+                result = plan.result(proc.wait())
             finally:
-                files.discard()
+                plan.files.discard()
             self._session.last_result = result
             return result
 
-        return Job(display, finish, lambda: proc.done)
+        return Job(plan.display, finish, lambda: proc.done)
 
     def feed(
         self,

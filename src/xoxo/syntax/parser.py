@@ -1,13 +1,13 @@
 """Tokens to xoxo AST (ARCHITECTURE.md §8).
 
-Pipelines of commands made of words (with their parts) and `NAME=value` prefixes are
-parsed so far. The scanner error that starts first in the text, an unclosed quote, and
-every token kind not handled yet, raises ``XoxoSyntaxError``.
+The module is a P region whose holes are the U forms (lists of pipelines, groups,
+captures, jobs), value pipes and guards (A§8). The first scanner error in the text and
+every construct the language does not have yet raise ``XoxoSyntaxError``.
 """
 
 import keyword
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Literal, TypeGuard
 
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.nodes import (
@@ -341,21 +341,13 @@ class _Parser:
     def _background(self, ulist: UList, amp: Token) -> UList:
         """`p &`: the statement starts the pipeline in the background. Only one
         pipeline of commands can (decision 8): no list, group, value pipe or `!`."""
-        match ulist:
-            case UList(
-                operands=(PRegion(pieces=(Hole(node=UPipeline() as pipeline),)),),
-                tail=None,
-            ) if not pipeline.bang and all(
-                isinstance(e, UCommand) for e in pipeline.elements
-            ):
-                pass
-            case _:
-                raise self._fail(
-                    amp,
-                    "`&` can only follow one pipeline of commands",
-                    "use `!(p)` for a job you keep; a list or a group cannot run "
-                    "in the background yet",
-                )
+        if not _commands_only(_single_pipeline(ulist)):
+            raise self._fail(
+                amp,
+                "`&` can only follow one pipeline of commands",
+                "use `!(p)` for a job you keep; a list or a group cannot run "
+                "in the background yet",
+            )
         self.i += 1
         span = Span(ulist.span.start, amp.end)
         return UList(span, ulist.operands, ulist.ops, ulist.tail, True, ulist.context)
@@ -369,54 +361,47 @@ class _Parser:
 
     def _result_form(self) -> Hole:
         """`![L]`, `![-oe L]`: one list, which `;` or a newline cannot split (A§8)."""
-        opener = self._next()
-        streams = self._streams(opener, "![", NO_STREAMS)
-        body = self._lists(opener, "result")
-        self._forms.pop()
-        closer = self._peek()
-        if closer is None:
-            raise self._fail(opener, "unclosed `![`")
-        if not body:
-            raise self._fail_span(Span(opener.start, closer.end), "missing command")
+        streams, body, whole = self._delimited(self._next(), "result")
         if len(body) > 1:
             raise self._fail_span(
                 body[1].span, "`![…]` holds one list", "use `$(…)` or a group"
             )
-        self.i += 1
-        whole = Span(opener.start, closer.end)
         return Hole(whole, ResultForm(whole, body[0], streams))
 
     def _job_form(self) -> Hole:
         """`!(p)`, `!(-o p)`: one pipeline of commands (A§8)."""
-        opener = self._next()
-        streams = self._streams(opener, "!(", NO_STREAMS)
-        body = self._lists(opener, "job")
-        self._forms.pop()
-        closer = self._peek()
-        if closer is None:
-            raise self._fail(opener, "unclosed `!(`")
-        if not body:
-            raise self._fail_span(Span(opener.start, closer.end), "missing command")
+        streams, body, whole = self._delimited(self._next(), "job")
         if len(body) > 1:
             raise self._fail_span(
                 body[1].span, "`!(…)` holds one pipeline", "use `![…]` or a group"
             )
         pipeline = self._job_pipeline(body[0])
-        self.i += 1
-        whole = Span(opener.start, closer.end)
         return Hole(whole, JobForm(whole, pipeline, streams))
+
+    def _delimited(
+        self, opener: Token, context: Literal["capture", "result", "job"]
+    ) -> tuple[Streams, tuple[UList, ...], Span]:
+        """The form that ``opener`` (`$(`, `![`, `!(`, already read) starts: its flags,
+        its lists and its whole span, with the closer read. A form with no list, or
+        whose closer is missing, is an error."""
+        default = STDOUT if context == "capture" else NO_STREAMS
+        streams = self._streams(opener, self._text(opener), default)
+        lists = self._lists(opener, context)
+        self._forms.pop()
+        closer = self._peek()
+        if closer is None:
+            raise self._fail(opener, f"unclosed `{self._text(opener)}`")
+        if not lists:
+            raise self._fail_span(Span(opener.start, closer.end), "missing command")
+        self.i += 1
+        return streams, lists, Span(opener.start, closer.end)
 
     def _job_pipeline(self, ulist: UList) -> UPipeline:
         """The pipeline of commands that `!(…)` holds: no `&&`, `||`, `@ X`, group,
         value pipe or `!`."""
-        match ulist:
-            case UList(
-                operands=(PRegion(pieces=(Hole(node=UPipeline() as pipeline),)),),
-                tail=None,
-            ) if not pipeline.bang and all(
-                isinstance(e, UCommand) for e in pipeline.elements
-            ):
-                return pipeline
+        pipeline = _single_pipeline(ulist)
+        if pipeline is not None and _commands_only(pipeline):
+            return pipeline
         raise self._fail_span(
             ulist.span,
             "`!(…)` holds one pipeline of commands",
@@ -754,16 +739,8 @@ class _Parser:
 
     def _capture(self, opener: Token, *, in_dq: bool) -> Capture:
         """`$(L)` or `$(A; B)` (newlines separate too); the opener is read."""
-        streams = self._streams(opener, "$(", STDOUT)
-        lists = self._lists(opener, "capture")
-        self._forms.pop()
-        closer = self._peek()
-        if closer is None:
-            raise self._fail(opener, "unclosed `$(`")
-        if not lists:
-            raise self._fail_span(Span(opener.start, closer.end), "missing command")
-        self.i += 1
-        return Capture(Span(opener.start, closer.end), lists, in_dq, streams)
+        streams, lists, whole = self._delimited(opener, "capture")
+        return Capture(whole, lists, in_dq, streams)
 
     def _lists(
         self, opener: Token, context: Literal["capture", "result", "job", "group"]
@@ -820,15 +797,30 @@ class _Parser:
         return self.src.text[token.start : token.end]
 
 
-def _lone_subst_pipeline(ulist: UList) -> UPipeline | None:
-    """The pipeline of a statement that is `@(x)` and nothing else (decision 34)."""
+def _single_pipeline(ulist: UList) -> UPipeline | None:
+    """The pipeline of a list that is one operand holding one pipeline: no `&&`, no
+    `||`, no tail, no value pipe."""
     match ulist:
         case UList(
             operands=(PRegion(pieces=(Hole(node=UPipeline() as pipeline),)),), tail=None
         ):
-            pass
-        case _:
-            return None
+            return pipeline
+    return None
+
+
+def _commands_only(pipeline: UPipeline | None) -> TypeGuard[UPipeline]:
+    """Whether ``pipeline`` has no `!` and no group."""
+    return (
+        pipeline is not None
+        and not pipeline.bang
+        and all(isinstance(e, UCommand) for e in pipeline.elements)
+    )
+
+
+def _lone_subst_pipeline(ulist: UList) -> UPipeline | None:
+    """The pipeline of a statement that is `@(x)` and nothing else (decision 34)."""
+    if (pipeline := _single_pipeline(ulist)) is None:
+        return None
     match pipeline:
         case UPipeline(
             elements=(

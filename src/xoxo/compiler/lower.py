@@ -43,8 +43,8 @@ def lower_module(mod: Module, src: SourceFile, *, interactive: bool) -> ast.Modu
     """Lower a parsed module to a Python module (not yet compiled).
 
     With ``interactive``, an expression statement of the module body is displayed;
-    elsewhere it must have an effect (A§9.5). Failure rules are M6: every U statement
-    is lowered as an interactive top-level one.
+    elsewhere it must have an effect (A§9.5). Outside the interactive top level a U
+    statement that must not fail is wrapped in ``Ops.check`` (A§9.5, decision 18).
     """
     tree = _Lowering(src, interactive=interactive).region(mod.body)
     assert isinstance(tree, ast.Module)

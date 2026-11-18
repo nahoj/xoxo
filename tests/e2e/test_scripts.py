@@ -14,11 +14,12 @@ pytestmark = pytest.mark.e2e
 
 
 @pytest.fixture
-def xoxo(tmp_path: Path):  # type: ignore[no-untyped-def]
-    """Run ``python -m xoxo ARGS`` in a temp dir with a temp HOME."""
+def xoxo(tmp_path: Path, tmp_path_factory: pytest.TempPathFactory):  # type: ignore[no-untyped-def]
+    """Run ``python -m xoxo ARGS`` in a temp dir with a temp HOME and TMPDIR."""
     state = tmp_path / "home"
     env = {**os.environ, **{name: str(state / name.lower()) for name in STATE_VARS}}
     env["HOME"] = str(state)
+    env["TMPDIR"] = str(tmp_path_factory.mktemp("tmp"))  # the session's temp dir
 
     def run(*args: str, path: Path | None = None) -> subprocess.CompletedProcess[str]:
         """``path``: a directory of stand-in commands, first in PATH."""

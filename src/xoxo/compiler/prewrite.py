@@ -27,7 +27,6 @@ class Rewritten:
     text: str
     holes: dict[str, Hole]
     posmap: PosMap
-    pipes: tuple[Pipe, ...] = ()
 
 
 def rewrite(region: PRegion, names: Iterator[int]) -> Rewritten:
@@ -38,7 +37,6 @@ def rewrite(region: PRegion, names: Iterator[int]) -> Rewritten:
     wrapped = region.kind == "expr"
     if wrapped:
         _emit(posmap, parts, "(", Span(region.span.start, region.span.start))
-    pipes: list[Pipe] = []
     previous: Pipe | None = None  # the piece before, when it is a `|>`
     for piece in region.pieces:
         match piece:
@@ -48,7 +46,6 @@ def rewrite(region: PRegion, names: Iterator[int]) -> Rewritten:
                 sentinel = abi.PIPE_SENTINELS[op]
                 tail = " " if op == "|$" else ""
                 _emit(posmap, parts, f"| {sentinel} |{tail}", span)
-                pipes.append(piece)
             case Guard(span=span):
                 _emit(posmap, parts, f"{abi.PAREN}(", span)
             case Hole():
@@ -58,7 +55,7 @@ def rewrite(region: PRegion, names: Iterator[int]) -> Rewritten:
         previous = piece if isinstance(piece, Pipe) and piece.op == "|>" else None
     if wrapped:
         _emit(posmap, parts, ")", Span(region.span.end, region.span.end))
-    return Rewritten("".join(parts), holes, posmap, tuple(pipes))
+    return Rewritten("".join(parts), holes, posmap)
 
 
 def _text(posmap: PosMap, parts: list[str], piece: Text, *, after_pipe: bool) -> None:

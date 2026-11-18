@@ -115,4 +115,3 @@ def test_the_map_leads_back_to_the_source_through_pipes() -> None:
     assert result.posmap.to_source(4) == 4  # the sentinel stands for `|>`
     assert result.posmap.to_source(result.text.index("__xoxo_it__")) == 7  # the dot
     assert result.posmap.to_source(len(result.text) - 1) == 8  # `a`
-    assert [p.op for p in result.pipes] == ["|>"]

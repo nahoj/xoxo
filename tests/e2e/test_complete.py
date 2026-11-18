@@ -15,7 +15,7 @@ pytestmark = pytest.mark.e2e
 
 
 @pytest.fixture
-def complete(tmp_path: Path):  # type: ignore[no-untyped-def]
+def complete(tmp_path: Path, tmp_path_factory: pytest.TempPathFactory):  # type: ignore[no-untyped-def]
     """Run ``xoxo --complete TEXT [--cursor N]`` in ``tmp_path``; returns the JSON."""
     state = tmp_path / "home"
     work = tmp_path / "work"
@@ -28,6 +28,7 @@ def complete(tmp_path: Path):  # type: ignore[no-untyped-def]
         script.chmod(0o755)
     env = {**os.environ, **{name: str(state / name.lower()) for name in STATE_VARS}}
     env["HOME"] = str(state)
+    env["TMPDIR"] = str(tmp_path_factory.mktemp("tmp"))
     env["PATH"] = f"{bin_dir}:{env['PATH']}"
 
     def run(text: str, cursor: int | None = None) -> dict[str, Any]:

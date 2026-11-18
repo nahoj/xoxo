@@ -1,6 +1,7 @@
 """Shared pytest configuration and fixtures."""
 
 import os
+import tempfile
 from collections.abc import Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -28,6 +29,19 @@ def pytest_configure(config: pytest.Config) -> None:
     """Register the markers used by the suite."""
     config.addinivalue_line("markers", "e2e: runs xoxo as a subprocess")
     config.addinivalue_line("markers", "perf: latency budget, run with -m perf")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def private_temp_dir(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
+    """Point ``tempfile`` at a pytest temp dir, so that the temp directories of the
+    sessions that tests make (A§10.1) do not pile up in /tmp."""
+    directory = tmp_path_factory.mktemp("tempdir")
+    saved = tempfile.tempdir
+    tempfile.tempdir = str(directory)
+    try:
+        yield directory
+    finally:
+        tempfile.tempdir = saved
 
 
 @pytest.fixture(scope="session")
