@@ -160,7 +160,7 @@ P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)
 | Help `x?`, `x??` | yes | [no] |
 | Macros `f!(…)`, `with! …` | yes | [no] |
 | Inline import `@.imp.json` | yes | [open, notes] |
-| One-line nested blocks | a syntax error (one compound statement per line, as Python) | `with open(p) as fh: for line in fh: print(line)`; `if a: if b: x()` then `else:` on the next line binds to the innermost header that can take it (S§2, decisions 91–93) [M9] |
+| One-line nested blocks | a syntax error (one compound statement per line, as Python) | `with open(p) as fh: for line in fh: print(line)` [M9]. A clause on the next line lines up with its header as in Python (`if a: for f in fs: g(f)` ⏎ `else:` is the `if`'s, `      else:` the loop's; after `@ if`, at the column of `if`); on the same line it takes the innermost header that can (`if a: if b: x() else: y()`); a block after such a line is indented past its header's column (S§2, decisions 91, 92, 102–104) [M12] |
 | Arrow lambdas `x => …` | – | [later] (decision 39) |
 | `&&`/`\|\|` in Python | `and`/`or` | syntax error with hint |
 

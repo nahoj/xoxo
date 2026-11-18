@@ -1,12 +1,12 @@
 # xoxo language specification
 
-**Status: DRAFT 0.4 (2026-11-15), amended 2026-11-17 and 2026-11-18.**
+**Status: DRAFT 0.4 (2026-11-15), amended 2026-11-17, 2026-11-18 and 2026-11-19.**
 Nothing here is settled. Items tagged `OPEN-x` are decisions still to be
 confirmed; they are listed in §15. Amendments since 0.4 are decisions 41,
-51–61, 91–93 and 95 of `ARCHITECTURE.md` §17; the most visible are the
+51–61, 91–93, 95 and 102–105 of `ARCHITECTURE.md` §17; the most visible are the
 capture forms (`![…]`, `!(…)`, flags), which replace `?(…)`, `?>` and
-target-less captures, and one-line nested blocks (§2, 2026-11-18, to
-review: decision 93 is an interim).
+target-less captures, and one-line nested blocks (§2, 2026-11-18; clauses in
+Python's columns 2026-11-19, to review: decision 103 is an interim).
 
 Changes from 0.3:
 
@@ -196,48 +196,71 @@ the last colon, separated by `;`, are all in the innermost block:
 `if a: if b: x(); y()` runs `y()` only when `b` holds (decision 91).
 
 A compound statement cannot follow `;` (`x(); if a: y()`), as in Python.
-After a colon or a `;`, a clause (`elif`, `else`, `except`, `finally`),
-`case` and a decorator are errors: they start their own line. Nothing
-follows the colon of `match` on its line: its `case` lines come in its
-indented block (decision 91).
+Right after a colon or a `;`, a clause (`elif`, `else`, `except`, `finally`),
+`case` and a decorator are errors (`if a: else: y()`). Nothing follows the
+colon of `match` on its line: its `case` lines come in its indented block
+(decision 91).
 
-A line of nested headers means what the same headers mean on lines of their
-own, each indented one level more than the one before (decision 95). When
-the line ends with a header colon, the indented block on the next lines
-belongs to the innermost header (decision 92):
-
-```
-with open(p) as fh: for line in fh:
-    n += 1
-    print(n, line.rstrip())
-```
-
-A clause line at the indentation of a line of nested headers belongs to the
-innermost header of that line that can take it, as in Coconut and C.
-Headers that cannot take it are skipped: `with`, `def`, `class`, `match`,
-and a statement that has its `else` or `finally` already (decision 92):
-
-```
-if a: if b: x()
-else: y()                  # else of `if b`
-else: z()                  # `if b` has its else: else of `if a`
-
-if a: with lock: n += 1
-else: n -= 1               # `with` takes no else: else of `if a`
-
-try: for f in stale: f.unlink()
-except FileNotFoundError as e: print(e)
-```
-
-An `else` that this rule gives to a loop or a `try` while an outer header of
-the same line could take it too is an error (interim, decision 93): write
-the loop on its own line for the loop's `else`, or the body of the `if` on
-the next lines for the `if`'s.
+A line of nested headers means what it means with each header that follows
+a colon moved to a line of its own, at the column where it starts (decision
+92). Python's indentation rules then apply to the lines that follow: a
+clause lines up with its header, a statement at a header's column is in the
+block that holds that header, and the block of a line that ends with a colon
+is indented past the column of its innermost header (decision 103, interim):
 
 ```
 if a: for f in fs: g(f)
-else: y()                  # error: the `for`'s else, or the `if`'s?
+else: y()                  # else of `if a`
+
+if a: for f in fs: g(f)
+      else: y()            # else of the loop
+      h()                  # in the block of `if a`, after the loop
+
+if a: with lock: n += 1
+else: n -= 1
+
+with open(p) as fh: for line in fh:
+                        n += 1
+                        print(n, line.rstrip())
 ```
+
+A column is counted from the start of the line, a tab to the next multiple
+of 8, as Python counts indentation. A clause at the column of no header is
+an error, and so is a clause at the column of a header that cannot take it
+(`with`, `def`, `class`, `match`, or a statement that has its `else`
+already).
+
+The column of a header written after `@ ` is that of its keyword, and so is
+the column of a clause (decision 104):
+
+```
+@ if a: x()
+  else: y()                # lines up with `if`
+
+@ if a: x()
+else: y()                  # error: `if` starts at column 2
+```
+
+**A clause on the same line** follows a simple statement of a line that has
+a header colon before it, and belongs to the innermost header of that line
+that can take it; headers that cannot are skipped (decision 102, the
+author's choice, as in Coconut):
+
+```
+if a: if b: x() else: y()             # else of `if b`
+if a: for f in fs: g(f) else: y()     # else of the loop
+if a: with lock: n += 1 else: n -= 1  # else of `if a`
+try: x() except OSError: y()
+```
+
+There `else` is a clause only when a colon follows it, so a conditional
+expression keeps its meaning (`if a: v = 1 if c else 2 else: v = 0`). A
+command takes the rest of its line (§7), so no clause follows a U
+statement: write the command in `![…]` (`if a: ![make] else: print("no")`)
+or the clause on the next line. A word `else`, `elif`, `except` or `finally`
+(with or without a colon) in a command that follows a header colon on its
+line is an error, so that a clause is never an argument by mistake
+(decision 105); quote it to pass it.
 
 Outside of statement start, Python keywords mean nothing in U.
 
@@ -822,7 +845,7 @@ A `Result` displays compactly: `<returncode=0>`, `<returncode=1 err='…'>`.
   operators (except `|`).
 - Blocks use Python's indentation rules; continuation lines are exempt.
   After a line of nested headers, an indented block belongs to the
-  innermost one (§2, decision 92).
+  innermost one and is indented past its column (§2, decisions 92, 103).
 
 
 ## 11. Completion
@@ -979,9 +1002,10 @@ Settled so far: eager evaluation, no deferred command objects; open forms
 switch the mode and never capture, `$(…)` captures, `![L]` is `$ L`
 delimited, sigils are written outside brackets; where open forms are allowed (§7); `$(…)` and `( … )` are
 subshells without fork; the current destination is dynamically scoped;
-every Python keyword means P at statement start; a clause after a line of
-nested headers binds to the innermost header that can take it (§2,
-decision 92); `$?` is the last status; the display rule of §9.3;
+every Python keyword means P at statement start; a clause on the line after
+a line of nested headers lines up with its header, and a clause on the same
+line binds to the innermost header that can take it (§2, decisions 92,
+102); `$?` is the last status; the display rule of §9.3;
 expression statements without effect are an error in P; the capture forms
 `$(…)`, `![…]`, `!(…)` with flags (decision 57, was `OPEN-K`);
 `${NAME:-default}`; P

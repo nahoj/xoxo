@@ -5,8 +5,8 @@ Milestones M1–M11 are detailed and reviewed (M9's tasks by its design task T9.
 held only the M9 review's fixes, T10.0a–c, and its review fixed its own findings; M11,
 everyday use, was detailed by the direction session after M10 from the author's notes of
 2026-11-18 and A§20's polish, and accepted with fixes). M12 starts with the M11 review's
-fixes (T12.0a–b); the rest of it is an outline whose design task T12.1 details it (the
-author's note 1).
+fixes (T12.0a–b); its design task T12.1 (2026-11-19) detailed the rest (the author's
+note 1 and their choice of 2026-11-19).
 M7 completed the MVP (A§18); M8 and M9 follow the author's post-MVP order (A§18 "After
 the MVP"), with the same loop: implementer sessions, one commit per task, then a
 review.
@@ -66,7 +66,7 @@ review.
 | M9 | One-line nested blocks | M8 review fixes (T9.0a–c); Coconut-like one-line nested blocks (`with …: for …: print(…)`, `if a: if b: x()` then `else` binding; S§2, decisions 91–96, designed in T9.1; 93 and 94 for the author, built as their interims): scanner errors, the nesting plan, the rewriting to indented Python, Python's messages at source lines, rows after header colons, the line's headers in jedi's shadow. | The T9.0 rows pass. S§2's one-line blocks run as specified: the SPEC §14 nesting lines in `xoxo -c` and at the prompt; the plan table and the collapse property pass (seeds 1–6); tracebacks and syntax errors (with Python's `line N`) point at the source; completion and highlighting rows after header colons pass; the suite, `-m perf` (F1, F4, F8 unchanged) and seeds 1–6 of the scanner properties pass on 3.12 and 3.14; the manual scenarios pass. Met (M9 review), but for `@ ` before a compound header (S§2: not a header) and a ^C before `main`'s guard; fixes in T10.0a–c. |
 | M10 | M9 review fixes | T10.0a–c (`@ ` before a compound header, ^C before `main`, tidying). | The T10.0 rows pass; the suite, `-m perf` and seeds 1–6 pass on 3.12 and 3.14. Met (M10 review, which also fixed its own findings); what follows is the direction session's (M11, polish, A§20). |
 | M11 | Everyday use | The author's notes 2 and 4 of 2026-11-18 (`NOTES/2026-11-18_author-notes.md`): Enter runs a whole input from anywhere on its last line, Alt+Right and Ctrl+Right take a word of the grey suggestion, Up with a prefix searches the history (decisions 97, 98); one completion candidate leaves no menu, smart case through carapace's file values (decision 86), xonsh's builtins out of `@ ⇥`; `from xoxo import CommandError, Result, Job` (decision 99); messages for a bare `$(…)` and `@if`; `source FILE` runs xoxo (decisions 56, 100); no `pty.fork` in the test process. | Enter in the middle of `echo abc` runs it; `ec` Alt+Right gives `echo `, `ec` Up the last `echo` entry; `cd my⇥⏎` runs at once; `cat readm⇥` finds `README.md` with carapace present; `try: x = $(false)` ⏎ `except CommandError:` catches after `from xoxo import CommandError`; `source f.xo` defines its names in the session and `source .venv/bin/activate` points to `source-bash`; the T11 rows pass; no DeprecationWarning from the tests' own code; the suite, `-m perf` and seeds 1–6 pass on 3.12 and 3.14; the manual scenarios pass (new: 24, 25). Met (T11.7, 2026-11-18: suite, `-m perf`, seeds 1–6 on 3.14; suite and `-m perf` on 3.12; scenarios 1–4, 7, 15, 21, 22, 24, 25 by hand with agent-tui on 3.12, carapace present). Met (M11 review), with two gaps. `cd my⇥⏎` with a directory whose name needs quoting still continues the open quote (the task's rows used a file). Under load a pipeline's last status can read 0, the flake of `test_statuses`. Fixes in T12.0a–b. |
-| M12 | Clause lines in Python's columns (outline) | The M11 review's fixes (T12.0a: a pipeline's last status lost under load; T12.0b: Tab closes a quote it opened after a directory, decision 101); then the author's note 1: a clause on the line after a one-line nested block lines up with its header as in Python (`@ if a: x()` ⏎ `  else: y()`; `else:` at column 0 there is an error), instead of decision 92's innermost header (and decision 93's error); designed by T12.1 (an Opus session), which details T12.2 and later. | The T12.0 rows pass; Python 3.14 is the only supported version (T12.0c); the review's stress of a 3-command pipeline gives no wrong status; `cd my⇥⏎` runs with a directory `my dir/`; the rest set by T12.1. |
+| M12 | Clause lines in Python's columns | The M11 review's fixes (T12.0a–b), Python 3.14 only (T12.0c); then the author's note 1 and their choice of 2026-11-19, designed by T12.1 (`NOTES/2026-11-19_clause-columns-design.md`): a line of nested headers reads as each header on its own line at its column, so a clause on the next line lines up with its header (`if a: for f in fs: g(f)` ⏎ `else:` is the `if`'s, `      else:` the loop's; `@ if a: x()` ⏎ `  else:`), a clause on the same line takes the innermost header that can (`if a: if b: x() else: y()`), and a block after such a line is indented past its header's column (decisions 92, 93 answered, 95, 102–105; 103 interim). | The T12.0 rows pass; the review's stress of a 3-command pipeline gives no wrong status; `cd my⇥⏎` runs with a directory `my dir/`; the S§2 examples run in `xoxo -c` and at the prompt as their comments say; `@ if a: x()` ⏎ `else: y()` is the column error; `if a: $ make else: echo no` is decision 105's error; Enter after `with open(p) as fh: for line in fh:` indents 24 spaces; the plan table, the column-collapse property and the golden rows pass; the suite, `-m perf` and seeds 1–6 pass on 3.14; manual scenario 22 passes. |
 
 
 ## M1 — Walking skeleton
@@ -4656,13 +4656,17 @@ Lessons:
   CPython's `Popen` has one: a status lost to ECHILD reads 0, not an error.
 
 
-## M12 — Clause lines in Python's columns (outline)
+## M12 — Clause lines in Python's columns
 
 - [x] T12.0a M11 review fixes: a pipeline's last status lost under load (xonsh reaps it twice)
 - [x] T12.0b M11 review fixes: Tab closes a quote it opened after a directory (`cd my⇥⏎`)
 - [x] T12.0c Python 3.14 only (the author's decision of 2026-11-18)
-- [ ] T12.1 Design: a clause on the next line lines up with its header (an Opus session, no code)
-- [ ] T12.2 and later: detailed by T12.1
+- [x] T12.1 Design: a clause on the next line lines up with its header (an Opus session, no code)
+- [ ] T12.2 Scanner: a clause after a statement, clause words in a nested command
+- [ ] T12.3 The nesting plan by columns, the rewriting with spaces
+- [ ] T12.3b (only if the author answers decision 103 (a)): blocks shallower than their header's column
+- [ ] T12.4 REPL, highlighting and completion around clause lines
+- [ ] T12.5 M12 end to end
 
 The author's note 1 of 2026-11-18 (`NOTES/2026-11-18_author-notes.md`, in French):
 "although one-line nested Python blocks are allowed, when P text goes over a newline it
@@ -4682,6 +4686,22 @@ this order; then T12.1. `-m perf` after T12.0b (completion insertion, F2); the 3
 suite in T12.0b, the last of them (M10's rule). No scanner change: no seeds. Every
 manual run uses temp `HOME`/`XDG_*`/`TMPDIR`, given to xoxo only, never to `uv`
 (NOTES/STATUS.md "Resuming").
+
+From T12.1 (2026-11-19, `NOTES/2026-11-19_clause-columns-design.md`), for T12.2 and
+later. The author also chose (2026-11-19, `NOTES/2026-11-19_author-notes.md`) that a
+clause on the same line takes the innermost header that can take it (`if …: for …: …
+else: …` is the loop's), which answers decision 93. One sentence carries the design: a
+line of nested headers reads as if each header after a colon started a line of its own
+at its column, and Python's indentation rules do the rest; xoxo decides only where a
+same-line clause goes and the columns that `@ ` hides. Order: T12.2 → T12.3 → T12.4 →
+T12.5. T12.3b only if the author answers decision 103 (a), after T12.3. Decision 103's
+interim (b) refuses exactly what (a) would accept, so building it now changes no working
+program later. The scanner gains no state that crosses a line (`line_colon` resets at a
+line start): checkpoints and the highlighting window stay as they are. Seeds 1–6 of the
+rule-1, statement-start and scan-cache properties after T12.2; `-m perf` after T12.2 and
+T12.4 (F1, F8: highlighting; continuation indent is not budgeted). Python 3.14 only.
+Meaning changes for M9's rows are expected and listed in T12.3: change the row and say
+so in the commit body, never skip it.
 
 ### T12.0a M11 review fixes: a pipeline's last status lost under load (xonsh reaps it twice)
 
@@ -4914,3 +4934,219 @@ manual run uses temp `HOME`/`XDG_*`/`TMPDIR`, given to xoxo only, never to `uv`
   one end to end on 3.12; the M12 row's exit criteria), NOTES/STATUS.md (what the author
   is asked). Stop for the author only for what neither the note nor Python's rule
   answers; build the rest as interims.
+- **Done (2026-11-19)**: `NOTES/2026-11-19_clause-columns-design.md`; S§2, S§10, S§15
+  and the status line; XONSH.md §8's row; A§5, §6.2, §7.3, §8.1 (rewritten), §9.2, §11,
+  §12, §13.9, §17 (92, 93, 95 rewritten; 102–105), §18, §19; T12.2–T12.5 below. Only
+  decision 103 is the author's; everything is built with its interim. The end-to-end
+  task runs on 3.14 only (T12.0c).
+
+### T12.2 Scanner: a clause after a statement, clause words in a nested command
+
+- **Concern**: a clause that follows a simple statement on a line with a header colon
+  starts a statement of its own (S§2 "A clause on the same line", A§7.3 "A clause after a
+  statement", decision 102); a clause keyword as a word of a command after a header
+  colon is an error (A§7.3, decision 105).
+- **Decisions**: 102, 105; 91 (its errors stay).
+- **Files**: `src/xoxo/syntax/scan_state.py` (`line_colon`), `src/xoxo/syntax/scan_p.py`
+  (`_name`, `_header_colon`), `src/xoxo/syntax/scan_module.py` (starting a statement with
+  no separator; the reset at a line start), `src/xoxo/syntax/scan_u.py` (the word
+  check), `src/xoxo/syntax/keywords.py` (the clause words), `tests/syntax/test_statement_start.py`,
+  `tests/syntax/test_diagnostics.py`, `tests/syntax/test_status.py`,
+  `tests/syntax/test_highlight.py`, `tests/syntax/test_rule1.py` (`FRAGMENTS`),
+  `tests/syntax/test_scan_cache.py`.
+- **Start**: T12.1.
+- **Done**:
+  1. `ScanState.line_colon`: set where a `HEADER_COLON` is emitted, reset where
+     `after_stmt` is reset at a line start (not part of a checkpoint).
+  2. In a P statement's region at its own bracket depth 0, outside a header before its
+     colon and outside any form, while `line_colon` holds: a name `elif`, `except`,
+     `finally`, or `else` followed by blanks (no newline) and `:`, closes the statement's
+     frames and starts a statement at the keyword (`STMT_P`, no separator token); rule 5
+     gives it its header and `in_header`, so its colon is a `HEADER_COLON`.
+     `after_stmt` for it is `(Tok.STMT_P, "")`, so decision 91's errors do not fire.
+  3. Unchanged errors: `if a: else: y()` ("`else` starts its own line"); `if a: x();
+     else: y()` (same message; the hint becomes "drop the `;`, or start a new line").
+     A clause on a line with no header colon before it stays Python's (`x() else: y()`
+     at top level: `PY` tokens, "invalid syntax").
+  4. Decision 105: while `line_colon` holds, an unquoted word of a U list that runs to
+     the end of its statement (`STMT_U`, `$ ` open form, `|$` stage) equal to `else`,
+     `elif`, `except`, `except*` or `finally`, with or without one trailing `:`, is an
+     ERROR at the word: "a clause cannot follow a command on its line", hint "write the
+     command as `![…]`, the clause on the next line, or quote the word". Not inside
+     `$(…)`, `![…]`, `!(…)`, `@(…)` or a group; not before the line's first header colon
+     (`if $ grep -q else f: x()` is a word).
+  5. Rows (`test_statement_start.py`, tokens and modes): `if a: if b: x() else: y()` →
+     `… STMT_P PY(x) PY_OPEN PY_CLOSE STMT_P PY(else) HEADER_COLON STMT_P PY(y) …`;
+     `if a: v = 1 if c else 2 else: v = 0` (the first `else` a `PY` of the
+     assignment); `try: x() except OSError as e: y() finally: z()`; `if a: x(); y()
+     else: z()`; `if a: x() else: for f in fs: g(f)` (a nest after the clause);
+     `if a: f = lambda: 0 else: g()`; `if a: d = {1: 2} else: g()`;
+     `if a: x(a, b else: c)` (in brackets: not a clause); `if a: @ x() else: y()`.
+     `test_diagnostics.py`: the rows of item 4 (`if a: $ make else: echo no` at
+     `else:`; `if a: $ grep except f` at `except`; `if a: ls |$ wc else:`; not:
+     `if a: $ echo 'else:'`, `if a: x = $(echo else:)`, `$ echo else:` with no header).
+     `test_status.py`: `if a: x() else:` `INCOMPLETE`; `if a: x() else: y()`
+     `COMPLETE`; `if a: $ make else: y()` `INVALID`. `test_highlight.py`: `if a: x()
+     else: y()` gives `p.keyword[else]`; the U word gets `error`.
+  6. `FRAGMENTS` gains ` else: `, ` except E: `, `if a: x() else: `; the rule-1,
+     statement-start and scan-cache properties pass with seeds 1–6; `-m perf` (F1, F8).
+- **Refs**: S§2, S§7, A§7.3, decisions 53, 91, 102, 105.
+- **Pitfalls**: the look-ahead after `else` stays on its line (a checkpoint is a line
+  start; never read past a newline). `match`/`case` are not clauses here. Do not make
+  the scanner bind the clause: binding is the plan's (T12.3). A `case` after a
+  statement stays Python's error.
+
+### T12.3 The nesting plan by columns, the rewriting with spaces
+
+- **Concern**: A§8.1 rewritten: one stack like Python's over the rewritten text; a nest
+  point written as a newline and spaces up to the nested keyword's column; same-line
+  clauses bound to the innermost acceptor of their line; clause lines bound to a `@ `
+  header reindented; errors E1–E4; decision 93's error and M9's depths, slots and
+  `Shift` removed (A§9.2, decisions 92, 95, 102–104).
+- **Decisions**: 92, 93 (answered), 95, 102, 103 (interim (b)), 104.
+- **Files**: `src/xoxo/syntax/nesting.py` (rewritten), `src/xoxo/syntax/nodes.py`
+  (`Nest(span, indent)`, `Reindent`; `Shift` removed), `src/xoxo/syntax/parser.py`
+  (the pieces: a `Nest` before a same-line clause's marker, a `Reindent` at a line's
+  first token), `src/xoxo/syntax/sexpr.py`, `src/xoxo/compiler/prewrite.py`,
+  `tests/syntax/test_nesting.py` (rewritten table), `tests/compiler/test_nested.py`
+  (`REWRITTEN`, the collapse property), `tests/compiler/test_lowering.py` (golden rows
+  at the nested examples), `tests/compiler/test_positions.py`,
+  `tests/e2e/test_scripts.py`.
+- **Start**: T12.2.
+- **Done**:
+  1. `plan(text, tokens) -> NestPlan(nests: Mapping[int, str], reindents: Mapping[int,
+     str], diagnostics)` as A§8.1 says: columns (keyword after `OPEN_P`, tabs to 8 on
+     its physical line), the stack entries (width, column, indent, statement, line), the
+     head statement's three cases, the later statements (nest points, same-line
+     clauses), the accept table, E1–E4 with A§8.1's wording, diagnostics only about
+     nested or `@ ` headers. A text with no nest point, no same-line clause and no `@ `
+     header followed by a clause line has an empty plan.
+  2. Pieces and rewriting: `Nest(span, indent)` → `"\n" + indent`; `Reindent(span,
+     indent)` → `indent` in place of the line's `INDENT` (an empty span when there is
+     none). The parser emits a `Nest` at a nest point's colon (span: the blanks and any
+     backslash-newline up to the next marker, as today) and before a same-line clause's
+     marker (span: the blanks before it); `@ ` is still dropped, so the keyword lands at
+     its column.
+  3. `test_nesting.py`: the skeleton renders added spaces as `·`. Rows, each with its
+     skeleton or its error: the table of the design note's §1; `if a: for f in fs:
+     g(f)` ⏎ `      h()`; `if a: if b: x()` ⏎ `      elif c: y()` ⏎ `else: z()`;
+     `def f():` ⏎ `    if a: if b: f(x)` ⏎ `          else: g()` (the inner `if`) and
+     `    else: g()` (the outer); a clause line after blank and comment lines; `if a: x()
+     else: y()` ⏎ `else: z()` (E2: has its `else`); `if a: with l: x()` ⏎ `      else:
+     y()` (E2: takes no `else`); `if a:` ⏎ `    x() else: y()` (no header colon on the
+     clause's line: no clause, Python's "invalid syntax"); `if a: x()` ⏎ `@ else: y()` (E1);
+     `@ if a: x()` ⏎ `@ else: y()` (no piece); `@ if a:` ⏎ `    x()` ⏎ `  else:` ⏎ `    y()`
+     (a `Reindent`); `@ if a:` ⏎ `  x()` (E3); `for x in xs: match x:` ⏎ 17 spaces `case
+     1: f()` (runs) and ⏎ 4 spaces `case 1: f()` (E3); forms and groups with newlines
+     stay one line (the two rows of today, re-read by column); `\tif a: if b: x()` ⏎
+     `\t      else: y()` (tabs before, spaces after: runs). Remove decision 93's rows
+     (`test_an_ambiguous_else_is_an_error` and its neighbours); keep "a text without a
+     nest point has an empty plan" with the new condition.
+  4. Meaning changes, each a changed row named in the commit body: the climb
+     (`if a: if b: x()` ⏎ `else: y()` ⏎ `else: z()`: now `if a`'s, then E2), the M9
+     ambiguous rows (now the `if`'s by column), `with … for line in fh:` ⏎ 4-space block
+     (E3), every `REWRITTEN` row (spaces, not tabs), the tab-indented block row
+     (`TabError` now, decision 95's limit), `@ if` with `else:` at column 0 (E1).
+  5. `test_nested.py`: "no nest point, no change" keeps its old rewriting as the
+     reference (without `Shift`); the collapse property becomes: for a header and its
+     sole compound child written on the next line at exactly the column the child gets
+     when joined (`header: ` + child), with the child's block and clauses aligned to
+     that column, joining the two lines leaves the AST unchanged. Golden rows
+     (`test_lowering.py`) for `if a: if b: x() else: y()`, `if a: for f in fs: g(f)` ⏎
+     `else: y()`, `@ if a: x()` ⏎ `  else: y()`, `try: x() except OSError: y()`.
+  6. Positions (`test_positions.py`): a traceback in a same-line clause's body points at
+     its source line and columns; E1–E4 carets at their spans; Python's "unindent does
+     not match" for `   else:` at line 2.
+  7. e2e (`test_scripts.py`): `xoxo -c` of `if True: if False: print(1) else:
+     print(2)` prints `2`; `if True: for f in []: pass else: print("for-else")`
+     prints `for-else`; `if False: for f in [1]: pass` ⏎ `else: print("if-else")` prints
+     `if-else`; `@ if False: print(1)` ⏎ `  else: print(2)` prints `2`; `@ if False:
+     print(1)` ⏎ `else: print(2)` exits 1 with E1's message.
+  8. Scanner, compiler and nesting suites; seeds 1–6 of the collapse property.
+- **Refs**: S§2, A§8.1, A§9.2, A§11, decisions 91–95, 102–104; the design note's Q1,
+  Q4, Q6.
+- **Pitfalls**: the column of a keyword after a tab in the middle of a line counts the
+  tab to the next multiple of 8. The indentation of a nest point starts with the line's
+  rewritten indentation (after its own `Reindent`), then spaces. A same-line clause
+  pops the entries pushed after the one it binds to, as a clause line does. Do not
+  bind next-line clauses that Python can bind: the plan acts only for `@ ` headers and
+  for its messages, so that Python's binding and the plan's never disagree (check: for
+  every row without `@ `, the `Reindent` map is empty). Python's messages that name a
+  line still go through `map_syntax_error`.
+
+### T12.3b (only if the author answers decision 103 (a)): blocks shallower than their header's column
+
+- **Concern**: decision 103 (a): the block after a line that ends with a header colon
+  may be indented by any amount past the line (M9's rule), so `with open(p) as fh: for
+  line in fh:` ⏎ `    n += 1` runs again.
+- **Files**: `src/xoxo/syntax/nesting.py`, `src/xoxo/syntax/nodes.py` (a prefix piece),
+  `src/xoxo/compiler/prewrite.py`, `src/xoxo/syntax/status.py`, the tests of T12.3 and
+  T12.4, SPEC §2 and §10, A§8.1, §9.2, §12, decision 103.
+- **Start**: T12.3 (and T12.4 if done).
+- **Done**: E3 removed; every line of such a block (from its first line to the first
+  line narrower than it) gets a prefix of (column + 1) tabs, plus the prefixes of the
+  shallow blocks around it, so Python's widths and its consistency check both see it
+  past its header (A§9.2 "Until T12.3"); `continuation_indent` back to the line's
+  indentation plus four; the rows of E3 become runs; the collapse property and the
+  golden rows pass; SPEC's `with … for line in fh:` example back to four spaces, with a
+  sentence that a loop's `else` by column needs its block past the loop's column.
+
+### T12.4 REPL, highlighting and completion around clause lines
+
+- **Concern**: the prompt around the new rules: the continuation indent at a header's
+  column (decision 103), a same-line clause in jedi's shadow (decision 102),
+  highlighting and contexts after a same-line clause (A§12, A§12.1, A§13.9).
+- **Decisions**: 96, 102, 103.
+- **Files**: `src/xoxo/syntax/status.py` (`continuation_indent`), `src/xoxo/syntax/nesting.py`
+  (a helper: the column of the header that owns a colon, on scanner tokens),
+  `src/xoxo/completion/shadow.py` (`_headers`, `_render_headers`),
+  `tests/syntax/test_status.py`, `tests/completion/test_shadow.py`,
+  `tests/completion/contexts.py`, `tests/syntax/test_highlight.py`,
+  `tests/e2e/test_repl.py`.
+- **Start**: T12.3.
+- **Done**:
+  1. `continuation_indent`: after a last `HEADER_COLON`, the column of its header (its
+     keyword after `@ `; for a same-line clause, the column of the header it binds to,
+     from the T12.3 binding) plus four, unless the last line is already indented past
+     it. Rows: `with open(p) as fh: for line in fh:` → 24 spaces; `@ if a:` → 6; `if a:
+     for f in fs: g(f) else:` → 10; `if a: x() else:` → 4; `if a:` → 4 (today);
+     `if a:` ⏎ `    x()` (unchanged: four, no step); a block's empty first line keeps
+     its indentation (T11.1's rule).
+  2. Shadow (A§13.9): `if a: x() else: p.na¦` and `for p in ps: g(p) else: p.na¦`
+     render the clause at its header's level after a `pass` body; the headers it
+     closes are dropped (`if a: for p in ps: g(p) else: p.na¦` keeps `if a:` and the
+     loop, the `else` at the loop's level). Rows in `test_shadow.py`.
+  3. Contexts (`contexts.py`): `if a: x() else: pri¦` → `Py(Names)`; `if a: x() else:
+     $ gi¦` → `CmdName`; `try: x() except OSE¦` → the names context of an expression.
+     Highlighting rows: `if a: x() else: y()`, `try: x() except E: y()`, the clause
+     after `@ ` nested headers.
+  4. e2e (`test_repl.py`): type `with open("/etc/hostname") as fh: for line in fh:` ⏎:
+     the next line starts at column 24; `print(line.strip())` ⏎ ⏎ prints the hostname.
+     `@ if False: print(1)`, Alt+Enter, `  else: print(2)` ⏎ ⏎ prints `2`.
+  5. `-m perf` (F1, F8).
+- **Refs**: A§12 "Continuation", A§12.1, A§13.1, A§13.9, decisions 96, 97, 102, 103.
+- **Pitfalls**: `continuation_indent` runs on every Enter of an incomplete input: reuse
+  the scan that `status` made if the code allows, but it has no latency budget. Do not
+  add an auto-dedent for clause keywords (none today; not asked).
+
+### T12.5 M12 end to end
+
+- **Concern**: M12's exit criteria (the M12 row) and the docs.
+- **Files**: `tests/e2e/README.md` (scenario 22), `README.md` if it shows a nested line,
+  `examples/rc.xo` (only if it holds a nested line), `XONSH.md` (check the row folded by
+  T12.1 against what was built), `ARCHITECTURE.md` (each "(T12.n, planned)" becomes
+  "built"; §18 M12), `NOTES/STATUS.md`.
+- **Start**: T12.4.
+- **Done**:
+  1. Scenario 22 rewritten: `if False: for f in []: pass` Alt+Enter `else:
+     print("if")` ⏎ ⏎ prints `if` (the `if`'s `else`); `if True: for f in []: pass`
+     Alt+Enter `      else: print("loop")` ⏎ ⏎ prints `loop`; `if True: if False: print(1) else: print(2)` ⏎ prints `2`; `@ if False:
+     print(1)` Alt+Enter `else: print(2)` ⏎ ⏎ shows E1 ("`if` starts at column 2");
+     `with open("/etc/hostname") as fh: for line in fh:` ⏎ indents to column 24.
+  2. By hand with agent-tui, temp HOME (`echo $HOME` first): scenario 22, and 13 (a
+     multi-line block, unchanged).
+  3. The suite (`-n auto`), `-m perf`, seeds 1–6 of the scanner properties and the
+     collapse property, ruff and mypy, on 3.14.
+  4. Every S§2 example of "One-line blocks" run with `xoxo -c` (with `a`, `fs`, `g`, …
+     bound) and checked against its comment; the one that is an error gives E1.
+- **Refs**: the M12 row, S§2, decisions 92–105.
