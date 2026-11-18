@@ -5,10 +5,9 @@ xoxo runs on the xonsh runtime (processes, environment, aliases, builtins, job c
 so much of what happens *after* parsing is the same; the syntax in front of it is not.
 
 Status: written 2026-11-17 against `SPEC.md` draft 0.4, `ARCHITECTURE.md` (decisions
-§17) and the implementation after T6.3; updated the same day with the author's
+§17) and the implementation after T7.0; updated the same day with the author's
 decisions 41 and 53–61, and on 2026-11-18 after M6 (decisions 64–70). Rows describe the
-decided language: decisions 41, 51–55, 58, 59 and 61 are implemented in T7.0c–e, so
-until then the "Today" remarks say what the shell still does. xonsh behaviour was
+decided language: decisions 41, 51–55, 58, 59 and 61 are implemented (T7.0c–e). xonsh behaviour was
 checked on xonsh 0.25.0-12 (`../xonsh`) with `xonsh --no-rc`. Tags: **[MVP]** in the
 first version, **[later]** planned, **[open]** decision not taken yet (tag or decision
 number given), **[no]** not planned.
@@ -26,11 +25,11 @@ xonsh.
 | `x` to show a variable | `@ x` | `x` alone runs the command `x`. `print(x)`, `os.chdir(d)` work as typed: a `(` in the first word means Python (decision 41). |
 | `echo "a\tb"` (tab) | `echo @("a\tb")` | Double quotes follow bash: `\t` stays two characters. |
 | `echo '$HOME'` (xonsh expands it!) | `echo "$HOME"` | Single quotes are literal, as in bash. |
-| `$[cmd]` | `cmd`, or `$ cmd` | `$[…]` is an error with this hint. |
+| `$[cmd]` | `cmd`, or `$ cmd` | `$[…]` at the start of a word is an error: "`$[…]` is xonsh's form", hint "write the command alone, or `$ cmd` where a value is expected". |
 | `!(cmd).out`, `![cmd].out` | `![-o cmd].out` | `![…]` and `!(…)` capture nothing unless a flag asks (`-o`, `-e`, `-oe`); reading `.out` then is an error with the hint. `!(…)` is a running `Job` (decision 57). |
-| `@$(cmd)` | not yet: `@($(cmd).split())` | **Today `@$(cmd)` is silently read as `@` + `$(cmd)`**; decision 52 makes it an error. |
-| `$FOO='bar' cmd` | `FOO=bar cmd` | bash spelling. `$FOO=… cmd` is an error with a hint (decision 52). |
-| `cmd e> err.txt`, `a>`, `e>o` | `2> err.txt`, `&>`, `2>&1` | an error with the bash spelling as hint (decision 61; not implemented yet: today `e> f` is silently "argument `e`, stdout to `f`"). |
+| `@$(cmd)` | not yet: `@($(cmd).split())` | `@$(…)` at the start of a word is an error with this hint (decision 52); `x@$(cmd)` is `x@` + `$(cmd)`. |
+| `$FOO='bar' cmd` | `FOO=bar cmd` | bash spelling. `$FOO=… cmd` is an error with the hint "write `FOO=value cmd`, without the `$`" (decision 52). |
+| `cmd e> err.txt`, `a>`, `e>o` | `2> err.txt`, `&>`, `2>&1` | an error with the bash spelling as hint, when the word before `>` is exactly `e o a err out all` (decision 61); `e >f`, `'e'>f`, `x2> f` are ordinary. |
 | `@thread cmd`, `@json curl …` | `cmd`, `curl … \|> json.loads` | no decorator aliases; `@name text` is an error with a hint (decision 58). |
 | `cmd1 and cmd2` | `cmd1 && cmd2` | `and`/`or` are not operators between commands. |
 

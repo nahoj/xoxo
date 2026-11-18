@@ -19,6 +19,14 @@ _ANY_REDIRECT = ("&>>", "&>", "<<<", "<", ">&2", ">>", ">")
 # Previous tokens after which a newline continues the list (§10).
 _CONTINUES_LINE = frozenset({Tok.PIPE, Tok.PIPE_AMP, Tok.AND_AND, Tok.OR_OR, Tok.UPIPE})
 _ENV_ONLY_HINT = "use `$NAME = …` to set an environment variable"
+# xonsh's named redirections (decision 61): `e> f`, `o>>f`, `err>out`, `a>&o`.
+_STREAM_NAMES = {
+    "e": "err", "err": "err", "o": "out", "out": "out", "a": "all", "all": "all",
+}  # fmt: skip
+_NAMED_TARGET = re.compile(r"(e|err|o|out|a|all)(?![^\s;|&<>)])")
+# Bash's spelling of `NAME>` and `NAME>>`, and of a stream merged into another.
+_BASH_SINGLE = {"err": "2>", "out": ">", "all": "&>"}
+_BASH_MERGE = {("err", "out"): "2>&1", ("out", "err"): "1>&2"}
 
 
 def scan_u_list(state: ScanState, frame: UListFrame) -> None:
@@ -237,11 +245,46 @@ def _angle(state: ScanState, frame: UListFrame, pos: int) -> None:
         _value_pipe(state, frame, pos, "<|")
     elif text.startswith(("<(", ">("), pos):
         state.not_implemented(pos, pos + 2, "process substitution")
+    elif text[pos] == ">" and _named_redirect(state, frame, pos):
+        return
     else:
         for op in _ANY_REDIRECT:
             if text.startswith(op, pos):
                 _redirect_op(state, frame, pos, op)
                 return
+
+
+def _named_redirect(state: ScanState, frame: UListFrame, pos: int) -> bool:
+    """`e>`, `out>>`, `e>o`, `err>&out`: the word before the `>` is exactly a stream
+    name (decision 61). One ERROR over the word and what the bash spelling needs of
+    what follows; the hint says the bash form."""
+    last = state.tokens[-1] if state.tokens else None
+    if last is None or last.kind is not Tok.W_TEXT or last.end != pos:
+        return False
+    if not last.space_before or frame.redir_pending:
+        return False
+    first = _STREAM_NAMES.get(state.text[last.start : last.end])
+    if first is None:
+        return False
+    append = state.text.startswith(">>", pos)
+    amp = state.text.startswith(">&", pos)
+    end = pos + (2 if append or amp else 1)
+    target = _NAMED_TARGET.match(state.text, end) if not append else None
+    second = _STREAM_NAMES[target.group()] if target else None
+    if amp and second is None:
+        return False  # `e>&2`: a dup of a descriptor, not a stream name
+    if second is not None and (first, second) in _BASH_MERGE:
+        assert target is not None
+        hint = f"write `{_BASH_MERGE[first, second]}`"
+        end = target.end()
+    else:
+        hint = f"write `{_BASH_SINGLE[first]}{'>' if append else ''}`"
+        if append and first == "out":
+            hint = "write `>>`"
+    written = state.text[last.start : end]
+    state.error_at(last.start, end, f"`{written}` is xonsh's form", hint)
+    state.pos = end
+    return True
 
 
 def _redirect_op(state: ScanState, frame: UListFrame, pos: int, op: str) -> None:

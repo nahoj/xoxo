@@ -73,6 +73,7 @@ COMMANDS = [
     ("x = 2; print(x * 2); echo ok", "", 1),  # `echo ok` is Python after `;`: an error
     ("$ @thread echo hi", "", 127),  # xonsh's alias is removed (decision 64)
     ("@thread echo hi", "", 1),  # an error with a hint (decision 58)
+    ("echo e> f", "", 1),
     ("(false; echo in) || echo not-reached", "in\n", 0),
     ("echo a && (false; echo not-reached)", "a\n", 1),
 ]
@@ -90,6 +91,7 @@ def test_home_and_variables(xoxo, tmp_path: Path) -> None:  # type: ignore[no-un
     assert xoxo("-c", 'echo "$HOME/x" ~ ~/x').stdout == f"{home}/x {home} {home}/x\n"
     assert xoxo("-c", "echo ${NOPE_XOXO:-dflt}").stdout == "dflt\n"
     assert xoxo("-c", 'false || echo $? "rc=$?"').stdout == "1 rc=1\n"
+    assert xoxo("-c", "echo --prefix=~/x a=~").stdout == f"--prefix={home}/x a={home}\n"
 
 
 # (code, stdout): quoting and escapes reach the program as written

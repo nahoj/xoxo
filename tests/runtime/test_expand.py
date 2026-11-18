@@ -129,6 +129,19 @@ TILDES: list[tuple[list[Part], list[str]]] = [
     ([bare("~"), lit("x")], ["~x"]),
     ([bare("~-")], ["~-"]),
     ([bare("~+")], ["~+"]),
+    # after an unquoted `=` (decision 59)
+    ([bare("--prefix=~/x")], ["--prefix=/home/me/x"]),
+    ([bare("a=~")], ["a=/home/me"]),
+    ([bare("x=~root/y")], [f"x={ROOT_HOME}/y"]),
+    ([bare("a=b=~/x")], ["a=b=/home/me/x"]),
+    ([bare("~/x"), bare("y=~")], ["/home/me/xy=/home/me"]),
+    ([bare("a=~nosuchuser_xoxo/x")], ["a=~nosuchuser_xoxo/x"]),
+    ([bare("a=~b")], ["a=~b"]),  # `~b` is no user
+    ([bare("a=x~")], ["a=x~"]),  # not at the start of the value
+    ([bare("a=~"), ("env", "EMPTY")], ["a=~"]),  # `~$X` is no tilde prefix
+    ([lit("="), bare("~")], ["=~"]),  # `'='~`: the `=` is quoted
+    ([bare("="), lit("~")], ["=~"]),  # `=\~`
+    ([bare("a="), lit("~")], ["a=~"]),  # `a="~"`
 ]
 
 

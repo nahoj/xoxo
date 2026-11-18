@@ -53,6 +53,10 @@ GOLDEN = [
     ("ls *.py", "O.run([O.cmd(['ls', O.word(('bare', '*.py'))])])"),
     ("echo ~/x", "O.run([O.cmd(['echo', O.word(('bare', '~/x'))])])"),
     ("echo ~", "O.run([O.cmd(['echo', O.word(('bare', '~'))])])"),
+    # a `~` after an unquoted `=` is not a constant either (decision 59)
+    ("echo --prefix=~/x", "O.run([O.cmd(['echo', O.word(('bare', '--prefix=~/x'))])])"),
+    ("echo a=\\~", "O.run([O.cmd(['echo', 'a=~'])])"),
+    ("echo 'a='~", "O.run([O.cmd(['echo', 'a=~'])])"),  # the `=` is quoted
     (
         'echo $HOME "$HOME/x"',
         "O.run([O.cmd(['echo', O.word(('env', 'HOME')),"

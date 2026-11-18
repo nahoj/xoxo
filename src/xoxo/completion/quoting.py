@@ -139,6 +139,7 @@ def _bare(name: str, *, start_of_word: bool, place: Place) -> tuple[str, str]:
         if char in _SPECIAL
         or (char == "@" and name.startswith("(", i + 1))
         or (i == 0 and start_of_word and char in _SPECIAL_AT_START)
+        or (char == "~" and i > 0 and name[i - 1] == "=")  # a tilde prefix (59)
         or (i == 0 and place == "command" and char == "@")  # `@ ` and `@name` start P
     ]
     unescapable = (

@@ -102,19 +102,46 @@ def _variable(name: str, env: ExpandEnv) -> str:
 
 
 def _tilde(parts: Sequence[Part], env: ExpandEnv) -> Sequence[Part]:
-    """Replace a leading `~`, `~/…` or `~user/…` of the first bare part by the home
-    directory, which is then no glob pattern. Elsewhere in a word `~` is text."""
-    match parts[0] if parts else None:
-        case ("bare", str() as text) if text.startswith("~"):
-            slash = text.find("/")
-            if slash < 0 and len(parts) > 1:  # `~$X`, `~'x'`: no tilde prefix
-                return parts
-            name = text[1:] if slash < 0 else text[1:slash]
-            home = _home(name, env)
-            if home is None:
-                return parts
-            rest = text[1 + len(name) :]
-            return [("lit", home), *([("bare", rest)] if rest else []), *parts[1:]]
+    """Replace each tilde prefix of the bare parts by the home directory, which is
+    then no glob pattern: a `~`, `~/…` or `~user/…` at the start of the word and one
+    after any unquoted `=` (`--prefix=~/x`, decision 59). Elsewhere `~` is text."""
+    if not any(p[0] == "bare" and "~" in str(p[1]) for p in parts):
+        return parts
+    expanded: list[Part] = []
+    for index, part in enumerate(parts):
+        if part[0] == "bare" and "~" in (text := str(part[1])):
+            at_start = index == 0
+            expanded.extend(_tilde_in(text, at_start, index == len(parts) - 1, env))
+        else:
+            expanded.append(part)
+    return expanded
+
+
+def _tilde_in(text: str, at_start: bool, last: bool, env: ExpandEnv) -> list[Part]:
+    """The parts that the bare ``text`` of a word becomes. A prefix that ends the text
+    but not the word (`~$X`, `a=~'x'`) is no tilde prefix."""
+    starts = [0] if at_start and text.startswith("~") else []
+    starts += [
+        i + 1 for i, char in enumerate(text[:-1]) if char == "=" and text[i + 1] == "~"
+    ]
+    parts: list[Part] = []
+    cursor = 0
+    for start in starts:
+        if start < cursor:
+            continue
+        slash = text.find("/", start)
+        if slash < 0 and not last:
+            continue
+        end = len(text) if slash < 0 else slash
+        home = _home(text[start + 1 : end], env)
+        if home is None:
+            continue
+        if start > cursor:
+            parts.append(("bare", text[cursor:start]))
+        parts.append(("lit", home))
+        cursor = end
+    if cursor < len(text):
+        parts.append(("bare", text[cursor:]))
     return parts
 
 

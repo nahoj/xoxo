@@ -80,7 +80,7 @@ def word_part(state: ScanState, frame: UListFrame, pos: int, boundary: bool) -> 
     elif char == '"':
         _double_quote_open(state, frame, pos)
     elif char == "$":
-        _dollar(state, frame, pos)
+        _dollar(state, frame, pos, boundary=boundary)
     elif char == "\\" and _escapes(state, pos):
         _escape(state, frame, pos)
     elif char == "(":
@@ -92,6 +92,15 @@ def word_part(state: ScanState, frame: UListFrame, pos: int, boundary: bool) -> 
         _begin_word(frame)
         emit_u(state, frame, Tok.PSUBST_OPEN, pos, pos + 2)
         state.push(PRegionFrame(pos, Tok.PSUBST_OPEN))
+    elif char == "@" and boundary and state.text.startswith("$(", pos + 1):
+        _begin_word(frame)
+        state.error_at(
+            pos,
+            pos + 3,
+            "`@$(…)` is xonsh's form",
+            "write `@($(cmd).split())` (splitting is not in the language yet)",
+        )
+        state.pos = pos + 1  # the `$(…)` that follows is read as any capture
     elif char == "!" and boundary and state.text.startswith(("![", "!("), pos):
         _begin_word(frame)
         state.error(
@@ -260,13 +269,17 @@ def scan_u_dq(state: ScanState, frame: QuoteFrame) -> None:
 # --- `$` ---------------------------------------------------------------------------
 
 
-def _dollar(state: ScanState, frame: UListFrame | None, pos: int) -> None:
+def _dollar(
+    state: ScanState, frame: UListFrame | None, pos: int, *, boundary: bool = False
+) -> None:
     """A `$` form: `$NAME`, `${NAME}`, `${NAME:-x}`, `$?` or `$(`; else an error.
 
     ``frame`` is None inside quotes: the form belongs to the quote, not to a list.
+    ``boundary``: the form starts a word.
     """
     text = state.text
     nxt = text[pos + 1 : pos + 2]
+    command_word = frame is not None and frame.cmd_pos and not frame.redir_pending
     if frame is not None:
         _begin_word(frame)
     if nxt == "(":
@@ -276,6 +289,22 @@ def _dollar(state: ScanState, frame: UListFrame | None, pos: int) -> None:
         _emit_form(state, frame, Tok.STATUS, pos, pos + 2)
     elif nxt == "{":
         _braced(state, frame, pos)
+    elif nxt == "[" and boundary:
+        state.error(
+            pos,
+            pos + 2,
+            "`$[…]` is xonsh's form",
+            "write the command alone, or `$ cmd` where a value is expected",
+        )
+    elif (name := NAME.match(text, pos + 1)) and (
+        command_word and boundary and text.startswith("=", name.end())
+    ):
+        state.error(
+            pos,
+            name.end() + 1,
+            "`$NAME=value` before a command is xonsh's form",
+            f"write `{name.group()}=value cmd`, without the `$`",
+        )
     elif name := NAME.match(text, pos + 1):
         _emit_form(state, frame, Tok.VAR, pos, name.end(), name.group())
     elif not nxt and not state.eof_is_eol:  # `$` is the start of a name being typed

@@ -341,14 +341,15 @@ def _bang(operand: PRegion) -> bool:
 def _constant(word: Word, *, glob: bool) -> str | None:
     """The text of a word that nothing expands, else None.
 
-    Glob characters expand only when ``glob`` is set, a leading `~` always.
+    Glob characters expand only when ``glob`` is set, a `~` at the start or after an
+    unquoted `=` always (decision 59).
     """
     texts: list[str] = []
     for index, part in enumerate(word.parts):
         if not isinstance(part, Lit):
             return None
         if not part.quoted:
-            if index == 0 and part.text.startswith("~"):
+            if (index == 0 and part.text.startswith("~")) or "=~" in part.text:
                 return None
             if glob and part.has_glob:
                 return None
