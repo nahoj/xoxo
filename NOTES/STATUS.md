@@ -1,3 +1,24 @@
+# Author notes
+
+choix : sur une ligne, `defg:` se rattache au innermost `abc:` qui prend un `defg:`. eg ` if ...: for ...: ... else: ...` → else is 'for'. Same for try: and any other constructs.
+
+à prioriser :
+- hooks atuin
+- différences avec xonsh : j'aimerais pouvoir trier par domaine comme maintenant mais aussi par catégorie de raison : xoxo intent, robustness, bash/posix compat, ... → soit un fichier genre toml qui est lu par une page html/js, soit du mk mais avec des classes et un js pour présenter différemment
+- the amount of text in the project is overwhelming. i can't read it, esp compounding statuses and 100 decisions to confirm. i'd like each thing to be mostly written in 1-2 places. i'd like
+  - a docs dir similar to xonsh (`../xonsh/docs/`) except should be smaller.
+  - the docs show what matters. For details they can refer
+    - to the spec
+    - maybe to the code if readable
+  - each aspect can be tagged "author", "agent decision", "author via agent" or some other system so that i can approve or amend it
+  - it should be very easy to browse and read.
+  - for decisions that are too minor to be in the docs, i probably don't need to confirm them. They can be forgotten or listed somewhere not prominent.
+  - the doc for differences from xonsh has to duplicate some info ofc but if you can reduce redundancy, go for it
+  - likewise the README has to duplicate info. it's not bad in its current form, but some details like config.style can be moved out.
+  - list of key bindings?
+  - some explanations can be removed. For instance, "Tab on an empty command name asks "Display all N possibilities?" first." doesn't need to be written anywhere. The code contains it; the user will benefit from it; I don't think it needs any amount of explanation. See if other things can just be dropped
+  - STATUS should be *much* simpler and cleaned up over time.
+
 # Where we are
 
 Updated 2026-11-18 (M11 review: accepted with two fixes, T12.0a–b; next: their
@@ -10,7 +31,7 @@ live in the files below.
 2. The M11 review found two defects. Under load, a failed last command of a pipeline could read as success: xonsh reaps it twice (T12.0a). `cd my⇥⏎` with a `my dir/` folder still opened a new line inside the quote (T12.0b, decision 101).
 3. Next: T12.0a–b, then T12.1 designs your note 1 (clause lines in Python's columns).
 4. For you: **94** (mode after a colon: P now), **93** (now T12.1's), **85**, **88**, **87** (`type`), atuin; the light ones 97–101 (interims built or planned).
-5. By hand in Konsole: `ec` then Alt+Right, Ctrl+Right or Up; scenario 11 (toolbar).
+5. By hand in Konsole: scenario 11 (toolbar).
 
 ## Your notes of 2026-11-18
 
@@ -114,9 +135,6 @@ Moved verbatim to `NOTES/2026-11-18_author-notes.md`. How each is taken:
 
 - Scenario 11 of `tests/e2e/README.md` in a real terminal: the completion markers in the
   bottom toolbar (decision 79). agent-tui cannot draw ptk's toolbar.
-- After M11: Enter in the middle of a line, `ec` then Alt+Right, Ctrl+Right or Up, in
-  your Konsole (agent-tui cannot send Ctrl+Right). The M11 review ran the rest of
-  scenario 7 and scenarios 4, 13, 21, 24 and 25 with agent-tui.
 
 ## Decisions waiting for the author
 
