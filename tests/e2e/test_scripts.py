@@ -2,6 +2,7 @@
 
 import contextlib
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -887,3 +888,45 @@ def test_the_repl_hung_up_leaves_no_temp_dir_and_hangs_up_its_jobs(
         os.close(master)
         if shell is not None and shell.poll() is None:
             os.killpg(shell.pid, signal.SIGKILL)
+
+
+# --- SPEC §14, the one-line nested blocks of M9 ----------------------------------------
+
+
+def test_a_failed_command_in_a_nested_body_exits_1(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", 'if True: for f in ["a"]: $ false\necho not-reached')
+    assert (done.stdout, done.returncode) == ("", 1), done.stderr
+
+
+def test_spec_14_nested_lines(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    """The three lines in one `xoxo -c` run, in a directory with a file of two lines
+    (`p`), `src/big.py` (over 100 000 bytes), `src/small.py`, and a git repository."""
+    if shutil.which("git") is None:
+        pytest.skip("git is not installed")
+    work = tmp_path / "work"
+    (work / "src").mkdir(parents=True)
+    (work / "p").write_text("one\ntwo\n")
+    (work / "src" / "big.py").write_text("x = 1\n" * 20000)
+    (work / "src" / "small.py").write_text("y = 2\n")
+    git = ["git", "-c", "init.defaultBranch=main"]
+    env = {
+        **os.environ,
+        "GIT_CONFIG_GLOBAL": "/dev/null",
+        "GIT_CONFIG_SYSTEM": "/dev/null",
+    }
+    subprocess.run([*git, "init", "-q"], cwd=work, check=True, env=env)
+    subprocess.run(["git", "add", "."], cwd=work, check=True, env=env)
+    code = (
+        f"cd {work}\n"
+        "@ from pathlib import Path\n"
+        "@ p = 'p'\n"
+        "with open(p) as fh: for line in fh: print(line.rstrip())\n"
+        'for f in Path("src").rglob("*.py"): if f.stat().st_size > 100_000: $ wc -l @(f)\n'
+        "if $ test -d .git: for f in $(git ls-files) |> .splitlines(): $ echo @(f)\n"
+    )
+    done = xoxo("-c", code)
+    assert done.returncode == 0, done.stderr
+    lines = done.stdout.splitlines()
+    assert lines[:2] == ["one", "two"]
+    assert lines[2].split() == ["20000", "src/big.py"]
+    assert sorted(lines[3:]) == ["p", "src/big.py", "src/small.py"]

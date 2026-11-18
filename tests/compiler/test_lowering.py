@@ -921,6 +921,60 @@ LOWERED_IN_M6 = {
 }
 
 
+# One-line nested blocks (T9.5): script lowering, `ast.unparse`.
+LOWERED_IN_M9 = {
+    "with open(p) as fh: for line in fh: print(line.rstrip())": (
+        "with open(p) as fh:\n    for line in fh:\n        print(line.rstrip())"
+    ),
+    'for f in Path("src").rglob("*.py"): if f.stat().st_size > 100_000: $ wc -l @(f)': (
+        "for f in Path('src').rglob('*.py'):\n    if f.stat().st_size > 100000:\n"
+        "        O.check(O.run([O.cmd(['wc', '-l', O.word(('value', f))])]))"
+    ),
+    "if $ test -d .git: for f in $(git ls-files) |> .splitlines(): $ wc -l @(f)": (
+        "if O.run([O.cmd(['test', '-d', '.git'])]):\n"
+        "    for f in O.capture(lambda: O.run([O.cmd(['git', 'ls-files'])])).splitlines():\n"
+        "        O.check(O.run([O.cmd(['wc', '-l', O.word(('value', f))])]))"
+    ),
+}  # fmt: skip
+
+NESTED_GOLDEN = [
+    ("if a: if b: x()\nelse: y()", "if a:\n    if b:\n        x()\n    else:\n        y()"),
+    (
+        "if $ test -d build: for f in $(ls build) |> .split(): $ rm build/@(f)",
+        "if O.run([O.cmd(['test', '-d', 'build'])]):\n"
+        "    for f in O.capture(lambda: O.run([O.cmd(['ls', 'build'])])).split():\n"
+        "        O.check(O.run([O.cmd(['rm', O.word(('bare', 'build/'), ('value', f))])]))",
+    ),
+    (
+        "def f(x): if x: return $ make",
+        "def f(x):\n    if x:\n        return O.run([O.cmd(['make'])])",
+    ),
+    (
+        "try: for h in hosts: $ ssh @(h) uptime\nexcept Exception as e: print(e)",
+        "try:\n    for h in hosts:\n"
+        "        O.check(O.run([O.cmd(['ssh', O.word(('value', h)), 'uptime'])]))\n"
+        "except Exception as e:\n    print(e)",
+    ),
+    (  # a block after a nested line, then a clause after that block
+        "if a: for x in y:\n    f(x)\n    g(x)\nelif c: h()\nz()",
+        "if a:\n    for x in y:\n        f(x)\n        g(x)\nelif c:\n    h()\nz()",
+    ),
+    (  # in a def body, and tab-indented
+        "def f():\n    if a: if b: x()\n    else: y()",
+        "def f():\n    if a:\n        if b:\n            x()\n        else:\n            y()",
+    ),
+    (
+        "if a:\n\tif b: for x in y: f(x)\n\tz()",
+        "if a:\n    if b:\n        for x in y:\n            f(x)\n    z()",
+    ),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), [*LOWERED_IN_M9.items(), *NESTED_GOLDEN])
+def test_nested_lines_lowered(text: str, expected: str) -> None:
+    assert unparse(text) == expected.replace("O.", "__xoxo__.")
+
+
 @pytest.mark.parametrize(("text", "expected"), LOWERED_IN_M6.items())
 def test_spec_lines_of_m6(text: str, expected: str) -> None:
     assert unparse(text, interactive=True) == expected.replace("O.", "__xoxo__.")
@@ -928,7 +982,7 @@ def test_spec_lines_of_m6(text: str, expected: str) -> None:
 
 def test_every_spec_line_is_lowered() -> None:
     """M6 is complete: no line of SPEC §14 is left "not implemented yet" (T6.11)."""
-    known = PURE_U | LOWERED_IN_M5.keys() | LOWERED_IN_M6.keys()
+    known = PURE_U | LOWERED_IN_M5.keys() | LOWERED_IN_M6.keys() | LOWERED_IN_M9.keys()
     assert [line for line in SPEC_14 if line not in known] == []
     for line in SPEC_14:
         compile_xoxo(SourceFile("<spec>", line), interactive=True)
@@ -1011,6 +1065,7 @@ FAILURES = [
     ("echo a && (false; echo b)", [(0,), (1,)], False, True),
     ("x |$ cat", [(0,), (1,)], False, True),  # `|$` as a U statement
     ("false &", [(1,)], False, False),  # background
+    ('if True: for f in ["a"]: $ false', [(1,)], True, True),  # a nested body (T9.5)
 ]  # fmt: skip
 
 

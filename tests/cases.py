@@ -26,6 +26,10 @@ SPEC_14 = [
     "if not r: print(r.err)",
     "![-e make -j8].err.splitlines() |> len",
     "j = !(make -j8)",
+    # M9: one-line nested blocks
+    "with open(p) as fh: for line in fh: print(line.rstrip())",
+    'for f in Path("src").rglob("*.py"): if f.stat().st_size > 100_000: $ wc -l @(f)',
+    "if $ test -d .git: for f in $(git ls-files) |> .splitlines(): $ wc -l @(f)",
 ]
 
 # The lines of SPEC §14 that are pure Unix text: M3 runs them (the others need `&&`,

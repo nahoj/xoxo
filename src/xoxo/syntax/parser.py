@@ -9,6 +9,7 @@ import keyword
 from dataclasses import dataclass, field
 from typing import Literal, TypeGuard
 
+from xoxo.syntax import nesting
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.keywords import RESERVED_NAME
 from xoxo.syntax.nodes import (
@@ -23,12 +24,14 @@ from xoxo.syntax.nodes import (
     JobForm,
     Lit,
     Module,
+    Nest,
     Pipe,
     PRegion,
     PySubst,
     Redir,
     RedirOp,
     ResultForm,
+    Shift,
     Status,
     StatusRef,
     Streams,
@@ -133,6 +136,9 @@ class _Parser:
         self.file_default_p = False  # `@@` was seen
         self.i = 0
         self.guards = _guard_indices(src.text, tokens)
+        self.nesting = nesting.plan(src.text, tokens)
+        if self.nesting.diagnostics:
+            raise XoxoSyntaxError(self.nesting.diagnostics[0], src)
         self.flow = _Flow()  # of the region read last
         self._forms: list[str] = []  # the openers of the `$(`, `![`, `!(` being read
 
@@ -190,11 +196,18 @@ class _Parser:
             if isinstance(leading.node, UPipeline):
                 flow.left = leading.node
         while (token := self._peek()) is not None and token.kind not in enders:
+            if kind == "module" and (depth := self.nesting.shifts.get(self.i)):
+                pieces.shift(Shift(Span(token.start, token.start), depth))
             if token.kind in _VALUE_PIPES:
                 self._value_pipe(token, pieces, flow)
                 continue
             flow.left = None
             match token.kind:
+                case Tok.HEADER_COLON if nest := self.nesting.nests.get(self.i):
+                    self.i += 1
+                    marker = self.tokens[self.i]
+                    pieces.nest(Nest(Span(token.end, marker.start), *nest))
+                    continue
                 case Tok.STMT_U:
                     pieces.hole(self._statement())
                     continue
@@ -850,7 +863,7 @@ class _Pieces:
     def __init__(self, text: str, cursor: int) -> None:
         self._text = text
         self._cursor = cursor
-        self._pieces: list[Text | Hole | Pipe | Guard] = []
+        self._pieces: list[Text | Hole | Pipe | Guard | Nest | Shift] = []
 
     def hole(self, hole: Hole) -> None:
         """A form at ``hole.span``, in place of its text."""
@@ -867,12 +880,22 @@ class _Pieces:
         self.drop(guard.span.start, guard.span.end)
         self._pieces.append(guard)
 
+    def nest(self, nest: Nest) -> None:
+        """The blanks of a nest point at ``nest.span``, in place of their text."""
+        self.drop(nest.span.start, nest.span.end)
+        self._pieces.append(nest)
+
+    def shift(self, shift: Shift) -> None:
+        """A zero-width piece before the line that starts at ``shift.span``."""
+        self._cut(shift.span.start)
+        self._pieces.append(shift)
+
     def drop(self, start: int, end: int) -> None:
         """The text from ``start`` to ``end`` is not part of the region."""
         self._cut(start)
         self._cursor = end
 
-    def finish(self, end: int) -> tuple[Text | Hole | Pipe | Guard, ...]:
+    def finish(self, end: int) -> tuple[Text | Hole | Pipe | Guard | Nest | Shift, ...]:
         self._cut(end)
         return tuple(self._pieces)
 

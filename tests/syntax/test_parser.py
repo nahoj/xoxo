@@ -933,3 +933,43 @@ def test_pipeline_errors(text: str, message: str, span: tuple[int, int]) -> None
     diagnostic = info.value.diagnostic
     assert diagnostic.message == message
     assert (diagnostic.span.start, diagnostic.span.end) == span
+
+
+# One-line nested blocks (T9.5): `(nest d)` and `(shift d)` pieces of the module region
+NESTED_TABLE = [
+    ("if a: if b: x()", '(module "if a:" (nest 1) "if b: x()")'),
+    (
+        "if a: if b: x()\nelse: y()",
+        '(module "if a:" (nest 1) "if b: x()\\n" (shift 1) "else: y()")',
+    ),
+    (
+        "if a: for x in y:\n    f(x)\nh()",
+        '(module "if a:" (nest 1) "for x in y:\\n" (shift 1) "    f(x)\\nh()")',
+    ),
+    (
+        "with a: for x in y: if x: f()",
+        '(module "with a:" (nest 1) "for x in y:" (nest 2) "if x: f()")',
+    ),
+    ("if a: \\\n  if b: x()", '(module "if a:" (nest 1) "if b: x()")'),
+    # the statement after the colon is simple or U: no nest point
+    ("if a: x()", '(module "if a: x()")'),
+    ("for f in fs: $ rm f", f'(module "for f in fs: " {ls("rm", "f")})'),
+    (
+        "for f in fs: if f: $ rm f",
+        f'(module "for f in fs:" (nest 1) "if f: " {ls("rm", "f")})',
+    ),
+    (
+        "for f in fs: if f:\n    $ rm f",
+        f'(module "for f in fs:" (nest 1) "if f:\\n" (shift 1) "    " {ls("rm", "f")})',
+    ),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), NESTED_TABLE)
+def test_nested_lines(text: str, expected: str) -> None:
+    assert p(text) == expected
+
+
+def test_the_first_nesting_diagnostic_is_an_error() -> None:
+    with pytest.raises(XoxoSyntaxError, match="would belong to the `for` loop"):
+        p("if a: for x in y: f(x)\nelse: z()")

@@ -129,3 +129,54 @@ def test_a_syntax_warning_follows_the_users_filters() -> None:
         warnings.simplefilter("error")
         with pytest.raises(SyntaxWarning):
             compile_xoxo(src, interactive=False)
+
+
+# One-line nested blocks (T9.5): errors and tracebacks point at the source line.
+def test_a_run_time_error_in_a_nested_line_points_at_the_source() -> None:
+    text = "for x in [1, 0]: if True: print(1 / x)"
+    code = compile_xoxo(SourceFile("<xoxo-1>", text), interactive=False)
+    with pytest.raises(ZeroDivisionError) as raised:
+        exec(code, {})
+    traceback = raised.value.__traceback__
+    assert traceback is not None
+    while traceback.tb_next is not None:
+        traceback = traceback.tb_next
+    positions = list(traceback.tb_frame.f_code.co_positions())[traceback.tb_lasti // 2]
+    start = text.index("1 / x")
+    assert positions == (1, 1, start, start + len("1 / x"))
+
+
+def compile_error_at(text: str) -> tuple[str, int]:
+    """The message and the source line of the error of ``text``."""
+    src = SourceFile("<xoxo-1>", text)
+    with pytest.raises(XoxoSyntaxError) as raised:
+        compile_xoxo(src, interactive=False)
+    diagnostic = raised.value.diagnostic
+    return diagnostic.message, src.line_col(diagnostic.span.start)[0]
+
+
+@pytest.mark.parametrize(
+    ("text", "message", "line"),
+    [
+        (
+            "if a: for x in y:",
+            "expected an indented block after 'for' statement on line 1",
+            1,
+        ),
+        (
+            "if a: for x in y:\n    f(x)\n  g()",
+            "unindent does not match any outer indentation level",
+            3,
+        ),
+        ("with a: b()\nelse: c()", "invalid syntax", 2),
+        (
+            "if a: if b:\nc()",
+            "expected an indented block after 'if' statement on line 1",
+            2,
+        ),
+    ],
+)
+def test_python_errors_in_nested_lines_are_at_source_lines(
+    text: str, message: str, line: int
+) -> None:
+    assert compile_error_at(text) == (message, line)

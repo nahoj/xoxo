@@ -128,3 +128,12 @@ def test_a_script_does_not_set_status_for_an_error() -> None:
     _, session = make((0,))
     run(session, "true\n@ 1/0")
     assert session.last_result.returncode == 0
+
+
+# --- one-line nested blocks: failure rules (A§9.5) ------------------------------------
+
+
+def test_a_nested_line_runs_its_body_per_item() -> None:
+    backend, session = make((0,), (0,))
+    assert run(session, 'for f in ["a", "b"]: if f: $ touch @(f)') == 0
+    assert [c[0].argv for c in backend.started] == [("touch", "a"), ("touch", "b")]
