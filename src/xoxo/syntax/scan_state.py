@@ -69,6 +69,10 @@ class ScanState:
         # statement being read began: a header colon tells there what it follows.
         self.after_stmt: tuple[Tok, str] | None = None
         self.follows: tuple[Tok, str] | None = None
+        # Whether the logical line has had a header colon (decisions 102, 105): a
+        # clause may then follow a statement, and a clause word is no command word.
+        # Reset at a line start; not in a checkpoint.
+        self.line_colon = False
         self.first_statement = True  # no statement seen yet (for `@@`)
         self.checkpoints: list[Checkpoint] = []
 

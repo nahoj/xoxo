@@ -35,6 +35,7 @@ def scan_module(state: ScanState, frame: ModuleFrame) -> None:
         state.emit(Tok.NEWLINE, pos, pos + 1, state.line_default)
         state.line_default = state.statement_mode = frame.stmt_default
         state.after_stmt = None
+        state.line_colon = False
         state.checkpoint(frame)
     elif char == ";":
         state.emit(Tok.SEMI, pos, pos + 1, state.line_default)
@@ -66,6 +67,7 @@ def _line_start(state: ScanState, frame: ModuleFrame) -> None:
     text, start = state.text, state.pos
     state.line_default = state.statement_mode = frame.stmt_default
     state.after_stmt = None
+    state.line_colon = False
     state.skip_blanks()
     if state.pos == start:
         return

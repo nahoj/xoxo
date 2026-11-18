@@ -4662,7 +4662,7 @@ Lessons:
 - [x] T12.0b M11 review fixes: Tab closes a quote it opened after a directory (`cd my⇥⏎`)
 - [x] T12.0c Python 3.14 only (the author's decision of 2026-11-18)
 - [x] T12.1 Design: a clause on the next line lines up with its header (an Opus session, no code)
-- [ ] T12.2 Scanner: a clause after a statement, clause words in a nested command
+- [x] T12.2 Scanner: a clause after a statement, clause words in a nested command
 - [ ] T12.3 The nesting plan by columns, the rewriting with spaces
 - [ ] T12.3b (only if the author answers decision 103 (a)): blocks shallower than their header's column
 - [ ] T12.4 REPL, highlighting and completion around clause lines

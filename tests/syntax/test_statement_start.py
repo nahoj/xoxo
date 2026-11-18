@@ -509,8 +509,59 @@ def test_a_statement_that_may_not_follow_a_colon_or_a_semicolon(
     ]
 
 
+def test_the_hint_of_a_clause_after_a_semicolon_says_to_drop_it() -> None:
+    (diagnostic,) = scanned("if a: x(); else: y()").diagnostics
+    assert diagnostic.hint == "drop the `;`, or start a new line"
+    (diagnostic,) = scanned("if a: else: y()").diagnostics
+    assert diagnostic.hint and "next line" in diagnostic.hint
+
+
+# Decision 105: (text, the text under the error's span) for a clause word that is a
+# word of a command on a line with a header colon.
+CLAUSE_WORDS = [
+    ("if a: $ make else: echo no", "else:"),
+    ("if a: $ grep except f", "except"),
+    ("if a: ls |$ wc else:", "else:"),
+    ("if a: $ ls elif", "elif"),
+    ("if a: $ ls finally:", "finally:"),
+    ("if a: $ ls except*", "except*"),
+    ("if a: x = 1; $ make else: echo", "else:"),
+]
+
+
+@pytest.mark.parametrize(("text", "covered"), CLAUSE_WORDS)
+def test_a_clause_word_in_a_command_after_a_header_colon(
+    text: str, covered: str
+) -> None:
+    diagnostics = scanned(text).diagnostics
+    assert [(d.message, text[d.span.start : d.span.end]) for d in diagnostics] == [
+        ("a clause cannot follow a command on its line", covered)
+    ]
+    assert diagnostics[0].hint and "![…]" in diagnostics[0].hint
+
+
+NOT_CLAUSE_WORDS = [
+    "if a: $ echo 'else:'",
+    'if a: $ echo "else:"',
+    "if a: x = $(echo else:)",
+    "if a: x = ![echo else]",
+    "if a: $ (echo else)",
+    "$ echo else:",
+    "$ make else",
+    "if $ grep -q else f: x()",  # before the line's first header colon
+    "if a:\n    $ echo else",
+    "if a: $ echo elsewhere",
+    "if a: $ echo else.txt",
+]
+
+
+@pytest.mark.parametrize("text", NOT_CLAUSE_WORDS)
+def test_a_clause_word_that_is_only_a_word(text: str) -> None:
+    assert not scanned(text).diagnostics
+
+
 NOT_MISPLACED = [
-    "if a: x() else: y()",  # no statement start before `else`: Python's error
+    "if a: x() else: y()",  # a clause after a statement (T12.2, decision 102)
     "sleep 1 & for x in y: z()",  # the `&` error of review P5, no other
     "if a: case(x)", "if a: match(y)", "x = 1; match(y)", "if a: case = 1",
     "if a: match = {}", "if a: @ x()", "if a: @ if b: x()", "@ if a: $ ls", "if a: if b: x()", "with a: for b in c: d()",
@@ -534,6 +585,49 @@ def test_what_may_follow_a_colon_or_a_semicolon(text: str) -> None:
 
 def test_a_clause_on_its_own_line_is_not_misplaced_after_an_earlier_line() -> None:
     assert not scanned("if a: x()\nelse: y()\n").diagnostics
+
+
+# A clause after a statement starts a statement of its own, with no separator token
+# (T12.2, decision 102): (text, the statement markers and header colons).
+SP, HC = "STMT_P", "HEADER_COLON"
+AFTER_STATEMENT = [
+    ("if a: if b: x() else: y()", f"{SP} {HC} {SP} {HC} {SP} {SP} {HC} {SP}"),
+    ("if a: v = 1 if c else 2 else: v = 0", f"{SP} {HC} {SP} {SP} {HC} {SP}"),
+    (
+        "try: x() except OSError as e: y() finally: z()",
+        f"{SP} {HC} {SP} {SP} {HC} {SP} {SP} {HC} {SP}",
+    ),
+    ("if a: x(); y() else: z()", f"{SP} {HC} {SP} {SP} {SP} {HC} {SP}"),
+    ("if a: x() else: for f in fs: g(f)", f"{SP} {HC} {SP} {SP} {HC} {SP} {HC} {SP}"),
+    ("if a: f = lambda: 0 else: g()", f"{SP} {HC} {SP} {SP} {HC} {SP}"),
+    ("if a: d = {1: 2} else: g()", f"{SP} {HC} {SP} {SP} {HC} {SP}"),
+    ("if a: x(a, b else: c)", f"{SP} {HC} {SP}"),  # in brackets: not a clause
+    ("if a: @ x() else: y()", f"{SP} {HC} {SP} {SP} {HC} {SP}"),
+    ("if a: x |> f else: y()", f"{SP} {HC} {SP} {SP} {HC} {SP}"),
+    ("x() else: y()", f"{SP}"),  # no header colon on the line: Python's
+    ("if a: x()\nelse: y()", f"{SP} {HC} {SP} {SP} {HC} {SP}"),
+    ("if a: x() else y", f"{SP} {HC} {SP}"),  # `else` without its colon
+]
+
+
+@pytest.mark.parametrize(("text", "expected"), AFTER_STATEMENT)
+def test_a_clause_after_a_statement(text: str, expected: str) -> None:
+    kinds = {Tok.STMT_P, Tok.STMT_U, Tok.HEADER_COLON}
+    tokens = scanned(text).tokens
+    assert " ".join(t.kind.name for t in tokens if t.kind in kinds) == expected
+    assert not scanned(text).diagnostics
+
+
+def test_the_clause_after_a_statement_has_no_separator_and_its_header() -> None:
+    assert show("if a: x() else: y()") == (
+        "STMT_P PY[if] PY[a] HEADER_COLON[:] STMT_P PY[x] PY_OPEN[(] PY_CLOSE[)] "
+        "STMT_P PY[else] HEADER_COLON[:] STMT_P PY[y] PY_OPEN[(] PY_CLOSE[)]"
+    )
+
+
+def test_a_clause_after_a_statement_is_decided_on_its_line() -> None:
+    # the header colon of an earlier line does not count
+    assert show("if a:\n    x() else: y()").count("HEADER_COLON") == 1
 
 
 BACKSLASH = [

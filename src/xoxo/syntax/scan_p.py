@@ -10,7 +10,7 @@ import re
 from xoxo.syntax import scan_pforms
 from xoxo.syntax.keywords import CLAUSE_KEYWORDS
 from xoxo.syntax.pylex import scan_py_string, string_start
-from xoxo.syntax.scan_state import ScanState
+from xoxo.syntax.scan_state import BLANKS, ScanState
 from xoxo.syntax.tokens import (
     Frame,
     Mode,
@@ -106,7 +106,38 @@ def _name(state: ScanState, frame: PFrame, pos: int) -> None:
             frame.lambdas += 1
         elif frame.header == "async" and frame.after_text == "async":
             frame.header = word  # `async for`, `async with`, `async def`
+        elif state.line_colon and _starts_clause(state, frame, word, match.end()):
+            _end_statement_at_clause(state)
+            return
     _token(state, frame, Tok.PY, pos, match)
+
+
+def _starts_clause(state: ScanState, frame: PRegionFrame, word: str, end: int) -> bool:
+    """Whether the name ``word`` (ending at ``end``) is a clause that follows the
+    statement ``frame`` on a line that has had a header colon (A§7.3, decision 102):
+    in the statement's own text, not before its header's colon, and, for `else`, with
+    its colon (`x if c else y` is an expression). The look-ahead stays on the line."""
+    if (
+        word not in CLAUSE_KEYWORDS
+        or frame.in_header
+        or frame.opener is not Tok.STMT_P
+        or len(state.stack) != 2
+        or frame.after is None
+    ):
+        return False
+    if word != "else":
+        return True
+    text, n = state.text, state.n
+    while end < n and text[end] in BLANKS:
+        end += 1
+    return end < n and text[end] == ":"
+
+
+def _end_statement_at_clause(state: ScanState) -> None:
+    """End the statement before the clause word at the position, with no separator:
+    the module frame starts a statement there (the plan binds it, §8.1)."""
+    state.pop()
+    state.after_stmt = (Tok.STMT_P, "")
 
 
 def _operator(state: ScanState, frame: PFrame, pos: int, char: str) -> None:
@@ -150,6 +181,7 @@ def _header_colon(state: ScanState, frame: PFrame, pos: int) -> bool:
         state.emit(Tok.HEADER_COLON, pos, pos + 1, Mode.P)
         state.pop()
         state.line_default = Mode.P
+        state.line_colon = True
         _misplaced_header(state, frame)
         state.after_stmt = (Tok.HEADER_COLON, frame.header)
     else:  # inside a form of the header: the colon ends all of them
@@ -165,7 +197,11 @@ def _misplaced_header(state: ScanState, frame: PRegionFrame) -> None:
     `;`. Decided here, at the colon: `case(x)` and `match(y)` are calls without one.
     The span is the keyword."""
     follows = state.follows
-    if follows is None or follows == (Tok.HEADER_COLON, "match"):
+    if (
+        follows is None
+        or follows == (Tok.HEADER_COLON, "match")
+        or follows[0] is Tok.STMT_P  # a clause after a statement (decision 102)
+    ):
         return  # the statements after a `match` colon have their own error
     word = frame.header
     start = frame.start
@@ -180,7 +216,9 @@ def _misplaced_header(state: ScanState, frame: PRegionFrame) -> None:
             start,
             end,
             f"`{word}` starts its own line",
-            "put it at the start of the next line, at the indentation of its header",
+            "put it at the start of the next line, at the indentation of its header"
+            if follows[0] is Tok.HEADER_COLON
+            else "drop the `;`, or start a new line",
         )
     elif word == "case":
         state.error_at(

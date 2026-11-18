@@ -763,7 +763,7 @@ and makes `status()` `INVALID`. A backslash-newline after a header colon (or a `
 skipped like blanks before the statement is classified (T9.2: before, `if a: \⏎ if b:
 x()` classified the backslash and read `if b:` as plain Python).
 
-**A clause after a statement (T12.2, planned; decision 102).** `ScanState.line_colon`
+**A clause after a statement (T12.2, built; decision 102).** `ScanState.line_colon`
 says that the logical line has had a `HEADER_COLON` (set where it is emitted, reset at a
 line start like `after_stmt`, so not part of a checkpoint). While it holds, a P
 statement's name at bracket depth 0 of its own region (not in a header before its colon,
@@ -775,7 +775,7 @@ header. `else` without its colon stays the conditional expression's (`x if c els
 colon or a `;`) are unchanged; their hint for a clause after `;` becomes "drop the `;`,
 or start a new line". The nesting plan binds the clause (§8.1).
 
-**Clause words in a nested command (T12.2, planned; decision 105).** While `line_colon`
+**Clause words in a nested command (T12.2, built; decision 105).** While `line_colon`
 holds, an unquoted word of a U list that runs to the end of its statement (a `STMT_U`
 statement, a `$ ` open form, a `|$` stage; not inside `$(…)`, `![…]`, `!(…)`, `@(…)` or
 a group) that is `else`, `elif`, `except`, `except*` or `finally`, with or without a

@@ -2,6 +2,7 @@
 
 import re
 
+from xoxo.syntax.keywords import CLAUSE_KEYWORDS
 from xoxo.syntax.pylex import PREFIXES
 from xoxo.syntax.scan_state import NAME, ScanState
 from xoxo.syntax.tokens import (
@@ -31,6 +32,11 @@ _DQ_TEXT = {
         r'(?:[^"\\$@]|"(?!"")|@(?!\()|\\(?![\\"$@\n])|\$(?![A-Za-z_{(?]|\Z))+'
     ),
 }
+
+
+# The U lists that run to the end of their statement (not `$(…)`, `![…]`, a group).
+_STATEMENT_LISTS = frozenset({Tok.STMT_U, Tok.OPEN_U, Tok.UPIPE})
+_CLAUSE_WORDS = CLAUSE_KEYWORDS | {"except*"}
 
 
 def word_boundary(state: ScanState, frame: UListFrame, pos: int) -> bool:
@@ -140,10 +146,39 @@ def _bare(state: ScanState, frame: UListFrame, pos: int, boundary: bool) -> None
     if brace:
         end = pos + brace.start()
     if end > pos:
+        if state.line_colon and _clause_word(state, frame, pos, end, boundary):
+            return
         _text(state, frame, pos, end, boundary)
     if brace:
         _begin_word(frame)
         state.not_implemented(pos + brace.start(), pos + brace.end(), "brace expansion")
+
+
+def _clause_word(
+    state: ScanState, frame: UListFrame, pos: int, end: int, boundary: bool
+) -> bool:
+    """An unquoted `else`, `elif`, `except`, `except*` or `finally`, with or without a
+    colon, as a whole word of a command that runs to the end of its statement, on a
+    line that has had a header colon: an error (A§7.3, decision 105). Reports whether
+    it was one."""
+    if (
+        not boundary
+        or frame.in_header
+        or frame.opener not in _STATEMENT_LISTS
+        or not state.space_after(end)
+    ):
+        return False
+    word = state.text[pos:end]
+    if word.removesuffix(":") not in _CLAUSE_WORDS:
+        return False
+    _begin_word(frame)
+    state.error(
+        pos,
+        end,
+        "a clause cannot follow a command on its line",
+        "write the command as `![…]`, the clause on the next line, or quote the word",
+    )
+    return True
 
 
 def _square_run(frame: UListFrame, text: str) -> int:

@@ -107,6 +107,10 @@ STATUS_TABLE = [
     ("if a: for b in c:\n    f(b)\n", C),
     ("if a: for b in c: \\\n", I),
     ("if a: else: b()", X),
+    ("if a: x() else:", I),  # a clause after a statement (decision 102)
+    ("if a: x() else: y()", C),
+    ("try: x() except E as e: y() finally: z()", C),
+    ("if a: $ make else: echo", X),  # a clause word in a command (decision 105)
     ("if a: @dec", X),
     ("if a: @ else: b()", X),  # `@ ` before a clause: it starts its own line
     ("@ if a:", I),  # `@ ` before a header: Python wants a block (S§2)

@@ -110,6 +110,10 @@ ROWS = [
     ("if a: match = 3", "p.keyword[if] p.name[a] p.operator[:] p.name[match] p.operator[=] p.number[3]"),
     ("if a: $ ls -la", "p.keyword[if] p.name[a] p.operator[:] sigil[$] u.command[ls] u.word[-la]"),
     ("if $ test -d x: $ cd x; make", "p.keyword[if] sigil[$] u.command[test] u.word[-d] u.word[x] p.operator[:] sigil[$] u.command[cd] u.word[x] p.operator[;] u.command[make]"),
+    # a clause after a statement is a statement of its own (T12.2); a clause word of a
+    # command is an error
+    ("if a: x() else: y()", "p.keyword[if] p.name[a] p.operator[:] p.name[x] p.operator[(] p.operator[)] p.keyword[else] p.operator[:] p.name[y] p.operator[(] p.operator[)]"),
+    ("if a: $ make else: echo no", "p.keyword[if] p.name[a] p.operator[:] sigil[$] u.command[make] error[else:] u.word[echo] u.word[no]"),
     # nothing to show
     ("", ""),
     ("   ", ""),
