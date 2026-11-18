@@ -1,0 +1,30 @@
+src/xoxo/syntax/nesting.py
+  s_ed4e6d14fca635::t_69ea24b7a62eb8 1-8,10-19,24-115,117-121,123-158,160-181,186-224,228-242
+  s_ed4e6d14fca635::t_30f99835c050b3 9,20-23,116,182-185
+  s_ed4e6d14fca635::t_27a264853e5bc3 122,159,225-227
+tests/syntax/test_nesting.py
+  s_ed4e6d14fca635::t_27a264853e5bc3 1-2,5-80,82-95,98-121,123-230,232-251
+  s_ed4e6d14fca635::t_30f99835c050b3 3-4,81,96-97,122,231
+src/xoxo/syntax/highlight.py
+  s_ed4e6d14fca635::t_5084a342ab81fb 244-245,247,249
+TASKS.md
+  s_ed4e6d14fca635::t_d344ea0b70eb90 3264
+tests/syntax/test_highlight.py
+  s_ed4e6d14fca635::t_bd2e4dddf3456e 233-240
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5046ddbc905a37da0805b657e394ab9e5b320ba2",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
