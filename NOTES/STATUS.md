@@ -111,8 +111,12 @@ New with the M7 review (2026-11-18):
   still calls user `__getattr__` and `__dir__` and reads live containers (measured), so
   the interim gives jedi only source: the shadow expression plus declarations of the
   free names from their importable types (`rows: list[pathlib.Path]`). A name whose type
-  cannot be named gets a marker, not a guess. T8.3 measures again and may adopt a
-  filtered `Interpreter` only if every P2 trap passes.
+  cannot be named gets a marker, not a guess. T8.3 measured again
+  (`NOTES/2026-11-19_jedi-measurement.md`): a filtered `Interpreter` still fires traps
+  held by containers and by attributes of plain instances, so this interim stands. For
+  the author: jedi imports a compiled module not yet loaded that a parsed module imports
+  (its C initialisation runs, no user Python); P2's "no import of a module not yet
+  imported" has that one measured exception, which the design cannot close from outside.
 - **Atuin.** atuin records nothing from xoxo today (it needs shell hooks; the README
   said otherwise and is corrected). Options: (a) nothing (interim); (b) xoxo calls
   `atuin history start`/`end` around each command and binds ^R to `atuin search`, as

@@ -1708,7 +1708,7 @@ cursor-position requests (the agent-tui harness) does not draw the toolbar at al
 | F5 startup | no completion import before the first prompt; first Tab ≤ 200 ms | import-time check (`python -X importtime`) and a timed first `complete` |
 | F6 never block typing | completion off the UI thread | REPL test with ptk pipe input: keys typed while a slow fake provider runs are not lost |
 | F7 no wasted work | only routed providers run | fake providers count calls per context table row |
-| F4 jedi inference (M8) | p95 ≤ 150 ms warm per shape of §13.9's measured list; the first Tab after warm-up ≤ 300 ms for the warmed shapes; hard timeout `config.completion_timeout` with a marker | `tests/completion/test_jedi_perf.py` (marker perf), real jedi on stdlib shapes |
+| F4 jedi inference (M8) | p95 ≤ 150 ms warm per shape of §13.9's measured list (measured 20–137 ms, T8.3); the first Tab after warm-up ≤ 300 ms for the warmed shapes (measured ≤ 149 ms); hard timeout `config.completion_timeout` with a marker | `tests/completion/test_jedi_perf.py` (marker perf), real jedi on stdlib shapes |
 | F8 highlighting (M8) | a keystroke at the end of a 10 kB buffer (shared-cache scan + fragments of 40 lines) ≤ 2 ms p99; a 300-character statement from scratch ≤ 1 ms p99 | `tests/shell/test_lexer_perf.py` (marker perf), `tests.cases.mixed_text` |
 
 Perf tests carry the `perf` marker; CI runs them in a separate step with thresholds at
@@ -1748,7 +1748,8 @@ span lines); relaxing the budget alone.
 
 ### 13.9 Python inference with jedi (M8)
 
-Study §4.4's "jedi path", designed by the M7 review; T8.3 measures it before the code.
+Study §4.4's "jedi path", designed by the M7 review and measured by T8.3
+(`NOTES/2026-11-19_jedi-measurement.md`), which kept design B below.
 
 - **What it covers.** Attribute completion after a base the static path cannot type:
   calls `f(x).`, subscripts `d["k"].`, literals `"a b".`, `[1].`, parenthesized
@@ -1786,9 +1787,14 @@ Study §4.4's "jedi path", designed by the M7 review; T8.3 measures it before th
   "python: `x` cannot be inferred"). Classes are read with `type(obj)` and through
   `type.__dict__` as in §13.5, never with `getattr` on the object. jedi must not import
   a module that is not in `sys.modules` (it parses pure-Python sources; T8.3 checks a
-  compiled one). T8.3 also tries `Interpreter` over a namespace filtered to provably
-  plain objects; it replaces the interim only if every trap passes, containers
-  included (decision 85).
+  compiled one). T8.3 tried `Interpreter` over a namespace filtered to provably plain
+  objects: it fires traps held by containers and by the attributes of plain instances,
+  so design B (this one) stays (decision 85). A class is read through
+  `type.__dict__["__module__"].__get__(cls)` and `type.__dict__["__qualname__"].__get__(cls)`
+  (`__qualname__` is not in the class's own dict). One exception to "no import" remains,
+  measured: jedi imports a compiled module (even one with stubs) that a parsed module
+  imports and that is not loaded yet, which runs its initialisation but no Python code of
+  the user; a pure-Python module is never imported.
 - **Threading and timeout.** jedi runs in one daemon worker thread
   (`ThreadPoolExecutor(max_workers=1)`, made by the warm-up or the first request). The
   provider submits the shadow and waits up to `config.completion_timeout`; on timeout it
@@ -1799,10 +1805,13 @@ Study §4.4's "jedi path", designed by the M7 review; T8.3 measures it before th
   with the UI thread in 5 ms slices, so typing stays live (an F6 row with a slow jedi).
 - **Warm-up.** `Engine.warm_up()` (its thread, after the first prompt) imports jedi and
   infers a fixed list of shapes once (`"".`, `pathlib.Path("").`,
-  `subprocess.run([]).`, a `Result` placeholder, set by T8.3's measurements) so that
-  the first Tab finds their modules parsed. jedi's cache directory is
+  `subprocess.run([]).`, a `Result` placeholder, `re.match("", "").`, a
+  `list[pathlib.Path]` subscript; T8.3's W2) so that the first Tab finds their modules
+  parsed: 0.7–0.8 s in its thread with a populated cache, 2.0–2.3 s on the first
+  session ever; typing loses no key (keystroke p95 ≤ 29 ms during it). jedi's cache directory is
   `$XDG_CACHE_HOME/xoxo/jedi` (`jedi.settings.cache_directory`); tests point it at a
-  temp dir.
+  temp dir. The cache matters: a first completion in a fresh process is 0.9–1.4 s with
+  an empty cache directory and 0.16–0.36 s with a populated one.
 - **Absent or off.** jedi is a dependency. If its import fails (a broken install) the
   marker is `python: jedi is not available`; `config.jedi = False` gives
   `python: jedi is off`. The static path is the same either way.
@@ -1818,6 +1827,9 @@ Study §4.4's "jedi path", designed by the M7 review; T8.3 measures it before th
   F4's warm budget holds for these shapes; the first Tab needs the warm-up, and a large
   module not warmed can exceed the timeout (a marker, then Tab again). T8.3 measures
   again on 3.12 and 3.14 and fixes the warm-up list.
+  **T8.3 (this machine, jedi 0.20.1, design B, populated cache, warm):** median 17–105 ms,
+  p95 20–137 ms per shape on both versions (`counter` is the slowest: 103 / 134 ms); the
+  first Tab after the warm-up 17–149 ms; import 39–54 ms.
 
 ## 14. State
 
@@ -2050,7 +2062,7 @@ spec). Everything is chosen to be cheap to change later.
 | 82 | Not-found lookup | decision 70 (T7.7) | `xonsh.procs.executables.locate_executable` (a stat per `$PATH` entry), not the commands cache. | what xonsh launches with, so the check and the launch cannot disagree; a stat per entry is small next to xonsh's 28 ms per command (§19). | no |
 | 83 | Exit signals | §10.3 (T7.8) | SIGTERM and SIGHUP handlers replace xonsh's (`SystemExit(sig)`): they close the session and die of the signal (SIGHUP at the prompt hangs up the jobs first). SIGINT, SIGTSTP, SIGTTIN, SIGTTOU stay xonsh's. | xonsh's left the temp dir behind; the caller still sees the signal. | no |
 | 84 | Highlighting | §12.1 (M8) | Lexical only (scanner tokens; no runtime state, no parser); classes by mode and token kind; default style with ANSI color names and no backgrounds; `config.highlight`, `config.style`. An unknown command is not marked (§20). | shows how a line is read (U or P) as it is typed, which is what lexical modes are for; ANSI names follow the terminal's theme. | yes (light) |
-| 85 | jedi without live objects | §13.9, criterion P2 (M8) | Interim: `jedi.Script` over the shadow source, the free names declared from their importable types; no object of the session reaches jedi. T8.3 may choose `Interpreter` over a filtered namespace only if every P2 trap passes. One worker thread; a timeout gives a marker; jedi is a dependency, `config.jedi` turns it off. | jedi's `Interpreter` in safe mode still calls `__getattr__` and `__dir__` of user objects and reads live containers (M7 review measurement); P2 is a requirement. | yes |
+| 85 | jedi without live objects | §13.9, criterion P2 (M8) | Interim: `jedi.Script` over the shadow source, the free names declared from their importable types; no object of the session reaches jedi. T8.3 tried `Interpreter` over a filtered namespace: it fires traps (containers, attributes of plain instances), so B stays. One worker thread; a timeout gives a marker; jedi is a dependency, `config.jedi` turns it off. | jedi's `Interpreter` in safe mode still calls `__getattr__` and `__dir__` of user objects and reads live containers (M7 review measurement); P2 is a requirement. | yes |
 | 86 | Smart case | §13.6, study P6 (M8) | A prefix with no uppercase letter also matches case-insensitively, as a second tier after the exact-case matches, for in-process kinds (commands, paths, env vars, Python names); carapace keeps its own matching. | zsh's and fish's habit; a fixed rule of the text, so the set stays predictable. | yes (light) |
 | 87 | `type` | SPEC §2, §14 (M7 review) | Nothing yet: `type` at a statement start is Python (decision 20), `$ type ls` is a command not found (xonsh has no `type`), and decision 73's hint points to `which`; the README uses `which`. Options: (a) as now; (b) a xoxo `type` command (bash's answer: alias, builtin or file); (c) SPEC §14's example becomes `$ which ls`. | SPEC §14 shows `$ type ls`, which fails. | **yes (author)** |
 

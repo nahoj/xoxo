@@ -2719,7 +2719,7 @@ user code (A§13.9).
 - [x] T8.0d M7 review fixes: test isolation and tidying
 - [x] T8.1 Highlighting classes (`syntax.highlight`)
 - [x] T8.2 Highlighting in the REPL (`shell.lexer`, shared scan, F8)
-- [ ] T8.3 jedi: measurement and design check
+- [x] T8.3 jedi: measurement and design check
 - [ ] T8.4 Shadow Python (`completion.shadow`)
 - [ ] T8.5 jedi provider
 - [ ] T8.6 jedi through value-pipe stages
@@ -3086,11 +3086,11 @@ one).
   cache keyed by the shadow source; the markers `python: jedi is not available`,
   `python: jedi is off`, ``python: `x` cannot be inferred``; candidates matching the
   prefix with jedi's `type` as meta; `ROUTES` sends `Py` with an `Expr` base to jedi;
-  `Engine.warm_up()` imports jedi and runs T8.3's list; `jedi.settings.cache_directory
+  `Engine.warm_up()` imports jedi and runs T8.3's list W2 (A§13.9); `jedi.settings.cache_directory
   = $XDG_CACHE_HOME/xoxo/jedi`, set once. Rows (`test_jedi.py`, real jedi): each shape
   of A§13.9's list gives its expected names; `rows[0].pa¦` with `rows = [Path("x")]`
   gives `parent`…; a free name of a class defined at the prompt (not importable) gives
-  the marker; the P2 trap namespace of `test_properties.py` run over jedi rows fires
+  the marker; the P2 trap namespace of `test_python_provider.py`, plus a list holding a trap, a dict of traps and a plain instance holding a trap, run over jedi rows fires
   no trap; `sys.modules` is the same before and after; a monkeypatched slow jedi gives
   the timeout marker, and a second call with the same text answers from the cache;
   `config.jedi = False` and a failing import give their markers. Perf (F4): warm p95 ≤
@@ -3099,8 +3099,8 @@ one).
   typed while a slow jedi answers are not lost. Manual scenario: `from pathlib import
   Path⏎Path("x").re⇥` shows `read_text`, `read_bytes`, …; `@ "a b".upper().sp⇥`.
 - **Refs**: A§5.2, A§13.3, A§13.8 (F4–F6), A§13.9, A§14, criteria P2, P4, decision 85.
-- **Pitfalls**: no object of the session reaches jedi (no `Interpreter`, unless T8.3
-  chose it); `jedi.settings` are process-wide: set them once, in the provider; the
+- **Pitfalls**: no object of the session reaches jedi (no `Interpreter`: T8.3 measured it
+  firing traps); a class's `__qualname__` is read with `type.__dict__["__qualname__"]`; `jedi.settings` are process-wide: set them once, in the provider; the
   worker thread is a daemon and never prints; a jedi exception becomes the engine's
   `completion failed` marker like any provider's.
 
