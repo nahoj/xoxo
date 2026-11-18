@@ -193,7 +193,7 @@ tree come from an interrupted earlier attempt at the first unticked task of your
 read the diff, continue it if sound, else \`git stash\` it and say so.
 Per task: implement exactly what it says (what it does not cover stays "not implemented
 yet"); run the checks the conventions require (seeds 1-6 after a change in syntax/,
-compiler/ or completion/; \`-m perf\` and the 3.12 suite where the conventions ask);
+compiler/ or completion/; \`-m perf\` where the conventions ask);
 commit \`T<id>: <title>\` with a short body (what, deviations, why) and the trailer, the
 checkbox ticked in the same commit. Small factual corrections to ARCHITECTURE.md go in
 the task's commit; design changes do not. Interactive behaviour: agent-tui (Skill tool,
@@ -254,14 +254,14 @@ Arbitrations: ${arbitrations.length ? arbitrations.join('\n---\n') : '(none)'}
 Job:
 1. Review against TASKS and ARCHITECTURE: correctness, layering, duplication, dead code,
    test quality, everyday-shell experience. Try the real program (\`uv run xoxo -c\`,
-   scripts, the REPL through agent-tui). Run the full suite, \`-m perf\`, the 3.12 suite
-   and seeds 1-6; report a flaky test as a finding. Judge each deviation: accept and
+   scripts, the REPL through agent-tui). Run the full suite, \`-m perf\` and seeds
+   1-6; report a flaky test as a finding. Judge each deviation: accept and
    record it, or make it a fix.
 2. ARCHITECTURE.md: deviations, the "Updated after…" line, §17 rows with Confirm values.
 3. TASKS.md: the fixes as the next milestone's first tasks (T<n>.0a/b/…, one concern
    each). The next milestone: if detailed, check it against what changed; if an outline
    whose first task is a design task, leave it to the design session; if an outline
-   otherwise, detail it in the usual format and depth (last task: end to end on 3.12);
+   otherwise, detail it in the usual format and depth (last task: end to end);
    if none exists, put the fixes in a new milestone and leave its scope to the direction
    session.
 4. NOTES/STATUS.md: progress, resume point, decisions waiting for the author (new ones
@@ -313,7 +313,7 @@ for it. What needs the author's taste, answers or environment is not a clear dir
 If what remains is mostly waiting on the author, or marginal, answer
 "no_clear_direction" and say why: that is a good answer.
 If planned: the next milestone in TASKS.md (table row with exit criteria, checklist,
-tasks in the usual format and depth, last task end to end on 3.12), the ARCHITECTURE
+tasks in the usual format and depth, last task end to end), the ARCHITECTURE
 sections it rests on, NOTES/STATUS.md (resume point); one commit \`Plan M<n>\` with the
 Opus trailer.
 Output: decision, commit (if planned), summary.`

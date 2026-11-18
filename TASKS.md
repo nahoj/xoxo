@@ -4661,6 +4661,7 @@ Lessons:
 
 - [x] T12.0a M11 review fixes: a pipeline's last status lost under load (xonsh reaps it twice)
 - [x] T12.0b M11 review fixes: Tab closes a quote it opened after a directory (`cd my⇥⏎`)
+- [ ] T12.0c Python 3.14 only (the author's decision of 2026-11-18)
 - [ ] T12.1 Design: a clause on the next line lines up with its header (an Opus session, no code)
 - [ ] T12.2 and later: detailed by T12.1
 
@@ -4813,6 +4814,47 @@ manual run uses temp `HOME`/`XDG_*`/`TMPDIR`, given to xoxo only, never to `uv`
   the typed `my`, so it leaves a menu of one, and T11.3's Enter rule closes it: check
   that with the e2e row, not only the unit rows. Do not touch the ranking or the
   display text (`display` stays `my dir/`).
+
+### T12.0c Python 3.14 only (the author's decision of 2026-11-18)
+
+- **Concern**: the author dropped Python 3.12 and 3.13 (2026-11-18): xoxo follows xonsh,
+  which is tested up to 3.14. One version to support and test removes the second suite,
+  the 3.12-only workarounds and their flakes (`setsid --ctty` in `test_pty.py`; the
+  ^C-at-startup rows that fail on 3.12 under `-n auto`, also on a clean HEAD; the
+  collector pauses measured on 3.12, A§13.8–13.9). Decision 6 becomes `>=3.14`
+  (answered by the author, no "Confirm").
+- **Files**: `pyproject.toml` (`requires-python = ">=3.14"`; any ruff `target-version`
+  or mypy `python_version`; classifiers if any), `uv.lock` (`uv lock`; check the diff
+  holds only markers and the version bound), `.github/workflows/test.yml` (matrix
+  `["3.14"]`; drop the 3.12 condition of line 32), `tests/e2e/test_pty.py` (keep only the
+  `posix_spawn(setsid=True)` path; drop the `setsid --ctty` branch and its docstring
+  lines), `tests/syntax/test_pylex.py` (`T_STRINGS` always true: remove the flag and its
+  guards), `tests/completion/test_perf.py` (docstring at line 85, if it names 3.12 as a
+  current concern), `src/xoxo/syntax/pylex.py` (docstring: 3.14's rules), `README.md`
+  ("Python 3.14 or newer"), `XONSH.md` (the "Python versions" row), `tests/e2e/README.md`
+  (drop the `/tmp/xoxo-py312` hint), `TASKS.md` (Conventions "Python versions": 3.14
+  only, no second suite; the M12 row and its exit criteria), `ARCHITECTURE.md` (decision
+  6; the lines that state the supported range today: around "Python ≥ 3.12" in §2 and
+  §7's strings, "Build"/"CI" in the tooling section; §13.8/§13.9 and decision 88 keep
+  their 3.12 measurements as history, with one sentence saying 3.12 is no longer
+  supported), `NOTES/STATUS.md`.
+- **Start**: T12.0b. Before T12.1.
+- **Done**:
+  1. `rg -n '3\.12|3\.13|py312' src tests pyproject.toml README.md XONSH.md .github`
+     finds nothing left that states support or a branch; ARCHITECTURE and TASKS keep
+     only history (measurements, past reviews, met criteria).
+  2. Python 3.14 features may now be assumed where they simplify, but this task adds
+     none beyond the removals above. `gc.freeze()` stays (decision 88: F2 18 → 50 ms
+     p95 on 3.14 without it).
+  3. On 3.14: the suite with `-n auto` (the count of passed rows unchanged but for the
+     removed version guards; say which), `-m perf`, seeds 1–6 on tests/syntax,
+     tests/completion and tests/compiler, ruff and mypy clean (a new mypy target may
+     report new errors: fix them).
+  4. Remove `/tmp/xoxo-py312` (an agent-made environment outside the repo).
+- **Refs**: decision 6, A§7 strings, the tooling section, Conventions.
+- **Pitfalls**: do not edit history (review outcomes, met exit criteria, dated NOTES
+  files). `uv lock` under a temp HOME once rewrote `uv.lock` wrongly: run it with the
+  real uv cache and check the diff.
 
 ### T12.1 Design: a clause on the next line lines up with its header (an Opus session of its own, no code)
 
