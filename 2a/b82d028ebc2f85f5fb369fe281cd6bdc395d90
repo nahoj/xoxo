@@ -1,0 +1,62 @@
+src/xoxo/syntax/scan_state.py
+  s_ed4e6d14fca635::t_587deac96a1866 63-65
+tests/syntax/test_scanner_words.py
+  s_ed4e6d14fca635::t_7798156a7f0520 249
+tests/e2e/test_scripts.py
+  s_ed4e6d14fca635::t_3ef5dec064419a 69-72,74-75
+  s_ed4e6d14fca635::t_27a9cbf12b73e6 73
+tests/completion/test_properties.py
+  s_ed4e6d14fca635::t_1ac14964f4ddf3 23
+  s_ed4e6d14fca635::t_b9138a5ef02294 48-56,78-79
+tests/compiler/test_lowering.py
+  s_ed4e6d14fca635::t_7798156a7f0520 134-135
+src/xoxo/syntax/scan_module.py
+  s_ed4e6d14fca635::t_9e9bdbc0cd07e6 36,77,79
+  s_ed4e6d14fca635::t_e4655890c6d382 32
+  s_ed4e6d14fca635::t_587deac96a1866 4-10,78,101-103
+  s_ed4e6d14fca635::t_06c87719e6e4ec 50,55
+tests/syntax/test_rule1.py
+  s_ed4e6d14fca635::t_2276bcc068c073 78
+src/xoxo/syntax/starts.py
+  s_ed4e6d14fca635::t_9e9bdbc0cd07e6 28-44,82-86,103,105-106,110-163
+  s_ed4e6d14fca635::t_f0c386c3f302d9 56-58
+  s_ed4e6d14fca635::t_369ab53d8142ed 164-165
+tests/syntax/test_parser.py
+  s_ed4e6d14fca635::t_7798156a7f0520 238-239
+  s_ed4e6d14fca635::t_b9aedcb0224aba 539
+tests/syntax/test_scanner_modes.py
+  s_ed4e6d14fca635::t_7798156a7f0520 201
+src/xoxo/runtime/xonsh_backend.py
+  s_ed4e6d14fca635::t_4e8fc5c9a0c858 104-107
+tests/completion/contexts.py
+  s_ed4e6d14fca635::t_7798156a7f0520 157
+  s_ed4e6d14fca635::t_9564b347ca7c01 133-134,248-250
+tests/backend/test_xonsh_compat.py
+  s_ed4e6d14fca635::t_4e8fc5c9a0c858 20-28
+tests/syntax/test_statement_start.py
+  s_ed4e6d14fca635::t_7798156a7f0520 316
+  s_ed4e6d14fca635::t_89d53eaffd240e 157-207,213,224-258
+  s_ed4e6d14fca635::t_f0c386c3f302d9 208-212,214-223
+tests/backend/test_xonsh_backend.py
+  s_ed4e6d14fca635::t_4e8fc5c9a0c858 265-276
+ARCHITECTURE.md
+  s_ed4e6d14fca635::t_1fe01aadc18cf0 657-666,1218,1231-1233
+TASKS.md
+  s_ed4e6d14fca635::t_7b7f21c3991ede 1994
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2ab82d028ebc2f85f5fb369fe281cd6bdc395d90",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
