@@ -1,11 +1,43 @@
 """The prompt text (ARCHITECTURE.md §12)."""
 
+import sys
+
 from prompt_toolkit.formatted_text import ANSI, AnyFormattedText
 
-from xoxo.config import config
+from xoxo.config import DEFAULT_PROMPT, config
+from xoxo.runtime import Session
 
 
-def prompt_text() -> AnyFormattedText:
-    """``config.prompt``: a string, or a callable returning one with ANSI escapes."""
-    text = config.prompt() if callable(config.prompt) else config.prompt
+class _Failing:
+    """Whether the last call of the prompt callable failed (and was reported)."""
+
+    reported = False
+
+
+def prompt_text(session: Session) -> AnyFormattedText:
+    """``config.prompt``: a string, or a callable returning one with ANSI escapes.
+
+    The callable runs once per prompt, with `$?` kept: what it runs does not change
+    what the user sees. It must not break the shell: an exception is reported in one
+    line, the first time only until it succeeds again, and the default prompt is used;
+    ^C in it gives the default prompt for that prompt.
+    """
+    source = config.prompt
+    if not callable(source):
+        return ANSI(source)
+    saved = session.last_result
+    try:
+        text = source()
+        if not isinstance(text, str):
+            raise TypeError(f"the prompt callable returned a {type(text).__name__}")
+    except KeyboardInterrupt:
+        return ANSI(DEFAULT_PROMPT)
+    except Exception as error:
+        if not _Failing.reported:
+            print(f"xoxo: prompt: {type(error).__name__}: {error}", file=sys.stderr)
+            _Failing.reported = True
+        return ANSI(DEFAULT_PROMPT)
+    finally:
+        session.last_result = saved
+    _Failing.reported = False
     return ANSI(text)

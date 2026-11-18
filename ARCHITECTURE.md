@@ -306,7 +306,7 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `shell.execute` | run source | `run_source(session, src: SourceFile, *, interactive) -> int`, `run_file(session, path, argv) -> int` (both let `SystemExit` from `exit` propagate), `open_script(path) -> SourceFile \| None` | compiler, errors |
 | `shell.repl` | input loop | `Repl(session).run() -> int` | keys, prompt, execute, completer |
 | `shell.keys` | key bindings | `make_bindings() -> KeyBindings` | syntax.status |
-| `shell.prompt` | prompt text | `prompt_text() -> AnyFormattedText`; T7.2: `prompt_text(session)`, which keeps `$?` across the callable (§12) | config, runtime |
+| `shell.prompt` | prompt text | `prompt_text(session) -> AnyFormattedText`, which keeps `$?` across the callable (§12) | config, runtime |
 | `shell.dump` | debug views | `dump(src, stage: Literal["tokens", "ast", "python"]) -> str` (`--dump`) | syntax, compiler |
 | `shell.errors` | user-facing errors | `report(exc, *, interactive) -> None` (trimmed tracebacks, syntax errors, one-line `CommandError`; carets through `syntax.diagnostics.location_lines`, §11) | syntax.diagnostics, compiler |
 
@@ -1267,8 +1267,8 @@ tracebacks land on the xoxo source.
 ## 12. REPL (`shell`)
 
 M6 state (M6 review): startup, the input loop, continuation, `status` and the prompt
-callable are built (T7.1: the rc file too); history, auto-suggest, the default prompt
-`xoxo$ `, job notices and the bullets marked "(M7)" below are not. The M7 tasks are
+callable are built (T7.1: the rc file; T7.2: the default prompt `xoxo$ `, robust
+callable); history, auto-suggest, job notices and the bullets marked "(M7)" below are not. The M7 tasks are
 named per bullet.
 
 - **Startup** (`shell.startup.start_session`): create the namespace `{"__name__":

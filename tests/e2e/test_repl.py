@@ -280,3 +280,29 @@ def test_rc_names_are_usable_at_the_prompt(
     pipe.send_text(f"@ print(shout(greeting)){ENTER}{CTRL_D}")
     shell.run()
     assert capfd.readouterr().out == "HELLO\n"
+
+
+def test_a_prompt_that_runs_commands_keeps_the_status(
+    session: Session, repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    from dataclasses import replace
+
+    from xoxo.config import config
+    from xoxo.shell.execute import run_source
+
+    saved = replace(config)
+    shell, pipe = repl
+    run_source(
+        session,
+        SourceFile(
+            "<rc>",
+            "from xoxo.config import config\nconfig.prompt = lambda: $(echo p) + '> '",
+        ),
+        interactive=False,
+    )
+    try:
+        pipe.send_text(f"false{ENTER}@ $?{ENTER}{CTRL_D}")
+        shell.run()
+    finally:
+        config.prompt = saved.prompt
+    assert capfd.readouterr().out == "<returncode=1>\n"

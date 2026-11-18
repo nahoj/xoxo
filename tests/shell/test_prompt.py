@@ -1,0 +1,119 @@
+"""The prompt text: the default, a callable, and what a callable must not break."""
+
+from collections.abc import Iterator
+from dataclasses import replace
+
+import pytest
+from prompt_toolkit.formatted_text import to_formatted_text
+
+from tests.fakes import FakeBackend
+from xoxo.config import config
+from xoxo.runtime import Session
+from xoxo.shell import prompt
+from xoxo.shell.execute import run_source
+from xoxo.syntax import SourceFile
+
+
+@pytest.fixture(autouse=True)
+def restore_config() -> Iterator[None]:
+    """``config`` and the callable's failure flag are shared state."""
+    saved = replace(config)
+    prompt._Failing.reported = False
+    yield
+    for name, value in vars(saved).items():
+        setattr(config, name, value)
+    prompt._Failing.reported = False
+
+
+def make(backend: FakeBackend | None = None) -> Session:
+    session = Session(backend or FakeBackend(), {})
+    session.namespace["__xoxo__"] = session.ops
+    return session
+
+
+def run(session: Session, text: str) -> None:
+    run_source(session, SourceFile("<test>", text), interactive=True)
+
+
+def shown(session: Session) -> str:
+    return "".join(
+        text for _, text, *_ in to_formatted_text(prompt.prompt_text(session))
+    )
+
+
+def test_default_prompt_is_xoxo_dollar() -> None:
+    assert shown(make()) == "xoxo$ "
+
+
+def test_string_prompt() -> None:
+    config.prompt = "> "
+    assert shown(make()) == "> "
+
+
+def test_callable_ansi_text_is_used() -> None:
+    config.prompt = lambda: "\x1b[1mhi\x1b[0m> "
+    parts = to_formatted_text(prompt.prompt_text(make()))
+    assert "".join(text for _, text, *_ in parts) == "hi> "
+    assert any("bold" in style for style, *_ in parts)
+
+
+def test_callable_runs_once_per_prompt() -> None:
+    calls: list[int] = []
+    config.prompt = lambda: calls.append(1) or "p "
+    session = make()
+    prompt.prompt_text(session)
+    prompt.prompt_text(session)
+    assert len(calls) == 2
+
+
+def test_callable_commands_do_not_change_status() -> None:
+    session = make(FakeBackend([(1,), (0,)], stdout=[b"", b"> "]))
+    run(session, "from xoxo.config import config\nconfig.prompt = lambda: $(true)")
+    run(session, "false")
+    assert shown(session) == "> "  # the callable ran `true`
+    assert session.backend.started[-1][0].argv == ("true",)
+    assert repr(session.last_result) == "<returncode=1>"
+    assert session.backend.env["LAST_RETURN_CODE"] == 1
+
+
+def raising() -> str:
+    raise ValueError("boom")
+
+
+def test_raising_callable_gives_the_default_prompt_and_one_line(
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    config.prompt = raising
+    session = make()
+    assert shown(session) == "xoxo$ "
+    assert capfd.readouterr().err == "xoxo: prompt: ValueError: boom\n"
+    assert shown(session) == "xoxo$ "
+    assert capfd.readouterr().err == ""  # not repeated
+
+
+def test_the_line_comes_back_after_a_success(capfd: pytest.CaptureFixture[str]) -> None:
+    config.prompt = raising
+    session = make()
+    shown(session)
+    config.prompt = lambda: "ok "
+    assert shown(session) == "ok "
+    config.prompt = raising
+    shown(session)
+    assert capfd.readouterr().err.count("xoxo: prompt:") == 2
+
+
+def test_non_text_result_is_an_error(capfd: pytest.CaptureFixture[str]) -> None:
+    config.prompt = lambda: 3  # type: ignore[assignment,return-value]
+    assert shown(make()) == "xoxo$ "
+    assert "xoxo: prompt: TypeError" in capfd.readouterr().err
+
+
+def test_interrupt_in_the_callable_gives_the_default_prompt(
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    def interrupted() -> str:
+        raise KeyboardInterrupt
+
+    config.prompt = interrupted
+    assert shown(make()) == "xoxo$ "
+    assert capfd.readouterr().err == ""

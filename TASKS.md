@@ -1994,7 +1994,7 @@ task should include a few minutes of that.
 - [x] T7.0d Statement starts: calls, `;`, decorator aliases (decisions 41, 53, 58, 64)
 - [x] T7.0e Unix words: xonsh forms, `~` after `=`, named redirections (decisions 52, 59, 61)
 - [x] T7.1 rc file and configuration
-- [ ] T7.2 Prompt
+- [x] T7.2 Prompt
 - [ ] T7.3 History and auto-suggest
 - [ ] T7.4 Tab on an empty command name
 - [ ] T7.5 Background jobs at the prompt

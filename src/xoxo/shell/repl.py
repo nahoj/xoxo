@@ -45,7 +45,9 @@ class Repl:
         """Loop until ^D on an empty line or `exit`; return the exit status."""
         while True:
             try:
-                text = self.prompt.prompt(prompt_text(), pre_run=self._warm_up)
+                text = self.prompt.prompt(
+                    prompt_text(self.session), pre_run=self._warm_up
+                )
             except KeyboardInterrupt:  # ^C at the prompt clears the line
                 continue
             except EOFError:  # ^D on an empty line
