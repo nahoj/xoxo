@@ -129,4 +129,4 @@ def test_an_expression_that_needs_inference_is_its_shadow(complete) -> None:  # 
         "prefix": "na",
         "span": {"kind": "Span", "start": 11, "end": 13},
     }
-    assert document["markers"] == ["needs inference"]  # until the jedi provider
+    assert document["markers"] == ["python: `f` cannot be inferred"]  # f is not defined

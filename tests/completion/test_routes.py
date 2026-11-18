@@ -17,6 +17,7 @@ from xoxo.completion.contexts import (
     Context,
     EnvAssignVal,
     EnvVar,
+    Expr,
     Nothing,
     Py,
     PyStrPath,
@@ -28,7 +29,7 @@ from xoxo.completion.results import ProviderResult
 
 NAMES = (
     "commands", "env", "users", "python", "paths", "directories", "executables",
-    "carapace", "flags",
+    "carapace", "flags", "jedi",
 )  # fmt: skip
 
 
@@ -92,7 +93,7 @@ def expected_provider(ctx: Context) -> str | None:
         case CaptureFlags():
             return "flags"
         case Py():
-            return "python"
+            return "jedi" if isinstance(ctx.base, Expr) else "python"
     return None
 
 

@@ -116,6 +116,33 @@ def test_f5_nothing_of_completion_is_imported_to_run_a_command(tmp_path: Path) -
     assert done.returncode == 0, done.stderr
     imported = [line for line in done.stderr.splitlines() if "xoxo.completion" in line]
     assert imported == []
+    modules = [line.rpartition("|")[2].strip() for line in done.stderr.splitlines()]
+    assert [m for m in modules if m.partition(".")[0] in ("jedi", "parso")] == []
+
+
+def test_f5_jedi_is_not_imported_by_the_engine_or_a_static_completion(
+    tmp_path: Path,
+) -> None:
+    """jedi comes with the first inference (or the warm-up), not with the engine, the
+    routes or a completion that does not need it (A§13.9)."""
+    code = (
+        "import sys; sys.path.insert(0, sys.argv[1])\n"
+        "from tests.fakes import FakeSources\n"
+        "from xoxo.completion import Engine\n"
+        "e = Engine(FakeSources(namespace={'os': 1}))\n"
+        "for t in ('@ o', '@ os.pa', 'ls -', '@ $(ls).sp', 'x = 1'):\n"
+        "    e.complete(t, len(t))\n"
+        "bad = [m for m in sys.modules if m.partition('.')[0] in ('jedi', 'parso')]\n"
+        "assert not bad, bad\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code, str(Path(__file__).resolve().parents[2])],
+        capture_output=True,
+        text=True,
+        env=child_env(tmp_path),
+        timeout=60,
+    )
+    assert done.returncode == 0, done.stderr
 
 
 def test_f5_the_first_complete_is_fast(busy: Engine) -> None:

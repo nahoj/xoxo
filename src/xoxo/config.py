@@ -29,6 +29,8 @@ class Config:
     history_path: Path = field(default_factory=_default_history_path)
     completion_timeout: float = 2.0
     carapace: bool = True
+    jedi: bool = True
+    """Python inference through jedi for calls, subscripts and literals (A§13.9)."""
     highlight: bool = True
     style: dict[str, str] = field(default_factory=dict)
     """Class name (`u.command`, `p.keyword`, …) → prompt_toolkit style string, over the

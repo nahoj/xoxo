@@ -1554,6 +1554,7 @@ class Sources(Protocol):
     def env_names(self) -> Iterable[str]
     def env_str(self, name: str) -> str | None       # for `$HOME/…` path prefixes (§13.6)
     def env_doc(self, name: str) -> str | None
+    def env_is_sequence(self, name: str) -> bool    # M8: `$PATH` is list[str] for inference (§13.9)
     def namespace(self) -> Mapping[str, object]      # read from dicts only (§13.5)
     def cwd(self) -> str
     def child_env(self) -> Mapping[str, str]         # what a child sees (carapace, §13.4)
@@ -1789,7 +1790,15 @@ Study §4.4's "jedi path", designed by the M7 review and measured by T8.3
   "python: `x` cannot be inferred"). Classes are read with `type(obj)` and through
   `type.__dict__` as in §13.5, never with `getattr` on the object. jedi must not import
   a module that is not in `sys.modules` (it parses pure-Python sources; T8.3 checks a
-  compiled one). T8.3 tried `Interpreter` over a namespace filtered to provably plain
+  compiled one). **A module is declared only when jedi reads it from its file** (T8.5,
+  measured): jedi asks every finder of `sys.meta_path`, and a finder whose loader has no
+  file (an import hook such as pytest's rewriter) makes jedi import the module and read
+  its live objects, so a trap class fires. The provider declares a module, and a class
+  of it, only when the module and each package above it that is loaded has a
+  `SourceFileLoader`, an `ExtensionFileLoader` or the `BuiltinImporter` for loader (read
+  from `__spec__` by identity); a class of another module (one defined at the prompt, or
+  loaded by a hook) gets no declaration and the marker. An env placeholder is `str`, or
+  `list[str]` when `Sources.env_is_sequence(name)` (§13.2). T8.3 tried `Interpreter` over a namespace filtered to provably plain
   objects: it fires traps held by containers and by the attributes of plain instances,
   so design B (this one) stays (decision 85). A class is read through
   `type.__dict__["__module__"].__get__(cls)` and `type.__dict__["__qualname__"].__get__(cls)`

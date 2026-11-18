@@ -51,6 +51,11 @@ strict = true
 files = ["src"]
 
 [[tool.mypy.overrides]]
+module = "jedi.*"
+ignore_missing_imports = true
+follow_imports = "skip"
+
+[[tool.mypy.overrides]]
 module = "xonsh.*"
 ignore_missing_imports = true
 follow_imports = "skip"

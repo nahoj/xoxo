@@ -156,12 +156,14 @@ class FakeSources:
         commands: Mapping[str, str] | None = None,
         env: Mapping[str, str] | None = None,
         env_docs: Mapping[str, str] | None = None,
+        env_sequences: Iterable[str] = (),
         namespace: Mapping[str, object] | None = None,
         cwd: str = "/",
     ) -> None:
         self._commands = dict(commands or {})
         self.env = dict(env or {})
         self.env_docs = dict(env_docs or {})
+        self.env_sequences = frozenset(env_sequences)
         self._namespace = dict(namespace or {})
         self._cwd = cwd
 
@@ -176,6 +178,9 @@ class FakeSources:
 
     def env_doc(self, name: str) -> str | None:
         return self.env_docs.get(name)
+
+    def env_is_sequence(self, name: str) -> bool:
+        return name in self.env_sequences
 
     def namespace(self) -> Mapping[str, object]:
         return self._namespace

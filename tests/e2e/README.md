@@ -114,3 +114,15 @@ Each gives the keys, then what to see.
     the command style before it. Ctrl+u, then `echo e> f`: `e>` carries the error style.
     Press Enter on `echo hi`: it runs as before. Add `config.highlight = False` to
     `$T/c/xoxo/rc.xo` and restart: the same lines are plain.
+
+20. **Python completion through jedi** (A§13.9). Type `from pathlib import Path` ⏎,
+    then `Path("x").re` Tab: the menu (or the completed word) shows `read_bytes`,
+    `read_text`, `readlink`, `relative_to`, `rename`, `replace`; the first Tab may take
+    about a second in the first minute of a session. `@ "a b".upper().sp` Tab shows
+    `split`, `splitlines`. `rows = [Path("x")]` ⏎, `@ rows[0].pa` Tab shows `parent`,
+    `parents`, `parts`. `@ $(ls).split()[0].st` Tab shows `startswith`, `strip`.
+    `class K: pass` ⏎ (not importable), `k = K()` ⏎, `@ k.m().a` Tab shows nothing in
+    the menu and, in a real terminal, ``python: `k` cannot be inferred`` in the toolbar.
+    Add `config.jedi = False` to `$T/c/xoxo/rc.xo` and restart: `Path("x").re` Tab
+    offers nothing (toolbar: `python: jedi is off`), while `import os` ⏎, `@ os.pa` Tab still offers `path`, `pardir`, …
+    `$T/ca/xoxo/jedi` exists and nothing was written under the real home.

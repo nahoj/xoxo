@@ -18,6 +18,7 @@ from xoxo.completion.contexts import (
     Context,
     EnvAssignVal,
     EnvVar,
+    Expr,
     Nothing,
     Py,
     PyStrPath,
@@ -29,6 +30,7 @@ from xoxo.completion.providers import (
     commands,
     env,
     flags,
+    jedi,
     paths,
     python,
     users,
@@ -44,6 +46,7 @@ ENV: Provider = env.provide
 USERS: Provider = users.provide
 FLAGS: Provider = flags.provide
 PYTHON: Provider = python.provide
+JEDI: Provider = jedi.provide
 PATHS: Provider = paths.provide
 DIRECTORIES: Provider = partial(paths.provide, dirs_only=True)
 EXECUTABLES: Provider = partial(paths.provide, executables=True)
@@ -71,6 +74,8 @@ def route(ctx: Context, sources: Sources) -> Provider | None:
         return EXECUTABLES  # a path to a program, not a name in the index
     if isinstance(ctx, CmdArg):
         return arg_route(ctx, sources)
+    if isinstance(ctx, Py) and isinstance(ctx.base, Expr):
+        return JEDI  # chosen by the shape of the text, never by time (A§13.3)
     return ROUTES[type(ctx)]
 
 

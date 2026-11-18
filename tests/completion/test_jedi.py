@@ -1,0 +1,453 @@
+"""Python inference through jedi (A§13.9), with the real jedi unless a row says so."""
+
+import collections
+import importlib
+import itertools
+import pathlib
+import re
+import subprocess
+import sys
+import threading
+import time
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.completion.contexts import CURSOR
+from tests.fakes import FakeSources
+from xoxo.completion.analyze import analyze
+from xoxo.completion.contexts import Expr, Py
+from xoxo.completion.engine import Engine
+from xoxo.completion.providers import jedi as provider
+from xoxo.completion.results import Completions
+from xoxo.config import config
+
+
+@pytest.fixture(autouse=True)
+def fresh() -> Iterator[None]:
+    saved = config.jedi, config.completion_timeout
+    provider.reset()
+    yield
+    config.jedi, config.completion_timeout = saved
+    provider.reset()
+
+
+class Holder:
+    """A plain object that holds a trap in an attribute."""
+
+    def __init__(self, inner: object) -> None:
+        self.inner = inner
+
+
+def complete(marked: str, **kwargs: Any) -> Completions:
+    namespace = kwargs.pop("namespace", {})
+    sources = FakeSources(namespace=namespace, **kwargs)
+    text = marked.replace(CURSOR, "")
+    return Engine(sources).complete(text, marked.index(CURSOR))
+
+
+def names(done: Completions) -> set[str]:
+    return {item.display for item in done.items}
+
+
+# --- the shapes of A§13.9 ------------------------------------------------------------
+
+ROWS: list[tuple[str, dict[str, Any], dict[str, Any], set[str]]] = [
+    # (text, namespace, other sources, names that must be offered)
+    ('@ Path("x").re', {"Path": Path}, {}, {"read_text", "read_bytes"}),
+    ('@ Path(p).parent.na', {"Path": Path, "p": "x"}, {}, {"name"}),
+    ("@ rows[0].pa", {"rows": [Path("x")]}, {}, {"parent", "parents", "parts"}),
+    ('@ d["k"].up', {"d": {"k": "v"}}, {}, {"upper"}),
+    ('@ "a b".upper().spl', {}, {}, {"split", "splitlines"}),
+    ("@ [1, 2].app", {}, {}, {"append"}),
+    ("@ {1: 2}.ke", {}, {}, {"keys"}),
+    ("@ (a + b).bit", {"a": 1, "b": 2}, {}, {"bit_length", "bit_count"}),
+    ("@ $(ls).split()[0].st", {}, {}, {"startswith", "strip"}),
+    ("@ ![ls].out.spl", {}, {}, {"split", "splitlines"}),
+    ("@ $HOME.spl", {}, {"env": {"HOME": "/h"}}, {"split", "splitlines"}),
+    ("@ $PATH.ap", {}, {"env": {"PATH": "/a"}, "env_sequences": ["PATH"]}, {"append"}),
+    ('@ subprocess.run(["x"]).std', {"subprocess": subprocess}, {}, {"stdout", "stderr"}),
+    ('@ re.match("a", "b").gr', {"re": re}, {}, {"group", "groups", "groupdict"}),
+    ('@ collections.Counter("ab").most', {"collections": collections}, {}, {"most_common"}),
+    ("@ obj.joinpath(\"x\").na", {"obj": pathlib.PurePosixPath("a/b")}, {}, {"name"}),
+    ("@ x |> f(y).bi", {"f": len, "y": "s"}, {}, set()),  # a stage's base: no crash
+    ("y = len(x).bit", {"x": "s"}, {}, {"bit_length"}),
+    ("if len(x).bit", {"x": "s"}, {}, {"bit_length"}),
+    ("@ print(len(x).bit", {"x": "s"}, {}, {"bit_length"}),
+    ("@ [i for i in x][0].up", {"x": ["a"]}, {}, {"upper"}),
+    ("ls @(Path(p).parent.na", {"Path": Path, "p": "x"}, {}, {"name"}),  # P8
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("marked", "namespace", "sources", "expected"),
+    ROWS,
+    ids=[row[0] for row in ROWS],
+)
+def test_shapes(
+    marked: str, namespace: dict[str, Any], sources: dict[str, Any], expected: set[str]
+) -> None:
+    done = complete(marked + CURSOR, namespace=namespace, **sources)
+    assert expected <= names(done)
+    assert not any(m.startswith("completion failed") for m in done.markers)
+
+
+def test_only_names_with_the_prefix_are_offered() -> None:
+    done = complete('@ "a".spl' + CURSOR)
+    assert names(done) == {"split", "splitlines"}
+    assert {item.meta for item in done.items} == {"function"}
+
+
+def test_a_class_defined_at_the_prompt_cannot_be_inferred() -> None:
+    class Local:
+        def method(self) -> str:
+            return ""
+
+    done = complete("@ loc.method().up" + CURSOR, namespace={"loc": Local()})
+    assert done.items == ()
+    assert done.markers == ("python: `loc` cannot be inferred",)
+
+
+def test_a_name_that_is_not_defined_cannot_be_inferred() -> None:
+    done = complete("@ f(x).a" + CURSOR)
+    assert done.markers == ("python: `f` cannot be inferred",)
+
+
+# --- the declarations (what jedi is told about each free name) ----------------------
+
+ENV_ROWS = [("HOME", "str"), ("PATH", "list[str]")]
+
+
+def request(marked: str, namespace: dict[str, Any], **sources: Any) -> str:
+    text = marked.replace(CURSOR, "")
+    ctx = analyze(text, marked.index(CURSOR))
+    assert isinstance(ctx, Py) and isinstance(ctx.base, Expr)
+    source, line, column, _ = provider._request(
+        ctx.base.shadow, FakeSources(namespace=namespace, **sources)
+    )
+    lines = source.split("\n")
+    assert (line, column) == (len(lines), len(lines[-1]))  # the cursor is at the end
+    return source
+
+
+DECLARATIONS: list[tuple[str, dict[str, Any], str]] = [
+    ("@ m.f(x).", {"m": pathlib}, "import pathlib\nimport pathlib as m\nm.f(x)."),
+    ("@ C(x).", {"C": Path}, "import pathlib\nC = pathlib.Path\nC(x)."),
+    ("@ p.f(x).", {"p": Path("x")}, "import pathlib\np: pathlib.PosixPath\np.f(x)."),
+    ("@ s.f(x).", {"s": "text"}, "import builtins\ns: builtins.str\ns.f(x)."),
+    ("@ r[0].f(x).", {"r": [Path("x")]}, "import pathlib\nr: list[pathlib.PosixPath]\nr[0].f(x)."),
+    ("@ t[0].f(x).", {"t": ("a",)}, "import builtins\nt: tuple[builtins.str, ...]\nt[0].f(x)."),
+    ("@ st[0].f(x).", {"st": {"a"}}, "import builtins\nst: set[builtins.str]\nst[0].f(x)."),
+    ("@ d[0].f(x).", {"d": {"a": 1}}, "import builtins\nd: dict[builtins.str, builtins.int]\nd[0].f(x)."),
+    ("@ e[0].f(x).", {"e": []}, "e: list\ne[0].f(x)."),
+    ("@ o[0].f(x).", {"o": [Holder(1)]}, "o: list\no[0].f(x)."),  # an import hook: see below
+    ("@ z[0].f(x).", {"z": {1: object(), 2: 3}}, "import builtins\nz: dict[builtins.int, builtins.object]\nz[0].f(x)."),
+    ("@ g.f(x).", {"g": (lambda: 1)}, "g.f(x)."),  # a function: nothing to say of it
+    ("@ f(x).", {}, "f(x)."),  # not in the namespace: not declared (jedi knows builtins)
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("marked", "namespace", "source"),
+    DECLARATIONS,
+    ids=[row[0] + str(list(row[1])) for row in DECLARATIONS],
+)
+def test_declarations(marked: str, namespace: dict[str, Any], source: str) -> None:
+    assert request(marked + CURSOR, namespace) == source
+
+
+@pytest.mark.parametrize(("variable", "declared"), ENV_ROWS)
+def test_an_env_value_is_typed_by_its_kind(variable: str, declared: str) -> None:
+    source = request(
+        f"@ ${variable}.sp" + CURSOR,
+        {},
+        env={variable: "x"},
+        env_sequences=["PATH"],
+    )
+    assert source == f"__xoxo_s0__: {declared}\n__xoxo_s0__.sp"
+
+
+# --- P2: no user code, no import -----------------------------------------------------
+
+# The traps of test_python_provider.py, in a module of their own: a module that pytest
+# does not rewrite, so that jedi finds its file as it finds any module of a project.
+TRAPS = """
+import sys
+import types
+
+CALLS = []
+
+
+def record(what):
+    CALLS.append(what)
+
+
+class TrapMeta(type):
+    def __getattribute__(cls, name):
+        record(f"meta.__getattribute__({name})")
+        return super().__getattribute__(name)
+
+    def __dir__(cls):
+        record("meta.__dir__")
+        return []
+
+    def __instancecheck__(cls, obj):
+        record("meta.__instancecheck__")
+        return False
+
+
+class TrapDescriptor(metaclass=TrapMeta):
+    def __get__(self, obj, cls=None):
+        record("descriptor.__get__")
+        return 1
+
+
+class Trap(metaclass=TrapMeta):
+    plain_attr = 1
+    descriptor = TrapDescriptor()
+
+    def __getattr__(self, name):
+        record(f"__getattr__({name})")
+        return 1
+
+    def __getattribute__(self, name):
+        record(f"__getattribute__({name})")
+        return super().__getattribute__(name)
+
+    def __dir__(self):
+        record("__dir__")
+        return []
+
+    @property
+    def prop(self):
+        record("prop")
+        return 1
+
+    @property
+    def __wrapped__(self):
+        record("__wrapped__")
+        return 1
+
+    @property
+    def __class__(self):
+        record("__class__")
+        return Trap
+
+    def method(self):
+        record("method")
+
+
+class Holder:
+    def __init__(self, inner):
+        self.inner = inner
+
+
+def trapped_module():
+    module = types.ModuleType("trapped")
+    module.x = 1
+    module.__dict__["__getattr__"] = lambda name: record(f"module.__getattr__({name})")
+    module.__dict__["__dir__"] = lambda: record("module.__dir__") or []
+    return module
+"""
+_modules = itertools.count()
+
+
+@pytest.fixture
+def traps(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """The module of traps, imported from a file on `sys.path`."""
+    name = f"xoxo_traps_{next(_modules)}"
+    (tmp_path / f"{name}.py").write_text(TRAPS)
+    monkeypatch.syspath_prepend(str(tmp_path))
+    importlib.invalidate_caches()
+    module = importlib.import_module(name)
+    yield module
+    sys.modules.pop(name, None)
+
+
+def trap_namespace(traps: Any) -> dict[str, Any]:
+    trap = traps.Trap()
+    return {
+        "trap": trap,
+        "Trap": traps.Trap,
+        "mod": traps.trapped_module(),
+        "rows": [trap],
+        "d": {"k": trap},
+        "holder": traps.Holder(trap),
+        "meta": traps.TrapMeta,
+    }
+
+
+# What each text infers: the traps must be read from their file, never from the live
+# objects. Texts that name the trap class give candidates (jedi reads the class's
+# source); the others only have to fire nothing.
+TRAP_TEXTS = [
+    "trap.", "trap.prop.", "trap.method().", "trap.descriptor.", "trap.zzz.",
+    "Trap.", "Trap().", "Trap.descriptor.", "mod.", "mod.x.", "rows[0].",
+    'd["k"].', "holder.inner.", "holder.inner.method().", "meta.", "meta(1).",
+    "trap.method().x.", "rows[0].method().",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("text", TRAP_TEXTS)
+def test_no_trap_fires(text: str, traps: Any) -> None:
+    namespace = trap_namespace(traps)
+    traps.CALLS.clear()
+    done = complete(f"@ {text}" + CURSOR, namespace=namespace)
+    assert traps.CALLS == []
+    assert not any(m.startswith("completion failed") for m in done.markers)
+
+
+def test_a_module_that_an_import_hook_loads_is_not_declared() -> None:
+    # pytest's hook loads this test module: jedi would import it to read it (and then
+    # read its live objects), so its classes are not declared
+    done = complete("@ holder.inner().a" + CURSOR, namespace={"holder": Holder(1)})
+    assert done.markers == ("python: `holder` cannot be inferred",)
+
+
+def test_sys_modules_is_the_same_after_a_completion() -> None:
+    Engine(FakeSources()).warm_up()  # jedi and its own modules are loaded
+    namespace = {"Path": Path, "rows": [Path("x")], "subprocess": subprocess}
+    before = set(sys.modules)
+    for text in ('@ Path("x").re', "@ rows[0].pa", '@ subprocess.run(["x"]).std'):
+        complete(text + CURSOR, namespace=namespace)
+    assert set(sys.modules) - before == set()
+
+
+# --- threading, timeout and the cache ------------------------------------------------
+
+
+def slow_run(
+    monkeypatch: pytest.MonkeyPatch, seconds: float
+) -> list[tuple[str, int, int]]:
+    """jedi replaced by a job that takes ``seconds``; returns the calls it receives."""
+    calls: list[tuple[str, int, int]] = []
+
+    def run(source: str, line: int, column: int) -> tuple[tuple[str, str], ...]:
+        calls.append((source, line, column))
+        time.sleep(seconds)
+        return (("split", "function"), ("strip", "function"))
+
+    monkeypatch.setattr(provider, "_run", run)
+    return calls
+
+
+def test_a_slow_jedi_is_a_marker_and_its_answer_is_kept(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = slow_run(monkeypatch, 0.4)
+    config.completion_timeout = 0.05
+    started = time.perf_counter()
+    first = complete('@ "a".s' + CURSOR)
+    assert time.perf_counter() - started < 0.3
+    assert (first.items, first.markers) == ((), ("python: jedi timed out",))
+    time.sleep(0.5)  # the job finishes in its thread
+    second = complete('@ "a".s' + CURSOR)
+    assert names(second) == {"split", "strip"}
+    assert second.markers == ()
+    assert len(calls) == 1  # answered from the cache
+
+
+def test_the_same_text_while_the_job_runs_waits_for_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = slow_run(monkeypatch, 0.3)
+    config.completion_timeout = 0.05
+    assert complete('@ "a".s' + CURSOR).markers == ("python: jedi timed out",)
+    config.completion_timeout = 2.0
+    assert names(complete('@ "a".s' + CURSOR)) == {"split", "strip"}
+    assert len(calls) == 1  # no second job for the same text
+
+
+def test_another_text_is_another_job(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = slow_run(monkeypatch, 0)
+    complete('@ "a".s' + CURSOR)
+    complete('@ "b".s' + CURSOR)
+    complete('@ "b".s' + CURSOR)
+    assert len(calls) == 2
+
+
+def test_jedi_runs_in_one_daemon_thread_that_is_not_the_caller(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[threading.Thread] = []
+
+    def run(source: str, line: int, column: int) -> tuple[tuple[str, str], ...]:
+        seen.append(threading.current_thread())
+        return ()
+
+    monkeypatch.setattr(provider, "_run", run)
+    complete('@ "a".s' + CURSOR)
+    complete('@ "b".s' + CURSOR)
+    assert len(seen) == 2 and seen[0] is seen[1]
+    assert seen[0] is not threading.current_thread() and seen[0].daemon
+
+
+def test_an_error_in_jedi_is_the_engines_marker_and_is_not_kept(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def broken(source: str, line: int, column: int) -> tuple[tuple[str, str], ...]:
+        raise ValueError("boom")
+
+    monkeypatch.setattr(provider, "_run", broken)
+    done = complete('@ "a".s' + CURSOR)
+    assert done.markers == ("completion failed: ValueError: boom",)
+    slow_run(monkeypatch, 0)
+    assert names(complete('@ "a".s' + CURSOR)) == {"split", "strip"}
+
+
+# --- off and absent ------------------------------------------------------------------
+
+
+def test_jedi_can_be_turned_off() -> None:
+    config.jedi = False
+    done = complete('@ "a".s' + CURSOR)
+    assert (done.items, done.markers) == ((), ("python: jedi is off",))
+
+
+def test_a_failing_import_is_a_marker(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(provider, "_jedi", None)
+    monkeypatch.setattr(provider, "_failed", False)
+    monkeypatch.setitem(sys.modules, "jedi", None)  # `import jedi` raises ImportError
+    done = complete('@ "a".s' + CURSOR)
+    assert (done.items, done.markers) == ((), ("python: jedi is not available",))
+    # the static path is the same either way
+    assert "os" in names(complete("@ o" + CURSOR, namespace={"os": 1}))
+
+
+# --- warm-up and cache directory -----------------------------------------------------
+
+
+def test_warm_up_infers_the_listed_shapes_in_the_worker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = slow_run(monkeypatch, 0)
+    Engine(FakeSources()).warm_up()
+    assert [source for source, _, _ in calls] == list(provider.WARM_UP)
+    assert all(
+        (line, column) == (source.count("\n") + 1, len(source.split("\n")[-1]))
+        for source, line, column in calls
+    )
+
+
+def test_warm_up_does_nothing_when_jedi_is_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = slow_run(monkeypatch, 0)
+    config.jedi = False
+    provider.warm_up()
+    assert calls == []
+
+
+def test_the_cache_directory_is_under_xdg_cache_home(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    assert provider.cache_directory() == tmp_path / "xoxo" / "jedi"
+    import os
+
+    import jedi
+
+    assert provider._load() is jedi  # type: ignore[comparison-overlap]
+    assert jedi.settings.cache_directory.startswith(
+        os.environ["HOME"].rsplit("/", 1)[0]
+    )

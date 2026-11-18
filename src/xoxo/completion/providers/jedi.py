@@ -1,0 +1,281 @@
+"""Attributes of an expression that only inference can type, through jedi
+(ARCHITECTURE.md §13.9).
+
+jedi never sees an object of the session (criterion P2, decision 85): it is given
+source, the shadow of the expression with a declaration for each name it reads, made
+from what the object's class says without running anything. It runs in one daemon
+worker thread, the caller waits up to ``config.completion_timeout``, and an answer
+that comes late is kept for the next Tab on the same text. jedi is imported on first
+use (never before the first prompt, F5), by this module only.
+"""
+
+import builtins
+import importlib.machinery
+import os
+import queue
+import sys
+import threading
+import types
+from collections.abc import Callable
+from concurrent.futures import Future, TimeoutError
+from pathlib import Path
+from typing import Any
+
+from xoxo.completion.contexts import Expr, Py, Shadow
+from xoxo.completion.providers._static import importable, instance_dict
+from xoxo.completion.results import Candidate, ProviderResult
+from xoxo.completion.sources import Sources
+from xoxo.config import config
+
+OFF = "python: jedi is off"
+UNAVAILABLE = "python: jedi is not available"
+TIMED_OUT = "python: jedi timed out"
+
+# What the first Tab on each common shape needs parsed (T8.3's W2): the sources, with an
+# empty prefix after the last `.`. Measured: 0.7-0.8 s with a populated cache.
+WARM_UP = (
+    '"".',
+    'import pathlib\npathlib.Path("").',
+    "import subprocess\nsubprocess.run([]).",
+    "from xoxo.runtime.types import Result\n__xoxo_s0__: Result\n__xoxo_s0__.",
+    'import re\nre.match("", "").',
+    "import pathlib\nrows: list[pathlib.Path]\nrows[0].",
+)
+
+_Names = tuple[tuple[str, str], ...]  # (name, jedi's type)
+_Key = tuple[str, int, int]  # source, line, column
+
+
+def provide(ctx: Py, sources: Sources) -> ProviderResult:
+    """The candidates of an ``Expr`` base that start with the prefix."""
+    base = ctx.base
+    assert isinstance(base, Expr)
+    if not config.jedi:
+        return ProviderResult(marker=OFF)
+    if _load() is None:
+        return ProviderResult(marker=UNAVAILABLE)
+    source, line, column, undeclared = _request(base.shadow, sources)
+    try:
+        found = _infer((source, line, column)).result(timeout=config.completion_timeout)
+    except TimeoutError:
+        return ProviderResult(marker=TIMED_OUT)
+    candidates = tuple(
+        Candidate(name, "py", kind)
+        for name, kind in found
+        if name.startswith(ctx.prefix)
+    )
+    marker = None
+    if not candidates and undeclared:
+        marker = f"python: `{undeclared[0]}` cannot be inferred"
+    return ProviderResult(candidates, marker)
+
+
+def warm_up() -> None:
+    """Import jedi and infer the shapes of ``WARM_UP`` once, in the worker thread, so
+    that the first Tab finds their modules parsed. Waits for them, so that a Tab made
+    meanwhile queues behind and finds the same caches."""
+    if not config.jedi or _load() is None:
+        return
+    for source in WARM_UP:
+        lines = source.split("\n")
+        _infer((source, len(lines), len(lines[-1]))).result()
+
+
+# --- jedi, loaded on first use -------------------------------------------------------
+
+_lock = threading.Lock()
+_jedi: Any = None
+_failed = False
+_environment: Any = None
+
+
+def cache_directory() -> Path:
+    """Where jedi (parso) keeps what it parsed: `$XDG_CACHE_HOME/xoxo/jedi`."""
+    base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
+    return Path(base) / "xoxo" / "jedi"
+
+
+def _load() -> Any:
+    """The jedi module, configured once; None when it cannot be imported."""
+    global _jedi, _failed, _environment
+    with _lock:
+        if _jedi is None and not _failed:
+            try:
+                import jedi
+            except Exception:  # a broken install: ImportError, or an error at import
+                _failed = True
+                return None
+            jedi.settings.cache_directory = str(cache_directory())
+            _environment = jedi.InterpreterEnvironment()
+            _jedi = jedi
+        return _jedi
+
+
+# --- the worker thread and the one-entry cache ---------------------------------------
+
+
+class _Worker:
+    """One daemon thread that runs the jobs one after the other: jedi keeps global
+    caches and is not meant to run twice at once."""
+
+    def __init__(self) -> None:
+        self._jobs: queue.Queue[tuple[Callable[[], _Names], Future[_Names]]] = (
+            queue.Queue()
+        )
+        threading.Thread(target=self._run, name="xoxo-jedi", daemon=True).start()
+
+    def submit(self, job: Callable[[], _Names]) -> Future[_Names]:
+        future: Future[_Names] = Future()
+        self._jobs.put((job, future))
+        return future
+
+    def _run(self) -> None:
+        while True:
+            job, future = self._jobs.get()
+            try:
+                future.set_result(job())
+            except BaseException as error:  # reported to whoever waits
+                future.set_exception(error)
+
+
+_worker: _Worker | None = None
+_cache: tuple[_Key, Future[_Names]] | None = None
+
+
+def _infer(key: _Key) -> Future[_Names]:
+    """The answer for ``key``: the pending or finished one if the last request had the
+    same key, else a new job."""
+    global _worker, _cache
+    with _lock:
+        if _cache is not None and _cache[0] == key:
+            cached = _cache[1]
+            if not (cached.done() and cached.exception() is not None):
+                return cached  # a failure is not kept: it is tried again
+        if _worker is None:
+            _worker = _Worker()
+        future = _worker.submit(lambda: _run(*key))
+        _cache = (key, future)
+        return future
+
+
+def reset() -> None:
+    """Forget the cached answer (for tests); a job already running goes on."""
+    global _cache
+    with _lock:
+        _cache = None
+
+
+def _run(source: str, line: int, column: int) -> _Names:
+    """In the worker thread: jedi's completions at a position of the source."""
+    script = _jedi.Script(source, environment=_environment)
+    return tuple((c.name, c.type) for c in script.complete(line, column))
+
+
+# --- the declarations of the free names ----------------------------------------------
+
+
+def _request(shadow: Shadow, sources: Sources) -> tuple[str, int, int, list[str]]:
+    """The source to give jedi (declarations in front of the shadow), the position of
+    the cursor in it, and the names that cannot be declared."""
+    imports: list[str] = []
+    declarations: list[str] = []
+    undeclared: list[str] = []
+    namespace = sources.namespace()
+    for name in shadow.free_names:
+        if name not in namespace:
+            if name not in vars(builtins):
+                undeclared.append(name)
+            continue
+        found = _declare(name, namespace[name])
+        if found is None:
+            undeclared.append(name)
+        else:
+            imports += found[0]
+            declarations.append(found[1])
+    for placeholder, variable in shadow.env:
+        kind = "list[str]" if sources.env_is_sequence(variable) else "str"
+        declarations.append(f"{placeholder}: {kind}")
+    lines = [*dict.fromkeys(imports), *declarations]
+    source = "\n".join([*lines, shadow.source])
+    return source, shadow.line + len(lines), shadow.column, undeclared
+
+
+def _declare(name: str, obj: object) -> tuple[list[str], str] | None:
+    """The imports and the line that tell jedi what ``name`` is, from what the object's
+    class says (no attribute of the object is read); None if it cannot be said."""
+    cls = type(obj)
+    if issubclass(cls, types.ModuleType):
+        module = instance_dict(obj).get("__name__")
+        if (
+            isinstance(module, str)
+            and sys.modules.get(module) is obj
+            and _is_read(module)
+        ):
+            return [f"import {module}"], f"import {module} as {name}"
+        return None
+    imports: list[str] = []
+    if issubclass(cls, type):
+        reference = _reference(obj, imports)  # type: ignore[arg-type]
+        return None if reference is None else (imports, f"{name} = {reference}")
+    if cls in (list, tuple, set, frozenset, dict):
+        return _declare_container(name, obj)
+    reference = _reference(cls, imports)
+    return None if reference is None else (imports, f"{name}: {reference}")
+
+
+def _reference(cls: type, imports: list[str]) -> str | None:
+    """`module.Qualname` of a class that can be imported by that name, after adding the
+    import to ``imports``."""
+    found = importable(cls)
+    if found is None or not _is_read(found[0]):
+        return None
+    module, qualname = found
+    imports.append(f"import {module}")
+    return f"{module}.{qualname}"
+
+
+_LOADERS = (
+    importlib.machinery.SourceFileLoader,
+    importlib.machinery.ExtensionFileLoader,
+    importlib.machinery.BuiltinImporter,
+)
+
+
+def _is_read(module: str) -> bool:
+    """Whether jedi reads the module and each package above it from files (or, for a
+    compiled one, from the loaded module, which is imported already). jedi asks every
+    finder of `sys.meta_path`; one that answers with a loader that has no file (an
+    import hook such as pytest's) makes jedi import the module, and then it reads live
+    objects: such a module is not declared (measured in T8.5's trap rows)."""
+    parts = module.split(".")
+    for end in range(1, len(parts) + 1):
+        loaded = sys.modules.get(".".join(parts[:end]))
+        if loaded is None:
+            continue  # jedi finds it on `sys.path`, or does not find it: nothing live
+        spec = instance_dict(loaded).get("__spec__")
+        if type(spec) is not importlib.machinery.ModuleSpec:
+            return False
+        loader = vars(spec).get("loader")
+        if not any(loader is k or type(loader) is k for k in _LOADERS):
+            return False  # identity only: `==` could run the loader's code
+    return True
+
+
+def _declare_container(name: str, obj: Any) -> tuple[list[str], str]:
+    """`list[pathlib.Path]` from the class of the first item, when it can be named;
+    the bare type otherwise. Reads one item of an exact builtin container."""
+    cls = type(obj)
+    kind = cls.__name__
+    imports: list[str] = []
+    if len(obj) == 0:
+        return [], f"{name}: {kind}"
+    if cls is dict:
+        key, value = next(iter(dict.items(obj)))
+        named = [_reference(type(key), imports), _reference(type(value), imports)]
+        if None in named:
+            return [], f"{name}: dict"
+        return imports, f"{name}: dict[{named[0]}, {named[1]}]"
+    item = _reference(type(next(iter(obj))), imports)
+    if item is None:
+        return [], f"{name}: {kind}"
+    return imports, f"{name}: {kind}[{item}{', ...' if cls is tuple else ''}]"

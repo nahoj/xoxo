@@ -11,7 +11,7 @@ from typing import TypeGuard
 
 from xoxo.completion.analyze import Analyzer
 from xoxo.completion.contexts import CmdName, Context, Located, Nothing
-from xoxo.completion.providers import carapace, python
+from xoxo.completion.providers import carapace, jedi, python
 from xoxo.completion.quoting import insertion
 from xoxo.completion.rank import rank
 from xoxo.completion.results import Candidate, Completion, Completions
@@ -72,12 +72,14 @@ class Engine:
 
     def warm_up(self) -> None:
         """Build the slow indexes in the calling thread: the commands, carapace's list,
-        the module names. The first Tab then finds them ready. A step that fails is
-        skipped: the Tab that needs it does the work again."""
+        the module names, jedi's parse of the common shapes (A§13.9). The first Tab then
+        finds them ready. A step that fails is skipped: the Tab that needs it does the
+        work again."""
         for step in (
             self._sources.commands,
             partial(carapace.commands, self._sources),
             python.warm_up,
+            jedi.warm_up,
         ):
             with contextlib.suppress(Exception):
                 step()

@@ -94,6 +94,7 @@ Settings are attributes of `config`:
     config.history_path = Path("~/.xoxo_history").expanduser()
     config.completion_timeout = 2.0           # seconds for an external completer
     config.carapace = True                    # arguments from carapace, if installed
+    config.jedi = True                        # Python completion after calls, subscripts, literals
     config.highlight = True                   # color the line by mode and token kind
     config.style = {"u.command": "bold ansiblue"}   # class name -> prompt_toolkit style
 
@@ -121,7 +122,12 @@ that xoxo does not have.
 
 Tab completes command names, paths (also after `--opt=`), `$VARIABLES`, `~user`, Python
 names and attributes of what you already defined or imported, and capture flags. Tab on
-an empty command name asks "Display all N possibilities?" first. For the arguments of
+an empty command name asks "Display all N possibilities?" first. After a call, a
+subscript or a literal (`Path(p).re`, `rows[0].pa`, `"a b".sp`, `$(ls).split()[0].st`)
+the attributes come from [jedi](https://github.com/davidhalter/jedi), which reads the
+source and the declared types of what you defined or imported and never runs your
+objects; it is loaded after the first prompt, and keeps its cache in
+`$XDG_CACHE_HOME/xoxo/jedi`. For the arguments of
 commands, xoxo asks [carapace](https://carapace.sh) when it is installed. Why a
 completion has nothing to offer shows in the bottom line, until the next key.
 

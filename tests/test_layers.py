@@ -42,6 +42,7 @@ INTERNAL: dict[str, tuple[str, ...]] = {
 THIRD_PARTY: dict[str, tuple[str, ...]] = {
     "xonsh": ("xoxo.runtime.xonsh_backend",),
     "prompt_toolkit": ("xoxo.shell", "xoxo.completion.ptk"),
+    "jedi": ("xoxo.completion.providers.jedi",),
 }
 
 # Modules that only one other module may import.
@@ -122,6 +123,9 @@ BAD_MODULES = [
     ("xoxo.runtime.xonsh_backend", "from xoxo.runtime.ops import O", "imports xoxo"),
     ("xoxo.runtime.xonsh_backend", "import xonsh", ""),
     ("xoxo.completion.ptk", "import prompt_toolkit", ""),
+    ("xoxo.completion.engine", "import jedi", "imports jedi"),
+    ("xoxo.completion.providers.python", "import jedi", "imports jedi"),
+    ("xoxo.completion.providers.jedi", "import jedi", ""),
     ("xoxo.shell.startup", "import xoxo.runtime.xonsh_backend", ""),
     ("xoxo.compiler.lower", "import ast\nfrom xoxo import __version__", ""),
 ]

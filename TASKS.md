@@ -2721,7 +2721,7 @@ user code (A§13.9).
 - [x] T8.2 Highlighting in the REPL (`shell.lexer`, shared scan, F8)
 - [x] T8.3 jedi: measurement and design check
 - [x] T8.4 Shadow Python (`completion.shadow`)
-- [ ] T8.5 jedi provider
+- [x] T8.5 jedi provider
 - [ ] T8.6 jedi through value-pipe stages
 - [ ] T8.7 Smart case
 - [ ] T8.8 M8 end to end

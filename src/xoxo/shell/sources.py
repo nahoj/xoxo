@@ -1,7 +1,7 @@
 """``Sources`` for completion, over the session (ARCHITECTURE.md §13.2)."""
 
 import os
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 
 from xoxo.runtime.session import Session
 
@@ -20,6 +20,10 @@ class SessionSources:
 
     def env_str(self, name: str) -> str | None:
         return self._session.backend.env_str(name)
+
+    def env_is_sequence(self, name: str) -> bool:
+        value = self._session.backend.env.get(name)
+        return isinstance(value, Sequence) and not isinstance(value, str | bytes)
 
     def env_doc(self, name: str) -> str | None:
         return self._session.backend.env_doc(name)

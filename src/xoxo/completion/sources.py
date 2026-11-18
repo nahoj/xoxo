@@ -24,6 +24,11 @@ class Sources(Protocol):
         """The string a child process sees for ``name`` (`$HOME/…` path prefixes)."""
         ...
 
+    def env_is_sequence(self, name: str) -> bool:
+        """Whether the value of ``name`` is a sequence (`$PATH`) rather than a string:
+        the kind that inference types it with."""
+        ...
+
     def env_doc(self, name: str) -> str | None:
         """What is documented about a variable, or None."""
         ...

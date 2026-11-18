@@ -148,6 +148,34 @@ def test_keys_typed_while_a_provider_is_slow_are_not_lost(
     assert time.perf_counter() - started < 5
 
 
+def test_keys_typed_while_jedi_answers_are_not_lost(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """F6 for jedi: it runs in its own thread; Tab on `"a".s` waits for the slow job
+    off the UI thread, and the keys typed meanwhile reach the buffer."""
+    from xoxo.completion.providers import jedi as provider
+
+    def slow(source: str, line: int, column: int) -> tuple[tuple[str, str], ...]:
+        time.sleep(0.6)
+        return (("split", "function"),)
+
+    monkeypatch.setattr(provider, "_run", slow)
+    provider.reset()
+    shell = XoxoCompleter(Engine(FakeSources()))
+    keys = [
+        (0, 'echo @("a b".upper().s'),
+        (0.05, TAB),
+        (0.1, "plit()[0])"),
+        (0.1, ENTER),
+        (1.0, CTRL_D),
+    ]
+    started = time.perf_counter()
+    backend = run_repl(keys, shell)
+    assert time.perf_counter() - started < 5
+    assert argvs(backend) == [("echo", "A")]
+    provider.reset()
+
+
 def test_the_prompt_stays_usable_during_a_slow_completion(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

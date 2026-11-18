@@ -17,6 +17,13 @@ from collections.abc import Iterator, Mapping
 from functools import cache
 
 from xoxo.completion.contexts import Attr, Expr, Module, Names, Py, Typed
+from xoxo.completion.providers._static import (
+    class_dict,
+    instance_dict,
+    is_class,
+    mro,
+    type_name,
+)
 from xoxo.completion.results import Candidate, Kind, ProviderResult
 from xoxo.completion.sources import Sources
 
@@ -32,7 +39,7 @@ def provide(ctx: Py, sources: Sources) -> ProviderResult:
     elif isinstance(base, Typed):
         found = _members(base.cls)
     elif isinstance(base, Expr):
-        return ProviderResult((), "needs inference")  # until the jedi provider (T8.5)
+        raise TypeError("an expression is for the jedi provider")
     elif isinstance(base, Attr):
         found, marker = _attributes(base, sources.namespace())
     else:
@@ -57,9 +64,9 @@ _Found = Iterator[tuple[str, Kind, str]]  # (name, kind, meta)
 
 def _names(namespace: Mapping[str, object]) -> _Found:
     for name, value in namespace.items():
-        yield name, "py", _type_name(value)
+        yield name, "py", type_name(value)
     for name, value in vars(builtins).items():
-        yield name, "py", _type_name(value)
+        yield name, "py", type_name(value)
     for word in keyword.kwlist:
         yield word, "keyword", ""
 
@@ -93,23 +100,21 @@ def _static_attribute(obj: object, name: str) -> object:
     """What ``obj.name`` finds first, without running anything; ``_MISSING`` if there
     is none. A data descriptor of the class comes before the instance's own dict."""
     if issubclass(type(obj), types.ModuleType):
-        return _instance_dict(obj).get(name, _MISSING)
-    is_class = _is_class(obj)
-    cls: type = obj if is_class else type(obj)  # type: ignore[assignment]
-    found = next(
-        (d[name] for k in _mro(cls) if name in (d := _class_dict(k))), _MISSING
-    )
-    if is_class or (found is not _MISSING and _is_data_descriptor(found)):
+        return instance_dict(obj).get(name, _MISSING)
+    a_class = is_class(obj)
+    cls: type = obj if a_class else type(obj)  # type: ignore[assignment]
+    found = next((d[name] for k in mro(cls) if name in (d := class_dict(k))), _MISSING)
+    if a_class or (found is not _MISSING and _is_data_descriptor(found)):
         return found
-    return _instance_dict(obj).get(name, found)
+    return instance_dict(obj).get(name, found)
 
 
 def _is_data_descriptor(obj: object) -> bool:
     """Whether reading the attribute would run code (a property, a slot, …)."""
     # Read from the class chain's dicts: `hasattr` could run a metaclass's hook.
     return any(
-        name in _class_dict(klass)
-        for klass in _mro(type(obj))
+        name in class_dict(klass)
+        for klass in mro(type(obj))
         for name in ("__set__", "__delete__")
     )
 
@@ -120,40 +125,16 @@ def _members(obj: object) -> _Found:
     dict."""
     entries: dict[str, object] = {}
     if issubclass(type(obj), types.ModuleType):
-        entries.update(_instance_dict(obj))
+        entries.update(instance_dict(obj))
     else:
-        is_class = _is_class(obj)
-        cls: type = obj if is_class else type(obj)  # type: ignore[assignment]
-        for klass in reversed(_mro(cls)):
-            entries.update(_class_dict(klass))
-        if not is_class:
-            entries.update(_instance_dict(obj))
+        a_class = is_class(obj)
+        cls: type = obj if a_class else type(obj)  # type: ignore[assignment]
+        for klass in reversed(mro(cls)):
+            entries.update(class_dict(klass))
+        if not a_class:
+            entries.update(instance_dict(obj))
     for name, value in entries.items():
-        yield name, "py", _type_name(value)
-
-
-def _type_name(obj: object) -> str:
-    """The name of the class of ``obj``; ``cls.__name__`` could reach a metaclass."""
-    return str(type.__dict__["__name__"].__get__(type(obj)))
-
-
-def _is_class(obj: object) -> bool:
-    return issubclass(type(obj), type)  # `isinstance` could read a user `__class__`
-
-
-def _mro(cls: type) -> tuple[type, ...]:
-    return type.__dict__["__mro__"].__get__(cls)  # type: ignore[no-any-return]
-
-
-def _class_dict(cls: type) -> Mapping[str, object]:
-    return type.__dict__["__dict__"].__get__(cls)  # type: ignore[no-any-return]
-
-
-def _instance_dict(obj: object) -> Mapping[str, object]:
-    try:
-        return object.__getattribute__(obj, "__dict__")  # type: ignore[no-any-return]
-    except AttributeError:
-        return {}
+        yield name, "py", type_name(value)
 
 
 # --- modules -----------------------------------------------------------------------
@@ -200,7 +181,7 @@ def _search_path(dotted: str) -> list[str]:
     the finders (which read directories and run no module code)."""
     loaded = sys.modules.get(dotted)
     if loaded is not None:
-        path = _instance_dict(loaded).get("__path__")
+        path = instance_dict(loaded).get("__path__")
         return [str(p) for p in path] if isinstance(path, list) else []
     path = None
     for part in dotted.split("."):
