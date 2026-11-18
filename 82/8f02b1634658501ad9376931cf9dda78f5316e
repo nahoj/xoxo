@@ -1,0 +1,53 @@
+tests/fakes.py
+  s_ed4e6d14fca635::t_b9710e28c57d50 4,66-69,82-87
+src/xoxo/shell/startup.py
+  s_ed4e6d14fca635::t_b9710e28c57d50 7,14,26
+README.md
+  s_ed4e6d14fca635::t_723cb3c64b85ec 114-117
+XONSH.md
+  s_ed4e6d14fca635::t_723cb3c64b85ec 180
+tests/backend/test_xonsh_backend.py
+  s_ed4e6d14fca635::t_f877f9e4fbff1a 3
+  s_ed4e6d14fca635::t_46771dc1a66fb2 502,509-522
+  s_ed4e6d14fca635::t_40de961ebee655 523-524
+tests/e2e/README.md
+  s_ed4e6d14fca635::t_723cb3c64b85ec 158-163
+src/xoxo/runtime/xonsh_backend.py
+  s_ed4e6d14fca635::t_b9710e28c57d50 294-295,309-314
+  s_ed4e6d14fca635::t_5df87e161b8dd8 12
+  s_ed4e6d14fca635::t_4696c6f669c94a 315
+src/xoxo/shell/execute.py
+  s_ed4e6d14fca635::t_b9710e28c57d50 6,24,28-30,35-36,43-44,83-109
+  s_ed4e6d14fca635::t_5fc9061924c31f 110-111
+tests/shell/test_execute.py
+  s_ed4e6d14fca635::t_46771dc1a66fb2 9,140-203
+tests/e2e/test_scripts.py
+  s_ed4e6d14fca635::t_ae59c7837f8d2a 1005
+  s_ed4e6d14fca635::t_f877f9e4fbff1a 988-1004,1006-1011
+ARCHITECTURE.md
+  s_ed4e6d14fca635::t_723cb3c64b85ec 1447,1467,1693,1702-1704,2443,2487
+src/xoxo/runtime/backend.py
+  s_ed4e6d14fca635::t_b9710e28c57d50 7,66-68
+  s_ed4e6d14fca635::t_533a7ca97580a5 69-70
+tests/e2e/test_repl.py
+  s_ed4e6d14fca635::t_f877f9e4fbff1a 7,18,32,376-393
+  s_ed4e6d14fca635::t_bb475d01401578 394-395
+TASKS.md
+  s_ed4e6d14fca635::t_723cb3c64b85ec 4168
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "828f02b1634658501ad9376931cf9dda78f5316e",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
