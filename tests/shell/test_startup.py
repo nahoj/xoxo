@@ -1,6 +1,7 @@
 """``start_session`` and the rc file, on a FakeBackend (nothing real is started)."""
 
 import os
+import signal
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
@@ -11,6 +12,15 @@ from tests.fakes import FakeBackend
 from xoxo.config import Config, config, rc_path
 from xoxo.runtime import Session
 from xoxo.shell import startup
+
+
+@pytest.fixture(autouse=True)
+def restore_signals() -> Iterator[None]:
+    """``start_session`` installs SIGTERM and SIGHUP handlers: not for the test run."""
+    saved = {n: signal.getsignal(n) for n in (signal.SIGTERM, signal.SIGHUP)}
+    yield
+    for number, handler in saved.items():
+        signal.signal(number, handler)
 
 
 @pytest.fixture
@@ -139,3 +149,37 @@ def test_rc_changes_the_settings(backend: FakeBackend, config_home: Path) -> Non
 def test_rc_is_not_read_from_the_real_home() -> None:
     """The conftest points every XDG variable into a temp dir."""
     assert str(rc_path()).startswith(os.environ["HOME"])
+
+
+def test_sigterm_and_sighup_close_the_session_and_resignal(
+    backend: FakeBackend, config_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session = start(interactive=False, rc=False)
+    kills: list[tuple[int, int]] = []
+    monkeypatch.setattr(os, "kill", lambda pid, number: kills.append((pid, number)))
+    temp = session.temp.temp_path().parent
+    assert os.path.isdir(temp)
+    handler = signal.getsignal(signal.SIGTERM)
+    assert callable(handler)
+    handler(signal.SIGTERM, None)
+    assert not os.path.exists(temp)  # the temp dir is gone
+    assert kills == [(os.getpid(), signal.SIGTERM)]
+    assert signal.getsignal(signal.SIGTERM) is signal.SIG_DFL  # re-raised by default
+    assert "hangup" not in backend.events
+
+
+@pytest.mark.parametrize(("interactive", "hangs_up"), [(True, True), (False, False)])
+def test_sighup_hangs_up_the_jobs_of_an_interactive_shell_first(
+    backend: FakeBackend,
+    config_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    interactive: bool,
+    hangs_up: bool,
+) -> None:
+    session = start(interactive=interactive, rc=False)
+    monkeypatch.setattr(os, "kill", lambda pid, number: None)
+    handler = signal.getsignal(signal.SIGHUP)
+    assert callable(handler)
+    handler(signal.SIGHUP, None)
+    assert ("hangup" in backend.events) is hangs_up
+    session.close()

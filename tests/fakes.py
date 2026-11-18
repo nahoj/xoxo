@@ -67,6 +67,9 @@ class FakeBackend:
     def stopped_jobs(self) -> int:
         return self.stopped
 
+    def hangup_jobs(self) -> None:
+        self.events.append("hangup")
+
     def start(self, commands: Sequence[Command], *, background: bool) -> FakeProc:
         self.events.append("start")
         self.started.append(tuple(commands))

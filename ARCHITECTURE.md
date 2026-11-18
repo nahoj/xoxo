@@ -1269,7 +1269,7 @@ tracebacks land on the xoxo source.
 
 M6 state (M6 review): startup, the input loop, continuation, `status` and the prompt
 callable are built (T7.1: the rc file; T7.2: the default prompt `xoxo$ `, robust
-callable; T7.3: history, auto-suggest; T7.4: the Tab question; T7.5: job notices; T7.6: scripts; T7.7: errors at the prompt); the bullets marked "(M7)" below are not. The M7 tasks are
+callable; T7.3: history, auto-suggest; T7.4: the Tab question; T7.5: job notices; T7.6: scripts; T7.7: errors at the prompt; T7.8: signals); the bullets marked "(M7)" below are not. The M7 tasks are
 named per bullet.
 
 - **Startup** (`shell.startup.start_session`): create the namespace `{"__name__":
@@ -1375,9 +1375,12 @@ named per bullet.
   session is closed (temp dir removed) and the process kills itself with SIGINT after
   restoring the default handler, so the caller sees a death by SIGINT (bash's
   convention; status 130 in a shell).
-- **Signals** (M7, T7.8): SIGTERM and SIGHUP close the session (temp dir) and re-raise
+- **Signals** (T7.8): SIGTERM and SIGHUP close the session (temp dir) and re-raise
   with the default handler, in scripts and in the REPL; SIGHUP at the REPL also sends
-  SIGHUP to xonsh's jobs first, as bash does.
+  SIGHUP to xonsh's jobs first (`Backend.hangup_jobs`), as bash does. The handlers
+  (`shell.startup.install_exit_signals`) replace the ones xonsh installs at load
+  (`SystemExit(sig)`, which left the directory); SIGINT, SIGTSTP (ignored by
+  `setup_interactive`), SIGTTIN and SIGTTOU stay xonsh's.
 - **Highlighting**: later. It falls out of the scanner: a ptk `Lexer` mapping token
   kinds to styles (§20).
 

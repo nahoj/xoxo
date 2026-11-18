@@ -2,6 +2,9 @@
 
 import atexit
 import builtins
+import os
+import signal
+from types import FrameType
 
 from xoxo.config import rc_path
 from xoxo.runtime import Session
@@ -21,6 +24,7 @@ def start_session(*, interactive: bool, rc: bool) -> Session:
     session = Session(backend, namespace)
     atexit.register(session.close)
     namespace["__xoxo__"] = session.ops
+    install_exit_signals(session, hang_up_jobs=interactive)
     if interactive:
         session.interactive = True
         backend.setup_interactive()
@@ -43,3 +47,23 @@ def _run_rc(session: Session) -> None:
         return
     run_source(session, src, interactive=False)
     session.last_result = Result(0)  # the user's first `$?` is not the rc's
+
+
+def install_exit_signals(session: Session, *, hang_up_jobs: bool) -> None:
+    """SIGTERM and SIGHUP close the session (its temp dir), restore the default action
+    and kill the process with the same signal, so the caller still sees it. They
+    replace the handlers xonsh installs (`SystemExit(sig)`, which leaves the directory).
+    An interactive shell sends SIGHUP to its jobs first, as bash does.
+
+    The handlers run on the main thread between two bytecodes: they only remove files
+    and signal, never print or touch the terminal."""
+
+    def handler(number: int, frame: FrameType | None) -> None:
+        if hang_up_jobs and number == signal.SIGHUP:
+            session.backend.hangup_jobs()
+        session.close()
+        signal.signal(number, signal.SIG_DFL)
+        os.kill(os.getpid(), number)
+
+    for number in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, handler)

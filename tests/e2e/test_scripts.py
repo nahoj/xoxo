@@ -1,5 +1,6 @@
 """`xoxo -c` and `xoxo FILE` as subprocesses with real commands."""
 
+import contextlib
 import os
 import subprocess
 import sys
@@ -728,3 +729,111 @@ def test_command_not_found_goes_to_the_current_stderr(xoxo) -> None:  # type: ig
         "'xoxo: nosuch-xoxo: command not found\\n' 127\n",
         "",
     )
+
+
+# --- SIGTERM and SIGHUP leave no temp dir (T7.8) --------------------------------------
+
+
+def run_until_sleeping(
+    args: list[str], tmp_path: Path, **popen: object
+) -> tuple[subprocess.Popen[str], Path]:
+    """Start xoxo with its own TMPDIR; return it once its `sleep` child runs."""
+    import time
+
+    state = tmp_path / "home"
+    temp = tmp_path / "tmp"
+    temp.mkdir()
+    env = {**os.environ, **{name: str(state / name.lower()) for name in STATE_VARS}}
+    env["HOME"], env["TMPDIR"] = str(state), str(temp)
+    shell = subprocess.Popen(
+        [sys.executable, "-m", "xoxo", *args],
+        env=env,
+        cwd=tmp_path,
+        text=True,
+        start_new_session=True,
+        **popen,  # type: ignore[arg-type]
+    )
+    children = Path(f"/proc/{shell.pid}/task/{shell.pid}/children")
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        pids = children.read_text().split() if children.exists() else []
+        if any("sleep" in Path(f"/proc/{p}/cmdline").read_text() for p in pids):
+            break
+        time.sleep(0.05)
+    time.sleep(0.2)
+    return shell, temp
+
+
+@pytest.mark.parametrize(("name", "number"), [("TERM", 15), ("HUP", 1)])
+def test_a_script_killed_by_a_signal_leaves_no_temp_dir(
+    tmp_path: Path, name: str, number: int
+) -> None:
+    import signal
+
+    shell, temp = run_until_sleeping(
+        ["-c", "x = $(echo a)\nsleep 5"],
+        tmp_path,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        stdin=subprocess.DEVNULL,
+    )
+    try:
+        os.kill(shell.pid, getattr(signal, f"SIG{name}"))
+        assert shell.wait(timeout=30) == -number
+        assert shell.stderr is not None and shell.stderr.read() == ""
+        assert list(temp.iterdir()) == []
+    finally:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(shell.pid, signal.SIGKILL)  # the `sleep` the shell left
+
+
+def test_the_repl_hung_up_leaves_no_temp_dir_and_hangs_up_its_jobs(
+    tmp_path: Path,
+) -> None:
+    """A pty is the REPL's terminal; closing it is what sends SIGHUP in real life."""
+    import pty
+    import signal
+    import time
+
+    master, slave = pty.openpty()
+    shell, temp = None, tmp_path / "tmp"
+    try:
+        # the `sleep` is started by typing at the prompt, so first see the prompt
+        state = tmp_path / "home"
+        temp.mkdir()
+        env = {**os.environ, **{n: str(state / n.lower()) for n in STATE_VARS}}
+        env["HOME"], env["TMPDIR"] = str(state), str(temp)
+        shell = subprocess.Popen(
+            [sys.executable, "-m", "xoxo"],
+            stdin=slave,
+            stdout=slave,
+            stderr=slave,
+            env=env,
+            cwd=tmp_path,
+            start_new_session=True,
+        )
+        os.close(slave)
+        time.sleep(3)  # the first prompt
+        os.write(master, b"x = $(echo a)\rsleep 30\r")
+        children = Path(f"/proc/{shell.pid}/task/{shell.pid}/children")
+        deadline = time.monotonic() + 30
+        sleeper = None
+        while time.monotonic() < deadline and sleeper is None:
+            for pid in children.read_text().split() if children.exists() else []:
+                if "sleep" in Path(f"/proc/{pid}/cmdline").read_text():
+                    sleeper = int(pid)
+            time.sleep(0.05)
+        assert sleeper is not None
+        time.sleep(0.2)
+        os.kill(shell.pid, signal.SIGHUP)
+        assert shell.wait(timeout=30) == -1
+        assert list(temp.iterdir()) == []
+        deadline = time.monotonic() + 10
+        while Path(f"/proc/{sleeper}").exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        stat = Path(f"/proc/{sleeper}/stat")
+        assert not stat.exists() or " Z " in stat.read_text()  # hung up: gone
+    finally:
+        os.close(master)
+        if shell is not None and shell.poll() is None:
+            os.killpg(shell.pid, signal.SIGKILL)

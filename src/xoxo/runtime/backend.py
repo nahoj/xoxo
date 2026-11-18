@@ -75,3 +75,7 @@ class Backend(Protocol):
     def stopped_jobs(self) -> int:
         """How many jobs are stopped (^Z)."""
         ...
+
+    def hangup_jobs(self) -> None:
+        """Send SIGHUP to the runtime's jobs: the shell is hung up, as in bash."""
+        ...

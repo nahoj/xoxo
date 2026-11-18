@@ -229,6 +229,9 @@ class XonshBackend:
             return "+"
         return "-" if order[1] == number else " "
 
+    def hangup_jobs(self) -> None:
+        xonsh_jobs.hup_all_jobs()
+
     def stopped_jobs(self) -> int:
         # xonsh says "stopped" once its job loop saw the stop, "suspended" before that
         stopped = ("stopped", "suspended")
