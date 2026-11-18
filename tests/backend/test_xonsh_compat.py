@@ -196,3 +196,26 @@ def test_dup_orders_of_decision_28(xonsh_session: XonshBackend, tmp_path: Path) 
         envs=[None],
     ).end()
     assert target.read_text() == "e\n"
+
+
+def test_the_not_found_check_uses_the_function_xonsh_launches_with() -> None:
+    """Decision 70: `XonshBackend` asks `locate_executable` whether a command exists,
+    which is what xonsh's `resolve_binary_loc` asks; the two must stay one function."""
+    from xonsh.procs import executables, specs
+
+    from xoxo.runtime import xonsh_backend
+
+    assert specs.locate_executable is executables.locate_executable
+    assert xonsh_backend.locate_executable is executables.locate_executable
+    assert "locate_executable(cmd0)" in inspect.getsource(
+        specs.SubprocSpec.resolve_binary_loc
+    )
+
+
+def test_xonsh_prints_no_traceback_hint_when_the_variable_is_set(
+    xonsh_session: XonshBackend,
+) -> None:
+    from xonsh.built_ins import XSH
+
+    assert XSH.env["XONSH_SHOW_TRACEBACK"] is False
+    assert XSH.env["SUGGEST_COMMANDS"] is False

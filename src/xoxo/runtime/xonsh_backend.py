@@ -14,6 +14,7 @@ from xonsh.built_ins import XSH
 from xonsh.dirstack import DIRSTACK
 from xonsh.execer import Execer
 from xonsh.procs import jobs as xonsh_jobs
+from xonsh.procs.executables import is_explicit_path, locate_executable
 from xonsh.procs.specs import run_subproc
 from xonsh.tools import XonshError
 
@@ -95,17 +96,33 @@ class XonshProc:
 
 
 class _ExitedProc:
-    """What ``start`` returns for a pipeline that ended in `exit`."""
+    """What ``start`` returns for a pipeline that ended without starting a process: an
+    `exit`, or a command that was not found."""
 
     pids: tuple[int, ...] = ()
     job_number: int | None = None
     done = True
 
-    def __init__(self, status: int) -> None:
-        self._status = status
+    def __init__(self, *statuses: int) -> None:
+        self._statuses = statuses
 
     def wait(self) -> tuple[int, ...]:
-        return (self._status,)
+        return self._statuses
+
+
+def _not_found(argv: Sequence[str]) -> bool:
+    """Whether xonsh would find nothing to run for ``name`` (decision 70), by its own
+    rules: an alias; else `locate_executable`, which looks at the file itself for a
+    name with a `/` and in `$PATH` otherwise. A path that exists but cannot be run (a
+    directory, no exec bit) is left to xonsh, whose "permission denied" says so."""
+    name = argv[0]
+    if not name or name in XSH.aliases:
+        return False
+    if locate_executable(name) is not None:
+        return False
+    if is_explicit_path(name):
+        return not os.path.exists(name)
+    return not (XSH.env.get("AUTO_CD") and len(argv) == 1 and os.path.isdir(name))
 
 
 def _job_number(pipeline: Any) -> int | None:
@@ -142,8 +159,17 @@ class XonshBackend:
         # is the name that keeps meaning "a xonsh file".
         XSH.aliases["source-xonsh"] = XSH.aliases["source"]
         _install_silent_job_print()
+        # xonsh's suggestions go with its message, which is replaced (decision 70).
+        XSH.env["SUGGEST_COMMANDS"] = False
+        # Setting it by hand also stops xonsh's "For full traceback set …" line.
+        XSH.env["XONSH_SHOW_TRACEBACK"] = False
 
     def start(self, commands: Sequence[Command], *, background: bool) -> Proc:
+        for command in commands:
+            if _not_found(command.argv):
+                # xonsh aborts the whole pipeline; so does this, without its noise
+                os.write(2, f"xoxo: {command.argv[0]}: command not found\n".encode())
+                return _ExitedProc(*[_NOT_FOUND] * len(commands))
         cmds: list[Any] = []
         envs: list[dict[str, str] | None] = []  # parallel to cmds, `|` included
         for i, command in enumerate(commands):

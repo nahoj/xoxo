@@ -10,9 +10,9 @@ from typing import NoReturn
 from xoxo.compiler import compile_xoxo
 from xoxo.runtime import Session
 from xoxo.runtime.convert import exit_status
-from xoxo.runtime.types import CommandError
+from xoxo.runtime.types import CommandError, Result
 from xoxo.shell.errors import report
-from xoxo.syntax import SourceFile
+from xoxo.syntax import SourceFile, XoxoSyntaxError
 
 __all__ = [  # for `cli`
     "exit_status",
@@ -36,8 +36,21 @@ def run_source(session: Session, src: SourceFile, *, interactive: bool) -> int:
         exec(code, session.namespace)
     except Exception as error:  # includes XoxoSyntaxError
         report(error, interactive=interactive)
+        if interactive and (status := _status_after(error)) is not None:
+            session.last_result = status
         return error.result.returncode if isinstance(error, CommandError) else 1
     return session.last_result.returncode
+
+
+def _status_after(error: Exception) -> Result | None:
+    """What `$?` becomes after an error reported at the interactive top level, or None
+    to leave it (decision 67, interim: the author may choose another rule; this is the
+    one function to change). A run-time error that is not a failed command is
+    `<returncode=1>`; a failed command's ``Result`` is already `$?`; a syntax error ran
+    nothing."""
+    if isinstance(error, CommandError | XoxoSyntaxError):
+        return None
+    return Result(1, (1,))
 
 
 def open_script(path: str) -> SourceFile | None:

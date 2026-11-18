@@ -1999,7 +1999,7 @@ task should include a few minutes of that.
 - [x] T7.4 Tab on an empty command name
 - [x] T7.5 Background jobs at the prompt
 - [x] T7.6 Scripts: ^C and standard input
-- [ ] T7.7 Errors at the prompt: `$?` and command not found
+- [x] T7.7 Errors at the prompt: `$?` and command not found
 - [ ] T7.8 Signals and the temp directory
 - [ ] T7.9 Completion follow-ups
 - [ ] T7.10 Reserved placeholder names

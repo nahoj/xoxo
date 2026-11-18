@@ -551,3 +551,77 @@ def test_stopped_jobs_counts_suspended_ones(xonsh_session: XonshBackend) -> None
     finally:
         for number in (997, 998, 999):
             del jobs[number]
+
+
+# --- command not found (decision 70) ---------------------------------------------------
+
+
+def not_found(name: str) -> str:
+    return f"xoxo: {name}: command not found\n"
+
+
+def test_not_found_is_one_line_and_127(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
+) -> None:
+    assert run(xonsh_session, Command(("nosuch-xoxo",))) == (127,)
+    captured = capfd.readouterr()
+    assert (captured.out, captured.err) == ("", not_found("nosuch-xoxo"))
+
+
+def test_not_found_in_a_pipeline_starts_nothing(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    marker = tmp_path / "ran"
+    left = Command(("touch", str(marker)))
+    assert run(xonsh_session, left, Command(("nosuch-xoxo",))) == (127, 127)
+    assert not marker.exists()
+    assert capfd.readouterr().err == not_found("nosuch-xoxo")
+    assert run(xonsh_session, Command(("nosuch-xoxo",)), Command(("cat",))) == (
+        127,
+        127,
+    )
+    assert capfd.readouterr().err == not_found("nosuch-xoxo")
+
+
+def test_what_exists_runs_as_before(
+    xonsh_session: XonshBackend,
+    capfd: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    script = tmp_path / "xoxo-added-command"
+    script.write_text("#!/bin/sh\nexit 7\n")
+    script.chmod(0o755)
+    assert run(xonsh_session, Command(("cd", "."))) == (0,)  # an alias
+    assert run(xonsh_session, Command(("/bin/true",))) == (0,)  # an absolute path
+    monkeypatch.chdir(tmp_path)
+    assert run(xonsh_session, Command(("./xoxo-added-command",))) == (7,)  # ./x
+    # a directory added to $PATH during the session
+    monkeypatch.setitem(os.environ, "PATH", f"{tmp_path}:{os.environ['PATH']}")
+    path = XSH.env["PATH"]
+    XSH.env["PATH"] = [str(tmp_path), *path]
+    try:
+        assert run(xonsh_session, Command(("xoxo-added-command",))) == (7,)
+    finally:
+        XSH.env["PATH"] = path
+    assert capfd.readouterr().err == ""
+
+
+def test_a_path_that_exists_but_cannot_run_is_xonshs_message_without_the_hint(
+    xonsh_session: XonshBackend,
+    capfd: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "plain").write_text("")
+    (tmp_path / "adir").mkdir()
+    for name in ("./adir",):
+        assert run(xonsh_session, Command((name,))) == (127,)
+        err = capfd.readouterr().err
+        assert "permission denied" in err and "For full traceback" not in err
+    with pytest.raises(RedirectError, match="permission denied"):  # as today
+        run(xonsh_session, Command(("./plain",)))
+    # a bare name never means a file of the current directory (no `$PATH` entry)
+    assert run(xonsh_session, Command(("plain",))) == (127,)
+    assert capfd.readouterr().err == not_found("plain")

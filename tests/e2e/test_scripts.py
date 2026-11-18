@@ -710,3 +710,21 @@ def test_ctrl_c_kills_the_script_with_sigint_and_leaves_no_temp_dir(
     assert shell.returncode == -signal.SIGINT
     assert (out, err) == ("", "")
     assert list(temp.iterdir()) == []
+
+
+def test_command_not_found_in_a_script(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", "nosuch-xoxo a")
+    assert (done.stdout, done.returncode) == ("", 127)
+    lines = done.stderr.splitlines()
+    assert lines[0] == "xoxo: nosuch-xoxo: command not found"
+    assert lines[-1] == "xoxo: nosuch-xoxo a: exit status 127"  # names the statement
+    assert "xonsh" not in done.stderr and "traceback" not in done.stderr
+
+
+def test_command_not_found_goes_to_the_current_stderr(xoxo) -> None:  # type: ignore[no-untyped-def]
+    """The line is written to fd 2 as it is then: captured by `![-e …]`."""
+    done = xoxo("-c", "r = ![-e nosuch-xoxo]\n@ print(repr(r.err), r.returncode)")
+    assert (done.stdout, done.stderr) == (
+        "'xoxo: nosuch-xoxo: command not found\\n' 127\n",
+        "",
+    )

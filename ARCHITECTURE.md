@@ -1269,7 +1269,7 @@ tracebacks land on the xoxo source.
 
 M6 state (M6 review): startup, the input loop, continuation, `status` and the prompt
 callable are built (T7.1: the rc file; T7.2: the default prompt `xoxo$ `, robust
-callable; T7.3: history, auto-suggest; T7.4: the Tab question; T7.5: job notices); the bullets marked "(M7)" below are not. The M7 tasks are
+callable; T7.3: history, auto-suggest; T7.4: the Tab question; T7.5: job notices; T7.6: scripts; T7.7: errors at the prompt); the bullets marked "(M7)" below are not. The M7 tasks are
 named per bullet.
 
 - **Startup** (`shell.startup.start_session`): create the namespace `{"__name__":
@@ -1354,13 +1354,20 @@ named per bullet.
   leaves. xonsh's `clean_jobs` is not used: it needs `XSH.history` to tell the second
   ^D, which xoxo does not have, and prints xonsh's wording. Running background jobs do
   not stop a ^D (as bash).
-- **Errors at the prompt** (M7, T7.7): a reported error sets `$?` as decision 67 says
+- **Errors at the prompt** (T7.7): a reported error sets `$?` as decision 67 says
   (interim: `<returncode=1>` after a run-time error other than `CommandError`, whose
   failed `Result` is already `$?`; a syntax error leaves `$?` alone). A command that is
   not found prints one line, `xoxo: NAME: command not found`, and gives status 127
   (decision 70), in the REPL and in scripts; xonsh's own lines (its message,
   "For full traceback set …", suggestions, Debian's `command-not-found`) are not
-  shown.
+  shown. `XonshBackend.start` decides "not found" before `run_subproc`, with the
+  function xonsh itself launches with (`xonsh.procs.executables.locate_executable`: an
+  alias, else the file for a name with `/`, else `$PATH`; a stat per `$PATH` entry,
+  not the commands cache, so the two cannot disagree; pinned by a compat row). A path
+  that exists but cannot run (a directory, no exec bit) is left to xonsh's "permission
+  denied". The line is written to fd 2 as it is then (the swapped one inside
+  `![-e …]`), not to a per-command `2>`. `$SUGGEST_COMMANDS` and
+  `$XONSH_SHOW_TRACEBACK` are pinned False.
 - **Scripts** (T7.6): `xoxo FILE`, `xoxo -c CODE`, and `xoxo` with a standard
   input that is not a terminal, which reads it to the end and runs it as a script
   named `<stdin>` (decision 69; `sys.stdin.isatty()` is the test, so `xoxo < /dev/null` is an empty

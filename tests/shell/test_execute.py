@@ -84,3 +84,47 @@ def test_run_file_missing(capsys: pytest.CaptureFixture[str]) -> None:
     _, session = make()
     assert run_file(session, "/nonexistent/s.xo", []) == 2
     assert "/nonexistent/s.xo" in capsys.readouterr().err
+
+
+# --- `$?` after an error at the prompt (decision 67, interim) -------------------------
+
+
+def at_prompt(session: Session, text: str) -> int:
+    return run_source(session, SourceFile("<test>", text), interactive=True)
+
+
+# (statements, repr of `$?` after them): FakeBackend statuses 1 for the first command
+AFTER_ERRORS = [
+    (["@ 1/0"], "<returncode=1>"),  # a run-time error that is not a command's
+    (["true", "@ 1/0"], "<returncode=1>"),
+    (["true", "echo $UNSET_XOXO_VARIABLE"], "<returncode=1>"),  # an expansion error
+    (["true", "ls {a,b}"], "<returncode=0>"),  # a syntax error ran nothing
+    (["@ import nosuchmodule_xoxo"], "<returncode=1>"),
+]
+
+
+@pytest.mark.parametrize(("statements", "shown"), AFTER_ERRORS)
+def test_status_after_a_reported_error(
+    statements: list[str], shown: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _, session = make()
+    for statement in statements:
+        at_prompt(session, statement)
+    assert repr(session.last_result) == shown
+    assert session.backend.env["LAST_RETURN_CODE"] == session.last_result.returncode
+
+
+def test_status_after_a_failed_command_is_that_command(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    backend, session = make((3,))
+    at_prompt(session, "@ x = $(false)")
+    assert session.last_result.returncode == 3
+    assert backend.started != []
+
+
+def test_a_script_does_not_set_status_for_an_error() -> None:
+    """Only the interactive top level: a script ends with the error's own status."""
+    _, session = make((0,))
+    run(session, "true\n@ 1/0")
+    assert session.last_result.returncode == 0

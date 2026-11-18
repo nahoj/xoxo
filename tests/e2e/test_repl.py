@@ -431,3 +431,45 @@ def test_a_background_job_is_announced_and_reported_when_it_ends(
     first, second = err.splitlines()[:2]
     assert first.startswith("[1] ") and first[4:].isdigit()
     assert second == "[1]+  Done                    sleep 0.2"
+
+
+# --- `$?` after an error at the prompt (T7.7, decision 67 interim) ----------------------
+
+# (inputs, what `@ $?` shows afterwards)
+STATUS_AFTER_ERRORS = [
+    ("@ 1/0", "<returncode=1>"),
+    ("true\recho $XOXO_UNSET_VARIABLE", "<returncode=1>"),
+    ("@ x = $(sh -c 'exit 3')", "<returncode=3>"),
+    ("true\rls {a,b}", "<returncode=0>"),
+    ("nosuch-xoxo", "<returncode=127>"),
+]
+
+
+@pytest.mark.parametrize(("inputs", "shown"), STATUS_AFTER_ERRORS)
+def test_status_after_an_error(
+    repl: tuple[Repl, Any],
+    capfd: pytest.CaptureFixture[str],
+    inputs: str,
+    shown: str,
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"{inputs}{ENTER}@ $?{ENTER}{CTRL_D}")
+    shell.run()
+    assert capfd.readouterr().out == f"{shown}\n"
+
+
+def test_ctrl_d_after_an_error_exits_with_the_status(repl: tuple[Repl, Any]) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"@ 1/0{ENTER}{CTRL_D}")
+    assert shell.run() == 1
+
+
+def test_command_not_found_is_one_line_in_the_repl(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"nosuch-xoxo a | cat{ENTER}{CTRL_D}")
+    shell.run()
+    captured = capfd.readouterr()
+    assert captured.out == ""
+    assert captured.err == "xoxo: nosuch-xoxo: command not found\n"
