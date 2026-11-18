@@ -1,0 +1,57 @@
+src/xoxo/runtime/xonsh_backend.py
+  s_ed4e6d14fca635::t_d1e87cff72f405 16,42-61,72-74,77,111-118,144,158,166-169,189,203,205-206,209,211
+  s_ed4e6d14fca635::t_e2d20430cea43a 207-208,210
+  s_ed4e6d14fca635::t_89ed96898b9dee 195,198,200-201,204
+  s_ed4e6d14fca635::t_37ab46968b1f63 190-194,196-197,199,202
+  s_ed4e6d14fca635::t_446bcfd3cd7d0a 101
+  s_ed4e6d14fca635::t_2639a357b97bcd 212
+tests/e2e/test_repl.py
+  s_ed4e6d14fca635::t_a17f92f4d7426a 419-425,429-433
+  s_ed4e6d14fca635::t_37ab46968b1f63 426-428
+src/xoxo/shell/startup.py
+  s_ed4e6d14fca635::t_94f3152f441274 25
+TASKS.md
+  s_ed4e6d14fca635::t_9d691e36ac3599 2000
+src/xoxo/runtime/ops.py
+  s_ed4e6d14fca635::t_94f3152f441274 271,275-277,293-295
+tests/shell/test_repl.py
+  s_ed4e6d14fca635::t_2d087d6d306791 50-95
+tests/compiler/test_lowering.py
+  s_ed4e6d14fca635::t_11237570983090 246,248-250,396-397
+src/xoxo/shell/repl.py
+  s_ed4e6d14fca635::t_ce8506b4912af8 68,70,78-81,85,91-94
+  s_ed4e6d14fca635::t_7779f1e72c0c4e 95
+tests/runtime/test_ops.py
+  s_ed4e6d14fca635::t_2d087d6d306791 1104-1169
+src/xoxo/runtime/backend.py
+  s_ed4e6d14fca635::t_94f3152f441274 17-19,69-77
+src/xoxo/runtime/jobs.py
+  s_ed4e6d14fca635::t_94f3152f441274 1-57
+src/xoxo/runtime/session.py
+  s_ed4e6d14fca635::t_94f3152f441274 6,22-23
+ARCHITECTURE.md
+  s_ed4e6d14fca635::t_b17a44682e66d2 282,1271,1337,1343-1355
+tests/backend/test_xonsh_backend.py
+  s_ed4e6d14fca635::t_e2d20430cea43a 545-548,550,552-553
+  s_ed4e6d14fca635::t_a17f92f4d7426a 501-544,549,551
+tests/fakes.py
+  s_ed4e6d14fca635::t_d1e87cff72f405 12-14,16-17,25,59-68,76-82
+src/xoxo/compiler/lower_u.py
+  s_ed4e6d14fca635::t_94f3152f441274 84,122-124,126-127
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bd0994b5234d599bcb9266611a4f8d29d62327ea",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
