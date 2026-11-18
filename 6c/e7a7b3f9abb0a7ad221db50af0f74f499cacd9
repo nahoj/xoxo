@@ -1,0 +1,41 @@
+NOTES/STATUS.md
+  s_ed4e6d14fca635::t_dd9cc8e32d821f 79-81,86
+  s_ed4e6d14fca635::t_55d51fe9570d51 3-6,14-15,27-31,43-44,59-65,71-75,77-78,123-125,206-208,240-245
+  s_ed4e6d14fca635::t_b7fd1253271239 90-91
+XONSH.md
+  s_ed4e6d14fca635::t_1d42b6e877dd85 43
+TASKS.md
+  s_ed4e6d14fca635::t_f33aacbe78d520 3844-3852,3860-3909,3911-3960,3962-4070
+  s_ed4e6d14fca635::t_b66a97a57e716c 3855-3857
+  s_ed4e6d14fca635::t_69d95a8f701537 3853-3854
+  s_ed4e6d14fca635::t_549e8e862f107e 4-8,63-64,3281
+  s_ed4e6d14fca635::t_9c5ab021a4563d 3858-3859
+  s_ed4e6d14fca635::t_68525a81f1eaec 3910
+  s_ed4e6d14fca635::t_899c1f9269dfba 3961
+tests/completion/test_carapace.py
+  s_ed4e6d14fca635::t_82daad913e45fa 223-230,232,239
+ARCHITECTURE.md
+  s_ed4e6d14fca635::t_c05a8b531cce01 21-23,290,293
+  s_ed4e6d14fca635::t_75b99073c8d1f3 736-747,981-986
+  s_ed4e6d14fca635::t_4ed7ccec80be2c 1953-1956
+  s_ed4e6d14fca635::t_2daa6b625cb511 1623-1632
+  s_ed4e6d14fca635::t_1d6decfd7e35a8 2401,2406,2487-2491,2564-2568
+  s_ed4e6d14fca635::t_49276c39f13a41 24-25
+  s_ed4e6d14fca635::t_04d82bebf94b50 2052-2057,2378
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6ce7a7b3f9abb0a7ad221db50af0f74f499cacd9",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
