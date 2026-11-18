@@ -1,0 +1,31 @@
+src/xoxo/syntax/highlight.py
+  s_ed4e6d14fca635::t_d58bd28b9cd11b 193-195
+  s_ed4e6d14fca635::t_b2c20fae1b8662 242-243
+  s_ed4e6d14fca635::t_2d04ec1396a3e0 1-12,14-19,23-105,107,110-112,114-165,168-171,173-174,178,184-185,200-202,207-208,212,233,235,246,248-251,255-259,261-270,272,274-299
+  s_ed4e6d14fca635::t_a14806b241be0f 106,108-109,221,229
+  s_ed4e6d14fca635::t_46df3f710c0559 20-22
+  s_ed4e6d14fca635::t_77afaca2654bed 13,113,166-167,172,175-177,179-183,186-192,196-199,203-206,209-211,213-220,222-228,230-232,234,236-241,244-245,247,252-254,260,271,273
+tests/syntax/test_highlight.py
+  s_ed4e6d14fca635::t_cf9474a275a0e4 1-52,54-56,58-162
+  s_ed4e6d14fca635::t_b2c20fae1b8662 53,57
+ARCHITECTURE.md
+  s_ed4e6d14fca635::t_8126ddb2d91915 1465,1468
+TASKS.md
+  s_ed4e6d14fca635::t_353457f0f80db5 2720
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8358d5525bf083bf420510b94d1908ea53c2d0f7",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
