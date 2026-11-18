@@ -80,7 +80,7 @@ New with the M6 review (2026-11-18):
   its alias table; **65** `rc.xo` is read by the interactive shell only, run as a
   script, an error in it does not stop the shell; **66** bash-style job notices for
   `p &` at the prompt only; **69** `xoxo` reading a non-terminal stdin runs it as a
-  script; **70** a command not found prints one line `xoxo: NAME: command not found`.
+  script; **70** a command not found prints one line `xoxo: NAME: command not found`; **71** a call in the first word wins over the P2 assignment-target error.
 
 Also open: `MODULE` root frame vs reusing `P_REGION` (M1 review).
 

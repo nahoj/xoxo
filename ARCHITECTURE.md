@@ -640,7 +640,8 @@ matching frame. Rules, tried in order:
    whitespace, the statement is P. If the first word ends in `,` or `:`, or contains an
    unbalanced `[`, and an assignment operator follows, it is an ERROR with hint `@ `
    (review P2). This is the one bounded look-ahead. The P2 error does not apply when
-   the first word is a statement keyword: `else: x = 1` is rule 5 (M5 fix). A quoted
+   the first word is a statement keyword: `else: x = 1` is rule 5 (M5 fix), nor when
+   rule 6's call condition holds (decision 71: `print(1, sep = "-")`, `d[f(a), b] = 1`). A quoted
    string in the first word ends the look-ahead at the end of its line (rule 1). So
    does a `$(` or `@(` in the first word: its look-ahead stops at the line end, closed
    or not (T6.10a, decision 62: before, `_skip_parens` crossed newlines, and
@@ -1808,6 +1809,7 @@ spec). Everything is chosen to be cheap to change later.
 | 68 | ^C in a script | spec §13 (M6 review; open since M1) | Interim: no traceback; close the session (temp dir); restore the default SIGINT handler and kill the process with SIGINT, so the caller sees a death by SIGINT (status 130 in a shell; bash's convention, which lets a calling loop stop). Options: (a) the interim; (b) one line `^C` on stderr and `exit(130)` (the caller does not see a signal); (c) Python's traceback (today). | (a) is what bash and well-behaved tools do; (b) is simpler; (c) leaks xoxo internals. | **yes (author)** |
 | 69 | Standard input not a terminal | (M6 review) | `xoxo` with no `-c` and no FILE, whose stdin is not a terminal, reads stdin to the end and runs it as a script `<stdin>` (no rc, no prompt). | bash and python do; today prompt_toolkit warns "Input is not a terminal" and draws prompts and blank lines around the output. | yes (light) |
 | 70 | Command not found | decision 18 (M6 review) | One line `xoxo: NAME: command not found` on the current stderr, status 127, in the REPL and in scripts; nothing from xonsh (its message, "For full traceback set …", command suggestions, Debian's `command-not-found`). In a script the failure rule then reports the failed command as for any failure. | Today a missing command prints three lines from xonsh, one of them localized, then xoxo's own; bash prints one. | yes (light) |
+| 71 | Call before P2 error | §7.3 rules 4 and 6 (T7.6a) | A call in the first word (rule 6's condition) wins over the P2 "assignment target" error: the statement is P and Python reports what is wrong. `print(1, 2, sep = "-")` and `d[f(a), b] = 1` run; `d[a + b] = 1`, `a, b = …`, `x: int = …` still give the error. | T7.0d's rule 6 met rule 4's look-ahead: a keyword argument was read as a target (found by the rule-1 property). | yes (light) |
 
 
 ## 18. MVP scope

@@ -67,6 +67,7 @@ COMMANDS = [
         "3 sh -c 'echo x; exit 3' None 3\n",
         3,  # the script ends with the status of the last command
     ),
+    ('print(1, 2, sep = "-")', "1-2\n", 0),  # a keyword argument is no assignment
     ('print("hi")', "hi\n", 0),  # a first word with `(` is Python (decision 41)
     ("import os; print(os.sep)", "/\n", 0),
     ("@ x = 3; print(x)", "3\n", 0),

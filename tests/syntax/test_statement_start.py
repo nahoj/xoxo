@@ -277,6 +277,21 @@ def test_bad_assignment_targets_say_to_use_at(text: str, target: str) -> None:
     assert text[diagnostic.span.start : diagnostic.span.end] == target
 
 
+# Rule 6 wins over the P2 error: a call in the first word makes the statement Python,
+# whatever `=` follows (a keyword argument, an item assignment); Python reports errors.
+@pytest.mark.parametrize(
+    "text",
+    [
+        'print(1, 2, sep = "-")',
+        "d[f(a), b] = 1",
+        "f(a, b)$(x = $(ls)",
+        "f(x, y = 1)",
+    ],
+)
+def test_a_call_in_the_first_word_is_never_a_target_error(text: str) -> None:
+    assert marks(text, errors=True) == "STMT_P"
+
+
 @pytest.mark.parametrize(
     "text", ["a, b", "d[a + b]", "scp host: x", "x: int", "[ -f x ]", "echo a, b"]
 )

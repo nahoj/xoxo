@@ -97,6 +97,7 @@ def classify_statement(
     if (
         default is Mode.U
         and keyword not in STATEMENT_KEYWORDS
+        and not _has_call_paren(text, pos, word_end)  # rule 6 wins: Python reports it
         and (target_end := _bad_target_end(text, pos, word_end, eof_is_eol))
     ):
         return Start(Mode.P, bad_target_end=target_end)
