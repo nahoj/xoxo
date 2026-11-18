@@ -1,0 +1,70 @@
+tests/e2e/test_repl.py
+  s_ed4e6d14fca635::t_31c3df44ee66f8 290-293,295-296,302-303,306-311,316
+  s_ed4e6d14fca635::t_d2906dd290ef29 283,297-301,305,312-313,315
+  s_ed4e6d14fca635::t_7539ce2e096b93 294,304,314
+  s_ed4e6d14fca635::t_238e9a565de6f2 317-318
+tests/completion/test_carapace.py
+  s_ed4e6d14fca635::t_57c0bf85a55257 150-157
+  s_ed4e6d14fca635::t_266342fdd63ee2 163
+  s_ed4e6d14fca635::t_76954e15c1798c 138-149,158-162,164-185,300-307
+src/xoxo/shell/keys.py
+  s_ed4e6d14fca635::t_9d481bb30fc4e1 21-23
+  s_ed4e6d14fca635::t_af18eeda2d9a1c 26-27,29-31
+ARCHITECTURE.md
+  s_ed4e6d14fca635::t_7a906d1f58879a 1449,1563,1906,1919,1945,1947,2471
+  s_ed4e6d14fca635::t_f958a98b1f9b28 333
+src/xoxo/completion/results.py
+  s_ed4e6d14fca635::t_100a7642726eab 20
+tests/backend/test_xonsh_compat.py
+  s_ed4e6d14fca635::t_54affb34128ddc 5-6,281-294,296,299,301-302
+  s_ed4e6d14fca635::t_bee324fc541175 277-280,295,297-298,300,303
+tests/fakes.py
+  s_ed4e6d14fca635::t_3600e4f093b480 141-143,165,167,193-194
+  s_ed4e6d14fca635::t_29d9dfa2295c32 195
+tests/completion/fake_carapace.py
+  s_ed4e6d14fca635::t_76954e15c1798c 12-13,35,99-115
+tests/shell/test_keys.py
+  s_ed4e6d14fca635::t_af18eeda2d9a1c 81-83,93-102,104
+  s_ed4e6d14fca635::t_933ff4521f1ff2 103,105-106
+src/xoxo/runtime/xonsh_backend.py
+  s_ed4e6d14fca635::t_58e252849505d6 7
+  s_ed4e6d14fca635::t_3600e4f093b480 276,278-280,382-383
+  s_ed4e6d14fca635::t_8807df15ab5d5c 384
+src/xoxo/completion/providers/python.py
+  s_ed4e6d14fca635::t_3600e4f093b480 39,66,70-71
+src/xoxo/completion/rank.py
+  s_ed4e6d14fca635::t_100a7642726eab 45-46
+  s_ed4e6d14fca635::t_473b31eb9c2370 36-37,47-48
+tests/completion/test_python_provider.py
+  s_ed4e6d14fca635::t_bee324fc541175 275-287
+src/xoxo/shell/sources.py
+  s_ed4e6d14fca635::t_3600e4f093b480 35-37
+src/xoxo/completion/sources.py
+  s_ed4e6d14fca635::t_3600e4f093b480 40-43
+src/xoxo/runtime/backend.py
+  s_ed4e6d14fca635::t_3600e4f093b480 66-70
+src/xoxo/completion/providers/carapace.py
+  s_ed4e6d14fca635::t_7a05f72668c826 150-152
+  s_ed4e6d14fca635::t_9d481bb30fc4e1 136-138
+  s_ed4e6d14fca635::t_473b31eb9c2370 69-73,75,77,118,132-135,139-143,146-149,153,163
+TASKS.md
+  s_ed4e6d14fca635::t_3385ea747aa307 4166
+tests/e2e/README.md
+  s_ed4e6d14fca635::t_0dcfc8948a8853 45-47,139-140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f9a476cd84c8fe78e67b09f71e68778ccd46a536",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
