@@ -1,0 +1,29 @@
+tests/shell/test_lexer.py
+  s_ed4e6d14fca635::t_eeee2aa91c6da7 136-144
+tests/completion/contexts.py
+  s_ed4e6d14fca635::t_eeee2aa91c6da7 234-238,353-362,385
+  s_ed4e6d14fca635::t_e6135f839829fe 386-389
+tests/syntax/test_rule1.py
+  s_ed4e6d14fca635::t_e6135f839829fe 78
+tests/syntax/test_highlight.py
+  s_ed4e6d14fca635::t_eeee2aa91c6da7 96-104
+  s_ed4e6d14fca635::t_4e95a50b352e18 105
+TASKS.md
+  s_ed4e6d14fca635::t_c2e57b2c1655bc 3277
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fc5276a29ff7bbe84d46efa642c2a2523a11132e",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
