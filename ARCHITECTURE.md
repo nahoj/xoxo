@@ -1268,7 +1268,7 @@ tracebacks land on the xoxo source.
 
 M6 state (M6 review): startup, the input loop, continuation, `status` and the prompt
 callable are built (T7.1: the rc file; T7.2: the default prompt `xoxo$ `, robust
-callable); history, auto-suggest, job notices and the bullets marked "(M7)" below are not. The M7 tasks are
+callable; T7.3: history, auto-suggest); job notices and the bullets marked "(M7)" below are not. The M7 tasks are
 named per bullet.
 
 - **Startup** (`shell.startup.start_session`): create the namespace `{"__name__":
@@ -1297,7 +1297,8 @@ named per bullet.
   so its error is shown); `INCOMPLETE` → insert a newline and indentation (the current
   line's, plus four spaces after a `HEADER_COLON` at end of line). Enter elsewhere, or
   Alt+Enter, inserts a newline. Enter while the completion menu is open accepts the
-  candidate.
+  candidate. While ^R's search is active, Enter is ptk's own (it ends the search; the
+  cursor stays at the match, so a second Enter inserts a newline until End).
 - **`status(text)`** (spec §10, review "Incomplete input"): `INCOMPLETE` when, at the
   end of the text, the scanner's stack holds an unclosed quote, bracket, `$(`, `![`,
   `!(`, `@(` or group; or the last token is a trailing continuation operator or backslash; or

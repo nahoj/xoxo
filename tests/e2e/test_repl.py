@@ -306,3 +306,113 @@ def test_a_prompt_that_runs_commands_keeps_the_status(
     finally:
         config.prompt = saved.prompt
     assert capfd.readouterr().out == "<returncode=1>\n"
+
+
+# --- history and auto-suggest (T7.3): prompt_toolkit's own, nothing more ---------------
+
+UP, RIGHT, CTRL_R, CTRL_E = "\x1b[A", "\x1b[C", "\x12", "\x05"
+
+
+def send_later(pipe: Any, *parts: str, delay: float = 0.5) -> None:
+    """Send ``parts`` one after the other, ``delay`` apart, from a thread: ptk loads
+    the history in the background, and a key that needs it must not arrive first."""
+
+    def feed() -> None:
+        for part in parts:
+            time.sleep(delay)
+            pipe.send_text(part)
+
+    threading.Thread(target=feed, daemon=True).start()
+
+
+def saved_history(path: Path) -> list[str]:
+    """The entries of a history file, oldest first."""
+    from prompt_toolkit.history import FileHistory
+
+    return list(reversed(list(FileHistory(str(path)).load_history_strings())))
+
+
+def test_inputs_are_appended_to_the_history_file_in_order(
+    repl: tuple[Repl, Any], isolated_history: Path
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"echo one{ENTER}echo two{ENTER}{CTRL_D}")
+    shell.run()
+    assert saved_history(isolated_history) == ["echo one", "echo two"]
+
+
+def test_the_history_directory_is_private(
+    repl: tuple[Repl, Any], isolated_history: Path
+) -> None:
+    assert isolated_history.parent.stat().st_mode & 0o777 == 0o700
+
+
+def test_a_multiline_input_is_one_entry_and_up_recalls_it_whole(
+    repl: tuple[Repl, Any], isolated_history: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    send_later(pipe, f"echo a \\{ENTER}b{ENTER}", f"{UP}{ENTER}{CTRL_D}")
+    shell.run()
+    assert saved_history(isolated_history) == ["echo a \\\nb"]
+    assert capfd.readouterr().out == "a b\na b\n"
+
+
+def test_blank_inputs_are_not_stored(
+    repl: tuple[Repl, Any], isolated_history: Path
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"{ENTER}{ENTER}true{ENTER}{CTRL_D}")
+    shell.run()
+    assert saved_history(isolated_history) == ["true"]
+
+
+def test_an_unwritable_history_warns_and_the_shell_runs(
+    session: Session,
+    tmp_path: Path,
+    capfd: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from xoxo.config import config
+
+    blocker = tmp_path / "file"
+    blocker.write_text("")
+    monkeypatch.setattr(config, "history_path", blocker / "history")
+    with create_pipe_input() as pipe:
+        shell = Repl(session, input=pipe, output=DummyOutput())
+        pipe.send_text(f"echo ok{ENTER}{CTRL_D}")
+        shell.run()
+    captured = capfd.readouterr()
+    assert captured.out == "ok\n"
+    assert (
+        captured.err
+        == f"xoxo: history: {blocker / 'history'}: File exists; not saved\n"
+    )
+
+
+def test_right_arrow_accepts_the_history_suggestion(
+    session: Session,
+    isolated_history: Path,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    isolated_history.parent.mkdir(parents=True)
+    isolated_history.write_text("\n# 2026-01-01 00:00:00.000000\n+echo hello\n")
+    with create_pipe_input() as pipe:
+        shell = Repl(session, input=pipe, output=DummyOutput())
+        send_later(pipe, "ec", RIGHT, f"{ENTER}{CTRL_D}")
+        shell.run()
+    assert capfd.readouterr().out == "hello\n"
+
+
+def test_ctrl_r_searches_the_history(
+    session: Session, isolated_history: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    isolated_history.parent.mkdir(parents=True)
+    isolated_history.write_text(
+        "\n# 2026-01-01 00:00:00.000000\n+echo hello\n"
+        "\n# 2026-01-01 00:00:01.000000\n+echo other\n"
+    )
+    with create_pipe_input() as pipe:
+        shell = Repl(session, input=pipe, output=DummyOutput())
+        send_later(pipe, f"{CTRL_R}hel{ENTER}{CTRL_E}{ENTER}{CTRL_D}")
+        shell.run()
+    assert capfd.readouterr().out == "hello\n"

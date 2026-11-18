@@ -13,6 +13,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from prompt_toolkit.completion import DummyCompleter
 
 from tests.completion.test_carapace import ENV
 from tests.completion.test_carapace import fake as fake
@@ -122,3 +123,34 @@ def test_f5_the_first_complete_is_fast(busy: Engine) -> None:
     started = time.perf_counter()
     busy.complete("cmd-1", 5)
     assert (time.perf_counter() - started) * 1000 <= 600.0  # 3 x 200 ms
+
+
+def test_f5_the_first_prompt_is_fast_with_a_big_history(tmp_path: Path) -> None:
+    """T7.3: a 10 000-entry history file is read in the background; the prompt and
+    its auto-suggest do not wait for it (three times the 200 ms budget of F5)."""
+    from prompt_toolkit.input import create_pipe_input
+    from prompt_toolkit.output import DummyOutput
+
+    from tests.fakes import FakeBackend
+    from xoxo.runtime import Session
+    from xoxo.shell.repl import Repl
+
+    path = tmp_path / "history"
+    entries = (
+        f"\n# 2026-01-01 00:00:00.000000\n+echo entry {i}\n" for i in range(10_000)
+    )
+    path.write_text("".join(entries))
+    session = Session(FakeBackend(), {})
+    saved = config.history_path
+    config.history_path = path
+    try:
+        started = time.perf_counter()
+        with create_pipe_input() as pipe:
+            pipe.send_text("\x04")
+            Repl(
+                session, input=pipe, output=DummyOutput(), completer=DummyCompleter()
+            ).run()
+        elapsed = (time.perf_counter() - started) * 1000
+    finally:
+        config.history_path = saved
+    assert elapsed <= 600.0, elapsed

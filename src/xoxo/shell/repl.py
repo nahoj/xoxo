@@ -1,10 +1,16 @@
 """The interactive input loop (ARCHITECTURE.md §12)."""
 
+import sys
+from pathlib import Path
+
 from prompt_toolkit import PromptSession
+from prompt_toolkit.auto_suggest import AutoSuggestFromHistory
 from prompt_toolkit.completion import Completer
+from prompt_toolkit.history import FileHistory, History, InMemoryHistory
 from prompt_toolkit.input import Input
 from prompt_toolkit.output import Output
 
+from xoxo.config import config
 from xoxo.runtime import Session
 from xoxo.runtime.convert import exit_status
 from xoxo.runtime.types import Result
@@ -15,6 +21,20 @@ from xoxo.shell.prompt import prompt_text
 from xoxo.syntax import SourceFile
 
 _SIGINT_STATUS = 128 + 2
+
+
+def make_history(path: Path) -> History:
+    """prompt_toolkit's ``FileHistory`` at ``path`` (decision 5); if the file cannot be
+    written, an ``InMemoryHistory`` and one line saying so."""
+    try:
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with path.open("a"):  # ptk would only find out at the first save
+            pass
+    except OSError as error:
+        reason = error.strerror or str(error)
+        print(f"xoxo: history: {path}: {reason}; not saved", file=sys.stderr)
+        return InMemoryHistory()
+    return FileHistory(str(path))
 
 
 class Repl:
@@ -36,6 +56,8 @@ class Repl:
             completer=self.completer,
             complete_in_thread=True,
             complete_while_typing=False,
+            history=make_history(config.history_path),
+            auto_suggest=AutoSuggestFromHistory(),
             input=input,
             output=output,
         )

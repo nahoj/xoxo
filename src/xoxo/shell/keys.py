@@ -1,6 +1,7 @@
 """Key bindings of the prompt: Enter and multiline input (ARCHITECTURE.md §12)."""
 
 from prompt_toolkit.buffer import Buffer
+from prompt_toolkit.filters import is_searching
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.key_binding.key_processor import KeyPressEvent
 
@@ -28,7 +29,7 @@ def make_bindings() -> KeyBindings:
     """Enter as above, and Alt+Enter, which always inserts a newline."""
     bindings = KeyBindings()
 
-    @bindings.add("enter")
+    @bindings.add("enter", filter=~is_searching)  # ^R's own Enter ends the search
     def _(event: KeyPressEvent) -> None:
         handle_enter(event.current_buffer)
 

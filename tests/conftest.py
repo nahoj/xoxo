@@ -62,3 +62,17 @@ def xonsh_session(isolated_home: Path) -> "XonshBackend":
 
     assert os.environ["HOME"] == str(isolated_home)
     return XonshBackend({"__name__": "__main__"})
+
+
+@pytest.fixture(autouse=True)
+def isolated_history(tmp_path: Path) -> Iterator[Path]:
+    """``config.history_path`` in a temp dir for every test: a ``Repl`` never touches
+    the user's history file. Restored after."""
+    from xoxo.config import config
+
+    saved = config.history_path
+    config.history_path = tmp_path / "state" / "history"
+    try:
+        yield config.history_path
+    finally:
+        config.history_path = saved
