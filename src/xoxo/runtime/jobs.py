@@ -1,0 +1,57 @@
+"""Background jobs that the interactive shell announced (ARCHITECTURE.md §12).
+
+Only `p &` at the prompt is announced (decision 66); a `!(p)` job is a value. The table
+here holds what is needed to say, before a later prompt, that one ended: bash's line.
+"""
+
+import signal
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from xoxo.runtime.backend import Backend, Proc
+
+_STATUS_WIDTH = 24  # bash pads the status to this column: `[1]+  Done` + spaces + cmd
+
+
+@dataclass(frozen=True, slots=True)
+class _Announced:
+    number: int
+    proc: Proc
+    cmd: str
+
+
+def status_text(code: int) -> str:
+    """bash's word for an end: `Done`, `Exit N`, or the signal's description when the
+    status is 128+n (`Killed`, `Terminated`, …)."""
+    if code == 0:
+        return "Done"
+    if code > 128 and code - 128 in signal.valid_signals():
+        return signal.strsignal(code - 128) or f"Exit {code}"
+    return f"Exit {code}"
+
+
+def notice_line(number: int, mark: str, code: int, cmd: str) -> str:
+    """`[1]+  Done                    sleep 1`."""
+    return f"[{number}]{mark}  {status_text(code):<{_STATUS_WIDTH}}{cmd}"
+
+
+class BackgroundJobs:
+    """The announced jobs that have not been reported as ended yet."""
+
+    def __init__(self) -> None:
+        self._jobs: list[_Announced] = []
+
+    def add(self, number: int, proc: Proc, cmd: str) -> None:
+        self._jobs.append(_Announced(number, proc, cmd))
+
+    def reap(self, backend: Backend) -> Sequence[str]:
+        """The notice of each job that ended since the last call, oldest first. Reads
+        the statuses; `$?` is not touched (nothing waited for the job, decision 30)."""
+        lines = []
+        for job in [j for j in self._jobs if j.proc.done]:
+            self._jobs.remove(job)
+            code = job.proc.wait()[-1]
+            lines.append(
+                notice_line(job.number, backend.job_mark(job.number), code, job.cmd)
+            )
+        return lines

@@ -498,3 +498,56 @@ def test_source_xonsh_is_xonshs_source(
     script.write_text("$XOXO_SOURCED = 'yes'\n")
     assert run(xonsh_session, Command(("source-xonsh", str(script)))) == (0,)
     assert XSH.env["XOXO_SOURCED"] == "yes"
+
+
+# --- background jobs (T7.5) -----------------------------------------------------------
+
+
+def test_a_background_start_prints_nothing_of_xonshs_even_when_interactive(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
+) -> None:
+    XSH.env["XONSH_INTERACTIVE"] = True
+    try:
+        proc = xonsh_session.start([Command(("sleep", "0.1"))], background=True)
+        assert proc.wait() == (0,)
+    finally:
+        XSH.env["XONSH_INTERACTIVE"] = False
+    assert capfd.readouterr().out == ""
+
+
+def test_the_job_number_is_xonshs_and_jobs_still_prints_the_table(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
+) -> None:
+    from xonsh.procs import jobs as xonsh_jobs
+
+    proc = xonsh_session.start([Command(("sleep", "5"))], background=True)
+    try:
+        assert proc.job_number is not None
+        assert xonsh_jobs.get_jobs()[proc.job_number]["pids"] == list(proc.pids)
+        assert xonsh_session.job_mark(proc.job_number) == "+"
+        assert not proc.done
+        capfd.readouterr()
+        xonsh_jobs.jobs([], stdout=__import__("sys").stdout)
+        assert f"'num': {proc.job_number}" in capfd.readouterr().out  # not silenced
+    finally:
+        os.kill(proc.pids[-1], 15)
+        proc.wait()
+    assert run(xonsh_session, Command(("true",))) == (0,)
+    assert (
+        xonsh_session.start([Command(("true",))], background=False).job_number is None
+    )
+
+
+def test_stopped_jobs_counts_suspended_ones(xonsh_session: XonshBackend) -> None:
+    from xonsh.procs import jobs as xonsh_jobs
+
+    before = xonsh_session.stopped_jobs()
+    jobs = xonsh_jobs.get_jobs()
+    jobs[998] = {"status": "suspended", "pipeline": None}
+    jobs[999] = {"status": "stopped", "pipeline": None}
+    jobs[997] = {"status": "running", "pipeline": None}
+    try:
+        assert xonsh_session.stopped_jobs() == before + 2
+    finally:
+        for number in (997, 998, 999):
+            del jobs[number]

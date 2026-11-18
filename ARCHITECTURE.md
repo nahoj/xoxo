@@ -279,7 +279,7 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `compiler.checks` | static rules on Python AST | `check_effect(stmt)`, `check_function_side(expr)` (no `await`/`yield`/`:=`), `free_it(expr) -> bool` | – |
 | `runtime.types` | values crossing the seam and visible to users | `Command`, `Redirect`, `Result`, `NotCapturedError`, `Job`, `CommandError`, `ExpansionError`, `RedirectError` (§6.4) | – |
 | `runtime.backend` | **the seam** | `Backend`, `Proc` protocols (§10.5) | types |
-| `runtime.session` | per-process state | `Session(backend, namespace)`: `.last_result`, `.ops` | backend, ops |
+| `runtime.session` | per-process state | `Session(backend, namespace)`: `.last_result`, `.ops`, `.interactive`, `.background` (`runtime.jobs.BackgroundJobs`) | backend, ops |
 | `runtime.ops` | ABI of generated code | `Ops` (§10.1); one instance per session, bound to `__xoxo__` in each exec namespace | expand, convert, streams, subshell, types |
 | `runtime.expand` | §5.3 word expansion | `expand_word(parts, env, *, glob=True) -> list[str]` (the "exactly one string" checks live in `Ops.redir` and `Ops.cmd`, which receive expanded lists) | convert |
 | `runtime.convert` | §8 conversions | `to_args(value) -> list[str]` (§8.1), `to_scalar(value) -> str`, `decode(bytes) -> str`, `strip_text(str) -> str` (§8.2), `to_stdin_bytes(value) -> bytes` (§8.3), `exit_status(SystemExit) -> int` (M6, the one copy) | – |
@@ -1268,7 +1268,7 @@ tracebacks land on the xoxo source.
 
 M6 state (M6 review): startup, the input loop, continuation, `status` and the prompt
 callable are built (T7.1: the rc file; T7.2: the default prompt `xoxo$ `, robust
-callable; T7.3: history, auto-suggest; T7.4: the Tab question); job notices and the bullets marked "(M7)" below are not. The M7 tasks are
+callable; T7.3: history, auto-suggest; T7.4: the Tab question; T7.5: job notices); the bullets marked "(M7)" below are not. The M7 tasks are
 named per bullet.
 
 - **Startup** (`shell.startup.start_session`): create the namespace `{"__name__":
@@ -1334,14 +1334,25 @@ named per bullet.
   Nothing else (no xonsh prompt fields), as asked in
   `NOTES/archives/architecture-input.md`.
 - **Job control** (E8): xonsh's job table, `jobs`, `fg`, `bg`, ^Z (a stopped pipeline
-  ends `run` with status 148, §10.5), through `setup_interactive`. Notices (M7, T7.5,
+  ends `run` with status 148, §10.5), through `setup_interactive`. Notices (T7.5,
   decision 66): only for `p &` at the interactive shell, bash's format: `[N] PID` (the
   last process's pid) when it starts, and `[N]+  Done                    cmd`
   (`Exit 2`, `Killed`, … for other ends) printed before the next prompt once it ended.
   `N` is xonsh's job number, so `jobs` and `fg %N` agree. xonsh's own line (a `repr` of
   its job dict, printed by `xonsh.procs.jobs.add_job` for every background start when
-  `$XONSH_INTERACTIVE` is true) is suppressed. A `!(p)` job is a value and gets no
-  notice. A finished `p &` does not set `$?` (nothing waits for it; decision 30).
+  `$XONSH_INTERACTIVE` is true) is suppressed by wrapping `xonsh.procs.jobs.
+  print_one_job` for the duration of the start (T7.5): making xonsh non-interactive
+  there would also skip the process group and terminal handling. `p &` lowers to
+  `O.start(…, announce=True)`; `Ops.start` prints `[N] PID` on stderr and records the job
+  in `Session.background` (`runtime.jobs`); before each prompt the REPL prints the
+  notices of the ended ones (`Backend.job_mark` gives `+`/`-`, by xonsh's rule; a job
+  already cleared from xonsh's queue counts as the newest). A `!(p)` job is a value and
+  gets no notice. A finished `p &` does not set `$?` (nothing waited for it; decision
+  30). ^D with stopped jobs (`Backend.stopped_jobs`, xonsh's "stopped" or "suspended")
+  prints "There are stopped jobs." once and stays; a second ^D, with no command between,
+  leaves. xonsh's `clean_jobs` is not used: it needs `XSH.history` to tell the second
+  ^D, which xoxo does not have, and prints xonsh's wording. Running background jobs do
+  not stop a ^D (as bash).
 - **Errors at the prompt** (M7, T7.7): a reported error sets `$?` as decision 67 says
   (interim: `<returncode=1>` after a run-time error other than `CommandError`, whose
   failed `Result` is already `$?`; a syntax error leaves `$?` alone). A command that is

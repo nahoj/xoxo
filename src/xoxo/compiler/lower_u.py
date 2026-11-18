@@ -81,7 +81,7 @@ class ULowering:
             (operand,) = ulist.operands
             (pipeline,) = (p.node for p in operand.pieces if isinstance(p, Hole))
             assert isinstance(pipeline, UPipeline)
-            return self._start(pipeline, "", ulist.span)
+            return self._start(pipeline, "", ulist.span, announce=True)
         last_index = len(ulist.operands) - 1
         values = [
             self._operand(
@@ -119,8 +119,12 @@ class ULowering:
         streams = _STREAMS.get(node.streams, "")
         return self._start(node.pipeline, streams, node.span)
 
-    def _start(self, pipeline: UPipeline, capture: str, span: Span) -> ast.Call:
+    def _start(
+        self, pipeline: UPipeline, capture: str, span: Span, *, announce: bool = False
+    ) -> ast.Call:
         cmds, keywords = self._pipeline_args(pipeline, capture)
+        if announce:  # `p &`: the interactive shell says when it ends (decision 66)
+            keywords.append(ast.keyword("announce", ast.Constant(True)))
         return self.at(call(abi.START, [cmds], keywords), span)
 
     def result(self, node: ResultForm) -> ast.Call:

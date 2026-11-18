@@ -268,8 +268,12 @@ class Ops:
         *,
         joins: Sequence[Literal["|", "|&"]] = (),
         capture: Literal["", "out", "err", "both"] = "",
+        announce: bool = False,
     ) -> Job:
         """`p &`, `!(p)`: start the pipeline in the background and return its ``Job``.
+
+        ``announce`` (`p &`): on an interactive session print `[N] PID` and record the
+        job, so that the shell says before a later prompt that it ended (decision 66).
 
         Steps (1)-(3) of ``run``; the job's ``wait`` does the rest: it reads and deletes
         the temp files, builds the ``Result`` and sets ``$?``, once (A§10.1). The job
@@ -286,6 +290,9 @@ class Ops:
         if status is not None:  # `exit &`: nothing to wait for
             plan.files.discard()
             raise SystemExit(status)
+        if announce and self._session.interactive and proc.job_number is not None:
+            print(f"[{proc.job_number}] {proc.pids[-1]}", file=sys.stderr, flush=True)
+            self._session.background.add(proc.job_number, proc, plan.display)
 
         def finish() -> Result:
             try:

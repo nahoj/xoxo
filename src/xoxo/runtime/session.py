@@ -3,6 +3,7 @@
 from typing import Any
 
 from xoxo.runtime.backend import Backend
+from xoxo.runtime.jobs import BackgroundJobs
 from xoxo.runtime.ops import Ops
 from xoxo.runtime.streams import TempDir
 from xoxo.runtime.subshell import LAST_RETURN_CODE
@@ -18,6 +19,8 @@ class Session:
         self.namespace = namespace
         self.temp = TempDir()
         self.last_result = Result(0)
+        self.interactive = False  # set by `start_session`: announce `p &`
+        self.background = BackgroundJobs()
         self.ops = Ops(self)
 
     @property

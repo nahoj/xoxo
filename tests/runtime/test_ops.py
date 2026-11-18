@@ -1101,3 +1101,69 @@ def test_the_exit_status_of_a_failed_capture_is_the_error_status() -> None:
         "sh -c 'echo x; exit 3'",
         None,
     )
+
+
+# --- announced background jobs (decision 66) ------------------------------------------
+
+
+def test_announce_prints_the_number_and_the_last_pid_on_an_interactive_session(
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    _, session = make((0, 0))
+    session.interactive = True
+    o = session.ops
+    o.start([o.cmd(["a"]), o.cmd(["b"])], joins=("|",), announce=True)
+    assert capfd.readouterr().err == "[1] 1001\n"
+
+
+@pytest.mark.parametrize(("interactive", "announce"), [(False, True), (True, False)])
+def test_nothing_is_announced_otherwise(
+    capfd: pytest.CaptureFixture[str], interactive: bool, announce: bool
+) -> None:
+    _, session = make((0,))
+    session.interactive = interactive
+    o = session.ops
+    o.start([o.cmd(["a"])], announce=announce)
+    assert capfd.readouterr().err == ""
+    assert session.background.reap(session.backend) == []
+
+
+def test_reaping_gives_one_line_per_ended_job_and_leaves_status_alone() -> None:
+    backend, session = make((0,), (2,), (137,), (0,))
+    session.interactive = True
+    o = session.ops
+    for name in ("one", "two", "three", "four"):
+        o.start([o.cmd([name, "x"])], announce=True)
+    backend.procs[3].finished = False  # `four` still runs
+    before = session.last_result
+    lines = session.background.reap(backend)
+    assert lines == [
+        "[1]+  Done                    one x",
+        "[2]+  Exit 2                  two x",
+        "[3]+  Killed                  three x",
+    ]
+    assert session.last_result is before
+    assert session.background.reap(backend) == []  # reported once
+    backend.procs[3].finished = True
+    assert session.background.reap(backend) == ["[4]+  Done                    four x"]
+
+
+def test_marks_come_from_the_backend() -> None:
+    backend, session = make((0,))
+    session.interactive = True
+    backend.marks[1] = "-"
+    o = session.ops
+    o.start([o.cmd(["a"])], announce=True)
+    assert session.background.reap(backend) == ["[1]-  Done                    a"]
+
+
+# (status, text)
+STATUS_TEXT = [(0, "Done"), (1, "Exit 1"), (130, "Interrupt"), (143, "Terminated"),
+               (137, "Killed"), (129, "Hangup"), (200, "Exit 200")]  # fmt: skip
+
+
+@pytest.mark.parametrize(("code", "text"), STATUS_TEXT)
+def test_status_text(code: int, text: str) -> None:
+    from xoxo.runtime.jobs import status_text
+
+    assert status_text(code) == text

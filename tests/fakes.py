@@ -9,8 +9,12 @@ from xoxo.runtime.types import Command, Redirect
 
 
 class FakeProc:
-    def __init__(self, statuses: tuple[int, ...]) -> None:
+    def __init__(
+        self, statuses: tuple[int, ...], job_number: int | None = None
+    ) -> None:
         self.pids = tuple(range(1000, 1000 + len(statuses)))
+        self.job_number = job_number
+        self.finished = True  # tests set False for a job that is still running
         self._statuses = statuses
 
     def wait(self) -> tuple[int, ...]:
@@ -18,7 +22,7 @@ class FakeProc:
 
     @property
     def done(self) -> bool:
-        return True
+        return self.finished
 
 
 class FakeBackend:
@@ -52,6 +56,16 @@ class FakeBackend:
         self.dirstack: list[str] = []
         self.exit_status: int | None = None
         self.interactive = False
+        self.procs: list[FakeProc] = []
+        self.marks: dict[int, str] = {}
+        self.stopped = 0
+        self._jobs = 0
+
+    def job_mark(self, number: int) -> str:
+        return self.marks.get(number, "+")
+
+    def stopped_jobs(self) -> int:
+        return self.stopped
 
     def start(self, commands: Sequence[Command], *, background: bool) -> FakeProc:
         self.events.append("start")
@@ -59,7 +73,13 @@ class FakeBackend:
         self.background.append(background)
         scripted = self.statuses.pop(0) if self.statuses else (0,) * len(commands)
         self._write_outputs(commands)
-        return FakeProc(scripted)
+        number = None
+        if background:
+            self._jobs += 1
+            number = self._jobs
+        proc = FakeProc(scripted, number)
+        self.procs.append(proc)
+        return proc
 
     def _write_outputs(self, commands: Sequence[Command]) -> None:
         stdin = [r for r in commands[0].redirects if (r.fd, r.mode) == (0, "r")]

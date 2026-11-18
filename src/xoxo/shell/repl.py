@@ -65,7 +65,9 @@ class Repl:
 
     def run(self) -> int:
         """Loop until ^D on an empty line or `exit`; return the exit status."""
+        warned = False  # "There are stopped jobs." was said and nothing ran since
         while True:
+            self._print_job_notices()
             try:
                 text = self.prompt.prompt(
                     prompt_text(self.session), pre_run=self._warm_up
@@ -73,13 +75,23 @@ class Repl:
             except KeyboardInterrupt:  # ^C at the prompt clears the line
                 continue
             except EOFError:  # ^D on an empty line
+                if not warned and self.session.backend.stopped_jobs():
+                    print("There are stopped jobs.", file=sys.stderr)
+                    warned = True  # a second ^D leaves, as in bash
+                    continue
                 return self.session.last_result.returncode
             if not text.strip():
                 continue
+            warned = False
             try:
                 self._execute(text)
             except SystemExit as exit_:
                 return exit_status(exit_)
+
+    def _print_job_notices(self) -> None:
+        """Before a prompt: bash's line for each announced job that ended meanwhile."""
+        for line in self.session.background.reap(self.session.backend):
+            print(line, file=sys.stderr)
 
     def _warm_up(self) -> None:
         """Once the prompt is up, build the completion indexes in the background."""

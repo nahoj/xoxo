@@ -243,10 +243,11 @@ LISTS = [
     ("echo $(-e make)",
      "O.run([O.cmd(['echo', O.word(('value', O.capture(lambda: O.run([O.cmd(['make'])]),"
      " streams='both')))])])"),
-    ("make &", "O.start([O.cmd(['make'])])"),
+    ("make &", "O.start([O.cmd(['make'])], announce=True)"),
     ("make -j8 | tee log &",
-     "O.start([O.cmd(['make', '-j8']), O.cmd(['tee', 'log'])], joins=('|',))"),
-    ("$ make &", "O.start([O.cmd(['make'])])"),
+     "O.start([O.cmd(['make', '-j8']), O.cmd(['tee', 'log'])], joins=('|',),"
+     " announce=True)"),
+    ("$ make &", "O.start([O.cmd(['make'])], announce=True)"),
     ("j = !(sleep 1)", "j = O.start([O.cmd(['sleep', '1'])])"),
     ("j = !(-oe make)", "j = O.start([O.cmd(['make'])], capture='both')"),
     ("j = !(-o make)", "j = O.start([O.cmd(['make'])], capture='out')"),
@@ -392,7 +393,8 @@ EFFECTS = [
     ("@ $HOME", None, "O.display(O.env['HOME'])"),
     ("@ $(ls)", None, "O.display(O.capture(lambda: O.run([O.cmd(['ls'])])))"),
     # `p &` is never checked or displayed; `!(p)` is a P value (shown at the prompt)
-    ("make &", "O.start([O.cmd(['make'])])", "O.start([O.cmd(['make'])])"),
+    ("make &", "O.start([O.cmd(['make'])], announce=True)",
+     "O.start([O.cmd(['make'])], announce=True)"),
     ("!(make)", "O.start([O.cmd(['make'])])", "O.display(O.start([O.cmd(['make'])]))"),
     ("@ ![ls]", "O.result(lambda: O.run([O.cmd(['ls'])]))",
      "O.display(O.result(lambda: O.run([O.cmd(['ls'])])))"),

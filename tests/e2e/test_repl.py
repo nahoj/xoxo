@@ -416,3 +416,18 @@ def test_ctrl_r_searches_the_history(
         send_later(pipe, f"{CTRL_R}hel{ENTER}{CTRL_E}{ENTER}{CTRL_D}")
         shell.run()
     assert capfd.readouterr().out == "hello\n"
+
+
+def test_a_background_job_is_announced_and_reported_when_it_ends(
+    session: Session, repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    session.interactive = True
+    shell, pipe = repl
+    pipe.send_text(f"sleep 0.2 &{ENTER}")
+    # the job ends during the pause, before the next prompt is drawn
+    send_later(pipe, f"true{ENTER}{CTRL_D}", delay=1.0)
+    shell.run()
+    err = capfd.readouterr().err
+    first, second = err.splitlines()[:2]
+    assert first.startswith("[1] ") and first[4:].isdigit()
+    assert second == "[1]+  Done                    sleep 0.2"

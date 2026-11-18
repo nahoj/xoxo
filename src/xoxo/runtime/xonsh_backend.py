@@ -13,6 +13,7 @@ from typing import Any, Literal
 from xonsh.built_ins import XSH
 from xonsh.dirstack import DIRSTACK
 from xonsh.execer import Execer
+from xonsh.procs import jobs as xonsh_jobs
 from xonsh.procs.specs import run_subproc
 from xonsh.tools import XonshError
 
@@ -38,6 +39,26 @@ _NOT_FOUND = 127
 _STOPPED = 128 + signal.SIGTSTP
 
 
+# xonsh prints a `repr` of the job dict for every background start (`add_job`) when it
+# is interactive. It cannot be made non-interactive for the start: that also skips the
+# process group and terminal handling that `jobs`, `fg` and ^C rely on. So xonsh's
+# `print_one_job` is wrapped once and silent while `start` runs a background pipeline.
+_SILENT = threading.local()
+
+
+def _install_silent_job_print() -> None:
+    original = xonsh_jobs.print_one_job
+    if getattr(original, "xoxo_wrapped", False):
+        return
+
+    def print_one_job(*args: Any, **kwargs: Any) -> None:
+        if not getattr(_SILENT, "on", False):
+            original(*args, **kwargs)
+
+    print_one_job.xoxo_wrapped = True  # type: ignore[attr-defined]
+    xonsh_jobs.print_one_job = print_one_job
+
+
 def _status(code: int | None) -> int:
     """xonsh gives -n for a command killed by signal n; shells report 128+n."""
     if code is None:
@@ -48,9 +69,12 @@ def _status(code: int | None) -> int:
 class XonshProc:
     """A started xonsh pipeline."""
 
-    def __init__(self, pipeline: Any, command_count: int) -> None:
+    def __init__(
+        self, pipeline: Any, command_count: int, job_number: int | None = None
+    ) -> None:
         self._pipeline = pipeline
         self._command_count = command_count
+        self.job_number = job_number
         # Callable aliases run as threads inside xonsh and have no pid.
         self.pids = tuple(int(p.pid) for p in pipeline.procs if p and p.pid)
 
@@ -74,6 +98,7 @@ class _ExitedProc:
     """What ``start`` returns for a pipeline that ended in `exit`."""
 
     pids: tuple[int, ...] = ()
+    job_number: int | None = None
     done = True
 
     def __init__(self, status: int) -> None:
@@ -81,6 +106,14 @@ class _ExitedProc:
 
     def wait(self) -> tuple[int, ...]:
         return (self._status,)
+
+
+def _job_number(pipeline: Any) -> int | None:
+    """The number xonsh gave the job of ``pipeline`` (None: it has no process)."""
+    for number, job in xonsh_jobs.get_jobs().items():
+        if job["pipeline"] is pipeline:
+            return int(number)
+    return None
 
 
 def _redirect(redirect: Redirect) -> tuple[str, ...]:
@@ -108,6 +141,7 @@ class XonshBackend:
         # `source` stays xonsh's until xoxo has its own (decision 56): `source-xonsh`
         # is the name that keeps meaning "a xonsh file".
         XSH.aliases["source-xonsh"] = XSH.aliases["source"]
+        _install_silent_job_print()
 
     def start(self, commands: Sequence[Command], *, background: bool) -> Proc:
         cmds: list[Any] = []
@@ -121,6 +155,7 @@ class XonshBackend:
         if background:
             cmds.append("&")
             envs.append(None)
+        _SILENT.on = background
         try:
             pipeline = run_subproc(cmds, captured="hiddenobject", envs=envs)
         except XonshError as error:  # a redirect target that cannot be opened
@@ -128,7 +163,10 @@ class XonshBackend:
         except SystemExit as exit_:  # `exit`: reported through take_exit
             code = exit_.code
             return _ExitedProc(code if isinstance(code, int) else int(bool(code)))
-        return XonshProc(pipeline, len(commands))
+        finally:
+            _SILENT.on = False
+        number = _job_number(pipeline) if background else None
+        return XonshProc(pipeline, len(commands), number)
 
     @property
     def env(self) -> MutableMapping[str, object]:
@@ -147,6 +185,30 @@ class XonshBackend:
         os.chdir(path)
         XSH.env["OLDPWD"] = previous
         XSH.env["PWD"] = os.getcwd()
+
+    def job_mark(self, number: int) -> str:
+        # xonsh's `format_job_string("posix")` rule over its task queue. A job that
+        # ended may already be gone from the queue (xonsh clears the dead ones when it
+        # starts the next job): it then counts as the most recent one, which is what a
+        # lone `p &` is.
+        jobs = xonsh_jobs.get_jobs()
+        order = [
+            t
+            for t in xonsh_jobs.get_tasks()
+            if t == number or ((job := jobs.get(t)) and job["obj"].poll() is None)
+        ]
+        if number not in order:
+            order.insert(0, number)
+        if order[0] == number:
+            return "+"
+        return "-" if order[1] == number else " "
+
+    def stopped_jobs(self) -> int:
+        # xonsh says "stopped" once its job loop saw the stop, "suspended" before that
+        stopped = ("stopped", "suspended")
+        return sum(
+            1 for job in xonsh_jobs.get_jobs().values() if job["status"] in stopped
+        )
 
     def take_exit(self) -> int | None:
         status = XSH.exit

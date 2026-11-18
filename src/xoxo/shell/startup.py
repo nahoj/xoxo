@@ -22,6 +22,7 @@ def start_session(*, interactive: bool, rc: bool) -> Session:
     atexit.register(session.close)
     namespace["__xoxo__"] = session.ops
     if interactive:
+        session.interactive = True
         backend.setup_interactive()
         if rc:
             _run_rc(session)

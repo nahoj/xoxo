@@ -14,6 +14,9 @@ class Proc(Protocol):
     """A started pipeline."""
 
     pids: tuple[int, ...]
+    job_number: int | None
+    """The runtime's number for a background start (`jobs`, `fg %N`); None for a
+    foreground one or a pipeline with no process of its own."""
 
     def wait(self) -> tuple[int, ...]:
         """Wait; per-command statuses (signal n is 128+n, not started 127)."""
@@ -62,4 +65,13 @@ class Backend(Protocol):
 
     def env_doc(self, name: str) -> str | None:
         """What the runtime documents about a variable, or None."""
+        ...
+
+    def job_mark(self, number: int) -> str:
+        """`+` for the current job, `-` for the previous one, else a space: the mark of
+        `jobs`, as the runtime computes it."""
+        ...
+
+    def stopped_jobs(self) -> int:
+        """How many jobs are stopped (^Z)."""
         ...
