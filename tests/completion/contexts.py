@@ -236,6 +236,7 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("91", f"for f in fs: if f: $ wc -l {CURSOR}", arg("wc", "-l", "")),
     ("91", f"if $ test -d x: for f in $(ls {CURSOR}", arg("ls", "")),
     ("91", f"for f in fs: $ echo @(f); ec{CURSOR}", name("ec", start=True)),
+    ("91", f"@ for f in fs: $ gi{CURSOR}", name("gi")),
     ("48", f"echo $?{CURSOR}", nothing("`$?` is not completed")),
     ("49", f"# x{CURSOR}", nothing("a comment")),
     ("49", f"echo a # b{CURSOR}", nothing("a comment")),

@@ -40,6 +40,23 @@ def test_rule_1(text: str, default: Mode, expected: str) -> None:
     assert marks(text, default) == expected
 
 
+def test_a_header_after_the_p_sigil() -> None:
+    assert show("@ if True: $ echo hi").startswith(
+        "STMT_P OPEN_P[@] PY[if] PY[True] HEADER_COLON[:] STMT_U OPEN_U[$]"
+    )
+    modes = [
+        t.mode.name
+        for t in scanned("@ for f in fs: $ echo @(f); echo x", Mode.U).tokens
+        if t.kind in (Tok.STMT_P, Tok.STMT_U)
+    ]
+    assert modes == ["P", "U", "U"]
+
+
+def test_an_async_header_after_the_p_sigil() -> None:
+    result = scanned("@ async for x in g(): f(x)", Mode.U)
+    assert [t.kind.name for t in result.tokens if t.kind is Tok.HEADER_COLON]
+
+
 def test_open_form_tokens() -> None:
     assert show("$ type ls") == "STMT_U OPEN_U[$] W_TEXT[type] W_TEXT[ls]"
     assert show("@ x = 1") == "STMT_P OPEN_P[@] PY[x] PY[=] PY[1]"
@@ -59,6 +76,10 @@ RULE_2_3 = [
     ("@x", Mode.U, "STMT_P DECORATOR_AT"),
     ("@1", Mode.U, "STMT_U"),
     ("@ ", Mode.U, "STMT_P OPEN_P"),
+    # `@ ` before a compound header (S§2: valid everywhere), decision 91
+    ("@ if True: $ echo hi", Mode.U, "STMT_P OPEN_P STMT_U OPEN_U"),
+    ("@ x: int = 1", Mode.U, "STMT_P OPEN_P"),
+    ("@ ifx = 1", Mode.U, "STMT_P OPEN_P"),
 ]
 
 
@@ -423,6 +444,11 @@ MISPLACED = [
     ("if a: @dec", "a decorator starts its own line", "@"),
     ("x(); @dec", "a decorator starts its own line", "@"),
     ("if a: @dec(1)", "a decorator starts its own line", "@"),
+    # `@ ` before a header: the span is the keyword's (T10.0a)
+    ("if a: @ else: b()", "`else` starts its own line", "else"),
+    ("x(); @ if a: y()", "a compound statement cannot follow `;`", "if"),
+    ("x(); @ async def f(): pass", "a compound statement cannot follow `;`", "async"),
+    ("match x: @ f()", "the cases of `match` go on the next lines", "@"),
 ]
 
 
@@ -440,7 +466,7 @@ NOT_MISPLACED = [
     "if a: x() else: y()",  # no statement start before `else`: Python's error
     "sleep 1 & for x in y: z()",  # the `&` error of review P5, no other
     "if a: case(x)", "if a: match(y)", "x = 1; match(y)", "if a: case = 1",
-    "if a: match = {}", "if a: @ x()", "if a: if b: x()", "with a: for b in c: d()",
+    "if a: match = {}", "if a: @ x()", "if a: @ if b: x()", "@ if a: $ ls", "if a: if b: x()", "with a: for b in c: d()",
     "else: for x in y: z()", "def f(): for x in y: yield x",
     "async def f(): async for x in g(): await x",
     "class A: def f(self): return 1", "case 1: if a: f()", "match x:\n    case 1: f()",

@@ -76,6 +76,9 @@ COMMANDS = [
     ('print("hi")', "hi\n", 0),  # a first word with `(` is Python (decision 41)
     ("import os; print(os.sep)", "/\n", 0),
     ("@ x = 3; print(x)", "3\n", 0),
+    ("@ if True: $ echo hi", "hi\n", 0),  # `@ ` before a compound header (S§2)
+    ("if True: @ if True: print(1)", "1\n", 0),
+    ('@ for f in ["a"]: $ echo @(f)', "a\n", 0),
     ("echo a; echo b", "a\nb\n", 0),
     ("x = 2; print(x * 2); echo ok", "", 1),  # `echo ok` is Python after `;`: an error
     ("$ @thread echo hi", "", 127),  # xonsh's alias is removed (decision 64)

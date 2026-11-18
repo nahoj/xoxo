@@ -331,7 +331,7 @@ def _render_headers(
     level = 0
     start = 0
     for colon in colons:
-        while start < colon and tokens[start].kind is Tok.INDENT:
+        while start < colon and tokens[start].kind in (Tok.INDENT, Tok.OPEN_P):
             start += 1
         if start >= colon:
             return None

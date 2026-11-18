@@ -100,6 +100,7 @@ ROWS: list[tuple[str, dict[str, Any], dict[str, Any], set[str]]] = [
     # names bound by a header of the line (M9, decision 96)
     ("for p in ps: p.na", {"ps": [Path("x")]}, {}, {"name"}),
     ("with open(f) as fh: for line in fh: print(line.st", {"open": open, "f": "x"}, {}, {"startswith", "strip"}),
+    ("@ for p in ps: p.na", {"ps": [Path("x")]}, {}, {"name"}),
     ("def f(x: str): x.up", {}, {}, {"upper"}),
     ("for f in $(ls) |> .split(): f.up", {}, {}, {"upper"}),
     ("for i, s in enumerate(xs): if s: s.up", {"xs": ["a"], "enumerate": enumerate}, {}, {"upper"}),

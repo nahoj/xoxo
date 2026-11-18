@@ -72,6 +72,7 @@ ROWS = [
         "for i in x:\n    $ echo @(i)\n    y = 1",
         "p.keyword[for] p.name[i] p.keyword[in] p.name[x] p.operator[:] sigil[$] u.command[echo] form[@(] p.name[i] form[)] p.name[y] p.operator[=] p.number[1]",
     ),
+    ("@ if a: $ ls", "sigil[@] p.keyword[if] p.name[a] p.operator[:] sigil[$] u.command[ls]"),
     ("@deco", "sigil[@] p.name[deco]"),
     ("@@", "sigil[@@]"),
     # comments

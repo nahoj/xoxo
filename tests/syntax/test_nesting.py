@@ -48,6 +48,7 @@ def skeleton(text: str) -> str:
 ROWS = [
     ("x = 1\nif a: x()\nelse: y()", "x = 1\nif a: x()\nelse: y()"),
     ("if a: if b: x()\nelse: y()", "if a:\n→if b: x()\n→else: y()"),
+    ("if a: @ if b: x()", "if a:\n→@ if b: x()"),
     (
         "if a: if b: x()\nelse: y()\nelse: z()",
         "if a:\n→if b: x()\n→else: y()\nelse: z()",

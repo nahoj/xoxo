@@ -3917,7 +3917,7 @@ the uv commands of a manual check with the real HOME (only xoxo gets the temp on
 
 ## M10 — M9 review fixes, then the direction session's scope
 
-- [ ] T10.0a M9 review fixes: `@ ` before a compound header
+- [x] T10.0a M9 review fixes: `@ ` before a compound header
 - [ ] T10.0b M9 review fixes: ^C before `main`'s guard
 - [ ] T10.0c M9 review fixes: tidying (names a header binds, decision 93's hint, the order of errors, duplicates)
 

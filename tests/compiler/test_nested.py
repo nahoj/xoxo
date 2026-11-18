@@ -242,6 +242,7 @@ def test_collapsed_blocks_read_as_the_original(data: st.DataObject) -> None:
 
 REWRITTEN = [
     ("if a: if b: x()", "if a:\n\tif b: x()"),
+    ("if a: @ if b: x()", "if a:\n\tif b: x()"),
     ("if a: if b: x()\nelse: y()", "if a:\n\tif b: x()\n\telse: y()"),
     (
         "if a: for x in y:\n    f(x)\n    g(x)\nh()",

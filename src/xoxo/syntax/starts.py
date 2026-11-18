@@ -74,6 +74,13 @@ def classify_statement(
     if char in "$@" and (after in _WHITESPACE_CHARS or (not after and eof_is_eol)):
         if char == "$":
             return Start(Mode.U, Tok.OPEN_U, pos + 1)
+        if char == "@":  # `@ if a:` is a compound statement with its header
+            word = pos + 1
+            while word < len(text) and text[word] in " \t":
+                word += 1
+            keyword = _keyword(text, word, eof_is_eol) if word < len(text) else ""
+            header = keyword if keyword in HEADER_KEYWORDS else ""
+            return Start(Mode.P, Tok.OPEN_P, pos + 1, header=header)
         return Start(Mode.P, Tok.OPEN_P, pos + 1)
     if char == "@":
         # Rule 2: `@@`. Rule 3: a decorator.

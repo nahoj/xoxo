@@ -938,6 +938,14 @@ LOWERED_IN_M9 = {
 }  # fmt: skip
 
 NESTED_GOLDEN = [
+    (
+        "@ with open(p) as fh: for line in fh: print(line)",
+        "with open(p) as fh:\n    for line in fh:\n        print(line)",
+    ),
+    (
+        "@ if a: $ ls",
+        "if a:\n    O.check(O.run([O.cmd(['ls'])]))",
+    ),
     ("if a: if b: x()\nelse: y()", "if a:\n    if b:\n        x()\n    else:\n        y()"),
     (
         "if $ test -d build: for f in $(ls build) |> .split(): $ rm build/@(f)",

@@ -169,6 +169,10 @@ def _misplaced_header(state: ScanState, frame: PRegionFrame) -> None:
         return  # the statements after a `match` colon have their own error
     word = frame.header
     start = frame.start
+    if state.text.startswith("@", start):  # `@ if a:`: the span is the keyword's
+        start += 1
+        while state.text[start] in " \t":
+            start += 1
     first = _IDENTIFIER.match(state.text, start)
     end = first.end() if first else start + 1  # `async def`: the span is `async`
     if word in _CLAUSES:

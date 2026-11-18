@@ -108,6 +108,10 @@ STATUS_TABLE = [
     ("if a: for b in c: \\\n", I),
     ("if a: else: b()", X),
     ("if a: @dec", X),
+    ("if a: @ else: b()", X),  # `@ ` before a clause: it starts its own line
+    ("@ if a:", I),  # `@ ` before a header: Python wants a block (S§2)
+    ("@ if a: x()", C),
+    ("if a: @ if b: x()", C),
     ("x(); if a: y()", X),
     # decorators need what they decorate
     ("@deco", I),
