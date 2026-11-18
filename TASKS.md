@@ -4659,7 +4659,7 @@ Lessons:
 
 ## M12 — Clause lines in Python's columns (outline)
 
-- [ ] T12.0a M11 review fixes: a pipeline's last status lost under load (xonsh reaps it twice)
+- [x] T12.0a M11 review fixes: a pipeline's last status lost under load (xonsh reaps it twice)
 - [ ] T12.0b M11 review fixes: Tab closes a quote it opened after a directory (`cd my⇥⏎`)
 - [ ] T12.1 Design: a clause on the next line lines up with its header (an Opus session, no code)
 - [ ] T12.2 and later: detailed by T12.1

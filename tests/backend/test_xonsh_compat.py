@@ -301,3 +301,36 @@ def test_the_builtins_xonsh_links_are_known() -> None:
             "printx",
         ]
     )
+
+
+def test_proc_untraced_waitpid_signature_and_lock(xonsh_session: XonshBackend) -> None:
+    """T12.0a: the wrapper installed by `XonshBackend` mirrors xonsh's function."""
+    from xonsh.procs import jobs
+
+    params = list(inspect.signature(jobs.proc_untraced_waitpid).parameters)
+    assert params == ["proc", "hang", "task", "raise_child_process_error"]
+    assert hasattr(subprocess.Popen(["true"]), "_waitpid_lock")
+
+
+def test_prev_proc_closer_still_polls() -> None:
+    from xonsh.procs.pipelines import PrevProcCloser
+
+    assert "proc.poll()" in inspect.getsource(PrevProcCloser.run)
+
+
+def test_a_pipeline_goes_through_the_waitpid_wrapper(
+    xonsh_session: XonshBackend, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from xonsh.procs import jobs
+
+    installed = jobs.proc_untraced_waitpid
+    calls: list[object] = []
+
+    def spy(*args: object, **kwargs: object) -> object:
+        calls.append(args[0])
+        return installed(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(jobs, "proc_untraced_waitpid", spy)
+    cmds = [Command(("true",)), Command(("true",))]
+    assert xonsh_session.start(cmds, background=False).wait() == (0, 0)
+    assert calls

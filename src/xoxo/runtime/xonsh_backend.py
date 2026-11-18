@@ -5,6 +5,7 @@ and job table. xoxo never uses its parser, its capture modes or its shell.
 """
 
 import builtins
+import functools
 import os
 import shlex
 import signal
@@ -61,6 +62,35 @@ def _install_silent_job_print() -> None:
 
     print_one_job.xoxo_wrapped = True  # type: ignore[attr-defined]
     xonsh_jobs.print_one_job = print_one_job
+
+
+# xonsh reaps the last process of a pipeline twice: the main thread's
+# `proc_untraced_waitpid` (a raw `os.waitpid`, then `proc.returncode = ...`) and the
+# `PrevProcCloser` thread's `proc.poll()`. When the main thread reaps first, the poll
+# gets ECHILD and CPython's `Popen` sets `returncode = 0`, so under load a failed last
+# command read as success (400 runs of a 3-command pipeline with 12 busy loops: 10
+# wrong). Holding the `Popen`'s own lock across the waitpid and the assignment makes it
+# one step: a concurrent `poll()` (non-blocking acquire) returns None and tries again.
+def _install_locked_waitpid() -> None:
+    original = xonsh_jobs.proc_untraced_waitpid
+    if getattr(original, "xoxo_wrapped", False):
+        return
+
+    @functools.wraps(original)
+    def proc_untraced_waitpid(
+        proc: Any,
+        hang: bool,
+        task: Any = None,
+        raise_child_process_error: bool = False,
+    ) -> Any:
+        lock = getattr(proc, "_waitpid_lock", None)
+        if lock is None:
+            return original(proc, hang, task, raise_child_process_error)
+        with lock:
+            return original(proc, hang, task, raise_child_process_error)
+
+    proc_untraced_waitpid.xoxo_wrapped = True  # type: ignore[attr-defined]
+    xonsh_jobs.proc_untraced_waitpid = proc_untraced_waitpid
 
 
 def _status(code: int | None) -> int:
@@ -295,6 +325,7 @@ class XonshBackend:
         # that keeps meaning "a xonsh file".
         XSH.aliases["source-xonsh"] = XSH.aliases["source"]
         _install_silent_job_print()
+        _install_locked_waitpid()
         # bash's words for the job table (decision 74); fg and bg keep xonsh's
         # threading attributes (`fg` is unthreadable: it takes the terminal).
         XSH.aliases["cd"] = _wrap_cd(XSH.aliases["cd"])
