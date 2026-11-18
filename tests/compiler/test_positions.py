@@ -164,14 +164,24 @@ def compile_error_at(text: str) -> tuple[str, int]:
             1,
         ),
         (
-            "if a: for x in y:\n    f(x)\n  g()",
+            "if a: for x in y:\n          f(x)\n        g()",
+            "unindent does not match any outer indentation level",
+            3,
+        ),
+        (
+            "if a:\n    x()\n   else: y()",
             "unindent does not match any outer indentation level",
             3,
         ),
         ("with a: b()\nelse: c()", "invalid syntax", 2),
         (
             "if a: if b:\nc()",
-            "expected an indented block after 'if' statement on line 1",
+            "the block of `if` (line 1) must be indented past its column 6",
+            2,
+        ),
+        (
+            "if a: for f in fs: g(f)\n   else: y()",
+            "this `else` lines up with no header",
             2,
         ),
     ],
@@ -180,3 +190,36 @@ def test_python_errors_in_nested_lines_are_at_source_lines(
     text: str, message: str, line: int
 ) -> None:
     assert compile_error_at(text) == (message, line)
+
+
+def test_a_run_time_error_in_a_same_line_clause_points_at_the_source() -> None:
+    text = "if False: pass else: print(1 / 0)"
+    code = compile_xoxo(SourceFile("<xoxo-1>", text), interactive=False)
+    with pytest.raises(ZeroDivisionError) as raised:
+        exec(code, {})
+    traceback = raised.value.__traceback__
+    assert traceback is not None
+    while traceback.tb_next is not None:
+        traceback = traceback.tb_next
+    positions = list(traceback.tb_frame.f_code.co_positions())[traceback.tb_lasti // 2]
+    start = text.index("1 / 0")
+    assert positions == (1, 1, start, start + len("1 / 0"))
+
+
+@pytest.mark.parametrize(
+    ("text", "covered"),
+    [
+        ("if a: for f in fs: g(f)\n   else: y()", "else"),  # E1
+        ("if a: with l: x()\n      else: y()", "else"),  # E2
+        ("@ if a:\n  x()", "x"),  # E3
+        ("for f in fs: with l: x() elif c: y()", "elif"),  # E4
+    ],
+)
+def test_the_plans_errors_have_their_carets_at_the_token(
+    text: str, covered: str
+) -> None:
+    src = SourceFile("<xoxo-1>", text)
+    with pytest.raises(XoxoSyntaxError) as raised:
+        compile_xoxo(src, interactive=False)
+    span = raised.value.diagnostic.span
+    assert text[span.start : span.end] == covered

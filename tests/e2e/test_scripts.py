@@ -926,6 +926,29 @@ def test_a_failed_command_in_a_nested_body_exits_1(xoxo) -> None:  # type: ignor
     assert (done.stdout, done.returncode) == ("", 1), done.stderr
 
 
+# (code, stdout): clause lines and same-line clauses by column (T12.3, decisions 92, 102)
+CLAUSE_COLUMNS = [
+    ("if True: if False: print(1) else: print(2)", "2\n"),
+    ("if True: for f in []: pass else: print('for-else')", "for-else\n"),
+    ("if False: for f in [1]: pass\nelse: print('if-else')", "if-else\n"),
+    ("if True: for f in []: pass\n         else: print('for-else')", "for-else\n"),
+    ("@ if False: print(1)\n  else: print(2)", "2\n"),
+    ("try: print(1 / 0) except ZeroDivisionError: print('caught')", "caught\n"),
+]
+
+
+@pytest.mark.parametrize(("code", "stdout"), CLAUSE_COLUMNS)
+def test_clauses_by_column(xoxo, code: str, stdout: str) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", code)
+    assert (done.stdout, done.returncode) == (stdout, 0), done.stderr
+
+
+def test_a_clause_at_no_header_s_column_exits_1(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", "@ if False: print(1)\nelse: print(2)")
+    assert (done.stdout, done.returncode) == ("", 1)
+    assert "this `else` lines up with no header" in done.stderr
+
+
 def test_spec_14_nested_lines(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
     """The three lines in one `xoxo -c` run, in a directory with a file of two lines
     (`p`), `src/big.py` (over 100 000 bytes), `src/small.py`, and a git repository."""

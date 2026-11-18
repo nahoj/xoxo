@@ -486,7 +486,7 @@ Every node has `span: Span`. U nodes are structured; P text stays text with hole
 # --- P side --------------------------------------------------------------------------
 class PRegion:                     # Python source with holes for xoxo forms
     pieces: tuple[Text | Hole | Pipe | Guard | Nest | Reindent, ...]  # Nest: M9,
-                                   # Reindent: T12.3; in a `module` region only
+                                   # Reindent: T12.3 (built); in a `module` region only
     kind: Literal["module", "expr"]
     ends_in_u: bool = True         # (M6) a list operand: its value is a command's, not
                                    # Python's (`ls |> len` is False); set by the parser
@@ -503,10 +503,10 @@ class Guard:                       # (M6) a P `(` whose bracket holds a Pipe at 
     span: Span                     # depth (`(x |> f) | y`); prewrite: `__xoxo_paren__(`
 class Nest:                        # (M9) the blanks (and a backslash-newline) between a
     span: Span                     # header colon and the compound statement after it on
-    indent: str                    # its line, or (T12.3, planned) before a same-line
+    indent: str                    # its line, or (T12.3, built) before a same-line
                                    # clause (§8.1); prewrite: a newline, then `indent`
-                                   # (M9: a `depth` of tabs before it; T12.3 drops it)
-class Reindent:                    # (T12.3, planned; replaces M9's `Shift`) the
+                                   # (M9: a `depth` of tabs before it; T12.3 dropped it)
+class Reindent:                    # (T12.3, built; replaced M9's `Shift`) the
     span: Span                     # indentation of a clause line bound to a `@ ` header
     indent: str                    # (§8.1); prewrite: `indent` instead of the span
 
@@ -970,7 +970,7 @@ Python's call (M6, accepted). M6 spelled the set again in `parser._OPENERS` and 
 `JOB_OPEN`, so in `(!(true) |> f) | g` the `(` is not a guard and Python's `|` applies
 to the folded chain (T7.0a).
 
-### 8.1 Nested lines (`syntax.nesting`, M9; columns T12.3, planned)
+### 8.1 Nested lines (`syntax.nesting`, M9; columns T12.3, built)
 
 S§2's one-line blocks are lowered by giving Python an indented text (§9.2, decision 95):
 each compound statement that follows a header colon on its line goes on a line of its
@@ -1031,14 +1031,17 @@ and turns its answer into `Nest` and `Reindent` pieces (§6.2). It never decides
   | `with`, `async with`, `def`, `async def`, `class`, `match`, `case`, and a statement after its `else` or `finally` | nothing |
 
 - **Errors** (`Diagnostic`s, span at the clause keyword or at the block line's first
-  token). The plan reports only about headers whose column Python cannot see, nested
-  ones and those written after `@ `; a text with neither keeps Python's own messages.
+  token). The plan reports only about headers whose column Python cannot see: nested
+  ones, those written after `@ `, and those of a line that has a nest point or a
+  same-line clause (`special` on the stack entry); a text with none keeps Python's own
+  messages.
   - E1 "this `else` lines up with no header", hint "the `if` of line N starts at column
     C" (the nearest entry that accepts it), or "write it at the column of its header";
   - E2 "the `with` of line N takes no `else`" / "the `if` of line N has its `else`
     already";
-  - E3 "the block of `for` (line N) is indented past its column C", hint "indent it by
-    C + 4" (decision 103 (b));
+  - E3 "the block of `for` (line N) must be indented past its column C", hint "indent it
+    to column C + 4" (decision 103 (b)); checked when the header is nested, after `@ `
+    or has a nest point or clause on its line (Python reports the plain ones);
   - E4 "no header of this line takes `else`".
 - **Output.** `NestPlan(nests: Mapping[int, str], reindents: Mapping[int, str],
   diagnostics)`: `nests` maps the token index of a nest point's header colon, or of a
@@ -1055,14 +1058,14 @@ and turns its answer into `Nest` and `Reindent` pieces (§6.2). It never decides
   nested header on a continuation line of a bracketed header takes its column on its
   own physical line; Python reports it when that is not past the logical line's
   indentation.
-- **Until T12.3 (M9, built).** Each line got a *depth* (virtual levels as leading
+- **M9, until T12.3.** Each line got a *depth* (virtual levels as leading
   tabs), levels per width held the line's headers as *slots*, and a clause line at a
   line's width bound to the innermost slot that accepted it (the climb of decision 92
   as M9 wrote it), with decision 93's error for an `else` given to a loop or a `try`
-  while an outer slot took it too. T12.3 removes the depths, the slots, the `Shift`
+  while an outer slot took it too. T12.3 removed the depths, the slots, the `Shift`
   piece and that error.
 
-Example (after T12.3; `·` is a space the rewriting adds):
+Example (`·` is a space the rewriting adds):
 
 ```
 if a: for f in fs: g(f)        if a:
@@ -1114,8 +1117,8 @@ For each `PRegion`, build Python text from its pieces:
 | a function side starting with `.name` (after a value pipe) | `__xoxo_it__.name` |
 | a P bracket `(` whose contents hold a value pipe at depth 0 | `__xoxo_paren__(` (so the AST keeps the grouping; unwrapped in lowering) |
 | a newline continued by a trailing value pipe | a space |
-| `Nest(span, indent)` (M9; T12.3 drops M9's `depth`) | `"\n" + indent` (M9: `"\n" + "\t" * depth + indent`) |
-| `Reindent(span, indent)` (T12.3, planned; M9's `Shift(span, depth)` gave `"\t" * depth`) | `indent` |
+| `Nest(span, indent)` (M9; T12.3 dropped M9's `depth`) | `"\n" + indent` (M9: `"\n" + "\t" * depth + indent`) |
+| `Reindent(span, indent)` (T12.3; M9's `Shift(span, depth)` gave `"\t" * depth`) | `indent` |
 
 Every emitted piece records a segment `(new_offset, src_offset, src_len, new_len)` in a
 `PosMap`. Then `ast.parse(text, mode="exec" | "eval")`. A `SyntaxError` is mapped back
@@ -1154,7 +1157,7 @@ own precedence gives the spec's grouping (review Appendix A): `x |> len > 3` is
 `Compare(chain, 3)`, `not x |> f` is `Not(chain)`, `x |> f if c else g` is
 `IfExp(chain, …)`.
 
-Nested lines (M9, decision 95; columns T12.3, planned). A nest point is written as a
+Nested lines (M9, decision 95; columns T12.3, built). A nest point is written as a
 newline, the line's rewritten indentation and spaces up to the nested keyword's column
 (§8.1), so Python sees each header where the user sees it: a clause or a statement on a
 later line lines up with it by Python's own rule, and Python's indentation errors
@@ -2574,19 +2577,19 @@ spec). Everything is chosen to be cheap to change later.
 | 89 | Which modules jedi is told about | §13.9 (T8.5, M8 review) | A module, or a class of one, is declared only when that module and each loaded package above it have a `SourceFileLoader`, `ExtensionFileLoader`, `BuiltinImporter` or (T9.0a) `FrozenImporter` loader, read by identity from `__spec__`; another loader (an import hook) gets the marker. | jedi asks every finder of `sys.meta_path`; a loader without a file made it import the module and read live objects (a trap fired in T8.5); a frozen module is read from its file. | no |
 | 90 | Highlighting reads statements, not the buffer | §12.1 (T8.2, M8 review) | `spans(text, result, start, end)` reads from the checkpoint before `start` to the one after `end`; the lexer keeps each window it read for the lines of the same statement (T9.0b). | F8: the whole buffer's tokens cost 7 ms at 10 kB; per line, a 10 kB bracketed statement cost 171 ms per keystroke. | no |
 | 91 | Nested headers: which, and what may follow a colon | S§2 One-line blocks (M9) | Every compound header's colon may be followed on its line by nothing (a block), a comment, simple statements separated by `;` (Python), or one compound statement (Coconut): `if while for with try def class match` and the `async` forms, and after a clause's own colon. Scanner errors (live): a clause (`elif else except finally`) or `case` after a colon or a `;` ("starts its own line"); a decorator there; a compound statement after a `;`; anything after the colon of `match`. A `case` body may nest (Coconut's may not). Built in T9.2–T9.5; a header written with `@ ` (`if a: @ if b: x()`) nests too, as S§2's "`@ ` is valid everywhere" asks (T10.0a); a `match` or `case` with no subject before its colon is a name (`match: int = 1`, M10 review). | Coconut's grammar (`suite := ':' (block \| stmt)`, checked with Coconut 3.2.0) and Python's rules; each error was already Python's "invalid syntax". | yes (light) |
-| 92 | Clause binding after nested headers | S§2, S§10, S§15 | (Rewritten by T12.1, 2026-11-19, the author's note 1; T12.3, planned.) A line of nested headers reads as each header after a colon on a line of its own at the column where it starts; Python's rules then bind a clause on a later line to the header at its column (`if a: for f in fs: g(f)` ⏎ `else:` is the `if`'s, `      else:` the loop's) and put a statement at a header's column in the block that holds that header. A clause at the column of no header, or of one that cannot take it, is an error (A§8.1 E1, E2). A clause line may hold nested headers. M9's rule (built until T12.3): the innermost header of the line that accepts it, skipping `with`, `def`, `class`, `match` and complete statements, so clause lines climbed outwards. | The note: "when P text goes over a newline, it should be indented by Python's norms" (`@ if …: …` ⏎ `  else: …`). Python itself binds the clauses through the rewriting (decision 95), so there is no xoxo rule to learn. | yes (light) |
+| 92 | Clause binding after nested headers | S§2, S§10, S§15 | (Rewritten by T12.1, 2026-11-19, the author's note 1; T12.3, built.) A line of nested headers reads as each header after a colon on a line of its own at the column where it starts; Python's rules then bind a clause on a later line to the header at its column (`if a: for f in fs: g(f)` ⏎ `else:` is the `if`'s, `      else:` the loop's) and put a statement at a header's column in the block that holds that header. A clause at the column of no header, or of one that cannot take it, is an error (A§8.1 E1, E2). A clause line may hold nested headers. M9's rule (built until T12.3): the innermost header of the line that accepts it, skipping `with`, `def`, `class`, `match` and complete statements, so clause lines climbed outwards. | The note: "when P text goes over a newline, it should be indented by Python's norms" (`@ if …: …` ⏎ `  else: …`). Python itself binds the clauses through the rewriting (decision 95), so there is no xoxo rule to learn. | yes (light) |
 | 93 | Ambiguous `else` | S§2 (M9) | Answered by the author (2026-11-19): on the same line, the innermost header that takes the clause (Coconut, option (a); decision 102); on the next line, the column (decision 92). The M9 interim (an error when the innermost acceptor was a loop or a `try` and an outer header took `else` too) is removed by T12.3. | "`if …: for …: … else: …` → the `for`'s `else`; the same for `try:` and any other construct" (`NOTES/2026-11-19_author-notes.md`). | no (author) |
 | 94 | Mode after a header colon | A§7.2 (SPEC unchanged: the interim is the MVP's rule) | P, as on the next line, at every depth; the §7.3 rules apply at each statement start; after `;`, decision 53. Options: (a) P (interim, the MVP's rule); (b) U after a colon on a line whose own default is U (top level of a U file): `for f in fs: rm @(f)` and `if $ test -d x: cd x` run commands, but a body changes mode when moved to the next line, P2's target errors apply in one-line bodies (`if a: a, b = b, a`), and `if a: x \|> f` changes meaning; (c) U after every colon. | Python and Coconut; S§2's "blocks are P" holds for the whole block; `$ ` is one keystroke and the highlighting shows the mode while typing. (b) is what a bash or xonsh user types first. | **yes (author)** |
-| 95 | Lowering of nested lines | A§8.1, A§9.2 (M9; columns T12.3, planned) | Rewrite to indented Python before `ast.parse`: a nest point becomes a newline, the line's indentation and spaces up to the nested keyword's column; a same-line clause a newline and its header's indentation; a clause line bound to a `@ ` header that header's indentation (`Reindent`). `syntax.nesting` decides only that; Python parses the blocks, binds the clauses and reports indentation errors. `PosMap` maps offsets; `line N` in Python's messages and the warnings of `ast.parse` are mapped to source lines. Not: building the blocks in the parser. Until T12.3: one tab per virtual level (M9). Limit: a tab-indented block under a nested header is Python's `TabError`. | A§1 principle 2; with decision 103 (b) Python sees the user's columns, so its messages are about them; the M9 tabs were needed only for blocks shallower than their header's column. | no |
+| 95 | Lowering of nested lines | A§8.1, A§9.2 (M9; columns T12.3, built) | Rewrite to indented Python before `ast.parse`: a nest point becomes a newline, the line's indentation and spaces up to the nested keyword's column; a same-line clause a newline and its header's indentation; a clause line bound to a `@ ` header that header's indentation (`Reindent`). `syntax.nesting` decides only that; Python parses the blocks, binds the clauses and reports indentation errors. `PosMap` maps offsets; `line N` in Python's messages and the warnings of `ast.parse` are mapped to source lines. Not: building the blocks in the parser. Until T12.3: one tab per virtual level (M9). Limit: a tab-indented block under a nested header is Python's `TabError`. | A§1 principle 2; with decision 103 (b) Python sees the user's columns, so its messages are about them; the M9 tabs were needed only for blocks shallower than their header's column. | no |
 | 96 | jedi: the line's headers in the shadow | A§13.9 (M9) | Interim: when the statement at the cursor follows header colons on its line, the shadow carries those headers as indented Python, and a plain chain whose first name a header binds (`for p in ps: p.na⇥`) goes to jedi instead of the static path's "`p` is not defined". Options: (a) nothing (the marker, as M8); (b) the interim; (c) also the headers of earlier lines that enclose the cursor. Built in T9.7 (b); a header's comprehension and lambda names are not its bindings (T10.0c). | the INTENT's own example (`with …: for …: print(line.st⇥`) gets candidates; a function of the text (P1), source only (P2). | yes (light) |
 | 97 | Enter away from the end | A§12 "Continuation" (M11, the author's note 2) | (T11.1, built) Enter runs a whole input (`COMPLETE` or `INVALID`) wherever the cursor is on its last line with text; with text on a line below the cursor it inserts a newline at the cursor; an incomplete input is continued as before; Alt+Enter is always a newline. Options: (a) the interim (xonsh's and IPython's rule); (b) also with text below the cursor (a newline inside a recalled block then needs Alt+Enter). | the author: "when the command may be complete, Enter should submit it"; xonsh runs a line that compiles wherever the cursor is, and inserts a newline when text follows below. | yes (light) |
 | 98 | Keys of the suggestion and the history | decision 5 (M11, the author's note 4) | (T11.2, built) xonsh's keys: Alt+Right and Ctrl+Right take a word of the grey suggestion (ptk's Alt+F piece) and move a word without one; Up and Down with text before the cursor walk the entries that start with it (ptk's `enable_history_search`, xonsh's default). Right, Ctrl+F, Ctrl+E and Alt+F stay ptk's; Tab stays completion. Options: (a) the interim; (b) Up as before (ptk's default, decision 5) and only the word keys. | the author looked for the key with Tab, Up and Alt+Right, xonsh's habits; both are ptk features (decision 5 asks for nothing beyond ptk's own). | yes (light) |
 | 99 | Where the runtime names live | S§13, decision 51 (M11) | `from xoxo import CommandError, Result, Job` (lazy, so `import xoxo` loads nothing more); they are not bound in the session's namespace. Options: (a) the interim (Python's habit: import what you name); (b) also bound in every session, as xonsh links `XonshCalledProcessError` into `builtins`. | S§13 names them and XONSH.md says `$(…)` raises `CommandError`, but no session could name it (`except CommandError` was a `NameError`); `subprocess.CalledProcessError` keeps working (decision 51). | yes (light) |
 | 100 | `source FILE` | S§13, decision 56 (M11) | (T11.5, built) The file runs as a script in the session's namespace (decision 18's rules: a failed command stops it; its status is `source`'s, judged by the caller's rule); `source FILE ARGS…` sets `sys.argv` to `[FILE, *ARGS]` while it runs (without ARGS, unchanged); the path is relative to the working directory (no `$PATH` search, bash's `sourcepath`); a syntax error in a file not named `.xo` adds a hint toward `source-bash` and `source-xonsh`; `source` alone: status 2; `exit` in the file ends the shell. Not covered: `source` in a capture or a pipeline. | bash's behaviour where it has one; scripts already follow decision 18; `.venv/bin/activate` is the file most `source`d by hand, and `source-bash` runs it. | yes (light) |
 | 101 | Tab after a directory whose name needs quoting | A§13.6, completion study P7 (M11 review) | Interim (T12.0b, built): a quote that the insertion opened is closed after a directory or a `nospace` value too, with no space after it (`cd my⇥` → `cd 'my dir/'`, xonsh's spelling); a quote the user typed stays open after them (`cd 'my⇥` → `cd 'my dir/`, zsh's). Options: (a) the interim; (b) backslashes for a name whose only specials are blanks (`cd my\ dir/`, as bash, zsh and fish write it), quotes otherwise; (c) as M11 left it, the quote open (Enter then continues the string). | M11's exit criterion `cd my⇥⏎` failed for a directory with a blank: the open quote made the input incomplete, so Enter went to a new line inside the string. The next Tab still continues, since a closed word is written again whole (checked with `--complete`). | yes (light) |
-| 102 | A clause on the same line | S§2 (T12.1; T12.2–T12.3, planned) | A clause (`elif`, `except`, `finally`, or `else` followed by `:`) after a simple statement of a line that has a header colon before it, with no separator, starts a statement (A§7.3) and belongs to the innermost header of the line that accepts it (A§8.1's table): `if a: if b: x() else: y()` is `if b`'s, `if a: for f in fs: g(f) else: y()` the loop's, `if a: with l: n += 1 else: n -= 1` `if a`'s. None on the line: an error. Right after a colon or a `;`, decision 91's error as before. Not after a U statement (decision 105). | The author's choice (2026-11-19) and note 1's first example; Coconut. `else` needs its colon so that `x if c else y` keeps its meaning (`x if c else :` is no valid Python). | no (author); the details yes (light) |
-| 103 | The block after a line of nested headers | S§2, S§10 (T12.1; T12.3–T12.4, planned) | Interim (b): the block of a line that ends with a header colon is indented past the column of its innermost header's keyword (`with open(p) as fh: for line in fh:` ⏎ 24 spaces); `continuation_indent` gives that column plus four. Options: (a) past the line (M9's rule, Coconut: four spaces there), built by T12.3b with M9's tab prefix for the blocks shallower than their header's column; a loop's `else` by column is then not writable after such a block. | Python's norm, which the note asks for when P text goes over a newline; Python checks it through the rewriting. (b) refuses exactly what (a) accepts, so (a) later changes no working program (A§1 principle 5). Cost of (b): M9's S§2 example and four-space blocks move right. | **yes (author)** |
-| 104 | `@ ` and columns | S§2 (T12.1; T12.3, planned) | A header's column is its keyword's, after `@ ` and its blanks, and so is a clause's: `@ if a: x()` ⏎ `  else: y()` is the `if`'s `else`, `else:` at column 0 there an error; `@ else:` lines up with `@ if`, not with `if`; also for blocks over several lines (`@ if a:` ⏎ `    x()` ⏎ `  else:`). The plan reindents a clause line bound to a `@ ` header (A§8.1). | The note's second and third examples; one rule for nested headers and `@ ` ones. Cost: one more field per stack entry and one piece. | yes (light) |
+| 102 | A clause on the same line | S§2 (T12.1; T12.2–T12.3, built) | A clause (`elif`, `except`, `finally`, or `else` followed by `:`) after a simple statement of a line that has a header colon before it, with no separator, starts a statement (A§7.3) and belongs to the innermost header of the line that accepts it (A§8.1's table): `if a: if b: x() else: y()` is `if b`'s, `if a: for f in fs: g(f) else: y()` the loop's, `if a: with l: n += 1 else: n -= 1` `if a`'s. None on the line: an error. Right after a colon or a `;`, decision 91's error as before. Not after a U statement (decision 105). | The author's choice (2026-11-19) and note 1's first example; Coconut. `else` needs its colon so that `x if c else y` keeps its meaning (`x if c else :` is no valid Python). | no (author); the details yes (light) |
+| 103 | The block after a line of nested headers | S§2, S§10 (T12.1; T12.3 built; T12.4 planned) | Interim (b): the block of a line that ends with a header colon is indented past the column of its innermost header's keyword (`with open(p) as fh: for line in fh:` ⏎ 24 spaces); `continuation_indent` gives that column plus four. Options: (a) past the line (M9's rule, Coconut: four spaces there), built by T12.3b with M9's tab prefix for the blocks shallower than their header's column; a loop's `else` by column is then not writable after such a block. | Python's norm, which the note asks for when P text goes over a newline; Python checks it through the rewriting. (b) refuses exactly what (a) accepts, so (a) later changes no working program (A§1 principle 5). Cost of (b): M9's S§2 example and four-space blocks move right. | **yes (author)** |
+| 104 | `@ ` and columns | S§2 (T12.1; T12.3, built) | A header's column is its keyword's, after `@ ` and its blanks, and so is a clause's: `@ if a: x()` ⏎ `  else: y()` is the `if`'s `else`, `else:` at column 0 there an error; `@ else:` lines up with `@ if`, not with `if`; also for blocks over several lines (`@ if a:` ⏎ `    x()` ⏎ `  else:`). The plan reindents a clause line bound to a `@ ` header (A§8.1). | The note's second and third examples; one rule for nested headers and `@ ` ones. Cost: one more field per stack entry and one piece. | yes (light) |
 | 105 | Clause words in a nested command | S§2 (T12.1; T12.2, planned) | An unquoted word `else`, `elif`, `except`, `except*` or `finally`, with or without a trailing `:`, in a U list that follows a header colon on its line and runs to the end of its statement, is an error (A§7.3), hint `![…]`, the next line, or quotes. Option: (b) a word, as S§2 says of keywords outside statement start. | Safety: `if a: $ rm -rf build else: echo skip` would otherwise pass `else:` and the rest to `rm`. | yes (light) |
 
 

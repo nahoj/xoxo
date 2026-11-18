@@ -31,7 +31,7 @@ class PRegion:
     """Python source with holes for xoxo forms."""
 
     span: Span
-    pieces: tuple[Text | Hole | Pipe | Guard | Nest | Shift, ...]
+    pieces: tuple[Text | Hole | Pipe | Guard | Nest | Reindent, ...]
     kind: Literal["module", "expr"]
     # A list operand: whether the value is a command's (a plain pipeline, `x |$ p`,
     # `p <| x`) and not Python's (`ls |> len`); only the parser knows (A§8).
@@ -75,21 +75,21 @@ class Guard:
 @dataclass(frozen=True, slots=True)
 class Nest:
     """The blanks (and a backslash-newline) between a header colon and the compound
-    statement after it on its line (M9, A§8.1): lowered to a newline, ``depth`` tabs
-    and the line's own indentation ``indent``. A ``module`` region only."""
+    statement after it on its line, or before a clause that follows a statement on its
+    line (A§8.1): lowered to a newline and ``indent``. A ``module`` region only."""
 
     span: Span
-    depth: int
     indent: str
 
 
 @dataclass(frozen=True, slots=True)
-class Shift:
-    """Zero-width, at the start of a logical line whose depth is more than 0 (M9,
-    A§8.1): lowered to ``depth`` tabs. A ``module`` region only."""
+class Reindent:
+    """The indentation of a clause line that lines up with a header written after `@ `
+    (an empty span when there is none): lowered to ``indent``, the header's (A§8.1).
+    A ``module`` region only."""
 
     span: Span
-    depth: int
+    indent: str
 
 
 @dataclass(frozen=True, slots=True)

@@ -17,10 +17,10 @@ def sexpr(node: object) -> str:
             return op
         case n.Guard():
             return "(guard)"
-        case n.Nest(depth=depth):
-            return f"(nest {depth})"
-        case n.Shift(depth=depth):
-            return f"(shift {depth})"
+        case n.Nest(indent=indent):
+            return f"(nest {json.dumps(indent)})"
+        case n.Reindent(indent=indent):
+            return f"(reindent {json.dumps(indent)})"
         case n.UPipeRHS(pipeline=pipeline):
             return f"(rhs {sexpr(pipeline)})"
         case n.Module(body=body):

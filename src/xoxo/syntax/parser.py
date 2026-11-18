@@ -30,8 +30,8 @@ from xoxo.syntax.nodes import (
     PySubst,
     Redir,
     RedirOp,
+    Reindent,
     ResultForm,
-    Shift,
     Status,
     StatusRef,
     Streams,
@@ -204,8 +204,10 @@ class _Parser:
             if isinstance(leading.node, UPipeline):
                 flow.left = leading.node
         while (token := self._peek()) is not None and token.kind not in enders:
-            if kind == "module" and (depth := self.nesting.shifts.get(self.i)):
-                pieces.shift(Shift(Span(token.start, token.start), depth))
+            indent = self.nesting.reindents.get(self.i) if kind == "module" else None
+            if indent is not None:
+                stop = token.end if token.kind is Tok.INDENT else token.start
+                pieces.reindent(Reindent(Span(token.start, stop), indent))
             if token.kind in _VALUE_PIPES:
                 self._value_pipe(token, pieces, flow)
                 continue
@@ -214,7 +216,12 @@ class _Parser:
                 case Tok.HEADER_COLON if nest := self.nesting.nests.get(self.i):
                     self.i += 1
                     marker = self.tokens[self.i]
-                    pieces.nest(Nest(Span(token.end, marker.start), *nest))
+                    pieces.nest(Nest(Span(token.end, marker.start), nest))
+                    continue
+                case Tok.STMT_P if (nest := self.nesting.nests.get(self.i)) is not None:
+                    before = self.tokens[self.i - 1]
+                    pieces.nest(Nest(Span(before.end, token.start), nest))
+                    self.i += 1
                     continue
                 case Tok.STMT_U:
                     pieces.hole(self._statement())
@@ -865,13 +872,16 @@ def _lone_subst_pipeline(ulist: UList) -> UPipeline | None:
     return None
 
 
+Piece = Text | Hole | Pipe | Guard | Nest | Reindent
+
+
 class _Pieces:
     """The pieces of a region: the text of the source between its holes."""
 
     def __init__(self, text: str, cursor: int) -> None:
         self._text = text
         self._cursor = cursor
-        self._pieces: list[Text | Hole | Pipe | Guard | Nest | Shift] = []
+        self._pieces: list[Piece] = []
 
     def hole(self, hole: Hole) -> None:
         """A form at ``hole.span``, in place of its text."""
@@ -893,17 +903,17 @@ class _Pieces:
         self.drop(nest.span.start, nest.span.end)
         self._pieces.append(nest)
 
-    def shift(self, shift: Shift) -> None:
-        """A zero-width piece before the line that starts at ``shift.span``."""
-        self._cut(shift.span.start)
-        self._pieces.append(shift)
+    def reindent(self, reindent: Reindent) -> None:
+        """A clause line's indentation at ``reindent.span``, in place of its text."""
+        self.drop(reindent.span.start, reindent.span.end)
+        self._pieces.append(reindent)
 
     def drop(self, start: int, end: int) -> None:
         """The text from ``start`` to ``end`` is not part of the region."""
         self._cut(start)
         self._cursor = end
 
-    def finish(self, end: int) -> tuple[Text | Hole | Pipe | Guard | Nest | Shift, ...]:
+    def finish(self, end: int) -> tuple[Piece, ...]:
         self._cut(end)
         return tuple(self._pieces)
 

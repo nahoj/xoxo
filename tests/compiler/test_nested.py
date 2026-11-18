@@ -1,8 +1,9 @@
-"""One-line nested blocks lowered (T9.5, A§8.1, A§9.2, decision 95).
+"""One-line nested blocks lowered (T9.5, T12.3, A§8.1, A§9.2, decision 95).
 
 Two properties: a text with no nest point lowers exactly as before M9, and joining a
-header with its sole compound child on one line (as S§2 allows) leaves the AST that
-Python reads from the indented original unchanged.
+header with its sole compound child on one line (as S§2 allows), with the child's
+block and clauses at the columns it has there, leaves the AST that Python reads from
+the indented original unchanged.
 """
 
 import ast
@@ -22,14 +23,14 @@ from xoxo.compiler.lower import lower_module
 from xoxo.compiler.posmap import PosMap
 from xoxo.compiler.prewrite import PLACEHOLDER, Rewritten, _emit, _text, rewrite
 from xoxo.syntax import SourceFile, XoxoSyntaxError, parse
-from xoxo.syntax.nodes import Guard, Hole, Nest, Pipe, PRegion, Shift, Text
+from xoxo.syntax.nodes import Guard, Hole, Nest, Pipe, PRegion, Reindent, Text
 from xoxo.syntax.source import Span
 
 # --- no nest point, no change ---------------------------------------------------------
 
 
 def old_rewrite(region: PRegion, names: Any) -> Rewritten:
-    """``rewrite`` as it was before M9: no ``Nest``, no ``Shift``."""
+    """``rewrite`` as it was before M9: no ``Nest``, no ``Reindent``."""
     posmap = PosMap()
     holes: dict[str, Hole] = {}
     parts: list[str] = []
@@ -64,7 +65,7 @@ def test_no_nest_point_no_change(text: str) -> None:
         module = parse(SourceFile("t", text))
     except XoxoSyntaxError:
         return
-    if any(isinstance(p, Nest | Shift) for p in module.body.pieces):
+    if any(isinstance(p, Nest | Reindent) for p in module.body.pieces):
         return  # this text has a nest point (or a block under one)
     new = rewrite(module.body, itertools.count())
     old = old_rewrite(module.body, itertools.count())
@@ -76,30 +77,11 @@ def test_no_nest_point_no_change(text: str) -> None:
 
 # --- the collapse property ------------------------------------------------------------
 
-Slot = tuple[str, str | None]  # (the compound keyword, the last clause it took)
-
 
 @dataclass
 class Compound:
     kind: str
     clauses: list[tuple[str, list["Compound | str"]]]  # (header text, body)
-
-
-def accepts(slot: Slot, clause: str) -> bool:
-    """Python's rule, written again for the test: whether a statement that took
-    ``slot[1]`` last can take ``clause`` next."""
-    kind, last = slot
-    if kind == "if":
-        return last in (None, "elif") and clause in ("elif", "else")
-    if kind in ("for", "while"):
-        return last is None and clause == "else"
-    if kind == "try":
-        if last is None:
-            return clause in ("except", "finally")
-        if last == "except":
-            return clause in ("except", "else", "finally")
-        return last == "else" and clause == "finally"
-    return False
 
 
 def original(stmt: "Compound | str", indent: int) -> list[str]:
@@ -115,58 +97,31 @@ def original(stmt: "Compound | str", indent: int) -> list[str]:
     return lines
 
 
-def joined(
-    stmt: "Compound | str", width: int, outer: list[Slot], draw: Any
-) -> tuple[list[str], list[Slot]] | None:
-    """``stmt`` as lines (the first without its indentation) and the headers that stay
-    open after it; headers are joined with their sole compound child when that changes
-    nothing. None: its `else` would be taken for an outer header's (decision 93)."""
+def joined(stmt: "Compound | str", column: int, draw: Any) -> list[str]:
+    """``stmt`` as lines, the first without its indentation, the others indented by
+    their absolute columns. ``column`` is where its first line starts. A header is
+    joined with its sole child when ``draw`` says so: the child then starts at the
+    column after `header: ` and its clauses and block are written at its columns."""
     if isinstance(stmt, str):
-        return [stmt], []
-    pad = " " * width
+        return [stmt]
+    pad = " " * column
     lines: list[str] = []
-    alive: list[Slot] = []
     for index, (header, body) in enumerate(stmt.clauses):
-        clause = header.split()[0]
-        if (
-            clause == "else"
-            and stmt.kind != "if"
-            and any(accepts(slot, "else") for slot in outer)
-        ):
-            return None
-        last = clause if index else None
         text = (pad if index else "") + header + ":"
         child = body[0] if len(body) == 1 else None
-        sub = None
         if isinstance(child, Compound) and draw(st.booleans()):
-            sub = joined(child, width, [*outer, (stmt.kind, last)], draw)
-            following = (
-                stmt.clauses[index + 1][0].split()[0]
-                if index + 1 < len(stmt.clauses)
-                else None
-            )
-            if (
-                sub is not None
-                and following is not None
-                and any(accepts(slot, following) for slot in sub[1])
-            ):
-                sub = None  # the child would take the next clause
-        if sub is not None:
-            lines.append(text + " " + sub[0][0])
-            lines.extend(sub[0][1:])
-            alive = [(stmt.kind, last), *sub[1]]
+            sub = joined(child, column + len(header) + 2, draw)
+            lines.append(text + " " + sub[0])
+            lines.extend(sub[1:])
         elif isinstance(child, str) and draw(st.booleans()):
             lines.append(text + " " + child)
-            alive = [(stmt.kind, last)]
         else:
             lines.append(text)
             for item in body:
-                result = joined(item, width + 4, [], draw)
-                assert result is not None
-                lines.append(" " * (width + 4) + result[0][0])
-                lines.extend(result[0][1:])
-            alive = [(stmt.kind, last)]
-    return lines, alive
+                sub = joined(item, column + 4, draw)
+                lines.append(" " * (column + 4) + sub[0])
+                lines.extend(sub[1:])
+    return lines
 
 
 @st.composite
@@ -230,9 +185,7 @@ def test_collapsed_blocks_read_as_the_original(data: st.DataObject) -> None:
     expected = ast.dump(ast.parse("\n".join(lines) + "\n"))
     out: list[str] = []
     for stmt in program:
-        result = joined(stmt, 0, [], data.draw)
-        assert result is not None
-        out.extend(result[0])
+        out.extend(joined(stmt, 0, data.draw))
     text = "\n".join(out) + "\n"
     assert lowered_dump(text) == expected, text
 
@@ -240,19 +193,30 @@ def test_collapsed_blocks_read_as_the_original(data: st.DataObject) -> None:
 # --- the lowering of the examples --------------------------------------------------------
 
 REWRITTEN = [
-    ("if a: if b: x()", "if a:\n\tif b: x()"),
-    ("if a: @ if b: x()", "if a:\n\tif b: x()"),
-    ("if a: if b: x()\nelse: y()", "if a:\n\tif b: x()\n\telse: y()"),
+    ("if a: if b: x()", "if a:\n      if b: x()"),
+    ("if a: @ if b: x()", "if a:\n        if b: x()"),
+    ("if a: if b: x()\nelse: y()", "if a:\n      if b: x()\nelse: y()"),
     (
-        "if a: for x in y:\n    f(x)\n    g(x)\nh()",
-        "if a:\n\tfor x in y:\n\t    f(x)\n\t    g(x)\nh()",
+        "if a: for x in y:\n          f(x)\n          g(x)\nh()",
+        "if a:\n      for x in y:\n          f(x)\n          g(x)\nh()",
     ),
-    ("with a: for x in y: if x: f()", "with a:\n\tfor x in y:\n\t\tif x: f()"),
-    ("if a: \\\n  if b: x()", "if a:\n\tif b: x()"),
     (
-        "def f():\n    if a: if b: x()\n    else: y()",
-        "def f():\n    if a:\n\t    if b: x()\n\t    else: y()",
+        "with a: for x in y: if x: f()",
+        "with a:\n        for x in y:\n                    if x: f()",
     ),
+    ("if a: \\\n  if b: x()", "if a:\n  if b: x()"),
+    (
+        "def f():\n    if a: if b: x()\n          else: y()",
+        "def f():\n    if a:\n          if b: x()\n          else: y()",
+    ),
+    ("if a: if b: x() else: y()", "if a:\n      if b: x()\n      else: y()"),
+    (
+        "if a: for f in fs: g(f) else: y()",
+        "if a:\n      for f in fs: g(f)\n      else: y()",
+    ),
+    ("try: x() except OSError: y()", "try: x()\nexcept OSError: y()"),
+    ("@ if a: x()\n  else: y()", "if a: x()\nelse: y()"),
+    ("@ if a:\n    x()\n  else:\n    y()", "if a:\n    x()\nelse:\n    y()"),
 ]  # fmt: skip
 
 

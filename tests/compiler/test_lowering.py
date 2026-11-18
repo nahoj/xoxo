@@ -971,7 +971,27 @@ NESTED_GOLDEN = [
         "@ if a: $ ls",
         "if a:\n    O.check(O.run([O.cmd(['ls'])]))",
     ),
-    ("if a: if b: x()\nelse: y()", "if a:\n    if b:\n        x()\n    else:\n        y()"),
+    ("if a: if b: x()\nelse: y()", "if a:\n    if b:\n        x()\nelse:\n    y()"),
+    (  # a clause on the same line: the innermost header that takes it (decision 102)
+        "if a: if b: x() else: y()",
+        "if a:\n    if b:\n        x()\n    else:\n        y()",
+    ),
+    (
+        "if a: for f in fs: g(f)\nelse: y()",
+        "if a:\n    for f in fs:\n        g(f)\nelse:\n    y()",
+    ),
+    (
+        "if a: for f in fs: g(f)\n      else: y()",
+        "if a:\n    for f in fs:\n        g(f)\n    else:\n        y()",
+    ),
+    (
+        "@ if a: x()\n  else: y()",
+        "if a:\n    x()\nelse:\n    y()",
+    ),
+    (
+        "try: x() except OSError: y()",
+        "try:\n    x()\nexcept OSError:\n    y()",
+    ),
     (
         "if $ test -d build: for f in $(ls build) |> .split(): $ rm build/@(f)",
         "if O.run([O.cmd(['test', '-d', 'build'])]):\n"
@@ -989,11 +1009,11 @@ NESTED_GOLDEN = [
         "except Exception as e:\n    print(e)",
     ),
     (  # a block after a nested line, then a clause after that block
-        "if a: for x in y:\n    f(x)\n    g(x)\nelif c: h()\nz()",
+        "if a: for x in y:\n          f(x)\n          g(x)\nelif c: h()\nz()",
         "if a:\n    for x in y:\n        f(x)\n        g(x)\nelif c:\n    h()\nz()",
     ),
-    (  # in a def body, and tab-indented
-        "def f():\n    if a: if b: x()\n    else: y()",
+    (  # in a def body; a nest point after tabs
+        "def f():\n    if a: if b: x()\n          else: y()",
         "def f():\n    if a:\n        if b:\n            x()\n        else:\n            y()",
     ),
     (

@@ -935,33 +935,47 @@ def test_pipeline_errors(text: str, message: str, span: tuple[int, int]) -> None
     assert (diagnostic.span.start, diagnostic.span.end) == span
 
 
-# One-line nested blocks (T9.5): `(nest d)` and `(shift d)` pieces of the module region
+# One-line nested blocks (T9.5, T12.3): `(nest "indent")` and `(reindent "indent")`
+# pieces of the module region
+SP6, SP8, SP13, SP20 = (" " * n for n in (6, 8, 13, 20))
 NESTED_TABLE = [
-    ("if a: if b: x()", '(module "if a:" (nest 1) "if b: x()")'),
+    ("if a: if b: x()", f'(module "if a:" (nest "{SP6}") "if b: x()")'),
     (
         "if a: if b: x()\nelse: y()",
-        '(module "if a:" (nest 1) "if b: x()\\n" (shift 1) "else: y()")',
+        f'(module "if a:" (nest "{SP6}") "if b: x()\\nelse: y()")',
     ),
     (
-        "if a: for x in y:\n    f(x)\nh()",
-        '(module "if a:" (nest 1) "for x in y:\\n" (shift 1) "    f(x)\\nh()")',
+        "if a: for x in y:\n          f(x)\nh()",
+        f'(module "if a:" (nest "{SP6}") "for x in y:\\n          f(x)\\nh()")',
     ),
     (
         "with a: for x in y: if x: f()",
-        '(module "with a:" (nest 1) "for x in y:" (nest 2) "if x: f()")',
+        f'(module "with a:" (nest "{SP8}") "for x in y:" (nest "{SP20}") "if x: f()")',
     ),
-    ("if a: \\\n  if b: x()", '(module "if a:" (nest 1) "if b: x()")'),
+    ("if a: \\\n  if b: x()", '(module "if a:" (nest "  ") "if b: x()")'),
     # the statement after the colon is simple or U: no nest point
     ("if a: x()", '(module "if a: x()")'),
     ("for f in fs: $ rm f", f'(module "for f in fs: " {ls("rm", "f")})'),
     (
         "for f in fs: if f: $ rm f",
-        f'(module "for f in fs:" (nest 1) "if f: " {ls("rm", "f")})',
+        f'(module "for f in fs:" (nest "{SP13}") "if f: " {ls("rm", "f")})',
     ),
     (
-        "for f in fs: if f:\n    $ rm f",
-        f'(module "for f in fs:" (nest 1) "if f:\\n" (shift 1) "    " {ls("rm", "f")})',
+        "for f in fs: if f:\n                 $ rm f",
+        f'(module "for f in fs:" (nest "{SP13}") "if f:\\n                 " '
+        f'{ls("rm", "f")})',
     ),
+    # a clause after a statement of its line: a nest point before its marker
+    (
+        "if a: if b: x() else: y()",
+        f'(module "if a:" (nest "{SP6}") "if b: x()" (nest "{SP6}") "else: y()")',
+    ),
+    (
+        "try: x() except E: y()",
+        '(module "try: x()" (nest "") "except E: y()")',
+    ),
+    # a clause line of an `@ ` header is reindented to the header's
+    ("@ if a: x()\n  else: y()", '(module "if a: x()\\n" (reindent "") "else: y()")'),
 ]  # fmt: skip
 
 
@@ -970,17 +984,17 @@ def test_nested_lines(text: str, expected: str) -> None:
     assert p(text) == expected
 
 
-ORDER = "if a: for x in y: f(x)\nelse: z()"
+ORDER = "if a: x() else: y()\nelse: z()"
 
 
 def test_the_error_that_starts_first_is_raised() -> None:
-    """T10.0c (A§8.1): the parser's error of line 1, not the plan's of line 3."""
+    """T10.0c (A§8.1): the parser's error of line 1, not the plan's of line 2."""
     with pytest.raises(XoxoSyntaxError, match="missing command"):
         p(f"> f\n{ORDER}")
-    with pytest.raises(XoxoSyntaxError, match="would belong to the `for` loop"):
+    with pytest.raises(XoxoSyntaxError, match="has its `else` already"):
         p(f"{ORDER}\n> f")
 
 
 def test_the_first_nesting_diagnostic_is_an_error() -> None:
-    with pytest.raises(XoxoSyntaxError, match="would belong to the `for` loop"):
-        p("if a: for x in y: f(x)\nelse: z()")
+    with pytest.raises(XoxoSyntaxError, match="has its `else` already"):
+        p("if a: x() else: y()\nelse: z()")

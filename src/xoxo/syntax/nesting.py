@@ -1,9 +1,15 @@
-"""The nesting plan of one-line nested blocks (ARCHITECTURE.md §8.1, decisions 91-93).
+"""The nesting plan of one-line nested blocks (ARCHITECTURE.md §8.1, decisions 92-95,
+102-104).
 
-``plan`` reads the parser's tokens and says on which depth each logical line goes and
-where a compound statement that follows a header colon starts a line of its own. It
-never decides a mode and never reports what Python reports: only decision 93's error is
-its own. A text with no nest point has an empty plan.
+``plan`` reads the parser's tokens and says where the Python text needs a new line of
+its own: after a header colon that is followed by a compound statement (a *nest point*),
+before a clause that follows a statement on the same line, and at the start of a clause
+line that lines up with a header written after `@ `. It keeps one stack like Python's
+indentation stack over the rewritten text, so a clause on a later line binds to the
+header at its column, as it would in the text written out. It never decides a mode and
+reports only what Python cannot see (errors E1-E4): about headers that are nested or
+written after `@ `, or that took a same-line clause. A text with none of these has an
+empty plan.
 """
 
 import itertools
@@ -18,142 +24,294 @@ from xoxo.syntax.tokens import Tok, Token
 _LOOPS = frozenset({"for", "while"})
 _STATEMENT_MARKERS = (Tok.STMT_U, Tok.STMT_P)
 
+# The clauses a compound statement can ever take (for the wording of E2).
+_TAKES = {
+    "if": frozenset({"elif", "else"}),
+    "for": frozenset({"else"}),
+    "while": frozenset({"else"}),
+    "try": frozenset({"except", "else", "finally"}),
+}
+
 
 @dataclass(frozen=True, slots=True)
 class NestPlan:
     """What the parser needs to nest a text. ``nests`` maps the index (in the token
-    list given to ``plan``) of a header colon that is a nest point to (the depth of the
-    statement after it, the indentation text of its line); ``shifts`` maps the index of
-    the first token of a logical line to its depth, when that is more than 0."""
+    list given to ``plan``) of a header colon that is a nest point, or of the statement
+    marker of a same-line clause, to the indentation text of the new line;
+    ``reindents`` maps the index of the first token of a clause line (its `INDENT`,
+    else its marker) to its new indentation text."""
 
-    nests: Mapping[int, tuple[int, str]] = field(default_factory=dict)
-    shifts: Mapping[int, int] = field(default_factory=dict)
+    nests: Mapping[int, str] = field(default_factory=dict)
+    reindents: Mapping[int, str] = field(default_factory=dict)
     diagnostics: tuple[Diagnostic, ...] = ()
 
 
 @dataclass(slots=True)
-class _Slot:
-    """A header still open at a width: it may take a clause."""
+class _Entry:
+    """An entry of the stack: the statement that last started at a width, like an
+    entry of Python's indentation stack over the rewritten text."""
 
-    kind: str  # the compound keyword (`async`'s is the word after it)
-    depth: int
-    start: int  # source offset of its keyword (for the message's line number)
+    width: int  # in the rewritten text
+    column: int  # of the statement's keyword in the source (after an `@ `)
+    indent: str  # the rewritten indentation text
+    kind: str  # the compound keyword (`async`'s is the word after it); "" if simple
+    line: int  # of the keyword, for messages
     last: str | None = None  # the last clause it took
-
-
-@dataclass(slots=True)
-class _Level:
-    """The lines at one width, like an entry of Python's indentation stack."""
-
-    width: int
-    base: int  # the depth of an ordinary line here
-    slots: list[_Slot] = field(default_factory=list)
-    open_block: bool = False  # the last line here ended with a header colon
-    inner: int = 0  # the depth of that line's innermost header
+    special: bool = False  # nested, after `@ `, or its line has a nest or a clause
 
 
 @dataclass(slots=True)
 class _Statement:
     marker: int  # token index of its STMT_U / STMT_P
+    keyword: int  # token index of its first word (after an `@ `)
+    sigil: bool  # written after `@ `
     kind: str  # the compound keyword when it is a header, else ""
     colon: int  # token index of its HEADER_COLON, or -1
-    after_colon: bool  # it follows a header colon on its line
-    depth: int = 0
+    after_colon: bool  # it follows a header colon
+    same_line: bool  # it follows a statement's last token: a clause (decision 102)
+
+
+class _Plan:
+    """The state of one ``plan`` call."""
+
+    def __init__(self, text: str, tokens: list[Token]) -> None:
+        self.text = text
+        self.tokens = tokens
+        self.stack: list[_Entry] = []
+        self.pending: _Entry | None = None  # the last line ended with its header colon
+        self.nests: dict[int, str] = {}
+        self.reindents: dict[int, str] = {}
+        self.diagnostics: list[Diagnostic] = []
+
+    def run(self) -> NestPlan:
+        first = 0
+        for end, token in enumerate(self.tokens):
+            if token.kind is Tok.NEWLINE:
+                self.line(first, end)
+                first = end + 1
+        self.line(first, len(self.tokens))
+        return NestPlan(self.nests, self.reindents, tuple(self.diagnostics))
+
+    # --- one logical line ----------------------------------------------------------
+
+    def line(self, first: int, end: int) -> None:
+        """The logical line ``tokens[first:end]``: its place on the stack, its nest
+        points and same-line clauses."""
+        tokens = self.tokens
+        statements = self.statements(first, end)
+        if not statements:
+            return  # blank, comment only, or `@@`
+        indented = tokens[first].kind is Tok.INDENT
+        indent = self.text[tokens[first].start : tokens[first].end] if indented else ""
+        width = _indent_width(indent)
+        head = statements[0]
+        entry: _Entry | None = None
+        if head.kind in CLAUSE_KEYWORDS and head.colon >= 0:
+            entry = self.bind_clause_line(head, first, width)
+        else:
+            self.check_block(head, width)
+        if entry is None:
+            entry = self.place(head, width, indent)
+        base = next(i for i, e in enumerate(self.stack) if e is entry)
+        current = entry.indent  # the rewritten indentation of the line being written
+        header = entry if head.colon >= 0 else None
+        for previous, statement in itertools.pairwise(statements):
+            if statement.after_colon and statement.kind and previous.colon >= 0:
+                current = self.nest_point(statement, current, base)
+                header = self.stack[-1]
+            elif statement.same_line and statement.kind in CLAUSE_KEYWORDS:
+                bound = self.same_line_clause(statement, base)
+                if bound is not None:
+                    current = bound.indent
+                    header = bound
+        ends_with_colon = _last_significant(tokens, first, end) is Tok.HEADER_COLON
+        self.pending = header if ends_with_colon and header is not None else None
+
+    def place(self, head: _Statement, width: int, indent: str) -> _Entry:
+        """The line's first statement on the stack, as Python's indentation stack
+        takes a line: entries wider than it go, one of its width is replaced."""
+        stack = self.stack
+        while stack and stack[-1].width > width:
+            stack.pop()
+        entry = self.new_entry(head, width, indent)
+        if stack and stack[-1].width == width:
+            stack[-1] = entry
+        else:
+            stack.append(entry)
+        return entry
+
+    def new_entry(self, head: _Statement, width: int, indent: str) -> _Entry:
+        keyword = self.tokens[head.keyword]
+        return _Entry(
+            width,
+            _column(self.text, keyword.start),
+            indent,
+            head.kind if head.kind not in CLAUSE_KEYWORDS else "",
+            self.line_of(keyword),
+            special=head.sigil and bool(head.kind),
+        )
+
+    def check_block(self, head: _Statement, width: int) -> None:
+        """E3: the block of a nested or `@ ` header is indented past its column."""
+        header = self.pending
+        if header is None or not header.special or width > header.column:
+            return
+        column = header.column
+        message = (
+            f"the block of `{header.kind}` (line {header.line}) "
+            f"must be indented past its column {column}"
+        )
+        hint = f"indent it to column {column + 4}"
+        self.report(self.tokens[head.marker + 1], message, hint)
+
+    # --- clause lines --------------------------------------------------------------
+
+    def bind_clause_line(
+        self, head: _Statement, first: int, width: int
+    ) -> _Entry | None:
+        """A clause on a line of its own: the entry whose keyword is at its column.
+        Returns the entry, or None when none takes it (E1, E2: reported when the
+        plan can see more than Python does)."""
+        keyword = self.tokens[head.keyword]
+        column = _column(self.text, keyword.start)
+        clause = head.kind
+        stack = self.stack
+        found = next(
+            (
+                i
+                for i in range(len(stack) - 1, -1, -1)
+                if _is_header_at(stack[i], column)
+            ),
+            None,
+        )
+        seen = head.sigil or any(entry.special for entry in stack)
+        if found is None:
+            if seen:
+                self.report_no_header(keyword, clause, column)
+            return None
+        entry = stack[found]
+        if not _accepts(entry, clause):
+            if entry.special or head.sigil:
+                self.report(keyword, _refusal(entry, clause))
+            return None
+        del stack[found + 1 :]
+        entry.last = clause
+        if width != entry.width:
+            self.reindents[first] = entry.indent
+        return entry
+
+    def report_no_header(self, keyword: Token, clause: str, column: int) -> None:
+        taker = next(
+            (e for e in reversed(self.stack) if e.kind and _accepts(e, clause)), None
+        )
+        if taker is not None:
+            hint = (
+                f"the `{taker.kind}` of line {taker.line} "
+                f"starts at column {taker.column}"
+            )
+        else:
+            hint = "write it at the column of its header"
+        self.report(keyword, f"this `{clause}` lines up with no header", hint)
+
+    # --- later statements of the line ----------------------------------------------
+
+    def nest_point(self, statement: _Statement, current: str, base: int) -> str:
+        """A header after a header colon: a line of its own, at its column."""
+        keyword = self.tokens[statement.keyword]
+        column = _column(self.text, keyword.start)
+        indent = current + " " * max(column - _indent_width(current), 1)
+        self.mark_special(base)
+        self.nests[statement.marker - 1] = indent
+        self.stack.append(
+            _Entry(
+                _indent_width(indent),
+                column,
+                indent,
+                statement.kind,
+                self.line_of(keyword),
+                special=True,
+            )
+        )
+        return indent
+
+    def same_line_clause(self, statement: _Statement, base: int) -> _Entry | None:
+        """A clause after a statement of its line: the innermost header of the line
+        that takes it (decision 102); none: E4."""
+        stack = self.stack
+        keyword = self.tokens[statement.keyword]
+        clause = statement.kind
+        found = next(
+            (
+                i
+                for i in range(len(stack) - 1, base - 1, -1)
+                if stack[i].kind and _accepts(stack[i], clause)
+            ),
+            None,
+        )
+        if found is None:
+            self.report(keyword, f"no header of this line takes `{clause}`")
+            return None
+        self.mark_special(base)
+        del stack[found + 1 :]
+        entry = stack[found]
+        entry.last = clause
+        self.nests[statement.marker] = entry.indent
+        return entry
+
+    def mark_special(self, base: int) -> None:
+        for entry in self.stack[base:]:
+            entry.special = True
+
+    # --- helpers -------------------------------------------------------------------
+
+    def report(self, token: Token, message: str, hint: str | None = None) -> None:
+        self.diagnostics.append(Diagnostic(Span(token.start, token.end), message, hint))
+
+    def line_of(self, token: Token) -> int:
+        return self.text.count("\n", 0, token.start) + 1
+
+    def statements(self, first: int, end: int) -> list[_Statement]:
+        tokens = self.tokens
+        markers = [i for i in range(first, end) if tokens[i].kind in _STATEMENT_MARKERS]
+        result: list[_Statement] = []
+        for position, marker in enumerate(markers):
+            stop = markers[position + 1] if position + 1 < len(markers) else end
+            colon = next(
+                (i for i in range(marker, stop) if tokens[i].kind is Tok.HEADER_COLON),
+                -1,
+            )
+            sigil = marker + 1 < stop and tokens[marker + 1].kind is Tok.OPEN_P
+            keyword = min(marker + (2 if sigil else 1), len(tokens) - 1)
+            kind = self.header_kind(keyword, stop) if colon >= 0 else ""
+            before = tokens[marker - 1].kind if position else None
+            after = before is Tok.HEADER_COLON
+            same_line = position > 0 and before not in (Tok.HEADER_COLON, Tok.SEMI)
+            result.append(
+                _Statement(marker, keyword, sigil, kind, colon, after, same_line)
+            )
+        return result
+
+    def header_kind(self, keyword: int, stop: int) -> str:
+        """The keyword of a header; for `async`, the word after it."""
+        tokens = self.tokens
+        word = self.text[tokens[keyword].start : tokens[keyword].end]
+        if word == "async" and keyword + 1 < stop:
+            return self.text[tokens[keyword + 1].start : tokens[keyword + 1].end]
+        return word
 
 
 def plan(text: str, tokens: list[Token]) -> NestPlan:
     """The nesting plan of ``text`` from its parser tokens (no ``CONT``)."""
-    nests: dict[int, tuple[int, str]] = {}
-    shifts: dict[int, int] = {}
-    diagnostics: list[Diagnostic] = []
-    levels = [_Level(0, 0)]
-    first = 0
-    for end, token in enumerate(tokens):
-        if token.kind is Tok.NEWLINE:
-            _line(text, tokens, first, end, levels, nests, shifts, diagnostics)
-            first = end + 1
-    _line(text, tokens, first, len(tokens), levels, nests, shifts, diagnostics)
-    return NestPlan(nests, shifts, tuple(diagnostics))
+    return _Plan(text, tokens).run()
 
 
-def _line(
-    text: str,
-    tokens: list[Token],
-    first: int,
-    end: int,
-    levels: list[_Level],
-    nests: dict[int, tuple[int, str]],
-    shifts: dict[int, int],
-    diagnostics: list[Diagnostic],
-) -> None:
-    """The logical line ``tokens[first:end]``: its depth, its nest points."""
-    statements = _statements(text, tokens, first, end)
-    if not statements:
-        return  # blank, comment only, or `@@`
-    indent = tokens[first].kind is Tok.INDENT
-    width = _width(text, tokens[first]) if indent else 0
-    while levels[-1].width > width:
-        levels.pop()
-    top = levels[-1]
-    if top.width < width:
-        base = top.inner if top.open_block else top.base
-        top = _Level(width, base)
-        levels.append(top)
-    indent_text = text[tokens[first].start : tokens[first].end] if indent else ""
-
-    head = statements[0]
-    if head.kind in CLAUSE_KEYWORDS and head.colon >= 0:
-        head.depth = _bind_clause(text, tokens, top, head, diagnostics)
-    else:
-        head.depth = top.base
-        top.slots = [_slot(text, tokens, head)] if head.kind else []
-    if head.depth > 0:
-        shifts[first] = head.depth
-    for previous, statement in itertools.pairwise(statements):
-        if statement.after_colon and statement.kind and previous.colon >= 0:
-            statement.depth = previous.depth + 1
-            nests[previous.colon] = (statement.depth, indent_text)
-            top.slots.append(_slot(text, tokens, statement))
-    top.open_block = _last_significant(tokens, first, end) is Tok.HEADER_COLON
-    top.inner = _innermost_depth(statements) if top.open_block else 0
+def _is_header_at(entry: _Entry, column: int) -> bool:
+    return bool(entry.kind) and entry.column == column
 
 
-def _innermost_depth(statements: list[_Statement]) -> int:
-    """The depth of the last header of the line: the block after it is its own."""
-    for statement in reversed(statements):
-        if statement.colon >= 0:
-            return statement.depth
-    return 0
-
-
-def _bind_clause(
-    text: str,
-    tokens: list[Token],
-    level: _Level,
-    head: _Statement,
-    diagnostics: list[Diagnostic],
-) -> int:
-    """The depth of a clause line: that of the innermost open header that takes the
-    clause (the slots after it close). No header takes it: Python reports it."""
-    slots = level.slots
-    for index in range(len(slots) - 1, -1, -1):
-        slot = slots[index]
-        if not _accepts(slot, head.kind):
-            continue
-        if head.kind == "else" and slot.kind != "if":
-            outer = next((s for s in slots[:index] if _accepts(s, "else")), None)
-            if outer is not None:
-                diagnostics.append(_ambiguous(text, tokens, head, slot, outer))
-        del slots[index + 1 :]
-        slot.last = head.kind
-        return slot.depth
-    level.slots = [_Slot(head.kind, level.base, tokens[head.marker].start, head.kind)]
-    return level.base
-
-
-def _accepts(slot: _Slot, clause: str) -> bool:
-    """A§8.1's accept table: whether ``slot`` can take ``clause`` now."""
-    kind, last = slot.kind, slot.last
+def _accepts(entry: _Entry, clause: str) -> bool:
+    """A§8.1's accept table: whether the statement of ``entry`` can take ``clause``."""
+    kind, last = entry.kind, entry.last
     if kind == "if":
         return last in (None, "elif") and clause in ("elif", "else")
     if kind in _LOOPS:
@@ -167,73 +325,25 @@ def _accepts(slot: _Slot, clause: str) -> bool:
     return False
 
 
-def _ambiguous(
-    text: str, tokens: list[Token], head: _Statement, slot: _Slot, outer: _Slot
-) -> Diagnostic:
-    """Decision 93 (interim): this `else` goes to a loop or a `try` while an outer
-    header of its line takes it too."""
-    token = _keyword_token(tokens, head.marker)
-    line = text.count("\n", 0, slot.start) + 1
-    what = "`try` statement" if slot.kind == "try" else f"`{slot.kind}` loop"
-    message = (
-        f"this `else` would belong to the {what} of line {line}, "
-        f"not to the `{outer.kind}`"
-    )
-    inner = "`try`" if slot.kind == "try" else f"`{slot.kind}` loop"
-    hint = (
-        f"write the {inner} on its own line for its `else`, "
-        f"or the body of the `{outer.kind}` on the next lines"
-    )
-    return Diagnostic(Span(token.start, token.end), message, hint)
+def _refusal(entry: _Entry, clause: str) -> str:
+    """E2: why the header at the clause's column does not take it."""
+    where = f"the `{entry.kind}` of line {entry.line}"
+    if clause in _TAKES.get(entry.kind, frozenset()) and entry.last is not None:
+        return f"{where} has its `{entry.last}` already"
+    return f"{where} takes no `{clause}`"
 
 
-def _statements(
-    text: str, tokens: list[Token], first: int, end: int
-) -> list[_Statement]:
-    markers = [i for i in range(first, end) if tokens[i].kind in _STATEMENT_MARKERS]
-    result: list[_Statement] = []
-    for position, marker in enumerate(markers):
-        stop = markers[position + 1] if position + 1 < len(markers) else end
-        colon = next(
-            (i for i in range(marker, stop) if tokens[i].kind is Tok.HEADER_COLON), -1
-        )
-        kind = _header_kind(text, tokens, marker, stop) if colon >= 0 else ""
-        after = marker > first and tokens[marker - 1].kind is Tok.HEADER_COLON
-        result.append(_Statement(marker, kind, colon, after))
-    return result
-
-
-def _keyword_token(tokens: list[Token], marker: int) -> Token:
-    """The first word of the statement at ``marker`` (after an `@ ` sigil)."""
-    i = marker + 1
-    if tokens[i].kind is Tok.OPEN_P:
-        i += 1
-    return tokens[i]
-
-
-def _header_kind(text: str, tokens: list[Token], marker: int, stop: int) -> str:
-    """The keyword of a header; for `async`, the word after it."""
-    i = marker + 1
-    if tokens[i].kind is Tok.OPEN_P:
-        i += 1
-    word = text[tokens[i].start : tokens[i].end]
-    if word == "async" and i + 1 < stop:
-        return text[tokens[i + 1].start : tokens[i + 1].end]
-    return word
-
-
-def _slot(text: str, tokens: list[Token], statement: _Statement) -> _Slot:
-    return _Slot(
-        statement.kind, statement.depth, _keyword_token(tokens, statement.marker).start
-    )
-
-
-def _width(text: str, indent: Token) -> int:
+def _indent_width(indent: str) -> int:
     """The width of an indentation, tabs to the next multiple of 8 (Python's rule)."""
     width = 0
-    for char in text[indent.start : indent.end]:
+    for char in indent:
         width = (width // 8 + 1) * 8 if char == "\t" else width + 1
     return width
+
+
+def _column(text: str, offset: int) -> int:
+    """The column of ``offset`` on its physical line, tabs to the next multiple of 8."""
+    return _indent_width(text[text.rfind("\n", 0, offset) + 1 : offset])
 
 
 def _last_significant(tokens: list[Token], first: int, end: int) -> Tok | None:
