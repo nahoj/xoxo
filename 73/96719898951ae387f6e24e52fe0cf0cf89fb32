@@ -1,0 +1,58 @@
+XONSH.md
+  s_ed4e6d14fca635::t_ddd27be4758b36 11
+  s_ed4e6d14fca635::t_65095b0a6604e9 12-14
+  s_ed4e6d14fca635::t_23345bd7c65e8c 9-10,95,173,176,181
+  s_ed4e6d14fca635::t_bd4668cea0c17e 66
+TASKS.md
+  s_ed4e6d14fca635::t_7bf9994007b5d9 2251-2252
+  s_ed4e6d14fca635::t_e14302faf6b02b 2485,2506
+  s_ed4e6d14fca635::t_0ef1341615b2c6 2428-2429
+  s_ed4e6d14fca635::t_4b0961bb1acf58 4-5,44,1942-2038,2040-2120,2124-2218,2220-2250,2253-2427,2430-2484,2486-2505,2507-2645
+  s_ed4e6d14fca635::t_e367a89888c371 2039,2121-2123,2219
+ARCHITECTURE.md
+  s_ed4e6d14fca635::t_cd9ac36db5652b 832
+  s_ed4e6d14fca635::t_4d258964e6f91e 1218,1230-1233
+  s_ed4e6d14fca635::t_acc9652507e783 168
+  s_ed4e6d14fca635::t_358a3b1ed24dd2 220-221
+  s_ed4e6d14fca635::t_141ed14b3dab9b 940-941,967,974-978
+  s_ed4e6d14fca635::t_2e0da226b2463e 1057-1059,1077-1080
+  s_ed4e6d14fca635::t_d154d43fc65089 829-831,833-835
+  s_ed4e6d14fca635::t_44f09abbdbd36e 269,278,280,297
+  s_ed4e6d14fca635::t_affc26b926946e 277
+  s_ed4e6d14fca635::t_aed46e15840d8e 552-562
+  s_ed4e6d14fca635::t_8e47bab9ccd1d1 893-897
+  s_ed4e6d14fca635::t_ced24f4ae8f294 1129-1142,1144,1152-1158,1167-1171,1177-1181
+  s_ed4e6d14fca635::t_8a6b2571d1963c 1600-1601,1604,1610,1640,1642-1647,1655,1667-1668,1671-1672,1678
+  s_ed4e6d14fca635::t_82391313cf6d16 1791-1798
+  s_ed4e6d14fca635::t_c47e2946389901 1821-1823
+  s_ed4e6d14fca635::t_ba6670bcbbbb43 659-666
+  s_ed4e6d14fca635::t_a5706d4621b4f2 819-828
+  s_ed4e6d14fca635::t_e367a89888c371 275
+  s_ed4e6d14fca635::t_096319c369d55c 258,309
+  s_ed4e6d14fca635::t_be8682f2ea1c30 796-800
+  s_ed4e6d14fca635::t_1a9e5943a5d62b 646-647
+  s_ed4e6d14fca635::t_d9f3321f7050c0 10-12
+  s_ed4e6d14fca635::t_4949b4b5633348 1391-1393,1438
+  s_ed4e6d14fca635::t_4c5de3098aa11d 648-649,1790
+  s_ed4e6d14fca635::t_7cfc812fd3c68d 675-678
+  s_ed4e6d14fca635::t_c0d41178fd2b7b 1269-1273,1276-1287,1290-1294,1307-1308,1312-1360
+  s_ed4e6d14fca635::t_c126c3bd698759 210
+NOTES/STATUS.md
+  s_ed4e6d14fca635::t_65ea5a2568f73a 3-4,12-16,27-50,63-85,89-98,106,108,114-116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7396719898951ae387f6e24e52fe0cf0cf89fb32",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
