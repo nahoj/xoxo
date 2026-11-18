@@ -3,6 +3,7 @@
 import re
 
 from xoxo.completion.contexts import EnvVar
+from xoxo.completion.rank import matches
 from xoxo.completion.results import Candidate, ProviderResult
 from xoxo.completion.sources import Sources
 
@@ -15,7 +16,7 @@ def provide(ctx: EnvVar, sources: Sources) -> ProviderResult:
     names = (
         name
         for name in sources.env_names()
-        if name.startswith(ctx.prefix) and _NAME.match(name)
+        if matches(name, ctx.prefix) and _NAME.match(name)
     )
     return ProviderResult(
         tuple(

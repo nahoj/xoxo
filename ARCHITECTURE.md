@@ -1636,13 +1636,12 @@ marker `carapace: timed out` / `carapace: failed` (criterion P4); a missing bina
 
 ### 13.6 Ranking and insertion (`completion.rank`, `completion.quoting`)
 
-- Prefix match (case-sensitive; smart-case later). No silent fuzzy tier. M8 (T8.7,
-  decision 86): smart case for in-process kinds: a prefix with no uppercase letter
+- Prefix match, smart case (T8.7, decision 86; `rank.tier`). No silent fuzzy tier. Smart case for in-process kinds: a prefix with no uppercase letter
   also matches case-insensitively (`readme⇥` finds `README.md`), as a second tier
   after the exact-case matches; a prefix with an uppercase letter matches exactly.
   Insertion replaces the typed word with the candidate's own spelling. Carapace keeps
   its own matching (it filters by prefix itself).
-- Sort key `(hidden, provider_rank, name.casefold(), name)`; `hidden` = leading `_` or
+- Sort key `(tier, hidden, provider_rank, name.casefold(), name)`, tier 0 exact case, 1 other case (carapace's values are matched exactly, tier 0); `hidden` = leading `_` or
   `.`, shown only when the prefix starts with it; `provider_rank` keeps carapace's order
   when it declares one. The sort is total.
 - U insertion (study §4.7): no quote and no specials → as is; whitespace or many

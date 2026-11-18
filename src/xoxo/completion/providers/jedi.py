@@ -23,6 +23,7 @@ from typing import Any
 
 from xoxo.completion.contexts import Expr, Py, Shadow
 from xoxo.completion.providers._static import importable, instance_dict
+from xoxo.completion.rank import matches
 from xoxo.completion.results import Candidate, ProviderResult
 from xoxo.completion.sources import Sources
 from xoxo.config import config
@@ -60,9 +61,7 @@ def provide(ctx: Py, sources: Sources) -> ProviderResult:
     except TimeoutError:
         return ProviderResult(marker=TIMED_OUT)
     candidates = tuple(
-        Candidate(name, "py", kind)
-        for name, kind in found
-        if name.startswith(ctx.prefix)
+        Candidate(name, "py", kind) for name, kind in found if matches(name, ctx.prefix)
     )
     marker = None
     if not candidates and undeclared:

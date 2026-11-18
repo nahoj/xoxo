@@ -2723,7 +2723,7 @@ user code (A§13.9).
 - [x] T8.4 Shadow Python (`completion.shadow`)
 - [x] T8.5 jedi provider
 - [x] T8.6 jedi through value-pipe stages
-- [ ] T8.7 Smart case
+- [x] T8.7 Smart case
 - [ ] T8.8 M8 end to end
 
 The first post-MVP milestone, in the author's order (highlighting, completion, then

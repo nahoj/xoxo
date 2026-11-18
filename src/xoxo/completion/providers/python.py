@@ -24,6 +24,7 @@ from xoxo.completion.providers._static import (
     mro,
     type_name,
 )
+from xoxo.completion.rank import matches
 from xoxo.completion.results import Candidate, Kind, ProviderResult
 from xoxo.completion.sources import Sources
 
@@ -47,7 +48,7 @@ def provide(ctx: Py, sources: Sources) -> ProviderResult:
     candidates = tuple(
         Candidate(name, kind, meta)
         for name, kind, meta in found
-        if name.startswith(ctx.prefix)
+        if matches(name, ctx.prefix)
     )
     return ProviderResult(candidates, marker)
 

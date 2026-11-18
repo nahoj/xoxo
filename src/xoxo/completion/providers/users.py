@@ -4,6 +4,7 @@ import pwd
 from functools import cache
 
 from xoxo.completion.contexts import User
+from xoxo.completion.rank import matches
 from xoxo.completion.results import Candidate, ProviderResult
 from xoxo.completion.sources import Sources
 
@@ -20,6 +21,6 @@ def provide(ctx: User, sources: Sources) -> ProviderResult:
         tuple(
             Candidate(name, "user", home)
             for name, home in _users()
-            if name.startswith(ctx.prefix)
+            if matches(name, ctx.prefix)
         )
     )

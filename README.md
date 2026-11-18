@@ -128,7 +128,9 @@ the attributes come from [jedi](https://github.com/davidhalter/jedi), which read
 source and the declared types of what you defined or imported and never runs your
 objects; it is loaded after the first prompt, and keeps its cache in
 `$XDG_CACHE_HOME/xoxo/jedi`. For the arguments of
-commands, xoxo asks [carapace](https://carapace.sh) when it is installed. Why a
+commands, xoxo asks [carapace](https://carapace.sh) when it is installed. A prefix with no
+uppercase letter also matches other cases (`readme` finds `README.md`, listed after the
+exact matches); one with an uppercase letter matches exactly. Why a
 completion has nothing to offer shows in the bottom line, until the next key.
 
 ## Reserved names

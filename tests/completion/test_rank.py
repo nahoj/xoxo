@@ -4,7 +4,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from xoxo.completion.rank import rank
+from xoxo.completion.rank import matches, rank, tier
 from xoxo.completion.results import Candidate
 
 
@@ -19,7 +19,15 @@ def of(*words: str) -> list[Candidate]:
 # (input, prefix, expected): one row per rule.
 ROWS = [
     (["git", "gist", "go"], "gi", ["gist", "git"]),  # prefix match, then sorted
-    (["Git", "git", "gi"], "gi", ["gi", "git"]),  # case-sensitive
+    (["Git", "git", "gi"], "gi", ["gi", "git", "Git"]),  # smart case: exact first
+    (["Git", "git", "gi"], "Gi", ["Git"]),  # an uppercase letter: exact only
+    (["README.md", "readme.txt"], "readme", ["readme.txt", "README.md"]),
+    (["README.md", "readme.txt"], "READ", ["README.md"]),
+    (["Xvfb", "xargs", "XX"], "xv", ["Xvfb"]),
+    (["PATH", "path", "Path"], "pa", ["path", "PATH", "Path"]),  # then casefold, name
+    (["_Hid", "_hid", "a"], "_h", ["_hid", "_Hid"]),  # hidden: the typed prefix rules
+    (["a1", "A1"], "a1", ["a1", "A1"]),
+    (["a1", "A1"], "1", []),
     (["b", "B", "a", "A"], "", ["A", "a", "B", "b"]),  # casefold, then name
     (["ab", "Ab", "aB"], "", ["Ab", "aB", "ab"]),
     (["_x", "a", ".h", "b"], "", ["a", "b"]),  # hidden only when asked for
@@ -76,6 +84,30 @@ def test_the_result_is_prefix_matches_without_duplicates(
     ws: list[str], prefix: str
 ) -> None:
     result = names(rank(of(*ws), prefix))
-    assert all(n.startswith(prefix) for n in result)
+    assert all(matches(n, prefix) for n in result)
     assert len(result) == len(set(result))
     assert set(result) <= set(ws)
+
+
+@pytest.mark.parametrize(
+    ("name", "prefix", "expected"),
+    [
+        ("readme", "read", 0),
+        ("README", "read", 1),
+        ("README", "READ", 0),
+        ("readme", "READ", None),
+        ("README", "Read", None),
+        ("x", "", 0),
+        ("é", "É", None),  # an uppercase letter: exact
+        ("É", "é", 1),
+    ],
+)
+def test_tier(name: str, prefix: str, expected: int | None) -> None:
+    assert tier(name, prefix) == expected
+
+
+@given(st.lists(words, max_size=12), words)
+def test_exact_matches_come_before_the_others(ws: list[str], prefix: str) -> None:
+    result = names(rank(of(*ws), prefix))
+    tiers = [tier(n, prefix) for n in result]
+    assert tiers == sorted(t for t in tiers if t is not None)

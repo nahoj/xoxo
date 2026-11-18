@@ -13,6 +13,7 @@ import re
 from typing import NamedTuple
 
 from xoxo.completion.contexts import CmdArg, CmdName, EnvAssignVal, PyStrPath, Redir
+from xoxo.completion.rank import matches
 from xoxo.completion.results import Candidate, ProviderResult
 from xoxo.completion.sources import Sources
 from xoxo.syntax.tokens import U_ESCAPABLE
@@ -64,7 +65,7 @@ def provide(
     found: list[Candidate] = []
     for entry in entries:
         name = entry.name
-        if not name.startswith(typed.name) or (name[0] == "." and not show_hidden):
+        if not matches(name, typed.name) or (name[0] == "." and not show_hidden):
             continue
         is_dir = _is_dir(entry)
         if is_dir or _wants_file(entry, dirs_only=dirs_only, executables=executables):

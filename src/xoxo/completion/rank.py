@@ -7,32 +7,54 @@ from xoxo.completion.results import Candidate
 _HIDDEN = ("_", ".")
 
 
+def tier(name: str, prefix: str) -> int | None:
+    """How ``name`` matches ``prefix``: 0 for an exact-case prefix, 1 when only the case
+    differs, None for no match. Smart case (decision 86): a prefix with no uppercase
+    letter also matches case-insensitively; one with an uppercase letter matches
+    exactly."""
+    if name.startswith(prefix):
+        return 0
+    if prefix == prefix.lower() and name.casefold().startswith(prefix.casefold()):
+        return 1
+    return None
+
+
+def matches(name: str, prefix: str) -> bool:
+    """Whether ``name`` is a candidate for ``prefix`` (the providers filter with it)."""
+    return tier(name, prefix) is not None
+
+
 def rank(
     candidates: Iterable[Candidate], prefix: str, *, ordered: bool = False
 ) -> list[Candidate]:
-    """The candidates that start with ``prefix``, in a total order.
+    """The candidates that match ``prefix``, in a total order.
 
-    Matching is case-sensitive; no fuzzy tier. A name that starts with `_` or `.` is
-    shown only when the prefix is not empty (it then starts the same way). The order is
-    ``(hidden, provider_rank, name.casefold(), name)``: with ``ordered`` the provider
-    declares an order (carapace) and its own is kept. Of two candidates with one name,
-    the first stays.
+    Smart case, no fuzzy tier (``tier``). A name that starts with `_` or `.` is shown
+    only when the prefix is not empty (it then starts the same way). The order is
+    ``(tier, hidden, provider_rank, name.casefold(), name)``. With ``ordered`` the
+    provider declares an order and does its own matching (carapace): its values are
+    matched exactly, as typed (no smart case), and its own order is kept. Of two
+    candidates with one name, the first stays.
     """
-    seen: dict[str, tuple[int, Candidate]] = {}
+    seen: dict[str, tuple[int, int, Candidate]] = {}
     for position, candidate in enumerate(candidates):
         name = candidate.name
-        if not name.startswith(prefix) or name in seen:
+        if name in seen:
             continue
-        if name.startswith(_HIDDEN) and not prefix:
+        found = (
+            (0 if name.startswith(prefix) else None) if ordered else tier(name, prefix)
+        )
+        if found is None or (name.startswith(_HIDDEN) and not prefix):
             continue
-        seen[name] = (position if ordered else 0, candidate)
+        seen[name] = (found, position if ordered else 0, candidate)
     ranked = sorted(
         seen.values(),
-        key=lambda pair: (
-            pair[1].name.startswith(_HIDDEN),
-            pair[0],
-            pair[1].name.casefold(),
-            pair[1].name,
+        key=lambda item: (
+            item[0],
+            item[2].name.startswith(_HIDDEN),
+            item[1],
+            item[2].name.casefold(),
+            item[2].name,
         ),
     )
-    return [candidate for _, candidate in ranked]
+    return [candidate for _, _, candidate in ranked]
