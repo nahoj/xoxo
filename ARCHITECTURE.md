@@ -15,7 +15,10 @@ highlighting), §13.1, §13.3, §13.5, §13.6, §13.8, §13.9 (new, jedi), §14,
 §18, §19, §20, decisions 72–87. After the M8 review (2026-11-18): §12.1 (the window
 per statement, the colours' contrast), §13.8 (F4, F6 during the warm-up, F2 after it,
 F8 for a long statement), §13.9 (frozen modules, the import guard, memory and GC), §17
-(decisions 74, 75, 84, 85 updated; 88–90 new), §18, §19, §20.
+(decisions 74, 75, 84, 85 updated; 88–90 new), §18, §19, §20. After T9.1 (2026-11-18,
+M9 designed: one-line nested blocks, `NOTES/2026-11-18_nested-blocks-design.md`): §5.1,
+§5.3, §6.2, §7.2–§7.4, §7.6, §8 (new §8.1), §9.1, §9.2, §9.5, §9.6, §11, §12, §12.1,
+§13.1, §13.9, §15, §17 (38 updated, 91–96 new), §18, §19, §20.
 
 This document is the input for the build plan. It fixes the module layout, the data
 structures, the seams and the interim answers to the spec's open questions (§17). Where
@@ -172,6 +175,7 @@ xoxo/
 │   │   ├── nodes.py
 │   │   ├── sexpr.py
 │   │   ├── parser.py
+│   │   ├── nesting.py        M9: depths of nested lines, clause binding (§8.1)
 │   │   ├── status.py
 │   │   ├── redirect_rules.py the redirections xonsh cannot run (decision 46)
 │   │   └── diagnostics.py
@@ -281,7 +285,8 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `syntax.scan_cache` | incremental scans (M4) | `ScanCache().scan(text, *, stop=None) -> ScanResult`: same result as `scan`, resumed from the last checkpoint in the unchanged prefix (§7.1). M8: one cache per REPL, shared by the lexer and the completion `Analyzer` (§12.1) | scanner |
 | `syntax.highlight` | highlighting classes (M8) | `spans(text, result: ScanResult) -> list[Styled]`: `Styled(start, end, cls)` covering the text in order, `cls` a dotted class name (`u.command`, `p.keyword`, …; §12.1) | tokens, keywords |
 | `syntax.nodes` | xoxo AST | dataclasses of §6.2 | source |
-| `syntax.parser` | tokens → AST | `parse(src: SourceFile, *, default: Mode = Mode.U) -> Module` (raises `XoxoSyntaxError`) | scanner, nodes |
+| `syntax.parser` | tokens → AST | `parse(src: SourceFile, *, default: Mode = Mode.U) -> Module` (raises `XoxoSyntaxError`) | scanner, nodes, nesting |
+| `syntax.nesting` | nested lines (M9) | `plan(text, tokens) -> NestPlan(nests, shifts, diagnostics)`: the depth of each line of nested headers and the binding of clauses (§8.1); a pure function of the parser's tokens | tokens, keywords, diagnostics |
 | `syntax.status` | input completeness | `status(text: str) -> InputStatus` (`COMPLETE`, `INCOMPLETE`, `INVALID`); `continuation_indent(text) -> str` (§12) | scanner |
 | `syntax.redirect_rules` | decision 46 (M3) | `refused_redirect(commands) -> (Redir, message) \| None`: the first redirection of a pipeline that xonsh cannot run | nodes |
 | `syntax.diagnostics` | errors | `Diagnostic(span, message, hint)`, `XoxoSyntaxError(diagnostic, src)` with `.render() -> str` | source |
@@ -452,7 +457,8 @@ Every node has `span: Span`. U nodes are structured; P text stays text with hole
 ```python
 # --- P side --------------------------------------------------------------------------
 class PRegion:                     # Python source with holes for xoxo forms
-    pieces: tuple[Text | Hole | Pipe | Guard, ...]
+    pieces: tuple[Text | Hole | Pipe | Guard | Nest | Shift, ...]  # Nest, Shift: M9,
+                                   # in a `module` region only
     kind: Literal["module", "expr"]
     ends_in_u: bool = True         # (M6) a list operand: its value is a command's, not
                                    # Python's (`ls |> len` is False); set by the parser
@@ -467,6 +473,13 @@ class Pipe:                        # (M6) a value pipe operator: `span`, `op`
                                    # ends a line spans the newline and the next indent
 class Guard:                       # (M6) a P `(` whose bracket holds a Pipe at its own
     span: Span                     # depth (`(x |> f) | y`); prewrite: `__xoxo_paren__(`
+class Nest:                        # (M9) the blanks (and a backslash-newline) between a
+    span: Span                     # header colon and the compound statement after it on
+    depth: int                     # its line (§8.1); prewrite: a newline, `depth` tabs,
+    indent: str                    # then the line's own indentation `indent`
+class Shift:                       # (M9) zero-width, at the start of a logical line whose
+    span: Span                     # depth is > 0 (§8.1); prewrite: `depth` tabs
+    depth: int
 
 class Module:                      # a whole input (file or REPL entry)
     body: PRegion                  # kind="module"; U statements are Holes holding UList
@@ -640,8 +653,11 @@ review "Is rule 1 achievable?").
 `stmt_default`: the `MODULE` frame has U (or P after `@@`); between statements the stack
 is `[MODULE]`, never empty, so `scan(stop=n)` (and `analyze`) always know the default.
 Any statement inside an indented line or after a `HEADER_COLON` on the same line has
-default P. A statement after `;` takes the mode the previous statement started in
-(decision 53).
+default P (decision 94's interim, to confirm: the author may prefer the line's own
+default there). That statement may itself be a compound statement (M9, decision 91).
+A statement after `;` takes the mode the previous statement started in (decision 53).
+Nested lines add no frame and no scanner state that crosses a line: the binding of
+clauses is the parser's (§8.1).
 
 ### 7.3 Statement start (spec §2, review P1/P2)
 
@@ -688,6 +704,31 @@ expression. Rule 7's "after `;`" is `ScanState.statement_mode`: set when a state
 starts, reset to the line's default at a line start and at a newline (so it is not part
 of a checkpoint); a `;` read by `scan_module` copies it to `line_default`.
 
+**After a colon or a `;` (M9, decision 91).** `ScanState.after_stmt` is the token that
+ended the previous statement of the line (`HEADER_COLON` or `SEMI`; anything after a
+statement-ending `&` is an error already, review P5) and, for a colon, the header it
+ended (`match`); a line start resets it (so it is not part of a checkpoint, like
+`statement_mode`). Errors, with the keyword (or the `@`) as span:
+
+- at the `HEADER_COLON` of a statement that started after a colon or a `;`, whose
+  header is a clause (`elif`, `else`, `except`, `finally`) or `case`: "`else` starts
+  its own line", hint "put it at the start of the next line, at the indentation of its
+  header" (`case`: "`case` starts its own line, in the block of its `match`");
+- at the `HEADER_COLON` of any header statement that started after a `;`: "a compound
+  statement cannot follow `;`", hint "start it on its own line";
+- a decorator (`DECORATOR_AT`) after a colon or a `;`: "a decorator starts its own
+  line";
+- any statement after the colon of a `match`: "the cases of `match` go on the next
+  lines", hint "end the line after `match …:`".
+
+The first two are decided at the colon, not at the keyword: `match` and `case` are soft
+keywords, and `if a: case(x)` or `x = 1; match(y)` are calls (rule 5 makes the
+statement P with a header; only a `HEADER_COLON` makes it one). Each of these texts was
+Python's "invalid syntax" before M9; the scanner's message is shown while typing (§12.1)
+and makes `status()` `INVALID`. A backslash-newline after a header colon (or a `;`) is
+skipped like blanks before the statement is classified (T9.2: before, `if a: \⏎ if b:
+x()` classified the backslash and read `if b:` as plain Python).
+
 `STATEMENT_KEYWORDS` = the spec's list minus `and`, `as`, `in`, `is`, `or`, which cannot
 start a Python statement (review P1; §17). `type` and `match` stay P (settled in the
 spec).
@@ -721,6 +762,8 @@ spec).
   while for with def class try except finally match case async`), the first `:` at
   bracket depth 0 that is not the `:` of a pending `lambda` and not part of `:=` is
   `HEADER_COLON`. The text after it on the same line is a new statement (default P).
+  That statement may itself be a compound statement (S§2 one-line blocks, M9); its
+  header colon is found the same way.
 - `@` after an operand is Python's matrix multiplication. `@(` in P is not special.
 - `=>`: recognized and reported "arrow lambdas: not implemented yet" (§18).
 
@@ -779,7 +822,8 @@ target) and are appended then, overlapping tokens already emitted. So tokens are
 order of emission, not strictly of position: the parser raises the diagnostic with the
 smallest start, not the first in the list. Completion ignores errors outside the word at
 the cursor; a word that holds one gives `Nothing(message)` rather than a prefix with
-the bad characters dropped.
+the bad characters dropped. M9 adds the errors of §7.3's "After a colon or a `;`"
+(decision 91).
 
 
 ## 8. Parser (`syntax.parser`)
@@ -858,6 +902,82 @@ Python's call (M6, accepted). M6 spelled the set again in `parser._OPENERS` and 
 `JOB_OPEN`, so in `(!(true) |> f) | g` the `(` is not a guard and Python's `|` applies
 to the folded chain (T7.0a).
 
+### 8.1 Nested lines (`syntax.nesting`, M9)
+
+S§2's one-line blocks are lowered by giving Python an indented text (§9.2, decision 95):
+each compound statement that follows a header colon on its line goes on a line of its
+own, one level deeper, and the lines that belong to it move with it. Python's parser
+still reads the blocks and reports indentation errors; xoxo decides only where each
+line goes, which Python cannot know (the header a clause on the next line belongs to).
+`plan(text, tokens) -> NestPlan` is a pure function of the parser's tokens (no `CONT`);
+the parser calls it once per module and turns its answer into `Nest` and `Shift` pieces
+(§6.2). It never decides a mode.
+
+- **Lines.** Logical lines are the token runs between `NEWLINE` tokens, which the scanner
+  emits at module level only (a newline in a form or a group is a `SEMI`; in brackets or
+  strings it is no token or part of one). Blank and comment-only lines are skipped. A
+  line's width is that of its `INDENT`'s text, tabs to the next multiple of 8 (Python's
+  rule; the token's value counts characters), 0 without one. Its statements are its
+  `STMT_U`/`STMT_P` markers; each follows the line start, a `SEMI` or a
+  `HEADER_COLON`. A statement is a header when it has a
+  `HEADER_COLON`; its kind is its first word (`async` and the next).
+- **Depths.** Every line gets a depth (virtual levels before it). A statement that
+  follows a header colon and is itself a header is a *nest point*, one level deeper
+  than the header before it.
+- **Levels.** A stack, like Python's indentation stack, holds per width in use: `width`,
+  `base` (the depth of an ordinary line there), `slots` (the headers still open at that
+  width, outermost first, each with its kind, its last clause and its depth),
+  `open_block` (the last line there ended with a header colon, a comment aside) and
+  `inner` (the depth of that line's innermost header).
+- **Per line.** Pop the levels wider than the line. If it is wider than the top, it
+  opens a level whose base is the top's `inner` if the top's `open_block`, else the
+  top's base (Python then reports "unexpected indent"). On the current level:
+  - a line whose first statement is a clause (`elif`, `else`, `except`, `except*`,
+    `finally`) binds to the innermost slot that accepts it (table); its depth is that
+    slot's; the slots after it are dropped and the clause becomes that slot's last
+    clause. No slot accepts it: depth = base and the clause is the line's first header
+    (Python reports the error);
+  - any other line: depth = base; the slots become the line's first statement if it is
+    a header, else none;
+  - each nest point of the line: depth = the previous header's + 1, appended to the
+    slots;
+  - record a `Shift` for the line when its depth is > 0, and a `Nest` for each nest
+    point (the depth of the statement after the colon, and the line's indentation text).
+- **Accept table** (a statement's kind and last clause → the clauses it takes):
+
+  | Statement so far | Takes |
+  |---|---|
+  | `if`, `if … elif` | `elif`, `else` |
+  | `for`, `async for`, `while` | `else` |
+  | `try` | `except`, `except*`, `finally` |
+  | `try … except` | `except`, `except*`, `else`, `finally` (Python checks the `*`) |
+  | `try … else` | `finally` |
+  | `with`, `async with`, `def`, `async def`, `class`, `match`, `case`, and a statement after its `else` or `finally` | nothing |
+
+- **Decision 93 (interim).** An `else` whose slot is a `for`, `async for`, `while` or a
+  `try` while an outer slot of the level also accepts `else` is an error at the `else`:
+  "this `else` would belong to the `for` loop of line N, not to the `if`".
+- **Output.** `NestPlan(nests: Mapping[int, tuple[int, str]], shifts: Mapping[int, int],
+  diagnostics)`: `nests` maps the token index of a header colon that is a nest point to
+  (depth, line indentation); `shifts` maps the index of the first token of a logical
+  line (its `INDENT`, else its statement marker) to its depth, when > 0. A text with no
+  nest point has an empty plan, and lowering is then exactly as before M9.
+
+Example (`→` is a tab of the rewritten text):
+
+```
+if a: if b: x()          if a:
+else: y()                →if b: x()
+else: z()                →else: y()
+                         else: z()
+
+if a: for x in xs:       if a:
+    f(x)                 →for x in xs:
+    g(x)                 →    f(x)
+h()                      →    g(x)
+                         h()
+```
+
 
 ## 9. Lowering (`compiler`)
 
@@ -876,6 +996,12 @@ Python's own `SyntaxError`s come from two places: `ast.parse` of a rewritten reg
 function or `nonlocal` at module level; positions already in source coordinates).
 Both become `XoxoSyntaxError`.
 
+M9 (T9.3): `ast.parse` runs under `warnings.catch_warnings(record=True)`; each warning
+(a `SyntaxWarning` such as `"\d" is an invalid escape sequence`) is issued again with
+`warnings.warn_explicit` at the source name and the source line of its rewritten line,
+so the user's filters apply and the place is right. Before, it named `<unknown>` and a
+rewritten line (a value pipe that joins two lines shifted it, since M6).
+
 ### 9.2 P regions: rewrite, parse, substitute (`compiler.prewrite`)
 
 For each `PRegion`, build Python text from its pieces:
@@ -889,6 +1015,8 @@ For each `PRegion`, build Python text from its pieces:
 | a function side starting with `.name` (after a value pipe) | `__xoxo_it__.name` |
 | a P bracket `(` whose contents hold a value pipe at depth 0 | `__xoxo_paren__(` (so the AST keeps the grouping; unwrapped in lowering) |
 | a newline continued by a trailing value pipe | a space |
+| `Nest(span, depth, indent)` (M9) | `"\n" + "\t" * depth + indent` |
+| `Shift(span, depth)` (M9) | `"\t" * depth` |
 
 Every emitted piece records a segment `(new_offset, src_offset, src_len, new_len)` in a
 `PosMap`. Then `ast.parse(text, mode="exec" | "eval")`. A `SyntaxError` is mapped back
@@ -926,6 +1054,21 @@ Because value pipes are rewritten to `|` and sit exactly one level above `|`, Py
 own precedence gives the spec's grouping (review Appendix A): `x |> len > 3` is
 `Compare(chain, 3)`, `not x |> f` is `Not(chain)`, `x |> f if c else g` is
 `IfExp(chain, …)`.
+
+Nested lines (M9, decision 95). The tabs are virtual levels (§8.1). A tab at column 0
+adds 8 to a width under Python's tab rule and 1 under its consistency check, so
+prefixing `d` tabs shifts every width uniformly: the comparisons Python makes among the
+lines of a block are those of the source, and the virtual levels fall strictly between
+a line and its block whatever the source indents with. The source's own indentation
+errors stay errors at the same lines (checked with `ast.parse`: an unindent between two
+levels, a `TabError`). Both pieces are `PosMap.replace` entries (a `Shift` has an empty
+source span, as the parentheses of an `expr` region). Python's messages name rewritten
+lines (`expected an indented block after 'for' statement on line 2`): `map_syntax_error`
+replaces each `on line N` by the source line of the start of rewritten line N (T9.3;
+the value-pipe join of lines had the same bug since M6). Building the blocks in the
+parser instead (statement nodes, each header parsed alone, the AST assembled by xoxo)
+was rejected: it would read Python's block structure in xoxo (principle 2) and replace
+Python's indentation errors with xoxo's.
 
 ### 9.3 Value pipe chains (`compiler.vpipes`)
 
@@ -1002,7 +1145,8 @@ then (bash: a subshell inherits `set -e`, and `-e` is ignored in every operand o
 `&&`/`||` but the last, down into compound commands). M6 passed `checked` to every
 operand (`ULowering.ulist`), so `(false; echo in) || echo x` raised in a script:
 T7.0a. "Interactive top level" is the module body of a REPL entry; a block typed at
-the prompt is "elsewhere". `xoxo -c` and `xoxo FILE` are scripts. A script stopped by a
+the prompt is "elsewhere", and so is everything after a header colon, on its line or
+nested (M9 changes nothing here). `xoxo -c` and `xoxo FILE` are scripts. A script stopped by a
 `CommandError` exits with the failed command's status (decision 49); any other error
 gives 1.
 
@@ -1051,6 +1195,24 @@ ls -la |> .splitlines() |> len           (interactive)
 
 (cd src && make)
   O.subshell(lambda: O.run([O.cmd(['cd', 'src'])]) and O.run([O.cmd(['make'])]))
+
+with open(p) as fh: for line in fh: print(line.rstrip())        (M9)
+  with open(p) as fh:
+      for line in fh:
+          print(line.rstrip())
+
+if a: if b: x()                                                 (M9)
+else: y()
+  if a:
+      if b:
+          x()
+      else:
+          y()
+
+for f in fs: if f.is_file(): $ wc -l @(f)                       (M9, script)
+  for f in fs:
+      if f.is_file():
+          O.check(O.run([O.cmd(['wc', '-l', O.word(('value', f))])]))
 ```
 
 
@@ -1287,7 +1449,8 @@ the refusals of decision 46 (when xonsh starts accepting one, the parser check c
 | Error | Where it is raised | What the user sees |
 |---|---|---|
 | Scanner/parser diagnostic | `XoxoSyntaxError` | `File "<xoxo-3>", line 1` + source line + carets under the span + `xoxo: <message>` + `hint: …` |
-| Python syntax error in a P region | `ast.parse`, mapped by `PosMap` | same format; sentinel names stripped from the message |
+| Python syntax error in a P region | `ast.parse`, mapped by `PosMap` | same format; sentinel names stripped from the message; M9 (T9.3): `on line N` in the message mapped to the source line |
+| Nesting plan (decision 93's interim, M9) | `syntax.nesting`, raised by the parser | same format as a scanner diagnostic |
 | Static check (effect, `it`, captures, `&`, …) | `compiler.checks` / parser | same format |
 | `CommandError` | `Ops.check`, `Ops.text`, `Ops.capture` | top level: one line `xoxo: make -j8: exit status 2`; in a block, plus the innermost xoxo frame's source line and carets |
 | `ExpansionError` / `RedirectError` | `runtime.expand`, backend | one line + the command's source line and carets |
@@ -1351,7 +1514,12 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   end (`ls >⏎` shows "`>` needs a target", M6). An unclosed one-quote Python string is `INVALID`
   too: unlike U quotes, it cannot go on over a newline (Python's REPL answers the
   same); an unclosed triple-quoted one is `INCOMPLETE`. `continuation_indent(text)`
-  gives the new line's indentation.
+  gives the new line's indentation. A line of nested headers follows the same rules
+  (M9, no change): `if a: for b in c:` is `INCOMPLETE` and the next line gets four
+  spaces more than the line; `if a: if b: x()` is `COMPLETE` (P9: a clause on the next
+  line needs Alt+Enter, as after `if a: x()`). The errors of decision 91 make it
+  `INVALID`: `if a: else: b()` (before: `COMPLETE`, then Python's error) and `if a:
+  @dec` (before: `INCOMPLETE`, waiting for a `def`).
 - **History** (M7, T7.3; author, decision 5): what prompt_toolkit does by default,
   nothing more (the author uses atuin): `FileHistory(config.history_path)`
   (`$XDG_STATE_HOME/xoxo/history`, default `~/.local/state/xoxo/history`; its directory
@@ -1475,6 +1643,11 @@ no parser (a parser error shows on Enter, as today).
   part; the command class wins for every part of a command's first word. The rules are
   read from the token kinds (`syntax.tokens`) and the word boundaries
   (`Token.space_before`), never from text patterns that the scanner already decided.
+  After a header colon (and in M9 after each one of a nested line) the reading restarts
+  at the statement marker as at a line start: keywords, soft keywords (`for x in xs:
+  match x:` gives `match` the keyword class, `if a: match = 3` a name), command position
+  after `$ `. A nested line is one checkpoint window (decision 90); nesting adds no
+  checkpoint and no frame.
 - **ptk side** (`shell.lexer.XoxoLexer`): `lex_document(document)` scans once and
   returns `get_line(n)`, which builds the fragments of line `n` only (ptk asks for the
   visible lines). `spans(text, result, start, end)` reads only the statements around the
@@ -1558,7 +1731,9 @@ context, decision 57); after the flag word, command position. A base that needs
 inference (a call, a subscript, a literal, a parenthesized expression, a chain that
 starts with one) was `Nothing("needs inference")` in the MVP; M8 gives it an `Expr`
 base holding the shadow Python of §13.9, built from the tokens (still a function of the
-text alone).
+text alone). After each header colon of a line (M9) the analysis sees a statement start
+(§7.3): `Py(Names)` in P, `CmdName` after `$ `; checked at T9.1 on today's code, so M9
+adds rows (T9.6), not code.
 
 Spans are offsets in the analyzed buffer. `prefix` is the unquoted text typed so far;
 for a word with a substitution (`$HOME/fo`, `@(d)/x`) its value is unknown, so `prefix`
@@ -1825,6 +2000,22 @@ Study §4.4's "jedi path", designed by the M7 review and measured by T8.3
   `Result` for `|$`, but a `|>` after it receives text, S§6.2's `|$ jq … |> .splitlines()`).
   `<|` stages apply the value on their left to the stage (`f <| x` is `f(x)`) and do not
   bind `it`.
+- **Headers of the line (M9, decision 96, optional: T9.7).** The walk-back and the
+  value-pipe chains stop at a header colon (`_BOUNDARY_TOKENS`), so a name bound by a
+  header of the same line (`for p in ps: p.na⇥`) is not in the namespace and gets the
+  static path's marker "`p` is not defined". When the statement at the cursor follows
+  header colons on its logical line, the shadow starts with those headers as indented
+  Python (each from its keyword to its colon, rendered like any range: placeholders,
+  free names; a clause header gets a dummy opener at its indentation: `if True: pass`
+  before `elif`/`else`, `try: pass` before `except`/`finally`, `match None:` before
+  `case`; a value pipe in a header is rendered as the stage assignments above, before
+  it), then the stage lines and the expression, one level deeper per header. The names
+  the headers bind (read with `ast` from the rendered headers followed by `pass`: `for`
+  targets, `as` names, parameters, `case` captures, `:=`) are not free names. A plain
+  chain whose first name a header of the line binds gets an `Expr` base with that
+  shadow instead of the static `Attr`. Still a function of the text (P1), and source
+  only (P2). The headers of earlier lines that enclose the cursor are not included
+  (§20).
 - **No live objects (P2).** jedi's `Interpreter` probes the objects it is given.
   Measured in the M7 review (jedi 0.20.1 in safe mode,
   `allow_unsafe_interpreter_executions = False`): for `trap.`, `trap.x.`, `trap[0].` it
@@ -1978,6 +2169,7 @@ tests/
 │   ├── test_parser.py        source → compact s-expression of the xoxo AST
 │   ├── test_diagnostics.py   each ERROR rule: (text, message substring, span)
 │   ├── test_status.py        (text, COMPLETE | INCOMPLETE | INVALID)
+│   ├── test_nesting.py       M9: the nesting plan (§8.1), rows rendered with `→` for a tab
 │   └── test_highlight.py     M8: text → compact spans (`u.command[ls] u.word[-la] …`);
 │                             spans in order, inside the text (property)
 ├── test_cli.py               argument handling of `xoxo`
@@ -1989,6 +2181,8 @@ tests/
 │   ├── test_vpipes.py        spines, sentinels, folding (M6)
 │   ├── test_abi.py           every name the compiler emits exists on `Ops`
 │   ├── test_positions.py     tracebacks and syntax errors point at the xoxo span (E5)
+│   ├── test_nested.py        M9: nested lines lower as the indented Python they stand for
+│   │                         (hypothesis, collapse property); no nest point, no change
 │   └── test_checks.py        effect rule, free `it`, await/yield/:= errors
 ├── runtime/
 │   ├── test_expand.py        word expansion table (FakeBackend env, temp dir for globs)
@@ -2112,7 +2306,7 @@ spec). Everything is chosen to be cheap to change later.
 | 35 | Builtins | §13 | xonsh's aliases as they are; no xoxo registry yet. xonsh decorator aliases: decision 58. | no speculative abstraction | no |
 | 36 | Configuration | – | `~/.config/xoxo/rc.xo` (xoxo syntax); `~/.xonshrc` and xontribs not loaded; settings in `xoxo.config`. | xonsh rc files are xonsh syntax | yes (light) |
 | 37 | Script arguments | review G9 | `sys.argv` in P. | no positional parameter syntax yet | no |
-| 38 | One-line nested compound statements | §2 | Out of the MVP (`if a: if b: x()` and `else` binding); a simple statement after a header is in. Post-MVP: M9 designs them (a SPEC section and decisions to confirm first) and implements them. | needs a rewrite to indented blocks | no |
+| 38 | One-line nested compound statements | §2 | Out of the MVP (`if a: if b: x()` and `else` binding); a simple statement after a header is in. Post-MVP: M9 designs them (a SPEC section and decisions to confirm first) and implements them. Designed in T9.1: decisions 91–96. | needs a rewrite to indented blocks | no |
 | 39 | Arrow lambdas | §6.3 | Out (error "not implemented yet"). | cover grammar; review P8 open points | no |
 | 40 | Awaitable jobs | §13 | Out; `Job.wait()` only. | author | no |
 | 41 | Top-level `f(x)` without `@ ` | review A3, spec §2 | A statement whose first word contains an unquoted `(` other than `$(`, `@(`, or starts with `![`, is P (§7.3 rule 6). | the most frequent xonsh habit; the text was an error before, so nothing that ran changes meaning | no (author, 2026-11-17) |
@@ -2165,6 +2359,12 @@ spec). Everything is chosen to be cheap to change later.
 | 88 | Where jedi runs | §13.9, F6 (M8 review) | Interim: a daemon thread of the shell's process, with `gc.freeze()` after jedi's import and after each warm-up shape (T9.0c). Options: (a) the thread alone; (b) a helper process (design B gives jedi only source and importable names, so it needs nothing of the session but `sys.path`): no GIL or collector shared with the prompt, nothing jedi loads lands in the shell (56 MB, 400 k objects), a timed-out job can be killed; costs a process start after the first prompt, a pipe per request (well under 1 ms) and its lifecycle (^D, SIGHUP, the death of the shell); (c) the interim: the thread plus `gc.freeze()`, so later collections skip what existed at each freeze (acyclic garbage is still freed by reference counting; a cycle among frozen objects that dies later is kept). | measured: the worst keystroke during the warm-up is a full collection holding the GIL (83–93 ms on 3.12, under 26 ms on 3.14), and after the warm-up every full collection walks jedi's 400 k objects (F2's 5k names: 24 → 108–140 ms p95 on 3.12, 18 → 50 ms on 3.14). With the freezes: F2 20–23 ms, the worst warm-up pause 29 ms on 3.12 and 10 ms on 3.14. M9 does not depend on it. | yes (author) |
 | 89 | Which modules jedi is told about | §13.9 (T8.5, M8 review) | A module, or a class of one, is declared only when that module and each loaded package above it have a `SourceFileLoader`, `ExtensionFileLoader`, `BuiltinImporter` or (T9.0a) `FrozenImporter` loader, read by identity from `__spec__`; another loader (an import hook) gets the marker. | jedi asks every finder of `sys.meta_path`; a loader without a file made it import the module and read live objects (a trap fired in T8.5); a frozen module is read from its file. | no |
 | 90 | Highlighting reads statements, not the buffer | §12.1 (T8.2, M8 review) | `spans(text, result, start, end)` reads from the checkpoint before `start` to the one after `end`; the lexer keeps each window it read for the lines of the same statement (T9.0b). | F8: the whole buffer's tokens cost 7 ms at 10 kB; per line, a 10 kB bracketed statement cost 171 ms per keystroke. | no |
+| 91 | Nested headers: which, and what may follow a colon | S§2 One-line blocks (M9) | Every compound header's colon may be followed on its line by nothing (a block), a comment, simple statements separated by `;` (Python), or one compound statement (Coconut): `if while for with try def class match` and the `async` forms, and after a clause's own colon. Scanner errors (live): a clause (`elif else except finally`) or `case` after a colon or a `;` ("starts its own line"); a decorator there; a compound statement after a `;`; anything after the colon of `match`. A `case` body may nest (Coconut's may not). | Coconut's grammar (`suite := ':' (block \| stmt)`, checked with Coconut 3.2.0) and Python's rules; each error was already Python's "invalid syntax". | yes (light) |
+| 92 | Clause binding after nested headers | S§2, S§15 | A clause line at the indentation of a line of nested headers belongs to the innermost header of that line that accepts it (A§8.1's table): `with`, `def`, `class`, `match` and complete statements are skipped, so clause lines climb outwards; `elif` like `else`; an indented block after a line ending with a header colon is the innermost header's. A clause line may hold nested headers. | Coconut does exactly this (checked); C's dangling `else` agrees for `if`; S§15 already settles "`else` binds to the innermost header". | yes (light) |
+| 93 | Ambiguous `else` | S§2 (M9) | Interim: an error when decision 92 gives an `else` to a `for`, `while` or `try` while an outer header of the same line also accepts it ("this `else` would belong to the `for` loop of line N, not to the `if`"; hint: the loop on its own line, or the `if`'s body on the next lines). Options: (a) Coconut: no error, the loop's or the `try`'s `else`; (b) the interim; (c) C's: only an `if` takes the `else` of a nested line. | `if a: for f in fs: g(f)⏎else: y()` reads as the `if`'s `else` to most readers and is the loop's in Coconut; the error keeps (a) and (c) open without changing a working program (A§1 principle 5). | **yes (author)** |
+| 94 | Mode after a header colon | A§7.2 (SPEC unchanged: the interim is the MVP's rule) | P, as on the next line, at every depth; the §7.3 rules apply at each statement start; after `;`, decision 53. Options: (a) P (interim, the MVP's rule); (b) U after a colon on a line whose own default is U (top level of a U file): `for f in fs: rm @(f)` and `if $ test -d x: cd x` run commands, but a body changes mode when moved to the next line, P2's target errors apply in one-line bodies (`if a: a, b = b, a`), and `if a: x \|> f` changes meaning; (c) U after every colon. | Python and Coconut; S§2's "blocks are P" holds for the whole block; `$ ` is one keystroke and the highlighting shows the mode while typing. (b) is what a bash or xonsh user types first. | **yes (author)** |
+| 95 | Lowering of nested lines | A§8.1, A§9.2 (M9) | Rewrite to indented Python before `ast.parse`: a nest point becomes a newline and leading tabs, one per virtual level, and the lines of its block (and clause lines bound to an inner header) get the same tabs; `syntax.nesting` decides the depths, Python parses the blocks and reports indentation errors. `PosMap` maps offsets; `line N` in Python's messages and the warnings of `ast.parse` are mapped to source lines. Not: building the blocks in the parser. | A§1 principle 2; a leading tab shifts every width uniformly under Python's tab rule and its consistency check; Coconut also compiles to indented text. | no |
+| 96 | jedi: the line's headers in the shadow | A§13.9 (M9) | Interim: when the statement at the cursor follows header colons on its line, the shadow carries those headers as indented Python, and a plain chain whose first name a header binds (`for p in ps: p.na⇥`) goes to jedi instead of the static path's "`p` is not defined". Options: (a) nothing (the marker, as M8); (b) the interim; (c) also the headers of earlier lines that enclose the cursor. | the INTENT's own example (`with …: for …: print(line.st⇥`) gets candidates; a function of the text (P1), source only (P2). | yes (light) |
 
 
 ## 18. MVP scope
@@ -2202,7 +2402,8 @@ spec). Everything is chosen to be cheap to change later.
 | Streaming captured output through `Job` | needs captures through pipes (decision 57) |
 | `${ L }`, `<(…)`, `{ …; }` | post-MVP in the spec |
 | Brace expansion | not essential; error until implemented |
-| Arrow lambdas, one-line nested compound statements | §17 rows 38–39 |
+| Arrow lambdas | §17 row 39 |
+| One-line nested compound statements | §17 row 38; M9 (below) |
 | Splitting capture, `$=NAME` (OPEN-M), glob/word list in P | author: sugar later |
 | `&` on lists and groups; awaitable jobs | decisions 8, 40 |
 | `await`/`yield`/`:=` in function sides | decision 26 |
@@ -2236,13 +2437,15 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   fixes, T9.0a–c: frozen modules and the import guard for jedi, highlighting per
   statement, `gc.freeze()` after jedi's warm-up, `-m perf` time and small fixes).
 - **M9 One-line nested blocks** (decision 38, SPEC §2 "One-line blocks"): a language
-  change. An Opus design task (T9.1, a session of its own) first drafts the SPEC
-  section from Coconut's "Statement Nesting" in `NOTES/`, records its choices as
-  decisions to confirm and stops for the author; that session then details T9.2 and
-  later (`TASKS.md`). M8 parts that M9 touches: the highlighting rules after a header
-  colon (soft keywords, command position) and its window per statement (§12.1), the
-  shadow's walk-back and chain boundaries (§13.9), the completion contexts after each
-  header colon.
+  change, designed in T9.1 (`NOTES/2026-11-18_nested-blocks-design.md`, decisions
+  91–96; 93 and 94 for the author, built as their interims): scanner errors for what
+  cannot follow a colon or a `;` (§7.3), the nesting plan (§8.1), the rewriting to
+  indented Python (§9.2), Python's messages and warnings at source lines, rows for
+  completion and highlighting after header colons (§12.1, §13.1), and the line's
+  headers in jedi's shadow (§13.9, optional). M8 parts that M9 touches: the
+  highlighting rules after a header colon (soft keywords, command position) and its
+  window per statement (§12.1), the shadow's walk-back and chain boundaries (§13.9),
+  the completion contexts after each header colon.
 
 
 ## 19. Risks
@@ -2282,6 +2485,12 @@ then polish. Each is a milestone with the same loop (implementer, then review).
     shell: F8 guards it; a scanner change that slows full scans shows there first. Its
     cost is per statement (decision 90): one very long statement (a pasted literal)
     is scanned and read once per keystroke, about 15 ms at 10 kB.
+11. **Rewritten indentation (M9).** Python reads a nested line as several lines
+    indented with tabs the user never typed (§8.1, §9.2). Positions are mapped by
+    offset, and line numbers in Python's messages and warnings by T9.3; a future Python
+    message that quotes the indentation or the columns of the rewritten text would read
+    oddly (none known on 3.12–3.14). The collapse property (§15, `test_nested.py`)
+    guards the equivalence with indented Python.
 
 
 ## 20. Future
@@ -2299,7 +2508,9 @@ then polish. Each is a milestone with the same loop (implementer, then review).
 - **Completion**: jedi on shadow Python is §13.9 (M8). Later: fish/bash persistent
   coprocesses, carapace static-tree cache, narrowing cache, complete-while-typing (off;
   in-process kinds only if ever), keyword arguments and signatures from jedi in the
-  meta column, jedi in a helper process (decision 88).
+  meta column, jedi in a helper process (decision 88), the headers of earlier lines
+  that enclose the cursor in jedi's shadow (decision 96 (c): `for p in ps:⏎    p.na⇥`
+  needs the block structure of the buffer).
 - **Language**: streaming through `Job` (decision 57), splitting capture and `$=NAME`, a word-list form in P,
   arrow lambdas, Coconut-like one-line nested blocks (M9), `.xo` import hook, none-aware and
   composition operators (spec §6.4).

@@ -1,10 +1,12 @@
 # xoxo language specification
 
-**Status: DRAFT 0.4 (2026-11-15), amended 2026-11-17.** Nothing here is
-settled. Items tagged `OPEN-x` are decisions still to be confirmed; they are
-listed in §15. Amendments since 0.4 are decisions 41 and 51–61 of
-`ARCHITECTURE.md` §17; the most visible is the capture forms (`![…]`,
-`!(…)`, flags), which replace `?(…)`, `?>` and target-less captures.
+**Status: DRAFT 0.4 (2026-11-15), amended 2026-11-17 and 2026-11-18.**
+Nothing here is settled. Items tagged `OPEN-x` are decisions still to be
+confirmed; they are listed in §15. Amendments since 0.4 are decisions 41,
+51–61, 91–93 and 95 of `ARCHITECTURE.md` §17; the most visible are the
+capture forms (`![…]`, `!(…)`, flags), which replace `?(…)`, `?>` and
+target-less captures, and one-line nested blocks (§2, 2026-11-18, to
+review: decision 93 is an interim).
 
 Changes from 0.3:
 
@@ -176,21 +178,65 @@ word is followed by a standalone assignment operator (`=`, `+=`, `-=`, …) is
 a P assignment: `x = 5`, `$EDITOR = "vim"`, `d["k"] += 1`. Targets containing
 spaces (`a, b = …`, `x: int = …`) need `@ `.
 
-**One-line blocks.** A compound statement header may be followed on the same
-line by simple statements (Python) or by another compound statement
-(Coconut):
+**One-line blocks.** The colon of a compound statement header may be
+followed on the same line by simple statements separated by `;` (Python), or
+by another compound statement (Coconut), whose colon may again be followed
+the same way (decision 91):
 
 ```
 with open(p) as fh: for line in fh: print(line.rstrip())
+def tidy(d): for f in Path(d).iterdir(): if f.name.endswith("~"): f.unlink()
+for f in files: if f.suffix == ".py": $ wc -l @(f)
 ```
 
-`elif`, `else`, `except`, `finally`, `case` start their own line. After a
-line holding several headers, such a clause belongs to the innermost one, as
-in Coconut and C:
+Any compound header may stand there (`if`, `while`, `for`, `with`, `try`,
+`def`, `class`, `match` and the `async` forms), and a clause line may hold
+one after its own colon (`else: for f in fs: g(f)`). The statements after
+the last colon, separated by `;`, are all in the innermost block:
+`if a: if b: x(); y()` runs `y()` only when `b` holds (decision 91).
+
+A compound statement cannot follow `;` (`x(); if a: y()`), as in Python.
+After a colon or a `;`, a clause (`elif`, `else`, `except`, `finally`),
+`case` and a decorator are errors: they start their own line. Nothing
+follows the colon of `match` on its line: its `case` lines come in its
+indented block (decision 91).
+
+A line of nested headers means what the same headers mean on lines of their
+own, each indented one level more than the one before (decision 95). When
+the line ends with a header colon, the indented block on the next lines
+belongs to the innermost header (decision 92):
+
+```
+with open(p) as fh: for line in fh:
+    n += 1
+    print(n, line.rstrip())
+```
+
+A clause line at the indentation of a line of nested headers belongs to the
+innermost header of that line that can take it, as in Coconut and C.
+Headers that cannot take it are skipped: `with`, `def`, `class`, `match`,
+and a statement that has its `else` or `finally` already (decision 92):
 
 ```
 if a: if b: x()
 else: y()                  # else of `if b`
+else: z()                  # `if b` has its else: else of `if a`
+
+if a: with lock: n += 1
+else: n -= 1               # `with` takes no else: else of `if a`
+
+try: for f in stale: f.unlink()
+except FileNotFoundError as e: print(e)
+```
+
+An `else` that this rule gives to a loop or a `try` while an outer header of
+the same line could take it too is an error (interim, decision 93): write
+the loop on its own line for the loop's `else`, or the body of the `if` on
+the next lines for the `if`'s.
+
+```
+if a: for f in fs: g(f)
+else: y()                  # error: the `for`'s else, or the `if`'s?
 ```
 
 Outside of statement start, Python keywords mean nothing in U.
@@ -775,6 +821,8 @@ A `Result` displays compactly: `<returncode=0>`, `<returncode=1 err='…'>`.
 - P follows Python's rules, plus continuation after the same trailing
   operators (except `|`).
 - Blocks use Python's indentation rules; continuation lines are exempt.
+  After a line of nested headers, an indented block belongs to the
+  innermost one (§2, decision 92).
 
 
 ## 11. Completion
@@ -899,6 +947,10 @@ for f in Path("src").rglob("*.py"): $ wc -l @(f)
 if $ git diff --quiet: print("clean")
 while not $ ping -c1 -W1 @(host) > /dev/null: time.sleep(1)
 
+with open(p) as fh: for line in fh: print(line.rstrip())
+for f in Path("src").rglob("*.py"): if f.stat().st_size > 100_000: $ wc -l @(f)
+if $ test -d .git: for f in $(git ls-files) |> .splitlines(): $ wc -l @(f)
+
 r = ![-oe make -j8]
 if not r: print(r.err)
 ![-e make -j8].err.splitlines() |> len
@@ -927,8 +979,9 @@ Settled so far: eager evaluation, no deferred command objects; open forms
 switch the mode and never capture, `$(…)` captures, `![L]` is `$ L`
 delimited, sigils are written outside brackets; where open forms are allowed (§7); `$(…)` and `( … )` are
 subshells without fork; the current destination is dynamically scoped;
-every Python keyword means P at statement start; `else` binds to the
-innermost header; `$?` is the last status; the display rule of §9.3;
+every Python keyword means P at statement start; a clause after a line of
+nested headers binds to the innermost header that can take it (§2,
+decision 92); `$?` is the last status; the display rule of §9.3;
 expression statements without effect are an error in P; the capture forms
 `$(…)`, `![…]`, `!(…)` with flags (decision 57, was `OPEN-K`);
 `${NAME:-default}`; P

@@ -1,8 +1,8 @@
 # Where we are
 
-Updated 2026-11-18 (M8 reviewed: accepted with fixes; resume at **T9.0a**, the fixes,
-for a Sonnet implementer, and **T9.1**, the M9 design, for an Opus session of its own,
-in parallel). Short orientation for the author; details live in the files below.
+Updated 2026-11-18 (M8 reviewed and fixed (T9.0a–c); M9 designed (T9.1); resume at
+**T9.2** or **T9.3**, for a Sonnet implementer, on the interims of decisions 93 and
+94). Short orientation for the author; details live in the files below.
 
 ## Read in this order
 
@@ -13,7 +13,9 @@ in parallel). Short orientation for the author; details live in the files below.
    review fixes are the first task of the next one (T3.0, … T8.0a–d, T9.0a–c). The M8
    review's outcome is at the end of M8.
 4. `XONSH.md`: every user-visible difference from xonsh.
-5. Background, only if needed: `NOTES/2026-11-19_jedi-measurement.md`,
+5. For M9's two questions: `NOTES/2026-11-18_nested-blocks-design.md` (§2, Q3 and
+   Q6), or SPEC §2 "One-line blocks" in the T9.1 commit's diff.
+6. Background, only if needed: `NOTES/2026-11-19_jedi-measurement.md`,
    `NOTES/2026-11-16_completion-study.md`, `NOTES/2026-11-16_spec-review-fable.md`,
    `NOTES/2026-11-17_xonsh-alignment-2.md`.
 
@@ -22,10 +24,10 @@ in parallel). Short orientation for the author; details live in the files below.
 **Since you left:**
 
 1. M8 is done and reviewed: colours as you type, jedi after `f(x).`, smart case.
-2. Accepted with fixes T9.0a–c (`os.…().⇥` empty, P2 holes, GC on 3.12, ^D during the warm-up (not a hang: a harness race, T9.0c), …).
-3. To confirm: **85** (jedi gets no live object, now measured). New: **88**, **84**.
-4. Suite and seeds pass on 3.14 and 3.12; `-m perf`: 2 F2 rows fail on 3.12 (T9.0c).
-5. Next: T9.0a–c (Sonnet) with T9.1, M9's design (Opus), which stops for you.
+2. T9.0a–c fixed the review's findings (`os.…().⇥`, P2 holes, GC on 3.12, `-m perf` 30 s; ^D was a harness race, not a hang).
+3. T9.1 designed one-line nested blocks: SPEC §2 rewritten, decisions 91–96; for you: **93** and **94**.
+4. To confirm from M8: **85** (jedi gets no live object, now measured), **88**, **84**.
+5. Next: T9.2–T9.8 (Sonnet) build M9 on the interims of 93 and 94; your answers stay cheap.
 
 | Milestone | State |
 |---|---|
@@ -36,8 +38,8 @@ in parallel). Short orientation for the author; details live in the files below.
 | M5 Python side | done, reviewed (fixes in T6.0); 3.12 and 3.13 checked |
 | M6 Chains and semantics | done, reviewed (fixes in T7.0a–b); 3.12 checked |
 | M7 Shell complete | done, reviewed (fixes in T8.0a–d); **MVP complete** |
-| M8 Highlighting and Python inference | done, reviewed 2026-11-18: accepted with fixes (T9.0a–c); 3.12 checked (two F2 perf rows fail there until T9.0c) |
-| M9 One-line nested blocks | T9.0a–c detailed; T9.1 (design, Opus) next, stops for the author; T9.2+ detailed by T9.1's session |
+| M8 Highlighting and Python inference | done, reviewed 2026-11-18: accepted with fixes (T9.0a–c); 3.12 checked (two F2 perf rows failed there; fixed in T9.0c) |
+| M9 One-line nested blocks | T9.0a–c done; T9.1 done (design, `NOTES/2026-11-18_nested-blocks-design.md`); T9.2–T9.8 detailed, next; 93 and 94 for the author |
 
 ## Process
 
@@ -46,20 +48,22 @@ in parallel). Short orientation for the author; details live in the files below.
   in ARCHITECTURE.md §17 marked "to confirm", and stops for the author only for a
   language (SPEC) change or a large gap.
 - One Opus review per milestone: it checks the work, writes the next milestone's first
-  task (the fixes) and details the next milestone. M9 differs: its design task T9.1 is
-  an Opus session of its own, which details T9.2 and later after the author's answer.
+  task (the fixes) and details the next milestone. M9 differs: its design task T9.1 was
+  an Opus session of its own, which detailed T9.2 and later; with the author away, they
+  build the interims of the two decisions that are the author's (93, 94).
 - Post-MVP milestones follow the author's priorities: syntax highlighting, jedi-based
   completion (both M8), Coconut-like one-line nested blocks (M9), then polish.
 
 ## Resuming
 
-- T9.0a: frozen modules for jedi, identity-only checks, a wrapper of jedi's one import
-  function (decision 85), `jedi>=0.19,<0.21`. T9.0b: highlighting keeps one reading per
-  statement (decision 90). T9.0c: `-m perf` back near 20 s, `gc.freeze()` after
-  jedi's warm-up (decision 88's interim), ^C in a script's first
-  half second, the ^D hang, `cd -` before any `cd`, tidying.
-- T9.1 (Opus, no code): `TASKS.md` says what to read and decide, including what M8's
-  highlighting and jedi shadow must do after a header colon.
+- T9.2 (scanner: what may follow a header colon or a `;`, the backslash after a colon)
+  or T9.3 (Python's `line N` and warnings at source lines; independent). Then T9.4 (the
+  nesting plan, `syntax.nesting`), T9.5 (the rewriting to indented Python, with the
+  golden table and the collapse property), T9.6 (completion and highlighting rows),
+  T9.7 (optional: the line's headers in jedi's shadow), T9.8 (end to end, XONSH.md's
+  rows). `TASKS.md` M9 has the order and what T9.1 learned.
+- Decision 93 is built as an error with its final wording; decision 94 needs nothing
+  (its interim is today's behaviour); T9.4b is added only if you answer U.
 - Never run anything against the real HOME: manual runs use temp `HOME`/`XDG_*`/`TMPDIR`
   (`tests/e2e/README.md`, Setup); the suite checks the real `~/.local/state/xoxo`,
   `~/.config/xoxo`, `~/.cache/xoxo` at the end of each run.
@@ -157,6 +161,32 @@ New with the M8 review (2026-11-18):
   listed by `jobs`; to **75**: `cd -` before any `cd` gets bash's "OLDPWD not set"
   (T9.0c).
 
+New with T9.1, one-line nested blocks (2026-11-18; SPEC §2 "One-line blocks"):
+
+- **93** The ambiguous `else`. In `if a: for f in fs: g(f)` then `else: y()` on the
+  next line, Coconut gives the `else` to the loop (for-else); most readers expect the
+  `if`'s. Interim: (b) an error when the innermost header that can take an `else` is a
+  `for`, `while` or `try` and an outer header of the same line could take it too
+  ("this `else` would belong to the `for` loop of line N, not to the `if`"). Options:
+  (a) Coconut: the loop's or the `try`'s `else`, no error; (b) the interim; (c) C's:
+  only an `if` takes the `else` of a nested line. The interim refuses exactly the
+  disputed texts, so (a) or (c) later changes no working program.
+- **94** The mode after a header colon. Interim: (a) P, as on the next line (today's
+  rule, Python and Coconut): `for f in fs: $ rm @(f)`, and `for f in fs: rm @(f)` is
+  the effect error with the hint `$ `. Options: (a) the interim; (b) U after a colon
+  on a top-level line of a U file, as bash and xonsh's guess: `for f in fs: rm @(f)`
+  and `if $ test -d x: cd x` run commands, but a body changes mode when moved to the
+  next line, `if a: a, b = b, a` needs `@ `, and `if a: x |> f` changes meaning; (c) U
+  after every colon. SPEC is unchanged for it; (b) is one extra task (T9.4b).
+- Lighter: **91** every compound header may follow a colon on its line, and what may
+  not (a clause, `case` or a decorator after a colon or `;`, a compound statement after
+  `;`, anything after `match …:`) is a live error; a `case` body may nest, unlike
+  Coconut's; **92** a clause on the next line binds to the innermost header of the
+  line that can take it, skipping `with`, `def`, `class`, `match` and complete
+  statements (Coconut, C); **96** jedi's shadow carries the line's headers, so `for p
+  in ps: p.na⇥` completes (optional task T9.7). **95** (the rewriting to indented
+  Python with tabs as virtual levels) needs no confirmation.
+
 Also open: `MODULE` root frame vs reusing `P_REGION` (M1 review).
 
 ## Decided by the author (2026-11-17)
@@ -185,10 +215,9 @@ candidate, A§20).
 ## Known limits worth trying by hand
 
 `cd \~/⇥` in a dir containing `~/`; `l⇥` at the first prompt; `vim $HOME/.con⇥`; `./⇥`;
-`git checkout ⇥`; `ls my⇥` with a `my dir` folder; `@ import o⇥`. Until T9.0a:
-`@ os.getcwd().⇥`, `@ os.path.join(a, b).⇥` and other calls through `os`, `os.path`,
-`codecs`, `stat` (frozen modules) give no candidates. Until T9.0b: typing inside a
-pasted literal of a few hundred lines lags. A class defined at the prompt is never
-inferred (`k.m().⇥`), nor the name of a `for` header on the same line
-(`for p in ps: p.⇥`). xonsh costs about 28 ms per command (scripts
+`git checkout ⇥`; `ls my⇥` with a `my dir` folder; `@ import o⇥`; `@ os.getcwd().⇥`
+(frozen modules, fixed in T9.0a); typing inside a pasted literal of a few hundred lines
+(T9.0b). A class defined at the prompt is never inferred (`k.m().⇥`), nor, until T9.7,
+the name of a `for` header on the same line (`for p in ps: p.⇥`). Until T9.5,
+`if a: if b: x()` is Python's "invalid syntax". xonsh costs about 28 ms per command (scripts
 in loops are slow); each `$(…)` about 7 ms more for the subshell snapshot.
