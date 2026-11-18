@@ -1,8 +1,8 @@
 # xoxo build plan (MVP)
 
 Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S§n").
-Milestones M1–M6 are detailed; M7 is outlined and will be detailed after M6 is built
-and reviewed.
+Milestones M1–M7 are detailed; M7 was detailed by the M6 review. M7 completes the
+MVP (A§18).
 
 
 ## Conventions for implementers
@@ -41,7 +41,7 @@ and reviewed.
 | M4 | Completion engine | Per-keystroke analysis independent of buffer size; candidates in the REPL: commands, paths, env vars, `~user`, Python names, carapace arguments, xoxo quoting. | `xoxo --complete` works; Tab works in the REPL; scan cache, routing, ranking, quoting round-trip and properties pass; budgets F1 (decision 44), F2, F3, F5–F7 met. |
 | M5 | Python side | Python statements and blocks, P regions with holes, `$ L`, `?(L)`, `$(L)`, `@(X)`, `$NAME`, `$?`, errors at xoxo positions. | Lowering golden table for these forms; tracebacks and syntax errors point at xoxo spans; Python completion on executed names. |
 | M6 | Chains and semantics | Value pipes, `&&`/`\|\|`, groups, subshells, destination, captures, background, failure and display rules. | All SPEC §14 lines in the MVP run; failure-rule and display tables pass. |
-| M7 | Shell complete | History, prompt, rc file, job control polish, error reporting, scripts, release checks. | Manual agent-tui scenarios pass; e2e suite green; CI with perf step green. |
+| M7 | Shell complete | M6 review fixes and the author's decisions 41, 51–55, 58, 59, 61; rc file, prompt, history, Tab on an empty command name, job notices, scripts on ^C and stdin, errors at the prompt, signals, completion follow-ups, README, CI. | The decided language is implemented (no `.rc`, `?(`, "Today …" left); the manual agent-tui scenarios of `tests/e2e/README.md` pass on Python 3.12; the suite and `-m perf` pass on 3.12 and 3.14; the CI workflow's steps pass locally (no remote yet: the author pushes). |
 
 
 ## M1 — Walking skeleton
@@ -1939,35 +1939,707 @@ uses in `src/`), 55 (`$LAST_RETURN_CODE`), 58 (decorator aliases), 59 (`~` after
   `(echo a; sh -c 'echo b >&2') &> f`. The suite passes on Python 3.12 (Conventions).
 - **Refs**: S§14, A§9.5, A§9.6, M6 exit criteria.
 
+### M6 review (outcome)
 
-## M7 — Shell complete (outline)
+Accepted with fixes. 3391 tests pass (1 skipped, 6 xfailed, 56 s); `-m perf` 21/21,
+four runs on 3.14 and one on 3.12, none flaky (the T6.2 failure did not come back);
+hypothesis seeds 1–6 on `tests/syntax`, `tests/completion` and `tests/compiler`, 2747
+tests each; ruff and mypy strict clean. On Python 3.12: 3383 passed, 9 skipped, 6
+xfailed. The exit criteria are met: every SPEC §14 line in the MVP is lowered and runs
+(`test_every_spec_line_is_lowered`), and the failure-rule and display tables pass. The
+design held: one `_list` reader serves statements, `$(…)`, `![…]`, `!(…)` and groups;
+value pipes are pieces of the region and are folded after Python has parsed it
+(Appendix A), so their precedence is Python's; each capture form has one mechanism
+(decision 57) and no threadable guessing is left; `Job.wait` is the one place where a
+background pipeline sets `$?`.
 
-- History, as decided by the author (decision 5): what prompt_toolkit does by default,
-  nothing more (the author uses atuin): `FileHistory` at A§12's path,
-  `AutoSuggestFromHistory`, ptk's history search.
-- `config` and `rc.xo`, prompt callable (starship example), background job
-  notifications, `$?` for ^C and after an error reported at the prompt (decision 30
-  says only pipelines set it; to confirm).
-- Scripts: `--no-rc`; ^C in `xoxo -c`/`xoxo FILE` (exit 130 vs traceback). The failure
-  rules of scripts are M6 (T6.2).
-- The temp dir also removed when the shell ends on SIGHUP or SIGTERM (`atexit` does not
-  run on a fatal signal).
-- README usage; `tests/e2e/README` with the manual agent-tui scenarios (Tab menus,
-  ^Z/`fg`, `less`, multiline blocks).
-- Completion follow-ups from the M4 review: show markers outside the menu (a lone
-  marker is applied by ptk and the menu closes: `ls nosuch/⇥` shows nothing); a marker
-  when an attribute chain's first name is not defined (`x = os.pa⇥` without
-  `import os` is silent); `${X:-¦` completes paths in the default part (today "no
-  directory before a substitution": `CmdArg.raw` comes from the whole word); carapace
-  file lists come in its order (`cat ~/⇥` codepoint, `cd ~/⇥` casefold): sort within
-  one tag by the A§13.6 key; F2 streaming if command names exceed 30 ms p95 on the
-  target machines (A§13.8).
-- Tab on an empty command-name prefix asks first, like bash's "Display all N
-  possibilities? (y or n)" (author, decision 48); the 5.3k-name list, the one F2 case
-  near its budget, is then built only after "y".
-- From the M5 review, can wait: a name of the user's own that matches `__xh\d+__` in P
-  text is taken for a placeholder (reserved by the docs); a diagnostic "reserved name"
-  at the parser would make it an error.
-- CI: the perf step, and the suite on the lowest and the newest supported Python (3.12
-  and 3.14).
-- Exit: manual scenarios pass; full CI green including the perf step.
+Deviations accepted and recorded in ARCHITECTURE.md: T6.10a (decision 62);
+`PRegion.ends_in_u` (A§6.2, A§9.2); the `(` of a call is never a guard (A§8); an `@ X`
+tail in `$(…)`, `![…]`, `!(…)` is an error (decision 57: the list ends in U); `![` and
+`!(` in an f-string field get Python's own error (A§7.4); the `![`/`!(` half of rule 6
+is tried before rule 4 (A§7.3); a trailing redirection with no target is `INVALID`
+(A§12); `Result` is a hand-written class (A§6.4); FakeBackend writes a command's stderr
+to the live fd 2; `XONSH_INTERACTIVE=False` until `setup_interactive` (A§10.6); the
+`&` messages (A§8); the 6.9 ms subshell snapshot (A§10.3); a last operand `! p` is
+never checked (A§9.5). Turned into a fix: the unchecked P statement whose chain ends in
+U, left open by T6.7 (decision 63, T7.0a).
+
+Defects (T7.0a): a group's lists are checked in every operand; a group as a chain
+stage (`(…) |> f`, `(…) <| x`, `x |$ (…)`) raises, ignores its stdin or is "not
+implemented yet"; `JOB_OPEN` is missing from the guard openers; a P statement that is a
+chain ending in U is never checked; token kind names in "not implemented yet" messages
+(found by fuzzing); `&& a` names `&`. Tidying (T7.0b): the single-pipeline match and the
+delimited-form reader are written three times each in the parser, steps (1)–(2) of
+`run` twice in `Ops`; `Rewritten.pipes` is dead; module docstrings are stale; a test
+run leaves about 50 empty `/tmp/xoxo-*` directories. Found by trying the shell:
+`$ @thread echo hi` runs and `$ @error_raise false` prints a xonsh traceback (decision
+64); a command not found prints three lines from xonsh, one localized (decision 70);
+`echo hi | xoxo` warns "Input is not a terminal" and draws prompts (decision 69).
+
+Lessons: a set of token kinds spelled in two places drifts (`_OPENERS` missed
+`JOB_OPEN` when `!(` came): derive such sets from `syntax.tokens`; a lowering path that
+ignores keyword arguments it is given (`_run` dropped `capture` and `stdin` for groups)
+passes every test that does not combine them: when a node kind is allowed in a new
+position, add one row per keyword of that position; fuzzing finds messages nobody would
+write a row for, so the fuzz property should also check the messages; trying the
+language at the prompt as a user found a third of the defects: each milestone's last
+task should include a few minutes of that.
+
+
+## M7 — Shell complete
+
+- [ ] T7.0a M6 review fixes: defects
+- [ ] T7.0b M6 review fixes: tidying and test hygiene
+- [ ] T7.0c `Result` names, `CommandError`, `$LAST_RETURN_CODE` (decisions 54, 51, 55)
+- [ ] T7.0d Statement starts: calls, `;`, decorator aliases (decisions 41, 53, 58, 64)
+- [ ] T7.0e Unix words: xonsh forms, `~` after `=`, named redirections (decisions 52, 59, 61)
+- [ ] T7.1 rc file and configuration
+- [ ] T7.2 Prompt
+- [ ] T7.3 History and auto-suggest
+- [ ] T7.4 Tab on an empty command name
+- [ ] T7.5 Background jobs at the prompt
+- [ ] T7.6 Scripts: ^C and standard input
+- [ ] T7.7 Errors at the prompt: `$?` and command not found
+- [ ] T7.8 Signals and the temp directory
+- [ ] T7.9 Completion follow-ups
+- [ ] T7.10 Reserved placeholder names
+- [ ] T7.11 README and manual scenarios
+- [ ] T7.12 CI
+- [ ] T7.13 M7 end to end
+
+The T7.0 tasks come first and in order: T7.0c–e implement the author's decisions of
+2026-11-17 that M6 left out (41, 51–55, 58, 59, 61; 56 and 60 are T7.1 and T7.2), so
+that the shell the rest of M7 polishes speaks the final language. After T7.0e no
+`.rc`, `.rcs`, `<rc=`, `?(` or "Today …" remark is left in `src/`, `tests/`, `XONSH.md`
+or ARCHITECTURE.md (except the `?(` error row of `test_parser.py`). Each task that
+changes a behaviour named in `XONSH.md` updates that row in the same commit.
+
+Decisions 67 and 68 wait for the author; T7.7 and T7.6 implement their interim choice
+behind one function each, so that the other options are a one-function change. Decisions
+62–66, 69 and 70 are light and implemented as written in A§17.
+
+From M6 for M7 implementers: `ULowering` (`lower_u.py`) and `_Substitution`
+(`lower.py`) are the only places that decide checks and display; `Ops` builds every
+`Result`; `XonshBackend` is the only module that imports xonsh, so anything about
+xonsh's job table, aliases or messages goes there, behind `Backend` methods that take
+and return plain data (A§10.5). The REPL is tested with ptk pipe input (`tests/e2e/
+test_repl.py`); things a pipe cannot show (terminal ownership, ^Z, the y/n question,
+notices between prompts) also get a manual agent-tui scenario in `tests/e2e/README.md`
+(T7.11). After any scanner change run the rule-1, statement-start and scan-cache
+properties with `--hypothesis-seed=1` to `6`.
+
+### T7.0a M6 review fixes: defects
+
+- **Concern**: the defects found in the M6 review.
+- **Files**: `src/xoxo/compiler/lower_u.py`, `src/xoxo/compiler/lower.py`,
+  `src/xoxo/runtime/ops.py`, `src/xoxo/syntax/parser.py`; tests as named per fix.
+- **Start**: M6.
+- **Done**: each fix below with its rows; the four checks pass.
+  1. Group lists checked only in the last operand (A§9.5). `ULowering.ulist`
+     (`lower_u.py:81`) passes `checked` to every operand, so in a script
+     `(false; echo in) || echo x` raises at `false` (bash runs `echo in`, then
+     nothing else). Pass `checked=checked and index == len(ulist.operands) - 1`.
+     Rows in the `FAILURES` table (`test_lowering.py:954`), in a script, as bash
+     `set -e` behaves: `(false; echo in) || echo x` does not raise (runs `false`,
+     `echo in`; not `echo x`); `(false; echo in) && echo x` does not raise (runs all
+     three); `echo a && (false; echo b)` raises at `false` (runs `echo a`, `false`).
+  2. A group as a chain stage (A§9.4). Today `(echo a; echo b) |> len` raises
+     `NotCapturedError`, `(cat) <| "hi"` ignores the value (the group reads the
+     terminal), `x |$ (cat; echo z)` is "this command form: not implemented yet":
+     `_run` (`lower_u.py:175`) sends a group to `_subshell` without `capture` and
+     `stdin`, and `feed` (`:166`) reaches `_cmd` (`:208`). (a) `Ops.subshell(*thunks,
+     stdin=NO_STDIN, redirects=(), capture="")` (A§10.1, A§10.3): a `stdin` value is
+     written to a temp file of the call (`to_stdin_bytes`) and becomes
+     `Redirect(0, "r", tmp)` ahead of the group's redirections; `capture` does what
+     `Ops.result` does around the subshell, through one private helper that both
+     methods call. (b) `_subshell(group, *, checked, capture="", stdin=None)` emits
+     `stdin=` before `redirects=` (so the value is evaluated before the group's redirect
+     targets, as `O.feed` evaluates it before the words) and `capture=`; `_run` and
+     `feed` route a lone group there, and wrap it in `O.text(…)` when `capture` as for
+     a pipeline. (c) `_cmd` only ever sees a `UCommand` (the parser puts a group only
+     alone in a pipeline): its `unsupported` path becomes an `assert`. (d) The lists of
+     a group in a chain stage are checked like those of a lone group (fix 1): while
+     `_operand` lowers a chain operand through `self._expression`, keep its `checked` in
+     an attribute that `run`/`feed` pass on (save and restore it: chains nest through
+     `$(…)`). (e) `_reads_stdin` (`parser.py:889`) also returns a group's `<`/`<<<`
+     redirection, so `x |$ (cat) < f` is "stdin is given twice". Golden rows:
+     `(echo a; echo b) |> len`, `(cat) <| "hi"`, `@ "x" |$ (cat; echo z)`,
+     `(echo a) |$ wc -l`. Exec rows over FakeBackend: the stdin temp file holds the
+     §8.3 bytes and is removed; `capture` gives `.out` from every list of the group;
+     `cd` inside does not stay. e2e: `@ "hi" |$ (cat; echo z) |> .split()` prints
+     `['hi', 'z']`.
+  3. Guards after `!(` (A§8). `@ x = (!(true) |> (lambda j: 1)) | 2` raises
+     `TypeError` (`function | int`): `parser._OPENERS` (`:79`) lacks `JOB_OPEN`, so the
+     `)` of `!(` closes the outer `(` in `_guard_indices` (`:897`). Use
+     `PAREN_OPENERS | {Tok.PY_OPEN}` from `syntax.tokens`; delete `_OPENERS`. Rows:
+     the sexpr of `(!(true) |> f) | g` has a guard; the line above gives `x == 3`.
+  4. A P statement that is a chain ending in U is checked outside the interactive top
+     level (decision 63, A§9.5): in `_Substitution.visit_Expr` (`lower.py:147`), after
+     `generic_visit`, wrap `node.value` in `O.check` when it is not shown and
+     `id(node.value) in self._ends_in_u`. The `FAILURES` row
+     `("@ 'x' |$ cat", [(1,)], False, False)` becomes raising in a script; add
+     `@ f(x) |$ cat` (script: raises), and at the prompt the same rows neither raise
+     nor display.
+  5. Messages (A§8). (a) `_not_implemented` (`parser.py:162`) falls back to the token
+     kind's name: fuzzing found "W_TEXT: not implemented yet" for
+     `{1} @( \⏎ ![-o  it ) not ` and "PY: not implemented yet" for
+     `@( |$  a ; it $( ]`. Keep the `_NOT_IMPLEMENTED` lookup for `OPEN_U`; any other
+     kind is "unexpected `<source text of the token>`". Rows in `test_diagnostics.py`:
+     the two inputs (message and span). The fuzz property
+     (`test_compiling_raises_nothing_but_syntax_errors`, `test_lowering.py:1063`) also
+     asserts that no message names a token kind (`not re.search(r"\b[A-Z][A-Z_]{2,}\b",
+     message)`; adjust if a legitimate message has capitals). (b) `&& a` at a statement
+     start says "missing command before `&`" with a one-character caret
+     (`_lone_amp`, `:281`, sees the first of two `AMP` tokens): when the next token is
+     an `AMP` that starts where this one ends, the message is "missing command before
+     `&&`" over both, as `|| a` already is. Row: `&& a`.
+- **Refs**: A§8, A§9.4, A§9.5, A§10.1, A§10.3, decisions 18, 21, 63.
+- **Pitfalls**: fix 2's capture helper must give `Ops.result` exactly today's
+  behaviour (its rows in `test_ops.py` stay as they are); a group's stdin file is made
+  inside `Ops.subshell`, never while words are expanded (A§10.1); fix 4 must not wrap a
+  chain ending in P (`@ ls |> len` stays a display at the prompt and an unchecked
+  expression elsewhere).
+
+### T7.0b M6 review fixes: tidying and test hygiene
+
+- **Concern**: duplication, dead code, stale docstrings and leftovers of the test run.
+- **Files**: `src/xoxo/syntax/parser.py`, `src/xoxo/runtime/ops.py`,
+  `src/xoxo/compiler/prewrite.py`, `src/xoxo/compiler/lower_u.py`,
+  `src/xoxo/compiler/lower.py`, `tests/conftest.py`, `tests/e2e/*.py`,
+  `tests/compiler/test_prewrite.py`, `tests/compiler/test_lowering.py`.
+- **Start**: T7.0a.
+- **Done**:
+  1. Parser: `_background` (`parser.py:333`), `_job_pipeline` (`:401`) and
+     `_lone_subst_pipeline` (`:815`) each match "a list that is one operand holding
+     one `Hole(UPipeline)`, no tail": one helper `_single_pipeline(ulist) -> UPipeline
+     | None`, each caller keeps its own message. `_result_form` (`:362`), `_job_form`
+     (`:381`) and `_capture` (`:747`) each read opener, flags, lists and closer: one
+     helper `_delimited(opener, context) -> (streams, lists, span)` that each calls.
+  2. `Ops`: steps (1)–(2) of `run` (`ops.py:194`) and `start` (`:240`), and the
+     building of the `Result`, become two private helpers (A§10.1); `run`, `start` and
+     `Job`'s `finish` call them.
+  3. `prewrite.Rewritten.pipes` is filled by `rewrite` but read only by
+     `test_prewrite.py:118`: remove the field, its list in `rewrite` and that
+     assertion.
+  4. Stale docstrings: `parser.py:1-6` ("Pipelines of commands … so far"),
+     `lower_u.py:1-12` ("Only pipelines of words are lowered so far"),
+     `lower.py:40-50` ("Failure rules are M6: every U statement is lowered as an
+     interactive top-level one"), `ops.py:1-6` ("the other methods say which milestone
+     adds them"): say what the module does now, in one or two lines, with its A§
+     section.
+  5. Temp directories. A full test run leaves about 47 empty `/tmp/xoxo-*`
+     directories from unit tests and 3 from e2e (sessions that never call
+     `Session.close`). A session-scoped autouse fixture in `tests/conftest.py` points
+     `tempfile.tempdir` at a `tmp_path_factory` directory (and restores it); the e2e
+     helpers that start `python -m xoxo` pass `TMPDIR` set to a pytest temp dir; the
+     `Session` fixtures close their session at teardown. Done when `ls -d /tmp/xoxo-* |
+     wc -l` is the same before and after `uv run pytest`.
+  6. The seed-6 run of the hypothesis suites shows one `SyntaxWarning`: find its test
+     with `-W error::SyntaxWarning --hypothesis-seed=6`; if it comes from compiling a
+     random text (Python warns about `x is 1` and the like), ignore `SyntaxWarning`
+     inside that property only.
+- **Refs**: A§8, A§9.2, A§10.1, A§10.3, A§15.
+- **Pitfalls**: helpers keep each caller's own error message and span (the message
+  rows of `test_parser.py` and `test_diagnostics.py` must not change); do not let the
+  `tempfile.tempdir` fixture hide a real leak in `TempDir` (a test that checks
+  `Session.close` removes the directory stays as it is).
+
+### T7.0c `Result` names, `CommandError`, `$LAST_RETURN_CODE` (decisions 54, 51, 55)
+
+- **Concern**: the user-visible names of the runtime values (S§6.1, S§13, A§6.4).
+- **Files**: `src/xoxo/runtime/types.py`, `ops.py`, `session.py`, `subshell.py`;
+  `src/xoxo/shell/execute.py`, `repl.py`; `tests/runtime/test_types.py`,
+  `test_ops.py`, `test_subshell.py`, `test_expand.py`;
+  `tests/backend/test_xonsh_backend.py`; `tests/compiler/test_lowering.py`,
+  `test_vpipes.py`; `tests/syntax/test_parser.py`; `tests/e2e/test_repl.py`,
+  `test_scripts.py`; `tests/completion/` (one row); ARCHITECTURE.md §6.4.
+- **Start**: T7.0b.
+- **Done**:
+  1. Decision 54: `Result.returncode` and `Result.pipestatus` replace `rc` and `rcs`,
+     constructor keywords included; no alias. `repr` `<returncode=0>`,
+     `<returncode=1 err='…'>`. The `__eq__` message says `.returncode`. `Job`'s
+     `_RESULT_NAMES` (`types.py:120`) lists the new names. About 16 uses in `src/`
+     (`types.py` 8, `ops.py` 2, `execute.py:28-29`, `repl.py:52`; `cli.py` and
+     `complete.py` only have the unrelated `rc=` of `start_session`) and 70 in
+     `tests/`.
+  2. `Result.stream()` (`types.py:79`, used by tests only) and
+     `Result.with_streams()` (`:83`, one caller) go: `Ops.result` builds the new
+     `Result` itself (A§10.3); tests that checked "not captured" with `stream(…) is
+     None` use `pytest.raises(NotCapturedError)` or a test helper. The stored texts are
+     renamed `_stdout`/`_stderr`: with `_out`/`_err`, Python appends "Did you mean:
+     '_out'?" to the `NotCapturedError` of `![ls].out` (an `AttributeError`). Row: the
+     message of `![ls].out` has no "Did you mean".
+  3. Decision 51: `CommandError(subprocess.CalledProcessError)`. `__init__(result)`
+     calls the base with `returncode`, `cmd`, `output` and `stderr` taken from the
+     result (the captured texts, or `None` when not captured: read the slots, never
+     the raising properties), and keeps `.result`. `__str__` stays the one line
+     `make -j8: exit status 2` (`shell.errors` prints it). Rows: `except
+     subprocess.CalledProcessError` catches a failed `$(false)`; `e.returncode`,
+     `e.cmd`, `e.output` of `$(-e sh -c 'echo x; exit 3')`.
+  4. Decision 55: `Session.last_result` becomes a property whose setter also sets
+     `backend.env["LAST_RETURN_CODE"]` to the status (an `int`); the session sets it
+     once at creation. The three writers (`Ops.run`, `Job.wait`'s continuation, the
+     REPL's ^C) go through it. `runtime.subshell` leaves `LAST_RETURN_CODE` out of the
+     restore, so `$(false)` and `(false)` leave it at 1, like `$?`. Rows over
+     FakeBackend: after `false`, `$LAST_RETURN_CODE == 1` in P; after a failed
+     `$(false)` caught in P, 1; after `j.wait()`, the job's status; e2e script
+     `![false]⏎echo $LAST_RETURN_CODE` prints 1 (`![…]` never raises, so the script
+     goes on).
+  5. Completion: `Typed(Result)` lists the new names: rows `@ ![ls].re⇥` →
+     `returncode`, `@ $?.pi⇥` → `pipestatus`. REPL e2e: `false⏎@ $?⏎` shows
+     `<returncode=1>`. ARCHITECTURE.md §6.4: remove the "M6 state" sentences this task
+     makes false.
+- **Refs**: A§6.4, A§10.3, A§10.4, A§14, S§6.1, S§13, decisions 30, 51, 54, 55.
+- **Pitfalls**: `CalledProcessError.__init__` sets `stdout` as an alias of `output`:
+  do not define a property of that name on `CommandError`; `$LAST_RETURN_CODE` is an
+  env var, so a subshell restore that misses the exclusion resets it silently (the
+  `$(false)` row catches that); `XONSH.md` already describes decisions 51, 54, 55: check
+  its rows still match, change nothing else there.
+
+### T7.0d Statement starts: calls, `;`, decorator aliases (decisions 41, 53, 58, 64)
+
+- **Concern**: the statement-start rules the author decided on 2026-11-17 (S§2,
+  A§7.2, A§7.3), and the xonsh aliases behind decision 58.
+- **Files**: `src/xoxo/syntax/starts.py`, `scan_module.py`, `scan_state.py`;
+  `src/xoxo/runtime/xonsh_backend.py`; `tests/syntax/test_statement_start.py`,
+  `test_scanner_modes.py`, `test_diagnostics.py`, `test_rule1.py` (fragments);
+  `tests/completion/contexts.py`; `tests/backend/test_xonsh_backend.py`;
+  `tests/e2e/test_scripts.py`; ARCHITECTURE.md §7.3 (remove the "M6 state" paragraph).
+- **Start**: T7.0c.
+- **Done**:
+  1. Decision 41, rule 6's `(` half: in `classify_statement` (`starts.py:41`), after
+     rule 5 and before the default, a first word (as `_first_word_end` delimits it)
+     that holds a `(` outside quotes, escapes, `$(…)` and `@(…)` makes the statement P.
+     Today `print("hi")`, `os.getcwd()` and `f(x) |> str` are "`(` inside a word".
+     Rows (P): `print("hi")`, `os.getcwd()`, `obj.m(a, b)`, `x[0](1)`,
+     `$PATH.append("/x")`, `f(x) |> str`, `print(⏎"a")` (the look-ahead stops at the
+     line end, and `print(` already has the `(`). Rows (U, unchanged): `f (x)` (the
+     group error), `$(which python) -V`, `@(cmd) a`, `'f(x)'`, `f\(x\)`, `(cd src)`,
+     `echo f(x)` (not the first word: the U error). e2e: `xoxo -c 'print("hi")'`.
+  2. Decision 53, the mode after `;`: `_statement` (`scan_module.py:53`) records the
+     mode the statement started in on the `ScanState`; a `;` read by `scan_module`
+     sets `line_default` to it, and a line end resets it as today (so checkpoints are
+     unchanged). Rows (modes): `@ x = 3; print(x)` and `import os; os.getcwd()` P
+     throughout; `ls; cd src` U; in a block, `    $ make; echo done` U for both;
+     `x = 1; ls -la` P for both (`ls - la`: in a script the effect rule, at the prompt
+     a `NameError`); `if a: b(); c` P. Completion rows: `@ x = 3; pr⇥` (Python
+     names), `ls; c⇥` (command names), `import os; os.getc⇥` (attributes).
+  3. Decision 58, rule 3's error: `@` + a dotted name (+ one balanced `(…)` on the
+     same line), then whitespace, then anything but a comment or the line end, is an
+     ERROR over the text after the name: "xonsh decorator aliases are not supported",
+     hint by name: `thread`, `unthread` → "run the command alone: capture is fixed by
+     the form (`$(…)`, `![…]`)"; `json`, `jsonl`, `yaml`, `toml`, `xml`, `lines`,
+     `path`, `paths` → "convert the output with a value pipe: `cmd |> json.loads`" (the
+     right function per name: `.splitlines()` for `lines`, `Path` for `path`); any other
+     name → the value-pipe hint. Today `@thread echo hi` is Python's "invalid syntax".
+     PEP 614 decorators with no whitespace after the name (`@buttons[0].clicked`)
+     stay Python's to judge. Rows: `@thread echo hi`, `@json curl x`, `@deco  # c` (no
+     error), `@deco(1)` (no error), `@deco(1) x` (error).
+  4. Decision 64: `XonshBackend.__init__` deletes every alias whose name starts with
+     `@` from `XSH.aliases` (13 in xonsh 0.25: `@thread`, `@unthread`, `@json`, …).
+     Today `$ @thread echo hi` prints `hi`, `$ @error_raise false` prints a xonsh
+     traceback, and command-name completion offers `\@error_ignore`. Rows: no alias
+     name starts with `@` (backend); `$ @thread echo hi` gives status 127; completion
+     of `\@⇥` offers nothing from aliases (`test_xonsh_compat.py` keeps a row saying
+     xonsh still defines them, so a rename in xonsh is noticed).
+  5. Seeds 1–6 of the rule-1, statement-start and scan-cache properties pass; add
+     `print(x)`, `os.f(`, `; ` and `@thread x` to the rule-1 fragments.
+- **Refs**: A§7.2, A§7.3, A§10.6, S§2, decisions 41, 53, 58, 62, 64.
+- **Pitfalls**: completion of `os.getc⇥` at a statement start stays a command name
+  until a `(` is typed: only the first word decides, and rule 1 allows that look-ahead
+  (`test_rule1.py` already exempts statement starts); `_first_word_end` stops at `)`
+  but not at `(`, so `print("a b")` is one first word, and so is `(cd` in `(cd src)`:
+  a `(` at the very start is a group and rule 6 does not look at it; rule 3's error must not fire on
+  `@` + whitespace (rule 1, the P sigil) or on `@(` (a U command or a P decorator,
+  S§2).
+
+### T7.0e Unix words: xonsh forms, `~` after `=`, named redirections (decisions 52, 59, 61)
+
+- **Concern**: the U-word rules the author decided on 2026-11-17 (S§3.2, S§5.1, S§5.4,
+  A§7.5, A§10.2).
+- **Files**: `src/xoxo/syntax/scan_u.py`, `scan_ops.py`; `src/xoxo/runtime/expand.py`;
+  `src/xoxo/compiler/lower_u.py` (`_constant`); `src/xoxo/completion/quoting.py`;
+  `tests/syntax/test_diagnostics.py`, `test_scanner_words.py`,
+  `test_scanner_ops.py`; `tests/runtime/test_expand.py`;
+  `tests/compiler/test_lowering.py`; `tests/completion/test_quoting.py`;
+  `tests/e2e/test_scripts.py`; `XONSH.md`.
+- **Start**: T7.0d.
+- **Done**:
+  1. Decision 52. (a) A word starting with `$[`: today "`$` must be followed by a
+     name, `{`, `(` or `?`" with hint "write `\$` or quote it"; now "`$[…]` is xonsh's
+     form", hint "write the command alone, or `$ cmd` where a value is expected".
+     (b) A word starting with `@$(`: today `echo @$(echo a b)` prints `@a b`; now an
+     ERROR "`@$(…)` is xonsh's form", hint "`@($(cmd).split())` (splitting is not in
+     the language yet)". `x@$(cmd)` (not at the word start) stays `@` + `$(`. (c) A
+     command whose first word starts with `$NAME=`: today `$FOO=1 env` is "$FOO is not
+     set"; now an ERROR "`$NAME=value` before a command is xonsh's form", hint
+     `FOO=1 env`. `$FOO = 1` (an assignment, rule 4) is unchanged. Rows for each, and
+     each "unchanged" case.
+  2. Decision 59. `runtime.expand` expands `~` and `~user` after any unquoted `=` in
+     a `bare` part, as at the word start: `--prefix=~/x`, `a=~`, `x=~root/y`; not
+     `'='~`, `=\~`, `"~"`. `lower_u._constant` (`lower_u.py:297`) treats only a leading
+     `~` as non-constant: a bare part with `=~` is not a constant either. Completion:
+     `quoting.insertion` escapes a `~` that would follow an unquoted `=` (`a=\~b`), and
+     the round-trip property's alphabet includes `=` and `~` so it checks that. Today
+     `echo --prefix=~/x` prints `--prefix=~/x`. e2e: `echo --prefix=~/x` prints the
+     home path.
+  3. Decision 61. A word that is exactly `o`, `e`, `a`, `out`, `err` or `all`
+     directly followed by `>` or `>>`, and a word made of two of these names around `>`
+     or `>&` (`e>o`, `err>out`, `o>&e`), are an ERROR with the bash spelling as hint:
+     `e>`/`err>` → `2>`, `o>`/`out>` → `>`, `a>`/`all>` → `&>` (and `>>` forms
+     likewise), `e>o`/`err>out`/`e>&o` → `2>&1`, `o>e`/`out>err`/`o>&e` → `1>&2`.
+     Today `echo e> f` writes `e` into `f`. Unchanged: `echo e >f`, `echo 'e'>f`,
+     `echo x2> f` (`x2` then `>`), `2> f`. Rows for each.
+  4. `XONSH.md`: the rows for `@$(cmd)`, `$FOO='bar' cmd` and `e>` lose their "Today
+     … / not implemented yet" remarks; the `$[…]` row matches the new hint; the status
+     line says "after T7.0".
+- **Refs**: A§7.5, A§9.4, A§10.2, A§13.6, S§3.2, S§5.1, S§5.4, decisions 45, 52, 59, 61.
+- **Pitfalls**: the `$[` and `@$(` checks belong where the word starts (`scan_u`),
+  not in the parser (completion must see the ERROR in the word, A§7.6); the decision 61
+  check looks at the word glued to the operator, so it lives where `>` is read
+  (`scan_ops`) and needs the start of the word before it; after the scanner changes
+  run the three properties with seeds 1–6.
+
+### T7.1 rc file and configuration
+
+- **Concern**: `rc.xo` (decisions 36, 65), the settings object, `source-xonsh`
+  (decision 56).
+- **Files**: `src/xoxo/config.py`, `src/xoxo/shell/startup.py`, `src/xoxo/cli.py`,
+  `src/xoxo/runtime/xonsh_backend.py`, `tests/conftest.py`, `tests/shell/test_startup.py`
+  (new), `tests/backend/test_xonsh_backend.py`, `tests/e2e/test_repl.py`,
+  `tests/e2e/test_scripts.py`.
+- **Start**: T7.0e.
+- **Done**: `config.rc_path() -> Path`: `$XDG_CONFIG_HOME/xoxo/rc.xo`, else
+  `~/.config/xoxo/rc.xo`, read when called. `start_session(interactive=True, rc=True)`
+  runs it after `setup_interactive`, as A§12 says: through `run_source(…,
+  interactive=False)` in the session's namespace; a missing file is skipped silently;
+  an unreadable one gives one line (`open_script`'s) and the shell starts; an error in
+  it is reported as in a script (`rc.xo`'s path and line, carets) and the shell starts;
+  `exit N` in it ends `xoxo` with `N` (`cli._repl` catches the `SystemExit` that
+  `start_session` lets through). `xoxo FILE`, `xoxo -c` and (T7.6) stdin scripts never
+  read it: `cli` passes `rc=False` for them, and `--no-rc` still parses there.
+  `XonshBackend.__init__` adds the alias `source-xonsh` for xonsh's `source`
+  (`XSH.aliases["source"]`), decision 56; `source` itself stays xonsh's until xoxo's
+  `source` (post-MVP). Rows (startup, FakeBackend or a real session as each needs): an
+  rc defining a function and a variable, both usable afterwards; an rc whose line 1
+  fails (`false`) stops there, reports `rc.xo:1`, and the session starts; `--no-rc`;
+  `xoxo -c` with an rc that would print something prints nothing extra; `from
+  xoxo.config import config⏎config.prompt = "> "` in rc changes `config.prompt`;
+  `source-xonsh f.xsh` runs a xonsh file (backend).
+- **Refs**: A§12 (rc file), A§14 (Settings), S§13, decisions 36, 56, 65.
+- **Pitfalls**: no test may read the real `~/.config/xoxo/rc.xo`: the conftest and the
+  e2e helpers set `XDG_CONFIG_HOME` to a temp dir (M1 conventions); the rc runs before
+  the completion warm-up and before the first prompt, so F5 (first prompt) is measured
+  with no rc; the `config` object is shared state: tests that change it restore it
+  (a fixture).
+
+### T7.2 Prompt
+
+- **Concern**: the default prompt (decision 60) and a robust prompt callable (A§12).
+- **Files**: `src/xoxo/config.py`, `src/xoxo/shell/prompt.py`, `src/xoxo/shell/repl.py`,
+  `src/xoxo/runtime/session.py` (if a save/restore helper is needed),
+  `tests/shell/test_prompt.py` (new), `tests/e2e/test_repl.py`.
+- **Start**: T7.1.
+- **Done**: `Config.prompt` defaults to `"xoxo$ "` (today `"$ "`). `prompt_text(session)`
+  calls a callable once per prompt (as today: the REPL passes the text, not the
+  callable, so ptk does not call it on every redraw), with `session.last_result` saved
+  before and set back after (through the T7.0c setter, so `$LAST_RETURN_CODE` follows):
+  `$?` at the next input is the user's last command, not the prompt's. An exception in
+  the callable prints one line `xoxo: prompt: <type>: <message>` on stderr, the first
+  time only until the callable succeeds again, and the default prompt is used.
+  `KeyboardInterrupt` in the callable gives the default prompt for that prompt. Rows:
+  default text; a callable's ANSI text is used; after `false`, a callable that runs
+  `$(true)` leaves `$?` at `<returncode=1>`; a raising callable: default prompt, one
+  line, not repeated on the next prompt; e2e (pipe input): `false⏎@ $?⏎` with a
+  command-running prompt still shows `<returncode=1>`.
+- **Refs**: A§12 (Prompt), decisions 30, 55, 60.
+- **Pitfalls**: the callable runs on the main thread between inputs, where `Ops` is
+  free (not in ptk's completion thread); the docs keep writing examples after `$ `
+  (decision 60's note), so README and XONSH.md examples do not change.
+
+### T7.3 History and auto-suggest
+
+- **Concern**: prompt_toolkit's history, as decided (decision 5).
+- **Files**: `src/xoxo/shell/repl.py`, `tests/shell/test_repl.py`,
+  `tests/e2e/test_repl.py`, `tests/completion/test_perf.py` (F5 with a history file).
+- **Start**: T7.2.
+- **Done**: `Repl` builds its `PromptSession` with `history=FileHistory(path)` for
+  `path = config.history_path` read at construction (after the rc ran), its directory
+  created with mode 0700; an `OSError` there gives `InMemoryHistory()` and one line
+  `xoxo: history: <path>: <reason>; not saved`; and
+  `auto_suggest=AutoSuggestFromHistory()`. Nothing else (no `history` command, no
+  dedup, no size limit: ptk's defaults; atuin users disable nothing). Rows (pipe
+  input, `history_path` in a temp dir): two inputs are appended to the file in order;
+  a multi-line input is one entry and Up recalls it whole; blank inputs are not stored;
+  an unwritable directory gives the warning and the shell runs; with `echo hello` in
+  the history, typing `ec` then Right arrow (ptk's accept-suggestion) gives
+  `echo hello`; ^R (ptk's reverse search) finds an entry.
+- **Refs**: A§12 (History), A§14, decision 5.
+- **Pitfalls**: never touch the user's history file in tests (`config.history_path`
+  set by a fixture, restored after); ptk loads `FileHistory` in a background thread:
+  check F5 (first prompt) with a 10 000-entry file; auto-suggest runs on every keystroke
+  but reads only the history, which is not the completion engine (F1 is unaffected).
+
+### T7.4 Tab on an empty command name
+
+- **Concern**: decision 48: ask before listing every command.
+- **Files**: `src/xoxo/shell/keys.py`, `src/xoxo/shell/completer.py`,
+  `src/xoxo/completion/ptk.py`, `src/xoxo/completion/engine.py` (a flag),
+  `tests/shell/test_keys.py`, `tests/e2e/test_repl.py`, `tests/completion/test_perf.py`.
+- **Start**: T7.3.
+- **Done**: Tab when no menu is open and the context at the cursor is `CmdName` with an
+  empty prefix (an empty buffer, after `|`, `&&`, `;`, `$(`): the shell prints
+  "Display all N possibilities? (y or n)" above the prompt (`run_in_terminal`), `N` =
+  the size of the command-name list (plus keywords at a statement start), without
+  ranking; then the next key is read by bindings active only while the question is
+  pending: `y`, `Y` or space opens the menu of every name (the engine lists them only
+  now); any other key closes the question and is dropped, the buffer unchanged. Tab with
+  a non-empty prefix (`l⇥`) behaves as today. Rows (pipe input): Tab on an empty
+  buffer prints the question; then `n`: no menu; then `y`: a menu of `N` items; Tab
+  after `ls | `: the question; Tab after `l`: no question. The F2 perf row for an
+  empty prefix measures the listing after "y" (unchanged numbers).
+- **Refs**: A§12 (Tab), A§13.7, A§13.8 (F2), decision 48; bash's
+  `completion-query-items`.
+- **Pitfalls**: the context is computed by the engine, which `LazyCompleter` builds in
+  a thread at the first prompt: if it is not ready, build it synchronously (as the
+  first Tab does today) rather than guessing from the text; the question must not
+  appear for an empty `CmdArg` (`ls ⇥` lists files).
+
+### T7.5 Background jobs at the prompt
+
+- **Concern**: job notices (decision 66), stopped jobs at exit, job control checked
+  by hand (E8).
+- **Files**: `src/xoxo/runtime/backend.py`, `src/xoxo/runtime/xonsh_backend.py`,
+  `src/xoxo/runtime/ops.py`, `src/xoxo/runtime/session.py`, `src/xoxo/runtime/types.py`,
+  `src/xoxo/compiler/lower_u.py`, `src/xoxo/shell/repl.py`, `src/xoxo/shell/startup.py`,
+  `tests/fakes.py`, `tests/runtime/test_ops.py`, `tests/backend/test_xonsh_backend.py`,
+  `tests/backend/test_xonsh_compat.py`, `tests/compiler/test_lowering.py`,
+  `tests/e2e/test_repl.py`, `tests/e2e/README.md` (T7.11 writes the file; add the
+  scenario there or in a note for it).
+- **Start**: T7.4.
+- **Done**: (1) xonsh's own line for a background start (a `repr` of its job dict,
+  printed by `xonsh.procs.jobs.add_job`, `jobs.py:493`, when `$XONSH_INTERACTIVE`) is
+  never printed. Preferred: `XonshBackend.start(background=True)` sets
+  `$XONSH_INTERACTIVE` False around `run_subproc` and back; keep it only if `jobs`,
+  `fg`, `bg` and ^Z still work on such a job (manual scenario); otherwise suppress the
+  print another way inside the backend, pinned by a compat row. (2) `Proc` gains
+  `job_number: int | None` (xonsh's number for a background start; FakeBackend counts).
+  (3) `p &` lowers to `O.start([…], announce=True)`; `Ops.start` with `announce` on an
+  interactive session (`Session.interactive`, set by `start_session`) prints `[N] PID`
+  (last pid) and records the job in the session;
+  `!(p)` announces nothing. (4) Before each prompt the REPL asks the session for the
+  announced jobs that ended and prints, per job, bash's line: `[N]+  Done` padded to
+  bash's width then the command, or `Exit S`, or the signal name (`Killed`,
+  `Terminated`, …) for 128+n; the `+`/`-` marks as xonsh's `format_job_string(…,
+  "posix")` (`jobs.py:447`) computes them. Reaping a job reads its status without
+  setting `$?` (decision 66: nothing waited for it). (5) ^D with stopped jobs prints
+  bash's "There are stopped jobs." once and stays; a second ^D exits (xonsh's
+  `clean_jobs`, `jobs.py:516`, does this for `exit`: reuse it through a backend
+  method). Rows: FakeBackend: `announce` prints `[1] <pid>` only on an interactive
+  session; reaping gives `Done`/`Exit 2`/`Killed` lines and does not change `$?`;
+  lowering golden: `sleep 1 &` → `O.start([…], announce=True)`, `j = !(sleep 1)`
+  without it. Real backend: no line from xonsh for a background start in an
+  interactive session; `job_number` matches `jobs`. e2e (pipe input): `sleep 0.2 &⏎`
+  prints `[1] ` and a pid; after a later input, `[1]+  Done` and `sleep 0.2`.
+- **Refs**: A§10.5, A§10.6, A§12 (Job control), A§14 (Job table), decisions 8, 30, 66;
+  xonsh `procs/jobs.py` `_clear_dead_jobs` (`:420`), `format_job_string` (`:447`),
+  `print_one_job` (`:477`), `add_job` (`:493`), `clean_jobs` (`:516`).
+- **Pitfalls**: notices are printed between inputs on the main thread, never from a
+  signal handler or thread (the terminal belongs to ptk while the prompt is up); a job
+  that ended while a foreground command ran is reported before the next prompt, after
+  that command's output; `jobs` reads xonsh's table, which also holds `!(p)` jobs: that
+  is xonsh's behaviour and stays.
+
+### T7.6 Scripts: ^C and standard input
+
+- **Concern**: decisions 68 (interim) and 69.
+- **Files**: `src/xoxo/cli.py`, `src/xoxo/shell/execute.py`, `tests/test_cli.py`,
+  `tests/e2e/test_scripts.py`.
+- **Start**: T7.5.
+- **Done**: (1) Decision 69: `xoxo` without `-c` or FILE whose stdin is not a terminal
+  reads stdin to the end and runs it as `SourceFile("<stdin>", text)` with
+  `interactive=False`, `rc=False`, `sys.argv = ["<stdin>"]`, exit status as a script.
+  Today `echo 'echo hi' | xoxo` prints "Warning: Input is not a terminal (fd=0)." and
+  prompts around `hi`. (2) Decision 68, interim, in one function of `cli`
+  (`_interrupted(session) -> NoReturn`) so that the author's other options are a
+  one-function change: a `KeyboardInterrupt` out of a script (FILE, `-c`, stdin)
+  prints nothing, closes the session (temp dir), sets SIGINT to `SIG_DFL` and kills the
+  process with SIGINT. Today: Python's traceback through xoxo and xonsh frames
+  (`jobs.py` `proc_untraced_waitpid`), status 130. Rows (e2e, real processes):
+  `echo 'echo hi' | xoxo` prints exactly `hi\n`, status 0; `printf 'false\necho no\n' |
+  xoxo` status 1, no `no`; `xoxo < file.xo`; a script `sleep 10` started in its own
+  session and sent SIGINT to its process group (as a terminal's ^C does) dies of
+  SIGINT (`returncode == -2` without `uv run` in between), prints no traceback, and
+  leaves its `TMPDIR` empty.
+- **Refs**: A§12 (Scripts), A§17 decisions 49, 68, 69.
+- **Pitfalls**: run the e2e processes with `sys.executable -m xoxo`, not `uv run`
+  (uv turns a death by signal into an exit status); `sys.stdin.isatty()` is the test,
+  so `xoxo < /dev/null` runs an empty script (status 0), as bash does.
+
+### T7.7 Errors at the prompt: `$?` and command not found
+
+- **Concern**: decisions 67 (interim) and 70.
+- **Files**: `src/xoxo/shell/execute.py`, `src/xoxo/runtime/xonsh_backend.py`,
+  `tests/shell/test_execute.py`, `tests/backend/test_xonsh_backend.py`,
+  `tests/backend/test_xonsh_compat.py`, `tests/e2e/test_repl.py`,
+  `tests/e2e/test_scripts.py`.
+- **Start**: T7.6.
+- **Done**: (1) Decision 67, interim, in one function of `execute`
+  (`_status_after(error) -> Result | None`): after a reported error at the
+  interactive top level, `$?` becomes `<returncode=1>` (cmd empty) for a run-time
+  error that is not a `CommandError`; a `CommandError` leaves `$?` as `run` set it (the
+  failed command); a syntax error (nothing ran) leaves it unchanged. Rows (pipe input
+  or FakeBackend): `@ 1/0⏎@ $?` → `<returncode=1>`; `echo $UNSET⏎@ $?` →
+  `<returncode=1>`; `@ x = $(false)⏎@ $?` → the failed `false`; `true⏎@ (⏎)⏎@ $?` →
+  `<returncode=0>`; ^D then exits with `$?`'s status. (2) Decision 70: before calling
+  `run_subproc`, `XonshBackend.start` resolves each command's first word as xonsh
+  will (an alias; a word with `/`: the file; else xonsh's executable lookup through its
+  commands cache); when one is not found it writes `xoxo: NAME: command not found` to
+  fd 2 (so the current destination applies), starts nothing and returns a finished
+  proc with status 127 for every command (M1–M6's statuses). xonsh's
+  `$SUGGEST_COMMANDS` is pinned False. Rows (real backend): `nosuch` prints exactly that
+  line and gives 127; `nosuch | cat` likewise; an alias, an absolute path, `./x` with the
+  exec bit, a name in a `$PATH` directory added during the session run as before; a
+  directory name and a non-executable file give what xonsh gives today, minus xonsh's
+  "For full traceback" line. In a script, the failure rule then reports
+  `xoxo: nosuch a: exit status 127` with carets (accepted: it names the statement).
+  `XONSH.md` §4 already describes this (M6 review).
+- **Refs**: A§10.6, A§12 (Errors at the prompt), decisions 18, 30, 67, 70; xonsh
+  `procs/specs.py:687-721` (message, `suggest_commands`, `on_command_not_found`),
+  `tools.py:1175` (`command_not_found`: Debian's handler, the localized line),
+  `tools.py:1190` (`suggest_commands`), `tools.py:1255` ("For full traceback set").
+- **Pitfalls**: a pre-check that disagrees with xonsh's resolution is worse than
+  xonsh's noise: every row above runs against real xonsh, and
+  `test_xonsh_compat.py` pins the lookup function used; the check costs one lookup per
+  command, so keep it to the commands cache (no `$PATH` walk).
+
+### T7.8 Signals and the temp directory
+
+- **Concern**: a shell ended by SIGTERM or SIGHUP leaves no temp dir (A§10.3).
+- **Files**: `src/xoxo/shell/startup.py`, `src/xoxo/runtime/session.py`,
+  `src/xoxo/runtime/xonsh_backend.py` (hang up jobs), `tests/e2e/test_scripts.py`,
+  `tests/e2e/test_repl.py` or the manual scenarios.
+- **Start**: T7.7.
+- **Done**: `start_session` installs handlers for SIGTERM and SIGHUP that close the
+  session (temp dir), and for SIGHUP on an interactive session first send SIGHUP to
+  xonsh's jobs (bash); then they restore `SIG_DFL` and kill the process with the same
+  signal. First list what xonsh already installs after `start_session`
+  (`signal.getsignal`) and keep its behaviour for what it handles (terminal setup, E8).
+  Today (M6 review, measured): a `xoxo -c 'x = $(echo a)⏎sleep 5'` killed by SIGTERM or
+  SIGHUP leaves its `/tmp/xoxo-*` directory. Rows (e2e, `sys.executable -m xoxo`, own
+  process group, `TMPDIR` a temp dir): SIGTERM → `returncode == -15`, `TMPDIR` empty;
+  SIGHUP → `-1`, empty; the REPL (pipe input, a long `sleep` running) on SIGHUP →
+  `-1`, empty. The SIGINT row of T7.6 still passes.
+- **Refs**: A§10.3, A§12 (Signals), A§14.
+- **Pitfalls**: the handler runs between bytecodes on the main thread: it must only
+  remove files and re-kill, never print through ptk or touch xonsh's job table beyond
+  sending signals; a child started in the foreground gets the terminal's signals
+  itself (interactive) and xoxo's handler runs once it is back.
+
+### T7.9 Completion follow-ups
+
+- **Concern**: the completion gaps left from the M4 review and found in M6.
+- **Files**: `src/xoxo/completion/` (`analyze_u.py`, `contexts.py`, `routes.py`,
+  `providers/paths.py`, `providers/flags.py`, `providers/carapace.py`, `rank.py`,
+  `quoting.py`, `ptk.py`), `tests/completion/`.
+- **Start**: T7.8.
+- **Done**:
+  1. Markers outside the menu: a lone marker is applied by ptk as a completion and
+     the menu closes, so `ls nosuch/⇥` shows nothing: show markers in ptk's bottom
+     toolbar (or as a non-insertable menu row: pick the one ptk supports without
+     inserting text) until the next keystroke.
+  2. A marker when the first name of an attribute chain is not defined
+     (`x = os.pa⇥` without `import os`): today silent.
+  3. `${X:-¦` completes paths in the default part: today "no directory before a
+     substitution" (`CmdArg.raw` comes from the whole word).
+  4. The value of `--opt=value` and `a=b` arguments: paths complete the part after the
+     first unquoted `=` (`--prefix=/us⇥`, and `--prefix=~/⇥` with decision 59); today
+     the whole word is taken as a path ("No such file or directory: --prefix=/").
+     Insertion keeps the `--opt=` part.
+  5. Capture flags: `CaptureFlags` gets the opener and the letters already typed, and
+     the provider offers only letters that change something (S§4.3): after `$(-`:
+     `e`, `O`; after `![-` or `!(-`: `o`, `e`; after `$(-e`: `O`; nothing after
+     `![-oe`. Today the four letters always.
+  6. Carapace file lists come in its own order (`cat ~/⇥` by codepoint, `cd ~/⇥` by
+     casefold): sort within one tag by the A§13.6 key.
+  7. F2 streaming only if command names exceed 30 ms p95 on the target machines
+     (A§13.8); measure and record the number in the commit body either way.
+  Rows: one per item in `tests/completion/contexts.py` or the provider tests; the
+  quoting round trip passes with `--hypothesis-seed=1` to `6`.
+- **Refs**: A§13.1, A§13.3, A§13.6, A§13.8, S§4.3, M4 review (outcome), decision 59.
+- **Pitfalls**: every new context field keeps `analyze` free of runtime state
+  (criterion P1); item 1 must not delay the menu (F2); item 4 must not route `NAME=`
+  at command position (that is `EnvAssignVal`, unchanged).
+
+### T7.10 Reserved placeholder names
+
+- **Concern**: a user name of the form `__xh<digits>__` is taken for a placeholder
+  (M5 review).
+- **Files**: `src/xoxo/syntax/parser.py`, `tests/syntax/test_diagnostics.py`.
+- **Start**: T7.9.
+- **Done**: a `PY` token of P text matching `PLACEHOLDER_RE` (or the sentinel names
+  `__xoxo_vp__`, `__xoxo_lp__`, `__xoxo_up__`, `__xoxo_it__`, `__xoxo_paren__`) is an
+  ERROR "`__xh0__` is a name reserved by xoxo" at the name; inside strings it stays
+  text (A§9.2 already skips string constants). Rows: `@ __xh0__ = 1`,
+  `@ print(__xoxo_vp__)`, `@ "__xh0__"` (no error).
+- **Refs**: A§9.2, M5 review (outcome).
+- **Pitfalls**: the check reads tokens (the parser has them), not text, so a name in
+  a comment or a string never trips it.
+
+### T7.11 README and manual scenarios
+
+- **Concern**: user documentation and the release checklist (A§15).
+- **Files**: `README.md`, `tests/e2e/README.md` (new).
+- **Start**: T7.10.
+- **Done**: `README.md`: what xoxo is (two paragraphs from `NOTES/INTENT.md`), install
+  and run (`uv tool install .`, `uv run xoxo`), using it as a terminal's shell (the
+  terminal emulator's command; a login shell is not supported yet), a ten-line tour
+  (U by default, `@ ` and `$ `, `$(…)`, `![…]`, `!(…)`, value pipes, blocks), the rc file
+  with the settings (`prompt`, `history_path`, `completion_timeout`, `carapace`) and
+  the starship example, history (prompt_toolkit's; atuin works alongside), completion
+  (carapace for arguments), reserved names (`__xh…__`, `__xoxo_…__`), links to
+  `SPEC.md`, `XONSH.md` and `ARCHITECTURE.md`. Examples are written after `$ ` as the
+  docs do (decision 60). `tests/e2e/README.md`: the manual agent-tui scenarios, each
+  with the keys to send and what to see: Tab menus (commands, paths, carapace, the y/n
+  question of T7.4), auto-suggest and ^R, ^Z then `jobs` then `fg`, `sleep 2 &` and its
+  notices, ^C during `sleep` (status 130), `less` full screen, a multi-line `for`
+  block with continuation and indentation, a pasted multi-line block (bracketed paste),
+  the starship prompt if installed, SIGHUP by closing the terminal (no temp dir left).
+- **Refs**: A§12, A§15, decisions 5, 36, 48, 60, 65, 66.
+- **Pitfalls**: every example in the README runs as written on the built shell (try
+  each once); keep it short: the SPEC and XONSH.md are the references.
+
+### T7.12 CI
+
+- **Concern**: the workflow on the lowest and newest supported Python, with the perf
+  step (M7 exit criteria).
+- **Files**: `.github/workflows/test.yml`.
+- **Start**: T7.11.
+- **Done**: the matrix runs the suite on 3.12, 3.13 and 3.14 and the perf step on 3.12
+  and 3.14 (`if:` on the step); the perf step loses `|| [ $? -eq 5 ]` (there are perf
+  tests now); `carapace` is not installed on the runner, so its tests must skip
+  cleanly (check). The repository has no remote yet: run each step's command locally in
+  a clean clone with `UV_PROJECT_ENVIRONMENT` per version (3.12 and 3.14) and record
+  the results in the commit body; the author pushes. If a perf budget fails only
+  because of a slow machine, say so in the commit body instead of raising the budget.
+- **Refs**: A§13.8, A§16, M7 exit criteria.
+- **Pitfalls**: the workflow must not read the developer's config (the test fixtures
+  already isolate xonsh's and xoxo's; check `HOME` is not needed); check that the
+  action versions in the file exist when the remote is set up (a note in the commit
+  body).
+
+### T7.13 M7 end to end
+
+- **Concern**: the M7 exit check.
+- **Files**: `tests/e2e/test_repl.py`, `tests/e2e/test_scripts.py`,
+  `tests/e2e/README.md`, `NOTES/STATUS.md`.
+- **Start**: T7.12.
+- **Done**: on Python 3.12 (`UV_PROJECT_ENVIRONMENT=/tmp/xoxo-py312 uv run --python
+  3.12 …`): the full suite, `-m perf`, and every manual scenario of
+  `tests/e2e/README.md` run with agent-tui against `python -m xoxo` with a temp
+  `HOME`-like setup (`XDG_CONFIG_HOME`, `XDG_STATE_HOME` in a temp dir, an rc that sets
+  a prompt callable); each scenario's result goes in the commit body. One e2e REPL row
+  per M7 task that a pipe can show is present (T7.2–T7.7). A few minutes of free use
+  of the shell (M6 lessons) with what is found either fixed (if small) or listed in
+  `NOTES/STATUS.md` for the M7 review.
+- **Refs**: M7 exit criteria, A§12, A§15.

@@ -6,10 +6,12 @@ so much of what happens *after* parsing is the same; the syntax in front of it i
 
 Status: written 2026-11-17 against `SPEC.md` draft 0.4, `ARCHITECTURE.md` (decisions
 §17) and the implementation after T6.3; updated the same day with the author's
-decisions 41 and 53–61. xonsh behaviour was checked on xonsh 0.25.0-12
-(`../xonsh`) with `xonsh --no-rc`. Tags: **[MVP]** in the first version, **[later]**
-planned, **[open]** decision not taken yet (tag or decision number given), **[no]** not
-planned.
+decisions 41 and 53–61, and on 2026-11-18 after M6 (decisions 64–70). Rows describe the
+decided language: decisions 41, 51–55, 58, 59 and 61 are implemented in T7.0c–e, so
+until then the "Today" remarks say what the shell still does. xonsh behaviour was
+checked on xonsh 0.25.0-12 (`../xonsh`) with `xonsh --no-rc`. Tags: **[MVP]** in the
+first version, **[later]** planned, **[open]** decision not taken yet (tag or decision
+number given), **[no]** not planned.
 
 Reasons in the "why" column: **need** = the reason xoxo exists (lexical modes, left-to-right
 typing, predictable completion, `NOTES/INTENT.md`); **bash** = bash's way, judged better
@@ -61,7 +63,7 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 | capture stdout as text | `$(cmd)` | `$(cmd)` | xonsh strips the trailing newline only of single-line output (`'a\nb\n'` stays); xoxo strips all trailing newlines, like bash. |
 | split output into arguments | `@$(cmd)` | [later], spelling not fixed (`@($(cmd).split())` meanwhile) | |
 | lines of output | `$(cmd).splitlines()`, iterate over `!(cmd)` | `$(cmd).splitlines()`, or `cmd \|> .splitlines()` | `Result` is not iterable. |
-| background | `cmd &` | `cmd &`; `j = !(cmd)`, `j.wait()` | `&` and `!(…)` only on a single pipeline (decision 8). |
+| background | `cmd &` | `cmd &`; `j = !(cmd)`, `j.wait()` | `&` and `!(…)` only on a single pipeline (decision 8). At the prompt, `cmd &` prints bash's `[1] PID` and later `[1]+  Done …` instead of xonsh's job dict (decision 66). |
 | `cd` inside a capture | `$(cd /tmp)` changes the shell's cwd | `$(…)` and `( … )` are subshells: cwd, env, dirstack, umask restored (SPEC §4.4) | bash |
 | subshell group | – | `(cd src && make)`, `( … ) > log` | bash |
 
@@ -90,7 +92,7 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 | exception type | `subprocess.CalledProcessError` | `CommandError`, a subclass of `subprocess.CalledProcessError` (decision 51) |
 | script exit status after a failure | 1 | the failed command's status (decision 49) |
 | killed by signal n | status `-n` | `128 + n` (decision 24, bash) |
-| command not found | status 1 | status 127 (bash) |
+| command not found | status 1; xonsh's message, suggestions, and the system's `command-not-found` | status 127 and one line `xoxo: NAME: command not found` (bash; decision 70) |
 | tuning | `$XONSH_SUBPROC_RAISE_ERROR`, `$XONSH_SUBPROC_CMD_RAISE_ERROR` | no option; xoxo pins xonsh's own to off |
 
 
@@ -168,15 +170,15 @@ P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)
 
 | | xonsh | xoxo |
 |---|---|---|
-| rc file | `~/.xonshrc`, `~/.config/xonsh/rc.xsh`, `rc.d/` | `~/.config/xoxo/rc.xo` (xoxo syntax); xonsh rc files and xontribs are not loaded (decision 36) |
+| rc file | `~/.xonshrc`, `~/.config/xonsh/rc.xsh`, `rc.d/` | `~/.config/xoxo/rc.xo` (xoxo syntax), read by the interactive shell only; an error in it does not stop the shell; xonsh rc files and xontribs are not loaded (decisions 36, 65) |
 | script extension | `.xsh` | `.xo` (no import hook yet) |
 | script arguments | `$ARGS`, `$ARG0`…, `sys.argv` | `sys.argv` (decision 37) |
-| prompt | `$PROMPT` with `{fields}`, `$RIGHT_PROMPT`… | `xoxo.config.prompt`, a string or a callable (starship: `lambda: $(starship prompt --status=@($?.returncode))`) |
+| prompt | `$PROMPT` with `{fields}`, `$RIGHT_PROMPT`… | `config.prompt` (`from xoxo.config import config` in `rc.xo`), a string or a callable (starship: `lambda: $(starship prompt --status=@($?.returncode))`); commands the callable runs do not change `$?` |
 | history | xonsh backends (json, sqlite), `history` command | prompt_toolkit's `FileHistory` (atuin recommended); no `history` command |
 | completion | xonsh completers, xontribs | own engine; carapace for arguments; xonsh completers are not used |
 | aliases | `aliases[…] = …`, `alias` | same mapping. **String aliases are run by xonsh, in xonsh syntax** [open, notes] |
 | `source FILE` | runs a xonsh file; `source-bash`, `source-zsh` | runs a xoxo file [later] (decision 56); `source-xonsh` for xonsh files, `source-bash` as in xonsh. Until then `source` is xonsh's |
-| decorator aliases | `@thread`, `@unthread`, `@error_raise`, `@lines`, `@json`, `@path`… | none (decision 58): capture is fixed (decision 57), failures follow decision 18, conversions are value pipes (`\|> json.loads`, `\|> .splitlines()`, `\|> Path`) |
+| decorator aliases | `@thread`, `@unthread`, `@error_raise`, `@lines`, `@json`, `@path`… | none (decisions 58, 64: removed from the alias table too): capture is fixed (decision 57), failures follow decision 18, conversions are value pipes (`\|> json.loads`, `\|> .splitlines()`, `\|> Path`) |
 | builtins (`cd`, `pushd`, `jobs`, `fg`, `exit`, …) | xonsh's | the same, run by xonsh; settings they read (`$AUTO_PUSHD`, `$CDPATH`, …) apply |
 | settings of xonsh's shell (`$AUTO_CD`, `$XONSH_SHOW_TRACEBACK`, `$PROMPT`, `$XONSH_HISTORY_*`, `$COMPLETIONS_*`) | yes | no effect: xoxo has its own REPL |
 | `$XONSH_SUBPROC_*RAISE_ERROR`, `$XONSH_CAPTURE_ALWAYS` | yes | pinned by xoxo, do not change them |
