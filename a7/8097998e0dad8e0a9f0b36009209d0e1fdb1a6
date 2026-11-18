@@ -1,0 +1,38 @@
+tests/e2e/test_repl.py
+  s_ed4e6d14fca635::t_da93b30cebf841 171,175-176,178-185
+  s_ed4e6d14fca635::t_8fa605664c4651 187
+  s_ed4e6d14fca635::t_52434ca0b709d2 186,189
+  s_ed4e6d14fca635::t_d49a611f54a2f0 188
+TASKS.md
+  s_ed4e6d14fca635::t_98d45ca9d21928 4164
+ARCHITECTURE.md
+  s_ed4e6d14fca635::t_98d45ca9d21928 1550-1551,1555,1560-1562,2482
+src/xoxo/syntax/status.py
+  s_ed4e6d14fca635::t_da93b30cebf841 66-68,77-81
+README.md
+  s_ed4e6d14fca635::t_98d45ca9d21928 121-122
+tests/e2e/README.md
+  s_ed4e6d14fca635::t_98d45ca9d21928 81-82,149-152
+src/xoxo/shell/keys.py
+  s_ed4e6d14fca635::t_da93b30cebf841 17-20,25-30
+tests/syntax/test_status.py
+  s_ed4e6d14fca635::t_da93b30cebf841 188-189
+tests/shell/test_keys.py
+  s_ed4e6d14fca635::t_da93b30cebf841 44,55-74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a78097998e0dad8e0a9f0b36009209d0e1fdb1a6",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
