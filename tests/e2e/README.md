@@ -54,7 +54,7 @@ Each gives the keys, then what to see.
 
 7. **Auto-suggest and ^R.** Run `echo hello` and `echo other`. At the prompt type `ec`:
    a grey `ho other` follows; ArrowRight accepts it. Ctrl+u, then Ctrl+r and `hel`:
-   `echo hello` is found; Enter ends the search; Ctrl+e then Enter runs it.
+   `echo hello` is found; Enter runs it at once (decision 76).
 
 8. **Background job and its notice.** `sleep 2 &` ⏎ prints `[1] PID`. `jobs` ⏎ lists
    it as `[1]+  Running                 sleep 2 &`. After two seconds, press Enter on an

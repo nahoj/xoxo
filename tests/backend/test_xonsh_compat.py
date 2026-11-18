@@ -262,3 +262,13 @@ def test_a_job_has_the_keys_and_statuses_xoxo_reads(
             os.kill(pid, 9)
         proc.wait()
     assert '"stopped"' in inspect.getsource(jobs.proc_untraced_waitpid)
+
+
+def test_xonshs_cd_returns_the_triple_and_has_no_threading_attribute() -> None:
+    """Decision 75: the wrapper in `XonshBackend` relies on both."""
+    from xonsh import dirstack
+
+    assert not hasattr(dirstack.cd, "__xonsh_threadable__")
+    assert list(inspect.signature(dirstack.cd).parameters) == ["args", "stdin"]
+    assert dirstack.cd(["/"]) == (None, None, 0)
+    os.chdir(dirstack.XSH.env["OLDPWD"])

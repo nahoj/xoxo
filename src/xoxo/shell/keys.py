@@ -8,6 +8,7 @@ from prompt_toolkit.filters import Condition, is_searching
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.key_binding.bindings.completion import generate_completions
 from prompt_toolkit.key_binding.key_processor import KeyPressEvent
+from prompt_toolkit.search import accept_search
 
 from xoxo.syntax import InputStatus, continuation_indent, status
 
@@ -87,9 +88,17 @@ def make_bindings(completer: object = None) -> KeyBindings:
                 lister.list_all_names_once()
             generate_completions(event)
 
-    @bindings.add("enter", filter=~is_searching)  # ^R's own Enter ends the search
+    @bindings.add("enter", filter=~is_searching)
     def _(event: KeyPressEvent) -> None:
         handle_enter(event.current_buffer)
+
+    @bindings.add("enter", filter=is_searching)
+    def _(event: KeyPressEvent) -> None:
+        """Enter during ^R ends the search and runs the line found (decision 76)."""
+        accept_search()
+        buffer = event.app.current_buffer
+        buffer.cursor_position = len(buffer.text)
+        handle_enter(buffer)
 
     @bindings.add("escape", "enter")
     def _(event: KeyPressEvent) -> None:

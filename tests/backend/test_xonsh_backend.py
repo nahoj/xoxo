@@ -545,6 +545,53 @@ def test_the_job_number_is_xonshs_and_jobs_still_prints_the_table(
     )
 
 
+# --- `cd -` prints the directory (T8.0c, decision 75) --------------------------------
+
+
+def test_cd_prints_nothing_but_cd_dash_prints_the_directory_it_went_to(
+    xonsh_session: XonshBackend,
+    capfd: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    start = tmp_path / "start"
+    other = tmp_path / "other"
+    start.mkdir()
+    other.mkdir()
+    monkeypatch.chdir(start)
+    xonsh_session.chdir(str(start))
+    capfd.readouterr()
+    assert run(xonsh_session, Command(("cd", str(other)))) == (0,)
+    assert capfd.readouterr().out == ""
+    assert run(xonsh_session, Command(("cd", "-"))) == (0,)
+    assert capfd.readouterr().out == f"{start}\n"
+    assert os.getcwd() == str(start)
+
+
+def test_the_cd_wrapper_passes_a_failure_through_unchanged() -> None:
+    """xonsh's message and status stay (its "no previous directory" case)."""
+    from xoxo.runtime.xonsh_backend import _wrap_cd
+
+    failure = ("", "cd: no previous directory stored\n", 1)
+    cd = _wrap_cd(lambda args, stdin=None: failure)
+    assert cd(["-"]) == failure
+
+
+def test_cd_dash_with_no_oldpwd_stays_where_it_is(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """xonsh's `$OLDPWD` defaults to "." when unset: `cd -` succeeds in place, and
+    prints the directory like any `cd -`. (xonsh's own message is unreachable.)"""
+    saved = XSH.env.pop("OLDPWD", None)
+    capfd.readouterr()
+    try:
+        assert run(xonsh_session, Command(("cd", "-"))) == (0,)
+    finally:
+        if saved is not None:
+            XSH.env["OLDPWD"] = saved
+    assert capfd.readouterr().out == f"{os.getcwd()}\n"
+
+
 # --- `jobs`, `fg`, `bg` in bash's words (T8.0b, decision 74) ---------------------------
 
 

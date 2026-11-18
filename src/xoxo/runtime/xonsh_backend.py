@@ -243,6 +243,20 @@ def _bg_alias(args: Sequence[str], stdin: Any = None) -> tuple[Any, ...]:
         return _resume("bg", args)
 
 
+def _wrap_cd(xonsh_cd: Any) -> Any:
+    """xonsh's `cd` with bash's one difference: a successful `cd -` prints the new
+    directory (decision 75). Everything else, messages and statuses, is xonsh's."""
+
+    def cd(args: list[str], stdin: Any = None) -> Any:
+        dash = list(args) == ["-"] and not os.path.isdir("-")
+        result = xonsh_cd(args, stdin)
+        if dash and result[2] == 0:
+            return f"{XSH.env['PWD']}\n", result[1], 0
+        return result
+
+    return cd
+
+
 def _redirect(redirect: Redirect) -> tuple[str, ...]:
     if redirect.mode == "dup":
         assert isinstance(redirect.target, int)
@@ -274,6 +288,7 @@ class XonshBackend:
         _install_silent_job_print()
         # bash's words for the job table (decision 74); fg and bg keep xonsh's
         # threading attributes (`fg` is unthreadable: it takes the terminal).
+        XSH.aliases["cd"] = _wrap_cd(XSH.aliases["cd"])
         XSH.aliases["jobs"] = _jobs_alias
         XSH.aliases["fg"] = _fg_alias
         XSH.aliases["bg"] = _bg_alias

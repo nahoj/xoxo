@@ -25,18 +25,42 @@ from xoxo.syntax import SourceFile
 _SIGINT_STATUS = 128 + 2
 
 
+def _warn_history(path: Path, error: OSError) -> None:
+    reason = error.strerror or str(error)
+    print(f"xoxo: history: {path}: {reason}; not saved", file=sys.stderr)
+
+
+class _TolerantFileHistory(FileHistory):
+    """A ``FileHistory`` that survives losing its file during the session (the
+    directory removed, the disk full): the first failed save says so, and the entries
+    stay in ptk's memory list, which ``append_string`` fills before it stores."""
+
+    def __init__(self, path: Path) -> None:
+        super().__init__(str(path))
+        self._path = path
+        self._warned = False
+
+    def store_string(self, string: str) -> None:
+        try:
+            super().store_string(string)
+        except OSError as error:
+            if not self._warned:
+                self._warned = True
+                _warn_history(self._path, error)
+
+
 def make_history(path: Path) -> History:
     """prompt_toolkit's ``FileHistory`` at ``path`` (decision 5); if the file cannot be
-    written, an ``InMemoryHistory`` and one line saying so."""
+    written, an ``InMemoryHistory`` and one line saying so. A save that fails later
+    says so once and the session goes on."""
     try:
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with path.open("a"):  # ptk would only find out at the first save
             pass
     except OSError as error:
-        reason = error.strerror or str(error)
-        print(f"xoxo: history: {path}: {reason}; not saved", file=sys.stderr)
+        _warn_history(path, error)
         return InMemoryHistory()
-    return FileHistory(str(path))
+    return _TolerantFileHistory(path)
 
 
 class Repl:

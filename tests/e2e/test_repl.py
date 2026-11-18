@@ -403,7 +403,7 @@ def test_right_arrow_accepts_the_history_suggestion(
     assert capfd.readouterr().out == "hello\n"
 
 
-def test_ctrl_r_searches_the_history(
+def test_enter_during_ctrl_r_runs_the_line_found(
     session: Session, isolated_history: Path, capfd: pytest.CaptureFixture[str]
 ) -> None:
     isolated_history.parent.mkdir(parents=True)
@@ -413,9 +413,36 @@ def test_ctrl_r_searches_the_history(
     )
     with create_pipe_input() as pipe:
         shell = Repl(session, input=pipe, output=DummyOutput())
-        send_later(pipe, f"{CTRL_R}hel{ENTER}{CTRL_E}{ENTER}{CTRL_D}")
+        send_later(pipe, f"{CTRL_R}hel{ENTER}{CTRL_D}")
         shell.run()
     assert capfd.readouterr().out == "hello\n"
+
+
+def test_a_history_file_that_vanishes_warns_once_and_the_shell_goes_on(
+    repl: tuple[Repl, Any],
+    isolated_history: Path,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    import shutil
+
+    shell, pipe = repl
+    pipe.send_text(f"echo one{ENTER}")
+    send_later(
+        pipe,
+        f"echo two{ENTER}",
+        f"echo three{ENTER}",
+        UP,
+        f"{ENTER}{CTRL_D}",
+        delay=0.6,
+    )
+    # remove the directory after the first input was stored
+    threading.Timer(0.3, shutil.rmtree, [isolated_history.parent]).start()
+    shell.run()
+    captured = capfd.readouterr()
+    assert captured.out == "one\ntwo\nthree\nthree\n"  # Up recalls the last
+    assert captured.err.count("not saved") == 1
+    assert "Traceback" not in captured.err
+    assert f"xoxo: history: {isolated_history}: " in captured.err
 
 
 def test_a_background_job_is_announced_and_reported_when_it_ends(
