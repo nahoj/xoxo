@@ -385,29 +385,47 @@ def _render_header(
     return stages[:-1], f"{keyword_part} __xoxo_v{len(chain)}__:"
 
 
+_SCOPES = (ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+
+
 def _bound_names(tree: ast.AST) -> frozenset[str]:
-    """The names that the statements of ``tree`` bind, as the headers do."""
+    """The names that the statements of ``tree`` bind, as the headers do. A lambda's
+    parameters and a comprehension's targets are local to it; a ``:=`` target inside a
+    comprehension binds in the enclosing scope (PEP 572)."""
     names: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
-            names.add(node.id)
-        elif isinstance(node, ast.arg):
-            names.add(node.arg)
-        elif isinstance(
-            node,
-            ast.ExceptHandler
-            | ast.FunctionDef
-            | ast.AsyncFunctionDef
-            | ast.ClassDef
-            | ast.MatchAs
-            | ast.MatchStar,
-        ):
-            names.add(node.name or "")
-        elif isinstance(node, ast.MatchMapping):
-            names.add(node.rest or "")
+    _collect(tree, names, comprehension=False)
     return frozenset(
         n for n in names if n and n != "it" and not n.startswith("__xoxo_")
     )
+
+
+def _collect(node: ast.AST, names: set[str], *, comprehension: bool) -> None:
+    if isinstance(node, ast.Lambda):
+        return  # its parameters, and a `:=` in its body, are its own
+    inside = comprehension or isinstance(node, _SCOPES)
+    if inside:
+        if isinstance(node, ast.NamedExpr) and isinstance(node.target, ast.Name):
+            names.add(node.target.id)
+    elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+        names.add(node.id)
+    elif isinstance(node, ast.arg):
+        names.add(node.arg)
+    elif isinstance(
+        node,
+        ast.ExceptHandler
+        | ast.FunctionDef
+        | ast.AsyncFunctionDef
+        | ast.ClassDef
+        | ast.MatchAs
+        | ast.MatchStar,
+    ):
+        names.add(node.name or "")
+    elif isinstance(node, ast.MatchMapping):
+        names.add(node.rest or "")
+    elif isinstance(node, ast.NamedExpr) and isinstance(node.target, ast.Name):
+        names.add(node.target.id)
+    for child in ast.iter_child_nodes(node):
+        _collect(child, names, comprehension=inside)
 
 
 def _closer_of(tokens: list[Token], i: int) -> int | None:

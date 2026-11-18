@@ -123,3 +123,21 @@ def test_the_shadow_is_a_function_of_the_text() -> None:
     assert first.base.shadow == Shadow(
         "__xoxo_s0__: str\nf(__xoxo_s0__.split()[0]).na", 2, 28, ("f",)
     )
+
+
+HEADER_NAMES = [
+    ("for p in ps: p.na", {"p"}),
+    ("if any(p.ok for p in ps): p.na", set()),
+    ("for x in map(lambda q: q, z): q.re", {"x"}),
+    ("if any((y := p) for p in ps): y.", {"y"}),
+    ("with open(f) as fh, g() as gh: fh.re", {"fh", "gh"}),
+]
+
+
+@pytest.mark.parametrize(("text", "names"), HEADER_NAMES)
+def test_the_names_a_header_binds(text: str, names: set[str]) -> None:
+    from xoxo.completion.shadow import header_names
+    from xoxo.syntax import SourceFile, scan
+
+    tokens = scan(SourceFile("<t>", text)).tokens
+    assert header_names(text, tokens) == frozenset(names)

@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 from xoxo.compiler import abi, vpipes
 from xoxo.compiler.checks import check_effect
 from xoxo.compiler.lower_u import ULowering, call
-from xoxo.compiler.posmap import PosMap, map_syntax_error, remap
+from xoxo.compiler.posmap import PosMap, map_syntax_error, remap, source_line
 from xoxo.compiler.prewrite import PLACEHOLDER_RE, Rewritten, rewrite
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.nodes import (
@@ -98,10 +98,7 @@ class _Lowering:
     ) -> None:
         """A warning of ``ast.parse`` (a `SyntaxWarning`) issued again at the source
         name and the source line of its rewritten line, under the user's filters."""
-        line = warning.lineno
-        if 1 <= line <= generated.line_count:
-            offset = posmap.to_source(generated.offset(line, 0))
-            line = self.src.line_col(offset)[0]
+        line = source_line(warning.lineno, posmap, generated, self.src)
         warnings.warn_explicit(
             str(warning.message), warning.category, self.src.name, line
         )

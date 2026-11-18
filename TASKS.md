@@ -3919,7 +3919,7 @@ the uv commands of a manual check with the real HOME (only xoxo gets the temp on
 
 - [x] T10.0a M9 review fixes: `@ ` before a compound header
 - [x] T10.0b M9 review fixes: ^C before `main`'s guard
-- [ ] T10.0c M9 review fixes: tidying (names a header binds, decision 93's hint, the order of errors, duplicates)
+- [x] T10.0c M9 review fixes: tidying (names a header binds, decision 93's hint, the order of errors, duplicates)
 
 The M9 review's fixes. What M10 does after them is the direction session's to plan
 (the author's post-MVP order ends with polish: A§18, A§20, `NOTES/STATUS.md`); a

@@ -367,6 +367,14 @@ P_TABLE: list[tuple[str, str, Expected]] = [
         expr("for p in ps:\n    p.na", prefix="na", free=("ps",)),
     ),
     ("91", f"for p in ps: os.pa{CURSOR}", attr("os", prefix="pa")),
+    # a comprehension's target and a lambda's parameter are not bound by the header
+    ("91", f"if any(p.ok for p in ps): p.na{CURSOR}", attr("p", prefix="na")),
+    ("91", f"for x in map(lambda q: q, z): q.re{CURSOR}", attr("q", prefix="re")),
+    (
+        "91",
+        f"if any((y := p) for p in ps): y.{CURSOR}",
+        expr("if any((y := p) for p in ps):\n    y.", free=("any", "ps")),
+    ),
     # the chain does not reach into the header: it is the header's stages, then `f.`
     (
         "91",

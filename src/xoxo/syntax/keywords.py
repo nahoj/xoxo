@@ -30,6 +30,9 @@ HEADER_KEYWORDS = frozenset(
     }
 )  # fmt: skip
 
+# Words that start the next clause of a compound statement.
+CLAUSE_KEYWORDS = frozenset({"elif", "else", "except", "finally"})
+
 # Words after which a `$ ` open form is legal inside Python text (`in` only in the
 # header of a `for`).
 OPEN_FORM_AFTER = frozenset(

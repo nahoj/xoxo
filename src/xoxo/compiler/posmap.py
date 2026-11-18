@@ -123,7 +123,7 @@ def _to_source(
 _ON_LINE = re.compile(r"(?<=\bon )line (\d+)\b")
 
 
-def _source_line(
+def source_line(
     line: int, posmap: PosMap, rewritten: SourceFile, src: SourceFile
 ) -> int:
     """The source line of the start of line ``line`` of the rewritten text (Python's
@@ -144,7 +144,7 @@ def map_syntax_error(
     """A ``SyntaxError`` of the rewritten text as an error at the source. ``names``
     gives the source text of each placeholder, which the message may mention."""
     message = _ON_LINE.sub(
-        lambda m: f"line {_source_line(int(m[1]), posmap, rewritten, src)}",
+        lambda m: f"line {source_line(int(m[1]), posmap, rewritten, src)}",
         error.msg,
     )
     for name, text in names.items():  # `__xh1__` is not inside `__xh10__`

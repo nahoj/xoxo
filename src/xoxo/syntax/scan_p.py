@@ -8,6 +8,7 @@ scanner only tracks what decides where a P region ends: strings, brackets, newli
 import re
 
 from xoxo.syntax import scan_pforms
+from xoxo.syntax.keywords import CLAUSE_KEYWORDS
 from xoxo.syntax.pylex import scan_py_string, string_start
 from xoxo.syntax.scan_state import ScanState
 from xoxo.syntax.tokens import (
@@ -35,7 +36,6 @@ _ASSIGNMENT_OPERATORS = frozenset(
      "<<=", ":="}
 )  # fmt: skip
 _FORM = re.compile(r"\$|!\[|!\(")  # the start of a xoxo form inside an f-string field
-_CLAUSES = frozenset({"elif", "else", "except", "finally"})
 _CLOSERS = {"(": ")", "[": "]", "{": "}"}
 # Previous tokens after which a line ends without ending the P statement. (A line
 # that ends in `|$ ` continues in the Unix pipeline that it starts.)
@@ -175,7 +175,7 @@ def _misplaced_header(state: ScanState, frame: PRegionFrame) -> None:
             start += 1
     first = _IDENTIFIER.match(state.text, start)
     end = first.end() if first else start + 1  # `async def`: the span is `async`
-    if word in _CLAUSES:
+    if word in CLAUSE_KEYWORDS:
         state.error_at(
             start,
             end,

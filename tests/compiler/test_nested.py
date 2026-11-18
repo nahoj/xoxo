@@ -234,7 +234,6 @@ def test_collapsed_blocks_read_as_the_original(data: st.DataObject) -> None:
         assert result is not None
         out.extend(result[0])
     text = "\n".join(out) + "\n"
-    assert "__xoxo__" not in text
     assert lowered_dump(text) == expected, text
 
 

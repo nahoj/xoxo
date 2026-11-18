@@ -11,16 +11,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from xoxo.syntax.diagnostics import Diagnostic
+from xoxo.syntax.keywords import CLAUSE_KEYWORDS
 from xoxo.syntax.source import Span
 from xoxo.syntax.tokens import Tok, Token
 
-_CLAUSES = frozenset({"elif", "else", "except", "finally"})
 _LOOPS = frozenset({"for", "while"})
 _STATEMENT_MARKERS = (Tok.STMT_U, Tok.STMT_P)
-_HINT_93 = (
-    "write the loop on its own line for its `else`, "
-    "or the body of the `if` on the next lines"
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,7 +102,7 @@ def _line(
     indent_text = text[tokens[first].start : tokens[first].end] if indent else ""
 
     head = statements[0]
-    if head.kind in _CLAUSES and head.colon >= 0:
+    if head.kind in CLAUSE_KEYWORDS and head.colon >= 0:
         head.depth = _bind_clause(text, tokens, top, head, diagnostics)
     else:
         head.depth = top.base
@@ -183,7 +179,12 @@ def _ambiguous(
         f"this `else` would belong to the {what} of line {line}, "
         f"not to the `{outer.kind}`"
     )
-    return Diagnostic(Span(token.start, token.end), message, _HINT_93)
+    inner = "`try`" if slot.kind == "try" else f"`{slot.kind}` loop"
+    hint = (
+        f"write the {inner} on its own line for its `else`, "
+        f"or the body of the `{outer.kind}` on the next lines"
+    )
+    return Diagnostic(Span(token.start, token.end), message, hint)
 
 
 def _statements(

@@ -137,8 +137,6 @@ class _Parser:
         self.i = 0
         self.guards = _guard_indices(src.text, tokens)
         self.nesting = nesting.plan(src.text, tokens)
-        if self.nesting.diagnostics:
-            raise XoxoSyntaxError(self.nesting.diagnostics[0], src)
         self.flow = _Flow()  # of the region read last
         self._forms: list[str] = []  # the openers of the `$(`, `![`, `!(` being read
 
@@ -171,7 +169,17 @@ class _Parser:
     # --- grammar -------------------------------------------------------------------
 
     def module(self) -> Module:
-        region = self._region("module", 0, frozenset())
+        """The module; of the parser's error and the plan's first diagnostic (A§8.1),
+        the one that starts first is raised."""
+        plan_errors = self.nesting.diagnostics
+        try:
+            region = self._region("module", 0, frozenset())
+        except XoxoSyntaxError as error:
+            if plan_errors and plan_errors[0].span.start < error.diagnostic.span.start:
+                raise XoxoSyntaxError(plan_errors[0], self.src) from None
+            raise
+        if plan_errors:
+            raise XoxoSyntaxError(plan_errors[0], self.src)
         return Module(
             region.span, region, Mode.P if self.file_default_p else self.default
         )

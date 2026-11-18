@@ -182,6 +182,24 @@ def test_a_try_is_named_as_a_statement() -> None:
     assert "`try` statement" in result.diagnostics[0].message
 
 
+# the hint names the inner header and the outer one (T10.0c)
+HINTS = [
+    ("if a: for x in y: f(x)\nelse: z()", "the `for` loop", "`if`"),
+    ("if a: while c: g()\nelse: y()", "the `while` loop", "`if`"),
+    ("for i in r: try: x()\nexcept E: y()\nelse: z()", "the `try`", "`for`"),
+    ("if a: try: x()\nexcept E: y()\nelse: z()", "the `try`", "`if`"),
+]
+
+
+@pytest.mark.parametrize(("text", "inner", "outer"), HINTS)
+def test_the_hint_names_both_headers(text: str, inner: str, outer: str) -> None:
+    hint = planned(text)[0].diagnostics[0].hint
+    assert hint == (
+        f"write {inner} on its own line for its `else`, "
+        f"or the body of the {outer} on the next lines"
+    )
+
+
 # Not ambiguous: no outer header takes the `else`, or the `else` has its own place.
 NOT_AMBIGUOUS = [
     "for x in xs: if x: break\nelse: z()",

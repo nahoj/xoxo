@@ -970,6 +970,17 @@ def test_nested_lines(text: str, expected: str) -> None:
     assert p(text) == expected
 
 
+ORDER = "if a: for x in y: f(x)\nelse: z()"
+
+
+def test_the_error_that_starts_first_is_raised() -> None:
+    """T10.0c (A§8.1): the parser's error of line 1, not the plan's of line 3."""
+    with pytest.raises(XoxoSyntaxError, match="missing command"):
+        p(f"> f\n{ORDER}")
+    with pytest.raises(XoxoSyntaxError, match="would belong to the `for` loop"):
+        p(f"{ORDER}\n> f")
+
+
 def test_the_first_nesting_diagnostic_is_an_error() -> None:
     with pytest.raises(XoxoSyntaxError, match="would belong to the `for` loop"):
         p("if a: for x in y: f(x)\nelse: z()")
