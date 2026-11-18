@@ -2,6 +2,7 @@
 
 import ast
 import itertools
+import warnings
 
 import pytest
 
@@ -10,6 +11,7 @@ from xoxo.compiler import compile_xoxo
 from xoxo.compiler.lower import lower_module
 from xoxo.runtime import Session
 from xoxo.syntax import SourceFile, parse
+from xoxo.syntax.diagnostics import XoxoSyntaxError
 
 
 def failing_position(text: str) -> tuple[int, int, int, int]:
@@ -77,3 +79,53 @@ def test_a_name_error_after_a_u_first_stage_points_at_the_function() -> None:
     line = "ls |> undefined_g"
     start = line.index("undefined_g")
     assert failing_position(line) == (1, 1, start, start + len("undefined_g"))
+
+
+# --- Python's own texts name source lines (T9.3, A§9.1, A§9.2) -------------------------
+
+JOINED = "x = [1] |>\n  len\n"  # one rewritten line for two source lines
+
+
+def compile_error(text: str) -> str:
+    with pytest.raises(XoxoSyntaxError) as raised:
+        compile_xoxo(SourceFile("<xoxo-1>", text), interactive=False)
+    return raised.value.diagnostic.message
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (JOINED + "if x:\nprint(1)\n", "'if' statement on line 3"),
+        (
+            JOINED + "for y in x:\n    pass\nelse:\nz = 1\n",
+            "'else' statement on line 5",
+        ),
+        ("if x:\nprint(1)\n", "'if' statement on line 1"),
+    ],
+)
+def test_a_line_number_in_pythons_message_is_a_source_line(
+    text: str, expected: str
+) -> None:
+    assert compile_error(text).endswith(expected)
+
+
+def test_a_message_without_a_line_is_unchanged() -> None:
+    assert compile_error(JOINED + "x = = 1\n") == "invalid syntax"
+
+
+def test_a_syntax_warning_names_the_source_line() -> None:
+    src = SourceFile("<warned>", JOINED + 'y = "\\d"\n')
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        compile_xoxo(src, interactive=False)
+    assert [(w.category, w.filename, w.lineno) for w in caught] == [
+        (SyntaxWarning, "<warned>", 3)
+    ]
+
+
+def test_a_syntax_warning_follows_the_users_filters() -> None:
+    src = SourceFile("<warned>", 'y = "\\d"\n')
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with pytest.raises(SyntaxWarning):
+            compile_xoxo(src, interactive=False)

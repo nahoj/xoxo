@@ -12,12 +12,13 @@ hole it stands for (``lower_u`` for U forms):
 import ast
 import itertools
 import re
+import warnings
 from typing import TYPE_CHECKING
 
 from xoxo.compiler import abi, vpipes
 from xoxo.compiler.checks import check_effect
 from xoxo.compiler.lower_u import ULowering, call
-from xoxo.compiler.posmap import map_syntax_error, remap
+from xoxo.compiler.posmap import PosMap, map_syntax_error, remap
 from xoxo.compiler.prewrite import PLACEHOLDER_RE, Rewritten, rewrite
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.nodes import (
@@ -75,18 +76,35 @@ class _Lowering:
 
     def _parse(self, rewritten: Rewritten, region: PRegion) -> ast.AST:
         generated = SourceFile("<rewritten>", rewritten.text)
+        mode = "exec" if region.kind == "module" else "eval"
         try:
-            if region.kind == "module":
-                tree: ast.AST = ast.parse(rewritten.text)
-            else:
-                tree = ast.parse(rewritten.text, mode="eval")
+            # Compilation runs on the main thread (never from completion), so the
+            # process-wide `catch_warnings` is safe here.
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                tree = ast.parse(rewritten.text, mode=mode)
         except SyntaxError as error:
             names = {name: self.source_of(h) for name, h in rewritten.holes.items()}
             raise map_syntax_error(
                 error, rewritten.posmap, generated, self.src, names
             ) from None
+        for warning in caught:
+            self._warn_again(warning, rewritten.posmap, generated)
         remap(tree, rewritten.posmap, generated, self.src)
         return tree
+
+    def _warn_again(
+        self, warning: warnings.WarningMessage, posmap: PosMap, generated: SourceFile
+    ) -> None:
+        """A warning of ``ast.parse`` (a `SyntaxWarning`) issued again at the source
+        name and the source line of its rewritten line, under the user's filters."""
+        line = warning.lineno
+        if 1 <= line <= generated.line_count:
+            offset = posmap.to_source(generated.offset(line, 0))
+            line = self.src.line_col(offset)[0]
+        warnings.warn_explicit(
+            str(warning.message), warning.category, self.src.name, line
+        )
 
     def hole(self, hole: Hole, context: ast.expr_context) -> ast.expr:
         """The expression that a hole stands for, in a Load, Store or Del position."""

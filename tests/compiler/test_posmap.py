@@ -221,3 +221,25 @@ def test_an_error_without_a_position() -> None:
         SyntaxError("boom"), posmap, SourceFile("<r>", text), SourceFile("<s>", "x"), {}
     )
     assert mapped.diagnostic == mapped.diagnostic.__class__(Span(0, 0), "boom")
+
+
+def test_a_line_in_the_message_is_the_source_line_of_the_rewritten_line() -> None:
+    # `x = [1] |>⏎  len` is one rewritten line: line 2 of the text is source line 3.
+    src_text = "x = [1] |>\n  len\nif x:\nprint(1)\n"
+    pieces: list[Piece] = [
+        ("copy", 0, "x = [1] "),
+        ("replace", (8, 11), "| __xoxo_vp__ |"),
+        ("replace", (11, 14), " "),
+        ("copy", 14, "len\nif x:\nprint(1)\n"),
+    ]
+    message, _ = syntax_error(src_text, pieces)
+    assert message.endswith("'if' statement on line 3")
+
+
+def test_only_a_line_after_on_is_replaced() -> None:
+    error = SyntaxError("quoted 'line 2' and on line 9x", ("f", 1, 1, "", 1, 2))
+    posmap, text = build([("copy", 0, "x\ny")])
+    mapped = map_syntax_error(
+        error, posmap, SourceFile("<r>", text), SourceFile("<s>", "x\ny"), {}
+    )
+    assert mapped.diagnostic.message == "quoted 'line 2' and on line 9x"
