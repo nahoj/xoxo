@@ -501,6 +501,37 @@ def test_warm_up_infers_the_listed_shapes_in_the_worker(
     )
 
 
+def count_freezes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """`gc.freeze` replaced by a recorder (the real one would freeze the test run)."""
+    import gc
+
+    freezes: list[str] = []
+    monkeypatch.setattr(gc, "freeze", lambda: freezes.append("freeze"))
+    return freezes
+
+
+def test_warm_up_freezes_the_heap_after_the_import_and_after_each_shape(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    slow_run(monkeypatch, 0)
+    freezes = count_freezes(monkeypatch)
+    Engine(FakeSources()).warm_up()
+    assert len(freezes) == 1 + len(provider.WARM_UP)
+
+
+def test_a_slow_job_freezes_the_heap_and_a_fast_one_does_not(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    slow_run(monkeypatch, 0)
+    freezes = count_freezes(monkeypatch)
+    complete('@ "a".s' + CURSOR)
+    assert freezes == []
+    monkeypatch.setattr(provider, "SLOW_JOB", 0.05)
+    slow_run(monkeypatch, 0.1)
+    complete('@ "b".s' + CURSOR)
+    assert freezes == ["freeze"]
+
+
 def test_warm_up_does_nothing_when_jedi_is_off(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = slow_run(monkeypatch, 0)
     config.jedi = False

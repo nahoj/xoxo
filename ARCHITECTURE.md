@@ -1880,10 +1880,12 @@ Study §4.4's "jedi path", designed by the M7 review and measured by T8.3
   and a thread of its own, made by the warm-up or the first request; not a
   `ThreadPoolExecutor`, whose threads the interpreter joins at exit, so ^D during the
   warm-up would wait for it). The M8 review pressed ^D 0–2.5 s after the first prompt
-  on an empty cache about 150 times: all exited 0 with no temp dir left but 2, where
-  the process stayed after the REPL had ended and SIGABRT with the fault handler
-  printed nothing (the end of finalization, where daemon threads are frozen); T9.0c
-  looks for the cause. The
+  on an empty cache about 150 times and saw 2 "hangs"; T9.0c found them to be the
+  harness's: a pty reaches EOF while the child is still in `do_exit`, before it can be
+  reaped, so a `waitpid(WNOHANG)` right after the EOF returns 0 (gdb on one such
+  process said "zombie: already terminated"). With the wait polled for up to 10 s, 400
+  runs on 3.12 and 3.14 all exited 0 (the longest EOF-to-reapable gap: 10 ms), and
+  `tests/e2e/test_pty.py` keeps a row. The
   provider submits the shadow and waits up to `config.completion_timeout`; on timeout it
   returns the marker `python: jedi timed out` (P4) and leaves the job running; its
   answer is kept in a one-entry cache keyed by the shadow source, so the next Tab on
@@ -1892,8 +1894,11 @@ Study §4.4's "jedi path", designed by the M7 review and measured by T8.3
   with the UI thread in 5 ms slices, so typing stays live (an F6 row with a slow jedi);
   the cycle collector is the exception, it holds the GIL for a whole collection (up to
   93 ms on 3.12 during the warm-up; §13.8), and every later full collection walks
-  jedi's objects (F2 on 3.12: 24 → 108–140 ms p95) until T9.0c freezes them
-  (`gc.freeze()`, decision 88). Memory: the warm-up adds about 56 MB and 400 k objects
+  jedi's objects (F2 on 3.12: 24 → 108–140 ms p95), so `warm_up()` calls `gc.freeze()`
+  after jedi's import and after each shape, and the worker after any later job that
+  takes more than 0.5 s (T9.0c, decision 88's interim; measured with a first `numpy`
+  inference, 1 s: F2 16 → 46 ms on 3.14 and 19 → 83 ms on 3.12 without the freeze,
+  19–20 ms with it). Memory: the warm-up adds about 56 MB and 400 k objects
   to the shell's process.
 - **Warm-up.** `Engine.warm_up()` (its thread, after the first prompt) imports jedi and
   infers a fixed list of shapes once (`"".`, `pathlib.Path("").`,

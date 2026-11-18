@@ -22,7 +22,7 @@ in parallel). Short orientation for the author; details live in the files below.
 **Since you left:**
 
 1. M8 is done and reviewed: colours as you type, jedi after `f(x).`, smart case.
-2. Accepted with fixes T9.0a–c (`os.…().⇥` empty, P2 holes, GC on 3.12, ^D hang, …).
+2. Accepted with fixes T9.0a–c (`os.…().⇥` empty, P2 holes, GC on 3.12, ^D during the warm-up (not a hang: a harness race, T9.0c), …).
 3. To confirm: **85** (jedi gets no live object, now measured). New: **88**, **84**.
 4. Suite and seeds pass on 3.14 and 3.12; `-m perf`: 2 F2 rows fail on 3.12 (T9.0c).
 5. Next: T9.0a–c (Sonnet) with T9.1, M9's design (Opus), which stops for you.

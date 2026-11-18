@@ -244,11 +244,15 @@ def _bg_alias(args: Sequence[str], stdin: Any = None) -> tuple[Any, ...]:
 
 
 def _wrap_cd(xonsh_cd: Any) -> Any:
-    """xonsh's `cd` with bash's one difference: a successful `cd -` prints the new
-    directory (decision 75). Everything else, messages and statuses, is xonsh's."""
+    """xonsh's `cd` with bash's two differences on `cd -` (decision 75): it prints the
+    new directory, and before any `cd` (`$OLDPWD` unset, empty or `.`, xonsh's start
+    value) it says `cd: OLDPWD not set` with status 1. Everything else, messages and
+    statuses, is xonsh's."""
 
     def cd(args: list[str], stdin: Any = None) -> Any:
         dash = list(args) == ["-"] and not os.path.isdir("-")
+        if dash and str(XSH.env.get("OLDPWD", "")) in ("", "."):
+            return "", "cd: OLDPWD not set\n", 1
         result = xonsh_cd(args, stdin)
         if dash and result[2] == 0:
             return f"{XSH.env['PWD']}\n", result[1], 0

@@ -52,7 +52,7 @@ def test_f8_a_keystroke_in_one_long_literal() -> None:
     def keystroke() -> object:
         return keystroke_and_render(lexer, texts[next(count) % 2])
 
-    assert p99_ms(keystroke) <= 60.0  # 3 x 20 ms
+    assert p99_ms(keystroke, rounds=2, runs=100) <= 60.0  # 3 x 20 ms
 
 
 def test_f8_a_statement_from_an_empty_cache() -> None:

@@ -728,6 +728,39 @@ def test_ctrl_c_kills_the_script_with_sigint_and_leaves_no_temp_dir(
     assert list(temp.iterdir()) == []
 
 
+@pytest.mark.parametrize("delay", [0.05, 0.2, 0.4])
+def test_ctrl_c_at_startup_is_a_silent_sigint_death(
+    tmp_path: Path, delay: float
+) -> None:
+    """T9.0c (decision 68): whatever moment the signal lands, in an import or in the
+    session's start, no traceback and no temp dir (it used to print a
+    `KeyboardInterrupt` traceback from an import)."""
+    import signal
+    import time
+
+    state = tmp_path / "home"
+    temp = tmp_path / "tmp"
+    temp.mkdir()
+    env = {**os.environ, **{name: str(state / name.lower()) for name in STATE_VARS}}
+    env["HOME"], env["TMPDIR"] = str(state), str(temp)
+    shell = subprocess.Popen(
+        [sys.executable, "-m", "xoxo", "-c", "sleep 5"],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=env,
+        cwd=tmp_path,
+        text=True,
+        start_new_session=True,
+    )
+    time.sleep(delay)
+    os.killpg(shell.pid, signal.SIGINT)
+    out, err = shell.communicate(timeout=30)
+    assert shell.returncode == -signal.SIGINT
+    assert (out, err) == ("", "")
+    assert list(temp.iterdir()) == []
+
+
 def test_command_not_found_in_a_script(xoxo) -> None:  # type: ignore[no-untyped-def]
     done = xoxo("-c", "nosuch-xoxo a")
     assert (done.stdout, done.returncode) == ("", 127)

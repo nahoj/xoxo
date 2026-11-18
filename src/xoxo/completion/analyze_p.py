@@ -4,8 +4,8 @@ Only what the text shows is used: a chain of plain names (`os.path`), the fixed 
 of `$(…)`, `![…]`, `!(…)`, `$?` and of the left side of a value pipe that is a Unix
 pipeline.
 A base that needs inference (a call, a subscript, a literal) is the shadow of its
-expression (``completion.shadow``), for jedi; the input of a value-pipe stage after
-Python stages is still ``Nothing``.
+expression (``completion.shadow``), for jedi; so is the input of a value-pipe stage
+after Python stages (T8.6: the shadow of the chain up to the stage).
 """
 
 import keyword

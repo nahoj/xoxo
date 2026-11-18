@@ -70,6 +70,24 @@ def test_f2_in_process_kinds(busy: Engine, text: str, limit: float) -> None:
     assert p95_ms(lambda: busy.complete(text, len(text))) <= limit
 
 
+@pytest.fixture(scope="module")
+def jedi_warmed_up() -> None:
+    """jedi imported and warmed up in this process, as in a shell after its first
+    prompt: its heap must not slow the collections that later completions cause."""
+    config.jedi = True
+    Engine(FakeSources()).warm_up()
+
+
+@pytest.mark.parametrize(("text", "limit"), [("cmd-", 90.0), ("", 90.0)])
+def test_f2_after_jedi_has_warmed_up(
+    jedi_warmed_up: None, busy: Engine, text: str, limit: float
+) -> None:
+    """T9.0c: the two rows that failed on 3.12 when they ran after jedi's rows (the
+    cycle collector walked jedi's 400 k objects at every full collection)."""
+    busy.complete(text, len(text))  # warm
+    assert p95_ms(lambda: busy.complete(text, len(text))) <= limit
+
+
 # --- F3: an external provider ------------------------------------------------------
 
 

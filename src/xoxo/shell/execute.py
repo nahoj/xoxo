@@ -83,21 +83,22 @@ def run_stdin(session: Session) -> int:
 
 
 def guarded(session: Session, run: Callable[[], int]) -> int:
-    """Run a script: `exit` gives its status, ^C is ``_interrupted``."""
+    """Run a script: `exit` gives its status, ^C is ``interrupted``."""
     try:
         return run()
     except SystemExit as exit_:  # the `exit` command
         return exit_status(exit_)
     except KeyboardInterrupt:
-        _interrupted(session)
+        interrupted(session)
 
 
-def _interrupted(session: Session) -> NoReturn:
+def interrupted(session: Session | None) -> NoReturn:
     """^C in a script (decision 68, interim: what bash does): print nothing, remove the
-    session's temp dir, and die of SIGINT so that the caller sees the signal (and a
-    calling loop can stop). The author's other options: one line `^C` and `exit(130)`,
-    or Python's traceback."""
-    session.close()
+    session's temp dir (if there is a session yet), and die of SIGINT so that the caller
+    sees the signal (and a calling loop can stop). The author's other options: one line
+    `^C` and `exit(130)`, or Python's traceback."""
+    if session is not None:
+        session.close()
     signal.signal(signal.SIGINT, signal.SIG_DFL)
     os.kill(os.getpid(), signal.SIGINT)
     os._exit(128 + signal.SIGINT)  # not reached: the default action ends the process

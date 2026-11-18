@@ -577,19 +577,25 @@ def test_the_cd_wrapper_passes_a_failure_through_unchanged() -> None:
     assert cd(["-"]) == failure
 
 
-def test_cd_dash_with_no_oldpwd_stays_where_it_is(
-    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
+@pytest.mark.parametrize("oldpwd", [None, "", "."])
+def test_cd_dash_before_any_cd_is_an_error_like_bashs(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str], oldpwd: str | None
 ) -> None:
-    """xonsh's `$OLDPWD` defaults to "." when unset: `cd -` succeeds in place, and
-    prints the directory like any `cd -`. (xonsh's own message is unreachable.)"""
+    """`$OLDPWD` unset, empty or `.` (xonsh's start value): `cd: OLDPWD not set`, 1."""
     saved = XSH.env.pop("OLDPWD", None)
+    if oldpwd is not None:
+        XSH.env["OLDPWD"] = oldpwd
+    before = os.getcwd()
     capfd.readouterr()
     try:
-        assert run(xonsh_session, Command(("cd", "-"))) == (0,)
+        assert run(xonsh_session, Command(("cd", "-"))) == (1,)
     finally:
+        XSH.env.pop("OLDPWD", None)
         if saved is not None:
             XSH.env["OLDPWD"] = saved
-    assert capfd.readouterr().out == f"{os.getcwd()}\n"
+    captured = capfd.readouterr()
+    assert (captured.out, captured.err) == ("", "cd: OLDPWD not set\n")
+    assert os.getcwd() == before
 
 
 # --- `jobs`, `fg`, `bg` in bash's words (T8.0b, decision 74) ---------------------------

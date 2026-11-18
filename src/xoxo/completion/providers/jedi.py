@@ -10,11 +10,13 @@ use (never before the first prompt, F5), by this module only.
 """
 
 import builtins
+import gc
 import importlib.machinery
 import os
 import queue
 import sys
 import threading
+import time
 import types
 from collections.abc import Callable
 from concurrent.futures import Future, TimeoutError
@@ -42,6 +44,11 @@ WARM_UP = (
     'import re\nre.match("", "").',
     "import pathlib\nrows: list[pathlib.Path]\nrows[0].",
 )
+
+# A job that takes longer than this (seconds) parsed a big module (a first `numpy`
+# inference: 1 s, and F2 after it 16 -> 46 ms p95 on 3.14, 19 -> 83 ms on 3.12, back to
+# 19-20 ms with a freeze): its heap is frozen too. Not after every job.
+SLOW_JOB = 0.5
 
 _Names = tuple[tuple[str, str], ...]  # (name, jedi's type)
 _Key = tuple[str, int, int]  # source, line, column
@@ -72,12 +79,22 @@ def provide(ctx: Py, sources: Sources) -> ProviderResult:
 def warm_up() -> None:
     """Import jedi and infer the shapes of ``WARM_UP`` once, in the worker thread, so
     that the first Tab finds their modules parsed. Waits for them, so that a Tab made
-    meanwhile queues behind and finds the same caches."""
+    meanwhile queues behind and finds the same caches.
+
+    ``gc.freeze()`` after jedi's import and after each shape (decision 88's interim):
+    jedi leaves about 400 k tracked objects in the shell, and every full collection
+    would walk them (the longest pause during the warm-up, and later F2's 5k command
+    names on 3.12: 24 -> 108-140 ms p95). A frozen object is skipped by every later
+    collection. The cost: a cycle among frozen objects that dies later is never freed
+    (acyclic garbage still is, by reference counting), and whatever else the shell
+    held at that moment is frozen with it (small, and it lives as long as the shell)."""
     if not config.jedi or _load() is None:
         return
+    gc.freeze()  # jedi's import: see below
     for source in WARM_UP:
         lines = source.split("\n")
         _infer((source, len(lines), len(lines[-1]))).result()
+        gc.freeze()
 
 
 # --- jedi, loaded on first use -------------------------------------------------------
@@ -156,10 +173,13 @@ class _Worker:
     def _run(self) -> None:
         while True:
             job, future = self._jobs.get()
+            started = time.perf_counter()
             try:
                 future.set_result(job())
             except BaseException as error:  # reported to whoever waits
                 future.set_exception(error)
+            if time.perf_counter() - started > SLOW_JOB:
+                gc.freeze()  # it parsed a big module: see `warm_up`
 
 
 _worker: _Worker | None = None

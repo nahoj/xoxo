@@ -240,7 +240,7 @@ class _Render:
             and tokens[i + 1].kind is Tok.PY
             and self.walk.text_of(i + 1) == "="
             and i > start
-            and self.walk.text_of(i - 1) in "(,"
+            and self.walk.text_of(i - 1) in ("(", ",")
         )
 
     def shadow(self, lines: list[str], expression: str, *, drop: str = "") -> Shadow:

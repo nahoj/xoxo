@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -21,8 +22,29 @@ from xoxo.config import config
 pytestmark = pytest.mark.perf
 
 REPO = Path(__file__).resolve().parents[2]
-# the shapes with something to find: the list of A§13.9 and the value-pipe free ones
-MEASURED = [(m, ns, kw, want) for m, ns, kw, want in ROWS if want]
+# One shape per family of A§13.9 (T9.0c); every shape stays a correctness row of
+# `test_jedi.ROWS`. The 29 rows of ROWS would each repeat the warm-up for little.
+SHAPES = [
+    '@ "a b".upper().spl',
+    "@ rows[0].pa",
+    '@ d["k"].up',
+    '@ Path("x").re',
+    '@ subprocess.run(["x"]).std',
+    '@ re.match("a", "b").gr',
+    '@ collections.Counter("ab").most',
+    "@ ![ls].out.spl",
+    "ls |> .splitlines() |> it[0].st",
+    "if xs |> len |> .bit",
+]
+MEASURED = [row for text in SHAPES for row in ROWS if row[0] == text and row[3]]
+
+
+@pytest.fixture(scope="module")
+def warmed_up() -> Iterator[None]:
+    """jedi imported and warmed up once for the whole module."""
+    config.jedi = True
+    Engine(FakeSources()).warm_up()
+    yield
 
 
 @pytest.mark.parametrize(
@@ -31,19 +53,21 @@ MEASURED = [(m, ns, kw, want) for m, ns, kw, want in ROWS if want]
     ids=[row[0] for row in MEASURED],
 )
 def test_f4_warm_p95(
-    marked: str, namespace: dict, sources: dict, expected: set[str]
+    warmed_up: None,
+    marked: str,
+    namespace: dict,
+    sources: dict,
+    expected: set[str],
 ) -> None:
-    config.jedi = True
-    Engine(FakeSources()).warm_up()
     complete(marked + CURSOR, namespace=namespace, **sources)  # the shape's first run
     times = []
-    for _ in range(20):
+    for _ in range(15):
         provider.reset()  # the one-entry cache would answer the same text at once
         started = time.perf_counter()
         done = complete(marked + CURSOR, namespace=namespace, **sources)
         times.append((time.perf_counter() - started) * 1000)
     assert expected <= {item.display for item in done.items}
-    assert sorted(times)[18] <= 450.0  # 3 x 150 ms
+    assert sorted(times)[13] <= 450.0  # 3 x 150 ms; the second slowest of 15
 
 
 FIRST_TAB = """

@@ -23,13 +23,17 @@ def start_session(*, interactive: bool, rc: bool) -> Session:
     backend = XonshBackend(namespace)
     session = Session(backend, namespace)
     atexit.register(session.close)
-    namespace["__xoxo__"] = session.ops
-    install_exit_signals(session, hang_up_jobs=interactive)
-    if interactive:
-        session.interactive = True
-        backend.setup_interactive()
-        if rc:
-            _run_rc(session)
+    try:
+        namespace["__xoxo__"] = session.ops
+        install_exit_signals(session, hang_up_jobs=interactive)
+        if interactive:
+            session.interactive = True
+            backend.setup_interactive()
+            if rc:
+                _run_rc(session)
+    except KeyboardInterrupt:  # `main` dies of SIGINT, which skips the atexit hook
+        session.close()
+        raise
     return session
 
 
