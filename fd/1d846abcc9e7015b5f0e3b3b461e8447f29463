@@ -1,0 +1,26 @@
+.claude/workflows/xoxo-milestones.js
+  s_ed4e6d14fca635::t_369a05ca7deb68 314-315
+  s_ed4e6d14fca635::t_c7d027c0d8e654 1-29,33-313,316-422
+  s_ed4e6d14fca635::t_f71bdbef837066 30-32
+TASKS.md
+  s_ed4e6d14fca635::t_113d8b496ed3bf 3265,3629-3663
+  s_ed4e6d14fca635::t_4e46caa6484461 3664
+NOTES/STATUS.md
+  s_ed4e6d14fca635::t_9ddf198910ea79 46-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fd1d846abcc9e7015b5f0e3b3b461e8447f29463",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
