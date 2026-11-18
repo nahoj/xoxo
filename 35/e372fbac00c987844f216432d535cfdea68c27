@@ -1,0 +1,44 @@
+tests/syntax/test_statement_start.py
+  s_6c29f50156cd3e::t_d5c7be164da438 512-527,529-547,549-562
+  s_6c29f50156cd3e::t_7b3fbcd040fc05 528,548
+  s_6c29f50156cd3e::t_ac055aa99680de 564,590-630
+  s_6c29f50156cd3e::t_5f7401acdc6feb 631-632
+tests/syntax/test_highlight.py
+  s_6c29f50156cd3e::t_d5c7be164da438 113-115
+  s_6c29f50156cd3e::t_7b3fbcd040fc05 116
+tests/syntax/test_rule1.py
+  s_6c29f50156cd3e::t_ac055aa99680de 78
+src/xoxo/syntax/scan_u.py
+  s_6c29f50156cd3e::t_6ea9f58fd6987b 5,37-41,149-150,157-181
+  s_6c29f50156cd3e::t_d918d3f380489b 182-183
+tests/syntax/test_status.py
+  s_6c29f50156cd3e::t_d5c7be164da438 110-112
+  s_6c29f50156cd3e::t_7b3fbcd040fc05 113
+src/xoxo/syntax/scan_p.py
+  s_6c29f50156cd3e::t_421820ea77d3ba 115
+  s_6c29f50156cd3e::t_c16dc8399ca0b7 13,109-111,116-142,184,200-204,219-221
+src/xoxo/syntax/scan_state.py
+  s_6c29f50156cd3e::t_c16dc8399ca0b7 72-75
+src/xoxo/syntax/scan_module.py
+  s_6c29f50156cd3e::t_c16dc8399ca0b7 38,70
+ARCHITECTURE.md
+  s_6c29f50156cd3e::t_f67add9e7c2034 766,778
+TASKS.md
+  s_6c29f50156cd3e::t_91f4a7ca735b70 4665
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "35e372fbac00c987844f216432d535cfdea68c27",
+  "prompts": {},
+  "sessions": {
+    "s_6c29f50156cd3e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b70495b-4cd8-4025-b30a-dafda233ac75",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
