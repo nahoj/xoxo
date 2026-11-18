@@ -392,3 +392,10 @@ def test_error_tokens_take_the_mode_of_their_text() -> None:
         Tok.ERROR
     ]
     assert [t.mode for t in scanned("a $ b").tokens if t.kind is Tok.ERROR] == [Mode.U]
+
+
+def test_the_text_of_every_flag_opener_is_known() -> None:
+    """The completion's capture-flag context names its opener by this table."""
+    from xoxo.syntax.tokens import FLAG_OPENER_TEXT, FLAG_OPENERS
+
+    assert set(FLAG_OPENER_TEXT) == FLAG_OPENERS

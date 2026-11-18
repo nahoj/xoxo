@@ -37,6 +37,7 @@ from xoxo.completion.contexts import (
 from xoxo.syntax.scan_cache import ScanCache
 from xoxo.syntax.source import Span
 from xoxo.syntax.tokens import (
+    FLAG_OPENER_TEXT,
     FLAG_OPENERS,
     Frame,
     FrameKind,
@@ -46,8 +47,6 @@ from xoxo.syntax.tokens import (
     Tok,
     Token,
 )
-
-_OPENERS = {Tok.SUBST_OPEN: "$(", Tok.RESULT_OPEN: "![", Tok.JOB_OPEN: "!("}
 
 
 class Analyzer:
@@ -135,7 +134,7 @@ class _Reader:
             return self._new_word()
         if self._is_flag_word(words):
             assert self.frame.opener is not None
-            opener = _OPENERS[self.frame.opener]
+            opener = FLAG_OPENER_TEXT[self.frame.opener]
             typed = self.text[words[0].start + 1 : self.cursor]
             return CaptureFlags("", Span(self.cursor, self.cursor), opener, typed)
         current = words[-1]

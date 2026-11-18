@@ -1,6 +1,7 @@
 """Shared pytest configuration and fixtures."""
 
 import os
+import pwd
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
@@ -44,9 +45,40 @@ def private_temp_dir(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]
         tempfile.tempdir = saved
 
 
-@pytest.fixture(scope="session")
-def isolated_home(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
-    """A temp dir standing in for HOME and every xonsh/XDG directory."""
+# What a run must never change: xoxo's directories under the real home.
+_REAL_XOXO_DIRS = (".local/state/xoxo", ".config/xoxo", ".cache/xoxo")
+
+
+def _snapshot(root: Path) -> tuple[int, int] | None:
+    """(entries, latest mtime in ns) of ``root`` and everything under it; None when it
+    does not exist. Reads only: it never creates the directory."""
+    try:
+        entries = [root, *root.rglob("*")]
+        return len(entries), max(e.lstat().st_mtime_ns for e in entries)
+    except FileNotFoundError:
+        return None
+
+
+@pytest.fixture(scope="session", autouse=True)
+def real_home_is_left_alone() -> Iterator[None]:
+    """Fails the session if a test changed xoxo's directories under the real home
+    (the T7.3 incident: a run wrote the author's history file). Created before
+    ``isolated_home`` (fixtures that depend on nothing run first, in name order)."""
+    real = Path(pwd.getpwuid(os.getuid()).pw_dir)
+    before = {d: _snapshot(real / d) for d in _REAL_XOXO_DIRS}
+    yield
+    changed = [
+        str(real / d) for d, snap in before.items() if _snapshot(real / d) != snap
+    ]
+    assert not changed, f"the test run changed the real home's xoxo files: {changed}"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def isolated_home(
+    tmp_path_factory: pytest.TempPathFactory, real_home_is_left_alone: None
+) -> Iterator[Path]:
+    """A temp dir standing in for HOME and every xonsh/XDG directory, for every test
+    and every process a test starts (they inherit the environment)."""
     home = tmp_path_factory.mktemp("home")
     with pytest.MonkeyPatch.context() as patch:
         for name in STATE_VARS:

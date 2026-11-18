@@ -28,8 +28,10 @@ the same loop: one implementer session, one commit per task, then a review.
   task of a milestone also runs the suite on it:
   `UV_PROJECT_ENVIRONMENT=/tmp/xoxo-py312 uv run --python 3.12 pytest`.
 - **Tests first-class.** Table-driven, one row per behaviour (A§15). No test may touch
-  the user's xonsh or xoxo configuration: the xonsh session fixture sets
-  `XONSH_CONFIG_DIR`, `XONSH_DATA_DIR` and `HOME`-independent paths to a temp dir.
+  the user's xonsh or xoxo configuration: the autouse session fixture `isolated_home`
+  sets `HOME`, `XONSH_*` and `XDG_*` to a temp dir for every test and every process a
+  test starts, and a session check fails the run if the real home's xoxo directories
+  changed.
 
 
 ## Milestones
@@ -2714,7 +2716,7 @@ user code (A§13.9).
 - [x] T8.0a M7 review fixes: errors and commands
 - [x] T8.0b M7 review fixes: job lines
 - [x] T8.0c M7 review fixes: line editing, history file, `cd -`
-- [ ] T8.0d M7 review fixes: test isolation and tidying
+- [x] T8.0d M7 review fixes: test isolation and tidying
 - [ ] T8.1 Highlighting classes (`syntax.highlight`)
 - [ ] T8.2 Highlighting in the REPL (`shell.lexer`, shared scan, F8)
 - [ ] T8.3 jedi: measurement and design check

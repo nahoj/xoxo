@@ -16,13 +16,11 @@ from xoxo.syntax import SourceFile
 
 @pytest.fixture(autouse=True)
 def restore_config() -> Iterator[None]:
-    """``config`` and the callable's failure flag are shared state."""
+    """``config`` is shared state."""
     saved = replace(config)
-    prompt._Failing.reported = False
     yield
     for name, value in vars(saved).items():
         setattr(config, name, value)
-    prompt._Failing.reported = False
 
 
 def make(backend: FakeBackend | None = None) -> Session:
@@ -35,10 +33,12 @@ def run(session: Session, text: str) -> None:
     run_source(session, SourceFile("<test>", text), interactive=True)
 
 
-def shown(session: Session) -> str:
-    return "".join(
-        text for _, text, *_ in to_formatted_text(prompt.prompt_text(session))
+def shown(session: Session, state: prompt.PromptState | None = None) -> str:
+    """The prompt text; ``state`` is kept across calls (a ``Repl`` owns one)."""
+    parts = to_formatted_text(
+        prompt.prompt_text(session, state or prompt.PromptState())
     )
+    return "".join(text for _, text, *_ in parts)
 
 
 def test_default_prompt_is_xoxo_dollar() -> None:
@@ -52,7 +52,7 @@ def test_string_prompt() -> None:
 
 def test_callable_ansi_text_is_used() -> None:
     config.prompt = lambda: "\x1b[1mhi\x1b[0m> "
-    parts = to_formatted_text(prompt.prompt_text(make()))
+    parts = to_formatted_text(prompt.prompt_text(make(), prompt.PromptState()))
     assert "".join(text for _, text, *_ in parts) == "hi> "
     assert any("bold" in style for style, *_ in parts)
 
@@ -61,8 +61,9 @@ def test_callable_runs_once_per_prompt() -> None:
     calls: list[int] = []
     config.prompt = lambda: calls.append(1) or "p "
     session = make()
-    prompt.prompt_text(session)
-    prompt.prompt_text(session)
+    state = prompt.PromptState()
+    prompt.prompt_text(session, state)
+    prompt.prompt_text(session, state)
     assert len(calls) == 2
 
 
@@ -84,21 +85,21 @@ def test_raising_callable_gives_the_default_prompt_and_one_line(
     capfd: pytest.CaptureFixture[str],
 ) -> None:
     config.prompt = raising
-    session = make()
-    assert shown(session) == "xoxo$ "
+    session, state = make(), prompt.PromptState()
+    assert shown(session, state) == "xoxo$ "
     assert capfd.readouterr().err == "xoxo: prompt: ValueError: boom\n"
-    assert shown(session) == "xoxo$ "
+    assert shown(session, state) == "xoxo$ "
     assert capfd.readouterr().err == ""  # not repeated
 
 
 def test_the_line_comes_back_after_a_success(capfd: pytest.CaptureFixture[str]) -> None:
     config.prompt = raising
-    session = make()
-    shown(session)
+    session, state = make(), prompt.PromptState()
+    shown(session, state)
     config.prompt = lambda: "ok "
-    assert shown(session) == "ok "
+    assert shown(session, state) == "ok "
     config.prompt = raising
-    shown(session)
+    shown(session, state)
     assert capfd.readouterr().err.count("xoxo: prompt:") == 2
 
 

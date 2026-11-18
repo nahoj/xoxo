@@ -146,9 +146,10 @@ def test_rc_changes_the_settings(backend: FakeBackend, config_home: Path) -> Non
     assert isinstance(config, Config)
 
 
-def test_rc_is_not_read_from_the_real_home() -> None:
-    """The conftest points every XDG variable into a temp dir."""
-    assert str(rc_path()).startswith(os.environ["HOME"])
+def test_rc_is_not_read_from_the_real_home(isolated_home: Path) -> None:
+    """The conftest points every XDG variable into a temp dir, for every test."""
+    assert os.environ["HOME"] == str(isolated_home)
+    assert rc_path().is_relative_to(isolated_home)
 
 
 def test_sigterm_and_sighup_close_the_session_and_resignal(

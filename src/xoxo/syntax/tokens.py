@@ -120,6 +120,7 @@ DELIMITED_OPENERS = frozenset(
 PAREN_OPENERS = DELIMITED_OPENERS | {Tok.PSUBST_OPEN}
 # The forms that take capture flags right after their opener (A§7.4).
 FLAG_OPENERS = frozenset({Tok.SUBST_OPEN, Tok.RESULT_OPEN, Tok.JOB_OPEN})
+FLAG_OPENER_TEXT = {Tok.SUBST_OPEN: "$(", Tok.RESULT_OPEN: "![", Tok.JOB_OPEN: "!("}
 
 
 @dataclass(slots=True)

@@ -19,7 +19,7 @@ from xoxo.runtime.types import Result
 from xoxo.shell.completer import LazyCompleter, session_completer
 from xoxo.shell.execute import run_source
 from xoxo.shell.keys import make_bindings
-from xoxo.shell.prompt import prompt_text
+from xoxo.shell.prompt import PromptState, prompt_text
 from xoxo.syntax import SourceFile
 
 _SIGINT_STATUS = 128 + 2
@@ -90,6 +90,7 @@ class Repl:
             output=output,
         )
         self.count = 0
+        self._prompt_state = PromptState()
         # Markers show in the bottom toolbar until the next keystroke.
         self.prompt.default_buffer.on_text_changed += self._clear_markers
         self.prompt.default_buffer.on_cursor_position_changed += self._clear_markers
@@ -122,7 +123,7 @@ class Repl:
             self._print_job_notices()
             try:
                 text = self.prompt.prompt(
-                    prompt_text(self.session), pre_run=self._warm_up
+                    prompt_text(self.session, self._prompt_state), pre_run=self._warm_up
                 )
             except KeyboardInterrupt:  # ^C at the prompt clears the line
                 continue

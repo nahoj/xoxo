@@ -8,13 +8,15 @@ from xoxo.config import DEFAULT_PROMPT, config
 from xoxo.runtime import Session
 
 
-class _Failing:
-    """Whether the last call of the prompt callable failed (and was reported)."""
+class PromptState:
+    """What the prompt remembers between calls: whether the last call of the prompt
+    callable failed and was reported. One per ``Repl``."""
 
-    reported = False
+    def __init__(self) -> None:
+        self.reported = False
 
 
-def prompt_text(session: Session) -> AnyFormattedText:
+def prompt_text(session: Session, state: PromptState) -> AnyFormattedText:
     """``config.prompt``: a string, or a callable returning one with ANSI escapes.
 
     The callable runs once per prompt, with `$?` kept: what it runs does not change
@@ -33,11 +35,11 @@ def prompt_text(session: Session) -> AnyFormattedText:
     except KeyboardInterrupt:
         return ANSI(DEFAULT_PROMPT)
     except Exception as error:
-        if not _Failing.reported:
+        if not state.reported:
             print(f"xoxo: prompt: {type(error).__name__}: {error}", file=sys.stderr)
-            _Failing.reported = True
+            state.reported = True
         return ANSI(DEFAULT_PROMPT)
     finally:
         session.last_result = saved
-    _Failing.reported = False
+    state.reported = False
     return ANSI(text)
