@@ -32,6 +32,9 @@ from xoxo.config import config
 @pytest.fixture(autouse=True)
 def fresh() -> Iterator[None]:
     saved = config.jedi, config.completion_timeout
+    # Under xdist's load a cold jedi call can pass the 2 s default (T9.4c); the tests
+    # that look at the timeout set their own.
+    config.completion_timeout = 30.0
     provider.reset()
     yield
     config.jedi, config.completion_timeout = saved

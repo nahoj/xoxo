@@ -70,7 +70,12 @@ ATTR_ROWS = [
 ]
 
 
-@pytest.mark.parametrize(("base", "prefix", "contains"), ATTR_ROWS, ids=repr)
+def attr_row_id(row: object) -> str:
+    """A set's repr varies with the hash seed: ids must agree in every xdist worker."""
+    return repr(sorted(row)) if isinstance(row, set) else repr(row)
+
+
+@pytest.mark.parametrize(("base", "prefix", "contains"), ATTR_ROWS, ids=attr_row_id)
 def test_attributes(base: PyBase, prefix: str, contains: set[str]) -> None:
     result = run(base, prefix, os=os, Plain=Plain, plain=Plain())
     found = names(result)

@@ -24,8 +24,9 @@ jobs:
       - run: uv run ruff check
       - run: uv run ruff format --check
       - run: uv run mypy src
-      - run: uv run pytest
-      # The latency budgets run on the lowest and the newest Python only. carapace is
-      # not installed on the runner: its tests skip, and completion falls back to paths.
+      - run: uv run pytest -n auto
+      # The latency budgets run serially (-n is refused with -m perf), on the lowest and
+      # the newest Python only. carapace is not installed on the runner: its tests skip,
+      # and completion falls back to paths.
       - run: uv run pytest -m perf
         if: matrix.python-version == '3.12' || matrix.python-version == '3.14'

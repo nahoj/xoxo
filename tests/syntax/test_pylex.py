@@ -12,7 +12,9 @@ T_STRINGS = sys.version_info >= (3, 14)  # ast.parse knows t-strings from 3.14
 def prefix_cases() -> list[str]:
     cases = []
     for prefix in [*sorted(PREFIXES), "", "U"]:
-        for variant in {prefix, prefix.upper(), prefix.capitalize()}:
+        for variant in sorted(
+            {prefix, prefix.upper(), prefix.capitalize()}
+        ):  # sorted: same ids in every xdist worker
             cases.append(f'{variant}"x"')
     return cases
 

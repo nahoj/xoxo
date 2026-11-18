@@ -47,9 +47,9 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the ``xoxo`` command and return its exit status."""
-    parser = _parser()
-    options = parser.parse_args(sys.argv[1:] if argv is None else argv)
     try:
+        parser = _parser()
+        options = parser.parse_args(sys.argv[1:] if argv is None else argv)
         return _run(parser, options)
     except KeyboardInterrupt:  # before `guarded` or the REPL's loop took over
         from xoxo.shell.execute import interrupted

@@ -30,6 +30,35 @@ def pytest_configure(config: pytest.Config) -> None:
     """Register the markers used by the suite."""
     config.addinivalue_line("markers", "e2e: runs xoxo as a subprocess")
     config.addinivalue_line("markers", "perf: latency budget, run with -m perf")
+    _refuse_perf_under_xdist(config)
+
+
+def _refuse_perf_under_xdist(config: pytest.Config) -> None:
+    """The latency budgets are timing-sensitive: other workers' load would make them
+    fail (or pass) on noise. ``-n`` with ``-m perf`` is refused (T9.4c); run them
+    serially. Only the controller checks (workers get the same options)."""
+    workers = getattr(config.option, "numprocesses", None)
+    expression = (getattr(config.option, "markexpr", "") or "").replace("not perf", "")
+    if workers and "perf" in expression and not hasattr(config, "workerinput"):
+        raise pytest.UsageError(
+            "the perf budgets are timing-sensitive: run them serially, "
+            "`uv run pytest -m perf` (without -n)"
+        )
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(
+    config: pytest.Config, items: list[pytest.Item]
+) -> None:
+    """Backstop of the above (``-m`` forms the check does not parse): a worker never
+    runs a perf test."""
+    if hasattr(config, "workerinput") and any(
+        item.get_closest_marker("perf") for item in items
+    ):
+        raise pytest.UsageError(
+            "perf tests selected under xdist: run them serially, "
+            "`uv run pytest -m perf` (without -n)"
+        )
 
 
 @pytest.fixture(scope="session", autouse=True)

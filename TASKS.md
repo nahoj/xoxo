@@ -11,7 +11,13 @@ the same loop: one implementer session, one commit per task, then a review.
 
 - **Commands** (from the repo root):
   - `uv sync`: create or refresh `.venv`
-  - `uv run pytest`: tests (excludes `perf`); `uv run pytest -m perf`: latency budgets
+  - `uv run pytest -n auto`: tests in parallel with `pytest-xdist` (excludes `perf`; about
+    80 s instead of 137 s on 8 cores); `uv run pytest`: the same serially, for debugging
+    a failure that may depend on the order or the load
+  - `uv run pytest -m perf`: latency budgets, always serial (`-n` with `-m perf` is
+    refused by `tests/conftest.py`: other workers' load would make the budgets noise)
+  - seeds 1–6: `uv run pytest -n auto --hypothesis-seed=N tests/syntax tests/completion
+    tests/compiler` (the seed reaches every worker)
   - `uv run ruff check --fix && uv run ruff format`: lint and format
   - `uv run mypy src`: type check (strict)
   - all four must pass before a commit. `-m perf` must pass before a commit that
@@ -29,7 +35,11 @@ the same loop: one implementer session, one commit per task, then a review.
   structure, restructure instead of piling on. Type every public function.
 - **Python versions.** 3.12 is the lowest supported version (decision 6). The last
   task of a milestone also runs the suite on it:
-  `UV_PROJECT_ENVIRONMENT=/tmp/xoxo-py312 uv run --python 3.12 pytest`.
+  `UV_PROJECT_ENVIRONMENT=/tmp/xoxo-py312 uv run --python 3.12 pytest -n auto`.
+- **Parallel tests.** Parametrize ids must not depend on the hash seed (no `repr` of a
+  set: sort it), or xdist's workers collect different tests. A test that fails only
+  under `-n` is fixed; if it cannot be, pin it with `@pytest.mark.xdist_group("name")`
+  and write the reason next to it (the config would need `--dist loadgroup`).
 - **Tests first-class.** Table-driven, one row per behaviour (A§15). No test may touch
   the user's xonsh or xoxo configuration: the autouse session fixture `isolated_home`
   sets `HOME`, `XONSH_*` and `XDG_*` to a temp dir for every test and every process a
@@ -3262,7 +3272,7 @@ one polling loop had the same race; one helper now.
 - [x] T9.2 Scanner: what may follow a header colon or a `;`
 - [x] T9.3 Python's messages and warnings at source lines
 - [x] T9.4 The nesting plan (`syntax.nesting`)
-- [ ] T9.4c Tests in parallel (`pytest-xdist`)
+- [x] T9.4c Tests in parallel (`pytest-xdist`)
 - [ ] T9.5 Nested lines lowered
 - [ ] T9.6 Completion and highlighting after header colons
 - [ ] T9.7 jedi: the line's headers in the shadow (optional)

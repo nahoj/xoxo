@@ -10,6 +10,7 @@ from tests.fakes import FakeSources
 from xoxo.completion.engine import Engine
 from xoxo.completion.providers import carapace
 from xoxo.completion.results import Completion
+from xoxo.config import config
 
 
 @pytest.fixture(autouse=True)
@@ -92,7 +93,11 @@ def test_python_names_and_attributes() -> None:
     assert shown(f"@ OSerr{CURSOR}") == []
 
 
-def test_jedi_names_follow_the_same_rule() -> None:
+def test_jedi_names_follow_the_same_rule(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The first jedi call of a process imports jedi: under xdist's load it can pass the
+    # 2 s completion timeout (T9.4c). Warm it up and give the calls room.
+    monkeypatch.setattr(config, "completion_timeout", 30.0)
+    Engine(FakeSources()).warm_up()
     assert shown(f'@ "a".upper().SPL{CURSOR}') == []
     assert shown(f'@ "a".upper().spl{CURSOR}') == ["split", "splitlines"]
     assert shown(f'@ "a".upper().Spl{CURSOR}') == []
