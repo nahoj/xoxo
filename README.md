@@ -111,8 +111,10 @@ a command exists.
 
     config.prompt = lambda: $(starship prompt --status=@($?.returncode))
 
-The default prompt is `xoxo$ `. `source-xonsh FILE` runs a xonsh file; xonsh's own rc
-files are not read.
+The default prompt is `xoxo$ `. `source FILE` runs a xoxo file in the current session
+(its names stay defined). `source-xonsh FILE` runs a xonsh file; for a virtualenv,
+`source-bash .venv/bin/activate`, or `source-xonsh .venv/bin/activate.xsh` when it has
+one, which also gives `deactivate`. xonsh's own rc files are not read.
 
 ## History and completion
 

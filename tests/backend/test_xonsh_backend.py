@@ -1,6 +1,6 @@
 import os
 import threading
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Literal
@@ -499,12 +499,27 @@ def test_a_real_job_reports_its_status(session: Session) -> None:
 def test_source_xonsh_is_xonshs_source(
     xonsh_session: XonshBackend, tmp_path: Path
 ) -> None:
-    """Decision 56: `source-xonsh` runs a xonsh file; `source` stays xonsh's too."""
-    assert XSH.aliases["source-xonsh"] is XSH.aliases["source"]
+    """Decision 56: `source-xonsh` runs a xonsh file."""
     script = tmp_path / "f.xsh"
     script.write_text("$XOXO_SOURCED = 'yes'\n")
     assert run(xonsh_session, Command(("source-xonsh", str(script)))) == (0,)
     assert XSH.env["XOXO_SOURCED"] == "yes"
+
+
+def test_define_source_makes_source_call_the_runner(
+    xonsh_session: XonshBackend,
+) -> None:
+    """Decision 100: `source ARGS` is xoxo's: the runner gets ARGS, its status is
+    the command's."""
+    seen: list[list[str]] = []
+
+    def runner(args: Sequence[str]) -> int:
+        seen.append(list(args))
+        return 7
+
+    xonsh_session.define_source(runner)
+    assert run(xonsh_session, Command(("source", "f.xo", "a"))) == (7,)
+    assert seen == [["f.xo", "a"]]
 
 
 # --- background jobs (T7.5) -----------------------------------------------------------

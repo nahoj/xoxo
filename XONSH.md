@@ -177,7 +177,7 @@ P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)
 | syntax highlighting | pygments styles (`$XONSH_COLOR_STYLE`), `$XONSH_STYLE_OVERRIDES` | lexical coloring of the line by mode and token kind (Unix command, word, string, variable, Python keyword, name, …); ANSI color names; `config.highlight`, `config.style` (decision 84). A command that does not exist is not marked |
 | completion | xonsh completers, xontribs | own engine; carapace for arguments; xonsh completers are not used |
 | aliases | `aliases[…] = …`, `alias` | same mapping. **String aliases are run by xonsh, in xonsh syntax** [open, notes] |
-| `source FILE` | runs a xonsh file; `source-bash`, `source-zsh` | runs a xoxo file [later] (decision 56); `source-xonsh` for xonsh files, `source-bash` as in xonsh. Until then `source` is xonsh's |
+| `source FILE` | runs a xonsh file; `source-bash`, `source-zsh` | runs a xoxo file in the session (decisions 56, 100); `source-xonsh` for xonsh files, `source-bash` as in xonsh. A syntax error in a file not named `.xo` hints at both |
 | decorator aliases | `@thread`, `@unthread`, `@error_raise`, `@lines`, `@json`, `@path`… | none (decisions 58, 64: removed from the alias table too): capture is fixed (decision 57), failures follow decision 18, conversions are value pipes (`\|> json.loads`, `\|> .splitlines()`, `\|> Path`) |
 | builtins (`cd`, `pushd`, `exit`, …) | xonsh's | the same, run by xonsh; settings they read (`$AUTO_PUSHD`, `$CDPATH`, …) apply |
 | `cd -` | goes back, prints nothing; before any `cd`, stays in place with status 0 | goes back and prints the directory, as bash (decision 75); before any `cd` it fails with `cd: OLDPWD not set` and status 1 (xonsh stays in place); `cd` otherwise xonsh's |

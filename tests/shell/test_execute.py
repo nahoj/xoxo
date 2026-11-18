@@ -6,7 +6,7 @@ import pytest
 from tests.fakes import FakeBackend
 from xoxo.runtime import Session
 from xoxo.runtime.convert import exit_status
-from xoxo.shell.execute import run_file, run_source
+from xoxo.shell.execute import run_file, run_source, source_file
 from xoxo.syntax import SourceFile
 
 
@@ -137,3 +137,67 @@ def test_a_nested_line_runs_its_body_per_item() -> None:
     backend, session = make((0,), (0,))
     assert run(session, 'for f in ["a", "b"]: if f: $ touch @(f)') == 0
     assert [c[0].argv for c in backend.started] == [("touch", "a"), ("touch", "b")]
+
+
+# --- `source FILE` (T11.5, decision 100) -------------------------------------------
+
+
+def test_source_defines_names_in_the_session(tmp_path: Path) -> None:
+    _, session = make()
+    (tmp_path / "f.xo").write_text("Y = 3\n")
+    assert source_file(session, [str(tmp_path / "f.xo")]) == 0
+    assert session.namespace["Y"] == 3
+
+
+def test_source_args_are_argv_while_the_file_runs(tmp_path: Path) -> None:
+    _, session = make()
+    (tmp_path / "f.xo").write_text("seen = list(__import__('sys').argv)\n")
+    saved = list(sys.argv)
+    path = str(tmp_path / "f.xo")
+    assert source_file(session, [path, "a", "b"]) == 0
+    assert session.namespace["seen"] == [path, "a", "b"]
+    assert sys.argv == saved
+
+
+def test_source_alone_asks_for_a_file(capsys: pytest.CaptureFixture[str]) -> None:
+    _, session = make()
+    assert source_file(session, []) == 2
+    assert capsys.readouterr().err == "source: filename argument required\n"
+
+
+def test_source_a_missing_file(capsys: pytest.CaptureFixture[str]) -> None:
+    _, session = make()
+    assert source_file(session, ["/nonexistent/f.xo"]) == 1
+    assert capsys.readouterr().err == (
+        "xoxo: /nonexistent/f.xo: No such file or directory\n"
+    )
+
+
+def test_source_stops_at_a_failed_command(tmp_path: Path) -> None:
+    backend, session = make((0,), (3,), (0,))
+    (tmp_path / "f.xo").write_text("a\nb\nc\n")
+    assert source_file(session, [str(tmp_path / "f.xo")]) == 3
+    assert [c[0].argv for c in backend.started] == [("a",), ("b",)]
+
+
+def test_source_a_bash_file_gets_a_hint(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    backend, session = make()
+    path = str(tmp_path / "activate")
+    (tmp_path / "activate").write_text("deactivate () {\n  echo x\n}\n")
+    assert source_file(session, [path]) == 1
+    assert backend.started == []
+    lines = capsys.readouterr().err.splitlines()
+    assert lines[-1] == (
+        f"hint: `source-bash {path}` runs a bash file, `source-xonsh {path}` a xonsh one"
+    )
+
+
+def test_source_a_xo_file_with_a_syntax_error_has_no_hint(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _, session = make()
+    (tmp_path / "f.xo").write_text("ls {a,b}\n")
+    assert source_file(session, [str(tmp_path / "f.xo")]) == 1
+    assert "hint:" not in capsys.readouterr().err

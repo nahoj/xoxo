@@ -1,7 +1,7 @@
 """Test doubles."""
 
 import os
-from collections.abc import Iterable, Mapping, MutableMapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from pathlib import Path
 from typing import Literal
 
@@ -63,6 +63,10 @@ class FakeBackend:
         self.missing: set[str] = set()
         """Command names that are "not found": nothing starts, every status is 127."""
         self._jobs = 0
+        self.source_runner: Callable[[Sequence[str]], int] | None = None
+
+    def define_source(self, run: Callable[[Sequence[str]], int]) -> None:
+        self.source_runner = run
 
     def job_mark(self, number: int) -> str:
         return self.marks.get(number, "+")
@@ -75,6 +79,12 @@ class FakeBackend:
 
     def start(self, commands: Sequence[Command], *, background: bool) -> FakeProc:
         self.events.append("start")
+        if (
+            self.source_runner is not None
+            and len(commands) == 1
+            and commands[0].argv[0] == "source"
+        ):
+            return FakeProc((self.source_runner(commands[0].argv[1:]),))
         self.started.append(tuple(commands))
         self.background.append(background)
         for index, command in enumerate(commands):

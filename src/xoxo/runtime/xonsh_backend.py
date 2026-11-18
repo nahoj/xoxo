@@ -9,7 +9,7 @@ import os
 import shlex
 import signal
 import threading
-from collections.abc import Mapping, MutableMapping, Sequence
+from collections.abc import Callable, Mapping, MutableMapping, Sequence
 from typing import Any, Literal
 
 from xonsh.built_ins import XSH
@@ -291,8 +291,8 @@ class XonshBackend:
         # xonsh's `history` only says that its backend is not ready (decision 72):
         # xoxo has none, and the not-found line points to prompt_toolkit's.
         XSH.aliases.pop("history", None)
-        # `source` stays xonsh's until xoxo has its own (decision 56): `source-xonsh`
-        # is the name that keeps meaning "a xonsh file".
+        # `source` is xoxo's (`define_source`, decision 100): `source-xonsh` is the name
+        # that keeps meaning "a xonsh file".
         XSH.aliases["source-xonsh"] = XSH.aliases["source"]
         _install_silent_job_print()
         # bash's words for the job table (decision 74); fg and bg keep xonsh's
@@ -305,6 +305,13 @@ class XonshBackend:
         XSH.env["SUGGEST_COMMANDS"] = False
         # Setting it by hand also stops xonsh's "For full traceback set …" line.
         XSH.env["XONSH_SHOW_TRACEBACK"] = False
+
+    def define_source(self, run: Callable[[Sequence[str]], int]) -> None:
+        @unthreadable  # type: ignore[untyped-decorator]
+        def source(args: Sequence[str], stdin: Any = None) -> tuple[Any, ...]:
+            return None, None, run(list(args))
+
+        XSH.aliases["source"] = source
 
     def start(self, commands: Sequence[Command], *, background: bool) -> Proc:
         for index, command in enumerate(commands):

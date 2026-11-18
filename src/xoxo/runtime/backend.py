@@ -4,7 +4,7 @@ Data only: expanded argv lists and redirections to paths go in, exit statuses co
 out. No runtime object reaches generated code or users.
 """
 
-from collections.abc import Mapping, MutableMapping, Sequence
+from collections.abc import Callable, Mapping, MutableMapping, Sequence
 from typing import Literal, Protocol
 
 from xoxo.runtime.types import Command
@@ -61,6 +61,11 @@ class Backend(Protocol):
 
     def setup_interactive(self) -> None:
         """Take terminal ownership and enable job control."""
+        ...
+
+    def define_source(self, run: Callable[[Sequence[str]], int]) -> None:
+        """Make `source ARGS…` call ``run(ARGS)`` and take its status: xoxo's own
+        `source` (decision 100). The text of its messages is the runner's."""
         ...
 
     def runtime_builtins(self) -> frozenset[str]:

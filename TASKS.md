@@ -4165,7 +4165,7 @@ timing row promises only what the code controls, and excuses the rest by evidenc
 - [x] T11.2 Suggestions and history: Alt+Right, Ctrl+Right, Up with a prefix
 - [x] T11.3 Completion: one candidate, smart case through carapace, xonsh's builtins
 - [x] T11.4 Runtime names and two messages: `from xoxo import CommandError`, a bare `$(…)`, `@if`
-- [ ] T11.5 `source FILE` runs a xoxo file
+- [x] T11.5 `source FILE` runs a xoxo file
 - [x] T11.6 Tests: no `pty.fork` in a threaded process
 - [ ] T11.7 M11 end to end
 

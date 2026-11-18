@@ -4,6 +4,7 @@ import re
 import threading
 import time
 from collections.abc import Iterator
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,7 @@ from prompt_toolkit.output import DummyOutput
 from xoxo.runtime import Session
 from xoxo.runtime.xonsh_backend import XonshBackend
 from xoxo.shell import repl as repl_module
+from xoxo.shell.execute import source_file
 from xoxo.shell.repl import Repl
 from xoxo.syntax import SourceFile
 
@@ -27,6 +29,7 @@ def session(xonsh_session: XonshBackend) -> Iterator[Session]:
     namespace: dict[str, Any] = {"__name__": "__main__"}
     session = Session(xonsh_session, namespace)
     namespace["__xoxo__"] = session.ops
+    xonsh_session.define_source(partial(source_file, session))
     yield session
     session.close()
 
@@ -368,6 +371,26 @@ def test_rc_names_are_usable_at_the_prompt(
     pipe.send_text(f"@ print(shout(greeting)){ENTER}{CTRL_D}")
     shell.run()
     assert capfd.readouterr().out == "HELLO\n"
+
+
+def test_source_runs_a_file_at_the_prompt(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    (tmp_path / "f.xo").write_text("Y = 3\n")
+    shell, pipe = repl
+    pipe.send_text(f"source {tmp_path / 'f.xo'}{ENTER}@ Y{ENTER}{CTRL_D}")
+    shell.run()
+    assert capfd.readouterr().out == "3\n"
+
+
+def test_source_of_a_failing_file_sets_the_status(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    (tmp_path / "f.xo").write_text("false\n")
+    shell, pipe = repl
+    pipe.send_text(f"source {tmp_path / 'f.xo'}{ENTER}@ $?{ENTER}{CTRL_D}")
+    shell.run()
+    assert capfd.readouterr().out == "<returncode=1>\n"
 
 
 def test_a_prompt_that_runs_commands_keeps_the_status(

@@ -3,7 +3,7 @@
 import os
 import signal
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import NoReturn
 
@@ -21,21 +21,27 @@ __all__ = [  # for `cli`
     "run_file",
     "run_source",
     "run_stdin",
+    "source_file",
 ]
 
 
-def run_source(session: Session, src: SourceFile, *, interactive: bool) -> int:
+def run_source(
+    session: Session, src: SourceFile, *, interactive: bool, hint: str | None = None
+) -> int:
     """Compile and run ``src``; return the exit status of ``$?`` afterwards.
 
     An uncaught exception is reported and gives 1, except a failed command (a
     ``CommandError``), which gives its own status (decision 49). `exit N` raises
-    ``SystemExit``, which the caller handles (see ``exit_status``).
+    ``SystemExit``, which the caller handles (see ``exit_status``). ``hint`` is one more
+    line printed after the report of a syntax error.
     """
     try:
         code = compile_xoxo(src, interactive=interactive)
         exec(code, session.namespace)
     except Exception as error:  # includes XoxoSyntaxError
         report(error, interactive=interactive)
+        if hint is not None and isinstance(error, XoxoSyntaxError):
+            print(hint, file=sys.stderr)
         if interactive and (status := _status_after(error)) is not None:
             session.last_result = status
         return error.result.returncode if isinstance(error, CommandError) else 1
@@ -72,6 +78,35 @@ def run_file(session: Session, path: str, argv: list[str]) -> int:
         return 2
     sys.argv = [path, *argv]
     return run_source(session, src, interactive=False)
+
+
+def source_file(session: Session, args: Sequence[str]) -> int:
+    """`source FILE [ARGS…]`: run a xoxo file in the session (decision 100).
+
+    Status 2 without a file (bash's words), 1 for an unreadable one, else the status
+    of the file as a script. With ARGS, ``sys.argv`` is ``[FILE, *ARGS]`` meanwhile.
+    """
+    if not args:
+        print("source: filename argument required", file=sys.stderr)
+        return 2
+    path, rest = args[0], list(args[1:])
+    src = open_script(path)
+    if src is None:
+        return 1
+    hint = None
+    if not path.endswith(".xo"):
+        hint = (
+            f"hint: `source-bash {path}` runs a bash file, "
+            f"`source-xonsh {path}` a xonsh one"
+        )
+    if not rest:
+        return run_source(session, src, interactive=False, hint=hint)
+    saved = sys.argv
+    sys.argv = [path, *rest]
+    try:
+        return run_source(session, src, interactive=False, hint=hint)
+    finally:
+        sys.argv = saved
 
 
 def run_stdin(session: Session) -> int:

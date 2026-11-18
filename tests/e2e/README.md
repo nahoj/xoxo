@@ -155,3 +155,9 @@ Each gives the keys, then what to see.
 24. **Enter in the middle of a line** (decision 97). Type `echo abc`, ArrowLeft twice,
     ⏎: `abc` is printed. Type `echo a`, Alt+Enter, `echo b`, ArrowUp, ⏎: a third line
     starts (text is below the cursor), nothing runs.
+
+25. **`source`** (decision 100). With a file `f.xo` holding `Y = 3`: `source f.xo` ⏎,
+    `@ Y` ⏎ shows `3`. In a project with `.venv`: `source .venv/bin/activate` ⏎ shows
+    an error and the line ``hint: `source-bash .venv/bin/activate` runs a bash file,
+    `source-xonsh .venv/bin/activate` a xonsh one``; `source-bash .venv/bin/activate`
+    ⏎, then `which python` shows the `.venv` one.

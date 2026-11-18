@@ -985,3 +985,27 @@ def test_result_and_job_are_importable(xoxo) -> None:  # type: ignore[no-untyped
         "print(isinstance(![true], Result), isinstance(!(true), Job))\n"
     )
     assert xoxo("-c", code).stdout == "True True\n"
+
+
+def test_source_runs_a_xoxo_file_in_the_session(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    (tmp_path / "f.xo").write_text("Y = 3\n")
+    assert xoxo("-c", "source f.xo\nprint(Y)").stdout == "3\n"
+
+
+def test_source_of_a_missing_file_stops_the_script(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", "source missing.xo\necho after")
+    assert done.returncode == 1
+    assert done.stdout == ""
+    assert "missing.xo: No such file or directory" in done.stderr
+
+
+def test_source_alone_gives_2(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", "source")
+    assert done.returncode == 2
+    assert done.stderr.startswith("source: filename argument required\n")
+
+
+def test_exit_in_a_sourced_file_ends_the_shell(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    (tmp_path / "f.xo").write_text("echo in\nexit 4\n")
+    done = xoxo("-c", "source f.xo\necho never")
+    assert (done.returncode, done.stdout) == (4, "in\n")
