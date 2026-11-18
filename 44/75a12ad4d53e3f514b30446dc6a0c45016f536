@@ -1,0 +1,27 @@
+tests/e2e/README.md
+  s_ed4e6d14fca635::t_1582087279e954 97-98
+tests/e2e/test_pty.py
+  s_ed4e6d14fca635::t_52612d72562ddb 26-27,36-54
+ARCHITECTURE.md
+  s_ed4e6d14fca635::t_5c713e26c70bfb 2583
+NOTES/STATUS.md
+  s_ed4e6d14fca635::t_143af4bb274dfb 46,49,63
+TASKS.md
+  s_ed4e6d14fca635::t_21278abd784db7 68,4170
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4475a12ad4d53e3f514b30446dc6a0c45016f536",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
