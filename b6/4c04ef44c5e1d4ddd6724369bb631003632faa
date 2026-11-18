@@ -1,0 +1,21 @@
+.github/workflows/test.yml
+  s_ed4e6d14fca635::t_db3d83f1a65fe8 13,28-31
+TASKS.md
+  s_ed4e6d14fca635::t_5183f5c7a828ce 2007
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b64c04ef44c5e1d4ddd6724369bb631003632faa",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
