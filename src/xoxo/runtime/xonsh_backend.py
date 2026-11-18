@@ -101,6 +101,10 @@ class XonshBackend:
         # Not interactive until `setup_interactive`: xonsh prints a notice for every
         # background job it starts when it thinks it is.
         XSH.env["XONSH_INTERACTIVE"] = False
+        # xonsh's decorator aliases (`@thread`, `@json`, …) are not part of xoxo
+        # (decisions 58, 64): not run, not offered as command names.
+        for name in [n for n in XSH.aliases if str(n).startswith("@")]:
+            del XSH.aliases[name]
 
     def start(self, commands: Sequence[Command], *, background: bool) -> Proc:
         cmds: list[Any] = []

@@ -1,7 +1,13 @@
 """Scanning between statements: lines, indentation and statement starts (§7.2, §7.3)."""
 
 from xoxo.syntax.scan_state import ScanState
-from xoxo.syntax.starts import ASSIGNMENT_HINT, Start, classify_statement
+from xoxo.syntax.starts import (
+    ALIAS_MESSAGE,
+    ASSIGNMENT_HINT,
+    Start,
+    alias_hint,
+    classify_statement,
+)
 from xoxo.syntax.tokens import (
     Mode,
     ModuleFrame,
@@ -23,10 +29,11 @@ def scan_module(state: ScanState, frame: ModuleFrame) -> None:
     char = text[pos]
     if char == "\n":
         state.emit(Tok.NEWLINE, pos, pos + 1, state.line_default)
-        state.line_default = frame.stmt_default
+        state.line_default = state.statement_mode = frame.stmt_default
         state.checkpoint(frame)
     elif char == ";":
         state.emit(Tok.SEMI, pos, pos + 1, state.line_default)
+        state.line_default = state.statement_mode  # decision 53
     elif char == "&":
         state.emit(Tok.AMP, pos, pos + 1, state.line_default)
     elif char == "#":
@@ -40,12 +47,12 @@ def scan_module(state: ScanState, frame: ModuleFrame) -> None:
 def _line_start(state: ScanState, frame: ModuleFrame) -> None:
     """Read the indentation of a line: an indented line is Python by default."""
     text, start = state.text, state.pos
-    state.line_default = frame.stmt_default
+    state.line_default = state.statement_mode = frame.stmt_default
     state.skip_blanks()
     if state.pos == start:
         return
     if state.pos >= state.n or text[state.pos] not in "\n#":
-        state.line_default = Mode.P
+        state.line_default = state.statement_mode = Mode.P
         if state.pos < state.n:
             state.emit(Tok.INDENT, start, state.pos, Mode.P, state.pos - start)
 
@@ -67,7 +74,9 @@ def _statement(state: ScanState, frame: ModuleFrame, pos: int) -> None:
             "`@@` must be alone on the first statement line of a file",
             "write `@ ` before a Python statement",
         )
-    elif start.sigil is Tok.FILE_DEFAULT_P:
+        return
+    state.statement_mode = start.mode  # a `;` keeps it for the next one (decision 53)
+    if start.sigil is Tok.FILE_DEFAULT_P:
         state.emit(Tok.FILE_DEFAULT_P, pos, start.sigil_end, Mode.P)
         frame.stmt_default = Mode.P
     elif start.mode is Mode.U:
@@ -89,6 +98,9 @@ def _statement(state: ScanState, frame: ModuleFrame, pos: int) -> None:
                 "this assignment target cannot start a statement",
                 ASSIGNMENT_HINT,
             )
+        elif start.alias is not None:
+            begin, end, name = start.alias
+            state.error(begin, end, ALIAS_MESSAGE, alias_hint(name))
 
 
 def _sigil(state: ScanState, frame: UListFrame | PRegionFrame, start: Start) -> None:

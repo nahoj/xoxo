@@ -60,6 +60,9 @@ class ScanState:
         self.stack: list[Frame] = [ModuleFrame(0, stmt_default=default)]
         # The mode of a statement that starts on the current line (indentation rule).
         self.line_default = default
+        # The mode the last statement started in: a `;` gives it to the next one on the
+        # line (decision 53). Not in a checkpoint: a line start sets it again.
+        self.statement_mode = default
         self.first_statement = True  # no statement seen yet (for `@@`)
         self.checkpoints: list[Checkpoint] = []
 

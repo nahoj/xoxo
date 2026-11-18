@@ -246,7 +246,7 @@ def test_brace_error_says_not_implemented() -> None:
 
 
 PARENS = [
-    ("a(b)", f"{S} W_TEXT[a] ERROR[(] W_TEXT[b] ERROR[)]"),
+    ("echo a(b)", f"{S} W_TEXT[echo] W_TEXT[a] ERROR[(] W_TEXT[b] ERROR[)]"),
     ("echo (x)", f"{S} W_TEXT[echo] ERROR[(] W_TEXT[x] ERROR[)]"),
     ("(cd x)", f"{S} GROUP_OPEN[(] W_TEXT[cd] W_TEXT[x] CLOSE[)]"),
     ("((a))", f"{S} GROUP_OPEN[(] GROUP_OPEN[(] W_TEXT[a] CLOSE[)] CLOSE[)]"),

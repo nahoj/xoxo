@@ -17,6 +17,15 @@ def test_xonsh_version_range(xonsh_session: XonshBackend) -> None:
     assert xonsh.__version__.startswith("0.25."), xonsh.__version__
 
 
+def test_xonsh_still_defines_decorator_aliases() -> None:
+    """XonshBackend removes them (decision 64); a rename in xonsh would let some
+    through, so this says what to look for."""
+    from xonsh.aliases import make_default_aliases
+
+    names = {str(name) for name in make_default_aliases() if str(name)[:1] == "@"}
+    assert {"@thread", "@unthread", "@json", "@error_raise"} <= names
+
+
 def test_run_subproc_signature(xonsh_session: XonshBackend) -> None:
     from xonsh.procs.specs import run_subproc
 

@@ -262,6 +262,18 @@ def test_command_names(xonsh_session: XonshBackend) -> None:
     assert names["sh"] == "executable"
 
 
+def test_no_alias_name_starts_with_an_at(xonsh_session: XonshBackend) -> None:
+    """Decision 64: xonsh's decorator aliases are removed from the alias table."""
+    assert not [name for name in XSH.aliases if str(name).startswith("@")]
+    assert not [name for name in xonsh_session.command_names() if name.startswith("@")]
+
+
+def test_a_removed_decorator_alias_is_a_command_not_found(
+    xonsh_session: XonshBackend,
+) -> None:
+    assert run(xonsh_session, Command(("@thread", "echo", "hi"))) == (127,)
+
+
 # --- Ops.run over real processes (captures, stdin values, `|&`) ---------------------
 
 

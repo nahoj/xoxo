@@ -154,6 +154,108 @@ def test_rule_6_process_forms(text: str, default: Mode, expected: str) -> None:
     assert marks(text, default) == expected
 
 
+# Rule 6, its `(` half (decision 41): a first word that holds a `(` is a call.
+CALLS = [
+    ('print("hi")', Mode.U, "STMT_P"),
+    ("os.getcwd()", Mode.U, "STMT_P"),
+    ("obj.m(a, b)", Mode.U, "STMT_P"),
+    ("x[0](1)", Mode.U, "STMT_P"),
+    ('$PATH.append("/x")', Mode.U, "STMT_P"),
+    ("f(x) |> str", Mode.U, "STMT_P"),
+    ('print(\n"a")', Mode.U, "STMT_P"),  # the look-ahead stops at the line end
+    ("print(", Mode.U, "STMT_P"),
+    ("f (x)", Mode.U, "STMT_U"),  # the group error stays
+    ("$(which python) -V", Mode.U, "STMT_U"),
+    ("@(cmd) a", Mode.U, "STMT_U"),
+    ("'f(x)'", Mode.U, "STMT_U"),
+    ("f\\(x\\)", Mode.U, "STMT_U"),
+    ("(cd src)", Mode.U, "STMT_U"),  # a group
+    ("echo f(x)", Mode.U, "STMT_U"),  # not the first word: the U error
+    ("os.getc", Mode.U, "STMT_U"),  # only the first word decides, and only at the `(`
+    ("a; f(x)", Mode.U, "STMT_U STMT_P"),
+]
+
+
+@pytest.mark.parametrize(("text", "default", "expected"), CALLS)
+def test_rule_6_calls(text: str, default: Mode, expected: str) -> None:
+    assert marks(text, default) == expected
+
+
+# After a `;` the next statement is of the mode of the one before (decision 53).
+AFTER_SEMICOLON = [
+    ("@ x = 3; print(x)", Mode.U, "STMT_P OPEN_P STMT_P"),
+    ("@ x = 3; ls", Mode.U, "STMT_P OPEN_P STMT_P"),
+    ("import os; os.getcwd()", Mode.U, "STMT_P STMT_P"),
+    ("ls; cd src", Mode.U, "STMT_U STMT_U"),
+    ("x = 1; ls -la", Mode.U, "STMT_P STMT_P"),
+    ("ls; x = 1; ls", Mode.U, "STMT_U STMT_P STMT_P"),
+    ("if a: b(); c", Mode.U, "STMT_P STMT_P STMT_P"),
+    ("if a:\n    $ make; echo done", Mode.U, "STMT_P STMT_U OPEN_U STMT_U"),
+    ("@ x = 3; ls\nls", Mode.U, "STMT_P OPEN_P STMT_P STMT_U"),  # a line end resets
+    ("  ls; ls", Mode.U, "STMT_P STMT_P"),
+]
+
+
+@pytest.mark.parametrize(("text", "default", "expected"), AFTER_SEMICOLON)
+def test_the_mode_after_a_semicolon(text: str, default: Mode, expected: str) -> None:
+    assert marks(text, default) == expected
+
+
+# (statement, the text of the error, the hint's first words)
+ALIAS_ERRORS = [
+    ("@thread echo hi", "echo hi", "run the command alone"),
+    ("@unthread echo hi", "echo hi", "run the command alone"),
+    (
+        "@json curl x",
+        "curl x",
+        "convert the output with a value pipe: `cmd |> json.loads`",
+    ),
+    ("@lines ls", "ls", "convert the output with a value pipe: `cmd |> .splitlines()`"),
+    (
+        "@path which sh",
+        "which sh",
+        "convert the output with a value pipe: `cmd |> Path`",
+    ),
+    (
+        "@yaml cat x",
+        "cat x",
+        "convert the output with a value pipe: `cmd |> yaml.safe_load`",
+    ),
+    ("@error_raise false", "false", "convert the output with a value pipe: `cmd |> f`"),
+    ("@deco(1) x", "x", "convert the output with a value pipe: `cmd |> f`"),
+    ("@a.b  x y # c", "x y # c", "convert the output with a value pipe: `cmd |> f`"),
+]
+
+
+@pytest.mark.parametrize(("text", "error", "hint"), ALIAS_ERRORS)
+def test_decorator_aliases_are_an_error_with_a_hint(
+    text: str, error: str, hint: str
+) -> None:
+    assert marks(text, errors=True) == "STMT_P DECORATOR_AT ERROR"
+    (diagnostic,) = scanned(text).diagnostics
+    assert diagnostic.message == "xonsh decorator aliases are not supported"
+    assert (diagnostic.hint or "").startswith(hint)
+    assert text[diagnostic.span.start : diagnostic.span.end] == error
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "@deco  # c",
+        "@deco(1)",
+        "@deco(1)  ",
+        "@buttons[0].clicked",
+        "@deco\ndef f(): pass",
+        "@ x",  # rule 1: the P sigil
+        "@(x)",
+        "@deco(1",  # not closed on its line
+        "@thread ",  # nothing after it yet
+    ],
+)
+def test_decorators_that_are_not_aliases(text: str) -> None:
+    assert "ERROR" not in marks(text, errors=True)
+
+
 # (statement, the target that is reported)
 BAD_TARGETS = [
     ("a, b = 1, 2", "a, b"),
@@ -211,7 +313,7 @@ KEYWORDS = [
     ("else:", "STMT_P"),
     ("try:", "STMT_P"),
     ("pass", "STMT_P"),
-    ("pass; ls", "STMT_P STMT_U"),
+    ("pass; ls", "STMT_P STMT_P"),
     ("return\n", "STMT_P"),
     ("type ls", "STMT_P"),
     ("match x:", "STMT_P"),

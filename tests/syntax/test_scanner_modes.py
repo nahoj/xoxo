@@ -198,7 +198,7 @@ AMPERSAND = [
     ("@ a & b", f"{P} OPEN_P[@] PY[a] PY[&] PY[b]"),
     ("@ a &", f"{P} OPEN_P[@] PY[a] AMP[&]"),
     ("@ a & # c", f"{P} OPEN_P[@] PY[a] AMP[&] COMMENT[# c]"),
-    ("@ a &; b", f"{P} OPEN_P[@] PY[a] AMP[&] SEMI[;] {S} W_TEXT[b]"),
+    ("@ a &; b", f"{P} OPEN_P[@] PY[a] AMP[&] SEMI[;] {P} PY[b]"),
     ("@ a &\nb", f"{P} OPEN_P[@] PY[a] AMP[&] NEWLINE[\\n] {S} W_TEXT[b]"),
     ("x = a &= b", f"{P} PY[x] PY[=] PY[a] PY[&=] PY[b]"),
     ("x = (a &)", f"{P} PY[x] PY[=] PY_OPEN[(] PY[a] PY[&] PY_CLOSE[)]"),

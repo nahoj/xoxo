@@ -654,13 +654,16 @@ matching frame. Rules, tried in order:
 7. Otherwise the statement default: after `;`, the mode the previous statement started
    in (decision 53); elsewhere the frame's `stmt_default`.
 
-M6 state (M6 review): the `![`/`!(` half of rule 6 is implemented and tried right after
-rule 3, before rule 4 (`classify_statement`, `starts.py:64`): both rules give P, and
-testing the two-character prefix first keeps the brackets of `![…]` out of the
-first-word look-ahead. Accepted. The `(` half of rule 6 (decision 41), rule 3's error
-(decision 58) and rule 7's "after `;`" (decision 53) are T7.0d; until then a first word
-with `(` is the U error "`(` inside a word", `@thread echo hi` is Python's "invalid
-syntax", and a statement after `;` takes the line's default.
+The `![`/`!(` half of rule 6 is tried right after rule 3, before rule 4
+(`classify_statement`): both rules give P, and testing the two-character prefix first
+keeps the brackets of `![…]` out of the first-word look-ahead. The `(` half comes after
+rule 5 (`_has_call_paren`: it walks the first word, skipping quotes, escapes and
+`$(…)`/`@(…)`), so `?(ls)` at a statement start is Python's "invalid syntax" now (it
+is the `(` error of a U word anywhere else). Rule 3's error is the `alias` field of
+`Start`, which `scan_module` turns into an ERROR over the text after the decorator
+expression. Rule 7's "after `;`" is `ScanState.statement_mode`: set when a statement
+starts, reset to the line's default at a line start and at a newline (so it is not part
+of a checkpoint); a `;` read by `scan_module` copies it to `line_default`.
 
 `STATEMENT_KEYWORDS` = the spec's list minus `and`, `as`, `in`, `is`, `or`, which cannot
 start a Python statement (review P1; §17). `type` and `match` stay P (settled in the
@@ -1212,7 +1215,7 @@ path/fd-based (Oils study §7): no xonsh object reaches generated code or users.
 
 | Method | xonsh internals used |
 |---|---|
-| `__init__(namespace)` | `xonsh.built_ins.XSH.load(ctx=namespace, execer=xonsh.execer.Execer(filename="<xonsh>"))`; then pins `XONSH_SUBPROC_CMD_RAISE_ERROR=False`, `XONSH_CAPTURE_ALWAYS=False` (these change what `hiddenobject` does) and `XONSH_INTERACTIVE=False` until `setup_interactive` (M6: xonsh printed a job-information dict for every background job of a script otherwise). T7.0d also removes the 13 decorator aliases (`@thread`, `@json`, `@error_raise`, … : every alias whose name starts with `@`) from `XSH.aliases` (decision 64), and T7.1 adds `source-xonsh` as a second name for xonsh's `source` (decision 56). xonsh's `Execer` stays `XSH.execer` for xonsh's own needs (string aliases, `source`), so xonsh code is never parsed as xoxo (review R5). No `.xonshrc`, no xontribs. |
+| `__init__(namespace)` | `xonsh.built_ins.XSH.load(ctx=namespace, execer=xonsh.execer.Execer(filename="<xonsh>"))`; then pins `XONSH_SUBPROC_CMD_RAISE_ERROR=False`, `XONSH_CAPTURE_ALWAYS=False` (these change what `hiddenobject` does) and `XONSH_INTERACTIVE=False` until `setup_interactive` (M6: xonsh printed a job-information dict for every background job of a script otherwise). T7.0d also removed the 13 decorator aliases (`@thread`, `@json`, `@error_raise`, … : every alias whose name starts with `@`) from `XSH.aliases` (decision 64), and T7.1 adds `source-xonsh` as a second name for xonsh's `source` (decision 56). xonsh's `Execer` stays `XSH.execer` for xonsh's own needs (string aliases, `source`), so xonsh code is never parsed as xoxo (review R5). No `.xonshrc`, no xontribs. |
 | `start` | build `cmds`: each `Command` → `[*argv, *redir_tuples]`, joined by `"\|"`, plus `"&"` when background; `Redirect` → `("<", p)`, `(">", p)`, `(">>", p)`, `("2>", p)`, `("2>>", p)`, `("2>&1",)`, `("1>&2",)`; `envs` parallel to `cmds` (xonsh indexes it by position in `cmds`, so `"\|"` and `"&"` entries get `None`; each command gets `dict(c.env) or None`); `xonsh.procs.specs.run_subproc(cmds, captured="hiddenobject", envs=envs)`. `XonshError` from opening a target → `RedirectError` (message without xonsh's `xonsh: ` prefix). xonsh also raises `XonshError` ("Multiple redirections for stdout", "Multiple inputs for stdin") for a stdout redirect on a command before `\|`, a stdin redirect after one, and one fd redirected twice; the parser rejects those first (decision 46), so this path is a fallback. Dups as xonsh runs them: `2>&1` → stderr follows stdout's final target; `1>&2` → stdout goes to the stderr the command started with, whatever the order (decision 28). `run_subproc` raises `SystemExit` after `exit` (leaving `XSH.exit` set): caught, `start` returns a finished proc with that status, and `take_exit` reports it. Returns `XonshProc(cp)`. |
 | `XonshProc.wait` | `cp.end()`; `cp.proc is None` (xonsh started nothing, e.g. a command not found anywhere in the pipeline) → `(127,) * len(commands)`; else `cp.pipestatus` with negative `-n` → `128+n`, `None` (stopped) → 148. |
 | `env`, `env_str` | `XSH.env`, `XSH.env.get_detyped(name)` |
@@ -1225,9 +1228,9 @@ path/fd-based (Oils study §7): no xonsh object reaches generated code or users.
 
 `cd`, `exit`, `jobs`, `fg`, `bg`, `pushd`, `popd`, `alias`, … are xonsh aliases,
 resolved by `run_subproc` like any command (E7). xonsh's decorator aliases are not
-part of xoxo (decision 58); until T7.0d removes them (decision 64), `$ @thread echo hi`
-runs, `$ @error_raise false` shows a xonsh traceback, and command-name completion offers
-`\@error_ignore`.
+part of xoxo (decision 58): `XonshBackend.__init__` deletes every alias whose name
+starts with `@` (decision 64), so `$ @thread echo hi` is a command not found and
+completion does not offer them.
 
 `tests/backend/test_xonsh_compat.py` fails loudly when any of these change: xonsh
 version, the `run_subproc` signature, `CommandPipeline.end/proc/pipestatus/returncode`,

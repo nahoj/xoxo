@@ -25,6 +25,23 @@ _FIRST_WORD_ENDS = " \t\n;|&<>)"
 _PLAIN_WORD = re.compile(r"[^ \t\n;|&<>)'\"\\$@]*")
 
 ASSIGNMENT_HINT = "start the statement with `@ ` to write Python here"
+# `@` and a dotted name: a decorator, or the start of xonsh's decorator alias.
+_DECORATOR_NAME = re.compile(r"[^\W\d]\w*(?:\.[^\W\d]\w*)*")
+ALIAS_MESSAGE = "xonsh decorator aliases are not supported"
+_PIPE = "convert the output with a value pipe: "
+_ALIAS_HINTS = {
+    "thread": "run the command alone: capture is fixed by the form (`$(…)`, `![…]`)",
+    "unthread": "run the command alone: capture is fixed by the form (`$(…)`, `![…]`)",
+    "json": _PIPE + "`cmd |> json.loads`",
+    "jsonl": _PIPE + "`cmd |> .splitlines()`, then `json.loads` on each line",
+    "yaml": _PIPE + "`cmd |> yaml.safe_load`",
+    "toml": _PIPE + "`cmd |> tomllib.loads`",
+    "xml": _PIPE + "`cmd |> ElementTree.fromstring`",
+    "lines": _PIPE + "`cmd |> .splitlines()`",
+    "path": _PIPE + "`cmd |> Path`",
+    "paths": _PIPE + "`cmd |> .splitlines()`, then `Path` on each line",
+}
+_ALIAS_HINT_DEFAULT = _PIPE + "`cmd |> f`"
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,6 +53,9 @@ class Start:
     sigil_end: int = 0  # offset after the sigil
     header: str = ""  # the compound keyword that starts a Python statement
     bad_target_end: int = 0  # > 0: the first word is an invalid assignment target
+    alias: tuple[int, int, str] | None = (
+        None  # `@name text`: (start, end, name) of text
+    )
 
 
 def classify_statement(
@@ -59,7 +79,11 @@ def classify_statement(
         # Rule 2: `@@`. Rule 3: a decorator.
         if after == "@":
             return _file_default(text, pos, eof_is_eol, first_in_file)
-        if after.isidentifier() or (after == "(" and default is Mode.P):
+        if after.isidentifier():
+            return Start(
+                Mode.P, Tok.DECORATOR_AT, pos + 1, alias=_alias_text(text, pos)
+            )
+        if after == "(" and default is Mode.P:
             return Start(Mode.P, Tok.DECORATOR_AT, pos + 1)
     # Rule 6, its `![` and `!(` half (decision 57): a form that makes a process object.
     if text.startswith(("![", "!("), pos):
@@ -76,9 +100,67 @@ def classify_statement(
         and (target_end := _bad_target_end(text, pos, word_end, eof_is_eol))
     ):
         return Start(Mode.P, bad_target_end=target_end)
-    # Rule 5: statement keywords. Rule 6: the default of the context.
+    # Rule 5: statement keywords. Rule 6: a call (decision 41). Rule 7: the default.
     mode = Mode.P if keyword in STATEMENT_KEYWORDS else default
+    if mode is Mode.U and _has_call_paren(text, pos, word_end):
+        mode = Mode.P
     return Start(mode, header=keyword if keyword in HEADER_KEYWORDS else "")
+
+
+def _alias_text(text: str, pos: int) -> tuple[int, int, str] | None:
+    """For `@name text` (decision 58): where the text after the decorator expression
+    (a dotted name, then one balanced `(…)`) starts and ends on its line, and the
+    name; None when only a comment or the line end follows it, or no whitespace."""
+    name = _DECORATOR_NAME.match(text, pos + 1)
+    assert name is not None  # the caller saw an identifier character
+    end = name.end()
+    if text.startswith("(", end) and (end := _close_paren(text, end)) < 0:
+        return None
+    start = end
+    while start < len(text) and text[start] in " \t":
+        start += 1
+    if start == end or start >= len(text) or text[start] in "\n#":
+        return None
+    line_end = text.find("\n", start)
+    return start, len(text) if line_end < 0 else line_end, name.group()
+
+
+def alias_hint(name: str) -> str:
+    """The xoxo form of xonsh's decorator alias ``name``."""
+    return _ALIAS_HINTS.get(name, _ALIAS_HINT_DEFAULT)
+
+
+def _close_paren(text: str, start: int) -> int:
+    """The offset after the `)` that closes the `(` at ``start`` on its line, or -1."""
+    depth = 0
+    for i in range(start, len(text)):
+        if text[i] == "\n":
+            return -1
+        depth += (text[i] == "(") - (text[i] == ")")
+        if depth == 0:
+            return i + 1
+    return -1
+
+
+def _has_call_paren(text: str, pos: int, word_end: int) -> bool:
+    """Whether the first word holds a `(` outside quotes, escapes, `$(…)` and `@(…)`.
+    A `(` at the very start is a group, which rule 6 does not look at."""
+    if text[pos] == "(" or "(" not in text[pos:word_end]:
+        return False
+    i = pos
+    while i < word_end:
+        char = text[i]
+        if char == "\\":
+            i += 2
+        elif char in "'\"":
+            i = _skip_quoted(text, i)
+        elif char in "$@" and text.startswith("(", i + 1):
+            i = _skip_parens(text, i + 1)
+        elif char == "(":
+            return True
+        else:
+            i += 1
+    return False
 
 
 def _file_default(

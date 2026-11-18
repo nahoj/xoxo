@@ -235,7 +235,8 @@ PYTHON_TABLE = [
     ("if x:\n    # c\n\n    y = 1\n", '(module "if x:\\n    # c\\n\\n    y = 1\\n")'),
     ("x = (1,\n  2)", '(module "x = (1,\\n  2)")'),
     ("x = 1 \\\n  + 2", '(module "x = 1 \\\\\\n  + 2")'),
-    ("x = 5; ls -la", f'(module "x = 5; " {ls("ls", "-la")})'),
+    ("x = 5; ls -la", '(module "x = 5; ls -la")'),  # after `;`, the mode of the statement before (53)
+    ("ls -la; cd src", f'(module {ls("ls", "-la")} "; " {ls("cd", "src")})'),
     ("ls; x = 5", f'(module {ls("ls")} "; x = 5")'),
     ("    $ ls", f'(module "    " {ls("ls")})'),
 ]  # fmt: skip
@@ -535,7 +536,7 @@ FORM_ERRORS = [
     ("echo !(ls)", "`![…]` and `!(…)` are not words",
      "a Result or a Job is not an argument; use `$(…)` for the output", (5, 7)),
     ("ls >", "`>` needs a target", None, (3, 4)),
-    ("?(ls)", "`(` inside a word", "quote it, or use `$(…)` or `@(…)`", (1, 2)),
+    ("echo ?(ls)", "`(` inside a word", "quote it, or use `$(…)` or `@(…)`", (6, 7)),
     ("x = ![ls", "unclosed `![`", None, (4, 6)),
     ("x = !(ls", "unclosed `!(`", None, (4, 6)),
     ("x = !()", "missing command", None, (4, 7)),

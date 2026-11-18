@@ -20,7 +20,7 @@ from xoxo.completion.contexts import (
 )
 from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile
-from xoxo.syntax.tokens import Mode, Tok
+from xoxo.syntax.tokens import Mode, ScanResult, Tok
 
 STATEMENTS = (Tok.STMT_U, Tok.STMT_P)
 
@@ -45,6 +45,15 @@ STRUCTURE = frozenset(
 )  # fmt: skip
 
 
+def _target_errors(result: ScanResult) -> set[int]:
+    """Where the scan found a statement whose first word is an invalid target."""
+    return {
+        d.span.start
+        for d in result.diagnostics
+        if d.message.startswith("this assignment target")
+    }
+
+
 @settings(max_examples=400, deadline=None)
 @given(text=texts, data=st.data())
 def test_the_context_at_the_end_of_a_token_is_of_its_mode(
@@ -66,6 +75,8 @@ def test_the_context_at_the_end_of_a_token_is_of_its_mode(
         if t.kind in STATEMENTS
     ):
         return  # the classification of a statement depends on what follows
+    if _target_errors(whole) != _target_errors(prefix):
+        return  # so does the error of a target that needs `@ ` (rule 4, P2)
     context = analyze(text[: token.end], token.end)
     if isinstance(context, U_CONTEXTS):
         assert token.mode is Mode.U, (text, token, context)

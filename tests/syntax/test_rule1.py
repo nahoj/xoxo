@@ -75,7 +75,7 @@ FRAGMENTS = [
     "@@", "$X", "${X}", "${X:-d}", "$?", "$(", "![", "!(", "$(-e ", "@(", "(", ")", "[", "]", "{", "}",
     "{a,b}", "=", "==", "+=", ":", "if", "else", "for", "in", "def", "lambda", "not",
     "return", "import", ".", ",", "~", "*", "!", "=>", "FOO=1", "host:", "@deco",
-    "$ ls", "@ x", "if $ a:", "x = $(ls)", "print(", "f(a, b)",
+    "$ ls", "@ x", "if $ a:", "x = $(ls)", "print(", "f(a, b)", "print(x)", "os.f(", "; ", "@thread x",
 ]  # fmt: skip
 
 

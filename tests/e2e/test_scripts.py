@@ -66,6 +66,13 @@ COMMANDS = [
         "3 sh -c 'echo x; exit 3' None 3\n",
         3,  # the script ends with the status of the last command
     ),
+    ('print("hi")', "hi\n", 0),  # a first word with `(` is Python (decision 41)
+    ("import os; print(os.sep)", "/\n", 0),
+    ("@ x = 3; print(x)", "3\n", 0),
+    ("echo a; echo b", "a\nb\n", 0),
+    ("x = 2; print(x * 2); echo ok", "", 1),  # `echo ok` is Python after `;`: an error
+    ("$ @thread echo hi", "", 127),  # xonsh's alias is removed (decision 64)
+    ("@thread echo hi", "", 1),  # an error with a hint (decision 58)
     ("(false; echo in) || echo not-reached", "in\n", 0),
     ("echo a && (false; echo not-reached)", "a\n", 1),
 ]
