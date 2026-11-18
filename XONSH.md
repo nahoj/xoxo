@@ -40,7 +40,7 @@ xonsh.
 |---|---|---|---|
 | Choosing Python vs subprocess | Per line, by context: if the names of an expression are not defined variables, try subprocess mode; fall back to Python (`ls = 44` turns `ls -l` into arithmetic). | Lexical, never depends on runtime state: top level is U (Unix), blocks are P (Python); `$ ` and `@ ` switch explicitly (SPEC §1–§2). | need |
 | Python statement at top level | just works | Starts with a Python keyword (`import`, `for`, `if`, `def`, `with`, …), a decorator, `NAME = …` / `$NAME = …` / `d[k] += …`, or a first word containing `(` (`print(x)`, `$PATH.append(p)`, decision 41) → P. Anything else (`x`, `x + 1`, `[a, b]`) needs `@ `. | need |
-| Command inside a block | just works (`ls -l` in a `for` body) | needs `$ ` (`    $ ls -l`); a bare `ls -l` in a block is a compile error ("statement without effect"). | need |
+| Command inside a block | just works (`ls -l` in a `for` body) | needs `$ ` (`    $ ls -l`); a bare `ls -l` in a block is a compile error ("statement without effect"); also after a header colon on the same line: `for f in fs: $ rm @(f)` (xonsh guesses there too: `if x: ls` runs `ls`). Decision 94 (interim, to confirm): the mode after a colon is P, as on the next line. | need |
 | Commands named like keywords | `type`, `import`… guessed (`$XONSH_BUILTINS_TO_CMD`) | always P at statement start; run them with `$ type ls`. `and as in is or` are not keywords there (decision 20), so `as -o x.o x.s` runs. | need |
 | Explicit forms | `$(…)` `!(…)` `$[…]` `![…]` `@(…)` `@$(…)` `${…}` | `$(…)` `![…]` `!(…)` `@(…)`, with capture flags (`$(-e …)`, `![-o …]`); open forms `$ L` and `@ X` (no closing bracket; only where nothing can follow, SPEC §7) | need |
 | Several statements on a line | Python rules | `;` separates statements; the next one starts in the mode of the previous one (decision 53): `@ x = 3; x + 1` is P throughout, `ls; cd src` U throughout. | need |
@@ -160,7 +160,7 @@ P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)
 | Help `x?`, `x??` | yes | [no] |
 | Macros `f!(…)`, `with! …` | yes | [no] |
 | Inline import `@.imp.json` | yes | [open, notes] |
-| One-line nested blocks | Python rules | `with …: for …: …` [later] (decision 38) |
+| One-line nested blocks | a syntax error (one compound statement per line, as Python) | `with open(p) as fh: for line in fh: print(line)`; `if a: if b: x()` then `else:` on the next line binds to the innermost header that can take it (S§2, decisions 91–93) [M9] |
 | Arrow lambdas `x => …` | – | [later] (decision 39) |
 | `&&`/`\|\|` in Python | `and`/`or` | syntax error with hint |
 

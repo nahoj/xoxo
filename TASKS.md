@@ -3277,7 +3277,7 @@ one polling loop had the same race; one helper now.
 - [x] T9.6 Completion and highlighting after header colons
 - [x] T9.7 jedi: the line's headers in the shadow (optional)
 - [ ] T9.4b U after a header colon at top level (only if decision 94 is answered U)
-- [ ] T9.8 M9 end to end
+- [x] T9.8 M9 end to end
 
 The author's third post-MVP wish: Coconut's statement nesting
 (`with open(p) as fh: for line in fh: print(line.rstrip())`, `if a: if b: x()` then

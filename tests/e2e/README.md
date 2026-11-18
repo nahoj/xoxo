@@ -133,3 +133,15 @@ Each gives the keys, then what to see.
     `ls readme` Tab completes to `readme.txt` (the exact-case name first; Tab again
     moves to `README.md`); `ls READ` Tab completes to `README.md` only. `echo $path` Tab
     offers `PATH`. `cd /tmp` ⏎, `cd -` ⏎ prints `/tmp`'s predecessor and `pwd` agrees.
+
+22. **One-line nested blocks** (M9, decisions 91–95). `with open("/etc/hostname") as fh:
+    for line in fh: print(line.rstrip())` ⏎ prints the host name. `if True: for i in
+    range(2):` ⏎ gives a continuation line indented by four spaces; `print(i)` ⏎ ⏎ prints
+    `0` and `1`. `if True: if False: print(1)` Alt+Enter `else: print(2)` ⏎ ⏎ prints `2`.
+    `if a: else: b()` shows `else` underlined red while typing and, on Enter, ``xoxo:
+    `else` starts its own line``. `if True: for f in fs: g(f)` Alt+Enter `else: y()` ⏎ ⏎
+    shows `this `else` would belong to the `for` loop of line 1, not to the `if`` (decision
+    93), with Python's `line 2` at the `else`.
+
+23. **Names bound by a header** (decision 96). `from pathlib import Path` ⏎, `ps =
+    [Path("x")]` ⏎, `for p in ps: p.na` Tab completes `name`.

@@ -1,8 +1,7 @@
 # Where we are
 
-Updated 2026-11-18 (M8 reviewed and fixed (T9.0a–c); M9 designed (T9.1); resume at
-**T9.2** or **T9.3**, for a Sonnet implementer, on the interims of decisions 93 and
-94). Short orientation for the author; details live in the files below.
+Updated 2026-11-18 (M8 reviewed and fixed (T9.0a–c); M9 built (T9.2–T9.8) on the
+interims of decisions 93 and 94; next: the M9 review by an Opus session). Short orientation for the author; details live in the files below.
 
 ## Read in this order
 
@@ -39,7 +38,7 @@ Updated 2026-11-18 (M8 reviewed and fixed (T9.0a–c); M9 designed (T9.1); resum
 | M6 Chains and semantics | done, reviewed (fixes in T7.0a–b); 3.12 checked |
 | M7 Shell complete | done, reviewed (fixes in T8.0a–d); **MVP complete** |
 | M8 Highlighting and Python inference | done, reviewed 2026-11-18: accepted with fixes (T9.0a–c); 3.12 checked (two F2 perf rows failed there; fixed in T9.0c) |
-| M9 One-line nested blocks | T9.0a–c done; T9.1 done (design, `NOTES/2026-11-18_nested-blocks-design.md`); T9.2–T9.8 detailed, next; 93 and 94 for the author |
+| M9 One-line nested blocks | T9.0a–T9.8 done (design in `NOTES/2026-11-18_nested-blocks-design.md`); awaiting the M9 review; 93 and 94 for the author (interims built) |
 
 ## Process
 
@@ -223,7 +222,6 @@ candidate, A§20).
 `cd \~/⇥` in a dir containing `~/`; `l⇥` at the first prompt; `vim $HOME/.con⇥`; `./⇥`;
 `git checkout ⇥`; `ls my⇥` with a `my dir` folder; `@ import o⇥`; `@ os.getcwd().⇥`
 (frozen modules, fixed in T9.0a); typing inside a pasted literal of a few hundred lines
-(T9.0b). A class defined at the prompt is never inferred (`k.m().⇥`), nor, until T9.7,
-the name of a `for` header on the same line (`for p in ps: p.⇥`). Until T9.5,
-`if a: if b: x()` is Python's "invalid syntax". xonsh costs about 28 ms per command (scripts
+(T9.0b). A class defined at the prompt is never inferred (`k.m().⇥`); a header of an
+earlier line is not in the shadow (`for p in ps:` ⏎ `p.⇥` gives the marker). xonsh costs about 28 ms per command (scripts
 in loops are slow); each `$(…)` about 7 ms more for the subshell snapshot.

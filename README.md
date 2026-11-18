@@ -71,6 +71,7 @@ a command there starts with `$ `:
 
     from pathlib import Path
     for f in Path("src").rglob("*.py"): $ wc -l @(f)
+    with open(p) as fh: for line in fh: print(line.rstrip())
     if $ git diff --quiet: print("clean")
     for i in range(3):
         $ echo item @(i)
