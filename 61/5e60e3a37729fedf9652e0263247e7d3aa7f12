@@ -1,0 +1,23 @@
+tests/e2e/test_repl.py
+  s_ed4e6d14fca635::t_8f3b2eb791e1bf 476-493
+NOTES/STATUS.md
+  s_ed4e6d14fca635::t_6480632e61f0cc 3,28,42-67
+TASKS.md
+  s_ed4e6d14fca635::t_562567f44cdb90 2008
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "615e60e3a37729fedf9652e0263247e7d3aa7f12",
+  "prompts": {},
+  "sessions": {
+    "s_ed4e6d14fca635": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b8d195d-1538-4d04-96af-56bd4efb88c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
