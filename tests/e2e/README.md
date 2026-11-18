@@ -121,10 +121,15 @@ Each gives the keys, then what to see.
     about a second in the first minute of a session. `@ "a b".upper().sp` Tab shows
     `split`, `splitlines`. `rows = [Path("x")]` ⏎, `@ rows[0].pa` Tab shows `parent`,
     `parents`, `parts`. `@ $(ls).split()[0].st` Tab shows `startswith`, `strip`.
-    `@ ls |> .splitlines() |> it[0].st` Tab shows `startswith`, `strip`; `@ "a" |> len
+    `ls |> .splitlines() |> it[0].st` Tab shows `startswith`, `strip`; `@ "a" |> len
     |> .bit` Tab shows `bit_length`, `bit_count`.
     `class K: pass` ⏎ (not importable), `k = K()` ⏎, `@ k.m().a` Tab shows nothing in
     the menu and, in a real terminal, ``python: `k` cannot be inferred`` in the toolbar.
     Add `config.jedi = False` to `$T/c/xoxo/rc.xo` and restart: `Path("x").re` Tab
     offers nothing (toolbar: `python: jedi is off`), while `import os` ⏎, `@ os.pa` Tab still offers `path`, `pardir`, …
     `$T/ca/xoxo/jedi` exists and nothing was written under the real home.
+
+21. **Smart case** (decision 86). In a directory with `readme.txt` and `README.md`:
+    `ls readme` Tab completes to `readme.txt` (the exact-case name first; Tab again
+    moves to `README.md`); `ls READ` Tab completes to `README.md` only. `echo $path` Tab
+    offers `PATH`. `cd /tmp` ⏎, `cd -` ⏎ prints `/tmp`'s predecessor and `pwd` agrees.

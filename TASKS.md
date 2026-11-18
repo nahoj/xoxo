@@ -2724,7 +2724,7 @@ user code (A§13.9).
 - [x] T8.5 jedi provider
 - [x] T8.6 jedi through value-pipe stages
 - [x] T8.7 Smart case
-- [ ] T8.8 M8 end to end
+- [x] T8.8 M8 end to end
 
 The first post-MVP milestone, in the author's order (highlighting, completion, then
 nested blocks). The T8.0 tasks come first and in order. T8.1–T8.2 (highlighting) and

@@ -228,6 +228,55 @@ def test_tab_completes_a_name_assigned_in_an_earlier_input(
     assert capfd.readouterr().out == "42\n"
 
 
+def type_keys_into(shell: Repl, pipe: Any, keys: list[tuple[float, str]]) -> None:
+    """Type ``keys`` (each after its delay) while the REPL runs; the completion of a
+    Tab is threaded, so the keys after it wait."""
+
+    def type_all() -> None:
+        for delay, text in keys:
+            time.sleep(delay)
+            pipe.send_text(text)
+
+    typist = threading.Thread(target=type_all, daemon=True)
+    typist.start()
+    shell.run()
+    typist.join(10)
+
+
+def test_tab_after_a_call_completes_through_jedi(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    """M8 (T8.5): `"a b".upper().splitl` has one candidate, `splitlines`; the first Tab
+    may wait for jedi to read the stubs."""
+    shell, pipe = repl
+    keys = [
+        (0, '@ x = "a b".upper().splitl'),
+        (0.1, "\t"),
+        (3.0, f"(){ENTER}"),
+        (0.5, f"@ x{ENTER}"),
+        (0.5, CTRL_D),
+    ]
+    type_keys_into(shell, pipe, keys)
+    assert capfd.readouterr().out == "['A B']\n"
+
+
+def test_tab_is_smart_case_in_the_repl(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    """M8 (T8.7): a lowercase prefix finds `Answer`."""
+    shell, pipe = repl
+    keys = [
+        (0, f"@ Answer = 42{ENTER}"),
+        (0.5, "@ answ"),
+        (0.1, "\t"),
+        (1.0, ENTER),  # takes the candidate (a menu is open), the next one runs it
+        (0.3, ENTER),
+        (0.5, CTRL_D),
+    ]
+    type_keys_into(shell, pipe, keys)
+    assert capfd.readouterr().out == "42\n"
+
+
 # --- M6 (T6.11) ---------------------------------------------------------------------
 
 

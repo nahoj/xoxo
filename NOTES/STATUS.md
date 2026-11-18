@@ -28,7 +28,7 @@ Updated 2026-11-18 (M7 reviewed: **the MVP is complete**; M8 detailed; resume at
 | M5 Python side | done, reviewed (fixes in T6.0); 3.12 and 3.13 checked |
 | M6 Chains and semantics | done, reviewed (fixes in T7.0a–b); 3.12 checked |
 | M7 Shell complete | done, reviewed 2026-11-18: accepted with fixes (T8.0a–d); 3.12 checked; **MVP complete** |
-| M8 Highlighting and Python inference | detailed (T8.0a–T8.8); **next: T8.0a** |
+| M8 Highlighting and Python inference | implemented (T8.0a–T8.8), **awaiting the M8 review**; 3.12 checked |
 | M9 One-line nested blocks | outlined; starts with an Opus design task that stops for the author |
 
 ## Process
@@ -44,7 +44,22 @@ Updated 2026-11-18 (M7 reviewed: **the MVP is complete**; M8 detailed; resume at
   polish.
 - Post-MVP milestones follow the same loop.
 
-## Resuming at T8.0a
+## M8 for the reviewer
+
+- Done: T8.0a–T8.8. jedi measured (`NOTES/2026-11-19_jedi-measurement.md`): design B stays,
+  warm-up list W2; the provider declares only modules that jedi reads from files (an
+  import hook makes jedi import and read live objects); a `|$` stage and a Unix
+  pipeline give `str` to the next `|>` (not `Result`, as T8.6's text said); carapace's
+  values keep the exact prefix test in `rank`. The one measured P2 exception (jedi imports
+  a not-yet-loaded compiled module that a parsed module imports) is in decision 85.
+- jedi's cache: `$XDG_CACHE_HOME/xoxo/jedi` (`~/.cache/xoxo/jedi`), set once at first
+  use; tests and manual runs have it under the temp `XDG_CACHE_HOME`.
+- Known flaky: `tests/e2e/test_scripts.py::test_ctrl_c_kills_the_script_with_sigint_and_leaves_no_temp_dir`
+  failed once in a full run ([code] variant, FileNotFoundError family) and passed on re-run.
+- Free use: Tab after `.` on names that jedi cannot declare gives the marker (only
+  visible in a real terminal's toolbar); a class defined at the prompt is never inferred.
+
+## Resuming (history of M8's start)
 
 - T8.0a–d fix what the M7 review found: the not-found line and its hints, a failed
   `$(…)` keeping its text, `history` removed (a); `jobs`/`fg`/`bg` in bash's words (b);
