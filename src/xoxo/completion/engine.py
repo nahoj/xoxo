@@ -18,14 +18,15 @@ from xoxo.completion.results import Candidate, Completion, Completions
 from xoxo.completion.routes import route
 from xoxo.completion.sources import Sources
 from xoxo.syntax.keywords import STATEMENT_KEYWORDS
+from xoxo.syntax.scan_cache import ScanCache
 
 
 class Engine:
     """Completion over a ``Sources``; keeps the scan of the last buffer."""
 
-    def __init__(self, sources: Sources) -> None:
+    def __init__(self, sources: Sources, cache: ScanCache | None = None) -> None:
         self._sources = sources
-        self._analyzer = Analyzer()
+        self._analyzer = Analyzer(cache)
 
     def context(self, text: str, cursor: int) -> Context:
         """What is being completed at ``cursor``: a function of the text alone."""

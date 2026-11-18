@@ -8,6 +8,7 @@ number, a name).
 
 import builtins
 import keyword
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
 
 from xoxo.syntax.tokens import Mode, ScanResult, Tok, Token
@@ -156,16 +157,39 @@ def _soft_keyword_starts(tokens: list[Token], i: int, text: str) -> bool:
     return False
 
 
-def spans(text: str, result: ScanResult) -> list[Styled]:
+def _token_range(result: ScanResult, start: int, stop: int) -> range:
+    """The tokens to read for the text ``start:stop``: from the last checkpoint (a line
+    start between statements, where the reading state is the initial one) at or before
+    ``start`` to the first one at or after ``stop``, so that whole statements are read
+    (the scanner reports some errors after the fact, over text that came before)."""
+    checkpoints = result.checkpoints
+    first = bisect_right(checkpoints, start, key=lambda c: c.offset) - 1
+    last = bisect_left(checkpoints, stop, key=lambda c: c.offset)
+    return range(
+        checkpoints[first].tokens if first >= 0 else 0,
+        checkpoints[last].tokens if last < len(checkpoints) else len(result.tokens),
+    )
+
+
+def spans(
+    text: str, result: ScanResult, start: int = 0, end: int | None = None
+) -> list[Styled]:
     """The styled spans of ``text``, in order, not overlapping, from its scan. Text that
     no span covers is plain. Zero-width tokens give none; an ``ERROR`` token wins over
-    what it overlaps."""
+    what it overlaps.
+
+    With ``start`` and ``end``, only the spans that touch ``text[start:end]``: the
+    reading begins at the last checkpoint before ``start``, so the cost is that of the
+    statements around the window, not of the buffer (the lexer asks for one line at a
+    time, F8)."""
     tokens = result.tokens
+    stop = len(text) if end is None else end
     out: list[Styled] = []
     errors: list[tuple[int, int]] = []
     stack = [_List()]
     py = _PythonState()
-    for i, token in enumerate(tokens):
+    for i in _token_range(result, start, stop):
+        token = tokens[i]
         kind = token.kind
         if kind in (Tok.STMT_U, Tok.STMT_P):
             stack = [_List()]
@@ -193,6 +217,8 @@ def spans(text: str, result: ScanResult) -> list[Styled]:
         # A `;` in Python text is a Python operator: the mode of the token decides.
         if cls[:2] in ("u.", "p.") and cls[0] != token.mode.name.lower():
             cls = f"{token.mode.name.lower()}.{cls[2:]}"
+        if token.end <= start or token.start >= stop:
+            continue
         if kind is Tok.ERROR:
             errors.append((token.start, token.end))
         else:

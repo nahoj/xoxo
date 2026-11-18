@@ -1474,8 +1474,11 @@ no parser (a parser error shows on Enter, as today).
   (`Token.space_before`), never from text patterns that the scanner already decided.
 - **ptk side** (`shell.lexer.XoxoLexer`): `lex_document(document)` scans once and
   returns `get_line(n)`, which builds the fragments of line `n` only (ptk asks for the
-  visible lines; `bisect` over span starts), with style `class:xoxo.<cls>` (both the
-  full name and its mode prefix, so `xoxo.p` tints Python). ptk caches the result per
+  visible lines). `spans(text, result, start, end)` reads only the statements around the
+  window (from the last checkpoint at or before `start` to the first at or after `end`):
+  reading the whole buffer's tokens took 7 ms at 10 kB, over F8 (T8.2). A fragment's
+  style is `class:xoxo.<mode> class:xoxo.<cls>` (both the mode and the full name, so
+  `xoxo.p` tints Python). ptk caches the result per
   text. `PromptSession(lexer=…, style=make_style(config.style))`; the default style
   uses ANSI color names only (terminal themes apply) and no backgrounds; `config.style`
   maps class names to ptk style strings and overrides it; `config.highlight = False`

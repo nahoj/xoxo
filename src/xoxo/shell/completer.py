@@ -13,18 +13,21 @@ from prompt_toolkit.document import Document
 
 from xoxo.runtime import Session
 from xoxo.shell.sources import SessionSources
+from xoxo.syntax.scan_cache import ScanCache
 
 
 def session_completer(
     session: Session,
     on_markers: Callable[[tuple[str, ...], Document], None] | None = None,
+    cache: ScanCache | None = None,
 ) -> Completer:
     """The completer over a running session; ``on_markers`` is told what each
-    completion has to say outside the menu."""
+    completion has to say outside the menu; ``cache`` is the scan that the lexer of the
+    prompt shares with the engine."""
     from xoxo.completion import Engine
     from xoxo.completion.ptk import XoxoCompleter
 
-    return XoxoCompleter(Engine(SessionSources(session)), on_markers)
+    return XoxoCompleter(Engine(SessionSources(session), cache), on_markers)
 
 
 class LazyCompleter(Completer):

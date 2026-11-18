@@ -19,8 +19,10 @@ from xoxo.runtime.types import Result
 from xoxo.shell.completer import LazyCompleter, session_completer
 from xoxo.shell.execute import run_source
 from xoxo.shell.keys import make_bindings
+from xoxo.shell.lexer import XoxoLexer, make_style
 from xoxo.shell.prompt import PromptState, prompt_text
 from xoxo.syntax import SourceFile
+from xoxo.syntax.scan_cache import ScanCache
 
 _SIGINT_STATUS = 128 + 2
 
@@ -75,8 +77,10 @@ class Repl:
         completer: Completer | None = None,
     ) -> None:
         self.session = session
+        # One scan of the buffer serves highlighting and completion (A§13.7).
+        self.cache = ScanCache()
         self.completer = completer or LazyCompleter(
-            lambda: session_completer(session, self._show_markers)
+            lambda: session_completer(session, self._show_markers, self.cache)
         )
         self.prompt: PromptSession[str] = PromptSession(
             multiline=True,
@@ -86,6 +90,8 @@ class Repl:
             complete_while_typing=False,
             history=make_history(config.history_path),
             auto_suggest=AutoSuggestFromHistory(),
+            lexer=XoxoLexer(self.cache) if config.highlight else None,
+            style=make_style(config.style),
             input=input,
             output=output,
         )

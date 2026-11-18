@@ -174,6 +174,7 @@ P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)
 | script arguments | `$ARGS`, `$ARG0`…, `sys.argv` | `sys.argv` (decision 37) |
 | prompt | `$PROMPT` with `{fields}`, `$RIGHT_PROMPT`… | `config.prompt` (`from xoxo.config import config` in `rc.xo`), a string or a callable (starship: `lambda: $(starship prompt --status=@($?.returncode))`); commands the callable runs do not change `$?` |
 | history | xonsh backends (json, sqlite), `history` command | prompt_toolkit's `FileHistory` (atuin recommended); no `history` command: `history` is a command not found whose hint says where the history is (decision 72) |
+| syntax highlighting | pygments styles (`$XONSH_COLOR_STYLE`), `$XONSH_STYLE_OVERRIDES` | lexical coloring of the line by mode and token kind (Unix command, word, string, variable, Python keyword, name, …); ANSI color names; `config.highlight`, `config.style` (decision 84). A command that does not exist is not marked |
 | completion | xonsh completers, xontribs | own engine; carapace for arguments; xonsh completers are not used |
 | aliases | `aliases[…] = …`, `alias` | same mapping. **String aliases are run by xonsh, in xonsh syntax** [open, notes] |
 | `source FILE` | runs a xonsh file; `source-bash`, `source-zsh` | runs a xoxo file [later] (decision 56); `source-xonsh` for xonsh files, `source-bash` as in xonsh. Until then `source` is xonsh's |

@@ -52,8 +52,9 @@ from xoxo.syntax.tokens import (
 class Analyzer:
     """``analyze`` that resumes the scan of the last text (A§13.8, decision 44)."""
 
-    def __init__(self) -> None:
-        self._cache = ScanCache()
+    def __init__(self, cache: ScanCache | None = None) -> None:
+        # The REPL shares its cache with the highlighting lexer (A§13.7).
+        self._cache = cache or ScanCache()
 
     def analyze(self, text: str, cursor: int) -> Context:
         """What the user is completing at ``cursor`` in ``text``."""

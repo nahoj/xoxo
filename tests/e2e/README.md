@@ -106,3 +106,11 @@ Each gives the keys, then what to see.
 18. **Hang-up.** `x = $(echo a)` ⏎, `sleep 60` ⏎, then close the terminal (or
     `agent-tui kill`). In another shell: no `sleep 60` is left running and `$T` holds no
     `xoxo-*` entry.
+
+19. **Highlighting** (decision 84; check the ANSI codes in `agent-tui screenshot`, the exact
+    colors are the style's). Type `ls -la | grep py` without Enter: `ls` and `grep` carry
+    the command style (bold green), `-la` and `py` are plain, `|` has the operator style.
+    Ctrl+u, then `x` and ` = 1`: `x` is plain (a Python name) once `=` comes, and was in
+    the command style before it. Ctrl+u, then `echo e> f`: `e>` carries the error style.
+    Press Enter on `echo hi`: it runs as before. Add `config.highlight = False` to
+    `$T/c/xoxo/rc.xo` and restart: the same lines are plain.

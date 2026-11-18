@@ -160,3 +160,34 @@ def test_spans_are_ordered_in_the_text_and_cover_the_errors(
 def test_every_example_gives_spans_without_an_exception(text: str) -> None:
     check_spans(text, Mode.U)
     check_spans(text + "\n", Mode.U)
+
+
+def line_windows(text: str) -> list[tuple[int, int]]:
+    windows, begin = [], 0
+    for line in text.split("\n"):
+        windows.append((begin, begin + len(line)))
+        begin += len(line) + 1
+    return windows
+
+
+def check_windows(text: str, default: Mode) -> None:
+    """The spans of a window are those of the whole text that touch it."""
+    result = scan(SourceFile("t", text), default=default)
+    everything = spans(text, result)
+    for start, end in line_windows(text):
+        expected = [s for s in everything if s.end > start and s.start < end]
+        assert spans(text, result, start, end) == expected, (text, start, end)
+
+
+@settings(max_examples=400, deadline=None)
+@given(text=st.lists(st.sampled_from(FRAGMENTS), min_size=1, max_size=12).map("".join))
+@pytest.mark.parametrize("default", [Mode.U, Mode.P])
+def test_the_spans_of_a_line_are_those_of_the_whole_text_that_touch_it(
+    text: str, default: Mode
+) -> None:
+    check_windows(text, default)
+
+
+@pytest.mark.parametrize("text", [*ALL, mixed_text(3000)])
+def test_the_windows_of_every_example(text: str) -> None:
+    check_windows(text, Mode.U)

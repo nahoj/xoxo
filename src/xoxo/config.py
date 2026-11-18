@@ -29,6 +29,10 @@ class Config:
     history_path: Path = field(default_factory=_default_history_path)
     completion_timeout: float = 2.0
     carapace: bool = True
+    highlight: bool = True
+    style: dict[str, str] = field(default_factory=dict)
+    """Class name (`u.command`, `p.keyword`, …) → prompt_toolkit style string, over the
+    default style of ``shell.lexer`` (A§12.1)."""
 
 
 config = Config()

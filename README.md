@@ -94,6 +94,15 @@ Settings are attributes of `config`:
     config.history_path = Path("~/.xoxo_history").expanduser()
     config.completion_timeout = 2.0           # seconds for an external completer
     config.carapace = True                    # arguments from carapace, if installed
+    config.highlight = True                   # color the line by mode and token kind
+    config.style = {"u.command": "bold ansiblue"}   # class name -> prompt_toolkit style
+
+`style` overrides the default colors (ANSI color names, no backgrounds) of the classes
+`u.command`, `u.word`, `u.string`, `u.escape`, `u.variable`, `u.operator`, `u.redirect`,
+`u.assign`, `p.keyword`, `p.builtin`, `p.number`, `p.string`, `p.operator`, `p.name`,
+`p.variable`, `sigil`, `form`, `pipe`, `comment` and `error`; a mode alone (`xoxo.u`) tints
+all of its classes. Highlighting is lexical: it shows how the line is read, not whether
+a command exists.
 
 `prompt` may be a function (it may use ANSI escapes). Commands it runs do not change
 `$?`. With starship:
