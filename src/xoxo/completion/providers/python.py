@@ -36,7 +36,7 @@ def provide(ctx: Py, sources: Sources) -> ProviderResult:
     base = ctx.base
     marker = None
     if isinstance(base, Names):
-        found = _names(sources.namespace())
+        found = _names(sources.namespace(), sources.runtime_builtins())
     elif isinstance(base, Typed):
         found = _members(base.cls)
     elif isinstance(base, Expr):
@@ -63,11 +63,12 @@ def warm_up() -> None:
 _Found = Iterator[tuple[str, Kind, str]]  # (name, kind, meta)
 
 
-def _names(namespace: Mapping[str, object]) -> _Found:
+def _names(namespace: Mapping[str, object], hidden: frozenset[str]) -> _Found:
     for name, value in namespace.items():
         yield name, "py", type_name(value)
     for name, value in vars(builtins).items():
-        yield name, "py", type_name(value)
+        if name not in hidden:
+            yield name, "py", type_name(value)
     for word in keyword.kwlist:
         yield word, "keyword", ""
 

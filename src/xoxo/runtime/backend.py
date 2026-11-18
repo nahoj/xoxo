@@ -63,6 +63,11 @@ class Backend(Protocol):
         """Take terminal ownership and enable job control."""
         ...
 
+    def runtime_builtins(self) -> frozenset[str]:
+        """The names the runtime links into `builtins` for its own use: they stay
+        usable, completion leaves them out."""
+        ...
+
     def command_names(self) -> Mapping[str, Literal["alias", "executable"]]:
         """Every command name known to the runtime, with its kind."""
         ...

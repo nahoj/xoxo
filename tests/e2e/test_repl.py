@@ -280,12 +280,40 @@ def test_tab_is_smart_case_in_the_repl(
         (0, f"@ Answer = 42{ENTER}"),
         (0.5, "@ answ"),
         (0.1, "\t"),
-        (1.0, ENTER),  # takes the candidate (a menu is open), the next one runs it
-        (0.3, ENTER),
+        (1.0, ENTER),  # one candidate: no menu is left, this Enter runs the line
         (0.5, CTRL_D),
     ]
     type_keys_into(shell, pipe, keys)
     assert capfd.readouterr().out == "42\n"
+
+
+@pytest.mark.parametrize(
+    ("make", "typed", "expected"),
+    [
+        ("my file.txt", "echo my", "my file.txt"),  # a finished word: quoted, closed
+        ("subdir/", "echo sub", "subdir/"),  # a directory: its `/`, nothing quoted
+    ],
+)
+def test_one_candidate_leaves_no_menu_so_enter_runs_the_line(
+    repl: tuple[Repl, Any],
+    capfd: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    make: str,
+    typed: str,
+    expected: str,
+) -> None:
+    """T11.3: after Tab with one candidate the first Enter runs the line. (A directory
+    whose name has a blank keeps its quote open, A§13.7: Enter then continues it.)"""
+    if make.endswith("/"):
+        (tmp_path / make).mkdir()
+    else:
+        (tmp_path / make).write_text("")
+    monkeypatch.chdir(tmp_path)
+    shell, pipe = repl
+    keys = [(0.5, typed), (0.1, "\t"), (1.0, ENTER), (0.5, CTRL_D)]
+    type_keys_into(shell, pipe, keys)
+    assert capfd.readouterr().out.strip() == expected
 
 
 # --- M6 (T6.11) ---------------------------------------------------------------------

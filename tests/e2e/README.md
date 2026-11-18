@@ -42,7 +42,9 @@ Each gives the keys, then what to see.
    buffer unchanged. Tab, `y`: the menu opens with the names. Also after `ls | `.
    `ls ` Tab lists files instead (no question).
 
-4. **Tab on paths.** In a directory with `my dir/`: `ls my` Tab gives `ls 'my dir/`;
+4. **Tab on paths.** In a directory with `my dir/`: `ls my` Tab gives `ls 'my dir/` (the quote stays open on a directory); in a directory
+   with `my file.txt`, `echo my` Tab ⏎ prints `my file.txt` at once (one candidate leaves
+   no menu: no second ⏎);
    `cd ~/` Tab lists your (temp) home; `echo --prefix=/us` Tab gives `--prefix=/usr/`;
    `echo ${X:-/us` Tab completes inside the default.
 
@@ -134,7 +136,8 @@ Each gives the keys, then what to see.
 
 21. **Smart case** (decision 86). In a directory with `readme.txt` and `README.md`:
     `ls readme` Tab completes to `readme.txt` (the exact-case name first; Tab again
-    moves to `README.md`); `ls READ` Tab completes to `README.md` only. `echo $path` Tab
+    moves to `README.md`); `ls READ` Tab completes to `README.md` only; with `carapace`
+    present `cat readm` Tab finds `README.md` too (and `@ ⇥` has no `evalx`, `printx`, …). `echo $path` Tab
     offers `PATH`. `cd /tmp` ⏎, `cd -` ⏎ prints `/tmp`'s predecessor and `pwd` agrees.
 
 22. **One-line nested blocks** (M9, decisions 91–95). `with open("/etc/hostname") as fh:

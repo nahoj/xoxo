@@ -32,6 +32,9 @@ class SessionSources:
     def namespace(self) -> Mapping[str, object]:
         return self._session.namespace
 
+    def runtime_builtins(self) -> frozenset[str]:
+        return self._session.backend.runtime_builtins()
+
     def cwd(self) -> str:
         try:
             return os.getcwd()

@@ -18,13 +18,17 @@ forward_word = get_by_name("forward-word")
 
 
 def handle_enter(buffer: Buffer) -> None:
-    """Enter: accept a candidate of the open menu; run the whole input when only blanks
-    follow the cursor's line and it is whole (wherever the cursor is on that line);
+    """Enter: accept a candidate of an open menu of several (a menu of one is closed);
+    run the whole input when only blanks follow the cursor's line and it is whole
+    (wherever the cursor is on that line);
     otherwise continue it: at the end of the text on a new indented line, elsewhere
     with a newline at the cursor."""
-    if buffer.complete_state is not None and buffer.complete_state.current_completion:
+    state = buffer.complete_state
+    if state is not None and state.current_completion:
         buffer.complete_state = None  # the candidate is already in the text
-        return
+        if len(state.completions) > 1:
+            return
+        # a menu of one is only the echo of what Tab inserted: Enter goes on as without
     text = buffer.text
     cursor = buffer.cursor_position
     at_end = cursor == len(text)

@@ -135,6 +135,54 @@ def test_other_tags_keep_carapaces_order(fake: Path) -> None:
     assert names == ["z", "A", "b", "a"]  # only the run of `files` is sorted
 
 
+def test_smart_case_keeps_files_that_differ_in_case_after_the_exact_ones(
+    fake: Path,
+) -> None:
+    from xoxo.completion.rank import rank
+
+    result = ask("cased rea¦")
+    assert [c.name for c in rank(result.candidates, "rea", ordered=True)] == [
+        "readme.txt",
+        "README.md",
+    ]
+
+
+def test_smart_case_through_the_engine(fake: Path) -> None:
+    from xoxo.completion.engine import Engine
+
+    text = "cased rea"
+    items = Engine(sources()).complete(text, len(text)).items
+    assert [i.text for i in items] == ["readme.txt ", "README.md "]
+
+
+def test_smart_case_drops_a_flag_that_differs_in_case(fake: Path) -> None:
+    assert [c.name for c in ask("cased -a¦").candidates] == ["-a"]
+
+
+def test_a_prefix_with_an_uppercase_letter_is_matched_exactly(fake: Path) -> None:
+    assert [c.name for c in ask("cased REA¦").candidates] == ["README.md"]
+    assert [c.name for c in ask("cased Rea¦").candidates] == ["Readme"]
+
+
+def test_the_match_variable_goes_to_carapace_only(
+    fake: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[Mapping[str, str]] = []
+    run = carapace._run
+
+    def spying(
+        argv: list[str], *, cwd: str | None, env: Mapping[str, str]
+    ) -> "subprocess.CompletedProcess[str]":
+        seen.append(env)
+        return run(argv, cwd=cwd, env=env)
+
+    monkeypatch.setattr(carapace, "_run", spying)
+    ask("cased rea¦")
+    ask("cased REA¦")
+    assert [e.get("CARAPACE_MATCH") for e in seen] == ["1", None]
+    assert "CARAPACE_MATCH" not in ENV
+
+
 def test_messages_alone_are_a_marker(fake: Path) -> None:
     result = ask("messages ¦")
     assert (result.candidates, result.marker) == (
@@ -249,3 +297,11 @@ def test_real_branches_and_whole_word_options(tmp_path: Path) -> None:
     assert all(c.name.startswith("ma") for c in branches.candidates)
     option = ask("ls --color=a¦")
     assert [c.name for c in option.candidates] == ["--color=always", "--color=auto"]
+
+
+@real
+def test_real_smart_case_finds_a_file_by_its_lowercase_prefix(tmp_path: Path) -> None:
+    ENV.update(os.environ)
+    (tmp_path / "README.md").write_text("")
+    result = ask("cat rea¦", cwd=str(tmp_path))
+    assert [c.name for c in result.candidates] == ["README.md"]

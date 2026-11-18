@@ -4,6 +4,7 @@ xonsh is used as a library: its subprocess pipeline, environment, aliases, built
 and job table. xoxo never uses its parser, its capture modes or its shell.
 """
 
+import builtins
 import os
 import shlex
 import signal
@@ -272,7 +273,11 @@ class XonshBackend:
     """``Backend`` implemented with xonsh. Load it once per process."""
 
     def __init__(self, namespace: dict[str, Any]) -> None:
+        before = set(vars(builtins))
         XSH.load(ctx=namespace, execer=Execer(filename="<xonsh>"))
+        # What xonsh links into `builtins` for its own shell: usable, not offered by
+        # completion. `aliases` is the way to define an alias (decision 73).
+        self._builtins = frozenset(set(vars(builtins)) - before - {"aliases"})
         # These two change what a "hiddenobject" pipeline does.
         XSH.env["XONSH_SUBPROC_CMD_RAISE_ERROR"] = False
         XSH.env["XONSH_CAPTURE_ALWAYS"] = False
@@ -373,6 +378,9 @@ class XonshBackend:
         _setup_controlling_terminal()
         ignore_sigtstp()
         XSH.env["XONSH_INTERACTIVE"] = True
+
+    def runtime_builtins(self) -> frozenset[str]:
+        return self._builtins
 
     def command_names(self) -> Mapping[str, Literal["alias", "executable"]]:
         # `update_cache` records the new `$PATH` before it builds the new dict: a

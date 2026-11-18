@@ -37,6 +37,10 @@ class Sources(Protocol):
         """The live namespace of the session: read with ``getattr_static`` only."""
         ...
 
+    def runtime_builtins(self) -> frozenset[str]:
+        """The names the runtime links into `builtins` (not offered as Python names)."""
+        ...
+
     def cwd(self) -> str:
         """The current directory."""
         ...

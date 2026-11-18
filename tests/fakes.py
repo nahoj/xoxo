@@ -138,6 +138,9 @@ class FakeBackend:
     def command_names(self) -> Mapping[str, Literal["alias", "executable"]]:
         return self.commands
 
+    def runtime_builtins(self) -> frozenset[str]:
+        return frozenset()
+
     def env_doc(self, name: str) -> str | None:
         return self.env_docs.get(name)
 
@@ -159,7 +162,9 @@ class FakeSources:
         env_sequences: Iterable[str] = (),
         namespace: Mapping[str, object] | None = None,
         cwd: str = "/",
+        runtime_builtins: Iterable[str] = (),
     ) -> None:
+        self._runtime_builtins = frozenset(runtime_builtins)
         self._commands = dict(commands or {})
         self.env = dict(env or {})
         self.env_docs = dict(env_docs or {})
@@ -184,6 +189,9 @@ class FakeSources:
 
     def namespace(self) -> Mapping[str, object]:
         return self._namespace
+
+    def runtime_builtins(self) -> frozenset[str]:
+        return self._runtime_builtins
 
     def cwd(self) -> str:
         return self._cwd

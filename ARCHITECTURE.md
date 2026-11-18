@@ -330,7 +330,7 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `completion.contexts` | typed contexts | dataclasses of §13.1 | syntax.source |
 | `completion.analyze` | text → context | `analyze(text: str, cursor: int) -> Context`; `Analyzer().analyze(text, cursor)`, the same over a `ScanCache` (M4) | syntax.scanner, analyze_u, analyze_p |
 | `completion.analyze_u`, `analyze_p` | the two halves of analysis | `read_command(tokens, frame) -> CommandView`; `python_context(text, cursor, result) -> Context` | syntax.tokens, contexts |
-| `completion.results` | provider output | `Candidate`, `ProviderResult(candidates, marker, ordered, prefix)` (`prefix`: the part of the word the names continue, None = all of it), `Completion(text, start, end, display, meta)`, `Completions(items, markers)` | – |
+| `completion.results` | provider output | `Candidate(…, nospace, caseless)` (`caseless`: an ordered provider lets smart case match it), `ProviderResult(candidates, marker, ordered, prefix)` (`prefix`: the part of the word the names continue, None = all of it), `Completion(text, start, end, display, meta)`, `Completions(items, markers)` | – |
 | `completion.sources` | runtime data for completion | `Sources` protocol (§13.2) | – |
 | `completion.routes` | routing table | `ROUTES: dict[type[Context], Provider \| None]`, `route(ctx, sources) -> Provider \| None` (at most one provider per context, §13.3); an alias is routed as typed (`Sources` cannot expand one) | providers |
 | `completion.providers.*` | candidate producers | each: `provide(ctx, sources) -> ProviderResult` | sources, contexts |
@@ -1446,7 +1446,7 @@ class Backend(Protocol):
     def define_source(self, run: Callable[[Sequence[str]], int]) -> None
         # M11 (T11.5, planned): `source ARGS…` calls run(ARGS) on the main thread and
         # gives its status; the runner (shell) says what is wrong (decision 100)
-    def runtime_builtins(self) -> frozenset[str]     # M11 (T11.3, planned): names the
+    def runtime_builtins(self) -> frozenset[str]     # M11 (T11.3): names the
         # runtime put in `builtins` for itself (xonsh's `evalx`, `printx`, …), which
         # completion leaves out; `aliases` is not one of them
 ```
@@ -1560,7 +1560,7 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   `continuation_indent` adds its step only when the last line is not already indented
   past the header's own line, so Enter on the still-empty first line of a block keeps
   four spaces (eight before).
-  (T11.3, planned) A menu that holds one candidate (already in the text: ptk leaves it
+  (T11.3) A menu that holds one candidate (already in the text: ptk leaves it
   open when the candidate rewrites the text before the cursor, `cd my⇥` → `cd 'my
   dir/`) does not hold Enter back: it closes and Enter goes on, so `cd my⇥⏎` runs.
 - **`status(text)`** (spec §10, review "Incomplete input"): `INCOMPLETE` when, at the
@@ -1903,7 +1903,7 @@ Measured with carapace-bin 1.8.2 (T4.9):
   provider as well. `carapace --list` is a JSON object keyed by command (bridged zsh,
   fish and bash completers included; each entry has a `group`).
 
-(T11.3, planned; decision 86) A prefix with no uppercase letter runs carapace with
+(T11.3, decision 86) A prefix with no uppercase letter runs carapace with
 `CARAPACE_MATCH=1` (its case-insensitive matching, in the child's environment only);
 a value whose case differs from the prefix is kept only under a file tag (`files`,
 `directories`) and ranked after the exact-case ones, so `cat readme⇥` finds
@@ -1916,7 +1916,7 @@ marker `carapace: timed out` / `carapace: failed` (criterion P4); a missing bina
 
 ### 13.5 Python completion, static only
 
-- Names: namespace keys ∪ `builtins` ∪ Python keywords. (T11.3, planned) Less the
+- Names: namespace keys ∪ `builtins` ∪ Python keywords. (T11.3) Less the
   names the runtime linked into `builtins` for itself (`Sources.runtime_builtins()`:
   xonsh's `evalx`, `execx`, `compilex`, `events`, `printx`, `print_color`,
   `default_aliases`, `XonshError`, `XonshCalledProcessError`), which stay usable.
@@ -1942,9 +1942,9 @@ marker `carapace: timed out` / `carapace: failed` (criterion P4); a missing bina
   also matches case-insensitively (`readme⇥` finds `README.md`), as a second tier
   after the exact-case matches; a prefix with an uppercase letter matches exactly.
   Insertion replaces the typed word with the candidate's own spelling. Carapace keeps
-  its own matching (it filters by prefix itself), except (T11.3, planned) its file
+  its own matching (it filters by prefix itself), except (T11.3) its file
   values, which follow smart case through `CARAPACE_MATCH` (§13.4): tier 1 within its
-  ordered list.
+  ordered list (`Candidate.caseless` marks them).
 - Sort key `(tier, hidden, provider_rank, name.casefold(), name)`, tier 0 exact case, 1 other case (carapace's values are matched exactly, tier 0); `hidden` = leading `_` or
   `.`, shown only when the prefix starts with it; `provider_rank` keeps carapace's order
   when it declares one. The sort is total.
@@ -2468,7 +2468,7 @@ spec). Everything is chosen to be cheap to change later.
 | 83 | Exit signals | §10.3 (T7.8) | SIGTERM and SIGHUP handlers replace xonsh's (`SystemExit(sig)`): they close the session and die of the signal (SIGHUP at the prompt hangs up the jobs first). SIGINT, SIGTSTP, SIGTTIN, SIGTTOU stay xonsh's. | xonsh's left the temp dir behind; the caller still sees the signal. | no |
 | 84 | Highlighting | §12.1 (M8) | Lexical only (scanner tokens; no runtime state, no parser); classes by mode and token kind; default style with ANSI color names and no backgrounds; `config.highlight`, `config.style`. An unknown command is not marked (§20). The default colours (T8.2, §12.1) are the implementer's; the M8 review found three weak spots: blue operators and pipes on dark xterm and Tango palettes, comments in bright black on Solarized Dark (invisible), green, yellow and cyan on a light xterm palette. Options: (a) keep them (interim); (b) operators, redirections and pipes bold with no colour, comments italic with no colour; (c) the author's own. The author (note 3 of 2026-11-18): the colours are fine on their themes (IntelliJ Light and One Dark Vivid, Konsole), so (a). | shows how a line is read (U or P) as it is typed, which is what lexical modes are for; ANSI names follow the terminal's theme. | yes (light); the colours: (a), author 2026-11-18 |
 | 85 | jedi without live objects | §13.9, criterion P2 (M8) | Interim: `jedi.Script` over the shadow source, the free names declared from their importable types; no object of the session reaches jedi. T8.3 tried `Interpreter` over a filtered namespace: it fires traps (containers, attributes of plain instances), so B stays. One worker thread; a timeout gives a marker; jedi is a dependency, `config.jedi` turns it off. T8.3's one exception (jedi imports a compiled module not loaded yet) was wider than recorded: its `__import__` ran the `__init__.py` of the packages above it (M8 review); T9.0a closed it with a wrapper of jedi's one import function (`_guard_imports`), so jedi imports nothing. For the author: confirm B, and the rule "nothing is imported for completion", with no exception. | jedi's `Interpreter` in safe mode still calls `__getattr__` and `__dir__` of user objects and reads live containers (M7 review measurement); P2 is a requirement. | yes (author) |
-| 86 | Smart case | §13.6, study P6 (M8) | A prefix with no uppercase letter also matches case-insensitively, as a second tier after the exact-case matches, for in-process kinds (commands, paths, env vars, Python names); carapace keeps its own matching. M11 (T11.3, planned): carapace's file values too, through `CARAPACE_MATCH=1` (a case-differing value kept only under a file tag, after the exact ones): without it `cat readme⇥` found nothing for every command carapace knows, against the README. | zsh's and fish's habit; a fixed rule of the text, so the set stays predictable. | yes (light) |
+| 86 | Smart case | §13.6, study P6 (M8) | A prefix with no uppercase letter also matches case-insensitively, as a second tier after the exact-case matches, for in-process kinds (commands, paths, env vars, Python names); carapace keeps its own matching. M11 (T11.3): carapace's file values too, through `CARAPACE_MATCH=1` (a case-differing value kept only under a file tag, after the exact ones): without it `cat readme⇥` found nothing for every command carapace knows, against the README. | zsh's and fish's habit; a fixed rule of the text, so the set stays predictable. | yes (light) |
 | 87 | `type` | SPEC §2, §14 (M7 review) | Nothing yet: `type` at a statement start is Python (decision 20), `$ type ls` is a command not found (xonsh has no `type`), and decision 73's hint points to `which`; the README uses `which`. Options: (a) as now; (b) a xoxo `type` command (bash's answer: alias, builtin or file); (c) SPEC §14's example becomes `$ which ls`. | SPEC §14 shows `$ type ls`, which fails. | **yes (author)** |
 | 88 | Where jedi runs | §13.9, F6 (M8 review) | Interim: a daemon thread of the shell's process, with `gc.freeze()` after jedi's import and after each warm-up shape (T9.0c). Options: (a) the thread alone; (b) a helper process (design B gives jedi only source and importable names, so it needs nothing of the session but `sys.path`): no GIL or collector shared with the prompt, nothing jedi loads lands in the shell (56 MB, 400 k objects), a timed-out job can be killed; costs a process start after the first prompt, a pipe per request (well under 1 ms) and its lifecycle (^D, SIGHUP, the death of the shell); (c) the interim: the thread plus `gc.freeze()`, so later collections skip what existed at each freeze (acyclic garbage is still freed by reference counting; a cycle among frozen objects that dies later is kept). | measured: the worst keystroke during the warm-up is a full collection holding the GIL (83–93 ms on 3.12, under 26 ms on 3.14), and after the warm-up every full collection walks jedi's 400 k objects (F2's 5k names: 24 → 108–140 ms p95 on 3.12, 18 → 50 ms on 3.14). With the freezes: F2 20–23 ms, the worst warm-up pause 29 ms on 3.12 and 10 ms on 3.14. M9 does not depend on it. | yes (author) |
 | 89 | Which modules jedi is told about | §13.9 (T8.5, M8 review) | A module, or a class of one, is declared only when that module and each loaded package above it have a `SourceFileLoader`, `ExtensionFileLoader`, `BuiltinImporter` or (T9.0a) `FrozenImporter` loader, read by identity from `__spec__`; another loader (an import hook) gets the marker. | jedi asks every finder of `sys.meta_path`; a loader without a file made it import the module and read live objects (a trap fired in T8.5); a frozen module is read from its file. | no |

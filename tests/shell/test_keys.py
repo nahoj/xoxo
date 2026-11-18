@@ -78,12 +78,28 @@ def test_enter_with_a_selected_candidate_accepts_the_candidate() -> None:
     buffer = RecordingBuffer()
     buffer.text = "ls foobar"
     buffer.cursor_position = len(buffer.text)
-    buffer.complete_state = CompletionState(buffer, [Completion("foobar")])
+    buffer.complete_state = CompletionState(
+        buffer, [Completion("foobar"), Completion("foobaz")]
+    )
     buffer.complete_state.go_to_index(0)
     handle_enter(buffer)
     assert (buffer.accepted, buffer.text, buffer.complete_state) == (
         False,
         "ls foobar",
+        None,
+    )
+
+
+def test_enter_with_a_menu_of_one_candidate_runs_the_line() -> None:
+    buffer = RecordingBuffer()
+    buffer.text = "cd 'my dir/'"
+    buffer.cursor_position = len(buffer.text)
+    buffer.complete_state = CompletionState(buffer, [Completion("'my dir/'")])
+    buffer.complete_state.go_to_index(0)
+    handle_enter(buffer)
+    assert (buffer.accepted, buffer.text, buffer.complete_state) == (
+        True,
+        "cd 'my dir/'",
         None,
     )
 

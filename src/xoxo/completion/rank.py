@@ -33,7 +33,8 @@ def rank(
     only when the prefix is not empty (it then starts the same way). The order is
     ``(tier, hidden, provider_rank, name.casefold(), name)``. With ``ordered`` the
     provider declares an order and does its own matching (carapace): its values are
-    matched exactly, as typed (no smart case), and its own order is kept. Of two
+    matched exactly, as typed, except those it marks ``caseless`` (file names: smart
+    case, in tier 1), and its own order is kept. Of two
     candidates with one name, the first stays.
     """
     seen: dict[str, tuple[int, int, Candidate]] = {}
@@ -41,9 +42,10 @@ def rank(
         name = candidate.name
         if name in seen:
             continue
-        found = (
-            (0 if name.startswith(prefix) else None) if ordered else tier(name, prefix)
-        )
+        if ordered and not candidate.caseless:
+            found = 0 if name.startswith(prefix) else None
+        else:
+            found = tier(name, prefix)
         if found is None or (name.startswith(_HIDDEN) and not prefix):
             continue
         seen[name] = (found, position if ordered else 0, candidate)

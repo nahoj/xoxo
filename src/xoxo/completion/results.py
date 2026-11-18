@@ -17,6 +17,7 @@ class Candidate:
     meta: str = ""  # a description shown beside it
     display: str | None = None  # shown instead of ``name`` when set
     nospace: bool = False  # the provider says no space follows it
+    caseless: bool = False  # an ordered provider lets smart case match it (file names)
 
 
 @dataclass(frozen=True, slots=True)

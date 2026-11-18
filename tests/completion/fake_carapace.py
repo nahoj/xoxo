@@ -9,7 +9,8 @@ Commands: ``fast`` answers after 10 ms, ``slow`` after 3 s (it writes its pid to
 messages, ``nospace`` has values and a ``nospace`` set, ``opt`` answers whole
 `--opt=value` words as carapace does, ``argv`` returns the argv it received as values,
 ``empty`` has nothing to say, ``env`` answers the value of ``$FAKE_CARAPACE_VAR``,
-``stdin`` reads its stdin and answers what it got (``eof`` when it ended at once).
+``cased`` has files and a flag of mixed case and matches
+case-insensitively when ``$CARAPACE_MATCH`` is set (as carapace does), ``stdin`` reads its stdin and answers what it got (``eof`` when it ended at once).
 """
 
 import json
@@ -31,6 +32,7 @@ COMMANDS = [
     "stdin",
     "files",
     "mixed",
+    "cased",
 ]
 
 
@@ -94,6 +96,23 @@ def main(argv: list[str]) -> None:
     elif command == "mixed":
         tags = [("z", "commands"), ("b", "files"), ("A", "files"), ("a", "commands")]
         reply([{"value": n, "tag": t} for n, t in tags])
+    elif command == "cased":
+        everything = [
+            ("README.md", "files"),
+            ("readme.txt", "files"),
+            ("-A", "flags"),
+            ("-a", "flags"),
+            ("Readme", "commands"),
+        ]
+        loose = os.environ.get("CARAPACE_MATCH") == "1"
+        reply(
+            [
+                {"value": n, "tag": t}
+                for n, t in everything
+                if n.startswith(prefix)
+                or (loose and n.casefold().startswith(prefix.casefold()))
+            ]
+        )
     elif command == "env":
         reply([{"value": os.environ.get("FAKE_CARAPACE_VAR", "unset")}])
     elif command == "stdin":

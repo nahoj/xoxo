@@ -2,6 +2,8 @@
 
 import inspect
 import os
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -272,3 +274,30 @@ def test_xonshs_cd_returns_the_triple_and_has_no_threading_attribute() -> None:
     assert list(inspect.signature(dirstack.cd).parameters) == ["args", "stdin"]
     assert dirstack.cd(["/"]) == (None, None, 0)
     os.chdir(dirstack.XSH.env["OLDPWD"])
+
+
+def test_the_builtins_xonsh_links_are_known(xonsh_session: XonshBackend) -> None:
+    """Completion leaves out the names `XSH.load` adds to `builtins` (except `aliases`,
+    decision 73); an xonsh upgrade that adds one shows here. A fresh process: in this
+    one xonsh may be loaded already, and the diff around `XSH.load` empty."""
+    code = (
+        "from xoxo.runtime.xonsh_backend import XonshBackend\n"
+        "print(*sorted(XonshBackend({'__name__': '__main__'}).runtime_builtins()))"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+    assert done.stdout.split() == sorted(
+        [
+            "XonshCalledProcessError",
+            "XonshError",
+            "__xonsh__",
+            "compilex",
+            "default_aliases",
+            "evalx",
+            "events",
+            "execx",
+            "print_color",
+            "printx",
+        ]
+    )

@@ -66,10 +66,15 @@ def provide(ctx: CmdArg, sources: Sources) -> ProviderResult:
         )
     command, *arguments = (str(word) for word in words)
     argv = [binary, command, "export", command, *arguments]
+    env = dict(sources.child_env())
+    prefix = str(arguments[-1]) if arguments else ""
+    smart = bool(prefix) and prefix == prefix.lower()
+    if smart:  # carapace's own case-insensitive matching, for file names (A§13.6)
+        env["CARAPACE_MATCH"] = "1"
     try:
-        done = _run(argv, cwd=sources.cwd(), env=sources.child_env())
+        done = _run(argv, cwd=sources.cwd(), env=env)
         document = json.loads(done.stdout)
-        return _result(document)
+        return _result(document, prefix if smart else None)
     except subprocess.TimeoutExpired:
         return ProviderResult(marker=TIMED_OUT)
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
@@ -110,7 +115,7 @@ def _sorted_file_lists(values: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for value in values:
         if run and value.get("tag") != run[0].get("tag"):
             flush()
-        if str(value.get("tag", "")).startswith(_FILE_TAGS):
+        if _is_file(value):
             run.append(value)
         else:
             flush()
@@ -124,10 +129,28 @@ def _path_key(value: dict[str, Any]) -> tuple[bool, str, str]:
     return name.startswith(("_", ".")), name.casefold(), name
 
 
-def _result(document: dict[str, Any]) -> ProviderResult:
-    """The candidates of carapace's JSON document, or its messages when it has none."""
+def _is_file(value: dict[str, Any]) -> bool:
+    return str(value.get("tag", "")).startswith(_FILE_TAGS)
+
+
+def _result(
+    document: dict[str, Any], smart_prefix: str | None = None
+) -> ProviderResult:
+    """The candidates of carapace's JSON document, or its messages when it has none.
+
+    With ``smart_prefix`` (a prefix with no uppercase letter, which carapace matched
+    case-insensitively) a value whose case differs from it is kept only when it is a
+    file, and then marked ``caseless`` so that ``rank`` puts it after the exact ones."""
     nospace = document.get("nospace") or ""
     values = _sorted_file_lists(document["values"])
+    if smart_prefix is not None:
+        values = [
+            value
+            for value in values
+            if _is_file(value)
+            or not str(value["value"]).casefold().startswith(smart_prefix)
+            or str(value["value"]).startswith(smart_prefix)
+        ]
     found = tuple(
         Candidate(
             value["value"],
@@ -137,6 +160,7 @@ def _result(document: dict[str, Any]) -> ProviderResult:
             nospace=value["value"][-1:] in nospace
             if isinstance(nospace, str)
             else bool(nospace),
+            caseless=smart_prefix is not None and _is_file(value),
         )
         for value in values
         if value["value"]

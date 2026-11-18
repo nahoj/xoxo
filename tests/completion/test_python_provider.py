@@ -272,3 +272,16 @@ def test_the_traps_are_listed_without_being_read() -> None:
     assert {"plain_attr", "descriptor", "prop", "method"} <= found
     assert "x" in names(run(Attr(("mod",)), "", mod=trapped_module()))
     assert CALLS == []
+
+
+def test_names_the_runtime_links_into_builtins_are_not_offered(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import builtins
+
+    monkeypatch.setattr(builtins, "evalx", print, raising=False)
+    ctx = Py(Names(), "eva", Span(0, 0))
+    plain = python.provide(ctx, FakeSources())
+    hidden = python.provide(ctx, FakeSources(runtime_builtins={"evalx"}))
+    assert names(plain) == {"eval", "evalx"}
+    assert names(hidden) == {"eval"}
