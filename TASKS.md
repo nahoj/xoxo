@@ -7,7 +7,8 @@ everyday use, was detailed by the direction session after M10 from the author's 
 2026-11-18 and A§20's polish, and accepted with fixes). M12 starts with the M11 review's
 fixes (T12.0a–b); its design task T12.1 (2026-11-19) detailed the rest (the author's
 note 1 and their choice of 2026-11-19). M12 was accepted by its review (2026-11-19); M13 starts with
-its one fix (T13.0a), and its scope is the next direction session's.
+its one fix (T13.0a), then the author's priorities of 2026-11-19 (atuin, docs), planned
+by the direction session after M12.
 M7 completed the MVP (A§18); M8 and M9 follow the author's post-MVP order (A§18 "After
 the MVP"), with the same loop: implementer sessions, one commit per task, then a
 review.
@@ -68,7 +69,7 @@ review.
 | M10 | M9 review fixes | T10.0a–c (`@ ` before a compound header, ^C before `main`, tidying). | The T10.0 rows pass; the suite, `-m perf` and seeds 1–6 pass on 3.12 and 3.14. Met (M10 review, which also fixed its own findings); what follows is the direction session's (M11, polish, A§20). |
 | M11 | Everyday use | The author's notes 2 and 4 of 2026-11-18 (`NOTES/2026-11-18_author-notes.md`): Enter runs a whole input from anywhere on its last line, Alt+Right and Ctrl+Right take a word of the grey suggestion, Up with a prefix searches the history (decisions 97, 98); one completion candidate leaves no menu, smart case through carapace's file values (decision 86), xonsh's builtins out of `@ ⇥`; `from xoxo import CommandError, Result, Job` (decision 99); messages for a bare `$(…)` and `@if`; `source FILE` runs xoxo (decisions 56, 100); no `pty.fork` in the test process. | Enter in the middle of `echo abc` runs it; `ec` Alt+Right gives `echo `, `ec` Up the last `echo` entry; `cd my⇥⏎` runs at once; `cat readm⇥` finds `README.md` with carapace present; `try: x = $(false)` ⏎ `except CommandError:` catches after `from xoxo import CommandError`; `source f.xo` defines its names in the session and `source .venv/bin/activate` points to `source-bash`; the T11 rows pass; no DeprecationWarning from the tests' own code; the suite, `-m perf` and seeds 1–6 pass on 3.12 and 3.14; the manual scenarios pass (new: 24, 25). Met (T11.7, 2026-11-18: suite, `-m perf`, seeds 1–6 on 3.14; suite and `-m perf` on 3.12; scenarios 1–4, 7, 15, 21, 22, 24, 25 by hand with agent-tui on 3.12, carapace present). Met (M11 review), with two gaps. `cd my⇥⏎` with a directory whose name needs quoting still continues the open quote (the task's rows used a file). Under load a pipeline's last status can read 0, the flake of `test_statuses`. Fixes in T12.0a–b. |
 | M12 | Clause lines in Python's columns | The M11 review's fixes (T12.0a–b), Python 3.14 only (T12.0c); then the author's note 1 and their choice of 2026-11-19, designed by T12.1 (`NOTES/2026-11-19_clause-columns-design.md`): a line of nested headers reads as each header on its own line at its column, so a clause on the next line lines up with its header (`if a: for f in fs: g(f)` ⏎ `else:` is the `if`'s, `      else:` the loop's; `@ if a: x()` ⏎ `  else:`), a clause on the same line takes the innermost header that can (`if a: if b: x() else: y()`), and a block after such a line is indented past its header's column (decisions 92, 93 answered, 95, 102–105; 103 interim). | The T12.0 rows pass; the review's stress of a 3-command pipeline gives no wrong status; `cd my⇥⏎` runs with a directory `my dir/`; the S§2 examples run in `xoxo -c` and at the prompt as their comments say; `@ if a: x()` ⏎ `else: y()` is the column error; `if a: $ make else: echo no` is decision 105's error; Enter after `with open(p) as fh: for line in fh:` indents 24 spaces; the plan table, the column-collapse property and the golden rows pass; the suite, `-m perf` and seeds 1–6 pass on 3.14; manual scenario 22 passes. Met (M12 review, 2026-11-19). The criteria's columns hold for `open(p)`; with `open("/etc/hostname")` the next line starts at column 38 (T12.5). One flaky test, not caused by M12: a jedi job outlives its test (T13.0a). |
-| M13 | Next: the direction session's | T13.0a (a jedi job outlives its test); then the author's priorities of 2026-11-19 (`NOTES/2026-11-19_author-notes.md`: atuin hooks, XONSH.md by reason, a small `docs/`, a trimmed README), planned by the direction session. | T13.0a's rows pass; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the rest set by the direction session. |
+| M13 | atuin, and docs the author can read | T13.0a (a jedi job outlives its test); then the author's priorities of 2026-11-19 in their order (`NOTES/2026-11-19_author-notes.md`): command hooks and atuin (decision 106, A§12.2); the differences from xonsh as TOML, rendered as `XONSH.md` and a sortable `docs/xonsh.html` (decision 107); a small `docs/` whose sections are tagged for the author's approval, a short README, a STATUS of ≤ 30 lines, and `tools/gen_docs.py --pending` for what waits on the author (decision 108, A§16.1). | T13.0a's rows pass; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; with `config.atuin = True` (temp home), `echo one` and `false` appear in `atuin search` with statuses 0 and 1, ^R puts atuin's choice in the buffer, Up keeps xoxo's prefix walk; a hook that raises is one line and `$?` is unchanged by hooks; `tools/gen_docs.py --check` passes and `docs/xonsh.html` groups by domain and by reason; every section of `docs/*.md` carries a known tag or none, and every relative link resolves; README ≤ 100 lines, STATUS ≤ 30; the suite, `-m perf`, ruff and mypy pass; manual scenarios 1, 7, 24 and 26 pass. |
 
 
 ## M1 — Walking skeleton
@@ -5242,13 +5243,40 @@ Lessons:
   two of M12's were for a shorter line than the one written.
 
 
-## M13 — Next (the direction session's)
+## M13 — atuin, and docs the author can read
 
 - [x] T13.0a M12 review fixes: a jedi job outlives its test
+- [ ] T13.1 Command hooks: `config.before_command`, `config.after_command`
+- [ ] T13.2 atuin: `config.atuin` records each input; ^R is atuin's search
+- [ ] T13.3 The differences from xonsh as data: `docs/xonsh.toml`, `XONSH.md`, `docs/xonsh.html`
+- [ ] T13.4 `docs/`: five small pages, each section tagged
+- [ ] T13.5 A short README, a short STATUS, `--pending`
+- [ ] T13.6 M13 end to end
 
-The direction session after this review plans the rest of M13 from the author's
-priorities of 2026-11-19 (`NOTES/2026-11-19_author-notes.md`; NOTES/STATUS.md). T13.0a
-is independent of them and can run first.
+Planned by the direction session after M12 (2026-11-19) from the author's priorities of
+that day, in their order (`NOTES/2026-11-19_author-notes.md`): atuin hooks; XONSH.md
+sortable by domain and by reason; a small `docs/` whose aspects are tagged for the
+author's approval; a trimmed README; a much simpler STATUS. A session at the prompt
+(agent-tui, temp HOME: globs, pipes, `$(…)`, `cd`, `export`, `alias`) found nothing
+new to fix: every stumble already has its hint. No SPEC change. What M13 decides is
+recorded as decisions 106–108, "yes (light)"; the designs are A§12.2 (hooks, atuin) and
+A§16.1 (docs, tags, generator, STATUS).
+
+Order: T13.1 → T13.2 (T13.2 builds on the hooks). T13.3 → T13.4 → T13.5 (T13.4 uses
+T13.3's generator and tags; T13.5 moves README text into T13.4's pages and adds
+`--pending` over them). The two chains are independent. T13.6 is last. No scanner
+change: no seeds. `-m perf` in T13.2 (it adds a binding in `shell/keys.py`'s chain) and
+in T13.6.
+
+For M13 implementers: prompt_toolkit is imported only by `shell` and
+`completion/ptk.py`, xonsh only by `runtime/xonsh_backend.py` (A§5.2;
+`tests/test_layers.py`). Tests never run the real `atuin` against the real home: the
+rows use a fake `atuin` script on a temp `$PATH`; the one row with the real binary
+(T13.6) runs under `isolated_home` and is skipped when atuin is absent. Every manual
+run uses temp `HOME`/`XDG_*`/`TMPDIR` inside the agent-tui command (`tests/e2e/README.md`,
+Setup), so atuin writes to `$T/d/atuin`, never to the author's database. The docs
+tasks write for a reader, the author first: short sentences, one example rather than
+three, no history of how a rule came to be (that stays in §17 and TASKS.md).
 
 ### T13.0a M12 review fixes: a jedi job outlives its test
 
@@ -5293,3 +5321,253 @@ is independent of them and can run first.
   worker must stay usable). Do not lower `completion_timeout` anywhere. Do not pin
   `test_no_descriptor_leaks` to an xdist group: the cause is the leftover job, not the
   order.
+
+### T13.1 Command hooks: `config.before_command`, `config.after_command`
+
+- **Concern**: A§12.2 "Hooks" (decision 106): the REPL calls hooks before and after
+  each input, so that the rc file (and T13.2) can feed tools like atuin.
+- **Files**: `src/xoxo/config.py` (two fields), `src/xoxo/shell/hooks.py` (new),
+  `src/xoxo/shell/repl.py` (`_execute`), `tests/shell/test_hooks.py` (new; or the
+  directory the REPL's in-process tests use), `tests/e2e/test_repl.py` (one row through
+  a pty or pipe), `examples/rc.xo` (a commented example), `ARCHITECTURE.md` (§12.2:
+  "planned" → "built", anything that differs; §5.3's row).
+- **Start**: after T13.0a.
+- **Done**:
+  1. `Config.before_command: list[Callable[[str], object]]` and
+     `Config.after_command: list[Callable[[str, int, float], object]]`, both
+     `field(default_factory=list)`, with a docstring each (one line, "A§12.2").
+  2. `shell.hooks.CommandHooks(session)`: `before(text)` and `after(text, status,
+     seconds)` call the hooks of `config` in order, each with `session.last_result`
+     saved and restored around it; an exception: one line `xoxo: before_command:
+     <Type>: <message>` (or `after_command`) on stderr, then that hook is silent until
+     it succeeds again (one flag per hook, keyed by `id(hook)`); `KeyboardInterrupt`
+     stops the remaining hooks of that call, prints nothing and is not re-raised.
+     The lists are read at each call (a hook added at the prompt counts from the next
+     input).
+  3. `Repl._execute`: `text` is the input without its last newline;
+     `start = time.monotonic()`; `hooks.before(text)`; run it (as now); in a `finally`,
+     `hooks.after(text, status, time.monotonic() - start)` where `status` is
+     `run_source`'s return, 130 after ^C, and the exit status when `SystemExit`
+     leaves (`exit_status(exit_)`; the `SystemExit` still propagates to `run`). A
+     blank input calls nothing (it never reaches `_execute`).
+  4. Rows (in-process, a `Repl` over pipe input as in the existing REPL tests, or
+     `CommandHooks` alone): the order and arguments for `echo hi` (status 0),
+     `false` (1), a syntax error (1, and `before` was called), `sleep 0.2` (seconds
+     ≥ 0.2), `exit 3` (`after` with 3, then the shell ends with 3); `$?` after a hook
+     that runs `false` is still the input's; a hook that raises: one line the first
+     time, nothing the second, the line again after it once succeeded; two hooks,
+     the first raises: the second still runs; a script (`xoxo -c`), `source f.xo`
+     and the rc file call no hook (a hook added by the rc file is called for the
+     first input at the prompt, not for the rc file itself).
+  5. `examples/rc.xo`: a "Hooks" section with one commented example (a terminal
+     title from `before_command`), and the atuin line pointing to T13.2's setting
+     (written in T13.2).
+  6. Ruff, mypy, the suite.
+- **Refs**: A§12.2, A§12 "Prompt" (the same failure rule), decision 106.
+- **Pitfalls**: do not use xonsh's `events.on_precommand`: xoxo's REPL is its own
+  (decision 4), and `runtime` must not learn about the REPL. Do not call the hooks from
+  `run_source` (scripts and `source` would call them). Do not swallow `SystemExit`
+  from `after`'s `finally`.
+
+### T13.2 atuin: `config.atuin` records each input; ^R is atuin's search
+
+- **Concern**: A§12.2 "atuin" (decision 106): with `config.atuin = True`, atuin
+  records every input with its status and duration, and ^R opens atuin's search,
+  whose choice lands in the buffer (or runs).
+- **Files**: `src/xoxo/config.py` (`atuin: bool = False`), `src/xoxo/shell/atuin.py`
+  (new), `src/xoxo/shell/repl.py` (install it after the rc file, add its binding),
+  `tests/shell/test_atuin.py` (new), `tests/conftest.py` or a local fixture (a fake
+  `atuin`), `examples/rc.xo`, `ARCHITECTURE.md` (§12.2: "planned" → "built", the
+  measurement, what differs), `tests/e2e/README.md` (scenario 26).
+- **Start**: after T13.1.
+- **Done**:
+  1. Before building, measure with the real atuin under a temp HOME/XDG (as
+     `tests/e2e/README.md` Setup, never the real home): the median of 20 `atuin
+     history start --hook -- 'echo x'`; whether `ATUIN_SHELL=xonsh` and an unknown
+     value (`xoxo`) are both accepted by `history start` and `search -i`, and what
+     changes. Write the numbers and the choice in A§12.2. If `--hook` or the stderr
+     protocol of `search -i` differs from A§12.2, stop and report.
+  2. `shell.atuin.install(session)`: when `config.atuin` and `atuin` is on the
+     session's `$PATH`: set `$ATUIN_SESSION` / `$ATUIN_SHLVL` as A§12.2 says (through
+     the backend's environment), append its `before` and `after` to
+     `config.before_command` / `config.after_command` (once, even if `install` runs
+     twice), and return an object holding the current entry's id. Not found: one line
+     `xoxo: atuin: not found on $PATH`, nothing installed. `config.atuin` False:
+     `shell.atuin` is not imported (the REPL imports it only when the setting is on).
+  3. `before`: `subprocess.run([atuin, "history", "start", "--hook", "--", text],
+     stdout=PIPE, stderr=DEVNULL, env=…, timeout=2)`; the id is stdout stripped; any
+     failure leaves no id, silently. `after`: with an id, `Popen([atuin, "history",
+     "end", "--hook", "--exit", str(status), "--duration", str(nanos), "--", id],
+     stdin/stdout/stderr=DEVNULL, start_new_session=True, env=…)`, then a daemon
+     thread that `wait()`s for it; the id is cleared. The environment: the session's
+     variables as strings (add a `Backend` method if none gives them, e.g.
+     `env_strings() -> dict[str, str]` over xonsh's `detype`, with a row in the
+     backend's tests) plus `ATUIN_SHELL`.
+  4. ^R (`search_binding()`): A§12.2; through `run_in_terminal`; the three outcomes
+     (empty, `__atuin_accept__:`, a plain choice). Added in `Repl.__init__` between
+     xoxo's bindings and the user's `key_bindings`. Up is not bound.
+  5. Rows with a fake `atuin` (a small executable script written to a temp dir put
+     first on the session's `$PATH`; it appends its argv and `ATUIN_SESSION`,
+     `ATUIN_SHELL` to a log file, prints an id for `history start`, and for `search`
+     writes to stderr what the test sets in a file): `echo hi` then `false` log
+     `start … echo hi`, `end --exit 0 … ID1`, `start … false`, `end --exit 1 … ID2`
+     with a duration ≥ 0; a multi-line input is passed as one argument; a failing
+     `start` (the fake exits 1): no `end`, no message; `$ATUIN_SESSION` is a 32-hex
+     string and is kept when inherited with a matching `$ATUIN_SHLVL`, replaced
+     otherwise; `config.atuin` False: no call and `xoxo.shell.atuin` not in
+     `sys.modules`; atuin missing: the one line; ^R through pipe input (as the other
+     key rows, `send_later`): the plain choice fills the buffer, the accept form
+     runs it, empty leaves the typed text.
+  6. `examples/rc.xo`: `config.atuin = False` with a two-line comment (what it does,
+     that ^R becomes atuin's and Up stays xoxo's); replace the "not supported yet"
+     lines. Scenario 26 in `tests/e2e/README.md`: with the real atuin in the temp
+     home, `echo one`, `false`, then `atuin history list --cmd-only` shows both, and
+     `atuin search --format '{exit} {command}' false` shows `1 false`; ^R, type `one`,
+     Enter: `echo one` runs; Tab in atuin's search: it lands in the buffer.
+  7. Ruff, mypy, the suite, `-m perf`.
+- **Refs**: A§12.2, decision 106, decisions 5 and 98 (Up stays), `atuin init xonsh`
+  (the model: read it with the real binary, `atuin init xonsh`).
+- **Pitfalls**: never run the real `atuin` in a test or a manual check without the
+  temp HOME/XDG variables: it would write the author's history database. Do not
+  wait for `history end` (a slow atuin daemon would hold the prompt). Do not bind
+  Up. `shell.atuin` stays in `shell`: `runtime` never imports it. atuin's search draws inline or
+  full screen depending on its config: check both with agent-tui (`inline_height` in a
+  temp `config.toml`).
+
+### T13.3 The differences from xonsh as data: `docs/xonsh.toml`, `XONSH.md`, `docs/xonsh.html`
+
+- **Concern**: A§16.1 "The differences from xonsh" (decision 107): the author wants
+  to read the differences grouped by domain, as now, and also by reason category.
+- **Files**: `docs/xonsh.toml` (new, from today's `XONSH.md`), `tools/gen_docs.py`
+  (new), `XONSH.md` (generated), `docs/xonsh.html` (generated), `tests/test_docs.py`
+  (new), `AGENTS.md` (the XONSH.md line: edit the TOML, then run the script),
+  `pyproject.toml` (ruff covers `tools/`, if it does not already), `ARCHITECTURE.md`
+  (§16.1 "planned" → "built", anything that differs).
+- **Start**: after T13.0a; independent of T13.1–T13.2.
+- **Done**:
+  1. `docs/xonsh.toml`: every row of today's `XONSH.md` as a `[[row]]` with the fields
+     of A§16.1. Reasons from today's "Why" column (need → `intent`, safety →
+     `robustness`, bash, runtime), plus `python` and `simplicity` where the row's text
+     gives that reason; several when it gives several. `tag` from the row's §17
+     decision ("Confirm" column; "author" in the row or the decision → `[author]`);
+     a row with no decision that only states xonsh's behaviour kept: no tag. Rows that
+     say the same thing twice (e.g. a "things to unlearn" row and the domain row
+     below it) become one row with `unlearn = true`. Keep the intro (what XONSH.md is)
+     as a `[meta]` table: two or three sentences, not today's status paragraph
+     (dates and task numbers go).
+  2. `tools/gen_docs.py` (stdlib only, Python 3.14, typed, ruff-clean; run as
+     `uv run python tools/gen_docs.py`): `xonsh` (default) writes `XONSH.md` and
+     `docs/xonsh.html`; `--check` exits 1 and names the stale files instead of
+     writing. `XONSH.md`: header (generated, do not edit, the command), the intro,
+     the legend of reasons and tags, "Things to unlearn" (the `unlearn` rows), then
+     one table per domain in the TOML's order: columns `xonsh`, `xoxo`, `why`
+     (reasons, then `#decisions`), tag. `docs/xonsh.html`: A§16.1 (group by domain
+     or reason, filters by status and tag, light/dark through
+     `prefers-color-scheme`, no horizontal scroll at 375 px, inline CSS and JS, no
+     network); code spans in cells keep their backticks rendered as `<code>`.
+  3. `tests/test_docs.py`: the generated files are current (calls the script's
+     functions, compares strings, the failure says `uv run python
+     tools/gen_docs.py`); every row has the required fields and known values; the
+     link check of A§16.1 for `README.md`, `docs/*.md` and `XONSH.md` (relative
+     links and `#anchors`, GitHub's slug rule); the HTML parses (`html.parser`) and
+     contains every row's `xoxo` text.
+  4. Ruff, mypy (`src` only, as now), the suite.
+- **Refs**: A§16.1, decision 107, the author's note ("soit un fichier genre toml qui
+  est lu par une page html/js").
+- **Pitfalls**: do not lose a row: the test of step 3 can count today's rows from
+  `git show HEAD:XONSH.md` once while building (then drop that check). Do not add a
+  dependency (no Jinja, no TOML writer: the TOML is written by hand once). Do not
+  change what a row says about the language: only its form and tags.
+
+### T13.4 `docs/`: five small pages, each section tagged
+
+- **Concern**: A§16.1 "Pages" and "Tags" (decision 108): the author's notes: a docs
+  directory like xonsh's but smaller, easy to browse, details by reference to SPEC,
+  every aspect tagged so the author can approve or amend it.
+- **Files**: `docs/README.md`, `docs/language.md`, `docs/interactive.md`,
+  `docs/keys.md`, `docs/config.md` (new), `tests/test_docs.py` (tag rows),
+  `ARCHITECTURE.md` (§17: the "Spec § / tag" column names the docs page for each
+  decision a page covers; §16.1 "planned" → "built").
+- **Start**: after T13.3 (the tags and the link check).
+- **Done**:
+  1. Read first: `../xonsh/docs/` (only the tutorial, keyboard shortcuts and
+     customization pages, for the level of detail; xoxo's pages are much shorter),
+     `README.md`, SPEC §1–§13 headings, A§12 and A§17. Write each page from what the
+     shell does now (check a claim at the prompt or in the tests when unsure).
+  2. Sizes, as targets: `language.md` ≤ 250 lines, `interactive.md` ≤ 120,
+     `keys.md` one table, `config.md` ≤ 100, `docs/README.md` ≤ 30. Every section: a
+     few lines and one example; the rules by link (`../SPEC.md#…`).
+  3. Tags as A§16.1: each `###` section (or table row in `keys.md`) ends with its
+     tag; the source is §17's "Confirm" column and the decision's text. `[open]`
+     sections give the interim in one sentence and the §17 number. A section that
+     only states ptk's or xonsh's behaviour that xoxo keeps has no tag.
+  4. `keys.md`: every binding of `shell/keys.py`, ptk options xoxo sets
+     (`enable_history_search`, the suggestion keys) and atuin's ^R (T13.2, or a
+     "with `config.atuin`" row if T13.2 is not done yet), then one line for ptk's
+     emacs keys that xoxo keeps.
+  5. Leave out what a user meets without being told (the author's example: the Tab
+     question on an empty command name), internal names, task numbers and dates.
+  6. `tests/test_docs.py`: every `###` heading of `docs/*.md` ends with one known tag
+     or none; a tag word outside the four is an error. The link check passes.
+  7. Ruff, the suite.
+- **Refs**: A§16.1, decision 108, the author's notes of 2026-11-19, SPEC.
+- **Pitfalls**: do not copy SPEC's rules into the pages: one line and a link. Do not
+  edit SPEC.md. Do not tag a section `[author]` without a §17 row or note that says the
+  author chose it; when unsure, `[agent]` (the author can raise it, not the reverse).
+
+### T13.5 A short README, a short STATUS, `--pending`
+
+- **Concern**: A§16.1 "STATUS", "Tags", and the author's notes: the README keeps
+  the pitch, an example, install and pointers; details (`config.style`, history and
+  completion details, reserved names) move to T13.4's pages; STATUS is short and
+  points to `--pending` for what waits on the author.
+- **Files**: `README.md`, `tools/gen_docs.py` (`--pending`), `tests/test_docs.py`,
+  `NOTES/STATUS.md` (rewritten), `AGENTS.md` (the document list: `docs/`, XONSH.md's
+  source, STATUS's rule), `ARCHITECTURE.md` (§16.1 "planned" → "built").
+- **Start**: after T13.4.
+- **Done**:
+  1. README ≤ 100 lines (today ~170): what xoxo is (the INTENT in three sentences),
+     one short session showing both modes, install (the two ways of T12.0c, kept),
+     running it, and a "Documentation" list pointing to `docs/`, `XONSH.md` /
+     `docs/xonsh.html`, `SPEC.md`, `examples/rc.xo`. Everything else moves to the
+     docs page that covers it (check it is there) or goes, as T13.4 step 5.
+  2. `tools/gen_docs.py --pending`: prints, one per line, `page: heading [tag] (#N…)`
+     for every `[agent]` and `[open]` section of `docs/*.md` and row of
+     `docs/xonsh.toml`, `[open]` first, then a count. A row in `tests/test_docs.py`
+     on a small fixture page.
+  3. `NOTES/STATUS.md` rewritten to A§16.1's shape, ≤ 30 lines: the count from
+     `--pending` and the command; the open questions that block work (today 103 and
+     94) in ≤ 3 lines each; the manual scenario 11; the resume point. Its first line
+     says the rule ("≤ 30 lines; rewritten, not appended"). Older content is in git.
+  4. `AGENTS.md`: add `docs/` and `tools/gen_docs.py` to the key documents; the
+     XONSH.md line says "generated from `docs/xonsh.toml`"; the STATUS line gives its
+     rule. Nothing else in AGENTS.md changes.
+  5. Ruff, the suite.
+- **Refs**: A§16.1, decision 108.
+- **Pitfalls**: do not drop install instructions or anything only the README says
+  (move it first). Do not edit `.claude/workflows/xoxo-milestones.js` (the
+  orchestrator's); report in the commit body if its STATUS wording now disagrees.
+
+### T13.6 M13 end to end
+
+- **Concern**: the exit criteria of M13, in the real shell and in the docs.
+- **Files**: `tests/e2e/test_repl.py` (one row with the real atuin, skipped without
+  it), `tests/e2e/README.md`, `TASKS.md` (the M13 row's "Met"), `NOTES/STATUS.md`
+  (resume point, within its 30 lines).
+- **Start**: after T13.2 and T13.5.
+- **Done**:
+  1. An e2e row under `isolated_home` with the real `atuin` (skip if absent): a
+     session with `config.atuin = True` from an rc file in the temp config dir runs
+     `echo one` and `false`; then `atuin search --format '{exit}\t{command}'` in the
+     same temp environment lists `0\techo one` and `1\tfalse` (poll up to 5 s: `end`
+     runs in the background).
+  2. agent-tui with temp HOME/XDG (Setup; `echo $HOME` first): scenario 26 (T13.2),
+     scenarios 1, 7 (xoxo's own ^R and suggestions with `config.atuin` off) and 24.
+     Check that `$T/d/atuin` exists and the author's real atuin database was not
+     touched (compare its mtime before and after: read only).
+  3. `uv run python tools/gen_docs.py --check` passes; `--pending` runs and its count
+     is in STATUS. Read `docs/README.md` → each page → back, following every link,
+     once: nothing dangling, nothing repeated in more than two places (README and
+     one page at most).
+  4. The suite, `-m perf`, ruff, mypy. Kill every agent-tui session and remove `$T`.
+- **Refs**: the M13 row.

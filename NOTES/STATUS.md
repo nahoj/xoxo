@@ -1,12 +1,17 @@
 # Where we are
 
-## Since you left (M12 review, 2026-11-19)
+## Since you left (M13 planned, 2026-11-19)
 
-- M12 is built and accepted: clause lines bind by column, `if a: if b: x() else: y()`
-  works on one line, `@ if a: x()` ⏎ `  else:` lines up; all tried in `xoxo -c` and the REPL.
-- Decision 103 is still yours (block past the header's column, interim (b)); nothing waits on it.
-- One test-only fix planned (T13.0a): a jedi job left running by one test made another flake.
-- Next: T13.0a, then a direction session plans M13 from your notes of 2026-11-19.
+- M12 is built and accepted; T13.0a (a flaky test) is done.
+- M13 is planned from your priorities of 2026-11-19, in your order (TASKS.md M13):
+  T13.1–T13.2 hooks and atuin (`config.atuin = True`: every input goes to atuin with
+  its status, ^R is atuin's search, Up stays xoxo's; decision 106); T13.3 the
+  differences from xonsh as `docs/xonsh.toml`, rendered as `XONSH.md` and a page
+  `docs/xonsh.html` that groups by domain or by reason (107); T13.4–T13.5 a small
+  `docs/` whose sections are tagged `[author]`, `[author-via-agent]`, `[agent]` or
+  `[open]`, a README under 100 lines, this file under 30, and `tools/gen_docs.py
+  --pending` as your one list to approve (108). Interims you may change: atuin off by
+  default and no Up binding; the six reason names; the four tags.
 
 Updated 2026-11-19 by the M12 review. Shortened at your request: the details
 live in `ARCHITECTURE.md` §17 (one row per decision) and `TASKS.md`.
@@ -33,9 +38,7 @@ Moved verbatim to `NOTES/2026-11-19_author-notes.md`.
 - The same-line choice (innermost header that takes the clause): built into M12 as
   decision 102; it answers decision 93.
 - The priorities (atuin hooks; XONSH.md sortable by reason; a small `docs/` with tagged
-  decisions; a trimmed README; a short STATUS): the next direction session plans them
-  as M13, after M12's review, in your order. This file is the first step: it no longer
-  repeats §17.
+  decisions; a trimmed README; a short STATUS): planned as M13, in your order (above).
 
 ## What I need from you
 
@@ -62,8 +65,8 @@ Moved verbatim to `NOTES/2026-11-19_author-notes.md`.
 - The loop is the workflow `.claude/workflows/xoxo-milestones.js` (`xoxo-milestones`):
   Sonnet implementers of 2–4 tasks, Opus arbiter, review per milestone, design or
   direction sessions; it stops for the author, a quota block, or no clear direction.
-- Next: T13.0a (implementers, tests only); T12.3b only if 103 is answered (a). Then a
-  direction session for the rest of M13 from the notes above.
+- Next: T13.1 (implementers); T13.1 → T13.2 and T13.3 → T13.4 → T13.5 are
+  independent chains, then T13.6. T12.3b only if 103 is answered (a).
 - Never run anything against the real HOME: manual runs use temp
   `HOME`/`XDG_*`/`TMPDIR`, given to xoxo only (`env HOME=… .venv/bin/python -m xoxo`),
   never to `uv` (under a temp HOME uv rewrites `uv.lock`). agent-tui: put the variables

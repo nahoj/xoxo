@@ -180,7 +180,10 @@ xoxo/
 ├── README.md                 short usage
 ├── ARCHITECTURE.md
 ├── SPEC.md
+├── XONSH.md                  generated from docs/xonsh.toml (M13, §16.1)
 ├── NOTES/
+├── docs/                     the user's documentation, tagged by origin (M13, §16.1)
+├── tools/gen_docs.py         XONSH.md, docs/xonsh.html, the pending list (M13)
 ├── src/xoxo/
 │   ├── __init__.py           __version__
 │   ├── __main__.py           python -m xoxo and the console script (`run`)
@@ -263,6 +266,8 @@ xoxo/
 │       ├── keys.py
 │       ├── lexer.py          M8: the ptk `Lexer` and default style (§12.1)
 │       ├── prompt.py
+│       ├── hooks.py          M13: before/after each input (§12.2)
+│       ├── atuin.py          M13: atuin's history and ^R (§12.2)
 │       ├── sources.py        completion Sources over the session (M4)
 │       ├── completer.py      LazyCompleter (M4)
 │       ├── complete.py       `--complete` (M4)
@@ -366,6 +371,8 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `shell.keys` | key bindings | `make_bindings(completer) -> KeyBindings` (Enter, Alt+Enter, Tab and its question, T7.4) | syntax.status |
 | `shell.lexer` | highlighting (M8) | `XoxoLexer(cache)` (a ptk `Lexer` over `syntax.highlight`), `make_style(overrides) -> Style` (§12.1) | syntax, config |
 | `shell.prompt` | prompt text | `prompt_text(session) -> AnyFormattedText`, which keeps `$?` across the callable (§12) | config, runtime |
+| `shell.hooks` | command hooks (M13) | `CommandHooks(session)`: `.before(text)`, `.after(text, status, seconds)`, which run `config.before_command` / `config.after_command` with `$?` kept and report a failing hook in one line (§12.2) | config, runtime |
+| `shell.atuin` | atuin (M13) | `install(session) -> AtuinHooks \| None` (the session id, the two hooks, or one warning line); `search_binding() -> KeyBindings` (^R) (§12.2) | config, runtime, hooks |
 | `shell.dump` | debug views | `dump(src, stage: Literal["tokens", "ast", "python"]) -> str` (`--dump`) | syntax, compiler |
 | `shell.errors` | user-facing errors | `report(exc, *, interactive) -> None` (trimmed tracebacks, syntax errors, one-line `CommandError`; carets through `syntax.diagnostics.location_lines`, §11) | syntax.diagnostics, compiler |
 
@@ -1681,8 +1688,8 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   history backends are not used; no `history` command (T8.0a removes xonsh's alias,
   which only said its backend was not ready: decision 72). A file that becomes
   unwritable during the session (its directory deleted) gives the warning line once
-  and the session goes on in memory (T8.0c; ptk raised at the next save). atuin does
-  not see xoxo's commands: it needs shell hooks (§20). (T11.2, built; the author's
+  and the session goes on in memory (T8.0c; ptk raised at the next save). atuin:
+  §12.2 (M13). (T11.2, built; the author's
   note 4, decision 98) xonsh's keys on top of ptk's: `enable_history_search=True`, so
   Up and Down with text before the cursor walk the entries that start with it; Alt+Right
   and Ctrl+Right take the suggestion's next word (ptk's Alt+F piece), and move a word
@@ -1873,6 +1880,66 @@ no parser (a parser error shows on Enter, as today).
   (T9.0b: the scan of that statement, 6–9 ms, one reading of its tokens, 5–7 ms, and the lines' fragments found by a bisect over the spans; measured 11 ms median). The
   lexer is imported with the REPL (it needs only `syntax`), so F5 is unchanged
   (M8 review: the first prompt in a pty in 240 ms with or without jedi).
+
+
+### 12.2 Command hooks and atuin (M13, planned)
+
+The author's first priority of 2026-11-19 ("hooks atuin"): atuin records nothing from
+xoxo, since it needs a call before and after each command, and its search on ^R.
+Decision 106. Two layers: hooks anyone can use from the rc file, and atuin built on
+them, switched on by one setting.
+
+- **Hooks** (`shell.hooks`, `config.before_command`, `config.after_command`: lists,
+  empty by default). Only the interactive REPL calls them, once per input it runs (a
+  blank input runs nothing and calls nothing); the rc file, scripts, `xoxo -c` and
+  `source` do not (bash's `PROMPT_COMMAND`/`preexec` rule). `Repl._execute` calls
+  `before(text)` with the input as typed (its last newline removed, the lines kept),
+  then runs it, then `after(text, status, seconds)`: `status` is what `run_source`
+  returned (the input's `$?`; 1 for a syntax error; 130 after ^C), `seconds` the
+  wall time from just before the first hook's call to the input's end
+  (`time.monotonic`). `exit` in the input still calls `after` (with the exit status)
+  before the shell leaves, so atuin records `exit`. Each hook runs as the prompt
+  callable does (§12 "Prompt"): `$?` is kept across it, an exception is one line
+  (`xoxo: before_command: ValueError: …`), then nothing more from that hook until it
+  succeeds once again; ^C in a hook stops the hooks of that call, the input still runs
+  (before) or the prompt comes (after). Hooks run in list order, on the main thread, in
+  the terminal's foreground (a hook that runs a command gets the terminal; one that
+  must not wait starts its process itself, as atuin's end does).
+- **atuin** (`shell.atuin`, `config.atuin: bool = False`, decision 106). Read when the
+  REPL is built, after the rc file. Off: nothing is imported. On:
+  - `atuin` is looked up on the session's `$PATH` (`shutil.which` with the backend's
+    `PATH`); absent: one line `xoxo: atuin: not found on $PATH` and nothing else.
+  - The session id: `$ATUIN_SESSION` is kept when it was inherited with
+    `$ATUIN_SHLVL` equal to `$SHLVL` (atuin's own rule in its xonsh script), else set
+    to `uuid.uuid7().hex` (what `atuin uuid` prints; no process at startup) and
+    `$ATUIN_SHLVL` to `$SHLVL`. Both go to the session's environment, so commands run
+    from xoxo see them.
+  - `before`: `atuin history start --hook -- TEXT`, run with `subprocess.run` (stdout
+    captured, stderr to devnull, the session's environment as strings plus
+    `ATUIN_SHELL`, timeout 2 s); its stripped stdout is the entry's id. A failure (a
+    status, the timeout, `OSError`) leaves no id and says nothing: atuin's own scripts
+    are silent too.
+  - `after`: with an id, `atuin history end --hook --exit STATUS --duration NANOS --
+    ID` as a background `Popen` (stdin, stdout and stderr to devnull,
+    `start_new_session=True`, not waited for: a slow atuin never holds the prompt;
+    the process is reaped by a `wait()` in a daemon thread, so no zombie stays).
+  - `ATUIN_SHELL`: `xonsh` (the integration atuin knows that runs ptk in the same
+    process; T13.2 checks that atuin 18 accepts it, and what it changes).
+  - ^R: a binding added after xoxo's own (`shell.keys`) and before
+    `config.prompt_toolkit["key_bindings"]` (the user's still win). It runs `atuin
+    search --interactive` with `ATUIN_QUERY` set to the buffer's text, through ptk's
+    `run_in_terminal` (atuin takes the terminal, then the prompt is drawn again); atuin
+    writes its choice to stderr: empty leaves the buffer as it was; `__atuin_accept__:`
+    then a command replaces the buffer and runs it (Enter's handler, so an incomplete
+    choice continues); otherwise the choice replaces the buffer, cursor at its end.
+  - Up stays xoxo's (decision 98): atuin's Up binding is not installed (decision 106
+    (b) is the other option).
+  - xoxo's own history file is still written: Up, the grey suggestion and ptk's ^R
+    without atuin need it (decision 5).
+
+Measured in T13.2 before building (the numbers go in this section): the time of one
+`atuin history start` (it is paid before every input; execution speed is not a
+budget, but it must stay well under 100 ms to go unnoticed).
 
 
 ## 13. Completion
@@ -2488,6 +2555,81 @@ uv run xoxo --dump python file.xo    # lowered Python
 ```
 
 
+### 16.1 Documentation (M13, planned)
+
+The author's notes of 2026-11-19 (`NOTES/2026-11-19_author-notes.md`): the project's
+text is too much to read; each thing should be written in one or two places; a small
+`docs/` like xonsh's (`../xonsh/docs/`) shows what matters and points to SPEC (or
+readable code) for details; each aspect is tagged so the author can approve or amend
+it; decisions too minor for the docs need no confirmation; the README loses its
+details; STATUS becomes short. Decisions 107 and 108.
+
+- **Who reads what.** `docs/` and `README.md` are the user's (and the author's
+  review surface). `SPEC.md` stays the language's reference. `ARCHITECTURE.md`,
+  `TASKS.md` and `NOTES/` are the agents'; the author need not read them. §17 keeps
+  every decision, minor ones included: that is the "not prominent" list. A §17 row
+  that has a docs page names it in its "Spec § / tag" column.
+- **Pages** (Markdown, read on the forge or in an editor; no site generator, no
+  build step besides `tools/gen_docs.py`):
+  - `docs/README.md`: the index (one line per page) and the tags.
+  - `docs/language.md`: the language in one sitting: the two modes and how a line
+    picks one, commands and their words, Python, `$`/`@`, captures and results,
+    chains and value pipes, failures, one-line blocks, scripts. Each section a few
+    lines and an example, then "SPEC §n" for the rules.
+  - `docs/interactive.md`: the prompt, Enter and continuation, history (and atuin),
+    completion, highlighting, jobs.
+  - `docs/keys.md`: every key xoxo binds or changes, one table (key, what it does,
+    tag); ptk's own keys that it keeps, in one line with a pointer to ptk.
+  - `docs/config.md`: the rc file and every `config` field (type, default, one
+    line); the style classes and `prompt_toolkit` options moved from the README;
+    `examples/rc.xo` is the commented copy.
+  - `XONSH.md` (generated) and `docs/xonsh.html` (generated): the differences from
+    xonsh, below.
+  What a user does not need to be told goes nowhere (the author's example: the Tab
+  question on an empty command name; the code has it, the user meets it). A page may
+  repeat a rule of another in one line with a link, never in a paragraph.
+- **Tags** (decision 108, interim). Each section of a page (a `###` heading, or a table
+  row in `keys.md` and the xonsh table) carries one tag, written last in the heading
+  or in a "Tag" column as one word in brackets: `[author]` (the author wrote or chose
+  it), `[author-via-agent]` (an agent proposed, the author said yes or chose among
+  options), `[agent]` (an agent's decision the author has not confirmed), `[open]`
+  (waits for the author: the text gives the interim and the §17 number). The tag comes
+  from §17's "Confirm" column and the decision's own text ("author", "answered by the
+  author"); a section that only describes ptk's or xonsh's behaviour that xoxo keeps
+  has no tag. The author approves by changing a tag to `[author]` (or by telling an
+  agent, who changes it and the §17 row); amends by editing the text, which an agent
+  then carries to SPEC/§17 and the code. `python tools/gen_docs.py --pending` lists
+  every `[agent]` and `[open]` section of `docs/` and `XONSH.md` (page, heading, §17
+  numbers): that list replaces STATUS's list of decisions to confirm.
+- **The differences from xonsh** (decision 107). The source is `docs/xonsh.toml`, one
+  `[[row]]` per difference: `domain` (the sections of today's XONSH.md: unlearn,
+  modes, words, …), `xonsh`, `xoxo`, `notes` (optional), `reasons` (one or more of
+  the list below), `decisions` (§17 numbers), `status` (`mvp` built, `later`, `open`,
+  `no`; today's tags), `tag` (as above). Reasons (interim; the author's own examples
+  were "xoxo intent, robustness, bash/posix compat"): `intent` (what xoxo is for:
+  modes, left-to-right typing, predictable completion; was "need"), `robustness`
+  (fail loudly instead of guessing; was "safety"), `bash` (bash's or POSIX's way),
+  `python` (Python's own rule kept), `runtime` (forced by xonsh's runtime),
+  `simplicity` (one way where xonsh has several). `tools/gen_docs.py` (stdlib only:
+  `tomllib`, `json`, `html`) writes:
+  - `XONSH.md`: the rows grouped by domain in today's order and columns, with each
+    row's reasons and tag, under a two-line header ("generated from
+    docs/xonsh.toml by tools/gen_docs.py; do not edit") and the reasons' legend. It
+    stays at the root because SPEC, the workflow and old notes name it.
+  - `docs/xonsh.html`: one self-contained page (the rows as JSON in a `<script>`,
+    no network, no library): group by domain or by reason (a row with two reasons
+    shows under both), filter by status and by tag, light and dark (the system's
+    setting), readable at phone width. Opened as a file in a browser.
+  `tests/test_docs.py` fails when either generated file differs from what the script
+  writes now (the message gives the command), when a row lacks a field or uses an
+  unknown reason, status or tag, and when a relative link in `README.md`, `docs/*.md`
+  or `XONSH.md` points to a missing file or a missing heading anchor.
+- **STATUS** (`NOTES/STATUS.md`): at most 30 lines, rewritten, never appended: where
+  the project is (≤ 5 lines), what the author is asked (`--pending`'s count and the
+  one or two questions that block work, each in ≤ 3 lines with its §17 number), what
+  to do by hand, the resume point for agents. AGENTS.md says so in one line.
+
+
 ## 17. Decisions
 
 "Confirm" = needs the author's confirmation (a deviation from or an addition to the
@@ -2600,7 +2742,9 @@ spec). Everything is chosen to be cheap to change later.
 | 103 | The block after a line of nested headers | S§2, S§10 (T12.1; T12.3, T12.4 built) | Interim (b): the block of a line that ends with a header colon is indented past the column of its innermost header's keyword (`with open(p) as fh: for line in fh:` ⏎ 24 spaces); `continuation_indent` gives that column plus four. Options: (a) past the line (M9's rule, Coconut: four spaces there), built by T12.3b with M9's tab prefix for the blocks shallower than their header's column; a loop's `else` by column is then not writable after such a block. | Python's norm, which the note asks for when P text goes over a newline; Python checks it through the rewriting. (b) refuses exactly what (a) accepts, so (a) later changes no working program (A§1 principle 5). Cost of (b): M9's S§2 example and four-space blocks move right. | **yes (author)** |
 | 104 | `@ ` and columns | S§2 (T12.1; T12.3, built) | A header's column is its keyword's, after `@ ` and its blanks, and so is a clause's: `@ if a: x()` ⏎ `  else: y()` is the `if`'s `else`, `else:` at column 0 there an error; `@ else:` lines up with `@ if`, not with `if`; also for blocks over several lines (`@ if a:` ⏎ `    x()` ⏎ `  else:`). The plan reindents a clause line bound to a `@ ` header (A§8.1). | The note's second and third examples; one rule for nested headers and `@ ` ones. Cost: one more field per stack entry and one piece. | yes (light) |
 | 105 | Clause words in a nested command | S§2 (T12.1; T12.2 built) | An unquoted word `else`, `elif`, `except`, `except*` or `finally`, with or without a trailing `:`, in a U list that follows a header colon on its line and runs to the end of its statement, is an error (A§7.3), hint `![…]`, the next line, or quotes. Option: (b) a word, as S§2 says of keywords outside statement start. | Safety: `if a: $ rm -rf build else: echo skip` would otherwise pass `else:` and the rest to `rm`. | yes (light) |
-
+| 106 | Command hooks and atuin | A§12.2 (M13, the author's priority "hooks atuin") | (planned, T13.1–T13.2) `config.before_command` / `config.after_command`, called by the REPL only, around each input, with `$?` kept and a failing hook reported once; `config.atuin = True` (off by default) records each input in atuin (`history start` before, `history end` in the background after) and binds ^R to `atuin search`; Up stays xoxo's (decision 98). Options: (a) the interim; (b) also atuin's Up binding (Up then opens atuin's search, without a prefix walk); (c) on by default when `atuin` is on `$PATH`, as carapace. | atuin's own integrations do exactly this (its xonsh script was the model); hooks let the rc file do the same for other tools; off by default because it writes to the user's atuin database and changes ^R. | yes (light) |
+| 107 | The differences from xonsh as data | A§16.1 (M13, the author's note) | (planned, T13.3) `docs/xonsh.toml` is the source; `tools/gen_docs.py` writes `XONSH.md` (by domain, as before) and `docs/xonsh.html` (by domain or by reason, filters); a test keeps them in step. Reasons: intent, robustness, bash, python, runtime, simplicity. Options for the format were the author's: TOML read by an HTML page (taken: the page carries the data, so it opens as a file), or Markdown with classes and a script. | the author asked to sort by domain and by reason; one source, two views. | yes (light) |
+| 108 | `docs/` and its tags | A§16.1 (M13, the author's note) | (planned, T13.4–T13.5) Five small Markdown pages (index, language, interactive, keys, config) plus the xonsh pages; every section tagged `[author]`, `[author-via-agent]`, `[agent]` or `[open]`; `tools/gen_docs.py --pending` lists what waits for the author; the README keeps the pitch, an example, install and pointers; STATUS ≤ 30 lines. Minor decisions stay only in §17, unconfirmed. | the author: "each aspect can be tagged … so that i can approve or amend it", "STATUS should be *much* simpler". | yes (light) |
 
 ## 18. MVP scope
 
@@ -2785,9 +2929,8 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   arrow lambdas, Coconut-like one-line nested blocks (M9), `.xo` import hook, none-aware and
   composition operators (spec §6.4).
 - **Polish candidates** (after M9, or when the author asks; M11 takes `source`,
-  xonsh's builtins in `@ ⇥`, `@if` and the eight spaces): atuin integration (atuin
-  records nothing from xoxo: it needs a hook before and after each command, and ^R
-  bound to `atuin search`; for the author); `source` of xoxo files (decision 56; T11.5);
+  xonsh's builtins in `@ ⇥`, `@if` and the eight spaces; M13 takes atuin, §12.2):
+  `source` of xoxo files (decision 56; T11.5);
   `type` (decision 87, for the author); a login shell; `?(…)` at a statement start gets Python's plain "invalid syntax"
   (`?(` was a pre-decision-57 xoxo form, never xonsh's: no hint planned); xonsh's
   builtins are names of every session, so `@ ⇥` offers `aliases`, `compilex`,
