@@ -1,0 +1,57 @@
+.claude/workflows/xoxo-milestones.js
+  s_a73dd1b8540e31::t_0c1e98779b1fa9 196,257
+ARCHITECTURE.md
+  s_a73dd1b8540e31::t_e61ff3958d3d57 145,825-827,2602-2604,2619,2726
+src/xoxo/completion/providers/_static.py
+  s_a73dd1b8540e31::t_1831b6e844ccbf 40-43,48-62,71
+tests/completion/test_static_reads.py
+  s_a73dd1b8540e31::t_f538e7b682337d 1-44
+.github/workflows/test.yml
+  s_a73dd1b8540e31::t_8b6f2dfda12c23 15,28-30,32
+docs/xonsh.toml
+  s_a73dd1b8540e31::t_e61ff3958d3d57 751
+README.md
+  s_a73dd1b8540e31::t_8b6f2dfda12c23 34
+XONSH.md
+  s_a73dd1b8540e31::t_e61ff3958d3d57 157
+tests/shell/test_atuin.py
+  s_a73dd1b8540e31::t_f538e7b682337d 8,19,215-216,229-237
+  s_a73dd1b8540e31::t_d6096b91d88d7a 217-228
+src/xoxo/shell/atuin.py
+  s_a73dd1b8540e31::t_90915236918835 3,8,122-133,147
+tests/e2e/test_pty.py
+  s_a73dd1b8540e31::t_f538e7b682337d 48-50
+  s_a73dd1b8540e31::t_aed3bd45d57759 26-27
+  s_a73dd1b8540e31::t_608d5eb630870d 44-47,51-56
+pyproject.toml
+  s_a73dd1b8540e31::t_8b6f2dfda12c23 10,44,58-59
+docs/xonsh.html
+  s_a73dd1b8540e31::t_e61ff3958d3d57 79
+TASKS.md
+  s_a73dd1b8540e31::t_8b6f2dfda12c23 46-48
+NOTES/STATUS.md
+  s_a73dd1b8540e31::t_77b6cc6edee0f1 20
+  s_a73dd1b8540e31::t_d41012de679d0e 7,28-29
+src/xoxo/syntax/pylex.py
+  s_a73dd1b8540e31::t_ae8bdc1e5c2d59 8-9
+  s_a73dd1b8540e31::t_e61ff3958d3d57 4-5
+  s_a73dd1b8540e31::t_0f82c5ff62d71a 6-7
+uv.lock
+  s_a73dd1b8540e31::t_1cc0295d5bd921 3,149-155,227-242,320-325,502-511
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "df5ff81973f0557b0c9d6f81d8304965bd39858d",
+  "prompts": {},
+  "sessions": {
+    "s_a73dd1b8540e31": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22edb6c7-ebee-4a79-a727-1d2ec49c04ae",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
