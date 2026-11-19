@@ -381,6 +381,9 @@ class XonshBackend:
         value = XSH.env.get_detyped(name)
         return None if value is None else str(value)
 
+    def env_strings(self) -> dict[str, str]:
+        return {str(k): str(v) for k, v in XSH.env.detype().items()}
+
     @property
     def dirstack(self) -> list[str]:
         return DIRSTACK  # type: ignore[no-any-return]

@@ -372,7 +372,7 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `shell.lexer` | highlighting (M8) | `XoxoLexer(cache)` (a ptk `Lexer` over `syntax.highlight`), `make_style(overrides) -> Style` (§12.1) | syntax, config |
 | `shell.prompt` | prompt text | `prompt_text(session) -> AnyFormattedText`, which keeps `$?` across the callable (§12) | config, runtime |
 | `shell.hooks` | command hooks (M13) | `CommandHooks(session)`: `.before(text)`, `.after(text, status, seconds)`, which run `config.before_command` / `config.after_command` with `$?` kept and report a failing hook in one line (§12.2) | config, runtime |
-| `shell.atuin` | atuin (M13) | `install(session) -> AtuinHooks \| None` (the session id, the two hooks, or one warning line); `search_binding() -> KeyBindings` (^R) (§12.2) | config, runtime, hooks |
+| `shell.atuin` | atuin (M13) | `install(session) -> AtuinHooks \| None` (the session id, the two hooks, or one warning line); `AtuinHooks.search_binding() -> KeyBindings` (^R) (§12.2) | config, runtime, hooks |
 | `shell.dump` | debug views | `dump(src, stage: Literal["tokens", "ast", "python"]) -> str` (`--dump`) | syntax, compiler |
 | `shell.errors` | user-facing errors | `report(exc, *, interactive) -> None` (trimmed tracebacks, syntax errors, one-line `CommandError`; carets through `syntax.diagnostics.location_lines`, §11) | syntax.diagnostics, compiler |
 
@@ -1882,7 +1882,7 @@ no parser (a parser error shows on Enter, as today).
   (M8 review: the first prompt in a pty in 240 ms with or without jedi).
 
 
-### 12.2 Command hooks (M13, T13.1 built) and atuin (T13.2, planned)
+### 12.2 Command hooks and atuin (M13, built)
 
 The author's first priority of 2026-11-19 ("hooks atuin"): atuin records nothing from
 xoxo, since it needs a call before and after each command, and its search on ^R.
@@ -1937,9 +1937,15 @@ them, switched on by one setting.
   - xoxo's own history file is still written: Up, the grey suggestion and ptk's ^R
     without atuin need it (decision 5).
 
-Measured in T13.2 before building (the numbers go in this section): the time of one
-`atuin history start` (it is paid before every input; execution speed is not a
-budget, but it must stay well under 100 ms to go unnoticed).
+Measured in T13.2 (atuin 18.24.6, temp HOME/XDG): the median of 20 `atuin history
+start --hook -- 'echo x'` is 12 ms (11.6 with no `ATUIN_SHELL`, 11.8 `xonsh`, 12.1
+`xoxo`). `ATUIN_SHELL` `xonsh` and an unknown value are both accepted by `history start`
+and `search -i`, with no visible difference; `xonsh` is kept. `search -i` writes its
+choice to stderr as described (checked in agent-tui, inline and full screen not
+compared: the default config was used). Differences from the plan: `AtuinHooks.
+search_binding()` is a method (it needs the path and the environment); `install` marks
+its two hook functions so that a second call replaces them; `Backend.env_strings()`
+(the whole environment as a child sees it) was added for the environment.
 
 
 ## 13. Completion

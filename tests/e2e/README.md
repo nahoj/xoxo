@@ -171,3 +171,11 @@ Each gives the keys, then what to see.
     an error and the line ``hint: `source-bash .venv/bin/activate` runs a bash file,
     `source-xonsh .venv/bin/activate` a xonsh one``; `source-bash .venv/bin/activate`
     ⏎, then `which python` shows the `.venv` one.
+
+26. **atuin** (M13, decision 106). Needs the real `atuin`; the rc file in the temp
+    config holds `from xoxo.config import config` and `config.atuin = True` (the `rc.xo`
+    must import `config`). Type `echo $HOME` first (the temp one). `echo one` ⏎, `false`
+    ⏎; then, with the same `env` variables, `atuin history list --cmd-only` shows both
+    and `atuin search --format '{exit} {command}' false` shows `1 false`. Ctrl+r, `one`,
+    ⏎: `echo one` runs. Ctrl+r, `false`, Tab: `false` is in the buffer, not run. Up
+    still walks xoxo's history by prefix.

@@ -5247,7 +5247,7 @@ Lessons:
 
 - [x] T13.0a M12 review fixes: a jedi job outlives its test
 - [x] T13.1 Command hooks: `config.before_command`, `config.after_command`
-- [ ] T13.2 atuin: `config.atuin` records each input; ^R is atuin's search
+- [x] T13.2 atuin: `config.atuin` records each input; ^R is atuin's search
 - [ ] T13.3 The differences from xonsh as data: `docs/xonsh.toml`, `XONSH.md`, `docs/xonsh.html`
 - [ ] T13.4 `docs/`: five small pages, each section tagged
 - [ ] T13.5 A short README, a short STATUS, `--pending`

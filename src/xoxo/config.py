@@ -46,6 +46,8 @@ class Config:
         default_factory=list
     )
     """Called with the text, status and seconds after the REPL ran it (A§12.2)."""
+    atuin: bool = False
+    """atuin records each input and ^R is its search (A§12.2)."""
 
 
 config = Config()

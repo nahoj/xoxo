@@ -19,8 +19,9 @@ config.prompt = lambda: $(starship prompt --status=@($?.returncode))
 # prompt_toolkit's file history. Default: $XDG_STATE_HOME/xoxo/history.
 # config.history_path = Path("~/.xoxo_history").expanduser()
 #
-# atuin: set up with a setting in a later release (`config.atuin`); until then the
-# command hooks below can feed any tool.
+# atuin (https://atuin.sh): every input goes to atuin with its status and duration, and
+# ^R becomes atuin's search. Up stays xoxo's prefix walk. Needs `atuin` on $PATH.
+config.atuin = False
 
 # --- Hooks --------------------------------------------------------------------------
 # Lists of functions the interactive prompt calls around each input it runs (not

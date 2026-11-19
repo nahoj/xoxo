@@ -46,6 +46,10 @@ class Backend(Protocol):
         """The string a child process sees for ``name``."""
         ...
 
+    def env_strings(self) -> dict[str, str]:
+        """The whole environment as a child process sees it."""
+        ...
+
     @property
     def dirstack(self) -> list[str]:
         """The directory stack, mutable (for subshells)."""

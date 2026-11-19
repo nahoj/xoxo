@@ -131,6 +131,9 @@ class FakeBackend:
         value = self.env.get(name)
         return None if value is None else str(value)
 
+    def env_strings(self) -> dict[str, str]:
+        return {name: str(value) for name, value in self.env.items()}
+
     def chdir(self, path: str) -> None:
         """Like the real backend: the process changes directory."""
         previous = os.getcwd()

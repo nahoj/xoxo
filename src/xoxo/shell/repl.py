@@ -3,6 +3,7 @@
 import sys
 import time
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from prompt_toolkit import PromptSession
 from prompt_toolkit.auto_suggest import AutoSuggestFromHistory
@@ -27,6 +28,9 @@ from xoxo.shell.lexer import XoxoLexer, make_style
 from xoxo.shell.prompt import PromptState, prompt_text
 from xoxo.syntax import SourceFile
 from xoxo.syntax.scan_cache import ScanCache
+
+if TYPE_CHECKING:
+    from xoxo.shell.atuin import AtuinHooks
 
 _SIGINT_STATUS = 128 + 2
 
@@ -93,6 +97,13 @@ class Repl:
                 self.prompt.complete_style == CompleteStyle.READLINE_LIKE
             ),
         )
+        self.atuin: AtuinHooks | None = None
+        if config.atuin:  # imported only when asked for (A§12.2)
+            from xoxo.shell import atuin
+
+            self.atuin = atuin.install(session)
+            if self.atuin is not None:
+                bindings = merge_key_bindings([bindings, self.atuin.search_binding()])
         extra_bindings = options.pop("key_bindings", None)
         if extra_bindings is not None:  # added to xoxo's, after them: they win
             bindings = merge_key_bindings([bindings, extra_bindings])

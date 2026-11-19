@@ -230,6 +230,14 @@ def test_env_and_env_str(xonsh_session: XonshBackend) -> None:
     assert xonsh_session.env_str("PATH") == os.environ["PATH"]  # detyped string
 
 
+def test_env_strings_are_what_a_child_sees(xonsh_session: XonshBackend) -> None:
+    xonsh_session.env["XOXO_TEST_VAR"] = "v"
+    strings = xonsh_session.env_strings()
+    assert strings["XOXO_TEST_VAR"] == "v"
+    assert strings["PATH"] == os.environ["PATH"]
+    assert all(isinstance(v, str) for v in strings.values())
+
+
 def test_chdir_updates_pwd_and_oldpwd(
     xonsh_session: XonshBackend, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
