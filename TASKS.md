@@ -5659,7 +5659,7 @@ Lessons:
 
 ## M14 — Next (the direction session's)
 
-- [ ] T14.0a M13 review fixes: the ^C-at-startup row that failed once under load
+- [x] T14.0a M13 review fixes: the ^C-at-startup row that failed once under load
 - [ ] T14.0b M13 review fixes: the jedi fixture waits for the warm-up thread
 
 The direction session after this review plans the rest of M14. T14.0a and T14.0b are

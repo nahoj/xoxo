@@ -734,10 +734,20 @@ def test_ctrl_c_kills_the_script_with_sigint_and_leaves_no_temp_dir(
     assert list(temp.iterdir()) == []
 
 
-def died_in_pythons_start(status: int, err: str) -> bool:
+_STARTUP_ATTEMPTS = 20
+
+
+def died_in_pythons_start(
+    status: int, err: str, *, session_started: bool = False
+) -> bool:
     """Whether a run that ``status`` says ended early printed the traceback of a ^C in
     Python's own start (site, `.pth` files, runpy, the console script's wrapper): one
-    that names no file of the package. A status of 0 is a lost ^C, never excused."""
+    that names no file of the package. CPython also ignores a `KeyboardInterrupt`
+    raised in a weakref callback ("Exception ignored", status 0): that is Python's
+    start too while ``session_started`` is false, since the entry module leaves SIGINT
+    at its default action until `start_session` has returned (T14.0a), and a lost ^C
+    after it is a bug. ``session_started``: `xoxo.shell.startup` was imported (the
+    `import time:` lines of ``PYTHONPROFILEIMPORTTIME``)."""
     import xoxo
 
     init = Path(xoxo.__file__)
@@ -745,7 +755,9 @@ def died_in_pythons_start(status: int, err: str) -> bool:
     # and nothing else), so a ^C there is Python's start too.
     named = re.findall(r'File "([^"]+)"', err)
     ours = [f for f in named if f.startswith(str(init.parent)) and Path(f) != init]
-    return status != 0 and "KeyboardInterrupt" in err and not ours
+    if "KeyboardInterrupt" not in err or ours:
+        return False
+    return status != 0 or not session_started
 
 
 @pytest.mark.parametrize("console_script", [False, True], ids=["module", "script"])
@@ -758,8 +770,9 @@ def test_ctrl_c_at_startup_is_a_silent_sigint_death(
     `KeyboardInterrupt` traceback from an import). A signal that lands in Python's own
     start, before the entry module's first line, is out of xoxo's reach (T10.0b): under
     load that start can outlast the delay (the M10 review saw 29 of 96 at 0.05 s with 16
-    starts at once on 8 cores, all in `site`, `os`, `runpy` or `abc`), so the row tries
-    again then, up to five times."""
+    starts at once on 8 cores, all in `site`, `os`, `runpy` or `abc`; T14.0a measured
+    about 6 of 10 starts at 0.05 s with the suite running beside 8 workers), so the row
+    tries again then, up to 20 times (never after a ^C in xoxo's own code)."""
     import signal
     import time
 
@@ -768,13 +781,16 @@ def test_ctrl_c_at_startup_is_a_silent_sigint_death(
     temp.mkdir()
     env = {**os.environ, **{name: str(state / name.lower()) for name in STATE_VARS}}
     env["HOME"], env["TMPDIR"] = str(state), str(temp)
+    env["PYTHONPROFILEIMPORTTIME"] = "1"  # tells how far the start got (T14.0a)
     command = [sys.executable, "-m", "xoxo"]
     if console_script:
         script = Path(sys.executable).parent / "xoxo"
         if not script.exists():
             pytest.skip("no console script next to the interpreter")
         command = [str(script)]
-    for _attempt in range(5):
+    attempts = 0
+    while True:
+        attempts += 1
         shell = subprocess.Popen(
             [*command, "-c", "sleep 5"],
             stdin=subprocess.DEVNULL,
@@ -787,12 +803,18 @@ def test_ctrl_c_at_startup_is_a_silent_sigint_death(
         )
         time.sleep(delay)
         os.killpg(shell.pid, signal.SIGINT)
-        out, err = shell.communicate(timeout=30)
-        if not died_in_pythons_start(shell.returncode, err):
+        out, raw = shell.communicate(timeout=30)
+        lines = raw.splitlines(keepends=True)
+        err = "".join(line for line in lines if not line.startswith("import time:"))
+        started = any(line.rstrip().endswith("| xoxo.shell.startup") for line in lines)
+        if attempts == _STARTUP_ATTEMPTS or not died_in_pythons_start(
+            shell.returncode, err, session_started=started
+        ):
             break
-    assert shell.returncode == -signal.SIGINT
-    assert (out, err) == ("", "")
-    assert list(temp.iterdir()) == []
+    where = f"after {attempts} attempt(s), status {shell.returncode}"
+    assert shell.returncode == -signal.SIGINT, f"{where}; stderr:\n{err}"
+    assert (out, err) == ("", ""), f"{where}; stdout {out!r}; stderr:\n{err}"
+    assert list(temp.iterdir()) == [], where
 
 
 def test_command_not_found_in_a_script(xoxo) -> None:  # type: ignore[no-untyped-def]

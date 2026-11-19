@@ -21,16 +21,32 @@ def test_version(capsys: pytest.CaptureFixture[str]) -> None:
     assert capsys.readouterr().out == f"xoxo {__version__}\n"
 
 
-def test_main_restores_pythons_sigint_handler() -> None:
-    """From another handler (the entry module's is `SIG_DFL`; `SIG_IGN` here, so that a
-    stray ^C cannot kill the test run), not from the one the test process has."""
+def test_main_leaves_sigint_alone_until_a_session_exists() -> None:
+    """T14.0a: `SIG_DFL` stays through the imports and `start_session` (a ^C raised
+    in an import lock's weakref callback is ignored by CPython and was lost); here a
+    command that starts none. `SIG_IGN` stands for the entry module's `SIG_DFL`, so
+    that a stray ^C cannot kill the test run."""
     before = signal.signal(signal.SIGINT, signal.SIG_IGN)
     try:
         with pytest.raises(SystemExit):
             main(["--version"])
-        assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
+        assert signal.getsignal(signal.SIGINT) is signal.SIG_IGN
     finally:
         signal.signal(signal.SIGINT, before)
+
+
+def test_a_script_runs_with_pythons_sigint_handler() -> None:
+    """The handler is back before the script's first statement (`guarded` needs it),
+    though the entry module leaves SIGINT at its default action (a process of its own:
+    the entry module is never imported here)."""
+    code = "import signal; print(signal.getsignal(signal.SIGINT).__name__)"
+    done = subprocess.run(
+        [sys.executable, "-m", "xoxo", "-c", code],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert (done.stdout, done.returncode) == ("default_int_handler\n", 0), done.stderr
 
 
 def test_entry_module_sets_sigint_first() -> None:

@@ -48,10 +48,11 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the ``xoxo`` command and return its exit status."""
     try:
-        import signal
-
-        # `xoxo.__main__` left SIGINT at its default action until here
-        signal.signal(signal.SIGINT, signal.default_int_handler)
+        # `xoxo.__main__` left SIGINT at its default action: it stays so while the
+        # imports and `start_session` of a script run (a ^C there is a silent death
+        # with nothing to clean, and CPython cannot lose it in an import lock's
+        # weakref callback, where it ignores a `KeyboardInterrupt`); `_catch_sigint`
+        # puts Python's handler back once the script is about to run.
         parser = _parser()
         options = parser.parse_args(sys.argv[1:] if argv is None else argv)
         return _run(parser, options)
@@ -59,6 +60,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         from xoxo.shell.execute import interrupted
 
         interrupted(None)
+
+
+def _catch_sigint() -> None:
+    """^C raises ``KeyboardInterrupt`` from here on (``guarded`` or the REPL's loop)."""
+    import signal
+
+    signal.signal(signal.SIGINT, signal.default_int_handler)
 
 
 def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
@@ -80,6 +88,7 @@ def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
     if not has_source and sys.stdin.isatty():
         return _repl(options)
     session = start_session(interactive=False, rc=False)
+    _catch_sigint()  # the session creates its temp dir lazily: nothing to clean before
     if not has_source:  # decision 69: a script on standard input
         return guarded(session, lambda: run_stdin(session))
     if options.code is None:
@@ -117,6 +126,7 @@ def _repl(options: argparse.Namespace) -> int:
     from xoxo.shell.repl import Repl
     from xoxo.shell.startup import start_session
 
+    _catch_sigint()  # rc.xo may create the temp dir: `start_session` cleans on ^C
     try:
         session = start_session(interactive=True, rc=not options.no_rc)
     except SystemExit as exit_:  # `exit N` in rc.xo

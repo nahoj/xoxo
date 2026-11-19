@@ -1771,7 +1771,7 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   (CPython ignores a `KeyboardInterrupt` raised in an import lock's weakref callback:
   "Exception ignored", then `sleep 5` ran and the status was 0). T10.0b: the entry
   module's first statement sets SIGINT to `SIG_DFL` through the built-in `_signal`
-  (no import of `enum`), and `main` puts Python's handler back as its first statement
+  (no import of `enum`), and `main` put Python's handler back as its first statement (T14.0a moved it)
   inside the guard, so a ^C before it is a silent death by SIGINT with nothing to
   clean; the console script is `xoxo.__main__:run`, so it takes the same first line.
   Python's own start (site, `.pth` files, `runpy`, the console script's wrapper) stays
@@ -1779,11 +1779,15 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   traceback at 0.05 s, 4 of 96 at 0.1 s, with 16 starts at once on 8 cores (none with
   8 at once); in 528 runs at 0.05–0.5 s every failure was there (one a lost ^C: status
   0, in the console script's wrapper). The e2e row tries again after a death whose
-  traceback names no file of the package (never after a status 0). Left: inside
-  `main`'s guard a ^C during `_run`'s imports (xonsh's, a few hundred ms) is the
-  guard's silent death, but CPython still ignores a `KeyboardInterrupt` raised in an
-  import lock's weakref callback (the lost ^C above); not seen since T10.0b. Keeping
-  `SIG_DFL` until just before the session is created would close it (§20).
+  traceback names no file of the package (never after a status 0). Left after T10.0b:
+  inside `main`'s guard a ^C during `_run`'s imports (xonsh's, a few hundred ms) was
+  still lost when CPython ignored a `KeyboardInterrupt` raised in an import lock's
+  weakref callback (T14.0a measured 1 in 150 runs at 0.2 s under load, `xoxo.cli`
+  imported: status 0 and `Exception ignored … KeyboardInterrupt`). T14.0a closes it:
+  `main` no longer restores Python's handler first; `SIG_DFL` stays through the imports
+  and `start_session` of a script (the session creates its temp dir lazily, so there
+  is nothing to clean), and `cli._catch_sigint` restores it just before `guarded`
+  (before `start_session` for the REPL, whose rc file may create the directory).
 - **Signals** (T7.8): SIGTERM and SIGHUP close the session (temp dir) and re-raise
   with the default handler, in scripts and in the REPL; SIGHUP at the REPL also sends
   SIGHUP to xonsh's jobs first (`Backend.hangup_jobs`), as bash does. The handlers
