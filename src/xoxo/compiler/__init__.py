@@ -4,9 +4,10 @@ import ast
 import linecache
 from types import CodeType
 
+from xoxo.compiler.bash_forms import explain
 from xoxo.compiler.lower import lower_module
 from xoxo.compiler.posmap import source_syntax_error
-from xoxo.syntax import SourceFile, parse
+from xoxo.syntax import SourceFile, XoxoSyntaxError, parse
 
 __all__ = ["compile_xoxo", "source_of"]
 
@@ -26,7 +27,10 @@ def compile_xoxo(src: SourceFile, *, interactive: bool) -> CodeType:
     The source is registered in ``linecache`` under its name, so tracebacks show xoxo
     lines (ARCHITECTURE.md §9.1).
     """
-    tree = lower_module(parse(src), src, interactive=interactive)
+    try:
+        tree = lower_module(parse(src), src, interactive=interactive)
+    except XoxoSyntaxError as error:
+        raise explain(error) from None
     ast.fix_missing_locations(tree)
     try:
         code = compile(tree, src.name, "exec")

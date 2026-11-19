@@ -1,0 +1,120 @@
+"""Bash forms get one message and one hint (A§11 "Bash forms"); near misses do not."""
+
+import pytest
+
+from xoxo.compiler import compile_xoxo
+from xoxo.syntax import SourceFile, XoxoSyntaxError
+
+
+def report(text: str) -> tuple[str, str | None, str]:
+    """(message, hint, the source text under the span) of the error ``text`` raises."""
+    with pytest.raises(XoxoSyntaxError) as raised:
+        compile_xoxo(SourceFile("<t>", text), interactive=True)
+    diagnostic = raised.value.diagnostic
+    span = diagnostic.span
+    return diagnostic.message, diagnostic.hint, text[span.start : span.end]
+
+
+FOR = "bash's `for … do … done` is not xoxo"
+WHILE = "bash's `while … do … done` is not xoxo"
+IF = "bash's `if … then … fi` is not xoxo"
+CASE = "bash's `case … esac` is not xoxo"
+FUNCTION = "bash's function definition is not xoxo"
+BACKQUOTE = "backquotes are reserved: command substitution is `$(…)`"
+HEREDOC = "there are no heredocs"
+LENGTH = "`${#NAME}` is bash's length"
+TYPE = "`type` starts a Python type alias, not bash's lookup"
+DOC = "(a triple-quoted string may span lines)"
+
+ROWS = [
+    # for
+    ("for f in *; do echo $f; done", FOR, "for f in …: $ echo @(f)"),
+    ("for x in a b c; do echo ${x}-1; done", FOR, "for x in …: $ echo @(x)-1"),
+    ("for f in *; do\n    echo $f\ndone", FOR, "for f in …: $ …"),
+    ("if x:\n    for f in *; do echo $f; done", FOR, "for f in …: $ echo @(f)"),
+    ("x = 1; for f in $(ls); do echo $f; done", FOR, "for f in …: $ echo @(f)"),
+    # while
+    ("while true; do echo hi; done", WHILE, "while $ true: …"),
+    ("while [ -f x ]; do sleep 1; done", WHILE, "while $ test -f x: …"),
+    ("if x:\n    while read l; do echo; done", WHILE, "while $ read l: …"),
+    # if / elif
+    ("if [ -f x ]; then echo y; fi", IF, "if $ test -f x: …"),
+    ("if [[ -f x ]]; then echo y; fi", IF, "if $ test -f x: …"),
+    ("if grep -q a f; then echo y; fi", IF, "if $ grep -q a f: …"),
+    ("if x:\n    if [ -d d ]; then ls; fi", IF, "if $ test -d d: …"),
+    ("if x:\n    $ true\nelif [ -n y ]; then ls", IF, "elif $ test -n y: …"),
+    ("x = 1; if [ -f x ]; then echo y; fi", IF, "if $ test -f x: …"),
+    # case
+    (
+        "case $x in a) echo a;; esac",
+        CASE,
+        '`match x:` then `case "a": …` on the next lines',
+    ),
+    (
+        'if x:\n    case "$mode" in fast) ls;; esac',
+        CASE,
+        '`match mode:` then `case "fast": …` on the next lines',
+    ),
+    # functions
+    ("function g() { echo hi; }", FUNCTION, "def g(): $ echo hi"),
+    ("g() { echo hi; }", FUNCTION, "def g(): $ echo hi"),
+    ("if x:\n    h() {\n        ls\n    }", FUNCTION, "def h(): $ …"),
+    # backquotes
+    ("echo `date`", BACKQUOTE, "$(date)"),
+    ("x = 1; $ echo a `uname -r` b", BACKQUOTE, "$(uname -r)"),
+    # heredocs
+    ("cat <<EOF", HEREDOC, f'cat <<< """…"""  {DOC}'),
+    ("if x:\n    $ cat <<-END", HEREDOC, f'$ cat <<< """…"""  {DOC}'),
+    # ${#NAME}
+    ("echo ${#HOME}", LENGTH, "@(len($HOME))"),
+    ("x = 1; echo ${#PATH}", LENGTH, "@(len($PATH))"),
+    # type
+    ("type ls", TYPE, "`which ls` says what a name runs"),
+    ("if x:\n    type -a git", TYPE, "`which git` says what a name runs"),
+]
+
+
+@pytest.mark.parametrize(("text", "message", "hint"), ROWS)
+def test_bash_form(text: str, message: str, hint: str) -> None:
+    assert report(text)[:2] == (message, hint)
+
+
+def test_spans_are_the_bash_word() -> None:
+    assert report("cat <<EOF")[2] == "<<EOF"
+    assert report("echo ${#HOME}")[2] == "${#HOME}"
+    assert report("type ls")[2] == "type"
+    assert report("echo `date`")[2] == "`"
+
+
+# Inputs that keep their old report, or compile.
+NEAR_MISSES_COMPILE = [
+    "for f in fs: $ echo do",
+    "$ echo for do done",
+    "echo '$((1+2))'",
+    'echo "a; then"',
+    "type X = int",
+    "type X[T] = list[T]",
+]
+
+
+@pytest.mark.parametrize("text", NEAR_MISSES_COMPILE)
+def test_near_miss_still_compiles(text: str) -> None:
+    compile_xoxo(SourceFile("<t>", text), interactive=True)
+
+
+NEAR_MISSES_ERROR = [
+    ("x = 1; if x: $ echo then", "a compound statement cannot follow `;`"),
+    ("for f in : pass", "invalid syntax"),
+    ("echo a(b", "`(` inside a word"),
+    ("for f in fs: $ echo a; do (", None),
+    ("echo 'a${#X}' )", None),
+]
+
+
+@pytest.mark.parametrize(("text", "message"), NEAR_MISSES_ERROR)
+def test_near_miss_keeps_its_report(text: str, message: str | None) -> None:
+    got = report(text)[0]
+    if message is not None:
+        assert got == message
+    assert not got.startswith("bash's")
+    assert "heredoc" not in got and "backquote" not in got and "length" not in got

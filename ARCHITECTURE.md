@@ -219,6 +219,7 @@ xoxo/
 │   ├── compiler/             xoxo AST → Python AST → code. stdlib + syntax.
 │   │   ├── __init__.py
 │   │   ├── abi.py
+│   │   ├── bash_forms.py     M14: `explain`: bash habits on a compile-error path (§11)
 │   │   ├── posmap.py
 │   │   ├── prewrite.py
 │   │   ├── lower.py          P regions: rewrite, parse, remap, substitute the holes
@@ -1602,7 +1603,7 @@ on Python 3.12, 3.13 and 3.14 (M5 review): the same reports, and Python's own ca
 tracebacks land on the xoxo source.
 
 
-### Bash forms (M14, planned)
+### Bash forms (M14; compile errors built in T14.1)
 
 What a bash or zsh user types out of habit is already an error in xoxo, or (`$((…))`) a
 command that fails. M14 makes the report say so, in one message and one hint, without
@@ -2531,6 +2532,7 @@ tests/
 │   ├── test_prewrite.py      P region → rewritten text and position map
 │   ├── test_posmap.py        position maps and syntax-error mapping
 │   ├── test_vpipes.py        spines, sentinels, folding (M6)
+│   ├── test_bash_forms.py    M14: bash form → message and hint; near misses (§11)
 │   ├── test_abi.py           every name the compiler emits exists on `Ops`
 │   ├── test_positions.py     tracebacks and syntax errors point at the xoxo span (E5)
 │   ├── test_nested.py        M9: nested lines lower as the indented Python they stand for

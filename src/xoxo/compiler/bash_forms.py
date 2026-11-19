@@ -1,0 +1,260 @@
+"""What a bash user types out of habit: one message and one hint (ARCHITECTURE.md §11).
+
+``explain`` runs on an error path only, after parsing or lowering raised: it reads the
+source line that holds the error and, when that line has the shape of a bash form,
+returns an error at the same span with the form's message and hint. Anything else
+comes back unchanged, so a line that is not a bash form keeps its report. It never
+changes what compiles. Standard library and ``syntax`` only.
+"""
+
+import re
+from collections.abc import Callable, Iterator
+
+from xoxo.syntax import Diagnostic, Span, XoxoSyntaxError
+
+__all__ = ["explain"]
+
+# What a recogniser returns: (message, hint) and, when the bash word is not at the
+# error's own span, the span of that word as (start, end) offsets in the source.
+Found = tuple[str, str | None, tuple[int, int] | None]
+
+_NAME = r"[A-Za-z_]\w*"
+_OPEN, _CLOSE = "([{", ")]}"
+
+
+def explain(error: XoxoSyntaxError) -> XoxoSyntaxError:
+    """``error`` with the message and hint of the bash form its line looks like, else
+    ``error`` itself."""
+    src, span = error.src, error.diagnostic.span
+    if not 0 <= span.start <= len(src.text):
+        return error
+    line_no, col = src.line_col(span.start)
+    line = src.line_text(line_no)
+    line_start = span.start - col
+    found = _anchored(line, col) or _statement(line, col)
+    if found is None:
+        return error
+    message, hint, where = found
+    new = Span(line_start + where[0], line_start + where[1]) if where else span
+    return XoxoSyntaxError(Diagnostic(new, message, hint), src)
+
+
+# ---------------------------------------------------------------- source scanning
+
+
+def _top_level(text: str) -> Iterator[tuple[int, str]]:
+    """(index, char) of every character outside quotes and brackets."""
+    quote = ""
+    depth = 0
+    i = 0
+    while i < len(text):
+        char = text[i]
+        if quote:
+            if char == "\\" and quote == '"':
+                i += 1
+            elif char == quote:
+                quote = ""
+        elif char in "'\"":
+            quote = char
+        elif char == "\\":
+            i += 1
+        elif char in _OPEN:
+            depth += 1
+        elif char in _CLOSE:
+            depth = max(depth - 1, 0)
+        elif depth == 0:
+            yield i, char
+        i += 1
+
+
+def _starts(line: str, col: int) -> list[int]:
+    """Where a statement may start on ``line`` at or before ``col``, latest first: the
+    first word and the word after each top-level ``;``."""
+    starts = [len(line) - len(line.lstrip())]
+    for i, char in _top_level(line):
+        if char == ";":
+            after = i + 1
+            while after < len(line) and line[after] == " ":
+                after += 1
+            starts.append(after)
+    return [s for s in reversed(starts) if s <= col]
+
+
+def _split_at(text: str, keyword: str) -> tuple[str, str] | None:
+    """``text`` cut at the first top-level ``; KEYWORD`` into (before, after the
+    keyword), or None. A python header's own colon before it means Python wrote it."""
+    for i, char in _top_level(text):
+        if char == ";":
+            match = re.match(rf";\s*{keyword}\b", text[i:])
+            if match:
+                before = text[:i].strip()
+                if _header_colon(before):
+                    return None
+                return before, text[i + match.end() :]
+    return None
+
+
+def _header_colon(text: str) -> bool:
+    """A top-level ``:`` followed by a blank or the end: a Python header, not bash."""
+    return any(
+        char == ":" and (i + 1 == len(text) or text[i + 1] == " ")
+        for i, char in _top_level(text)
+    )
+
+
+def _first_command(text: str) -> str:
+    """The text up to the first top-level ``;`` or ``}``, stripped."""
+    for i, char in _top_level(text):
+        if char in ";}":
+            return text[:i].strip()
+    return text.strip()
+
+
+# ---------------------------------------------------------------- recognisers
+
+
+def _anchored(line: str, col: int) -> Found | None:
+    """The forms that sit at the error's own position."""
+    rest = line[col:]
+    if rest.startswith("`") and (col == 0 or not line[col - 1].isalnum()):
+        end = line.find("`", col + 1)
+        if end > col + 1:
+            return (
+                "backquotes are reserved: command substitution is `$(…)`",
+                f"$({line[col + 1 : end].strip()})",
+                None,
+            )
+    if rest.startswith("<<") and not rest.startswith("<<<"):
+        match = re.match(rf"<<-?\s*(?:{_NAME}|'[^']*'|\"[^\"]*\")", rest)
+        if match:
+            before = line[:col].strip()
+            command = f"{before} " if before else ""
+            return (
+                "there are no heredocs",
+                f'{command}<<< """…"""  (a triple-quoted string may span lines)',
+                (col, col + match.end()),
+            )
+    match = re.match(rf"\$\{{#({_NAME})\}}", rest)
+    if match:
+        return (
+            "`${#NAME}` is bash's length",
+            f"@(len(${match[1]}))",
+            (col, col + match.end()),
+        )
+    return None
+
+
+def _statement(line: str, col: int) -> Found | None:
+    for start in _starts(line, col):
+        for recogniser in _STATEMENT_FORMS:
+            found = recogniser(line, start)
+            if found:
+                return found
+    return None
+
+
+def _condition(text: str) -> str:
+    """The command a bash condition stands for: `[ … ]` and `[[ … ]]` are `test`."""
+    for opening, closing in (("[[", "]]"), ("[", "]")):
+        if text.startswith(opening + " ") and text.endswith(" " + closing):
+            return "test " + text[len(opening) : -len(closing)].strip()
+    return text
+
+
+def _for(line: str, start: int) -> Found | None:
+    match = re.match(rf"for\s+({_NAME})\s+in\b(.*)", line[start:])
+    if not match:
+        return None
+    cut = _split_at(match[2], "do")
+    if cut is None:
+        return None
+    name = match[1]
+    body = _first_command(cut[1])
+    body = re.sub(rf"\$\{{{name}\}}|\${name}\b", f"@({name})", body)
+    return (
+        "bash's `for … do … done` is not xoxo",
+        f"for {name} in …: $ {body or '…'}",
+        None,
+    )
+
+
+def _while(line: str, start: int) -> Found | None:
+    match = re.match(r"while\s+(.*)", line[start:])
+    if not match:
+        return None
+    cut = _split_at(match[1], "do")
+    if cut is None or not cut[0]:
+        return None
+    return (
+        "bash's `while … do … done` is not xoxo",
+        f"while $ {_condition(cut[0])}: …",
+        None,
+    )
+
+
+def _if(line: str, start: int) -> Found | None:
+    match = re.match(r"(if|elif)\s+(.*)", line[start:])
+    if not match:
+        return None
+    cut = _split_at(match[2], "then")
+    if cut is None or not cut[0]:
+        return None
+    return (
+        "bash's `if … then … fi` is not xoxo",
+        f"{match[1]} $ {_condition(cut[0])}: …",
+        None,
+    )
+
+
+def _case(line: str, start: int) -> Found | None:
+    match = re.match(r"case\s+(\S+)\s+in\b(.*)", line[start:])
+    if not match:
+        return None
+    word = re.sub(r"^[\"']?\$\{?(\w+)\}?[\"']?$", r"\1", match[1])
+    pattern = re.match(r"\s*\(?\s*([\w.-]+)\s*\)", match[2])
+    label = pattern[1] if pattern else "…"
+    return (
+        "bash's `case … esac` is not xoxo",
+        f'`match {word}:` then `case "{label}": …` on the next lines',
+        None,
+    )
+
+
+def _function(line: str, start: int) -> Found | None:
+    match = re.match(
+        rf"(?:function\s+({_NAME})\s*(?:\(\s*\))?|({_NAME})\s*\(\s*\))\s*\{{(.*)",
+        line[start:],
+    )
+    if not match:
+        return None
+    name = match[1] or match[2]
+    body = _first_command(match[3])
+    return (
+        "bash's function definition is not xoxo",
+        f"def {name}(): $ {body or '…'}",
+        None,
+    )
+
+
+def _type(line: str, start: int) -> Found | None:
+    segment = _first_command(line[start:])
+    match = re.match(r"type\s+(.+)", segment)
+    if not match or "=" in match[1]:
+        return None
+    words = [w for w in match[1].split() if not w.startswith("-")]
+    name = words[0] if words else "NAME"
+    return (
+        "`type` starts a Python type alias, not bash's lookup",
+        f"`which {name}` says what a name runs",
+        (start, start + 4),
+    )
+
+
+_STATEMENT_FORMS: tuple[Callable[[str, int], Found | None], ...] = (
+    _for,
+    _while,
+    _if,
+    _case,
+    _function,
+    _type,
+)

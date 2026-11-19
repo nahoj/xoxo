@@ -5661,7 +5661,7 @@ Lessons:
 
 - [x] T14.0a M13 review fixes: the ^C-at-startup row that failed once under load
 - [x] T14.0b M13 review fixes: the jedi fixture waits for the warm-up thread
-- [ ] T14.1 Bash forms in a statement: one message and one hint after a syntax error
+- [x] T14.1 Bash forms in a statement: one message and one hint after a syntax error
 - [ ] T14.2 Bash names and `$((…))`: hints on the not-found line
 - [ ] T14.3 M14 end to end
 
