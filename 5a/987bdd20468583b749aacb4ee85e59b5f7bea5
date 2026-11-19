@@ -1,0 +1,29 @@
+tests/e2e/test_pty.py
+  s_6c29f50156cd3e::t_5a8d985af9c357 215-216
+  s_6c29f50156cd3e::t_dc66b14bf56118 196-214,217-258
+tests/e2e/README.md
+  s_6c29f50156cd3e::t_16d746e709c7d6 186-197
+ARCHITECTURE.md
+  s_6c29f50156cd3e::t_f9e7112f0aa2dc 2930
+NOTES/STATUS.md
+  s_6c29f50156cd3e::t_f9e7112f0aa2dc 6-7,27
+TASKS.md
+  s_6c29f50156cd3e::t_f9e7112f0aa2dc 74
+  s_6c29f50156cd3e::t_16d746e709c7d6 5666
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5a987bdd20468583b749aacb4ee85e59b5f7bea5",
+  "prompts": {},
+  "sessions": {
+    "s_6c29f50156cd3e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b70495b-4cd8-4025-b30a-dafda233ac75",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
