@@ -5244,7 +5244,7 @@ Lessons:
 
 ## M13 — Next (the direction session's)
 
-- [ ] T13.0a M12 review fixes: a jedi job outlives its test
+- [x] T13.0a M12 review fixes: a jedi job outlives its test
 
 The direction session after this review plans the rest of M13 from the author's
 priorities of 2026-11-19 (`NOTES/2026-11-19_author-notes.md`; NOTES/STATUS.md). T13.0a

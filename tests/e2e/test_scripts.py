@@ -2,6 +2,7 @@
 
 import contextlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -739,8 +740,12 @@ def died_in_pythons_start(status: int, err: str) -> bool:
     that names no file of the package. A status of 0 is a lost ^C, never excused."""
     import xoxo
 
-    package = str(Path(xoxo.__file__).parent)
-    return status != 0 and "KeyboardInterrupt" in err and package not in err
+    init = Path(xoxo.__file__)
+    # `xoxo/__init__.py` runs before any handler of xoxo's exists (it imports `typing`
+    # and nothing else), so a ^C there is Python's start too.
+    named = re.findall(r'File "([^"]+)"', err)
+    ours = [f for f in named if f.startswith(str(init.parent)) and Path(f) != init]
+    return status != 0 and "KeyboardInterrupt" in err and not ours
 
 
 @pytest.mark.parametrize("console_script", [False, True], ids=["module", "script"])

@@ -297,6 +297,13 @@ ERRORS = [
         "the `if` of line 1 has its `else` already",
         None,
     ),
+    (
+        # found by fuzzing: the head is the last token (a line of a lone backslash)
+        "@ if a:  \n \\\n",
+        "",
+        "the block of `if` (line 1) must be indented past its column 2",
+        "indent it to column 6",
+    ),
     # E4: no header of the line takes the clause
     (
         "if a: with l: x() except E: y()",

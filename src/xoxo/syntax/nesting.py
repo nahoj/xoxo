@@ -162,7 +162,10 @@ class _Plan:
             f"must be indented past its column {column}"
         )
         hint = f"indent it to column {column + 4}"
-        self.report(self.tokens[head.marker + 1], message, hint)
+        # The marker can be the last token (a line of only a continuation backslash).
+        self.report(
+            self.tokens[min(head.marker + 1, len(self.tokens) - 1)], message, hint
+        )
 
     # --- clause lines --------------------------------------------------------------
 

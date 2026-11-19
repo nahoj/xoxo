@@ -209,6 +209,23 @@ def reset() -> None:
         _cache = None
 
 
+def drain(timeout: float) -> bool:
+    """Wait until every job submitted so far has ended (for tests): a job that a test's
+    timeout left running would change the process's descriptors and recursion limit
+    under the next test. True when they ended in time, or there is no worker. The
+    worker runs jobs in order, so an empty job ends after all earlier ones; nothing is
+    cancelled."""
+    with _lock:
+        worker = _worker
+    if worker is None:
+        return True
+    try:
+        worker.submit(lambda: ()).result(timeout)
+    except TimeoutError:
+        return False
+    return True
+
+
 def _run(source: str, line: int, column: int) -> _Names:
     """In the worker thread: jedi's completions at a position of the source."""
     script = _jedi.Script(source, environment=_environment)

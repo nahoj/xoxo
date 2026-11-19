@@ -331,6 +331,8 @@ def test_a_pipeline_goes_through_the_waitpid_wrapper(
         return installed(*args, **kwargs)  # type: ignore[arg-type]
 
     monkeypatch.setattr(jobs, "proc_untraced_waitpid", spy)
-    cmds = [Command(("true",)), Command(("true",))]
+    # Commands that outlive the start: with `true`, a loaded machine lets both exit
+    # before xonsh looks at them, it never calls waitpid, and the spy sees nothing.
+    cmds = [Command(("sleep", "0.3")), Command(("sleep", "0.3"))]
     assert xonsh_session.start(cmds, background=False).wait() == (0, 0)
     assert calls

@@ -2,6 +2,7 @@
 
 import os
 import pwd
+import sys
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
@@ -137,3 +138,17 @@ def isolated_history(tmp_path: Path) -> Iterator[Path]:
         yield config.history_path
     finally:
         config.history_path = saved
+
+
+@pytest.fixture(autouse=True)
+def no_jedi_job_outlives_its_test() -> Iterator[None]:
+    """After the test, waits for the jedi worker's pending jobs (T13.0a). A job that a
+    test's timeout left running goes on in the ``xoxo-jedi`` thread while the next test
+    of the same xdist worker runs: measured, it changes the process's open descriptors
+    (4 to 5) and its recursion limit (1000 to 3000, jedi's ``higher_recursion_limit``),
+    which failed ``test_no_descriptor_leaks`` once and made Hypothesis warn. Does
+    nothing when the provider was never imported."""
+    yield
+    module = sys.modules.get("xoxo.completion.providers.jedi")
+    if module is not None and not module.drain(30.0):
+        pytest.fail("a jedi job is still running 30 s after this test ended")

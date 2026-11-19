@@ -443,6 +443,29 @@ def test_a_slow_jedi_is_a_marker_and_its_answer_is_kept(
     assert len(calls) == 1  # answered from the cache
 
 
+def test_drain_waits_for_a_job_that_is_running(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    release = threading.Event()
+
+    def run(source: str, line: int, column: int) -> tuple[tuple[str, str], ...]:
+        release.wait(30)
+        return ()
+
+    monkeypatch.setattr(provider, "_run", run)
+    provider._infer(("x", 1, 1))
+    try:
+        assert provider.drain(0.05) is False
+    finally:
+        release.set()
+    assert provider.drain(5.0) is True
+
+
+def test_drain_with_no_worker_is_true(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(provider, "_worker", None)
+    assert provider.drain(0.05) is True
+
+
 def test_the_same_text_while_the_job_runs_waits_for_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -2298,7 +2298,11 @@ Study §4.4's "jedi path", designed by the M7 review and measured by T8.3
   provider submits the shadow and waits up to `config.completion_timeout`; on timeout it
   returns the marker `python: jedi timed out` (P4) and leaves the job running; its
   answer is kept in a one-entry cache keyed by the shadow source, so the next Tab on
-  the same text answers at once. jedi cannot be cancelled; ptk runs one completion at
+  the same text answers at once. `drain(timeout)` (for tests, like `reset`) submits an
+  empty job and waits for it, so it ends after every earlier job; `tests/conftest.py`'s
+  autouse fixture calls it after each test, because a job left running changes the
+  process's descriptors and recursion limit (jedi's `higher_recursion_limit`) under the
+  next test of the worker (T13.0a). jedi cannot be cancelled; ptk runs one completion at
   a time, so at most one request waits behind a running job. The GIL: jedi competes
   with the UI thread in 5 ms slices, so typing stays live (an F6 row with a slow jedi);
   the cycle collector is the exception, it holds the GIL for a whole collection (up to
@@ -2372,7 +2376,8 @@ statements in one `xoxo -c` run; behaviour that `Ops` over `FakeBackend` or
 
 ```
 tests/
-├── conftest.py               markers (e2e, perf), fixtures: FakeBackend, FakeSources, xonsh_session
+├── conftest.py               markers (e2e, perf), fixtures: FakeBackend, FakeSources, xonsh_session,
+│                             the autouse drain of the jedi worker (T13.0a)
 ├── fakes.py                  FakeBackend (records Commands, scripted statuses), FakeSources
 ├── cases.py                  shared tables: SPEC §14 and §12 examples, review P6/P2 pairs
 ├── test_layers.py            import rules of §5.2
