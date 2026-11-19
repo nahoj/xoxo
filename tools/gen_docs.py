@@ -2,6 +2,7 @@
 
     uv run python tools/gen_docs.py            write XONSH.md and docs/xonsh.html
     uv run python tools/gen_docs.py --check    exit 1 and name the stale files
+    uv run python tools/gen_docs.py --pending  what waits for the author
 
 The TOML is the source (ARCHITECTURE.md section 16.1, decision 107). Standard library
 only: this script is run by hand and by `tests/test_docs.py`, with nothing to install.
@@ -10,6 +11,7 @@ only: this script is run by hand and by `tests/test_docs.py`, with nothing to in
 from __future__ import annotations
 
 import json
+import re
 import sys
 import tomllib
 from pathlib import Path
@@ -411,17 +413,95 @@ def render_all(data: dict[str, Any] | None = None) -> dict[str, str]:
     return {"XONSH.md": render_md(data), "docs/xonsh.html": render_html(data)}
 
 
+# --- what waits for the author ---------------------------------------------------
+
+PENDING_TAGS = ("open", "agent")  # [open] first
+_HEADING = re.compile(r"^###\s+(.*?)\s+\[([a-z][a-z-]*)\]\s*$")
+_ROW_TAG = re.compile(r"\|\s*\[([a-z][a-z-]*)\]\s*\|\s*$")
+_DECISIONS = re.compile(r"\bdecisions?\s+(\d+(?:(?:,\s*|\s+and\s+)\d+)*)")
+
+
+def _numbers(text: str) -> list[int]:
+    found = {int(n) for m in _DECISIONS.findall(text) for n in re.findall(r"\d+", m)}
+    return sorted(found)
+
+
+def _entry(page: str, label: str, tag: str, numbers: list[int]) -> tuple[str, str]:
+    refs = " (" + " ".join(f"#{n}" for n in numbers) + ")" if numbers else ""
+    return tag, f"{page}: {label} [{tag}]{refs}"
+
+
+def pending_pages(pages: dict[str, str]) -> list[tuple[str, str]]:
+    """(tag, line) for every ``[agent]`` and ``[open]`` section (a ``###`` heading
+    ending with the tag) and table row (a last cell with the tag) of the given pages
+    (name -> text). Decision numbers are those the section's own text names."""
+    found: list[tuple[str, str]] = []
+    for name, text in pages.items():
+        label: str | None = None
+        tag = ""
+        body: list[str] = []
+        fence = False
+        for line in [*text.splitlines(), "# end"]:
+            if line.startswith(("```", "~~~")):
+                fence = not fence
+            if fence:
+                continue
+            if line.startswith("#"):
+                if label is not None and tag in PENDING_TAGS:
+                    found.append(_entry(name, label, tag, _numbers(" ".join(body))))
+                m = _HEADING.match(line)
+                label, tag, body = (m.group(1), m.group(2), []) if m else (None, "", [])
+            elif line.startswith("|") and (m := _ROW_TAG.search(line)):
+                if m.group(1) in PENDING_TAGS:
+                    cell = line.strip().strip("|").split("|")[0].strip()
+                    found.append(_entry(name, cell, m.group(1), _numbers(line)))
+            else:
+                body.append(line)
+    return found
+
+
+def pending_rows(data: dict[str, Any]) -> list[tuple[str, str]]:
+    found: list[tuple[str, str]] = []
+    for row in data.get("row", []):
+        tag = row.get("tag")
+        if tag in PENDING_TAGS:
+            label = str(row.get("topic") or row["xoxo"]).replace("\n", " ")
+            if len(label) > 60:
+                label = label[:57] + "..."
+            found.append(_entry("docs/xonsh.toml", label, tag, list(row["decisions"])))
+    return found
+
+
+def pending(data: dict[str, Any]) -> list[str]:
+    """The lines of ``--pending``: [open] first, then [agent], then the count."""
+    pages = {
+        f"docs/{p.name}": p.read_text(encoding="utf-8")
+        for p in sorted((ROOT / "docs").glob("*.md"))
+    }
+    entries = pending_pages(pages) + pending_rows(data)
+    lines = [line for t in PENDING_TAGS for tag, line in entries if tag == t]
+    counts = {t: sum(1 for tag, _ in entries if tag == t) for t in PENDING_TAGS}
+    lines.append(
+        f"{len(entries)} waiting: {counts['open']} [open], {counts['agent']} [agent]"
+    )
+    return lines
+
+
 def main(argv: list[str]) -> int:
     check = "--check" in argv
-    unknown = [a for a in argv if a not in ("--check", "xonsh")]
-    if unknown:
-        print(f"usage: {COMMAND} [--check]", file=sys.stderr)
+    show_pending = "--pending" in argv
+    unknown = [a for a in argv if a not in ("--check", "--pending", "xonsh")]
+    if unknown or (check and show_pending):
+        print(f"usage: {COMMAND} [--check | --pending]", file=sys.stderr)
         return 2
     data = load()
     errors = validate(data)
     if errors:
         print("docs/xonsh.toml:", *errors, sep="\n  ", file=sys.stderr)
         return 1
+    if show_pending:
+        print(*pending(data), sep="\n")
+        return 0
     files = render_all(data)
     if check:
         stale = [

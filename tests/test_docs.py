@@ -276,3 +276,65 @@ def test_tag_check(tmp_path: Path, text: str, errors: list[str]) -> None:
     page = tmp_path / "p.md"
     page.write_text(text)
     assert [e.split(": ", 2)[-1] for e in tag_errors(page)] == errors
+
+
+# --- --pending -----------------------------------------------------------------------
+
+_FIXTURE = """\
+# Page
+
+### Fine [author]
+
+Text.
+
+### Waits [agent]
+
+Rules: decisions 12 and 34.
+
+### Asks [open]
+
+Interim; see decision 7.
+
+### Plain
+
+```
+### Not a heading [open]
+```
+
+| Key | What | Tag |
+|---|---|---|
+| A | one | [author] |
+| B | two, decision 9 | [agent] |
+"""
+
+
+def test_pending_lists_open_first_then_agent() -> None:
+    entries = gen.pending_pages({"docs/p.md": _FIXTURE})
+    lines = [line for t in gen.PENDING_TAGS for tag, line in entries if tag == t]
+    assert lines == [
+        "docs/p.md: Asks [open] (#7)",
+        "docs/p.md: Waits [agent] (#12 #34)",
+        "docs/p.md: B [agent] (#9)",
+    ]
+
+
+def test_pending_rows_of_the_toml() -> None:
+    data = {
+        "row": [
+            {"xoxo": "a", "topic": "T", "tag": "agent", "decisions": [3, 4]},
+            {"xoxo": "b", "tag": "author", "decisions": [1]},
+            {"xoxo": "c", "decisions": []},
+        ]
+    }
+    assert gen.pending_rows(data) == [("agent", "docs/xonsh.toml: T [agent] (#3 #4)")]
+
+
+def test_pending_ends_with_the_count() -> None:
+    lines = gen.pending(gen.load())
+    assert re.fullmatch(r"\d+ waiting: \d+ \[open\], \d+ \[agent\]", lines[-1])
+
+
+@pytest.mark.parametrize("name, limit", [("README.md", 100), ("NOTES/STATUS.md", 30)])
+def test_short_files_stay_short(name: str, limit: int) -> None:
+    lines = (ROOT / name).read_text(encoding="utf-8").splitlines()
+    assert len(lines) <= limit, f"{name} has {len(lines)} lines, the limit is {limit}"

@@ -5250,7 +5250,7 @@ Lessons:
 - [x] T13.2 atuin: `config.atuin` records each input; ^R is atuin's search
 - [x] T13.3 The differences from xonsh as data: `docs/xonsh.toml`, `XONSH.md`, `docs/xonsh.html`
 - [x] T13.4 `docs/`: five small pages, each section tagged
-- [ ] T13.5 A short README, a short STATUS, `--pending`
+- [x] T13.5 A short README, a short STATUS, `--pending`
 - [ ] T13.6 M13 end to end
 
 Planned by the direction session after M12 (2026-11-19) from the author's priorities of
