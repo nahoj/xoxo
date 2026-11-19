@@ -29,9 +29,12 @@ def complete(tmp_path: Path, tmp_path_factory: pytest.TempPathFactory):  # type:
     # Host variables starting with HOM (HOMEBREW_* on GitHub runners) would
     # join HOME in the `$HOM` completion.
     inherited = {k: v for k, v in os.environ.items() if not k.startswith("HOM")}
-    env = {**inherited, **{name: str(state / name.lower()) for name in STATE_VARS}}
-    env["HOME"] = str(state)
-    env["TMPDIR"] = str(tmp_path_factory.mktemp("tmp"))
+    env = {
+        **inherited,
+        **{name: str(state / name.lower()) for name in STATE_VARS},
+        "HOME": str(state),
+        "TMPDIR": str(tmp_path_factory.mktemp("tmp"))
+    }
     env["PATH"] = f"{bin_dir}:{env['PATH']}"
 
     def run(text: str, cursor: int | None = None) -> dict[str, Any]:

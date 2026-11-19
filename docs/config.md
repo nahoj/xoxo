@@ -65,7 +65,7 @@ in xonsh syntax.
 .venv/bin/activate`, or `source-xonsh .venv/bin/activate.xsh` when it has one (it also
 gives `deactivate`).
 
-### Libraries at the prompt [agent]
+### Libraries at the prompt
 
 Imports come from xoxo's own environment. Install libraries with it:
 
