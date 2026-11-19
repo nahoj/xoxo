@@ -43,8 +43,9 @@ review.
 - **Clean code.** One concern per module as in A§5.3; respect the import rules of A§5.2
   (`tests/test_layers.py` enforces them). When a change does not fit the current
   structure, restructure instead of piling on. Type every public function.
-- **Python versions.** Python 3.14 only (decision 6, T12.0c): one suite, no second
-  environment.
+- **Python versions.** 3.13 and 3.14 (decision 6). `-m perf` runs on 3.14 only. The
+  last task of a milestone and its review also run the suite on 3.13:
+  `UV_PROJECT_ENVIRONMENT=/tmp/xoxo-py313 uv run --python 3.13 pytest -n auto`.
 - **Parallel tests.** Parametrize ids must not depend on the hash seed (no `repr` of a
   set: sort it), or xdist's workers collect different tests. A test that fails only
   under `-n` is fixed; if it cannot be, pin it with `@pytest.mark.xdist_group("name")`

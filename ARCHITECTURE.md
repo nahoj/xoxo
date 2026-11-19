@@ -142,7 +142,7 @@ in xonsh's job table; there is no background Python evaluation in the MVP (§17,
 - The current destination is a swap of file descriptors 0/1/2 (`os.dup2`) for the
   dynamic extent, not a `ContextVar` plus `sys.stdout` proxy (E4).
 - Own prompt_toolkit REPL; xonsh's terminal setup and job control are reused (E6, E8).
-- Python ≥ 3.14 (decision 6), so the scanner's PEP 701 f-string lexing and `ast.parse` agree.
+- The supported Pythons (decision 6) all have PEP 701, so the scanner's PEP 701 f-string lexing and `ast.parse` agree.
 - Failure rules (OPEN-8), `&&`/`||` operands (OPEN-I/J), `&` (R1) follow the spec
   review's recommendations; see §17.
 
@@ -822,9 +822,9 @@ spec).
 
 ### 7.4 P text
 
-- Strings: `pylex` lexes every Python string form with PEP 701 rules (Python ≥ 3.14, so
-  it matches `ast.parse`). Inside f-string fields, xoxo forms `$NAME` are recognized; the
-  MVP rejects `$(` and `$ ` inside fields ("not implemented yet"). `![` and `!(` there
+- Strings: `pylex` lexes every Python string form with PEP 701 rules, which every
+  supported Python's `ast.parse` follows (decision 6). Inside f-string fields, xoxo
+  forms `$NAME` are recognized; the MVP rejects `$(` and `$ ` inside fields ("not implemented yet"). `![` and `!(` there
   are left to Python, whose own error is "f-string: valid expression required before
   '!'" (`!` starts a conversion in a field): accepted in the M6 review, since the text
   was never legal Python and the caret is on the `!`.
@@ -2599,8 +2599,9 @@ are documented in `tests/e2e/README` for releases; they are not part of CI.
 ## 16. Tooling
 
 - **uv** drives everything; no mise (uv covers Python, the venv and the tools).
-- **Build**: hatchling. **Python**: `requires-python = ">=3.14"` (3.12 and 3.13 were
-  dropped on 2026-11-18, T12.0c; the 3.12 measurements below are history).
+- **Build**: hatchling. **Python**: decision 6. mypy's `python_version` and ruff's
+  `target-version` are the lowest supported version, so a newer API or syntax is
+  flagged unless guarded.
 - **Dependencies**: `xonsh==0.25.*`, `prompt_toolkit>=3.0.50`; M8: `jedi>=0.19`
   (§13.9; pure Python, with `parso`). The xonsh pin moves only with a passing
   `test_xonsh_compat.py`.
@@ -2615,7 +2616,7 @@ are documented in `tests/e2e/README` for releases; they are not part of CI.
   `addopts = "-m 'not perf'"`.
 - **Entry point**: `[project.scripts] xoxo = "xoxo.__main__:run"` (T10.0b: the
   entry module's first line sets SIGINT's default action, §12 "Scripts").
-- **CI** (`.github/workflows/test.yml`, from the template): Linux, Python 3.14;
+- **CI** (`.github/workflows/test.yml`, from the template): Linux, the suite on each supported Python, `-m perf` on the newest;
   `uv sync`, `uv run ruff check`, `uv run ruff format --check`, `uv run mypy src`,
   `uv run pytest`, then `uv run pytest -m perf`. macOS later.
 
@@ -2722,7 +2723,7 @@ spec). Everything is chosen to be cheap to change later.
 | 3 | Current destination | §3.3, §12 | fd 0/1/2 swap with `dup2` for the dynamic extent; flush `sys.stdout` before each pipeline. No `ContextVar`/`sys.stdout` proxy. | E4; covers children, `print`, aliases at once (review R2). Output of other user threads during a capture goes to the capture. | yes (§12 wording) |
 | 4 | REPL | – | Own ptk `PromptSession`; reuse xonsh terminal/job control only. | `PromptToolkitShell` is tied to the execer in `default`, `_push`, the Enter binding and its completer (E6, E8). | no |
 | 5 | History | §13; `docs/interactive.md` | prompt_toolkit's defaults only: `FileHistory`, `AutoSuggestFromHistory`, its search; no xonsh history backend, nothing beyond (author, 2026-11-16: uses atuin). | Simple; xonsh's history is coupled to its shell. | no (author) |
-| 6 | Python version | §6, completion S2 | `>=3.14` (the author, 2026-11-18: xoxo follows xonsh, tested up to 3.14; 3.12 and 3.13 dropped, T12.0c). | PEP 701 lexing matches `ast.parse` on the one supported version; no spec change needed for rule 1. | no |
+| 6 | Python version | §6, completion S2 | `>=3.13` (the author: 3.12 dropped on 2026-11-18, T12.0c, its measurements in §13 are history; 3.13 kept on 2026-11-19, its suite run but not `-m perf`). | PEP 701 lexing matches `ast.parse` on both versions (a t-string is 3.14's: Python's own error on 3.13); no spec change needed for rule 1. | no |
 | 7 | `&&`/`\|\|` legality and P operands | §3.1, §7, OPEN-I, OPEN-J (blocker C1); `docs/language.md` | List context (review C1); an operand followed by `&&`/`\|\|` must end in U; `@ X` only as last operand; OPEN-I disappears. | review O-IJ; `make && @ notify()` still works. | yes |
 | 8 | `L &` | §4.2 (blocker R1); `docs/language.md` | `&` only on a statement that is one pipeline of commands; the same restriction for `!(p)` (decision 57, was `?(p &)`). `a && b &`, `( … ) &` are errors. | cwd is process-global; no fork (review R1). | yes |
 | 9 | OPEN-A | §4.1 | Whole list. | spec draft, review | no |

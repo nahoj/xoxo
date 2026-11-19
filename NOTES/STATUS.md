@@ -4,6 +4,7 @@ Since you left (M14 review, 2026-11-19):
 - M14 accepted: bash habits (`for …; do`, `if [ ]; then`, `$((1+2))`, `<<EOF`, `type ls`,
   `d["a"]`) get one message and one hint. A ^C lost at a script's start is fixed (T14.0a).
 - Left (M15 fixes): `do`/`then` on the next line, `$(( 1 + 2 ))` with blanks, `for ((`.
+- Python 3.13 supported again (your call, 2026-11-19): suite on 3.13 and 3.14, perf on 3.14.
 
 ## What I need from you
 
@@ -16,10 +17,7 @@ Since you left (M14 review, 2026-11-19):
 - **94**: the mode after a colon (Python now). Also open: 85, 67, 68 (`ARCHITECTURE.md` §17).
 - Interims you may change: atuin off by default and no Up binding (106); the six
   reason names of `docs/xonsh.toml` (107); the four tags (108).
-
-## By hand
-
-- Scenario 11 of `tests/e2e/README.md` (toolbar markers) in a real terminal.
+- By hand: scenario 11 of `tests/e2e/README.md` (toolbar markers) in a real terminal.
 
 ## Resuming (for agents)
 
@@ -27,4 +25,5 @@ Since you left (M14 review, 2026-11-19):
   M15), then the direction session plans the rest of M15.
 - Manual runs: temp `HOME`/`XDG_*`/`TMPDIR` given to xoxo only (never to `uv`); agent-tui:
   variables inside the command, `echo $HOME` first. `-m perf` for budgeted paths and at a
-  milestone's end; seeds 1-6 after a scanner change; `pytest -n auto` (`-m perf` serial).
+  milestone's end; seeds 1-6 after a scanner change; `pytest -n auto` (`-m perf` serial);
+  the 3.13 suite at a milestone's end (TASKS Conventions).

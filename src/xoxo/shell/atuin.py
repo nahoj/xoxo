@@ -1,9 +1,11 @@
 """atuin: its history of each input, and its search on ^R (ARCHITECTURE.md §12.2)."""
 
+import os
 import shutil
 import subprocess
 import sys
 import threading
+import time
 import uuid
 from typing import Any
 
@@ -117,6 +119,18 @@ def _apply(buffer: Buffer, choice: str) -> None:
         handle_enter(buffer)
 
 
+def uuid7_hex() -> str:
+    """A UUIDv7 as atuin makes its session ids. ``uuid.uuid7`` is new in 3.14; on 3.13
+    the same layout (RFC 9562): 48 bits of Unix milliseconds, the version, random bits,
+    the variant."""
+    if sys.version_info >= (3, 14):
+        return uuid.uuid7().hex
+    value = (time.time_ns() // 1_000_000) << 80 | int.from_bytes(os.urandom(10))
+    value = value & ~(0xF << 76) | 0x7 << 76  # version 7
+    value = value & ~(0x3 << 62) | 0x2 << 62  # variant 10
+    return f"{value:032x}"
+
+
 def install(session: Session) -> AtuinHooks | None:
     """Set the session id, add the two hooks to ``config`` (once), and return them;
     None, with one line, when ``atuin`` is not on the session's ``$PATH``."""
@@ -130,7 +144,7 @@ def install(session: Session) -> AtuinHooks | None:
         session.backend.env_str("ATUIN_SESSION") is None
         or session.backend.env_str("ATUIN_SHLVL") != shlvl
     ):
-        env["ATUIN_SESSION"] = uuid.uuid7().hex
+        env["ATUIN_SESSION"] = uuid7_hex()
         env["ATUIN_SHLVL"] = shlvl
     hooks = AtuinHooks(session, path)
     before: Any = hooks.before

@@ -7,7 +7,7 @@ name = "xoxo"
 dynamic = ["version"]
 description = "A shell language mixing Unix shell syntax and Python, built on the xonsh runtime."
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.13"
 dependencies = [
     "xonsh==0.25.*",
     "prompt_toolkit>=3.0.50",
@@ -41,8 +41,7 @@ filterwarnings = ["error:.*use of forkpty\\(\\) may lead to deadlocks:Deprecatio
 
 [tool.ruff]
 extend-exclude = ["*.md"]
-# Not 3.14: its deferred annotations and unparenthesised `except A, B` (PEP 758) would
-# make ruff rewrite the whole code base; adopting them is a task of its own (T12.0c).
+# The lowest supported version (decision 6): no syntax new in 3.14.
 target-version = "py313"
 
 [tool.ruff.lint]
@@ -56,6 +55,8 @@ select = ["E", "F", "B", "I", "UP", "SIM", "TCH", "RUF"]
 
 [tool.mypy]
 strict = true
+# The lowest supported version: an API new in 3.14 must be guarded (decision 6).
+python_version = "3.13"
 files = ["src"]
 
 [[tool.mypy.overrides]]

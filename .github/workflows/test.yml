@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.14"]
+        python-version: ["3.13", "3.14"]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -25,6 +25,8 @@ jobs:
       - run: uv run ruff format --check
       - run: uv run mypy src
       - run: uv run pytest -n auto
-      # The latency budgets run serially (-n is refused with -m perf). carapace is not installed on the runner: its tests skip,
-      # and completion falls back to paths.
+      # The latency budgets run serially (-n is refused with -m perf), on 3.14 only.
+      # carapace is not installed on the runner: its tests skip, and completion falls
+      # back to paths.
       - run: uv run pytest -m perf
+        if: matrix.python-version == '3.14'

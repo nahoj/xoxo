@@ -193,7 +193,7 @@ tree come from an interrupted earlier attempt at the first unticked task of your
 read the diff, continue it if sound, else \`git stash\` it and say so.
 Per task: implement exactly what it says (what it does not cover stays "not implemented
 yet"); run the checks the conventions require (seeds 1-6 after a change in syntax/,
-compiler/ or completion/; \`-m perf\` where the conventions ask);
+compiler/ or completion/; \`-m perf\` and the 3.13 suite where the conventions ask);
 commit \`T<id>: <title>\` with a short body (what, deviations, why) and the trailer, the
 checkbox ticked in the same commit. Small factual corrections to ARCHITECTURE.md go in
 the task's commit; design changes do not. Interactive behaviour: agent-tui (Skill tool,
@@ -254,7 +254,7 @@ Arbitrations: ${arbitrations.length ? arbitrations.join('\n---\n') : '(none)'}
 Job:
 1. Review against TASKS and ARCHITECTURE: correctness, layering, duplication, dead code,
    test quality, everyday-shell experience. Try the real program (\`uv run xoxo -c\`,
-   scripts, the REPL through agent-tui). Run the full suite, \`-m perf\` and seeds
+   scripts, the REPL through agent-tui). Run the full suite, \`-m perf\`, the 3.13 suite and seeds
    1-6; report a flaky test as a finding. Judge each deviation: accept and
    record it, or make it a fix.
 2. ARCHITECTURE.md: deviations, the "Updated after…" line, §17 rows with Confirm values.

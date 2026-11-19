@@ -23,7 +23,8 @@ def spawn_on_a_pty(cwd: Path, env: dict[str, str]) -> tuple[int, int]:
     terminal is a new pty; returns (pid, the master's fd). Not ``pty.fork()``: the test
     process has threads, and Python code would run in the forked child (Python warns).
     ``setsid`` comes before the file actions, so opening the slave makes it the child's
-    controlling terminal; ``sh`` only changes directory and execs."""
+    controlling terminal; ``sh`` only changes directory and execs. Where ``posix_spawn``
+    has no ``setsid`` (uv's 3.13 build), ``setsid --ctty`` stands in."""
     master, slave = os.openpty()
     try:
         name = os.ttyname(slave)
@@ -40,7 +41,19 @@ def spawn_on_a_pty(cwd: Path, env: dict[str, str]) -> tuple[int, int]:
             str(cwd),
             sys.executable,
         ]
-        pid = os.posix_spawn("/bin/sh", script, env, file_actions=actions, setsid=True)
+        try:
+            pid = os.posix_spawn(
+                "/bin/sh", script, env, file_actions=actions, setsid=True
+            )
+        except (
+            NotImplementedError
+        ):  # some 3.13 builds: util-linux's setsid, then TIOCSCTTY on fd 0
+            pid = os.posix_spawn(
+                "/usr/bin/setsid",
+                ["setsid", "--ctty", *script],
+                env,
+                file_actions=actions,
+            )
     except BaseException:
         os.close(master)
         raise

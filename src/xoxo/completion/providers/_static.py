@@ -37,11 +37,29 @@ def instance_dict(obj: object) -> Mapping[str, object]:
 
 def importable(cls: type) -> tuple[str, str] | None:
     """(module, qualified name) of a class that this name finds again, else None: the
-    module must be loaded and each part is found in the dicts, never by `getattr`."""
+    module must be loaded and each part is found in the dicts, never by `getattr`.
+    A class of a private submodule that its package exports under the same name gives
+    the package (on 3.13 `pathlib.Path` is `pathlib._local.Path`, which jedi cannot
+    infer)."""
     module = type.__dict__["__module__"].__get__(cls)
     qualname = type.__dict__["__qualname__"].__get__(cls)
     if not isinstance(module, str) or not isinstance(qualname, str):
         return None
+    if _lookup(module, qualname) is not cls:
+        return None
+    parts = module.split(".")
+    for end in range(1, len(parts)):
+        if parts[end].startswith("_"):
+            public = ".".join(parts[:end])
+            if _lookup(public, qualname) is cls:
+                return (public, qualname)
+            break
+    return (module, qualname)
+
+
+def _lookup(module: str, qualname: str) -> object:
+    """What ``module.qualname`` names among loaded modules, read from the dicts; None
+    if nothing."""
     holder: object = sys.modules.get(module)
     if holder is None or not issubclass(type(holder), types.ModuleType):
         return None
@@ -50,4 +68,4 @@ def importable(cls: type) -> tuple[str, str] | None:
         holder = entries.get(part)
         if holder is None:
             return None
-    return (module, qualname) if holder is cls else None
+    return holder

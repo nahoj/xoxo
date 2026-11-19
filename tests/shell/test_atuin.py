@@ -5,6 +5,7 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,7 @@ from prompt_toolkit.output import DummyOutput
 from tests.fakes import FakeBackend
 from xoxo.config import config
 from xoxo.runtime import Session
+from xoxo.shell.atuin import uuid7_hex
 from xoxo.shell.repl import Repl
 
 ENTER, CTRL_D, CTRL_R = "\r", "\x04", "\x12"
@@ -210,3 +212,26 @@ def test_ctrl_r_accept_runs_the_choice(log: Path) -> None:
 def test_ctrl_r_empty_leaves_the_typed_text(log: Path) -> None:
     search_repl(log, "", f"echo typed|{CTRL_R}|{ENTER}|{CTRL_D}")
     assert ran_inputs(log) == ["echo typed"]
+
+
+@pytest.mark.parametrize(
+    "version",
+    [
+        (3, 13),
+        pytest.param(
+            (3, 14),
+            marks=pytest.mark.skipif(
+                sys.version_info < (3, 14), reason="no uuid.uuid7"
+            ),
+        ),
+    ],
+)
+def test_session_ids_are_uuid7(
+    version: tuple[int, int], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """3.13 has no ``uuid.uuid7``: the fallback gives the same layout."""
+    monkeypatch.setattr(sys, "version_info", version)
+    before = time.time_ns() // 1_000_000
+    value = uuid.UUID(uuid7_hex())
+    assert (value.version, value.variant) == (7, uuid.RFC_4122)
+    assert before <= value.int >> 80 <= time.time_ns() // 1_000_000

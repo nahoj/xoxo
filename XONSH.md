@@ -154,7 +154,7 @@ P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)
 
 |  | xonsh | xoxo | why | tag |
 |---|---|---|---|---|
-| Python versions | xonsh's own parser | `ast.parse` of the running Python, ≥ 3.14 | python |  |
+| Python versions | xonsh's own parser | `ast.parse` of the running Python | python |  |
 | `$ L` as a value | – | allowed after `return`, in `if`/`while`/`for … in`/`with` headers, as an operand of `not`/`and`/`or`/comparisons; not in an assignment value or inside brackets (use `![…]`) | intent |  |
 | Path literals `p"…"` | yes | [no] for now (`Path("…")`) | simplicity |  |
 | Help `x?`, `x??` | yes | [no] | simplicity |  |

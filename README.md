@@ -31,7 +31,7 @@ Lines to type at the prompt, shown without it:
     uv tool install --managed-python .   # the `xoxo` command, from a checkout
     xoxo                                 # the interactive shell
 
-or, without installing, `uv sync` then `uv run xoxo`. It needs Python 3.14 or newer.
+or, without installing, `uv sync` then `uv run xoxo`. It needs Python 3.13 or newer.
 
 `--managed-python` keeps the shell's Python out of the system's, so a distribution
 upgrade cannot break it. xoxo brings its own xonsh (`xonsh==0.25.*`): do not install it
