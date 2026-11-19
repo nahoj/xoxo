@@ -33,7 +33,7 @@ def complete(tmp_path: Path, tmp_path_factory: pytest.TempPathFactory):  # type:
         **inherited,
         **{name: str(state / name.lower()) for name in STATE_VARS},
         "HOME": str(state),
-        "TMPDIR": str(tmp_path_factory.mktemp("tmp"))
+        "TMPDIR": str(tmp_path_factory.mktemp("tmp")),
     }
     env["PATH"] = f"{bin_dir}:{env['PATH']}"
 
