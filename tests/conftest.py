@@ -4,6 +4,7 @@ import os
 import pwd
 import sys
 import tempfile
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -142,14 +143,22 @@ def isolated_history(tmp_path: Path) -> Iterator[Path]:
 
 @pytest.fixture(autouse=True)
 def no_jedi_job_outlives_its_test() -> Iterator[None]:
-    """After the test, waits for the jedi worker's pending jobs (T13.0a). A job that a
-    test's timeout left running goes on in the ``xoxo-jedi`` thread while the next test
-    of the same xdist worker runs: measured, it changes the process's open descriptors
-    (4 to 5) and its recursion limit (1000 to 3000, jedi's ``higher_recursion_limit``),
-    which failed ``test_no_descriptor_leaks`` once and made Hypothesis warn. Does
-    nothing when the provider was never imported, or is still being imported by a
-    warm-up thread (no job can exist before its import ends)."""
+    """After the test, waits for the REPL's warm-up threads, then for the jedi worker's
+    pending jobs (T13.0a, T14.0b). A job that a test's timeout left running goes on in
+    the ``xoxo-jedi`` thread while the next test of the same xdist worker runs:
+    measured, it changes the process's open descriptors (4 to 5) and its recursion limit
+    (1000 to 3000, jedi's ``higher_recursion_limit``), which failed
+    ``test_no_descriptor_leaks`` once and made Hypothesis warn. A REPL's ``xoxo-warm``
+    thread (``LazyCompleter._warm_up``) may still be importing the provider when its
+    test ends: its import, then its ``jedi.warm_up`` job, would run beside the next
+    test, so the threads are joined first (the module is then fully imported, or its
+    import failed). Does nothing when no such thread or job exists."""
     yield
+    for thread in threading.enumerate():
+        if thread.name == "xoxo-warm":
+            thread.join(30.0)
+            if thread.is_alive():
+                pytest.fail("the REPL's xoxo-warm thread is still running 30 s after")
     module = sys.modules.get("xoxo.completion.providers.jedi")
     drain = getattr(module, "drain", None)
     if drain is not None and not drain(30.0):

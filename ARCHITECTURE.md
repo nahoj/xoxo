@@ -2379,7 +2379,9 @@ Study §4.4's "jedi path", designed by the M7 review and measured by T8.3
   answer is kept in a one-entry cache keyed by the shadow source, so the next Tab on
   the same text answers at once. `drain(timeout)` (for tests, like `reset`) submits an
   empty job and waits for it, so it ends after every earlier job; `tests/conftest.py`'s
-  autouse fixture calls it after each test, because a job left running changes the
+  autouse fixture first joins any `xoxo-warm` thread (a REPL's warm-up may still be
+  importing this module when its test ends: T14.0b; 59 of 5072 tests in one run, the
+  longest wait 7.7 s) and then calls it after each test, because a job left running changes the
   process's descriptors and recursion limit (jedi's `higher_recursion_limit`) under the
   next test of the worker (T13.0a). jedi cannot be cancelled; ptk runs one completion at
   a time, so at most one request waits behind a running job. The GIL: jedi competes
