@@ -1,0 +1,23 @@
+ARCHITECTURE.md
+  s_6c29f50156cd3e::t_4ac20a8f26d1ad 2382-2384
+TASKS.md
+  s_6c29f50156cd3e::t_4ac20a8f26d1ad 5663
+tests/conftest.py
+  s_6c29f50156cd3e::t_997d7abcac6f7b 7,146-155,157-161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a79d5402f60ac3637c8e31e09c1994584ece372b",
+  "prompts": {},
+  "sessions": {
+    "s_6c29f50156cd3e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b70495b-4cd8-4025-b30a-dafda233ac75",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
