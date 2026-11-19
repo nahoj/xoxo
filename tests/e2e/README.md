@@ -144,14 +144,19 @@ Each gives the keys, then what to see.
     present `cat readm` Tab finds `README.md` too (and `@ ⇥` has no `evalx`, `printx`, …). `echo $path` Tab
     offers `PATH`. `cd /tmp` ⏎, `cd -` ⏎ prints `/tmp`'s predecessor and `pwd` agrees.
 
-22. **One-line nested blocks** (M9, decisions 91–95). `with open("/etc/hostname") as fh:
-    for line in fh: print(line.rstrip())` ⏎ prints the host name. `if True: for i in
-    range(2):` ⏎ gives a continuation line indented by four spaces; `print(i)` ⏎ ⏎ prints
-    `0` and `1`. `if True: if False: print(1)` Alt+Enter `else: print(2)` ⏎ ⏎ prints `2`.
-    `if a: else: b()` shows `else` underlined red while typing and, on Enter, ``xoxo:
-    `else` starts its own line``. `if True: for f in fs: g(f)` Alt+Enter `else: y()` ⏎ ⏎
-    shows `this `else` would belong to the `for` loop of line 1, not to the `if`` (decision
-    93), with Python's `line 2` at the `else`.
+22. **Clause lines in Python's columns** (M9, M12, decisions 91–95, 102–105). `if False:
+    for f in []: pass` Alt+Enter `else: print("if")` ⏎ ⏎ prints `if` (the `if`'s
+    `else`). `if True: for f in []: pass` Alt+Enter, then nine spaces (the column of
+    `for`) and `else: print("loop")` ⏎ ⏎ prints `loop`; at another column the error is
+    ``this `else` lines up with no header``. `if True: if False: print(1) else:
+    print(2)` ⏎ prints `2`. `@ if False: print(1)` Alt+Enter `else: print(2)` ⏎ ⏎ shows
+    ``this `else` lines up with no header`` with the hint ``the `if` of line 1 starts at
+    column 2``; with two spaces before `else` it prints `2`. `with open("/etc/hostname")
+    as fh: for line in fh:` ⏎ starts the next line under `for` plus four (column 38
+    here, the width of the line up to `for`, plus four); `print(line.strip())` ⏎ ⏎
+    prints the host name. `if a: else: b()` shows `else` underlined red while typing
+    and, on Enter, ``xoxo: `else` starts its own line``; `if a: $ make else: echo no`
+    shows ``a clause cannot follow a command on its line``.
 
 23. **Names bound by a header** (decision 96). `from pathlib import Path` ⏎, `ps =
     [Path("x")]` ⏎, `for p in ps: p.na` Tab completes `name`.

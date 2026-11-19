@@ -44,7 +44,8 @@ After T12.1 (2026-11-19, M12 designed: clause lines in Python's columns,
 `NOTES/2026-11-19_clause-columns-design.md`): §5.1, §5.3, §6.2 (`Nest` without depth,
 `Reindent` for `Shift`), §7.3 (a clause after a statement; clause words in a nested
 command), §8.1 (rewritten: one stack, columns), §9.2, §11, §12, §13.9, §17 (92, 93, 95
-rewritten; 102–105 new), §18, §19. Each change says "(T12.n, planned)" until built.
+rewritten; 102–105 new), §18, §19. Each change said "(T12.n, planned)" until built; all of
+M12 is built (T12.5).
 
 This document is the input for the build plan. It fixes the module layout, the data
 structures, the seams and the interim answers to the spec's open questions (§17). Where
@@ -314,7 +315,7 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `syntax.highlight` | highlighting classes (M8) | `spans(text, result: ScanResult, start=0, end=None) -> list[Styled]`: `Styled(start, end, cls)` covering the text (or the window of checkpoints around `start`–`end`, decision 90) in order, `cls` a dotted class name (`u.command`, `p.keyword`, …; §12.1); `window(result, start, end)`: the offsets of that window (T9.0b) | tokens |
 | `syntax.nodes` | xoxo AST | dataclasses of §6.2 | source |
 | `syntax.parser` | tokens → AST | `parse(src: SourceFile, *, default: Mode = Mode.U) -> Module` (raises `XoxoSyntaxError`) | scanner, nodes, nesting |
-| `syntax.nesting` | nested lines (M9) | `plan(text, tokens) -> NestPlan(nests, reindents, diagnostics)`: where a nested header or a same-line clause starts a line of its own and with which indentation, the clause lines bound to a `@ ` header, and the column errors (§8.1, T12.3 planned; until then `NestPlan(nests, shifts, diagnostics)` with depths); a pure function of the parser's tokens | tokens, source, diagnostics |
+| `syntax.nesting` | nested lines (M9) | `plan(text, tokens) -> NestPlan(nests, reindents, diagnostics)`: where a nested header or a same-line clause starts a line of its own and with which indentation, the clause lines bound to a `@ ` header, and the column errors (§8.1, T12.3 built; before: `NestPlan(nests, shifts, diagnostics)` with depths); `open_header_column(text, tokens)` is the column of the header that a line's last colon ends (T12.4: `continuation_indent`); `accepts(kind, last, clause)` is the accept table (T12.4: the shadow); a pure function of the parser's tokens | tokens, source, diagnostics |
 | `syntax.status` | input completeness | `status(text: str) -> InputStatus` (`COMPLETE`, `INCOMPLETE`, `INVALID`); `continuation_indent(text) -> str` (§12) | scanner |
 | `syntax.redirect_rules` | decision 46 (M3) | `refused_redirect(commands) -> (Redir, message) \| None`: the first redirection of a pipeline that xonsh cannot run | nodes |
 | `syntax.diagnostics` | errors | `Diagnostic(span, message, hint)`, `XoxoSyntaxError(diagnostic, src)` with `.render() -> str` | source |
@@ -2590,7 +2591,7 @@ spec). Everything is chosen to be cheap to change later.
 | 102 | A clause on the same line | S§2 (T12.1; T12.2–T12.3, built) | A clause (`elif`, `except`, `finally`, or `else` followed by `:`) after a simple statement of a line that has a header colon before it, with no separator, starts a statement (A§7.3) and belongs to the innermost header of the line that accepts it (A§8.1's table): `if a: if b: x() else: y()` is `if b`'s, `if a: for f in fs: g(f) else: y()` the loop's, `if a: with l: n += 1 else: n -= 1` `if a`'s. None on the line: an error. Right after a colon or a `;`, decision 91's error as before. Not after a U statement (decision 105). | The author's choice (2026-11-19) and note 1's first example; Coconut. `else` needs its colon so that `x if c else y` keeps its meaning (`x if c else :` is no valid Python). | no (author); the details yes (light) |
 | 103 | The block after a line of nested headers | S§2, S§10 (T12.1; T12.3, T12.4 built) | Interim (b): the block of a line that ends with a header colon is indented past the column of its innermost header's keyword (`with open(p) as fh: for line in fh:` ⏎ 24 spaces); `continuation_indent` gives that column plus four. Options: (a) past the line (M9's rule, Coconut: four spaces there), built by T12.3b with M9's tab prefix for the blocks shallower than their header's column; a loop's `else` by column is then not writable after such a block. | Python's norm, which the note asks for when P text goes over a newline; Python checks it through the rewriting. (b) refuses exactly what (a) accepts, so (a) later changes no working program (A§1 principle 5). Cost of (b): M9's S§2 example and four-space blocks move right. | **yes (author)** |
 | 104 | `@ ` and columns | S§2 (T12.1; T12.3, built) | A header's column is its keyword's, after `@ ` and its blanks, and so is a clause's: `@ if a: x()` ⏎ `  else: y()` is the `if`'s `else`, `else:` at column 0 there an error; `@ else:` lines up with `@ if`, not with `if`; also for blocks over several lines (`@ if a:` ⏎ `    x()` ⏎ `  else:`). The plan reindents a clause line bound to a `@ ` header (A§8.1). | The note's second and third examples; one rule for nested headers and `@ ` ones. Cost: one more field per stack entry and one piece. | yes (light) |
-| 105 | Clause words in a nested command | S§2 (T12.1; T12.2, planned) | An unquoted word `else`, `elif`, `except`, `except*` or `finally`, with or without a trailing `:`, in a U list that follows a header colon on its line and runs to the end of its statement, is an error (A§7.3), hint `![…]`, the next line, or quotes. Option: (b) a word, as S§2 says of keywords outside statement start. | Safety: `if a: $ rm -rf build else: echo skip` would otherwise pass `else:` and the rest to `rm`. | yes (light) |
+| 105 | Clause words in a nested command | S§2 (T12.1; T12.2 built) | An unquoted word `else`, `elif`, `except`, `except*` or `finally`, with or without a trailing `:`, in a U list that follows a header colon on its line and runs to the end of its statement, is an error (A§7.3), hint `![…]`, the next line, or quotes. Option: (b) a word, as S§2 says of keywords outside statement start. | Safety: `if a: $ rm -rf build else: echo skip` would otherwise pass `else:` and the rest to `rm`. | yes (light) |
 
 
 ## 18. MVP scope
@@ -2697,7 +2698,8 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   (`NOTES/2026-11-19_clause-columns-design.md`): decisions 92, 93, 95 rewritten,
   102–105 new, 103 for the author. T12.2 scanner, T12.3 the plan by columns and the
   rewriting with spaces, T12.4 REPL and completion, T12.5 end to end. The M11 review's
-  fixes (T12.0a–b) and Python 3.14 only (T12.0c) came first.
+  fixes (T12.0a–b) and Python 3.14 only (T12.0c) came first. Built T12.2–T12.5 (2026-11-19);
+  the M12 review is next.
 
 
 ## 19. Risks

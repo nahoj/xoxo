@@ -12,7 +12,7 @@ live in `ARCHITECTURE.md` §17 (one row per decision) and `TASKS.md`.
   `else:` is the `if`'s and `      else:` the loop's; `@ if a: x()` ⏎ `  else:` lines up
   with `if` (`else:` at column 0 there is an error); on the same line your choice
   holds: `if a: for f in fs: g(f) else: y()` is the loop's.
-- Next: T12.2–T12.5 (Sonnet implementers), then the M12 review.
+- T12.2–T12.5 built (scanner, plan by columns, REPL/highlighting/completion, end to end); next: the M12 review.
 
 ## Your notes of 2026-11-19
 
@@ -50,8 +50,8 @@ Moved verbatim to `NOTES/2026-11-19_author-notes.md`.
 - The loop is the workflow `.claude/workflows/xoxo-milestones.js` (`xoxo-milestones`):
   Sonnet implementers of 2–4 tasks, Opus arbiter, review per milestone, design or
   direction sessions; it stops for the author, a quota block, or no clear direction.
-- Next: T12.2 → T12.3 → T12.4 → T12.5 (`TASKS.md` "M12"); T12.3b only if 103 is
-  answered (a). Then the M12 review, then a direction session for M13 from the notes
+- Next: the M12 review (T12.2–T12.5 are done); T12.3b only if 103 is
+  answered (a). Then a direction session for M13 from the notes
   above.
 - Never run anything against the real HOME: manual runs use temp
   `HOME`/`XDG_*`/`TMPDIR`, given to xoxo only (`env HOME=… .venv/bin/python -m xoxo`),
