@@ -1,18 +1,30 @@
 # Where we are
 
-Updated 2026-11-19 by T12.1 (design of M12). Shortened at your request: the details
+## Since you left (M12 review, 2026-11-19)
+
+- M12 is built and accepted: clause lines bind by column, `if a: if b: x() else: y()`
+  works on one line, `@ if a: x()` ⏎ `  else:` lines up; all tried in `xoxo -c` and the REPL.
+- Decision 103 is still yours (block past the header's column, interim (b)); nothing waits on it.
+- One test-only fix planned (T13.0a): a jedi job left running by one test made another flake.
+- Next: T13.0a, then a direction session plans M13 from your notes of 2026-11-19.
+
+Updated 2026-11-19 by the M12 review. Shortened at your request: the details
 live in `ARCHITECTURE.md` §17 (one row per decision) and `TASKS.md`.
 
 - M1–M11 done and reviewed; T12.0a–c done (a pipeline's last status under load, `cd
   my⇥⏎`, Python 3.14 only).
-- **M12 is designed** (`NOTES/2026-11-19_clause-columns-design.md`, one page of
+- **M12 is designed and built** (`NOTES/2026-11-19_clause-columns-design.md`, one page of
   reasoning; SPEC §2 "One-line blocks" holds the rules). In one sentence: a line of
   nested headers reads as if each header after a colon started its own line at its
   column, and Python's indentation rules do the rest. So `if a: for f in fs: g(f)` ⏎
   `else:` is the `if`'s and `      else:` the loop's; `@ if a: x()` ⏎ `  else:` lines up
   with `if` (`else:` at column 0 there is an error); on the same line your choice
   holds: `if a: for f in fs: g(f) else: y()` is the loop's.
-- T12.2–T12.5 built (scanner, plan by columns, REPL/highlighting/completion, end to end); next: the M12 review.
+- T12.2–T12.5 built (scanner, plan by columns, REPL/highlighting/completion, end to
+  end) and reviewed: accepted (TASKS.md "M12 review (outcome)"). The review's one
+  finding is in the tests (T13.0a). Known limits it recorded (A§20): the shadow's own
+  copy of the same-line clause rule; one ⏎ runs an input whose last line is a clause
+  line.
 
 ## Your notes of 2026-11-19
 
@@ -50,9 +62,8 @@ Moved verbatim to `NOTES/2026-11-19_author-notes.md`.
 - The loop is the workflow `.claude/workflows/xoxo-milestones.js` (`xoxo-milestones`):
   Sonnet implementers of 2–4 tasks, Opus arbiter, review per milestone, design or
   direction sessions; it stops for the author, a quota block, or no clear direction.
-- Next: the M12 review (T12.2–T12.5 are done); T12.3b only if 103 is
-  answered (a). Then a direction session for M13 from the notes
-  above.
+- Next: T13.0a (implementers, tests only); T12.3b only if 103 is answered (a). Then a
+  direction session for the rest of M13 from the notes above.
 - Never run anything against the real HOME: manual runs use temp
   `HOME`/`XDG_*`/`TMPDIR`, given to xoxo only (`env HOME=… .venv/bin/python -m xoxo`),
   never to `uv` (under a temp HOME uv rewrites `uv.lock`). agent-tui: put the variables

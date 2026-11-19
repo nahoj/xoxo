@@ -6,7 +6,8 @@ held only the M9 review's fixes, T10.0a–c, and its review fixed its own findin
 everyday use, was detailed by the direction session after M10 from the author's notes of
 2026-11-18 and A§20's polish, and accepted with fixes). M12 starts with the M11 review's
 fixes (T12.0a–b); its design task T12.1 (2026-11-19) detailed the rest (the author's
-note 1 and their choice of 2026-11-19).
+note 1 and their choice of 2026-11-19). M12 was accepted by its review (2026-11-19); M13 starts with
+its one fix (T13.0a), and its scope is the next direction session's.
 M7 completed the MVP (A§18); M8 and M9 follow the author's post-MVP order (A§18 "After
 the MVP"), with the same loop: implementer sessions, one commit per task, then a
 review.
@@ -66,7 +67,8 @@ review.
 | M9 | One-line nested blocks | M8 review fixes (T9.0a–c); Coconut-like one-line nested blocks (`with …: for …: print(…)`, `if a: if b: x()` then `else` binding; S§2, decisions 91–96, designed in T9.1; 93 and 94 for the author, built as their interims): scanner errors, the nesting plan, the rewriting to indented Python, Python's messages at source lines, rows after header colons, the line's headers in jedi's shadow. | The T9.0 rows pass. S§2's one-line blocks run as specified: the SPEC §14 nesting lines in `xoxo -c` and at the prompt; the plan table and the collapse property pass (seeds 1–6); tracebacks and syntax errors (with Python's `line N`) point at the source; completion and highlighting rows after header colons pass; the suite, `-m perf` (F1, F4, F8 unchanged) and seeds 1–6 of the scanner properties pass on 3.12 and 3.14; the manual scenarios pass. Met (M9 review), but for `@ ` before a compound header (S§2: not a header) and a ^C before `main`'s guard; fixes in T10.0a–c. |
 | M10 | M9 review fixes | T10.0a–c (`@ ` before a compound header, ^C before `main`, tidying). | The T10.0 rows pass; the suite, `-m perf` and seeds 1–6 pass on 3.12 and 3.14. Met (M10 review, which also fixed its own findings); what follows is the direction session's (M11, polish, A§20). |
 | M11 | Everyday use | The author's notes 2 and 4 of 2026-11-18 (`NOTES/2026-11-18_author-notes.md`): Enter runs a whole input from anywhere on its last line, Alt+Right and Ctrl+Right take a word of the grey suggestion, Up with a prefix searches the history (decisions 97, 98); one completion candidate leaves no menu, smart case through carapace's file values (decision 86), xonsh's builtins out of `@ ⇥`; `from xoxo import CommandError, Result, Job` (decision 99); messages for a bare `$(…)` and `@if`; `source FILE` runs xoxo (decisions 56, 100); no `pty.fork` in the test process. | Enter in the middle of `echo abc` runs it; `ec` Alt+Right gives `echo `, `ec` Up the last `echo` entry; `cd my⇥⏎` runs at once; `cat readm⇥` finds `README.md` with carapace present; `try: x = $(false)` ⏎ `except CommandError:` catches after `from xoxo import CommandError`; `source f.xo` defines its names in the session and `source .venv/bin/activate` points to `source-bash`; the T11 rows pass; no DeprecationWarning from the tests' own code; the suite, `-m perf` and seeds 1–6 pass on 3.12 and 3.14; the manual scenarios pass (new: 24, 25). Met (T11.7, 2026-11-18: suite, `-m perf`, seeds 1–6 on 3.14; suite and `-m perf` on 3.12; scenarios 1–4, 7, 15, 21, 22, 24, 25 by hand with agent-tui on 3.12, carapace present). Met (M11 review), with two gaps. `cd my⇥⏎` with a directory whose name needs quoting still continues the open quote (the task's rows used a file). Under load a pipeline's last status can read 0, the flake of `test_statuses`. Fixes in T12.0a–b. |
-| M12 | Clause lines in Python's columns | The M11 review's fixes (T12.0a–b), Python 3.14 only (T12.0c); then the author's note 1 and their choice of 2026-11-19, designed by T12.1 (`NOTES/2026-11-19_clause-columns-design.md`): a line of nested headers reads as each header on its own line at its column, so a clause on the next line lines up with its header (`if a: for f in fs: g(f)` ⏎ `else:` is the `if`'s, `      else:` the loop's; `@ if a: x()` ⏎ `  else:`), a clause on the same line takes the innermost header that can (`if a: if b: x() else: y()`), and a block after such a line is indented past its header's column (decisions 92, 93 answered, 95, 102–105; 103 interim). | The T12.0 rows pass; the review's stress of a 3-command pipeline gives no wrong status; `cd my⇥⏎` runs with a directory `my dir/`; the S§2 examples run in `xoxo -c` and at the prompt as their comments say; `@ if a: x()` ⏎ `else: y()` is the column error; `if a: $ make else: echo no` is decision 105's error; Enter after `with open(p) as fh: for line in fh:` indents 24 spaces; the plan table, the column-collapse property and the golden rows pass; the suite, `-m perf` and seeds 1–6 pass on 3.14; manual scenario 22 passes. |
+| M12 | Clause lines in Python's columns | The M11 review's fixes (T12.0a–b), Python 3.14 only (T12.0c); then the author's note 1 and their choice of 2026-11-19, designed by T12.1 (`NOTES/2026-11-19_clause-columns-design.md`): a line of nested headers reads as each header on its own line at its column, so a clause on the next line lines up with its header (`if a: for f in fs: g(f)` ⏎ `else:` is the `if`'s, `      else:` the loop's; `@ if a: x()` ⏎ `  else:`), a clause on the same line takes the innermost header that can (`if a: if b: x() else: y()`), and a block after such a line is indented past its header's column (decisions 92, 93 answered, 95, 102–105; 103 interim). | The T12.0 rows pass; the review's stress of a 3-command pipeline gives no wrong status; `cd my⇥⏎` runs with a directory `my dir/`; the S§2 examples run in `xoxo -c` and at the prompt as their comments say; `@ if a: x()` ⏎ `else: y()` is the column error; `if a: $ make else: echo no` is decision 105's error; Enter after `with open(p) as fh: for line in fh:` indents 24 spaces; the plan table, the column-collapse property and the golden rows pass; the suite, `-m perf` and seeds 1–6 pass on 3.14; manual scenario 22 passes. Met (M12 review, 2026-11-19). The criteria's columns hold for `open(p)`; with `open("/etc/hostname")` the next line starts at column 38 (T12.5). One flaky test, not caused by M12: a jedi job outlives its test (T13.0a). |
+| M13 | Next: the direction session's | T13.0a (a jedi job outlives its test); then the author's priorities of 2026-11-19 (`NOTES/2026-11-19_author-notes.md`: atuin hooks, XONSH.md by reason, a small `docs/`, a trimmed README), planned by the direction session. | T13.0a's rows pass; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the rest set by the direction session. |
 
 
 ## M1 — Walking skeleton
@@ -5150,3 +5152,144 @@ so in the commit body, never skip it.
   4. Every S§2 example of "One-line blocks" run with `xoxo -c` (with `a`, `fs`, `g`, …
      bound) and checked against its comment; the one that is an error gives E1.
 - **Refs**: the M12 row, S§2, decisions 92–105.
+
+### M12 review (outcome)
+
+Accepted (2026-11-19). One fix, in the tests (T13.0a). Runs of the review (`-n auto`, 8
+cores, Python 3.14):
+
+- Suite: 1 failed, 4995 passed, 1 skipped, 4 xfailed (80 s), and a warnings summary
+  (two `HypothesisWarning`s: "The recursion limit will not be reset, since it was
+  changed during test execution (from 2048 to 3000)", in
+  `test_highlight.py::test_the_spans_of_a_line_are_those_of_the_whole_text_that_touch_it`).
+  The failure: `tests/runtime/test_destination.py::test_no_descriptor_leaks`, `16 ==
+  15`. Neither file was touched by M12; both have one cause (below, T13.0a).
+- `-m perf`: 40/40 (30 s).
+- Seeds 1–6 on `tests/syntax`, `tests/completion` and `tests/compiler`: 3992 passed
+  each (27–28 s).
+- ruff, ruff format and mypy strict are clean.
+
+The flake, measured: in one process, a jedi job on `import xonsh.procs.specs as s` ⏎
+`s.` running in the `xoxo-jedi` thread, sampled from the main thread about 370 times
+until it ends: the open descriptors go from 4 to 5 and back, and
+`sys.getrecursionlimit()` from 1000 to 3000 and back (jedi's
+`higher_recursion_limit` sets it process-wide). 3 runs out of 3. A test whose jedi
+answer times out (the default `completion_timeout`, a cold jedi under the suite's load)
+returns while its job goes on, and the next test in the same xdist worker sees it. Which
+test left the job in the failing run is not known (T13.0a's fixture will name it).
+
+Tried by hand (HOME, XDG_* and TMPDIR in a scratch dir):
+
+- `xoxo -c`: every row of the design note's §1 table and S§2's examples (same-line
+  `if`/loop/`try`/`while` clauses, `try … except … else … finally` on one line both
+  ways, an `elif` chain on one line, a conditional expression before a clause, clause
+  lines by column inside a `def`, `match`/`case` at the column after a nested `for`);
+  the errors E1 (`@ if` ⏎ `else:`, `if` ⏎ `@ else:`), E2 (`with` takes no `else`, an
+  `if` with its `else`), E3 (`with open("/etc/hostname") as fh: for line in fh:` ⏎ a
+  4-space block: "past its column 34", hint 38), E4 (a third same-line `else`); decision
+  105 with `except*`, quoted `"else:"` passes, `![echo hi] else: …` runs both ways;
+  a traceback in a same-line clause's body points at its columns. `--dump python` of
+  `if a: if b: x() else: y()`, `@ if` with `  else:` and a statement at a nested
+  header's column.
+- `--complete`: `if a: x() else: pri`, `… else: $ gi`, `try: x() except OSE`, `for p
+  in ["a"]: g(p) else: p.upp` and with an outer `if` (the shadow keeps `if a:` and puts
+  the `else` at the loop's level).
+- REPL through agent-tui (`echo $HOME` first: the temp home): scenario 22 as written,
+  `for i in range(2): if i: print("odd", i) else:` ⏎ (indent at column 23, the inner
+  `if`'s plus four) then the block, Tab after `if ps: for p in ps: pass else: p.na`
+  (`name`), the decision-105 word underlined while typing. Session killed, no
+  `xoxo-*` left in its TMPDIR.
+
+The work held. The plan by columns is one stack like Python's, 370 lines with its
+messages, and Python binds everything it can see: `Reindent` appears only for `@ `
+headers, and the "no plan" property checks it. `continuation_indent` reuses the plan
+(`open_header_column`), and the shadow reuses its accept table (`accepts`). The
+scanner's change is two look-aheads that stay on their line, so checkpoints and the
+highlighting window are unchanged (seeds 1–6, F1 and F8 within budget).
+
+Deviations accepted and recorded:
+
+- T12.4's and T12.5's numbers: the task text gave 24 columns for `with
+  open("/etc/hostname") as fh: for line in fh:` and 6 spaces for the loop's `else`
+  after `if True: `; the real columns are 38 and 9 (24 holds for `open(p)`, the exit
+  criterion's own text). The rows and scenario 22 use the real ones.
+- T12.2's decision-105 rows in `test_statement_start.py` (next to the misplaced-clause
+  table) instead of `test_diagnostics.py`, which tests only rendering.
+- T12.3 was finished and committed by the orchestrator (its session ran out of time
+  before the checks), with the Opus trailer.
+- The shadow's own copy of the same-line clause rule (`shadow._starts_clause`): the
+  analysis drops the zero-width statement markers it would need. Equivalent on every
+  row tried; recorded in A§20.
+
+Not accepted:
+
+- T12.4's and T12.5's "no flaky test" (full runs at T12.4's commit only). The review's
+  run hit `test_no_descriptor_leaks` and a warnings summary that M11's runs did not
+  have: T13.0a.
+
+Found and fixed by the review:
+
+- Scenario 22 said ⏎ ⏎ after a clause line; one ⏎ runs it (the second shows an empty
+  prompt). A note says why.
+- A§12 "Continuation" still said that the next line after `if a: for b in c:` gets
+  four spaces more than the line (M9); it now points at T12.4's rule.
+
+Lessons:
+
+- A thread that a test starts and does not wait for is state shared with the next
+  test. A timeout in a test is such a thread: the answer is late, not cancelled.
+- A task's example numbers are checked against the program before they become rows:
+  two of M12's were for a shorter line than the one written.
+
+
+## M13 — Next (the direction session's)
+
+- [ ] T13.0a M12 review fixes: a jedi job outlives its test
+
+The direction session after this review plans the rest of M13 from the author's
+priorities of 2026-11-19 (`NOTES/2026-11-19_author-notes.md`; NOTES/STATUS.md). T13.0a
+is independent of them and can run first.
+
+### T13.0a M12 review fixes: a jedi job outlives its test
+
+- **Concern**: a jedi job keeps running in the `xoxo-jedi` thread after the test that
+  started it when that test's wait timed out (the default `completion_timeout` with a
+  cold jedi under the suite's load; `test_jedi.py` sets 30 s and waits, but other
+  completion, shell and in-process tests may not). The next test in the same xdist worker then runs beside it. The review
+  measured that a running job changes the process's open descriptors (4 → 5) and the
+  process-wide recursion limit (jedi's `higher_recursion_limit`, 1000 → 3000), as seen
+  from the main thread. So `tests/runtime/test_destination.py::test_no_descriptor_leaks`
+  failed once (`16 == 15`), and Hypothesis warned "The recursion limit will not be
+  reset" in `test_highlight.py`. Tests only: the REPL has one jedi thread on purpose.
+- **Files**: `src/xoxo/completion/providers/jedi.py` (a function for tests, next to
+  `reset`), `tests/conftest.py` (an autouse fixture), `tests/completion/test_jedi.py`
+  (rows), `ARCHITECTURE.md` (§13.9, the worker's paragraph; §15 if it lists the
+  fixtures).
+- **Start**: M12 review.
+- **Done**:
+  1. `jedi.drain(timeout: float) -> bool` ("for tests", as `reset`): when a worker
+     exists, submit a job that returns `()` and wait for its future up to `timeout`.
+     The worker runs jobs in order, so the future ends after every earlier job. True
+     when it ended in time (or there is no worker), False otherwise. Not under
+     `_lock` while waiting.
+  2. `tests/conftest.py`: an autouse function fixture that, after the test, calls
+     `drain(30.0)` only if `xoxo.completion.providers.jedi` is already in
+     `sys.modules` (import nothing for tests that never loaded it), and fails the test
+     (`pytest.fail`, the message names the jedi job) when it returns False. Say in its
+     docstring why (this task's measurement). While building it, log once which tests
+     had a job still pending at teardown (then remove the log), and list them in the
+     commit body.
+  3. Rows in `test_jedi.py`: a job blocked on an `Event` (submit through `_infer` with
+     a monkeypatched `_run`, or through `_worker.submit`): `drain(0.05)` is False; after
+     `set()`, `drain(5.0)` is True. `drain` with no worker is True. Ruff and mypy.
+  4. The measurement before and after, in the commit body: `pytest -n auto` 10 times
+     in a row: no failure and no warnings summary (before: the review's one failure and
+     two warnings in one run). If a run still fails, measure the failing test alone in
+     a loop under load before anything else (M11's lesson); do not re-run and move on.
+  5. `-m perf` (the fixture must not slow the perf rows: it does nothing when no job
+     is pending).
+- **Refs**: A§13.9 (the worker thread), A§15; M11 review lessons.
+- **Pitfalls**: do not cancel or kill the job (jedi has no cancellation, and the
+  worker must stay usable). Do not lower `completion_timeout` anywhere. Do not pin
+  `test_no_descriptor_leaks` to an xdist group: the cause is the leftover job, not the
+  order.

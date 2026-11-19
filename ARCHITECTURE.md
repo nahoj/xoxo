@@ -46,6 +46,9 @@ After T12.1 (2026-11-19, M12 designed: clause lines in Python's columns,
 command), §8.1 (rewritten: one stack, columns), §9.2, §11, §12, §13.9, §17 (92, 93, 95
 rewritten; 102–105 new), §18, §19. Each change said "(T12.n, planned)" until built; all of
 M12 is built (T12.5).
+After the M12 review (2026-11-19, M12 accepted; one test fix, T13.0a): §12
+("Continuation": the M9 sentence on the next line's indentation marked as replaced by
+T12.4), §18, §20 (the shadow's copy of the clause rule; one ⏎ after a clause line).
 
 This document is the input for the build plan. It fixes the module layout, the data
 structures, the seams and the interim answers to the spec's open questions (§17). Where
@@ -1654,8 +1657,8 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   too: unlike U quotes, it cannot go on over a newline (Python's REPL answers the
   same); an unclosed triple-quoted one is `INCOMPLETE`. `continuation_indent(text)`
   gives the new line's indentation. A line of nested headers follows the same rules
-  (M9, no change): `if a: for b in c:` is `INCOMPLETE` and the next line gets four
-  spaces more than the line; `if a: if b: x()` is `COMPLETE` (P9: a clause on the next
+  (M9): `if a: for b in c:` is `INCOMPLETE` (until T12.4 the next line got four
+  spaces more than the line; now see below); `if a: if b: x()` is `COMPLETE` (P9: a clause on the next
   line needs Alt+Enter, as after `if a: x()`). The errors of decision 91 make it
   `INVALID`: `if a: else: b()` (before: `COMPLETE`, then Python's error) and `if a:
   @dec` (before: `INCOMPLETE`, waiting for a `def`).
@@ -2698,8 +2701,10 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   (`NOTES/2026-11-19_clause-columns-design.md`): decisions 92, 93, 95 rewritten,
   102–105 new, 103 for the author. T12.2 scanner, T12.3 the plan by columns and the
   rewriting with spaces, T12.4 REPL and completion, T12.5 end to end. The M11 review's
-  fixes (T12.0a–b) and Python 3.14 only (T12.0c) came first. Built T12.2–T12.5 (2026-11-19);
-  the M12 review is next.
+  fixes (T12.0a–b) and Python 3.14 only (T12.0c) came first. Built T12.2–T12.5 (2026-11-19).
+  Reviewed 2026-11-19 and accepted. One fix for the tests (T13.0a): a jedi job that
+  outlives its test changes the fd count and the recursion limit of the next tests in
+  its worker (a flake of `test_no_descriptor_leaks`, a Hypothesis warning).
 
 
 ## 19. Risks
@@ -2802,3 +2807,11 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   - The hint for a bash file names `source-xonsh FILE` for that same file (T11.5's
     wording). A venv made by uv has `activate.xsh` beside it; one made by
     `python -m venv` has none.
+  From the M12 review:
+  - The shadow (§13.9) finds a same-line clause again from the token text
+    (`shadow._starts_clause`), since the analysis drops the scanner's zero-width
+    statement markers; the scanner's rule (A§7.3) is the reference. Passing the
+    statement starts to the shadow would remove the copy.
+  - After `if a: x()` ⏎ `else: y()` one ⏎ runs the input, as after any line that does
+    not end with a colon (P9); a block whose last line is a clause line needs no blank
+    line.
