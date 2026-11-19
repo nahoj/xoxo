@@ -53,6 +53,9 @@ After the M13 review (2026-11-19, M13 accepted; two test fixes, T14.0a–b): §1
 built), §18, §20 (two notes on the docs).
 Direction session after the M13 review (2026-11-19, M14 planned): §11 ("Bash forms",
 planned), §18, §20 (bash's compound syntax and `$((…))` taken by M14).
+After the M14 review (2026-11-19, M14 accepted; fixes T15.0a–e): §11 ("Bash forms":
+what is left, two lines and arithmetic with blanks), §18, §20 (the lost-^C window
+closed by T14.0a; `$((x * 2))`).
 
 This document is the input for the build plan. It fixes the module layout, the data
 structures, the seams and the interim answers to the spec's open questions (§17). Where
@@ -1647,6 +1650,18 @@ or `git-lfs` (a `-` between two names) get none. Wording is the implementer's wi
 one line each; examples in hints use the user's own words when they are at hand (the
 loop name, the function name, the test's words), else the table's.
 
+Left by M14 (M14 review; T15.0a–c, planned). `explain` reads the error's own line
+only, so bash's other layout keeps Python's message: `for f in *` ⏎ `do`, `if [ -f x ]`
+⏎ `then` ("Perhaps you forgot a comma?"), `while read l` ⏎ `do`, and a `case $x in`
+whose first pattern line holds the scanner's "unmatched `)`" (T15.0a: the next
+non-blank line, the `case` line above; and `if [ … ]` with no colon alone). The
+not-found line reads the command's name only, so `$(( 1 + 2 ))` (blanks, bash's usual
+style) says `1: command not found` with no hint (T15.0b: the name and its arguments
+when one argument is an operator alone). `for (( i=0; …; i++ ))` gets Python's "Maybe
+you meant '=='", `select` no hint (T15.0c). Accepted as built: the spans (the error's
+own, but the bash word for heredocs, `${#NAME}` and `type`), `function g { … }`
+through the not-found line, the hints' wording.
+
 
 ## 12. REPL (`shell`)
 
@@ -2932,7 +2947,11 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   instead of Python's "invalid syntax", a misleading message or an unexplained command
   not found (§11 "Bash forms"). Only what is printed changes, never what runs: no SPEC
   change, no new decision. T14.1 (compile errors), T14.2 (the not-found line), T14.3
-  end to end. T14.0a–b (the M13 review's test fixes) came first.
+  end to end. T14.0a–b (the M13 review's test fixes) came first; T14.0a also closed
+  a script's last lost-^C window (§12 "Scripts"). Reviewed 2026-11-19 and accepted.
+  Fixes (T15.0a–e): bash forms over two lines and a multi-line `case`, `$(( 1 + 2 ))`
+  with blanks, `for ((…))` and `select`, one pty driver in the tests, ResourceWarnings
+  shown in the suite.
 
 
 ## 19. Risks
@@ -3020,7 +3039,10 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   its space"; Enter on the still-empty first line of a block indents eight spaces, not
   four (`status.continuation_indent` adds a step while the header colon is the last
   token; T11.1); SIGINT at its default action until the session is created, not until
-  `main` (§12 "Scripts": the last lost-^C window, in the imports of `_run`). Left after
+  `main` (§12 "Scripts": the last lost-^C window, in the imports of `_run`; done for
+  scripts by T14.0a, while the REPL still restores the handler before `start_session`
+  for its rc file, so a ^C during xonsh's load at the REPL's start can still be lost:
+  the REPL then starts, which is harmless). Left after
   M11 (M14 takes hints for bash's compound syntax and `$((…))`, §11 "Bash forms"): xonsh's
   two-line exception when one of its own aliases fails (`source-xonsh` of a missing
   file: `Exception in {'cls': 'ProcProxy', …}`). From the M11 review:
@@ -3047,3 +3069,10 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   - `--pending` takes a section's decision numbers from "decision N" in its own text,
     so most `[agent]` sections show none; §17's "Spec § / tag" column is the way from a
     decision to its page, not the reverse.
+  From the M14 review:
+  - `$((x * 2))` cannot get the arithmetic hint: `*` is a glob before the command
+    runs, so the not-found line sees `x` and file names. Only a compile-time reading
+    of `$((` (a SPEC change: what runs would change) could say it.
+  - The bash-form hints translate the condition word for word (`if x == 1; then`
+    gives `if $ x == 1: …`, `for i in range(3); do print(i)` gives `$ print(i)`): the
+    bash meaning, which is what the line said.

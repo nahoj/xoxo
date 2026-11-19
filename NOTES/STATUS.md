@@ -1,10 +1,9 @@
 # Where we are  (<= 30 lines; rewritten, not appended; older content is in git)
 
-Since you left (M13 review, 2026-11-19):
-- M13 accepted: `config.atuin = True` records each input, ^R is atuin's, Up stays xoxo's.
-- Docs: `docs/` (tagged sections), `XONSH.md` + sortable `docs/xonsh.html`, short README.
-- M14 built (awaiting its review): bash habits (`for …; do`, `if [ ]; then`, `$((…))`,
-  `<<EOF`, `type ls`) get one message and one hint; nothing else changes.
+Since you left (M14 review, 2026-11-19):
+- M14 accepted: bash habits (`for …; do`, `if [ ]; then`, `$((1+2))`, `<<EOF`, `type ls`,
+  `d["a"]`) get one message and one hint. A ^C lost at a script's start is fixed (T14.0a).
+- Left (M15 fixes): `do`/`then` on the next line, `$(( 1 + 2 ))` with blanks, `for ((`.
 
 ## What I need from you
 
@@ -24,7 +23,8 @@ Since you left (M13 review, 2026-11-19):
 
 ## Resuming (for agents)
 
-- Loop: `.claude/workflows/xoxo-milestones.js`; next: the M14 review (A§11 "Bash forms"; scenario 27 of `tests/e2e/README.md`).
+- Loop: `.claude/workflows/xoxo-milestones.js`; next: T15.0a–e (M14 review fixes, TASKS.md
+  M15), then the direction session plans the rest of M15.
 - Manual runs: temp `HOME`/`XDG_*`/`TMPDIR` given to xoxo only (never to `uv`); agent-tui:
   variables inside the command, `echo $HOME` first. `-m perf` for budgeted paths and at a
   milestone's end; seeds 1-6 after a scanner change; `pytest -n auto` (`-m perf` serial).

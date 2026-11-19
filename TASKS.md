@@ -9,7 +9,9 @@ fixes (T12.0a–b); its design task T12.1 (2026-11-19) detailed the rest (the au
 note 1 and their choice of 2026-11-19). M12 was accepted by its review (2026-11-19); M13 starts with
 its one fix (T13.0a), then the author's priorities of 2026-11-19 (atuin, docs), planned
 by the direction session after M12. M13 was accepted by its review (2026-11-19); M14
-holds its two test fixes (T14.0a–b), and its scope is the next direction session's.
+holds its two test fixes (T14.0a–b), then bash habits (planned by the direction session
+after M13). M14 was accepted by its review (2026-11-19); M15 holds its fixes
+(T15.0a–e), and its scope is the next direction session's.
 M7 completed the MVP (A§18); M8 and M9 follow the author's post-MVP order (A§18 "After
 the MVP"), with the same loop: implementer sessions, one commit per task, then a
 review.
@@ -71,7 +73,8 @@ review.
 | M11 | Everyday use | The author's notes 2 and 4 of 2026-11-18 (`NOTES/2026-11-18_author-notes.md`): Enter runs a whole input from anywhere on its last line, Alt+Right and Ctrl+Right take a word of the grey suggestion, Up with a prefix searches the history (decisions 97, 98); one completion candidate leaves no menu, smart case through carapace's file values (decision 86), xonsh's builtins out of `@ ⇥`; `from xoxo import CommandError, Result, Job` (decision 99); messages for a bare `$(…)` and `@if`; `source FILE` runs xoxo (decisions 56, 100); no `pty.fork` in the test process. | Enter in the middle of `echo abc` runs it; `ec` Alt+Right gives `echo `, `ec` Up the last `echo` entry; `cd my⇥⏎` runs at once; `cat readm⇥` finds `README.md` with carapace present; `try: x = $(false)` ⏎ `except CommandError:` catches after `from xoxo import CommandError`; `source f.xo` defines its names in the session and `source .venv/bin/activate` points to `source-bash`; the T11 rows pass; no DeprecationWarning from the tests' own code; the suite, `-m perf` and seeds 1–6 pass on 3.12 and 3.14; the manual scenarios pass (new: 24, 25). Met (T11.7, 2026-11-18: suite, `-m perf`, seeds 1–6 on 3.14; suite and `-m perf` on 3.12; scenarios 1–4, 7, 15, 21, 22, 24, 25 by hand with agent-tui on 3.12, carapace present). Met (M11 review), with two gaps. `cd my⇥⏎` with a directory whose name needs quoting still continues the open quote (the task's rows used a file). Under load a pipeline's last status can read 0, the flake of `test_statuses`. Fixes in T12.0a–b. |
 | M12 | Clause lines in Python's columns | The M11 review's fixes (T12.0a–b), Python 3.14 only (T12.0c); then the author's note 1 and their choice of 2026-11-19, designed by T12.1 (`NOTES/2026-11-19_clause-columns-design.md`): a line of nested headers reads as each header on its own line at its column, so a clause on the next line lines up with its header (`if a: for f in fs: g(f)` ⏎ `else:` is the `if`'s, `      else:` the loop's; `@ if a: x()` ⏎ `  else:`), a clause on the same line takes the innermost header that can (`if a: if b: x() else: y()`), and a block after such a line is indented past its header's column (decisions 92, 93 answered, 95, 102–105; 103 interim). | The T12.0 rows pass; the review's stress of a 3-command pipeline gives no wrong status; `cd my⇥⏎` runs with a directory `my dir/`; the S§2 examples run in `xoxo -c` and at the prompt as their comments say; `@ if a: x()` ⏎ `else: y()` is the column error; `if a: $ make else: echo no` is decision 105's error; Enter after `with open(p) as fh: for line in fh:` indents 24 spaces; the plan table, the column-collapse property and the golden rows pass; the suite, `-m perf` and seeds 1–6 pass on 3.14; manual scenario 22 passes. Met (M12 review, 2026-11-19). The criteria's columns hold for `open(p)`; with `open("/etc/hostname")` the next line starts at column 38 (T12.5). One flaky test, not caused by M12: a jedi job outlives its test (T13.0a). |
 | M13 | atuin, and docs the author can read | T13.0a (a jedi job outlives its test); then the author's priorities of 2026-11-19 in their order (`NOTES/2026-11-19_author-notes.md`): command hooks and atuin (decision 106, A§12.2); the differences from xonsh as TOML, rendered as `XONSH.md` and a sortable `docs/xonsh.html` (decision 107); a small `docs/` whose sections are tagged for the author's approval, a short README, a STATUS of ≤ 30 lines, and `tools/gen_docs.py --pending` for what waits on the author (decision 108, A§16.1). | T13.0a's rows pass; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; with `config.atuin = True` (temp home), `echo one` and `false` appear in `atuin search` with statuses 0 and 1, ^R puts atuin's choice in the buffer, Up keeps xoxo's prefix walk; a hook that raises is one line and `$?` is unchanged by hooks; `tools/gen_docs.py --check` passes and `docs/xonsh.html` groups by domain and by reason; every section of `docs/*.md` carries a known tag or none, and every relative link resolves; README ≤ 100 lines, STATUS ≤ 30; the suite, `-m perf`, ruff and mypy pass; manual scenarios 1, 7, 24 and 26 pass. Met (T13.6, 2026-11-19: suite, `-m perf`, ruff, mypy; scenarios 1, 7, 24, 26 by hand with agent-tui in a temp home, the real atuin database untouched; the e2e row with the real atuin in `tests/e2e/test_pty.py`). Met (M13 review, 2026-11-19). One row failed once in T13.6's run (T14.0a); the jedi fixture skips a provider still being imported (T14.0b). |
-| M14 | Bash habits get a hint | T14.0a–b (the M13 review's test fixes); then what a bash or zsh user types out of habit and xoxo rejects with Python's "invalid syntax", a misleading message or a silent wrong run: compound statements (`for …; do …; done`, `if [ … ]; then … fi`, `while`/`until`, `case … esac`, `function f`, `f() {`), `$((…))`, `${#NAME}`, backquotes, `<<EOF`, `[[`, `type NAME`, `local`/`declare`/`set`, a subscript typed alone (`d["a"]`). One message and one hint each, on error paths only (A§11 "Bash forms"). No SPEC change, no new decision. | The T14.0 rows pass; ten runs of `pytest -n auto` in a row with no failure and no warnings summary. Each row of A§11's "Bash forms" table gives its message and hint in `xoxo -c` and at the prompt (table `tests/compiler/test_bash_forms.py`; two rows through a pty); `if [ -f x ]; then echo y; fi` no longer says "Perhaps you forgot a comma?"; `echo $((1+2))` shows the hint `@(1+2)`; a valid line with the same words (`$ echo for do done`, `echo '$((1+2))'`, `for f in fs: $ echo do`) runs as before; no change to `syntax/` (scanner, parser, `status()`, highlighting: their tables unchanged); the suite, `-m perf`, ruff and mypy pass; manual scenario 27 passes. Met (T14.3, 2026-11-19: suite and `-m perf` pass; ten runs of `pytest -n auto` with no failure and no warnings summary; every row of the table by hand in `xoxo -c`; scenarios 1, 7 and 27 with agent-tui in a temp home). |
+| M14 | Bash habits get a hint | T14.0a–b (the M13 review's test fixes); then what a bash or zsh user types out of habit and xoxo rejects with Python's "invalid syntax", a misleading message or a silent wrong run: compound statements (`for …; do …; done`, `if [ … ]; then … fi`, `while`/`until`, `case … esac`, `function f`, `f() {`), `$((…))`, `${#NAME}`, backquotes, `<<EOF`, `[[`, `type NAME`, `local`/`declare`/`set`, a subscript typed alone (`d["a"]`). One message and one hint each, on error paths only (A§11 "Bash forms"). No SPEC change, no new decision. | The T14.0 rows pass; ten runs of `pytest -n auto` in a row with no failure and no warnings summary. Each row of A§11's "Bash forms" table gives its message and hint in `xoxo -c` and at the prompt (table `tests/compiler/test_bash_forms.py`; two rows through a pty); `if [ -f x ]; then echo y; fi` no longer says "Perhaps you forgot a comma?"; `echo $((1+2))` shows the hint `@(1+2)`; a valid line with the same words (`$ echo for do done`, `echo '$((1+2))'`, `for f in fs: $ echo do`) runs as before; no change to `syntax/` (scanner, parser, `status()`, highlighting: their tables unchanged); the suite, `-m perf`, ruff and mypy pass; manual scenario 27 passes. Met (T14.3, 2026-11-19: suite and `-m perf` pass; ten runs of `pytest -n auto` with no failure and no warnings summary; every row of the table by hand in `xoxo -c`; scenarios 1, 7 and 27 with agent-tui in a temp home). Met (M14 review, 2026-11-19). Bash's other layout (`do`/`then` on the next line, a multi-line `case`) and `$(( 1 + 2 ))` with blanks keep the old reports; `for ((…))` and `select` have no row (T15.0a–c). |
+| M15 | Next: the direction session's | T15.0a–e (the M14 review's fixes: three for the hints, two for the tests); the rest planned by the direction session. | The T15.0 rows pass; `for f in *` ⏎ `do` ⏎ `echo $f` ⏎ `done` and `if [ -f x ]` ⏎ `then` … in `xoxo -c` get the bash-form message and hint; `echo $(( 1 + 2 ))` gets `@(1 + 2)`; a ResourceWarning shows in the warnings summary (pyproject) and none is left; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the rest set by the direction session. |
 
 
 ## M1 — Walking skeleton
@@ -5871,3 +5874,243 @@ prompt_toolkit and xonsh.
      failure and no warnings summary (the M14 row's criterion, for T14.0a–b). Kill
      every agent-tui session and remove `$T`.
 - **Refs**: the M14 row.
+
+### M14 review (outcome)
+
+Accepted (2026-11-19). Five fixes: three where a bash habit still gets the old report
+(T15.0a–c), two in the tests (T15.0d–e). Runs of the review (`-n auto`, 8 cores,
+Python 3.14):
+
+- Suite: 5147 passed, 1 skipped, 4 xfailed (106 s), no failure and no warnings
+  summary; again with `-W default::ResourceWarning`: the same, and 6 ResourceWarnings
+  (below, T15.0e).
+- `-m perf`: 40/40 (31 s).
+- Seeds 1–6 on `tests/syntax`, `tests/completion` and `tests/compiler`: 4034 passed
+  each (28–30 s).
+- ruff, ruff format and mypy strict are clean; `tools/gen_docs.py --check` passes.
+
+Tried by hand (HOME, XDG_* and TMPDIR in a scratch dir):
+
+- `xoxo -c`: every row of A§11's table (message and hint as the table says), T14.1's
+  near misses (unchanged), and 30 more lines a bash user types: `cat << EOF`, `cat
+  <<'EOF'`, `f(){ echo hi; }`, `type -a ls`, `while read line; do …; done < f`, `if
+  test -f x; then …; else …; fi`, `echo hi; if true; then …` (all get their row);
+  `docker-compose`, `2to3`, `x-y` (no hint); the misses below.
+- REPL through agent-tui, the variables inside the command, `echo $HOME` first (the
+  temp home): scenario 27's lines, `echo for do done`, `echo '$((1+2))'`, `for f in *;
+  do` and `while true; do` alone (each its message and hint, the next prompt comes).
+  Session killed; the author's history file unchanged (mtime of 2026-11-18).
+
+The work held. `explain` is one pure module on the error path of `compile_xoxo`,
+standard library and `xoxo.syntax` only; it reads the source line, never Python's
+message, and its near-miss table keeps valid lines valid. The not-found additions cost
+nothing for a name with no operator character. T14.0a found and closed a real lost-^C
+window in a script's start (measured before and after), and T14.0b's join made the
+fixture's race measurable (59 tests of 5072 left a warm-up running).
+
+Deviations accepted and recorded (A§11):
+
+- T14.1: `function g { … }` compiles, so its hint is the not-found line's (as the
+  table says). Spans: the error's own, but the bash word for heredocs, `${#NAME}` and
+  `type`. The hints' wording, one line each.
+- T14.1: a multi-line `case` keeps the scanner's "unmatched `)`" (only the error line
+  is read). Accepted as reported, and taken with bash's other two-line forms by
+  T15.0a.
+- T14.2: the arithmetic shape exactly as the table says (`7z`, `2to3`, `my-cmd2` none).
+- T14.0a: SIGINT stays `SIG_DFL` until `start_session` has returned, for scripts; the
+  REPL restores Python's handler before `start_session` (its rc file may create the
+  temp dir), so a ^C during the REPL's own xonsh load can still be lost; the REPL then
+  starts, which is harmless (A§20).
+- T14.0b's commit body says the waits were "under 0.01 s"; its report corrects it (58
+  of 59 over 0.01 s). Commits are not amended; recorded here.
+
+Found by the review (fixes in M15):
+
+- Bash's other layout is as common in scripts as `; do`: `for f in *` ⏎ `do` ⏎ `echo
+  $f` ⏎ `done` gives "invalid syntax", `if [ -f x ]` ⏎ `then` "Perhaps you forgot a
+  comma?" (the message M14 meant to retire), `while read l` ⏎ `do` "expected ':'",
+  `case $x in` ⏎ `  fast) ls;;` "unmatched `)`" (T15.0a).
+- `echo $(( 1 + 2 ))` (blanks: bash's usual style) gives `1: command not found` and no
+  hint; `$(( i + 1 ))` with `i` bound gives "`i` is a Python name", which points away
+  from the arithmetic (T15.0b). `$((x * 2))` cannot be helped from the words (`*` is a
+  glob): A§20.
+- `for (( i=0; i<3; i++ )); do` gives Python's "Maybe you meant '=='"; `select x in a
+  b; do` a bare not-found line (the M14 plan named `select`; the table did not) (T15.0c).
+- `tests/e2e/test_pty.py`: T14.3's `_typed` copies `_drive`'s loop, and the pty rows
+  copy the same temp-home setup three times (T15.0d).
+- T14.3 saw 6 ResourceWarnings under `-W default` and left them. The review traced
+  them: all from tests (an open `in.xo` in the ^C row, an fd wrapper in the signal
+  row, a `Popen(["true"])` never waited in the waitpid compat row) or from xonsh's
+  own refusal path (`/dev/null` left open when it refuses two stdin redirections),
+  none from `src/` (T15.0e).
+
+Lessons:
+
+- A table of forms planned from one-line examples tests one layout; try each form the
+  way scripts write it too (one keyword per line), and with the spacing people use
+  (`$(( 1 + 2 ))`).
+- A warning seen once under another flag is a finding, not a footnote: trace it in
+  the same session.
+
+
+## M15 — Next (the direction session's)
+
+- [ ] T15.0a M14 review fixes: bash forms over two lines, and a multi-line `case`
+- [ ] T15.0b M14 review fixes: `$(( 1 + 2 ))` with blanks gets the arithmetic hint
+- [ ] T15.0c M14 review fixes: `for ((…))` and `select`
+- [ ] T15.0d M14 review fixes: one pty driver in `tests/e2e/test_pty.py`
+- [ ] T15.0e M14 review fixes: ResourceWarnings show, and the six are gone
+
+The direction session after this review plans the rest of M15. T15.0a and T15.0c touch
+`compiler/bash_forms.py` (do them in this order, one session); T15.0b and T15.0c touch
+`runtime/notfound.py` (T15.0c after T15.0b); T15.0d and T15.0e are tests only and
+independent. No task touches `syntax/` or a budgeted path: no seeds, `-m perf` in the
+last task of the session only. A§11 "Bash forms" holds the rules; its "Left by M14"
+paragraph lists these gaps, and each task turns its sentence into "built".
+
+### T15.0a M14 review fixes: bash forms over two lines, and a multi-line `case`
+
+- **Concern**: `compiler.bash_forms.explain` reads only the line that holds the error,
+  so bash's other layout keeps Python's message: `for f in *` ⏎ `do` ⏎ `echo $f` ⏎
+  `done` ("invalid syntax", at the end of line 1), `if [ -f x ]` ⏎ `then` ⏎ `echo y` ⏎
+  `fi` ("invalid syntax. Perhaps you forgot a comma?"), `while read l` ⏎ `do` …
+  ("expected ':'"); and `case $x in` ⏎ `  fast) ls;;` ⏎ `esac` keeps the scanner's
+  "unmatched `)`" on line 2. At the prompt, `if [ -f x ]` ⏎ alone gets the "comma"
+  message too.
+- **Files**: `src/xoxo/compiler/bash_forms.py`, `tests/compiler/test_bash_forms.py`,
+  `ARCHITECTURE.md` (§11 "Bash forms": the "Left by M14" sentence on two lines and
+  `case` becomes built; the table's `for`/`while`/`if`/`case` rows name the layout).
+- **Start**: M14 review.
+- **Done**:
+  1. Next line. When the error's line is a `for NAME in …`, `while …`, `if …` or `elif
+     …` header with no top-level header colon (`_header_colon`) and no `; do`/`; then`,
+     and the next non-blank line of `error.src` (stripped) is `do`/`then`, or starts
+     with `do `/`then ` or `do;`/`then;`: the same message as the one-line row. Hint as
+     the one-line row: `for` takes its first command from the rest of the `do` line, or
+     `…` when that rest is empty; `while`/`if`/`elif` take the condition of the header
+     line (`_condition`). The error's span is kept. Only the one next non-blank line is
+     read; a `for`/`while` with `do` farther down is left alone.
+  2. `if`/`elif`/`while` alone: a header line whose condition is `[ … ]` or `[[ … ]]`
+     (the shape `_condition` already reads: the bracket, a blank, …, a blank, the
+     bracket; nothing after it but blanks) with no top-level colon: the `if`/`while`
+     row's message and hint, with no `then`/`do` needed (the prompt's case). `if [a,
+     b]:`, `if [x]` and `while [ x ] :` stay Python's (a colon, or no blanks inside).
+  3. `case` above. When the error's line, stripped, starts with a pattern
+     (`_case`'s pattern regex: an optional `(`, a word, `)`), and a line above it in
+     `error.src` starts (stripped) with `case WORD in` with no line between them that is
+     `esac` (stripped): the `case` row's message, at the error's span, with that line's
+     word and this line's pattern as the hint's label. At most 50 lines up.
+  4. Rows in `test_bash_forms.py`, two inputs each (a script's top level, and inside a
+     block or after another statement): `for f in *` ⏎ `do` ⏎ `  echo $f` ⏎ `done`
+     (hint `for f in …: $ …`), `for f in *` ⏎ `do echo $f; done` (hint `for f in …: $
+     echo @(f)`), `while read l` ⏎ `do`, `if [ -f x ]` ⏎ `then`, `if grep -q a f` ⏎
+     `then`, `if [ -f x ]` alone, `while [[ -n $x ]]` alone, the multi-line `case`.
+     Near misses (keep their report): `for f in fs` ⏎ `x = 1` (Python's "expected
+     ':'"), `if [a, b]` alone (Python's), `if x` ⏎ `thence()` (Python's: `thence` is
+     not `then`), a `print(1))` line under a `case … esac` that is closed above it (the scanner's
+     message). The existing rows unchanged.
+  5. Every new row once by hand in `xoxo -c` (temp home). Ruff, mypy, the suite.
+- **Refs**: A§11 "Bash forms"; T14.1; the M14 review.
+- **Pitfalls**: read only `error.src`, never the scanner or Python's message. Do not
+  touch `syntax/`. A valid line never reaches `explain`; a wrong hint is worse than
+  none, so a look-ahead or look-back that finds anything else returns `error`.
+
+### T15.0b M14 review fixes: `$(( 1 + 2 ))` with blanks gets the arithmetic hint
+
+- **Concern**: `echo $(( 1 + 2 ))` runs a command `1` with arguments `+ 2`, so the
+  not-found line says `1: command not found` with no hint; `$(( i + 1 ))` with `i`
+  bound says "`i` is a Python name: `@ i` for its value". `runtime.notfound` sees only
+  the command's name (`Ops._report_not_found` passes `argv[0]`).
+- **Files**: `src/xoxo/runtime/notfound.py`, `src/xoxo/runtime/ops.py`
+  (`_report_not_found`), `tests/runtime/test_notfound.py`, `tests/e2e/test_scripts.py`
+  (one row), `ARCHITECTURE.md` (§11's `$((…))` row and its "Left by M14" sentence;
+  decision 73's row in §17, one clause).
+- **Start**: M14 review; before T15.0c.
+- **Done**:
+  1. `not_found_message(name, namespace, args: Sequence[str] = ())`; `Ops` passes the
+     not-found command's `argv[1:]`.
+  2. Before every other rule of `_hint`: when one of `args` is exactly `+`, `-` or `%`
+     (an operator standing alone, as bash's spacing writes it) and `_is_arithmetic` of
+     `" ".join([name, *args])` holds: "arithmetic is Python's: `@(1 + 2)`" with that
+     joined text. Nothing else changes (`1+2` keeps its row; `/` stays out).
+  3. Rows: `1` `+` `2` → `@(1 + 2)`; `i` `+` `1` with `i` in the namespace → the
+     arithmetic hint; `2` `%` `x` with no `x` bound → `@(2 % x)`. Near misses: `foo -1` (no lone operator: none), `nosuch - x` (no number: none),
+     `grep -v x` (`-v` is not alone: none), `x` with no args bound (the bare-name hint
+     unchanged). One `xoxo -c 'echo $(( 1 + 2 ))'` row: the hint before `exit status
+     127`.
+  4. Ruff, mypy, the suite.
+- **Refs**: A§11 "Bash forms", decision 73, T14.2.
+- **Pitfalls**: no change to what runs. No work for a name whose args hold no lone
+  operator (the not-found line is on every failed lookup). `$((x * 2))` is out of
+  reach (`*` is a glob): do not try.
+
+### T15.0c M14 review fixes: `for ((…))` and `select`
+
+- **Concern**: `for (( i=0; i<3; i++ )); do echo $i; done` gets Python's "invalid
+  syntax. Maybe you meant '==' or ':=' instead of '='?"; `select x in a b; do …; done`
+  gets `select: command not found` with no hint. The M14 plan named `select`; A§11's
+  table has neither.
+- **Files**: `src/xoxo/compiler/bash_forms.py`, `src/xoxo/runtime/notfound.py`, their
+  two test files, `ARCHITECTURE.md` (§11's table: two rows).
+- **Start**: after T15.0a and T15.0b.
+- **Done**:
+  1. `bash_forms`: a statement starting `for ((` (blanks allowed) whose line has a
+     top-level `; do` after the closing `))`, or whose next non-blank line is `do`
+     (T15.0a's rule): the `for` row's message, hint `for NAME in range(…): …` with the
+     name from `(( NAME=` (else `i`).
+  2. `notfound._HINTS["select"]`: "no `select`: print the choices, then `input()`".
+  3. Rows (two inputs for the `for ((`; one not-found row), and near misses: `for (x)
+     in y: pass` (Python's), a command named `select` bound in the namespace (the
+     bare-name rule wins, as for `export`).
+  4. Ruff, mypy, the suite; by hand in `xoxo -c` once.
+- **Refs**: A§11 "Bash forms".
+- **Pitfalls**: as T15.0a.
+
+### T15.0d M14 review fixes: one pty driver in `tests/e2e/test_pty.py`
+
+- **Concern**: T14.3's `_typed` re-implements `_drive`'s loop (wait for a prompt, quiet
+  for 0.5 s, answer the cursor request, send the next step) with a quiet-after-^D end,
+  and the pty rows build the same temp home (`state`, `temp`, `STATE_VARS`, `HOME`,
+  `TMPDIR`, `TERM`) three times.
+- **Files**: `tests/e2e/test_pty.py`.
+- **Start**: M14 review; independent.
+- **Done**:
+  1. One `_pty_env(tmp_path) -> tuple[Path, dict[str, str]]` (the home and the env)
+     used by every row that builds that env.
+  2. `_drive(fd, steps, *, drain_after: float = 0.0) -> str` returns everything shown,
+     ANSI removed; with `drain_after` it then reads until the terminal has been quiet
+     that long (the `_typed` end). `_typed` becomes `_pty_env`, spawn, `_drive(…,
+     drain_after=1.0)` and the cleanup; the atuin row keeps its own wait for `atuin`.
+  3. The pty rows pass ten times in a row (a shell loop of `uv run pytest -n 4
+     tests/e2e/test_pty.py`), and the suite.
+  4. Ruff, mypy.
+- **Refs**: the M14 review; Conventions ("When a change does not fit the current
+  structure, restructure").
+- **Pitfalls**: no change to what a row asserts; no new sleep.
+
+### T15.0e M14 review fixes: ResourceWarnings show, and the six are gone
+
+- **Concern**: Python hides `ResourceWarning` by default, so "no warnings summary"
+  says nothing about leaks. Under `-W default::ResourceWarning` the suite shows six:
+  `tests/e2e/test_scripts.py` `test_ctrl_c_kills_the_script_with_sigint_and_leaves_no_temp_dir[stdin]`
+  (`in.xo` opened and never closed), `test_a_script_killed_by_a_signal_leaves_no_temp_dir[TERM-15]`
+  and `[HUP-1]` (`shell.stderr`, a `PIPE`, read and never closed), `tests/backend/test_xonsh_compat.py`
+  `test_proc_untraced_waitpid_signature_and_lock` (`subprocess.Popen(["true"])` never
+  waited), and two rows of `test_xonsh_refuses_what_the_parser_refuses` (xonsh opens
+  `/dev/null` and then refuses the command: xonsh's leak).
+- **Files**: `pyproject.toml` (`filterwarnings`), the two test files.
+- **Start**: M14 review; independent.
+- **Done**:
+  1. `filterwarnings` gains `"default::ResourceWarning"`, so a leak shows in the
+     warnings summary that every ten-run criterion already forbids. (Not `error`: a
+     leak found by the garbage collector is reported away from its test.)
+  2. Close the file and `shell.stderr` in the two `test_scripts.py` rows (`with`, or
+     in the `finally`), and wait for the `Popen` in the compat row. The two xonsh
+     rows: `@pytest.mark.filterwarnings("ignore::ResourceWarning")` with a comment
+     naming xonsh's refusal path (it is xonsh's file, not xoxo's; the row is there to
+     see xonsh refuse).
+  3. The suite: no warnings summary. A ResourceWarning that then shows from `src/`
+     (`PYTHONTRACEMALLOC=20` names the opener): stop and report.
+  4. Ruff, mypy.
+- **Refs**: the M14 review.
+- **Pitfalls**: do not filter `ResourceWarning` globally beyond the two xonsh rows.
