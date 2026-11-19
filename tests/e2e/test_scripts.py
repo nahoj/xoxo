@@ -254,6 +254,15 @@ def test_command_not_found(xoxo) -> None:  # type: ignore[no-untyped-def]
     assert "xoxo-no-such-command" in done.stderr
 
 
+def test_arithmetic_gets_a_hint_before_the_exit_status(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", "echo $((1+2))")
+    assert done.returncode == 127
+    lines = done.stderr.splitlines()
+    assert lines[0] == "xoxo: 1+2: command not found"
+    assert lines[1] == "hint: arithmetic is Python's: `@(1+2)`"
+    assert lines[-1] == "xoxo: 1+2: exit status 127"
+
+
 def test_a_capture_runs_in_a_subshell(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
     done = xoxo("-c", "echo $(cd /; pwd) $(pwd) $(FOO=1 env | grep FOO)")
     assert done.stdout == f"/ {tmp_path.resolve()} FOO=1\n", done.stderr
