@@ -210,3 +210,69 @@ def test_link_check_finds_dangling_links(tmp_path: Path) -> None:
         "a.md: b.md#c: no such heading",
         "a.md: gone.md: no such file",
     ]
+
+
+# --- tags ----------------------------------------------------------------------------
+
+TAGS = frozenset(gen.TAGS)
+_TAG_END = re.compile(r"\s\[([a-z][a-z-]*)\]\s*$")
+
+
+def tag_of(heading: str) -> str | None:
+    """The tag a heading ends with (``Words [agent]`` gives ``agent``), or None."""
+    m = _TAG_END.search(heading)
+    return m.group(1) if m else None
+
+
+def tag_errors(path: Path) -> list[str]:
+    """Headings of level 3 and table rows (a last cell that is a bracketed word) whose
+    tag is not one of the four."""
+    errors: list[str] = []
+    for line in _prose(path):
+        m = _HEADING.match(line)
+        if m and len(m.group(1)) == 3:
+            tag = tag_of(m.group(2))
+            if tag is not None and tag not in TAGS:
+                errors.append(f"{path.name}: {m.group(2)!r}: unknown tag [{tag}]")
+        elif line.startswith("|") and line.rstrip().endswith("|"):
+            last = line.rstrip()[:-1].rsplit("|", 1)[-1].strip()
+            if re.fullmatch(r"\[[a-z][a-z-]*\]", last) and last[1:-1] not in TAGS:
+                errors.append(f"{path.name}: {line[:40]!r}: unknown tag {last}")
+    return errors
+
+
+def _pages() -> list[Path]:
+    return sorted((ROOT / "docs").glob("*.md"))
+
+
+@pytest.mark.parametrize("path", _pages(), ids=lambda p: p.name)
+def test_tags_are_known(path: Path) -> None:
+    assert tag_errors(path) == []
+
+
+def test_every_page_of_the_index_exists_and_is_listed() -> None:
+    index = (ROOT / "docs" / "README.md").read_text(encoding="utf-8")
+    for page in _pages():
+        if page.name != "README.md":
+            assert f"]({page.name})" in index, f"{page.name} is not in docs/README.md"
+
+
+@pytest.mark.parametrize(
+    "text, errors",
+    [
+        ("### Words [agent]\n", []),
+        ("### Words\n", []),
+        ("### Words [author-via-agent]\n", []),
+        ("### Words [agnet]\n", ["unknown tag [agnet]"]),
+        ("### `![…]` forms\n", []),
+        ("## Not a section [bogus]\n", []),
+        (
+            "| Enter | runs | [agent] |\n| Tab | x | [nope] |\n| a | b | |\n",
+            ["unknown tag [nope]"],
+        ),
+    ],
+)
+def test_tag_check(tmp_path: Path, text: str, errors: list[str]) -> None:
+    page = tmp_path / "p.md"
+    page.write_text(text)
+    assert [e.split(": ", 2)[-1] for e in tag_errors(page)] == errors

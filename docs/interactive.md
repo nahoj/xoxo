@@ -1,0 +1,101 @@
+# The interactive shell
+
+What the prompt does. The keys are in [keys.md](keys.md), the settings in
+[config.md](config.md), the language in [language.md](language.md).
+
+## The prompt
+
+### The prompt text [author]
+
+The default prompt is `xoxo$ `. `config.prompt` is a string, or a function that
+returns text (ANSI escapes allowed); commands the function runs do not change `$?`.
+
+    config.prompt = lambda: $(starship prompt --status=@($?.returncode))
+
+### The rc file [agent]
+
+The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`)
+before the first prompt, in xoxo syntax, in the namespace you work in. A missing file
+is fine, an error in it is reported and the shell starts anyway, `exit N` in it ends
+the shell. xonsh's rc files are not read. `--no-rc` skips it; scripts never read it.
+[config.md](config.md) lists the settings.
+
+### Enter and several lines [agent]
+
+Enter runs the input when it is whole, wherever the cursor is on its last line. When
+the input is not finished (an open bracket, a block, a trailing `|`) it starts the
+next line, indented. Alt+Enter always starts a new line.
+
+    for f in files:⏎
+        $ wc -l @(f)⏎⏎
+
+## History
+
+### The history file [author]
+
+History is prompt_toolkit's own: a file at `$XDG_STATE_HOME/xoxo/history`
+(`~/.local/state/xoxo/history`). There is no `history` command; atuin is the way to
+search a long history (below).
+
+### The grey suggestion and Up [agent]
+
+The most recent entry that starts with what you typed shows in grey. Right takes it
+all, Alt+Right or Ctrl+Right one word. Up and Down with text typed walk the entries
+that start with it.
+
+### atuin [agent]
+
+`config.atuin = True` sends every input to [atuin](https://atuin.sh) with its status and
+duration, and makes ^R atuin's search. Up stays xoxo's. atuin is looked up on `$PATH`;
+if it is missing, one line says so. Hooks (below) are what it is built on.
+
+    config.atuin = True
+
+### Hooks [agent]
+
+`config.before_command` and `config.after_command` are lists of functions called
+around each input the prompt runs (not scripts, `-c` or the rc file). A hook that
+raises prints one line; `$?` is not changed by hooks.
+
+    config.after_command.append(lambda text, status, seconds: print(f"{seconds:.1f}s"))
+
+## Completion
+
+### What Tab completes [agent]
+
+Command names, paths (also after `--opt=`), `$VARIABLES`, `~user`, capture flags, and
+Python names and attributes of what you defined or imported. Arguments of commands
+come from [carapace](https://carapace.sh) when it is installed. A prefix with no
+uppercase letter also matches other cases (`readme` finds `README.md`, after the exact
+matches); one with an uppercase letter matches exactly. When a completion has nothing
+to offer, the bottom line says why until the next key.
+
+### Python completion after calls [open]
+
+After a call, a subscript or a literal (`Path(p).re`, `rows[0].pa`, `$(ls).split()[0].st`)
+the attributes come from [jedi](https://github.com/davidhalter/jedi). It reads the
+source and the declared types of what you defined or imported and never runs your
+objects. It loads after the first prompt, in a thread, and keeps its cache in
+`$XDG_CACHE_HOME/xoxo/jedi`. `config.jedi = False` turns it off.
+Interim: decisions 85 (no live objects) and 88 (a thread).
+
+## Display
+
+### Highlighting [agent]
+
+The line is colored as you type, by what it is: Unix command, word, string, variable,
+Python keyword, name, number, operators. The coloring shows how xoxo reads the line,
+not whether a command exists. `config.highlight` and `config.style` change it
+([config.md](config.md)).
+
+## Jobs
+
+### Background jobs [agent]
+
+`cmd &` prints `[1] PID` and, before a later prompt, `[1]+  Done  cmd`. ^Z stops the
+foreground job. `jobs`, `fg` and `bg` print bash's lines and take `%N`, `%+`, `%-`.
+`fg` returns the job's status; ^D with stopped jobs warns once.
+
+    sleep 30 &
+    jobs
+    fg %1

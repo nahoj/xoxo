@@ -1,0 +1,18 @@
+# Keys
+
+Every key xoxo binds or changes. The prompt is prompt_toolkit's, so its emacs keys
+work as usual (see its [key bindings](https://python-prompt-toolkit.readthedocs.io/en/stable/pages/advanced_topics/key_bindings.html)):
+^A ^E ^K ^U ^W, Alt+B and Alt+F, ^Y, ^_ for undo.
+
+| Key | What it does | Tag |
+|---|---|---|
+| Enter | In an open menu of several candidates, accepts the selected one. Else runs the input when it is whole (anywhere on its last line), or starts the next line, indented. | [agent] |
+| Alt+Enter | Always starts a new line. | [agent] |
+| Tab | Completes; with several candidates a menu opens and Tab moves through it. | |
+| Right, ^E, ^F | Take the whole grey suggestion (at the end of the line). | |
+| Alt+Right, Ctrl+Right | Take one word of the grey suggestion; without one, Alt+Right moves a word forward. | [agent] |
+| Up, Down | With text typed, walk the history entries that start with it; with none, walk all of them. | [agent] |
+| ^R | Searches the history, as prompt_toolkit does. With `config.atuin = True`, it is atuin's search instead: its choice replaces the line, and Enter in it runs the choice. | [agent] |
+| Enter in ^R | Ends the search and acts as Enter on the line found: a complete line runs. | [agent] |
+| ^C | Clears the line. In a running command, interrupts it. | |
+| ^D | Leaves, on an empty line. With stopped jobs it warns once; a second ^D leaves. | |

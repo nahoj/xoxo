@@ -5249,7 +5249,7 @@ Lessons:
 - [x] T13.1 Command hooks: `config.before_command`, `config.after_command`
 - [x] T13.2 atuin: `config.atuin` records each input; ^R is atuin's search
 - [x] T13.3 The differences from xonsh as data: `docs/xonsh.toml`, `XONSH.md`, `docs/xonsh.html`
-- [ ] T13.4 `docs/`: five small pages, each section tagged
+- [x] T13.4 `docs/`: five small pages, each section tagged
 - [ ] T13.5 A short README, a short STATUS, `--pending`
 - [ ] T13.6 M13 end to end
 

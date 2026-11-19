@@ -1,0 +1,22 @@
+# xoxo documentation
+
+- [language.md](language.md): the two modes, commands, capturing, chains, failures, blocks.
+- [interactive.md](interactive.md): the prompt, history and atuin, completion, highlighting, jobs.
+- [keys.md](keys.md): every key xoxo binds, in one table.
+- [config.md](config.md): the rc file and every `config` setting.
+- [../XONSH.md](../XONSH.md): what differs from xonsh, and why ([sortable page](xonsh.html)).
+- [../SPEC.md](../SPEC.md): the language's rules; [../examples/rc.xo](../examples/rc.xo): a commented rc file.
+
+## Tags
+
+A section whose heading ends with a tag says who decided what it describes. No tag means
+the behaviour is prompt_toolkit's or xonsh's, kept, or a detail.
+
+- `[author]`: you wrote or chose it.
+- `[author-via-agent]`: an agent proposed it and you said yes or chose among options.
+- `[agent]`: an agent decided; you have not confirmed it.
+- `[open]`: waits for you; the text gives the interim and the decision's number in
+  `ARCHITECTURE.md` section 17.
+
+To approve a section, change its tag to `[author]`; to amend it, edit the text. An
+agent then carries the change to `SPEC.md`, section 17 and the code.

@@ -1,0 +1,226 @@
+# The language
+
+xoxo reads each statement as Unix (U) or as Python (P), by how it starts, never by
+what is defined. This page is the tour; the rules are in [SPEC.md](../SPEC.md), cited
+as "SPEC §n". Tags in the headings say who decided: see the [index](README.md).
+
+Examples are lines typed at the prompt, shown without it.
+
+## Modes
+
+### A statement is Unix or Python by its start [author]
+
+At the top level a line is Unix unless it plainly starts like Python: a keyword
+(`import`, `for`, `def`, …), an assignment (`x = 1`, `$EDITOR = "vim"`), or a first
+word with a `(` in it (`print(x)`). Inside a block, the default is Python.
+
+    ls -la | grep py          # Unix
+    x = 5                     # Python: an assignment
+    print(x * 2)              # Python: a call
+    for f in files:           # Python
+        n = len(f)
+
+SPEC §2.
+
+### `$ ` and `@ ` choose explicitly [author]
+
+`$ ` at the start of a statement says Unix, `@ ` says Python, wherever the statement
+is. They are how a command goes in a block and an expression gets shown.
+
+    @ x + 1                   # Python: shows 6
+    for f in files:
+        $ wc -l @(f)          # Unix, in a block
+    $ echo hi; echo there     # after `;` the mode stays the same
+
+SPEC §1, §2.
+
+### Several statements on a line [author]
+
+`;` separates statements. The next one starts in the mode of the previous one:
+`@ x = 3; x + 1` is Python throughout, `ls; cd src` is Unix throughout.
+
+## Commands
+
+### Words and quotes [agent]
+
+Words follow bash. `'…'` is literal; `"…"` expands `$NAME`, `${NAME}`, `$?`, `$(…)`
+and `@(…)`; a bare `\` escapes a special character. `~` and globs (`* ? [ ] **`)
+expand, sorted, and a glob with no match is an error. An unset `$NAME` is an error
+too: write `${NAME:-default}` for an optional value.
+
+    echo "Hello $USER" '$USER' ~/src/*.py
+    rg \bfoo\b src
+
+SPEC §5.
+
+### Python values in a word [agent]
+
+`@(expr)` puts a Python value into a command. One value is one argument and is never
+split or globbed; a list is several arguments.
+
+    echo "wip @(n + 1)"
+    rm @($(fd -e pyc).splitlines())
+
+SPEC §8.1.
+
+### Variables for one command [agent]
+
+`NAME=value cmd` sets a variable for that command. In Python, `$NAME` reads and
+assigns the environment.
+
+    EDITOR=vim git rebase -i HEAD~3
+    $PATH.append("/opt/bin")
+
+### Redirections [agent]
+
+bash's: `< > >> 2> 2>> &> &>> 2>&1 1>&2 <<<`. xonsh's `e>` family is an error that
+shows the bash spelling. Groups take redirections too.
+
+    make 2> err.log
+    (cd src && make) > build.log
+
+SPEC §5.4.
+
+## Chains
+
+### Pipes, `&&`, `||`, `;` [agent]
+
+As in bash: `|` and `|&` pipe, `&&` and `||` chain on the status, `!` negates. In a
+chain, a Python operand is allowed only as the last one.
+
+    test -d build || mkdir build && cd build
+    make && @ notify()
+
+SPEC §3.
+
+### Value pipes [agent]
+
+`|>` feeds a command's output, as text, to a Python function; `|$` feeds a Python
+value to a command's stdin; `<|` is the same with the command on the left. A leading
+`.` calls a method.
+
+    ls -la |> .splitlines() |> len
+    @ [1, 2, 3] |> json.dumps |$ cat
+    jq '.[] | .name' <| json.dumps(rows)
+
+SPEC §6.2.
+
+### Groups and subshells [agent]
+
+`( … )` and `$(…)` run in a subshell: the directory, the environment and the umask
+come back after it.
+
+    (cd src && make)
+    root = $(cd @(d) && git rev-parse --show-toplevel)
+
+SPEC §4.4.
+
+## Capturing
+
+### Three forms [author]
+
+What a command does with its output depends on the form around it.
+
+    $(cmd)       # stdout as a string, no trailing newline
+    ![cmd]       # runs it, output on the terminal, gives a Result
+    !(cmd)       # starts it, gives a Job: .wait(), .done
+    cmd &        # in the background; the shell says when it ends
+
+Flags right after the bracket choose what is captured: `-o` stdout, `-e` stderr, a
+capital removes. `![-oe cmd]` keeps both; `$(-e cmd)` is both streams as text. `&`
+and `!(…)` take one pipeline only.
+
+    r = ![-oe sh -c 'echo out; echo err >&2; exit 1']
+
+SPEC §4.
+
+### The result [author]
+
+A `Result` has `.returncode`, `.pipestatus`, `.out` and `.err` (an error when that
+stream was not captured). It is true when the status is 0. `$?` is the last pipeline's
+`Result` in Python, and its status as text in a command word.
+
+    if not r: print(r.err)
+    echo "status: $?"
+
+SPEC §9.1.
+
+## Failures
+
+### A failing command [agent]
+
+At the prompt a failure sets `$?` and nothing is raised. In a script, a statement
+whose last command fails raises `CommandError` (bash's `set -e` rule, decided by
+reading the line). `$(cmd)` raises when `cmd` fails; `![…]` never does.
+
+    from xoxo import CommandError
+    try: x = $(false)
+    except CommandError as e: print(e.returncode)
+
+A script stopped by a failure exits with that command's status; a signal `n` gives
+`128 + n`. SPEC §9.2.
+
+### A command that does not exist [agent]
+
+Status 127 and one line, `xoxo: NAME: command not found`, as in bash. A Python name
+typed alone adds a hint: `x` runs a command, `@ x` shows the value.
+
+### `$?` after an error at the prompt [open]
+
+A Python error (`1/0`) sets `$?` to `<returncode=1>`; a syntax error leaves it alone.
+Interim; the options are in decision 67.
+
+## Python side
+
+### Commands inside Python [agent]
+
+`$ L` is a command where a value is expected; it gives a `Result`. It works after
+`return`, in `if`, `while` and `for` headers, and as an operand of `not`, `and`, `or`
+and comparisons. Elsewhere use `![…]`.
+
+    if $ git diff --quiet: print("clean")
+    n = $(git rev-list --count HEAD) |> int
+
+SPEC §7.
+
+### Values are shown at the prompt [agent]
+
+At the prompt a Python expression that is not `None` is displayed; a command shows
+its own output instead.
+
+    @ 2 ** 10
+
+SPEC §9.3.
+
+### One-line blocks [open]
+
+The colon of a header may be followed by another header, as in Coconut. A clause on
+the same line belongs to the innermost header that can take it. A clause on the next
+line lines up with its header's column, as in Python. A block after such a line is
+indented past its innermost header.
+
+    with open(p) as fh: for line in fh: print(line.rstrip())
+    if a: if b: x() else: y()         # the else of `if b`
+
+Interim (decisions 94, 103): after a colon the mode is Python, so a command there
+needs `$ `. SPEC §2.
+
+## Scripts and lines
+
+### Running files [agent]
+
+`xoxo script.xo args…` runs a file; arguments are in `sys.argv`. A script's first
+line `@@` makes Python the default at its top level. `source FILE` runs a xoxo file in
+the current session; `source-bash` and `source-xonsh` load those files' environments.
+
+    xoxo -c 'ls -la | grep py'
+
+### Comments and long lines [agent]
+
+`#` starts a comment at the start of a word. A line continues after a trailing `\`,
+`|`, `&&`, `||` or `|>`, and inside quotes, brackets and `$(…)`. SPEC §10.
+
+### ^C in a script [open]
+
+No traceback: the script ends as killed by SIGINT, so a calling loop can stop.
+Interim; the options are in decision 68.
