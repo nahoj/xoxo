@@ -1,6 +1,7 @@
 """The interactive input loop (ARCHITECTURE.md §12)."""
 
 import sys
+import time
 from pathlib import Path
 
 from prompt_toolkit import PromptSession
@@ -20,6 +21,7 @@ from xoxo.runtime.convert import exit_status
 from xoxo.runtime.types import Result
 from xoxo.shell.completer import LazyCompleter, session_completer
 from xoxo.shell.execute import run_source
+from xoxo.shell.hooks import CommandHooks
 from xoxo.shell.keys import make_bindings
 from xoxo.shell.lexer import XoxoLexer, make_style
 from xoxo.shell.prompt import PromptState, prompt_text
@@ -113,6 +115,7 @@ class Repl:
         )
         self.count = 0
         self._prompt_state = PromptState()
+        self.hooks = CommandHooks(session)
         # Markers show in the bottom toolbar until the next keystroke.
         self.prompt.default_buffer.on_text_changed += self._clear_markers
         self.prompt.default_buffer.on_cursor_position_changed += self._clear_markers
@@ -176,8 +179,18 @@ class Repl:
     def _execute(self, text: str) -> None:
         self.count += 1
         src = SourceFile(f"<xoxo-{self.count}>", text)
+        input_text = text.removesuffix("\n")
+        start = time.monotonic()
+        status = 1
+        self.hooks.before(input_text)
         try:
-            run_source(self.session, src, interactive=True)
+            status = run_source(self.session, src, interactive=True)
         except KeyboardInterrupt:  # ^C during a command: back to the prompt
             print("^C")
             self.session.last_result = Result(_SIGINT_STATUS, (_SIGINT_STATUS,))
+            status = _SIGINT_STATUS
+        except SystemExit as exit_:
+            status = exit_status(exit_)
+            raise
+        finally:
+            self.hooks.after(input_text, status, time.monotonic() - start)

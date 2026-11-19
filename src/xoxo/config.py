@@ -40,6 +40,12 @@ class Config:
     """Keyword arguments for prompt_toolkit's ``PromptSession``, over xoxo's own
     (``complete_style``, ``mouse_support``, …). ``key_bindings`` are added after
     xoxo's instead of replacing them."""
+    before_command: list[Callable[[str], object]] = field(default_factory=list)
+    """Called with the input's text before the REPL runs it (A§12.2)."""
+    after_command: list[Callable[[str, int, float], object]] = field(
+        default_factory=list
+    )
+    """Called with the text, status and seconds after the REPL ran it (A§12.2)."""
 
 
 config = Config()

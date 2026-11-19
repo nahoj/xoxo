@@ -19,8 +19,16 @@ config.prompt = lambda: $(starship prompt --status=@($?.returncode))
 # prompt_toolkit's file history. Default: $XDG_STATE_HOME/xoxo/history.
 # config.history_path = Path("~/.xoxo_history").expanduser()
 #
-# atuin: not supported yet (xoxo has no pre/post-command hooks to feed it; see
-# NOTES/STATUS.md, "Atuin").
+# atuin: set up with a setting in a later release (`config.atuin`); until then the
+# command hooks below can feed any tool.
+
+# --- Hooks --------------------------------------------------------------------------
+# Lists of functions the interactive prompt calls around each input it runs (not
+# scripts, `xoxo -c`, `source` or this file). `$?` is not changed by them; an exception
+# is one line, once. before: f(text); after: f(text, status, seconds).
+# Example: the terminal's title is the running command.
+# config.before_command.append(lambda text: print(f"\033]0;{text}\007", end=""))
+# config.after_command.append(lambda text, status, seconds: print("\033]0;\007", end=""))
 
 # --- Completion ---------------------------------------------------------------------
 # Command arguments come from carapace (https://carapace.sh) when the `carapace`

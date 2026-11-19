@@ -147,8 +147,10 @@ def no_jedi_job_outlives_its_test() -> Iterator[None]:
     of the same xdist worker runs: measured, it changes the process's open descriptors
     (4 to 5) and its recursion limit (1000 to 3000, jedi's ``higher_recursion_limit``),
     which failed ``test_no_descriptor_leaks`` once and made Hypothesis warn. Does
-    nothing when the provider was never imported."""
+    nothing when the provider was never imported, or is still being imported by a
+    warm-up thread (no job can exist before its import ends)."""
     yield
     module = sys.modules.get("xoxo.completion.providers.jedi")
-    if module is not None and not module.drain(30.0):
+    drain = getattr(module, "drain", None)
+    if drain is not None and not drain(30.0):
         pytest.fail("a jedi job is still running 30 s after this test ended")

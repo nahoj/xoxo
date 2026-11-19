@@ -855,3 +855,24 @@ def test_readline_display_completes_on_tab(
         send_later(pipe, "ech", "\t", f" hi{ENTER}{CTRL_D}", delay=0.3)
         shell.run()
     assert capfd.readouterr().out.endswith("hi\n")
+
+
+# --- command hooks (T13.1) ----------------------------------------------------------
+
+
+def test_exit_calls_after_command_with_its_status(
+    repl: tuple[Repl, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from xoxo.config import config
+
+    seen: list[tuple[str, int]] = []
+    monkeypatch.setattr(config, "before_command", [])
+    monkeypatch.setattr(
+        config,
+        "after_command",
+        [lambda text, status, seconds: seen.append((text, status))],
+    )
+    shell, pipe = repl
+    pipe.send_text(f"false{ENTER}exit 3{ENTER}")
+    assert shell.run() == 3
+    assert seen == [("false", 1), ("exit 3", 3)]

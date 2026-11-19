@@ -1882,7 +1882,7 @@ no parser (a parser error shows on Enter, as today).
   (M8 review: the first prompt in a pty in 240 ms with or without jedi).
 
 
-### 12.2 Command hooks and atuin (M13, planned)
+### 12.2 Command hooks (M13, T13.1 built) and atuin (T13.2, planned)
 
 The author's first priority of 2026-11-19 ("hooks atuin"): atuin records nothing from
 xoxo, since it needs a call before and after each command, and its search on ^R.
