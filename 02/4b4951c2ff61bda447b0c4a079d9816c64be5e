@@ -1,0 +1,16 @@
+docs/config.md
+  h_96cd7f7b70c4c3 68
+tests/e2e/test_complete.py
+  h_96cd7f7b70c4c3 32-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "024b4951c2ff61bda447b0c4a079d9816c64be5e",
+  "prompts": {},
+  "humans": {
+    "h_96cd7f7b70c4c3": {
+      "author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
