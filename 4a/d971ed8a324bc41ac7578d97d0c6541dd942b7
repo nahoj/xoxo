@@ -1,0 +1,29 @@
+NOTES/STATUS.md
+  s_6c29f50156cd3e::t_9e5040b905e26f 3,5-14,41,68-69
+TASKS.md
+  s_6c29f50156cd3e::t_960c8d48695423 10-11,72
+  s_6c29f50156cd3e::t_38d47e10fcd651 5246,5249-5279,5324-5432,5434-5473,5475-5573
+  s_6c29f50156cd3e::t_18233eb9ec58f8 5433,5474
+ARCHITECTURE.md
+  s_6c29f50156cd3e::t_77562486875ad4 183,185-186,269-270,374-375
+  s_6c29f50156cd3e::t_8aafacc96bb163 1691-1692,1885-1942
+  s_6c29f50156cd3e::t_6c5f7d398914b6 2558-2632
+  s_6c29f50156cd3e::t_af5f8bdacaf151 2745-2747,2932-2933
+  s_6c29f50156cd3e::t_7174e4e272abff 1943-1944
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4ad971ed8a324bc41ac7578d97d0c6541dd942b7",
+  "prompts": {},
+  "sessions": {
+    "s_6c29f50156cd3e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b70495b-4cd8-4025-b30a-dafda233ac75",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
