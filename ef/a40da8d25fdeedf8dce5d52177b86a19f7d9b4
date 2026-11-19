@@ -1,0 +1,45 @@
+src/xoxo/shell/repl.py
+  s_6c29f50156cd3e::t_228df1504323a7 101-106
+  s_6c29f50156cd3e::t_49719c8428f7b5 6,32-34,100
+TASKS.md
+  s_6c29f50156cd3e::t_f1ccf962dad179 5250
+tests/backend/test_xonsh_backend.py
+  s_6c29f50156cd3e::t_8b29fa5cfc8cb5 233-240
+examples/rc.xo
+  s_6c29f50156cd3e::t_f1ccf962dad179 22-24
+src/xoxo/shell/atuin.py
+  s_6c29f50156cd3e::t_228df1504323a7 1-93,95-100,106-154
+  s_6c29f50156cd3e::t_49719c8428f7b5 94,101-105
+src/xoxo/runtime/backend.py
+  s_6c29f50156cd3e::t_228df1504323a7 49-52
+src/xoxo/config.py
+  s_6c29f50156cd3e::t_228df1504323a7 49-50
+tests/fakes.py
+  s_6c29f50156cd3e::t_228df1504323a7 134-136
+tests/shell/test_atuin.py
+  s_6c29f50156cd3e::t_d30fec62488df9 106-107,202
+  s_6c29f50156cd3e::t_5316fa60cfb7d0 1-104,108-201,203-212
+  s_6c29f50156cd3e::t_8b77288b387231 105
+ARCHITECTURE.md
+  s_6c29f50156cd3e::t_f1ccf962dad179 375,1885,1940-1948
+src/xoxo/runtime/xonsh_backend.py
+  s_6c29f50156cd3e::t_228df1504323a7 384-386
+tests/e2e/README.md
+  s_6c29f50156cd3e::t_6b55a9f9bbd632 174-181
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "efa40da8d25fdeedf8dce5d52177b86a19f7d9b4",
+  "prompts": {},
+  "sessions": {
+    "s_6c29f50156cd3e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b70495b-4cd8-4025-b30a-dafda233ac75",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
