@@ -2,9 +2,9 @@
 
 Since you left (M13 review, 2026-11-19):
 - M13 accepted: `config.atuin = True` records each input, ^R is atuin's, Up stays xoxo's.
-- Docs: `docs/` (five short pages, each section tagged), `XONSH.md` from `docs/xonsh.toml`
-  with a sortable `docs/xonsh.html`, a 58-line README. Your review list: `--pending`.
-- Next: two test-only fixes (T14.0a–b), then a direction session plans M14.
+- Docs: `docs/` (tagged sections), `XONSH.md` + sortable `docs/xonsh.html`, short README.
+- M14 planned: bash habits (`for …; do`, `if [ ]; then`, `$((…))`, `<<EOF`, `type ls`)
+  get one message and one hint; nothing else changes.
 
 ## What I need from you
 
@@ -24,7 +24,7 @@ Since you left (M13 review, 2026-11-19):
 
 ## Resuming (for agents)
 
-- Loop: `.claude/workflows/xoxo-milestones.js`; next: T14.0a–b, then the direction session.
+- Loop: `.claude/workflows/xoxo-milestones.js`; next: T14.1, T14.2, T14.3 (A§11 "Bash forms").
 - Manual runs: temp `HOME`/`XDG_*`/`TMPDIR` given to xoxo only (never to `uv`); agent-tui:
   variables inside the command, `echo $HOME` first. `-m perf` for budgeted paths and at a
   milestone's end; seeds 1-6 after a scanner change; `pytest -n auto` (`-m perf` serial).

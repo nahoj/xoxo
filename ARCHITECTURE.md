@@ -51,6 +51,8 @@ After the M12 review (2026-11-19, M12 accepted; one test fix, T13.0a): §12
 T12.4), §18, §20 (the shadow's copy of the clause rule; one ⏎ after a clause line).
 After the M13 review (2026-11-19, M13 accepted; two test fixes, T14.0a–b): §17 (106
 built), §18, §20 (two notes on the docs).
+Direction session after the M13 review (2026-11-19, M14 planned): §11 ("Bash forms",
+planned), §18, §20 (bash's compound syntax and `$((…))` taken by M14).
 
 This document is the input for the build plan. It fixes the module layout, the data
 structures, the seams and the interim answers to the spec's open questions (§17). Where
@@ -1600,6 +1602,51 @@ on Python 3.12, 3.13 and 3.14 (M5 review): the same reports, and Python's own ca
 tracebacks land on the xoxo source.
 
 
+### Bash forms (M14, planned)
+
+What a bash or zsh user types out of habit is already an error in xoxo, or (`$((…))`) a
+command that fails. M14 makes the report say so, in one message and one hint, without
+changing what runs. Two places, both on an error path, so valid input and the
+per-keystroke paths (scanner, `status()`, highlighting, completion) are untouched:
+
+- **Compile errors** (`compiler.bash_forms.explain(error) -> XoxoSyntaxError`, T14.1):
+  `compile_xoxo` passes every `XoxoSyntaxError` of parsing and lowering through it.
+  It reads the source line that holds the diagnostic's start (and the text at the
+  span) and returns a new error at the same span with the row's message and hint, or
+  the error unchanged. Pure, standard library only; a row matches only the shape in
+  its first column, so a valid line never reaches it and an unrelated error keeps
+  Python's or the scanner's message.
+- **The not-found line** (`runtime.notfound`, decision 73, T14.2): more names in its
+  table, and two shapes of name.
+
+| Input (example) | Today | Message | Hint |
+|---|---|---|---|
+| `for f in *; do echo $f; done` (line starts with `for`, `; do` follows) | "invalid syntax" | bash's `for … do … done` is not xoxo | `for f in …: $ echo @(f)` (the user's loop name and first command) |
+| `while true; do …; done` (line starts with `while`, `; do` follows) | "invalid syntax" | bash's `while … do … done` is not xoxo | `while $ true: …` (the user's condition) |
+| `if [ -f x ]; then echo y; fi`, `if cmd; then …` (`if`/`elif`, `; then`) | "invalid syntax. Perhaps you forgot a comma?" | bash's `if … then … fi` is not xoxo | `if $ test -f x: …` (`[ … ]` and `[[ … ]]` become `test …`; another condition `$ cmd`) |
+| `case $x in a) …;; esac` (line starts with `case`) | "unmatched `)`" | bash's `case … esac` is not xoxo | `match x:` then `case "a": …` on the next lines |
+| `function g { …; }`, `function g() {`, `g() { …; }` | "`(` inside a word", "invalid syntax", or `function` not found | bash's function definition is not xoxo | `def g(): $ …` |
+| ``echo `date` `` | "backquotes: not implemented yet" | backquotes are reserved | `$(date)` |
+| `cat <<EOF` (`<<` glued to a word, or `<<-`) | "`<` needs a target" | no heredocs | `cat <<< """…"""` (a triple-quoted string may span lines) |
+| `echo ${#HOME}` | "malformed `${…}`", or "`$` must be followed by …" | `${#NAME}` is bash's length | `@(len($HOME))` |
+| `type ls` (`type` and words, no `=`: Python's soft keyword) | "invalid syntax" | `type` starts a Python type alias | `which ls` says what a name runs |
+| `until false; do …; done` | `until` not found | (the not-found line) | `while not $ false: …` |
+| `function g { … }` reaching the backend | `function` not found | (the not-found line) | `def g(): $ …` |
+| `[[ -f x ]]` | `[[` not found | (the not-found line) | `test -f x` or `[ -f x ]` |
+| `local a=1`, `declare`, `typeset` | not found | (the not-found line) | a variable is Python's: `a = 1`; `$NAME = …` for the environment |
+| `set -e` | not found | (the not-found line) | a script already stops at a failed command (SPEC §9.2) |
+| `echo $((1+2))` (a name that Python reads as arithmetic with a number) | `1+2` not found | (the not-found line) | arithmetic is Python's: `@(1+2)` |
+| `d["a"]`, `d.x` at the prompt (a name bound in the namespace, then `[` or `.`) | `d[a]` not found | (the not-found line) | `d` is a Python name: `@ ` before the line for its value |
+
+`do`, `done`, `then`, `fi`, `esac` and `}` get no hint: at the prompt a bash line runs
+statement by statement, and the hint is on the line of its first word. The
+arithmetic shape is a name that `ast.parse(name, mode="eval")` reads as a tree of
+`BinOp`/`UnaryOp` over numbers and names with at least one number, so `docker-compose`
+or `git-lfs` (a `-` between two names) get none. Wording is the implementer's within
+one line each; examples in hints use the user's own words when they are at hand (the
+loop name, the function name, the test's words), else the table's.
+
+
 ## 12. REPL (`shell`)
 
 Everything below is built (M1–M7; the M7 tasks are named per bullet). The M7 review
@@ -2878,6 +2925,12 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   review's fix) came first. Built T13.1–T13.6 (2026-11-19). Reviewed 2026-11-19 and
   accepted. Two fixes for the tests (T14.0a–b): a ^C-at-startup row that failed once
   under load, and the jedi drain fixture that skips a provider still being imported.
+- **M14 Bash habits get a hint** (planned by the direction session after M13,
+  2026-11-19): what a bash or zsh user types out of habit gets one message and one hint
+  instead of Python's "invalid syntax", a misleading message or an unexplained command
+  not found (§11 "Bash forms"). Only what is printed changes, never what runs: no SPEC
+  change, no new decision. T14.1 (compile errors), T14.2 (the not-found line), T14.3
+  end to end. T14.0a–b (the M13 review's test fixes) came first.
 
 
 ## 19. Risks
@@ -2966,8 +3019,7 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   four (`status.continuation_indent` adds a step while the header colon is the last
   token; T11.1); SIGINT at its default action until the session is created, not until
   `main` (§12 "Scripts": the last lost-^C window, in the imports of `_run`). Left after
-  M11: hints for bash's compound syntax (`for f in *.txt; do …; done`, `if [ … ]; then`
-  give Python's "invalid syntax"); `$((…))` runs its text as a command; xonsh's
+  M11 (M14 takes hints for bash's compound syntax and `$((…))`, §11 "Bash forms"): xonsh's
   two-line exception when one of its own aliases fails (`source-xonsh` of a missing
   file: `Exception in {'cls': 'ProcProxy', …}`). From the M11 review:
   - A script that catches a failed `$(…)` (`except CommandError:`) and ends with a
