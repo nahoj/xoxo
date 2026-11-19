@@ -545,6 +545,29 @@ def test_blank_inputs_are_not_stored(
     assert saved_history(isolated_history) == ["true"]
 
 
+def test_an_input_after_a_space_runs_and_is_not_stored(
+    repl: tuple[Repl, Any], isolated_history: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f" echo secret{ENTER}echo kept{ENTER}{CTRL_D}")
+    assert shell.run() == 0
+    assert capfd.readouterr().out == "secret\nkept\n"
+    assert saved_history(isolated_history) == ["echo kept"]
+
+
+def test_an_indented_block_after_a_space_runs(
+    repl: tuple[Repl, Any],
+    ran: list[str],
+    isolated_history: Path,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"  if True:{ENTER}y(){ENTER}{ENTER}{CTRL_D}")
+    shell.run()
+    assert ran == ["if True:\n    y()\n    "]  # the margin is dropped
+    assert saved_history(isolated_history) == []
+
+
 def test_an_unwritable_history_warns_and_the_shell_runs(
     session: Session,
     tmp_path: Path,

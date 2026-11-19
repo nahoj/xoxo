@@ -26,7 +26,7 @@ from xoxo.shell.hooks import CommandHooks
 from xoxo.shell.keys import make_bindings
 from xoxo.shell.lexer import XoxoLexer, make_style
 from xoxo.shell.prompt import PromptState, prompt_text
-from xoxo.syntax import SourceFile
+from xoxo.syntax import SourceFile, split_margin
 from xoxo.syntax.scan_cache import ScanCache
 
 if TYPE_CHECKING:
@@ -40,6 +40,20 @@ def _warn_history(path: Path, error: OSError) -> None:
     print(f"xoxo: history: {path}: {reason}; not saved", file=sys.stderr)
 
 
+def is_private(text: str) -> bool:
+    """An input that starts with a space or a tab is kept out of the history, as
+    bash's ``HISTCONTROL=ignorespace`` does."""
+    return text[:1].isspace()
+
+
+class _PrivateAwareHistory(InMemoryHistory):
+    """``InMemoryHistory`` without the private inputs."""
+
+    def append_string(self, string: str) -> None:
+        if not is_private(string):
+            super().append_string(string)
+
+
 class _TolerantFileHistory(FileHistory):
     """A ``FileHistory`` that survives losing its file during the session (the
     directory removed, the disk full): the first failed save says so, and the entries
@@ -49,6 +63,10 @@ class _TolerantFileHistory(FileHistory):
         super().__init__(str(path))
         self._path = path
         self._warned = False
+
+    def append_string(self, string: str) -> None:
+        if not is_private(string):
+            super().append_string(string)
 
     def store_string(self, string: str) -> None:
         try:
@@ -62,14 +80,15 @@ class _TolerantFileHistory(FileHistory):
 def make_history(path: Path) -> History:
     """prompt_toolkit's ``FileHistory`` at ``path`` (decision 5); if the file cannot be
     written, an ``InMemoryHistory`` and one line saying so. A save that fails later
-    says so once and the session goes on."""
+    says so once and the session goes on. Neither keeps a private input
+    (``is_private``)."""
     try:
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with path.open("a"):  # ptk would only find out at the first save
             pass
     except OSError as error:
         _warn_history(path, error)
-        return InMemoryHistory()
+        return _PrivateAwareHistory()
     return _TolerantFileHistory(path)
 
 
@@ -189,7 +208,8 @@ class Repl:
 
     def _execute(self, text: str) -> None:
         self.count += 1
-        src = SourceFile(f"<xoxo-{self.count}>", text)
+        # Leading indentation is the history opt-out, not a block: dropped here.
+        src = SourceFile(f"<xoxo-{self.count}>", split_margin(text)[1])
         input_text = text.removesuffix("\n")
         start = time.monotonic()
         status = 1

@@ -109,6 +109,12 @@ def test_a_multiline_input_is_one_argument(log: Path) -> None:
     assert "pass\n" in log.read_text().split(" | ")[0]
 
 
+def test_an_input_after_a_space_is_not_sent(log: Path) -> None:
+    run_repl(make_session(log), f" echo secret{ENTER}echo kept{ENTER}{CTRL_D}")
+    assert lines(log, 2)[0].startswith("history start --hook -- echo kept |")
+    assert "secret" not in log.read_text()
+
+
 def test_a_failing_start_gives_no_end_and_no_message(
     log: Path, capfd: pytest.CaptureFixture[str]
 ) -> None:

@@ -36,6 +36,8 @@ class AtuinHooks:
 
     def before(self, text: str) -> None:
         self.entry_id = ""
+        if text[:1].isspace():  # private input: not recorded (repl.is_private)
+            return
         try:
             done = subprocess.run(
                 [self.path, "history", "start", "--hook", "--", text],

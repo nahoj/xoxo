@@ -37,6 +37,12 @@ History is prompt_toolkit's own: a file at `$XDG_STATE_HOME/xoxo/history`
 (`~/.local/state/xoxo/history`). There is no `history` command; atuin is the way to
 search a long history (below).
 
+### A leading space
+
+An input that starts with a space or a tab runs as without it and is not stored in the
+history, nor sent to atuin (bash's `HISTCONTROL=ignorespace`). A block typed after the
+space keeps its shape: the indentation common to its lines is dropped.
+
 ### The grey suggestion and Up [agent]
 
 The most recent entry that starts with what you typed shows in grey. Right takes it

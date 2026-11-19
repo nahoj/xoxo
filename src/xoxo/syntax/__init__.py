@@ -5,7 +5,7 @@ from xoxo.syntax.nodes import Module
 from xoxo.syntax.parser import parse
 from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile, Span
-from xoxo.syntax.status import InputStatus, continuation_indent, status
+from xoxo.syntax.status import InputStatus, continuation_indent, split_margin, status
 from xoxo.syntax.tokens import Mode
 
 __all__ = [
@@ -19,5 +19,6 @@ __all__ = [
     "continuation_indent",
     "parse",
     "scan",
+    "split_margin",
     "status",
 ]

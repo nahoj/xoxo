@@ -1749,7 +1749,11 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   (`$XDG_STATE_HOME/xoxo/history`, default `~/.local/state/xoxo/history`; its directory
   is created, mode 0700, on first use; if it cannot be, an `InMemoryHistory` and one
   warning line), `AutoSuggestFromHistory()`, ptk's own history search (^R, and Up/Down
-  over whole multi-line entries). Blank inputs are not stored (ptk default). xonsh's
+  over whole multi-line entries). Blank inputs are not stored (ptk default). An input
+  that starts with a space or a tab is not stored either (bash's `ignorespace`: the
+  history classes skip it in `append_string`, atuin's `before` hook does not send it),
+  and its margin, the indentation common to its lines (`syntax.split_margin`), is
+  dropped before Enter judges it and before it is compiled: it is no block. xonsh's
   history backends are not used; no `history` command (T8.0a removes xonsh's alias,
   which only said its backend was not ready: decision 72). A file that becomes
   unwritable during the session (its directory deleted) gives the warning line once
@@ -1987,7 +1991,7 @@ them, switched on by one setting.
     captured, stderr to devnull, the session's environment as strings plus
     `ATUIN_SHELL`, timeout 2 s); its stripped stdout is the entry's id. A failure (a
     status, the timeout, `OSError`) leaves no id and says nothing: atuin's own scripts
-    are silent too.
+    are silent too. An input that starts with a blank is not sent (no id).
   - `after`: with an id, `atuin history end --hook --exit STATUS --duration NANOS --
     ID` as a background `Popen` (stdin, stdout and stderr to devnull,
     `start_new_session=True`, not waited for: a slow atuin never holds the prompt;

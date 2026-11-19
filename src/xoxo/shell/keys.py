@@ -16,7 +16,7 @@ from prompt_toolkit.key_binding.bindings.named_commands import get_by_name
 from prompt_toolkit.key_binding.key_processor import KeyPressEvent
 from prompt_toolkit.search import accept_search
 
-from xoxo.syntax import InputStatus, continuation_indent, status
+from xoxo.syntax import InputStatus, continuation_indent, split_margin, status
 
 forward_word = get_by_name("forward-word")
 
@@ -36,13 +36,14 @@ def handle_enter(buffer: Buffer) -> None:
     text = buffer.text
     cursor = buffer.cursor_position
     at_end = cursor == len(text)
-    input_status = status(text)
+    margin, body = split_margin(text)  # a leading blank only opts out of the history
+    input_status = status(body)
     line_end = text.find("\n", cursor)
     on_last_line = line_end < 0 or not text[line_end:].strip()
     if on_last_line and input_status is not InputStatus.INCOMPLETE:
         buffer.validate_and_handle()  # an invalid input is accepted: its error shows
     elif at_end:
-        buffer.insert_text("\n" + continuation_indent(text))
+        buffer.insert_text("\n" + margin + continuation_indent(body))
     else:
         buffer.insert_text("\n")
 

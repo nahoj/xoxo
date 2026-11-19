@@ -42,6 +42,29 @@ class InputStatus(Enum):
     INVALID = auto()
 
 
+def split_margin(text: str) -> tuple[str, str]:
+    """``text`` that starts with a blank, as its margin (the indentation common to its
+    non-blank lines) and the rest, as ``textwrap.dedent`` would make it. The leading
+    blank keeps an input out of the history; it does not open a block. A text that
+    starts with no blank is its own rest, unchanged."""
+    if not text[:1].isspace():
+        return "", text
+    lines = text.split("\n")
+    indents = [line[: len(line) - len(line.lstrip(" \t"))] for line in lines]
+    kept = [indent for line, indent in zip(lines, indents, strict=True) if line.strip()]
+    margin = kept[0] if kept else ""
+    for indent in kept[1:]:
+        while not indent.startswith(margin):
+            margin = margin[:-1]
+    if not margin:
+        return "", text
+    body = [
+        line.removeprefix(margin) if line.startswith(margin) else line.lstrip(" \t")
+        for line in lines
+    ]
+    return margin, "\n".join(body)
+
+
 def status(text: str) -> InputStatus:
     """Classify ``text`` as a whole input, one that needs more lines, or one with an
     error that more lines cannot fix."""

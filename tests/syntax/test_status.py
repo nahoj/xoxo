@@ -3,7 +3,12 @@
 import pytest
 
 from tests.cases import SPEC_12, SPEC_14
-from xoxo.syntax.status import InputStatus, continuation_indent, status
+from xoxo.syntax.status import (
+    InputStatus,
+    continuation_indent,
+    split_margin,
+    status,
+)
 
 C, I, X = InputStatus.COMPLETE, InputStatus.INCOMPLETE, InputStatus.INVALID  # noqa: E741
 
@@ -208,3 +213,18 @@ INDENTS = [
 @pytest.mark.parametrize(("text", "indent"), INDENTS)
 def test_continuation_indent(text: str, indent: str) -> None:
     assert continuation_indent(text) == indent
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("cd /tmp", ("", "cd /tmp")),
+        ("  cd /tmp", ("  ", "cd /tmp")),
+        ("\tcd /tmp", ("\t", "cd /tmp")),
+        ("  if x:\n      y()\n      ", ("  ", "if x:\n    y()\n    ")),
+        ("  if x:\n\n      y()", ("  ", "if x:\n\n    y()")),
+        ("   ", ("", "   ")),
+    ],
+)
+def test_split_margin(text: str, expected: tuple[str, str]) -> None:
+    assert split_margin(text) == expected
