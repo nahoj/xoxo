@@ -1,7 +1,7 @@
 # Where we are  (<= 30 lines; rewritten, not appended; older content is in git)
 
-M1-M12 are built and reviewed. M13 (atuin hooks, docs the author can read) is built up
-to its end-to-end task (T13.6); the shell itself is feature-complete for the MVP.
+M1-M12 are built and reviewed. M13 (atuin hooks, docs the author can read) is built and
+checked end to end (T13.6); it waits for its review.
 
 ## What I need from you
 
@@ -22,7 +22,7 @@ to its end-to-end task (T13.6); the shell itself is feature-complete for the MVP
 
 ## Resuming (for agents)
 
-- The loop is `.claude/workflows/xoxo-milestones.js`; next is T13.6, then M13's review.
+- The loop is `.claude/workflows/xoxo-milestones.js`; next is M13's review.
 - Manual runs use a temp `HOME`/`XDG_*`/`TMPDIR` given to xoxo only, never the real home
   and never to `uv`. agent-tui: variables inside the command (`agent-tui run -- env
   HOME=$T/h ... python -m xoxo`), `echo $HOME` first.

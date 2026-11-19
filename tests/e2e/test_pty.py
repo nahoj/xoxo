@@ -131,3 +131,65 @@ def test_the_child_has_the_pty_as_its_controlling_terminal(tmp_path: Path) -> No
             os.kill(pid, signal.SIGKILL)
             os.waitpid(pid, 0)
         os.close(fd)
+
+
+def _drive(fd: int, steps: list[bytes]) -> None:
+    """Send each step once the screen shows a prompt and has been quiet for 0.5 s."""
+    deadline = time.monotonic() + 60
+    seen, done, last = b"", 0, time.monotonic()
+    while time.monotonic() < deadline and done < len(steps):
+        ready, _, _ = select.select([fd], [], [], 0.05)
+        if ready:
+            data = os.read(fd, 65536)
+            seen += data
+            last = time.monotonic()
+            if b"\x1b[6n" in data:
+                os.write(fd, b"\x1b[1;1R")  # the cursor position ptk asks for
+        elif b"xoxo$" in ANSI.sub(b"", seen) and time.monotonic() - last > 0.5:
+            os.write(fd, steps[done])
+            done += 1
+            seen = b""
+    assert done == len(steps), f"stuck after {done} steps: {ANSI.sub(b'', seen)!r}"
+
+
+def test_atuin_records_each_input_with_its_status(tmp_path: Path) -> None:
+    """T13.6: with ``config.atuin = True`` in the rc file, ``echo one`` and ``false``
+    reach the real atuin's database (temp home) with statuses 0 and 1."""
+    import shutil
+    import subprocess
+
+    atuin = shutil.which("atuin")
+    if atuin is None:
+        pytest.skip("atuin is not installed")
+    state = tmp_path / "home"
+    temp = tmp_path / "tmp"
+    for d in (state, temp):
+        d.mkdir()
+    env = {**os.environ, **{n: str(state / n.lower()) for n in STATE_VARS}}
+    env.update(HOME=str(state), TMPDIR=str(temp), TERM="xterm-256color")
+    rc = Path(env["XDG_CONFIG_HOME"]) / "xoxo" / "rc.xo"
+    rc.parent.mkdir(parents=True)
+    rc.write_text("from xoxo.config import config\nconfig.atuin = True\n")
+    pid, fd = spawn_on_a_pty(state, env)
+    try:
+        _drive(fd, [b"echo one\r", b"false\r", b"\x04"])
+        rows: set[str] = set()
+        deadline = time.monotonic() + 5  # `history end` runs in the background
+        while time.monotonic() < deadline and not {"0\techo one", "1\tfalse"} <= rows:
+            with contextlib.suppress(OSError):
+                os.read(fd, 65536)
+            out = subprocess.run(
+                [atuin, "search", "--format", "{exit}\t{command}"],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            ).stdout
+            rows = set(out.splitlines())
+            time.sleep(0.2)
+        assert {"0\techo one", "1\tfalse"} <= rows, rows
+    finally:
+        with contextlib.suppress(ProcessLookupError, ChildProcessError):
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+        os.close(fd)

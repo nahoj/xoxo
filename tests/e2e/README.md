@@ -179,3 +179,5 @@ Each gives the keys, then what to see.
     and `atuin search --format '{exit} {command}' false` shows `1 false`. Ctrl+r, `one`,
     ⏎: `echo one` runs. Ctrl+r, `false`, Tab: `false` is in the buffer, not run. Up
     still walks xoxo's history by prefix.
+    Automated: `tests/e2e/test_pty.py::test_atuin_records_each_input_with_its_status` (real
+    atuin, skipped without it) checks the recorded statuses.
