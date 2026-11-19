@@ -8,7 +8,8 @@ everyday use, was detailed by the direction session after M10 from the author's 
 fixes (T12.0a–b); its design task T12.1 (2026-11-19) detailed the rest (the author's
 note 1 and their choice of 2026-11-19). M12 was accepted by its review (2026-11-19); M13 starts with
 its one fix (T13.0a), then the author's priorities of 2026-11-19 (atuin, docs), planned
-by the direction session after M12.
+by the direction session after M12. M13 was accepted by its review (2026-11-19); M14
+holds its two test fixes (T14.0a–b), and its scope is the next direction session's.
 M7 completed the MVP (A§18); M8 and M9 follow the author's post-MVP order (A§18 "After
 the MVP"), with the same loop: implementer sessions, one commit per task, then a
 review.
@@ -69,7 +70,8 @@ review.
 | M10 | M9 review fixes | T10.0a–c (`@ ` before a compound header, ^C before `main`, tidying). | The T10.0 rows pass; the suite, `-m perf` and seeds 1–6 pass on 3.12 and 3.14. Met (M10 review, which also fixed its own findings); what follows is the direction session's (M11, polish, A§20). |
 | M11 | Everyday use | The author's notes 2 and 4 of 2026-11-18 (`NOTES/2026-11-18_author-notes.md`): Enter runs a whole input from anywhere on its last line, Alt+Right and Ctrl+Right take a word of the grey suggestion, Up with a prefix searches the history (decisions 97, 98); one completion candidate leaves no menu, smart case through carapace's file values (decision 86), xonsh's builtins out of `@ ⇥`; `from xoxo import CommandError, Result, Job` (decision 99); messages for a bare `$(…)` and `@if`; `source FILE` runs xoxo (decisions 56, 100); no `pty.fork` in the test process. | Enter in the middle of `echo abc` runs it; `ec` Alt+Right gives `echo `, `ec` Up the last `echo` entry; `cd my⇥⏎` runs at once; `cat readm⇥` finds `README.md` with carapace present; `try: x = $(false)` ⏎ `except CommandError:` catches after `from xoxo import CommandError`; `source f.xo` defines its names in the session and `source .venv/bin/activate` points to `source-bash`; the T11 rows pass; no DeprecationWarning from the tests' own code; the suite, `-m perf` and seeds 1–6 pass on 3.12 and 3.14; the manual scenarios pass (new: 24, 25). Met (T11.7, 2026-11-18: suite, `-m perf`, seeds 1–6 on 3.14; suite and `-m perf` on 3.12; scenarios 1–4, 7, 15, 21, 22, 24, 25 by hand with agent-tui on 3.12, carapace present). Met (M11 review), with two gaps. `cd my⇥⏎` with a directory whose name needs quoting still continues the open quote (the task's rows used a file). Under load a pipeline's last status can read 0, the flake of `test_statuses`. Fixes in T12.0a–b. |
 | M12 | Clause lines in Python's columns | The M11 review's fixes (T12.0a–b), Python 3.14 only (T12.0c); then the author's note 1 and their choice of 2026-11-19, designed by T12.1 (`NOTES/2026-11-19_clause-columns-design.md`): a line of nested headers reads as each header on its own line at its column, so a clause on the next line lines up with its header (`if a: for f in fs: g(f)` ⏎ `else:` is the `if`'s, `      else:` the loop's; `@ if a: x()` ⏎ `  else:`), a clause on the same line takes the innermost header that can (`if a: if b: x() else: y()`), and a block after such a line is indented past its header's column (decisions 92, 93 answered, 95, 102–105; 103 interim). | The T12.0 rows pass; the review's stress of a 3-command pipeline gives no wrong status; `cd my⇥⏎` runs with a directory `my dir/`; the S§2 examples run in `xoxo -c` and at the prompt as their comments say; `@ if a: x()` ⏎ `else: y()` is the column error; `if a: $ make else: echo no` is decision 105's error; Enter after `with open(p) as fh: for line in fh:` indents 24 spaces; the plan table, the column-collapse property and the golden rows pass; the suite, `-m perf` and seeds 1–6 pass on 3.14; manual scenario 22 passes. Met (M12 review, 2026-11-19). The criteria's columns hold for `open(p)`; with `open("/etc/hostname")` the next line starts at column 38 (T12.5). One flaky test, not caused by M12: a jedi job outlives its test (T13.0a). |
-| M13 | atuin, and docs the author can read | T13.0a (a jedi job outlives its test); then the author's priorities of 2026-11-19 in their order (`NOTES/2026-11-19_author-notes.md`): command hooks and atuin (decision 106, A§12.2); the differences from xonsh as TOML, rendered as `XONSH.md` and a sortable `docs/xonsh.html` (decision 107); a small `docs/` whose sections are tagged for the author's approval, a short README, a STATUS of ≤ 30 lines, and `tools/gen_docs.py --pending` for what waits on the author (decision 108, A§16.1). | T13.0a's rows pass; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; with `config.atuin = True` (temp home), `echo one` and `false` appear in `atuin search` with statuses 0 and 1, ^R puts atuin's choice in the buffer, Up keeps xoxo's prefix walk; a hook that raises is one line and `$?` is unchanged by hooks; `tools/gen_docs.py --check` passes and `docs/xonsh.html` groups by domain and by reason; every section of `docs/*.md` carries a known tag or none, and every relative link resolves; README ≤ 100 lines, STATUS ≤ 30; the suite, `-m perf`, ruff and mypy pass; manual scenarios 1, 7, 24 and 26 pass. Met (T13.6, 2026-11-19: suite, `-m perf`, ruff, mypy; scenarios 1, 7, 24, 26 by hand with agent-tui in a temp home, the real atuin database untouched; the e2e row with the real atuin in `tests/e2e/test_pty.py`). |
+| M13 | atuin, and docs the author can read | T13.0a (a jedi job outlives its test); then the author's priorities of 2026-11-19 in their order (`NOTES/2026-11-19_author-notes.md`): command hooks and atuin (decision 106, A§12.2); the differences from xonsh as TOML, rendered as `XONSH.md` and a sortable `docs/xonsh.html` (decision 107); a small `docs/` whose sections are tagged for the author's approval, a short README, a STATUS of ≤ 30 lines, and `tools/gen_docs.py --pending` for what waits on the author (decision 108, A§16.1). | T13.0a's rows pass; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; with `config.atuin = True` (temp home), `echo one` and `false` appear in `atuin search` with statuses 0 and 1, ^R puts atuin's choice in the buffer, Up keeps xoxo's prefix walk; a hook that raises is one line and `$?` is unchanged by hooks; `tools/gen_docs.py --check` passes and `docs/xonsh.html` groups by domain and by reason; every section of `docs/*.md` carries a known tag or none, and every relative link resolves; README ≤ 100 lines, STATUS ≤ 30; the suite, `-m perf`, ruff and mypy pass; manual scenarios 1, 7, 24 and 26 pass. Met (T13.6, 2026-11-19: suite, `-m perf`, ruff, mypy; scenarios 1, 7, 24, 26 by hand with agent-tui in a temp home, the real atuin database untouched; the e2e row with the real atuin in `tests/e2e/test_pty.py`). Met (M13 review, 2026-11-19). One row failed once in T13.6's run (T14.0a); the jedi fixture skips a provider still being imported (T14.0b). |
+| M14 | Next: the direction session's | T14.0a–b (the M13 review's test fixes); the rest planned by the direction session. | The T14.0 rows pass; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the rest set by the direction session. |
 
 
 ## M1 — Walking skeleton
@@ -5571,3 +5573,157 @@ three, no history of how a rule came to be (that stays in §17 and TASKS.md).
      one page at most).
   4. The suite, `-m perf`, ruff, mypy. Kill every agent-tui session and remove `$T`.
 - **Refs**: the M13 row.
+
+### M13 review (outcome)
+
+Accepted (2026-11-19). Two fixes, both in the tests (T14.0a–b). Runs of the review
+(`-n auto`, 8 cores, Python 3.14):
+
+- Suite: four runs, each 5071 passed, 1 skipped, 4 xfailed (96–150 s), no failure and
+  no warnings summary (one ran beside an agent-tui session, one beside the review's
+  loop of the ^C rows).
+- `-m perf`: 40/40 (32 s).
+- Seeds 1–6 on `tests/syntax`, `tests/completion` and `tests/compiler`: 3995 passed
+  each (27–29 s).
+- ruff, ruff format and mypy strict are clean; `tools/gen_docs.py --check` passes.
+
+Tried by hand (HOME, XDG_* and TMPDIR in a scratch dir, `PATH` with the real atuin
+18.24.6):
+
+- `xoxo -c` and a script: README's "A short session" line by line (all run as their
+  comments say), T13.0a's `@ if a:  ` ⏎ ` \` (the column error, no `IndexError`).
+- REPL through agent-tui, the variables inside the command, `echo $HOME` first (the
+  temp home), an rc file with `config.atuin = True` and a `before_command` hook that
+  raises: the hook's one line (`xoxo: before_command: ValueError: bad echo $HOME`) and
+  atuin's hook still ran; `echo one`, `false`; ^R, `one`, Enter: atuin's search, then
+  `echo one` runs; `fa` Up: xoxo's prefix walk gives `false`; `exit 3`. In the temp
+  database `atuin search --format '{exit}\t{command}'` lists `0 echo $HOME`, `0 echo
+  one`, `1 false`, `3 exit 3`. Session killed.
+- `tools/gen_docs.py --check` and `--pending` (67: 10 `[open]`, 57 `[agent]`); README
+  58 lines, STATUS 30.
+
+The work held. The hooks are one small class over `config`'s lists, called only from
+`Repl._execute`, so scripts, `source` and the rc file call none (rows for each).
+`shell.atuin` stays in `shell`, is imported only when `config.atuin` is on, never waits
+for `history end`, and leaves Up alone. The xonsh differences are one TOML with two
+generated views and a test that keeps them current; the docs pages are short and their
+tags are checked.
+
+Deviations accepted and recorded:
+
+- T13.0a's three fixes beyond its files (each needed for its ten-run criterion): the
+  waitpid compat row runs `sleep 0.3` instead of `true`; `nesting.check_block`'s token
+  index clamped (a real M12 `IndexError` on `@ if a:  ` ⏎ ` \`, Hypothesis's saved
+  example; a row in `test_nesting.py`); `died_in_pythons_start` excuses a ^C in
+  `xoxo/__init__.py`, which imports only `typing`.
+- T13.2: `search_binding()` a method of `AtuinHooks`; `install` marks its hooks so a
+  second call replaces them; `Backend.env_strings()`; inline and full-screen atuin not
+  compared (default config only; the review saw the inline one).
+- T13.2's conftest change (`getattr(module, "drain", None)`): accepted as the right
+  guard against a half-imported module, but it leaves the job of that warm-up unwaited
+  (T14.0b).
+- T13.3: rows gained `topic`, domains `parent`; notes follow the `xoxo` cell; E501
+  ignored under `tools/`; four "unlearn" rows merged into their domain rows. The four
+  rows tagged `[open]` with no decision are the old XONSH.md's `[open, notes]` rows,
+  kept as written (A§20).
+- T13.4: no `[author-via-agent]` section; `[author]` only where every decision is
+  author-marked. The author re-tags as they read.
+- T13.5: `--pending` finds decision numbers only in a section's own "decision N"
+  text (A§20); the reserved compiler names left the README and are in no page.
+- T13.6: the e2e row with the real atuin is in `test_pty.py` (it needs a pty), not
+  `test_repl.py`.
+
+Not accepted:
+
+- T13.6's flake "within one re-run" (`test_ctrl_c_at_startup_is_a_silent_sigint_death
+  [0.2-module]`, once in its first full run). M11's lesson says measure, not re-run.
+  The review did not reproduce it (its 8 rows 6 times beside the review's own suite
+  runs, and the suite runs above): T14.0a.
+- T13.6's evidence that the author's atuin database was untouched (its mtime). The
+  review measured that the agent's own Bash shell (the author's zsh, with atuin's hook)
+  writes that database at each command, so its mtime moves either way. The evidence
+  that holds is `echo $HOME` and the rows in the temp database; scenario 26 now says so.
+
+Found and fixed by the review:
+
+- Decision 106 in A§17 still said "(planned, T13.1–T13.2)": now "built".
+- A§18 had no M13 entry; added.
+
+Lessons:
+
+- A check that a file was not touched must first be shown to fail when something
+  else touches it: the agent's own shell writes the same atuin database.
+- A guard added to a test fixture for one race (a half-imported module) can reopen the
+  race the fixture was for; rerun the fixture's own criterion after changing it.
+
+
+## M14 — Next (the direction session's)
+
+- [ ] T14.0a M13 review fixes: the ^C-at-startup row that failed once under load
+- [ ] T14.0b M13 review fixes: the jedi fixture waits for the warm-up thread
+
+The direction session after this review plans the rest of M14. T14.0a and T14.0b are
+independent of it and of each other (one session, tests only unless T14.0a finds a
+bug in `src/`).
+
+### T14.0a M13 review fixes: the ^C-at-startup row that failed once under load
+
+- **Concern**: `tests/e2e/test_scripts.py::test_ctrl_c_at_startup_is_a_silent_sigint_death
+  [0.2-module]` failed once in T13.6's first full run and passed on re-run; its output
+  was not kept. The row retries up to five times when the ^C landed in Python's own
+  start (`died_in_pythons_start`), so a failure is either five starts in a row slower
+  than 0.2 s, or a ^C that landed in xoxo's code and was not a silent SIGINT death
+  (decision 68: a real bug), or a wrong status/output. Which one is not known.
+- **Files**: `tests/e2e/test_scripts.py`; `src/xoxo/__main__.py`, `src/xoxo/cli.py`
+  (or wherever the failing frame is) only if step 2 finds a window in xoxo's code;
+  `ARCHITECTURE.md` §12 "Scripts" if it does.
+- **Start**: M13 review.
+- **Done**:
+  1. Make the row's failure self-explaining: the final assertion's message gives the
+     attempt count, the status and the last `err` (the traceback's file names). No
+     change to what passes.
+  2. Reproduce under load before changing anything else: run the row's 8 cases in a
+     loop of at least 30 rounds (`uv run pytest -n 8 tests/e2e/test_scripts.py -k
+     ctrl_c_at_startup`) while `uv run pytest -n auto` runs beside it, twice. Record
+     the number of failures and each failure's message in the commit body.
+  3. By what step 2 shows: (a) five Python-start deaths in a row: raise the attempts
+     only if the measured start under that load explains it, and say the numbers; (b) a
+     ^C in a file of the package after `died_in_pythons_start`'s window: that is a
+     lost-^C window of decision 68; fix it in `src/` (the handler or the import
+     order), with a row that reproduces it if one can; (c) anything else: describe it
+     and fix it. No failure in step 2's runs: keep step 1 only and say so (the next
+     failure will name its cause).
+  4. Ruff, mypy, the suite.
+- **Refs**: decision 68, T9.0c, T10.0b, A§12 "Scripts"; M11 review lessons.
+- **Pitfalls**: do not lower the delays or mark the row flaky or xfail. Do not
+  excuse more frames in `died_in_pythons_start` without a measured reason.
+
+### T14.0b M13 review fixes: the jedi fixture waits for the warm-up thread
+
+- **Concern**: `tests/conftest.py::no_jedi_job_outlives_its_test` (T13.0a) drains the
+  jedi worker after each test. T13.2 made it skip a module still being imported
+  (`getattr(module, "drain", None)`), since a REPL's `xoxo-warm` thread
+  (`shell/completer.py`, `LazyCompleter._warm_up`) can still be importing the provider
+  at teardown. That warm-up then goes on into the next test: the provider's import
+  ends, and its warm-up job (`jedi.warm_up`) runs beside the next test, which is the
+  race T13.0a closed (descriptors, recursion limit). T13.0a's ten-run criterion was
+  not re-run after the change.
+- **Files**: `tests/conftest.py`, `ARCHITECTURE.md` (§13.9, the fixture's sentence).
+- **Start**: M13 review.
+- **Done**:
+  1. In the fixture, after the test and before the drain: join every live thread
+     named `xoxo-warm` (`threading.enumerate()`) with a 30 s timeout; one still alive:
+     `pytest.fail` naming the warm-up. Then the drain as now (the module is fully
+     imported once the warm-up thread ended, so `getattr` finds `drain`; keep the
+     `getattr` for a module whose import failed). Docstring: why.
+  2. Measure: count the tests whose teardown found a live `xoxo-warm` thread in one
+     `pytest -n auto` run (a temporary log, then removed); the count and the longest
+     wait in the commit body.
+  3. `pytest -n auto` 10 times in a row: no failure and no warnings summary; `-m
+     perf` (the fixture must not slow its rows: it does nothing when no thread or job
+     is pending).
+  4. Ruff, mypy.
+- **Refs**: A§13.9; T13.0a; the M12 and M13 review lessons.
+- **Pitfalls**: do not stop or skip the REPL's warm-up in tests (the REPL rows test
+  it). Do not join threads other than `xoxo-warm` and the jedi worker (xonsh's own
+  threads live for the process).

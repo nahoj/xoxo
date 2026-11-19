@@ -178,6 +178,8 @@ Each gives the keys, then what to see.
     ⏎; then, with the same `env` variables, `atuin history list --cmd-only` shows both
     and `atuin search --format '{exit} {command}' false` shows `1 false`. Ctrl+r, `one`,
     ⏎: `echo one` runs. Ctrl+r, `false`, Tab: `false` is in the buffer, not run. Up
-    still walks xoxo's history by prefix.
+    still walks xoxo's history by prefix. The real atuin database's mtime proves
+    nothing either way: an agent's own shell (zsh with atuin's hook) writes it at each
+    of its commands. The evidence is `echo $HOME` and the rows in `$T/d/atuin`.
     Automated: `tests/e2e/test_pty.py::test_atuin_records_each_input_with_its_status` (real
     atuin, skipped without it) checks the recorded statuses.

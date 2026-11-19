@@ -1,7 +1,10 @@
 # Where we are  (<= 30 lines; rewritten, not appended; older content is in git)
 
-M1-M12 are built and reviewed. M13 (atuin hooks, docs the author can read) is built and
-checked end to end (T13.6); it waits for its review.
+Since you left (M13 review, 2026-11-19):
+- M13 accepted: `config.atuin = True` records each input, ^R is atuin's, Up stays xoxo's.
+- Docs: `docs/` (five short pages, each section tagged), `XONSH.md` from `docs/xonsh.toml`
+  with a sortable `docs/xonsh.html`, a 58-line README. Your review list: `--pending`.
+- Next: two test-only fixes (T14.0a–b), then a direction session plans M14.
 
 ## What I need from you
 
@@ -11,8 +14,7 @@ checked end to end (T13.6); it waits for its review.
 - **103**: how far is the block after a nested line indented? Interim: past the
   innermost header's column (24 spaces after `with open(p) as fh: for line in fh:`).
   Option: anything past the line (4 spaces), at the cost of T12.3b.
-- **94**: the mode after a colon (Python now). Others open: 85, 67, 68 (see
-  `ARCHITECTURE.md` section 17).
+- **94**: the mode after a colon (Python now). Also open: 85, 67, 68 (`ARCHITECTURE.md` §17).
 - Interims you may change: atuin off by default and no Up binding (106); the six
   reason names of `docs/xonsh.toml` (107); the four tags (108).
 
@@ -22,9 +24,7 @@ checked end to end (T13.6); it waits for its review.
 
 ## Resuming (for agents)
 
-- The loop is `.claude/workflows/xoxo-milestones.js`; next is M13's review.
-- Manual runs use a temp `HOME`/`XDG_*`/`TMPDIR` given to xoxo only, never the real home
-  and never to `uv`. agent-tui: variables inside the command (`agent-tui run -- env
-  HOME=$T/h ... python -m xoxo`), `echo $HOME` first.
-- `-m perf` before a commit that touches a budgeted path and at a milestone's end; seeds
-  1-6 after a scanner change; Python 3.14 only; `pytest -n auto` (`-m perf` serial).
+- Loop: `.claude/workflows/xoxo-milestones.js`; next: T14.0a–b, then the direction session.
+- Manual runs: temp `HOME`/`XDG_*`/`TMPDIR` given to xoxo only (never to `uv`); agent-tui:
+  variables inside the command, `echo $HOME` first. `-m perf` for budgeted paths and at a
+  milestone's end; seeds 1-6 after a scanner change; `pytest -n auto` (`-m perf` serial).

@@ -49,6 +49,8 @@ M12 is built (T12.5).
 After the M12 review (2026-11-19, M12 accepted; one test fix, T13.0a): §12
 ("Continuation": the M9 sentence on the next line's indentation marked as replaced by
 T12.4), §18, §20 (the shadow's copy of the clause rule; one ⏎ after a clause line).
+After the M13 review (2026-11-19, M13 accepted; two test fixes, T14.0a–b): §17 (106
+built), §18, §20 (two notes on the docs).
 
 This document is the input for the build plan. It fixes the module layout, the data
 structures, the seams and the interim answers to the spec's open questions (§17). Where
@@ -2750,7 +2752,7 @@ spec). Everything is chosen to be cheap to change later.
 | 103 | The block after a line of nested headers | S§2, S§10 (T12.1; T12.3, T12.4 built); `docs/language.md` | Interim (b): the block of a line that ends with a header colon is indented past the column of its innermost header's keyword (`with open(p) as fh: for line in fh:` ⏎ 24 spaces); `continuation_indent` gives that column plus four. Options: (a) past the line (M9's rule, Coconut: four spaces there), built by T12.3b with M9's tab prefix for the blocks shallower than their header's column; a loop's `else` by column is then not writable after such a block. | Python's norm, which the note asks for when P text goes over a newline; Python checks it through the rewriting. (b) refuses exactly what (a) accepts, so (a) later changes no working program (A§1 principle 5). Cost of (b): M9's S§2 example and four-space blocks move right. | **yes (author)** |
 | 104 | `@ ` and columns | S§2 (T12.1; T12.3, built); `docs/language.md` | A header's column is its keyword's, after `@ ` and its blanks, and so is a clause's: `@ if a: x()` ⏎ `  else: y()` is the `if`'s `else`, `else:` at column 0 there an error; `@ else:` lines up with `@ if`, not with `if`; also for blocks over several lines (`@ if a:` ⏎ `    x()` ⏎ `  else:`). The plan reindents a clause line bound to a `@ ` header (A§8.1). | The note's second and third examples; one rule for nested headers and `@ ` ones. Cost: one more field per stack entry and one piece. | yes (light) |
 | 105 | Clause words in a nested command | S§2 (T12.1; T12.2 built); `docs/language.md` | An unquoted word `else`, `elif`, `except`, `except*` or `finally`, with or without a trailing `:`, in a U list that follows a header colon on its line and runs to the end of its statement, is an error (A§7.3), hint `![…]`, the next line, or quotes. Option: (b) a word, as S§2 says of keywords outside statement start. | Safety: `if a: $ rm -rf build else: echo skip` would otherwise pass `else:` and the rest to `rm`. | yes (light) |
-| 106 | Command hooks and atuin | A§12.2 (M13, the author's priority "hooks atuin"); `docs/interactive.md`, `docs/keys.md`, `docs/config.md` | (planned, T13.1–T13.2) `config.before_command` / `config.after_command`, called by the REPL only, around each input, with `$?` kept and a failing hook reported once; `config.atuin = True` (off by default) records each input in atuin (`history start` before, `history end` in the background after) and binds ^R to `atuin search`; Up stays xoxo's (decision 98). Options: (a) the interim; (b) also atuin's Up binding (Up then opens atuin's search, without a prefix walk); (c) on by default when `atuin` is on `$PATH`, as carapace. | atuin's own integrations do exactly this (its xonsh script was the model); hooks let the rc file do the same for other tools; off by default because it writes to the user's atuin database and changes ^R. | yes (light) |
+| 106 | Command hooks and atuin | A§12.2 (M13, the author's priority "hooks atuin"); `docs/interactive.md`, `docs/keys.md`, `docs/config.md` | (built, T13.1–T13.2) `config.before_command` / `config.after_command`, called by the REPL only, around each input, with `$?` kept and a failing hook reported once; `config.atuin = True` (off by default) records each input in atuin (`history start` before, `history end` in the background after) and binds ^R to `atuin search`; Up stays xoxo's (decision 98). Options: (a) the interim; (b) also atuin's Up binding (Up then opens atuin's search, without a prefix walk); (c) on by default when `atuin` is on `$PATH`, as carapace. | atuin's own integrations do exactly this (its xonsh script was the model); hooks let the rc file do the same for other tools; off by default because it writes to the user's atuin database and changes ^R. | yes (light) |
 | 107 | The differences from xonsh as data | A§16.1 (M13, the author's note) | (built, T13.3) `docs/xonsh.toml` is the source; `tools/gen_docs.py` writes `XONSH.md` (by domain, as before) and `docs/xonsh.html` (by domain or by reason, filters); a test keeps them in step. Reasons: intent, robustness, bash, python, runtime, simplicity. Options for the format were the author's: TOML read by an HTML page (taken: the page carries the data, so it opens as a file), or Markdown with classes and a script. | the author asked to sort by domain and by reason; one source, two views. | yes (light) |
 | 108 | `docs/` and its tags | A§16.1 (M13, the author's note) | (built, T13.4 and T13.5) Five small Markdown pages (index, language, interactive, keys, config) plus the xonsh pages; every section tagged `[author]`, `[author-via-agent]`, `[agent]` or `[open]`; `tools/gen_docs.py --pending` lists what waits for the author; the README keeps the pitch, an example, install and pointers; STATUS ≤ 30 lines. Minor decisions stay only in §17, unconfirmed. | the author: "each aspect can be tagged … so that i can approve or amend it", "STATUS should be *much* simpler". | yes (light) |
 
@@ -2862,6 +2864,14 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   Reviewed 2026-11-19 and accepted. One fix for the tests (T13.0a): a jedi job that
   outlives its test changes the fd count and the recursion limit of the next tests in
   its worker (a flake of `test_no_descriptor_leaks`, a Hypothesis warning).
+- **M13 atuin, and docs the author can read**: the author's priorities of 2026-11-19
+  (`NOTES/2026-11-19_author-notes.md`), planned by the direction session after M12:
+  command hooks and atuin (§12.2, decision 106), the differences from xonsh as TOML
+  with two generated views (decision 107), five tagged `docs/` pages, a short README
+  and STATUS, `tools/gen_docs.py --pending` (§16.1, decision 108). T13.0a (the M12
+  review's fix) came first. Built T13.1–T13.6 (2026-11-19). Reviewed 2026-11-19 and
+  accepted. Two fixes for the tests (T14.0a–b): a ^C-at-startup row that failed once
+  under load, and the jedi drain fixture that skips a provider still being imported.
 
 
 ## 19. Risks
@@ -2971,3 +2981,9 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   - After `if a: x()` ⏎ `else: y()` one ⏎ runs the input, as after any line that does
     not end with a colon (P9); a block whose last line is a clause line needs no blank
     line.
+  From the M13 review:
+  - Four rows of `docs/xonsh.toml` keep the old XONSH.md's `[open, notes]` in their
+    `xoxo` text (the status and the tag already say it; "notes" names no file).
+  - `--pending` takes a section's decision numbers from "decision N" in its own text,
+    so most `[agent]` sections show none; §17's "Spec § / tag" column is the way from a
+    decision to its page, not the reverse.
