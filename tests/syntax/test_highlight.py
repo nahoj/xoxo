@@ -114,6 +114,8 @@ ROWS = [
     # command is an error
     ("if a: x() else: y()", "p.keyword[if] p.name[a] p.operator[:] p.name[x] p.operator[(] p.operator[)] p.keyword[else] p.operator[:] p.name[y] p.operator[(] p.operator[)]"),
     ("if a: $ make else: echo no", "p.keyword[if] p.name[a] p.operator[:] sigil[$] u.command[make] error[else:] u.word[echo] u.word[no]"),
+    ("try: x() except E: y()", "p.keyword[try] p.operator[:] p.name[x] p.operator[(] p.operator[)] p.keyword[except] p.name[E] p.operator[:] p.name[y] p.operator[(] p.operator[)]"),
+    ("@ if a: for f in fs: g(f)\n      else: h()", "sigil[@] p.keyword[if] p.name[a] p.operator[:] p.keyword[for] p.name[f] p.keyword[in] p.name[fs] p.operator[:] p.name[g] p.operator[(] p.name[f] p.operator[)] p.keyword[else] p.operator[:] p.name[h] p.operator[(] p.operator[)]"),
     # nothing to show
     ("", ""),
     ("   ", ""),

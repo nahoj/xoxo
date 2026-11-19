@@ -184,13 +184,24 @@ INDENTS = [
     ("echo 'a", ""),
     ("", ""),
     ("if x:\n\tz()", "\t"),
-    ("if a: for b in c:", "    "),
-    ("@ if a:", "    "),  # `@ ` before a header (T10.0a)
-    ("if a: @ for b in c:", "    "),
-    ("    if a: for b in c:", "        "),
+    (
+        "if a: for b in c:",
+        " " * 10,
+    ),  # past the innermost header's column (decision 103)
+    ("@ if a:", " " * 6),  # `@ ` before a header (T10.0a): its keyword's column
+    ("if a: @ for b in c:", " " * 12),
+    ("    if a: for b in c:", " " * 14),
     ("if a: for b in c:\n    f(b)", "    "),
     ("for i in r:\n    ", "    "),  # Enter on the block's empty first line
-    ("if a: for b in c:\n    ", "    "),
+    ("if a: for b in c:\n    ", " " * 10),  # not past the loop's column yet
+    ("if a: for b in c:\n" + " " * 12, " " * 12),  # already past it
+    ("with open(p) as fh: for line in fh:", " " * 24),
+    ("if a: for f in fs: g(f) else:", " " * 10),  # the loop's `else`
+    ("if a: x() else:", "    "),
+    ("try: x() except E: y() else:", "    "),
+    ("if a: x()\nelse:", "    "),
+    ("@ if a: x()\n  else:", " " * 6),
+    ("\tif a: for b in c:", "\t" + " " * 10),  # the tab counts 8 columns
 ]
 
 

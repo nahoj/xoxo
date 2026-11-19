@@ -103,7 +103,7 @@ class _Plan:
             return  # blank, comment only, or `@@`
         indented = tokens[first].kind is Tok.INDENT
         indent = self.text[tokens[first].start : tokens[first].end] if indented else ""
-        width = _indent_width(indent)
+        width = indent_width(indent)
         head = statements[0]
         entry: _Entry | None = None
         if head.kind in CLAUSE_KEYWORDS and head.colon >= 0:
@@ -219,12 +219,12 @@ class _Plan:
         """A header after a header colon: a line of its own, at its column."""
         keyword = self.tokens[statement.keyword]
         column = _column(self.text, keyword.start)
-        indent = current + " " * max(column - _indent_width(current), 1)
+        indent = current + " " * max(column - indent_width(current), 1)
         self.mark_special(base)
         self.nests[statement.marker - 1] = indent
         self.stack.append(
             _Entry(
-                _indent_width(indent),
+                indent_width(indent),
                 column,
                 indent,
                 statement.kind,
@@ -305,13 +305,27 @@ def plan(text: str, tokens: list[Token]) -> NestPlan:
     return _Plan(text, tokens).run()
 
 
+def open_header_column(text: str, tokens: list[Token]) -> int | None:
+    """The column of the header whose colon ends the last logical line of ``text`` (its
+    keyword, after an `@ `; for a same-line clause, the header it binds to, as the plan
+    binds it), None when that line does not end with a header colon. ``tokens`` are
+    the scanner's, without ``CONT``; the text may be incomplete."""
+    state = _Plan(text, tokens)
+    state.run()
+    return state.pending.column if state.pending is not None else None
+
+
 def _is_header_at(entry: _Entry, column: int) -> bool:
     return bool(entry.kind) and entry.column == column
 
 
 def _accepts(entry: _Entry, clause: str) -> bool:
-    """A§8.1's accept table: whether the statement of ``entry`` can take ``clause``."""
-    kind, last = entry.kind, entry.last
+    return accepts(entry.kind, entry.last, clause)
+
+
+def accepts(kind: str, last: str | None, clause: str) -> bool:
+    """A§8.1's accept table: whether a compound statement of ``kind`` whose last
+    clause is ``last`` (None: it has none yet) can take ``clause``."""
     if kind == "if":
         return last in (None, "elif") and clause in ("elif", "else")
     if kind in _LOOPS:
@@ -333,7 +347,7 @@ def _refusal(entry: _Entry, clause: str) -> str:
     return f"{where} takes no `{clause}`"
 
 
-def _indent_width(indent: str) -> int:
+def indent_width(indent: str) -> int:
     """The width of an indentation, tabs to the next multiple of 8 (Python's rule)."""
     width = 0
     for char in indent:
@@ -343,7 +357,7 @@ def _indent_width(indent: str) -> int:
 
 def _column(text: str, offset: int) -> int:
     """The column of ``offset`` on its physical line, tabs to the next multiple of 8."""
-    return _indent_width(text[text.rfind("\n", 0, offset) + 1 : offset])
+    return indent_width(text[text.rfind("\n", 0, offset) + 1 : offset])
 
 
 def _last_significant(tokens: list[Token], first: int, end: int) -> Tok | None:

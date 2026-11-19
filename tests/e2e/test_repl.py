@@ -162,6 +162,35 @@ def test_a_one_line_compound_statement_runs_at_once(
     assert capfd.readouterr().out == "next\n"
 
 
+def test_the_block_of_a_nested_header_is_indented_past_its_column(
+    repl: tuple[Repl, Any],
+    ran: list[str],
+    capfd: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    """T12.4, decision 103: the next line starts at the innermost header's column plus
+    four (`for` is at column 20 in the line, so 24)."""
+    path = tmp_path / "hostname"
+    path.write_text("somehost\n")
+    shell, pipe = repl
+    header = f"with open({str(path)!r}) as fh: for line in fh:"
+    column = header.index("for line") + 4
+    pipe.send_text(f"{header}{ENTER}print(line.strip()){ENTER}{ENTER}{CTRL_D}")
+    shell.run()
+    assert ran == [f"{header}\n{' ' * column}print(line.strip())\n{' ' * column}"]
+    assert capfd.readouterr().out == "somehost\n"
+
+
+def test_a_clause_after_alt_enter_lines_up_with_a_sigil_header(
+    repl: tuple[Repl, Any], ran: list[str], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"@ if False: print(1)\x1b\r  else: print(2){ENTER}{CTRL_D}")
+    shell.run()
+    assert ran == ["@ if False: print(1)\n  else: print(2)"]
+    assert capfd.readouterr().out == "2\n"
+
+
 def test_alt_enter_inserts_a_newline_in_a_whole_input(
     repl: tuple[Repl, Any], ran: list[str], capfd: pytest.CaptureFixture[str]
 ) -> None:

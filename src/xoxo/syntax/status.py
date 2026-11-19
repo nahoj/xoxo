@@ -6,6 +6,7 @@ invalid one is accepted (an invalid input is accepted so that its error is shown
 
 from enum import Enum, auto
 
+from xoxo.syntax.nesting import indent_width, open_header_column
 from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile
 from xoxo.syntax.tokens import (
@@ -62,24 +63,28 @@ def status(text: str) -> InputStatus:
 
 
 def continuation_indent(text: str) -> str:
-    """The leading whitespace of the line that continues an incomplete ``text``: that
-    of its last line, and four spaces more after the colon of a compound header, unless
-    the last line is already indented past the header's own line (the empty first line
-    of its block)."""
+    """The indentation of the line that continues an incomplete ``text``: that of its
+    last line, and after the colon of a compound header the column of the header's
+    keyword plus four (decision 103: for a nested header, a same-line clause or one
+    after `@ `, that header's column, not the line's). Unless the last line is a block's
+    empty first line that is already indented past the header's column."""
     last_line = text.rsplit("\n", 1)[-1]
     indent = last_line[: len(last_line) - len(last_line.lstrip(" \t"))]
-    tokens = [
-        t
-        for t in scan(SourceFile("<input>", text)).tokens
-        if t.kind not in _INSIGNIFICANT
-    ]
-    if tokens and tokens[-1].kind is Tok.HEADER_COLON:
-        header_start = text.rfind("\n", 0, tokens[-1].start) + 1
-        header_line = text[header_start : tokens[-1].start]
-        header_indent = header_line[: len(header_line) - len(header_line.lstrip(" \t"))]
-        if len(indent) <= len(header_indent):
-            return indent + INDENT_STEP
-    return indent
+    result = scan(SourceFile("<input>", text))
+    tokens = [t for t in result.tokens if t.kind not in _INSIGNIFICANT]
+    if not tokens or tokens[-1].kind is not Tok.HEADER_COLON:
+        return indent
+    parser_tokens = [t for t in result.tokens if t.kind is not Tok.CONT]
+    column = open_header_column(text, parser_tokens)
+    if column is None:
+        return indent
+    colon_line = text.rfind("\n", 0, tokens[-1].start) + 1
+    if len(text) - len(last_line) > colon_line and indent_width(indent) > column:
+        return indent  # the block's empty first line, already past the header
+    # the indentation of the header's own line, then spaces up to column + four
+    lead_line = text[text.rfind("\n", 0, tokens[-1].start) + 1 :]
+    lead = lead_line[: len(lead_line) - len(lead_line.lstrip(" \t"))]
+    return lead + " " * max(column + len(INDENT_STEP) - indent_width(lead), 0)
 
 
 def _open_frames(frames: list[Frame]) -> InputStatus | None:

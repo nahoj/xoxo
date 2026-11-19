@@ -14,6 +14,8 @@ import re
 from dataclasses import dataclass
 
 from xoxo.completion.contexts import Nothing, Shadow
+from xoxo.syntax.keywords import CLAUSE_KEYWORDS
+from xoxo.syntax.nesting import accepts
 from xoxo.syntax.tokens import PAREN_OPENERS, Mode, Tok, Token
 
 NEEDS_INFERENCE = Nothing("needs inference")
@@ -23,6 +25,10 @@ _FORM_TYPES = {Tok.SUBST_OPEN: "str", Tok.RESULT_OPEN: "Result", Tok.JOB_OPEN: "
 _OPENERS = PAREN_OPENERS | {Tok.PY_OPEN}
 _CLOSERS = frozenset({Tok.PY_CLOSE, Tok.CLOSE})
 _PIPES = frozenset({Tok.VPIPE, Tok.LPIPE, Tok.UPIPE})
+# Tokens before a statement's first word that are not part of it.
+_STATEMENT_GAPS = frozenset(
+    {Tok.INDENT, Tok.OPEN_P, Tok.NEWLINE, Tok.SEMI, Tok.COMMENT}
+)
 _CONSTANTS = frozenset({"None", "True", "False"})
 # Tokens that end a primary, so that a `(`, `[` or `.` after them is a trailer.
 _ATOM_TOKENS = frozenset({Tok.PY_STR, Tok.VAR, Tok.STATUS})
@@ -313,42 +319,123 @@ def _headers(
     """The headers whose colon precedes ``tokens[before]`` on the logical line, as
     indented Python; None without one, or when one is not Python that can be read (a
     foreign form, a `$ ` list, a value pipe in a bracket)."""
-    colons = [j for j in range(before) if tokens[j].kind is Tok.HEADER_COLON]
-    if not colons:
+    if not any(t.kind is Tok.HEADER_COLON for t in tokens[:before]):
         return None
     marks = (len(render.placeholders), len(render.env), len(render.free))
-    headers = _render_headers(render, text, tokens, colons)
+    headers = _render_headers(render, text, tokens, before)
     if headers is None:  # leave no trace of the headers in the placeholders
         del render.placeholders[marks[0] :], render.env[marks[1] :]
         del render.free[marks[2] :]
     return headers
 
 
+@dataclass(slots=True)
+class _Open:
+    """A header of the line that is still open: its kind, the indentation level of its
+    line, its last clause, and how many shadow lines end with its own."""
+
+    kind: str
+    level: int
+    last: str | None
+    mark: int
+
+
+def _statements(
+    text: str, tokens: list[Token], before: int
+) -> list[tuple[int, int | None]]:
+    """The statements of the line before ``tokens[before]``, each as the index of its
+    first word and of its header colon (None: a statement that is not a header). A
+    clause after a statement (`if a: x() else:`, decision 102) starts a statement."""
+    result: list[tuple[int, int | None]] = []
+    j = 0
+    while j < before:
+        while j < before and tokens[j].kind in _STATEMENT_GAPS:
+            j += 1
+        if j >= before:
+            break
+        start, colon, k = j, None, j
+        while k < before:
+            kind = tokens[k].kind
+            if kind is Tok.HEADER_COLON:
+                colon = k
+                k += 1
+                break
+            if kind in (Tok.NEWLINE, Tok.SEMI) or (
+                k > start and _starts_clause(text, tokens, k)
+            ):
+                break
+            k += 1
+        result.append((start, colon))
+        j = k
+    return result
+
+
+def _starts_clause(text: str, tokens: list[Token], i: int) -> bool:
+    """Whether ``tokens[i]`` is a clause word that starts a statement: `else` only
+    with its colon, so that `x if c else y` is unchanged (decision 102)."""
+    word = text[tokens[i].start : tokens[i].end]
+    if tokens[i].kind is not Tok.PY or word not in CLAUSE_KEYWORDS:
+        return False
+    return word != "else" or (
+        i + 1 < len(tokens) and tokens[i + 1].kind is Tok.HEADER_COLON
+    )
+
+
 def _render_headers(
-    render: _Render, text: str, tokens: list[Token], colons: list[int]
+    render: _Render, text: str, tokens: list[Token], before: int
 ) -> _Headers | None:
     lines: list[str] = []
     level = 0
-    start = 0
-    for colon in colons:
-        while start < colon and tokens[start].kind in (Tok.INDENT, Tok.OPEN_P):
-            start += 1
-        if start >= colon:
-            return None
+    opened: list[_Open] = []
+    after_colon = False  # the previous statement was a header
+    for number, (start, colon) in enumerate(_statements(text, tokens, before)):
+        if colon is None:
+            after_colon = False
+            continue
+        word = text[tokens[start].start : tokens[start].end]
         rendered = _render_header(render, text, tokens, start, colon)
         if rendered is None:
             return None
         stages, header = rendered
-        word = text[tokens[start].start : tokens[start].end]
+        if word in CLAUSE_KEYWORDS and number > 0 and not after_colon:
+            # a clause after a statement: the innermost header that takes it, after a
+            # `pass` body; the headers it closes are dropped
+            found = next(
+                (
+                    i
+                    for i in range(len(opened) - 1, -1, -1)
+                    if accepts(opened[i].kind, opened[i].last, word)
+                ),
+                None,
+            )
+            if found is None:
+                return None
+            target = opened[found]
+            del lines[target.mark :], opened[found + 1 :]
+            lines.append("    " * (target.level + 1) + "pass")
+            target.last = word
+            level = target.level
+            lines += ["    " * level + line for line in (*stages, header)]
+            target.mark = len(lines)
+            level += 1
+            after_colon = True
+            continue
         indent = "    " * level
+        kind = word
         if word in _DUMMY_OPENERS:
             lines.append(indent + _DUMMY_OPENERS[word])
+            kind = _DUMMY_OPENERS[word].split()[0]
             if word == "case":
                 level += 1
                 indent = "    " * level
+        elif word == "async" and start + 1 < colon:
+            kind = text[tokens[start + 1].start : tokens[start + 1].end]
         lines += [indent + line for line in (*stages, header)]
+        opened.append(
+            _Open(kind, level, word if word in CLAUSE_KEYWORDS else None, len(lines))
+        )
         level += 1
-        start = colon + 1
+        after_colon = True
     source = "\n".join([*lines, "    " * level + "pass"])
     try:
         tree = ast.parse(source)

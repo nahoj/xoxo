@@ -355,6 +355,10 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("91", f"if a: for f in fs: {CURSOR}", names()),
     ("91", f"if a: for f in fs: pri{CURSOR}", names("pri")),
     ("91", f"else: for x in y: {CURSOR}", names()),
+    # after a clause that follows a statement (T12.4, decision 102)
+    ("102", f"if a: x() else: pri{CURSOR}", names("pri")),
+    ("102", f"if a: x() else: $ gi{CURSOR}", name("gi")),
+    ("102", f"try: x() except OSE{CURSOR}", names("OSE")),
     (
         "91",
         f"with open(p) as fh: fh.re{CURSOR}",

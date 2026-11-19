@@ -72,6 +72,15 @@ ROWS: list[tuple[str, str, tuple[str, ...], tuple[tuple[str, str], ...]]] = [
     (f"for p in ps: x = 1; p.na{CURSOR}", "for p in ps:\n    p.na", ("ps",), ()),
     (f"for p in ps: p |> f |> .a{CURSOR}", "for p in ps:\n    __xoxo_v0__ = p\n    __xoxo_v1__ = f(__xoxo_v0__)\n    it = __xoxo_v1__\n    it.a", ("ps", "f"), ()),
     (f"for p in $PATH: p.up{CURSOR}", "for p in __xoxo_s0__:\n    p.up", (), (("__xoxo_s0__", "PATH"),)),
+    # a clause after a statement goes at its header's level after a `pass` body, and
+    # the headers it closes are dropped (T12.4, decision 102)
+    (f"if a: x() else: f(p).na{CURSOR}", "if a:\n    pass\nelse:\n    f(p).na", ("f", "p", "a"), ()),
+    (f"for p in ps: g(p) else: f(p).na{CURSOR}", "for p in ps:\n    pass\nelse:\n    f(p).na", ("f", "ps"), ()),
+    (f"if a: for p in ps: g(p) else: f(p).na{CURSOR}", "if a:\n    for p in ps:\n        pass\n    else:\n        f(p).na", ("f", "a", "ps"), ()),
+    (f"try: x() except E: y() else: f(1).na{CURSOR}", "try:\n    pass\nexcept E:\n    pass\nelse:\n    f(1).na", ("f", "E"), ()),
+    (f"if a: x() elif b: f(b).na{CURSOR}", "if a:\n    pass\nelif b:\n    f(b).na", ("f", "b", "a"), ()),
+    # a clause no header of the line takes gives no headers
+    (f"for p in ps: g(p) elif q: f(p).na{CURSOR}", "f(p).na", ("f", "p"), ()),
     # a header that is not Python gives no headers (the shadow of M8)
     (f"if $ test -d x: f(x).{CURSOR}", "f(x).", ("f", "x"), ()),
     (f"for p in @(xs): f(p).{CURSOR}", "f(p).", ("f", "p"), ()),

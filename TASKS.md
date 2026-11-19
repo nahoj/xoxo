@@ -4665,7 +4665,7 @@ Lessons:
 - [x] T12.2 Scanner: a clause after a statement, clause words in a nested command
 - [x] T12.3 The nesting plan by columns, the rewriting with spaces
 - [ ] T12.3b (only if the author answers decision 103 (a)): blocks shallower than their header's column
-- [ ] T12.4 REPL, highlighting and completion around clause lines
+- [x] T12.4 REPL, highlighting and completion around clause lines
 - [ ] T12.5 M12 end to end
 
 The author's note 1 of 2026-11-18 (`NOTES/2026-11-18_author-notes.md`, in French):
