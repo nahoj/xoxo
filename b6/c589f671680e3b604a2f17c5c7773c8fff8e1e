@@ -1,0 +1,51 @@
+XONSH.md
+  s_ddfa26a0d65c19::t_961810f9b6f75a 176
+docs/xonsh.toml
+  s_ddfa26a0d65c19::t_961810f9b6f75a 871
+ARCHITECTURE.md
+  s_ddfa26a0d65c19::t_961810f9b6f75a 1752-1756,1994
+src/xoxo/syntax/__init__.py
+  s_ddfa26a0d65c19::t_c86d5f7dabe854 8,22
+src/xoxo/shell/repl.py
+  s_ddfa26a0d65c19::t_c86d5f7dabe854 29,212
+  s_ddfa26a0d65c19::t_d63da3f29a9980 43-56,67-70,83-84,91,211
+docs/xonsh.html
+  s_ddfa26a0d65c19::t_961810f9b6f75a 79
+tests/syntax/test_status.py
+  s_ddfa26a0d65c19::t_be0acaa96e86fb 6-11
+  s_ddfa26a0d65c19::t_8e0801c388b5be 216-230
+src/xoxo/shell/keys.py
+  s_ddfa26a0d65c19::t_c86d5f7dabe854 19,39-40,46
+src/xoxo/shell/atuin.py
+  s_ddfa26a0d65c19::t_d63da3f29a9980 39-40
+docs/interactive.md
+  s_ddfa26a0d65c19::t_961810f9b6f75a 40-45
+src/xoxo/syntax/status.py
+  s_ddfa26a0d65c19::t_eb2ecc846706ad 54-58
+  s_ddfa26a0d65c19::t_f2ce62396828d2 66-67
+  s_ddfa26a0d65c19::t_c86d5f7dabe854 45-53,59-65
+tests/shell/test_atuin.py
+  s_ddfa26a0d65c19::t_dcc6ec07e9670f 112-113,115-117
+  s_ddfa26a0d65c19::t_0e0af47764851d 114
+tests/e2e/test_repl.py
+  s_ddfa26a0d65c19::t_c86d5f7dabe854 552,554
+  s_ddfa26a0d65c19::t_0e0af47764851d 559-562,565-567
+  s_ddfa26a0d65c19::t_06522597ce77ce 546-547
+  s_ddfa26a0d65c19::t_dcc6ec07e9670f 548-551,553,555-558,563-564,568
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b6c589f671680e3b604a2f17c5c7773c8fff8e1e",
+  "prompts": {},
+  "sessions": {
+    "s_ddfa26a0d65c19": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2ed43dcc-8c2e-4fc0-843e-adc99cd4e7ee",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
