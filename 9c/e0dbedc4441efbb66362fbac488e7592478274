@@ -1,0 +1,26 @@
+TASKS.md
+  s_6c29f50156cd3e::t_20a07b5dddd52a 5774-5815,5818-5873
+  s_6c29f50156cd3e::t_8dfec248008c72 5816-5817
+  s_6c29f50156cd3e::t_e19d25347be5aa 74,5660,5664-5711
+NOTES/STATUS.md
+  s_6c29f50156cd3e::t_1b3b24b6b9bc8e 5-7,27
+ARCHITECTURE.md
+  s_6c29f50156cd3e::t_bfb7097d9e0642 54-55,1605-1623,1626-1649,2928-2933,3022
+  s_6c29f50156cd3e::t_1ea2c391869d9e 1624-1625
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9ce0dbedc4441efbb66362fbac488e7592478274",
+  "prompts": {},
+  "sessions": {
+    "s_6c29f50156cd3e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b70495b-4cd8-4025-b30a-dafda233ac75",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
