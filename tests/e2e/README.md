@@ -183,3 +183,15 @@ Each gives the keys, then what to see.
     of its commands. The evidence is `echo $HOME` and the rows in `$T/d/atuin`.
     Automated: `tests/e2e/test_pty.py::test_atuin_records_each_input_with_its_status` (real
     atuin, skipped without it) checks the recorded statuses.
+
+27. **Bash habits** (M14, A§11 "Bash forms"). Type `echo $HOME` first (the temp one).
+    Each line below is an error with one message and one `hint:` line, and the next
+    prompt comes: `for f in *; do echo $f; done` ⏎ → "bash's `for … do … done` is not
+    xoxo", `hint: for f in …: $ echo @(f)`; `if [ -f x ]; then echo y; fi` ⏎ → "bash's
+    `if … then … fi` is not xoxo", `hint: if $ test -f x: …`; `cat <<EOF` ⏎ → "there
+    are no heredocs", the `<<<` hint; `echo $((1+2))` ⏎ → `1+2: command not found`,
+    ``hint: arithmetic is Python's: `@(1+2)` ``; `@ d = {"a": 1}` ⏎, `d["a"]` ⏎ →
+    `d[a]: command not found`, ``hint: `d` is a Python name: `@ ` before the line for
+    its value``. A valid line with the same words (`echo for do done`, `echo
+    '$((1+2))'`) runs. Automated: `tests/compiler/test_bash_forms.py`,
+    `tests/e2e/test_pty.py` (the `if [` and `$((` rows).

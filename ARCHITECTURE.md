@@ -2927,7 +2927,7 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   review's fix) came first. Built T13.1–T13.6 (2026-11-19). Reviewed 2026-11-19 and
   accepted. Two fixes for the tests (T14.0a–b): a ^C-at-startup row that failed once
   under load, and the jedi drain fixture that skips a provider still being imported.
-- **M14 Bash habits get a hint** (planned by the direction session after M13,
+- **M14 Bash habits get a hint** (built; planned by the direction session after M13,
   2026-11-19): what a bash or zsh user types out of habit gets one message and one hint
   instead of Python's "invalid syntax", a misleading message or an unexplained command
   not found (§11 "Bash forms"). Only what is printed changes, never what runs: no SPEC

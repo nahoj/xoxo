@@ -193,3 +193,66 @@ def test_atuin_records_each_input_with_its_status(tmp_path: Path) -> None:
             os.kill(pid, signal.SIGKILL)
             os.waitpid(pid, 0)
         os.close(fd)
+
+
+def _typed(tmp_path: Path, lines: list[bytes]) -> str:
+    """Type each line at a prompt, then ^D; everything the terminal showed, ANSI
+    removed."""
+    state = tmp_path / "home"
+    temp = tmp_path / "tmp"
+    for d in (state, temp):
+        d.mkdir()
+    env = {**os.environ, **{n: str(state / n.lower()) for n in STATE_VARS}}
+    env.update(HOME=str(state), TMPDIR=str(temp), TERM="xterm-256color")
+    pid, fd = spawn_on_a_pty(state, env)
+    steps = [*lines, b"\x04"]
+    shown, since, sent = b"", b"", 0
+    try:
+        deadline = time.monotonic() + 60
+        last = time.monotonic()
+        while time.monotonic() < deadline:
+            ready, _, _ = select.select([fd], [], [], 0.05)
+            if sent == len(steps) and not ready and time.monotonic() - last > 1:
+                break  # ^D was sent and nothing more came
+            if ready:
+                try:
+                    data = os.read(fd, 65536)
+                except OSError:
+                    break
+                shown += data
+                since += data
+                last = time.monotonic()
+                if b"\x1b[6n" in data:
+                    os.write(fd, b"\x1b[1;1R")
+            elif (
+                sent < len(steps)
+                and b"xoxo$" in ANSI.sub(b"", since)
+                and time.monotonic() - last > 0.5
+            ):
+                os.write(fd, steps[sent])
+                sent += 1
+                since = b""
+        assert sent == len(steps), f"stuck after {sent} steps: {ANSI.sub(b'', shown)!r}"
+    finally:
+        with contextlib.suppress(ProcessLookupError, ChildProcessError):
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+        os.close(fd)
+    return ANSI.sub(b"", shown).decode(errors="replace").replace("\r", "")
+
+
+def test_a_bash_if_gets_its_message_and_hint_then_the_next_prompt(
+    tmp_path: Path,
+) -> None:
+    """T14.3: Enter accepts the line, the report names the form, a prompt follows."""
+    shown = _typed(tmp_path, [b"if [ -f x ]; then echo y; fi\r", b"echo after\r"])
+    assert "xoxo: bash's `if … then … fi` is not xoxo" in shown
+    assert "hint: if $ test -f x: …" in shown
+    assert shown.index("hint: if $ test -f x") < shown.index("after\n")
+
+
+def test_arithmetic_gets_its_hint_at_the_prompt(tmp_path: Path) -> None:
+    """T14.3: ``$((1+2))`` is a subshell running a command ``1+2``; say why."""
+    shown = _typed(tmp_path, [b"echo $((1+2))\r"])
+    assert "xoxo: 1+2: command not found" in shown
+    assert "hint: arithmetic is Python's: `@(1+2)`" in shown
