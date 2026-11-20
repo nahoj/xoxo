@@ -1,0 +1,19 @@
+docs/differences_from_bash.md
+  s_76290fc4d14e7a::t_3de16ba4861213 30-61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2164e7377b9c5136bf84d6579fc5014e6708e703",
+  "prompts": {},
+  "sessions": {
+    "s_76290fc4d14e7a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2d31f987-e35b-41e3-b82b-4905af699d75",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
