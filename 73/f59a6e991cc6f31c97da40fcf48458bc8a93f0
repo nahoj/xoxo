@@ -1,0 +1,23 @@
+ARCHITECTURE.md
+  s_8fb568c8013712::t_d882e383faf560 2833
+SPEC.md
+  s_8fb568c8013712::t_d882e383faf560 598,607-609
+TASKS.md
+  s_8fb568c8013712::t_2492244331e8fe 5964,6122-6134,6136-6154,6156-6169,6172-6179,6181,6183
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "73f59a6e991cc6f31c97da40fcf48458bc8a93f0",
+  "prompts": {},
+  "sessions": {
+    "s_8fb568c8013712": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "807717f8-9781-45cc-a82d-25a92e90298b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}

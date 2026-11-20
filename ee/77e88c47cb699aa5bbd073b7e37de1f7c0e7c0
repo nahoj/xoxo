@@ -1,0 +1,106 @@
+src/xoxo/runtime/expand.py
+  s_8fb568c8013712::t_fefc5b0dd03ce4 48-50,53-59,60-66,67-82,83-84
+  s_8fb568c8013712::t_0f242d37720cb8 1,12
+  s_8fb568c8013712::t_946be7fdb0b0cc 52
+docs/xonsh.toml
+  s_8fb568c8013712::t_bc86980d5c4f6f 573-574
+  s_8fb568c8013712::t_99d16c1d0a499d 571
+src/xoxo/syntax/sexpr.py
+  s_8fb568c8013712::t_33af285e850e92 72-73,92-96
+  s_8fb568c8013712::t_76388057814d1e 97-98
+tests/syntax/test_scanner_words.py
+  s_8fb568c8013712::t_e1bbf6de95fcaf 221-225,233-234,239-240
+  s_8fb568c8013712::t_aebe2ee4e3d5de 242
+src/xoxo/syntax/parser.py
+  s_8fb568c8013712::t_fefc5b0dd03ce4 13
+  s_8fb568c8013712::t_2844a5297addfe 19
+  s_8fb568c8013712::t_28a20ae917fc63 680-681,686-688,700,702-705,719,724-726,735-736,738
+  s_8fb568c8013712::t_9035eb765c84c4 685,701,737,739
+tests/compiler/test_lowering.py
+  s_8fb568c8013712::t_0a7d17a0fc6ce2 92-93,95-97,100-106,110-120
+  s_8fb568c8013712::t_27c051180b7572 878
+  s_8fb568c8013712::t_087c0a2e1345bb 107-109
+  s_8fb568c8013712::t_3370e19c18f889 91,94,98-99
+tests/syntax/test_braces.py
+  s_8fb568c8013712::t_801325d72b1062 3-18,22,27,33,35-36,38,81-96,99-100,106-108,111-119,120-126,128-129,131-156,158-169,171-175
+  s_8fb568c8013712::t_87045eb3db5372 97
+  s_8fb568c8013712::t_a52f45add624ed 157
+  s_8fb568c8013712::t_80f5d421edd5be 98
+  s_8fb568c8013712::t_4bbc2866e9754c 1-2,127,130
+  s_8fb568c8013712::t_9c7e43338c6c85 19-21,23-26,28-32,34,37,39-80,101-105,109-110,170
+tests/completion/contexts.py
+  s_8fb568c8013712::t_27c051180b7572 399
+tests/syntax/test_parser.py
+  s_8fb568c8013712::t_27c051180b7572 73
+tests/shell/test_startup.py
+  s_8fb568c8013712::t_27c051180b7572 105
+tests/syntax/test_highlight.py
+  s_8fb568c8013712::t_27c051180b7572 95
+tests/e2e/test_scripts.py
+  s_8fb568c8013712::t_2db0a5b224fbbd 298-305,369-372
+  s_8fb568c8013712::t_27c051180b7572 287,292-294,388,747
+  s_8fb568c8013712::t_ca44e8cceee091 295-297
+  s_8fb568c8013712::t_145c7d6778adc9 320-321,333
+  s_8fb568c8013712::t_3dc34febca2c3e 307,315
+  s_8fb568c8013712::t_9e33bc4f03568b 306,308-314,316-319,322-332,334-366
+  s_8fb568c8013712::t_087c0a2e1345bb 367-368,373-375
+src/xoxo/compiler/lower_u.py
+  s_8fb568c8013712::t_e2bcbd295cae51 23,321-327
+tests/shell/test_execute.py
+  s_8fb568c8013712::t_27c051180b7572 47,50-51,101,201
+src/xoxo/syntax/braces.py
+  s_8fb568c8013712::t_7b09be04fbc94b 1-2,9-10,12-13,17-19,21,23-25,26-33,39-40,44,65,73
+  s_8fb568c8013712::t_9035eb765c84c4 3-8,11,14-16,20,22,34-38,41-43,45-64,66-72,74-77
+src/xoxo/syntax/nodes.py
+  s_8fb568c8013712::t_33af285e850e92 238-239,243-247
+  s_8fb568c8013712::t_9035eb765c84c4 248
+  s_8fb568c8013712::t_cb80f8c269e7c8 240-242
+tests/e2e/test_repl.py
+  s_8fb568c8013712::t_27c051180b7572 89,744
+tests/shell/test_hooks.py
+  s_8fb568c8013712::t_27c051180b7572 50
+tests/test_cli.py
+  s_8fb568c8013712::t_27c051180b7572 98,101
+ARCHITECTURE.md
+  s_8fb568c8013712::t_bc86980d5c4f6f 902-904,1249-1253,1255,1257-1258,1427,1429
+  s_8fb568c8013712::t_6cdb752342acbf 1425-1426,1428
+  s_8fb568c8013712::t_99d16c1d0a499d 217,1254,1256,2556
+  s_8fb568c8013712::t_2ea35f04bb0b37 299-300,2625
+TASKS.md
+  s_8fb568c8013712::t_6d9523021f90b8 5964
+  s_8fb568c8013712::t_2ea35f04bb0b37 5964
+docs/language.md
+  s_8fb568c8013712::t_bc86980d5c4f6f 49-51
+tests/runtime/test_expand.py
+  s_8fb568c8013712::t_8c6ca624cd2292 251-257,258-281,282-323
+tests/syntax/test_status.py
+  s_8fb568c8013712::t_27c051180b7572 147
+docs/differences_from_xonsh.md
+  s_8fb568c8013712::t_2ea35f04bb0b37 119
+docs/differences_from_bash.md
+  s_8fb568c8013712::t_99d16c1d0a499d 60
+docs/xonsh.html
+  s_8fb568c8013712::t_2ea35f04bb0b37 79
+pyproject.toml
+  s_8fb568c8013712::t_79d85b39029d60 15
+tests/test_layers.py
+  s_8fb568c8013712::t_f6dbe76a985b3e 48
+uv.lock
+  s_8fb568c8013712::t_02cf80c15d01af 77-85,652,670
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ee77e88c47cb699aa5bbd073b7e37de1f7c0e7c0",
+  "prompts": {},
+  "sessions": {
+    "s_8fb568c8013712": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "807717f8-9781-45cc-a82d-25a92e90298b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}

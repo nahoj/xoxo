@@ -1,0 +1,20 @@
+tests/runtime/test_ops.py
+  s_8fb568c8013712::t_eaed0a2a6d550f 339-342
+  s_8fb568c8013712::t_696144573b7f3a 362-366
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e034e476613dc173a5211dab889edd4c1c630657",
+  "prompts": {},
+  "sessions": {
+    "s_8fb568c8013712": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "807717f8-9781-45cc-a82d-25a92e90298b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
