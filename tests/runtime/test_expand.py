@@ -301,59 +301,47 @@ def test_braces_are_expanded_before_globbing(tree: Path) -> None:
     assert words(bare("[a"), brace([bare("]")]), bare(".py")) == ["a.py"]
 
 
-def test_a_glob_that_a_brace_gives_needs_a_match(tree: Path) -> None:
-    with pytest.raises(ExpansionError, match=r"\*\.md"):
-        words(bare("*."), brace([bare("py")], [bare("md")]))
-
-
-def hint_of(*parts: Part) -> tuple[str, str | None]:
-    with pytest.raises(ExpansionError) as caught:
-        words(*parts)
-    return str(caught.value), caught.value.hint
-
-
-HINTS = [
-    # *.{py,md}: .py matches, .md does not
-    ([bare("*."), brace([bare("py")], [bare("md")])], "'*.md'", "`*.py`"),
-    # several matching alternatives, in order, the failing one dropped
-    ([brace([bare("sub")], [bare("zz")], [bare(".")]), bare("/*.py")],
-     "'zz/*.py'", "`sub/*.py ./*.py`"),
-    ([brace([bare("*.zzz")], [bare("*.yyy")])], "'*.zzz'", None),  # none matches
-    ([brace([bare("*.py")], [bare("*.zzz")], [bare("*.yyy")])], "'*.zzz'",
-     "`*.py`"),  # a later failure is not matched either
-    ([brace([bare("*.md")], [bare("*.py")])], "'*.md'", "`*.py`"),  # failing one first
-    ([brace([bare("*.md")], [bare("plain")])], "'*.md'", "`plain`"),  # passed as is
+PY = ["[x].py", "a.py", "b.py"]
+# In a brace word a glob with no match stays as typed (SPEC §5.3);
+# the words follow the alternatives.
+PARTIAL = [
+    ([bare("*."), brace([bare("py")], [bare("md")])], [*PY, "*.md"]),
+    ([bare("*."), brace([bare("md")], [bare("py")])], ["*.md", *PY]),
+    ([bare("*."), brace([bare("txt")], [bare("md")], [bare("py")])],
+     ["c.txt", "*.md", *PY]),
+    ([brace([bare("sub")], [bare("zz")]), bare("/*."),
+      brace([bare("py")], [bare("md")])],
+     ["sub/n.py", "sub/*.md", "zz/*.py", "zz/*.md"]),
+    ([brace([bare("*.py")], [bare("x"), brace([bare("*.md")], [bare("*.txt")])])],
+     [*PY, "x*.md", "x*.txt"]),  # nested
+    ([brace([bare("*.md")], [bare("plain")], [bare("*.py")])],
+     ["*.md", "plain", *PY]),
 ]  # fmt: skip
 
 
 @pytest.mark.parametrize(
-    ("parts", "message", "hint"), HINTS, ids=[m + str(h) for _, m, h in HINTS]
+    ("parts", "expected"), PARTIAL, ids=[",".join(e)[:50] for _, e in PARTIAL]
 )
-def test_a_glob_with_no_match_hints_at_the_alternatives_that_match(
-    tree: Path, parts: list[Part], message: str, hint: str | None
+def test_in_a_brace_word_a_glob_with_no_match_is_literal(
+    tree: Path, parts: list[Part], expected: list[str]
 ) -> None:
-    got_message, got_hint = hint_of(*parts)
-    assert message.strip("'") in got_message
-    assert got_hint == (None if hint is None else f"did you mean {hint}?")
+    assert words(*parts) == expected
 
 
-def test_the_hint_shows_quoted_parts_or_is_omitted(tree: Path) -> None:
-    assert hint_of(brace([lit("sub")], [lit("zz")]), bare("/*.py"))[1] == (
-        "did you mean `sub/*.py`?"  # plain quoted text is shown as is
-    )
-    (tree / "q q").mkdir()
-    (tree / "q q" / "f.py").write_text("")
-    spaced = hint_of(brace([lit("q q")], [lit("zz")]), bare("/*.py"))[1]
-    assert spaced == "did you mean `'q q'/*.py`?"
-    (tree / "q'q").mkdir()
-    (tree / "q'q" / "f.py").write_text("")
-    assert hint_of(brace([lit("q'q")], [lit("zz")]), bare("/*.py"))[1] is None
-    # a variable has no faithful typed form
-    assert hint_of(brace([("env", "DIR")], [bare("zz")]), bare("*"))[1] is None
+# No glob alternative matches: all stay as typed, still no error (SPEC §5.3).
+def test_a_brace_word_whose_globs_all_miss_is_literal(tree: Path) -> None:
+    assert words(bare("*."), brace([bare("zz")], [bare("yy")])) == ["*.zz", "*.yy"]
+    assert words(brace([bare("*.md")], [lit("*.py")])) == ["*.md", "*.py"]
+    assert words(
+        brace([bare("sub")], [bare("zz")]),
+        bare("/*."),
+        brace([bare("md")], [bare("rb")]),
+    ) == ["sub/*.md", "sub/*.rb", "zz/*.md", "zz/*.rb"]
 
 
-def test_a_word_without_braces_has_no_hint(tree: Path) -> None:
-    assert hint_of(bare("*.zzz")) == ("no match for '*.zzz'", None)
+def test_a_word_without_braces_still_needs_a_match(tree: Path) -> None:
+    with pytest.raises(ExpansionError, match=r"no match for '\*\.zz'"):
+        words(bare("*.zz"))
 
 
 def test_only_the_words_with_a_glob_are_globbed(tree: Path) -> None:

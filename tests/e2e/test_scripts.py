@@ -325,6 +325,10 @@ BRACE_RUNS = [
     ("echo {~,/tmp}/x", "{home}/x /tmp/x\n"),
     ("echo --prefix={~/a,b}", "--prefix={home}/a --prefix=b\n"),
     ("echo {*.py,README}", "a.py b.py README\n"),
+    ("echo *.{py,md}", "a.py b.py *.md\n"),  # a miss is literal
+    ("echo *.{md,py}", "*.md a.py b.py\n"),
+    ("echo *.{zz,yy} {*.md,plain}", "*.zz *.yy *.md plain\n"),  # all miss: literal
+    ("mkdir a; touch a/x.py; echo {a,b}/*.{py,md}", "a/x.py a/*.md b/*.py b/*.md\n"),
     ("echo {01..10}", "01 02 03 04 05 06 07 08 09 10\n"),
     ("echo {10..1..3} {-2..2} {a..e} {e..a..2}", "10 7 4 1 -2 -1 0 1 2 a b c d e e c a\n"),
     ("echo {1..a}", "{1..a}\n"),
@@ -350,7 +354,6 @@ def test_brace_runs(xoxo, tmp_path: Path, source: str, expected: str) -> None:  
 
 # (source, message)
 BRACE_ERRORS = [
-    ("echo *.{py,md}", "no match"),
     ("{ls,echo} x", "brace expansion cannot be a command name"),
     ("echo > {a,b}", "a redirection target is one word"),
     ("cat <<< {a,b}", "a redirection target is one word"),
@@ -364,32 +367,6 @@ def test_brace_errors(xoxo, tmp_path: Path, source: str, message: str) -> None: 
     assert done.returncode == 1
     assert done.stdout == ""
     assert message in done.stderr
-
-
-def test_brace_glob_hint_is_rendered(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
-    (tmp_path / "a.py").touch()
-    done = xoxo("-c", "ls *.{py,md}")
-    assert done.returncode == 1
-    assert done.stderr.splitlines() == [
-        '  File "<string>", line 1',
-        "    ls *.{py,md}",
-        "       ^^^^^^^^^",
-        "xoxo: no match for '*.md'",
-        "hint: did you mean `*.py`?",
-    ]
-    for name in ("src", "tests"):
-        (tmp_path / name).mkdir()
-        (tmp_path / name / "x.py").touch()
-    done = xoxo("-c", "ls {src,tests,doc}/*.py")
-    assert done.stderr.splitlines()[-2:] == [
-        "xoxo: no match for 'doc/*.py'",
-        "hint: did you mean `src/*.py tests/*.py`?",
-    ]
-    done = xoxo("-c", "ls *.zzz")
-    assert done.stderr.splitlines()[-1] == "xoxo: no match for '*.zzz'"
-    assert "hint" not in done.stderr
-    done = xoxo("-c", "ls *.{yyy,zzz}")
-    assert "hint" not in done.stderr
 
 
 def test_too_many_brace_words_is_rendered(xoxo) -> None:  # type: ignore[no-untyped-def]

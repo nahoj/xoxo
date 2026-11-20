@@ -1392,6 +1392,7 @@ Lessons:
 - [ ] T15.0e M14 review fixes: ResourceWarnings show, and the six are gone
 - [x] T15.1 Brace expansion (decision 109)
 - [x] T15.2 A "did you mean" hint for a brace-expanded glob with no match
+- [x] T15.3 A brace-expanded glob with no match is literal when another matches
 
 The direction session after this review plans the rest of M15. T15.0a and T15.0c touch
 `compiler/bash_forms.py` (do them in this order, one session); T15.0b and T15.0c touch
@@ -1566,6 +1567,26 @@ paragraph lists these gaps, and each task turns its sentence into "built".
   3. Rows in the three test files; docs; the follow-up removed.
 - **Refs**: T15.1; A§17 decision 109 (d).
 - **Pitfalls**: the success path is untouched; no decision number in code or tests.
+
+### T15.3 A brace-expanded glob with no match is literal when another matches
+
+- **Concern**: the author changed their mind (2026-11-20): `ls *.{md,py}` with `a.py`
+  and no `.md` file runs `ls '*.md' a.py`, as bash and xonsh do; so does `*.{zz,yy}`
+  with no match at all (later rule change, same day). Supersedes the hint of T15.2.
+- **Files**: `runtime/expand.py`, `runtime/types.py`, `shell/errors.py`, tests,
+  SPEC §5.3, ARCHITECTURE §17 row 109, `docs/language.md`,
+  `docs/differences_from_bash.md`.
+- **Start**: T15.2.
+- **Done**:
+  1. In a word with braces, a glob alternative with no match is passed as typed, even
+     when none matches. Words with no braces: unchanged (no match is an error).
+  2. The T15.2 hint is gone (`_did_you_mean`, `_typed`, `ExpansionError.hint` and its
+     line in `report()`; nothing else used them) with its tests.
+  3. Unit and e2e rows: partial match, all unmatched, nested and multiple braces,
+     order of the alternatives; docs.
+- **Refs**: T15.2; A§17 decision 109 (d).
+- **Pitfalls**: the words without braces stay on the strict path; no decision number
+  in code or tests.
 
 ### Follow-ups left by done tasks
 

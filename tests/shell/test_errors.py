@@ -55,20 +55,6 @@ def test_no_glob_match(
     ]
 
 
-def test_an_expansion_error_with_a_hint_prints_it_under_the_message(
-    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / "a.py").touch()
-    assert errors(capsys, "ls *.{py,md}") == [
-        '  File "<xoxo-1>", line 1',
-        "    ls *.{py,md}",
-        "       ^^^^^^^^^",
-        "xoxo: no match for '*.md'",
-        "hint: did you mean `*.py`?",
-    ]
-
-
 def test_a_redirect_that_cannot_be_opened(capsys: pytest.CaptureFixture[str]) -> None:
     backend = FakeBackend()
 

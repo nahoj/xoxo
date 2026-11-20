@@ -47,62 +47,15 @@ def expand_word(
 
     Braces expand first, each word they give going through the rest on its own. A list
     value multiplies the word, left to right. Unset variables and globs with no match
-    are errors.
+    are errors, except that in a word with braces a glob with no match stays as typed.
     """
     if not any(part[0] == "brace" for part in parts):
         return _expand_one(parts, env, glob)
-    words: list[str] = []
-    variants = _braces(parts)
-    for index, variant in enumerate(variants):
-        try:
-            words.extend(_expand_one(variant, env, glob))
-        except ExpansionError as error:
-            if error.hint is None and str(error).startswith("no match for"):
-                error.hint = _did_you_mean(variants, index, env)
-            raise
-    return words
-
-
-def _did_you_mean(
-    variants: list[list[Part]], failed: int, env: ExpandEnv
-) -> str | None:
-    """The hint for the glob of ``variants[failed]`` with no match: the other words of
-    the brace expansion that expand (a glob that matches, or a word with no glob), as
-    typed (SPEC §5.3). Error path only: it globs them all. None when none expands, or
-    when one that does cannot be shown as typed."""
-    typed: list[str] = []
-    for index, variant in enumerate(variants):
-        if index == failed:
-            continue
-        try:
-            _expand_one(variant, env, True)
-        except ExpansionError:
-            continue
-        shown = _typed(variant)
-        if shown is None:
-            return None
-        typed.append(shown)
-    return f"did you mean `{' '.join(typed)}`?" if typed else None
-
-
-_SAFE = re.compile(r"[\w./+@%=:,-]+")
-
-
-def _typed(parts: Sequence[Part]) -> str | None:
-    """The word as the user would type it: bare text as is, quoted text in single
-    quotes unless it is plain. None for a part that has no faithful typed form (`$X`,
-    `$(…)`, a quote inside quoted text, a space in bare text)."""
-    shown = ""
-    for part in parts:
-        text = str(part[1]) if len(part) > 1 else ""
-        plain = part[0] == "bare" and not any(c.isspace() or c in "'\"" for c in text)
-        if plain or (part[0] == "lit" and _SAFE.fullmatch(text)):
-            shown += text
-        elif part[0] == "lit" and text and "'" not in text:
-            shown += f"'{text}'"
-        else:
-            return None
-    return shown
+    return [
+        word
+        for variant in _braces(parts)
+        for word in _expand_one(variant, env, glob, keep_misses=True)
+    ]
 
 
 def _braces(parts: Sequence[Part]) -> list[list[Part]]:
@@ -128,8 +81,11 @@ def _merge(head: list[Part], tail: list[Part]) -> list[Part]:
     return [*head, *tail]
 
 
-def _expand_one(parts: Sequence[Part], env: ExpandEnv, glob: bool) -> list[str]:
-    """Tilde, substitution, list multiplication and globbing of a word with no brace."""
+def _expand_one(
+    parts: Sequence[Part], env: ExpandEnv, glob: bool, keep_misses: bool = False
+) -> list[str]:
+    """Tilde, substitution, list multiplication and globbing of a word with no brace.
+    With ``keep_misses``, a glob with no match stays as typed."""
     parts = _tilde(parts, env)
     # Each alternative is its text and its glob pattern (what is not bare is escaped).
     alternatives = [("", "")]
@@ -144,6 +100,8 @@ def _expand_one(parts: Sequence[Part], env: ExpandEnv, glob: bool) -> list[str]:
             words.append(text)
         elif matches := sorted(find_matches(pattern, recursive=True)):
             words.extend(matches)
+        elif keep_misses:
+            words.append(text)
         else:
             raise ExpansionError(f"no match for {text!r}")
     return words
