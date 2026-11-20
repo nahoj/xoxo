@@ -87,7 +87,9 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
   - xoxo: an error; `${NOPE:-}` for an optional value
 
 - `echo *.nomatch` passes the pattern
-  - xoxo: an error (an option for bash's behaviour is planned)
+  - xoxo [PO]: an error (`config.failglob = False` for bash's behaviour); in a word
+    with braces, `*.{py,md}` drops the `*.md` that matches nothing and fails only
+    when no glob matches
 
 - `echo ~nosuchuser` passes `~nosuchuser` as typed
   - xoxo [PO-via-agent] (same as OSH `strict_tilde`): an error; quote or escape the `~` to

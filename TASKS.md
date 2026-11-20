@@ -1615,6 +1615,18 @@ paragraph lists these gaps, and each task turns its sentence into "built".
 - **Not done**: `source`'s runner stays `shell.execute.source_file` (it needs the
   session: injected through `define_source`); no registry for xonsh's own aliases.
 
+### T15.6 `failglob`: a glob with no match is an error, or passed as typed
+
+- **Concern**: the PO (2026-11-20, default settled 2026-11-21): an option between the
+  error and bash's default, the error by default; in a word with braces a glob with no
+  match is dropped and the word fails only when none matches.
+- **Done** (decision 116): `config.failglob` (default `True`), read live through
+  `Session.options`; `expand_word` collects each alternative's matches and decides
+  once per word. Unit rows for both modes, e2e rows (`test_scripts.py`,
+  `test_osh_rows.py`) switch the option off in the script; SPEC §5.3, `docs/`,
+  `examples/rc.xo`.
+- **Not done**: `nullglob` and `pipefail` stay later; no `shopt`/`set -o` builtin.
+
 ### Follow-ups left by done tasks
 
 - Brace completion (T15.1, done): completion and highlighting ignore braces; the

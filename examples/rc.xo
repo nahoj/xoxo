@@ -23,6 +23,12 @@ config.prompt = lambda: $(starship prompt --status=@($?.returncode))
 # ^R becomes atuin's search. Up stays xoxo's prefix walk. Needs `atuin` on $PATH.
 config.atuin = False
 
+# --- Words --------------------------------------------------------------------------
+# A glob with no match is an error (bash's failglob). In a word with braces,
+# `*.{py,md}` drops the `.md` that matches nothing; it fails only when no glob of the
+# word matches. False: passed as typed, as bash does. Settable in a script too.
+config.failglob = True
+
 # --- Hooks --------------------------------------------------------------------------
 # Lists of functions the interactive prompt calls around each input it runs (not
 # scripts, `xoxo -c`, `source` or this file). `$?` is not changed by them; an exception

@@ -7,6 +7,7 @@ import pytest
 
 from tests.fakes import FakeBackend
 from xoxo.runtime import Session
+from xoxo.runtime.session import DefaultOptions
 from xoxo.runtime.types import RedirectError
 from xoxo.shell.errors import _innermost_source_position
 from xoxo.shell.execute import run_source
@@ -18,11 +19,13 @@ def run(
     *,
     interactive: bool = False,
     backend: FakeBackend | None = None,
+    failglob: bool = True,
 ) -> int:
     """The status; stderr is captured by the caller's ``capsys``."""
     backend = backend or FakeBackend()
     backend.env["HOME"] = "/h"
     session = Session(backend, {})
+    session.options = DefaultOptions(failglob=failglob)
     session.namespace["__xoxo__"] = session.ops
     return run_source(session, SourceFile("<xoxo-1>", text), interactive=interactive)
 

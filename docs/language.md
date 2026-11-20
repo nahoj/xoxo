@@ -45,10 +45,12 @@ SPEC §1, §2.
 
 Words follow bash. `'…'` is literal; `"…"` expands `$NAME`, `${NAME}`, `$?`, `$(…)`
 and `@(…)`; a bare `\` escapes a special character. `~` and globs (`* ? [ ] **`)
-expand, sorted, and a glob with no match is an error. An unset `$NAME` is an error
-too: write `${NAME:-default}` for an optional value. Braces expand as in bash
+expand, sorted, and a glob with no match is an error (`config.failglob = False` passes
+it as typed, as bash does, see [config](config.md)). An unset `$NAME` is an error too:
+write `${NAME:-default}` for an optional value. Braces expand as in bash
 (`cp f{,.bak}`, `mkdir -p src/{a,b}`, `{1..5}`, `{a..e}`), before everything else, so
-`*.{py,md}` is two globs, and one with no match is passed as typed (`*.md`), as in bash.
+`*.{py,md}` is two globs; one with no match is dropped (`*.md`), and the word is an
+error only when neither matches.
 
     echo "Hello $USER" '$USER' ~/src/*.py
     rg \bfoo\b src

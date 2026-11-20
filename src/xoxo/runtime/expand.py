@@ -43,6 +43,10 @@ class ExpandEnv(Protocol):
         """The exit status of the last pipeline (`$?`)."""
         ...
 
+    def failglob(self) -> bool:
+        """Whether a glob with no match is an error (`config.failglob`)."""
+        ...
+
 
 def expand_word(
     parts: Sequence[Part], env: ExpandEnv, *, glob: bool = True
@@ -50,16 +54,33 @@ def expand_word(
     """The words that ``parts`` expand to; ``glob=False`` leaves glob characters alone.
 
     Braces expand first, each word they give going through the rest on its own. A list
-    value multiplies the word, left to right. Unset variables and globs with no match
-    are errors, except that in a word with braces a glob with no match stays as typed.
+    value multiplies the word, left to right. Unset variables are errors. With
+    ``failglob`` (the default) a glob with no match is an error, except that in a word
+    with braces it is dropped, the word being an error only when none of its globs
+    matches; without, it is passed as typed.
     """
-    if not any(part[0] == "brace" for part in parts):
-        return _expand_one(parts, env, glob)
-    return [
-        word
-        for variant in _braces(parts)
-        for word in _expand_one(variant, env, glob, keep_misses=True)
-    ]
+    failglob = env.failglob()
+    has_brace = any(part[0] == "brace" for part in parts)
+    variants = _braces(parts) if has_brace else [list(parts)]
+    words: list[str] = []
+    misses: list[str] = []
+    matched = False
+    for variant in variants:
+        for text, matches in _expand_one(variant, env, glob):
+            if matches is None:
+                words.append(text)
+            elif matches:
+                words.extend(matches)
+                matched = True
+            elif not failglob:
+                words.append(text)
+            elif not has_brace:
+                raise ExpansionError(f"no match for {text!r}")
+            else:
+                misses.append(text)
+    if misses and not matched:
+        raise ExpansionError(f"no match for {', '.join(map(repr, misses))}")
+    return words
 
 
 def _braces(parts: Sequence[Part]) -> list[list[Part]]:
@@ -86,10 +107,10 @@ def _merge(head: list[Part], tail: list[Part]) -> list[Part]:
 
 
 def _expand_one(
-    parts: Sequence[Part], env: ExpandEnv, glob: bool, keep_misses: bool = False
-) -> list[str]:
-    """Tilde, substitution, list multiplication and globbing of a word with no brace.
-    With ``keep_misses``, a glob with no match stays as typed."""
+    parts: Sequence[Part], env: ExpandEnv, glob: bool
+) -> list[tuple[str, list[str] | None]]:
+    """Tilde, substitution, list multiplication and globbing of a word with no brace:
+    each alternative's text with its sorted matches, or None when it is not globbed."""
     parts = _tilde(parts, env)
     # Each alternative is its text and its glob pattern (what is not bare is escaped).
     alternatives = [("", "")]
@@ -97,18 +118,12 @@ def _expand_one(
         options = _options(part, env)
         alternatives = [(a + t, b + p) for a, b in alternatives for t, p in options]
     if not (glob and any(_is_glob(part) for part in parts)):
-        return [text for text, _ in alternatives]
-    words: list[str] = []
-    for text, pattern in alternatives:
-        if "://" in text:  # a URL: its `?` and `[` are no globs
-            words.append(text)
-        elif matches := sorted(find_matches(pattern, recursive=True)):
-            words.extend(matches)
-        elif keep_misses:
-            words.append(text)
-        else:
-            raise ExpansionError(f"no match for {text!r}")
-    return words
+        return [(text, None) for text, _ in alternatives]
+    return [
+        # A URL: its `?` and `[` are no globs.
+        (text, None if "://" in text else sorted(find_matches(pattern, recursive=True)))
+        for text, pattern in alternatives
+    ]
 
 
 def _is_glob(part: Part) -> bool:

@@ -7,7 +7,7 @@ import signal
 from functools import partial
 from types import FrameType
 
-from xoxo.config import rc_path
+from xoxo.config import config, rc_path
 from xoxo.runtime import Session
 from xoxo.runtime.types import Result
 from xoxo.runtime.xonsh_backend import XonshBackend
@@ -23,6 +23,9 @@ def start_session(*, interactive: bool, rc: bool) -> Session:
     namespace = {"__name__": "__main__", "__builtins__": builtins}
     backend = XonshBackend(namespace)
     session = Session(backend, namespace)
+    session.options = (
+        config  # read live: `config.failglob = False` takes effect at once
+    )
     backend.define_source(partial(source_file, session))
     atexit.register(session.close)
     try:

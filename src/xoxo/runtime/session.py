@@ -1,6 +1,7 @@
 """Per-process state (ARCHITECTURE.md §10.4)."""
 
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Protocol
 
 from xoxo.runtime.backend import Backend
 from xoxo.runtime.jobs import BackgroundJobs
@@ -8,6 +9,20 @@ from xoxo.runtime.ops import Ops
 from xoxo.runtime.streams import TempDir
 from xoxo.runtime.subshell import LAST_RETURN_CODE
 from xoxo.runtime.types import Result
+
+
+class Options(Protocol):
+    """The settings the runtime reads, each time it needs them: ``xoxo.config.config``
+    in the shell (``start_session``), ``DefaultOptions`` otherwise."""
+
+    failglob: bool
+
+
+@dataclass
+class DefaultOptions:
+    """The defaults of ``xoxo.config.Config``, for a session the shell did not start."""
+
+    failglob: bool = True
 
 
 class Session:
@@ -21,6 +36,7 @@ class Session:
         self.last_result = Result(0)
         self.interactive = False  # set by `start_session`: announce `p &`
         self.background = BackgroundJobs()
+        self.options: Options = DefaultOptions()
         self.ops = Ops(self)
 
     @property

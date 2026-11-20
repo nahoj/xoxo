@@ -182,6 +182,9 @@ class _ExpansionEnv:
     def last_status(self) -> int:
         return self._session.last_result.returncode
 
+    def failglob(self) -> bool:
+        return self._session.options.failglob
+
 
 class Ops:
     """The operations generated code calls on ``__xoxo__``."""

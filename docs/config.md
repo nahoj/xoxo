@@ -29,6 +29,7 @@ at the prompt. Settings are attributes of `config`.
 | `before_command` | `list`, `[]` | Functions `f(text)` called before each input. |
 | `after_command` | `list`, `[]` | Functions `f(text, status, seconds)` called after it. |
 | `atuin` | `bool`, `False` | Record each input in atuin; ^R is atuin's search. |
+| `failglob` | `bool`, `True` | A glob with no match is an error (with braces: if none matches). |
 
 ### Style classes [agent]
 

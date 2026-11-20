@@ -589,8 +589,8 @@ For each word, when its command is reached (§3.3), in this order:
 4. globbing. Only glob characters written unquoted in the source are active;
    substituted values are matched literally. Names starting with `.` are
    matched only by patterns starting with `.`. A pattern with no match is an
-   error; a runtime option will later allow the bash behaviour (pass the
-   pattern unchanged).
+   error, as with bash's `failglob`, except in a word with braces (below);
+   `config.failglob = False` passes it unchanged, as bash does by default.
 
 Results are never split or expanded again.
 
@@ -608,11 +608,14 @@ follows `bracex` (a step of 0 counts as 1). A word whose braces would give more 
 1000 words is an error.
 
 Each word that brace expansion gives then goes through steps 2–4 on its own: `~`
-starts a word again (`{~,/tmp}/x`), and only the words that hold a glob are globbed,
-each needing a match, except in a word with a brace expansion: there a glob with no
-match is passed as typed, as in bash and xonsh (`*.{py,md}` with `a.py` and no `.md`
-file gives `a.py *.md`, in the order of the alternatives; `*.{zz,yy}` with neither
-gives `*.zz *.yy`). A brace expansion is an error in command position (as
+starts a word again (`{~,/tmp}/x`), and only the words that hold a glob are globbed.
+In a word without braces each glob needs a match, an `@(list)` alternative included.
+In a word with a brace expansion a glob with no match is dropped (`*.{py,md}` with
+`a.py` and no `.md` file gives `a.py`), and the word is an error only when none of its
+globs matches (`*.{zz,yy}`: "no match for '*.zz', '*.yy'"; a quoted or glob-free
+alternative does not count). With `config.failglob = False`, a glob with no match is
+passed as typed, as in bash and xonsh (`*.{py,md}` gives `a.py *.md`, in the order of
+the alternatives). A brace expansion is an error in command position (as
 a glob) and as a redirection target (a target is one word); in the value of
 `NAME=value` before a command it is literal, as in bash.
 

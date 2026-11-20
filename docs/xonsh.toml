@@ -549,11 +549,12 @@ tag = "PO-via-agent"
 domain = "words"
 topic = "Globs `* ? [ ] **`"
 xonsh = "expanded; no match → the pattern is passed as is"
-xoxo = "expanded, sorted, dot files only with a leading `.`; **no match → error** (an option later)"
-notes = "Same choice as zsh."
-reasons = ["robustness"]
-decisions = []
+xoxo = "expanded, sorted, dot files only with a leading `.`; **no match → error**, but in a word with braces a glob with no match is dropped, the word failing only when none matches; `config.failglob = False`: the pattern is passed as is"
+notes = "bash's `failglob` by default, bash's default as an option. With braces, `*.{py,md}` stays usable where zsh fails on the missing `.md`."
+reasons = ["bash", "robustness"]
+decisions = [116]
 status = "mvp"
+tag = "PO"
 
 [[row]]
 domain = "words"

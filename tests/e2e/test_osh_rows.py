@@ -13,7 +13,7 @@ pytestmark = pytest.mark.e2e
 
 # (code, expected stdout, expected status, a part of the expected stderr)
 ROWS = [
-    # strict_glob-like and word evaluation: nothing is guessed
+    # strict_glob-like (failglob) and word evaluation: nothing is guessed
     ("echo *.nomatch_xoxo", "", 1, "no match for '*.nomatch_xoxo'"),
     ("echo $UNSET_XOXO", "", 1, "$UNSET_XOXO is not set"),
     ('p = "*"\necho @(p)', "*\n", 0, ""),  # a substituted value is never a glob

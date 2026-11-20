@@ -10,17 +10,21 @@ from xoxo.runtime.types import ExpansionError, Result
 
 
 class Env:
-    """The session as expansion sees it: variables and the last status."""
+    """The session as expansion sees it: variables, the last status, `failglob`."""
 
-    def __init__(self, **variables: str) -> None:
+    def __init__(self, failglob: bool = True, **variables: str) -> None:
         self.variables = variables
         self.status = 0
+        self.fail = failglob
 
     def env_str(self, name: str) -> str | None:
         return self.variables.get(name)
 
     def last_status(self) -> int:
         return self.status
+
+    def failglob(self) -> bool:
+        return self.fail
 
 
 def lit(s: str) -> Part:
@@ -32,6 +36,7 @@ def bare(s: str) -> Part:
 
 
 ENV = Env(HOME="/home/me", X="a b  c", EMPTY="", DIR="d[1]")
+NO_FAILGLOB = Env(failglob=False, HOME="/home/me")
 
 
 def words(*parts: Part, env: Env = ENV) -> list[str]:
@@ -238,6 +243,12 @@ def test_not_a_pattern(tree: Path, text: str) -> None:
     assert words(bare(text)) == [text]
 
 
+def test_without_failglob_no_match_is_passed_as_typed(tree: Path) -> None:
+    assert words(bare("*.zzz"), env=NO_FAILGLOB) == ["*.zzz"]
+    assert words(bare("[x]*"), env=NO_FAILGLOB) == ["[x]*"]
+    assert words(("value", ["a", "zz"]), bare("*"), env=NO_FAILGLOB) == ["a.py", "zz*"]
+
+
 def test_no_match_is_an_error_naming_the_pattern(tree: Path) -> None:
     with pytest.raises(ExpansionError, match=r"\*\.zzz"):
         words(bare("*.zzz"))
@@ -246,7 +257,7 @@ def test_no_match_is_an_error_naming_the_pattern(tree: Path) -> None:
     with pytest.raises(ExpansionError, match=r"\[x\]\*"):
         words(bare("[x]*"))  # a set, and nothing starts with x
     with pytest.raises(ExpansionError, match="zz"):
-        words(("value", ["a", "zz"]), bare("*"))  # the second alternative
+        words(("value", ["a", "zz"]), bare("*"))  # the second one
 
 
 def test_glob_can_be_switched_off(tree: Path) -> None:
@@ -318,7 +329,7 @@ def test_braces_are_expanded_before_globbing(tree: Path) -> None:
 
 
 PY = ["[x].py", "a.py", "b.py"]
-# In a brace word a glob with no match stays as typed (SPEC §5.3);
+# Without failglob a glob with no match stays as typed, in a brace word too (SPEC §5.3);
 # the words follow the alternatives.
 PARTIAL = [
     ([bare("*."), brace([bare("py")], [bare("md")])], [*PY, "*.md"]),
@@ -338,26 +349,66 @@ PARTIAL = [
 @pytest.mark.parametrize(
     ("parts", "expected"), PARTIAL, ids=[",".join(e)[:50] for _, e in PARTIAL]
 )
-def test_in_a_brace_word_a_glob_with_no_match_is_literal(
+def test_without_failglob_in_a_brace_word_a_glob_with_no_match_is_literal(
+    tree: Path, parts: list[Part], expected: list[str]
+) -> None:
+    assert words(*parts, env=NO_FAILGLOB) == expected
+
+
+# A brace word drops the globs with no match (SPEC §5.3).
+DROPPED = [
+    ([bare("*."), brace([bare("py")], [bare("md")])], PY),
+    ([bare("*."), brace([bare("txt")], [bare("md")], [bare("py")])], ["c.txt", *PY]),
+    ([brace([bare("sub")], [bare("zz")]), bare("/*."),
+      brace([bare("py")], [bare("md")])], ["sub/n.py"]),
+    ([brace([bare("*.py")], [bare("x"), brace([bare("*.md")], [bare("*.txt")])])],
+     PY),  # nested
+    ([brace([bare("*.md")], [bare("plain")], [bare("*.py")])], ["plain", *PY]),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("parts", "expected"), DROPPED, ids=[",".join(e)[:50] for _, e in DROPPED]
+)
+def test_a_brace_word_drops_a_glob_with_no_match(
     tree: Path, parts: list[Part], expected: list[str]
 ) -> None:
     assert words(*parts) == expected
 
 
-# No glob alternative matches: all stay as typed, still no error (SPEC §5.3).
-def test_a_brace_word_whose_globs_all_miss_is_literal(tree: Path) -> None:
-    assert words(bare("*."), brace([bare("zz")], [bare("yy")])) == ["*.zz", "*.yy"]
-    assert words(brace([bare("*.md")], [lit("*.py")])) == ["*.md", "*.py"]
+# ... and is an error when none of its globs matches, a word without a glob or
+# a quoted one counting for nothing.
+def test_a_brace_word_whose_globs_all_miss_is_an_error(
+    tree: Path,
+) -> None:
+    with pytest.raises(ExpansionError, match=r"no match for '\*\.zz', '\*\.yy'$"):
+        words(bare("*."), brace([bare("zz")], [bare("yy")]))
+    with pytest.raises(ExpansionError, match=r"no match for '\*\.md'$"):
+        words(brace([bare("*.md")], [bare("plain")], [lit("*.py")]))
+
+
+def test_without_failglob_a_brace_word_whose_globs_all_miss_is_literal(
+    tree: Path,
+) -> None:
+    env = NO_FAILGLOB
+    assert words(bare("*."), brace([bare("zz")], [bare("yy")]), env=env) == [
+        "*.zz",
+        "*.yy",
+    ]
+    assert words(brace([bare("*.md")], [lit("*.py")]), env=env) == ["*.md", "*.py"]
     assert words(
         brace([bare("sub")], [bare("zz")]),
         bare("/*."),
         brace([bare("md")], [bare("rb")]),
+        env=env,
     ) == ["sub/*.md", "sub/*.rb", "zz/*.md", "zz/*.rb"]
 
 
-def test_a_word_without_braces_still_needs_a_match(tree: Path) -> None:
+def test_a_word_without_braces_needs_every_match(tree: Path) -> None:
     with pytest.raises(ExpansionError, match=r"no match for '\*\.zz'"):
         words(bare("*.zz"))
+    with pytest.raises(ExpansionError, match=r"no match for 'zz\*'"):
+        words(("value", ["a", "zz"]), bare("*"))  # a list is no brace
 
 
 def test_only_the_words_with_a_glob_are_globbed(tree: Path) -> None:

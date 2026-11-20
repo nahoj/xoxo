@@ -304,10 +304,12 @@ BRACE_RUNS = [
     ("echo {~,/tmp}/x", "{home}/x /tmp/x\n"),
     ("echo --prefix={~/a,b}", "--prefix={home}/a --prefix=b\n"),
     ("echo {*.py,README}", "a.py b.py README\n"),
-    ("echo *.{py,md}", "a.py b.py *.md\n"),  # a miss is literal
-    ("echo *.{md,py}", "*.md a.py b.py\n"),
-    ("echo *.{zz,yy} {*.md,plain}", "*.zz *.yy *.md plain\n"),  # all miss: literal
-    ("mkdir a; touch a/x.py; echo {a,b}/*.{py,md}", "a/x.py a/*.md b/*.py b/*.md\n"),
+    ("echo *.{py,md}", "a.py b.py\n"),  # a miss is dropped
+    ("echo *.{md,py}", "a.py b.py\n"),
+    ("from xoxo.config import config; config.failglob = False\necho *.{py,md}", "a.py b.py *.md\n"),  # without failglob, literal
+    ("from xoxo.config import config; config.failglob = False\necho *.{zz,yy} {*.md,plain}", "*.zz *.yy *.md plain\n"),
+    ("echo *.{py,md} {*.md,plain,*.py}", "a.py b.py plain a.py b.py\n"),
+    ("mkdir a; touch a/x.py; echo {a,b}/*.{py,md}", "a/x.py\n"),
     ("echo {01..10}", "01 02 03 04 05 06 07 08 09 10\n"),
     ("echo {10..1..3} {-2..2} {a..e} {e..a..2}", "10 7 4 1 -2 -1 0 1 2 a b c d e e c a\n"),
     ("echo {1..a}", "{1..a}\n"),
