@@ -4,7 +4,8 @@
 - [interactive.md](interactive.md): the prompt, history and atuin, completion, highlighting, jobs.
 - [keys.md](keys.md): every key xoxo binds, in one table.
 - [config.md](config.md): the rc file and every `config` setting.
-- [../XONSH.md](../XONSH.md): what differs from xonsh, and why ([sortable page](xonsh.html)).
+- [differences_from_xonsh.md](differences_from_xonsh.md): what differs from xonsh, and why ([sortable page](xonsh.html)).
+- [differences_from_bash.md](differences_from_bash.md): what differs from bash, and why.
 - [../SPEC.md](../SPEC.md): the language's rules; [../examples/rc.xo](../examples/rc.xo): a commented rc file.
 
 ## Tags

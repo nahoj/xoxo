@@ -187,10 +187,9 @@ xoxo/
 ├── README.md                 short usage
 ├── ARCHITECTURE.md
 ├── SPEC.md
-├── XONSH.md                  generated from docs/xonsh.toml (M13, §16.1)
 ├── NOTES/
 ├── docs/                     the user's documentation, tagged by origin (M13, §16.1)
-├── tools/gen_docs.py         XONSH.md, docs/xonsh.html, the pending list (M13)
+├── tools/gen_docs.py         docs/differences_from_xonsh.md, docs/xonsh.html, the pending list (M13)
 ├── src/xoxo/
 │   ├── __init__.py           __version__
 │   ├── __main__.py           python -m xoxo and the console script (`run`)
@@ -2666,8 +2665,9 @@ details; STATUS becomes short. Decisions 107 and 108.
   - `docs/config.md`: the rc file and every `config` field (type, default, one
     line); the style classes and `prompt_toolkit` options moved from the README;
     `examples/rc.xo` is the commented copy.
-  - `XONSH.md` (generated) and `docs/xonsh.html` (generated): the differences from
-    xonsh, below.
+  - `docs/differences_from_xonsh.md` and `docs/xonsh.html` (both generated): the
+    differences from xonsh, below.
+  - `docs/differences_from_bash.md`: the differences from bash, grouped by reason.
   What a user does not need to be told goes nowhere (the author's example: the Tab
   question on an empty command name; the code has it, the user meets it). A page may
   repeat a rule of another in one line with a link, never in a paragraph.
@@ -2682,14 +2682,14 @@ details; STATUS becomes short. Decisions 107 and 108.
   has no tag. The author approves by changing a tag to `[author]` (or by telling an
   agent, who changes it and the §17 row); amends by editing the text, which an agent
   then carries to SPEC/§17 and the code. `python tools/gen_docs.py --pending` lists
-  every `[agent]` and `[open]` section of `docs/` and `XONSH.md` (page, heading, §17
+  every `[agent]` and `[open]` section of `docs/` and `docs/xonsh.toml` (page, heading, §17
   numbers): that list replaces STATUS's list of decisions to confirm.
 - **The differences from xonsh** (decision 107). The source is `docs/xonsh.toml`, one
-  `[[row]]` per difference: `domain` (the sections of today's XONSH.md: unlearn,
+  `[[row]]` per difference: `domain` (the sections of the former XONSH.md: unlearn,
   modes, words, …), `xonsh`, `xoxo`, `topic` and `notes` (optional), `reasons` (one or more of
   the list below), `decisions` (§17 numbers), `status` (`mvp` built, `later`, `open`,
   `no`; today's tags), `tag` (as above), `unlearn` (optional: the row also is one of "Things to
-  unlearn", where XONSH.md lists it instead of in its domain). A `[[domain]]` has an `id`,
+  unlearn", which the page marks with a badge). A `[[domain]]` has an `id`,
   a `title`, an optional `intro` and `note`, and a `parent` for a subsection. Reasons (interim; the author's own examples
   were "xoxo intent, robustness, bash/posix compat"): `intent` (what xoxo is for:
   modes, left-to-right typing, predictable completion; was "need"), `robustness`
@@ -2697,18 +2697,18 @@ details; STATUS becomes short. Decisions 107 and 108.
   `python` (Python's own rule kept), `runtime` (forced by xonsh's runtime),
   `simplicity` (one way where xonsh has several). `tools/gen_docs.py` (stdlib only:
   `tomllib`, `json`, `html`) writes:
-  - `XONSH.md`: the rows grouped by domain in today's order and columns, with each
-    row's topic, reasons, decisions and tag (a row's notes follow its `xoxo` cell), under a two-line header ("generated from
-    docs/xonsh.toml by tools/gen_docs.py; do not edit") and the reasons' legend. It
-    stays at the root because SPEC, the workflow and old notes name it.
+  - `docs/differences_from_xonsh.md`: the rows grouped by domain, with each row's topic,
+    reasons, decisions and tag (a row's notes follow its `xoxo` cell), under a header
+    ("generated from docs/xonsh.toml by tools/gen_docs.py; do not edit") and the
+    reasons' legend. `--pending` skips it: its rows are read from the TOML.
   - `docs/xonsh.html`: one self-contained page (the rows as JSON in a `<script>`,
     no network, no library): group by domain or by reason (a row with two reasons
     shows under both), filter by status and by tag, light and dark (the system's
     setting), readable at phone width. Opened as a file in a browser.
   `tests/test_docs.py` fails when either generated file differs from what the script
   writes now (the message gives the command), when a row lacks a field or uses an
-  unknown reason, status or tag, and when a relative link in `README.md`, `docs/*.md`
-  or `XONSH.md` points to a missing file or a missing heading anchor.
+  unknown reason, status or tag, and when a relative link in `README.md` or `docs/*.md`
+  points to a missing file or a missing heading anchor.
 - **STATUS** (`NOTES/STATUS.md`): at most 30 lines, rewritten, never appended: where
   the project is (≤ 5 lines), what the author is asked (`--pending`'s count and the
   one or two questions that block work, each in ≤ 3 lines with its §17 number), what
@@ -2828,7 +2828,7 @@ spec). Everything is chosen to be cheap to change later.
 | 104 | `@ ` and columns | S§2 (T12.1; T12.3, built); `docs/language.md` | A header's column is its keyword's, after `@ ` and its blanks, and so is a clause's: `@ if a: x()` ⏎ `  else: y()` is the `if`'s `else`, `else:` at column 0 there an error; `@ else:` lines up with `@ if`, not with `if`; also for blocks over several lines (`@ if a:` ⏎ `    x()` ⏎ `  else:`). The plan reindents a clause line bound to a `@ ` header (A§8.1). | The note's second and third examples; one rule for nested headers and `@ ` ones. Cost: one more field per stack entry and one piece. | yes (light) |
 | 105 | Clause words in a nested command | S§2 (T12.1; T12.2 built); `docs/language.md` | An unquoted word `else`, `elif`, `except`, `except*` or `finally`, with or without a trailing `:`, in a U list that follows a header colon on its line and runs to the end of its statement, is an error (A§7.3), hint `![…]`, the next line, or quotes. Option: (b) a word, as S§2 says of keywords outside statement start. | Safety: `if a: $ rm -rf build else: echo skip` would otherwise pass `else:` and the rest to `rm`. | yes (light) |
 | 106 | Command hooks and atuin | A§12.2 (M13, the author's priority "hooks atuin"); `docs/interactive.md`, `docs/keys.md`, `docs/config.md` | (built, T13.1–T13.2) `config.before_command` / `config.after_command`, called by the REPL only, around each input, with `$?` kept and a failing hook reported once; `config.atuin = True` (off by default) records each input in atuin (`history start` before, `history end` in the background after) and binds ^R to `atuin search`; Up stays xoxo's (decision 98). Options: (a) the interim; (b) also atuin's Up binding (Up then opens atuin's search, without a prefix walk); (c) on by default when `atuin` is on `$PATH`, as carapace. | atuin's own integrations do exactly this (its xonsh script was the model); hooks let the rc file do the same for other tools; off by default because it writes to the user's atuin database and changes ^R. | yes (light) |
-| 107 | The differences from xonsh as data | A§16.1 (M13, the author's note) | (built, T13.3) `docs/xonsh.toml` is the source; `tools/gen_docs.py` writes `XONSH.md` (by domain, as before) and `docs/xonsh.html` (by domain or by reason, filters); a test keeps them in step. Reasons: intent, robustness, bash, python, runtime, simplicity. Options for the format were the author's: TOML read by an HTML page (taken: the page carries the data, so it opens as a file), or Markdown with classes and a script. | the author asked to sort by domain and by reason; one source, two views. | yes (light) |
+| 107 | The differences from xonsh as data | A§16.1 (M13, the author's note) | (built, T13.3) `docs/xonsh.toml` is the source; `tools/gen_docs.py` writes `docs/differences_from_xonsh.md` (by domain, readable on GitHub) and `docs/xonsh.html` (by domain or by reason, filters); a test keeps them in step. The Markdown view was `XONSH.md` at the root until 2026-11-20 (moved and renamed at the author's request). Reasons: intent, robustness, bash, python, runtime, simplicity. Options for the format were the author's: TOML read by an HTML page (taken: the page carries the data, so it opens as a file), or Markdown with classes and a script. | the author asked to sort by domain and by reason; one source, two views. | yes (light) |
 | 108 | `docs/` and its tags | A§16.1 (M13, the author's note) | (built, T13.4 and T13.5) Five small Markdown pages (index, language, interactive, keys, config) plus the xonsh pages; every section tagged `[author]`, `[author-via-agent]`, `[agent]` or `[open]`; `tools/gen_docs.py --pending` lists what waits for the author; the README keeps the pitch, an example, install and pointers; STATUS ≤ 30 lines. Minor decisions stay only in §17, unconfirmed. | the author: "each aspect can be tagged … so that i can approve or amend it", "STATUS should be *much* simpler". | yes (light) |
 
 ## 18. MVP scope

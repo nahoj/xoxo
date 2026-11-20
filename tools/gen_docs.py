@@ -1,6 +1,6 @@
 """Generate the files that come from `docs/xonsh.toml`.
 
-    uv run python tools/gen_docs.py            write XONSH.md and docs/xonsh.html
+    uv run python tools/gen_docs.py            write docs/differences_from_xonsh.md and docs/xonsh.html
     uv run python tools/gen_docs.py --check    exit 1 and name the stale files
     uv run python tools/gen_docs.py --pending  what waits for the author
 
@@ -19,7 +19,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "docs" / "xonsh.toml"
-OUTPUTS = ("XONSH.md", "docs/xonsh.html")
+OUTPUTS = ("docs/differences_from_xonsh.md", "docs/xonsh.html")
 COMMAND = "uv run python tools/gen_docs.py"
 
 # id -> (what it means). The order is the legend's order.
@@ -117,7 +117,7 @@ def validate(data: dict[str, Any]) -> list[str]:
     return errors
 
 
-# --- XONSH.md ---------------------------------------------------------------------
+# --- docs/differences_from_xonsh.md ---------------------------------------------------------------------
 
 
 def _cell(text: str) -> str:
@@ -162,7 +162,7 @@ def render_md(data: dict[str, Any]) -> str:
         f"*Generated from `docs/xonsh.toml` by `tools/gen_docs.py`; do not edit. "
         f"Edit the TOML, then run `{COMMAND}`.* "
         "The same rows can be sorted by reason and filtered in "
-        "[docs/xonsh.html](docs/xonsh.html).",
+        "[xonsh.html](xonsh.html).",
         "",
         meta["intro"],
         "",
@@ -410,7 +410,10 @@ def _html_text(text: str) -> str:
 def render_all(data: dict[str, Any] | None = None) -> dict[str, str]:
     """Output path (relative to the repository root) -> its content."""
     data = load() if data is None else data
-    return {"XONSH.md": render_md(data), "docs/xonsh.html": render_html(data)}
+    return {
+        "docs/differences_from_xonsh.md": render_md(data),
+        "docs/xonsh.html": render_html(data),
+    }
 
 
 # --- what waits for the author ---------------------------------------------------
@@ -477,6 +480,7 @@ def pending(data: dict[str, Any]) -> list[str]:
     pages = {
         f"docs/{p.name}": p.read_text(encoding="utf-8")
         for p in sorted((ROOT / "docs").glob("*.md"))
+        if f"docs/{p.name}" not in OUTPUTS  # generated: its rows come from the TOML
     }
     entries = pending_pages(pages) + pending_rows(data)
     lines = [line for t in PENDING_TAGS for tag, line in entries if tag == t]

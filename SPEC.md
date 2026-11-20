@@ -693,8 +693,8 @@ optimization.
 
 From xonsh: `![…]` and `!(…)` are xoxo forms, with fixed capture rules
 instead of xonsh's (§4.3); `@$(…)` may come back later as sugar and is
-reserved meanwhile; `$[…]` is an error (§5.1). `XONSH.md` lists every difference from
-xonsh visible to a user.
+reserved meanwhile; `$[…]` is an error (§5.1). `docs/differences_from_xonsh.md` lists
+every difference from xonsh visible to a user.
 `! (…)` with a space is a negated group. Not planned: `${expr}`, macros,
 `?`/`??` help suffixes, backquote globs, `p"…"` path strings, `and`/`or`
 between commands, decorator aliases (§2), the `e>o` family of redirections

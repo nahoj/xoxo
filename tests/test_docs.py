@@ -176,7 +176,6 @@ def _doc_files() -> list[Path]:
     return [
         ROOT / "README.md",
         *sorted((ROOT / "docs").glob("*.md")),
-        ROOT / "XONSH.md",
     ]
 
 

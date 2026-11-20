@@ -50,9 +50,10 @@ system login shell is not supported yet). The rc file is `~/.config/xoxo/rc.xo`.
 
 - [docs/](docs/README.md): the language, the prompt, the keys, the configuration; each
   section says who decided what it describes.
-- [XONSH.md](XONSH.md), or the sortable [docs/xonsh.html](docs/xonsh.html): every
-  difference from xonsh, with the reason.
-- [SPEC.md](SPEC.md): the language's rules.
+- [docs/differences_from_bash.md](docs/differences_from_bash.md): every difference from bash, grouped by reason.
+- [docs/differences_from_xonsh.md](docs/differences_from_xonsh.md), or the sortable
+  [docs/xonsh.html](docs/xonsh.html): every difference from xonsh, with the reason.
 - [examples/rc.xo](examples/rc.xo): a commented rc file.
+- [SPEC.md](SPEC.md): the language's rules.
 - [ARCHITECTURE.md](ARCHITECTURE.md), [TASKS.md](TASKS.md): the design and the build plan.
 - [tests/e2e/README.md](tests/e2e/README.md): the checks to do by hand in a terminal.
