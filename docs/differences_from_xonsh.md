@@ -116,7 +116,7 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 | `~`, `~user` | expanded at the start of a word and after any `=` (`x=~/y`, `--prefix=~/y`), not after `:` | same (decision 59)<br>bash expands `x=~/y` but not `--prefix=~/y`; zsh neither. | bash #59 | [author] |
 | Globs `* ? [ ] **` | expanded; no match → the pattern is passed as is | expanded, sorted, dot files only with a leading `.`; **no match → error** (an option later)<br>Same choice as zsh. | robustness |  |
 | Regex / path globs | `` `re` ``, `` g`…` ``, `` p`…` `` | backquotes reserved; Python's `glob`/`Path.glob` in P | simplicity |  |
-| Brace expansion `{a,b}` `{1..3}` | syntax error (xontrib) | [later]; error until then | bash |  |
+| Brace expansion `{a,b}` `{1..3}` | syntax error (xontrib) | as bash, via `bracex` (S§5.3); a brace command name is an error | bash #109 |  |
 | Line continuation | backslash; brackets | backslash; after a trailing `\|`, `&&`, `\|\|`, `\|>`…; inside quotes and `$(` | bash |  |
 
 `$NAME` in a word is one argument and is never split: `EDITOR="code -w"` needs `@(shlex.split($EDITOR)) file` in both shells.

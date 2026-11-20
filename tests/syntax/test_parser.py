@@ -70,7 +70,7 @@ def test_structure_of_a_statement() -> None:
 
 # (text, message, span of the error)
 ERRORS = [
-    ("ls {a,b}", "brace expansion: not implemented yet", (3, 8)),
+    ("{ a; }", "`{ …; }` grouping: not implemented yet", (0, 1)),
     ("ls 'x", "unclosed quote", (3, 4)),
     ("ls 'a\nb", "unclosed quote", (3, 4)),
     ("ls '''x'", "unclosed quote", (3, 6)),

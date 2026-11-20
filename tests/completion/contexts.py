@@ -396,7 +396,7 @@ P_TABLE: list[tuple[str, str, Expected]] = [
 # Rows for features that come later (A§18): they must fail until then.
 LATER: list[tuple[str, str, Expected, str]] = [
     ("51", f"ls *.p{CURSOR}", nothing("a glob"), "later: glob completion"),
-    ("52", f"echo {{a,b{CURSOR}", arg("echo", "{a,b"), "later: brace expansion"),
+    ("52", f"echo {{a,b{CURSOR}", arg("echo", "{a,b"), "later: brace completion"),
     ("58", f"f = (x, y) => x.{CURSOR}", names(), "later: arrow lambdas"),
     ("59", f"ls |> (it => it.sp{CURSOR}", names(), "later: arrow lambdas"),
 ]

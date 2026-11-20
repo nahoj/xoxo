@@ -218,11 +218,11 @@ def test_comment_only_at_word_start(text: str, expected: str) -> None:
 
 
 BRACES = [
-    ("echo {a,b}", f"{S} W_TEXT[echo] ERROR[{{a,b}}]"),
-    ("echo x{a,b}y", f"{S} W_TEXT[echo] W_TEXT[x] ERROR[{{a,b}}] W_TEXT[y]"),
-    ("echo {1..5}", f"{S} W_TEXT[echo] ERROR[{{1..5}}]"),
-    ("echo {a..e}", f"{S} W_TEXT[echo] ERROR[{{a..e}}]"),
-    ("echo {a,}", f"{S} W_TEXT[echo] ERROR[{{a,}}]"),
+    ("echo {a,b}", f"{S} W_TEXT[echo] W_TEXT[{{a,b}}]"),
+    ("echo x{a,b}y", f"{S} W_TEXT[echo] W_TEXT[x{{a,b}}y]"),
+    ("echo {1..5}", f"{S} W_TEXT[echo] W_TEXT[{{1..5}}]"),
+    ("echo {a..e}", f"{S} W_TEXT[echo] W_TEXT[{{a..e}}]"),
+    ("echo {a,}", f"{S} W_TEXT[echo] W_TEXT[{{a,}}]"),
     ("echo {}", f"{S} W_TEXT[echo] W_TEXT[{{}}]"),
     ("echo {x}", f"{S} W_TEXT[echo] W_TEXT[{{x}}]"),
     ("echo HEAD@{1}", f"{S} W_TEXT[echo] W_TEXT[HEAD@{{1}}]"),
@@ -230,19 +230,16 @@ BRACES = [
      f"{S} W_TEXT[find] W_TEXT[.] W_TEXT[-exec] W_TEXT[rm] W_TEXT[{{}}] W_ESC[\\;]"),
     ("echo ${HOME}", f"{S} W_TEXT[echo] VAR_BRACED[${{HOME}}]"),
     ("echo a{,b", f"{S} W_TEXT[echo] W_TEXT[a{{,b]"),
+    ("echo {$X,y}", f"{S} W_TEXT[echo] W_TEXT[{{] VAR[$X] W_TEXT[,y}}]"),
+    ('echo {a,"b c"}', f'{S} W_TEXT[echo] W_TEXT[{{a,] DQ_OPEN["] DQ_TEXT[b c] DQ_CLOSE["] W_TEXT[}}]'),
 ]  # fmt: skip
 
 
 @pytest.mark.parametrize(("text", "expected"), BRACES)
-def test_brace_patterns_are_errors_and_other_braces_are_text(
-    text: str, expected: str
-) -> None:
+def test_braces_are_plain_text(text: str, expected: str) -> None:
+    """The scanner has no brace token: the parser reads the braces (decision 109)."""
     assert show(text) == expected
-
-
-def test_brace_error_says_not_implemented() -> None:
-    (diagnostic,) = scanned("echo {a,b}").diagnostics
-    assert diagnostic.message == "brace expansion: not implemented yet"
+    assert not scanned(text).diagnostics
 
 
 PARENS = [

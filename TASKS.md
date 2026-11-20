@@ -5961,7 +5961,7 @@ Lessons:
 - [ ] T15.0c M14 review fixes: `for ((…))` and `select`
 - [ ] T15.0d M14 review fixes: one pty driver in `tests/e2e/test_pty.py`
 - [ ] T15.0e M14 review fixes: ResourceWarnings show, and the six are gone
-- [ ] T15.1 Brace expansion (decision 109)
+- [x] T15.1 Brace expansion (decision 109)
 
 The direction session after this review plans the rest of M15. T15.0a and T15.0c touch
 `compiler/bash_forms.py` (do them in this order, one session); T15.0b and T15.0c touch

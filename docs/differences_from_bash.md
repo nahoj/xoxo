@@ -57,6 +57,7 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
 | `$VAR` and `$(…)` are split on spaces and globbed | never: one value is one argument. Split on purpose: `@($(cmd).split())`, `@(shlex.split($EDITOR))` | |
 | `$` before a non-name is literal (`$1`, `$$`, `$'…'`) | an error: write `\$` or quote it | |
 | `x=3` alone sets a shell variable | an error, so a Python assignment without spaces does not silently do the wrong thing | |
+| `{a,b}`, `{1..5}` | same (the `bracex` library), but a brace command name, `*.{py,md}` without a match and more than 1000 words are errors | |
 | a glob as the command name | an error | |
 | a script goes on after a failure (without `set -e`) | a script stops at a failed statement, by `set -e`'s rule; `set` does not exist (decision 18) | [agent] |
 | `x=$(false)` gives an empty string | `$(…)` raises `CommandError`; `![cmd]` never raises (decision 18) | [agent] |
@@ -79,7 +80,6 @@ Forms that are left out because another one already covers them.
 
 | bash | status | tag |
 |---|---|---|
-| `{a,b}`, `{1..5}` | specified (SPEC §5.1), "not implemented yet" | |
 | `<(cmd)`, `>(cmd)` | reserved, "not implemented yet" | |
 | `{ a; b; }` | reserved | |
 | `( a; b ) \| c` (a group in a pipeline) | an error in the first version | |

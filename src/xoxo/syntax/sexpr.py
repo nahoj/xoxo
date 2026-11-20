@@ -69,6 +69,8 @@ def sexpr(node: object) -> str:
         case n.Capture(body=body, in_dq=in_dq, streams=streams):
             shown = _streams(streams, n.STDOUT)
             return ("dq" if in_dq else "") + f"(capture{shown}{_items(body)})"
+        case n.Brace(alternatives=alternatives):
+            return "(brace" + "".join(" " + _alternative(a) for a in alternatives) + ")"
         case n.EnvRef(name=name):
             return f"${name}"
         case n.StatusRef():
@@ -85,6 +87,13 @@ def sexpr(node: object) -> str:
             return f"({type(node).__name__}{values})"
         case _:
             return repr(node)
+
+
+def _alternative(parts: tuple[object, ...]) -> str:
+    """An alternative of a brace: its one part, or `(word …)`."""
+    if len(parts) == 1:
+        return sexpr(parts[0])
+    return f"(word{_items(parts)})"
 
 
 def _streams(streams: frozenset[str], default: frozenset[str]) -> str:

@@ -92,7 +92,7 @@ ROWS = [
     ("jq . <| data", "u.command[jq] u.word[.] pipe[<|] p.name[data]"),
     # errors: the scanner's diagnostics, over what they overlap
     ("echo e> f", "u.command[echo] error[e>] u.word[f]"),
-    ("ls {a,b}", "u.command[ls] error[{a,b}]"),
+    ("ls {a,b}", "u.command[ls] u.word[{a,b}]"),
     ("x=1", "error[x=1]"),
     (")", "error[)]"),
     # after a header colon or a `;` (M9, decision 91): errors on the keyword

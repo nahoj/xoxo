@@ -248,6 +248,79 @@ def test_no_filesystem_access_without_a_glob(
     assert words(bare("a[b"), lit("*"), ("env", "X"), bare("~")) == ["a[b*a b  c~"]
 
 
+# --- braces ------------------------------------------------------------------------
+
+
+def brace(*alternatives: list[Part]) -> Part:
+    return ("brace", *(tuple(alt) for alt in alternatives))
+
+
+# (parts, words): braces first, left to right; the words then go on alone
+BRACES: list[tuple[list[Part], list[str]]] = [
+    ([brace([bare("a")], [bare("b")])], ["a", "b"]),
+    ([bare("f"), brace([], [bare(".bak")])], ["f", "f.bak"]),
+    ([brace([bare("a")], [bare("b")]), brace([bare("1")], [bare("2")])],
+     ["a1", "a2", "b1", "b2"]),
+    ([brace([bare("a")], [bare("b"), brace([bare("c")], [bare("d")])])],
+     ["a", "bc", "bd"]),
+    ([brace([bare("a")], [lit("b,c")])], ["a", "b,c"]),
+    ([brace([bare("a")], [lit("b c")], [("env", "X")])], ["a", "b c", "a b  c"]),
+    ([brace([("env", "X")], [bare("y")])], ["a b  c", "y"]),
+    ([brace([], [])], ["", ""]),
+    ([bare("x"), brace([bare("a")]), bare("y")], ["xay"]),  # one alternative
+    ([lit("{a,b}")], ["{a,b}"]),  # no brace part: literal
+    ([bare("{a,b")], ["{a,b"]),
+    ([("value", ["p", "q"]), brace([bare("a")], [bare("b")])], ["pa", "qa", "pb", "qb"]),
+    ([brace([bare("a")], [bare("b")]), ("value", ["p", "q"])], ["ap", "aq", "bp", "bq"]),
+    ([brace([("value", ["p", "q"])], [bare("z")])], ["p", "q", "z"]),
+    # tilde sees the words that the braces make
+    ([bare("~/"), brace([bare("a")], [bare("b")])], ["/home/me/a", "/home/me/b"]),
+    ([brace([bare("~")], [bare("/tmp")]), bare("/x")], ["/home/me/x", "/tmp/x"]),
+    ([bare("--prefix="), brace([bare("~/a")], [bare("b")])],
+     ["--prefix=/home/me/a", "--prefix=b"]),
+    ([brace([bare("x")], [bare("~")])], ["x", "/home/me"]),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("parts", "expected"), BRACES, ids=[repr(p)[:60] for p, _ in BRACES]
+)
+def test_braces(parts: list[Part], expected: list[str]) -> None:
+    assert words(*parts) == expected
+
+
+def test_braces_are_expanded_before_globbing(tree: Path) -> None:
+    star_py = brace([bare("*.py")], [bare("README")])
+    assert words(star_py) == ["[x].py", "a.py", "b.py", "README"]  # no file: as is
+    assert words(bare("*."), brace([bare("py")], [bare("txt")])) == [
+        "[x].py",
+        "a.py",
+        "b.py",
+        "c.txt",
+    ]
+    assert words(bare("[a"), brace([bare("]")]), bare(".py")) == ["a.py"]
+
+
+def test_a_glob_that_a_brace_gives_needs_a_match(tree: Path) -> None:
+    with pytest.raises(ExpansionError, match=r"\*\.md"):
+        words(bare("*."), brace([bare("py")], [bare("md")]))
+
+
+def test_only_the_words_with_a_glob_are_globbed(tree: Path) -> None:
+    parts = [brace([bare("*.py")], [bare("[x")], [lit("*.zzz")])]
+    assert words(*parts) == ["[x].py", "a.py", "b.py", "[x", "*.zzz"]
+
+
+def test_braces_with_globbing_off(tree: Path) -> None:
+    parts: list[Part] = [bare("*."), brace([bare("py")], [bare("md")])]
+    assert expand_word(parts, ENV, glob=False) == ["*.py", "*.md"]
+
+
+def test_unset_variable_in_an_alternative_is_an_error() -> None:
+    with pytest.raises(ExpansionError, match="NOPE"):
+        words(brace([bare("a")], [("env", "NOPE")]))
+
+
 def test_unknown_part_is_a_bug() -> None:
     with pytest.raises(ValueError, match="unknown word part"):
         words(("nope", 1))

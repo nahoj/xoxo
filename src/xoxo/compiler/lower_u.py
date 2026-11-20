@@ -20,6 +20,7 @@ from xoxo.compiler.checks import check_function_side
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.nodes import (
     STDOUT,
+    Brace,
     Capture,
     EnvAssign,
     Group,
@@ -317,6 +318,13 @@ class ULowering:
                 items = ("env_default", name, default)
             case Status():
                 items = ("status",)
+            case Brace(alternatives=alternatives):
+                alts = [
+                    ast.Tuple(elts=[self._part(p) for p in alt], ctx=ast.Load())
+                    for alt in alternatives
+                ]
+                head = ast.Constant("brace")
+                return ast.Tuple(elts=[head, *alts], ctx=ast.Load())
             case _:
                 raise self.unsupported(part.span, "this word form")
         return ast.Tuple(elts=[ast.Constant(i) for i in items], ctx=ast.Load())

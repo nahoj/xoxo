@@ -10,11 +10,13 @@ from dataclasses import dataclass, field
 from typing import Literal, TypeGuard
 
 from xoxo.syntax import nesting
+from xoxo.syntax.braces import BraceError, has_unquoted_brace, parse_braces
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.keywords import RESERVED_NAME
 from xoxo.syntax.nodes import (
     NO_STREAMS,
     STDOUT,
+    Brace,
     Capture,
     EnvAssign,
     EnvRef,
@@ -675,10 +677,15 @@ class _Parser:
         return UCommand(span, tuple(assigns), tuple(words), tuple(redirects))
 
     def _check_command_name(self, word: Word) -> None:
-        """A glob in command position is an error (SPEC §5.1)."""
+        """A glob or a brace expansion in command position is an error (SPEC §5.1,
+        §5.3)."""
         for part in word.parts:
             if isinstance(part, Lit) and part.has_glob:
                 raise self._fail_span(part.span, "a glob cannot be a command name")
+            if isinstance(part, Brace):
+                raise self._fail_span(
+                    part.span, "brace expansion cannot be a command name"
+                )
 
     def _redirect(self) -> Redir:
         """A redirection and its target word (a `dup` has none)."""
@@ -690,6 +697,12 @@ class _Parser:
         if following is None or following.kind not in _WORD_START:
             raise self._fail(token, f"`{token.value}` needs a target")
         target = self._word()
+        for part in target.parts:
+            if isinstance(part, Brace):
+                raise self._fail_span(
+                    part.span,
+                    "a redirection target is one word; brace expansion gives several",
+                )
         return Redir(Span(token.start, target.span.end), fd, op, target)
 
     def _env_assign(self) -> EnvAssign:
@@ -703,13 +716,14 @@ class _Parser:
         ):
             value = Word(Span(token.end, token.end), ())
         else:
-            value = self._word()
+            value = self._word(braces=False)  # literal, as in bash
         return EnvAssign(Span(token.start, value.span.end), str(token.value), value)
 
     # --- words ---------------------------------------------------------------------
 
-    def _word(self) -> Word:
-        """The word at the current token: its parts up to the next whitespace."""
+    def _word(self, *, braces: bool = True) -> Word:
+        """The word at the current token: its parts up to the next whitespace, with
+        its brace expansions parsed unless ``braces`` is off."""
         first = self.i
         parts: list[WordPart] = []
         while True:
@@ -718,6 +732,11 @@ class _Parser:
             if token is None or token.kind not in _WORD_START or token.space_before:
                 break
         span = Span(self.tokens[first].start, self.tokens[self.i - 1].end)
+        if braces and has_unquoted_brace(parts):
+            try:
+                return Word(span, parse_braces(tuple(parts), span))
+            except BraceError as error:
+                raise self._fail_span(error.span, error.message) from None
         return Word(span, tuple(parts))
 
     def _part(self, parts: list[WordPart]) -> None:

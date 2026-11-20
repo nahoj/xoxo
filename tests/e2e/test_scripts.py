@@ -284,14 +284,95 @@ def test_a_failed_capture_is_an_error(xoxo) -> None:  # type: ignore[no-untyped-
 
 
 def test_syntax_error_is_rendered(xoxo) -> None:  # type: ignore[no-untyped-def]
-    done = xoxo("-c", "echo ok\necho {a,b}")
+    done = xoxo("-c", "echo ok\n{ a; }")
     assert done.returncode == 1
     assert done.stdout == ""  # nothing runs when the source does not compile
     assert done.stderr.splitlines() == [
         '  File "<string>", line 2',
-        "    echo {a,b}",
-        "         ^^^^^",
-        "xoxo: brace expansion: not implemented yet",
+        "    { a; }",
+        "    ^",
+        "xoxo: `{ …; }` grouping: not implemented yet",
+    ]
+
+
+def test_brace_expansion(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", "echo f{,.bak} {1..3} {a,b}{1,2}; x = $(echo {a,b}); print(x)")
+    assert (done.stdout, done.returncode) == (
+        "f f.bak 1 2 3 a1 a2 b1 b2\na b\n",
+        0,
+    ), done.stderr
+
+
+# (source, stdout): in a directory holding a.py and b.py, HOME another directory.
+# echo prints the words on one line.
+BRACE_RUNS = [
+    ("echo f{,.bak} {1..3} {a,b}{1,2}", "f f.bak 1 2 3 a1 a2 b1 b2\n"),
+    ("echo {a,b{c,d}}", "a bc bd\n"),
+    ("echo {a,'b,c'}", "a b,c\n"),
+    ('echo {a,"x}"}', "a x}\n"),
+    ("echo \\{a,b} \"{a,b}\" '{a,b}'", "{a,b} {a,b} {a,b}\n"),
+    ("echo a\\b{x,y}", "a\\bx a\\by\n"),
+    ("echo {a,b}} x{", "a} b} x{\n"),
+    ("echo {a,b", "{a,b\n"),
+    ("echo a}b {} {x} HEAD@{1}", "a}b {} {x} HEAD@{1}\n"),
+    ("echo find . -exec rm {} \\;", "find . -exec rm {} ;\n"),
+    ("echo {$HOME,y}", "{home} y\n"),
+    ("echo {a,$(echo b,c)}", "a b,c\n"),
+    ("@ xs = ['p', 'q']\necho @(xs){a,b}", "pa qa pb qb\n"),
+    ("echo ~/{a,b}", "{home}/a {home}/b\n"),
+    ("echo {~,/tmp}/x", "{home}/x /tmp/x\n"),
+    ("echo --prefix={~/a,b}", "--prefix={home}/a --prefix=b\n"),
+    ("echo {*.py,README}", "a.py b.py README\n"),
+    ("echo {01..10}", "01 02 03 04 05 06 07 08 09 10\n"),
+    ("echo {10..1..3} {-2..2} {a..e} {e..a..2}", "10 7 4 1 -2 -1 0 1 2 a b c d e e c a\n"),
+    ("echo {1..a}", "{1..a}\n"),
+    ("X={a,b} env | grep '^X='", "X={a,b}\n"),
+    ("d = {1: 2}; print(d)", "{1: 2}\n"),
+    ("a = 1; b = 2; s = {a, b}; print(sorted(s))", "[1, 2]\n"),
+    ('x = 3; print(f"{x}")', "3\n"),
+    ('@ x = 3; y = 4\necho @(f"{x},{y}")', "3,4\n"),
+    ("echo @({1, 2})", "1 2\n"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("source", "expected"), BRACE_RUNS)
+def test_brace_runs(xoxo, tmp_path: Path, source: str, expected: str) -> None:  # type: ignore[no-untyped-def]
+    (tmp_path / "a.py").touch()
+    (tmp_path / "b.py").touch()
+    home = str(tmp_path / "home")
+    done = xoxo("-c", source)
+    assert (done.stdout, done.returncode) == (expected.replace("{home}", home), 0), (
+        done.stderr
+    )
+
+
+# (source, message)
+BRACE_ERRORS = [
+    ("echo *.{py,md}", "no match"),
+    ("{ls,echo} x", "brace expansion cannot be a command name"),
+    ("echo > {a,b}", "a redirection target is one word"),
+    ("cat <<< {a,b}", "a redirection target is one word"),
+]
+
+
+@pytest.mark.parametrize(("source", "message"), BRACE_ERRORS)
+def test_brace_errors(xoxo, tmp_path: Path, source: str, message: str) -> None:  # type: ignore[no-untyped-def]
+    (tmp_path / "a.py").touch()
+    done = xoxo("-c", source)
+    assert done.returncode == 1
+    assert done.stdout == ""
+    assert message in done.stderr
+
+
+def test_too_many_brace_words_is_rendered(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", "echo ok\necho {1..2000}")
+    assert done.returncode == 1
+    assert done.stdout == ""
+    assert done.stderr.splitlines() == [
+        '  File "<string>", line 2',
+        "    echo {1..2000}",
+        "         ^^^^^^^^^",
+        "xoxo: brace expansion gives more than 1000 words",
     ]
 
 
@@ -304,7 +385,7 @@ def test_script_file(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-d
 
 def test_script_syntax_error_names_the_file(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
     script = tmp_path / "bad.xo"
-    script.write_text("echo ok\necho {a,b}\n")
+    script.write_text("echo ok\n{ a; }\n")
     done = xoxo(str(script))
     assert done.returncode == 1
     assert f'File "{script}", line 2' in done.stderr
@@ -663,7 +744,7 @@ def test_stdin_script_from_a_file_and_from_nothing(xoxo, tmp_path: Path) -> None
 
 
 def test_stdin_script_has_its_name_in_errors_and_argv(xoxo) -> None:  # type: ignore[no-untyped-def]
-    done = xoxo(stdin="@ import sys; print(sys.argv)\nls {a,b}\n")
+    done = xoxo(stdin="@ import sys; print(sys.argv)\n{ a; }\n")
     assert done.stdout == ""  # the syntax error is found before anything runs
     assert '"<stdin>", line 2' in done.stderr
     done = xoxo(stdin="@ import sys; print(sys.argv)\n")

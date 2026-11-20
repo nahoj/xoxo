@@ -22,8 +22,6 @@ _BARE = re.compile(
 _ENV_ASSIGN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 # `${NAME}` and `${NAME:-default}`, possibly cut short by the end of the text.
 _BRACED = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)?(?:(:-)([^\s}]*)|(:))?(\})?")
-# `{a,b}` and `{1..5}` are brace expansions; `{}`, `{x}` and `HEAD@{1}` are literal.
-_BRACE_PATTERN = re.compile(r"\{(?:[^{},\s]*,[^{}\s]*|[^{},\s.]+\.\.[^{},\s]+)\}")
 
 # Text in double quotes: no quote, no backslash escape, no substitution.
 _DQ_TEXT = {
@@ -142,16 +140,10 @@ def _bare(state: ScanState, frame: UListFrame, pos: int, boundary: bool) -> None
     if frame.in_header and text.endswith(":") and ends_header(state, end - 1):
         end -= 1  # the colon that ends the header is not part of the word
         text = text[:-1]
-    brace = _BRACE_PATTERN.search(text) if "{" in text else None
-    if brace:
-        end = pos + brace.start()
     if end > pos:
         if state.line_colon and _clause_word(state, frame, pos, end, boundary):
             return
         _text(state, frame, pos, end, boundary)
-    if brace:
-        _begin_word(frame)
-        state.not_implemented(pos + brace.start(), pos + brace.end(), "brace expansion")
 
 
 def _clause_word(

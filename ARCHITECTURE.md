@@ -214,6 +214,7 @@ xoxo/
 │   │   ├── nodes.py
 │   │   ├── sexpr.py
 │   │   ├── parser.py
+│   │   ├── braces.py         brace expansion: a word's parts → one `Brace` part, via `bracex` (decision 109)
 │   │   ├── nesting.py        M9: nested lines at their columns, clause binding (§8.1)
 │   │   ├── status.py
 │   │   ├── redirect_rules.py the redirections xonsh cannot run (decision 46)
@@ -295,7 +296,8 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
           └─────▶ runtime ──▶ (stdlib)         runtime.xonsh_backend ──▶ xonsh
 ```
 
-- `syntax`: stdlib only. Knows nothing of Python's `ast` beyond lexing strings.
+- `syntax`: stdlib only, and `bracex` in `syntax.braces` alone (decision 109, imported
+  lazily). Knows nothing of Python's `ast` beyond lexing strings.
 - `compiler`: `syntax` + stdlib (`ast`). Does not import `runtime`: the names it
   generates are listed in `compiler/abi.py`, and a test checks `runtime.ops.Ops` has each.
 - `runtime` (all but `xonsh_backend`): stdlib only. Never imports `compiler`.
@@ -897,8 +899,9 @@ spec).
 - Newline inside a group, `$(`, `![` or `!(` is `;` (review G1), except after a
   trailing operator or backslash. Elsewhere a newline ends the statement unless the line
   ends with `|`, `|&`, `|>`, `|$`, `<|`, `&&`, `||`, or backslash (§10).
-- Brace patterns (`{a,b}`, `{1..5}`) in unquoted text: ERROR "brace expansion: not
-  implemented yet" (§18). `{}`, `{x}` stay literal.
+- Braces (`{a,b}`, `{1..5}`, `{}`) are plain `W_TEXT`: no token and no error. The
+  parser reads them (`syntax.braces`, decision 109); the `{ …; }` grouping at a command
+  start stays "not implemented yet".
 
 ### 7.6 Diagnostics produced by the scanner
 
@@ -1243,7 +1246,16 @@ already bind it). `await`, `yield`, `yield from` and `:=` inside a function side
 
 Word part kinds: `lit` (quoted literal), `bare` (unquoted source text: tilde if at word
 start, glob characters active), `env`, `env_default`, `status`, `value` (§8.1, lists
-allowed), `scalar` (§8.1 scalars only, used inside double quotes).
+allowed), `scalar` (§8.1 scalars only, used inside double quotes), and the brace parts
+(decision 109, S§5.3):
+
+| xoxo | part |
+|---|---|
+| `{a,b{c,d}}`, `{1..3}` | `("brace", alt, alt, …)`: one `alt` (a tuple of parts) per word that `bracex` gives for the whole word, so there is no nesting and no sequence part: `f{,.bak}` is `("brace", (("bare", "f"),), (("bare", "f.bak"),))`; with no alternative the word expands to no word |
+
+A word with such a part is never a constant. The parser puts this part only in words
+where braces count: not in a `NAME=value` prefix, and a command name or a redirection
+target that holds one is an error.
 
 What counts as a glob in a `bare` part (`*`, `?`, a balanced `[…]`) is one pattern,
 `syntax.nodes.GLOB`: the parser uses it for "a glob cannot be a command name" and the
@@ -1410,7 +1422,11 @@ starts (review G12).
 
 ### 10.2 Expansion and conversions (`runtime.expand`, `runtime.convert`)
 
-`expand_word(parts, env)`: tilde on a leading `bare` part and after an unquoted `=`
+`expand_word(parts, env)`: first the brace product (the `brace` part; a nested one is
+handled too), giving part lists in which neighbouring `bare` (and `lit`) parts are
+merged, so that tilde sees `{~,/tmp}/x` and `--prefix={~/a,b}`; each list then goes through
+the steps below on its own, and is globbed only if it holds a glob.
+Then: tilde on a leading `bare` part and after an unquoted `=`
 in a `bare` part (decision 59: `--prefix=~/x`); substitute `env`,
 `env_default`, `status`, `value`, `scalar`; a list value multiplies the word like a brace
 expansion (spec §5.3); then glob if any `bare` part has `*`, `?` or a balanced `[…]`.
@@ -2537,6 +2553,7 @@ tests/
 │   ├── test_scan_cache.py    M4: resumed scans equal full scans over random edits
 │   ├── test_scanner_perf.py  F1 full-scan guard (marker perf)
 │   ├── test_parser.py        source → compact s-expression of the xoxo AST
+│   ├── test_braces.py        brace expansion: word → parts, the 1000-word limit, placement errors
 │   ├── test_diagnostics.py   each ERROR rule: (text, message substring, span)
 │   ├── test_status.py        (text, COMPLETE | INCOMPLETE | INVALID)
 │   ├── test_nesting.py       M9: the nesting plan (§8.1), rows rendered with `→` for a tab
@@ -2605,7 +2622,7 @@ are documented in `tests/e2e/README` for releases; they are not part of CI.
 - **Build**: hatchling. **Python**: decision 6. mypy's `python_version` and ruff's
   `target-version` are the lowest supported version, so a newer API or syntax is
   flagged unless guarded.
-- **Dependencies**: `xonsh==0.25.*`, `prompt_toolkit>=3.0.50`; M8: `jedi>=0.19`
+- **Dependencies**: `xonsh==0.25.*`, `prompt_toolkit>=3.0.50`; T15.1: `bracex>=3.2,<4`; M8: `jedi>=0.19`
   (§13.9; pure Python, with `parso`). The xonsh pin moves only with a passing
   `test_xonsh_compat.py`.
 - **PEP 735 groups**: `dev = ["pytest>=8", "hypothesis>=6", "ruff>=0.8", "mypy>=1.13",

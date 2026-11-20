@@ -45,6 +45,7 @@ THIRD_PARTY: dict[str, tuple[str, ...]] = {
     "xonsh": ("xoxo.runtime.xonsh_backend",),
     "prompt_toolkit": ("xoxo.shell", "xoxo.completion.ptk"),
     "jedi": ("xoxo.completion.providers.jedi",),
+    "bracex": ("xoxo.syntax.braces",),
 }
 
 # Modules that only one other module may import.

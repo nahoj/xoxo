@@ -144,7 +144,7 @@ STATUS_TABLE = [
     ("make &>", X),
     ("make -j8 2> ", X),
     ("a, b = 1, 2", X),
-    ("echo {a,b}", X),
+    ("{ a; }", X),
     ("ls &1", X),
     ("x = 1 && y", X),
     ("if x:\n    echo $", X),

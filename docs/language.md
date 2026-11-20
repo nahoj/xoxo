@@ -46,7 +46,9 @@ SPEC §1, §2.
 Words follow bash. `'…'` is literal; `"…"` expands `$NAME`, `${NAME}`, `$?`, `$(…)`
 and `@(…)`; a bare `\` escapes a special character. `~` and globs (`* ? [ ] **`)
 expand, sorted, and a glob with no match is an error. An unset `$NAME` is an error
-too: write `${NAME:-default}` for an optional value.
+too: write `${NAME:-default}` for an optional value. Braces expand as in bash
+(`cp f{,.bak}`, `mkdir -p src/{a,b}`, `{1..5}`, `{a..e}`), before everything else, so
+`*.{py,md}` is two globs that each need a match.
 
     echo "Hello $USER" '$USER' ~/src/*.py
     rg \bfoo\b src

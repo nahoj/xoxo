@@ -88,6 +88,36 @@ GOLDEN = [
         "O.word(('bare', '~/x'), glob=False))])])",
     ),
     ("echo \"~\" '~/x' \\~", "O.run([O.cmd(['echo', '~', '~/x', '~'])])"),
+    # braces (T15.1): never a constant; one alternative per word that bracex gives
+    (
+        "echo f{,.bak}",
+        "O.run([O.cmd(['echo', O.word(('brace', (('bare', 'f'),), (('bare', 'f.bak'),)))])])",
+    ),
+    (
+        "echo {a,b{c,d}}",
+        "O.run([O.cmd(['echo', O.word(('brace', (('bare', 'a'),), (('bare', 'bc'),),"
+        " (('bare', 'bd'),)))])])",
+    ),
+    (
+        'echo {a,"b c",$X}',
+        "O.run([O.cmd(['echo', O.word(('brace', (('bare', 'a'),), (('lit', 'b c'),),"
+        " (('env', 'X'),)))])])",
+    ),
+    (
+        "echo {1..3}x",
+        "O.run([O.cmd(['echo', O.word(('brace', (('bare', '1x'),), (('bare', '2x'),),"
+        " (('bare', '3x'),)))])])",
+    ),
+    (
+        "echo {$(ls),@(xs)}",
+        "O.run([O.cmd(['echo', O.word(('brace', (('value', O.capture(lambda: O.run([O.cmd(['ls'])]))),),"
+        " (('value', xs),)))])])",
+    ),
+    ("echo '{a,b}' {a,b ab}", "O.run([O.cmd(['echo', '{a,b}', '{a,b', 'ab}'])])"),
+    (
+        "X={a,b} env",
+        "O.run([O.cmd(['env'], env=[('X', '{a,b}')])])",
+    ),
     ("$EDITOR x", "O.run([O.cmd([O.word(('env', 'EDITOR')), 'x'])])"),
     ("FOO= cmd", "O.run([O.cmd(['cmd'], env=[('FOO', '')])])"),
     (  # env values: tilde and substitutions, never a glob
@@ -845,7 +875,7 @@ def test_compile_registers_the_source_in_linecache() -> None:
 
 def test_syntax_errors_propagate() -> None:
     with pytest.raises(XoxoSyntaxError, match="not implemented yet"):
-        compile_xoxo(SourceFile("<xoxo-1>", "ls {a,b}"), interactive=True)
+        compile_xoxo(SourceFile("<xoxo-1>", "{ a; }"), interactive=True)
 
 
 # SPEC §14, the lines that are pure Unix text (M3 exit): source -> lowering.

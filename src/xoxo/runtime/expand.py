@@ -1,4 +1,4 @@
-"""Word expansion: tilde, substitution, list multiplication, globbing (SPEC §5.3).
+"""Word expansion: braces, tilde, substitution, lists, globbing (SPEC §5.3).
 
 A word reaches here as the tuples of ARCHITECTURE.md §9.4:
 
@@ -9,6 +9,7 @@ A word reaches here as the tuples of ARCHITECTURE.md §9.4:
     ("status",)                `$?`
     ("value", x)               `@(X)` or `$(L)`: any value of SPEC §8.1, lists multiply
     ("scalar", x)              the same inside `"…"`: a list is an error
+    ("brace", alt, alt, …)     `{a,b}`: each alt is a tuple of parts
 """
 
 import pwd
@@ -44,9 +45,43 @@ def expand_word(
 ) -> list[str]:
     """The words that ``parts`` expand to; ``glob=False`` leaves glob characters alone.
 
-    A list value multiplies the word, left to right. Unset variables and globs with no
-    match are errors.
+    Braces expand first, each word they give going through the rest on its own. A list
+    value multiplies the word, left to right. Unset variables and globs with no match
+    are errors.
     """
+    if not any(part[0] == "brace" for part in parts):
+        return _expand_one(parts, env, glob)
+    words: list[str] = []
+    for variant in _braces(parts):
+        words.extend(_expand_one(variant, env, glob))
+    return words
+
+
+def _braces(parts: Sequence[Part]) -> list[list[Part]]:
+    """The part lists that the brace expansions of a word give, left to right, with
+    neighbouring parts of the same kind merged (so that tilde sees `{~,/tmp}/x`)."""
+    variants: list[list[Part]] = [[]]
+    for part in parts:
+        if part[0] == "brace":
+            options = [v for alt in part[1:] for v in _braces(alt)]  # type: ignore[arg-type]
+        else:
+            options = [[part]]
+        variants = [
+            _merge(variant, option) for variant in variants for option in options
+        ]
+    return variants
+
+
+def _merge(head: list[Part], tail: list[Part]) -> list[Part]:
+    """``head`` and ``tail`` joined, the two parts at the join merged if alike."""
+    if head and tail and head[-1][0] == tail[0][0] and head[-1][0] in ("bare", "lit"):
+        joined = (head[-1][0], str(head[-1][1]) + str(tail[0][1]))
+        return [*head[:-1], joined, *tail[1:]]
+    return [*head, *tail]
+
+
+def _expand_one(parts: Sequence[Part], env: ExpandEnv, glob: bool) -> list[str]:
+    """Tilde, substitution, list multiplication and globbing of a word with no brace."""
     parts = _tilde(parts, env)
     # Each alternative is its text and its glob pattern (what is not bare is escaped).
     alternatives = [("", "")]
