@@ -1,0 +1,45 @@
+tests/shell/test_errors.py
+  s_8fb568c8013712::t_27eefbc6a75e38 58-71
+src/xoxo/runtime/expand.py
+  s_8fb568c8013712::t_54f54dd33b9077 71-72
+  s_8fb568c8013712::t_bc953d41355056 60
+  s_8fb568c8013712::t_da57c514d202ac 98-99
+  s_8fb568c8013712::t_7811c3be00d897 106-107
+  s_8fb568c8013712::t_adc99e5d05866e 55-59,61-62,66-69,73-74,76-97,100-105
+  s_8fb568c8013712::t_08e3a9fb5d2ab0 70,75
+tests/e2e/test_scripts.py
+  s_8fb568c8013712::t_27eefbc6a75e38 369-394
+docs/language.md
+  s_8fb568c8013712::t_27eefbc6a75e38 48-49
+src/xoxo/runtime/types.py
+  s_8fb568c8013712::t_9e366e3d6c2de5 176-183
+ARCHITECTURE.md
+  s_8fb568c8013712::t_27eefbc6a75e38 2850
+TASKS.md
+  s_8fb568c8013712::t_ae873fa95c9ba0 1550-1569
+  s_8fb568c8013712::t_27eefbc6a75e38 1394
+src/xoxo/shell/errors.py
+  s_8fb568c8013712::t_9e366e3d6c2de5 48-50
+tests/runtime/test_expand.py
+  s_8fb568c8013712::t_27eefbc6a75e38 309-324,326-339,348-350,352-358
+  s_8fb568c8013712::t_ae873fa95c9ba0 340-347,351
+  s_8fb568c8013712::t_95bce5e65e2bfd 325
+SPEC.md
+  s_8fb568c8013712::t_54f54dd33b9077 610-617
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a6180d4887b3990c57b446aa9c19c2fe01a54d9b",
+  "prompts": {},
+  "sessions": {
+    "s_8fb568c8013712": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "807717f8-9781-45cc-a82d-25a92e90298b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
