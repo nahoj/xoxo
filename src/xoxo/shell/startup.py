@@ -12,6 +12,7 @@ from xoxo.runtime import Session
 from xoxo.runtime.types import Result
 from xoxo.runtime.xonsh_backend import XonshBackend
 from xoxo.shell.execute import open_script, run_source, source_file
+from xoxo.shell.shopt import Shopt
 
 
 def start_session(*, interactive: bool, rc: bool) -> Session:
@@ -27,6 +28,8 @@ def start_session(*, interactive: bool, rc: bool) -> Session:
         config  # read live: `config.failglob = False` takes effect at once
     )
     backend.define_source(partial(source_file, session))
+    shopt = Shopt(config)
+    backend.define_builtin("shopt", shopt)
     atexit.register(session.close)
     try:
         namespace["__xoxo__"] = session.ops
@@ -36,6 +39,7 @@ def start_session(*, interactive: bool, rc: bool) -> Session:
             backend.setup_interactive()
             if rc:
                 _run_rc(session)
+        shopt.started = True  # `atuin` is read by the REPL: rc.xo only from here
     except KeyboardInterrupt:  # `main` dies of SIGINT, which skips the atexit hook
         session.close()
         raise

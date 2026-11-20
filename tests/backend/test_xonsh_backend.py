@@ -530,6 +530,22 @@ def test_define_source_makes_source_call_the_runner(
     assert seen == [["f.xo", "a"]]
 
 
+def test_define_builtin_answers_and_is_a_builtin_for_command(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
+) -> None:
+    seen: list[list[str]] = []
+
+    def answer(args: Sequence[str]) -> tuple[str | None, str | None, int]:
+        seen.append(list(args))
+        return "out\n", "err\n", 3
+
+    xonsh_session.define_builtin("xoxo-test-builtin", answer)
+    assert run(xonsh_session, Command(("command", "xoxo-test-builtin", "a"))) == (3,)
+    assert seen == [["a"]]
+    captured = capfd.readouterr()
+    assert (captured.out, captured.err) == ("out\n", "err\n")
+
+
 # --- background jobs (T7.5) -----------------------------------------------------------
 
 

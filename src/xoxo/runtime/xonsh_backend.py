@@ -149,6 +149,13 @@ class XonshBackend:
     def define_source(self, run: Callable[[Sequence[str]], int]) -> None:
         self._own.define_source(run)
 
+    def define_builtin(
+        self,
+        name: str,
+        run: Callable[[Sequence[str]], tuple[str | None, str | None, int]],
+    ) -> None:
+        self._own.define_builtin(name, run)
+
     def start(self, commands: Sequence[Command], *, background: bool) -> Proc:
         resolved: list[Command] = []
         for index, command in enumerate(commands):

@@ -361,7 +361,7 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `runtime.session` | per-process state | `Session(backend, namespace)`: `.last_result`, `.ops`, `.interactive`, `.background` (`runtime.jobs.BackgroundJobs`) | backend, ops |
 | `runtime.jobs` | job lines (M7) | `BackgroundJobs` (`.add(number, proc, cmd)`, `.reap(backend) -> lines`), `notice_line(number, mark, code, cmd)`, `status_text(code)` (bash's words); T8.0b: the lines of `jobs`, `fg`, `bg` | backend |
 | `runtime.command_builtin` | the rules of `command` (T15.5, decision 114) | `through(argv, builtins, locate) -> (argv, missing)`, `kind_of(name, builtins, aliases, locate)`, `answer(args, kind) -> (out, err, status)`: bash's `-v`/`-V` words; stdlib only, tested without xonsh | – |
-| `runtime.xonsh_builtins` | **the commands xoxo defines itself** (T15.5, decision 115) | `Builtins()`: installs them in xonsh's alias table once (`cd` wrapped, `jobs`, `fg`, `bg`, `command`; `history` and decorator aliases removed; `source-xonsh`), `.names` (the builtins `command NAME` runs as themselves), `.define_source(run)`, `.through_command(argv)`; `wrap_cd`. The module docstring lists them and says how to add one | `runtime.command_builtin`, `runtime.jobs`, `runtime.xonsh_jobtable`, xonsh |
+| `runtime.xonsh_builtins` | **the commands xoxo defines itself** (T15.5, decision 115) | `Builtins()`: installs them in xonsh's alias table once (`cd` wrapped, `jobs`, `fg`, `bg`, `command`; `history` and decorator aliases removed; `source-xonsh`), `.names` (the builtins `command NAME` runs as themselves), `.define_source(run)`, `.define_builtin(name, run)` (`shopt`), `.through_command(argv)`; `wrap_cd`. The module docstring lists them and says how to add one | `runtime.command_builtin`, `runtime.jobs`, `runtime.xonsh_jobtable`, xonsh |
 | `runtime.xonsh_jobtable` | xonsh's job table (T15.5) | `SILENT`, `install_silent_job_print`, `install_locked_waitpid`, `status`, `job_number`, `live_jobs`, `job_mark`, `job_command`, `job_state`: what the backend and the job builtins read and change | xonsh |
 | `runtime.notfound` | the not-found message (M8, T8.0a) | `not_found_message(name, namespace) -> str`: decision 70's line and decision 73's hint | – |
 | `runtime.ops` | ABI of generated code | `Ops` (§10.1); one instance per session, bound to `__xoxo__` in each exec namespace; T8.0a: writes the not-found message where the command's stderr goes (decision 73) | expand, convert, streams, subshell, types, notfound |
@@ -1565,6 +1565,10 @@ class Backend(Protocol):
     def define_source(self, run: Callable[[Sequence[str]], int]) -> None
         # M11 (T11.5): `source ARGS…` calls run(ARGS) on the main thread and
         # gives its status; the runner (shell) says what is wrong (decision 100)
+    def define_builtin(self, name: str,
+                       run: Callable[[Sequence[str]], tuple[str | None, str | None, int]]) -> None
+        # T15.7: `NAME ARGS…` returns run(ARGS) (out, err, status; None for an
+        # empty stream); NAME joins the builtins of `command` (`shopt`, decision 117)
     def runtime_builtins(self) -> frozenset[str]     # M11 (T11.3): names the
         # runtime put in `builtins` for itself (xonsh's `evalx`, `printx`, …), which
         # completion leaves out; `aliases` is not one of them
@@ -1600,7 +1604,7 @@ backend cannot word it differently.
 
 `cd`, `exit`, `jobs`, `fg`, `bg`, `pushd`, `popd`, `alias`, … are xonsh aliases,
 resolved by `run_subproc` like any command (E7). The ones xoxo wrote or wrapped
-(`cd`, `jobs`, `fg`, `bg`, `source`, `command`) live in `runtime.xonsh_builtins`
+(`cd`, `jobs`, `fg`, `bg`, `source`, `command`, `shopt`) live in `runtime.xonsh_builtins`
 (decision 115), with their pure rules in `runtime.jobs` and `runtime.command_builtin`;
 `XonshBackend` keeps starting processes, the environment and the notices. xonsh's
 decorator aliases are not part of xoxo (decision 58): `Builtins.__init__` deletes every
@@ -1983,7 +1987,8 @@ no parser (a parser error shows on Enter, as today).
   text. `PromptSession(lexer=…, style=make_style(config.style))`; the default style
   uses ANSI color names only (terminal themes apply) and no backgrounds; `config.style`
   maps class names to ptk style strings and overrides it; `config.highlight = False`
-  passes no lexer. The auto-suggestion and the completion menu keep ptk's styles.
+  makes the lexer return plain lines; it is read at each render and is part of the
+  lexer's `invalidation_hash`, so `shopt -u highlight` applies at once (T15.7). The auto-suggestion and the completion menu keep ptk's styles.
   Default (T8.2): `u.command` bold green, `p.keyword` and sigils bold magenta, numbers
   magenta, strings yellow, variables, builtins, forms and `NAME=` cyan, operators and
   redirections blue, pipes bold blue, comments italic bright black, errors red
@@ -2886,6 +2891,7 @@ spec). Everything is chosen to be cheap to change later.
 | 114 | `command` | S§13 (T15.4, the PO, 2026-11-20); A§10.6; `docs/language.md`, `docs/xonsh.toml` | `command [--] NAME ARGS…`, `command -v`, `command -V` as A§10.6 says; `-p` and other options status 2. A builtin is an alias that is a function when the backend starts; a user alias added later, and xonsh's string aliases, are skipped. Interim: a user who redefines a builtin's name gets their version from `command NAME`. | A shell with aliases needs a way to run what an alias hides; `command -v NAME` is the usual probe in scripts. xoxo already replaces xonsh's `jobs`, `fg`, `bg`, `source` and wraps `cd` the same way (decisions 56, 74, 75). | no (PO); the interim yes (light) |
 | 115 | Where the builtins live | A§10.6, decision 35 (T15.5, the PO, 2026-11-20) | The commands xoxo defines itself are in `runtime.xonsh_builtins` (the glue over xonsh's alias table, one class, a docstring that lists them and says how to add one), with the job table in `runtime.xonsh_jobtable` and the pure rules in `runtime.jobs` and `runtime.command_builtin`. `XonshBackend` keeps process start, environment and notices (542 → 253 lines). No behaviour change. Not a registry: decision 35's "no speculative abstraction" stands for xonsh's own aliases, which stay as they are. | Six builtins were spread over four files and the backend did two jobs; one place to read, to document and to test. They are runtime, not syntax (S§13). | no (PO) |
 | 116 | A glob with no match | S§5.3, decision 109 (d) (T15.6, the PO, 2026-11-20/21); `docs/language.md`, `docs/config.md`, `docs/xonsh.toml` | `config.failglob`, `True` by default (bash's `failglob`): an error; in a word with braces a glob with no match is dropped, and the word fails only when none of its globs matches (quoted and glob-free alternatives do not count). `False`: passed as typed, as in bash and xonsh. The runtime reads the option through `Session.options` (an `Options` protocol, `DefaultOptions` outside the shell); `start_session` sets it to `xoxo.config.config`, read at each expansion, so a script can switch it on. | Error over surprise (principle 5), with bash's behaviour one setting away; the PO first chose bash's default, then the error (2026-11-21). Dropping in brace words keeps `*.{py,md}` usable, as zsh does not. `Session.options` keeps `runtime` from importing `xoxo.config` (A§5.2). | no (PO) |
+| 117 | `shopt` | S§13 (T15.7, the PO, 2026-11-21); A§10.5; `docs/config.md`, `docs/differences_from_bash.md`, `docs/xonsh.toml` | `shopt` over the boolean fields of `config` (`shell.shopt`, given to the backend by `start_session` through `Backend.define_builtin`): bash's `-s`, `-u`, `-q`, `-p`, words and statuses; no `set -o` (its options will be `shopt` names). `atuin`, read once when the REPL is built, is refused after `rc.xo` (status 1); `highlight` became live for it. | A shortcut for `from xoxo.config import config; config.X = …` at the prompt; bash's name. | no (PO, 2026-11-21) |
 
 ## 18. MVP scope
 
@@ -2930,7 +2936,7 @@ spec). Everything is chosen to be cheap to change later.
 | `source` of xoxo files, `source-xonsh` | decision 56 |
 | fish and bash coprocesses, carapace static-tree and narrowing caches, xompletions adapter, fuzzy tier, complete-while-typing | completion study §4.9 "later"; jedi moved to M8 |
 | `.xo` imports (import hook), xontribs, `.xonshrc` | not needed for an interactive shell |
-| `pipefail` option | runtime option, later (`failglob`: decision 116) |
+| `pipefail` option | runtime option, later, a `shopt` name (`failglob`: decision 116; `shopt`: 117) |
 
 Borderline calls: **`|$ ` and `<|` are in**: they share the stdin-from-value mechanism
 with `<<<` and are the U side of value pipes. **Arrow lambdas are out**: they are pure P

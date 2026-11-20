@@ -1625,7 +1625,21 @@ paragraph lists these gaps, and each task turns its sentence into "built".
   once per word. Unit rows for both modes, e2e rows (`test_scripts.py`,
   `test_osh_rows.py`) switch the option off in the script; SPEC §5.3, `docs/`,
   `examples/rc.xo`.
-- **Not done**: `nullglob` and `pipefail` stay later; no `shopt`/`set -o` builtin.
+- **Not done**: `nullglob` and `pipefail` stay later; no `shopt`/`set -o` builtin
+  (`shopt`: T15.7).
+
+### T15.7 `shopt`: the boolean settings as a command
+
+- **Concern**: the PO (2026-11-21): bash's `shopt` as a shortcut for `config` at the
+  prompt; `highlight` live, `atuin` refused after `rc.xo`.
+- **Done** (decision 117): `shell.shopt.Shopt` (`-s`, `-u`, `-q`, `-p`, bash's words and
+  statuses) over the `bool` fields of `Config`, defined by `start_session` through the
+  new `Backend.define_builtin` (`Builtins.define_builtin`: `command shopt` runs it);
+  `XoxoLexer` reads `config.highlight` at each render and in `invalidation_hash`, and
+  the REPL always installs it. Unit rows (`tests/shell/test_shopt.py`, the lexer), a
+  backend row, e2e rows in `test_scripts.py`; SPEC §13, `docs/`, `examples/rc.xo`.
+- **Not done**: no `set -o` (decision 117); `atuin` is not live; `nullglob`, `pipefail`
+  stay later and will be `shopt` names. Not checked in a real terminal.
 
 ### Follow-ups left by done tasks
 

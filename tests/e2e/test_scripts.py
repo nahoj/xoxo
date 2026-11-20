@@ -308,6 +308,7 @@ BRACE_RUNS = [
     ("echo *.{md,py}", "a.py b.py\n"),
     ("from xoxo.config import config; config.failglob = False\necho *.{py,md}", "a.py b.py *.md\n"),  # without failglob, literal
     ("from xoxo.config import config; config.failglob = False\necho *.{zz,yy} {*.md,plain}", "*.zz *.yy *.md plain\n"),
+    ("shopt -u failglob\necho *.{zz,yy} *.md", "*.zz *.yy *.md\n"),  # shopt is the same switch
     ("echo *.{py,md} {*.md,plain,*.py}", "a.py b.py plain a.py b.py\n"),
     ("mkdir a; touch a/x.py; echo {a,b}/*.{py,md}", "a/x.py\n"),
     ("echo {01..10}", "01 02 03 04 05 06 07 08 09 10\n"),
@@ -1138,3 +1139,26 @@ def test_exit_in_a_sourced_file_ends_the_shell(xoxo, tmp_path: Path) -> None:  #
     (tmp_path / "f.xo").write_text("echo in\nexit 4\n")
     done = xoxo("-c", "source f.xo\necho never")
     assert (done.returncode, done.stdout) == (4, "in\n")
+
+
+# `shopt` (decision 117): the boolean fields of `config`, bash's flags and words.
+SHOPT_RUNS = [
+    ("shopt failglob; echo $?", "failglob       \ton\n0\n"),
+    ("shopt -u failglob\nshopt -p failglob", "shopt -u failglob\n"),
+    ("shopt -q failglob && echo on", "on\n"),
+    ("shopt -u jedi; shopt -u | grep jedi", "jedi           \toff\n"),
+    ("command -v shopt", "shopt\n"),
+    ("shopt -s nope || echo $?", "1\n"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("source", "expected"), SHOPT_RUNS)
+def test_shopt_runs(xoxo, source: str, expected: str) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", source)
+    assert done.stdout == expected
+
+
+def test_shopt_refuses_atuin_after_startup(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", "shopt -s atuin || echo $?")
+    assert done.stdout == "1\n"
+    assert "shopt: atuin: read once at startup: set it in rc.xo" in done.stderr

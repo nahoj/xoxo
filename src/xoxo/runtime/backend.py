@@ -76,6 +76,15 @@ class Backend(Protocol):
         `source`. The text of its messages is the runner's."""
         ...
 
+    def define_builtin(
+        self,
+        name: str,
+        run: Callable[[Sequence[str]], tuple[str | None, str | None, int]],
+    ) -> None:
+        """Make `NAME ARGS…` a builtin answered by ``run(ARGS)``: its standard output,
+        its standard error (None when empty) and its status. `command NAME` runs it."""
+        ...
+
     def runtime_builtins(self) -> frozenset[str]:
         """The names the runtime links into `builtins` for its own use: they stay
         usable, completion leaves them out."""

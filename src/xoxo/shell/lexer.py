@@ -3,17 +3,19 @@
 ``XoxoLexer`` is a prompt_toolkit ``Lexer`` over ``syntax.highlight``: it scans the
 buffer once through the scan cache that completion shares, and builds the fragments of
 a line only when prompt_toolkit asks for that line. It imports nothing from
-``completion``, so the first prompt stays as fast as F5 says.
+``completion``, so the first prompt stays as fast as F5 says. It reads
+``config.highlight`` at each render, so `shopt -u highlight` applies at once.
 """
 
 from bisect import bisect_right
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Hashable, Mapping
 
 from prompt_toolkit.document import Document
 from prompt_toolkit.formatted_text import StyleAndTextTuples
 from prompt_toolkit.lexers import Lexer
 from prompt_toolkit.styles import Style
 
+from xoxo.config import config
 from xoxo.syntax.highlight import Styled, spans, window
 from xoxo.syntax.scan_cache import ScanCache
 
@@ -68,6 +70,9 @@ class XoxoLexer(Lexer):
         self._cache = cache
 
     def lex_document(self, document: Document) -> Callable[[int], StyleAndTextTuples]:
+        if not config.highlight:  # the plain lines, as prompt_toolkit's SimpleLexer
+            plain = document.lines
+            return lambda n: [("", plain[n])] if 0 <= n < len(plain) else []
         text = document.text
         result = self._cache.scan(text)
         lines = document.lines
@@ -93,6 +98,11 @@ class XoxoLexer(Lexer):
             return _fragments(text, read[key], begin, end)
 
         return get_line
+
+    def invalidation_hash(self) -> Hashable:
+        # ptk caches the fragments by text and this hash: a change of
+        # `config.highlight` recolors the line already typed.
+        return (id(self), config.highlight)
 
 
 def _fragments(

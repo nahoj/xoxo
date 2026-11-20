@@ -977,6 +977,17 @@ tag = "PO-via-agent"
 
 [[row]]
 domain = "shell"
+topic = "`shopt`"
+xonsh = "no `shopt`: options are `$` variables (`$XONSH_…`)"
+xoxo = "bash's `shopt` over the boolean fields of `config`: `shopt`, `-s`, `-u`, `-q`, `-p`; `shopt -u failglob` is `config.failglob = False`; `atuin` only in `rc.xo`; no `set -o`"
+notes = "A shortcut, so that switching an option at the prompt needs no `from xoxo.config import config`."
+reasons = ["bash"]
+decisions = [117]
+status = "mvp"
+tag = "PO-via-agent"
+
+[[row]]
+domain = "shell"
 topic = "`command`"
 xonsh = "no `command`"
 xoxo = "`command NAME ARGS…` runs NAME with no alias in the way (a builtin as itself, else the file in `$PATH`); `command -v NAME…` and `-V` say how a name runs, in bash's words; `-p` is an error"

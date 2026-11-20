@@ -974,6 +974,12 @@ the status is 0 when a name was found. `-p` and the other options are errors (st
 2). A string alias cannot hold `command NAME …` (the alias is expanded after the
 words are read).
 
+`shopt` reads and sets the boolean fields of `config` by name, with bash's flags:
+`shopt` lists them (`name<TAB>on`), `-s NAME…` and `-u NAME…` set and unset, `-q NAME…`
+gives a status (0 when all are on), `-p` prints `shopt -s NAME` lines. An unknown name
+has status 1, an unknown flag status 2. `atuin` is read once, when the prompt starts:
+`shopt` sets it in `rc.xo` only. bash's `set -o` options are `shopt` names in xoxo.
+
 `source FILE` runs a xoxo file in the current session (post-MVP).
 `source-xonsh` and `source-bash` run xonsh and bash files, as xonsh's
 `source` and `source-bash` do.

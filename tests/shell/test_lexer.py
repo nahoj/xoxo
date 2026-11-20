@@ -219,10 +219,22 @@ def test_the_repl_has_a_lexer_and_the_style_of_the_config() -> None:
     assert color(shell.prompt.style, "u.command") == "ansired"
 
 
-def test_no_lexer_when_highlighting_is_off(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(config, "highlight", False)
+def test_plain_lines_when_highlighting_is_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Read at each render: `shopt -u highlight` applies to the next keystroke."""
     with create_pipe_input() as pipe:
-        assert make_repl(pipe).prompt.lexer is None
+        lexer = make_repl(pipe).prompt.lexer
+    assert isinstance(lexer, XoxoLexer)
+    document = Document("ls -la\nx = 1")
+    colored = lexer.invalidation_hash()
+    assert lexer.lex_document(document)(0) != [("", "ls -la")]
+    monkeypatch.setattr(config, "highlight", False)
+    assert lexer.invalidation_hash() != colored
+    get_line = lexer.lex_document(document)
+    assert [get_line(0), get_line(1), get_line(2)] == [
+        [("", "ls -la")],
+        [("", "x = 1")],
+        [],
+    ]
 
 
 def test_the_lexer_and_the_analyzer_hold_the_same_cache() -> None:

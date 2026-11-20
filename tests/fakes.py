@@ -65,9 +65,19 @@ class FakeBackend:
         """Command names that are "not found": nothing starts, every status is 127."""
         self._jobs = 0
         self.source_runner: Callable[[Sequence[str]], int] | None = None
+        self.builtins: dict[
+            str, Callable[[Sequence[str]], tuple[str | None, str | None, int]]
+        ] = {}
 
     def define_source(self, run: Callable[[Sequence[str]], int]) -> None:
         self.source_runner = run
+
+    def define_builtin(
+        self,
+        name: str,
+        run: Callable[[Sequence[str]], tuple[str | None, str | None, int]],
+    ) -> None:
+        self.builtins[name] = run
 
     def job_mark(self, number: int) -> str:
         return self.marks.get(number, "+")

@@ -136,7 +136,7 @@ class Repl:
                 "history": make_history(config.history_path),
                 "auto_suggest": AutoSuggestFromHistory(),
                 "enable_history_search": True,
-                "lexer": XoxoLexer(self.cache) if config.highlight else None,
+                "lexer": XoxoLexer(self.cache),  # plain when `config.highlight` is off
                 "style": make_style(config.style),
                 **options,
                 "input": input,

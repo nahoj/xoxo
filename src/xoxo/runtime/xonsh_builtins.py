@@ -11,12 +11,15 @@ command.
 | `source` | replaced by the session's runner (``Builtins.define_source``) |
 | `source-xonsh` | the name that keeps meaning "a xonsh file" |
 | `command` | new: `-v`, `-V`, and a name with no alias in the way |
+| `shopt` | new, the shell's (``Builtins.define_builtin``, ``shell.shopt``) |
 | `history`, `@thread`, … | removed |
 
 To add one: write its function here, register it in ``Builtins.__init__`` before the
 snapshot of ``names``, list it above, and give it a row in `docs/xonsh.toml`. The pure
 parts of a builtin go in a module with no xonsh (``runtime.jobs``,
-``runtime.command_builtin``); this module is the glue. Reserved to the backend.
+``runtime.command_builtin``); this module is the glue. Reserved to the backend. A
+builtin that needs the shell's state (`source`, `shopt`) is given by the shell through
+``define_source`` or ``define_builtin``.
 """
 
 import os
@@ -165,6 +168,21 @@ class Builtins:
             return None, None, run(list(args))
 
         XSH.aliases["source"] = source
+
+    def define_builtin(
+        self,
+        name: str,
+        run: Callable[[Sequence[str]], tuple[str | None, str | None, int]],
+    ) -> None:
+        """`NAME ARGS…` returns ``run(ARGS)``; NAME joins ``names``."""
+
+        def builtin(
+            args: Sequence[str], stdin: Any = None
+        ) -> tuple[str | None, str | None, int]:
+            return run(list(args))
+
+        XSH.aliases[name] = builtin
+        self.names = self.names | {name}
 
     def through_command(
         self, argv: tuple[str, ...]

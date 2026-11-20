@@ -20,10 +20,11 @@ of history (`HISTCONTROL=ignorespace`).
 
 | bash                                    | xoxo                            | tag            |
 |-----------------------------------------|---------------------------------|----------------|
-| `cd -` prints the directory             | same                            | [agent]        |
+| `cd -` prints the directory             | same                            | [PO]           |
 | `jobs`, `fg`, `bg` and their lines      | same words and `%N`, `%+`, `%-` | [agent]        |
-| command not found: status 127, one line | same                            | [agent]        |
+| command not found: status 127, one line | same                            | [PO]           |
 | `command NAME`, `command -v`, `-V`      | same words; `-p` is an error    | [PO-via-agent] |
+| `shopt -s/-u/-q/-p NAME`, `shopt`       | same, over `config`'s booleans  | [PO]           |
 
 ## Python owns it
 
@@ -153,7 +154,7 @@ Forms that are left out because another one already covers them.
 | `{ a; b; }`                             | reserved                                                |     |
 | `( a; b ) \| c` (a group in a pipeline) | an error in the first version                           |     |
 | `${ cmd; }` (bash 5.3)                  | post-MVP                                                |     |
-| `shopt -s nullglob`, `set -o pipefail`  | planned as runtime options                              |     |
+| `nullglob`, `pipefail`                  | planned, as `shopt` names (no `set -o`)                 | PO  |
 | xoxo as a login shell                   | not recommended; set the terminal's command to `xoxo`   | PO  |
 
 ## Not bash at all

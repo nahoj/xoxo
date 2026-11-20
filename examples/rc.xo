@@ -23,6 +23,9 @@ config.prompt = lambda: $(starship prompt --status=@($?.returncode))
 # ^R becomes atuin's search. Up stays xoxo's prefix walk. Needs `atuin` on $PATH.
 config.atuin = False
 
+# The bool settings have a command form at the prompt too: `shopt -u failglob`,
+# `shopt -u highlight`, `shopt` to list them (atuin: here only).
+
 # --- Words --------------------------------------------------------------------------
 # A glob with no match is an error (bash's failglob). In a word with braces,
 # `*.{py,md}` drops the `.md` that matches nothing; it fails only when no glob of the
