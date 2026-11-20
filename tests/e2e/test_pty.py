@@ -146,6 +146,24 @@ def test_the_child_has_the_pty_as_its_controlling_terminal(tmp_path: Path) -> No
         os.close(fd)
 
 
+def _at_prompt(seen: bytes) -> bool:
+    """The screen ends with a prompt. Not merely shows one: the echo of the line being
+    typed (`xoxo$ false`) contains it too, and input sent while the command still runs
+    is flushed when ptk next sets the terminal mode (a lost ^D: the shell then never
+    exits)."""
+    return ANSI.sub(b"", seen).rstrip(b" \t\r\n\x08").endswith(b"xoxo$")
+
+
+def _drain(fd: int) -> None:
+    """Read what the pty has, without ever blocking: ``os.read`` on a master blocks
+    for as long as some process holds the slave open (a child of the shell, say), even
+    when the shell is gone and nothing more will come."""
+    ready, _, _ = select.select([fd], [], [], 0)
+    if ready:
+        with contextlib.suppress(OSError):
+            os.read(fd, 65536)
+
+
 def _drive(fd: int, steps: list[bytes]) -> None:
     """Send each step once the screen shows a prompt and has been quiet for 0.5 s."""
     deadline = time.monotonic() + 60
@@ -158,7 +176,7 @@ def _drive(fd: int, steps: list[bytes]) -> None:
             last = time.monotonic()
             if b"\x1b[6n" in data:
                 os.write(fd, b"\x1b[1;1R")  # the cursor position ptk asks for
-        elif b"xoxo$" in ANSI.sub(b"", seen) and time.monotonic() - last > 0.5:
+        elif _at_prompt(seen) and time.monotonic() - last > 0.5:
             os.write(fd, steps[done])
             done += 1
             seen = b""
@@ -189,14 +207,15 @@ def test_atuin_records_each_input_with_its_status(tmp_path: Path) -> None:
         rows: set[str] = set()
         deadline = time.monotonic() + 5  # `history end` runs in the background
         while time.monotonic() < deadline and not {"0\techo one", "1\tfalse"} <= rows:
-            with contextlib.suppress(OSError):
-                os.read(fd, 65536)
+            _drain(fd)
             out = subprocess.run(
                 [atuin, "search", "--format", "{exit}\t{command}"],
-                env=env,
+                env={**env, "ATUIN_SESSION": "0" * 32},  # `search` fails without one
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
                 check=False,
+                timeout=20,
             ).stdout
             rows = set(out.splitlines())
             time.sleep(0.2)
@@ -239,7 +258,7 @@ def _typed(tmp_path: Path, lines: list[bytes]) -> str:
                     os.write(fd, b"\x1b[1;1R")
             elif (
                 sent < len(steps)
-                and b"xoxo$" in ANSI.sub(b"", since)
+                and _at_prompt(since)
                 and time.monotonic() - last > 0.5
             ):
                 os.write(fd, steps[sent])

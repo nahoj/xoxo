@@ -3,9 +3,11 @@
 import contextlib
 import os
 import re
+import select
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -705,8 +707,11 @@ def test_exit_in_rc_ends_the_shell_with_its_status(tmp_path: Path) -> None:
     os.close(slave)
     assert shell.wait(timeout=60) == 3
     out = b""
-    try:
-        while chunk := os.read(master, 4096):
+    deadline = time.monotonic() + 10  # never a bare read: it blocks while a child of
+    try:  # the shell still holds the slave
+        while time.monotonic() < deadline and select.select([master], [], [], 0.1)[0]:
+            if not (chunk := os.read(master, 4096)):
+                break
             out += chunk
     except OSError:  # EIO: the slave side is closed
         pass

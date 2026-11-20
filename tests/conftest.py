@@ -2,6 +2,7 @@
 
 import os
 import pwd
+import signal
 import sys
 import tempfile
 import threading
@@ -163,3 +164,32 @@ def no_jedi_job_outlives_its_test() -> Iterator[None]:
     drain = getattr(module, "drain", None)
     if drain is not None and not drain(30.0):
         pytest.fail("a jedi job is still running 30 s after this test ended")
+
+
+_TEST_TIMEOUT = 240  # seconds; the slowest test takes well under a minute
+
+
+@pytest.fixture(autouse=True)
+def no_test_hangs_forever(request: pytest.FixtureRequest) -> Iterator[None]:
+    """Fails a test that runs for more than ``_TEST_TIMEOUT`` s, with where it was.
+    A blocked read (a pty whose slave a child still holds open) would otherwise hang
+    the worker for ever, and with xdist the whole run, because the tests queued on that
+    worker never start. SIGALRM runs in the main thread, which is the test's."""
+    if not hasattr(signal, "SIGALRM"):
+        yield
+        return
+
+    def expired(signum: int, frame: object) -> None:
+        pytest.fail(
+            f"{request.node.nodeid} ran for more than {_TEST_TIMEOUT} s "
+            "(a read or a wait with no timeout?)",
+            pytrace=True,
+        )
+
+    previous = signal.signal(signal.SIGALRM, expired)
+    signal.alarm(_TEST_TIMEOUT)
+    try:
+        yield
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, previous)
