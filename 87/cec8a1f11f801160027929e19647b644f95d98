@@ -1,0 +1,24 @@
+src/xoxo/syntax/braces.py
+  s_8fb568c8013712::t_edb4a07b77b69b 8-10
+src/xoxo/shell/execute.py
+  s_8fb568c8013712::t_edb4a07b77b69b 88
+ARCHITECTURE.md
+  s_8fb568c8013712::t_fdbe0c017c13ab 2759,2769,2793,2803-2804,2808-2809,2811,2815,2819,2825-2827,2829-2830,2835,2837-2840,2842,2844-2846,2848-2849
+  s_8fb568c8013712::t_bdb6284b23da53 2787,2798,2814,2832-2833,2836,2841,2843,2847,2850
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "87cec8a1f11f801160027929e19647b644f95d98",
+  "prompts": {},
+  "sessions": {
+    "s_8fb568c8013712": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "807717f8-9781-45cc-a82d-25a92e90298b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
