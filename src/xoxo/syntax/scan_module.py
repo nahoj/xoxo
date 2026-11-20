@@ -39,7 +39,7 @@ def scan_module(state: ScanState, frame: ModuleFrame) -> None:
         state.checkpoint(frame)
     elif char == ";":
         state.emit(Tok.SEMI, pos, pos + 1, state.line_default)
-        state.line_default = state.statement_mode  # decision 53
+        state.line_default = state.statement_mode
         state.after_stmt = (Tok.SEMI, "")
     elif char == "\\" and state.after_stmt and text.startswith("\n", pos + 1):
         # A backslash-newline after a colon or a `;` is skipped before the statement
@@ -96,7 +96,7 @@ def _statement(state: ScanState, frame: ModuleFrame, pos: int) -> None:
             "write `@ ` before a Python statement",
         )
         return
-    state.statement_mode = start.mode  # a `;` keeps it for the next one (decision 53)
+    state.statement_mode = start.mode  # a `;` keeps it for the next one
     if start.sigil is Tok.FILE_DEFAULT_P:
         state.emit(Tok.FILE_DEFAULT_P, pos, start.sigil_end, Mode.P)
         frame.stmt_default = Mode.P
@@ -137,7 +137,7 @@ def _statement(state: ScanState, frame: ModuleFrame, pos: int) -> None:
 
 def _misplaced(state: ScanState, pos: int, start: Start) -> bool:
     """The errors of a statement that follows a header colon or a `;` and may not
-    (A§7.3, decision 91): any after the colon of a `match`, a decorator after either.
+    (A§7.3): any after the colon of a `match`, a decorator after either.
     The clauses and compound statements are decided at their own colon
     (``scan_p._header_colon``). Reports whether it found one."""
     follows = state.follows

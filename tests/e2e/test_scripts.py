@@ -53,7 +53,7 @@ COMMANDS = [
     ("true", "", 0),
     ("false", "", 1),
     ("true; false", "", 1),
-    ("false; echo not-reached", "", 1),  # a failed command stops a script (decision 18)
+    ("false; echo not-reached", "", 1),  # a failed command stops a script
     ("false || true", "", 0),
     ("false && echo not-reached", "", 1),
     ("sh -c 'exit 7'; echo not-reached", "", 7),
@@ -67,16 +67,16 @@ COMMANDS = [
     ('echo "[$(echo x; echo y)]"', "[x\ny]\n", 0),
     ('if $ test -d /nope: print("yes")\nelse: print("no")', "no\n", 1),
     ('@ x = "hi" |$ (cat; echo z) |> .split()\n@ print(x)', "['hi', 'z']\n", 0),
-    ("![false]\necho $LAST_RETURN_CODE", "1\n", 0),  # `![…]` never raises (decision 55)
+    ("![false]\necho $LAST_RETURN_CODE", "1\n", 0),  # `![…]` never raises
     (
         "import subprocess\ntry:\n    x = $(-e sh -c 'echo x; exit 3')\n"
         "except subprocess.CalledProcessError as e:\n"
         "    print(e.returncode, e.cmd, e.output, $LAST_RETURN_CODE)",
-        "3 sh -c 'echo x; exit 3' x\n 3\n",  # decision 78: `e.output` holds the text
+        "3 sh -c 'echo x; exit 3' x\n 3\n",  # `e.output` holds the text
         3,  # the script ends with the status of the last command
     ),
     ('print(1, 2, sep = "-")', "1-2\n", 0),  # a keyword argument is no assignment
-    ('print("hi")', "hi\n", 0),  # a first word with `(` is Python (decision 41)
+    ('print("hi")', "hi\n", 0),  # a first word with `(` is Python
     ("import os; print(os.sep)", "/\n", 0),
     ("@ x = 3; print(x)", "3\n", 0),
     ("@ if True: $ echo hi", "hi\n", 0),  # `@ ` before a compound header (S§2)
@@ -85,8 +85,8 @@ COMMANDS = [
     ("x = 0; match: int = 1; print(match)", "1\n", 0),  # a name (M10 review)
     ("echo a; echo b", "a\nb\n", 0),
     ("x = 2; print(x * 2); echo ok", "", 1),  # `echo ok` is Python after `;`: an error
-    ("$ @thread echo hi", "", 127),  # xonsh's alias is removed (decision 64)
-    ("@thread echo hi", "", 1),  # an error with a hint (decision 58)
+    ("$ @thread echo hi", "", 127),  # xonsh's alias is removed
+    ("@thread echo hi", "", 1),  # an error with a hint
     ("echo e> f", "", 1),
     ("(false; echo in) || echo not-reached", "in\n", 0),
     ("echo a && (false; echo not-reached)", "a\n", 1),
@@ -685,7 +685,7 @@ def test_rc_is_not_read_by_scripts(xoxo, tmp_path: Path) -> None:  # type: ignor
 
 
 def test_exit_in_rc_ends_the_shell_with_its_status(tmp_path: Path) -> None:
-    """The REPL needs a terminal now (a pipe is a script, decision 69): a pty."""
+    """The REPL needs a terminal now (a pipe is a script): a pty."""
     import pty
 
     rc = tmp_path / "home" / "xdg_config_home" / "xoxo" / "rc.xo"
@@ -719,7 +719,7 @@ def test_exit_in_rc_ends_the_shell_with_its_status(tmp_path: Path) -> None:
     assert b"from-rc" in out and b"not-reached" not in out
 
 
-# --- a script on standard input (decision 69) -------------------------------------------
+# --- a script on standard input -------------------------------------------
 
 
 def test_stdin_is_a_script(xoxo) -> None:  # type: ignore[no-untyped-def]
@@ -763,7 +763,7 @@ def test_the_stdin_script_does_not_read_the_rc(xoxo, tmp_path: Path) -> None:  #
     assert xoxo(stdin="echo hi\n").stdout == "hi\n"
 
 
-# --- ^C in a script (decision 68, interim) ---------------------------------------------
+# --- ^C in a script (interim) ---------------------------------------------
 
 
 def wait_for_child(pid: int, program: str) -> int:
@@ -860,7 +860,7 @@ def died_in_pythons_start(
 def test_ctrl_c_at_startup_is_a_silent_sigint_death(
     tmp_path: Path, delay: float, console_script: bool
 ) -> None:
-    """T9.0c (decision 68): whatever moment the signal lands, in an import or in the
+    """T9.0c: whatever moment the signal lands, in an import or in the
     session's start, no traceback and no temp dir (it used to print a
     `KeyboardInterrupt` traceback from an import). A signal that lands in Python's own
     start, before the entry module's first line, is out of xoxo's reach (T10.0b): under
@@ -922,7 +922,7 @@ def test_command_not_found_in_a_script(xoxo) -> None:  # type: ignore[no-untyped
 
 
 def test_a_failed_capture_keeps_its_text_in_the_error(xoxo) -> None:  # type: ignore[no-untyped-def]
-    """Decision 78."""
+    """`e.output` holds the captured text."""
     code = (
         'import subprocess\ntry:\n    x = $(sh -c "echo out; exit 4")\n'
         "except subprocess.CalledProcessError as e:\n    print(repr(e.output))"
@@ -932,7 +932,7 @@ def test_a_failed_capture_keeps_its_text_in_the_error(xoxo) -> None:  # type: ig
 
 
 def test_command_not_found_follows_a_stderr_redirection(xoxo) -> None:  # type: ignore[no-untyped-def]
-    """Decision 73: the left operand of `||` is not checked, the script goes on."""
+    """The left operand of `||` is not checked, the script goes on."""
     done = xoxo("-c", "nosuch-xoxo 2>/dev/null || echo missing")
     assert (done.stdout, done.stderr, done.returncode) == ("missing\n", "", 0)
 
@@ -1048,7 +1048,7 @@ def test_a_failed_command_in_a_nested_body_exits_1(xoxo) -> None:  # type: ignor
     assert (done.stdout, done.returncode) == ("", 1), done.stderr
 
 
-# (code, stdout): clause lines and same-line clauses by column (T12.3, decisions 92, 102)
+# (code, stdout): clause lines and same-line clauses by column (T12.3)
 CLAUSE_COLUMNS = [
     ("if True: if False: print(1) else: print(2)", "2\n"),
     ("if True: for f in []: pass else: print('for-else')", "for-else\n"),

@@ -88,7 +88,7 @@ def status(text: str) -> InputStatus:
 def continuation_indent(text: str) -> str:
     """The indentation of the line that continues an incomplete ``text``: that of its
     last line, and after the colon of a compound header the column of the header's
-    keyword plus four (decision 103: for a nested header, a same-line clause or one
+    keyword plus four (for a nested header, a same-line clause or one
     after `@ `, that header's column, not the line's). Unless the last line is a block's
     empty first line that is already indented past the header's column."""
     last_line = text.rsplit("\n", 1)[-1]

@@ -151,7 +151,7 @@ def _clause_word(
 ) -> bool:
     """An unquoted `else`, `elif`, `except`, `except*` or `finally`, with or without a
     colon, as a whole word of a command that runs to the end of its statement, on a
-    line that has had a header colon: an error (A§7.3, decision 105). Reports whether
+    line that has had a header colon: an error (A§7.3). Reports whether
     it was one."""
     if (
         not boundary

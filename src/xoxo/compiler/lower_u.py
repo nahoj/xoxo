@@ -72,7 +72,7 @@ class ULowering:
 
     def ulist(self, ulist: UList, *, checked: bool = False) -> ast.expr:
         """The expression that runs a list: its operands joined by `and` and `or`,
-        left to right as in bash (`a || b && c` is `(a or b) and c`, decision 10); a
+        left to right as in bash (`a || b && c` is `(a or b) and c`); a
         tail `@ X` is the last one.
 
         A ``checked`` list raises ``CommandError`` when its last operand fails, as
@@ -107,7 +107,7 @@ class ULowering:
 
     def capture(self, node: Capture) -> ast.Call:
         """`$(A; B)` as `O.capture(lambda: A, lambda: B)`; no `await`, `yield` or `:=`
-        in the lists (decision 26)."""
+        in the lists."""
         thunks = self._thunks(node.body, "`$(…)`", checked=False)
         keywords: list[ast.keyword] = []
         if node.streams != STDOUT:
@@ -124,7 +124,7 @@ class ULowering:
         self, pipeline: UPipeline, capture: str, span: Span, *, announce: bool = False
     ) -> ast.Call:
         cmds, keywords = self._pipeline_args(pipeline, capture)
-        if announce:  # `p &`: the interactive shell says when it ends (decision 66)
+        if announce:  # `p &`: the interactive shell says when it ends
             keywords.append(ast.keyword("announce", ast.Constant(True)))
         return self.at(call(abi.START, [cmds], keywords), span)
 
@@ -274,7 +274,7 @@ class ULowering:
     def _redir(self, redir: Redir) -> ast.Call:
         """`O.redir(fd, op, target)`; a `dup` has the fd to merge into, not a word.
 
-        A `<<<` string is not globbed (decision 47).
+        A `<<<` string is not globbed.
         """
         target = redir.target
         if isinstance(target, int):
@@ -285,7 +285,7 @@ class ULowering:
         return self.at(call(abi.REDIR, args, []), redir.span)
 
     def _assign(self, assign: EnvAssign) -> ast.Tuple:
-        """`NAME=value` as ``(name, word)``; the value is not globbed (decision 45)."""
+        """`NAME=value` as ``(name, word)``; the value is not globbed."""
         value = self._word(assign.value, glob=False)
         return ast.Tuple(elts=[ast.Constant(assign.name), value], ctx=ast.Load())
 
@@ -354,7 +354,7 @@ def _constant(word: Word, *, glob: bool) -> str | None:
     """The text of a word that nothing expands, else None.
 
     Glob characters expand only when ``glob`` is set, a `~` at the start or after an
-    unquoted `=` always (decision 59).
+    unquoted `=` always.
     """
     texts: list[str] = []
     for index, part in enumerate(word.parts):

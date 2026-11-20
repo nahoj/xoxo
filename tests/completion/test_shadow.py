@@ -60,7 +60,7 @@ ROWS: list[tuple[str, str, tuple[str, ...], tuple[tuple[str, str], ...]]] = [
     (f"@ (x |> f |> .a.{CURSOR}", "__xoxo_v0__ = x\n__xoxo_v1__ = f(__xoxo_v0__)\nit = __xoxo_v1__\nit.a.", ("x", "f"), ()),
     (f"@ $(ls) |> .strip() |> .{CURSOR}", "__xoxo_s0__: str\n__xoxo_v0__ = __xoxo_s0__\n__xoxo_v1__ = __xoxo_v0__.strip()\nit = __xoxo_v1__\nit.", (), ()),
     (f"@ $HOME |> f |> .{CURSOR}", "__xoxo_v0__ = __xoxo_s0__\n__xoxo_v1__ = f(__xoxo_v0__)\nit = __xoxo_v1__\nit.", ("f",), (("__xoxo_s0__", "HOME"),)),
-    # the headers of the line before the statement (M9, decision 96)
+    # the headers of the line before the statement (M9)
     (f"for p in ps: p.na{CURSOR}", "for p in ps:\n    p.na", ("ps",), ()),
     (f"with open(f) as fh: for line in fh: print(line.st{CURSOR}", "with open(f) as fh:\n    for line in fh:\n        line.st", ("open", "f"), ()),
     (f"try: x()\nexcept OSError as e: e.er{CURSOR}", "try: pass\nexcept OSError as e:\n    e.er", ("OSError",), ()),
@@ -73,7 +73,7 @@ ROWS: list[tuple[str, str, tuple[str, ...], tuple[tuple[str, str], ...]]] = [
     (f"for p in ps: p |> f |> .a{CURSOR}", "for p in ps:\n    __xoxo_v0__ = p\n    __xoxo_v1__ = f(__xoxo_v0__)\n    it = __xoxo_v1__\n    it.a", ("ps", "f"), ()),
     (f"for p in $PATH: p.up{CURSOR}", "for p in __xoxo_s0__:\n    p.up", (), (("__xoxo_s0__", "PATH"),)),
     # a clause after a statement goes at its header's level after a `pass` body, and
-    # the headers it closes are dropped (T12.4, decision 102)
+    # the headers it closes are dropped (T12.4)
     (f"if a: x() else: f(p).na{CURSOR}", "if a:\n    pass\nelse:\n    f(p).na", ("f", "p", "a"), ()),
     (f"for p in ps: g(p) else: f(p).na{CURSOR}", "for p in ps:\n    pass\nelse:\n    f(p).na", ("f", "ps"), ()),
     (f"if a: for p in ps: g(p) else: f(p).na{CURSOR}", "if a:\n    for p in ps:\n        pass\n    else:\n        f(p).na", ("f", "a", "ps"), ()),

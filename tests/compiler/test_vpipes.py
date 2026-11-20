@@ -192,7 +192,7 @@ def test_a_failed_first_stage_raises_and_the_function_is_not_called() -> None:
 
 
 def test_the_function_is_evaluated_before_the_value() -> None:
-    """Decision 25: `F(V)` evaluates `f` first, as Python does."""
+    """`F(V)` evaluates `f` first, as Python does."""
     seen: list[str] = []
 
     def f() -> object:

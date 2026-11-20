@@ -1,4 +1,4 @@
-"""Brace expansion in the parser (SPEC §5.3, decision 109): words with `Brace` parts,
+"""Brace expansion in the parser (SPEC §5.3): words with `Brace` parts,
 and the errors."""
 
 import pytest

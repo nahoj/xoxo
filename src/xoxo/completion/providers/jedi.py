@@ -1,7 +1,7 @@
 """Attributes of an expression that only inference can type, through jedi
 (ARCHITECTURE.md §13.9).
 
-jedi never sees an object of the session (criterion P2, decision 85): it is given
+jedi never sees an object of the session (criterion P2): it is given
 source, the shadow of the expression with a declaration for each name it reads, made
 from what the object's class says without running anything. It runs in one daemon
 worker thread, the caller waits up to ``config.completion_timeout``, and an answer
@@ -81,7 +81,7 @@ def warm_up() -> None:
     that the first Tab finds their modules parsed. Waits for them, so that a Tab made
     meanwhile queues behind and finds the same caches.
 
-    ``gc.freeze()`` after jedi's import and after each shape (decision 88's interim):
+    ``gc.freeze()`` after jedi's import and after each shape (the interim):
     jedi leaves about 400 k tracked objects in the shell, and every full collection
     would walk them (the longest pause during the warm-up, and later F2's 5k command
     names: 24 -> 108-140 ms p95). A frozen object is skipped by every later
@@ -129,7 +129,7 @@ def _load() -> Any:
 
 
 def _guard_imports() -> None:
-    """Make jedi import nothing (decision 85). jedi imports a compiled module with
+    """Make jedi import nothing. jedi imports a compiled module with
     `__import__` in one function, `access.load_module`, which runs the `__init__.py` of
     the packages above the module and swaps `sys.path` process-wide. It is replaced once
     by a function that answers for a module already in `sys.modules` (what the original

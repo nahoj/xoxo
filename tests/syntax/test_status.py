@@ -104,7 +104,7 @@ STATUS_TABLE = [
     ("try:\n    x()\nexcept E:\n    y()\n", C),
     ("if x:\n    if y:\n        z()\n", C),
     ("if x:\n    if y:", I),
-    # nested lines (M9, decision 91)
+    # nested lines (M9)
     ("if a: for b in c:", I),
     ("    if a: for b in c:", I),
     ("if a: if b: x()", C),
@@ -112,10 +112,10 @@ STATUS_TABLE = [
     ("if a: for b in c:\n    f(b)\n", C),
     ("if a: for b in c: \\\n", I),
     ("if a: else: b()", X),
-    ("if a: x() else:", I),  # a clause after a statement (decision 102)
+    ("if a: x() else:", I),  # a clause after a statement
     ("if a: x() else: y()", C),
     ("try: x() except E as e: y() finally: z()", C),
-    ("if a: $ make else: echo", X),  # a clause word in a command (decision 105)
+    ("if a: $ make else: echo", X),  # a clause word in a command
     ("if a: @dec", X),
     ("if a: @ else: b()", X),  # `@ ` before a clause: it starts its own line
     ("@ if a:", I),  # `@ ` before a header: Python wants a block (S§2)
@@ -140,7 +140,7 @@ STATUS_TABLE = [
     ("x = 'abc", X),
     ("x = f'abc", X),
     ("ls >> ", X),
-    ("make 2>", X),  # a redirection without a target (decision 57: no captures)
+    ("make 2>", X),  # a redirection without a target (no target-less captures)
     ("make &>", X),
     ("make -j8 2> ", X),
     ("a, b = 1, 2", X),
@@ -192,7 +192,7 @@ INDENTS = [
     (
         "if a: for b in c:",
         " " * 10,
-    ),  # past the innermost header's column (decision 103)
+    ),  # past the innermost header's column
     ("@ if a:", " " * 6),  # `@ ` before a header (T10.0a): its keyword's column
     ("if a: @ for b in c:", " " * 12),
     ("    if a: for b in c:", " " * 14),

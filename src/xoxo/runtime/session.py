@@ -30,7 +30,7 @@ class Session:
 
     @last_result.setter
     def last_result(self, result: Result) -> None:
-        """Set `$?`; `$LAST_RETURN_CODE` follows it, as an int (decision 55)."""
+        """Set `$?`; `$LAST_RETURN_CODE` follows it, as an int."""
         self._last_result = result
         self.backend.env[LAST_RETURN_CODE] = result.returncode
 

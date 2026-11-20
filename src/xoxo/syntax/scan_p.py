@@ -114,7 +114,7 @@ def _name(state: ScanState, frame: PFrame, pos: int) -> None:
 
 def _starts_clause(state: ScanState, frame: PRegionFrame, word: str, end: int) -> bool:
     """Whether the name ``word`` (ending at ``end``) is a clause that follows the
-    statement ``frame`` on a line that has had a header colon (A§7.3, decision 102):
+    statement ``frame`` on a line that has had a header colon (A§7.3):
     in the statement's own text, not before its header's colon, and, for `else`, with
     its colon (`x if c else y` is an expression). The look-ahead stays on the line."""
     if (
@@ -192,7 +192,7 @@ def _header_colon(state: ScanState, frame: PFrame, pos: int) -> bool:
 
 
 def _misplaced_header(state: ScanState, frame: PRegionFrame) -> None:
-    """A header that follows a colon or a `;` on its line (M9, A§7.3, decision 91): a
+    """A header that follows a colon or a `;` on its line (M9, A§7.3): a
     clause or a `case` starts its own line, a compound statement does not follow a
     `;`. Decided here, at the colon: `case(x)` and `match(y)` are calls without one.
     The span is the keyword."""
@@ -200,7 +200,7 @@ def _misplaced_header(state: ScanState, frame: PRegionFrame) -> None:
     if (
         follows is None
         or follows == (Tok.HEADER_COLON, "match")
-        or follows[0] is Tok.STMT_P  # a clause after a statement (decision 102)
+        or follows[0] is Tok.STMT_P  # a clause after a statement
     ):
         return  # the statements after a `match` colon have their own error
     word = frame.header

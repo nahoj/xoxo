@@ -1,4 +1,4 @@
-"""The line printed for a command that was not found (decision 73), with its hint.
+"""The line printed for a command that was not found, with its hint.
 
 Standard library only; the backend decides *that* a command is not found, this module
 only says it (ARCHITECTURE.md §10.5).

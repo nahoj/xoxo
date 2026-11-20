@@ -1,4 +1,4 @@
-"""Smart case (A§13.6, decision 86), end to end through the engine."""
+"""Smart case (A§13.6), end to end through the engine."""
 
 import os
 from pathlib import Path

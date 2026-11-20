@@ -129,7 +129,7 @@ TILDES: list[tuple[list[Part], list[str]]] = [
     ([bare("~"), lit("x")], ["~x"]),
     ([bare("~-")], ["~-"]),
     ([bare("~+")], ["~+"]),
-    # after an unquoted `=` (decision 59)
+    # after an unquoted `=`
     ([bare("--prefix=~/x")], ["--prefix=/home/me/x"]),
     ([bare("a=~")], ["a=/home/me"]),
     ([bare("x=~root/y")], [f"x={ROOT_HOME}/y"]),

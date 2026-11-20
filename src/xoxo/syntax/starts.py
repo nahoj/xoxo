@@ -15,7 +15,7 @@ from xoxo.syntax.tokens import Mode, Tok
 _WHITESPACE = " \t\n"
 _WHITESPACE_CHARS = tuple(_WHITESPACE)  # a tuple: `"" in " \t\n"` would be true
 _WORD = re.compile(r"\w+")
-# What may follow a statement keyword for it to count (decision 20). The end of the
+# What may follow a statement keyword for it to count. The end of the
 # text is checked separately: it counts only for a complete text.
 _AFTER_KEYWORD = " \t:(;\n"
 _SOFT_HEADERS = frozenset({"match", "case"})  # headers only with a subject
@@ -98,7 +98,7 @@ def classify_statement(
             )
         if after == "(" and default is Mode.P:
             return Start(Mode.P, Tok.DECORATOR_AT, pos + 1)
-    # Rule 6, its `![` and `!(` half (decision 57): a form that makes a process object.
+    # Rule 6, its `![` and `!(` half: a form that makes a process object.
     if text.startswith(("![", "!("), pos):
         return Start(Mode.P)
     word_end = _first_word_end(text, pos)
@@ -114,7 +114,7 @@ def classify_statement(
         and (target_end := _bad_target_end(text, pos, word_end, eof_is_eol))
     ):
         return Start(Mode.P, bad_target_end=target_end)
-    # Rule 5: statement keywords. Rule 6: a call (decision 41). Rule 7: the default.
+    # Rule 5: statement keywords. Rule 6: a call. Rule 7: the default.
     mode = Mode.P if keyword in STATEMENT_KEYWORDS else default
     if mode is Mode.U and _has_call_paren(text, pos, word_end):
         mode = Mode.P
@@ -150,7 +150,7 @@ def _at_keyword(text: str, pos: int, eof_is_eol: bool) -> str:
 
 
 def _alias_text(text: str, pos: int) -> tuple[int, int, str] | None:
-    """For `@name text` (decision 58): where the text after the decorator expression
+    """For `@name text`: where the text after the decorator expression
     (a dotted name, then one balanced `(…)`) starts and ends on its line, and the
     name; None when only a comment or the line end follows it, or no whitespace."""
     name = _DECORATOR_NAME.match(text, pos + 1)

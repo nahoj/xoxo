@@ -271,13 +271,13 @@ def test_command_names(xonsh_session: XonshBackend) -> None:
 
 
 def test_no_alias_name_starts_with_an_at(xonsh_session: XonshBackend) -> None:
-    """Decision 64: xonsh's decorator aliases are removed from the alias table."""
+    """Xonsh's decorator aliases are removed from the alias table."""
     assert not [name for name in XSH.aliases if str(name).startswith("@")]
     assert not [name for name in xonsh_session.command_names() if name.startswith("@")]
 
 
 def test_there_is_no_history_alias(xonsh_session: XonshBackend) -> None:
-    """Decision 72."""
+    """xonsh's `history` alias is removed."""
     assert "history" not in XSH.aliases
     assert "history" not in xonsh_session.command_names()
     assert run(xonsh_session, Command(("history",))) == (127,)
@@ -507,7 +507,7 @@ def test_a_real_job_reports_its_status(session: Session) -> None:
 def test_source_xonsh_is_xonshs_source(
     xonsh_session: XonshBackend, tmp_path: Path
 ) -> None:
-    """Decision 56: `source-xonsh` runs a xonsh file."""
+    """`source-xonsh` runs a xonsh file."""
     script = tmp_path / "f.xsh"
     script.write_text("$XOXO_SOURCED = 'yes'\n")
     assert run(xonsh_session, Command(("source-xonsh", str(script)))) == (0,)
@@ -517,7 +517,7 @@ def test_source_xonsh_is_xonshs_source(
 def test_define_source_makes_source_call_the_runner(
     xonsh_session: XonshBackend,
 ) -> None:
-    """Decision 100: `source ARGS` is xoxo's: the runner gets ARGS, its status is
+    """`source ARGS` is xoxo's: the runner gets ARGS, its status is
     the command's."""
     seen: list[list[str]] = []
 
@@ -568,7 +568,7 @@ def test_the_job_number_is_xonshs_and_jobs_still_prints_the_table(
     )
 
 
-# --- `cd -` prints the directory (T8.0c, decision 75) --------------------------------
+# --- `cd -` prints the directory (T8.0c) --------------------------------
 
 
 def test_cd_prints_nothing_but_cd_dash_prints_the_directory_it_went_to(
@@ -621,7 +621,7 @@ def test_cd_dash_before_any_cd_is_an_error_like_bashs(
     assert os.getcwd() == before
 
 
-# --- `jobs`, `fg`, `bg` in bash's words (T8.0b, decision 74) ---------------------------
+# --- `jobs`, `fg`, `bg` in bash's words (T8.0b) ---------------------------
 
 
 def test_jobs_prints_bashs_lines_in_increasing_number(
@@ -747,13 +747,13 @@ def test_stopped_jobs_counts_suspended_ones(xonsh_session: XonshBackend) -> None
             del jobs[number]
 
 
-# --- command not found (decision 70) ---------------------------------------------------
+# --- command not found ---------------------------------------------------
 
 
 def test_not_found_writes_nothing_and_reports_the_index(
     xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    """Decision 73: the backend decides, `Ops` says it (see test_ops.py)."""
+    """The backend decides, `Ops` says it (see test_ops.py)."""
     proc = xonsh_session.start((Command(("nosuch-xoxo",)),), background=False)
     assert (proc.wait(), proc.not_found) == ((127,), 0)
     captured = capfd.readouterr()

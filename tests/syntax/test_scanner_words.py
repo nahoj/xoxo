@@ -18,7 +18,7 @@ ESCAPES = [
     ("echo \\# \\! \\~ \\{ \\}",
      f"{S} W_TEXT[echo] W_ESC[\\#] W_ESC[\\!] W_ESC[\\~] W_ESC[\\{{] W_ESC[\\}}]"),
     ("echo \\< \\> \\| \\&", f"{S} W_TEXT[echo] W_ESC[\\<] W_ESC[\\>] W_ESC[\\|] W_ESC[\\&]"),
-    # before an ordinary character the backslash stays (decision 14)
+    # before an ordinary character the backslash stays
     ("rg \\bfoo\\b src", f"{S} W_TEXT[rg] W_TEXT[\\bfoo\\b] W_TEXT[src]"),
     ("echo a\\nb", f"{S} W_TEXT[echo] W_TEXT[a\\nb]"),
     ("echo \\", f"{S} W_TEXT[echo] CONT[\\]"),
@@ -237,7 +237,7 @@ BRACES = [
 
 @pytest.mark.parametrize(("text", "expected"), BRACES)
 def test_braces_are_plain_text(text: str, expected: str) -> None:
-    """The scanner has no brace token: the parser reads the braces (decision 109)."""
+    """The scanner has no brace token: the parser reads the braces."""
     assert show(text) == expected
     assert not scanned(text).diagnostics
 

@@ -17,9 +17,9 @@ of history (`HISTCONTROL=ignorespace`).
 
 | bash | xoxo | tag |
 |---|---|---|
-| `cd -` prints the directory | same (decision 75) | [agent] |
-| `jobs`, `fg`, `bg` and their lines | same words and `%N`, `%+`, `%-` (decision 74) | [agent] |
-| command not found: status 127, one line | same (decisions 70, 73) | [agent] |
+| `cd -` prints the directory | same | [agent] |
+| `jobs`, `fg`, `bg` and their lines | same words and `%N`, `%+`, `%-` | [agent] |
+| command not found: status 127, one line | same | [agent] |
 
 ## Python owns it
 
@@ -42,9 +42,9 @@ Python (a keyword, `NAME = …`, a call) is Python.
 | `read x <<< hi`; `cmd \| read x` | `x = $(cmd)` | |
 | `[[ -f a && $x == y ]]` | `[ -f a ]` or `test -f a`; comparisons in Python: `if x == "y":` | |
 | `alias ll='ls -l'` | `aliases["ll"] = "ls -l"` (xonsh's mapping); a string alias is read as xonsh, not xoxo | [open] |
-| `print(x)` as a command name | a `(` in the first word makes the line Python (decision 41) | [author] |
-| `type ls`, `import`: commands named like a Python keyword | `$ type ls`: the keyword would start Python (decision 20) | [agent] |
-| `$?` is the status | a status string in a command word; a `Result` in Python: `if $?:` means success, `$? == 0` is a `TypeError` (decision 55) | [author] |
+| `print(x)` as a command name | a `(` in the first word makes the line Python | [author] |
+| `type ls`, `import`: commands named like a Python keyword | `$ type ls`: the keyword would start Python | [agent] |
+| `$?` is the status | a status string in a command word; a `Result` in Python: `if $?:` means success, `$? == 0` is a `TypeError` | [author] |
 
 ## Fail loudly instead of guessing
 
@@ -59,9 +59,9 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
 | `x=3` alone sets a shell variable | an error, so a Python assignment without spaces does not silently do the wrong thing | |
 | `{a,b}`, `{1..5}` | same (the `bracex` library), but a brace command name, `*.{py,md}` without a match and more than 1000 words are errors | |
 | a glob as the command name | an error | |
-| a script goes on after a failure (without `set -e`) | a script stops at a failed statement, by `set -e`'s rule; `set` does not exist (decision 18) | [agent] |
-| `x=$(false)` gives an empty string | `$(…)` raises `CommandError`; `![cmd]` never raises (decision 18) | [agent] |
-| `if found && size > limit` | in Python text, `&&` and `\|\|` are errors with the hint `and`/`or` (decision 7) | [agent] |
+| a script goes on after a failure (without `set -e`) | a script stops at a failed statement, by `set -e`'s rule; `set` does not exist | [agent] |
+| `x=$(false)` gives an empty string | `$(…)` raises `CommandError`; `![cmd]` never raises | [agent] |
+| `if found && size > limit` | in Python text, `&&` and `\|\|` are errors with the hint `and`/`or` | [agent] |
 
 ## One way to do it
 
@@ -72,8 +72,8 @@ Forms that are left out because another one already covers them.
 | `` `cmd` `` | `$(cmd)`; backquotes are reserved | |
 | `cat <<EOF … EOF` | `cat <<< """…"""` (triple quotes span lines), or `cmd <\| value` | |
 | `$'a\tb'` (C escapes) | `@("a\tb")`; `"…"` keeps bash's rule (`"\d"` stays two characters) | |
-| `source script.sh` | `source-bash script.sh` loads its environment; `source` runs xoxo files (decisions 56, 100) | [agent] |
-| `history` | none: atuin, or the file `~/.local/state/xoxo/history` (decision 72) | [agent] |
+| `source script.sh` | `source-bash script.sh` loads its environment; `source` runs xoxo files | [agent] |
+| `history` | none: atuin, or the file `~/.local/state/xoxo/history` | [agent] |
 | `!!`, `!$` (history expansion) | none: `!!` is a literal word; Up and atuin recall lines | [agent] |
 
 ## Not built yet

@@ -4,7 +4,7 @@
     uv run python tools/gen_docs.py --check    exit 1 and name the stale files
     uv run python tools/gen_docs.py --pending  what waits for the author
 
-The TOML is the source (ARCHITECTURE.md section 16.1, decision 107). Standard library
+The TOML is the source (ARCHITECTURE.md section 16.1). Standard library
 only: this script is run by hand and by `tests/test_docs.py`, with nothing to install.
 """
 
@@ -125,10 +125,7 @@ def _cell(text: str) -> str:
 
 
 def _why(row: dict[str, Any]) -> str:
-    text = ", ".join(row["reasons"])
-    if row["decisions"]:
-        text += " " + " ".join(f"#{n}" for n in row["decisions"])
-    return text
+    return ", ".join(row["reasons"])
 
 
 def _table(rows: list[dict[str, Any]]) -> list[str]:
@@ -166,7 +163,7 @@ def render_md(data: dict[str, Any]) -> str:
         "",
         meta["intro"],
         "",
-        "**Why** gives the reasons, then the decisions (`#n`, in `ARCHITECTURE.md` section 17):",
+        "**Why** gives the reasons:",
         "",
     ]
     out += [f"- **{rid}**: {text}" for rid, text in REASONS.items()]
@@ -337,13 +334,11 @@ function card(r) {
   const tag = r.tag ? `<span class="tag tag-${r.tag}">[${r.tag}]</span>` : "";
   const topic = r.topic ? `<span class="topic">${md(r.topic)}</span>` : "";
   const notes = r.notes ? `<div class="meta">${md(r.notes)}</div>` : "";
-  const decisions = r.decisions.map((n) => "#" + n).join(" ");
   a.innerHTML = `<header>${topic}${r.unlearn ? '<span class="badge">to unlearn</span>' : ""}</header>
     <div class="cols"><div class="h">xonsh</div><div class="h second">xoxo</div>
     <div>${md(r.xonsh)}</div><div>${md(r.xoxo)}</div></div>${notes}
     <div class="meta">${tag}<span>${esc(DATA.statuses[r.status])}</span>
-    <span>${esc(dom ? dom.title : r.domain)}</span><span>${r.reasons.map(esc).join(", ")}</span>
-    <span>${esc(decisions)}</span></div>`;
+    <span>${esc(dom ? dom.title : r.domain)}</span><span>${r.reasons.map(esc).join(", ")}</span></div>`;
   return a;
 }
 
@@ -389,7 +384,8 @@ def render_html(data: dict[str, Any]) -> str:
         "statuses": STATUSES,
         "tags": TAGS,
         "rows": [
-            {"topic": "", "notes": "", "tag": "", "unlearn": False, **row}
+            {"topic": "", "notes": "", "tag": "", "unlearn": False}
+            | {k: v for k, v in row.items() if k != "decisions"}
             for row in data["row"]
         ],
     }

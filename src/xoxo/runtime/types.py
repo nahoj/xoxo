@@ -37,7 +37,7 @@ class Result:
 
     ``out`` and ``err`` are the captured streams, decoded and not stripped; reading
     one that was not captured is an error, not None (SPEC §4.3). The names follow
-    xonsh's ``CommandPipeline`` and Python's ``CompletedProcess`` (decision 54).
+    xonsh's ``CommandPipeline`` and Python's ``CompletedProcess``.
     """
 
     returncode: int  # last command; a signal n is 128+n
@@ -160,8 +160,8 @@ class Job:
 
 class CommandError(subprocess.CalledProcessError):
     """A failed command where failure is an error (`$(…)`, `|>`, scripts). A
-    ``CalledProcessError``, so that Python code that handles one handles this
-    (decision 51); ``.result`` is the ``Result``."""
+    ``CalledProcessError``, so that Python code that handles one handles this;
+    ``.result`` is the ``Result``."""
 
     def __init__(self, result: Result) -> None:
         # The slots, not the properties: a stream that was not captured is None here.

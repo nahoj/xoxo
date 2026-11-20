@@ -100,7 +100,7 @@ def handle_tab(
     readline_like: bool = False,
 ) -> None:
     """Tab: on an empty command name with no menu open, ask "Display all N
-    possibilities? (y or n)" first (decision 48); everywhere else prompt_toolkit's own
+    possibilities? (y or n)" first; everywhere else prompt_toolkit's own
     completion. With ``complete_style=READLINE_LIKE`` the candidates are printed
     above the prompt and prompt_toolkit asks its own question when they fill more
     than a screen."""
@@ -149,7 +149,7 @@ def make_bindings(
 
     @bindings.add("enter", filter=is_searching)
     def _(event: KeyPressEvent) -> None:
-        """Enter during ^R ends the search and runs the line found (decision 76)."""
+        """Enter during ^R ends the search and runs the line found."""
         accept_search()
         buffer = event.app.current_buffer
         buffer.cursor_position = len(buffer.text)

@@ -78,7 +78,7 @@ class _TolerantFileHistory(FileHistory):
 
 
 def make_history(path: Path) -> History:
-    """prompt_toolkit's ``FileHistory`` at ``path`` (decision 5); if the file cannot be
+    """prompt_toolkit's ``FileHistory`` at ``path``; if the file cannot be
     written, an ``InMemoryHistory`` and one line saying so. A save that fails later
     says so once and the session goes on. Neither keeps a private input
     (``is_private``)."""

@@ -45,7 +45,7 @@ def lower_module(mod: Module, src: SourceFile, *, interactive: bool) -> ast.Modu
 
     With ``interactive``, an expression statement of the module body is displayed;
     elsewhere it must have an effect (A§9.5). Outside the interactive top level a U
-    statement that must not fail is wrapped in ``Ops.check`` (A§9.5, decision 18).
+    statement that must not fail is wrapped in ``Ops.check`` (A§9.5).
     """
     tree = _Lowering(src, interactive=interactive).region(mod.body)
     assert isinstance(tree, ast.Module)

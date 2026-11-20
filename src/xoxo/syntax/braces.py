@@ -1,4 +1,4 @@
-"""Brace expansion, the parsing side (SPEC §5.3, ARCHITECTURE.md decision 109).
+"""Brace expansion, the parsing side (SPEC §5.3).
 
 A word with an unquoted `{` goes to the `bracex` library as one string: unquoted text as
 it is (a `\\` doubled, bracex eats an undoubled one), every other part (quoted text,

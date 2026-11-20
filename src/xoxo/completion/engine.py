@@ -35,8 +35,7 @@ class Engine:
     def empty_name_count(self, text: str, cursor: int) -> int | None:
         """How many names a command name with nothing typed would list (the commands
         and aliases, plus the statement keywords at a statement start), or None when
-        the cursor is not at such a name. No ranking: the shell asks before listing
-        (decision 48)."""
+        the cursor is not at such a name. No ranking: the shell asks before listing."""
         ctx = self.context(text, cursor)
         if not _is_empty_name(ctx):
             return None

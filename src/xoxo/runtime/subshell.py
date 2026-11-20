@@ -1,4 +1,4 @@
-"""A fork-less subshell (ARCHITECTURE.md §10.3, decision 42).
+"""A fork-less subshell (ARCHITECTURE.md §10.3).
 
 Python cannot fork a shell cheaply, so a subshell is the same process with the state a
 command can change taken back afterwards: the directory, the environment, the

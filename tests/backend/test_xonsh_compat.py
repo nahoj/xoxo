@@ -20,14 +20,14 @@ def test_xonsh_version_range(xonsh_session: XonshBackend) -> None:
 
 
 def test_xonsh_still_defines_a_history_alias() -> None:
-    """Decision 72: `XonshBackend` removes it; if xonsh drops it, notice."""
+    """`XonshBackend` removes it; if xonsh drops it, notice."""
     from xonsh.aliases import make_default_aliases
 
     assert "history" in make_default_aliases()
 
 
 def test_xonsh_still_defines_decorator_aliases() -> None:
-    """XonshBackend removes them (decision 64); a rename in xonsh would let some
+    """XonshBackend removes them; a rename in xonsh would let some
     through, so this says what to look for."""
     from xonsh.aliases import make_default_aliases
 
@@ -167,7 +167,7 @@ def test_unopenable_target_raises_xonsh_error(xonsh_session: XonshBackend) -> No
         )
 
 
-# What xonsh refuses at run time, which the parser refuses first (decision 46):
+# What xonsh refuses at run time, which the parser refuses first:
 # (commands as run_subproc takes them, message). Valid in bash, errors in xonsh; if
 # xonsh ever accepts one, the test fails and the limit can be dropped from the docs.
 REFUSED = [
@@ -208,7 +208,7 @@ def test_dup_orders_of_decision_28(xonsh_session: XonshBackend, tmp_path: Path) 
 
 
 def test_the_not_found_check_uses_the_function_xonsh_launches_with() -> None:
-    """Decision 70: `XonshBackend` asks `locate_executable` whether a command exists,
+    """`XonshBackend` asks `locate_executable` whether a command exists,
     which is what xonsh's `resolve_binary_loc` asks; the two must stay one function."""
     from xonsh.procs import executables, specs
 
@@ -230,7 +230,7 @@ def test_xonsh_prints_no_traceback_hint_when_the_variable_is_set(
     assert XSH.env["SUGGEST_COMMANDS"] is False
 
 
-# --- the job table that `jobs`, `fg` and `bg` read (decision 74) ---------------------
+# --- the job table that `jobs`, `fg` and `bg` read ---------------------
 
 
 def test_the_job_functions_xoxo_replaces_still_have_the_shape_it_relies_on() -> None:
@@ -267,7 +267,7 @@ def test_a_job_has_the_keys_and_statuses_xoxo_reads(
 
 
 def test_xonshs_cd_returns_the_triple_and_has_no_threading_attribute() -> None:
-    """Decision 75: the wrapper in `XonshBackend` relies on both."""
+    """The wrapper in `XonshBackend` relies on both."""
     from xonsh import dirstack
 
     assert not hasattr(dirstack.cd, "__xonsh_threadable__")
@@ -277,8 +277,7 @@ def test_xonshs_cd_returns_the_triple_and_has_no_threading_attribute() -> None:
 
 
 def test_the_builtins_xonsh_links_are_known() -> None:
-    """Completion leaves out the names `XSH.load` adds to `builtins` (except `aliases`,
-    decision 73); an xonsh upgrade that adds one shows here. A fresh process: in this
+    """Completion leaves out the names `XSH.load` adds to `builtins` (except `aliases`); an xonsh upgrade that adds one shows here. A fresh process: in this
     one xonsh may be loaded already, and the diff around `XSH.load` empty."""
     code = (
         "from xoxo.runtime.xonsh_backend import XonshBackend\n"

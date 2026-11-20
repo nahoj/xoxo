@@ -1,5 +1,4 @@
-"""The nesting plan of one-line nested blocks (ARCHITECTURE.md §8.1, decisions 92-95,
-102-104).
+"""The nesting plan of one-line nested blocks (ARCHITECTURE.md §8.1).
 
 ``plan`` reads the parser's tokens and says where the Python text needs a new line of
 its own: after a header colon that is followed by a compound statement (a *nest point*),
@@ -68,7 +67,7 @@ class _Statement:
     kind: str  # the compound keyword when it is a header, else ""
     colon: int  # token index of its HEADER_COLON, or -1
     after_colon: bool  # it follows a header colon
-    same_line: bool  # it follows a statement's last token: a clause (decision 102)
+    same_line: bool  # it follows a statement's last token: a clause
 
 
 class _Plan:
@@ -239,7 +238,7 @@ class _Plan:
 
     def same_line_clause(self, statement: _Statement, base: int) -> _Entry | None:
         """A clause after a statement of its line: the innermost header of the line
-        that takes it (decision 102); none: E4."""
+        that takes it; none: E4."""
         stack = self.stack
         keyword = self.tokens[statement.keyword]
         clause = statement.kind

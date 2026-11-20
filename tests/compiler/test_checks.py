@@ -1,4 +1,4 @@
-"""``check_function_side``: what cannot be inside a `$(…)` body (decision 26)."""
+"""``check_function_side``: what cannot be inside a `$(…)` body."""
 
 import ast
 

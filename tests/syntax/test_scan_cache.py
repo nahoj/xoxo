@@ -1,4 +1,4 @@
-"""``ScanCache`` gives the results of ``scan`` (A§7.1, decision 44)."""
+"""``ScanCache`` gives the results of ``scan`` (A§7.1)."""
 
 import pytest
 from hypothesis import example, given, settings

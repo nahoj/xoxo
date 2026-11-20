@@ -1,6 +1,6 @@
 """Background jobs that the interactive shell announced (ARCHITECTURE.md §12).
 
-Only `p &` at the prompt is announced (decision 66); a `!(p)` job is a value. The table
+Only `p &` at the prompt is announced; a `!(p)` job is a value. The table
 here holds what is needed to say, before a later prompt, that one ended: bash's line.
 """
 
@@ -78,7 +78,7 @@ class BackgroundJobs:
 
     def reap(self, backend: Backend) -> Sequence[str]:
         """The notice of each job that ended since the last call, oldest first. Reads
-        the statuses; `$?` is not touched (nothing waited for the job, decision 30)."""
+        the statuses; `$?` is not touched (nothing waited for the job)."""
         lines = []
         for job in [j for j in self._jobs if j.proc.done]:
             self._jobs.remove(job)

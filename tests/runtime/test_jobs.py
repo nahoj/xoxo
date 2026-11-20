@@ -1,4 +1,4 @@
-"""bash's job lines and `fg`/`bg` arguments (decision 74); the pure part."""
+"""bash's job lines and `fg`/`bg` arguments; the pure part."""
 
 import re
 

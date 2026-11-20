@@ -94,7 +94,7 @@ _PIPELINE_ENDS = frozenset(
 _TAIL_ENDS = _PIPELINE_ENDS | {Tok.AMP}
 # A pipeline after `|$` may stand in a P bracket, whose closer ends it too.
 _U_ENDS = _TAIL_ENDS | {Tok.PY_CLOSE}
-# The list contexts whose last operand must end in a command (decision 57).
+# The list contexts whose last operand must end in a command.
 _VALUE_FORMS = frozenset({"capture", "result", "job"})
 # The closer of each form that takes capture flags.
 _CLOSERS_OF = {"$(": ")", "![": "]", "!(": ")", "(": ")"}
@@ -378,7 +378,7 @@ class _Parser:
 
     def _background(self, ulist: UList, amp: Token) -> UList:
         """`p &`: the statement starts the pipeline in the background. Only one
-        pipeline of commands can (decision 8): no list, group, value pipe or `!`."""
+        pipeline of commands can: no list, group, value pipe or `!`."""
         if not _commands_only(_single_pipeline(ulist)):
             raise self._fail(
                 amp,
@@ -873,7 +873,7 @@ def _commands_only(pipeline: UPipeline | None) -> TypeGuard[UPipeline]:
 
 
 def _lone_subst_pipeline(ulist: UList) -> UPipeline | None:
-    """The pipeline of a statement that is `@(x)` and nothing else (decision 34)."""
+    """The pipeline of a statement that is `@(x)` and nothing else."""
     if (pipeline := _single_pipeline(ulist)) is None:
         return None
     match pipeline:

@@ -143,7 +143,7 @@ ERRORS = [
     ("> f; ls", "missing command", (0, 3)),
     ("a | 2> f", "missing command", (4, 8)),
     ("\\", "missing command", (0, 1)),
-    # what xonsh refuses at run time (decision 46)
+    # what xonsh refuses at run time
     (
         "echo o 1>&2 | cat",
         "redirecting stdout before a pipe: not implemented yet",
@@ -352,7 +352,7 @@ def test_groups(text: str, expected: str) -> None:
 
 
 def test_a_group_may_redirect_what_a_command_may_not() -> None:
-    """Decision 46 is about xonsh's commands: xoxo swaps the fds of a group itself."""
+    """The rule on redirected pipeline stages is about xonsh's commands: xoxo swaps the fds of a group itself."""
     parse(SourceFile("t", "(a) > f 2> g 2>&1"))
 
 
@@ -458,7 +458,7 @@ def test_the_region_of_a_chain_starts_at_its_pipeline() -> None:
     assert isinstance(region.pieces[0], nodes.Hole)
 
 
-# Capture forms (T6.8, decision 57): `(result …)`, `(job …)`, `(capture …)`; the streams
+# Capture forms (T6.8): `(result …)`, `(job …)`, `(capture …)`; the streams
 # are shown when they are not the form's default (`$(`: out; `![`, `!(`: none).
 FORM_TABLE = [
     ("![make]", "(module (result (ulist:result (pipe (cmd make)))))"),
@@ -537,7 +537,7 @@ FORM_ERRORS = [
     ("echo !(ls)", "`![…]` and `!(…)` are not words",
      "a Result or a Job is not an argument; use `$(…)` for the output", (5, 7)),
     ("ls >", "`>` needs a target", None, (3, 4)),
-    # xonsh's forms (decisions 52, 61)
+    # xonsh's forms
     ("echo $[ls]", "`$[…]` is xonsh's form",
      "write the command alone, or `$ cmd` where a value is expected", (5, 7)),
     ("$[ls]", "`$[…]` is xonsh's form",
@@ -823,7 +823,7 @@ REDIRECTIONS = [
     ("ls >&2", cmd("ls", "(redir 1 dup 2)")),
     ("ls >f", cmd("ls", "(redir 1 > f)")),  # no space needed
     ("echo x>f", cmd("echo", "x", "(redir 1 > f)")),
-    # not xonsh's named redirections (decision 61): another word, quoted, spaced, an fd
+    # not xonsh's named redirections: another word, quoted, spaced, an fd
     ("echo e >f", cmd("echo", "e", "(redir 1 > f)")),
     ("echo 'e'>f", cmd("echo", "(word 'e')", "(redir 1 > f)")),
     ("echo x2> f", cmd("echo", "x2", "(redir 1 > f)")),

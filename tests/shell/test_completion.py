@@ -228,7 +228,7 @@ def test_start_builds_the_completer_and_warms_it_up_once() -> None:
     assert warmed == ["up"]
 
 
-# --- Tab on an empty command name (decision 48) ----------------------------------
+# --- Tab on an empty command name ----------------------------------
 
 
 class Recording(XoxoCompleter):

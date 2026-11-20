@@ -139,7 +139,7 @@ def _variable(name: str, env: ExpandEnv) -> str:
 def _tilde(parts: Sequence[Part], env: ExpandEnv) -> Sequence[Part]:
     """Replace each tilde prefix of the bare parts by the home directory, which is
     then no glob pattern: a `~`, `~/…` or `~user/…` at the start of the word and one
-    after any unquoted `=` (`--prefix=~/x`, decision 59). Elsewhere `~` is text."""
+    after any unquoted `=` (`--prefix=~/x`). Elsewhere `~` is text."""
     if not any(p[0] == "bare" and "~" in str(p[1]) for p in parts):
         return parts
     expanded: list[Part] = []

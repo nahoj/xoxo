@@ -56,8 +56,7 @@ class CmdArg:
     span: Span
     # `--opt=value`, `a=b`: where the value starts in ``prefix`` (just after the first
     # unquoted `=` that is not the word's first character), else 0. Paths complete the
-    # value only; ``value_tilde``: it starts with a `~` that is the home directory
-    # (decision 59).
+    # value only; ``value_tilde``: it starts with a `~` that is the home directory.
     value_start: int = 0
     value_tilde: bool = False
 

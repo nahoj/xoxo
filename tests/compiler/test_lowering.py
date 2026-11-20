@@ -53,7 +53,7 @@ GOLDEN = [
     ("ls *.py", "O.run([O.cmd(['ls', O.word(('bare', '*.py'))])])"),
     ("echo ~/x", "O.run([O.cmd(['echo', O.word(('bare', '~/x'))])])"),
     ("echo ~", "O.run([O.cmd(['echo', O.word(('bare', '~'))])])"),
-    # a `~` after an unquoted `=` is not a constant either (decision 59)
+    # a `~` after an unquoted `=` is not a constant either
     ("echo --prefix=~/x", "O.run([O.cmd(['echo', O.word(('bare', '--prefix=~/x'))])])"),
     ("echo a=\\~", "O.run([O.cmd(['echo', 'a=~'])])"),
     ("echo 'a='~", "O.run([O.cmd(['echo', 'a=~'])])"),  # the `=` is quoted
@@ -1002,7 +1002,7 @@ NESTED_GOLDEN = [
         "if a:\n    O.check(O.run([O.cmd(['ls'])]))",
     ),
     ("if a: if b: x()\nelse: y()", "if a:\n    if b:\n        x()\nelse:\n    y()"),
-    (  # a clause on the same line: the innermost header that takes it (decision 102)
+    (  # a clause on the same line: the innermost header that takes it
         "if a: if b: x() else: y()",
         "if a:\n    if b:\n        x()\n    else:\n        y()",
     ),
@@ -1122,7 +1122,7 @@ def run_as(
     return backend
 
 
-# Failure rules (decision 18, A§9.5): (source, statuses, raises at the prompt, in a
+# Failure rules (A§9.5): (source, statuses, raises at the prompt, in a
 # script). `$?` is set either way; only a statement that must not fail raises.
 FAILURES = [
     ("false", [(1,)], False, True),  # U statement
@@ -1141,7 +1141,7 @@ FAILURES = [
     ("false |> len", [(1,)], True, True),  # a chain ending in P
     ("@ x = $(echo) |> len", [(1,)], True, True),
     ("cat <| 'x'", [(1,)], False, True),  # `p <| x`
-    ("@ 'x' |$ cat", [(1,)], False, True),  # `|$` as a P statement (decision 63)
+    ("@ 'x' |$ cat", [(1,)], False, True),  # `|$` as a P statement
     ("@ str(1) |$ cat", [(1,)], False, True),
     ("(false; echo in) || echo x", [(1,), (0,)], False, False),  # group lists: last operand only
     ("(false; echo in) && echo x", [(1,), (0,), (0,)], False, False),
@@ -1168,7 +1168,7 @@ def test_failure_rules(
             run_as(text, statuses, interactive=interactive)
 
 
-# Display (decision 21), at the prompt: (source, statuses, stdout, what is printed)
+# Display, at the prompt: (source, statuses, stdout, what is printed)
 DISPLAYS = [
     ("@ 1 + 1", [], b"", "2\n"),  # a P expression
     ("@ None", [], b"", ""),

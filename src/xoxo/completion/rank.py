@@ -9,7 +9,7 @@ _HIDDEN = ("_", ".")
 
 def tier(name: str, prefix: str) -> int | None:
     """How ``name`` matches ``prefix``: 0 for an exact-case prefix, 1 when only the case
-    differs, None for no match. Smart case (decision 86): a prefix with no uppercase
+    differs, None for no match. Smart case: a prefix with no uppercase
     letter also matches case-insensitively; one with an uppercase letter matches
     exactly."""
     if name.startswith(prefix):

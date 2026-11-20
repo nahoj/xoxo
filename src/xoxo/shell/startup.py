@@ -17,7 +17,7 @@ from xoxo.shell.execute import open_script, run_source, source_file
 def start_session(*, interactive: bool, rc: bool) -> Session:
     """Create the namespace, the xonsh backend and the session.
 
-    ``rc`` says whether to run ``rc.xo``: only an interactive shell does (decision 65).
+    ``rc`` says whether to run ``rc.xo``: only an interactive shell does.
     ``exit N`` in the rc file raises ``SystemExit`` out of here.
     """
     namespace = {"__name__": "__main__", "__builtins__": builtins}

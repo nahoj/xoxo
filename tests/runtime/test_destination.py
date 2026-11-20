@@ -193,7 +193,7 @@ def test_stderr_follows_stdout_when_the_dup_comes_after(tmp_path: Path) -> None:
 def test_a_dup_before_the_redirection_keeps_stderr_where_it_was(
     tmp_path: Path,
 ) -> None:
-    """`2>&1 > f` (decision 50): stderr is the old stdout, stdout is the file."""
+    """`2>&1 > f`: stderr is the old stdout, stdout is the file."""
     outer, out = tmp_path / "outer", tmp_path / "out"
     with destination([w(1, outer)]), destination([dup(2, 1), w(1, out)]):
         sh("echo o; echo e >&2")

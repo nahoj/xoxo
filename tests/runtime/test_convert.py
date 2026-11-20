@@ -88,7 +88,7 @@ def test_to_args_errors_name_the_type(value: object, word: str) -> None:
         to_args(value)
 
 
-# `to_scalar` is the scalar rows only: inside "…" a list is an error (decision 14).
+# `to_scalar` is the scalar rows only: inside "…" a list is an error.
 SCALARS = [
     ("a", "a"), (Path("p"), "p"), (b"b", "b"), (7, "7"), (0.5, "0.5"), (FsPath(), "/fs/path"),
 ]  # fmt: skip

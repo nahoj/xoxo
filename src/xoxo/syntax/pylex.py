@@ -5,8 +5,7 @@ inside strings never confuse the modes. The rules are the newest Python's
 (PEP 701, PEP 750; an older `ast.parse` then rejects a t-string): f-strings and
 t-strings may nest strings, reuse their own quote and hold replacement fields inside
 the fields' format specs. They are fixed here, not taken from the running interpreter,
-so that the mode of the text after a string never depends on the Python version
-(decision 6).
+so that the mode of the text after a string never depends on the Python version.
 """
 
 import re

@@ -223,7 +223,7 @@ class Ops:
                 return [Redirect(fd, "w", word)]
             case ">>":
                 return [Redirect(fd, "a", word)]
-            case "&>":  # stderr goes wherever stdout does (decision 28)
+            case "&>":  # stderr goes wherever stdout does
                 return [Redirect(1, "w", word), Redirect(2, "dup", 1)]
             case "&>>":
                 return [Redirect(1, "a", word), Redirect(2, "dup", 1)]
@@ -239,7 +239,7 @@ class Ops:
         """A command from expanded words: a word that expanded to a list is flattened.
 
         ``redirects`` are the results of ``redir``, in the order written. Each ``env``
-        value must be exactly one string (decision 45).
+        value must be exactly one string.
         """
         words = [
             w for item in argv for w in ([item] if isinstance(item, str) else item)
@@ -294,7 +294,7 @@ class Ops:
         """`p &`, `!(p)`: start the pipeline in the background and return its ``Job``.
 
         ``announce`` (`p &`): on an interactive session print `[N] PID` and record the
-        job, so that the shell says before a later prompt that it ended (decision 66).
+        job, so that the shell says before a later prompt that it ended.
 
         Steps (1)-(3) of ``run``; the job's ``wait`` does the rest: it reads and deletes
         the temp files, builds the ``Result`` and sets ``$?``, once (A§10.1). The job
@@ -327,7 +327,7 @@ class Ops:
         return Job(plan.display, finish, lambda: proc.done)
 
     def _report_not_found(self, proc: Proc, plan: _Plan) -> None:
-        """Write the not-found line where the command's stderr goes (decision 73),
+        """Write the not-found line where the command's stderr goes,
         before the plan's files are read, so that a capture sees it."""
         if proc.not_found is None:
             return
@@ -382,7 +382,7 @@ class Ops:
             raise TypeError(f"`$(…)` must end in a command, not {type(value).__name__}")
         if not value:
             # The error holds what the capture read; `$?` stays the pipeline's own
-            # result (decision 78).
+            # result.
             kept = (text, None) if streams != "err" else (None, text)
             raise CommandError(
                 Result(value.returncode, value.pipestatus, kept[0], kept[1], value.cmd)
@@ -482,7 +482,7 @@ class Ops:
 
     def check[T](self, value: T) -> T:
         """``value``, or a ``CommandError`` when it is a failed ``Result``: what a
-        statement that must not fail is wrapped in (A§9.5, decision 18)."""
+        statement that must not fail is wrapped in (A§9.5)."""
         if isinstance(value, Result) and not value:
             raise CommandError(value)
         return value

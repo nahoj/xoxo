@@ -146,7 +146,7 @@ class _ExitedProc:
 
 
 def _not_found(argv: Sequence[str]) -> bool:
-    """Whether xonsh would find nothing to run for ``name`` (decision 70), by its own
+    """Whether xonsh would find nothing to run for ``name``, by its own
     rules: an alias; else `locate_executable`, which looks at the file itself for a
     name with a `/` and in `$PATH` otherwise. A path that exists but cannot be run (a
     directory, no exec bit) is left to xonsh, whose "permission denied" says so."""
@@ -275,7 +275,7 @@ def _bg_alias(args: Sequence[str], stdin: Any = None) -> tuple[Any, ...]:
 
 
 def _wrap_cd(xonsh_cd: Any) -> Any:
-    """xonsh's `cd` with bash's two differences on `cd -` (decision 75): it prints the
+    """xonsh's `cd` with bash's two differences on `cd -`: it prints the
     new directory, and before any `cd` (`$OLDPWD` unset, empty or `.`, xonsh's start
     value) it says `cd: OLDPWD not set` with status 1. Everything else, messages and
     statuses, is xonsh's."""
@@ -306,7 +306,7 @@ class XonshBackend:
         before = set(vars(builtins))
         XSH.load(ctx=namespace, execer=Execer(filename="<xonsh>"))
         # What xonsh links into `builtins` for its own shell: usable, not offered by
-        # completion. `aliases` is the way to define an alias (decision 73).
+        # completion. `aliases` is the way to define an alias.
         self._builtins = frozenset(set(vars(builtins)) - before - {"aliases"})
         # These two change what a "hiddenobject" pipeline does.
         XSH.env["XONSH_SUBPROC_CMD_RAISE_ERROR"] = False
@@ -315,24 +315,24 @@ class XonshBackend:
         # background job it starts when it thinks it is.
         XSH.env["XONSH_INTERACTIVE"] = False
         # xonsh's decorator aliases (`@thread`, `@json`, …) are not part of xoxo
-        # (decisions 58, 64): not run, not offered as command names.
+        #: not run, not offered as command names.
         for name in [n for n in XSH.aliases if str(n).startswith("@")]:
             del XSH.aliases[name]
-        # xonsh's `history` only says that its backend is not ready (decision 72):
+        # xonsh's `history` only says that its backend is not ready:
         # xoxo has none, and the not-found line points to prompt_toolkit's.
         XSH.aliases.pop("history", None)
-        # `source` is xoxo's (`define_source`, decision 100): `source-xonsh` is the name
+        # `source` is xoxo's (`define_source`): `source-xonsh` is the name
         # that keeps meaning "a xonsh file".
         XSH.aliases["source-xonsh"] = XSH.aliases["source"]
         _install_silent_job_print()
         _install_locked_waitpid()
-        # bash's words for the job table (decision 74); fg and bg keep xonsh's
+        # bash's words for the job table; fg and bg keep xonsh's
         # threading attributes (`fg` is unthreadable: it takes the terminal).
         XSH.aliases["cd"] = _wrap_cd(XSH.aliases["cd"])
         XSH.aliases["jobs"] = _jobs_alias
         XSH.aliases["fg"] = _fg_alias
         XSH.aliases["bg"] = _bg_alias
-        # xonsh's suggestions go with its message, which is replaced (decision 70).
+        # xonsh's suggestions go with its message, which is replaced.
         XSH.env["SUGGEST_COMMANDS"] = False
         # Setting it by hand also stops xonsh's "For full traceback set …" line.
         XSH.env["XONSH_SHOW_TRACEBACK"] = False

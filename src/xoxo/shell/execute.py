@@ -31,7 +31,7 @@ def run_source(
     """Compile and run ``src``; return the exit status of ``$?`` afterwards.
 
     An uncaught exception is reported and gives 1, except a failed command (a
-    ``CommandError``), which gives its own status (decision 49). `exit N` raises
+    ``CommandError``), which gives its own status. `exit N` raises
     ``SystemExit``, which the caller handles (see ``exit_status``). ``hint`` is one more
     line printed after the report of a syntax error.
     """
@@ -50,7 +50,7 @@ def run_source(
 
 def _status_after(error: Exception) -> Result | None:
     """What `$?` becomes after an error reported at the interactive top level, or None
-    to leave it (decision 67, interim: the author may choose another rule; this is the
+    to leave it (interim: the author may choose another rule; this is the
     one function to change). A run-time error that is not a failed command is
     `<returncode=1>`; a failed command's ``Result`` is already `$?`; a syntax error ran
     nothing."""
@@ -81,7 +81,7 @@ def run_file(session: Session, path: str, argv: list[str]) -> int:
 
 
 def source_file(session: Session, args: Sequence[str]) -> int:
-    """`source FILE [ARGS…]`: run a xoxo file in the session (decision 100).
+    """`source FILE [ARGS…]`: run a xoxo file in the session.
 
     Status 2 without a file (bash's words), 1 for an unreadable one, else the status
     of the file as a script. With ARGS, ``sys.argv`` is ``[FILE, *ARGS]`` meanwhile.
@@ -111,7 +111,7 @@ def source_file(session: Session, args: Sequence[str]) -> int:
 
 
 def run_stdin(session: Session) -> int:
-    """Read standard input to the end and run it as the script `<stdin>` (decision 69),
+    """Read standard input to the end and run it as the script `<stdin>`,
     with ``sys.argv = ["<stdin>"]``."""
     sys.argv = ["<stdin>"]
     text = sys.stdin.read()
@@ -129,7 +129,7 @@ def guarded(session: Session, run: Callable[[], int]) -> int:
 
 
 def interrupted(session: Session | None) -> NoReturn:
-    """^C in a script (decision 68, interim: what bash does): print nothing, remove the
+    """^C in a script (interim: what bash does): print nothing, remove the
     session's temp dir (if there is a session yet), and die of SIGINT so that the caller
     sees the signal (and a calling loop can stop). The author's other options: one line
     `^C` and `exit(130)`, or Python's traceback."""

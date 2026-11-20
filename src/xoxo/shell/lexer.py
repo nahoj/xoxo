@@ -62,7 +62,7 @@ def fragment_style(cls: str) -> str:
 
 
 class XoxoLexer(Lexer):
-    """Colors the buffer by its scan: no runtime state, no parser (decision 84)."""
+    """Colors the buffer by its scan: no runtime state, no parser."""
 
     def __init__(self, cache: ScanCache) -> None:
         self._cache = cache

@@ -3,7 +3,7 @@
 Only ``argparse``, ``sys`` and the version are imported at module level: everything
 else is imported by ``main`` inside the ``KeyboardInterrupt`` guard, so that a ^C in the
 first moments (a script's start) is a silent death by SIGINT and not a traceback from
-an import (decision 68), and ``--version`` stays fast and needs no xonsh.
+an import, and ``--version`` stays fast and needs no xonsh.
 """
 
 import argparse
@@ -89,7 +89,7 @@ def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
         return _repl(options)
     session = start_session(interactive=False, rc=False)
     _catch_sigint()  # the session creates its temp dir lazily: nothing to clean before
-    if not has_source:  # decision 69: a script on standard input
+    if not has_source:  # a script on standard input
         return guarded(session, lambda: run_stdin(session))
     if options.code is None:
         return guarded(session, lambda: run_file(session, options.file, options.args))

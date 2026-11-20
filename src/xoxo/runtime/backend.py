@@ -20,7 +20,7 @@ class Proc(Protocol):
 
     not_found: int | None
     """The index of the first command the runtime could not find (nothing was
-    started, every status is 127), or None. The caller says so (decision 73)."""
+    started, every status is 127), or None. The caller says so."""
 
     def wait(self) -> tuple[int, ...]:
         """Wait; per-command statuses (signal n is 128+n, not started 127)."""
@@ -69,7 +69,7 @@ class Backend(Protocol):
 
     def define_source(self, run: Callable[[Sequence[str]], int]) -> None:
         """Make `source ARGS…` call ``run(ARGS)`` and take its status: xoxo's own
-        `source` (decision 100). The text of its messages is the runner's."""
+        `source`. The text of its messages is the runner's."""
         ...
 
     def runtime_builtins(self) -> frozenset[str]:

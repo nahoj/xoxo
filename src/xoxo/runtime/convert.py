@@ -23,7 +23,7 @@ def _is_scalar(value: object) -> bool:
 def to_scalar(value: object) -> str:
     """One argument from a `str`, path, `bytes`, `int` or `float` (SPEC §8.1).
 
-    This is the conversion inside `"…"`, where a list is an error (decision 14).
+    This is the conversion inside `"…"`, where a list is an error.
     """
     if isinstance(value, str):
         return value

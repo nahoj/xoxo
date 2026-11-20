@@ -237,7 +237,7 @@ class PySubst:
 
 @dataclass(frozen=True, slots=True)
 class Brace:
-    """A word's brace expansion (SPEC §5.3, decision 109): one word per alternative,
+    """A word's brace expansion (SPEC §5.3): one word per alternative,
     left to right. It stands for the whole word, each alternative being the parts of one
     word that bracex gave."""
 

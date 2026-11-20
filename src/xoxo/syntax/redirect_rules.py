@@ -1,4 +1,4 @@
-"""Redirections that xonsh refuses at run time, found at compile time (decision 46).
+"""Redirections that xonsh refuses at run time, found at compile time.
 
 A pipeline of commands passes the checks when no command redirects stdout and is
 followed by a pipe, none redirects stdin and follows a pipe, and no command redirects

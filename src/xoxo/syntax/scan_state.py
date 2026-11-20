@@ -61,7 +61,7 @@ class ScanState:
         # The mode of a statement that starts on the current line (indentation rule).
         self.line_default = default
         # The mode the last statement started in: a `;` gives it to the next one on the
-        # line (decision 53). Not in a checkpoint: a line start sets it again.
+        # line. Not in a checkpoint: a line start sets it again.
         self.statement_mode = default
         # What ended the previous statement of the line: a header colon (with its
         # header word) or a `;`; None at a line start (M9, A§7.3). Like
@@ -69,7 +69,7 @@ class ScanState:
         # statement being read began: a header colon tells there what it follows.
         self.after_stmt: tuple[Tok, str] | None = None
         self.follows: tuple[Tok, str] | None = None
-        # Whether the logical line has had a header colon (decisions 102, 105): a
+        # Whether the logical line has had a header colon: a
         # clause may then follow a statement, and a clause word is no command word.
         # Reset at a line start; not in a checkpoint.
         self.line_colon = False

@@ -33,7 +33,7 @@ def test_operators(text: str, expected: str) -> None:
     assert show(text) == expected
 
 
-# `|$` is an operator only before whitespace; `?` is a glob character (decision 57).
+# `|$` is an operator only before whitespace; `?` is a glob character.
 CONTEXT_SENSITIVE = [
     ("ls |$PAGER", f"{S} W_TEXT[ls] PIPE[|] VAR[$PAGER]"),
     ("ls |$ pager", f"{S} W_TEXT[ls] UPIPE[|$] W_TEXT[pager]"),
@@ -107,7 +107,7 @@ def test_ampersand_followed_by_text_is_an_error() -> None:
     )
 
 
-# --- a `>`, `2>` or `&>` with no target is an error (decision 57: no captures) -------
+# --- a `>`, `2>` or `&>` with no target is an error (no target-less captures) -------
 
 UNTARGETED = [
     ("make >", f"{S} W_TEXT[make] REDIR[>] ERROR[>]"),

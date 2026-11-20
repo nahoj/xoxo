@@ -1,4 +1,4 @@
-"""Static rules on the Python AST (ARCHITECTURE.md §9.5, decision 26).
+"""Static rules on the Python AST (ARCHITECTURE.md §9.5).
 
 Outside the interactive top level an expression statement must do something (it is a
 call, an `await`, a `yield`, a string or `...`): a bare `make` or `ls -la` is a mistake

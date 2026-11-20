@@ -102,7 +102,7 @@ REGRESSIONS = [
     # the look-ahead of rule 4 stops at the line end, also inside a quote
     ("'\n'x = $(ls)", Mode.U),
     ('"""a\nb""" = 1', Mode.U),
-    # rule 6 (a call in the first word) against rule 4's P2 error (decision 71)
+    # rule 6 (a call in the first word) against rule 4's P2 error
     ("f(a, b)$(x = $(ls)", Mode.U),
     ('print(1, 2, sep = "-")', Mode.U),
 ]
@@ -142,7 +142,7 @@ def test_scanning_always_terminates_and_stays_in_order(text: str) -> None:
         for token in result.tokens:
             assert token.start <= token.end <= len(text)
             if token.kind.name == "ERROR":
-                # An ERROR may cover text that tokens follow: `@$(` (decision 52) is
+                # An ERROR may cover text that tokens follow: `@$(` is
                 # reported over three characters while its `$(` is still scanned.
                 position = max(position, token.start)
             elif token.diagnostic is None or token.start >= position:

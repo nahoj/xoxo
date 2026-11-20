@@ -6,7 +6,7 @@ runtime state: the same text gives the same context whatever PATH, the namespace
 the files are (completion criterion P1).
 
 ``Analyzer`` keeps the scan of the previous call, so a keystroke costs the statement
-it edits, not the buffer (decision 44): the readers walk only the tokens after the
+it edits, not the buffer: the readers walk only the tokens after the
 last checkpoint.
 """
 
@@ -50,7 +50,7 @@ from xoxo.syntax.tokens import (
 
 
 class Analyzer:
-    """``analyze`` that resumes the scan of the last text (A§13.8, decision 44)."""
+    """``analyze`` that resumes the scan of the last text (A§13.8)."""
 
     def __init__(self, cache: ScanCache | None = None) -> None:
         # The REPL shares its cache with the highlighting lexer (A§13.7).

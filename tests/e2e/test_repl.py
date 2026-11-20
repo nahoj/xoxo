@@ -168,7 +168,7 @@ def test_the_block_of_a_nested_header_is_indented_past_its_column(
     capfd: pytest.CaptureFixture[str],
     tmp_path: Path,
 ) -> None:
-    """T12.4, decision 103: the next line starts at the innermost header's column plus
+    """T12.4: the next line starts at the innermost header's column plus
     four (`for` is at column 20 in the line, so 24)."""
     path = tmp_path / "hostname"
     path.write_text("somehost\n")
@@ -734,7 +734,7 @@ def test_a_background_job_is_announced_and_reported_when_it_ends(
     assert second == "[1]+  Done                    sleep 0.2"
 
 
-# --- `$?` after an error at the prompt (T7.7, decision 67 interim) ----------------------
+# --- `$?` after an error at the prompt (T7.7, interim) ----------------------
 
 # (inputs, what `@ $?` shows afterwards)
 STATUS_AFTER_ERRORS = [
@@ -779,7 +779,7 @@ def test_command_not_found_is_one_line_in_the_repl(
 def test_a_python_name_used_as_a_command_gets_a_hint(
     repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
 ) -> None:
-    """Decision 73: the line, its hint, then the value pipe's own error (decision 18)."""
+    """The line, its hint, then the value pipe's own error."""
     shell, pipe = repl
     pipe.send_text(f"x = [1]{ENTER}x |> len{ENTER}{CTRL_D}")
     shell.run()
@@ -793,7 +793,7 @@ def test_a_python_name_used_as_a_command_gets_a_hint(
 def test_there_is_no_history_command(
     repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
 ) -> None:
-    """Decision 72: not-found with its hint; `$?` is 127."""
+    """Not-found with its hint; `$?` is 127."""
     shell, pipe = repl
     pipe.send_text(f"history{ENTER}@ $?{ENTER}{CTRL_D}")
     shell.run()

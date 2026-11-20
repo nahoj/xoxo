@@ -94,7 +94,7 @@ RULE_2_3 = [
     ("@x", Mode.U, "STMT_P DECORATOR_AT"),
     ("@1", Mode.U, "STMT_U"),
     ("@ ", Mode.U, "STMT_P OPEN_P"),
-    # `@ ` before a compound header (S§2: valid everywhere), decision 91
+    # `@ ` before a compound header (S§2: valid everywhere)
     ("@ if True: $ echo hi", Mode.U, "STMT_P OPEN_P STMT_U OPEN_U"),
     ("@ x: int = 1", Mode.U, "STMT_P OPEN_P"),
     ("@ ifx = 1", Mode.U, "STMT_P OPEN_P"),
@@ -173,7 +173,7 @@ def test_assignment_look_ahead_needs_the_whole_operator() -> None:
     assert marks("x", stop=1) == "STMT_U"
 
 
-# Rule 6, the `![` and `!(` half (decision 57): a first word that makes a process object.
+# Rule 6, the `![` and `!(` half: a first word that makes a process object.
 PROCESS_FORMS = [
     ("![make]", Mode.U, "STMT_P"),
     ("!(make)", Mode.U, "STMT_P"),
@@ -193,7 +193,7 @@ def test_rule_6_process_forms(text: str, default: Mode, expected: str) -> None:
     assert marks(text, default) == expected
 
 
-# Rule 6, its `(` half (decision 41): a first word that holds a `(` is a call.
+# Rule 6, its `(` half: a first word that holds a `(` is a call.
 CALLS = [
     ('print("hi")', Mode.U, "STMT_P"),
     ("os.getcwd()", Mode.U, "STMT_P"),
@@ -220,7 +220,7 @@ def test_rule_6_calls(text: str, default: Mode, expected: str) -> None:
     assert marks(text, default) == expected
 
 
-# After a `;` the next statement is of the mode of the one before (decision 53).
+# After a `;` the next statement is of the mode of the one before.
 AFTER_SEMICOLON = [
     ("@ x = 3; print(x)", Mode.U, "STMT_P OPEN_P STMT_P"),
     ("@ x = 3; ls", Mode.U, "STMT_P OPEN_P STMT_P"),
@@ -472,7 +472,7 @@ def test_positions(text: str, default: Mode, expected: str) -> None:
     assert marks(text, default) == expected
 
 
-# --- after a header colon or a `;` (M9, T9.2, decision 91) -----------------------------
+# --- after a header colon or a `;` (M9, T9.2) -----------------------------
 
 # (text, message, the text under the error's span); the clauses, `case`, compound
 # statements after `;`, decorators and what follows a `match` header.
@@ -516,7 +516,7 @@ def test_the_hint_of_a_clause_after_a_semicolon_says_to_drop_it() -> None:
     assert diagnostic.hint and "next line" in diagnostic.hint
 
 
-# Decision 105: (text, the text under the error's span) for a clause word that is a
+# (text, the text under the error's span) for a clause word that is a
 # word of a command on a line with a header colon.
 CLAUSE_WORDS = [
     ("if a: $ make else: echo no", "else:"),
@@ -561,7 +561,7 @@ def test_a_clause_word_that_is_only_a_word(text: str) -> None:
 
 
 NOT_MISPLACED = [
-    "if a: x() else: y()",  # a clause after a statement (T12.2, decision 102)
+    "if a: x() else: y()",  # a clause after a statement (T12.2)
     "sleep 1 & for x in y: z()",  # the `&` error of review P5, no other
     "if a: case(x)", "if a: match(y)", "x = 1; match(y)", "if a: case = 1",
     "if a: match = {}", "if a: @ x()", "if a: @ if b: x()", "@ if a: $ ls", "if a: if b: x()", "with a: for b in c: d()",
@@ -588,7 +588,7 @@ def test_a_clause_on_its_own_line_is_not_misplaced_after_an_earlier_line() -> No
 
 
 # A clause after a statement starts a statement of its own, with no separator token
-# (T12.2, decision 102): (text, the statement markers and header colons).
+# (T12.2): (text, the statement markers and header colons).
 SP, HC = "STMT_P", "HEADER_COLON"
 AFTER_STATEMENT = [
     ("if a: if b: x() else: y()", f"{SP} {HC} {SP} {HC} {SP} {SP} {HC} {SP}"),
@@ -655,7 +655,7 @@ def test_a_backslash_that_is_not_after_a_colon_is_unchanged() -> None:
     assert marks("ls \\\n  -la") == "STMT_U"
 
 
-# The mode of each statement of a nested line (decisions 53, 94 (a)).
+# The mode of each statement of a nested line (94 (a)).
 NESTED_MODES = [
     ("if a: for f in fs: $ wc -l @(f); echo done", "STMT_P STMT_P STMT_U OPEN_U STMT_U"),
     ("if $ test -d x: $ cd x; make", "STMT_P OPEN_U STMT_U OPEN_U STMT_U"),

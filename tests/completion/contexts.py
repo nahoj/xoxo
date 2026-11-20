@@ -231,7 +231,7 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("45", f"ls -la \\\n --colo{CURSOR}", arg("ls", "-la", "--colo", prefix="--colo")),
     ("45", f"ls |\n gr{CURSOR}", name("gr")),
     ("46", f"def f(): $ make && git pu{CURSOR}", arg("git", "pu", prefix="pu")),
-    # after header colons (M9, decision 91): a `$ ` statement after a colon is U
+    # after header colons (M9): a `$ ` statement after a colon is U
     ("91", f"if a: if b: $ gi{CURSOR}", name("gi")),
     ("91", f"for f in fs: if f: $ wc -l {CURSOR}", arg("wc", "-l", "")),
     ("91", f"if $ test -d x: for f in $(ls {CURSOR}", arg("ls", "")),
@@ -351,11 +351,11 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("-", f"if x:\n    {CURSOR}", names()),
     ("-", f"if x:\n    y = os.{CURSOR}", attr("os")),
     ("-", f"if x: {CURSOR}", names()),
-    # after header colons (M9, decision 91): the default after a colon is P
+    # after header colons (M9): the default after a colon is P
     ("91", f"if a: for f in fs: {CURSOR}", names()),
     ("91", f"if a: for f in fs: pri{CURSOR}", names("pri")),
     ("91", f"else: for x in y: {CURSOR}", names()),
-    # after a clause that follows a statement (T12.4, decision 102)
+    # after a clause that follows a statement (T12.4)
     ("102", f"if a: x() else: pri{CURSOR}", names("pri")),
     ("102", f"if a: x() else: $ gi{CURSOR}", name("gi")),
     ("102", f"try: x() except OSE{CURSOR}", names("OSE")),

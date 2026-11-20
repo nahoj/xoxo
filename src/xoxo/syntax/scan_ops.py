@@ -19,7 +19,7 @@ _ANY_REDIRECT = ("&>>", "&>", "<<<", "<", ">&2", ">>", ">")
 # Previous tokens after which a newline continues the list (§10).
 _CONTINUES_LINE = frozenset({Tok.PIPE, Tok.PIPE_AMP, Tok.AND_AND, Tok.OR_OR, Tok.UPIPE})
 _ENV_ONLY_HINT = "use `$NAME = …` to set an environment variable"
-# xonsh's named redirections (decision 61): `e> f`, `o>>f`, `err>out`, `a>&o`.
+# xonsh's named redirections: `e> f`, `o>>f`, `err>out`, `a>&o`.
 _STREAM_NAMES = {
     "e": "err", "err": "err", "o": "out", "out": "out", "a": "all", "all": "all",
 }  # fmt: skip
@@ -256,7 +256,7 @@ def _angle(state: ScanState, frame: UListFrame, pos: int) -> None:
 
 def _named_redirect(state: ScanState, frame: UListFrame, pos: int) -> bool:
     """`e>`, `out>>`, `e>o`, `err>&out`: the word before the `>` is exactly a stream
-    name (decision 61). One ERROR over the word and what the bash spelling needs of
+    name. One ERROR over the word and what the bash spelling needs of
     what follows; the hint says the bash form."""
     last = state.tokens[-1] if state.tokens else None
     if last is None or last.kind is not Tok.W_TEXT or last.end != pos:

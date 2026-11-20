@@ -164,7 +164,7 @@ class _Reader:
             return _INFERENCE
         if names[0] in header_names(self.text, self.real):
             # a header of the line binds it (`for p in ps: p.na¦`): inference, with the
-            # headers in the shadow (decision 96)
+            # headers in the shadow
             return self._expr() if infer else _INFERENCE
         return Attr(tuple(names))
 

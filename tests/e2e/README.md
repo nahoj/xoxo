@@ -40,12 +40,12 @@ Each gives the keys, then what to see.
    starting with `gzi`). `l` Tab opens a menu; Tab again moves in it; Enter takes the
    candidate (a second Enter runs the line).
 
-3. **Tab on an empty command name (decision 48).** On an empty prompt, Tab: the line
+3. **Tab on an empty command name.** On an empty prompt, Tab: the line
    `Display all N possibilities? (y or n)` appears (N about 5000). Press `n`: no menu,
    buffer unchanged. Tab, `y`: the menu opens with the names. Also after `ls | `.
    `ls ` Tab lists files instead (no question).
 
-4. **Tab on paths.** In a directory with `my dir/`: `ls my` Tab gives `ls 'my dir/'` (closed, no space; decision 101), `cd my` Tab ⏎ goes there, `ls 'my` Tab keeps the user's quote open (`ls 'my dir/`); in a directory
+4. **Tab on paths.** In a directory with `my dir/`: `ls my` Tab gives `ls 'my dir/'` (closed, no space), `cd my` Tab ⏎ goes there, `ls 'my` Tab keeps the user's quote open (`ls 'my dir/`); in a directory
    with `my file.txt`, `echo my` Tab ⏎ prints `my file.txt` at once (one candidate leaves
    no menu: no second ⏎);
    `cd ~/` Tab lists your (temp) home; `echo --prefix=/us` Tab gives `--prefix=/usr/`;
@@ -59,9 +59,9 @@ Each gives the keys, then what to see.
 
 7. **Auto-suggest and ^R.** Run `echo hello` and `echo other`. At the prompt type `ec`:
    a grey `ho other` follows; ArrowRight accepts it. Ctrl+u, then Ctrl+r and `hel`:
-   `echo hello` is found; Enter runs it at once (decision 76). Ctrl+u, `ec`,
+   `echo hello` is found; Enter runs it at once. Ctrl+u, `ec`,
    Alt+ArrowRight: `echo ` is taken (one word of the suggestion); Ctrl+u, `ec`,
-   ArrowUp: the last `echo` entry, not the last entry (decision 98).
+   ArrowUp: the last `echo` entry, not the last entry.
 
 8. **Background job and its notice.** `sleep 2 &` ⏎ prints `[1] PID`. `jobs` ⏎ lists
    it as `[1]+  Running                 sleep 2 &`. After two seconds, press Enter on an
@@ -116,7 +116,7 @@ Each gives the keys, then what to see.
     `agent-tui kill`). In another shell: no `sleep 60` is left running and `$T` holds no
     `xoxo-*` entry.
 
-19. **Highlighting** (decision 84; check the ANSI codes in `agent-tui screenshot`, the exact
+19. **Highlighting** (check the ANSI codes in `agent-tui screenshot`, the exact
     colors are the style's). Type `ls -la | grep py` without Enter: `ls` and `grep` carry
     the command style (bold green), `-la` and `py` are plain, `|` has the operator style.
     Ctrl+u, then `x` and ` = 1`: `x` is plain (a Python name) once `=` comes, and was in
@@ -138,13 +138,13 @@ Each gives the keys, then what to see.
     offers nothing (toolbar: `python: jedi is off`), while `import os` ⏎, `@ os.pa` Tab still offers `path`, `pardir`, …
     `$T/ca/xoxo/jedi` exists and nothing was written under the real home.
 
-21. **Smart case** (decision 86). In a directory with `readme.txt` and `README.md`:
+21. **Smart case**. In a directory with `readme.txt` and `README.md`:
     `ls readme` Tab completes to `readme.txt` (the exact-case name first; Tab again
     moves to `README.md`); `ls READ` Tab completes to `README.md` only; with `carapace`
     present `cat readm` Tab finds `README.md` too (and `@ ⇥` has no `evalx`, `printx`, …). `echo $path` Tab
     offers `PATH`. `cd /tmp` ⏎, `cd -` ⏎ prints `/tmp`'s predecessor and `pwd` agrees.
 
-22. **Clause lines in Python's columns** (M9, M12, decisions 91–95, 102–105). `if False:
+22. **Clause lines in Python's columns** (M9, M12). `if False:
     for f in []: pass` Alt+Enter `else: print("if")` ⏎ prints `if` (the `if`'s
     `else`). `if True: for f in []: pass` Alt+Enter, then nine spaces (the column of
     `for`) and `else: print("loop")` ⏎ prints `loop`; at another column the error is
@@ -159,20 +159,20 @@ Each gives the keys, then what to see.
     shows ``a clause cannot follow a command on its line``. A clause line does not end
     with a colon, so one ⏎ runs the input (a second one only shows a new prompt).
 
-23. **Names bound by a header** (decision 96). `from pathlib import Path` ⏎, `ps =
+23. **Names bound by a header**. `from pathlib import Path` ⏎, `ps =
     [Path("x")]` ⏎, `for p in ps: p.na` Tab completes `name`.
 
-24. **Enter in the middle of a line** (decision 97). Type `echo abc`, ArrowLeft twice,
+24. **Enter in the middle of a line**. Type `echo abc`, ArrowLeft twice,
     ⏎: `abc` is printed. Type `echo a`, Alt+Enter, `echo b`, ArrowUp, ⏎: a third line
     starts (text is below the cursor), nothing runs.
 
-25. **`source`** (decision 100). With a file `f.xo` holding `Y = 3`: `source f.xo` ⏎,
+25. **`source`**. With a file `f.xo` holding `Y = 3`: `source f.xo` ⏎,
     `@ Y` ⏎ shows `3`. In a project with `.venv`: `source .venv/bin/activate` ⏎ shows
     an error and the line ``hint: `source-bash .venv/bin/activate` runs a bash file,
     `source-xonsh .venv/bin/activate` a xonsh one``; `source-bash .venv/bin/activate`
     ⏎, then `which python` shows the `.venv` one.
 
-26. **atuin** (M13, decision 106). Needs the real `atuin`; the rc file in the temp
+26. **atuin** (M13). Needs the real `atuin`; the rc file in the temp
     config holds `from xoxo.config import config` and `config.atuin = True` (the `rc.xo`
     must import `config`). Type `echo $HOME` first (the temp one). `echo one` ⏎, `false`
     ⏎; then, with the same `env` variables, `atuin history list --cmd-only` shows both

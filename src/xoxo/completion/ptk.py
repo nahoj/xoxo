@@ -29,7 +29,7 @@ class XoxoCompleter(Completer):
 
     def empty_name_count(self, text: str, cursor: int) -> int | None:
         """The size of the list a Tab on an empty command name would open, or None
-        when the cursor is not at one (§12, decision 48). Never raises."""
+        when the cursor is not at one (§12). Never raises."""
         try:
             return self._engine.empty_name_count(text, cursor)
         except Exception:

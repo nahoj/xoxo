@@ -84,7 +84,7 @@ def shadow_of(
 def header_names(text: str, tokens: list[Token]) -> frozenset[str]:
     """The names that the headers before the cursor's statement, on its logical line,
     bind (`for p in ps: p.na¦` binds `p`); empty without a header or when a header
-    cannot be read (§13.9, decision 96)."""
+    cannot be read (§13.9)."""
     if not any(t.kind is Tok.HEADER_COLON for t in tokens):
         return frozenset()
     headers = _headers(_Render(text, tokens), text, tokens, len(tokens))
@@ -294,7 +294,7 @@ class _Render:
         return Shadow(source, line, column, free, tuple(self.env))
 
 
-# --- the headers of the line (M9, decision 96) ---------------------------------------
+# --- the headers of the line (M9) ---------------------------------------
 
 # What a clause header needs before it to be Python, at its indentation.
 _DUMMY_OPENERS = {
@@ -345,7 +345,7 @@ def _statements(
 ) -> list[tuple[int, int | None]]:
     """The statements of the line before ``tokens[before]``, each as the index of its
     first word and of its header colon (None: a statement that is not a header). A
-    clause after a statement (`if a: x() else:`, decision 102) starts a statement."""
+    clause after a statement (`if a: x() else:`) starts a statement."""
     result: list[tuple[int, int | None]] = []
     j = 0
     while j < before:
@@ -372,7 +372,7 @@ def _statements(
 
 def _starts_clause(text: str, tokens: list[Token], i: int) -> bool:
     """Whether ``tokens[i]`` is a clause word that starts a statement: `else` only
-    with its colon, so that `x if c else y` is unchanged (decision 102)."""
+    with its colon, so that `x if c else y` is unchanged."""
     word = text[tokens[i].start : tokens[i].end]
     if tokens[i].kind is not Tok.PY or word not in CLAUSE_KEYWORDS:
         return False

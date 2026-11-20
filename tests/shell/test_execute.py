@@ -86,7 +86,7 @@ def test_run_file_missing(capsys: pytest.CaptureFixture[str]) -> None:
     assert "/nonexistent/s.xo" in capsys.readouterr().err
 
 
-# --- `$?` after an error at the prompt (decision 67, interim) -------------------------
+# --- `$?` after an error at the prompt (interim) -------------------------
 
 
 def at_prompt(session: Session, text: str) -> int:
@@ -139,7 +139,7 @@ def test_a_nested_line_runs_its_body_per_item() -> None:
     assert [c[0].argv for c in backend.started] == [("touch", "a"), ("touch", "b")]
 
 
-# --- `source FILE` (T11.5, decision 100) -------------------------------------------
+# --- `source FILE` (T11.5) -------------------------------------------
 
 
 def test_source_defines_names_in_the_session(tmp_path: Path) -> None:

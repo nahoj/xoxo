@@ -153,7 +153,7 @@ def test_markers(text: str, marker: str, tree: Path) -> None:
 
 
 def test_a_backslash_before_an_ordinary_character_stays(tree: Path) -> None:
-    """The scanner keeps `\\b` (decision 14), so the directory listed is `\\bsub/`."""
+    """The scanner keeps `\\b`, so the directory listed is `\\bsub/`."""
     result = provide("ls \\b$D/¦", tree, env={"D": "sub"})
     assert (result.candidates, result.marker) == (
         (),

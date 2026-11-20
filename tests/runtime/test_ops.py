@@ -474,7 +474,7 @@ def test_capture_of_a_failed_command_raises_with_the_result() -> None:
 
 
 def test_a_failed_capture_keeps_the_text_it_read() -> None:
-    """Decision 78: `e.output` holds the captured text; `$?` is the pipeline's own."""
+    """`e.output` holds the captured text; `$?` is the pipeline's own."""
     _, session = make((3,), stdout=[b"x\n"])
     o = session.ops
     with pytest.raises(CommandError) as info:
@@ -533,7 +533,7 @@ def test_capture_collects_the_output_of_every_list() -> None:
 
 
 def test_capture_of_a_value_that_is_not_a_result_is_an_error() -> None:
-    """Decision 57: `$(…)` ends in a command, the parser sees to it."""
+    """`$(…)` ends in a command, the parser sees to it."""
     _, session = make()
     with pytest.raises(TypeError, match="must end in a command, not int"):
         session.ops.capture(lambda: 42)
@@ -877,7 +877,7 @@ def test_a_result_captures_stdout_into_out() -> None:
     o = session.ops
     value = o.result(lambda: echo(o, "hi"), capture="out")
     assert isinstance(value, Result)
-    assert value.out == "hi\n"  # not stripped (decision 27)
+    assert value.out == "hi\n"  # not stripped
     assert getattr(value, "err", None) is None
     assert value.returncode == 0
 
@@ -1098,7 +1098,7 @@ def test_a_job_keeps_the_destination_it_started_with(tmp_path: Path) -> None:
     job.wait()
 
 
-# --- `$LAST_RETURN_CODE` (decision 55) ----------------------------------------------
+# --- `$LAST_RETURN_CODE` ----------------------------------------------
 
 
 def test_last_return_code_follows_the_last_result() -> None:
@@ -1149,7 +1149,7 @@ def test_the_exit_status_of_a_failed_capture_is_the_error_status() -> None:
     )
 
 
-# --- announced background jobs (decision 66) ------------------------------------------
+# --- announced background jobs ------------------------------------------
 
 
 def test_announce_prints_the_number_and_the_last_pid_on_an_interactive_session(
@@ -1215,7 +1215,7 @@ def test_status_text(code: int, text: str) -> None:
     assert status_text(code) == text
 
 
-# --- command not found: where the line goes (decision 73) ----------------------------
+# --- command not found: where the line goes ----------------------------
 
 LINE = "xoxo: nosuch: command not found\n"
 
@@ -1274,7 +1274,7 @@ def test_not_found_follows_ampersand_greater(
 def test_not_found_follows_stdout_whatever_the_order_of_2_dup_1(
     tmp_path: Path, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    """Decision 28: `2>&1 > f` sends stderr where stdout goes."""
+    """`2>&1 > f` sends stderr where stdout goes."""
     f = tmp_path / "f"
     redirects = (Redirect(2, "dup", 1), Redirect(1, "w", str(f)))
     _, _, err = not_found_run(capfd, nosuch(*redirects))

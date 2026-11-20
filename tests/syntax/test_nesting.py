@@ -1,4 +1,4 @@
-"""The nesting plan (T12.3, A§8.1, decisions 92, 95, 102-104), as the skeleton it gives
+"""The nesting plan (T12.3, A§8.1), as the skeleton it gives
 Python and the errors E1-E4."""
 
 import pytest
@@ -153,7 +153,7 @@ ROWS = [
         "  if a: for b in c: d()",
         "  if a:\n········for b in c: d()",
     ),
-    # a clause on the same line (decision 102): the innermost header that takes it
+    # a clause on the same line: the innermost header that takes it
     ("if a: if b: x() else: y()", "if a:\n······if b: x()\n······else: y()"),
     (
         "if a: for f in fs: g(f) else: y()",
@@ -178,7 +178,7 @@ ROWS = [
         "if a: v = 1 if c else 2 else: v = 0",
         "if a: v = 1 if c else 2\nelse: v = 0",
     ),
-    # `@ `: a header's column is its keyword's (decision 104)
+    # `@ `: a header's column is its keyword's
     ("@ if a: x()\n  else: y()", "if a: x()\nelse: y()"),
     ("@ if a: x()\n@ else: y()", "if a: x()\nelse: y()"),
     (

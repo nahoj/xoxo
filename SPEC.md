@@ -2,11 +2,11 @@
 
 **Status: DRAFT 0.4 (2026-11-15), amended 2026-11-17, 2026-11-18 and 2026-11-19.**
 Nothing here is settled. Items tagged `OPEN-x` are decisions still to be
-confirmed; they are listed in §15. Amendments since 0.4 are decisions 41,
-51–61, 91–93, 95 and 102–105 of `ARCHITECTURE.md` §17; the most visible are the
+confirmed; they are listed in §15. Amendments since 0.4 are listed in
+`ARCHITECTURE.md` §17; the most visible are the
 capture forms (`![…]`, `!(…)`, flags), which replace `?(…)`, `?>` and
 target-less captures, and one-line nested blocks (§2, 2026-11-18; clauses in
-Python's columns 2026-11-19, to review: decision 103 is an interim).
+Python's columns 2026-11-19, to review: the block's indentation is an interim).
 
 Changes from 0.3:
 
@@ -181,7 +181,7 @@ spaces (`a, b = …`, `x: int = …`) need `@ `.
 **One-line blocks.** The colon of a compound statement header may be
 followed on the same line by simple statements separated by `;` (Python), or
 by another compound statement (Coconut), whose colon may again be followed
-the same way (decision 91):
+the same way:
 
 ```
 with open(p) as fh: for line in fh: print(line.rstrip())
@@ -193,20 +193,18 @@ Any compound header may stand there (`if`, `while`, `for`, `with`, `try`,
 `def`, `class`, `match` and the `async` forms), and a clause line may hold
 one after its own colon (`else: for f in fs: g(f)`). The statements after
 the last colon, separated by `;`, are all in the innermost block:
-`if a: if b: x(); y()` runs `y()` only when `b` holds (decision 91).
+`if a: if b: x(); y()` runs `y()` only when `b` holds.
 
 A compound statement cannot follow `;` (`x(); if a: y()`), as in Python.
 Right after a colon or a `;`, a clause (`elif`, `else`, `except`, `finally`),
 `case` and a decorator are errors (`if a: else: y()`). Nothing follows the
-colon of `match` on its line: its `case` lines come in its indented block
-(decision 91).
+colon of `match` on its line: its `case` lines come in its indented block.
 
 A line of nested headers means what it means with each header that follows
-a colon moved to a line of its own, at the column where it starts (decision
-92). Python's indentation rules then apply to the lines that follow: a
+a colon moved to a line of its own, at the column where it starts. Python's indentation rules then apply to the lines that follow: a
 clause lines up with its header, a statement at a header's column is in the
 block that holds that header, and the block of a line that ends with a colon
-is indented past the column of its innermost header (decision 103, interim):
+is indented past the column of its innermost header (interim):
 
 ```
 if a: for f in fs: g(f)
@@ -231,7 +229,7 @@ an error, and so is a clause at the column of a header that cannot take it
 already).
 
 The column of a header written after `@ ` is that of its keyword, and so is
-the column of a clause (decision 104):
+the column of a clause:
 
 ```
 @ if a: x()
@@ -243,7 +241,7 @@ else: y()                  # error: `if` starts at column 2
 
 **A clause on the same line** follows a simple statement of a line that has
 a header colon before it, and belongs to the innermost header of that line
-that can take it; headers that cannot are skipped (decision 102, the
+that can take it; headers that cannot are skipped (the
 author's choice, as in Coconut):
 
 ```
@@ -259,8 +257,7 @@ command takes the rest of its line (§7), so no clause follows a U
 statement: write the command in `![…]` (`if a: ![make] else: print("no")`)
 or the clause on the next line. A word `else`, `elif`, `except` or `finally`
 (with or without a colon) in a command that follows a header colon on its
-line is an error, so that a clause is never an argument by mistake
-(decision 105); quote it to pass it.
+line is an error, so that a clause is never an argument by mistake; quote it to pass it.
 
 Outside of statement start, Python keywords mean nothing in U.
 
@@ -865,7 +862,7 @@ A `Result` displays compactly: `<returncode=0>`, `<returncode=1 err='…'>`.
   operators (except `|`).
 - Blocks use Python's indentation rules; continuation lines are exempt.
   After a line of nested headers, an indented block belongs to the
-  innermost one and is indented past its column (§2, decisions 92, 103).
+  innermost one and is indented past its column (§2).
 
 
 ## 11. Completion
@@ -1024,10 +1021,9 @@ delimited, sigils are written outside brackets; where open forms are allowed (§
 subshells without fork; the current destination is dynamically scoped;
 every Python keyword means P at statement start; a clause on the line after
 a line of nested headers lines up with its header, and a clause on the same
-line binds to the innermost header that can take it (§2, decisions 92,
-102); `$?` is the last status; the display rule of §9.3;
+line binds to the innermost header that can take it (§2); `$?` is the last status; the display rule of §9.3;
 expression statements without effect are an error in P; the capture forms
-`$(…)`, `![…]`, `!(…)` with flags (decision 57, was `OPEN-K`);
+`$(…)`, `![…]`, `!(…)` with flags (was `OPEN-K`);
 `${NAME:-default}`; P
 extensions specified here rather than taken from the Coconut package; glob
 without match is an error in the first version; `it` is the pipe

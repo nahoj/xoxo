@@ -97,7 +97,7 @@ ROWS: list[tuple[str, dict[str, Any], dict[str, Any], set[str]]] = [
     ("@ print(len(x).bit", {"x": "s"}, {}, {"bit_length"}),
     ("@ [i for i in x][0].up", {"x": ["a"]}, {}, {"upper"}),
     ("ls @(Path(p).parent.na", {"Path": Path, "p": "x"}, {}, {"name"}),  # P8
-    # names bound by a header of the line (M9, decision 96)
+    # names bound by a header of the line (M9)
     ("for p in ps: p.na", {"ps": [Path("x")]}, {}, {"name"}),
     ("with open(f) as fh: for line in fh: print(line.st", {"open": open, "f": "x"}, {}, {"startswith", "strip"}),
     ("@ for p in ps: p.na", {"ps": [Path("x")]}, {}, {"name"}),
