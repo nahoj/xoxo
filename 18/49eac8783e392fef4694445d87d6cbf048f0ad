@@ -1,0 +1,68 @@
+NOTES/2026-11-17_xonsh-alignment-2.md
+  s_f69a3e13bdd11c::t_faa8b245f97214 1,9,30,46,123,186
+docs/xonsh.html
+  s_f69a3e13bdd11c::t_faa8b245f97214 12,18,54,79
+NOTES/STATUS.md
+  s_f69a3e13bdd11c::t_faa8b245f97214 13
+docs/interactive.md
+  s_f69a3e13bdd11c::t_faa8b245f97214 8,34
+NOTES/2026-11-16_oils-runtime-study.md
+  s_f69a3e13bdd11c::t_faa8b245f97214 100,127,209
+TASKS.md
+  s_f69a3e13bdd11c::t_e6a5ecd5d23e98 852,1148
+  s_f69a3e13bdd11c::t_faa8b245f97214 8,10,12,17,72,74,76-78,408,415,439,462,506,512,561,573,619,629-630,634,747,851,988,992,996,1005,1016,1022,1031,1137,1147,1150,1168-1169,1224-1225,1237-1238,1264,1266,1289,1291-1293,1332,1554,1573
+docs/README.md
+  s_f69a3e13bdd11c::t_faa8b245f97214 16-17,22
+docs/xonsh.toml
+  s_f69a3e13bdd11c::t_faa8b245f97214 58,78,117,137,157,268,278,333,546,659,708
+src/xoxo/shell/execute.py
+  s_f69a3e13bdd11c::t_faa8b245f97214 53,134
+SPEC.md
+  s_f69a3e13bdd11c::t_faa8b245f97214 87,245
+NOTES/2026-11-18_PO-notes.md
+  s_f69a3e13bdd11c::t_faa8b245f97214 1-25
+docs/language.md
+  s_f69a3e13bdd11c::t_faa8b245f97214 11,25,37,122,139
+docs/differences_from_xonsh.md
+  s_f69a3e13bdd11c::t_faa8b245f97214 18-21,30,32,37,47,51,53,77-78,84,116,144
+NOTES/2026-11-19_jedi-measurement.md
+  s_f69a3e13bdd11c::t_faa8b245f97214 119
+tests/conftest.py
+  s_f69a3e13bdd11c::t_faa8b245f97214 97,99
+AGENTS.md
+  s_f69a3e13bdd11c::t_faa8b245f97214 10
+NOTES/2026-11-17_xonsh-alignment.md
+  s_f69a3e13bdd11c::t_faa8b245f97214 100,146-147
+docs/differences_from_bash.md
+  s_f69a3e13bdd11c::t_faa8b245f97214 45,47
+tests/test_docs.py
+  s_f69a3e13bdd11c::t_faa8b245f97214 264,285,305,324
+tools/gen_docs.py
+  s_f69a3e13bdd11c::t_faa8b245f97214 5,41-44,217,223,259,415
+ARCHITECTURE.md
+  s_f69a3e13bdd11c::t_faa8b245f97214 32,705,1202,1721,1762-1763,1776,1782,1964,1975,2659,2662,2666,2668,2688,2693-2699,2710,2730,2737,2746-2747,2760,2781-2782,2789,2794-2802,2808-2809,2825-2826,2828-2829,2833-2835,2838-2839,2843-2844,2847-2850,2888,2908,2922,2931,2938,2948,2953,2959,3032,3051,3054
+  s_f69a3e13bdd11c::t_e6a5ecd5d23e98 2960
+NOTES/2026-11-19_PO-notes.md
+  s_f69a3e13bdd11c::t_faa8b245f97214 1-26
+NOTES/2026-11-18_nested-blocks-design.md
+  s_f69a3e13bdd11c::t_faa8b245f97214 11,122,185,326,342,420,724-725,730,752,754,759,763,765,803,805,1033,1070,1099
+NOTES/2026-11-19_clause-columns-design.md
+  s_f69a3e13bdd11c::t_e6a5ecd5d23e98 5
+  s_f69a3e13bdd11c::t_faa8b245f97214 4,11-12,21,35-36,98,100,105,134,136,223,225-226,231,233,236-237
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1849eac8783e392fef4694445d87d6cbf048f0ad",
+  "prompts": {},
+  "sessions": {
+    "s_f69a3e13bdd11c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a18be625-bbd9-4bd4-8f94-73f8ea0245b7",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
