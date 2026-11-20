@@ -6119,74 +6119,65 @@ paragraph lists these gaps, and each task turns its sentence into "built".
 
 ### T15.1 Brace expansion (decision 109)
 
-- **Concern**: S§5.3's brace expansion (bash's rules, decision 109) replaces the error
-  "brace expansion: not implemented yet". The author asked for it on 2026-11-20.
-- **Files**: `src/xoxo/syntax/braces.py` (new), `syntax/nodes.py`, `syntax/parser.py`,
-  `syntax/scan_u.py`, `compiler/lower_u.py`, `runtime/expand.py`; their tests; docs.
-- **Start**: independent of T15.0a–e (they touch neither `syntax/` nor `expand.py`).
+- **Concern**: S§5.3's brace expansion (bash's rules as `bracex` implements them,
+  decision 109) replaces the error "brace expansion: not implemented yet". The author
+  asked for it on 2026-11-20 and chose `bracex` over a hand-written parser.
+- **Start**: branch `t15.1-bracex`, which holds an unfinished first attempt with a
+  hand-written parser (commit `2f22fce`, never checked: the suite had not run). Keep
+  what still fits: the scanner change, the `Brace` node and its lowering, the parser
+  checks, the runtime's brace product with `_merge`, the doc changes, the test rows.
+  Replace the parser in `syntax/braces.py` with bracex; drop `BraceSeq`, `("seq", …)`,
+  `_sequence` and every row about an invalid-sequence error.
+- **Files**: `pyproject.toml` (`bracex>=3.2,<4`, then `uv lock`), `tests/test_layers.py`
+  (`THIRD_PARTY`: `bracex` only in `xoxo.syntax.braces`), `syntax/braces.py`,
+  `syntax/nodes.py`, `syntax/parser.py`, `syntax/sexpr.py`, `compiler/lower_u.py`,
+  `runtime/expand.py`; their tests; docs.
 - **Design** (A§17 decision 109; stop and report if it does not fit):
-  1. Scanner: brace text stays `W_TEXT`; no new token. Drop `_BRACE_PATTERN` and its
-     error. The `{ …; }` grouping error at a command start stays.
-  2. Nodes: two new `WordPart`s, `Brace(span, alternatives: tuple[tuple[WordPart, ...],
-     ...])` and `BraceSeq(span, first, last, step, width)` (or the fields you find
-     simplest; the parser validates, the runtime generates). A word-level `has_glob`
-     that looks inside alternatives replaces the uses of `Lit.has_glob` on whole words.
-  3. `syntax/braces.py`: a pure function from a word's parts to its parts with braces,
-     called by `Parser._word` only when an unquoted `Lit` holds `{` (a word without
-     `{` costs one `in` test: the parser is on per-keystroke paths). Only `{`, `,`,
-     `..`, `}` in unquoted `Lit`s count; quoted `Lit`s, `Var`, `Capture`, `PySubst`
-     are opaque and may sit in alternatives. Bash's algorithm: a `{`, its matching `}`
-     at its level, the top-level commas; with a comma it is a `Brace`; without, a
-     content that is one unquoted text of the form `X..Y` or `X..Y..S` (`[^.]+` each)
-     is a `BraceSeq` when valid (integers with an optional `-`; or two letters of the
-     same case; `S` a non-zero integer) and an error otherwise ("invalid brace
-     sequence", hint: quote it for the literal text); any other `{` is literal and the
-     scan goes on after it (`{x{a,b}}` → `{xa} {xb}`); an unmatched `{` or `}` is
-     literal. Sub-spans: an unquoted `Lit`'s text is its source slice (check it,
-     `_add` merges neighbours). Errors carry the span of the brace.
-  4. Parser checks: a `Brace`/`BraceSeq` in the command name: "brace expansion cannot
-     be a command name" (as the glob row); in a redirection target (every op, `<<<`
-     too): "a redirection target is one word; brace expansion gives several"; the
-     value of a `NAME=value` prefix is not brace-parsed (literal, as bash).
-  5. Lowering (A§9.4, add the rows): `("brace", alt, alt, …)` where each `alt` is a
-     tuple of part tuples, and `("seq", …)`; `_constant` returns None for such words.
-  6. Runtime, `expand_word`: first the brace product, left to right, nested, giving
-     part lists; in each, merge neighbouring parts of the same kind (`bare`+`bare`,
-     `lit`+`lit`) so that tilde sees `{~,/tmp}/x` and `--prefix={~/a,b}`; then the
-     existing steps on each list alone, globbing a list only when it holds a glob, and
-     concatenate. Sequences: inclusive, direction from X to Y, step `abs(S)`; width:
-     when X or Y has a leading zero (`0` then a digit, after an optional `-`), every
-     number is zero-padded to the longer of X and Y (`f"{n:0{w}d}"`).
-  7. Completion and highlighting: unchanged (brace completion stays later, study
-     §4.9). Completion row 52's note becomes "later: brace completion".
+  1. Scanner (done on the branch): brace text stays `W_TEXT`, no new token.
+  2. `syntax/braces.py`: `has_unquoted_brace(parts)` (the cheap gate, kept), then one
+     function from a word's parts to its parts. Build one string: an unquoted `Lit`'s
+     text with each `\` doubled; any other part as `chr(0xE000 + index)`. If an
+     unquoted `Lit` holds a character in U+E000–U+F8FF, return the parts unchanged.
+     `bracex.expand(text)` (default limit 1000; `bracex.ExpansionLimitException` →
+     error "brace expansion gives more than 1000 words", span of the word). If the
+     result is the word's own text (one item equal to the string with the doubled
+     `\` undone), return the parts unchanged; else return one `Brace(span,
+     alternatives)`, each alternative rebuilt from one result: runs of text →
+     unquoted `Lit` (span: the word's), sentinels → the original part. Import
+     `bracex` inside the function (lazily): the parser is on per-keystroke paths and
+     a word without `{` must cost one `in` test.
+  3. Parser checks (on the branch, keep): a `Brace` in the command name, in a
+     redirection target (`<<<` too); a `NAME=value` prefix not brace-parsed.
+  4. Lowering `("brace", alt, …)`, runtime `_braces` and `_merge` (on the branch,
+     keep); A§9.4 rows without `seq`.
+  5. Completion and highlighting unchanged; completion row 52: "later: brace
+     completion".
 - **Done**:
-  1. A parse table (`tests/syntax/test_braces.py`, text → parts shown compactly) and
-     an expansion table (`tests/runtime/test_expand.py`, parts → words): every example
-     of S§5.3, plus `{a,'b,c'}` → `a b,c`, `\{a,b}` and `"{a,b}"` literal, `{a,b`,
-     `a}b`, `{}`, `{x}`, `HEAD@{1}`, `find . -exec rm {} \;` unchanged, `{$X,y}`,
-     `@(xs){a,b}` (a list value times the alternatives), `~/{a,b}`, `{~,/tmp}/x`,
-     `--prefix={~/a,b}`, `{*.py,README}` with no `README` file (`README` passed as
-     is), `*.{py,md}` with no `.md` (the no-match error), `{01..10}`, `{10..1..3}`,
-     `{-2..2}`, `{-01..1}`, `{a..e}`, `{e..a..2}`; errors `{1..a}`, `{a..zz}`,
-     `{a..E}`, `{1..5..0}`; parser error rows for the command name (`{ls,echo} x`),
-     `> {a,b}`, `<<< {a,b}`; `X={a,b} env` passes `{a,b}`.
-  2. The rows that tested the "not implemented yet" path with a brace
-     (`tests/syntax/test_scanner_words.py` `BRACES`, `tests/syntax/test_parser.py`
-     row `ls {a,b}`, `tests/test_cli.py`, `tests/e2e/test_scripts.py`,
-     `tests/shell/test_execute.py`): the scanner rows expect `W_TEXT`; the others keep
-     testing their path (a "not implemented yet" diagnostic, a script error) with
-     another construct still unimplemented (`{ a; }` grouping), not deleted.
+  1. A parse table (`tests/syntax/test_braces.py`, rewritten for bracex) and the
+     expansion table (`tests/runtime/test_expand.py`): every example of S§5.3, plus
+     `{a,'b,c'}` → `a b,c`, `{a,"x}"}`, `\{a,b}` and `"{a,b}"` literal, `a\b{x,y}` →
+     `a\bx a\by`, `{a,b`, `a}b`, `{}`, `{x}`, `HEAD@{1}`, `find . -exec rm {} \;`
+     unchanged, `{$X,y}`, `{a,$(echo b,c)}` (the comma in the capture does not
+     count), `@(xs){a,b}`, `~/{a,b}`, `{~,/tmp}/x`, `--prefix={~/a,b}`,
+     `{*.py,README}` with no `README` file, `*.{py,md}` with no `.md` (error),
+     `{01..10}`, `{10..1..3}`, `{-2..2}`, `{a..e}`, `{e..a..2}`, `{1..a}` literal,
+     `{1..2000}` (the limit error); parser error rows: `{ls,echo} x`, `> {a,b}`,
+     `<<< {a,b}`; `X={a,b} env` passes `{a,b}`. Python never reaches bracex: rows
+     `d = {1: 2}`, `s = {a, b}`, `print(f"{x}")`, `echo @(f"{x},{y}")`, `echo
+     @({1, 2})` keep their meaning.
+  2. The "not implemented yet" rows that used a brace test their path with another
+     unimplemented construct (`{ a; }`), as on the branch.
   3. `uv run xoxo -c 'echo f{,.bak} {1..3} {a,b}{1,2}; x = $(echo {a,b}); print(x)'`
      prints `f f.bak 1 2 3 a1 a2 b1 b2` then `a b`.
-  4. Docs: A§7.5's brace bullet, A§9.4's rows and the module list of A§5 (`braces.py`);
-     `docs/xonsh.toml` row "Brace expansion" (`xoxo`: "as bash (S§5.3); an invalid
-     sequence or a brace in command position is an error", status `mvp`), then
-     `uv run python tools/gen_docs.py`; one sentence in `docs/language.md` "Words and
-     quotes"; in `docs/differences_from_bash.md` (the author's file) only the `{a,b}`
-     row: "same, but `{1..a}`, a brace command name and `*.{py,md}` without a match are
-     errors". SPEC §5.3 is written (do not change it; report a contradiction).
+  4. Docs: A§7.5, A§9.4, A§5 module list; `docs/xonsh.toml` row "Brace expansion"
+     (`xoxo`: "as bash, via `bracex` (S§5.3); a brace command name is an error",
+     status `mvp`), then `uv run python tools/gen_docs.py`; `docs/language.md` "Words
+     and quotes"; in `docs/differences_from_bash.md` (the author's file) only the
+     `{a,b}` row: "same (the `bracex` library), but a brace command name, `*.{py,md}`
+     without a match and more than 1000 words are errors". Remove any mention of an
+     invalid-sequence error the branch added. SPEC §5.3 is written (do not change it;
+     report a contradiction).
   5. Ruff, mypy, the suite, seeds 1–6 (the scanner changed), `-m perf`.
-- **Refs**: S§5.1, S§5.3; A§17 decisions 31, 32, 109; A§9.4; `NOTES/2026-11-16_spec-review-fable.md` G8.
+- **Refs**: S§5.1, S§5.3; A§17 decisions 31, 32, 109; A§9.4.
 - **Pitfalls**: no new token, no completion change; `${` is a `VAR_BRACED` token, never
-  a brace; keep the per-word cost nil without `{`; `tests/test_layers.py` import rules
-  (`syntax/braces.py` imports only `syntax/`).
+  a brace; bracex eats an undoubled `\`; the lazy import; `tests/test_layers.py`.
