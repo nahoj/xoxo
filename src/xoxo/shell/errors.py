@@ -45,6 +45,9 @@ def report(exc: BaseException, *, interactive: bool) -> None:
     if isinstance(exc, ExpansionError | CommandError):
         where = _innermost_source_position(exc.__traceback__)
         lines = [f"xoxo: {exc}"]
+        hint = exc.hint if isinstance(exc, ExpansionError) else None
+        if hint:
+            lines.append(f"hint: {hint}")
         one_line = interactive and isinstance(exc, CommandError)
         if where is not None and not (one_line and where.module_level):
             lines = [*location_lines(where.src, where.span), *lines]

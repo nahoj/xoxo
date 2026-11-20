@@ -607,10 +607,14 @@ follows `bracex` (a step of 0 counts as 1). A word whose braces would give more 
 
 Each word that brace expansion gives then goes through steps 2–4 on its own: `~`
 starts a word again (`{~,/tmp}/x`), and only the words that hold a glob are globbed,
-each needing a match (`*.{py,md}` with no `.md` file is an error, as in zsh). A brace
-expansion is an error in command position (as a glob) and as a redirection target (a
-target is one word); in the value of `NAME=value` before a command it is literal, as
-in bash.
+each needing a match (`*.{py,md}` with no `.md` file is an error, as in zsh). When a
+glob that brace expansion gives has no match, the error gets a hint with the other
+words that expand (globs that match, words with no glob), as typed: `no match for
+'*.md'` and ``hint: did you mean `*.py`?`` (several: `src/*.py tests/*.py`). Quoted
+parts are shown in single quotes; the hint is left out when a word to show has a part
+that cannot be shown as typed (`$X`, `$(…)`), or when none expands. A brace expansion
+is an error in command position (as a glob) and as a redirection target (a target is
+one word); in the value of `NAME=value` before a command it is literal, as in bash.
 
 ### 5.4 Redirections
 

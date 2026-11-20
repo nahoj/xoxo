@@ -1391,6 +1391,7 @@ Lessons:
 - [ ] T15.0d M14 review fixes: one pty driver in `tests/e2e/test_pty.py`
 - [ ] T15.0e M14 review fixes: ResourceWarnings show, and the six are gone
 - [x] T15.1 Brace expansion (decision 109)
+- [x] T15.2 A "did you mean" hint for a brace-expanded glob with no match
 
 The direction session after this review plans the rest of M15. T15.0a and T15.0c touch
 `compiler/bash_forms.py` (do them in this order, one session); T15.0b and T15.0c touch
@@ -1546,9 +1547,27 @@ paragraph lists these gaps, and each task turns its sentence into "built".
 - **Refs**: the M14 review.
 - **Pitfalls**: do not filter `ResourceWarning` globally beyond the two xonsh rows.
 
+### T15.2 A "did you mean" hint for a brace-expanded glob with no match
+
+- **Concern**: `ls *.{py,md}` with `.py` files and no `.md` file is an error (SPEC
+  §5.3, kept by the author, 2026-11-20); it should say which alternatives matched.
+- **Files**: `runtime/types.py` (`ExpansionError.hint`), `runtime/expand.py`,
+  `shell/errors.py`, tests (`test_expand.py`, `test_errors.py`, `e2e/test_scripts.py`),
+  SPEC §5.3, ARCHITECTURE §17 row 109, `docs/language.md`.
+- **Start**: T15.1.
+- **Done**:
+  1. `ExpansionError(message, hint=None)`; `str(error)` stays the message. `report()`
+     prints `hint: …` under the `xoxo: …` line (the format of the syntax errors).
+  2. In a word with braces, a "no match" error gets the hint ``did you mean `W W`?``:
+     the other words that hold a glob and match, as typed, in order. Globbing the
+     others happens on the error path only. No match, no brace, or a matching word
+     with a part that has no typed form (`$X`, `$(…)`, a `'` in quoted text): no
+     hint. Quoted text is shown in single quotes unless plain.
+  3. Rows in the three test files; docs; the follow-up removed.
+- **Refs**: T15.1; A§17 decision 109 (d).
+- **Pitfalls**: the success path is untouched; no decision number in code or tests.
+
 ### Follow-ups left by done tasks
 
 - Brace completion (T15.1, done): completion and highlighting ignore braces; the
   completion table's row 52 reads "later: brace completion". Not planned yet.
-- Decision 109 (d), `*.{py,md}` with no `.md` file being an error, is still under
-  discussion with the author (A§17); (b), (c), (e) are confirmed (2026-11-20).

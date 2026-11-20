@@ -173,7 +173,14 @@ class CommandError(subprocess.CalledProcessError):
 
 
 class ExpansionError(Exception):
-    """A word cannot be expanded: unset variable, no glob match, bad value."""
+    """A word cannot be expanded: unset variable, no glob match, bad value.
+
+    ``hint`` is an optional second line for the user; ``str(error)`` is the message
+    alone."""
+
+    def __init__(self, message: str, hint: str | None = None) -> None:
+        super().__init__(message)
+        self.hint = hint
 
 
 class RedirectError(ExpansionError):

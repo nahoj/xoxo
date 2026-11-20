@@ -366,6 +366,32 @@ def test_brace_errors(xoxo, tmp_path: Path, source: str, message: str) -> None: 
     assert message in done.stderr
 
 
+def test_brace_glob_hint_is_rendered(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    (tmp_path / "a.py").touch()
+    done = xoxo("-c", "ls *.{py,md}")
+    assert done.returncode == 1
+    assert done.stderr.splitlines() == [
+        '  File "<string>", line 1',
+        "    ls *.{py,md}",
+        "       ^^^^^^^^^",
+        "xoxo: no match for '*.md'",
+        "hint: did you mean `*.py`?",
+    ]
+    for name in ("src", "tests"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "x.py").touch()
+    done = xoxo("-c", "ls {src,tests,doc}/*.py")
+    assert done.stderr.splitlines()[-2:] == [
+        "xoxo: no match for 'doc/*.py'",
+        "hint: did you mean `src/*.py tests/*.py`?",
+    ]
+    done = xoxo("-c", "ls *.zzz")
+    assert done.stderr.splitlines()[-1] == "xoxo: no match for '*.zzz'"
+    assert "hint" not in done.stderr
+    done = xoxo("-c", "ls *.{yyy,zzz}")
+    assert "hint" not in done.stderr
+
+
 def test_too_many_brace_words_is_rendered(xoxo) -> None:  # type: ignore[no-untyped-def]
     done = xoxo("-c", "echo ok\necho {1..2000}")
     assert done.returncode == 1
