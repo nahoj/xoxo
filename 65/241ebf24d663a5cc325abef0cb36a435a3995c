@@ -1,0 +1,57 @@
+docs/differences_from_xonsh.md
+  s_8fb568c8013712::t_2ea35f04bb0b37 119
+tests/e2e/test_scripts.py
+  s_8fb568c8013712::t_145c7d6778adc9 320-321,333
+  s_8fb568c8013712::t_3dc34febca2c3e 307,315
+  s_8fb568c8013712::t_9e33bc4f03568b 306,308-314,316-319,322-332,334-366
+  s_8fb568c8013712::t_087c0a2e1345bb 367-368,373-375
+src/xoxo/syntax/parser.py
+  s_8fb568c8013712::t_9035eb765c84c4 685,701,737,739
+ARCHITECTURE.md
+  s_8fb568c8013712::t_6cdb752342acbf 1425-1426,1428
+  s_8fb568c8013712::t_99d16c1d0a499d 217,1254,1256,2556
+  s_8fb568c8013712::t_2ea35f04bb0b37 299-300,2625
+docs/differences_from_bash.md
+  s_8fb568c8013712::t_99d16c1d0a499d 60
+TASKS.md
+  s_8fb568c8013712::t_2ea35f04bb0b37 5964
+src/xoxo/syntax/nodes.py
+  s_8fb568c8013712::t_9035eb765c84c4 248
+  s_8fb568c8013712::t_cb80f8c269e7c8 240-242
+docs/xonsh.html
+  s_8fb568c8013712::t_2ea35f04bb0b37 79
+src/xoxo/runtime/expand.py
+  s_8fb568c8013712::t_946be7fdb0b0cc 52
+pyproject.toml
+  s_8fb568c8013712::t_79d85b39029d60 15
+docs/xonsh.toml
+  s_8fb568c8013712::t_99d16c1d0a499d 571
+tests/syntax/test_braces.py
+  s_8fb568c8013712::t_4bbc2866e9754c 1-2,127,130
+  s_8fb568c8013712::t_9c7e43338c6c85 19-21,23-26,28-32,34,37,39-80,101-105,109-110,170
+tests/compiler/test_lowering.py
+  s_8fb568c8013712::t_087c0a2e1345bb 107-109
+  s_8fb568c8013712::t_3370e19c18f889 91,94,98-99
+tests/test_layers.py
+  s_8fb568c8013712::t_f6dbe76a985b3e 48
+src/xoxo/syntax/braces.py
+  s_8fb568c8013712::t_9035eb765c84c4 3-8,11,14-16,20,22,34-38,41-43,45-64,66-72,74-77
+uv.lock
+  s_8fb568c8013712::t_02cf80c15d01af 77-85,652,670
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "65241ebf24d663a5cc325abef0cb36a435a3995c",
+  "prompts": {},
+  "sessions": {
+    "s_8fb568c8013712": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "807717f8-9781-45cc-a82d-25a92e90298b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
