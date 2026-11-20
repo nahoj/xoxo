@@ -27,6 +27,10 @@ Part = tuple[object, ...]
 # The glob characters of an unquoted part: the pattern of the parser (`nodes.GLOB`).
 _GLOB = re.compile(r"[*?]|\[\]?[^\]]+\]")
 
+# The shape of a user name after a `~` that starts a word. Bash's `~-`, `~+` and `~N`
+# do not have it: they stay literal.
+_USER_NAME = re.compile(r"[A-Za-z_][\w.-]*")
+
 
 class ExpandEnv(Protocol):
     """What expansion reads from the session."""
@@ -174,8 +178,13 @@ def _tilde_in(text: str, at_start: bool, last: bool, env: ExpandEnv) -> list[Par
         if slash < 0 and not last:
             continue
         end = len(text) if slash < 0 else slash
-        home = _home(text[start + 1 : end], env)
+        name = text[start + 1 : end]
+        home = _home(name, env)
         if home is None:
+            if start == 0 and _USER_NAME.fullmatch(name):
+                raise ExpansionError(
+                    f"`~{name}`: no such user (quote or escape the `~` to keep it)"
+                )
             continue
         if start > cursor:
             parts.append(("bare", text[cursor:start]))
@@ -187,7 +196,8 @@ def _tilde_in(text: str, at_start: bool, last: bool, env: ExpandEnv) -> list[Par
 
 
 def _home(name: str, env: ExpandEnv) -> str | None:
-    """The home directory of ``name`` (`$HOME` when empty); None for an unknown user."""
+    """The home directory of ``name`` (`$HOME` when empty); None for an unknown user
+    (``_tilde_in`` decides whether that is an error)."""
     if not name:
         home = env.env_str("HOME")
         if not home:

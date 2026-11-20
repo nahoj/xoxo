@@ -527,12 +527,14 @@ A word is a run of adjacent parts with no whitespace between them.
 | `$(L)` | value of the list `L`, converted by §8.1. Captured text is one argument. |
 | `@(X)` | value of the Python expression `X`, converted by §8.1 |
 | `*` `?` `[…]` `**` | glob |
-| `~`, `~user` | home directory, at the start of a word and after an unquoted `=` (`NAME=~/x`, `--prefix=~/x`, as in xonsh) |
+| `~`, `~user` | home directory, at the start of a word and after an unquoted `=` (`NAME=~/x`, `--prefix=~/x`, as in xonsh). A `~name` that starts a word and names no user is an error (quote or escape the `~` to keep it); after an `=` it stays text, and so do bash's `~-`, `~+` and `~N` |
 | `{a,b}`, `{1..5}`, `{a..e}` | brace expansion (§5.3); `{}` and `{x}` are literal |
 | strings | §5.2 |
 
 `$` followed by anything else (whitespace, end of word) is an error: write
-`\$` or quote it.
+`\$` or quote it. `$((` is an error too, in a word and in `"…"`: arithmetic is Python's
+(`@(n + 1)`), and `$(L)` is already a subshell, so a group right inside it
+is written with a blank, `$( (…) )`.
 
 `@` is special only in `@(`. Elsewhere it is literal: `user@host`,
 `@scope/pkg`, `HEAD@{1}`, `curl -d @file` need no quoting (`OPEN-5`).
@@ -717,7 +719,8 @@ every difference from xonsh visible to a user.
 `! (…)` with a space is a negated group. Not planned: `${expr}`, macros,
 `?`/`??` help suffixes, backquote globs, `p"…"` path strings, `and`/`or`
 between commands, decorator aliases (§2), the `e>o` family of redirections
-(errors, §5.4).
+(errors, §5.4), extended globs (`*.@(py|md)`: `@(` is always Python; use braces
+or one glob per pattern).
 
 
 ## 7. Where things end
@@ -856,6 +859,8 @@ A `Result` displays compactly: `<returncode=0>`, `<returncode=1 err='…'>`.
 
 ## 10. Lines, comments, continuation
 
+- Source text is UTF-8. A file or standard input that is not gets one error line naming
+  the line and the byte, and status 2.
 - `#` starts a comment in both modes (at the start of a word in U).
 - U text continues on the next line after a trailing `|`, `|&`, `|>`,
   `|$`, `<|`, `&&`, `||` or backslash, and inside an unclosed quote,
@@ -957,6 +962,14 @@ also conform.
 
 Aliases, builtins (`cd`, `exit`, …), job control, history, the prompt and
 the error-raising options belong to the runtime and have no syntax.
+
+`command [--] NAME ARGS…` runs NAME with no alias in the way: a builtin as itself,
+else the file found in `$PATH`; with no builtin and no file it is "command not found",
+naming NAME. `command -v NAME…` prints how each name runs (the builtin's name, the
+file's path, `alias NAME='…'`) and `command -V NAME…` says it in words, as bash does;
+the status is 0 when a name was found. `-p` and the other options are errors (status
+2). A string alias cannot hold `command NAME …` (the alias is expanded after the
+words are read).
 
 `source FILE` runs a xoxo file in the current session (post-MVP).
 `source-xonsh` and `source-bash` run xonsh and bash files, as xonsh's

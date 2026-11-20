@@ -331,7 +331,7 @@ class Ops:
         before the plan's files are read, so that a capture sees it."""
         if proc.not_found is None:
             return
-        name = plan.wired[proc.not_found].argv[0]
+        name = proc.not_found_name or plan.wired[proc.not_found].argv[0]
         text = not_found_message(name, self._session.namespace).encode()
         target = _stderr_file(plan.wired[proc.not_found])
         if target is not None:

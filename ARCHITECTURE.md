@@ -56,6 +56,10 @@ planned), §18, §20 (bash's compound syntax and `$((…))` taken by M14).
 After the M14 review (2026-11-19, M14 accepted; fixes T15.0a–e): §11 ("Bash forms":
 what is left, two lines and arithmetic with blanks), §18, §20 (the lost-^C window
 closed by T14.0a; `$((x * 2))`).
+After the comparison with OSH (2026-11-20, `NOTES/2026-11-20_osh-differences-study.md`,
+T15.4): §10.5 (`Proc.not_found_name`), §10.6 (`command`), §11 ("Bash forms": `$((`, extended
+globs, T15.0b dropped), §17 (110–114).
+T15.5 (2026-11-20, the builtins in one place): §5.1, §5.2, §5.3, §10.6, §17 (115).
 
 This document is the input for the build plan. It fixes the module layout, the data
 structures, the seams and the interim answers to the spec's open questions (§17). Where
@@ -241,7 +245,10 @@ xoxo/
 │   │   ├── subshell.py
 │   │   ├── jobs.py           M7: the `p &` jobs announced at the prompt, bash's lines
 │   │   ├── notfound.py       M8: the not-found line and its hint (decision 73)
-│   │   └── xonsh_backend.py  …except this module, the only importer of xonsh
+│   │   ├── command_builtin.py  T15.5: the rules of `command`, lookups passed in (no xonsh)
+│   │   ├── xonsh_backend.py  …except these three modules, the only importers of xonsh:
+│   │   ├── xonsh_builtins.py   T15.5: the commands xoxo defines itself (decision 115)
+│   │   └── xonsh_jobtable.py   T15.5: xonsh's job table, for the backend and the builtins
 │   ├── completion/           stdlib + syntax + runtime.types
 │   │   ├── __init__.py
 │   │   ├── contexts.py
@@ -300,9 +307,13 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
   lazily). Knows nothing of Python's `ast` beyond lexing strings.
 - `compiler`: `syntax` + stdlib (`ast`). Does not import `runtime`: the names it
   generates are listed in `compiler/abi.py`, and a test checks `runtime.ops.Ops` has each.
-- `runtime` (all but `xonsh_backend`): stdlib only. Never imports `compiler`.
-- `runtime.xonsh_backend`: `runtime.backend`, `runtime.types`, `runtime.jobs` (M8,
-  T8.0b: bash's job lines), `xonsh`.
+- `runtime` (all but the three `xonsh_*` modules): stdlib only. Never imports `compiler`.
+- `runtime.xonsh_backend`: `runtime.backend`, `runtime.types`, `runtime.xonsh_builtins`,
+  `runtime.xonsh_jobtable`, `xonsh`.
+- `runtime.xonsh_builtins` (T15.5): `runtime.command_builtin`, `runtime.jobs` (bash's job
+  lines), `runtime.xonsh_jobtable`, `xonsh`. `runtime.xonsh_jobtable`: `xonsh` only.
+  Each is imported by `xonsh_backend` (and `xonsh_jobtable` also by `xonsh_builtins`)
+  and by nothing else: `tests/test_layers.py` keeps the seam closed (`RESTRICTED`).
 - `completion`: `syntax`, `runtime.types` (for `Result` attributes), `config` (timeouts,
   `carapace`, `jedi`), stdlib. It reads
   runtime data through `completion.sources.Sources` (§13.2), never through xonsh.
@@ -349,6 +360,9 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `runtime.backend` | **the seam** | `Backend`, `Proc` protocols (§10.5); M8 (T8.0a): `Proc.not_found` | types |
 | `runtime.session` | per-process state | `Session(backend, namespace)`: `.last_result`, `.ops`, `.interactive`, `.background` (`runtime.jobs.BackgroundJobs`) | backend, ops |
 | `runtime.jobs` | job lines (M7) | `BackgroundJobs` (`.add(number, proc, cmd)`, `.reap(backend) -> lines`), `notice_line(number, mark, code, cmd)`, `status_text(code)` (bash's words); T8.0b: the lines of `jobs`, `fg`, `bg` | backend |
+| `runtime.command_builtin` | the rules of `command` (T15.5, decision 114) | `through(argv, builtins, locate) -> (argv, missing)`, `kind_of(name, builtins, aliases, locate)`, `answer(args, kind) -> (out, err, status)`: bash's `-v`/`-V` words; stdlib only, tested without xonsh | – |
+| `runtime.xonsh_builtins` | **the commands xoxo defines itself** (T15.5, decision 115) | `Builtins()`: installs them in xonsh's alias table once (`cd` wrapped, `jobs`, `fg`, `bg`, `command`; `history` and decorator aliases removed; `source-xonsh`), `.names` (the builtins `command NAME` runs as themselves), `.define_source(run)`, `.through_command(argv)`; `wrap_cd`. The module docstring lists them and says how to add one | `runtime.command_builtin`, `runtime.jobs`, `runtime.xonsh_jobtable`, xonsh |
+| `runtime.xonsh_jobtable` | xonsh's job table (T15.5) | `SILENT`, `install_silent_job_print`, `install_locked_waitpid`, `status`, `job_number`, `live_jobs`, `job_mark`, `job_command`, `job_state`: what the backend and the job builtins read and change | xonsh |
 | `runtime.notfound` | the not-found message (M8, T8.0a) | `not_found_message(name, namespace) -> str`: decision 70's line and decision 73's hint | – |
 | `runtime.ops` | ABI of generated code | `Ops` (§10.1); one instance per session, bound to `__xoxo__` in each exec namespace; T8.0a: writes the not-found message where the command's stderr goes (decision 73) | expand, convert, streams, subshell, types, notfound |
 | `runtime.expand` | §5.3 word expansion | `expand_word(parts, env, *, glob=True) -> list[str]` (the "exactly one string" checks live in `Ops.redir` and `Ops.cmd`, which receive expanded lists) | convert |
@@ -1522,6 +1536,8 @@ class Proc(Protocol):
                                             # start (`jobs`, `fg %N`), else None
     not_found: int | None                   # M8 (T8.0a): index of the command the
                                             # runtime could not find; nothing started
+    not_found_name: str | None              # T15.4: the name looked for when it is not
+                                            # that command's first word (`command NAME`)
     def wait(self) -> tuple[int, ...]       # per-command statuses, normalized:
                                             # signal n → 128+n; not started → 127;
                                             # stopped (^Z) → 148
@@ -1559,7 +1575,7 @@ path/fd-based (Oils study §7): no xonsh object reaches generated code or users.
 
 M7 wrote the not-found line inside `XonshBackend.start` (T7.7). The M7 review moves it
 to `Ops` (T8.0a, decision 73): the backend says which command it could not find
-(`Proc.not_found`) and starts nothing; `Ops` writes the message, with its hint, where
+(`Proc.not_found`, and `Proc.not_found_name` for `command NAME`) and starts nothing; `Ops` writes the message, with its hint, where
 that command's stderr goes. User-facing text then comes from one layer, and a second
 backend cannot word it differently.
 
@@ -1579,13 +1595,17 @@ backend cannot word it differently.
 | `env_doc` | `XSH.env.get_docs(name).doc` when the variable is documented, else `None` (M4) |
 | not found (T7.7) | before `run_subproc`, each command's first word: an alias (`XSH.aliases`), else `xonsh.procs.executables.locate_executable(name)` (the function xonsh launches with: the file itself for a name with `/`, else a stat per `$PATH` entry; not the commands cache, so the two cannot disagree), else `AUTO_CD` on a lone directory. A path that exists but cannot run is left to xonsh ("permission denied"). `$SUGGEST_COMMANDS` and `$XONSH_SHOW_TRACEBACK` are pinned False (xonsh's suggestions and its "For full traceback" line). Until T8.0a the backend writes the line itself; then it returns `_ExitedProc(127, …, not_found=i)`. |
 | job notices (T7.5) | `xonsh.procs.jobs.print_one_job` wrapped once, silent while `start` runs a background pipeline (`add_job` prints a job dict when interactive); `job_number`: the key of `get_jobs()` whose `pipeline` is the started one; `job_mark`: `format_job_string("posix")`'s rule over `get_tasks()`; `stopped_jobs`: jobs whose status is "stopped" or "suspended"; `hangup_jobs`: `hup_all_jobs()` |
-| builtins (M8, T8.0) | `XSH.aliases["history"]` deleted (decision 72); `cd` wrapped to print the new directory after `cd -` (decision 75); `jobs`, `fg`, `bg` replaced by xoxo functions over xonsh's job table that print bash's lines, accept `%N`, and `fg` returns the job's status (decision 74). Each pinned by a compat row. |
+| builtins (M8, T8.0; moved by T15.5 to `runtime.xonsh_builtins`) | `XSH.aliases["history"]` deleted (decision 72); `cd` wrapped to print the new directory after `cd -` (decision 75); `jobs`, `fg`, `bg` replaced by xoxo functions over xonsh's job table that print bash's lines, accept `%N`, and `fg` returns the job's status (decision 74). Each pinned by a compat row. |
+| `command` (T15.4, decision 114) | `XSH.aliases["command"]` is a method answering `-v` and `-V` (it returns `None` for an empty stream: an empty string writes a line break). `start` asks `Builtins.through_command` (`command_builtin.through`) to rewrite each `command [--] NAME ARGS…` before the not-found check: NAME alone when it is a builtin (an alias that was a function when `__init__` ended: `cd`, `source`, `jobs`, `which`, …), else the path `locate_executable` finds, else the command is not found and `not_found_name` is NAME. xonsh's own string aliases (`ls`, `grep`) are therefore skipped. An alias text that holds `command NAME …` is expanded by xonsh after `start`, so it reaches the method, which says it cannot run it. |
 
 `cd`, `exit`, `jobs`, `fg`, `bg`, `pushd`, `popd`, `alias`, … are xonsh aliases,
-resolved by `run_subproc` like any command (E7). xonsh's decorator aliases are not
-part of xoxo (decision 58): `XonshBackend.__init__` deletes every alias whose name
-starts with `@` (decision 64), so `$ @thread echo hi` is a command not found and
-completion does not offer them.
+resolved by `run_subproc` like any command (E7). The ones xoxo wrote or wrapped
+(`cd`, `jobs`, `fg`, `bg`, `source`, `command`) live in `runtime.xonsh_builtins`
+(decision 115), with their pure rules in `runtime.jobs` and `runtime.command_builtin`;
+`XonshBackend` keeps starting processes, the environment and the notices. xonsh's
+decorator aliases are not part of xoxo (decision 58): `Builtins.__init__` deletes every
+alias whose name starts with `@` (decision 64), so `$ @thread echo hi` is a command not
+found and completion does not offer them.
 
 `tests/backend/test_xonsh_compat.py` fails loudly when any of these change: xonsh
 version, the `run_subproc` signature, `CommandPipeline.end/proc/pipestatus/returncode`,
@@ -1654,7 +1674,7 @@ per-keystroke paths (scanner, `status()`, highlighting, completion) are untouche
 | `[[ -f x ]]` | `[[` not found | (the not-found line) | `test -f x` or `[ -f x ]` |
 | `local a=1`, `declare`, `typeset` | not found | (the not-found line) | a variable is Python's: `a = 1`; `$NAME = …` for the environment |
 | `set -e` | not found | (the not-found line) | a script already stops at a failed command (SPEC §9.2) |
-| `echo $((1+2))` (a name that Python reads as arithmetic with a number) | `1+2` not found | (the not-found line) | arithmetic is Python's: `@(1+2)` |
+| `$ 1+2` (a name that Python reads as arithmetic with a number) | `1+2` not found | (the not-found line) | arithmetic is Python's: `@(1+2)` |
 | `d["a"]`, `d.x` at the prompt (a name bound in the namespace, then `[` or `.`) | `d[a]` not found | (the not-found line) | `d` is a Python name: `@ ` before the line for its value |
 
 `do`, `done`, `then`, `fi`, `esac` and `}` get no hint: at the prompt a bash line runs
@@ -1671,11 +1691,22 @@ only, so bash's other layout keeps Python's message: `for f in *` ⏎ `do`, `if 
 whose first pattern line holds the scanner's "unmatched `)`" (T15.0a: the next
 non-blank line, the `case` line above; and `if [ … ]` with no colon alone). The
 not-found line reads the command's name only, so `$(( 1 + 2 ))` (blanks, bash's usual
-style) says `1: command not found` with no hint (T15.0b: the name and its arguments
-when one argument is an operator alone). `for (( i=0; …; i++ ))` gets Python's "Maybe
+style) said `1: command not found` with no hint (T15.0b, dropped: T15.4 makes `$((` a
+scanner error, decision 111). `for (( i=0; …; i++ ))` gets Python's "Maybe
 you meant '=='", `select` no hint (T15.0c). Accepted as built: the spans (the error's
 own, but the bash word for heredocs, `${#NAME}` and `type`), `function g { … }`
 through the not-found line, the hints' wording.
+
+Two bash forms from the OSH comparison (T15.4):
+
+- `$((`, in a word and inside `"…"`: the scanner (`scan_u._dollar`) reads `$(` as always
+  and adds an ERROR token over `$((` ("`$((…))` is bash's arithmetic", hint: Python's
+  `@(n + 1)`, and `$( (…) )` for a group). The structure stays balanced, so nothing
+  cascades; the check is one `startswith` at a `$(`, off the budgeted paths' constants.
+- Extended globs (`echo *.@(py|md)`): valid Python (`py | md`), so a NameError at run
+  time. `shell.errors.report` adds a `hint:` line after the traceback when the error is
+  a NameError and `compiler.bash_forms.extglob_hint(line, name)` finds an `@(a|b)` whose
+  word also holds a glob character and whose alternatives include the missing name.
 
 
 ## 12. REPL (`shell`)
@@ -2848,6 +2879,12 @@ spec). Everything is chosen to be cheap to change later.
 | 107 | The differences from xonsh as data | A§16.1 (M13, the PO's note) | `docs/xonsh.toml` is the source; `tools/gen_docs.py` writes `docs/differences_from_xonsh.md` (by domain, readable on GitHub) and `docs/xonsh.html` (by domain or by reason, with filters); a test keeps them in step. Reasons: intent, robustness, bash, python, runtime, simplicity. | the PO asked to sort by domain and by reason; one source, two views; the page carries the data, so it opens as a file. | yes (light) |
 | 108 | `docs/` and its tags | A§16.1 (M13, the PO's note) | Five small Markdown pages (index, language, interactive, keys, config) plus the xonsh pages; every section tagged `[PO]`, `[PO-via-agent]`, `[agent]` or `[open]`; `gen_docs.py --pending` lists what waits for the PO; the README keeps the pitch, an example, install and pointers; STATUS ≤ 30 lines. Minor decisions stay only in §17, unconfirmed. | the PO: "each aspect can be tagged … so that i can approve or amend it", "STATUS should be *much* simpler". | yes (light) |
 | 109 | Brace expansion | S§5.1, S§5.3 (2026-11-20, the PO's request; `bracex` chosen by the PO the same day); `docs/language.md` | Bash's rules as `bracex` implements them (S§5.3); the PO accepts its differences from bash. Beyond bash: (b) a brace expansion in command position is an error; (c) so is one as a redirection target (bash: "ambiguous redirect" at run time); (d) in a brace word, a glob with no match is passed as typed, as bash and xonsh do, even when no alternative matches (a word with no brace keeps the error); (e) more than 1000 words is an error. | bash habits (`cp f{,.bak}`); a maintained library instead of ~170 lines of parser; (b), (c) follow error-over-surprise (principle 5, decision 32); (d) is the bash and xonsh habit for `*.{py,md}`. | yes (light); PO, 2026-11-20: (b), (c), (e) and the rest confirmed, (d) the rule above, confirmed 2026-11-20 (T15.3; it replaced the "did you mean" hint of T15.2) |
+| 110 | `~name` of an unknown user | S§5.1, OSH `strict_tilde` (T15.4, the PO, 2026-11-20); `docs/language.md` | An error: "`~name`: no such user (quote or escape the `~` to keep it)". Only for a `~name` that starts a word and has the shape of a user name; after an `=` it stays text (xonsh's superset rule), and bash's `~-`, `~+`, `~N` stay literal (not a user name). | The other unset or unmatched things (`$UNSET`, a glob) are errors; a typo in a user name is the same mistake. | no (PO); the two exceptions yes (light) |
+| 111 | `$((` | S§5.1, OSH `$((` is always arithmetic (T15.4, the PO, 2026-11-20); `docs/language.md` | A scanner error with the hint `@(n + 1)` and `$( (…) )`, in a word and in `"…"`. T15.0b (the not-found hint for `$(( 1 + 2 ))`) is dropped: the error comes before anything runs. | `$(L)` is a subshell already, so `$((cd d && ls))` equals `$(cd d && ls)` and a group right inside costs a blank; the rule is two characters, not a guess at a command name. | no (PO) |
+| 112 | A source that is not UTF-8 | S§10, OSH `strict_parse_utf8` (T15.4, the PO, 2026-11-20) | `xoxo FILE`, `source FILE`, the rc file and standard input: one line `xoxo: NAME: line N: not valid UTF-8 (byte 0xNN)` and no run; status 2 for `xoxo FILE` and standard input, 1 for `source`, the rc file skipped. | It was a Python traceback from inside xoxo. | no (PO) |
+| 113 | Extended globs | S§6.4, OSH extglob (T15.4, the PO, 2026-11-20); A§11 | Not supported (`@(` is Python); the NameError of `*.@(py\|md)` gets a `hint:` line (A§11). | The error was a bare `NameError`; a bash user typing an extglob learns nothing from it. | no (PO) |
+| 114 | `command` | S§13 (T15.4, the PO, 2026-11-20); A§10.6; `docs/language.md`, `docs/xonsh.toml` | `command [--] NAME ARGS…`, `command -v`, `command -V` as A§10.6 says; `-p` and other options status 2. A builtin is an alias that is a function when the backend starts; a user alias added later, and xonsh's string aliases, are skipped. Interim: a user who redefines a builtin's name gets their version from `command NAME`. | A shell with aliases needs a way to run what an alias hides; `command -v NAME` is the usual probe in scripts. xoxo already replaces xonsh's `jobs`, `fg`, `bg`, `source` and wraps `cd` the same way (decisions 56, 74, 75). | no (PO); the interim yes (light) |
+| 115 | Where the builtins live | A§10.6, decision 35 (T15.5, the PO, 2026-11-20) | The commands xoxo defines itself are in `runtime.xonsh_builtins` (the glue over xonsh's alias table, one class, a docstring that lists them and says how to add one), with the job table in `runtime.xonsh_jobtable` and the pure rules in `runtime.jobs` and `runtime.command_builtin`. `XonshBackend` keeps process start, environment and notices (542 → 253 lines). No behaviour change. Not a registry: decision 35's "no speculative abstraction" stands for xonsh's own aliases, which stay as they are. | Six builtins were spread over four files and the backend did two jobs; one place to read, to document and to test. They are runtime, not syntax (S§13). | no (PO) |
 
 ## 18. MVP scope
 

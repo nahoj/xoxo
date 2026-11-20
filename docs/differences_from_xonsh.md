@@ -113,11 +113,12 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 | `pre@(['a','b'])post` | `preapost prebpost` | same | runtime |  |
 | `@` inside a word | `user@host` literal | literal except `@(` (and a word starting with `@$(`) | runtime | [agent] |
 | `#` | comment at the start of a word (`echo a#b` prints `a#b`); quirk: not after `;` (`a;#c` runs `#c`) | comment at the start of a word, after `;` too | bash |  |
-| `~`, `~user` | expanded at the start of a word and after any `=` (`x=~/y`, `--prefix=~/y`), not after `:` | same<br>bash expands `x=~/y` but not `--prefix=~/y`; zsh neither. | bash | [PO] |
+| `~`, `~user` | expanded at the start of a word and after any `=` (`x=~/y`, `--prefix=~/y`), not after `:`; `~nosuchuser` stays as typed | same, but `~name` at the start of a word, for a name that is no user, is an error (quote or escape the `~` to keep it). After an `=` it stays text, and so do `~-`, `~+`, `~N`<br>bash expands `x=~/y` but not `--prefix=~/y`; zsh neither. The error is OSH's `strict_tilde`: a typo in a user name is caught like an unset variable or a glob with no match. | bash, robustness | [PO-via-agent] |
 | Globs `* ? [ ] **` | expanded; no match → the pattern is passed as is | expanded, sorted, dot files only with a leading `.`; **no match → error** (an option later)<br>Same choice as zsh. | robustness |  |
 | Regex / path globs | `` `re` ``, `` g`…` ``, `` p`…` `` | backquotes reserved; Python's `glob`/`Path.glob` in P | simplicity |  |
 | Brace expansion `{a,b}` `{1..3}` | syntax error (xontrib) | as bash, via `bracex` (S§5.3); a brace command name is an error | bash |  |
 | Line continuation | backslash; brackets | backslash; after a trailing `\|`, `&&`, `\|\|`, `\|>`…; inside quotes and `$(` | bash |  |
+| `$((` | `$((1+2))` is a subshell running a command named `1+2` | an error: arithmetic is Python's (`@(n + 1)`); a group right inside `$(` is written with a blank, `$( (…) )`<br>`$(L)` is a subshell already, so `$((cd d && ls))` equals `$(cd d && ls)`. OSH also reads `$((` as arithmetic only. | bash, robustness | [PO-via-agent] |
 
 `$NAME` in a word is one argument and is never split: `EDITOR="code -w"` needs `@(shlex.split($EDITOR)) file` in both shells.
 
@@ -182,6 +183,7 @@ P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)
 | builtins (`cd`, `pushd`, `exit`, …) | xonsh's | the same, run by xonsh; settings they read (`$AUTO_PUSHD`, `$CDPATH`, …) apply | runtime |  |
 | `cd -` | goes back, prints nothing; before any `cd`, stays in place with status 0 | goes back and prints the directory, as bash; before any `cd` it fails with `cd: OLDPWD not set` and status 1 (xonsh stays in place); `cd` otherwise xonsh's | bash | [agent] |
 | `jobs`, `fg`, `bg` | xonsh's: `jobs` prints job dicts, `fg`/`bg` take a number or `+`/`-` | bash's words: `[1]+  Stopped                 sleep 30`, `fg` prints the command, `bg` prints `[1]+ cmd &`; `%N`, `%+`, `%%`, `%-` accepted; `fg` gives the job's status (130 after ^C, 148 if stopped again); `fg: %9: no such job`, `fg: no current job` with status 1 | bash | [agent] |
+| `command` | no `command` | `command NAME ARGS…` runs NAME with no alias in the way (a builtin as itself, else the file in `$PATH`); `command -v NAME…` and `-V` say how a name runs, in bash's words; `-p` is an error<br>xoxo already replaces `jobs`, `fg`, `bg`, `source` and wraps `cd` the same way. An alias text cannot hold `command NAME …`. | bash | [PO-via-agent] |
 | settings of xonsh's shell (`$AUTO_CD`, `$XONSH_SHOW_TRACEBACK`, `$PROMPT`, `$XONSH_HISTORY_*`, `$COMPLETIONS_*`) | yes | no effect: xoxo has its own REPL | simplicity |  |
 | `$XONSH_SUBPROC_*RAISE_ERROR`, `$XONSH_CAPTURE_ALWAYS` | yes | pinned by xoxo, do not change them | runtime |  |
 | `xonsh -c` | yes | `xoxo -c` | runtime |  |

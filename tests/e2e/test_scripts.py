@@ -18,33 +18,6 @@ from tests.conftest import STATE_VARS
 pytestmark = pytest.mark.e2e
 
 
-@pytest.fixture
-def xoxo(tmp_path: Path, tmp_path_factory: pytest.TempPathFactory):  # type: ignore[no-untyped-def]
-    """Run ``python -m xoxo ARGS`` in a temp dir with a temp HOME and TMPDIR."""
-    state = tmp_path / "home"
-    env = {**os.environ, **{name: str(state / name.lower()) for name in STATE_VARS}}
-    env["HOME"] = str(state)
-    env["TMPDIR"] = str(tmp_path_factory.mktemp("tmp"))  # the session's temp dir
-
-    def run(
-        *args: str, path: Path | None = None, stdin: str = ""
-    ) -> subprocess.CompletedProcess[str]:
-        """``path``: a directory of stand-in commands, first in PATH; ``stdin``: the
-        text of a pipe (never a terminal)."""
-        child = env if path is None else {**env, "PATH": f"{path}:{env['PATH']}"}
-        return subprocess.run(
-            [sys.executable, "-m", "xoxo", *args],
-            input=stdin,
-            capture_output=True,
-            text=True,
-            env=child,
-            cwd=tmp_path,
-            timeout=60,
-        )
-
-    return run
-
-
 # (code, expected stdout, expected exit status)
 COMMANDS = [
     ("echo hi | tr a-z A-Z", "HI\n", 0),
@@ -115,7 +88,7 @@ QUOTING = [
     ('echo "" x', " x\n"),
     ("printf '[%s]' ''; echo", "[]\n"),
     ("echo '$HOME' \\$HOME \"\\$HOME\"", "$HOME $HOME $HOME\n"),
-    ("echo '*' \\* \"*\" ~x", "* * * ~x\n"),
+    ("echo '*' \\* \"*\" \\~x", "* * * ~x\n"),
     ("echo a\\\nb", "ab\n"),
     ("echo '''a\nb'''", "a\nb\n"),
     ("echo user@host HEAD~3", "user@host HEAD~3\n"),
@@ -256,13 +229,19 @@ def test_command_not_found(xoxo) -> None:  # type: ignore[no-untyped-def]
     assert "xoxo-no-such-command" in done.stderr
 
 
-def test_arithmetic_gets_a_hint_before_the_exit_status(xoxo) -> None:  # type: ignore[no-untyped-def]
+def test_bash_arithmetic_is_a_syntax_error_with_the_python_form(xoxo) -> None:  # type: ignore[no-untyped-def]
     done = xoxo("-c", "echo $((1+2))")
+    assert done.returncode == 1
+    assert "xoxo: `$((…))` is bash's arithmetic" in done.stderr
+    assert "hint: arithmetic is Python's: `@(n + 1)`" in done.stderr
+
+
+def test_a_name_that_reads_as_arithmetic_still_gets_a_hint(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", "$ 1+2")
     assert done.returncode == 127
     lines = done.stderr.splitlines()
     assert lines[0] == "xoxo: 1+2: command not found"
     assert lines[1] == "hint: arithmetic is Python's: `@(1+2)`"
-    assert lines[-1] == "xoxo: 1+2: exit status 127"
 
 
 def test_a_capture_runs_in_a_subshell(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]

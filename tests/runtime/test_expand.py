@@ -116,8 +116,7 @@ TILDES: list[tuple[list[Part], list[str]]] = [
     ([bare("~/x/y.txt")], ["/home/me/x/y.txt"]),
     ([bare("~root")], [ROOT_HOME]),
     ([bare("~root/x")], [f"{ROOT_HOME}/x"]),
-    ([bare("~nosuchuser_xoxo")], ["~nosuchuser_xoxo"]),  # unknown: literal, as bash
-    ([bare("~nosuchuser_xoxo/x")], ["~nosuchuser_xoxo/x"]),
+    ([bare("~nosuchuser_xoxo"), lit("x")], ["~nosuchuser_xoxox"]),  # not a prefix
     ([bare("a~")], ["a~"]),
     ([bare("HEAD~3")], ["HEAD~3"]),
     ([bare("a/~")], ["a/~"]),
@@ -148,6 +147,23 @@ TILDES: list[tuple[list[Part], list[str]]] = [
 @pytest.mark.parametrize(("parts", "expected"), TILDES)
 def test_tilde(parts: list[Part], expected: list[str]) -> None:
     assert words(*parts) == expected
+
+
+@pytest.mark.parametrize(
+    "parts",
+    [
+        [bare("~nosuchuser_xoxo")],
+        [bare("~nosuchuser_xoxo/x")],
+        [("brace", (bare("~root"),), (bare("~nosuchuser_xoxo"),))],
+    ],
+)
+def test_tilde_of_an_unknown_user_is_an_error(parts: list[Part]) -> None:
+    with pytest.raises(ExpansionError, match=r"`~nosuchuser_xoxo`: no such user"):
+        words(*parts)
+
+
+def test_tilde_of_an_unknown_user_after_an_equals_stays_text() -> None:
+    assert words(bare("a=~nosuchuser_xoxo")) == ["a=~nosuchuser_xoxo"]
 
 
 def test_tilde_needs_home() -> None:

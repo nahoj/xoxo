@@ -537,13 +537,13 @@ status = "mvp"
 [[row]]
 domain = "words"
 topic = "`~`, `~user`"
-xonsh = "expanded at the start of a word and after any `=` (`x=~/y`, `--prefix=~/y`), not after `:`"
-xoxo = "same"
-notes = "bash expands `x=~/y` but not `--prefix=~/y`; zsh neither."
-reasons = ["bash"]
-decisions = [59]
+xonsh = "expanded at the start of a word and after any `=` (`x=~/y`, `--prefix=~/y`), not after `:`; `~nosuchuser` stays as typed"
+xoxo = "same, but `~name` at the start of a word, for a name that is no user, is an error (quote or escape the `~` to keep it). After an `=` it stays text, and so do `~-`, `~+`, `~N`"
+notes = "bash expands `x=~/y` but not `--prefix=~/y`; zsh neither. The error is OSH's `strict_tilde`: a typo in a user name is caught like an unset variable or a glob with no match."
+reasons = ["bash", "robustness"]
+decisions = [59, 110]
 status = "mvp"
-tag = "PO"
+tag = "PO-via-agent"
 
 [[row]]
 domain = "words"
@@ -962,6 +962,28 @@ reasons = ["bash"]
 decisions = [74]
 status = "mvp"
 tag = "agent"
+
+[[row]]
+domain = "words"
+topic = "`$((`"
+xonsh = "`$((1+2))` is a subshell running a command named `1+2`"
+xoxo = "an error: arithmetic is Python's (`@(n + 1)`); a group right inside `$(` is written with a blank, `$( (…) )`"
+notes = "`$(L)` is a subshell already, so `$((cd d && ls))` equals `$(cd d && ls)`. OSH also reads `$((` as arithmetic only."
+reasons = ["bash", "robustness"]
+decisions = [111]
+status = "mvp"
+tag = "PO-via-agent"
+
+[[row]]
+domain = "shell"
+topic = "`command`"
+xonsh = "no `command`"
+xoxo = "`command NAME ARGS…` runs NAME with no alias in the way (a builtin as itself, else the file in `$PATH`); `command -v NAME…` and `-V` say how a name runs, in bash's words; `-p` is an error"
+notes = "xoxo already replaces `jobs`, `fg`, `bg`, `source` and wraps `cd` the same way. An alias text cannot hold `command NAME …`."
+reasons = ["bash"]
+decisions = [114]
+status = "mvp"
+tag = "PO-via-agent"
 
 [[row]]
 domain = "shell"

@@ -284,7 +284,7 @@ def test_a_bash_if_gets_its_message_and_hint_then_the_next_prompt(
 
 
 def test_arithmetic_gets_its_hint_at_the_prompt(tmp_path: Path) -> None:
-    """T14.3: ``$((1+2))`` is a subshell running a command ``1+2``; say why."""
+    """``$((1+2))`` is an error that names Python's form."""
     shown = _typed(tmp_path, [b"echo $((1+2))\r"])
-    assert "xoxo: 1+2: command not found" in shown
-    assert "hint: arithmetic is Python's: `@(1+2)`" in shown
+    assert "xoxo: `$((…))` is bash's arithmetic" in shown
+    assert "hint: arithmetic is Python's: `@(n + 1)`" in shown

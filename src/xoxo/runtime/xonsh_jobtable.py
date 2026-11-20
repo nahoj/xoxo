@@ -1,0 +1,133 @@
+"""What xoxo reads and changes in xonsh's job table (ARCHITECTURE.md §10.6).
+
+Shared by the backend (starting a pipeline, the notices before a prompt) and by the job
+builtins (`jobs`, `fg`, `bg`, in ``xonsh_builtins``). Reserved to those two.
+"""
+
+import functools
+import shlex
+import signal
+import threading
+from collections.abc import Mapping
+from typing import Any
+
+from xonsh.procs import jobs as xonsh_jobs
+
+# Status of a stopped (^Z) command, as in bash.
+STOPPED = 128 + signal.SIGTSTP
+
+# xonsh prints a `repr` of the job dict for every background start (`add_job`) when it
+# is interactive. It cannot be made non-interactive for the start: that also skips the
+# process group and terminal handling that `jobs`, `fg` and ^C rely on. So xonsh's
+# `print_one_job` is wrapped once and silent while `start` runs a background pipeline
+# (``SILENT.on``), and while `fg`/`bg` resume a job.
+SILENT = threading.local()
+
+
+def install_silent_job_print() -> None:
+    original = xonsh_jobs.print_one_job
+    if getattr(original, "xoxo_wrapped", False):
+        return
+
+    def print_one_job(*args: Any, **kwargs: Any) -> None:
+        if not getattr(SILENT, "on", False):
+            original(*args, **kwargs)
+
+    print_one_job.xoxo_wrapped = True  # type: ignore[attr-defined]
+    xonsh_jobs.print_one_job = print_one_job
+
+
+# xonsh reaps the last process of a pipeline twice: the main thread's
+# `proc_untraced_waitpid` (a raw `os.waitpid`, then `proc.returncode = ...`) and the
+# `PrevProcCloser` thread's `proc.poll()`. When the main thread reaps first, the poll
+# gets ECHILD and CPython's `Popen` sets `returncode = 0`, so under load a failed last
+# command read as success (400 runs of a 3-command pipeline with 12 busy loops: 10
+# wrong). Holding the `Popen`'s own lock across the waitpid and the assignment makes it
+# one step: a concurrent `poll()` (non-blocking acquire) returns None and tries again.
+def install_locked_waitpid() -> None:
+    original = xonsh_jobs.proc_untraced_waitpid
+    if getattr(original, "xoxo_wrapped", False):
+        return
+
+    @functools.wraps(original)
+    def proc_untraced_waitpid(
+        proc: Any,
+        hang: bool,
+        task: Any = None,
+        raise_child_process_error: bool = False,
+    ) -> Any:
+        lock = getattr(proc, "_waitpid_lock", None)
+        if lock is None:
+            return original(proc, hang, task, raise_child_process_error)
+        with lock:
+            return original(proc, hang, task, raise_child_process_error)
+
+    proc_untraced_waitpid.xoxo_wrapped = True  # type: ignore[attr-defined]
+    xonsh_jobs.proc_untraced_waitpid = proc_untraced_waitpid
+
+
+def status(code: int | None) -> int:
+    """xonsh gives -n for a command killed by signal n; shells report 128+n."""
+    if code is None:
+        return STOPPED
+    return 128 - code if code < 0 else code
+
+
+def job_number(pipeline: Any) -> int | None:
+    """The number xonsh gave the job of ``pipeline`` (None: it has no process)."""
+    for number, job in xonsh_jobs.get_jobs().items():
+        if job["pipeline"] is pipeline:
+            return int(number)
+    return None
+
+
+def live_jobs() -> list[int]:
+    """The numbers of the jobs that have not ended, the current one first."""
+    jobs = xonsh_jobs.get_jobs()
+    return [t for t in xonsh_jobs.get_tasks() if (job := jobs.get(t)) and alive(job)]
+
+
+def alive(job: Mapping[str, Any]) -> bool:
+    obj = job.get("obj")
+    return obj is not None and obj.poll() is None
+
+
+def job_mark(number: int) -> str:
+    """`+` for the current job, `-` for the previous one, else a space: xonsh's
+    `format_job_string("posix")` rule over its task queue. A job that ended may
+    already be gone from the queue (xonsh clears the dead ones when it starts the next
+    job): it then counts as the most recent one, which is what a lone `p &` is."""
+    jobs = xonsh_jobs.get_jobs()
+    order = [
+        t
+        for t in xonsh_jobs.get_tasks()
+        if t == number or ((job := jobs.get(t)) and job["obj"].poll() is None)
+    ]
+    if number not in order:
+        order.insert(0, number)
+    if order[0] == number:
+        return "+"
+    return "-" if order[1] == number else " "
+
+
+def job_command(job: Mapping[str, Any]) -> str:
+    """The job's command line as the shell would show it, without the `&`."""
+    words: list[str] = []
+    for item in job["cmds"]:
+        if item == "&":
+            continue
+        if isinstance(item, list):
+            words.extend(
+                " ".join(w) if isinstance(w, tuple) else shlex.quote(str(w))
+                for w in item
+            )
+        else:
+            words.append(str(item))
+    return " ".join(words)
+
+
+def job_state(job: Mapping[str, Any]) -> str:
+    # xonsh says "stopped" once its job loop saw the stop, "suspended" before that
+    if job["status"] in ("stopped", "suspended"):
+        return "Stopped"
+    return "Running"

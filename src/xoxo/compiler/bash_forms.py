@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterator
 
 from xoxo.syntax import Diagnostic, Span, XoxoSyntaxError
 
-__all__ = ["explain"]
+__all__ = ["explain", "extglob_hint"]
 
 # What a recogniser returns: (message, hint) and, when the bash word is not at the
 # error's own span, the span of that word as (start, end) offsets in the source.
@@ -258,3 +258,32 @@ _STATEMENT_FORMS: tuple[Callable[[str, int], Found | None], ...] = (
     _function,
     _type,
 )
+
+
+# ------------------------------------------------------ a form that fails at run time
+
+# `*.@(py|md)`: valid Python (`py | md`), so the failure is a NameError, not a
+# compile error, and `explain` never sees it.
+_EXTGLOB = re.compile(rf"@\(\s*({_NAME}(?:\s*\|\s*{_NAME})+)\s*\)")
+
+
+def extglob_hint(line: str, name: str) -> str | None:
+    """The hint for a NameError on ``name`` raised by a source ``line`` that holds an
+    extended glob (`*.@(py|md)`: a glob character and `@(a|b)` in one word), else None.
+    Pure: it reads the text only."""
+    for match in _EXTGLOB.finditer(line):
+        if name not in re.split(r"\s*\|\s*", match[1]):
+            continue
+        # the word around the match: blanks inside the parentheses do not end it
+        start = max(line.rfind(blank, 0, match.start()) for blank in " \t") + 1
+        ends = [i for blank in " \t" if (i := line.find(blank, match.end())) >= 0]
+        word = (
+            line[start : match.start()]
+            + line[match.end() : min(ends, default=len(line))]
+        )
+        if re.search(r"[*?\[]", word):
+            return (
+                "xoxo has no extended globs, and `@(…)` is Python: use braces "
+                "(`*.{py,md}`), one glob per pattern, or `Path.glob`"
+            )
+    return None

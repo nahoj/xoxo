@@ -593,10 +593,10 @@ def test_cd_prints_nothing_but_cd_dash_prints_the_directory_it_went_to(
 
 def test_the_cd_wrapper_passes_a_failure_through_unchanged() -> None:
     """xonsh's message and status stay (its "no previous directory" case)."""
-    from xoxo.runtime.xonsh_backend import _wrap_cd
+    from xoxo.runtime.xonsh_builtins import wrap_cd
 
     failure = ("", "cd: no previous directory stored\n", 1)
-    cd = _wrap_cd(lambda args, stdin=None: failure)
+    cd = wrap_cd(lambda args, stdin=None: failure)
     assert cd(["-"]) == failure
 
 
@@ -779,6 +779,124 @@ def test_a_started_pipeline_has_no_not_found(xonsh_session: XonshBackend) -> Non
     proc = xonsh_session.start((Command(("true",)),), background=False)
     proc.wait()
     assert proc.not_found is None
+
+
+# --- command ------------------------------------------------------------------
+
+
+@pytest.fixture
+def an_alias(xonsh_session: XonshBackend) -> Iterator[str]:
+    """`ls` as an alias that shadows the executable; the xonsh default comes back."""
+    assert xonsh_session is not None
+    original = XSH.aliases["ls"]
+    XSH.aliases["ls"] = ["echo", "ALIAS"]
+    try:
+        yield "ls"
+    finally:
+        XSH.aliases["ls"] = original
+
+
+def captured(capfd: pytest.CaptureFixture[str]) -> tuple[str, str]:
+    out = capfd.readouterr()
+    return out.out, out.err
+
+
+def test_command_skips_an_alias(
+    xonsh_session: XonshBackend, an_alias: str, capfd: pytest.CaptureFixture[str]
+) -> None:
+    assert run(xonsh_session, Command(("ls", "/dev/null"))) == (0,)
+    assert captured(capfd) == ("ALIAS /dev/null\n", "")
+    assert run(xonsh_session, Command(("command", "ls", "/dev/null"))) == (0,)
+    assert captured(capfd) == ("/dev/null\n", "")
+    assert run(xonsh_session, Command(("command", "--", "ls", "/dev/null"))) == (0,)
+    assert captured(capfd) == ("/dev/null\n", "")
+
+
+def test_command_runs_a_builtin_by_its_name(
+    xonsh_session: XonshBackend, tmp_path: Path
+) -> None:
+    before = os.getcwd()
+    try:
+        assert run(xonsh_session, Command(("command", "cd", str(tmp_path)))) == (0,)
+        assert os.getcwd() == str(tmp_path.resolve())
+    finally:
+        os.chdir(before)
+
+
+def test_command_works_in_a_pipeline(
+    xonsh_session: XonshBackend, an_alias: str, capfd: pytest.CaptureFixture[str]
+) -> None:
+    commands = (Command(("command", "ls", "/dev/null")), Command(("cat",)))
+    assert run(xonsh_session, *commands) == (0, 0)
+    assert captured(capfd) == ("/dev/null\n", "")
+
+
+def test_command_of_an_alias_with_no_file_is_not_found(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """An alias is skipped even when nothing else has its name; the line names NAME."""
+    XSH.aliases["xoxo-only-alias"] = ["echo", "ran"]
+    try:
+        proc = xonsh_session.start(
+            (Command(("command", "xoxo-only-alias")),), background=False
+        )
+        assert (proc.wait(), proc.not_found, proc.not_found_name) == (
+            (127,),
+            0,
+            "xoxo-only-alias",
+        )
+        assert captured(capfd) == ("", "")
+    finally:
+        del XSH.aliases["xoxo-only-alias"]
+
+
+def test_a_plain_not_found_has_no_other_name(xonsh_session: XonshBackend) -> None:
+    proc = xonsh_session.start((Command(("nosuch-xoxo",)),), background=False)
+    assert (proc.not_found, proc.not_found_name) == (0, None)
+
+
+COMMAND_V = [
+    # (arguments, stdout, stderr, status): bash's words
+    (("-v", "cd"), "cd\n", "", 0),
+    (("-v", "sh"), "{sh}\n", "", 0),
+    (("-v", "xoxo-no-such"), "", "", 1),
+    (("-v", "cd", "xoxo-no-such"), "cd\n", "", 0),
+    (("-v",), "", "", 0),
+    ((), "", "", 0),
+    (("-V", "cd"), "cd is a shell builtin\n", "", 0),
+    (("-V", "sh"), "sh is {sh}\n", "", 0),
+    (("-V", "xoxo-no-such"), "", "command: xoxo-no-such: not found\n", 1),
+    (("-p", "ls"), "", "command: -p: option not supported\n", 2),
+]
+
+
+@pytest.mark.parametrize(("args", "out", "err", "status"), COMMAND_V)
+def test_command_v_and_capital_v(
+    xonsh_session: XonshBackend,
+    capfd: pytest.CaptureFixture[str],
+    args: tuple[str, ...],
+    out: str,
+    err: str,
+    status: int,
+) -> None:
+    path = next(
+        str(Path(d) / "sh")
+        for d in os.environ["PATH"].split(":")
+        if (Path(d) / "sh").exists()
+    )
+    assert run(xonsh_session, Command(("command", *args))) == (status,)
+    assert captured(capfd) == (out.format(sh=path), err)
+
+
+def test_command_v_says_what_an_alias_is(
+    xonsh_session: XonshBackend, an_alias: str, capfd: pytest.CaptureFixture[str]
+) -> None:
+    run(xonsh_session, Command(("command", "-v", "ls")))
+    run(xonsh_session, Command(("command", "-V", "ls")))
+    assert captured(capfd) == (
+        "alias ls='echo ALIAS'\nls is aliased to `echo ALIAS'\n",
+        "",
+    )
 
 
 def test_what_exists_runs_as_before(

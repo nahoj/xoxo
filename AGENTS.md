@@ -8,6 +8,11 @@ xoxo is a shell that mixes Unix shell syntax and Python.
 - `TASKS.md`: milestones and tasks (agent-written)
 - `docs/xonsh.toml`: every user-visible difference from xonsh, with the reason. Update it when a change to the spec touches a row, then run `uv run python tools/gen_docs.py` (it writes `docs/differences_from_xonsh.md` and `docs/xonsh.html`, which are generated: do not edit).
 - `docs/`: the user's documentation, small pages whose sections are tagged by who decided them (`[PO]`, `[PO-via-agent]`, `[agent]`, `[open]`). `uv run python tools/gen_docs.py --pending` lists what waits for the PO.
+- Documentation format (PO's rule, 2026-11-20): no markdown table whose rows run past about
+  150 characters. Use a bullet list (`- bash form`, then `  - xoxo: …`) or `**a**:` then the
+  text on the next line. Short tables are fine. `docs/differences_from_bash.md` follows it.
+  The generated `docs/differences_from_xonsh.md` is exempt (PO, 2026-11-20); two rows of
+  `docs/keys.md` still run past it.
 - `NOTES/STATUS.md` (agent-written): at most 30 lines, rewritten, never appended.
 - `examples/rc.xo`: commented example rc file. Update it when `src/xoxo/config.py` or what an rc file can do changes.
 

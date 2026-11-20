@@ -16,6 +16,7 @@ class FakeProc:
         self.job_number = job_number
         self.finished = True  # tests set False for a job that is still running
         self.not_found: int | None = None
+        self.not_found_name: str | None = None
         self._statuses = statuses
 
     def wait(self) -> tuple[int, ...]:

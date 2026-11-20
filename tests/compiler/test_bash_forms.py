@@ -3,6 +3,7 @@
 import pytest
 
 from xoxo.compiler import compile_xoxo
+from xoxo.compiler.bash_forms import extglob_hint
 from xoxo.syntax import SourceFile, XoxoSyntaxError
 
 
@@ -118,3 +119,35 @@ def test_near_miss_keeps_its_report(text: str, message: str | None) -> None:
         assert got == message
     assert not got.startswith("bash's")
     assert "heredoc" not in got and "backquote" not in got and "length" not in got
+
+
+# --- a form that fails at run time: extended globs -------------------------------
+
+EXTGLOB = [
+    ("echo *.@(py|md)", "py"),
+    ("echo *.@(py | md)", "md"),
+    ("ls src/?.@(c|h)", "h"),
+    ("rm [a-c]@(x|y)", "y"),
+    ("echo *.@(a|b|c)", "b"),
+]
+
+
+@pytest.mark.parametrize(("line", "name"), EXTGLOB)
+def test_extglob_gets_a_hint(line: str, name: str) -> None:
+    hint = extglob_hint(line, name)
+    assert hint is not None
+    assert "`*.{py,md}`" in hint
+
+
+NOT_AN_EXTGLOB = [
+    ("echo a@(b|c)", "b"),  # no glob character in the word
+    ("echo *.@(py|md)", "other"),  # the missing name is not an alternative
+    ("echo *.@(py)", "py"),  # no alternation
+    ("print(x|y)", "x"),  # not an `@(…)` form
+    ("echo *.@(f(x)|md)", "x"),  # a call, not a list of names
+]
+
+
+@pytest.mark.parametrize(("line", "name"), NOT_AN_EXTGLOB)
+def test_other_name_errors_get_no_extglob_hint(line: str, name: str) -> None:
+    assert extglob_hint(line, name) is None

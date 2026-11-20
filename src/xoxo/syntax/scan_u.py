@@ -312,6 +312,14 @@ def _dollar(
     if nxt == "(":
         _emit_form(state, frame, Tok.SUBST_OPEN, pos, pos + 2)
         state.push(UListFrame(pos, Tok.SUBST_OPEN))
+        if text.startswith("(", pos + 2):  # the structure stays balanced: no cascade
+            state.error_at(
+                pos,
+                pos + 3,
+                "`$((…))` is bash's arithmetic",
+                "arithmetic is Python's: `@(n + 1)`; a group in `$(` needs a "
+                "space: `$( (…) )`",
+            )
     elif nxt == "?":
         _emit_form(state, frame, Tok.STATUS, pos, pos + 2)
     elif nxt == "{":

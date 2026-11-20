@@ -62,9 +62,25 @@ def _status_after(error: Exception) -> Result | None:
 def open_script(path: str) -> SourceFile | None:
     """Read a script; on failure print the reason and return None."""
     try:
-        return SourceFile(path, Path(path).read_text(encoding="utf-8"))
+        data = Path(path).read_bytes()
     except OSError as error:
         print(f"xoxo: {path}: {error.strerror}", file=sys.stderr)
+        return None
+    return decode_source(path, data)
+
+
+def decode_source(name: str, data: bytes) -> SourceFile | None:
+    """The source text of ``data`` (UTF-8); when it is not, print the line and the byte
+    that are wrong (no traceback) and return None."""
+    try:
+        return SourceFile(name, data.decode("utf-8"))
+    except UnicodeDecodeError as error:
+        line = data.count(b"\n", 0, error.start) + 1
+        print(
+            f"xoxo: {name}: line {line}: not valid UTF-8 "
+            f"(byte 0x{data[error.start]:02x})",
+            file=sys.stderr,
+        )
         return None
 
 
@@ -112,10 +128,12 @@ def source_file(session: Session, args: Sequence[str]) -> int:
 
 def run_stdin(session: Session) -> int:
     """Read standard input to the end and run it as the script `<stdin>`,
-    with ``sys.argv = ["<stdin>"]``."""
+    with ``sys.argv = ["<stdin>"]``; 2 if it is not UTF-8."""
     sys.argv = ["<stdin>"]
-    text = sys.stdin.read()
-    return run_source(session, SourceFile("<stdin>", text), interactive=False)
+    src = decode_source("<stdin>", sys.stdin.buffer.read())
+    if src is None:
+        return 2
+    return run_source(session, src, interactive=False)
 
 
 def guarded(session: Session, run: Callable[[], int]) -> int:

@@ -22,6 +22,10 @@ class Proc(Protocol):
     """The index of the first command the runtime could not find (nothing was
     started, every status is 127), or None. The caller says so."""
 
+    not_found_name: str | None
+    """The name that was looked for when it is not that command's first word (`command
+    NAME` looks for NAME), else None."""
+
     def wait(self) -> tuple[int, ...]:
         """Wait; per-command statuses (signal n is 128+n, not started 127)."""
         ...

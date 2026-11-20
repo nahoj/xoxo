@@ -1386,13 +1386,15 @@ Lessons:
 ## M15 — Next (the direction session's)
 
 - [ ] T15.0a M14 review fixes: bash forms over two lines, and a multi-line `case`
-- [ ] T15.0b M14 review fixes: `$(( 1 + 2 ))` with blanks gets the arithmetic hint
+- [x] T15.0b M14 review fixes: `$(( 1 + 2 ))` with blanks gets the arithmetic hint (dropped: T15.4, decision 111, makes `$((` a scanner error)
 - [ ] T15.0c M14 review fixes: `for ((…))` and `select`
 - [ ] T15.0d M14 review fixes: one pty driver in `tests/e2e/test_pty.py`
 - [ ] T15.0e M14 review fixes: ResourceWarnings show, and the six are gone
 - [x] T15.1 Brace expansion (decision 109)
 - [x] T15.2 A "did you mean" hint for a brace-expanded glob with no match
 - [x] T15.3 A brace-expanded glob with no match is literal when another matches
+- [x] T15.4 What the comparison with OSH decided (decisions 110–114)
+- [x] T15.5 The builtins in one place (decision 115)
 
 The direction session after this review plans the rest of M15. T15.0a and T15.0c touch
 `compiler/bash_forms.py` (do them in this order, one session); T15.0b and T15.0c touch
@@ -1587,6 +1589,31 @@ paragraph lists these gaps, and each task turns its sentence into "built".
 - **Refs**: T15.2; A§17 decision 109 (d).
 - **Pitfalls**: the words without braces stay on the strict path; no decision number
   in code or tests.
+
+### T15.4 What the comparison with OSH decided
+
+- **Concern**: `NOTES/2026-11-20_osh-differences-study.md`; the PO took its candidates
+  1, 2, 3, 5, 6 and 8 (2026-11-20) and refused 4 and 7.
+- **Done** (decisions 110–114): an unknown `~user` is an error; `$((` is a scanner error
+  (T15.0b dropped); a source that is not UTF-8 is one line and status 2; the NameError of
+  an extended glob has a hint; `command` (`-v`, `-V`, and a name with no alias in the
+  way), with `Proc.not_found_name`; `tests/e2e/test_osh_rows.py` pins the rows of the
+  study; the `xoxo` e2e fixture moved to `tests/e2e/conftest.py`.
+- **Not done**: the empty-string command name still shows xonsh's line (candidate 4,
+  refused); `pipefail`'s default stays open (candidate 7, refused).
+
+### T15.5 The builtins in one place
+
+- **Concern**: xoxo's own commands (`cd` wrapped, `jobs`, `fg`, `bg`, `source`, `command`)
+  were in `xonsh_backend.py` (about 290 of its 542 lines), `runtime/jobs.py` and
+  `shell/execute.py`, and the backend started processes and defined commands.
+- **Done** (decision 115, no behaviour change): `runtime/xonsh_builtins.py` (`Builtins`:
+  installs them, lists them in its docstring), `runtime/xonsh_jobtable.py` (the job table
+  helpers, shared with the backend), `runtime/command_builtin.py` (the rules of `command`,
+  stdlib only, with its own unit tests); `xonsh_backend.py` is 253 lines. `tests/test_layers.py`
+  closes the seam on the two new xonsh importers (`RESTRICTED` takes several owners).
+- **Not done**: `source`'s runner stays `shell.execute.source_file` (it needs the
+  session: injected through `define_source`); no registry for xonsh's own aliases.
 
 ### Follow-ups left by done tasks
 

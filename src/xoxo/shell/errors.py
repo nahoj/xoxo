@@ -15,6 +15,7 @@ from types import TracebackType
 
 import xoxo
 from xoxo.compiler import source_of
+from xoxo.compiler.bash_forms import extglob_hint
 from xoxo.runtime.types import CommandError, ExpansionError
 from xoxo.syntax import SourceFile, Span, XoxoSyntaxError
 from xoxo.syntax.diagnostics import location_lines
@@ -55,6 +56,12 @@ def report(exc: BaseException, *, interactive: bool) -> None:
         [f for f in formatted.stack if not _inside_xoxo(f.filename)]
     )
     print("".join(formatted.format()), end="", file=sys.stderr)
+    if isinstance(exc, NameError) and exc.name:
+        where = _innermost_source_position(exc.__traceback__)
+        if where is not None:
+            line = where.src.line_text(where.src.line_col(where.span.start)[0])
+            if hint := extglob_hint(line, exc.name):
+                print(f"hint: {hint}", file=sys.stderr)
 
 
 def _inside_xoxo(filename: str) -> bool:

@@ -13,9 +13,16 @@ SRC = Path(__file__).parent.parent / "src"
 INTERNAL: dict[str, tuple[str, ...]] = {
     "xoxo.runtime.xonsh_backend": (
         "xoxo.runtime.backend",
-        "xoxo.runtime.jobs",
         "xoxo.runtime.types",
+        "xoxo.runtime.xonsh_builtins",
+        "xoxo.runtime.xonsh_jobtable",
     ),
+    "xoxo.runtime.xonsh_builtins": (
+        "xoxo.runtime.command_builtin",
+        "xoxo.runtime.jobs",
+        "xoxo.runtime.xonsh_jobtable",
+    ),
+    "xoxo.runtime.xonsh_jobtable": (),
     "xoxo.completion.ptk": ("xoxo.completion", "xoxo.syntax", "xoxo.runtime.types"),
     "xoxo.syntax": ("xoxo.syntax",),
     "xoxo.compiler": ("xoxo.compiler", "xoxo.syntax"),
@@ -42,14 +49,25 @@ INTERNAL: dict[str, tuple[str, ...]] = {
 
 # Third-party packages and the modules allowed to import them.
 THIRD_PARTY: dict[str, tuple[str, ...]] = {
-    "xonsh": ("xoxo.runtime.xonsh_backend",),
+    "xonsh": (
+        "xoxo.runtime.xonsh_backend",
+        "xoxo.runtime.xonsh_builtins",
+        "xoxo.runtime.xonsh_jobtable",
+    ),
     "prompt_toolkit": ("xoxo.shell", "xoxo.completion.ptk"),
     "jedi": ("xoxo.completion.providers.jedi",),
     "bracex": ("xoxo.syntax.braces",),
 }
 
-# Modules that only one other module may import.
-RESTRICTED: dict[str, str] = {"xoxo.runtime.xonsh_backend": "xoxo.shell.startup"}
+# Modules that only the listed modules may import.
+RESTRICTED: dict[str, tuple[str, ...]] = {
+    "xoxo.runtime.xonsh_backend": ("xoxo.shell.startup",),
+    "xoxo.runtime.xonsh_builtins": ("xoxo.runtime.xonsh_backend",),
+    "xoxo.runtime.xonsh_jobtable": (
+        "xoxo.runtime.xonsh_backend",
+        "xoxo.runtime.xonsh_builtins",
+    ),
+}
 
 
 def _within(name: str, prefix: str) -> bool:
@@ -90,9 +108,11 @@ def violations(module: str, source: str, *, is_package: bool = False) -> list[st
         if top == "xoxo":
             if name != "xoxo" and not any(_within(name, a) for a in allowed):
                 found.append(f"{module} imports {name}")
-            owner = RESTRICTED.get(name)
-            if owner and module != owner:
-                found.append(f"{module} imports {name}, reserved to {owner}")
+            owners = RESTRICTED.get(name)
+            if owners and module not in owners:
+                found.append(
+                    f"{module} imports {name}, reserved to {', '.join(owners)}"
+                )
         elif top in THIRD_PARTY:
             if not any(_within(module, m) for m in THIRD_PARTY[top]):
                 found.append(f"{module} imports {name}")
@@ -134,6 +154,13 @@ BAD_MODULES = [
     ("xoxo.completion.providers.python", "import jedi", "imports jedi"),
     ("xoxo.completion.providers.jedi", "import jedi", ""),
     ("xoxo.shell.startup", "import xoxo.runtime.xonsh_backend", ""),
+    ("xoxo.shell.repl", "import xoxo.runtime.xonsh_builtins", "reserved to"),
+    ("xoxo.runtime.ops", "import xoxo.runtime.xonsh_jobtable", "reserved to"),
+    ("xoxo.runtime.xonsh_backend", "import xoxo.runtime.xonsh_builtins", ""),
+    ("xoxo.runtime.xonsh_builtins", "import xoxo.runtime.ops", "imports xoxo"),
+    ("xoxo.runtime.xonsh_builtins", "import xonsh", ""),
+    ("xoxo.runtime.xonsh_builtins", "import xoxo.runtime.command_builtin", ""),
+    ("xoxo.runtime.command_builtin", "import xonsh", "imports xonsh"),
     ("xoxo.compiler.lower", "import ast\nfrom xoxo import __version__", ""),
     ("xoxo", "from xoxo.runtime.types import Result", ""),
     ("xoxo", "import xoxo.runtime.ops", "imports xoxo.runtime.ops"),

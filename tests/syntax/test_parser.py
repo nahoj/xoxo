@@ -499,6 +499,11 @@ def test_capture_forms(text: str, expected: str) -> None:
     assert sexpr(parse(SourceFile("t", text))) == expected
 
 
+ARITH = "`$((…))` is bash's arithmetic"
+ARITH_HINT = (
+    "arithmetic is Python's: `@(n + 1)`; a group in `$(` needs a space: `$( (…) )`"
+)
+
 FORM_ERRORS = [
     ("x = ![a && @ f()]", "`![…]` must end in a command, not Python code",
      "move the Python part out of `![…]`, or use `if …:`", (13, 16)),
@@ -538,6 +543,10 @@ FORM_ERRORS = [
      "a Result or a Job is not an argument; use `$(…)` for the output", (5, 7)),
     ("ls >", "`>` needs a target", None, (3, 4)),
     # xonsh's forms
+    ("echo $((1+2))", ARITH, ARITH_HINT, (5, 8)),
+    ("echo $(( 1 + 2 ))", ARITH, ARITH_HINT, (5, 8)),
+    ("echo $((cd d && ls))", ARITH, ARITH_HINT, (5, 8)),
+    ('echo "$((1+2))"', ARITH, ARITH_HINT, (6, 9)),
     ("echo $[ls]", "`$[…]` is xonsh's form",
      "write the command alone, or `$ cmd` where a value is expected", (5, 7)),
     ("$[ls]", "`$[…]` is xonsh's form",
@@ -571,6 +580,13 @@ FORM_ERRORS = [
     ("x = !()", "missing command", None, (4, 7)),
     ("x = ![ls )", "unexpected `)`", None, (9, 10)),
 ]  # fmt: skip
+
+
+def test_a_group_in_a_capture_needs_a_space() -> None:
+    assert p("echo $( (echo hi) )") == (
+        "(module (ulist (pipe (cmd echo (word (capture (ulist:capture "
+        "(pipe (group (ulist:group (pipe (cmd echo hi))))))))))))"
+    )
 
 
 @pytest.mark.parametrize(("text", "message", "hint", "span"), FORM_ERRORS)
