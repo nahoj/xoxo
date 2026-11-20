@@ -95,7 +95,12 @@ def _snapshot(root: Path) -> tuple[int, int] | None:
 def real_home_is_left_alone() -> Iterator[None]:
     """Fails the session if a test changed xoxo's directories under the real home
     (the T7.3 incident: a run wrote the author's history file). Created before
-    ``isolated_home`` (fixtures that depend on nothing run first, in name order)."""
+    ``isolated_home`` (fixtures that depend on nothing run first, in name order).
+    Not under ``tools/test.py``: the real home is out of reach there, and the author's
+    own xoxo session writes its history meanwhile."""
+    if os.environ.get("XOXO_TEST_SANDBOX"):
+        yield
+        return
     real = Path(pwd.getpwuid(os.getuid()).pw_dir)
     before = {d: _snapshot(real / d) for d in _REAL_XOXO_DIRS}
     yield

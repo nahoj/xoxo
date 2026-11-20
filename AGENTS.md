@@ -10,3 +10,11 @@ xoxo is a shell that mixes Unix shell syntax and Python.
 - `docs/`: the user's documentation, small pages whose sections are tagged by who decided them (`[author]`, `[author-via-agent]`, `[agent]`, `[open]`). `uv run python tools/gen_docs.py --pending` lists what waits for the author.
 - `NOTES/STATUS.md` (agent-written): at most 30 lines, rewritten, never appended.
 - `examples/rc.xo`: commented example rc file. Update it when `src/xoxo/config.py` or what an rc file can do changes.
+
+## Running the tests
+
+`uv run tools/test.py -n auto` (any pytest arguments; `-m perf` serially) runs pytest
+in a bubblewrap sandbox where the real home is an empty tmpfs and only the repository
+is writable. Prefer it to a bare `uv run pytest`. For a manual xoxo run, give a temp
+HOME to xoxo only (`uv run env HOME=… xoxo`), never `HOME=… uv run`: uv would lose its
+global config and rewrite `uv.lock`.
