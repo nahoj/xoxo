@@ -336,7 +336,10 @@ def test_wiring_comes_after_the_commands_own_redirections() -> None:
     assert [(r.fd, r.mode) for r in redirects[1:]] == [(0, "r"), (1, "w")]
 
 
-def test_pipe_and_leaves_a_stderr_that_the_command_redirects_itself() -> None:
+def test_pipe_and_leaves_a_stderr_that_the_command_redirects_itself(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)  # `a` is not found: its message goes to `f`
     backend, session = make()
     o = session.ops
     own = o.redir(2, ">", "f")
@@ -356,7 +359,11 @@ def test_a_capture_leaves_the_fds_that_a_command_redirects_itself() -> None:
     assert result.err == "e\n"
 
 
-def test_a_stdin_value_leaves_a_stdin_that_the_command_redirects_itself() -> None:
+def test_a_stdin_value_leaves_a_stdin_that_the_command_redirects_itself(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "f").touch()  # `< f` is opened before the command starts
     backend, session = make()
     o = session.ops
     o.run([o.cmd(["a"], redirects=[o.redir(0, "<", "f")])], stdin="x")
