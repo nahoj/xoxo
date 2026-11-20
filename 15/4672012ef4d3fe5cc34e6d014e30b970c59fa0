@@ -1,0 +1,72 @@
+src/xoxo/runtime/xonsh_builtins.py
+  s_2e6b81b9819eaa::t_f3784063f30f19 14,172,176-178,182-185
+  s_2e6b81b9819eaa::t_683da790688c95 20-22
+  s_2e6b81b9819eaa::t_395e652dc71d2d 173-175,179-181
+  s_2e6b81b9819eaa::t_d623ba6b0b5662 186
+src/xoxo/runtime/backend.py
+  s_2e6b81b9819eaa::t_f3784063f30f19 79,83-87
+  s_2e6b81b9819eaa::t_395e652dc71d2d 80-82
+src/xoxo/runtime/xonsh_backend.py
+  s_2e6b81b9819eaa::t_f3784063f30f19 152,156-158
+  s_2e6b81b9819eaa::t_395e652dc71d2d 153-155
+TASKS.md
+  s_2e6b81b9819eaa::t_11d38c93478628 1628-1642
+tests/shell/test_lexer.py
+  s_2e6b81b9819eaa::t_6d296f7c35927b 233-237
+  s_2e6b81b9819eaa::t_22d8e8736801a9 222-223,225-232
+docs/xonsh.html
+  s_2e6b81b9819eaa::t_11d38c93478628 79
+src/xoxo/shell/repl.py
+  s_2e6b81b9819eaa::t_38c0dee56f0fc3 139
+tests/shell/test_shopt.py
+  s_2e6b81b9819eaa::t_22d8e8736801a9 1-34,37-79
+  s_2e6b81b9819eaa::t_2d9f6985148b2b 35-36
+SPEC.md
+  s_2e6b81b9819eaa::t_a69f3a8f35c220 977-982
+src/xoxo/shell/startup.py
+  s_2e6b81b9819eaa::t_683da790688c95 15,31-32,42
+docs/config.md
+  s_2e6b81b9819eaa::t_a69f3a8f35c220 34-48
+src/xoxo/shell/shopt.py
+  s_2e6b81b9819eaa::t_395e652dc71d2d 68
+  s_2e6b81b9819eaa::t_d6ad7ed18e8d04 1-67,69-82
+docs/differences_from_bash.md
+  s_2e6b81b9819eaa::t_a69f3a8f35c220 27,157
+ARCHITECTURE.md
+  s_2e6b81b9819eaa::t_18bba803201a82 1990-1991,2894
+  s_2e6b81b9819eaa::t_a69f3a8f35c220 364,1568-1571,1607,2939
+examples/rc.xo
+  s_2e6b81b9819eaa::t_a69f3a8f35c220 26-28
+src/xoxo/shell/lexer.py
+  s_2e6b81b9819eaa::t_38c0dee56f0fc3 6-7,11,18,73-75,102-105
+  s_2e6b81b9819eaa::t_4c717e94ed0c3b 106
+docs/xonsh.toml
+  s_2e6b81b9819eaa::t_a69f3a8f35c220 980-988
+  s_2e6b81b9819eaa::t_1432256a6197a0 978-979
+tests/fakes.py
+  s_2e6b81b9819eaa::t_683da790688c95 68-70,75-80
+  s_2e6b81b9819eaa::t_d6bbc5c00b034e 81
+tests/e2e/test_scripts.py
+  s_2e6b81b9819eaa::t_22d8e8736801a9 1151,1162
+  s_2e6b81b9819eaa::t_b859222605d738 311,1142-1150,1152-1161,1163-1164
+tests/backend/test_xonsh_backend.py
+  s_2e6b81b9819eaa::t_6d296f7c35927b 533-548
+docs/differences_from_xonsh.md
+  s_2e6b81b9819eaa::t_11d38c93478628 186
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "154672012ef4d3fe5cc34e6d014e30b970c59fa0",
+  "prompts": {},
+  "sessions": {
+    "s_2e6b81b9819eaa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5efef64-cbc6-4c2e-8256-e3bd3aeed388",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
