@@ -1,0 +1,23 @@
+tests/conftest.py
+  s_8fb568c8013712::t_f95a5c6de75010 98-103
+tools/test.py
+  s_8fb568c8013712::t_541a6a72d81d5c 1-70
+AGENTS.md
+  s_8fb568c8013712::t_fe4092ff4d9b89 13-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7e645701f8c5726c8983a99db134a775a686e5af",
+  "prompts": {},
+  "sessions": {
+    "s_8fb568c8013712": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "807717f8-9781-45cc-a82d-25a92e90298b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
