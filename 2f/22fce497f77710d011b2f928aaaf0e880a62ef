@@ -1,0 +1,86 @@
+src/xoxo/runtime/expand.py
+  s_8fb568c8013712::t_fefc5b0dd03ce4 13-14,50-52,54-100
+  s_8fb568c8013712::t_0f242d37720cb8 1,12
+docs/xonsh.toml
+  s_8fb568c8013712::t_bc86980d5c4f6f 571,573-574
+src/xoxo/syntax/sexpr.py
+  s_8fb568c8013712::t_33af285e850e92 72-73,77-78,97-101
+  s_8fb568c8013712::t_fefc5b0dd03ce4 74-76
+  s_8fb568c8013712::t_76388057814d1e 102-103
+tests/syntax/test_scanner_words.py
+  s_8fb568c8013712::t_e1bbf6de95fcaf 221-225,233-234,239-240
+  s_8fb568c8013712::t_aebe2ee4e3d5de 242
+docs/xonsh.html
+  s_8fb568c8013712::t_bc86980d5c4f6f 79
+src/xoxo/syntax/parser.py
+  s_8fb568c8013712::t_fefc5b0dd03ce4 13
+  s_8fb568c8013712::t_2844a5297addfe 19-20
+  s_8fb568c8013712::t_28a20ae917fc63 681-682,686-689,701-706,720,725-727,736-740
+tests/compiler/test_lowering.py
+  s_8fb568c8013712::t_0a7d17a0fc6ce2 91-120
+  s_8fb568c8013712::t_27c051180b7572 878
+docs/differences_from_bash.md
+  s_8fb568c8013712::t_bc86980d5c4f6f 60
+tests/syntax/test_braces.py
+  s_8fb568c8013712::t_801325d72b1062 1-95,98-108,110-134,136-164,166-184
+  s_8fb568c8013712::t_87045eb3db5372 96,109
+  s_8fb568c8013712::t_239cade7eb51fb 135
+  s_8fb568c8013712::t_a52f45add624ed 165
+  s_8fb568c8013712::t_80f5d421edd5be 97
+tests/completion/contexts.py
+  s_8fb568c8013712::t_27c051180b7572 399
+tests/syntax/test_parser.py
+  s_8fb568c8013712::t_27c051180b7572 73
+tests/shell/test_startup.py
+  s_8fb568c8013712::t_27c051180b7572 105
+tests/syntax/test_highlight.py
+  s_8fb568c8013712::t_27c051180b7572 95
+tests/e2e/test_scripts.py
+  s_8fb568c8013712::t_2db0a5b224fbbd 298-316
+  s_8fb568c8013712::t_27c051180b7572 287,292-294,329,688
+  s_8fb568c8013712::t_ca44e8cceee091 295-297
+src/xoxo/compiler/lower_u.py
+  s_8fb568c8013712::t_92518b8c3dd75b 332
+  s_8fb568c8013712::t_e2bcbd295cae51 23-24,322-331,333
+tests/shell/test_execute.py
+  s_8fb568c8013712::t_27c051180b7572 47,50-51,101,201
+docs/differences_from_xonsh.md
+  s_8fb568c8013712::t_bc86980d5c4f6f 119
+src/xoxo/syntax/braces.py
+  s_8fb568c8013712::t_7b09be04fbc94b 1-14,16-73,80-136,138-170
+  s_8fb568c8013712::t_92518b8c3dd75b 15,74-79,137
+src/xoxo/syntax/nodes.py
+  s_8fb568c8013712::t_33af285e850e92 238-261
+tests/e2e/test_repl.py
+  s_8fb568c8013712::t_27c051180b7572 89,744
+tests/shell/test_hooks.py
+  s_8fb568c8013712::t_27c051180b7572 50
+tests/test_cli.py
+  s_8fb568c8013712::t_27c051180b7572 98,101
+ARCHITECTURE.md
+  s_8fb568c8013712::t_bc86980d5c4f6f 217,901-903,1248-1258,1425-1430,2557
+TASKS.md
+  s_8fb568c8013712::t_6d9523021f90b8 5964
+docs/language.md
+  s_8fb568c8013712::t_bc86980d5c4f6f 49-51
+tests/runtime/test_expand.py
+  s_8fb568c8013712::t_8c6ca624cd2292 251-349
+tests/syntax/test_status.py
+  s_8fb568c8013712::t_27c051180b7572 147
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2f22fce497f77710d011b2f928aaaf0e880a62ef",
+  "prompts": {},
+  "sessions": {
+    "s_8fb568c8013712": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "807717f8-9781-45cc-a82d-25a92e90298b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
