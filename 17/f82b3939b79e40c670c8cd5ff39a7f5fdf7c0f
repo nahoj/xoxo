@@ -1,0 +1,22 @@
+NOTES/2026-11-20_osh-differences-study.md
+  s_ee8a94d6db9172::t_2f5bb68e2a63db 19-20
+  s_ee8a94d6db9172::t_482ff5afbe26b6 108
+  s_ee8a94d6db9172::t_0fcd25bc624e1e 89-92
+  s_ee8a94d6db9172::t_7e3a2b17494312 1-18,21-88,93-107,109-159
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "17f82b3939b79e40c670c8cd5ff39a7f5fdf7c0f",
+  "prompts": {},
+  "sessions": {
+    "s_ee8a94d6db9172": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39152754-74de-4d8e-b835-0c1b6bab7941",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
