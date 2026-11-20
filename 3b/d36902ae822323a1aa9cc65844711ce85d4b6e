@@ -1,0 +1,50 @@
+docs/README.md
+  s_540186ee26101b::t_85dbb56def5e0b 7-8
+tools/gen_docs.py
+  s_540186ee26101b::t_ec7c2023dc181c 3,22,120,165,413-416
+  s_540186ee26101b::t_85dbb56def5e0b 483
+SPEC.md
+  s_540186ee26101b::t_85dbb56def5e0b 696-697
+AGENTS.md
+  s_540186ee26101b::t_85dbb56def5e0b 9
+ARCHITECTURE.md
+  s_540186ee26101b::t_c42f7b669d7fac 2700-2703
+  s_540186ee26101b::t_85dbb56def5e0b 192,2668-2670,2831
+  s_540186ee26101b::t_a07df97c9b22f7 2685,2688,2710-2711
+  s_540186ee26101b::t_139da8e7cb3c65 2692
+docs/xonsh.toml
+  s_540186ee26101b::t_85dbb56def5e0b 3-4
+docs/differences_from_xonsh.md
+  s_540186ee26101b::t_ec7c2023dc181c 3
+docs/differences_from_bash.md
+  s_540186ee26101b::t_0af0af73aef9d1 7-9,15-22,24,30-49,53-65,69-88
+  s_540186ee26101b::t_ec7c2023dc181c 1-6,10-14,23,25-29,50-52,66-68,89-95
+README.md
+  s_540186ee26101b::t_447a67fe9f2eb9 54
+  s_6c29f50156cd3e::t_95f2ca7f3519fa 55,57
+  s_540186ee26101b::t_85dbb56def5e0b 53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3bd36902ae822323a1aa9cc65844711ce85d4b6e",
+  "prompts": {},
+  "sessions": {
+    "s_540186ee26101b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "95f9c087-729b-4748-b411-716e8eeae200",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    },
+    "s_6c29f50156cd3e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b70495b-4cd8-4025-b30a-dafda233ac75",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
