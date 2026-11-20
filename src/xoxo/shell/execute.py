@@ -85,6 +85,7 @@ def source_file(session: Session, args: Sequence[str]) -> int:
 
     Status 2 without a file (bash's words), 1 for an unreadable one, else the status
     of the file as a script. With ARGS, ``sys.argv`` is ``[FILE, *ARGS]`` meanwhile.
+    The path is relative to the working directory (no ``$PATH`` search).
     """
     if not args:
         print("source: filename argument required", file=sys.stderr)
