@@ -15,10 +15,10 @@ What changes, for someone who knows xonsh, in what they type and what they get b
 
 **Tag** says who decided; no tag means xonsh's or Python's behaviour kept, or a detail:
 
-- **[author]**: the author wrote or chose it
-- **[author-via-agent]**: an agent proposed it, the author said yes or chose among options
-- **[agent]**: an agent's decision the author has not confirmed
-- **[open]**: waits for the author (the text gives the interim)
+- **[PO]**: the PO wrote or chose it
+- **[PO-via-agent]**: an agent proposed it, the PO said yes or chose among options
+- **[agent]**: an agent's decision the PO has not confirmed
+- **[open]**: waits for the PO (the text gives the interim)
 
 A row marked `[later]`, `[no]` or `[open]` in its text is not built.
 
@@ -27,14 +27,14 @@ A row marked `[later]`, `[no]` or `[open]` in its text is not built.
 
 |  | xonsh | xoxo | why | tag |
 |---|---|---|---|---|
-|  | `x` to show a variable | `@ x`<br>`x` alone runs the command `x`. `print(x)`, `os.chdir(d)` work as typed: a `(` in the first word means Python. | intent | [author] |
+|  | `x` to show a variable | `@ x`<br>`x` alone runs the command `x`. `print(x)`, `os.chdir(d)` work as typed: a `(` in the first word means Python. | intent | [PO] |
 |  | `$[cmd]` | `cmd`, or `$ cmd`<br>`$[…]` at the start of a word is an error: "`$[…]` is xonsh's form", hint "write the command alone, or `$ cmd` where a value is expected". | simplicity |  |
-|  | `!(cmd).out`, `![cmd].out` | `![-o cmd].out`<br>`![…]` and `!(…)` capture nothing unless a flag asks (`-o`, `-e`, `-oe`); reading `.out` then is an error with the hint. `!(…)` is a running `Job`. | robustness | [author] |
+|  | `!(cmd).out`, `![cmd].out` | `![-o cmd].out`<br>`![…]` and `!(…)` capture nothing unless a flag asks (`-o`, `-e`, `-oe`); reading `.out` then is an error with the hint. `!(…)` is a running `Job`. | robustness | [PO] |
 | split output into arguments | `@$(cmd)` | [later], spelling not fixed (`@($(cmd).split())` meanwhile). `@$(…)` at the start of a word is an error with this hint; `x@$(cmd)` is `x@` + `$(cmd)`. | intent, robustness | [agent] |
 |  | `echo "a\tb"` (tab) | `echo @("a\tb")`<br>Double quotes follow bash: `\t` stays two characters. | bash |  |
 |  | `echo '$HOME'` (xonsh expands it!) | `echo "$HOME"`<br>Single quotes are literal, as in bash. | bash |  |
 | for one command | `$FOO='bar' cmd` (the value is a Python expression: `$FOO=bar cmd` is a `NameError`) | `FOO=bar cmd`; `$FOO=… cmd` is an error with a hint | bash | [agent] |
-|  | `cmd e> err.txt`, `a>`, `e>o` | `2> err.txt`, `&>`, `2>&1`<br>an error with the bash spelling as hint, when the word before `>` is exactly `e o a err out all`; `e >f`, `'e'>f`, `x2> f` are ordinary. | bash | [author] |
+|  | `cmd e> err.txt`, `a>`, `e>o` | `2> err.txt`, `&>`, `2>&1`<br>an error with the bash spelling as hint, when the word before `>` is exactly `e o a err out all`; `e >f`, `'e'>f`, `x2> f` are ordinary. | bash | [PO] |
 | `&&`, `\|\|` | between commands; also `and`/`or`; in Python mode `&&` means `and` | between commands only; in P they are errors with a hint for `and`/`or`; a Python operand only as the last one: `make && @ notify()`. `cmd1 and cmd2` is not a chain: `and` and `or` are not operators between commands. | bash, robustness | [agent] |
 | decorator aliases | `@thread`, `@unthread`, `@error_raise`, `@lines`, `@json`, `@path`… | none (removed from the alias table too): capture is fixed, failures follow the failure rules, conversions are value pipes (`\|> json.loads`, `\|> .splitlines()`, `\|> Path`). `@name text` is an error with a hint. | simplicity, robustness | [agent] |
 
@@ -44,13 +44,13 @@ A row marked `[later]`, `[no]` or `[open]` in its text is not built.
 |  | xonsh | xoxo | why | tag |
 |---|---|---|---|---|
 | Choosing Python vs subprocess | Per line, by context: if the names of an expression are not defined variables, try subprocess mode; fall back to Python (`ls = 44` turns `ls -l` into arithmetic). | Lexical, never depends on runtime state: top level is U (Unix), blocks are P (Python); `$ ` and `@ ` switch explicitly (SPEC §1–§2). | intent |  |
-| Python statement at top level | just works | Starts with a Python keyword (`import`, `for`, `if`, `def`, `with`, …), a decorator, `NAME = …` / `$NAME = …` / `d[k] += …`, or a first word containing `(` (`print(x)`, `$PATH.append(p)`) → P. Anything else (`x`, `x + 1`, `[a, b]`) needs `@ `. | intent | [author] |
+| Python statement at top level | just works | Starts with a Python keyword (`import`, `for`, `if`, `def`, `with`, …), a decorator, `NAME = …` / `$NAME = …` / `d[k] += …`, or a first word containing `(` (`print(x)`, `$PATH.append(p)`) → P. Anything else (`x`, `x + 1`, `[a, b]`) needs `@ `. | intent | [PO] |
 | Command inside a block | just works (`ls -l` in a `for` body) | needs `$ ` (`    $ ls -l`); a bare `ls -l` in a block is a compile error ("an expression statement must be a call", hint `$ `); also after a header colon on the same line: `for f in fs: $ rm @(f)` (xonsh guesses there too: `if x: ls` runs `ls`). Interim, to confirm: the mode after a colon is P, as on the next line. | intent | [open] |
 | Commands named like keywords | `type`, `import`… guessed (`$XONSH_BUILTINS_TO_CMD`) | always P at statement start; run them with `$ type ls`. `and as in is or` are not keywords there, so `as -o x.o x.s` runs. | intent | [agent] |
 | Explicit forms | `$(…)` `!(…)` `$[…]` `![…]` `@(…)` `@$(…)` `${…}` | `$(…)` `![…]` `!(…)` `@(…)`, with capture flags (`$(-e …)`, `![-o …]`); open forms `$ L` and `@ X` (no closing bracket; only where nothing can follow, SPEC §7) | intent |  |
-| Several statements on a line | Python rules | `;` separates statements; the next one starts in the mode of the previous one: `@ x = 3; x + 1` is P throughout, `ls; cd src` U throughout. | intent | [author] |
+| Several statements on a line | Python rules | `;` separates statements; the next one starts in the mode of the previous one: `@ x = 3; x + 1` is P throughout, `ls; cd src` U throughout. | intent | [PO] |
 | `@` | the session object ("conch": `@.env`, `@.imp`, `@.lastcmd`), `@(…)`, matmul, decorators | `@ ` = Python mode, `@(…)` = Python value, `@name` = decorator, matmul after an operand. No conch [open, notes]. | intent | [open] |
-| Prompt | `@ ` | `xoxo$ ` by default (configurable); docs write examples after `$ `, which pastes as the U sigil | intent | [author] |
+| Prompt | `@ ` | `xoxo$ ` by default (configurable); docs write examples after `$ `, which pastes as the U sigil | intent | [PO] |
 
 Copying from xonsh's own documentation: its examples are written after a `@ ` prompt, and `@ expr` happens to be xoxo's Python form, so most Python-mode examples work as pasted.
 
@@ -74,14 +74,14 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 
 |  | xonsh | xoxo | why | tag |
 |---|---|---|---|---|
-| exit status | `.returncode`, `.rtn` | `.returncode` | runtime | [author] |
-| every status of a pipeline | `.pipestatus` | `.pipestatus` | runtime | [author] |
+| exit status | `.returncode`, `.rtn` | `.returncode` | runtime | [PO] |
+| every status of a pipeline | `.pipestatus` | `.pipestatus` | runtime | [PO] |
 | stdout / stderr | `.out` (stripped), `.err`, `.output`, `.errors`, `.lines` | `.out`, `.err` (not stripped; an error when not captured) | robustness |  |
 | truth | true when status is 0 | same | runtime |  |
 | `== 2` | equal to its return code | `TypeError` (write `.returncode == 2`) | robustness |  |
 | iteration | lines of output | not iterable | robustness |  |
 | non-blocking | `!(…)` returns before the end; attribute access waits | `!(…)` returns a `Job`; `.wait()` gives the `Result`; a `Job`'s truth and `Result` attributes are errors (no hidden wait). `![…]` waits. | robustness |  |
-| last command | `@.lastcmd`, `$LAST_RETURN_CODE` (interactive only) | `$?` (a `Result`, in P), `$?` as text in U words (`echo $?`); `$LAST_RETURN_CODE` kept equal to `$?.returncode`, in scripts too | bash | [author] |
+| last command | `@.lastcmd`, `$LAST_RETURN_CODE` (interactive only) | `$?` (a `Result`, in P), `$?` as text in U words (`echo $?`); `$LAST_RETURN_CODE` kept equal to `$?.returncode`, in scripts too | bash | [PO] |
 
 
 ## 4. Failures
@@ -113,7 +113,7 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 | `pre@(['a','b'])post` | `preapost prebpost` | same | runtime |  |
 | `@` inside a word | `user@host` literal | literal except `@(` (and a word starting with `@$(`) | runtime | [agent] |
 | `#` | comment at the start of a word (`echo a#b` prints `a#b`); quirk: not after `;` (`a;#c` runs `#c`) | comment at the start of a word, after `;` too | bash |  |
-| `~`, `~user` | expanded at the start of a word and after any `=` (`x=~/y`, `--prefix=~/y`), not after `:` | same<br>bash expands `x=~/y` but not `--prefix=~/y`; zsh neither. | bash | [author] |
+| `~`, `~user` | expanded at the start of a word and after any `=` (`x=~/y`, `--prefix=~/y`), not after `:` | same<br>bash expands `x=~/y` but not `--prefix=~/y`; zsh neither. | bash | [PO] |
 | Globs `* ? [ ] **` | expanded; no match → the pattern is passed as is | expanded, sorted, dot files only with a leading `.`; **no match → error** (an option later)<br>Same choice as zsh. | robustness |  |
 | Regex / path globs | `` `re` ``, `` g`…` ``, `` p`…` `` | backquotes reserved; Python's `glob`/`Path.glob` in P | simplicity |  |
 | Brace expansion `{a,b}` `{1..3}` | syntax error (xontrib) | as bash, via `bracex` (S§5.3); a brace command name is an error | bash |  |
@@ -141,7 +141,7 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 | stream pipes | `\|` (no `\|&`) | `\|`, `\|&` | bash |  |
 | Python function in a pipeline | `cmd \| @(lambda args, stdin: …)`, callable aliases | value pipes: `cmd \|> f`, `cmd \|> it.upper()`, `data \|$ cmd`, `cmd <\| data` (SPEC §6.2); callable *aliases* (named) still work | intent |  |
 | `!` negation | – (syntax error) | `! cmd` | bash |  |
-| redirections | `> >> < 2> 2>&1 &>`; xonsh-only `e> o> a> all> err> out> e>o …` | bash's: `< > >> 2> 2>> &> &>> 2>&1 1>&2 >&2 <<<`; the `e>` family is an error with a hint | bash | [author] |
+| redirections | `> >> < 2> 2>&1 &>`; xonsh-only `e> o> a> all> err> out> e>o …` | bash's: `< > >> 2> 2>> &> &>> 2>&1 1>&2 >&2 <<<`; the `e>` family is an error with a hint | bash | [PO] |
 | `2>&1` order | stderr follows stdout's final target whatever the order | same on commands (runtime); bash's order on groups | runtime | [agent] |
 | `a > f \| b`, `a \| b < f` | runtime error | compile error | robustness | [agent] |
 | here-string | – (syntax error) | `<<< word` | bash |  |

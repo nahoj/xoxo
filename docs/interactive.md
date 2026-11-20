@@ -5,7 +5,7 @@ What the prompt does. The keys are in [keys.md](keys.md), the settings in
 
 ## The prompt
 
-### The prompt text [author]
+### The prompt text [PO]
 
 The default prompt is `xoxo$ `. `config.prompt` is a string, or a function that
 returns text (ANSI escapes allowed); commands the function runs do not change `$?`.
@@ -31,7 +31,7 @@ next line, indented. Alt+Enter always starts a new line.
 
 ## History
 
-### The history file [author]
+### The history file [PO]
 
 History is prompt_toolkit's own: a file at `$XDG_STATE_HOME/xoxo/history`
 (`~/.local/state/xoxo/history`). There is no `history` command; atuin is the way to

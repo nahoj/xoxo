@@ -261,7 +261,7 @@ def test_every_page_of_the_index_exists_and_is_listed() -> None:
     [
         ("### Words [agent]\n", []),
         ("### Words\n", []),
-        ("### Words [author-via-agent]\n", []),
+        ("### Words [PO-via-agent]\n", []),
         ("### Words [agnet]\n", ["unknown tag [agnet]"]),
         ("### `![…]` forms\n", []),
         ("## Not a section [bogus]\n", []),
@@ -282,7 +282,7 @@ def test_tag_check(tmp_path: Path, text: str, errors: list[str]) -> None:
 _FIXTURE = """\
 # Page
 
-### Fine [author]
+### Fine [PO]
 
 Text.
 
@@ -302,7 +302,7 @@ Interim; see decision 7.
 
 | Key | What | Tag |
 |---|---|---|
-| A | one | [author] |
+| A | one | [PO] |
 | B | two, decision 9 | [agent] |
 """
 
@@ -321,7 +321,7 @@ def test_pending_rows_of_the_toml() -> None:
     data = {
         "row": [
             {"xoxo": "a", "topic": "T", "tag": "agent", "decisions": [3, 4]},
-            {"xoxo": "b", "tag": "author", "decisions": [1]},
+            {"xoxo": "b", "tag": "PO", "decisions": [1]},
             {"xoxo": "c", "decisions": []},
         ]
     }

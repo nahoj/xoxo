@@ -10,7 +10,7 @@ Since you left (M14 review, 2026-11-19):
 
 - `uv run python tools/gen_docs.py --pending` lists every doc section and
   `docs/xonsh.toml` row tagged `[open]` or `[agent]`: approve one by changing its tag
-  to `[author]`. Count today: 67 (10 `[open]`, 57 `[agent]`).
+  to `[PO]`. Count today: 67 (10 `[open]`, 57 `[agent]`).
 - **103**: how far is the block after a nested line indented? Interim: past the
   innermost header's column (24 spaces after `with open(p) as fh: for line in fh:`).
   Option: anything past the line (4 spaces), at the cost of T12.3b.

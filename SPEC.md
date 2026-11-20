@@ -84,7 +84,7 @@ Design rules:
    `|`, `&`, `<`, `>` keep their shell meaning in U and their Python meaning
    in P. xoxo aims to be better than both bash and xonsh: where they differ,
    neither has priority, and the better design is chosen case by case
-   (author, 2026-11-17).
+   (PO, 2026-11-17).
 6. **Visible wiring.** Where the stdin, stdout and stderr of a pipeline go,
    relative to the current destination, is decided by the operators around
    it and known from the text. The current destination itself is dynamically
@@ -242,7 +242,7 @@ else: y()                  # error: `if` starts at column 2
 **A clause on the same line** follows a simple statement of a line that has
 a header colon before it, and belongs to the innermost header of that line
 that can take it; headers that cannot are skipped (the
-author's choice, as in Coconut):
+PO's choice, as in Coconut):
 
 ```
 if a: if b: x() else: y()             # else of `if b`

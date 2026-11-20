@@ -116,7 +116,7 @@ For B this can only happen for a module that is not yet imported when a declared
 already imported) module's source imports it. It runs the module's initialisation, never
 a Python function of the user. This is the one P2 exception B cannot close from outside
 (a `sys.meta_path` guard would be process-wide while jedi runs in a thread). A§13.9 now
-says it; decision 85 stays "to confirm" with the author.
+says it; decision 85 stays "to confirm" with the PO.
 
 ## Appendix: script
 

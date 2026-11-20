@@ -55,7 +55,7 @@ notes = "`x` alone runs the command `x`. `print(x)`, `os.chdir(d)` work as typed
 reasons = ["intent"]
 decisions = [41]
 status = "mvp"
-tag = "author"
+tag = "PO"
 unlearn = true
 
 [[row]]
@@ -75,7 +75,7 @@ xoxo = "Starts with a Python keyword (`import`, `for`, `if`, `def`, `with`, …)
 reasons = ["intent"]
 decisions = [41]
 status = "mvp"
-tag = "author"
+tag = "PO"
 
 [[row]]
 domain = "modes"
@@ -114,7 +114,7 @@ xoxo = "`;` separates statements; the next one starts in the mode of the previou
 reasons = ["intent"]
 decisions = [53]
 status = "mvp"
-tag = "author"
+tag = "PO"
 
 [[row]]
 domain = "modes"
@@ -134,7 +134,7 @@ xoxo = "`xoxo$ ` by default (configurable); docs write examples after `$ `, whic
 reasons = ["intent"]
 decisions = [60]
 status = "mvp"
-tag = "author"
+tag = "PO"
 
 [[row]]
 domain = "running"
@@ -154,7 +154,7 @@ notes = "`![…]` and `!(…)` capture nothing unless a flag asks (`-o`, `-e`, `
 reasons = ["robustness"]
 decisions = [57]
 status = "mvp"
-tag = "author"
+tag = "PO"
 unlearn = true
 
 [[row]]
@@ -265,7 +265,7 @@ xoxo = "`.returncode`"
 reasons = ["runtime"]
 decisions = [54]
 status = "mvp"
-tag = "author"
+tag = "PO"
 
 [[row]]
 domain = "result"
@@ -275,7 +275,7 @@ xoxo = "`.pipestatus`"
 reasons = ["runtime"]
 decisions = [54]
 status = "mvp"
-tag = "author"
+tag = "PO"
 
 [[row]]
 domain = "result"
@@ -330,7 +330,7 @@ xoxo = "`$?` (a `Result`, in P), `$?` as text in U words (`echo $?`); `$LAST_RET
 reasons = ["bash"]
 decisions = [55]
 status = "mvp"
-tag = "author"
+tag = "PO"
 
 [[row]]
 domain = "failures"
@@ -543,7 +543,7 @@ notes = "bash expands `x=~/y` but not `--prefix=~/y`; zsh neither."
 reasons = ["bash"]
 decisions = [59]
 status = "mvp"
-tag = "author"
+tag = "PO"
 
 [[row]]
 domain = "words"
@@ -656,7 +656,7 @@ notes = "an error with the bash spelling as hint, when the word before `>` is ex
 reasons = ["bash"]
 decisions = [61]
 status = "mvp"
-tag = "author"
+tag = "PO"
 unlearn = true
 
 [[row]]
@@ -705,7 +705,7 @@ xoxo = "bash's: `< > >> 2> 2>> &> &>> 2>&1 1>&2 >&2 <<<`; the `e>` family is an 
 reasons = ["bash"]
 decisions = [61]
 status = "mvp"
-tag = "author"
+tag = "PO"
 
 [[row]]
 domain = "pipes"

@@ -2,7 +2,7 @@
 
     uv run python tools/gen_docs.py            write docs/differences_from_xonsh.md and docs/xonsh.html
     uv run python tools/gen_docs.py --check    exit 1 and name the stale files
-    uv run python tools/gen_docs.py --pending  what waits for the author
+    uv run python tools/gen_docs.py --pending  what waits for the PO
 
 The TOML is the source (ARCHITECTURE.md section 16.1). Standard library
 only: this script is run by hand and by `tests/test_docs.py`, with nothing to install.
@@ -38,10 +38,10 @@ STATUSES: dict[str, str] = {
     "no": "not planned",
 }
 TAGS: dict[str, str] = {
-    "author": "the author wrote or chose it",
-    "author-via-agent": "an agent proposed it, the author said yes or chose among options",
-    "agent": "an agent's decision the author has not confirmed",
-    "open": "waits for the author (the text gives the interim)",
+    "PO": "the PO wrote or chose it",
+    "PO-via-agent": "an agent proposed it, the PO said yes or chose among options",
+    "agent": "an agent's decision the PO has not confirmed",
+    "open": "waits for the PO (the text gives the interim)",
 }
 
 ROW_KEYS = {
@@ -214,13 +214,13 @@ _PAGE = """<!doctype html>
   color-scheme: light dark;
   --bg: #fbfbfa; --fg: #1d1f21; --muted: #62676d; --card: #ffffff; --line: #dcdedf;
   --accent: #1f5fbf; --chip: #eef1f5; --code: #eceff3;
-  --t-author: #1d7a3a; --t-via: #1f5fbf; --t-agent: #9a6700; --t-open: #b3261e;
+  --t-PO: #1d7a3a; --t-via: #1f5fbf; --t-agent: #9a6700; --t-open: #b3261e;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #15171a; --fg: #e4e6e8; --muted: #9aa1a9; --card: #1d2024; --line: #343840;
     --accent: #7db0ff; --chip: #262a30; --code: #2a2f36;
-    --t-author: #5fd283; --t-via: #7db0ff; --t-agent: #e0b04a; --t-open: #ff8a80;
+    --t-PO: #5fd283; --t-via: #7db0ff; --t-agent: #e0b04a; --t-open: #ff8a80;
   }
 }
 * { box-sizing: border-box; }
@@ -256,7 +256,7 @@ article .topic { font-weight: 600; }
 .meta { margin-top: .4rem; display: flex; flex-wrap: wrap; gap: .3rem .6rem; font-size: .85rem;
   color: var(--muted); }
 .tag { font-weight: 600; }
-.tag-author { color: var(--t-author); } .tag-author-via-agent { color: var(--t-via); }
+.tag-PO { color: var(--t-PO); } .tag-PO-via-agent { color: var(--t-via); }
 .tag-agent { color: var(--t-agent); } .tag-open { color: var(--t-open); }
 .badge { border: 1px solid var(--line); border-radius: 4px; padding: 0 .35rem; }
 .empty { color: var(--muted); }
@@ -412,7 +412,7 @@ def render_all(data: dict[str, Any] | None = None) -> dict[str, str]:
     }
 
 
-# --- what waits for the author ---------------------------------------------------
+# --- what waits for the PO ---------------------------------------------------
 
 PENDING_TAGS = ("open", "agent")  # [open] first
 _HEADING = re.compile(r"^###\s+(.*?)\s+\[([a-z][a-z-]*)\]\s*$")

@@ -94,9 +94,9 @@ def _snapshot(root: Path) -> tuple[int, int] | None:
 @pytest.fixture(scope="session", autouse=True)
 def real_home_is_left_alone() -> Iterator[None]:
     """Fails the session if a test changed xoxo's directories under the real home
-    (the T7.3 incident: a run wrote the author's history file). Created before
+    (the T7.3 incident: a run wrote the PO's history file). Created before
     ``isolated_home`` (fixtures that depend on nothing run first, in name order).
-    Not under ``tools/test.py``: the real home is out of reach there, and the author's
+    Not under ``tools/test.py``: the real home is out of reach there, and the PO's
     own xoxo session writes its history meanwhile."""
     if os.environ.get("XOXO_TEST_SANDBOX"):
         yield

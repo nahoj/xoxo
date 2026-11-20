@@ -97,7 +97,7 @@ Options:
   but `@` then has four meanings (`@ `, `@(`, `@name`, `@.`) and one more at statement
   start.
 
-Lean: (c) if `@.env.swap` is common in the author's xonsh code, otherwise (b). Either way
+Lean: (c) if `@.env.swap` is common in the PO's xonsh code, otherwise (b). Either way
 `${...}` stays unsupported (`${` is bash's `${NAME}`, and `${ L }` is planned).
 
 
@@ -143,8 +143,8 @@ Each has one of the reasons named in `XONSH.md`; listed so the review is visible
 | Signal status `128+n`, command not found 127 | bash; `$?` read by scripts and prompts |
 | `2>&1` order on commands | xonsh's, forced by the runtime (decision 28) |
 | No `e>` family | bash forms exist in both shells; see §3 for the error |
-| Prompt: callable/starship, no `$PROMPT` fields | author's request (`NOTES/archives/architecture-input.md`); see §7 for a warning |
-| History: ptk `FileHistory`, atuin | author (decision 5) |
+| Prompt: callable/starship, no `$PROMPT` fields | PO's request (`NOTES/archives/architecture-input.md`); see §7 for a warning |
+| History: ptk `FileHistory`, atuin | PO (decision 5) |
 | `rc.xo`, no xontribs, no `.xonshrc` | xonsh rc files are xonsh syntax |
 | `Result == int` raises | deliberate (§2) |
 | No help suffixes, macros, regex globs, `${expr}` | not needed; `${` belongs to bash forms |

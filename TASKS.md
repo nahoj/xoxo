@@ -5,16 +5,16 @@ Details of done tasks are in git history: `git log -S "### T12.3" -- TASKS.md` (
 Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S§n").
 Milestones M1–M11 are detailed and reviewed (M9's tasks by its design task T9.1; M10
 held only the M9 review's fixes, T10.0a–c, and its review fixed its own findings; M11,
-everyday use, was detailed by the direction session after M10 from the author's notes of
+everyday use, was detailed by the direction session after M10 from the PO's notes of
 2026-11-18 and A§20's polish, and accepted with fixes). M12 starts with the M11 review's
-fixes (T12.0a–b); its design task T12.1 (2026-11-19) detailed the rest (the author's
+fixes (T12.0a–b); its design task T12.1 (2026-11-19) detailed the rest (the PO's
 note 1 and their choice of 2026-11-19). M12 was accepted by its review (2026-11-19); M13 starts with
-its one fix (T13.0a), then the author's priorities of 2026-11-19 (atuin, docs), planned
+its one fix (T13.0a), then the PO's priorities of 2026-11-19 (atuin, docs), planned
 by the direction session after M12. M13 was accepted by its review (2026-11-19); M14
 holds its two test fixes (T14.0a–b), then bash habits (planned by the direction session
 after M13). M14 was accepted by its review (2026-11-19); M15 holds its fixes
 (T15.0a–e), and its scope is the next direction session's.
-M7 completed the MVP (A§18); M8 and M9 follow the author's post-MVP order (A§18 "After
+M7 completed the MVP (A§18); M8 and M9 follow the PO's post-MVP order (A§18 "After
 the MVP"), with the same loop: implementer sessions, one commit per task, then a
 review.
 
@@ -69,13 +69,13 @@ review.
 | M4 | Completion engine | Per-keystroke analysis independent of buffer size; candidates in the REPL: commands, paths, env vars, `~user`, Python names, carapace arguments, xoxo quoting. | `xoxo --complete` works; Tab works in the REPL; scan cache, routing, ranking, quoting round-trip and properties pass; budgets F1 (decision 44), F2, F3, F5–F7 met. |
 | M5 | Python side | Python statements and blocks, P regions with holes, `$ L`, `?(L)`, `$(L)`, `@(X)`, `$NAME`, `$?`, errors at xoxo positions. | Lowering golden table for these forms; tracebacks and syntax errors point at xoxo spans; Python completion on executed names. |
 | M6 | Chains and semantics | Value pipes, `&&`/`\|\|`, groups, subshells, destination, captures, background, failure and display rules. | All SPEC §14 lines in the MVP run; failure-rule and display tables pass. |
-| M7 | Shell complete | M6 review fixes and the author's decisions 41, 51–55, 58, 59, 61; rc file, prompt, history, Tab on an empty command name, job notices, scripts on ^C and stdin, errors at the prompt, signals, completion follow-ups, README, CI. | The decided language is implemented (no `.rc`, `?(`, "Today …" left); the manual agent-tui scenarios of `tests/e2e/README.md` pass on Python 3.12; the suite and `-m perf` pass on 3.12 and 3.14; the CI workflow's steps pass locally (no remote yet: the author pushes). Met (M7 review); the MVP is complete. |
+| M7 | Shell complete | M6 review fixes and the PO's decisions 41, 51–55, 58, 59, 61; rc file, prompt, history, Tab on an empty command name, job notices, scripts on ^C and stdin, errors at the prompt, signals, completion follow-ups, README, CI. | The decided language is implemented (no `.rc`, `?(`, "Today …" left); the manual agent-tui scenarios of `tests/e2e/README.md` pass on Python 3.12; the suite and `-m perf` pass on 3.12 and 3.14; the CI workflow's steps pass locally (no remote yet: the PO pushes). Met (M7 review); the MVP is complete. |
 | M8 | Highlighting and Python inference | M7 review fixes (T8.0a–d); highlighting over the shared scan (A§12.1); jedi on shadow Python for calls, subscripts, literals and value-pipe stages (A§13.9), decided by a measurement first; smart case (A§13.6). | The REPL colors by mode and token kind within F8; Tab after `f(x).`, `d["k"].`, `"a".`, `x \|> f \|> .` completes through jedi within F4, with the P2 traps green and a marker on timeout; the M7 review fixes pass their rows; the suite and `-m perf` pass on 3.12 and 3.14; seeds 1–6; the manual scenarios pass. Met (M8 review), but for two F2 rows of `-m perf` on 3.12 after jedi's warm-up; fixes in T9.0a–c. |
-| M9 | One-line nested blocks | M8 review fixes (T9.0a–c); Coconut-like one-line nested blocks (`with …: for …: print(…)`, `if a: if b: x()` then `else` binding; S§2, decisions 91–96, designed in T9.1; 93 and 94 for the author, built as their interims): scanner errors, the nesting plan, the rewriting to indented Python, Python's messages at source lines, rows after header colons, the line's headers in jedi's shadow. | The T9.0 rows pass. S§2's one-line blocks run as specified: the SPEC §14 nesting lines in `xoxo -c` and at the prompt; the plan table and the collapse property pass (seeds 1–6); tracebacks and syntax errors (with Python's `line N`) point at the source; completion and highlighting rows after header colons pass; the suite, `-m perf` (F1, F4, F8 unchanged) and seeds 1–6 of the scanner properties pass on 3.12 and 3.14; the manual scenarios pass. Met (M9 review), but for `@ ` before a compound header (S§2: not a header) and a ^C before `main`'s guard; fixes in T10.0a–c. |
+| M9 | One-line nested blocks | M8 review fixes (T9.0a–c); Coconut-like one-line nested blocks (`with …: for …: print(…)`, `if a: if b: x()` then `else` binding; S§2, decisions 91–96, designed in T9.1; 93 and 94 for the PO, built as their interims): scanner errors, the nesting plan, the rewriting to indented Python, Python's messages at source lines, rows after header colons, the line's headers in jedi's shadow. | The T9.0 rows pass. S§2's one-line blocks run as specified: the SPEC §14 nesting lines in `xoxo -c` and at the prompt; the plan table and the collapse property pass (seeds 1–6); tracebacks and syntax errors (with Python's `line N`) point at the source; completion and highlighting rows after header colons pass; the suite, `-m perf` (F1, F4, F8 unchanged) and seeds 1–6 of the scanner properties pass on 3.12 and 3.14; the manual scenarios pass. Met (M9 review), but for `@ ` before a compound header (S§2: not a header) and a ^C before `main`'s guard; fixes in T10.0a–c. |
 | M10 | M9 review fixes | T10.0a–c (`@ ` before a compound header, ^C before `main`, tidying). | The T10.0 rows pass; the suite, `-m perf` and seeds 1–6 pass on 3.12 and 3.14. Met (M10 review, which also fixed its own findings); what follows is the direction session's (M11, polish, A§20). |
-| M11 | Everyday use | The author's notes 2 and 4 of 2026-11-18 (`NOTES/2026-11-18_author-notes.md`): Enter runs a whole input from anywhere on its last line, Alt+Right and Ctrl+Right take a word of the grey suggestion, Up with a prefix searches the history (decisions 97, 98); one completion candidate leaves no menu, smart case through carapace's file values (decision 86), xonsh's builtins out of `@ ⇥`; `from xoxo import CommandError, Result, Job` (decision 99); messages for a bare `$(…)` and `@if`; `source FILE` runs xoxo (decisions 56, 100); no `pty.fork` in the test process. | Enter in the middle of `echo abc` runs it; `ec` Alt+Right gives `echo `, `ec` Up the last `echo` entry; `cd my⇥⏎` runs at once; `cat readm⇥` finds `README.md` with carapace present; `try: x = $(false)` ⏎ `except CommandError:` catches after `from xoxo import CommandError`; `source f.xo` defines its names in the session and `source .venv/bin/activate` points to `source-bash`; the T11 rows pass; no DeprecationWarning from the tests' own code; the suite, `-m perf` and seeds 1–6 pass on 3.12 and 3.14; the manual scenarios pass (new: 24, 25). Met (T11.7, 2026-11-18: suite, `-m perf`, seeds 1–6 on 3.14; suite and `-m perf` on 3.12; scenarios 1–4, 7, 15, 21, 22, 24, 25 by hand with agent-tui on 3.12, carapace present). Met (M11 review), with two gaps. `cd my⇥⏎` with a directory whose name needs quoting still continues the open quote (the task's rows used a file). Under load a pipeline's last status can read 0, the flake of `test_statuses`. Fixes in T12.0a–b. |
-| M12 | Clause lines in Python's columns | The M11 review's fixes (T12.0a–b), Python 3.14 only (T12.0c); then the author's note 1 and their choice of 2026-11-19, designed by T12.1 (`NOTES/2026-11-19_clause-columns-design.md`): a line of nested headers reads as each header on its own line at its column, so a clause on the next line lines up with its header (`if a: for f in fs: g(f)` ⏎ `else:` is the `if`'s, `      else:` the loop's; `@ if a: x()` ⏎ `  else:`), a clause on the same line takes the innermost header that can (`if a: if b: x() else: y()`), and a block after such a line is indented past its header's column (decisions 92, 93 answered, 95, 102–105; 103 interim). | The T12.0 rows pass; the review's stress of a 3-command pipeline gives no wrong status; `cd my⇥⏎` runs with a directory `my dir/`; the S§2 examples run in `xoxo -c` and at the prompt as their comments say; `@ if a: x()` ⏎ `else: y()` is the column error; `if a: $ make else: echo no` is decision 105's error; Enter after `with open(p) as fh: for line in fh:` indents 24 spaces; the plan table, the column-collapse property and the golden rows pass; the suite, `-m perf` and seeds 1–6 pass on 3.14; manual scenario 22 passes. Met (M12 review, 2026-11-19). The criteria's columns hold for `open(p)`; with `open("/etc/hostname")` the next line starts at column 38 (T12.5). One flaky test, not caused by M12: a jedi job outlives its test (T13.0a). |
-| M13 | atuin, and docs the author can read | T13.0a (a jedi job outlives its test); then the author's priorities of 2026-11-19 in their order (`NOTES/2026-11-19_author-notes.md`): command hooks and atuin (decision 106, A§12.2); the differences from xonsh as TOML, rendered as `XONSH.md` and a sortable `docs/xonsh.html` (decision 107); a small `docs/` whose sections are tagged for the author's approval, a short README, a STATUS of ≤ 30 lines, and `tools/gen_docs.py --pending` for what waits on the author (decision 108, A§16.1). | T13.0a's rows pass; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; with `config.atuin = True` (temp home), `echo one` and `false` appear in `atuin search` with statuses 0 and 1, ^R puts atuin's choice in the buffer, Up keeps xoxo's prefix walk; a hook that raises is one line and `$?` is unchanged by hooks; `tools/gen_docs.py --check` passes and `docs/xonsh.html` groups by domain and by reason; every section of `docs/*.md` carries a known tag or none, and every relative link resolves; README ≤ 100 lines, STATUS ≤ 30; the suite, `-m perf`, ruff and mypy pass; manual scenarios 1, 7, 24 and 26 pass. Met (T13.6, 2026-11-19: suite, `-m perf`, ruff, mypy; scenarios 1, 7, 24, 26 by hand with agent-tui in a temp home, the real atuin database untouched; the e2e row with the real atuin in `tests/e2e/test_pty.py`). Met (M13 review, 2026-11-19). One row failed once in T13.6's run (T14.0a); the jedi fixture skips a provider still being imported (T14.0b). |
+| M11 | Everyday use | The PO's notes 2 and 4 of 2026-11-18 (`NOTES/2026-11-18_PO-notes.md`): Enter runs a whole input from anywhere on its last line, Alt+Right and Ctrl+Right take a word of the grey suggestion, Up with a prefix searches the history (decisions 97, 98); one completion candidate leaves no menu, smart case through carapace's file values (decision 86), xonsh's builtins out of `@ ⇥`; `from xoxo import CommandError, Result, Job` (decision 99); messages for a bare `$(…)` and `@if`; `source FILE` runs xoxo (decisions 56, 100); no `pty.fork` in the test process. | Enter in the middle of `echo abc` runs it; `ec` Alt+Right gives `echo `, `ec` Up the last `echo` entry; `cd my⇥⏎` runs at once; `cat readm⇥` finds `README.md` with carapace present; `try: x = $(false)` ⏎ `except CommandError:` catches after `from xoxo import CommandError`; `source f.xo` defines its names in the session and `source .venv/bin/activate` points to `source-bash`; the T11 rows pass; no DeprecationWarning from the tests' own code; the suite, `-m perf` and seeds 1–6 pass on 3.12 and 3.14; the manual scenarios pass (new: 24, 25). Met (T11.7, 2026-11-18: suite, `-m perf`, seeds 1–6 on 3.14; suite and `-m perf` on 3.12; scenarios 1–4, 7, 15, 21, 22, 24, 25 by hand with agent-tui on 3.12, carapace present). Met (M11 review), with two gaps. `cd my⇥⏎` with a directory whose name needs quoting still continues the open quote (the task's rows used a file). Under load a pipeline's last status can read 0, the flake of `test_statuses`. Fixes in T12.0a–b. |
+| M12 | Clause lines in Python's columns | The M11 review's fixes (T12.0a–b), Python 3.14 only (T12.0c); then the PO's note 1 and their choice of 2026-11-19, designed by T12.1 (`NOTES/2026-11-19_clause-columns-design.md`): a line of nested headers reads as each header on its own line at its column, so a clause on the next line lines up with its header (`if a: for f in fs: g(f)` ⏎ `else:` is the `if`'s, `      else:` the loop's; `@ if a: x()` ⏎ `  else:`), a clause on the same line takes the innermost header that can (`if a: if b: x() else: y()`), and a block after such a line is indented past its header's column (decisions 92, 93 answered, 95, 102–105; 103 interim). | The T12.0 rows pass; the review's stress of a 3-command pipeline gives no wrong status; `cd my⇥⏎` runs with a directory `my dir/`; the S§2 examples run in `xoxo -c` and at the prompt as their comments say; `@ if a: x()` ⏎ `else: y()` is the column error; `if a: $ make else: echo no` is decision 105's error; Enter after `with open(p) as fh: for line in fh:` indents 24 spaces; the plan table, the column-collapse property and the golden rows pass; the suite, `-m perf` and seeds 1–6 pass on 3.14; manual scenario 22 passes. Met (M12 review, 2026-11-19). The criteria's columns hold for `open(p)`; with `open("/etc/hostname")` the next line starts at column 38 (T12.5). One flaky test, not caused by M12: a jedi job outlives its test (T13.0a). |
+| M13 | atuin, and docs the PO can read | T13.0a (a jedi job outlives its test); then the PO's priorities of 2026-11-19 in their order (`NOTES/2026-11-19_PO-notes.md`): command hooks and atuin (decision 106, A§12.2); the differences from xonsh as TOML, rendered as `XONSH.md` and a sortable `docs/xonsh.html` (decision 107); a small `docs/` whose sections are tagged for the PO's approval, a short README, a STATUS of ≤ 30 lines, and `tools/gen_docs.py --pending` for what waits on the PO (decision 108, A§16.1). | T13.0a's rows pass; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; with `config.atuin = True` (temp home), `echo one` and `false` appear in `atuin search` with statuses 0 and 1, ^R puts atuin's choice in the buffer, Up keeps xoxo's prefix walk; a hook that raises is one line and `$?` is unchanged by hooks; `tools/gen_docs.py --check` passes and `docs/xonsh.html` groups by domain and by reason; every section of `docs/*.md` carries a known tag or none, and every relative link resolves; README ≤ 100 lines, STATUS ≤ 30; the suite, `-m perf`, ruff and mypy pass; manual scenarios 1, 7, 24 and 26 pass. Met (T13.6, 2026-11-19: suite, `-m perf`, ruff, mypy; scenarios 1, 7, 24, 26 by hand with agent-tui in a temp home, the real atuin database untouched; the e2e row with the real atuin in `tests/e2e/test_pty.py`). Met (M13 review, 2026-11-19). One row failed once in T13.6's run (T14.0a); the jedi fixture skips a provider still being imported (T14.0b). |
 | M14 | Bash habits get a hint | T14.0a–b (the M13 review's test fixes); then what a bash or zsh user types out of habit and xoxo rejects with Python's "invalid syntax", a misleading message or a silent wrong run: compound statements (`for …; do …; done`, `if [ … ]; then … fi`, `while`/`until`, `case … esac`, `function f`, `f() {`), `$((…))`, `${#NAME}`, backquotes, `<<EOF`, `[[`, `type NAME`, `local`/`declare`/`set`, a subscript typed alone (`d["a"]`). One message and one hint each, on error paths only (A§11 "Bash forms"). No SPEC change, no new decision. | The T14.0 rows pass; ten runs of `pytest -n auto` in a row with no failure and no warnings summary. Each row of A§11's "Bash forms" table gives its message and hint in `xoxo -c` and at the prompt (table `tests/compiler/test_bash_forms.py`; two rows through a pty); `if [ -f x ]; then echo y; fi` no longer says "Perhaps you forgot a comma?"; `echo $((1+2))` shows the hint `@(1+2)`; a valid line with the same words (`$ echo for do done`, `echo '$((1+2))'`, `for f in fs: $ echo do`) runs as before; no change to `syntax/` (scanner, parser, `status()`, highlighting: their tables unchanged); the suite, `-m perf`, ruff and mypy pass; manual scenario 27 passes. Met (T14.3, 2026-11-19: suite and `-m perf` pass; ten runs of `pytest -n auto` with no failure and no warnings summary; every row of the table by hand in `xoxo -c`; scenarios 1, 7 and 27 with agent-tui in a temp home). Met (M14 review, 2026-11-19). Bash's other layout (`do`/`then` on the next line, a multi-line `case`) and `$(( 1 + 2 ))` with blanks keep the old reports; `for ((…))` and `select` have no row (T15.0a–c). |
 | M15 | Next: the direction session's | T15.0a–e (the M14 review's fixes: three for the hints, two for the tests); the rest planned by the direction session. | The T15.0 rows pass; `for f in *` ⏎ `do` ⏎ `echo $f` ⏎ `done` and `if [ -f x ]` ⏎ `then` … in `xoxo -c` get the bash-form message and hint; `echo $(( 1 + 2 ))` gets `@(1 + 2)`; a ResourceWarning shows in the warnings summary (pyproject) and none is left; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the rest set by the direction session. |
 
@@ -405,14 +405,14 @@ task should include a few minutes of that.
 - [x] T7.12 CI
 - [x] T7.13 M7 end to end
 
-The T7.0 tasks come first and in order: T7.0c–e implement the author's decisions of
+The T7.0 tasks come first and in order: T7.0c–e implement the PO's decisions of
 2026-11-17 that M6 left out (41, 51–55, 58, 59, 61; 56 and 60 are T7.1 and T7.2), so
 that the shell the rest of M7 polishes speaks the final language. After T7.0e no
 `.rc`, `.rcs`, `<rc=`, `?(` or "Today …" remark is left in `src/`, `tests/`, `XONSH.md`
 or ARCHITECTURE.md (except the `?(` error row of `test_parser.py`). Each task that
 changes a behaviour named in `XONSH.md` updates that row in the same commit.
 
-Decisions 67 and 68 wait for the author; T7.7 and T7.6 implement their interim choice
+Decisions 67 and 68 wait for the PO; T7.7 and T7.6 implement their interim choice
 behind one function each, so that the other options are a one-function change. Decisions
 62–66, 69 and 70 are light and implemented as written in A§17.
 
@@ -436,7 +436,7 @@ ruff, ruff format and mypy strict clean; a full run leaves the count of `/tmp/xo
 unchanged. The exit criteria hold: no `.rc`, `<rc=`, `?(` (but the parser's error row)
 or "Today" remark is left; the suites and budgets pass on 3.12 and 3.14; T7.12 ran the
 CI steps in a clean clone; the manual scenarios pass on 3.12 except scenario 11 (the
-bottom toolbar), which agent-tui cannot draw and the author checks in a terminal
+bottom toolbar), which agent-tui cannot draw and the PO checks in a terminal
 (decision 79). Every item of A§18 "In" is built.
 
 Tried by hand (HOME, XDG_* and TMPDIR in a scratch dir): scripts through `-c` and
@@ -459,7 +459,7 @@ markers in the bottom toolbar (decision 79), does not stream F2 (12.5–13 ms me
 14–17 ms p95 for an empty or one-letter prefix) and asks carapace about a `${X:-`
 default for a command it knows (A§13.3); T7.10's `RESERVED_NAME` lives in
 `syntax.keywords` (the parser cannot import the compiler; A§5.3); T7.11's README uses
-`which` because S§14's `$ type ls` fails (decision 87, for the author); T7.0c's
+`which` because S§14's `$ type ls` fails (decision 87, for the PO); T7.0c's
 `$LAST_RETURN_CODE` is exported to children, as xonsh does (decision 77); T7.0d leaves
 `?(ls)` at a statement start to Python's "invalid syntax" (`?(` was never xonsh's;
 A§20); T7.1 resets `$?` after the rc (decision 81); ^C at the Tab question counts as
@@ -503,13 +503,13 @@ user code (A§13.9).
 - [x] T8.7 Smart case
 - [x] T8.8 M8 end to end
 
-The first post-MVP milestone, in the author's order (highlighting, completion, then
+The first post-MVP milestone, in the PO's order (highlighting, completion, then
 nested blocks). The T8.0 tasks come first and in order. T8.1–T8.2 (highlighting) and
 T8.3–T8.6 (jedi) are independent of each other but are done in this order; T8.3
 writes no product code: it measures and settles decision 85 before T8.4–T8.5 build on
 it, and if it changes the design it updates A§13.9 and the Done lists of T8.4–T8.6 in
 the same commit (stop and report instead if the change is large). T8.7 is last and
-small: decision 86 waits for the author's confirmation like every "light" decision,
+small: decision 86 waits for the PO's confirmation like every "light" decision,
 so it is built as the interim.
 
 From M7 for M8 implementers: `XonshBackend` stays the only importer of xonsh, and
@@ -558,7 +558,7 @@ T8.0b leaves ended jobs out of `jobs` (decision 74); jedi's worker is a thread o
 own rather than A§13.9's `ThreadPoolExecutor` (the interpreter joins an executor's
 threads at exit); T8.1's class `p.variable` and the group's parentheses as
 `u.operator`; T8.7 leaves carapace's values on exact matching; the default colours
-(decision 84, for the author: weak spots measured in A§12.1).
+(decision 84, for the PO: weak spots measured in A§12.1).
 
 Answers to the points the orchestrator raised: `-m perf` at 50 s is fine for CI but not
 for every task: the conventions now ask for it on budgeted paths and at a milestone's
@@ -570,7 +570,7 @@ reaches; after the warm-up, every full collection walks jedi's 400 k objects (F2
 names: 24 → 108–140 ms p95 on 3.12). The cheap fix is `gc.freeze()` after jedi's import
 and after each warm-up shape: measured, F2 back to 20–23 ms and the worst warm-up pause
 77 → 29 ms on 3.12 (30 → 10 ms on 3.14); T9.0c does it, and decision 88 (a helper
-process instead) is for the author. The hidden imports are wider
+process instead) is for the PO. The hidden imports are wider
 than recorded (package `__init__`s run) and the `_is_read` filter misses frozen modules:
 T9.0a. The flaky ^C test was the test's own race: it read `/proc/<pid>/cmdline` of
 children that can end in between (xonsh's `uname -p` at startup, the `echo` of
@@ -616,7 +616,7 @@ one polling loop had the same race; one helper now.
 - [ ] T9.4b U after a header colon at top level (only if decision 94 is answered U; after M10's T10.0a when it comes)
 - [x] T9.8 M9 end to end
 
-The author's third post-MVP wish: Coconut's statement nesting
+The PO's third post-MVP wish: Coconut's statement nesting
 (`with open(p) as fh: for line in fh: print(line.rstrip())`, `if a: if b: x()` then
 `else:` binding to the innermost header). S§2 ("One-line blocks") stated it in three
 sentences before T9.1; decision 38 kept it out of the MVP. It changes the language, so
@@ -626,12 +626,12 @@ Order: the T9.0 tasks were independent of T9.1; a Sonnet implementer did them (a
 c) while T9.1, which wrote no code, ran in its own Opus session. T9.1's design is in
 `NOTES/2026-11-18_nested-blocks-design.md` (questions, options, probes of Coconut 3.2.0
 and xonsh) and folded into SPEC §2, §10, §14, §15 and A§7.3, §8.1, §9.2, §13.9, §17
-(decisions 91–96). The author was not there to answer: T9.2 and later build the
-interims, and the two decisions that are the author's are built so that the answer is
+(decisions 91–96). The PO was not there to answer: T9.2 and later build the
+interims, and the two decisions that are the PO's are built so that the answer is
 cheap. **93** (ambiguous `else`) is built as an error with its final wording, which
 refuses exactly the disputed texts, so either alternative later changes no working
 program. **94** (mode after a header colon) needs nothing: its interim is today's
-behaviour; if the author answers U, T9.4b is added after T9.6.
+behaviour; if the PO answers U, T9.4b is added after T9.6.
 
 Then: T9.3 is independent and may come first; T9.2 → T9.4 → T9.5 → T9.6 → T9.7 →
 T9.8. T9.7 is optional (decision 96, light): drop it if time is short, and T9.6's rows
@@ -744,7 +744,7 @@ the uv commands of a manual check with the real HOME (only xoxo gets the temp on
 - [x] T10.0c M9 review fixes: tidying (names a header binds, decision 93's hint, the order of errors, duplicates)
 
 The M9 review's fixes. M10 ends with them (its review, below); the next milestone is
-the direction session's to plan (the author's post-MVP order ends with polish: A§18,
+the direction session's to plan (the PO's post-MVP order ends with polish: A§18,
 A§20, `NOTES/STATUS.md`). T9.4b (M9, only if decision 94 is answered U) is done first
 when the answer comes: it changes what a statement after a header colon is.
 
@@ -848,8 +848,8 @@ timing row promises only what the code controls, and excuses the rest by evidenc
 - [x] T11.6 Tests: no `pty.fork` in a threaded process
 - [x] T11.7 M11 end to end
 
-Planned by the direction session after M10 (2026-11-18), from the author's notes of
-that day (`NOTES/2026-11-18_author-notes.md`: notes 2 and 4 here, note 1 in M12, note
+Planned by the direction session after M10 (2026-11-18), from the PO's notes of
+that day (`NOTES/2026-11-18_PO-notes.md`: notes 2 and 4 here, note 1 in M12, note
 3 confirms decision 84), the polish candidates of A§20 and a session at the prompt
 (agent-tui, temp HOME) that found T11.3's first two items. It changes no SPEC rule:
 what it decides is recorded as decisions 97–100 (and 86 updated), "yes (light)". M10's
@@ -985,15 +985,15 @@ Lessons:
 
 - [x] T12.0a M11 review fixes: a pipeline's last status lost under load (xonsh reaps it twice)
 - [x] T12.0b M11 review fixes: Tab closes a quote it opened after a directory (`cd my⇥⏎`)
-- [x] T12.0c Python 3.14 only (the author's decision of 2026-11-18)
+- [x] T12.0c Python 3.14 only (the PO's decision of 2026-11-18)
 - [x] T12.1 Design: a clause on the next line lines up with its header (an Opus session, no code)
 - [x] T12.2 Scanner: a clause after a statement, clause words in a nested command
 - [x] T12.3 The nesting plan by columns, the rewriting with spaces
-- [ ] T12.3b (only if the author answers decision 103 (a)): blocks shallower than their header's column
+- [ ] T12.3b (only if the PO answers decision 103 (a)): blocks shallower than their header's column
 - [x] T12.4 REPL, highlighting and completion around clause lines
 - [x] T12.5 M12 end to end
 
-The author's note 1 of 2026-11-18 (`NOTES/2026-11-18_author-notes.md`, in French):
+The PO's note 1 of 2026-11-18 (`NOTES/2026-11-18_PO-notes.md`, in French):
 "although one-line nested Python blocks are allowed, when P text goes over a newline it
 should be indented by Python's norms". Its examples: `if True: if False: ... else:
 ...` on one line ("else goes with innermost if"); `@ if ...: ...` ⏎ `else: ...` a
@@ -1002,7 +1002,7 @@ to the impl". Today (decision 92, built in M9) a clause on the next line binds t
 innermost header of the line that can take it, whatever its column; decision 93's
 error covers the disputed `else`; `@ if a: x()` ⏎ `else: y()` runs `y()`, `  else:`
 there is Python's "unexpected indent", and `if a: if b: x() else: y()` on one line is
-"invalid syntax". It is a SPEC change (S§2 "One-line blocks") that the author asked
+"invalid syntax". It is a SPEC change (S§2 "One-line blocks") that the PO asked
 for, so it starts with a design task, as M9 did. The M11 review's fixes come first
 (T12.0a–b, below).
 
@@ -1013,13 +1013,13 @@ manual run uses temp `HOME`/`XDG_*`/`TMPDIR`, given to xoxo only, never to `uv`
 (NOTES/STATUS.md "Resuming").
 
 From T12.1 (2026-11-19, `NOTES/2026-11-19_clause-columns-design.md`), for T12.2 and
-later. The author also chose (2026-11-19, `NOTES/2026-11-19_author-notes.md`) that a
+later. The PO also chose (2026-11-19, `NOTES/2026-11-19_PO-notes.md`) that a
 clause on the same line takes the innermost header that can take it (`if …: for …: …
 else: …` is the loop's), which answers decision 93. One sentence carries the design: a
 line of nested headers reads as if each header after a colon started a line of its own
 at its column, and Python's indentation rules do the rest; xoxo decides only where a
 same-line clause goes and the columns that `@ ` hides. Order: T12.2 → T12.3 → T12.4 →
-T12.5. T12.3b only if the author answers decision 103 (a), after T12.3. Decision 103's
+T12.5. T12.3b only if the PO answers decision 103 (a), after T12.3. Decision 103's
 interim (b) refuses exactly what (a) would accept, so building it now changes no working
 program later. The scanner gains no state that crosses a line (`line_colon` resets at a
 line start): checkpoints and the highlighting window stay as they are. Seeds 1–6 of the
@@ -1028,7 +1028,7 @@ T12.4 (F1, F8: highlighting; continuation indent is not budgeted). Python 3.14 o
 Meaning changes for M9's rows are expected and listed in T12.3: change the row and say
 so in the commit body, never skip it.
 
-### T12.3b (only if the author answers decision 103 (a)): blocks shallower than their header's column
+### T12.3b (only if the PO answers decision 103 (a)): blocks shallower than their header's column
 
 - **Concern**: decision 103 (a): the block after a line that ends with a header colon
   may be indented by any amount past the line (M9's rule), so `with open(p) as fh: for
@@ -1134,7 +1134,7 @@ Lessons:
   two of M12's were for a shorter line than the one written.
 
 
-## M13 — atuin, and docs the author can read
+## M13 — atuin, and docs the PO can read
 
 - [x] T13.0a M12 review fixes: a jedi job outlives its test
 - [x] T13.1 Command hooks: `config.before_command`, `config.after_command`
@@ -1144,10 +1144,10 @@ Lessons:
 - [x] T13.5 A short README, a short STATUS, `--pending`
 - [x] T13.6 M13 end to end
 
-Planned by the direction session after M12 (2026-11-19) from the author's priorities of
-that day, in their order (`NOTES/2026-11-19_author-notes.md`): atuin hooks; XONSH.md
+Planned by the direction session after M12 (2026-11-19) from the PO's priorities of
+that day, in their order (`NOTES/2026-11-19_PO-notes.md`): atuin hooks; XONSH.md
 sortable by domain and by reason; a small `docs/` whose aspects are tagged for the
-author's approval; a trimmed README; a much simpler STATUS. A session at the prompt
+PO's approval; a trimmed README; a much simpler STATUS. A session at the prompt
 (agent-tui, temp HOME: globs, pipes, `$(…)`, `cd`, `export`, `alias`) found nothing
 new to fix: every stumble already has its hint. No SPEC change. What M13 decides is
 recorded as decisions 106–108, "yes (light)"; the designs are A§12.2 (hooks, atuin) and
@@ -1165,8 +1165,8 @@ For M13 implementers: prompt_toolkit is imported only by `shell` and
 rows use a fake `atuin` script on a temp `$PATH`; the one row with the real binary
 (T13.6) runs under `isolated_home` and is skipped when atuin is absent. Every manual
 run uses temp `HOME`/`XDG_*`/`TMPDIR` inside the agent-tui command (`tests/e2e/README.md`,
-Setup), so atuin writes to `$T/d/atuin`, never to the author's database. The docs
-tasks write for a reader, the author first: short sentences, one example rather than
+Setup), so atuin writes to `$T/d/atuin`, never to the PO's database. The docs
+tasks write for a reader, the PO first: short sentences, one example rather than
 three, no history of how a rule came to be (that stays in §17 and TASKS.md).
 
 ### M13 review (outcome)
@@ -1221,8 +1221,8 @@ Deviations accepted and recorded:
   ignored under `tools/`; four "unlearn" rows merged into their domain rows. The four
   rows tagged `[open]` with no decision are the old XONSH.md's `[open, notes]` rows,
   kept as written (A§20).
-- T13.4: no `[author-via-agent]` section; `[author]` only where every decision is
-  author-marked. The author re-tags as they read.
+- T13.4: no `[PO-via-agent]` section; `[PO]` only where every decision is
+  PO-marked. The PO re-tags as they read.
 - T13.5: `--pending` finds decision numbers only in a section's own "decision N"
   text (A§20); the reserved compiler names left the README and are in no page.
 - T13.6: the e2e row with the real atuin is in `test_pty.py` (it needs a pty), not
@@ -1234,8 +1234,8 @@ Not accepted:
   [0.2-module]`, once in its first full run). M11's lesson says measure, not re-run.
   The review did not reproduce it (its 8 rows 6 times beside the review's own suite
   runs, and the suite runs above): T14.0a.
-- T13.6's evidence that the author's atuin database was untouched (its mtime). The
-  review measured that the agent's own Bash shell (the author's zsh, with atuin's hook)
+- T13.6's evidence that the PO's atuin database was untouched (its mtime). The
+  review measured that the agent's own Bash shell (the PO's zsh, with atuin's hook)
   writes that database at each command, so its mtime moves either way. The evidence
   that holds is `echo $HOME` and the rows in the temp database; scenario 26 now says so.
 
@@ -1261,9 +1261,9 @@ Lessons:
 - [x] T14.3 M14 end to end
 
 T14.0a and T14.0b came from the M13 review (tests only). The rest was planned by the
-direction session after it (2026-11-19). The author's post-MVP priorities are done
+direction session after it (2026-11-19). The PO's post-MVP priorities are done
 (highlighting, jedi, one-line blocks in M8–M12, then M13's atuin and docs); what waits
-on the author (decisions 87, 94, 103, the `--pending` list) is not taken. A session at
+on the PO (decisions 87, 94, 103, the `--pending` list) is not taken. A session at
 the prompt (agent-tui, temp HOME) and in `xoxo -c` tried what a bash or zsh user types
 out of habit. `export`, `alias`, `unset`, `a=1`, `$1`, `e> f` and a Python name typed
 alone already get a hint. The rest does not:
@@ -1286,11 +1286,11 @@ alone already get a hint. The rest does not:
 So M14 gives each a message and a hint (A§11 "Bash forms"). Every one is already an
 error, or (`$((…))`) a command that fails; M14 changes only what is printed, never
 what runs, so there is no SPEC change and no new decision. The hints are code and a
-test table, not documentation (the author's note of 2026-11-19: what the user meets at
+test table, not documentation (the PO's note of 2026-11-19: what the user meets at
 the point of use needs no page). Not taken, with the reason: marking a command that
-does not exist in the highlighting (decision 84 is the author's: "lexical only"); a
-default prompt with the directory (taste: the author's rc example uses starship);
-`type` as a command (decision 87, the author's).
+does not exist in the highlighting (decision 84 is the PO's: "lexical only"); a
+default prompt with the directory (taste: the PO's rc example uses starship);
+`type` as a command (decision 87, the PO's).
 
 Order: T14.1 and T14.2 are independent (T14.1 in `compiler/`, T14.2 in
 `runtime/notfound.py`); T14.3 is last. Nothing in `syntax/` changes: the rewriting of
@@ -1329,7 +1329,7 @@ Tried by hand (HOME, XDG_* and TMPDIR in a scratch dir):
 - REPL through agent-tui, the variables inside the command, `echo $HOME` first (the
   temp home): scenario 27's lines, `echo for do done`, `echo '$((1+2))'`, `for f in *;
   do` and `while true; do` alone (each its message and hint, the next prompt comes).
-  Session killed; the author's history file unchanged (mtime of 2026-11-18).
+  Session killed; the PO's history file unchanged (mtime of 2026-11-18).
 
 The work held. `explain` is one pure module on the error path of `compile_xoxo`,
 standard library and `xoxo.syntax` only; it reads the source line, never Python's
@@ -1551,7 +1551,7 @@ paragraph lists these gaps, and each task turns its sentence into "built".
 ### T15.2 A "did you mean" hint for a brace-expanded glob with no match
 
 - **Concern**: `ls *.{py,md}` with `.py` files and no `.md` file is an error (SPEC
-  §5.3, kept by the author, 2026-11-20); it should say which alternatives matched.
+  §5.3, kept by the PO, 2026-11-20); it should say which alternatives matched.
 - **Files**: `runtime/types.py` (`ExpansionError.hint`), `runtime/expand.py`,
   `shell/errors.py`, tests (`test_expand.py`, `test_errors.py`, `e2e/test_scripts.py`),
   SPEC §5.3, ARCHITECTURE §17 row 109, `docs/language.md`.
@@ -1570,7 +1570,7 @@ paragraph lists these gaps, and each task turns its sentence into "built".
 
 ### T15.3 A brace-expanded glob with no match is literal when another matches
 
-- **Concern**: the author changed their mind (2026-11-20): `ls *.{md,py}` with `a.py`
+- **Concern**: the PO changed their mind (2026-11-20): `ls *.{md,py}` with `a.py`
   and no `.md` file runs `ls '*.md' a.py`, as bash and xonsh do; so does `*.{zz,yy}`
   with no match at all (later rule change, same day). Supersedes the hint of T15.2.
 - **Files**: `runtime/expand.py`, `runtime/types.py`, `shell/errors.py`, tests,

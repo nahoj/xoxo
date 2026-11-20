@@ -50,7 +50,7 @@ def run_source(
 
 def _status_after(error: Exception) -> Result | None:
     """What `$?` becomes after an error reported at the interactive top level, or None
-    to leave it (interim: the author may choose another rule; this is the
+    to leave it (interim: the PO may choose another rule; this is the
     one function to change). A run-time error that is not a failed command is
     `<returncode=1>`; a failed command's ``Result`` is already `$?`; a syntax error ran
     nothing."""
@@ -131,7 +131,7 @@ def guarded(session: Session, run: Callable[[], int]) -> int:
 def interrupted(session: Session | None) -> NoReturn:
     """^C in a script (interim: what bash does): print nothing, remove the
     session's temp dir (if there is a session yet), and die of SIGINT so that the caller
-    sees the signal (and a calling loop can stop). The author's other options: one line
+    sees the signal (and a calling loop can stop). The PO's other options: one line
     `^C` and `exit(130)`, or Python's traceback."""
     if session is not None:
         session.close()

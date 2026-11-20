@@ -97,7 +97,7 @@ globs not supported in ${x//GLOB/}` at `bash_completion:2268`. As a result
 
 The boundary itself is cheap: a sidecar round trip costs about 50 µs. The
 xonsh numbers matter more than the Oils ones. If they hold at the prompt,
-xonsh's per-command overhead is a stronger argument for the author's
+xonsh's per-command overhead is a stronger argument for the PO's
 in-process runtime than anything Oils offers.
 
 ---
@@ -124,7 +124,7 @@ in-process runtime than anything Oils offers.
 | Job control (`&`, `jobs`, `fg`, `bg`, ^Z) | Not enabled in headless mode. Children share osh's process group. | **no** |
 | ^C | Kills the headless shell and its state (experiment). The client would have to set up process groups and forward signals itself, without knowing the child pids. | **no** |
 | History | The UI's job by design ("History: … the UI process should handle"). No change from today: ptk/xonsh history. | n/a |
-| Prompt | `echo ${PS1@P}` through EVAL is possible. The author uses starship anyway. | n/a |
+| Prompt | `echo ${PS1@P}` through EVAL is possible. The PO uses starship anyway. | n/a |
 | Completion | Through EVAL `compexport -c LINE` (JSON). It needs osh-syntax input, so the U segment must be translated, and system bash-completion 2.16 fails to load (above). xonsh's completers (carapace, fish, path, jedi) are already Python and need no sidecar. | worse than xonsh |
 
 The rows that fail are the ones that make xoxo xoxo: the shared environment
@@ -206,7 +206,7 @@ verified) and `OPEN-M`.
    `run(commands, stdin, stdout, stderr)` already has this shape. Keep it
    fd-based.
 
-## 6. Oils and the author's long-term runtime idea
+## 6. Oils and the PO's long-term runtime idea
 
 The long-term idea is a mostly standard Python runtime where each U command
 is a Python process object and `|` / `|>` are Python compositions. Oils

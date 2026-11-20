@@ -8,7 +8,7 @@ Coconut 3.2.0 on Python 3.12 (in a scratch venv), xonsh 0.25.0 (`--no-rc`), and 
 `826ea2f` (T9.0a) with a temp `HOME`/`XDG_*`/`TMPDIR`. The probe results are in the
 appendix.
 
-Decisions 91–96 (A§17; T9.0 added none). Decisions **93** and **94** need the author;
+Decisions 91–96 (A§17; T9.0 added none). Decisions **93** and **94** need the PO;
 the rest are "yes (light)" or "no".
 
 Folded into the project by the T9.1 commit: SPEC §2, §10, §14, §15 and its status line
@@ -119,7 +119,7 @@ default P", and the §7.3 rules (sigils, keywords, assignment, call) still apply
 **Recommended: (a)**: Python and Coconut agree, it is what xoxo does today, and S§2's
 "marked code can be moved in and out of blocks unchanged" extends to unmarked code.
 (b) is a real alternative with a shell argument; it changes the meaning of some
-programs, so it is the author's (decision 94). Either way the nesting work is the same:
+programs, so it is the PO's (decision 94). Either way the nesting work is the same:
 the default is set in one place (`scan_p._header_colon`).
 
 ### Q4. `;` in a nested body
@@ -182,7 +182,7 @@ runs with a meaning the user did not write: no extra rule.
 **Recommended: (b)**, interim and proposal: "fail loudly instead of guessing"
 (XONSH.md's *safety*), and both (a) and (c) remain possible later without changing a
 working program (A§1 principle 5). It picks between real alternatives: **decision 93,
-for the author**.
+for the PO**.
 
 ### Q7. Indentation of a following line
 
@@ -323,7 +323,7 @@ xonsh rejects `if True: if True: print(1)` (`SyntaxError: code: if`), and runs
 
 - §2, "Command inside a block": add "also after a header colon on the same line:
   `for f in fs: $ rm @(f)` (xonsh guesses there too: `if x: ls` runs `ls`)". If the
-  author picks 94 (b), this row changes for the top level.
+  PO picks 94 (b), this row changes for the top level.
 
 ### Q15. Found along the way (both fixed in M9)
 
@@ -339,7 +339,7 @@ xonsh rejects `if True: if True: print(1)` (`SyntaxError: code: if`), and runs
 
 As committed in T9.1, SPEC differs from this draft in four points: the sentence on the
 mode after a colon and the `if $ test -d build:` example are left out (decision 94: its
-interim is today's behaviour, and the author decides it); one sentence states decision
+interim is today's behaviour, and the PO decides it); one sentence states decision
 95's meaning ("a line of nested headers means what the same headers mean on lines of
 their own, each indented one level more than the one before"); each rule carries its
 decision number, 93 as "(interim, decision 93)"; §14 takes the lines below.
@@ -417,7 +417,7 @@ After "The default mode is **U at top level** and **P inside a block** (includin
 function bodies)." add: "The rest of a line after a header colon is inside that block
 (One-line blocks, below)."
 
-If the author picks decision 94 (b), this sentence becomes: "The rest of a line after a
+If the PO picks decision 94 (b), this sentence becomes: "The rest of a line after a
 header colon is inside that block, but keeps the default of the line it is on: at top
 level, `for f in fs: rm @(f)` runs `rm`." and the One-line blocks examples change
 (`$ ` dropped where the line is top level).
@@ -721,13 +721,13 @@ Completion: "the headers of earlier lines that enclose the cursor in jedi's shad
 |---|---|---|---|---|---|
 | 91 | Nested headers: which, and what may follow a colon | S§2 One-line blocks (M9) | Every compound header's colon may be followed on its line by nothing (a block), a comment, simple statements separated by `;` (Python), or one compound statement (Coconut): `if while for with try def class match` and the `async` forms, and after a clause's own colon. Scanner errors (live): a clause (`elif else except finally`) or `case` after a colon or a `;` ("starts its own line"); a decorator there; a compound statement after a `;`; anything after the colon of `match`. A `case` body may nest (Coconut's may not). | Coconut's grammar (`suite := ':' (block \| stmt)`, checked with Coconut 3.2.0) and Python's rules; each error was already Python's "invalid syntax". | yes (light) |
 | 92 | Clause binding after nested headers | S§2, S§15 | A clause line at the indentation of a line of nested headers belongs to the innermost header of that line that accepts it (A§8.1's table): `with`, `def`, `class`, `match` and complete statements are skipped, so clause lines climb outwards; `elif` like `else`; an indented block after a line ending with a header colon is the innermost header's. A clause line may hold nested headers. | Coconut does exactly this (checked); C's dangling `else` agrees for `if`; S§15 already settles "`else` binds to the innermost header". | yes (light) |
-| 93 | Ambiguous `else` | S§2 (M9) | Interim: an error when decision 92 gives an `else` to a `for`, `while` or `try` while an outer header of the same line also accepts it ("this `else` would belong to the `for` loop of line N, not to the `if`"; hint: the loop on its own line, or the `if`'s body on the next lines). Options: (a) Coconut: no error, the loop's or the `try`'s `else`; (b) the interim; (c) C's: only an `if` takes the `else` of a nested line. | `if a: for f in fs: g(f)⏎else: y()` reads as the `if`'s `else` to most readers and is the loop's in Coconut; the error keeps (a) and (c) open without changing a working program (A§1 principle 5). | **yes (author)** |
-| 94 | Mode after a header colon | A§7.2 (SPEC unchanged: the interim is the MVP's rule) | P, as on the next line, at every depth; the §7.3 rules apply at each statement start; after `;`, decision 53. Options: (a) P (interim, the MVP's rule); (b) U after a colon on a line whose own default is U (top level of a U file): `for f in fs: rm @(f)` and `if $ test -d x: cd x` run commands, but a body changes mode when moved to the next line, P2's target errors apply in one-line bodies (`if a: a, b = b, a`), and `if a: x \|> f` changes meaning; (c) U after every colon. | Python and Coconut; S§2's "blocks are P" holds for the whole block; `$ ` is one keystroke and the highlighting shows the mode while typing. (b) is what a bash or xonsh user types first. | **yes (author)** |
+| 93 | Ambiguous `else` | S§2 (M9) | Interim: an error when decision 92 gives an `else` to a `for`, `while` or `try` while an outer header of the same line also accepts it ("this `else` would belong to the `for` loop of line N, not to the `if`"; hint: the loop on its own line, or the `if`'s body on the next lines). Options: (a) Coconut: no error, the loop's or the `try`'s `else`; (b) the interim; (c) C's: only an `if` takes the `else` of a nested line. | `if a: for f in fs: g(f)⏎else: y()` reads as the `if`'s `else` to most readers and is the loop's in Coconut; the error keeps (a) and (c) open without changing a working program (A§1 principle 5). | **yes (PO)** |
+| 94 | Mode after a header colon | A§7.2 (SPEC unchanged: the interim is the MVP's rule) | P, as on the next line, at every depth; the §7.3 rules apply at each statement start; after `;`, decision 53. Options: (a) P (interim, the MVP's rule); (b) U after a colon on a line whose own default is U (top level of a U file): `for f in fs: rm @(f)` and `if $ test -d x: cd x` run commands, but a body changes mode when moved to the next line, P2's target errors apply in one-line bodies (`if a: a, b = b, a`), and `if a: x \|> f` changes meaning; (c) U after every colon. | Python and Coconut; S§2's "blocks are P" holds for the whole block; `$ ` is one keystroke and the highlighting shows the mode while typing. (b) is what a bash or xonsh user types first. | **yes (PO)** |
 | 95 | Lowering of nested lines | A§8.1, A§9.2 (M9) | Rewrite to indented Python before `ast.parse`: a nest point becomes a newline and leading tabs, one per virtual level, and the lines of its block (and clause lines bound to an inner header) get the same tabs; `syntax.nesting` decides the depths, Python parses the blocks and reports indentation errors. `PosMap` maps offsets; `line N` in Python's messages and the warnings of `ast.parse` are mapped to source lines. Not: building the blocks in the parser. | A§1 principle 2; a leading tab shifts every width uniformly under Python's tab rule and its consistency check; Coconut also compiles to indented text. | no |
 | 96 | jedi: the line's headers in the shadow | A§13.9 (M9) | Interim: when the statement at the cursor follows header colons on its line, the shadow carries those headers as indented Python, and a plain chain whose first name a header binds (`for p in ps: p.na⇥`) goes to jedi instead of the static path's "`p` is not defined". Options: (a) nothing (the marker, as M8); (b) the interim; (c) also the headers of earlier lines that enclose the cursor. | the INTENT's own example (`with …: for …: print(line.st⇥`) gets candidates; a function of the text (P1), source only (P2). | yes (light) |
 
 
-## 6. Safe to build before the author answers
+## 6. Safe to build before the PO answers
 
 **Verdict: the orchestrator's default is sound.** Build T9.2–T9.6 and T9.8 tonight, T9.7
 if time allows, after T9.0c is committed (T9.2 and T9.7 touch files that T9.0b–c touch:
@@ -749,20 +749,20 @@ Uncontroversial (Python and Coconut agree, or no user-visible alternative):
 - completion and highlighting rows (no expected code change);
 - the line's headers in jedi's shadow (decision 96): completion only, light.
 
-Waits for the author, built so that the answer is cheap:
+Waits for the PO, built so that the answer is cheap:
 
-- **93**: built as the error (interim (b)). If the author picks (a) Coconut, delete the
+- **93**: built as the error (interim (b)). If the PO picks (a) Coconut, delete the
   check in `syntax.nesting` and flip its rows; if (c), the check becomes "skip loops and
   `try` for an `else` on a nested line". No working program changes either way, since
   the interim refuses exactly the disputed texts. The error's wording is final (not "not
   implemented yet"), because (b) is also the proposal.
-- **94**: nothing to build now. If the author picks (b), one extra task (outlined after
+- **94**: nothing to build now. If the PO picks (b), one extra task (outlined after
   T9.7): `_header_colon` keeps the line's default instead of P when the line's default is
   U, P2's target rule then applies after a colon, rows in the scanner, completion and
   highlighting tables, SPEC and XONSH.md. It does change the meaning of some programs
-  (`if a: x |> f` at top level), but none written in the meantime matter: the author is
+  (`if a: x |> f` at top level), but none written in the meantime matter: the PO is
   the only user.
-- The SPEC text (§3 above) is the author's to accept; the decision rows carry it as "to
+- The SPEC text (§3 above) is the PO's to accept; the decision rows carry it as "to
   confirm", as for M7–M8.
 
 Not unwise, with one caution: the rewriting touches the core compile path (parser,
@@ -800,9 +800,9 @@ Section text after the T9.0/T9.1 entries:
 
 > Order: T9.3 is independent and may come first. T9.2 → T9.4 → T9.5 → T9.6 → T9.7 →
 > T9.8. T9.7 is optional (decision 96, light): drop it if time is short, and T9.6's rows
-> for header-bound names stay markers. Decisions 93 and 94 wait for the author; T9.4
+> for header-bound names stay markers. Decisions 93 and 94 wait for the PO; T9.4
 > builds 93's interim (an error), and nothing is built for 94 (its interim is today's
-> behaviour). If the author picks 94 (b), T9.4b below is added after T9.6.
+> behaviour). If the PO picks 94 (b), T9.4b below is added after T9.6.
 >
 > From T9.1 for M9 implementers: Python parses every block; xoxo decides only the depth
 > of each line (`syntax.nesting`), and a text with no nest point must lower exactly as
@@ -1030,7 +1030,7 @@ Section text after the T9.0/T9.1 entries:
 ### T9.7 jedi: the line's headers in the shadow (optional)
 
 - **Concern**: names bound by a header of the same line (A§13.9, decision 96).
-- **Decisions**: 96. Drop the task if the author answers (a), or if time is short.
+- **Decisions**: 96. Drop the task if the PO answers (a), or if time is short.
 - **Files**: `src/xoxo/completion/shadow.py`, `src/xoxo/completion/analyze_p.py`,
   `tests/completion/test_shadow.py`, `tests/completion/contexts.py`,
   `tests/completion/test_jedi.py`, `tests/completion/test_jedi_perf.py`.
@@ -1067,7 +1067,7 @@ Section text after the T9.0/T9.1 entries:
   found something; a header holding `@(…)` or another foreign form gives no headers (as
   `range` returns None).
 
-### T9.4b (only if the author picks decision 94 (b)): U after a header colon at top level
+### T9.4b (only if the PO picks decision 94 (b)): U after a header colon at top level
 
 Outline, to detail then: `scan_p._header_colon` keeps the line's default (U for a top-level
 line of a U file) instead of P; P2's target errors then apply after a colon; rows in
@@ -1096,7 +1096,7 @@ row, XONSH.md §2. After T9.6.
   minutes of free use; what is found is fixed if small or listed in `NOTES/STATUS.md`
   for the M9 review. XONSH.md (T9.1 left its rows to this task, so that they describe
   what was built): §8's "One-line nested blocks" row and §2's "Command inside a block"
-  row as in Q14 of `NOTES/2026-11-18_nested-blocks-design.md`, with the author's
+  row as in Q14 of `NOTES/2026-11-18_nested-blocks-design.md`, with the PO's
   answers to decisions 93 and 94 if they have come. README: one nested line among the
   examples.
 - **Refs**: M9 exit criteria, A§8.1, A§9.2, A§12, A§13.9, A§15.

@@ -29,7 +29,7 @@ subject), §8.1 (the order of errors built; the scanner's come first), §12 (^C 
 `main` built and measured; Python's own start), §12.1 (soft keywords after `@ `), §16
 (the entry point), §17 (decisions 68, 91 updated), §18, §20.
 After the direction session that followed M10 (2026-11-18, M11 planned from the
-author's notes of that day, `NOTES/2026-11-18_author-notes.md`; M12 outlined): §7.3
+PO's notes of that day, `NOTES/2026-11-18_PO-notes.md`; M12 outlined): §7.3
 (rule 3: `@if`), §9.5 (a bare `$(…)`), §10.5 (`define_source`, `runtime_builtins`),
 §12 (Enter, history keys, one candidate, `source`), §13.4–§13.6 (smart case through
 carapace, xonsh's builtins), §17 (84 answered, 86 and 56 updated, 92–93 to be revisited
@@ -702,7 +702,7 @@ review "Is rule 1 achievable?").
 `stmt_default`: the `MODULE` frame has U (or P after `@@`); between statements the stack
 is `[MODULE]`, never empty, so `scan(stop=n)` (and `analyze`) always know the default.
 Any statement inside an indented line or after a `HEADER_COLON` on the same line has
-default P (decision 94's interim, to confirm: the author may prefer the line's own
+default P (decision 94's interim, to confirm: the PO may prefer the line's own
 default there). That statement may itself be a compound statement (M9, decision 91).
 A statement after `;` takes the mode the previous statement started in (decision 53).
 Nested lines add no frame and no scanner state that crosses a line: the binding of
@@ -1199,7 +1199,7 @@ to a width under Python's tab rule and 1 under its consistency check, so prefixi
 tabs shifted every width uniformly and a block could be indented less than its header's
 column (decision 92 as M9 wrote it). Decision 103 (b) asks for Python's norm instead,
 so the columns can be Python's own; T12.3b brings the tabs back for shallow blocks only
-if the author answers 103 (a).
+if the PO answers 103 (a).
 
 ### 9.3 Value pipe chains (`compiler.vpipes`)
 
@@ -1718,7 +1718,7 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   candidate. While ^R's search is active, Enter is ptk's own (it ends the search; the
   cursor stays at the match, so a second Enter inserts a newline until End). T8.0c
   (decision 76): Enter during the search ends it, moves the cursor to the end and acts
-  as Enter there, so the line found runs, as in bash. (T11.1, built; the author's
+  as Enter there, so the line found runs, as in bash. (T11.1, built; the PO's
   note 2, decision 97) Enter runs a whole input (`COMPLETE` or `INVALID`) wherever the
   cursor is on its last line with text (only blanks after the cursor's line); with
   text below the cursor (editing a recalled block) it inserts a newline at the cursor,
@@ -1759,8 +1759,8 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   typing; the column errors of §8.1 come at Enter, from the parser. Alt+Enter after a
   complete line keeps that line's indentation (`@ if a: x()` ⏎ gives column 0; the user
   types `  else:`).
-- **History** (M7, T7.3; author, decision 5): what prompt_toolkit does by default,
-  nothing more (the author uses atuin): `FileHistory(config.history_path)`
+- **History** (M7, T7.3; PO, decision 5): what prompt_toolkit does by default,
+  nothing more (the PO uses atuin): `FileHistory(config.history_path)`
   (`$XDG_STATE_HOME/xoxo/history`, default `~/.local/state/xoxo/history`; its directory
   is created, mode 0700, on first use; if it cannot be, an `InMemoryHistory` and one
   warning line), `AutoSuggestFromHistory()`, ptk's own history search (^R, and Up/Down
@@ -1773,13 +1773,13 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   which only said its backend was not ready: decision 72). A file that becomes
   unwritable during the session (its directory deleted) gives the warning line once
   and the session goes on in memory (T8.0c; ptk raised at the next save). atuin:
-  §12.2 (M13). (T11.2, built; the author's
+  §12.2 (M13). (T11.2, built; the PO's
   note 4, decision 98) xonsh's keys on top of ptk's: `enable_history_search=True`, so
   Up and Down with text before the cursor walk the entries that start with it; Alt+Right
   and Ctrl+Right take the suggestion's next word (ptk's Alt+F piece), and move a word
   when no suggestion shows; Right, Ctrl+F, Ctrl+E (the whole suggestion) and Alt+F stay
   ptk's.
-- **Tab on an empty command name** (T7.4; author, decision 48): when the context
+- **Tab on an empty command name** (T7.4; PO, decision 48): when the context
   is `CmdName` with an empty prefix (an empty prompt, after `|`, `&&`, `;`), Tab first
   prints, above the prompt like bash, "Display all N possibilities? (y or n)" with `N` =
   the number of command names (a dict size, no ranking), and reads one key: `y`, `Y` or
@@ -1961,7 +1961,7 @@ no parser (a parser error shows on Enter, as today).
   (2.1–2.2) and comments vanish on Solarized Dark (its bright black is the background,
   1.0); on light backgrounds green, yellow and cyan are faint with xterm's palette
   (1.7–2.2) and yellow with Tango's (2.5). Every ANSI-named style has such cases; the
-  choice is the author's (decision 84).
+  choice is the PO's (decision 84).
 - **Budget F8** (§13.8): a keystroke at the end of a 10 kB buffer (scan through the
   shared cache plus the fragments of 40 visible lines) ≤ 2 ms p99; a 300-character
   statement from scratch ≤ 1 ms p99; a keystroke in a 10 kB statement ≤ 20 ms p99
@@ -1972,7 +1972,7 @@ no parser (a parser error shows on Enter, as today).
 
 ### 12.2 Command hooks and atuin (M13, built)
 
-The author's first priority of 2026-11-19 ("hooks atuin"): atuin records nothing from
+The PO's first priority of 2026-11-19 ("hooks atuin"): atuin records nothing from
 xoxo, since it needs a call before and after each command, and its search on ^R.
 Decision 106. Two layers: hooks anyone can use from the rc file, and atuin built on
 them, switched on by one setting.
@@ -2656,16 +2656,16 @@ uv run xoxo --dump python file.xo    # lowered Python
 
 ### 16.1 Documentation (M13; built)
 
-The author's notes of 2026-11-19 (`NOTES/2026-11-19_author-notes.md`): the project's
+The PO's notes of 2026-11-19 (`NOTES/2026-11-19_PO-notes.md`): the project's
 text is too much to read; each thing should be written in one or two places; a small
 `docs/` like xonsh's (`../xonsh/docs/`) shows what matters and points to SPEC (or
-readable code) for details; each aspect is tagged so the author can approve or amend
+readable code) for details; each aspect is tagged so the PO can approve or amend
 it; decisions too minor for the docs need no confirmation; the README loses its
 details; STATUS becomes short. Decisions 107 and 108.
 
-- **Who reads what.** `docs/` and `README.md` are the user's (and the author's
+- **Who reads what.** `docs/` and `README.md` are the user's (and the PO's
   review surface). `SPEC.md` stays the language's reference. `ARCHITECTURE.md`,
-  `TASKS.md` and `NOTES/` are the agents'; the author need not read them. §17 keeps
+  `TASKS.md` and `NOTES/` are the agents'; the PO need not read them. §17 keeps
   every decision, minor ones included: that is the "not prominent" list. A §17 row
   that has a docs page names it in its "Spec § / tag" column.
 - **Pages** (Markdown, read on the forge or in an editor; no site generator, no
@@ -2685,18 +2685,18 @@ details; STATUS becomes short. Decisions 107 and 108.
   - `docs/differences_from_xonsh.md` and `docs/xonsh.html` (both generated): the
     differences from xonsh, below.
   - `docs/differences_from_bash.md`: the differences from bash, grouped by reason.
-  What a user does not need to be told goes nowhere (the author's example: the Tab
+  What a user does not need to be told goes nowhere (the PO's example: the Tab
   question on an empty command name; the code has it, the user meets it). A page may
   repeat a rule of another in one line with a link, never in a paragraph.
 - **Tags** (decision 108, interim). Each section of a page (a `###` heading, or a table
   row in `keys.md` and the xonsh table) carries one tag, written last in the heading
-  or in a "Tag" column as one word in brackets: `[author]` (the author wrote or chose
-  it), `[author-via-agent]` (an agent proposed, the author said yes or chose among
-  options), `[agent]` (an agent's decision the author has not confirmed), `[open]`
-  (waits for the author: the text gives the interim and the §17 number). The tag comes
-  from §17's "Confirm" column and the decision's own text ("author", "answered by the
-  author"); a section that only describes ptk's or xonsh's behaviour that xoxo keeps
-  has no tag. The author approves by changing a tag to `[author]` (or by telling an
+  or in a "Tag" column as one word in brackets: `[PO]` (the PO wrote or chose
+  it), `[PO-via-agent]` (an agent proposed, the PO said yes or chose among
+  options), `[agent]` (an agent's decision the PO has not confirmed), `[open]`
+  (waits for the PO: the text gives the interim and the §17 number). The tag comes
+  from §17's "Confirm" column and the decision's own text ("PO", "answered by the
+  PO"); a section that only describes ptk's or xonsh's behaviour that xoxo keeps
+  has no tag. The PO approves by changing a tag to `[PO]` (or by telling an
   agent, who changes it and the §17 row); amends by editing the text, which an agent
   then carries to SPEC/§17 and the code. `python tools/gen_docs.py --pending` lists
   every `[agent]` and `[open]` section of `docs/` and `docs/xonsh.toml` (page, heading, §17
@@ -2707,7 +2707,7 @@ details; STATUS becomes short. Decisions 107 and 108.
   the list below), `decisions` (§17 numbers), `status` (`mvp` built, `later`, `open`,
   `no`; today's tags), `tag` (as above), `unlearn` (optional: the row also is one of "Things to
   unlearn", which the page marks with a badge). A `[[domain]]` has an `id`,
-  a `title`, an optional `intro` and `note`, and a `parent` for a subsection. Reasons (interim; the author's own examples
+  a `title`, an optional `intro` and `note`, and a `parent` for a subsection. Reasons (interim; the PO's own examples
   were "xoxo intent, robustness, bash/posix compat"): `intent` (what xoxo is for:
   modes, left-to-right typing, predictable completion; was "need"), `robustness`
   (fail loudly instead of guessing; was "safety"), `bash` (bash's or POSIX's way),
@@ -2727,14 +2727,14 @@ details; STATUS becomes short. Decisions 107 and 108.
   unknown reason, status or tag, and when a relative link in `README.md` or `docs/*.md`
   points to a missing file or a missing heading anchor.
 - **STATUS** (`NOTES/STATUS.md`): at most 30 lines, rewritten, never appended: where
-  the project is (≤ 5 lines), what the author is asked (`--pending`'s count and the
+  the project is (≤ 5 lines), what the PO is asked (`--pending`'s count and the
   one or two questions that block work, each in ≤ 3 lines with its §17 number), what
   to do by hand, the resume point for agents. AGENTS.md says so in one line.
 
 
 ## 17. Decisions
 
-"Confirm" = needs the author's confirmation (a deviation from or an addition to the
+"Confirm" = needs the PO's confirmation (a deviation from or an addition to the
 spec). Everything is chosen to be cheap to change later.
 
 | # | Topic | Spec § / tag | Decision (MVP) | Rationale | Confirm |
@@ -2743,8 +2743,8 @@ spec). Everything is chosen to be cheap to change later.
 | 2 | Stream wiring | §3.3, §4.3, §8.3 | Captures, `2>` over every command, stdin values: redirections to temp-file paths. Never xonsh's capture modes. | E2; avoids xonsh's threadable/PTY guessing; one mechanism. | no |
 | 3 | Current destination | §3.3, §12 | fd 0/1/2 swap with `dup2` for the dynamic extent; flush `sys.stdout` before each pipeline. No `ContextVar`/`sys.stdout` proxy. | E4; covers children, `print`, aliases at once (review R2). Output of other user threads during a capture goes to the capture. | yes (§12 wording) |
 | 4 | REPL | – | Own ptk `PromptSession`; reuse xonsh terminal/job control only. | `PromptToolkitShell` is tied to the execer in `default`, `_push`, the Enter binding and its completer (E6, E8). | no |
-| 5 | History | §13; `docs/interactive.md` | prompt_toolkit's defaults only: `FileHistory`, `AutoSuggestFromHistory`, its search; no xonsh history backend, nothing beyond (author, 2026-11-16: uses atuin). | Simple; xonsh's history is coupled to its shell. | no (author) |
-| 6 | Python version | §6, completion S2 | `>=3.13` (the author: 3.12 dropped on 2026-11-18, T12.0c, its measurements in §13 are history; 3.13 kept on 2026-11-19, its suite run but not `-m perf`). | PEP 701 lexing matches `ast.parse` on both versions (a t-string is 3.14's: Python's own error on 3.13); no spec change needed for rule 1. | no |
+| 5 | History | §13; `docs/interactive.md` | prompt_toolkit's defaults only: `FileHistory`, `AutoSuggestFromHistory`, its search; no xonsh history backend, nothing beyond (PO, 2026-11-16: uses atuin). | Simple; xonsh's history is coupled to its shell. | no (PO) |
+| 6 | Python version | §6, completion S2 | `>=3.13` (the PO: 3.12 dropped on 2026-11-18, T12.0c, its measurements in §13 are history; 3.13 kept on 2026-11-19, its suite run but not `-m perf`). | PEP 701 lexing matches `ast.parse` on both versions (a t-string is 3.14's: Python's own error on 3.13); no spec change needed for rule 1. | no |
 | 7 | `&&`/`\|\|` legality and P operands | §3.1, §7, OPEN-I, OPEN-J (blocker C1); `docs/language.md` | List context (review C1); an operand followed by `&&`/`\|\|` must end in U; `@ X` only as last operand; OPEN-I disappears. | review O-IJ; `make && @ notify()` still works. | yes |
 | 8 | `L &` | §4.2 (blocker R1); `docs/language.md` | `&` only on a statement that is one pipeline of commands; the same restriction for `!(p)` (decision 57, was `?(p &)`). `a && b &`, `( … ) &` are errors. | cwd is process-global; no fork (review R1). | yes |
 | 9 | OPEN-A | §4.1 | Whole list. | spec draft, review | no |
@@ -2757,7 +2757,7 @@ spec). Everything is chosen to be cheap to change later.
 | 16 | OPEN-1 | §2 | Yes, with the first word lexed by U rules; `a, b = …`, `d[a + b] = …`, `x: int = …` at top level are errors with hint `@ `. | review P2 | no (details: light) |
 | 17 | OPEN-5 | §5.1 | No `@name` shorthand. | spec draft | no |
 | 18 | OPEN-8 | §9.2; `docs/language.md` | Never raise: `![…]`, `Job.wait()`, `$ L` as value, `! p`, non-last operands of `&&`/`\|\|`. Always raise `CommandError`: `$(L)` whose value is a failed `Result`; a failed pipeline left of `\|>` or `\|$`. In scripts, blocks and functions, raise when the last operand fails (bash `set -e`, static); at the interactive top level never raise, set `$?`. Command not found: `Result` with rc 127; expansion errors: exceptions. | review O-8; YSH does the same for `$(…)` (Oils study) | yes |
-| 19 | OPEN-M | §5.1 | Out of the MVP (author: sugar later). | author | no |
+| 19 | OPEN-M | §5.1 | Out of the MVP (PO: sugar later). | PO | no |
 | 20 | Statement keywords | §2, review P1 | A keyword counts when followed by whitespace, `:`, `(`, `;` or EOL. `and as in is or` removed from the list. `type`/`match` stay P (settled); review's `type`-lookahead proposal not adopted. | review P1; `as -o x.o x.s` keeps working | yes |
 | 21 | Display rule | §9.3, review C2; `docs/language.md` | Display when the root is a P node or a value pipe ending in P and the value is not `None`; pipelines, groups, `&&`, `\|\|`, `\|$`, `p <\| x` display nothing. | fixes the spec's own example | yes (light) |
 | 22 | Newline in groups | review G1 | Inside `( … )`, `$(`, `![`, `!(`: newline = `;` (unless continued); `$(a; b)` allowed. | bash | yes (light) |
@@ -2778,35 +2778,35 @@ spec). Everything is chosen to be cheap to change later.
 | 37 | Script arguments | review G9; `docs/language.md` | `sys.argv` in P. | no positional parameter syntax yet | no |
 | 38 | One-line nested compound statements | §2 | Out of the MVP (`if a: if b: x()` and `else` binding); a simple statement after a header is in. Post-MVP: M9 designs them (a SPEC section and decisions to confirm first) and implements them. Designed in T9.1: decisions 91–96. | needs a rewrite to indented blocks | no |
 | 39 | Arrow lambdas | §6.3 | Out (error "not implemented yet"). | cover grammar; review P8 open points | no |
-| 40 | Awaitable jobs | §13 | Out; `Job.wait()` only. | author | no |
-| 41 | Top-level `f(x)` without `@ ` | review A3, spec §2; `docs/language.md` | A statement whose first word contains an unquoted `(` other than `$(`, `@(`, or starts with `![`, is P (§7.3 rule 6). | the most frequent xonsh habit; the text was an error before, so nothing that ran changes meaning | no (author, 2026-11-17) |
+| 40 | Awaitable jobs | §13 | Out; `Job.wait()` only. | PO | no |
+| 41 | Top-level `f(x)` without `@ ` | review A3, spec §2; `docs/language.md` | A statement whose first word contains an unquoted `(` other than `$(`, `@(`, or starts with `![`, is P (§7.3 rule 6). | the most frequent xonsh habit; the text was an error before, so nothing that ran changes meaning | no (PO, 2026-11-17) |
 | 42 | Subshell contents | §4.4, review G11; `docs/language.md` | Restore cwd, env, dirstack and umask; `exit` inside returns its status. | review R6, G11 | no |
 | 43 | Spec edits suggested by the completion study | §1, §2, §6, §11 | Treated as already made in this design: `\|` switches to U only in U; OPEN-1 look-ahead stated; §11 is normative via the context table; P lexing pinned (decision 6). | completion study §3.4 | yes (spec text) |
 | 44 | Analysis budget (F1) | completion study §1.2 | ≤ 1 ms p99 per keystroke whatever the buffer size, through line-start checkpoints and a scan cache (§7.1, §13.8); full scans stay linear (≈ 1 µs/char). | M2 measured 2.7 ms p99 on 2 kB; constant-factor tricks stay linear and duplicate rules in the scanner. | yes (light) |
 | 45 | `NAME=value` values | §3.2, §5.1; `docs/language.md` | Tilde at the start and substitutions; no globbing; exactly one string. | bash does not glob assignments; a glob there is almost always a mistake | yes (light) |
 | 46 | Redirections xonsh cannot run | §3.3, §5.4 | Compile errors "not implemented yet" for what xonsh cannot run: stdout redirected on a command followed by `\|`/`\|&` (`a > f \| b`), stdin redirected after one, one fd redirected twice in a command. A written redirection overrides the wiring of `\|&`, captures and stdin values for its fd (`a 2> f \|& b` runs). | xonsh refuses them at run time, after earlier statements ran; a static error has carets (principle 5). `2>&1 >/dev/null \| b` is `@ $(-eO a) \|$ b` (decision 57). | yes (light) |
 | 47 | `<<<` word | §5.3, §5.4; `docs/language.md` | Tilde and substitutions; no globbing (as decision 45). | A here-string is text, not a path; bash does not glob it. The letter of §5.3 made `cat <<< a*` a "no match" error (M3). | yes (light) |
-| 48 | Tab on an empty command name | completion study §1.2 (F2) | Ask first, like bash's "Display all N possibilities? (y or n)", then list every command. | 5.3k names are noise, and they are the one F2 case near its budget (§13.8): it is paid only after "y". | no (author, 2026-11-16) |
+| 48 | Tab on an empty command name | completion study §1.2 (F2) | Ask first, like bash's "Display all N possibilities? (y or n)", then list every command. | 5.3k names are noise, and they are the one F2 case near its budget (§13.8): it is paid only after "y". | no (PO, 2026-11-16) |
 | 49 | Exit status of a script stopped by a failure | §9.2, decision 18; `docs/language.md` | The failed command's status (`CommandError.returncode`), as bash `set -e`; any other uncaught error gives 1. | bash scripts and CI read it | yes (light) |
 | 50 | Group redirections | review G2, decision 28; `docs/language.md` | Applied by xoxo in the written order (bash's): `( … ) 2>&1 > f` leaves stderr on the terminal, unlike a command's `2>&1 > f` on xonsh (decision 28). | groups use xoxo's own fd swap (decision 3); mimicking xonsh's order there would copy a deviation into new code. | yes (light) |
 | 51 | `CommandError` base class | §13, decision 18; `docs/language.md` | Subclass of `subprocess.CalledProcessError` (`returncode`, `cmd`, `output`, `stderr` filled from the `Result`), still carrying `.result`. | xonsh raises `CalledProcessError`, so `except CalledProcessError:` in xonsh code and habits keeps working; standard Python name for the same thing (`XONSH.md`, xonsh comparison 2026-11-17). | yes (light) |
 | 52 | Reserved xonsh forms | §3.2, §5.1, §6.4; `docs/language.md` | Errors with the xoxo form as hint: a word starting with `$[` or `@$(` (`![`, `!(` became forms, decision 57); a command whose first word starts with `$NAME=` (xonsh: `$NAME='v' cmd`). | These ran silently as something else (`@` plus the output, a command named `![cmd`); principle 5 wants the error so the sugar can come later. | yes (light) |
-| 53 | Mode after `;` | spec §2; `docs/language.md` | The statement after `;` defaults to the mode the previous one started in; sigils, keywords, assignments and calls still apply. At a line start, the context's default again. | `@ x = 3; print(x)` and `$ make; echo done` (in a block) read as written; still lexical. | no (author, 2026-11-17) |
-| 54 | `Result` field names | spec §6.1, §13; `docs/language.md` | `.returncode` and `.pipestatus`; `.rc` and `.rcs` removed, no alias. `repr`: `<returncode=0>`. | xonsh's `CommandPipeline` and Python's `CompletedProcess`/`CalledProcessError` (decision 51) use these names. | no (author, 2026-11-17) |
-| 55 | `$LAST_RETURN_CODE` | spec §6.1; `docs/language.md` | An `int` env var set wherever `$?` is set (decision 30), in scripts too. | xonsh prompt habits and tools read it; one line where `$?` is set. | no (author, 2026-11-17) |
-| 56 | `source` | spec §13; `docs/language.md` | `source FILE` runs a xoxo file in the current session (T11.5, built; details in decision 100). `source-xonsh` runs a xonsh file (xonsh's `source`), `source-bash` stays xonsh's. | a xoxo shell sources xoxo; compat names as xonsh does with `source-bash`. | no (author, 2026-11-17) |
-| 57 | Capture forms | spec §1, §4.1–§4.3, §7, §12; A§6, §7, §8, §9.4, §10.1, §10.3; `docs/language.md` | `$(L)`: `str` (stdout). `![L]`: `Result`, waited for. `!(p)`: `Job`, not waited for. `L` must end in U. A flag word after the bracket picks streams: `o` stdout, `e` stderr (lowercase adds to the default, uppercase removes); `$(-e L)` merges both in order. Reading an uncaptured `.out`/`.err` is an error with a hint. Removed: `?(…)`, `?>`, target-less captures; `$[…]` stays an error. | One type per form and a constant capture behaviour (no threadable guessing, no `@thread`); removes the traps of decision 13. Streaming comes later, through `Job`. | no (author, 2026-11-17) |
-| 58 | Decorator aliases | spec §2 | Not supported. `@name` followed by more text on the line is an error whose hint gives the xoxo form (`@json curl …` → `curl … \|> json.loads`; `@thread`: nothing needed). Python decorators alone on their line are P, as before. | Their roles (capture mode, failure mode, output conversion) are covered by decisions 57, 18 and value pipes; keeps `@name` free. | no (author, 2026-11-17) |
-| 59 | `~` after `=` | spec §5.1; `docs/language.md` | Tilde expansion at the start of a word and after any unquoted `=` (`--prefix=~/x`), as xonsh. | `./configure --prefix=~/.local` works; superset of bash's assignment-like rule. | no (author, 2026-11-17) |
-| 60 | Default prompt | §12; `docs/interactive.md` | `xoxo$ ` (configurable). | tells xoxo from bash at a glance (author). Docs still write examples after `$ `, which pastes as the U sigil. | no (author, 2026-11-17) |
-| 61 | xonsh's named redirections | spec §5.4; `docs/language.md` | Errors with the bash spelling as hint: a word exactly `o`, `e`, `a`, `out`, `err`, `all` glued to `>`/`>>`, and `e>o`-style words (two names around `>` or `>&`). | Bash reads `e> f` as the argument `e`; silent for a xonsh user. Only nushell shares the names; bash, zsh, YSH, elvish, fish use fd numbers (round 2 note §5). | no (author, 2026-11-17) |
+| 53 | Mode after `;` | spec §2; `docs/language.md` | The statement after `;` defaults to the mode the previous one started in; sigils, keywords, assignments and calls still apply. At a line start, the context's default again. | `@ x = 3; print(x)` and `$ make; echo done` (in a block) read as written; still lexical. | no (PO, 2026-11-17) |
+| 54 | `Result` field names | spec §6.1, §13; `docs/language.md` | `.returncode` and `.pipestatus`; `.rc` and `.rcs` removed, no alias. `repr`: `<returncode=0>`. | xonsh's `CommandPipeline` and Python's `CompletedProcess`/`CalledProcessError` (decision 51) use these names. | no (PO, 2026-11-17) |
+| 55 | `$LAST_RETURN_CODE` | spec §6.1; `docs/language.md` | An `int` env var set wherever `$?` is set (decision 30), in scripts too. | xonsh prompt habits and tools read it; one line where `$?` is set. | no (PO, 2026-11-17) |
+| 56 | `source` | spec §13; `docs/language.md` | `source FILE` runs a xoxo file in the current session (T11.5, built; details in decision 100). `source-xonsh` runs a xonsh file (xonsh's `source`), `source-bash` stays xonsh's. | a xoxo shell sources xoxo; compat names as xonsh does with `source-bash`. | no (PO, 2026-11-17) |
+| 57 | Capture forms | spec §1, §4.1–§4.3, §7, §12; A§6, §7, §8, §9.4, §10.1, §10.3; `docs/language.md` | `$(L)`: `str` (stdout). `![L]`: `Result`, waited for. `!(p)`: `Job`, not waited for. `L` must end in U. A flag word after the bracket picks streams: `o` stdout, `e` stderr (lowercase adds to the default, uppercase removes); `$(-e L)` merges both in order. Reading an uncaptured `.out`/`.err` is an error with a hint. Removed: `?(…)`, `?>`, target-less captures; `$[…]` stays an error. | One type per form and a constant capture behaviour (no threadable guessing, no `@thread`); removes the traps of decision 13. Streaming comes later, through `Job`. | no (PO, 2026-11-17) |
+| 58 | Decorator aliases | spec §2 | Not supported. `@name` followed by more text on the line is an error whose hint gives the xoxo form (`@json curl …` → `curl … \|> json.loads`; `@thread`: nothing needed). Python decorators alone on their line are P, as before. | Their roles (capture mode, failure mode, output conversion) are covered by decisions 57, 18 and value pipes; keeps `@name` free. | no (PO, 2026-11-17) |
+| 59 | `~` after `=` | spec §5.1; `docs/language.md` | Tilde expansion at the start of a word and after any unquoted `=` (`--prefix=~/x`), as xonsh. | `./configure --prefix=~/.local` works; superset of bash's assignment-like rule. | no (PO, 2026-11-17) |
+| 60 | Default prompt | §12; `docs/interactive.md` | `xoxo$ ` (configurable). | tells xoxo from bash at a glance (PO). Docs still write examples after `$ `, which pastes as the U sigil. | no (PO, 2026-11-17) |
+| 61 | xonsh's named redirections | spec §5.4; `docs/language.md` | Errors with the bash spelling as hint: a word exactly `o`, `e`, `a`, `out`, `err`, `all` glued to `>`/`>>`, and `e>o`-style words (two names around `>` or `>&`). | Bash reads `e> f` as the argument `e`; silent for a xonsh user. Only nushell shares the names; bash, zsh, YSH, elvish, fish use fd numbers (round 2 note §5). | no (PO, 2026-11-17) |
 | 62 | First-word look-ahead across lines | §2 rule 1, decision 44 (T6.10a) | The statement-start look-ahead (§7.3 rules 4 and 6) stops at the end of the line inside a `$(…)` or `@(…)` of the first word, closed or not, as it does inside quotes. | The tokens before a line-start checkpoint must not depend on later lines (`ScanCache` kept a stale `STMT_P`); `$(a⏎b) = 1` is not a sensible assignment. | yes (light) |
 | 63 | A P statement that is a chain ending in U | §9.2, decision 18 (M6 review); `docs/language.md` | `@ rows \|> json.dumps \|$ jq .` and `@ f(x) \|$ cmd` outside the interactive top level are checked like a U statement (`O.check`); at the prompt they are not displayed (decision 21). | The value is a `Result`; whether the chain was written after `@ ` should not decide whether a failing `jq` stops a script. | yes (light) |
 | 64 | xonsh's decorator aliases | decision 58 (M6 review) | Removed from `XSH.aliases` at backend start (every alias whose name starts with `@`). | Decision 58 makes `@name …` an error, but `$ @thread cmd` still reached them; `$ @error_raise false` printed a xonsh traceback and completion offered `\@error_ignore`. | yes (light) |
 | 65 | rc file | decision 36, spec §13 (M6 review); `docs/interactive.md`, `docs/config.md` | `$XDG_CONFIG_HOME/xoxo/rc.xo`, interactive shell only, run as a script (failure rules of scripts) in the user namespace before the first prompt; an error is reported and the shell starts anyway; `--no-rc` skips it. | bash's `.bashrc` rule; a broken rc must not lock the user out. | yes (light) |
 | 66 | Background job notices | §4.2 (M6 review); `docs/interactive.md` | Only for `p &` at the interactive shell: `[N] PID` at start, `[N]+  Done  cmd` before the next prompt (bash's format, xonsh's job numbers); xonsh's job-dict line is suppressed; `!(p)` jobs get none; a finished `p &` does not set `$?`. | xonsh prints a `repr` of its job dict; bash's lines are what users read. | yes (light) |
-| 67 | `$?` after an error reported at the prompt | decision 30, spec §6.1 (M6 review); `docs/language.md` | Interim: a run-time error other than `CommandError` sets `$?` to `<returncode=1>`; after a `CommandError` it is the failed command's `Result`; a syntax error leaves it alone. Options: (a) the interim; (b) decision 30 as written: only pipelines set `$?`; (c) bash: syntax errors set it too (2). | (a) makes `$?` say "the last input failed" for anything that ran; (b) is the letter of decision 30; (c) is bash. | **yes (author)** |
-| 68 | ^C in a script | spec §13 (M6 review; open since M1); `docs/language.md` | Interim: no traceback; xoxo closes the session, restores SIGINT's default and kills itself with SIGINT, so the caller sees a death by SIGINT (130 in a shell, which lets a calling loop stop). Options: (a) the interim; (b) a `^C` line on stderr and `exit(130)`; (c) Python's traceback. | (a) is what bash and well-behaved tools do; (b) is simpler; (c) leaks xoxo internals. Before the session exists the guards are `cli.main`'s and the entry module's (A§12). | **yes (author)** |
+| 67 | `$?` after an error reported at the prompt | decision 30, spec §6.1 (M6 review); `docs/language.md` | Interim: a run-time error other than `CommandError` sets `$?` to `<returncode=1>`; after a `CommandError` it is the failed command's `Result`; a syntax error leaves it alone. Options: (a) the interim; (b) decision 30 as written: only pipelines set `$?`; (c) bash: syntax errors set it too (2). | (a) makes `$?` say "the last input failed" for anything that ran; (b) is the letter of decision 30; (c) is bash. | **yes (PO)** |
+| 68 | ^C in a script | spec §13 (M6 review; open since M1); `docs/language.md` | Interim: no traceback; xoxo closes the session, restores SIGINT's default and kills itself with SIGINT, so the caller sees a death by SIGINT (130 in a shell, which lets a calling loop stop). Options: (a) the interim; (b) a `^C` line on stderr and `exit(130)`; (c) Python's traceback. | (a) is what bash and well-behaved tools do; (b) is simpler; (c) leaks xoxo internals. Before the session exists the guards are `cli.main`'s and the entry module's (A§12). | **yes (PO)** |
 | 69 | Standard input not a terminal | (M6 review) | `xoxo` with no `-c` and no FILE, whose stdin is not a terminal, reads stdin to the end and runs it as a script `<stdin>` (no rc, no prompt). | bash and python do; today prompt_toolkit warns "Input is not a terminal" and draws prompts and blank lines around the output. | yes (light) |
 | 70 | Command not found | decision 18 (M6 review); `docs/language.md` | One line `xoxo: NAME: command not found` on the current stderr, status 127, in the REPL and in scripts; nothing from xonsh (its message, traceback hint, suggestions). In a script the failure rule then applies as for any failure. Where the line goes and the hints: decision 73. | A missing command printed three lines from xonsh, one localized; bash prints one. | yes (light) |
 | 71 | Call before P2 error | §7.3 rules 4 and 6 (T7.6a) | A call in the first word (rule 6's condition) wins over the P2 "assignment target" error: the statement is P and Python reports what is wrong. `print(1, 2, sep = "-")` and `d[f(a), b] = 1` run; `d[a + b] = 1`, `a, b = …`, `x: int = …` still give the error. | T7.0d's rule 6 met rule 4's look-ahead: a keyword argument was read as a target (found by the rule-1 property). | yes (light) |
@@ -2822,32 +2822,32 @@ spec). Everything is chosen to be cheap to change later.
 | 81 | `$?` after the rc file | decision 65 (T7.1) | `<returncode=0>` at the first prompt, whatever the rc's last command did. | the user's first `$?` is their own. | no |
 | 82 | Not-found lookup | decision 70 (T7.7) | `xonsh.procs.executables.locate_executable` (a stat per `$PATH` entry), not the commands cache. | what xonsh launches with, so the check and the launch cannot disagree; a stat per entry is small next to xonsh's 28 ms per command (§19). | no |
 | 83 | Exit signals | §10.3 (T7.8) | SIGTERM and SIGHUP handlers replace xonsh's (`SystemExit(sig)`): they close the session and die of the signal (SIGHUP at the prompt hangs up the jobs first). SIGINT, SIGTSTP, SIGTTIN, SIGTTOU stay xonsh's. | xonsh's left the temp dir behind; the caller still sees the signal. | no |
-| 84 | Highlighting | §12.1 (M8); `docs/interactive.md`, `docs/config.md` | Lexical only (scanner tokens; no runtime state, no parser); classes by mode and token kind; ANSI colour names, no backgrounds; `config.highlight`, `config.style`; an unknown command is not marked (§20). Colours: (a) keep the implementer's (interim; the author, note 3 of 2026-11-18: fine on their themes); (b) bold or italic without colour for operators and comments. | shows how a line is read (U or P) as it is typed, which is what lexical modes are for; ANSI names follow the terminal's theme. | yes (light); the colours: (a), author 2026-11-18 |
-| 85 | jedi without live objects | §13.9, criterion P2 (M8); `docs/interactive.md` | Interim: `jedi.Script` over the shadow source, free names declared from their importable types; no object of the session reaches jedi, and nothing is imported for completion, with no exception. One worker thread; a timeout gives a marker; `config.jedi` turns it off. | jedi's `Interpreter` (tried in T8.3) still calls `__getattr__`/`__dir__` of user objects and reads live containers; P2 is a requirement. | yes (author) |
+| 84 | Highlighting | §12.1 (M8); `docs/interactive.md`, `docs/config.md` | Lexical only (scanner tokens; no runtime state, no parser); classes by mode and token kind; ANSI colour names, no backgrounds; `config.highlight`, `config.style`; an unknown command is not marked (§20). Colours: (a) keep the implementer's (interim; the PO, note 3 of 2026-11-18: fine on their themes); (b) bold or italic without colour for operators and comments. | shows how a line is read (U or P) as it is typed, which is what lexical modes are for; ANSI names follow the terminal's theme. | yes (light); the colours: (a), PO 2026-11-18 |
+| 85 | jedi without live objects | §13.9, criterion P2 (M8); `docs/interactive.md` | Interim: `jedi.Script` over the shadow source, free names declared from their importable types; no object of the session reaches jedi, and nothing is imported for completion, with no exception. One worker thread; a timeout gives a marker; `config.jedi` turns it off. | jedi's `Interpreter` (tried in T8.3) still calls `__getattr__`/`__dir__` of user objects and reads live containers; P2 is a requirement. | yes (PO) |
 | 86 | Smart case | §13.6, study P6 (M8); `docs/interactive.md` | A prefix with no uppercase letter also matches case-insensitively, as a second tier after the exact-case matches, for in-process kinds (commands, paths, env vars, Python names); carapace keeps its own matching, its file values case-insensitive through `CARAPACE_MATCH=1`. | zsh's and fish's habit; a fixed rule keeps the set predictable. Without it `cat readme⇥` found nothing against the README. | yes (light) |
-| 87 | `type` | SPEC §2, §14 (M7 review) | Nothing yet: `type` at a statement start is Python (decision 20), `$ type ls` is a command not found (xonsh has no `type`), and decision 73's hint points to `which`; the README uses `which`. Options: (a) as now; (b) a xoxo `type` command (bash's answer: alias, builtin or file); (c) SPEC §14's example becomes `$ which ls`. | SPEC §14 shows `$ type ls`, which fails. | **yes (author)** |
-| 88 | Where jedi runs | §13.9, F6 (M8 review); `docs/interactive.md` | Interim: jedi runs in a daemon thread of the shell's process, with `gc.freeze()` after its import and each warm-up shape. Options: (a) the thread alone; (b) a helper process (no GIL or collector shared with the prompt, a timed-out job can be killed; costs a process start, a pipe per request and its lifecycle); (c) the interim. | measured: without the freezes a full collection holds the GIL 83–93 ms during the warm-up (3.12) and F2's p95 goes 24 → 108–140 ms; with them F2 is 20–23 ms. M9 does not depend on it. | yes (author) |
+| 87 | `type` | SPEC §2, §14 (M7 review) | Nothing yet: `type` at a statement start is Python (decision 20), `$ type ls` is a command not found (xonsh has no `type`), and decision 73's hint points to `which`; the README uses `which`. Options: (a) as now; (b) a xoxo `type` command (bash's answer: alias, builtin or file); (c) SPEC §14's example becomes `$ which ls`. | SPEC §14 shows `$ type ls`, which fails. | **yes (PO)** |
+| 88 | Where jedi runs | §13.9, F6 (M8 review); `docs/interactive.md` | Interim: jedi runs in a daemon thread of the shell's process, with `gc.freeze()` after its import and each warm-up shape. Options: (a) the thread alone; (b) a helper process (no GIL or collector shared with the prompt, a timed-out job can be killed; costs a process start, a pipe per request and its lifecycle); (c) the interim. | measured: without the freezes a full collection holds the GIL 83–93 ms during the warm-up (3.12) and F2's p95 goes 24 → 108–140 ms; with them F2 is 20–23 ms. M9 does not depend on it. | yes (PO) |
 | 89 | Which modules jedi is told about | §13.9 (T8.5, M8 review) | A module (or a class of one) is declared to jedi only when it and each loaded package above it have a file, extension, built-in or frozen loader, read from `__spec__`; any other loader (an import hook) gets the marker. | jedi asks every finder of `sys.meta_path`; a loader without a file made it import the module and read live objects. | no |
 | 90 | Highlighting reads statements, not the buffer | §12.1 (T8.2, M8 review) | `spans(text, result, start, end)` reads from the checkpoint before `start` to the one after `end`; the lexer keeps each window it read for the lines of the same statement (T9.0b). | F8: the whole buffer's tokens cost 7 ms at 10 kB; per line, a 10 kB bracketed statement cost 171 ms per keystroke. | no |
 | 91 | Nested headers: which, and what may follow a colon | S§2 One-line blocks (M9); `docs/language.md` | Every compound header's colon may be followed on its line by nothing, a comment, `;`-separated simple statements, or one compound statement (Coconut): `if while for with try def class match`, `async` forms, also after a clause's colon. Errors: a clause, `case` or decorator after a colon or `;`, a compound statement after `;`, anything after a `match` colon. `@ ` headers nest too. | Coconut's grammar and Python's rules; each error was already Python's "invalid syntax". | yes (light) |
-| 92 | Clause binding after nested headers | S§2, S§10, S§15; `docs/language.md` | A line of nested headers reads as each header after a colon on its own line at its column; Python's rules then bind a later clause to the header at its column (`if a: for f in fs: g(f)` ⏎ `else:` is the `if`'s, `      else:` the loop's). A clause at the column of no header that can take it is an error (A§8.1). | The author's note: P text over a newline follows Python's indentation norms. Python binds the clauses itself through the rewriting (decision 95). | yes (light) |
-| 93 | Ambiguous `else` | S§2 (M9); `docs/language.md` | Answered by the author (2026-11-19): on the same line, the innermost header that takes the clause (Coconut, option (a); decision 102); on the next line, the column (decision 92). The M9 interim (an error when the innermost acceptor was a loop or a `try` and an outer header took `else` too) is removed by T12.3. | "`if …: for …: … else: …` → the `for`'s `else`; the same for `try:` and any other construct" (`NOTES/2026-11-19_author-notes.md`). | no (author) |
-| 94 | Mode after a header colon | A§7.2 (SPEC unchanged: the interim is the MVP's rule); `docs/language.md` | P, as on the next line, at every depth; the §7.3 rules apply at each statement start; after `;`, decision 53. Options: (a) P (interim); (b) U after a colon on a line whose own default is U; (c) U after every colon. | Python and Coconut; S§2's "blocks are P". (b) is what a bash or xonsh user types first, but a body would change mode when moved to the next line and `if a: x \|> f` would change meaning. | **yes (author)** |
+| 92 | Clause binding after nested headers | S§2, S§10, S§15; `docs/language.md` | A line of nested headers reads as each header after a colon on its own line at its column; Python's rules then bind a later clause to the header at its column (`if a: for f in fs: g(f)` ⏎ `else:` is the `if`'s, `      else:` the loop's). A clause at the column of no header that can take it is an error (A§8.1). | The PO's note: P text over a newline follows Python's indentation norms. Python binds the clauses itself through the rewriting (decision 95). | yes (light) |
+| 93 | Ambiguous `else` | S§2 (M9); `docs/language.md` | Answered by the PO (2026-11-19): on the same line, the innermost header that takes the clause (Coconut, option (a); decision 102); on the next line, the column (decision 92). The M9 interim (an error when the innermost acceptor was a loop or a `try` and an outer header took `else` too) is removed by T12.3. | "`if …: for …: … else: …` → the `for`'s `else`; the same for `try:` and any other construct" (`NOTES/2026-11-19_PO-notes.md`). | no (PO) |
+| 94 | Mode after a header colon | A§7.2 (SPEC unchanged: the interim is the MVP's rule); `docs/language.md` | P, as on the next line, at every depth; the §7.3 rules apply at each statement start; after `;`, decision 53. Options: (a) P (interim); (b) U after a colon on a line whose own default is U; (c) U after every colon. | Python and Coconut; S§2's "blocks are P". (b) is what a bash or xonsh user types first, but a body would change mode when moved to the next line and `if a: x \|> f` would change meaning. | **yes (PO)** |
 | 95 | Lowering of nested lines | A§8.1, A§9.2 (M9; columns T12.3, built) | Nested lines are rewritten to indented Python before `ast.parse`: a nest point becomes a newline and the spaces of its keyword's column; a clause line bound to a `@ ` header takes that header's indentation. Python parses the blocks, binds the clauses and reports indentation errors, mapped back to source lines. A tab-indented block under a nested header is a `TabError`. | A§1 principle 2; with decision 103 (b) Python sees the user's columns, so its messages are about them. | no |
 | 96 | jedi: the line's headers in the shadow | A§13.9 (M9) | Interim: when the statement at the cursor follows header colons on its line, the shadow carries those headers as indented Python, so `for p in ps: p.na⇥` goes to jedi instead of "`p` is not defined". Options: (a) nothing; (b) the interim; (c) also the headers of earlier lines that enclose the cursor. | the INTENT's own example (`with …: for …: print(line.st⇥`) gets candidates; a function of the text (P1), source only (P2). | yes (light) |
-| 97 | Enter away from the end | A§12 "Continuation" (M11, the author's note 2); `docs/interactive.md`, `docs/keys.md` | Enter runs a whole input (`COMPLETE` or `INVALID`) wherever the cursor is on its last line with text; with text on a line below the cursor it inserts a newline; an incomplete input is continued; Alt+Enter is always a newline. Options: (a) the interim (xonsh's and IPython's rule); (b) also with text below the cursor. | the author: "when the command may be complete, Enter should submit it"; xonsh runs a line that compiles wherever the cursor is. | yes (light) |
-| 98 | Keys of the suggestion and the history | decision 5 (M11, the author's note 4); `docs/interactive.md`, `docs/keys.md` | xonsh's keys: Alt+Right and Ctrl+Right take a word of the grey suggestion and move a word without one; Up and Down with text before the cursor walk the entries that start with it. Right, Ctrl+F, Ctrl+E and Alt+F stay ptk's; Tab stays completion. Options: (a) the interim; (b) Up as before (decision 5) and only the word keys. | the author looked for these keys, xonsh's habits; both are ptk features (decision 5 asks for nothing beyond ptk's own). | yes (light) |
+| 97 | Enter away from the end | A§12 "Continuation" (M11, the PO's note 2); `docs/interactive.md`, `docs/keys.md` | Enter runs a whole input (`COMPLETE` or `INVALID`) wherever the cursor is on its last line with text; with text on a line below the cursor it inserts a newline; an incomplete input is continued; Alt+Enter is always a newline. Options: (a) the interim (xonsh's and IPython's rule); (b) also with text below the cursor. | the PO: "when the command may be complete, Enter should submit it"; xonsh runs a line that compiles wherever the cursor is. | yes (light) |
+| 98 | Keys of the suggestion and the history | decision 5 (M11, the PO's note 4); `docs/interactive.md`, `docs/keys.md` | xonsh's keys: Alt+Right and Ctrl+Right take a word of the grey suggestion and move a word without one; Up and Down with text before the cursor walk the entries that start with it. Right, Ctrl+F, Ctrl+E and Alt+F stay ptk's; Tab stays completion. Options: (a) the interim; (b) Up as before (decision 5) and only the word keys. | the PO looked for these keys, xonsh's habits; both are ptk features (decision 5 asks for nothing beyond ptk's own). | yes (light) |
 | 99 | Where the runtime names live | S§13, decision 51 (M11); `docs/language.md` | `from xoxo import CommandError, Result, Job` (lazy); they are not bound in the session's namespace. Options: (a) the interim (import what you name); (b) also bound in every session, as xonsh links `XonshCalledProcessError` into `builtins`. | S§13 names them, but no session could (`except CommandError` was a `NameError`); `subprocess.CalledProcessError` keeps working (decision 51). | yes (light) |
 | 100 | `source FILE` | S§13, decision 56 (M11); `docs/language.md` | The file runs as a script in the session's namespace (decision 18: a failed command stops it; its status is `source`'s); `source FILE ARGS…` sets `sys.argv` meanwhile; `source` alone: status 2; `exit` in the file ends the shell. A syntax error in a file not named `.xo` hints at `source-bash` and `source-xonsh`. Not covered: `source` in a capture or a pipeline. | bash's behaviour where it has one; `.venv/bin/activate` is the file most `source`d by hand, and `source-bash` runs it. | yes (light) |
 | 101 | Tab after a directory whose name needs quoting | A§13.6, completion study P7 (M11 review); `docs/interactive.md` | Interim: a quote that the insertion opened is closed after a directory or a `nospace` value, with no space (`cd my⇥` → `cd 'my dir/'`); a quote the user typed stays open (`cd 'my⇥` → `cd 'my dir/`). Options: (a) the interim; (b) backslashes for a name whose only specials are blanks (`my\ dir/`); (c) the quote left open. | With the quote open the input was incomplete, so Enter went to a new line inside the string (`cd my⇥⏎` failed). The next Tab still continues. | yes (light) |
-| 102 | A clause on the same line | S§2 (T12.1; T12.2–T12.3, built); `docs/language.md` | A clause (`elif`, `except`, `finally`, `else` followed by `:`) after a simple statement of a line with a header colon before it belongs to the innermost header of the line that accepts it: `if a: if b: x() else: y()` is `if b`'s, `if a: for f in fs: g(f) else: y()` the loop's. None accepts: an error. Not after a U statement (decision 105). | The author's choice (2026-11-19) and note 1's first example; Coconut. `else` needs its colon so that `x if c else y` keeps its meaning. | no (author); the details yes (light) |
-| 103 | The block after a line of nested headers | S§2, S§10 (T12.1; T12.3, T12.4 built); `docs/language.md` | Interim (b): the block of a line that ends with a header colon is indented past the column of its innermost header's keyword (`with open(p) as fh: for line in fh:` ⏎ 24 spaces). Options: (a) past the line (M9's rule, Coconut: four spaces), after which a loop's `else` by column is not writable. | Python's norm, which Python checks through the rewriting. (b) refuses exactly what (a) accepts, so (a) later changes no working program (principle 5). Cost of (b): four-space blocks move right. | **yes (author)** |
+| 102 | A clause on the same line | S§2 (T12.1; T12.2–T12.3, built); `docs/language.md` | A clause (`elif`, `except`, `finally`, `else` followed by `:`) after a simple statement of a line with a header colon before it belongs to the innermost header of the line that accepts it: `if a: if b: x() else: y()` is `if b`'s, `if a: for f in fs: g(f) else: y()` the loop's. None accepts: an error. Not after a U statement (decision 105). | The PO's choice (2026-11-19) and note 1's first example; Coconut. `else` needs its colon so that `x if c else y` keeps its meaning. | no (PO); the details yes (light) |
+| 103 | The block after a line of nested headers | S§2, S§10 (T12.1; T12.3, T12.4 built); `docs/language.md` | Interim (b): the block of a line that ends with a header colon is indented past the column of its innermost header's keyword (`with open(p) as fh: for line in fh:` ⏎ 24 spaces). Options: (a) past the line (M9's rule, Coconut: four spaces), after which a loop's `else` by column is not writable. | Python's norm, which Python checks through the rewriting. (b) refuses exactly what (a) accepts, so (a) later changes no working program (principle 5). Cost of (b): four-space blocks move right. | **yes (PO)** |
 | 104 | `@ ` and columns | S§2 (T12.1; T12.3, built); `docs/language.md` | A header's column is its keyword's, after `@ ` and its blanks, and so is a clause's: `@ if a: x()` ⏎ `  else: y()` is the `if`'s `else`, `else:` at column 0 there an error; also over several lines. | The note's second and third examples; one rule for nested headers and `@ ` ones. | yes (light) |
 | 105 | Clause words in a nested command | S§2 (T12.1; T12.2 built); `docs/language.md` | An unquoted word `else`, `elif`, `except`, `except*` or `finally`, with or without `:`, in a U list that follows a header colon on its line, is an error with a hint (`![…]`, the next line, or quotes). Option: (b) a word, as S§2 says of keywords outside statement start. | Safety: `if a: $ rm -rf build else: echo skip` would otherwise pass `else:` and the rest to `rm`. | yes (light) |
-| 106 | Command hooks and atuin | A§12.2 (M13, the author's priority "hooks atuin"); `docs/interactive.md`, `docs/keys.md`, `docs/config.md` | `config.before_command` / `config.after_command` run around each input, in the REPL only; `config.atuin = True` (off by default) records each input in atuin and binds ^R to `atuin search`; Up stays xoxo's (decision 98). Options: (a) the interim; (b) also atuin's Up binding; (c) on by default when `atuin` is on `$PATH`. | atuin's own integrations do this; hooks let the rc file do the same for other tools; off by default because it writes to the user's atuin database and changes ^R. | yes (light) |
-| 107 | The differences from xonsh as data | A§16.1 (M13, the author's note) | `docs/xonsh.toml` is the source; `tools/gen_docs.py` writes `docs/differences_from_xonsh.md` (by domain, readable on GitHub) and `docs/xonsh.html` (by domain or by reason, with filters); a test keeps them in step. Reasons: intent, robustness, bash, python, runtime, simplicity. | the author asked to sort by domain and by reason; one source, two views; the page carries the data, so it opens as a file. | yes (light) |
-| 108 | `docs/` and its tags | A§16.1 (M13, the author's note) | Five small Markdown pages (index, language, interactive, keys, config) plus the xonsh pages; every section tagged `[author]`, `[author-via-agent]`, `[agent]` or `[open]`; `gen_docs.py --pending` lists what waits for the author; the README keeps the pitch, an example, install and pointers; STATUS ≤ 30 lines. Minor decisions stay only in §17, unconfirmed. | the author: "each aspect can be tagged … so that i can approve or amend it", "STATUS should be *much* simpler". | yes (light) |
-| 109 | Brace expansion | S§5.1, S§5.3 (2026-11-20, the author's request; `bracex` chosen by the author the same day); `docs/language.md` | Bash's rules as `bracex` implements them (S§5.3); the author accepts its differences from bash. Beyond bash: (b) a brace expansion in command position is an error; (c) so is one as a redirection target (bash: "ambiguous redirect" at run time); (d) in a brace word, a glob with no match is passed as typed, as bash and xonsh do, even when no alternative matches (a word with no brace keeps the error); (e) more than 1000 words is an error. | bash habits (`cp f{,.bak}`); a maintained library instead of ~170 lines of parser; (b), (c) follow error-over-surprise (principle 5, decision 32); (d) is the bash and xonsh habit for `*.{py,md}`. | yes (light); author, 2026-11-20: (b), (c), (e) and the rest confirmed, (d) the rule above, confirmed 2026-11-20 (T15.3; it replaced the "did you mean" hint of T15.2) |
+| 106 | Command hooks and atuin | A§12.2 (M13, the PO's priority "hooks atuin"); `docs/interactive.md`, `docs/keys.md`, `docs/config.md` | `config.before_command` / `config.after_command` run around each input, in the REPL only; `config.atuin = True` (off by default) records each input in atuin and binds ^R to `atuin search`; Up stays xoxo's (decision 98). Options: (a) the interim; (b) also atuin's Up binding; (c) on by default when `atuin` is on `$PATH`. | atuin's own integrations do this; hooks let the rc file do the same for other tools; off by default because it writes to the user's atuin database and changes ^R. | yes (light) |
+| 107 | The differences from xonsh as data | A§16.1 (M13, the PO's note) | `docs/xonsh.toml` is the source; `tools/gen_docs.py` writes `docs/differences_from_xonsh.md` (by domain, readable on GitHub) and `docs/xonsh.html` (by domain or by reason, with filters); a test keeps them in step. Reasons: intent, robustness, bash, python, runtime, simplicity. | the PO asked to sort by domain and by reason; one source, two views; the page carries the data, so it opens as a file. | yes (light) |
+| 108 | `docs/` and its tags | A§16.1 (M13, the PO's note) | Five small Markdown pages (index, language, interactive, keys, config) plus the xonsh pages; every section tagged `[PO]`, `[PO-via-agent]`, `[agent]` or `[open]`; `gen_docs.py --pending` lists what waits for the PO; the README keeps the pitch, an example, install and pointers; STATUS ≤ 30 lines. Minor decisions stay only in §17, unconfirmed. | the PO: "each aspect can be tagged … so that i can approve or amend it", "STATUS should be *much* simpler". | yes (light) |
+| 109 | Brace expansion | S§5.1, S§5.3 (2026-11-20, the PO's request; `bracex` chosen by the PO the same day); `docs/language.md` | Bash's rules as `bracex` implements them (S§5.3); the PO accepts its differences from bash. Beyond bash: (b) a brace expansion in command position is an error; (c) so is one as a redirection target (bash: "ambiguous redirect" at run time); (d) in a brace word, a glob with no match is passed as typed, as bash and xonsh do, even when no alternative matches (a word with no brace keeps the error); (e) more than 1000 words is an error. | bash habits (`cp f{,.bak}`); a maintained library instead of ~170 lines of parser; (b), (c) follow error-over-surprise (principle 5, decision 32); (d) is the bash and xonsh habit for `*.{py,md}`. | yes (light); PO, 2026-11-20: (b), (c), (e) and the rest confirmed, (d) the rule above, confirmed 2026-11-20 (T15.3; it replaced the "did you mean" hint of T15.2) |
 
 ## 18. MVP scope
 
@@ -2885,7 +2885,7 @@ spec). Everything is chosen to be cheap to change later.
 | `${ L }`, `<(…)`, `{ …; }` | post-MVP in the spec |
 | Arrow lambdas | §17 row 39 |
 | One-line nested compound statements | §17 row 38; M9 (below) |
-| Splitting capture, `$=NAME` (OPEN-M), glob/word list in P | author: sugar later |
+| Splitting capture, `$=NAME` (OPEN-M), glob/word list in P | PO: sugar later |
 | `&` on lists and groups; awaitable jobs | decisions 8, 40 |
 | `await`/`yield`/`:=` in function sides | decision 26 |
 | `it` lint (review P7) | diagnostics, not semantics |
@@ -2905,7 +2905,7 @@ The MVP was complete with M7 (reviewed 2026-11-18).
 
 ### After the MVP
 
-In the author's order (2026-11-17): highlighting, completion, one-line nested blocks,
+In the PO's order (2026-11-17): highlighting, completion, one-line nested blocks,
 then polish. Each is a milestone with the same loop (implementer, then review).
 
 - **M8 Highlighting and Python inference**: §12.1 (highlighting over the shared scan,
@@ -2919,7 +2919,7 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   statement, `gc.freeze()` after jedi's warm-up, `-m perf` time and small fixes).
 - **M9 One-line nested blocks** (decision 38, SPEC §2 "One-line blocks"): a language
   change, designed in T9.1 (`NOTES/2026-11-18_nested-blocks-design.md`, decisions
-  91–96; 93 and 94 for the author, built as their interims): scanner errors for what
+  91–96; 93 and 94 for the PO, built as their interims): scanner errors for what
   cannot follow a colon or a `;` (§7.3), the nesting plan (§8.1), the rewriting to
   indented Python (§9.2), Python's messages and warnings at source lines, rows for
   completion and highlighting after header colons (§12.1, §13.1), and the line's
@@ -2928,14 +2928,14 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   window per statement (§12.1), the shadow's walk-back and chain boundaries (§13.9),
   the completion contexts after each header colon. Done and reviewed 2026-11-18
   (accepted with fixes, T10.0a–c: `@ ` before a compound header, ^C before `main`,
-  tidying); decisions 93 and 94 stay the author's, built as their interims.
+  tidying); decisions 93 and 94 stay the PO's, built as their interims.
 - **M10**: the M9 review's fixes (T10.0a–c: `@ ` before a compound header, ^C before
   `main`, tidying). Done and reviewed 2026-11-18 (accepted; the review fixed its own
   findings: soft keywords after `@ ` highlighted as names, `match: int = 1` refused, a
   tautological SIGINT row, the ^C row's flake in Python's own start). What follows is
   the direction session's (polish, §20).
 - **M11 Everyday use** (planned by the direction session after M10, 2026-11-18): the
-  author's notes 2 and 4 of that day (`NOTES/2026-11-18_author-notes.md`: Enter in the
+  PO's notes 2 and 4 of that day (`NOTES/2026-11-18_PO-notes.md`: Enter in the
   middle of a whole line, the keys of the grey suggestion and of the history,
   decisions 97–98), what a session at the prompt showed (one completion candidate left
   a menu that held Enter back; smart case did not reach carapace's file values,
@@ -2945,19 +2945,19 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   Reviewed 2026-11-18 and accepted with fixes. T12.0a: xonsh reaps a pipeline's last
   process twice, so under load a failed last command reads 0. T12.0b: `cd my⇥⏎` with a
   quoted directory, decision 101. The review fixed `@if` after a colon itself.
-- **M12 Clause lines in Python's columns**: the author's note 1, a clause on the line
+- **M12 Clause lines in Python's columns**: the PO's note 1, a clause on the line
   after a one-line nested block lines up with its header as in Python (`@ if a: x()` ⏎
   `  else: y()`), and their choice of 2026-11-19, a clause on the same line takes the
   innermost header that can (`if a: for f in fs: g(f) else: y()`). Designed by T12.1
   (`NOTES/2026-11-19_clause-columns-design.md`): decisions 92, 93, 95 rewritten,
-  102–105 new, 103 for the author. T12.2 scanner, T12.3 the plan by columns and the
+  102–105 new, 103 for the PO. T12.2 scanner, T12.3 the plan by columns and the
   rewriting with spaces, T12.4 REPL and completion, T12.5 end to end. The M11 review's
   fixes (T12.0a–b) and Python 3.14 only (T12.0c) came first. Built T12.2–T12.5 (2026-11-19).
   Reviewed 2026-11-19 and accepted. One fix for the tests (T13.0a): a jedi job that
   outlives its test changes the fd count and the recursion limit of the next tests in
   its worker (a flake of `test_no_descriptor_leaks`, a Hypothesis warning).
-- **M13 atuin, and docs the author can read**: the author's priorities of 2026-11-19
-  (`NOTES/2026-11-19_author-notes.md`), planned by the direction session after M12:
+- **M13 atuin, and docs the PO can read**: the PO's priorities of 2026-11-19
+  (`NOTES/2026-11-19_PO-notes.md`), planned by the direction session after M12:
   command hooks and atuin (§12.2, decision 106), the differences from xonsh as TOML
   with two generated views (decision 107), five tagged `docs/` pages, a short README
   and STATUS, `tools/gen_docs.py --pending` (§16.1, decision 108). T13.0a (the M12
@@ -3029,7 +3029,7 @@ then polish. Each is a milestone with the same loop (implementer, then review).
 
 ## 20. Future
 
-- **Own runtime: a possibility, not a plan** (author, 2026-11-17). Nothing is deferred
+- **Own runtime: a possibility, not a plan** (PO, 2026-11-17). Nothing is deferred
   to it: a feature xonsh's runtime cannot carry is either done on xonsh or left out.
   If it is ever needed, `Backend` would be implemented in pure Python
   (`os.posix_spawn`/`fork+exec`, process groups, terminal hand-off), with Oils'
@@ -3048,10 +3048,10 @@ then polish. Each is a milestone with the same loop (implementer, then review).
 - **Language**: streaming through `Job` (decision 57), splitting capture and `$=NAME`, a word-list form in P,
   arrow lambdas, Coconut-like one-line nested blocks (M9), `.xo` import hook, none-aware and
   composition operators (spec §6.4).
-- **Polish candidates** (after M9, or when the author asks; M11 takes `source`,
+- **Polish candidates** (after M9, or when the PO asks; M11 takes `source`,
   xonsh's builtins in `@ ⇥`, `@if` and the eight spaces; M13 takes atuin, §12.2):
   `source` of xoxo files (decision 56; T11.5);
-  `type` (decision 87, for the author); a login shell; `?(…)` at a statement start gets Python's plain "invalid syntax"
+  `type` (decision 87, for the PO); a login shell; `?(…)` at a statement start gets Python's plain "invalid syntax"
   (`?(` was a pre-decision-57 xoxo form, never xonsh's: no hint planned); xonsh's
   builtins are names of every session, so `@ ⇥` offers `aliases`, `compilex`,
   `evalx`, `execx`, `events`, `printx`, `print_color`, `default_aliases`,

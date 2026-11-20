@@ -42,9 +42,9 @@ Python (a keyword, `NAME = …`, a call) is Python.
 | `read x <<< hi`; `cmd \| read x` | `x = $(cmd)` | |
 | `[[ -f a && $x == y ]]` | `[ -f a ]` or `test -f a`; comparisons in Python: `if x == "y":` | |
 | `alias ll='ls -l'` | `aliases["ll"] = "ls -l"` (xonsh's mapping); a string alias is read as xonsh, not xoxo | [open] |
-| `print(x)` as a command name | a `(` in the first word makes the line Python | [author] |
+| `print(x)` as a command name | a `(` in the first word makes the line Python | [PO] |
 | `type ls`, `import`: commands named like a Python keyword | `$ type ls`: the keyword would start Python | [agent] |
-| `$?` is the status | a status string in a command word; a `Result` in Python: `if $?:` means success, `$? == 0` is a `TypeError` | [author] |
+| `$?` is the status | a status string in a command word; a `Result` in Python: `if $?:` means success, `$? == 0` is a `TypeError` | [PO] |
 
 ## Fail loudly instead of guessing
 

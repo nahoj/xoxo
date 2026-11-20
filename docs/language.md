@@ -8,7 +8,7 @@ Examples are lines typed at the prompt, shown without it.
 
 ## Modes
 
-### A statement is Unix or Python by its start [author]
+### A statement is Unix or Python by its start [PO]
 
 At the top level a line is Unix unless it plainly starts like Python: a keyword
 (`import`, `for`, `def`, …), an assignment (`x = 1`, `$EDITOR = "vim"`), or a first
@@ -22,7 +22,7 @@ word with a `(` in it (`print(x)`). Inside a block, the default is Python.
 
 SPEC §2.
 
-### `$ ` and `@ ` choose explicitly [author]
+### `$ ` and `@ ` choose explicitly [PO]
 
 `$ ` at the start of a statement says Unix, `@ ` says Python, wherever the statement
 is. They are how a command goes in a block and an expression gets shown.
@@ -34,7 +34,7 @@ is. They are how a command goes in a block and an expression gets shown.
 
 SPEC §1, §2.
 
-### Several statements on a line [author]
+### Several statements on a line [PO]
 
 `;` separates statements. The next one starts in the mode of the previous one:
 `@ x = 3; x + 1` is Python throughout, `ls; cd src` is Unix throughout.
@@ -119,7 +119,7 @@ SPEC §4.4.
 
 ## Capturing
 
-### Three forms [author]
+### Three forms [PO]
 
 What a command does with its output depends on the form around it.
 
@@ -136,7 +136,7 @@ and `!(…)` take one pipeline only.
 
 SPEC §4.
 
-### The result [author]
+### The result [PO]
 
 A `Result` has `.returncode`, `.pipestatus`, `.out` and `.err` (an error when that
 stream was not captured). It is true when the status is 0. `$?` is the last pipeline's

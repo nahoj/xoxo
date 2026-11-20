@@ -1,4 +1,4 @@
-# xonsh alignment, round 2: answers to the author's feedback
+# xonsh alignment, round 2: answers to the PO's feedback
 
 2026-11-17. Answers `NOTES/2026-11-17_xonsh-alignment-feedback.md`. The "décisions" part
 is applied (decisions 41, 53–56 in `ARCHITECTURE.md` §17, `SPEC.md`, `XONSH.md`). This
@@ -6,7 +6,7 @@ note covers the points to discuss, plus two premises of the feedback that turned
 wrong when checked on xonsh 0.25 (`xonsh --no-rc -c …`).
 
 
-## Author's answers (2026-11-17), applied
+## PO's answers (2026-11-17), applied
 
 1. `~` after any `=`: yes (decision 59).
 2. Prompt: `xoxo$ ` or similar (decision 60).
@@ -27,7 +27,7 @@ prints `[]`); `$FOO='bar' sh -c 'echo $FOO'` prints `bar` in xonsh.
 | Feedback said | xonsh 0.25 does | Consequence |
 |---|---|---|
 | `$FOO=bar cmd`: xonsh doesn't do that, use `env` | `$FOO='bar' cmd` works and is documented (`docs/env.rst:67`, `docs/tutorial.rst:189`). The value is a Python expression, so `$FOO=bar cmd` is a `NameError`. | Decision 52 stays: `$NAME=… cmd` is an error with the hint `NAME=value cmd`. `XONSH.md` now shows the quoted form. |
-| `#`: do like xonsh, not only at the start of a word | Comment only at the start of a word: `echo a#b c` prints `a#b c`. One quirk: `echo a;#c` runs a command `#c`. | Nothing to change (the author reached the same conclusion meanwhile). |
+| `#`: do like xonsh, not only at the start of a word | Comment only at the start of a word: `echo a#b c` prints `a#b c`. One quirk: `echo a;#c` runs a command `#c`. | Nothing to change (the PO reached the same conclusion meanwhile). |
 | `~`: surely not expanded anywhere? | Right: at the start of a word and after **any** `=`: `x=~/y` and `--prefix=~/y` are expanded, `a:~/v` is not. bash expands `x=~/y` (it looks like an assignment) but not `--prefix=~/y`; zsh neither. | Question below. |
 
 **Question: `~` after `=`.** xoxo expands `~` at the start of a word and of a `NAME=`
@@ -43,7 +43,7 @@ Not enough to justify one now. What running on xonsh costs today:
 
 | Cost | Weight |
 |---|---|
-| ≈ 28 ms per command | execution speed is secondary (author) |
+| ≈ 28 ms per command | execution speed is secondary (PO) |
 | ≈ 7 ms env snapshot per `$(…)` (`EnvPath.__eq__`) | fixable on xoxo's side (compare detyped values or a version counter) |
 | Redirections xonsh refuses (decision 46), `2>&1` order (decision 28) | rare spellings |
 | Private APIs (`_setup_controlling_terminal`, `run_subproc`'s redirect forms) | pinned version range and compat tests |
@@ -120,7 +120,7 @@ Rules:
   then whitespace. Any other letter is an error, which keeps room for later variants
   (bytes, lines, streaming), each with its own static type. A command name never starts
   with `-`, so nothing that works is taken.
-  The author's variant (lowercase adds, uppercase removes: `$(-eO …)`) also works. The
+  The PO's variant (lowercase adds, uppercase removes: `$(-eO …)`) also works. The
   explicit set is simpler to read because a flag means the same thing in `$(` and `!(`:
   `$(-e make)` is "stderr" in both.
 - **Constant behaviour, no capture by default for `!(`.** xonsh's `!(…)` captures, and
@@ -183,7 +183,7 @@ followed by `>`, or `e>o`/`o>e`, gives an error with the bash spelling as hint).
 only if stderr-only piping turns out to be common.
 
 
-## Questions for the author
+## Questions for the PO
 
 1. `~` after any `=` (§0): adopt?
 2. Prompt (§2): `$` plus a distinguishing segment, or `@$`?

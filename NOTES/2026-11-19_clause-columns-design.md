@@ -1,15 +1,15 @@
 # Clause lines in Python's columns: design (T12.1)
 
 Written 2026-11-19 by the T12.1 design session (Opus). No code changed. Sources: the
-author's note 1 of 2026-11-18 (`NOTES/2026-11-18_author-notes.md`) and their choice of
-2026-11-19 at the top of `NOTES/STATUS.md` (moved to `NOTES/2026-11-19_author-notes.md`),
+PO's note 1 of 2026-11-18 (`NOTES/2026-11-18_PO-notes.md`) and their choice of
+2026-11-19 at the top of `NOTES/STATUS.md` (moved to `NOTES/2026-11-19_PO-notes.md`),
 S§2 "One-line blocks", decisions 91–96, A§7.3, A§8.1, A§9.2, A§12, A§13.9, the T9.1 note
 (`NOTES/2026-11-18_nested-blocks-design.md`), `src/xoxo/syntax/nesting.py`, and probes
 of xoxo at `2967a7c` and of `ast.parse` (Python 3.14), in the appendix.
 
 Decisions: **92**, **93** and **95** rewritten; new **102–105**. Only **103** (how far a
-block after a nested line is indented) is a real question for the author; the rest
-follows the note, the author's choice or Python's rule. Everything is safe to build
+block after a nested line is indented) is a real question for the PO; the rest
+follows the note, the PO's choice or Python's rule. Everything is safe to build
 with the interims.
 
 
@@ -18,7 +18,7 @@ with the interims.
 One sentence carries the design: **a line of nested headers reads as if each header
 after a colon started a line of its own at its column**; Python's indentation rules do
 the rest. A clause on the same line takes the innermost header that can take it (the
-author's choice). `@ ` does not move a column: a header's column is its keyword's.
+PO's choice). `@ ` does not move a column: a header's column is its keyword's.
 
 | Text | Today (M9) | After M12 |
 |---|---|---|
@@ -32,8 +32,8 @@ author's choice). `@ ` does not move a column: a header's column is its keyword'
 | `@ if a: x()` ⏎ `else: y()` | runs `y()` | error: `if` starts at column 2 (the note) |
 | `@ if a: x()` ⏎ `  else: y()` | "unexpected indent" | `if`'s `else` (the note) |
 | `@ if a:` ⏎ `    x()` ⏎ `else:` … | runs | error, `  else:` instead (same rule) |
-| `if a: if b: x() else: y()` | "invalid syntax" | `if b`'s `else` (the author's choice) |
-| `if a: for f in fs: g(f) else: y()` | "invalid syntax" | the loop's `else` (the author's choice) |
+| `if a: if b: x() else: y()` | "invalid syntax" | `if b`'s `else` (the PO's choice) |
+| `if a: for f in fs: g(f) else: y()` | "invalid syntax" | the loop's `else` (the PO's choice) |
 | `try: x() except OSError: y()` | "invalid syntax" | runs |
 | `if a: v = 1 if c else 2 else: v = 0` | "invalid syntax" | the first `else` is the expression's |
 | `if a: $ make else: echo no` | runs `make else: echo no` | error: a clause word in a command (decision 105) |
@@ -95,14 +95,14 @@ for x in xs: match x:
 The note says "when P text goes over a newline, it should be indented by Python's
 norms", which reads as (b); (b) refuses exactly the texts (a) would accept, so (a)
 later changes no working program (A§1 principle 5). But it moves M9's own S§2 example
-and every block written at four spaces, so the author should choose.
+and every block written at four spaces, so the PO should choose.
 
-**Recommended: (b), interim** (decision 103, **for the author**). (a) is one task
+**Recommended: (b), interim** (decision 103, **for the PO**). (a) is one task
 (T12.3b, "only if 103 is answered (a)").
 
 ### Q3. A clause on the same line
 
-The note's first example and the author's choice of 2026-11-19: "on one line, `defg:`
+The note's first example and the PO's choice of 2026-11-19: "on one line, `defg:`
 binds to the innermost `abc:` that takes a `defg:`; `if …: for …: … else: …` gives the
 `for`'s `else`; the same for `try:` and any other construct."
 
@@ -131,9 +131,9 @@ binds to the innermost `abc:` that takes a `defg:`; `if …: for …: … else: 
   g(f)`), and may be followed by another clause (`try: x() except A: y() except B: z()
   finally: w()`).
 
-**Recommended**: as above (decision 102, answered by the author; its details yes
+**Recommended**: as above (decision 102, answered by the PO; its details yes
 (light)); decision 105 (b) (yes (light)). Decision 93 is answered: same line, the
-innermost (Coconut, the author's (a)); next line, the column.
+innermost (Coconut, the PO's (a)); next line, the column.
 
 ### Q4. `@ ` and columns
 
@@ -220,21 +220,21 @@ limit).
 | # | Topic | Decision | Confirm |
 |---|---|---|---|
 | 92 | Clause binding (rewritten) | Next line: by the keyword's column (Python); a line of nested headers reads as each header on its own line at its column, so a statement at a header's column is in the block that holds it. Not M9's climb. | yes (light): the note |
-| 93 | Ambiguous `else` | Answered (2026-11-19): same line, the innermost header that takes it (Coconut, (a)); next line, the column (92). The error is removed. | no (author) |
+| 93 | Ambiguous `else` | Answered (2026-11-19): same line, the innermost header that takes it (Coconut, (a)); next line, the column (92). The error is removed. | no (PO) |
 | 95 | Lowering (rewritten) | Spaces up to the column instead of tabs: Python binds and checks; `Reindent` for clause lines bound to a `@ ` header. Tab-indented blocks under nested headers: `TabError`. | no |
-| 102 | Clause on the same line | After a simple statement of a line with a header colon, no separator; `else` only with its colon; the innermost acceptor of the line; none: error. Not after a U statement. | no (author); details yes (light) |
-| 103 | Block after a nested line | Interim (b): indented past the column of the innermost header's keyword; `continuation_indent` = that column + 4. Option (a): past the line (M9), with a tab prefix for shallow blocks (T12.3b). | **yes (author)** |
+| 102 | Clause on the same line | After a simple statement of a line with a header colon, no separator; `else` only with its colon; the innermost acceptor of the line; none: error. Not after a U statement. | no (PO); details yes (light) |
+| 103 | Block after a nested line | Interim (b): indented past the column of the innermost header's keyword; `continuation_indent` = that column + 4. Option (a): past the line (M9), with a tab prefix for shallow blocks (T12.3b). | **yes (PO)** |
 | 104 | `@ ` and columns | A header's and a clause's column is the keyword's, after `@ `; `@ if a:` ⏎ `else:` is an error. | yes (light): the note |
 | 105 | Clause words in a nested command | Error for an unquoted `else`, `elif`, `except`, `except*`, `finally` (colon or not) in a U list after a header colon on its line; hint `![…]`, next line, or quotes. Option: words (S§2's rule). | yes (light) |
 
 
-## 6. Safe to build before the author answers
+## 6. Safe to build before the PO answers
 
-All of it. 92, 102 and 104 follow the note, the author's choice and Python's rule; 93
+All of it. 92, 102 and 104 follow the note, the PO's choice and Python's rule; 93
 is answered; 95 is internal; 105 is a light error that can be dropped by deleting one
 check. 103's interim (b) refuses exactly what (a) would accept, so (a) later changes no
-working program; T12.3b builds (a) only if the author picks it. M9's rows that change
-meaning are listed (Q6) and the author is the only user.
+working program; T12.3b builds (a) only if the PO picks it. M9's rows that change
+meaning are listed (Q6) and the PO is the only user.
 
 
 ## 7. Tasks
