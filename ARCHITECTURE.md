@@ -2752,7 +2752,7 @@ spec). Everything is chosen to be cheap to change later.
 | 28 | `2>&1`, `1>&2` order | §5.4; `docs/language.md` | `2>&1` merges into wherever stdout finally goes, whatever the order (xonsh semantics); `2>&1 > f` differs from bash. `1>&2`/`>&2` go to the stderr the command started with, whatever the order: `2> f 1>&2` sends stdout to the terminal (bash: to `f`); `1>&2 2> f` is as in bash. | xonsh maps `2>&1` to `stderr=STDOUT` and `1>&2` to the inherited stderr (M3, pinned by compat tests). A rewrite of `2> f 1>&2` into `> f 2>&1` in `Ops.cmd` was considered: it fixes only that spelling, which nobody writes. | yes (light) |
 | 29 | Expansion order | §3.3, review G12 | All words of a pipeline are expanded left to right before any command starts. | deterministic; both runtimes can do it | no |
 | 30 | `$?` | review C6; `docs/language.md` | Set by every pipeline when it ends, and by nothing else. | bash | no |
-| 31 | Brace expansion | §5.1 | Error "not implemented yet" in the MVP. | principle 5 | no |
+| 31 | Brace expansion | §5.1 | Error "not implemented yet" in the MVP; implemented by decision 109. | principle 5 | no |
 | 32 | Globbing details | review G8; `docs/language.md` | `glob.glob(recursive=True)`, sorted; unmatched `[`/`]` and `[]` literal; a word containing `://` is not globbed. | `curl https://x/api?a=1` | yes |
 | 33 | `&` followed by text | review P5; `docs/language.md` | In a list, `&` followed by anything but a comment or `)` is an error. | `make 2> &1` typo | no |
 | 34 | `@(x)` alone at top level | review P6; `docs/language.md` | Error with hints `$ @(x)` / `@ x`. | silent wrong reading otherwise | yes (light) |
@@ -2830,6 +2830,7 @@ spec). Everything is chosen to be cheap to change later.
 | 106 | Command hooks and atuin | A§12.2 (M13, the author's priority "hooks atuin"); `docs/interactive.md`, `docs/keys.md`, `docs/config.md` | (built, T13.1–T13.2) `config.before_command` / `config.after_command`, called by the REPL only, around each input, with `$?` kept and a failing hook reported once; `config.atuin = True` (off by default) records each input in atuin (`history start` before, `history end` in the background after) and binds ^R to `atuin search`; Up stays xoxo's (decision 98). Options: (a) the interim; (b) also atuin's Up binding (Up then opens atuin's search, without a prefix walk); (c) on by default when `atuin` is on `$PATH`, as carapace. | atuin's own integrations do exactly this (its xonsh script was the model); hooks let the rc file do the same for other tools; off by default because it writes to the user's atuin database and changes ^R. | yes (light) |
 | 107 | The differences from xonsh as data | A§16.1 (M13, the author's note) | (built, T13.3) `docs/xonsh.toml` is the source; `tools/gen_docs.py` writes `docs/differences_from_xonsh.md` (by domain, readable on GitHub) and `docs/xonsh.html` (by domain or by reason, filters); a test keeps them in step. The Markdown view was `XONSH.md` at the root until 2026-11-20 (moved and renamed at the author's request). Reasons: intent, robustness, bash, python, runtime, simplicity. Options for the format were the author's: TOML read by an HTML page (taken: the page carries the data, so it opens as a file), or Markdown with classes and a script. | the author asked to sort by domain and by reason; one source, two views. | yes (light) |
 | 108 | `docs/` and its tags | A§16.1 (M13, the author's note) | (built, T13.4 and T13.5) Five small Markdown pages (index, language, interactive, keys, config) plus the xonsh pages; every section tagged `[author]`, `[author-via-agent]`, `[agent]` or `[open]`; `tools/gen_docs.py --pending` lists what waits for the author; the README keeps the pitch, an example, install and pointers; STATUS ≤ 30 lines. Minor decisions stay only in §17, unconfirmed. | the author: "each aspect can be tagged … so that i can approve or amend it", "STATUS should be *much* simpler". | yes (light) |
+| 109 | Brace expansion | S§5.1, S§5.3 (2026-11-20, the author's request "cadre l'implémentation de la brace expansion"); `docs/language.md` | (T15.1) Bash's rules (S§5.3): alternatives with an unquoted comma, nesting, integer and letter sequences with a step and zero padding; braces in quotes, escapes, `$(…)`, `@(…)`, `${…}` do not count. The parser turns the word's parts into `Brace`/`BraceSeq` parts (A§9.4); the runtime expands them first, each resulting word then going through tilde, substitution and glob alone. Choices beyond bash: (a) text of the form `{X..Y}` that is not a valid sequence is an error (bash: literal); (b) a brace expansion in command position is an error, as a glob (bash: expanded); (c) as a redirection target it is a parse error (bash: "ambiguous redirect" at run time); (d) `*.{py,md}` with no `.md` file is an error, as any unmatched glob (zsh; bash passes `*.md`). Literal in a `NAME=value` prefix and inside double quotes, as in bash. Completion and highlighting see the word as text (brace completion stays "later", study §4.9). | bash habits (`cp f{,.bak}`, `mkdir -p src/{a,b}`); (a), (b) follow xoxo's error-over-surprise rule (principle 5, decision 32). | yes (light) |
 
 ## 18. MVP scope
 
@@ -2865,7 +2866,6 @@ spec). Everything is chosen to be cheap to change later.
 |---|---|
 | Streaming captured output through `Job` | needs captures through pipes (decision 57) |
 | `${ L }`, `<(…)`, `{ …; }` | post-MVP in the spec |
-| Brace expansion | not essential; error until implemented |
 | Arrow lambdas | §17 row 39 |
 | One-line nested compound statements | §17 row 38; M9 (below) |
 | Splitting capture, `$=NAME` (OPEN-M), glob/word list in P | author: sugar later |
@@ -2879,8 +2879,8 @@ spec). Everything is chosen to be cheap to change later.
 
 Borderline calls: **`|$ ` and `<|` are in**: they share the stdin-from-value mechanism
 with `<<<` and are the U side of value pipes. **Arrow lambdas are out**: they are pure P
-sugar, and `lambda` works. **Brace expansion is out but an error**, so adding it later
-breaks nothing. **carapace is the only external completer**: it covers the most commands
+sugar, and `lambda` works. **Brace expansion was out but an error**, so adding it later
+broke nothing (decision 109). **carapace is the only external completer**: it covers the most commands
 with structured, unquoted output; fish/bash bridges need persistent coprocesses (more
 code) and are next.
 

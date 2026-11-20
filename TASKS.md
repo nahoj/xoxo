@@ -5961,6 +5961,7 @@ Lessons:
 - [ ] T15.0c M14 review fixes: `for ((…))` and `select`
 - [ ] T15.0d M14 review fixes: one pty driver in `tests/e2e/test_pty.py`
 - [ ] T15.0e M14 review fixes: ResourceWarnings show, and the six are gone
+- [ ] T15.1 Brace expansion (decision 109)
 
 The direction session after this review plans the rest of M15. T15.0a and T15.0c touch
 `compiler/bash_forms.py` (do them in this order, one session); T15.0b and T15.0c touch
@@ -6115,3 +6116,77 @@ paragraph lists these gaps, and each task turns its sentence into "built".
   4. Ruff, mypy.
 - **Refs**: the M14 review.
 - **Pitfalls**: do not filter `ResourceWarning` globally beyond the two xonsh rows.
+
+### T15.1 Brace expansion (decision 109)
+
+- **Concern**: S§5.3's brace expansion (bash's rules, decision 109) replaces the error
+  "brace expansion: not implemented yet". The author asked for it on 2026-11-20.
+- **Files**: `src/xoxo/syntax/braces.py` (new), `syntax/nodes.py`, `syntax/parser.py`,
+  `syntax/scan_u.py`, `compiler/lower_u.py`, `runtime/expand.py`; their tests; docs.
+- **Start**: independent of T15.0a–e (they touch neither `syntax/` nor `expand.py`).
+- **Design** (A§17 decision 109; stop and report if it does not fit):
+  1. Scanner: brace text stays `W_TEXT`; no new token. Drop `_BRACE_PATTERN` and its
+     error. The `{ …; }` grouping error at a command start stays.
+  2. Nodes: two new `WordPart`s, `Brace(span, alternatives: tuple[tuple[WordPart, ...],
+     ...])` and `BraceSeq(span, first, last, step, width)` (or the fields you find
+     simplest; the parser validates, the runtime generates). A word-level `has_glob`
+     that looks inside alternatives replaces the uses of `Lit.has_glob` on whole words.
+  3. `syntax/braces.py`: a pure function from a word's parts to its parts with braces,
+     called by `Parser._word` only when an unquoted `Lit` holds `{` (a word without
+     `{` costs one `in` test: the parser is on per-keystroke paths). Only `{`, `,`,
+     `..`, `}` in unquoted `Lit`s count; quoted `Lit`s, `Var`, `Capture`, `PySubst`
+     are opaque and may sit in alternatives. Bash's algorithm: a `{`, its matching `}`
+     at its level, the top-level commas; with a comma it is a `Brace`; without, a
+     content that is one unquoted text of the form `X..Y` or `X..Y..S` (`[^.]+` each)
+     is a `BraceSeq` when valid (integers with an optional `-`; or two letters of the
+     same case; `S` a non-zero integer) and an error otherwise ("invalid brace
+     sequence", hint: quote it for the literal text); any other `{` is literal and the
+     scan goes on after it (`{x{a,b}}` → `{xa} {xb}`); an unmatched `{` or `}` is
+     literal. Sub-spans: an unquoted `Lit`'s text is its source slice (check it,
+     `_add` merges neighbours). Errors carry the span of the brace.
+  4. Parser checks: a `Brace`/`BraceSeq` in the command name: "brace expansion cannot
+     be a command name" (as the glob row); in a redirection target (every op, `<<<`
+     too): "a redirection target is one word; brace expansion gives several"; the
+     value of a `NAME=value` prefix is not brace-parsed (literal, as bash).
+  5. Lowering (A§9.4, add the rows): `("brace", alt, alt, …)` where each `alt` is a
+     tuple of part tuples, and `("seq", …)`; `_constant` returns None for such words.
+  6. Runtime, `expand_word`: first the brace product, left to right, nested, giving
+     part lists; in each, merge neighbouring parts of the same kind (`bare`+`bare`,
+     `lit`+`lit`) so that tilde sees `{~,/tmp}/x` and `--prefix={~/a,b}`; then the
+     existing steps on each list alone, globbing a list only when it holds a glob, and
+     concatenate. Sequences: inclusive, direction from X to Y, step `abs(S)`; width:
+     when X or Y has a leading zero (`0` then a digit, after an optional `-`), every
+     number is zero-padded to the longer of X and Y (`f"{n:0{w}d}"`).
+  7. Completion and highlighting: unchanged (brace completion stays later, study
+     §4.9). Completion row 52's note becomes "later: brace completion".
+- **Done**:
+  1. A parse table (`tests/syntax/test_braces.py`, text → parts shown compactly) and
+     an expansion table (`tests/runtime/test_expand.py`, parts → words): every example
+     of S§5.3, plus `{a,'b,c'}` → `a b,c`, `\{a,b}` and `"{a,b}"` literal, `{a,b`,
+     `a}b`, `{}`, `{x}`, `HEAD@{1}`, `find . -exec rm {} \;` unchanged, `{$X,y}`,
+     `@(xs){a,b}` (a list value times the alternatives), `~/{a,b}`, `{~,/tmp}/x`,
+     `--prefix={~/a,b}`, `{*.py,README}` with no `README` file (`README` passed as
+     is), `*.{py,md}` with no `.md` (the no-match error), `{01..10}`, `{10..1..3}`,
+     `{-2..2}`, `{-01..1}`, `{a..e}`, `{e..a..2}`; errors `{1..a}`, `{a..zz}`,
+     `{a..E}`, `{1..5..0}`; parser error rows for the command name (`{ls,echo} x`),
+     `> {a,b}`, `<<< {a,b}`; `X={a,b} env` passes `{a,b}`.
+  2. The rows that tested the "not implemented yet" path with a brace
+     (`tests/syntax/test_scanner_words.py` `BRACES`, `tests/syntax/test_parser.py`
+     row `ls {a,b}`, `tests/test_cli.py`, `tests/e2e/test_scripts.py`,
+     `tests/shell/test_execute.py`): the scanner rows expect `W_TEXT`; the others keep
+     testing their path (a "not implemented yet" diagnostic, a script error) with
+     another construct still unimplemented (`{ a; }` grouping), not deleted.
+  3. `uv run xoxo -c 'echo f{,.bak} {1..3} {a,b}{1,2}; x = $(echo {a,b}); print(x)'`
+     prints `f f.bak 1 2 3 a1 a2 b1 b2` then `a b`.
+  4. Docs: A§7.5's brace bullet, A§9.4's rows and the module list of A§5 (`braces.py`);
+     `docs/xonsh.toml` row "Brace expansion" (`xoxo`: "as bash (S§5.3); an invalid
+     sequence or a brace in command position is an error", status `mvp`), then
+     `uv run python tools/gen_docs.py`; one sentence in `docs/language.md` "Words and
+     quotes"; in `docs/differences_from_bash.md` (the author's file) only the `{a,b}`
+     row: "same, but `{1..a}`, a brace command name and `*.{py,md}` without a match are
+     errors". SPEC §5.3 is written (do not change it; report a contradiction).
+  5. Ruff, mypy, the suite, seeds 1–6 (the scanner changed), `-m perf`.
+- **Refs**: S§5.1, S§5.3; A§17 decisions 31, 32, 109; A§9.4; `NOTES/2026-11-16_spec-review-fable.md` G8.
+- **Pitfalls**: no new token, no completion change; `${` is a `VAR_BRACED` token, never
+  a brace; keep the per-word cost nil without `{`; `tests/test_layers.py` import rules
+  (`syntax/braces.py` imports only `syntax/`).

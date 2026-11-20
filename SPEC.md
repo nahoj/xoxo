@@ -531,7 +531,7 @@ A word is a run of adjacent parts with no whitespace between them.
 | `@(X)` | value of the Python expression `X`, converted by §8.1 |
 | `*` `?` `[…]` `**` | glob |
 | `~`, `~user` | home directory, at the start of a word and after an unquoted `=` (`NAME=~/x`, `--prefix=~/x`, as in xonsh) |
-| `{a,b}`, `{1..5}`, `{a..e}` | brace expansion; `{}` and `{x}` are literal |
+| `{a,b}`, `{1..5}`, `{a..e}` | brace expansion (§5.3); `{}` and `{x}` are literal |
 | strings | §5.2 |
 
 `$` followed by anything else (whitespace, end of word) is an error: write
@@ -594,6 +594,25 @@ For each word, when its command is reached (§3.3), in this order:
    pattern unchanged).
 
 Results are never split or expanded again.
+
+Brace expansion follows bash. An unquoted `{` and its matching unquoted `}` with at
+least one unquoted comma between them, at their own nesting level, give one word per
+alternative, left to right; alternatives may be empty and may nest: `f{,.bak}` gives
+`f f.bak`, `{a,b}{1,2}` gives `a1 a2 b1 b2`, `{a,b{c,d}}` gives `a bc bd`. Quotes,
+escapes, `$(…)`, `@(…)` and `${…}` hide the `{`, `,` and `}` inside them, and an
+alternative may hold them: `{a,"b c",$X}`. `{X..Y}` and `{X..Y..S}` are sequences of
+integers (`{5..1}`, `{1..10..2}`; a leading zero pads every number to the widest,
+`{01..10}`) or of single letters of the same case (`{a..e}`). Any other brace is
+literal (`{}`, `{x}`, `HEAD@{1}`, an unmatched `{` or `}`) and the braces inside it
+still expand: `{x{a,b}}` gives `{xa} {xb}`. Text that has the form of a sequence but
+is not a valid one is an error (`{1..a}`, `{a..zz}`, `{a..E}`, a step of 0).
+
+Each word that brace expansion gives then goes through steps 2–4 on its own: `~`
+starts a word again (`{~,/tmp}/x`), and only the words that hold a glob are globbed,
+each needing a match (`*.{py,md}` with no `.md` file is an error, as in zsh). A brace
+expansion is an error in command position (as a glob) and as a redirection target (a
+target is one word); in the value of `NAME=value` before a command it is literal, as
+in bash.
 
 ### 5.4 Redirections
 
