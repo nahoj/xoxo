@@ -100,7 +100,7 @@ class _Scripts(HTMLParser):
 
 
 def test_html_parses_and_carries_every_row() -> None:
-    text = (ROOT / "docs" / "xonsh.html").read_text(encoding="utf-8")
+    text = (ROOT / "docs" / "differences_from_xonsh.html").read_text(encoding="utf-8")
     parser = _Scripts()
     parser.feed(text)
     parser.close()
@@ -325,7 +325,7 @@ def test_pending_rows_of_the_toml() -> None:
             {"xoxo": "c", "decisions": []},
         ]
     }
-    assert gen.pending_rows(data) == [("agent", "docs/xonsh.toml: T [agent] (#3 #4)")]
+    assert gen.pending_rows(data) == [("agent", "docs/differences_from_xonsh.toml: T [agent] (#3 #4)")]
 
 
 def test_pending_ends_with_the_count() -> None:

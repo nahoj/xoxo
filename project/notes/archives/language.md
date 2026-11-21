@@ -4,7 +4,7 @@
 ### Reference: Precedence
 
 https://docs.python.org/3/reference/expressions.html#operator-precedence
-[DOCS.md#Precedence](../../../coconut/DOCS.md#Precedence)
+[DOCS.md#Precedence](../../../../coconut/DOCS.md#Precedence)
 https://zsh.sourceforge.io/Doc/Release/Shell-Grammar.html#Shell-Grammar
 
 Bash/Zsh: `echo foo   | |&   && ||   ; & &| &! \n`

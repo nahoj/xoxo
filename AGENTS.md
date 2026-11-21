@@ -7,7 +7,7 @@ xoxo is a shell that mixes Unix shell syntax and Python.
 - `project/ARCHITECTURE.md`: (agent-written, >100k chars, >500 lines)
 - `project/TASKS.md`: milestones and tasks (agent-written)
 - `project/skills/`: short, deliberately incomplete notes by kind of work (testing, perf, syntax/compiler, runtime, hands-on, review), kept from the milestone reviews. Read the ones that match your task.
-- `docs/xonsh.toml`: every user-visible difference from xonsh, with the reason. Update it when a change to the spec touches a row, then run `uv run python tools/gen_docs.py` (it writes `docs/differences_from_xonsh.md` and `docs/xonsh.html`, which are generated: do not edit).
+- `docs/differences_from_xonsh.toml`: every user-visible difference from xonsh, with the reason. Update it when a change to the spec touches a row, then run `uv run python tools/gen_docs.py` (it writes `docs/differences_from_xonsh.md` and `docs/differences_from_xonsh.html`, which are generated: do not edit).
 - `docs/`: the user's documentation, small pages whose sections are tagged by who decided them (`[PO]`, `[PO-via-agent]`, `[agent]`, `[open]`). `uv run python tools/gen_docs.py --pending` lists what waits for the PO.
 - Documentation format (PO's rule, 2026-11-20): no markdown table whose rows run past about
   150 characters. Use a bullet list (`- bash form`, then `  - xoxo: …`) or `**a**:` then the
