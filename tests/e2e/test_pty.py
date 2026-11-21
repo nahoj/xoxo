@@ -62,15 +62,24 @@ def spawn_on_a_pty(cwd: Path, env: dict[str, str]) -> tuple[int, int]:
     return pid, master
 
 
+def _pty_env(tmp_path: Path) -> tuple[Path, dict[str, str]]:
+    """The temp home (also the shell's cwd) and the environment of a pty row: every
+    state variable, ``HOME``, ``TMPDIR`` (``tmp_path/tmp``) and ``TERM`` point into
+    ``tmp_path``."""
+    state = tmp_path / "home"
+    temp = tmp_path / "tmp"
+    for d in (state, temp):
+        d.mkdir()
+    env = {**os.environ, **{n: str(state / n.lower()) for n in STATE_VARS}}
+    env.update(HOME=str(state), TMPDIR=str(temp), TERM="xterm-256color")
+    return state, env
+
+
 def test_ctrl_d_during_the_warm_up_exits_and_leaves_no_temp_dir(tmp_path: Path) -> None:
     """T9.0c: ^D 0.3 s after the first prompt, with an empty jedi cache (so the warm-up
     is running), ends the process with status 0 within 10 s."""
-    state = tmp_path / "home"
-    temp = tmp_path / "tmp"
-    temp.mkdir()
-    env = {**os.environ, **{n: str(state / n.lower()) for n in STATE_VARS}}
-    env.update(HOME=str(state), TMPDIR=str(temp), TERM="xterm-256color")
-    state.mkdir()
+    state, env = _pty_env(tmp_path)
+    temp = Path(env["TMPDIR"])
     pid, fd = spawn_on_a_pty(state, env)
     try:
         deadline = time.monotonic() + 30
@@ -111,10 +120,7 @@ def test_ctrl_d_during_the_warm_up_exits_and_leaves_no_temp_dir(tmp_path: Path) 
 
 def test_the_child_has_the_pty_as_its_controlling_terminal(tmp_path: Path) -> None:
     """T11.6: the shell is its terminal's foreground process group (job control works)."""
-    state = tmp_path / "home"
-    state.mkdir()
-    env = {**os.environ, **{n: str(state / n.lower()) for n in STATE_VARS}}
-    env.update(HOME=str(state), TMPDIR=str(tmp_path), TERM="xterm-256color")
+    state, env = _pty_env(tmp_path)
     pid, fd = spawn_on_a_pty(state, env)
     try:
         deadline = time.monotonic() + 30
@@ -164,23 +170,35 @@ def _drain(fd: int) -> None:
             os.read(fd, 65536)
 
 
-def _drive(fd: int, steps: list[bytes]) -> None:
-    """Send each step once the screen shows a prompt and has been quiet for 0.5 s."""
+def _drive(fd: int, steps: list[bytes], *, drain_after: float = 0.0) -> str:
+    """Send each step once the screen shows a prompt and has been quiet for 0.5 s.
+    Returns everything shown, ANSI removed. With ``drain_after`` it then keeps reading
+    until the terminal has been quiet that long (or closed): the end of a row whose
+    last step is ^D."""
     deadline = time.monotonic() + 60
-    seen, done, last = b"", 0, time.monotonic()
-    while time.monotonic() < deadline and done < len(steps):
+    shown, since, done, last = b"", b"", 0, time.monotonic()
+    while time.monotonic() < deadline:
         ready, _, _ = select.select([fd], [], [], 0.05)
+        if done == len(steps) and (
+            not drain_after or (not ready and time.monotonic() - last > drain_after)
+        ):
+            break
         if ready:
-            data = os.read(fd, 65536)
-            seen += data
+            try:
+                data = os.read(fd, 65536)
+            except OSError:
+                break
+            shown += data
+            since += data
             last = time.monotonic()
             if b"\x1b[6n" in data:
                 os.write(fd, b"\x1b[1;1R")  # the cursor position ptk asks for
-        elif _at_prompt(seen) and time.monotonic() - last > 0.5:
+        elif done < len(steps) and _at_prompt(since) and time.monotonic() - last > 0.5:
             os.write(fd, steps[done])
             done += 1
-            seen = b""
-    assert done == len(steps), f"stuck after {done} steps: {ANSI.sub(b'', seen)!r}"
+            since = b""
+    assert done == len(steps), f"stuck after {done} steps: {ANSI.sub(b'', since)!r}"
+    return ANSI.sub(b"", shown).decode(errors="replace").replace("\r", "")
 
 
 def test_atuin_records_each_input_with_its_status(tmp_path: Path) -> None:
@@ -192,12 +210,7 @@ def test_atuin_records_each_input_with_its_status(tmp_path: Path) -> None:
     atuin = shutil.which("atuin")
     if atuin is None:
         pytest.skip("atuin is not installed")
-    state = tmp_path / "home"
-    temp = tmp_path / "tmp"
-    for d in (state, temp):
-        d.mkdir()
-    env = {**os.environ, **{n: str(state / n.lower()) for n in STATE_VARS}}
-    env.update(HOME=str(state), TMPDIR=str(temp), TERM="xterm-256color")
+    state, env = _pty_env(tmp_path)
     rc = Path(env["XDG_CONFIG_HOME"]) / "xoxo" / "rc.xo"
     rc.parent.mkdir(parents=True)
     rc.write_text("from xoxo.config import config\nconfig.atuin = True\n")
@@ -230,47 +243,15 @@ def test_atuin_records_each_input_with_its_status(tmp_path: Path) -> None:
 def _typed(tmp_path: Path, lines: list[bytes]) -> str:
     """Type each line at a prompt, then ^D; everything the terminal showed, ANSI
     removed."""
-    state = tmp_path / "home"
-    temp = tmp_path / "tmp"
-    for d in (state, temp):
-        d.mkdir()
-    env = {**os.environ, **{n: str(state / n.lower()) for n in STATE_VARS}}
-    env.update(HOME=str(state), TMPDIR=str(temp), TERM="xterm-256color")
+    state, env = _pty_env(tmp_path)
     pid, fd = spawn_on_a_pty(state, env)
-    steps = [*lines, b"\x04"]
-    shown, since, sent = b"", b"", 0
     try:
-        deadline = time.monotonic() + 60
-        last = time.monotonic()
-        while time.monotonic() < deadline:
-            ready, _, _ = select.select([fd], [], [], 0.05)
-            if sent == len(steps) and not ready and time.monotonic() - last > 1:
-                break  # ^D was sent and nothing more came
-            if ready:
-                try:
-                    data = os.read(fd, 65536)
-                except OSError:
-                    break
-                shown += data
-                since += data
-                last = time.monotonic()
-                if b"\x1b[6n" in data:
-                    os.write(fd, b"\x1b[1;1R")
-            elif (
-                sent < len(steps)
-                and _at_prompt(since)
-                and time.monotonic() - last > 0.5
-            ):
-                os.write(fd, steps[sent])
-                sent += 1
-                since = b""
-        assert sent == len(steps), f"stuck after {sent} steps: {ANSI.sub(b'', shown)!r}"
+        return _drive(fd, [*lines, b"\x04"], drain_after=1.0)
     finally:
         with contextlib.suppress(ProcessLookupError, ChildProcessError):
             os.kill(pid, signal.SIGKILL)
             os.waitpid(pid, 0)
         os.close(fd)
-    return ANSI.sub(b"", shown).decode(errors="replace").replace("\r", "")
 
 
 def test_a_bash_if_gets_its_message_and_hint_then_the_next_prompt(

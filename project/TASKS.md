@@ -87,7 +87,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 - [x] T15.0a M14 review fixes: bash forms over two lines, and a multi-line `case`
 - [x] T15.0b M14 review fixes: `$(( 1 + 2 ))` with blanks gets the arithmetic hint (dropped: T15.4, decision 111, makes `$((` a scanner error)
 - [x] T15.0c M14 review fixes: `for ((…))` and `select`
-- [ ] T15.0d M14 review fixes: one pty driver in `tests/e2e/test_pty.py`
+- [x] T15.0d M14 review fixes: one pty driver in `tests/e2e/test_pty.py`
 - [ ] T15.0e M14 review fixes: ResourceWarnings show, and the six are gone
 - [x] T15.1 Brace expansion (decision 109)
 - [x] T15.2 A "did you mean" hint for a brace-expanded glob with no match
