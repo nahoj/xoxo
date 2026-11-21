@@ -39,7 +39,10 @@ packages = ["src/xoxo"]
 testpaths = ["tests"]
 addopts = "-m 'not perf'"
 # A fork of the threaded test process (`pty.fork`) must not come back unseen (T11.6).
-filterwarnings = ["error:.*use of forkpty\\(\\) may lead to deadlocks:DeprecationWarning"]
+filterwarnings = [
+    "error:.*use of forkpty\\(\\) may lead to deadlocks:DeprecationWarning",
+    "default::ResourceWarning",
+]
 
 [tool.ruff]
 extend-exclude = ["*.md"]

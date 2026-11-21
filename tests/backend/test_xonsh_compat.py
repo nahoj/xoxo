@@ -181,6 +181,9 @@ REFUSED = [
 ]
 
 
+@pytest.mark.filterwarnings("ignore::ResourceWarning")  # xonsh's refusal path opens
+# /dev/null and then refuses the command without closing it: xonsh's file, not xoxo's;
+# the row is there to see xonsh refuse
 @pytest.mark.parametrize(("commands", "message"), REFUSED)
 def test_xonsh_refuses_what_the_parser_refuses(
     xonsh_session: XonshBackend, commands: list[object], message: str
@@ -305,7 +308,8 @@ def test_proc_untraced_waitpid_signature_and_lock(xonsh_session: XonshBackend) -
 
     params = list(inspect.signature(jobs.proc_untraced_waitpid).parameters)
     assert params == ["proc", "hang", "task", "raise_child_process_error"]
-    assert hasattr(subprocess.Popen(["true"]), "_waitpid_lock")
+    with subprocess.Popen(["true"]) as proc:  # `with` waits for it
+        assert hasattr(proc, "_waitpid_lock")
 
 
 def test_prev_proc_closer_still_polls() -> None:

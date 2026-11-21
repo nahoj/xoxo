@@ -805,6 +805,8 @@ def test_ctrl_c_kills_the_script_with_sigint_and_leaves_no_temp_dir(
         text=True,
         start_new_session=True,  # its own process group, as a terminal's ^C reaches it
     )
+    if stdin_file:
+        stdin_file.close()  # the child has its own descriptor
     wait_for_child(shell.pid, "sleep")
     time.sleep(0.2)
     os.killpg(shell.pid, signal.SIGINT)
@@ -979,6 +981,8 @@ def test_a_script_killed_by_a_signal_leaves_no_temp_dir(
     finally:
         with contextlib.suppress(ProcessLookupError):
             os.killpg(shell.pid, signal.SIGKILL)  # the `sleep` the shell left
+        if shell.stderr is not None:
+            shell.stderr.close()
 
 
 def test_the_repl_hung_up_leaves_no_temp_dir_and_hangs_up_its_jobs(
