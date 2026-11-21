@@ -1,0 +1,25 @@
+src/xoxo/shell/shopt.py
+  s_eca7edd55805dd::t_1972f5af4b238c 60-61
+tests/e2e/test_scripts.py
+  s_eca7edd55805dd::t_b5509ba8d92bf3 1164
+docs/builtin_unix_commands.md
+  s_eca7edd55805dd::t_f45d24bbb2ad2e 83
+tests/shell/test_shopt.py
+  s_eca7edd55805dd::t_b5509ba8d92bf3 72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2819159d48b1db6415964eb39338d2403cc4c9dd",
+  "prompts": {},
+  "sessions": {
+    "s_eca7edd55805dd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f9ac091f-ff56-4e3e-9dfd-d4eec4063bdb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
