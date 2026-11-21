@@ -1,0 +1,77 @@
+tests/e2e/test_trace.py
+  s_16a006a676e271::t_870f864c144ac4 1-2,17
+  s_16a006a676e271::t_dd065626299c40 3-16
+tests/fakes.py
+  s_16a006a676e271::t_b062c8e1f1f308 68
+  s_16a006a676e271::t_5a30ebb7e56fa5 73-75
+docs/xonsh.toml
+  s_506edb4d7a3ced::t_8e85e7d8635c2e 921
+src/xoxo/shell/startup.py
+  s_16a006a676e271::t_6dbd4aa1170fb7 14,27
+src/xoxo/runtime/xonsh_shell.py
+  s_16a006a676e271::t_fc6a1240ec9c07 13-14,41-42,47,50,94
+  s_16a006a676e271::t_870f864c144ac4 1-12,15-40,43-45,48-49,51-93
+  s_16a006a676e271::t_6dbd4aa1170fb7 46
+tests/test_layers.py
+  s_16a006a676e271::t_6dbd4aa1170fb7 19,27,58,73
+src/xoxo/runtime/xonsh_backend.py
+  s_16a006a676e271::t_fc6a1240ec9c07 33,160-161
+  s_16a006a676e271::t_6dbd4aa1170fb7 158-159,162
+  s_16a006a676e271::t_e91f1a27f40019 163
+tests/backend/test_xonsh_shell.py
+  s_16a006a676e271::t_ccd3e988ab7787 1-78
+docs/xonsh.html
+  s_506edb4d7a3ced::t_ddff011f07de76 79
+src/xoxo/shell/colors.py
+  s_16a006a676e271::t_870f864c144ac4 1-48
+docs/differences_from_xonsh.md
+  s_506edb4d7a3ced::t_ddff011f07de76 182
+tests/e2e/test_repl.py
+  s_506edb4d7a3ced::t_fb9deb712a2475 459
+  s_506edb4d7a3ced::t_877cdafac3e477 465
+src/xoxo/shell/execute.py
+  s_506edb4d7a3ced::t_3a6874eb909cbd 109-110
+  s_506edb4d7a3ced::t_6e45a00ef0f318 15,102-107,115-129,131-132,136-139,144-145,152-153,155-157,162-171,173-179
+  s_506edb4d7a3ced::t_fb9deb712a2475 108,140-143
+  s_506edb4d7a3ced::t_8cec39a411e4ca 146-148
+src/xoxo/shell/source_language.py
+  s_506edb4d7a3ced::t_ba9e35115507b2 48
+tests/shell/test_execute.py
+  s_506edb4d7a3ced::t_ba9e35115507b2 240
+  s_506edb4d7a3ced::t_55e35d43beb744 251-252,262-263,265-267,272,274,276
+  s_506edb4d7a3ced::t_fb9deb712a2475 231-235,239,241,261
+  s_506edb4d7a3ced::t_22ff5648ab6e40 257
+  s_506edb4d7a3ced::t_8cec39a411e4ca 153,155-156,158-159,163-180,253-256,258-260,264,268-271,273,275
+ARCHITECTURE.md
+  s_506edb4d7a3ced::t_8a83e9a424cdee 1925-1927,1930-1932,1934,1936-1937,1941
+  s_506edb4d7a3ced::t_fb9deb712a2475 1933
+  s_506edb4d7a3ced::t_ea3bfeabb94c0f 2898
+  s_16a006a676e271::t_56544c1fc612c1 249,251-252,311,313-320
+  s_506edb4d7a3ced::t_ba9e35115507b2 2916
+uv.lock
+  s_16a006a676e271::t_1bd8ee57385912 655,674
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fcbdbe80aa98ed18a3c4a3e408ba2bc93f76cc2e",
+  "prompts": {},
+  "sessions": {
+    "s_16a006a676e271": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d99f07f2-d376-4b76-8a76-8f2ce643e306",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    },
+    "s_506edb4d7a3ced": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "52f8db7b-2595-4104-b58f-fab29e1ee83f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
