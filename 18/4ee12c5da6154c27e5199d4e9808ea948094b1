@@ -1,0 +1,14 @@
+docs/config.md
+  h_96cd7f7b70c4c3 68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "184ee12c5da6154c27e5199d4e9808ea948094b1",
+  "prompts": {},
+  "humans": {
+    "h_96cd7f7b70c4c3": {
+      "author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
