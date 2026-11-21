@@ -1,0 +1,116 @@
+src/xoxo/compiler/prewrite.py
+  s_554cc3a293f64d::t_12cec9a0052b17 16-25,58-59
+src/xoxo/completion/shadow.py
+  s_554cc3a293f64d::t_bf4675d43efa16 34,225-230,292-293
+tests/test_layers.py
+  s_554cc3a293f64d::t_44128aab51bd41 36
+tests/compiler/test_abi.py
+  s_554cc3a293f64d::t_cf6a4d39b60e1a 6-14
+tests/compiler/test_prewrite.py
+  s_554cc3a293f64d::t_7e920569b47b00 63-76,131-138
+src/xoxo/syntax/tokens.py
+  s_554cc3a293f64d::t_12cec9a0052b17 45
+src/xoxo/syntax/highlight.py
+  s_554cc3a293f64d::t_12cec9a0052b17 84
+tests/runtime/test_at_session.py
+  s_554cc3a293f64d::t_f10a088189f83d 1-2,5-77,79,81-83,85,87-89,91-100,103-126
+  s_554cc3a293f64d::t_0d1d03618ccdf2 78,80,90
+  s_554cc3a293f64d::t_b41c64d9ebd9b2 3-4,84,86
+  s_554cc3a293f64d::t_cf6a4d39b60e1a 101-102
+examples/rc.xo
+  s_554cc3a293f64d::t_0c92fa5a6da479 84-89
+tests/completion/test_python_provider.py
+  s_554cc3a293f64d::t_0199faa432ac85 288-292,295-296
+  s_554cc3a293f64d::t_b4b0c120f91656 293-294
+src/xoxo/completion/analyze_p.py
+  s_554cc3a293f64d::t_b1e31cd140b9bd 12,73-75,86
+  s_554cc3a293f64d::t_44128aab51bd41 18,29-30,61,76-80
+  s_554cc3a293f64d::t_bf4675d43efa16 81-85,141-142,175-180,199-209
+  s_554cc3a293f64d::t_2a83b85560599a 87-88,210
+tests/compiler/test_positions.py
+  s_554cc3a293f64d::t_7e920569b47b00 233-239
+  s_554cc3a293f64d::t_352fabcc07d003 13,26-32
+src/xoxo/syntax/nodes.py
+  s_554cc3a293f64d::t_12cec9a0052b17 34,58-63
+  s_554cc3a293f64d::t_380c675f6e8ec4 64-65
+src/xoxo/runtime/at_session.py
+  s_554cc3a293f64d::t_36b2af2bd0472f 1-135,139-169
+  s_554cc3a293f64d::t_0d1d03618ccdf2 136
+  s_554cc3a293f64d::t_e8dd613443fe63 137-138
+src/xoxo/syntax/parser.py
+  s_554cc3a293f64d::t_cf6a4d39b60e1a 37
+  s_554cc3a293f64d::t_12cec9a0052b17 251-252,897,913-916
+  s_554cc3a293f64d::t_221c7354af1419 917
+tests/e2e/test_scripts.py
+  s_554cc3a293f64d::t_c4639e35c6a3a1 1186,1192-1198
+  s_554cc3a293f64d::t_6ca94a69cc98e6 1172-1185,1187-1191,1199-1207,1209-1221
+  s_554cc3a293f64d::t_7343ce6fe5fc90 1208,1222
+src/xoxo/syntax/sexpr.py
+  s_554cc3a293f64d::t_12cec9a0052b17 18-19
+tests/completion/test_jedi.py
+  s_554cc3a293f64d::t_0199faa432ac85 75-76
+  s_554cc3a293f64d::t_b4b0c120f91656 77
+tests/syntax/test_session.py
+  s_554cc3a293f64d::t_b41c64d9ebd9b2 1-71,73-97,99,104-126
+  s_554cc3a293f64d::t_c517b24f193e53 72
+  s_554cc3a293f64d::t_cf6a4d39b60e1a 98,100-103
+src/xoxo/compiler/abi.py
+  s_554cc3a293f64d::t_58f2a0fe58d12f 8
+docs/differences_from_xonsh.html
+  s_554cc3a293f64d::t_3ca5cb2dd3131e 79
+tests/completion/test_shadow.py
+  s_554cc3a293f64d::t_aa82981c214bd3 10,26-28
+src/xoxo/syntax/starts.py
+  s_554cc3a293f64d::t_74b04be84201e9 89-90,92-93,95-96,129-135
+  s_554cc3a293f64d::t_a787c4f2bb65d0 136-137
+docs/differences_from_xonsh.md
+  s_554cc3a293f64d::t_3ca5cb2dd3131e 136,165
+docs/language.md
+  s_554cc3a293f64d::t_239586455eb46c 190-214
+project/ARCHITECTURE.md
+  s_554cc3a293f64d::t_698a0dbdaa5725 66,330-331,366,375,439,539,753-755,892-898,1186
+  s_554cc3a293f64d::t_f0ad9644e597b6 1654-1665
+  s_554cc3a293f64d::t_0c92fa5a6da479 3024
+  s_554cc3a293f64d::t_e3a0e17f6cd44b 553-554,2303-2308
+  s_554cc3a293f64d::t_8c6bceca66b1f8 1666
+project/TASKS.md
+  s_554cc3a293f64d::t_e3a0e17f6cd44b 438
+tests/completion/contexts.py
+  s_554cc3a293f64d::t_979e5ec276424d 33,357-373,375
+  s_554cc3a293f64d::t_aa82981c214bd3 374
+project/SPEC.md
+  s_554cc3a293f64d::t_5e5f293495129c 731-736,745-752
+  s_554cc3a293f64d::t_da24f81d2a7a1a 737-744
+  s_554cc3a293f64d::t_c51258039fdb79 105,154-156
+  s_554cc3a293f64d::t_3cf010f1e692be 753
+docs/differences_from_xonsh.toml
+  s_554cc3a293f64d::t_3ca5cb2dd3131e 126,637,640,798,801
+src/xoxo/syntax/scan_pforms.py
+  s_554cc3a293f64d::t_e826a6e4f9f9e0 8-9,113-147
+  s_554cc3a293f64d::t_7759785553bdeb 148-149
+src/xoxo/syntax/scan_p.py
+  s_554cc3a293f64d::t_cf6a4d39b60e1a 38-40
+  s_554cc3a293f64d::t_e826a6e4f9f9e0 80-81
+src/xoxo/shell/startup.py
+  s_554cc3a293f64d::t_58f2a0fe58d12f 10,13,40-41
+tests/cases.py
+  s_554cc3a293f64d::t_0b295a68a1dfaf 93-95
+tests/compiler/test_nested.py
+  s_554cc3a293f64d::t_f9f6dd363a9853 26-35,59-60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "33d860c13f7a95e9b8aa4125ea752a679f91c410",
+  "prompts": {},
+  "sessions": {
+    "s_554cc3a293f64d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2132a768-169d-4fb5-8ac6-ef01068bda5c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
