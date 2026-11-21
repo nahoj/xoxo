@@ -1,0 +1,16 @@
+tests/test_docs.py
+  h_96cd7f7b70c4c3 328-330
+tools/gen_docs.py
+  h_96cd7f7b70c4c3 477-484
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "74b5a9352f97088ecd76d77955702e986c202dea",
+  "prompts": {},
+  "humans": {
+    "h_96cd7f7b70c4c3": {
+      "author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
