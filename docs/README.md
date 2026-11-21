@@ -6,6 +6,7 @@
 - [config.md](config.md): the rc file and every `config` setting.
 - [differences_from_xonsh.md](differences_from_xonsh.md): what differs from xonsh, and why ([sortable page](xonsh.html)).
 - [differences_from_bash.md](differences_from_bash.md): what differs from bash, and why.
+- [unix_builtins.md](unix_builtins.md): every bash builtin, A to Z, and what xoxo does with it; the xonsh names that should not be reachable.
 - [../SPEC.md](../SPEC.md): the language's rules; [../examples/rc.xo](../examples/rc.xo): a commented rc file.
 
 ## Tags

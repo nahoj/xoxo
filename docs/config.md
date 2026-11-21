@@ -31,20 +31,7 @@ at the prompt. Settings are attributes of `config`.
 | `atuin` | `bool`, `False` | Record each input in atuin; ^R is atuin's search. |
 | `failglob` | `bool`, `True` | A glob with no match is an error (with braces: if none matches). |
 
-The `bool` fields are also `shopt` names (below).
-
-### `shopt` [PO-via-agent]
-
-The boolean fields have a command form, bash's `shopt`, at the prompt or in a script:
-
-    shopt -u failglob        # config.failglob = False
-    shopt -s jedi carapace
-    shopt                    # every one, `on` or `off`
-    shopt -q highlight       # no output; status 0 when on
-    shopt -p                 # `shopt -s …` lines, for an rc file
-
-All of them take effect at once, except `atuin`: the prompt reads it once when it
-starts, so `shopt` sets it in `rc.xo` only and refuses it later (status 1).
+The `bool` fields can be read and set with the builtin [`shopt`](unix_builtins.md#shopt).
 
 ### Style classes [agent]
 
