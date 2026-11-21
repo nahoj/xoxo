@@ -321,6 +321,8 @@ paragraph lists these gaps, and each task turns its sentence into "built".
 - Brace completion (T15.1, done): completion and highlighting ignore braces; the
   completion table's row 52 reads "later: brace completion". Not planned yet.
 
+## M16
+
 ### T16.1 `@.`: xoxo's session object, in xonsh's spelling
 
 - **Concern**: decision 119 (the PO, 2026-11-21). The PO's xonsh rc uses `@.env[…] = …`,
