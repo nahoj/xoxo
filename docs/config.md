@@ -65,7 +65,7 @@ in xonsh syntax.
     source-bash ~/.profile.d/something.sh
 
 `source FILE` runs a file in the session, in xoxo, xonsh, bash, zsh or sh by its
-extension or `#!` line ([language.md](language.md#source-po)). For a virtualenv,
+extension or `#!` line ([`source` doc](./builtin_unix_commands.md#source)). For a virtualenv,
 `source-bash .venv/bin/activate` (that file has neither, so `source` takes it for
 xoxo), or `source .venv/bin/activate.xsh` when it has one (it also gives
 `deactivate`).
