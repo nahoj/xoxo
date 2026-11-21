@@ -1,0 +1,16 @@
+tests/e2e/test_scripts.py
+  h_96cd7f7b70c4c3 1164-1167
+tests/shell/test_shopt.py
+  h_96cd7f7b70c4c3 72-74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "eb8d8bbfccbc9c45e48b2b3aeb44c9024528df10",
+  "prompts": {},
+  "humans": {
+    "h_96cd7f7b70c4c3": {
+      "author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
