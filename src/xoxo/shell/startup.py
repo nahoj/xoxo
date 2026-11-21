@@ -11,7 +11,7 @@ from xoxo.config import config, rc_path
 from xoxo.runtime import Session
 from xoxo.runtime.types import Result
 from xoxo.runtime.xonsh_backend import XonshBackend
-from xoxo.shell.execute import open_script, run_source, source_file
+from xoxo.shell.execute import open_script, run_source, source_file, source_xoxo
 from xoxo.shell.shopt import Shopt
 
 
@@ -27,7 +27,8 @@ def start_session(*, interactive: bool, rc: bool) -> Session:
     session.options = (
         config  # read live: `config.failglob = False` takes effect at once
     )
-    backend.define_source(partial(source_file, session))
+    backend.define_source("source", partial(source_file, session))
+    backend.define_source("source-xoxo", partial(source_xoxo, session))
     shopt = Shopt(config)
     backend.define_builtin("shopt", shopt)
     atexit.register(session.close)

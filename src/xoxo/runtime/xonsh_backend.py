@@ -146,8 +146,8 @@ class XonshBackend:
         # Setting it by hand also stops xonsh's "For full traceback set …" line.
         XSH.env["XONSH_SHOW_TRACEBACK"] = False
 
-    def define_source(self, run: Callable[[Sequence[str]], int]) -> None:
-        self._own.define_source(run)
+    def define_source(self, name: str, run: Callable[[Sequence[str]], int]) -> None:
+        self._own.define_source(name, run)
 
     def define_builtin(
         self,

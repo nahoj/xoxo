@@ -514,20 +514,21 @@ def test_source_xonsh_is_xonshs_source(
     assert XSH.env["XOXO_SOURCED"] == "yes"
 
 
-def test_define_source_makes_source_call_the_runner(
+def test_define_source_makes_name_call_the_runner(
     xonsh_session: XonshBackend,
 ) -> None:
-    """`source ARGS` is xoxo's: the runner gets ARGS, its status is
-    the command's."""
+    """`NAME ARGS` is xoxo's: the runner gets ARGS, its status is
+    the command's, and `command NAME` runs it."""
     seen: list[list[str]] = []
 
     def runner(args: Sequence[str]) -> int:
         seen.append(list(args))
         return 7
 
-    xonsh_session.define_source(runner)
-    assert run(xonsh_session, Command(("source", "f.xo", "a"))) == (7,)
-    assert seen == [["f.xo", "a"]]
+    xonsh_session.define_source("source-test", runner)
+    assert run(xonsh_session, Command(("source-test", "f.xo", "a"))) == (7,)
+    assert run(xonsh_session, Command(("command", "source-test", "g"))) == (7,)
+    assert seen == [["f.xo", "a"], ["g"]]
 
 
 def test_define_builtin_answers_and_is_a_builtin_for_command(

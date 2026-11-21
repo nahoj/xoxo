@@ -18,13 +18,14 @@ Pipes `|` `|&`; `&&` `||` `!` `;` `&`; the redirections `< > >> 2> 2>> &> &>> 2>
 `${NAME:-default}`; `[ … ]` and `test`; `cmd &`, ^Z; a leading space keeps a line out
 of history (`HISTCONTROL=ignorespace`).
 
-| bash                                    | xoxo                            | tag            |
-|-----------------------------------------|---------------------------------|----------------|
-| `cd -` prints the directory             | same                            | [PO]           |
-| `jobs`, `fg`, `bg` and their lines      | same words and `%N`, `%+`, `%-` | [agent]        |
-| command not found: status 127, one line | same                            | [PO]           |
-| `command NAME`, `command -v`, `-V`      | same words; `-p` is an error    | [PO-via-agent] |
-| `shopt -s/-u/-q/-p NAME`, `shopt`       | same, over `config`'s booleans  | [PO]           |
+| bash                                    | xoxo                                                  | tag            |
+|-----------------------------------------|-------------------------------------------------------|----------------|
+| `cd -` prints the directory             | same                                                  | [PO]           |
+| `jobs`, `fg`, `bg` and their lines      | same words and `%N`, `%+`, `%-`                       | [agent]        |
+| command not found: status 127, one line | same                                                  | [PO]           |
+| `command NAME`, `command -v`, `-V`      | same words; `-p` is an error                          | [PO-via-agent] |
+| `shopt -s/-u/-q/-p NAME`, `shopt`       | same, over `config`'s booleans                        | [PO]           |
+| `source script.sh`                      | bash runs it, its environment and functions come back | [PO]           |
 
 ## Python owns it
 
@@ -142,7 +143,6 @@ Forms that are left out because another one already covers them.
 | `cat <<EOF … EOF`              | `cat <<< """…"""` (triple quotes span lines), or `cmd <\| value`        |                |
 | `$'a\tb'` (C escapes)          | `@("a\tb")`; `"…"` keeps bash's rule (`"\d"` stays two characters)      |                |
 | `*.@(py\|md)` (extended globs) | none: `*.{py,md}`, a glob per pattern, or `Path.glob`; an error says so | [PO-via-agent] |
-| `source script.sh`             | `source-bash script.sh` loads its environment; `source` runs xoxo files | [agent]        |
 | `history`                      | none: atuin, or the file `~/.local/state/xoxo/history`                  | [agent]        |
 | `!!`, `!$` (history expansion) | none: `!!` is a literal word; Up and atuin recall lines                 | [agent]        |
 

@@ -16,6 +16,10 @@ xoxo is a shell that mixes Unix shell syntax and Python.
 - `NOTES/STATUS.md` (agent-written): at most 30 lines, rewritten, never appended.
 - `examples/rc.xo`: commented example rc file. Update it when `src/xoxo/config.py` or what an rc file can do changes.
 
+## Reference projects
+
+`../xonsh`, `../coconut`, `../oils`
+
 ## Running the tests
 
 `uv run tools/test.py -n auto` (any pytest arguments; `-m perf` serially) runs pytest

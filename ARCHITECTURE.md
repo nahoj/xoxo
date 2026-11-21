@@ -361,7 +361,7 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `runtime.session` | per-process state | `Session(backend, namespace)`: `.last_result`, `.ops`, `.interactive`, `.background` (`runtime.jobs.BackgroundJobs`) | backend, ops |
 | `runtime.jobs` | job lines (M7) | `BackgroundJobs` (`.add(number, proc, cmd)`, `.reap(backend) -> lines`), `notice_line(number, mark, code, cmd)`, `status_text(code)` (bash's words); T8.0b: the lines of `jobs`, `fg`, `bg` | backend |
 | `runtime.command_builtin` | the rules of `command` (T15.5, decision 114) | `through(argv, builtins, locate) -> (argv, missing)`, `kind_of(name, builtins, aliases, locate)`, `answer(args, kind) -> (out, err, status)`: bash's `-v`/`-V` words; stdlib only, tested without xonsh | – |
-| `runtime.xonsh_builtins` | **the commands xoxo defines itself** (T15.5, decision 115) | `Builtins()`: installs them in xonsh's alias table once (`cd` wrapped, `jobs`, `fg`, `bg`, `command`; `history` and decorator aliases removed; `source-xonsh`), `.names` (the builtins `command NAME` runs as themselves), `.define_source(run)`, `.define_builtin(name, run)` (`shopt`), `.through_command(argv)`; `wrap_cd`. The module docstring lists them and says how to add one | `runtime.command_builtin`, `runtime.jobs`, `runtime.xonsh_jobtable`, xonsh |
+| `runtime.xonsh_builtins` | **the commands xoxo defines itself** (T15.5, decision 115) | `Builtins()`: installs them in xonsh's alias table once (`cd` wrapped, `jobs`, `fg`, `bg`, `command`; `history` and decorator aliases removed; `source-xonsh`), `.names` (the builtins `command NAME` runs as themselves), `.define_source(name, run)` (`source`, `source-xoxo`), `.define_builtin(name, run)` (`shopt`), `.through_command(argv)`; `wrap_cd`. The module docstring lists them and says how to add one | `runtime.command_builtin`, `runtime.jobs`, `runtime.xonsh_jobtable`, xonsh |
 | `runtime.xonsh_jobtable` | xonsh's job table (T15.5) | `SILENT`, `install_silent_job_print`, `install_locked_waitpid`, `status`, `job_number`, `live_jobs`, `job_mark`, `job_command`, `job_state`: what the backend and the job builtins read and change | xonsh |
 | `runtime.notfound` | the not-found message (M8, T8.0a) | `not_found_message(name, namespace) -> str`: decision 70's line and decision 73's hint | – |
 | `runtime.ops` | ABI of generated code | `Ops` (§10.1); one instance per session, bound to `__xoxo__` in each exec namespace; T8.0a: writes the not-found message where the command's stderr goes (decision 73) | expand, convert, streams, subshell, types, notfound |
@@ -1562,9 +1562,10 @@ class Backend(Protocol):
     def job_mark(self, number: int) -> str           # M7: `+`, `-` or a space (`jobs`)
     def stopped_jobs(self) -> int                    # M7: ^D asks first when > 0
     def hangup_jobs(self) -> None                    # M7: SIGHUP to every job (T7.8)
-    def define_source(self, run: Callable[[Sequence[str]], int]) -> None
-        # M11 (T11.5): `source ARGS…` calls run(ARGS) on the main thread and
-        # gives its status; the runner (shell) says what is wrong (decision 100)
+    def define_source(self, name: str, run: Callable[[Sequence[str]], int]) -> None
+        # M11 (T11.5): `NAME ARGS…` calls run(ARGS) on the main thread and
+        # gives its status; the runner (shell) says what is wrong (decision 100).
+        # NAME is `source` or `source-xoxo` (decision 118); it joins `command`'s builtins
     def define_builtin(self, name: str,
                        run: Callable[[Sequence[str]], tuple[str | None, str | None, int]]) -> None
         # T15.7: `NAME ARGS…` returns run(ARGS) (out, err, status; None for an
@@ -1913,14 +1914,23 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   `setup_interactive`), SIGTTIN and SIGTTOU stay xonsh's.
 - **`cd -`** (T8.0c, decision 75): prints the directory it went to, as bash; xonsh's
   `cd -` prints nothing.
-- **`source`** (T11.5; S§13, decisions 56, 100): `source FILE ARGS…` runs a
-  xoxo file in the session's namespace as a script (`shell.execute.source_file`, given
-  to the backend by `start_session` through `Backend.define_source`, since `runtime`
-  imports neither `shell` nor `compiler`); xonsh's alias is `unthreadable`, so the file
+- **`source`** (T11.5; S§13, decisions 56, 100, 118): `source FILE ARGS…`
+  (`shell.execute.source_file`) reads the first 256 bytes of FILE (status 1 and
+  `xoxo: FILE: reason` when it cannot) and asks `shell.source_language.language_of`
+  (pure) for its language: the extension or dot-file name, else the `#!` line
+  (`env [-S] [VAR=v…] NAME` names NAME; a trailing version is dropped), `.sh` and
+  `.profile` bash without one, any other file xoxo, flagged as guessed. A foreign file
+  is the command `source-xonsh -e FILE ARGS…` (`-e`: xonsh's `source` refuses an
+  extension it does not know), `source-bash`, `source-zsh` or `source-sh`, started
+  through `session.backend.start` from inside the alias (as a xoxo file's commands
+  are); its last status is `source`'s. A xoxo file goes to `source_xoxo`, which is also
+  `source-xoxo`: both are given to the backend by `start_session` through
+  `Backend.define_source(name, run)`, since `runtime` imports neither `shell` nor
+  `compiler`. xonsh's alias is `unthreadable`, so the file
   runs on the main thread. A failed command stops the file (decision 18); its status is
   `source`'s; ARGS set `sys.argv` while it runs; no `$PATH` search; a syntax error in a
-  file not named `.xo` gets a hint toward `source-bash` and `source-xonsh` (xonsh's
-  `source`, decision 56), the forms for `.venv/bin/activate` and `activate.xsh`.
+  file taken as xoxo for lack of a clue gets a hint toward `source-bash` and
+  `source-xonsh` (the forms for `.venv/bin/activate`, which has no `#!`).
   `source` inside a capture or a pipeline is not covered (the file's commands write to
   the shell's own descriptors). Limits, as built: `source f.xo | cat` is refused by
   xonsh ("Callable alias 'source' is explicitly marked as unthreadable and is not
@@ -2892,6 +2902,7 @@ spec). Everything is chosen to be cheap to change later.
 | 115 | Where the builtins live | A§10.6, decision 35 (T15.5, the PO, 2026-11-20) | The commands xoxo defines itself are in `runtime.xonsh_builtins` (the glue over xonsh's alias table, one class, a docstring that lists them and says how to add one), with the job table in `runtime.xonsh_jobtable` and the pure rules in `runtime.jobs` and `runtime.command_builtin`. `XonshBackend` keeps process start, environment and notices (542 → 253 lines). No behaviour change. Not a registry: decision 35's "no speculative abstraction" stands for xonsh's own aliases, which stay as they are. | Six builtins were spread over four files and the backend did two jobs; one place to read, to document and to test. They are runtime, not syntax (S§13). | no (PO) |
 | 116 | A glob with no match | S§5.3, decision 109 (d) (T15.6, the PO, 2026-11-20/21); `docs/language.md`, `docs/config.md`, `docs/xonsh.toml` | `config.failglob`, `True` by default (bash's `failglob`): an error; in a word with braces a glob with no match is dropped, and the word fails only when none of its globs matches (quoted and glob-free alternatives do not count). `False`: passed as typed, as in bash and xonsh. The runtime reads the option through `Session.options` (an `Options` protocol, `DefaultOptions` outside the shell); `start_session` sets it to `xoxo.config.config`, read at each expansion, so a script can switch it on. | Error over surprise (principle 5), with bash's behaviour one setting away; the PO first chose bash's default, then the error (2026-11-21). Dropping in brace words keeps `*.{py,md}` usable, as zsh does not. `Session.options` keeps `runtime` from importing `xoxo.config` (A§5.2). | no (PO) |
 | 117 | `shopt` | S§13 (T15.7, the PO, 2026-11-21); A§10.5; `docs/config.md`, `docs/differences_from_bash.md`, `docs/xonsh.toml` | `shopt` over the boolean fields of `config` (`shell.shopt`, given to the backend by `start_session` through `Backend.define_builtin`): bash's `-s`, `-u`, `-q`, `-p`, words and statuses; no `set -o` (its options will be `shopt` names). `atuin`, read once when the REPL is built, is refused after `rc.xo` (status 1); `highlight` became live for it. | A shortcut for `from xoxo.config import config; config.X = …` at the prompt; bash's name. | no (PO, 2026-11-21) |
+| 118 | `source` picks the language | S§13, decisions 56, 100 (the PO, 2026-11-21); A§12; `docs/language.md`, `docs/config.md`, `docs/differences_from_bash.md`, `docs/xonsh.toml` | `source FILE` runs FILE as the language of its extension (`.xo` xoxo; `.xsh`, `.py`, `.xonshrc` xonsh; `.bash` and bash's dot files bash; `.zsh` and zsh's zsh), else of its `#!` line (xoxo, xonsh, python → xonsh, bash, zsh, sh/dash/ash → sh); `.sh` and `.profile` without one bash, any other file xoxo with the hint after a syntax error. Foreign files go to xonsh's `source -e`, `source-bash`, `source-zsh`, `source-sh` with the same ARGS. `source-xoxo FILE` runs a xoxo file; `source-xonsh` stays. | The PO: `source` should run what it is given; xoxo when nothing says otherwise. The dot-file names, `.py`, `.profile` and the python `#!` are the agent's. | no (PO); the agent's details yes (light) |
 
 ## 18. MVP scope
 

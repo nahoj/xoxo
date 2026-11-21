@@ -8,8 +8,9 @@ command.
 |---|---|
 | `cd` | wrapped: `cd -` prints the directory (bash) |
 | `jobs`, `fg`, `bg` | replaced: bash's lines and `%N` |
-| `source` | replaced by the session's runner (``Builtins.define_source``) |
-| `source-xonsh` | the name that keeps meaning "a xonsh file" |
+| `source` | replaced by the session's runner (``define_source``): xoxo or a `source*` |
+| `source-xoxo` | new, the session's runner for a xoxo file (``define_source``) |
+| `source-xonsh` | the name that keeps meaning "a xonsh file" (xonsh's `source`) |
 | `command` | new: `-v`, `-V`, and a name with no alias in the way |
 | `shopt` | new, the shell's (``Builtins.define_builtin``, ``shell.shopt``) |
 | `history`, `@thread`, … | removed |
@@ -18,8 +19,8 @@ To add one: write its function here, register it in ``Builtins.__init__`` before
 snapshot of ``names``, list it above, and give it a row in `docs/xonsh.toml`. The pure
 parts of a builtin go in a module with no xonsh (``runtime.jobs``,
 ``runtime.command_builtin``); this module is the glue. Reserved to the backend. A
-builtin that needs the shell's state (`source`, `shopt`) is given by the shell through
-``define_source`` or ``define_builtin``.
+builtin that needs the shell's state (`source`, `source-xoxo`, `shopt`) is given by the
+shell through ``define_source`` or ``define_builtin``.
 """
 
 import os
@@ -160,14 +161,16 @@ class Builtins:
             str(name) for name, value in XSH.aliases.items() if callable(value)
         )
 
-    def define_source(self, run: Callable[[Sequence[str]], int]) -> None:
-        """`source ARGS…` calls ``run(ARGS)`` and takes its status."""
+    def define_source(self, name: str, run: Callable[[Sequence[str]], int]) -> None:
+        """`NAME ARGS…` calls ``run(ARGS)`` and takes its status; NAME joins
+        ``names``."""
 
         @unthreadable  # type: ignore[untyped-decorator]
         def source(args: Sequence[str], stdin: Any = None) -> tuple[Any, ...]:
             return None, None, run(list(args))
 
-        XSH.aliases["source"] = source
+        XSH.aliases[name] = source
+        self.names = self.names | {name}
 
     def define_builtin(
         self,

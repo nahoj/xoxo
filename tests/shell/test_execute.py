@@ -6,7 +6,8 @@ import pytest
 from tests.fakes import FakeBackend
 from xoxo.runtime import Session
 from xoxo.runtime.convert import exit_status
-from xoxo.shell.execute import run_file, run_source, source_file
+from xoxo.runtime.types import Command
+from xoxo.shell.execute import run_file, run_source, source_file, source_xoxo
 from xoxo.syntax import SourceFile
 
 
@@ -201,3 +202,75 @@ def test_source_a_xo_file_with_a_syntax_error_has_no_hint(
     (tmp_path / "f.xo").write_text("{ a; }\n")
     assert source_file(session, [str(tmp_path / "f.xo")]) == 1
     assert "hint:" not in capsys.readouterr().err
+
+
+# --- `source` picks the language, `source-xoxo` (decision 118) ----------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "text", "argv0"),
+    [
+        ("f.sh", "export A=1\n", ("source-bash",)),
+        ("f.sh", "#!/bin/sh\nA=1\n", ("source-sh",)),
+        ("f.sh", "#!/usr/bin/env zsh\nA=1\n", ("source-zsh",)),
+        ("f.bash", "#!/bin/sh\nA=1\n", ("source-bash",)),
+        (".bashrc", "A=1\n", ("source-bash",)),
+        ("f.xsh", "$A = 1\n", ("source-xonsh", "-e")),
+        ("f.py", "A = 1\n", ("source-xonsh", "-e")),
+        ("f", "#!/usr/bin/env -S xonsh --no-rc\n$A = 1\n", ("source-xonsh", "-e")),
+        ("f", "#!/bin/bash\nA=1\n", ("source-bash",)),
+        (".profile", "export A=1\n", ("source-bash",)),
+        ("f.conf", "#!/usr/bin/python3.12\nA = 1\n", ("source-xonsh", "-e")),
+    ],
+)
+def test_source_hands_a_foreign_file_to_xonsh(
+    tmp_path: Path, name: str, text: str, argv0: tuple[str, ...]
+) -> None:
+    backend, session = make((5,))
+    (tmp_path / name).write_text(text)
+    path = str(tmp_path / name)
+    assert source_file(session, [path, "x"]) == 5
+    assert backend.started == [(Command((*argv0, path, "x")),)]
+
+
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [("f.xo", "#!/bin/bash\nY = 3\n"), ("f", "#!/usr/bin/env xoxo\nY = 3\n")],
+)
+def test_source_runs_a_xoxo_file_by_extension_or_shebang(
+    tmp_path: Path, name: str, text: str
+) -> None:
+    backend, session = make()
+    (tmp_path / name).write_text(text)
+    assert source_file(session, [str(tmp_path / name)]) == 0
+    assert session.namespace["Y"] == 3
+    assert backend.started == []
+
+
+def test_source_of_a_directory(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _, session = make()
+    assert source_file(session, [str(tmp_path)]) == 1
+    assert capsys.readouterr().err == f"xoxo: {tmp_path}: Is a directory\n"
+
+
+def test_source_xoxo_runs_a_sh_file_as_xoxo_with_no_hint(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    backend, session = make()
+    (tmp_path / "f.sh").write_text("Y = 3\n")
+    assert source_xoxo(session, [str(tmp_path / "f.sh")]) == 0
+    assert session.namespace["Y"] == 3
+    (tmp_path / "g").write_text("{ a; }\n")
+    assert source_xoxo(session, [str(tmp_path / "g")]) == 1
+    assert "hint:" not in capsys.readouterr().err
+    assert backend.started == []
+
+
+def test_source_xoxo_alone_asks_for_a_file(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _, session = make()
+    assert source_xoxo(session, []) == 2
+    assert capsys.readouterr().err == "source-xoxo: filename argument required\n"

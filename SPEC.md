@@ -980,9 +980,11 @@ gives a status (0 when all are on), `-p` prints `shopt -s NAME` lines. An unknow
 has status 1, an unknown flag status 2. `atuin` is read once, when the prompt starts:
 `shopt` sets it in `rc.xo` only. bash's `set -o` options are `shopt` names in xoxo.
 
-`source FILE` runs a xoxo file in the current session (post-MVP).
-`source-xonsh` and `source-bash` run xonsh and bash files, as xonsh's
-`source` and `source-bash` do.
+`source FILE` runs FILE in the current session in the language of its extension
+(`.xo` xoxo; `.xsh`, `.py` xonsh; `.bash` bash; `.zsh` zsh), else of its `#!` line;
+`.sh` without one is bash, any other file xoxo. xonsh files go to `source-xonsh -e`
+(xonsh's `source`), shell files to xonsh's `source-bash`, `source-zsh`, `source-sh`.
+`source-xoxo FILE` runs a xoxo file, whatever its name (decision 118).
 
 
 ## 14. Examples

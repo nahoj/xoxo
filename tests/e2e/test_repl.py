@@ -15,7 +15,7 @@ from prompt_toolkit.output import DummyOutput
 from xoxo.runtime import Session
 from xoxo.runtime.xonsh_backend import XonshBackend
 from xoxo.shell import repl as repl_module
-from xoxo.shell.execute import source_file
+from xoxo.shell.execute import source_file, source_xoxo
 from xoxo.shell.repl import Repl
 from xoxo.syntax import SourceFile
 
@@ -29,7 +29,8 @@ def session(xonsh_session: XonshBackend) -> Iterator[Session]:
     namespace: dict[str, Any] = {"__name__": "__main__"}
     session = Session(xonsh_session, namespace)
     namespace["__xoxo__"] = session.ops
-    xonsh_session.define_source(partial(source_file, session))
+    xonsh_session.define_source("source", partial(source_file, session))
+    xonsh_session.define_source("source-xoxo", partial(source_xoxo, session))
     yield session
     session.close()
 
@@ -449,6 +450,43 @@ def test_source_runs_a_file_at_the_prompt(
     pipe.send_text(f"source {tmp_path / 'f.xo'}{ENTER}@ Y{ENTER}{CTRL_D}")
     shell.run()
     assert capfd.readouterr().out == "3\n"
+
+
+def test_source_of_a_sh_file_runs_source_bash(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """A `.sh` file with no `#!` is bash's: its exported variables reach the session."""
+    (tmp_path / "f.sh").write_text("export XOXO_FROM_BASH=$((1 + 2))\n")
+    shell, pipe = repl
+    pipe.send_text(
+        f"source {tmp_path / 'f.sh'}{ENTER}echo $XOXO_FROM_BASH{ENTER}{CTRL_D}"
+    )
+    shell.run()
+    assert capfd.readouterr().out == "3\n"
+
+
+def test_source_of_a_xonsh_script_with_no_extension(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """`#!/usr/bin/env xonsh` runs the file with xonsh's `source -e`, which accepts a
+    file with no `.xsh`."""
+    (tmp_path / "f").write_text("#!/usr/bin/env xonsh\n$XOXO_FROM_XONSH = 'x' * 2\n")
+    shell, pipe = repl
+    pipe.send_text(
+        f"source {tmp_path / 'f'}{ENTER}echo $XOXO_FROM_XONSH{ENTER}{CTRL_D}"
+    )
+    shell.run()
+    assert capfd.readouterr().out == "xx\n"
+
+
+def test_source_xoxo_runs_any_file_as_xoxo(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    (tmp_path / "f.sh").write_text("Y = 4\n")
+    shell, pipe = repl
+    pipe.send_text(f"source-xoxo {tmp_path / 'f.sh'}{ENTER}@ Y{ENTER}{CTRL_D}")
+    shell.run()
+    assert capfd.readouterr().out == "4\n"
 
 
 def test_source_of_a_failing_file_sets_the_status(

@@ -214,10 +214,28 @@ needs `$ `. SPEC §2.
 ### Running files [agent]
 
 `xoxo script.xo args…` runs a file; arguments are in `sys.argv`. A script's first
-line `@@` makes Python the default at its top level. `source FILE` runs a xoxo file in
-the current session; `source-bash` and `source-xonsh` load those files' environments.
+line `@@` makes Python the default at its top level.
 
     xoxo -c 'ls -la | grep py'
+
+### `source` [PO]
+
+`source FILE [ARGS…]` runs FILE in the current session, in the language its name says,
+else its `#!` line:
+
+- `.xo`: xoxo; `.xsh`, `.py`, `.xonshrc`: xonsh; `.bash`, `.bashrc`, …: bash; `.zsh`,
+  `.zshrc`, …: zsh
+- `.sh` (and `.profile`): the shell of its `#!` line, bash without one
+- any other name: its `#!` line (`#!/usr/bin/env xonsh`, `#!/bin/sh`, …), xoxo without
+  one. A syntax error then hints at `source-bash` and `source-xonsh`
+
+A xoxo file runs as a script in the session (ARGS are `sys.argv` meanwhile). The others
+go to xonsh's commands, which run the file and bring back its environment (and, for
+bash, zsh and sh, its aliases and functions): `source-xonsh -e` (xonsh's `source`),
+`source-bash`, `source-zsh`, `source-sh`. Their ARGS are xonsh's: more files and their
+options, not `$1`. `source-xoxo FILE` runs any file as xoxo; each of the others can be
+called by name to force a language. [agent]: the dot-file names, `.py`, `.profile`, a
+`python` `#!` read as xonsh.
 
 ### Comments and long lines [agent]
 

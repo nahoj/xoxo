@@ -918,11 +918,11 @@ tag = "open"
 domain = "shell"
 topic = "`source FILE`"
 xonsh = "runs a xonsh file; `source-bash`, `source-zsh`"
-xoxo = "runs a xoxo file in the session; `source-xonsh` for xonsh files, `source-bash` as in xonsh. A syntax error in a file not named `.xo` hints at both"
+xoxo = "runs the file in the language of its extension, else of its `#!` line: xoxo, or xonsh's `source -e`, `source-bash`, `source-zsh`, `source-sh`. `.sh` with no `#!` is bash, any other file xoxo. `source-xoxo` runs a xoxo file, `source-xonsh` a xonsh one"
 reasons = ["intent"]
-decisions = [56, 100]
+decisions = [56, 100, 118]
 status = "mvp"
-tag = "agent"
+tag = "PO"
 
 [[row]]
 domain = "shell"

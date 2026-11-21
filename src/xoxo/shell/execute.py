@@ -10,8 +10,9 @@ from typing import NoReturn
 from xoxo.compiler import compile_xoxo
 from xoxo.runtime import Session
 from xoxo.runtime.convert import exit_status
-from xoxo.runtime.types import CommandError, Result
+from xoxo.runtime.types import Command, CommandError, Result
 from xoxo.shell.errors import report
+from xoxo.shell.source_language import language_of
 from xoxo.syntax import SourceFile, XoxoSyntaxError
 
 __all__ = [  # for `cli`
@@ -22,6 +23,7 @@ __all__ = [  # for `cli`
     "run_source",
     "run_stdin",
     "source_file",
+    "source_xoxo",
 ]
 
 
@@ -97,25 +99,55 @@ def run_file(session: Session, path: str, argv: list[str]) -> int:
 
 
 def source_file(session: Session, args: Sequence[str]) -> int:
-    """`source FILE [ARGS…]`: run a xoxo file in the session.
+    """`source FILE [ARGS…]`: run FILE in the language ``language_of`` gives it.
 
-    Status 2 without a file (bash's words), 1 for an unreadable one, else the status
-    of the file as a script. With ARGS, ``sys.argv`` is ``[FILE, *ARGS]`` meanwhile.
-    The path is relative to the working directory (no ``$PATH`` search).
+    xoxo: ``source_xoxo``, with a hint toward the other commands after a syntax error
+    when nothing said xoxo. Another language: xonsh's `source-xonsh -e`, `source-bash`,
+    `source-zsh` or `source-sh` with the same arguments (`-e` because the language is
+    already decided: xonsh's `source` refuses an extension it does not know). Status 2
+    without a file, 1 for a file that cannot be read.
     """
     if not args:
         print("source: filename argument required", file=sys.stderr)
+        return 2
+    path = args[0]
+    try:
+        with open(path, "rb") as file:
+            head = file.read(256)
+    except OSError as error:
+        print(f"xoxo: {path}: {error.strerror}", file=sys.stderr)
+        return 1
+    language, guessed = language_of(path, head)
+    if language == "xoxo":
+        hint = None
+        if guessed:
+            hint = (
+                f"hint: `source-bash {path}` runs a bash file, "
+                f"`source-xonsh {path}` a xonsh one"
+            )
+        return source_xoxo(session, args, hint=hint)
+    argv = ("source-xonsh", "-e") if language == "xonsh" else (f"source-{language}",)
+    statuses = session.backend.start([Command((*argv, *args))], background=False).wait()
+    return statuses[-1] if statuses else 0
+
+
+def source_xoxo(
+    session: Session, args: Sequence[str], *, hint: str | None = None
+) -> int:
+    """`source-xoxo FILE [ARGS…]`: run a xoxo file in the session.
+
+    Status 2 without a file (bash's words), 1 for an unreadable one, else the status
+    of the file as a script. With ARGS, ``sys.argv`` is ``[FILE, *ARGS]`` meanwhile.
+    The path is relative to the working directory (no ``$PATH`` search). ``hint`` is
+    printed after a syntax error.
+    """
+    if not args:
+        print("source-xoxo: filename argument required", file=sys.stderr)
         return 2
     path, rest = args[0], list(args[1:])
     src = open_script(path)
     if src is None:
         return 1
-    hint = None
-    if not path.endswith(".xo"):
-        hint = (
-            f"hint: `source-bash {path}` runs a bash file, "
-            f"`source-xonsh {path}` a xonsh one"
-        )
     if not rest:
         return run_source(session, src, interactive=False, hint=hint)
     saved = sys.argv

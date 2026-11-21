@@ -77,9 +77,11 @@ in xonsh syntax.
     aliases["ll"] = "ls -la"
     source-bash ~/.profile.d/something.sh
 
-`source FILE` runs a xoxo file in the session. For a virtualenv, `source-bash
-.venv/bin/activate`, or `source-xonsh .venv/bin/activate.xsh` when it has one (it also
-gives `deactivate`).
+`source FILE` runs a file in the session, in xoxo, xonsh, bash, zsh or sh by its
+extension or `#!` line ([language.md](language.md#source-po)). For a virtualenv,
+`source-bash .venv/bin/activate` (that file has neither, so `source` takes it for
+xoxo), or `source .venv/bin/activate.xsh` when it has one (it also gives
+`deactivate`).
 
 ### Libraries at the prompt
 
