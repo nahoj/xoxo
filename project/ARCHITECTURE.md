@@ -2159,7 +2159,10 @@ default of `${NAME:-…` is a `CmdArg` whose last word is the default alone (pla
 (M15, §13.10) `CmdArg.brace_head: int | None` (default None): the cursor is in a brace
 alternative (`cp src/{main.py,ut|`); `prefix` is then the path the alternative names
 (`src/ut`), `span` the alternative only, and the first `brace_head` characters of
-`prefix` (`src/`) were typed outside the span and are never rewritten.
+`prefix` (`src/`) were typed outside the span and are never rewritten. `argv[-1].raw` is the word as typed; its `value` is the path (None
+when the path has a substitution), so `raw` still says whether `prefix` is source text.
+`CmdArg.home` says whether the path starts with a home-directory `~` (the word's own,
+`value_tilde` for `--opt=~/…` and for a brace alternative).
 
 ### 13.2 Data sources (`completion.sources`)
 

@@ -96,7 +96,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 - [x] T15.5 The builtins in one place (decision 115)
 - [x] T15.6 `failglob` (decision 116)
 - [x] T15.7 `shopt` (decision 117)
-- [ ] T15.8 Brace completion: the alternative at the cursor
+- [x] T15.8 Brace completion: the alternative at the cursor
 - [ ] T15.9 Brace completion: paths and insertion, end to end
 
 - [ ] T16.1 `@.`: xoxo's session object, in xonsh's spelling (decision 119)

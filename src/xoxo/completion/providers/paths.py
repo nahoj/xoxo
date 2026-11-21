@@ -189,8 +189,8 @@ def _tilde_is_real(ctx: PathContext) -> bool:
     source text: a quote before the `~` shows in it.)"""
     if isinstance(ctx, PyStrPath):
         return False
-    if isinstance(ctx, CmdArg) and ctx.value_start:
-        return ctx.value_tilde
+    if isinstance(ctx, CmdArg):
+        return ctx.home
     return ctx.word.tilde
 
 

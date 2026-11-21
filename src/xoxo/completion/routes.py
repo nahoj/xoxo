@@ -85,8 +85,13 @@ def arg_route(ctx: CmdArg, sources: Sources) -> Provider:
     command = ctx.argv[0].value
     if command in BUILTIN_SPECS:
         return BUILTIN_SPECS[command]
-    # carapace reads a `~` as home and cannot read a substitution
-    if ctx.raw or (ctx.prefix.startswith("~") and not ctx.word.tilde):
+    # carapace reads a `~` as home, and cannot read a substitution or a brace
+    # alternative (A§13.10)
+    if (
+        ctx.raw
+        or ctx.brace_head is not None
+        or (ctx.prefix.startswith("~") and not ctx.word.tilde)
+    ):
         return PATHS
     if command in carapace.commands(sources):
         return CARAPACE

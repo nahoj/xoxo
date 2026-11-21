@@ -13,6 +13,7 @@ last checkpoint.
 import re
 from typing import cast
 
+from xoxo.completion import braces
 from xoxo.completion.analyze_p import python_context
 from xoxo.completion.analyze_u import (
     CommandView,
@@ -193,8 +194,66 @@ class _Reader:
             return User(prefix[1:], Span(current.start + 1, self.cursor))
         if len(args) == 1:
             return CmdName(word, prefix, self.quote, span, self._stmt_start())
+        if "{" in self.text[current.start : self.cursor]:
+            found = braces.alternative(self.text, current.tokens, self.cursor)
+            if found is braces.Closed:
+                return Nothing("paths: not completed after a closed `{…}`")
+            if isinstance(found, braces.Alternative):
+                return self._brace_argument(current, found)
         start, tilde = self._value_start(current, word)
         return CmdArg(self._argv(args), prefix, self.quote, span, start, tilde)
+
+    def _brace_argument(self, current: WordView, found: braces.Alternative) -> Context:
+        """The argument whose last word has a brace alternative at the cursor: the
+        path is what the alternative names (A§13.10)."""
+        pieces = found.pieces
+        tokens = [t for piece in pieces for t in piece.tokens]
+        value = decode(self.text, tokens)
+        head = [p for p in pieces if p.start < found.alt_start]
+        if value is None:  # source text: offsets are those of the text
+            prefix = "".join(self.text[p.start : p.end] for p in pieces)
+            brace_head = sum(p.end - p.start for p in head)
+        else:
+            prefix = value
+            brace_head = len(
+                decode(self.text, [t for p in head for t in p.tokens]) or ""
+            )
+        start, tilde = self._brace_value_start(pieces, value is None)
+        word = Word(self.text[current.start : self.cursor], value)
+        return CmdArg(
+            (*self._argv(self.view.args[:-1]), word),
+            prefix,
+            self.quote,
+            Span(found.alt_start, self.cursor),
+            start,
+            tilde,
+            brace_head,
+        )
+
+    def _brace_value_start(
+        self, pieces: tuple[braces.Piece, ...], raw: bool
+    ) -> tuple[int, bool]:
+        """`_value_start` for the path of a brace alternative."""
+        position = 0
+        for piece in pieces:
+            if piece.is_text:
+                eq = self.text.find("=", piece.start + (position == 0), piece.end)
+                if eq >= 0:
+                    return (
+                        position + eq + 1 - piece.start,
+                        self.text.startswith("~", eq + 1, piece.end),
+                    )
+            if raw:
+                position += piece.end - piece.start
+            else:
+                position += len(decode(self.text, piece.tokens) or "")
+        first = pieces[0] if pieces else None
+        home = (
+            first is not None
+            and first.is_text
+            and self.text.startswith("~", first.start)
+        )
+        return 0, home
 
     def _value_start(self, current: WordView, word: Word) -> tuple[int, bool]:
         """For `--opt=value` and `a=b`: the offset of the value in the typed prefix, and

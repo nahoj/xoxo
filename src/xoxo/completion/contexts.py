@@ -59,11 +59,24 @@ class CmdArg:
     # value only; ``value_tilde``: it starts with a `~` that is the home directory.
     value_start: int = 0
     value_tilde: bool = False
+    # In a brace alternative (`cp src/{main.py,ut|`, §13.10): ``prefix`` is the path the
+    # alternative names (`src/ut`), ``span`` the alternative only, and the first
+    # ``brace_head`` characters of ``prefix`` (`src/`) were typed outside the span.
+    brace_head: int | None = None
 
     @property
     def word(self) -> Word:
         """The word being completed."""
         return self.argv[-1]
+
+    @property
+    def home(self) -> bool:
+        """Whether the path that is completed starts with a `~` that is the home
+        directory: the word's own, or ``value_tilde`` for a value after `=` and for the
+        path of a brace alternative (the word then starts with the brace)."""
+        if self.value_start or self.brace_head is not None:
+            return self.value_tilde
+        return self.word.tilde
 
     @property
     def index(self) -> int:

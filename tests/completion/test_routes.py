@@ -81,7 +81,11 @@ def expected_provider(ctx: Context) -> str | None:
             command = str(ctx.argv[0].value)
             if command in ("cd", "pushd"):
                 return "directories"
-            if ctx.raw or (ctx.prefix.startswith("~") and not ctx.word.tilde):
+            if (
+                ctx.raw
+                or ctx.brace_head is not None
+                or (ctx.prefix.startswith("~") and not ctx.word.tilde)
+            ):
                 return "paths"  # carapace cannot read the word as typed
             return "carapace" if command == "git" else "paths"
         case Redir() | EnvAssignVal() | PyStrPath():
@@ -106,7 +110,7 @@ def rows() -> Iterator[tuple[str, str]]:
         "git $HOME/x", "git ${HOME}/x", "git \\~/x", "git '~'/x", "git ~/x", "git x/y",
         "cd $HOME/", "ls $HOME/x", "git --a=$HOME/x", "git @(x)/y", "git $(x)/y",
         "./run", "~/bin/x", ".venv/bin/py", "$HOME/bin/x", "'my dir/x", "ls | ./x",
-        "FOO=1 ./x", "ls x/y",
+        "FOO=1 ./x", "ls x/y", "git add src/{co", "git {a,b", "cd src/{co", "pushd {a,b",
     ):  # fmt: skip
         yield text, text + CURSOR
 

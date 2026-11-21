@@ -68,6 +68,25 @@ def arg(
     return lambda c: CmdArg(words, prefix, quote, _span(c, raw), value, tilde)
 
 
+def brace(
+    *argv: str,
+    raw: str,
+    prefix: str,
+    head: int,
+    alt: str | None = None,
+    value: int = 0,
+    tilde: bool = False,
+    source: bool = False,
+) -> Expected:
+    """An argument with a brace alternative at the cursor (A§13.10): ``raw`` is the word
+    as typed, ``prefix`` the path the alternative names (source text with ``source``),
+    ``head`` how much of it was typed outside the span, ``alt`` the span's text
+    (default: the prefix after the head)."""
+    words = (*(Word(w, w) for w in argv), Word(raw, None if source else prefix))
+    text = prefix[head:] if alt is None else alt
+    return lambda c: CmdArg(words, prefix, "", _span(c, text), value, tilde, head)
+
+
 def redir(
     prefix: str = "", quote: Quote = "", *, source: bool = False, raw: str | None = None
 ) -> Expected:
@@ -243,6 +262,30 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("50", f"cd ~/Doc{CURSOR}", arg("cd", "~/Doc", prefix="~/Doc")),
     ("50", f"echo ~ro{CURSOR}", user("ro")),
     ("50", f"echo ~{CURSOR}", user("")),
+    ("52", f"echo {{a,b{CURSOR}", brace("echo", raw="{a,b", prefix="b", head=0)),
+    ("52", f"ls src/{{co{CURSOR}", brace("ls", raw="src/{co", prefix="src/co", head=4)),
+    ("52", f"cp src/{{main.py,ut{CURSOR}",
+     brace("cp", raw="src/{main.py,ut", prefix="src/ut", head=4)),
+    ("52", f"ls {{co{CURSOR}", brace("ls", raw="{co", prefix="co", head=0)),
+    ("52", f"ls {{{CURSOR}", brace("ls", raw="{", prefix="", head=0)),
+    ("52", f"ls a{{x,b{{c,d{CURSOR}", brace("ls", raw="a{x,b{c,d", prefix="abd", head=2)),
+    ("52", f"ls --include={{src,te{CURSOR}",
+     brace("ls", raw="--include={src,te", prefix="--include=te", head=10, value=10)),
+    ("52", f"ls {{~/D{CURSOR}", brace("ls", raw="{~/D", prefix="~/D", head=0, tilde=True)),
+    ("52", f"ls $HOME/{{Do{CURSOR}",
+     brace("ls", raw="$HOME/{Do", prefix="$HOME/Do", head=6, source=True)),
+    ("52", f"ls {{a,b}}/fo{CURSOR}", nothing("paths: not completed after a closed `{…}`")),
+    ("52", f"ls x{{1..3}}y{{a,{CURSOR}", nothing("paths: not completed after a closed `{…}`")),
+    ("52", f"ls {{a{{1,2}},b{CURSOR}", brace("ls", raw="{a{1,2},b", prefix="b", head=0)),
+    ("52", f"find . -exec rm {{}} {CURSOR}", arg("find", ".", "-exec", "rm", "{}", "")),
+    ("52", f"ls {{x}}/{CURSOR}", arg("ls", "{x}/", prefix="{x}/")),
+    ("52", f"ls 'src/{{co{CURSOR}",
+     arg("ls", Word("'src/{co", "src/{co"), prefix="src/{co", quote="'")),
+    ("52", f"ls src/\\{{co{CURSOR}", arg("ls", Word("src/\\{co", "src/{co"), prefix="src/{co", raw="src/\\{co")),
+    ("52", f'ls "{{a,b{CURSOR}', arg("ls", Word('"{a,b', "{a,b"), prefix="{a,b", quote='"')),
+    ("52", f"cat >{{a{CURSOR}", redir("{a")),
+    ("52", f"X={{a{CURSOR}", assign("X", "{a")),
+    ("52", f"echo $(ls src/{{co{CURSOR}", brace("ls", raw="src/{co", prefix="src/co", head=4)),
     ("53", f"ls @{CURSOR}", arg("ls", "@", prefix="@")),
     ("53", f"curl -d @da{CURSOR}", arg("curl", "-d", "@da", prefix="@da")),
     ("54", f"@{CURSOR}", name("@", start=True)),
@@ -396,13 +439,13 @@ P_TABLE: list[tuple[str, str, Expected]] = [
 # Rows for features that come later (A§18): they must fail until then.
 LATER: list[tuple[str, str, Expected, str]] = [
     ("51", f"ls *.p{CURSOR}", nothing("a glob"), "later: glob completion"),
-    ("52", f"echo {{a,b{CURSOR}", arg("echo", "{a,b"), "later: brace completion"),
     ("58", f"f = (x, y) => x.{CURSOR}", names(), "later: arrow lambdas"),
     ("59", f"ls |> (it => it.sp{CURSOR}", names(), "later: arrow lambdas"),
 ]
 
 # P8: closers that the editor inserted after the cursor change nothing.
 P8_PAIRS: list[tuple[str, str]] = [
+    (f"ls src/{{co{CURSOR}}}", f"ls src/{{co{CURSOR}"),
     (f'git commit -m "fix{CURSOR}"', f'git commit -m "fix{CURSOR}'),
     (f"echo $({CURSOR})", f"echo $({CURSOR}"),
     (f"echo 'ab{CURSOR}'", f"echo 'ab{CURSOR}"),
