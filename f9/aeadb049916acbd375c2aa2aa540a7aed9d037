@@ -1,0 +1,19 @@
+docs/builtin_unix_commands.md
+  s_eca7edd55805dd::t_f45d24bbb2ad2e 83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f9aeadb049916acbd375c2aa2aa540a7aed9d037",
+  "prompts": {},
+  "sessions": {
+    "s_eca7edd55805dd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f9ac091f-ff56-4e3e-9dfd-d4eec4063bdb",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
