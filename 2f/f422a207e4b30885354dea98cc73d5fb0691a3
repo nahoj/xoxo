@@ -1,0 +1,23 @@
+docs/unix_builtins.md
+  s_1d502fd0861090::t_0ae6ff9c27649f 1-26,28-31,33-142,144-205,207-237,239
+  s_1d502fd0861090::t_f77c32faf94863 27,32,143,206,238,240-252
+  s_1d502fd0861090::t_7fb4fa8d168177 253-255
+docs/README.md
+  s_1d502fd0861090::t_a6111dbdec9cf2 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2ff422a207e4b30885354dea98cc73d5fb0691a3",
+  "prompts": {},
+  "sessions": {
+    "s_1d502fd0861090": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b783de9b-5f1f-424c-9e9c-f3ab72527776",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
