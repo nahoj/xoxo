@@ -1673,10 +1673,10 @@ per-keystroke paths (scanner, `status()`, highlighting, completion) are untouche
 
 | Input (example) | Today | Message | Hint |
 |---|---|---|---|
-| `for f in *; do echo $f; done` (line starts with `for`, `; do` follows) | "invalid syntax" | bash's `for … do … done` is not xoxo | `for f in …: $ echo @(f)` (the user's loop name and first command) |
-| `while true; do …; done` (line starts with `while`, `; do` follows) | "invalid syntax" | bash's `while … do … done` is not xoxo | `while $ true: …` (the user's condition) |
-| `if [ -f x ]; then echo y; fi`, `if cmd; then …` (`if`/`elif`, `; then`) | "invalid syntax. Perhaps you forgot a comma?" | bash's `if … then … fi` is not xoxo | `if $ test -f x: …` (`[ … ]` and `[[ … ]]` become `test …`; another condition `$ cmd`) |
-| `case $x in a) …;; esac` (line starts with `case`) | "unmatched `)`" | bash's `case … esac` is not xoxo | `match x:` then `case "a": …` on the next lines |
+| `for f in *; do echo $f; done` (line starts with `for`, `; do` follows, or `do` starts the next non-blank line) | "invalid syntax" | bash's `for … do … done` is not xoxo | `for f in …: $ echo @(f)` (the user's loop name and first command) |
+| `while true; do …; done` (line starts with `while`, `; do` follows, or `do` starts the next non-blank line; `while [ … ]` alone) | "invalid syntax" | bash's `while … do … done` is not xoxo | `while $ true: …` (the user's condition) |
+| `if [ -f x ]; then echo y; fi`, `if cmd; then …` (`if`/`elif`, `; then` or `then` starting the next non-blank line; `if [ … ]` alone) | "invalid syntax. Perhaps you forgot a comma?" | bash's `if … then … fi` is not xoxo | `if $ test -f x: …` (`[ … ]` and `[[ … ]]` become `test …`; another condition `$ cmd`) |
+| `case $x in a) …;; esac` (line starts with `case`), or `case $x in` then a pattern line `  a) …` (a `case WORD in` line within 50 lines above, no `esac` between) | "unmatched `)`" | bash's `case … esac` is not xoxo | `match x:` then `case "a": …` on the next lines |
 | `function g { …; }`, `function g() {`, `g() { …; }` | "`(` inside a word", "invalid syntax", or `function` not found | bash's function definition is not xoxo | `def g(): $ …` |
 | ``echo `date` `` | "backquotes: not implemented yet" | backquotes are reserved | `$(date)` |
 | `cat <<EOF` (`<<` glued to a word, or `<<-`) | "`<` needs a target" | no heredocs | `cat <<< """…"""` (a triple-quoted string may span lines) |
@@ -1698,17 +1698,19 @@ or `git-lfs` (a `-` between two names) get none. Wording is the implementer's wi
 one line each; examples in hints use the user's own words when they are at hand (the
 loop name, the function name, the test's words), else the table's.
 
-Left by M14 (M14 review; T15.0a–c, planned). `explain` reads the error's own line
-only, so bash's other layout keeps Python's message: `for f in *` ⏎ `do`, `if [ -f x ]`
-⏎ `then` ("Perhaps you forgot a comma?"), `while read l` ⏎ `do`, and a `case $x in`
-whose first pattern line holds the scanner's "unmatched `)`" (T15.0a: the next
-non-blank line, the `case` line above; and `if [ … ]` with no colon alone). The
-not-found line reads the command's name only, so `$(( 1 + 2 ))` (blanks, bash's usual
-style) said `1: command not found` with no hint (T15.0b, dropped: T15.4 makes `$((` a
-scanner error, decision 111). `for (( i=0; …; i++ ))` gets Python's "Maybe
-you meant '=='", `select` no hint (T15.0c). Accepted as built: the spans (the error's
-own, but the bash word for heredocs, `${#NAME}` and `type`), `function g { … }`
-through the not-found line, the hints' wording.
+Built by T15.0a (M14 review): bash's other layout. `explain` also reads the next
+non-blank line: a `for NAME in …`, `while …`, `if …` or `elif …` header with no
+header colon and no `; do`/`; then`, whose next line is `do`/`then` (alone, or followed
+by a blank or `;`), gets the one-line row's message and hint (`for` takes its first
+command from the rest of the `do` line, else `…`). A header whose condition is `[ … ]`
+or `[[ … ]]` and has no colon gets it with no `then`/`do` at all (the prompt's case;
+`[ a ] and [ b ]` and `[a, b]` are not that shape). A line that starts with a pattern
+(`a)`, `(a)`, `*)`) under a `case WORD in` line (at most 50 lines up, no `esac`
+between) gets the `case` row at its own span. Still open (T15.0c): `for (( i=0; …; i++ ))`
+gets Python's "Maybe you meant '=='", `select` no hint. `$(( 1 + 2 ))` (blanks): T15.0b,
+dropped: T15.4 makes `$((` a scanner error, decision 111. Accepted as built: the spans
+(the error's own, but the bash word for heredocs, `${#NAME}` and `type`),
+`function g { … }` through the not-found line, the hints' wording.
 
 Two bash forms from the OSH comparison (T15.4):
 

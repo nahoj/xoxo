@@ -25,8 +25,8 @@ _HINTS = {
     "set": "a script already stops at a failed command (SPEC §9.2)",
 }
 
-# xonsh names that xoxo removed (docs/differences_from_xonsh.toml, "xonsh builtins removed"): the
-# `Builtins` alias table, and `XonshBackend` for the Python names.
+# xonsh names that xoxo removed (docs/differences_from_xonsh.toml, "xonsh builtins
+# removed"): the `Builtins` alias table, and `XonshBackend` for the Python names.
 _REMOVED = (
     "completer",
     "compilex",

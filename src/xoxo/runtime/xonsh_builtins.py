@@ -7,11 +7,12 @@ command.
 See the full list in `docs/builtin_unix_commands.md`
 
 To add one: write its function here, register it in ``Builtins.__init__`` before the
-snapshot of ``names``, list it above, and give it a row in `docs/differences_from_xonsh.toml`. The pure
-parts of a builtin go in a module with no xonsh (``runtime.jobs``,
-``runtime.command_builtin``); this module is the glue. Reserved to the backend. A
-builtin that needs the shell's state (`source`, `source-xoxo`, `shopt`) is given by the
-shell through ``define_source`` or ``define_builtin``.
+snapshot of ``names``, list it above, and give it a row in
+`docs/differences_from_xonsh.toml`. The pure parts of a builtin go in a module with no
+xonsh (``runtime.jobs``, ``runtime.command_builtin``); this module is the glue.
+Reserved to the backend. A builtin that needs the shell's state (`source`,
+`source-xoxo`, `shopt`) is given by the shell through
+``define_source`` or ``define_builtin``.
 """
 
 import os

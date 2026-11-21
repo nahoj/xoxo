@@ -2,21 +2,27 @@
 
 ``explain`` runs on an error path only, after parsing or lowering raised: it reads the
 source line that holds the error and, when that line has the shape of a bash form,
-returns an error at the same span with the form's message and hint. Anything else
-comes back unchanged, so a line that is not a bash form keeps its report. It never
-changes what compiles. Standard library and ``syntax`` only.
+returns an error at the same span with the form's message and hint. It also reads the
+next non-blank line (bash's `do`/`then` on its own line) and the lines above (a `case`
+whose pattern line holds the error). Anything else comes back unchanged, so a line
+that is not a bash form keeps its report. It never changes what compiles. Standard
+library and ``syntax`` only.
 """
 
 import re
 from collections.abc import Callable, Iterator
 
-from xoxo.syntax import Diagnostic, Span, XoxoSyntaxError
+from xoxo.syntax import Diagnostic, SourceFile, Span, XoxoSyntaxError
 
 __all__ = ["explain", "extglob_hint"]
 
 # What a recogniser returns: (message, hint) and, when the bash word is not at the
 # error's own span, the span of that word as (start, end) offsets in the source.
 Found = tuple[str, str | None, tuple[int, int] | None]
+
+# A statement recogniser: (the error's line, where the statement starts, the next
+# non-blank line stripped).
+Recogniser = Callable[[str, int, str], Found | None]
 
 _NAME = r"[A-Za-z_]\w*"
 _OPEN, _CLOSE = "([{", ")]}"
@@ -31,7 +37,11 @@ def explain(error: XoxoSyntaxError) -> XoxoSyntaxError:
     line_no, col = src.line_col(span.start)
     line = src.line_text(line_no)
     line_start = span.start - col
-    found = _anchored(line, col) or _statement(line, col)
+    found = (
+        _anchored(line, col)
+        or _statement(line, col, _next_line(src, line_no))
+        or _case_pattern_line(src, line_no)
+    )
     if found is None:
         return error
     message, hint, where = found
@@ -102,6 +112,20 @@ def _header_colon(text: str) -> bool:
     )
 
 
+def _next_line(src: SourceFile, line_no: int) -> str:
+    """The next non-blank line after ``line_no``, stripped; empty when there is none."""
+    for number in range(line_no + 1, src.line_count + 1):
+        text = src.line_text(number).strip()
+        if text:
+            return text
+    return ""
+
+
+def _opens(next_line: str, keyword: str) -> re.Match[str] | None:
+    """``next_line`` is ``do``/``then`` alone or followed by a blank or ``;``."""
+    return re.match(rf"{keyword}(?=$|[\s;])", next_line)
+
+
 def _first_command(text: str) -> str:
     """The text up to the first top-level ``;`` or ``}``, stripped."""
     for i, char in _top_level(text):
@@ -144,10 +168,10 @@ def _anchored(line: str, col: int) -> Found | None:
     return None
 
 
-def _statement(line: str, col: int) -> Found | None:
+def _statement(line: str, col: int, next_line: str) -> Found | None:
     for start in _starts(line, col):
         for recogniser in _STATEMENT_FORMS:
-            found = recogniser(line, start)
+            found = recogniser(line, start, next_line)
             if found:
                 return found
     return None
@@ -156,20 +180,28 @@ def _statement(line: str, col: int) -> Found | None:
 def _condition(text: str) -> str:
     """The command a bash condition stands for: `[ … ]` and `[[ … ]]` are `test`."""
     for opening, closing in (("[[", "]]"), ("[", "]")):
-        if text.startswith(opening + " ") and text.endswith(" " + closing):
+        if (
+            text.startswith(opening + " ")
+            and text.endswith(" " + closing)
+            and next(_top_level(text), None)
+            is None  # one bracket, not `[ a ] and [ b ]`
+        ):
             return "test " + text[len(opening) : -len(closing)].strip()
     return text
 
 
-def _for(line: str, start: int) -> Found | None:
+def _for(line: str, start: int, next_line: str) -> Found | None:
     match = re.match(rf"for\s+({_NAME})\s+in\b(.*)", line[start:])
     if not match:
         return None
     cut = _split_at(match[2], "do")
-    if cut is None:
+    if cut is not None:
+        body = _first_command(cut[1])
+    elif not _header_colon(match[2]) and (opens := _opens(next_line, "do")):
+        body = _first_command(next_line[opens.end() :].lstrip("; "))
+    else:
         return None
     name = match[1]
-    body = _first_command(cut[1])
     body = re.sub(rf"\$\{{{name}\}}|\${name}\b", f"@({name})", body)
     return (
         "bash's `for … do … done` is not xoxo",
@@ -178,41 +210,58 @@ def _for(line: str, start: int) -> Found | None:
     )
 
 
-def _while(line: str, start: int) -> Found | None:
+def _while(line: str, start: int, next_line: str) -> Found | None:
     match = re.match(r"while\s+(.*)", line[start:])
     if not match:
         return None
     cut = _split_at(match[1], "do")
-    if cut is None or not cut[0]:
+    if cut is not None:
+        condition = cut[0]
+    elif not _header_colon(match[1]) and (
+        _opens(next_line, "do") or _condition(match[1].strip()) != match[1].strip()
+    ):
+        condition = match[1].strip()
+    else:
+        return None
+    if not condition:
         return None
     return (
         "bash's `while … do … done` is not xoxo",
-        f"while $ {_condition(cut[0])}: …",
+        f"while $ {_condition(condition)}: …",
         None,
     )
 
 
-def _if(line: str, start: int) -> Found | None:
+def _if(line: str, start: int, next_line: str) -> Found | None:
     match = re.match(r"(if|elif)\s+(.*)", line[start:])
     if not match:
         return None
     cut = _split_at(match[2], "then")
-    if cut is None or not cut[0]:
+    if cut is not None:
+        condition = cut[0]
+    elif not _header_colon(match[2]) and (
+        _opens(next_line, "then") or _condition(match[2].strip()) != match[2].strip()
+    ):
+        condition = match[2].strip()
+    else:
+        return None
+    if not condition:
         return None
     return (
         "bash's `if … then … fi` is not xoxo",
-        f"{match[1]} $ {_condition(cut[0])}: …",
+        f"{match[1]} $ {_condition(condition)}: …",
         None,
     )
 
 
-def _case(line: str, start: int) -> Found | None:
-    match = re.match(r"case\s+(\S+)\s+in\b(.*)", line[start:])
-    if not match:
-        return None
-    word = re.sub(r"^[\"']?\$\{?(\w+)\}?[\"']?$", r"\1", match[1])
-    pattern = re.match(r"\s*\(?\s*([\w.-]+)\s*\)", match[2])
-    label = pattern[1] if pattern else "…"
+_CASE_WORD = r"[\w.*?-]+"
+_CASE_PATTERN = rf"\(?\s*({_CASE_WORD})\s*\)"
+_CASE_HEAD = re.compile(r"case\s+(\S+)\s+in\b(.*)")
+_CASE_LOOKBACK = 50
+
+
+def _case_found(word: str, label: str) -> Found:
+    word = re.sub(r"^[\"']?\$\{?(\w+)\}?[\"']?$", r"\1", word)
     return (
         "bash's `case … esac` is not xoxo",
         f'`match {word}:` then `case "{label}": …` on the next lines',
@@ -220,7 +269,31 @@ def _case(line: str, start: int) -> Found | None:
     )
 
 
-def _function(line: str, start: int) -> Found | None:
+def _case(line: str, start: int, next_line: str) -> Found | None:
+    match = _CASE_HEAD.match(line[start:])
+    if not match:
+        return None
+    pattern = re.match(r"\s*" + _CASE_PATTERN, match[2])
+    return _case_found(match[1], pattern[1] if pattern else "…")
+
+
+def _case_pattern_line(src: SourceFile, line_no: int) -> Found | None:
+    """The error is on a pattern line of a multi-line ``case``: a pattern, and a
+    ``case WORD in`` line above with no ``esac`` between."""
+    pattern = re.match(_CASE_PATTERN, src.line_text(line_no).strip())
+    if not pattern:
+        return None
+    for number in range(line_no - 1, max(line_no - 1 - _CASE_LOOKBACK, 0), -1):
+        text = src.line_text(number).strip()
+        if text == "esac":
+            return None
+        head = _CASE_HEAD.match(text)
+        if head:
+            return _case_found(head[1], pattern[1])
+    return None
+
+
+def _function(line: str, start: int, next_line: str) -> Found | None:
     match = re.match(
         rf"(?:function\s+({_NAME})\s*(?:\(\s*\))?|({_NAME})\s*\(\s*\))\s*\{{(.*)",
         line[start:],
@@ -236,7 +309,7 @@ def _function(line: str, start: int) -> Found | None:
     )
 
 
-def _type(line: str, start: int) -> Found | None:
+def _type(line: str, start: int, next_line: str) -> Found | None:
     segment = _first_command(line[start:])
     match = re.match(r"type\s+(.+)", segment)
     if not match or "=" in match[1]:
@@ -250,7 +323,7 @@ def _type(line: str, start: int) -> Found | None:
     )
 
 
-_STATEMENT_FORMS: tuple[Callable[[str, int], Found | None], ...] = (
+_STATEMENT_FORMS: tuple[Recogniser, ...] = (
     _for,
     _while,
     _if,

@@ -84,7 +84,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 ## M15 — Next (the direction session's)
 
-- [ ] T15.0a M14 review fixes: bash forms over two lines, and a multi-line `case`
+- [x] T15.0a M14 review fixes: bash forms over two lines, and a multi-line `case`
 - [x] T15.0b M14 review fixes: `$(( 1 + 2 ))` with blanks gets the arithmetic hint (dropped: T15.4, decision 111, makes `$((` a scanner error)
 - [ ] T15.0c M14 review fixes: `for ((…))` and `select`
 - [ ] T15.0d M14 review fixes: one pty driver in `tests/e2e/test_pty.py`

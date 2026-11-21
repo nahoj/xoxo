@@ -56,6 +56,39 @@ ROWS = [
         CASE,
         '`match mode:` then `case "fast": …` on the next lines',
     ),
+    # for / while / if / case over two lines (T15.0a)
+    ("for f in *\ndo\n  echo $f\ndone", FOR, "for f in …: $ …"),
+    (
+        "x = 1\nif x:\n    for f in *\n    do\n        echo $f\n    done",
+        FOR,
+        "for f in …: $ …",
+    ),
+    ("for f in *\ndo echo $f; done", FOR, "for f in …: $ echo @(f)"),
+    ("if x:\n    for f in *\n\n    do echo $f; done", FOR, "for f in …: $ echo @(f)"),
+    ("while read l\ndo\n  echo\ndone", WHILE, "while $ read l: …"),
+    (
+        "if x:\n    while read l\n    do\n        echo\n    done",
+        WHILE,
+        "while $ read l: …",
+    ),
+    ("if [ -f x ]\nthen\n  echo y\nfi", IF, "if $ test -f x: …"),
+    ("if x:\n    if grep -q a f\n    then echo y\n    fi", IF, "if $ grep -q a f: …"),
+    ("if grep -q a f\nthen\n  echo y\nfi", IF, "if $ grep -q a f: …"),
+    ("if x:\n    $ true\nelif [ -n y ]\nthen\n    ls", IF, "elif $ test -n y: …"),
+    ("if [ -f x ]", IF, "if $ test -f x: …"),
+    ("x = 1\nif [ -f x ]", IF, "if $ test -f x: …"),
+    ("while [[ -n $x ]]", WHILE, "while $ test -n $x: …"),
+    ("if x:\n    while [ -f y ]", WHILE, "while $ test -f y: …"),
+    (
+        "case $x in\n  fast) ls;;\nesac",
+        CASE,
+        '`match x:` then `case "fast": …` on the next lines',
+    ),
+    (
+        'if y:\n    case "$m" in\n        (a) ls;;\n        *) ls;;\n    esac',
+        CASE,
+        '`match m:` then `case "*": …` on the next lines',
+    ),
     # functions
     ("function g() { echo hi; }", FUNCTION, "def g(): $ echo hi"),
     ("g() { echo hi; }", FUNCTION, "def g(): $ echo hi"),
@@ -95,6 +128,7 @@ NEAR_MISSES_COMPILE = [
     'echo "a; then"',
     "type X = int",
     "type X[T] = list[T]",
+    "for f in fs:\n    pass\nthen = 1",
 ]
 
 
@@ -106,6 +140,14 @@ def test_near_miss_still_compiles(text: str) -> None:
 NEAR_MISSES_ERROR = [
     ("x = 1; if x: $ echo then", "a compound statement cannot follow `;`"),
     ("for f in : pass", "invalid syntax"),
+    ("for f in fs\nx = 1", "expected ':'"),
+    ("if [a, b]", None),
+    ("if x\nthence()", None),
+    ("while [ x ] :\n  pass\nx = [", None),
+    ("case $x in\nesac\nfast) ls", "unexpected `)`"),
+    ("x = 1\ncase $x in\nesac\nprint(1))", "unmatched `)`"),
+    ("# case $x in\nfast) ls", "unexpected `)`"),
+    ("if [ a ] and [ b ]", None),
     ("echo a(b", "`(` inside a word"),
     ("for f in fs: $ echo a; do (", None),
     ("echo 'a${#X}' )", None),
