@@ -1,7 +1,7 @@
 export const meta = {
   name: 'xoxo-milestones',
-  description: 'xoxo: implement TASKS.md in Sonnet sessions of 2-4 tasks, arbitrate design gaps, review each milestone with Opus, then plan the next or stop',
-  whenToUse: 'Unattended xoxo implementation runs; resumes from TASKS.md, NOTES/STATUS.md and git',
+  description: 'xoxo: implement project/TASKS.md in Sonnet sessions of 2-4 tasks, arbitrate design gaps, review each milestone with Opus, then plan the next or stop',
+  whenToUse: 'Unattended xoxo implementation runs; resumes from project/TASKS.md, project/STATUS.md and git',
   phases: [
     { title: 'Plan', detail: 'read TASKS/STATUS/git: what comes next', model: 'sonnet' },
     { title: 'Implement', detail: 'Sonnet, 2-4 tasks per session, one commit per task', model: 'sonnet' },
@@ -17,7 +17,7 @@ export const meta = {
 // Orchestration of xoxo's build, as done by hand in the 2026-11-17/18 session:
 //   plan -> implement (batches) -> [arbitrate on a stop] -> hygiene -> ... ->
 //   review -> (design | implement | direction) -> ...
-// State lives in the repo (TASKS.md ticks, STATUS.md, commits), never in this
+// State lives in the repo (project/TASKS.md ticks, STATUS.md, commits), never in this
 // script, so a run can be resumed (resumeFromRunId) or restarted from scratch.
 // Stops, with a reason, when: an agent is unavailable (quota), a decision needs
 // the author, a review or design says nothing can proceed, the direction
@@ -42,8 +42,11 @@ Repo: ${REPO}, branch main. xoxo is a shell that mixes Unix shell syntax and Pyt
 runs on the xonsh runtime. The author is not available during this run; your structured
 output is your only channel back.
 Rules for every role:
-- Read AGENTS.md first; NOTES/STATUS.md says where the project stands and lists the
+- Read AGENTS.md first; project/STATUS.md says where the project stands and lists the
   decisions waiting for the author (follow their interim choices).
+- project/skills/ holds short notes by kind of work (xoxo-testing, xoxo-perf,
+  xoxo-syntax-compiler, xoxo-runtime, xoxo-hands-on, xoxo-review), incomplete on purpose:
+  read the ones that match your task. They are notes, not procedure; this prompt wins.
 - Never touch the author's real HOME: every manual run uses a temp HOME, XDG_CONFIG_HOME,
   XDG_DATA_HOME, XDG_STATE_HOME, XDG_CACHE_HOME and TMPDIR (the test suite has a guard).
   agent-tui starts programs from its daemon, which does not see your shell's variables:
@@ -58,7 +61,7 @@ Rules for every role:
 - git: never push, never amend or rewrite commits, stage your own files by path.
   Trailer: implementers \`Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\`;
   Opus roles \`Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\`.
-- SPEC.md is the author's language: edit it only where your role says so.
+- project/SPEC.md is the author's language: edit it only where your role says so.
 - Completion latency is a hard requirement (tested budgets); execution speed is not.`
 
 // ----------------------------------------------------------------- schemas
@@ -160,21 +163,21 @@ const DIRECTION_SCHEMA = {
 // ----------------------------------------------------------------- prompts
 
 const PLAN_PROMPT = `You are the planner of an xoxo build run. Change nothing.
-Read ${REPO}/TASKS.md (milestone table, each milestone's checklist), NOTES/STATUS.md
+Read ${REPO}/project/TASKS.md (milestone table, each milestone's checklist), project/STATUS.md
 (resume point, decisions waiting for the author) and \`git log --oneline -30\`.
 Say what comes next:
 - "implement": the current milestone has unticked tasks that can start. Leave out tasks
   conditional on an author answer that has not come ("only if decision N is answered …"),
   design tasks (they are "design") and tasks whose prerequisites are unticked. Group the
-  startable tasks, in TASKS.md order and respecting each task's "Start", into sessions
-  of 2-4 tasks; a task TASKS.md presents as large or as touching the core compile path
+  startable tasks, in project/TASKS.md order and respecting each task's "Start", into sessions
+  of 2-4 tasks; a task project/TASKS.md presents as large or as touching the core compile path
   gets a session alone or with one small task; the end-to-end task may close the last
   session.
 - "review": every task of the current milestone is ticked, except conditional ones
   waiting for the author, and no commit whose subject starts with "Review <milestone>"
   comes after them.
 - "design": the next task to start is a design task (an Opus session, no code).
-- "plan_next": the last milestone is reviewed and TASKS.md has no later milestone with
+- "plan_next": the last milestone is reviewed and project/TASKS.md has no later milestone with
   tasks to start.
 - "done": none of the above.
 Output: milestone, state, batches (task ids such as "T9.5"; [] unless implement),
@@ -184,18 +187,18 @@ function implPrompt(milestone, batch, extra) {
   return `You are an implementer for xoxo milestone ${milestone}. Your tasks, in order:
 ${batch.join(', ')}. One commit per task; stop after the last one.
 ${COMMON}
-Read: TASKS.md "Conventions for implementers" (commands, commit format, which checks a
+Read: project/TASKS.md "Conventions for implementers" (commands, commit format, which checks a
 task needs: follow them exactly), the ${milestone} section header and each task's
 section, with the ARCHITECTURE/SPEC sections and §17 decisions it cites; then
 \`git log -8 --stat\`.
-State: a task already ticked in TASKS.md is done, skip it. Uncommitted changes in the
+State: a task already ticked in project/TASKS.md is done, skip it. Uncommitted changes in the
 tree come from an interrupted earlier attempt at the first unticked task of your list:
 read the diff, continue it if sound, else \`git stash\` it and say so.
 Per task: implement exactly what it says (what it does not cover stays "not implemented
 yet"); run the checks the conventions require (seeds 1-6 after a change in syntax/,
 compiler/ or completion/; \`-m perf\` and the 3.13 suite where the conventions ask);
 commit \`T<id>: <title>\` with a short body (what, deviations, why) and the trailer, the
-checkbox ticked in the same commit. Small factual corrections to ARCHITECTURE.md go in
+checkbox ticked in the same commit. Small factual corrections to project/ARCHITECTURE.md go in
 the task's commit; design changes do not. Interactive behaviour: agent-tui (Skill tool,
 skill "agent-tui").
 Status "blocked" instead of improvising when ARCHITECTURE/TASKS is wrong, ambiguous or
@@ -214,9 +217,9 @@ The stop: ${JSON.stringify(r.blocker)}
 The implementer's report: ${r.report}
 Read what you need (code, ARCHITECTURE, SPEC, TASKS, \`git diff\`, a probe with
 \`uv run xoxo -c …\`). Pick the option closest to SPEC and to Python/xonsh behaviour and
-cheapest to change later. Record it: a §17 row in ARCHITECTURE.md (next free number,
+cheapest to change later. Record it: a §17 row in project/ARCHITECTURE.md (next free number,
 Confirm "yes (light)", or "author" when it picks between real alternatives of meaning),
-the ARCHITECTURE section it changes, and a line in NOTES/STATUS.md. Do not commit: the
+the ARCHITECTURE section it changes, and a line in project/STATUS.md. Do not commit: the
 implementer commits your edits with its task. Answer "stop_for_author" only when the
 decision would change SPEC in a way no author decision covers, or the gap needs a
 redesign.
@@ -245,8 +248,8 @@ function reviewPrompt(milestone, reports, arbitrations) {
 your review closes it, and your plan is what the next implementers follow to the letter,
 so it must be precise.
 ${COMMON}
-Read: NOTES/STATUS.md, TASKS.md (Conventions, all of ${milestone}, any later milestone),
-the ARCHITECTURE.md sections the milestone touched and §17, §18, §20, SPEC.md and
+Read: project/STATUS.md, project/TASKS.md (Conventions, all of ${milestone}, any later milestone),
+the project/ARCHITECTURE.md sections the milestone touched and §17, §18, §20, project/SPEC.md and
 XONSH.md as needed, the previous review (\`git log --grep '^Review' -1\`, then git show)
 for shape and depth, and the milestone's commits.
 Implementers' reports: ${reports.length ? reports.join('\n---\n') : '(none collected in this run: read the commit bodies)'}
@@ -257,19 +260,19 @@ Job:
    scripts, the REPL through agent-tui). Run the full suite, \`-m perf\`, the 3.13 suite and seeds
    1-6; report a flaky test as a finding. Judge each deviation: accept and
    record it, or make it a fix.
-2. ARCHITECTURE.md: deviations, the "Updated after…" line, §17 rows with Confirm values.
-3. TASKS.md: the fixes as the next milestone's first tasks (T<n>.0a/b/…, one concern
+2. project/ARCHITECTURE.md: deviations, the "Updated after…" line, §17 rows with Confirm values.
+3. project/TASKS.md: the fixes as the next milestone's first tasks (T<n>.0a/b/…, one concern
    each). The next milestone: if detailed, check it against what changed; if an outline
    whose first task is a design task, leave it to the design session; if an outline
    otherwise, detail it in the usual format and depth (last task: end to end);
    if none exists, put the fixes in a new milestone and leave its scope to the direction
    session.
-4. NOTES/STATUS.md: progress, resume point, decisions waiting for the author (new ones
+4. project/STATUS.md: progress, resume point, decisions waiting for the author (new ones
    with options and interims; drop resolved ones), and a "since you left" summary of at
    most 5 lines at the top (the author reads it first).
 5. One commit \`Review ${milestone}\` (\`; detail M<n>\` if you detailed one), a bullet body
    per file, the Opus trailer.
-SPEC.md only to apply a decision the author already took. Source code: trivial fixes only,
+project/SPEC.md only to apply a decision the author already took. Source code: trivial fixes only,
 with the full checks passing. What needs the author goes to STATUS with options and an
 interim; the plan must not depend on it.
 Output: verdict, commit, next ("implement" if tasks can start; "design" if the next
@@ -282,17 +285,17 @@ function designPrompt(milestone, task) {
   return `You are the designer for xoxo task ${task} (milestone ${milestone}), a design task:
 no code.
 ${COMMON}
-Read the task's text in TASKS.md, SPEC.md, ARCHITECTURE.md (§7-§9, §11-§13, §17, §20),
-XONSH.md, NOTES/INTENT.md, earlier design notes in NOTES/ (for format), and the code it
+Read the task's text in project/TASKS.md, project/SPEC.md, project/ARCHITECTURE.md (§7-§9, §11-§13, §17, §20),
+XONSH.md, project/INTENT.md, earlier design notes in project/NOTES/ (for format), and the code it
 touches. Probe today's behaviour with \`uv run xoxo --dump tokens -c …\` and real runs.
-Write NOTES/<today's date>_<topic>-design.md: examples; each question with options,
+Write project/NOTES/<today's date>_<topic>-design.md: examples; each question with options,
 consequences and a recommendation (closest to Python, then Coconut/xonsh, unless the
 shell side argues otherwise); SPEC text; ARCHITECTURE changes; §17 rows; which part is
-safe to build before the author answers; the implementation tasks in TASKS.md format.
-Then fold it in: SPEC.md (allowed here: tag each new rule with its decision number; mark
-interims; leave what needs the author at today's behaviour or as an error), ARCHITECTURE.md,
-TASKS.md (detailed tasks, the task ticked; a task that only applies after an author answer
-is marked "only if …"), NOTES/STATUS.md (decisions for the author, resume point). One commit
+safe to build before the author answers; the implementation tasks in project/TASKS.md format.
+Then fold it in: project/SPEC.md (allowed here: tag each new rule with its decision number; mark
+interims; leave what needs the author at today's behaviour or as an error), project/ARCHITECTURE.md,
+project/TASKS.md (detailed tasks, the task ticked; a task that only applies after an author answer
+is marked "only if …"), project/STATUS.md (decisions for the author, resume point). One commit
 \`${task}: <title>\` with a bullet body per file and the Opus trailer.
 Output: commit, safe_to_build, summary, author_decisions.`
 }
@@ -301,9 +304,9 @@ function directionPrompt(milestone, backlog) {
   return `You set the direction of xoxo after milestone ${milestone}: nothing further is
 planned. Decide whether a clear, worthwhile next milestone exists; if so, plan it.
 ${COMMON}
-Inputs: NOTES/INTENT.md (the author's aims); the author's post-MVP priorities, in order
+Inputs: project/INTENT.md (the author's aims); the author's post-MVP priorities, in order
 (syntax highlighting: done in M8; jedi completion: done in M8; Coconut-like one-line
-nested blocks: M9; then polish); NOTES/STATUS.md (open items, decisions); ARCHITECTURE
+nested blocks: M9; then polish); project/STATUS.md (open items, decisions); ARCHITECTURE
 §18/§20 ("later"); XONSH.md; README; and a hands-on session with the shell (agent-tui,
 temp HOME) to find what an everyday user trips on.
 Polish backlog known to the orchestrator: ${backlog || '(none)'}
@@ -312,9 +315,9 @@ change (SPEC) needs a design task and author decisions: plan one only if the aut
 for it. What needs the author's taste, answers or environment is not a clear direction.
 If what remains is mostly waiting on the author, or marginal, answer
 "no_clear_direction" and say why: that is a good answer.
-If planned: the next milestone in TASKS.md (table row with exit criteria, checklist,
+If planned: the next milestone in project/TASKS.md (table row with exit criteria, checklist,
 tasks in the usual format and depth, last task end to end), the ARCHITECTURE
-sections it rests on, NOTES/STATUS.md (resume point); one commit \`Plan M<n>\` with the
+sections it rests on, project/STATUS.md (resume point); one commit \`Plan M<n>\` with the
 Opus trailer.
 Output: decision, commit (if planned), summary.`
 }

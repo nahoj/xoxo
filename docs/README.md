@@ -8,7 +8,7 @@
 - [differences_from_bash.md](differences_from_bash.md): what differs from bash, and why.
 - [builtin_unix_commands.md](builtin_unix_commands.md): every bash builtin, A to Z, and what xoxo does with it; the xonsh names that should not be reachable.
 - [python_builtins.md](python_builtins.md): WIP.
-- [../SPEC.md](../SPEC.md): the language's rules; [../examples/rc.xo](../examples/rc.xo): a commented rc file.
+- [../project/SPEC.md](../project/SPEC.md): the language's rules; [../examples/rc.xo](../examples/rc.xo): a commented rc file.
 
 ## Tags
 

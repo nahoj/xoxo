@@ -1,6 +1,6 @@
 """Where xoxo and OSH (Oils) take the same side against bash, pinned.
 
-One row per behaviour of `NOTES/2026-11-20_osh-differences-study.md`: OSH's
+One row per behaviour of `project/NOTES/2026-11-20_osh-differences-study.md`: OSH's
 `known-differences.md` and `strict:all`. A row here is a rule that must not drift back
 to bash's silent guess. `xoxo -c` as a subprocess, as in `test_scripts.py`.
 """

@@ -54,6 +54,6 @@ system login shell is not supported yet). The rc file is `~/.config/xoxo/rc.xo`.
 - [docs/differences_from_xonsh.md](docs/differences_from_xonsh.md), or the sortable
   [docs/xonsh.html](docs/xonsh.html): every difference from xonsh, with the reason.
 - [examples/rc.xo](examples/rc.xo): a commented rc file.
-- [SPEC.md](SPEC.md): the language's rules.
-- [ARCHITECTURE.md](ARCHITECTURE.md), [TASKS.md](TASKS.md): the design and the build plan.
+- [project/SPEC.md](project/SPEC.md): the language's rules.
+- [project/ARCHITECTURE.md](project/ARCHITECTURE.md), [project/TASKS.md](project/TASKS.md): the design and the build plan.
 - [tests/e2e/README.md](tests/e2e/README.md): the checks to do by hand in a terminal.

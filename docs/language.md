@@ -1,7 +1,7 @@
 # The language
 
 xoxo reads each statement as Unix (U) or as Python (P), by how it starts, never by
-what is defined. This page is the tour; the rules are in [SPEC.md](../SPEC.md), cited
+what is defined. This page is the tour; the rules are in [SPEC.md](../project/SPEC.md), cited
 as "SPEC §n". Tags in the headings say who decided: see the [index](README.md).
 
 Examples are lines typed at the prompt, shown without it.

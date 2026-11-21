@@ -1,7 +1,7 @@
 # xoxo for bash users
 
 What changes for someone who knows bash, grouped by why. Every line was checked with
-`xoxo -c` on 2026-11-20; the rules are in [SPEC.md](../SPEC.md). Most errors below
+`xoxo -c` on 2026-11-20; the rules are in [SPEC.md](../project/SPEC.md). Most errors below
 come with a hint giving the xoxo form.
 
 A tag says who decided (see the [index](README.md#tags)); no tag means the rule is the

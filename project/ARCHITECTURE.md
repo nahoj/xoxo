@@ -1,7 +1,7 @@
 # xoxo architecture
 
 Status: design for the MVP, 2026-11-16. Based on `SPEC.md` draft 0.4, the three studies
-in `NOTES/` (spec review, completion study, Oils runtime study) and the experiments in §4.
+in `notes` (spec review, completion study, Oils runtime study) and the experiments in §4.
 Updated after the M2 review: §5, §6.1, §7.1, §7.5, §7.6, §10.2, §10.5, §12, §13,
 §15, decisions 44–45. After the M3 review: §5.3, §6.4, §8, §9.4, §10.1–§10.3, §10.5,
 §10.6, §15, §19, decisions 28, 46–47. After the M4 review: §5.3, §10.5, §10.6, §12,
@@ -16,7 +16,7 @@ highlighting), §13.1, §13.3, §13.5, §13.6, §13.8, §13.9 (new, jedi), §14,
 per statement, the colours' contrast), §13.8 (F4, F6 during the warm-up, F2 after it,
 F8 for a long statement), §13.9 (frozen modules, the import guard, memory and GC), §17
 (decisions 74, 75, 84, 85 updated; 88–90 new), §18, §19, §20. After T9.1 (2026-11-18,
-M9 designed: one-line nested blocks, `NOTES/2026-11-18_nested-blocks-design.md`): §5.1,
+M9 designed: one-line nested blocks, `notes`): §5.1,
 §5.3, §6.2, §7.2–§7.4, §7.6, §8 (new §8.1), §9.1, §9.2, §9.5, §9.6, §11, §12, §12.1,
 §13.1, §13.9, §15, §17 (38 updated, 91–96 new), §18, §19, §20. After the M9 review
 (2026-11-18, M9 accepted with fixes T10.0a–c): §5.3 (the `syntax.nesting` and
@@ -29,7 +29,7 @@ subject), §8.1 (the order of errors built; the scanner's come first), §12 (^C 
 `main` built and measured; Python's own start), §12.1 (soft keywords after `@ `), §16
 (the entry point), §17 (decisions 68, 91 updated), §18, §20.
 After the direction session that followed M10 (2026-11-18, M11 planned from the
-PO's notes of that day, `NOTES/2026-11-18_PO-notes.md`; M12 outlined): §7.3
+PO's notes of that day, `notes`; M12 outlined): §7.3
 (rule 3: `@if`), §9.5 (a bare `$(…)`), §10.5 (`define_source`, `runtime_builtins`),
 §12 (Enter, history keys, one candidate, `source`), §13.4–§13.6 (smart case through
 carapace, xonsh's builtins), §17 (84 answered, 86 and 56 updated, 92–93 to be revisited
@@ -41,7 +41,7 @@ last process twice: its status can read 0, T12.0a), §12 ("Continuation": `cd my
 a quoted directory still continues the quote), §13.6 (a quote that Tab opened is closed
 after a directory: T12.0b), §17 (98 built, 101 new), §18, §20.
 After T12.1 (2026-11-19, M12 designed: clause lines in Python's columns,
-`NOTES/2026-11-19_clause-columns-design.md`): §5.1, §5.3, §6.2 (`Nest` without depth,
+`notes`): §5.1, §5.3, §6.2 (`Nest` without depth,
 `Reindent` for `Shift`), §7.3 (a clause after a statement; clause words in a nested
 command), §8.1 (rewritten: one stack, columns), §9.2, §11, §12, §13.9, §17 (92, 93, 95
 rewritten; 102–105 new), §18, §19. Each change said "(T12.n, planned)" until built; all of
@@ -56,7 +56,7 @@ planned), §18, §20 (bash's compound syntax and `$((…))` taken by M14).
 After the M14 review (2026-11-19, M14 accepted; fixes T15.0a–e): §11 ("Bash forms":
 what is left, two lines and arithmetic with blanks), §18, §20 (the lost-^C window
 closed by T14.0a; `$((x * 2))`).
-After the comparison with OSH (2026-11-20, `NOTES/2026-11-20_osh-differences-study.md`,
+After the comparison with OSH (2026-11-20, `notes`,
 T15.4): §10.5 (`Proc.not_found_name`), §10.6 (`command`), §11 ("Bash forms": `$((`, extended
 globs, T15.0b dropped), §17 (110–114).
 T15.5 (2026-11-20, the builtins in one place): §5.1, §5.2, §5.3, §10.6, §17 (115).
@@ -1840,7 +1840,7 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   (`xoxo: prompt: …`) and the default prompt is used for that prompt. Starship, from
   `rc.xo`: `config.prompt = lambda: $(starship prompt --status=@($?.returncode))`.
   Nothing else (no xonsh prompt fields), as asked in
-  `NOTES/archives/architecture-input.md`.
+  `notes`.
 - **Job control** (E8): xonsh's job table, `jobs`, `fg`, `bg`, ^Z (a stopped pipeline
   ends `run` with status 148, §10.5), through `setup_interactive`. Notices (T7.5,
   decision 66): only for `p &` at the interactive shell, bash's format: `[N] PID` (the
@@ -1951,7 +1951,7 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
 
 The scanner already knows, for every character, its mode and token kind; highlighting
 shows that, so the user sees as they type whether a line is read as Unix or Python
-(the "need" of `NOTES/INTENT.md`: a syntax without ambiguity, for the user too). It is
+(the "need" of `notes`: a syntax without ambiguity, for the user too). It is
 lexical only: no runtime state (a command that does not exist is not shown red; §20),
 no parser (a parser error shows on Enter, as today).
 
@@ -2399,7 +2399,7 @@ span lines); relaxing the budget alone.
 ### 13.9 Python inference with jedi (M8)
 
 Study §4.4's "jedi path", designed by the M7 review and measured by T8.3
-(`NOTES/2026-11-19_jedi-measurement.md`), which kept design B below.
+(`notes`), which kept design B below.
 
 - **What it covers.** Attribute completion after a base the static path cannot type:
   calls `f(x).`, subscripts `d["k"].`, literals `"a b".`, `[1].`, parenthesized
@@ -2713,7 +2713,7 @@ uv run xoxo --dump python file.xo    # lowered Python
 
 ### 16.1 Documentation (M13; built)
 
-The PO's notes of 2026-11-19 (`NOTES/2026-11-19_PO-notes.md`): the project's
+The PO's notes of 2026-11-19 (`notes`): the project's
 text is too much to read; each thing should be written in one or two places; a small
 `docs/` like xonsh's (`../xonsh/docs/`) shows what matters and points to SPEC (or
 readable code) for details; each aspect is tagged so the PO can approve or amend
@@ -2722,7 +2722,7 @@ details; STATUS becomes short. Decisions 107 and 108.
 
 - **Who reads what.** `docs/` and `README.md` are the user's (and the PO's
   review surface). `SPEC.md` stays the language's reference. `ARCHITECTURE.md`,
-  `TASKS.md` and `NOTES/` are the agents'; the PO need not read them. §17 keeps
+  `TASKS.md` and `notes` are the agents'; the PO need not read them. §17 keeps
   every decision, minor ones included: that is the "not prominent" list. A §17 row
   that has a docs page names it in its "Spec § / tag" column.
 - **Pages** (Markdown, read on the forge or in an editor; no site generator, no
@@ -2783,7 +2783,7 @@ details; STATUS becomes short. Decisions 107 and 108.
   writes now (the message gives the command), when a row lacks a field or uses an
   unknown reason, status or tag, and when a relative link in `README.md` or `docs/*.md`
   points to a missing file or a missing heading anchor.
-- **STATUS** (`NOTES/STATUS.md`): at most 30 lines, rewritten, never appended: where
+- **STATUS** (`notes`): at most 30 lines, rewritten, never appended: where
   the project is (≤ 5 lines), what the PO is asked (`--pending`'s count and the
   one or two questions that block work, each in ≤ 3 lines with its §17 number), what
   to do by hand, the resume point for agents. AGENTS.md says so in one line.
@@ -2888,7 +2888,7 @@ spec). Everything is chosen to be cheap to change later.
 | 90 | Highlighting reads statements, not the buffer | §12.1 (T8.2, M8 review) | `spans(text, result, start, end)` reads from the checkpoint before `start` to the one after `end`; the lexer keeps each window it read for the lines of the same statement (T9.0b). | F8: the whole buffer's tokens cost 7 ms at 10 kB; per line, a 10 kB bracketed statement cost 171 ms per keystroke. | no |
 | 91 | Nested headers: which, and what may follow a colon | S§2 One-line blocks (M9); `docs/language.md` | Every compound header's colon may be followed on its line by nothing, a comment, `;`-separated simple statements, or one compound statement (Coconut): `if while for with try def class match`, `async` forms, also after a clause's colon. Errors: a clause, `case` or decorator after a colon or `;`, a compound statement after `;`, anything after a `match` colon. `@ ` headers nest too. | Coconut's grammar and Python's rules; each error was already Python's "invalid syntax". | yes (light) |
 | 92 | Clause binding after nested headers | S§2, S§10, S§15; `docs/language.md` | A line of nested headers reads as each header after a colon on its own line at its column; Python's rules then bind a later clause to the header at its column (`if a: for f in fs: g(f)` ⏎ `else:` is the `if`'s, `      else:` the loop's). A clause at the column of no header that can take it is an error (A§8.1). | The PO's note: P text over a newline follows Python's indentation norms. Python binds the clauses itself through the rewriting (decision 95). | yes (light) |
-| 93 | Ambiguous `else` | S§2 (M9); `docs/language.md` | Answered by the PO (2026-11-19): on the same line, the innermost header that takes the clause (Coconut, option (a); decision 102); on the next line, the column (decision 92). The M9 interim (an error when the innermost acceptor was a loop or a `try` and an outer header took `else` too) is removed by T12.3. | "`if …: for …: … else: …` → the `for`'s `else`; the same for `try:` and any other construct" (`NOTES/2026-11-19_PO-notes.md`). | no (PO) |
+| 93 | Ambiguous `else` | S§2 (M9); `docs/language.md` | Answered by the PO (2026-11-19): on the same line, the innermost header that takes the clause (Coconut, option (a); decision 102); on the next line, the column (decision 92). The M9 interim (an error when the innermost acceptor was a loop or a `try` and an outer header took `else` too) is removed by T12.3. | "`if …: for …: … else: …` → the `for`'s `else`; the same for `try:` and any other construct" (`notes`). | no (PO) |
 | 94 | Mode after a header colon | A§7.2 (SPEC unchanged: the interim is the MVP's rule); `docs/language.md` | P, as on the next line, at every depth; the §7.3 rules apply at each statement start; after `;`, decision 53. Options: (a) P (interim); (b) U after a colon on a line whose own default is U; (c) U after every colon. | Python and Coconut; S§2's "blocks are P". (b) is what a bash or xonsh user types first, but a body would change mode when moved to the next line and `if a: x \|> f` would change meaning. | **yes (PO)** |
 | 95 | Lowering of nested lines | A§8.1, A§9.2 (M9; columns T12.3, built) | Nested lines are rewritten to indented Python before `ast.parse`: a nest point becomes a newline and the spaces of its keyword's column; a clause line bound to a `@ ` header takes that header's indentation. Python parses the blocks, binds the clauses and reports indentation errors, mapped back to source lines. A tab-indented block under a nested header is a `TabError`. | A§1 principle 2; with decision 103 (b) Python sees the user's columns, so its messages are about them. | no |
 | 96 | jedi: the line's headers in the shadow | A§13.9 (M9) | Interim: when the statement at the cursor follows header colons on its line, the shadow carries those headers as indented Python, so `for p in ps: p.na⇥` goes to jedi instead of "`p` is not defined". Options: (a) nothing; (b) the interim; (c) also the headers of earlier lines that enclose the cursor. | the INTENT's own example (`with …: for …: print(line.st⇥`) gets candidates; a function of the text (P1), source only (P2). | yes (light) |
@@ -2984,7 +2984,7 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   fixes, T9.0a–c: frozen modules and the import guard for jedi, highlighting per
   statement, `gc.freeze()` after jedi's warm-up, `-m perf` time and small fixes).
 - **M9 One-line nested blocks** (decision 38, SPEC §2 "One-line blocks"): a language
-  change, designed in T9.1 (`NOTES/2026-11-18_nested-blocks-design.md`, decisions
+  change, designed in T9.1 (`notes`, decisions
   91–96; 93 and 94 for the PO, built as their interims): scanner errors for what
   cannot follow a colon or a `;` (§7.3), the nesting plan (§8.1), the rewriting to
   indented Python (§9.2), Python's messages and warnings at source lines, rows for
@@ -3001,7 +3001,7 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   tautological SIGINT row, the ^C row's flake in Python's own start). What follows is
   the direction session's (polish, §20).
 - **M11 Everyday use** (planned by the direction session after M10, 2026-11-18): the
-  PO's notes 2 and 4 of that day (`NOTES/2026-11-18_PO-notes.md`: Enter in the
+  PO's notes 2 and 4 of that day (`notes`: Enter in the
   middle of a whole line, the keys of the grey suggestion and of the history,
   decisions 97–98), what a session at the prompt showed (one completion candidate left
   a menu that held Enter back; smart case did not reach carapace's file values,
@@ -3015,7 +3015,7 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   after a one-line nested block lines up with its header as in Python (`@ if a: x()` ⏎
   `  else: y()`), and their choice of 2026-11-19, a clause on the same line takes the
   innermost header that can (`if a: for f in fs: g(f) else: y()`). Designed by T12.1
-  (`NOTES/2026-11-19_clause-columns-design.md`): decisions 92, 93, 95 rewritten,
+  (`notes`): decisions 92, 93, 95 rewritten,
   102–105 new, 103 for the PO. T12.2 scanner, T12.3 the plan by columns and the
   rewriting with spaces, T12.4 REPL and completion, T12.5 end to end. The M11 review's
   fixes (T12.0a–b) and Python 3.14 only (T12.0c) came first. Built T12.2–T12.5 (2026-11-19).
@@ -3023,7 +3023,7 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   outlives its test changes the fd count and the recursion limit of the next tests in
   its worker (a flake of `test_no_descriptor_leaks`, a Hypothesis warning).
 - **M13 atuin, and docs the PO can read**: the PO's priorities of 2026-11-19
-  (`NOTES/2026-11-19_PO-notes.md`), planned by the direction session after M12:
+  (`notes`), planned by the direction session after M12:
   command hooks and atuin (§12.2, decision 106), the differences from xonsh as TOML
   with two generated views (decision 107), five tagged `docs/` pages, a short README
   and STATUS, `tools/gen_docs.py --pending` (§16.1, decision 108). T13.0a (the M12

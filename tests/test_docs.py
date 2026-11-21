@@ -333,7 +333,7 @@ def test_pending_ends_with_the_count() -> None:
     assert re.fullmatch(r"\d+ waiting: \d+ \[open\], \d+ \[agent\]", lines[-1])
 
 
-@pytest.mark.parametrize("name, limit", [("README.md", 100), ("NOTES/STATUS.md", 30)])
+@pytest.mark.parametrize("name, limit", [("README.md", 100), ("project/STATUS.md", 30)])
 def test_short_files_stay_short(name: str, limit: int) -> None:
     lines = (ROOT / name).read_text(encoding="utf-8").splitlines()
     assert len(lines) <= limit, f"{name} has {len(lines)} lines, the limit is {limit}"
