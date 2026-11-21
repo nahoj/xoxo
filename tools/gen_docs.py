@@ -128,9 +128,13 @@ def _why(row: dict[str, Any]) -> str:
     return ", ".join(row["reasons"])
 
 
+def _decisions(row: dict[str, Any]) -> str:
+    return " ".join(f"#{n}" for n in row["decisions"])
+
+
 def _table(rows: list[dict[str, Any]]) -> list[str]:
     topics = any(r.get("topic") for r in rows)
-    head = ["xonsh", "xoxo", "why", "tag"]
+    head = ["xonsh", "xoxo", "why", "decisions", "tag"]
     if topics:
         head.insert(0, "")
     lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
@@ -142,6 +146,7 @@ def _table(rows: list[dict[str, Any]]) -> list[str]:
             _cell(r["xonsh"]),
             xoxo,
             _cell(_why(r)),
+            _decisions(r),
             f"[{r['tag']}]" if r.get("tag") else "",
         ]
         if topics:
@@ -162,6 +167,8 @@ def render_md(data: dict[str, Any]) -> str:
         "[differences_from_xonsh.html](differences_from_xonsh.html).",
         "",
         meta["intro"],
+        "",
+        "**Decisions** gives the numbers (`#n`) of the decisions the row comes from.",
         "",
         "**Why** gives the reasons:",
         "",
@@ -338,7 +345,8 @@ function card(r) {
     <div class="cols"><div class="h">xonsh</div><div class="h second">xoxo</div>
     <div>${md(r.xonsh)}</div><div>${md(r.xoxo)}</div></div>${notes}
     <div class="meta">${tag}<span>${esc(DATA.statuses[r.status])}</span>
-    <span>${esc(dom ? dom.title : r.domain)}</span><span>${r.reasons.map(esc).join(", ")}</span></div>`;
+    <span>${esc(dom ? dom.title : r.domain)}</span><span>${r.reasons.map(esc).join(", ")}</span>
+    ${r.decisions.length ? `<span title="decisions">${r.decisions.map((n) => "#" + n).join(" ")}</span>` : ""}</div>`;
   return a;
 }
 
@@ -384,8 +392,7 @@ def render_html(data: dict[str, Any]) -> str:
         "statuses": STATUSES,
         "tags": TAGS,
         "rows": [
-            {"topic": "", "notes": "", "tag": "", "unlearn": False}
-            | {k: v for k, v in row.items() if k != "decisions"}
+            {"topic": "", "notes": "", "tag": "", "unlearn": False} | row
             for row in data["row"]
         ],
     }
