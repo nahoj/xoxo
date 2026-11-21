@@ -16,6 +16,7 @@ INTERNAL: dict[str, tuple[str, ...]] = {
         "xoxo.runtime.types",
         "xoxo.runtime.xonsh_builtins",
         "xoxo.runtime.xonsh_jobtable",
+        "xoxo.runtime.xonsh_shell",
     ),
     "xoxo.runtime.xonsh_builtins": (
         "xoxo.runtime.command_builtin",
@@ -23,6 +24,7 @@ INTERNAL: dict[str, tuple[str, ...]] = {
         "xoxo.runtime.xonsh_jobtable",
     ),
     "xoxo.runtime.xonsh_jobtable": (),
+    "xoxo.runtime.xonsh_shell": (),
     "xoxo.completion.ptk": ("xoxo.completion", "xoxo.syntax", "xoxo.runtime.types"),
     "xoxo.syntax": ("xoxo.syntax",),
     "xoxo.compiler": ("xoxo.compiler", "xoxo.syntax"),
@@ -53,6 +55,7 @@ THIRD_PARTY: dict[str, tuple[str, ...]] = {
         "xoxo.runtime.xonsh_backend",
         "xoxo.runtime.xonsh_builtins",
         "xoxo.runtime.xonsh_jobtable",
+        "xoxo.runtime.xonsh_shell",
     ),
     "prompt_toolkit": ("xoxo.shell", "xoxo.completion.ptk"),
     "jedi": ("xoxo.completion.providers.jedi",),
@@ -67,6 +70,7 @@ RESTRICTED: dict[str, tuple[str, ...]] = {
         "xoxo.runtime.xonsh_backend",
         "xoxo.runtime.xonsh_builtins",
     ),
+    "xoxo.runtime.xonsh_shell": ("xoxo.runtime.xonsh_backend",),
 }
 
 

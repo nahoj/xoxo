@@ -150,14 +150,32 @@ def test_source_defines_names_in_the_session(tmp_path: Path) -> None:
     assert session.namespace["Y"] == 3
 
 
-def test_source_args_are_argv_while_the_file_runs(tmp_path: Path) -> None:
+def test_source_runs_several_xoxo_files_in_order(tmp_path: Path) -> None:
     _, session = make()
-    (tmp_path / "f.xo").write_text("seen = list(__import__('sys').argv)\n")
+    (tmp_path / "a.xo").write_text("Y = 1\n")
+    (tmp_path / "b.xo").write_text("Y = Y + 1\n")
     saved = list(sys.argv)
-    path = str(tmp_path / "f.xo")
-    assert source_file(session, [path, "a", "b"]) == 0
-    assert session.namespace["seen"] == [path, "a", "b"]
+    assert source_file(session, [str(tmp_path / "a.xo"), str(tmp_path / "b.xo")]) == 0
+    assert session.namespace["Y"] == 2
     assert sys.argv == saved
+
+
+def test_source_stops_at_the_first_failing_file(tmp_path: Path) -> None:
+    backend, session = make((4,))
+    (tmp_path / "a.xo").write_text("a\n")
+    (tmp_path / "b.xo").write_text("b\n")
+    assert source_file(session, [str(tmp_path / "a.xo"), str(tmp_path / "b.xo")]) == 4
+    assert [c[0].argv for c in backend.started] == [("a",)]
+
+
+def test_source_runs_nothing_when_a_file_is_missing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    backend, session = make()
+    (tmp_path / "a.xo").write_text("a\n")
+    assert source_file(session, [str(tmp_path / "a.xo"), "/nonexistent/b.xo"]) == 1
+    assert backend.started == []
+    assert "No such file" in capsys.readouterr().err
 
 
 def test_source_alone_asks_for_a_file(capsys: pytest.CaptureFixture[str]) -> None:
@@ -210,16 +228,17 @@ def test_source_a_xo_file_with_a_syntax_error_has_no_hint(
 @pytest.mark.parametrize(
     ("name", "text", "argv0"),
     [
-        ("f.sh", "export A=1\n", ("source-bash",)),
-        ("f.sh", "#!/bin/sh\nA=1\n", ("source-sh",)),
-        ("f.sh", "#!/usr/bin/env zsh\nA=1\n", ("source-zsh",)),
-        ("f.bash", "#!/bin/sh\nA=1\n", ("source-bash",)),
-        (".bashrc", "A=1\n", ("source-bash",)),
+        ("f.sh", "export A=1\n", ("source-bash", "--show-output")),
+        ("f.sh", "#!/bin/sh\nA=1\n", ("source-sh", "--show-output")),
+        ("f.sh", "#!/usr/bin/env zsh\nA=1\n", ("source-zsh", "--show-output")),
+        ("f.bash", "#!/bin/sh\nA=1\n", ("source-bash", "--show-output")),
+        (".bashrc", "A=1\n", ("source-bash", "--show-output")),
         ("f.xsh", "$A = 1\n", ("source-xonsh", "-e")),
         ("f.py", "A = 1\n", ("source-xonsh", "-e")),
         ("f", "#!/usr/bin/env -S xonsh --no-rc\n$A = 1\n", ("source-xonsh", "-e")),
-        ("f", "#!/bin/bash\nA=1\n", ("source-bash",)),
-        (".profile", "export A=1\n", ("source-bash",)),
+        ("f", "#!/bin/bash\nA=1\n", ("source-bash", "--show-output")),
+        ("f.sh", "#!/usr/bin/env osh\nA=1\n", ("source-bash", "--show-output")),
+        (".profile", "export A=1\n", ("source-bash", "--show-output")),
         ("f.conf", "#!/usr/bin/python3.12\nA = 1\n", ("source-xonsh", "-e")),
     ],
 )
@@ -229,8 +248,32 @@ def test_source_hands_a_foreign_file_to_xonsh(
     backend, session = make((5,))
     (tmp_path / name).write_text(text)
     path = str(tmp_path / name)
-    assert source_file(session, [path, "x"]) == 5
-    assert backend.started == [(Command((*argv0, path, "x")),)]
+    assert source_file(session, [path]) == 5
+    assert backend.started == [(Command((*argv0, path)),)]
+
+
+def test_source_hands_several_files_of_one_language_to_xonsh(tmp_path: Path) -> None:
+    backend, session = make()
+    for name in ("a.sh", "b.bash"):
+        (tmp_path / name).write_text("A=1\n")
+    a, b = str(tmp_path / "a.sh"), str(tmp_path / "b.bash")
+    assert source_file(session, [a, b]) == 0
+    assert backend.started == [(Command(("source-bash", "--show-output", a, b)),)]
+
+
+def test_source_of_files_in_different_languages_runs_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    backend, session = make()
+    (tmp_path / "a.sh").write_text("A=1\n")
+    (tmp_path / "b.xo").write_text("Y = 1\n")
+    a, b = str(tmp_path / "a.sh"), str(tmp_path / "b.xo")
+    assert source_file(session, [a, b]) == 2
+    assert backend.started == []
+    assert "Y" not in session.namespace
+    assert capsys.readouterr().err == (
+        f"source: files in different languages: {a} (bash), {b} (xoxo)\n"
+    )
 
 
 @pytest.mark.parametrize(

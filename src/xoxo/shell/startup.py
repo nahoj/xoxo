@@ -11,6 +11,7 @@ from xoxo.config import config, rc_path
 from xoxo.runtime import Session
 from xoxo.runtime.types import Result
 from xoxo.runtime.xonsh_backend import XonshBackend
+from xoxo.shell.colors import print_tokens
 from xoxo.shell.execute import open_script, run_source, source_file, source_xoxo
 from xoxo.shell.shopt import Shopt
 
@@ -23,6 +24,7 @@ def start_session(*, interactive: bool, rc: bool) -> Session:
     """
     namespace = {"__name__": "__main__", "__builtins__": builtins}
     backend = XonshBackend(namespace)
+    backend.set_color_printer(print_tokens)
     session = Session(backend, namespace)
     session.options = (
         config  # read live: `config.failglob = False` takes effect at once

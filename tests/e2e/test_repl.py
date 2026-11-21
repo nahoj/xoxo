@@ -456,13 +456,13 @@ def test_source_of_a_sh_file_runs_source_bash(
     repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
     """A `.sh` file with no `#!` is bash's: its exported variables reach the session."""
-    (tmp_path / "f.sh").write_text("export XOXO_FROM_BASH=$((1 + 2))\n")
+    (tmp_path / "f.sh").write_text("echo shown\nexport XOXO_FROM_BASH=$((1 + 2))\n")
     shell, pipe = repl
     pipe.send_text(
         f"source {tmp_path / 'f.sh'}{ENTER}echo $XOXO_FROM_BASH{ENTER}{CTRL_D}"
     )
     shell.run()
-    assert capfd.readouterr().out == "3\n"
+    assert capfd.readouterr().out == "shown\n3\n"
 
 
 def test_source_of_a_xonsh_script_with_no_extension(

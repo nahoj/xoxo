@@ -31,7 +31,7 @@ at the prompt. Settings are attributes of `config`.
 | `atuin` | `bool`, `False` | Record each input in atuin; ^R is atuin's search. |
 | `failglob` | `bool`, `True` | A glob with no match is an error (with braces: if none matches). |
 
-The `bool` fields can be read and set with the builtin [`shopt`](unix_builtins.md#shopt).
+The `bool` fields can be read and set with the builtin [`shopt`](builtin_unix_commands.md#shopt).
 
 ### Style classes [agent]
 

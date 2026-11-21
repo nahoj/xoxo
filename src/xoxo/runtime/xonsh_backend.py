@@ -30,6 +30,7 @@ from xoxo.runtime.xonsh_jobtable import (
     job_number,
     status,
 )
+from xoxo.runtime.xonsh_shell import Render, install
 
 # Redirect tuples understood by xonsh, by (fd, mode) and by (fd, target fd) for dups.
 _REDIRECTS = {
@@ -153,6 +154,12 @@ class XonshBackend:
         XSH.env["SUGGEST_COMMANDS"] = False
         # Setting it by hand also stops xonsh's "For full traceback set …" line.
         XSH.env["XONSH_SHOW_TRACEBACK"] = False
+
+    def set_color_printer(self, render: Render) -> None:
+        """Let xonsh print coloured text (``trace``, ``xontrib list``): ``render`` is
+        ``xoxo.shell.colors.print_tokens``. Without it, xonsh prints a token list's
+        ``repr``."""
+        install(render)
 
     def define_source(self, name: str, run: Callable[[Sequence[str]], int]) -> None:
         self._own.define_source(name, run)

@@ -45,6 +45,7 @@ _BY_INTERPRETER: dict[str, Language] = {
     "xonsh": "xonsh",
     "python": "xonsh",
     "bash": "bash",
+    "osh": "bash",  # Oils' bash-compatible shell
     "zsh": "zsh",
     "sh": "sh",
     "dash": "sh",

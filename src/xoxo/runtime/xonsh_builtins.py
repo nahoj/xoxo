@@ -4,17 +4,7 @@ A xoxo builtin is an entry of xonsh's alias table that xoxo wrote or wrapped. Th
 runtime, not syntax (SPEC §13): the language never sees them, `$ cmd` runs them like any
 command.
 
-| name | what xoxo did to xonsh's |
-|---|---|
-| `cd` | wrapped: `cd -` prints the directory (bash) |
-| `jobs`, `fg`, `bg` | replaced: bash's lines and `%N` |
-| `source` | replaced by the session's runner (``define_source``): xoxo or a `source*` |
-| `source-xoxo` | new, the session's runner for a xoxo file (``define_source``) |
-| `source-xonsh` | the name that keeps meaning "a xonsh file" (xonsh's `source`) |
-| `command` | new: `-v`, `-V`, and a name with no alias in the way |
-| `shopt` | new, the shell's (``Builtins.define_builtin``, ``shell.shopt``) |
-| `history`, `@thread`, … | removed |
-| `completer`, `source-cmd`, `timeit`, `xonfig`, `xreset`, `xxonsh` | removed |
+See the full list in `docs/builtin_unix_commands.md`
 
 To add one: write its function here, register it in ``Builtins.__init__`` before the
 snapshot of ``names``, list it above, and give it a row in `docs/xonsh.toml`. The pure
@@ -46,7 +36,7 @@ from xoxo.runtime.xonsh_jobtable import (
 
 __all__ = ["REMOVED_ALIASES", "Builtins"]
 
-# xonsh aliases that xoxo removes from the table (docs/unix_builtins.md).
+# xonsh aliases that xoxo removes from the table (docs/builtin_unix_commands.md).
 REMOVED_ALIASES = ("completer", "source-cmd", "timeit", "xonfig", "xreset", "xxonsh")
 
 

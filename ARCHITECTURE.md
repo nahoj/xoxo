@@ -246,9 +246,10 @@ xoxo/
 │   │   ├── jobs.py           M7: the `p &` jobs announced at the prompt, bash's lines
 │   │   ├── notfound.py       M8: the not-found line and its hint (decision 73)
 │   │   ├── command_builtin.py  T15.5: the rules of `command`, lookups passed in (no xonsh)
-│   │   ├── xonsh_backend.py  …except these three modules, the only importers of xonsh:
+│   │   ├── xonsh_backend.py  …except these four modules, the only importers of xonsh:
 │   │   ├── xonsh_builtins.py   T15.5: the commands xoxo defines itself (decision 115)
-│   │   └── xonsh_jobtable.py   T15.5: xonsh's job table, for the backend and the builtins
+│   │   ├── xonsh_jobtable.py   T15.5: xonsh's job table, for the backend and the builtins
+│   │   └── xonsh_shell.py      `XSH.shell`: xonsh's `print_color`/`format_color` (`trace`)
 │   ├── completion/           stdlib + syntax + runtime.types
 │   │   ├── __init__.py
 │   │   ├── contexts.py
@@ -307,9 +308,16 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
   lazily). Knows nothing of Python's `ast` beyond lexing strings.
 - `compiler`: `syntax` + stdlib (`ast`). Does not import `runtime`: the names it
   generates are listed in `compiler/abi.py`, and a test checks `runtime.ops.Ops` has each.
-- `runtime` (all but the three `xonsh_*` modules): stdlib only. Never imports `compiler`.
+- `runtime` (all but the four `xonsh_*` modules): stdlib only. Never imports `compiler`.
 - `runtime.xonsh_backend`: `runtime.backend`, `runtime.types`, `runtime.xonsh_builtins`,
-  `runtime.xonsh_jobtable`, `xonsh`.
+  `runtime.xonsh_jobtable`, `runtime.xonsh_shell`, `xonsh`.
+- `runtime.xonsh_shell`: `xonsh` only. xonsh prints coloured text (`trace`, `xontrib list`)
+  through `XSH.shell.shell.print_color`; without a shell it printed a token list's `repr`.
+  `XSH.shell` is a stand-in with the few members xonsh calls (`print_color`,
+  `format_color`, `styler.styles`, `settitle`, `restore_tty_sanity`). Tokens are drawn by
+  `shell.colors.print_tokens` (prompt_toolkit, so not importable from `runtime`), which
+  `start_session` gives to `XonshBackend.set_color_printer`: plain text when the file is
+  not a terminal. A `{RED}` string keeps xonsh's own `ansi_partial_color_format`.
 - `runtime.xonsh_builtins` (T15.5): `runtime.command_builtin`, `runtime.jobs` (bash's job
   lines), `runtime.xonsh_jobtable`, `xonsh`. `runtime.xonsh_jobtable`: `xonsh` only.
   Each is imported by `xonsh_backend` (and `xonsh_jobtable` also by `xonsh_builtins`)
@@ -1914,21 +1922,23 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   `setup_interactive`), SIGTTIN and SIGTTOU stay xonsh's.
 - **`cd -`** (T8.0c, decision 75): prints the directory it went to, as bash; xonsh's
   `cd -` prints nothing.
-- **`source`** (T11.5; S§13, decisions 56, 100, 118): `source FILE ARGS…`
-  (`shell.execute.source_file`) reads the first 256 bytes of FILE (status 1 and
-  `xoxo: FILE: reason` when it cannot) and asks `shell.source_language.language_of`
+- **`source`** (T11.5; S§13, decisions 56, 100, 118): `source FILE…`
+  (`shell.execute.source_file`) reads the first 256 bytes of each FILE (status 1 and
+  `xoxo: FILE: reason` when one cannot be read, nothing run) and asks `shell.source_language.language_of`
   (pure) for its language: the extension or dot-file name, else the `#!` line
   (`env [-S] [VAR=v…] NAME` names NAME; a trailing version is dropped), `.sh` and
-  `.profile` bash without one, any other file xoxo, flagged as guessed. A foreign file
-  is the command `source-xonsh -e FILE ARGS…` (`-e`: xonsh's `source` refuses an
-  extension it does not know), `source-bash`, `source-zsh` or `source-sh`, started
+  `.profile` bash without one, any other file xoxo, flagged as guessed. Files in
+  different languages: status 2, nothing run. Foreign files
+  are the command `source-xonsh -e FILE…` (`-e`: xonsh's `source` alone refuses an
+  extension it does not know), `source-bash`, `source-zsh` or `source-sh` with `--show-output` (a name
+  that starts with `-` gets `./`), started
   through `session.backend.start` from inside the alias (as a xoxo file's commands
-  are); its last status is `source`'s. A xoxo file goes to `source_xoxo`, which is also
-  `source-xoxo`: both are given to the backend by `start_session` through
+  are); its last status is `source`'s. xoxo files run in order until one fails, as with
+  `source_xoxo` (`source-xoxo`): both are given to the backend by `start_session` through
   `Backend.define_source(name, run)`, since `runtime` imports neither `shell` nor
   `compiler`. xonsh's alias is `unthreadable`, so the file
   runs on the main thread. A failed command stops the file (decision 18); its status is
-  `source`'s; ARGS set `sys.argv` while it runs; no `$PATH` search; a syntax error in a
+  `source`'s; no arguments for the files (`sys.argv` is untouched); no `$PATH` search; a syntax error in a
   file taken as xoxo for lack of a clue gets a hint toward `source-bash` and
   `source-xonsh` (the forms for `.venv/bin/activate`, which has no `#!`).
   `source` inside a capture or a pipeline is not covered (the file's commands write to
@@ -2885,7 +2895,7 @@ spec). Everything is chosen to be cheap to change later.
 | 97 | Enter away from the end | A§12 "Continuation" (M11, the PO's note 2); `docs/interactive.md`, `docs/keys.md` | Enter runs a whole input (`COMPLETE` or `INVALID`) wherever the cursor is on its last line with text; with text on a line below the cursor it inserts a newline; an incomplete input is continued; Alt+Enter is always a newline. Options: (a) the interim (xonsh's and IPython's rule); (b) also with text below the cursor. | the PO: "when the command may be complete, Enter should submit it"; xonsh runs a line that compiles wherever the cursor is. | yes (light) |
 | 98 | Keys of the suggestion and the history | decision 5 (M11, the PO's note 4); `docs/interactive.md`, `docs/keys.md` | xonsh's keys: Alt+Right and Ctrl+Right take a word of the grey suggestion and move a word without one; Up and Down with text before the cursor walk the entries that start with it. Right, Ctrl+F, Ctrl+E and Alt+F stay ptk's; Tab stays completion. Options: (a) the interim; (b) Up as before (decision 5) and only the word keys. | the PO looked for these keys, xonsh's habits; both are ptk features (decision 5 asks for nothing beyond ptk's own). | yes (light) |
 | 99 | Where the runtime names live | S§13, decision 51 (M11); `docs/language.md` | `from xoxo import CommandError, Result, Job` (lazy); they are not bound in the session's namespace. Options: (a) the interim (import what you name); (b) also bound in every session, as xonsh links `XonshCalledProcessError` into `builtins`. | S§13 names them, but no session could (`except CommandError` was a `NameError`); `subprocess.CalledProcessError` keeps working (decision 51). | yes (light) |
-| 100 | `source FILE` | S§13, decision 56 (M11); `docs/language.md` | The file runs as a script in the session's namespace (decision 18: a failed command stops it; its status is `source`'s); `source FILE ARGS…` sets `sys.argv` meanwhile; `source` alone: status 2; `exit` in the file ends the shell. A syntax error in a file not named `.xo` hints at `source-bash` and `source-xonsh`. Not covered: `source` in a capture or a pipeline. | bash's behaviour where it has one; `.venv/bin/activate` is the file most `source`d by hand, and `source-bash` runs it. | yes (light) |
+| 100 | `source FILE` | S§13, decision 56 (M11); `docs/language.md` | The file runs as a script in the session's namespace (decision 18: a failed command stops it; its status is `source`'s); `source FILE ARGS…` sets `sys.argv` meanwhile (replaced by decision 118: no arguments); `source` alone: status 2; `exit` in the file ends the shell. A syntax error in a file not named `.xo` hints at `source-bash` and `source-xonsh`. Not covered: `source` in a capture or a pipeline. | bash's behaviour where it has one; `.venv/bin/activate` is the file most `source`d by hand, and `source-bash` runs it. | yes (light) |
 | 101 | Tab after a directory whose name needs quoting | A§13.6, completion study P7 (M11 review); `docs/interactive.md` | Interim: a quote that the insertion opened is closed after a directory or a `nospace` value, with no space (`cd my⇥` → `cd 'my dir/'`); a quote the user typed stays open (`cd 'my⇥` → `cd 'my dir/`). Options: (a) the interim; (b) backslashes for a name whose only specials are blanks (`my\ dir/`); (c) the quote left open. | With the quote open the input was incomplete, so Enter went to a new line inside the string (`cd my⇥⏎` failed). The next Tab still continues. | yes (light) |
 | 102 | A clause on the same line | S§2 (T12.1; T12.2–T12.3, built); `docs/language.md` | A clause (`elif`, `except`, `finally`, `else` followed by `:`) after a simple statement of a line with a header colon before it belongs to the innermost header of the line that accepts it: `if a: if b: x() else: y()` is `if b`'s, `if a: for f in fs: g(f) else: y()` the loop's. None accepts: an error. Not after a U statement (decision 105). | The PO's choice (2026-11-19) and note 1's first example; Coconut. `else` needs its colon so that `x if c else y` keeps its meaning. | no (PO); the details yes (light) |
 | 103 | The block after a line of nested headers | S§2, S§10 (T12.1; T12.3, T12.4 built); `docs/language.md` | Interim (b): the block of a line that ends with a header colon is indented past the column of its innermost header's keyword (`with open(p) as fh: for line in fh:` ⏎ 24 spaces). Options: (a) past the line (M9's rule, Coconut: four spaces), after which a loop's `else` by column is not writable. | Python's norm, which Python checks through the rewriting. (b) refuses exactly what (a) accepts, so (a) later changes no working program (principle 5). Cost of (b): four-space blocks move right. | **yes (PO)** |
@@ -2903,7 +2913,7 @@ spec). Everything is chosen to be cheap to change later.
 | 115 | Where the builtins live | A§10.6, decision 35 (T15.5, the PO, 2026-11-20) | The commands xoxo defines itself are in `runtime.xonsh_builtins` (the glue over xonsh's alias table, one class, a docstring that lists them and says how to add one), with the job table in `runtime.xonsh_jobtable` and the pure rules in `runtime.jobs` and `runtime.command_builtin`. `XonshBackend` keeps process start, environment and notices (542 → 253 lines). No behaviour change. Not a registry: decision 35's "no speculative abstraction" stands for xonsh's own aliases, which stay as they are. | Six builtins were spread over four files and the backend did two jobs; one place to read, to document and to test. They are runtime, not syntax (S§13). | no (PO) |
 | 116 | A glob with no match | S§5.3, decision 109 (d) (T15.6, the PO, 2026-11-20/21); `docs/language.md`, `docs/config.md`, `docs/xonsh.toml` | `config.failglob`, `True` by default (bash's `failglob`): an error; in a word with braces a glob with no match is dropped, and the word fails only when none of its globs matches (quoted and glob-free alternatives do not count). `False`: passed as typed, as in bash and xonsh. The runtime reads the option through `Session.options` (an `Options` protocol, `DefaultOptions` outside the shell); `start_session` sets it to `xoxo.config.config`, read at each expansion, so a script can switch it on. | Error over surprise (principle 5), with bash's behaviour one setting away; the PO first chose bash's default, then the error (2026-11-21). Dropping in brace words keeps `*.{py,md}` usable, as zsh does not. `Session.options` keeps `runtime` from importing `xoxo.config` (A§5.2). | no (PO) |
 | 117 | `shopt` | S§13 (T15.7, the PO, 2026-11-21); A§10.5; `docs/config.md`, `docs/differences_from_bash.md`, `docs/xonsh.toml` | `shopt` over the boolean fields of `config` (`shell.shopt`, given to the backend by `start_session` through `Backend.define_builtin`): bash's `-s`, `-u`, `-q`, `-p`, words and statuses; no `set -o` (its options will be `shopt` names). `atuin`, read once when the REPL is built, is refused after `rc.xo` (status 1); `highlight` became live for it. | A shortcut for `from xoxo.config import config; config.X = …` at the prompt; bash's name. | no (PO, 2026-11-21) |
-| 118 | `source` picks the language | S§13, decisions 56, 100 (the PO, 2026-11-21); A§12; `docs/language.md`, `docs/config.md`, `docs/differences_from_bash.md`, `docs/xonsh.toml` | `source FILE` runs FILE as the language of its extension (`.xo` xoxo; `.xsh`, `.py`, `.xonshrc` xonsh; `.bash` and bash's dot files bash; `.zsh` and zsh's zsh), else of its `#!` line (xoxo, xonsh, python → xonsh, bash, zsh, sh/dash/ash → sh); `.sh` and `.profile` without one bash, any other file xoxo with the hint after a syntax error. Foreign files go to xonsh's `source -e`, `source-bash`, `source-zsh`, `source-sh` with the same ARGS. `source-xoxo FILE` runs a xoxo file; `source-xonsh` stays. | The PO: `source` should run what it is given; xoxo when nothing says otherwise. The dot-file names, `.py`, `.profile` and the python `#!` are the agent's. | no (PO); the agent's details yes (light) |
+| 118 | `source` picks the language | S§13, decisions 56, 100 (the PO, 2026-11-21); A§12; `docs/language.md`, `docs/config.md`, `docs/differences_from_bash.md`, `docs/xonsh.toml` | `source FILE` runs FILE as the language of its extension (`.xo` xoxo; `.xsh`, `.py`, `.xonshrc` xonsh; `.bash` and bash's dot files bash; `.zsh` and zsh's zsh), else of its `#!` line (xoxo, xonsh, python → xonsh, bash and osh → bash, zsh, sh/dash/ash → sh); `.sh` and `.profile` without one bash, any other file xoxo with the hint after a syntax error. Foreign files go to `source-xonsh -e` (xonsh's `source`; `-e`: any extension), `source-bash`, `source-zsh`, `source-sh` with `--show-output` (xonsh drops what the file prints otherwise); `source FILE…` takes several files, which must exist and share one language (else nothing runs); no `source*` command takes arguments for the files (replaces decision 100's ARGS). `source-xoxo FILE…` runs xoxo files in order until one fails; `source-xonsh` and the other `source*` of xonsh are xonsh's, untouched. | The PO: `source` should run what it is given; xoxo when nothing says otherwise. xonsh's commands have no working arguments (`source-foreign` reads more files, xonsh's `source` gives `$ARGS` until a name is a file), so neither has xoxo's. The dot-file names, `.py`, `.profile` and the python `#!` are the agent's. | no (PO); the agent's details yes (light) |
 
 ## 18. MVP scope
 

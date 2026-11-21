@@ -966,25 +966,7 @@ also conform.
 Aliases, builtins (`cd`, `exit`, …), job control, history, the prompt and
 the error-raising options belong to the runtime and have no syntax.
 
-`command [--] NAME ARGS…` runs NAME with no alias in the way: a builtin as itself,
-else the file found in `$PATH`; with no builtin and no file it is "command not found",
-naming NAME. `command -v NAME…` prints how each name runs (the builtin's name, the
-file's path, `alias NAME='…'`) and `command -V NAME…` says it in words, as bash does;
-the status is 0 when a name was found. `-p` and the other options are errors (status
-2). A string alias cannot hold `command NAME …` (the alias is expanded after the
-words are read).
-
-`shopt` reads and sets the boolean fields of `config` by name, with bash's flags:
-`shopt` lists them (`name<TAB>on`), `-s NAME…` and `-u NAME…` set and unset, `-q NAME…`
-gives a status (0 when all are on), `-p` prints `shopt -s NAME` lines. An unknown name
-has status 1, an unknown flag status 2. `atuin` is read once, when the prompt starts:
-`shopt` sets it in `rc.xo` only. bash's `set -o` options are `shopt` names in xoxo.
-
-`source FILE` runs FILE in the current session in the language of its extension
-(`.xo` xoxo; `.xsh`, `.py` xonsh; `.bash` bash; `.zsh` zsh), else of its `#!` line;
-`.sh` without one is bash, any other file xoxo. xonsh files go to `source-xonsh -e`
-(xonsh's `source`), shell files to xonsh's `source-bash`, `source-zsh`, `source-sh`.
-`source-xoxo FILE` runs a xoxo file, whatever its name (decision 118).
+`docs/builtin_unix_commands.md` acts as a spec for builtin xoxo commands.
 
 
 ## 14. Examples

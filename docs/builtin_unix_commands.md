@@ -1,0 +1,211 @@
+# Built-in Unix commands
+
+Commands that are defined by xoxo in Unix code. This includes commands inherited from Xonsh's backend.
+
+The code is `src/xoxo/runtime/xonsh_builtins.py`.
+
+A builtin in xoxo is an entry of xonsh's alias table, so it is a command like any other (`$ cd d`, `cd d`, and `command NAME` runs it as itself).
+
+
+## The list
+
+### `bg`
+
+xoxo's, replacing xonsh's (https://xon.sh/aliases.html#bg): bash's line `[1]+ cmd &`; `%N`, `%+`, `%%`, `%-` are accepted.
+
+### `cd`
+
+xonsh's, wrapped (https://xon.sh/aliases.html#cd). `cd -` prints the directory, as bash; before any `cd` it says `cd: OLDPWD not set` with status 1 (xonsh stays in place). `$CDPATH`, `$AUTO_PUSHD` and the other settings are xonsh's.
+
+### `command`
+
+Like [the bash builtin](https://www.gnu.org/software/bash/manual/html_node/Bash-Builtins.html#index-command). `command NAME ARGS…` runs NAME with no alias in the way: a builtin as itself, else the file found in `$PATH`; with no builtin and no file it is "command not found", naming NAME.
+
+`command -v NAME…` prints how each name runs (the builtin's name, the file's path, `alias NAME='…'`) and `command -V NAME…` says it in words, as bash does; the status is 0 when a name was found.
+
+`-p` and the other options are errors (status 2). A string alias cannot hold `command NAME …` (the alias is expanded after the words are read).
+
+### `dirs`
+
+[Xonsh builtin](https://xon.sh/aliases.html#dirs).
+
+### `disown`
+
+[Xonsh builtin](https://xon.sh/aliases.html#disown). It takes a plain number: `disown 1` works, `disown %1` is an error (`fg` and `bg` accept `%1`).
+
+### `EOF`
+
+[Xonsh builtin](https://xon.sh/aliases.html#exit-quit-eof), same as exit.
+
+### `exec`
+
+[Xonsh builtin](https://xon.sh/aliases.html#exec-and-xexec). `exec echo hi` replaces the shell; `exec(…)` with a parenthesis is Python's.
+
+### `exit`
+
+[Xonsh builtin](https://xon.sh/aliases.html#exit-quit-eof). `exit 3` ends with status 3.
+
+### `fg`
+
+xoxo's, replacing xonsh's (https://xon.sh/aliases.html#fg): it prints the command, gives the job's status (130 after ^C, 148 if stopped again); `fg: %9: no such job`.
+
+### `grep`, `egrep`, `fgrep`
+
+[Aliased by Xonsh](https://xon.sh/aliases.html#grep) to `grep/egrep/fgrep --color=auto`.
+
+### `jobs`
+
+xoxo's, replacing xonsh's (https://xon.sh/aliases.html#id3): one bash line per job,
+    `[1]+  Stopped                 sleep 30`, oldest first.
+
+### `ls`
+
+[Aliased by Xonsh](https://xon.sh/aliases.html#ls) on some systems.
+
+### `popd`, `pushd`
+
+[Xonsh builtins](https://xon.sh/aliases.html#popd).
+
+### `quit`
+
+[Xonsh builtin](https://xon.sh/aliases.html#exit-quit-eof), same as `exit`.
+
+### `shopt`
+
+Read and write boolean xoxo `config` fields, with bash's flags: `shopt` lists them (`name<TAB>on`), `-s NAME…` and `-u NAME…` set and unset, `-q NAME…` gives a status (0 when all are on), `-p` prints `shopt -s NAME` lines. An unknown name has status 1, an unknown flag status 2. bash's `set -o` options are `shopt` names in xoxo.
+
+    shopt -u failglob        # config.failglob = False
+    shopt -s jedi carapace
+    shopt                    # every one, `on` or `off`
+    shopt -q highlight       # no output; status 0 when on
+    shopt -p                 # `shopt -s …` lines, for an rc file
+
+All of them take effect at once, except `atuin`: the prompt reads it once when it starts, so `shopt` sets it in `rc.xo` only and refuses it later (status 1).
+
+### `showcmd`
+
+[Xonsh builtin](https://xon.sh/aliases.html#showcmd). It prints the words the command receives, so it is a way to see what a glob or `$VAR` became.
+
+### `source`
+
+Execute the contents of shell files in a supported language in the current context.
+
+`source FILES` detects the language of the given files and executes them using a specialized `source-*` command. xoxo, Xonsh, or Python code is executed natively, whereas other shell languages go through `source-foreign`.
+
+Each file's language is detected using its extension, or, if ambiguous, its `#!` line. Files whose `#!` line names `osh` are treated as Bash. Files whose type is not detected are executed as xoxo.
+
+All files in a `source FILES` command must be in the same language, or nothing runs.
+
+The output of the executed code is shown.
+
+Contrary to Bash and Xonsh, `source` does not accept arguments for the scripts being executed, nor bare code to execute, as arguments.
+
+### `source-foreign`, `source-bash`, `source-sh`, `source-zsh`
+
+[Xonsh builtins](https://xon.sh/aliases.html#source-foreign) that execute shell files or bare code with another interpreter, then extract its environment and aliases back into the current environment.
+
+Note: These commands don't show the output of executed code by default. It can be enabled with `--show-output`.
+
+### `source-xonsh`
+
+Alias for [Xonsh's `source` builtin](https://xon.sh/aliases.html#source). It executes Xonsh (or Python) code in the current context.
+
+Note: This command interprets arguments either as files to execute, or as arguments for the executed files, depending on whether the arguments match existing files.
+
+### `source-xoxo`
+
+Execute the contents of xoxo files in the current context. `source-xoxo FILES` executes the given files in order; the first that fails stops the others.
+
+### `trace`
+
+[Xonsh builtin](https://xon.sh/aliases.html#trace). Similar to `set -o xtrace` in bash.
+
+### `which`
+
+Xonsh builtin (no doc). It knows aliases, but for a builtin it prints the Python object (`xonsh.aliases.FuncAlias({'name': 'cd', …})`); `command -v NAME` is the readable answer.
+
+### `xcontext`
+
+Prints how the xonsh runtime was launched (which is not how xoxo was).
+
+### `xontrib` [open]
+
+loads xonsh extensions, written for xonsh's shell (prompt, key bindings, events).
+Only `coreutils` is listed. Checked: `xontrib load coreutils` works, and replaces
+`cat`, `echo`, `pwd`, `tee`, `tty`, `ulimit`, `umask`, `uname`, `uptime`, `yes` with
+Python aliases, silently: `command -V echo` then says "a shell builtin". Others not
+tried. Proposal: remove, or keep only for `coreutils` if the PO wants Python `umask` and
+`ulimit`.
+
+### `xpip`, `xpython`
+
+The Python interpreter xoxo runs on, and its `pip`.
+
+
+## Non-builtins
+
+Commands that are built into Bash that xoxo runs from the `$PATH` (unless they are redefined). See `man <command>` for each.
+
+- `[`
+- `echo`
+- `false`
+- `kill` - takes process ids only: `kill %1` fails. `os.kill(pid, signal.SIGTERM)` is Python's.
+- `printf`
+- `pwd` - prints the physical directory by default, where bash's prints the logical one: in a symlinked directory `pwd` gives the target, `pwd -L` and `$PWD` the link.
+- `test`
+- `time`
+- `true`
+
+
+## Bash builtins absent from xoxo
+
+See `differences_from_bash.md` for details.
+
+- `.` - use `source FILE`.
+- `:` - use `true` (`/usr/bin/true`)
+- `[[` - Hint: `test -f x` or `[ -f x ]`; comparisons are Python's.
+- `alias` - Hint: `aliases["name"] = "cmd args"`.
+- `bind` - The keys are prompt_toolkit's: see [keys.md](keys.md).
+- `break`, `continue`, `return` - not commands, Python statements: they work inside a `for`, `while` or `def`.
+- `builtin` - `command NAME` runs NAME with no alias in the way, a builtin as itself.
+- `caller`, `enable`, `help`, `suspend`
+- `compgen`, `complete`, `compopt` - For completion in xoxo, see [interactive.md](interactive.md).
+- `declare`, `local`, `typeset` - Hint: a variable is Python's, `a = 1`; `$NAME = …` for the environment.
+- `eval`
+- `export` - Hint: `$NAME = "value"`, or `NAME=value cmd` for one command.
+- `fc` - The history is prompt_toolkit's, or atuin's: see
+[interactive.md](interactive.md).
+- `function` - Hint: `def name(): $ cmd`.
+- `getopts` - In a script, `sys.argv` and `argparse`.
+- `hash`
+- `history` - The history is prompt_toolkit's, Up and ^R.
+- `let` - Arithmetic is Python's: `n = n + 1`.
+- `logout` - Use `exit`.
+- `mapfile`, `readarray` - `lines = $(cmd).splitlines()`.
+- `read` - `x = input("? ")`, or `x = $(cmd)` for a command's output.
+- `readonly`
+- `set` - Hint: a script already stops at a failed command (SPEC section 9.2). bash's `set -o` options will be `shopt` names.
+- `shift` - `sys.argv` is a list: `del sys.argv[1]`.
+- `times` - `os.times()` is Python's.
+- `trap` - `signal.signal(…)` is Python's.
+- `type` - Hint: `which NAME` says what a name runs; `command -v NAME` says it in bash's words. `type ls` alone would start a Python type alias.
+- `ulimit` - `resource.setrlimit(…)` is Python's.
+- `umask` - `os.umask(0o22)` is Python's, and gives back the old value.
+- `unalias` - `del aliases["name"]`.
+- `unset` - Hint: `del $NAME`.
+- `until` - Hint: `while not $ cmd: …`.
+- `wait` - `job = !(cmd)` starts a command, `job.wait()` waits for it.
+
+
+## Xonsh builtins absent from xoxo [PO]
+
+See `differences_from_xonsh.md` for details.
+
+- `@...` command decorators, for now
+- `completer`
+- `history`
+- `source-cmd`
+- `timeit`
+- `xonfig`
+- `xreset`
+- `xxonsh`

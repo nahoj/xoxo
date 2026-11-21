@@ -652,6 +652,7 @@ dependencies = [
     { name = "bracex" },
     { name = "jedi" },
     { name = "prompt-toolkit" },
+    { name = "pygments" },
     { name = "xonsh" },
 ]
 
@@ -670,6 +671,7 @@ requires-dist = [
     { name = "bracex", specifier = ">=3.2,<4" },
     { name = "jedi", specifier = ">=0.19,<0.21" },
     { name = "prompt-toolkit", specifier = ">=3.0.50" },
+    { name = "pygments", specifier = ">=2" },
     { name = "xonsh", specifier = "==0.25.*" },
 ]
 
