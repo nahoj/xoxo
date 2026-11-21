@@ -256,6 +256,7 @@ xoxo/
 │   │   ├── analyze.py
 │   │   ├── analyze_u.py      the Unix command at the cursor, from the tokens
 │   │   ├── analyze_p.py      Python contexts, from the tokens
+│   │   ├── braces.py         M15: the brace alternative at the cursor (§13.10)
 │   │   ├── results.py        Candidate, ProviderResult, Completions
 │   │   ├── sources.py
 │   │   ├── routes.py
@@ -382,6 +383,7 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `completion.contexts` | typed contexts | dataclasses of §13.1 | syntax.source |
 | `completion.analyze` | text → context | `analyze(text: str, cursor: int) -> Context`; `Analyzer().analyze(text, cursor)`, the same over a `ScanCache` (M4) | syntax.scanner, analyze_u, analyze_p |
 | `completion.analyze_u`, `analyze_p` | the two halves of analysis | `read_command(tokens, frame) -> CommandView`; `python_context(text, cursor, result) -> Context` | syntax.tokens, contexts |
+| `completion.braces` | brace alternative (M15, §13.10) | `alternative(text, tokens, cursor) -> Alternative \| Closed \| None`: the open `{` levels of the word at the cursor, the text they keep and where the current alternative starts | syntax.tokens |
 | `completion.results` | provider output | `Candidate(…, nospace, caseless)` (`caseless`: an ordered provider lets smart case match it), `ProviderResult(candidates, marker, ordered, prefix)` (`prefix`: the part of the word the names continue, None = all of it), `Completion(text, start, end, display, meta)`, `Completions(items, markers)` | – |
 | `completion.sources` | runtime data for completion | `Sources` protocol (§13.2) | – |
 | `completion.routes` | routing table | `ROUTES: dict[type[Context], Provider \| None]`, `route(ctx, sources) -> Provider \| None` (at most one provider per context, §13.3); an alias is routed as typed (`Sources` cannot expand one) | providers |
@@ -2154,6 +2156,10 @@ is the raw source text and `Word.value` is `None`: providers then work on the ra
 `value_tilde` whether it begins with a home-directory `~` (decision 59): the paths
 provider and the insertion use them, carapace is still asked about the whole word. The
 default of `${NAME:-…` is a `CmdArg` whose last word is the default alone (plain text).
+(M15, §13.10) `CmdArg.brace_head: int | None` (default None): the cursor is in a brace
+alternative (`cp src/{main.py,ut|`); `prefix` is then the path the alternative names
+(`src/ut`), `span` the alternative only, and the first `brace_head` characters of
+`prefix` (`src/`) were typed outside the span and are never rewritten.
 
 ### 13.2 Data sources (`completion.sources`)
 
@@ -2178,7 +2184,7 @@ dict-backed fake, which is what makes the runtime-independence property testable
 | Context | Providers |
 |---|---|
 | `CmdName` | `commands` (PATH index, aliases); at statement start also `STATEMENT_KEYWORDS`. A prefix with a `/` (`./run`, `~/bin/x`, `.venv/bin/py`): `executables` (paths: directories and executable files) |
-| `CmdArg` | the first that applies: builtin spec by `argv[0]` as typed (`cd`, `pushd` → directories); paths for a word carapace cannot read as typed (a substitution, `ctx.raw`, or a literal leading `~`: `prefix` starts with `~` and not `word.tilde`); carapace (if `argv[0]` is in `carapace --list`); paths |
+| `CmdArg` | the first that applies: builtin spec by `argv[0]` as typed (`cd`, `pushd` → directories); paths for a word carapace cannot read as typed (a substitution, `ctx.raw`, a brace alternative, `ctx.brace_head is not None` (§13.10), or a literal leading `~`: `prefix` starts with `~` and not `word.tilde`); carapace (if `argv[0]` is in `carapace --list`); paths |
 | `Redir`, `EnvAssignVal`, `PyStrPath` | `paths` |
 | `EnvVar` | `env` (prefix match; doc as meta) |
 | `User` | `users` (`pwd.getpwall()`, cached) |
@@ -2564,6 +2570,50 @@ Study §4.4's "jedi path", designed by the M7 review and measured by T8.3
   **T8.3 (this machine, jedi 0.20.1, design B, populated cache, warm):** median 17–105 ms,
   p95 20–137 ms per shape on both versions (`counter` is the slowest: 103 / 134 ms); the
   first Tab after the warm-up 17–149 ms; import 39–54 ms.
+
+### 13.10 Brace alternatives (M15: T15.8, T15.9)
+
+Brace expansion (decision 109) made `cp f{,.bak}` and `ls src/{a,b}` everyday words,
+and Tab in them gave nothing (row 52 of the completion study: "paths on the current
+alternative", later). This is completion only: no syntax, SPEC or runtime change.
+
+- **Where braces count.** In the word being completed of a `CmdArg` only, and only the
+  `{`, `,` and `}` of its `W_TEXT` tokens (not quoted, not escaped, not in `${…}`, not
+  inside a nested `$(…)` or `@(…)`, which is a command of its own). A command name and
+  a redirection target with braces are errors, and braces are literal in a
+  `NAME=value` prefix (decision 109): `CmdName`, `Redir` and `EnvAssignVal` keep
+  reading `{` as text, as today.
+- **The alternative at the cursor.** The word's text up to the cursor is read left to
+  right with a stack: `{` opens a level; `,` at a level starts its next alternative;
+  `}` closes the innermost level. A `{` still open at the cursor makes a brace
+  alternative, even before its first `,` (`ls {co|`: a file named `{co…` is rare, and
+  the open `{` is what the user is typing). The path it names is the word with, for
+  each open level, its `{` and the alternatives before the current one removed:
+  `src/{main.py,ut` → `src/ut`, `a{x,b{c,d` → `abd`, `{src/co` → `src/co`,
+  `--include={src,te` → `--include=te` (`value_start` still applies).
+- **A closed group in the kept text.** A `{…}` closed before the cursor and left in
+  the path (`ls {a,b}/fo|`, `ls x{1..3}y{a,`) stands for several paths: no candidates
+  and the marker ``paths: not completed after a closed `{…}` ``. Only a group that is a
+  brace expansion counts: one with a `,` or a `..` at its own level; `{}` and `{x}`
+  are literal text (`find . -exec rm {} +` completes as today). A closed group inside
+  an alternative already left behind is removed with it and never counts. (Listing the
+  union of the paths is left for later.)
+- **Substitutions and `~`.** The kept text is decoded or kept as source text by the
+  rules of §13.6 (`$HOME/{Doc` resolves `$HOME`; `$(…)`, `@(…)`, `$?` give the marker).
+  A kept text that starts with an unquoted `~` is the home directory: the runtime
+  expands `~` after the braces (`echo {~/a,b}` prints the home's `a`).
+- **Route.** Paths (directories for `cd`, `pushd`); never carapace, which would read
+  the braces as typed.
+- **Insertion.** The candidate replaces the current alternative only (from just after
+  its `{` or `,` to the cursor), written again whole from `brace_head` on, with the
+  directory typed inside the alternative (`{src/co|` → `{src/common/`). A directory
+  ends with `/`; a file gets no space and no closer: the brace is still open and the
+  user goes on with `,` or `}`. A quote the user opened in the alternative stays open
+  (§13.6). A name with a `,` is single-quoted (opened and closed by the insertion):
+  `\,` is not an escape (decision 14) and an unquoted `,` would split the alternative;
+  `{` and `}` are backslash-escaped as everywhere.
+- **Cost.** Only a word whose `W_TEXT` holds a `{` is read, character by character,
+  once per Tab: F1 and F2 (§13.8) do not move; T15.9 adds a row to each.
 
 ## 14. State
 
@@ -2961,7 +3011,7 @@ spec). Everything is chosen to be cheap to change later.
 | `await`/`yield`/`:=` in function sides | decision 26 |
 | `it` lint (review P7) | diagnostics, not semantics |
 | `source` of xoxo files, `source-xonsh` | decision 56 |
-| fish and bash coprocesses, carapace static-tree and narrowing caches, xompletions adapter, fuzzy tier, complete-while-typing | completion study §4.9 "later"; jedi moved to M8 |
+| fish and bash coprocesses, carapace static-tree and narrowing caches, xompletions adapter, fuzzy tier, complete-while-typing, the union of paths after a closed brace group (§13.10) | completion study §4.9 "later"; jedi moved to M8 |
 | `.xo` imports (import hook), xontribs, `.xonshrc` | not needed for an interactive shell |
 | `pipefail` option | runtime option, later, a `shopt` name (`failglob`: decision 116; `shopt`: 117) |
 

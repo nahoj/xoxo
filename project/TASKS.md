@@ -8,8 +8,8 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 ## State
 
 - M1–M14 are done and reviewed (the MVP is complete since M7).
-- M15 is in progress and not reviewed: its done tasks (T15.0b, T15.1–T15.7) wait for the
-  review; T15.0a, T15.0c–e are open.
+- M15 is in progress and not reviewed: T15.0a–e and T15.1–T15.7 are done; T15.8–T15.9
+  (brace completion, the author's request for M15) are open, then the M15 review.
 - Waiting on the PO, so not taken: decisions 87, 94, 103 and `uv run python tools/gen_docs.py
   --pending`. Two conditional tasks depend on their answers (below).
 - Loop: implementer sessions, one commit per task, then a review.
@@ -58,7 +58,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 | | Milestone | Goal | Exit criteria |
 |---|---|---|---|
-| M15 | Next: the direction session's | T15.0a–e (the M14 review's fixes: three for the hints, two for the tests); the rest planned by the direction session. | The T15.0 rows pass; `for f in *` ⏎ `do` ⏎ `echo $f` ⏎ `done` and `if [ -f x ]` ⏎ `then` … in `xoxo -c` get the bash-form message and hint; `echo $(( 1 + 2 ))` gets `@(1 + 2)`; a ResourceWarning shows in the warnings summary (pyproject) and none is left; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the rest set by the direction session. |
+| M15 | Bash habits, braces | T15.0a–e (the M14 review's fixes); brace expansion and globs (T15.1–T15.7); brace completion (T15.8–T15.9, A§13.10). | The T15.0 rows pass; `for f in *` ⏎ `do` ⏎ `echo $f` ⏎ `done` and `if [ -f x ]` ⏎ `then` … in `xoxo -c` get the bash-form message and hint; `echo $(( 1 + 2 ))` gets the arithmetic message and hint (a scanner error since T15.4); a ResourceWarning shows in the warnings summary (pyproject) and none is left; in a directory with `src/common/`, `src/compiler/` and `src/main.py`, `xoxo --complete 'ls src/{co'` offers `common/` and `compiler/` and `ls src/{common,ma` gives `ls src/{common,main.py` (no space), `ls {a,b}/x` gives the closed-group marker, and Tab does the same in the REPL; row 52 is no longer a "later" row; `-m perf` passes (F1, F2 with their brace rows); ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the suite on 3.13. |
 
 ## Open, waiting on a PO decision
 
@@ -96,6 +96,8 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 - [x] T15.5 The builtins in one place (decision 115)
 - [x] T15.6 `failglob` (decision 116)
 - [x] T15.7 `shopt` (decision 117)
+- [ ] T15.8 Brace completion: the alternative at the cursor
+- [ ] T15.9 Brace completion: paths and insertion, end to end
 
 - [ ] T16.1 `@.`: xoxo's session object, in xonsh's spelling (decision 119)
 
@@ -316,10 +318,103 @@ paragraph lists these gaps, and each task turns its sentence into "built".
 - **Not done**: no `set -o` (decision 117); `atuin` is not live; `nullglob`, `pipefail`
   stay later and will be `shopt` names. Not checked in a real terminal.
 
-### Follow-ups left by done tasks
+### T15.8 Brace completion: the alternative at the cursor
 
-- Brace completion (T15.1, done): completion and highlighting ignore braces; the
-  completion table's row 52 reads "later: brace completion". Not planned yet.
+- **Concern**: the author asked for brace completion in M15. Tab in a brace word gives
+  nothing today (`ls src/{co⇥`, `cp src/{main.py,ut⇥`): the word goes to the paths
+  as `src/{co`. A§13.10 holds the rules; this task is the analysis side.
+- **Files**: a new `src/xoxo/completion/braces.py` (A§5.3: stdlib and `syntax.tokens`
+  only; it does not import `bracex`), `completion/contexts.py` (`CmdArg.brace_head`),
+  `completion/analyze.py` (`_argument`), `completion/routes.py` (`arg_route`),
+  `tests/completion/contexts.py` (rows), `tests/completion/test_routes.py`, a new
+  `tests/completion/test_braces.py`.
+- **Start**: T15.7 (M15's open tasks are done); before T15.9.
+- **Done**:
+  1. `braces.alternative(text, tokens, cursor)` reads the `W_TEXT` tokens of the word
+     at the cursor by A§13.10 "The alternative at the cursor" and returns `None` (no
+     open `{`, and no closed brace group left in the path), `Closed` (a closed brace
+     group left in the path: one with a `,` or `..` at its own level), or
+     `Alternative(kept_parts, alt_start)`: which pieces of the word's text the path
+     keeps and the buffer offset where the current alternative starts. Only words
+     whose `W_TEXT` holds a `{` are read (a `"{" in` test first).
+  2. `Analyzer._argument`: for an `Alternative`, a `CmdArg` whose `prefix` is the path
+     (decoded, or source text when the kept text has a substitution, as `_typed` does
+     for a word), `span` is `Span(alt_start, cursor)`, `brace_head` the length of the
+     kept text before the current alternative, `value_start` and `value_tilde` computed
+     on the path (`--include={src,te` → 10) and `word.tilde` set when the path starts
+     with an unquoted `~`; `argv[-1]` stays the word as typed. For `Closed`:
+     ``Nothing("paths: not completed after a closed `{…}`")``. `CmdName`, `Redir`,
+     `EnvAssignVal`, `User` unchanged.
+  3. `arg_route`: `cd`/`pushd` first as today, then a brace alternative → `PATHS`,
+     before the carapace test.
+  4. Rows (`tests/completion/contexts.py`, in the main table, row number "52"): row 52
+     leaves `LATER` with its expected context; `ls src/{co`, `cp src/{main.py,ut`,
+     `ls {co`, `ls {`, `a{x,b{c,d`, `--include={src,te`, `ls {~/D`, `ls $HOME/{Do`
+     (source text), `ls {a,b}/fo` and `ls x{1..3}y{a,` (the marker), `ls {a{1,2},b`
+     (the left-behind group does not count), `find . -exec rm {} ` and `ls {x}/` (plain
+     words, as today), `ls 'src/{co'`, `ls src/\{co`, `ls "{a,b` (no brace), `cat >{a`
+     and `X={a ls` (unchanged), `echo $(ls src/{co` (the inner command), and one with
+     the text after the cursor (`ls src/{co⇥}`: P8, the same context). Route rows: a
+     brace alternative of a command carapace knows goes to paths, of `cd` to
+     directories. `test_braces.py`: the reader's own table, and a hypothesis property
+     that the kept path of a word without `{` is `None`.
+  5. Ruff, mypy, the suite, seeds 1–6 on `tests/completion` (analysis is a budgeted
+     path); `-m perf` (F1).
+- **Refs**: A§13.1, §13.3, §13.10; decision 109; the completion study row 52.
+- **Pitfalls**: no change to `syntax/` (the scanner already gives `{` as `W_TEXT`): the
+  rules live in `completion.braces` alone. Offsets: `prefix` offsets for a decoded
+  path are offsets in the decoded text, for source text offsets in the source (as
+  `_value_start` does). Highlighting stays as it is.
+
+### T15.9 Brace completion: paths and insertion, end to end
+
+- **Concern**: the provider and the insertion side of A§13.10, and the user-visible
+  rows: Tab in a brace alternative lists the paths it names and writes the
+  alternative only.
+- **Files**: `completion/providers/paths.py` (`_typed`, `_tilde_is_real`),
+  `completion/quoting.py` (`_word`), tests (`test_paths.py`, `test_quoting.py`,
+  `test_engine.py`, `test_perf.py` / `test_analyze_perf.py`, `tests/e2e/test_complete.py`,
+  `tests/e2e/test_repl.py`), `docs/interactive.md` ("What Tab completes", tag stays
+  `[agent]`), the module docstring of `syntax/braces.py` ("brace completion is left for
+  later" → completion reads the alternative, A§13.10), A§13.10 if a detail moves,
+  `project/STATUS.md`.
+- **Start**: T15.8.
+- **Done**:
+  1. Paths: a `CmdArg` with `brace_head` set lists the directory its whole `prefix`
+     names (after `value_start`), by the rules of today (raw source, `$NAME`, `~`,
+     smart case, hidden entries).
+  2. Insertion (`quoting._word`): with `brace_head` set, the text written starts at
+     `span.start` and covers `prefix[max(brace_head, value_start):]` up to its last
+     `/`, then the name; the head is never rewritten. A file gets no space and no
+     closer (as `nospace`); a directory ends with `/`; a quote the user opened stays
+     open, one the insertion opened is closed. A name with a `,` is single-quoted
+     (`'a,b.txt'`); `{` and `}` backslash-escaped. `test_quoting.py`'s round trip gains
+     the brace context: a name inserted into `x{a,` and closed with `}` expands, through
+     the compiler and `runtime.expand`, to `xa` and `x` + the name.
+  3. Engine rows over a temp dir with `src/common/`, `src/compiler/`, `src/main.py`,
+     `a,b.txt`: `ls src/{co` → `common/`, `compiler/` at the alternative's span;
+     `ls src/{common,ma` → `main.py` with no space; `ls {src/co` → `src/common/`, …;
+     `cd src/{co` → directories only; `ls {a,` → `'a,b.txt'`; `ls {a,b}/x` → the
+     marker and no item; `git add src/{co` with the fake carapace listing `git` → paths.
+  4. End to end: `xoxo --complete` rows in `tests/e2e/test_complete.py` (the exit
+     criteria's words), and one REPL row in `tests/e2e/test_repl.py`: `ls
+     src/{main.py,comm`, Tab, `}`, Enter runs `ls src/{main.py,common/}` and prints
+     `src/main.py` and the entry of `src/common/`.
+  5. Perf: an F1 row for a 300-character statement whose last word is a brace word,
+     and an F2 row for `ls d/{f` in a 1k-entry directory; both inside the budgets.
+  6. Docs (`docs/interactive.md`: brace alternatives complete; a closed group does
+     not, with the marker); run `uv run python tools/gen_docs.py` if a `docs/` source
+     it reads changed (`docs/differences_from_xonsh.toml` is not touched: xonsh has
+     no brace completion to differ from).
+  7. Milestone end: ruff, mypy, the suite, seeds 1–6, `-m perf`, the 3.13 suite
+     (Conventions), ten runs of `pytest -n auto` in a row with no failure and no
+     warnings summary; by hand with agent-tui (temp HOME and `XDG_*` inside the
+     command, `echo $HOME` first): `ls src/{co⇥` in the repo shows the menu; close the
+     session. `project/STATUS.md`: M15 ready for its review.
+- **Refs**: A§13.6, §13.10; T15.8.
+- **Pitfalls**: words without an open `{` must insert exactly as before (the existing
+  rows of `test_quoting.py` and `test_engine.py` unchanged); no `bracex` import on the
+  completion path; no new marker text beyond A§13.10's.
 
 ## M16
 
