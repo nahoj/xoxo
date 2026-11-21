@@ -62,17 +62,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 ## Open, waiting on a PO decision
 
-- [ ] T9.4b U after a header colon at top level (only if decision 94 is answered U)
 - [ ] T12.3b (only if the PO answers decision 103 (a)): blocks shallower than their header's column
-
-### T9.4b U after a header colon at top level (only if decision 94 is answered U)
-
-Outline, to detail then: `scan_p._header_colon` keeps the line's default (U for a top-level
-line of a U file) instead of P; P2's target errors then apply after a colon; rows in
-`test_statement_start.py`, `contexts.py` (`CmdName` after `for f in fs: ¦` at top
-level), `test_highlight.py`, the golden table (`for f in fs: rm @(f)` runs `rm`); SPEC
-§2 (a sentence on the mode after a colon, which T9.1 left out) and §14, decision 94's
-row, XONSH.md §2. After T9.6.
 
 ### T12.3b (only if the PO answers decision 103 (a)): blocks shallower than their header's column
 
@@ -106,6 +96,8 @@ row, XONSH.md §2. After T9.6.
 - [x] T15.5 The builtins in one place (decision 115)
 - [x] T15.6 `failglob` (decision 116)
 - [x] T15.7 `shopt` (decision 117)
+
+- [ ] T16.1 `@.`: xoxo's session object, in xonsh's spelling (decision 119)
 
 The direction session after the M14 review planned M15; T15.0b is done (dropped), so its notes are gone.
 T15.0a and T15.0c touch
@@ -328,3 +320,58 @@ paragraph lists these gaps, and each task turns its sentence into "built".
 
 - Brace completion (T15.1, done): completion and highlighting ignore braces; the
   completion table's row 52 reads "later: brace completion". Not planned yet.
+
+### T16.1 `@.`: xoxo's session object, in xonsh's spelling
+
+- **Concern**: decision 119 (the PO, 2026-11-21). The PO's xonsh rc uses `@.env[…] = …`,
+  `@.imp.pathlib.Path(…)` and `@@.imp.m.f(…)` as a decorator; xoxo reads none of them.
+  Keep the spelling, put xoxo's own object behind it, never xonsh's `XSH`.
+- **Files**: a new runtime module for the object (A§5.3: one concern; it depends on
+  `Backend` only, no xonsh import), `shell/startup.py` (bind it in the namespace next to
+  `__xoxo__`), `compiler/abi.py` (its name), `syntax/starts.py` (statement start),
+  `syntax/scan_p.py` / `scan_pforms.py` (operand start), `compiler/prewrite.py` and
+  `posmap.py` (the rewrite to a name), `syntax/highlight.py`, `completion/analyze_p.py`
+  and the jedi provider; tests; SPEC §2 (statement table, decorator rule) and §6;
+  `docs/language.md`, `docs/python_builtins.md`, the three rows of decision 119 in
+  `docs/differences_from_xonsh.toml` (`status = "mvp"`, then `tools/gen_docs.py`);
+  A§5.3 module table, A§17 row 119 if a detail moves.
+- **Start**: M15 reviewed.
+- **Done**:
+  1. **The object.** Three attributes, nothing else:
+     - `env`: a view of `Backend.env` (`[]`, `get`, `in`, `del`); `swap(**kw)` is a
+       context manager that sets the values and restores the previous ones (or removes
+       the names that were unset) on exit, also on an exception; `help(name)` prints
+       `Backend.env_doc(name)`. Not xonsh's `Env` (no `detype`, no `register`).
+     - `imp`: inline import, `@.imp.json.dumps(x)`, `@.imp.os.path.join(…)`
+       (`importlib.import_module`, then attributes; a submodule is imported when the
+       attribute is missing).
+     - `lastcmd`: the last `Result`, the same object as `$?` in P.
+     - any other attribute: `AttributeError` naming the three; for xonsh's own names
+       (`ctx`, `shell`, `execer`, `history`, `aliases`, `builtins`, `commands_cache`,
+       `subproc_captured_*`…) the message says xoxo does not expose xonsh's session.
+  2. **Syntax.** `@.` followed by a name, where a Python operand starts (after `=`,
+     `(`, `,`, an operator, `return`, inside `@(…)`, `$ … && @ …`…), is the object. After
+     an operand `@` stays matmul (`a @.5` is `a @ 0.5`, as in Python). A statement
+     starting with `@.` is P (a new row of the S§2 table, before `WORD = …`). A
+     decorator may be `@@.name…`. In U words `@` stays literal except in `@(`
+     (`echo @.env` prints `@.env`); in `"…"` nothing changes.
+  3. **Tools.** Highlighting colours `@.` as a Python name; completion after `@.` offers
+     `env`, `imp`, `lastcmd`; after `@.env.` the view's methods; after `@.env['` and
+     `@.env.get('` the variable names (as after `$`); after `@.imp.` module names. Within
+     the completion budget (`-m perf`).
+  4. **Rows.** Statement start (`@.env['X'] = 'c-t'` at the top level of a U file and in a
+     block), operand start (`x = @.env.get('HOME')`, `f(@.lastcmd)`, `@(@.env['X'])`),
+     matmul kept (`a @.5`, `a@.5`), decorator (`@@.imp.functools.cache` then `def`),
+     U literal (`echo @.env`, `user@.host`), `swap` restoring set and unset names and on
+     an exception, `imp` of a submodule, `lastcmd is $?`, the refused attributes'
+     message; e2e: a script with the PO's three forms; golden rows; completion and
+     highlight rows.
+- **Refs**: A§17 decision 119; `project/notes/2026-11-17_xonsh-alignment.md` §5; xonsh 0.25
+  `xonsh/built_ins.py` (`XSH`, `InlineImporter`) for the behaviour to match, not to import.
+- **Pitfalls**: `@@` alone on the first line of a file is `FILE_DEFAULT_P` (S§2 `OPEN-F`,
+  `starts._file_default`): `@@.` is a decorator, `@@` alone stays the file default. A
+  decorator line still ends after its expression (S§2: more text after it is an error).
+  `@.` must not reach Python's parser as text: rewrite it to the bound name and keep the
+  position map exact for errors and jedi. No xonsh object behind any attribute;
+  `__xonsh__` in builtins is not touched (still undocumented). No decision number in
+  code or tests.

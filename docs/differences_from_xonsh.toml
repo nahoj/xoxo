@@ -81,11 +81,11 @@ tag = "PO"
 domain = "modes"
 topic = "Command inside a block"
 xonsh = "just works (`ls -l` in a `for` body)"
-xoxo = "needs `$ ` (`    $ ls -l`); a bare `ls -l` in a block is a compile error (\"an expression statement must be a call\", hint `$ `); also after a header colon on the same line: `for f in fs: $ rm @(f)` (xonsh guesses there too: `if x: ls` runs `ls`). Interim, to confirm: the mode after a colon is P, as on the next line."
+xoxo = "needs `$ ` (`    $ ls -l`); a bare `ls -l` in a block is a compile error (\"an expression statement must be a call\", hint `$ `); also after a header colon on the same line: `for f in fs: $ rm @(f)` (xonsh guesses there too: `if x: ls` runs `ls`)."
 reasons = ["intent"]
 decisions = [94]
 status = "mvp"
-tag = "open"
+tag = "PO"
 
 [[row]]
 domain = "modes"
@@ -120,11 +120,11 @@ tag = "PO"
 domain = "modes"
 topic = "`@`"
 xonsh = "the session object (\"conch\": `@.env`, `@.imp`, `@.lastcmd`), `@(…)`, matmul, decorators"
-xoxo = "`@ ` = Python mode, `@(…)` = Python value, `@name` = decorator, matmul after an operand. No conch [open, notes]."
-reasons = ["intent"]
-decisions = []
-status = "open"
-tag = "open"
+xoxo = "`@ ` = Python mode, `@(…)` = Python value, `@name` = decorator, matmul after an operand, `@.` = xoxo's session object: `@.env`, `@.imp`, `@.lastcmd` only (not xonsh's `XSH`: `@.ctx`, `@.shell`… are errors)."
+reasons = ["intent", "runtime"]
+decisions = [119]
+status = "later"
+tag = "PO-via-agent"
 
 [[row]]
 domain = "modes"
@@ -634,11 +634,11 @@ status = "mvp"
 domain = "env"
 topic = "temporary change"
 xonsh = "`with @.env.swap(FOO=1):`"
-xoxo = "no syntax; `__xonsh__.env.swap(…)` works because xonsh links `__xonsh__` into builtins [open, notes]"
+xoxo = "`with @.env.swap(FOO=1):`, xoxo's own (restores the previous values on exit); until then `__xonsh__.env.swap(…)` happens to work (xonsh links `__xonsh__` into builtins; undocumented)"
 reasons = ["runtime"]
-decisions = []
-status = "open"
-tag = "open"
+decisions = [119]
+status = "later"
+tag = "PO"
 
 [[row]]
 domain = "env"
@@ -795,11 +795,11 @@ status = "no"
 domain = "python"
 topic = "Inline import `@.imp.json`"
 xonsh = "yes"
-xoxo = "[open, notes]"
-reasons = ["simplicity"]
-decisions = []
-status = "open"
-tag = "open"
+xoxo = "same (`@.imp.json.dumps(x)`)"
+reasons = ["intent"]
+decisions = [119]
+status = "later"
+tag = "PO"
 
 [[row]]
 domain = "python"

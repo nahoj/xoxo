@@ -47,11 +47,11 @@ A row marked `[later]`, `[no]` or `[open]` in its text is not built.
 |---|---|---|---|---|---|
 | Choosing Python vs subprocess | Per line, by context: if the names of an expression are not defined variables, try subprocess mode; fall back to Python (`ls = 44` turns `ls -l` into arithmetic). | Lexical, never depends on runtime state: top level is U (Unix), blocks are P (Python); `$ ` and `@ ` switch explicitly (SPEC §1–§2). | intent |  |  |
 | Python statement at top level | just works | Starts with a Python keyword (`import`, `for`, `if`, `def`, `with`, …), a decorator, `NAME = …` / `$NAME = …` / `d[k] += …`, or a first word containing `(` (`print(x)`, `$PATH.append(p)`) → P. Anything else (`x`, `x + 1`, `[a, b]`) needs `@ `. | intent | #41 | [PO] |
-| Command inside a block | just works (`ls -l` in a `for` body) | needs `$ ` (`    $ ls -l`); a bare `ls -l` in a block is a compile error ("an expression statement must be a call", hint `$ `); also after a header colon on the same line: `for f in fs: $ rm @(f)` (xonsh guesses there too: `if x: ls` runs `ls`). Interim, to confirm: the mode after a colon is P, as on the next line. | intent | #94 | [open] |
+| Command inside a block | just works (`ls -l` in a `for` body) | needs `$ ` (`    $ ls -l`); a bare `ls -l` in a block is a compile error ("an expression statement must be a call", hint `$ `); also after a header colon on the same line: `for f in fs: $ rm @(f)` (xonsh guesses there too: `if x: ls` runs `ls`). | intent | #94 | [PO] |
 | Commands named like keywords | `type`, `import`… guessed (`$XONSH_BUILTINS_TO_CMD`) | always P at statement start; run them with `$ type ls`. `and as in is or` are not keywords there, so `as -o x.o x.s` runs. | intent | #20 | [agent] |
 | Explicit forms | `$(…)` `!(…)` `$[…]` `![…]` `@(…)` `@$(…)` `${…}` | `$(…)` `![…]` `!(…)` `@(…)`, with capture flags (`$(-e …)`, `![-o …]`); open forms `$ L` and `@ X` (no closing bracket; only where nothing can follow, SPEC §7) | intent |  |  |
 | Several statements on a line | Python rules | `;` separates statements; the next one starts in the mode of the previous one: `@ x = 3; x + 1` is P throughout, `ls; cd src` U throughout. | intent | #53 | [PO] |
-| `@` | the session object ("conch": `@.env`, `@.imp`, `@.lastcmd`), `@(…)`, matmul, decorators | `@ ` = Python mode, `@(…)` = Python value, `@name` = decorator, matmul after an operand. No conch [open, notes]. | intent |  | [open] |
+| `@` | the session object ("conch": `@.env`, `@.imp`, `@.lastcmd`), `@(…)`, matmul, decorators | `@ ` = Python mode, `@(…)` = Python value, `@name` = decorator, matmul after an operand, `@.` = xoxo's session object: `@.env`, `@.imp`, `@.lastcmd` only (not xonsh's `XSH`: `@.ctx`, `@.shell`… are errors). | intent, runtime | #119 | [PO-via-agent] |
 | Prompt | `@ ` | `xoxo$ ` by default (configurable); docs write examples after `$ `, which pastes as the U sigil | intent | #60 | [PO] |
 
 Copying from xonsh's own documentation: its examples are written after a `@ ` prompt, and `@ expr` happens to be xoxo's Python form, so most Python-mode examples work as pasted.
@@ -133,7 +133,7 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 | typed values (`$PATH` is a list, `*PATH`/`*DIRS` are `EnvPath`) | yes | same: the values live in xonsh's `Env` | runtime |  |  |
 | unset in Python | `KeyError` | `KeyError` | python |  |  |
 | `NAME=value` alone | – | error: write `$NAME = "value"` | robustness |  |  |
-| temporary change | `with @.env.swap(FOO=1):` | no syntax; `__xonsh__.env.swap(…)` works because xonsh links `__xonsh__` into builtins [open, notes] | runtime |  | [open] |
+| temporary change | `with @.env.swap(FOO=1):` | `with @.env.swap(FOO=1):`, xoxo's own (restores the previous values on exit); until then `__xonsh__.env.swap(…)` happens to work (xonsh links `__xonsh__` into builtins; undocumented) | runtime | #119 | [PO] |
 | documentation | `$VAR?`, `@.env.help(…)` | shown by completion after `$` | intent |  |  |
 
 
@@ -162,7 +162,7 @@ P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)
 | Path literals `p"…"` | yes | [no] for now (`Path("…")`) | simplicity |  |  |
 | Help `x?`, `x??` | yes | [no] | simplicity |  |  |
 | Macros `f!(…)`, `with! …` | yes | [no] | simplicity |  |  |
-| Inline import `@.imp.json` | yes | [open, notes] | simplicity |  | [open] |
+| Inline import `@.imp.json` | yes | same (`@.imp.json.dumps(x)`) | intent | #119 | [PO] |
 | One-line nested blocks | a syntax error (one compound statement per line, as Python) | `with open(p) as fh: for line in fh: print(line)`. A clause on the next line lines up with its header as in Python (`if a: for f in fs: g(f)` ⏎ `else:` is the `if`'s, `      else:` the loop's; after `@ if`, at the column of `if`); on the same line it takes the innermost header that can (`if a: if b: x() else: y()`); a block after such a line is indented past its header's column (S§2) | intent | #91 #92 #102 #103 #104 #105 | [open] |
 | Arrow lambdas `x => …` | – | [later] | intent | #39 |  |
 | `&&`/`\|\|` in Python | `and`/`or` | syntax error with hint | robustness |  |  |
