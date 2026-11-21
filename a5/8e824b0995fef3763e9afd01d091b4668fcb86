@@ -1,0 +1,43 @@
+.gitignore
+  s_554cc3a293f64d::t_960449b0292807 8
+project/STATUS.md
+  s_554cc3a293f64d::t_60e6c850cb34ec 29-30
+  s_554cc3a293f64d::t_eba830b27f3cb4 3,14,21
+  s_554cc3a293f64d::t_40e9b2ee0df3d8 4-8
+  s_554cc3a293f64d::t_f51665e882a0de 22,26
+project/TASKS.md
+  s_554cc3a293f64d::t_60e6c850cb34ec 46-49
+  s_554cc3a293f64d::t_cbfdca8186ef35 513-516,520-521,542
+  s_554cc3a293f64d::t_a15a56cc2cf44c 66
+  s_554cc3a293f64d::t_e662c0941e9325 10-13,65,107-112,435-512,517-519,522-526
+  s_554cc3a293f64d::t_7b35164c0e8893 20-21
+  s_554cc3a293f64d::t_c3d1b67f5d105a 113-116
+  s_554cc3a293f64d::t_f60ea97dd0d8ae 527
+tools/test.py
+  s_554cc3a293f64d::t_f9f0dabdcf86d6 44-52
+docs/differences_from_bash.md
+  s_554cc3a293f64d::t_0d7f3657c11ca8 118-119
+project/ARCHITECTURE.md
+  s_554cc3a293f64d::t_6adcd46557e8a0 2609-2611,2622-2625
+  s_554cc3a293f64d::t_ab6eb1687f77d7 3247-3248
+  s_554cc3a293f64d::t_94eaf40136a318 63-65,1722-1726,2977,3114-3120,3245-3246,3249-3250
+  s_554cc3a293f64d::t_60e6c850cb34ec 3251-3260
+tests/e2e/test_complete.py
+  s_554cc3a293f64d::t_5b8d22206e8dc2 142,147,150-151,155,161,163
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a58e824b0995fef3763e9afd01d091b4668fcb86",
+  "prompts": {},
+  "sessions": {
+    "s_554cc3a293f64d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2132a768-169d-4fb5-8ac6-ef01068bda5c",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
