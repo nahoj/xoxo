@@ -31,6 +31,7 @@ ROWS = [
     ("declare", False, MOVED),
     ("typeset", False, MOVED),
     ("set", False, "a script already stops at a failed command (SPEC §9.2)"),
+    ("select", False, "no `select`: print the choices, then `input()`"),
     ("xreset", False, REMOVED),
     ("timeit", False, REMOVED),
     ("source-cmd", False, REMOVED),
@@ -56,6 +57,7 @@ ROWS = [
     ("}", False, None),
     # a Python name wins over the table of known shell words
     ("export", True, "`export` is a Python name: `@ export` for its value"),
+    ("select", True, "`select` is a Python name: `@ select` for its value"),
     ("print", False, None),  # a builtin, not a key of the namespace
     ("my-cmd", True, None),  # not an identifier
 ]

@@ -1682,6 +1682,8 @@ per-keystroke paths (scanner, `status()`, highlighting, completion) are untouche
 | `cat <<EOF` (`<<` glued to a word, or `<<-`) | "`<` needs a target" | no heredocs | `cat <<< """…"""` (a triple-quoted string may span lines) |
 | `echo ${#HOME}` | "malformed `${…}`", or "`$` must be followed by …" | `${#NAME}` is bash's length | `@(len($HOME))` |
 | `type ls` (`type` and words, no `=`: Python's soft keyword) | "invalid syntax" | `type` starts a Python type alias | `which ls` says what a name runs |
+| `for (( i=0; i<3; i++ )); do …; done` (`for ((`, then `; do` or `do` on the next line) | "Maybe you meant '=='" | bash's `for … do … done` is not xoxo | `for i in range(…): …` (the name from `(( NAME=`) |
+| `select x in a b; do …; done` | `select` not found | (the not-found line) | no `select`: print the choices, then `input()` |
 | `until false; do …; done` | `until` not found | (the not-found line) | `while not $ false: …` |
 | `function g { … }` reaching the backend | `function` not found | (the not-found line) | `def g(): $ …` |
 | `[[ -f x ]]` | `[[` not found | (the not-found line) | `test -f x` or `[ -f x ]` |
@@ -1706,8 +1708,8 @@ command from the rest of the `do` line, else `…`). A header whose condition is
 or `[[ … ]]` and has no colon gets it with no `then`/`do` at all (the prompt's case;
 `[ a ] and [ b ]` and `[a, b]` are not that shape). A line that starts with a pattern
 (`a)`, `(a)`, `*)`) under a `case WORD in` line (at most 50 lines up, no `esac`
-between) gets the `case` row at its own span. Still open (T15.0c): `for (( i=0; …; i++ ))`
-gets Python's "Maybe you meant '=='", `select` no hint. `$(( 1 + 2 ))` (blanks): T15.0b,
+between) gets the `case` row at its own span. Built by T15.0c: `for (( … ))` (the `for` row) and `select`
+(a not-found hint). `$(( 1 + 2 ))` (blanks): T15.0b,
 dropped: T15.4 makes `$((` a scanner error, decision 111. Accepted as built: the spans
 (the error's own, but the bash word for heredocs, `${#NAME}` and `type`),
 `function g { … }` through the not-found line, the hints' wording.

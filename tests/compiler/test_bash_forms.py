@@ -89,6 +89,11 @@ ROWS = [
         CASE,
         '`match m:` then `case "*": …` on the next lines',
     ),
+    # for (( … )) (T15.0c)
+    ("for (( i=0; i<3; i++ )); do echo $i; done", FOR, "for i in range(…): …"),
+    ("for ((k = 1; k < 9; k++))\ndo\n  echo $k\ndone", FOR, "for k in range(…): …"),
+    ("if x:\n    for ((;;)); do break; done", FOR, "for i in range(…): …"),
+    ("x = 1\nfor (( n=2; n<5; n++ ))\ndo echo $n; done", FOR, "for n in range(…): …"),
     # functions
     ("function g() { echo hi; }", FUNCTION, "def g(): $ echo hi"),
     ("g() { echo hi; }", FUNCTION, "def g(): $ echo hi"),
@@ -128,6 +133,7 @@ NEAR_MISSES_COMPILE = [
     'echo "a; then"',
     "type X = int",
     "type X[T] = list[T]",
+    "for (x) in y: pass",
     "for f in fs:\n    pass\nthen = 1",
 ]
 
@@ -143,6 +149,7 @@ NEAR_MISSES_ERROR = [
     ("for f in fs\nx = 1", "expected ':'"),
     ("if [a, b]", None),
     ("if x\nthence()", None),
+    ("for ((x)) in y\nx = 1", None),
     ("while [ x ] :\n  pass\nx = [", None),
     ("case $x in\nesac\nfast) ls", "unexpected `)`"),
     ("x = 1\ncase $x in\nesac\nprint(1))", "unmatched `)`"),

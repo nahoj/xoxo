@@ -210,6 +210,27 @@ def _for(line: str, start: int, next_line: str) -> Found | None:
     )
 
 
+def _for_arithmetic(line: str, start: int, next_line: str) -> Found | None:
+    """``for (( i=0; i<3; i++ )); do``: bash's counting loop."""
+    match = re.match(r"for\s*(\(\(.*)", line[start:])
+    if not match:
+        return None
+    cut = _split_at(match[1], "do")
+    if cut is None and (
+        _header_colon(match[1])
+        or not _opens(next_line, "do")
+        or next(_top_level(match[1].strip()), None) is not None
+    ):
+        return None
+    head = match[1] if cut is None else cut[0]
+    name = re.match(r"\(\(\s*(\w+)\s*=(?!=)", head)
+    return (
+        "bash's `for … do … done` is not xoxo",
+        f"for {name[1] if name else 'i'} in range(…): …",
+        None,
+    )
+
+
 def _while(line: str, start: int, next_line: str) -> Found | None:
     match = re.match(r"while\s+(.*)", line[start:])
     if not match:
@@ -325,6 +346,7 @@ def _type(line: str, start: int, next_line: str) -> Found | None:
 
 _STATEMENT_FORMS: tuple[Recogniser, ...] = (
     _for,
+    _for_arithmetic,
     _while,
     _if,
     _case,
