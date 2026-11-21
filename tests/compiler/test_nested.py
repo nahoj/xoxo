@@ -23,7 +23,16 @@ from xoxo.compiler.lower import lower_module
 from xoxo.compiler.posmap import PosMap
 from xoxo.compiler.prewrite import PLACEHOLDER, Rewritten, _emit, _text, rewrite
 from xoxo.syntax import SourceFile, XoxoSyntaxError, parse
-from xoxo.syntax.nodes import Guard, Hole, Nest, Pipe, PRegion, Reindent, Text
+from xoxo.syntax.nodes import (
+    Guard,
+    Hole,
+    Nest,
+    Pipe,
+    PRegion,
+    Reindent,
+    Session,
+    Text,
+)
 from xoxo.syntax.source import Span
 
 # --- no nest point, no change ---------------------------------------------------------
@@ -47,6 +56,8 @@ def old_rewrite(region: PRegion, names: Any) -> Rewritten:
                 _emit(posmap, parts, f"| {abi.PIPE_SENTINELS[op]} |{tail}", span)
             case Guard(span=span):
                 _emit(posmap, parts, f"{abi.PAREN}(", span)
+            case Session(span=span):
+                _emit(posmap, parts, abi.SESSION, span)
             case Hole():
                 name = PLACEHOLDER.format(next(names))
                 holes[name] = piece

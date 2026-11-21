@@ -13,7 +13,16 @@ from dataclasses import dataclass
 
 from xoxo.compiler import abi
 from xoxo.compiler.posmap import PosMap
-from xoxo.syntax.nodes import Guard, Hole, Nest, Pipe, PRegion, Reindent, Text
+from xoxo.syntax.nodes import (
+    Guard,
+    Hole,
+    Nest,
+    Pipe,
+    PRegion,
+    Reindent,
+    Session,
+    Text,
+)
 from xoxo.syntax.source import Span
 
 PLACEHOLDER = "__xh{}__"
@@ -46,6 +55,8 @@ def rewrite(region: PRegion, names: Iterator[int]) -> Rewritten:
                 sentinel = abi.PIPE_SENTINELS[op]
                 tail = " " if op == "|$" else ""
                 _emit(posmap, parts, f"| {sentinel} |{tail}", span)
+            case Session(span=span):
+                _emit(posmap, parts, abi.SESSION, span)
             case Guard(span=span):
                 _emit(posmap, parts, f"{abi.PAREN}(", span)
             case Nest(span=span, indent=indent):

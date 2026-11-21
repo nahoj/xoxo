@@ -60,7 +60,20 @@ PIPE_ROWS = [
 ]  # fmt: skip
 
 
-@pytest.mark.parametrize(("text", "expected", "expected_holes"), [*ROWS, *PIPE_ROWS])
+# `@.` (T16.1): the `@` becomes the name of the session object, the rest is copied
+SESSION_ROWS = [
+    ("@.env['X'] = 'c-t'", "__xoxo_at__.env['X'] = 'c-t'", {}),
+    ("x = @.env.get('HOME')", "x = __xoxo_at__.env.get('HOME')", {}),
+    ("@ f(@.lastcmd, $X)", "f(__xoxo_at__.lastcmd, __xh0__)", {"__xh0__": "$X"}),
+    ("@@.imp.functools.cache\ndef f(): pass", "@__xoxo_at__.imp.functools.cache\ndef f(): pass", {}),
+    ("@ a @.5", "a @.5", {}),
+    ("@ x |> @.imp.json.loads", "x | __xoxo_vp__ | __xoxo_at__.imp.json.loads", {}),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("text", "expected", "expected_holes"), [*ROWS, *PIPE_ROWS, *SESSION_ROWS]
+)
 def test_rewrite(text: str, expected: str, expected_holes: dict[str, str]) -> None:
     result = rewritten(text)
     assert (result.text, holes(result)) == (expected, expected_holes)
@@ -115,3 +128,11 @@ def test_the_map_leads_back_to_the_source_through_pipes() -> None:
     assert result.posmap.to_source(4) == 4  # the sentinel stands for `|>`
     assert result.posmap.to_source(result.text.index("__xoxo_it__")) == 7  # the dot
     assert result.posmap.to_source(len(result.text) - 1) == 8  # `a`
+
+
+def test_the_map_leads_back_to_the_source_through_the_session_name() -> None:
+    result = rewritten("@.env['X'] = 1")
+    assert result.text == "__xoxo_at__.env['X'] = 1"
+    assert result.posmap.to_source(0) == 0  # the name stands for the `@`
+    assert result.posmap.to_source(len("__xoxo_at__")) == 1  # the dot
+    assert result.posmap.to_source(len("__xoxo_at__.env")) == len("@.env")

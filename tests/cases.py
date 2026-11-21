@@ -90,6 +90,9 @@ MIXED = [
     'echo "a$(echo "b$(ls |> f)")"',
     "x: int = 1",
     "if $ scp host: x",
+    "@.env['X'] = 'c-t'\nx = @.env.get('HOME') @ y\n",
+    "@@.imp.functools.cache\ndef f(): return f(@.lastcmd, a @.5)\n",
+    "echo @.env @(@.env['X']) user@.host",
 ]
 ALL = [*SPEC_14, *SPEC_12, *MIXED]
 

@@ -7,8 +7,10 @@ import signal
 from functools import partial
 from types import FrameType
 
+from xoxo.compiler import abi
 from xoxo.config import config, rc_path
 from xoxo.runtime import Session
+from xoxo.runtime.at_session import AtSession
 from xoxo.runtime.types import Result
 from xoxo.runtime.xonsh_backend import XonshBackend
 from xoxo.shell.colors import print_tokens
@@ -35,7 +37,8 @@ def start_session(*, interactive: bool, rc: bool) -> Session:
     backend.define_builtin("shopt", shopt)
     atexit.register(session.close)
     try:
-        namespace["__xoxo__"] = session.ops
+        namespace[abi.OPS] = session.ops
+        namespace[abi.SESSION] = AtSession(backend, lambda: session.last_result)
         install_exit_signals(session, hang_up_jobs=interactive)
         if interactive:
             session.interactive = True

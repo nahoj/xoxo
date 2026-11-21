@@ -187,6 +187,31 @@ and comparisons. Elsewhere use `![…]`.
 
 SPEC §7.
 
+### The session object `@.` [PO-via-agent]
+
+`@.` followed by a name, where a Python value can start, is xoxo's session object. It
+has three attributes, in xonsh's spelling:
+
+- `@.env`: the environment, as a mapping (`[]`, `get`, `in`, `del`). `@.env.swap(A=1)`
+  is a context manager that restores the previous values on exit, also after an
+  exception, and removes a name that was unset. `@.env.help("PATH")` prints the
+  documentation of a variable.
+- `@.imp`: inline import, `@.imp.json.dumps(x)`, `@.imp.os.path.join(a, b)`. A
+  submodule is imported when it is missing (`@.imp.xml.etree.ElementTree`).
+- `@.lastcmd`: the result of the last command, the same object as `$?`.
+
+Nothing else: `@.ctx`, `@.shell` and the other names of xonsh's session are errors that
+say so. After a value, `@` is still a matrix product (`a @.5` is `a @ 0.5`). A
+statement may start with `@.` (`@.env["X"] = "1"`), and a decorator may be
+`@@.imp.functools.cache`. In a command's words `@` is plain text (`echo @.env` prints
+`@.env`).
+
+    @.env["EDITOR"] = "vi"
+    with @.env.swap(LC_ALL="C"):
+        $ sort data.txt
+
+SPEC §2, §6.
+
 ### Values are shown at the prompt [agent]
 
 At the prompt a Python expression that is not `None` is displayed; a command shows

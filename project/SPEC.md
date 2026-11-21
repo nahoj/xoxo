@@ -102,6 +102,7 @@ A program is a sequence of statements separated by newlines or `;`.
 | `$ ` | a U statement |
 | `@ ` | a P statement |
 | `@name` (decorator line, nothing after it) | P |
+| `@.name` (§6.5) | P |
 | `WORD = …`, `WORD += …` etc. (`OPEN-1`) | a P assignment |
 | a Python keyword (list below) | P |
 | a first word containing an unquoted `(` other than in `$(`, `@(`, or starting with `![` | P |
@@ -150,7 +151,9 @@ A U statement is a `list` (§3.1). `$ L` as a statement is the same as `L` in
 U mode.
 
 A decorator line starts with `@` immediately followed by a name, and ends
-after the decorator expression, as in Python. `@name` followed by more text
+after the decorator expression, as in Python. The expression may itself start
+with `@.` (§6.5): `@@.imp.functools.cache` is the decorator `@.imp.functools.cache`
+(`@@` alone on the first line of a file is still the default switch below). `@name` followed by more text
 on the same line is an error: it is how xonsh writes its decorator aliases
 (`@thread cmd`, `@json curl …`), which xoxo does not have; the hint gives the
 xoxo form (a value pipe such as `curl … |> json.loads`, or nothing for
@@ -724,6 +727,29 @@ every difference from xonsh visible to a user.
 between commands, decorator aliases (§2), the `e>o` family of redirections
 (errors, §5.4), extended globs (`*.@(py|md)`: `@(` is always Python; use braces
 or one glob per pattern).
+
+### 6.5 The session object `@.`
+
+`@.` followed by a name, where a Python operand starts (after `=`, `(`, `,`, an
+operator, `return`, `|>`, inside `@(…)`, in an f-string field, after `@ `), is xoxo's
+session object, in the spelling that xonsh uses. It has three attributes:
+
+- `env`: the environment as a mapping: `[]`, `get`, `in`, `del`, iteration.
+  `swap(**values)` is a context manager that sets the values and, on exit (also after an
+  exception), restores the previous ones or removes the names that were unset.
+  `help(name)` prints what the runtime documents about the variable.
+- `imp`: inline import: `@.imp.json.dumps(x)`, `@.imp.os.path.join(a, b)`. The attribute
+  is the module that `importlib.import_module` gives; a missing attribute of a module is
+  its submodule, imported on the spot (`@.imp.xml.etree.ElementTree`).
+- `lastcmd`: the `Result` of the last command, the object that `$?` is.
+
+Any other attribute is an `AttributeError` that names the three; for xonsh's own
+(`ctx`, `shell`, `execer`, `history`, `aliases`, `builtins`, `commands_cache`,
+`subproc_captured_*`, …) it also says that xoxo does not expose xonsh's session.
+
+After an operand `@` is the matrix product (`a @.5` is `a @ 0.5`, as in Python). A
+statement that starts with `@.` is P (§2). In a U word `@` is a plain character,
+except in `@(`: `echo @.env` prints `@.env`; in `"…"` nothing changes.
 
 
 ## 7. Where things end

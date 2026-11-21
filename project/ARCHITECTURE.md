@@ -63,6 +63,7 @@ T15.5 (2026-11-20, the builtins in one place): §5.1, §5.2, §5.3, §10.6, §17
 After the M15 review (2026-11-21, M15 accepted; fixes T16.0a–c): §11 ("Bash forms": a
 lone `for`/`while` header, T16.0c), §13.10 (insertion from the alternative's start
 accepted; a dotted literal group, T16.0a), §17 (109 settled), §18, §20.
+T16.1 (2026-11-22, `@.`): §5.2, §5.3, §6.1, §6.2, §7.3, §7.4, §9.2, §10.7, §13.5, §17 (119).
 
 This document is the input for the build plan. It fixes the module layout, the data
 structures, the seams and the interim answers to the spec's open questions (§17). Where
@@ -326,7 +327,8 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
   lines), `runtime.xonsh_jobtable`, `xonsh`. `runtime.xonsh_jobtable`: `xonsh` only.
   Each is imported by `xonsh_backend` (and `xonsh_jobtable` also by `xonsh_builtins`)
   and by nothing else: `tests/test_layers.py` keeps the seam closed (`RESTRICTED`).
-- `completion`: `syntax`, `runtime.types` (for `Result` attributes), `config` (timeouts,
+- `completion`: `syntax`, `runtime.types` (for `Result` attributes), `runtime.at_session`
+  (the classes behind `@.`, for the names they offer), `config` (timeouts,
   `carapace`, `jedi`), stdlib. It reads
   runtime data through `completion.sources.Sources` (§13.2), never through xonsh.
 - `shell`: everything. `shell.startup` is the only code that instantiates
@@ -361,7 +363,7 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `syntax.diagnostics` | errors | `Diagnostic(span, message, hint)`, `XoxoSyntaxError(diagnostic, src)` with `.render() -> str` | source |
 | `syntax.sexpr` | AST printer | `sexpr(node) -> str` (one-line s-expression; parser tests, `--dump ast`) | nodes |
 | `compiler` (`__init__`) | facade | `compile_xoxo(src: SourceFile, *, interactive: bool) -> CodeType` (registers source in `linecache` and in a registry of xoxo sources); `source_of(filename) -> SourceFile \| None` (for error carets, §11) | all of compiler |
-| `compiler.abi` | names used by generated code | `OPS = "__xoxo__"`, method name constants | – |
+| `compiler.abi` | names used by generated code | `OPS = "__xoxo__"`, `SESSION = "__xoxo_at__"` (T16.1: the object `@.` stands for, bound next to `OPS` by `start_session`), method name constants | – |
 | `compiler.posmap` | rewritten → source positions | `PosMap` (`copy`, `replace`, `to_source`), `remap(tree, posmap, rewritten, src)`, `map_syntax_error(err, posmap, rewritten, src, names)`, `source_syntax_error(err, src)` (for `compile()`) | source |
 | `compiler.prewrite` | P region → Python text | `rewrite(region: PRegion, names: Iterator[int]) -> Rewritten(text, holes: dict[str, Hole], posmap)` (value pipes and guards as the sentinel rows of §9.2; `Rewritten.pipes` is read by no module, removed in T7.0b); `PLACEHOLDER`, `PLACEHOLDER_RE` (the one definition of `__xh{n}__`) | nodes, posmap |
 | `compiler.lower` | P regions to Python AST (M5) | `lower_module(mod: Module, src, *, interactive) -> ast.Module`; decides display, the effect rule and `O.check` wrapping per statement (§9.5) | prewrite, posmap, lower_u, vpipes, nodes, abi, checks |
@@ -370,6 +372,7 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `compiler.checks` | static rules on Python AST | `check_effect(stmt)`, `check_function_side(expr)` (no `await`/`yield`/`:=`), `free_it(expr) -> bool` | – |
 | `runtime.types` | values crossing the seam and visible to users | `Command`, `Redirect`, `Result`, `NotCapturedError`, `Job`, `CommandError`, `ExpansionError`, `RedirectError` (§6.4) | – |
 | `runtime.backend` | **the seam** | `Backend`, `Proc` protocols (§10.5); M8 (T8.0a): `Proc.not_found` | types |
+| `runtime.at_session` | the object behind `@.` (T16.1, §10.7) | `AtSession(backend, last)`: `.env` (`EnvView`: a mutable mapping over `Backend.env`, `.swap(**values)`, `.help(name)`), `.imp` (`InlineImporter`: `importlib.import_module`, then attributes, a missing one imported as a submodule), `.lastcmd` (`last()`); `ATTRIBUTES`; any other attribute is an `AttributeError` that names these three | backend, types |
 | `runtime.session` | per-process state | `Session(backend, namespace)`: `.last_result`, `.ops`, `.interactive`, `.background` (`runtime.jobs.BackgroundJobs`) | backend, ops |
 | `runtime.jobs` | job lines (M7) | `BackgroundJobs` (`.add(number, proc, cmd)`, `.reap(backend) -> lines`), `notice_line(number, mark, code, cmd)`, `status_text(code)` (bash's words); T8.0b: the lines of `jobs`, `fg`, `bg` | backend |
 | `runtime.command_builtin` | the rules of `command` (T15.5, decision 114) | `through(argv, builtins, locate) -> (argv, missing)`, `kind_of(name, builtins, aliases, locate)`, `answer(args, kind) -> (out, err, status)`: bash's `-v`/`-V` words; stdlib only, tested without xonsh | – |
@@ -433,6 +436,7 @@ class Tok(Enum):
     # open forms and sigils
     OPEN_U, OPEN_P                 # `$ `, `@ ` (sigil + whitespace)
     DECORATOR_AT                   # `@` directly followed by a name at statement start
+    SESSION                        # the `@` of `@.name` where a Python operand starts (T16.1)
     FILE_DEFAULT_P                 # `@@` as first statement of a file
     # U operators
     PIPE, PIPE_AMP, AND_AND, OR_OR, BANG
@@ -532,7 +536,7 @@ Every node has `span: Span`. U nodes are structured; P text stays text with hole
 ```python
 # --- P side --------------------------------------------------------------------------
 class PRegion:                     # Python source with holes for xoxo forms
-    pieces: tuple[Text | Hole | Pipe | Guard | Nest | Reindent, ...]  # Nest: M9,
+    pieces: tuple[Text | Hole | Pipe | Guard | Nest | Reindent | Session, ...]  # Nest: M9,
                                    # Reindent: T12.3 (built); in a `module` region only
     kind: Literal["module", "expr"]
     ends_in_u: bool = True         # (M6) a list operand: its value is a command's, not
@@ -546,6 +550,8 @@ class Hole:
 class Pipe:                        # (M6) a value pipe operator: `span`, `op`
     op: Literal["|>", "<|", "|$"]  # `|$` is followed by Hole(UPipeRHS); a Pipe that
                                    # ends a line spans the newline and the next indent
+class Session:                     # (T16.1) the `@` of `@.name`: `span` is the `@`;
+    span: Span                     # prewrite: `abi.SESSION`; the `.name` is Text
 class Guard:                       # (M6) a P `(` whose bracket holds a Pipe at its own
     span: Span                     # depth (`(x |> f) | y`); prewrite: `__xoxo_paren__(`
 class Nest:                        # (M9) the blanks (and a backslash-newline) between a
@@ -744,6 +750,9 @@ matching frame. Rules, tried in order:
 1. `$` + whitespace → U (`OPEN_U`). `@` + whitespace → P (`OPEN_P`).
 2. `@@` alone as the first statement of a file → `FILE_DEFAULT_P`; anywhere else, ERROR
    (§17 OPEN-F).
+2b. `@.` + a name → P, no sigil (`@.env['X'] = 'c-t'`; S§6.5): a row before the
+   assignment rule. `@@.` + a name → a decorator line (rule 3) whose expression starts
+   with `@.`; `@@` alone stays rule 2.
 3. `@` + identifier → decorator line, P. After the decorator expression (a dotted name,
    then optionally one balanced `(…)`), anything but end of line or a comment is an
    ERROR whose hint gives the xoxo form (decision 58: `@thread cmd` → `cmd`,
@@ -880,6 +889,13 @@ spec).
   That statement may itself be a compound statement (S§2 one-line blocks, M9); its
   header colon is found the same way.
 - `@` after an operand is Python's matrix multiplication. `@(` in P is not special.
+- `@.` + a name (or the end of the text, for completion) where a Python operand starts is
+  one `SESSION` token for the `@`; the `.` and the name stay `PY` text (T16.1, S§6.5).
+  "Where an operand starts" is read from the token before (`PFrame.after`): none (the
+  start of a region or a bracket), `@ `, a decorator's `@`, `(`, `[`, `{`, a value pipe,
+  a Python operator, or a keyword other than `True`, `False`, `None`. After a name, a
+  number, a string, a closing bracket, `...`, a `$NAME` or another form, `@` stays the
+  matrix product (`a @.5`). `$NAME` and `@.` in an f-string field are scanned as forms.
 - `=>`: recognized and reported "arrow lambdas: not implemented yet" (§18).
 
 ### 7.5 U text
@@ -1167,6 +1183,7 @@ For each `PRegion`, build Python text from its pieces:
 | a newline continued by a trailing value pipe | a space |
 | `Nest(span, indent)` (M9; T12.3 dropped M9's `depth`) | `"\n" + indent` (M9: `"\n" + "\t" * depth + indent`) |
 | `Reindent(span, indent)` (T12.3; M9's `Shift(span, depth)` gave `"\t" * depth`) | `indent` |
+| `Session(span)` (T16.1: the `@` of `@.`) | `abi.SESSION` (`__xoxo_at__`), the `.name` after it is copied |
 
 Every emitted piece records a segment `(new_offset, src_offset, src_len, new_len)` in a
 `PosMap`. Then `ast.parse(text, mode="exec" | "eval")`. A `SyntaxError` is mapped back
@@ -1633,6 +1650,19 @@ each redirect tuple form above, `XSH.exit`, `DIRSTACK`, `_setup_controlling_term
 command of a `hiddenobject` pipeline inherits fd 1", the dup orders of decision 28 and
 the refusals of decision 46 (when xonsh starts accepting one, the parser check can go).
 
+
+### 10.7 `@.` (`runtime.at_session`, T16.1, decision 119)
+
+`start_session` binds `AtSession(backend, lambda: session.last_result)` as `__xoxo_at__`
+next to `__xoxo__`; the scanner reads `@.name` (§7.4), the parser makes the `@` a
+`Session` piece and `prewrite` writes `__xoxo_at__` for it (§9.2), so the generated code
+is plain attribute access. The module imports `Backend` and `Result` only: no xonsh
+object is reachable from `@.` (the `xreset` row, principle 3). `lastcmd` is the same
+object as `$?` (`Ops.last()`). `EnvView` is a `MutableMapping` over `Backend.env`;
+`swap` records the previous values (or their absence) and restores them in a `finally`.
+`InlineImporter` returns a thin module proxy (`__getattr__` only) so that
+`@.imp.xml.etree.ElementTree` works without a prior `import xml.etree`; attributes that
+are modules stay proxied. Completion (§13.5) knows these classes statically.
 
 ## 11. Errors and source positions
 
@@ -2270,6 +2300,12 @@ marker `carapace: timed out` / `carapace: failed` (criterion P4); a missing bina
   never an automatic `(` or `[`.
 - A chain whose first name is not defined (`x = os.pa⇥` without `import os`) gives the
   marker "python: `os` is not defined, so its attributes are unknown" (T7.9).
+- `@.` (T16.1): after `@.` the base is `Typed(AtSession)` (`env`, `imp`, `lastcmd`);
+  `@.env.` is `Typed(EnvView)`, `@.lastcmd.` is `Typed(Result)`, `@.imp.` and
+  `@.imp.os.` are `Module` bases (module names; the members of an imported module).
+  In the string of `@.env['` and `@.env.get('` the context is `EnvVar`: the variable
+  names, as after `$`. Any longer chain (`@.lastcmd.out.`, `@.env.get(…).`) is the shadow
+  of its expression (§13.9): the `@` is a placeholder declared `AtSession`.
 
 ### 13.6 Ranking and insertion (`completion.rank`, `completion.quoting`)
 
@@ -2985,7 +3021,7 @@ spec). Everything is chosen to be cheap to change later.
 | 116 | A glob with no match | S§5.3, decision 109 (d) (T15.6, the PO, 2026-11-20/21); `docs/language.md`, `docs/config.md`, `../docs/differences_from_xonsh.toml` | `config.failglob`, `True` by default (bash's `failglob`): an error; in a word with braces a glob with no match is dropped, and the word fails only when none of its globs matches (quoted and glob-free alternatives do not count). `False`: passed as typed, as in bash and xonsh. The runtime reads the option through `Session.options` (an `Options` protocol, `DefaultOptions` outside the shell); `start_session` sets it to `xoxo.config.config`, read at each expansion, so a script can switch it on. | Error over surprise (principle 5), with bash's behaviour one setting away; the PO first chose bash's default, then the error (2026-11-21). Dropping in brace words keeps `*.{py,md}` usable, as zsh does not. `Session.options` keeps `runtime` from importing `xoxo.config` (A§5.2). | no (PO) |
 | 117 | `shopt` | S§13 (T15.7, the PO, 2026-11-21); A§10.5; `docs/config.md`, `docs/differences_from_bash.md`, `../docs/differences_from_xonsh.toml` | `shopt` over the boolean fields of `config` (`shell.shopt`, given to the backend by `start_session` through `Backend.define_builtin`): bash's `-s`, `-u`, `-q`, `-p`, words and statuses; no `set -o` (its options will be `shopt` names). `atuin`, read once when the REPL is built, is refused after `rc.xo` (status 1); `highlight` became live for it. | A shortcut for `from xoxo.config import config; config.X = …` at the prompt; bash's name. | no (PO, 2026-11-21) |
 | 118 | `source` picks the language | S§13, decisions 56, 100 (the PO, 2026-11-21); A§12; `docs/language.md`, `docs/config.md`, `docs/differences_from_bash.md`, `../docs/differences_from_xonsh.toml` | `source FILE` runs FILE as the language of its extension (`.xo` xoxo; `.xsh`, `.py`, `.xonshrc` xonsh; `.bash` and bash's dot files bash; `.zsh` and zsh's zsh), else of its `#!` line (xoxo, xonsh, python → xonsh, bash and osh → bash, zsh, sh/dash/ash → sh); `.sh` and `.profile` without one bash, any other file xoxo with the hint after a syntax error. Foreign files go to `source-xonsh -e` (xonsh's `source`; `-e`: any extension), `source-bash`, `source-zsh`, `source-sh` with `--show-output` (xonsh drops what the file prints otherwise); `source FILE…` takes several files, which must exist and share one language (else nothing runs); no `source*` command takes arguments for the files (replaces decision 100's ARGS). `source-xoxo FILE…` runs xoxo files in order until one fails; `source-xonsh` and the other `source*` of xonsh are xonsh's, untouched. | The PO: `source` should run what it is given; xoxo when nothing says otherwise. xonsh's commands have no working arguments (`source-foreign` reads more files, xonsh's `source` gives `$ARGS` until a name is a file), so neither has xoxo's. The dot-file names, `.py`, `.profile` and the python `#!` are the agent's. | no (PO); the agent's details yes (light) |
-| 119 | `@.`, the session object | S§2, S§6; `notes/2026-11-17_xonsh-alignment.md` §5 option (c) (the PO, 2026-11-21); A§1 principle 3; `../docs/differences_from_xonsh.toml` | xonsh's spelling `@.` is kept, but xoxo's own object stands behind it, not xonsh's `XSH`: `@.env` (a view of `Backend.env`: `[]`, `get`, `in`, `swap(**kw)` as a context manager that restores the previous values, `help(name)` from `Backend.env_doc`), `@.imp` (inline import: `@.imp.json.dumps`, `@.imp.os.path`), `@.lastcmd` (the last `Result`, as `$?`). Any other attribute is an `AttributeError` whose message names the three and, for xonsh's own (`ctx`, `shell`, `execer`, `history`, `aliases`, …), says it is not supported. `@.` is read only where a Python operand starts (after an operand `@` stays matmul: `a @.5`); a statement starting with `@.` is P; a decorator may be `@@.imp.m.f(…)`. In U words `@` stays literal except in `@(`. `__xonsh__` in builtins stays an undocumented leak. | The PO's xonsh rc uses `@.env[…]`, `@.imp.…` and `@@.imp.….f(…)`: same spelling, nothing new to learn. Exposing `XSH` would make xonsh's internals xoxo's API (principle 3), let `@.ctx.clear()` remove `__xoxo__` (the `xreset` row), and give xonsh objects where xoxo has its own (`@.lastcmd`). | no (PO, 2026-11-21) |
+| 119 | `@.`, the session object | S§2, S§6; `notes/2026-11-17_xonsh-alignment.md` §5 option (c) (the PO, 2026-11-21); A§1 principle 3; `../docs/differences_from_xonsh.toml` | xonsh's spelling `@.` is kept, but xoxo's own object stands behind it, not xonsh's `XSH`: `@.env` (a view of `Backend.env`: `[]`, `get`, `in`, `swap(**kw)` as a context manager that restores the previous values, `help(name)` from `Backend.env_doc`), `@.imp` (inline import: `@.imp.json.dumps`, `@.imp.os.path`), `@.lastcmd` (the last `Result`, as `$?`). Any other attribute is an `AttributeError` whose message names the three and, for xonsh's own (`ctx`, `shell`, `execer`, `history`, `aliases`, …), says it is not supported. `@.` is read only where a Python operand starts (after an operand `@` stays matmul: `a @.5`); a statement starting with `@.` is P; a decorator may be `@@.imp.m.f(…)`. In U words `@` stays literal except in `@(`. `__xonsh__` in builtins stays an undocumented leak. Built in T16.1: `runtime.at_session` (§10.7), bound as `__xoxo_at__`; `Tok.SESSION` and a `Session` piece (§7.4, §9.2); `swap` takes keywords only. | The PO's xonsh rc uses `@.env[…]`, `@.imp.…` and `@@.imp.….f(…)`: same spelling, nothing new to learn. Exposing `XSH` would make xonsh's internals xoxo's API (principle 3), let `@.ctx.clear()` remove `__xoxo__` (the `xreset` row), and give xonsh objects where xoxo has its own (`@.lastcmd`). | no (PO, 2026-11-21) |
 
 ## 18. MVP scope
 

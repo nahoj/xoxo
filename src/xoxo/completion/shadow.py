@@ -31,7 +31,7 @@ _STATEMENT_GAPS = frozenset(
 )
 _CONSTANTS = frozenset({"None", "True", "False"})
 # Tokens that end a primary, so that a `(`, `[` or `.` after them is a trailer.
-_ATOM_TOKENS = frozenset({Tok.PY_STR, Tok.VAR, Tok.STATUS})
+_ATOM_TOKENS = frozenset({Tok.PY_STR, Tok.VAR, Tok.STATUS, Tok.SESSION})
 # What cannot be inside a primary that is shadowed.
 _FOREIGN = _PIPES | {Tok.PSUBST_OPEN, Tok.GROUP_OPEN, Tok.ERROR}
 # Where the first operand of a chain of value pipes starts, at the chain's depth: after
@@ -222,7 +222,12 @@ class _Render:
                 pos = tokens[closer].end
                 i = closer + 1
                 continue
-            if kind in (Tok.VAR, Tok.STATUS):
+            if kind is Tok.SESSION:
+                name = self._placeholder()
+                self.placeholders.append((name, "AtSession"))
+                parts += [self.text[pos : token.start], name]
+                pos = token.end
+            elif kind in (Tok.VAR, Tok.STATUS):
                 name = self._placeholder()
                 if kind is Tok.STATUS:
                     self.placeholders.append((name, "Result"))
@@ -284,6 +289,8 @@ class _Render:
         imported = sorted({t for _, t in self.placeholders if t in ("Job", "Result")})
         if imported:
             header.append(f"from xoxo.runtime.types import {', '.join(imported)}")
+        if any(t == "AtSession" for _, t in self.placeholders):
+            header.append("from xoxo.runtime.at_session import AtSession")
         header += [f"{name}: {declared}" for name, declared in self.placeholders]
         source = "\n".join([*header, *before, *lines, expression])
         line = source.count("\n") + 1

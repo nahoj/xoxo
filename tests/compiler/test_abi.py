@@ -3,7 +3,15 @@ from xoxo.runtime.ops import Ops
 
 # Names that are not the name of an `Ops` member: the instance, the lists, and the
 # sentinels that only stand in the text handed to `ast.parse`.
-NOT_OPS_NAMES = ("OPS", "METHODS", "ATTRIBUTES", "PIPE_SENTINELS", "IT", "PAREN")
+NOT_OPS_NAMES = (
+    "OPS",
+    "SESSION",
+    "METHODS",
+    "ATTRIBUTES",
+    "PIPE_SENTINELS",
+    "IT",
+    "PAREN",
+)
 
 
 def test_every_abi_method_exists_on_ops() -> None:

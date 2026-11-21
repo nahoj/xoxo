@@ -30,6 +30,7 @@ from xoxo.completion.contexts import (
     User,
     Word,
 )
+from xoxo.runtime.at_session import AtSession, EnvView
 from xoxo.runtime.types import Job, Result
 from xoxo.syntax.source import Span
 
@@ -353,6 +354,25 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("-", f"@ !(-o ls).wa{CURSOR}", typed(Job, "wa")),
     ("-", f"![ls].{CURSOR}", typed(Result)),  # a statement that starts with `![` is P
     ("-", f"x = ![make $(a)].o{CURSOR}", typed(Result, "o")),
+    # `@.` is xoxo's session object: its three names, then what each one is
+    ("at", f"x = @.{CURSOR}", typed(AtSession)),
+    ("at", f"@.en{CURSOR}", typed(AtSession, "en")),
+    ("at", f"@@.imp.fu{CURSOR}", module("", "fu")),
+    ("at", f"x = @.env.{CURSOR}", typed(EnvView)),
+    ("at", f"x = @.env.sw{CURSOR}", typed(EnvView, "sw")),
+    ("at", f"x = @.lastcmd.re{CURSOR}", typed(Result, "re")),
+    ("at", f"x = @.imp.{CURSOR}", module("")),
+    ("at", f"x = @.imp.js{CURSOR}", module("", "js")),
+    ("at", f"x = @.imp.os.pa{CURSOR}", module("os", "pa", members=True)),
+    ("at", f"x = @.nope.{CURSOR}", nothing("`@.` has `env`, `imp` and `lastcmd`")),
+    ("at", f"echo @(@.env.{CURSOR}", typed(EnvView)),
+    ("at", f"x = @.env['HO{CURSOR}", env("HO")),
+    ("at", f'x = @.env["{CURSOR}', env()),
+    ("at", f"x = @.env.get('HO{CURSOR}", env("HO")),
+    ("at", f"@.env.get( 'PA{CURSOR}", env("PA")),
+    ("at", f"@.env['X'] = f(@.env['HO{CURSOR}", env("HO")),
+    ("at", f"x = a @.{CURSOR}", nothing("needs inference")),  # a matmul, not the object
+    ("at", f"x = @.env.get('a', 'b{CURSOR}", strpath("b", "'")),
     # what needs inference is the shadow of its expression, for jedi (A§13.9)
     ("-", f"x = f(a).b{CURSOR}", expr("f(a).b", prefix="b", free=("f", "a"))),
     ("-", f"x = d[0].b{CURSOR}", expr("d[0].b", prefix="b", free=("d",))),

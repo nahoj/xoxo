@@ -31,7 +31,7 @@ class PRegion:
     """Python source with holes for xoxo forms."""
 
     span: Span
-    pieces: tuple[Text | Hole | Pipe | Guard | Nest | Reindent, ...]
+    pieces: tuple[Text | Hole | Pipe | Guard | Nest | Reindent | Session, ...]
     kind: Literal["module", "expr"]
     # A list operand: whether the value is a command's (a plain pipeline, `x |$ p`,
     # `p <| x`) and not Python's (`ls |> len`); only the parser knows (A§8).
@@ -53,6 +53,14 @@ class Hole:
         | StatusRef
         | UPipeRHS
     )
+
+
+@dataclass(frozen=True, slots=True)
+class Session:
+    """The `@` of `@.name`: lowered to the name of xoxo's session object. The `.name`
+    after it is ordinary Python text."""
+
+    span: Span
 
 
 @dataclass(frozen=True, slots=True)

@@ -5,6 +5,7 @@ The compiler does not import the runtime. ``tests/compiler/test_abi.py`` checks 
 """
 
 OPS = "__xoxo__"  # the ``Ops`` instance, bound in every execution namespace
+SESSION = "__xoxo_at__"  # the object `@.` stands for, bound next to it
 
 CMD = "cmd"
 RUN = "run"

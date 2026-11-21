@@ -10,6 +10,7 @@ from tests.fakes import FakeBackend
 from xoxo.compiler import compile_xoxo
 from xoxo.compiler.lower import lower_module
 from xoxo.runtime import Session
+from xoxo.runtime.at_session import AtSession
 from xoxo.syntax import SourceFile, parse
 from xoxo.syntax.diagnostics import XoxoSyntaxError
 
@@ -22,7 +23,13 @@ def failing_position(text: str) -> tuple[int, int, int, int]:
     session = Session(backend, {})
     code = compile_xoxo(SourceFile("<xoxo-1>", text), interactive=True)
     with pytest.raises(NameError) as raised:
-        exec(code, {"__xoxo__": session.ops})
+        exec(
+            code,
+            {
+                "__xoxo__": session.ops,
+                "__xoxo_at__": AtSession(backend, lambda: session.last_result),
+            },
+        )
     traceback = raised.value.__traceback__
     assert traceback is not None
     while traceback.tb_next is not None:
@@ -223,3 +230,10 @@ def test_the_plans_errors_have_their_carets_at_the_token(
         compile_xoxo(src, interactive=False)
     span = raised.value.diagnostic.span
     assert text[span.start : span.end] == covered
+
+
+def test_a_name_error_after_the_session_object_points_at_the_name() -> None:
+    """`@` is shorter than the name it stands for: the columns are the source's."""
+    line = "y = @.env.get('a', undefined_x)"
+    start = line.index("undefined_x")
+    assert failing_position(line + "\n") == (1, 1, start, start + len("undefined_x"))

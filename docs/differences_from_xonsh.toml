@@ -123,7 +123,7 @@ xonsh = "the session object (\"conch\": `@.env`, `@.imp`, `@.lastcmd`), `@(…)`
 xoxo = "`@ ` = Python mode, `@(…)` = Python value, `@name` = decorator, matmul after an operand, `@.` = xoxo's session object: `@.env`, `@.imp`, `@.lastcmd` only (not xonsh's `XSH`: `@.ctx`, `@.shell`… are errors)."
 reasons = ["intent", "runtime"]
 decisions = [119]
-status = "later"
+status = "mvp"
 tag = "PO-via-agent"
 
 [[row]]
@@ -634,10 +634,10 @@ status = "mvp"
 domain = "env"
 topic = "temporary change"
 xonsh = "`with @.env.swap(FOO=1):`"
-xoxo = "`with @.env.swap(FOO=1):`, xoxo's own (restores the previous values on exit); until then `__xonsh__.env.swap(…)` happens to work (xonsh links `__xonsh__` into builtins; undocumented)"
+xoxo = "`with @.env.swap(FOO=1):`, same spelling, xoxo's own object (restores the previous values on exit, also after an exception, and removes a name that was unset); `__xonsh__.env.swap(…)` still happens to work (xonsh links `__xonsh__` into builtins; undocumented)"
 reasons = ["runtime"]
 decisions = [119]
-status = "later"
+status = "mvp"
 tag = "PO"
 
 [[row]]
@@ -795,10 +795,10 @@ status = "no"
 domain = "python"
 topic = "Inline import `@.imp.json`"
 xonsh = "yes"
-xoxo = "same (`@.imp.json.dumps(x)`)"
+xoxo = "same (`@.imp.json.dumps(x)`); a submodule is imported when it is missing (`@.imp.xml.etree.ElementTree`)"
 reasons = ["intent"]
 decisions = [119]
-status = "later"
+status = "mvp"
 tag = "PO"
 
 [[row]]

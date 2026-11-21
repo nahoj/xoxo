@@ -33,6 +33,7 @@ INTERNAL: dict[str, tuple[str, ...]] = {
         "xoxo.completion",
         "xoxo.syntax",
         "xoxo.runtime.types",
+        "xoxo.runtime.at_session",
         "xoxo.config",
     ),
     "xoxo.shell": (

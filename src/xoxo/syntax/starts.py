@@ -86,9 +86,14 @@ def classify_statement(
             return Start(Mode.P, Tok.OPEN_P, pos + 1, header=header)
         return Start(Mode.P, Tok.OPEN_P, pos + 1)
     if char == "@":
-        # Rule 2: `@@`. Rule 3: a decorator.
+        # Rule 2: `@@`; `@@.name` is a decorator that starts with `@.`. Rule 3: a
+        # decorator; `@.name` is P without a sigil (`@.env[…] = …`).
         if after == "@":
+            if _session_name(text, pos + 2, eof_is_eol):
+                return Start(Mode.P, Tok.DECORATOR_AT, pos + 1)
             return _file_default(text, pos, eof_is_eol, first_in_file)
+        if _session_name(text, pos + 1, eof_is_eol):
+            return Start(Mode.P)
         if after.isidentifier():
             typed = _at_keyword(text, pos, eof_is_eol)
             if typed:
@@ -119,6 +124,15 @@ def classify_statement(
     if mode is Mode.U and _has_call_paren(text, pos, word_end):
         mode = Mode.P
     return Start(mode, header=_header(text, pos, keyword))
+
+
+def _session_name(text: str, pos: int, eof_is_eol: bool) -> bool:
+    """Whether the text at ``pos`` is `.name` (the end of the text counts after the dot
+    when it may continue), what follows the `@` of xoxo's session object."""
+    if not text.startswith(".", pos):
+        return False
+    following = text[pos + 1 : pos + 2]
+    return following.isidentifier() or (not following and eof_is_eol)
 
 
 def _header(text: str, pos: int, keyword: str) -> str:

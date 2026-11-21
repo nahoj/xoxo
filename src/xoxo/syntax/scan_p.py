@@ -35,7 +35,9 @@ _ASSIGNMENT_OPERATORS = frozenset(
     {"=", "+=", "-=", "*=", "/=", "//=", "%=", "**=", "@=", "&=", "|=", "^=", ">>=",
      "<<=", ":="}
 )  # fmt: skip
-_FORM = re.compile(r"\$|!\[|!\(")  # the start of a xoxo form inside an f-string field
+_FORM = re.compile(
+    r"\$|!\[|!\(|@\."
+)  # the start of a xoxo form inside an f-string field
 _CLOSERS = {"(": ")", "[": "]", "{": "}"}
 # Previous tokens after which a line ends without ending the P statement. (A line
 # that ends in `|$ ` continues in the Unix pipeline that it starts.)
@@ -75,6 +77,8 @@ def scan_p(state: ScanState, frame: PFrame) -> None:
         state.pop()  # ends the statement; the frame below consumes it
     elif char == "$":
         scan_pforms.dollar(state, frame, pos)
+    elif char == "@" and scan_pforms.session(state, frame, pos):
+        return
     elif char == "\\" and state.text.startswith("\n", pos + 1):
         state.emit(Tok.CONT, pos, pos + 2, Mode.P, "\\")
     elif char == ":" and _header_colon(state, frame, pos):

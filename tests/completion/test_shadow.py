@@ -7,6 +7,7 @@ from xoxo.completion.analyze import analyze
 from xoxo.completion.contexts import Expr, Nothing, Py, Shadow
 
 RESULT = "from xoxo.runtime.types import Result\n__xoxo_s0__: Result\n"
+AT = "from xoxo.runtime.at_session import AtSession\n__xoxo_s0__: AtSession\n"
 # (text with the cursor, source of the shadow, free names, env)
 ROWS: list[tuple[str, str, tuple[str, ...], tuple[tuple[str, str], ...]]] = [
     (f"@ f(x).{CURSOR}", "f(x).", ("f", "x"), ()),
@@ -22,6 +23,9 @@ ROWS: list[tuple[str, str, tuple[str, ...], tuple[tuple[str, str], ...]]] = [
     (f"@ ![ls].out.spl{CURSOR}", RESULT + "__xoxo_s0__.out.spl", (), ()),
     (f"@ !(ls).stdout.re{CURSOR}", "from xoxo.runtime.types import Job\n__xoxo_s0__: Job\n__xoxo_s0__.stdout.re", (), ()),
     (f"@ $HOME.spl{CURSOR}", "__xoxo_s0__.spl", (), (("__xoxo_s0__", "HOME"),)),
+    (f"@ @.lastcmd.out.spl{CURSOR}", AT + "__xoxo_s0__.lastcmd.out.spl", (), ()),
+    (f"x = @.env.get('a').{CURSOR}", AT + "__xoxo_s0__.env.get('a').", (), ()),
+    (f"@.env['a'].{CURSOR}", AT + "__xoxo_s0__.env['a'].", (), ()),
     (
         f"@ f($(ls), $PATH).{CURSOR}",
         "__xoxo_s0__: str\nf(__xoxo_s0__, __xoxo_s1__).",

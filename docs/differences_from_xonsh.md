@@ -133,7 +133,7 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 | typed values (`$PATH` is a list, `*PATH`/`*DIRS` are `EnvPath`) | yes | same: the values live in xonsh's `Env` | runtime |  |  |
 | unset in Python | `KeyError` | `KeyError` | python |  |  |
 | `NAME=value` alone | – | error: write `$NAME = "value"` | robustness |  |  |
-| temporary change | `with @.env.swap(FOO=1):` | `with @.env.swap(FOO=1):`, xoxo's own (restores the previous values on exit); until then `__xonsh__.env.swap(…)` happens to work (xonsh links `__xonsh__` into builtins; undocumented) | runtime | #119 | [PO] |
+| temporary change | `with @.env.swap(FOO=1):` | `with @.env.swap(FOO=1):`, same spelling, xoxo's own object (restores the previous values on exit, also after an exception, and removes a name that was unset); `__xonsh__.env.swap(…)` still happens to work (xonsh links `__xonsh__` into builtins; undocumented) | runtime | #119 | [PO] |
 | documentation | `$VAR?`, `@.env.help(…)` | shown by completion after `$` | intent |  |  |
 
 
@@ -162,7 +162,7 @@ P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)
 | Path literals `p"…"` | yes | [no] for now (`Path("…")`) | simplicity |  |  |
 | Help `x?`, `x??` | yes | [no] | simplicity |  |  |
 | Macros `f!(…)`, `with! …` | yes | [no] | simplicity |  |  |
-| Inline import `@.imp.json` | yes | same (`@.imp.json.dumps(x)`) | intent | #119 | [PO] |
+| Inline import `@.imp.json` | yes | same (`@.imp.json.dumps(x)`); a submodule is imported when it is missing (`@.imp.xml.etree.ElementTree`) | intent | #119 | [PO] |
 | One-line nested blocks | a syntax error (one compound statement per line, as Python) | `with open(p) as fh: for line in fh: print(line)`. A clause on the next line lines up with its header as in Python (`if a: for f in fs: g(f)` ⏎ `else:` is the `if`'s, `      else:` the loop's; after `@ if`, at the column of `if`); on the same line it takes the innermost header that can (`if a: if b: x() else: y()`); a block after such a line is indented past its header's column (S§2) | intent | #91 #92 #102 #103 #104 #105 | [open] |
 | Arrow lambdas `x => …` | – | [later] | intent | #39 |  |
 | `&&`/`\|\|` in Python | `and`/`or` | syntax error with hint | robustness |  |  |

@@ -81,6 +81,7 @@ _OPERATOR_CLASS = {
     Tok.OPEN_P: "sigil",
     Tok.DECORATOR_AT: "sigil",
     Tok.FILE_DEFAULT_P: "sigil",
+    Tok.SESSION: "p.name",
     Tok.VPIPE: "pipe",
     Tok.LPIPE: "pipe",
     Tok.UPIPE: "pipe",

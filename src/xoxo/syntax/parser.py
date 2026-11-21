@@ -34,6 +34,7 @@ from xoxo.syntax.nodes import (
     RedirOp,
     Reindent,
     ResultForm,
+    Session,
     Status,
     StatusRef,
     Streams,
@@ -247,6 +248,8 @@ class _Parser:
                     pieces.hole(Hole(_span(token), node))
                 case Tok.STATUS:
                     pieces.hole(Hole(_span(token), StatusRef(_span(token))))
+                case Tok.SESSION:
+                    pieces.session(Session(_span(token)))
                 case Tok.OPEN_P:
                     pieces.drop(token.start, self._after_blanks(token.end))
                 case Tok.FILE_DEFAULT_P:
@@ -891,7 +894,7 @@ def _lone_subst_pipeline(ulist: UList) -> UPipeline | None:
     return None
 
 
-Piece = Text | Hole | Pipe | Guard | Nest | Reindent
+Piece = Text | Hole | Pipe | Guard | Nest | Reindent | Session
 
 
 class _Pieces:
@@ -906,6 +909,11 @@ class _Pieces:
         """A form at ``hole.span``, in place of its text."""
         self.drop(hole.span.start, hole.span.end)
         self._pieces.append(hole)
+
+    def session(self, session: Session) -> None:
+        """The `@` of `@.` at ``session.span``, in place of its text."""
+        self.drop(session.span.start, session.span.end)
+        self._pieces.append(session)
 
     def pipe(self, pipe: Pipe) -> None:
         """A value pipe at ``pipe.span``, in place of its text."""

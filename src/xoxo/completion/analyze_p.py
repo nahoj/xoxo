@@ -9,11 +9,13 @@ after Python stages (T8.6: the shadow of the chain up to the stage).
 """
 
 import keyword
+import re
 from typing import Literal, cast
 
 from xoxo.completion.contexts import (
     Attr,
     Context,
+    EnvVar,
     Expr,
     Module,
     Names,
@@ -24,6 +26,8 @@ from xoxo.completion.contexts import (
     Typed,
 )
 from xoxo.completion.shadow import NEEDS_INFERENCE, header_names, shadow_of
+from xoxo.runtime.at_session import ATTRIBUTES as SESSION_ATTRIBUTES
+from xoxo.runtime.at_session import AtSession, EnvView
 from xoxo.runtime.types import Job, Result
 from xoxo.syntax.source import Span
 from xoxo.syntax.tokens import (
@@ -54,7 +58,7 @@ def python_context(
     at the cursor (the readers look no further back)."""
     top = result.stack[-1]
     if isinstance(top, PStringFrame):
-        return _string(text, cursor, top)
+        return _env_key(text, cursor, top, tokens) or _string(text, cursor, top)
     return _Reader(text, cursor, result, tokens).context()
 
 
@@ -64,6 +68,22 @@ def _string(text: str, cursor: int, frame: PStringFrame) -> Context:
     quote = cast("Literal['\\'', '\"']", literal.quote[0])
     start = literal.body_start
     return PyStrPath(text[start:cursor], quote, Span(start, cursor))
+
+
+_ENV_KEY = re.compile(r"@\.env\s*(?:\[|\.\s*get\s*\()\s*\Z")
+
+
+def _env_key(
+    text: str, cursor: int, frame: PStringFrame, tokens: list[Token]
+) -> EnvVar | None:
+    """Inside the string of `@.env['…` or `@.env.get('…`: a variable name, as after
+    `$`."""
+    before = [t for t in tokens if t.end <= frame.start]
+    for token in before[-6:]:  # `@ . env . get (` is six tokens
+        if token.kind is Tok.SESSION and _ENV_KEY.match(text, token.start, frame.start):
+            start = frame.string.body_start
+            return EnvVar(text[start:cursor], False, False, Span(start, cursor))
+    return None
 
 
 class _Reader:
@@ -118,6 +138,8 @@ class _Reader:
         token = self.real[i]
         if token.kind is Tok.STATUS:
             return Typed(Result)
+        if token.kind is Tok.SESSION:  # `@.` itself
+            return Typed(AtSession)
         if token.kind is Tok.CLOSE:
             return self._closed_form(i)
         if token.kind in _PIPES:  # `|> .name`: the shorthand for `it.name`
@@ -150,6 +172,12 @@ class _Reader:
             i -= 2
             names.append(self._text(self.real[i]))
         names.reverse()
+        if (
+            i >= 2
+            and self._is_dot(self.real[i - 1])
+            and self.real[i - 2].kind is Tok.SESSION
+        ):
+            return self._session_chain(names, infer)
         if i >= 1 and self._is_dot(self.real[i - 1]):
             # the chain starts after a call or a subscript
             return self._expr() if infer else _INFERENCE
@@ -167,6 +195,18 @@ class _Reader:
             # headers in the shadow
             return self._expr() if infer else _INFERENCE
         return Attr(tuple(names))
+
+    def _session_chain(self, names: list[str], infer: bool) -> PyBase | Nothing:
+        """The base after `@.` and the plain names ``names``: what each attribute of
+        xoxo's session object is (A§13.5)."""
+        first, rest = names[0], names[1:]
+        if first not in SESSION_ATTRIBUTES:
+            return Nothing("`@.` has `env`, `imp` and `lastcmd`")
+        if first == "imp":
+            return Module(".".join(rest), members=bool(rest))
+        if rest:
+            return self._expr() if infer else _INFERENCE
+        return Typed(EnvView if first == "env" else Result)
 
     def _closed_form(self, i: int) -> PyBase | Nothing:
         """The type of `$(…)` (text), `![…]` (a Result) and `!(…)` (a Job) that ends at

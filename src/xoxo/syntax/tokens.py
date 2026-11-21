@@ -42,6 +42,7 @@ class Tok(_Enum):
     OPEN_P = auto()  # `@ `
     DECORATOR_AT = auto()  # `@` directly followed by a name at statement start
     FILE_DEFAULT_P = auto()  # `@@` as first statement of a file
+    SESSION = auto()  # the `@` of `@.name` where a Python operand starts
     # U operators
     PIPE = auto()
     PIPE_AMP = auto()

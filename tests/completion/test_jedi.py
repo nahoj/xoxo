@@ -72,6 +72,9 @@ ROWS: list[tuple[str, dict[str, Any], dict[str, Any], set[str]]] = [
     ("@ {1: 2}.ke", {}, {}, {"keys"}),
     ("@ (a + b).bit", {"a": 1, "b": 2}, {}, {"bit_length", "bit_count"}),
     ("@ $(ls).split()[0].st", {}, {}, {"startswith", "strip"}),
+    # xoxo's session object (`@.`): the shadow types the placeholder
+    ("x = @.lastcmd.out.spl", {}, {}, {"split", "splitlines"}),
+    ("@.env.keys().isd", {}, {}, {"isdisjoint"}),
     ("@ ![ls].out.spl", {}, {}, {"split", "splitlines"}),
     ("@ $HOME.spl", {}, {"env": {"HOME": "/h"}}, {"split", "splitlines"}),
     ("@ $PATH.ap", {}, {"env": {"PATH": "/a"}, "env_sequences": ["PATH"]}, {"append"}),

@@ -15,6 +15,8 @@ def sexpr(node: object) -> str:
             return json.dumps(text)
         case n.Pipe(op=op):
             return op
+        case n.Session():
+            return "@"
         case n.Guard():
             return "(guard)"
         case n.Nest(indent=indent):

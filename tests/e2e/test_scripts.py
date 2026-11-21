@@ -1169,3 +1169,54 @@ def test_shopt_refuses_atuin_after_startup(xoxo) -> None:  # type: ignore[no-unt
         "shopt: atuin: cannot change after the REPL is initialized: set it in rc.xo"
         in done.stderr
     )
+
+
+# `@.`: xoxo's session object in xonsh's spelling (decision 119); several statements per
+# run, as e2e dominates the suite's time.
+SESSION_SCRIPT = """\
+@.env['X'] = 'c-t'
+echo $X
+p = @.imp.pathlib.Path('/a') / 'b'
+print(p, @.imp.json.dumps({'k': 1}), @.imp.xml.etree.ElementTree.fromstring('<a/>').tag)
+@@.imp.functools.cache
+def f(n):
+    return n + 1
+print(f(2))
+with @.env.swap(X='tmp', NEWV='1'):
+    $ echo $X $NEWV
+echo $X
+print('NEWV' in @.env, @.env.get('NEWV', 'unset'))
+ls /nonexistent-xoxo-dir 2>/dev/null || true
+print(@.lastcmd is $?, @.lastcmd.returncode)
+try:
+    print(@.ctx)
+except AttributeError as e:
+    print(e)
+try:
+    print(@.nope)
+except AttributeError as e:
+    print(e)
+echo @.env user@.host
+@ m = 3
+print(m @.5 if False else m)
+"""
+
+
+def test_the_session_object(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", SESSION_SCRIPT)
+    assert done.stderr == "", done.stderr
+    expected = [
+        "c-t",
+        '/a/b {"k": 1} a',
+        "3",
+        "tmp 1",
+        "c-t",
+        "False unset",
+        "True 0",
+        "`@.ctx` is xonsh's: xoxo does not expose xonsh's session "
+        "(`@.` has `env`, `imp` and `lastcmd`)",
+        "`@.` has no `nope` (it has `env`, `imp` and `lastcmd`)",
+        "@.env user@.host",
+        "3",
+    ]
+    assert done.stdout.splitlines() == expected

@@ -285,3 +285,12 @@ def test_names_the_runtime_links_into_builtins_are_not_offered(
     hidden = python.provide(ctx, FakeSources(runtime_builtins={"evalx"}))
     assert names(plain) == {"eval", "evalx"}
     assert names(hidden) == {"eval"}
+
+
+def test_the_session_object_offers_its_three_names_and_nothing_else() -> None:
+    from xoxo.runtime.at_session import AtSession, EnvView
+
+    public = {n for n in names(run(Typed(AtSession))) if not n.startswith("_")}
+    assert public == {"env", "imp", "lastcmd"}
+    assert {"get", "swap", "help"} <= names(run(Typed(EnvView)))
+    assert "detype" not in names(run(Typed(EnvView), "d"))

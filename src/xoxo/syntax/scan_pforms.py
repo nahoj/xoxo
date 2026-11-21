@@ -5,6 +5,8 @@ operators `&&`, `||`, `&` that end a Python stage of a Unix list. ``scan_p`` cal
 these; each returns whether it read the operator at ``pos``, when it may not.
 """
 
+import keyword
+
 from xoxo.syntax.keywords import OPEN_FORM_AFTER
 from xoxo.syntax.scan_state import AFTER_AMPERSAND, NAME, ScanState
 from xoxo.syntax.tokens import (
@@ -106,6 +108,43 @@ def _open_form_legal(frame: PFrame) -> bool:
     if word == "in":
         return frame.header == "for"
     return frame.after is Tok.PY and word in OPEN_FORM_AFTER
+
+
+# --- `@.` ------------------------------------------------------------------------
+
+# The tokens after which a Python operand starts, besides an operator or a keyword.
+_OPERAND_FOLLOWS = frozenset(
+    {Tok.OPEN_P, Tok.DECORATOR_AT, Tok.PY_OPEN, Tok.VPIPE, Tok.LPIPE}
+)
+_VALUE_WORDS = frozenset({"True", "False", "None"})
+
+
+def session(state: ScanState, frame: PFrame, pos: int) -> bool:
+    """The `@` of `@.name`, xoxo's session object, where a Python operand starts; False
+    for a matmul (`a @.5`, which Python reads as `a @ 0.5`) or any other `@`. A `@.`
+    that ends the text counts: a name may follow it (completion)."""
+    text = state.text
+    if not text.startswith("@.", pos) or not _operand_starts(frame):
+        return False
+    following = text[pos + 2 : pos + 3]
+    if following and not (following.isalpha() or following == "_"):
+        return False
+    state.emit(Tok.SESSION, pos, pos + 1, Mode.P)
+    state.touch(frame, Tok.SESSION)
+    return True
+
+
+def _operand_starts(frame: PFrame) -> bool:
+    """Whether the token before, in Python text, leaves room for an operand: the start
+    of the region or of a bracket, an operator or a keyword such as `return`."""
+    after, word = frame.after, frame.after_text
+    if after is None or after in _OPERAND_FOLLOWS:
+        return True
+    if after is not Tok.PY:
+        return False  # an operand ends there: a name, a string, a bracket, a form
+    if word.isidentifier():
+        return keyword.iskeyword(word) and word not in _VALUE_WORDS
+    return word != "..." and not word[:1].isdigit() and not word.startswith(".")
 
 
 # --- value pipes -------------------------------------------------------------------
