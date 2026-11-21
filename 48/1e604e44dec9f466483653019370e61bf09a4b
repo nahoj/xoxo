@@ -1,0 +1,42 @@
+docs/xonsh.html
+  s_689574187a368d::t_f02e0e679ce071 79
+src/xoxo/runtime/xonsh_builtins.py
+  s_689574187a368d::t_0c29fa928be33c 154-158
+  s_689574187a368d::t_cb4f69ce7dcb68 17
+  s_689574187a368d::t_bc3c7a4b800146 47-50
+tests/runtime/test_notfound.py
+  s_689574187a368d::t_34eada0e7a3f51 10,34-37
+src/xoxo/runtime/notfound.py
+  s_689574187a368d::t_ef2cd91a7a7bb5 28-42
+src/xoxo/runtime/xonsh_backend.py
+  s_689574187a368d::t_0899c959c46cde 131-138
+docs/differences_from_xonsh.md
+  s_689574187a368d::t_f02e0e679ce071 188-194
+  s_689574187a368d::t_f3d86183f8f95f 185-187
+tests/backend/test_xonsh_backend.py
+  s_689574187a368d::t_0c0a550ed35a38 1005-1032
+docs/unix_builtins.md
+  s_689574187a368d::t_e93e6a70a0a1ba 315-316
+  s_689574187a368d::t_b61445dec2d180 286,288-294
+  s_689574187a368d::t_a1c97a6c3c8b0d 280,282,284,296,298-301,362,364
+tests/e2e/README.md
+  s_689574187a368d::t_e93e6a70a0a1ba 144
+ARCHITECTURE.md
+  s_689574187a368d::t_df0d1508f30901 1574,2223-2225,3112-3113
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "481e604e44dec9f466483653019370e61bf09a4b",
+  "prompts": {},
+  "sessions": {
+    "s_689574187a368d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "97d40a1f-c3ae-4904-bcc4-469cb845eda1",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
