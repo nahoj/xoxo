@@ -200,7 +200,7 @@ class _Reader:
                 return Nothing("paths: not completed after a closed `{…}`")
             if isinstance(found, braces.Alternative):
                 return self._brace_argument(current, found)
-        start, tilde = self._value_start(current, word)
+        start, tilde = self._value_start(current.tokens, word.value is None)
         return CmdArg(self._argv(args), prefix, self.quote, span, start, tilde)
 
     def _brace_argument(self, current: WordView, found: braces.Alternative) -> Context:
@@ -218,7 +218,14 @@ class _Reader:
             brace_head = len(
                 decode(self.text, [t for p in head for t in p.tokens]) or ""
             )
-        start, tilde = self._brace_value_start(pieces, value is None)
+        start, tilde = self._value_start(tokens, value is None)
+        if start == 0 and not tilde:
+            first = pieces[0] if pieces else None
+            tilde = (
+                first is not None
+                and first.is_text
+                and self.text.startswith("~", first.start)
+            )
         word = Word(self.text[current.start : self.cursor], value)
         return CmdArg(
             (*self._argv(self.view.args[:-1]), word),
@@ -230,47 +237,24 @@ class _Reader:
             brace_head,
         )
 
-    def _brace_value_start(
-        self, pieces: tuple[braces.Piece, ...], raw: bool
-    ) -> tuple[int, bool]:
-        """`_value_start` for the path of a brace alternative."""
-        position = 0
-        for piece in pieces:
-            if piece.is_text:
-                eq = self.text.find("=", piece.start + (position == 0), piece.end)
+    def _value_start(self, tokens: list[Token], raw: bool) -> tuple[int, bool]:
+        """For `--opt=value` and `a=b`: the offset of the value in the typed prefix
+        (the path of a brace alternative: its pieces' tokens in order), and whether it
+        starts with a home-directory `~`; (0, False) when there is no unquoted `=` after
+        the first character. ``raw``: the prefix is source text, else decoded."""
+        before = 0  # length of the prefix before the current token
+        for index, token in enumerate(tokens):
+            if token.kind is Tok.W_TEXT:
+                eq = self.text.find("=", token.start + (index == 0), token.end)
                 if eq >= 0:
-                    return (
-                        position + eq + 1 - piece.start,
-                        self.text.startswith("~", eq + 1, piece.end),
+                    return before + eq + 1 - token.start, self.text.startswith(
+                        "~", eq + 1, token.end
                     )
-            if raw:
-                position += piece.end - piece.start
-            else:
-                position += len(decode(self.text, piece.tokens) or "")
-        first = pieces[0] if pieces else None
-        home = (
-            first is not None
-            and first.is_text
-            and self.text.startswith("~", first.start)
-        )
-        return 0, home
-
-    def _value_start(self, current: WordView, word: Word) -> tuple[int, bool]:
-        """For `--opt=value` and `a=b`: the offset of the value in the typed prefix, and
-        whether it starts with a home-directory `~`; (0, False) when there is no
-        unquoted `=` after the first character."""
-        for index, token in enumerate(current.tokens):
-            if token.kind is not Tok.W_TEXT:
-                continue
-            eq = self.text.find("=", max(token.start, current.start + 1), token.end)
-            if eq < 0:
-                continue
-            if word.value is None:  # source text: offsets are those of the text
-                start = eq + 1 - current.start
-            else:
-                before = decode(self.text, current.tokens[:index]) or ""
-                start = len(before) + eq + 1 - token.start
-            return start, self.text.startswith("~", eq + 1, token.end)
+            before += (
+                token.end - token.start
+                if raw
+                else len(decode(self.text, [token]) or "")
+            )
         return 0, False
 
     def _variable(self, current: WordView, token: Token) -> Context:
