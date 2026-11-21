@@ -76,6 +76,12 @@ uppercase letter also matches other cases (`readme` finds `README.md`, after the
 matches); one with an uppercase letter matches exactly. When a completion has nothing
 to offer, the bottom line says why until the next key.
 
+In a brace word, Tab completes the alternative under the cursor: `ls src/{co⇥` lists
+`common/` and `compiler/`, `cp src/{main.py,ut⇥` the names that start with `ut`, and
+only that alternative is written (a file gets no space: the brace is still open; a name
+with a comma is quoted). After a closed group (`ls {a,b}/fo⇥`) there is nothing to
+offer and the bottom line says "paths: not completed after a closed `{…}`".
+
 ### Python completion after calls [open]
 
 After a call, a subscript or a literal (`Path(p).re`, `rows[0].pa`, `$(ls).split()[0].st`)

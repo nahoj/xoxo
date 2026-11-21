@@ -3,8 +3,8 @@
 Since you left (M14 review, 2026-11-19):
 - M14 accepted: bash habits (`for …; do`, `if [ ]; then`, `$((1+2))`, `<<EOF`, `type ls`,
   `d["a"]`) get one message and one hint. A ^C lost at a script's start is fixed (T14.0a).
-- M15 done so far: T15.0a–e, braces, `failglob`, `shopt`, `command` (T15.1–T15.7). Planned
-  at your request: brace completion (T15.8–9, A§13.10): `ls src/{co⇥` lists `src/co…`.
+- M15 is ready for its review: T15.0a–e, braces, `failglob`, `shopt`, `command`, and
+  brace completion at your request (T15.8–9, A§13.10: `ls src/{co⇥` lists `common/`…).
 - Python 3.13 supported again (your call, 2026-11-19): suite on 3.13 and 3.14, perf on 3.14.
 
 ## What I need from you
@@ -22,8 +22,8 @@ Since you left (M14 review, 2026-11-19):
 
 ## Resuming (for agents)
 
-- Loop: `../.claude/workflows/xoxo-milestones.js`; next: T15.8, T15.9 (one session, in
-  order), then the M15 review. Then stop (the author's request); T16.1 waits for it.
+- Loop: `../.claude/workflows/xoxo-milestones.js`; next: the M15 review. Then stop
+  (the author's request); T16.1 waits for it.
 - Manual runs: temp `HOME`/`XDG_*`/`TMPDIR` given to xoxo only (never to `uv`); agent-tui:
   variables inside the command, `echo $HOME` first. `-m perf` for budgeted paths and at a
   milestone's end; seeds 1-6 after a scanner change; `pytest -n auto` (`-m perf` serial);

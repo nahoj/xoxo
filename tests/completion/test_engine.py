@@ -120,6 +120,54 @@ def test_a_marker_from_a_provider(tmp_path: Path) -> None:
     assert result.markers == ("paths: No such file or directory: nosuch/",)
 
 
+@pytest.fixture
+def brace_dir(tmp_path: Path) -> str:
+    """`src/common/`, `src/compiler/`, `src/main.py` and `a,b.txt` (A§13.10)."""
+    (tmp_path / "src" / "common").mkdir(parents=True)
+    (tmp_path / "src" / "compiler").mkdir()
+    (tmp_path / "src" / "main.py").write_text("")
+    (tmp_path / "a,b.txt").write_text("")
+    return str(tmp_path)
+
+
+BRACE_ROWS = [
+    ("ls src/{co", [("common/", 8, 10), ("compiler/", 8, 10)]),
+    ("ls src/{common,ma", [("main.py", 15, 17)]),  # no space: the brace is open
+    ("ls {src/co", [("src/common/", 4, 10), ("src/compiler/", 4, 10)]),
+    ("cd src/{", [("common/", 8, 8), ("compiler/", 8, 8)]),  # directories only
+    ("ls src/{", [("common/", 8, 8), ("compiler/", 8, 8), ("main.py", 8, 8)]),
+    ("ls {a,a", [("'a,b.txt'", 6, 7)]),  # a `,` is quoted: it would split the word
+    ("ls src/{common,main.py,co", [("common/", 23, 25), ("compiler/", 23, 25)]),
+    ("ls {a,b}/x", []),
+    ("ls x{1..3}y{a,", []),
+]
+
+
+@pytest.mark.parametrize(("text", "expected"), BRACE_ROWS)
+def test_brace_alternatives(
+    text: str, expected: list[tuple[str, int, int]], brace_dir: str
+) -> None:
+    assert complete(text, cwd=brace_dir) == expected
+
+
+def test_a_closed_brace_group_has_a_marker(brace_dir: str) -> None:
+    result = Engine(sources(cwd=brace_dir)).complete("ls {a,b}/x", 10)
+    assert (result.items, result.markers) == (
+        (),
+        ("paths: not completed after a closed `{…}`",),
+    )
+
+
+def test_a_brace_alternative_is_never_given_to_carapace(
+    brace_dir: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(carapace, "commands", lambda _s: frozenset({"git"}))
+    assert complete("git add src/{co", cwd=brace_dir) == [
+        ("common/", 13, 15),
+        ("compiler/", 13, 15),
+    ]
+
+
 def test_a_failing_provider_is_a_marker(monkeypatch: pytest.MonkeyPatch) -> None:
     def broken(ctx: Context, sources: Sources) -> ProviderResult:
         raise RuntimeError("boom")

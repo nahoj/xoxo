@@ -8,8 +8,8 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 ## State
 
 - M1–M14 are done and reviewed (the MVP is complete since M7).
-- M15 is in progress and not reviewed: T15.0a–e and T15.1–T15.7 are done; T15.8–T15.9
-  (brace completion, the author's request for M15) are open, then the M15 review.
+- M15 is done and not reviewed: T15.0a–e, T15.1–T15.7 and T15.8–T15.9 (brace completion,
+  the author's request for M15). The M15 review is next.
 - Waiting on the PO, so not taken: decisions 87, 94, 103 and `uv run python tools/gen_docs.py
   --pending`. Two conditional tasks depend on their answers (below).
 - Loop: implementer sessions, one commit per task, then a review.
@@ -97,7 +97,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 - [x] T15.6 `failglob` (decision 116)
 - [x] T15.7 `shopt` (decision 117)
 - [x] T15.8 Brace completion: the alternative at the cursor
-- [ ] T15.9 Brace completion: paths and insertion, end to end
+- [x] T15.9 Brace completion: paths and insertion, end to end
 
 - [ ] T16.1 `@.`: xoxo's session object, in xonsh's spelling (decision 119)
 

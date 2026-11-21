@@ -47,6 +47,9 @@ def busy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Engine:
     """An engine over a directory of 1k entries and an index of 5k commands."""
     for number in range(1_000):
         (tmp_path / f"entry-{number:04}").write_text("")
+    (tmp_path / "d").mkdir()
+    for number in range(1_000):
+        (tmp_path / "d" / f"f{number:04}").write_text("")
     commands = {f"cmd-{number:04}": "executable" for number in range(5_000)}
     monkeypatch.setattr(carapace, "commands", lambda _s: frozenset())
     return Engine(FakeSources(commands=commands, cwd=str(tmp_path), env={"HOME": "/h"}))
@@ -61,6 +64,7 @@ F2 = [
     ("xoxo-unrouted ", 90.0),  # 1k entries
     ("echo $HO", 90.0),
     ("x = str.", 90.0),
+    ("ls d/{f", 90.0),  # a brace alternative (T15.9): 1k entries, all match
 ]
 
 

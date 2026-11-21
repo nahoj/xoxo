@@ -36,3 +36,10 @@ def test_cached_analysis_after_an_edit_on_the_last_line(last_line: str) -> None:
         return analyzer.analyze(text, len(text))
 
     assert p99_ms(keystroke) <= 3.0
+
+
+def test_cold_analysis_of_a_statement_ending_in_a_brace_word() -> None:
+    """T15.9: the brace reader walks the last word only, once per Tab."""
+    text = "ls " + "abc " * 70 + "src/{main.py,ut"
+    assert len(text) >= 295
+    assert p99_ms(lambda: analyze(text, len(text))) <= 3.0

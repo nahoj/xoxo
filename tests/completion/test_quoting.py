@@ -2,7 +2,7 @@
 
 import ast
 import string
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import pytest
@@ -147,6 +147,20 @@ ROWS = [
     ("x = pri¦", of("py", "print"), "x = print"),
     # a Python string: its own escapes, never closed
     ('x = open("/et¦', dir_("etc"), 'x = open("/etc/'),
+    # a brace alternative (A§13.10): only the alternative is written, no space or closer
+    ("ls src/{co¦", of("dir", "common"), "ls src/{common/"),
+    ("ls src/{common,ma¦", file("main.py"), "ls src/{common,main.py"),
+    ("ls {src/co¦", of("dir", "common"), "ls {src/common/"),
+    ("ls {a,a¦", file("a,b.txt"), "ls {a,'a,b.txt'"),
+    ("ls {a,a¦", file("a,b'.txt"), 'ls {a,"a,b\'.txt"'),
+    ("ls a/b{c,d¦", file("bdx"), "ls a/b{c,dx"),  # the head `b` is not written again
+    ("ls a/b{c,d¦", of("dir", "bdx"), "ls a/b{c,dx/"),
+    ("ls {a,~/D¦", of("dir", "Docs"), "ls {a,~/Docs/"),
+    ("ls {~/D¦", of("dir", "Docs"), "ls {~/Docs/"),
+    ("ls {a,{b¦", file("b{"), "ls {a,{b\\{"),
+    ("ls $HOME/{Do¦", of("dir", "Docs"), "ls $HOME/{Docs/"),
+    ("ls --include={src,te¦", file("test.py"), "ls --include={src,test.py"),
+    ("ls {a,'b¦", of("dir", "b c"), "ls {a,'b c/"),
     ('x = open("/etc/pa¦', file("passwd"), 'x = open("/etc/passwd'),
     ("x = open('/tmp/x¦", file("it's"), "x = open('/tmp/it\\'s"),
     ('x = open("/tmp/x¦', file("it's"), "x = open(\"/tmp/it's"),
@@ -278,6 +292,38 @@ def test_words_round_trip(
     with pytest.MonkeyPatch.context() as patch:
         command = run_command(buffer, patch, tmp_path_factory.mktemp("empty"))
     assert read(command) == expected, buffer
+
+
+# (typed before the cursor, the start of every candidate, the words that the closed word
+# expands to for a candidate): a candidate continues the last component of the path
+BRACES: list[tuple[str, str, Callable[[str], list[str]]]] = [
+    ("x{a,", "x", lambda cand: ["xa", cand]),
+    ("{a,", "", lambda cand: ["a", cand]),
+    ("x{a,b{c,", "xb", lambda cand: ["xa", "xbc", cand]),
+    ("d/x{a,", "x", lambda cand: ["d/xa", "d/" + cand]),
+    ("d/{x,e/", "", lambda cand: ["d/x", "d/e/" + cand]),
+]
+
+
+@settings(max_examples=300, deadline=None)
+@given(name=names, typed=st.sampled_from(BRACES), is_dir=st.booleans())
+def test_braces_round_trip(
+    name: str,
+    typed: tuple[str, str, Callable[[str], list[str]]],
+    is_dir: bool,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """A name written in a brace alternative and closed with `}` expands to the words
+    that the alternatives name (A§13.10)."""
+    before, start_of_name, words = typed
+    text = "ls " + before
+    ctx = analyze(text, len(text))
+    cand = start_of_name + name
+    inserted, start = insertion(Candidate(cand, "dir" if is_dir else "file"), ctx)
+    buffer = close_quote(text[:start] + inserted, "}" * before.count("{"))
+    with pytest.MonkeyPatch.context() as patch:
+        command = run_command(buffer, patch, tmp_path_factory.mktemp("empty"))
+    assert list(command.argv[1:]) == words(cand + ("/" if is_dir else "")), buffer
 
 
 @settings(max_examples=300, deadline=None)

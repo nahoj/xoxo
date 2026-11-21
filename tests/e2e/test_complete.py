@@ -136,3 +136,28 @@ def test_an_expression_that_needs_inference_is_its_shadow(complete) -> None:  # 
         "span": {"kind": "Span", "start": 11, "end": 13},
     }
     assert document["markers"] == ["python: `f` cannot be inferred"]  # f is not defined
+
+
+def test_brace_alternatives(complete) -> None:  # type: ignore[no-untyped-def]
+    """The exit criteria of M15 (T15.9)."""
+    work = complete.work
+    (work / "src" / "common").mkdir(parents=True)
+    (work / "src" / "compiler").mkdir()
+    (work / "src" / "main.py").write_text("")
+    document = complete("xoxo-no-such-command src/{co")
+    assert texts(document) == ["common/", "compiler/"]
+    assert document["context"]["brace_head"] == 4
+    assert texts(complete("xoxo-no-such-command src/{common,ma")) == ["main.py"]
+    assert texts(complete("xoxo-no-such-command {src/co")) == [
+        "src/common/",
+        "src/compiler/",
+    ]
+    closed = complete("xoxo-no-such-command {a,b}/x")
+    assert (texts(closed), closed["markers"]) == (
+        [],
+        ["paths: not completed after a closed `{…}`"],
+    )
+    # the buffer after inserting the first candidate: no space after a file
+    first = complete("xoxo-no-such-command src/{common,ma")["items"][0]
+    assert first["text"] == "main.py"
+    assert first["start"] == len("xoxo-no-such-command src/{common,")

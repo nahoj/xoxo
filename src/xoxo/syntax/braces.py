@@ -6,8 +6,8 @@ variables, substitutions) as one private-use character, so that its `{`, `,` and
 not count. When bracex gives something other than the word itself, the word becomes one
 ``Brace`` part, each alternative a result rebuilt into parts. The runtime generates the
 words (``runtime.expand``). Braces stay literal in a ``NAME=value`` prefix and inside
-double quotes, as in bash; completion and highlighting see the word as plain text
-(brace completion is left for later).
+double quotes, as in bash; highlighting sees the word as plain text. Completion reads
+the alternative at the cursor itself (``completion.braces``, A§13.10).
 """
 
 from xoxo.syntax.nodes import Brace, Lit, WordPart

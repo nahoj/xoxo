@@ -13,7 +13,8 @@ A finished word is closed and followed by one space; a directory (ending with `/
 a word that the provider says goes on (``nospace``) are closed with no space, except in
 a quote that the user typed, which stays open. A word with a
 substitution (its prefix is source text) is never rewritten: only what follows its last
-`/` is replaced.
+`/` is replaced. In a brace alternative (A§13.10) the head typed before it is never
+written again, a file gets no space and a name with a `,` is quoted.
 """
 
 import re
@@ -91,40 +92,66 @@ def _word(
 ) -> tuple[str, int]:
     """A name for the word of ``ctx``, whose typed part is ``ctx.prefix``."""
     prefix, quote, start, raw = ctx.prefix, ctx.quote, ctx.span.start, ctx.raw
+    brace = ctx.brace_head if isinstance(ctx, CmdArg) else None
     is_path = cand.kind in ("file", "dir")
     value = ctx.value_start if isinstance(ctx, CmdArg) and is_path else 0
     slash = max(prefix.rfind("/") + 1, value) if is_path else 0  # `--opt=` stays
     name = cand.name + ("/" if cand.kind == "dir" else "")
+    # In a brace alternative the text before `base` was typed outside the span: it is
+    # never written again (`a/b{c,d` completes `bd…` as `d…`).
+    base = brace or 0
     if raw:
         # Source text: keep it up to the last `/` and the quote that is open there.
         begin = max(slash, _opener_end(prefix, quote)) if quote else slash
-        opener, body = _in_context(name, quote, start_of_word=False, place="argument")
-        return _finish(opener + body, opener, cand, quote), start + begin
+        name = name[max(0, base - begin) :]
+        opener, body = _in_context(
+            name, quote, start_of_word=False, place="argument", brace=brace
+        )
+        text = _finish(opener + body, opener, cand, quote, brace)
+        return text, start + max(begin, base) - base
     # A value: the whole word is written again, with the directory typed so far.
-    full, head = prefix[:slash] + name, ""
-    real_tilde = (
-        isinstance(ctx, CmdArg) and ctx.value_tilde if value else ctx.word.tilde
+    full, head = (prefix[base:slash] if slash >= base else "") + name, ""
+    if slash < base:
+        full = name[base - slash :]
+    tilde_at = value if value else 0
+    if brace is not None:
+        real_tilde = isinstance(ctx, CmdArg) and ctx.home
+    else:
+        real_tilde = (
+            isinstance(ctx, CmdArg) and ctx.value_tilde if value else ctx.word.tilde
+        )
+    if not quote and real_tilde and tilde_at >= base:
+        tilde = _TILDE_PREFIX.match(full, tilde_at - base)
+        if tilde:  # a real `~` stays unquoted, after the `--opt=` that precedes it
+            cut = tilde_at - base
+            head, full = full[:cut] + tilde.group(), full[tilde.end() :]
+    opener, body = _in_context(
+        full, quote, start_of_word=not head and not base, place=place, brace=brace
     )
-    if not quote and real_tilde and (tilde := _TILDE_PREFIX.match(full, value)):
-        # a real `~` stays unquoted, after the `--opt=` that precedes it
-        head, full = full[:value] + tilde.group(), full[tilde.end() :]
-    opener, body = _in_context(full, quote, start_of_word=not head, place=place)
     text = head + (quote or opener) + body
-    return _finish(text, opener, cand, quote), start
+    return _finish(text, opener, cand, quote, brace), start
 
 
-def _finish(text: str, opener: str, cand: Candidate, quote: Quote) -> str:
+def _finish(
+    text: str, opener: str, cand: Candidate, quote: Quote, brace: int | None
+) -> str:
     """Close the quote and add a space after a finished word. A directory, and a word
-    that the provider says goes on (``nospace``), keep a quote that the user typed
-    open; one that this insertion opened is closed, with no space."""
+    that the provider says goes on (``nospace``) or that is in a brace alternative
+    (the brace is still open), keep a quote that the user typed open; one that this
+    insertion opened is closed, with no space."""
     closer = quote or (opener[:1] if opener[:1] in ("'", '"') else "")
-    if cand.kind == "dir" or cand.nospace:
+    if cand.kind == "dir" or cand.nospace or brace is not None:
         return text if quote else text + closer
     return text + closer + " "
 
 
 def _in_context(
-    name: str, quote: Quote, *, start_of_word: bool, place: Place
+    name: str,
+    quote: Quote,
+    *,
+    start_of_word: bool,
+    place: Place,
+    brace: int | None = None,
 ) -> tuple[str, str]:
     """``name`` as an opener (a quote to open, or empty) and the text after it."""
     if quote in ("'", "'''"):
@@ -132,12 +159,20 @@ def _in_context(
         return "", _QUOTES.sub(lambda run: quote + "\\'" * len(run[0]) + quote, name)
     if quote in ('"', '"""'):
         return "", _escape_double(name)
-    return _bare(name, start_of_word=start_of_word, place=place)
+    return _bare(
+        name, start_of_word=start_of_word, place=place, brace=brace is not None
+    )
 
 
-def _bare(name: str, *, start_of_word: bool, place: Place) -> tuple[str, str]:
+def _bare(
+    name: str, *, start_of_word: bool, place: Place, brace: bool = False
+) -> tuple[str, str]:
     """``name`` in a word with no quote open: ``(opener, text)``, the opener being the
-    quote that the text opens (the closer is the same character)."""
+    quote that the text opens (the closer is the same character). In a brace
+    alternative a `,` would split it and `\\,` is no escape (decision 14): the name is
+    quoted."""
+    if brace and "," in name:
+        return ("'", name) if "'" not in name else ('"', _escape_double(name))
     if _PLAIN_CHECK.isdisjoint(name) and name not in STATEMENT_KEYWORDS:
         return "", name
     marks = [

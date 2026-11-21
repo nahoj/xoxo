@@ -350,6 +350,33 @@ def test_one_candidate_leaves_no_menu_so_enter_runs_the_line(
     assert capfd.readouterr().out.strip() == expected
 
 
+def test_tab_in_a_brace_alternative_writes_the_alternative_only(
+    repl: tuple[Repl, Any],
+    capfd: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """T15.9: `ls src/{main.py,comm⇥}⏎` runs `ls src/{main.py,common/}`."""
+    (tmp_path / "src" / "common").mkdir(parents=True)
+    (tmp_path / "src" / "common" / "entry.py").write_text("")
+    (tmp_path / "src" / "main.py").write_text("")
+    monkeypatch.chdir(tmp_path)
+    shell, pipe = repl
+    keys = [
+        # xonsh's `ls` resolves against its own $PWD, which `chdir` leaves alone
+        (0.5, f"cd {tmp_path}{ENTER}"),
+        (0.5, "ls src/{main.py,comm"),
+        (0.1, "\t"),
+        (1.0, "}"),
+        (0.3, ENTER),
+        (1.0, CTRL_D),
+    ]
+    type_keys_into(shell, pipe, keys)
+    out = capfd.readouterr().out
+    assert "src/main.py" in out
+    assert "entry.py" in out  # the listing of src/common/
+
+
 def test_cd_into_a_directory_with_a_blank_runs_at_once(
     repl: tuple[Repl, Any],
     capfd: pytest.CaptureFixture[str],
