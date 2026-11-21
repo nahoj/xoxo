@@ -434,7 +434,7 @@ paragraph lists these gaps, and each task turns its sentence into "built".
 
 - [x] T16.0a M15 review fixes: a `..` makes a closed group a brace expansion only in a sequence
 - [x] T16.0b M15 review fixes: one `_value_start` for a word and for a brace alternative
-- [ ] T16.0c M15 review fixes: a lone `for`/`while` header at the end of the source
+- [x] T16.0c M15 review fixes: a lone `for`/`while` header at the end of the source
 - [ ] T16.1 `@.`: xoxo's session object, in xonsh's spelling (decision 119)
 
 T16.0a and T16.0b touch `completion/` (analysis is a budgeted path: seeds 1–6 on

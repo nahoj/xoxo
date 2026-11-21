@@ -1719,10 +1719,11 @@ dropped: T15.4 makes `$((` a scanner error, decision 111. Accepted as built: the
 (the error's own, but the bash word for heredocs, `${#NAME}` and `type`),
 `function g { … }` through the not-found line, the hints' wording.
 
-Left by M15 (T16.0c, planned): a `for NAME in …` or `while …` header alone on the last
-line of the source (the prompt's `for f in *` ⏎) keeps Python's "invalid syntax";
-T16.0c gives it the row when the rest is bash's shape (several words or a glob) and
-not a Python expression.
+Built by T16.0c (M15 review): a `for NAME in REST` or `while REST` header that is the
+last non-blank line of the source, with no header colon and no `; do`, gets the
+one-line row (body `…`) when REST is bash's shape (two or more blank-separated words,
+or an unquoted `*` or `?`) and does not parse as a Python expression (`_bash_rest`).
+`for f in fs`, `range(3)`, `$(ls)`, `while true`, `while not done` keep Python's report.
 
 Two bash forms from the OSH comparison (T15.4):
 

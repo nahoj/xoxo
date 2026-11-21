@@ -9,6 +9,7 @@ that is not a bash form keeps its report. It never changes what compiles. Standa
 library and ``syntax`` only.
 """
 
+import ast
 import re
 from collections.abc import Callable, Iterator
 
@@ -190,6 +191,22 @@ def _condition(text: str) -> str:
     return text
 
 
+def _bash_rest(rest: str, next_line: str) -> bool:
+    """``rest`` of a `for … in`/`while` header that is the last line of the source and
+    has no colon: bash's shape (two or more words, or an unquoted `*` or `?`) and not
+    Python's (it does not parse as an expression)."""
+    rest = rest.strip()
+    if next_line or _header_colon(rest):
+        return False
+    try:
+        ast.parse(rest, mode="eval")
+    except SyntaxError:
+        pass
+    else:
+        return False
+    return len(rest.split()) >= 2 or any(c in "*?" for _, c in _top_level(rest))
+
+
 def _for(line: str, start: int, next_line: str) -> Found | None:
     match = re.match(rf"for\s+({_NAME})\s+in\b(.*)", line[start:])
     if not match:
@@ -199,6 +216,8 @@ def _for(line: str, start: int, next_line: str) -> Found | None:
         body = _first_command(cut[1])
     elif not _header_colon(match[2]) and (opens := _opens(next_line, "do")):
         body = _first_command(next_line[opens.end() :].lstrip("; "))
+    elif _bash_rest(match[2], next_line):
+        body = ""
     else:
         return None
     name = match[1]
@@ -238,9 +257,12 @@ def _while(line: str, start: int, next_line: str) -> Found | None:
     cut = _split_at(match[1], "do")
     if cut is not None:
         condition = cut[0]
-    elif not _header_colon(match[1]) and (
-        _opens(next_line, "do") or _condition(match[1].strip()) != match[1].strip()
-    ):
+    elif (
+        not _header_colon(match[1])
+        and (
+            _opens(next_line, "do") or _condition(match[1].strip()) != match[1].strip()
+        )
+    ) or _bash_rest(match[1], next_line):
         condition = match[1].strip()
     else:
         return None
