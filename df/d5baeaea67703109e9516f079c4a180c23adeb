@@ -1,0 +1,27 @@
+docs/differences_from_xonsh.md
+  s_f4d3b449206137::t_c5f9601c954ffd 7-8,30-41,46-55,62-72,77-86,91-101,106-123,130-137,142-151,158-168,173-200
+docs/differences_from_xonsh.html
+  s_f4d3b449206137::t_c5f9601c954ffd 79,136-137
+tools/gen_docs.py
+  s_f4d3b449206137::t_2854ba4f1082da 131-134,137
+  s_f4d3b449206137::t_afe3663a9a453b 348-349
+  s_f4d3b449206137::t_d62e3881896b92 395
+  s_f4d3b449206137::t_07a85830a5e6d2 149
+  s_f4d3b449206137::t_275e2714af3854 171-172
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dfd5baeaea67703109e9516f079c4a180c23adeb",
+  "prompts": {},
+  "sessions": {
+    "s_f4d3b449206137": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15918409-53e7-49e4-aede-4f10459e74f3",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
