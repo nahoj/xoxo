@@ -1,0 +1,26 @@
+tests/compiler/test_bash_forms.py
+  s_554cc3a293f64d::t_bea095e4dbda15 80-90,161-168
+src/xoxo/compiler/bash_forms.py
+  s_554cc3a293f64d::t_d28077a676e76a 12,194-209,219-220
+  s_554cc3a293f64d::t_bea095e4dbda15 260-265
+project/ARCHITECTURE.md
+  s_554cc3a293f64d::t_ac182f250f244c 1722-1726
+project/TASKS.md
+  s_554cc3a293f64d::t_26b20b644df308 437
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ad7fc05ccccbe26566c5dd9562741ab9019e63c3",
+  "prompts": {},
+  "sessions": {
+    "s_554cc3a293f64d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2132a768-169d-4fb5-8ac6-ef01068bda5c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
