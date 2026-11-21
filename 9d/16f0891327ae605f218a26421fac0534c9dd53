@@ -1,0 +1,51 @@
+tests/completion/test_routes.py
+  s_554cc3a293f64d::t_bdade6df4135c6 113
+  s_554cc3a293f64d::t_0b607effa0115f 84-88
+project/ARCHITECTURE.md
+  s_554cc3a293f64d::t_57bd9125b0218f 2162-2163
+  s_554cc3a293f64d::t_96c746dbf1f6f7 2164-2165
+tests/completion/test_braces.py
+  s_554cc3a293f64d::t_bdade6df4135c6 1-8,10-32,34-38,40-63
+  s_554cc3a293f64d::t_0b607effa0115f 9,33,39
+src/xoxo/completion/analyze.py
+  s_554cc3a293f64d::t_e7d13f64b87dc2 222
+  s_554cc3a293f64d::t_5379053a3c1b4d 16,197-202,206-221,223-249
+  s_554cc3a293f64d::t_5aa813201fa217 250-256
+  s_554cc3a293f64d::t_2344adacc66c00 257
+src/xoxo/completion/contexts.py
+  s_554cc3a293f64d::t_90db629ab17e7d 62-65
+  s_554cc3a293f64d::t_e7d13f64b87dc2 72-79
+  s_554cc3a293f64d::t_2448a454279b8b 80
+src/xoxo/completion/braces.py
+  s_554cc3a293f64d::t_fd490282ad6648 69-70,75-81,83,110
+  s_554cc3a293f64d::t_77401b08458870 1-5,8-68,71-74,82,84-109,111-121,123-128
+  s_554cc3a293f64d::t_5379053a3c1b4d 6-7,122
+src/xoxo/completion/routes.py
+  s_554cc3a293f64d::t_90db629ab17e7d 88-89
+  s_554cc3a293f64d::t_d2e8d7798a2ca9 90-94
+project/TASKS.md
+  s_554cc3a293f64d::t_96c746dbf1f6f7 99
+tests/completion/contexts.py
+  s_554cc3a293f64d::t_853bf65023651d 284
+  s_554cc3a293f64d::t_86d2a6f09ac8f9 71-84,86-89,265-273,275-276,279-283,285-288,448
+  s_554cc3a293f64d::t_61c80406d7e689 277-278
+  s_554cc3a293f64d::t_4279600f3cf9a2 85,274
+src/xoxo/completion/providers/paths.py
+  s_554cc3a293f64d::t_5aa813201fa217 192-193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9d16f0891327ae605f218a26421fac0534c9dd53",
+  "prompts": {},
+  "sessions": {
+    "s_554cc3a293f64d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2132a768-169d-4fb5-8ac6-ef01068bda5c",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
