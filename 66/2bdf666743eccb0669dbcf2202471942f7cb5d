@@ -1,0 +1,49 @@
+project/skills/xoxo-testing/SKILL.md
+  s_33e17382721f59::t_418b3a860997cb 1-49
+AGENTS.md
+  s_33e17382721f59::t_39fa3bbab8292e 5,17
+  s_33e17382721f59::t_392ae47d8b1cd0 6-9
+.claude/workflows/xoxo-milestones.js
+  s_33e17382721f59::t_80d15bf81154de 47-49,166
+  s_33e17382721f59::t_39fa3bbab8292e 3-4,20,45,64,172-173,180,190,194,201,220,222,251-252,263-264,270,275,288-289,291,294-298,307,309,318,320
+tests/test_docs.py
+  s_33e17382721f59::t_39fa3bbab8292e 336
+project/skills/xoxo-syntax-compiler/SKILL.md
+  s_33e17382721f59::t_d4e1cae9065dea 1-35
+project/skills/xoxo-perf/SKILL.md
+  s_33e17382721f59::t_32ec828f7df615 1-20
+README.md
+  s_33e17382721f59::t_39fa3bbab8292e 57-58
+project/skills/xoxo-hands-on/SKILL.md
+  s_33e17382721f59::t_243143ea48b587 1-17
+docs/README.md
+  s_33e17382721f59::t_39fa3bbab8292e 11
+docs/language.md
+  s_33e17382721f59::t_39fa3bbab8292e 4
+docs/differences_from_bash.md
+  s_33e17382721f59::t_39fa3bbab8292e 4
+project/TASKS.md
+  s_33e17382721f59::t_392ae47d8b1cd0 1,3-4,8-15,63,65-66,107-108,110-111,278
+project/skills/xoxo-runtime/SKILL.md
+  s_33e17382721f59::t_36fa4df13841d4 1-22
+project/skills/xoxo-review/SKILL.md
+  s_33e17382721f59::t_f088d60c9064a8 1-20
+tests/e2e/test_osh_rows.py
+  s_33e17382721f59::t_39fa3bbab8292e 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "662bdf666743eccb0669dbcf2202471942f7cb5d",
+  "prompts": {},
+  "sessions": {
+    "s_33e17382721f59": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "987eb83f-5abe-45aa-bc93-bed292ed3648",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
