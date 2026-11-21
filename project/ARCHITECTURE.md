@@ -60,6 +60,9 @@ After the comparison with OSH (2026-11-20, `notes`,
 T15.4): §10.5 (`Proc.not_found_name`), §10.6 (`command`), §11 ("Bash forms": `$((`, extended
 globs, T15.0b dropped), §17 (110–114).
 T15.5 (2026-11-20, the builtins in one place): §5.1, §5.2, §5.3, §10.6, §17 (115).
+After the M15 review (2026-11-21, M15 accepted; fixes T16.0a–c): §11 ("Bash forms": a
+lone `for`/`while` header, T16.0c), §13.10 (insertion from the alternative's start
+accepted; a dotted literal group, T16.0a), §17 (109 settled), §18, §20.
 
 This document is the input for the build plan. It fixes the module layout, the data
 structures, the seams and the interim answers to the spec's open questions (§17). Where
@@ -1716,6 +1719,11 @@ dropped: T15.4 makes `$((` a scanner error, decision 111. Accepted as built: the
 (the error's own, but the bash word for heredocs, `${#NAME}` and `type`),
 `function g { … }` through the not-found line, the hints' wording.
 
+Left by M15 (T16.0c, planned): a `for NAME in …` or `while …` header alone on the last
+line of the source (the prompt's `for f in *` ⏎) keeps Python's "invalid syntax";
+T16.0c gives it the row when the rest is bash's shape (several words or a glob) and
+not a Python expression.
+
 Two bash forms from the OSH comparison (T15.4):
 
 - `$((`, in a word and inside `"…"`: the scanner (`scan_u._dollar`) reads `$(` as always
@@ -2598,7 +2606,9 @@ alternative", later). This is completion only: no syntax, SPEC or runtime change
   the path (`ls {a,b}/fo|`, `ls x{1..3}y{a,`) stands for several paths: no candidates
   and the marker ``paths: not completed after a closed `{…}` ``. Only a group that is a
   brace expansion counts: one with a `,` or a `..` at its own level; `{}` and `{x}`
-  are literal text (`find . -exec rm {} +` completes as today). A closed group inside
+  are literal text (`find . -exec rm {} +` completes as today). Until T16.0a any `..`
+  at the group's level counts, so `{..}/`, `{src/..}/` and `{a..}/` (literal at run
+  time) give the marker; T16.0a counts a `..` only in a sequence (S§5.3's shape). A closed group inside
   an alternative already left behind is removed with it and never counts. (Listing the
   union of the paths is left for later.)
 - **Substitutions and `~`.** The kept text is decoded or kept as source text by the
@@ -2609,7 +2619,10 @@ alternative", later). This is completion only: no syntax, SPEC or runtime change
   the braces as typed.
 - **Insertion.** The candidate replaces the current alternative only (from just after
   its `{` or `,` to the cursor), written again whole from `brace_head` on, with the
-  directory typed inside the alternative (`{src/co|` → `{src/common/`). A directory
+  directory typed inside the alternative (`{src/co|` → `{src/common/`). Built so
+  (T15.9, accepted by the M15 review): the text starts at `brace_head` even when
+  `value_start` is past it, so an `--opt=` typed inside the alternative is kept; a name
+  begun in the head is not written again (`a/b{c,d|` with `bdx` writes `dx`). A directory
   ends with `/`; a file gets no space and no closer: the brace is still open and the
   user goes on with `,` or `}`. A quote the user opened in the alternative stays open
   (§13.6). A name with a `,` is single-quoted (opened and closed by the insertion):
@@ -2961,7 +2974,7 @@ spec). Everything is chosen to be cheap to change later.
 | 106 | Command hooks and atuin | A§12.2 (M13, the PO's priority "hooks atuin"); `docs/interactive.md`, `docs/keys.md`, `docs/config.md` | `config.before_command` / `config.after_command` run around each input, in the REPL only; `config.atuin = True` (off by default) records each input in atuin and binds ^R to `atuin search`; Up stays xoxo's (decision 98). Options: (a) the interim; (b) also atuin's Up binding; (c) on by default when `atuin` is on `$PATH`. | atuin's own integrations do this; hooks let the rc file do the same for other tools; off by default because it writes to the user's atuin database and changes ^R. | yes (light) |
 | 107 | The differences from xonsh as data | A§16.1 (M13, the PO's note) | `../docs/differences_from_xonsh.toml` is the source; `tools/gen_docs.py` writes `docs/differences_from_xonsh.md` (by domain, readable on GitHub) and `../docs/differences_from_xonsh.html` (by domain or by reason, with filters); a test keeps them in step. Reasons: intent, robustness, bash, python, runtime, simplicity. | the PO asked to sort by domain and by reason; one source, two views; the page carries the data, so it opens as a file. | yes (light) |
 | 108 | `docs/` and its tags | A§16.1 (M13, the PO's note) | Five small Markdown pages (index, language, interactive, keys, config) plus the xonsh pages; every section tagged `[PO]`, `[PO-via-agent]`, `[agent]` or `[open]`; `gen_docs.py --pending` lists what waits for the PO; the README keeps the pitch, an example, install and pointers; STATUS ≤ 30 lines. Minor decisions stay only in §17, unconfirmed. | the PO: "each aspect can be tagged … so that i can approve or amend it", "STATUS should be *much* simpler". | yes (light) |
-| 109 | Brace expansion | S§5.1, S§5.3 (2026-11-20, the PO's request; `bracex` chosen by the PO the same day); `docs/language.md` | Bash's rules as `bracex` implements them (S§5.3); the PO accepts its differences from bash. Beyond bash: (b) a brace expansion in command position is an error; (c) so is one as a redirection target (bash: "ambiguous redirect" at run time); (d) in a brace word, a glob with no match is passed as typed, as bash and xonsh do, even when no alternative matches (superseded by decision 116: dropped, unless `failglob` is off); (e) more than 1000 words is an error. | bash habits (`cp f{,.bak}`); a maintained library instead of ~170 lines of parser; (b), (c) follow error-over-surprise (principle 5, decision 32); (d) is the bash and xonsh habit for `*.{py,md}`. | yes (light); PO, 2026-11-20: (b), (c), (e) and the rest confirmed, (d) the rule above, confirmed 2026-11-20 (T15.3; it replaced the "did you mean" hint of T15.2) |
+| 109 | Brace expansion | S§5.1, S§5.3 (2026-11-20, the PO's request; `bracex` chosen by the PO the same day); `docs/language.md` | Bash's rules as `bracex` implements them (S§5.3); the PO accepts its differences from bash. Beyond bash: (b) a brace expansion in command position is an error; (c) so is one as a redirection target (bash: "ambiguous redirect" at run time); (d) in a brace word, a glob with no match is passed as typed, as bash and xonsh do, even when no alternative matches (superseded by decision 116: dropped, unless `failglob` is off); (e) more than 1000 words is an error. | bash habits (`cp f{,.bak}`); a maintained library instead of ~170 lines of parser; (b), (c) follow error-over-surprise (principle 5, decision 32); (d) is the bash and xonsh habit for `*.{py,md}`. | no (PO, 2026-11-20: (b), (c), (e) and the rest confirmed; (d) confirmed by T15.3, which replaced the "did you mean" hint of T15.2, then superseded by decision 116) |
 | 110 | `~name` of an unknown user | S§5.1, OSH `strict_tilde` (T15.4, the PO, 2026-11-20); `docs/language.md` | An error: "`~name`: no such user (quote or escape the `~` to keep it)". Only for a `~name` that starts a word and has the shape of a user name; after an `=` it stays text (xonsh's superset rule), and bash's `~-`, `~+`, `~N` stay literal (not a user name). | The other unset or unmatched things (`$UNSET`, a glob) are errors; a typo in a user name is the same mistake. | no (PO); the two exceptions yes (light) |
 | 111 | `$((` | S§5.1, OSH `$((` is always arithmetic (T15.4, the PO, 2026-11-20); `docs/language.md` | A scanner error with the hint `@(n + 1)` and `$( (…) )`, in a word and in `"…"`. T15.0b (the not-found hint for `$(( 1 + 2 ))`) is dropped: the error comes before anything runs. | `$(L)` is a subshell already, so `$((cd d && ls))` equals `$(cd d && ls)` and a group right inside costs a blank; the rule is two characters, not a guess at a command name. | no (PO) |
 | 112 | A source that is not UTF-8 | S§10, OSH `strict_parse_utf8` (T15.4, the PO, 2026-11-20) | `xoxo FILE`, `source FILE`, the rc file and standard input: one line `xoxo: NAME: line N: not valid UTF-8 (byte 0xNN)` and no run; status 2 for `xoxo FILE` and standard input, 1 for `source`, the rc file skipped. | It was a Python traceback from inside xoxo. | no (PO) |
@@ -3098,6 +3111,13 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   Fixes (T15.0a–e): bash forms over two lines and a multi-line `case`, `$(( 1 + 2 ))`
   with blanks, `for ((…))` and `select`, one pty driver in the tests, ResourceWarnings
   shown in the suite.
+- **M15 Bash habits, braces** (built; the M14 review's fixes T15.0a–e, then the PO's
+  requests of 2026-11-20/21): brace expansion on `bracex` (decision 109), the OSH
+  comparison (110–114), the builtins in one place (115), `failglob` (116), `shopt`
+  (117), `source` by language (118, the PO's own commit), brace completion (§13.10,
+  T15.8–T15.9). Reviewed 2026-11-21 and accepted. Fixes (T16.0a–c): a `{..}` group
+  read as a sequence by completion, two copies of `_value_start`, a lone `for f in *`
+  at the prompt.
 
 
 ## 19. Risks
@@ -3222,3 +3242,19 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   - The bash-form hints translate the condition word for word (`if x == 1; then`
     gives `if $ x == 1: …`, `for i in range(3); do print(i)` gives `$ print(i)`): the
     bash meaning, which is what the line said.
+  From the M15 review:
+  - `$x{a,b}` reads `$x` and then the braces (`1a 1b`); bash expands the braces first
+    (`$xa $xb`). In xoxo the scanner ends the name at `{` and `syntax.braces` sees
+    `$x` as one opaque part; `docs/differences_from_bash.md` says so.
+  - Brace completion lists the paths of the alternative at the cursor only; after a
+    closed group (`{a,b}/fo⇥`) it gives the marker. Listing the union stays later.
+  - T15.9's ERRORs in unrelated rows (five of ten runs, "under load") and the review's
+    first 3.13 run (8 ERRORs, one per worker) were `real_home_is_left_alone` failing at
+    teardown: a bare `pytest` run checks the real `~/.local/state/xoxo`, and the PO's
+    own xoxo sessions (the installed tool, open meanwhile) wrote its history. Not a test
+    defect. The review made `tools/test.py` find a uv interpreter through its link, so
+    the 3.13 suite runs in the sandbox too (TASKS Conventions); the ten 3.14 runs in the
+    sandbox were clean.
+  - Seed 2 printed one `HypothesisWarning` ("`register_random` was passed an object that
+    could be garbage collected") from Hypothesis's own `deterministic_PRNG`, not from a
+    test: not xoxo's. Seen once in six seeds.

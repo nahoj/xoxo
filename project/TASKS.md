@@ -7,16 +7,18 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 ## State
 
-- M1–M14 are done and reviewed (the MVP is complete since M7).
-- M15 is done and not reviewed: T15.0a–e, T15.1–T15.7 and T15.8–T15.9 (brace completion,
-  the author's request for M15). The M15 review is next.
+- M1–M15 are done and reviewed (the MVP is complete since M7). M15 was reviewed on
+  2026-11-21 and accepted; its fixes are T16.0a–c.
+- Next: T16.0a–c, then T16.1. The PO asked to stop after the M15 review: the loop
+  resumes at T16.0a when they say so.
 - Waiting on the PO, so not taken: decisions 87, 94, 103 and `uv run python tools/gen_docs.py
   --pending`. Two conditional tasks depend on their answers (below).
 - Loop: implementer sessions, one commit per task, then a review.
 
 ## Conventions for implementers
 
-- **Commands** (from the repo root):
+- **Commands** (from the repo root; `uv run tools/test.py` takes the same arguments as
+  `uv run pytest` and runs it in the sandbox: prefer it, AGENTS.md):
   - `uv sync`: create or refresh `.venv`
   - `uv run pytest -n auto`: tests in parallel with `pytest-xdist` (excludes `perf`; about
     80 s instead of 137 s on 8 cores); `uv run pytest`: the same serially, for debugging
@@ -41,8 +43,10 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
   (`tests/test_layers.py` enforces them). When a change does not fit the current
   structure, restructure instead of piling on. Type every public function.
 - **Python versions.** 3.13 and 3.14 (decision 6). `-m perf` runs on 3.14 only. The
-  last task of a milestone and its review also run the suite on 3.13:
-  `UV_PROJECT_ENVIRONMENT=/tmp/xoxo-py313 uv run --python 3.13 pytest -n auto`.
+  last task of a milestone and its review also run the suite on 3.13, in the sandbox:
+  `UV_PROJECT_ENVIRONMENT=.venv-py313 uv run --python 3.13 tools/test.py -n auto`
+  (a venv under `/tmp` is hidden by the sandbox; a bare `pytest` fails at teardown when
+  the PO's own xoxo session writes its history meanwhile).
 - **Parallel tests.** Parametrize ids must not depend on the hash seed (no `repr` of a
   set: sort it), or xdist's workers collect different tests. A test that fails only
   under `-n` is fixed; if it cannot be, pin it with `@pytest.mark.xdist_group("name")`
@@ -58,7 +62,8 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 | | Milestone | Goal | Exit criteria |
 |---|---|---|---|
-| M15 | Bash habits, braces | T15.0a–e (the M14 review's fixes); brace expansion and globs (T15.1–T15.7); brace completion (T15.8–T15.9, A§13.10). | The T15.0 rows pass; `for f in *` ⏎ `do` ⏎ `echo $f` ⏎ `done` and `if [ -f x ]` ⏎ `then` … in `xoxo -c` get the bash-form message and hint; `echo $(( 1 + 2 ))` gets the arithmetic message and hint (a scanner error since T15.4); a ResourceWarning shows in the warnings summary (pyproject) and none is left; in a directory with `src/common/`, `src/compiler/` and `src/main.py`, `xoxo --complete 'ls src/{co'` offers `common/` and `compiler/` and `ls src/{common,ma` gives `ls src/{common,main.py` (no space), `ls {a,b}/x` gives the closed-group marker, and Tab does the same in the REPL; row 52 is no longer a "later" row; `-m perf` passes (F1, F2 with their brace rows); ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the suite on 3.13. |
+| M15 (met, reviewed 2026-11-21) | Bash habits, braces | T15.0a–e (the M14 review's fixes); brace expansion and globs (T15.1–T15.7); brace completion (T15.8–T15.9, A§13.10). | The T15.0 rows pass; `for f in *` ⏎ `do` ⏎ `echo $f` ⏎ `done` and `if [ -f x ]` ⏎ `then` … in `xoxo -c` get the bash-form message and hint; `echo $(( 1 + 2 ))` gets the arithmetic message and hint (a scanner error since T15.4); a ResourceWarning shows in the warnings summary (pyproject) and none is left; in a directory with `src/common/`, `src/compiler/` and `src/main.py`, `xoxo --complete 'ls src/{co'` offers `common/` and `compiler/` and `ls src/{common,ma` gives `ls src/{common,main.py` (no space), `ls {a,b}/x` gives the closed-group marker, and Tab does the same in the REPL; row 52 is no longer a "later" row; `-m perf` passes (F1, F2 with their brace rows); ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the suite on 3.13. |
+| M16 | `@.`, after the M15 fixes | T16.0a–c (the M15 review's fixes: a dotted literal group in completion, one `_value_start`, a lone `for`/`while` header at the prompt); T16.1 (`@.`, decision 119). | The T16.0 rows pass; `xoxo --complete 'ls {..}/s'` is a plain word (prefix `{..}/s`, no marker, as the runtime reads it); `for f in *` alone in `xoxo -c` gets the `for` message and hint; T16.1's Done list; `-m perf` passes; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the suite on 3.13. |
 
 ## Open, waiting on a PO decision
 
@@ -99,7 +104,16 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 - [x] T15.8 Brace completion: the alternative at the cursor
 - [x] T15.9 Brace completion: paths and insertion, end to end
 
-- [ ] T16.1 `@.`: xoxo's session object, in xonsh's spelling (decision 119)
+Reviewed 2026-11-21 (Opus): accepted. Ten runs of the suite in a row clean (5635 passed,
+1 skipped, 3 xfailed, no warnings summary); `-m perf` 42/42; the 3.13 suite and seeds 1–6
+pass; every exit criterion met (the REPL's marker is the toolbar: scenario 11, the PO's).
+Deviations accepted (A§13.1, §13.10, §11): `CmdArg.home` instead of a flag on `Word`;
+insertion from the alternative's start; `_condition` needs a single bracket; `*)` is a
+`case` pattern; TMPDIR under `tmp_path/tmp` in the pty rows. The review switched the
+`--complete` brace row from a fake command to `ls` (the criteria's words), added a
+`$x{a,b}` bullet to `docs/differences_from_bash.md`, and let `tools/test.py` run a uv
+interpreter reached through a link, so the 3.13 suite runs in the sandbox (Conventions;
+the ERRORs that T15.9 saw were the real-home guard and the PO's open xoxo, A§20).
 
 The direction session after the M14 review planned M15; T15.0b is done (dropped), so its notes are gone.
 T15.0a and T15.0c touch
@@ -418,6 +432,99 @@ paragraph lists these gaps, and each task turns its sentence into "built".
 
 ## M16
 
+- [ ] T16.0a M15 review fixes: a `..` makes a closed group a brace expansion only in a sequence
+- [ ] T16.0b M15 review fixes: one `_value_start` for a word and for a brace alternative
+- [ ] T16.0c M15 review fixes: a lone `for`/`while` header at the end of the source
+- [ ] T16.1 `@.`: xoxo's session object, in xonsh's spelling (decision 119)
+
+T16.0a and T16.0b touch `completion/` (analysis is a budgeted path: seeds 1–6 on
+`tests/completion` and `-m perf` after each); T16.0c touches `compiler/bash_forms.py`
+only. The three are independent; one session can take them in order. T16.1 starts after.
+
+### T16.0a M15 review fixes: a `..` makes a closed group a brace expansion only in a sequence
+
+- **Concern**: `completion.braces.alternative` marks a level `separated` at any `..`
+  inside it, so a closed `{..}`, `{src/..}` or `{a..}` counts as a brace expansion:
+  `ls {..}/s⇥` gives the marker "paths: not completed after a closed `{…}`", while
+  `echo {..}/s {src/..}/x {a..}/y` prints the three words as typed (S§5.3: only
+  `{X..Y}` and `{X..Y..S}` of integers or single letters are sequences).
+- **Files**: `src/xoxo/completion/braces.py`, `tests/completion/test_braces.py`,
+  `tests/completion/contexts.py` (one row 52), `project/ARCHITECTURE.md` §13.10 (drop
+  the "Until T16.0a" sentence).
+- **Start**: M15 review; independent.
+- **Done**:
+  1. A level is a brace expansion when a `,` appears at its own level (as today), or,
+     at its `}`, when its text from just after the `{` to the `}` (one `W_TEXT` token:
+     a sequence holds nothing else) matches the sequence shape:
+     `-?\d+\.\.-?\d+(\.\.-?\d+)?` or `[A-Za-z]\.\.[A-Za-z](\.\.-?\d+)?`, whole. The
+     `previous` character and the `..` test in the loop go.
+  2. Rows in `test_braces.py`: `{..}/s`, `{src/..}/x`, `{a..}/y`, `{1..}/z`, `{..3}/z`,
+     `{a..bc}/z` → `None` (plain text); `{1..3}/x`, `{01..10}/x`, `{a..e..2}/x`,
+     `{-2..2}/x` → `Closed`; open levels unchanged (`{../sr` → `../sr`). A hypothesis
+     property over `st.text(alphabet="ab12.-")` of 0–6 characters: for `"{" + t + "}/x"`
+     the reader says `Closed` exactly when `bracex.expand` (imported by the test, not by
+     `completion`) gives more than one word. A context row 52: `ls {..}/s` is a
+     `CmdArg` with prefix `{..}/s` and `brace_head` None.
+  3. Ruff, mypy, the suite, seeds 1–6 on `tests/completion`, `-m perf` (F1).
+- **Refs**: A§13.10 "A closed group"; S§5.3.
+- **Pitfalls**: if the property finds a shape where `bracex` differs from the regex
+  (case mixing, a step of 0), follow `bracex` in the regex and say so in the commit;
+  do not import `bracex` in `completion/` (A§5.3).
+
+### T16.0b M15 review fixes: one `_value_start` for a word and for a brace alternative
+
+- **Concern**: `Analyzer._brace_value_start` (T15.8) re-implements `_value_start` over
+  the pieces of a brace path: the same `=` search after the first character, the same
+  source-text or decoded offset, the same `~` test after the `=`. Two copies of one
+  rule drift.
+- **Files**: `src/xoxo/completion/analyze.py`, tests unchanged (they are the check).
+- **Start**: M15 review; independent of T16.0a.
+- **Done**:
+  1. One `_value_start(self, tokens: list[Token], raw: bool) -> tuple[int, bool]` over
+     the tokens of the path (the word's tokens; for a brace alternative the pieces'
+     tokens in order, as `_brace_argument` already builds them): the first unquoted
+     `=` in a `W_TEXT` token, not at the path's first character (the first token's
+     start); its offset is the length of the text before it, source text when `raw`
+     (the tokens' spans) else decoded (`decode` of the tokens before, plus the part of
+     its own token). The no-`=` case returns `(0, False)`.
+  2. `_brace_argument` calls it, then sets `tilde` for the no-`=` case from the first
+     piece as today (a `W_TEXT` piece starting with `~`); `_brace_value_start` is gone.
+  3. No row changes: `tests/completion/contexts.py`, `test_engine.py`, `test_quoting.py`
+     pass as they are. Ruff, mypy, the suite, seeds 1–6 on `tests/completion`, `-m perf`.
+- **Refs**: A§13.1 (`value_start`, `CmdArg.home`), §13.10.
+- **Pitfalls**: brace pieces are not contiguous in the buffer (the `{` and the left
+  alternatives are cut out): never compute an offset as `eq - start_of_word`; sum the
+  pieces' lengths.
+
+### T16.0c M15 review fixes: a lone `for`/`while` header at the end of the source
+
+- **Concern**: at the prompt a bash user types `for f in *` ⏎ or `while read l` ⏎ and
+  gets Python's "invalid syntax" with no hint; T15.0a covered `do` on the next line and
+  `if`/`while [ … ]` alone, not these. `xoxo -c 'for f in *'`, `'for f in *.txt'`,
+  `'for f in a b c'`, `'while read l'` all say "invalid syntax".
+- **Files**: `src/xoxo/compiler/bash_forms.py` (`_for`, the `while` reader),
+  `tests/compiler/test_bash_forms.py`, `project/ARCHITECTURE.md` §11 ("Bash forms": one
+  sentence after "Built by T15.0c").
+- **Start**: M15 review; independent.
+- **Done**:
+  1. A `for NAME in REST` or `while REST` header with no top-level header colon and no
+     `; do`, that is the last non-blank line of `error.src`, gets the one-line row's
+     message and hint (body `…`; `while` takes `_condition(REST)`) when REST is bash's
+     shape and not Python's: `ast.parse(REST.strip(), mode="eval")` fails, and REST
+     is two or more blank-separated words (`a b c`, `read l`) or holds an unquoted
+     `*` or `?` (`*`, `*.txt`, `src/*`). `while not x`, `while x[0]`, `for f in fs`
+     parse: Python's report stays.
+  2. Rows (the lone line, and the same line after another statement): `for f in *`,
+     `for f in *.txt`, `for f in a b c`, `while read l`. Near misses that keep Python's
+     "expected ':'": `for f in fs`, `for f in $(ls)`, `for f in range(3)`,
+     `while true`, `while x[0]`, `while not done`, `for f in fs` ⏎ `x = 1` (not
+     the last line).
+  3. Ruff, mypy, the suite; by hand in `xoxo -c` once (temp home).
+- **Refs**: A§11 "Bash forms"; T15.0a.
+- **Pitfalls**: as T15.0a: read only `error.src`, never Python's message; a wrong hint
+  is worse than none, so a Python-looking REST (one name, a call, a subscript, a
+  `$(…)`) stays Python's report.
+
 ### T16.1 `@.`: xoxo's session object, in xonsh's spelling
 
 - **Concern**: decision 119 (the PO, 2026-11-21). The PO's xonsh rc uses `@.env[…] = …`,
@@ -432,7 +539,7 @@ paragraph lists these gaps, and each task turns its sentence into "built".
   `docs/language.md`, `docs/python_builtins.md`, the three rows of decision 119 in
   `docs/differences_from_xonsh.toml` (`status = "mvp"`, then `tools/gen_docs.py`);
   A§5.3 module table, A§17 row 119 if a detail moves.
-- **Start**: M15 reviewed.
+- **Start**: T16.0a–c.
 - **Done**:
   1. **The object.** Three attributes, nothing else:
      - `env`: a view of `Backend.env` (`[]`, `get`, `in`, `del`); `swap(**kw)` is a

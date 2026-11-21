@@ -139,25 +139,25 @@ def test_an_expression_that_needs_inference_is_its_shadow(complete) -> None:  # 
 
 
 def test_brace_alternatives(complete) -> None:  # type: ignore[no-untyped-def]
-    """The exit criteria of M15 (T15.9)."""
+    """The exit criteria of M15 (T15.9), with `ls`: carapace, if installed, is never asked."""
     work = complete.work
     (work / "src" / "common").mkdir(parents=True)
     (work / "src" / "compiler").mkdir()
     (work / "src" / "main.py").write_text("")
-    document = complete("xoxo-no-such-command src/{co")
+    document = complete("ls src/{co")
     assert texts(document) == ["common/", "compiler/"]
     assert document["context"]["brace_head"] == 4
-    assert texts(complete("xoxo-no-such-command src/{common,ma")) == ["main.py"]
-    assert texts(complete("xoxo-no-such-command {src/co")) == [
+    assert texts(complete("ls src/{common,ma")) == ["main.py"]
+    assert texts(complete("ls {src/co")) == [
         "src/common/",
         "src/compiler/",
     ]
-    closed = complete("xoxo-no-such-command {a,b}/x")
+    closed = complete("ls {a,b}/x")
     assert (texts(closed), closed["markers"]) == (
         [],
         ["paths: not completed after a closed `{…}`"],
     )
     # the buffer after inserting the first candidate: no space after a file
-    first = complete("xoxo-no-such-command src/{common,ma")["items"][0]
+    first = complete("ls src/{common,ma")["items"][0]
     assert first["text"] == "main.py"
-    assert first["start"] == len("xoxo-no-such-command src/{common,")
+    assert first["start"] == len("ls src/{common,")

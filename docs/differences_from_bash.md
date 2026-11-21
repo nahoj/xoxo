@@ -115,6 +115,8 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
 - `{a,b}`, `{1..5}`
   - xoxo: same (the `bracex` library), but a brace command name and more than 1000 words
     are errors
+  - `$x{a,b}` reads `$x`, then the braces (`1a 1b` with `x=1`); bash expands the braces
+    first and reads `$xa` and `$xb`
 
 - a glob as the command name
   - xoxo: an error

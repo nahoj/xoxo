@@ -41,6 +41,15 @@ def _readable(home: Path) -> list[Path]:
     base = Path(sys.base_prefix).resolve()  # the interpreter, if under the home
     if base.is_relative_to(home):
         found.add(base)
+    # a venv's `bin/python` may name the interpreter through a link (uv's
+    # `cpython-3.13-…` for `cpython-3.13.18-…`): each hop's install directory
+    hop = Path(sys.executable)
+    for _ in range(8):
+        if not hop.is_symlink():
+            break
+        hop = hop.parent / os.readlink(hop)
+        if hop.is_absolute() and hop.is_relative_to(home):
+            found.add(hop.parent.parent)
     return sorted(p for p in found if p.is_relative_to(home) and p.exists())
 
 
