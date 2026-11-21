@@ -2605,10 +2605,10 @@ alternative", later). This is completion only: no syntax, SPEC or runtime change
 - **A closed group in the kept text.** A `{…}` closed before the cursor and left in
   the path (`ls {a,b}/fo|`, `ls x{1..3}y{a,`) stands for several paths: no candidates
   and the marker ``paths: not completed after a closed `{…}` ``. Only a group that is a
-  brace expansion counts: one with a `,` or a `..` at its own level; `{}` and `{x}`
-  are literal text (`find . -exec rm {} +` completes as today). Until T16.0a any `..`
-  at the group's level counts, so `{..}/`, `{src/..}/` and `{a..}/` (literal at run
-  time) give the marker; T16.0a counts a `..` only in a sequence (S§5.3's shape). A closed group inside
+  brace expansion counts: one with a `,` at its own level, or whose whole text is a
+  sequence (`{1..3}`, `{01..10}`, `{a..e..2}`, `{-2..2}`: S§5.3's shape); `{}`, `{x}`,
+  `{..}`, `{src/..}` and `{a..}` are literal text (`find . -exec rm {} +` completes as
+  today). A closed group inside
   an alternative already left behind is removed with it and never counts. (Listing the
   union of the paths is left for later.)
 - **Substitutions and `~`.** The kept text is decoded or kept as source text by the

@@ -12,6 +12,7 @@ Only the `W_TEXT` tokens are read: quoted text, escapes, variables and nested fo
 details: completion only needs the alternative being typed).
 """
 
+import re
 from dataclasses import dataclass, field, replace
 
 from xoxo.syntax.tokens import PAREN_OPENERS, Tok, Token
@@ -49,12 +50,16 @@ class _Closed:
 Closed = _Closed()
 
 
+# S§5.3: the only `..` forms that make a brace expansion: `{1..3}`, `{a..e..2}`.
+_SEQUENCE = re.compile(r"-?\d+\.\.-?\d+(\.\.-?\d+)?|[A-Za-z]\.\.[A-Za-z](\.\.-?\d+)?")
+
+
 @dataclass(slots=True)
 class _Level:
     mark: int  # how many pieces were kept when it opened
     alt_start: int
     opener: Piece
-    separated: bool = False  # a `,` or a `..` at its own level: a brace expansion
+    separated: bool = False  # a `,` at its own level: a brace expansion
 
 
 def alternative(
@@ -68,7 +73,6 @@ def alternative(
     levels: list[_Level] = []
     form: Piece | None = None  # the nested form being read
     depth = 0
-    previous = ""  # the character before, in the same text token
     for token in tokens:
         if token.start >= cursor:
             break
@@ -81,11 +85,9 @@ def alternative(
             form.end = token.end
             depth += (token.kind in PAREN_OPENERS) - (token.kind is Tok.CLOSE)
             form = None if depth == 0 else form
-            previous = ""
             continue
         if token.kind is not Tok.W_TEXT:
             kept.append(Piece(token.start, token.end, [token]))
-            previous = ""
             continue
         for pos in range(token.start, min(token.end, cursor)):
             char = text[pos]
@@ -97,21 +99,25 @@ def alternative(
                 levels[-1].separated = True
             elif char == "}" and levels:
                 level = levels.pop()
-                if level.separated:
+                if level.separated or _is_sequence(text, token, level, pos):
                     kept.append(Piece(-1, -1))  # a mark that the group is in the path
                 else:  # `{}` and `{x}` are plain text
                     kept.insert(level.mark, level.opener)
                     _append(kept, token, pos)
             else:
-                if char == "." and previous == "." and levels:
-                    levels[-1].separated = True
                 _append(kept, token, pos)
-            previous = char
     if any(piece.start < 0 for piece in kept):
         return Closed
     if not levels:
         return None
     return Alternative(tuple(kept), levels[-1].alt_start)
+
+
+def _is_sequence(text: str, token: Token, level: _Level, end: int) -> bool:
+    """The level, closed at ``end``, holds exactly a sequence (`1..3`, `a..e..2`):
+    its text is one `W_TEXT` token, so it starts in the same token as the `}`."""
+    start = level.opener.end
+    return start >= token.start and _SEQUENCE.fullmatch(text[start:end]) is not None
 
 
 def _slice(token: Token, start: int, end: int) -> Piece:

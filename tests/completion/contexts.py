@@ -276,6 +276,7 @@ U_TABLE: list[tuple[str, str, Expected]] = [
      brace("ls", raw="$HOME/{Do", prefix="$HOME/Do", head=6, source=True)),
     ("52", f"ls {{a,b}}/fo{CURSOR}", nothing("paths: not completed after a closed `{…}`")),
     ("52", f"ls x{{1..3}}y{{a,{CURSOR}", nothing("paths: not completed after a closed `{…}`")),
+    ("52", f"ls {{..}}/s{CURSOR}", arg("ls", "{..}/s", prefix="{..}/s")),
     ("52", f"ls {{a{{1,2}},b{CURSOR}", brace("ls", raw="{a{1,2},b", prefix="b", head=0)),
     ("52", f"find . -exec rm {{}} {CURSOR}", arg("find", ".", "-exec", "rm", "{}", "")),
     ("52", f"ls {{x}}/{CURSOR}", arg("ls", "{x}/", prefix="{x}/")),

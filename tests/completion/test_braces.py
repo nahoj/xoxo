@@ -33,6 +33,17 @@ ROWS: list[tuple[str, tuple[str, int] | str | None]] = [
     ("$(ls {a,b})/{c", ("$(ls {a,b})/c", 13)),  # braces inside `$(…)` do not count
     ("{a,'b c'}/x", "closed"),
     ("x{a,'b'", ("x'b'", 4)),
+    ("{..}/s", None),  # `..` makes an expansion only in a sequence (S§5.3)
+    ("{src/..}/x", None),
+    ("{a..}/y", None),
+    ("{1..}/z", None),
+    ("{..3}/z", None),
+    ("{a..bc}/z", None),
+    ("{1..3}/x", "closed"),
+    ("{01..10}/x", "closed"),
+    ("{a..e..2}/x", "closed"),
+    ("{-2..2}/x", "closed"),
+    ("{../sr", ("../sr", 1)),
 ]
 
 
@@ -61,3 +72,13 @@ def test_a_word_without_a_brace_has_no_alternative(text: str) -> None:
     source = "ls " + word
     tokens = _word_tokens(word)
     assert braces.alternative(source, tokens, len(source)) is None
+
+
+@given(st.text(alphabet="ab12.-", min_size=0, max_size=6))
+def test_a_closed_group_is_closed_as_bracex_expands_it(text: str) -> None:
+    import bracex
+
+    word = "{" + text + "}/x"
+    source = "ls " + word
+    found = braces.alternative(source, _word_tokens(word), len(source))
+    assert (found is braces.Closed) == (len(bracex.expand(word)) > 1)
