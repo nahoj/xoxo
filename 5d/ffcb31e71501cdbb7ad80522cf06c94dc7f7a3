@@ -1,0 +1,14 @@
+project/TASKS.md
+  h_96cd7f7b70c4c3 324-325
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5dffcb31e71501cdbb7ad80522cf06c94dc7f7a3",
+  "prompts": {},
+  "humans": {
+    "h_96cd7f7b70c4c3": {
+      "author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
