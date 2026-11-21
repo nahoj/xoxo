@@ -14,6 +14,7 @@ command.
 | `command` | new: `-v`, `-V`, and a name with no alias in the way |
 | `shopt` | new, the shell's (``Builtins.define_builtin``, ``shell.shopt``) |
 | `history`, `@thread`, … | removed |
+| `completer`, `source-cmd`, `timeit`, `xonfig`, `xreset`, `xxonsh` | removed |
 
 To add one: write its function here, register it in ``Builtins.__init__`` before the
 snapshot of ``names``, list it above, and give it a row in `docs/xonsh.toml`. The pure
@@ -43,7 +44,10 @@ from xoxo.runtime.xonsh_jobtable import (
     status,
 )
 
-__all__ = ["Builtins"]
+__all__ = ["REMOVED_ALIASES", "Builtins"]
+
+# xonsh aliases that xoxo removes from the table (docs/unix_builtins.md).
+REMOVED_ALIASES = ("completer", "source-cmd", "timeit", "xonfig", "xreset", "xxonsh")
 
 
 def _locate(name: str) -> str | None:
@@ -147,6 +151,11 @@ class Builtins:
         # xonsh's `history` only says that its backend is not ready:
         # xoxo has none, and the not-found line points to prompt_toolkit's.
         XSH.aliases.pop("history", None)
+        # xonsh's own shell tools: they break the session (`xreset` empties the
+        # namespace, and with it xoxo's handle), configure or describe xonsh, or take
+        # xonsh's syntax. The not-found line says so (`runtime.notfound`).
+        for name in REMOVED_ALIASES:
+            XSH.aliases.pop(name, None)
         # `source` is xoxo's (`define_source`): `source-xonsh` is the name
         # that keeps meaning "a xonsh file".
         XSH.aliases["source-xonsh"] = XSH.aliases["source"]

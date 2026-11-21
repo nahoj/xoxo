@@ -1002,3 +1002,31 @@ def test_untraced_waitpid_passes_what_has_no_lock(
         pid = None
 
     assert jobs.proc_untraced_waitpid(NoLock(), hang=False)["backgrounded"] is False
+
+
+REMOVED = ("completer", "source-cmd", "timeit", "xonfig", "xreset", "xxonsh")
+
+
+@pytest.mark.parametrize("name", REMOVED)
+def test_the_removed_xonsh_aliases_are_not_commands(
+    xonsh_session: XonshBackend, name: str
+) -> None:
+    assert name not in XSH.aliases
+    assert name not in xonsh_session.command_names()
+    assert run(xonsh_session, Command((name,))) == (127,)
+
+
+def test_the_removed_python_names_are_gone_but_xonsh_still_has_them(
+    xonsh_session: XonshBackend, tmp_path: Path
+) -> None:
+    """PROBATIONAL removal of `execx`, `evalx`, `compilex` from `builtins`. xonsh's
+    `source-xonsh` reaches `execx` through `XSH.builtins`, which is unaffected."""
+    import builtins
+
+    for name in ("execx", "evalx", "compilex"):
+        assert not hasattr(builtins, name)
+        assert name not in xonsh_session.runtime_builtins()
+        assert callable(getattr(XSH.builtins, name))
+    script = tmp_path / "s.xsh"
+    script.write_text("x = 1\n")
+    assert run(xonsh_session, Command(("source-xonsh", str(script)))) == (0,)

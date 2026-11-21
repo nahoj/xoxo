@@ -25,6 +25,21 @@ _HINTS = {
     "set": "a script already stops at a failed command (SPEC §9.2)",
 }
 
+# xonsh names that xoxo removed (docs/xonsh.toml, "xonsh builtins removed"): the
+# `Builtins` alias table, and `XonshBackend` for the Python names.
+_REMOVED = (
+    "completer",
+    "compilex",
+    "evalx",
+    "execx",
+    "source-cmd",
+    "timeit",
+    "xonfig",
+    "xreset",
+    "xxonsh",
+)
+_HINTS.update(dict.fromkeys(_REMOVED, "this xonsh builtin is not available in xoxo"))
+
 # A name worth parsing as arithmetic has one of these; `/` is never one (a path).
 _OPERATORS = frozenset("+-*%()")
 _ARITHMETIC_NODES = (

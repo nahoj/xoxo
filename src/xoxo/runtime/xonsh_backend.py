@@ -128,6 +128,14 @@ class XonshBackend:
     def __init__(self, namespace: dict[str, Any]) -> None:
         before = set(vars(builtins))
         XSH.load(ctx=namespace, execer=Execer(filename="<xonsh>"))
+        # PROBATIONAL: xonsh's `execx`, `evalx` and `compilex` run a string as xonsh
+        # syntax, not xoxo's, and nothing in `src/xoxo` uses them. Removed from
+        # `builtins` only: xonsh itself reaches them through `XSH.builtins` (`source`,
+        # `timeit`), a separate object. If something breaks for lack of them (a xontrib,
+        # a macro), restore: delete this loop.
+        for name in ("execx", "evalx", "compilex"):
+            if hasattr(builtins, name):
+                delattr(builtins, name)
         # What xonsh links into `builtins` for its own shell: usable, not offered by
         # completion. `aliases` is the way to define an alias.
         self._builtins = frozenset(set(vars(builtins)) - before - {"aliases"})

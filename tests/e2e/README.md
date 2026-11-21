@@ -141,7 +141,7 @@ Each gives the keys, then what to see.
 21. **Smart case**. In a directory with `readme.txt` and `README.md`:
     `ls readme` Tab completes to `readme.txt` (the exact-case name first; Tab again
     moves to `README.md`); `ls READ` Tab completes to `README.md` only; with `carapace`
-    present `cat readm` Tab finds `README.md` too (and `@ ⇥` has no `evalx`, `printx`, …). `echo $path` Tab
+    present `cat readm` Tab finds `README.md` too (and `@ ⇥` has no `events`, `printx`, …). `echo $path` Tab
     offers `PATH`. `cd /tmp` ⏎, `cd -` ⏎ prints `/tmp`'s predecessor and `pwd` agrees.
 
 22. **Clause lines in Python's columns** (M9, M12). `if False:

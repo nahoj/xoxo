@@ -7,6 +7,7 @@ def line(name: str) -> str:
     return f"xoxo: {name}: command not found\n"
 
 
+REMOVED = "this xonsh builtin is not available in xoxo"
 MOVED = "a variable is Python's: `a = 1`; `$NAME = …` for the environment"
 
 # (name, in the namespace, hint or None)
@@ -30,6 +31,10 @@ ROWS = [
     ("declare", False, MOVED),
     ("typeset", False, MOVED),
     ("set", False, "a script already stops at a failed command (SPEC §9.2)"),
+    ("xreset", False, REMOVED),
+    ("timeit", False, REMOVED),
+    ("source-cmd", False, REMOVED),
+    ("execx", False, REMOVED),
     ("1+2", False, "arithmetic is Python's: `@(1+2)`"),
     ("2*(3+4)", False, "arithmetic is Python's: `@(2*(3+4))`"),
     ("-1", False, "arithmetic is Python's: `@(-1)`"),

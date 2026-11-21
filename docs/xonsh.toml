@@ -916,7 +916,7 @@ tag = "open"
 
 [[row]]
 domain = "shell"
-topic = "`source FILE`"
+topic = "builtin `source FILE`"
 xonsh = "runs a xonsh file; `source-bash`, `source-zsh`"
 xoxo = "runs the file in the language of its extension, else of its `#!` line: xoxo, or xonsh's `source -e`, `source-bash`, `source-zsh`, `source-sh`. `.sh` with no `#!` is bash, any other file xoxo. `source-xoxo` runs a xoxo file, `source-xonsh` a xonsh one"
 reasons = ["intent"]
@@ -937,7 +937,7 @@ unlearn = true
 
 [[row]]
 domain = "shell"
-topic = "builtins (`cd`, `pushd`, `exit`, …)"
+topic = "other builtins (`pushd`, `exit`, …)"
 xonsh = "xonsh's"
 xoxo = "the same, run by xonsh; settings they read (`$AUTO_PUSHD`, `$CDPATH`, …) apply"
 reasons = ["runtime"]
@@ -946,7 +946,7 @@ status = "mvp"
 
 [[row]]
 domain = "shell"
-topic = "`cd -`"
+topic = "builtin `cd -`"
 xonsh = "goes back, prints nothing; before any `cd`, stays in place with status 0"
 xoxo = "goes back and prints the directory, as bash; before any `cd` it fails with `cd: OLDPWD not set` and status 1 (xonsh stays in place); `cd` otherwise xonsh's"
 reasons = ["bash"]
@@ -956,7 +956,7 @@ tag = "agent"
 
 [[row]]
 domain = "shell"
-topic = "`jobs`, `fg`, `bg`"
+topic = "builtins `jobs`, `fg`, `bg`"
 xonsh = "xonsh's: `jobs` prints job dicts, `fg`/`bg` take a number or `+`/`-`"
 xoxo = "bash's words: `[1]+  Stopped                 sleep 30`, `fg` prints the command, `bg` prints `[1]+ cmd &`; `%N`, `%+`, `%%`, `%-` accepted; `fg` gives the job's status (130 after ^C, 148 if stopped again); `fg: %9: no such job`, `fg: no current job` with status 1"
 reasons = ["bash"]
@@ -977,7 +977,7 @@ tag = "PO-via-agent"
 
 [[row]]
 domain = "shell"
-topic = "`shopt`"
+topic = "xoxo builtin `shopt`"
 xonsh = "no `shopt`: options are `$` variables (`$XONSH_…`)"
 xoxo = "bash's `shopt` over the boolean fields of `config`: `shopt`, `-s`, `-u`, `-q`, `-p`; `shopt -u failglob` is `config.failglob = False`; `atuin` only in `rc.xo`; no `set -o`"
 notes = "A shortcut, so that switching an option at the prompt needs no `from xoxo.config import config`."
@@ -988,7 +988,7 @@ tag = "PO-via-agent"
 
 [[row]]
 domain = "shell"
-topic = "`command`"
+topic = "xoxo builtin `command`"
 xonsh = "no `command`"
 xoxo = "`command NAME ARGS…` runs NAME with no alias in the way (a builtin as itself, else the file in `$PATH`); `command -v NAME…` and `-V` say how a name runs, in bash's words; `-p` is an error"
 notes = "xoxo already replaces `jobs`, `fg`, `bg`, `source` and wraps `cd` the same way. An alias text cannot hold `command NAME …`."
@@ -996,6 +996,83 @@ reasons = ["bash"]
 decisions = [114]
 status = "mvp"
 tag = "PO-via-agent"
+
+[[row]]
+domain = "shell"
+topic = "builtin `completer`"
+xonsh = "adds, removes and lists xonsh completers"
+xoxo = "not available: `xoxo: completer: command not found`, `hint: this xonsh builtin is not available in xoxo`, status 127"
+notes = "xoxo's completion uses none of xonsh's completers, so `completer add` changed nothing."
+reasons = ["simplicity"]
+decisions = []
+status = "mvp"
+tag = "PO"
+
+[[row]]
+domain = "shell"
+topic = "builtin `source-cmd`"
+xonsh = "runs a `cmd.exe` batch file"
+xoxo = "not available: `xoxo: source-cmd: command not found`, `hint: this xonsh builtin is not available in xoxo`, status 127"
+notes = "The Windows part of xonsh; never tested here."
+reasons = ["simplicity"]
+decisions = []
+status = "mvp"
+tag = "PO"
+
+[[row]]
+domain = "shell"
+topic = "builtin `timeit`"
+xonsh = "times a string of xonsh syntax"
+xoxo = "not available: `xoxo: timeit: command not found`, `hint: this xonsh builtin is not available in xoxo`, status 127"
+notes = "The string is xonsh syntax, not xoxo's. `time CMD` is the file `/usr/bin/time`."
+reasons = ["intent"]
+decisions = []
+status = "mvp"
+tag = "PO"
+
+[[row]]
+domain = "shell"
+topic = "builtin `xonfig`"
+xonsh = "`wizard`, `web`, `styles`, `colors`, `info`: configures and describes xonsh"
+xoxo = "not available: `xoxo: xonfig: command not found`, `hint: this xonsh builtin is not available in xoxo`, status 127"
+notes = "It writes xonsh's rc, which xoxo does not read, and `xonfig info` described xonsh (`shell type: best`, `history backend: json`): misleading here."
+reasons = ["simplicity"]
+decisions = []
+status = "mvp"
+tag = "PO"
+
+[[row]]
+domain = "shell"
+topic = "builtin `xreset`"
+xonsh = "empties the session's namespace (`XSH.ctx.clear()`)"
+xoxo = "not available: `xoxo: xreset: command not found`, `hint: this xonsh builtin is not available in xoxo`, status 127"
+notes = "That namespace holds xoxo's own handle, `__xoxo__`: after `xreset` every command line failed with `NameError: name '__xoxo__' is not defined`. `__xonsh__.ctx.clear()` still does the same and cannot be told apart from a legitimate use: unsupported, not removed."
+reasons = ["robustness"]
+decisions = []
+status = "mvp"
+tag = "PO"
+
+[[row]]
+domain = "shell"
+topic = "builtin `xxonsh`"
+xonsh = "starts xonsh, built from `sys.argv[0]`"
+xoxo = "not available: `xoxo: xxonsh: command not found`, `hint: this xonsh builtin is not available in xoxo`, status 127"
+notes = "In xoxo it started xoxo (`xxonsh --version` printed `xoxo 0.1.0`): a name that lied."
+reasons = ["robustness"]
+decisions = []
+status = "mvp"
+tag = "PO"
+
+[[row]]
+domain = "shell"
+topic = "builtins `execx`, `evalx`, `compilex`"
+xonsh = "Python names in `builtins`: run a string as xonsh syntax"
+xoxo = "removed from `builtins`: a `NameError`. **Probational**: restore them if something breaks for lack of them (a xontrib, a macro)"
+notes = "They run xonsh syntax, not xoxo's, and nothing in `src/xoxo` uses them. xonsh's own code reaches them through `XSH.builtins`, a separate object, so `source-xonsh` keeps working."
+reasons = ["intent", "simplicity"]
+decisions = []
+status = "mvp"
+tag = "PO"
 
 [[row]]
 domain = "shell"

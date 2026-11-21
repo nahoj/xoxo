@@ -1571,7 +1571,7 @@ class Backend(Protocol):
         # T15.7: `NAME ARGS…` returns run(ARGS) (out, err, status; None for an
         # empty stream); NAME joins the builtins of `command` (`shopt`, decision 117)
     def runtime_builtins(self) -> frozenset[str]     # M11 (T11.3): names the
-        # runtime put in `builtins` for itself (xonsh's `evalx`, `printx`, …), which
+        # runtime put in `builtins` for itself (xonsh's `events`, `printx`, …), which
         # completion leaves out; `aliases` is not one of them
 ```
 
@@ -2220,8 +2220,9 @@ marker `carapace: timed out` / `carapace: failed` (criterion P4); a missing bina
 
 - Names: namespace keys ∪ `builtins` ∪ Python keywords. (T11.3) Less the
   names the runtime linked into `builtins` for itself (`Sources.runtime_builtins()`:
-  xonsh's `evalx`, `execx`, `compilex`, `events`, `printx`, `print_color`,
-  `default_aliases`, `XonshError`, `XonshCalledProcessError`), which stay usable.
+  xonsh's `events`, `printx`, `print_color`, `default_aliases`, `XonshError`,
+  `XonshCalledProcessError`), which stay usable. (`evalx`, `execx` and `compilex` are
+  removed from `builtins`, on probation: `XonshBackend.__init__`.)
 - Attributes: a chain of plain names walked from the namespace by reading dicts only:
   the module's or instance's `__dict__` (`object.__getattribute__`) and the class
   chain's, through `type.__dict__["__mro__"]` and `type.__dict__["__dict__"]`.
@@ -3108,8 +3109,8 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   `source` of xoxo files (decision 56; T11.5);
   `type` (decision 87, for the PO); a login shell; `?(…)` at a statement start gets Python's plain "invalid syntax"
   (`?(` was a pre-decision-57 xoxo form, never xonsh's: no hint planned); xonsh's
-  builtins are names of every session, so `@ ⇥` offers `aliases`, `compilex`,
-  `evalx`, `execx`, `events`, `printx`, `print_color`, `default_aliases`,
+  builtins are names of every session, so `@ ⇥` offers `aliases`, `events`,
+  `printx`, `print_color`, `default_aliases`,
   `XonshError` and `XonshCalledProcessError` among Python's (M9 review; xonsh links
   them into `builtins`). From the M10 review: `@if a:` (no space) is read as a xonsh
   decorator alias with the value-pipe hint; a keyword after `@` could get "`@ ` needs

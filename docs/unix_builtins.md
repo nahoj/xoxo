@@ -208,7 +208,7 @@ xoxo's, replacing xonsh's (https://xon.sh/aliases.html#source): runs FILE in the
 
 ### `time`
 
-a file (`/usr/bin/time`), not bash's keyword. `timeit` is xonsh's (see below).
+a file (`/usr/bin/time`), not bash's keyword.
 
 ### `times`
 
@@ -252,10 +252,6 @@ not available. `job = !(cmd)` starts a command, `job.wait()` waits for it.
 These are in xoxo's alias table because they are in xonsh's. A *Python name* is one that
 xonsh links into `builtins`: usable anywhere, not offered by completion.
 
-### `completer`
-
-xonsh's, no page. See [below](#reachable-and-useless-open).
-
 ### `egrep`, `fgrep`, `grep`, `ls`
 
 xonsh's default string aliases: `grep --color=auto`, `ls --color=auto -v`.
@@ -271,15 +267,6 @@ xonsh's. See https://xon.sh/aliases.html#showcmd. Gives the words the command
     receives, so it is a way to see what a glob or `$VAR` became. Its help text says "that
     xonsh would run".
 
-### `source-cmd`
-
-xonsh's, no page. For `cmd.exe` batch files.
-
-### `timeit`
-
-xonsh's. See https://xon.sh/aliases.html#timeit. The string it times is xonsh syntax,
-    not xoxo's: `timeit "echo hi"` runs it as xonsh does.
-
 ### `trace`
 
 xonsh's. See https://xon.sh/aliases.html#trace.
@@ -290,45 +277,33 @@ xonsh's, no page. It knows aliases, but for a builtin it prints the Python objec
     (`xonsh.aliases.FuncAlias({'name': 'cd', …})`); `command -v NAME` is the readable
     answer.
 
-### `xcontext`, `xonfig`, `xontrib`, `xpip`, `xpython`, `xreset`, `xxonsh`
+### `xcontext`, `xontrib`, `xpip`, `xpython`
 
-xonsh's. See https://xon.sh/aliases.html#xcontext, #xonfig, #xontrib, #xpip,
-    #xpython, #xreset and #xxonsh (same page). Which of them should stay is the next
-    section.
+xonsh's. See https://xon.sh/aliases.html#xcontext, #xontrib, #xpip and #xpython (same page). Which of them should stay is the last section.
+
+## Removed xonsh names [PO]
+
+Each of these answers `xoxo: NAME: command not found` and `hint: this xonsh builtin is not available in xoxo` (status 127), and has its row in [xonsh.toml](xonsh.toml):
+
+- `completer`
+- `source-cmd`
+- `timeit`
+- `xonfig`
+- `xreset`
+- `xxonsh`
+- `execx`, `evalx`, `compilex` (Python names: a `NameError`; probational)
 
 ## What should not be reachable
 
-Everything above is reachable today. The decision is to remove from the alias table (as
-`history` and the `@` decorators were) or to keep. It is not made: none of this has a
-decision number in `ARCHITECTURE.md` section 17 yet. What is checked is said; what is not
-is said too.
-
-### Breaks the session [open]:
-
-### `xreset`
-
-xonsh's `xreset` empties the session's namespace (`XSH.ctx.clear()`), and in xoxo
-    that namespace holds xoxo's own handle, `__xoxo__`. Checked: after `xreset`, the next
-    command line fails with `NameError: name '__xoxo__' is not defined`, and so does
-    every line after it. Proposal: remove it.
-
-`__xonsh__.ctx.clear()` does the same, and `__xonsh__` is documented as usable
-    (`__xonsh__.env.swap(…)`, [differences_from_xonsh.md](differences_from_xonsh.md)). It
-    cannot be told apart from a legitimate use: say it is unsupported, do not remove it.
+What is left of everything above that is still reachable. The decision is to remove from
+the alias table (as `history`, the `@` decorators and the names above were) or to keep.
+It is not made for these: none has a decision number in `ARCHITECTURE.md` section 17
+yet. What is checked is said; what is not is said too.
 
 ### Reachable and useless [open]:
 
 None of these breaks anything. They describe or configure xonsh, which xoxo does not run.
 Proposal: remove them all, except what the second bullet says.
-
-### `completer`
-
-adds, removes and lists xonsh completers; xoxo's completion uses none of them
-    (nothing in `src/xoxo/completion` reads xonsh's), so `completer add` changes nothing.
-
-### `source-cmd`
-
-`cmd.exe` batch files, the Windows part of xonsh. Not tested; harmless.
 
 ### `trace`
 
@@ -337,13 +312,8 @@ traces xonsh code as it runs. Not tested on a `.xo` file. A candidate to remove,
 
 ### `xcontext`
 
-prints how xonsh was launched; its `xxonsh` line is wrong in xoxo (below).
-
-### `xonfig`
-
-`wizard`, `web`, `styles` and `colors` configure xonsh, and write xonsh's rc, which
-    xoxo does not read ([interactive.md](interactive.md)). `xonfig info` describes xonsh
-    (`shell type: best`, `history backend: json`), which is misleading here.
+prints how xonsh was launched, which is not how xoxo was. Not rechecked since `xxonsh`
+    was removed.
 
 ### `xontrib`
 
@@ -354,11 +324,6 @@ loads xonsh extensions, written for xonsh's shell (prompt, key bindings, events)
     tried. Proposal: remove, or keep only for `coreutils` if the PO wants Python `umask` and
     `ulimit`.
 
-### `xxonsh`
-
-xonsh builds it from `sys.argv[0]`, so in xoxo it starts xoxo: `xxonsh --version`
-    prints `xoxo 0.1.0`. A name that lies. Proposal: remove, or point it at `xonsh`.
-
 ### Python names [open]:
 
 ### `events`
@@ -368,12 +333,6 @@ xonsh's event registry. Only what xonsh's runtime fires reaches a handler:
     `on_postcommand`, `on_command_not_found` and `on_exit` never ran. A handler on one
     of the shell events (`on_pre_prompt`, …) is silently dead: `src/xoxo` fires none.
     Proposal: keep the name, document the short list that works.
-
-### `execx`, `evalx`, `compilex`
-
-run a string as xonsh syntax, not xoxo's (`execx("echo hi")` works as xonsh reads
-    it). Nothing in `src/xoxo` uses them. Not checked: whether xonsh's own modules
-    (xontribs) need them in `builtins`. Proposal: remove if not, else leave.
 
 ### `XonshError`, `XonshCalledProcessError`
 
@@ -400,10 +359,9 @@ prints a Python object for a builtin (above). Not a removal; `command -v` is the
 
 `EOF` is a command that ends the shell, xonsh's way to answer ^D. Harmless, odd.
 
-### `showcmd`, `timeit`
+### `showcmd`
 
-useful as they are; `showcmd`'s help text and `timeit`'s xonsh-syntax string are the
-    only mismatch.
+useful as it is; its help text is the only mismatch.
 
 ### `xpip`, `xpython`
 

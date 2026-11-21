@@ -291,11 +291,8 @@ def test_the_builtins_xonsh_links_are_known() -> None:
             "XonshCalledProcessError",
             "XonshError",
             "__xonsh__",
-            "compilex",
             "default_aliases",
-            "evalx",
             "events",
-            "execx",
             "print_color",
             "printx",
         ]
