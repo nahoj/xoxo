@@ -69,7 +69,7 @@ def test_atuin_only_before_the_repl() -> None:
     shopt, target = make()
     assert shopt(["-s", "atuin"]) == (None, None, 0)  # in rc.xo
     shopt.started = True
-    message = "shopt: atuin: read once at startup: set it in rc.xo\n"
+    message = "shopt: atuin: cannot change after the REPL is initialized: set it in rc.xo\n"
     assert shopt(["-u", "atuin", "jedi"]) == (None, message, 1)
     assert (target.atuin, target.jedi) == (True, False)
 

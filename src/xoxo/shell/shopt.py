@@ -57,7 +57,8 @@ class Shopt:
             for name in valid:
                 if name in READ_AT_START and self.started:
                     errors.append(
-                        f"shopt: {name}: read once at startup: set it in rc.xo\n"
+                        f"shopt: {name}: cannot change after the REPL is"
+                        " initialized: set it in rc.xo\n"
                     )
                     status = 1
                 else:

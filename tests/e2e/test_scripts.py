@@ -1161,4 +1161,4 @@ def test_shopt_runs(xoxo, source: str, expected: str) -> None:  # type: ignore[n
 def test_shopt_refuses_atuin_after_startup(xoxo) -> None:  # type: ignore[no-untyped-def]
     done = xoxo("-c", "shopt -s atuin || echo $?")
     assert done.stdout == "1\n"
-    assert "shopt: atuin: read once at startup: set it in rc.xo" in done.stderr
+    assert "shopt: atuin: cannot change after the REPL is initialized: set it in rc.xo" in done.stderr
