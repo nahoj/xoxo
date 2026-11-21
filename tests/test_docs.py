@@ -325,7 +325,9 @@ def test_pending_rows_of_the_toml() -> None:
             {"xoxo": "c", "decisions": []},
         ]
     }
-    assert gen.pending_rows(data) == [("agent", "docs/differences_from_xonsh.toml: T [agent] (#3 #4)")]
+    assert gen.pending_rows(data) == [
+        ("agent", "docs/differences_from_xonsh.toml: T [agent] (#3 #4)")
+    ]
 
 
 def test_pending_ends_with_the_count() -> None:

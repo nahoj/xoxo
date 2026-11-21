@@ -474,7 +474,14 @@ def pending_rows(data: dict[str, Any]) -> list[tuple[str, str]]:
             label = str(row.get("topic") or row["xoxo"]).replace("\n", " ")
             if len(label) > 60:
                 label = label[:57] + "..."
-            found.append(_entry("docs/differences_from_xonsh.toml", label, tag, list(row["decisions"])))
+            found.append(
+                _entry(
+                    "docs/differences_from_xonsh.toml",
+                    label,
+                    tag,
+                    list(row["decisions"]),
+                )
+            )
     return found
 
 
