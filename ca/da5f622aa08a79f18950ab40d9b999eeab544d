@@ -1,0 +1,37 @@
+docs/differences_from_xonsh.toml
+  s_f6187c33ad6035::t_013ec05477d478 844-851
+  s_f6187c33ad6035::t_cde91f81d0d3a5 842-843
+docs/README.md
+  s_f6187c33ad6035::t_013ec05477d478 7
+docs/editors.md
+  s_f6187c33ad6035::t_013ec05477d478 1-83
+docs/differences_from_xonsh.md
+  s_f6187c33ad6035::t_013ec05477d478 176
+project/TASKS.md
+  s_f6187c33ad6035::t_fe4f57d368e8b4 51
+project/ARCHITECTURE.md
+  s_f6187c33ad6035::t_fe4f57d368e8b4 266
+  s_f6187c33ad6035::t_013ec05477d478 1636
+README.md
+  s_f6187c33ad6035::t_013ec05477d478 29-30
+docs/differences_from_xonsh.html
+  s_f6187c33ad6035::t_013ec05477d478 79
+project/STATUS.md
+  s_f6187c33ad6035::t_a0d5ea3ae454d3 7,20,25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cada5f622aa08a79f18950ab40d9b999eeab544d",
+  "prompts": {},
+  "sessions": {
+    "s_f6187c33ad6035": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec78067b-8e6c-4891-ad25-1146b5a99e16",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
