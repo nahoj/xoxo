@@ -406,7 +406,7 @@ tag = "agent"
 domain = "failures"
 topic = "command not found"
 xonsh = "status 1; xonsh's message, suggestions, and the system's `command-not-found`"
-xoxo = "status 127 and one line `xoxo: NAME: command not found` (bash), written where the command's `2>` goes, plus one `hint:` line for a Python name (`x |> len`) and for `export`, `unset`, `alias`, `history`, `type`"
+xoxo = "status 127 and one line `xoxo: NAME: command not found` (bash), written where the command's `2>` goes, plus one `hint:` line for a Python name (`x |> len`) and for `export`, `unset`, `history`, `type`"
 reasons = ["bash", "robustness"]
 decisions = [18, 70, 73]
 status = "mvp"
@@ -978,10 +978,10 @@ tag = "agent"
 domain = "shell"
 topic = "`alias`, `unalias`"
 xonsh = "no `alias` command"
-xoxo = "bash's `alias NAME=TEXT…`, `alias`, `alias -p`, `alias NAME`, `unalias NAME…` (builtins refused, no `-a`), so a file of bash aliases runs with `source-xoxo` [later]; until then `alias` is not found, with the hint `aliases[\"name\"] = \"cmd args\"`"
+xoxo = "bash's `alias NAME=TEXT…`, `alias`, `alias -p`, `alias NAME`, `unalias NAME…` (builtins refused, no `-a`), so a file of bash aliases runs with `source-xoxo`"
 reasons = ["bash"]
 decisions = [136]
-status = "later"
+status = "mvp"
 tag = "agent"
 
 [[row]]

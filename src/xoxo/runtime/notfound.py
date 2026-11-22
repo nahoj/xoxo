@@ -13,7 +13,6 @@ _HINTS = {
         'set a variable with `$NAME = "value"`, or `NAME=value cmd` for one command'
     ),
     "unset": "`del $NAME`",
-    "alias": '`aliases["name"] = "cmd args"`',
     "history": "the history is prompt_toolkit's: Up, and ^R to search",
     "type": "`which NAME` says what a name runs",
     "until": "`while not $ cmd: …`",

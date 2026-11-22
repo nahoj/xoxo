@@ -21,7 +21,6 @@ ROWS = [
         'set a variable with `$NAME = "value"`, or `NAME=value cmd` for one command',
     ),
     ("unset", False, "`del $NAME`"),
-    ("alias", False, '`aliases["name"] = "cmd args"`'),
     ("history", False, "the history is prompt_toolkit's: Up, and ^R to search"),
     ("type", False, "`which NAME` says what a name runs"),
     ("until", False, "`while not $ cmd: …`"),

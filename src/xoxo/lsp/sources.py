@@ -17,11 +17,11 @@ from urllib.parse import unquote, urlparse
 # test compares them with a real session; when it fails, update this from its message.
 SESSION_COMMANDS = frozenset(
     {
-        "EOF", "bg", "cd", "command", "dirs", "disown", "egrep", "exec", "exit", "fg",
-        "fgrep", "grep", "jobs", "ls", "popd", "pushd", "quit", "shopt", "showcmd",
-        "source", "source-bash", "source-foreign", "source-sh", "source-xonsh",
-        "source-xoxo", "source-zsh", "trace", "which", "xcontext", "xexec", "xontrib",
-        "xpip", "xpython",
+        "EOF", "alias", "bg", "cd", "command", "dirs", "disown", "egrep", "exec",
+        "exit", "fg", "fgrep", "grep", "jobs", "ls", "popd", "pushd", "quit", "shopt",
+        "showcmd", "source", "source-bash", "source-foreign", "source-sh",
+        "source-xonsh", "source-xoxo", "source-zsh", "trace", "unalias", "which",
+        "xcontext", "xexec", "xontrib", "xpip", "xpython",
     }
 )  # fmt: skip
 

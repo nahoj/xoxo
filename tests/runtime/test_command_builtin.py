@@ -37,7 +37,12 @@ def test_through(
     assert cb.through(argv, BUILTINS, locate) == (expected, missing)
 
 
-ALIASES = {"ll": "ls -l", "grep": ["grep", "--color=auto"], "mine": lambda a: None}
+ALIASES = {
+    "ll": "ls -l",
+    "q": "echo 'q'",
+    "grep": ["grep", "--color=auto"],
+    "mine": lambda a: None,
+}
 
 
 def kind(name: str) -> cb.Kind | None:
@@ -65,6 +70,7 @@ ANSWERS = [
     (("-v",), None, None, 0),
     (("-v", "cd"), "cd\n", None, 0),
     (("-v", "ll"), "alias ll='ls -l'\n", None, 0),
+    (("-v", "q"), "alias q='echo '\\''q'\\'''\n", None, 0),  # bash's quoting
     (("-v", "git"), "/usr/bin/git\n", None, 0),
     (("-v", "nosuch"), None, None, 1),
     (("-v", "cd", "nosuch"), "cd\n", None, 0),  # success when any name was found

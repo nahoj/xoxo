@@ -1314,3 +1314,60 @@ def test_the_session_object(xoxo) -> None:  # type: ignore[no-untyped-def]
         "3",
     ]
     assert done.stdout.splitlines() == expected
+
+
+BASH_ALIASES = """\
+# aliases of a bash user
+
+alias ll='ls -la'
+alias gs="git status -sb"
+alias ..='cd ..'
+alias psg='ps aux | grep'
+alias up='cd .. && ls'
+alias grep='grep --color=auto'
+alias sudo='sudo '
+alias x='echo '\\''q'\\'''
+unalias nothere 2>/dev/null
+"""
+
+DEFINITIONS = {
+    "ll": "alias ll='ls -la'",
+    "gs": "alias gs='git status -sb'",
+    "..": "alias ..='cd ..'",
+    "psg": "alias psg='ps aux | grep'",
+    "up": "alias up='cd .. && ls'",
+    "grep": "alias grep='grep --color=auto'",
+    "sudo": "alias sudo='sudo '",
+    "x": "alias x='echo '\\''q'\\'''",
+}
+
+
+def test_a_file_of_bash_aliases_runs_with_source_xoxo(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    (tmp_path / "aliases.sh").write_text(BASH_ALIASES)
+    done = xoxo("-c", "source-xoxo aliases.sh\nprint('ok')")
+    # the file's last line is the status of `unalias nothere`: it stops `-c`
+    assert done.returncode == 1 and "unalias: nothere: not found" not in done.stderr
+    for name, line in DEFINITIONS.items():
+        done = xoxo("-c", f"source-xoxo aliases.sh || true\ncommand -v {name}")
+        assert done.stdout == line + "\n", (name, done.stderr)
+    done = xoxo("-c", "source-xoxo aliases.sh || true\nx\n..\npwd")
+    assert done.stdout.splitlines()[0] == "q"
+    assert done.stdout.splitlines()[-1] == str(tmp_path.parent)
+
+
+def test_the_listing_of_alias_sourced_back_defines_the_same(
+    xoxo, tmp_path: Path
+) -> None:  # type: ignore[no-untyped-def]
+    (tmp_path / "aliases.sh").write_text(BASH_ALIASES)
+    code = (
+        "source-xoxo aliases.sh || true\n"
+        "alias > before\n"
+        "unalias ll gs psg up x sudo\n"
+        "source-xoxo before\n"
+        "alias > after\n"
+        "unalias -- ..\nalias -p > partial\n"
+        "cmp before after && echo same\n"
+    )
+    done = xoxo("-c", code)
+    assert done.stdout == "same\n", done.stderr
+    assert "alias ll='ls -la'\n" in (tmp_path / "before").read_text()

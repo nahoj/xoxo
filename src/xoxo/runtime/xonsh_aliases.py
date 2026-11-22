@@ -81,6 +81,21 @@ class XoxoAliases(Aliases):  # type: ignore[misc]
             return word_alias(name, raw, shlex.join(raw))
         return None
 
+    def names(self) -> list[str]:
+        """The names in the table (xonsh's decorator entries `@…` left out)."""
+        return [str(n) for n in self._raw if not str(n).startswith("@")]
+
+    def entry(self, name: str) -> TextAlias | str | None:
+        """What ``name`` is, for `alias`: the text alias (a list alias as a command
+        alias with literal words), or words that say what any other entry is; None
+        for a name with no entry."""
+        if name not in self._raw:
+            return None
+        view = self.view(name)
+        if isinstance(view, TextAlias):
+            return view
+        return "a Python function" if callable(self._raw[name]) else "a xonsh alias"
+
     def _common_or(self, other: Mapping[str, Any]) -> "XoxoAliases":
         merged = super()._common_or(other)
         result = type(self)()

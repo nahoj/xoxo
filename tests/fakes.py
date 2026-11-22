@@ -97,6 +97,24 @@ class FakeBackend:
     def alias(self, name: str) -> TextAlias | FunctionAlias | None:
         return self.aliases.get(name)
 
+    def alias_entries(self) -> dict[str, TextAlias | str]:
+        found: dict[str, TextAlias | str] = {}
+        for name, alias in self.aliases.items():
+            found[name] = alias if isinstance(alias, TextAlias) else "a Python function"
+        return found
+
+    def set_alias(self, name: str, text: str) -> None:
+        assert self.alias_hooks is not None
+        self.aliases[name] = self.alias_hooks[0](name, text)
+
+    def remove_alias(self, name: str) -> Literal["removed", "missing", "builtin"]:
+        if name in self.builtins:
+            return "builtin"
+        if name not in self.aliases:
+            return "missing"
+        del self.aliases[name]
+        return "removed"
+
     def set_alias_hooks(
         self,
         compile: Callable[[str, str], TextAlias],

@@ -320,7 +320,7 @@ cli ──▶ repl ──▶ interpreter ──▶ compiler ──▶ syntax
 | `repl.prompt` | prompt text | `prompt_text(session) -> AnyFormattedText`, which keeps `$?` across the callable (§12) | config, runtime |
 | `repl.hooks` | command hooks (M13, M18) | `CommandHooks(session)`: `.before(text)`, `.after(text, status, seconds, started)`, which run `config.before_command` then `on_precommand`, and `on_postcommand` then `config.after_command`, with `$?` kept and a failing hook reported in one line (§12.2) | config, runtime |
 | `interpreter.dump` | debug views | `dump(src, stage: Literal["tokens", "ast", "python"]) -> str` (`--dump`) | syntax, compiler |
-| `interpreter.aliases` | aliases on the interpreter's side (T21.3, T21.5, §10.8) | `AliasHooks(session)`: `.compile(name, text) -> TextAlias` (`compiler.compile_alias` on `SourceFile(f"<alias {name}>", text)`, executed in the session's namespace), `.report(exc, file)` (`errors.report`'s rendering, for xonsh's thread); `alias_builtin`, `unalias_builtin` (`(out, err, status)` runners for `Backend.define_builtin`) | compiler, runtime, errors |
+| `interpreter.aliases` | aliases on the interpreter's side (T21.3, T21.5, §10.8) | `AliasHooks(session)`: `.compile(name, text) -> TextAlias` (`compiler.compile_alias` on `SourceFile(f"<alias {name}>", text)`, executed in the session's namespace), `.report(exc, file)` (`errors.report`'s rendering, for xonsh's thread); `alias_builtin(backend, args)`, `unalias_builtin(backend, args)` (`(out, err, status)` runners; `start_session` binds the backend with `partial` and gives them to `Backend.define_builtin`) | compiler, runtime, errors |
 | `interpreter.errors` | user-facing errors | `report(exc, *, interactive) -> None` (trimmed tracebacks, syntax errors, one-line `CommandError`; carets through `syntax.diagnostics.location_lines`, §11) | syntax.diagnostics, compiler |
 | `lsp.__main__` | `xoxo-lsp` (M20, §21, T20.2) | `run() -> None`: `--version`; `--stdio` accepted; starts the server on stdio | server (lazily) |
 | `lsp.server` | the pygls glue | `XoxoLanguageServer` (`initialize`, sync, `semanticTokens/full`, `publishDiagnostics`, `completion`, the warm-up), `server`, `start()` (logging, stdio) | documents, tokens, diagnostics, items, sources, positions, **pygls**, **lsprotocol** |
@@ -1052,6 +1052,11 @@ class Backend(Protocol):
                         report: Callable[[BaseException, TextIO], None]) -> None
         # T21.3: how the table compiles a string alias and reports an exception
         # raised in xonsh's thread; set by `start_session` before the rc file runs
+    def alias_entries(self) -> dict[str, TextAlias | str]
+    def set_alias(self, name: str, text: str) -> None   # `aliases[name] = text`
+    def remove_alias(self, name: str) -> Literal["removed", "missing", "builtin"]
+        # T21.5: what `alias` and `unalias` need (the aliases that are not builtins;
+        # a non-text one is the words that say what it is: `a Python function`)
 ```
 
 `start` (T21.3): every command's first word that names a text alias is passed to xonsh as not an alias (`Ops` resolved text aliases before; a name left is one already expanded, `alias ls='ls --color'`).
@@ -1092,7 +1097,7 @@ M7 wrote the not-found line inside `XonshBackend.start` (T7.7). The M7 review mo
 
 Accepted by the M16 review (deviations of T16.1): `completion` imports `runtime.at_session` (§5.2; it imports the `Backend` protocol and `runtime.types` only, so the completion process loads no runtime); `swap` takes keywords only (xonsh's also takes a mapping); `@.` in an f-string field (`f"{@.env['X']}"`), which the task did not list. Left by M16 (planned): the proxy is not seen as a module (T17.0b: fixed, `@.imp.sys.x = 1`, `isinstance`, `inspect.getsource`); `@.env["NOPE"]` is a plain `KeyError(name)` (T17.0c: fixed); `env` and `imp` were slots, so completion showed them as `member_descriptor` (T17.0d: fixed, read-only properties as `lastcmd`).
 
-### 10.8 Aliases (`runtime.aliases`, decisions 135–137; designed 2026-11-22, `notes/2026-11-22_aliases-globs-design.md`; T21.3 and T21.4 built; planned: T21.5–T21.6)
+### 10.8 Aliases (`runtime.aliases`, decisions 135–137; designed 2026-11-22, `notes/2026-11-22_aliases-globs-design.md`; T21.3–T21.5 built; planned: T21.6)
 
 S§13.1 is the language; this is where each part lives. xonsh keeps the table (one object) and runs builtins and other callables; xoxo compiles string aliases and resolves every text alias itself, before the backend, so that xonsh's `eval_alias` (and its `expand_path` over a list's words) never sees one.
 
@@ -1102,7 +1107,7 @@ S§13.1 is the language; this is where each part lives. xonsh keeps the table (o
 
 **Resolving** (`runtime.aliases.resolve(cmds, joins, lookup, *, running, whole)`), pure: for each command, while its first word names a text alias not yet expanded in this chain and not in `running`: `command` → its `Command` with the user's words appended, redirections and env after the alias's; `pipeline` → its commands spliced in (the user's words and redirections on the last, the user's env on each), the joins merged; `list` → if `whole` and the pipeline is this one command, a `Group(run=lambda: build(args), redirects, env, name)`, else an error (`AliasError`, a `CommandError`-like report with status 2: "`NAME` is an alias of several commands (`TEXT`): it is a whole pipeline, like a group", hint "capture it: `$(NAME) |$ …`"). A `FunctionAlias` with `whole` and alone → a `Group` too; else left to the backend. More than 100 expansions in one chain (only possible with that many aliases, since a name is expanded once): an error naming the first and the last. `a → b → a` stops at the second `a`, which runs as a program (bash). `running` is a `ContextVar` of the names whose body or function is running (set by `Ops` around a `Group`), so a body's own name is no alias inside it. `whole` is True for `run` and `feed`, False for `start` (`&`, `!(…)`). `NAME=v` before a `Group`: `Ops` sets the variables for its duration and restores them (`at_session`'s swap rule). A `Group` from a list alias given words when `takes_args` is False: an error naming the alias.
 
-**Builtins** (T21.5, decision 136): `alias` and `unalias` are `define_builtin` runners in `interpreter.aliases` (S§13.1), joining `Builtins.names`; the not-found hint for `alias` goes; `command -v NAME` prints `alias NAME='TEXT'` from `TextAlias.text`; the LSP's `SESSION_COMMANDS` gains the two (35).
+**Builtins** (T21.5, decision 136): `alias` and `unalias` are `define_builtin` runners in `interpreter.aliases` (S§13.1), joining `Builtins.names`; the not-found hint for `alias` goes; `command -v NAME` prints `alias NAME='TEXT'` from `TextAlias.text` (a `'` as bash writes it); the LSP's `SESSION_COMMANDS` gains the two (35).
 
 **What does not change**: completion lists aliases as commands and completes an alias's arguments as typed (§13.3; expanding a command alias for carapace is a later improvement); highlighting; `which` (xonsh's) shows the table's value.
 

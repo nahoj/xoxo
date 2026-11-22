@@ -9,6 +9,10 @@ A builtin in xoxo is an entry of xonsh's alias table, so it is a command like an
 
 ## The list
 
+### `alias`
+
+Like [the bash builtin](https://www.gnu.org/software/bash/manual/html_node/Bash-Builtins.html#index-alias), with xoxo's reading of the text (SPEC §13.1): `alias NAME=TEXT…` is `aliases[NAME] = TEXT`, a string alias that is xoxo U text compiled at once. A bad text prints its error (named `<alias NAME>`), the other arguments are still defined, and the status is 1. `alias` and `alias -p` print every alias that is not a builtin, sorted, as `alias NAME='TEXT'` lines that `source-xoxo` reads back (a function alias is a comment line); `alias NAME…` prints those, and `alias: NAME: not found` (status 1) for the others. A name may not hold a blank, a quote, `$`, `/`, `=`, a backtick or one of `|&;<>()[]{}`. Other options are status 2. A trailing blank in the text means nothing (bash: the next word is looked up as an alias too).
+
 ### `bg`
 
 xoxo's, replacing xonsh's (https://xon.sh/aliases.html#bg): bash's line `[1]+ cmd &`; `%N`, `%+`, `%%`, `%-` are accepted.
@@ -119,6 +123,10 @@ Execute the contents of xoxo files in the current context. `source-xoxo FILES` e
 
 [Xonsh builtin](https://xon.sh/aliases.html#trace). Similar to `set -o xtrace` in bash.
 
+### `unalias`
+
+`unalias NAME…` removes each alias. An unknown name is `unalias: NAME: not found`, a builtin (`cd`, `source`, …) is `unalias: NAME: a builtin` (`del aliases["cd"]` still works in Python), both status 1 with the other names still removed. `-a` and other options are status 2: `-a` would remove the builtins, which are entries of the same table.
+
 ### `which`
 
 Xonsh builtin (no doc). It knows aliases, but for a builtin it prints the Python object (`xonsh.aliases.FuncAlias({'name': 'cd', …})`); `command -v NAME` is the readable answer.
@@ -158,7 +166,6 @@ See `differences_from_bash.md` for details.
 - `.` - use `source FILE`.
 - `:` - use `true` (`/usr/bin/true`)
 - `[[` - Hint: `test -f x` or `[ -f x ]`; comparisons are Python's.
-- `alias` - Hint: `aliases["name"] = "cmd args"`.
 - `bind` - The keys are prompt_toolkit's: see [keys.md](keys.md).
 - `break`, `continue`, `return` - not commands, Python statements: they work inside a `for`, `while` or `def`.
 - `builtin` - `command NAME` runs NAME with no alias in the way, a builtin as itself.
@@ -184,7 +191,6 @@ See `differences_from_bash.md` for details.
 - `type` - Hint: `which NAME` says what a name runs; `command -v NAME` says it in bash's words. `type ls` alone would start a Python type alias.
 - `ulimit` - `resource.setrlimit(…)` is Python's.
 - `umask` - `os.umask(0o22)` is Python's, and gives back the old value.
-- `unalias` - `del aliases["name"]`.
 - `unset` - Hint: `del $NAME`.
 - `until` - Hint: `while not $ cmd: …`.
 - `wait` - `job = !(cmd)` starts a command, `job.wait()` waits for it.

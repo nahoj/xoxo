@@ -205,6 +205,25 @@ class XonshBackend:
     def alias(self, name: str) -> TextAlias | FunctionAlias | None:
         return self._aliases.view(name)
 
+    def alias_entries(self) -> dict[str, TextAlias | str]:
+        found: dict[str, TextAlias | str] = {}
+        for name in self._aliases.names():
+            entry = self._aliases.entry(name)
+            if name not in self._own.names and entry is not None:
+                found[name] = entry
+        return found
+
+    def set_alias(self, name: str, text: str) -> None:
+        self._aliases[name] = text
+
+    def remove_alias(self, name: str) -> Literal["removed", "missing", "builtin"]:
+        if name in self._own.names:
+            return "builtin"
+        if self._aliases.entry(name) is None:
+            return "missing"
+        del self._aliases[name]
+        return "removed"
+
     def set_alias_hooks(
         self,
         compile: Callable[[str, str], TextAlias],

@@ -9,7 +9,7 @@ from types import FrameType
 
 from xoxo.compiler import abi
 from xoxo.config import config, rc_path
-from xoxo.interpreter.aliases import AliasHooks
+from xoxo.interpreter.aliases import AliasHooks, alias_builtin, unalias_builtin
 from xoxo.interpreter.colors import print_tokens
 from xoxo.interpreter.execute import open_script, run_source, source_file, source_xoxo
 from xoxo.interpreter.shopt import Shopt
@@ -38,6 +38,8 @@ def start_session(*, interactive: bool, rc: bool) -> Session:
     backend.define_source("source-xoxo", partial(source_xoxo, session))
     shopt = Shopt(config)
     backend.define_builtin("shopt", shopt)
+    backend.define_builtin("alias", partial(alias_builtin, backend))
+    backend.define_builtin("unalias", partial(unalias_builtin, backend))
     atexit.register(session.close)
     try:
         namespace[abi.OPS] = session.ops

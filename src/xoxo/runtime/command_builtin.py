@@ -43,6 +43,11 @@ def through(
     return (path, *rest[1:]), None
 
 
+def _quoted(text: str) -> str:
+    """``text`` in single quotes, a `'` written as bash does (`'\\''`)."""
+    return "'" + text.replace("'", "'\\''") + "'"
+
+
 def kind_of(
     name: str,
     builtins: Collection[str],
@@ -95,7 +100,7 @@ def _describe(
             continue
         what, detail = found
         if not verbose:
-            out.append(f"alias {name}='{detail}'" if what == "alias" else detail)
+            out.append(f"alias {name}={_quoted(detail)}" if what == "alias" else detail)
         elif what == "builtin":
             out.append(f"{name} is a shell builtin")
         elif what == "alias":

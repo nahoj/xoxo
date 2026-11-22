@@ -61,7 +61,7 @@ def test_session_commands_are_those_of_a_session_without_rc() -> None:
         f"missing {sorted(actual - SESSION_COMMANDS)}, "
         f"extra {sorted(SESSION_COMMANDS - actual)}"
     )
-    assert len(SESSION_COMMANDS) == 33
+    assert len(SESSION_COMMANDS) == 35
 
 
 @pytest.mark.parametrize(

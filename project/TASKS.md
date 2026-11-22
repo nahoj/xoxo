@@ -6,7 +6,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 ## State
 
-- M1–M20 are done and reviewed. M21: T21.0a–c, T21.1–T21.4 done; the PO's notes of 2026-11-22 (glob classes and wcmatch, `)` inside `![`, aliases) are designed in `project/notes/2026-11-22_aliases-globs-design.md` (decisions 135–140, SPEC §5.1, §5.3, §13.1, A§10.8) and planned below as T21.1–T21.7, in that order, two or three per session (T21.1 and T21.2 touch the scanner: run seeds 1–6 and `-m perf` after each).
+- M1–M20 are done and reviewed. M21: T21.0a–c, T21.1–T21.5 done; the PO's notes of 2026-11-22 (glob classes and wcmatch, `)` inside `![`, aliases) are designed in `project/notes/2026-11-22_aliases-globs-design.md` (decisions 135–140, SPEC §5.1, §5.3, §13.1, A§10.8) and planned below as T21.1–T21.7, in that order, two or three per session (T21.1 and T21.2 touch the scanner: run seeds 1–6 and `-m perf` after each).
 - Waiting on the PO, built with their interims meanwhile: 135 (a list alias in a pipeline is an error; list words literal; the session's namespace), 137 (a function alias alone on the main thread), 138 (the option names, `globfollow` on), 139 (no extended globs). T21.8 and T21.9 run only on an answer. T21.10 (`$PWD` follows the real directory) and T21.11 (a P statement resets `$?`) come from the PO, 2026-11-23, after T21.7. Older: decisions 85, 67 and `uv run python tools/gen_docs.py --pending`.
 
 ## Conventions for implementers
@@ -45,7 +45,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 - [x] T21.2 Globbing through wcmatch: bash's classes, `globfollow`, `dotglob`, `nocaseglob`
 - [x] T21.3 String aliases as xoxo U: the table, compiling, command and pipeline aliases
 - [x] T21.4 List aliases run as groups
-- [ ] T21.5 `alias` and `unalias`
+- [x] T21.5 `alias` and `unalias`
 - [ ] T21.6 Function aliases on the main thread when alone
 - [ ] T21.7 M21's end: the docs, the PO's rows, the checks
 - [ ] T21.8 Extended globs (only if the PO picks decision 139 (b))

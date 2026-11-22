@@ -49,10 +49,11 @@ The `bool` fields can be read and set with the builtin [`shopt`](builtin_unix_co
 
 ### Environment, aliases and other files [agent]
 
-The rc file is the place for them. Aliases are xonsh's mapping and string aliases run in xonsh syntax.
+The rc file is the place for them. Aliases are xonsh's mapping, and a string alias is xoxo text compiled when it is set. bash's `alias` and `unalias` work too, so a file of bash aliases is read with `source-xoxo aliases.sh`.
 
     $EDITOR = "micro"
     aliases["ll"] = "ls -la"
+    alias gs='git status -sb'
     source-bash ~/.profile.d/something.sh
 
 `source FILE` runs a file in the session, in xoxo, xonsh, bash, zsh or sh by its extension or `#!` line ([`source` doc](./builtin_unix_commands.md#source)). For a virtualenv, `source-bash .venv/bin/activate` (that file has neither, so `source` takes it for xoxo), or `source .venv/bin/activate.xsh` when it has one (it also gives `deactivate`).

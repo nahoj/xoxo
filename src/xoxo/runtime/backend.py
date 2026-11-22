@@ -125,6 +125,22 @@ class Backend(Protocol):
         the main thread by ``Ops`` for the first word of every command."""
         ...
 
+    def alias_entries(self) -> dict[str, TextAlias | str]:
+        """The aliases that are not builtins, for `alias`: a ``TextAlias`` (a list alias
+        as a command alias with literal words), or for any other the words that say
+        what it is (`a Python function`, `a xonsh alias`)."""
+        ...
+
+    def set_alias(self, name: str, text: str) -> None:
+        """`aliases[name] = text`: compiled by the hook (``set_alias_hooks``), which
+        raises on a bad text."""
+        ...
+
+    def remove_alias(self, name: str) -> Literal["removed", "missing", "builtin"]:
+        """Delete the alias ``name`` unless it is a builtin (a name `command` runs as
+        itself) or absent."""
+        ...
+
     def set_alias_hooks(
         self,
         compile: Callable[[str, str], TextAlias],
