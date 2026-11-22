@@ -11,9 +11,6 @@ from xoxo.config import Config, config
 
 USAGE = "shopt: usage: shopt [-pqsu] [optname ...]\n"
 
-READ_AT_START = frozenset({"atuin"})
-"""Fields the REPL reads once when it is built: settable in ``rc.xo`` only."""
-
 
 def option_names() -> list[str]:
     """The boolean fields of ``Config``, in their order."""
@@ -21,12 +18,10 @@ def option_names() -> list[str]:
 
 
 class Shopt:
-    """The `shopt` command over ``target``. ``started`` is set once ``rc.xo`` has run:
-    the fields of ``READ_AT_START`` are refused from then on."""
+    """The `shopt` command over ``target``."""
 
     def __init__(self, target: Config = config) -> None:
         self.target = target
-        self.started = False
 
     def __call__(self, args: Sequence[str]) -> tuple[str | None, str | None, int]:
         flags: set[str] = set()
@@ -55,14 +50,7 @@ class Shopt:
         setting = "s" in flags or "u" in flags
         if setting and rest:
             for name in valid:
-                if name in READ_AT_START and self.started:
-                    errors.append(
-                        f"shopt: {name}: cannot change after the REPL is"
-                        " initialized: set it in rc.xo\n"
-                    )
-                    status = 1
-                else:
-                    setattr(self.target, name, "s" in flags)
+                setattr(self.target, name, "s" in flags)
         elif setting:  # `-s` or `-u` alone: the options that are on, or off
             wanted = "s" in flags
             lines = [

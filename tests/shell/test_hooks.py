@@ -13,7 +13,7 @@ from xoxo.runtime.types import Result
 from xoxo.shell.hooks import CommandHooks
 from xoxo.shell.repl import Repl
 
-ENTER, CTRL_D = "\r", "\x04"
+ENTER, CTRL_C, CTRL_D = "\r", "\x03", "\x04"
 
 
 @pytest.fixture(autouse=True)
@@ -168,3 +168,124 @@ def test_scripts_and_the_rc_file_call_no_hook(tmp_path: Any) -> None:
     session = make_session()
     run_source(session, SourceFile("f.xo", "echo hi"), interactive=False)
     assert events == []
+
+
+# xonsh's events (A§12.2): fired through the backend, by the interactive REPL only.
+
+
+def fired(backend: FakeBackend, name: str) -> list[dict[str, Any]]:
+    return [kwargs for n, kwargs in backend.fired if n == name]
+
+
+def test_xonsh_events_get_the_source_with_its_newline_and_the_status() -> None:
+    backend = FakeBackend(((1,),))
+    run_repl(make_session(backend), f"false{ENTER}{CTRL_D}")
+    (pre,) = fired(backend, "on_precommand")
+    (post,) = fired(backend, "on_postcommand")
+    assert pre == {"cmd": "false\n"}
+    assert (post["cmd"], post["rtn"], post["out"]) == ("false\n", 1, None)
+    t0, t1 = post["ts"]
+    assert 0 < t0 <= t1
+
+
+def test_the_events_run_inside_the_config_hooks() -> None:
+    backend = FakeBackend()
+    seen: list[str] = []
+    config.before_command.append(
+        lambda text: seen.append(f"before {len(backend.fired)}")
+    )
+    config.after_command.append(
+        lambda text, status, seconds: seen.append(f"after {len(backend.fired)}")
+    )
+    run_repl(make_session(backend), f"echo hi{ENTER}{CTRL_D}")
+    # before_command, then on_precommand; on_postcommand, then after_command
+    assert seen == ["before 1", "after 3"]  # 3: on_ptk_create, precommand, postcommand
+
+
+def test_an_input_that_starts_with_a_blank_is_fired_as_typed() -> None:
+    backend = FakeBackend()
+    run_repl(make_session(backend), f"  echo hi{ENTER}{CTRL_D}")
+    assert fired(backend, "on_precommand") == [{"cmd": "  echo hi\n"}]
+
+
+def test_a_blank_input_fires_no_command_event() -> None:
+    backend = FakeBackend()
+    run_repl(make_session(backend), f"{ENTER}  {ENTER}{CTRL_D}")
+    assert fired(backend, "on_precommand") == fired(backend, "on_postcommand") == []
+
+
+def test_on_ptk_create_is_fired_once_with_xonshs_names() -> None:
+    backend = FakeBackend()
+    run_repl(make_session(backend), f"echo a{ENTER}echo b{ENTER}{CTRL_D}")
+    (created,) = fired(backend, "on_ptk_create")
+    assert sorted(created) == ["bindings", "completer", "history", "prompter"]
+
+
+def test_scripts_and_the_rc_file_fire_no_event() -> None:
+    from xoxo.shell.execute import run_source
+    from xoxo.syntax import SourceFile
+
+    backend = FakeBackend()
+    run_source(make_session(backend), SourceFile("f.xo", "echo hi"), interactive=False)
+    assert backend.fired == []
+
+
+def test_ctrl_c_in_a_config_hook_stops_the_event_of_that_call() -> None:
+    backend = FakeBackend()
+
+    def interrupted(text: str) -> None:
+        raise KeyboardInterrupt
+
+    config.before_command.append(interrupted)
+    CommandHooks(make_session(backend)).before("a")
+    assert backend.fired == []
+
+
+@pytest.mark.e2e
+def test_a_binding_added_by_an_on_ptk_create_handler_works(
+    xonsh_session: Any,
+) -> None:
+    """The handler adds to ``bindings`` after the REPL merged it: it still applies, and
+    runs as a real xonsh handler would (the way atuin's script binds ^R)."""
+    from prompt_toolkit.keys import Keys
+    from xonsh.built_ins import XSH
+
+    event = XSH.builtins.events.on_ptk_create
+    pressed: list[str] = []
+
+    def handler(bindings: Any, **kw: Any) -> None:
+        @bindings.add(Keys.ControlX)
+        def _(e: Any) -> None:
+            pressed.append(e.current_buffer.text)
+
+    event(handler)
+    try:
+        session = Session(xonsh_session, {"__name__": "__main__"})
+        session.namespace["__xoxo__"] = session.ops
+        run_repl(session, f"ab\x18{CTRL_C}{CTRL_D}")
+    finally:
+        event.discard(handler)
+    assert pressed == ["ab"]
+
+
+@pytest.mark.e2e
+def test_a_failing_handler_is_xonshs_warning_and_the_input_runs(
+    xonsh_session: Any, capfd: pytest.CaptureFixture[str]
+) -> None:
+    from xonsh.built_ins import XSH
+
+    event = XSH.builtins.events.on_precommand
+
+    def handler(cmd: str, **kw: Any) -> None:
+        raise ValueError("boom")
+
+    event(handler)
+    try:
+        session = Session(xonsh_session, {"__name__": "__main__"})
+        session.namespace["__xoxo__"] = session.ops
+        run_repl(session, f"echo ran{ENTER}{CTRL_D}")
+    finally:
+        event.discard(handler)
+    done = capfd.readouterr()
+    assert done.out == "ran\n"
+    assert "boom" in done.err

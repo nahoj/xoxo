@@ -39,7 +39,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 - [x] T18.0a M17 review fixes: an environment read from another thread uses xonsh's copy when it has one
 - [x] T18.0b M17 review fixes: the modifyOtherKeys rows run a command and use a real pipe
-- [ ] T18.1 The REPL fires xonsh's command and ptk events; atuin's own script replaces `shell.atuin`
+- [x] T18.1 The REPL fires xonsh's command and ptk events; atuin's own script replaces `shell.atuin`
 
 ### T18.0a M17 review fixes: an environment read from another thread uses xonsh's copy when it has one
 

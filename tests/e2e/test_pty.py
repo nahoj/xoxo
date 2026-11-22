@@ -202,8 +202,8 @@ def _drive(fd: int, steps: list[bytes], *, drain_after: float = 0.0) -> str:
 
 
 def test_atuin_records_each_input_with_its_status(tmp_path: Path) -> None:
-    """T13.6: with ``config.atuin = True`` in the rc file, ``echo one`` and ``false``
-    reach the real atuin's database (temp home) with statuses 0 and 1."""
+    """T13.6, T18.1: with atuin's own xonsh script loaded by the rc file, ``echo one``
+    and ``false`` reach the real atuin's database (temp home) with statuses 0 and 1."""
     import shutil
     import subprocess
 
@@ -213,7 +213,12 @@ def test_atuin_records_each_input_with_its_status(tmp_path: Path) -> None:
     state, env = _pty_env(tmp_path)
     rc = Path(env["XDG_CONFIG_HOME"]) / "xoxo" / "rc.xo"
     rc.parent.mkdir(parents=True)
-    rc.write_text("from xoxo.config import config\nconfig.atuin = True\n")
+    rc.write_text(
+        "import shutil\n"
+        "from xonsh.built_ins import XSH\n"
+        'if shutil.which("atuin"):\n'
+        "    XSH.builtins.execx($(atuin init xonsh --disable-up-arrow))\n"
+    )
     pid, fd = spawn_on_a_pty(state, env)
     try:
         _drive(fd, [b"echo one\r", b"false\r", b"\x04"])

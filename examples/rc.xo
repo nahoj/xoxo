@@ -19,12 +19,16 @@ config.prompt = lambda: $(starship prompt --status=@($?.returncode))
 # prompt_toolkit's file history. Default: $XDG_STATE_HOME/xoxo/history.
 # config.history_path = Path("~/.xoxo_history").expanduser()
 #
-# atuin (https://atuin.sh): every input goes to atuin with its status and duration, and
-# ^R becomes atuin's search. Up stays xoxo's prefix walk. Needs `atuin` on $PATH.
-config.atuin = False
+# atuin (https://atuin.sh): its own xonsh script, run on xoxo's xonsh events. Every input
+# goes to atuin with its status and duration, and ^R becomes atuin's search.
+# `--disable-up-arrow` keeps Up as xoxo's prefix walk.
+# import shutil
+# from xonsh.built_ins import XSH
+# if shutil.which("atuin"):
+#     XSH.builtins.execx($(atuin init xonsh --disable-up-arrow))
 
 # The bool settings have a command form at the prompt too: `shopt -u failglob`,
-# `shopt -u highlight`, `shopt` to list them (atuin: here only).
+# `shopt -u highlight`, `shopt` to list them.
 
 # --- Words --------------------------------------------------------------------------
 # A glob with no match is an error (bash's failglob). In a word with braces,

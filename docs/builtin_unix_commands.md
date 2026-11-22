@@ -75,7 +75,7 @@ Read and write boolean xoxo `config` fields, with bash's flags: `shopt` lists th
 
     shopt -u failglob        # config.failglob = False shopt -s jedi carapace shopt                    # every one, `on` or `off` shopt -q highlight       # no output; status 0 when on shopt -p                 # `shopt -s …` lines, for an rc file
 
-All of them take effect at once, except `atuin`: the REPL reads it once when it starts, so `shopt` only accepts it in an rc file and refuses it at the prompt (status 1).
+All of them take effect at once.
 
 ### `showcmd`
 

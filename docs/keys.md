@@ -11,7 +11,7 @@ Every key xoxo binds or changes. The prompt is prompt_toolkit's, so its emacs ke
 | Right, ^E, ^F | Take the whole grey suggestion (at the end of the line). | |
 | Alt+Right, Ctrl+Right | Take one word of the grey suggestion; without one, Alt+Right moves a word forward. | [agent] |
 | Up, Down | With text typed, walk the history entries that start with it; with none, walk all of them. | [agent] |
-| ^R | Searches the history, as prompt_toolkit does. With `config.atuin = True`, it is atuin's search instead: its choice replaces the line, and Enter in it runs the choice. | [agent] |
+| ^R | Searches the history, as prompt_toolkit does. With atuin's xonsh script loaded from the rc file (see [interactive.md](interactive.md#atuin-po-via-agent)), it is atuin's search instead: its choice replaces the line, and Enter in it runs the choice. | [agent] |
 | Enter in ^R | Ends the search and acts as Enter on the line found: a complete line runs. | [agent] |
 | ^C | Clears the line. In a running command, interrupts it. | |
 | ^D | Leaves, on an empty line. With stopped jobs it warns once; a second ^D leaves. | |

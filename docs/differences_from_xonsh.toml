@@ -870,7 +870,7 @@ status = "mvp"
 domain = "shell"
 topic = "history"
 xonsh = "xonsh backends (json, sqlite), `history` command"
-xoxo = "prompt_toolkit's `FileHistory` (atuin recommended); an input that starts with a space is not stored (bash's `ignorespace`); no `history` command: `history` is a command not found whose hint says where the history is"
+xoxo = "prompt_toolkit's `FileHistory` (atuin recommended, loaded from the rc file with its own `atuin init xonsh`); an input that starts with a space is not stored (bash's `ignorespace`); no `history` command: `history` is a command not found whose hint says where the history is"
 reasons = ["simplicity"]
 decisions = [72]
 status = "mvp"
@@ -977,9 +977,20 @@ tag = "PO-via-agent"
 
 [[row]]
 domain = "shell"
+topic = "events"
+xonsh = "the shell fires many events (`on_precommand`, `on_postcommand`, `on_ptk_create`, `on_pre_prompt`, `on_chdir`, …) and an rc snippet registers handlers for any"
+xoxo = "the REPL fires `on_precommand`, `on_postcommand` and `on_ptk_create` as xonsh does, and no other event: a xonsh rc snippet that uses another event registers its handler and it never runs"
+notes = "These three are what atuin's own xonsh script needs (`atuin init xonsh`, run from the rc file with `XSH.builtins.execx`)."
+reasons = ["simplicity"]
+decisions = [120]
+status = "mvp"
+tag = "PO-via-agent"
+
+[[row]]
+domain = "shell"
 topic = "xoxo builtin `shopt`"
 xonsh = "no `shopt`: options are `$` variables (`$XONSH_…`)"
-xoxo = "bash's `shopt` over the boolean fields of `config`: `shopt`, `-s`, `-u`, `-q`, `-p`; `shopt -u failglob` is `config.failglob = False`; `atuin` only in `rc.xo`; no `set -o`"
+xoxo = "bash's `shopt` over the boolean fields of `config`: `shopt`, `-s`, `-u`, `-q`, `-p`; `shopt -u failglob` is `config.failglob = False`; no `set -o`"
 notes = "A shortcut, so that switching an option at the prompt needs no `from xoxo.config import config`."
 reasons = ["bash"]
 decisions = [117]

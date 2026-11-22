@@ -45,7 +45,6 @@ def start_session(*, interactive: bool, rc: bool) -> Session:
             backend.setup_interactive()
             if rc:
                 _run_rc(session)
-        shopt.started = True  # `atuin` is read by the REPL: rc.xo only from here
     except KeyboardInterrupt:  # `main` dies of SIGINT, which skips the atexit hook
         session.close()
         raise

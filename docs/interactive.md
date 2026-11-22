@@ -30,23 +30,30 @@ History is prompt_toolkit's own: a file at `$XDG_STATE_HOME/xoxo/history` (`~/.l
 
 ### A leading space
 
-An input that starts with a space or a tab runs as without it and is not stored in the history, nor sent to atuin (bash's `HISTCONTROL=ignorespace`). A block typed after the space keeps its shape: the indentation common to its lines is dropped.
+An input that starts with a space or a tab runs as without it and is not stored in xoxo's history (bash's `HISTCONTROL=ignorespace`). A block typed after the space keeps its shape: the indentation common to its lines is dropped. The input is still given to the events below as typed, as xonsh does; atuin itself skips it.
 
 ### The grey suggestion and Up [agent]
 
 The most recent entry that starts with what you typed shows in grey. Right takes it all, Alt+Right or Ctrl+Right one word. Up and Down with text typed walk the entries that start with it.
 
-### atuin [agent]
+### atuin [PO-via-agent]
 
-`config.atuin = True` sends every input to [atuin](https://atuin.sh) with its status and duration, and makes ^R atuin's search. Up stays xoxo's. atuin is looked up on `$PATH`; if it is missing, one line says so. Hooks (below) are what it is built on.
+xoxo has no atuin code. It fires xonsh's `on_precommand`, `on_postcommand` and `on_ptk_create` events (see Hooks), which is all atuin's own xonsh script needs. Put these lines in the rc file:
 
-    config.atuin = True
+    import shutil
+    from xonsh.built_ins import XSH
+    if shutil.which("atuin"):
+        XSH.builtins.execx($(atuin init xonsh --disable-up-arrow))
 
-### Hooks [agent]
+Every input then goes to atuin with its status and duration, and ^R is atuin's search. `--disable-up-arrow` keeps Up as xoxo's prefix walk; without it atuin takes Up (decision 98's Up stays xoxo's only with the flag). Startup costs what atuin's script runs: `atuin uuid` and a background `prepare-search-index`. Other tools' xonsh scripts that use only these three events may work the same way.
+
+### Hooks [PO-via-agent]
 
 `config.before_command` and `config.after_command` are lists of functions called around each input the prompt runs (not scripts, `-c` or the rc file). A hook that raises prints one line; `$?` is not changed by hooks.
 
     config.after_command.append(lambda text, status, seconds: print(f"{seconds:.1f}s"))
+
+The prompt also fires three of xonsh's events: `on_precommand` (`cmd`, the input with its newline) before the input runs, `on_postcommand` (`cmd`, `rtn`, `out`, `ts`) after it, and `on_ptk_create` once when the prompt is built (`prompter`, `history`, `completer`, `bindings`: keys added to `bindings` apply). Order: `before_command`, `on_precommand`, the input, `on_postcommand`, `after_command`. Only these three: a xonsh snippet that uses another event registers its handler and it never runs. A handler that raises is xonsh's warning (the error and "Exception raised in event handler; ignored."), and the input runs.
 
 ## Completion
 

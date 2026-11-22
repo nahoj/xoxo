@@ -262,6 +262,9 @@ class XonshBackend:
     def hangup_jobs(self) -> None:
         xonsh_jobs.hup_all_jobs()
 
+    def fire_event(self, name: str, **kwargs: object) -> None:
+        getattr(XSH.builtins.events, name).fire(**kwargs)
+
     def stopped_jobs(self) -> int:
         # xonsh says "stopped" once its job loop saw the stop, "suspended" before that
         stopped = ("stopped", "suspended")

@@ -108,6 +108,12 @@ class Backend(Protocol):
         """How many jobs are stopped (^Z)."""
         ...
 
+    def fire_event(self, name: str, **kwargs: object) -> None:
+        """Fire the runtime's event ``name`` (`on_precommand`, `on_postcommand`,
+        `on_ptk_create`) with ``kwargs``. A handler that raises is reported by the
+        runtime and does not stop the others."""
+        ...
+
     def hangup_jobs(self) -> None:
         """Send SIGHUP to the runtime's jobs: the shell is hung up, as in bash."""
         ...

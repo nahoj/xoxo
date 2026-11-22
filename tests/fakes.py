@@ -52,6 +52,7 @@ class FakeBackend:
         self.started: list[tuple[Command, ...]] = []
         self.background: list[bool] = []
         self.events: list[str] = []
+        self.fired: list[tuple[str, dict[str, object]]] = []
         self.env: MutableMapping[str, object] = {}
         self.env_docs: dict[str, str] = {}
         self.commands: dict[str, Literal["alias", "executable"]] = {}
@@ -91,6 +92,9 @@ class FakeBackend:
 
     def hangup_jobs(self) -> None:
         self.events.append("hangup")
+
+    def fire_event(self, name: str, **kwargs: object) -> None:
+        self.fired.append((name, kwargs))
 
     def start(self, commands: Sequence[Command], *, background: bool) -> FakeProc:
         self.events.append("start")

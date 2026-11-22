@@ -4,7 +4,6 @@ import os
 import sys
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from prompt_toolkit import PromptSession
 from prompt_toolkit.auto_suggest import AutoSuggestFromHistory
@@ -13,7 +12,11 @@ from prompt_toolkit.completion import Completer
 from prompt_toolkit.document import Document
 from prompt_toolkit.history import FileHistory, History, InMemoryHistory
 from prompt_toolkit.input import Input
-from prompt_toolkit.key_binding import KeyBindingsBase, merge_key_bindings
+from prompt_toolkit.key_binding import (
+    KeyBindings,
+    KeyBindingsBase,
+    merge_key_bindings,
+)
 from prompt_toolkit.output import Output
 from prompt_toolkit.shortcuts import CompleteStyle
 
@@ -29,9 +32,6 @@ from xoxo.shell.lexer import XoxoLexer, make_style
 from xoxo.shell.prompt import PromptState, prompt_text
 from xoxo.syntax import SourceFile, split_margin
 from xoxo.syntax.scan_cache import ScanCache
-
-if TYPE_CHECKING:
-    from xoxo.shell.atuin import AtuinHooks
 
 _SIGINT_STATUS = 128 + 2
 
@@ -125,16 +125,14 @@ class Repl:
                 self.prompt.complete_style == CompleteStyle.READLINE_LIKE
             ),
         )
-        self.atuin: AtuinHooks | None = None
-        if config.atuin:  # imported only when asked for (A§12.2)
-            from xoxo.shell import atuin
-
-            self.atuin = atuin.install(session)
-            if self.atuin is not None:
-                bindings = merge_key_bindings([bindings, self.atuin.search_binding()])
+        # What `on_ptk_create` handlers add (xonsh's atuin script binds ^R): after
+        # xoxo's own, before the user's. `merge_key_bindings` follows later additions.
+        event_bindings = KeyBindings()
+        bindings = merge_key_bindings([bindings, event_bindings])
         extra_bindings = options.pop("key_bindings", None)
         if extra_bindings is not None:  # added to xoxo's, after them: they win
             bindings = merge_key_bindings([bindings, extra_bindings])
+        history = make_history(config.history_path)
         self.prompt: PromptSession[str] = PromptSession(
             **{
                 "multiline": True,
@@ -142,7 +140,7 @@ class Repl:
                 "completer": self.completer,
                 "complete_in_thread": True,
                 "complete_while_typing": False,
-                "history": make_history(config.history_path),
+                "history": history,
                 "auto_suggest": AutoSuggestFromHistory(),
                 "enable_history_search": True,
                 "lexer": XoxoLexer(self.cache),  # plain when `config.highlight` is off
@@ -151,6 +149,13 @@ class Repl:
                 "input": input,
                 "output": output,
             }
+        )
+        session.backend.fire_event(
+            "on_ptk_create",
+            prompter=self.prompt,
+            history=history,
+            completer=self.completer,
+            bindings=event_bindings,
         )
         self.count = 0
         self._prompt_state = PromptState()
@@ -239,6 +244,7 @@ class Repl:
         start = time.monotonic()
         status = 1
         self.hooks.before(input_text)
+        started = time.time()
         try:
             status = run_source(self.session, src, interactive=True)
         except KeyboardInterrupt:  # ^C during a command: back to the prompt
@@ -249,4 +255,4 @@ class Repl:
             status = exit_status(exit_)
             raise
         finally:
-            self.hooks.after(input_text, status, time.monotonic() - start)
+            self.hooks.after(input_text, status, time.monotonic() - start, started)
