@@ -85,7 +85,8 @@ def _snapshot(root: Path) -> tuple[int, int] | None:
     """(entries, latest mtime in ns) of ``root`` and everything under it; None when it
     does not exist. Reads only: it never creates the directory."""
     try:
-        entries = [root, *root.rglob("*")]
+        # The PO's login shell is xoxo: its history file changes all the time.
+        entries = [e for e in (root, *root.rglob("*")) if e.name != "history"]
         return len(entries), max(e.lstat().st_mtime_ns for e in entries)
     except FileNotFoundError:
         return None

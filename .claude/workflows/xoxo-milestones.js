@@ -268,9 +268,10 @@ not a developer.
 3. agent-tui: list its sessions; if stopped or stale ones remain, clean them up
    (its cleanup command with --yes).
 4. The author's real home: run
-   \`find ~/.config/xoxo ~/.local/state/xoxo ~/.cache/xoxo -mmin -180 -printf '%TY-%Tm-%Td %TH:%TM %p\\n' 2>/dev/null | sort | tail -20\`
+   \`find ~/.config/xoxo ~/.local/state/xoxo ~/.cache/xoxo -mmin -180 ! -path '*/.local/state/xoxo/history*' -printf '%TY-%Tm-%Td %TH:%TM %p\\n' 2>/dev/null | sort | tail -20\`
    and report its lines as they are. Do not open, change or delete these files (the
-   author uses xoxo too; the orchestrator judges).
+   author uses xoxo too; the orchestrator judges). The history file is left out on
+   purpose: xoxo is the author's login shell, so it changes all the time.
 Output: tree ("clean" or the status lines), killed (one "pid cmd" per entry), real_home
 (step 4's lines), notes.`
 
