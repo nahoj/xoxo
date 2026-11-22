@@ -1,0 +1,64 @@
+src/xoxo/interpreter/aliases.py
+  s_bfe6588e1f86a7::t_df01a499111e6c 5-6,10,18,20-27,57-66,68-117,120-124
+  s_bfe6588e1f86a7::t_21c9b52b147f9f 17,67,118-119
+tests/runtime/test_command_builtin.py
+  s_bfe6588e1f86a7::t_b7d4c4e73cce6a 40-45
+  s_bfe6588e1f86a7::t_62b9772bd2cd5c 73
+tests/e2e/test_scripts.py
+  s_bfe6588e1f86a7::t_4167563f9476d1 1352
+  s_bfe6588e1f86a7::t_c6da5aebd93a32 1317-1351,1353-1373
+src/xoxo/runtime/xonsh_aliases.py
+  s_bfe6588e1f86a7::t_ba3210b335041e 84-98
+src/xoxo/lsp/sources.py
+  s_bfe6588e1f86a7::t_566b7d1d9a5812 20-24
+tests/fakes.py
+  s_bfe6588e1f86a7::t_dea552a1caa207 100-117
+src/xoxo/runtime/backend.py
+  s_bfe6588e1f86a7::t_dea552a1caa207 128-143
+docs/differences_from_xonsh.toml
+  s_bfe6588e1f86a7::t_657370c3eff01e 409,981,984
+docs/differences_from_xonsh.html
+  s_bfe6588e1f86a7::t_b37e38cfb6e702 79
+tests/interpreter/test_alias_builtin.py
+  s_bfe6588e1f86a7::t_8d69d32c9f4ca7 1-128
+src/xoxo/runtime/command_builtin.py
+  s_bfe6588e1f86a7::t_4167563f9476d1 46-50,103
+docs/builtin_unix_commands.md
+  s_bfe6588e1f86a7::t_b37e38cfb6e702 126-129
+  s_bfe6588e1f86a7::t_657370c3eff01e 12-15
+project/TASKS.md
+  s_bfe6588e1f86a7::t_d97872b216dc1c 9,48
+docs/config.md
+  s_bfe6588e1f86a7::t_b37e38cfb6e702 52,56
+docs/differences_from_xonsh.md
+  s_bfe6588e1f86a7::t_b37e38cfb6e702 100,190
+project/ARCHITECTURE.md
+  s_bfe6588e1f86a7::t_d97872b216dc1c 323,1055-1059,1100,1110
+tests/lsp/test_sources.py
+  s_bfe6588e1f86a7::t_21c9b52b147f9f 64
+src/xoxo/runtime/xonsh_backend.py
+  s_bfe6588e1f86a7::t_dea552a1caa207 208-209,214-221,223-226
+  s_bfe6588e1f86a7::t_ba3210b335041e 210-213,222
+src/xoxo/interpreter/startup.py
+  s_bfe6588e1f86a7::t_df01a499111e6c 12,41-42
+docs/differences_from_bash.md
+  s_bfe6588e1f86a7::t_b37e38cfb6e702 63
+examples/rc.xo
+  s_bfe6588e1f86a7::t_b37e38cfb6e702 89-90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e79239666b1718406ec90362eb5697cec7806123",
+  "prompts": {},
+  "sessions": {
+    "s_bfe6588e1f86a7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5788e04b-b9e2-416e-8a19-70eb66517791",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
