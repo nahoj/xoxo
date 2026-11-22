@@ -1,22 +1,25 @@
 # Where we are  (<= 30 lines; rewritten, not appended; older content is in git)
 
-Since you left (closing review of M19, 2026-11-22):
-- T19.1 accepted: `xoxo.shell` is now `xoxo.interpreter` and `xoxo.repl`, no behaviour change. The review fixed a few stale names and one assertion that could no longer fail; no new task. M19 is closed.
-- Suite: 10 runs on 3.14 in a row, all passed with no warnings summary; the 3.13 suite, seeds 1–6 and `-m perf` pass.
-- Next: T20.0a (inside a block, `for i in range(2): echo hi` prints a bare "invalid syntax"; it should get the "prefix with `$ `" hint, as `ls -la` does), then T20.1 (the language server design).
+Since you left (M20, 2026-11-22):
+- T20.0a done: a command in a block that is not valid Python (`for i in range(2): echo hi`) gets the "prefix with `$ `" hint.
+- T20.1 done (design, no code): the language server is `ARCHITECTURE.md` §21, decisions 123–132, the reasons in `notes/2026-11-22_language-server-design.md`. Tasks T20.2–T20.6 are written and none waits on you.
+- Next: T20.2 and T20.3 (the package, `xoxo-lsp`, positions, semantic tokens), then T20.4 and T20.5 (diagnostics, completion), then T20.6 (`../docs/editors.md`, M20's end).
 
 ## What I need from you
 
+- To confirm, light (each is built with its interim, cheap to change):
+  - 124: M20 builds `initialize`, sync, semantic tokens (full), diagnostics, completion. Hover, definition, references, document symbols and signature help wait (§20): hover and definition need jedi on the whole file, a design of its own.
+  - 125: the colours. Each highlighting class gets a standard LSP token type: commands `function`, keywords and `$ `/`@ ` `keyword`, `$(`/`@(` `macro`, strings `string`, escapes `regexp`, `$VARS` and `NAME=` `property` (IntelliJ's field colour; `variable` would be underlined), operators and pipes `operator`, comments `comment`; arguments and Python names stay plain.
+  - 127: with no session, completion uses the IDE's environment (not your shell's), the workspace folder as the current directory, `$PATH` plus the 33 aliases of a session without rc (your rc's aliases are unknown), carapace and jedi on (both can be turned off from the client's initialization options).
 - `uv run python tools/gen_docs.py --pending` lists every doc section and `../docs/differences_from_xonsh.toml` row tagged `[open]` or `[agent]`. To approve one, change its tag to `[PO]`. Count today: 57 (4 `[open]`, 53 `[agent]`).
 - Still open: decisions 85, 67.
-- Decision 122 (yes, light): the pre-commit hook you installed today pinned ruff 0.8.6 and mypy 1.14.1 from T1.1, so it rejected code no task touched. It now runs the locked ruff and mypy through `uv run`, as CI does. To undo it, restore the mirror repos with current `rev`s.
+- Decision 122 (yes, light): the pre-commit hook runs the locked ruff and mypy through `uv run`, as CI does. To undo it, restore the mirror repos with current `rev`s.
 - Interims you may change: the six reason names of `../docs/differences_from_xonsh.toml` (107); the four tags (108).
-- Optional: atuin's xonsh script never keeps an inherited `$ATUIN_SESSION` (it compares a str `$ATUIN_SHLVL` with xonsh's int `$SHLVL`; xonsh has the same bug). Options: (a) leave it (interim); (b) report it to atuin. Nothing in xoxo depends on it.
-- By hand: scenario 11 of `../tests/e2e/README.md` (toolbar markers) in a real terminal, `ls {a,b}/x⇥` (bottom line: "not completed after a closed `{…}`"), and Shift+Enter in your own terminal.
+- Optional: atuin's xonsh script never keeps an inherited `$ATUIN_SESSION` (a str `$ATUIN_SHLVL` against xonsh's int `$SHLVL`; xonsh has the same bug). (a) leave it (interim); (b) report it to atuin.
+- By hand: scenario 11 of `../tests/e2e/README.md` (toolbar markers) in a real terminal, `ls {a,b}/x⇥` (bottom line: "not completed after a closed `{…}`"), Shift+Enter in your own terminal; after T20.6, `xoxo-lsp` in your IDE through LSP4IJ, with `../docs/editors.md`.
 - `tools/unwrap_md.py` (yours, untracked) joins 4-space indented code blocks. Fix it before you use it again.
-- After T20.1 (the language server design): the confirmations it lists here.
 
 ## Resuming (for agents)
 
-- Loop: `../.claude/workflows/xoxo-milestones.js`; next: T20.0a (TASKS.md M20), then the design session T20.1.
+- Loop: `../.claude/workflows/xoxo-milestones.js`; next: T20.2 and T20.3 (TASKS.md M20).
 - Manual runs: temp `HOME`/`XDG_*`/`TMPDIR` given to xoxo only (never to `uv`). With agent-tui, put the variables inside the command and type `echo $HOME` first. Run `-m perf` for budgeted paths and at a milestone's end, and seeds 1-6 after a scanner or analysis change. The suite is `tools/test.py -n auto` (`-m perf` serial). Run the 3.13 suite in the sandbox too, from `.venv-py313` (Conventions).

@@ -7,8 +7,8 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 ## State
 
 - M1–M19 are done and reviewed (M19 closed by its review of 2026-11-22: T19.1 accepted; the review fixed its few stale names itself, so it adds no task).
-- Next: M20 (the PO, 2026-11-22: a language server): T20.0a first (the fix of the T19.0a–d review), then its design task T20.1.
-- Waiting on the PO, so not taken: decisions 85, 67 and `uv run python tools/gen_docs.py --pending`.
+- Next: M20 (the PO, 2026-11-22: a language server). T20.0a and the design T20.1 are done (A§21, decisions 123–132). Build T20.2–T20.6 in three sessions: T20.2 and T20.3; T20.4 and T20.5; T20.6. None waits on the PO: 124, 125 and 127 have interims that are one dict or one function.
+- Waiting on the PO, so not taken: decisions 85, 67 and `uv run python tools/gen_docs.py --pending`. To confirm (light), built with their interims: 124, 125, 127.
 
 ## Conventions for implementers
 
@@ -43,7 +43,12 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 ## M20
 
 - [x] T20.0a M19 review fixes: a command in a block gets the `$ ` hint instead of Python's bare "invalid syntax"
-- [ ] T20.1 Design: the language server
+- [x] T20.1 Design: the language server
+- [ ] T20.2 The `lsp` extra, `xoxo-lsp` and its layers
+- [ ] T20.3 Positions and semantic tokens
+- [ ] T20.4 Diagnostics
+- [ ] T20.5 Completion with `EditorSources`
+- [ ] T20.6 `docs/editors.md`, and M20's end
 
 ### T20.0a M19 review fixes: a command in a block gets the `$ ` hint instead of Python's bare "invalid syntax"
 
@@ -101,6 +106,82 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 - **Done**: the section, the decisions and the tasks are written; nothing changes in `src/`. Everything the PO must confirm is listed in STATUS.md. Tasks that do not depend on a confirmation are startable.
 - **Refs**: this task's text; `project/notes/2026-11-16_completion-study.md` §3.3 (why a hand-written scanner rather than tree-sitter); A§12.1 (the highlighting classes); A§13 (completion, P2, jedi); A§20; the LSP 3.17 specification (semantic tokens, `positionEncoding`); LSP4IJ's `docs/UserDefinedLanguageServer.md` (`../../xonsh-tooling/lsp4ij`).
 - **Pitfalls**: do not design an IntelliJ plugin, a TextMate grammar or a tree-sitter grammar (the PO's decision). The server must not import `xoxo.interpreter`, not even just for `SessionSources`: that path starts xonsh and runs the rc file.
+- **Outcome** (2026-11-22): `project/notes/2026-11-22_language-server-design.md`, A§21, decisions 123–132 (124, 125, 127 for the PO, light), T20.2–T20.6 below. No SPEC change: the server reads the language as `xoxo FILE` does.
+
+### T20.2 The `lsp` extra, `xoxo-lsp` and its layers
+
+- **Concern**: decisions 123 and 131 (A§21 "Package and install", "Layers"): the package, the extra, the console script, a server that answers `initialize` and keeps the open documents, and the import rules. Nothing that reads the documents yet.
+- **Files**: `pyproject.toml` (`[project.optional-dependencies] lsp`, `[project.scripts] xoxo-lsp`, `"xoxo[lsp]"` in the `dev` group), `uv.lock` (`uv lock`), `src/xoxo/lsp/__init__.py`, `__main__.py`, `server.py`, `documents.py`, `tests/test_layers.py`, `tests/lsp/__init__.py`, `tests/e2e/test_lsp.py` (new), `project/ARCHITECTURE.md` (§5.1, §5.2, §5.3, §16, §21: "planned" becomes "built" for what this task builds).
+- **Start**: after T20.1; first task of M20's build.
+- **Done**:
+  1. `lsp = ["pygls>=2.1,<3"]`; `xoxo-lsp = "xoxo.lsp.__main__:run"`; the `dev` group gains `"xoxo[lsp]"` (uv accepts the self-reference: T20.1 checked it on a scratch project); `uv lock`, then `uv sync` installs pygls 2.1.x. `uv run mypy src` passes in strict mode over the new modules (pygls and lsprotocol ship `py.typed`; an override like jedi's only if mypy cannot read them, with the reason in a comment).
+  2. `xoxo/lsp/__init__.py` holds a docstring and imports nothing. `run()` imports pygls inside a `try`; on `ImportError` it prints `xoxo-lsp: the language server needs the lsp extra: uv tool install 'xoxo[lsp]'` on stderr and exits 1. `--version` prints `xoxo-lsp <xoxo.__version__>`; `--stdio` is accepted and changes nothing; any other argument is argparse's usage error (status 2). Then `server.start_io()`. `python -m xoxo.lsp` runs `run()` too.
+  3. `lsp.server`: `XoxoLanguageServer(LanguageServer)`, name `xoxo-lsp`, version `xoxo.__version__`, text sync incremental; `didOpen`, `didChange`, `didClose` keep a `Document(uri, name, text, version)` per URI (`lsp.documents`; `name` is the URI's path for `file:`, else the URI; the text is pygls's `document.source` after each change). `logging` at WARNING on stderr. Nothing writes to stdout.
+  4. `tests/test_layers.py`: `INTERNAL["xoxo.lsp"]` = `xoxo.lsp`, `xoxo.syntax`, `xoxo.compiler`, `xoxo.completion`, `xoxo.runtime.types`, `xoxo.runtime.at_session`, `xoxo.config`; `THIRD_PARTY` entries `pygls` and `lsprotocol` → `("xoxo.lsp",)`; a rule that no module outside `xoxo.lsp` imports it (`RESTRICTED`, or the file's own way if its matching is by exact name); `xoxo.lsp.positions` and `xoxo.lsp.tokens` import no third-party module. `BAD_MODULES` rows: `lsp.server` importing `xoxo.interpreter.startup`, `xoxo.repl.loop`, `xoxo.runtime.ops`, `xonsh`, `prompt_toolkit` (each a violation); `completion.engine` importing `xoxo.lsp.server` (a violation); `lsp.server` importing `pygls` (none).
+  5. `tests/e2e/test_lsp.py` (pygls's `LanguageClient` under `asyncio.run`, no pytest-asyncio): start the server with `sys.executable -m xoxo.lsp`; `initialize` with a client that offers only utf-16 gives `positionEncoding` utf-16, `serverInfo.name` `xoxo-lsp` and incremental sync; with `["utf-8", "utf-16"]` it gives utf-8; `shutdown` then `exit`, and the process ends with status 0 within 5 s. One row: `run()` without pygls (a subprocess `-c` that sets `sys.modules["pygls"] = None` before calling it) prints the line and exits 1.
+  6. Ruff, mypy, the suite.
+- **Refs**: A§21, A§5, A§16; the T20.1 note §Q8 and its probe (`start_io`, `initialize_async`, `shutdown_async`); `../../xonsh-tooling/xonsh-language-server/src/xonsh_lsp/server.py` (`main`, read only).
+- **Pitfalls**: pygls's server exits on `exit`; a row that does not send it leaves a process: stop the client in a `finally`. A test module that imports pygls at the top fails the whole collection when the extra is missing; the `dev` group makes that a broken setup, which should fail loudly, so no `importorskip`.
+
+### T20.3 Positions and semantic tokens
+
+- **Concern**: decisions 125 and 128 (A§21 "Positions", "Semantic tokens"): offsets ↔ LSP positions in the negotiated encoding, the legend, and `textDocument/semanticTokens/full`.
+- **Files**: `src/xoxo/lsp/positions.py`, `tokens.py`, `documents.py` (the scan), `server.py` (the feature); `tests/lsp/test_positions.py`, `test_tokens.py`, `test_lsp_perf.py` (new); one row in `tests/e2e/test_lsp.py`; `project/ARCHITECTURE.md` §13.8 and §21.
+- **Start**: after T20.2.
+- **Done**:
+  1. `lsp.positions` (stdlib and `syntax.source` only): `Encoding` (`UTF8`, `UTF16`, `UTF32`, from LSP's strings), `units(text, enc)`, `to_position(src, offset, enc) -> tuple[int, int]` (0-based line), `to_offset(src, line, character, enc) -> int` (a character past the line's end clamps to it; a line past the last gives the text's end; a character inside a surrogate pair or a UTF-8 sequence gives that character's offset). Lines split at `\n` only. Rows: ASCII, `é`, `𝄞` (2 UTF-16 units, 4 UTF-8 bytes), `a\r\nb` (the `\r` is a character of line 0), `a\x0cb` (one line), the end of the text, an empty text. A Hypothesis property over texts of those characters: `to_offset(to_position(o)) == o` for every offset and encoding.
+  2. `lsp.tokens` (stdlib, `syntax.highlight`, `positions`): `TOKEN_TYPES`, `TOKEN_MODIFIERS`, `CLASSES` and `UNMAPPED` as A§21's list; `encode(src, styled, enc) -> list[int]`: tokens sorted, split at line ends, zero-length pieces dropped, delta-encoded (line, start, length, type index, modifier bits). Rows: every class that `spans` gives over `tests.cases.mixed_text(20_000)` is in `CLASSES` or `UNMAPPED`, and `UNMAPPED` is exactly `{"u.word", "p.name", "error"}`; `ls -la | grep py # c` decodes to the commands, `|` and the comment with their columns; a triple-quoted string over three lines gives three tokens; `é𝄞 'hi'` gives the string at UTF-16 column 4 (UTF-8: 7) with length 4.
+  3. `Document.scan()`: `ScanCache.scan(text)` on its own cache, once per version (kept with the version). The server registers `textDocument/semanticTokens/full` with the legend (`full` true, `range` false, no `delta`) and answers `encode` of `spans(text, scan)`.
+  4. e2e row: `didOpen` of a three-line file, then `semanticTokens/full`: the data equal `encode` of the same text in process; after a `didChange` (an incremental edit), the data of the new text.
+  5. `tests/lsp/test_lsp_perf.py` (marker `perf`): L1, 10 kB of `mixed_text` in a `Document`, one-character edit at the end, the tokens' function ≤ 20 ms p95; L1b, a new `Document` of the same text, ≤ 40 ms p95 (the project's 3× thresholds as in the other perf files). A§13.8 gets the measured medians.
+  6. Ruff, mypy, the suite, `-m perf`. Seeds are not needed (the scanner does not change).
+- **Refs**: A§21, A§12.1, A§13.8; LSP 3.17 "Semantic Tokens" and `PositionEncodingKind`; the T20.1 note's appendix (the costs, the UTF-16 probe).
+- **Pitfalls**: `SourceFile.line_col` gives 1-based lines. Do not use pygls's `offset_at_position` or `PositionCodec` on the document (A§21 says why); the negotiated encoding is in `server.server_capabilities.position_encoding` (check the attribute in pygls 2.1). The token handler runs on the loop: keep it free of imports of `completion` (F5 has no LSP equivalent, but the first request should not pay jedi's import).
+
+### T20.4 Diagnostics
+
+- **Concern**: decision 126 (A§21 "Diagnostics"): the scanner's diagnostics at each change, the compile check debounced in a thread, published for the current version only.
+- **Files**: `src/xoxo/compiler/__init__.py` (`check`), `src/xoxo/lsp/diagnostics.py`, `server.py`; `tests/compiler/test_check.py` (new), `tests/lsp/test_diagnostics.py` (new); rows in `tests/e2e/test_lsp.py`; `project/ARCHITECTURE.md` §5.3, §21.
+- **Start**: after T20.3 (it uses `Document.scan` and `lsp.positions`).
+- **Done**:
+  1. `compiler.check(src) -> XoxoSyntaxError | None`: what `compile_xoxo(src, interactive=False)` raises (`explain`'s hints included), with no `linecache` entry and nothing in `_SOURCES`. `compile_xoxo` and `check` share one function that returns the code object, so the two cannot drift. Rows: a valid file gives None; `ls >` gives "`>` needs a target"; `for f in *; do echo $f; done` gives `explain`'s message; `return 1` at the top level gives `compile()`'s error at its line; `for i in range(2): echo hi` gives the T20.0a hint; after `check`, `linecache.cache` has no entry for the name and `source_of(name)` is None.
+  2. `lsp.diagnostics`: `scanner_diagnostics(result) -> list[Diagnostic]`; `merged(scanner, compiled)`: the compile error is added unless a scanner diagnostic has its span and message. The server makes each an LSP `Diagnostic`: range from `lsp.positions`, severity Error, source `xoxo`, message with `\nhint: …` when there is a hint.
+  3. Server: `didOpen` publishes the scanner's diagnostics and starts the compile check at once; `didChange` publishes the scanner's at once and (re)starts a 0.25 s timer for the check; `didSave` starts the check at once; the check runs in pygls's thread pool and its list is published only if the document's version is the one it checked; `didClose` cancels the timer and publishes an empty list. The delay is a module constant that tests can lower.
+  4. Rows (in process, the publishing function replaced by a list): two changes 0.1 s apart start one check; a check of version 3 that ends after a change to version 4 publishes nothing; `merged` drops the duplicate of the scanner's first error.
+  5. e2e rows: open `ls >` ⏎: one diagnostic, line 0, characters 3–4, "`>` needs a target"; open `for i in range(2): echo hi`: after the check, one diagnostic whose message holds the hint's text (wait for the notification with a timeout of 10 s); a `didChange` to `for i in range(2): $ echo hi`: an empty list.
+  6. Ruff, mypy, the suite.
+- **Refs**: A§21, A§11, A§9.1; `src/xoxo/compiler/__init__.py`; T14.1, T20.0a (`explain`).
+- **Pitfalls**: never `exec`. A span may be empty or at the very end of the text (`to_position` of `len(text)` is valid). The timer lives on the loop (`asyncio`), the check in the pool: hand the result back to the loop to publish (pygls's notification methods are not documented as thread-safe).
+
+### T20.5 Completion with `EditorSources`
+
+- **Concern**: decisions 127 and 130 (A§21 "Completion", "`EditorSources`", "Threads and latency"): `textDocument/completion` through `completion.engine`, over a `Sources` with no session.
+- **Files**: `src/xoxo/lsp/sources.py`, `items.py`, `documents.py` (the engine and its cache), `server.py`; `tests/lsp/test_sources.py`, `test_items.py` (new), `test_lsp_perf.py` (L2); rows in `tests/e2e/test_lsp.py`; `project/ARCHITECTURE.md` §13.8, §21.
+- **Start**: after T20.4 (both change `server.py`).
+- **Done**:
+  1. `EditorSources(root: str | None, environ: Mapping[str, str] = os.environ)` as A§21's list. `SESSION_COMMANDS`: the 33 names of the T20.1 note's appendix, a `frozenset`. The `$PATH` index is kept with the `$PATH` string and each directory's mtime, and rebuilt when one changes.
+  2. Rows: an executable in a temp directory on `PATH` is a command, a non-executable file is not; a new executable shows after its directory's mtime changes; `SESSION_COMMANDS` equals the `alias` names of `start_session(interactive=False, rc=False).backend.command_names()` (the test imports `xoxo.interpreter`, the module does not; the failure message says to update the constant); `env_is_sequence` is true for `PATH`, `XDG_DATA_DIRS`, `MANPATH`, false for `HOME` and `JUPYTER_PLATFORM_DIRS`; `namespace()` is empty; `cwd()` for a document inside a workspace folder, outside every folder, and with no file path.
+  3. `lsp.items.to_items(completions, src, cursor, enc)` as A§21 (label, `textEdit`, `filterText`, `sortText` five digits, `detail`; an item whose range crosses a line or leaves out the cursor is dropped). Rows: a plain name; a quoted path (`cd my⇥` with `my dir/`: the edit replaces `my` with `'my dir/'`); a brace alternative (the range is the alternative only); a multi-line range dropped.
+  4. Server: `completionProvider` with the trigger characters `.`, `/`, `$`; the handler in `@server.thread()`, behind one lock; a document whose version moved while waiting gives an empty list with `isIncomplete` true; each marker is sent with `window/logMessage` (type Log). After `initialized`, `Engine.warm_up()` in a daemon thread named `xoxo-lsp-warm`. `initializationOptions` `carapace` and `jedi` (booleans) set `config.carapace` and `config.jedi`; other keys are ignored.
+  5. e2e rows (the server's `PATH` holds a temp directory with an executable `xoxo-lsp-probe`; `carapace` false unless the row needs it): `xoxo-lsp-pr` at the end of a line gives `xoxo-lsp-probe`; `echo $HO` gives `HOME`; `$(ls).spl` gives `split` (the static path); `import o` gives `os`; `"a b".upper().spl` gives `split` through jedi (the row asks again until the log has no `python: jedi timed out` for its request, up to 30 s, as T19.0a's deadline does); `json.du` after `import json` gives no item and a log message naming "`json` is not defined".
+  6. A subprocess row: import `xoxo.lsp.server`, build a `Document`, run its tokens, `compiler.check`, a completion of `ls -` (carapace off) and of `"a".upper().spl` (jedi, waited for), then assert that none of `xonsh`, `prompt_toolkit`, `xoxo.interpreter`, `xoxo.repl`, `xoxo.runtime.xonsh_backend` is in `sys.modules`.
+  7. L2 in `tests/lsp/test_lsp_perf.py`: through the handler's function, cursor at the end of a 10 kB `mixed_text` document followed by a command name with a prefix, with F2's synthetic 5k command index given to `EditorSources` (a temp `PATH` directory, or the F2 rows' fake index if `EditorSources` takes one): ≤ 30 ms p95. A§13.8 gets the measured median.
+  8. Ruff, mypy, the suite, `-m perf`.
+- **Refs**: A§21, A§13.2–§13.9; `src/xoxo/interpreter/sources.py` (the session's `Sources`, for comparison); `tests/completion/` (F2's fixtures, the fake carapace).
+- **Pitfalls**: `config` is a process global: in-process rows restore `carapace` and `jedi`. `tests/conftest.py` drains jedi after each test (A§13.9); a server subprocess has its own jedi and needs no drain, only its `exit`. carapace on a developer machine answers real completers: e2e rows set it off unless they use `tests/completion/fake_carapace.py`.
+
+### T20.6 `docs/editors.md`, and M20's end
+
+- **Concern**: decision 132: the user's page, and the milestone's closing runs.
+- **Files**: `docs/editors.md` (new), `docs/README.md` (one line), `README.md` (one install line), `docs/differences_from_xonsh.toml` (one row) and the generated pages (`uv run python tools/gen_docs.py`), `project/ARCHITECTURE.md` §21 ("planned" removed), `project/STATUS.md`.
+- **Start**: after T20.5 (the page describes what is built).
+- **Done**:
+  1. `docs/editors.md`, one `[agent]` tag per section, the PO's two Markdown rules (no wide tables, no hard wrap): install (`uv tool install 'xoxo[lsp]'`, `xoxo-lsp --version`); JetBrains with LSP4IJ (a user-defined server: command `xoxo-lsp`; Mappings, file name pattern `*.xo`, language id `xoxo`; a script without an extension by its name; the colours in `Editor / Color Scheme / Language Server`; A§21's class list as a bullet list); VS Code (it starts a server only from an extension; xoxo has none, decision 123); Neovim (`vim.filetype.add` for `.xo` and the `xoxo` shebang, `vim.lsp.config` and `vim.lsp.enable` of 0.11); Helix (`languages.toml`: `[language-server.xoxo-lsp]`, `[[language]]` with `file-types = ["xo"]`, `shebangs = ["xoxo"]`; whether the current Helix release asks for semantic tokens, from its documentation, and if not, that Helix shows no colours for xoxo); what the server does not know (the rc file and its aliases, the shell's environment: it has the editor's, the names a file defines); the two initialization options.
+  2. The Neovim and Helix snippets are run when the tools are installed (`nvim --headless` with the snippet and a `.xo` file, `:lua print(#vim.lsp.get_clients())` after a second; `hx --health xoxo`); else the commit message says they were not run. LSP4IJ is the PO's by hand (STATUS).
+  3. The `docs/differences_from_xonsh.toml` row (domain `shell`): xonsh's editor support is the third-party xonsh-language-server, with a TextMate grammar or tree-sitter for colours; xoxo's is `xoxo-lsp`, in its own distribution, colouring through semantic tokens; reasons `intent`, decisions 123–125. `gen_docs.py` written pages; `tests/test_docs.py` passes (links, rows).
+  4. M20's end: `tools/test.py -n auto` on 3.14 (no warnings summary), `-m perf` with L1, L1b and L2, the 3.13 suite in the sandbox (`.venv-py313` gets pygls through the `dev` group). The commit message gives the counts.
+- **Refs**: A§21, A§16.1; LSP4IJ's `docs/UserDefinedLanguageServer.md`; the PO's `xonsh-jetbrains` `plugin.xml` (its mapping of `*.xsh`); AGENTS.md (documentation format).
+- **Pitfalls**: do not write VS Code or IntelliJ settings that were not tried as if they were; say what was checked. Do not run `tools/unwrap_md.py` (STATUS: it joins indented code blocks).
 
 ## M19
 
