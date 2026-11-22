@@ -1,0 +1,25 @@
+docs/differences_from_bash.md
+  s_28e146ead199bd::t_11e2a049725b71 61
+docs/differences_from_xonsh.html
+  s_28e146ead199bd::t_11e2a049725b71 79
+docs/differences_from_xonsh.toml
+  s_28e146ead199bd::t_11e2a049725b71 921,924-925
+docs/differences_from_xonsh.md
+  s_28e146ead199bd::t_11e2a049725b71 184
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4a37ac5e55f10f58daa7a18aa5da228c68536778",
+  "prompts": {},
+  "sessions": {
+    "s_28e146ead199bd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e5739119-0fce-46a2-9748-7ee446634b17",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
