@@ -1,0 +1,21 @@
+.claude/workflows/xoxo-milestones.js
+  s_bfe6588e1f86a7::t_8d623cb99ccb96 271,273-274
+tests/conftest.py
+  s_bfe6588e1f86a7::t_8d623cb99ccb96 88-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e8719a2bd8e4ebbaed3679d2d1335501f1ffb438",
+  "prompts": {},
+  "sessions": {
+    "s_bfe6588e1f86a7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5788e04b-b9e2-416e-8a19-70eb66517791",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
