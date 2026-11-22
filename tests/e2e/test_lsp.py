@@ -97,19 +97,10 @@ def test_initialize(
     assert sync.change == types.TextDocumentSyncKind.Incremental
     assert sync.open_close is True
     assert sync.save  # the compile check runs at once on save
+    completion = result.capabilities.completion_provider
+    assert completion is not None
+    assert "-" in (completion.trigger_characters or [])  # `ls --` lists at once
     assert status == 0
-
-
-def test_without_the_extra() -> None:
-    code = "import sys; sys.modules['pygls'] = None; from xoxo.lsp.__main__ import run; run()"
-    done = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True, timeout=30
-    )
-    assert done.returncode == 1
-    assert done.stdout == ""
-    assert done.stderr == (
-        "xoxo-lsp: the language server needs the lsp extra: uv tool install 'xoxo[lsp]'\n"
-    )
 
 
 @pytest.mark.parametrize(

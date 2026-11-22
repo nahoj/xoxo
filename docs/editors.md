@@ -4,16 +4,16 @@
 
 ## Install [agent]
 
-    uv tool install 'xoxo[lsp]'
+    uv tool install xoxo
     xoxo-lsp --version
 
-Without the `lsp` extra, `xoxo-lsp` prints one line saying so and exits with status 1. The server speaks stdio only; clients usually add `--stdio`, which is accepted.
+`xoxo-lsp` is installed with xoxo itself. The server speaks stdio only; clients usually add `--stdio`, which is accepted.
 
 ## What it does [agent]
 
 - Colours: the highlighting classes of the prompt, as standard LSP semantic token types. Commands are `function` (builtins also carry `defaultLibrary`), keywords and the `$ `/`@ ` markers are `keyword`, `$(`, `@(` and `![` are `macro`, strings are `string`, escapes in a word are `regexp`, numbers are `number`, `$VARS` and `NAME=` are `property`, operators, redirections and pipes are `operator`, comments are `comment`. Arguments and Python names stay plain.
 - Diagnostics: the scanner's errors at once, and the compiler's first error shortly after you stop typing, with its `hint:` line.
-- Completion: commands, paths, variables, Python names and attributes, and carapace and jedi as at the prompt.
+- Completion: commands, paths, variables, Python names and attributes, and carapace and jedi as at the prompt. Typing `-` opens it, so `ls -` lists the short and long options and `ls --` the long ones.
 - Not yet: hover, go to definition, references, symbols, signature help, formatting.
 
 ## What it does not know [agent]

@@ -204,7 +204,7 @@ def log_from_thread(message: str) -> None:
 
 @server.feature(
     types.TEXT_DOCUMENT_COMPLETION,
-    types.CompletionOptions(trigger_characters=[".", "/", "$"]),
+    types.CompletionOptions(trigger_characters=[".", "/", "$", "-"]),
 )
 @server.thread()
 def completion(params: types.CompletionParams) -> types.CompletionList:

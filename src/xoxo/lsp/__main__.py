@@ -1,20 +1,10 @@
 """``xoxo-lsp`` and ``python -m xoxo.lsp``: the language server on stdio (A§21)."""
 
 import argparse
-import sys
-
-MISSING_EXTRA = (
-    "xoxo-lsp: the language server needs the lsp extra: uv tool install 'xoxo[lsp]'"
-)
 
 
 def run() -> None:
-    """Parse the command line and serve on stdio; status 1 without the lsp extra."""
-    try:
-        import pygls  # noqa: F401
-    except ImportError:
-        print(MISSING_EXTRA, file=sys.stderr)
-        sys.exit(1)
+    """Parse the command line and serve on stdio."""
     from xoxo import __version__
 
     parser = argparse.ArgumentParser(

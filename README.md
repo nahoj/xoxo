@@ -26,7 +26,7 @@ Lines to type at the prompt, shown without it:
 
 or, without installing, `uv sync` then `uv run xoxo`. It needs Python 3.13 or newer.
 
-The editor language server, `xoxo-lsp`, needs the `lsp` extra (`uv tool install --managed-python '.[lsp]'`): [docs/editors.md](docs/editors.md).
+The editor language server, `xoxo-lsp`, comes with xoxo (`uv tool install --managed-python .`): [docs/editors.md](docs/editors.md).
 
 `--managed-python` keeps the shell's Python out of the system's, so a distribution upgrade cannot break it. xoxo brings its own xonsh (`xonsh==0.25.*`): do not install it into an existing xonsh environment; the two coexist, and xoxo does not read xonsh's rc files. Libraries for imports at the prompt: [docs/config.md](docs/config.md).
 
