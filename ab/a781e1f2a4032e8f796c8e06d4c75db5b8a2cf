@@ -1,0 +1,34 @@
+project/ARCHITECTURE.md
+  s_f6187c33ad6035::t_64f0c242750c3f 238,266,316-323,1298-1299,1447-1448,1453,1565-1566
+  s_f6187c33ad6035::t_6803ea9d3e449c 1634-1665
+  s_f6187c33ad6035::t_170a9e3fae3376 198-203
+  s_f6187c33ad6035::t_08eca579a12dbe 3,7,197,204-214
+project/STATUS.md
+  s_f6187c33ad6035::t_7447c7e911b87c 3-4,10-13,16,18,24
+  s_f6187c33ad6035::t_5567f94a03117d 5-6,19
+project/TASKS.md
+  s_f6187c33ad6035::t_b4cb57c34fadd4 10-11,46-51,109-184
+project/architecture/decisions.md
+  s_f6187c33ad6035::t_2c51ace0e7ccf2 127-136
+project/notes/2026-11-22_language-server-design.md
+  s_f6187c33ad6035::t_54f2f5670babcb 41
+  s_f6187c33ad6035::t_fbbe6fba863e8e 1-27,33-40,42-97,112-220
+  s_f6187c33ad6035::t_6ca16ae8deb44e 98-111
+  s_f6187c33ad6035::t_84036aa4f6af61 28-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "aba781e1f2a4032e8f796c8e06d4c75db5b8a2cf",
+  "prompts": {},
+  "sessions": {
+    "s_f6187c33ad6035": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec78067b-8e6c-4891-ad25-1146b5a99e16",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
