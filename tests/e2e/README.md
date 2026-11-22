@@ -6,7 +6,8 @@ What a pipe cannot show (terminal ownership, ^Z, the y/n question, notices betwe
 
 Never use your own configuration or history. A temporary directory stands for all of it:
 
-    T=$(mktemp -d) agent-tui run env HOME=$T/h XDG_CONFIG_HOME=$T/c XDG_STATE_HOME=$T/s \
+    T=$(mktemp -d)
+    agent-tui run env HOME=$T/h XDG_CONFIG_HOME=$T/c XDG_STATE_HOME=$T/s \
         XDG_DATA_HOME=$T/d XDG_CACHE_HOME=$T/ca XONSH_CONFIG_DIR=$T/x \
         XONSH_DATA_DIR=$T/xd TMPDIR=$T $PWD/.venv/bin/python -m xoxo
 
@@ -52,7 +53,8 @@ Each gives the keys, then what to see.
 
 16. **rc file and the prompt callable.** Put in `$T/c/xoxo/rc.xo`:
 
-        from xoxo.config import config config.prompt = lambda: "[" + $(echo p) + "]$ "
+        from xoxo.config import config
+        config.prompt = lambda: "[" + $(echo p) + "]$ "
 
     Start: the prompt is `[p]$ `; `false` ⏎ then `@ $?` ⏎ still shows `<returncode=1>`. An rc with a mistake (`ls {a,b}`) is reported with its path and the shell starts.
 

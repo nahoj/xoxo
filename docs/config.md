@@ -2,9 +2,12 @@
 
 The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`) before the first prompt. It is xoxo syntax in your namespace: what it defines is there at the prompt. Settings are attributes of `config`. [examples/rc.xo](../examples/rc.xo) is a commented rc file with all of them.
 
-    from pathlib import Path from xoxo.config import config
+    from pathlib import Path
+    from xoxo.config import config
 
-    config.prompt = "> " config.history_path = Path("~/.xoxo_history").expanduser() config.highlight = True
+    config.prompt = "> "
+    config.history_path = Path("~/.xoxo_history").expanduser()
+    config.highlight = True
 
 ## Settings
 
@@ -36,7 +39,8 @@ The `bool` fields can be read and set with the builtin [`shopt`](builtin_unix_co
 
 `config.prompt_toolkit` is passed to `PromptSession` over xoxo's own options. `key_bindings` are added to xoxo's, after them, so yours win on the same key. The equivalent of xonsh's `$COMPLETIONS_DISPLAY = "readline"` is:
 
-    from prompt_toolkit.shortcuts import CompleteStyle config.prompt_toolkit = {"complete_style": CompleteStyle.READLINE_LIKE}
+    from prompt_toolkit.shortcuts import CompleteStyle
+    config.prompt_toolkit = {"complete_style": CompleteStyle.READLINE_LIKE}
 
 `MULTI_COLUMN` is xonsh's `multi`; the default `COLUMN` is a menu under the cursor. Other examples: `{"mouse_support": True}`, `{"wrap_lines": False}`.
 
@@ -44,7 +48,9 @@ The `bool` fields can be read and set with the builtin [`shopt`](builtin_unix_co
 
 The rc file is the place for them. Aliases are xonsh's mapping and string aliases run in xonsh syntax.
 
-    $EDITOR = "micro" aliases["ll"] = "ls -la" source-bash ~/.profile.d/something.sh
+    $EDITOR = "micro"
+    aliases["ll"] = "ls -la"
+    source-bash ~/.profile.d/something.sh
 
 `source FILE` runs a file in the session, in xoxo, xonsh, bash, zsh or sh by its extension or `#!` line ([`source` doc](./builtin_unix_commands.md#source)). For a virtualenv, `source-bash .venv/bin/activate` (that file has neither, so `source` takes it for xoxo), or `source .venv/bin/activate.xsh` when it has one (it also gives `deactivate`).
 

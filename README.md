@@ -10,17 +10,28 @@ xoxo takes the aim of xonsh, the power and cleanliness of Python without a loss 
 
 Lines to type at the prompt, shown without it:
 
-    ls -la | grep py              # Unix: pipes, quotes, $VAR, ~, globs x = 5                         # an assignment is Python @ print(x * 2)                # `@ ` forces Python, `$ ` forces Unix n = $(git rev-list --count HEAD) |> int echo "wip @(n + 1)"           # `@(…)` puts a Python value into a word r = ![false]                  # a Result: .returncode .out .err ls |> .splitlines() |> len    # value pipes for f in Path("src").rglob("*.py"): $ wc -l @(f)
+    ls -la | grep py              # Unix: pipes, quotes, $VAR, ~, globs
+    x = 5                         # an assignment is Python
+    @ print(x * 2)                # `@ ` forces Python, `$ ` forces Unix
+    n = $(git rev-list --count HEAD) |> int
+    echo "wip @(n + 1)"           # `@(…)` puts a Python value into a word
+    r = ![false]                  # a Result: .returncode .out .err
+    ls |> .splitlines() |> len    # value pipes
+    for f in Path("src").rglob("*.py"): $ wc -l @(f)
 
 ## Install and run
 
-    uv tool install --managed-python .   # the `xoxo` command, from a checkout xoxo                                 # the interactive shell
+    uv tool install --managed-python .   # the `xoxo` command, from a checkout
+    xoxo                                 # the interactive shell
 
 or, without installing, `uv sync` then `uv run xoxo`. It needs Python 3.13 or newer.
 
 `--managed-python` keeps the shell's Python out of the system's, so a distribution upgrade cannot break it. xoxo brings its own xonsh (`xonsh==0.25.*`): do not install it into an existing xonsh environment; the two coexist, and xoxo does not read xonsh's rc files. Libraries for imports at the prompt: [docs/config.md](docs/config.md).
 
-    xoxo -c 'ls -la | grep py'     # one command line, then exit xoxo script.xo arg1 arg2       # a script echo 'echo hi' | xoxo          # a script on standard input xoxo --complete 'git ch'       # the completions of a text, as JSON
+    xoxo -c 'ls -la | grep py'     # one command line, then exit
+    xoxo script.xo arg1 arg2       # a script
+    echo 'echo hi' | xoxo          # a script on standard input
+    xoxo --complete 'git ch'       # the completions of a text, as JSON
 
 To use it as a terminal's shell, set the terminal emulator's command to `xoxo` (the system login shell is not supported yet). The rc file is `~/.config/xoxo/rc.xo`.
 

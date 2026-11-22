@@ -20,7 +20,8 @@ As in xonsh: Enter runs the input when it is whole, wherever the cursor is on it
 
 Shift+Enter needs the same terminal support as in xonsh: see its [keyboard shortcuts](https://xon.sh/keyboard_shortcuts.html).
 
-    for f in files:⏎ $ wc -l @(f)⏎⏎
+    for f in files:⏎
+        $ wc -l @(f)⏎⏎
 
 ## History
 
@@ -79,4 +80,6 @@ The line is colored as you type, by what it is: Unix command, word, string, vari
 
 `cmd &` prints `[1] PID` and, before a later prompt, `[1]+  Done  cmd`. ^Z stops the foreground job. `jobs`, `fg` and `bg` print bash's lines and take `%N`, `%+`, `%-`. `fg` returns the job's status; ^D with stopped jobs warns once.
 
-    sleep 30 & jobs fg %1
+    sleep 30 &
+    jobs
+    fg %1

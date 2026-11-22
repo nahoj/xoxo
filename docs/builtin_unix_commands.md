@@ -73,7 +73,11 @@ xoxo's, replacing xonsh's (https://xon.sh/aliases.html#id3): one bash line per j
 
 Read and write boolean xoxo `config` fields, with bash's flags: `shopt` lists them (`name<TAB>on`), `-s NAME…` and `-u NAME…` set and unset, `-q NAME…` gives a status (0 when all are on), `-p` prints `shopt -s NAME` lines. An unknown name has status 1, an unknown flag status 2. bash's `set -o` options are `shopt` names in xoxo.
 
-    shopt -u failglob        # config.failglob = False shopt -s jedi carapace shopt                    # every one, `on` or `off` shopt -q highlight       # no output; status 0 when on shopt -p                 # `shopt -s …` lines, for an rc file
+    shopt -u failglob        # config.failglob = False
+    shopt -s jedi carapace
+    shopt                    # every one, `on` or `off`
+    shopt -q highlight       # no output; status 0 when on
+    shopt -p                 # `shopt -s …` lines, for an rc file
 
 All of them take effect at once.
 

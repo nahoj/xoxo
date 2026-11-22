@@ -10,7 +10,11 @@ Examples are lines typed at the prompt, shown without it.
 
 At the top level a line is Unix unless it plainly starts like Python: a keyword (`import`, `for`, `def`, …), an assignment (`x = 1`, `$EDITOR = "vim"`), or a first word with a `(` in it (`print(x)`). Inside a block, the default is Python.
 
-    ls -la | grep py          # Unix x = 5                     # Python: an assignment print(x * 2)              # Python: a call for f in files:           # Python n = len(f)
+    ls -la | grep py          # Unix
+    x = 5                     # Python: an assignment
+    print(x * 2)              # Python: a call
+    for f in files:           # Python
+        n = len(f)
 
 SPEC §2.
 
@@ -18,7 +22,10 @@ SPEC §2.
 
 `$ ` at the start of a statement says Unix, `@ ` says Python, wherever the statement is. They are how a command goes in a block and an expression gets shown.
 
-    @ x + 1                   # Python: shows 6 for f in files: $ wc -l @(f)          # Unix, in a block $ echo hi; echo there     # after `;` the mode stays the same
+    @ x + 1                   # Python: shows 6
+    for f in files:
+        $ wc -l @(f)          # Unix, in a block
+    $ echo hi; echo there     # after `;` the mode stays the same
 
 SPEC §1, §2.
 
@@ -32,7 +39,8 @@ SPEC §1, §2.
 
 Words follow bash. `'…'` is literal; `"…"` expands `$NAME`, `${NAME}`, `$?`, `$(…)` and `@(…)`; a bare `\` escapes a special character. `~` and globs (`* ? [ ] **`) expand, sorted, and a glob with no match is an error (`config.failglob = False` passes it as typed, as bash does, see [config](config.md)). An unset `$NAME` is an error too: write `${NAME:-default}` for an optional value. Braces expand as in bash (`cp f{,.bak}`, `mkdir -p src/{a,b}`, `{1..5}`, `{a..e}`), before everything else, so `*.{py,md}` is two globs; one with no match is dropped (`*.md`), and the word is an error only when neither matches.
 
-    echo "Hello $USER" '$USER' ~/src/*.py rg \bfoo\b src
+    echo "Hello $USER" '$USER' ~/src/*.py
+    rg \bfoo\b src
 
 SPEC §5.
 
@@ -40,7 +48,8 @@ SPEC §5.
 
 `@(expr)` puts a Python value into a command. One value is one argument and is never split or globbed; a list is several arguments.
 
-    echo "wip @(n + 1)" rm @($(fd -e pyc).splitlines())
+    echo "wip @(n + 1)"
+    rm @($(fd -e pyc).splitlines())
 
 SPEC §8.1.
 
@@ -48,13 +57,15 @@ SPEC §8.1.
 
 `NAME=value cmd` sets a variable for that command. In Python, `$NAME` reads and assigns the environment.
 
-    EDITOR=vim git rebase -i HEAD~3 $PATH.append("/opt/bin")
+    EDITOR=vim git rebase -i HEAD~3
+    $PATH.append("/opt/bin")
 
 ### Redirections [agent]
 
 bash's: `< > >> 2> 2>> &> &>> 2>&1 1>&2 <<<`. xonsh's `e>` family is an error that shows the bash spelling. Groups take redirections too.
 
-    make 2> err.log (cd src && make) > build.log
+    make 2> err.log
+    (cd src && make) > build.log
 
 SPEC §5.4.
 
@@ -64,7 +75,8 @@ SPEC §5.4.
 
 As in bash: `|` and `|&` pipe, `&&` and `||` chain on the status, `!` negates. In a chain, a Python operand is allowed only as the last one.
 
-    test -d build || mkdir build && cd build make && @ notify()
+    test -d build || mkdir build && cd build
+    make && @ notify()
 
 SPEC §3.
 
@@ -72,7 +84,9 @@ SPEC §3.
 
 `|>` feeds a command's output, as text, to a Python function; `|$` feeds a Python value to a command's stdin; `<|` is the same with the command on the left. A leading `.` calls a method.
 
-    ls -la |> .splitlines() |> len @ [1, 2, 3] |> json.dumps |$ cat jq '.[] | .name' <| json.dumps(rows)
+    ls -la |> .splitlines() |> len
+    @ [1, 2, 3] |> json.dumps |$ cat
+    jq '.[] | .name' <| json.dumps(rows)
 
 SPEC §6.2.
 
@@ -80,7 +94,8 @@ SPEC §6.2.
 
 `( … )` and `$(…)` run in a subshell: the directory, the environment and the umask come back after it.
 
-    (cd src && make) root = $(cd @(d) && git rev-parse --show-toplevel)
+    (cd src && make)
+    root = $(cd @(d) && git rev-parse --show-toplevel)
 
 SPEC §4.4.
 
@@ -90,7 +105,10 @@ SPEC §4.4.
 
 What a command does with its output depends on the form around it.
 
-    $(cmd)       # stdout as a string, no trailing newline ![cmd]       # runs it, output on the terminal, gives a Result !(cmd)       # starts it, gives a Job: .wait(), .done cmd &        # in the background; the shell says when it ends
+    $(cmd)       # stdout as a string, no trailing newline
+    ![cmd]       # runs it, output on the terminal, gives a Result
+    !(cmd)       # starts it, gives a Job: .wait(), .done
+    cmd &        # in the background; the shell says when it ends
 
 Flags right after the bracket choose what is captured: `-o` stdout, `-e` stderr, a capital removes. `![-oe cmd]` keeps both; `$(-e cmd)` is both streams as text. `&` and `!(…)` take one pipeline only.
 
@@ -102,7 +120,8 @@ SPEC §4.
 
 A `Result` has `.returncode`, `.pipestatus`, `.out` and `.err` (an error when that stream was not captured). It is true when the status is 0. `$?` is the last pipeline's `Result` in Python, and its status as text in a command word.
 
-    if not r: print(r.err) echo "status: $?"
+    if not r: print(r.err)
+    echo "status: $?"
 
 SPEC §9.1.
 
@@ -112,7 +131,9 @@ SPEC §9.1.
 
 At the prompt a failure sets `$?` and nothing is raised. In a script, a statement whose last command fails raises `CommandError` (bash's `set -e` rule, decided by reading the line). `$(cmd)` raises when `cmd` fails; `![…]` never does.
 
-    from xoxo import CommandError try: x = $(false) except CommandError as e: print(e.returncode)
+    from xoxo import CommandError
+    try: x = $(false)
+    except CommandError as e: print(e.returncode)
 
 A script stopped by a failure exits with that command's status; a signal `n` gives `128 + n`. SPEC §9.2.
 
@@ -130,7 +151,8 @@ A Python error (`1/0`) sets `$?` to `<returncode=1>`; a syntax error leaves it a
 
 `$ L` is a command where a value is expected; it gives a `Result`. It works after `return`, in `if`, `while` and `for` headers, and as an operand of `not`, `and`, `or` and comparisons. Elsewhere use `![…]`.
 
-    if $ git diff --quiet: print("clean") n = $(git rev-list --count HEAD) |> int
+    if $ git diff --quiet: print("clean")
+    n = $(git rev-list --count HEAD) |> int
 
 SPEC §7.
 
@@ -144,7 +166,9 @@ SPEC §7.
 
 Nothing else: `@.ctx`, `@.shell` and the other names of xonsh's session are errors that say so. After a value, `@` is still a matrix product (`a @.5` is `a @ 0.5`). A statement may start with `@.` (`@.env["X"] = "1"`), and a decorator may be `@@.imp.functools.cache`. In a command's words `@` is plain text (`echo @.env` prints `@.env`).
 
-    @.env["EDITOR"] = "vi" with @.env.swap(LC_ALL="C"): $ sort data.txt
+    @.env["EDITOR"] = "vi"
+    with @.env.swap(LC_ALL="C"):
+        $ sort data.txt
 
 SPEC §2, §6.
 
@@ -160,7 +184,8 @@ SPEC §9.3.
 
 The colon of a header may be followed by another header, as in Coconut. A clause on the same line belongs to the innermost header that can take it. A clause on the next line lines up with its header's column, as in Python. A block after such a line is indented past its innermost header's column, by any width.
 
-    with open(p) as fh: for line in fh: print(line.rstrip()) if a: if b: x() else: y()         # the else of `if b`
+    with open(p) as fh: for line in fh: print(line.rstrip())
+    if a: if b: x() else: y()         # the else of `if b`
 
 After a colon the mode is Python, so a command there needs `$ `. SPEC §2.
 
@@ -168,7 +193,8 @@ After a colon the mode is Python, so a command there needs `$ `. SPEC §2.
 
 A `$ ` command that follows Python code on its line (a header, a colon, an operand) takes the rest of the line, so a word that Python could read as the rest of the line (`and`, `or`, `not`, `in`, `is`, `if`, `else`, `elif`, `except`, `except*`, `finally`, `as`) would be an argument. It is an error instead: quote the word or write the command as `![…]`. Other keywords stay words (`if a: $ type ls`).
 
-    if $ echo and True: print(1)     # error: `and` in a `$ ` command if a: ![make] else: print("no")
+    if $ echo and True: print(1)     # error: `and` in a `$ ` command
+    if a: ![make] else: print("no")
 
 SPEC §7.
 
