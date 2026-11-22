@@ -7,7 +7,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 ## State
 
 - M1–M18 are done and reviewed. M18 was reviewed on 2026-11-22 and accepted; its fixes are T19.0a–d.
-- Next: T19.0a–d. M19's scope beyond the fixes is the direction session's.
+- Next: T19.1 (the PO, 2026-11-22: `shell` becomes `interpreter` and `repl`). Then M20 (the PO, 2026-11-22: a language server), starting with its design task T20.1.
 - Waiting on the PO, so not taken: decisions 85, 67 and `uv run python tools/gen_docs.py --pending`.
 
 ## Conventions for implementers
@@ -34,9 +34,54 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 | | Milestone | Goal | Exit criteria |
 |---|---|---|---|
 | M18 (met, reviewed 2026-11-22) | atuin through xonsh's events | atuin's own `atuin init xonsh` runs in xoxo; no atuin code in xoxo | T18.1 done; the suite, `-m perf` and 3.13 pass |
-| M19 | The M18 fixes, then the direction session's | T19.0a (the jedi marker row of `test_complete.py` does not depend on the 2 s deadline), T19.0b (a row for the order of `on_ptk_create`'s bindings), T19.0c (the incomplete ^R choice row names its error), T19.0d (the indented code blocks joined by commit 243204e restored). | The T19.0 rows pass; `README.md`'s "A short session" shows one line per command; ten runs of `tools/test.py -n auto` in a row with no failure and no warnings summary; `-m perf` passes; the suite on 3.13. |
+| M19 | The M18 fixes, then the package split | T19.0a (the jedi marker row of `test_complete.py` does not depend on the 2 s deadline), T19.0b (a row for the order of `on_ptk_create`'s bindings), T19.0c (the incomplete ^R choice row names its error), T19.0d (the indented code blocks joined by commit 243204e restored). T19.1: `xoxo.shell` split into `xoxo.interpreter` and `xoxo.repl`, no behaviour change. | The T19.0 rows pass; `README.md`'s "A short session" shows one line per command; no `xoxo.shell` left (T19.1 Done 1); ten runs of `tools/test.py -n auto` in a row with no failure and no warnings summary; `-m perf` passes; the suite on 3.13. |
+| M20 | A language server | `xoxo-lsp` (stdio, in this repository, extra `lsp`) gives editors xoxo's own highlighting (semantic tokens), diagnostics and completion, from the scanner, the compiler and the completion engine; JetBrains IDEs through LSP4IJ's user-defined server, no plugin. T20.1 designs it and writes T20.2+. | T20.1's section and decisions written, the PO's confirmations listed in STATUS.md; T20.2+ done; a scripted LSP client checks each feature over stdio; the server imports neither `interpreter` nor `repl` (`test_layers.py`); `-m perf` (its new rows included); the suite on 3.13. |
 
 ## Open, waiting on a PO decision
+
+## M20
+
+- [ ] T20.1 Design: the language server
+
+### T20.1 Design: the language server
+
+- **Concern**: the PO's decisions of 2026-11-22, made in a conversation with the orchestrator; this task records them as decision 122. Editor support goes through a language server, and nothing else for now: no editor plugin, no TextMate grammar, no tree-sitter grammar (A§20's tree-sitter bullet stays a future item for Neovim, Helix and Zed). The reasons:
+  - the server reuses the scanner, the compiler and the completion engine, so its highlighting and its errors are exactly those of the REPL and the compiler, with no second grammar;
+  - as far as the orchestrator knows, JetBrains IDEs do not use tree-sitter grammars for third-party languages, and LSP4IJ (Red Hat, in every JetBrains IDE including Community) runs a user-defined server without a plugin;
+  - the same server works in VS Code, Neovim and Helix.
+
+  The PO maintains a xonsh plugin for JetBrains that combines a TextMate grammar with xonsh-language-server through LSP4IJ (`../../xonsh-tooling/xonsh-jetbrains`), so the client side is known. This task is a design session: it writes the architecture section and the implementation tasks, and no code.
+- **Settled (do not reopen)**:
+  - Same repository, same distribution: a `src/xoxo/lsp/` package, an optional dependency group `[project.optional-dependencies] lsp = ["pygls…"]`, and a console script `xoxo-lsp` over stdio, installed with `uv tool install 'xoxo[lsp]'`. pygls is imported only in `xoxo.lsp`, so the shell's startup (F5) does not change and a user without the extra does not get pygls. Why not a separate repository: the server calls internal modules (`syntax.highlight`, `compiler.posmap`, `completion.engine`, `completion.shadow`) that change every milestone. A separate repository would freeze them into a versioned public API, and the server must read exactly the language of the installed xoxo.
+  - Layers: `xoxo.lsp` may import `syntax`, `compiler`, `completion`, `runtime.types`, `runtime.at_session`, `config` and pygls/lsprotocol. It never imports `interpreter`, `repl`, the rest of `runtime`, xonsh or prompt_toolkit, and nothing imports `xoxo.lsp`. The server never runs user code: completion's P2 applies to the whole server. `tests/test_layers.py` gets rows for this.
+  - Semantic tokens are on by default, built from `syntax.highlight.spans`. xonsh-language-server has them off because an editor grammar already colours the file; here they are the only colouring.
+  - The reference implementation to read is `../../xonsh-tooling/xonsh-language-server` (MIT): a pygls server, `jedi_backend.py`, `lsp_proxy_backend.py` (a proxy to pyright or ty), the semantic token legend and encoding in `server.py`, and the xonsh→Python column mapping in `preprocessing.py`. Its tree-sitter parts (`parser.py`, `preprocessing.py`, `diagnostics.py`) have their equivalents in xoxo: the scanner, and `compiler` with `posmap`. Decide what is taken from it, with attribution if code is copied, and what is written anew.
+- **To decide** (in the A§ section, one decision row each, marked "Confirm" where the PO must look):
+  1. The first milestone's features. Proposed:
+     - `initialize` and its capabilities;
+     - document sync, full or incremental (with `ScanCache`);
+     - semantic tokens, full first (delta later?), with a legend that maps each `syntax.highlight` class (`u.command`, `p.keyword`, `sigil`, `form`, `pipe`, `error`, …) to standard LSP token types and modifiers, so that the default themes of IntelliJ and VS Code colour them sensibly;
+     - diagnostics: the scanner's (live) and the compile errors (`parse`, `lower_module`, `compile`, never exec), with their xoxo spans;
+     - completion through `completion.engine`.
+
+     Later: hover, definition and references through jedi on the shadow Python (this needs the whole file as context: A§20, decision 96 (c)), document symbols, signature help.
+  2. `Sources` without a session. The REPL's `SessionSources` reads a live session (aliases, functions, the namespace, xonsh's environment). The server has no session and must not build one, since that would run the rc file. Decide what it offers for:
+     - commands: `PATH` and xoxo's builtins;
+     - environment variable names: the server's own environment? The user's login environment can differ from the IDE's;
+     - namespace names: the file's own top-level names, from the compiler's AST?;
+     - users;
+     - carapace: it spawns processes; is that allowed? It runs completers, not user code;
+     - jedi.
+  3. Positions: LSP counts UTF-16 code units by default (`positionEncoding` can negotiate `utf-8` or `utf-32`), while `SourceFile` has offsets and UTF-8 columns. Decide where the conversion lives.
+  4. Which files: `.xo`, `rc.xo`, and a script with a `#!/usr/bin/env xoxo` shebang and no extension (the client picks the language: say what LSP4IJ's mapping needs). The scanner reads a file's default mode (`@@` on the first line, OPEN-F) as it does today.
+  5. Threads and latency: pygls's event loop against the scanner (synchronous, about 1 µs per character) and jedi (slow, cannot be cancelled, in its own worker today, A§13.9); debouncing diagnostics; which budgets apply (semantic tokens of a 10 kB file; F2 for completion?) and the new `-m perf` rows.
+  6. Tests: in-process tests (pygls's test utilities, or `lsprotocol` messages sent through the server's handlers), plus one e2e row that starts `xoxo-lsp` over stdio and sends `initialize`, `didOpen`, `semanticTokens/full`, `completion` and `shutdown`. Also how the extra is installed in the dev environment (an `lsp` dependency group included in `dev`?), so that the suite always covers the server.
+  7. User documentation: a `docs/editors.md` page, tagged `[agent]`: installation, LSP4IJ's settings for a user-defined server (command `xoxo-lsp`, file name patterns, language id), and a few lines each for VS Code, Neovim and Helix.
+- **Files**: `project/ARCHITECTURE.md`: a new section (the design picks its number), the §5.1–§5.3 rows for `xoxo.lsp`, and §20, where the tree-sitter bullet says it waits for editors without LSP support; `project/architecture/decisions.md` (122 and the design's decisions); `project/TASKS.md` (T20.2 and later, in this file's format, with Done rows, sized for sessions of 2–4 tasks); `project/STATUS.md` (what the PO must confirm).
+- **Start**: after T19.1, since the layers it names come from T19.1.
+- **Done**: the section, the decisions and the tasks are written; nothing changes in `src/`. Everything the PO must confirm is listed in STATUS.md. Tasks that do not depend on a confirmation are startable.
+- **Refs**: this task's text; `project/notes/2026-11-16_completion-study.md` §3.3 (why a hand-written scanner rather than tree-sitter); A§12.1 (the highlighting classes); A§13 (completion, P2, jedi); A§20; the LSP 3.17 specification (semantic tokens, `positionEncoding`); LSP4IJ's `docs/UserDefinedLanguageServer.md` (`../../xonsh-tooling/lsp4ij`).
+- **Pitfalls**: do not design an IntelliJ plugin, a TextMate grammar or a tree-sitter grammar (the PO's decision). The server must not import `xoxo.interpreter`, not even just for `SessionSources`: that path starts xonsh and runs the rc file.
 
 ## M19
 
@@ -44,6 +89,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 - [x] T19.0b M18 review fixes: a row for the order of the bindings `on_ptk_create` handlers add
 - [x] T19.0c M18 review fixes: the incomplete ^R choice row names its error
 - [x] T19.0d M18 review fixes: the indented code blocks that `unwrap markdown paragraphs` joined are restored
+- [ ] T19.1 `shell` becomes `interpreter`, and the REPL moves to `repl`
 
 ### T19.0a M18 review fixes: the jedi marker row of `test_complete.py` does not depend on the 2 s deadline
 
@@ -92,6 +138,31 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
   4. The commit message lists the blocks restored per file.
 - **Refs**: AGENTS.md (the two Markdown rules), commit 243204e.
 - **Pitfalls**: do not run `tools/unwrap_md.py` on a file with an indented code block until the PO fixes it. A 4-space line inside a list item is a continuation, not code: leave those.
+
+### T19.1 `shell` becomes `interpreter`, and the REPL moves to `repl`
+
+- **Concern**: the PO's decision of 2026-11-22: the word "shell" means too many things. `xoxo.shell` holds two concerns. One is building a session and running source in it: scripts, `-c`, stdin, the rc file, `source`, `shopt`, `--complete`, `--dump`, error reports. The other is the interactive REPL. Six of its modules belong to the REPL only: `repl.py` is the only importer of `keys`, `lexer`, `prompt`, `completer` and `hooks`. Split the package into `xoxo.interpreter` and `xoxo.repl`. Oils makes the same cut: `core/shell.py` ("assemble the shell interpreter", used in every mode) and `core/comp_ui.py` (interactive). `runtime` stays a top-level package: `completion` imports `runtime.types` and `runtime.at_session`, the shadow Python given to jedi names `xoxo.runtime.types`, and generated code calls `runtime.ops`. `syntax`, `compiler` and `completion` stay flat: Python's nesting enforces nothing, `tests/test_layers.py` does. The split prepares M20: the language server will import `syntax`, `compiler` and `completion`, never `interpreter` or `repl`. No behaviour change.
+- **Moves** (`git mv`, so that history follows):
+  - `xoxo.repl`: `shell/repl.py` becomes `repl/loop.py` (no `xoxo.repl.repl`). `keys.py`, `lexer.py`, `prompt.py` and `hooks.py` move to `repl/`. `shell/completer.py` moves to `repl/completer.py`, and `completion/ptk.py` (`XoxoCompleter`, 60 lines, used only by the REPL's completer and by tests) is merged into it, so `completion` no longer imports prompt_toolkit.
+  - `xoxo.interpreter`: `startup.py`, `execute.py`, `errors.py`, `source_language.py`, `shopt.py`, `colors.py`, `sources.py`, `complete.py`, `dump.py`.
+  - Tests: `tests/shell/` is split the same way into `tests/interpreter/` and `tests/repl/`, by the module each file tests. `test_completion.py` tests `XoxoCompleter`, so it goes to `repl`; `test_sources.py` goes to `interpreter`; `test_atuin.py` drives the REPL, so it goes to `repl`.
+- **Files**: the moves above; `src/xoxo/cli.py`; `src/xoxo/runtime/xonsh_backend.py` (the docstring that names `xoxo.shell.colors`); every test that imports or monkeypatches `xoxo.shell.…` or `xoxo.completion.ptk` (`tests/e2e/test_repl.py` has 66 such lines, `tests/e2e/test_scripts.py` 24); `tests/test_layers.py`; `project/ARCHITECTURE.md`: the §5.1 tree (which also lacks `shopt.py`, `source_language.py` and `colors.py`), §5.2, the §5.3 rows, and every `shell.x` in the text (`rg -n "shell\.[a-z_]+" project/ARCHITECTURE.md`, about 37 lines; leave `XSH.shell` and `xonsh_shell` alone); `project/skills/`; `project/architecture/decisions.md` (a new decision 121; older rows keep the names they had then).
+- **Start**: after T19.0d. Both touch tests, and the rename should happen in a clean tree.
+- **Done**:
+  1. `rg "xoxo\.shell|xoxo/shell|tests/shell|completion\.ptk" src tests project/ARCHITECTURE.md project/skills docs examples AGENTS.md` finds nothing. `project/notes/` and the older decision rows are history: leave them.
+  2. The layer rules, the same in `tests/test_layers.py` and A§5.2:
+     - `xoxo.interpreter` may import `interpreter`, `syntax`, `compiler`, `runtime`, `completion` and `config`, never `repl`.
+     - `xoxo.repl` may import `repl`, `interpreter`, `syntax`, `completion`, `runtime` and `config`.
+     - `xoxo.cli` may import `interpreter`, `repl`, `compiler` and `syntax`.
+     - `completion`: unchanged, minus the `completion.ptk` entry.
+     - `prompt_toolkit` is imported only by `xoxo.repl` and `xoxo.interpreter.colors` (`print_formatted_text` for xonsh's coloured output, A§5.2 `runtime.xonsh_shell`).
+     - `RESTRICTED`: `runtime.xonsh_backend` is reserved to `xoxo.interpreter.startup`.
+     - `BAD_MODULES`: the `xoxo.shell.*` rows are renamed, and these rows are added: `interpreter.execute` importing `xoxo.repl.loop` (a violation), `interpreter.execute` importing `prompt_toolkit` (a violation), `interpreter.colors` importing `prompt_toolkit` (none), `completion.engine` importing `xoxo.repl` (a violation).
+  3. Imports stay lazy where they are today (F5: `cli.py` imports the REPL only to run it, and `repl/completer.py` imports `completion` on first use). The `-m perf` rows for startup and the lexer give the same numbers, within noise.
+  4. Decision 121 (PO, 2026-11-22): `shell` is split into `interpreter` and `repl`. Rejected options: `repl` for the whole package (wrong for scripts); `session` (xonsh's `XonshSession`, but a POSIX session is `setsid`'s, which job control touches); `interp`. `runtime` is not moved under `interpreter`, and there is no `language` package over `syntax`, `compiler` and `completion` (the reasons are in Concern; `completion` also reads the system and spawns processes, so it is not part of the language).
+  5. Ruff, mypy, the suite, `-m perf` (the lexer and the completer moved). The seeds are not needed: the scanner does not change.
+- **Refs**: A§5; Oils `core/shell.py`, `core/main_loop.py`, `core/comp_ui.py`.
+- **Pitfalls**: `errors.report` trims traceback frames by the package directory (`_PACKAGE_DIR`), not by subpackage name, so nothing changes there, but check one traceback by hand. A monkeypatch target given as a string (`monkeypatch.setattr("xoxo.shell.repl.run_source", …)`) fails only when the test runs: run the whole suite, not only the moved files. Each new tests directory needs its `__init__.py`, as `tests/shell/` has. Do not rename functions or classes in the same commit (`Repl` and `start_session` keep their names). Moving and editing a file in one commit is fine as long as git still detects the rename (`git diff --cached -M --stat` shows `=>`).
 
 ## M18
 
