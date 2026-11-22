@@ -1,0 +1,24 @@
+project/TASKS.md
+  s_caa9aefcf97452::t_70a5c39f21c4ba 142-166
+  s_caa9aefcf97452::t_f0843287fb1056 42-51,53-65,67-85
+  s_caa9aefcf97452::t_118932219b75ef 10
+  s_caa9aefcf97452::t_ed0005b92fab34 52,66
+  s_caa9aefcf97452::t_92199fc8f9124c 37-38
+  s_caa9aefcf97452::t_807025e53e29f0 92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e1255d2c3285e57a9163c4715977345ea37a5c72",
+  "prompts": {},
+  "sessions": {
+    "s_caa9aefcf97452": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5f6e9531-09cf-492b-8990-e410f6eac90a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
