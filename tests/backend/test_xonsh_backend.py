@@ -3,7 +3,7 @@ import threading
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import pytest
 from xonsh.built_ins import XSH
@@ -228,6 +228,38 @@ def test_env_and_env_str(xonsh_session: XonshBackend) -> None:
     assert xonsh_session.env_str("XOXO_TEST_VAR") == "v"
     assert xonsh_session.env_str("XOXO_TEST_UNSET") is None
     assert xonsh_session.env_str("PATH") == os.environ["PATH"]  # detyped string
+
+
+def test_a_variable_set_while_another_thread_reads_the_environment_is_seen(
+    xonsh_session: XonshBackend, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """xonsh caches one detyped copy for all threads; a thread that builds it while a
+    variable is set must not store it after the write dropped it (T17.0f: the REPL's
+    warm-up thread did, and `echo $X` after a `source` that set `$X` said it was unset)."""
+    env = XSH.env
+    env["XOXO_TEST_SLOW"] = "1"
+    inside, release = threading.Event(), threading.Event()
+    real = type(env).get_detyper
+
+    def get_detyper(self: Any, key: str) -> Any:
+        if key == "XOXO_TEST_SLOW" and threading.current_thread().name == "reader":
+            inside.set()  # the snapshot of the variables is taken, the write is not in it
+            assert release.wait(10)
+        return real(self, key)
+
+    monkeypatch.setattr(type(env), "get_detyper", get_detyper)
+    reader = threading.Thread(
+        target=xonsh_session.env_strings, name="reader", daemon=True
+    )
+    reader.start()
+    assert inside.wait(10)
+    env["XOXO_TEST_LATE"] = "late"
+    release.set()
+    reader.join(10)
+    assert not reader.is_alive()
+    assert xonsh_session.env_str("XOXO_TEST_LATE") == "late"
+    assert xonsh_session.env_strings()["XOXO_TEST_LATE"] == "late"
+    del env["XOXO_TEST_SLOW"], env["XOXO_TEST_LATE"]
 
 
 def test_env_strings_are_what_a_child_sees(xonsh_session: XonshBackend) -> None:

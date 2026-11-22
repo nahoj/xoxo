@@ -3336,3 +3336,14 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   - Flaky rows traced by the review, planned: atuin's order (T17.0e, the race is in the
     row), `source` of a xonsh file in the REPL rows (T17.0f, 4 of 120 under load, cause
     not found; `xoxo FILE` 30 of 30), jedi compat (T17.0g, once, under double load).
+  - T17.0f, the cause: xonsh keeps one detyped copy of the environment (`Env._detyped`)
+    for all threads, and every write drops it. The REPL's `xoxo-warm` thread read the
+    whole environment (`SessionSources.child_env`, one `env_str` per variable, each
+    one `detype()`) while the row's `source` set `$XOXO_FROM_XONSH`: a reader that took
+    its snapshot before the write stores the copy after the drop, and `echo $X` then
+    read "not set" from the stale copy (`Env.get` had the value). A user could hit it
+    (a `source` or an alias that sets a variable while completion warms up, or any
+    thread that reads the environment). Fixed in `xonsh_backend._detyped`: a thread
+    that is not the main one detypes under an empty overlay, which makes xonsh neither
+    read nor store the copy; `child_env` is one `env_strings()` call. Reproduced with 12
+    busy loops beside `-n auto` (1 to 3 rows of 40 in every run, 0 of 200 after).

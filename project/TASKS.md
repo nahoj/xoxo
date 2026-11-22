@@ -603,7 +603,7 @@ only. The three are independent; one session can take them in order. T16.1 start
 - [x] T17.0c M16 review fixes: `@.env[name]` of an unset name is xoxo's `KeyError`
 - [x] T17.0d M16 review fixes: `@.env` and `@.imp` are properties, as `@.lastcmd`
 - [x] T17.0e M16 review fixes: the atuin row does not depend on when `history end` runs
-- [ ] T17.0f M16 review fixes: `source` of a xonsh file in the REPL rows sometimes sets nothing
+- [x] T17.0f M16 review fixes: `source` of a xonsh file in the REPL rows sometimes sets nothing
 - [ ] T17.0g M16 review fixes: the jedi compat row does not depend on the completion deadline
 - [ ] T17.1 Python words in a nested `$ ` command (decision 105 widened by the PO)
 - [ ] T17.2 Alt+Enter runs the input, Shift+Enter inserts a newline (decision 97)

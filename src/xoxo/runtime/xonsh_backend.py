@@ -32,6 +32,23 @@ from xoxo.runtime.xonsh_jobtable import (
 )
 from xoxo.runtime.xonsh_shell import Render, install
 
+
+def _detyped() -> Mapping[str, Any]:
+    """``XSH.env.detype()``, without the cache from a thread that is not the main one.
+
+    xonsh keeps one detyped copy for all threads and a write drops it; a thread that
+    builds the copy while a write happens stores it after the drop, and the next reads
+    miss that write (the REPL's `xoxo-warm` thread read the whole environment while a
+    `source` set a variable: `$X is not set`, T17.0f). A thread-local overlay (what
+    ``swap(overlay=…)`` pushes) makes ``detype`` neither read nor store the cache.
+    """
+    env = XSH.env
+    if threading.current_thread() is threading.main_thread():
+        return env.detype()  # type: ignore[no-any-return]
+    with env.swap(overlay={}):
+        return env.detype()  # type: ignore[no-any-return]
+
+
 # Redirect tuples understood by xonsh, by (fd, mode) and by (fd, target fd) for dups.
 _REDIRECTS = {
     (0, "r"): "<",
@@ -216,11 +233,11 @@ class XonshBackend:
         return XSH.env  # type: ignore[no-any-return]
 
     def env_str(self, name: str) -> str | None:
-        value = XSH.env.get_detyped(name)
+        value = _detyped().get(name)
         return None if value is None else str(value)
 
     def env_strings(self) -> dict[str, str]:
-        return {str(k): str(v) for k, v in XSH.env.detype().items()}
+        return {str(k): str(v) for k, v in _detyped().items()}
 
     @property
     def dirstack(self) -> list[str]:
