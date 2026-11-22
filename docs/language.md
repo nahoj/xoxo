@@ -197,7 +197,9 @@ has three attributes, in xonsh's spelling:
   exception, and removes a name that was unset. `@.env.help("PATH")` prints the
   documentation of a variable.
 - `@.imp`: inline import, `@.imp.json.dumps(x)`, `@.imp.os.path.join(a, b)`. A
-  submodule is imported when it is missing (`@.imp.xml.etree.ElementTree`).
+  submodule is imported when it is missing (`@.imp.xml.etree.ElementTree`). `@.imp.m`
+  stands for the module: attributes read and set go to it; `importlib.reload` takes
+  `sys.modules['m']`.
 - `@.lastcmd`: the result of the last command, the same object as `$?`.
 
 Nothing else: `@.ctx`, `@.shell` and the other names of xonsh's session are errors that

@@ -1667,16 +1667,18 @@ is plain attribute access. The module imports `Backend` and `Result` only: no xo
 object is reachable from `@.` (the `xreset` row, principle 3). `lastcmd` is the same
 object as `$?` (`Ops.last()`). `EnvView` is a `MutableMapping` over `Backend.env`;
 `swap` records the previous values (or their absence) and restores them in a `finally`.
-`InlineImporter` returns a thin module proxy (`__getattr__` only) so that
-`@.imp.xml.etree.ElementTree` works without a prior `import xml.etree`; attributes that
-are modules stay proxied. Completion (§13.5) knows these classes statically.
+`InlineImporter` returns a module proxy (`__getattr__`, `__setattr__`, `__delattr__` and a
+`__class__` property forwarded to the module, so `isinstance(…, ModuleType)` and
+`inspect.getsource` hold) so that `@.imp.xml.etree.ElementTree` works without a prior
+`import xml.etree`; attributes that are modules stay proxied. The proxy is not
+`sys.modules[name]`: `importlib.reload` takes that. Completion (§13.5) knows these classes statically.
 
 Accepted by the M16 review (deviations of T16.1): `completion` imports
 `runtime.at_session` (§5.2; it imports the `Backend` protocol and `runtime.types`
 only, so the completion process loads no runtime); `swap` takes keywords only
 (xonsh's also takes a mapping); `@.` in an f-string field (`f"{@.env['X']}"`), which the
 task did not list. Left by M16 (planned): the proxy is not seen as a module
-(`@.imp.sys.x = 1` fails, `isinstance`, `inspect.getsource`: T17.0b); `@.env["NOPE"]`
+(T17.0b: fixed, `@.imp.sys.x = 1`, `isinstance`, `inspect.getsource`); `@.env["NOPE"]`
 shows xonsh's frame and message (T17.0c); `env` and `imp` are slots, so completion
 shows them as `member_descriptor` (T17.0d).
 

@@ -740,7 +740,11 @@ session object, in the spelling that xonsh uses. It has three attributes:
   `help(name)` prints what the runtime documents about the variable.
 - `imp`: inline import: `@.imp.json.dumps(x)`, `@.imp.os.path.join(a, b)`. The attribute
   is the module that `importlib.import_module` gives; a missing attribute of a module is
-  its submodule, imported on the spot (`@.imp.xml.etree.ElementTree`).
+  its submodule, imported on the spot (`@.imp.xml.etree.ElementTree`). `@.imp.m` stands
+  for the module: attributes read and set go to it; `importlib.reload` takes
+  `sys.modules['m']`. `@.imp.m` stands
+  for the module: attributes read and set go to it; `importlib.reload` takes
+  `sys.modules['m']`.
 - `lastcmd`: the `Result` of the last command, the object that `$?` is.
 
 Any other attribute is an `AttributeError` that names the three; for xonsh's own

@@ -79,8 +79,10 @@ class EnvView(MutableMapping[str, object]):
 
 
 class _Module:
-    """A module that imports its submodules when an attribute is missing:
-    `@.imp.xml.etree.ElementTree` works as `import xml.etree.ElementTree` would."""
+    """Stands for a module: attributes read, set and deleted go to it, and a missing
+    attribute is a submodule, imported on the spot (`@.imp.xml.etree.ElementTree` works
+    as `import xml.etree.ElementTree` would). It is not `sys.modules[name]`:
+    `importlib.reload` takes that."""
 
     __slots__ = ("_module",)
 
@@ -104,6 +106,17 @@ class _Module:
                     f"module {module.__name__!r} has no attribute {name!r}"
                 ) from None
         return _Module(value) if isinstance(value, ModuleType) else value
+
+    def __setattr__(self, name: str, value: object) -> None:
+        setattr(object.__getattribute__(self, "_module"), name, value)
+
+    def __delattr__(self, name: str) -> None:
+        delattr(object.__getattribute__(self, "_module"), name)
+
+    @property  # type: ignore[misc]
+    def __class__(self) -> type:
+        # `isinstance(m, ModuleType)` and `inspect.ismodule(m)` hold for the proxy.
+        return type(object.__getattribute__(self, "_module"))
 
     def __dir__(self) -> list[str]:
         return dir(object.__getattribute__(self, "_module"))

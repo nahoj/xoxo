@@ -1,5 +1,8 @@
 """The object behind `@.`: `env`, `imp`, `lastcmd`, nothing else."""
 
+import inspect
+import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -70,6 +73,43 @@ def test_imp_imports_a_module_and_its_submodules() -> None:
     assert at.imp.os.path.join("a", "b") == "a/b"
     assert at.imp.xml.etree.ElementTree.fromstring("<a/>").tag == "a"
     assert at.imp.importlib.util.find_spec("json") is not None
+
+
+def test_imp_module_attributes_are_set_and_deleted_on_the_module() -> None:
+    at, _, _ = make()
+    at.imp.sys.xoxo_t17 = 1
+    try:
+        assert sys.xoxo_t17 == 1  # type: ignore[attr-defined]
+        del at.imp.sys.xoxo_t17
+        assert not hasattr(sys, "xoxo_t17")
+    finally:
+        sys.__dict__.pop("xoxo_t17", None)
+
+
+def test_imp_module_passes_for_a_module() -> None:
+    at, _, _ = make()
+    assert isinstance(at.imp.os, types.ModuleType)
+    assert inspect.ismodule(at.imp.json)
+    source = inspect.getsource(at.imp.json)
+    assert isinstance(source, str) and source.strip()
+
+
+def test_imp_imports_a_submodule_the_package_does_not_import(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    package = tmp_path / "pkg_t17"
+    package.mkdir()
+    (package / "__init__.py").write_text("")
+    (package / "sub.py").write_text("VALUE = 7\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    for name in ("pkg_t17", "pkg_t17.sub"):
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    at, _, _ = make()
+    try:
+        assert at.imp.pkg_t17.sub.VALUE == 7
+    finally:
+        sys.modules.pop("pkg_t17", None)
+        sys.modules.pop("pkg_t17.sub", None)
 
 
 def test_imp_refuses_a_module_that_does_not_exist() -> None:
