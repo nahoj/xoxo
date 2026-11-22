@@ -1,0 +1,21 @@
+project/TASKS.md
+  s_240fda04976595::t_98ddda153c2bd1 45
+tests/shell/test_atuin.py
+  s_240fda04976595::t_11a016ec64d329 257-259
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "83d77950d1c01af47af93c83a2b4ea9304624212",
+  "prompts": {},
+  "sessions": {
+    "s_240fda04976595": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7c7642b2-3255-46bf-9840-2ec3635c4198",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
