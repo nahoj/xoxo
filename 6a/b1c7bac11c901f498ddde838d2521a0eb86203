@@ -1,0 +1,61 @@
+src/xoxo/interpreter/execute.py
+  s_bfe6588e1f86a7::t_6512ba9c1f270b 14,50,54-60,69-70
+src/xoxo/interpreter/aliases.py
+  s_bfe6588e1f86a7::t_6512ba9c1f270b 41
+tests/runtime/test_aliases.py
+  s_bfe6588e1f86a7::t_75a91d357c0f9b 10,160-214
+project/TASKS.md
+  s_bfe6588e1f86a7::t_ea17e3f552a950 9,47
+  s_9fb58c50817f5b::t_22dbda1cc3705b 192
+  s_9fb58c50817f5b::t_e1525b1bc0f8a5 10,53-54,170-191,193
+src/xoxo/compiler/lower_u.py
+  s_bfe6588e1f86a7::t_17896ab4541c4d 58-60,283-292,296-297
+src/xoxo/compiler/alias.py
+  s_bfe6588e1f86a7::t_03764917ca76ae 15,19-28,57-59,61-69,77-90,99-100,112-113
+project/ARCHITECTURE.md
+  s_bfe6588e1f86a7::t_ea17e3f552a950 288,1095,1099
+src/xoxo/runtime/aliases.py
+  s_bfe6588e1f86a7::t_554a7355802e67 8,12,14,20,57-58,64-65,71-82,108-109,119-122,127,132-136,140-156,163-165,177-178,191-194
+  s_bfe6588e1f86a7::t_a704eb0ba6f6b3 190
+tests/e2e/test_scripts.py
+  s_bfe6588e1f86a7::t_75a91d357c0f9b 108-109,111-112,122,125-130
+  s_bfe6588e1f86a7::t_0249c1f8a23d7d 110,118-119,121
+  s_bfe6588e1f86a7::t_1774252796175e 113-117
+  s_bfe6588e1f86a7::t_4d16207b2ceedf 120
+  s_bfe6588e1f86a7::t_ad0c549ba07395 123-124
+tests/compiler/test_alias.py
+  s_bfe6588e1f86a7::t_75a91d357c0f9b 134-143,145,153-172,175-197
+  s_bfe6588e1f86a7::t_4d16207b2ceedf 148-150,174
+  s_bfe6588e1f86a7::t_0249c1f8a23d7d 144,146-147,151-152
+  s_bfe6588e1f86a7::t_fc519f61aebcb9 173
+src/xoxo/runtime/ops.py
+  s_bfe6588e1f86a7::t_6512ba9c1f270b 11-12,17,279-282,316-318,346-351,353-354,357-391,393-401
+  s_bfe6588e1f86a7::t_9b02293b37e26b 392
+src/xoxo/compiler/lower.py
+  s_bfe6588e1f86a7::t_03764917ca76ae 33
+  s_bfe6588e1f86a7::t_17896ab4541c4d 59-70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6ab1c7bac11c901f498ddde838d2521a0eb86203",
+  "prompts": {},
+  "sessions": {
+    "s_9fb58c50817f5b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6899dcce-6f38-454f-bf21-3408553a7e57",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    },
+    "s_bfe6588e1f86a7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5788e04b-b9e2-416e-8a19-70eb66517791",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
