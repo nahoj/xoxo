@@ -1,0 +1,31 @@
+project/INTENT.md
+  s_53e770faa0d046::t_5a8aa7b0249662 32
+project/notes/2026-11-15_first_session.txt
+  s_53e770faa0d046::t_5a8aa7b0249662 6-14,30
+.pre-commit-config.yaml
+  s_240fda04976595::t_346afbdac77981 23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "68a4f4840eaccc10971c276790fa48f364c76557",
+  "prompts": {},
+  "sessions": {
+    "s_240fda04976595": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7c7642b2-3255-46bf-9840-2ec3635c4198",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    },
+    "s_53e770faa0d046": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7aa2ea62-b02d-49f4-bd92-e9217dfc45bb",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
