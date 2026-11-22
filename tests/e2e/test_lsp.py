@@ -5,6 +5,7 @@ import asyncio
 import os
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -278,6 +279,86 @@ def test_compile_error_and_its_repair() -> None:
     assert "$ " in found[0].message
     assert "\nhint: " in found[0].message
     assert repaired == []
+
+
+def test_the_compile_error_stays_while_it_lies_before_the_edit() -> None:
+    asyncio.run(_kept_error_session())
+
+
+async def _kept_error_session() -> None:
+    client = LanguageClient("test-client", "0")
+    published: list[types.PublishDiagnosticsParams] = []
+
+    @client.feature(types.TEXT_DOCUMENT_PUBLISH_DIAGNOSTICS)
+    def collect(params: types.PublishDiagnosticsParams) -> None:
+        published.append(params)
+
+    async def wait(predicate: Callable[[], bool]) -> None:
+        deadline = asyncio.get_running_loop().time() + 10
+        while not predicate():
+            assert asyncio.get_running_loop().time() < deadline, published
+            await asyncio.sleep(0.05)
+
+    def lines(version: int) -> list[list[tuple[int, int, int]]]:
+        return [
+            [
+                (d.range.start.line, d.range.start.character, d.range.end.character)
+                for d in p.diagnostics
+                if "invalid syntax" in d.message
+            ]
+            for p in published
+            if p.version == version
+        ]
+
+    def insert(version: int, line: int, character: int, text: str) -> None:
+        position = types.Position(line, character)
+        client.text_document_did_change(
+            types.DidChangeTextDocumentParams(
+                text_document=types.VersionedTextDocumentIdentifier(
+                    uri=uri, version=version
+                ),
+                content_changes=[
+                    types.TextDocumentContentChangePartial(
+                        range=types.Range(position, position), text=text
+                    )
+                ],
+            )
+        )
+
+    await client.start_io(sys.executable, "-m", "xoxo.lsp")
+    uri = "file:///tmp/k.xo"
+    try:
+        await asyncio.wait_for(
+            client.initialize_async(
+                types.InitializeParams(
+                    capabilities=types.ClientCapabilities(), root_uri=None
+                )
+            ),
+            timeout=30,
+        )
+        client.initialized(types.InitializedParams())
+        client.text_document_did_open(
+            types.DidOpenTextDocumentParams(
+                text_document=types.TextDocumentItem(
+                    uri=uri,
+                    language_id="xoxo",
+                    version=1,
+                    text="print(a b)\nls\n",
+                )
+            )
+        )
+        await wait(lambda: any(r for r in lines(1)))
+        insert(2, 1, 2, "x")  # after the error: it stays at once
+        await wait(lambda: bool(lines(2)))
+        assert lines(2)[0] == [(0, 6, 9)]
+        insert(3, 0, 0, "y")  # before it: dropped at once, back after the check
+        await wait(lambda: len(lines(3)) >= 2)
+        assert lines(3)[0] == []
+        assert lines(3)[-1] == [(0, 7, 10)]
+    finally:  # also after a failed assertion: stop() waits for the server to exit
+        await asyncio.wait_for(client.shutdown_async(None), timeout=10)
+        client.exit(None)
+        await client.stop()
 
 
 async def completion_session(

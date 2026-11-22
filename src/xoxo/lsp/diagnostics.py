@@ -5,6 +5,7 @@ Nothing here knows pygls: the server converts and publishes.
 """
 
 import asyncio
+import os
 from collections.abc import Callable, Mapping
 from concurrent.futures import Executor
 
@@ -32,6 +33,16 @@ def merged(scanner: list[Diagnostic], compiled: Diagnostic | None) -> list[Diagn
     if any(d.span == compiled.span and d.message == compiled.message for d in scanner):
         return list(scanner)
     return [*scanner, compiled]
+
+
+def kept(compiled: Diagnostic | None, old: str, new: str) -> Diagnostic | None:
+    """The compile error last published for ``old``, when it still holds for ``new``:
+    it ends before the first offset where the texts differ, so its offsets have not
+    moved. Else None (the check will say)."""
+    if compiled is None:
+        return None
+    first = len(os.path.commonprefix([old, new]))  # noqa: RUF071  (characters, not paths)
+    return compiled if compiled.span.end < first else None
 
 
 def compile_check(document: Document) -> Diagnostic | None:
@@ -90,6 +101,7 @@ class CheckScheduler:
         current = self._documents.get(uri)
         if current is None or current.version != version:
             return  # a newer text has its own check
+        current.compiled = compiled
         self._publish(
             uri, version, merged(scanner_diagnostics(current.scan()), compiled)
         )

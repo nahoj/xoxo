@@ -14,7 +14,7 @@ from pygls.lsp.server import LanguageServer
 
 from xoxo import __version__
 from xoxo.config import config
-from xoxo.lsp.diagnostics import CheckScheduler, scanner_diagnostics
+from xoxo.lsp.diagnostics import CheckScheduler, kept, merged, scanner_diagnostics
 from xoxo.lsp.documents import Document, document_name
 from xoxo.lsp.items import to_items
 from xoxo.lsp.positions import Encoding, to_offset, to_position
@@ -115,8 +115,14 @@ def did_open(params: types.DidOpenTextDocumentParams) -> None:
 @server.feature(types.TEXT_DOCUMENT_DID_CHANGE)
 def did_change(params: types.DidChangeTextDocumentParams) -> None:
     uri = params.text_document.uri
+    old = server.documents[uri].text if uri in server.documents else ""
     document = server.refresh(uri, params.text_document.version)
-    server.publish(uri, document.version, scanner_diagnostics(document.scan()))
+    document.compiled = kept(document.compiled, old, document.text)
+    server.publish(
+        uri,
+        document.version,
+        merged(scanner_diagnostics(document.scan()), document.compiled),
+    )
     server.checks.start(uri)
 
 

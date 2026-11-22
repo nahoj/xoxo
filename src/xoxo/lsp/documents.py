@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 from urllib.parse import unquote, urlparse
 
+from xoxo.syntax import Diagnostic
 from xoxo.syntax.scan_cache import ScanCache
 from xoxo.syntax.source import SourceFile
 from xoxo.syntax.tokens import ScanResult
@@ -21,6 +22,7 @@ class Document:
     name: str
     text: str
     version: int
+    compiled: Diagnostic | None = None
     _cache: ScanCache = field(default_factory=ScanCache, repr=False)
     _scanned: tuple[str, SourceFile, ScanResult] | None = field(
         default=None, repr=False

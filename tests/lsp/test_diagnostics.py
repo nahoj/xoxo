@@ -7,7 +7,7 @@ import time
 import pytest
 
 from xoxo.lsp import diagnostics
-from xoxo.lsp.diagnostics import CheckScheduler, merged, scanner_diagnostics
+from xoxo.lsp.diagnostics import CheckScheduler, kept, merged, scanner_diagnostics
 from xoxo.lsp.documents import Document
 from xoxo.syntax import Diagnostic
 from xoxo.syntax.source import Span
@@ -31,6 +31,27 @@ def test_merged_drops_the_scanners_duplicate() -> None:
         Diagnostic(Span(3, 4), "different"),
     ]
     assert merged([first], None) == [first]
+
+
+ERROR = Diagnostic(Span(0, 5), "invalid syntax")
+
+
+@pytest.mark.parametrize(
+    ("compiled", "old", "new", "expected"),
+    [
+        (ERROR, "x" * 30, "x" * 20 + "y" + "x" * 9, ERROR),  # edit at 20: kept
+        (ERROR, "x" * 30, "x" * 5 + "y" + "x" * 24, None),  # at the error's end
+        (ERROR, "x" * 30, "xx" + "y" + "x" * 27, None),  # inside it
+        (Diagnostic(Span(5, 5), "e"), "abcde", "abcdef", None),  # empty, at the end
+        (ERROR, "x" * 30, "x" * 30, ERROR),  # old == new
+        (None, "abc", "abd", None),
+    ],
+    ids=["after", "at the end", "inside", "empty span at the end", "same text", "none"],
+)
+def test_kept(
+    compiled: Diagnostic | None, old: str, new: str, expected: Diagnostic | None
+) -> None:
+    assert kept(compiled, old, new) == expected
 
 
 class Probe:
