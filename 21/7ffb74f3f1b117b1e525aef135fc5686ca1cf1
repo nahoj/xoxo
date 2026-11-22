@@ -1,0 +1,33 @@
+docs/keys.md
+  s_cca797ee14e43c::t_dd4efa050b4e3d 11
+  s_cca797ee14e43c::t_bcbec74b4fe875 9-10
+project/STATUS.md
+  s_cca797ee14e43c::t_f05694c747a870 17-18
+  s_cca797ee14e43c::t_f3a00f8d7e43d6 14
+project/ARCHITECTURE.md
+  s_cca797ee14e43c::t_bcbec74b4fe875 413,1826-1827,1859,1869-1870,3023
+project/TASKS.md
+  s_cca797ee14e43c::t_2b4b6c00d54bff 839-867,873-887,889-890,898-900
+  s_cca797ee14e43c::t_f05694c747a870 66,609,617,834-838,871-872,888,897
+  s_cca797ee14e43c::t_dd4efa050b4e3d 868-870
+  s_cca797ee14e43c::t_ba11f08a290e63 891-896
+docs/interactive.md
+  s_cca797ee14e43c::t_bcbec74b4fe875 23,25-29
+  s_cca797ee14e43c::t_dd4efa050b4e3d 30-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "217ffb74f3f1b117b1e525aef135fc5686ca1cf1",
+  "prompts": {},
+  "sessions": {
+    "s_cca797ee14e43c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5b9a8a05-986d-4861-b0c1-655f0fb15fa4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
