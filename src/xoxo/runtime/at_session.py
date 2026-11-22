@@ -151,15 +151,25 @@ class InlineImporter:
 class AtSession:
     """What `@.` is."""
 
-    __slots__ = ("_last", "env", "imp")
+    __slots__ = ("_env", "_imp", "_last")
+    _env: EnvView
+    _imp: InlineImporter
     _last: Callable[[], Result]
-    env: EnvView  # annotated for the type inference of completion
-    imp: InlineImporter
 
     def __init__(self, backend: Backend, last: Callable[[], Result]) -> None:
-        object.__setattr__(self, "env", EnvView(backend))
-        object.__setattr__(self, "imp", InlineImporter())
+        object.__setattr__(self, "_env", EnvView(backend))
+        object.__setattr__(self, "_imp", InlineImporter())
         object.__setattr__(self, "_last", last)
+
+    @property
+    def env(self) -> EnvView:
+        """The environment: a mapping of names to values."""
+        return self._env
+
+    @property
+    def imp(self) -> InlineImporter:
+        """Inline import: `@.imp.os.path.join(…)`."""
+        return self._imp
 
     @property
     def lastcmd(self) -> Result:

@@ -292,5 +292,9 @@ def test_the_session_object_offers_its_three_names_and_nothing_else() -> None:
 
     public = {n for n in names(run(Typed(AtSession))) if not n.startswith("_")}
     assert public == {"env", "imp", "lastcmd"}
+    metas = {
+        c.name: c.meta for c in run(Typed(AtSession)).candidates if c.name in public
+    }
+    assert metas == {"env": "property", "imp": "property", "lastcmd": "property"}
     assert {"get", "swap", "help"} <= names(run(Typed(EnvView)))
     assert "detype" not in names(run(Typed(EnvView), "d"))

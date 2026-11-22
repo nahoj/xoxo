@@ -1681,8 +1681,8 @@ only, so the completion process loads no runtime); `swap` takes keywords only
 (xonsh's also takes a mapping); `@.` in an f-string field (`f"{@.env['X']}"`), which the
 task did not list. Left by M16 (planned): the proxy is not seen as a module
 (T17.0b: fixed, `@.imp.sys.x = 1`, `isinstance`, `inspect.getsource`); `@.env["NOPE"]`
-is a plain `KeyError(name)` (T17.0c: fixed); `env` and `imp` are slots, so completion
-shows them as `member_descriptor` (T17.0d).
+is a plain `KeyError(name)` (T17.0c: fixed); `env` and `imp` were slots, so completion
+showed them as `member_descriptor` (T17.0d: fixed, read-only properties as `lastcmd`).
 
 ## 11. Errors and source positions
 
