@@ -1,0 +1,20 @@
+project/TASKS.md
+  s_cc87284cf0af79::t_a22968e21f35d2 34,42,67-77,79-93
+  s_cc87284cf0af79::t_ed863965a92468 78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "483ea57cc80b8f7503277f4f98d033c5816f09f6",
+  "prompts": {},
+  "sessions": {
+    "s_cc87284cf0af79": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "758c1b3d-692d-41c2-8097-622f227895a4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
