@@ -3,6 +3,7 @@
 Since you left (M20, 2026-11-22):
 - T20.0a done: a command in a block that is not valid Python (`for i in range(2): echo hi`) gets the "prefix with `$ `" hint.
 - T20.1 done (design, no code): the language server is `ARCHITECTURE.md` §21, decisions 123–132, the reasons in `notes/2026-11-22_language-server-design.md`. Tasks T20.2–T20.6 are written and none waits on you.
+- Decision 133 (yes, light; T20.3): the L1/L1b tests assert 3× the budgets (60/120 ms) like every perf file; the budgets (20/40 ms p95) stay and §13.8 records the near miss (L1 p95 24–30 ms in pytest, median 11–13 ms). Undo: raise the budgets, or make `spans` incremental.
 - Next: T20.2 and T20.3 (the package, `xoxo-lsp`, positions, semantic tokens), then T20.4 and T20.5 (diagnostics, completion), then T20.6 (`../docs/editors.md`, M20's end).
 
 ## What I need from you

@@ -202,7 +202,7 @@ xoxo/
 │   │   ├── prompt.py
 │   │   ├── hooks.py          M13, M18: before/after each input, xonsh's events (§12.2)
 │   │   └── completer.py      `LazyCompleter` (M4) and `XoxoCompleter`, the ptk adapter of the engine
-│   └── lsp/                  M20 (§21): `xoxo-lsp`, the language server; pygls only here (T20.2 built `__main__`, `server`, `documents`; the rest is planned)
+│   └── lsp/                  M20 (§21): `xoxo-lsp`, the language server; pygls only here (T20.2 built `__main__`, `server`, `documents`; T20.3 `positions`, `tokens` and the semantic-tokens feature; the rest is planned)
 │       ├── __init__.py       nothing imported (the missing-extra message needs it)
 │       ├── __main__.py       `run`: `xoxo-lsp`, stdio
 │       ├── server.py         the pygls `LanguageServer` and its features
@@ -1295,7 +1295,7 @@ Python 3.12 is no longer supported (T12.0c): the 3.12 measurements below are his
 | F7 no wasted work | only routed providers run | fake providers count calls per context table row |
 | F4 jedi inference (M8) | p95 ≤ 150 ms warm per shape of §13.9's measured list (measured 20–137 ms, T8.3); the first Tab after warm-up ≤ 300 ms for the warmed shapes (measured ≤ 149 ms); hard timeout `config.completion_timeout` with a marker | `tests/completion/test_jedi_perf.py` (marker perf), real jedi on stdlib shapes |
 | F8 highlighting (M8) | a keystroke at the end of a 10 kB buffer (shared-cache scan + fragments of 40 lines) ≤ 2 ms p99; a 300-character statement from scratch ≤ 1 ms p99; a keystroke in one 10 kB statement ≤ 20 ms p99 (T9.0b) | `tests/repl/test_lexer_perf.py` (marker perf), `tests.cases.mixed_text` |
-| L1 semantic tokens (M20, §21) | 10 kB document, one-character edit at the end: scan through its cache, `spans`, encoding ≤ 20 ms p95 (parts measured at T20.1: 8.8 + 2.5 ms median); L1b a new 10 kB document ≤ 40 ms p95 | `tests/lsp/test_lsp_perf.py` (T20.3) |
+| L1 semantic tokens (M20, §21) | 10 kB document, one-character edit at the end: scan through its cache, `spans`, encoding ≤ 20 ms p95 (parts measured at T20.1: 8.8 + 2.5 ms median); L1b a new 10 kB document ≤ 40 ms p95. Thresholds at 3× (60 and 120 ms, decision 133); measured at T20.3 on a loaded desktop: L1 median 11–13 ms (spans 8, encoding 2.2, cached scan 0.1), p95 about 18 ms alone and 24–30 ms in pytest, over the budget under load; L1b median 23–26 ms, p95 36–50 ms | `tests/lsp/test_lsp_perf.py` (T20.3) |
 | L2 completion in the server (M20, §21) | in-process kinds through the completion handler, cursor at the end of a 10 kB document: p95 ≤ 30 ms (F2's budget) | `tests/lsp/test_lsp_perf.py` (T20.5) |
 
 Perf tests carry the `perf` marker; CI runs them in a separate step with thresholds at 3× the budgets (study §4.8). **`-m perf` after M8** (M8 review): 53 tests in 50 s, of which jedi's F4 rows take about 42 s (each of 29 shapes runs the whole warm-up, then 21 inferences). T9.0c measures one shape per module family after one shared warm-up and brings the run back near 20 s; the other shapes stay correctness rows in `test_jedi.py`. The 3× threshold of F4 (450 ms) is the project rule; the real p95 is 20–137 ms, and `Counter` (134–137 ms) sits near the 150 ms budget, which only a milestone's re-measurement sees. **After M9** (M9 review): 40 tests, 31 s on 3.14 and 34 s on 3.12, all green on both (T9.0c's 25 s target is missed by the cold first Tab's subprocess, about 4 s; accepted); F1, F4 (with T9.7's header shape) and F8 unchanged by nesting, which adds no checkpoint, no frame and no scan state that crosses a line.
@@ -1633,7 +1633,7 @@ From the M19 review (closing, after T19.1):
 - The first closing review stopped during its second run, because the harness needed its output while its chained runs were going; the runs were then done from the orchestrator's session with `run_in_background`.
 
 
-## 21. Language server (`xoxo.lsp`, M20; designed by T20.1, planned)
+## 21. Language server (`xoxo.lsp`, M20; designed by T20.1; positions and semantic tokens built by T20.3, the rest planned)
 
 The PO's decision of 2026-11-22 (123): editors get xoxo through one language server, `xoxo-lsp`, and nothing else for now (no editor plugin, no TextMate grammar, no tree-sitter grammar: §20). It reuses the scanner, the compiler and the completion engine, so the editor's colours and errors are the REPL's and `xoxo FILE`'s, with no second grammar. JetBrains IDEs run it through LSP4IJ's user-defined server, with no plugin; VS Code (through an extension of the user's choice), Neovim and Helix run the same server. It never builds a session, never reads the rc file and never runs user code: completion's P2 holds for the whole server. The reasons and the options: `notes/2026-11-22_language-server-design.md`.
 

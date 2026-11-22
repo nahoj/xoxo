@@ -10,6 +10,11 @@ from lsprotocol import types
 from pygls.lsp.client import LanguageClient
 
 from xoxo import __version__
+from xoxo.lsp.positions import Encoding
+from xoxo.lsp.tokens import encode
+from xoxo.syntax.highlight import spans
+from xoxo.syntax.scan_cache import ScanCache
+from xoxo.syntax.source import SourceFile
 
 
 async def initialize(
@@ -111,3 +116,72 @@ def test_command_line(args: list[str], status: int, stdout: str) -> None:
         timeout=30,
     )
     assert (done.returncode, done.stdout) == (status, stdout)
+
+
+async def tokens_session() -> tuple[list[int], list[int]]:
+    """Open a three-line file, ask for its tokens, edit it, ask again."""
+    client = LanguageClient("test-client", "0")
+    await client.start_io(sys.executable, "-m", "xoxo.lsp")
+    uri = "file:///tmp/x.xo"
+    try:
+        await asyncio.wait_for(
+            client.initialize_async(
+                types.InitializeParams(
+                    capabilities=types.ClientCapabilities(), root_uri=None
+                )
+            ),
+            timeout=30,
+        )
+        client.initialized(types.InitializedParams())
+        client.text_document_did_open(
+            types.DidOpenTextDocumentParams(
+                text_document=types.TextDocumentItem(
+                    uri=uri, language_id="xoxo", version=1, text=TEXT
+                )
+            )
+        )
+        ident = types.TextDocumentIdentifier(uri=uri)
+        first = await asyncio.wait_for(
+            client.text_document_semantic_tokens_full_async(
+                types.SemanticTokensParams(text_document=ident)
+            ),
+            timeout=30,
+        )
+        client.text_document_did_change(
+            types.DidChangeTextDocumentParams(
+                text_document=types.VersionedTextDocumentIdentifier(uri=uri, version=2),
+                content_changes=[
+                    types.TextDocumentContentChangePartial(
+                        range=types.Range(types.Position(1, 2), types.Position(1, 2)),
+                        text="é ",
+                    )
+                ],
+            )
+        )
+        second = await asyncio.wait_for(
+            client.text_document_semantic_tokens_full_async(
+                types.SemanticTokensParams(text_document=ident)
+            ),
+            timeout=30,
+        )
+        await client.shutdown_async(None)
+        client.exit(None)
+    finally:
+        await client.stop()
+    assert first is not None and second is not None
+    return list(first.data), list(second.data)
+
+
+TEXT = "ls -la | grep py\necho 'hi' # c\nx = 1\n"
+
+
+def test_semantic_tokens_follow_the_edits() -> None:
+    first, second = asyncio.run(tokens_session())
+    edited = "ls -la | grep py\nec" + "é " + "ho 'hi' # c\nx = 1\n"
+    assert first == encode(
+        SourceFile("x", TEXT), spans(TEXT, ScanCache().scan(TEXT)), Encoding.UTF16
+    )
+    assert second == encode(
+        SourceFile("x", edited), spans(edited, ScanCache().scan(edited)), Encoding.UTF16
+    )
+    assert first != second
