@@ -1,0 +1,35 @@
+src/xoxo/lsp/__main__.py
+  s_f6187c33ad6035::t_a4cbd9a2246161 7
+README.md
+  s_f6187c33ad6035::t_d6948a40ae1c57 29
+tests/e2e/test_lsp.py
+  s_f6187c33ad6035::t_08f8dc34e7fb5d 100-102
+src/xoxo/lsp/server.py
+  s_f6187c33ad6035::t_dc631b41351ae5 207
+pyproject.toml
+  s_f6187c33ad6035::t_a4cbd9a2246161 17
+docs/editors.md
+  s_f6187c33ad6035::t_d6948a40ae1c57 7,10
+  s_f6187c33ad6035::t_081a59db50a296 16
+project/ARCHITECTURE.md
+  s_f6187c33ad6035::t_d6948a40ae1c57 206,316,1447-1448,1453,1640
+  s_f6187c33ad6035::t_756ac717827e7f 1642
+uv.lock
+  s_f6187c33ad6035::t_fffc6d6c876eca 704,724
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ad0fce1af83acfb5ddb6946afbd2983b7136533e",
+  "prompts": {},
+  "sessions": {
+    "s_f6187c33ad6035": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec78067b-8e6c-4891-ad25-1146b5a99e16",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
