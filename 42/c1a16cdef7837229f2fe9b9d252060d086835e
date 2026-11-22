@@ -1,0 +1,39 @@
+project/TASKS.md
+  s_f6187c33ad6035::t_3cb712f07d5552 49
+src/xoxo/lsp/diagnostics.py
+  s_f6187c33ad6035::t_2e0dca17ec5bc8 93-95
+  s_f6187c33ad6035::t_84d4dfc2208214 1-92
+tests/e2e/test_lsp.py
+  s_f6187c33ad6035::t_0773c3b1583dd6 88
+  s_f6187c33ad6035::t_a6580a3745ddae 189-258,267-276,278-287
+  s_f6187c33ad6035::t_6cdeba5b4714b6 259-266,277
+src/xoxo/compiler/__init__.py
+  s_f6187c33ad6035::t_cfb7c2acadc286 47
+  s_f6187c33ad6035::t_a66ac08a205fd5 12,30-46,54
+tests/compiler/test_check.py
+  s_f6187c33ad6035::t_a66ac08a205fd5 1-41
+src/xoxo/lsp/server.py
+  s_f6187c33ad6035::t_2e0dca17ec5bc8 13,15,17,31,49-82,101-103,108-117,122-127
+tests/lsp/test_diagnostics.py
+  s_f6187c33ad6035::t_8d9afda0d8fcbd 1-140
+project/ARCHITECTURE.md
+  s_f6187c33ad6035::t_a654916cc92af3 321
+  s_f6187c33ad6035::t_6cdeba5b4714b6 1636
+  s_f6187c33ad6035::t_3cb712f07d5552 266
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "42c1a16cdef7837229f2fe9b9d252060d086835e",
+  "prompts": {},
+  "sessions": {
+    "s_f6187c33ad6035": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec78067b-8e6c-4891-ad25-1146b5a99e16",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
