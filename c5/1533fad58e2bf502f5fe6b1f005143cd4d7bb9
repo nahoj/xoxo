@@ -1,0 +1,41 @@
+project/TASKS.md
+  s_554cc3a293f64d::t_7383c5d44e3154 598-605,608-610,614-737
+  s_554cc3a293f64d::t_a30dee210a3d74 769-771,780-782,787-790
+  s_554cc3a293f64d::t_b6425de8517240 65-66,440-454
+  s_554cc3a293f64d::t_10210f0463c5af 11-12
+  s_554cc3a293f64d::t_c46da5eb7f6d96 10
+  s_554cc3a293f64d::t_ca5d95e073ceb1 606-607,611-613,738-768,772-779,783-786,791-796
+  s_554cc3a293f64d::t_9228e658ecfad1 455
+project/STATUS.md
+  s_554cc3a293f64d::t_0ddbab56350bc5 3-8,26
+pyproject.toml
+  s_554cc3a293f64d::t_764d7557086f60 45-46
+project/ARCHITECTURE.md
+  s_554cc3a293f64d::t_617582c8099b0d 67,3176-3178,3327-3333
+  s_554cc3a293f64d::t_aaa6bde61b7c05 3040
+  s_554cc3a293f64d::t_9cf60cb1caa6c6 758-760
+  s_554cc3a293f64d::t_1b4ba648b1a4d7 68-69,904-905,1674-1682,3174-3175
+  s_554cc3a293f64d::t_4dc84f5e080dda 3319-3326
+tests/completion/contexts.py
+  s_554cc3a293f64d::t_a5983361859358 359
+src/xoxo/syntax/starts.py
+  s_554cc3a293f64d::t_93410f75292a96 92,95,129
+  s_554cc3a293f64d::t_922f1e82a31d70 130,136
+  s_554cc3a293f64d::t_c5008f6ae82a36 131-132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c51533fad58e2bf502f5fe6b1f005143cd4d7bb9",
+  "prompts": {},
+  "sessions": {
+    "s_554cc3a293f64d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2132a768-169d-4fb5-8ac6-ef01068bda5c",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
