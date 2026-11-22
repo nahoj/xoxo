@@ -1391,3 +1391,55 @@ def test_not_found_in_the_background_writes_the_line_and_no_job(
     err = capfd.readouterr().err
     assert err == LINE  # no `[1] PID` line
     assert job.wait().returncode == 127
+
+
+# --- text aliases (T21.3, A§10.8) -------------------------------------------------------
+
+
+def with_aliases(backend: FakeBackend) -> None:
+    from xoxo.runtime.aliases import TextAlias, word_alias
+
+    backend.aliases["ll"] = word_alias("ll", ["ls", "-la"], "ls -la")
+
+    def build(args: list[str]) -> tuple[list[Command], tuple[str, ...]]:
+        return [Command(("ps", "aux")), Command(("grep", *args))], ("|",)
+
+    backend.aliases["psg"] = TextAlias("psg", "ps aux | grep", "pipeline", build)  # type: ignore[arg-type]
+
+
+def test_run_expands_a_command_alias() -> None:
+    backend, session = make()
+    with_aliases(backend)
+    result = session.ops.run([session.ops.cmd(["ll", "x"])])
+    assert backend.started == [(Command(("ls", "-la", "x")),)]
+    assert result.cmd == "ls -la x"
+
+
+def test_run_splices_a_pipeline_alias_into_the_pipeline() -> None:
+    backend, session = make()
+    with_aliases(backend)
+    cmds = [session.ops.cmd(["psg", "ssh"]), session.ops.cmd(["wc", "-l"])]
+    session.ops.run(cmds, joins=("|",))
+    assert [c.argv for c in backend.started[0]] == [
+        ("ps", "aux"),
+        ("grep", "ssh"),
+        ("wc", "-l"),
+    ]
+
+
+def test_start_and_feed_expand_aliases_too() -> None:
+    backend, session = make()
+    with_aliases(backend)
+    session.ops.start([session.ops.cmd(["ll"])]).wait()
+    session.ops.feed("in", [session.ops.cmd(["ll", "y"])])
+    assert [c[0].argv for c in backend.started] == [("ls", "-la"), ("ls", "-la", "y")]
+
+
+def test_a_loop_of_aliases_does_not_hang_run() -> None:
+    from xoxo.runtime.aliases import word_alias
+
+    backend, session = make()
+    backend.aliases["a"] = word_alias("a", ["b"], "b")
+    backend.aliases["b"] = word_alias("b", ["a"], "a")
+    session.ops.run([session.ops.cmd(["a"])])
+    assert backend.started == [(Command(("a",)),)]

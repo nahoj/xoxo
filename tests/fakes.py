@@ -3,8 +3,9 @@
 import os
 from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from pathlib import Path
-from typing import Literal
+from typing import Literal, TextIO
 
+from xoxo.runtime.aliases import FunctionAlias, TextAlias
 from xoxo.runtime.types import Command, Redirect
 
 
@@ -64,6 +65,15 @@ class FakeBackend:
         self.stopped = 0
         self.missing: set[str] = set()
         """Command names that are "not found": nothing starts, every status is 127."""
+        self.aliases: dict[str, TextAlias | FunctionAlias] = {}
+        """What `alias(name)` answers: the tests' own alias table."""
+        self.alias_hooks: (
+            tuple[
+                Callable[[str, str], TextAlias],
+                Callable[[BaseException, TextIO], None],
+            ]
+            | None
+        ) = None
         self._jobs = 0
         self.source_runners: dict[str, Callable[[Sequence[str]], int]] = {}
         self.color_printer: Callable[..., None] | None = None
@@ -83,6 +93,16 @@ class FakeBackend:
         run: Callable[[Sequence[str]], tuple[str | None, str | None, int]],
     ) -> None:
         self.builtins[name] = run
+
+    def alias(self, name: str) -> TextAlias | FunctionAlias | None:
+        return self.aliases.get(name)
+
+    def set_alias_hooks(
+        self,
+        compile: Callable[[str, str], TextAlias],
+        report: Callable[[BaseException, TextIO], None],
+    ) -> None:
+        self.alias_hooks = (compile, report)
 
     def job_mark(self, number: int) -> str:
         return self.marks.get(number, "+")

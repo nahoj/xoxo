@@ -7,6 +7,8 @@ wires them to its tables (``runtime.xonsh_builtins``).
 
 from collections.abc import Callable, Collection, Mapping, Sequence
 
+from xoxo.runtime.aliases import TextAlias
+
 __all__ = ["answer", "kind_of", "through"]
 
 # How a name runs: ("builtin", name), ("alias", its text) or ("file", its path).
@@ -52,6 +54,8 @@ def kind_of(
         return "builtin", name
     if name in aliases:
         value = aliases[name]
+        if isinstance(value, TextAlias):
+            return "alias", value.text
         if isinstance(value, str | list | tuple):
             return "alias", value if isinstance(value, str) else " ".join(value)
         return "builtin", name  # a function the user defined: bash has no word for it

@@ -4,12 +4,20 @@ import ast
 import linecache
 from types import CodeType
 
+from xoxo.compiler.alias import AliasCode, alias_kind, build_alias
 from xoxo.compiler.bash_forms import explain
 from xoxo.compiler.lower import lower_module
 from xoxo.compiler.posmap import source_syntax_error
 from xoxo.syntax import SourceFile, XoxoSyntaxError, parse
 
-__all__ = ["check", "compile_xoxo", "source_of"]
+__all__ = [
+    "AliasCode",
+    "alias_kind",
+    "check",
+    "compile_alias",
+    "compile_xoxo",
+    "source_of",
+]
 
 # The source of every compiled input, by name: tracebacks name them, and so do the
 # error reports that draw carets under the source (A§11).
@@ -31,6 +39,16 @@ def compile_xoxo(src: SourceFile, *, interactive: bool) -> CodeType:
     _register_source(src)
     _SOURCES[src.name] = src
     return code
+
+
+def compile_alias(src: SourceFile) -> AliasCode:
+    """Compile the text of a string alias (SPEC §13.1, ARCHITECTURE.md §10.8); raises
+    ``XoxoSyntaxError`` at a span of ``src``, whose name is `<alias NAME>`. The source
+    is registered like an input's, so that tracebacks show it."""
+    alias = build_alias(src)
+    _register_source(src)
+    _SOURCES[src.name] = src
+    return alias
 
 
 def check(src: SourceFile) -> XoxoSyntaxError | None:

@@ -141,7 +141,7 @@ xoxo/
 │   │   ├── lower.py          P regions: rewrite, parse, remap, substitute the holes
 │   │   ├── lower_u.py        U nodes (M5): lists, pipelines, groups, commands, words
 │   │   ├── vpipes.py         value pipe chains (M6, §9.3)
-│   │   ├── alias.py          T21.3 (planned): a string alias's text → its kind and code (§10.8)
+│   │   ├── alias.py          T21.3: a string alias's text → its kind and code (§10.8)
 │   │   └── checks.py
 │   ├── runtime/              semantics of §3–§9, backend-agnostic. stdlib only…
 │   │   ├── __init__.py
@@ -156,10 +156,10 @@ xoxo/
 │   │   ├── jobs.py           M7: the `p &` jobs announced at the prompt, bash's lines
 │   │   ├── notfound.py       M8: the not-found line and its hint (decision 73)
 │   │   ├── command_builtin.py  T15.5: the rules of `command`, lookups passed in (no xonsh)
-│   │   ├── aliases.py        T21.3 (planned): `TextAlias`, `FunctionAlias`, `resolve` (§10.8)
+│   │   ├── aliases.py        T21.3: `TextAlias`, `FunctionAlias`, `resolve` (§10.8)
 │   │   ├── xonsh_backend.py  …except these five modules, the only importers of xonsh:
 │   │   ├── xonsh_builtins.py   T15.5: the commands xoxo defines itself (decision 115)
-│   │   ├── xonsh_aliases.py    T21.3 (planned): xoxo's `Aliases` subclass, xonsh's table (§10.8)
+│   │   ├── xonsh_aliases.py    T21.3: xoxo's `Aliases` subclass, xonsh's table (§10.8)
 │   │   ├── xonsh_jobtable.py   T15.5: xonsh's job table, for the backend and the builtins
 │   │   └── xonsh_shell.py      `XSH.shell`: xonsh's `print_color`/`format_color` (`trace`)
 │   ├── completion/           stdlib + syntax + runtime.types
@@ -192,7 +192,7 @@ xoxo/
 │   │   ├── execute.py
 │   │   ├── source_language.py  the language a file is in (shebang, extension)
 │   │   ├── shopt.py          `shopt` options
-│   │   ├── aliases.py        T21.3, T21.5 (planned): the compile hook, `alias`, `unalias` (§10.8)
+│   │   ├── aliases.py        T21.3 (the compile hook), T21.5 (planned: `alias`, `unalias`) (§10.8)
 │   │   ├── colors.py         `print_tokens`: xonsh's coloured output through ptk
 │   │   ├── sources.py        completion Sources over the session (M4)
 │   │   ├── complete.py       `--complete` (M4)
@@ -275,7 +275,7 @@ cli ──▶ repl ──▶ interpreter ──▶ compiler ──▶ syntax
 | `compiler.lower` | P regions to Python AST (M5) | `lower_module(mod: Module, src, *, interactive) -> ast.Module`; decides display, the effect rule and `O.check` wrapping per statement (§9.5) | prewrite, posmap, lower_u, vpipes, nodes, abi, checks |
 | `compiler.lower_u` | U nodes to Python AST (M5, M6) | `ULowering(src, expression)` (`expression` lowers an `expr` region: a callback into `lower`, which owns the placeholder counter): `.ulist(node, *, checked=False) -> ast.expr`, `.capture(node)`, `.result(node)`, `.job(node)`, `.run(pipeline, stdin, *, capture)` and `.feed(value, pipeline, *, capture)` (the `vpipes.Lowerer` callbacks), `.at(node, span)`, `.unsupported(span, what)`; `call(method, args, keywords)` | nodes, abi, checks |
 | `compiler.vpipes` | value pipe chains (M6) | `fold(items, src, low: Lowerer) -> (expr, ends_in_u)`: the stages of one `\|` spine (`spine`, `operands`, `sentinel_op`, `is_chain`) folded per §9.3; U stages through the `Lowerer` protocol, which `ULowering` implements | abi, checks, nodes |
-| `compiler.alias` | a string alias's text (T21.3, §10.8) | `compile_alias(src) -> AliasCode(kind, takes_args, code)`, re-exported by the facade: parse in U, the refusals of S§13.1, the kind, and a module defining `__xoxo_alias__(__xoxo_args__)`; registers `src` as `compile_xoxo` does | nodes, lower, lower_u, abi |
+| `compiler.alias` | a string alias's text (T21.3, §10.8) | `build_alias(src) -> AliasCode(kind, takes_args, code)` and `alias_kind(src)`: parse in U, the refusals of S§13.1, the kind, and a module defining `__xoxo_alias__(__xoxo_args__)`; the facade's `compile_alias(src)` calls `build_alias` and registers `src` as `compile_xoxo` does (the registry lives in the facade) | nodes, lower, lower_u, abi |
 | `compiler.checks` | static rules on Python AST | `check_effect(stmt)`, `check_function_side(expr)` (no `await`/`yield`/`:=`), `free_it(expr) -> bool` | – |
 | `runtime.types` | values crossing the seam and visible to users | `Command`, `Redirect`, `Result`, `NotCapturedError`, `Job`, `CommandError`, `ExpansionError`, `RedirectError` (§6.4) | – |
 | `runtime.backend` | **the seam** | `Backend`, `Proc` protocols (§10.5); M8 (T8.0a): `Proc.not_found` | types |
@@ -1092,11 +1092,11 @@ M7 wrote the not-found line inside `XonshBackend.start` (T7.7). The M7 review mo
 
 Accepted by the M16 review (deviations of T16.1): `completion` imports `runtime.at_session` (§5.2; it imports the `Backend` protocol and `runtime.types` only, so the completion process loads no runtime); `swap` takes keywords only (xonsh's also takes a mapping); `@.` in an f-string field (`f"{@.env['X']}"`), which the task did not list. Left by M16 (planned): the proxy is not seen as a module (T17.0b: fixed, `@.imp.sys.x = 1`, `isinstance`, `inspect.getsource`); `@.env["NOPE"]` is a plain `KeyError(name)` (T17.0c: fixed); `env` and `imp` were slots, so completion showed them as `member_descriptor` (T17.0d: fixed, read-only properties as `lastcmd`).
 
-### 10.8 Aliases (`runtime.aliases`, decisions 135–137; designed 2026-11-22, `notes/2026-11-22_aliases-globs-design.md`; planned: T21.3–T21.6)
+### 10.8 Aliases (`runtime.aliases`, decisions 135–137; designed 2026-11-22, `notes/2026-11-22_aliases-globs-design.md`; T21.3 built; planned: T21.4–T21.6)
 
 S§13.1 is the language; this is where each part lives. xonsh keeps the table (one object) and runs builtins and other callables; xoxo compiles string aliases and resolves every text alias itself, before the backend, so that xonsh's `eval_alias` (and its `expand_path` over a list's words) never sees one.
 
-**The table** (`runtime.xonsh_aliases.XoxoAliases`, a subclass of xonsh's `Aliases`): given to `XSH.load(aliases=…)` with xonsh's default entries, so `aliases`, `XSH.aliases`, `source-xonsh` files and `source-bash` write through it. `__setitem__`: a `str` (also the `"alias"` of xonsh's dict form) goes to the compile hook and the `TextAlias` it returns is stored; a list or tuple of strings is stored as xonsh does and seen by `view` as a command alias with literal words; a Python function becomes xonsh's `FuncAlias` as before, wrapped so that in xonsh's thread an exception goes to the report hook (one line and the trimmed traceback on the stage's stderr; status 1, or the `CommandError`'s status) instead of xonsh's `Exception in thread {…}` line. Before `set_alias_hooks` (only xonsh's defaults are set then) a `str` is refused (`TypeError`), which the default table never holds (compat row). `get(key)` answers `default` for an `Unaliased` name; otherwise xonsh's. A stored `TextAlias` is also a callable with xonsh's alias signature that runs its body as a group in xonsh's thread, for the rare path where xonsh code reaches it (a `source-xonsh` file running `ll`, a list alias of xonsh's own); 137's limits apply there. `__or__`/`__ror__` return the subclass. `view(name)` answers `Backend.alias`: the `TextAlias`; a `TextAlias(kind="command")` built from a list; a `FunctionAlias(name, call)` for a `FuncAlias` not in `Builtins.names` (its `call(args, stdin_redirected) -> int` runs `run_alias_by_params(func, {"args": args, "stdin": sys.stdin if stdin_redirected else None, "stdout": sys.stdout, "stderr": sys.stderr, "spec": None, "stack": None, "alias_name": name, …})` and reads the return with `parse_proxy_return`'s rules); None for everything else (builtins, `ExecAlias`, `ForeignShellExecAlias`, argparse aliases, other callables).
+**The table** (`runtime.xonsh_aliases.XoxoAliases`, a subclass of xonsh's `Aliases`): given to `XSH.load(aliases=…)` with xonsh's default entries, so `aliases`, `XSH.aliases`, `source-xonsh` files and `source-bash` write through it. `__setitem__`: a `str` (also the `"alias"` of xonsh's dict form) goes to the compile hook and the `TextAlias` it returns is stored; a list or tuple of strings is stored as xonsh does and seen by `view` as a command alias with literal words; a Python function becomes xonsh's `FuncAlias` as before, wrapped so that in xonsh's thread an exception goes to the report hook (one line and the trimmed traceback on the stage's stderr; status 1, or the `CommandError`'s status) instead of xonsh's `Exception in thread {…}` line. Before `set_alias_hooks` (only xonsh's defaults are set then) a `str` is refused (`TypeError`), which the default table never holds (compat row). `get(key)` answers `default` for an `Unaliased` name; otherwise xonsh's. A stored `TextAlias` reached from xonsh's own code (a `source-xonsh` file running `ll`) gets, from `get`, a runner that says "an alias of xoxo cannot be run from xonsh code yet" (status 1); T21.4 gives it xonsh's thread and the group, and 137's limits apply there. `__or__`/`__ror__` return the subclass. `view(name)` answers `Backend.alias`: the `TextAlias`; a `TextAlias(kind="command")` built from a list; a `FunctionAlias(name, call)` for a `FuncAlias` not in `Builtins.names` (its `call(args, stdin_redirected) -> int` runs `run_alias_by_params(func, {"args": args, "stdin": sys.stdin if stdin_redirected else None, "stdout": sys.stdout, "stderr": sys.stderr, "spec": None, "stack": None, "alias_name": name, …})` and reads the return with `parse_proxy_return`'s rules); None for everything else (builtins, `ExecAlias`, `ForeignShellExecAlias`, argparse aliases, other callables).
 
 **Compiling** (`interpreter.aliases.AliasHooks.compile` → `compiler.compile_alias`): `SourceFile(f"<alias {name}>", text)`, registered like an input (`linecache`, `_SOURCES`), parsed with default U; refused (`XoxoSyntaxError` at the offending span): a P statement (hint: a function alias), `&` (hint: `NAME &` when it runs), `@@`/`$$`, nothing but blanks and comments, a list ending in P. The kind: `command` (one statement, one list, one operand, one stage, one element, a `UCommand`, no `!`), `pipeline` (the same with two or more `UCommand` elements), `list` otherwise. The module defines `__xoxo_alias__(__xoxo_args__)`: for `command` and `pipeline` it returns `(cmds, joins)` built by `O.cmd` with `__xoxo_args__` as the last command's last argv item (`O.cmd` takes `list[str]` items as already expanded); for `list` it runs the lists as `O.block` would, with `__xoxo_args__` appended to the last command of the last list, and returns the last `Result`; `takes_args` is False when that last element is a group. The code runs in the session's namespace (`exec` once, the function kept): `@(x)` reads the top level's `x` when the alias runs.
 

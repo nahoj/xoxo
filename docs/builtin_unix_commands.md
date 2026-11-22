@@ -23,7 +23,7 @@ Like [the bash builtin](https://www.gnu.org/software/bash/manual/html_node/Bash-
 
 `command -v NAME…` prints how each name runs (the builtin's name, the file's path, `alias NAME='…'`) and `command -V NAME…` says it in words, as bash does; the status is 0 when a name was found.
 
-`-p` and the other options are errors (status 2). A string alias cannot hold `command NAME …` (the alias is expanded after the words are read).
+`-p` and the other options are errors (status 2).
 
 ### `dirs`
 

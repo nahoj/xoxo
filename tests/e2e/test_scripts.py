@@ -80,6 +80,31 @@ COMMANDS = [
     ("echo e> f", "", 1),
     ("(false; echo in) || echo not-reached", "in\n", 0),
     ("echo a && (false; echo not-reached)", "a\n", 1),
+    # string aliases are xoxo U (T21.3, S§13.1)
+    ('aliases["ll"] = "echo a b"\nll c', "a b c\n", 0),
+    ('aliases["g"] = "echo x | tr x y"\ng | tr y z', "z\n", 0),
+    ('aliases["g"] = "echo x | tr x y"\ng q 2> /dev/null', "", 1),  # bash's reading
+    ('n = 3\naliases["e"] = "echo @(n)"\ne', "3\n", 0),  # the top level's `n`
+    ('aliases["bad"] = "ls )"', "", 1),
+    ('aliases["h"] = "echo ${HOME:-x}"\nh | wc -l', "1\n", 0),
+    ('aliases["l"] = "command ls -d /"\nl', "/\n", 0),
+    ('aliases["x"] = ["echo", "$HOME"]\nx', "$HOME\n", 0),  # list words are literal
+    ('aliases["ls"] = "ls -d"\nls /', "/\n", 0),  # no recursion
+    (
+        'aliases["ll"] = "echo a b"\nll &\n@ print(!(ll).wait().returncode)',
+        "a b\na b\n0\n",
+        0,
+    ),
+    ('aliases["ll"] = "echo a b"\nx = $(ll)\n@ print(x)', "a b\n", 0),
+    ('aliases["g2"] = "tr a b"\n@ "abc" |$ g2', "bbc\n", 0),
+    ('aliases["ll"] = "echo a b"\ncommand -v ll', "alias ll='echo a b'\n", 0),
+    (
+        'aliases["ll"] = "echo a b"\n@ print(type(aliases["ll"]).__name__, aliases["ll"])',
+        "TextAlias echo a b\n",
+        0,
+    ),
+    ('aliases["foo"] = "foo -x"\nfoo 2> /dev/null', "", 127),
+    ('aliases["v"] = "A=1 env"\nB=2 v | grep "^[AB]="', "A=1\nB=2\n", 0),
 ]
 
 

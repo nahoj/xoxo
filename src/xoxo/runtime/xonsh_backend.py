@@ -9,8 +9,9 @@ import dataclasses
 import os
 import threading
 from collections.abc import Callable, Mapping, MutableMapping, Sequence
-from typing import Any, Literal
+from typing import Any, Literal, TextIO
 
+from xonsh.aliases import make_default_aliases
 from xonsh.built_ins import XSH
 from xonsh.dirstack import DIRSTACK
 from xonsh.execer import Execer
@@ -19,8 +20,10 @@ from xonsh.procs.executables import is_explicit_path, locate_executable
 from xonsh.procs.specs import run_subproc
 from xonsh.tools import XonshError
 
+from xoxo.runtime.aliases import FunctionAlias, TextAlias, Unaliased
 from xoxo.runtime.backend import Proc
 from xoxo.runtime.types import Command, Redirect, RedirectError
+from xoxo.runtime.xonsh_aliases import XoxoAliases
 from xoxo.runtime.xonsh_builtins import Builtins
 from xoxo.runtime.xonsh_jobtable import (
     SILENT,
@@ -131,7 +134,8 @@ def _not_found(argv: Sequence[str]) -> bool:
     name with a `/` and in `$PATH` otherwise. A path that exists but cannot be run (a
     directory, no exec bit) is left to xonsh, whose "permission denied" says so."""
     name = argv[0]
-    if not name or name in XSH.aliases:
+    # An `Unaliased` name was a text alias that xoxo expanded: it names a program.
+    if not name or (not isinstance(name, Unaliased) and name in XSH.aliases):
         return False
     if locate_executable(name) is not None:
         return False
@@ -152,7 +156,10 @@ class XonshBackend:
 
     def __init__(self, namespace: dict[str, Any]) -> None:
         before = set(vars(builtins))
-        XSH.load(ctx=namespace, execer=Execer(filename="<xonsh>"))
+        self._aliases = XoxoAliases(make_default_aliases())
+        XSH.load(
+            ctx=namespace, execer=Execer(filename="<xonsh>"), aliases=self._aliases
+        )
         # PROBATIONAL: xonsh's `execx`, `evalx` and `compilex` run a string as xonsh
         # syntax, not xoxo's, and nothing in `src/xoxo` uses them. Removed from
         # `builtins` only: xonsh itself reaches them through `XSH.builtins` (`source`,
@@ -195,22 +202,39 @@ class XonshBackend:
     ) -> None:
         self._own.define_builtin(name, run)
 
+    def alias(self, name: str) -> TextAlias | FunctionAlias | None:
+        return self._aliases.view(name)
+
+    def set_alias_hooks(
+        self,
+        compile: Callable[[str, str], TextAlias],
+        report: Callable[[BaseException, TextIO], None],
+    ) -> None:
+        self._aliases.set_hooks(compile, report)
+
+    def _unaliased(self, command: Command) -> Command:
+        """``command`` with its first word marked as no alias when it names a text
+        alias: ``Ops`` expanded those, so one left is a program (`alias ls='ls -a'`)."""
+        name = command.argv[0]
+        if self._aliases.view(name) is None:
+            return command
+        return dataclasses.replace(command, argv=(Unaliased(name), *command.argv[1:]))
+
     def start(self, commands: Sequence[Command], *, background: bool) -> Proc:
         resolved: list[Command] = []
         for index, command in enumerate(commands):
             argv, missing = self._own.through_command(command.argv)
-            if missing is not None or _not_found(argv):
+            if argv is not command.argv:
+                command = dataclasses.replace(command, argv=argv)
+            command = self._unaliased(command)
+            if missing is not None or _not_found(command.argv):
                 # xonsh aborts the whole pipeline; so does this. `Ops` says why.
                 return _ExitedProc(
                     *[_NOT_FOUND] * len(commands),
                     not_found=index,
                     not_found_name=missing,
                 )
-            resolved.append(
-                command
-                if argv is command.argv
-                else dataclasses.replace(command, argv=argv)
-            )
+            resolved.append(command)
         cmds: list[Any] = []
         envs: list[dict[str, str] | None] = []  # parallel to cmds, `|` included
         for i, command in enumerate(resolved):

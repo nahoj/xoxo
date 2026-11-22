@@ -12,12 +12,15 @@ SRC = Path(__file__).parent.parent / "src"
 # The first matching entry wins, so specific modules come before their package.
 INTERNAL: dict[str, tuple[str, ...]] = {
     "xoxo.runtime.xonsh_backend": (
+        "xoxo.runtime.aliases",
         "xoxo.runtime.backend",
         "xoxo.runtime.types",
+        "xoxo.runtime.xonsh_aliases",
         "xoxo.runtime.xonsh_builtins",
         "xoxo.runtime.xonsh_jobtable",
         "xoxo.runtime.xonsh_shell",
     ),
+    "xoxo.runtime.xonsh_aliases": ("xoxo.runtime.aliases", "xoxo.runtime.types"),
     "xoxo.runtime.xonsh_builtins": (
         "xoxo.runtime.command_builtin",
         "xoxo.runtime.jobs",
@@ -72,6 +75,7 @@ INTERNAL: dict[str, tuple[str, ...]] = {
 # Third-party packages and the modules allowed to import them.
 THIRD_PARTY: dict[str, tuple[str, ...]] = {
     "xonsh": (
+        "xoxo.runtime.xonsh_aliases",
         "xoxo.runtime.xonsh_backend",
         "xoxo.runtime.xonsh_builtins",
         "xoxo.runtime.xonsh_jobtable",
@@ -90,6 +94,7 @@ STDLIB_ONLY = ("xoxo.lsp.positions", "xoxo.lsp.tokens")
 
 # Modules that only the listed modules may import.
 RESTRICTED: dict[str, tuple[str, ...]] = {
+    "xoxo.runtime.xonsh_aliases": ("xoxo.runtime.xonsh_backend",),
     "xoxo.runtime.xonsh_backend": ("xoxo.interpreter.startup",),
     "xoxo.runtime.xonsh_builtins": ("xoxo.runtime.xonsh_backend",),
     "xoxo.runtime.xonsh_jobtable": (

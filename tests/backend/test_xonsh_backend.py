@@ -9,6 +9,7 @@ import pytest
 from xonsh.built_ins import XSH
 
 from xoxo.runtime import Session
+from xoxo.runtime.aliases import resolve
 from xoxo.runtime.types import Command, Redirect, RedirectError
 from xoxo.runtime.xonsh_backend import XonshBackend
 
@@ -885,8 +886,12 @@ def captured(capfd: pytest.CaptureFixture[str]) -> tuple[str, str]:
 def test_command_skips_an_alias(
     xonsh_session: XonshBackend, an_alias: str, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    assert run(xonsh_session, Command(("ls", "/dev/null"))) == (0,)
+    # xoxo expands text aliases before the backend (`Ops`); one left names a program
+    cmds, _ = resolve([Command(("ls", "/dev/null"))], [], xonsh_session.alias)
+    assert run(xonsh_session, *cmds) == (0,)
     assert captured(capfd) == ("ALIAS /dev/null\n", "")
+    assert run(xonsh_session, Command(("ls", "/dev/null"))) == (0,)
+    assert captured(capfd) == ("/dev/null\n", "")
     assert run(xonsh_session, Command(("command", "ls", "/dev/null"))) == (0,)
     assert captured(capfd) == ("/dev/null\n", "")
     assert run(xonsh_session, Command(("command", "--", "ls", "/dev/null"))) == (0,)
@@ -1094,3 +1099,87 @@ def test_the_removed_python_names_are_gone_but_xonsh_still_has_them(
     script = tmp_path / "s.xsh"
     script.write_text("x = 1\n")
     assert run(xonsh_session, Command(("source-xonsh", str(script)))) == (0,)
+
+
+# --- aliases (T21.3, A§10.8) -----------------------------------------------------------
+
+
+@pytest.fixture
+def alias_table(xonsh_session: XonshBackend) -> Iterator[Any]:
+    """The table of the process's one xonsh session, with a compile hook that makes
+    a command alias of the text's words; the names a test adds are removed after."""
+    from xoxo.runtime.aliases import word_alias
+
+    def compile_text(name: str, text: str) -> Any:
+        return word_alias(name, text.split(), text)
+
+    xonsh_session.set_alias_hooks(compile_text, lambda exc, file: None)
+    before = set(XSH.aliases)
+    yield XSH.aliases
+    for name in set(XSH.aliases) - before:
+        del XSH.aliases[name]
+    xonsh_session._aliases._compile = None  # the state of a session with no hooks
+
+
+def test_a_string_alias_is_compiled_by_the_hook(alias_table: Any) -> None:
+    alias_table["xoxo-t-ll"] = "echo -n x"
+    view = alias_table.view("xoxo-t-ll")
+    assert view is not None
+    assert (view.kind, str(view)) == ("command", "echo -n x")
+    assert alias_table["xoxo-t-ll"] is view
+
+
+def test_the_dict_form_keeps_its_doc(alias_table: Any) -> None:
+    alias_table["xoxo-t-d"] = {"alias": "echo x", "doc": "says x"}
+    assert alias_table.view("xoxo-t-d") is not None
+    assert alias_table.get_doc("xoxo-t-d") == "says x"
+
+
+def test_a_string_alias_without_hooks_is_refused(xonsh_session: XonshBackend) -> None:
+    xonsh_session._aliases._compile = None
+    with pytest.raises(TypeError):
+        XSH.aliases["xoxo-t-nohook"] = "echo x"
+    assert "xoxo-t-nohook" not in XSH.aliases
+
+
+def test_a_list_alias_is_seen_as_a_command_alias_with_literal_words(
+    alias_table: Any,
+) -> None:
+    alias_table["xoxo-t-list"] = ["echo", "$HOME", "a b"]
+    view = alias_table.view("xoxo-t-list")
+    assert view is not None
+    assert view.kind == "command"
+    cmds, joins = view.build(["x"])
+    assert [c.argv for c in cmds] == [("echo", "$HOME", "a b", "x")]
+    assert joins == ()
+
+
+def test_builtins_and_functions_are_no_text_alias(alias_table: Any) -> None:
+    assert alias_table.view("cd") is None
+    assert alias_table.view("xoxo-t-nothing") is None
+
+
+def test_a_name_left_marked_runs_the_program_not_the_alias(
+    xonsh_session: XonshBackend, alias_table: Any, tmp_path: Path
+) -> None:
+    """`Ops` expanded the text aliases already: one left at the head of a command
+    (`alias echo='false'` after its expansion) names the program."""
+    from xoxo.runtime.aliases import Unaliased
+
+    alias_table["echo"] = "false"
+    try:
+        out = tmp_path / "out"
+        command = Command(("echo", "program"), (Redirect(1, "w", str(out)),))
+        assert run(xonsh_session, command) == (0,)
+        assert out.read_text() == "program\n"
+        assert alias_table.get(Unaliased("echo"), "dflt") == "dflt"
+    finally:
+        del alias_table["echo"]
+
+
+def test_a_missing_program_behind_an_alias_name_is_not_found(
+    xonsh_session: XonshBackend, alias_table: Any
+) -> None:
+    alias_table["xoxo-t-nowhere"] = "xoxo-t-nowhere -x"
+    proc = xonsh_session.start([Command(("xoxo-t-nowhere", "-x"))], background=False)
+    assert (proc.not_found, proc.wait()) == (0, (127,))

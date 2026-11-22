@@ -52,6 +52,23 @@ def lower_module(mod: Module, src: SourceFile, *, interactive: bool) -> ast.Modu
     return tree
 
 
+def lower_alias(pipeline: UPipeline, src: SourceFile) -> ast.Module:
+    """The module of a command or pipeline alias: it defines ``abi.ALIAS``, which takes
+    the words of the command that names the alias and returns `(cmds, joins)`."""
+    value = _Lowering(src, interactive=False).u.alias_result(pipeline)
+    arguments = ast.arguments(
+        posonlyargs=[],
+        args=[ast.arg(abi.ALIAS_ARGS)],
+        kwonlyargs=[],
+        kw_defaults=[],
+        defaults=[],
+    )
+    function = ast.FunctionDef(
+        abi.ALIAS, arguments, [ast.Return(value)], [], None, type_params=[]
+    )
+    return ast.Module([function], [])
+
+
 class _Lowering:
     """The lowering of one compilation: the placeholder counter is shared by all of
     its regions."""

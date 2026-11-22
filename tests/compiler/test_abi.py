@@ -5,6 +5,8 @@ from xoxo.runtime.ops import Ops
 # sentinels that only stand in the text handed to `ast.parse`.
 NOT_OPS_NAMES = (
     "OPS",
+    "ALIAS",
+    "ALIAS_ARGS",
     "SESSION",
     "METHODS",
     "ATTRIBUTES",

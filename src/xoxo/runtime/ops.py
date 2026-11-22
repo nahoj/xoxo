@@ -13,6 +13,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
+from xoxo.runtime.aliases import resolve
 from xoxo.runtime.backend import Proc
 from xoxo.runtime.convert import exit_status, strip_text, to_stdin_bytes
 from xoxo.runtime.expand import GlobOptions, Part, expand_word
@@ -274,6 +275,7 @@ class Ops:
         Captures and a stdin value go through temp files; they are removed whatever
         happens. Raises ``SystemExit`` when the pipeline was an `exit` command.
         """
+        cmds, joins = self._expand_aliases(cmds, joins)
         plan = _Plan(self._session, cmds, joins, capture, stdin)
         try:
             flush_std()
@@ -307,6 +309,7 @@ class Ops:
         the temp files, builds the ``Result`` and sets ``$?``, once (A§10.1). The job
         keeps the destination it started with: the descriptors are inherited here.
         """
+        cmds, joins = self._expand_aliases(cmds, joins)
         plan = _Plan(self._session, cmds, joins, capture)
         try:
             flush_std()
@@ -332,6 +335,15 @@ class Ops:
             return result
 
         return Job(plan.display, finish, lambda: proc.done)
+
+    def _expand_aliases(
+        self, cmds: Sequence[Command], joins: Sequence[Literal["|", "|&"]]
+    ) -> tuple[list[Command], list[Literal["|", "|&"]]]:
+        """The pipeline with its text aliases expanded (A§10.8): a command alias is
+        replaced, a pipeline alias spliced in."""
+        if len(joins) != len(cmds) - 1:  # ``_Plan`` says so
+            return list(cmds), list(joins)
+        return resolve(cmds, joins, self._session.backend.alias)
 
     def _report_not_found(self, proc: Proc, plan: _Plan) -> None:
         """Write the not-found line where the command's stderr goes,

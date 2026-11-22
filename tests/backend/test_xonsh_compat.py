@@ -336,3 +336,80 @@ def test_a_pipeline_goes_through_the_waitpid_wrapper(
     cmds = [Command(("sleep", "0.3")), Command(("sleep", "0.3"))]
     assert xonsh_session.start(cmds, background=False).wait() == (0, 0)
     assert calls
+
+
+# --- the alias table (T21.3, A§10.6 and A§10.8) ----------------------------------------
+
+
+def test_xsh_load_keeps_the_table_it_is_given(xonsh_session: XonshBackend) -> None:
+    from xonsh.built_ins import XSH
+
+    from xoxo.runtime.xonsh_aliases import XoxoAliases
+
+    assert isinstance(XSH.aliases, XoxoAliases)
+    assert XSH.aliases is xonsh_session._aliases
+    import builtins
+
+    assert builtins.aliases is XSH.aliases  # type: ignore[attr-defined]
+
+
+def test_the_default_table_holds_no_string() -> None:
+    """`XoxoAliases.__setitem__` runs for these inside `XSH.load`, before the compile
+    hook exists: a `str` there would be refused."""
+    from xonsh.aliases import make_default_aliases
+
+    strings = [k for k, v in make_default_aliases().items() if isinstance(v, str)]
+    assert strings == []
+
+
+def test_resolve_alias_asks_the_table_with_a_list_and_decorators() -> None:
+    """`XoxoAliases.get` answers None for an `Unaliased` name: xonsh must call it with
+    the command list and the `decorators` keyword."""
+    from xonsh.procs.specs import SubprocSpec
+
+    source = inspect.getsource(SubprocSpec.resolve_alias)
+    assert "XSH.aliases.get(" in source
+    assert "self.cmd," in source and "decorators=decorators" in source
+
+
+def test_a_str_subclass_reaches_resolve_alias_unchanged(
+    xonsh_session: XonshBackend,
+) -> None:
+    from xonsh.built_ins import XSH
+    from xonsh.procs.specs import run_subproc
+
+    from xoxo.runtime.aliases import Unaliased
+
+    seen: list[object] = []
+    real = XSH.aliases.get
+
+    def spy(key: object, default: object = None, decorators: object = None) -> object:
+        seen.append(key[0] if isinstance(key, list) else key)  # type: ignore[index]
+        return real(key, default, decorators)
+
+    XSH.aliases.get = spy  # type: ignore[method-assign]
+    try:
+        pipeline = run_subproc(
+            [[Unaliased("true")]], captured="hiddenobject", envs=[None]
+        )
+        pipeline.end()
+    finally:
+        del XSH.aliases.get
+    assert seen
+    assert all(isinstance(name, Unaliased) for name in seen)
+
+
+def test_func_alias_keeps_its_function() -> None:
+    from xonsh.aliases import FuncAlias
+
+    def f(args: list[str]) -> None: ...
+
+    assert FuncAlias("f", f).func is f
+
+
+def test_proxy_helpers_xoxo_will_call_exist() -> None:
+    from xonsh import aliases
+    from xonsh.procs import proxies
+
+    assert callable(proxies.parse_proxy_return)
+    assert callable(aliases.run_alias_by_params)

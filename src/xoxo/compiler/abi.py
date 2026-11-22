@@ -23,6 +23,11 @@ TEXT = "text"
 DISPLAY = "display"
 ENV = "env"  # an attribute: the typed environment, subscripted by `$NAME`
 
+# The function a string alias's module defines, and its one parameter: the words that
+# the command that names the alias adds (A§10.8).
+ALIAS = "__xoxo_alias__"
+ALIAS_ARGS = "__xoxo_args__"
+
 # Names that stand for syntax in the text handed to `ast.parse` (A§9.2). Never in the
 # lowered code: the value pipe lowering replaces them.
 PIPE_SENTINELS = {"|>": "__xoxo_vp__", "<|": "__xoxo_lp__", "|$": "__xoxo_up__"}

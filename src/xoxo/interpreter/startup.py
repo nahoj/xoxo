@@ -9,6 +9,7 @@ from types import FrameType
 
 from xoxo.compiler import abi
 from xoxo.config import config, rc_path
+from xoxo.interpreter.aliases import AliasHooks
 from xoxo.interpreter.colors import print_tokens
 from xoxo.interpreter.execute import open_script, run_source, source_file, source_xoxo
 from xoxo.interpreter.shopt import Shopt
@@ -28,6 +29,8 @@ def start_session(*, interactive: bool, rc: bool) -> Session:
     backend = XonshBackend(namespace)
     backend.set_color_printer(print_tokens)
     session = Session(backend, namespace)
+    hooks = AliasHooks(session)
+    backend.set_alias_hooks(hooks.compile, hooks.report)
     session.options = (
         config  # read live: `config.failglob = False` takes effect at once
     )

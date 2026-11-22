@@ -5,8 +5,9 @@ out. No runtime object reaches generated code or users.
 """
 
 from collections.abc import Callable, Mapping, MutableMapping, Sequence
-from typing import Literal, Protocol
+from typing import Literal, Protocol, TextIO
 
+from xoxo.runtime.aliases import FunctionAlias, TextAlias
 from xoxo.runtime.types import Command
 
 
@@ -116,4 +117,20 @@ class Backend(Protocol):
 
     def hangup_jobs(self) -> None:
         """Send SIGHUP to the runtime's jobs: the shell is hung up, as in bash."""
+        ...
+
+    def alias(self, name: str) -> TextAlias | FunctionAlias | None:
+        """What ``name`` is as an alias, as data: a string or list alias, a user's
+        function alias, or None (no alias, a builtin, any other callable). Called on
+        the main thread by ``Ops`` for the first word of every command."""
+        ...
+
+    def set_alias_hooks(
+        self,
+        compile: Callable[[str, str], TextAlias],
+        report: Callable[[BaseException, TextIO], None],
+    ) -> None:
+        """How a string alias is compiled (``compile(name, text)``, which raises on a
+        bad text) and how an exception raised in the runtime's thread is reported. Set
+        by the shell before the rc file runs; until then a string alias is refused."""
         ...
