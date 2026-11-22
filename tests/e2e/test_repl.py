@@ -1063,14 +1063,49 @@ def test_modify_other_keys_is_on_only_while_the_prompt_reads(
     assert log.count("\x1b[>4;1m") == log.count("\x1b[>4;0m")
 
 
+def test_modify_other_keys_is_off_while_a_command_runs(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """T18.0b: the log's last write when the input runs is the OFF one."""
+    import os
+    import pty
+
+    on, off = "\x1b[>4;1m", "\x1b[>4;0m"
+    log: list[str] = []
+    at_run: list[str] = []
+    real = repl_module.run_source
+
+    def record(session: Session, src: SourceFile, *, interactive: bool) -> int:
+        at_run.append(log[-1])
+        return real(session, src, interactive=interactive)
+
+    monkeypatch.setattr(repl_module, "run_source", record)
+    master, slave = pty.openpty()
+    try:
+        with create_pipe_input() as pipe:
+            shell = Repl(session, input=pipe, output=TerminalOutput(slave, log))
+            pipe.send_text(f"echo a{ENTER}{CTRL_D}")
+            shell.run()
+    finally:
+        os.close(master)
+        os.close(slave)
+    assert at_run == [off]
+    assert [w for w in log if w in (on, off)] == [on, off, on, off]
+
+
 def test_modify_other_keys_is_not_asked_when_output_is_not_a_terminal(
     session: Session,
 ) -> None:
+    import os
+
     log: list[str] = []
-    out = TerminalOutput(-1, log)
-    out.fileno = lambda: (_ for _ in ()).throw(NotImplementedError())  # type: ignore[method-assign]
-    with create_pipe_input() as pipe:
-        shell = Repl(session, input=pipe, output=out)
-        pipe.send_text(CTRL_D)
-        shell.run()
+    read_end, write_end = os.pipe()  # `xoxo | cat`: a file descriptor, not a tty
+    try:
+        with create_pipe_input() as pipe:
+            shell = Repl(session, input=pipe, output=TerminalOutput(write_end, log))
+            pipe.send_text(CTRL_D)
+            shell.run()
+    finally:
+        os.close(read_end)
+        os.close(write_end)
     assert "\x1b[>4;1m" not in log
