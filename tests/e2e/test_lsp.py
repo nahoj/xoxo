@@ -85,6 +85,7 @@ def test_initialize(
     assert isinstance(sync, types.TextDocumentSyncOptions)
     assert sync.change == types.TextDocumentSyncKind.Incremental
     assert sync.open_close is True
+    assert sync.save  # the compile check runs at once on save
     assert status == 0
 
 
@@ -185,3 +186,102 @@ def test_semantic_tokens_follow_the_edits() -> None:
         SourceFile("x", edited), spans(edited, ScanCache().scan(edited)), Encoding.UTF16
     )
     assert first != second
+
+
+async def diagnostics_session(
+    first: str, second: str | None
+) -> tuple[list[types.Diagnostic], list[types.Diagnostic]]:
+    """Open ``first`` and wait for the compile check's publication (the last one, 10 s
+    at most); then, if ``second`` is given, replace the text by it and wait again."""
+    client = LanguageClient("test-client", "0")
+    published: list[types.PublishDiagnosticsParams] = []
+
+    @client.feature(types.TEXT_DOCUMENT_PUBLISH_DIAGNOSTICS)
+    def collect(params: types.PublishDiagnosticsParams) -> None:
+        published.append(params)
+
+    async def settle(version: int) -> list[types.Diagnostic]:
+        """The diagnostics of ``version``, once the compile check had its say: the
+        scanner's publish comes first, the check's at least as long after."""
+        deadline = asyncio.get_running_loop().time() + 10
+        seen = 0
+        while asyncio.get_running_loop().time() < deadline:
+            await asyncio.sleep(0.2)
+            mine = [p for p in published if p.version == version]
+            # Two publications for a version: the scanner's, then the check's.
+            if len(mine) >= 2 and len(mine) == seen:
+                return list(mine[-1].diagnostics)
+            seen = len(mine)
+        mine = [p for p in published if p.version == version]
+        assert mine, "no diagnostics published"
+        return list(mine[-1].diagnostics)
+
+    await client.start_io(sys.executable, "-m", "xoxo.lsp")
+    uri = "file:///tmp/d.xo"
+    try:
+        await asyncio.wait_for(
+            client.initialize_async(
+                types.InitializeParams(
+                    capabilities=types.ClientCapabilities(), root_uri=None
+                )
+            ),
+            timeout=30,
+        )
+        client.initialized(types.InitializedParams())
+        client.text_document_did_open(
+            types.DidOpenTextDocumentParams(
+                text_document=types.TextDocumentItem(
+                    uri=uri, language_id="xoxo", version=1, text=first
+                )
+            )
+        )
+        one = await settle(1)
+        two: list[types.Diagnostic] = []
+        if second is not None:
+            client.text_document_did_change(
+                types.DidChangeTextDocumentParams(
+                    text_document=types.VersionedTextDocumentIdentifier(
+                        uri=uri, version=2
+                    ),
+                    content_changes=[
+                        types.TextDocumentContentChangeWholeDocument(text=second)
+                    ],
+                )
+            )
+            two = await settle(2)
+        await client.shutdown_async(None)
+        client.exit(None)
+    finally:
+        await client.stop()
+    return one, two
+
+
+# pygls's client calls the deprecated asyncio.iscoroutinefunction for each handler
+# it dispatches to (pygls 2.1); the warning is its, not ours.
+PYGLS_WARNING = pytest.mark.filterwarnings(
+    "ignore:'asyncio.iscoroutinefunction' is deprecated:DeprecationWarning"
+)
+
+
+@PYGLS_WARNING
+def test_scanner_error_is_published() -> None:
+    found, _ = asyncio.run(diagnostics_session("ls >\n", None))
+    assert len(found) == 1
+    diagnostic = found[0]
+    assert diagnostic.range == types.Range(types.Position(0, 3), types.Position(0, 4))
+    assert diagnostic.message.startswith("`>` needs a target")
+    assert diagnostic.source == "xoxo"
+    assert diagnostic.severity == types.DiagnosticSeverity.Error
+
+
+@PYGLS_WARNING
+def test_compile_error_and_its_repair() -> None:
+    found, repaired = asyncio.run(
+        diagnostics_session(
+            "for i in range(2): echo hi\n", "for i in range(2): $ echo hi\n"
+        )
+    )
+    assert len(found) == 1
+    assert "$ " in found[0].message
+    assert "\nhint: " in found[0].message
+    assert repaired == []

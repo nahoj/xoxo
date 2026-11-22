@@ -10,9 +10,11 @@ from lsprotocol import types
 from pygls.lsp.server import LanguageServer
 
 from xoxo import __version__
+from xoxo.lsp.diagnostics import CheckScheduler, scanner_diagnostics
 from xoxo.lsp.documents import Document, document_name
-from xoxo.lsp.positions import Encoding
+from xoxo.lsp.positions import Encoding, to_position
 from xoxo.lsp.tokens import TOKEN_MODIFIERS, TOKEN_TYPES, encode
+from xoxo.syntax import Diagnostic
 from xoxo.syntax.highlight import spans
 
 
@@ -26,6 +28,7 @@ class XoxoLanguageServer(LanguageServer):
             text_document_sync_kind=types.TextDocumentSyncKind.Incremental,
         )
         self.documents: dict[str, Document] = {}
+        self.checks = CheckScheduler(self.documents, self.publish, executor=None)
 
     @property
     def encoding(self) -> Encoding:
@@ -42,6 +45,40 @@ class XoxoLanguageServer(LanguageServer):
         document.text = text.source
         document.version = version if version is not None else (text.version or 0)
         return document
+
+    def lsp_diagnostics(
+        self, document: Document, found: list[Diagnostic]
+    ) -> list[types.Diagnostic]:
+        """``found`` as LSP diagnostics of ``document`` in the negotiated encoding."""
+        out = []
+        for diagnostic in found:
+            start = to_position(document.src, diagnostic.span.start, self.encoding)
+            end = to_position(document.src, diagnostic.span.end, self.encoding)
+            message = diagnostic.message
+            if diagnostic.hint:
+                message += f"\nhint: {diagnostic.hint}"
+            out.append(
+                types.Diagnostic(
+                    range=types.Range(types.Position(*start), types.Position(*end)),
+                    message=message,
+                    severity=types.DiagnosticSeverity.Error,
+                    source="xoxo",
+                )
+            )
+        return out
+
+    def publish(self, uri: str, version: int, found: list[Diagnostic]) -> None:
+        """Send ``found`` for ``version`` of ``uri`` (called on the loop)."""
+        document = self.documents.get(uri)
+        if document is None:
+            return
+        self.text_document_publish_diagnostics(
+            types.PublishDiagnosticsParams(
+                uri=uri,
+                version=version,
+                diagnostics=self.lsp_diagnostics(document, found),
+            )
+        )
 
 
 _ENCODINGS = {enc.value: enc for enc in Encoding}
@@ -61,17 +98,33 @@ def semantic_data(document: Document, enc: Encoding) -> list[int]:
 @server.feature(types.TEXT_DOCUMENT_DID_OPEN)
 def did_open(params: types.DidOpenTextDocumentParams) -> None:
     item = params.text_document
-    server.refresh(item.uri, item.version)
+    document = server.refresh(item.uri, item.version)
+    server.publish(item.uri, document.version, scanner_diagnostics(document.scan()))
+    server.checks.start(item.uri, 0)
 
 
 @server.feature(types.TEXT_DOCUMENT_DID_CHANGE)
 def did_change(params: types.DidChangeTextDocumentParams) -> None:
-    server.refresh(params.text_document.uri, params.text_document.version)
+    uri = params.text_document.uri
+    document = server.refresh(uri, params.text_document.version)
+    server.publish(uri, document.version, scanner_diagnostics(document.scan()))
+    server.checks.start(uri)
+
+
+@server.feature(types.TEXT_DOCUMENT_DID_SAVE)
+def did_save(params: types.DidSaveTextDocumentParams) -> None:
+    if params.text_document.uri in server.documents:
+        server.checks.start(params.text_document.uri, 0)
 
 
 @server.feature(types.TEXT_DOCUMENT_DID_CLOSE)
 def did_close(params: types.DidCloseTextDocumentParams) -> None:
-    server.documents.pop(params.text_document.uri, None)
+    uri = params.text_document.uri
+    server.checks.cancel(uri)
+    if server.documents.pop(uri, None) is not None:
+        server.text_document_publish_diagnostics(
+            types.PublishDiagnosticsParams(uri=uri, diagnostics=[])
+        )
 
 
 @server.feature(types.TEXT_DOCUMENT_SEMANTIC_TOKENS_FULL, LEGEND)

@@ -263,7 +263,7 @@ cli ──▶ repl ──▶ interpreter ──▶ compiler ──▶ syntax
 | `syntax.redirect_rules` | decision 46 (M3) | `refused_redirect(commands) -> (Redir, message) \| None`: the first redirection of a pipeline that xonsh cannot run | nodes |
 | `syntax.diagnostics` | errors | `Diagnostic(span, message, hint)`, `XoxoSyntaxError(diagnostic, src)` with `.render() -> str` | source |
 | `syntax.sexpr` | AST printer | `sexpr(node) -> str` (one-line s-expression; parser tests, `--dump ast`) | nodes |
-| `compiler` (`__init__`) | facade | `compile_xoxo(src: SourceFile, *, interactive: bool) -> CodeType` (registers source in `linecache` and in a registry of xoxo sources); `source_of(filename) -> SourceFile \| None` (for error carets, §11); M20 (T20.4, planned): `check(src) -> XoxoSyntaxError \| None`, what `compile_xoxo(src, interactive=False)` would raise, registering nothing (§21) | all of compiler |
+| `compiler` (`__init__`) | facade | `compile_xoxo(src: SourceFile, *, interactive: bool) -> CodeType` (registers source in `linecache` and in a registry of xoxo sources); `check(src) -> XoxoSyntaxError \| None` (T20.4: the same build as `compile_xoxo(src, interactive=False)`, registering nothing); `source_of(filename) -> SourceFile \| None` (for error carets, §11); M20 (T20.4, planned): `check(src) -> XoxoSyntaxError \| None`, what `compile_xoxo(src, interactive=False)` would raise, registering nothing (§21) | all of compiler |
 | `compiler.abi` | names used by generated code | `OPS = "__xoxo__"`, `SESSION = "__xoxo_at__"` (T16.1: the object `@.` stands for, bound next to `OPS` by `start_session`), method name constants | – |
 | `compiler.posmap` | rewritten → source positions | `PosMap` (`copy`, `replace`, `to_source`), `remap(tree, posmap, rewritten, src)`, `map_syntax_error(err, posmap, rewritten, src, names)`, `source_syntax_error(err, src)` (for `compile()`) | source |
 | `compiler.prewrite` | P region → Python text | `rewrite(region: PRegion, names: Iterator[int]) -> Rewritten(text, holes: dict[str, Hole], posmap)` (value pipes and guards as the sentinel rows of §9.2; `Rewritten.pipes` is read by no module, removed in T7.0b); `PLACEHOLDER`, `PLACEHOLDER_RE` (the one definition of `__xh{n}__`) | nodes, posmap |
@@ -318,7 +318,7 @@ cli ──▶ repl ──▶ interpreter ──▶ compiler ──▶ syntax
 | `lsp.documents` | open documents | `Document(uri, name, text, version)`, `document_name(uri)`: `.src`, `.scan()` (its own `ScanCache`, once per version), `.engine(sources)` (an `Engine` with a second cache) | syntax, completion.engine |
 | `lsp.positions` | positions | `Encoding` (`UTF8`, `UTF16`, `UTF32`), `to_position(src, offset, enc) -> (line, character)` (0-based line), `to_offset(src, line, character, enc) -> int` (clamped), `units(text, enc)` | syntax.source |
 | `lsp.tokens` | semantic tokens | `TOKEN_TYPES`, `TOKEN_MODIFIERS`, `CLASSES` (class → type and modifiers, decision 125), `UNMAPPED`; `encode(src, styled, enc) -> list[int]` (per line, delta-encoded) | positions, syntax.highlight |
-| `lsp.diagnostics` | diagnostics | `scanner_diagnostics(result)`, `merged(scanner, compiled) -> list[Diagnostic]` (decision 126) | syntax, compiler |
+| `lsp.diagnostics` | diagnostics | `scanner_diagnostics(result)`, `merged(scanner, compiled) -> list[Diagnostic]`, `CheckScheduler` (the debounced check; asyncio, no pygls; `CHECK_DELAY`) (decision 126) | syntax, compiler, lsp.documents |
 | `lsp.sources` | completion data without a session | `EditorSources(root, environ=os.environ)` (decision 127), `SESSION_COMMANDS` | completion.sources |
 | `lsp.items` | completion items | `to_items(completions, src, cursor, enc) -> list[CompletionItem]` | positions, completion.results, **lsprotocol** |
 
@@ -1633,7 +1633,7 @@ From the M19 review (closing, after T19.1):
 - The first closing review stopped during its second run, because the harness needed its output while its chained runs were going; the runs were then done from the orchestrator's session with `run_in_background`.
 
 
-## 21. Language server (`xoxo.lsp`, M20; designed by T20.1; positions and semantic tokens built by T20.3, the rest planned)
+## 21. Language server (`xoxo.lsp`, M20; designed by T20.1; positions, semantic tokens and diagnostics built by T20.3-T20.4, completion planned)
 
 The PO's decision of 2026-11-22 (123): editors get xoxo through one language server, `xoxo-lsp`, and nothing else for now (no editor plugin, no TextMate grammar, no tree-sitter grammar: §20). It reuses the scanner, the compiler and the completion engine, so the editor's colours and errors are the REPL's and `xoxo FILE`'s, with no second grammar. JetBrains IDEs run it through LSP4IJ's user-defined server, with no plugin; VS Code (through an extension of the user's choice), Neovim and Helix run the same server. It never builds a session, never reads the rc file and never runs user code: completion's P2 holds for the whole server. The reasons and the options: `notes/2026-11-22_language-server-design.md`.
 

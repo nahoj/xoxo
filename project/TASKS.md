@@ -46,7 +46,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 - [x] T20.1 Design: the language server
 - [x] T20.2 The `lsp` extra, `xoxo-lsp` and its layers
 - [x] T20.3 Positions and semantic tokens
-- [ ] T20.4 Diagnostics
+- [x] T20.4 Diagnostics
 - [ ] T20.5 Completion with `EditorSources`
 - [ ] T20.6 `docs/editors.md`, and M20's end
 

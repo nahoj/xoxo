@@ -1,0 +1,95 @@
+"""Diagnostics of an open document (A§21 "Diagnostics"): the scanner's at each change,
+the compile check later, off the loop, for the current version only.
+
+Nothing here knows pygls: the server converts and publishes.
+"""
+
+import asyncio
+from collections.abc import Callable, Mapping
+from concurrent.futures import Executor
+
+from xoxo.compiler import check
+from xoxo.lsp.documents import Document
+from xoxo.syntax import Diagnostic
+from xoxo.syntax.tokens import ScanResult
+
+# Seconds between the last change and the compile check; tests lower it.
+CHECK_DELAY = 0.25
+
+Publish = Callable[[str, int, list[Diagnostic]], None]
+
+
+def scanner_diagnostics(result: ScanResult) -> list[Diagnostic]:
+    """Every error the scanner found."""
+    return list(result.diagnostics)
+
+
+def merged(scanner: list[Diagnostic], compiled: Diagnostic | None) -> list[Diagnostic]:
+    """The scanner's errors plus the compile error, unless one of them has its span and
+    message (the parser raises the scanner's first)."""
+    if compiled is None:
+        return list(scanner)
+    if any(d.span == compiled.span and d.message == compiled.message for d in scanner):
+        return list(scanner)
+    return [*scanner, compiled]
+
+
+def compile_check(document: Document) -> Diagnostic | None:
+    """The compile error of the document's current text, or None."""
+    error = check(document.src)
+    return error.diagnostic if error is not None else None
+
+
+class CheckScheduler:
+    """One debounced compile check per document. Every method runs on the loop; the
+    check itself runs in ``executor`` (the default one when None)."""
+
+    def __init__(
+        self,
+        documents: Mapping[str, Document],
+        publish: Publish,
+        executor: Executor | None = None,
+    ) -> None:
+        self._documents = documents
+        self._publish = publish
+        self._executor = executor
+        self._timers: dict[str, asyncio.TimerHandle] = {}
+        self._tasks: set[asyncio.Task[None]] = set()
+
+    def start(self, uri: str, delay: float | None = None) -> None:
+        """(Re)start the document's check in ``delay`` seconds (``CHECK_DELAY`` when
+        None; 0 starts it now)."""
+        self.cancel(uri)
+        wait = CHECK_DELAY if delay is None else delay
+        loop = asyncio.get_running_loop()
+        if wait <= 0:
+            self._launch(uri)
+        else:
+            self._timers[uri] = loop.call_later(wait, self._launch, uri)
+
+    def cancel(self, uri: str) -> None:
+        timer = self._timers.pop(uri, None)
+        if timer is not None:
+            timer.cancel()
+
+    def _launch(self, uri: str) -> None:
+        self._timers.pop(uri, None)
+        task = asyncio.get_running_loop().create_task(self._run(uri))
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _run(self, uri: str) -> None:
+        document = self._documents.get(uri)
+        if document is None:
+            return
+        version = document.version
+        snapshot = Document(document.uri, document.name, document.text, version)
+        compiled = await asyncio.get_running_loop().run_in_executor(
+            self._executor, compile_check, snapshot
+        )
+        current = self._documents.get(uri)
+        if current is None or current.version != version:
+            return  # a newer text has its own check
+        self._publish(
+            uri, version, merged(scanner_diagnostics(current.scan()), compiled)
+        )

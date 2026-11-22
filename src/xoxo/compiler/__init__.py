@@ -9,7 +9,7 @@ from xoxo.compiler.lower import lower_module
 from xoxo.compiler.posmap import source_syntax_error
 from xoxo.syntax import SourceFile, XoxoSyntaxError, parse
 
-__all__ = ["compile_xoxo", "source_of"]
+__all__ = ["check", "compile_xoxo", "source_of"]
 
 # The source of every compiled input, by name: tracebacks name them, and so do the
 # error reports that draw carets under the source (A§11).
@@ -27,18 +27,33 @@ def compile_xoxo(src: SourceFile, *, interactive: bool) -> CodeType:
     The source is registered in ``linecache`` under its name, so tracebacks show xoxo
     lines (ARCHITECTURE.md §9.1).
     """
+    code = _build(src, interactive=interactive)
+    _register_source(src)
+    _SOURCES[src.name] = src
+    return code
+
+
+def check(src: SourceFile) -> XoxoSyntaxError | None:
+    """The error ``compile_xoxo(src, interactive=False)`` raises, or None; the source is
+    registered nowhere (for editors, A§21). Never executes anything."""
+    try:
+        _build(src, interactive=False)
+    except XoxoSyntaxError as error:
+        return error
+    return None
+
+
+def _build(src: SourceFile, *, interactive: bool) -> CodeType:
+    """The code object of ``src``, with no side effect (both callers use it)."""
     try:
         tree = lower_module(parse(src), src, interactive=interactive)
     except XoxoSyntaxError as error:
         raise explain(error) from None
     ast.fix_missing_locations(tree)
     try:
-        code = compile(tree, src.name, "exec")
+        return compile(tree, src.name, "exec")
     except SyntaxError as error:  # `return` outside a function, `nonlocal` at top
         raise source_syntax_error(error, src) from None
-    _register_source(src)
-    _SOURCES[src.name] = src
-    return code
 
 
 def _register_source(src: SourceFile) -> None:
