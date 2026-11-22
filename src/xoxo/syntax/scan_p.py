@@ -246,6 +246,12 @@ def _ends_stage_at_square(state: ScanState, frame: PFrame) -> bool:
     return not state.bracketed(frame) and state.bracket_closes_below()
 
 
+def _ends_stage_at_brace(state: ScanState, frame: PFrame, pos: int) -> bool:
+    """Whether the `}` ends the Python stage of the `{ L }` or `${ L }` that holds it
+    (`{ ls |> f }`): it is outside a bracket of the stage."""
+    return not state.bracketed(frame) and state.brace_closes_below()
+
+
 # --- brackets ----------------------------------------------------------------------
 
 
@@ -260,9 +266,11 @@ def _close(state: ScanState, frame: PFrame, pos: int, char: str) -> None:
         state.pop()
         state.emit(Tok.CLOSE, pos, pos + 1, state.mode_of(state.top))
     elif (
-        char == ")" and not state.bracketed(frame) and state.paren_closes_below()
-    ) or (char == "]" and _ends_stage_at_square(state, frame)):
-        state.pop()  # a Python stage ends at the `)` or `]` of the form around it
+        (char == ")" and not state.bracketed(frame) and state.paren_closes_below())
+        or (char == "]" and _ends_stage_at_square(state, frame))
+        or (char == "}" and _ends_stage_at_brace(state, frame, pos))
+    ):
+        state.pop()  # a Python stage ends at the `)`, `]` or `}` of the form around it
     elif isinstance(frame, PBracketFrame) and char == frame.closer:
         state.emit(Tok.PY_CLOSE, pos, pos + 1, Mode.P)
         state.pop()

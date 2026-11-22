@@ -1,7 +1,7 @@
 # xoxo language specification
 
-**Status: DRAFT 0.4 (2026-11-15), amended 2026-11-17, 2026-11-18 and 2026-11-19.**
-Nothing here is settled. Items tagged `OPEN-x` are decisions still to be confirmed; they are listed in §15. Amendments since 0.4 are listed in `ARCHITECTURE.md` §17; the most visible are the capture forms (`![…]`, `!(…)`, flags), which replace `?(…)`, `?>` and target-less captures, and one-line nested blocks (§2, 2026-11-18; clauses in Python's columns 2026-11-19, to review: the block's indentation is an interim).
+**Status: DRAFT 0.4 (2026-11-15), amended 2026-11-17, 2026-11-18, 2026-11-19 and 2026-11-22.**
+Nothing here is settled. Items tagged `OPEN-x` are decisions still to be confirmed; they are listed in §15. Amendments since 0.4 are listed in `ARCHITECTURE.md` §17; the most visible are the capture forms (`![…]`, `!(…)`, flags), which replace `?(…)`, `?>` and target-less captures, and one-line nested blocks (§2, 2026-11-18; clauses in Python's columns 2026-11-19, to review: the block's indentation is an interim). 2026-11-22: `![…]` holds several lists, the groups `{ L }` and `${ L }` (§4.4), and brackets that match in U (§5.1).
 
 Changes from 0.3:
 
@@ -15,7 +15,7 @@ Changes from 0.3:
 - Python equivalents of every construct (§12). Process objects are asynchronous (§13).
 - "Links" are renamed *value pipes*. The `|> $ ` alias of `|$` is removed.
 - Display rule: by the root of the expression (§9.3). `! p` gives a `Result`.
-- Smaller: a `str` written to stdin ends with a newline; `>&2`; bash rules in double quotes and no `r'…'` (`OPEN-E`); `it` counts free occurrences only; `@` is matrix multiplication in P; `[` `]` `{` `}` are word characters in U.
+- Smaller: a `str` written to stdin ends with a newline; `>&2`; bash rules in double quotes and no `r'…'` (`OPEN-E`); `it` counts free occurrences only; `@` is matrix multiplication in P; `[` `]` `{` `}` are word characters in U, which must match (§5.1).
 
 
 ## 1. Model
@@ -30,7 +30,7 @@ Evaluation is eager and goes left to right, as in Python: a command runs when ev
 Text is U:
 
 - at the start of a top-level statement (§2);
-- after `$ `, and inside `$(…)`, `![…]`, `!(…)`, `${ … }` and `( … )` groups;
+- after `$ `, and inside `$(…)`, `![…]`, `!(…)`, `${ … }`, `( … )` and `{ … }` groups;
 - after `|`, `|&`, `|$ `, `&&`, `||`.
 
 Text is P everywhere else, in particular after `@ `, inside `@(…)`, and after `|>`, `<|`.
@@ -162,6 +162,7 @@ stage     := pipeline                          # U
 pipeline  := [ '!' ] element ( ('|' | '|&') element )*
 element   := command | group
 group     := '(' list ( ';' list )* ')' redirect*
+           | '{' list ( ';' list )* '}' redirect*     # `{` and `}` as words (§4.4)
 command   := env_assign* word ( word | redirect )*
 env_assign:= NAME '=' word
 p_stage   := a Python expression made of `|` (bitwise or) and tighter operators
@@ -197,6 +198,7 @@ Precedence, tightest first:
 | `! p` | U | the `Result` of `p` with its status inverted, as in bash |
 | `NAME=v cmd` | | `cmd` with `NAME` added to its environment |
 | `( L )` | U | run `L` as a subshell (§4.4) |
+| `{ L }` | U | run `L` in the current context (§4.4) |
 
 A P operand of `&&`/`||` is written `@ expr` (`OPEN-J`):
 
@@ -217,7 +219,7 @@ Restrictions:
 - A command whose first word starts with `$NAME=` is an error with the hint `NAME=value cmd`: it is xonsh's spelling of the environment prefix, and would otherwise run a command named after the value of `$NAME`.
 - A pipeline that receives stdin twice (`x |$ a <| y`, `x |$ a < file`) is an error.
 - In the first version a group is a whole pipeline: `( a; b ) | c` is an error.
-- `<(`, `>(`, backquotes and `{ …; }` grouping are reserved in U.
+- `<(`, `>(` and backquotes are reserved in U.
 
 ### 3.3 Evaluation and wiring
 
@@ -261,11 +263,11 @@ build = ["make", "-j8"]
 | `![L]` | current destination, unless flags (§4.3) | the `Result` of `L`, after it ends |
 | `!(p)` | current destination, unless flags | a `Job`: `p` is started and not waited for |
 | `$(L)` | captured; runs as a subshell | the captured text, a `str`, trailing newlines stripped |
-| `${ L }` (post-MVP) | captured, in the current context | same as `$(L)` |
+| `${ L }` | captured, in the current context | same as `$(L)` |
 
 Each delimited form has one type: `$(…)` is a `str`, `![…]` a `Result`, `!(…)` a `Job`. So `L` must end in a U stage there; a list ending in P is an error whose hint moves the P part out (`$(ls) |> .splitlines()`). In `!(p)`, `p` is one pipeline of commands (no `&&`, `||`, group or value pipe), like a background statement (§4.2).
 
-`![L]` is the delimited form of `$ L`. Where an open form is not allowed (an assignment value, inside brackets), `![L]` is used:
+`![L]` is the delimited form of `$ L`. Like `$(…)` it may hold several lists separated by `;` or newlines (`![-o make; make test]`): they run in turn, a capture covers all of them, and the value is the `Result` of the last (2026-11-22). Where an open form is not allowed (an assignment value, inside brackets), `![L]` is used:
 
 ```
 if $ git diff --quiet: print("clean")
@@ -328,7 +330,9 @@ A group `( L )` and `$(L)` run as a **subshell**, without a fork: the working di
 (cd build && cmake .. && make) > build.log
 ```
 
-`${ L }` (post-MVP) captures like `$(L)` but in the current context, as ksh93's and bash 5.3's `${ cmd; }`. It is told apart from `${NAME}` by the whitespace after `{`.
+A group `{ L }` runs `L` in the **current context**, as bash's `{ L; }`: a `cd` or an assignment inside stays, and `exit` leaves the shell. It takes redirections like `( L )`: `{ make; make test; } > log`. `{` opens it only as a whole word at command position, followed by whitespace; it ends at the `}` that matches it (§5.1), so the `;` before it is optional and the `}` may touch the last word (`{ a; b }`, `{ a; b; }`, `{ a; b}`). A `{` or `}` of a word inside is matched like any other (`{ echo {x} }`); escape or quote one that is alone (`{ echo \} }`). Lists inside are separated by `;` or newlines. As with `( L )`, a statement that starts with `{` where the default mode is P (a block) is Python, a dict or set display: write `$ { … }` there.
+
+`${ L }` captures like `$(L)` but in the current context, as ksh93's and bash 5.3's `${ cmd; }` (2026-11-22). It is told apart from `${NAME}` by the whitespace after `{`. It ends at the `}` that matches it (§5.1), and the word around it goes on: `"${ pwd; }/x"`, `${ pwd}/x`, `${ ls }.splitlines()`. It takes no capture flags.
 
 A deferred command is a function: `def deploy(): $ make && git push`.
 
@@ -346,7 +350,7 @@ A word is a run of adjacent parts with no whitespace between them.
 | `$NAME`, `${NAME}` | value of the environment variable as a string, one argument. Error if unset. |
 | `${NAME:-default}` | the value, or `default` when unset or empty |
 | `$?` | the exit status of the last command, as a string |
-| `$(L)` | value of the list `L`, converted by §8.1. Captured text is one argument. |
+| `$(L)`, `${ L }` | value of the list `L`, converted by §8.1. Captured text is one argument. |
 | `@(X)` | value of the Python expression `X`, converted by §8.1 |
 | `*` `?` `[…]` `**` | glob |
 | `~`, `~user` | home directory, at the start of a word and after an unquoted `=` (`NAME=~/x`, `--prefix=~/x`, as in xonsh). A `~name` that starts a word and names no user is an error (quote or escape the `~` to keep it); after an `=` it stays text, and so do bash's `~-`, `~+` and `~N` |
@@ -357,7 +361,11 @@ A word is a run of adjacent parts with no whitespace between them.
 
 `@` is special only in `@(`. Elsewhere it is literal: `user@host`, `@scope/pkg`, `HEAD@{1}`, `curl -d @file` need no quoting (`OPEN-5`).
 
-`(` inside a word is an error, except in `$(`, `@(`, and in the first word of a statement, which it makes P (§2).
+`(` inside a word is an error, except in `$(`, `@(`, in a glob class (below), and in the first word of a statement, which it makes P (§2).
+
+**Brackets match (2026-11-22).** In U text, every `(`, `)`, `[`, `]`, `{`, `}` that is not quoted, escaped, in a comment, in the default of `${NAME:-default}` or inside a glob class must be matched by one of its kind, properly nested (`[{]}` is an error), within its command: one still open at a `;`, `|`, `&&`, `||` or at the closer of the form around it is an error, and so is a closer that matches nothing (`echo }`, `echo a]`, `tr { [`: write `\}`, `'['`). A newline inside an open bracket continues the line, as a blank (`[ -f x` then `]` on the next line). Each form has its own brackets: `$(…)`, `@(…)` and `"…"` hide theirs from the word around them. Once matched, a bracket plays the role its context gives it: `(` opens a group (§4.4) or a form; `[` is a glob class, the command `[` and its last argument `]`, or opens `![`; `{` is a brace expansion (§5.3), a literal pair (`{}`, `{x}`, `HEAD@{1}`, `{{ .Title }}`), a group `{ L }` or `${ L }`. A command name follows the same rule and needs nothing else: `{}` is a command name like any word.
+
+A **glob class** is a `[` and the `]` that ends it in the same piece of bare text, as Python's `fnmatch` reads it: a `]` right after `[` or `[!` is a member (`[]a]`, `[!]a]`). Its content is no bracket, so it may hold `(`, `)`, `{`, `}`, `[` (`*.[(]`, `*[[]*`). It holds no blank, quote, escape, `$`, `@(` or operator. A class whose first member is `]` is an error where a `]` could also end something (directly in `![…]`, and in `$[…]` when it comes, or inside an open `[`): write the command in a group, `![{ ls []a] }]`. `[^…]` and `[[:alpha:]]` are bash classes that `fnmatch` does not know.
 
 A word starting with `$[` (xonsh's uncaptured run) or `@$(` (xonsh's splitting capture) is an error whose hint gives the xoxo form (`cmd` or `$ cmd`; `@($(…).split())`); `@$(` may come back as sugar (§6.4). `@$(` inside a word (`user@$(hostname)`) stays a literal `@` followed by a substitution. A word starting with `![` or `!(` is an error except as the first word of a statement, which is then P (§2): their values are not arguments (§8.1).
 
@@ -372,7 +380,7 @@ A glob in command position is an error.
 | Form | Content |
 |---|---|
 | `'…'` | literal: no escapes, no substitution |
-| `"…"` | `$NAME`, `${NAME}`, `$?`, `$(…)`, `@(…)` are substituted. `\\`, `\"`, `\$`, `\@` and backslash-newline are escapes; any other backslash is kept literally, as in bash. Backquotes are literal. |
+| `"…"` | `$NAME`, `${NAME}`, `$?`, `$(…)`, `${ … }`, `@(…)` are substituted. `\\`, `\"`, `\$`, `\@` and backslash-newline are escapes; any other backslash is kept literally, as in bash. Backquotes are literal. |
 | `'''…'''`, `"""…"""` | as the one-quote form; may contain newlines and the quote character |
 
 One-quote strings may also span lines. Single quotes stay literal as in bash because programs passed as arguments (`jq`, `awk`, `sed`, regexes) rely on it. Double quotes follow bash for the same reason: `"\bfoo"`, `"\d+"`, `"a\|b"` reach the program unchanged.
@@ -392,7 +400,7 @@ For each word, when its command is reached (§3.3), in this order:
 
 Results are never split or expanded again.
 
-Brace expansion follows bash, as the `bracex` library implements it. An unquoted `{` and its matching unquoted `}` with at least one unquoted comma between them, at their own nesting level, give one word per alternative, left to right; alternatives may be empty and may nest: `f{,.bak}` gives `f f.bak`, `{a,b}{1,2}` gives `a1 a2 b1 b2`, `{a,b{c,d}}` gives `a bc bd`. Quotes, escapes, `$(…)`, `@(…)` and `${…}` hide the `{`, `,` and `}` inside them, and an alternative may hold them: `{a,"b c",$X}`. `{X..Y}` and `{X..Y..S}` are sequences of integers (`{5..1}`, `{1..10..2}`; a leading zero pads every number to the widest, `{01..10}`) or of single letters of the same case (`{a..e}`). Any other brace is literal (`{}`, `{x}`, `HEAD@{1}`, an unmatched `{` or `}`) and the braces inside it still expand: `{x{a,b}}` gives `{xa} {xb}`. Where `bracex` differs from bash, xoxo follows `bracex` (a step of 0 counts as 1). A word whose braces would give more than 1000 words is an error.
+Brace expansion follows bash, as the `bracex` library implements it. An unquoted `{` and its matching unquoted `}` with at least one unquoted comma between them, at their own nesting level, give one word per alternative, left to right; alternatives may be empty and may nest: `f{,.bak}` gives `f f.bak`, `{a,b}{1,2}` gives `a1 a2 b1 b2`, `{a,b{c,d}}` gives `a bc bd`. Quotes, escapes, `$(…)`, `@(…)` and `${…}` hide the `{`, `,` and `}` inside them, and an alternative may hold them: `{a,"b c",$X}`. `{X..Y}` and `{X..Y..S}` are sequences of integers (`{5..1}`, `{1..10..2}`; a leading zero pads every number to the widest, `{01..10}`) or of single letters of the same case (`{a..e}`). An unmatched brace is an error (§5.1): `\{a,b` gives `{a,b`. Any other pair of braces is literal (`{}`, `{x}`, `HEAD@{1}`) and the braces inside it still expand: `{x{a,b}}` gives `{xa} {xb}`. Where `bracex` differs from bash, xoxo follows `bracex` (a step of 0 counts as 1). A word whose braces would give more than 1000 words is an error.
 
 Each word that brace expansion gives then goes through steps 2–4 on its own: `~` starts a word again (`{~,/tmp}/x`), and only the words that hold a glob are globbed. In a word without braces each glob needs a match, an `@(list)` alternative included. In a word with a brace expansion a glob with no match is dropped (`*.{py,md}` with `a.py` and no `.md` file gives `a.py`), and the word is an error only when none of its globs matches (`*.{zz,yy}`: "no match for '*.zz', '*.yy'"; a quoted or glob-free alternative does not count). With `config.failglob = False`, a glob with no match is passed as typed, as in bash and xonsh (`*.{py,md}` gives `a.py *.md`, in the order of the alternatives). A brace expansion is an error in command position (as a glob) and as a redirection target (a target is one word); in the value of `NAME=value` before a command it is literal, as in bash.
 
@@ -421,7 +429,7 @@ P is Python (the version of the running interpreter) plus the operators of §3 a
 | Form | Value |
 |---|---|
 | `$ L` | where allowed (§7): the value of `L` (§4.1) |
-| `$(L)`, `![L]`, `!(p)` | §4.1 |
+| `$(L)`, `${ L }`, `![L]`, `!(p)` | §4.1 |
 | `$NAME` | environment variable, as the typed Python value held by the runtime (`$PATH` is a list). Assignable and deletable. |
 | `$?` | the `Result` of the last command |
 
@@ -465,7 +473,7 @@ All value pipes are at one level, left associative (`OPEN-G`): `jq . <| data |> 
 
 From Coconut: partial application `f$(x)` and iterator slicing `x$[a:b]` (they collide with `$(` and `$[`). Left for later, compatible with this design: starred and none-aware pipes, composition `..`, none-aware operators, implicit lambdas `(=> _ + 1)`. Not planned: implicit application `f x`, operator functions, pattern matching, `data`, `where`, tail call optimization.
 
-From xonsh: `![…]` and `!(…)` are xoxo forms, with fixed capture rules instead of xonsh's (§4.3); `@$(…)` may come back later as sugar and is reserved meanwhile; `$[…]` is an error (§5.1). `docs/differences_from_xonsh.md` lists every difference from xonsh visible to a user. `! (…)` with a space is a negated group. Not planned: `${expr}`, macros, `?`/`??` help suffixes, backquote globs, `p"…"` path strings, `and`/`or` between commands, decorator aliases (§2), the `e>o` family of redirections (errors, §5.4), extended globs (`*.@(py|md)`: `@(` is always Python; use braces or one glob per pattern).
+From xonsh: `![…]` and `!(…)` are xoxo forms, with fixed capture rules instead of xonsh's (§4.3); `@$(…)` may come back later as sugar and is reserved meanwhile; `$[…]` is an error (§5.1). `docs/differences_from_xonsh.md` lists every difference from xonsh visible to a user. `! (…)` with a space is a negated group. Not planned: `${expr}` (`${ L }` with a space is a capture, §4.4), macros, `?`/`??` help suffixes, backquote globs, `p"…"` path strings, `and`/`or` between commands, decorator aliases (§2), the `e>o` family of redirections (errors, §5.4), extended globs (`*.@(py|md)`: `@(` is always Python; use braces or one glob per pattern).
 
 ### 6.5 The session object `@.`
 
@@ -490,7 +498,7 @@ All rules apply to unquoted text outside brackets opened in the region.
 - `|>`, `|$ `, `<|`
 - `&&`, `||`
 - `;`, a standalone `&`, end of line
-- the `)` closing the enclosing `$(`, `!(`, `@(` or group, or the `]` closing the enclosing `![`
+- the `)` closing the enclosing `$(`, `!(`, `@(` or group, the `]` closing the enclosing `![`, or the word `}` closing the enclosing `{ … }` or `${ … }` (§4.4)
 - in the header of a compound statement: a `:` followed by whitespace or end of line
 
 Nothing else ends it. `,`, `==`, `and`, `in`, `is`, `>`, `]`, `}` are command text:
@@ -503,7 +511,7 @@ if $ whoami |> it == "root":
 
 So that a Python word is never an argument by mistake, a word that Python could read as the rest of the line (`and`, `or`, `not`, `in`, `is`, `if`, `else`, `elif`, `except`, `except*`, `finally`, `as`) cannot start an unquoted word of a `$ ` command that follows Python code on its line: after a header colon, in a header, as an operand. `if $ echo and True:` and `if a: $ rm x else: y()` are errors; quote the word (`"and"`) or write the command as `![…]`. The word's unquoted start is what counts: `and$(f)` is refused, `android` and `-and` pass. Other keywords stay words (`if a: $ type ls`), and after `;` the rule does not apply.
 
-Inside `![…]`, unquoted `[` and `]` nest, so a `]` ends the form only when every `[` opened inside it is closed: `![[ -f x ]]`, `![ls *.[ch]]`.
+Inside `![…]`, `[` and `]` match (§5.1), so a `]` ends the form only when every `[` opened inside it is closed: `![[ -f x ]]`, `![ls *.[ch]]`.
 
 **P text** follows Python's grammar. Scanning left to right, it continues until `|$ `, `&&` or `||`, after which the text is U, or until `;`, a `&` not followed by an operand, end of line, or a closing bracket of the enclosing code. Inside it `|`, `&`, `<`, `>` are Python operators.
 
@@ -587,7 +595,7 @@ A `Result` displays compactly: `<returncode=0>`, `<returncode=1 err='…'>`.
 
 - Source text is UTF-8. A file or standard input that is not gets one error line naming the line and the byte, and status 2.
 - `#` starts a comment in both modes (at the start of a word in U).
-- U text continues on the next line after a trailing `|`, `|&`, `|>`, `|$`, `<|`, `&&`, `||` or backslash, and inside an unclosed quote, `$(`, `![`, `!(`, `@(` or group.
+- U text continues on the next line after a trailing `|`, `|&`, `|>`, `|$`, `<|`, `&&`, `||` or backslash, and inside an unclosed quote, `$(`, `${ `, `![`, `!(`, `@(`, group (`( … )`, `{ … }`) or bracket of a word (`[`, `{`, §5.1). A comment may end a line that goes on (`ls | # c`).
 - P follows Python's rules, plus continuation after the same trailing operators (except `|`).
 - Blocks use Python's indentation rules; continuation lines are exempt. After a line of nested headers, an indented block belongs to the innermost one and is indented past its column (§2).
 
@@ -598,7 +606,7 @@ Because of rule 1, the completer knows its position from the text before the cur
 
 | Position | Candidates |
 |---|---|
-| U, command position (statement start, after `$ `, `$(`, `![`, `!(`, `(`, `\|`, `\|&`, `\|$ `, `&&`, `\|\|`, after a flag word) | commands, aliases |
+| U, command position (statement start, after `$ `, `$(`, `${ `, `![`, `!(`, `(`, `{ `, `\|`, `\|&`, `\|$ `, `&&`, `\|\|`, after a flag word) | commands, aliases |
 | right after `$(-`, `![-`, `!(-` | capture flags |
 | U, argument position | external completers (carapace, fish, bash), paths |
 | after `$` | environment variables |
@@ -627,7 +635,9 @@ Each construct is defined by the Python below. `run`, `capture`, `subshell`, `de
 | `f <\| x` | `f(X)` |
 | `$ L`, `![L]` | `L` |
 | `$(L)` | `capture(lambda: L)` |
+| `${ L }` | `capture(lambda: L)`, without the subshell |
 | `( L )` | `with subshell(): L` |
+| `{ L }` | `L` |
 | `( L ) > f` | `with subshell(), destination(open(f, "w")): L` |
 | `$?` | `last_result()` |
 | `$NAME` | `env["NAME"]` |
@@ -721,4 +731,4 @@ Settled so far: eager evaluation, no deferred command objects; open forms switch
 
 A pass on the spelling of `|$` is planned once its semantics are agreed.
 
-Candidates left out: a `glob()` helper or word-list form for P, a `lines` helper, `$'…'`, process substitution `<(…)`, streaming P stages, path literals, `{ …; }` grouping, groups as stages of a pipeline, captures in the middle of a pipeline.
+Candidates left out: a `glob()` helper or word-list form for P, a `lines` helper, `$'…'`, process substitution `<(…)`, streaming P stages, path literals, groups as stages of a pipeline, captures in the middle of a pipeline.

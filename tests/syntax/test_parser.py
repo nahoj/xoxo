@@ -70,7 +70,31 @@ def test_structure_of_a_statement() -> None:
 
 # (text, message, span of the error)
 ERRORS = [
-    ("{ a; }", "`{ …; }` grouping: not implemented yet", (0, 1)),
+    ("{ a", "unclosed `{`", (0, 1)),
+    ("{ a; b", "unclosed `{`", (0, 1)),
+    ("{ a; }}", "unmatched `}`", (6, 7)),
+    ("echo $( { a ) }", "unexpected `)`", (12, 13)),  # not the `)` of `$(`
+    ("x = f(${ a ) })", "unexpected `)`", (11, 12)),
+    ("{ }", "missing command", (0, 3)),
+    ("{;}", "unclosed `{`", (0, 1)),  # a group needs a space after `{`
+    ("{a; }", "unclosed `{`", (0, 1)),
+    ("{ echo }; }", "unmatched `}`", (10, 11)),
+    ("echo }", "unmatched `}`", (5, 6)),
+    ("echo a]", "unmatched `]`", (6, 7)),
+    ("tr { [", "unclosed `{`", (3, 4)),
+    ("echo [a; b]", "unclosed `[`", (5, 6)),  # brackets close in their command
+    ("echo $(echo [)", "unclosed `[`", (12, 13)),
+    ("echo [a}", "unexpected `}`", (7, 8)),
+    ("x = ![ls []a]]", "a glob class that starts with `]` is ambiguous here", (9, 13)),
+    ("echo [ x []] ]", "a glob class that starts with `]` is ambiguous here", (9, 12)),
+    ("{ a & }", "`&` is not allowed inside `{ … }`", (4, 5)),
+    ("{ a } b", "a group takes redirections, not arguments", (6, 7)),
+    ("{ a } | b", "a group cannot be part of a pipeline", (0, 5)),
+    ("! { a; }", "`! { … }`: not implemented yet", (2, 3)),
+    ("x = ${ ls |> len }", "`${ … }` must end in a command, not Python code", (7, 17)),
+    ("x = ${ }", "missing command", (4, 8)),
+    ("echo ${ a", "unclosed `${`", (5, 7)),
+    ("j = !({ a; })", "`!(…)` holds one pipeline of commands", (6, 12)),
     ("ls 'x", "unclosed quote", (3, 4)),
     ("ls 'a\nb", "unclosed quote", (3, 4)),
     ("ls '''x'", "unclosed quote", (3, 6)),
@@ -95,9 +119,6 @@ ERRORS = [
     ("x = $(a ;; b)", "empty statement", (9, 10)),
     ("x = $(; a)", "empty statement", (6, 7)),
     ("x = $(a &&", "missing command after `&&`", (8, 10)),
-    ("x = ![a; b]", "`![…]` holds one list", (9, 10)),
-    ("x = ![a\nb]", "`![…]` holds one list", (8, 9)),
-    ("x = ![a\n# c\nb]", "`![…]` holds one list", (12, 13)),
     ("x = ![a ;; b]", "empty statement", (9, 10)),
     ("echo @()", "empty `@()`", (5, 8)),
     ("echo @( )", "empty `@()`", (5, 9)),
@@ -114,7 +135,7 @@ ERRORS = [
         (0, 2),
     ),  # the scanner starts no U statement
     ("{1} @( \\\n![-o  it ) not ", "unexpected `not`", (20, 23)),  # no token kind names
-    ("@( |$  a ; it $( ]", "unexpected `;`", (9, 10)),
+    ("@( |$  a ; it $( ]", "unmatched `]`", (17, 18)),  # the scanner's error first
     ("a && && b", "missing command after `&&`", (2, 4)),
     ("a && @ x && b", "`@ X` must be the last operand", (9, 11)),
     ("a && @ x || b", "`@ X` must be the last operand", (9, 11)),
@@ -184,8 +205,8 @@ def test_errors(text: str, message: str, span: tuple[int, int]) -> None:
 @pytest.mark.parametrize(
     "text",
     ["a 2>&1 | b", "a < f | b > g", "a > f 2>&1", "a 2>&1 > f", "a 2> f |& b",
-     "a 2> f 1>&2", "[ -f x ]", "[[ x", "ls a~b", "echo a[ b]", "echo ]", "echo []", "~/bin/x",
-     "'*' a", "\\* a", '"?" a', "ls *.py", "A=*.py ls", "./a[b"],
+     "a 2> f 1>&2", "[ -f x ]", "[[ x ]]", "ls a~b", "echo a[ b]", "echo \\]", "echo []", "~/bin/x",
+     "'*' a", "\\* a", '"?" a', "ls *.py", "A=*.py ls", "./a\\[b"],
 )  # fmt: skip
 def test_text_that_can_be_a_command(text: str) -> None:
     assert parse(SourceFile("t", text))
@@ -268,6 +289,12 @@ OPEN_TABLE = [
     ("x = ![ls # c\n]", '(module "x = " (result (ulist:result (pipe (cmd ls)))))'),
     ("x = ![ls\n# c\n]", '(module "x = " (result (ulist:result (pipe (cmd ls)))))'),
     ("x = ![\nls\n]", '(module "x = " (result (ulist:result (pipe (cmd ls)))))'),
+    ("x = ![a; b]",
+     '(module "x = " (result (ulist:result (pipe (cmd a))) (ulist:result (pipe (cmd b)))))'),
+    ("x = ![a\n# c\nb;]",
+     '(module "x = " (result (ulist:result (pipe (cmd a))) (ulist:result (pipe (cmd b)))))'),
+    ("x = ![-o a\n  b && c]",
+     '(module "x = " (result out (ulist:result (pipe (cmd a))) (ulist:result (and (pipe (cmd b)) (pipe (cmd c))))))'),
     ("x = $(ls\n# c\nb)",
      '(module "x = " (capture (ulist:capture (pipe (cmd ls))) (ulist:capture (pipe (cmd b)))))'),
     ("x = $(# c\nls)", '(module "x = " (capture (ulist:capture (pipe (cmd ls)))))'),
@@ -343,6 +370,42 @@ GROUP_TABLE = [
      '(module "if " (ulist:open (pipe (group (ulist:group (and (pipe (cmd cd x)) (pipe (cmd make))))))) ": y()")'),
     ("(a) > f 2> g",
      "(module (ulist (pipe (group (ulist:group (pipe (cmd a))) (redir 1 > f) (redir 2 > g)))))"),
+    # `{ L }` (2026-11-22): a group in the current context, closed by a word `}`
+    ("{ cd src; make; } > log",
+     "(module (ulist (pipe (block (ulist:group (pipe (cmd cd src))) (ulist:group (pipe (cmd make))) (redir 1 > log)))))"),
+    ("{ a\nb }", "(module (ulist (pipe (block (ulist:group (pipe (cmd a))) (ulist:group (pipe (cmd b)))))))"),
+    ("{ a; b;}", "(module (ulist (pipe (block (ulist:group (pipe (cmd a))) (ulist:group (pipe (cmd b)))))))"),
+    ("{ echo a}", "(module (ulist (pipe (block (ulist:group (pipe (cmd echo a)))))))"),
+    ("{ ls |> f}", '(module (ulist (pipe (block (ulist:group (pregion expr (pipe (cmd ls)) " " |> " f"))))))'),
+    ("{ echo [ a ] {x} }", "(module (ulist (pipe (block (ulist:group (pipe (cmd echo [ a ] {x})))))))"),
+    ("x = ![{ ls []a] }]", '(module "x = " (result (ulist:result (pipe (block (ulist:group (pipe (cmd ls []a]))))))))'),
+    ("x = ![ls *.[ch] [(] [{]]",
+     '(module "x = " (result (ulist:result (pipe (cmd ls *.[ch] [(] [{])))))'),  # a glob class escapes its content
+    ("echo [ -f x # c\n  ]", "(module (ulist (pipe (cmd echo [ -f x ]))))"),  # a newline in brackets goes on
+    ("ls | # c\nwc", "(module (ulist (pipe (cmd ls) (cmd wc))))"),
+    ("echo ${X:-a]}", "(module (ulist (pipe (cmd echo (word ${X:-a]})))))"),  # the default is not matched
+    ("{}", "(module (ulist (pipe (cmd {}))))"),  # a command name like any word
+    ("{ { a; }; b }",
+     "(module (ulist (pipe (block (ulist:group (pipe (block (ulist:group (pipe (cmd a)))))) (ulist:group (pipe (cmd b)))))))"),
+    ("{ a; } && { b; }",
+     "(module (ulist (and (pipe (block (ulist:group (pipe (cmd a))))) (pipe (block (ulist:group (pipe (cmd b))))))))"),
+    ("x |$ { cat; echo z }",
+     '(module (ulist (pregion expr (pipe (cmd x)) " " |$ (rhs (pipe (block (ulist:group (pipe (cmd cat))) (ulist:group (pipe (cmd echo z)))))))))'),
+    ("{ a | b } |> f", '(module (ulist (pregion expr (pipe (block (ulist:group (pipe (cmd a) (cmd b))))) " " |> " f")))'),
+    ("r = ![{ a; b }]",
+     '(module "r = " (result (ulist:result (pipe (block (ulist:group (pipe (cmd a))) (ulist:group (pipe (cmd b))))))))'),
+    ("x = $( { a; } )", '(module "x = " (capture (ulist:capture (pipe (block (ulist:group (pipe (cmd a))))))))'),
+    ("echo { b }", "(module (ulist (pipe (cmd echo { b }))))"),  # not at command position
+    ("{x}", "(module (ulist (pipe (cmd {x}))))"),
+    # `${ L }` (2026-11-22): `$(L)` in the current context
+    ("x = ${ cd /; pwd; }",
+     '(module "x = " (capture-here (ulist:capture (pipe (cmd cd /))) (ulist:capture (pipe (cmd pwd)))))'),
+    ("echo ${ a; }", "(module (ulist (pipe (cmd echo (word (capture-here (ulist:capture (pipe (cmd a)))))))))"),
+    ('echo "<${ a; b }>"',
+     '(module (ulist (pipe (cmd echo (word "<" dq(capture-here (ulist:capture (pipe (cmd a))) (ulist:capture (pipe (cmd b)))) ">")))))'),
+    ("echo x${ a; }", "(module (ulist (pipe (cmd echo (word x (capture-here (ulist:capture (pipe (cmd a)))))))))"),
+    ("x = f(${ a })", '(module "x = f(" (capture-here (ulist:capture (pipe (cmd a)))) ")")'),
+    ("echo ${HOME}", "(module (ulist (pipe (cmd echo (word $HOME)))))"),
 ]  # fmt: skip
 
 
@@ -682,12 +745,6 @@ SUBST_TABLE = [
 )
 def test_python_text(text: str, expected: str) -> None:
     assert p(text) == expected
-
-
-def test_a_result_form_with_two_lists_has_a_hint() -> None:
-    with pytest.raises(XoxoSyntaxError) as raised:
-        parse(SourceFile("t", "x = ![a; b]"))
-    assert raised.value.diagnostic.hint == "use `$(…)` or a group"
 
 
 def test_a_file_default_of_p_is_the_default_of_the_module() -> None:

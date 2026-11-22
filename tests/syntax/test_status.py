@@ -135,6 +135,16 @@ STATUS_TABLE = [
     ("echo ${", X),
     ("x=5", X),
     ("(a))", X),
+    ("{ a; }", C),
+    ("{ a }", C),
+    ("{ a;", I),
+    ("{ a; b }x", C),  # `x` is an argument: the parser's error
+    ("echo [ -f x", I),  # a newline in brackets goes on (2026-11-22)
+    ("echo [a; b]", X),
+    ("echo }", X),
+    ("echo ${ a", I),
+    ("echo ${ a; }", C),
+    ('echo "${ a; }"', C),
     ("x = (1]", X),
     ("x = 'abc\ny", X),
     ("x = 'abc", X),
@@ -144,7 +154,7 @@ STATUS_TABLE = [
     ("make &>", X),
     ("make -j8 2> ", X),
     ("a, b = 1, 2", X),
-    ("{ a; }", X),
+    ("{a; }", X),  # `{a` leaves a `{` open at the `;`
     ("ls &1", X),
     ("x = 1 && y", X),
     ("if x:\n    echo $", X),

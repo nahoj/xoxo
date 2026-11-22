@@ -44,8 +44,10 @@ ROWS = [
     # no lastpipe, no `read`: the last stage in the shell is `|>`
     ("echo hi | read x", "", 127, "read: command not found"),
     ("x = $(echo hi)\n@ print(x)", "hi\n", 0, ""),
-    # brace expansion follows bash, not OSH's all-or-nothing
-    ("echo {a,b}{", "a{ b{\n", 0, ""),
+    # brace expansion follows bash, not OSH's all-or-nothing (an unescaped unmatched
+    # `{` is an error since 2026-11-22: brackets match in U)
+    ("echo {a,b}\\{", "a{ b{\n", 0, ""),
+    ("echo {a,b}{", "", 1, "unclosed `{`"),
     # no extended globs: the error says what to write
     ("echo *.@(py|md)", "", 1, "hint: xoxo has no extended globs"),
 ]

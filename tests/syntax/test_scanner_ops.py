@@ -88,7 +88,26 @@ REDIRECTIONS = [
     ("a <(b)", f"{S} W_TEXT[a] ERROR[<(] W_TEXT[b] ERROR[)]"),
     ("a >(b)", f"{S} W_TEXT[a] ERROR[>(] W_TEXT[b] ERROR[)]"),
     ("a `b`", f"{S} W_TEXT[a] ERROR[`] W_TEXT[b] ERROR[`]"),
-    ("{ a; }", f"{S} ERROR[{{] W_TEXT[a] SEMI[;] {S} W_TEXT[}}]"),
+    # `{ L }` and `${ L }` (2026-11-22): `}` closes as a whole word
+    ("{ a; }", f"{S} BRACE_OPEN[{{] W_TEXT[a] SEMI[;] CLOSE[}}]"),
+    ("{ a }", f"{S} BRACE_OPEN[{{] W_TEXT[a] CLOSE[}}]"),
+    ("{ a }x }", f"{S} BRACE_OPEN[{{] W_TEXT[a] CLOSE[}}] W_TEXT[x] ERROR[}}]"),
+    ("{ a b} }", f"{S} BRACE_OPEN[{{] W_TEXT[a] W_TEXT[b] CLOSE[}}] ERROR[}}]"),
+    ("{ a {b} }", f"{S} BRACE_OPEN[{{] W_TEXT[a] W_TEXT[{{b}}] CLOSE[}}]"),
+    ("echo [a\nb]", f"{S} W_TEXT[echo] W_TEXT[[a] CONT[\\n] W_TEXT[b]]"),
+    ("echo *.[(]x", f"{S} W_TEXT[echo] W_TEXT[*.[(]x]"),
+    ("{ a; }> f", f"{S} BRACE_OPEN[{{] W_TEXT[a] SEMI[;] CLOSE[}}] REDIR[>] W_TEXT[f]"),
+    ("{a; }", f"{S} W_TEXT[{{a] ERROR[{{] SEMI[;] {S} ERROR[}}]"),
+    ("{;", f"{S} W_TEXT[{{] ERROR[{{] SEMI[;]"),
+    ("echo { a }", f"{S} W_TEXT[echo] W_TEXT[{{] W_TEXT[a] W_TEXT[}}]"),
+    ("echo a }", f"{S} W_TEXT[echo] W_TEXT[a] ERROR[}}]"),
+    ("echo ${ a; }", f"{S} W_TEXT[echo] CSUBST_OPEN[${{] W_TEXT[a] SEMI[;] CLOSE[}}]"),
+    ("echo ${ a }/x", f"{S} W_TEXT[echo] CSUBST_OPEN[${{] W_TEXT[a] CLOSE[}}] W_TEXT[/x]"),
+    ("echo ${ a b}x", f"{S} W_TEXT[echo] CSUBST_OPEN[${{] W_TEXT[a] W_TEXT[b] CLOSE[}}] W_TEXT[x]"),
+    ("echo ${HOME}", f"{S} W_TEXT[echo] VAR_BRACED[${{HOME}}]"),
+    ('echo "${ a; }/x"', f"{S} W_TEXT[echo] DQ_OPEN[\"] CSUBST_OPEN[${{] W_TEXT[a] SEMI[;] CLOSE[}}] DQ_TEXT[/x] DQ_CLOSE[\"]"),
+    ("{ x |$ cat }", f"{S} BRACE_OPEN[{{] W_TEXT[x] UPIPE[|$] W_TEXT[cat] CLOSE[}}]"),
+    ("{ $(a }) }", f"{S} BRACE_OPEN[{{] SUBST_OPEN[$(] W_TEXT[a] ERROR[}}] CLOSE[)] CLOSE[}}]"),
 ]  # fmt: skip
 
 

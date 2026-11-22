@@ -106,13 +106,16 @@ class ULowering:
         return folded
 
     def capture(self, node: Capture) -> ast.Call:
-        """`$(A; B)` as `O.capture(lambda: A, lambda: B)`; no `await`, `yield` or `:=`
-        in the lists."""
-        thunks = self._thunks(node.body, "`$(…)`", checked=False)
+        """`$(A; B)` as `O.capture(lambda: A, lambda: B)`, `${ A }` with
+        `subshell=False`; no `await`, `yield` or `:=` in the lists."""
+        form = "`$(…)`" if node.subshell else "`${ … }`"
+        thunks = self._thunks(node.body, form, checked=False)
         keywords: list[ast.keyword] = []
         if node.streams != STDOUT:
             streams = ast.Constant(_STREAMS[node.streams])
             keywords.append(ast.keyword("streams", streams))
+        if not node.subshell:
+            keywords.append(ast.keyword("subshell", ast.Constant(False)))
         return self.at(call(abi.CAPTURE, thunks, keywords), node.span)
 
     def job(self, node: JobForm) -> ast.Call:
@@ -129,14 +132,15 @@ class ULowering:
         return self.at(call(abi.START, [cmds], keywords), span)
 
     def result(self, node: ResultForm) -> ast.Call:
-        """`![L]` as `O.result(lambda: L)`, `![-oe L]` with `capture='both'`: not a
-        subshell, and the list is not checked (a `Result` never raises)."""
-        (thunk,) = self._thunks((node.body,), "`![…]`", checked=False)
+        """`![A; B]` as `O.result(lambda: A, lambda: B)`, `![-oe L]` with
+        `capture='both'`: not a subshell, and the lists are not checked (a `Result`
+        never raises)."""
+        thunks = self._thunks(node.body, "`![…]`", checked=False)
         keywords: list[ast.keyword] = []
         if node.streams:
             capture = ast.Constant(_STREAMS[node.streams])
             keywords.append(ast.keyword("capture", capture))
-        return self.at(call(abi.RESULT, [thunk], keywords), node.span)
+        return self.at(call(abi.RESULT, thunks, keywords), node.span)
 
     def _thunks(
         self, lists: tuple[UList, ...], what: str, *, checked: bool
@@ -158,10 +162,11 @@ class ULowering:
         capture: str = "",
         stdin: ast.expr | None = None,
     ) -> ast.Call:
-        """`( A ; B ) > f` as `O.subshell(lambda: A, lambda: B, redirects=[…])`; the
-        lists are checked when the statement that holds the group is (A§9.5). As a
-        stage of a chain it also takes the value of `<|`/`|$` (``stdin``, evaluated
-        before the redirect targets) and the ``capture`` of a value that is read."""
+        """`( A ; B ) > f` as `O.subshell(lambda: A, lambda: B, redirects=[…])`, `{ A ;
+        B }` as `O.block(…)`; the lists are checked when the statement that holds the
+        group is (A§9.5). As a stage of a chain it also takes the value of `<|`/`|$`
+        (``stdin``, evaluated before the redirect targets) and the ``capture`` of a
+        value that is read."""
         thunks = self._thunks(group.body, "a group", checked=checked)
         keywords: list[ast.keyword] = []
         if stdin is not None:
@@ -173,7 +178,8 @@ class ULowering:
             keywords.append(ast.keyword("redirects", redirects))
         if capture:
             keywords.append(ast.keyword("capture", ast.Constant(capture)))
-        return self.at(call(abi.SUBSHELL, thunks, keywords), group.span)
+        name = abi.SUBSHELL if group.subshell else abi.BLOCK
+        return self.at(call(name, thunks, keywords), group.span)
 
     def _operand(self, operand: PRegion, *, checked: bool) -> ast.expr:
         """A plain pipeline runs; a chain is a Python expression with the pipeline as

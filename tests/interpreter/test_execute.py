@@ -45,11 +45,11 @@ def test_exit_status() -> None:
 
 def test_syntax_error_is_reported(capsys: pytest.CaptureFixture[str]) -> None:
     backend, session = make()
-    assert run(session, "ok\n{ a; }") == 1
+    assert run(session, "ok\n! (a)") == 1
     assert backend.started == []
     err = capsys.readouterr().err
-    assert err.startswith('  File "<test>", line 2\n    { a; }\n')
-    assert err.endswith("xoxo: `{ …; }` grouping: not implemented yet\n")
+    assert err.startswith('  File "<test>", line 2\n    ! (a)\n')
+    assert err.endswith("xoxo: `! ( … )`: not implemented yet\n")
 
 
 def test_other_exceptions_show_a_trimmed_traceback(
@@ -99,7 +99,7 @@ AFTER_ERRORS = [
     (["@ 1/0"], "<returncode=1>"),  # a run-time error that is not a command's
     (["true", "@ 1/0"], "<returncode=1>"),
     (["true", "echo $UNSET_XOXO_VARIABLE"], "<returncode=1>"),  # an expansion error
-    (["true", "{ a; }"], "<returncode=0>"),  # a syntax error ran nothing
+    (["true", "! (a)"], "<returncode=0>"),  # a syntax error ran nothing
     (["@ import nosuchmodule_xoxo"], "<returncode=1>"),
 ]
 
@@ -217,7 +217,7 @@ def test_source_a_xo_file_with_a_syntax_error_has_no_hint(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _, session = make()
-    (tmp_path / "f.xo").write_text("{ a; }\n")
+    (tmp_path / "f.xo").write_text("! (a)\n")
     assert source_file(session, [str(tmp_path / "f.xo")]) == 1
     assert "hint:" not in capsys.readouterr().err
 
@@ -305,7 +305,7 @@ def test_source_xoxo_runs_a_sh_file_as_xoxo_with_no_hint(
     (tmp_path / "f.sh").write_text("Y = 3\n")
     assert source_xoxo(session, [str(tmp_path / "f.sh")]) == 0
     assert session.namespace["Y"] == 3
-    (tmp_path / "g").write_text("{ a; }\n")
+    (tmp_path / "g").write_text("! (a)\n")
     assert source_xoxo(session, [str(tmp_path / "g")]) == 1
     assert "hint:" not in capsys.readouterr().err
     assert backend.started == []

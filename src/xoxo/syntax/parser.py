@@ -50,7 +50,16 @@ from xoxo.syntax.nodes import (
 from xoxo.syntax.redirect_rules import refused_redirect
 from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile, Span
-from xoxo.syntax.tokens import PAREN_OPENERS, Frame, Mode, QuoteFrame, Tok, Token
+from xoxo.syntax.tokens import (
+    BRACE_OPENERS,
+    PAREN_OPENERS,
+    Frame,
+    Mode,
+    QuoteFrame,
+    Tok,
+    Token,
+    UListFrame,
+)
 
 # What the user sees for a token kind the parser does not handle yet.
 _NOT_IMPLEMENTED = {
@@ -70,6 +79,7 @@ _WORD_START = frozenset(
     {
         Tok.W_TEXT, Tok.W_ESC, Tok.W_SQ, Tok.W_TSQ, Tok.DQ_OPEN, Tok.VAR,
         Tok.VAR_BRACED, Tok.VAR_DEFAULT, Tok.STATUS, Tok.SUBST_OPEN, Tok.PSUBST_OPEN,
+        Tok.CSUBST_OPEN,
     }
 )  # fmt: skip
 # After these, a `;` has no statement before it.
@@ -98,7 +108,8 @@ _U_ENDS = _TAIL_ENDS | {Tok.PY_CLOSE}
 # The list contexts whose last operand must end in a command.
 _VALUE_FORMS = frozenset({"capture", "result", "job"})
 # The closer of each form that takes capture flags.
-_CLOSERS_OF = {"$(": ")", "![": "]", "!(": ")", "(": ")"}
+_CLOSERS_OF = {"$(": ")", "![": "]", "!(": ")", "(": ")", "${ ": " }", "{ ": " }"}
+_GROUP_OPENERS = frozenset({Tok.GROUP_OPEN, Tok.BRACE_OPEN})
 _STREAM_FLAGS: dict[str, Literal["out", "err"]] = {"o": "out", "e": "err"}
 # Tokens of Python text that stay as they are in the source.
 _P_TEXT = frozenset(
@@ -113,12 +124,26 @@ def parse(src: SourceFile, *, default: Mode = Mode.U) -> Module:
     """Parse ``src`` into a ``Module``; raises ``XoxoSyntaxError``."""
     result = scan(src, default=default)
     # Errors found after the fact come later in the list than the ones after them.
-    errors = [*result.diagnostics, *_unclosed_quotes(result.stack)]
+    errors = [
+        *result.diagnostics,
+        *_unclosed_quotes(result.stack),
+        *_unclosed_brackets(result.stack),
+    ]
     if errors:
         raise XoxoSyntaxError(min(errors, key=lambda d: d.span.start), src)
     tokens = result.tokens
-    # Continuations only join lines; the parser does not need them.
-    significant = [t for t in tokens if t.kind is not Tok.CONT]
+    # Continuations only join lines; the parser does not need them, nor a comment
+    # that ends a line that goes on (`ls | # c`, `[ -f x # c`, 2026-11-22).
+    significant = [
+        t
+        for i, t in enumerate(tokens)
+        if t.kind is not Tok.CONT
+        and not (
+            t.kind is Tok.COMMENT
+            and i + 1 < len(tokens)
+            and tokens[i + 1].kind is Tok.CONT
+        )
+    ]
     return _Parser(src, significant, default).module()
 
 
@@ -128,6 +153,22 @@ def _unclosed_quotes(stack: list[Frame]) -> list[Diagnostic]:
         Diagnostic(Span(f.start, f.start + len(f.closer)), "unclosed quote")
         for f in stack
         if isinstance(f, QuoteFrame)
+    ]
+
+
+def _unclosed_brackets(stack: list[Frame]) -> list[Diagnostic]:
+    """A `[` or `{` of a U word left open at the end of a whole text (A§7.5)."""
+    return [
+        Diagnostic(
+            Span(start, start + 1),
+            f"unclosed `{char}`",
+            "a group is `{ cmd; … }`, with a space after the `{`"
+            if command_word
+            else f"close it, or quote or escape it: `\\{char}`",
+        )
+        for f in stack
+        if isinstance(f, UListFrame)
+        for char, start, command_word in f.brackets
     ]
 
 
@@ -238,7 +279,7 @@ class _Parser:
                 case Tok.JOB_OPEN:
                     pieces.hole(self._job_form())
                     continue
-                case Tok.SUBST_OPEN:
+                case Tok.SUBST_OPEN | Tok.CSUBST_OPEN:
                     self.i += 1
                     capture = self._capture(token, in_dq=False)
                     pieces.hole(Hole(capture.span, capture))
@@ -401,13 +442,9 @@ class _Parser:
         return Hole(ulist.span, ulist)
 
     def _result_form(self) -> Hole:
-        """`![L]`, `![-oe L]`: one list, which `;` or a newline cannot split (A§8)."""
+        """`![L]`, `![A; B]`, `![-oe L]`: lists separated by `;` or newlines (A§8)."""
         streams, body, whole = self._delimited(self._next(), "result")
-        if len(body) > 1:
-            raise self._fail_span(
-                body[1].span, "`![…]` holds one list", "use `$(…)` or a group"
-            )
-        return Hole(whole, ResultForm(whole, body[0], streams))
+        return Hole(whole, ResultForm(whole, body, streams))
 
     def _job_form(self) -> Hole:
         """`!(p)`, `!(-o p)`: one pipeline of commands (A§8)."""
@@ -426,16 +463,22 @@ class _Parser:
         its lists and its whole span, with the closer read. A form with no list, or
         whose closer is missing, is an error."""
         default = STDOUT if context == "capture" else NO_STREAMS
-        streams = self._streams(opener, self._text(opener), default)
+        form = self._form_text(opener)
+        streams = self._streams(opener, form, default)
         lists = self._lists(opener, context)
         self._forms.pop()
         closer = self._peek()
         if closer is None:
-            raise self._fail(opener, f"unclosed `{self._text(opener)}`")
+            raise self._fail(opener, f"unclosed `{form.strip()}`")
         if not lists:
             raise self._fail_span(Span(opener.start, closer.end), "missing command")
         self.i += 1
         return streams, lists, Span(opener.start, closer.end)
+
+    def _form_text(self, opener: Token) -> str:
+        """How the form that ``opener`` starts is named in messages: `$(`, `${ `."""
+        text = self._text(opener)
+        return text + " " if opener.kind in BRACE_OPENERS else text
 
     def _job_pipeline(self, ulist: UList) -> UPipeline:
         """The pipeline of commands that `!(…)` holds: no `&&`, `||`, `@ X`, group,
@@ -578,8 +621,9 @@ class _Parser:
         bang = first if first is not None and first.kind is Tok.BANG else None
         if bang is not None:
             self.i += 1
-            if (group := self._peek()) is not None and group.kind is Tok.GROUP_OPEN:
-                raise self._fail(group, "`! ( … )`: not implemented yet")
+            if (group := self._peek()) is not None and group.kind in _GROUP_OPENERS:
+                shown = "( … )" if group.kind is Tok.GROUP_OPEN else "{ … }"
+                raise self._fail(group, f"`! {shown}`: not implemented yet")
         elements = [self._element(bang or start)]
         joins: list[Literal["|", "|&"]] = []
         while (token := self._peek()) is not None:
@@ -615,19 +659,20 @@ class _Parser:
     def _element(self, previous: Token) -> UCommand | Group:
         """A group where one starts, else a command."""
         token = self._peek()
-        if token is not None and token.kind is Tok.GROUP_OPEN:
+        if token is not None and token.kind in _GROUP_OPENERS:
             return self._group()
         return self._command(previous)
 
     def _group(self) -> Group:
-        """`( L ; L … )` and the redirections after the `)`."""
+        """`( L ; L … )` or `{ L ; L … }` and the redirections after the closer."""
         opener = self._next()
-        self._forms.append("(")
+        form = self._form_text(opener)
+        self._forms.append(form)
         body = self._lists(opener, "group")
         self._forms.pop()
         closer = self._peek()
         if closer is None:
-            raise self._fail(opener, "unclosed `(`")
+            raise self._fail(opener, f"unclosed `{form.strip()}`")
         if not body:
             raise self._fail_span(Span(opener.start, closer.end), "missing command")
         self.i += 1
@@ -638,7 +683,8 @@ class _Parser:
         if token is not None and token.kind in _WORD_START:
             raise self._fail(token, "a group takes redirections, not arguments")
         end = redirects[-1].span.end if redirects else closer.end
-        return Group(Span(opener.start, end), body, tuple(redirects))
+        subshell = opener.kind is Tok.GROUP_OPEN
+        return Group(Span(opener.start, end), body, tuple(redirects), subshell)
 
     def _command(self, previous: Token) -> UCommand:
         """Env assignments and words up to the next operator; ``previous`` is the
@@ -759,7 +805,7 @@ class _Parser:
                 self._double_quoted(parts, token)
             case Tok.PSUBST_OPEN:
                 parts.append(self._py_subst(token, in_dq=False))
-            case Tok.SUBST_OPEN:
+            case Tok.SUBST_OPEN | Tok.CSUBST_OPEN:
                 parts.append(self._capture(token, in_dq=False))
             case Tok.VAR | Tok.VAR_BRACED | Tok.VAR_DEFAULT | Tok.STATUS:
                 parts.append(self._substitution(token, in_dq=False))
@@ -784,7 +830,7 @@ class _Parser:
                     self.i += 1
                     parts.append(self._py_subst(token, in_dq=True))
                     continue
-                case Tok.SUBST_OPEN:
+                case Tok.SUBST_OPEN | Tok.CSUBST_OPEN:
                     self.i += 1
                     parts.append(self._capture(token, in_dq=True))
                     continue
@@ -796,9 +842,11 @@ class _Parser:
             _add(parts, Lit(Span(opener.end, closer.start), "", True, True))
 
     def _capture(self, opener: Token, *, in_dq: bool) -> Capture:
-        """`$(L)` or `$(A; B)` (newlines separate too); the opener is read."""
+        """`$(L)`, `$(A; B)` (newlines separate too) or `${ L }`; the opener is
+        read."""
         streams, lists, whole = self._delimited(opener, "capture")
-        return Capture(whole, lists, in_dq, streams)
+        subshell = opener.kind is Tok.SUBST_OPEN
+        return Capture(whole, lists, in_dq, streams, subshell)
 
     def _lists(
         self, opener: Token, context: Literal["capture", "result", "job", "group"]

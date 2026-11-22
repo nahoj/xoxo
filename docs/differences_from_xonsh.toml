@@ -101,7 +101,7 @@ tag = "agent"
 domain = "modes"
 topic = "Explicit forms"
 xonsh = "`$(…)` `!(…)` `$[…]` `![…]` `@(…)` `@$(…)` `${…}`"
-xoxo = "`$(…)` `![…]` `!(…)` `@(…)`, with capture flags (`$(-e …)`, `![-o …]`); open forms `$ L` and `@ X` (no closing bracket; only where nothing can follow, SPEC §7)"
+xoxo = "`$(…)` `![…]` `!(…)` `@(…)`, with capture flags (`$(-e …)`, `![-o …]`); `${ L }` (bash 5.3's capture without subshell); open forms `$ L` and `@ X` (no closing bracket; only where nothing can follow, SPEC §7)"
 reasons = ["intent"]
 decisions = []
 status = "mvp"
@@ -492,7 +492,7 @@ status = "mvp"
 domain = "words"
 topic = "`${expr}`"
 xonsh = "environment lookup by Python expression; `${...}` is the env object"
-xoxo = "`${NAME}` only; `${NAME:-default}`"
+xoxo = "`${NAME}` only; `${NAME:-default}`; `${ cmd }` with a space is bash 5.3's capture in the current context"
 reasons = ["bash"]
 decisions = []
 status = "mvp"
@@ -578,9 +578,18 @@ status = "mvp"
 domain = "words"
 topic = "Line continuation"
 xonsh = "backslash; brackets"
-xoxo = "backslash; after a trailing `|`, `&&`, `||`, `|>`…; inside quotes and `$(`"
+xoxo = "backslash; after a trailing `|`, `&&`, `||`, `|>`… (a comment may follow); inside quotes, `$(`, and brackets of a word (`[ -f x` then `]`)"
 reasons = ["bash"]
-decisions = []
+decisions = [134]
+status = "mvp"
+
+[[row]]
+domain = "words"
+topic = "Brackets in commands"
+xonsh = "the lexer matches `( [ {` and the xonsh forms on one stack (Python's tokenizer): a closer of the wrong kind is a SyntaxError; `{a,b}` and `(a)` in `![…]` are SyntaxErrors; `\\]` does not escape; `[ -f x ]` inside `![…]` becomes one word `[-fx]`; outside a form an unmatched `]` mangles the line"
+xoxo = "unquoted `( ) [ ] { }` match by kind, nested, within their command; `\\]` and quotes escape; a glob class's content and a `${X:-…}` default do not count; matched brackets keep their bash roles (glob, `[ … ]`, braces, `{}`); an unmatched one is an error everywhere"
+reasons = ["bash", "intent"]
+decisions = [134]
 status = "mvp"
 
 [[row]]

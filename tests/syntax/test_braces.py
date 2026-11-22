@@ -31,18 +31,14 @@ PARSES = [
     ('{a..e}', '(word (brace a b c d e))'),
     ('{x{a,b}}', '(word (brace {xa} {xb}))'),
     ("{a,'b,c'}", "(word (brace a 'b,c'))"),
-    ('\\{a,b}', "(word '{' a,b})"),
     ('"{a,b}"', '(word "{a,b}")'),
     ("'{a,b}'", "(word '{a,b}')"),
     ('{a,b\\}c,d}', "(word (brace a (word b '}' c) d))"),
+    ('\\{a,b\\}', "(word '{' a,b '}')"),  # unmatched braces are escaped (2026-11-22)
     ('{a"}"b,c}', '(word (brace (word a "}" b) c))'),
-    ('{a,b', '{a,b'),
-    ('a}b', 'a}b'),
     ('{}', '{}'),
     ('{x}', '{x}'),
     ('HEAD@{1}', 'HEAD@{1}'),
-    ('{{a,b}', '(word (brace {a {b))'),
-    ('{a,b}}', '(word (brace a} b}))'),
     ('{1...3}', '{1...3}'),
     ('{a..}', '{a..}'),
     ('{..a}', '{..a}'),
@@ -152,10 +148,34 @@ def test_a_brace_is_refused_where_one_word_is_needed(
 PLACEMENT_OK = [
     "{x} y",
     "echo > {x}",
-    "echo > f{a",
+    "echo > f\\{a",
     "cat <<< {x}",
     r"find . -exec rm {} \;",
 ]
+
+
+# Unescaped brackets match in U (2026-11-22): an unmatched brace is an error.
+BRACKET_ERRORS = [
+    ("echo \\{a,b}", "unmatched `}`", (10, 11)),
+    ("echo {a,b", "unclosed `{`", (5, 6)),
+    ("echo a}b", "unmatched `}`", (6, 7)),
+    ("echo {{a,b}", "unclosed `{`", (5, 6)),
+    ("echo {a,b}}", "unmatched `}`", (10, 11)),
+    ("echo > f{a", "unclosed `{`", (8, 9)),
+]
+
+
+@pytest.mark.parametrize(("text", "message", "span"), BRACKET_ERRORS)
+def test_an_unmatched_brace_is_an_error(
+    text: str, message: str, span: tuple[int, int]
+) -> None:
+    with pytest.raises(XoxoSyntaxError) as info:
+        parse(SourceFile("t", text))
+    diagnostic = info.value.diagnostic
+    assert (diagnostic.message, (diagnostic.span.start, diagnostic.span.end)) == (
+        message,
+        span,
+    )
 
 
 @pytest.mark.parametrize("text", PLACEMENT_OK)
@@ -170,6 +190,8 @@ def test_an_env_assignment_value_is_not_brace_parsed() -> None:
     assert "brace" not in sexpr(parse(SourceFile("t", "X={1..2000} env")))
 
 
-def test_a_grouping_brace_at_a_command_start_is_still_not_implemented() -> None:
-    with pytest.raises(XoxoSyntaxError, match="grouping: not implemented yet"):
-        parse(SourceFile("t", "{ a; }"))
+def test_a_brace_alone_at_a_command_start_is_a_group() -> None:
+    assert (
+        sexpr(parse(SourceFile("t", "{ a; }")))
+        == "(module (ulist (pipe (block (ulist:group (pipe (cmd a)))))))"
+    )

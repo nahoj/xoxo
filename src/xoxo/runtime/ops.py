@@ -18,7 +18,7 @@ from xoxo.runtime.convert import exit_status, strip_text, to_stdin_bytes
 from xoxo.runtime.expand import Part, expand_word
 from xoxo.runtime.notfound import not_found_message
 from xoxo.runtime.streams import TempFiles, destination, flush_std
-from xoxo.runtime.subshell import subshell
+from xoxo.runtime.subshell import subshell as _subshell
 from xoxo.runtime.types import (
     Command,
     CommandError,
@@ -364,6 +364,7 @@ class Ops:
         self,
         *thunks: Callable[[], object],
         streams: Literal["out", "err", "both"] = "out",
+        subshell: bool = True,
     ) -> str:
         """`$(L)`, `$(A; B)`, `$(-e L)`: what the lists write, as text (SPEC §4.1/§4.3).
 
@@ -373,11 +374,15 @@ class Ops:
         successful one gives the text written, without its trailing newlines. `exit`
         inside ends the lists with its status (``$(exit 3)`` fails). A stream that is
         not captured goes to the current destination.
+
+        ``subshell=False`` is `${ L }`: the lists run in the current context, so a
+        `cd` stays and `exit` leaves the shell (2026-11-22).
         """
         files = TempFiles(self._session.temp)
         path = files.new()
         try:
-            value = self._in_subshell(thunks, _capture_redirects(streams, path))
+            redirects = _capture_redirects(streams, path)
+            value = self._in_subshell(thunks, redirects, subshell=subshell)
             text = files.text(path)
         finally:
             files.discard()
@@ -394,17 +399,24 @@ class Ops:
 
     def result(
         self,
-        thunk: Callable[[], object],
-        *,
+        *thunks: Callable[[], object],
         capture: Literal["", "out", "err", "both"] = "",
     ) -> object:
-        """`![L]`, `![-oe L]`: the ``Result`` of the list; it never raises on failure.
+        """`![L]`, `![A; B]`, `![-oe L]`: the lists in turn, and the ``Result`` of the
+        last; it never raises on failure.
 
         Not a subshell: a `cd` inside stays. With ``capture``, the streams go to
-        their own temp files while the list runs and become the ``.out`` and ``.err``
+        their own temp files while the lists run and become the ``.out`` and ``.err``
         of the result; a stream not captured goes to the current destination.
         """
-        return self._capturing(thunk, capture)
+
+        def run() -> object:
+            value: object = None
+            for thunk in thunks:
+                value = thunk()
+            return value
+
+        return self._capturing(run, capture)
 
     def subshell(
         self,
@@ -422,6 +434,28 @@ class Ops:
         does what ``result`` does around the subshell.
         """
 
+        return self._group(thunks, redirects, stdin, capture, subshell=True)
+
+    def block(
+        self,
+        *thunks: Callable[[], object],
+        redirects: Sequence[list[Redirect]] = (),
+        stdin: object = NO_STDIN,
+        capture: Literal["", "out", "err", "both"] = "",
+    ) -> object:
+        """`{ L ; M }`: what ``subshell`` does, in the current context: a `cd` inside
+        stays, and `exit` leaves the shell (2026-11-22)."""
+        return self._group(thunks, redirects, stdin, capture, subshell=False)
+
+    def _group(
+        self,
+        thunks: Sequence[Callable[[], object]],
+        redirects: Sequence[list[Redirect]],
+        stdin: object,
+        capture: Literal["", "out", "err", "both"],
+        *,
+        subshell: bool,
+    ) -> object:
         def run() -> object:
             files = TempFiles(self._session.temp)
             try:
@@ -431,7 +465,7 @@ class Ops:
                 if stdin is not NO_STDIN:
                     feed = files.new(to_stdin_bytes(stdin))
                     flat.insert(0, Redirect(0, "r", str(feed)))
-                return self._in_subshell(thunks, flat)
+                return self._in_subshell(thunks, flat, subshell=subshell)
             finally:
                 files.discard()
 
@@ -468,13 +502,23 @@ class Ops:
         return Result(value.returncode, value.pipestatus, *texts, value.cmd)
 
     def _in_subshell(
-        self, thunks: Sequence[Callable[[], object]], redirects: Sequence[Redirect]
+        self,
+        thunks: Sequence[Callable[[], object]],
+        redirects: Sequence[Redirect],
+        *,
+        subshell: bool = True,
     ) -> object:
         """Run the thunks in a subshell under ``destination(redirects)``; a
         ``SystemExit`` from `exit` (``run`` has cleared the backend's pending exit)
-        becomes a ``Result`` with its status."""
+        becomes a ``Result`` with its status. Without ``subshell`` (`{ L }`,
+        `${ L }`) they run in the current context and `exit` is not caught."""
         value: object = None
-        with subshell(self._session.backend), destination(redirects):
+        if not subshell:
+            with destination(redirects):
+                for thunk in thunks:
+                    value = thunk()
+            return value
+        with _subshell(self._session.backend), destination(redirects):
             try:
                 for thunk in thunks:
                     value = thunk()

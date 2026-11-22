@@ -87,7 +87,7 @@ def test_syntax_error_does_not_end_the_loop(
     repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
 ) -> None:
     shell, pipe = repl
-    pipe.send_text(f"{{ a; }}{ENTER}echo ok{ENTER}{CTRL_D}")
+    pipe.send_text(f"! (a){ENTER}echo ok{ENTER}{CTRL_D}")
     shell.run()
     captured = capfd.readouterr()
     assert captured.out == "ok\n"
@@ -868,7 +868,7 @@ STATUS_AFTER_ERRORS = [
     ("@ 1/0", "<returncode=1>"),
     ("true\recho $XOXO_UNSET_VARIABLE", "<returncode=1>"),
     ("@ x = $(sh -c 'exit 3')", "<returncode=3>"),
-    ("true\r{ a; }", "<returncode=0>"),
+    ("true\r! (a)", "<returncode=0>"),
     ("nosuch-xoxo", "<returncode=127>"),
 ]
 

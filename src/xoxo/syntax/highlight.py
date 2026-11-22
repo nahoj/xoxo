@@ -50,7 +50,9 @@ _STARTS_WORD = frozenset(
 _INSIDE_QUOTES = frozenset({Tok.DQ_TEXT, Tok.DQ_ESC, Tok.DQ_CLOSE})
 _FORMS = frozenset(
     {Tok.SUBST_OPEN, Tok.PSUBST_OPEN, Tok.RESULT_OPEN, Tok.JOB_OPEN, Tok.CAPTURE_FLAGS}
+    | {Tok.CSUBST_OPEN}
 )
+_GROUPS = frozenset({Tok.GROUP_OPEN, Tok.BRACE_OPEN})
 # After these a command name may follow.
 _COMMAND_NEXT = frozenset(
     {
@@ -75,6 +77,7 @@ _OPERATOR_CLASS = {
     Tok.AMP: "u.operator",
     Tok.BANG: "u.operator",
     Tok.GROUP_OPEN: "u.operator",
+    Tok.BRACE_OPEN: "u.operator",
     Tok.REDIR: "u.redirect",
     Tok.ENV_ASSIGN: "u.assign",
     Tok.OPEN_U: "sigil",
@@ -225,7 +228,7 @@ def spans(
             py = _PythonState(previous=text[token.start : token.end])
         elif kind is Tok.CLOSE:
             cls = _close(stack)
-        elif kind in _FORMS or kind is Tok.GROUP_OPEN:
+        elif kind in _FORMS or kind in _GROUPS:
             cls = _open_form(stack, token)
         elif kind in _WORD_CLASS or kind in _INSIDE_QUOTES:
             cls = _word_part(stack[-1], token)
@@ -259,23 +262,26 @@ class _PythonState:
 
 
 def _open_form(stack: list[_List], token: Token) -> str:
-    """`$(`, `![`, `!(`, `@(`, the flags after them, and a group's `(`: a form starts
-    (or continues) a word in the list it is in; the first four also open a list."""
+    """`$(`, `${`, `![`, `!(`, `@(`, the flags after them, and a group's `(` or `{`:
+    a form starts (or continues) a word in the list it is in; all but the flags also
+    open a list."""
     kind = token.kind
     top = stack[-1]
     if kind is Tok.CAPTURE_FLAGS:
         return "form"
-    if kind is Tok.GROUP_OPEN:
+    group = kind in _GROUPS
+    if group:
         top.cmd_pos = False  # the group stands where a command would
         top.in_word = False
     else:
         _start_or_continue_word(top, token)
-    stack.append(_List(group=kind is Tok.GROUP_OPEN))
-    return "u.operator" if kind is Tok.GROUP_OPEN else "form"
+    stack.append(_List(group=group))
+    return "u.operator" if group else "form"
 
 
 def _close(stack: list[_List]) -> str:
-    """`)` or `]`: it closes the innermost form; the word it was part of goes on."""
+    """`)`, `]` or `}`: it closes the innermost form; the word it was part of goes
+    on."""
     if len(stack) == 1:
         return "u.operator"  # an unbalanced closer; the scanner reports it
     return "u.operator" if stack.pop().group else "form"

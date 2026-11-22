@@ -17,6 +17,7 @@ CAPTURE = "capture"
 RESULT = "result"
 START = "start"
 SUBSHELL = "subshell"
+BLOCK = "block"
 CHECK = "check"
 TEXT = "text"
 DISPLAY = "display"
@@ -39,6 +40,7 @@ METHODS = (
     RESULT,
     START,
     SUBSHELL,
+    BLOCK,
     CHECK,
     TEXT,
     DISPLAY,

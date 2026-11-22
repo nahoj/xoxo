@@ -237,6 +237,12 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("24", f"make && {CURSOR}", name()),
     ("24", f"make || x; {CURSOR}", name(start=True)),
     ("24", f"(cd sr{CURSOR}", arg("cd", "sr", prefix="sr")),
+    ("-", f"{{ ma{CURSOR}", name("ma")),  # `{ L }` (2026-11-22)
+    ("-", f"{{ cd sr{CURSOR}", arg("cd", "sr", prefix="sr")),
+    ("-", f"{{ a; ma{CURSOR}", name("ma")),
+    ("-", f"{{ a; }} && ma{CURSOR}", name("ma")),
+    ("-", f"echo ${{ ma{CURSOR}", name("ma")),  # `${ L }`
+    ("-", f'echo "${{ ls sr{CURSOR}', arg("ls", "sr", prefix="sr")),
     ("24", f"ls |{CURSOR}", name()),
     ("25", f"ls |$PA{CURSOR}", env("PA")),
     ("26", f"ls |$ {CURSOR}", name()),
@@ -347,6 +353,7 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("63", f'echo @(f"{{x.re{CURSOR}', attr("x", prefix="re")),
     # `$(…)` and `![…]` have a known type
     ("-", f"x = $(ls).sp{CURSOR}", typed(str, "sp")),
+    ("-", f"x = ${{ ls }}.sp{CURSOR}", typed(str, "sp")),
     ("-", f"x = ![make].{CURSOR}", typed(Result)),
     ("-", f"@ ![ls].{CURSOR}", typed(Result)),
     ("-", f"@ ![-e ls].er{CURSOR}", typed(Result, "er")),

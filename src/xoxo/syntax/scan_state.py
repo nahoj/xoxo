@@ -5,6 +5,7 @@ import re
 from xoxo.syntax.diagnostics import Diagnostic
 from xoxo.syntax.source import Span
 from xoxo.syntax.tokens import (
+    BRACE_OPENERS,
     Checkpoint,
     Frame,
     FrameKind,
@@ -33,7 +34,7 @@ _P_FRAMES = frozenset(
 def _closed_by_paren(frame: Frame) -> bool:
     """Whether a `)` ends ``frame``: `$(`, `!(`, a group, `@(`, a bracket."""
     if isinstance(frame, UListFrame):
-        return frame.delimited and frame.opener is not Tok.RESULT_OPEN
+        return frame.paren_closed
     return frame.opener is Tok.PSUBST_OPEN or (
         isinstance(frame, PBracketFrame) and frame.closer == ")"
     )
@@ -161,10 +162,37 @@ class ScanState:
 
     def bracket_closes_below(self) -> bool:
         """Whether a `]` would end a frame below the top one: the `![` around it."""
-        return any(
-            isinstance(f, UListFrame) and f.opener is Tok.RESULT_OPEN
-            for f in self.stack[:-1]
-        )
+        return self._form_below() is Tok.RESULT_OPEN
+
+    def brace_closes_below(self) -> bool:
+        """Whether a `}` would end a frame below the top one: `{ L }` or `${ L }`."""
+        return self._form_below() in BRACE_OPENERS
+
+    def _form_below(self) -> Tok | None:
+        """The opener of the nearest form below the top frame that only its closer
+        ends (None for a bracket of Python text or `@(`)."""
+        for f in reversed(self.stack[:-1]):
+            if isinstance(f, UListFrame) and f.delimited:
+                return f.opener
+            if isinstance(f, PBracketFrame) or f.opener is Tok.PSUBST_OPEN:
+                return None
+        return None
+
+    def closes_form(self, frame: UListFrame, char: str) -> bool:
+        """Whether the `]` or `}` ``char`` ends ``frame``, a U list with no bracket
+        open: `]` ends `![`, `}` ends `{ L }` and `${ L }`, and a pipeline inside one
+        of them (`{ x |$ cat }`) ends there too, leaving the closer to the form."""
+        if frame.brackets:
+            return False
+        if frame.delimited:
+            opener = frame.opener
+        elif frame.opener is Tok.STMT_U:
+            return False
+        else:
+            opener = self._form_below()
+        if char == "]":
+            return opener is Tok.RESULT_OPEN
+        return opener in BRACE_OPENERS
 
     # --- writing -------------------------------------------------------------------
 

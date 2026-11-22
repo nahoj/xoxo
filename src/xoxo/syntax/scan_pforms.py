@@ -25,7 +25,7 @@ _LIST_OPERATORS = {"&&": "and", "||": "or"}
 
 
 def dollar(state: ScanState, frame: PFrame, pos: int) -> None:
-    """`$NAME`, `$?`, `$(` and the open form `$ L`."""
+    """`$NAME`, `$?`, `$(`, `${ ` and the open form `$ L`."""
     text = state.text
     after = text[pos + 1 : pos + 2]
     if name := NAME.match(text, pos + 1):
@@ -36,6 +36,8 @@ def dollar(state: ScanState, frame: PFrame, pos: int) -> None:
         state.touch(frame, Tok.STATUS)
     elif after == "(":
         _open_list(state, frame, pos, Tok.SUBST_OPEN)
+    elif after == "{" and text[pos + 2 : pos + 3] in (" ", "\t", "\n"):
+        _open_list(state, frame, pos, Tok.CSUBST_OPEN)
     elif state.space_after(pos + 1):
         _open_form(state, frame, pos)
     elif not after:  # the end of a prefix: a name may follow
@@ -46,7 +48,7 @@ def dollar(state: ScanState, frame: PFrame, pos: int) -> None:
             pos,
             pos + 1,
             "`$` must be followed by a name, `(`, `?` or a space",
-            "write `$NAME`, `$(…)`, `$?` or `$ command`",
+            "write `$NAME`, `$(…)`, `${ … }`, `$?` or `$ command`",
         )
 
 
@@ -67,10 +69,9 @@ def _open_list(state: ScanState, frame: PFrame, pos: int, kind: Tok) -> None:
     """`$(`, `![` or `!(`: a U list closed by `)` (`]`). Not yet allowed in f-string
     fields, but scanned all the same, so that completion still sees where it is."""
     if isinstance(frame, PFieldFrame):
-        closer = "]" if kind is Tok.RESULT_OPEN else ")"
-        state.not_implemented(
-            pos, pos + 2, f"`{state.text[pos : pos + 2]}…{closer}` in an f-string"
-        )
+        closer = {Tok.RESULT_OPEN: "]", Tok.CSUBST_OPEN: " }"}.get(kind, ")")
+        opener = state.text[pos : pos + 2] + (" " if kind is Tok.CSUBST_OPEN else "")
+        state.not_implemented(pos, pos + 2, f"`{opener}…{closer}` in an f-string")
     else:
         state.emit(kind, pos, pos + 2, Mode.P)
     state.touch(frame, kind)

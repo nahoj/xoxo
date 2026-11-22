@@ -42,6 +42,23 @@ COMMANDS = [
     ('@ x = "hi" |$ (cat; echo z) |> .split()\n@ print(x)', "['hi', 'z']\n", 0),
     ("![false]\necho $LAST_RETURN_CODE", "1\n", 0),  # `![…]` never raises
     (
+        "r = ![-o echo a; false\n  echo b]\n@ print(repr(r.out), r.returncode)",
+        "'a\\nb\\n' 0\n",
+        0,
+    ),
+    ("r = ![cd /; false]\n@ print(r.returncode)\npwd", "1\n/\n", 0),  # no subshell
+    # `{ L }` and `${ L }` (2026-11-22): the current context
+    ("{ cd /; echo a\n  echo b } > /dev/null; pwd; (cd /tmp); pwd", "/\n/\n", 0),
+    ("{ echo a; false; }; echo not-reached", "a\n", 1),  # checked as a group is
+    ("{ exit 4; }; echo not-reached", "", 4),
+    (
+        'x = ${ cd /; pwd; }\n@ print(repr(x))\npwd\necho "<${ echo a; }>" ${ echo b }/c',
+        "'/'\n/\n<a> b/c\n",
+        0,
+    ),
+    ('@ print(${ printf "a\\nb" }.splitlines())', "['a', 'b']\n", 0),
+    ('@ v = "hi" |$ { cat; echo z } |> .split()\n@ print(v)', "['hi', 'z']\n", 0),
+    (
         "import subprocess\ntry:\n    x = $(-e sh -c 'echo x; exit 3')\n"
         "except subprocess.CalledProcessError as e:\n"
         "    print(e.returncode, e.cmd, e.output, $LAST_RETURN_CODE)",
@@ -272,14 +289,14 @@ def test_a_failed_capture_is_an_error(xoxo) -> None:  # type: ignore[no-untyped-
 
 
 def test_syntax_error_is_rendered(xoxo) -> None:  # type: ignore[no-untyped-def]
-    done = xoxo("-c", "echo ok\n{ a; }")
+    done = xoxo("-c", "echo ok\n! (a)")
     assert done.returncode == 1
     assert done.stdout == ""  # nothing runs when the source does not compile
     assert done.stderr.splitlines() == [
         '  File "<string>", line 2',
-        "    { a; }",
-        "    ^",
-        "xoxo: `{ …; }` grouping: not implemented yet",
+        "    ! (a)",
+        "      ^",
+        "xoxo: `! ( … )`: not implemented yet",
     ]
 
 
@@ -298,11 +315,11 @@ BRACE_RUNS = [
     ("echo {a,b{c,d}}", "a bc bd\n"),
     ("echo {a,'b,c'}", "a b,c\n"),
     ('echo {a,"x}"}', "a x}\n"),
-    ("echo \\{a,b} \"{a,b}\" '{a,b}'", "{a,b} {a,b} {a,b}\n"),
+    ("echo \\{a,b\\} \"{a,b}\" '{a,b}'", "{a,b} {a,b} {a,b}\n"),
     ("echo a\\b{x,y}", "a\\bx a\\by\n"),
-    ("echo {a,b}} x{", "a} b} x{\n"),
-    ("echo {a,b", "{a,b\n"),
-    ("echo a}b {} {x} HEAD@{1}", "a}b {} {x} HEAD@{1}\n"),
+    ("echo {a,b}\\} x\\{", "a} b} x{\n"),  # an unmatched brace is escaped (2026-11-22)
+    ("echo \\{a,b", "{a,b\n"),
+    ("echo a\\}b {} {x} HEAD@{1}", "a}b {} {x} HEAD@{1}\n"),
     ("echo find . -exec rm {} \\;", "find . -exec rm {} ;\n"),
     ("echo {$HOME,y}", "{home} y\n"),
     ("echo {a,$(echo b,c)}", "a b,c\n"),
@@ -395,7 +412,7 @@ def test_session_env_of_an_unset_name_is_a_plain_key_error(xoxo) -> None:  # typ
 
 def test_script_syntax_error_names_the_file(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
     script = tmp_path / "bad.xo"
-    script.write_text("echo ok\n{ a; }\n")
+    script.write_text("echo ok\n! (a)\n")
     done = xoxo(str(script))
     assert done.returncode == 1
     assert f'File "{script}", line 2' in done.stderr
@@ -757,7 +774,7 @@ def test_stdin_script_from_a_file_and_from_nothing(xoxo, tmp_path: Path) -> None
 
 
 def test_stdin_script_has_its_name_in_errors_and_argv(xoxo) -> None:  # type: ignore[no-untyped-def]
-    done = xoxo(stdin="@ import sys; print(sys.argv)\n{ a; }\n")
+    done = xoxo(stdin="@ import sys; print(sys.argv)\n! (a)\n")
     assert done.stdout == ""  # the syntax error is found before anything runs
     assert '"<stdin>", line 2' in done.stderr
     done = xoxo(stdin="@ import sys; print(sys.argv)\n")

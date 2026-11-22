@@ -8,7 +8,14 @@ import re
 
 from xoxo.syntax.scan_state import AFTER_AMPERSAND, VALUE_PIPES, ScanState
 from xoxo.syntax.scan_u import emit_u, ends_header, word_boundary, word_part
-from xoxo.syntax.tokens import FLAG_OPENERS, Mode, PRegionFrame, Tok, UListFrame
+from xoxo.syntax.tokens import (
+    BRACE_OPENERS,
+    FLAG_OPENERS,
+    Mode,
+    PRegionFrame,
+    Tok,
+    UListFrame,
+)
 
 # Redirections that start with a digit: only at the start of a word.
 _FD_REDIRECT = re.compile(r"2>&1|1>&2|2>>|2>")
@@ -53,10 +60,12 @@ def scan_u_list(state: ScanState, frame: UListFrame) -> None:
     elif char == ")":
         _ends_command(state, frame)
         _close(state, frame, pos)
-    elif char == "]" and frame.opener is Tok.RESULT_OPEN and frame.square == 0:
+    elif char in "]}" and state.closes_form(frame, char):
         _ends_command(state, frame)
         state.pop()
-        state.emit(Tok.CLOSE, pos, pos + 1, state.mode_of(state.top))
+        if frame.delimited:
+            state.emit(Tok.CLOSE, pos, pos + 1, state.mode_of(state.top))
+        # else the closer ends a pipeline inside the form; the frame below reads it
     elif char == "-" and _capture_flags(state, frame, pos):
         return
     elif char == ":" and frame.in_header and ends_header(state, pos):
@@ -87,14 +96,25 @@ def finish_u(state: ScanState) -> None:
     """At the end of a complete text, the open statements end."""
     for frame in reversed(state.stack):
         if isinstance(frame, UListFrame) and not frame.delimited:
-            _ends_command(state, frame)
+            _ends_command(state, frame, at_end=True)
 
 
 # --- ends of commands and lists ----------------------------------------------------
 
 
-def _ends_command(state: ScanState, frame: UListFrame) -> None:
-    """A command ends: a pending redirection has no target; `NAME=v` alone is bad."""
+def _ends_command(state: ScanState, frame: UListFrame, *, at_end: bool = False) -> None:
+    """A command ends: a pending redirection has no target; `NAME=v` alone is bad; a
+    `[` or `{` still open is an error at its opener. At the end of the text the open
+    brackets stay: the input may go on (the parser reports them, A§7.5)."""
+    if frame.brackets and not at_end:
+        for char, start, command_word in frame.brackets:
+            hint = (
+                "a group is `{ cmd; … }`, with a space after the `{`"
+                if command_word
+                else f"close it, or quote or escape it: `\\{char}`"
+            )
+            state.error_at(start, start + 1, f"unclosed `{char}`", hint)
+        frame.brackets.clear()
     if frame.redir_pending:
         frame.redir_pending = False
         _untargeted_redirect(state)
@@ -120,7 +140,7 @@ def _untargeted_redirect(state: ScanState) -> None:
 
 
 def _newline(state: ScanState, frame: UListFrame, pos: int) -> None:
-    if frame.after in _CONTINUES_LINE:
+    if frame.after in _CONTINUES_LINE or frame.brackets:  # brackets: 2026-11-22
         state.emit(Tok.CONT, pos, pos + 1, Mode.U)
     elif not frame.delimited:
         _ends_command(state, frame)
@@ -143,10 +163,13 @@ def _semicolon(state: ScanState, frame: UListFrame, pos: int) -> None:
 
 
 def _close(state: ScanState, frame: UListFrame, pos: int) -> None:
-    """A `)`: it closes `$(`, `!(` and a group; `![` has its own closer, `]`."""
-    if frame.delimited and frame.opener is not Tok.RESULT_OPEN:
+    """A `)`: it closes `$(`, `!(` and a group; `![` has its own closer, `]`, and
+    `{ L }` and `${ L }` theirs, `}`."""
+    if frame.paren_closed:
         state.pop()
         state.emit(Tok.CLOSE, pos, pos + 1, state.mode_of(state.top))
+    elif frame.opener in BRACE_OPENERS:  # not the `$(` around: `$( { a ) }`
+        state.error(pos, pos + 1, "unexpected `)`", "`{ … }` and `${ … }` end at `}`")
     elif state.paren_closes_below():
         state.pop()  # the `)` belongs to a form below
     else:
@@ -223,6 +246,8 @@ def _ampersand(state: ScanState, frame: UListFrame, pos: int) -> None:
         ends = (
             (*AFTER_AMPERSAND, "]")
             if frame.opener is Tok.RESULT_OPEN
+            else (*AFTER_AMPERSAND, "}")
+            if frame.opener in BRACE_OPENERS
             else AFTER_AMPERSAND
         )
         bad = bool(rest) and not rest.startswith(ends)

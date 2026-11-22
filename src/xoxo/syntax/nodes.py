@@ -153,11 +153,13 @@ class EnvAssign:
 
 @dataclass(frozen=True, slots=True)
 class Group:
-    """`( L ; L … )` with its redirections."""
+    """`( L ; L … )` with its redirections, a subshell; `{ L ; L … }` when not
+    ``subshell``: the lists run in the current context."""
 
     span: Span
     body: tuple[UList, ...]
     redirects: tuple[Redir, ...]
+    subshell: bool = True
 
 
 RedirOp = Literal["<", "<<<", ">", ">>", "&>", "&>>", "dup"]
@@ -226,12 +228,14 @@ NO_STREAMS: Streams = frozenset()
 @dataclass(frozen=True, slots=True)
 class Capture:
     """`$(L)` or `$(-e L)`, in a word (``in_dq`` says whether inside double quotes) or
-    in P. Without flags it captures stdout."""
+    in P. Without flags it captures stdout. `${ L }` when not ``subshell``: the lists
+    run in the current context."""
 
     span: Span
     body: tuple[UList, ...]
     in_dq: bool = False
     streams: Streams = STDOUT
+    subshell: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -258,10 +262,11 @@ WordPart = Lit | Var | Status | Capture | PySubst | Brace
 
 @dataclass(frozen=True, slots=True)
 class ResultForm:
-    """`![L]` or `![-oe L]`: one list; it captures nothing without flags."""
+    """`![L]`, `![A; B]` or `![-oe L]`: lists run in turn, the value is the last
+    one's; it captures nothing without flags."""
 
     span: Span
-    body: UList
+    body: tuple[UList, ...]
     streams: Streams = NO_STREAMS
 
 

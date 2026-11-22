@@ -102,7 +102,7 @@ def test_failing_rc_reports_and_the_session_starts(
 def test_rc_syntax_error_is_reported(
     backend: FakeBackend, config_home: Path, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    write_rc(config_home, "x = 1\n{ a; }\n")
+    write_rc(config_home, "x = 1\n! (a)\n")
     session = start()
     assert 'rc.xo", line 2' in capfd.readouterr().err
     session.close()

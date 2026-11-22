@@ -40,13 +40,14 @@ def sexpr(node: object) -> str:
             name += "&" if bg else ""
             return f"({name} {_folded(ops, (*operands, *([tail] if tail else [])))})"
         case n.ResultForm(body=body, streams=streams):
-            return f"(result{_streams(streams, n.NO_STREAMS)} {sexpr(body)})"
+            return f"(result{_streams(streams, n.NO_STREAMS)}{_items(body)})"
         case n.JobForm(pipeline=pipeline, streams=streams):
             return f"(job{_streams(streams, n.NO_STREAMS)} {sexpr(pipeline)})"
         case n.UPipeline(bang=bang, elements=elements, joins=joins):
             return f"(pipe{' !' if bang else ''}{_joined(elements, joins)})"
-        case n.Group(body=body, redirects=redirects):
-            return f"(group{_items(body)}{_items(redirects)})"
+        case n.Group(body=body, redirects=redirects, subshell=subshell):
+            name = "group" if subshell else "block"
+            return f"({name}{_items(body)}{_items(redirects)})"
         case n.UCommand(assigns=assigns, words=words, redirects=redirects):
             return f"(cmd{_items(assigns)}{_items(words)}{_items(redirects)})"
         case n.Redir(fd=fd, op=op, target=target):
@@ -68,9 +69,10 @@ def sexpr(node: object) -> str:
             return ("dq" if in_dq else "") + form
         case n.PySubst(region=region, in_dq=in_dq):
             return ("dq" if in_dq else "") + f"(py{_items(region.pieces)})"
-        case n.Capture(body=body, in_dq=in_dq, streams=streams):
+        case n.Capture(body=body, in_dq=in_dq, streams=streams, subshell=subshell):
             shown = _streams(streams, n.STDOUT)
-            return ("dq" if in_dq else "") + f"(capture{shown}{_items(body)})"
+            name = "capture" if subshell else "capture-here"
+            return ("dq" if in_dq else "") + f"({name}{shown}{_items(body)})"
         case n.Brace(alternatives=alternatives):
             return "(brace" + "".join(" " + _alternative(a) for a in alternatives) + ")"
         case n.EnvRef(name=name):

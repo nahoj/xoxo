@@ -16,6 +16,7 @@ from xoxo.syntax.tokens import (
     PStringFrame,
     ScanResult,
     Tok,
+    UListFrame,
 )
 
 # Tokens after which the line goes on: an operator that needs a right-hand side, or a
@@ -114,6 +115,8 @@ def _open_frames(frames: list[Frame]) -> InputStatus | None:
     """The verdict of the frames still open at the end, if they decide it."""
     for frame in frames:
         if frame.kind in _OPEN_UNTIL_CLOSED or frame.opener in PAREN_OPENERS:
+            return InputStatus.INCOMPLETE
+        if isinstance(frame, UListFrame) and frame.brackets:  # `[ -f x` (2026-11-22)
             return InputStatus.INCOMPLETE
     if frames and isinstance(frames[-1], PStringFrame):
         # A one-line Python string cannot go on over a newline.

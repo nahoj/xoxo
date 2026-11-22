@@ -52,7 +52,8 @@ class Tok(_Enum):
     REDIR = auto()  # a redirection; the target is the next word
     ENV_ASSIGN = auto()  # `NAME=` at command position
     GROUP_OPEN = auto()  # `(` at command position
-    CLOSE = auto()  # `)` closing any U frame
+    BRACE_OPEN = auto()  # `{` alone at command position, closed by a word `}`
+    CLOSE = auto()  # `)`, `]` or `}` closing any U frame
     # value pipes (both modes)
     VPIPE = auto()  # `|>`
     LPIPE = auto()  # `<|`
@@ -71,6 +72,7 @@ class Tok(_Enum):
     VAR_DEFAULT = auto()  # ${NAME:-x}
     STATUS = auto()  # $?
     SUBST_OPEN = auto()  # `$(`
+    CSUBST_OPEN = auto()  # `${` before whitespace, closed by a word `}`
     PSUBST_OPEN = auto()  # `@(`
     RESULT_OPEN = auto()  # `![` (P only), closed by `]`
     JOB_OPEN = auto()  # `!(` (P only)
@@ -113,12 +115,16 @@ class FrameKind(_Enum):
     P_FFIELD = auto()  # `{…}` field of an f-string
 
 
-# Openers of the U lists that end only at their closer (`)`, or `]` for `![`), and of
-# every form that a `)` or `]` closes.
-DELIMITED_OPENERS = frozenset(
-    {Tok.SUBST_OPEN, Tok.RESULT_OPEN, Tok.JOB_OPEN, Tok.GROUP_OPEN}
+# The U lists closed by a word `}` (`{ L }`, `${ L }`, 2026-11-22).
+BRACE_OPENERS = frozenset({Tok.BRACE_OPEN, Tok.CSUBST_OPEN})
+# Openers of the U lists that end only at their closer (`)`, `]` for `![`, `}` for the
+# brace forms), and of every form that a ``Tok.CLOSE`` closes.
+DELIMITED_OPENERS = (
+    frozenset({Tok.SUBST_OPEN, Tok.RESULT_OPEN, Tok.JOB_OPEN, Tok.GROUP_OPEN})
+    | BRACE_OPENERS
 )
 PAREN_OPENERS = DELIMITED_OPENERS | {Tok.PSUBST_OPEN}
+_NOT_PAREN_CLOSED = BRACE_OPENERS | {Tok.RESULT_OPEN}
 # The forms that take capture flags right after their opener (A§7.4).
 FLAG_OPENERS = frozenset({Tok.SUBST_OPEN, Tok.RESULT_OPEN, Tok.JOB_OPEN})
 FLAG_OPENER_TEXT = {Tok.SUBST_OPEN: "$(", Tok.RESULT_OPEN: "![", Tok.JOB_OPEN: "!("}
@@ -157,7 +163,9 @@ class UListFrame(Frame):
     redir_pending: bool = False  # the next word is a redirect target
     assigns: bool = False  # `NAME=v` seen, no command word yet
     assign_start: int = 0  # offset of the first of them
-    square: int = 0  # `![`: the `[` read and not yet closed by a `]` (A§7.5)
+    # The `[` and `{` of the current command not closed yet, with their offsets and
+    # whether the `{` started a command word (2026-11-22: brackets match in U).
+    brackets: list[tuple[str, int, bool]] = field(default_factory=list)
     after: Tok | None = None  # previous significant token
     after_python: bool = False  # the list follows Python code on its line (T17.1)
 
@@ -173,8 +181,13 @@ class UListFrame(Frame):
 
     @property
     def delimited(self) -> bool:
-        """It ends only at its closer: `$(`, `![`, `!(` or a group."""
+        """It ends only at its closer: `$(`, `![`, `!(`, `${`, or a group."""
         return self.opener in DELIMITED_OPENERS
+
+    @property
+    def paren_closed(self) -> bool:
+        """It ends at a `)`: `$(`, `!(`, `( … )`."""
+        return self.delimited and self.opener not in _NOT_PAREN_CLOSED
 
 
 @dataclass(slots=True, kw_only=True)

@@ -348,6 +348,7 @@ class Tok(Enum):
     REDIR                          # `<`, `<<<`, `>`, `>>`, `2>`, `2>>`, `&>`, `&>>`, `2>&1`, `1>&2`, `>&2`
     ENV_ASSIGN                     # `NAME=` at command position; value is the next word
     GROUP_OPEN, CLOSE              # `(` at command position; `)` or (for `![`) `]`
+    BRACE_OPEN                     # `{` + whitespace at command position, closed by its matching `}` (2026-11-22)
                                    # closing a U frame
     # value pipes (both modes)
     VPIPE                          # `|>`
@@ -360,6 +361,7 @@ class Tok(Enum):
     DQ_OPEN, DQ_TEXT, DQ_ESC, DQ_CLOSE   # "…", """…"""
     VAR, VAR_BRACED, VAR_DEFAULT, STATUS # $NAME, ${NAME}, ${NAME:-x}, $?
     SUBST_OPEN                     # `$(`
+    CSUBST_OPEN                    # `${` + whitespace, closed by its matching `}` (2026-11-22)
     PSUBST_OPEN                    # `@(`
     RESULT_OPEN                    # `![` (P only; decision 57)
     JOB_OPEN                       # `!(` (P only)
@@ -402,7 +404,7 @@ class UListFrame(Frame):           # U_LIST
     assigns: bool = False          # `NAME=v` seen, no command word yet
     assign_start: int = 0          # offset of the first of them
     after: Tok | None = None       # previous significant token
-    square: int = 0                # `![` only: unquoted `[` opened and not closed (§7.5)
+    brackets: list[tuple[str, int, bool]]  # `[`/`{` of the command still open: char, offset, `{` that began a command word (§7.5, 2026-11-22)
     # properties of the opener: list_ctx (`&&`/`||` legal: STMT_U, OPEN_U, `$(`, `![`,
     # `!(`, group; review C1), pipeline_only (UPIPE), delimited (closed by `)`, or `]`
     # for `![`)
@@ -486,9 +488,10 @@ class UCommand:
     words: tuple[Word, ...]        # words[0] is the command (may be @(list))
     redirects: tuple[Redir, ...]
 class EnvAssign: name: str; value: Word
-class Group:                       # ( L ; L … )
+class Group:                       # ( L ; L … ); { L ; L … } when not subshell
     body: tuple[UList, ...]
     redirects: tuple[Redir, ...]
+    subshell: bool = True
 class Redir:
     fd: int                        # 0, 1, 2
     op: Literal["<", "<<<", ">", ">>", "&>", "&>>", "dup"]
@@ -500,8 +503,8 @@ WordPart = (Lit(text, quoted: bool, in_dq: bool)   # quoted=False: glob/tilde ac
           | Capture(in_dq)                         # $(L), see below
           | PySubst(region: PRegion, in_dq))       # @(X)
 Streams = frozenset[Literal["out", "err"]]       # resolved from the flags (spec §4.3)
-class Capture:    body: tuple[UList, ...]; streams: Streams  # $(L), $(-e L); default {out}
-class ResultForm: body: UList; streams: Streams    # ![L], ![-oe L]; default {}
+class Capture:    body: tuple[UList, ...]; streams: Streams; subshell: bool  # $(L), $(-e L), ${ L } (not subshell); default {out}
+class ResultForm: body: tuple[UList, ...]; streams: Streams    # ![L], ![A; B], ![-oe L]; default {}
 class JobForm:    pipeline: UPipeline; streams: Streams   # !(p), !(-o p)
 class EnvRef:    name: str                         # $NAME in P
 class StatusRef: pass                              # $? in P
@@ -649,16 +652,16 @@ The first two are decided at the colon, not at the keyword: `match` and `case` a
 - `'…'`, `'''…'''` literal. `"…"`, `"""…"""` push `U_DQ`: inside, `$NAME`, `${NAME}`, `$?`, `$(`, `@(` are parts; `\\ \" \$ \@` and backslash-newline are escapes; any other backslash and a `$` not followed by a name, `{`, `(` or `?` are literal (review G5).
 - `$NAME`, `${NAME}`, `${NAME:-default}` (default: literal text without whitespace or `}` in the MVP), `$?`, `$(` (push `U_LIST`; flags as in P text), `@(` (push `P_REGION`). `$` followed by anything else outside quotes: ERROR (spec §5.1).
 - A word made only of `f`, `r`, `b`, `u`, `rb`, `br`, `fr`, `rf` directly followed by a quote: ERROR with hint `@(f"…")` (review G7).
-- Command position (`cmd_pos`): `NAME=` → `ENV_ASSIGN` (stays at command position); `(` → `GROUP_OPEN` (push `U_LIST`, context group); `!` + whitespace → `BANG`. A statement made only of `NAME=value` is ERROR (spec §3.2).
-- `(` elsewhere in a word (not `$(`, `@(`): ERROR (spec §5.1). `[ ] { }` are word characters.
+- Command position (`cmd_pos`): `NAME=` → `ENV_ASSIGN` (stays at command position); `(` → `GROUP_OPEN` (push `U_LIST`, context group); a bare `{` followed by whitespace → `BRACE_OPEN` (the same; a `{` before anything else is an ERROR, 2026-11-22); `!` + whitespace → `BANG`. A statement made only of `NAME=value` is ERROR (spec §3.2).
+- `(` elsewhere in a word (not `$(`, `@(`, a glob class): ERROR (spec §5.1). `[ ] { }` are word characters that match (below).
 - Reserved xonsh forms (spec §5.1, decision 52): a word starting with `$[` or `@$(`, and a command whose first word starts with `$NAME=`: ERROR with the xoxo form as hint. `@$(` after other text in a word stays `@` + `$(`. A word starting with `![` or `!(` (not the first word of a statement, which §7.3 rule 6 makes P): ERROR, their values are not arguments (decision 57).
-- Inside a `U_LIST` opened by `![`: an unquoted `[` increments `square`, an unquoted `]` decrements it, and a `]` at `square == 0` is the `CLOSE` (spec §7: `![[ -f x ]]`).
+- Brackets match (S§5.1, decision 134, 2026-11-22). `_bare` reads bare text with `_PLAIN` (`_BARE` without `[]{}`); only text that stops at a bracket goes through `_brackets`, which pushes `[`/`{` on the frame's `brackets`, pops a matching `]`/`}`, reads a glob class whole (`_GLOB_CLASS`, fnmatch's reading; `_check_class` refuses one starting with `]` where a `]` could also end something) and stops before a closer that matches nothing open. In `scan_u_list` such a closer ends the form when `ScanState.closes_form` says so (`]` for `![`, `}` for `{ L }`/`${ L }`, and a pipeline inside one: the frame's stack empty); else `_bad_closer` makes it an ERROR ("unmatched", or "unexpected" with the expected closer, which clears the stack). `_ends_command` turns brackets still open into ERRORs at their openers ("unclosed `[`"; for a `{` that began a command word the hint is the group's space), except at the end of a whole text, where the frame keeps them: `status` says INCOMPLETE and `parse` reports them (`_unclosed_brackets`). A newline with a bracket open is a `CONT`. A malformed `${…}` without its `}` pushes a `{`, so that the `}` further on is no second error. The parser drops a `COMMENT` followed by a `CONT` (`ls | # c`).
 - xonsh's named redirections (decision 61): a word that is exactly `o`, `e`, `a`, `out`, `err` or `all` directly followed by `>` or `>>`, and a word made of two of these names around `>` or `>&` (`e>o`, `err>out`, `o>&e`): ERROR with the bash spelling as hint.
 - Operators, longest match first: `|&`, `||`, `|>`, `|$ ` (only before whitespace; `|$NAME` is `|` then `$NAME`), `|`, `&&`, `&>>`, `&>`, `&` (statement end), `<<<`, `<|`, `<`, `2>&1`, `1>&2`, `>&2`, `2>>`, `2>`, `>>`, `>`, `;`, `)`. `?` is only a glob character (decision 57 removed `?>`). A digit directly before `>` is part of the redirect only for `2`; `1>&2` is accepted.
 - A redirection with no target word is an ERROR (decision 57 removed target-less captures; review C3's rule is gone).
 - `in_header` (U inside `if $ …:` etc.): `:` followed by whitespace or end of line, outside groups, is `HEADER_COLON`. `host:` with no whitespace after stays text.
 - Newline inside a group, `$(`, `![` or `!(` is `;` (review G1), except after a trailing operator or backslash. Elsewhere a newline ends the statement unless the line ends with `|`, `|&`, `|>`, `|$`, `<|`, `&&`, `||`, or backslash (§10).
-- Braces (`{a,b}`, `{1..5}`, `{}`) are plain `W_TEXT`: no token and no error. The parser reads them (`syntax.braces`, decision 109); the `{ …; }` grouping at a command start stays "not implemented yet".
+- Braces (`{a,b}`, `{1..5}`, `{}`) are plain `W_TEXT`: no token and no error. The parser reads them (`syntax.braces`, decision 109); a `{` alone at a command start, before whitespace, opens `{ L }` (2026-11-22). `UListFrame.paren_closed` says which lists a `)` closes; a `}` closes `{ L }` or `${ L }` when no bracket is open in it (above); a pipeline inside one (`{ x |$ cat }`) and a P stage (`{ ls |> f}`) end there and leave the `}` to the form.
 
 ### 7.6 Diagnostics produced by the scanner
 
@@ -680,6 +683,7 @@ Recursive descent over the token list. Input: `ScanResult`. Output: `Module`.
   pipeline := [ '!' ] element ( ('|' | '|&') element )*
   element  := command | group
   group    := '(' list ( (';' | NEWLINE) list )* ')' redirect*
+            | '{' list ( (';' | NEWLINE) list )* '}' redirect*    # `Group(subshell=False)`
   command  := env_assign* word ( word | redirect )*
   ```
 
@@ -694,7 +698,7 @@ Recursive descent over the token list. Input: `ScanResult`. Output: `Module`.
   - Chained `<|` (`f <| g <| x`) is an ERROR, hint `x |> g |> f` (review O-G).
   - `@(x)` alone as a top-level U statement is an ERROR with hints `$ @(x)` / `@ x` (review P6).
   - A command needs a word: a statement or pipeline element made only of redirections (`> f`, `2>&1`) is an ERROR "missing command".
-  - `![…]` holds one list: a `;` or newline separating two lists in it is an ERROR (hint: a group).
+  - (2026-11-22) `![…]` holds lists separated by `;` or newlines, as `$(…)` does; it was one list until then. `!(…)` stays one pipeline (decision 8).
   - Redirections the xonsh backend cannot run (decision 46): stdout redirected on a command followed by `|`/`|&`, stdin redirected on a command after one, one fd redirected twice in a command. ERROR "not implemented yet".
   - A `;` with no statement before it (at a statement start, after another `;`) is an ERROR "empty statement", as in Python and bash; a trailing `;` is fine (M5).
   - `@()` holding no expression is an ERROR: the rewriting wraps the region in parentheses (§9.2), which would read it as an empty tuple (M5 review).
@@ -819,7 +823,7 @@ Free `it` (`checks.free_it`): occurrences not bound by a lambda parameter, a com
 | pipeline `p` | `O.run([O.cmd(…), …], joins=("\|", "\|&"…), capture=…, bang=…)` → `Result` |
 | `p &` (statement) | `O.start([…])` → `Job` |
 | `!(p)`, `!(-o p)` | `O.start([…], capture=…)` → `Job` (`"" \| "out" \| "err" \| "both"`) |
-| `![L]`, `![-oe L]` | `O.result(lambda: L, capture=…)` → `Result` |
+| `![L]`, `![-oe L]` | `O.result(lambda: L, capture=…)` → `Result`; `![A; B]` is `O.result(lambda: A, lambda: B)` (value of the last) |
 | command | `O.cmd(argv, redirects=[…], env=[(name, word), …])`; an env value that expands is `O.word(…, glob=False)` |
 | word, all literal | `'text'` (constant) |
 | word with expansion | `O.word(("bare", "*.py"), ("env", "HOME"), ("value", X), …)` → `list[str]` |
@@ -828,6 +832,8 @@ Free `it` (`checks.free_it`): occurrences not bound by a lambda parameter, a com
 | `a && b`, `a \|\| b` | `BoolOp(And/Or)`, folded left (bash precedence: `a \|\| b && c` = `(a or b) and c`) |
 | `@ X` last operand | `X` |
 | `( L ; M )` with redirects | `O.subshell(lambda: L, lambda: M, redirects=[…])` (value of the last; the lists are checked as §9.5 says) |
+| `{ L ; M }` with redirects | `O.block(…)`, the same arguments as `O.subshell`; no subshell, `exit` not caught |
+| `${ L }` | `O.capture(lambda: L, subshell=False)` |
 | group as a chain stage: `(L) \|> f`, `(L) <\| x`, `x \|$ (L)` | `O.subshell(lambda: L, stdin=X, redirects=[…], capture="out")` (`stdin=` before `redirects=`, so that `X` is evaluated before the group's redirect targets, as `O.feed` does); with `capture`, wrapped in `O.text(…)` like a pipeline stage (§9.3). M6 lowered only a group alone or as a list operand: T7.0a |
 | `$(L)`, `$(-e L)` | `O.capture(lambda: L, streams=…)` (subshell + destination + check + strip; spec §12); `streams` is `"out"`, `"err"` or `"both"` (merged); `$(A; B)` is `O.capture(lambda: A, lambda: B)` (value of the last) |
 | `$ L` as value | `L` |
@@ -942,12 +948,14 @@ class Ops:
     def text(self, result: Result) -> str          # check, then strip (§8.2)
     def check(self, value: T) -> T                 # raise CommandError on failed Result
     def capture(self, *thunks: Callable[[], Result],
-                streams: Literal["out", "err", "both"] = "out") -> str  # $(L), $(A; B)
-    def result(self, thunk: Callable[[], Result], *,
-               capture: Literal["", "out", "err", "both"] = "") -> Result  # ![L]
+                streams: Literal["out", "err", "both"] = "out",
+                subshell: bool = True) -> str  # $(L), $(A; B); ${ L } without subshell
+    def result(self, *thunks: Callable[[], Result],
+               capture: Literal["", "out", "err", "both"] = "") -> Result  # ![L], ![A; B]
     def subshell(self, *thunks: Callable[[], object], stdin: object = NO_STDIN,
                  redirects=(), capture: Literal["", "out", "err", "both"] = ""
                  ) -> object                       # ( L; M ); stdin, capture: T7.0a
+    def block(self, *thunks, stdin=NO_STDIN, redirects=(), capture="") -> object  # { L; M }
     def last(self) -> Result                       # $?
     def display(self, value: object) -> None       # REPL display rule: sys.displayhook
                                                    # (skips None, binds `_`, replaceable)
@@ -968,7 +976,7 @@ Words are expanded when `cmd`/`word`/`redir` are evaluated, which Python does le
 `destination(redirects)` is a context manager: `flush_std()`, then for each `Redirect` in the written order `saved = os.dup(fd)` and `os.dup2` of the opened target (`r` read-only on fd 0, `w` truncating, `a` appending) or, for `dup`, of the fd it merges into; on exit flush and restore in reverse. (M5 took `{fd: path}`, which is all `$(…)` needs; groups need the modes, M6.) Group redirections are applied by xoxo, so their dups follow bash's order (`( … ) 2>&1 > f` leaves stderr on the terminal), while a command's follow xonsh's (decision 28, decision 50). Child processes inherit the swapped descriptor at start (E4), so a background job keeps the destination it started with (spec §3.3). Python's `print`, callable aliases and `os.system` follow it.
 
 - `capture(*thunks, streams)`: the thunks in a subshell under `destination(…)` (each in turn, the value of the last, a `Result`: the parser guarantees `L` ends in U): `"out"` → `[Redirect(1, "w", tmp)]`; `"both"` → that plus `Redirect(2, "dup", 1)` (one file, so the order is exact); `"err"` → `[Redirect(2, "w", tmp)]`. Then raise `CommandError` when the value failed, else return the stripped text of `tmp` (spec §4.1, §4.3, §12). M5's pass-through of a non-`Result` value goes (decision 57).
-- `Ops.result(thunk, capture)`: no subshell (a `cd` inside `![…]` stays); with `capture=""` it returns `thunk()`. Otherwise the thunk runs under `destination` with fd 1 and/or fd 2 to their own temp files (`"w"` each, so `![-oe …]` keeps them apart), and the value is a new `Result` with the list's statuses and `cmd` and the decoded texts as `.out`/`.err`, built by `Ops`. Never raises on failure (decision 18); `$?` stays the last pipeline's `Result`, so `$?.out` is not captured even right after `![-o …]`.
+- `Ops.result(*thunks, capture)`: the thunks run in turn (`![A; B]`), the value is the last one's; no subshell (a `cd` inside `![…]` stays); with `capture=""` it returns `thunk()`. Otherwise the thunk runs under `destination` with fd 1 and/or fd 2 to their own temp files (`"w"` each, so `![-oe …]` keeps them apart), and the value is a new `Result` with the list's statuses and `cmd` and the decoded texts as `.out`/`.err`, built by `Ops`. Never raises on failure (decision 18); `$?` stays the last pipeline's `Result`, so `$?.out` is not captured even right after `![-o …]`.
 - `Ops.subshell(*thunks, stdin, redirects, capture)` (M6; `stdin` and `capture` T7.0a): the thunks in turn under `subshell(backend)` and `destination(redirects)`, returning the value of the last thunk. `stdin` is written to a temp file (§8.3 bytes) and becomes `Redirect(0, "r", tmp)` ahead of the group's own redirections; `capture` wraps the whole as `Ops.result` does (one private helper shared by both, so the two never differ). `Ops.capture` and `Ops.subshell` both use `_in_subshell`, which turns a `SystemExit` from `exit` (raised by `run`, which already cleared the backend's pending exit) into a `Result` with that status: `$(exit 3)` fails, `(exit 3)` is `<returncode=3>`.
 - `runtime.subshell.subshell(backend)`: snapshot cwd, the environment, dirstack and umask; restore all on exit, also on an exception. The environment is restored in place (xonsh holds references to the mapping): added names deleted, changed ones set back. Snapshot values are kept by reference, except mutable containers (`$PATH` is an `EnvPath`), which are deep-copied so that `$PATH.append(…)` is undone (`copy.copy` is not enough: `EnvPath` shares its list with its copy); a container that cannot be copied is kept by reference. Most of the cost that remains (6.9 ms per `$(…)` on xonsh's 168 variables, M6 review) is xonsh's `EnvPath.__eq__`, which expands every path, in the comparison that decides what to restore. Accepted (execution speed is not a goal); if it ever matters, the remedy is a backend `env_snapshot()` / `env_restore(snapshot)` pair over xonsh's raw stored values, which never builds an `EnvPath`. (M5 deep-copied every value: 9.3 ms per `$(…)` on xonsh's 277 variables, and `PROMPT_FIELDS` cannot be deep-copied; M5 review.)
 
@@ -1510,7 +1518,7 @@ The PO's notes of 2026-11-19 (`notes`): the project's text is too much to read; 
 | Item | Why |
 |---|---|
 | Streaming captured output through `Job` | needs captures through pipes (decision 57) |
-| `${ L }`, `<(…)`, `{ …; }` | post-MVP in the spec |
+| `<(…)` | post-MVP in the spec (`${ L }` and `{ L }`: built 2026-11-22) |
 | Arrow lambdas | §17 row 39 |
 | One-line nested compound statements | §17 row 38; M9 (below) |
 | Splitting capture, `$=NAME` (OPEN-M), glob/word list in P | PO: sugar later |

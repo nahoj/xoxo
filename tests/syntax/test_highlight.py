@@ -35,6 +35,10 @@ ROWS = [
     ("! grep x f", "u.operator[!] u.command[grep] u.word[x] u.word[f]"),
     ("(cd src; ls)", "u.operator[(] u.command[cd] u.word[src] u.operator[;] u.command[ls] u.operator[)]"),
     ("(a) > f", "u.operator[(] u.command[a] u.operator[)] u.redirect[>] u.word[f]"),
+    ("{ cd src; ls } > f",
+     "u.operator[{] u.command[cd] u.word[src] u.operator[;] u.command[ls] u.operator[}] u.redirect[>] u.word[f]"),
+    ("echo ${ pwd; }/x y", "u.command[echo] form[${] u.command[pwd] u.operator[;] form[}] u.word[/x] u.word[y]"),
+    ("{ pwd; {x} }", "u.operator[{] u.command[pwd] u.operator[;] u.command[{x}] u.operator[}]"),
     ("echo $(ls | wc)", "u.command[echo] form[$(] u.command[ls] u.operator[|] u.command[wc] form[)]"),
     ("ls $(echo a)b", "u.command[ls] form[$(] u.command[echo] u.word[a] form[)] u.word[b]"),
     # words of several parts: one span per part, all `u.command` in the first word

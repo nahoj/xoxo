@@ -44,6 +44,15 @@ Words follow bash. `'…'` is literal; `"…"` expands `$NAME`, `${NAME}`, `$?`,
 
 SPEC §5.
 
+### Brackets match [PO]
+
+Unquoted `( ) [ ] { }` come in pairs within their command, as in xonsh: `echo }`, `echo a]` and `tr { [` are errors, so write `\}` or `'['`. A newline inside an open bracket continues the line. A glob class's content does not count (`*.[(]`, `[]a]`), and neither does a `${X:-…}` default. Matched, a bracket does what its place says: a glob, the command `[ … ]`, a brace expansion, a literal `{}` or `HEAD@{1}`, a group.
+
+    find . -name '*.orig' -exec rm {} \;
+    [ -f x ] && echo HEAD@{1} *.[ch]
+
+SPEC §5.1.
+
 ### Python values in a word [agent]
 
 `@(expr)` puts a Python value into a command. One value is one argument and is never split or globbed; a list is several arguments.
@@ -97,6 +106,14 @@ SPEC §6.2.
     (cd src && make)
     root = $(cd @(d) && git rev-parse --show-toplevel)
 
+`{ … }` and `${ … }` [PO] are the same without the subshell, as in bash: a `cd` inside stays, `exit` leaves the shell. `{` is a word followed by a space; the `}` that matches it closes, so the `;` before it is optional. `${ … }` is a value, like `$(…)`: the word goes on after its `}`.
+
+    { make; make test } > build.log
+    here = ${ cd src; pwd }
+    echo "${ git rev-parse --short HEAD }-dirty"
+
+In a block, where Python is the default, a line starting with `{` or `(` is Python: write `$ { … }`.
+
 SPEC §4.4.
 
 ## Capturing
@@ -110,7 +127,7 @@ What a command does with its output depends on the form around it.
     !(cmd)       # starts it, gives a Job: .wait(), .done
     cmd &        # in the background; the shell says when it ends
 
-Flags right after the bracket choose what is captured: `-o` stdout, `-e` stderr, a capital removes. `![-oe cmd]` keeps both; `$(-e cmd)` is both streams as text. `&` and `!(…)` take one pipeline only.
+Flags right after the bracket choose what is captured: `-o` stdout, `-e` stderr, a capital removes. `![-oe cmd]` keeps both; `$(-e cmd)` is both streams as text. `$(…)` and `![…]` take several commands, separated by `;` or newlines; `&` and `!(…)` take one pipeline only.
 
     r = ![-oe sh -c 'echo out; echo err >&2; exit 1']
 
@@ -208,7 +225,7 @@ SPEC §7.
 
 ### Comments and long lines [agent]
 
-`#` starts a comment at the start of a word. A line continues after a trailing `\`, `|`, `&&`, `||` or `|>`, and inside quotes, brackets and `$(…)`. SPEC §10.
+`#` starts a comment at the start of a word. A line continues after a trailing `\`, `|`, `&&`, `||` or `|>` (a comment may follow it), and inside quotes, brackets and `$(…)`. SPEC §10.
 
 ### ^C in a script [PO]
 

@@ -1,5 +1,6 @@
 import os
 import subprocess
+import sys
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -458,6 +459,25 @@ def test_capture_gives_the_output_without_trailing_newlines() -> None:
     assert o.capture(lambda: o.run([o.cmd(["printf"])])) == "3"
 
 
+def test_capture_in_the_current_context_keeps_the_directory(tmp_path: Path) -> None:
+    """`${ cd d; pwd }`: no subshell, so the `cd` stays and `exit` is not caught."""
+    backend, session = make(stdout=[b"x\n"])
+    o = session.ops
+    before = Path.cwd()
+    try:
+
+        def inside() -> Result:
+            backend.chdir(str(tmp_path))
+            return o.run([o.cmd(["pwd"])])
+
+        assert o.capture(inside, subshell=False) == "x"
+        assert Path.cwd() == tmp_path
+    finally:
+        backend.chdir(str(before))
+    with pytest.raises(SystemExit):
+        o.capture(lambda: sys.exit(3), subshell=False)
+
+
 def test_capture_keeps_inner_whitespace_and_decodes() -> None:
     _, session = make(stdout=["a  b\nc é\n".encode()])
     o = session.ops
@@ -632,6 +652,44 @@ def test_subshell_restores_the_directory_and_the_environment(tmp_path: Path) -> 
     session.ops.subshell(inside)
     assert Path.cwd() == before
     assert "NEW" not in backend.env
+
+
+def test_block_runs_in_the_current_context(tmp_path: Path) -> None:
+    """`{ cd d; X=1 }`: what a group does, without saving the context."""
+    backend, session = make()
+    before = Path.cwd()
+
+    def inside() -> int:
+        backend.chdir(str(tmp_path))
+        backend.env["NEW"] = "x"
+        return 2
+
+    try:
+        assert session.ops.block(lambda: 1, inside) == 2
+        assert Path.cwd() == tmp_path
+        assert backend.env["NEW"] == "x"
+    finally:
+        backend.chdir(str(before))
+
+
+def test_block_does_not_catch_exit() -> None:
+    _, session = make()
+    with pytest.raises(SystemExit):
+        session.ops.block(lambda: sys.exit(3))
+
+
+def test_block_sends_the_output_of_every_list_to_the_redirection(
+    tmp_path: Path,
+) -> None:
+    _, session = make(stdout=[b"a\n", b"b\n"])
+    o = session.ops
+    target = tmp_path / "log"
+    o.block(
+        lambda: o.run([o.cmd(["a"])]),
+        lambda: o.run([o.cmd(["b"])]),
+        redirects=[o.redir(1, ">", str(target))],
+    )
+    assert target.read_text() == "a\nb\n"
 
 
 def test_subshell_turns_exit_into_a_result_without_raising() -> None:
@@ -908,6 +966,17 @@ def test_a_result_of_a_list_holds_the_output_of_every_command() -> None:
     )
     assert isinstance(value, Result)
     assert value.out == "a\nb\n"
+
+
+def test_a_result_of_lists_runs_them_in_turn_and_is_the_last_one() -> None:
+    """`![-o a; b]`: the capture covers both lists; the status is the last one's."""
+    _, session = make((3,), (0,), stdout=[b"a\n", b"b\n"])
+    o = session.ops
+    value = o.result(
+        lambda: o.run([o.cmd(["a"])]), lambda: o.run([o.cmd(["b"])]), capture="out"
+    )
+    assert isinstance(value, Result)
+    assert (value.returncode, value.out) == (0, "a\nb\n")
 
 
 def test_a_failed_result_does_not_raise_and_sets_the_status() -> None:

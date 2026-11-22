@@ -75,7 +75,7 @@ FRAGMENTS = [
     "@@", "$X", "${X}", "${X:-d}", "$?", "$(", "![", "!(", "$(-e ", "@(", "(", ")", "[", "]", "{", "}",
     "{a,b}", "=", "==", "+=", ":", "if", "else", "for", "in", "def", "lambda", "not",
     "return", "import", ".", ",", "~", "*", "!", "=>", "FOO=1", "host:", "@deco",
-    "if a: ", "for x in y: ", "with open(p) as fh: ", "if a: if b: ", "for f in fs: $ ", ": for f in fs: ", "else: ", "match x: ", "case 1: ", "\\\n", "$ ls", "@ x", "if $ a:", "x = $(ls)", "print(", "f(a, b)", " else: ", " except E: ", "if a: x() else: ", "@ if a: ", "@ for x in y: ", "print(x)", "os.f(", "; ", "@thread x",
+    "{ ", " }", "${ ", "; }", "{ a; }", "[ch]", "[]a]", "[(]", "\\[", "\\}", "if a: ", "for x in y: ", "with open(p) as fh: ", "if a: if b: ", "for f in fs: $ ", ": for f in fs: ", "else: ", "match x: ", "case 1: ", "\\\n", "$ ls", "@ x", "if $ a:", "x = $(ls)", "print(", "f(a, b)", " else: ", " except E: ", "if a: x() else: ", "@ if a: ", "@ for x in y: ", "print(x)", "os.f(", "; ", "@thread x",
 ]  # fmt: skip
 
 

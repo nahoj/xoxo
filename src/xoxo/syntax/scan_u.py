@@ -19,7 +19,19 @@ from xoxo.syntax.tokens import (
 _BARE = re.compile(
     r"(?:[^ \t\n'\"\\$@;|&<>()`]|@(?!\()|\\(?![ \t\n'\"\\$@;&|<>()*?\[\]{}~#!]|\Z))+"
 )
+# The same without brackets: most bare text, which has nothing to match (2026-11-22).
+_PLAIN = re.compile(
+    r"(?:[^ \t\n'\"\\$@;|&<>()`[\]{}]|@(?!\()"
+    r"|\\(?![ \t\n'\"\\$@;&|<>()*?\[\]{}~#!]|\Z))*"
+)
 _ENV_ASSIGN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
+# A glob class as fnmatch reads it (`]` right after `[` or `[!` is a member): its
+# content is no bracket, and may hold `(`, `)`, `{`, `}`, `[` (2026-11-22). No blank,
+# quote, escape, substitution or operator of a word.
+_GLOB_CLASS = re.compile(r"\[!?+\]?+(?:[^\s'\"\\;|&<>$`\]@]|@(?!\())*+\]")
+_BRACKET_CHARS = frozenset("[]{}")
+_OPENER_OF = {"]": "[", "}": "{"}
+_CLOSER_OF = {"[": "]", "{": "}"}
 # `${NAME}` and `${NAME:-default}`, possibly cut short by the end of the text.
 _BRACED = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)?(?:(:-)([^\s}]*)|(:))?(\})?")
 
@@ -119,18 +131,26 @@ def word_part(state: ScanState, frame: UListFrame, pos: int, boundary: bool) -> 
 
 def _bare(state: ScanState, frame: UListFrame, pos: int, boundary: bool) -> None:
     """A run of unquoted text, or the `NAME=` and `!` of a command position."""
-    match = _BARE.match(state.text, pos)
-    assert match is not None  # the other characters were dispatched before
-    end = match.end()
-    text = match.group()
-    if frame.opener is Tok.RESULT_OPEN:  # a `]` that closes `![` ends the word
-        end = pos + _square_run(frame, text)
-        text = text[: end - pos]
-    if frame.cmd_pos and boundary and not frame.redir_pending:
-        if text == "{":
-            _begin_word(frame)
-            state.not_implemented(pos, end, "`{ …; }` grouping")
+    source = state.text
+    plain = _PLAIN.match(source, pos)
+    assert plain is not None  # it may be empty
+    end = plain.end()
+    command_word = frame.cmd_pos and boundary and not frame.redir_pending
+    if source[end : end + 1] in _BRACKET_CHARS:  # the rare text that holds a bracket
+        match = _BARE.match(source, pos)
+        assert match is not None  # the other characters were dispatched before
+        end = match.end()
+        text = match.group()
+        if command_word and text == "{" and state.space_after(end):
+            _brace_group(state, frame, pos)
             return
+        end = _brackets(state, frame, pos, end, command_word)
+        if end == pos:  # a `]` or `}` that closes nothing open
+            _begin_word(frame)
+            _bad_closer(state, frame, pos)
+            return
+    text = source[pos:end]
+    if command_word:
         if assign := _ENV_ASSIGN.match(text):
             _env_assign(state, frame, pos, pos + assign.end(), assign.group()[:-1])
             return
@@ -178,17 +198,65 @@ def _python_word(
     return True
 
 
-def _square_run(frame: UListFrame, text: str) -> int:
-    """How much of ``text`` belongs to the word inside `![`: `[` and `]` are counted,
-    and a `]` with none open closes the form (A§7.5, `![[ -f x ]]`)."""
-    for index, char in enumerate(text):
-        if char == "[":
-            frame.square += 1
-        elif char == "]":
-            if frame.square == 0:
-                return index
-            frame.square -= 1
-    return len(text)
+def _brackets(
+    state: ScanState, frame: UListFrame, pos: int, end: int, command_word: bool
+) -> int:
+    """The end of the bare text that starts at ``pos`` (``end`` as `_BARE` read it),
+    with its `[`, `]`, `{` and `}` matched on ``frame.brackets`` (2026-11-22). A glob
+    class (`[ch]`, `[]a]`, `[(]`) is read whole and its content is no bracket; the
+    text may then go on after it. The text stops before a closer that matches nothing
+    open: one that ends the form, or an error (``_bad_closer``)."""
+    text = state.text
+    i = pos
+    while i < end:
+        char = text[i]
+        if char == "[" and (glob_class := _GLOB_CLASS.match(text, i)):
+            _check_class(state, frame, i, glob_class.end())
+            i = glob_class.end()
+            if (more := _BARE.match(text, i)) is not None:
+                end = max(end, more.end())
+            end = max(end, i)
+            continue
+        if char in "[{":
+            frame.brackets.append((char, i, command_word and i == pos and char == "{"))
+        elif char in "]}":
+            if not frame.brackets or frame.brackets[-1][0] != _OPENER_OF[char]:
+                return i
+            frame.brackets.pop()
+        i += 1
+    return end
+
+
+def _check_class(state: ScanState, frame: UListFrame, start: int, end: int) -> None:
+    """A glob class whose first member is `]` (`[]a]`, `[!]a]`) where a `]` could also
+    close something (`![…]`, a `[` open): which one the user meant is not known."""
+    text = state.text
+    first = start + 2 if text.startswith("[!", start) else start + 1
+    if text[first] != "]":
+        return
+    open_square = any(char == "[" for char, _, _ in frame.brackets)
+    if not open_square and not state.closes_form(frame, "]"):
+        return
+    hint = (
+        "write the command in a group: `![{ ls []a] }]`"
+        if not open_square
+        else "a `]` there could also close the `[` before it"
+    )
+    message = "a glob class that starts with `]` is ambiguous here"
+    state.error_at(start, end, message, hint)
+
+
+def _bad_closer(state: ScanState, frame: UListFrame, pos: int) -> None:
+    """A `]` or `}` that closes no bracket of the command and no form."""
+    char = state.text[pos]
+    if frame.brackets:
+        opener = frame.brackets[-1][0]
+        hint = f"expected `{_CLOSER_OF[opener]}` for the `{opener}` before it"
+        state.error(pos, pos + 1, f"unexpected `{char}`", hint)
+        frame.brackets.clear()  # what is open is no longer known: no second error
+    else:
+        hint = f"quote it or escape it: `\\{char}`"
+        state.error(pos, pos + 1, f"unmatched `{char}`", hint)
 
 
 def _text(
@@ -236,6 +304,14 @@ def _escape(state: ScanState, frame: UListFrame, pos: int) -> None:
     else:
         _begin_word(frame)
         emit_u(state, frame, Tok.W_ESC, pos, pos + 2, nxt)
+
+
+def _brace_group(state: ScanState, frame: UListFrame, pos: int) -> None:
+    """`{ L }` at command position: a group run in the current context, closed by the
+    `}` that matches it (2026-11-22). The `{` is followed by whitespace, as in bash."""
+    emit_u(state, frame, Tok.BRACE_OPEN, pos, pos + 1)
+    frame.cmd_pos = False
+    state.push(UListFrame(pos, Tok.BRACE_OPEN))
 
 
 def _paren(state: ScanState, frame: UListFrame, pos: int) -> None:
@@ -304,7 +380,8 @@ def scan_u_dq(state: ScanState, frame: QuoteFrame) -> None:
 def _dollar(
     state: ScanState, frame: UListFrame | None, pos: int, *, boundary: bool = False
 ) -> None:
-    """A `$` form: `$NAME`, `${NAME}`, `${NAME:-x}`, `$?` or `$(`; else an error.
+    """A `$` form: `$NAME`, `${NAME}`, `${NAME:-x}`, `$?`, `$(` or `${ `; else an
+    error.
 
     ``frame`` is None inside quotes: the form belongs to the quote, not to a list.
     ``boundary``: the form starts a word.
@@ -327,6 +404,9 @@ def _dollar(
             )
     elif nxt == "?":
         _emit_form(state, frame, Tok.STATUS, pos, pos + 2)
+    elif nxt == "{" and text[pos + 2 : pos + 3] in (" ", "\t", "\n"):
+        _emit_form(state, frame, Tok.CSUBST_OPEN, pos, pos + 2)
+        state.push(UListFrame(pos, Tok.CSUBST_OPEN))
     elif nxt == "{":
         _braced(state, frame, pos)
     elif nxt == "[" and boundary:
@@ -393,3 +473,5 @@ def _braced(state: ScanState, frame: UListFrame | None, pos: int) -> None:
             "malformed `${…}`",
             "write `${NAME}` or `${NAME:-default}`; the default has no space",
         )
+        if frame is not None and not closing:  # its `}` further on is no new error
+            frame.brackets.append(("{", pos + 1, False))

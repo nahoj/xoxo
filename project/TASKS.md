@@ -42,6 +42,9 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 ## Open, waiting on a PO decision
 
+- Bash glob classes that Python's `fnmatch` does not know (found 2026-11-22, decision 134): `[^a]` (fnmatch reads `^` as a member; bash, as `[!a]`) and `[[:alpha:]]` (fnmatch reads the class `[[:alph]` then a `]`) match silently otherwise than in bash. Options: an error with a hint (`[!a]`; spell the class out), or translate them before `glob`.
+- `x = f(![a )])`: the `)` ends the `![` without a word and closes `f(`; the error falls on the `]` ("unmatched `]`"). Since decision 134 a `)` inside `{ L }`/`${ L }` is "unexpected `)`" at the `)`; the same for `![` would point at the right character.
+
 ## M21
 
 - [x] T21.0a M20 review fixes: a truncated jedi parse cache is cleared and the job retried

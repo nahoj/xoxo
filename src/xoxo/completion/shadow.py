@@ -21,7 +21,12 @@ from xoxo.syntax.tokens import PAREN_OPENERS, Mode, Tok, Token
 NEEDS_INFERENCE = Nothing("needs inference")
 
 # The forms that are values in Python text, with the type of the placeholder.
-_FORM_TYPES = {Tok.SUBST_OPEN: "str", Tok.RESULT_OPEN: "Result", Tok.JOB_OPEN: "Job"}
+_FORM_TYPES = {
+    Tok.SUBST_OPEN: "str",
+    Tok.CSUBST_OPEN: "str",
+    Tok.RESULT_OPEN: "Result",
+    Tok.JOB_OPEN: "Job",
+}
 _OPENERS = PAREN_OPENERS | {Tok.PY_OPEN}
 _CLOSERS = frozenset({Tok.PY_CLOSE, Tok.CLOSE})
 _PIPES = frozenset({Tok.VPIPE, Tok.LPIPE, Tok.UPIPE})
@@ -33,7 +38,7 @@ _CONSTANTS = frozenset({"None", "True", "False"})
 # Tokens that end a primary, so that a `(`, `[` or `.` after them is a trailer.
 _ATOM_TOKENS = frozenset({Tok.PY_STR, Tok.VAR, Tok.STATUS, Tok.SESSION})
 # What cannot be inside a primary that is shadowed.
-_FOREIGN = _PIPES | {Tok.PSUBST_OPEN, Tok.GROUP_OPEN, Tok.ERROR}
+_FOREIGN = _PIPES | {Tok.PSUBST_OPEN, Tok.GROUP_OPEN, Tok.BRACE_OPEN, Tok.ERROR}
 # Where the first operand of a chain of value pipes starts, at the chain's depth: after
 # one of these (S§3.1: value pipes sit above comparisons), or after an opening bracket.
 _BOUNDARY_TOKENS = frozenset(

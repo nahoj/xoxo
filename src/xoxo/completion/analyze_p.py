@@ -43,6 +43,7 @@ _INFERENCE = NEEDS_INFERENCE
 # The fixed type of each delimited form: what a value pipe or a `.` after it works on.
 _FORM_TYPES: dict[Tok, Typed] = {
     Tok.SUBST_OPEN: Typed(str),
+    Tok.CSUBST_OPEN: Typed(str),
     Tok.RESULT_OPEN: Typed(Result),
     Tok.JOB_OPEN: Typed(Job),
 }
