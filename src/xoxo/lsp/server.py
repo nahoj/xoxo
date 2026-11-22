@@ -3,19 +3,26 @@
 Nothing here writes to stdout, which carries the protocol; logging goes to stderr.
 """
 
+import asyncio
 import logging
 import sys
+import threading
+from collections.abc import Callable
 
 from lsprotocol import types
 from pygls.lsp.server import LanguageServer
 
 from xoxo import __version__
+from xoxo.config import config
 from xoxo.lsp.diagnostics import CheckScheduler, scanner_diagnostics
 from xoxo.lsp.documents import Document, document_name
-from xoxo.lsp.positions import Encoding, to_position
+from xoxo.lsp.items import to_items
+from xoxo.lsp.positions import Encoding, to_offset, to_position
+from xoxo.lsp.sources import root_for
 from xoxo.lsp.tokens import TOKEN_MODIFIERS, TOKEN_TYPES, encode
 from xoxo.syntax import Diagnostic
 from xoxo.syntax.highlight import spans
+from xoxo.syntax.source import SourceFile
 
 
 class XoxoLanguageServer(LanguageServer):
@@ -28,6 +35,8 @@ class XoxoLanguageServer(LanguageServer):
             text_document_sync_kind=types.TextDocumentSyncKind.Incremental,
         )
         self.documents: dict[str, Document] = {}
+        self.main_loop: asyncio.AbstractEventLoop | None = None
+        self.completion_lock = threading.Lock()
         self.checks = CheckScheduler(self.documents, self.publish, executor=None)
 
     @property
@@ -133,6 +142,85 @@ def semantic_tokens_full(params: types.SemanticTokensParams) -> types.SemanticTo
     if document is None:
         return types.SemanticTokens(data=[])
     return types.SemanticTokens(data=semantic_data(document, server.encoding))
+
+
+@server.feature(types.INITIALIZE)
+def initialize(params: types.InitializeParams) -> None:
+    server.main_loop = asyncio.get_running_loop()
+    options = params.initialization_options
+    if isinstance(options, dict):
+        for name in ("carapace", "jedi"):
+            if isinstance(options.get(name), bool):
+                setattr(config, name, options[name])
+
+
+@server.feature(types.INITIALIZED)
+def initialized(params: types.InitializedParams) -> None:
+    threading.Thread(target=warm_up, name="xoxo-lsp-warm", daemon=True).start()
+
+
+def warm_up() -> None:
+    """Build the slow indexes once, off the loop (A§13.7, A§13.9)."""
+    from xoxo.completion.engine import Engine
+    from xoxo.lsp.sources import EditorSources
+
+    Engine(EditorSources(None)).warm_up()
+
+
+def complete_document(
+    document: Document,
+    line: int,
+    character: int,
+    enc: Encoding,
+    root: str | None,
+    log: Callable[[str], None] = lambda message: None,
+) -> types.CompletionList:
+    """The completion list at an LSP position of ``document``'s text as it is now. One
+    request at a time (ptk's rule, A§13.7); a document that moved while this one waited
+    for its turn gets an empty, incomplete list: the client asks again."""
+    version, text = document.version, document.text
+    with server.completion_lock:
+        if document.version != version:
+            return types.CompletionList(is_incomplete=True, items=[])
+        src = SourceFile(document.name, text)
+        cursor = to_offset(src, line, character, enc)
+        result = document.engine(root).complete(text, cursor)
+    for marker in result.markers:
+        log(marker)
+    return types.CompletionList(
+        is_incomplete=False, items=to_items(result.items, src, cursor, enc)
+    )
+
+
+def log_from_thread(message: str) -> None:
+    """``window/logMessage`` from a worker thread: sent by the loop."""
+    loop = server.main_loop
+    if loop is not None:
+        loop.call_soon_threadsafe(
+            server.window_log_message,
+            types.LogMessageParams(type=types.MessageType.Log, message=message),
+        )
+
+
+@server.feature(
+    types.TEXT_DOCUMENT_COMPLETION,
+    types.CompletionOptions(trigger_characters=[".", "/", "$"]),
+)
+@server.thread()
+def completion(params: types.CompletionParams) -> types.CompletionList:
+    document = server.documents.get(params.text_document.uri)
+    if document is None:
+        return types.CompletionList(is_incomplete=False, items=[])
+    root = root_for(document.uri, server.workspace.folders)
+    position = params.position
+    return complete_document(
+        document,
+        position.line,
+        position.character,
+        server.encoding,
+        root,
+        log_from_thread,
+    )
 
 
 def start() -> None:

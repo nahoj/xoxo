@@ -1,19 +1,21 @@
-"""Latency budgets L1 and L1b of A§13.8 (semantic tokens). Run with `pytest -m perf`.
+"""Latency budgets L1, L1b and L2 of A§13.8 (tokens, completion). Run with `pytest -m perf`.
 
 Thresholds are three times the budgets (study §4.8)."""
 
-# Budgets: L1 <= 20 ms p95, L1b <= 40 ms p95. The asserted thresholds below are 3x
-# those budgets (60 and 120 ms), as in the other perf files (decision 133).
+# Budgets: L1 <= 20 ms p95, L1b <= 40 ms p95, L2 <= 30 ms p95. The asserted thresholds
+# below are 3x those budgets (60, 120 and 90 ms), as in the other perf files (decision 133).
 
 import statistics
+from pathlib import Path
 
 import pytest
 
 from tests.cases import mixed_text
 from tests.completion.test_perf import timings_ms
+from xoxo.config import config
 from xoxo.lsp.documents import Document
 from xoxo.lsp.positions import Encoding
-from xoxo.lsp.server import semantic_data
+from xoxo.lsp.server import complete_document, semantic_data
 
 pytestmark = pytest.mark.perf
 
@@ -47,3 +49,33 @@ def test_l1b_tokens_of_a_new_document() -> None:
     p95 = times[int(RUNS * 0.95)]
     print(f"L1b: median {statistics.median(times):.1f} ms, p95 {p95:.1f} ms")
     assert p95 <= 120.0  # 3x the 40 ms budget
+
+
+def test_l2_completion_of_a_command_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The end of a 10 kB document, a command name with a prefix, 5k commands on PATH."""
+    for number in range(5_000):
+        path = tmp_path / f"cmd-{number:04}"
+        path.write_text("")
+        path.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setattr(config, "carapace", False)
+    document = Document("file:///t.xo", "/t.xo", TEXT + "\ncmd-1", 1)
+    counter = 0
+
+    def edit_and_complete() -> None:
+        nonlocal counter
+        counter += 1
+        document.text = TEXT + f"\ncmd-{1 + counter % 2}"
+        document.version += 1
+        answer = complete_document(
+            document, document.text.count("\n"), 5, Encoding.UTF16, None
+        )
+        assert answer.items
+
+    edit_and_complete()  # warm: the PATH index, the engine
+    times = timings_ms(edit_and_complete, RUNS)
+    p95 = times[int(RUNS * 0.95)]
+    print(f"L2: median {statistics.median(times):.1f} ms, p95 {p95:.1f} ms")
+    assert p95 <= 90.0  # 3x the 30 ms budget

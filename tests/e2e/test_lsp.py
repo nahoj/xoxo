@@ -2,8 +2,10 @@
 client under ``asyncio.run`` (no pytest-asyncio)."""
 
 import asyncio
+import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from lsprotocol import types
@@ -15,6 +17,15 @@ from xoxo.lsp.tokens import encode
 from xoxo.syntax.highlight import spans
 from xoxo.syntax.scan_cache import ScanCache
 from xoxo.syntax.source import SourceFile
+
+
+@pytest.fixture(autouse=True)
+def private_jedi_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each test's servers get a cache of their own. A server that exits while its
+    warm-up thread is still writing jedi's cache (parso writes pickles in place) leaves
+    a truncated file, and the next jedi that reads it fails with `EOFError`: it must
+    not be a test's later jedi or the REPL rows'."""
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
 
 
 async def initialize(
@@ -256,14 +267,6 @@ async def diagnostics_session(
     return one, two
 
 
-# pygls's client calls the deprecated asyncio.iscoroutinefunction for each handler
-# it dispatches to (pygls 2.1); the warning is its, not ours.
-PYGLS_WARNING = pytest.mark.filterwarnings(
-    "ignore:'asyncio.iscoroutinefunction' is deprecated:DeprecationWarning"
-)
-
-
-@PYGLS_WARNING
 def test_scanner_error_is_published() -> None:
     found, _ = asyncio.run(diagnostics_session("ls >\n", None))
     assert len(found) == 1
@@ -274,7 +277,6 @@ def test_scanner_error_is_published() -> None:
     assert diagnostic.severity == types.DiagnosticSeverity.Error
 
 
-@PYGLS_WARNING
 def test_compile_error_and_its_repair() -> None:
     found, repaired = asyncio.run(
         diagnostics_session(
@@ -285,3 +287,149 @@ def test_compile_error_and_its_repair() -> None:
     assert "$ " in found[0].message
     assert "\nhint: " in found[0].message
     assert repaired == []
+
+
+async def completion_session(
+    text: str,
+    *,
+    path_dir: Path,
+    jedi: bool = False,
+) -> tuple[list[str], list[str]]:
+    """Open ``text``, complete at its end: the inserted texts and the log messages of
+    the answer. With ``jedi`` the request is asked again until the log has no `jedi
+    timed out` (T19.0a's deadline), 30 s at most."""
+    client = LanguageClient("test-client", "0")
+    logs: list[str] = []
+
+    @client.feature(types.WINDOW_LOG_MESSAGE)
+    def collect(params: types.LogMessageParams) -> None:
+        logs.append(params.message)
+
+    @client.feature(types.TEXT_DOCUMENT_PUBLISH_DIAGNOSTICS)
+    def ignore(params: types.PublishDiagnosticsParams) -> None:
+        pass
+
+    env = dict(os.environ, PATH=f"{path_dir}{os.pathsep}{os.environ['PATH']}")
+    await client.start_io(sys.executable, "-m", "xoxo.lsp", env=env)
+    uri = "file:///tmp/c.xo"
+    lines = text.split("\n")
+    position = types.Position(len(lines) - 1, len(lines[-1]))
+    try:
+        await asyncio.wait_for(
+            client.initialize_async(
+                types.InitializeParams(
+                    capabilities=types.ClientCapabilities(),
+                    root_uri=None,
+                    initialization_options={"carapace": False, "unknown": 1},
+                )
+            ),
+            timeout=30,
+        )
+        client.initialized(types.InitializedParams())
+        client.text_document_did_open(
+            types.DidOpenTextDocumentParams(
+                text_document=types.TextDocumentItem(
+                    uri=uri, language_id="xoxo", version=1, text=text
+                )
+            )
+        )
+        deadline = asyncio.get_running_loop().time() + 30
+        while True:
+            logs.clear()
+            answer = await asyncio.wait_for(
+                client.text_document_completion_async(
+                    types.CompletionParams(
+                        text_document=types.TextDocumentIdentifier(uri=uri),
+                        position=position,
+                    )
+                ),
+                timeout=30,
+            )
+            await asyncio.sleep(0.3)  # the log messages travel on their own
+            if (
+                not jedi
+                or not any("jedi timed out" in m for m in logs)
+                or asyncio.get_running_loop().time() > deadline
+            ):
+                break
+        await client.shutdown_async(None)
+        client.exit(None)
+    finally:
+        await client.stop()
+    assert isinstance(answer, types.CompletionList)
+    texts = []
+    for item in answer.items:
+        assert isinstance(item.text_edit, types.TextEdit)
+        texts.append(item.text_edit.new_text)
+    return texts, list(logs)
+
+
+@pytest.fixture
+def probe_dir(tmp_path: Path) -> Path:
+    directory = tmp_path / "bin"
+    directory.mkdir()
+    probe = directory / "xoxo-lsp-probe"
+    probe.write_text("#!/bin/sh\n")
+    probe.chmod(0o755)
+    return directory
+
+
+@pytest.mark.parametrize(
+    ("text", "expected", "jedi"),
+    [
+        ("xoxo-lsp-pr", "xoxo-lsp-probe", False),
+        ("echo $HO", "HOME", False),
+        ("@ $(ls).spl", "split", False),
+        ("import o", "os", False),
+        ('@ "a b".upper().spl', "split", True),
+    ],
+    ids=["command on PATH", "variable", "static attribute", "module", "jedi"],
+)
+def test_completion(probe_dir: Path, text: str, expected: str, jedi: bool) -> None:
+    texts, logs = asyncio.run(completion_session(text, path_dir=probe_dir, jedi=jedi))
+    # a lone match adds a space
+    assert expected in [text.strip() for text in texts], logs
+
+
+def test_completion_of_an_undefined_name_says_so(probe_dir: Path) -> None:
+    texts, logs = asyncio.run(
+        completion_session("import json\n@ json.du", path_dir=probe_dir)
+    )
+    assert texts == []
+    assert any("`json` is not defined" in message for message in logs)
+
+
+def test_the_server_imports_no_session_code(tmp_path: Path) -> None:
+    script = """
+import sys, time
+from xoxo import compiler
+from xoxo.lsp.server import semantic_data, complete_document
+from xoxo.lsp.documents import Document
+from xoxo.lsp.positions import Encoding
+from xoxo.syntax.source import SourceFile
+
+def ask(text):
+    document = Document("file:///t.xo", "/t.xo", text, 1)
+    deadline = time.monotonic() + 30
+    while True:
+        logs = []
+        answer = complete_document(document, 0, len(text), Encoding.UTF16, None, logs.append)
+        if not any("jedi timed out" in m for m in logs) or time.monotonic() > deadline:
+            return answer
+
+from xoxo.config import config
+config.carapace = False
+document = Document("file:///t.xo", "/t.xo", "ls -la\\n", 1)
+semantic_data(document, Encoding.UTF16)
+compiler.check(SourceFile("t", "ls >"))
+ask("ls -")
+ask('"a".upper().spl')
+bad = [m for m in ("xonsh", "prompt_toolkit", "xoxo.interpreter", "xoxo.repl",
+                   "xoxo.runtime.xonsh_backend") if m in sys.modules]
+print("BAD", bad)
+"""
+    done = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, timeout=120
+    )
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip().endswith("BAD []"), done.stdout

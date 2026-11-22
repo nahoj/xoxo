@@ -49,6 +49,9 @@ filterwarnings = [
     "default::ResourceWarning",
     # Hypothesis's own `deterministic_PRNG`, not a test's (ARCHITECTURE.md §20, M15, M16)
     "ignore:It looks like `register_random` was passed an object:hypothesis.errors.HypothesisWarning",
+    # pygls 2.1 calls the deprecated `asyncio.iscoroutinefunction` (Python 3.14) in
+    # `@server.thread()` and for each handler its client dispatches to (T20.5)
+    "ignore:'asyncio.iscoroutinefunction' is deprecated:DeprecationWarning",
 ]
 
 [tool.ruff]
