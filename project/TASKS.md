@@ -6,18 +6,8 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 ## State
 
-- Bash glob classes that Python's `fnmatch` does not know (found 2026-11-22, decision 134): `[^a]` (fnmatch reads `^` as a member; bash, as `[!a]`) and `[[:alpha:]]` (fnmatch reads the class `[[:alph]` then a `]`) match silently otherwise than in bash. Options: an error with a hint (`[!a]`; spell the class out), or translate them before `glob`.
-  - PO: it looks like `from wcmatch import glob` would help a lot. it could replace xoxo's use of stdlib glob, and possibly bracex and ~ expansion. you can challenge. idk if it covers all cases. if used, extglob option to expose to the user, off by default; 'follow' too, on by default; other options too if cheap and safe.
-
-- `x = f(![a )])`: the `)` ends the `![` without a word and closes `f(`; the error falls on the `]` ("unmatched `]`"). Since decision 134 a `)` inside `{ L }`/`${ L }` is "unexpected `)`" at the `)`; the same for `![` would point at the right character.
-  - PO: ok
-
-PO: i want aliases implemented.
-- `aliases['foo'] = ['bar']`, like xonsh except string aliases are interpreted as xoxo U.
-- `alias foo=...` as another way to declare an alias defined as a string, so that one could `source-xoxo aliases.sh` that contains basic bash aliases.
-- P2: aliases defined as P functions
-
-order = agent's choice
+- M1–M20 are done and reviewed. M21: T21.0a–c done; the PO's notes of 2026-11-22 (glob classes and wcmatch, `)` inside `![`, aliases) are designed in `project/notes/2026-11-22_aliases-globs-design.md` (decisions 135–140, SPEC §5.1, §5.3, §13.1, A§10.8) and planned below as T21.1–T21.7, in that order, two or three per session (T21.1 and T21.2 touch the scanner: run seeds 1–6 and `-m perf` after each).
+- Waiting on the PO, built with their interims meanwhile: 135 (a list alias in a pipeline is an error; list words literal; the session's namespace), 137 (a function alias alone on the main thread), 138 (the option names, `globfollow` on), 139 (no extended globs). T21.8 and T21.9 run only on an answer. Older: decisions 85, 67 and `uv run python tools/gen_docs.py --pending`.
 
 ## Conventions for implementers
 
@@ -43,3 +33,135 @@ order = agent's choice
 
 | | Milestone | Goal | Exit criteria |
 |---|---|---|---|
+| M21 | The M20 fixes; the PO's notes of 2026-11-22: `)` in `![`, bash globs, aliases | T21.0a–c (done). T21.1: `)` inside `![` is "unexpected `)`" at the `)`. T21.2: globbing through wcmatch, bash's classes in the scanner and the matcher, `globfollow`, `dotglob`, `nocaseglob`. T21.3–T21.6: string aliases as xoxo U (command, pipeline, list), `alias`/`unalias`, function aliases on the main thread when alone (S§13.1, A§10.8). T21.7: docs and the milestone's end. | The rows of each task pass; `source-xoxo` of a file of bash aliases defines them all (T21.5's e2e row); `xoxo -c 'echo [[:upper:]]*'` matches bash; the suite on 3.14 with no warnings summary, the 3.13 suite, seeds 1–6, `-m perf`; `tools/gen_docs.py --pending` lists the new rows. |
+
+## M21
+
+- [x] T21.0a M20 review fixes: a truncated jedi parse cache is cleared and the job retried
+- [x] T21.0b M20 review fixes: the compile error stays in the at-once list while it lies before the edit
+- [x] T21.0c M20 review fixes: a compile check that raises is logged and counts as no error
+- [x] T21.D Design: aliases, bash glob classes and wcmatch, `)` inside `![` (`notes/2026-11-22_aliases-globs-design.md`, decisions 135–140)
+- [ ] T21.1 `)` inside `![` is "unexpected `)`" at the `)`
+- [ ] T21.2 Globbing through wcmatch: bash's classes, `globfollow`, `dotglob`, `nocaseglob`
+- [ ] T21.3 String aliases as xoxo U: the table, compiling, command and pipeline aliases
+- [ ] T21.4 List aliases run as groups
+- [ ] T21.5 `alias` and `unalias`
+- [ ] T21.6 Function aliases on the main thread when alone
+- [ ] T21.7 M21's end: the docs, the PO's rows, the checks
+- [ ] T21.8 Extended globs (only if the PO picks decision 139 (b))
+- [ ] T21.9 A function stage's commands follow its streams (only if the PO picks decision 137 (c))
+
+### T21.1 `)` inside `![` is "unexpected `)`" at the `)`
+
+- **Concern**: decision 140. `x = f(![a )])`: `scan_ops._close` hands the `)` to `f(` (`state.paren_closes_below()`), `![` ends without its `]`, and the error falls on the `]` ("unmatched `]`"). The same with a pipeline or a list inside (`f(![a | b )])`, `f(![a && b )])`, `f(![a; b )])`) and in a P paren (`(![a )])`). `{ L }`/`${ L }` already say "unexpected `)`" with a hint.
+- **Files**: `src/xoxo/syntax/scan_ops.py` (`_close`), `src/xoxo/syntax/scan_state.py` (a helper if `_form_below` needs one, public name), `tests/syntax/test_parser.py` (the error table next to the `${ a ) }` rows), `project/ARCHITECTURE.md` §7.5 ("until T21.1" clause removed).
+- **Start**: first of the M21 tasks after the design.
+- **Done**:
+  1. In `_close`, when the top frame is not `paren_closed`, the owning form is `frame.opener` if `frame.delimited`, else `state._form_below()` (made public as `owning_form(frame)` or similar). `Tok.RESULT_OPEN` → `state.error(pos, pos + 1, "unexpected `)`", "`![…]` ends at `]`")`; a brace opener → today's error and hint; otherwise today's two branches (`paren_closes_below` pops, else the plain error).
+  2. Rows (message, span, hint): `x = f(![a )])`, `x = f(![a | b )])`, `x = f(![a && b )])`, `x = f(![a; b )])`, `x = (![a )])`, `x = ![a )]`, `x = [![a )]]`, `x = {1: ![a )]}`, `![a )]` at a statement start, and `x = f(![a\n)])`: each "unexpected `)`" at the `)` with the `![` hint. Kept: `x = f(![a] )` valid; `x = f($(a ))` valid; `echo $( { a ) }` and `x = f(${ a | b ) })` keep the brace hint; `x = f(![ls @(g( 1 ))])` valid (the `)` of `@(` and of `g(` belong to P frames).
+  3. Ruff, mypy, the suite, seeds 1–6, `-m perf` (the scanner is budgeted).
+- **Refs**: A§7.5, decision 134 (`closes_form`, `_form_below`), decision 140.
+- **Pitfalls**: `_form_below` stops at a `PBracketFrame` and at `@(`: a `)` inside `![a @(f(x))]` is P's and never reaches `_close`. The error must not pop the frame (the `]` still ends `![`, so nothing cascades): check that `x = f(![a )])` reports one diagnostic.
+
+### T21.2 Globbing through wcmatch: bash's classes, `globfollow`, `dotglob`, `nocaseglob`
+
+- **Concern**: decision 138. `glob.glob` reads classes as `fnmatch`: `[^a]` matches `^` and `a`, `[[:alpha:]]` is `[[:alph]` and a `]` (the scanner then reports an unmatched `]`). wcmatch reads them as bash and equals the stdlib elsewhere (design note, appendix).
+- **Files**: `pyproject.toml` and `uv.lock` (`wcmatch>=12,<13`; `bracex>=3.2.3,<4`), `src/xoxo/runtime/expand.py`, `src/xoxo/runtime/ops.py` (`ExpandEnv` implementation), `src/xoxo/runtime/session.py` (the options' defaults), `src/xoxo/config.py` (three fields), `src/xoxo/syntax/scan_u.py` (`_GLOB_CLASS`), `src/xoxo/syntax/nodes.py` (`GLOB`), `tests/runtime/test_expand.py`, `tests/syntax/test_scanner_words.py`, `tests/interpreter/test_shopt.py`, `tests/test_layers.py` (`wcmatch` allowed in `runtime.expand` only), one compat row in `tests/backend/test_xonsh_compat.py` or a new `tests/runtime/test_wcmatch_compat.py`, `docs/language.md` (words and quotes), `docs/config.md`, `docs/differences_from_bash.md`, `docs/differences_from_xonsh.toml` (the glob rows' `[later]`), `examples/rc.xo`, `project/ARCHITECTURE.md` §7.5, §10.2 ("T21.2" clauses become the rule), SPEC §5.1/§5.3 ("not built yet" removed).
+- **Start**: after T21.1.
+- **Done**:
+  1. `expand._expand_one` matches with `wcmatch.glob.glob(pattern, flags=…)`, imported inside the function on first use (module global, as `syntax.braces` does with `bracex`); results sorted as today; `glob.escape` becomes `wcmatch.glob.escape`. Flags: `GLOBSTAR`, plus `FOLLOW`, `DOTGLOB`, `IGNORECASE` when the options say so. `ExpandEnv` gets `glob_options() -> GlobOptions(follow, dotglob, nocase)` (a frozen dataclass in `expand`), read live from `config` like `failglob`.
+  2. `Config` fields: `globfollow: bool = True`, `dotglob: bool = False`, `nocaseglob: bool = False`, each with a docstring (S§5.3); `shopt` lists and sets them with no change to `interpreter.shopt` (check: `shopt -p` prints them).
+  3. `_GLOB_CLASS` reads wcmatch's classes: `[`, an optional `!` or `^`, then either a POSIX member `[:NAME:]` (the 14 names of `wcmatch._wcparse.RE_POSIX`, written out in the scanner: `syntax` imports no wcmatch) or an optional `]`, then members (a POSIX member, or one character that is none of blank, quote, `\`, `;`, `|`, `&`, `<`, `>`, `$`, `` ` ``, `]`, `/`, and not `@(`), then `]`. `nodes.GLOB` and `expand._GLOB` accept the same `[^…]` and POSIX classes (one rule per layer, a test row asserts they agree on the table below).
+  4. Rows, in a temp directory with `a b c ab A1 [x ]a a] .dot x*y sub/s.py sub/deep/d.py real/r.py link→real .hid/`: the stdlib's existing rows unchanged; `[^a]` → `b c`; `[!a]` → `b c`; `[[:alpha:]]` → `a b c`; `[[:upper:]]*` → `A1`; `[[:alpha:][:digit:]]*`; `[]a]`, `a[]]`, `[!]a]*`, `[[]x`, `x[*]y`; `**/*.py` with `globfollow` (includes `link/r.py`) and without (does not); `*` with `dotglob` (includes `.dot`, `.hid`, never `.`/`..`); `[[:upper:]]*` and `A*` with `nocaseglob`; a substituted value holding `*`, `[`, `\` matched literally (`@("x*y")*` and a file `q\w` from `@("q\\w")`); `[a/b]` is no class (no match: the failglob error, or as typed without failglob).
+  5. Scanner rows: `echo [[:alpha:]]` and `echo [[:alpha:][:digit:]]*` have no error and one glob part; `echo [^]a]` one class; `echo [[:foo:]]` keeps today's reading (`[[:foo:]` then an unmatched `]`); `![ls [[:alpha:]]]` ends at the last `]`; `[a/b]` is a bracket pair (decision 134) with no class.
+  6. A compat row: for each pattern of item 4's table, the class spans the scanner finds equal the `[…]` groups `wcmatch.glob.translate` turns into character sets (so the two cannot drift); and `wcmatch.__meta__.__version_info__` within the pinned range.
+  7. Docs (each with its tag `[agent]` unless the section is the PO's): `docs/language.md` (classes as bash, the options), `docs/config.md` (the three fields), `docs/differences_from_bash.md` (`**` follows links by default; `globfollow`), the toml rows of the glob domain without their `[later]`, `examples/rc.xo` (the three options commented), then `uv run python tools/gen_docs.py`.
+  8. Ruff, mypy, the suite, seeds 1–6, `-m perf` (scanner).
+- **Refs**: S§5.1, S§5.3, A§7.5, A§10.2, decisions 116, 134, 138; wcmatch's `glob.py`, `_wcparse.py` (`_sequence`, `RE_POSIX`).
+- **Pitfalls**: never enable `BRACE` or `GLOBTILDE` (xoxo's own run first, on the source parts) nor `NEGATE`/`EXTGLOB`/`SPLIT` (they would give `!`, `@`, `+`, `|` a meaning the scanner does not know). A `bare` part never holds `\`; if a test finds one, the bug is upstream, not in the escape. Import time (13–16 ms) must stay off the startup path: no import at module level, and the startup row of `-m perf` must not move.
+
+### T21.3 String aliases as xoxo U: the table, compiling, command and pipeline aliases
+
+- **Concern**: decision 135, S§13.1, A§10.8. A string alias is xonsh's `ExecAlias` (xonsh syntax) or a list split by xonsh's lexer; xoxo compiles it as U and resolves text aliases itself. This task: the table, the compile hook, the command and pipeline kinds, list aliases through xoxo, `command -v`; the list kind is refused with "not implemented yet" until T21.4.
+- **Files**: new `src/xoxo/runtime/aliases.py`, `src/xoxo/runtime/xonsh_aliases.py`, `src/xoxo/compiler/alias.py`, `src/xoxo/interpreter/aliases.py`; `src/xoxo/compiler/__init__.py` (re-export `compile_alias`), `src/xoxo/runtime/backend.py` (`alias`, `set_alias_hooks`), `src/xoxo/runtime/xonsh_backend.py` (`XSH.load(aliases=…)`, `Unaliased` in `start`, the not-found check), `src/xoxo/runtime/xonsh_builtins.py` (it writes the table: no change expected; check), `src/xoxo/runtime/ops.py` (`run`, `start`, `feed` call `resolve`), `src/xoxo/runtime/command_builtin.py` (`kind_of` reads `TextAlias.text`), `src/xoxo/interpreter/startup.py` (hooks before the rc), `tests/fakes.py` (`FakeBackend.alias`), new `tests/runtime/test_aliases.py`, new `tests/compiler/test_alias.py`, rows in `tests/backend/test_xonsh_backend.py`, `tests/backend/test_xonsh_compat.py`, `tests/e2e/test_scripts.py`, `tests/test_layers.py` (`xonsh_aliases` in `RESTRICTED`), `docs/builtin_unix_commands.md` (`command`: the "alias text cannot hold `command NAME`" sentence goes), A§10.8 ("planned" removed for what is built).
+- **Start**: after T21.2.
+- **Done**:
+  1. `compiler.compile_alias(src) -> AliasCode(kind, takes_args, code)`: the refusals of S§13.1 as `XoxoSyntaxError`s at their spans (rows: `x = 1`, `ls &`, `@@`, `""`, `"# c"`, `ls |> len`), the kind (rows: `ls -la` command; `A=1 ls > f` command; `ps aux | grep` pipeline; `a |& b` pipeline; `cd .. && ls`, `a; b`, `a\nb`, `(cd x)`, `! grep x`, `ls |> .upper() |$ cat` list), and a module defining `__xoxo_alias__(__xoxo_args__)` that returns `(cmds, joins)` for the first two kinds (the last command's argv ends with `__xoxo_args__`). For the list kind T21.3 compiles nothing and `compile_alias` raises "an alias of several commands: not implemented yet" (T21.4).
+  2. `runtime.aliases`: `TextAlias`, `FunctionAlias` (T21.6 fills it), `resolve` for the command and pipeline kinds with the chain rule, `running`, the 100-expansion limit; tables over a fake lookup: `ll` → `ls -la` + user words; `ll` with `alias ls='ls --color'` → `ls --color -la x` and `ls` marked not to resolve; redirections and env order; `psg ssh | wc -l` splice with joins; `|&` inside; env on each spliced command; a loop `a → b → a` stops at the second `a` (bash) and a 101-long chain errors; a list alias given to `resolve` in T21.3 is the not-implemented error.
+  3. `XoxoAliases` per A§10.8 (no thread wrapper yet: T21.6), `XonshBackend` passes it to `XSH.load` and implements `alias` and `set_alias_hooks`; `start` marks left-over text alias names `Unaliased`; the not-found check treats them as plain names (`alias foo='foo -x'` with no `foo` on `$PATH` is `xoxo: foo: command not found`, status 127).
+  4. `Ops.run`, `start`, `feed`: `resolve` before the plan. `interpreter.aliases.AliasHooks.compile` runs the module in the session's namespace and keeps the function; `start_session` sets the hooks right after the backend is built.
+  5. Rows (e2e, `xoxo -c`): `aliases["ll"] = "echo a b"` then `ll c` → `a b c`; `aliases["g"] = "echo x | tr x y"` then `g | tr y z` → `z` and `g q` → tr's extra-operand error (bash's reading); `aliases["e"] = "echo @(n)"` with `n = 3` at the top level → `3`; `aliases["bad"] = "ls )"` → `File "<alias bad>", line 1`, carets, "unexpected `)`", status 1; `aliases["h"] = "echo ${HOME:-x}"` works; `aliases["l"] = "command ls -d /"` → `/`; `aliases["x"] = ["echo", "$HOME"]` then `x` → `$HOME` (literal); `aliases["ls"] = "ls -d"` then `ls /` → `/` (no recursion); `ll &` and `!(ll).wait()` run the alias; `$(ll)`; `x |$ g2` with `g2 = "tr a b"`; `command -v ll` → `alias ll='echo a b'`; `aliases["ll"]` is a `TextAlias` whose `str()` is the text. A compat row per xonsh item listed in A§10.6's aliases row.
+  6. Ruff, mypy, the suite.
+- **Refs**: S§13.1, A§10.1, A§10.5, A§10.6, A§10.8, decisions 114, 135; xonsh's `aliases.py` (`Aliases.__setitem__`, `get`, `eval_alias`), `procs/specs.py` (`resolve_alias`), `commands_cache.py` (`aliases` kwarg), read only.
+- **Pitfalls**: `XoxoAliases.__setitem__` runs for xonsh's defaults inside `XSH.load` (before the hooks): lists and callables only, and a `str` there is a `TypeError` (a compat row asserts the default table has none). Never call the compile hook from a completion or LSP thread: `EditorSources` has no table and must not get one. The user's words are already expanded: append them as one `list[str]` argv item, which `O.cmd` takes as is. The `Unaliased` marker must not reach a child process's environment or a message: it is a `str` subclass, so `subprocess` and f-strings see the text.
+
+### T21.4 List aliases run as groups
+
+- **Concern**: decision 135's list kind. `alias up='cd .. && ls'` runs `{ cd .. && ls ARGS }` in the current context when it is the whole pipeline; elsewhere it is an error (interim).
+- **Files**: `src/xoxo/compiler/alias.py` (the list kind), `src/xoxo/runtime/aliases.py` (`Group`, the error), `src/xoxo/runtime/ops.py` (run a `Group` with `block`; `running` around it; env for its duration), `tests/compiler/test_alias.py`, `tests/runtime/test_aliases.py`, `tests/runtime/test_ops.py`, `tests/e2e/test_scripts.py`.
+- **Start**: after T21.3.
+- **Done**:
+  1. The list kind compiles to a `__xoxo_alias__(__xoxo_args__)` that runs the lists in turn (as `O.block`'s thunks), with `__xoxo_args__` on the last command of the last list, and returns the last `Result`; `takes_args` False when that last element is a group.
+  2. `resolve` gives a `Group` when `whole` and the pipeline is the one command; else `AliasError` (status 2, the message and hint of A§10.8, the alias's name and text in it). `Ops.run`/`feed` run a `Group` with `self.block(…, stdin=…, redirects=…, capture=…)`, apply `bang`, set `$?`; the user's `NAME=v` is set for the duration and restored (also after an exception); the alias's name is in `running` meanwhile.
+  3. Rows: `aliases["up"] = "cd / && pwd"` then `up` → `/` and the shell's cwd is `/` afterwards (`pwd` again); `up > f` writes `/` to `f`; `$(up)`; `![-o up].out`; `up x` → `pwd x` (pwd's error); `aliases["t"] = "(echo a)"` then `t x` → the "takes no words" error; `up | cat`, `up &`, `!(up)` → the AliasError with its hint, status 2, nothing run; `X=1 t2` with `t2 = "printenv X; printenv X"` → `1` twice and `$X` unset afterwards; `aliases["ls"] = "ls -d / && echo ok"` then `ls` → `/`, `ok` (no recursion); `aliases["q"] = "exit 3"` in a script → exits with 3.
+  4. Ruff, mypy, the suite.
+- **Refs**: S§4.4 (`{ L }`), S§13.1, A§10.3 (`block`), A§10.8, decision 135.
+- **Pitfalls**: in a script a failed command inside the group follows §9.5 as `{ L }` does when it is the last operand of a checked statement: the alias's `Group` is one; test `aliases["f"] = "false && true"` then `f; echo after` in a script (the script goes on: `false && …` is not the last operand). The env swap uses `Backend.env` and restores a name that was unset by deleting it.
+
+### T21.5 `alias` and `unalias`
+
+- **Concern**: decision 136. `alias ll='ls -la'` is "command not found" with a hint; the PO wants `source-xoxo aliases.sh` to work on a file of bash aliases.
+- **Files**: `src/xoxo/interpreter/aliases.py` (`alias_builtin`, `unalias_builtin`), `src/xoxo/interpreter/startup.py` (`define_builtin`), `src/xoxo/runtime/notfound.py` (the `alias` hint goes), `src/xoxo/lsp/sources.py` (`SESSION_COMMANDS`: 35) and its pinning row, `docs/differences_from_xonsh.toml` (the "command not found" row: no `alias` hint), new `tests/interpreter/test_alias_builtin.py`, rows in `tests/e2e/test_scripts.py`, `docs/builtin_unix_commands.md` (`alias`, `unalias` as builtins; removed from "Bash builtins absent"), `docs/config.md` ("Environment, aliases and other files"), `examples/rc.xo`, `docs/differences_from_bash.md` (the `alias` item: no longer provisional).
+- **Start**: after T21.4.
+- **Done**:
+  1. `alias` per S§13.1 and decision 136: definitions, listing (`alias`, `-p`), lookup, the name rule, the statuses; a bad text's error rendered as `XoxoSyntaxError.render()` on stderr. `unalias NAME…`; builtins refused; `-a` and unknown options status 2 with a usage line.
+  2. Rows (table, through the runner): `ll=ls -la` defines; `ll=` (empty text) is the empty-text error, status 1; `a=x b=` defines `a`, reports `b`, status 1; `'bad name=x'` invalid name; `-- -=cd -` defines `-`; `alias` lists sorted, quoting a `'` as `'\''`; a list alias printed with `shlex.join`; a function alias as a comment line; `alias ll nope` prints `ll`, then `alias: nope: not found`, status 1; `unalias ll`; `unalias cd` refused; `unalias -a` status 2.
+  3. e2e: a file `aliases.sh` with comments, blank lines, `alias ll='ls -la'`, `alias gs="git status -sb"`, `alias ..='cd ..'`, `alias psg='ps aux | grep'`, `alias up='cd .. && ls'`, `alias grep='grep --color=auto'`, `alias sudo='sudo '`, `alias x='echo '\''q'\'''`, `unalias nothere 2>/dev/null`: `source-xoxo aliases.sh` exits 0 except for the `unalias` line's status, and `command -v` of each name prints its definition; `..` then changes the directory.
+  4. The output of `alias` sourced back (`alias > f; source-xoxo f`) defines the same aliases (a row).
+  5. Ruff, mypy, the suite.
+- **Refs**: S§13.1, A§10.8, decisions 117 (`define_builtin`), 136; bash's `alias`/`unalias` (`help alias`).
+- **Pitfalls**: the builtin's runner runs on the main thread (`define_builtin`); it calls the same hook as `aliases[…] = …`, never a second compile path. `alias` with a word holding `=` in the name part (`a=b=c`) splits at the first `=` (bash).
+
+### T21.6 Function aliases on the main thread when alone
+
+- **Concern**: decision 137 (b). A function alias runs in xonsh's thread even alone: its commands write to the terminal and read `/dev/null`, a program it starts has no terminal, and an exception prints xonsh's `Exception in thread {…}` line.
+- **Files**: `src/xoxo/runtime/aliases.py` (`FunctionAlias`, `Group` for it), `src/xoxo/runtime/xonsh_aliases.py` (`view` for a user `FuncAlias`; the thread wrapper and its report hook), `src/xoxo/runtime/ops.py`, `src/xoxo/interpreter/aliases.py` (`report`), `tests/runtime/test_aliases.py`, `tests/backend/test_xonsh_compat.py` (`run_alias_by_params`, `parse_proxy_return`, `FuncAlias.func`, what xonsh passes as `stdin` alone and redirected), `tests/e2e/test_scripts.py`, `tests/e2e/test_pty.py` (one tty row), `docs/language.md` or `docs/config.md` (function aliases), the toml row.
+- **Start**: after T21.5.
+- **Done**:
+  1. `view` gives `FunctionAlias(name, call)` for a `FuncAlias` not in `Builtins.names`; `resolve` gives a `Group` for it when `whole` and alone; `Ops` runs it as T21.4's groups, its status the call's.
+  2. The thread path (in a pipeline, `&`, `!(…)`): the stored `FuncAlias` catches an exception, writes the report hook's text (one `xoxo: …` line and the trimmed traceback; for a `CommandError`, its one line) to the stage's stderr, and returns 1 or the `CommandError`'s status.
+  3. Rows: a function printing `threading.current_thread() is threading.main_thread()` → `True` alone, in `$(f)`, `f > file`, `x |$ f`; in `f | cat` → `False`; `def f(args): $ sh -c "readlink /proc/self/fd/1"` alone with `> file` → the file; `def mkcd(args): os.makedirs(args[0]); os.chdir(args[0])` → the shell's cwd changes; `stdin` is None alone and a file object with `< file` (as xonsh, compat row); return values `None`, `3`, `"out\n"`, `("o", "e")`, `("o", "e", 4)`; `raise ValueError("bad")` alone → xoxo's traceback, status 1 at the prompt, a script stops; in `f | cat` → one `xoxo: ValueError: bad` report and status 1, no `Exception in thread`; a function `ls` that runs `$ ls -d @(args)` does not recurse; `cd` replaced by a user function runs on the main thread.
+  4. A pty row (`tests/e2e/test_pty.py`): a function alias that runs `$ sh -c 'test -t 0 && test -t 1 && echo tty'` prints `tty` at the prompt.
+  5. Ruff, mypy, the suite.
+- **Refs**: S§9.1, S§13.1, A§10.8, decision 137; xonsh's `aliases.py` (`FuncAlias`, `run_alias_by_params`), `procs/proxies.py` (`parse_proxy_return`), read only.
+- **Pitfalls**: `Builtins.names` is what keeps `cd`, `jobs`, `source` and the others on xonsh's path: never run them through the new path (they read `spec`/`stack`). A function that takes `stack` gets None alone: test that it does not crash xoxo (a `TypeError` in the user's code is the user's).
+
+### T21.7 M21's end: the docs, the PO's rows, the checks
+
+- **Concern**: the milestone's exit criteria; what the tasks left in the docs.
+- **Files**: `docs/differences_from_xonsh.toml` (every M21 row's `[later]` removed once built, `uv run python tools/gen_docs.py`), `docs/language.md`, `docs/config.md`, `docs/differences_from_bash.md`, `docs/builtin_unix_commands.md`, `examples/rc.xo`, `project/ARCHITECTURE.md` (the "planned" and "T21.n" clauses of §5, §7.5, §10.1, §10.2, §10.5, §10.6, §10.8, §14), SPEC (the "not built yet" notes of §5.1, §5.3, §13.1), `project/STATUS.md`.
+- **Start**: after T21.6.
+- **Done**:
+  1. Every doc section changed in M21 carries its tag; `tools/gen_docs.py --pending` lists them.
+  2. A hands-on session (`project/skills/xoxo-hands-on`): `source-xoxo` of the T21.5 file at the prompt, `ll`, `psg x | wc -l`, `up`, `up | cat` (the error), a function alias running `vim -u NONE` (`:q`), `echo [[:upper:]]*`, `shopt -s dotglob`; the session's transcript summarized in the task's commit body.
+  3. The suite on 3.14 with no warnings summary, the 3.13 suite (Conventions), seeds 1–6, `-m perf`.
+- **Refs**: AGENTS.md (docs rules), A§16.1.
+- **Pitfalls**: `docs/differences_from_xonsh.md` and `.html` are generated: edit the toml only.
+
+### T21.8 Extended globs (only if the PO picks decision 139 (b))
+
+- **Concern**: decision 139 (b): `?(…)`, `*(…)`, `+(…)`, `!(…)` in a word are extended globs, always (no option), `@(…)` stays Python.
+- **Files**: to be detailed after the answer: `syntax.scan_u` (a frame for the group: `|` is an alternative, nesting), `syntax.nodes` (a glob part), `syntax.highlight`, `completion.analyze_u` (no completion inside), `runtime.expand` (`EXTGLOB`), `compiler.bash_forms` (the `@(a|b)` hint now says `+(a|b)` or braces), SPEC §5.1, §6.4.
+- **Start**: only on the PO's answer.
+- **Done**: to be written with the answer (rows: `ls !(*.txt)`, `echo *.+(py|md)`, `?(a|b)c`; `!(make)` at a statement start stays a Job).
+- **Refs**: decisions 113, 139.
+- **Pitfalls**: rule 1: nothing in the scan may depend on `config`.
+
+### T21.9 A function stage's commands follow its streams (only if the PO picks decision 137 (c))
+
+- **Concern**: decision 137 (c): in xonsh's thread, the commands a function alias runs inherit the shell's fds; they should read and write the stage's streams.
+- **Files**: to be detailed after the answer: `runtime.xonsh_aliases` (the wrapper puts the stage's fds in a `ContextVar`), `runtime.ops` (`_Plan` adds `Redirect(0, "r", "/dev/fd/N")`, `Redirect(1, "a", …)`, `Redirect(2, "a", …)` for fds the command does not route), rows for `f | cat`, `echo hi | f`, `f | f`.
+- **Start**: only on the PO's answer.
+- **Done**: to be written with the answer.
+- **Refs**: decision 137, A§10.3 (the destination is process-wide: a capture inside the thread swaps the process's fds).
+- **Pitfalls**: `/dev/fd/N` of a socket cannot be opened (ENXIO): report it as a `RedirectError`.
