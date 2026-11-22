@@ -1,0 +1,21 @@
+project/skills/xoxo-review/SKILL.md
+  s_e1d51d434b9a18::t_4973414aaee4b2 9
+project/skills/xoxo-testing/SKILL.md
+  s_e1d51d434b9a18::t_4f3f8a22639376 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5e6a8ebe959f130b71fe0baa4e87110a1fb9455c",
+  "prompts": {},
+  "sessions": {
+    "s_e1d51d434b9a18": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c6517bda-7700-4fc1-a2f7-fcac6c06aed2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
