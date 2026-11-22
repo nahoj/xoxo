@@ -23,7 +23,11 @@ export const meta = {
 // the author, a review or design says nothing can proceed, the direction
 // session sees no clear way forward, or args.maxMilestones reviews are done.
 //
-// args (all optional):
+// args: a string is the author's goal for the run (same as { goal }), or an object,
+// all fields optional:
+//   goal              the author's goal in their words ("do up to T17.2, review, the
+//                     fixes, stop"): it bounds what the planner batches and when it
+//                     stops, and the reviewer and direction session read it
 //   maxMilestones     reviews before stopping (default 3)
 //   firstInstruction  text appended to the first implementer's prompt
 //   backlog           polish items known to the orchestrator, for Direction
@@ -32,7 +36,8 @@ export const meta = {
 //   priorArbitrations decisions taken during the current milestone before this run
 // ---------------------------------------------------------------------------
 
-const A = args || {}
+const A = typeof args === 'string' ? { goal: args } : (args || {})
+const GOAL = (A.goal || '').trim()
 const MAX_MILESTONES = A.maxMilestones || 3
 const REPO = '/home/jg/perso/soft/xonsh-stuff/xoxo'
 const GP = 'general-purpose'
@@ -162,6 +167,30 @@ const DIRECTION_SCHEMA = {
 
 // ----------------------------------------------------------------- prompts
 
+function goalText() {
+  return GOAL ? `\nThe author's goal for this run: "${GOAL}"\n` : ''
+}
+
+function planPrompt(history) {
+  const done = history.filter(h => h.step !== 'plan' && h.step !== 'hygiene').map(h =>
+    h.step === 'implement' ? `implement ${h.batch.join('+')}: ${h.status}` :
+    h.step === 'review' ? `review ${h.milestone}: ${h.commit}` :
+    h.step === 'design' ? `design ${h.task}: ${h.commit}` :
+    h.step === 'direction' ? `direction: ${h.decision} ${h.commit || ''}` :
+    `${h.step} ${h.task || ''}: ${h.decision || ''}`)
+  const goal = GOAL ? `
+The author's goal for this run (it overrides the rules below): "${GOAL}"
+- Batch only tasks the goal covers (by id, range or milestone; "fixes" after a review
+  means the T<n>.0* tasks that review added). Never a task past the goal's last one.
+- "review" only if the goal asks for that milestone's review; "design" or "plan_next"
+  only if the goal covers that step.
+- Answer "done" as soon as the goal is reached, or when the next step by the rules
+  below is outside it. When unsure, "done": stopping early is cheap, overrunning is not.
+Steps already taken in this run: ${done.length ? done.join('; ') : '(none)'}
+` : ''
+  return PLAN_PROMPT + goal
+}
+
 const PLAN_PROMPT = `You are the planner of an xoxo build run. Change nothing.
 Read ${REPO}/project/TASKS.md (milestone table, each milestone's checklist), project/STATUS.md
 (resume point, decisions waiting for the author) and \`git log --oneline -30\`.
@@ -191,8 +220,10 @@ Read: project/TASKS.md "Conventions for implementers" (commands, commit format, 
 task needs: follow them exactly), the ${milestone} section header and each task's
 section, with the ARCHITECTURE/SPEC sections and §17 decisions it cites; then
 \`git log -8 --stat\`.
-State: a task already ticked in project/TASKS.md is done, skip it. Uncommitted changes in the
-tree come from an interrupted earlier attempt at the first unticked task of your list:
+State: a task ticked in the committed project/TASKS.md (\`git show HEAD:project/TASKS.md\`)
+is done, skip it; a tick that is only in the working tree is not. Uncommitted changes in
+the tree come from an interrupted earlier attempt at the first task of your list not
+ticked in HEAD:
 read the diff, continue it if sound, else \`git stash\` it and say so.
 Per task: implement exactly what it says (what it does not cover stays "not implemented
 yet"); run the checks the conventions require (seeds 1-6 after a change in syntax/,
@@ -247,7 +278,7 @@ function reviewPrompt(milestone, reports, arbitrations) {
   return `You are the reviewer of xoxo milestone ${milestone}. Sonnet implementers wrote it;
 your review closes it, and your plan is what the next implementers follow to the letter,
 so it must be precise.
-${COMMON}
+${COMMON}${goalText()}
 Read: project/STATUS.md, project/TASKS.md (Conventions, all of ${milestone}, any later milestone),
 the project/ARCHITECTURE.md sections the milestone touched and §17, §18, §20, project/SPEC.md and
 XONSH.md as needed, the previous review (\`git log --grep '^Review' -1\`, then git show)
@@ -303,7 +334,7 @@ Output: commit, safe_to_build, summary, author_decisions.`
 function directionPrompt(milestone, backlog) {
   return `You set the direction of xoxo after milestone ${milestone}: nothing further is
 planned. Decide whether a clear, worthwhile next milestone exists; if so, plan it.
-${COMMON}
+${COMMON}${goalText()}
 Inputs: project/INTENT.md (the author's aims); the author's post-MVP priorities, in order
 (syntax highlighting: done in M8; jedi completion: done in M8; Coconut-like one-line
 nested blocks: M9; then polish); project/STATUS.md (open items, decisions); ARCHITECTURE
@@ -350,7 +381,7 @@ async function hygiene(after) {
 
 for (let round = 0; round < 60; round++) {
   phase('Plan')
-  const plan = await agent(PLAN_PROMPT, {
+  const plan = await agent(planPrompt(history), {
     label: `plan #${round}`, phase: 'Plan', schema: PLAN_SCHEMA,
     model: 'sonnet', effort: 'low', agentType: GP,
   })
@@ -358,7 +389,7 @@ for (let round = 0; round < 60; round++) {
   history.push({ step: 'plan', milestone: plan.milestone, state: plan.state, batches: plan.batches, reason: plan.reason })
   log(`${plan.milestone}: ${plan.state}${plan.batches.length ? ' ' + JSON.stringify(plan.batches) : ''}`)
 
-  if (plan.state === 'done') return stop('nothing left to do')
+  if (plan.state === 'done') return stop(GOAL ? `goal reached or next step outside it: ${plan.reason}` : 'nothing left to do')
 
   if (plan.state === 'implement') {
     if (!plan.batches.length) return stop('planner gave no batch', { plan })
