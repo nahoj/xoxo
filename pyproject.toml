@@ -42,6 +42,8 @@ addopts = "-m 'not perf'"
 filterwarnings = [
     "error:.*use of forkpty\\(\\) may lead to deadlocks:DeprecationWarning",
     "default::ResourceWarning",
+    # Hypothesis's own `deterministic_PRNG`, not a test's (ARCHITECTURE.md §20, M15, M16)
+    "ignore:It looks like `register_random` was passed an object:hypothesis.errors.HypothesisWarning",
 ]
 
 [tool.ruff]

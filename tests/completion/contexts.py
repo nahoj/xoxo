@@ -356,6 +356,7 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("-", f"x = ![make $(a)].o{CURSOR}", typed(Result, "o")),
     # `@.` is xoxo's session object: its three names, then what each one is
     ("at", f"x = @.{CURSOR}", typed(AtSession)),
+    ("at", f"@.{CURSOR}", typed(AtSession)),  # a statement start, while typing
     ("at", f"@.en{CURSOR}", typed(AtSession, "en")),
     ("at", f"@@.imp.fu{CURSOR}", module("", "fu")),
     ("at", f"x = @.env.{CURSOR}", typed(EnvView)),

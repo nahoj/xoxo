@@ -7,10 +7,9 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 ## State
 
-- M1–M15 are done and reviewed (the MVP is complete since M7). M15 was reviewed on
-  2026-11-21 and accepted; its fixes are T16.0a–c.
-- Next: T16.0a–c, then T16.1. The PO asked to stop after the M15 review: the loop
-  resumes at T16.0a when they say so.
+- M1–M16 are done and reviewed (the MVP is complete since M7). M16 was reviewed on
+  2026-11-22 and accepted; its fixes are T17.0a–g.
+- Next: T17.0a–g. M17's scope beyond the fixes is the direction session's.
 - Waiting on the PO, so not taken: decisions 87, 94, 103 and `uv run python tools/gen_docs.py
   --pending`. Two conditional tasks depend on their answers (below).
 - Loop: implementer sessions, one commit per task, then a review.
@@ -63,7 +62,8 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 | | Milestone | Goal | Exit criteria |
 |---|---|---|---|
 | M15 (met, reviewed 2026-11-21) | Bash habits, braces | T15.0a–e (the M14 review's fixes); brace expansion and globs (T15.1–T15.7); brace completion (T15.8–T15.9, A§13.10). | The T15.0 rows pass; `for f in *` ⏎ `do` ⏎ `echo $f` ⏎ `done` and `if [ -f x ]` ⏎ `then` … in `xoxo -c` get the bash-form message and hint; `echo $(( 1 + 2 ))` gets the arithmetic message and hint (a scanner error since T15.4); a ResourceWarning shows in the warnings summary (pyproject) and none is left; in a directory with `src/common/`, `src/compiler/` and `src/main.py`, `xoxo --complete 'ls src/{co'` offers `common/` and `compiler/` and `ls src/{common,ma` gives `ls src/{common,main.py` (no space), `ls {a,b}/x` gives the closed-group marker, and Tab does the same in the REPL; row 52 is no longer a "later" row; `-m perf` passes (F1, F2 with their brace rows); ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the suite on 3.13. |
-| M16 | `@.`, after the M15 fixes | T16.0a–c (the M15 review's fixes: a dotted literal group in completion, one `_value_start`, a lone `for`/`while` header at the prompt); T16.1 (`@.`, decision 119). | The T16.0 rows pass; `xoxo --complete 'ls {..}/s'` is a plain word (prefix `{..}/s`, no marker, as the runtime reads it); `for f in *` alone in `xoxo -c` gets the `for` message and hint; T16.1's Done list; `-m perf` passes; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the suite on 3.13. |
+| M16 (met but one, reviewed 2026-11-22) | `@.`, after the M15 fixes | T16.0a–c (the M15 review's fixes: a dotted literal group in completion, one `_value_start`, a lone `for`/`while` header at the prompt); T16.1 (`@.`, decision 119). | The T16.0 rows pass; `xoxo --complete 'ls {..}/s'` is a plain word (prefix `{..}/s`, no marker, as the runtime reads it); `for f in *` alone in `xoxo -c` gets the `for` message and hint; T16.1's Done list; `-m perf` passes; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the suite on 3.13. |
+| M17 | The M16 fixes, then the direction session's | T17.0a–g (the M16 review's fixes: `match @.…`, the `@.imp` proxy, `@.env`'s `KeyError`, the slots' meta, three flaky rows). | The T17.0 rows pass; `match @.env.get('X'):` ⏎ `case None: …` runs in a script; `@.imp.sys.x = 1` sets `sys.x`; `xoxo -c 'print(@.env["NOPE_X"])'` shows no xonsh frame; `x = @.⇥` shows `property` for the three; the probe of T17.0f passes three runs; `-m perf` passes; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the suite on 3.13. |
 
 ## Open, waiting on a PO decision
 
@@ -437,6 +437,22 @@ paragraph lists these gaps, and each task turns its sentence into "built".
 - [x] T16.0c M15 review fixes: a lone `for`/`while` header at the end of the source
 - [x] T16.1 `@.`: xoxo's session object, in xonsh's spelling (decision 119)
 
+Reviewed 2026-11-22 (Opus): accepted. Every exit criterion is met but one: of ten suite
+runs in a row in the sandbox (5798 passed, 1 skipped, 3 xfailed), run 9 failed one
+older row, `test_repl.py::test_source_of_a_xonsh_script_with_no_extension` (T17.0f:
+reproduced 4 times in 120 under load; not M16's code). No warnings summary in the ten;
+seed 3 showed Hypothesis's own `register_random` warning again (now filtered in
+`pyproject.toml`, A§20); seed 1 failed once in `test_jedi_compat.py` under double load
+(T17.0g). After the review's fix: the suite 5800 passed, seeds 1–6, `-m perf` 42/42, the
+3.13 suite (5791 passed, 10 skipped) pass. Checked by hand: `xoxo -c`, scripts, the
+REPL through agent-tui (`@.env['FOO'] = 'bar'` ⏎ `echo $FOO`, `@.env['PA⇥`,
+`@.lastcmd`), `--complete` for `ls {..}/s` (a plain word; with a `{..}/` directory it
+completes) and for `@.` chains. The review fixed `@.⇥` at a statement start (no items:
+`starts._session_name` took the end of the text only when it was the end of the line,
+the reverse of what completion needs; a context row). Deviations accepted (A§10.7):
+`completion` imports `runtime.at_session`; `swap` by keywords; `@.` in f-string fields.
+Planned: T17.0a–g.
+
 T16.0a and T16.0b touch `completion/` (analysis is a budgeted path: seeds 1–6 on
 `tests/completion` and `-m perf` after each); T16.0c touches `compiler/bash_forms.py`
 only. The three are independent; one session can take them in order. T16.1 starts after.
@@ -579,3 +595,202 @@ only. The three are independent; one session can take them in order. T16.1 start
   position map exact for errors and jedi. No xonsh object behind any attribute;
   `__xonsh__` in builtins is not touched (still undocumented). No decision number in
   code or tests.
+
+## M17
+
+- [ ] T17.0a M16 review fixes: `@.` after `match` and `case`
+- [ ] T17.0b M16 review fixes: `@.imp`'s module passes for the module
+- [ ] T17.0c M16 review fixes: `@.env[name]` of an unset name is xoxo's `KeyError`
+- [ ] T17.0d M16 review fixes: `@.env` and `@.imp` are properties, as `@.lastcmd`
+- [ ] T17.0e M16 review fixes: the atuin row does not depend on when `history end` runs
+- [ ] T17.0f M16 review fixes: `source` of a xonsh file in the REPL rows sometimes sets nothing
+- [ ] T17.0g M16 review fixes: the jedi compat row does not depend on the completion deadline
+
+M17's scope beyond these fixes is the direction session's. T17.0a touches the scanner
+(`syntax/`: seeds 1–6 and `-m perf`); T17.0b–d touch `runtime/at_session.py` (in this
+order, one session; T17.0d also `completion/`, a budgeted path: `-m perf`); T17.0e and
+T17.0g are tests only; T17.0f is a trace first (its fix may be in `shell/` or in a
+fixture). T17.0a, T17.0b–d, T17.0e, T17.0f and T17.0g are independent of each other.
+
+### T17.0a M16 review fixes: `@.` after `match` and `case`
+
+- **Concern**: `scan_pforms._operand_starts` takes a keyword as an operand start, but
+  `match` and `case` are soft keywords (`keyword.iskeyword` is False), so
+  `match @.env.get('EDITOR'):` ⏎ `    case None: …` is read as `match @ .env…` and
+  fails with "invalid syntax" at the `@`.
+- **Files**: `src/xoxo/syntax/scan_pforms.py` (`_operand_starts`),
+  `tests/syntax/test_session.py`, `tests/e2e/test_scripts.py` (one row),
+  `project/ARCHITECTURE.md` §7.4 (the `@.` bullet: "a keyword other than `True`,
+  `False`, `None`, or `match`/`case`").
+- **Start**: M16 review; independent.
+- **Done**:
+  1. After `match` or `case` (the word itself, `frame.after_text`), an operand starts,
+     as after a hard keyword. Not `keyword.issoftkeyword`: it includes `_` and `type`,
+     and `_ @.5` is a matmul.
+  2. Rows in `test_session.py` OBJECT: `match @.env.get('X'):` and `case @.env.X:` (a
+     value pattern, as Python allows a dotted name) give `SESSION[@]`; MATMUL gains
+     `@ _ @.5`. One e2e row: a script with `match @.env.get('NOPE_X'):` ⏎
+     `    case None:` ⏎ `        print('unset')` prints `unset`.
+  3. Ruff, mypy, the suite, seeds 1–6 on `tests/syntax tests/completion tests/compiler`,
+     `-m perf`.
+- **Refs**: A§7.4; S§6.5; decision 119 ("where a Python operand starts").
+- **Pitfalls**: `match` is also a name (`match = 1`; `match @ m` is a matmul with a
+  space): only `@.` followed by a letter or `_` is tested, as today, so `match @.5`
+  and `match @ x` stay Python's.
+
+### T17.0b M16 review fixes: `@.imp`'s module passes for the module
+
+- **Concern**: `@.imp.M` is a `_Module` proxy with `__slots__` and `__getattr__` only,
+  while S§6.5 says it is the module: `@.imp.sys.foo = 1` raises "'_Module' object has
+  no attribute 'foo'", `inspect.getsource(@.imp.json)` raises "got _Module",
+  `isinstance(@.imp.os, types.ModuleType)` is False, `importlib.reload(@.imp.json)`
+  says "module json not in sys.modules". The row for submodules
+  (`at.imp.xml.etree.ElementTree`) cannot fail: the test process has usually imported
+  it already.
+- **Files**: `src/xoxo/runtime/at_session.py` (`_Module`),
+  `tests/runtime/test_at_session.py`, `project/SPEC.md` §6.5 (the `imp` bullet only:
+  this text is T16.1's, not a PO decision), `docs/language.md` (the `@.imp` bullet),
+  `project/ARCHITECTURE.md` §10.7 (the proxy sentence).
+- **Start**: M16 review; before T17.0c (same module).
+- **Done**:
+  1. `_Module` forwards `__setattr__` and `__delattr__` to the module, and its
+     `__class__` is the module's class (a property), so `isinstance(…, ModuleType)`
+     and `inspect.ismodule` hold. `importlib.reload` needs the module itself: the proxy
+     has no way to be `sys.modules[name]`; S§6.5 and `docs/language.md` say so in one
+     sentence ("`@.imp.m` stands for the module: attributes read and set go to it;
+     `importlib.reload` takes `sys.modules['m']`").
+  2. Rows: `@.imp.M.x = 1` sets `M.x`; `del @.imp.M.x` removes it;
+     `isinstance(at.imp.os, ModuleType)`; `inspect.getsource(at.imp.json)` is a
+     non-empty string; the submodule row imports a package written by the test under
+     `tmp_path` (`monkeypatch.syspath_prepend`, a package `pkg_t17` with a submodule
+     `sub` that `pkg_t17/__init__.py` does not import), so it fails without the
+     submodule import; remove the package from `sys.modules` afterwards
+     (`monkeypatch.delitem(sys.modules, …, raising=False)`).
+  3. Ruff, mypy, the suite.
+- **Refs**: A§10.7; S§6.5; xonsh 0.25 `xonsh/built_ins.py` `InlineImporter` (returns
+  `__import__(name)`, the real top-level module; it imports no submodule).
+- **Pitfalls**: dunder lookups other than `__class__` stay as today (forwarded by
+  `__getattr__`); do not return the real module from `__getattr__` of `InlineImporter`:
+  `@.imp.xml.etree.ElementTree` would then need `import xml.etree` first.
+
+### T17.0c M16 review fixes: `@.env[name]` of an unset name is xoxo's `KeyError`
+
+- **Concern**: `print(@.env["NOPE"])` ends with a frame of
+  `site-packages/xonsh/environ.py` and `KeyError: 'Unknown environment variable:
+  $NOPE'`: xonsh's message through xoxo's object (decision 119: no xonsh object behind
+  `@.`). `os.environ["NOPE"]` gives `KeyError: 'NOPE'`.
+- **Files**: `src/xoxo/runtime/at_session.py` (`EnvView.__getitem__`,
+  `__delitem__`), `tests/runtime/test_at_session.py`, `tests/e2e/test_scripts.py`
+  (one row).
+- **Start**: T17.0b.
+- **Done**:
+  1. `EnvView.__getitem__` and `__delitem__` raise `KeyError(name)` from `None` when
+     the backend raises `KeyError`; `get`, `in` and `swap` behave as today (they rely on
+     `KeyError`).
+  2. Rows: with a `FakeBackend` whose env raises its own `KeyError` subclass with a
+     message, `at.env["NOPE"]` raises `KeyError` whose `args == ("NOPE",)` and whose
+     `__suppress_context__` is True; `del at.env["NOPE"]` the same. e2e: `xoxo -c
+     'print(@.env["NOPE_X"])'` exits 1, its stderr ends with `KeyError: 'NOPE_X'` and
+     does not contain `xonsh`.
+  3. Ruff, mypy, the suite.
+- **Refs**: A§10.7; decision 119.
+
+### T17.0d M16 review fixes: `@.env` and `@.imp` are properties, as `@.lastcmd`
+
+- **Concern**: `env` and `imp` are slots with class-level annotations (for jedi), so
+  `x = @.⇥` shows `env` and `imp` with the meta `member_descriptor` and `lastcmd` with
+  `property` (REPL, M16 review). A user reads `member_descriptor` as noise.
+- **Files**: `src/xoxo/runtime/at_session.py` (`AtSession`: slots `_env`, `_imp`, two
+  read-only properties annotated `-> EnvView` and `-> InlineImporter`; the class-level
+  annotations go), `tests/completion/test_python_provider.py` (the `@.` row checks
+  the meta), `project/ARCHITECTURE.md` §10.7 if it names the annotations.
+- **Start**: T17.0c.
+- **Done**:
+  1. `dir(@.)`, the messages and `@.x = 1` (read-only) are unchanged; the three
+     attributes are properties.
+  2. Rows: completion of `x = @.` gives the three items with meta `property`; the jedi
+     rows of T16.1 (`tests/completion/test_jedi.py`, `test_shadow.py`) pass unchanged
+     (jedi infers a property's return annotation).
+  3. Ruff, mypy, the suite, `-m perf`.
+- **Refs**: A§13.5, §13.9.
+
+### T17.0e M16 review fixes: the atuin row does not depend on when `history end` runs
+
+- **Concern**: `tests/shell/test_atuin.py::test_each_input_is_started_and_ended_with_its_status`
+  failed once in T16.1's seed runs and passed on every re-run. `AtuinHooks.after`
+  starts `history end` with `Popen` and does not wait (A§12.2: atuin must not slow the
+  prompt), while `before` of the next input runs `history start` at once; the fake
+  `atuin` is a Python process (about 30 ms to start), so under load `history start --
+  false` can be written before `history end … -- ID1`, and the row compares the four
+  lines in order.
+- **Files**: `tests/shell/test_atuin.py` only.
+- **Start**: M16 review; independent.
+- **Done**:
+  1. The row checks the two `history start` lines in order (their ids are given in
+     order: `before` waits for `start`), and each `history end` line by its id
+     (`ID1` has `--exit 0`, `ID2` `--exit 1`), in any order relative to the other
+     input's start.
+  2. Proof that the row now holds under the race: a variant that makes the fake's
+     `history end` sleep 0.2 s (an env variable read by `FAKE`, set only by that
+     variant) passes; with the old assertion it would fail.
+  3. Ruff, mypy, `tools/test.py -n auto tests/shell` five times in a row.
+- **Refs**: A§12.2.
+
+### T17.0f M16 review fixes: `source` of a xonsh file in the REPL rows sometimes sets nothing
+
+- **Concern**: `tests/e2e/test_repl.py::test_source_of_a_xonsh_script_with_no_extension`
+  failed in run 9 of the review's ten (`assert '' == 'xx\n'`). A probe that repeated the
+  row 40 times (a parametrized copy whose assertion message is `capfd`'s `err`) under
+  `tools/test.py -n auto` failed 1, 1 and 2 times in three runs; each time the only
+  stderr was the `echo`'s `xoxo: $XOXO_FROM_XONSH is not set`: `source` printed
+  nothing. Not seen outside the tests: `xoxo FILE` with `source fy` ⏎ `echo
+  $XOXO_FROM_XONSH` passed 30 of 30 under load, and with a 50 ms sleep in the sourced
+  file 15 of 15 (so `Proc.wait()` does not return before the alias ends). Facts found:
+  xonsh's `Env._set_item` writes to the global layer unless the name is overridden in
+  the thread's local layer (`ChainDB.__setitem__`, `environ.py`); the row's
+  `xonsh_session` is shared by every test of a worker, and the previous iterations had
+  already set the variable, so a failure means it was removed or never visible.
+- **Files**: to find; first `tests/e2e/test_repl.py` (the `session`/`repl` fixtures),
+  `tests/conftest.py` (`xonsh_session`), `src/xoxo/shell/execute.py` (`source_file`),
+  `src/xoxo/runtime/xonsh_backend.py`; `project/ARCHITECTURE.md` §20 (the cause).
+- **Start**: M16 review; independent.
+- **Done**:
+  1. The cause, in the commit message and one bullet of A§20 "From the M16 review":
+     which code removes the variable or runs the file elsewhere (another test's thread,
+     an env swap that restores on exit, the REPL's prompt thread, xonsh's alias
+     thread…). Print what you need from the probe (`$?` after `source`, whether the
+     file ran: let it append to a file under `tmp_path`).
+  2. If a user can hit it (the REPL or a script, not only the shared session of the
+     tests): a fix in `src/` and a row that fails before it, in `tests/e2e/test_repl.py`.
+     Else the fixture or the row is fixed and says why in a comment.
+  3. The probe passes three runs of `tools/test.py -n auto` on its file (40 rows each),
+     then is deleted (not committed). Ruff, mypy, the suite.
+- **Refs**: A§10.6 (`source`), decision 118, A§20.
+- **Pitfalls**: a sleep or a retry in the row is not a fix: "excuse the rest by
+  evidence, not by a longer delay" (project/skills/xoxo-testing, M10); a thread a test
+  starts and does not wait for is state shared with the next test (M12).
+
+### T17.0g M16 review fixes: the jedi compat row does not depend on the completion deadline
+
+- **Concern**: `tests/completion/test_jedi_compat.py::test_the_in_process_path_reaches_the_wrapper`
+  failed once in the review, in seed 1 run with a probe beside it (two `-n auto`
+  runs at once): `assert 'syslog' in ['builtins']`. jedi was called (a fresh state:
+  `builtins` was loaded) but stopped before it inferred `import syslog`, which fits the
+  completion deadline (`config.completion_timeout`, the provider's own budget) cutting
+  it under load, or a previous row's late jedi call still running on the provider's one
+  worker thread (`providers.jedi.drain`; xoxo-testing: "the answer is late, not
+  cancelled", M12); it passed in the other five seeds and in the ten suite runs.
+- **Files**: `tests/completion/test_jedi_compat.py` only (unless the cause is not the
+  deadline: then say so and stop, the conventions' rule).
+- **Start**: M16 review; independent.
+- **Done**:
+  1. Show the cause: with the deadline made tiny for the row (`monkeypatch` of
+     `config.completion_timeout`, which the provider reads), the row fails with the
+     same `['builtins']`; or a late call from the row before it is on the worker
+     (then the row calls `drain` first).
+  2. The row sets that deadline high (say 30 s) for itself, and asserts that the
+     result carries no timeout marker, so a slow machine fails it with a clear message
+     instead of the misleading "jedi no longer calls load_module".
+  3. Ruff, mypy; `tools/test.py -n auto tests/completion` five times while another
+     `tools/test.py -n auto` runs beside it, without a failure.
+- **Refs**: A§13.9, decision 88; T9.0a.

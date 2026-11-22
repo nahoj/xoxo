@@ -64,6 +64,9 @@ After the M15 review (2026-11-21, M15 accepted; fixes T16.0a–c): §11 ("Bash f
 lone `for`/`while` header, T16.0c), §13.10 (insertion from the alternative's start
 accepted; a dotted literal group, T16.0a), §17 (109 settled), §18, §20.
 T16.1 (2026-11-22, `@.`): §5.2, §5.3, §6.1, §6.2, §7.3, §7.4, §9.2, §10.7, §13.5, §17 (119).
+After the M16 review (2026-11-22, M16 accepted; fixes T17.0a–g): §7.3 (`@.` alone while
+typing), §7.4 (`match`/`case`, T17.0a), §10.7 (deviations accepted; the proxy, the
+`KeyError` and the properties, T17.0b–d), §17 (119), §18, §20.
 
 This document is the input for the build plan. It fixes the module layout, the data
 structures, the seams and the interim answers to the spec's open questions (§17). Where
@@ -752,7 +755,9 @@ matching frame. Rules, tried in order:
    (§17 OPEN-F).
 2b. `@.` + a name → P, no sigil (`@.env['X'] = 'c-t'`; S§6.5): a row before the
    assignment rule. `@@.` + a name → a decorator line (rule 3) whose expression starts
-   with `@.`; `@@` alone stays rule 2.
+   with `@.`; `@@` alone stays rule 2. `@.` that ends the text is P as well, so a name
+   may follow it while typing (`@.⇥`; the M16 review: T16.1 read it as a command name
+   in completion and highlighting, the scanner's `eof_is_eol` test was inverted).
 3. `@` + identifier → decorator line, P. After the decorator expression (a dotted name,
    then optionally one balanced `(…)`), anything but end of line or a comment is an
    ERROR whose hint gives the xoxo form (decision 58: `@thread cmd` → `cmd`,
@@ -896,6 +901,8 @@ spec).
   a Python operator, or a keyword other than `True`, `False`, `None`. After a name, a
   number, a string, a closing bracket, `...`, a `$NAME` or another form, `@` stays the
   matrix product (`a @.5`). `$NAME` and `@.` in an f-string field are scanned as forms.
+  Left by M16 (T17.0a, planned): `match` and `case` are soft keywords, so
+  `match @.env.get('X'):` reads a matmul; T17.0a takes them as keywords here.
 - `=>`: recognized and reported "arrow lambdas: not implemented yet" (§18).
 
 ### 7.5 U text
@@ -1663,6 +1670,15 @@ object as `$?` (`Ops.last()`). `EnvView` is a `MutableMapping` over `Backend.env
 `InlineImporter` returns a thin module proxy (`__getattr__` only) so that
 `@.imp.xml.etree.ElementTree` works without a prior `import xml.etree`; attributes that
 are modules stay proxied. Completion (§13.5) knows these classes statically.
+
+Accepted by the M16 review (deviations of T16.1): `completion` imports
+`runtime.at_session` (§5.2; it imports the `Backend` protocol and `runtime.types`
+only, so the completion process loads no runtime); `swap` takes keywords only
+(xonsh's also takes a mapping); `@.` in an f-string field (`f"{@.env['X']}"`), which the
+task did not list. Left by M16 (planned): the proxy is not seen as a module
+(`@.imp.sys.x = 1` fails, `isinstance`, `inspect.getsource`: T17.0b); `@.env["NOPE"]`
+shows xonsh's frame and message (T17.0c); `env` and `imp` are slots, so completion
+shows them as `member_descriptor` (T17.0d).
 
 ## 11. Errors and source positions
 
@@ -3021,7 +3037,7 @@ spec). Everything is chosen to be cheap to change later.
 | 116 | A glob with no match | S§5.3, decision 109 (d) (T15.6, the PO, 2026-11-20/21); `docs/language.md`, `docs/config.md`, `../docs/differences_from_xonsh.toml` | `config.failglob`, `True` by default (bash's `failglob`): an error; in a word with braces a glob with no match is dropped, and the word fails only when none of its globs matches (quoted and glob-free alternatives do not count). `False`: passed as typed, as in bash and xonsh. The runtime reads the option through `Session.options` (an `Options` protocol, `DefaultOptions` outside the shell); `start_session` sets it to `xoxo.config.config`, read at each expansion, so a script can switch it on. | Error over surprise (principle 5), with bash's behaviour one setting away; the PO first chose bash's default, then the error (2026-11-21). Dropping in brace words keeps `*.{py,md}` usable, as zsh does not. `Session.options` keeps `runtime` from importing `xoxo.config` (A§5.2). | no (PO) |
 | 117 | `shopt` | S§13 (T15.7, the PO, 2026-11-21); A§10.5; `docs/config.md`, `docs/differences_from_bash.md`, `../docs/differences_from_xonsh.toml` | `shopt` over the boolean fields of `config` (`shell.shopt`, given to the backend by `start_session` through `Backend.define_builtin`): bash's `-s`, `-u`, `-q`, `-p`, words and statuses; no `set -o` (its options will be `shopt` names). `atuin`, read once when the REPL is built, is refused after `rc.xo` (status 1); `highlight` became live for it. | A shortcut for `from xoxo.config import config; config.X = …` at the prompt; bash's name. | no (PO, 2026-11-21) |
 | 118 | `source` picks the language | S§13, decisions 56, 100 (the PO, 2026-11-21); A§12; `docs/language.md`, `docs/config.md`, `docs/differences_from_bash.md`, `../docs/differences_from_xonsh.toml` | `source FILE` runs FILE as the language of its extension (`.xo` xoxo; `.xsh`, `.py`, `.xonshrc` xonsh; `.bash` and bash's dot files bash; `.zsh` and zsh's zsh), else of its `#!` line (xoxo, xonsh, python → xonsh, bash and osh → bash, zsh, sh/dash/ash → sh); `.sh` and `.profile` without one bash, any other file xoxo with the hint after a syntax error. Foreign files go to `source-xonsh -e` (xonsh's `source`; `-e`: any extension), `source-bash`, `source-zsh`, `source-sh` with `--show-output` (xonsh drops what the file prints otherwise); `source FILE…` takes several files, which must exist and share one language (else nothing runs); no `source*` command takes arguments for the files (replaces decision 100's ARGS). `source-xoxo FILE…` runs xoxo files in order until one fails; `source-xonsh` and the other `source*` of xonsh are xonsh's, untouched. | The PO: `source` should run what it is given; xoxo when nothing says otherwise. xonsh's commands have no working arguments (`source-foreign` reads more files, xonsh's `source` gives `$ARGS` until a name is a file), so neither has xoxo's. The dot-file names, `.py`, `.profile` and the python `#!` are the agent's. | no (PO); the agent's details yes (light) |
-| 119 | `@.`, the session object | S§2, S§6; `notes/2026-11-17_xonsh-alignment.md` §5 option (c) (the PO, 2026-11-21); A§1 principle 3; `../docs/differences_from_xonsh.toml` | xonsh's spelling `@.` is kept, but xoxo's own object stands behind it, not xonsh's `XSH`: `@.env` (a view of `Backend.env`: `[]`, `get`, `in`, `swap(**kw)` as a context manager that restores the previous values, `help(name)` from `Backend.env_doc`), `@.imp` (inline import: `@.imp.json.dumps`, `@.imp.os.path`), `@.lastcmd` (the last `Result`, as `$?`). Any other attribute is an `AttributeError` whose message names the three and, for xonsh's own (`ctx`, `shell`, `execer`, `history`, `aliases`, …), says it is not supported. `@.` is read only where a Python operand starts (after an operand `@` stays matmul: `a @.5`); a statement starting with `@.` is P; a decorator may be `@@.imp.m.f(…)`. In U words `@` stays literal except in `@(`. `__xonsh__` in builtins stays an undocumented leak. Built in T16.1: `runtime.at_session` (§10.7), bound as `__xoxo_at__`; `Tok.SESSION` and a `Session` piece (§7.4, §9.2); `swap` takes keywords only. | The PO's xonsh rc uses `@.env[…]`, `@.imp.…` and `@@.imp.….f(…)`: same spelling, nothing new to learn. Exposing `XSH` would make xonsh's internals xoxo's API (principle 3), let `@.ctx.clear()` remove `__xoxo__` (the `xreset` row), and give xonsh objects where xoxo has its own (`@.lastcmd`). | no (PO, 2026-11-21) |
+| 119 | `@.`, the session object | S§2, S§6; `notes/2026-11-17_xonsh-alignment.md` §5 option (c) (the PO, 2026-11-21); A§1 principle 3; `../docs/differences_from_xonsh.toml` | xonsh's spelling `@.` is kept, but xoxo's own object stands behind it, not xonsh's `XSH`: `@.env` (a view of `Backend.env`: `[]`, `get`, `in`, `swap(**kw)` as a context manager that restores the previous values, `help(name)` from `Backend.env_doc`), `@.imp` (inline import: `@.imp.json.dumps`, `@.imp.os.path`), `@.lastcmd` (the last `Result`, as `$?`). Any other attribute is an `AttributeError` whose message names the three and, for xonsh's own (`ctx`, `shell`, `execer`, `history`, `aliases`, …), says it is not supported. `@.` is read only where a Python operand starts (after an operand `@` stays matmul: `a @.5`); a statement starting with `@.` is P; a decorator may be `@@.imp.m.f(…)`. In U words `@` stays literal except in `@(`. `__xonsh__` in builtins stays an undocumented leak. Built in T16.1: `runtime.at_session` (§10.7), bound as `__xoxo_at__`; `Tok.SESSION` and a `Session` piece (§7.4, §9.2); `swap` takes keywords only. M16 review: the deviations accepted (§10.7); `match @.…` (T17.0a) and the `@.imp` proxy seen as its module (T17.0b) planned. | The PO's xonsh rc uses `@.env[…]`, `@.imp.…` and `@@.imp.….f(…)`: same spelling, nothing new to learn. Exposing `XSH` would make xonsh's internals xoxo's API (principle 3), let `@.ctx.clear()` remove `__xoxo__` (the `xreset` row), and give xonsh objects where xoxo has its own (`@.lastcmd`). | no (PO, 2026-11-21); the agent's details (the proxy, `swap` by keywords) yes (light) |
 
 ## 18. MVP scope
 
@@ -3155,6 +3171,11 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   T15.8–T15.9). Reviewed 2026-11-21 and accepted. Fixes (T16.0a–c): a `{..}` group
   read as a sequence by completion, two copies of `_value_start`, a lone `for f in *`
   at the prompt.
+- **M16 `@.`** (built; the M15 review's fixes T16.0a–c, then decision 119, T16.1): the
+  session object `@.env`, `@.imp`, `@.lastcmd` (§10.7). Reviewed 2026-11-22 and
+  accepted. Fixes (T17.0a–g): `match @.…`, the `@.imp` proxy, xonsh's `KeyError` through
+  `@.env`, the slots' meta in completion, and three flaky rows (atuin's order, `source`
+  of a xonsh file in the REPL rows, jedi compat under load).
 
 
 ## 19. Risks
@@ -3295,3 +3316,18 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   - Seed 2 printed one `HypothesisWarning` ("`register_random` was passed an object that
     could be garbage collected") from Hypothesis's own `deterministic_PRNG`, not from a
     test: not xoxo's. Seen once in six seeds.
+  From the M16 review:
+  - `for i in {1..3}` alone keeps Python's report ("Perhaps you forgot a comma?"): one
+    word, no `*` or `?`, so T16.0c's rule does not take it. A brace word is bash's
+    shape too; adding it would be one more test in `bash_forms._bash_rest`.
+  - `@.env["PATH"]` is the backend's typed value (xonsh's `EnvPath`), as `$PATH` in P
+    is: the view adds nothing over `Backend.env` (§10.5's "typed values").
+  - `@.imp.⇥` lists every importable top-level module, as `import ⇥` does, test tools of
+    the venv included.
+  - The `HypothesisWarning` of the M15 review came back three times in M16's seed runs
+    (T16.0a, T16.1, the review: `test_lowering.py`'s property, always the same text from
+    `hypothesis/internal/entropy.py`). The review filtered that one message in
+    `pyproject.toml`, so "no warnings summary" again means none of xoxo's.
+  - Flaky rows traced by the review, planned: atuin's order (T17.0e, the race is in the
+    row), `source` of a xonsh file in the REPL rows (T17.0f, 4 of 120 under load, cause
+    not found; `xoxo FILE` 30 of 30), jedi compat (T17.0g, once, under double load).
