@@ -81,6 +81,9 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
 - `echo *.nomatch` passes the pattern
   - xoxo [PO]: an error (`config.failglob = False` for bash's behaviour); in a word with braces, `*.{py,md}` drops the `*.md` that matches nothing and fails only when no glob matches
 
+- `**` does not follow symbolic links to directories (bash ≥ 4.3)
+  - xoxo [agent]: it does, as Python's `glob` did; `config.globfollow = False` (or `shopt -u globfollow`) for bash's behaviour
+
 - `echo ~nosuchuser` passes `~nosuchuser` as typed
   - xoxo [PO-via-agent] (same as OSH `strict_tilde`): an error; quote or escape the `~` to keep it. After an `=`, and for `~-`, `~+`, `~N`, the text stays as typed
 

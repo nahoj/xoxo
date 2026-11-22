@@ -560,20 +560,20 @@ tag = "PO"
 domain = "words"
 topic = "Glob classes `[^a]`, `[[:alpha:]]`"
 xonsh = "Python's `glob`: `[^a]` is a class of `^` and `a`; `[[:alpha:]]` is no POSIX class"
-xoxo = "bash's, through wcmatch: `[^a]` is `[!a]`, POSIX classes (`[[:alpha:]]`, `[[:upper:]]*`) [later]; until then Python's, and `[[:alpha:]]` is an unmatched `]`"
+xoxo = "bash's, through wcmatch: `[^a]` is `[!a]`, POSIX classes (`[[:alpha:]]`, `[[:upper:]]*`)"
 reasons = ["bash"]
 decisions = [138]
-status = "later"
+status = "mvp"
 tag = "agent"
 
 [[row]]
 domain = "words"
 topic = "Glob options"
 xonsh = "`$DOTGLOB`; `**` follows links (Python's `glob`)"
-xoxo = "`shopt` names over `config`: `dotglob`, `nocaseglob` (bash's), `globfollow` (`**` follows links to directories; on by default, bash ≥ 4.3 never does) [later]. No `extglob`: a run-time option cannot change how a line is read, and `@(` is Python"
+xoxo = "`shopt` names over `config`: `dotglob`, `nocaseglob` (bash's), `globfollow` (`**` follows links to directories; on by default, bash ≥ 4.3 never does). No `extglob`: a run-time option cannot change how a line is read, and `@(` is Python"
 reasons = ["bash", "intent"]
 decisions = [138, 139]
-status = "later"
+status = "mvp"
 tag = "open"
 
 [[row]]

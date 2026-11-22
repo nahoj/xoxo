@@ -3,6 +3,7 @@
 import re
 
 from xoxo.syntax.keywords import CLAUSE_KEYWORDS, CONTINUATION_WORDS
+from xoxo.syntax.nodes import POSIX_CLASS
 from xoxo.syntax.pylex import PREFIXES
 from xoxo.syntax.scan_state import NAME, ScanState
 from xoxo.syntax.tokens import (
@@ -25,10 +26,13 @@ _PLAIN = re.compile(
     r"|\\(?![ \t\n'\"\\$@;&|<>()*?\[\]{}~#!]|\Z))*"
 )
 _ENV_ASSIGN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
-# A glob class as fnmatch reads it (`]` right after `[` or `[!` is a member): its
+# A glob class as bash and wcmatch read it (decision 138): `!` or `^` after the `[`,
+# `]` right after it a member, `[:alpha:]` and the other POSIX classes members: its
 # content is no bracket, and may hold `(`, `)`, `{`, `}`, `[` (2026-11-22). No blank,
-# quote, escape, substitution or operator of a word.
-_GLOB_CLASS = re.compile(r"\[!?+\]?+(?:[^\s'\"\\;|&<>$`\]@]|@(?!\())*+\]")
+# quote, escape, substitution, operator of a word or `/`.
+_GLOB_CLASS = re.compile(
+    rf"\[[!^]?+\]?+(?:{POSIX_CLASS}|[^\s'\"\\;|&<>$`\]/@]|@(?!\())*+\]"
+)
 _BRACKET_CHARS = frozenset("[]{}")
 _OPENER_OF = {"]": "[", "}": "{"}
 _CLOSER_OF = {"[": "]", "{": "}"}
@@ -231,7 +235,7 @@ def _check_class(state: ScanState, frame: UListFrame, start: int, end: int) -> N
     """A glob class whose first member is `]` (`[]a]`, `[!]a]`) where a `]` could also
     close something (`![…]`, a `[` open): which one the user meant is not known."""
     text = state.text
-    first = start + 2 if text.startswith("[!", start) else start + 1
+    first = start + 2 if text.startswith(("[!", "[^"), start) else start + 1
     if text[first] != "]":
         return
     open_square = any(char == "[" for char, _, _ in frame.brackets)

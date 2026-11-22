@@ -365,3 +365,30 @@ def test_an_escaped_blank_does_not_separate_words() -> None:
         False,
         True,
     ]
+
+
+# Glob classes as bash and wcmatch read them (decision 138): one W_TEXT, no error.
+BASH_CLASSES = [
+    "echo [[:alpha:]]",
+    "echo [[:alpha:][:digit:]]*",
+    "echo [^]a]",
+    "echo [^a]*",
+    "echo [!]a]",
+    "echo *.[[:upper:]]",
+]
+
+
+@pytest.mark.parametrize("text", BASH_CLASSES)
+def test_bash_glob_classes_are_one_word(text: str) -> None:
+    rendered = show(text)
+    assert "ERROR" not in rendered
+    assert rendered == f"{S} W_TEXT[echo] W_TEXT[{text[5:]}]"
+
+
+def test_an_unknown_posix_class_keeps_the_old_reading() -> None:
+    # `[[:foo:]` is a class, the last `]` is unmatched
+    assert "ERROR" in show("echo [[:foo:]]")
+
+
+def test_a_class_with_a_slash_is_a_bracket_pair() -> None:
+    assert show("echo [a/b]") == f"{S} W_TEXT[echo] W_TEXT[[a/b]]"

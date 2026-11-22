@@ -5,17 +5,23 @@ from pathlib import Path
 
 import pytest
 
-from xoxo.runtime.expand import Part, expand_word
+from xoxo.runtime.expand import GlobOptions, Part, expand_word
 from xoxo.runtime.types import ExpansionError, Result
 
 
 class Env:
     """The session as expansion sees it: variables, the last status, `failglob`."""
 
-    def __init__(self, failglob: bool = True, **variables: str) -> None:
+    def __init__(
+        self,
+        failglob: bool = True,
+        globs: GlobOptions | None = None,
+        **variables: str,
+    ) -> None:
         self.variables = variables
         self.status = 0
         self.fail = failglob
+        self.globs = globs or GlobOptions()
 
     def env_str(self, name: str) -> str | None:
         return self.variables.get(name)
@@ -25,6 +31,9 @@ class Env:
 
     def failglob(self) -> bool:
         return self.fail
+
+    def glob_options(self) -> GlobOptions:
+        return self.globs
 
 
 def lit(s: str) -> Part:
@@ -271,7 +280,7 @@ def test_no_filesystem_access_without_a_glob(
     def fail(*_a: object, **_k: object) -> None:
         raise AssertionError("the file system was read")
 
-    monkeypatch.setattr("xoxo.runtime.expand.find_matches", fail)
+    monkeypatch.setattr("xoxo.runtime.expand._match", fail)
     assert words(bare("a[b"), lit("*"), ("env", "X"), bare("~")) == ["a[b*a b  c~"]
 
 
@@ -429,3 +438,86 @@ def test_unset_variable_in_an_alternative_is_an_error() -> None:
 def test_unknown_part_is_a_bug() -> None:
     with pytest.raises(ValueError, match="unknown word part"):
         words(("nope", 1))
+
+
+# --- bash's classes and the glob options, through wcmatch (decision 138) -------------
+
+
+@pytest.fixture
+def bash_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    for name in ("a", "b", "c", "ab", "A1", "[x", "]a", "a]", ".dot", "x*y"):
+        (tmp_path / name).write_text("")
+    (tmp_path / "q\\w").write_text("")
+    for directory in ("sub/deep", "real", ".hid"):
+        (tmp_path / directory).mkdir(parents=True)
+    for file in ("sub/s.py", "sub/deep/d.py", "real/r.py"):
+        (tmp_path / file).write_text("")
+    (tmp_path / "link").symlink_to("real")
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
+FOLLOW = GlobOptions(follow=True)
+NO_FOLLOW = GlobOptions(follow=False)
+
+LETTERS = sorted(
+    ["A1", "a", "a]", "ab", "b", "c", "link", "q\\w", "real", "sub", "x*y"]
+)
+
+# (parts, options, matches)
+BASH_GLOBS: list[tuple[list[Part], GlobOptions, list[str]]] = [
+    ([bare("[^a]")], FOLLOW, ["b", "c"]),
+    ([bare("[!a]")], FOLLOW, ["b", "c"]),
+    ([bare("[[:alpha:]]")], FOLLOW, ["a", "b", "c"]),
+    ([bare("[[:upper:]]*")], FOLLOW, ["A1"]),
+    ([bare("[[:alpha:][:digit:]]*")], FOLLOW, LETTERS),
+    ([bare("[]a]")], FOLLOW, ["a"]),
+    ([bare("a[]]")], FOLLOW, ["a]"]),
+    (
+        [bare("[!]a]*")],
+        FOLLOW,
+        ["A1", "[x", "b", "c", "link", "q\\w", "real", "sub", "x*y"],
+    ),
+    ([bare("[[]x")], FOLLOW, ["[x"]),
+    ([bare("x[*]y")], FOLLOW, ["x*y"]),
+    (
+        [bare("**/*.py")],
+        FOLLOW,
+        ["link/r.py", "real/r.py", "sub/deep/d.py", "sub/s.py"],
+    ),
+    ([bare("**/*.py")], NO_FOLLOW, ["real/r.py", "sub/deep/d.py", "sub/s.py"]),
+    ([bare("[[:upper:]]*")], GlobOptions(nocase=True), LETTERS),
+    ([bare("A*")], GlobOptions(nocase=True), ["A1", "a", "a]", "ab"]),
+    ([("value", "x*y")], FOLLOW, ["x*y"]),
+    ([("value", "q\\w")], FOLLOW, ["q\\w"]),
+    ([("value", "[x")], FOLLOW, ["[x"]),
+    ([("value", "[x"), bare("*")], FOLLOW, ["[x"]),
+]
+
+
+@pytest.mark.parametrize(
+    ("parts", "options", "expected"),
+    BASH_GLOBS,
+    ids=[f"{p!r:.40}-{o.follow}{o.nocase}" for p, o, _ in BASH_GLOBS],
+)
+def test_bash_glob(
+    bash_tree: Path, parts: list[Part], options: GlobOptions, expected: list[str]
+) -> None:
+    env = Env(globs=options, failglob=False)
+    assert words(*parts, env=env) == (expected or [_typed(parts)])
+
+
+def test_dotglob_matches_hidden_names_but_not_dot_and_dotdot(bash_tree: Path) -> None:
+    names = words(bare("*"), env=Env(globs=GlobOptions(dotglob=True)))
+    assert ".dot" in names and ".hid" in names
+    assert "." not in names and ".." not in names
+    assert ".dot" not in words(bare("*"))
+
+
+def test_a_class_with_a_slash_is_no_class(bash_tree: Path) -> None:
+    assert words(bare("[a/b]"), env=NO_FAILGLOB) == ["[a/b]"]
+    assert words(bare("[a/b]")) == ["[a/b]"]  # no glob at all: no failglob error
+
+
+def _typed(parts: list[Part]) -> str:
+    return "".join(str(part[1]) for part in parts)

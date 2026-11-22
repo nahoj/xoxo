@@ -80,6 +80,7 @@ THIRD_PARTY: dict[str, tuple[str, ...]] = {
     "prompt_toolkit": ("xoxo.repl", "xoxo.interpreter.colors"),
     "jedi": ("xoxo.completion.providers.jedi",),
     "bracex": ("xoxo.syntax.braces",),
+    "wcmatch": ("xoxo.runtime.expand",),
     "pygls": ("xoxo.lsp",),
     "lsprotocol": ("xoxo.lsp",),
 }

@@ -12,7 +12,15 @@ def make() -> tuple[Shopt, Config]:
 
 
 def test_the_options_are_the_boolean_fields() -> None:
-    assert option_names() == ["carapace", "jedi", "highlight", "failglob"]
+    assert option_names() == [
+        "carapace",
+        "jedi",
+        "highlight",
+        "failglob",
+        "globfollow",
+        "dotglob",
+        "nocaseglob",
+    ]
 
 
 def test_set_and_unset() -> None:
@@ -32,8 +40,16 @@ def test_the_list_in_bashs_words() -> None:
     assert "jedi           \toff\n" in out
     assert out.splitlines()[0] == "carapace       \ton"
     assert shopt(["-p", "jedi"]) == ("shopt -u jedi\n", None, 1)
-    assert shopt(["-u"]) == ("jedi           \toff\n", None, 0)
-    assert shopt(["-up"]) == ("shopt -u jedi\n", None, 0)
+    assert shopt(["-u"]) == (
+        "jedi           \toff\ndotglob        \toff\nnocaseglob     \toff\n",
+        None,
+        0,
+    )
+    assert shopt(["-up"]) == (
+        "shopt -u jedi\nshopt -u dotglob\nshopt -u nocaseglob\n",
+        None,
+        0,
+    )
 
 
 def test_the_status_of_a_query() -> None:

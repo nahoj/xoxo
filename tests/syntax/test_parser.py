@@ -89,6 +89,7 @@ ERRORS = [
     ("echo [a}", "unexpected `}`", (7, 8)),
     ("x = ![ls []a]]", "a glob class that starts with `]` is ambiguous here", (9, 13)),
     ("echo [ x []] ]", "a glob class that starts with `]` is ambiguous here", (9, 12)),
+    ("x = ![ls [^]a]]", "a glob class that starts with `]` is ambiguous here", (9, 14)),
     ("{ a & }", "`&` is not allowed inside `{ … }`", (4, 5)),
     ("{ a } b", "a group takes redirections, not arguments", (6, 7)),
     ("{ a } | b", "a group cannot be part of a pipeline", (0, 5)),
@@ -382,6 +383,9 @@ GROUP_TABLE = [
     ("x = ![{ ls []a] }]", '(module "x = " (result (ulist:result (pipe (block (ulist:group (pipe (cmd ls []a]))))))))'),
     ("x = ![ls *.[ch] [(] [{]]",
      '(module "x = " (result (ulist:result (pipe (cmd ls *.[ch] [(] [{])))))'),  # a glob class escapes its content
+    ("![ls [[:alpha:]]]", "(module (result (ulist:result (pipe (cmd ls [[:alpha:]])))))"),  # decision 138
+    ("![ls [^a]* [[:alpha:][:digit:]]]",
+     "(module (result (ulist:result (pipe (cmd ls [^a]* [[:alpha:][:digit:]])))))"),
     ("echo [ -f x # c\n  ]", "(module (ulist (pipe (cmd echo [ -f x ]))))"),  # a newline in brackets goes on
     ("ls | # c\nwc", "(module (ulist (pipe (cmd ls) (cmd wc))))"),
     ("echo ${X:-a]}", "(module (ulist (pipe (cmd echo (word ${X:-a]})))))"),  # the default is not matched

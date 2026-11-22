@@ -35,6 +35,12 @@ config.prompt = lambda: $(starship prompt --status=@($?.returncode))
 # `*.{py,md}` drops the `.md` that matches nothing; it fails only when no glob of the
 # word matches. False: passed as typed, as bash does. Settable in a script too.
 config.failglob = True
+# bash's dotglob (patterns also match names starting with `.`, never `.` and `..`) and
+# nocaseglob; globfollow: `**` descends into symbolic links to directories (on here;
+# bash >= 4.3 does not follow them).
+# config.dotglob = False
+# config.nocaseglob = False
+# config.globfollow = True
 
 # --- Hooks --------------------------------------------------------------------------
 # Lists of functions the interactive prompt calls around each input it runs (not

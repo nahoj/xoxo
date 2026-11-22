@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Literal
 
 from xoxo.runtime.backend import Proc
 from xoxo.runtime.convert import exit_status, strip_text, to_stdin_bytes
-from xoxo.runtime.expand import Part, expand_word
+from xoxo.runtime.expand import GlobOptions, Part, expand_word
 from xoxo.runtime.notfound import not_found_message
 from xoxo.runtime.streams import TempFiles, destination, flush_std
 from xoxo.runtime.subshell import subshell as _subshell
@@ -184,6 +184,10 @@ class _ExpansionEnv:
 
     def failglob(self) -> bool:
         return self._session.options.failglob
+
+    def glob_options(self) -> GlobOptions:
+        options = self._session.options
+        return GlobOptions(options.globfollow, options.dotglob, options.nocaseglob)
 
 
 class Ops:

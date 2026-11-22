@@ -49,6 +49,12 @@ class Config:
     failglob: bool = True
     """A glob with no match is an error; in a word with braces it is dropped, and an
     error only when none of its globs matches. False: passed as typed (SPEC §5.3)."""
+    globfollow: bool = True
+    """`**` descends into symbolic links to directories (bash >= 4.3 does not)."""
+    dotglob: bool = False
+    """Globs also match names that start with `.` (never `.` and `..`; bash's)."""
+    nocaseglob: bool = False
+    """Globs match without regard to case (bash's `nocaseglob`)."""
 
 
 config = Config()

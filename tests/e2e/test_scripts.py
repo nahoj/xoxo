@@ -334,6 +334,10 @@ BRACE_RUNS = [
     ("from xoxo.config import config; config.failglob = False\necho *.{zz,yy} {*.md,plain}", "*.zz *.yy *.md plain\n"),
     ("shopt -u failglob\necho *.{zz,yy} *.md", "*.zz *.yy *.md\n"),  # shopt is the same switch
     ("echo *.{py,md} {*.md,plain,*.py}", "a.py b.py plain a.py b.py\n"),
+    ("touch Q1 q2; echo [[:upper:]]*", "Q1\n"),  # bash's classes (decision 138)
+    ("touch Q1 q2; echo [^a]*.py [[:alpha:]]*.py", "b.py a.py b.py\n"),
+    ("touch Q1 q2; shopt -s nocaseglob; echo [[:upper:]]?", "Q1 q2\n"),
+    ("touch .zz; shopt -s dotglob; echo .z*; echo *z", ".zz\n.zz\n"),
     ("mkdir a; touch a/x.py; echo {a,b}/*.{py,md}", "a/x.py\n"),
     ("echo {01..10}", "01 02 03 04 05 06 07 08 09 10\n"),
     ("echo {10..1..3} {-2..2} {a..e} {e..a..2}", "10 7 4 1 -2 -1 0 1 2 a b c d e e c a\n"),

@@ -26,6 +26,9 @@ The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`
 | `before_command` | `list`, `[]` | Functions `f(text)` called before each input. |
 | `after_command` | `list`, `[]` | Functions `f(text, status, seconds)` called after it. |
 | `failglob` | `bool`, `True` | A glob with no match is an error (with braces: if none matches). |
+| `globfollow` | `bool`, `True` | `**` descends into symbolic links to directories (bash ≥ 4.3 does not). |
+| `dotglob` | `bool`, `False` | Globs also match names that start with `.` (never `.` and `..`). |
+| `nocaseglob` | `bool`, `False` | Globs ignore case. |
 
 The `bool` fields can be read and set with the builtin [`shopt`](builtin_unix_commands.md#shopt).
 

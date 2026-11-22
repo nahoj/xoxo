@@ -15,17 +15,33 @@ A word reaches here as the tuples of ARCHITECTURE.md §9.4:
 import pwd
 import re
 from collections.abc import Sequence
-from glob import escape
-from glob import glob as find_matches
-from typing import Protocol
+from dataclasses import dataclass
+from typing import Any, Protocol
 
 from xoxo.runtime.convert import to_args, to_scalar
 from xoxo.runtime.types import ExpansionError
 
 Part = tuple[object, ...]
+_Pieces = tuple[tuple[bool, str], ...]
 
 # The glob characters of an unquoted part: the pattern of the parser (`nodes.GLOB`).
-_GLOB = re.compile(r"[*?]|\[\]?[^\]]+\]")
+_POSIX = (
+    r"\[:(?:alnum|alpha|ascii|blank|cntrl|digit|graph|lower|print|punct|space|upper"
+    r"|word|xdigit):\]"
+)
+_GLOB = re.compile(rf"[*?]|\[[!^]?+\]?+(?:{_POSIX}|[^\]/])*+\]")
+
+_wcglob: Any = None  # wcmatch.glob, imported on the first glob (13-16 ms)
+
+
+@dataclass(frozen=True, slots=True)
+class GlobOptions:
+    """The glob options of the session (SPEC §5.3)."""
+
+    follow: bool = True
+    dotglob: bool = False
+    nocase: bool = False
+
 
 # The shape of a user name after a `~` that starts a word. Bash's `~-`, `~+` and `~N`
 # do not have it: they stay literal.
@@ -45,6 +61,10 @@ class ExpandEnv(Protocol):
 
     def failglob(self) -> bool:
         """Whether a glob with no match is an error (`config.failglob`)."""
+        ...
+
+    def glob_options(self) -> GlobOptions:
+        """`globfollow`, `dotglob` and `nocaseglob` of the session."""
         ...
 
 
@@ -112,8 +132,9 @@ def _expand_one(
     """Tilde, substitution, list multiplication and globbing of a word with no brace:
     each alternative's text with its sorted matches, or None when it is not globbed."""
     parts = _tilde(parts, env)
-    # Each alternative is its text and its glob pattern (what is not bare is escaped).
-    alternatives = [("", "")]
+    # Each alternative is its text and the pieces of its glob pattern: (bare?, text);
+    # what is not bare is escaped, but only when there is a glob (wcmatch is lazy).
+    alternatives: list[tuple[str, _Pieces]] = [("", ())]
     for part in parts:
         options = _options(part, env)
         alternatives = [(a + t, b + p) for a, b in alternatives for t, p in options]
@@ -121,26 +142,60 @@ def _expand_one(
         return [(text, None) for text, _ in alternatives]
     return [
         # A URL: its `?` and `[` are no globs.
-        (text, None if "://" in text else sorted(find_matches(pattern, recursive=True)))
-        for text, pattern in alternatives
+        (text, None if "://" in text else _match(_pattern(pieces), env.glob_options()))
+        for text, pieces in alternatives
     ]
+
+
+def _match(pattern: str, options: GlobOptions) -> list[str]:
+    """The sorted paths that match ``pattern`` as bash reads it (wcmatch, decision 138).
+    Never `BRACE`, `GLOBTILDE`, `EXTGLOB`, `NEGATE` or `SPLIT`: braces and tilde are
+    xoxo's own, on the source parts, and `!`, `@`, `+`, `|` mean nothing special."""
+    global _wcglob
+    if _wcglob is None:
+        from wcmatch import glob
+
+        _wcglob = glob
+    flags = _wcglob.GLOBSTAR
+    if options.follow:
+        flags |= _wcglob.FOLLOW
+    if options.dotglob:
+        flags |= _wcglob.DOTGLOB
+    if options.nocase:
+        flags |= _wcglob.IGNORECASE
+    return sorted(_wcglob.glob(pattern, flags=flags))
+
+
+def _escape(text: str) -> str:
+    """``text`` as a pattern that matches itself."""
+    global _wcglob
+    if _wcglob is None:
+        from wcmatch import glob
+
+        _wcglob = glob
+    return str(_wcglob.escape(text))
 
 
 def _is_glob(part: Part) -> bool:
     return part[0] == "bare" and bool(_GLOB.search(str(part[1])))
 
 
-def _literal(text: str) -> list[tuple[str, str]]:
-    return [(text, escape(text))]
+def _literal(text: str) -> list[tuple[str, _Pieces]]:
+    return [(text, ((False, text),))]
 
 
-def _options(part: Part, env: ExpandEnv) -> list[tuple[str, str]]:
-    """The (text, pattern) pairs that a part contributes: several for a list."""
+def _pattern(pieces: _Pieces) -> str:
+    """The glob pattern of a word: its bare text as typed, the rest escaped."""
+    return "".join(text if bare else _escape(text) for bare, text in pieces)
+
+
+def _options(part: Part, env: ExpandEnv) -> list[tuple[str, _Pieces]]:
+    """The (text, pattern pieces) pairs that a part contributes: several for a list."""
     match part:
         case ("lit", str() as text):
             return _literal(text)
         case ("bare", str() as text):
-            return [(text, text)]
+            return [(text, ((True, text),))]
         case ("env", str() as name):
             return _literal(_variable(name, env))
         case ("env_default", str() as name, str() as default):
@@ -148,7 +203,7 @@ def _options(part: Part, env: ExpandEnv) -> list[tuple[str, str]]:
         case ("status",):
             return _literal(str(env.last_status()))
         case ("value", value):
-            return [(arg, escape(arg)) for arg in to_args(value)]
+            return [(arg, ((False, arg),)) for arg in to_args(value)]
         case ("scalar", value):
             return _literal(to_scalar(value))
     raise ValueError(f"unknown word part {part!r}")

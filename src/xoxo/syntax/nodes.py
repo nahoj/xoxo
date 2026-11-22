@@ -181,9 +181,16 @@ class Word:
     parts: tuple[WordPart, ...]
 
 
-# The glob characters of an unquoted text; `[]` and an unclosed `[` are literal. The
-# runtime expands with the same pattern (A§9.4).
-GLOB = re.compile(r"[*?]|\[\]?[^\]]+\]")
+# The POSIX classes that bash and wcmatch read inside a glob class (`[[:alpha:]]`).
+POSIX_CLASS = (
+    r"\[:(?:alnum|alpha|ascii|blank|cntrl|digit|graph|lower|print|punct|space|upper"
+    r"|word|xdigit):\]"
+)
+
+# The glob characters of an unquoted text; `[]` and an unclosed `[` are literal. A
+# class is as bash reads it (`[^a]`, `[]a]`, `[[:alpha:]]`, no `/`). The runtime
+# expands with the same pattern (A§9.4).
+GLOB = re.compile(rf"[*?]|\[[!^]?+\]?+(?:{POSIX_CLASS}|[^\]/])*+\]")
 
 
 @dataclass(frozen=True, slots=True)
