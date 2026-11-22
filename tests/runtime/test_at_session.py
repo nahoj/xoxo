@@ -36,6 +36,41 @@ def test_env_is_a_view_of_the_backends_environment() -> None:
     assert sorted(at.env) == ["HOME"]
 
 
+class _OwnKeyError(KeyError):
+    pass
+
+
+class _MessyEnv(dict[str, object]):
+    """An environment whose missing-name error has its own type and message."""
+
+    def __getitem__(self, name: str) -> object:
+        if name not in self:
+            raise _OwnKeyError(f"Unknown environment variable: ${name}")
+        return super().__getitem__(name)
+
+    def __delitem__(self, name: str) -> None:
+        if name not in self:
+            raise _OwnKeyError(f"Unknown environment variable: ${name}")
+        super().__delitem__(name)
+
+
+def test_an_unset_name_is_xoxos_key_error_not_the_backends() -> None:
+    at, backend, _ = make()
+    backend.env = _MessyEnv()
+    with pytest.raises(KeyError) as got:
+        at.env["NOPE"]
+    assert type(got.value) is KeyError
+    assert got.value.args == ("NOPE",)
+    assert got.value.__suppress_context__
+    with pytest.raises(KeyError) as got:
+        del at.env["NOPE"]
+    assert type(got.value) is KeyError
+    assert got.value.args == ("NOPE",)
+    assert got.value.__suppress_context__
+    assert at.env.get("NOPE", 3) == 3
+    assert "NOPE" not in at.env
+
+
 def test_swap_sets_then_restores_set_and_unset_names() -> None:
     at, backend, _ = make(A="old")
     with at.env.swap(A="new", B="made") as inside:

@@ -35,13 +35,19 @@ class EnvView(MutableMapping[str, object]):
         self._backend = backend
 
     def __getitem__(self, name: str) -> object:
-        return self._backend.env[name]
+        try:
+            return self._backend.env[name]
+        except KeyError:  # not the backend's own message and frame (`$NOPE` in xonsh)
+            raise KeyError(name) from None
 
     def __setitem__(self, name: str, value: object) -> None:
         self._backend.env[name] = value
 
     def __delitem__(self, name: str) -> None:
-        del self._backend.env[name]
+        try:
+            del self._backend.env[name]
+        except KeyError:
+            raise KeyError(name) from None
 
     def __iter__(self) -> Iterator[str]:
         return iter(self._backend.env)

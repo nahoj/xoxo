@@ -379,6 +379,13 @@ def test_match_on_the_session_object(xoxo, tmp_path: Path) -> None:  # type: ign
     assert (done.stdout, done.returncode) == ("unset\n", 0), done.stderr
 
 
+def test_session_env_of_an_unset_name_is_a_plain_key_error(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", 'print(@.env["NOPE_X"])')
+    assert done.returncode == 1
+    assert done.stderr.rstrip().splitlines()[-1] == "KeyError: 'NOPE_X'"
+    assert "xonsh" not in done.stderr
+
+
 def test_script_syntax_error_names_the_file(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
     script = tmp_path / "bad.xo"
     script.write_text("echo ok\n{ a; }\n")
