@@ -1,0 +1,21 @@
+project/TASKS.md
+  s_240fda04976595::t_6e2d9757f986a4 43
+tests/e2e/test_complete.py
+  s_240fda04976595::t_06b4a427a51bed 40-42,46-55,57,133-136
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6bb4cb71252845edceb8afa44017f8a5c4810cde",
+  "prompts": {},
+  "sessions": {
+    "s_240fda04976595": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7c7642b2-3255-46bf-9840-2ec3635c4198",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
