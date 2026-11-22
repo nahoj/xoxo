@@ -63,13 +63,13 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 |---|---|---|---|
 | M15 (met, reviewed 2026-11-21) | Bash habits, braces | T15.0a–e (the M14 review's fixes); brace expansion and globs (T15.1–T15.7); brace completion (T15.8–T15.9, A§13.10). | The T15.0 rows pass; `for f in *` ⏎ `do` ⏎ `echo $f` ⏎ `done` and `if [ -f x ]` ⏎ `then` … in `xoxo -c` get the bash-form message and hint; `echo $(( 1 + 2 ))` gets the arithmetic message and hint (a scanner error since T15.4); a ResourceWarning shows in the warnings summary (pyproject) and none is left; in a directory with `src/common/`, `src/compiler/` and `src/main.py`, `xoxo --complete 'ls src/{co'` offers `common/` and `compiler/` and `ls src/{common,ma` gives `ls src/{common,main.py` (no space), `ls {a,b}/x` gives the closed-group marker, and Tab does the same in the REPL; row 52 is no longer a "later" row; `-m perf` passes (F1, F2 with their brace rows); ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the suite on 3.13. |
 | M16 (met but one, reviewed 2026-11-22) | `@.`, after the M15 fixes | T16.0a–c (the M15 review's fixes: a dotted literal group in completion, one `_value_start`, a lone `for`/`while` header at the prompt); T16.1 (`@.`, decision 119). | The T16.0 rows pass; `xoxo --complete 'ls {..}/s'` is a plain word (prefix `{..}/s`, no marker, as the runtime reads it); `for f in *` alone in `xoxo -c` gets the `for` message and hint; T16.1's Done list; `-m perf` passes; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the suite on 3.13. |
-| M17 | The M16 fixes, then the direction session's | T17.0a–g (the M16 review's fixes: `match @.…`, the `@.imp` proxy, `@.env`'s `KeyError`, the slots' meta, three flaky rows). | The T17.0 rows pass; `match @.env.get('X'):` ⏎ `case None: …` runs in a script; `@.imp.sys.x = 1` sets `sys.x`; `xoxo -c 'print(@.env["NOPE_X"])'` shows no xonsh frame; `x = @.⇥` shows `property` for the three; the probe of T17.0f passes three runs; `-m perf` passes; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the suite on 3.13. |
+| M17 | The M16 fixes, then the direction session's | T17.0a–g (the M16 review's fixes: `match @.…`, the `@.imp` proxy, `@.env`'s `KeyError`, the slots' meta, three flaky rows); T17.1 (decision 105 widened: Python words in a nested `$ ` command). | The T17.0 rows pass; `match @.env.get('X'):` ⏎ `case None: …` runs in a script; `@.imp.sys.x = 1` sets `sys.x`; `xoxo -c 'print(@.env["NOPE_X"])'` shows no xonsh frame; `x = @.⇥` shows `property` for the three; the probe of T17.0f passes three runs; `-m perf` passes; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the suite on 3.13. |
 
 ## Open, waiting on a PO decision
 
-- [ ] T12.3b (only if the PO answers decision 103 (a)): blocks shallower than their header's column
+None. T12.3b is dropped: the PO chose decision 103 (b) on 2026-11-22.
 
-### T12.3b (only if the PO answers decision 103 (a)): blocks shallower than their header's column
+### T12.3b (dropped) (only if the PO answers decision 103 (a)): blocks shallower than their header's column
 
 - **Concern**: decision 103 (a): the block after a line that ends with a header colon
   may be indented by any amount past the line (M9's rule), so `with open(p) as fh: for
@@ -605,12 +605,14 @@ only. The three are independent; one session can take them in order. T16.1 start
 - [ ] T17.0e M16 review fixes: the atuin row does not depend on when `history end` runs
 - [ ] T17.0f M16 review fixes: `source` of a xonsh file in the REPL rows sometimes sets nothing
 - [ ] T17.0g M16 review fixes: the jedi compat row does not depend on the completion deadline
+- [ ] T17.1 Python words in a nested `$ ` command (decision 105 widened by the PO)
 
 M17's scope beyond these fixes is the direction session's. T17.0a touches the scanner
 (`syntax/`: seeds 1–6 and `-m perf`); T17.0b–d touch `runtime/at_session.py` (in this
 order, one session; T17.0d also `completion/`, a budgeted path: `-m perf`); T17.0e and
 T17.0g are tests only; T17.0f is a trace first (its fix may be in `shell/` or in a
 fixture). T17.0a, T17.0b–d, T17.0e, T17.0f and T17.0g are independent of each other.
+T17.1 touches the scanner (seeds 1–6, `-m perf`); independent of the T17.0 tasks.
 
 ### T17.0a M16 review fixes: `@.` after `match` and `case`
 
@@ -794,3 +796,36 @@ fixture). T17.0a, T17.0b–d, T17.0e, T17.0f and T17.0g are independent of each 
   3. Ruff, mypy; `tools/test.py -n auto tests/completion` five times while another
      `tools/test.py -n auto` runs beside it, without a failure.
 - **Refs**: A§13.9, decision 88; T9.0a.
+
+### T17.1 Python words in a nested `$ ` command (decision 105 widened by the PO)
+
+- **Concern**: a `$ ` command that follows Python code on its line takes the rest of
+  the line, so a Python word there is an argument by mistake: `if $ echo and True:
+  print(42)` prints `and True` then `42`. Today only the clause words after a header
+  colon are refused (T12.2, `scan_u._clause_word`), as whole words.
+- **Files**: `src/xoxo/syntax/scan_u.py` (`_clause_word`, `_CLAUSE_WORDS`), the
+  keyword list of S§2 (one constant, shared with statement start if there is one),
+  `tests/syntax/` (the rows of T12.2 and new ones), `tests/e2e/test_scripts.py` (one
+  row), A§7.3 ("Clause words in a nested command"), A§11 if it lists the message.
+- **Start**: independent of the T17.0 tasks.
+- **Done**:
+  1. In a `$ ` open form that follows Python code on its line (after a header colon,
+     in a compound header such as `if $ …:`, as an operand: `return $ …`, `not $ …`),
+     an unquoted word whose literal start is one of the words that could continue
+     the Python (`and`, `or`, `not`, `in`, `is`, `if`, `else`, `elif`, `except`, `except*`, `finally`, `as`; with or without a trailing `:`) is an error:
+     "`and` cannot be used unquoted in a `$ ` command that follows Python code on its
+     line", hint "quote it, or write the command as `![…]`"; for `else`, `elif`,
+     `except`, `except*`, `finally` the hint also offers the clause on the next line.
+  2. The literal start counts: `and`, `and:`, `and$(echo roid)`, `and"x"` are refused;
+     `android`, `-and`, `"and"`, `'and'`, `x-and` pass. Not a `\b` search (it would
+     refuse `find -and`, `-not`, `-or`).
+  3. Unchanged: a command at statement start in U (`echo and`), after `;`
+     (`x = 1; $ echo and`), and inside `$(…)`, `![…]`, `!(…)`, `@(…)` and groups.
+  4. Rows for each case of 1–3; the T12.2 rows keep passing with the new message;
+     ruff, mypy, the suite, seeds 1–6 on `tests/syntax tests/completion tests/compiler`,
+     `-m perf`.
+- **Refs**: decision 105; S§2 (keyword list), S§7 (the rule); `docs/language.md`
+  "Python words in a command".
+- **Pitfalls**: other keywords stay words (`if a: $ type ls`, S§2's way to run `type`;
+  `$ echo pass`): one constant for the list, not `keyword.kwlist`. A word in a header ends at
+  the header's `:` (`frame.in_header`), which the check must not take for `and:`.

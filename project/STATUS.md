@@ -12,10 +12,9 @@ Since you left (M16 review, 2026-11-22):
 - `uv run python tools/gen_docs.py --pending` lists every doc section and
   `../docs/differences_from_xonsh.toml` row tagged `[open]` or `[agent]`: approve one by changing its tag
   to `[PO]`. Count today: 65 (7 `[open]`, 58 `[agent]`).
-- **103**: how far is the block after a nested line indented? Interim: past the
-  innermost header's column (24 spaces after `with open(p) as fh: for line in fh:`).
-  Option: anything past the line (4 spaces), at the cost of T12.3b.
-- **94**: the mode after a colon (Python now). Also open: 85, 67, 68 (`ARCHITECTURE.md` §17).
+- Decided 2026-11-22: 91, 92, 94 (a), 103 (b, any width), 104; 105 widened to the
+  Python words that could continue a line (`and`, `if`, `as`…) in a nested `$ `
+  command (T17.1, to build). Still open: 85, 67, 68.
 - Interims you may change: atuin off by default and no Up binding (106); the six
   reason names of `../docs/differences_from_xonsh.toml` (107); the four tags (108).
 - By hand: scenario 11 of `../tests/e2e/README.md` (toolbar markers) in a real terminal,

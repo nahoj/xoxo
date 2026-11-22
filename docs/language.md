@@ -223,18 +223,31 @@ its own output instead.
 
 SPEC §9.3.
 
-### One-line blocks [open]
+### One-line blocks [PO-via-agent]
 
 The colon of a header may be followed by another header, as in Coconut. A clause on
 the same line belongs to the innermost header that can take it. A clause on the next
 line lines up with its header's column, as in Python. A block after such a line is
-indented past its innermost header.
+indented past its innermost header's column, by any width.
 
     with open(p) as fh: for line in fh: print(line.rstrip())
     if a: if b: x() else: y()         # the else of `if b`
 
-Interim (decisions 94, 103): after a colon the mode is Python, so a command there
-needs `$ `. SPEC §2.
+After a colon the mode is Python, so a command there needs `$ `. SPEC §2.
+
+### Python words in a command [PO-via-agent]
+
+A `$ ` command that follows Python code on its line (a header, a colon, an operand)
+takes the rest of the line, so a word that Python could read as the rest of the line
+(`and`, `or`, `not`, `in`, `is`, `if`, `else`, `elif`, `except`, `except*`, `finally`,
+`as`) would be an argument. It is an error instead: quote the word or write the
+command as `![…]`. Other keywords stay words (`if a: $ type ls`). Being built (T17.1);
+today only `else`, `elif`, `except`, `finally` after a colon.
+
+    if $ echo and True: print(1)     # error: `and` in a `$ ` command
+    if a: ![make] else: print("no")
+
+SPEC §7.
 
 ## Scripts and lines
 

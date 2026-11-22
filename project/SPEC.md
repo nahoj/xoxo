@@ -207,7 +207,7 @@ A line of nested headers means what it means with each header that follows
 a colon moved to a line of its own, at the column where it starts. Python's indentation rules then apply to the lines that follow: a
 clause lines up with its header, a statement at a header's column is in the
 block that holds that header, and the block of a line that ends with a colon
-is indented past the column of its innermost header (interim):
+is indented past the column of its innermost header, by any width, as in Python:
 
 ```
 if a: for f in fs: g(f)
@@ -259,8 +259,8 @@ expression keeps its meaning (`if a: v = 1 if c else 2 else: v = 0`). A
 command takes the rest of its line (§7), so no clause follows a U
 statement: write the command in `![…]` (`if a: ![make] else: print("no")`)
 or the clause on the next line. A word `else`, `elif`, `except` or `finally`
-(with or without a colon) in a command that follows a header colon on its
-line is an error, so that a clause is never an argument by mistake; quote it to pass it.
+(with or without a colon) in such a command is an error, so that a clause is
+never an argument by mistake (§7).
 
 Outside of statement start, Python keywords mean nothing in U.
 
@@ -779,6 +779,15 @@ if $ whoami == "root":      # WRONG: runs `whoami == root`
 if $(whoami) == "root":
 if $ whoami |> it == "root":
 ```
+
+So that a Python word is never an argument by mistake, a word that Python
+could read as the rest of the line (`and`, `or`, `not`, `in`, `is`, `if`, `else`, `elif`, `except`, `except*`, `finally`, `as`)
+cannot start an unquoted word of a `$ ` command that follows Python code on
+its line: after a header colon, in a header, as an operand. `if $ echo and
+True:` and `if a: $ rm x else: y()` are errors; quote the word (`"and"`) or
+write the command as `![…]`. The word's unquoted start is what counts:
+`and$(f)` is refused, `android` and `-and` pass. Other keywords stay words
+(`if a: $ type ls`), and after `;` the rule does not apply.
 
 Inside `![…]`, unquoted `[` and `]` nest, so a `]` ends the form only when
 every `[` opened inside it is closed: `![[ -f x ]]`, `![ls *.[ch]]`.

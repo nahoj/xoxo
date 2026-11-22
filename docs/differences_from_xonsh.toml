@@ -805,11 +805,11 @@ tag = "PO"
 domain = "python"
 topic = "One-line nested blocks"
 xonsh = "a syntax error (one compound statement per line, as Python)"
-xoxo = "`with open(p) as fh: for line in fh: print(line)`. A clause on the next line lines up with its header as in Python (`if a: for f in fs: g(f)` ⏎ `else:` is the `if`'s, `      else:` the loop's; after `@ if`, at the column of `if`); on the same line it takes the innermost header that can (`if a: if b: x() else: y()`); a block after such a line is indented past its header's column (S§2)"
+xoxo = "`with open(p) as fh: for line in fh: print(line)`. A clause on the next line lines up with its header as in Python (`if a: for f in fs: g(f)` ⏎ `else:` is the `if`'s, `      else:` the loop's; after `@ if`, at the column of `if`); on the same line it takes the innermost header that can (`if a: if b: x() else: y()`); a block after such a line is indented past its header's column, by any width (S§2)"
 reasons = ["intent"]
 decisions = [91, 92, 102, 103, 104, 105]
 status = "mvp"
-tag = "open"
+tag = "PO-via-agent"
 
 [[row]]
 domain = "python"
