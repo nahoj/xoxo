@@ -29,5 +29,5 @@ Idées clés:
   - `|>` et autre syntaxe fonctionnelle de base py/coco
   - autres plus spécifiques à définir pour l'articulation U/P
 - Syntaxe régulière dans la mesure du possible
-- blocs python multiples sur une ligne (dans les limites de la non-ambiguïté) : `with ...: for ...: print(...)` 
+- blocs python multiples sur une ligne (dans les limites de la non-ambiguïté) : `with ...: for ...: print(...)`
 - si possible, \ sans quotes dans les parties unix

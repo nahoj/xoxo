@@ -3,15 +3,15 @@
  ▝▝   ▝▝   ~/perso/soft/xonsh-stuff/ws
 
 
-❯ would you be able, if I defined an alternate syntax for xonsh, to build the   
-  shell repl, including completion connecting to external engines like xonsh    
-  does, that would then use the xonsh runtime to execute ? the syntax would     
-  better integrate xonsh and coconut syntax than the coconut xontrib and would  
-  more clearly mark boundaries between shell and python parts of the code/a     
-  command.                                                                      
-  it could be as a xonsh fork, though ideally it would be as an external        
-  package using the xonsh package, but that may be more difficult and not       
-  mandatory. i'm open to other designs.                                         
+❯ would you be able, if I defined an alternate syntax for xonsh, to build the
+  shell repl, including completion connecting to external engines like xonsh
+  does, that would then use the xonsh runtime to execute ? the syntax would
+  better integrate xonsh and coconut syntax than the coconut xontrib and would
+  more clearly mark boundaries between shell and python parts of the code/a
+  command.
+  it could be as a xonsh fork, though ideally it would be as an external
+  package using the xonsh package, but that may be more difficult and not
+  mandatory. i'm open to other designs.
 
   Ran 5 shell commands (ctrl+o to expand)
 
@@ -27,7 +27,7 @@
      guessing pass (Execer.parse → CtxAwareTransformer.ctxvisit).
   2. Lowering: xonsh turns its syntax into plain Python AST that calls runtime
      functions such as __xonsh__.subproc_captured_stdout(...) and
-     subproc_captured_object(...), which lead to procs.specs.run_subproc(cmds, 
+     subproc_captured_object(...), which lead to procs.specs.run_subproc(cmds,
      ...) (xonsh/built_ins.py:418, xonsh/procs/specs.py:1360).
   3. Runtime: the environment, aliases, the process pipeline, history, prompt
      and xontribs.
