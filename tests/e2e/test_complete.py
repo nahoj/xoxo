@@ -37,12 +37,24 @@ def complete(tmp_path: Path, tmp_path_factory: pytest.TempPathFactory):  # type:
     }
     env["PATH"] = f"{bin_dir}:{env['PATH']}"
 
-    def run(text: str, cursor: int | None = None) -> dict[str, Any]:
+    def run(
+        text: str, cursor: int | None = None, timeout: float | None = None
+    ) -> dict[str, Any]:
         args = ["--complete", text] + (
             [] if cursor is None else ["--cursor", str(cursor)]
         )
+        if timeout is None:
+            command = [sys.executable, "-m", "xoxo", *args]
+        else:
+            # A fresh process's cold jedi can miss the default deadline under load.
+            code = (
+                "import sys; from xoxo.config import config; "
+                "config.completion_timeout = float(sys.argv[1]); "
+                "from xoxo.cli import main; sys.exit(main(sys.argv[2:]))"
+            )
+            command = [sys.executable, "-c", code, str(timeout), *args]
         done = subprocess.run(
-            [sys.executable, "-m", "xoxo", *args],
+            command,
             capture_output=True,
             text=True,
             env=env,
@@ -118,7 +130,10 @@ def test_a_marker(complete) -> None:  # type: ignore[no-untyped-def]
 
 
 def test_an_expression_that_needs_inference_is_its_shadow(complete) -> None:  # type: ignore[no-untyped-def]
-    document = complete("@ f($(ls)).na")
+    document = complete("@ f($(ls)).na", timeout=30)
+    assert "python: jedi timed out" not in document["markers"], (
+        "jedi did not answer in 30 s"
+    )
     assert document["context"] == {
         "kind": "Py",
         "base": {
