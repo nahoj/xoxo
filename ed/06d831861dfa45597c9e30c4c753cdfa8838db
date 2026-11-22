@@ -1,0 +1,33 @@
+src/xoxo/runtime/at_session.py
+  s_554cc3a293f64d::t_7b73fa2fad665d 116-117
+  s_554cc3a293f64d::t_e153075f298886 82-85,110-115,118-119
+  s_554cc3a293f64d::t_e30110e60b7c5a 120
+tests/runtime/test_at_session.py
+  s_554cc3a293f64d::t_e153075f298886 3-5,78-112
+  s_554cc3a293f64d::t_3aa3ea0827de95 113-114
+project/ARCHITECTURE.md
+  s_554cc3a293f64d::t_31ab036ff38801 1670-1674,1681
+project/TASKS.md
+  s_554cc3a293f64d::t_31ab036ff38801 602
+docs/language.md
+  s_554cc3a293f64d::t_31ab036ff38801 200-202
+project/SPEC.md
+  s_554cc3a293f64d::t_31ab036ff38801 745-746
+  s_554cc3a293f64d::t_e153075f298886 743-744,747
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ed06d831861dfa45597c9e30c4c753cdfa8838db",
+  "prompts": {},
+  "sessions": {
+    "s_554cc3a293f64d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2132a768-169d-4fb5-8ac6-ef01068bda5c",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
