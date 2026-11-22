@@ -262,6 +262,38 @@ def test_a_variable_set_while_another_thread_reads_the_environment_is_seen(
     del env["XOXO_TEST_SLOW"], env["XOXO_TEST_LATE"]
 
 
+def _in_thread(fn: Any) -> Any:
+    out: list[Any] = []
+    thread = threading.Thread(target=lambda: out.append(fn()), daemon=True)
+    thread.start()
+    thread.join(10)
+    assert not thread.is_alive()
+    return out[0]
+
+
+def test_a_thread_reads_xonshs_copy_when_it_is_built(
+    xonsh_session: XonshBackend, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """T18.0a: a thread that is not the main one does not detype the environment again
+    while the cached copy is there, and sees a write of the main thread."""
+    env = XSH.env
+    xonsh_session.env_strings()  # builds the copy in the main thread
+    calls: list[str] = []
+    real = type(env).get_detyper
+
+    def get_detyper(self: Any, key: str) -> Any:
+        if threading.current_thread() is not threading.main_thread():
+            calls.append(key)
+        return real(self, key)
+
+    monkeypatch.setattr(type(env), "get_detyper", get_detyper)
+    assert _in_thread(lambda: xonsh_session.env_str("PATH")) == os.environ["PATH"]
+    assert calls == []
+    env["XOXO_T18"] = "x"  # drops the copy
+    assert _in_thread(lambda: xonsh_session.env_str("XOXO_T18")) == "x"
+    del env["XOXO_T18"]
+
+
 def test_env_strings_are_what_a_child_sees(xonsh_session: XonshBackend) -> None:
     xonsh_session.env["XOXO_TEST_VAR"] = "v"
     strings = xonsh_session.env_strings()

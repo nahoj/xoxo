@@ -41,10 +41,17 @@ def _detyped() -> Mapping[str, Any]:
     miss that write (the REPL's `xoxo-warm` thread read the whole environment while a
     `source` set a variable: `$X is not set`, T17.0f). A thread-local overlay (what
     ``swap(overlay=…)`` pushes) makes ``detype`` neither read nor store the cache.
+
+    A copy that is already there is read from any thread: only the main thread stores
+    it and every write drops it, so it is not the stale one (T18.0a: the REPL completes
+    in a thread, and detyping the whole environment costs 14 ms per read). It is the
+    test ``Env.detype`` makes itself: ``_detyped`` is set and ``_overlay_stack`` empty.
     """
     env = XSH.env
     if threading.current_thread() is threading.main_thread():
         return env.detype()  # type: ignore[no-any-return]
+    if env._detyped is not None and not env._overlay_stack:
+        return env._detyped  # type: ignore[no-any-return]
     with env.swap(overlay={}):
         return env.detype()  # type: ignore[no-any-return]
 

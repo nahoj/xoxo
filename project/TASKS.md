@@ -913,7 +913,7 @@ The commits since are local: CI confirms it at the PO's next push.
 
 ## M18
 
-- [ ] T18.0a M17 review fixes: an environment read from another thread uses xonsh's copy when it has one
+- [x] T18.0a M17 review fixes: an environment read from another thread uses xonsh's copy when it has one
 - [ ] T18.0b M17 review fixes: the modifyOtherKeys rows run a command and use a real pipe
 
 The PO's goal for this run (2026-11-22: "do →T17.2, review, fixes, stop") ends after

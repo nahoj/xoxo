@@ -3379,7 +3379,7 @@ then polish. Each is a milestone with the same loop (implementer, then review).
     busy loops beside `-n auto` (1 to 3 rows of 40 in every run, 0 of 200 after).
     Its cost (the M17 review): such a thread no longer reads the cached copy either, so
     each `env_str` there detypes the whole environment (14 ms for 133 variables, against
-    1 µs), and the REPL completes in a thread: T18.0a reads the copy when it is there.
+    1 µs), and the REPL completes in a thread: T18.0a (done) reads the copy from any thread when it is built and the thread has no overlay of its own (only the main thread stores it, every write drops it).
   From the M17 review:
   - The CI failure of T17.0h (run 44970989373, commit 9ff7de7) was the atuin row that
     T17.0e fixed; the commits since are local, so CI checks them at the next push.
