@@ -1,0 +1,16 @@
+project/ARCHITECTURE.md
+  h_96cd7f7b70c4c3 2945
+project/architecture/decisions.md
+  h_96cd7f7b70c4c3 1-124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e93cc47885c386459d2b1c3c21fe15b992ae9deb",
+  "prompts": {},
+  "humans": {
+    "h_96cd7f7b70c4c3": {
+      "author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
