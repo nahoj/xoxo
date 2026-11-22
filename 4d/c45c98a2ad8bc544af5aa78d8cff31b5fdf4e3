@@ -1,0 +1,90 @@
+tests/compiler/test_abi.py
+  s_bfe6588e1f86a7::t_44e702074687be 8-9
+src/xoxo/runtime/command_builtin.py
+  s_bfe6588e1f86a7::t_2db3d0a4676fba 10-11,57-58
+tests/runtime/test_ops.py
+  s_bfe6588e1f86a7::t_77cdfd2ce917a9 1394-1445
+src/xoxo/compiler/lower.py
+  s_bfe6588e1f86a7::t_58ab060b65c600 55-71
+tests/runtime/test_command_builtin.py
+  s_bfe6588e1f86a7::t_77cdfd2ce917a9 86-91,93-95
+  s_bfe6588e1f86a7::t_0d1865c0557457 92
+src/xoxo/runtime/xonsh_aliases.py
+  s_bfe6588e1f86a7::t_598615b45225d6 1-23,26-75,81-90
+  s_bfe6588e1f86a7::t_ed27e591b43547 76-80
+  s_bfe6588e1f86a7::t_0bd5e5ef41de9a 24-25
+project/TASKS.md
+  s_bfe6588e1f86a7::t_e3c2ec11156ca9 9,46
+src/xoxo/compiler/abi.py
+  s_bfe6588e1f86a7::t_58ab060b65c600 26-30
+src/xoxo/compiler/__init__.py
+  s_bfe6588e1f86a7::t_58ab060b65c600 7,13-20,44-51
+  s_bfe6588e1f86a7::t_5cc7f7c4363d1d 52-53
+src/xoxo/runtime/backend.py
+  s_bfe6588e1f86a7::t_0bd5e5ef41de9a 133-135
+  s_bfe6588e1f86a7::t_2db3d0a4676fba 8,10,121-132,136
+tests/test_layers.py
+  s_bfe6588e1f86a7::t_ed27e591b43547 15,18,23,78,97
+src/xoxo/runtime/aliases.py
+  s_bfe6588e1f86a7::t_7460265d6e9188 1-30,34-131,133-134,138-152
+  s_bfe6588e1f86a7::t_ed27e591b43547 31-33,132,135-137
+src/xoxo/runtime/ops.py
+  s_bfe6588e1f86a7::t_2db3d0a4676fba 16,278,312,339-343,346
+  s_bfe6588e1f86a7::t_0d1865c0557457 344-345
+  s_bfe6588e1f86a7::t_728bb7703cc054 347
+tests/runtime/test_aliases.py
+  s_bfe6588e1f86a7::t_dfc1bc5589d750 1-175
+src/xoxo/compiler/alias.py
+  s_bfe6588e1f86a7::t_58ab060b65c600 1-25,29-53,55-69,73-101,106-145
+  s_bfe6588e1f86a7::t_ed27e591b43547 26-28,54,70-72,102-105
+src/xoxo/interpreter/startup.py
+  s_bfe6588e1f86a7::t_ed27e591b43547 12,32-33
+docs/builtin_unix_commands.md
+  s_bfe6588e1f86a7::t_45657d83ac0dc6 26
+project/ARCHITECTURE.md
+  s_bfe6588e1f86a7::t_8981be7ecc6c7b 278,1095,1099
+  s_bfe6588e1f86a7::t_45657d83ac0dc6 144,159,162,195
+tests/compiler/test_alias.py
+  s_bfe6588e1f86a7::t_dfc1bc5589d750 1-52,54-117,119-141
+  s_bfe6588e1f86a7::t_f0cf4dfc4d9922 53
+  s_bfe6588e1f86a7::t_cbbaa126232357 118
+src/xoxo/runtime/xonsh_backend.py
+  s_bfe6588e1f86a7::t_0bd5e5ef41de9a 216-217
+  s_bfe6588e1f86a7::t_a45f94013ee012 227-230,237
+  s_bfe6588e1f86a7::t_16e0805680269b 12,14,23,26,137-138,159,205-215,218-222
+  s_bfe6588e1f86a7::t_ed27e591b43547 160-162
+src/xoxo/compiler/lower_u.py
+  s_bfe6588e1f86a7::t_58ab060b65c600 264-279
+tests/e2e/test_scripts.py
+  s_bfe6588e1f86a7::t_1de23eee29dd38 93-97,101-105
+  s_bfe6588e1f86a7::t_6b5374c607c865 83-92,98-100,106-107
+tests/fakes.py
+  s_bfe6588e1f86a7::t_2db3d0a4676fba 6,8,68-76,97-105
+  s_bfe6588e1f86a7::t_0ce8542202f414 106
+src/xoxo/interpreter/aliases.py
+  s_bfe6588e1f86a7::t_0bd5e5ef41de9a 44
+  s_bfe6588e1f86a7::t_ed27e591b43547 1-43,45-46
+tests/backend/test_xonsh_backend.py
+  s_bfe6588e1f86a7::t_8f38194b52f643 12,889-891,893-894
+  s_bfe6588e1f86a7::t_6b5374c607c865 1102-1162,1164,1167-1168,1170-1171,1175-1179,1183
+  s_bfe6588e1f86a7::t_1de23eee29dd38 1163,1165-1166,1169,1172-1174,1180-1182,1184-1185
+tests/backend/test_xonsh_compat.py
+  s_bfe6588e1f86a7::t_ed7e9ac07187a7 339-410,412-414
+  s_bfe6588e1f86a7::t_394d1448131e1f 411,415
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4dc45c98a2ad8bc544af5aa78d8cff31b5fdf4e3",
+  "prompts": {},
+  "sessions": {
+    "s_bfe6588e1f86a7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5788e04b-b9e2-416e-8a19-70eb66517791",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
