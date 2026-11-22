@@ -173,7 +173,7 @@ P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)
 |  | xonsh | xoxo | why | decisions | tag |
 |---|---|---|---|---|---|
 | rc file | `~/.xonshrc`, `~/.config/xonsh/rc.xsh`, `rc.d/` | `~/.config/xoxo/rc.xo` (xoxo syntax), read by the interactive shell only; an error in it does not stop the shell; xonsh rc files and xontribs are not loaded | simplicity | #36 #65 | [agent] |
-| editor support | the third-party xonsh-language-server, with a TextMate grammar or tree-sitter for colours | `xoxo-lsp` (extra `lsp`, its own distribution): the scanner's classes as semantic tokens, the compiler's errors, the prompt's completion; no grammar for the editor to keep in step (docs/editors.md) | intent | #123 #124 #125 | [agent] |
+| editor support | the third-party xonsh-language-server, with a TextMate grammar or tree-sitter for colours | `xoxo-lsp`, installed with xoxo: the scanner's classes as semantic tokens, the compiler's errors, the prompt's completion; no grammar for the editor to keep in step (docs/xoxo-lsp.md) | intent | #123 #124 #125 | [agent] |
 | script extension | `.xsh` | `.xo` (no import hook yet) | simplicity |  |  |
 | script arguments | `$ARGS`, `$ARG0`…, `sys.argv` | `sys.argv` | python | #37 |  |
 | prompt | `$PROMPT` with `{fields}`, `$RIGHT_PROMPT`… | `config.prompt` (`from xoxo.config import config` in `rc.xo`), a string or a callable (starship: `lambda: $(starship prompt --status=@($?.returncode))`); commands the callable runs do not change `$?` | simplicity |  |  |

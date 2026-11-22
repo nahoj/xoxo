@@ -843,7 +843,7 @@ tag = "agent"
 domain = "shell"
 topic = "editor support"
 xonsh = "the third-party xonsh-language-server, with a TextMate grammar or tree-sitter for colours"
-xoxo = "`xoxo-lsp` (extra `lsp`, its own distribution): the scanner's classes as semantic tokens, the compiler's errors, the prompt's completion; no grammar for the editor to keep in step (docs/editors.md)"
+xoxo = "`xoxo-lsp`, installed with xoxo: the scanner's classes as semantic tokens, the compiler's errors, the prompt's completion; no grammar for the editor to keep in step (docs/xoxo-lsp.md)"
 reasons = ["intent"]
 decisions = [123, 124, 125]
 status = "mvp"
@@ -918,7 +918,7 @@ status = "mvp"
 domain = "shell"
 topic = "aliases"
 xonsh = "`aliases[…] = …`, `alias`"
-xoxo = "same mapping. **String aliases are run by xonsh, in xonsh syntax**, for now; xoxo syntax is the target [later]"
+xoxo = "same mapping. **String aliases are run by xonsh, in xonsh syntax**, for now; xoxo syntax is the target [later], not urgent (notes)"
 reasons = ["runtime"]
 decisions = []
 status = "mvp"
