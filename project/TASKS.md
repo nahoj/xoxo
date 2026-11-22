@@ -602,7 +602,7 @@ only. The three are independent; one session can take them in order. T16.1 start
 - [x] T17.0b M16 review fixes: `@.imp`'s module passes for the module
 - [x] T17.0c M16 review fixes: `@.env[name]` of an unset name is xoxo's `KeyError`
 - [x] T17.0d M16 review fixes: `@.env` and `@.imp` are properties, as `@.lastcmd`
-- [ ] T17.0e M16 review fixes: the atuin row does not depend on when `history end` runs
+- [x] T17.0e M16 review fixes: the atuin row does not depend on when `history end` runs
 - [ ] T17.0f M16 review fixes: `source` of a xonsh file in the REPL rows sometimes sets nothing
 - [ ] T17.0g M16 review fixes: the jedi compat row does not depend on the completion deadline
 - [ ] T17.1 Python words in a nested `$ ` command (decision 105 widened by the PO)
@@ -798,6 +798,10 @@ T17.2 touches `shell/keys.py` and the REPL rows; independent of the others.
   3. Ruff, mypy; `tools/test.py -n auto tests/completion` five times while another
      `tools/test.py -n auto` runs beside it, without a failure.
 - **Refs**: A§13.9, decision 88; T9.0a.
+
+### T17.0h github actions failure
+
+Check and fix https://github.com/nahoj/xoxo/actions/runs/44970989373.
 
 ### T17.1 Python words in a nested `$ ` command (decision 105 widened by the PO)
 

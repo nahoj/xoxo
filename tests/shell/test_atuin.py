@@ -22,9 +22,11 @@ from xoxo.shell.repl import Repl
 ENTER, CTRL_D, CTRL_R = "\r", "\x04", "\x12"
 
 FAKE = f"""#!{sys.executable}
-import os, sys
+import os, sys, time
 log = os.environ["FAKE_LOG"]
 args = sys.argv[1:]
+if args[:2] == ["history", "end"]:
+    time.sleep(float(os.environ.get("FAKE_END_SLEEP", "0")))
 with open(log, "a") as f:
     f.write(" ".join(args) + f" | {{os.environ.get('ATUIN_SESSION')}} "
             f"{{os.environ.get('ATUIN_SHELL')}} {{os.environ.get('ATUIN_QUERY')}}\\n")
@@ -85,20 +87,30 @@ def lines(log: Path, count: int) -> list[str]:
     return log.read_text().splitlines() if log.exists() else []
 
 
-def test_each_input_is_started_and_ended_with_its_status(log: Path) -> None:
-    session = make_session(log)
+@pytest.mark.parametrize("end_sleep", ["0", "0.2"], ids=["prompt", "slow-end"])
+def test_each_input_is_started_and_ended_with_its_status(
+    log: Path, end_sleep: str
+) -> None:
+    # `history end` runs in the background (A§12.2), so its line may come after the
+    # next input's `history start`: the starts are in order, each end is found by its id.
+    session = make_session(log, FAKE_END_SLEEP=end_sleep)
     session.backend.statuses = [(0,), (1,)]  # type: ignore[attr-defined]
     run_repl(session, f"echo hi{ENTER}false{ENTER}{CTRL_D}")
     got = [re.sub(r" \| .*", "", line) for line in lines(log, 4)]
-    got[1] = re.sub(r"--duration \d+", "--duration N", got[1])
-    got[3] = re.sub(r"--duration \d+", "--duration N", got[3])
-    assert got == [
+    got = [re.sub(r"--duration (\d+)", "--duration N", line) for line in got]
+    assert [line for line in got if line.startswith("history start")] == [
         "history start --hook -- echo hi",
-        "history end --hook --exit 0 --duration N -- ID1",
         "history start --hook -- false",
+    ]
+    assert sorted(line for line in got if line.startswith("history end")) == [
+        "history end --hook --exit 0 --duration N -- ID1",
         "history end --hook --exit 1 --duration N -- ID2",
     ]
-    assert int(re.search(r"--duration (\d+)", lines(log, 4)[1]).group(1)) >= 0  # type: ignore[union-attr]
+    assert len(got) == 4
+    ended = [line for line in lines(log, 4) if line.startswith("history end")]
+    assert all(
+        int(re.search(r"--duration (\d+)", line).group(1)) >= 0 for line in ended
+    )  # type: ignore[union-attr]
 
 
 def test_a_multiline_input_is_one_argument(log: Path) -> None:
