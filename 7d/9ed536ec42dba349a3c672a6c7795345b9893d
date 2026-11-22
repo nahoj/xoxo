@@ -1,0 +1,42 @@
+docs/differences_from_xonsh.toml
+  s_240fda04976595::t_9604375090a3e0 982
+docs/interactive.md
+  s_240fda04976595::t_9604375090a3e0 56
+  s_240fda04976595::t_0564ef7de95306 48
+project/ARCHITECTURE.md
+  s_240fda04976595::t_f6a179aaf5481f 3,1513
+  s_240fda04976595::t_aba181091e51bb 1582-1584,1586-1587
+  s_240fda04976595::t_909ba265f907f0 1585
+  s_240fda04976595::t_9604375090a3e0 1135
+project/architecture/decisions.md
+  s_240fda04976595::t_9604375090a3e0 124
+project/TASKS.md
+  s_240fda04976595::t_dc59099c973b0a 37,46,82-94
+  s_240fda04976595::t_f6a179aaf5481f 9-10
+  s_240fda04976595::t_827ecb3af113e0 36,41-45,47-66,68-81
+  s_240fda04976595::t_2814770a614908 67
+  s_240fda04976595::t_5f689a31e0ef62 95
+docs/differences_from_xonsh.html
+  s_240fda04976595::t_9604375090a3e0 79
+docs/differences_from_xonsh.md
+  s_240fda04976595::t_9604375090a3e0 188
+project/STATUS.md
+  s_240fda04976595::t_f6a179aaf5481f 7,16-17,21
+  s_240fda04976595::t_34e8b6e0c4116d 3-6,11,13-15,23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7d9ed536ec42dba349a3c672a6c7795345b9893d",
+  "prompts": {},
+  "sessions": {
+    "s_240fda04976595": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7c7642b2-3255-46bf-9840-2ec3635c4198",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
