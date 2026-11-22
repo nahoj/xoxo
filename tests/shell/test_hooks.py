@@ -269,6 +269,70 @@ def test_a_binding_added_by_an_on_ptk_create_handler_works(
 
 
 @pytest.mark.e2e
+def test_a_handler_binding_comes_after_xoxos_own(xonsh_session: Any) -> None:
+    """The handler binds Tab, which xoxo binds itself: the handler's wins (xoxo's Tab
+    handler would have completed or asked), and the buffer is untouched."""
+    from prompt_toolkit.keys import Keys
+    from xonsh.built_ins import XSH
+
+    event = XSH.builtins.events.on_ptk_create
+    pressed: list[str] = []
+    texts: list[str] = []
+
+    def handler(bindings: Any, **kw: Any) -> None:
+        @bindings.add(Keys.ControlI)
+        def _(e: Any) -> None:
+            pressed.append("event")
+
+        @bindings.add(Keys.ControlX)
+        def _x(e: Any) -> None:
+            texts.append(e.current_buffer.text)
+
+    event(handler)
+    try:
+        session = Session(xonsh_session, {"__name__": "__main__"})
+        session.namespace["__xoxo__"] = session.ops
+        run_repl(session, f"ab\t\x18{CTRL_C}{CTRL_D}")
+    finally:
+        event.discard(handler)
+    assert pressed == ["event"]
+    assert texts == ["ab"]
+
+
+@pytest.mark.e2e
+def test_the_users_key_bindings_come_after_a_handlers(
+    xonsh_session: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from prompt_toolkit.key_binding import KeyBindings
+    from prompt_toolkit.keys import Keys
+    from xonsh.built_ins import XSH
+
+    pressed: list[str] = []
+    user = KeyBindings()
+
+    @user.add(Keys.ControlX)
+    def _(e: Any) -> None:
+        pressed.append("user")
+
+    monkeypatch.setattr(config, "prompt_toolkit", {"key_bindings": user})
+    event = XSH.builtins.events.on_ptk_create
+
+    def handler(bindings: Any, **kw: Any) -> None:
+        @bindings.add(Keys.ControlX)
+        def _(e: Any) -> None:
+            pressed.append("event")
+
+    event(handler)
+    try:
+        session = Session(xonsh_session, {"__name__": "__main__"})
+        session.namespace["__xoxo__"] = session.ops
+        run_repl(session, f"\x18{CTRL_C}{CTRL_D}")
+    finally:
+        event.discard(handler)
+    assert pressed == ["user"]
+
+
+@pytest.mark.e2e
 def test_a_failing_handler_is_xonshs_warning_and_the_input_runs(
     xonsh_session: Any, capfd: pytest.CaptureFixture[str]
 ) -> None:
