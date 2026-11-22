@@ -1,0 +1,47 @@
+project/TASKS.md
+  s_f6187c33ad6035::t_ee5d0af94f041f 48
+src/xoxo/lsp/server.py
+  s_f6187c33ad6035::t_f62e71275d09d0 14-16,30-35,47-48,51-59,77-82
+  s_f6187c33ad6035::t_6d0ead906407ae 83-84
+tests/lsp/test_tokens.py
+  s_f6187c33ad6035::t_b8aeba36b13394 50,54-61
+  s_f6187c33ad6035::t_584c673af6de84 1-49,51-53,62-80
+project/STATUS.md
+  s_f6187c33ad6035::t_3db87e8ef52de5 6
+tests/lsp/test_lsp_perf.py
+  s_f6187c33ad6035::t_f145b0a1724212 20,36,46
+  s_f6187c33ad6035::t_484fdb8c6938ee 1-4,8-19,21-35,40-45
+  s_f6187c33ad6035::t_b1b0d82328f49d 5-7,37-39,47-49
+src/xoxo/lsp/positions.py
+  s_f6187c33ad6035::t_2038d79ae97353 1-55
+src/xoxo/lsp/documents.py
+  s_f6187c33ad6035::t_f62e71275d09d0 3,6-9,13-14,20-42
+project/ARCHITECTURE.md
+  s_f6187c33ad6035::t_3db87e8ef52de5 1298
+  s_f6187c33ad6035::t_ee5d0af94f041f 205,1636
+project/architecture/decisions.md
+  s_f6187c33ad6035::t_3db87e8ef52de5 137
+tests/lsp/test_positions.py
+  s_f6187c33ad6035::t_584c673af6de84 1-85
+src/xoxo/lsp/tokens.py
+  s_f6187c33ad6035::t_2038d79ae97353 1-46,52-59,62,65-67,75,79,84-97
+  s_f6187c33ad6035::t_a63978c8b449d1 47-51,60-61,63-64,68-74,76-78,80-83
+tests/e2e/test_lsp.py
+  s_f6187c33ad6035::t_f62e71275d09d0 13-17,119-187
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bb329e635d604587291a7aafe04d18e5e3ed9273",
+  "prompts": {},
+  "sessions": {
+    "s_f6187c33ad6035": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec78067b-8e6c-4891-ad25-1146b5a99e16",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
