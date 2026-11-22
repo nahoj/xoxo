@@ -20,11 +20,15 @@ is fine, an error in it is reported and the shell starts anyway, `exit N` in it 
 the shell. xonsh's rc files are not read. `--no-rc` skips it; scripts never read it.
 [config.md](config.md) lists the settings.
 
-### Enter and several lines [agent]
+### Enter and several lines [PO]
 
-Enter runs the input when it is whole, wherever the cursor is on its last line. When
-the input is not finished (an open bracket, a block, a trailing `|`) it starts the
-next line, indented. Alt+Enter always starts a new line.
+As in xonsh: Enter runs the input when it is whole, wherever the cursor is on its last
+line. When the input is not finished (an open bracket, a block, a trailing `|`), or
+there is text below the cursor, it starts a new line, indented. Alt+Enter always runs
+the input. Shift+Enter always starts a new line (`if a: x()` Shift+Enter `else: y()`).
+
+Shift+Enter needs the same terminal support as in xonsh: see its
+[keyboard shortcuts](https://xon.sh/keyboard_shortcuts.html).
 
     for f in files:⏎
         $ wc -l @(f)⏎⏎

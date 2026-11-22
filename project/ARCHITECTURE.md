@@ -410,7 +410,7 @@ cli ──▶ shell ──▶ compiler ──▶ syntax
 | `shell.complete` | `--complete` (M4) | `complete_json(text, cursor) -> str` over a fresh session | sources, startup, completion (lazily) |
 | `shell.execute` | run source | `run_source(session, src: SourceFile, *, interactive) -> int`, `run_file(session, path, argv) -> int`, `run_stdin(session) -> int` (T7.6; all let `SystemExit` from `exit` propagate), `guarded(session, run) -> int` (a script's `exit` and ^C, decision 68), `open_script(path) -> SourceFile \| None` | compiler, errors |
 | `shell.repl` | input loop | `Repl(session).run() -> int`; `make_history(path) -> History` (T7.3) | keys, prompt, execute, completer, lexer (M8) |
-| `shell.keys` | key bindings | `make_bindings(completer) -> KeyBindings` (Enter, Alt+Enter, Tab and its question, T7.4) | syntax.status |
+| `shell.keys` | key bindings | `make_bindings(completer) -> KeyBindings` (Enter, Alt+Enter, Shift+Enter (T17.2), Tab and its question, T7.4) | syntax.status |
 | `shell.lexer` | highlighting (M8) | `XoxoLexer(cache)` (a ptk `Lexer` over `syntax.highlight`), `make_style(overrides) -> Style` (§12.1) | syntax, config |
 | `shell.prompt` | prompt text | `prompt_text(session) -> AnyFormattedText`, which keeps `$?` across the callable (§12) | config, runtime |
 | `shell.hooks` | command hooks (M13) | `CommandHooks(session)`: `.before(text)`, `.after(text, status, seconds)`, which run `config.before_command` / `config.after_command` with `$?` kept and report a failing hook in one line (§12.2) | config, runtime |
@@ -1823,7 +1823,8 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   `syntax.status(text)`: `COMPLETE` or `INVALID` → accept (an invalid input is accepted
   so its error is shown); `INCOMPLETE` → insert a newline and indentation (the current
   line's, plus four spaces after a `HEADER_COLON` at end of line). Alt+Enter always
-  inserts a newline. Enter while the completion menu is open accepts the
+  inserts a newline (until T17.2; decision 97: Alt+Enter always accepts, Shift+Enter
+  always inserts a newline). Enter while the completion menu is open accepts the
   candidate. While ^R's search is active, Enter is ptk's own (it ends the search; the
   cursor stays at the match, so a second Enter inserts a newline until End). T8.0c
   (decision 76): Enter during the search ends it, moves the cursor to the end and acts
@@ -1855,7 +1856,7 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   gives the new line's indentation. A line of nested headers follows the same rules
   (M9): `if a: for b in c:` is `INCOMPLETE` (until T12.4 the next line got four
   spaces more than the line; now see below); `if a: if b: x()` is `COMPLETE` (P9: a clause on the next
-  line needs Alt+Enter, as after `if a: x()`). The errors of decision 91 make it
+  line needs Alt+Enter, Shift+Enter from T17.2, as after `if a: x()`). The errors of decision 91 make it
   `INVALID`: `if a: else: b()` (before: `COMPLETE`, then Python's error) and `if a:
   @dec` (before: `INCOMPLETE`, waiting for a `def`).
   (T12.4, built; decision 103 (b)) After a line that ends with a header colon,
@@ -1865,8 +1866,8 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   loop's, §8.1). The column comes from `syntax.nesting.open_header_column` (the plan's own
   binding, run on the scanner's tokens). `if a: x() else:` is `INCOMPLETE`; a clause
   word in a nested command (decision 105) is a scanner error, so `INVALID` while
-  typing; the column errors of §8.1 come at Enter, from the parser. Alt+Enter after a
-  complete line keeps that line's indentation (`@ if a: x()` ⏎ gives column 0; the user
+  typing; the column errors of §8.1 come at Enter, from the parser. Alt+Enter (Shift+Enter
+  from T17.2) after a complete line keeps that line's indentation (`@ if a: x()` ⏎ gives column 0; the user
   types `  else:`).
 - **History** (M7, T7.3; PO, decision 5): what prompt_toolkit does by default,
   nothing more (the PO uses atuin): `FileHistory(config.history_path)`
@@ -3019,7 +3020,7 @@ spec). Everything is chosen to be cheap to change later.
 | 94 | Mode after a header colon | A§7.2; `docs/language.md` | P, as on the next line, at every depth; the §7.3 rules apply at each statement start; after `;`, decision 53. (a), the PO's choice; the options were (b) U after a colon on a line whose own default is U, (c) U after every colon. | Python and Coconut; S§2's "blocks are P". (b) is what a bash or xonsh user types first, but a body would change mode when moved to the next line and `if a: x \|> f` would change meaning. | no (PO, 2026-11-22) |
 | 95 | Lowering of nested lines | A§8.1, A§9.2 (M9; columns T12.3, built) | Nested lines are rewritten to indented Python before `ast.parse`: a nest point becomes a newline and the spaces of its keyword's column; a clause line bound to a `@ ` header takes that header's indentation. Python parses the blocks, binds the clauses and reports indentation errors, mapped back to source lines. A tab-indented block under a nested header is a `TabError`. | A§1 principle 2; with decision 103 (b) Python sees the user's columns, so its messages are about them. | no |
 | 96 | jedi: the line's headers in the shadow | A§13.9 (M9) | Interim: when the statement at the cursor follows header colons on its line, the shadow carries those headers as indented Python, so `for p in ps: p.na⇥` goes to jedi instead of "`p` is not defined". Options: (a) nothing; (b) the interim; (c) also the headers of earlier lines that enclose the cursor. | the INTENT's own example (`with …: for …: print(line.st⇥`) gets candidates; a function of the text (P1), source only (P2). | yes (light) |
-| 97 | Enter away from the end | A§12 "Continuation" (M11, the PO's note 2); `docs/interactive.md`, `docs/keys.md` | Enter runs a whole input (`COMPLETE` or `INVALID`) wherever the cursor is on its last line with text; with text on a line below the cursor it inserts a newline; an incomplete input is continued; Alt+Enter is always a newline. Options: (a) the interim (xonsh's and IPython's rule); (b) also with text below the cursor. | the PO: "when the command may be complete, Enter should submit it"; xonsh runs a line that compiles wherever the cursor is. | yes (light) |
+| 97 | Enter away from the end; Alt+Enter, Shift+Enter | A§12 "Continuation" (M11, the PO's note 2; T17.2); `docs/interactive.md`, `docs/keys.md` | (a) and xonsh's other half, the PO's choice (2026-11-22): Enter runs a whole input (`COMPLETE` or `INVALID`) wherever the cursor is on its last line with text; with text on a line below the cursor it inserts a newline; an incomplete input is continued. Alt+Enter always runs the input, whatever its status and the cursor (xonsh's "execute block now"); Shift+Enter always inserts a newline (it was Alt+Enter's job). The option was (b) Enter runs also with text below the cursor. | the PO: "do like xonsh, including Alt+Enter always submits"; xonsh and IPython. | no (PO, 2026-11-22) |
 | 98 | Keys of the suggestion and the history | decision 5 (M11, the PO's note 4); `docs/interactive.md`, `docs/keys.md` | xonsh's keys: Alt+Right and Ctrl+Right take a word of the grey suggestion and move a word without one; Up and Down with text before the cursor walk the entries that start with it. Right, Ctrl+F, Ctrl+E and Alt+F stay ptk's; Tab stays completion. Options: (a) the interim; (b) Up as before (decision 5) and only the word keys. | the PO looked for these keys, xonsh's habits; both are ptk features (decision 5 asks for nothing beyond ptk's own). | yes (light) |
 | 99 | Where the runtime names live | S§13, decision 51 (M11); `docs/language.md` | `from xoxo import CommandError, Result, Job` (lazy); they are not bound in the session's namespace. Options: (a) the interim (import what you name); (b) also bound in every session, as xonsh links `XonshCalledProcessError` into `builtins`. | S§13 names them, but no session could (`except CommandError` was a `NameError`); `subprocess.CalledProcessError` keeps working (decision 51). | yes (light) |
 | 100 | `source FILE` | S§13, decision 56 (M11); `docs/language.md` | The file runs as a script in the session's namespace (decision 18: a failed command stops it; its status is `source`'s); `source FILE ARGS…` sets `sys.argv` meanwhile (replaced by decision 118: no arguments); `source` alone: status 2; `exit` in the file ends the shell. A syntax error in a file not named `.xo` hints at `source-bash` and `source-xonsh`. Not covered: `source` in a capture or a pipeline. | bash's behaviour where it has one; `.venv/bin/activate` is the file most `source`d by hand, and `source-bash` runs it. | yes (light) |

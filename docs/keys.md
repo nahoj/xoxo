@@ -6,8 +6,9 @@ work as usual (see its [key bindings](https://python-prompt-toolkit.readthedocs.
 
 | Key | What it does | Tag |
 |---|---|---|
-| Enter | In an open menu of several candidates, accepts the selected one. Else runs the input when it is whole (anywhere on its last line), or starts the next line, indented. | [agent] |
-| Alt+Enter | Always starts a new line. | [agent] |
+| Enter | In an open menu of several candidates, accepts the selected one. Else runs the input when it is whole (anywhere on its last line), or starts the next line, indented. As xonsh. | [PO] |
+| Alt+Enter | Always runs the input, wherever the cursor is, even an unfinished one (its error is shown). As xonsh. | [PO] |
+| Shift+Enter | Always starts a new line. As xonsh, with the same [terminal support](https://xon.sh/keyboard_shortcuts.html). | [PO] |
 | Tab | Completes; with several candidates a menu opens and Tab moves through it. | |
 | Right, ^E, ^F | Take the whole grey suggestion (at the end of the line). | |
 | Alt+Right, Ctrl+Right | Take one word of the grey suggestion; without one, Alt+Right moves a word forward. | [agent] |

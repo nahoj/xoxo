@@ -63,7 +63,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 |---|---|---|---|
 | M15 (met, reviewed 2026-11-21) | Bash habits, braces | T15.0a–e (the M14 review's fixes); brace expansion and globs (T15.1–T15.7); brace completion (T15.8–T15.9, A§13.10). | The T15.0 rows pass; `for f in *` ⏎ `do` ⏎ `echo $f` ⏎ `done` and `if [ -f x ]` ⏎ `then` … in `xoxo -c` get the bash-form message and hint; `echo $(( 1 + 2 ))` gets the arithmetic message and hint (a scanner error since T15.4); a ResourceWarning shows in the warnings summary (pyproject) and none is left; in a directory with `src/common/`, `src/compiler/` and `src/main.py`, `xoxo --complete 'ls src/{co'` offers `common/` and `compiler/` and `ls src/{common,ma` gives `ls src/{common,main.py` (no space), `ls {a,b}/x` gives the closed-group marker, and Tab does the same in the REPL; row 52 is no longer a "later" row; `-m perf` passes (F1, F2 with their brace rows); ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the suite on 3.13. |
 | M16 (met but one, reviewed 2026-11-22) | `@.`, after the M15 fixes | T16.0a–c (the M15 review's fixes: a dotted literal group in completion, one `_value_start`, a lone `for`/`while` header at the prompt); T16.1 (`@.`, decision 119). | The T16.0 rows pass; `xoxo --complete 'ls {..}/s'` is a plain word (prefix `{..}/s`, no marker, as the runtime reads it); `for f in *` alone in `xoxo -c` gets the `for` message and hint; T16.1's Done list; `-m perf` passes; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the suite on 3.13. |
-| M17 | The M16 fixes, then the direction session's | T17.0a–g (the M16 review's fixes: `match @.…`, the `@.imp` proxy, `@.env`'s `KeyError`, the slots' meta, three flaky rows); T17.1 (decision 105 widened: Python words in a nested `$ ` command). | The T17.0 rows pass; `match @.env.get('X'):` ⏎ `case None: …` runs in a script; `@.imp.sys.x = 1` sets `sys.x`; `xoxo -c 'print(@.env["NOPE_X"])'` shows no xonsh frame; `x = @.⇥` shows `property` for the three; the probe of T17.0f passes three runs; `-m perf` passes; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the suite on 3.13. |
+| M17 | The M16 fixes, then the direction session's | T17.0a–g (the M16 review's fixes: `match @.…`, the `@.imp` proxy, `@.env`'s `KeyError`, the slots' meta, three flaky rows); T17.1 (decision 105 widened: Python words in a nested `$ ` command); T17.2 (decision 97: Alt+Enter runs, Shift+Enter is a newline). | The T17.0 rows pass; `match @.env.get('X'):` ⏎ `case None: …` runs in a script; `@.imp.sys.x = 1` sets `sys.x`; `xoxo -c 'print(@.env["NOPE_X"])'` shows no xonsh frame; `x = @.⇥` shows `property` for the three; the probe of T17.0f passes three runs; `-m perf` passes; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the suite on 3.13. |
 
 ## Open, waiting on a PO decision
 
@@ -606,6 +606,7 @@ only. The three are independent; one session can take them in order. T16.1 start
 - [ ] T17.0f M16 review fixes: `source` of a xonsh file in the REPL rows sometimes sets nothing
 - [ ] T17.0g M16 review fixes: the jedi compat row does not depend on the completion deadline
 - [ ] T17.1 Python words in a nested `$ ` command (decision 105 widened by the PO)
+- [ ] T17.2 Alt+Enter runs the input, Shift+Enter inserts a newline (decision 97)
 
 M17's scope beyond these fixes is the direction session's. T17.0a touches the scanner
 (`syntax/`: seeds 1–6 and `-m perf`); T17.0b–d touch `runtime/at_session.py` (in this
@@ -613,6 +614,7 @@ order, one session; T17.0d also `completion/`, a budgeted path: `-m perf`); T17.
 T17.0g are tests only; T17.0f is a trace first (its fix may be in `shell/` or in a
 fixture). T17.0a, T17.0b–d, T17.0e, T17.0f and T17.0g are independent of each other.
 T17.1 touches the scanner (seeds 1–6, `-m perf`); independent of the T17.0 tasks.
+T17.2 touches `shell/keys.py` and the REPL rows; independent of the others.
 
 ### T17.0a M16 review fixes: `@.` after `match` and `case`
 
@@ -829,3 +831,70 @@ T17.1 touches the scanner (seeds 1–6, `-m perf`); independent of the T17.0 tas
 - **Pitfalls**: other keywords stay words (`if a: $ type ls`, S§2's way to run `type`;
   `$ echo pass`): one constant for the list, not `keyword.kwlist`. A word in a header ends at
   the header's `:` (`frame.in_header`), which the check must not take for `and:`.
+
+### T17.2 Alt+Enter runs the input, Shift+Enter inserts a newline (decision 97)
+
+- **Concern**: the PO chose xonsh's keys (2026-11-22): Enter keeps its rule (A§12
+  "Continuation", unchanged); Alt+Enter always runs the input, whatever
+  `syntax.status` says and wherever the cursor is; Shift+Enter always inserts a
+  newline, the job Alt+Enter had. Build it as xonsh does (read from `../xonsh`,
+  2026-09): prompt_toolkit 3.0.53 reads xterm's Shift+Enter (`\x1b[27;2;13~`) as Enter
+  and does not know the kitty form (`\x1b[13;2u`), and most terminals send a plain CR
+  for Shift+Enter unless asked for modifyOtherKeys.
+- **xonsh's way** (copy it, with a comment naming the source):
+  - Alt+Enter: xonsh binds nothing on (`escape`, `c-m`); prompt_toolkit's emacs
+    binding (`emacs.py`, `accept-line`) runs the input. xoxo binds it today to a
+    newline: bind it to `validate_and_handle()` instead (xonsh's `execute_block_now`,
+    on `escape`, `c-j`, does the same; bind that too).
+  - Shift+Enter: `ptk_shell/key_bindings.py` (~l. 235–260) maps both sequences in
+    `ansi_escape_sequences.ANSI_SEQUENCES` to a spare one-character key, `"\x80"` (with
+    a `REVERSE_ANSI_SEQUENCES` entry), bound with `filter=insert_mode` to
+    `buffer.newline(copy_margin=True)`.
+  - tmux with `extended-keys on` then also reports Shift+Space and Shift+Backspace
+    (`\x1b[27;2;32~`, `\x1b[27;2;127~` and the `;2u` forms): xonsh maps them to slots
+    `"\x81"`, `"\x82"` that re-feed a plain space and backspace, else they are typed as
+    text.
+  - `ptk_shell/__init__.py` (~l. 470–522): before each prompt it writes `\x1b[>4;1m`
+    (modifyOtherKeys level 1), in a `try`/`finally` around the prompt call that writes
+    `\x1b[>4;0m` after it, so commands run without it. Skipped where the output has no
+    VT support (old Windows conhost). No kitty protocol flags are requested.
+- **Files**: `src/xoxo/shell/keys.py` (`make_bindings`, its docstring; the sequence
+  table, once at import or in `make_bindings`), `src/xoxo/shell/repl.py` (around
+  `self.prompt.prompt(`, ~l. 180: the modifyOtherKeys write and its reset),
+  `tests/shell/test_keys.py` (`test_enter_and_alt_enter_are_bound`),
+  `tests/e2e/test_repl.py` (the two Alt+Enter rows, `\x1b\r`: they become Shift+Enter
+  rows, plus Alt+Enter rows), `tests/e2e/README.md` (the scenarios that type
+  Alt+Enter, lines ~148–166), A§12 "Continuation", A§3's `shell.keys` row,
+  `docs/keys.md` and `docs/interactive.md` (done: they state the rule and link to
+  xonsh's keyboard shortcuts page for the terminal support; change them only if
+  xoxo ends up differing from xonsh).
+- **Start**: independent of T17.0 and T17.1.
+- **Done**:
+  1. Alt+Enter accepts the buffer as is: `if a:` Alt+Enter shows Python's error for
+     the empty block; `echo a` Shift+Enter `echo b` with the cursor moved to the first
+     line, Alt+Enter, runs both.
+  2. Shift+Enter, from `\x1b[27;2;13~` and from `\x1b[13;2u`, inserts a newline that
+     keeps the line's indentation. Ctrl+Enter's `\x1b[27;5;13~` stays Enter.
+     Shift+Space and Shift+Backspace in both forms are a space and a backspace.
+  3. The prompt writes `\x1b[>4;1m` before reading and `\x1b[>4;0m` after (also on ^C,
+     ^D and an exception), never while a command runs; nothing when stdout is not a
+     terminal (`xoxo -c`, scripts, the pipe rows).
+  4. Rows: unit rows on the bindings and on the sequence table; REPL rows (pipe input)
+     for Alt+Enter on an incomplete and on a complete input, for `@ if False:
+     print(1)` Shift+Enter `  else: print(2)` ⏎ (prints `2`) and `echo a` Shift+Enter
+     `echo b` ⏎; one row that the reset follows the set around one prompt; the e2e
+     README scenarios rewritten; by hand in one real terminal (agent-tui or the PO's);
+     ruff, mypy, the suite.
+- **Refs**: decision 97; A§12 "Continuation"; xonsh `shells/ptk_shell/key_bindings.py`
+  (`carriage_return`, `execute_block_now`, the Shift+Enter slot) and
+  `shells/ptk_shell/__init__.py` (modifyOtherKeys); xonsh `docs/keyboard_shortcuts.rst`.
+- **Pitfalls**: no xonsh function to call (checked 2026-11-22, the PO asked): the
+  Shift+Enter slot is inline in `load_xonsh_bindings()`, which also installs xonsh's
+  Enter, Tab, autopair and ^D bindings and reads `XSH.env`, and the modifyOtherKeys
+  write is inline in `PromptToolkitShell.singleline()`; xoxo imports nothing from
+  `xonsh.shells`. Copy the ~20 lines; if xonsh grows a function for them, use it.
+  Ctrl+J is Enter in prompt_toolkit (`basic.py`, for WSL): not a
+  fallback newline. Some users map Shift+Enter to send `\x1b\r` (for other tools):
+  with them it now runs the input. `ANSI_SEQUENCES` is prompt_toolkit's global table:
+  a test that imports `keys.py` changes it for the whole process, which is fine (xonsh
+  does the same) but must not be undone by a fixture half-way.
