@@ -68,7 +68,7 @@ def test_other_exceptions_show_a_trimmed_traceback(
     assert 'File "<test>", line 1' in err  # the user's frame stays...
     assert "test_execute.py" in err
     assert "runtime/ops.py" not in err  # ...frames inside the package go
-    assert "shell/execute.py" not in err
+    assert "interpreter/execute.py" not in err
 
 
 def test_run_file_sets_argv(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

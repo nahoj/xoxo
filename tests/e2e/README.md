@@ -1,6 +1,6 @@
 # Manual scenarios (agent-tui)
 
-What a pipe cannot show (terminal ownership, ^Z, the y/n question, notices between prompts, bracketed paste) is checked by hand in a real terminal, with agent-tui. Run them before a release and after a change to `shell/`, `runtime/xonsh_backend.py` or the completion UI. The automated rows are in `test_repl.py` and `test_scripts.py`.
+What a pipe cannot show (terminal ownership, ^Z, the y/n question, notices between prompts, bracketed paste) is checked by hand in a real terminal, with agent-tui. Run them before a release and after a change to `interpreter/`, `repl/`, `runtime/xonsh_backend.py` or the completion UI. The automated rows are in `test_repl.py` and `test_scripts.py`.
 
 ## Setup
 

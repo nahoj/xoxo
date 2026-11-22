@@ -6,8 +6,8 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 ## State
 
-- M1–M18 are done and reviewed. M19's T19.0a–d (the M18 fixes) were reviewed on 2026-11-22 and accepted; that review's fix is T20.0a. M19 stays open for T19.1, which the PO added during that review; M19's closing review comes after T19.1.
-- Next: T19.1 (the PO, 2026-11-22: `shell` becomes `interpreter` and `repl`). Then M20 (the PO, 2026-11-22: a language server): T20.0a first, then its design task T20.1.
+- M1–M19 are done and reviewed (M19 closed by its review of 2026-11-22: T19.1 accepted; the review fixed its few stale names itself, so it adds no task).
+- Next: M20 (the PO, 2026-11-22: a language server): T20.0a first (the fix of the T19.0a–d review), then its design task T20.1.
 - Waiting on the PO, so not taken: decisions 85, 67 and `uv run python tools/gen_docs.py --pending`.
 
 ## Conventions for implementers
@@ -35,7 +35,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 | | Milestone | Goal | Exit criteria |
 |---|---|---|---|
 | M18 (met, reviewed 2026-11-22) | atuin through xonsh's events | atuin's own `atuin init xonsh` runs in xoxo; no atuin code in xoxo | T18.1 done; the suite, `-m perf` and 3.13 pass |
-| M19 (T19.0a–d reviewed 2026-11-22; T19.1 open) | The M18 fixes, then the package split | T19.0a (the jedi marker row of `test_complete.py` does not depend on the 2 s deadline), T19.0b (a row for the order of `on_ptk_create`'s bindings), T19.0c (the incomplete ^R choice row names its error), T19.0d (the indented code blocks joined by commit 243204e restored). T19.1: `xoxo.shell` split into `xoxo.interpreter` and `xoxo.repl`, no behaviour change. | The T19.0 rows pass; `README.md`'s "A short session" shows one line per command; no `xoxo.shell` left (T19.1 Done 1); ten runs of `tools/test.py -n auto` in a row with no failure and no warnings summary; `-m perf` passes; the suite on 3.13. |
+| M19 (met, reviewed 2026-11-22) | The M18 fixes, then the package split | T19.0a (the jedi marker row of `test_complete.py` does not depend on the 2 s deadline), T19.0b (a row for the order of `on_ptk_create`'s bindings), T19.0c (the incomplete ^R choice row names its error), T19.0d (the indented code blocks joined by commit 243204e restored). T19.1: `xoxo.shell` split into `xoxo.interpreter` and `xoxo.repl`, no behaviour change. | The T19.0 rows pass; `README.md`'s "A short session" shows one line per command; no `xoxo.shell` left (T19.1 Done 1); ten runs of `tools/test.py -n auto` in a row with no failure and no warnings summary; `-m perf` passes; the suite on 3.13. |
 | M20 | A language server | `xoxo-lsp` (stdio, in this repository, extra `lsp`) gives editors xoxo's own highlighting (semantic tokens), diagnostics and completion, from the scanner, the compiler and the completion engine; JetBrains IDEs through LSP4IJ's user-defined server, no plugin. T20.0a first (the M19 review's fix: a command in a block gets the `$ ` hint instead of Python's bare "invalid syntax"). T20.1 designs it and writes T20.2+. | T20.0a's rows pass and `xoxo -c 'for i in range(2): echo hi'` prints the hint; T20.1's section and decisions written, the PO's confirmations listed in STATUS.md; T20.2+ done; a scripted LSP client checks each feature over stdio; the server imports neither `interpreter` nor `repl` (`test_layers.py`); `-m perf` (its new rows included); the suite on 3.13. |
 
 ## Open, waiting on a PO decision
@@ -64,7 +64,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 ### T20.1 Design: the language server
 
-- **Concern**: the PO's decisions of 2026-11-22, made in a conversation with the orchestrator; this task records them as decision 122. Editor support goes through a language server, and nothing else for now: no editor plugin, no TextMate grammar, no tree-sitter grammar (A§20's tree-sitter bullet stays a future item for Neovim, Helix and Zed). The reasons:
+- **Concern**: the PO's decisions of 2026-11-22, made in a conversation with the orchestrator; this task records them as decision 123 (122 went to the pre-commit hook during T19.1). Editor support goes through a language server, and nothing else for now: no editor plugin, no TextMate grammar, no tree-sitter grammar (A§20's tree-sitter bullet stays a future item for Neovim, Helix and Zed). The reasons:
   - the server reuses the scanner, the compiler and the completion engine, so its highlighting and its errors are exactly those of the REPL and the compiler, with no second grammar;
   - as far as the orchestrator knows, JetBrains IDEs do not use tree-sitter grammars for third-party languages, and LSP4IJ (Red Hat, in every JetBrains IDE including Community) runs a user-defined server without a plugin;
   - the same server works in VS Code, Neovim and Helix.
@@ -96,7 +96,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
   5. Threads and latency: pygls's event loop against the scanner (synchronous, about 1 µs per character) and jedi (slow, cannot be cancelled, in its own worker today, A§13.9); debouncing diagnostics; which budgets apply (semantic tokens of a 10 kB file; F2 for completion?) and the new `-m perf` rows.
   6. Tests: in-process tests (pygls's test utilities, or `lsprotocol` messages sent through the server's handlers), plus one e2e row that starts `xoxo-lsp` over stdio and sends `initialize`, `didOpen`, `semanticTokens/full`, `completion` and `shutdown`. Also how the extra is installed in the dev environment (an `lsp` dependency group included in `dev`?), so that the suite always covers the server.
   7. User documentation: a `docs/editors.md` page, tagged `[agent]`: installation, LSP4IJ's settings for a user-defined server (command `xoxo-lsp`, file name patterns, language id), and a few lines each for VS Code, Neovim and Helix.
-- **Files**: `project/ARCHITECTURE.md`: a new section (the design picks its number), the §5.1–§5.3 rows for `xoxo.lsp`, and §20, where the tree-sitter bullet says it waits for editors without LSP support; `project/architecture/decisions.md` (122 and the design's decisions); `project/TASKS.md` (T20.2 and later, in this file's format, with Done rows, sized for sessions of 2–4 tasks); `project/STATUS.md` (what the PO must confirm).
+- **Files**: `project/ARCHITECTURE.md`: a new section (the design picks its number), the §5.1–§5.3 rows for `xoxo.lsp`, and §20, where the tree-sitter bullet says it waits for editors without LSP support; `project/architecture/decisions.md` (123 and the design's decisions); `project/TASKS.md` (T20.2 and later, in this file's format, with Done rows, sized for sessions of 2–4 tasks); `project/STATUS.md` (what the PO must confirm).
 - **Start**: after T19.1, since the layers it names come from T19.1.
 - **Done**: the section, the decisions and the tasks are written; nothing changes in `src/`. Everything the PO must confirm is listed in STATUS.md. Tasks that do not depend on a confirmation are startable.
 - **Refs**: this task's text; `project/notes/2026-11-16_completion-study.md` §3.3 (why a hand-written scanner rather than tree-sitter); A§12.1 (the highlighting classes); A§13 (completion, P2, jedi); A§20; the LSP 3.17 specification (semantic tokens, `positionEncoding`); LSP4IJ's `docs/UserDefinedLanguageServer.md` (`../../xonsh-tooling/lsp4ij`).

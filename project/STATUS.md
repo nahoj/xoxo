@@ -1,10 +1,9 @@
 # Where we are  (<= 30 lines; rewritten, not appended; older content is in git)
 
-Since you left (review of T19.0a–d, 2026-11-22):
-- T19.0a–d accepted: the jedi row no longer depends on the 2 s deadline, a row checks where `on_ptk_create` bindings go, the ^R row checks the error text, and README's "A short session" has one line per command again (all indented code blocks restored, checked in every file 243204e touched).
-- Your commit e1255d2 (T19.1 shell split, M20 language server) landed during the review, so M19 stays open until T19.1. Its closing review comes after that.
-- Found by hand: inside a block, `for i in range(2): echo hi` prints a bare "invalid syntax" with no hint, while `ls -la` there gets "prefix with `$ `". Fix T20.0a is scheduled after T19.1 and before T20.1. Only the message changes.
-- Suite: 16 runs on 3.14, all passed with no warnings summary. `-m perf` and seeds 1–6 pass. The first 3.13 run failed on a property row with a wrong oracle (`{1..1}` is a one-word expansion). I fixed that row, and 3.13 now passes.
+Since you left (closing review of M19, 2026-11-22):
+- T19.1 accepted: `xoxo.shell` is now `xoxo.interpreter` and `xoxo.repl`, no behaviour change. The review fixed a few stale names and one assertion that could no longer fail; no new task. M19 is closed.
+- Suite: 10 runs on 3.14 in a row, all passed with no warnings summary; the 3.13 suite, seeds 1–6 and `-m perf` pass.
+- Next: T20.0a (inside a block, `for i in range(2): echo hi` prints a bare "invalid syntax"; it should get the "prefix with `$ `" hint, as `ls -la` does), then T20.1 (the language server design).
 
 ## What I need from you
 
@@ -19,5 +18,5 @@ Since you left (review of T19.0a–d, 2026-11-22):
 
 ## Resuming (for agents)
 
-- Loop: `../.claude/workflows/xoxo-milestones.js`; next: T19.1 (TASKS.md M19), then M19's closing review, then T20.0a, then the design session T20.1.
+- Loop: `../.claude/workflows/xoxo-milestones.js`; next: T20.0a (TASKS.md M20), then the design session T20.1.
 - Manual runs: temp `HOME`/`XDG_*`/`TMPDIR` given to xoxo only (never to `uv`). With agent-tui, put the variables inside the command and type `echo $HOME` first. Run `-m perf` for budgeted paths and at a milestone's end, and seeds 1-6 after a scanner or analysis change. The suite is `tools/test.py -n auto` (`-m perf` serial). Run the 3.13 suite in the sandbox too, from `.venv-py313` (Conventions).

@@ -1,7 +1,8 @@
 """`shopt`: the boolean fields of ``config`` by name, with bash's flags (decision 117).
 
-The shell defines it through ``Backend.define_builtin`` (``shell.startup``): the
-runtime does not import ``config``. `shopt -s NAME` is ``config.NAME = True``.
+The interpreter defines it through ``Backend.define_builtin``
+(``interpreter.startup``): the runtime does not import ``config``. `shopt -s NAME` is
+``config.NAME = True``.
 """
 
 from collections.abc import Sequence

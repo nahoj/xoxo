@@ -35,7 +35,7 @@ class Config:
     highlight: bool = True
     style: dict[str, str] = field(default_factory=dict)
     """Class name (`u.command`, `p.keyword`, …) → prompt_toolkit style string, over the
-    default style of ``shell.lexer`` (A§12.1)."""
+    default style of ``repl.lexer`` (A§12.1)."""
     prompt_toolkit: dict[str, Any] = field(default_factory=dict)
     """Keyword arguments for prompt_toolkit's ``PromptSession``, over xoxo's own
     (``complete_style``, ``mouse_support``, …). ``key_bindings`` are added after
