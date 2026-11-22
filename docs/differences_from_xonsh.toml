@@ -918,11 +918,11 @@ status = "mvp"
 domain = "shell"
 topic = "aliases"
 xonsh = "`aliases[…] = …`, `alias`"
-xoxo = "same mapping. **String aliases are run by xonsh, in xonsh syntax** [open, notes]"
+xoxo = "same mapping. **String aliases are run by xonsh, in xonsh syntax**, for now; xoxo syntax is the target [later]"
 reasons = ["runtime"]
 decisions = []
-status = "open"
-tag = "open"
+status = "mvp"
+tag = "PO"
 
 [[row]]
 domain = "shell"
