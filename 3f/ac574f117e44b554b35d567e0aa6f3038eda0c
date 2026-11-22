@@ -1,0 +1,98 @@
+src/xoxo/repl/loop.py
+  s_240fda04976595::t_520afc4310f2c5 1-257
+tests/interpreter/test_errors.py
+  s_240fda04976595::t_520afc4310f2c5 1-193
+tests/e2e/test_scripts.py
+  s_240fda04976595::t_520afc4310f2c5 847
+  s_240fda04976595::t_92322038d4ff56 907-909
+tests/test_layers.py
+  s_240fda04976595::t_520afc4310f2c5 160-161,164-168
+  s_240fda04976595::t_23b391ed47b740 38-39,46-54,68,75,172-173,183
+src/xoxo/repl/__init__.py
+  s_240fda04976595::t_051f876bb69317 1
+tests/interpreter/test_sources.py
+  s_240fda04976595::t_520afc4310f2c5 1-110
+src/xoxo/interpreter/execute.py
+  s_240fda04976595::t_520afc4310f2c5 1-209
+tests/interpreter/test_startup.py
+  s_240fda04976595::t_520afc4310f2c5 1-186
+tests/repl/test_lexer.py
+  s_240fda04976595::t_520afc4310f2c5 1-263
+project/TASKS.md
+  s_240fda04976595::t_e396331b955223 110
+project/STATUS.md
+  s_240fda04976595::t_e62ab5852dfe1f 13
+.pre-commit-config.yaml
+  s_240fda04976595::t_8f8f6aec571502 2,5-8,10-13,15-18,20
+src/xoxo/cli.py
+  s_240fda04976595::t_520afc4310f2c5 60,73-75,104-106,125-127
+tests/repl/test_keys.py
+  s_240fda04976595::t_520afc4310f2c5 1-211
+src/xoxo/interpreter/complete.py
+  s_240fda04976595::t_520afc4310f2c5 1-44
+tests/interpreter/test_shopt.py
+  s_240fda04976595::t_520afc4310f2c5 1-70
+project/ARCHITECTURE.md
+  s_240fda04976595::t_e396331b955223 1562,1567,1574,1583
+  s_240fda04976595::t_803b8bee48e44a 295
+  s_240fda04976595::t_3c7883c14a12d6 222,293-294,296-304,745,958,1059,1099,1106,1108-1109,1112-1113,1117,1119,1128,1136,1261
+  s_240fda04976595::t_1e1aac9e95525c 98,1429
+  s_240fda04976595::t_09ad19ae2ddd58 186-197,199,204,213-215,225-227,229,1102,1257,1404-1407
+  s_240fda04976595::t_6a0462dde4bff8 1211
+  s_240fda04976595::t_bb38495c9d0d74 1151,1278
+tests/interpreter/test_execute.py
+  s_240fda04976595::t_520afc4310f2c5 1-318
+tests/repl/test_completion.py
+  s_240fda04976595::t_520afc4310f2c5 1-374
+tests/interpreter/test_decode_source.py
+  s_240fda04976595::t_520afc4310f2c5 1-21
+tests/repl/test_atuin.py
+  s_240fda04976595::t_520afc4310f2c5 1-265
+src/xoxo/repl/completer.py
+  s_240fda04976595::t_520afc4310f2c5 1-8,11-15,17,21-82
+  s_240fda04976595::t_f98835037934d3 9-10,16,18-20,83-93,95-133
+  s_240fda04976595::t_eae1a75640b2d0 94
+tests/completion/test_perf.py
+  s_240fda04976595::t_25da1f78940bbc 3
+  s_240fda04976595::t_a20ea6c74e8110 184
+tests/e2e/test_repl.py
+  s_240fda04976595::t_520afc4310f2c5 520,597,940
+  s_240fda04976595::t_056adc1716ba90 15-17,941
+tests/repl/test_lexer_perf.py
+  s_240fda04976595::t_520afc4310f2c5 1-64
+project/architecture/decisions.md
+  s_240fda04976595::t_1e1aac9e95525c 126
+  s_240fda04976595::t_bb38495c9d0d74 125
+tests/repl/test_repl.py
+  s_240fda04976595::t_520afc4310f2c5 1-94
+src/xoxo/runtime/xonsh_backend.py
+  s_240fda04976595::t_92322038d4ff56 184-185
+tests/repl/test_hooks.py
+  s_240fda04976595::t_520afc4310f2c5 1-353
+src/xoxo/interpreter/startup.py
+  s_240fda04976595::t_520afc4310f2c5 1-84
+tests/repl/test_prompt.py
+  s_240fda04976595::t_520afc4310f2c5 1-119
+project/skills/xoxo-runtime/SKILL.md
+  s_240fda04976595::t_bb38495c9d0d74 8
+src/xoxo/interpreter/__init__.py
+  s_240fda04976595::t_051f876bb69317 1
+tests/backend/test_xonsh_shell.py
+  s_240fda04976595::t_c2b37e7693482f 13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3fac574f117e44b554b35d567e0aa6f3038eda0c",
+  "prompts": {},
+  "sessions": {
+    "s_240fda04976595": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7c7642b2-3255-46bf-9840-2ec3635c4198",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
