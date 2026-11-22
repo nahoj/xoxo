@@ -1,0 +1,21 @@
+tests/e2e/test_repl.py
+  s_554cc3a293f64d::t_e5b489c96888a0 1066-1095,1099-1100,1102-1110
+project/TASKS.md
+  s_554cc3a293f64d::t_c59429d6f2baa4 917
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "26fd6610277463f9d99949b7fd0779eef48b7fcb",
+  "prompts": {},
+  "sessions": {
+    "s_554cc3a293f64d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2132a768-169d-4fb5-8ac6-ef01068bda5c",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
