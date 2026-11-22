@@ -51,6 +51,18 @@ INTERNAL: dict[str, tuple[str, ...]] = {
         "xoxo.completion",
         "xoxo.config",
     ),
+    # The two pure modules: standard library only (see STDLIB_ONLY), so no pygls.
+    "xoxo.lsp.positions": ("xoxo.syntax.source",),
+    "xoxo.lsp.tokens": ("xoxo.syntax", "xoxo.lsp.positions"),
+    "xoxo.lsp": (
+        "xoxo.lsp",
+        "xoxo.syntax",
+        "xoxo.compiler",
+        "xoxo.completion",
+        "xoxo.runtime.types",
+        "xoxo.runtime.at_session",
+        "xoxo.config",
+    ),
     "xoxo.cli": ("xoxo.interpreter", "xoxo.repl", "xoxo.compiler", "xoxo.syntax"),
     "xoxo.config": (),
     # the package module itself (an exact match, see `violations`): the lazy names
@@ -68,7 +80,12 @@ THIRD_PARTY: dict[str, tuple[str, ...]] = {
     "prompt_toolkit": ("xoxo.repl", "xoxo.interpreter.colors"),
     "jedi": ("xoxo.completion.providers.jedi",),
     "bracex": ("xoxo.syntax.braces",),
+    "pygls": ("xoxo.lsp",),
+    "lsprotocol": ("xoxo.lsp",),
 }
+
+# Modules that import no third-party package at all.
+STDLIB_ONLY = ("xoxo.lsp.positions", "xoxo.lsp.tokens")
 
 # Modules that only the listed modules may import.
 RESTRICTED: dict[str, tuple[str, ...]] = {
@@ -125,6 +142,10 @@ def violations(module: str, source: str, *, is_package: bool = False) -> list[st
                 found.append(
                     f"{module} imports {name}, reserved to {', '.join(owners)}"
                 )
+        elif module in STDLIB_ONLY and top not in sys.stdlib_module_names:
+            found.append(
+                f"{module} imports {name}, but takes the standard library only"
+            )
         elif top in THIRD_PARTY:
             if not any(_within(module, m) for m in THIRD_PARTY[top]):
                 found.append(f"{module} imports {name}")
@@ -181,6 +202,23 @@ BAD_MODULES = [
     ("xoxo", "from xoxo.runtime.types import Result", ""),
     ("xoxo", "import xoxo.runtime.ops", "imports xoxo.runtime.ops"),
     ("xoxo", "import xoxo.repl", "imports xoxo.repl"),
+    (
+        "xoxo.lsp.server",
+        "from xoxo.interpreter.startup import x",
+        "imports xoxo.interpreter",
+    ),
+    ("xoxo.lsp.server", "import xoxo.repl.loop", "imports xoxo.repl.loop"),
+    ("xoxo.lsp.server", "import xoxo.runtime.ops", "imports xoxo.runtime.ops"),
+    ("xoxo.lsp.server", "import xonsh", "imports xonsh"),
+    ("xoxo.lsp.server", "import prompt_toolkit", "imports prompt_toolkit"),
+    ("xoxo.lsp.server", "import pygls", ""),
+    ("xoxo.lsp.server", "from lsprotocol import types", ""),
+    ("xoxo.lsp.positions", "import pygls", "standard library only"),
+    ("xoxo.lsp.tokens", "import lsprotocol", "standard library only"),
+    ("xoxo.lsp.tokens", "import bisect\nfrom xoxo.syntax.highlight import spans", ""),
+    ("xoxo.completion.engine", "import xoxo.lsp.server", "imports xoxo.lsp.server"),
+    ("xoxo.completion.engine", "import pygls", "imports pygls"),
+    ("xoxo.cli", "import lsprotocol", "imports lsprotocol"),
     ("xoxo.unknown", "import xoxo.runtime.types", "not covered"),
 ]
 

@@ -202,7 +202,7 @@ xoxo/
 │   │   ├── prompt.py
 │   │   ├── hooks.py          M13, M18: before/after each input, xonsh's events (§12.2)
 │   │   └── completer.py      `LazyCompleter` (M4) and `XoxoCompleter`, the ptk adapter of the engine
-│   └── lsp/                  M20 (§21, planned): `xoxo-lsp`, the language server; pygls only here
+│   └── lsp/                  M20 (§21): `xoxo-lsp`, the language server; pygls only here (T20.2 built `__main__`, `server`, `documents`; the rest is planned)
 │       ├── __init__.py       nothing imported (the missing-extra message needs it)
 │       ├── __main__.py       `run`: `xoxo-lsp`, stdio
 │       ├── server.py         the pygls `LanguageServer` and its features
@@ -235,7 +235,7 @@ cli ──▶ repl ──▶ interpreter ──▶ compiler ──▶ syntax
 - `interpreter`: `syntax`, `compiler`, `runtime`, `completion`, `config`; never `repl`. `interpreter.startup` is the only code that instantiates `XonshBackend`.
 - `repl`: `interpreter`, `syntax`, `completion`, `runtime`, `config`.
 - `cli`: `interpreter`, `repl`, `compiler`, `syntax`.
-- `lsp` (M20, §21, decision 123; planned): `lsp`, `syntax`, `compiler`, `completion`, `runtime.types`, `runtime.at_session`, `config`, and the third-party `pygls` and `lsprotocol` (no other module imports them). Never `interpreter`, `repl`, the rest of `runtime`, xonsh or prompt_toolkit; no module imports `lsp`. `lsp.positions` and `lsp.tokens` import the standard library only.
+- `lsp` (M20, §21, decision 123; T20.2): `lsp`, `syntax`, `compiler`, `completion`, `runtime.types`, `runtime.at_session`, `config`, and the third-party `pygls` and `lsprotocol` (no other module imports them). Never `interpreter`, `repl`, the rest of `runtime`, xonsh or prompt_toolkit; no module imports `lsp`. `lsp.positions` and `lsp.tokens` import the standard library only.
 - The package module `xoxo` (`__init__.py`): `runtime.types` only, inside a module `__getattr__` (PEP 562), so `import xoxo` loads nothing more (M11, T11.4, decision 99).
 - `prompt_toolkit` is imported only by `repl` and `interpreter.colors` (`print_formatted_text` for xonsh's coloured output).
 - `jedi` (M8) is imported only by `completion/providers/jedi.py`, and only from the warm-up thread or the jedi worker (never before the first prompt, F5).
@@ -313,9 +313,9 @@ cli ──▶ repl ──▶ interpreter ──▶ compiler ──▶ syntax
 | `repl.hooks` | command hooks (M13, M18) | `CommandHooks(session)`: `.before(text)`, `.after(text, status, seconds, started)`, which run `config.before_command` then `on_precommand`, and `on_postcommand` then `config.after_command`, with `$?` kept and a failing hook reported in one line (§12.2) | config, runtime |
 | `interpreter.dump` | debug views | `dump(src, stage: Literal["tokens", "ast", "python"]) -> str` (`--dump`) | syntax, compiler |
 | `interpreter.errors` | user-facing errors | `report(exc, *, interactive) -> None` (trimmed tracebacks, syntax errors, one-line `CommandError`; carets through `syntax.diagnostics.location_lines`, §11) | syntax.diagnostics, compiler |
-| `lsp.__main__` | `xoxo-lsp` (M20, §21, planned) | `run() -> None`: one line and status 1 without the `lsp` extra; `--version`; `--stdio` accepted; starts the server on stdio | server (lazily) |
-| `lsp.server` | the pygls glue | `XoxoLanguageServer` (`initialize`, sync, `semanticTokens/full`, `publishDiagnostics`, `completion`, the warm-up), `server` | documents, tokens, diagnostics, items, sources, positions, **pygls**, **lsprotocol** |
-| `lsp.documents` | open documents | `Document(uri, name, text, version)`: `.src`, `.scan()` (its own `ScanCache`, once per version), `.engine(sources)` (an `Engine` with a second cache) | syntax, completion.engine |
+| `lsp.__main__` | `xoxo-lsp` (M20, §21, T20.2) | `run() -> None`: one line and status 1 without the `lsp` extra; `--version`; `--stdio` accepted; starts the server on stdio | server (lazily) |
+| `lsp.server` | the pygls glue | `XoxoLanguageServer` (`initialize`, sync, `semanticTokens/full`, `publishDiagnostics`, `completion`, the warm-up), `server`, `start()` (logging, stdio) | documents, tokens, diagnostics, items, sources, positions, **pygls**, **lsprotocol** |
+| `lsp.documents` | open documents | `Document(uri, name, text, version)`, `document_name(uri)`: `.src`, `.scan()` (its own `ScanCache`, once per version), `.engine(sources)` (an `Engine` with a second cache) | syntax, completion.engine |
 | `lsp.positions` | positions | `Encoding` (`UTF8`, `UTF16`, `UTF32`), `to_position(src, offset, enc) -> (line, character)` (0-based line), `to_offset(src, line, character, enc) -> int` (clamped), `units(text, enc)` | syntax.source |
 | `lsp.tokens` | semantic tokens | `TOKEN_TYPES`, `TOKEN_MODIFIERS`, `CLASSES` (class → type and modifiers, decision 125), `UNMAPPED`; `encode(src, styled, enc) -> list[int]` (per line, delta-encoded) | positions, syntax.highlight |
 | `lsp.diagnostics` | diagnostics | `scanner_diagnostics(result)`, `merged(scanner, compiled) -> list[Diagnostic]` (decision 126) | syntax, compiler |
@@ -1444,13 +1444,13 @@ Table rows are written as compact Python literals so a row is one line. Golden l
 - **uv** drives everything; no mise (uv covers Python, the venv and the tools).
 - **Build**: hatchling. **Python**: decision 6. mypy's `python_version` and ruff's `target-version` are the lowest supported version, so a newer API or syntax is flagged unless guarded.
 - **Dependencies**: `xonsh==0.25.*`, `prompt_toolkit>=3.0.50`; T15.1: `bracex>=3.2,<4`; M8: `jedi>=0.19` (§13.9; pure Python, with `parso`). The xonsh pin moves only with a passing `test_xonsh_compat.py`.
-- **PEP 735 groups**: `dev = ["pytest>=8", "hypothesis>=6", "ruff>=0.8", "mypy>=1.13", "pre-commit>=4"]`; M20 (T20.2, planned; decision 131): plus `"xoxo[lsp]"`, so `uv sync` installs the server's extra and the suite always covers it (uv accepts the self-reference).
-- **Extras** (M20, T20.2, planned; decision 123): `[project.optional-dependencies] lsp = ["pygls>=2.1,<3"]` (pygls 2.1.1 brings `lsprotocol` 2025.0.0 and `cattrs`). Users: `uv tool install 'xoxo[lsp]'`.
+- **PEP 735 groups**: `dev = ["pytest>=8", "hypothesis>=6", "ruff>=0.8", "mypy>=1.13", "pre-commit>=4"]`; M20 (T20.2; decision 131): plus `"xoxo[lsp]"`, so `uv sync` installs the server's extra and the suite always covers it (uv accepts the self-reference).
+- **Extras** (M20, T20.2; decision 123): `[project.optional-dependencies] lsp = ["pygls>=2.1,<3"]` (pygls 2.1.1 brings `lsprotocol` 2025.0.0 and `cattrs`). Users: `uv tool install 'xoxo[lsp]'`.
 - **Lint/format**: ruff (template's rule set: E, F, B, I, UP, SIM, TCH, RUF), ruff format; `extend-exclude = ["*.md"]` (ruff would reformat code blocks in the design docs).
 - **Types**: mypy (the template's choice and xonsh's), `strict = true` for `xoxo.*`; `[[tool.mypy.overrides]] module = "xonsh.*"`, `ignore_missing_imports = true`, `follow_imports = "skip"`.
 - **pre-commit** (decision 122): ruff, ruff format and mypy are local hooks that run the locked versions (`uv run --frozen`), so the hook, CI and `uv run` agree; the `pre-commit-hooks` checks stay.
 - **pytest**: `testpaths = ["tests"]`, markers `e2e`, `perf`; default `addopts = "-m 'not perf'"`.
-- **Entry point**: `[project.scripts] xoxo = "xoxo.__main__:run"` (T10.0b: the entry module's first line sets SIGINT's default action, §12 "Scripts"). M20 (T20.2, planned): `xoxo-lsp = "xoxo.lsp.__main__:run"` (§21); installed with or without the extra, so `run` says when pygls is missing.
+- **Entry point**: `[project.scripts] xoxo = "xoxo.__main__:run"` (T10.0b: the entry module's first line sets SIGINT's default action, §12 "Scripts"). M20 (T20.2): `xoxo-lsp = "xoxo.lsp.__main__:run"` (§21); installed with or without the extra, so `run` says when pygls is missing.
 - **CI** (`.github/workflows/test.yml`, from the template): Linux, the suite on each supported Python, `-m perf` on the newest; `uv sync`, `uv run ruff check`, `uv run ruff format --check`, `uv run mypy src`, `uv run pytest`, then `uv run pytest -m perf`. macOS later.
 
 Commands:
