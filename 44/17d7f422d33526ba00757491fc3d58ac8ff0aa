@@ -1,0 +1,30 @@
+project/ARCHITECTURE.md
+  s_554cc3a293f64d::t_67e2f31a996a92 901-902,905
+tests/e2e/test_scripts.py
+  s_554cc3a293f64d::t_beb11d3c56787c 375-377
+  s_554cc3a293f64d::t_6e7ae5a7595ee8 373-374,378-381
+project/TASKS.md
+  s_554cc3a293f64d::t_6e7ae5a7595ee8 601
+tests/syntax/test_session.py
+  s_554cc3a293f64d::t_6e7ae5a7595ee8 24-25
+  s_554cc3a293f64d::t_67e2f31a996a92 44
+src/xoxo/syntax/scan_pforms.py
+  s_554cc3a293f64d::t_60a0908382d99a 122,149-150
+  s_554cc3a293f64d::t_beb11d3c56787c 120-121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4417d7f422d33526ba00757491fc3d58ac8ff0aa",
+  "prompts": {},
+  "sessions": {
+    "s_554cc3a293f64d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2132a768-169d-4fb5-8ac6-ef01068bda5c",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
