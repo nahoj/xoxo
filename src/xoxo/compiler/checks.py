@@ -8,6 +8,7 @@ it would not mean what they say. Both are compile errors, at their source positi
 
 import ast
 
+from xoxo.compiler.bash_forms import COMMAND_HINT
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.source import SourceFile, Span
 
@@ -44,7 +45,7 @@ def check_effect(stmt: ast.Expr, src: SourceFile, *, capture: bool = False) -> N
     diagnostic = Diagnostic(
         _span(stmt, src),
         "an expression statement must be a call",
-        "prefix with `$ ` to run it as a command",
+        COMMAND_HINT,
     )
     raise XoxoSyntaxError(diagnostic, src)
 

@@ -214,6 +214,13 @@ def test_a_glob_cannot_be_a_command(xoxo) -> None:  # type: ignore[no-untyped-de
     assert done.stderr.splitlines()[-1] == "xoxo: a glob cannot be a command name"
 
 
+def test_a_command_in_a_block_gets_the_dollar_hint(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", "for i in range(2): echo hi")
+    assert done.returncode == 1
+    assert "invalid syntax" in done.stderr
+    assert "hint: prefix with `$ ` to run it as a command" in done.stderr
+
+
 def test_listing_pipeline(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
     for name in ("a.py", "b.py", "c.txt"):
         (tmp_path / name).write_text("")

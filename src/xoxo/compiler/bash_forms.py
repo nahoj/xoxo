@@ -14,8 +14,12 @@ import re
 from collections.abc import Callable, Iterator
 
 from xoxo.syntax import Diagnostic, SourceFile, Span, XoxoSyntaxError
+from xoxo.syntax.keywords import HEADER_KEYWORDS, STATEMENT_KEYWORDS
 
-__all__ = ["explain", "extglob_hint"]
+__all__ = ["COMMAND_HINT", "explain", "extglob_hint"]
+
+# The hint of the effect rule, and of a command in a block that is not Python.
+COMMAND_HINT = "prefix with `$ ` to run it as a command"
 
 # What a recogniser returns: (message, hint) and, when the bash word is not at the
 # error's own span, the span of that word as (start, end) offsets in the source.
@@ -44,10 +48,92 @@ def explain(error: XoxoSyntaxError) -> XoxoSyntaxError:
         or _case_pattern_line(src, line_no)
     )
     if found is None:
-        return error
+        return _command_in_block(error, src, line_no, line, col)
     message, hint, where = found
     new = Span(line_start + where[0], line_start + where[1]) if where else span
     return XoxoSyntaxError(Diagnostic(new, message, hint), src)
+
+
+def _command_in_block(
+    error: XoxoSyntaxError, src: SourceFile, line_no: int, line: str, col: int
+) -> XoxoSyntaxError:
+    """``error`` with the `$ ` hint when its line looks like a command written in
+    Python mode (`for i in range(2): echo hi`), else ``error``. Python's message and
+    the span stay."""
+    diagnostic = error.diagnostic
+    if not diagnostic.message.startswith("invalid syntax"):
+        return error
+    if not _statement_start_line(src, line_no):
+        return error
+    for start in _command_starts(line, col):
+        if _command_like(line, start, col):
+            return XoxoSyntaxError(
+                Diagnostic(diagnostic.span, diagnostic.message, COMMAND_HINT), src
+            )
+    return error
+
+
+def _statement_start_line(src: SourceFile, line_no: int) -> bool:
+    """The line begins a statement: no bracket is open before it (outside quotes) and
+    the previous line does not end with a backslash."""
+    before = "\n".join(src.line_text(n) for n in range(1, line_no))
+    if before.rstrip(" \t").endswith("\\"):
+        return False
+    quote = ""
+    depth = 0
+    i = 0
+    while i < len(before):
+        char = before[i]
+        if quote:
+            if char == "\\" and quote == '"':
+                i += 1
+            elif char == quote:
+                quote = ""
+        elif char in "'\"":
+            quote = char
+        elif char == "\\":
+            i += 1
+        elif char in _OPEN:
+            depth += 1
+        elif char in _CLOSE:
+            depth = max(depth - 1, 0)
+        i += 1
+    return depth == 0
+
+
+def _command_starts(line: str, col: int) -> list[int]:
+    """Where a statement may start on ``line`` at or before ``col``: the first word,
+    the word after a top-level `;`, and the word after a top-level `: ` when the
+    line's first word is a compound header or clause word."""
+    first = len(line) - len(line.lstrip())
+    starts = _starts(line, col)
+    head = re.match(r"\w+", line[first:])
+    if head and head[0] in HEADER_KEYWORDS:
+        for i, char in _top_level(line):
+            if char == ":" and line[i + 1 : i + 2] == " ":
+                after = i + 1
+                while after < len(line) and line[after] == " ":
+                    after += 1
+                if after <= col and after < len(line):
+                    starts.append(after)
+    return starts
+
+
+_COMMAND_WORD = re.compile(r"[\w./~+-]+")
+_PATH_START = ("./", "../", "~/", "/")
+
+
+def _command_like(line: str, start: int, col: int) -> bool:
+    """A command-like word at ``start`` followed by shell words up to ``col``."""
+    word = _COMMAND_WORD.match(line, start)
+    if not word or word[0] in STATEMENT_KEYWORDS:
+        return False
+    if col == start:
+        return word[0].startswith(_PATH_START)
+    end = word.end()
+    if col < end or line[end : end + 1] not in (" ", "\t"):
+        return False
+    return re.fullmatch(r"[\w./~+\s-]*", line[end:col]) is not None
 
 
 # ---------------------------------------------------------------- source scanning

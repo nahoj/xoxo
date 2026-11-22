@@ -42,7 +42,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 ## M20
 
-- [ ] T20.0a M19 review fixes: a command in a block gets the `$ ` hint instead of Python's bare "invalid syntax"
+- [x] T20.0a M19 review fixes: a command in a block gets the `$ ` hint instead of Python's bare "invalid syntax"
 - [ ] T20.1 Design: the language server
 
 ### T20.0a M19 review fixes: a command in a block gets the `$ ` hint instead of Python's bare "invalid syntax"

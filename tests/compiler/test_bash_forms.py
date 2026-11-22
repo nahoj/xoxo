@@ -219,3 +219,46 @@ NOT_AN_EXTGLOB = [
 @pytest.mark.parametrize(("line", "name"), NOT_AN_EXTGLOB)
 def test_other_name_errors_get_no_extglob_hint(line: str, name: str) -> None:
     assert extglob_hint(line, name) is None
+
+
+# A command in a block that is not valid Python: Python's message plus the `$ ` hint.
+COMMAND_HINT = "prefix with `$ ` to run it as a command"
+COMMAND_ROWS = [
+    "for i in range(2): echo hi",
+    "for i in range(2):\n    echo $HOME",
+    "if x:\n    git status",
+    "def f():\n    apt-get install x",
+    "@@\necho hi",
+    "for i in range(2): a = 1; cd ..",
+    "for d in ds: grep -r foo .",
+    "for d in ds: rm -rf build",
+    "for d in ds: ./run.sh x",
+]
+
+PYTHON_ONLY_ROWS = [
+    "x = foo bar",
+    "print(a b)",
+    "f(a,\n  b c)",
+    "d = {1: foo bar}",
+    "lambda: foo bar",
+]
+
+
+@pytest.mark.parametrize("text", COMMAND_ROWS)
+def test_a_command_in_a_block_gets_the_dollar_hint(text: str) -> None:
+    message, hint, _ = report(text)
+    assert message.startswith("invalid syntax")
+    assert hint == COMMAND_HINT
+
+
+@pytest.mark.parametrize("text", PYTHON_ONLY_ROWS)
+def test_python_errors_keep_no_hint(text: str) -> None:
+    message, hint, _ = report(text)
+    assert message.startswith("invalid syntax")
+    assert hint is None
+
+
+def test_a_bash_for_keeps_its_own_message() -> None:
+    message, hint, _ = report("for f in *; do echo $f; done")
+    assert message == FOR
+    assert hint != COMMAND_HINT
