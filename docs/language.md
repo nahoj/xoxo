@@ -262,7 +262,6 @@ line `@@` makes Python the default at its top level.
 `#` starts a comment at the start of a word. A line continues after a trailing `\`,
 `|`, `&&`, `||` or `|>`, and inside quotes, brackets and `$(…)`. SPEC §10.
 
-### ^C in a script [open]
+### ^C in a script [PO]
 
 No traceback: the script ends as killed by SIGINT, so a calling loop can stop.
-Interim; the options are in decision 68.

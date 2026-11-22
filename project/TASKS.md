@@ -6,7 +6,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 ## State
 
-- Waiting on the PO, so not taken: decisions 85, 67, 68 and `uv run python tools/gen_docs.py
+- Waiting on the PO, so not taken: decisions 85, 67 and `uv run python tools/gen_docs.py
   --pending`.
 
 ## Conventions for implementers

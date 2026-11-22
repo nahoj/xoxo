@@ -1976,7 +1976,7 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
 - **Scripts** (T7.6): `xoxo FILE`, `xoxo -c CODE`, and `xoxo` with a standard
   input that is not a terminal, which reads it to the end and runs it as a script
   named `<stdin>` (decision 69; `sys.stdin.isatty()` is the test, so `xoxo < /dev/null` is an empty
-  script; before T7.6 ptk warned "Input is not a terminal"). ^C in a script (decision 68, interim): no traceback; the
+  script; before T7.6 ptk warned "Input is not a terminal"). ^C in a script: no traceback; the
   session is closed (temp dir removed) and the process kills itself with SIGINT after
   restoring the default handler, so the caller sees a death by SIGINT (bash's
   convention; status 130 in a shell). Before the session exists, `cli.main` catches
@@ -3181,88 +3181,47 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   the REPL then starts, which is harmless). Left after
   M11 (M14 takes hints for bash's compound syntax and `$((…))`, §11 "Bash forms"): xonsh's
   two-line exception when one of its own aliases fails (`source-xonsh` of a missing
-  file: `Exception in {'cls': 'ProcProxy', …}`). From the M11 review:
-  - A script that catches a failed `$(…)` (`except CommandError:`) and ends with a
-    Python statement exits with that command's status. A script's status is `$?`, the
-    last command's (decisions 30, 49), so `print` changes nothing.
-  - A sourced file whose command fails is reported twice: its own error, then
-    `source FILE: exit status N`. That is the caller's failure rule. Under
-    `if $ source f.xo:` the file's error still shows.
-  - The hint for a bash file names `source-xonsh FILE` for that same file (T11.5's
-    wording). A venv made by uv has `activate.xsh` beside it; one made by
-    `python -m venv` has none.
-  From the M12 review:
-  - The shadow (§13.9) finds a same-line clause again from the token text
-    (`shadow._starts_clause`), since the analysis drops the scanner's zero-width
-    statement markers; the scanner's rule (A§7.3) is the reference. Passing the
-    statement starts to the shadow would remove the copy.
-  - After `if a: x()` ⏎ `else: y()` one ⏎ runs the input, as after any line that does
-    not end with a colon (P9); a block whose last line is a clause line needs no blank
-    line.
-  From the M13 review:
-  - Four rows of `../docs/differences_from_xonsh.toml` keep the old XONSH.md's `[open, notes]` in their
-    `xoxo` text (the status and the tag already say it; "notes" names no file).
-  - `--pending` takes a section's decision numbers from "decision N" in its own text,
-    so most `[agent]` sections show none; §17's "Spec § / tag" column is the way from a
-    decision to its page, not the reverse.
-  From the M14 review:
-  - `$((x * 2))` cannot get the arithmetic hint: `*` is a glob before the command
-    runs, so the not-found line sees `x` and file names. Only a compile-time reading
-    of `$((` (a SPEC change: what runs would change) could say it.
-  - The bash-form hints translate the condition word for word (`if x == 1; then`
-    gives `if $ x == 1: …`, `for i in range(3); do print(i)` gives `$ print(i)`): the
-    bash meaning, which is what the line said.
-  From the M15 review:
-  - `$x{a,b}` reads `$x` and then the braces (`1a 1b`); bash expands the braces first
-    (`$xa $xb`). In xoxo the scanner ends the name at `{` and `syntax.braces` sees
-    `$x` as one opaque part; `docs/differences_from_bash.md` says so.
-  - Brace completion lists the paths of the alternative at the cursor only; after a
-    closed group (`{a,b}/fo⇥`) it gives the marker. Listing the union stays later.
-  - T15.9's ERRORs in unrelated rows (five of ten runs, "under load") and the review's
-    first 3.13 run (8 ERRORs, one per worker) were `real_home_is_left_alone` failing at
-    teardown: a bare `pytest` run checks the real `~/.local/state/xoxo`, and the PO's
-    own xoxo sessions (the installed tool, open meanwhile) wrote its history. Not a test
-    defect. The review made `tools/test.py` find a uv interpreter through its link, so
-    the 3.13 suite runs in the sandbox too (TASKS Conventions); the ten 3.14 runs in the
-    sandbox were clean.
-  - Seed 2 printed one `HypothesisWarning` ("`register_random` was passed an object that
-    could be garbage collected") from Hypothesis's own `deterministic_PRNG`, not from a
-    test: not xoxo's. Seen once in six seeds.
-  From the M16 review:
-  - `for i in {1..3}` alone keeps Python's report ("Perhaps you forgot a comma?"): one
-    word, no `*` or `?`, so T16.0c's rule does not take it. A brace word is bash's
-    shape too; adding it would be one more test in `bash_forms._bash_rest`.
-  - `@.env["PATH"]` is the backend's typed value (xonsh's `EnvPath`), as `$PATH` in P
-    is: the view adds nothing over `Backend.env` (§10.5's "typed values").
-  - `@.imp.⇥` lists every importable top-level module, as `import ⇥` does, test tools of
-    the venv included.
-  - The `HypothesisWarning` of the M15 review came back three times in M16's seed runs
-    (T16.0a, T16.1, the review: `test_lowering.py`'s property, always the same text from
-    `hypothesis/internal/entropy.py`). The review filtered that one message in
-    `pyproject.toml`, so "no warnings summary" again means none of xoxo's.
-  - Flaky rows traced by the review, planned: atuin's order (T17.0e, the race is in the
-    row), `source` of a xonsh file in the REPL rows (T17.0f, 4 of 120 under load, cause
-    not found; `xoxo FILE` 30 of 30), jedi compat (T17.0g, once, under double load).
-  - T17.0f, the cause: xonsh keeps one detyped copy of the environment (`Env._detyped`)
-    for all threads, and every write drops it. The REPL's `xoxo-warm` thread read the
-    whole environment (`SessionSources.child_env`, one `env_str` per variable, each
-    one `detype()`) while the row's `source` set `$XOXO_FROM_XONSH`: a reader that took
-    its snapshot before the write stores the copy after the drop, and `echo $X` then
-    read "not set" from the stale copy (`Env.get` had the value). A user could hit it
-    (a `source` or an alias that sets a variable while completion warms up, or any
-    thread that reads the environment). Fixed in `xonsh_backend._detyped`: a thread
-    that is not the main one detypes under an empty overlay, which makes xonsh neither
-    read nor store the copy; `child_env` is one `env_strings()` call. Reproduced with 12
-    busy loops beside `-n auto` (1 to 3 rows of 40 in every run, 0 of 200 after).
-    Its cost (the M17 review): such a thread no longer reads the cached copy either, so
-    each `env_str` there detypes the whole environment (14 ms for 133 variables, against
-    1 µs), and the REPL completes in a thread: T18.0a (done) reads the copy from any thread when it is built and the thread has no overlay of its own (only the main thread stores it, every write drops it).
-  From the M17 review:
-  - The CI failure of T17.0h (run 44970989373, commit 9ff7de7) was the atuin row that
-    T17.0e fixed; the commits since are local, so CI checks them at the next push.
-  - Decision 97 as built: Alt+Enter in the ^R search runs the match; under
-    modifyOtherKeys level 1 a sequence prompt_toolkit does not know (`\x1b[27;6;65~`,
-    xterm's Ctrl+Shift+A) is read as Escape then text, as in xonsh. By hand (agent-tui, raw sequences): both
-    Shift+Enter forms, Alt+Enter on `if 1:` (Python's error), Alt+Enter in ^R.
-  - T17.2's implementer saw `mypy tests/e2e/test_repl.py` fail: the tests are not
-    type-checked (Conventions: `mypy src`), and its 12 errors predate T17.2.
+  file: `Exception in {'cls': 'ProcProxy', …}`).
+
+From the M11 review:
+
+- A script that catches a failed `$(…)` (`except CommandError:`) and ends with a Python statement exits with that command's status. A script's status is `$?`, the last command's (decisions 30, 49), so `print` changes nothing.
+- A sourced file whose command fails is reported twice: its own error, then`source FILE: exit status N`. That is the caller's failure rule. Under`if $ source f.xo:` the file's error still shows.
+- The hint for a bash file names `source-xonsh FILE` for that same file (T11.5's wording). A venv made by uv has `activate.xsh` beside it; one made by`python -m venv` has none.
+
+From the M12 review:
+
+- The shadow (§13.9) finds a same-line clause again from the token text (`shadow._starts_clause`), since the analysis drops the scanner's zero-width statement markers; the scanner's rule (A§7.3) is the reference. Passing the statement starts to the shadow would remove the copy.
+- After `if a: x()` ⏎ `else: y()` one ⏎ runs the input, as after any line that does not end with a colon (P9); a block whose last line is a clause line needs no blank line.
+
+From the M13 review:
+
+- Four rows of `../docs/differences_from_xonsh.toml` keep the old XONSH.md's `[open, notes]` in their`xoxo` text (the status and the tag already say it; "notes" names no file).
+- `--pending` takes a section's decision numbers from "decision N" in its own text, so most `[agent]` sections show none; §17's "Spec § / tag" column is the way from a decision to its page, not the reverse.
+  
+From the M14 review:
+
+- `$((x * 2))` cannot get the arithmetic hint: `*` is a glob before the command runs, so the not-found line sees `x` and file names. Only a compile-time reading of `$((` (a SPEC change: what runs would change) could say it.
+- The bash-form hints translate the condition word for word (`if x == 1; then`gives `if $ x == 1: …`, `for i in range(3); do print(i)` gives `$ print(i)`): the bash meaning, which is what the line said.
+  
+From the M15 review:
+
+- `$x{a,b}` reads `$x` and then the braces (`1a 1b`); bash expands the braces first (`$xa $xb`). In xoxo the scanner ends the name at `{` and `syntax.braces` sees`$x` as one opaque part; `docs/differences_from_bash.md` says so.
+- Brace completion lists the paths of the alternative at the cursor only; after a closed group (`{a,b}/fo⇥`) it gives the marker. Listing the union stays later.
+- T15.9's ERRORs in unrelated rows (five of ten runs, "under load") and the review's first 3.13 run (8 ERRORs, one per worker) were `real_home_is_left_alone` failing at teardown: a bare `pytest` run checks the real `~/.local/state/xoxo`, and the PO's own xoxo sessions (the installed tool, open meanwhile) wrote its history. Not a test defect. The review made `tools/test.py` find a uv interpreter through its link, so the 3.13 suite runs in the sandbox too (TASKS Conventions); the ten 3.14 runs in the sandbox were clean.
+- Seed 2 printed one `HypothesisWarning` ("`register_random` was passed an object that could be garbage collected") from Hypothesis's own `deterministic_PRNG`, not from a test: not xoxo's. Seen once in six seeds.
+  
+From the M16 review:
+
+- `for i in {1..3}` alone keeps Python's report ("Perhaps you forgot a comma?"): one word, no `*` or `?`, so T16.0c's rule does not take it. A brace word is bash's shape too; adding it would be one more test in `bash_forms._bash_rest`.
+- `@.env["PATH"]` is the backend's typed value (xonsh's `EnvPath`), as `$PATH` in P is: the view adds nothing over `Backend.env` (§10.5's "typed values").
+- `@.imp.⇥` lists every importable top-level module, as `import ⇥` does, test tools of the venv included.
+- The `HypothesisWarning` of the M15 review came back three times in M16's seed runs (T16.0a, T16.1, the review: `test_lowering.py`'s property, always the same text from`hypothesis/internal/entropy.py`). The review filtered that one message in`pyproject.toml`, so "no warnings summary" again means none of xoxo's.
+- Flaky rows traced by the review, planned: atuin's order (T17.0e, the race is in the row), `source` of a xonsh file in the REPL rows (T17.0f, 4 of 120 under load, cause not found; `xoxo FILE` 30 of 30), jedi compat (T17.0g, once, under double load).
+- T17.0f, the cause: xonsh keeps one detyped copy of the environment (`Env._detyped`)for all threads, and every write drops it. The REPL's `xoxo-warm` thread read the whole environment (`SessionSources.child_env`, one `env_str` per variable, each one `detype()`) while the row's `source` set `$XOXO_FROM_XONSH`: a reader that took its snapshot before the write stores the copy after the drop, and `echo $X` then read "not set" from the stale copy (`Env.get` had the value). A user could hit it (a `source` or an alias that sets a variable while completion warms up, or any thread that reads the environment). Fixed in `xonsh_backend._detyped`: a thread that is not the main one detypes under an empty overlay, which makes xonsh neither read nor store the copy; `child_env` is one `env_strings()` call. Reproduced with 12 busy loops beside `-n auto` (1 to 3 rows of 40 in every run, 0 of 200 after). Its cost (the M17 review): such a thread no longer reads the cached copy either, so each `env_str` there detypes the whole environment (14 ms for 133 variables, against 1 µs), and the REPL completes in a thread: T18.0a (done) reads the copy from any thread when it is built and the thread has no overlay of its own (only the main thread stores it, every write drops it).
+  
+From the M17 review:
+
+- The CI failure of T17.0h (run 44970989373, commit 9ff7de7) was the atuin row that T17.0e fixed; the commits since are local, so CI checks them at the next push.
+- Decision 97 as built: Alt+Enter in the ^R search runs the match; under modifyOtherKeys level 1 a sequence prompt_toolkit does not know (`\x1b[27;6;65~`, xterm's Ctrl+Shift+A) is read as Escape then text, as in xonsh. By hand (agent-tui, raw sequences): both Shift+Enter forms, Alt+Enter on `if 1:` (Python's error), Alt+Enter in ^R.
+- T17.2's implementer saw `mypy tests/e2e/test_repl.py` fail: the tests are not type-checked (Conventions: `mypy src`), and its 12 errors predate T17.2.

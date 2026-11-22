@@ -13,7 +13,7 @@ Since you left (M17 review, 2026-11-22):
 - `uv run python tools/gen_docs.py --pending` lists every doc section and
   `../docs/differences_from_xonsh.toml` row tagged `[open]` or `[agent]`: approve one by changing its tag
   to `[PO]`. Count today: 60 (5 `[open]`, 55 `[agent]`).
-- Still open: decisions 85, 67, 68.
+- Still open: decisions 85, 67.
 - Interims you may change: atuin off by default and no Up binding (106); the six
   reason names of `../docs/differences_from_xonsh.toml` (107); the four tags (108).
 - By hand: scenario 11 of `../tests/e2e/README.md` (toolbar markers) in a real terminal,
