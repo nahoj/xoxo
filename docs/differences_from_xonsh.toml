@@ -841,6 +841,16 @@ tag = "agent"
 
 [[row]]
 domain = "shell"
+topic = "editor support"
+xonsh = "the third-party xonsh-language-server, with a TextMate grammar or tree-sitter for colours"
+xoxo = "`xoxo-lsp` (extra `lsp`, its own distribution): the scanner's classes as semantic tokens, the compiler's errors, the prompt's completion; no grammar for the editor to keep in step (docs/editors.md)"
+reasons = ["intent"]
+decisions = [123, 124, 125]
+status = "mvp"
+tag = "agent"
+
+[[row]]
+domain = "shell"
 topic = "script extension"
 xonsh = "`.xsh`"
 xoxo = "`.xo` (no import hook yet)"

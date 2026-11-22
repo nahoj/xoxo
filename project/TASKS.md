@@ -48,7 +48,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 - [x] T20.3 Positions and semantic tokens
 - [x] T20.4 Diagnostics
 - [x] T20.5 Completion with `EditorSources`
-- [ ] T20.6 `docs/editors.md`, and M20's end
+- [x] T20.6 `docs/editors.md`, and M20's end
 
 ### T20.0a M19 review fixes: a command in a block gets the `$ ` hint instead of Python's bare "invalid syntax"
 
