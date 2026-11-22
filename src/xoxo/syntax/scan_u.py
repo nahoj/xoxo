@@ -2,7 +2,7 @@
 
 import re
 
-from xoxo.syntax.keywords import CLAUSE_KEYWORDS
+from xoxo.syntax.keywords import CLAUSE_KEYWORDS, CONTINUATION_WORDS
 from xoxo.syntax.pylex import PREFIXES
 from xoxo.syntax.scan_state import NAME, ScanState
 from xoxo.syntax.tokens import (
@@ -141,34 +141,39 @@ def _bare(state: ScanState, frame: UListFrame, pos: int, boundary: bool) -> None
         end -= 1  # the colon that ends the header is not part of the word
         text = text[:-1]
     if end > pos:
-        if state.line_colon and _clause_word(state, frame, pos, end, boundary):
+        if _python_word(state, frame, pos, end, boundary):
             return
         _text(state, frame, pos, end, boundary)
 
 
-def _clause_word(
+def _python_word(
     state: ScanState, frame: UListFrame, pos: int, end: int, boundary: bool
 ) -> bool:
-    """An unquoted `else`, `elif`, `except`, `except*` or `finally`, with or without a
-    colon, as a whole word of a command that runs to the end of its statement, on a
-    line that has had a header colon: an error (A§7.3). Reports whether
-    it was one."""
+    """An unquoted word of a command that runs to the end of its statement, on a line
+    where Python code comes first (after a header colon, in a header, as an operand),
+    whose literal start is one of ``CONTINUATION_WORDS`` (`and`, `else:`, `and$(…)`,
+    not `android`, `-and`): an error (A§7.3, decision 105). Reports whether it was
+    one. ``end`` is the end of the bare text: a quote or a `$` after it does not
+    matter, and a header's colon is not part of it."""
     if (
         not boundary
-        or frame.in_header
+        or not (state.line_colon or frame.after_python)
         or frame.opener not in _STATEMENT_LISTS
-        or not state.space_after(end)
     ):
         return False
-    word = state.text[pos:end]
-    if word.removesuffix(":") not in _CLAUSE_WORDS:
+    word = state.text[pos:end].removesuffix(":")
+    if word not in CONTINUATION_WORDS:
         return False
     _begin_word(frame)
+    hint = "quote it, or write the command as `![…]`"
+    if word in _CLAUSE_WORDS:
+        hint += ", or put the clause on the next line"
     state.error(
         pos,
         end,
-        "a clause cannot follow a command on its line",
-        "write the command as `![…]`, the clause on the next line, or quote the word",
+        f"`{word}` cannot be used unquoted in a `$ ` command that follows Python "
+        "code on its line",
+        hint,
     )
     return True
 

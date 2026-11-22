@@ -33,6 +33,17 @@ HEADER_KEYWORDS = frozenset(
 # Words that start the next clause of a compound statement.
 CLAUSE_KEYWORDS = frozenset({"elif", "else", "except", "finally"})
 
+# Words that could continue the Python of a line (operators, the conditional,
+# `with … as`, the clause words): an error as an unquoted word of a `$ ` command that
+# follows Python code on its line (decision 105, T17.1). Not `keyword.kwlist`: the
+# other keywords stay words (`if a: $ type ls`).
+CONTINUATION_WORDS = frozenset(
+    {
+        "and", "or", "not", "in", "is", "if", "else", "elif", "except", "except*",
+        "finally", "as",
+    }
+)  # fmt: skip
+
 # Words after which a `$ ` open form is legal inside Python text (`in` only in the
 # header of a `for`).
 OPEN_FORM_AFTER = frozenset(

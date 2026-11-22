@@ -156,7 +156,8 @@ Each gives the keys, then what to see.
     here, the width of the line up to `for`, plus four); `print(line.strip())` ⏎ ⏎
     prints the host name. `if a: else: b()` shows `else` underlined red while typing
     and, on Enter, ``xoxo: `else` starts its own line``; `if a: $ make else: echo no`
-    shows ``a clause cannot follow a command on its line``. A clause line does not end
+    shows the error that `else` cannot be used unquoted in a `$ ` command that follows Python code
+    on its line. A clause line does not end
     with a colon, so one ⏎ runs the input (a second one only shows a new prompt).
 
 23. **Names bound by a header**. `from pathlib import Path` ⏎, `ps =

@@ -198,7 +198,13 @@ def _value_pipe(state: ScanState, frame: UListFrame, pos: int, operator: str) ->
     if operator == "|$ ":
         emit_u(state, frame, Tok.UPIPE, pos, pos + 2)
         state.push(
-            UListFrame(pos, Tok.UPIPE, after=Tok.UPIPE, in_header=frame.in_header)
+            UListFrame(
+                pos,
+                Tok.UPIPE,
+                after=Tok.UPIPE,
+                in_header=frame.in_header,
+                after_python=frame.after_python,
+            )
         )
     else:
         kind = VALUE_PIPES[operator]

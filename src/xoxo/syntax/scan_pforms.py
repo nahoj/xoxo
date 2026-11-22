@@ -90,7 +90,15 @@ def _open_form(state: ScanState, frame: PFrame, pos: int) -> None:
     state.emit(Tok.OPEN_U, pos, pos + 1, Mode.U)
     frame.after = Tok.OPEN_U
     header = isinstance(frame, PRegionFrame) and frame.in_header
-    state.push(UListFrame(pos, Tok.OPEN_U, after=Tok.OPEN_U, in_header=header))
+    state.push(
+        UListFrame(
+            pos,
+            Tok.OPEN_U,
+            after=Tok.OPEN_U,
+            in_header=header,
+            after_python=frame.after is not None,
+        )
+    )
 
 
 def _open_form_legal(frame: PFrame) -> bool:
@@ -169,7 +177,11 @@ def bar(state: ScanState, frame: PFrame, pos: int) -> bool:
         state.emit(Tok.UPIPE, pos, pos + 2, Mode.P)
         state.touch(frame, Tok.UPIPE)
         header = isinstance(frame, PRegionFrame) and frame.in_header
-        state.push(UListFrame(pos, Tok.UPIPE, after=Tok.UPIPE, in_header=header))
+        state.push(
+            UListFrame(
+                pos, Tok.UPIPE, after=Tok.UPIPE, in_header=header, after_python=True
+            )
+        )
     elif two == "||":
         _list_operator(state, frame, pos, two)
     else:

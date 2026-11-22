@@ -159,6 +159,7 @@ class UListFrame(Frame):
     assign_start: int = 0  # offset of the first of them
     square: int = 0  # `![`: the `[` read and not yet closed by a `]` (A§7.5)
     after: Tok | None = None  # previous significant token
+    after_python: bool = False  # the list follows Python code on its line (T17.1)
 
     @property
     def list_ctx(self) -> bool:

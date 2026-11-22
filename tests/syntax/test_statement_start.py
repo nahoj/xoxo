@@ -516,31 +516,56 @@ def test_the_hint_of_a_clause_after_a_semicolon_says_to_drop_it() -> None:
     assert diagnostic.hint and "next line" in diagnostic.hint
 
 
-# (text, the text under the error's span) for a clause word that is a
-# word of a command on a line with a header colon.
-CLAUSE_WORDS = [
-    ("if a: $ make else: echo no", "else:"),
-    ("if a: $ grep except f", "except"),
-    ("if a: ls |$ wc else:", "else:"),
-    ("if a: $ ls elif", "elif"),
-    ("if a: $ ls finally:", "finally:"),
-    ("if a: $ ls except*", "except*"),
-    ("if a: x = 1; $ make else: echo", "else:"),
+# (text, the word in the message, the text under the error's span) for a Python word
+# that starts a word of a `$ ` command that follows Python code on its line
+# (decision 105, T12.2 and T17.1).
+PYTHON_WORDS = [
+    ("if a: $ make else: echo no", "else", "else:"),
+    ("if a: $ grep except f", "except", "except"),
+    ("if a: ls |$ wc else:", "else", "else:"),
+    ("if a: $ ls elif", "elif", "elif"),
+    ("if a: $ ls finally:", "finally", "finally:"),
+    ("if a: $ ls except*", "except*", "except*"),
+    ("if a: x = 1; $ make else: echo", "else", "else:"),
+    ("if $ echo and True: print(42)", "and", "and"),
+    ("if $ echo and: print(42)", "and", "and"),  # the colon ends the header
+    ("if $ grep -q else f: x()", "else", "else"),
+    ("while $ echo or x: pass", "or", "or"),
+    ("for f in $ ls in x: pass", "in", "in"),
+    ("with $ echo as x: pass", "as", "as"),
+    ("return $ echo not", "not", "not"),
+    ("not $ echo is", "is", "is"),
+    ("return $ echo if", "if", "if"),
+    ("if a: $ echo and$(echo roid)", "and", "and"),
+    ('if a: $ echo and"x"', "and", "and"),
+    ("if a: $ and", "and", "and"),  # the command word too
+    ("if a: $ echo and:", "and", "and:"),
+    ("if a: $ echo a |$ cat and", "and", "and"),
+    ("return $ echo a |$ cat and", "and", "and"),
+    ("if a: x |$ cat and", "and", "and"),
 ]
 
 
-@pytest.mark.parametrize(("text", "covered"), CLAUSE_WORDS)
-def test_a_clause_word_in_a_command_after_a_header_colon(
-    text: str, covered: str
+@pytest.mark.parametrize(("text", "word", "covered"), PYTHON_WORDS)
+def test_a_python_word_in_a_command_that_follows_python_code(
+    text: str, word: str, covered: str
 ) -> None:
     diagnostics = scanned(text).diagnostics
     assert [(d.message, text[d.span.start : d.span.end]) for d in diagnostics] == [
-        ("a clause cannot follow a command on its line", covered)
+        (
+            f"`{word}` cannot be used unquoted in a `$ ` command that follows "
+            "Python code on its line",
+            covered,
+        )
     ]
-    assert diagnostics[0].hint and "![…]" in diagnostics[0].hint
+    hint = diagnostics[0].hint
+    assert hint and "quote it, or write the command as `![…]`" in hint
+    assert ("next line" in hint) == (
+        word in {"else", "elif", "except", "except*", "finally"}
+    )
 
 
-NOT_CLAUSE_WORDS = [
+NOT_PYTHON_WORDS = [
     "if a: $ echo 'else:'",
     'if a: $ echo "else:"',
     "if a: x = $(echo else:)",
@@ -548,15 +573,31 @@ NOT_CLAUSE_WORDS = [
     "if a: $ (echo else)",
     "$ echo else:",
     "$ make else",
-    "if $ grep -q else f: x()",  # before the line's first header colon
+    "$ echo and",
+    "x = 1; $ echo and",
+    "x = $(echo and)",
+    "if a: x = !(echo and)",
+    "if a: x = @(y) and 1",
     "if a:\n    $ echo else",
     "if a: $ echo elsewhere",
     "if a: $ echo else.txt",
+    "if a: $ echo android",
+    "if a: $ find -and -not -or",
+    "if a: $ echo x-and",
+    "if a: $ echo \"and\" 'and'",
+    'if $ echo "and": x()',
+    "if a: $ type ls",  # other keywords are words
+    "if a: $ echo pass",
+    "return $ echo pass lambda for",
+    "if $ echo with: x()",
+    "$ echo a |$ cat and",
+    "echo a |$ cat and",
+    "@@\n$ echo and\nx = 1; $ echo and",
 ]
 
 
-@pytest.mark.parametrize("text", NOT_CLAUSE_WORDS)
-def test_a_clause_word_that_is_only_a_word(text: str) -> None:
+@pytest.mark.parametrize("text", NOT_PYTHON_WORDS)
+def test_a_python_word_that_is_only_a_word(text: str) -> None:
     assert not scanned(text).diagnostics
 
 

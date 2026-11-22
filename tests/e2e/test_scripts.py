@@ -1076,6 +1076,15 @@ def test_a_clause_at_no_header_s_column_exits_1(xoxo) -> None:  # type: ignore[n
     assert "this `else` lines up with no header" in done.stderr
 
 
+def test_a_python_word_in_a_nested_command_exits_1(xoxo) -> None:  # type: ignore[no-untyped-def]
+    """Decision 105 widened (T17.1): `and` is not an argument of `echo` here."""
+    done = xoxo("-c", "if $ echo and True: print(42)")
+    assert (done.stdout, done.returncode) == ("", 1)
+    assert "`and` cannot be used unquoted in a `$ ` command" in done.stderr
+    done = xoxo("-c", "if $ echo 'and' True: print(42)")
+    assert (done.stdout, done.returncode) == ("and True\n42\n", 0), done.stderr
+
+
 def test_spec_14_nested_lines(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
     """The three lines in one `xoxo -c` run, in a directory with a file of two lines
     (`p`), `src/big.py` (over 100 000 bytes), `src/small.py`, and a git repository."""

@@ -241,8 +241,7 @@ A `$ ` command that follows Python code on its line (a header, a colon, an opera
 takes the rest of the line, so a word that Python could read as the rest of the line
 (`and`, `or`, `not`, `in`, `is`, `if`, `else`, `elif`, `except`, `except*`, `finally`,
 `as`) would be an argument. It is an error instead: quote the word or write the
-command as `![…]`. Other keywords stay words (`if a: $ type ls`). Being built (T17.1);
-today only `else`, `elif`, `except`, `finally` after a colon.
+command as `![…]`. Other keywords stay words (`if a: $ type ls`).
 
     if $ echo and True: print(1)     # error: `and` in a `$ ` command
     if a: ![make] else: print("no")
