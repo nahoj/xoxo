@@ -132,7 +132,7 @@ A `\r` before `\n` is a character of the line for xoxo (`echo a\r` prints `a\r`,
 
 In LSP the client decides which documents a server gets; the server reads every document it is sent as a xoxo file, whatever its `languageId` and name: default mode U, `@@` on the first statement line as in a script (S§2, `OPEN-F`), `interactive=False` for the compile check (what `xoxo FILE` and the rc file use). The name in diagnostics and in the `SourceFile` is the URI's path (`file:`), else the URI.
 
-The client side, for `docs/editors.md`:
+The client side, for `../../docs/xoxo-lsp.md`:
 
 - LSP4IJ: a user-defined server with command `xoxo-lsp` and, on the Mappings tab, the file name pattern `*.xo` with Language ID `xoxo` (as the PO's `xonsh-jetbrains` plugin maps `*.xsh;.xonshrc;xonshrc`). `rc.xo` matches. A file name pattern keeps IntelliJ's own file type (TEXT or a TextMate one), which LSP4IJ prefers to a custom file type (UserDefinedLanguageServer.md, the TypeScript note). A script without an extension has no pattern to match on content: the user adds its name as a pattern.
 - Neovim: `vim.filetype.add` with `extension = { xo = "xoxo" }` and a `pattern` whose function reads the first line for a `xoxo` shebang.
@@ -168,7 +168,7 @@ The `dev` group lists `xoxo[lsp]` (uv accepts the self-reference: checked in a s
 
 ### Q9. User documentation (decision 132)
 
-`docs/editors.md`, tagged `[agent]` per section: install (`uv tool install 'xoxo[lsp]'`), LSP4IJ (command, mapping, the colour page `Editor / Color Scheme / Language Server`, the class → colour table), VS Code (one line: no extension), Neovim and Helix (a snippet each; Helix does not ask for semantic tokens in its releases up to 25.07 as far as this session knows, to check when the page is written), what the server does not know (the rc file, its aliases, the shell's environment), the initialization options. One row in `docs/differences_from_xonsh.toml` (domain `shell`): xonsh's editor support is the third-party xonsh-language-server with a TextMate grammar or tree-sitter for colours; xoxo's is `xoxo-lsp`, in its own distribution, with semantic tokens on.
+`../../docs/xoxo-lsp.md`, tagged `[agent]` per section: install (`uv tool install 'xoxo[lsp]'`), LSP4IJ (command, mapping, the colour page `Editor / Color Scheme / Language Server`, the class → colour table), VS Code (one line: no extension), Neovim and Helix (a snippet each; Helix does not ask for semantic tokens in its releases up to 25.07 as far as this session knows, to check when the page is written), what the server does not know (the rc file, its aliases, the shell's environment), the initialization options. One row in `docs/differences_from_xonsh.toml` (domain `shell`): xonsh's editor support is the third-party xonsh-language-server with a TextMate grammar or tree-sitter for colours; xoxo's is `xoxo-lsp`, in its own distribution, with semantic tokens on.
 
 **Recommended: as above** (decision 132, no).
 
