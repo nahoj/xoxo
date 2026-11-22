@@ -74,8 +74,8 @@ def _command_in_block(
 
 
 def _statement_start_line(src: SourceFile, line_no: int) -> bool:
-    """The line begins a statement: no bracket is open before it (outside quotes) and
-    the previous line does not end with a backslash."""
+    """The line begins a statement: no bracket is open before it (outside quotes and
+    comments) and the previous line does not end with a backslash."""
     before = "\n".join(src.line_text(n) for n in range(1, line_no))
     if before.rstrip(" \t").endswith("\\"):
         return False
@@ -93,6 +93,10 @@ def _statement_start_line(src: SourceFile, line_no: int) -> bool:
             quote = char
         elif char == "\\":
             i += 1
+        elif char == "#" and (i == 0 or before[i - 1] in " \t\n"):
+            i = before.find("\n", i)  # a comment: its brackets open nothing
+            if i < 0:
+                break
         elif char in _OPEN:
             depth += 1
         elif char in _CLOSE:

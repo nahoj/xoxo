@@ -233,6 +233,7 @@ COMMAND_ROWS = [
     "for d in ds: grep -r foo .",
     "for d in ds: rm -rf build",
     "for d in ds: ./run.sh x",
+    "x = 1  # (a note\nfor i in range(2): echo hi",  # a comment's bracket is not open
 ]
 
 PYTHON_ONLY_ROWS = [

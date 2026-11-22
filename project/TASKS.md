@@ -6,9 +6,9 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 ## State
 
-- M1–M19 are done and reviewed (M19 closed by its review of 2026-11-22: T19.1 accepted; the review fixed its few stale names itself, so it adds no task).
-- Next: M20 (the PO, 2026-11-22: a language server). T20.0a and the design T20.1 are done (A§21, decisions 123–132). Build T20.2–T20.6 in three sessions: T20.2 and T20.3; T20.4 and T20.5; T20.6. None waits on the PO: 124, 125 and 127 have interims that are one dict or one function.
-- Waiting on the PO, so not taken: decisions 85, 67 and `uv run python tools/gen_docs.py --pending`. To confirm (light), built with their interims: 124, 125, 127.
+- M1–M20 are done and reviewed (M20, the language server, accepted by its review of 2026-11-22, with fixes T21.0a–c).
+- Next: M21's fixes T21.0a–c, in one session (each is small; T21.0b and T21.0c both touch `lsp/diagnostics.py`: in that order). M21's scope after them is the direction session's.
+- Waiting on the PO, so not taken: decisions 85, 67 and `uv run python tools/gen_docs.py --pending`.
 
 ## Conventions for implementers
 
@@ -36,9 +36,56 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 |---|---|---|---|
 | M18 (met, reviewed 2026-11-22) | atuin through xonsh's events | atuin's own `atuin init xonsh` runs in xoxo; no atuin code in xoxo | T18.1 done; the suite, `-m perf` and 3.13 pass |
 | M19 (met, reviewed 2026-11-22) | The M18 fixes, then the package split | T19.0a (the jedi marker row of `test_complete.py` does not depend on the 2 s deadline), T19.0b (a row for the order of `on_ptk_create`'s bindings), T19.0c (the incomplete ^R choice row names its error), T19.0d (the indented code blocks joined by commit 243204e restored). T19.1: `xoxo.shell` split into `xoxo.interpreter` and `xoxo.repl`, no behaviour change. | The T19.0 rows pass; `README.md`'s "A short session" shows one line per command; no `xoxo.shell` left (T19.1 Done 1); ten runs of `tools/test.py -n auto` in a row with no failure and no warnings summary; `-m perf` passes; the suite on 3.13. |
-| M20 | A language server | `xoxo-lsp` (stdio, in this repository, extra `lsp`) gives editors xoxo's own highlighting (semantic tokens), diagnostics and completion, from the scanner, the compiler and the completion engine; JetBrains IDEs through LSP4IJ's user-defined server, no plugin. T20.0a first (the M19 review's fix: a command in a block gets the `$ ` hint instead of Python's bare "invalid syntax"). T20.1 designs it and writes T20.2+. | T20.0a's rows pass and `xoxo -c 'for i in range(2): echo hi'` prints the hint; T20.1's section and decisions written, the PO's confirmations listed in STATUS.md; T20.2+ done; a scripted LSP client checks each feature over stdio; the server imports neither `interpreter` nor `repl` (`test_layers.py`); `-m perf` (its new rows included); the suite on 3.13. |
+| M20 (met, reviewed 2026-11-22) | A language server | `xoxo-lsp` (stdio, in this repository, extra `lsp`) gives editors xoxo's own highlighting (semantic tokens), diagnostics and completion, from the scanner, the compiler and the completion engine; JetBrains IDEs through LSP4IJ's user-defined server, no plugin. T20.0a first (the M19 review's fix: a command in a block gets the `$ ` hint instead of Python's bare "invalid syntax"). T20.1 designs it and writes T20.2+. | T20.0a's rows pass and `xoxo -c 'for i in range(2): echo hi'` prints the hint; T20.1's section and decisions written, the PO's confirmations listed in STATUS.md; T20.2+ done; a scripted LSP client checks each feature over stdio; the server imports neither `interpreter` nor `repl` (`test_layers.py`); `-m perf` (its new rows included); the suite on 3.13. |
+
+| M21 | The M20 fixes; scope after them: the direction session | T21.0a (a truncated jedi parse cache is cleared and the job retried), T21.0b (the compile error stays in the at-once list while it lies before the edit), T21.0c (a compile check that raises is logged and counts as none) | The T21.0 rows pass; the suite on 3.14 with no warnings summary, the 3.13 suite; `-m perf` (T21.0a touches the jedi provider). |
 
 ## Open, waiting on a PO decision
+
+## M21
+
+- [ ] T21.0a M20 review fixes: a truncated jedi parse cache is cleared and the job retried
+- [ ] T21.0b M20 review fixes: the compile error stays in the at-once list while it lies before the edit
+- [ ] T21.0c M20 review fixes: a compile check that raises is logged and counts as no error
+
+### T21.0a M20 review fixes: a truncated jedi parse cache is cleared and the job retried
+
+- **Concern**: jedi's parse cache lives in `cache_directory()` (`$XDG_CACHE_HOME/xoxo/jedi`, `completion/providers/jedi.py`), shared by the REPL and `xoxo-lsp`. parso writes each pickle in place (`parso.cache._save_to_file_system`) and its loader catches only `FileNotFoundError`. A process that exits while its warm-up writes (an editor that stops the server, a REPL closed at once) leaves a truncated file that stays newer than its source, so every later jedi job that reads it raises `pickle.UnpicklingError` ("pickle data was truncated") or `EOFError`, and the engine's marker is `completion failed: UnpicklingError: …` on every request, until the user deletes the file. The M20 review reproduced it: one `.pkl` of 30 kB truncated to 100 bytes, then `"a b".upper().spl` gave no item, 15 requests in a row. T20.5 only hid it from the tests (`private_jedi_cache` in `tests/e2e/test_lsp.py`).
+- **Files**: `src/xoxo/completion/providers/jedi.py` (`_Worker._run`), `tests/completion/test_jedi.py` (one new row), `project/ARCHITECTURE.md` §13.9 ("The parse cache on disk": "planned" removed) and §14's jedi row.
+- **Start**: first task of M21.
+- **Done**:
+  1. In `_Worker._run`, when `job()` raises `EOFError` or `pickle.UnpicklingError`, the worker removes `cache_directory()` (`shutil.rmtree(…, ignore_errors=True)`), then runs the same job once more; the second outcome (result or exception) goes to the future as today. Any other exception is reported as today, with no retry. parso's in-memory cache needs nothing: a failed load stores nothing.
+  2. Row: in a temp `XDG_CACHE_HOME` (monkeypatch; `cache_directory()` reads it at `_load`, so the row runs in a subprocess, `sys.executable -c`, as the inference row of `tests/e2e/test_complete.py` does since T19.0a, with a 30 s deadline), a first process completes `"a b".upper().spl` (waiting until the answer has `split`, as T19.0a's row waits), every `.pkl` under the directory is truncated to 100 bytes, and a second process gets `split` for the same request, with no `completion failed` marker. The row fails without item 1 (check it by removing the retry).
+  3. `private_jedi_cache` in `tests/e2e/test_lsp.py` stays (each test's servers keep their own cache), its docstring says the defect is handled by the worker and the fixture only isolates the tests.
+  4. Ruff, mypy, the suite, `-m perf` (the provider is a budgeted path).
+- **Refs**: A§13.9, A§20 "From the M20 review"; `parso/cache.py` (`_load_from_file_system`, `_save_to_file_system`), read only.
+- **Pitfalls**: do not patch parso to write atomically: a file truncated by an older xoxo, or by a kill, must be recovered too. Do not catch `Exception` for the retry: a job that fails for another reason would run twice. `rmtree` runs on the jedi worker thread, the only one that uses the directory.
+
+### T21.0b M20 review fixes: the compile error stays in the at-once list while it lies before the edit
+
+- **Concern**: decision 126 as built: each `didChange` publishes the scanner's diagnostics at once, which drops the compile error, and the check publishes it again 0.25 s after the last change. A file with one compile error (`print(a b)` on line 1) and the user typing on line 40: the squiggle on line 1 goes off at each keystroke and comes back at each pause. The error's offsets are unchanged when it ends before the first character the change touched, so it can stay in the at-once list.
+- **Files**: `src/xoxo/lsp/diagnostics.py`, `src/xoxo/lsp/documents.py` (one field), `src/xoxo/lsp/server.py` (`did_change`), `tests/lsp/test_diagnostics.py`, one row in `tests/e2e/test_lsp.py`, `project/ARCHITECTURE.md` §21 "Diagnostics" ("Planned by the M20 review: T21.0b" becomes the rule), `project/architecture/decisions.md` 126 (one clause).
+- **Start**: after T21.0a.
+- **Done**:
+  1. `Document` gets `compiled: Diagnostic | None = None`: the compile error last published for it. `CheckScheduler._run` sets `current.compiled = compiled` just before it publishes (only when it publishes: a stale check changes nothing).
+  2. `lsp.diagnostics.kept(compiled, old, new) -> Diagnostic | None`: `compiled` when it is not None and `compiled.span.end < first`, where `first = len(os.path.commonprefix([old, new]))`; else None. Rows (table): an error at 0–5 and an edit at offset 20 is kept; an edit at offset 5 (the error's end) is not; an edit at offset 2 is not; an empty span at the old text's end, then text appended, is not; `old == new` keeps it; None gives None.
+  3. `did_change` takes the document's text before `server.refresh`, then publishes `merged(scanner_diagnostics(scan), kept(document.compiled, old, document.text))` and sets `document.compiled` to that `kept` result; the timer starts as before. `did_open` is unchanged (`compiled` is None then).
+  4. e2e row: open `print(a b)\nls\n`, wait for the publication that holds `invalid syntax`; a `didChange` that inserts `x` at line 1, character 2: the first publication after it (version 2) already holds the `invalid syntax` diagnostic at line 0; a second `didChange` that inserts `y` at line 0, character 0: its first publication (version 3) does not, and the one after the check (version 3) does, at line 0, characters 7–10.
+  5. Ruff, mypy, the suite.
+- **Refs**: A§21 "Diagnostics", decision 126; `tests/e2e/test_lsp.py` (`diagnostics_session`).
+- **Pitfalls**: `commonprefix` is linear in the text: 10 kB is a few microseconds, no budget changes (L1 measures the tokens, not this). The scanner's own errors are always the new scan's: only the compile error is kept. Do not shift a kept error's offsets by the edit's length: an error after the edit waits for the check.
+
+### T21.0c M20 review fixes: a compile check that raises is logged and counts as no error
+
+- **Concern**: `compiler.check` raises anything other than `XoxoSyntaxError` (the parser's `RecursionError` at about 200 nested `(` in mode U: `'(' * 200 + ')' * 200`, found by the M20 review; any later compiler bug), so the check's task in `CheckScheduler._run` ends with an exception that asyncio reports only as "Task exception was never retrieved", and the document keeps whatever was published before.
+- **Files**: `src/xoxo/lsp/diagnostics.py` (`CheckScheduler._run`), `tests/lsp/test_diagnostics.py`, `project/ARCHITECTURE.md` §21 "Diagnostics" ("planned" removed for T21.0c).
+- **Start**: after T21.0b (same function).
+- **Done**:
+  1. `_run` catches `Exception` around the executor call: one `logging.getLogger(__name__).warning("compile check of %s failed: %s: %s", uri, type(error).__name__, error)` (stderr, A§21 "Package and install"), and the check's result is None; the version test and the publication then run as for a valid file (the scanner's list; T21.0b's `compiled` becomes None).
+  2. Row (the `Probe` of `test_diagnostics.py`): `compile_check` monkeypatched to raise `RecursionError`; after `start(URI, 0)` and the wait, `published == [(1, [the scanner's diagnostics of the text])]` and `caplog` has one WARNING record naming `RecursionError`. One row through the real `check` with `'(' * 200 + ')' * 200 + '\n'`: one publication, no exception left on the loop (`loop.set_exception_handler` records none).
+  3. Ruff, mypy, the suite. The parser's own limit is not this task (A§20 "From the M20 review": `xoxo FILE` prints the traceback too; left for a syntax task).
+- **Refs**: A§21 "Diagnostics", A§20 "From the M20 review".
+- **Pitfalls**: catch `Exception`, not `BaseException` (`CancelledError` must cancel the task at shutdown). Log the error's type and message, not a traceback per keystroke.
 
 ## M20
 
