@@ -83,14 +83,6 @@ def test_the_error_names_the_alias_and_draws_carets() -> None:
     ]
 
 
-def test_a_list_alias_is_not_implemented_yet() -> None:
-    with pytest.raises(XoxoSyntaxError) as raised:
-        compile_alias(src("cd .. && ls"))
-    assert raised.value.diagnostic.message == (
-        "an alias of several commands: not implemented yet"
-    )
-
-
 def build(text: str, args: list[str], **namespace: Any) -> tuple[Any, ...]:
     """Run the module of ``text`` and call its function with ``args``."""
     session = Session(FakeBackend(), {})
@@ -139,3 +131,67 @@ def test_the_source_is_registered_for_tracebacks() -> None:
     compile_alias(src("echo hi", "registered"))
     assert source_of("<alias registered>") is not None
     assert linecache.getline("<alias registered>", 1) == "echo hi\n"
+
+
+def run_list(text: str, args: list[str]) -> list[Command]:
+    """The commands that the module of the list alias ``text`` runs with ``args``."""
+    seen: list[Command] = []
+
+    class Recorder:
+        def block(self, *thunks: Any) -> object:
+            return [t() for t in thunks]
+
+        def run(self, cmds: list[Command], **_: Any) -> bool:
+            seen.extend(cmds)
+            return True
+
+        def text(self, value: Any) -> str:
+            return "t"
+
+        def feed(self, value: Any, cmds: list[Command], **_: Any) -> bool:
+            return self.run(cmds)
+
+        def cmd(self, argv: list[Any], **_: Any) -> Command:
+            return Command(
+                tuple(w for a in argv for w in ([a] if isinstance(a, str) else a))
+            )
+
+        def check(self, value: Any) -> Any:
+            return value
+
+    scope: dict[str, Any] = {abi.OPS: Recorder()}
+    exec(compile_alias(src(text)).code, scope)
+    scope[abi.ALIAS](args)
+    return seen
+
+
+LISTS = [
+    ("cd .. && ls", ["x"], [("cd", ".."), ("ls", "x")]),
+    ("a; b", ["x"], [("a",), ("b", "x")]),
+    ("a\nb -1", ["x"], [("a",), ("b", "-1", "x")]),
+    ("! grep q", ["x"], [("grep", "q", "x")]),
+    ("ls |> .upper() |$ cat", ["x"], [("ls",), ("cat", "x")]),
+    ("a && b | c", ["x"], [("a",), ("b",), ("c", "x")]),
+]
+
+
+@pytest.mark.parametrize(("text", "args", "ran"), LISTS, ids=[t for t, _, _ in LISTS])
+def test_a_list_alias_runs_its_lists_with_the_words_on_the_last_command(
+    text: str, args: list[str], ran: list[tuple[str, ...]]
+) -> None:
+    assert [c.argv for c in run_list(text, args)] == ran
+
+
+TAKES_ARGS = [
+    ("cd .. && ls", True),
+    ("a; (b)", False),
+    ("a && { b; c }", False),
+    ("! grep x", True),
+]
+
+
+@pytest.mark.parametrize(("text", "takes"), TAKES_ARGS, ids=[t for t, _ in TAKES_ARGS])
+def test_a_list_alias_that_ends_in_a_group_takes_no_words(
+    text: str, takes: bool
+) -> None:
+    assert compile_alias(src(text)).takes_args is takes

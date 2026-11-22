@@ -30,6 +30,7 @@ from xoxo.syntax.nodes import (
     PRegion,
     ResultForm,
     StatusRef,
+    UCommand,
     UList,
     UPipeline,
     UPipeRHS,
@@ -55,7 +56,18 @@ def lower_module(mod: Module, src: SourceFile, *, interactive: bool) -> ast.Modu
 def lower_alias(pipeline: UPipeline, src: SourceFile) -> ast.Module:
     """The module of a command or pipeline alias: it defines ``abi.ALIAS``, which takes
     the words of the command that names the alias and returns `(cmds, joins)`."""
-    value = _Lowering(src, interactive=False).u.alias_result(pipeline)
+    return _alias_module(_Lowering(src, interactive=False).u.alias_result(pipeline))
+
+
+def lower_alias_list(
+    lists: tuple[UList, ...], target: UCommand | None, src: SourceFile
+) -> ast.Module:
+    """The module of an alias of several commands: ``abi.ALIAS`` runs the lists and
+    returns the last ``Result``; ``target`` is the command that takes the words."""
+    return _alias_module(_Lowering(src, interactive=False).u.alias_block(lists, target))
+
+
+def _alias_module(value: ast.expr) -> ast.Module:
     arguments = ast.arguments(
         posonlyargs=[],
         args=[ast.arg(abi.ALIAS_ARGS)],

@@ -11,6 +11,7 @@ from xoxo.compiler import compile_xoxo
 from xoxo.interpreter.errors import report
 from xoxo.interpreter.source_language import Language, language_of
 from xoxo.runtime import Session
+from xoxo.runtime.aliases import AliasError
 from xoxo.runtime.convert import exit_status
 from xoxo.runtime.types import Command, CommandError, Result
 from xoxo.syntax import SourceFile, XoxoSyntaxError
@@ -46,8 +47,15 @@ def run_source(
             print(hint, file=sys.stderr)
         if interactive and (status := _status_after(error)) is not None:
             session.last_result = status
-        return error.result.returncode if isinstance(error, CommandError) else 1
+        return _status_of(error)
     return session.last_result.returncode
+
+
+def _status_of(error: Exception) -> int:
+    """The exit status that an uncaught exception gives."""
+    if isinstance(error, CommandError):
+        return error.result.returncode
+    return 2 if isinstance(error, AliasError) else 1
 
 
 def _status_after(error: Exception) -> Result | None:
@@ -58,6 +66,8 @@ def _status_after(error: Exception) -> Result | None:
     nothing."""
     if isinstance(error, CommandError | XoxoSyntaxError):
         return None
+    if isinstance(error, AliasError):
+        return Result(2, (2,))
     return Result(1, (1,))
 
 

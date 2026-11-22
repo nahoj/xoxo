@@ -8,12 +8,13 @@ groups, `![…]` results, and the checks and display of statements.
 import os
 import shlex
 import sys
-from collections.abc import Callable, MutableMapping, Sequence
+from collections.abc import Callable, Iterator, MutableMapping, Sequence
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
-from xoxo.runtime.aliases import resolve
+from xoxo.runtime.aliases import RUNNING, Group, resolve
 from xoxo.runtime.backend import Proc
 from xoxo.runtime.convert import exit_status, strip_text, to_stdin_bytes
 from xoxo.runtime.expand import GlobOptions, Part, expand_word
@@ -275,7 +276,10 @@ class Ops:
         Captures and a stdin value go through temp files; they are removed whatever
         happens. Raises ``SystemExit`` when the pipeline was an `exit` command.
         """
-        cmds, joins = self._expand_aliases(cmds, joins)
+        resolved = self._expand_aliases(cmds, joins, whole=True)
+        if isinstance(resolved, Group):
+            return self._run_group(resolved, capture, stdin, bang)
+        cmds, joins = resolved
         plan = _Plan(self._session, cmds, joins, capture, stdin)
         try:
             flush_std()
@@ -309,7 +313,9 @@ class Ops:
         the temp files, builds the ``Result`` and sets ``$?``, once (A§10.1). The job
         keeps the destination it started with: the descriptors are inherited here.
         """
-        cmds, joins = self._expand_aliases(cmds, joins)
+        resolved = self._expand_aliases(cmds, joins, whole=False)
+        assert not isinstance(resolved, Group)
+        cmds, joins = resolved
         plan = _Plan(self._session, cmds, joins, capture)
         try:
             flush_std()
@@ -337,13 +343,62 @@ class Ops:
         return Job(plan.display, finish, lambda: proc.done)
 
     def _expand_aliases(
-        self, cmds: Sequence[Command], joins: Sequence[Literal["|", "|&"]]
-    ) -> tuple[list[Command], list[Literal["|", "|&"]]]:
+        self,
+        cmds: Sequence[Command],
+        joins: Sequence[Literal["|", "|&"]],
+        *,
+        whole: bool,
+    ) -> tuple[list[Command], list[Literal["|", "|&"]]] | Group:
         """The pipeline with its text aliases expanded (A§10.8): a command alias is
-        replaced, a pipeline alias spliced in."""
+        replaced, a pipeline alias spliced in; with ``whole``, an alias of several
+        commands that is the whole pipeline comes back as a ``Group``."""
         if len(joins) != len(cmds) - 1:  # ``_Plan`` says so
             return list(cmds), list(joins)
-        return resolve(cmds, joins, self._session.backend.alias)
+        return resolve(cmds, joins, self._session.backend.alias, whole=whole)
+
+    def _run_group(
+        self,
+        group: Group,
+        capture: Literal["", "out", "err", "both"],
+        stdin: object,
+        bang: bool,
+    ) -> Result:
+        """Run an alias of several commands as `{ L }` in the current context: its
+        name is no alias meanwhile, and the command's `NAME=value` is set for the
+        duration (A§10.8)."""
+        token = RUNNING.set(RUNNING.get() | {group.name})
+        try:
+            with self._temporary_env(group.env):
+                value = self.block(
+                    group.run,
+                    redirects=[list(group.redirects)],
+                    stdin=stdin,
+                    capture=capture,
+                )
+        finally:
+            RUNNING.reset(token)
+        result = value if isinstance(value, Result) else Result(0, (0,))
+        if bang:
+            result = result.inverted()
+        self._session.last_result = result
+        return result
+
+    @contextmanager
+    def _temporary_env(self, names: dict[str, str]) -> Iterator[None]:
+        """``names`` set in the environment; each is put back (or deleted when it was
+        unset) on the way out, also after an exception."""
+        env = self._session.backend.env
+        missing = object()
+        saved = {name: env.get(name, missing) for name in names}
+        try:
+            env.update(names)
+            yield
+        finally:
+            for name, value in saved.items():
+                if value is missing:
+                    env.pop(name, None)
+                else:
+                    env[name] = value
 
     def _report_not_found(self, proc: Proc, plan: _Plan) -> None:
         """Write the not-found line where the command's stderr goes,

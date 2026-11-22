@@ -6,8 +6,8 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 ## State
 
-- M1–M20 are done and reviewed. M21: T21.0a–c, T21.1, T21.2 and T21.3 done; the PO's notes of 2026-11-22 (glob classes and wcmatch, `)` inside `![`, aliases) are designed in `project/notes/2026-11-22_aliases-globs-design.md` (decisions 135–140, SPEC §5.1, §5.3, §13.1, A§10.8) and planned below as T21.1–T21.7, in that order, two or three per session (T21.1 and T21.2 touch the scanner: run seeds 1–6 and `-m perf` after each).
-- Waiting on the PO, built with their interims meanwhile: 135 (a list alias in a pipeline is an error; list words literal; the session's namespace), 137 (a function alias alone on the main thread), 138 (the option names, `globfollow` on), 139 (no extended globs). T21.8 and T21.9 run only on an answer. Older: decisions 85, 67 and `uv run python tools/gen_docs.py --pending`.
+- M1–M20 are done and reviewed. M21: T21.0a–c, T21.1–T21.4 done; the PO's notes of 2026-11-22 (glob classes and wcmatch, `)` inside `![`, aliases) are designed in `project/notes/2026-11-22_aliases-globs-design.md` (decisions 135–140, SPEC §5.1, §5.3, §13.1, A§10.8) and planned below as T21.1–T21.7, in that order, two or three per session (T21.1 and T21.2 touch the scanner: run seeds 1–6 and `-m perf` after each).
+- Waiting on the PO, built with their interims meanwhile: 135 (a list alias in a pipeline is an error; list words literal; the session's namespace), 137 (a function alias alone on the main thread), 138 (the option names, `globfollow` on), 139 (no extended globs). T21.8 and T21.9 run only on an answer. T21.10 (`$PWD` follows the real directory) and T21.11 (a P statement resets `$?`) come from the PO, 2026-11-23, after T21.7. Older: decisions 85, 67 and `uv run python tools/gen_docs.py --pending`.
 
 ## Conventions for implementers
 
@@ -44,12 +44,14 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 - [x] T21.1 `)` inside `![` is "unexpected `)`" at the `)`
 - [x] T21.2 Globbing through wcmatch: bash's classes, `globfollow`, `dotglob`, `nocaseglob`
 - [x] T21.3 String aliases as xoxo U: the table, compiling, command and pipeline aliases
-- [ ] T21.4 List aliases run as groups
+- [x] T21.4 List aliases run as groups
 - [ ] T21.5 `alias` and `unalias`
 - [ ] T21.6 Function aliases on the main thread when alone
 - [ ] T21.7 M21's end: the docs, the PO's rows, the checks
 - [ ] T21.8 Extended globs (only if the PO picks decision 139 (b))
 - [ ] T21.9 A function stage's commands follow its streams (only if the PO picks decision 137 (c))
+- [ ] T21.10 `$PWD` follows the real directory
+- [ ] T21.11 A P statement that ends normally resets `$?`
 
 ### T21.1 `)` inside `![` is "unexpected `)`" at the `)`
 
@@ -165,3 +167,27 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 - **Done**: to be written with the answer.
 - **Refs**: decision 137, A§10.3 (the destination is process-wide: a capture inside the thread swaps the process's fds).
 - **Pitfalls**: `/dev/fd/N` of a socket cannot be opened (ENXIO): report it as a `RedirectError`.
+
+### T21.10 `$PWD` follows the real directory
+
+- **Concern**: PO, 2026-11-23 (`notes/2026-11-23_xoreutils-comparison.md`, "Where the current directory lives"). The kernel's cwd is the real state; `$PWD` is the shell's logical copy. Python's `os.chdir` changes the first only: after `os.chdir("/tmp/x")`, xonsh's `cd sub` joins `sub` to the old `$PWD` and fails (checked), the prompt's `{cwd}`, `dirs`, `pushd` and `on_chdir` see the old directory. bash checks `$PWD` against the real directory before using it.
+- **Files**: `src/xoxo/runtime/xonsh_builtins.py` (`wrap_cd`), `src/xoxo/runtime/xonsh_backend.py` (`chdir`; a `sync_pwd()` on the `Backend` seam, `runtime/backend.py`), `src/xoxo/repl/loop.py` or `src/xoxo/interpreter/execute.py` (where it is called), `tests/runtime/`, `tests/e2e/test_scripts.py`, SPEC (where `$PWD` is described), A§10.5–10.6.
+- **Start**: after T21.7 (or any time: it touches no file of T21.4–T21.6 but `xonsh_builtins.py`).
+- **Done**:
+  1. `sync_pwd()`: if `$PWD` is not an absolute path naming the same directory as `os.getcwd()` (`os.path.samefile`; an `OSError` counts as not the same), `$PWD` becomes `os.getcwd()`; else it is left as is (it keeps its symlinks). `$OLDPWD` is not touched, `on_chdir` is not fired (to decide: fire it with the old `$PWD`, since xontribs and starship-like tools load state on it; interim: not fired).
+  2. It runs before `cd`, `pushd`, `popd` and `dirs` (in their wrappers) and before the prompt is drawn. Rows: `os.chdir(d)` then `cd sub` lands in `d/sub`; then `$PWD` is `d/sub`; a `cd` through a symlink keeps the symlink in `$PWD` (no regression); a removed cwd leaves `$PWD` as is (bash prints it).
+  3. `XonshBackend.chdir` (the subshell restore) keeps the logical path: it sets `$PWD` to the saved `$PWD` when that names the directory it went back to, not `os.getcwd()`. Row: in a symlinked directory, `$PWD` is the same after `( cd / )` and after `$(cd /)`.
+- **Refs**: S§4.4 (subshells restore the directory), A§10.3.
+- **Pitfalls**: the check runs per prompt: one `stat` of each path, no `realpath` walk of a slow network mount on every key (it is not on the completion path; `interpreter/sources.py` already uses `os.getcwd()`).
+
+### T21.11 A P statement that ends normally resets `$?`
+
+- **Concern**: PO, 2026-11-23. `$?` (`session.last_result`) is only set by commands, so after `false` then `x = 1`, the prompt (starship's red cross through `on_postcommand`'s `rtn` and `after_command`) still shows a failure for a P statement that succeeded. `run_source` returns `session.last_result.returncode` (`interpreter/execute.py`). In bash, `false; x=1` gives `$?` 0: an assignment is a command.
+- **Files**: `src/xoxo/compiler/` (the lowering of a top-level statement) or `src/xoxo/interpreter/execute.py`, `tests/interpreter/` (rows at the prompt and in a script), SPEC §5.1 / §6.1 (`$?`) and §9 (what the prompt shows), `docs/differences_from_xonsh.toml` if xonsh differs (check: xonsh keeps the last command's status after a Python statement, `$LAST_RETURN_CODE`), `docs/language.md`.
+- **Start**: after T21.7.
+- **Done**:
+  1. A top-level statement whose root is P and that ends without an exception sets `$?` to `<returncode=0>` once it has ended, so `false` then `print($?)` prints the failure and only then resets it. A statement whose root is U (a list, `$ L`) sets `$?` as today. An exception keeps today's rule (`_status_after`).
+  2. To decide with the PO (interim in parentheses): a P statement that runs commands inside (`x = $(false)`: bash gives 1 for `x=$(false)`; interim: 0, the statement succeeded); a compound P statement (`if $ false: pass`, `for`, `def`: bash gives the status of the last command run in it, 0 for `if false; then :; fi`; interim: 0); scripts (interim: the same rule, so a script whose last statement is P exits 0, as bash's last command does).
+  3. Rows: at the prompt, `false` then `x = 1` gives `rtn=0` to `on_postcommand` and `$?.returncode == 0`; `false` then `true && @ x` keeps the U rule; `xoxo -c 'false\nx = 1'` exits 0; `xoxo -c 'x = 1\nfalse'` exits 1.
+- **Refs**: S§9.2 (`$?` at the prompt), S§9.3 (what is a P root), `_status_after` in `interpreter/execute.py` (the rule for exceptions).
+- **Pitfalls**: the reset must be outside the statement (after it), not at its start, or `print($?)` would print 0. `$LAST_RETURN_CODE` follows `$?`.

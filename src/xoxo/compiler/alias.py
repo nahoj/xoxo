@@ -12,11 +12,20 @@ from types import CodeType
 from typing import Literal
 
 from xoxo.compiler.bash_forms import explain
-from xoxo.compiler.lower import lower_alias
+from xoxo.compiler.lower import lower_alias, lower_alias_list
 from xoxo.compiler.posmap import source_syntax_error
 from xoxo.syntax import Mode, SourceFile, Span, XoxoSyntaxError, parse
 from xoxo.syntax.diagnostics import Diagnostic
-from xoxo.syntax.nodes import Hole, Module, Text, UCommand, UList, UPipeline
+from xoxo.syntax.nodes import (
+    Group,
+    Hole,
+    Module,
+    Text,
+    UCommand,
+    UList,
+    UPipeline,
+    UPipeRHS,
+)
 
 __all__ = ["AliasCode", "alias_kind", "build_alias"]
 
@@ -45,18 +54,19 @@ def alias_kind(src: SourceFile) -> Kind:
 
 
 def build_alias(src: SourceFile) -> AliasCode:
-    """Compile the alias text ``src`` (nothing is registered or executed).
-
-    A list of commands is not implemented yet (T21.4)."""
-    kind, node = _analyse(src)
-    if kind == "list":
-        raise XoxoSyntaxError(
-            Diagnostic(node.span, "an alias of several commands: not implemented yet"),
-            src,
-        )
-    assert isinstance(node, UPipeline)
+    """Compile the alias text ``src`` (nothing is registered or executed)."""
+    kind, lists = _analyse(src)
+    takes_args = True
     try:
-        tree = lower_alias(node, src)
+        if kind == "list":
+            last = _last_element(lists[-1])
+            takes_args = isinstance(last, UCommand)
+            target = last if isinstance(last, UCommand) else None
+            tree = lower_alias_list(lists, target, src)
+        else:
+            pipeline = _single_pipeline(lists[0])
+            assert pipeline is not None
+            tree = lower_alias(pipeline, src)
     except XoxoSyntaxError as error:
         raise explain(error) from None
     ast.fix_missing_locations(tree)
@@ -64,7 +74,20 @@ def build_alias(src: SourceFile) -> AliasCode:
         code = compile(tree, src.name, "exec")
     except SyntaxError as error:
         raise source_syntax_error(error, src) from None
-    return AliasCode(kind, True, code)
+    return AliasCode(kind, takes_args, code)
+
+
+def _last_element(ulist: UList) -> UCommand | Group | None:
+    """The last command or group of the list's last operand: where the words of the
+    alias's user go. None for an operand that does not end in one."""
+    for piece in reversed(ulist.operands[-1].pieces):
+        if isinstance(piece, Text) and not piece.text.strip():
+            continue
+        if not isinstance(piece, Hole):
+            return None
+        node = piece.node.pipeline if isinstance(piece.node, UPipeRHS) else piece.node
+        return node.elements[-1] if isinstance(node, UPipeline) else None
+    return None
 
 
 def _error(
@@ -73,8 +96,8 @@ def _error(
     return XoxoSyntaxError(Diagnostic(span, message, hint), src)
 
 
-def _analyse(src: SourceFile) -> tuple[Kind, UPipeline | UList]:
-    """The kind, and the pipeline (command, pipeline) or the first list (list)."""
+def _analyse(src: SourceFile) -> tuple[Kind, tuple[UList, ...]]:
+    """The kind and the lists of the text."""
     try:
         module = parse(src)
     except XoxoSyntaxError as error:
@@ -86,8 +109,8 @@ def _analyse(src: SourceFile) -> tuple[Kind, UPipeline | UList]:
         pipeline = _single_pipeline(lists[0])
         if pipeline is not None:
             kind: Kind = "command" if len(pipeline.elements) == 1 else "pipeline"
-            return kind, pipeline
-    return "list", lists[0]
+            return kind, tuple(lists)
+    return "list", tuple(lists)
 
 
 def _lists(module: Module, src: SourceFile) -> list[UList]:

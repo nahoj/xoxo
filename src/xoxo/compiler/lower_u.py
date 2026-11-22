@@ -55,6 +55,9 @@ class ULowering:
         # Whether the group lists of the chain being lowered are checked: ``run`` and
         # ``feed`` are called back by the chain's fold, which cannot pass it on.
         self._chain_checked = False
+        # The command of a list alias that ends in the words of the command that names
+        # the alias (A§10.8): its words end in ``abi.ALIAS_ARGS``.
+        self._args_target: UCommand | None = None
 
     def unsupported(self, span: Span, what: str) -> XoxoSyntaxError:
         return XoxoSyntaxError(
@@ -277,9 +280,21 @@ class ULowering:
                 joins = keyword.value
         return ast.Tuple(elts=[cmds, joins], ctx=ast.Load())
 
+    def alias_block(
+        self, lists: tuple[UList, ...], target: UCommand | None
+    ) -> ast.Call:
+        """`O.block(lambda: L, …)` for an alias of several commands (A§10.8): the
+        lists are checked as those of a group are; the words of the alias's user end
+        ``target``'s (None: the last element is a group, which takes none)."""
+        self._args_target = target
+        thunks = self._thunks(lists, "an alias", checked=True)
+        return call(abi.BLOCK, thunks, [])
+
     def _cmd(self, command: UCommand | Group) -> ast.Call:
         assert isinstance(command, UCommand)  # the parser puts a group alone
         words = ast.List(elts=[self._word(w) for w in command.words], ctx=ast.Load())
+        if command is self._args_target:
+            words.elts.append(ast.Name(abi.ALIAS_ARGS, ast.Load()))
         keywords: list[ast.keyword] = []
         if command.redirects:
             redirects = ast.List(

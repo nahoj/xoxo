@@ -105,6 +105,29 @@ COMMANDS = [
     ),
     ('aliases["foo"] = "foo -x"\nfoo 2> /dev/null', "", 127),
     ('aliases["v"] = "A=1 env"\nB=2 v | grep "^[AB]="', "A=1\nB=2\n", 0),
+    # an alias of several commands runs as a group `{ L }` (T21.4)
+    ('aliases["up"] = "cd / && pwd"\nup\npwd', "/\n/\n", 0),
+    ('aliases["ab"] = "echo a && echo b"\nab > f\ncat f', "a\nb\n", 0),
+    ('aliases["up"] = "cd / && pwd"\nx = $(up)\n@ print(x)', "/\n", 0),
+    ('aliases["up"] = "cd / && pwd"\n@ print(![-o up].out)', "/\n\n", 0),
+    (
+        'aliases["up"] = "cd / && ls"\nup -d x 2> /dev/null',
+        "",
+        2,
+    ),  # `ls -d x`: no such file
+    ('aliases["t"] = "(echo a)"\nt x 2> /dev/null', "", 2),  # takes no words
+    ('aliases["up"] = "cd / && pwd"\nup | cat 2> /dev/null', "", 2),
+    ('aliases["up"] = "cd / && pwd"\nup 2> /dev/null &', "", 2),
+    ('aliases["up"] = "cd / && pwd"\n@ print(!(up))\n', "", 2),
+    (
+        'aliases["t2"] = "printenv X; printenv X"\nX=1 t2\nprintenv X || echo unset',
+        "1\n1\nunset\n",
+        0,
+    ),
+    ('aliases["ls"] = "ls -d / && echo ok"\nls', "/\nok\n", 0),
+    ('aliases["q"] = "exit 3"\nq\necho not-reached', "", 3),
+    ('aliases["f"] = "false && true"\nf\necho after', "", 1),
+    ('aliases["a"] = "echo 1; echo 2"\naliases["b"] = "a"\nb', "1\n2\n", 0),
 ]
 
 

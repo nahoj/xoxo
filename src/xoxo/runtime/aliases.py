@@ -5,17 +5,19 @@ Standard library and ``runtime.types`` only: the rules are tested over a fake lo
 way bash reads an alias, before the backend sees the pipeline.
 """
 
+import shlex
 from collections.abc import Callable, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Any, Literal
 
-from xoxo.runtime.types import Command, ExpansionError
+from xoxo.runtime.types import Command, ExpansionError, Redirect
 
 __all__ = [
     "RUNNING",
     "AliasError",
     "FunctionAlias",
+    "Group",
     "TextAlias",
     "Unaliased",
     "resolve",
@@ -52,18 +54,30 @@ class TextAlias:
     ``build(args)`` gives the commands and joins that replace the command that names the
     alias, ``args`` (the command's words after its name, already expanded) added to the
     last command. ``kind`` is `command` (one command), `pipeline` (several) or `list`
-    (T21.4).
+    (several commands: ``build(args)`` runs them and returns the last ``Result``).
+    ``takes_args`` is False when the last command of a list is a group.
     """
 
     name: str
     text: str
     kind: Literal["command", "pipeline", "list"]
-    build: Callable[[list[str]], tuple[list[Command], tuple[Join, ...]]] = field(
-        compare=False, repr=False
-    )
+    build: Callable[[list[str]], Any] = field(compare=False, repr=False)
+    takes_args: bool = True
 
     def __str__(self) -> str:
         return self.text
+
+
+@dataclass(frozen=True, slots=True)
+class Group:
+    """A list alias that is a whole pipeline: ``Ops`` runs ``run`` as the group
+    `{ L }` it stands for, with the command's redirections, and its `NAME=value` set
+    for the duration."""
+
+    name: str
+    run: Callable[[], object] = field(compare=False, repr=False)
+    redirects: tuple[Redirect, ...] = ()
+    env: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,7 +105,8 @@ def resolve(
     lookup: Callable[[str], TextAlias | FunctionAlias | None],
     *,
     running: frozenset[str] | None = None,
-) -> tuple[list[Command], list[Join]]:
+    whole: bool = False,
+) -> tuple[list[Command], list[Join]] | Group:
     """The commands and joins of a pipeline with its text aliases expanded.
 
     A command's first word that names an alias (``lookup``) is replaced: a command
@@ -101,18 +116,42 @@ def resolve(
     command. The first word of each command that comes out is looked up again, except
     the names already expanded on the way (so `alias ls='ls --color'` runs the program
     `ls`) and the names in ``running``.
+
+    An alias of several commands is a ``Group`` when ``whole`` (the pipeline is the
+    caller's whole, run to completion) and it is the pipeline's one command; anywhere
+    else it is an ``AliasError``.
     """
     blocked = RUNNING.get() if running is None else running
     out_cmds: list[Command] = []
     out_joins: list[Join] = []
+    alone = whole and len(cmds) == 1
     for index, cmd in enumerate(cmds):
         if index:
             out_joins.append(joins[index - 1])
         steps = [0]
-        new_cmds, new_joins = _expand(cmd, lookup, blocked, frozenset(), steps)
-        out_cmds.extend(new_cmds)
-        out_joins.extend(new_joins)
+        expanded = _expand(cmd, lookup, blocked, frozenset(), steps, whole=alone)
+        if isinstance(expanded, Group):
+            return expanded
+        out_cmds.extend(expanded[0])
+        out_joins.extend(expanded[1])
     return out_cmds, out_joins
+
+
+def _list_alias(alias: TextAlias, cmd: Command, *, whole: bool) -> Group:
+    name = alias.name
+    if not whole:
+        raise AliasError(
+            f"{name} is an alias of several commands ({alias.text}): "
+            "it is a whole pipeline, like a group\n"
+            f"hint: capture it: `$({name}) |$ …`"
+        )
+    args = list(cmd.argv[1:])
+    if args and not alias.takes_args:
+        raise AliasError(
+            f"{name} ({alias.text}) ends in a group, which takes no words: "
+            f"{shlex.join(args)}"
+        )
+    return Group(name, lambda: alias.build(args), cmd.redirects, dict(cmd.env))
 
 
 def _expand(
@@ -121,20 +160,22 @@ def _expand(
     blocked: frozenset[str],
     expanded: frozenset[str],
     steps: list[int],
-) -> tuple[list[Command], list[Join]]:
+    *,
+    whole: bool,
+) -> tuple[list[Command], list[Join]] | Group:
     name = cmd.argv[0]
     if name in expanded or name in blocked:
         return [cmd], []
     alias = lookup(name)
     if not isinstance(alias, TextAlias):
         return [cmd], []
-    if alias.kind == "list":
-        raise AliasError(f"{name}: an alias of several commands: not implemented yet")
     steps[0] += 1
     if steps[0] > MAX_EXPANSIONS:
         raise AliasError(
             f"{name}: too many alias expansions (more than {MAX_EXPANSIONS})"
         )
+    if alias.kind == "list":
+        return _list_alias(alias, cmd, whole=whole)
     built, built_joins = alias.build(list(cmd.argv[1:]))
     last = len(built) - 1
     seen = expanded | {name}
@@ -146,7 +187,9 @@ def _expand(
         merged = Command(part.argv, redirects, env)
         if index:
             out_joins.append(built_joins[index - 1])
-        sub_cmds, sub_joins = _expand(merged, lookup, blocked, seen, steps)
-        out_cmds.extend(sub_cmds)
-        out_joins.extend(sub_joins)
+        sub = _expand(merged, lookup, blocked, seen, steps, whole=whole and last == 0)
+        if isinstance(sub, Group):
+            return sub
+        out_cmds.extend(sub[0])
+        out_joins.extend(sub[1])
     return out_cmds, out_joins

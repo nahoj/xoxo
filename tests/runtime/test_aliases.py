@@ -7,6 +7,7 @@ import pytest
 from xoxo.runtime.aliases import (
     AliasError,
     FunctionAlias,
+    Group,
     TextAlias,
     Unaliased,
     resolve,
@@ -156,10 +157,61 @@ def test_a_pipeline_alias_inside_a_pipeline_alias_is_expanded() -> None:
     assert joins == ["|", "|"]
 
 
-def test_a_list_alias_is_not_implemented_yet() -> None:
-    alias = TextAlias("up", "cd .. && ls", "list", lambda args: ([], ()))
-    with pytest.raises(AliasError, match="several commands: not implemented"):
-        one(Command(("up",)), alias)
+def list_alias(name: str, takes_args: bool = True) -> TextAlias:
+    return TextAlias(
+        name, "cd .. && ls", "list", lambda args: ("ran", args), takes_args
+    )
+
+
+def test_a_list_alias_alone_is_a_group_with_the_commands_redirections_and_env() -> None:
+    cmd = Command(("up", "x"), (Redirect(1, "w", "f"),), {"A": "1"})
+    group = resolve([cmd], [], lookup_of(list_alias("up")), whole=True)
+    assert isinstance(group, Group)
+    assert (group.name, group.redirects, group.env) == ("up", cmd.redirects, {"A": "1"})
+    assert group.run() == ("ran", ["x"])
+
+
+def test_a_list_alias_reached_through_a_command_alias_is_a_group() -> None:
+    group = resolve(
+        [Command(("u2", "y"))],
+        [],
+        lookup_of(command_alias("u2", "up z"), list_alias("up")),
+        whole=True,
+    )
+    assert isinstance(group, Group)
+    assert group.run() == ("ran", ["z", "y"])
+
+
+SEVERAL = [
+    ([Command(("up",)), Command(("cat",))], ["|"], True),
+    ([Command(("cat",)), Command(("up",))], ["|"], True),
+    ([Command(("up",))], [], False),  # `&`, `!(…)`: not the caller's whole
+]
+
+
+@pytest.mark.parametrize(("cmds", "joins", "whole"), SEVERAL)
+def test_a_list_alias_anywhere_else_is_an_error_with_a_hint(
+    cmds: list[Command], joins: list[str], whole: bool
+) -> None:
+    with pytest.raises(AliasError, match=r"up is an alias of several commands") as e:
+        resolve(cmds, joins, lookup_of(list_alias("up")), whole=whole)  # type: ignore[arg-type]
+    assert "hint: capture it: `$(up) |$ …`" in str(e.value)
+
+
+def test_words_for_a_list_alias_that_ends_in_a_group_are_an_error() -> None:
+    with pytest.raises(AliasError, match="takes no words: x"):
+        resolve(
+            [Command(("up", "x"))], [], lookup_of(list_alias("up", False)), whole=True
+        )
+    assert isinstance(
+        resolve([Command(("up",))], [], lookup_of(list_alias("up", False)), whole=True),
+        Group,
+    )
+
+
+def test_a_list_alias_in_running_is_no_alias() -> None:
+    cmd = Command(("up",))
+    assert one(cmd, list_alias("up"), running=frozenset({"up"})) == ([cmd], [])
 
 
 def test_a_list_aliass_words_are_literal() -> None:
