@@ -45,7 +45,7 @@ xoxo has no atuin code. It fires xonsh's `on_precommand`, `on_postcommand` and `
     if shutil.which("atuin"):
         XSH.builtins.execx($(atuin init xonsh --disable-up-arrow))
 
-Every input then goes to atuin with its status and duration, and ^R is atuin's search. `--disable-up-arrow` keeps Up as xoxo's prefix walk; without it atuin takes Up (decision 98's Up stays xoxo's only with the flag). Startup costs what atuin's script runs: `atuin uuid` and a background `prepare-search-index`. Other tools' xonsh scripts that use only these three events may work the same way.
+Every input then goes to atuin with its status and duration, and ^R is atuin's search. `--disable-up-arrow` keeps Up as xoxo's prefix walk; without it atuin takes Up (decision 98's Up stays xoxo's only with the flag). Startup costs what these lines and atuin's script run: `atuin init`, `atuin uuid` and a background `prepare-search-index`, about 90 ms in all (M18 review). Other tools' xonsh scripts that use only these three events may work the same way.
 
 ### Hooks [PO-via-agent]
 
@@ -53,7 +53,7 @@ Every input then goes to atuin with its status and duration, and ^R is atuin's s
 
     config.after_command.append(lambda text, status, seconds: print(f"{seconds:.1f}s"))
 
-The prompt also fires three of xonsh's events: `on_precommand` (`cmd`, the input with its newline) before the input runs, `on_postcommand` (`cmd`, `rtn`, `out`, `ts`) after it, and `on_ptk_create` once when the prompt is built (`prompter`, `history`, `completer`, `bindings`: keys added to `bindings` apply). Order: `before_command`, `on_precommand`, the input, `on_postcommand`, `after_command`. Only these three: a xonsh snippet that uses another event registers its handler and it never runs. A handler that raises is xonsh's warning (the error and "Exception raised in event handler; ignored."), and the input runs.
+The prompt also fires three of xonsh's events: `on_precommand` (`cmd`, the input with its newline) before the input runs, `on_postcommand` (`cmd`, `rtn`, `out`, `ts`) after it, and `on_ptk_create` once when the prompt is built (`prompter`, `history`, `completer`, `bindings`: keys added to `bindings` apply). Order: `before_command`, `on_precommand`, the input, `on_postcommand`, `after_command`. xonsh's runtime under xoxo still fires its own events, in scripts too (`on_chdir`, `on_envvar_new`, `on_envvar_change`, `on_pre_spec_run`, `on_post_spec_run`); the other events of xonsh's shell (`on_pre_prompt`, `on_post_prompt`, `on_transform_command`, `on_command_not_found`, `on_post_init`, `on_exit`, …) are never fired: a handler for one registers and never runs. `exit` typed at the prompt still fires `on_postcommand` (xonsh skips it), so atuin records its end. A handler that raises is xonsh's warning (the error and "Exception raised in event handler; ignored."), and the input runs.
 
 ## Completion
 

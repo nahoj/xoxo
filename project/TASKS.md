@@ -6,6 +6,8 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 ## State
 
+- M1–M18 are done and reviewed. M18 was reviewed on 2026-11-22 and accepted; its fixes are T19.0a–d.
+- Next: T19.0a–d. M19's scope beyond the fixes is the direction session's.
 - Waiting on the PO, so not taken: decisions 85, 67 and `uv run python tools/gen_docs.py --pending`.
 
 ## Conventions for implementers
@@ -31,9 +33,65 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 | | Milestone | Goal | Exit criteria |
 |---|---|---|---|
-| M18 | atuin through xonsh's events | atuin's own `atuin init xonsh` runs in xoxo; no atuin code in xoxo | T18.1 done; the suite, `-m perf` and 3.13 pass |
+| M18 (met, reviewed 2026-11-22) | atuin through xonsh's events | atuin's own `atuin init xonsh` runs in xoxo; no atuin code in xoxo | T18.1 done; the suite, `-m perf` and 3.13 pass |
+| M19 | The M18 fixes, then the direction session's | T19.0a (the jedi marker row of `test_complete.py` does not depend on the 2 s deadline), T19.0b (a row for the order of `on_ptk_create`'s bindings), T19.0c (the incomplete ^R choice row names its error), T19.0d (the indented code blocks joined by commit 243204e restored). | The T19.0 rows pass; `README.md`'s "A short session" shows one line per command; ten runs of `tools/test.py -n auto` in a row with no failure and no warnings summary; `-m perf` passes; the suite on 3.13. |
 
 ## Open, waiting on a PO decision
+
+## M19
+
+- [ ] T19.0a M18 review fixes: the jedi marker row of `test_complete.py` does not depend on the 2 s deadline
+- [ ] T19.0b M18 review fixes: a row for the order of the bindings `on_ptk_create` handlers add
+- [ ] T19.0c M18 review fixes: the incomplete ^R choice row names its error
+- [ ] T19.0d M18 review fixes: the indented code blocks that `unwrap markdown paragraphs` joined are restored
+
+### T19.0a M18 review fixes: the jedi marker row of `test_complete.py` does not depend on the 2 s deadline
+
+- **Concern**: `tests/e2e/test_complete.py::test_an_expression_that_needs_inference_is_its_shadow` failed in both of the review's first two runs of `tools/test.py -n auto` on 3.14 (load average 16–18 on 8 cores, an IDE indexing beside the suite), with `['python: jedi timed out'] != ['python: `f` cannot be inferred']`; alone it passes (0.9 s) and `xoxo --complete '@ f($(ls)).na'` answers in 0.8 s. The row starts `python -m xoxo --complete`, a fresh process whose jedi is cold, under `config.completion_timeout` (2.0 s): under load the answer comes late and the marker is the timed-out one. Same class as T17.0g, which an in-process `monkeypatch` could fix; here the deadline is in a child process.
+- **Files**: `tests/e2e/test_complete.py` only.
+- **Start**: M18 review; independent.
+- **Done**:
+  1. The row's marker check runs with a 30 s deadline, the context check as today. The way: the `complete` fixture's `run` takes an optional `timeout: float | None`; when given, it runs `python -c "import sys; from xoxo.config import config; config.completion_timeout = float(sys.argv[1]); from xoxo.cli import main; sys.exit(main(sys.argv[2:]))" 30 --complete TEXT …` instead of `python -m xoxo …` (same env, cwd and 60 s subprocess timeout). No product change: no new option or variable in `src/`.
+  2. The row asserts `"python: jedi timed out" not in document["markers"]` before the marker equality, with the message "jedi did not answer in 30 s", as T17.0g's row does.
+  3. Check the other `test_complete.py` rows whose markers come from jedi (grep `python:` in the file) and give them the same `timeout` when they assert an inference result; a row about the timed-out marker itself keeps the default.
+  4. Ruff, mypy; `tools/test.py -n auto` five times in a row with a load beside it (`uv run tools/test.py -n auto` started twice at once is enough), the row passing every time; the commit message gives the counts.
+- **Refs**: T17.0g (`tests/completion/test_jedi_compat.py`), A§13.9, `src/xoxo/completion/providers/jedi.py` (`TIMED_OUT`).
+- **Pitfalls**: `-c` with `cli.main` skips `__main__.py`'s SIGINT setup, which this row does not need. Do not raise `config.completion_timeout`'s default: F4's budget and the marker depend on it.
+
+### T19.0b M18 review fixes: a row for the order of the bindings `on_ptk_create` handlers add
+
+- **Concern**: T18.1's Done 3 says the bindings a handler adds come after xoxo's own and before `config.prompt_toolkit["key_bindings"]` ("the user's still win"). `test_hooks.py::test_a_binding_added_by_an_on_ptk_create_handler_works` binds ^X, which nothing else binds, so it checks that the binding applies, not its place; the ^R rows of `test_atuin.py` show that a handler's key beats ptk's default ^R, not xoxo's own keys or the user's.
+- **Files**: `tests/shell/test_hooks.py` only.
+- **Start**: M18 review; independent.
+- **Done**:
+  1. A row (real xonsh backend, `xonsh_session`, as the ^X row): a handler binds `tab` (bound by xoxo itself in `shell/keys.py`, `filter=~Condition(lambda: question.pending)`, on in a fresh prompt) to append `"event"`; typed `ab`, Tab, then ^C ^D: the list is `["event"]` and the buffer text at ^C was still `ab` (xoxo's Tab handler did not run: it would complete or ask).
+  2. A row: the handler binds ^X to append `"event"`, and `config.prompt_toolkit["key_bindings"]` holds a `KeyBindings` that binds ^X to append `"user"` (restore `config.prompt_toolkit` after, as `tests/e2e/test_repl.py`'s row at line 956 does): ^X gives `["user"]`.
+  3. Both rows discard their handler in a `finally`, as the ^X row does.
+  4. Ruff, mypy, `tools/test.py -n auto tests/shell/test_hooks.py` three times.
+- **Refs**: A§12.2 ("xonsh's events"), T18.1 Done 3, `src/xoxo/shell/repl.py` (`event_bindings`).
+
+### T19.0c M18 review fixes: the incomplete ^R choice row names its error
+
+- **Concern**: `tests/shell/test_atuin.py::test_an_accepted_incomplete_choice_is_run_and_its_error_shows` asserts only `capfd.readouterr().err.strip() != ""`: any text on stderr passes it (a warning, a handler's report), so it does not show that the input `if x:` ran and gave its compile error.
+- **Files**: `tests/shell/test_atuin.py` only.
+- **Start**: M18 review; independent.
+- **Done**:
+  1. The row asserts the text xoxo prints for `if x:` as an input (find it with `uv run env HOME=… xoxo -c 'if x:'` and the REPL, temp HOME/XDG; the REPL's text is the reference) with a substring that names the error, e.g. the expected-block message, not only a non-empty stderr; and that stderr has no `Exception raised in event handler`.
+  2. Ruff, mypy, `tools/test.py -n auto tests/shell/test_atuin.py` three times.
+- **Refs**: T18.1 Done 6 (the PO, 2026-11-22: `validate_and_handle` is fine).
+
+### T19.0d M18 review fixes: the indented code blocks that `unwrap markdown paragraphs` joined are restored
+
+- **Concern**: commit 243204e ("unwrap markdown paragraphs", the PO's, made with `tools/unwrap_md.py`, which is not tracked) joined the lines of 4-space indented code blocks, which Markdown renders as code: `README.md`'s "A short session" is now one line, `ls -la | grep py # Unix: … x = 5 # an assignment …`, and so are the `shopt` examples of `docs/builtin_unix_commands.md` and most examples of `docs/language.md`. The tool's docstring says the rendering does not change; for indented code it does. The review counted, in 243204e^, the blocks of two lines or more whose lines are missing after it: `README.md` 3, `docs/builtin_unix_commands.md` 1, `docs/config.md` 3, `docs/interactive.md` 2, `docs/language.md` 16, `tests/e2e/README.md` 2.
+- **Files**: those six files only. Not `tools/unwrap_md.py` (the PO's, untracked: STATUS tells them).
+- **Start**: M18 review; independent.
+- **Done**:
+  1. A throwaway script (not committed) lists, per file, the indented code blocks of `git show 243204e^:FILE` (lines starting with 4 spaces after a blank line, outside fences and list items) with two lines or more, and finds the HEAD line that holds each joined block (its first line's text is a prefix of it). Each such HEAD line is replaced by the block's original lines. A block that was edited since 243204e (T18.1 rewrote `docs/interactive.md`'s atuin block, which is fine at HEAD) is left as HEAD has it; list those in the commit message.
+  2. Prose paragraphs stay unwrapped (the PO's rule of 2026-11-22): only code blocks change. `git diff --stat` shows only the six files; `git diff` removes only joined lines.
+  3. `uv run python tools/gen_docs.py` (the generated docs must not change; if they do, say why) and `uv run python tools/gen_docs.py --pending` give the same count as before.
+  4. The commit message lists the blocks restored per file.
+- **Refs**: AGENTS.md (the two Markdown rules), commit 243204e.
+- **Pitfalls**: do not run `tools/unwrap_md.py` on a file with an indented code block until the PO fixes it. A 4-space line inside a list item is a continuation, not code: leave those.
 
 ## M18
 
