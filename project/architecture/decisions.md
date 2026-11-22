@@ -1,5 +1,4 @@
-"Confirm" = needs the PO's confirmation (a deviation from or an addition to the
-spec). Everything is chosen to be cheap to change later.
+"Confirm" = needs the PO's confirmation (a deviation from or an addition to the spec). Everything is chosen to be cheap to change later.
 
 | # | Topic | Spec § / tag | Decision (MVP) | Rationale | Confirm |
 |---|---|---|---|---|---|

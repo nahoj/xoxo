@@ -1,22 +1,12 @@
 # xoxo for bash users
 
-What changes for someone who knows bash, grouped by why. Every line was checked with
-`xoxo -c` on 2026-11-20; the rules are in [SPEC.md](../project/SPEC.md). Most errors below
-come with a hint giving the xoxo form.
+What changes for someone who knows bash, grouped by why. Every line was checked with `xoxo -c` on 2026-11-20; the rules are in [SPEC.md](../project/SPEC.md). Most errors below come with a hint giving the xoxo form.
 
-A tag says who decided (see the [index](README.md#tags)); no tag means the rule is the
-spec's and settled. `(same as OSH)` marks a rule that OSH, the bash-compatible shell of the
-Oils project, takes too against bash (its `known-differences` list); `(same as OSH
-`strict_x`)`, one that OSH has as a strict option, named. It is evidence that bash's
-behaviour was not worth keeping, not a promise to follow OSH.
+A tag says who decided (see the [index](README.md#tags)); no tag means the rule is the spec's and settled. `(same as OSH)` marks a rule that OSH, the bash-compatible shell of the Oils project, takes too against bash (its `known-differences` list); `(same as OSH `strict_x`)`, one that OSH has as a strict option, named. It is evidence that bash's behaviour was not worth keeping, not a promise to follow OSH.
 
 ## The same as bash
 
-Pipes `|` `|&`; `&&` `||` `!` `;` `&`; the redirections `< > >> 2> 2>> &> &>> 2>&1
-1>&2 >&2 <<<`; `'…'` literal and `"…"` expanding `$NAME`, `$(…)`, `$?`; `\` escapes;
-`~`; globs `* ? [ ] **`; `NAME=value cmd`; `( … )` subshells; `$(…)`; `${NAME}`,
-`${NAME:-default}`; `[ … ]` and `test`; `cmd &`, ^Z; a leading space keeps a line out
-of history (`HISTCONTROL=ignorespace`).
+Pipes `|` `|&`; `&&` `||` `!` `;` `&`; the redirections `< > >> 2> 2>> &> &>> 2>&1 1>&2 >&2 <<<`; `'…'` literal and `"…"` expanding `$NAME`, `$(…)`, `$?`; `\` escapes; `~`; globs `* ? [ ] **`; `NAME=value cmd`; `( … )` subshells; `$(…)`; `${NAME}`, `${NAME:-default}`; `[ … ]` and `test`; `cmd &`, ^Z; a leading space keeps a line out of history (`HISTCONTROL=ignorespace`).
 
 | bash                                    | xoxo                                                  | tag            |
 |-----------------------------------------|-------------------------------------------------------|----------------|
@@ -29,9 +19,7 @@ of history (`HISTCONTROL=ignorespace`).
 
 ## Python owns it
 
-xoxo is Python with commands in it, so whatever Python already does is written the
-Python way: control flow, variables, arithmetic, strings. A statement that starts like
-Python (a keyword, `NAME = …`, a call) is Python.
+xoxo is Python with commands in it, so whatever Python already does is written the Python way: control flow, variables, arithmetic, strings. A statement that starts like Python (a keyword, `NAME = …`, a call) is Python.
 
 - `if cmd; then …; fi`, `for … do … done`, `while`, `case`
   - xoxo: `if $ cmd: …`, `for i in xs: $ echo @(i)`, `while`, `match`
@@ -89,13 +77,10 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
   - xoxo: an error; `${NOPE:-}` for an optional value
 
 - `echo *.nomatch` passes the pattern
-  - xoxo [PO]: an error (`config.failglob = False` for bash's behaviour); in a word
-    with braces, `*.{py,md}` drops the `*.md` that matches nothing and fails only
-    when no glob matches
+  - xoxo [PO]: an error (`config.failglob = False` for bash's behaviour); in a word with braces, `*.{py,md}` drops the `*.md` that matches nothing and fails only when no glob matches
 
 - `echo ~nosuchuser` passes `~nosuchuser` as typed
-  - xoxo [PO-via-agent] (same as OSH `strict_tilde`): an error; quote or escape the `~` to
-    keep it. After an `=`, and for `~-`, `~+`, `~N`, the text stays as typed
+  - xoxo [PO-via-agent] (same as OSH `strict_tilde`): an error; quote or escape the `~` to keep it. After an `=`, and for `~-`, `~+`, `~N`, the text stays as typed
 
 - `$VAR` and `$(…)` are split on spaces and globbed
   - xoxo: never, one value is one argument
@@ -105,25 +90,20 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
   - xoxo: an error: write `\$` or quote it
 
 - `$((a && b))` is arithmetic or a group in `$(`, whichever the text parses as
-  - xoxo [PO-via-agent] (same as OSH, where `$((` is only ever arithmetic): an error with the
-    hint `@(1 + 2)`. A group right inside `$(` is written with a blank: `$( (cd d) )`
+  - xoxo [PO-via-agent] (same as OSH, where `$((` is only ever arithmetic): an error with the hint `@(1 + 2)`. A group right inside `$(` is written with a blank: `$( (cd d) )`
 
 - `x=3` alone sets a shell variable
-  - xoxo: an error, so a Python assignment without spaces does not silently do the wrong
-    thing
+  - xoxo: an error, so a Python assignment without spaces does not silently do the wrong thing
 
 - `{a,b}`, `{1..5}`
-  - xoxo: same (the `bracex` library), but a brace command name and more than 1000 words
-    are errors
-  - `$x{a,b}` reads `$x`, then the braces (`1a 1b` with `x=1`); bash expands the braces
-    first and reads `$xa` and `$xb`
+  - xoxo: same (the `bracex` library), but a brace command name and more than 1000 words are errors
+  - `$x{a,b}` reads `$x`, then the braces (`1a 1b` with `x=1`); bash expands the braces first and reads `$xa` and `$xb`
 
 - a glob as the command name
   - xoxo: an error
 
 - a script goes on after a failure (without `set -e`)
-  - xoxo [agent]: a script stops at a failed statement, by `set -e`'s rule;
-    `set` does not exist
+  - xoxo [agent]: a script stops at a failed statement, by `set -e`'s rule; `set` does not exist
 
 - `x=$(false)` gives an empty string
   - xoxo [agent]: `$(…)` raises `CommandError`; `![cmd]` never raises
@@ -132,8 +112,7 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
   - xoxo [agent]: in Python text, `&&` and `||` are errors with the hint `and`/`or`
 
 - a script file that is not UTF-8 is read as bytes
-  - xoxo [PO-via-agent]: one error line with the line and the byte (`xoxo: f.xo: line 3:
-    not valid UTF-8 (byte 0xff)`), status 2; no traceback
+  - xoxo [PO-via-agent]: one error line with the line and the byte (`xoxo: f.xo: line 3: not valid UTF-8 (byte 0xff)`), status 2; no traceback
 
 ## One way to do it
 
@@ -161,7 +140,4 @@ Forms that are left out because another one already covers them.
 
 ## Not bash at all
 
-Things bash has no form for: value pipes (`ls |> .splitlines() |> len`,
-`@ rows |> json.dumps |$ jq .`), `![…]` and `!(…)` returning a `Result` or a `Job`
-with capture flags, Python values in words (`@(expr)`), `$PATH` as a list in Python.
-See [language.md](language.md).
+Things bash has no form for: value pipes (`ls |> .splitlines() |> len`, `@ rows |> json.dumps |$ jq .`), `![…]` and `!(…)` returning a `Result` or a `Job` with capture flags, Python values in words (`@(expr)`), `$PATH` as a list in Python. See [language.md](language.md).

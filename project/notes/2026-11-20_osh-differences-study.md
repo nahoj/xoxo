@@ -1,60 +1,35 @@
 # OSH's differences from bash, and `strict:all`, against xoxo
 
-2026-11-20. Question (PO): do the differences OSH assumes with respect to bash help to
-steer xoxo's choices, and do some of xoxo's architecture choices already match them?
+2026-11-20. Question (PO): do the differences OSH assumes with respect to bash help to steer xoxo's choices, and do some of xoxo's architecture choices already match them?
 
-Sources: Oils `doc/known-differences.md` and the `strict:all` option group (14 options).
-Companions: `2026-11-16_oils-runtime-study.md` (Oils as a runtime; YSH vs xoxo),
-`docs/differences_from_bash.md` (the user's view).
+Sources: Oils `doc/known-differences.md` and the `strict:all` option group (14 options). Companions: `2026-11-16_oils-runtime-study.md` (Oils as a runtime; YSH vs xoxo), `docs/differences_from_bash.md` (the user's view).
 
-Every xoxo behaviour below marked "checked" was run with `xoxo -c` today; what is not
-marked "checked" comes from the spec or the architecture and was not run.
+Every xoxo behaviour below marked "checked" was run with `xoxo -c` today; what is not marked "checked" comes from the spec or the architecture and was not run.
 
 ## 1. Short answer
 
 **Yes, in three ways.**
 
-1. **A lower bound on safe divergences.** OSH's goal is to run real bash scripts. Each
-   entry of `known-differences.md` is a bash behaviour that a bash-compatible project
-   judged not worth keeping, with its spec tests and real scripts to measure against
-   (the Oils study counts 2700+ spec tests). xoxo has no
-   bash-compatibility goal, so each of them is a divergence with no known cost. The
-   reverse also holds: what OSH keeps identical to bash is what scripts rely on. xoxo
-   keeps it too (double-quote escapes, `${NAME:-x}`, redirections, `&&`/`||`).
-2. **A checklist for "fail loudly".** `strict:all` is the list of places where bash
-   guesses silently. xoxo's default is the strict one, with no switch (architecture
-   principle 5), so the group is a list to audit the default against. Result: 9 of the
-   14 options are moot by construction, 2 are met, 2 show small gaps (§4), 1 needs
-   nothing.
+1. **A lower bound on safe divergences.** OSH's goal is to run real bash scripts. Each entry of `known-differences.md` is a bash behaviour that a bash-compatible project judged not worth keeping, with its spec tests and real scripts to measure against (the Oils study counts 2700+ spec tests). xoxo has no bash-compatibility goal, so each of them is a divergence with no known cost. The reverse also holds: what OSH keeps identical to bash is what scripts rely on. xoxo keeps it too (double-quote escapes, `${NAME:-x}`, redirections, `&&`/`||`).
+2. **A checklist for "fail loudly".** `strict:all` is the list of places where bash guesses silently. xoxo's default is the strict one, with no switch (architecture principle 5), so the group is a list to audit the default against. Result: 9 of the 14 options are moot by construction, 2 are met, 2 show small gaps (§4), 1 needs nothing.
 3. **A few concrete candidates** (§6), none of them large.
 
-**Yes, several choices already match** (§5): lexical modes (OSH's "static parsing"),
-no re-interpretation of values, static globbing, a fixed keyword list, a limited
-look-ahead at statement start, `$?` set only by pipelines, the shell owning completion
-quoting, errors that say what to write instead.
+**Yes, several choices already match** (§5): lexical modes (OSH's "static parsing"), no re-interpretation of values, static globbing, a fixed keyword list, a limited look-ahead at statement start, `$?` set only by pipelines, the shell owning completion quoting, errors that say what to write instead.
 
-**What does not transfer:** OSH's opt-in model (`shopt` groups, lax by default because
-of bash compatibility), `lastpipe`, extglob, its advice to group with `{ }`.
+**What does not transfer:** OSH's opt-in model (`shopt` groups, lax by default because of bash compatibility), `lastpipe`, extglob, its advice to group with `{ }`.
 
 ## 2. Why the lists transfer
 
-OSH is lax by default and offers strictness as options, because it must run bash
-scripts. xoxo is the other way round: no bash scripts to run (`source-bash` loads an
-environment, nothing more), so the strict behaviour is the only one. Reading an OSH
-option as "what would xoxo do here?" always has an answer; reading a `known-differences`
-entry as "does xoxo take the same side?" tells where xoxo is closer to OSH than to bash.
+OSH is lax by default and offers strictness as options, because it must run bash scripts. xoxo is the other way round: no bash scripts to run (`source-bash` loads an environment, nothing more), so the strict behaviour is the only one. Reading an OSH option as "what would xoxo do here?" always has an answer; reading a `known-differences` entry as "does xoxo take the same side?" tells where xoxo is closer to OSH than to bash.
 
 A heuristic for open questions where bash has a quirk:
 
 - OSH lists it: bash's behaviour was not worth keeping, so diverge with an error.
-- OSH does not list it: scripts depend on it, so keep bash's unless Python's rule is
-  better.
+- OSH does not list it: scripts depend on it, so keep bash's unless Python's rule is better.
 
 ## 3. `known-differences.md`, entry by entry
 
-Verdicts: **same** (xoxo takes OSH's side), **construction** (the construct does not
-exist, so the question does not arise), **differs** (xoxo takes bash's side),
-**gap** (xoxo does something worse than both).
+Verdicts: **same** (xoxo takes OSH's side), **construction** (the construct does not exist, so the question does not arise), **differs** (xoxo takes bash's side), **gap** (xoxo does something worse than both).
 
 | OSH entry | xoxo | Verdict |
 |---|---|---|
@@ -86,9 +61,7 @@ exist, so the question does not arise), **differs** (xoxo takes bash's side),
 
 ## 4. `strict:all`, option by option
 
-In the list the PO pasted, `strict_parse_utf8` and `strict_glob` carry an `X`. The list
-does not say what it means; I read it as "not implemented in OSH yet" (not verified).
-It does not change the xoxo side below.
+In the list the PO pasted, `strict_parse_utf8` and `strict_glob` carry an `X`. The list does not say what it means; I read it as "not implemented in OSH yet" (not verified). It does not change the xoxo side below.
 
 | Option | xoxo | Status |
 |---|---|---|
@@ -107,39 +80,20 @@ It does not change the xoxo side below.
 | `strict_tilde` | `echo ~nosuchuser` prints `~nosuchuser` (checked): bash's behaviour, while `$UNSET` and a glob without match are errors | **gap**, §6 #1 |
 | `strict_glob` | See `[[]` above | nothing to do |
 
-**`strict_errexit`.** OSH needs it because errexit is a dynamic flag, switched off inside
-`if`, `&&`, `||`, `!`, and the switch reaches the functions called from there, so their
-failures are silently ignored. xoxo has no such flag. Failure checks are wrapped around
-statements at compile time (A§9.5, `O.check`), so a called function keeps failing
-whatever calls it. Checked: `def f(): $ false; print("after")`, then `if f(): …`, stops at
-`$ false` with status 1. A Python call cannot be a non-last operand of `||` (error with the
-hint `or`, checked). xoxo does keep bash's rule for U lists (a non-last operand is not
-checked: `(false; echo in) || echo x` prints `in`, status 0, checked), but it is lexical,
-so it never reaches called code.
+**`strict_errexit`.** OSH needs it because errexit is a dynamic flag, switched off inside `if`, `&&`, `||`, `!`, and the switch reaches the functions called from there, so their failures are silently ignored. xoxo has no such flag. Failure checks are wrapped around statements at compile time (A§9.5, `O.check`), so a called function keeps failing whatever calls it. Checked: `def f(): $ false; print("after")`, then `if f(): …`, stops at `$ false` with status 1. A Python call cannot be a non-last operand of `||` (error with the hint `or`, checked). xoxo does keep bash's rule for U lists (a non-last operand is not checked: `(false; echo in) || echo x` prints `in`, status 0, checked), but it is lexical, so it never reaches called code.
 
-Security angle: the same family, silent re-interpretation (OSH's "30-year-old security
-problem": a value parsed as code), is closed in xoxo by rule 4 and the absence of shell
-arithmetic. The gaps below are about robustness of messages, not about injection.
+Security angle: the same family, silent re-interpretation (OSH's "30-year-old security problem": a value parsed as code), is closed in xoxo by rule 4 and the absence of shell arithmetic. The gaps below are about robustness of messages, not about injection.
 
 ## 5. Choices that already correspond
 
-- **Lexical modes** (SPEC §1 rule 1, A§7): the whole "Static Parsing Differences"
-  section of OSH is the cost list of dynamic parsing. xoxo pays it up front, and also
-  covers aliases (OSH cannot).
-- **No re-interpretation of values** (rule 4) and **static globbing** (SPEC §5.3): the
-  OSH "simple word evaluation" model, plus `@(list)` to splice.
-- **A fixed keyword list** (SPEC §2) with an explicit escape (`$ `), where OSH
-  gates keywords behind option groups.
-- **A bounded look-ahead at statement start** (decision 16, A§7.3), with the same trade
-  as OSH's "no spaces in LHS indices": a rule that stays decidable, an error with a hint
-  when it does not apply.
-- **Failures** (decision 18): `$(…)` raises `CommandError`, as YSH's `command_sub_errexit`;
-  checks are static (§4).
+- **Lexical modes** (SPEC §1 rule 1, A§7): the whole "Static Parsing Differences" section of OSH is the cost list of dynamic parsing. xoxo pays it up front, and also covers aliases (OSH cannot).
+- **No re-interpretation of values** (rule 4) and **static globbing** (SPEC §5.3): the OSH "simple word evaluation" model, plus `@(list)` to splice.
+- **A fixed keyword list** (SPEC §2) with an explicit escape (`$ `), where OSH gates keywords behind option groups.
+- **A bounded look-ahead at statement start** (decision 16, A§7.3), with the same trade as OSH's "no spaces in LHS indices": a rule that stays decidable, an error with a hint when it does not apply.
+- **Failures** (decision 18): `$(…)` raises `CommandError`, as YSH's `command_sub_errexit`; checks are static (§4).
 - **`$?` and pipeline status** (decision 30).
 - **The shell owns completion quoting** (A§13.6).
-- **Errors that name the xoxo form** (A§11 "Bash forms"): OSH's error catalog does the
-  same job with stable ids (`OILS-ERR-101`) and a page per error. xoxo has hint text
-  only.
+- **Errors that name the xoxo form** (A§11 "Bash forms"): OSH's error catalog does the same job with stable ids (`OILS-ERR-101`) and a page per error. xoxo has hint text only.
 - **Unimplemented means error** (principle 5): the same reason as OSH's strict groups.
 
 ## 6. Candidates (for the PO; none is started)
@@ -155,5 +109,4 @@ arithmetic. The gaps below are about robustness of messages, not about injection
 | 7 | Decide the default of the planned `pipefail` option on purpose: YSH has it on, OSH off for compatibility. xoxo has no compatibility reason for off | A decision, not code | YSH |
 | 8 | Pin the "construction" and "same" rows of §3 as tests, so that they cannot regress silently | A short test module | `known-differences.md` itself |
 
-Nothing to do: brace expansion's partial results (decision 109, PO), `[[]` handling,
-alias semantics (the `[open]` interim is the better of the options).
+Nothing to do: brace expansion's partial results (decision 109, PO), `[[]` handling, alias semantics (the `[open]` interim is the better of the options).

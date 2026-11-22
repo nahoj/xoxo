@@ -1,31 +1,14 @@
 # Oils (osh/ysh) as the xoxo runtime? — study
 
-Date: 2026-11-16. Oils version studied: **0.38.0** (2026-09-17), built from the
-release tarball. xonsh compared: 0.25.0 and the sibling checkout `../xonsh`.
+Date: 2026-11-16. Oils version studied: **0.38.0** (2026-09-17), built from the release tarball. xonsh compared: 0.25.0 and the sibling checkout `../xonsh`.
 
 ## Verdict: **viable but not desirable**
 
-- Oils can't be loaded into CPython 3. Its Python source is a typed Python 2
-  dialect that needs Python 2 C extensions, and the C++ build has no
-  embedding API (issue #822 is open). The only usable interface is a
-  **sidecar process**, `osh --headless`, driven over a socket (FANOS). It
-  works: I drove it from 100 lines of Python 3.
-- A sidecar has its own environment, working directory and job table, so they
-  are not the ones Python sees. xoxo puts U and P in one program (`$NAME` is a
-  typed Python value, `cd` must affect `open()`), so every command would need
-  state copied in both directions.
-- Headless mode has no job control (no Ctrl-Z, `fg` or `bg`) and dies on
-  SIGINT, losing its state. It runs one EVAL at a time, so awaitable jobs
-  (§13) don't fit. It returns no status, and Python callables can't be
-  pipeline stages.
-- What Oils does best, bash-compatible parsing and word evaluation, is what
-  xoxo replaces with its own parser and §5 rules. Oils would only fork, exec
-  and set up redirections, which `os.posix_spawn` and a small job-control
-  module do in-process.
-- Its design is worth borrowing: lexer modes, completion from the real
-  parser, error handling, `process.py` as a reference for job control, and
-  its spec tests. Oils is also a candidate later for an optional "foreign
-  bash" bridge (`source-bash`, bash-completion), but not as the runtime.
+- Oils can't be loaded into CPython 3. Its Python source is a typed Python 2 dialect that needs Python 2 C extensions, and the C++ build has no embedding API (issue #822 is open). The only usable interface is a **sidecar process**, `osh --headless`, driven over a socket (FANOS). It works: I drove it from 100 lines of Python 3.
+- A sidecar has its own environment, working directory and job table, so they are not the ones Python sees. xoxo puts U and P in one program (`$NAME` is a typed Python value, `cd` must affect `open()`), so every command would need state copied in both directions.
+- Headless mode has no job control (no Ctrl-Z, `fg` or `bg`) and dies on SIGINT, losing its state. It runs one EVAL at a time, so awaitable jobs (§13) don't fit. It returns no status, and Python callables can't be pipeline stages.
+- What Oils does best, bash-compatible parsing and word evaluation, is what xoxo replaces with its own parser and §5 rules. Oils would only fork, exec and set up redirections, which `os.posix_spawn` and a small job-control module do in-process.
+- Its design is worth borrowing: lexer modes, completion from the real parser, error handling, `process.py` as a reference for job control, and its spec tests. Oils is also a candidate later for an optional "foreign bash" bridge (`source-bash`, bash-completion), but not as the runtime.
 
 ---
 
@@ -38,16 +21,13 @@ release tarball. xonsh compared: 0.25.0 and the sibling checkout `../xonsh`.
 | **Headless sidecar** `osh --headless` / `ysh --headless` over FANOS | **Works.** Commands: `GETPID`, `EVAL <code>` with 3 file descriptors passed via `SCM_RIGHTS`, used as the shell's and its children's stdin/stdout/stderr. `PARSE` is a stub (`'TODO:PARSE'`). The reply is always `OK ` (no status). The doc is marked "in progress" ([headless.html](https://oils.pub/release/0.38.0/doc/headless.html), [wiki](https://github.com/oils-for-unix/oils/wiki/Headless-Mode)). | `core/main_loop.py:Headless` |
 | `osh -c '…'` per command | Works, ≈2.6 ms per call (a new interpreter each time), no persistent state. The same as calling bash via `subprocess`. | timing below |
 
-The sources are Apache-2.0. `core/process.py` (2.3 kLOC: `FdState`, `Process`,
-`Pipeline`, `JobControl`, `JobList`, `Waiter`) is readable typed Python.
+The sources are Apache-2.0. `core/process.py` (2.3 kLOC: `FdState`, `Process`, `Pipeline`, `JobControl`, `JobList`, `Waiter`) is readable typed Python.
 
 ### Experiments (all in the session scratchpad, not kept)
 
-Build: `./configure && _build/oils.sh` took 47 s wall time on 8 cores, giving a
-2.1 MB stripped binary. Nothing was installed.
+Build: `./configure && _build/oils.sh` took 47 s wall time on 8 cores, giving a 2.1 MB stripped binary. Nothing was installed.
 
-Importing from CPython 3 (after removing the Python 2 stdlib modules bundled
-in the zip):
+Importing from CPython 3 (after removing the Python 2 stdlib modules bundled in the zip):
 
 ```
 OK   frontend.lexer
@@ -67,21 +47,11 @@ os.environ["FOO_FROM_PY"]=…; eval("echo ${FOO_FROM_PY:-unset}") -> b'unset\n'
 syntax error "echo ${" -> message on the passed stderr fd, reply still b'OK '
 ```
 
-Signals. A tty's ^C was simulated with `killpg(SIGINT)`, then SIGINT was sent
-to the osh pid alone in its own session. Both times osh exited during
-`sleep 3` (`EOFError osh closed the socket`) and its state was lost. Starting
-it with SIGINT ignored made no difference. Headless mode never enters
-`ctx_TerminalControl` (`core/shell.py:1132` vs `:1207`), so there is no job
-control.
+Signals. A tty's ^C was simulated with `killpg(SIGINT)`, then SIGINT was sent to the osh pid alone in its own session. Both times osh exited during `sleep 3` (`EOFError osh closed the socket`) and its state was lost. Starting it with SIGINT ignored made no difference. Headless mode never enters `ctx_TerminalControl` (`core/shell.py:1132` vs `:1207`), so there is no job control.
 
-Semantic gap seen in passing: osh updates `PIPESTATUS` only for
-multi-command pipelines. bash also sets it for simple commands and
-subshells (`(exit 4)` gives `4` in bash, a stale `1 3` in osh).
+Semantic gap seen in passing: osh updates `PIPESTATUS` only for multi-command pipelines. bash also sets it for simple commands and subshells (`(exit 4)` gives `4` in bash, a stale `1 3` in osh).
 
-Completion: `compexport -c 'ls /us'` works through EVAL (JSON strings). The
-system's bash-completion 2.16 does not load in osh 0.38: `fatal: extended
-globs not supported in ${x//GLOB/}` at `bash_completion:2268`. As a result
-`git chec`, `ssh -` and `systemctl sta` gave no candidates.
+Completion: `compexport -c 'ls /us'` works through EVAL (JSON strings). The system's bash-completion 2.16 does not load in osh 0.38: `fatal: extended globs not supported in ${x//GLOB/}` at `bash_completion:2268`. As a result `git chec`, `ssh -` and `systemctl sta` gave no candidates.
 
 ### Latency (same machine, 200 iterations unless noted)
 
@@ -95,10 +65,7 @@ globs not supported in ${x//GLOB/}` at `bash_completion:2268`. As a result
 | osh loop of `/bin/true`, bash loop of `/bin/true` | 1.3, 0.85 |
 | **xonsh 0.25** script loop `![/bin/true]` / `$(echo hi)` / `![true \| true]` | **17.7 / 24.5 / 36** (also with `PATH=/usr/bin:/bin`; cause not investigated, probably the polling in `procs/pipelines.py`) |
 
-The boundary itself is cheap: a sidecar round trip costs about 50 µs. The
-xonsh numbers matter more than the Oils ones. If they hold at the prompt,
-xonsh's per-command overhead is a stronger argument for the PO's
-in-process runtime than anything Oils offers.
+The boundary itself is cheap: a sidecar round trip costs about 50 µs. The xonsh numbers matter more than the Oils ones. If they hold at the prompt, xonsh's per-command overhead is a stronger argument for the PO's in-process runtime than anything Oils offers.
 
 ---
 
@@ -127,154 +94,63 @@ in-process runtime than anything Oils offers.
 | Prompt | `echo ${PS1@P}` through EVAL is possible. The PO uses starship anyway. | n/a |
 | Completion | Through EVAL `compexport -c LINE` (JSON). It needs osh-syntax input, so the U segment must be translated, and system bash-completion 2.16 fails to load (above). xonsh's completers (carapace, fish, path, jedi) are already Python and need no sidecar. | worse than xonsh |
 
-The rows that fail are the ones that make xoxo xoxo: the shared environment
-and cwd between U and P, Python callables in pipelines, async jobs, and an
-interactive shell that survives ^C and has job control.
+The rows that fail are the ones that make xoxo xoxo: the shared environment and cwd between U and P, Python callables in pipelines, async jobs, and an interactive shell that survives ^C and has job control.
 
 ## 3. xonsh vs Oils as a substrate
 
-**xonsh gives, Oils doesn't:** a runtime *inside* CPython (one process, one
-env, one cwd). A typed environment (`Env`, `$PATH` as a list, `$XONSH_*`
-options with validators). Callable aliases and threadable/unthreadable
-command detection. The xontrib ecosystem. Completers written in Python
-(carapace, fish, bash, man, path, jedi) behind one `CompletionContext`.
-`PromptToolkitShell`, history backends, `source-bash` / `source-zsh`, and
-`$XONSH_SUBPROC_RAISE_ERROR`. All of it can be reached from xoxo-generated
-Python without IPC.
+**xonsh gives, Oils doesn't:** a runtime *inside* CPython (one process, one env, one cwd). A typed environment (`Env`, `$PATH` as a list, `$XONSH_*` options with validators). Callable aliases and threadable/unthreadable command detection. The xontrib ecosystem. Completers written in Python (carapace, fish, bash, man, path, jedi) behind one `CompletionContext`. `PromptToolkitShell`, history backends, `source-bash` / `source-zsh`, and `$XONSH_SUBPROC_RAISE_ERROR`. All of it can be reached from xoxo-generated Python without IPC.
 
-**Oils gives, xonsh doesn't:** bash-level correctness (2700+ spec tests),
-robust process and job-control code (`setpgid`/`tcsetpgrp`/`SIGTTOU`
-handling, `noforklast`), low per-command overhead (about 1 ms against xonsh's
-measured 17 ms), fast startup (2.6 ms), and a real static parser with error
-positions. In headless mode, none of the job-control strength is available,
-and the correctness advantage applies to bash syntax that xoxo doesn't send.
+**Oils gives, xonsh doesn't:** bash-level correctness (2700+ spec tests), robust process and job-control code (`setpgid`/`tcsetpgrp`/`SIGTTOU` handling, `noforklast`), low per-command overhead (about 1 ms against xonsh's measured 17 ms), fast startup (2.6 ms), and a real static parser with error positions. In headless mode, none of the job-control strength is available, and the correctness advantage applies to bash syntax that xoxo doesn't send.
 
 ## 4. YSH vs xoxo
 
-YSH is the closest existing design to xoxo's goals and its direct
-competitor:
+YSH is the closest existing design to xoxo's goals and its direct competitor:
 
-- **Statically decided modes.** YSH separates
-  [command mode and expression mode](https://oils.pub/release/0.38.0/doc/command-vs-expression-mode.html)
-  with sigils (`$[expr]`, `@splice`, `var`, `=`), decided by the lexer, not by
-  runtime lookup. This is xoxo's rule 1. Oils' implementation technique,
-  [lexer modes](https://www.oilshell.org/blog/2016/10/19.html), is exactly
-  what xoxo's scanner needs.
-- **No re-interpretation of values.**
-  [Simple word evaluation](https://oils.pub/release/0.38.0/doc/simple-word-eval.html):
-  `@files` splices a list, nothing is split. This is rule 4.
-- **Failures.** In YSH, `$(false)` aborts (verified), `try { … }` gives
-  `_error.code`, `_pipeline_status` gives every status (`[1, 0]` verified),
-  and pipefail is on. This is a ready-made answer space for `OPEN-8`; see
-  [error-handling](https://oils.pub/release/0.38.0/doc/error-handling.html).
-- **Subshells.** `cd /tmp { pwd }` runs a block with the cwd restored
-  afterwards, and the process-model doc says "explicit subshells are rarely
-  needed; prefer `pushd`/`popd` or `cd { }`". This is the same idea as xoxo's
-  fork-less `( L )` and `subshell()`.
-- **Captures.** `io.captureAll()` returns stdout, stderr and status together:
-  xoxo's `&>` capture into a `Result`.
+- **Statically decided modes.** YSH separates [command mode and expression mode](https://oils.pub/release/0.38.0/doc/command-vs-expression-mode.html) with sigils (`$[expr]`, `@splice`, `var`, `=`), decided by the lexer, not by runtime lookup. This is xoxo's rule 1. Oils' implementation technique, [lexer modes](https://www.oilshell.org/blog/2016/10/19.html), is exactly what xoxo's scanner needs.
+- **No re-interpretation of values.** [Simple word evaluation](https://oils.pub/release/0.38.0/doc/simple-word-eval.html): `@files` splices a list, nothing is split. This is rule 4.
+- **Failures.** In YSH, `$(false)` aborts (verified), `try { … }` gives `_error.code`, `_pipeline_status` gives every status (`[1, 0]` verified), and pipefail is on. This is a ready-made answer space for `OPEN-8`; see [error-handling](https://oils.pub/release/0.38.0/doc/error-handling.html).
+- **Subshells.** `cd /tmp { pwd }` runs a block with the cwd restored afterwards, and the process-model doc says "explicit subshells are rarely needed; prefer `pushd`/`popd` or `cd { }`". This is the same idea as xoxo's fork-less `( L )` and `subshell()`.
+- **Captures.** `io.captureAll()` returns stdout, stderr and status together: xoxo's `&>` capture into a `Result`.
 
-Where they differ: YSH is a whole new language, with its own expression
-language, its own small stdlib, structured data via J8/JSON, and no Python
-ecosystem: Python is a model for YSH's design, not its host. xoxo's bet is the opposite: the P side *is* CPython (imports, pip, Coconut
-ideas). Someone happy with YSH has little reason for xoxo, and vice versa.
-xoxo should still read YSH's rationale docs before freezing `OPEN-8`,
-`OPEN-E` (strings: YSH rejects unknown escapes like `"\n"` in double quotes,
-verified) and `OPEN-M`.
+Where they differ: YSH is a whole new language, with its own expression language, its own small stdlib, structured data via J8/JSON, and no Python ecosystem: Python is a model for YSH's design, not its host. xoxo's bet is the opposite: the P side *is* CPython (imports, pip, Coconut ideas). Someone happy with YSH has little reason for xoxo, and vice versa. xoxo should still read YSH's rationale docs before freezing `OPEN-8`, `OPEN-E` (strings: YSH rejects unknown escapes like `"\n"` in double quotes, verified) and `OPEN-M`.
 
 ## 5. Worth borrowing even without using Oils
 
-1. **Lexer modes + completion from the real parser**
-   ([blog](https://www.oilshell.org/blog/2016/10/19.html),
-   [completion doc](https://oils.pub/release/0.38.0/doc/completion.html)).
-   Run the same scanner on partial input and complete from the mode and token
-   at the cursor. This is the "predictable completion" goal.
-2. **`compexport`-style completion API.** It is a non-interactive command
-   that prints candidates for a line as JSON. It makes completion testable in
-   CI without a terminal; xoxo should have the equivalent from day one.
-3. **Error-handling design** (`try`, `_error`, `strict_errexit`,
-   `command_sub_errexit`, pipefail by default) for `OPEN-8`.
-4. **`core/process.py` as a reference** for an in-process Python runtime:
-   `FdState` (save/restore fds with `dup`, the trick behind
-   redirecting builtins and xoxo's `destination()`), `Pipeline`,
-   `JobControl`, `Waiter`. It is Apache-2.0: port the ideas, or the code with
-   notices.
-5. **Spec tests** (`spec/*.test.sh`): a corpus for the U parts where xoxo
-   follows bash (redirections, quoting, brace expansion, `${NAME:-x}`).
-6. **The headless idea itself**: an engine that takes `(code, fd0, fd1, fd2)`
-   and returns, with no terminal assumptions. §13's
-   `run(commands, stdin, stdout, stderr)` already has this shape. Keep it
-   fd-based.
+1. **Lexer modes + completion from the real parser** ([blog](https://www.oilshell.org/blog/2016/10/19.html), [completion doc](https://oils.pub/release/0.38.0/doc/completion.html)). Run the same scanner on partial input and complete from the mode and token at the cursor. This is the "predictable completion" goal.
+2. **`compexport`-style completion API.** It is a non-interactive command that prints candidates for a line as JSON. It makes completion testable in CI without a terminal; xoxo should have the equivalent from day one.
+3. **Error-handling design** (`try`, `_error`, `strict_errexit`, `command_sub_errexit`, pipefail by default) for `OPEN-8`.
+4. **`core/process.py` as a reference** for an in-process Python runtime: `FdState` (save/restore fds with `dup`, the trick behind redirecting builtins and xoxo's `destination()`), `Pipeline`, `JobControl`, `Waiter`. It is Apache-2.0: port the ideas, or the code with notices.
+5. **Spec tests** (`spec/*.test.sh`): a corpus for the U parts where xoxo follows bash (redirections, quoting, brace expansion, `${NAME:-x}`).
+6. **The headless idea itself**: an engine that takes `(code, fd0, fd1, fd2)` and returns, with no terminal assumptions. §13's `run(commands, stdin, stdout, stderr)` already has this shape. Keep it fd-based.
 
 ## 6. Oils and the PO's long-term runtime idea
 
-The long-term idea is a mostly standard Python runtime where each U command
-is a Python process object and `|` / `|>` are Python compositions. Oils
-moves **away** from that:
+The long-term idea is a mostly standard Python runtime where each U command is a Python process object and `|` / `|>` are Python compositions. Oils moves **away** from that:
 
-- Oils is a monolithic interpreter whose unit of work is a *program text*,
-  not a command object. A pipeline is built and run inside osh
-  (`Pipeline.Run`), and functions inside pipelines run by forking the
-  interpreter (`SubProgramThunk`). Over FANOS, xoxo would hand over
-  strings, not compose objects.
-- State lives in another process, the opposite of "one Python process holds
-  everything".
+- Oils is a monolithic interpreter whose unit of work is a *program text*, not a command object. A pipeline is built and run inside osh (`Pipeline.Run`), and functions inside pipelines run by forking the interpreter (`SubProgramThunk`). Over FANOS, xoxo would hand over strings, not compose objects.
+- State lives in another process, the opposite of "one Python process holds everything".
 
-What Oils does help with is the *how*. Its process and job-control code is a
-good map of the pitfalls a Python implementation of per-command process
-objects will hit: process-group races, terminal handover, `SIGTTOU`, `wait`
-semantics, pipefail with `!`. Oils is a reference implementation to read,
-not a step on the path.
+What Oils does help with is the *how*. Its process and job-control code is a good map of the pitfalls a Python implementation of per-command process objects will hit: process-group races, terminal handover, `SIGTTOU`, `wait` semantics, pipefail with `!`. Oils is a reference implementation to read, not a step on the path.
 
 ## 7. Implications for the xoxo architecture
 
-These keep a runtime swap possible: from xonsh to an in-process Python runtime
-later, and to Oils headless as an optional backend should it ever grow job
-control and a status reply.
+These keep a runtime swap possible: from xonsh to an in-process Python runtime later, and to Oils headless as an optional backend should it ever grow job control and a status reply.
 
-1. **Do word expansion in xoxo, not in the runtime.** `Command(words, …)`
-   given to `run` should hold fully expanded `str` argv (§5.3 done by xoxo).
-   No runtime then has to share xoxo's word semantics, and xonsh's own
-   expansion and alias-splitting are bypassed.
-2. **State a cohabitation rule in the spec:** U and P share one process
-   environment and cwd (`os.environ`, `os.getcwd()`). This rules sidecars
-   out as primary runtimes, deliberately. If that is not wanted, route all
-   env/cwd access through a `runtime.env` / `runtime.cwd` interface so a
-   sidecar can sync. Today the spec implies the first without saying it.
-3. **Keep the §13 surface data-only and fd-based**: `run(commands, stdin,
-   stdout, stderr)` with streams as `inherit | capture | fd/file object |
-   value`, and `Result(rc, rcs, out, err, outerr)`. Don't let xonsh objects
-   (`CommandPipeline`, `HiddenCommandPipeline`, `SubprocSpec`) leak into
-   generated code or user-visible values.
-4. **Define xoxo builtins (`cd`, `pushd`, `exit`, `jobs`, `fg`, alias table)
-   behind a xoxo-owned registry**, implemented in Python, even if the first
-   version forwards to xonsh's. Builtins are where runtimes differ most.
-5. **Keep `subshell()` and `destination()` as xoxo context managers** (save
-   and restore env, cwd and dirstack; a `ContextVar` for the destination), not
-   runtime features. They then work the same on any backend.
-6. **Treat bash interop as a separate, optional bridge**, not the runtime:
-   `source-bash`-style env import, and bash-completion for commands without
-   carapace/fish specs. A persistent `osh --headless` is a plausible later
-   backend for that bridge (cheap round trips, no bash spawn per call),
-   once its bash-completion compatibility is checked. Revisit on a future
-   Oils release.
-7. **Measure xonsh's per-command overhead at the prompt** before committing
-   to it beyond the first implementation. 17 ms in a script loop is high
-   enough to matter for `for f in …: $ cmd @(f)` scripts.
+1. **Do word expansion in xoxo, not in the runtime.** `Command(words, …)` given to `run` should hold fully expanded `str` argv (§5.3 done by xoxo). No runtime then has to share xoxo's word semantics, and xonsh's own expansion and alias-splitting are bypassed.
+2. **State a cohabitation rule in the spec:** U and P share one process environment and cwd (`os.environ`, `os.getcwd()`). This rules sidecars out as primary runtimes, deliberately. If that is not wanted, route all env/cwd access through a `runtime.env` / `runtime.cwd` interface so a sidecar can sync. Today the spec implies the first without saying it.
+3. **Keep the §13 surface data-only and fd-based**: `run(commands, stdin, stdout, stderr)` with streams as `inherit | capture | fd/file object | value`, and `Result(rc, rcs, out, err, outerr)`. Don't let xonsh objects (`CommandPipeline`, `HiddenCommandPipeline`, `SubprocSpec`) leak into generated code or user-visible values.
+4. **Define xoxo builtins (`cd`, `pushd`, `exit`, `jobs`, `fg`, alias table) behind a xoxo-owned registry**, implemented in Python, even if the first version forwards to xonsh's. Builtins are where runtimes differ most.
+5. **Keep `subshell()` and `destination()` as xoxo context managers** (save and restore env, cwd and dirstack; a `ContextVar` for the destination), not runtime features. They then work the same on any backend.
+6. **Treat bash interop as a separate, optional bridge**, not the runtime: `source-bash`-style env import, and bash-completion for commands without carapace/fish specs. A persistent `osh --headless` is a plausible later backend for that bridge (cheap round trips, no bash spawn per call), once its bash-completion compatibility is checked. Revisit on a future Oils release.
+7. **Measure xonsh's per-command overhead at the prompt** before committing to it beyond the first implementation. 17 ms in a script loop is high enough to matter for `for f in …: $ cmd @(f)` scripts.
 
 ## Sources
 
 - Oils 0.38.0 release and tarballs: <https://oils.pub/release/0.38.0/>
 - Headless mode: <https://oils.pub/release/0.38.0/doc/headless.html>,
   <https://github.com/oils-for-unix/oils/wiki/Headless-Mode>,
-  [#738 Shell as an engine for TUI or GUI](https://github.com/oils-for-unix/oils/issues/738)
-  (open; it discusses that blocking `wait()` and IPC cancellation conflict)
-- Embedding: [#822](https://github.com/oils-for-unix/oils/issues/822);
-  Python 3: [#105](https://github.com/oils-for-unix/oils/issues/105),
-  [grants review 2026-06](https://oils.pub/blog/2026/06/grants.html)
+  [#738 Shell as an engine for TUI or GUI](https://github.com/oils-for-unix/oils/issues/738) (open; it discusses that blocking `wait()` and IPC cancellation conflict)
+- Embedding: [#822](https://github.com/oils-for-unix/oils/issues/822); Python 3: [#105](https://github.com/oils-for-unix/oils/issues/105), [grants review 2026-06](https://oils.pub/blog/2026/06/grants.html)
 - Process model: <https://oils.pub/release/0.38.0/doc/process-model.html>
-- Sources read: `core/main_loop.py` (Headless), `core/shell.py`
-  (headless vs interactive setup), `core/process.py`, `cpp/fanos_shared.c`,
-  `pyext/*.c` from the `oils-ref-0.38.0` and `oils-for-unix-0.38.0` tarballs
-- xonsh: `xonsh/procs/specs.py:1360` (`run_subproc`),
-  `xonsh/procs/pipelines.py:111` (`CommandPipeline`)
+- Sources read: `core/main_loop.py` (Headless), `core/shell.py` (headless vs interactive setup), `core/process.py`, `cpp/fanos_shared.c`, `pyext/*.c` from the `oils-ref-0.38.0` and `oils-for-unix-0.38.0` tarballs
+- xonsh: `xonsh/procs/specs.py:1360` (`run_subproc`), `xonsh/procs/pipelines.py:111` (`CommandPipeline`)

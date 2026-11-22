@@ -1,16 +1,10 @@
 # Configuration
 
-The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`)
-before the first prompt. It is xoxo syntax in your namespace: what it defines is there
-at the prompt. Settings are attributes of `config`.
-[examples/rc.xo](../examples/rc.xo) is a commented rc file with all of them.
+The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`) before the first prompt. It is xoxo syntax in your namespace: what it defines is there at the prompt. Settings are attributes of `config`. [examples/rc.xo](../examples/rc.xo) is a commented rc file with all of them.
 
-    from pathlib import Path
-    from xoxo.config import config
+    from pathlib import Path from xoxo.config import config
 
-    config.prompt = "> "
-    config.history_path = Path("~/.xoxo_history").expanduser()
-    config.highlight = True
+    config.prompt = "> " config.history_path = Path("~/.xoxo_history").expanduser() config.highlight = True
 
 ## Settings
 
@@ -35,40 +29,25 @@ The `bool` fields can be read and set with the builtin [`shopt`](builtin_unix_co
 
 ### Style classes [agent]
 
-`config.style` overrides the default colors (ANSI color names, no backgrounds) of
-these classes: `u.command`, `u.word`, `u.string`, `u.escape`, `u.variable`,
-`u.operator`, `u.redirect`, `u.assign`, `p.keyword`, `p.builtin`, `p.number`,
-`p.string`, `p.operator`, `p.name`, `p.variable`, `sigil`, `form`, `pipe`, `comment`
-and `error`. A mode alone (`xoxo.u`, `xoxo.p`) tints all of its classes.
+`config.style` overrides the default colors (ANSI color names, no backgrounds) of these classes: `u.command`, `u.word`, `u.string`, `u.escape`, `u.variable`, `u.operator`, `u.redirect`, `u.assign`, `p.keyword`, `p.builtin`, `p.number`, `p.string`, `p.operator`, `p.name`, `p.variable`, `sigil`, `form`, `pipe`, `comment` and `error`. A mode alone (`xoxo.u`, `xoxo.p`) tints all of its classes.
 
     config.style = {"u.command": "bold ansiblue", "comment": "italic ansibrightblack"}
 
 ### prompt_toolkit options [agent]
 
-`config.prompt_toolkit` is passed to `PromptSession` over xoxo's own options.
-`key_bindings` are added to xoxo's, after them, so yours win on the same key. The
-equivalent of xonsh's `$COMPLETIONS_DISPLAY = "readline"` is:
+`config.prompt_toolkit` is passed to `PromptSession` over xoxo's own options. `key_bindings` are added to xoxo's, after them, so yours win on the same key. The equivalent of xonsh's `$COMPLETIONS_DISPLAY = "readline"` is:
 
-    from prompt_toolkit.shortcuts import CompleteStyle
-    config.prompt_toolkit = {"complete_style": CompleteStyle.READLINE_LIKE}
+    from prompt_toolkit.shortcuts import CompleteStyle config.prompt_toolkit = {"complete_style": CompleteStyle.READLINE_LIKE}
 
-`MULTI_COLUMN` is xonsh's `multi`; the default `COLUMN` is a menu under the cursor.
-Other examples: `{"mouse_support": True}`, `{"wrap_lines": False}`.
+`MULTI_COLUMN` is xonsh's `multi`; the default `COLUMN` is a menu under the cursor. Other examples: `{"mouse_support": True}`, `{"wrap_lines": False}`.
 
 ### Environment, aliases and other files [agent]
 
-The rc file is the place for them. Aliases are xonsh's mapping and string aliases run
-in xonsh syntax.
+The rc file is the place for them. Aliases are xonsh's mapping and string aliases run in xonsh syntax.
 
-    $EDITOR = "micro"
-    aliases["ll"] = "ls -la"
-    source-bash ~/.profile.d/something.sh
+    $EDITOR = "micro" aliases["ll"] = "ls -la" source-bash ~/.profile.d/something.sh
 
-`source FILE` runs a file in the session, in xoxo, xonsh, bash, zsh or sh by its
-extension or `#!` line ([`source` doc](./builtin_unix_commands.md#source)). For a virtualenv,
-`source-bash .venv/bin/activate` (that file has neither, so `source` takes it for
-xoxo), or `source .venv/bin/activate.xsh` when it has one (it also gives
-`deactivate`).
+`source FILE` runs a file in the session, in xoxo, xonsh, bash, zsh or sh by its extension or `#!` line ([`source` doc](./builtin_unix_commands.md#source)). For a virtualenv, `source-bash .venv/bin/activate` (that file has neither, so `source` takes it for xoxo), or `source .venv/bin/activate.xsh` when it has one (it also gives `deactivate`).
 
 ### Libraries at the prompt
 
@@ -76,7 +55,4 @@ Imports come from xoxo's own environment. Install libraries with it:
 
     uv tool install --managed-python --with requests --with rich .
 
-or list them, one per line, in `~/.config/xoxo/requirements.txt` and run
-`uv tool install --managed-python --with-requirements ~/.config/xoxo/requirements.txt .`.
-After editing the file, run the same command again: uv keeps the list it installed,
-not the file's path.
+or list them, one per line, in `~/.config/xoxo/requirements.txt` and run `uv tool install --managed-python --with-requirements ~/.config/xoxo/requirements.txt .`. After editing the file, run the same command again: uv keeps the list it installed, not the file's path.

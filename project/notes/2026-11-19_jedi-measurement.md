@@ -1,42 +1,19 @@
 # jedi measurement (T8.3)
 
-Settles decision 85 and the warm-up list of A§13.9 before any product code. Machine:
-11th Gen Intel i5-1135G7 (8 threads), Linux 7.0, Python 3.14.4 and 3.12.16, jedi 0.20.1,
-parso 0.8.7, prompt_toolkit from `uv.lock`. Every child process ran with a temp `HOME`,
-`XDG_*`, `TMPDIR` and a temp `jedi.settings.cache_directory`. "Cold, empty cache": a
-fresh process and an empty cache directory (the very first session). "Populated": a
-fresh process whose cache directory was filled by an earlier process (every later
-session). "Warm": same process, after the first completion, 20 runs of the same shape.
-The script is in the appendix.
+Settles decision 85 and the warm-up list of A§13.9 before any product code. Machine: 11th Gen Intel i5-1135G7 (8 threads), Linux 7.0, Python 3.14.4 and 3.12.16, jedi 0.20.1, parso 0.8.7, prompt_toolkit from `uv.lock`. Every child process ran with a temp `HOME`, `XDG_*`, `TMPDIR` and a temp `jedi.settings.cache_directory`. "Cold, empty cache": a fresh process and an empty cache directory (the very first session). "Populated": a fresh process whose cache directory was filled by an earlier process (every later session). "Warm": same process, after the first completion, 20 runs of the same shape. The script is in the appendix.
 
 ## Outcome
 
-1. **Design B stays** (`jedi.Script` + `InterpreterEnvironment()` over the shadow, free
-   names declared from importable types). Design A (`Interpreter` over a filtered
-   namespace) does not pass P2: with the filter of the task (item 3) the traps that are
-   a list or a dict holding a trap fire (`__class__`, `__dir__`, `__getattr__`), and
-   even with a filter that also checks the contents of containers, a plain instance
-   whose attribute holds a trap fires (`holder.inner.` reads `inner` live, and probes its
-   `__class__`, `__dir__`, `__getattribute__`, `__wrapped__`, and the metaclass's
-   `__getattribute__`). A filter that is sound would have to walk the object graph, which
-   is unbounded. B fires no trap on any of the 13 cases, on 3.12 and 3.14. A control
-   (`Interpreter` over the unfiltered namespace) fires on all 13, so the detection works.
-2. **F4 holds** with B on both versions: warm p95 ≤ 137 ms for every shape (one outlier
-   in 6 runs of `counter` at 220 ms on 3.12); the first Tab after the warm-up ≤ 149 ms.
-3. **Warm-up list W2**: `"".` , `pathlib.Path("").`, `subprocess.run([]).`, a `Result`
-   placeholder (A§13.9's list) plus `re.match("", "").` and a `list[pathlib.Path]`
-   subscript. Without a warm-up the first Tab is 0.93–1.44 s (empty cache) and 0.16–0.36 s
-   (populated), so the warm-up is required; W1 (the four of A§13.9 alone) left one first
-   Tab at 281 ms (`re.match`, 3.12, empty cache), so two shapes are added.
-   W2 takes 2.0–2.3 s in its thread on an empty cache and 0.66–0.83 s on a populated one.
+1. **Design B stays** (`jedi.Script` + `InterpreterEnvironment()` over the shadow, free names declared from importable types). Design A (`Interpreter` over a filtered namespace) does not pass P2: with the filter of the task (item 3) the traps that are a list or a dict holding a trap fire (`__class__`, `__dir__`, `__getattr__`), and even with a filter that also checks the contents of containers, a plain instance whose attribute holds a trap fires (`holder.inner.` reads `inner` live, and probes its `__class__`, `__dir__`, `__getattribute__`, `__wrapped__`, and the metaclass's `__getattribute__`). A filter that is sound would have to walk the object graph, which is unbounded. B fires no trap on any of the 13 cases, on 3.12 and 3.14. A control (`Interpreter` over the unfiltered namespace) fires on all 13, so the detection works.
+2. **F4 holds** with B on both versions: warm p95 ≤ 137 ms for every shape (one outlier in 6 runs of `counter` at 220 ms on 3.12); the first Tab after the warm-up ≤ 149 ms.
+3. **Warm-up list W2**: `"".` , `pathlib.Path("").`, `subprocess.run([]).`, a `Result` placeholder (A§13.9's list) plus `re.match("", "").` and a `list[pathlib.Path]` subscript. Without a warm-up the first Tab is 0.93–1.44 s (empty cache) and 0.16–0.36 s (populated), so the warm-up is required; W1 (the four of A§13.9 alone) left one first Tab at 281 ms (`re.match`, 3.12, empty cache), so two shapes are added. W2 takes 2.0–2.3 s in its thread on an empty cache and 0.66–0.83 s on a populated one.
 4. **Typing while the warm-up runs**: no key lost in 100 keys at 20 ms (all runs).
 
 ## Measurements
 
 Import `jedi`: 47–54 ms (3.14), 39–51 ms (3.12), in a fresh process.
 
-Design B, in ms; two values are 3.14 ; 3.12. "Warm" is from the run with the full list
-and a populated cache.
+Design B, in ms; two values are 3.14 ; 3.12. "Warm" is from the run with the full list and a populated cache.
 
 | shape | cold, empty cache (ms) | cold, populated cache (ms) | warm median / p95 (ms) | first Tab after W2 (ms, min–max of 6) |
 |---|---|---|---|---|
@@ -52,10 +29,7 @@ and a populated cache.
 | it_str | 968 ; 1140 | 260 ; 290 | 59 / 61 ; 62 / 65 | 59–80 ; 61–79 |
 | it_len | 932 ; 1030 | 207 ; 218 | 19 / 20 ; 20 / 22 | 19–20 ; 21–23 |
 
-Design A (`Interpreter`), for the record: warm medians equal B's for the shapes that
-use no live free names (53–105 ms); `rows[0].pa` and `d["k"].up` answer in 1–3 ms but
-return nothing on 3.12 (jedi's safe mode does not infer through the live container
-there), and 2–3 ms on 3.14.
+Design A (`Interpreter`), for the record: warm medians equal B's for the shapes that use no live free names (53–105 ms); `rows[0].pa` and `d["k"].up` answer in 1–3 ms but return nothing on 3.12 (jedi's safe mode does not infer through the live container there), and 2–3 ms on 3.14.
 
 ### Warm-up and typing (item 4)
 
@@ -69,19 +43,11 @@ there), and 2–3 ms on 3.14.
 | all shapes, empty | 10.6 ; 10.6 | 26.2 ; 28.8 | 33 ; 117 | 0 | 2.7 ; 3.1 s |
 | all shapes, populated | 0.5 ; 0.5 | 15.8 ; 15.7 | 26 ; 37 | 0 | 1.0 ; 1.1 s |
 
-The GIL costs a keystroke 5–10 ms on average during a first-ever warm-up (p95 ≈ 25 ms,
-worst 117 ms once: parso's parse of the typeshed stubs), and nothing visible on later
-sessions (the cache is populated: p95 ≤ 16 ms). No key is lost. W2 lies between W1 and
-"all shapes".
+The GIL costs a keystroke 5–10 ms on average during a first-ever warm-up (p95 ≈ 25 ms, worst 117 ms once: parso's parse of the typeshed stubs), and nothing visible on later sessions (the cache is populated: p95 ≤ 16 ms). No key is lost. W2 lies between W1 and "all shapes".
 
 ### P2: traps (item 3)
 
-Cases: an instance with `__getattr__`, `__getattribute__`, `__dir__`, a property, a
-`__wrapped__` property and a `__class__` property (`trap.`, `trap.prop.`,
-`trap.method().`, `trap.__wrapped__.`, `trap.zzz.`); a class and an instance of a class
-with a metaclass `__getattribute__`/`__dir__`; a module with a module `__getattr__` and
-`__dir__` (`mod.`, `mod.x.`); a list holding a trap; a dict whose values are traps; a
-plain instance with an attribute holding a trap. Cases that fire:
+Cases: an instance with `__getattr__`, `__getattribute__`, `__dir__`, a property, a `__wrapped__` property and a `__class__` property (`trap.`, `trap.prop.`, `trap.method().`, `trap.__wrapped__.`, `trap.zzz.`); a class and an instance of a class with a metaclass `__getattribute__`/`__dir__`; a module with a module `__getattr__` and `__dir__` (`mod.`, `mod.x.`); a list holding a trap; a dict whose values are traps; a plain instance with an attribute holding a trap. Cases that fire:
 
 | design | fires |
 |---|---|
@@ -92,15 +58,9 @@ plain instance with an attribute holding a trap. Cases that fire:
 
 Notes for T8.5 that came out of B's declarations:
 
-- A class is read through `type.__dict__["__module__"].__get__(cls)` and
-  `type.__dict__["__qualname__"].__get__(cls)`: `__qualname__` is not in the class's own
-  dict, so `type.__dict__["__dict__"]` (as `providers/python.py` reads classes) does not
-  give it. Both are slots of `type`, so no user code runs, even with a metaclass
-  `__getattribute__`.
-- A module that is in `sys.modules` but has no source file (`types.ModuleType("m")`)
-  declared as `import m as x` gives no candidate and fires nothing: jedi cannot find it.
-- Declarations never send jedi to a live object: jedi resolves `import trapmod` from the
-  file on `sys.path`, and `trap: trapmod.Trap` statically.
+- A class is read through `type.__dict__["__module__"].__get__(cls)` and `type.__dict__["__qualname__"].__get__(cls)`: `__qualname__` is not in the class's own dict, so `type.__dict__["__dict__"]` (as `providers/python.py` reads classes) does not give it. Both are slots of `type`, so no user code runs, even with a metaclass `__getattribute__`.
+- A module that is in `sys.modules` but has no source file (`types.ModuleType("m")`) declared as `import m as x` gives no candidate and fires nothing: jedi cannot find it.
+- Declarations never send jedi to a live object: jedi resolves `import trapmod` from the file on `sys.path`, and `trap: trapmod.Trap` statically.
 
 ### Imports (item 3, last part)
 
@@ -111,19 +71,11 @@ Notes for T8.5 that came out of B's declarations:
 | compiled (`unicodedata`), not imported | **imported** | **imported** |
 | compiled module imported by a pure-Python module that jedi parses | **imported** | **imported** |
 
-jedi imports compiled modules, even those with typeshed stubs, to read their members.
-For B this can only happen for a module that is not yet imported when a declared (hence
-already imported) module's source imports it. It runs the module's initialisation, never
-a Python function of the user. This is the one P2 exception B cannot close from outside
-(a `sys.meta_path` guard would be process-wide while jedi runs in a thread). A§13.9 now
-says it; decision 85 stays "to confirm" with the PO.
+jedi imports compiled modules, even those with typeshed stubs, to read their members. For B this can only happen for a module that is not yet imported when a declared (hence already imported) module's source imports it. It runs the module's initialisation, never a Python function of the user. This is the one P2 exception B cannot close from outside (a `sys.meta_path` guard would be process-wide while jedi runs in a thread). A§13.9 now says it; decision 85 stays "to confirm" with the PO.
 
 ## Appendix: script
 
-Run: `uv run python -I jedi_measure.py all <py314> <py312>`, where the two arguments are the
-interpreters of the 3.14 `.venv` and of `/tmp/xoxo-py312` (`UV_PROJECT_ENVIRONMENT=/tmp/xoxo-py312
-uv sync --python 3.12`). Warm-up list `w2` was added after the first run and measured
-by `warm B w2 <cache>` (3 runs x empty/populated cache x 2 versions).
+Run: `uv run python -I jedi_measure.py all <py314> <py312>`, where the two arguments are the interpreters of the 3.14 `.venv` and of `/tmp/xoxo-py312` (`UV_PROJECT_ENVIRONMENT=/tmp/xoxo-py312 uv sync --python 3.12`). Warm-up list `w2` was added after the first run and measured by `warm B w2 <cache>` (3 runs x empty/populated cache x 2 versions).
 
 ```python
 """Measurements for T8.3 (jedi: design A `Interpreter` vs design B `Script` over a shadow).

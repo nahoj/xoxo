@@ -55,8 +55,7 @@ xoxo's, replacing xonsh's (https://xon.sh/aliases.html#fg): it prints the comman
 
 ### `jobs`
 
-xoxo's, replacing xonsh's (https://xon.sh/aliases.html#id3): one bash line per job,
-    `[1]+  Stopped                 sleep 30`, oldest first.
+xoxo's, replacing xonsh's (https://xon.sh/aliases.html#id3): one bash line per job, `[1]+  Stopped                 sleep 30`, oldest first.
 
 ### `ls`
 
@@ -74,11 +73,7 @@ xoxo's, replacing xonsh's (https://xon.sh/aliases.html#id3): one bash line per j
 
 Read and write boolean xoxo `config` fields, with bash's flags: `shopt` lists them (`name<TAB>on`), `-s NAME…` and `-u NAME…` set and unset, `-q NAME…` gives a status (0 when all are on), `-p` prints `shopt -s NAME` lines. An unknown name has status 1, an unknown flag status 2. bash's `set -o` options are `shopt` names in xoxo.
 
-    shopt -u failglob        # config.failglob = False
-    shopt -s jedi carapace
-    shopt                    # every one, `on` or `off`
-    shopt -q highlight       # no output; status 0 when on
-    shopt -p                 # `shopt -s …` lines, for an rc file
+    shopt -u failglob        # config.failglob = False shopt -s jedi carapace shopt                    # every one, `on` or `off` shopt -q highlight       # no output; status 0 when on shopt -p                 # `shopt -s …` lines, for an rc file
 
 All of them take effect at once, except `atuin`: the REPL reads it once when it starts, so `shopt` only accepts it in an rc file and refuses it at the prompt (status 1).
 
@@ -130,12 +125,7 @@ Prints how the xonsh runtime was launched (which is not how xoxo was).
 
 ### `xontrib` [open]
 
-loads xonsh extensions, written for xonsh's shell (prompt, key bindings, events).
-Only `coreutils` is listed. Checked: `xontrib load coreutils` works, and replaces
-`cat`, `echo`, `pwd`, `tee`, `tty`, `ulimit`, `umask`, `uname`, `uptime`, `yes` with
-Python aliases, silently: `command -V echo` then says "a shell builtin". Others not
-tried. Proposal: remove, or keep only for `coreutils` if the PO wants Python `umask` and
-`ulimit`.
+loads xonsh extensions, written for xonsh's shell (prompt, key bindings, events). Only `coreutils` is listed. Checked: `xontrib load coreutils` works, and replaces `cat`, `echo`, `pwd`, `tee`, `tty`, `ulimit`, `umask`, `uname`, `uptime`, `yes` with Python aliases, silently: `command -V echo` then says "a shell builtin". Others not tried. Proposal: remove, or keep only for `coreutils` if the PO wants Python `umask` and `ulimit`.
 
 ### `xpip`, `xpython`
 
@@ -173,8 +163,7 @@ See `differences_from_bash.md` for details.
 - `declare`, `local`, `typeset` - Hint: a variable is Python's, `a = 1`; `$NAME = …` for the environment.
 - `eval`
 - `export` - Hint: `$NAME = "value"`, or `NAME=value cmd` for one command.
-- `fc` - The history is prompt_toolkit's, or atuin's: see
-[interactive.md](interactive.md).
+- `fc` - The history is prompt_toolkit's, or atuin's: see [interactive.md](interactive.md).
 - `function` - Hint: `def name(): $ cmd`.
 - `getopts` - In a script, `sys.argv` and `argparse`.
 - `hash`

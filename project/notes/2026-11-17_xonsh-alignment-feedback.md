@@ -38,8 +38,7 @@ a priori remplacer ?anything par !anything
 
 !() capture ou non selon heuristique. on peut légitimement rendre le comportement constant → plus de @thread/unthread
 
-xonsh n'a pas de type Result, c'est [Hidden]CommandPipeline ou type simple. does a Result type have real value?
-ot1h theres a meaningful dif btw a running thing and final data. otoh several fields are similar, et même une fois l'exécution du CommandPipeline terminée, on veut pouvoir lire les données dans l'objet.
+xonsh n'a pas de type Result, c'est [Hidden]CommandPipeline ou type simple. does a Result type have real value? ot1h theres a meaningful dif btw a running thing and final data. otoh several fields are similar, et même une fois l'exécution du CommandPipeline terminée, on veut pouvoir lire les données dans l'objet.
 
 J'ai plutôt envie de pouvoir dire qu'on connaît le type retourné par une forme donnée, eg `$(): str`. mais voir si ça ferme des portes.
 

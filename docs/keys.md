@@ -1,8 +1,6 @@
 # Keys
 
-Every key xoxo binds or changes. The prompt is prompt_toolkit's, so its emacs keys
-work as usual (see its [key bindings](https://python-prompt-toolkit.readthedocs.io/en/stable/pages/advanced_topics/key_bindings.html)):
-^A ^E ^K ^U ^W, Alt+B and Alt+F, ^Y, ^_ for undo.
+Every key xoxo binds or changes. The prompt is prompt_toolkit's, so its emacs keys work as usual (see its [key bindings](https://python-prompt-toolkit.readthedocs.io/en/stable/pages/advanced_topics/key_bindings.html)): ^A ^E ^K ^U ^W, Alt+B and Alt+F, ^Y, ^_ for undo.
 
 | Key | What it does | Tag |
 |---|---|---|

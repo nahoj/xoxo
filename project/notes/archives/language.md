@@ -3,24 +3,17 @@
 
 ### Reference: Precedence
 
-https://docs.python.org/3/reference/expressions.html#operator-precedence
-[DOCS.md#Precedence](../../../../coconut/DOCS.md#Precedence)
-https://zsh.sourceforge.io/Doc/Release/Shell-Grammar.html#Shell-Grammar
+https://docs.python.org/3/reference/expressions.html#operator-precedence [DOCS.md#Precedence](../../../../coconut/DOCS.md#Precedence) https://zsh.sourceforge.io/Doc/Release/Shell-Grammar.html#Shell-Grammar
 
-Bash/Zsh: `echo foo   | |&   && ||   ; & &| &! \n`
-Bash/Zsh test/[[]]: `!   &&   ||`
+Bash/Zsh: `echo foo   | |&   && ||   ; & &| &! \n` Bash/Zsh test/[[]]: `!   &&   ||`
 
-Python:  `**         * /   + -   << >>   &   ^   |                            == < in is   not   and   or   x if c else y   lambda`
-Coconut: `**   f x   * /   + -   << >>   &   ^   |   ..   ..> ..*>   |> <*|   == < in is   not   and   or   x if c else y   =>`
+Python:  `**         * /   + -   << >>   &   ^   |                            == < in is   not   and   or   x if c else y   lambda` Coconut: `**   f x   * /   + -   << >>   &   ^   |   ..   ..> ..*>   |> <*|   == < in is   not   and   or   x if c else y   =>`
 
-xonsh disambig: `**   * /   + -   << >>   < <= > >=   == !=   &   ^   |`
-Xonsh python: same as Python with `&& and` and `|| or`
-Xonsh subprocess: `|   &   &&   ||   ;`
+xonsh disambig: `**   * /   + -   << >>   < <= > >=   == !=   &   ^   |` Xonsh python: same as Python with `&& and` and `|| or` Xonsh subprocess: `|   &   &&   ||   ;`
 
 ### Ideas
 
-xoxo python: somewhere btw bitwise or `|` and `|>`, `$ ` qui signifie prendre ce qu'il y a à droite, l'exécuter comme une commande, retourner une string. `! ` same but returns the subprocess (iirc xonsh) object that can be evaluated as an int or bool for its return status
-xoxo unix: below `|`, `@ ` means take what's to the right, evaluate it as a python expr and get the value
+xoxo python: somewhere btw bitwise or `|` and `|>`, `$ ` qui signifie prendre ce qu'il y a à droite, l'exécuter comme une commande, retourner une string. `! ` same but returns the subprocess (iirc xonsh) object that can be evaluated as an int or bool for its return status xoxo unix: below `|`, `@ ` means take what's to the right, evaluate it as a python expr and get the value
 
 Quand on commence à taper au prompt, on est en syntaxe Unix. Si on tape `@ `, donc, on passe en Python. Si on commence la ligne par un mot clé de bloc python (if, for, with, try), on passe aussi en python.  A part ça, en syntaxe UNIX, les mots-clés Python ne sont pas des mots-clés.
 
