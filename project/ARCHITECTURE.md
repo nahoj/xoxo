@@ -67,6 +67,9 @@ T16.1 (2026-11-22, `@.`): §5.2, §5.3, §6.1, §6.2, §7.3, §7.4, §9.2, §10.
 After the M16 review (2026-11-22, M16 accepted; fixes T17.0a–g): §7.3 (`@.` alone while
 typing), §7.4 (`match`/`case`, T17.0a), §10.7 (deviations accepted; the proxy, the
 `KeyError` and the properties, T17.0b–d), §17 (119), §18, §20.
+After the M17 review (2026-11-22, M17 accepted; fixes T18.0a–b): §7.3 (a `;` after a
+header colon keeps the whole list refused), §12 ("Continuation": Alt+Enter during ^R),
+§18, §20.
 
 This document is the input for the build plan. It fixes the module layout, the data
 structures, the seams and the interim answers to the spec's open questions (§17). Where
@@ -851,6 +854,11 @@ one that follows a P stage has it). A command at a statement start (`$ echo and`
 Python code on its line" (the word without its colon), the hint "quote it, or write the
 command as `![…]`", plus ", or put the clause on the next line" for `else`, `elif`,
 `except`, `except*`, `finally`. `scan_u._python_word`.
+Accepted by the M17 review: after a `;` on a line that has had a header colon
+(`if a: x(); $ echo or`) the whole list is refused, not only the clause words: the
+`$ ` command follows Python code on its line, as decision 105 reads, and a clause word
+there must stay an error (T12.2). Without a header colon, a `;` closes the Python
+(`x = 1; $ echo and` runs).
 
 **`@ ` before a compound header (M9 review, T10.0a).** S§2 says that `$ ` and `@ ` are
 valid everywhere (so that marked code moves in and out of blocks unchanged). Until
@@ -1839,7 +1847,8 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   REPL writes `\x1b[>4;1m` (modifyOtherKeys level 1) before each prompt and `\x1b[>4;0m`
   after it (`finally`), only when the output is a terminal; commands run without it. Enter while the
   completion menu is open accepts the
-  candidate. While ^R's search is active, Enter is ptk's own (it ends the search; the
+  candidate. Alt+Enter while ^R's search is active runs the match (the M17 review, by
+  hand). While ^R's search is active, Enter is ptk's own (it ends the search; the
   cursor stays at the match, so a second Enter inserts a newline until End). T8.0c
   (decision 76): Enter during the search ends it, moves the cursor to the end and acts
   as Enter there, so the line found runs, as in bash. (T11.1, built; the PO's
@@ -3195,6 +3204,13 @@ then polish. Each is a milestone with the same loop (implementer, then review).
   accepted. Fixes (T17.0a–g): `match @.…`, the `@.imp` proxy, xonsh's `KeyError` through
   `@.env`, the slots' meta in completion, and three flaky rows (atuin's order, `source`
   of a xonsh file in the REPL rows, jedi compat under load).
+- **M17 the M16 fixes, decisions 105 and 97** (built; T17.0a–h, T17.1, T17.2): `match
+  @.…`, the `@.imp` proxy, `@.env`'s `KeyError`, the properties' meta, the three flaky
+  rows (T17.0f was a real race in xonsh's detyped copy, fixed in `xonsh_backend`), the
+  CI failure (the atuin row); the Python words in a nested `$ ` command (§7.3); Alt+Enter
+  runs and Shift+Enter is a newline (§12). Reviewed 2026-11-22 and accepted. Fixes
+  (T18.0a–b): T17.0f's fix detypes the whole environment on every read from a thread
+  (14 ms, on each `~/⇥`), and the modifyOtherKeys rows run no command.
 
 
 ## 19. Risks
@@ -3361,3 +3377,15 @@ then polish. Each is a milestone with the same loop (implementer, then review).
     that is not the main one detypes under an empty overlay, which makes xonsh neither
     read nor store the copy; `child_env` is one `env_strings()` call. Reproduced with 12
     busy loops beside `-n auto` (1 to 3 rows of 40 in every run, 0 of 200 after).
+    Its cost (the M17 review): such a thread no longer reads the cached copy either, so
+    each `env_str` there detypes the whole environment (14 ms for 133 variables, against
+    1 µs), and the REPL completes in a thread: T18.0a reads the copy when it is there.
+  From the M17 review:
+  - The CI failure of T17.0h (run 44970989373, commit 9ff7de7) was the atuin row that
+    T17.0e fixed; the commits since are local, so CI checks them at the next push.
+  - Decision 97 as built: Alt+Enter in the ^R search runs the match; under
+    modifyOtherKeys level 1 a sequence prompt_toolkit does not know (`\x1b[27;6;65~`,
+    xterm's Ctrl+Shift+A) is read as Escape then text, as in xonsh. By hand (agent-tui, raw sequences): both
+    Shift+Enter forms, Alt+Enter on `if 1:` (Python's error), Alt+Enter in ^R.
+  - T17.2's implementer saw `mypy tests/e2e/test_repl.py` fail: the tests are not
+    type-checked (Conventions: `mypy src`), and its 12 errors predate T17.2.

@@ -7,11 +7,12 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 ## State
 
-- M1–M16 are done and reviewed (the MVP is complete since M7). M16 was reviewed on
-  2026-11-22 and accepted; its fixes are T17.0a–g.
-- Next: T17.0a–g. M17's scope beyond the fixes is the direction session's.
-- Waiting on the PO, so not taken: decisions 87, 94, 103 and `uv run python tools/gen_docs.py
-  --pending`. Two conditional tasks depend on their answers (below).
+- M1–M17 are done and reviewed (the MVP is complete since M7). M17 was reviewed on
+  2026-11-22 and accepted; its fixes are T18.0a–b.
+- Next: T18.0a–b, then stop (the PO's goal for this run). M18's scope beyond the fixes
+  is the direction session's.
+- Waiting on the PO, so not taken: decisions 85, 67, 68 and `uv run python tools/gen_docs.py
+  --pending`.
 - Loop: implementer sessions, one commit per task, then a review.
 
 ## Conventions for implementers
@@ -63,7 +64,8 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 |---|---|---|---|
 | M15 (met, reviewed 2026-11-21) | Bash habits, braces | T15.0a–e (the M14 review's fixes); brace expansion and globs (T15.1–T15.7); brace completion (T15.8–T15.9, A§13.10). | The T15.0 rows pass; `for f in *` ⏎ `do` ⏎ `echo $f` ⏎ `done` and `if [ -f x ]` ⏎ `then` … in `xoxo -c` get the bash-form message and hint; `echo $(( 1 + 2 ))` gets the arithmetic message and hint (a scanner error since T15.4); a ResourceWarning shows in the warnings summary (pyproject) and none is left; in a directory with `src/common/`, `src/compiler/` and `src/main.py`, `xoxo --complete 'ls src/{co'` offers `common/` and `compiler/` and `ls src/{common,ma` gives `ls src/{common,main.py` (no space), `ls {a,b}/x` gives the closed-group marker, and Tab does the same in the REPL; row 52 is no longer a "later" row; `-m perf` passes (F1, F2 with their brace rows); ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the suite on 3.13. |
 | M16 (met but one, reviewed 2026-11-22) | `@.`, after the M15 fixes | T16.0a–c (the M15 review's fixes: a dotted literal group in completion, one `_value_start`, a lone `for`/`while` header at the prompt); T16.1 (`@.`, decision 119). | The T16.0 rows pass; `xoxo --complete 'ls {..}/s'` is a plain word (prefix `{..}/s`, no marker, as the runtime reads it); `for f in *` alone in `xoxo -c` gets the `for` message and hint; T16.1's Done list; `-m perf` passes; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the suite on 3.13. |
-| M17 | The M16 fixes, then the direction session's | T17.0a–g (the M16 review's fixes: `match @.…`, the `@.imp` proxy, `@.env`'s `KeyError`, the slots' meta, three flaky rows); T17.1 (decision 105 widened: Python words in a nested `$ ` command); T17.2 (decision 97: Alt+Enter runs, Shift+Enter is a newline). | The T17.0 rows pass; `match @.env.get('X'):` ⏎ `case None: …` runs in a script; `@.imp.sys.x = 1` sets `sys.x`; `xoxo -c 'print(@.env["NOPE_X"])'` shows no xonsh frame; `x = @.⇥` shows `property` for the three; the probe of T17.0f passes three runs; `-m perf` passes; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the suite on 3.13. |
+| M17 (met, reviewed 2026-11-22) | The M16 fixes, decisions 105 and 97 | T17.0a–g (the M16 review's fixes: `match @.…`, the `@.imp` proxy, `@.env`'s `KeyError`, the slots' meta, three flaky rows); T17.1 (decision 105 widened: Python words in a nested `$ ` command); T17.2 (decision 97: Alt+Enter runs, Shift+Enter is a newline). | The T17.0 rows pass; `match @.env.get('X'):` ⏎ `case None: …` runs in a script; `@.imp.sys.x = 1` sets `sys.x`; `xoxo -c 'print(@.env["NOPE_X"])'` shows no xonsh frame; `x = @.⇥` shows `property` for the three; the probe of T17.0f passes three runs; `-m perf` passes; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the suite on 3.13. |
+| M18 | The M17 fixes, then the direction session's | T18.0a (an environment read from a thread uses xonsh's cached copy), T18.0b (the modifyOtherKeys rows run a command, a real pipe). | The T18.0 rows pass; `env_str` from a thread with the copy built calls no detyper; `-m perf` passes; ten runs of `pytest -n auto` in a row with no failure and no warnings summary; the suite on 3.13. |
 
 ## Open, waiting on a PO decision
 
@@ -605,6 +607,7 @@ only. The three are independent; one session can take them in order. T16.1 start
 - [x] T17.0e M16 review fixes: the atuin row does not depend on when `history end` runs
 - [x] T17.0f M16 review fixes: `source` of a xonsh file in the REPL rows sometimes sets nothing
 - [x] T17.0g M16 review fixes: the jedi compat row does not depend on the completion deadline
+- [x] T17.0h github actions failure (done by T17.0e; the review checked it)
 - [x] T17.1 Python words in a nested `$ ` command (decision 105 widened by the PO)
 - [x] T17.2 Alt+Enter runs the input, Shift+Enter inserts a newline (decision 97)
 
@@ -803,6 +806,11 @@ T17.2 touches `shell/keys.py` and the REPL rows; independent of the others.
 
 Check and fix https://github.com/nahoj/xoxo/actions/runs/44970989373.
 
+Done by T17.0e (the M17 review checked it, 2026-11-22): the run is of 9ff7de7; its 3.14
+job failed one row, `tests/shell/test_atuin.py::test_each_input_is_started_and_ended_with_its_status`
+(the four-line order assertion that T17.0e replaced), 5802 passed; the 3.13 job passed.
+The commits since are local: CI confirms it at the PO's next push.
+
 ### T17.1 Python words in a nested `$ ` command (decision 105 widened by the PO)
 
 - **Concern**: a `$ ` command that follows Python code on its line takes the rest of
@@ -902,3 +910,77 @@ Check and fix https://github.com/nahoj/xoxo/actions/runs/44970989373.
   with them it now runs the input. `ANSI_SEQUENCES` is prompt_toolkit's global table:
   a test that imports `keys.py` changes it for the whole process, which is fine (xonsh
   does the same) but must not be undone by a fixture half-way.
+
+## M18
+
+- [ ] T18.0a M17 review fixes: an environment read from another thread uses xonsh's copy when it has one
+- [ ] T18.0b M17 review fixes: the modifyOtherKeys rows run a command and use a real pipe
+
+The PO's goal for this run (2026-11-22: "do →T17.2, review, fixes, stop") ends after
+these two: M18's scope beyond them is the direction session's, after the PO. T18.0a
+touches `runtime/xonsh_backend.py` (read by completion, a budgeted path: `-m perf`);
+T18.0b is tests only. They are independent.
+
+### T18.0a M17 review fixes: an environment read from another thread uses xonsh's copy when it has one
+
+- **Concern**: since T17.0f, `XonshBackend.env_str` and `env_strings` in any thread but
+  the main one detype the whole environment on every call, without xonsh's cached copy.
+  The review measured, with the 133 variables of its environment: `env_str("PWD")`
+  from a thread 14.3 ms per call, from the main thread 1.1 µs (the cache), an uncached
+  `detype()` 14.3 ms (`Env._find_var_pattern` for each variable). The REPL completes in
+  a thread (`complete_in_thread=True`, `shell/repl.py`), so `ls ~/⇥` and `cd $HOME/⇥`
+  (`completion/providers/paths.py`: `_home`, `_variable`) pay it on every Tab, against
+  F2's 30 ms (A§13.8); so does carapace's `child_env`, and a `$X` read by xoxo code that
+  runs in a thread (a function in a pipeline). `-m perf` cannot see it: its rows run in
+  the main thread.
+- **Files**: `src/xoxo/runtime/xonsh_backend.py` (`_detyped`),
+  `tests/backend/test_xonsh_backend.py`, `project/ARCHITECTURE.md` §20 (the T17.0f
+  bullet of "From the M16 review": one sentence on the cache).
+- **Start**: M17 review; independent.
+- **Done**:
+  1. In a thread that is not the main one, `_detyped()` returns xonsh's cached copy
+     when there is one and the thread has no overlay of its own (`env._detyped is not
+     None and not env._overlay_stack`: the test `Env.detype` itself makes, xonsh 0.25
+     `environ.py`); else it detypes under the empty overlay, as today. Since T17.0f only
+     the main thread stores that copy, and every write drops it, so a copy that is there
+     is not the stale one of T17.0f. A comment names the two xonsh attributes.
+  2. Rows in `test_xonsh_backend.py`: with the copy built (`env_strings()` in the main
+     thread), `env_str("PATH")` from a thread calls `get_detyper` zero times (count the
+     calls of the thread, `monkeypatch` of `type(env).get_detyper` as the T17.0f row
+     does) and gives the main thread's value; after `env["XOXO_T18"] = "x"` in the main
+     thread, the thread's next `env_str("XOXO_T18")` is `"x"`. The T17.0f row
+     (`test_a_variable_set_while_another_thread_reads_the_environment_is_seen`) passes
+     unchanged, and still fails with `_detyped` reduced to `return XSH.env.detype()`
+     (check once, do not commit that).
+  3. The commit message gives `env_str` from a thread before and after (the review's
+     way: `timeit` of 200 calls in a `threading.Thread`, run as `uv run env HOME=…
+     XDG_…=… python t.py`, never `env HOME=… uv run`: uv then rewrites `uv.lock`). The
+     review's sketch of the fix gave 0.5 µs per call from a thread.
+  4. Ruff, mypy, the suite, `-m perf`.
+- **Refs**: A§20 (T17.0f's cause), A§13.8 (F2), A§10.5.
+- **Pitfalls**: xonsh itself may call `detype()` from a thread (a process started in a
+  callable alias's thread) and store the copy there: that race is xonsh's and reaches
+  the main thread too; do not try to close it here. Do not cache a copy in xoxo: a write
+  through `XSH.env` would not drop it.
+
+### T18.0b M17 review fixes: the modifyOtherKeys rows run a command and use a real pipe
+
+- **Concern**: T17.2's Done 3 says the REPL writes `\x1b[>4;1m` before each prompt and
+  `\x1b[>4;0m` after it, "never while a command runs", and nothing when the output is
+  not a terminal. `tests/e2e/test_repl.py::test_modify_other_keys_is_on_only_while_the_prompt_reads`
+  runs no command (its inputs are ^D and ^C ^D), so it only checks that the writes
+  pair up; `test_modify_other_keys_is_not_asked_when_output_is_not_a_terminal` makes
+  `fileno` raise, which is not the case of `xoxo | cat` (a pipe, where `os.isatty` is
+  False).
+- **Files**: `tests/e2e/test_repl.py` only.
+- **Start**: M17 review; independent.
+- **Done**:
+  1. A row that sends `echo a{ENTER}{CTRL_D}` to a `Repl` over `TerminalOutput` on a
+     pty, and records `log[-1]` from a wrapper of `repl_module.run_source` (as the `ran`
+     fixture does) at the moment the input runs: it is `\x1b[>4;0m`; the whole log is
+     `[ON, OFF, ON, OFF]` (filter the log to these two strings first if the output
+     writes others).
+  2. The not-a-terminal row gives `TerminalOutput` the write end of an `os.pipe()`
+     (closed after) instead of a `fileno` that raises; `\x1b[>4;1m` is not in the log.
+  3. Ruff, mypy, `tools/test.py -n auto tests/e2e/test_repl.py` three times.
+- **Refs**: T17.2; A§12 "Continuation".
