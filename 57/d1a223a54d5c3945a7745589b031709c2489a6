@@ -1,0 +1,25 @@
+tests/backend/test_xonsh_backend.py
+  s_554cc3a293f64d::t_7ce51b4dabae19 265-296
+project/ARCHITECTURE.md
+  s_554cc3a293f64d::t_7ce51b4dabae19 3382
+src/xoxo/runtime/xonsh_backend.py
+  s_554cc3a293f64d::t_7ce51b4dabae19 44-48,53-54
+project/TASKS.md
+  s_554cc3a293f64d::t_0dbc59eef8f176 916
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "57d1a223a54d5c3945a7745589b031709c2489a6",
+  "prompts": {},
+  "sessions": {
+    "s_554cc3a293f64d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2132a768-169d-4fb5-8ac6-ef01068bda5c",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
