@@ -1,0 +1,32 @@
+docs/config.md
+  s_240fda04976595::t_a7211a87800519 5-6,8-10,42-43,51-53
+tests/e2e/README.md
+  s_240fda04976595::t_5bec7986e06914 56-57
+  s_240fda04976595::t_a7211a87800519 9-10
+README.md
+  s_240fda04976595::t_a7211a87800519 13-20,24-25,31-34
+docs/builtin_unix_commands.md
+  s_240fda04976595::t_a7211a87800519 76-80
+docs/interactive.md
+  s_240fda04976595::t_a7211a87800519 23-24,83-85
+docs/language.md
+  s_240fda04976595::t_a7211a87800519 13-17,25-28,42-43,51-52,60-61,67-68,78-79,87-89,97-98,108-111,123-124,134-136,154-155,169-171,187-188,196-197
+project/TASKS.md
+  s_240fda04976595::t_223cba01bd9de0 46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5b16549bfc3ca116f4d721e5224f22bf8f284cf6",
+  "prompts": {},
+  "sessions": {
+    "s_240fda04976595": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7c7642b2-3255-46bf-9840-2ec3635c4198",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
