@@ -42,7 +42,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 - [x] T19.0a M18 review fixes: the jedi marker row of `test_complete.py` does not depend on the 2 s deadline
 - [x] T19.0b M18 review fixes: a row for the order of the bindings `on_ptk_create` handlers add
-- [ ] T19.0c M18 review fixes: the incomplete ^R choice row names its error
+- [x] T19.0c M18 review fixes: the incomplete ^R choice row names its error
 - [ ] T19.0d M18 review fixes: the indented code blocks that `unwrap markdown paragraphs` joined are restored
 
 ### T19.0a M18 review fixes: the jedi marker row of `test_complete.py` does not depend on the 2 s deadline

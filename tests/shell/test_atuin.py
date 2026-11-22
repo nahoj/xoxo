@@ -254,7 +254,9 @@ def test_an_accepted_incomplete_choice_is_run_and_its_error_shows(
     # `validate_and_handle`, not `handle_enter`: the input runs instead of continuing.
     search_repl(log, xonsh_session, "__atuin_accept__:if x:\n", f"{CTRL_R}|{CTRL_D}")
     assert ran_inputs(log) == ["if x:"]
-    assert capfd.readouterr().err.strip() != ""
+    err = capfd.readouterr().err
+    assert "expected an indented block after 'if' statement" in err
+    assert "Exception raised in event handler" not in err
 
 
 def test_up_is_not_atuins(log: Path, xonsh_session: XonshBackend) -> None:
