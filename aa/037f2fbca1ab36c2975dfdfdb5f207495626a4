@@ -1,0 +1,25 @@
+project/TASKS.md
+  s_1ab5abe1d54aba::t_fc7ae575c81fc3 49
+tests/lsp/test_diagnostics.py
+  s_1ab5abe1d54aba::t_fc7ae575c81fc3 162-201
+project/ARCHITECTURE.md
+  s_1ab5abe1d54aba::t_fc7ae575c81fc3 1663
+src/xoxo/lsp/diagnostics.py
+  s_1ab5abe1d54aba::t_fc7ae575c81fc3 8,99-108
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "aa037f2fbca1ab36c2975dfdfdb5f207495626a4",
+  "prompts": {},
+  "sessions": {
+    "s_1ab5abe1d54aba": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1757dcda-0778-42e5-bc9f-4da209faf312",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
