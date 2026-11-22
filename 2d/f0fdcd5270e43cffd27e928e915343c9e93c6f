@@ -1,0 +1,73 @@
+docs/differences_from_xonsh.md
+  s_240fda04976595::t_661f91432643dd 179,188-189
+project/architecture/decisions.md
+  s_240fda04976595::t_4c4323eb832ef6 110
+  s_240fda04976595::t_cec603bb43c6ac 121,124
+docs/differences_from_xonsh.html
+  s_240fda04976595::t_661f91432643dd 79
+tests/e2e/README.md
+  s_240fda04976595::t_6641ed0e5980d3 79
+src/xoxo/runtime/backend.py
+  s_240fda04976595::t_114738d65e4955 111-116
+tests/shell/test_hooks.py
+  s_240fda04976595::t_52b4b85979f6fd 16,171-291
+docs/differences_from_xonsh.toml
+  s_240fda04976595::t_661f91432643dd 873,978-988,993
+src/xoxo/shell/hooks.py
+  s_240fda04976595::t_114738d65e4955 1-2,5,16-18,28-29,36-43
+  s_240fda04976595::t_f8db336b22fb57 6,25-26,30-35,46-48,51,55-56,62
+project/ARCHITECTURE.md
+  s_240fda04976595::t_cec603bb43c6ac 195,297,1106,1127,1129,1131-1137,1139-1147
+  s_240fda04976595::t_a8ca189d8db591 1149
+  s_240fda04976595::t_863373ad4ff09e 1148
+src/xoxo/runtime/xonsh_backend.py
+  s_240fda04976595::t_114738d65e4955 265-267
+docs/builtin_unix_commands.md
+  s_240fda04976595::t_6641ed0e5980d3 78
+docs/keys.md
+  s_240fda04976595::t_6641ed0e5980d3 14
+tests/fakes.py
+  s_240fda04976595::t_114738d65e4955 55,96-97
+  s_240fda04976595::t_61dc9e607ffe0b 98
+docs/interactive.md
+  s_240fda04976595::t_6641ed0e5980d3 33,39,41,43-46,50,56
+  s_240fda04976595::t_661f91432643dd 48
+  s_240fda04976595::t_01be4b2c6fdc81 49,57
+src/xoxo/shell/repl.py
+  s_240fda04976595::t_2ad25de3801b69 15-19,128-131,135,143,153-159,247,258
+tests/shell/test_shopt.py
+  s_240fda04976595::t_4e2e4c8bae2c42 15,35-36,41,43
+tests/e2e/test_pty.py
+  s_240fda04976595::t_584c2ccb4947d0 205-206,216-221
+tests/data/atuin_init_xonsh.xsh
+  s_240fda04976595::t_a1f1977072b76b 1-132
+examples/rc.xo
+  s_240fda04976595::t_6641ed0e5980d3 22-28,31
+src/xoxo/shell/shopt.py
+  s_240fda04976595::t_2ad25de3801b69 21,53
+tests/shell/test_atuin.py
+  s_240fda04976595::t_be2369a7be64cb 24-28,155-156
+  s_240fda04976595::t_18de80d779933d 1-5,11,18,21,30-31,55-56,66,72-99,105,129,131-134,148-153,159-163,167-168,171,176-177,179-181,189-190,194,197,199-200,202-205,208,211,230-233,239-240,244-247,251-252,254-260
+  s_240fda04976595::t_63b756e5b8ace1 32-39,182,188,191-193,195-196,198,201,261-264
+  s_240fda04976595::t_9ea3342ab68a51 113-114,117-122,183-184
+  s_240fda04976595::t_9ec029d6462c61 112,116,123,135,154,164
+  s_240fda04976595::t_e8f3b803837502 29
+project/TASKS.md
+  s_240fda04976595::t_fd53904266b6fb 42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2df0fdcd5270e43cffd27e928e915343c9e93c6f",
+  "prompts": {},
+  "sessions": {
+    "s_240fda04976595": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7c7642b2-3255-46bf-9840-2ec3635c4198",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
