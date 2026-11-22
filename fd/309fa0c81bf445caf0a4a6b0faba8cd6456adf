@@ -1,0 +1,35 @@
+src/xoxo/completion/providers/jedi.py
+  s_1ab5abe1d54aba::t_c5112479f8fb26 16,18,180-187
+tests/completion/test_jedi.py
+  s_1ab5abe1d54aba::t_d5795e67664122 605-648
+project/ARCHITECTURE.md
+  s_d29363a6770264::t_427564211c240f 1322,1358
+project/TASKS.md
+  s_d29363a6770264::t_fb2d2af50b2075 47
+tests/e2e/test_lsp.py
+  s_d29363a6770264::t_4a3e02f6d21cba 25-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fd309fa0c81bf445caf0a4a6b0faba8cd6456adf",
+  "prompts": {},
+  "sessions": {
+    "s_1ab5abe1d54aba": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1757dcda-0778-42e5-bc9f-4da209faf312",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    },
+    "s_d29363a6770264": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a4fc8a6ce20c5f949",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
