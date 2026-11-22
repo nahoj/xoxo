@@ -15,6 +15,7 @@ from jedi.inference.compiled import access
 from tests.completion.contexts import CURSOR
 from tests.completion.test_jedi import complete
 from xoxo.completion.providers import jedi as provider
+from xoxo.config import config
 
 
 def test_load_module_takes_the_state_the_name_and_the_path() -> None:
@@ -41,6 +42,9 @@ def test_the_in_process_path_reaches_the_wrapper(
         pytest.skip("every candidate compiled module is loaded already")
     target = unloaded[0]
     provider._load()
+    # The provider's own deadline (2 s) can cut jedi before it infers the import under
+    # load (T17.0g); this row is about what jedi calls, not how fast.
+    monkeypatch.setattr(config, "completion_timeout", 30.0)
     guard = access.load_module
     calls: list[str] = []
 
@@ -57,9 +61,10 @@ def test_the_in_process_path_reaches_the_wrapper(
     lazy = importlib.import_module("xoxo_compat_lazy")
     try:
         provider.reset()
-        complete("@ lazy.f()." + CURSOR, namespace={"lazy": lazy})
+        done = complete("@ lazy.f()." + CURSOR, namespace={"lazy": lazy})
     finally:
         sys.modules.pop("xoxo_compat_lazy", None)
+    assert provider.TIMED_OUT not in done.markers, "jedi did not answer in 30 s"
     assert target in calls, "jedi no longer calls load_module for a compiled module"
     assert target not in sys.modules
 
