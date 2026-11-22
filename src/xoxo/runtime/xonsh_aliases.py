@@ -7,12 +7,15 @@ A string is compiled as xoxo U when it is set; xoxo resolves text aliases itself
 """
 
 import shlex
+import sys
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, TextIO
 
-from xonsh.aliases import Aliases
+from xonsh.aliases import Aliases, FuncAlias, run_alias_by_params
+from xonsh.procs.proxies import parse_proxy_return
 
 from xoxo.runtime.aliases import FunctionAlias, TextAlias, Unaliased, word_alias
+from xoxo.runtime.types import CommandError
 
 __all__ = ["XoxoAliases"]
 
@@ -31,11 +34,105 @@ def _from_xonsh(name: str, alias: TextAlias) -> Callable[..., Any]:
     return run
 
 
+def _caller(name: str, alias: FuncAlias) -> Callable[[Sequence[str], bool], int]:
+    """``FunctionAlias.call`` for a user's function: xonsh's own way to call it
+    (``run_alias_by_params``, which fills the parameters it declares by name) and to
+    read what it returns (``parse_proxy_return``), in the calling thread. ``spec`` and
+    ``stack`` are None: there is no pipeline spec for a function that runs alone."""
+
+    def call(args: Sequence[str], stdin_redirected: bool) -> int:
+        returned = run_alias_by_params(
+            alias.func,
+            {
+                "args": list(args),
+                "stdin": sys.stdin if stdin_redirected else None,
+                "stdout": sys.stdout,
+                "stderr": sys.stderr,
+                "spec": None,
+                "stack": None,
+                "alias_name": getattr(alias.func, "__alias_name__", name),
+                "called_alias_name": name,
+                "env": {},
+            },
+        )
+        status: int = parse_proxy_return(returned, sys.stdout, sys.stderr)
+        return status
+
+    return call
+
+
+class _Guarded(FuncAlias):  # type: ignore[misc]
+    """A user's function alias as xonsh's thread runs it: an exception is reported
+    on the stage's stderr in xoxo's words (``report``), not by xonsh's `Exception in
+    thread {…}` line, and is the status 1 (a ``CommandError``'s own status)."""
+
+    def __init__(self, alias: FuncAlias, report: "ReportHook") -> None:
+        super().__init__(alias.name, alias.func)
+        self._report = report
+
+    # The parameters are xonsh's own (it passes the ones the signature names).
+    def __call__(
+        self,
+        args: Any = None,
+        stdin: Any = None,
+        stdout: Any = None,
+        stderr: Any = None,
+        spec: Any = None,
+        stack: Any = None,
+        decorators: Any = None,
+        alias_name: Any = None,
+        called_alias_name: Any = None,
+        env: Any = None,
+    ) -> Any:
+        try:
+            return super().__call__(
+                args,
+                stdin,
+                stdout,
+                stderr,
+                spec,
+                stack,
+                decorators,
+                alias_name,
+                called_alias_name,
+                env,
+            )
+        except Exception as exc:
+            self._report(exc, stderr or sys.stderr)
+            return exc.result.returncode if isinstance(exc, CommandError) else 1
+
+
 class XoxoAliases(Aliases):  # type: ignore[misc]
     """xonsh's ``Aliases`` where a ``str`` is compiled by xoxo."""
 
     _compile: CompileHook | None = None
     _report: ReportHook | None = None
+    # The entries xoxo and xonsh installed (builtins, xonsh's own functions): by
+    # name, the object that was stored. A function alias that is another object is
+    # the user's.
+    _system: dict[str, Any]
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._system = {}
+
+    def mark_system(self, name: str | None = None) -> None:
+        """Say that the entry ``name`` (every entry now in the table when None) is not
+        the user's: its function stays in xonsh's path, whoever calls it."""
+        names = list(self._raw) if name is None else [name]
+        for each in names:
+            if each in self._raw:
+                self._system[str(each)] = self._raw[each]
+
+    def _users_function(self, name: Any) -> FuncAlias | None:
+        raw = self._raw.get(name)
+        if (
+            isinstance(raw, FuncAlias)
+            and getattr(raw, "return_what", "result") == "result"
+            and self._system.get(str(name)) is not raw
+        ):
+            return raw
+        return None
 
     def set_hooks(self, compile: CompileHook, report: ReportHook) -> None:
         """How a string alias is compiled and how an exception in xonsh's thread is
@@ -65,12 +162,21 @@ class XoxoAliases(Aliases):  # type: ignore[misc]
         if isinstance(raw, TextAlias):
             rest = key[1:] if isinstance(key, list) else []
             return [_from_xonsh(str(name), raw), *rest]
-        return super().get(key, default, decorators)
+        found = super().get(key, default, decorators)
+        function = self._users_function(name)
+        if function is not None and self._report is not None and found:
+            guarded = _Guarded(function, self._report)
+            return [guarded if item is function else item for item in found]
+        return found
 
     def view(self, name: str) -> TextAlias | FunctionAlias | None:
         """What ``name`` is for xoxo: a text alias (a list alias as one with literal
-        words), or None (no alias, a builtin, any other callable)."""
+        words), a ``FunctionAlias`` for a function that the user set, or None (no alias,
+        a builtin, any other callable)."""
         raw = self._raw.get(name)
+        function = self._users_function(name)
+        if function is not None:
+            return FunctionAlias(name, _caller(name, function))
         if isinstance(raw, TextAlias):
             return raw
         if (
@@ -100,6 +206,7 @@ class XoxoAliases(Aliases):  # type: ignore[misc]
         merged = super()._common_or(other)
         result = type(self)()
         result._compile, result._report = self._compile, self._report
+        result._system = self._system
         result._raw = merged._raw
         result._docs = merged._docs
         return result

@@ -274,3 +274,24 @@ def test_arithmetic_gets_its_hint_at_the_prompt(tmp_path: Path) -> None:
     shown = _typed(tmp_path, [b"echo $((1+2))\r"])
     assert "xoxo: `$((…))` is bash's arithmetic" in shown
     assert "hint: arithmetic is Python's: `@(n + 1)`" in shown
+
+
+def test_a_function_alias_alone_has_the_terminal(tmp_path: Path) -> None:
+    """T21.6: it runs on the main thread, so a program it starts gets the tty (in
+    xonsh's thread its stdin is /dev/null)."""
+    state, env = _pty_env(tmp_path)
+    rc = Path(env["XDG_CONFIG_HOME"]) / "xoxo" / "rc.xo"
+    rc.parent.mkdir(parents=True)
+    rc.write_text(
+        "def tty(args): $ sh -c 'test -t 0 && test -t 1 && echo is-a-tty'\n"
+        'aliases["tty"] = tty\n'
+    )
+    pid, fd = spawn_on_a_pty(state, env)
+    try:
+        shown = _drive(fd, [b"tty\r", b"\x04"], drain_after=1.0)
+    finally:
+        with contextlib.suppress(ProcessLookupError, ChildProcessError):
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+        os.close(fd)
+    assert "is-a-tty" in shown.replace("tty\n", "", 1)

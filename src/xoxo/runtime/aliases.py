@@ -11,7 +11,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from xoxo.runtime.types import Command, ExpansionError, Redirect
+from xoxo.runtime.types import Command, ExpansionError, Redirect, Result
 
 __all__ = [
     "RUNNING",
@@ -70,19 +70,22 @@ class TextAlias:
 
 @dataclass(frozen=True, slots=True)
 class Group:
-    """A list alias that is a whole pipeline: ``Ops`` runs ``run`` as the group
-    `{ L }` it stands for, with the command's redirections, and its `NAME=value` set
-    for the duration."""
+    """A list alias or a function alias that is a whole pipeline: ``Ops`` runs ``run``
+    as the group `{ L }` it stands for, with the command's redirections, and its
+    `NAME=value` set for the duration. ``run(stdin_redirected)`` is told whether the
+    group's stdin is redirected (a function alias then reads ``sys.stdin``)."""
 
     name: str
-    run: Callable[[], object] = field(compare=False, repr=False)
+    run: Callable[[bool], object] = field(compare=False, repr=False)
     redirects: tuple[Redirect, ...] = ()
     env: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
 class FunctionAlias:
-    """A Python function alias that xoxo runs itself (T21.6)."""
+    """A user's Python function alias (T21.6). ``call(args, stdin_redirected)`` runs it
+    in the calling thread and gives its status; alone in a pipeline xoxo runs it so
+    (a ``Group``), in a pipeline it stays in xonsh's thread."""
 
     name: str
     call: Callable[[Sequence[str], bool], int] = field(compare=False, repr=False)
@@ -119,7 +122,8 @@ def resolve(
 
     An alias of several commands is a ``Group`` when ``whole`` (the pipeline is the
     caller's whole, run to completion) and it is the pipeline's one command; anywhere
-    else it is an ``AliasError``.
+    else it is an ``AliasError``. A function alias is a ``Group`` in the same case
+    and is left to the backend anywhere else.
     """
     blocked = RUNNING.get() if running is None else running
     out_cmds: list[Command] = []
@@ -151,7 +155,17 @@ def _list_alias(alias: TextAlias, cmd: Command, *, whole: bool) -> Group:
             f"{name} ({alias.text}) ends in a group, which takes no words: "
             f"{shlex.join(args)}"
         )
-    return Group(name, lambda: alias.build(args), cmd.redirects, dict(cmd.env))
+    return Group(name, lambda _: alias.build(args), cmd.redirects, dict(cmd.env))
+
+
+def _function_alias(alias: FunctionAlias, cmd: Command) -> Group:
+    args = list(cmd.argv[1:])
+
+    def run(stdin_redirected: bool) -> Result:
+        status = alias.call(args, stdin_redirected)
+        return Result(status, (status,), cmd=alias.name)
+
+    return Group(alias.name, run, cmd.redirects, dict(cmd.env))
 
 
 def _expand(
@@ -167,6 +181,8 @@ def _expand(
     if name in expanded or name in blocked:
         return [cmd], []
     alias = lookup(name)
+    if isinstance(alias, FunctionAlias):
+        return _function_alias(alias, cmd) if whole else ([cmd], [])
     if not isinstance(alias, TextAlias):
         return [cmd], []
     steps[0] += 1

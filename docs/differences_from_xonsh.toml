@@ -988,10 +988,10 @@ tag = "agent"
 domain = "shell"
 topic = "function aliases"
 xonsh = "`aliases[k] = f`: always run as a callable in a thread; `print` follows the pipe, the commands it runs do not, and a program it starts has no terminal; an exception prints `Exception in thread {…}`"
-xoxo = "same protocol (`args`, `stdin`, `stdout`, … ; return values). Alone (`f a`, `f > log`, `$(f)`), called on the main thread like a group: its commands, programs and `cd` behave as at the prompt, an exception is a Python exception; `spec` and `stack` are `None` [later]. In a pipeline: xonsh's thread, an exception reported by xoxo [later]"
+xoxo = "same protocol (`args`, `stdin`, `stdout`, … ; return values). Alone (`f a`, `f > log`, `$(f)`), called on the main thread like a group: its commands, programs and `cd` behave as at the prompt, an exception is a Python exception; `spec` and `stack` are `None`. In a pipeline: xonsh's thread, an exception reported by xoxo"
 reasons = ["robustness"]
 decisions = [137]
-status = "later"
+status = "mvp"
 tag = "open"
 
 [[row]]

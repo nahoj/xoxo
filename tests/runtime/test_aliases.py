@@ -1,6 +1,6 @@
 """``runtime.aliases.resolve`` over a fake lookup (A§10.8, decision 135)."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 import pytest
 
@@ -13,7 +13,7 @@ from xoxo.runtime.aliases import (
     resolve,
     word_alias,
 )
-from xoxo.runtime.types import Command, Redirect
+from xoxo.runtime.types import Command, Redirect, Result
 
 
 def command_alias(name: str, text: str) -> TextAlias:
@@ -57,10 +57,46 @@ def test_a_name_without_an_alias_is_left_alone() -> None:
     assert one(cmd, command_alias("ll", "ls -la")) == ([cmd], [])
 
 
-def test_a_function_alias_is_left_to_the_backend() -> None:
+def test_a_function_alias_in_a_pipeline_is_left_to_the_backend() -> None:
     cmd = Command(("f", "x"))
     function = FunctionAlias("f", lambda args, stdin: 0)
     assert resolve([cmd], [], {"f": function}.get) == ([cmd], [])
+    both = [cmd, Command(("cat",))]
+    assert resolve(both, ["|"], {"f": function}.get, whole=True) == (both, ["|"])
+
+
+def test_a_function_alias_alone_is_a_group_that_calls_it() -> None:
+    calls: list[tuple[list[str], bool]] = []
+
+    def call(args: Sequence[str], stdin_redirected: bool) -> int:
+        calls.append((list(args), stdin_redirected))
+        return 3
+
+    cmd = Command(("f", "x"), (Redirect(1, "w", "o"),), {"A": "1"})
+    group = resolve([cmd], [], {"f": FunctionAlias("f", call)}.get, whole=True)
+    assert isinstance(group, Group)
+    assert (group.name, group.redirects, group.env) == ("f", cmd.redirects, {"A": "1"})
+    result = group.run(True)
+    assert isinstance(result, Result)
+    assert (result.returncode, result.pipestatus) == (3, (3,))
+    assert calls == [(["x"], True)]
+
+
+def test_a_function_alias_reached_through_a_text_alias_is_a_group() -> None:
+    seen: list[list[str]] = []
+    function = FunctionAlias("f", lambda args, _: seen.append(list(args)) or 0)
+    table = {"g": command_alias("g", "f z"), "f": function}
+    group = resolve([Command(("g", "y"))], [], table.get, whole=True)  # type: ignore[arg-type]
+    assert isinstance(group, Group)
+    group.run(False)
+    assert seen == [["z", "y"]]
+
+
+def test_a_function_alias_in_running_is_no_alias() -> None:
+    cmd = Command(("f",))
+    function = FunctionAlias("f", lambda args, stdin: 0)
+    out = resolve([cmd], [], {"f": function}.get, whole=True, running=frozenset({"f"}))
+    assert out == ([cmd], [])
 
 
 def test_the_first_word_of_the_replacement_is_looked_up_again() -> None:
@@ -168,7 +204,7 @@ def test_a_list_alias_alone_is_a_group_with_the_commands_redirections_and_env() 
     group = resolve([cmd], [], lookup_of(list_alias("up")), whole=True)
     assert isinstance(group, Group)
     assert (group.name, group.redirects, group.env) == ("up", cmd.redirects, {"A": "1"})
-    assert group.run() == ("ran", ["x"])
+    assert group.run(False) == ("ran", ["x"])
 
 
 def test_a_list_alias_reached_through_a_command_alias_is_a_group() -> None:
@@ -179,7 +215,7 @@ def test_a_list_alias_reached_through_a_command_alias_is_a_group() -> None:
         whole=True,
     )
     assert isinstance(group, Group)
-    assert group.run() == ("ran", ["z", "y"])
+    assert group.run(False) == ("ran", ["z", "y"])
 
 
 SEVERAL = [

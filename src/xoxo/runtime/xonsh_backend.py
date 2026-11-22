@@ -181,6 +181,7 @@ class XonshBackend:
         install_locked_waitpid()
         # xoxo's own commands: what it wrote or wrapped in xonsh's alias table
         self._own = Builtins()
+        self._aliases.mark_system()
         # xonsh's suggestions go with its message, which is replaced.
         XSH.env["SUGGEST_COMMANDS"] = False
         # Setting it by hand also stops xonsh's "For full traceback set …" line.
@@ -194,6 +195,7 @@ class XonshBackend:
 
     def define_source(self, name: str, run: Callable[[Sequence[str]], int]) -> None:
         self._own.define_source(name, run)
+        self._aliases.mark_system(name)
 
     def define_builtin(
         self,
@@ -201,6 +203,7 @@ class XonshBackend:
         run: Callable[[Sequence[str]], tuple[str | None, str | None, int]],
     ) -> None:
         self._own.define_builtin(name, run)
+        self._aliases.mark_system(name)
 
     def alias(self, name: str) -> TextAlias | FunctionAlias | None:
         return self._aliases.view(name)
@@ -235,7 +238,7 @@ class XonshBackend:
         """``command`` with its first word marked as no alias when it names a text
         alias: ``Ops`` expanded those, so one left is a program (`alias ls='ls -a'`)."""
         name = command.argv[0]
-        if self._aliases.view(name) is None:
+        if not isinstance(self._aliases.view(name), TextAlias):
             return command
         return dataclasses.replace(command, argv=(Unaliased(name), *command.argv[1:]))
 

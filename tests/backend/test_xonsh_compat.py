@@ -413,3 +413,64 @@ def test_proxy_helpers_xoxo_will_call_exist() -> None:
 
     assert callable(proxies.parse_proxy_return)
     assert callable(aliases.run_alias_by_params)
+
+
+def test_run_alias_by_params_fills_the_parameters_a_function_names() -> None:
+    from xonsh.aliases import run_alias_by_params
+
+    def f(stderr, args):  # type: ignore[no-untyped-def]
+        return (args, stderr)
+
+    assert run_alias_by_params(f, {"args": ["a"], "stderr": "E", "stdin": None}) == (
+        ["a"],
+        "E",
+    )
+
+
+@pytest.mark.parametrize(
+    ("returned", "out", "err", "status"),
+    [
+        (None, "", "", 0),
+        (3, "", "", 3),
+        ("o\n", "o\n", "", 0),
+        (("o", "e"), "o", "e\n", 0),
+        (("o", "e", 4), "o", "e\n", 4),
+        ((None, "e\n", 2), "", "e\n", 2),
+    ],
+)
+def test_parse_proxy_return_reads_the_forms_a_function_alias_returns(
+    returned: object, out: str, err: str, status: int
+) -> None:
+    import io
+
+    from xonsh.procs.proxies import parse_proxy_return
+
+    o, e = io.StringIO(), io.StringIO()
+    assert parse_proxy_return(returned, o, e) == status
+    assert (o.getvalue(), e.getvalue()) == (out, err)
+
+
+def test_xonsh_gives_a_function_alias_no_stdin_alone_and_a_file_redirected(
+    xonsh_session: XonshBackend, tmp_path: Path
+) -> None:
+    """What `FunctionAlias.call` imitates when xoxo runs the function itself."""
+    from xonsh.built_ins import XSH
+
+    from xoxo.runtime.types import Redirect
+
+    seen: list[object] = []
+
+    def probe(args, stdin):  # type: ignore[no-untyped-def]
+        seen.append(stdin)
+
+    XSH.aliases["xoxo_probe"] = probe
+    try:
+        xonsh_session.start([Command(("xoxo_probe",))], background=False).wait()
+        source = tmp_path / "in"
+        source.write_text("x")
+        redirected = Command(("xoxo_probe",), (Redirect(0, "r", str(source)),))
+        xonsh_session.start([redirected], background=False).wait()
+    finally:
+        del XSH.aliases["xoxo_probe"]
+    assert seen[0] is None
+    assert hasattr(seen[1], "read")

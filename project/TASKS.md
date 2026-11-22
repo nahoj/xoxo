@@ -46,7 +46,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 - [x] T21.3 String aliases as xoxo U: the table, compiling, command and pipeline aliases
 - [x] T21.4 List aliases run as groups
 - [x] T21.5 `alias` and `unalias`
-- [ ] T21.6 Function aliases on the main thread when alone
+- [x] T21.6 Function aliases on the main thread when alone
 - [ ] T21.7 M21's end: the docs, the PO's rows, the checks
 - [ ] T21.8 Extended globs (only if the PO picks decision 139 (b))
 - [ ] T21.9 A function stage's commands follow its streams (only if the PO picks decision 137 (c))

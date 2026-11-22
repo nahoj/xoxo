@@ -363,14 +363,17 @@ class Ops:
         stdin: object,
         bang: bool,
     ) -> Result:
-        """Run an alias of several commands as `{ L }` in the current context: its
-        name is no alias meanwhile, and the command's `NAME=value` is set for the
-        duration (A§10.8)."""
+        """Run an alias of several commands, or a function alias, as `{ L }` in the
+        current context: its name is no alias meanwhile, and the command's `NAME=value`
+        is set for the duration (A§10.8)."""
         token = RUNNING.set(RUNNING.get() | {group.name})
         try:
+            redirected = stdin is not NO_STDIN or any(
+                r.fd == 0 for r in group.redirects
+            )
             with self._temporary_env(group.env):
                 value = self.block(
-                    group.run,
+                    lambda: group.run(redirected),
                     redirects=[list(group.redirects)],
                     stdin=stdin,
                     capture=capture,

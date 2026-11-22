@@ -18,6 +18,14 @@ from tests.conftest import STATE_VARS
 pytestmark = pytest.mark.e2e
 
 
+# a function alias that says which thread runs it (T21.6)
+FUNC_THREAD = (
+    "import threading\n"
+    'def f(args): return str(threading.current_thread() is threading.main_thread()) + "\\n"\n'
+    'aliases["f"] = f\n'
+)
+
+
 # (code, expected stdout, expected exit status)
 COMMANDS = [
     ("echo hi | tr a-z A-Z", "HI\n", 0),
@@ -128,6 +136,76 @@ COMMANDS = [
     ('aliases["q"] = "exit 3"\nq\necho not-reached', "", 3),
     ('aliases["f"] = "false && true"\nf\necho after', "", 1),
     ('aliases["a"] = "echo 1; echo 2"\naliases["b"] = "a"\nb', "1\n2\n", 0),
+    # function aliases alone run on the main thread (T21.6, decision 137)
+    (FUNC_THREAD + "f", "True\n", 0),
+    (FUNC_THREAD + "x = $(f)\n@ print(x)", "True\n", 0),
+    (FUNC_THREAD + "f > o\ncat o", "True\n", 0),
+    (FUNC_THREAD + '@ "x" |$ f', "True\n", 0),
+    (FUNC_THREAD + "f | cat", "False\n", 0),
+    (FUNC_THREAD + "x = $(f | cat)\n@ print(x)", "False\n", 0),
+    (
+        'def f(args): $ sh -c "readlink /proc/self/fd/1"\naliases["f"] = f\nf > o\n'
+        "basename $(cat o)",
+        "o\n",
+        0,
+    ),  # the commands it runs follow its redirections (the file's own name)
+    (
+        "import os\ndef mkcd(args): os.makedirs(args[0]); os.chdir(args[0])\n"
+        'aliases["mkcd"] = mkcd\nmkcd d/e\nbasename $(pwd)',
+        "e\n",
+        0,
+    ),
+    ('def f(args): return None\naliases["f"] = f\nf', "", 0),
+    ('def f(args): return 3\naliases["f"] = f\nf', "", 3),
+    ('def f(args): return "out\\n"\naliases["f"] = f\nf', "out\n", 0),
+    (
+        'def f(args): return ("o\\n", "e\\n")\naliases["f"] = f\nf 2> /dev/null',
+        "o\n",
+        0,
+    ),
+    (
+        'def f(args): return ("o\\n", "e\\n", 4)\naliases["f"] = f\nf 2> /dev/null',
+        "o\n",
+        4,
+    ),
+    ('def f(args, stdin): return repr(stdin)\naliases["f"] = f\nf', "None", 0),
+    (
+        'def f(args, stdin): return stdin.read()\naliases["f"] = f\necho hi > i\nf < i',
+        "hi\n",
+        0,
+    ),
+    (
+        'def f(args, stdin): return stdin.read()\naliases["f"] = f\n@ "yo" |$ f',
+        "yo\n",
+        0,
+    ),
+    ('def f(args, stack): return repr(stack)\naliases["f"] = f\nf', "None", 0),
+    (
+        'def f(args): raise ValueError("bad")\naliases["f"] = f\n'
+        "f 2> /dev/null\necho not-reached",
+        "",
+        1,
+    ),
+    (
+        'def f(args): raise ValueError("bad")\naliases["f"] = f\n'
+        "f 2>&1 | grep -c 'Exception in thread'",
+        "0\n",
+        1,
+    ),
+    (
+        'def f(args): raise ValueError("bad")\naliases["f"] = f\n'
+        "f 2>&1 | grep -c '^ValueError: bad'",
+        "1\n",
+        0,
+    ),
+    ('def ls(args): $ ls -d @(args)\naliases["ls"] = ls\nls /', "/\n", 0),
+    ('def cd(args): print("mine", args)\naliases["cd"] = cd\ncd x', "mine ['x']\n", 0),
+    ('def f(args): $ false\naliases["f"] = f\nf 2> /dev/null\necho no', "", 1),
+    (
+        'def f(args): print(args)\naliases["f"] = f\naliases["g"] = "f 1"\ng 2',
+        "['1', '2']\n",
+        0,
+    ),
 ]
 
 
