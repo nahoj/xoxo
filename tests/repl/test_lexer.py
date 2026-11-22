@@ -10,10 +10,10 @@ from prompt_toolkit.output import DummyOutput
 from tests.fakes import FakeBackend, FakeSources
 from xoxo.completion.engine import Engine
 from xoxo.config import config
+from xoxo.repl.completer import session_completer
+from xoxo.repl.lexer import DEFAULT_STYLE, XoxoLexer, make_style
+from xoxo.repl.loop import Repl
 from xoxo.runtime import Session
-from xoxo.shell.completer import session_completer
-from xoxo.shell.lexer import DEFAULT_STYLE, XoxoLexer, make_style
-from xoxo.shell.repl import Repl
 from xoxo.syntax.scan_cache import ScanCache
 
 
@@ -102,7 +102,7 @@ def test_the_fragments_of_every_line_rebuild_the_text() -> None:
 
 
 def counting_spans(monkeypatch: pytest.MonkeyPatch) -> list[tuple[int, int]]:
-    import xoxo.shell.lexer as lexer_module
+    import xoxo.repl.lexer as lexer_module
 
     calls: list[tuple[int, int]] = []
     real = lexer_module.spans

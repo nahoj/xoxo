@@ -10,8 +10,8 @@ import pytest
 
 from tests.fakes import FakeBackend
 from xoxo.config import Config, config, rc_path
+from xoxo.interpreter import startup
 from xoxo.runtime import Session
-from xoxo.shell import startup
 
 
 @pytest.fixture(autouse=True)

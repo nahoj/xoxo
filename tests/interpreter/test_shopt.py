@@ -3,7 +3,7 @@
 import pytest
 
 from xoxo.config import Config
-from xoxo.shell.shopt import Shopt, option_names
+from xoxo.interpreter.shopt import Shopt, option_names
 
 
 def make() -> tuple[Shopt, Config]:

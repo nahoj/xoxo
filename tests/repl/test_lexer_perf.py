@@ -11,7 +11,7 @@ from prompt_toolkit.document import Document
 
 from tests.cases import mixed_text
 from tests.syntax.test_scanner_perf import p99_ms
-from xoxo.shell.lexer import XoxoLexer
+from xoxo.repl.lexer import XoxoLexer
 from xoxo.syntax.scan_cache import ScanCache
 
 pytestmark = pytest.mark.perf

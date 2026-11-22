@@ -9,13 +9,13 @@ from types import FrameType
 
 from xoxo.compiler import abi
 from xoxo.config import config, rc_path
+from xoxo.interpreter.colors import print_tokens
+from xoxo.interpreter.execute import open_script, run_source, source_file, source_xoxo
+from xoxo.interpreter.shopt import Shopt
 from xoxo.runtime import Session
 from xoxo.runtime.at_session import AtSession
 from xoxo.runtime.types import Result
 from xoxo.runtime.xonsh_backend import XonshBackend
-from xoxo.shell.colors import print_tokens
-from xoxo.shell.execute import open_script, run_source, source_file, source_xoxo
-from xoxo.shell.shopt import Shopt
 
 
 def start_session(*, interactive: bool, rc: bool) -> Session:

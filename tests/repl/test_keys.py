@@ -9,7 +9,7 @@ from prompt_toolkit.buffer import Buffer, CompletionState
 from prompt_toolkit.completion import CompleteEvent, Completer, Completion
 from prompt_toolkit.document import Document
 
-from xoxo.shell.keys import (
+from xoxo.repl.keys import (
     SHIFT_ENTER,
     _Question,
     handle_enter,

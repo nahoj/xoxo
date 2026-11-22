@@ -21,15 +21,15 @@ from prompt_toolkit.output import Output
 from prompt_toolkit.shortcuts import CompleteStyle
 
 from xoxo.config import config
+from xoxo.interpreter.execute import run_source
+from xoxo.repl.completer import LazyCompleter, session_completer
+from xoxo.repl.hooks import CommandHooks
+from xoxo.repl.keys import MODIFY_OTHER_KEYS_OFF, MODIFY_OTHER_KEYS_ON, make_bindings
+from xoxo.repl.lexer import XoxoLexer, make_style
+from xoxo.repl.prompt import PromptState, prompt_text
 from xoxo.runtime import Session
 from xoxo.runtime.convert import exit_status
 from xoxo.runtime.types import Result
-from xoxo.shell.completer import LazyCompleter, session_completer
-from xoxo.shell.execute import run_source
-from xoxo.shell.hooks import CommandHooks
-from xoxo.shell.keys import MODIFY_OTHER_KEYS_OFF, MODIFY_OTHER_KEYS_ON, make_bindings
-from xoxo.shell.lexer import XoxoLexer, make_style
-from xoxo.shell.prompt import PromptState, prompt_text
 from xoxo.syntax import SourceFile, split_margin
 from xoxo.syntax.scan_cache import ScanCache
 

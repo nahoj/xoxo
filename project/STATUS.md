@@ -10,6 +10,7 @@ Since you left (review of T19.0a–d, 2026-11-22):
 
 - `uv run python tools/gen_docs.py --pending` lists every doc section and `../docs/differences_from_xonsh.toml` row tagged `[open]` or `[agent]`. To approve one, change its tag to `[PO]`. Count today: 57 (4 `[open]`, 53 `[agent]`).
 - Still open: decisions 85, 67.
+- Decision 122 (yes, light): the pre-commit hook you installed today pinned ruff 0.8.6 and mypy 1.14.1 from T1.1, so it rejected code no task touched. It now runs the locked ruff and mypy through `uv run`, as CI does. To undo it, restore the mirror repos with current `rev`s.
 - Interims you may change: the six reason names of `../docs/differences_from_xonsh.toml` (107); the four tags (108).
 - Optional: atuin's xonsh script never keeps an inherited `$ATUIN_SESSION` (it compares a str `$ATUIN_SHLVL` with xonsh's int `$SHLVL`; xonsh has the same bug). Options: (a) leave it (interim); (b) report it to atuin. Nothing in xoxo depends on it.
 - By hand: scenario 11 of `../tests/e2e/README.md` (toolbar markers) in a real terminal, `ls {a,b}/x⇥` (bottom line: "not completed after a closed `{…}`"), and Shift+Enter in your own terminal.

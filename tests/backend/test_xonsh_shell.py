@@ -10,8 +10,8 @@ from pygments.token import Token
 from xonsh.built_ins import XSH
 from xonsh.tools import format_color, print_color
 
+from xoxo.interpreter.colors import print_tokens
 from xoxo.runtime.xonsh_backend import XonshBackend
-from xoxo.shell.colors import print_tokens
 
 TOKENS = [(Token.Color.PURPLE, "f.xo"), (Token.Text, ":"), (Token.Name.Builtin, "echo")]
 

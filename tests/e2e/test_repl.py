@@ -12,11 +12,11 @@ import pytest
 from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.output import DummyOutput
 
+from xoxo.interpreter.execute import source_file, source_xoxo
+from xoxo.repl import loop as repl_module
+from xoxo.repl.loop import Repl
 from xoxo.runtime import Session
 from xoxo.runtime.xonsh_backend import XonshBackend
-from xoxo.shell import repl as repl_module
-from xoxo.shell.execute import source_file, source_xoxo
-from xoxo.shell.repl import Repl
 from xoxo.syntax import SourceFile
 
 pytestmark = pytest.mark.e2e
@@ -517,7 +517,7 @@ def test_rc_names_are_usable_at_the_prompt(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from xoxo.shell.startup import _run_rc
+    from xoxo.interpreter.startup import _run_rc
 
     (tmp_path / "xoxo").mkdir()
     (tmp_path / "xoxo" / "rc.xo").write_text(
@@ -594,7 +594,7 @@ def test_a_prompt_that_runs_commands_keeps_the_status(
     from dataclasses import replace
 
     from xoxo.config import config
-    from xoxo.shell.execute import run_source
+    from xoxo.interpreter.execute import run_source
 
     saved = replace(config)
     shell, pipe = repl
@@ -937,8 +937,8 @@ def test_tab_on_an_empty_command_name_asks_first(
 ) -> None:
     """T7.4 on the real session: the question shows, `n` leaves the line alone."""
     from xoxo.completion.engine import Engine
-    from xoxo.completion.ptk import XoxoCompleter
-    from xoxo.shell.sources import SessionSources
+    from xoxo.interpreter.sources import SessionSources
+    from xoxo.repl.completer import XoxoCompleter
 
     completer = XoxoCompleter(Engine(SessionSources(session)))
     with create_pipe_input() as pipe:

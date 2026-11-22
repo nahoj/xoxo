@@ -2,7 +2,7 @@
 
 import pytest
 
-from xoxo.shell.execute import decode_source
+from xoxo.interpreter.execute import decode_source
 
 
 def test_valid_text_is_a_source_file() -> None:

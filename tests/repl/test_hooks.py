@@ -8,10 +8,10 @@ from prompt_toolkit.output import DummyOutput
 
 from tests.fakes import FakeBackend
 from xoxo.config import config
+from xoxo.repl.hooks import CommandHooks
+from xoxo.repl.loop import Repl
 from xoxo.runtime import Session
 from xoxo.runtime.types import Result
-from xoxo.shell.hooks import CommandHooks
-from xoxo.shell.repl import Repl
 
 ENTER, CTRL_C, CTRL_D = "\r", "\x03", "\x04"
 
@@ -160,7 +160,7 @@ def test_a_hook_added_at_the_prompt_counts_from_the_next_input() -> None:
 
 
 def test_scripts_and_the_rc_file_call_no_hook(tmp_path: Any) -> None:
-    from xoxo.shell.execute import run_source
+    from xoxo.interpreter.execute import run_source
     from xoxo.syntax import SourceFile
 
     events: list[tuple[Any, ...]] = []
@@ -222,7 +222,7 @@ def test_on_ptk_create_is_fired_once_with_xonshs_names() -> None:
 
 
 def test_scripts_and_the_rc_file_fire_no_event() -> None:
-    from xoxo.shell.execute import run_source
+    from xoxo.interpreter.execute import run_source
     from xoxo.syntax import SourceFile
 
     backend = FakeBackend()

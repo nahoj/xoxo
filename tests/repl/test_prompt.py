@@ -8,9 +8,9 @@ from prompt_toolkit.formatted_text import to_formatted_text
 
 from tests.fakes import FakeBackend
 from xoxo.config import config
+from xoxo.interpreter.execute import run_source
+from xoxo.repl import prompt
 from xoxo.runtime import Session
-from xoxo.shell import prompt
-from xoxo.shell.execute import run_source
 from xoxo.syntax import SourceFile
 
 

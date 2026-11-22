@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 
 from tests.fakes import FakeBackend
+from xoxo.interpreter.sources import SessionSources
 from xoxo.runtime import Session
-from xoxo.shell.sources import SessionSources
 
 
 def fake_session() -> tuple[FakeBackend, Session]:

@@ -181,8 +181,8 @@ class XonshBackend:
 
     def set_color_printer(self, render: Render) -> None:
         """Let xonsh print coloured text (``trace``, ``xontrib list``): ``render`` is
-        ``xoxo.shell.colors.print_tokens``. Without it, xonsh prints a token list's
-        ``repr``."""
+        ``xoxo.interpreter.colors.print_tokens``. Without it, xonsh prints a token
+        list's ``repr``."""
         install(render)
 
     def define_source(self, name: str, run: Callable[[Sequence[str]], int]) -> None:

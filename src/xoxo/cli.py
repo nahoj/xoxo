@@ -57,7 +57,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         options = parser.parse_args(sys.argv[1:] if argv is None else argv)
         return _run(parser, options)
     except KeyboardInterrupt:  # before `guarded` or the REPL's loop took over
-        from xoxo.shell.execute import interrupted
+        from xoxo.interpreter.execute import interrupted
 
         interrupted(None)
 
@@ -70,9 +70,9 @@ def _catch_sigint() -> None:
 
 
 def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
-    from xoxo.shell.complete import complete_json
-    from xoxo.shell.execute import guarded, run_file, run_source, run_stdin
-    from xoxo.shell.startup import start_session
+    from xoxo.interpreter.complete import complete_json
+    from xoxo.interpreter.execute import guarded, run_file, run_source, run_stdin
+    from xoxo.interpreter.startup import start_session
     from xoxo.syntax import SourceFile
 
     if options.complete is not None:
@@ -101,9 +101,9 @@ def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
 
 
 def _dump(options: argparse.Namespace) -> int:
-    from xoxo.shell.dump import Stage, dump
-    from xoxo.shell.errors import report
-    from xoxo.shell.execute import open_script
+    from xoxo.interpreter.dump import Stage, dump
+    from xoxo.interpreter.errors import report
+    from xoxo.interpreter.execute import open_script
     from xoxo.syntax import SourceFile, XoxoSyntaxError
 
     src: SourceFile | None
@@ -122,9 +122,9 @@ def _dump(options: argparse.Namespace) -> int:
 
 
 def _repl(options: argparse.Namespace) -> int:
-    from xoxo.shell.execute import exit_status
-    from xoxo.shell.repl import Repl
-    from xoxo.shell.startup import start_session
+    from xoxo.interpreter.execute import exit_status
+    from xoxo.interpreter.startup import start_session
+    from xoxo.repl.loop import Repl
 
     _catch_sigint()  # rc.xo may create the temp dir: `start_session` cleans on ^C
     try:

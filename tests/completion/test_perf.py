@@ -1,6 +1,6 @@
 """Latency budgets F2, F3 and F5 of A§13.8. Run with `pytest -m perf`.
 
-F6 (keys typed during a slow provider) is in ``tests/shell/test_completion.py`` and F7
+F6 (keys typed during a slow provider) is in ``tests/repl/test_completion.py`` and F7
 (only routed providers run) in ``tests/completion/test_routes.py``: they check
 behaviour, not time. Thresholds are three times the budgets (study §4.8).
 """
@@ -181,8 +181,8 @@ def test_f5_the_first_prompt_is_fast_with_a_big_history(tmp_path: Path) -> None:
     from prompt_toolkit.output import DummyOutput
 
     from tests.fakes import FakeBackend
+    from xoxo.repl.loop import Repl
     from xoxo.runtime import Session
-    from xoxo.shell.repl import Repl
 
     path = tmp_path / "history"
     entries = (

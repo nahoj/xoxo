@@ -4,10 +4,10 @@ from pathlib import Path
 import pytest
 
 from tests.fakes import FakeBackend
+from xoxo.interpreter.execute import run_file, run_source, source_file, source_xoxo
 from xoxo.runtime import Session
 from xoxo.runtime.convert import exit_status
 from xoxo.runtime.types import Command
-from xoxo.shell.execute import run_file, run_source, source_file, source_xoxo
 from xoxo.syntax import SourceFile
 
 

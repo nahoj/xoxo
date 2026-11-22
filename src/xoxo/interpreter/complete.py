@@ -6,8 +6,8 @@ For debugging and for tests: it runs the engine over a real session, without a R
 import json
 from dataclasses import asdict, fields, is_dataclass
 
-from xoxo.shell.sources import SessionSources
-from xoxo.shell.startup import start_session
+from xoxo.interpreter.sources import SessionSources
+from xoxo.interpreter.startup import start_session
 
 
 def complete_json(text: str, cursor: int | None) -> str:

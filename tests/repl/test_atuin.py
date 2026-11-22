@@ -17,9 +17,9 @@ from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.output import DummyOutput
 from xonsh.built_ins import XSH
 
+from xoxo.repl.loop import Repl
 from xoxo.runtime import Session
 from xoxo.runtime.xonsh_backend import XonshBackend
-from xoxo.shell.repl import Repl
 
 pytestmark = [
     pytest.mark.e2e,

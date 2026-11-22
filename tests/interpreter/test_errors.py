@@ -6,11 +6,11 @@ from pathlib import Path
 import pytest
 
 from tests.fakes import FakeBackend
+from xoxo.interpreter.errors import _innermost_source_position
+from xoxo.interpreter.execute import run_source
 from xoxo.runtime import Session
 from xoxo.runtime.session import DefaultOptions
 from xoxo.runtime.types import RedirectError
-from xoxo.shell.errors import _innermost_source_position
-from xoxo.shell.execute import run_source
 from xoxo.syntax import SourceFile
 
 

@@ -8,9 +8,9 @@ from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.output import DummyOutput
 
 from tests.fakes import FakeBackend, FakeProc
+from xoxo.repl.loop import Repl
 from xoxo.runtime import Session
 from xoxo.runtime.types import Command
-from xoxo.shell.repl import Repl
 
 
 class InterruptedOnce(FakeBackend):

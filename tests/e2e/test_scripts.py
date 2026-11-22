@@ -844,7 +844,7 @@ def died_in_pythons_start(
     raised in a weakref callback ("Exception ignored", status 0): that is Python's
     start too while ``session_started`` is false, since the entry module leaves SIGINT
     at its default action until `start_session` has returned (T14.0a), and a lost ^C
-    after it is a bug. ``session_started``: `xoxo.shell.startup` was imported (the
+    after it is a bug. ``session_started``: `xoxo.interpreter.startup` was imported (the
     `import time:` lines of ``PYTHONPROFILEIMPORTTIME``)."""
     import xoxo
 
@@ -904,7 +904,9 @@ def test_ctrl_c_at_startup_is_a_silent_sigint_death(
         out, raw = shell.communicate(timeout=30)
         lines = raw.splitlines(keepends=True)
         err = "".join(line for line in lines if not line.startswith("import time:"))
-        started = any(line.rstrip().endswith("| xoxo.shell.startup") for line in lines)
+        started = any(
+            line.rstrip().endswith("| xoxo.interpreter.startup") for line in lines
+        )
         if attempts == _STARTUP_ATTEMPTS or not died_in_pythons_start(
             shell.returncode, err, session_started=started
         ):

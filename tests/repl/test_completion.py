@@ -16,12 +16,11 @@ from xoxo.completion import routes
 from xoxo.completion.contexts import CmdName, Context
 from xoxo.completion.engine import Engine
 from xoxo.completion.providers import carapace
-from xoxo.completion.ptk import XoxoCompleter
 from xoxo.completion.results import Candidate, ProviderResult
 from xoxo.completion.sources import Sources
+from xoxo.repl.completer import LazyCompleter, XoxoCompleter
+from xoxo.repl.loop import Repl
 from xoxo.runtime import Session
-from xoxo.shell.completer import LazyCompleter
-from xoxo.shell.repl import Repl
 from xoxo.syntax.keywords import STATEMENT_KEYWORDS
 
 TAB, ENTER, CTRL_D, CTRL_U = "\t", "\r", "\x04", "\x15"

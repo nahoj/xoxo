@@ -8,11 +8,11 @@ from pathlib import Path
 from typing import NoReturn
 
 from xoxo.compiler import compile_xoxo
+from xoxo.interpreter.errors import report
+from xoxo.interpreter.source_language import Language, language_of
 from xoxo.runtime import Session
 from xoxo.runtime.convert import exit_status
 from xoxo.runtime.types import Command, CommandError, Result
-from xoxo.shell.errors import report
-from xoxo.shell.source_language import Language, language_of
 from xoxo.syntax import SourceFile, XoxoSyntaxError
 
 __all__ = [  # for `cli`
