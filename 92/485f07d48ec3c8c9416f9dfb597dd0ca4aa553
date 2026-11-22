@@ -1,0 +1,43 @@
+tests/test_layers.py
+  s_f6187c33ad6035::t_f7c7a2dcdfdddb 57-65,83-84
+  s_f6187c33ad6035::t_ff6722b6d1d3d9 54-56,87-89,145-148,205-221
+src/xoxo/lsp/__init__.py
+  s_f6187c33ad6035::t_f7c7a2dcdfdddb 1-7
+project/ARCHITECTURE.md
+  s_f6187c33ad6035::t_d888c1ce952736 205,238,316,1447-1448,1453
+  s_f6187c33ad6035::t_92575fbc0ee900 317-318
+pyproject.toml
+  s_f6187c33ad6035::t_ff48d25115bd6b 19-21,24,34
+project/TASKS.md
+  s_f6187c33ad6035::t_92575fbc0ee900 47
+src/xoxo/lsp/documents.py
+  s_f6187c33ad6035::t_f7c7a2dcdfdddb 1-2,4-8,10-22
+  s_f6187c33ad6035::t_ca91fc718a8259 3,9
+src/xoxo/lsp/__main__.py
+  s_f6187c33ad6035::t_ff6722b6d1d3d9 20-22
+  s_f6187c33ad6035::t_f7c7a2dcdfdddb 1-19,23-37
+src/xoxo/lsp/server.py
+  s_f6187c33ad6035::t_f7c7a2dcdfdddb 1-20,24-33,35-60
+  s_f6187c33ad6035::t_ff6722b6d1d3d9 21-23
+  s_f6187c33ad6035::t_1655ec3872ca9a 34
+tests/e2e/test_lsp.py
+  s_f6187c33ad6035::t_5578a51be5a56d 1-113
+uv.lock
+  s_f6187c33ad6035::t_6fde7b9180f450 77-85,95-107,338-350,490-503,708-712,721,729,733,743
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "92485f07d48ec3c8c9416f9dfb597dd0ca4aa553",
+  "prompts": {},
+  "sessions": {
+    "s_f6187c33ad6035": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec78067b-8e6c-4891-ad25-1146b5a99e16",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
