@@ -117,6 +117,9 @@ _OPERAND_FOLLOWS = frozenset(
     {Tok.OPEN_P, Tok.DECORATOR_AT, Tok.PY_OPEN, Tok.VPIPE, Tok.LPIPE}
 )
 _VALUE_WORDS = frozenset({"True", "False", "None"})
+# Soft keywords after which an operand starts (`match @.x:`); not
+# `keyword.issoftkeyword`, which has `_` and `type` (`_ @.5` is a matmul).
+_SOFT_OPENERS = frozenset({"match", "case"})
 
 
 def session(state: ScanState, frame: PFrame, pos: int) -> bool:
@@ -143,6 +146,8 @@ def _operand_starts(frame: PFrame) -> bool:
     if after is not Tok.PY:
         return False  # an operand ends there: a name, a string, a bracket, a form
     if word.isidentifier():
+        if word in _SOFT_OPENERS:
+            return True
         return keyword.iskeyword(word) and word not in _VALUE_WORDS
     return word != "..." and not word[:1].isdigit() and not word.startswith(".")
 

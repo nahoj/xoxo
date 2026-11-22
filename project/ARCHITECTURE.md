@@ -898,11 +898,11 @@ spec).
   one `SESSION` token for the `@`; the `.` and the name stay `PY` text (T16.1, S§6.5).
   "Where an operand starts" is read from the token before (`PFrame.after`): none (the
   start of a region or a bracket), `@ `, a decorator's `@`, `(`, `[`, `{`, a value pipe,
-  a Python operator, or a keyword other than `True`, `False`, `None`. After a name, a
+  a Python operator, a keyword other than `True`, `False`, `None`, or `match`/`case`
+  (soft keywords, taken by their text; not `_` or `type`). After a name, a
   number, a string, a closing bracket, `...`, a `$NAME` or another form, `@` stays the
   matrix product (`a @.5`). `$NAME` and `@.` in an f-string field are scanned as forms.
-  Left by M16 (T17.0a, planned): `match` and `case` are soft keywords, so
-  `match @.env.get('X'):` reads a matmul; T17.0a takes them as keywords here.
+  `match @.env.get('X'):` is an object (T17.0a); `match @.5` and `match @ x` stay Python's.
 - `=>`: recognized and reported "arrow lambdas: not implemented yet" (§18).
 
 ### 7.5 U text

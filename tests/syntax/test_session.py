@@ -21,6 +21,8 @@ OBJECT = [
     ("@ x |> @.imp.json.loads", "STMT_P OPEN_P[@] PY[x] VPIPE[|>] SESSION[@] PY[.] PY[imp] PY[.] PY[json] PY[.] PY[loads]"),
     ("@ f(a)[@.i]", "STMT_P OPEN_P[@] PY[f] PY_OPEN[(] PY[a] PY_CLOSE[)] PY_OPEN[[] SESSION[@] PY[.] PY[i] PY_CLOSE[]]"),
     ("echo @(@.env['X'])", "STMT_U W_TEXT[echo] PSUBST_OPEN[@(] SESSION[@] PY[.] PY[env] PY_OPEN[[] PY_STR['X'] PY_CLOSE[]] CLOSE[)]"),
+    ("match @.env.get('X'):", "STMT_P PY[match] SESSION[@] PY[.] PY[env] PY[.] PY[get] PY_OPEN[(] PY_STR['X'] PY_CLOSE[)] HEADER_COLON[:]"),
+    ("case @.env.X:", "STMT_P PY[case] SESSION[@] PY[.] PY[env] PY[.] PY[X] HEADER_COLON[:]"),
     ("@.", "STMT_P SESSION[@] PY[.]"),  # a name may follow: completion
 ]  # fmt: skip
 
@@ -39,6 +41,7 @@ MATMUL = [
     "@ 1 @.5",
     "@ 'a' @.5",
     "@ $X @.5",
+    "@ _ @.5",  # `_` is a soft keyword too, but not an operator
     "@ a @.b",  # not an object: the operand `a` is before it
 ]
 

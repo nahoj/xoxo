@@ -370,6 +370,15 @@ def test_script_file(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-d
     assert (done.stdout, done.returncode) == ("one\nTWO\n", 1), done.stderr
 
 
+def test_match_on_the_session_object(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    script = tmp_path / "m.xo"
+    script.write_text(
+        "match @.env.get('NOPE_X'):\n    case None:\n        print('unset')\n"
+    )
+    done = xoxo(str(script))
+    assert (done.stdout, done.returncode) == ("unset\n", 0), done.stderr
+
+
 def test_script_syntax_error_names_the_file(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
     script = tmp_path / "bad.xo"
     script.write_text("echo ok\n{ a; }\n")

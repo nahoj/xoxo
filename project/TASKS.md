@@ -598,7 +598,7 @@ only. The three are independent; one session can take them in order. T16.1 start
 
 ## M17
 
-- [ ] T17.0a M16 review fixes: `@.` after `match` and `case`
+- [x] T17.0a M16 review fixes: `@.` after `match` and `case`
 - [ ] T17.0b M16 review fixes: `@.imp`'s module passes for the module
 - [ ] T17.0c M16 review fixes: `@.env[name]` of an unset name is xoxo's `KeyError`
 - [ ] T17.0d M16 review fixes: `@.env` and `@.imp` are properties, as `@.lastcmd`
