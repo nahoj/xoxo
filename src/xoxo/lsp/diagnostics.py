@@ -5,6 +5,7 @@ Nothing here knows pygls: the server converts and publishes.
 """
 
 import asyncio
+import logging
 import os
 from collections.abc import Callable, Mapping
 from concurrent.futures import Executor
@@ -95,9 +96,16 @@ class CheckScheduler:
             return
         version = document.version
         snapshot = Document(document.uri, document.name, document.text, version)
-        compiled = await asyncio.get_running_loop().run_in_executor(
-            self._executor, compile_check, snapshot
-        )
+        compiled: Diagnostic | None
+        try:
+            compiled = await asyncio.get_running_loop().run_in_executor(
+                self._executor, compile_check, snapshot
+            )
+        except Exception as error:  # not BaseException: CancelledError must cancel
+            logging.getLogger(__name__).warning(
+                "compile check of %s failed: %s: %s", uri, type(error).__name__, error
+            )
+            compiled = None
         current = self._documents.get(uri)
         if current is None or current.version != version:
             return  # a newer text has its own check

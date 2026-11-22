@@ -159,3 +159,43 @@ def test_the_delay_is_a_constant(monkeypatch: pytest.MonkeyPatch) -> None:
         return time.monotonic() - begin
 
     assert asyncio.run(scenario()) < 2
+
+
+def test_a_check_that_raises_is_logged_and_counts_as_none(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def failing(document: Document) -> Diagnostic | None:
+        raise RecursionError("too deep")
+
+    monkeypatch.setattr(diagnostics, "compile_check", failing)
+
+    async def scenario() -> Probe:
+        probe = Probe()
+        probe.scheduler.start(URI, 0)
+        await asyncio.sleep(0.3)
+        return probe
+
+    with caplog.at_level("WARNING"):
+        probe = asyncio.run(scenario())
+    document = probe.documents[URI]
+    assert probe.published == [(1, scanner_diagnostics(document.scan()))]
+    warnings = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert len(warnings) == 1
+    assert "RecursionError" in warnings[0].getMessage()
+
+
+def test_the_real_check_of_200_nested_parentheses() -> None:
+    errors: list[dict[str, object]] = []
+
+    async def scenario() -> Probe:
+        asyncio.get_running_loop().set_exception_handler(
+            lambda loop, context: errors.append(context)
+        )
+        probe = Probe("(" * 200 + ")" * 200 + "\n")
+        probe.scheduler.start(URI, 0)
+        await asyncio.sleep(1)
+        return probe
+
+    probe = asyncio.run(scenario())
+    assert len(probe.published) == 1
+    assert errors == []
