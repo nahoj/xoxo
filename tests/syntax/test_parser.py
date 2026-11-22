@@ -5,6 +5,7 @@ import pytest
 from xoxo.syntax import Mode, SourceFile, Span, XoxoSyntaxError, nodes, parse
 from xoxo.syntax import parser as parser_module
 from xoxo.syntax.nodes import Lit, Word
+from xoxo.syntax.scanner import scan
 from xoxo.syntax.sexpr import sexpr
 from xoxo.syntax.tokens import Mode as TokMode
 from xoxo.syntax.tokens import ScanResult, Tok, Token
@@ -74,6 +75,7 @@ ERRORS = [
     ("{ a; b", "unclosed `{`", (0, 1)),
     ("{ a; }}", "unmatched `}`", (6, 7)),
     ("echo $( { a ) }", "unexpected `)`", (12, 13)),  # not the `)` of `$(`
+    ("x = f(${ a | b ) })", "unexpected `)`", (15, 16)),
     ("x = f(${ a ) })", "unexpected `)`", (11, 12)),
     ("{ }", "missing command", (0, 3)),
     ("{;}", "unclosed `{`", (0, 1)),  # a group needs a space after `{`
@@ -134,7 +136,6 @@ ERRORS = [
         "missing command before `&&`",
         (0, 2),
     ),  # the scanner starts no U statement
-    ("{1} @( \\\n![-o  it ) not ", "unexpected `not`", (20, 23)),  # no token kind names
     ("@( |$  a ; it $( ]", "unmatched `]`", (17, 18)),  # the scanner's error first
     ("a && && b", "missing command after `&&`", (2, 4)),
     ("a && @ x && b", "`@ X` must be the last operand", (9, 11)),
@@ -641,7 +642,17 @@ FORM_ERRORS = [
     ("x = ![ls", "unclosed `![`", None, (4, 6)),
     ("x = !(ls", "unclosed `!(`", None, (4, 6)),
     ("x = !()", "missing command", None, (4, 7)),
-    ("x = ![ls )", "unexpected `)`", None, (9, 10)),
+    ("x = ![ls )", "unexpected `)`", "`![…]` ends at `]`", (9, 10)),
+    ("x = f(![a )])", "unexpected `)`", "`![…]` ends at `]`", (10, 11)),
+    ("x = f(![a | b )])", "unexpected `)`", "`![…]` ends at `]`", (14, 15)),
+    ("x = f(![a && b )])", "unexpected `)`", "`![…]` ends at `]`", (15, 16)),
+    ("x = f(![a; b )])", "unexpected `)`", "`![…]` ends at `]`", (13, 14)),
+    ("x = (![a )])", "unexpected `)`", "`![…]` ends at `]`", (9, 10)),
+    ("x = ![a )]", "unexpected `)`", "`![…]` ends at `]`", (8, 9)),
+    ("x = [![a )]]", "unexpected `)`", "`![…]` ends at `]`", (9, 10)),
+    ("x = {1: ![a )]}", "unexpected `)`", "`![…]` ends at `]`", (12, 13)),
+    ("![a )]", "unexpected `)`", "`![…]` ends at `]`", (4, 5)),
+    ("x = f(![a\n)])", "unexpected `)`", "`![…]` ends at `]`", (10, 11)),
 ]  # fmt: skip
 
 
@@ -1071,3 +1082,17 @@ def test_the_error_that_starts_first_is_raised() -> None:
 def test_the_first_nesting_diagnostic_is_an_error() -> None:
     with pytest.raises(XoxoSyntaxError, match="has its `else` already"):
         p("if a: x() else: y()\nelse: z()")
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["x = f(![a] )", "x = f($(a ))", "x = f(![ls @(g( 1 ))])"],
+)
+def test_a_paren_that_belongs_to_a_form_below_is_not_an_error(text: str) -> None:
+    parse(SourceFile("t", text))
+
+
+@pytest.mark.parametrize("text", ["x = f(![a )])", "x = f(![a | b )])", "x = (![a )])"])
+def test_a_stray_paren_in_a_capture_is_one_diagnostic(text: str) -> None:
+    errors = [t for t in scan(SourceFile("t", text)).tokens if t.kind is Tok.ERROR]
+    assert len(errors) == 1

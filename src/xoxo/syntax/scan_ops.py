@@ -168,7 +168,11 @@ def _close(state: ScanState, frame: UListFrame, pos: int) -> None:
     if frame.paren_closed:
         state.pop()
         state.emit(Tok.CLOSE, pos, pos + 1, state.mode_of(state.top))
-    elif frame.opener in BRACE_OPENERS:  # not the `$(` around: `$( { a ) }`
+        return
+    owner = frame.opener if frame.delimited else state.form_below()
+    if owner is Tok.RESULT_OPEN:  # `f(![a )])`: not the `)` of `f(`
+        state.error(pos, pos + 1, "unexpected `)`", "`![…]` ends at `]`")
+    elif owner in BRACE_OPENERS:  # not the `$(` around: `$( { a ) }`
         state.error(pos, pos + 1, "unexpected `)`", "`{ … }` and `${ … }` end at `}`")
     elif state.paren_closes_below():
         state.pop()  # the `)` belongs to a form below

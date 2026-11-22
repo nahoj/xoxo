@@ -6,7 +6,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 ## State
 
-- M1–M20 are done and reviewed. M21: T21.0a–c done; the PO's notes of 2026-11-22 (glob classes and wcmatch, `)` inside `![`, aliases) are designed in `project/notes/2026-11-22_aliases-globs-design.md` (decisions 135–140, SPEC §5.1, §5.3, §13.1, A§10.8) and planned below as T21.1–T21.7, in that order, two or three per session (T21.1 and T21.2 touch the scanner: run seeds 1–6 and `-m perf` after each).
+- M1–M20 are done and reviewed. M21: T21.0a–c and T21.1 done; the PO's notes of 2026-11-22 (glob classes and wcmatch, `)` inside `![`, aliases) are designed in `project/notes/2026-11-22_aliases-globs-design.md` (decisions 135–140, SPEC §5.1, §5.3, §13.1, A§10.8) and planned below as T21.1–T21.7, in that order, two or three per session (T21.1 and T21.2 touch the scanner: run seeds 1–6 and `-m perf` after each).
 - Waiting on the PO, built with their interims meanwhile: 135 (a list alias in a pipeline is an error; list words literal; the session's namespace), 137 (a function alias alone on the main thread), 138 (the option names, `globfollow` on), 139 (no extended globs). T21.8 and T21.9 run only on an answer. Older: decisions 85, 67 and `uv run python tools/gen_docs.py --pending`.
 
 ## Conventions for implementers
@@ -41,7 +41,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 - [x] T21.0b M20 review fixes: the compile error stays in the at-once list while it lies before the edit
 - [x] T21.0c M20 review fixes: a compile check that raises is logged and counts as no error
 - [x] T21.D Design: aliases, bash glob classes and wcmatch, `)` inside `![` (`notes/2026-11-22_aliases-globs-design.md`, decisions 135–140)
-- [ ] T21.1 `)` inside `![` is "unexpected `)`" at the `)`
+- [x] T21.1 `)` inside `![` is "unexpected `)`" at the `)`
 - [ ] T21.2 Globbing through wcmatch: bash's classes, `globfollow`, `dotglob`, `nocaseglob`
 - [ ] T21.3 String aliases as xoxo U: the table, compiling, command and pipeline aliases
 - [ ] T21.4 List aliases run as groups

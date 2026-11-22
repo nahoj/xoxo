@@ -162,13 +162,13 @@ class ScanState:
 
     def bracket_closes_below(self) -> bool:
         """Whether a `]` would end a frame below the top one: the `![` around it."""
-        return self._form_below() is Tok.RESULT_OPEN
+        return self.form_below() is Tok.RESULT_OPEN
 
     def brace_closes_below(self) -> bool:
         """Whether a `}` would end a frame below the top one: `{ L }` or `${ L }`."""
-        return self._form_below() in BRACE_OPENERS
+        return self.form_below() in BRACE_OPENERS
 
-    def _form_below(self) -> Tok | None:
+    def form_below(self) -> Tok | None:
         """The opener of the nearest form below the top frame that only its closer
         ends (None for a bracket of Python text or `@(`)."""
         for f in reversed(self.stack[:-1]):
@@ -189,7 +189,7 @@ class ScanState:
         elif frame.opener is Tok.STMT_U:
             return False
         else:
-            opener = self._form_below()
+            opener = self.form_below()
         if char == "]":
             return opener is Tok.RESULT_OPEN
         return opener in BRACE_OPENERS
