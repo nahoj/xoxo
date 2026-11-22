@@ -81,4 +81,5 @@ def test_a_closed_group_is_closed_as_bracex_expands_it(text: str) -> None:
     word = "{" + text + "}/x"
     source = "ls " + word
     found = braces.alternative(source, _word_tokens(word), len(source))
-    assert (found is braces.Closed) == (len(bracex.expand(word)) > 1)
+    # An expansion is any change bracex makes: `{1..1}/x` is the one word `1/x` (bash too).
+    assert (found is braces.Closed) == (bracex.expand(word) != [word])

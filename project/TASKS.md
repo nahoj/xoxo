@@ -6,8 +6,8 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 ## State
 
-- M1–M18 are done and reviewed. M18 was reviewed on 2026-11-22 and accepted; its fixes are T19.0a–d.
-- Next: T19.1 (the PO, 2026-11-22: `shell` becomes `interpreter` and `repl`). Then M20 (the PO, 2026-11-22: a language server), starting with its design task T20.1.
+- M1–M18 are done and reviewed. M19's T19.0a–d (the M18 fixes) were reviewed on 2026-11-22 and accepted; that review's fix is T20.0a. M19 stays open for T19.1, which the PO added during that review; M19's closing review comes after T19.1.
+- Next: T19.1 (the PO, 2026-11-22: `shell` becomes `interpreter` and `repl`). Then M20 (the PO, 2026-11-22: a language server): T20.0a first, then its design task T20.1.
 - Waiting on the PO, so not taken: decisions 85, 67 and `uv run python tools/gen_docs.py --pending`.
 
 ## Conventions for implementers
@@ -34,14 +34,32 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 | | Milestone | Goal | Exit criteria |
 |---|---|---|---|
 | M18 (met, reviewed 2026-11-22) | atuin through xonsh's events | atuin's own `atuin init xonsh` runs in xoxo; no atuin code in xoxo | T18.1 done; the suite, `-m perf` and 3.13 pass |
-| M19 | The M18 fixes, then the package split | T19.0a (the jedi marker row of `test_complete.py` does not depend on the 2 s deadline), T19.0b (a row for the order of `on_ptk_create`'s bindings), T19.0c (the incomplete ^R choice row names its error), T19.0d (the indented code blocks joined by commit 243204e restored). T19.1: `xoxo.shell` split into `xoxo.interpreter` and `xoxo.repl`, no behaviour change. | The T19.0 rows pass; `README.md`'s "A short session" shows one line per command; no `xoxo.shell` left (T19.1 Done 1); ten runs of `tools/test.py -n auto` in a row with no failure and no warnings summary; `-m perf` passes; the suite on 3.13. |
-| M20 | A language server | `xoxo-lsp` (stdio, in this repository, extra `lsp`) gives editors xoxo's own highlighting (semantic tokens), diagnostics and completion, from the scanner, the compiler and the completion engine; JetBrains IDEs through LSP4IJ's user-defined server, no plugin. T20.1 designs it and writes T20.2+. | T20.1's section and decisions written, the PO's confirmations listed in STATUS.md; T20.2+ done; a scripted LSP client checks each feature over stdio; the server imports neither `interpreter` nor `repl` (`test_layers.py`); `-m perf` (its new rows included); the suite on 3.13. |
+| M19 (T19.0a–d reviewed 2026-11-22; T19.1 open) | The M18 fixes, then the package split | T19.0a (the jedi marker row of `test_complete.py` does not depend on the 2 s deadline), T19.0b (a row for the order of `on_ptk_create`'s bindings), T19.0c (the incomplete ^R choice row names its error), T19.0d (the indented code blocks joined by commit 243204e restored). T19.1: `xoxo.shell` split into `xoxo.interpreter` and `xoxo.repl`, no behaviour change. | The T19.0 rows pass; `README.md`'s "A short session" shows one line per command; no `xoxo.shell` left (T19.1 Done 1); ten runs of `tools/test.py -n auto` in a row with no failure and no warnings summary; `-m perf` passes; the suite on 3.13. |
+| M20 | A language server | `xoxo-lsp` (stdio, in this repository, extra `lsp`) gives editors xoxo's own highlighting (semantic tokens), diagnostics and completion, from the scanner, the compiler and the completion engine; JetBrains IDEs through LSP4IJ's user-defined server, no plugin. T20.0a first (the M19 review's fix: a command in a block gets the `$ ` hint instead of Python's bare "invalid syntax"). T20.1 designs it and writes T20.2+. | T20.0a's rows pass and `xoxo -c 'for i in range(2): echo hi'` prints the hint; T20.1's section and decisions written, the PO's confirmations listed in STATUS.md; T20.2+ done; a scripted LSP client checks each feature over stdio; the server imports neither `interpreter` nor `repl` (`test_layers.py`); `-m perf` (its new rows included); the suite on 3.13. |
 
 ## Open, waiting on a PO decision
 
 ## M20
 
+- [ ] T20.0a M19 review fixes: a command in a block gets the `$ ` hint instead of Python's bare "invalid syntax"
 - [ ] T20.1 Design: the language server
+
+### T20.0a M19 review fixes: a command in a block gets the `$ ` hint instead of Python's bare "invalid syntax"
+
+- **Concern**: inside a block the default mode is P (S§2), so a command needs `$ `. When the command is also a Python expression statement, the effect rule says so: `for i in range(2): ls -la` gives "an expression statement must be a call" and "hint: prefix with `$ ` to run it as a command" (`compiler/checks.py`). When it is not valid Python, the user gets Python's message alone: the M19 review typed `for i in range(2): echo hi`, `for i in range(2): echo $HOME` and `for i in range(2): git status` with `xoxo -c`, in a script with the body on its own line, and at the REPL, and each gave `xoxo: invalid syntax` with the carets on the second word and no hint. It is the first mistake of anyone who writes a loop around a command, and the hint that fixes it already exists.
+- **Files**: `src/xoxo/compiler/bash_forms.py` (`explain` and one new recogniser), `src/xoxo/compiler/checks.py` (only to share the hint's text), `tests/compiler/test_bash_forms.py`, one row in `tests/e2e/test_scripts.py`, `project/ARCHITECTURE.md` §9.5 "Effect rule" (drop "(T20.0a, planned)").
+- **Start**: after T19.1 (both touch `tests/e2e/test_scripts.py`; the rename goes first, in a clean tree); before T20.1.
+- **Done**:
+  1. `explain` tries the new recogniser after the bash forms (`_anchored`, `_statement`, `_case_pattern_line`), so a bash form keeps its own message. It matches when all of these hold:
+     - the diagnostic's message starts with `invalid syntax` (Python's, including "invalid syntax. Perhaps you forgot a comma?"), and no other message;
+     - on the error's line, a statement start is followed by a command-like word W (`[\w./~+-]+`, not one of the fixed keywords of S§2: `syntax/keywords.py`), and either (a) W is followed by a blank and the text from W's end to the error's column holds only blanks and the same characters `[\w./~+-]` (no `=`, bracket, `,`, `:` or quote before the error), or (b) the error's column is the statement start itself and W starts with `./`, `../`, `~/` or `/` (a program's path). Python puts the error on a later word when the first ones are an expression: `grep -r foo .` at `foo`, `mkdir -p out` at `out`, `cd ..` at the second dot, `./run.sh x` at the first `.` (checked by the M19 review). A statement start is the line's first non-blank character, the word after a top-level `;` (`_starts`), or the word after a top-level `:` followed by a blank when the line's first word is a compound header or clause word (`if elif else for while with try except finally def class async match case`);
+     - the source before the line has no unclosed bracket outside quotes (a small helper that counts depth with `_top_level`'s quote rules), and the previous line does not end with a backslash: `f(a,` then `  b c)` is a continuation line, not a statement start.
+  2. When it matches, the error keeps its span and its message, and gets the hint "prefix with `$ ` to run it as a command": one constant shared with `checks.py`, not a second copy of the string.
+  3. Rows in `test_bash_forms.py`, through `compile_xoxo` like the file's other rows. With the hint: `for i in range(2): echo hi`; `for i in range(2):` then `    echo $HOME`; `if x:` then `    git status`; `def f():` then `    apt-get install x`; `@@` then `echo hi` (a P top level); `for i in range(2): a = 1; cd ..`; `for d in ds: grep -r foo .`; `for d in ds: rm -rf build`; `for d in ds: ./run.sh x`. Python's message and no hint: `x = foo bar`; `print(a b)`; `f(a,` then `  b c)`; `d = {1: foo bar}`; `lambda: foo bar` (`lambda` is not a header word). A bash form keeps its row: `for f in *; do echo $f; done` still gives the `for … do … done` message.
+  4. One e2e row: `xoxo -c 'for i in range(2): echo hi'` exits 1, and its stderr holds `invalid syntax` and ``hint: prefix with `$ ` to run it as a command``.
+  5. Ruff, mypy, the suite, seeds 1–6 (the rows go through the compiler), the 3.13 suite. `explain` runs only on the error path, so `-m perf` is not required.
+- **Refs**: S§2 ("The default mode is U at top level and P inside a block"; "Statements without effect"), A§9.5 (effect rule), A§11 "Bash forms" (`explain`: pure, standard library only), `src/xoxo/compiler/checks.py`.
+- **Pitfalls**: only what is printed changes, never what runs, as in M14: no SPEC change, no decision. Do not look the word up on `$PATH` or in aliases: `explain` is pure, and two words side by side are never valid Python, so the hint is right whether or not the word is a command. The scanner, `status()` and highlighting are untouched: the line is valid xoxo text until Python compiles it.
 
 ### T20.1 Design: the language server
 
