@@ -13,7 +13,9 @@ import builtins
 import gc
 import importlib.machinery
 import os
+import pickle
 import queue
+import shutil
 import sys
 import threading
 import time
@@ -175,7 +177,14 @@ class _Worker:
             job, future = self._jobs.get()
             started = time.perf_counter()
             try:
-                future.set_result(job())
+                try:
+                    result = job()
+                except (EOFError, pickle.UnpicklingError):
+                    # A pickle in parso's cache is truncated (a process exited while
+                    # writing it): clear the directory, run the job once more.
+                    shutil.rmtree(cache_directory(), ignore_errors=True)
+                    result = job()
+                future.set_result(result)
             except BaseException as error:  # reported to whoever waits
                 future.set_exception(error)
             if time.perf_counter() - started > SLOW_JOB:

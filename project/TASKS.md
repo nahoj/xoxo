@@ -44,7 +44,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 ## M21
 
-- [ ] T21.0a M20 review fixes: a truncated jedi parse cache is cleared and the job retried
+- [x] T21.0a M20 review fixes: a truncated jedi parse cache is cleared and the job retried
 - [ ] T21.0b M20 review fixes: the compile error stays in the at-once list while it lies before the edit
 - [ ] T21.0c M20 review fixes: a compile check that raises is logged and counts as no error
 

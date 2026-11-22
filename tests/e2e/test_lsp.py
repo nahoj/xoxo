@@ -22,9 +22,9 @@ from xoxo.syntax.source import SourceFile
 @pytest.fixture(autouse=True)
 def private_jedi_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Each test's servers get a cache of their own. A server that exits while its
-    warm-up thread is still writing jedi's cache (parso writes pickles in place) leaves
-    a truncated file, and the next jedi that reads it fails with `EOFError`: it must
-    not be a test's later jedi or the REPL rows'."""
+    warm-up thread writes jedi's cache leaves a truncated pickle; the jedi worker clears
+    it and retries (T21.0a), so this only isolates the tests from each other and from
+    the REPL rows."""
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
 
 

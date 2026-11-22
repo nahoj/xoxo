@@ -602,3 +602,47 @@ def test_the_cache_directory_is_under_xdg_cache_home(
     assert jedi.settings.cache_directory.startswith(
         os.environ["HOME"].rsplit("/", 1)[0]
     )
+
+
+def test_a_truncated_parse_cache_is_cleared_and_the_job_retried(tmp_path: Path) -> None:
+    """A process that exits while parso writes a pickle leaves a truncated file that
+    parso's loader does not catch: the worker clears the directory and retries (T21.0a)."""
+    cache = tmp_path / "cache"
+    home = tmp_path / "home"
+    env = {
+        **os.environ,
+        "HOME": str(home),
+        "XDG_CACHE_HOME": str(cache),
+        "XDG_CONFIG_HOME": str(home / "config"),
+        "XDG_DATA_HOME": str(home / "data"),
+        "XDG_STATE_HOME": str(home / "state"),
+    }
+    code = (
+        "import sys; from xoxo.config import config; config.completion_timeout = 30.0; "
+        "from xoxo.cli import main; sys.exit(main(sys.argv[1:]))"
+    )
+
+    def ask() -> dict[str, Any]:
+        import json
+
+        done = subprocess.run(
+            [sys.executable, "-c", code, "--complete", '@ "a b".upper().spl'],
+            capture_output=True,
+            text=True,
+            env=env,
+            cwd=tmp_path,
+            timeout=60,
+        )
+        assert done.returncode == 0, done.stderr
+        result: dict[str, Any] = json.loads(done.stdout)
+        return result
+
+    first = ask()
+    assert "split" in [item["text"] for item in first["items"]], first["markers"]
+    pickles = list((cache / "xoxo" / "jedi").rglob("*.pkl"))
+    assert pickles
+    for pickled in pickles:
+        pickled.write_bytes(pickled.read_bytes()[:100])
+    second = ask()
+    assert "split" in [item["text"] for item in second["items"]]
+    assert not [m for m in second["markers"] if "completion failed" in m]
