@@ -2,12 +2,18 @@
 
 import re
 from collections.abc import Callable
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 from prompt_toolkit.application import get_app, run_in_terminal
 from prompt_toolkit.buffer import Buffer
-from prompt_toolkit.filters import Condition, is_searching
-from prompt_toolkit.key_binding import KeyBindings
+from prompt_toolkit.filters import (
+    Condition,
+    emacs_insert_mode,
+    is_searching,
+    vi_insert_mode,
+)
+from prompt_toolkit.input import ansi_escape_sequences
+from prompt_toolkit.key_binding import KeyBindings, KeyPress
 from prompt_toolkit.key_binding.bindings.completion import (
     display_completions_like_readline,
     generate_completions,
@@ -19,6 +25,24 @@ from prompt_toolkit.search import accept_search
 from xoxo.syntax import InputStatus, continuation_indent, split_margin, status
 
 forward_word = get_by_name("forward-word")
+
+# Shift+Enter, Shift+Space and Shift+Backspace as modifyOtherKeys (xterm, tmux with
+# `extended-keys on`) and the kitty protocol send them. prompt_toolkit knows neither
+# (the first form it reads as Enter), so each gets a spare one-character key slot, as
+# xonsh does (xonsh/shells/ptk_shell/key_bindings.py, 2026-09). Done once, at import:
+# the table is prompt_toolkit's own, shared by every input.
+SHIFT_ENTER = "\x80"
+# slot, key code, the key the slot stands for
+SHIFT_KEYS = ((SHIFT_ENTER, 13, ""), ("\x81", 32, " "), ("\x82", 127, "\x7f"))
+_ansi_table: dict[Any, Any] = ansi_escape_sequences.ANSI_SEQUENCES
+_reverse_table: dict[Any, Any] = ansi_escape_sequences.REVERSE_ANSI_SEQUENCES
+for _slot, _code, _plain in SHIFT_KEYS:
+    _ansi_table[f"\x1b[27;2;{_code}~"] = _slot
+    _ansi_table[f"\x1b[{_code};2u"] = _slot
+    _reverse_table[_slot] = f"\x1b[27;2;{_code}~"
+
+MODIFY_OTHER_KEYS_ON = "\x1b[>4;1m"
+MODIFY_OTHER_KEYS_OFF = "\x1b[>4;0m"
 
 
 def handle_enter(buffer: Buffer) -> None:
@@ -123,9 +147,10 @@ def handle_tab(
 def make_bindings(
     completer: object = None, readline_like: Callable[[], bool] = lambda: False
 ) -> KeyBindings:
-    """Enter as above, Alt+Enter (always a newline), Tab with its question, and
-    Alt+Right, Ctrl+Right (a word of the suggestion). ``readline_like`` says, at each
-    Tab, whether the session's ``complete_style`` is ``READLINE_LIKE``."""
+    """Enter as above, Alt+Enter (always runs the input), Shift+Enter (always a
+    newline; Shift+Space and Shift+Backspace are a space and a backspace), Tab with its
+    question, and Alt+Right, Ctrl+Right (a word of the suggestion). ``readline_like``
+    says, at each Tab, whether the session's ``complete_style`` is ``READLINE_LIKE``."""
     bindings = KeyBindings()
     question = _Question()
     lister = name_lister(completer)
@@ -167,7 +192,27 @@ def make_bindings(
         forward_word.call(event)
 
     @bindings.add("escape", "enter")
+    @bindings.add("escape", "c-j")
     def _(event: KeyPressEvent) -> None:
-        event.current_buffer.insert_text("\n")
+        """Alt+Enter runs the input as it is, whatever its status and the cursor
+        (xonsh's "execute block now")."""
+        event.current_buffer.validate_and_handle()
+
+    insert_mode = vi_insert_mode | emacs_insert_mode
+
+    @bindings.add(SHIFT_ENTER, filter=insert_mode)
+    def _(event: KeyPressEvent) -> None:
+        """Shift+Enter inserts a newline that keeps the line's indentation."""
+        event.current_buffer.newline(copy_margin=True)
+
+    for slot, _code, plain in SHIFT_KEYS[1:]:
+        plain_key = _ansi_table.get(plain, plain)
+
+        @bindings.add(slot)
+        def _(
+            event: KeyPressEvent, plain_key: object = plain_key, plain: str = plain
+        ) -> None:
+            """Shift+Space and Shift+Backspace act as the plain key."""
+            event.app.key_processor.feed(KeyPress(plain_key, plain), first=True)  # type: ignore[arg-type]
 
     return bindings

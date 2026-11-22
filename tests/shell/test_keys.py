@@ -10,6 +10,7 @@ from prompt_toolkit.completion import CompleteEvent, Completer, Completion
 from prompt_toolkit.document import Document
 
 from xoxo.shell.keys import (
+    SHIFT_ENTER,
     _Question,
     handle_enter,
     handle_tab,
@@ -134,6 +135,8 @@ def test_enter_and_alt_enter_are_bound() -> None:
     keys = list(bound_keys())
     assert ("c-m",) in keys
     assert ("escape", "c-m") in keys
+    assert ("escape", "c-j") in keys
+    assert (SHIFT_ENTER,) in keys
 
 
 # (suggestion, piece taken)

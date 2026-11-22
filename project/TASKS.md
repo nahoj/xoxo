@@ -606,7 +606,7 @@ only. The three are independent; one session can take them in order. T16.1 start
 - [x] T17.0f M16 review fixes: `source` of a xonsh file in the REPL rows sometimes sets nothing
 - [x] T17.0g M16 review fixes: the jedi compat row does not depend on the completion deadline
 - [x] T17.1 Python words in a nested `$ ` command (decision 105 widened by the PO)
-- [ ] T17.2 Alt+Enter runs the input, Shift+Enter inserts a newline (decision 97)
+- [x] T17.2 Alt+Enter runs the input, Shift+Enter inserts a newline (decision 97)
 
 M17's scope beyond these fixes is the direction session's. T17.0a touches the scanner
 (`syntax/`: seeds 1–6 and `-m perf`); T17.0b–d touch `runtime/at_session.py` (in this

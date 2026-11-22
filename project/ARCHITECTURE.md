@@ -1830,8 +1830,15 @@ adds the T8.0 changes, marked "(T8.0…)", and highlighting (§12.1, M8).
   `syntax.status(text)`: `COMPLETE` or `INVALID` → accept (an invalid input is accepted
   so its error is shown); `INCOMPLETE` → insert a newline and indentation (the current
   line's, plus four spaces after a `HEADER_COLON` at end of line). Alt+Enter always
-  inserts a newline (until T17.2; decision 97: Alt+Enter always accepts, Shift+Enter
-  always inserts a newline). Enter while the completion menu is open accepts the
+  accepts the buffer (`validate_and_handle`, xonsh's "execute block now", also on
+  `escape c-j`); Shift+Enter always inserts a newline that keeps the indentation (T17.2,
+  decision 97). prompt_toolkit reads xterm's Shift+Enter as Enter and does not know the
+  kitty form, so `shell.keys` maps `\x1b[27;2;13~` and `\x1b[13;2u` to a spare key slot
+  (`\x80`), as xonsh does; Shift+Space and Shift+Backspace in both forms (slots `\x81`,
+  `\x82`; tmux with `extended-keys on` sends them) re-feed a space and a backspace. The
+  REPL writes `\x1b[>4;1m` (modifyOtherKeys level 1) before each prompt and `\x1b[>4;0m`
+  after it (`finally`), only when the output is a terminal; commands run without it. Enter while the
+  completion menu is open accepts the
   candidate. While ^R's search is active, Enter is ptk's own (it ends the search; the
   cursor stays at the match, so a second Enter inserts a newline until End). T8.0c
   (decision 76): Enter during the search ends it, moves the cursor to the end and acts

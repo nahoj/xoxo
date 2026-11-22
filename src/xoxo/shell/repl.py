@@ -1,5 +1,6 @@
 """The interactive input loop (ARCHITECTURE.md §12)."""
 
+import os
 import sys
 import time
 from pathlib import Path
@@ -23,7 +24,7 @@ from xoxo.runtime.types import Result
 from xoxo.shell.completer import LazyCompleter, session_completer
 from xoxo.shell.execute import run_source
 from xoxo.shell.hooks import CommandHooks
-from xoxo.shell.keys import make_bindings
+from xoxo.shell.keys import MODIFY_OTHER_KEYS_OFF, MODIFY_OTHER_KEYS_ON, make_bindings
 from xoxo.shell.lexer import XoxoLexer, make_style
 from xoxo.shell.prompt import PromptState, prompt_text
 from xoxo.syntax import SourceFile, split_margin
@@ -90,6 +91,14 @@ def make_history(path: Path) -> History:
         _warn_history(path, error)
         return _PrivateAwareHistory()
     return _TolerantFileHistory(path)
+
+
+def _is_terminal(output: Output) -> bool:
+    """Whether ``output`` writes to a terminal (not ``xoxo -c``, a pipe, a test)."""
+    try:
+        return os.isatty(output.fileno())
+    except (AttributeError, NotImplementedError, OSError, ValueError):
+        return False
 
 
 class Repl:
@@ -177,9 +186,7 @@ class Repl:
         while True:
             self._print_job_notices()
             try:
-                text = self.prompt.prompt(
-                    prompt_text(self.session, self._prompt_state), pre_run=self._warm_up
-                )
+                text = self._read()
             except KeyboardInterrupt:  # ^C at the prompt clears the line
                 continue
             except EOFError:  # ^D on an empty line
@@ -195,6 +202,24 @@ class Repl:
                 self._execute(text)
             except SystemExit as exit_:
                 return exit_status(exit_)
+
+    def _read(self) -> str:
+        """One prompt. On a terminal, xterm's modifyOtherKeys (level 1) is on while it
+        reads, so that Shift+Enter is told from Enter, and off again after, also on
+        ^C, ^D and errors: commands run without it (as xonsh does)."""
+        output = self.prompt.output
+        enabled = _is_terminal(output)
+        if enabled:
+            output.write_raw(MODIFY_OTHER_KEYS_ON)
+            output.flush()
+        try:
+            return self.prompt.prompt(
+                prompt_text(self.session, self._prompt_state), pre_run=self._warm_up
+            )
+        finally:
+            if enabled:
+                output.write_raw(MODIFY_OTHER_KEYS_OFF)
+                output.flush()
 
     def _print_job_notices(self) -> None:
         """Before a prompt: bash's line for each announced job that ended meanwhile."""

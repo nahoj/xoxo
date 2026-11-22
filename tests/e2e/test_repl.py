@@ -186,20 +186,82 @@ def test_a_clause_after_alt_enter_lines_up_with_a_sigil_header(
     repl: tuple[Repl, Any], ran: list[str], capfd: pytest.CaptureFixture[str]
 ) -> None:
     shell, pipe = repl
-    pipe.send_text(f"@ if False: print(1)\x1b\r  else: print(2){ENTER}{CTRL_D}")
+    pipe.send_text(f"@ if False: print(1)\x1b[27;2;13~  else: print(2){ENTER}{CTRL_D}")
     shell.run()
     assert ran == ["@ if False: print(1)\n  else: print(2)"]
     assert capfd.readouterr().out == "2\n"
 
 
-def test_alt_enter_inserts_a_newline_in_a_whole_input(
-    repl: tuple[Repl, Any], ran: list[str], capfd: pytest.CaptureFixture[str]
+SHIFT_ENTERS = ["\x1b[27;2;13~", "\x1b[13;2u"]
+
+
+@pytest.mark.parametrize("shift_enter", SHIFT_ENTERS)
+def test_shift_enter_inserts_a_newline_in_a_whole_input(
+    repl: tuple[Repl, Any],
+    ran: list[str],
+    capfd: pytest.CaptureFixture[str],
+    shift_enter: str,
 ) -> None:
     shell, pipe = repl
-    pipe.send_text(f"echo a\x1b\recho b{ENTER}{CTRL_D}")
+    pipe.send_text(f"echo a{shift_enter}echo b{ENTER}{CTRL_D}")
     shell.run()
     assert capfd.readouterr().out == "a\nb\n"
     assert ran == ["echo a\necho b"]
+
+
+@pytest.mark.parametrize("shift_enter", SHIFT_ENTERS)
+def test_shift_enter_keeps_the_indentation(
+    repl: tuple[Repl, Any], ran: list[str], shift_enter: str
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"if True:{ENTER}pass{shift_enter}pass{ENTER}{ENTER}{CTRL_D}")
+    shell.run()
+    assert ran == ["if True:\n    pass\n    pass\n    "]
+
+
+def test_ctrl_enter_stays_enter(
+    repl: tuple[Repl, Any], ran: list[str], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"echo a\x1b[27;5;13~{CTRL_D}")
+    shell.run()
+    assert ran == ["echo a"]
+
+
+@pytest.mark.parametrize("alt_enter", ["\x1b\r", "\x1b\n"])
+def test_alt_enter_runs_the_input_with_the_cursor_in_the_middle(
+    repl: tuple[Repl, Any],
+    ran: list[str],
+    capfd: pytest.CaptureFixture[str],
+    alt_enter: str,
+) -> None:
+    shell, pipe = repl
+    up = "\x1b[A"
+    pipe.send_text(f"echo a\x1b[27;2;13~echo b{up}{alt_enter}{CTRL_D}")
+    shell.run()
+    assert capfd.readouterr().out == "a\nb\n"
+    assert ran == ["echo a\necho b"]
+
+
+def test_alt_enter_runs_an_unfinished_input(
+    repl: tuple[Repl, Any], ran: list[str], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"if True:\x1b\r{CTRL_D}")
+    shell.run()
+    assert ran == ["if True:"]
+    assert "expected an indented block" in capfd.readouterr().err
+
+
+@pytest.mark.parametrize("form", ["\x1b[27;2;{}~", "\x1b[{};2u"])
+def test_shift_space_and_shift_backspace_are_a_space_and_a_backspace(
+    repl: tuple[Repl, Any], ran: list[str], form: str
+) -> None:
+    shell, pipe = repl
+    space, backspace = form.format(32), form.format(127)
+    pipe.send_text(f"echo{space}abc{backspace}{ENTER}{CTRL_D}")
+    shell.run()
+    assert ran == ["echo ab"]
 
 
 def test_enter_in_the_middle_of_a_whole_line_runs_it(
@@ -964,3 +1026,51 @@ def test_exit_calls_after_command_with_its_status(
     pipe.send_text(f"false{ENTER}exit 3{ENTER}")
     assert shell.run() == 3
     assert seen == [("false", 1), ("exit 3", 3)]
+
+
+class TerminalOutput(DummyOutput):
+    """A dummy output that says it is a terminal and records what is written raw."""
+
+    def __init__(self, fd: int, log: list[str]) -> None:
+        self.fd, self.log = fd, log
+
+    def fileno(self) -> int:
+        return self.fd
+
+    def write_raw(self, data: str) -> None:
+        self.log.append(data)
+
+
+@pytest.mark.parametrize("ends_with", [CTRL_D, CTRL_C + CTRL_D])
+def test_modify_other_keys_is_on_only_while_the_prompt_reads(
+    session: Session, ends_with: str
+) -> None:
+    import os
+    import pty
+
+    log: list[str] = []
+    master, slave = pty.openpty()
+    try:
+        with create_pipe_input() as pipe:
+            shell = Repl(session, input=pipe, output=TerminalOutput(slave, log))
+            pipe.send_text(f"{ends_with}{CTRL_D}")
+            shell.run()
+    finally:
+        os.close(master)
+        os.close(slave)
+    assert log[0] == "\x1b[>4;1m"
+    assert log[-1] == "\x1b[>4;0m"
+    assert log.count("\x1b[>4;1m") == log.count("\x1b[>4;0m")
+
+
+def test_modify_other_keys_is_not_asked_when_output_is_not_a_terminal(
+    session: Session,
+) -> None:
+    log: list[str] = []
+    out = TerminalOutput(-1, log)
+    out.fileno = lambda: (_ for _ in ()).throw(NotImplementedError())  # type: ignore[method-assign]
+    with create_pipe_input() as pipe:
+        shell = Repl(session, input=pipe, output=out)
+        pipe.send_text(CTRL_D)
+        shell.run()
+    assert "\x1b[>4;1m" not in log

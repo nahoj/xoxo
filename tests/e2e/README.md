@@ -145,11 +145,11 @@ Each gives the keys, then what to see.
     offers `PATH`. `cd /tmp` ⏎, `cd -` ⏎ prints `/tmp`'s predecessor and `pwd` agrees.
 
 22. **Clause lines in Python's columns** (M9, M12). `if False:
-    for f in []: pass` Alt+Enter `else: print("if")` ⏎ prints `if` (the `if`'s
-    `else`). `if True: for f in []: pass` Alt+Enter, then nine spaces (the column of
+    for f in []: pass` Shift+Enter `else: print("if")` ⏎ prints `if` (the `if`'s
+    `else`). `if True: for f in []: pass` Shift+Enter, then nine spaces (the column of
     `for`) and `else: print("loop")` ⏎ prints `loop`; at another column the error is
     ``this `else` lines up with no header``. `if True: if False: print(1) else:
-    print(2)` ⏎ prints `2`. `@ if False: print(1)` Alt+Enter `else: print(2)` ⏎ shows
+    print(2)` ⏎ prints `2`. `@ if False: print(1)` Shift+Enter `else: print(2)` ⏎ shows
     ``this `else` lines up with no header`` with the hint ``the `if` of line 1 starts at
     column 2``; with two spaces before `else` it prints `2`. `with open("/etc/hostname")
     as fh: for line in fh:` ⏎ starts the next line under `for` plus four (column 38
@@ -164,8 +164,10 @@ Each gives the keys, then what to see.
     [Path("x")]` ⏎, `for p in ps: p.na` Tab completes `name`.
 
 24. **Enter in the middle of a line**. Type `echo abc`, ArrowLeft twice,
-    ⏎: `abc` is printed. Type `echo a`, Alt+Enter, `echo b`, ArrowUp, ⏎: a third line
-    starts (text is below the cursor), nothing runs.
+    ⏎: `abc` is printed. Type `echo a`, Shift+Enter, `echo b`, ArrowUp, ⏎: a third line
+    starts (text is below the cursor), nothing runs; Alt+Enter instead runs both lines.
+    `if a:` Alt+Enter shows the error for the empty block. Shift+Enter needs a terminal
+    that sends modifyOtherKeys or the kitty form (xonsh's keyboard shortcuts page).
 
 25. **`source`**. With a file `f.xo` holding `Y = 3`: `source f.xo` ⏎,
     `@ Y` ⏎ shows `3`. In a project with `.venv`: `source .venv/bin/activate` ⏎ shows
