@@ -1,0 +1,36 @@
+tests/runtime/test_ops.py
+  s_bfe6588e1f86a7::t_2667fe2ef008ab 440-442
+  s_bfe6588e1f86a7::t_792cff080f16de 829-861
+tests/compiler/test_lowering.py
+  s_bfe6588e1f86a7::t_75bf7ccf6a8b05 578-581
+project/ARCHITECTURE.md
+  s_bfe6588e1f86a7::t_792cff080f16de 1080
+tests/e2e/test_scripts.py
+  s_bfe6588e1f86a7::t_792cff080f16de 185-200
+tests/repl/test_hooks.py
+  s_bfe6588e1f86a7::t_792cff080f16de 363-375
+src/xoxo/runtime/ops.py
+  s_bfe6588e1f86a7::t_c2c6d1573de35c 182-183,206-207,289,326
+project/TASKS.md
+  s_bfe6588e1f86a7::t_792cff080f16de 268
+docs/builtin_unix_commands.md
+  s_bfe6588e1f86a7::t_792cff080f16de 22
+tests/fakes.py
+  s_bfe6588e1f86a7::t_c2c6d1573de35c 58,200-202,204-208,212
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "354d2f03df7ac3eadf873047e9f8935c10181ae6",
+  "prompts": {},
+  "sessions": {
+    "s_bfe6588e1f86a7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5788e04b-b9e2-416e-8a19-70eb66517791",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
