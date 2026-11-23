@@ -64,7 +64,7 @@ def check(src: SourceFile) -> XoxoSyntaxError | None:
 def _build(src: SourceFile, *, interactive: bool) -> CodeType:
     """The code object of ``src``, with no side effect (both callers use it)."""
     try:
-        tree = lower_module(parse(src), src, interactive=interactive)
+        tree = lower_module(parse(src), src, interactive=interactive, reset=True)
     except XoxoSyntaxError as error:
         raise explain(error) from None
     ast.fix_missing_locations(tree)

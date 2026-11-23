@@ -135,7 +135,7 @@ SPEC §4.
 
 ### The result [PO]
 
-A `Result` has `.returncode`, `.pipestatus`, `.out` and `.err` (an error when that stream was not captured). It is true when the status is 0. `$?` is the last pipeline's `Result` in Python, and its status as text in a command word.
+A `Result` has `.returncode`, `.pipestatus`, `.out` and `.err` (an error when that stream was not captured). It is true when the status is 0. `$?` is the last pipeline's `Result` in Python, and its status as text in a command word. A Python statement at the top level (an assignment, `if`, `def`, `print(…)`) that ends normally sets it back to success once it has ended, as a bash assignment does: `false` then `x = 1` leaves `$?` at 0 (and the prompt shows no failure). A script whose last statement is Python exits 0. `[open]` for the statements that ran commands inside: `x = $(false)` and `if $ false: pass` give 0 for now (bash gives 1 for `x=$(false)`).
 
     if not r: print(r.err)
     echo "status: $?"

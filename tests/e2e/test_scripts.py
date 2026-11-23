@@ -46,7 +46,11 @@ COMMANDS = [
     ("echo $(echo a b)", "a b\n", 0),
     ("n = $(printf '3\\n\\n')\n@ print(n * 2)", "33\n", 0),
     ('echo "[$(echo x; echo y)]"', "[x\ny]\n", 0),
-    ('if $ test -d /nope: print("yes")\nelse: print("no")', "no\n", 1),
+    (
+        'if $ test -d /nope: print("yes")\nelse: print("no")',
+        "no\n",
+        0,
+    ),  # T21.11: the `if` ended normally
     ('@ x = "hi" |$ (cat; echo z) |> .split()\n@ print(x)', "['hi', 'z']\n", 0),
     ("![false]\necho $LAST_RETURN_CODE", "1\n", 0),  # `![…]` never raises
     (
@@ -71,7 +75,7 @@ COMMANDS = [
         "except subprocess.CalledProcessError as e:\n"
         "    print(e.returncode, e.cmd, e.output, $LAST_RETURN_CODE)",
         "3 sh -c 'echo x; exit 3' x\n 3\n",  # `e.output` holds the text
-        3,  # the script ends with the status of the last command
+        0,  # T21.11: the `try` ended normally, a P statement: `$?` is reset
     ),
     ('print(1, 2, sep = "-")', "1-2\n", 0),  # a keyword argument is no assignment
     ('print("hi")', "hi\n", 0),  # a first word with `(` is Python
@@ -177,6 +181,9 @@ COMMANDS = [
         "l\nl\n",
         0,
     ),  # the subshell restores the logical path
+    ("![false]\nx = 1", "", 0),  # T21.11: a P statement resets `$?`
+    ("x = 1\n![false]", "", 1),
+    ("![false]\nprint($?)\nprint($?)", "<returncode=1>\n<returncode=0>\n", 0),
     ('def f(args): return None\naliases["f"] = f\nf', "", 0),
     ('def f(args): return 3\naliases["f"] = f\nf', "", 3),
     ('def f(args): return "out\\n"\naliases["f"] = f\nf', "out\n", 0),
@@ -1141,7 +1148,7 @@ def test_a_failed_capture_keeps_its_text_in_the_error(xoxo) -> None:  # type: ig
         "except subprocess.CalledProcessError as e:\n    print(repr(e.output))"
     )
     done = xoxo("-c", code)
-    assert (done.stdout, done.returncode) == ("'out\\n'\n", 4), done.stderr
+    assert (done.stdout, done.returncode) == ("'out\\n'\n", 0), done.stderr  # T21.11
 
 
 def test_command_not_found_follows_a_stderr_redirection(xoxo) -> None:  # type: ignore[no-untyped-def]

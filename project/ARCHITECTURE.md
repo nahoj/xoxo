@@ -272,7 +272,7 @@ cli ──▶ repl ──▶ interpreter ──▶ compiler ──▶ syntax
 | `compiler.abi` | names used by generated code | `OPS = "__xoxo__"`, `SESSION = "__xoxo_at__"` (T16.1: the object `@.` stands for, bound next to `OPS` by `start_session`), method name constants | – |
 | `compiler.posmap` | rewritten → source positions | `PosMap` (`copy`, `replace`, `to_source`), `remap(tree, posmap, rewritten, src)`, `map_syntax_error(err, posmap, rewritten, src, names)`, `source_syntax_error(err, src)` (for `compile()`) | source |
 | `compiler.prewrite` | P region → Python text | `rewrite(region: PRegion, names: Iterator[int]) -> Rewritten(text, holes: dict[str, Hole], posmap)` (value pipes and guards as the sentinel rows of §9.2; `Rewritten.pipes` is read by no module, removed in T7.0b); `PLACEHOLDER`, `PLACEHOLDER_RE` (the one definition of `__xh{n}__`) | nodes, posmap |
-| `compiler.lower` | P regions to Python AST (M5) | `lower_module(mod: Module, src, *, interactive) -> ast.Module`; decides display, the effect rule and `O.check` wrapping per statement (§9.5) | prewrite, posmap, lower_u, vpipes, nodes, abi, checks |
+| `compiler.lower` | P regions to Python AST (M5) | `lower_module(mod: Module, src, *, interactive, reset=False) -> ast.Module`; decides display, the effect rule and `O.check` wrapping per statement (§9.5); with `reset` (what `compile_xoxo` passes), a top-level statement that runs no command (not a list, `![…]`, `!(…)`, `$(…)` statement or a chain ending in U) is followed by `O.reset()` (`$?` becomes `<returncode=0>`, T21.11; the unit rows of the lowering leave it off) | prewrite, posmap, lower_u, vpipes, nodes, abi, checks |
 | `compiler.lower_u` | U nodes to Python AST (M5, M6) | `ULowering(src, expression)` (`expression` lowers an `expr` region: a callback into `lower`, which owns the placeholder counter): `.ulist(node, *, checked=False) -> ast.expr`, `.capture(node)`, `.result(node)`, `.job(node)`, `.run(pipeline, stdin, *, capture)` and `.feed(value, pipeline, *, capture)` (the `vpipes.Lowerer` callbacks), `.at(node, span)`, `.unsupported(span, what)`; `call(method, args, keywords)` | nodes, abi, checks |
 | `compiler.vpipes` | value pipe chains (M6) | `fold(items, src, low: Lowerer) -> (expr, ends_in_u)`: the stages of one `\|` spine (`spine`, `operands`, `sentinel_op`, `is_chain`) folded per §9.3; U stages through the `Lowerer` protocol, which `ULowering` implements | abi, checks, nodes |
 | `compiler.alias` | a string alias's text (T21.3, §10.8) | `build_alias(src) -> AliasCode(kind, takes_args, code)` and `alias_kind(src)`: parse in U, the refusals of S§13.1, the kind, and a module defining `__xoxo_alias__(__xoxo_args__)`; the facade's `compile_alias(src)` calls `build_alias` and registers `src` as `compile_xoxo` does (the registry lives in the facade) | nodes, lower, lower_u, abi |
@@ -997,7 +997,7 @@ Temp files live in one private directory per session (`streams.TempDir`: `tempfi
 
 ### 10.4 Session state (`runtime.session`)
 
-`Session(backend, namespace)` holds `last_result: Result` (initially `<returncode=0>`), the `Ops` instance and the temp directory. There is one session per process. `last_result` is written in three places (`Ops.run`, `Job.wait` through `Ops.start`, and the REPL on ^C); it is a property whose setter also sets `$LAST_RETURN_CODE` (decision 55; set once at creation too), so the three stay one. `$LAST_RETURN_CODE` is excluded from the subshell's restore (§10.3): `$(false)` must leave it at 1, as it leaves `$?`.
+`Session(backend, namespace)` holds `last_result: Result` (initially `<returncode=0>`), the `Ops` instance and the temp directory. There is one session per process. `last_result` is written in four places (`Ops.run`, `Job.wait` through `Ops.start`, `Ops.reset`, and the REPL on ^C); it is a property whose setter also sets `$LAST_RETURN_CODE` (decision 55; set once at creation too), so the three stay one. `$LAST_RETURN_CODE` is excluded from the subshell's restore (§10.3): `$(false)` must leave it at 1, as it leaves `$?`.
 
 ### 10.5 The seam: `Backend` (`runtime.backend`)
 
@@ -1396,7 +1396,7 @@ Brace expansion (decision 109) made `cp f{,.bak}` and `ls src/{a,b}` everyday wo
 | cwd | the process (`os.getcwd()`) | `cd` (xonsh alias), `subshell` restore, Python code |
 | Directory stack | `xonsh.dirstack.DIRSTACK` | `pushd`/`popd`, `subshell` restore |
 | Current destination | file descriptors 0/1/2 of the process | `runtime.streams.destination` only |
-| `$?` (last `Result`) | `Session.last_result` | `Ops.run`, `Job.wait` (every pipeline when it ends), the REPL (^C: 130; a reported error, decision 67) |
+| `$?` (last `Result`) | `Session.last_result` | `Ops.run`, `Job.wait` (every pipeline when it ends), `Ops.reset` (after a top-level P statement, T21.11), the REPL (^C: 130; a reported error, decision 67) |
 | `$LAST_RETURN_CODE` | `XSH.env` | the `Session.last_result` setter only (decision 55, T7.0c); not restored by `subshell` |
 | User namespace | `Session.namespace` (dict; also `XSH.ctx`) | executed code |
 | Aliases, builtins | `XSH.aliases` (T21.3: xoxo's `XoxoAliases`, §10.8; string aliases stored compiled) | `aliases[…] = …`, `alias`/`unalias` (T21.5), rc file, `source-bash` |

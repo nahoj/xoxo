@@ -620,6 +620,10 @@ class Ops:
         skips None, binds `_` and may be replaced (A§10.1)."""
         sys.displayhook(value)
 
+    def reset(self) -> None:
+        """A top-level P statement ended normally: `$?` is a success (SPEC §9.2)."""
+        self._session.last_result = Result(0, (0,))
+
     def last(self) -> Result:
         """The result of the last pipeline: ``$?``."""
         return self._session.last_result

@@ -13,6 +13,7 @@ FEED = "feed"
 WORD = "word"
 REDIR = "redir"
 LAST = "last"
+RESET = "reset"
 CAPTURE = "capture"
 RESULT = "result"
 START = "start"
@@ -41,6 +42,7 @@ METHODS = (
     WORD,
     REDIR,
     LAST,
+    RESET,
     CAPTURE,
     RESULT,
     START,

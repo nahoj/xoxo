@@ -115,6 +115,47 @@ def test_status_after_a_reported_error(
     assert session.backend.env["LAST_RETURN_CODE"] == session.last_result.returncode
 
 
+# (statements, `$?` after them, with the first command failing): T21.11. A P statement
+# that ends normally resets `$?`, after it ran; a statement of commands (U) keeps it.
+AFTER_P_STATEMENT = [
+    (["false", "x = 1"], 0),
+    (["false", "x = 1", "print($?)"], 0),
+    (["false", "print($?)"], 0),  # the reset follows the statement, not precedes it
+    (["false", "if True: pass"], 0),
+    (["false", "def f(): pass"], 0),
+    (["false", "$ true && @ x"], 1),  # a list is U: its own status (here `true` fails)
+    (["false"], 1),
+    (["false", "x = 1", "false"], 1),
+]
+
+
+@pytest.mark.parametrize(("statements", "status"), AFTER_P_STATEMENT)
+def test_a_p_statement_that_ends_resets_status(
+    statements: list[str], status: int, capsys: pytest.CaptureFixture[str]
+) -> None:
+    backend, session = make((1,), (1,))
+    for statement in statements:
+        at_prompt(session, statement)
+    assert session.last_result.returncode == status
+    assert backend.env["LAST_RETURN_CODE"] == status
+
+
+def test_print_status_shows_the_failure_before_the_reset(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _, session = make((1,))
+    for statement in ("false", "print($?)", "print($?)"):
+        at_prompt(session, statement)
+    assert capsys.readouterr().out == "<returncode=1>\n<returncode=0>\n"
+
+
+def test_a_script_ending_in_a_p_statement_exits_0() -> None:
+    _, session = make((1,))
+    assert run(session, "![false]\nx = 1") == 0
+    _, session = make((1,))
+    assert run(session, "x = 1\n![false]") == 1
+
+
 def test_status_after_a_failed_command_is_that_command(
     capsys: pytest.CaptureFixture[str],
 ) -> None:

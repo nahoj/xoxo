@@ -580,7 +580,7 @@ def test_env_augmented_assignment_and_del() -> None:
 
 def test_status_is_the_last_result() -> None:
     _, namespace = run(
-        "x = ![false]\nrc = $?.returncode\nok = bool($?)", FakeBackend([(1,)])
+        "![false]\n@ rc, ok = $?.returncode, bool($?)", FakeBackend([(1,)])
     )
     assert (namespace["rc"], namespace["ok"]) == (1, False)
 
@@ -1268,8 +1268,10 @@ def test_a_result_form_without_the_flag_says_so() -> None:
 
 
 def test_a_failed_result_form_does_not_raise_and_sets_the_status() -> None:
-    _, namespace = run("r = ![-e false]\nrc = $?.returncode", FakeBackend([(1,)]))
-    assert (namespace["r"].returncode, namespace["rc"]) == (1, 1)  # type: ignore[attr-defined]
+    _, namespace = run("![-e false]\nrc = $?.returncode", FakeBackend([(1,)]))
+    assert namespace["rc"] == 1
+    _, namespace = run("r = ![-e false]", FakeBackend([(1,)]))
+    assert namespace["r"].returncode == 1  # type: ignore[attr-defined]
 
 
 def test_a_failed_capture_with_flags_raises() -> None:
@@ -1296,7 +1298,7 @@ def test_a_job_value_waits_when_asked_to() -> None:
     )
     assert namespace["before"] == 0  # `$?` is set by wait
     assert (namespace["r"].returncode, namespace["r"].out) == (3, "out\n")  # type: ignore[attr-defined]
-    assert namespace["after"] == 3
+    assert namespace["after"] == 0  # `r = …` is a P statement: it reset `$?` (T21.11)
 
 
 def test_a_job_is_not_a_truth_value_nor_a_result() -> None:

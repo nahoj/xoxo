@@ -188,6 +188,13 @@ def test_xonsh_events_get_the_source_with_its_newline_and_the_status() -> None:
     assert 0 < t0 <= t1
 
 
+def test_a_p_statement_gives_status_0_to_on_postcommand() -> None:
+    """T21.11: `false` then `x = 1`: the second line reports success."""
+    backend = FakeBackend(((1,),))
+    run_repl(make_session(backend), f"false{ENTER}x = 1{ENTER}{CTRL_D}")
+    assert [post["rtn"] for post in fired(backend, "on_postcommand")] == [1, 0]
+
+
 def test_the_events_run_inside_the_config_hooks() -> None:
     backend = FakeBackend()
     seen: list[str] = []

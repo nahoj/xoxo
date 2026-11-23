@@ -437,6 +437,8 @@ P is Python (the version of the running interpreter) plus the operators of §3 a
 
 The runtime also keeps the environment variable `$LAST_RETURN_CODE` (an `int`, as in xonsh) equal to `$?.returncode`.
 
+A top-level statement whose root is P (an assignment, `if`, `def`, `print($?)`, an expression) that ends without an exception sets `$?` to `<returncode=0>` once it has ended, so `false` then `print($?)` prints the failure and only then resets it. A statement of commands (a list, `$ L`, `![L]`) leaves `$?` as it set it, and an exception keeps today's rule. In scripts it is the same: a script whose last statement is P exits 0. Interim, to decide: this also holds when the statement ran commands inside (`x = $(false)` gives 0, bash gives 1; `if $ false: pass` gives 0, as bash's `if`).
+
 In P, `@` and `@=` after an operand are Python's matrix multiplication.
 
 ### 6.2 The function side of `|>` and `<|`

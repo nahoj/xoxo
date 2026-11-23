@@ -325,8 +325,8 @@ status = "mvp"
 [[row]]
 domain = "result"
 topic = "last command"
-xonsh = "`@.lastcmd`, `$LAST_RETURN_CODE` (interactive only)"
-xoxo = "`$?` (a `Result`, in P), `$?` as text in U words (`echo $?`); `$LAST_RETURN_CODE` kept equal to `$?.returncode`, in scripts too"
+xonsh = "`@.lastcmd`, `$LAST_RETURN_CODE` (interactive only); a Python statement leaves them as the last command set them"
+xoxo = "`$?` (a `Result`, in P), `$?` as text in U words (`echo $?`); `$LAST_RETURN_CODE` kept equal to `$?.returncode`, in scripts too; a top-level P statement that ends normally resets `$?` to 0 once it ended, as a bash assignment does (T21.11)"
 reasons = ["bash"]
 decisions = [55]
 status = "mvp"

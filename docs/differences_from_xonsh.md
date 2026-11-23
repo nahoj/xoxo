@@ -84,7 +84,7 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 | `== 2` | equal to its return code | `TypeError` (write `.returncode == 2`) | robustness |  |  |
 | iteration | lines of output | not iterable | robustness |  |  |
 | non-blocking | `!(…)` returns before the end; attribute access waits | `!(…)` returns a `Job`; `.wait()` gives the `Result`; a `Job`'s truth and `Result` attributes are errors (no hidden wait). `![…]` waits. | robustness |  |  |
-| last command | `@.lastcmd`, `$LAST_RETURN_CODE` (interactive only) | `$?` (a `Result`, in P), `$?` as text in U words (`echo $?`); `$LAST_RETURN_CODE` kept equal to `$?.returncode`, in scripts too | bash | #55 | [PO] |
+| last command | `@.lastcmd`, `$LAST_RETURN_CODE` (interactive only); a Python statement leaves them as the last command set them | `$?` (a `Result`, in P), `$?` as text in U words (`echo $?`); `$LAST_RETURN_CODE` kept equal to `$?.returncode`, in scripts too; a top-level P statement that ends normally resets `$?` to 0 once it ended, as a bash assignment does (T21.11) | bash | #55 | [PO] |
 
 
 ## 4. Failures

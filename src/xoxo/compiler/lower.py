@@ -41,14 +41,18 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
 
-def lower_module(mod: Module, src: SourceFile, *, interactive: bool) -> ast.Module:
+def lower_module(
+    mod: Module, src: SourceFile, *, interactive: bool, reset: bool = False
+) -> ast.Module:
     """Lower a parsed module to a Python module (not yet compiled).
 
     With ``interactive``, an expression statement of the module body is displayed;
     elsewhere it must have an effect (A§9.5). Outside the interactive top level a U
-    statement that must not fail is wrapped in ``Ops.check`` (A§9.5).
+    statement that must not fail is wrapped in ``Ops.check`` (A§9.5). With ``reset``, a
+    statement of the module body that runs no command is followed by ``Ops.reset()``:
+    `$?` is a success once a P statement ended (SPEC §9.2, T21.11).
     """
-    tree = _Lowering(src, interactive=interactive).region(mod.body)
+    tree = _Lowering(src, interactive=interactive, reset=reset).region(mod.body)
     assert isinstance(tree, ast.Module)
     return tree
 
@@ -85,8 +89,11 @@ class _Lowering:
     """The lowering of one compilation: the placeholder counter is shared by all of
     its regions."""
 
-    def __init__(self, src: SourceFile, *, interactive: bool) -> None:
+    def __init__(
+        self, src: SourceFile, *, interactive: bool, reset: bool = False
+    ) -> None:
         self.src = src
+        self.reset = reset
         self.interactive = interactive
         self.u = ULowering(src, self.expression)
         self.names: Iterator[int] = itertools.count()
@@ -177,11 +184,22 @@ class _Substitution(ast.NodeTransformer):
         self._lowering = lowering
         self._holes = rewritten.holes
         self._top_level: set[int] = set()  # the statements of the module body
+        self._u_statements: set[int] = set()  # those that run commands: `$?` is theirs
         self._ends_in_u: dict[int, UPipeline] = {}  # chain -> the command it ends in
 
     def visit_Module(self, node: ast.Module) -> ast.AST:
         self._top_level = {id(stmt) for stmt in node.body}
-        return self.generic_visit(node)
+        self.generic_visit(node)
+        if not self._lowering.reset:
+            return node
+        body: list[ast.stmt] = []
+        for stmt in node.body:
+            body.append(stmt)
+            if id(stmt) not in self._u_statements:  # a P statement ended: `$?` is 0
+                reset = ast.Expr(call(abi.RESET, [], []))
+                body.append(ast.fix_missing_locations(ast.copy_location(reset, stmt)))
+        node.body = body
+        return node
 
     def visit(self, node: ast.AST) -> ast.AST:
         result = super().visit(node)
@@ -193,6 +211,8 @@ class _Substitution(ast.NodeTransformer):
         displayed at the interactive top level, and must have an effect elsewhere."""
         hole = self._placeholder(node.value)
         shown = self._lowering.interactive and id(node) in self._top_level
+        if hole and isinstance(hole.node, UList | ResultForm | JobForm | Capture):
+            self._u_statements.add(id(node))
         if hole and isinstance(hole.node, UList) and hole.node.context == "stmt":
             ulist = hole.node
             node.value = self._lowering.u.ulist(ulist, checked=not shown)
@@ -208,6 +228,7 @@ class _Substitution(ast.NodeTransformer):
             check_effect(node, self._lowering.src, capture=capture)
         self.generic_visit(node)
         if (last := self._ends_in_u.get(id(node.value))) is not None:
+            self._u_statements.add(id(node))
             if not shown and not last.bang:  # checked like a U statement
                 value = call(abi.CHECK, [node.value], [])
                 node.value = ast.copy_location(value, node.value)
