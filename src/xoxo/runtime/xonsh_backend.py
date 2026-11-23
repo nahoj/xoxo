@@ -21,7 +21,7 @@ from xonsh.procs.proxies import ProcProxyThread
 from xonsh.procs.specs import run_subproc
 from xonsh.tools import XonshError
 
-from xoxo.runtime.aliases import FunctionAlias, TextAlias, Unaliased
+from xoxo.runtime.aliases import FunctionAlias, TextAlias, Unaliased, builtin_alias
 from xoxo.runtime.backend import Proc
 from xoxo.runtime.types import Command, Redirect, RedirectError
 from xoxo.runtime.xonsh_aliases import XoxoAliases
@@ -213,6 +213,8 @@ class XonshBackend:
         install_locked_waitpid()
         # xoxo's own commands: what it wrote or wrapped in xonsh's alias table
         self._own = Builtins()
+        # xoxo's builtins and sources, as ``Ops`` runs one alone (decision 145).
+        self._builtin_aliases: dict[str, FunctionAlias] = {}
         self._aliases.mark_system()
         # xonsh's suggestions go with its message, which is replaced.
         XSH.env["SUGGEST_COMMANDS"] = False
@@ -228,6 +230,7 @@ class XonshBackend:
     def define_source(self, name: str, run: Callable[[Sequence[str]], int]) -> None:
         self._own.define_source(name, run)
         self._aliases.mark_system(name)
+        self._builtin_aliases[name] = FunctionAlias(name, lambda args, _: run(args))
 
     def define_builtin(
         self,
@@ -236,8 +239,16 @@ class XonshBackend:
     ) -> None:
         self._own.define_builtin(name, run)
         self._aliases.mark_system(name)
+        self._builtin_aliases[name] = builtin_alias(name, run)
 
     def alias(self, name: str) -> TextAlias | FunctionAlias | None:
+        builtin = self._builtin_aliases.get(name)
+        if (
+            builtin is not None
+            and self._aliases.has_builtin(name)
+            and not self._aliases.replaced_builtin(name)
+        ):
+            return builtin
         return self._aliases.view(name)
 
     def alias_entries(self) -> dict[str, TextAlias | str]:

@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequenc
 from pathlib import Path
 from typing import Literal, TextIO
 
-from xoxo.runtime.aliases import FunctionAlias, TextAlias
+from xoxo.runtime.aliases import FunctionAlias, TextAlias, builtin_alias
 from xoxo.runtime.types import Command, Redirect
 
 
@@ -96,6 +96,11 @@ class FakeBackend:
         self.builtins[name] = run
 
     def alias(self, name: str) -> TextAlias | FunctionAlias | None:
+        if name in self.builtins and name not in self.aliases:
+            return builtin_alias(name, self.builtins[name])
+        if name in self.source_runners and name not in self.aliases:
+            run = self.source_runners[name]
+            return FunctionAlias(name, lambda args, _: run(args))
         return self.aliases.get(name)
 
     def alias_entries(self) -> dict[str, TextAlias | str]:

@@ -126,8 +126,10 @@ class Backend(Protocol):
 
     def alias(self, name: str) -> TextAlias | FunctionAlias | None:
         """What ``name`` is as an alias, as data: a string or list alias, a user's
-        function alias, or None (no alias, a builtin, any other callable). Called on
-        the main thread by ``Ops`` for the first word of every command."""
+        function alias, one of xoxo's builtins (``define_builtin``, as
+        ``builtin_alias``) or sources (``define_source``), or None (no alias, another
+        builtin, any other callable). Called on the main thread by ``Ops`` for the
+        first word of every command."""
         ...
 
     def alias_entries(self) -> dict[str, TextAlias | str]:

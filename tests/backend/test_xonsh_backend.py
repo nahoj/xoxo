@@ -9,8 +9,9 @@ import pytest
 from xonsh.built_ins import XSH
 
 from xoxo.runtime import Session
-from xoxo.runtime.aliases import Unaliased, resolve
+from xoxo.runtime.aliases import FunctionAlias, TextAlias, Unaliased, resolve
 from xoxo.runtime.types import Command, Redirect, RedirectError
+from xoxo.runtime.xonsh_aliases import MAIN_THREAD_BUILTINS
 from xoxo.runtime.xonsh_backend import XonshBackend
 
 
@@ -607,9 +608,15 @@ def test_define_builtin_answers_and_is_a_builtin_for_command(
 
     xonsh_session.define_builtin("xoxo-test-builtin", answer)
     assert run(xonsh_session, Command(("command", "xoxo-test-builtin", "a"))) == (3,)
-    assert seen == [["a"]]
+    # Alone, `Ops` runs it as this function, without xonsh's pipeline.
+    builtin = xonsh_session.alias("xoxo-test-builtin")
+    assert isinstance(builtin, FunctionAlias)
+    assert builtin.call(["b"], False) == 3
+    assert seen == [["a"], ["b"]]
     captured = capfd.readouterr()
-    assert (captured.out, captured.err) == ("out\n", "err\n")
+    assert (captured.out, captured.err) == ("out\nout\n", "err\nerr\n")
+    XSH.aliases["xoxo-test-builtin"] = ["echo", "x"]  # the user's entry replaces it
+    assert isinstance(xonsh_session.alias("xoxo-test-builtin"), TextAlias)
 
 
 # --- background jobs (T7.5) -----------------------------------------------------------
@@ -1183,8 +1190,19 @@ def test_a_list_alias_is_seen_as_a_command_alias_with_literal_words(
 
 
 def test_builtins_and_functions_are_no_text_alias(alias_table: Any) -> None:
-    assert alias_table.view("cd") is None
+    assert alias_table.view("fg") is None
     assert alias_table.view("xoxo-t-nothing") is None
+
+
+def test_the_main_thread_builtins_are_function_aliases_while_the_table_holds_them(
+    alias_table: Any,
+) -> None:
+    """Decision 145: each name is still xonsh's builtin (a rename in a new xonsh
+    would silently send it back to the pipeline); the user's entry replaces it."""
+    for name in MAIN_THREAD_BUILTINS:
+        assert isinstance(alias_table.view(name), FunctionAlias), name
+    alias_table["cd"] = ["echo", "x"]
+    assert isinstance(alias_table.view("cd"), TextAlias)
 
 
 def test_a_name_left_marked_runs_the_program_not_the_alias(

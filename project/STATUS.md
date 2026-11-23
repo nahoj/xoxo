@@ -3,6 +3,7 @@
 Since you left (M23 fixes, 2026-11-23):
 - Your commit efcc7fe is applied: 139 and 141 are recorded as yours (no extended globs: T21.8 dropped). `docs/language.md` has a "Globs" section (patterns, options, bash/zsh/xonsh compared). The LSP item is gone.
 - M22 is accepted (T22.0a–e, T21.10, T21.11) and its three fixes are done: T23.0a (the `$?` docs: `x = $(false)` raises, so `$?` is 1; the interim is its own `[open]` section, decision 144), T23.0b (`$PWD` is synced when xoxo reads it, in Python `$NAME` reads and writes, and before a command starts), T23.0c (`test_brace_alternatives`: 0 failures in 50 runs under load, no cause found, so no fix; its failures now print the whole result).
+- Decision 145 (yours, 2026-11-23): `alias`, `unalias`, `shopt`, `source*`, `cd`, `pushd`, `popd`, `dirs`, `jobs`, `which`, `showcmd` alone skip xonsh's pipeline (2 ms each); your aliases file through `source-xoxo` went from 0.42 s to 0.24 s.
 - No review of the M23 fixes was run (the run's goal stopped after them). Suites on 3.14 and 3.13 passed in each task's report (3.13: 6438).
 
 ## Your question: what does the atuin `$ATUIN_SESSION` bug do?

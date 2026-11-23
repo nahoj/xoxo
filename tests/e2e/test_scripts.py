@@ -1392,6 +1392,13 @@ def test_source_of_a_missing_file_stops_the_script(xoxo) -> None:  # type: ignor
     assert "missing.xo: No such file or directory" in done.stderr
 
 
+def test_exit_in_a_sourced_file_leaves_the_shell(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    (tmp_path / "f.xo").write_text("echo in\nexit 4\necho never\n")
+    done = xoxo("-c", "source-xoxo f.xo > out\necho after")
+    assert (done.returncode, done.stdout, done.stderr) == (4, "", "")
+    assert (tmp_path / "out").read_text() == "in\n"
+
+
 def test_source_alone_gives_2(xoxo) -> None:  # type: ignore[no-untyped-def]
     done = xoxo("-c", "source")
     assert done.returncode == 2
@@ -1412,6 +1419,7 @@ SHOPT_RUNS = [
     ("shopt -u jedi; shopt -u | grep jedi", "jedi           \toff\n"),
     ("command -v shopt", "shopt\n"),
     ("shopt -s nope || echo $?", "1\n"),
+    ("x = $(shopt -p failglob)\n@ print(x)", "shopt -s failglob\n"),  # alone: Ops
 ]  # fmt: skip
 
 

@@ -3,7 +3,7 @@ name: xoxo-perf
 description: "Notes on measuring and defending xoxo's latency budgets (completion, scanner, highlighting, jedi). Draft: notes only, not a process."
 ---
 
-DRAFT, deliberately incomplete. Completion latency is a requirement; execution speed is secondary (see the user's memory notes). Budgets are F1–F8 in `ARCHITECTURE.md` §13.8.
+DRAFT, deliberately incomplete. Completion latency is a requirement; execution speed is secondary: little effort and no complexity for it, but an easy win is still a win, and start-up time matters to an extent (ARCHITECTURE.md principle 6). Budgets are F1–F8 in `ARCHITECTURE.md` §13.8.
 
 - Measure in the process as the user has it: F2 passed alone and failed with jedi warmed up beside it (M8). Jedi's heap slows every later in-process completion (GC: `gc.freeze()` after its import and warm-ups).
 - Thresholds at 3× hide a budget already missed: read the measured p95, not only the verdict (M4).

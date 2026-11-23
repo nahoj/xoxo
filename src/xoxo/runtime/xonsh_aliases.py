@@ -25,6 +25,17 @@ from xoxo.runtime.types import CommandError
 
 __all__ = ["XoxoAliases"]
 
+# xonsh's builtins that ``view`` gives as a ``FunctionAlias``, so that alone they run
+# on the main thread without xonsh's pipeline (decision 145). Each reads neither
+# ``spec`` nor ``stack`` and needs no terminal (`test_xonsh_compat`); an allowlist, so
+# that a builtin a new xonsh adds is not run so unchecked.
+MAIN_THREAD_BUILTINS = frozenset(
+    {
+        "cd", "pushd", "popd", "dirs", "jobs", "which", "showcmd",
+        "source-bash", "source-zsh", "source-sh", "source-foreign",
+    }
+)  # fmt: skip
+
 CompileHook = Callable[[str, str], TextAlias]
 ReportHook = Callable[[BaseException, TextIO], None]
 
@@ -40,15 +51,19 @@ def _from_xonsh(name: str, alias: TextAlias) -> Callable[..., Any]:
     return run
 
 
-def _caller(name: str, alias: FuncAlias) -> Callable[[Sequence[str], bool], int]:
-    """``FunctionAlias.call`` for a user's function: xonsh's own way to call it
+def _caller(
+    name: str, alias: Callable[..., Any]
+) -> Callable[[Sequence[str], bool], int]:
+    """``FunctionAlias.call`` for a function in the table: xonsh's own way to call it
     (``run_alias_by_params``, which fills the parameters it declares by name) and to
     read what it returns (``parse_proxy_return``), in the calling thread. ``spec`` and
     ``stack`` are None: there is no pipeline spec for a function that runs alone."""
 
+    func = alias.func if isinstance(alias, FuncAlias) else alias
+
     def call(args: Sequence[str], stdin_redirected: bool) -> int:
         returned = run_alias_by_params(
-            alias.func,
+            func,
             {
                 "args": list(args),
                 "stdin": sys.stdin if stdin_redirected else None,
@@ -56,7 +71,7 @@ def _caller(name: str, alias: FuncAlias) -> Callable[[Sequence[str], bool], int]
                 "stderr": sys.stderr,
                 "spec": None,
                 "stack": None,
-                "alias_name": getattr(alias.func, "__alias_name__", name),
+                "alias_name": getattr(func, "__alias_name__", name),
                 "called_alias_name": name,
                 "env": {},
             },
@@ -200,12 +215,16 @@ class XoxoAliases(Aliases):  # type: ignore[misc]
 
     def view(self, name: str) -> TextAlias | FunctionAlias | None:
         """What ``name`` is for xoxo: a text alias (a list alias as one with literal
-        words), a ``FunctionAlias`` for a function that the user set, or None (no alias,
-        a builtin, any other callable)."""
+        words), a ``FunctionAlias`` for a function that the user set or one of
+        ``MAIN_THREAD_BUILTINS``, or None (no alias, another builtin, any other
+        callable)."""
         raw = self._raw.get(name)
         function = self._users_function(name)
         if function is not None:
             return FunctionAlias(name, _caller(name, function))
+        builtin = self._system.get(name)
+        if name in MAIN_THREAD_BUILTINS and builtin is not None and builtin is raw:
+            return FunctionAlias(name, _caller(name, builtin))
         if isinstance(raw, TextAlias):
             return raw
         if (

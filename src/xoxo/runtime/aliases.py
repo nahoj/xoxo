@@ -6,6 +6,7 @@ way bash reads an alias, before the backend sees the pipeline.
 """
 
 import shlex
+import sys
 from collections.abc import Callable, Iterator, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -20,6 +21,7 @@ __all__ = [
     "Group",
     "TextAlias",
     "Unaliased",
+    "builtin_alias",
     "quoted",
     "resolve",
     "word_alias",
@@ -90,12 +92,32 @@ class Group:
 
 @dataclass(frozen=True, slots=True)
 class FunctionAlias:
-    """A user's Python function alias (T21.6). ``call(args, stdin_redirected)`` runs it
-    in the calling thread and gives its status; alone in a pipeline xoxo runs it so
-    (a ``Group``), in a pipeline it stays in xonsh's thread."""
+    """A user's Python function alias (T21.6), or one of xoxo's builtins
+    (``builtin_alias``). ``call(args, stdin_redirected)`` runs it in the calling thread
+    and gives its status; alone in a pipeline xoxo runs it so (a ``Group``), in a
+    pipeline it stays in xonsh's thread."""
 
     name: str
     call: Callable[[Sequence[str], bool], int] = field(compare=False, repr=False)
+
+
+def builtin_alias(
+    name: str, run: Callable[[Sequence[str]], tuple[str | None, str | None, int]]
+) -> FunctionAlias:
+    """A builtin of ``define_builtin`` as a ``FunctionAlias``: alone, it runs without
+    the backend's pipeline (a thread and its readers per command: 2 ms, the cost of
+    each line of a file of `alias` lines). Its output goes to ``sys.stdout`` and
+    ``sys.stderr``, which ``Ops`` points at the group's redirections."""
+
+    def call(args: Sequence[str], stdin_redirected: bool) -> int:
+        out, err, status = run(list(args))
+        if out:
+            sys.stdout.write(out)
+        if err:
+            sys.stderr.write(err)
+        return status
+
+    return FunctionAlias(name, call)
 
 
 def quoted(text: str) -> str:
@@ -176,7 +198,7 @@ def _function_alias(alias: FunctionAlias, cmd: Command) -> Group:
 
     def run(stdin_redirected: bool) -> Result:
         status = alias.call(args, stdin_redirected)
-        return Result(status, (status,), cmd=alias.name)
+        return Result(status, (status,), cmd=shlex.join(cmd.argv))
 
     return Group(alias.name, run, cmd.redirects, dict(cmd.env))
 
