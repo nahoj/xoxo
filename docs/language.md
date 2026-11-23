@@ -169,7 +169,7 @@ SPEC §4.
 
 ### The result [PO]
 
-A `Result` has `.returncode`, `.pipestatus`, `.out` and `.err` (an error when that stream was not captured). It is true when the status is 0. `$?` is the last pipeline's `Result` in Python, and its status as text in a command word. A Python statement at the top level (an assignment, `if`, `def`, `print(…)`) that ends normally sets it back to success once it has ended, as a bash assignment does: `false` then `x = 1` leaves `$?` at 0 (and the prompt shows no failure). A script whose last statement is Python exits 0. `[open]` for the statements that ran commands inside: `x = $(false)` and `if $ false: pass` give 0 for now (bash gives 1 for `x=$(false)`).
+A `Result` has `.returncode`, `.pipestatus`, `.out` and `.err` (an error when that stream was not captured). It is true when the status is 0. `$?` is the last pipeline's `Result` in Python, and its status as text in a command word. A Python statement at the top level (an assignment, `if`, `def`, `print(…)`) that ends normally sets it back to success once it has ended, as a bash assignment does: `false` then `x = 1` leaves `$?` at 0 (and the prompt shows no failure). A script whose last statement is Python exits 0.
 
     if not r: print(r.err) echo "status: $?"
 
@@ -192,6 +192,10 @@ Status 127 and one line, `xoxo: NAME: command not found`, as in bash. A Python n
 ### `$?` after an error at the prompt [open]
 
 A Python error (`1/0`) sets `$?` to `<returncode=1>`; a syntax error leaves it alone. Interim; the options are in decision 67.
+
+### `$?` after a Python statement that ran commands [open]
+
+A Python statement that ran commands without raising resets `$?` to success like any other, scripts included: `r = ![false]`, `if $ false: pass`, and a `try` that caught a failed `$(…)` all leave `$?` at 0. `x = $(false)` is not one of them: it raises, so the statement keeps the failure (`$?` is 1; a script stops with status 1). Interim; the option is bash's rule, the last command run outside a condition (`r = ![false]` would give 1), in decision 144.
 
 ## Python side
 

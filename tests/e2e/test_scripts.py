@@ -52,6 +52,7 @@ COMMANDS = [
         0,
     ),  # T21.11: the `if` ended normally
     ('@ x = "hi" |$ (cat; echo z) |> .split()\n@ print(x)', "['hi', 'z']\n", 0),
+    ("x = $(false)", "", 1),  # `$(…)` raises: the script stops with its status
     ("![false]\necho $LAST_RETURN_CODE", "1\n", 0),  # `![…]` never raises
     (
         "r = ![-o echo a; false\n  echo b]\n@ print(repr(r.out), r.returncode)",

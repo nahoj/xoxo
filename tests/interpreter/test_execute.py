@@ -123,7 +123,13 @@ AFTER_P_STATEMENT = [
     (["false", "print($?)"], 0),  # the reset follows the statement, not precedes it
     (["false", "if True: pass"], 0),
     (["false", "def f(): pass"], 0),
-    (["false", "$ true && @ x"], 1),  # a list is U: its own status (here `true` fails)
+    (
+        ["false", "$ false && @ x"],
+        1,
+    ),  # a list is U: its own status; `@ x` is not reached
+    (["x = $(false)"], 1),  # `$(…)` raises: the exception keeps the failure
+    (["false", "x = $(false)"], 1),
+    (["r = ![false]"], 0),  # no exception: a P statement that ends normally resets
     (["false"], 1),
     (["false", "x = 1", "false"], 1),
 ]
