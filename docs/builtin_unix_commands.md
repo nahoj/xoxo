@@ -135,9 +135,9 @@ Xonsh builtin (no doc). It knows aliases, but for a builtin it prints the Python
 
 Prints how the xonsh runtime was launched (which is not how xoxo was).
 
-### `xontrib` [open]
+### `xontrib` [provisional]
 
-loads xonsh extensions, written for xonsh's shell (prompt, key bindings, events). Only `coreutils` is listed. Checked: `xontrib load coreutils` works, and replaces `cat`, `echo`, `pwd`, `tee`, `tty`, `ulimit`, `umask`, `uname`, `uptime`, `yes` with Python aliases, silently: `command -V echo` then says "a shell builtin". Others not tried. Proposal: remove, or keep only for `coreutils` if the PO wants Python `umask` and `ulimit`.
+loads xonsh extensions, written for xonsh's shell (prompt, key bindings, events).
 
 ### `xpip`, `xpython`
 
@@ -196,7 +196,7 @@ See `differences_from_bash.md` for details.
 - `wait` - `job = !(cmd)` starts a command, `job.wait()` waits for it.
 
 
-## Xonsh builtins absent from xoxo [PO]
+## Xonsh builtins absent from xoxo
 
 See `differences_from_xonsh.md` for details.
 
