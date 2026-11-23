@@ -273,3 +273,9 @@ def test_unaliased_is_a_str() -> None:
     assert name == "ls"
     assert {"ls": 1}[name] == 1
     assert str(name) == "ls"
+
+
+def test_a_text_alias_iterates_as_its_text_but_is_not_a_sequence() -> None:
+    alias = command_alias("ll", "ls -la")
+    assert list(alias) == ["ls -la"]
+    assert not isinstance(alias, (Sequence, str))

@@ -6,7 +6,7 @@ way bash reads an alias, before the backend sees the pipeline.
 """
 
 import shlex
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -67,6 +67,12 @@ class TextAlias:
 
     def __str__(self) -> str:
         return self.text
+
+    def __iter__(self) -> Iterator[str]:
+        # xonsh's `which` joins the items of an entry that is not callable
+        # (`print_alias`: `" ".join(alias)`): it then prints the text. Not a
+        # Sequence or a str: xonsh would expand the entry as a list alias.
+        yield self.text
 
 
 @dataclass(frozen=True, slots=True)

@@ -106,6 +106,10 @@ COMMANDS = [
     ('aliases["ll"] = "echo a b"\nx = $(ll)\n@ print(x)', "a b\n", 0),
     ('aliases["g2"] = "tr a b"\n@ "abc" |$ g2', "bbc\n", 0),
     ('aliases["ll"] = "echo a b"\ncommand -v ll', "alias ll='echo a b'\n", 0),
+    # xonsh's `which` joins the items of a non-callable entry (T22.0b)
+    ("alias ll='ls -la'\nwhich ll", "ls -la\n", 0),
+    ("alias psg='ps aux | grep'\nwhich psg", "ps aux | grep\n", 0),
+    ("alias ll='ls -la'\nwhich -s ll 2> /dev/null", "", 1),
     (
         'aliases["ll"] = "echo a b"\n@ print(type(aliases["ll"]).__name__, aliases["ll"])',
         "TextAlias echo a b\n",

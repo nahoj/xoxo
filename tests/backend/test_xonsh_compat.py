@@ -474,3 +474,10 @@ def test_xonsh_gives_a_function_alias_no_stdin_alone_and_a_file_redirected(
         del XSH.aliases["xoxo_probe"]
     assert seen[0] is None
     assert hasattr(seen[1], "read")
+
+
+def test_xonsh_which_joins_a_non_callable_alias_entry() -> None:
+    """`TextAlias.__iter__` relies on it: `which` prints `" ".join(entry)`."""
+    from xonsh.xoreutils import which
+
+    assert '" ".join(alias)' in inspect.getsource(which.print_alias)
