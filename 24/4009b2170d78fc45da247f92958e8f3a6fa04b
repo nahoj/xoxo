@@ -1,0 +1,27 @@
+tests/e2e/test_scripts.py
+  s_bfe6588e1f86a7::t_f109abc966716c 1488-1502
+  s_bfe6588e1f86a7::t_e51bf4322d9fb1 1503-1507
+tests/interpreter/test_errors.py
+  s_bfe6588e1f86a7::t_3988bcf4141f95 195-204
+src/xoxo/interpreter/errors.py
+  s_bfe6588e1f86a7::t_9f8f878ad3a2b2 56,71-81
+  s_bfe6588e1f86a7::t_f4db272a7e2436 82-83
+project/TASKS.md
+  s_bfe6588e1f86a7::t_1c2efa5b596f85 203
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "244009b2170d78fc45da247f92958e8f3a6fa04b",
+  "prompts": {},
+  "sessions": {
+    "s_bfe6588e1f86a7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5788e04b-b9e2-416e-8a19-70eb66517791",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
