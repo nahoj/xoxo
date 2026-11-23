@@ -1,0 +1,20 @@
+project/notes/2026-11-23_xoreutils-comparison.md
+  s_9fb58c50817f5b::t_658e30595fce42 1-66
+  s_9fb58c50817f5b::t_cef54261e5eb20 67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8d3dcb6424e34fe2103885249e8a1823736fd2bc",
+  "prompts": {},
+  "sessions": {
+    "s_9fb58c50817f5b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6899dcce-6f38-454f-bf21-3408553a7e57",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
