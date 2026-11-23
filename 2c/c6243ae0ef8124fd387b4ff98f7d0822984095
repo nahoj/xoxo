@@ -1,0 +1,37 @@
+docs/language.md
+  s_bfe6588e1f86a7::t_7d6315e3469832 33
+  s_bfe6588e1f86a7::t_a77ee8374eecfc 71,83,98
+  s_bfe6588e1f86a7::t_4e67de5f34c1ee 13,21,35,43,51,59,65,75,130,138,146,150,162,174,184,202,216,232,240,248
+  s_bfe6588e1f86a7::t_62d927023d9867 69-70,72-74,76-82,84-97,99-123
+docs/README.md
+  s_bfe6588e1f86a7::t_a90beb22d18b40 3
+project/TASKS.md
+  s_bfe6588e1f86a7::t_e42087ecd1be49 9-10,37-38,53,155,157,187
+  s_bfe6588e1f86a7::t_4e67de5f34c1ee 175
+  s_bfe6588e1f86a7::t_9cc3dd8f2d60ab 262-306
+project/architecture/decisions.md
+  s_bfe6588e1f86a7::t_76901a6093ae7e 147-148
+  s_bfe6588e1f86a7::t_a55331f0039b8e 143,145
+project/ARCHITECTURE.md
+  s_bfe6588e1f86a7::t_4292c0722bc62c 3,1000,1080,1599,1708-1712
+  s_bfe6588e1f86a7::t_4e67de5f34c1ee 1713
+  s_bfe6588e1f86a7::t_fd3c9ac0931a65 1714
+project/STATUS.md
+  s_bfe6588e1f86a7::t_0319cc66a6df04 3-6,9-15,18-24,28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2cc6243ae0ef8124fd387b4ff98f7d0822984095",
+  "prompts": {},
+  "sessions": {
+    "s_bfe6588e1f86a7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5788e04b-b9e2-416e-8a19-70eb66517791",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
