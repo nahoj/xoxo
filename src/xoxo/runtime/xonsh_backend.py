@@ -17,6 +17,7 @@ from xonsh.dirstack import DIRSTACK
 from xonsh.execer import Execer
 from xonsh.procs import jobs as xonsh_jobs
 from xonsh.procs.executables import is_explicit_path, locate_executable
+from xonsh.procs.proxies import ProcProxyThread
 from xonsh.procs.specs import run_subproc
 from xonsh.tools import XonshError
 
@@ -89,8 +90,25 @@ class XonshProc:
         self.not_found_name: str | None = None
         # Callable aliases run as threads inside xonsh and have no pid.
         self.pids = tuple(int(p.pid) for p in pipeline.procs if p and p.pid)
+        self._drain: threading.Thread | None = None
+
+    def drain_in_background(self) -> None:
+        """Copy the pipeline's output to the terminal while the job runs. xonsh does it
+        in `end()`, which a background job reaches only at `wait`: until then the output
+        of a callable alias (a thread of xonsh's, writing to a pipe) is not read."""
+        self._drain = threading.Thread(target=self._copy_output, daemon=True)
+        self._drain.start()
+
+    def _copy_output(self) -> None:
+        try:
+            for _ in self._pipeline.tee_stdout():
+                pass
+        except (OSError, ValueError):  # the pipes closed under us (`wait`)
+            pass
 
     def wait(self) -> tuple[int, ...]:
+        if self._drain is not None:
+            self._drain.join()
         self._pipeline.end()
         if self._pipeline.proc is None:
             # xonsh started nothing (a command was not found): it aborts the whole
@@ -147,6 +165,15 @@ def _not_found(argv: Sequence[str]) -> bool:
     if is_explicit_path(name):
         return not os.path.exists(name)
     return not (XSH.env.get("AUTO_CD") and len(argv) == 1 and os.path.isdir(name))
+
+
+def _output_is_unread(pipeline: Any) -> bool:
+    """Whether the last command of a background pipeline is a callable alias (a thread
+    of xonsh's) whose output goes to a pipe that only `end()` reads."""
+    return (
+        isinstance(pipeline.proc, ProcProxyThread)
+        and pipeline.spec.captured_stdout is not None
+    )
 
 
 def _redirect(redirect: Redirect) -> tuple[str, ...]:
@@ -275,7 +302,10 @@ class XonshBackend:
         finally:
             SILENT.on = False
         number = job_number(pipeline) if background else None
-        return XonshProc(pipeline, len(commands), number)
+        proc = XonshProc(pipeline, len(commands), number)
+        if background and _output_is_unread(pipeline):
+            proc.drain_in_background()
+        return proc
 
     @property
     def env(self) -> MutableMapping[str, object]:

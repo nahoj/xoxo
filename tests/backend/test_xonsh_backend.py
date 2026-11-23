@@ -1239,3 +1239,27 @@ def test_a_merge_compiles_the_strings_it_adds(
     xonsh_session.set_alias_hooks(compile_text, lambda exc, file: None)
     with pytest.raises(XoxoSyntaxError):
         {"xoxo-t-bad": "ls )"} | alias_table
+
+
+def test_a_background_function_alias_prints_while_the_job_runs(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """T22.0e: xonsh reads a callable alias's pipe only in `end()`, which a background
+    job reaches at `wait`."""
+    import time
+
+    def f(args: list[str], stdout: Any) -> str:
+        print("s", file=stdout, flush=True)
+        time.sleep(1.5)
+        return "r\n"
+
+    XSH.aliases["f"] = f
+    proc = xonsh_session.start([Command(("f",))], background=True)
+    try:
+        time.sleep(0.7)
+        assert not proc.done
+        assert capfd.readouterr().out == "s\n"
+        assert proc.wait() == (0,)
+        assert capfd.readouterr().out == "r\n"
+    finally:
+        del XSH.aliases["f"]

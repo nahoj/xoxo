@@ -1505,3 +1505,23 @@ def test_a_function_alias_traceback_leaves_out_xonsh_frames(
     assert "Exception in thread" not in out
     assert "in f\n" in out
     assert out.splitlines()[-1] == "ValueError: bad"
+
+
+# T22.0e: a function alias run with `&` keeps what it writes to its streams
+BACKGROUND_FUNC = (
+    'def f(args, stdout):\n    print("p", flush=True)\n'
+    '    print("s", file=stdout, flush=True)\n    return "r\\n"\n'
+    'aliases["f"] = f\n'
+)
+
+
+@pytest.mark.parametrize(
+    "code",
+    ["f &\nsleep 1", "f | cat &\nsleep 1", "f > out &\nsleep 1\ncat out"],
+    ids=["alone", "piped", "redirected"],
+)
+def test_a_background_function_alias_keeps_its_output(xoxo, code: str) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", BACKGROUND_FUNC + code)
+    assert (sorted(done.stdout.split()), done.returncode) == (["p", "r", "s"], 0), (
+        done.stderr
+    )
