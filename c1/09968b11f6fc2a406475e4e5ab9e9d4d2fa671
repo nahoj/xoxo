@@ -1,0 +1,42 @@
+project/TASKS.md
+  s_bfe6588e1f86a7::t_b328ebde46d29b 54
+project/STATUS.md
+  s_bfe6588e1f86a7::t_b75b5765af27ab 5,28
+src/xoxo/repl/loop.py
+  s_bfe6588e1f86a7::t_c6676a49d8166d 193
+tests/fakes.py
+  s_bfe6588e1f86a7::t_c6676a49d8166d 198-205
+src/xoxo/runtime/backend.py
+  s_bfe6588e1f86a7::t_c6676a49d8166d 67-71
+tests/e2e/test_scripts.py
+  s_bfe6588e1f86a7::t_7612c6c671fcab 162-179
+tests/backend/test_xonsh_backend.py
+  s_bfe6588e1f86a7::t_7612c6c671fcab 676-703
+src/xoxo/runtime/xonsh_backend.py
+  s_bfe6588e1f86a7::t_d0635442972d19 28
+  s_bfe6588e1f86a7::t_c6676a49d8166d 331-332
+  s_bfe6588e1f86a7::t_ff71c65d7def0c 333
+src/xoxo/runtime/xonsh_builtins.py
+  s_bfe6588e1f86a7::t_c6676a49d8166d 110-130,132-138,149,187-188
+  s_bfe6588e1f86a7::t_d0635442972d19 18,131
+docs/builtin_unix_commands.md
+  s_bfe6588e1f86a7::t_b328ebde46d29b 22
+project/ARCHITECTURE.md
+  s_bfe6588e1f86a7::t_b328ebde46d29b 1029,1080
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c109968b11f6fc2a406475e4e5ab9e9d4d2fa671",
+  "prompts": {},
+  "sessions": {
+    "s_bfe6588e1f86a7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5788e04b-b9e2-416e-8a19-70eb66517791",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
