@@ -12,6 +12,7 @@ xoxo is a shell that mixes Unix shell syntax and Python.
 - Documentation format (PO's rule, 2026-11-20): no markdown table whose rows run past about 150 characters. Use a bullet list (`- bash form`, then `  - xoxo: …`) or `**a**:` then the text on the next line. Short tables are fine. `docs/differences_from_bash.md` follows it. The generated `docs/differences_from_xonsh.md` is exempt (PO, 2026-11-20); two rows of `docs/keys.md` still run past it.
 - Markdown line breaks (PO's rule, 2026-11-22): do not hard-wrap prose at a fixed width. One paragraph or list item is one line. `uv run python tools/unwrap_md.py FILE...` joins wrapped lines without changing the rendering.
 - `project/STATUS.md` (agent-written): at most 30 lines, rewritten, never appended.
+  - The PO (2026-11-23) reads STATUS.md when they come back after a multi-step run, not the intermediate messages. Keep it up to date after every task or session (done, decisions waiting, resume point): intermediate messages may be brief as long as the file is current.
 - `examples/rc.xo`: commented example rc file. Update it when `src/xoxo/config.py` or what an rc file can do changes.
 
 ## Reference projects
