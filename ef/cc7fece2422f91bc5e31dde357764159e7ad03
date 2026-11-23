@@ -1,0 +1,14 @@
+project/STATUS.md
+  h_96cd7f7b70c4c3 15,17,19,23,25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "efcc7fece2422f91bc5e31dde357764159e7ad03",
+  "prompts": {},
+  "humans": {
+    "h_96cd7f7b70c4c3": {
+      "author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
