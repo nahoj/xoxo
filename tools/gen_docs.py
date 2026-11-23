@@ -1,6 +1,6 @@
 """Generate the files that come from `docs/differences_from_xonsh.toml`.
 
-    uv run python tools/gen_docs.py            write docs/differences_from_xonsh.md and docs/differences_from_xonsh.html
+    uv run python tools/gen_docs.py            write docs/differences_from_xonsh.g.md and docs/differences_from_xonsh.g.html
     uv run python tools/gen_docs.py --check    exit 1 and name the stale files
     uv run python tools/gen_docs.py --pending  what waits for the PO
 
@@ -19,7 +19,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "docs" / "differences_from_xonsh.toml"
-OUTPUTS = ("docs/differences_from_xonsh.md", "docs/differences_from_xonsh.html")
+OUTPUTS = ("docs/differences_from_xonsh.g.md", "docs/differences_from_xonsh.g.html")
 COMMAND = "uv run python tools/gen_docs.py"
 
 # id -> (what it means). The order is the legend's order.
@@ -118,7 +118,7 @@ def validate(data: dict[str, Any]) -> list[str]:
     return errors
 
 
-# --- docs/differences_from_xonsh.md ---------------------------------------------------------------------
+# --- docs/differences_from_xonsh.g.md ---------------------------------------------------------------------
 
 
 def _cell(text: str) -> str:
@@ -165,7 +165,7 @@ def render_md(data: dict[str, Any]) -> str:
         f"*Generated from `docs/differences_from_xonsh.toml` by `tools/gen_docs.py`; do not edit. "
         f"Edit the TOML, then run `{COMMAND}`.* "
         "The same rows can be sorted by reason and filtered in "
-        "[differences_from_xonsh.html](differences_from_xonsh.html).",
+        "[differences_from_xonsh.g.html](differences_from_xonsh.g.html).",
         "",
         meta["intro"],
         "",
@@ -209,7 +209,7 @@ def render_md(data: dict[str, Any]) -> str:
     return "\n".join(out).rstrip("\n") + "\n"
 
 
-# --- docs/differences_from_xonsh.html --------------------------------------------------------------
+# --- docs/differences_from_xonsh.g.html --------------------------------------------------------------
 
 _PAGE = """<!doctype html>
 <html lang="en">
@@ -415,8 +415,8 @@ def render_all(data: dict[str, Any] | None = None) -> dict[str, str]:
     """Output path (relative to the repository root) -> its content."""
     data = load() if data is None else data
     return {
-        "docs/differences_from_xonsh.md": render_md(data),
-        "docs/differences_from_xonsh.html": render_html(data),
+        "docs/differences_from_xonsh.g.md": render_md(data),
+        "docs/differences_from_xonsh.g.html": render_html(data),
     }
 
 

@@ -16,6 +16,7 @@ Since you left (M23 fixes, 2026-11-23):
 
 - 143 (light, new): the `$PWD` sync does not fire `on_chdir` (interim); (b) fire it with the old `$PWD`, for xontribs and prompt tools that load state on a directory change.
 - 144 (light, new): a Python statement that ran commands without raising resets `$?` too: `r = ![false]`, `if $ false: …`, a caught `$(…)` give 0, in scripts too (interim). (b) bash's rule: the last command run outside a condition (`r = ![false]` gives 1).
+  - →open
 - 142 (light): inside a user's alias named like a builtin (`alias cd='cd /tmp && pwd'`), the name runs the builtin (interim); (b) the program of that name; (c) bash's function rule (needs a `builtin` command).
 - 135 (light): an alias of several commands in a pipeline (`up | wc`), with `&` or in `!(…)` is an error (interim); bash reads the text into the line. Also: arguments always at the end; list alias words never expanded again; `@(x)` reads the top-level namespace.
 - 137 (light): a function alias alone gets `spec=None`, `stack=None`; in a pipeline its commands are not piped. (c) would fix that (T21.9).

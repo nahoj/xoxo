@@ -1,6 +1,6 @@
 # xoxo for xonsh users
 
-*Generated from `docs/differences_from_xonsh.toml` by `tools/gen_docs.py`; do not edit. Edit the TOML, then run `uv run python tools/gen_docs.py`.* The same rows can be sorted by reason and filtered in [differences_from_xonsh.html](differences_from_xonsh.html).
+*Generated from `docs/differences_from_xonsh.toml` by `tools/gen_docs.py`; do not edit. Edit the TOML, then run `uv run python tools/gen_docs.py`.* The same rows can be sorted by reason and filtered in [differences_from_xonsh.g.html](differences_from_xonsh.g.html).
 
 What changes, for someone who knows xonsh, in what they type and what they get back. xoxo runs on the xonsh runtime (processes, environment, aliases, builtins, job control), so much of what happens after parsing is the same; the syntax in front of it is not. xonsh behaviour was checked on xonsh 0.25 with `xonsh --no-rc`.
 

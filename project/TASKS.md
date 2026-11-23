@@ -150,7 +150,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
   2. A hands-on session (`project/skills/xoxo-hands-on`): `source-xoxo` of the T21.5 file at the prompt, `ll`, `psg x | wc -l`, `up`, `up | cat` (the error), a function alias running `vim -u NONE` (`:q`), `echo [[:upper:]]*`, `shopt -s dotglob`; the session's transcript summarized in the task's commit body.
   3. The suite on 3.14 with no warnings summary, the 3.13 suite (Conventions), seeds 1–6, `-m perf`.
 - **Refs**: AGENTS.md (docs rules), A§16.1.
-- **Pitfalls**: `docs/differences_from_xonsh.md` and `.html` are generated: edit the toml only.
+- **Pitfalls**: `docs/differences_from_xonsh.g.md` and `.g.html` are generated: edit the toml only.
 
 ### T21.8 Extended globs (not built)
 

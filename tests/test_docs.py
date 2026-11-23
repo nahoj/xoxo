@@ -100,7 +100,7 @@ class _Scripts(HTMLParser):
 
 
 def test_html_parses_and_carries_every_row() -> None:
-    text = (ROOT / "docs" / "differences_from_xonsh.html").read_text(encoding="utf-8")
+    text = (ROOT / "docs" / "differences_from_xonsh.g.html").read_text(encoding="utf-8")
     parser = _Scripts()
     parser.feed(text)
     parser.close()

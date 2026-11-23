@@ -198,7 +198,7 @@ See `differences_from_bash.md` for details.
 
 ## Xonsh builtins absent from xoxo
 
-See `differences_from_xonsh.md` for details.
+See `differences_from_xonsh.g.md` for details.
 
 - `@...` command decorators, for now
 - `completer`

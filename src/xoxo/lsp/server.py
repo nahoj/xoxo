@@ -13,7 +13,7 @@ from lsprotocol import types
 from pygls.lsp.server import LanguageServer
 
 from xoxo import __version__
-from xoxo.config import config
+from xoxo.config import Config, config
 from xoxo.lsp.diagnostics import CheckScheduler, kept, merged, scanner_diagnostics
 from xoxo.lsp.documents import Document, document_name
 from xoxo.lsp.items import to_items
@@ -38,6 +38,7 @@ class XoxoLanguageServer(LanguageServer):
         self.main_loop: asyncio.AbstractEventLoop | None = None
         self.completion_lock = threading.Lock()
         self.checks = CheckScheduler(self.documents, self.publish, executor=None)
+        self.initial_options: dict[str, bool] = {}
 
     @property
     def encoding(self) -> Encoding:
@@ -153,11 +154,34 @@ def semantic_tokens_full(params: types.SemanticTokensParams) -> types.SemanticTo
 @server.feature(types.INITIALIZE)
 def initialize(params: types.InitializeParams) -> None:
     server.main_loop = asyncio.get_running_loop()
-    options = params.initialization_options
-    if isinstance(options, dict):
-        for name in ("carapace", "jedi"):
-            if isinstance(options.get(name), bool):
-                setattr(config, name, options[name])
+    server.initial_options = options_from(params.initialization_options)
+    apply_options(server.initial_options)
+
+
+@server.feature(types.WORKSPACE_DID_CHANGE_CONFIGURATION)
+def did_change_configuration(params: types.DidChangeConfigurationParams) -> None:
+    """The options under the ``xoxo`` key of the settings, which are the client's whole
+    configuration: an option they leave out goes back to its value at ``initialize``.
+    The next completion reads them."""
+    settings = params.settings
+    section = settings.get("xoxo") if isinstance(settings, dict) else None
+    apply_options(server.initial_options | options_from(section))
+
+
+OPTIONS = {name: getattr(Config(), name) for name in ("carapace", "jedi")}
+
+
+def options_from(raw: object) -> dict[str, bool]:
+    """The booleans of ``raw`` among ``OPTIONS``; other keys and values are ignored."""
+    if not isinstance(raw, dict):
+        return {}
+    return {name: raw[name] for name in OPTIONS if isinstance(raw.get(name), bool)}
+
+
+def apply_options(options: dict[str, bool]) -> None:
+    """Set each option of ``config``: from ``options``, else its default."""
+    for name, default in OPTIONS.items():
+        setattr(config, name, options.get(name, default))
 
 
 @server.feature(types.INITIALIZED)
