@@ -1,7 +1,7 @@
 # xoxo language specification
 
 **Status: DRAFT 0.4 (2026-11-15), amended 2026-11-17, 2026-11-18, 2026-11-19 and 2026-11-22.**
-Nothing here is settled. Items tagged `OPEN-x` are decisions still to be confirmed; they are listed in §15. Amendments since 0.4 are listed in `ARCHITECTURE.md` §17; the most visible are the capture forms (`![…]`, `!(…)`, flags), which replace `?(…)`, `?>` and target-less captures, and one-line nested blocks (§2, 2026-11-18; clauses in Python's columns 2026-11-19, to review: the block's indentation is an interim). 2026-11-22: `![…]` holds several lists, the groups `{ L }` and `${ L }` (§4.4), and brackets that match in U (§5.1). 2026-11-22, later: string aliases are xoxo U, `alias`/`unalias`, function aliases (§13.1, decisions 135–137); glob classes are bash's, through wcmatch, with `dotglob`, `nocaseglob`, `globfollow` (§5.1, §5.3, decision 138; built). The aliases are not built yet.
+Nothing here is settled. Items tagged `OPEN-x` are decisions still to be confirmed; they are listed in §15. Amendments since 0.4 are listed in `ARCHITECTURE.md` §17; the most visible are the capture forms (`![…]`, `!(…)`, flags), which replace `?(…)`, `?>` and target-less captures, and one-line nested blocks (§2, 2026-11-18; clauses in Python's columns 2026-11-19, to review: the block's indentation is an interim). 2026-11-22: `![…]` holds several lists, the groups `{ L }` and `${ L }` (§4.4), and brackets that match in U (§5.1). 2026-11-22, later: string aliases are xoxo U, `alias`/`unalias`, function aliases (§13.1, decisions 135–137); glob classes are bash's, through wcmatch, with `dotglob`, `nocaseglob`, `globfollow` (§5.1, §5.3, decision 138; built).
 
 Changes from 0.3:
 
@@ -672,7 +672,7 @@ Builtins (`cd`, `exit`, …), job control, history, the prompt and the error-rai
 
 `docs/builtin_unix_commands.md` acts as a spec for builtin xoxo commands.
 
-### 13.1 Aliases (decisions 135–137, 2026-11-22; not built yet)
+### 13.1 Aliases (decisions 135–137, 2026-11-22)
 
 `aliases` is xonsh's mapping from a command name to an alias (§1 rule 1: what a command runs depends on it, never how the text is scanned). A command whose first word, after expansion, names an alias runs the alias. `command NAME` bypasses aliases (decision 114).
 

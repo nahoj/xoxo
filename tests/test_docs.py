@@ -225,7 +225,7 @@ def tag_of(heading: str) -> str | None:
 
 def tag_errors(path: Path) -> list[str]:
     """Headings of level 3 and table rows (a last cell that is a bracketed word) whose
-    tag is not one of the four."""
+    tag is not one of `gen.TAGS`."""
     errors: list[str] = []
     for line in _prose(path):
         m = _HEADING.match(line)
@@ -262,6 +262,7 @@ def test_every_page_of_the_index_exists_and_is_listed() -> None:
         ("### Words [agent]\n", []),
         ("### Words\n", []),
         ("### Words [PO-via-agent]\n", []),
+        ("### Words [provisional]\n", []),
         ("### Words [agnet]\n", ["unknown tag [agnet]"]),
         ("### `![…]` forms\n", []),
         ("## Not a section [bogus]\n", []),

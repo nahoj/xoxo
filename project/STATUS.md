@@ -12,6 +12,7 @@ Since you left (M20 review, 2026-11-22):
 - 137 (light): a function alias alone gets `spec=None`, `stack=None`. In a pipeline it stays in xonsh's thread, whose commands are not piped. (c) would fix that (T21.9).
 - 138 (light): the names `globfollow`, `dotglob`, `nocaseglob`; `globfollow` on by default (today's behaviour; bash ≥ 4.3 does not follow).
 - 139: you asked for an `extglob` option, but an option cannot change how a line is scanned (rule 1), and `@(` is Python. Interim: no extended globs. (b): `?(…)`, `*(…)`, `+(…)`, `!(…)` always on, no `@(…)`, no option (T21.8).
+- 141 (light): your commit 8d3dcb6 tagged `xontrib` `[provisional]`, a tag the docs check did not know. I made it a fifth tag ("your choice for now", not listed by `--pending`) in `tools/gen_docs.py` and `docs/README.md`; rename or drop it if you meant something else.
 - `uv run python tools/gen_docs.py --pending` (the new rows are tagged `[open]` or `[agent]`). Still open: decisions 85, 67.
 - Optional: atuin's xonsh script never keeps an inherited `$ATUIN_SESSION` (xonsh has the same bug). (a) leave it (interim); (b) report it to atuin.
 - By hand, when you can: `xoxo-lsp` in your IDE (LSP4IJ), with `docs/editors/jetbrains.md`.

@@ -19,5 +19,6 @@ A section whose heading ends with a tag says who decided what it describes. No t
 - `[PO-via-agent]`: an agent proposed it and you said yes or chose among options.
 - `[agent]`: an agent decided; you have not confirmed it.
 - `[open]`: waits for you; the text gives the interim and the decision's number in `ARCHITECTURE.md` section 17.
+- `[provisional]`: your choice for now, which you may revisit; `--pending` does not list it.
 
 To approve a section, change its tag to `[PO]`; to amend it, edit the text. An agent then carries the change to `SPEC.md`, section 17 and the code.

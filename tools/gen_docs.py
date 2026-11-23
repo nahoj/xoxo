@@ -42,6 +42,7 @@ TAGS: dict[str, str] = {
     "PO-via-agent": "an agent proposed it, the PO said yes or chose among options",
     "agent": "an agent's decision the PO has not confirmed",
     "open": "waits for the PO (the text gives the interim)",
+    "provisional": "the PO's choice for now, which they may revisit",
 }
 
 ROW_KEYS = {
