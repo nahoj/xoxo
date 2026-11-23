@@ -192,3 +192,13 @@ def test_a_failed_command_at_the_interactive_top_level_is_silent(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     assert errors(capsys, "false", interactive=True, backend=FakeBackend([(1,)])) == []
+
+
+def test_only_xonshs_alias_module_is_plumbing_among_its_frames() -> None:
+    import xonsh.aliases
+    import xonsh.tools
+
+    from xoxo.interpreter.errors import _plumbing
+
+    assert _plumbing(xonsh.aliases.__file__)
+    assert not _plumbing(xonsh.tools.__file__)  # a user calling xonsh's API keeps it

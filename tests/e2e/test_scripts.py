@@ -1485,3 +1485,23 @@ def test_the_listing_of_alias_sourced_back_defines_the_same(
     done = xoxo("-c", code)
     assert done.stdout == "same\n", done.stderr
     assert "alias ll='ls -la'\n" in (tmp_path / "before").read_text()
+
+
+def test_a_function_alias_traceback_leaves_out_xonsh_frames(
+    xoxo, tmp_path: Path
+) -> None:  # type: ignore[no-untyped-def]
+    """T22.0c: the script's own frames and the error, not xonsh's `aliases.py`."""
+    script = 'def f(args):\n    raise ValueError("bad")\naliases["f"] = f\n'
+    (tmp_path / "a.xo").write_text(script + "f\n")
+    done = xoxo(str(tmp_path / "a.xo"))
+    assert done.returncode == 1
+    frames = [ln.strip() for ln in done.stderr.splitlines() if "File " in ln]
+    assert [f.rsplit(", in ", 1)[-1] for f in frames] == ["<module>", "f"], done.stderr
+    assert done.stderr.splitlines()[-1] == "ValueError: bad"
+    (tmp_path / "b.xo").write_text(script + "f 2>&1 | cat\n")
+    done = xoxo(str(tmp_path / "b.xo"))
+    out = done.stdout + done.stderr  # `2>&1` sends the traceback down the pipe
+    assert "xonsh/aliases.py" not in out
+    assert "Exception in thread" not in out
+    assert "in f\n" in out
+    assert out.splitlines()[-1] == "ValueError: bad"

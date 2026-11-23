@@ -53,7 +53,7 @@ def report(exc: BaseException, *, interactive: bool) -> None:
         return
     formatted = traceback.TracebackException.from_exception(exc)
     formatted.stack = traceback.StackSummary.from_list(
-        [f for f in formatted.stack if not _inside_xoxo(f.filename)]
+        [f for f in formatted.stack if not _plumbing(f.filename)]
     )
     print("".join(formatted.format()), end="", file=sys.stderr)
     if isinstance(exc, NameError) and exc.name:
@@ -66,6 +66,19 @@ def report(exc: BaseException, *, interactive: bool) -> None:
 
 def _inside_xoxo(filename: str) -> bool:
     return os.path.abspath(filename).startswith(_PACKAGE_DIR)
+
+
+def _plumbing(filename: str) -> bool:
+    """A frame of xoxo, or of xonsh's ``aliases.py`` (it calls a function alias:
+    ``run_alias_by_params``, ``FuncAlias.__call__``). Found by its module: a function
+    alias has run, so the module is loaded."""
+    if _inside_xoxo(filename):
+        return True
+    module = sys.modules.get("xonsh.aliases")
+    aliases_file = getattr(module, "__file__", None)
+    return aliases_file is not None and os.path.abspath(filename) == os.path.abspath(
+        aliases_file
+    )
 
 
 def _entries(tb: TracebackType | None) -> Iterator[TracebackType]:
