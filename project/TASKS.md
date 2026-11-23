@@ -1,6 +1,6 @@
 # xoxo: upcoming work
 
-What comes next, and choices to revisit. A task's text is deleted once it is done, reviewed and its fixes are done: git keeps it. Why things are as they are: `architecture/decisions.md`. Lessons learned: `project/skills/`.
+What comes next. A task's text is deleted once it is done, reviewed and its fixes are done: git keeps it. Why things are as they are: `architecture/decisions.md`. Lessons learned: `project/skills/`.
 
 Citations: "A§n" is `ARCHITECTURE.md`, "S§n" is `SPEC.md` (both being emptied by M24).
 
@@ -10,6 +10,8 @@ Citations: "A§n" is `ARCHITECTURE.md`, "S§n" is `SPEC.md` (both being emptied 
 - Now: M24, how the project documents itself after the MVP (the PO's `project/past_mvp.md`, 2026-11-23). T24.1–T24.4 were done in the session that wrote M24; the rest is for new sessions, in order.
 
 ## Conventions for implementers
+
+DO NOT use the workflow before it is updated in T24.9.
 
 - **Commands** (from the repo root; `uv run tools/test.py` takes the same arguments as `uv run pytest` and runs it in the sandbox: prefer it, AGENTS.md):
   - `uv sync`: create or refresh `.venv`
@@ -27,20 +29,6 @@ Citations: "A§n" is `ARCHITECTURE.md`, "S§n" is `SPEC.md` (both being emptied 
 - **Parallel tests.** Parametrize ids must not depend on the hash seed (no `repr` of a set: sort it), or xdist's workers collect different tests. A test that fails only under `-n` is fixed; if it cannot be, pin it with `@pytest.mark.xdist_group("name")` and write the reason next to it (the config would need `--dist loadgroup`).
 - **Flaky tests.** A fix for a flaky row is checked by running that row (or its file) in a loop under load, for example `for i in $(seq 20); do uv run tools/test.py -n auto tests/…::row || break; done` with a full `tools/test.py -n auto` started beside it. Repeated full runs on a quiet machine are not an exit criterion: M19's sixteen found nothing, while M18's failure showed only under a load of 16–18 (PO, 2026-11-22). Otherwise one full run, plus the warnings summary check, is enough.
 - **Tests first-class.** Table-driven, one row per behavior (A§15). No test may touch the user's xonsh or xoxo configuration: the autouse session fixture `isolated_home` sets `HOME`, `XONSH_*` and `XDG_*` to a temp dir for every test and every process a test starts, and a session check fails the run if the real home's xoxo directories changed.
-
-## Choices to revisit
-
-Each runs today as its decision says. Revisiting one is a task for when the PO picks it up; the options are in the decision's entry.
-
-- 67. `$?` after an error reported at the prompt: a run-time error other than `CommandError` sets `$?` to `<returncode=1>`, a `CommandError` gives the failed command's `Result`, a syntax error leaves it alone. Options: only pipelines set `$?` (decision 30 as written); bash's rule (syntax errors set it too, to 2).
-- 85. jedi without live objects: `jedi.Script` over the shadow source, free names declared from their importable types, so nothing is imported and no user object is touched (jedi's `Interpreter` calls `__getattr__`/`__dir__`).
-- 88. jedi in a daemon thread of the shell with `gc.freeze()`. Option: a helper process (no shared GIL or collector, killable; costs a process, a pipe per request, a lifecycle).
-- 135. String aliases are xoxo U: an alias of several commands in a pipeline, with `&` or in `!(…)` is an error (bash reads the text into the line); arguments always at the end; list alias words never expanded again; `@(x)` reads the top-level namespace.
-- 137. Function aliases: alone they get `spec=None`, `stack=None`; in a pipeline their commands are not piped. Option (c) would fix that; its task, if picked: a function stage's commands follow its streams (`runtime.xonsh_aliases` puts the stage's fds in a `ContextVar`, `_Plan` adds `/dev/fd/N` redirects for the fds a command does not route; rows `f | cat`, `echo hi | f`, `f | f`; `/dev/fd/N` of a socket fails with ENXIO: a `RedirectError`).
-- 138. Glob option names (`globfollow`, `dotglob`, `nocaseglob`), `globfollow` on by default (bash ≥ 4.3 never follows symlinks in `**`; xoxo follows them as Python's `glob` did).
-- 142. Inside a user's alias named like a builtin (`alias cd='cd /tmp && pwd'`), the name runs the builtin. Options: the program of that name; bash's function rule (needs a `builtin` command).
-- 143. The `$PWD` sync does not fire `on_chdir`. Option: fire it with the old `$PWD`, for xontribs and prompt tools.
-- 144. A Python statement that ran commands without raising resets `$?` (`r = ![false]`, `if $ false: …`, a caught `$(…)` give 0). Option: bash's rule, the last command run outside a condition.
 
 ## M24: one home per fact
 

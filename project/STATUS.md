@@ -3,7 +3,7 @@
 Since you left (2026-11-23, after `project/past_mvp.md`):
 - New process in AGENTS.md: "Where each kind of fact lives" (one home per kind of fact; on a conflict, report, don't pick). Nothing waits for you by default; an agent's choice stands until revisited.
 - M24 "one home per fact" is the plan in `project/TASKS.md`. Done in this session, not committed: T24.1–T24.4.
-  - T24.1: the tags are gone from `docs/` and the generated xonsh page; `gen_docs --pending` is gone. The `[open]` sections now state the current behaviour; their options are in TASKS.md "Choices to revisit" (67, 85, 88, 135, 137, 138, 142, 143, 144) and in the decisions.
+  - T24.1: the tags are gone from `docs/` and the generated xonsh page; `gen_docs --pending` is gone. The `[open]` sections now state the current behaviour.
   - Also: 19 indented code blocks of `docs/language.md` that `tools/unwrap_md.py` had joined (again) are restored.
   - T24.2: `project/architecture/decisions.md` is 145 numbered entries, readable without rendering. "Confirm" became "By: the PO / an agent". New entries add "Options:".
   - T24.3: `docs/glossary.md`, a first draft: please read it, the terms then name things in code, tests and docs.

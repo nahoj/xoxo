@@ -9,7 +9,7 @@ One home per kind of fact. Do not copy a fact into a second place: point to its 
 - How it is built: the code and its docstrings. A minor choice not worth a test or a decision gets a short comment where it is made.
 - Rules that span modules (threads, fds, the `Ops` interface, layering): `project/ARCHITECTURE.md`, kept short, or a test when the rule can be checked (`tests/test_layers.py` for imports).
 - Why, for choices worth tracking: `project/architecture/decisions.md`. Before changing a behaviour, search it for the construct or module you touch: a change that undoes a past choice gets a new entry that supersedes the old one.
-- What comes next: `project/TASKS.md`, including choices to revisit. A task's text is deleted once it is done, reviewed and fixed; git keeps it.
+- What comes next: `project/TASKS.md`. A task's text is deleted once it is done, reviewed and fixed; git keeps it.
 - How to work (testing, perf, review, hands-on): `project/skills/`. Skills never restate behaviour.
 
 Not homes: `project/SPEC.md` and most of `project/ARCHITECTURE.md` predate this rule and are being emptied into the homes above (TASKS.md, M24); do not add to them. `project/notes/`: dated studies and the PO's notes, snapshots that are not kept up to date. `project/STATUS.md`: temporary.
