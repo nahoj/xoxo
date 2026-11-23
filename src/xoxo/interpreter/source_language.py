@@ -1,7 +1,7 @@
 """Which language `source FILE` runs a file as (decision 118).
 
 The extension decides; `.sh`, a file with another extension or none is decided by its
-`#!` line; `.sh` with no usable `#!` is bash, any other file xoxo. Each language but
+`#!` line; `.sh` with no usable `#!` is sh, any other file xoxo. Each language but
 xoxo is one of xonsh's `source*` commands.
 """
 
@@ -34,8 +34,7 @@ _BY_NAME: dict[str, Language] = {
     ".zlogin": "zsh",
     ".zlogout": "zsh",
 }
-# Files whose `#!` decides, bash when it does not: `.sh` and `.profile` (POSIX sh,
-# which bash reads at login).
+# Files whose `#!` decides, sh when it does not: `.sh` and `.profile`.
 _SHELL_FILES = frozenset({".sh"})
 _SHELL_NAMES = frozenset({".profile"})
 
@@ -66,7 +65,7 @@ def language_of(path: str, head: bytes) -> tuple[Language, bool]:
         return _BY_SUFFIX[suffix], False
     by_shebang = _interpreter(head)
     if suffix in _SHELL_FILES or name in _SHELL_NAMES:
-        return by_shebang or "bash", False
+        return by_shebang or "sh", False
     if by_shebang is not None:
         return by_shebang, False
     return "xoxo", True

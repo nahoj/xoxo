@@ -275,7 +275,7 @@ def test_source_a_xo_file_with_a_syntax_error_has_no_hint(
 @pytest.mark.parametrize(
     ("name", "text", "argv0"),
     [
-        ("f.sh", "export A=1\n", ("source-bash", "--show-output")),
+        ("f.sh", "export A=1\n", ("source-sh", "--show-output")),
         ("f.sh", "#!/bin/sh\nA=1\n", ("source-sh", "--show-output")),
         ("f.sh", "#!/usr/bin/env zsh\nA=1\n", ("source-zsh", "--show-output")),
         ("f.bash", "#!/bin/sh\nA=1\n", ("source-bash", "--show-output")),
@@ -285,7 +285,7 @@ def test_source_a_xo_file_with_a_syntax_error_has_no_hint(
         ("f", "#!/usr/bin/env -S xonsh --no-rc\n$A = 1\n", ("source-xonsh", "-e")),
         ("f", "#!/bin/bash\nA=1\n", ("source-bash", "--show-output")),
         ("f.sh", "#!/usr/bin/env osh\nA=1\n", ("source-bash", "--show-output")),
-        (".profile", "export A=1\n", ("source-bash", "--show-output")),
+        (".profile", "export A=1\n", ("source-sh", "--show-output")),
         ("f.conf", "#!/usr/bin/python3.12\nA = 1\n", ("source-xonsh", "-e")),
     ],
 )
@@ -301,11 +301,11 @@ def test_source_hands_a_foreign_file_to_xonsh(
 
 def test_source_hands_several_files_of_one_language_to_xonsh(tmp_path: Path) -> None:
     backend, session = make()
-    for name in ("a.sh", "b.bash"):
+    for name in ("a.sh", "b.sh"):
         (tmp_path / name).write_text("A=1\n")
-    a, b = str(tmp_path / "a.sh"), str(tmp_path / "b.bash")
+    a, b = str(tmp_path / "a.sh"), str(tmp_path / "b.sh")
     assert source_file(session, [a, b]) == 0
-    assert backend.started == [(Command(("source-bash", "--show-output", a, b)),)]
+    assert backend.started == [(Command(("source-sh", "--show-output", a, b)),)]
 
 
 def test_source_of_files_in_different_languages_runs_nothing(
@@ -319,7 +319,7 @@ def test_source_of_files_in_different_languages_runs_nothing(
     assert backend.started == []
     assert "Y" not in session.namespace
     assert capsys.readouterr().err == (
-        f"source: files in different languages: {a} (bash), {b} (xoxo)\n"
+        f"source: files in different languages: {a} (sh), {b} (xoxo)\n"
     )
 
 

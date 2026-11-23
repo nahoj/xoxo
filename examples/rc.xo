@@ -86,6 +86,7 @@ config.highlight = True
 # --- Environment and aliases --------------------------------------------------------
 # $EDITOR = "micro"
 # $PATH.insert(0, str(Path("~/.local/bin").expanduser()))   # $PATH is a list
+# alias .="source"                # not a builtin; make it source-xoxo or source-bash for more predictable behavior
 # aliases["ll"] = "ls -la"        # a string alias is xoxo text, compiled when it is set
 # alias gs='git status -sb'       # bash's alias and unalias work too
 # alias up='cd .. && ls'          # several commands run as a group: the cd stays

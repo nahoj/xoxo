@@ -541,14 +541,14 @@ def test_source_runs_a_file_at_the_prompt(
     assert capfd.readouterr().out == "3\n"
 
 
-def test_source_of_a_sh_file_runs_source_bash(
+def test_source_of_a_sh_file_runs_source_sh(
     repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
-    """A `.sh` file with no `#!` is bash's: its exported variables reach the session."""
-    (tmp_path / "f.sh").write_text("echo shown\nexport XOXO_FROM_BASH=$((1 + 2))\n")
+    """A `.sh` file with no `#!` is sh's: its exported variables reach the session."""
+    (tmp_path / "f.sh").write_text("echo shown\nexport XOXO_FROM_SH=$((1 + 2))\n")
     shell, pipe = repl
     pipe.send_text(
-        f"source {tmp_path / 'f.sh'}{ENTER}echo $XOXO_FROM_BASH{ENTER}{CTRL_D}"
+        f"source {tmp_path / 'f.sh'}{ENTER}echo $XOXO_FROM_SH{ENTER}{CTRL_D}"
     )
     shell.run()
     assert capfd.readouterr().out == "shown\n3\n"
