@@ -6,8 +6,8 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 ## State
 
-- M1–M20 are done and reviewed. M21: T21.0a–c, T21.1–T21.5 done; the PO's notes of 2026-11-22 (glob classes and wcmatch, `)` inside `![`, aliases) are designed in `project/notes/2026-11-22_aliases-globs-design.md` (decisions 135–140, SPEC §5.1, §5.3, §13.1, A§10.8) and planned below as T21.1–T21.7, in that order, two or three per session (T21.1 and T21.2 touch the scanner: run seeds 1–6 and `-m perf` after each).
-- Waiting on the PO, built with their interims meanwhile: 135 (a list alias in a pipeline is an error; list words literal; the session's namespace), 137 (a function alias alone on the main thread), 138 (the option names, `globfollow` on), 139 (no extended globs). T21.8 and T21.9 run only on an answer. T21.10 (`$PWD` follows the real directory) and T21.11 (a P statement resets `$?`) come from the PO, 2026-11-23, after T21.7. Older: decisions 85, 67 and `uv run python tools/gen_docs.py --pending`.
+- M1–M21 are done and reviewed (M21 for T21.0a–c, T21.1–T21.7: accepted with fixes T22.0a–e, 2026-11-23). Next: T22.0a–e in order, then T21.10 and T21.11 (the PO's tasks of 2026-11-23, left in M21), then the direction session (M22's scope after the fixes is theirs).
+- Waiting on the PO, built with their interims meanwhile: 135 (a list alias in a pipeline is an error; list words literal; the session's namespace), 137 (a function alias alone on the main thread), 138 (the option names, `globfollow` on), 139 (no extended globs), 141 (the `[provisional]` tag), 142 (new: a builtin's name inside a user's alias of that name runs the builtin; T22.0a builds the interim). T21.8 and T21.9 run only on an answer. Older: decisions 85, 67 and `uv run python tools/gen_docs.py --pending`.
 
 ## Conventions for implementers
 
@@ -34,6 +34,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 | | Milestone | Goal | Exit criteria |
 |---|---|---|---|
 | M21 | The M20 fixes; the PO's notes of 2026-11-22: `)` in `![`, bash globs, aliases | T21.0a–c (done). T21.1: `)` inside `![` is "unexpected `)`" at the `)`. T21.2: globbing through wcmatch, bash's classes in the scanner and the matcher, `globfollow`, `dotglob`, `nocaseglob`. T21.3–T21.6: string aliases as xoxo U (command, pipeline, list), `alias`/`unalias`, function aliases on the main thread when alone (S§13.1, A§10.8). T21.7: docs and the milestone's end. | The rows of each task pass; `source-xoxo` of a file of bash aliases defines them all (T21.5's e2e row); `xoxo -c 'echo [[:upper:]]*'` matches bash; the suite on 3.14 with no warnings summary, the 3.13 suite, seeds 1–6, `-m perf`; `tools/gen_docs.py --pending` lists the new rows. |
+| M22 | The M21 review's fixes; scope after them: the direction session | T22.0a: a user's alias named like a builtin, or calling its own name, runs it once and reaches the builtin. T22.0b: `which` of a text alias. T22.0c: function alias tracebacks without xonsh's frames. T22.0d: `aliases \| {…}` compiles its strings. T22.0e: a function alias with `&` keeps its output. | The rows of each task pass; the suite on 3.14 with no warnings summary; the 3.13 suite in the last fix task. |
 
 ## M21
 
@@ -176,6 +177,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 - **Done**:
   1. `sync_pwd()`: if `$PWD` is not an absolute path naming the same directory as `os.getcwd()` (`os.path.samefile`; an `OSError` counts as not the same), `$PWD` becomes `os.getcwd()`; else it is left as is (it keeps its symlinks). `$OLDPWD` is not touched, `on_chdir` is not fired (to decide: fire it with the old `$PWD`, since xontribs and starship-like tools load state on it; interim: not fired).
   2. It runs before `cd`, `pushd`, `popd` and `dirs` (in their wrappers) and before the prompt is drawn. Rows: `os.chdir(d)` then `cd sub` lands in `d/sub`; then `$PWD` is `d/sub`; a `cd` through a symlink keeps the symlink in `$PWD` (no regression); a removed cwd leaves `$PWD` as is (bash prints it).
+  2b. A function alias that calls `os.chdir` runs on the main thread since T21.6 (`def mkcd(args): os.makedirs(args[0]); os.chdir(args[0])`, `aliases["mkcd"] = mkcd`): after `mkcd d`, `cd sub` lands in `d/sub` and `$PWD` names `d` at the next prompt (a row).
   3. `XonshBackend.chdir` (the subshell restore) keeps the logical path: it sets `$PWD` to the saved `$PWD` when that names the directory it went back to, not `os.getcwd()`. Row: in a symlinked directory, `$PWD` is the same after `( cd / )` and after `$(cd /)`.
 - **Refs**: S§4.4 (subshells restore the directory), A§10.3.
 - **Pitfalls**: the check runs per prompt: one `stat` of each path, no `realpath` walk of a slow network mount on every key (it is not on the completion path; `interpreter/sources.py` already uses `os.getcwd()`).
@@ -190,4 +192,75 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
   2. To decide with the PO (interim in parentheses): a P statement that runs commands inside (`x = $(false)`: bash gives 1 for `x=$(false)`; interim: 0, the statement succeeded); a compound P statement (`if $ false: pass`, `for`, `def`: bash gives the status of the last command run in it, 0 for `if false; then :; fi`; interim: 0); scripts (interim: the same rule, so a script whose last statement is P exits 0, as bash's last command does).
   3. Rows: at the prompt, `false` then `x = 1` gives `rtn=0` to `on_postcommand` and `$?.returncode == 0`; `false` then `true && @ x` keeps the U rule; `xoxo -c 'false\nx = 1'` exits 0; `xoxo -c 'x = 1\nfalse'` exits 1.
 - **Refs**: S§9.2 (`$?` at the prompt), S§9.3 (what is a P root), `_status_after` in `interpreter/execute.py` (the rule for exceptions).
-- **Pitfalls**: the reset must be outside the statement (after it), not at its start, or `print($?)` would print 0. `$LAST_RETURN_CODE` follows `$?`.
+- **Pitfalls**: the reset must be outside the statement (after it), not at its start, or `print($?)` would print 0. `$LAST_RETURN_CODE` follows `$?`. A list alias or a function alias run alone (`Ops._run_group`, T21.4/T21.6) is a U command: it sets `$?` itself, as today; `aliases["f"] = f` is a P statement and resets it.
+
+## M22
+
+Opened by the M21 review (2026-11-23). The fixes come first; what follows them is the direction session's. Each fix is one concern, one commit (`T22.0x: <title>`), with ruff, mypy and the suite; the last one also runs the 3.13 suite.
+
+- [ ] T22.0a A user's alias named like a builtin, or that calls its own name, runs once and reaches the builtin
+- [ ] T22.0b `which NAME` of a text alias prints its text
+- [ ] T22.0c A function alias's traceback leaves out xonsh's frames
+- [ ] T22.0d `aliases | {…}` compiles the strings it adds
+- [ ] T22.0e A function alias run with `&` keeps its output
+
+### T22.0a A user's alias named like a builtin, or that calls its own name, runs once and reaches the builtin
+
+- **Concern**: S§13.1 ("while an alias's body runs, its own name is no alias for the commands inside it"), A§10.8, decision 142 (interim). `resolve` leaves a name it does not expand (in `expanded` or in `RUNNING`) unmarked unless it names a text alias (`XonshBackend._unaliased`), so xonsh looks it up again. Reproduced by the review (temp home): `def myls(args): print("hi", args); $ ls -d @(args)`, `aliases["ls"] = myls`, then `ls /` prints `hi ['/']`, `hi ['-d', '/']`, `hi ['-d', '-d', '/']`, then `/` (three calls: the blocked `ls` reaches xonsh's table, whose guarded copy runs `myls` in xonsh's thread, where `RUNNING` is empty, and so on); `ls / | cat` and `!(ls /)` call it twice. `def mycd(args): $ cd @(args)`, `aliases["cd"] = mycd`, then `cd /tmp` calls `mycd` three times and fails with xonsh's `Exception: Recursive calls to "cd" alias.`; `$ command cd @(args)` inside fails the same way. `alias cd='cd /tmp && pwd'` then `cd` is `xoxo: cd: command not found` (bash prints `/tmp`). The T21.6 row `def ls(args): $ ls -d @(args)` (`tests/e2e/test_scripts.py`, `COMMANDS`) checks only the output, so it cannot see the extra calls.
+- **Files**: `src/xoxo/runtime/aliases.py` (`_expand`), `src/xoxo/runtime/xonsh_aliases.py` (`get`, `_Guarded.__call__`), `src/xoxo/runtime/xonsh_backend.py` (`_unaliased` removed, `_not_found`), `src/xoxo/runtime/xonsh_builtins.py` (`through_command`), `tests/runtime/test_aliases.py`, `tests/backend/test_xonsh_backend.py`, `tests/e2e/test_scripts.py`, `project/ARCHITECTURE.md` §10.8 ("planned" removed from the clause this task builds).
+- **Start**: first of M22.
+- **Done**:
+  1. `_expand`: a command whose first word names an alias (``lookup`` gives one) but is in `expanded` or `blocked` comes out with that word as `Unaliased(name)`, the rest unchanged. Since every text alias that `resolve` does not expand is then marked, `XonshBackend._unaliased` goes (one place for the rule).
+  2. `_Guarded.__call__` (xonsh's thread) runs the function with its name added to `RUNNING` for the call (a `ContextVar` is per thread: the thread starts with it empty), reset afterwards, also after an exception.
+  3. `XoxoAliases.get` for an `Unaliased` name: when `_system` holds a callable entry for it that is no longer the table's entry (the user replaced a builtin: `cd`, `source`, `which`, …), it answers what xonsh's `get` answers for that entry (`self.eval_alias(entry, seen_tokens={name}, decorators=…, acc_args=rest)`); otherwise `default`, as today. A system list alias that the user replaced (xonsh's `ls`) stays gone, as in bash. `_not_found` treats such an `Unaliased` name as found.
+  4. `command NAME` with NAME in `Builtins.names` (`through_command`) gives NAME as `Unaliased`, so a user's alias of that name is passed over and item 3 runs the builtin.
+  5. Rows: unit rows for `_expand` (a blocked name and an already expanded one come out `Unaliased`; a function alias left to the backend in a pipeline does not) and for `get` (a replaced builtin, a replaced system list alias, a name with no system entry); e2e (`xoxo -c`): `myls` above → `hi ['/']` then `/` (one call) alone, in `ls / | cat`, in `!(ls /).wait()` and with `&`; `mycd` printing a line then `$ cd @(args)`, then `cd /tmp; pwd` → the line once, then `/tmp`; the same with `$ command cd @(args)`; `alias cd='cd /tmp && pwd'` then `cd` → `/tmp`. The T21.6 row named above is replaced by the counting one.
+  6. Ruff, mypy, the suite.
+- **Refs**: S§13.1, A§10.8, decisions 135, 137, 142; xonsh's `aliases.py` (`Aliases.get`, `eval_alias`), `procs/specs.py` (`resolve_alias`, the "Recursive calls" check), read only.
+- **Pitfalls**: `Unaliased` must still never reach a message or a child's environment (A§10.8): `Result.cmd` and the not-found line read the text. `Builtins.names` holds the builtins as installed; `mark_system` holds the objects: compare by identity, as `_users_function` does. Do not run a replaced builtin through `Group` (its runner reads `spec`/`stack`): it stays on xonsh's path.
+
+### T22.0b `which NAME` of a text alias prints its text
+
+- **Concern**: A§10.8 ("`which` (xonsh's) shows the table's value"). xonsh's `which` (`xoreutils/which.py`, `print_alias`) prints `" ".join(alias)` for an entry that is not callable; a `TextAlias` is neither callable nor iterable, so `which ll` after `alias ll='ls -la'` prints xonsh's `Exception in thread {…}` and `TypeError: can only join an iterable`, status 1 (reproduced by the review, at the prompt and with `xoxo -c`). The hint for `type` (`compiler/bash_forms.py`, `runtime/notfound.py`, `docs/builtin_unix_commands.md`) sends users there.
+- **Files**: `src/xoxo/runtime/aliases.py` (`TextAlias`), `tests/runtime/test_aliases.py`, `tests/backend/test_xonsh_compat.py`, `tests/e2e/test_scripts.py`.
+- **Start**: after T22.0a.
+- **Done**:
+  1. `TextAlias.__iter__` yields its text once, with a comment that says why (xonsh's `which` joins the items of an entry that is not callable). `XoxoAliases.get` already answers for a `TextAlias` before xonsh's `Iterable` test: check that nothing else of xonsh's iterates the table's entries (`commands_cache.default_predictor_alias` tests `Sequence`, which a `TextAlias` is not).
+  2. Rows: e2e `alias ll='ls -la'` then `which ll` → `ls -la`, status 0; `alias psg='ps aux | grep'` then `which psg` → `ps aux | grep`; `which -s ll` (skip aliases) unchanged. A compat row pins `print_alias`'s reading (a non-callable entry is joined with `" "`).
+  3. Ruff, mypy, the suite.
+- **Refs**: A§10.8; xonsh's `xoreutils/which.py`, read only.
+- **Pitfalls**: do not make `TextAlias` a `Sequence` or a `str` subclass: xonsh would then expand it as a list alias.
+
+### T22.0c A function alias's traceback leaves out xonsh's frames
+
+- **Concern**: T21.6's report (accepted deviation: no extra `xoxo: ValueError: bad` line, which is also how a script reports any other exception). The traceback still shows xonsh's plumbing: alone, `File "…/xonsh/aliases.py", line 963, in run_alias_by_params`; in `f | cat`, that frame and `FuncAlias.__call__` (line 186) with its `...<11 lines>...` call. xoxo's own frames are already left out (`interpreter/errors.py`, `_inside_xoxo`).
+- **Files**: `src/xoxo/interpreter/errors.py`, `tests/interpreter/` (the report's rows), `tests/e2e/test_scripts.py`.
+- **Start**: after T22.0b.
+- **Done**:
+  1. `report` also leaves out the frames of xonsh's `aliases.py` (the file of `xonsh.aliases`, found by its module, not by a path written out). Other xonsh frames stay (a user calling xonsh's API keeps them).
+  2. Rows: `def f(args): raise ValueError("bad")`, `aliases["f"] = f`, then `f` in a script → the traceback holds the script's frames only (`<module>`, `f`) and `ValueError: bad`, status 1; `f 2>&1 | cat` → the `f` frame and `ValueError: bad`, no `xonsh/aliases.py`, no `Exception in thread`.
+  3. Ruff, mypy, the suite.
+- **Refs**: A§10.8, A§11; decision 137.
+
+### T22.0d `aliases | {…}` compiles the strings it adds
+
+- **Concern**: `XoxoAliases._common_or` copies the merge that xonsh's `Aliases(new_dict)` built, and xonsh's own `__setitem__` reads a new string with its lexer: `m = aliases | {"z": "echo z"}` gives `m["z"] == ["echo", "z"]`, a list alias with literal words, not a compiled text alias (reproduced by the review). `aliases |= {…}` and `aliases.update(…)` already go through xoxo's `__setitem__`.
+- **Files**: `src/xoxo/runtime/xonsh_aliases.py` (`_common_or`), `tests/backend/test_xonsh_backend.py`.
+- **Start**: after T22.0c.
+- **Done**:
+  1. `_common_or` builds the result as a `XoxoAliases` with the same hooks and `_system`, copies the entries of `self`, then sets each entry of `other` through `__setitem__`; the docs follow xonsh's rule (the comment in its `_common_or`).
+  2. Rows: `(aliases | {"z": "echo z"})["z"]` is a `TextAlias` of kind `command`; `({"z": "ls )"} | aliases)` raises the alias's `XoxoSyntaxError`; a dict-form entry keeps its doc.
+  3. Ruff, mypy, the suite.
+- **Refs**: A§10.8; xonsh's `Aliases._common_or`, `__ior__`, read only.
+
+### T22.0e A function alias run with `&` keeps its output
+
+- **Concern**: older than M21 (the review checked 5adc60f too), in the path T21.6 left to xonsh. `def f(args, stdout): print("p", flush=True); print("s", file=stdout, flush=True); return "r\n"`, `aliases["f"] = f`, then `f &` and `sleep 1` prints nothing at all, with `-c`, in a script and under a pty; `f` alone and `f | cat` print `p`, `s`, `r`. bash prints a background function's output. A nested command's output survives (`$ ls -d /` inside `f` prints `/`): only what goes through the thread's streams is lost. A§10.6: `start` runs every pipeline with `captured="hiddenobject"`; a background pipeline is never ended by xonsh's `CommandPipeline.end()`, which is likely what copies a `ProcProxyThread`'s output to the terminal (to check first, then fix where the cause is).
+- **Files**: `src/xoxo/runtime/xonsh_backend.py` (`start`, `XonshProc`), maybe `src/xoxo/runtime/xonsh_jobtable.py`, `tests/backend/test_xonsh_backend.py`, `tests/e2e/test_scripts.py`, `project/ARCHITECTURE.md` §10.6 (what was found).
+- **Start**: after T22.0d.
+- **Done**:
+  1. The cause, in a sentence of A§10.6; the fix in the backend (no change to `Ops` or to what a foreground pipeline does).
+  2. Rows (xoxo has no `wait` builtin: `sleep 1`, or poll for the file): `f &` then `sleep 1` in a script prints `p`, `s`, `r` (in an order the row does not pin across streams), status 0; `f > out &` then `sleep 1` writes `s` and `r` to `out`; `f | cat &` still prints them; `!(f).wait().out` unchanged.
+  3. Ruff, mypy, the suite, the 3.13 suite (the last fix task).
+- **Refs**: A§10.6, A§10.8, decision 137; xonsh's `procs/pipelines.py` (`CommandPipeline`, `end`, `_end`), `procs/proxies.py` (`ProcProxyThread`), read only.
+- **Pitfalls**: a background job's output must not wait for `jobs` or for the next prompt to appear, and must not end up in a temp file that is removed with the job.

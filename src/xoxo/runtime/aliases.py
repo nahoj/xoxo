@@ -20,6 +20,7 @@ __all__ = [
     "Group",
     "TextAlias",
     "Unaliased",
+    "quoted",
     "resolve",
     "word_alias",
 ]
@@ -89,6 +90,12 @@ class FunctionAlias:
 
     name: str
     call: Callable[[Sequence[str], bool], int] = field(compare=False, repr=False)
+
+
+def quoted(text: str) -> str:
+    """``text`` in single quotes, a `'` written `'\\''` (bash's quoting, as `alias` and
+    `command -v` print a definition)."""
+    return "'" + text.replace("'", "'\\''") + "'"
 
 
 def word_alias(name: str, words: Sequence[str], text: str) -> TextAlias:

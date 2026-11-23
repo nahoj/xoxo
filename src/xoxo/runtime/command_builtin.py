@@ -7,7 +7,7 @@ wires them to its tables (``runtime.xonsh_builtins``).
 
 from collections.abc import Callable, Collection, Mapping, Sequence
 
-from xoxo.runtime.aliases import TextAlias
+from xoxo.runtime.aliases import TextAlias, quoted
 
 __all__ = ["answer", "kind_of", "through"]
 
@@ -41,11 +41,6 @@ def through(
     if path is None:
         return argv, name
     return (path, *rest[1:]), None
-
-
-def _quoted(text: str) -> str:
-    """``text`` in single quotes, a `'` written as bash does (`'\\''`)."""
-    return "'" + text.replace("'", "'\\''") + "'"
 
 
 def kind_of(
@@ -100,7 +95,7 @@ def _describe(
             continue
         what, detail = found
         if not verbose:
-            out.append(f"alias {name}={_quoted(detail)}" if what == "alias" else detail)
+            out.append(f"alias {name}={quoted(detail)}" if what == "alias" else detail)
         elif what == "builtin":
             out.append(f"{name} is a shell builtin")
         elif what == "alias":

@@ -13,7 +13,7 @@ from typing import Any, TextIO
 from xoxo.compiler import abi, compile_alias
 from xoxo.interpreter.errors import report
 from xoxo.runtime import Session
-from xoxo.runtime.aliases import TextAlias
+from xoxo.runtime.aliases import TextAlias, quoted
 from xoxo.runtime.backend import Backend
 from xoxo.syntax import SourceFile, XoxoSyntaxError
 
@@ -116,9 +116,4 @@ def _definition(name: str, entry: TextAlias | str) -> str:
     if not isinstance(entry, TextAlias):
         return f"# {name}: {entry}"
     option = "-- " if name.startswith("-") else ""
-    return f"alias {option}{name}={_quote(entry.text)}"
-
-
-def _quote(text: str) -> str:
-    """``text`` in single quotes, a `'` written `'\\''` (bash's quoting)."""
-    return "'" + text.replace("'", "'\\''") + "'"
+    return f"alias {option}{name}={quoted(entry.text)}"
