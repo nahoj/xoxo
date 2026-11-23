@@ -39,7 +39,7 @@ The PO's `project/past_mvp.md` (2026-11-23) and AGENTS.md "Where each kind of fa
 - [x] T24.3 `docs/glossary.md`
 - [x] T24.4 `tools/test.py` runs `tests/test_layers.py` first and stops if it fails
 - [x] T24.5 Test cases as `.xo` files: the golden table, then the script rows
-- [ ] T24.6 The runtime's semantic core: the constructs defined by the code that runs
+- [x] T24.6 The runtime's semantic core: the constructs defined by the code that runs
 - [ ] T24.7 Empty SPEC.md into docs, tests and decisions; delete it
 - [ ] T24.8 Cut ARCHITECTURE.md to what spans modules
 - [ ] T24.9 The process: the milestones workflow, STATUS.md, the skills

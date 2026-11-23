@@ -1,0 +1,207 @@
+"""The plumbing under the forms of ``semantics``: temp files, redirections that wire a
+pipeline, alias resolution, the not-found line (ARCHITECTURE.md §10.1).
+
+Nothing here says what a form means; ``semantics`` does.
+"""
+
+import os
+import shlex
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import replace
+from pathlib import Path
+from typing import TYPE_CHECKING, Literal
+
+from xoxo.runtime.aliases import Group, resolve
+from xoxo.runtime.backend import Proc
+from xoxo.runtime.convert import to_stdin_bytes
+from xoxo.runtime.notfound import not_found_message
+from xoxo.runtime.streams import TempFiles, flush_std
+from xoxo.runtime.types import Command, Redirect, Result
+
+if TYPE_CHECKING:
+    from xoxo.runtime.session import Session
+
+
+class _NoStdin:
+    def __repr__(self) -> str:
+        return "NO_STDIN"
+
+
+NO_STDIN = _NoStdin()  # "no stdin value", since None is a value
+
+
+def capture_redirects(
+    streams: Literal["out", "err", "both"], path: Path
+) -> list[Redirect]:
+    """The destination of `$(…)`: stdout, stderr, or both in the one file."""
+    target = str(path)
+    if streams == "err":
+        return [Redirect(2, "w", target)]
+    redirects = [Redirect(1, "w", target)]
+    if streams == "both":
+        redirects.append(Redirect(2, "dup", 1))
+    return redirects
+
+
+def _wire(
+    cmds: Sequence[Command],
+    joins: Sequence[Literal["|", "|&"]],
+    stdin: Path | None,
+    out: Path | None,
+    err: Path | None,
+) -> list[Command]:
+    """The commands with the redirections that `|&`, captures and stdin values add.
+
+    A command gets one for an fd only when it neither redirects that fd itself nor
+    sends it into the pipe with `|&` (written redirections override the wiring).
+    """
+    last = len(cmds) - 1
+    wired: list[Command] = []
+    for index, cmd in enumerate(cmds):
+        own = {r.fd for r in cmd.redirects}
+        added: list[Redirect] = []
+        piped_err = index < last and joins[index] == "|&"
+        if piped_err and 2 not in own:
+            added.append(Redirect(2, "dup", 1))
+        if index == 0 and stdin is not None and 0 not in own:
+            added.append(Redirect(0, "r", str(stdin)))
+        if index == last and out is not None and 1 not in own:
+            added.append(Redirect(1, "w", str(out)))
+        # Every command appends to one file, but for a stderr that is in the pipe.
+        if err is not None and 2 not in own and not piped_err:
+            added.append(Redirect(2, "a", str(err)))
+        wired.append(replace(cmd, redirects=(*cmd.redirects, *added)))
+    return wired
+
+
+def stderr_file(cmd: Command) -> tuple[str, str] | None:
+    """The file and mode that the written redirections send ``cmd``'s stderr to, or
+    None for the current stderr: the last fd-2 redirection, or the last fd-1 one for
+    `2>&1`."""
+    own = [r for r in cmd.redirects if r.fd == 2]
+    if not own:
+        return None
+    last = own[-1]
+    if last.mode == "dup":
+        own = [r for r in cmd.redirects if r.fd == 1 and r.mode in ("w", "a")]
+        if not own:
+            return None
+        last = own[-1]
+    if last.mode in ("w", "a"):
+        return str(last.target), last.mode
+    return None
+
+
+def write_here_strings(
+    redirects: Sequence[Redirect], files: TempFiles
+) -> tuple[Redirect, ...]:
+    """The redirections with each here-string put in a temp file that stdin reads."""
+    return tuple(
+        Redirect(0, "r", str(files.new(to_stdin_bytes(f"{r.target}\n"))))
+        if r.mode == "here"
+        else r
+        for r in redirects
+    )
+
+
+def _display(cmds: Sequence[Command], joins: Sequence[str]) -> str:
+    """The pipeline as one line, for messages."""
+    parts = [shlex.join(cmds[0].argv)]
+    for join, cmd in zip(joins, cmds[1:], strict=True):
+        parts += [join, shlex.join(cmd.argv)]
+    return " ".join(parts)
+
+
+class Plan:
+    """A pipeline ready to start: the temp files of its captures, here-strings and
+    stdin value, and the commands wired to them (A§10.1 steps 1-2)."""
+
+    def __init__(
+        self,
+        session: "Session",
+        cmds: Sequence[Command],
+        joins: Sequence[Literal["|", "|&"]],
+        capture: Literal["", "out", "err", "both"],
+        stdin: object = NO_STDIN,
+    ) -> None:
+        if not cmds or len(joins) != len(cmds) - 1:
+            raise ValueError("a pipeline needs one join between each pair of commands")
+        feed = None if stdin is NO_STDIN else to_stdin_bytes(stdin)
+        self.files = TempFiles(session.temp)
+        try:
+            self.out = self.files.new() if capture in ("out", "both") else None
+            self.err = self.files.new() if capture in ("err", "both") else None
+            stdin_file = None if feed is None else self.files.new(feed)
+            with_files = [
+                replace(c, redirects=write_here_strings(c.redirects, self.files))
+                for c in cmds
+            ]
+            self.wired = _wire(with_files, joins, stdin_file, self.out, self.err)
+        except BaseException:
+            self.files.discard()
+            raise
+        self.display = _display(cmds, joins)
+
+    def result(self, statuses: tuple[int, ...]) -> Result:
+        """The ``Result`` of the run, with the texts the files hold."""
+        return Result(
+            statuses[-1],
+            statuses,
+            None if self.out is None else self.files.text(self.out),
+            None if self.err is None else self.files.text(self.err),
+            self.display,
+        )
+
+
+def expand_aliases(
+    session: "Session",
+    cmds: Sequence[Command],
+    joins: Sequence[Literal["|", "|&"]],
+    *,
+    whole: bool,
+) -> tuple[list[Command], list[Literal["|", "|&"]]] | Group:
+    """The pipeline with its text aliases expanded (A§10.8): a command alias is
+    replaced, a pipeline alias spliced in; with ``whole``, an alias of several
+    commands that is the whole pipeline comes back as a ``Group``."""
+    if len(joins) != len(cmds) - 1:  # ``Plan`` says so
+        return list(cmds), list(joins)
+    return resolve(cmds, joins, session.backend.alias, whole=whole)
+
+
+@contextmanager
+def temporary_env(session: "Session", names: dict[str, str]) -> Iterator[None]:
+    """``names`` set in the environment; each is put back (or deleted when it was
+    unset) on the way out, also after an exception."""
+    env = session.backend.env
+    missing = object()
+    saved = {name: env.get(name, missing) for name in names}
+    try:
+        env.update(names)
+        yield
+    finally:
+        for name, value in saved.items():
+            if value is missing:
+                env.pop(name, None)
+            else:
+                env[name] = value
+
+
+def report_not_found(session: "Session", proc: Proc, plan: Plan) -> None:
+    """Write the not-found line where the command's stderr goes,
+    before the plan's files are read, so that a capture sees it."""
+    if proc.not_found is None:
+        return
+    name = proc.not_found_name or plan.wired[proc.not_found].argv[0]
+    text = not_found_message(name, session.namespace).encode()
+    target = stderr_file(plan.wired[proc.not_found])
+    if target is not None:
+        path, mode = target
+        try:
+            with Path(path).open("ab" if mode == "a" else "wb") as file:
+                file.write(text)
+            return
+        except OSError:
+            pass
+    flush_std()
+    os.write(2, text)

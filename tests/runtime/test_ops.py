@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from tests.fakes import FakeBackend, FakeProc
-from xoxo.runtime import Session, ops
+from xoxo.runtime import Session, ops, semantics
 from xoxo.runtime.types import (
     Command,
     CommandError,
@@ -198,7 +198,7 @@ def test_stdout_is_flushed_before_the_pipeline_starts(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     backend, session = make()
-    monkeypatch.setattr(ops, "flush_std", lambda: backend.events.append("flush"))
+    monkeypatch.setattr(semantics, "flush_std", lambda: backend.events.append("flush"))
     session.ops.run([session.ops.cmd(["ls"])])
     assert backend.events == ["flush", "start"]
 

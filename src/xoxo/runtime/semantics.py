@@ -1,0 +1,325 @@
+"""The meaning of each form: what ``Ops`` does when generated code calls it.
+
+Each function here defines one form that the lowering emits (the golden cases in
+``tests/cases/`` show which form each construct becomes), in terms of the helpers
+below it: ``destination`` (file descriptors swapped for the extent of a ``with``,
+decision 3), ``subshell`` (the state a command can change, restored afterwards) and
+``TempFiles``. ``pipeline`` holds the plumbing: how a pipeline is wired to its temp
+files, how aliases are resolved, how a missing command is reported.
+"""
+
+import sys
+from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING, Literal
+
+from xoxo.runtime.aliases import RUNNING, Group
+from xoxo.runtime.convert import exit_status, strip_text, to_stdin_bytes
+from xoxo.runtime.pipeline import (
+    NO_STDIN,
+    Plan,
+    capture_redirects,
+    expand_aliases,
+    report_not_found,
+    temporary_env,
+    write_here_strings,
+)
+from xoxo.runtime.streams import TempFiles, destination, flush_std
+from xoxo.runtime.subshell import subshell as _subshell
+from xoxo.runtime.types import Command, CommandError, Job, Redirect, Result
+
+if TYPE_CHECKING:
+    from xoxo.runtime.session import Session
+
+type Join = Literal["|", "|&"]
+type Capture = Literal["", "out", "err", "both"]
+type Thunk = Callable[[], object]
+
+
+def run(
+    session: "Session",
+    cmds: Sequence[Command],
+    joins: Sequence[Join],
+    capture: Capture,
+    stdin: object,
+    bang: bool,
+) -> Result:
+    """Run a pipeline to completion and set ``$?`` (ARCHITECTURE.md §10.1).
+
+    Captures and a stdin value go through temp files; they are removed whatever
+    happens. Raises ``SystemExit`` when the pipeline was an `exit` command.
+    """
+    resolved = expand_aliases(session, cmds, joins, whole=True)
+    if isinstance(resolved, Group):
+        return _run_group(session, resolved, capture, stdin, bang)
+    plan = Plan(session, *resolved, capture, stdin)
+    with plan.files:
+        flush_std()
+        session.backend.sync_pwd()
+        proc = session.backend.start(plan.wired, background=False)
+        report_not_found(session, proc, plan)
+        result = plan.result(proc.wait())
+    if bang:
+        result = result.inverted()
+    session.last_result = result
+    status = session.backend.take_exit()
+    if status is not None:  # the pipeline was `exit`: unwind like Python's exit
+        raise SystemExit(status)
+    return result
+
+
+def start(
+    session: "Session",
+    cmds: Sequence[Command],
+    joins: Sequence[Join],
+    capture: Capture,
+    announce: bool,
+) -> Job:
+    """`p &`, `!(p)`: start the pipeline in the background and return its ``Job``.
+
+    ``announce`` (`p &`): on an interactive session print `[N] PID` and record the
+    job, so that the shell says before a later prompt that it ended.
+
+    Steps (1)-(3) of ``run``; the job's ``wait`` does the rest: it reads and deletes
+    the temp files, builds the ``Result`` and sets ``$?``, once (A§10.1). The job
+    keeps the destination it started with: the descriptors are inherited here.
+    """
+    resolved = expand_aliases(session, cmds, joins, whole=False)
+    assert not isinstance(resolved, Group)
+    plan = Plan(session, *resolved, capture)
+    try:
+        flush_std()
+        session.backend.sync_pwd()
+        proc = session.backend.start(plan.wired, background=True)
+        report_not_found(session, proc, plan)
+        status = session.backend.take_exit()
+    except BaseException:
+        plan.files.discard()
+        raise
+    if status is not None:  # `exit &`: nothing to wait for
+        plan.files.discard()
+        raise SystemExit(status)
+    if announce and session.interactive and proc.job_number is not None:
+        print(f"[{proc.job_number}] {proc.pids[-1]}", file=sys.stderr, flush=True)
+        session.background.add(proc.job_number, proc, plan.display)
+
+    def finish() -> Result:
+        with plan.files:
+            result = plan.result(proc.wait())
+        session.last_result = result
+        return result
+
+    return Job(plan.display, finish, lambda: proc.done)
+
+
+def feed(
+    session: "Session",
+    value: object,
+    cmds: Sequence[Command],
+    joins: Sequence[Join],
+    capture: Capture,
+    bang: bool,
+) -> Result:
+    """`v |$ p`: run the pipeline with ``value`` as its stdin (SPEC §8.3)."""
+    return run(session, cmds, joins, capture, value, bang)
+
+
+def capture(
+    session: "Session",
+    thunks: Sequence[Thunk],
+    streams: Literal["out", "err", "both"],
+    subshell: bool,
+) -> str:
+    """`$(L)`, `$(A; B)`, `$(-e L)`: what the lists write, as text (SPEC §4.1/§4.3).
+
+    The thunks run in turn in a subshell whose ``streams`` go to a temp file: one
+    file for `both`, so that the order is exact. The value of the last is a
+    ``Result`` (the parser sees to it): a failed one raises ``CommandError``, a
+    successful one gives the text written, without its trailing newlines. `exit`
+    inside ends the lists with its status (``$(exit 3)`` fails). A stream that is
+    not captured goes to the current destination.
+
+    ``subshell=False`` is `${ L }`: the lists run in the current context, so a
+    `cd` stays and `exit` leaves the shell (2026-11-22).
+    """
+    with TempFiles(session.temp) as files:
+        path = files.new()
+        value = _in_context(
+            session, thunks, capture_redirects(streams, path), subshell=subshell
+        )
+        text = files.text(path)
+    if not isinstance(value, Result):
+        raise TypeError(f"`$(…)` must end in a command, not {type(value).__name__}")
+    if not value:
+        # The error holds what the capture read; `$?` stays the pipeline's own
+        # result.
+        kept = (text, None) if streams != "err" else (None, text)
+        raise CommandError(
+            Result(value.returncode, value.pipestatus, kept[0], kept[1], value.cmd)
+        )
+    return strip_text(text)
+
+
+def result(session: "Session", thunks: Sequence[Thunk], capture: Capture) -> object:
+    """`![L]`, `![A; B]`, `![-oe L]`: the lists in turn, and the ``Result`` of the
+    last; it never raises on failure.
+
+    Not a subshell: a `cd` inside stays. With ``capture``, the streams go to
+    their own temp files while the lists run and become the ``.out`` and ``.err``
+    of the result; a stream not captured goes to the current destination.
+    """
+    return _capturing(session, lambda: _in_turn(thunks), capture)
+
+
+def subshell(
+    session: "Session",
+    thunks: Sequence[Thunk],
+    redirects: Sequence[list[Redirect]],
+    stdin: object,
+    capture: Capture,
+) -> object:
+    """`( L ; M )`: the thunks in turn in a subshell with the redirections applied
+    (SPEC §3.2); the value of the last. `exit` inside ends the group with its
+    status as a ``Result``, without raising: ``(exit 3)`` is `<returncode=3>`.
+
+    As a stage of a chain (A§9.4), a ``stdin`` value is written to a temp file of
+    the call that the group reads ahead of its own redirections, and ``capture``
+    does what ``result`` does around the subshell.
+    """
+    return _group(session, thunks, redirects, stdin, capture, subshell=True)
+
+
+def block(
+    session: "Session",
+    thunks: Sequence[Thunk],
+    redirects: Sequence[list[Redirect]],
+    stdin: object,
+    capture: Capture,
+) -> object:
+    """`{ L ; M }`: what ``subshell`` does, in the current context: a `cd` inside
+    stays, and `exit` leaves the shell (2026-11-22)."""
+    return _group(session, thunks, redirects, stdin, capture, subshell=False)
+
+
+def check[T](value: T) -> T:
+    """``value``, or a ``CommandError`` when it is a failed ``Result``: what a
+    statement that must not fail is wrapped in (A§9.5)."""
+    if isinstance(value, Result) and not value:
+        raise CommandError(value)
+    return value
+
+
+def text(value: Result) -> str:
+    """The output of a pipeline that ran to give a value: ``CommandError`` when it
+    failed, else the text without its trailing newlines (SPEC §8.2)."""
+    if not value:
+        raise CommandError(value)
+    return strip_text(value.out)
+
+
+def display(value: object) -> None:
+    """What the REPL shows for an expression statement: ``sys.displayhook``, which
+    skips None, binds `_` and may be replaced (A§10.1)."""
+    sys.displayhook(value)
+
+
+def _run_group(
+    session: "Session", group: Group, capture: Capture, stdin: object, bang: bool
+) -> Result:
+    """Run an alias of several commands, or a function alias, as `{ L }` in the
+    current context: its name is no alias meanwhile, and the command's `NAME=value`
+    is set for the duration (A§10.8)."""
+    token = RUNNING.set(RUNNING.get() | {group.name})
+    try:
+        redirected = stdin is not NO_STDIN or any(r.fd == 0 for r in group.redirects)
+        with temporary_env(session, group.env):
+            value = block(
+                session,
+                [lambda: group.run(redirected)],
+                [list(group.redirects)],
+                stdin,
+                capture,
+            )
+    finally:
+        RUNNING.reset(token)
+    outcome = value if isinstance(value, Result) else Result(0, (0,))
+    if bang:
+        outcome = outcome.inverted()
+    session.last_result = outcome
+    return outcome
+
+
+def _group(
+    session: "Session",
+    thunks: Sequence[Thunk],
+    redirects: Sequence[list[Redirect]],
+    stdin: object,
+    capture: Capture,
+    *,
+    subshell: bool,
+) -> object:
+    def run_group() -> object:
+        with TempFiles(session.temp) as files:
+            flat = list(
+                write_here_strings(tuple(r for g in redirects for r in g), files)
+            )
+            if stdin is not NO_STDIN:
+                flat.insert(0, Redirect(0, "r", str(files.new(to_stdin_bytes(stdin)))))
+            return _in_context(session, thunks, flat, subshell=subshell)
+
+    return _capturing(session, run_group, capture)
+
+
+def _capturing(session: "Session", thunk: Thunk, capture: Capture) -> object:
+    """The value of ``thunk``; with ``capture``, its streams go to their own temp
+    files meanwhile and become the ``.out`` and ``.err`` of a ``Result`` value."""
+    if not capture:
+        return thunk()
+    with TempFiles(session.temp) as files:
+        out = files.new() if capture in ("out", "both") else None
+        err = files.new() if capture in ("err", "both") else None
+        redirects = [
+            Redirect(fd, "w", str(path))
+            for fd, path in ((1, out), (2, err))
+            if path is not None
+        ]
+        with destination(redirects):
+            value = thunk()
+        texts = (
+            None if out is None else files.text(out),
+            None if err is None else files.text(err),
+        )
+    if not isinstance(value, Result):
+        return value
+    return Result(value.returncode, value.pipestatus, *texts, value.cmd)
+
+
+def _in_turn(thunks: Sequence[Thunk]) -> object:
+    """The value of the last thunk, each run after the one before."""
+    value: object = None
+    for thunk in thunks:
+        value = thunk()
+    return value
+
+
+def _in_context(
+    session: "Session",
+    thunks: Sequence[Thunk],
+    redirects: Sequence[Redirect],
+    *,
+    subshell: bool,
+) -> object:
+    """Run the thunks under ``destination(redirects)``, in a subshell or not.
+
+    In a subshell, a ``SystemExit`` from `exit` (``run`` has cleared the backend's
+    pending exit) becomes a ``Result`` with its status. Without ``subshell`` (`{ L }`,
+    `${ L }`) they run in the current context and `exit` is not caught.
+    """
+    if not subshell:
+        with destination(redirects):
+            return _in_turn(thunks)
+    with _subshell(session.backend), destination(redirects):
+        try:
+            return _in_turn(thunks)
+        except SystemExit as leaving:
+            status = exit_status(leaving)
+            return Result(status, (status,), cmd="exit")

@@ -44,6 +44,12 @@ class TempFiles:
         self._temp = temp
         self._paths: list[Path] = []
 
+    def __enter__(self) -> "TempFiles":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.discard()
+
     def new(self, content: bytes | None = None) -> Path:
         """A fresh path, holding ``content`` when given."""
         path = self._temp.temp_path()
