@@ -265,7 +265,7 @@ Opened by the M21 review (2026-11-23). The fixes come first; what follows them i
 Opened by the M22 review (2026-11-23). The fixes come first; what follows them is the direction session's (the PO stops the run after the fixes). Each fix is one concern, one commit (`T23.0x: <title>`), with ruff, mypy and the suite; the last one also runs the 3.13 suite.
 
 - [x] T23.0a The `$?` docs say what runs: `x = $(false)` raises; the interim in its own `[open]` section
-- [ ] T23.0b `$PWD` is synced when xoxo reads it or starts a command
+- [x] T23.0b `$PWD` is synced when xoxo reads it or starts a command
 - [ ] T23.0c `test_brace_alternatives` failed once under load: measure, make a failure readable
 
 ### T23.0a The `$?` docs say what runs: `x = $(false)` raises; the interim in its own `[open]` section

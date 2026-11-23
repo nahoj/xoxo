@@ -179,6 +179,8 @@ class _ExpansionEnv:
         self._session = session
 
     def env_str(self, name: str) -> str | None:
+        if name == "PWD":
+            self._session.backend.sync_pwd()
         return self._session.backend.env_str(name)
 
     def last_status(self) -> int:
@@ -201,7 +203,8 @@ class Ops:
 
     @property
     def env(self) -> MutableMapping[str, object]:
-        """The backend's typed environment."""
+        """The backend's typed environment, with `$PWD` synced first (decision 143)."""
+        self._session.backend.sync_pwd()
         return self._session.backend.env
 
     def word(self, *parts: Part, glob: bool = True) -> list[str]:
@@ -283,6 +286,7 @@ class Ops:
         plan = _Plan(self._session, cmds, joins, capture, stdin)
         try:
             flush_std()
+            self._session.backend.sync_pwd()
             proc = self._session.backend.start(plan.wired, background=False)
             self._report_not_found(proc, plan)
             result = plan.result(proc.wait())
@@ -319,6 +323,7 @@ class Ops:
         plan = _Plan(self._session, cmds, joins, capture)
         try:
             flush_std()
+            self._session.backend.sync_pwd()
             proc = self._session.backend.start(plan.wired, background=True)
             self._report_not_found(proc, plan)
             status = self._session.backend.take_exit()

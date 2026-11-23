@@ -437,7 +437,9 @@ def test_run_checks_the_joins(count: int, joins: tuple[str, ...]) -> None:
 def test_env_is_the_backends() -> None:
     backend, session = make()
     session.ops.env["X"] = "1"
-    assert backend.env == {"X": "1", "LAST_RETURN_CODE": 0}
+    assert backend.env["X"] == "1"
+    assert backend.env["LAST_RETURN_CODE"] == 0
+    assert session.ops.env is backend.env
 
 
 def test_exit_raises_system_exit_after_setting_last() -> None:
@@ -822,6 +824,39 @@ def test_a_redirection_that_cannot_be_opened_is_a_redirect_error(
             lambda: pytest.fail("the body must not run"),
             redirects=[o.redir(1, ">", str(tmp_path / "missing" / "x"))],
         )
+
+
+def test_pwd_is_synced_when_read_or_before_a_command(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Decision 143: a bare `os.chdir` is seen by words, `Ops.env` and children."""
+    backend, session = make((0,), (0,), (0,))
+    o = session.ops
+    (tmp_path / "d").mkdir()
+    monkeypatch.chdir(tmp_path)
+    backend.env["PWD"] = str(tmp_path)
+    os.chdir(tmp_path / "d")
+    assert o.word(("env", "PWD")) == [str(tmp_path / "d")]
+    os.chdir(tmp_path)
+    assert o.env["PWD"] == str(tmp_path)
+    os.chdir(tmp_path / "d")
+    calls = backend.sync_pwd_calls
+    o.run([o.cmd(["true"])])
+    assert backend.sync_pwd_calls == calls + 1
+    assert backend.env["PWD"] == str(tmp_path / "d")
+    os.chdir(tmp_path)
+    o.start([o.cmd(["true"])])
+    assert backend.env["PWD"] == str(tmp_path)
+
+
+def test_an_assignment_to_pwd_wins_over_the_sync(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    backend, session = make()
+    monkeypatch.chdir(tmp_path)
+    backend.env["PWD"] = str(tmp_path)
+    session.ops.env["PWD"] = "/x"
+    assert backend.env["PWD"] == "/x"
 
 
 # --- words, expanded against the session -------------------------------------------

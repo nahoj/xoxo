@@ -360,3 +360,16 @@ def test_a_failing_handler_is_xonshs_warning_and_the_input_runs(
     done = capfd.readouterr()
     assert done.out == "ran\n"
     assert "boom" in done.err
+
+
+def test_the_prompt_syncs_pwd_after_a_bare_chdir(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`Repl.run` calls `sync_pwd` before each prompt (T21.10)."""
+    monkeypatch.chdir(tmp_path)
+    backend = FakeBackend()
+    backend.env["PWD"] = str(tmp_path)
+    sub = tmp_path / "sub"
+    sub.mkdir()
+    run_repl(make_session(backend), f"import os; os.chdir({str(sub)!r}){ENTER}{CTRL_D}")
+    assert backend.env["PWD"] == str(sub)

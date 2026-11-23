@@ -55,6 +55,7 @@ class FakeBackend:
         self.events: list[str] = []
         self.fired: list[tuple[str, dict[str, object]]] = []
         self.env: MutableMapping[str, object] = {}
+        self.sync_pwd_calls = 0
         self.env_docs: dict[str, str] = {}
         self.commands: dict[str, Literal["alias", "executable"]] = {}
         self.dirstack: list[str] = []
@@ -196,12 +197,19 @@ class FakeBackend:
         self.env["PWD"] = os.getcwd()
 
     def sync_pwd(self) -> None:
+        """`xonsh_builtins.sync_pwd`'s rule; ``sync_pwd_calls`` counts the calls."""
+        self.sync_pwd_calls += 1
+        pwd = str(self.env.get("PWD", ""))
         try:
-            if os.path.samefile(str(self.env.get("PWD", "")), os.getcwd()):
+            cwd = os.getcwd()
+        except OSError:
+            return
+        try:
+            if os.path.isabs(pwd) and os.path.samefile(pwd, cwd):
                 return
         except OSError:
             pass
-        self.env["PWD"] = os.getcwd()
+        self.env["PWD"] = cwd
 
     def take_exit(self) -> int | None:
         status, self.exit_status = self.exit_status, None

@@ -575,7 +575,10 @@ def test_env_augmented_assignment_and_del() -> None:
     backend = FakeBackend()
     backend.env["X"] = "a"
     run("$X += 'b'\n$Y = $X\ndel $X", backend)
-    assert backend.env == {"LAST_RETURN_CODE": 0, "Y": "ab"}
+    assert {k: v for k, v in backend.env.items() if k != "PWD"} == {
+        "LAST_RETURN_CODE": 0,
+        "Y": "ab",
+    }
 
 
 def test_status_is_the_last_result() -> None:

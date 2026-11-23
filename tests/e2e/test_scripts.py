@@ -182,6 +182,22 @@ COMMANDS = [
         "l\nl\n",
         0,
     ),  # the subshell restores the logical path
+    ('import os\nos.makedirs("d")\nos.chdir("d")\nbasename $PWD', "d\n", 0),
+    (
+        'import os\nos.makedirs("d")\nos.chdir("d")\n@ print(os.path.basename($PWD))',
+        "d\n",
+        0,
+    ),
+    (
+        'import os\nos.makedirs("d")\nos.chdir("d")\nprintenv PWD | xargs basename',
+        "d\n",
+        0,
+    ),  # T23.0b: a child gets the real `$PWD`
+    (
+        'import os\nfor n in ["a", "b"]: os.makedirs(n); os.chdir(n); $ basename $PWD',
+        "a\nb\n",
+        0,
+    ),
     ("![false]\nx = 1", "", 0),  # T21.11: a P statement resets `$?`
     ("x = 1\n![false]", "", 1),
     ("![false]\nprint($?)\nprint($?)", "<returncode=1>\n<returncode=0>\n", 0),
