@@ -50,7 +50,8 @@ class _Closed:
 Closed = _Closed()
 
 
-# S§5.3: the only `..` forms that make a brace expansion: `{1..3}`, `{a..e..2}`.
+# The only `..` forms that make a brace expansion: `{1..3}`, `{a..e..2}` (language
+# reference, Expansion).
 _SEQUENCE = re.compile(r"-?\d+\.\.-?\d+(\.\.-?\d+)?|[A-Za-z]\.\.[A-Za-z](\.\.-?\d+)?")
 
 

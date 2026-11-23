@@ -1,6 +1,6 @@
 # The language
 
-xoxo reads each statement as Unix (U) or as Python (P), by how it starts, never by what is defined. This page is the tour; the rules are in [SPEC.md](../project/SPEC.md), cited as "SPEC §n".
+xoxo reads each statement as Unix (U) or as Python (P), by how it starts, never by what is defined. This page is the tour; the exact rules are in [the reference](language_reference.md).
 
 Examples are lines typed at the prompt, shown without it.
 
@@ -16,7 +16,7 @@ At the top level a line is Unix unless it plainly starts like Python: a keyword 
     for f in files:           # Python
         n = len(f)
 
-SPEC §2.
+Reference: [statements](language_reference.md#statements-and-the-default-mode).
 
 ### `$ ` and `@ ` choose explicitly
 
@@ -27,7 +27,7 @@ SPEC §2.
         $ wc -l @(f)          # Unix, in a block
     $ echo hi; echo there     # after `;` the mode stays the same
 
-SPEC §1, §2.
+Reference: [model](language_reference.md#model), [statements](language_reference.md#statements-and-the-default-mode).
 
 ### Several statements on a line
 
@@ -42,7 +42,7 @@ Words follow bash. `'…'` is literal; `"…"` expands `$NAME`, `${NAME}`, `$?`,
     echo "Hello $USER" '$USER' ~/src/*.py
     rg \bfoo\b src
 
-SPEC §5.
+Reference: [words](language_reference.md#words).
 
 ### Brackets match
 
@@ -51,7 +51,7 @@ Unquoted `( ) [ ] { }` come in pairs within their command, as in xonsh: `echo }`
     find . -name '*.orig' -exec rm {} \;
     [ -f x ] && echo HEAD@{1} *.[ch]
 
-SPEC §5.1.
+Reference: [parts of a word](language_reference.md#parts).
 
 ### Python values in a word
 
@@ -76,7 +76,7 @@ bash's: `< > >> 2> 2>> &> &>> 2>&1 1>&2 <<<`. xonsh's `e>` family is an error th
     make 2> err.log
     (cd src && make) > build.log
 
-SPEC §5.4.
+Reference: [redirections](language_reference.md#redirections).
 
 ## Globs
 
@@ -86,7 +86,7 @@ In an unquoted word, `*`, `?`, `[…]` and `**` expand to the paths that match, 
 
     ls src/**/*.py [[:upper:]]* '*literal*' rm @(name)*.bak
 
-SPEC §5.1, §5.3.
+Reference: [parts of a word](language_reference.md#parts), [expansion](language_reference.md#expansion).
 
 ### A glob with no match
 
@@ -140,7 +140,7 @@ As in bash: `|` and `|&` pipe, `&&` and `||` chain on the status, `!` negates. I
     test -d build || mkdir build && cd build
     make && @ notify()
 
-SPEC §3.
+Reference: [expressions](language_reference.md#expressions).
 
 ### Value pipes
 
@@ -167,7 +167,7 @@ SPEC §6.2.
 
 In a block, where Python is the default, a line starting with `{` or `(` is Python: write `$ { … }`.
 
-SPEC §4.4.
+Reference: [subshells](language_reference.md#subshells).
 
 ## Capturing
 
@@ -184,7 +184,7 @@ Flags right after the bracket choose what is captured: `-o` stdout, `-e` stderr,
 
     r = ![-oe sh -c 'echo out; echo err >&2; exit 1']
 
-SPEC §4.
+Reference: [running and capturing](language_reference.md#running-and-capturing).
 
 ### The result
 
@@ -244,7 +244,7 @@ Nothing else: `@.ctx`, `@.shell` and the other names of xonsh's session are erro
     with @.env.swap(LC_ALL="C"):
         $ sort data.txt
 
-SPEC §2, §6.
+Reference: [statements](language_reference.md#statements-and-the-default-mode). SPEC §6.
 
 ### Values are shown at the prompt
 
@@ -261,7 +261,7 @@ The colon of a header may be followed by another header, as in Coconut. A clause
     with open(p) as fh: for line in fh: print(line.rstrip())
     if a: if b: x() else: y()         # the else of `if b`
 
-After a colon the mode is Python, so a command there needs `$ `. SPEC §2.
+After a colon the mode is Python, so a command there needs `$ `. Reference: [one-line blocks](language_reference.md#one-line-blocks).
 
 ### Python words in a command
 

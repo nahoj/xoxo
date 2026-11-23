@@ -118,7 +118,7 @@ STATUS_TABLE = [
     ("if a: $ make else: echo", X),  # a clause word in a command
     ("if a: @dec", X),
     ("if a: @ else: b()", X),  # `@ ` before a clause: it starts its own line
-    ("@ if a:", I),  # `@ ` before a header: Python wants a block (S§2)
+    ("@ if a:", I),  # `@ ` before a header: Python wants a block (language reference, Statements)
     ("@ if a: x()", C),
     ("if a: @ if b: x()", C),
     ("x(); if a: y()", X),

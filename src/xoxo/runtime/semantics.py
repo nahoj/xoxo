@@ -129,7 +129,8 @@ def capture(
     streams: Literal["out", "err", "both"],
     subshell: bool,
 ) -> str:
-    """`$(L)`, `$(A; B)`, `$(-e L)`: what the lists write, as text (SPEC §4.1/§4.3).
+    """`$(L)`, `$(A; B)`, `$(-e L)`: what the lists write, as text (language reference,
+    Running and capturing).
 
     The thunks run in turn in a subshell whose ``streams`` go to a temp file: one
     file for `both`, so that the order is exact. The value of the last is a
@@ -178,8 +179,9 @@ def subshell(
     capture: Capture,
 ) -> object:
     """`( L ; M )`: the thunks in turn in a subshell with the redirections applied
-    (SPEC §3.2); the value of the last. `exit` inside ends the group with its
-    status as a ``Result``, without raising: ``(exit 3)`` is `<returncode=3>`.
+    (language reference, Operators); the value of the last. `exit` inside ends the
+    group with its status as a ``Result``, without raising: ``(exit 3)`` is
+    `<returncode=3>`.
 
     As a stage of a chain (A§9.4), a ``stdin`` value is written to a temp file of
     the call that the group reads ahead of its own redirections, and ``capture``

@@ -494,9 +494,10 @@ class _Parser:
 
     def _streams(self, opener: Token, form: str, default: Streams) -> Streams:
         """The flags right after ``opener`` resolved against the form's ``default``
-        (SPEC §4.3): a lowercase letter adds a stream, an uppercase one removes it. A
-        flag that changes nothing, an unknown letter and `$(…)` left with no stream
-        are errors. Registers ``form`` as the one being read."""
+        (language reference, Capture flags): a lowercase letter adds a stream, an
+        uppercase one removes it. A flag that changes nothing, an unknown letter and
+        `$(…)` left with no stream are errors. Registers ``form`` as the one being
+        read."""
         self._forms.append(form)
         token = self._peek()
         if token is None or token.kind is not Tok.CAPTURE_FLAGS:
@@ -726,8 +727,8 @@ class _Parser:
         return UCommand(span, tuple(assigns), tuple(words), tuple(redirects))
 
     def _check_command_name(self, word: Word) -> None:
-        """A glob or a brace expansion in command position is an error (SPEC §5.1,
-        §5.3)."""
+        """A glob or a brace expansion in command position is an error (language
+        reference, Words)."""
         for part in word.parts:
             if isinstance(part, Lit) and part.has_glob:
                 raise self._fail_span(part.span, "a glob cannot be a command name")

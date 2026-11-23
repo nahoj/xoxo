@@ -1,4 +1,5 @@
-"""Word expansion: braces, tilde, substitution, lists, globbing (SPEC §5.3).
+"""Word expansion: braces, tilde, substitution, lists, globbing (language reference,
+Expansion).
 
 A word reaches here as the tuples of ARCHITECTURE.md §9.4:
 
@@ -36,7 +37,7 @@ _wcglob: Any = None  # wcmatch.glob, imported on the first glob (13-16 ms)
 
 @dataclass(frozen=True, slots=True)
 class GlobOptions:
-    """The glob options of the session (SPEC §5.3)."""
+    """The glob options of the session (language reference, Expansion)."""
 
     follow: bool = True
     dotglob: bool = False

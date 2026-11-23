@@ -38,7 +38,7 @@ A row marked `[later]`, `[no]` or `[open]` in its text is not built.
 
 |  | xonsh | xoxo | why | decisions |
 |---|---|---|---|---|
-| Choosing Python vs subprocess | Per line, by context: if the names of an expression are not defined variables, try subprocess mode; fall back to Python (`ls = 44` turns `ls -l` into arithmetic). | Lexical, never depends on runtime state: top level is U (Unix), blocks are P (Python); `$ ` and `@ ` switch explicitly (SPEC §1–§2). | intent |  |
+| Choosing Python vs subprocess | Per line, by context: if the names of an expression are not defined variables, try subprocess mode; fall back to Python (`ls = 44` turns `ls -l` into arithmetic). | Lexical, never depends on runtime state: top level is U (Unix), blocks are P (Python); `$ ` and `@ ` switch explicitly (language reference, Model and Statements). | intent |  |
 | Python statement at top level | just works | Starts with a Python keyword (`import`, `for`, `if`, `def`, `with`, …), a decorator, `NAME = …` / `$NAME = …` / `d[k] += …`, or a first word containing `(` (`print(x)`, `$PATH.append(p)`) → P. Anything else (`x`, `x + 1`, `[a, b]`) needs `@ `. | intent | #41 |
 | Command inside a block | just works (`ls -l` in a `for` body) | needs `$ ` (`    $ ls -l`); a bare `ls -l` in a block is a compile error ("an expression statement must be a call", hint `$ `); also after a header colon on the same line: `for f in fs: $ rm @(f)` (xonsh guesses there too: `if x: ls` runs `ls`). | intent | #94 |
 | Commands named like keywords | `type`, `import`… guessed (`$XONSH_BUILTINS_TO_CMD`) | always P at statement start; run them with `$ type ls`. `and as in is or` are not keywords there, so `as -o x.o x.s` runs. | intent | #20 |
@@ -56,12 +56,12 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 |---|---|---|---|---|
 | run, output to terminal | `cmd`, `$[cmd]` | `cmd`, `$ cmd` | runtime |  |
 | run, get a result object, output to terminal | `![cmd]` (`HiddenCommandPipeline`) | `![cmd]`, or `$ cmd` where a value is expected (`if $ git diff --quiet:`)<br>same spelling | runtime |  |
-| run, capture stdout and stderr into an object | `!(cmd)` | `![-oe cmd]` (`-o` stdout only, `-e` stderr only)<br>xoxo captures only what flags ask, whatever the command (SPEC §4.3): no threadable guessing, no `@thread`/`@unthread`. | intent, robustness |  |
+| run, capture stdout and stderr into an object | `!(cmd)` | `![-oe cmd]` (`-o` stdout only, `-e` stderr only)<br>xoxo captures only what flags ask, whatever the command (language reference, Capture flags): no threadable guessing, no `@thread`/`@unthread`. | intent, robustness |  |
 | capture stdout and stderr as one text | `$(cmd 2>&1)` | `$(-e cmd)`; stderr only: `$(-eO cmd)` | simplicity |  |
 | capture stdout as text | `$(cmd)` | `$(cmd)`<br>xonsh strips the trailing newline only of single-line output (`'a\nb\n'` stays); xoxo strips all trailing newlines, like bash. | bash |  |
 | lines of output | `$(cmd).splitlines()`, iterate over `!(cmd)` | `$(cmd).splitlines()`, or `cmd \|> .splitlines()`<br>`Result` is not iterable. | simplicity |  |
 | background | `cmd &` | `cmd &`; `j = !(cmd)`, `j.wait()`<br>`&` and `!(…)` only on a single pipeline. At the prompt, `cmd &` prints bash's `[1] PID` and later `[1]+  Done …` instead of xonsh's job dict. | bash | #8 #66 |
-| `cd` inside a capture | `$(cd /tmp)` changes the shell's cwd | `$(…)` and `( … )` are subshells: cwd, env, dirstack, umask restored (SPEC §4.4)<br>bash | bash |  |
+| `cd` inside a capture | `$(cd /tmp)` changes the shell's cwd | `$(…)` and `( … )` are subshells: cwd, env, dirstack, umask restored (language reference, Subshells)<br>bash | bash |  |
 | subshell group | – | `(cd src && make)`, `( … ) > log`<br>bash | bash |  |
 
 
@@ -113,7 +113,7 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 | Glob classes `[^a]`, `[[:alpha:]]` | Python's `glob`: `[^a]` is a class of `^` and `a`; `[[:alpha:]]` is no POSIX class | bash's, through wcmatch: `[^a]` is `[!a]`, POSIX classes (`[[:alpha:]]`, `[[:upper:]]*`) | bash | #138 |
 | Glob options | `$DOTGLOB`; `**` follows links (Python's `glob`) | `shopt` names over `config`: `dotglob`, `nocaseglob` (bash's), `globfollow` (`**` follows links to directories; on by default, bash ≥ 4.3 never does). No `extglob`: a run-time option cannot change how a line is read, and `@(` is Python | bash, intent | #138 #139 |
 | Regex / path globs | `` `re` ``, `` g`…` ``, `` p`…` `` | backquotes reserved; Python's `glob`/`Path.glob` in P | simplicity |  |
-| Brace expansion `{a,b}` `{1..3}` | syntax error (xontrib) | as bash, via `bracex` (S§5.3); a brace command name is an error | bash | #109 |
+| Brace expansion `{a,b}` `{1..3}` | syntax error (xontrib) | as bash, via `bracex` (language reference, Expansion); a brace command name is an error | bash | #109 |
 | Line continuation | backslash; brackets | backslash; after a trailing `\|`, `&&`, `\|\|`, `\|>`… (a comment may follow); inside quotes, `$(`, and brackets of a word (`[ -f x` then `]`) | bash | #134 |
 | Brackets in commands | the lexer matches `( [ {` and the xonsh forms on one stack (Python's tokenizer): a closer of the wrong kind is a SyntaxError; `{a,b}` and `(a)` in `![…]` are SyntaxErrors; `\]` does not escape; `[ -f x ]` inside `![…]` becomes one word `[-fx]`; outside a form an unmatched `]` mangles the line | unquoted `( ) [ ] { }` match by kind, nested, within their command; `\]` and quotes escape; a glob class's content and a `${X:-…}` default do not count; matched brackets keep their bash roles (glob, `[ … ]`, braces, `{}`); an unmatched one is an error everywhere | bash, intent | #134 |
 | `$((` | `$((1+2))` is a subshell running a command named `1+2` | an error: arithmetic is Python's (`@(n + 1)`); a group right inside `$(` is written with a blank, `$( (…) )`<br>`$(L)` is a subshell already, so `$((cd d && ls))` equals `$(cd d && ls)`. OSH also reads `$((` as arithmetic only. | bash, robustness | #111 |

@@ -1,4 +1,4 @@
-"""Word expansion (SPEC §5.3): one row per behaviour."""
+"""Word expansion (language reference, Expansion): one row per behaviour."""
 
 import pwd
 from pathlib import Path
@@ -338,7 +338,7 @@ def test_braces_are_expanded_before_globbing(tree: Path) -> None:
 
 
 PY = ["[x].py", "a.py", "b.py"]
-# Without failglob a glob with no match stays as typed, in a brace word too (SPEC §5.3);
+# Without failglob a glob with no match stays as typed, in a brace word too (language reference, Expansion);
 # the words follow the alternatives.
 PARTIAL = [
     ([bare("*."), brace([bare("py")], [bare("md")])], [*PY, "*.md"]),
@@ -364,7 +364,7 @@ def test_without_failglob_in_a_brace_word_a_glob_with_no_match_is_literal(
     assert words(*parts, env=NO_FAILGLOB) == expected
 
 
-# A brace word drops the globs with no match (SPEC §5.3).
+# A brace word drops the globs with no match (language reference, Expansion).
 DROPPED = [
     ([bare("*."), brace([bare("py")], [bare("md")])], PY),
     ([bare("*."), brace([bare("txt")], [bare("md")], [bare("py")])], ["c.txt", *PY]),

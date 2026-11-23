@@ -57,7 +57,7 @@ ROWS = [
     ("ls ~roo", [("root/", 4, 7)]),
     ("gi¦t status", [("gist ", 0, 2), ("git ", 0, 2)]),  # the text after the cursor
     ("# a comment", []),
-    # capture flags: the letters that change something, inserted at the cursor (S§4.3)
+    # capture flags: the letters that change something, inserted at the cursor (language reference, Capture flags)
     ("x = $(-", [("e", 7, 7), ("O", 7, 7)]),
     ("x = $(-e", [("O", 8, 8)]),
     ("![-", [("o", 3, 3), ("e", 3, 3)]),

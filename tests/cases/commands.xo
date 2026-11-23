@@ -258,3 +258,21 @@ for f in xs:
 # `e>` is no redirection: an error
 echo e> f
 #? 1
+
+# brace expansion: padding, nesting, an escaped brace, a literal pair that expands inside
+echo {01..03} {a,b{c,d}} {x{a,b}}
+#> 01 02 03 a bc bd {xa} {xb}
+
+echo \{a,b
+#> {a,b
+
+# `${NAME:-default}` for an unset variable; a bare unset `$NAME` is an error
+echo ${XOXO_UNSET_VARIABLE:-dflt}
+#> dflt
+
+echo $XOXO_UNSET_VARIABLE
+#? 1
+
+# `@` is literal except in `@(`
+echo user@host HEAD@{1} @scope/pkg
+#> user@host HEAD@{1} @scope/pkg

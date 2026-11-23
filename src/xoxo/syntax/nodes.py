@@ -226,7 +226,8 @@ class Status:
     in_dq: bool
 
 
-# The streams a form captures, resolved from its flags (SPEC §4.3).
+# The streams a form captures, resolved from its flags (language reference, Capture
+# flags).
 Streams = frozenset[Literal["out", "err"]]
 STDOUT: Streams = frozenset({"out"})
 NO_STREAMS: Streams = frozenset()
@@ -256,9 +257,9 @@ class PySubst:
 
 @dataclass(frozen=True, slots=True)
 class Brace:
-    """A word's brace expansion (SPEC §5.3): one word per alternative,
-    left to right. It stands for the whole word, each alternative being the parts of one
-    word that bracex gave."""
+    """A word's brace expansion (language reference, Expansion): one word per
+    alternative, left to right. It stands for the whole word, each alternative being
+    the parts of one word that bracex gave."""
 
     span: Span
     alternatives: tuple[tuple[WordPart, ...], ...]

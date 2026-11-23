@@ -33,7 +33,10 @@ ROWS: list[tuple[str, tuple[str, int] | str | None]] = [
     ("$(ls {a,b})/{c", ("$(ls {a,b})/c", 13)),  # braces inside `$(…)` do not count
     ("{a,'b c'}/x", "closed"),
     ("x{a,'b'", ("x'b'", 4)),
-    ("{..}/s", None),  # `..` makes an expansion only in a sequence (S§5.3)
+    (
+        "{..}/s",
+        None,
+    ),  # `..` makes an expansion only in a sequence (language reference, Expansion)
     ("{src/..}/x", None),
     ("{a..}/y", None),
     ("{1..}/z", None),

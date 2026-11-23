@@ -165,7 +165,7 @@ import os; print(os.sep)
 @ x = 3; print(x)
 #> 3
 
-# `@ ` before a compound header (S§2)
+# `@ ` before a compound header (language reference, Statements)
 @ if True: $ echo hi
 #> hi
 
@@ -181,4 +181,24 @@ x = 0; match: int = 1; print(match)
 
 # `echo ok` is Python after `;`: an error
 x = 2; print(x * 2); echo ok
+#? 1
+
+# an assignment is tried before a keyword (language reference, Statements)
+match = 3; print(match)
+#> 3
+
+type = 4; print(type)
+#> 4
+
+# a conditional expression keeps its meaning next to a clause on the same line
+x = 1
+if x: v = 1 if x else 2 else: v = 0
+print(v)
+#> 1
+
+# `NAME=value` alone, and xonsh's `$NAME=v cmd`, are errors with a hint
+NAME=value
+#? 1
+
+$NAME=v echo hi
 #? 1

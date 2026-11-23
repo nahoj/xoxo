@@ -63,7 +63,8 @@ class Ops:
         return self._session.backend.env
 
     def word(self, *parts: Part, glob: bool = True) -> list[str]:
-        """Expand a word (SPEC §5.3): the parts of ARCHITECTURE.md §9.4.
+        """Expand a word (language reference, Expansion): the parts of ARCHITECTURE.md
+        §9.4.
 
         Several words come back for a list value or a glob; ``glob=False`` (the value
         of `NAME=value`) leaves glob characters alone.
@@ -71,7 +72,8 @@ class Ops:
         return expand_word(parts, self._expansion_env, glob=glob)
 
     def redir(self, fd: int, op: str, target: str | list[str] | int) -> list[Redirect]:
-        """The redirections that one written redirection stands for (SPEC §5.4).
+        """The redirections that one written redirection stands for (language
+        reference, Redirections).
 
         ``op`` is `<`, `<<<`, `>`, `>>`, `&>`, `&>>` or `dup` (``target`` is then the
         fd that ``fd`` is merged into); any other target must be exactly one string.

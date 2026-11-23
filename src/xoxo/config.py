@@ -48,7 +48,8 @@ class Config:
     """Called with the text, status and seconds after the REPL ran it (A§12.2)."""
     failglob: bool = True
     """A glob with no match is an error; in a word with braces it is dropped, and an
-    error only when none of its globs matches. False: passed as typed (SPEC §5.3)."""
+    error only when none of its globs matches. False: passed as typed (language
+    reference, Expansion)."""
     globfollow: bool = True
     """`**` descends into symbolic links to directories (bash >= 4.3 does not)."""
     dotglob: bool = False

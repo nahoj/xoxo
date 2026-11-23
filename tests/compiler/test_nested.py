@@ -1,7 +1,7 @@
 """One-line nested blocks lowered (T9.5, T12.3, A§8.1, A§9.2).
 
 Two properties: a text with no nest point lowers exactly as before M9, and joining a
-header with its sole compound child on one line (as S§2 allows), with the child's
+header with its sole compound child on one line (as language reference, Statements allows), with the child's
 block and clauses at the columns it has there, leaves the AST that Python reads from
 the indented original unchanged.
 """

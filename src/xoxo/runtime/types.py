@@ -36,8 +36,9 @@ class Result:
     """What a pipeline returns. True when it succeeded; never equal to an int or str.
 
     ``out`` and ``err`` are the captured streams, decoded and not stripped; reading
-    one that was not captured is an error, not None (SPEC §4.3). The names follow
-    xonsh's ``CommandPipeline`` and Python's ``CompletedProcess``.
+    one that was not captured is an error, not None (language reference, Capture
+    flags). The names follow xonsh's ``CommandPipeline`` and Python's
+    ``CompletedProcess``.
     """
 
     returncode: int  # last command; a signal n is 128+n

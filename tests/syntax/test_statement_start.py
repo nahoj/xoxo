@@ -94,7 +94,7 @@ RULE_2_3 = [
     ("@x", Mode.U, "STMT_P DECORATOR_AT"),
     ("@1", Mode.U, "STMT_U"),
     ("@ ", Mode.U, "STMT_P OPEN_P"),
-    # `@ ` before a compound header (S§2: valid everywhere)
+    # `@ ` before a compound header (language reference, Statements: valid everywhere)
     ("@ if True: $ echo hi", Mode.U, "STMT_P OPEN_P STMT_U OPEN_U"),
     ("@ x: int = 1", Mode.U, "STMT_P OPEN_P"),
     ("@ ifx = 1", Mode.U, "STMT_P OPEN_P"),

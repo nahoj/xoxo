@@ -1,6 +1,6 @@
 # xoxo for bash users
 
-What changes for someone who knows bash, grouped by why. Every line was checked with `xoxo -c` on 2026-11-20; the rules are in [SPEC.md](../project/SPEC.md). Most errors below come with a hint giving the xoxo form.
+What changes for someone who knows bash, grouped by why. Every line was checked with `xoxo -c` on 2026-11-20; the rules are in [the language reference](language_reference.md). Most errors below come with a hint giving the xoxo form.
 
 `(same as OSH)` marks a rule that OSH, the bash-compatible shell of the Oils project, takes too against bash (its `known-differences` list); `(same as OSH `strict_x`)`, one that OSH has as a strict option, named. It is evidence that bash's behaviour was not worth keeping, not a promise to follow OSH.
 

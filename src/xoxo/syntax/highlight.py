@@ -235,7 +235,9 @@ def spans(
         else:
             cls = _OPERATOR_CLASS.get(kind)
             _after_operator(stack[-1], kind)
-            if kind is Tok.OPEN_P:  # `@ match x:` as `match x:` (S§2, M10 review)
+            if (
+                kind is Tok.OPEN_P
+            ):  # `@ match x:` as `match x:` (language reference, Statements)
                 py = _PythonState(statement_start=py.statement_start)
             elif kind is Tok.DECORATOR_AT:
                 py = _PythonState()

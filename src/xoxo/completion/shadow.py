@@ -40,7 +40,8 @@ _ATOM_TOKENS = frozenset({Tok.PY_STR, Tok.VAR, Tok.STATUS, Tok.SESSION})
 # What cannot be inside a primary that is shadowed.
 _FOREIGN = _PIPES | {Tok.PSUBST_OPEN, Tok.GROUP_OPEN, Tok.BRACE_OPEN, Tok.ERROR}
 # Where the first operand of a chain of value pipes starts, at the chain's depth: after
-# one of these (S§3.1: value pipes sit above comparisons), or after an opening bracket.
+# one of these (language reference, Grammar: value pipes sit above comparisons), or
+# after an opening bracket.
 _BOUNDARY_TOKENS = frozenset(
     {
         Tok.STMT_U, Tok.STMT_P, Tok.OPEN_U, Tok.OPEN_P, Tok.DECORATOR_AT, Tok.INDENT,
@@ -635,7 +636,9 @@ def _chain_lines(render: _Render, first: int, pipes: list[int]) -> list[str] | N
     binding of `it` to the last value."""
     tokens = render.tokens
     lines: list[str] = []
-    if tokens[pipes[0]].mode is Mode.U:  # a Unix pipeline on the left: its text (S§3.2)
+    if (
+        tokens[pipes[0]].mode is Mode.U
+    ):  # a Unix pipeline on the left: its text (language reference, Operators)
         lines.append("__xoxo_v0__: str")
     else:
         operand = render.range(first, pipes[0])

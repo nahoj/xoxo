@@ -1,4 +1,4 @@
-"""`@.`: xoxo's session object, in xonsh's spelling (S§2, S§6)."""
+"""`@.`: xoxo's session object, in xonsh's spelling (language reference, Statements)."""
 
 import pytest
 
@@ -60,7 +60,7 @@ def test_in_u_words_the_at_is_literal(text: str) -> None:
     assert "SESSION" not in show(text)
 
 
-# A statement that starts with `@.` is P (a row of the S§2 table).
+# A statement that starts with `@.` is P (a row of the language reference, Statements table).
 @pytest.mark.parametrize(
     ("text", "default"),
     [
