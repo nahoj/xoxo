@@ -110,9 +110,6 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
 - an unmatched bracket in a word is literal (`echo }`, `tr { [`, `echo a]`)
   - xoxo [PO]: unquoted `( ) [ ] { }` must match within their command, as in xonsh: an error; write `\}`, `'['`. A newline inside an open bracket continues the line. A glob class's content is not counted (`*.[(]`, `[]a]`), nor a `${X:-…}` default
 
-- `[^a]`, `[[:alpha:]]` in a glob
-  - xoxo: not known yet (Python's `fnmatch`): `[!a]`, and spell the class out
-
 - a script goes on after a failure (without `set -e`)
   - xoxo [agent]: a script stops at a failed statement, by `set -e`'s rule; `set` does not exist
 

@@ -12,12 +12,17 @@ Since you left (M21 review, 2026-11-23):
 - 135 (light): an alias of several commands used as a stage of a pipeline (`up | wc`), with `&` or in `!(…)` is an error (interim). bash reads the text into the line (`cd .. && ls | wc`). Also: arguments always go at the end (no `$args`); a list alias's words are never expanded again (xonsh expands `$HOME` in them); `@(x)` in an alias reads the top-level namespace.
 - 137 (light): a function alias alone gets `spec=None`, `stack=None`. In a pipeline it stays in xonsh's thread, whose commands are not piped. (c) would fix that (T21.9).
 - 138 (light): the names `globfollow`, `dotglob`, `nocaseglob`; `globfollow` on by default (today's behaviour; bash ≥ 4.3 does not follow).
+  - in `../docs/language.md` groupe ce qui concerne le glob dans une section et note les différences avec bash, zsh et xonsh et les options.
 - 139: you asked for an `extglob` option, but an option cannot change how a line is scanned (rule 1), and `@(` is Python. Interim: no extended globs. (b): `?(…)`, `*(…)`, `+(…)`, `!(…)` always on, no `@(…)`, no option (T21.8).
+  - PO: ok
 - 141 (light): your commit 8d3dcb6 tagged `xontrib` `[provisional]`; it is now a fifth tag ("your choice for now", not listed by `--pending`). Rename or drop it if you meant something else.
+  - PO: ok
 - T21.10 and T21.11 have "to decide" items with interims in TASKS.md (`on_chdir` not fired by the `$PWD` sync; `x = $(false)`, a compound P statement and scripts reset `$?` to 0).
 - `uv run python tools/gen_docs.py --pending` (M21's rows are tagged `[open]` or `[agent]`). Still open: decisions 85, 67.
 - Optional: atuin's xonsh script never keeps an inherited `$ATUIN_SESSION` (xonsh has the same bug). (a) leave it (interim); (b) report it to atuin.
+  - PO: wats the effect?
 - By hand, when you can: `xoxo-lsp` in your IDE (LSP4IJ), with `docs/editors/jetbrains.md`.
+  - PO: works great
 
 ## Resuming (for agents)
 
