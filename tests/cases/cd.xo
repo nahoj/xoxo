@@ -1,0 +1,68 @@
+# The working directory: `cd`, `$PWD`, `os.chdir`. Format: tests/xocases.py.
+
+import os
+def mkcd(args): os.makedirs(args[0]); os.chdir(args[0])
+aliases["mkcd"] = mkcd
+mkcd d/e
+basename $(pwd)
+#> e
+
+# T21.10: `cd` after a bare os.chdir
+import os
+os.makedirs("d/sub")
+os.chdir("d")
+cd sub
+basename $PWD
+basename $(dirname $PWD)
+#> sub
+#> d
+
+import os
+def mkcd(args): os.makedirs(args[0]); os.chdir(args[0])
+aliases["mkcd"] = mkcd
+mkcd d
+mkdir sub
+cd sub
+basename $(dirname $PWD)
+#> d
+
+# the subshell restores the logical path
+mkdir r
+ln -s r l
+cd l
+( cd / )
+basename $PWD
+x = $(cd /)
+basename $PWD
+#> l
+#> l
+
+import os
+os.makedirs("d")
+os.chdir("d")
+basename $PWD
+#> d
+
+# decision 143: the next read of `$PWD` syncs it back
+import os
+$PWD = "/"
+@ print($PWD == os.getcwd())
+#> True
+
+import os
+os.makedirs("d")
+os.chdir("d")
+@ print(os.path.basename($PWD))
+#> d
+
+# T23.0b: a child gets the real `$PWD`
+import os
+os.makedirs("d")
+os.chdir("d")
+printenv PWD | xargs basename
+#> d
+
+import os
+for n in ["a", "b"]: os.makedirs(n); os.chdir(n); $ basename $PWD
+#> a
+#> b

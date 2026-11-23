@@ -1,0 +1,115 @@
+# Capturing: `$(…)`, `${ … }`, `![…]` (docs/language.md, "Capturing"). Format: tests/xocases.py.
+
+#: interactive
+
+# `$(L)`: stdout as text, in a subshell
+
+n = $(git rev-list --count HEAD)
+#=
+n = O.capture(lambda: O.run([O.cmd(['git', 'rev-list', '--count', 'HEAD'])]))
+
+echo $(date)
+#=
+O.run([O.cmd(['echo', O.word(('value', O.capture(lambda: O.run([O.cmd(['date'])]))))])])
+
+# in double quotes, one word
+echo "$(git log -1 --format="%h")"
+#=
+O.run([O.cmd(['echo', O.word((
+    'scalar',
+    O.capture(lambda: O.run([O.cmd(['git', 'log', '-1', '--format=%h'])])),
+))])])
+
+# several commands, one function each
+@ x = $(a; b)
+#=
+x = O.capture(lambda: O.run([O.cmd(['a'])]), lambda: O.run([O.cmd(['b'])]))
+
+echo $(echo $(echo a))
+#=
+O.run([O.cmd(['echo', O.word((
+    'value',
+    O.capture(lambda: O.run([
+        O.cmd(['echo', O.word((
+            'value',
+            O.capture(lambda: O.run([O.cmd(['echo', 'a'])])),
+        ))]),
+    ])),
+))])])
+
+@ f($(ls), $?)
+#=
+O.display(f(O.capture(lambda: O.run([O.cmd(['ls'])])), O.last()))
+
+@ x = $(echo @($HOME))
+#=
+x = O.capture(lambda: O.run([O.cmd(['echo', O.word(('value', O.env['HOME']))])]))
+
+echo $(echo a b)
+#> a b
+
+# the trailing newlines are removed
+n = $(printf '3\n\n')
+@ print(n * 2)
+#> 33
+
+echo "[$(echo x; echo y)]"
+#> [x
+#> y]
+
+# a failed `$(…)` raises: the script stops with its status
+x = $(false)
+#? 1
+
+# the error is a CalledProcessError whose `output` holds the text;
+# the `try` ended normally, a P statement: `$?` is reset (T21.11)
+import subprocess
+try:
+    x = $(-e sh -c 'echo x; exit 3')
+except subprocess.CalledProcessError as e:
+    print(e.returncode, e.cmd, e.output, $LAST_RETURN_CODE)
+#> 3 sh -c 'echo x; exit 3' x
+#>  3
+
+# `${ L }`: stdout as text, in the current context
+
+x = ${ cd /; pwd; }
+@ print(repr(x))
+pwd
+echo "<${ echo a; }>" ${ echo b }/c
+#> '/'
+#> /
+#> <a> b/c
+
+@ print(${ printf "a\nb" }.splitlines())
+#> ['a', 'b']
+
+# `![L]`: a Result, never raises
+
+ok = ![git diff --quiet]
+#=
+ok = O.result(lambda: O.run([O.cmd(['git', 'diff', '--quiet'])]))
+
+@ x = ![a | b] or ![c]
+#=
+x = (
+    O.result(lambda: O.run([O.cmd(['a']), O.cmd(['b'])], joins=('|',)))
+    or O.result(lambda: O.run([O.cmd(['c'])]))
+)
+
+![false]
+echo $LAST_RETURN_CODE
+#> 1
+
+# the last command's status; several commands, over lines
+r = ![-o echo a; false
+  echo b]
+@ print(repr(r.out), r.returncode)
+#> 'a\nb\n' 0
+
+# no subshell
+r = ![cd /; false]
+@ print(r.returncode)
+pwd
+#> 1
+#> /

@@ -1,6 +1,6 @@
 """``lsp.tokens``: the class map and the delta encoding of semantic tokens."""
 
-from tests.cases import mixed_text
+from tests.programs import mixed_text
 from xoxo.lsp.positions import Encoding
 from xoxo.lsp.tokens import CLASSES, TOKEN_MODIFIERS, TOKEN_TYPES, UNMAPPED, encode
 from xoxo.syntax.highlight import spans

@@ -16,7 +16,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from tests.cases import ALL
+from tests.programs import ALL
 from tests.syntax.test_rule1 import FRAGMENTS
 from xoxo.compiler import abi
 from xoxo.compiler.lower import lower_module

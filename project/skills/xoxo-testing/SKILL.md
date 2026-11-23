@@ -5,6 +5,10 @@ description: "Notes for writing, fixing or judging tests in xoxo (flaky rows, ti
 
 DRAFT, deliberately incomplete: lessons kept from the M2–M14 reviews, no procedure yet. Origin of each note: `git show eb8d8bb:TASKS.md` (the "Lessons" paragraphs).
 
+## Where a row goes
+
+- A lowering row (source → Python) or an `xoxo -c` row (source → stdout, status) goes in a case file, `tests/cases/<topic>.xo` (format: the docstring of `tests/xocases.py`), not in a Python table. Python-only checks (hypothesis, fakes with state) stay in Python.
+
 ## Flaky rows
 
 - A flaky row is a measurement to make, not a verdict. Run the case alone, in a loop, under load, before calling it noise. (`(2, 0, 0)` was a real lost exit status, M11.)

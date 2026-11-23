@@ -1,0 +1,49 @@
+# Failures: the exit status, a failed command stops a script, `$?` (docs/language.md, "Failures"). Format: tests/xocases.py.
+
+true
+
+false
+#? 1
+
+true; false
+#? 1
+
+# a failed command stops a script
+false; echo not-reached
+#? 1
+
+false || true
+
+false && echo not-reached
+#? 1
+
+sh -c 'exit 7'; echo not-reached
+#? 7
+
+exit 3
+#? 3
+
+exit 3; echo not-reached
+#? 3
+
+echo before; exit 4
+#> before
+#? 4
+
+echo a | grep b
+#? 1
+
+# T21.11: a P statement resets `$?`
+
+![false]
+x = 1
+
+x = 1
+![false]
+#? 1
+
+![false]
+print($?)
+print($?)
+#> <returncode=1>
+#> <returncode=0>

@@ -9,7 +9,7 @@ that are on screen take 2 ms; the same in one 10 kB bracketed literal, 20 ms; a 
 import pytest
 from prompt_toolkit.document import Document
 
-from tests.cases import mixed_text
+from tests.programs import mixed_text
 from tests.syntax.test_scanner_perf import p99_ms
 from xoxo.repl.lexer import XoxoLexer
 from xoxo.syntax.scan_cache import ScanCache

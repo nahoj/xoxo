@@ -1,0 +1,361 @@
+# Aliases: string, list and function aliases (docs/language.md, "Aliases"). Format: tests/xocases.py.
+
+# xonsh's `@thread` alias is removed
+$ @thread echo hi
+#? 127
+
+# an error with a hint
+@thread echo hi
+#? 1
+
+# string aliases are xoxo U (T21.3, S§13.1)
+
+aliases["ll"] = "echo a b"
+ll c
+#> a b c
+
+aliases["g"] = "echo x | tr x y"
+g | tr y z
+#> z
+
+# bash's reading
+aliases["g"] = "echo x | tr x y"
+g q 2> /dev/null
+#? 1
+
+# the top level's `n`
+n = 3
+aliases["e"] = "echo @(n)"
+e
+#> 3
+
+aliases["bad"] = "ls )"
+#? 1
+
+aliases["h"] = "echo ${HOME:-x}"
+h | wc -l
+#> 1
+
+aliases["l"] = "command ls -d /"
+l
+#> /
+
+# list words are literal
+aliases["x"] = ["echo", "$HOME"]
+x
+#> $HOME
+
+# no recursion
+aliases["ls"] = "ls -d"
+ls /
+#> /
+
+aliases["ll"] = "echo a b"
+ll &
+@ print(!(ll).wait().returncode)
+#> a b
+#> a b
+#> 0
+
+aliases["ll"] = "echo a b"
+x = $(ll)
+@ print(x)
+#> a b
+
+aliases["g2"] = "tr a b"
+@ "abc" |$ g2
+#> bbc
+
+aliases["ll"] = "echo a b"
+command -v ll
+#> alias ll='echo a b'
+
+# xonsh's `which` joins the items of a non-callable entry (T22.0b)
+
+alias ll='ls -la'
+which ll
+#> ls -la
+
+alias psg='ps aux | grep'
+which psg
+#> ps aux | grep
+
+alias ll='ls -la'
+which -s ll 2> /dev/null
+#? 1
+
+aliases["ll"] = "echo a b"
+@ print(type(aliases["ll"]).__name__, aliases["ll"])
+#> TextAlias echo a b
+
+aliases["foo"] = "foo -x"
+foo 2> /dev/null
+#? 127
+
+aliases["v"] = "A=1 env"
+B=2 v | grep "^[AB]="
+#> A=1
+#> B=2
+
+# an alias of several commands runs as a group `{ L }` (T21.4)
+
+aliases["up"] = "cd / && pwd"
+up
+pwd
+#> /
+#> /
+
+aliases["ab"] = "echo a && echo b"
+ab > f
+cat f
+#> a
+#> b
+
+aliases["up"] = "cd / && pwd"
+x = $(up)
+@ print(x)
+#> /
+
+aliases["up"] = "cd / && pwd"
+@ print(![-o up].out)
+#> /
+#>
+
+# `ls -d x`: no such file
+aliases["up"] = "cd / && ls"
+up -d x 2> /dev/null
+#? 2
+
+# takes no words
+aliases["t"] = "(echo a)"
+t x 2> /dev/null
+#? 2
+
+aliases["up"] = "cd / && pwd"
+up | cat 2> /dev/null
+#? 2
+
+aliases["up"] = "cd / && pwd"
+up 2> /dev/null &
+#? 2
+
+aliases["up"] = "cd / && pwd"
+@ print(!(up))
+#? 2
+
+aliases["t2"] = "printenv X; printenv X"
+X=1 t2
+printenv X || echo unset
+#> 1
+#> 1
+#> unset
+
+aliases["ls"] = "ls -d / && echo ok"
+ls
+#> /
+#> ok
+
+aliases["q"] = "exit 3"
+q
+echo not-reached
+#? 3
+
+aliases["f"] = "false && true"
+f
+echo after
+#? 1
+
+aliases["a"] = "echo 1; echo 2"
+aliases["b"] = "a"
+b
+#> 1
+#> 2
+
+# function aliases alone run on the main thread (T21.6, decision 137)
+
+import threading
+def f(args): return str(threading.current_thread() is threading.main_thread()) + "\n"
+aliases["f"] = f
+f
+#> True
+
+import threading
+def f(args): return str(threading.current_thread() is threading.main_thread()) + "\n"
+aliases["f"] = f
+x = $(f)
+@ print(x)
+#> True
+
+import threading
+def f(args): return str(threading.current_thread() is threading.main_thread()) + "\n"
+aliases["f"] = f
+f > o
+cat o
+#> True
+
+import threading
+def f(args): return str(threading.current_thread() is threading.main_thread()) + "\n"
+aliases["f"] = f
+@ "x" |$ f
+#> True
+
+import threading
+def f(args): return str(threading.current_thread() is threading.main_thread()) + "\n"
+aliases["f"] = f
+f | cat
+#> False
+
+import threading
+def f(args): return str(threading.current_thread() is threading.main_thread()) + "\n"
+aliases["f"] = f
+x = $(f | cat)
+@ print(x)
+#> False
+
+# function aliases
+
+# the commands it runs follow its redirections (the file's own name)
+def f(args): $ sh -c "readlink /proc/self/fd/1"
+aliases["f"] = f
+f > o
+basename $(cat o)
+#> o
+
+def f(args): return None
+aliases["f"] = f
+f
+
+def f(args): return 3
+aliases["f"] = f
+f
+#? 3
+
+def f(args): return "out\n"
+aliases["f"] = f
+f
+#> out
+
+def f(args): return ("o\n", "e\n")
+aliases["f"] = f
+f 2> /dev/null
+#> o
+
+def f(args): return ("o\n", "e\n", 4)
+aliases["f"] = f
+f 2> /dev/null
+#> o
+#? 4
+
+#: no-eol
+def f(args, stdin): return repr(stdin)
+aliases["f"] = f
+f
+#> None
+
+def f(args, stdin): return stdin.read()
+aliases["f"] = f
+echo hi > i
+f < i
+#> hi
+
+def f(args, stdin): return stdin.read()
+aliases["f"] = f
+@ "yo" |$ f
+#> yo
+
+#: no-eol
+def f(args, stack): return repr(stack)
+aliases["f"] = f
+f
+#> None
+
+def f(args): raise ValueError("bad")
+aliases["f"] = f
+f 2> /dev/null
+echo not-reached
+#? 1
+
+def f(args): raise ValueError("bad")
+aliases["f"] = f
+f 2>&1 | grep -c 'Exception in thread'
+#> 0
+#? 1
+
+def f(args): raise ValueError("bad")
+aliases["f"] = f
+f 2>&1 | grep -c '^ValueError: bad'
+#> 1
+
+def myls(args):
+    print("hi", args)
+    $ ls -d @(args)
+aliases["ls"] = myls
+ls /
+#> hi ['/']
+#> /
+
+def myls(args):
+    print("hi", args)
+    $ ls -d @(args)
+aliases["ls"] = myls
+ls / | cat
+#> hi ['/']
+#> /
+
+def myls(args):
+    print("hi", args)
+    $ ls -d @(args)
+aliases["ls"] = myls
+x = !(ls /)
+x.wait()
+#> hi ['/']
+#> /
+
+import os
+os.makedirs($HOME, exist_ok=True)
+def myls(args):
+    open($HOME + "/n", "a").write("x")
+    $ ls -d @(args)
+aliases["ls"] = myls
+ls / &
+sleep 1
+print(open($HOME + "/n").read())
+#> /
+#> x
+
+def mycd(args):
+    print("mycd")
+    $ cd @(args)
+aliases["cd"] = mycd
+cd /tmp; pwd
+#> mycd
+#> /tmp
+
+def mycd(args):
+    print("mycd")
+    $ command cd @(args)
+aliases["cd"] = mycd
+cd /tmp; pwd
+#> mycd
+#> /tmp
+
+alias cd='cd /tmp && pwd'
+cd
+#> /tmp
+
+def cd(args): print("mine", args)
+aliases["cd"] = cd
+cd x
+#> mine ['x']
+
+def f(args): $ false
+aliases["f"] = f
+f 2> /dev/null
+echo no
+#? 1
+
+def f(args): print(args)
+aliases["f"] = f
+aliases["g"] = "f 1"
+g 2
+#> ['1', '2']

@@ -9,7 +9,7 @@ guard.
 
 import pytest
 
-from tests.cases import mixed_text
+from tests.programs import mixed_text
 from tests.syntax.test_scanner_perf import p99_ms
 from xoxo.completion.analyze import Analyzer, analyze
 

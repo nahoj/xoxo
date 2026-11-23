@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.cases import mixed_text
 from tests.completion.test_perf import timings_ms
+from tests.programs import mixed_text
 from xoxo.config import config
 from xoxo.lsp.documents import Document
 from xoxo.lsp.positions import Encoding

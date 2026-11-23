@@ -1,0 +1,184 @@
+# Modes: a statement is Unix or Python by its start; Python with commands inside (docs/language.md, "Modes", "Python side"). Format: tests/xocases.py.
+
+#: interactive
+
+# the empty program
+#=
+
+# Python (T5.4): the text as written, with `$NAME` and `$?` substituted
+
+x = 5
+#=
+x = 5
+
+@ x = 1
+#=
+x = 1
+
+$EDITOR = "vim"
+#=
+O.env['EDITOR'] = 'vim'
+
+$X += 'a'
+#=
+O.env['X'] += 'a'
+
+del $X
+#=
+del O.env['X']
+
+@ print($HOME, $?)
+#=
+O.display(print(O.env['HOME'], O.last()))
+
+@ y = f"{$HOME}/x"
+#=
+y = f"{O.env['HOME']}/x"
+
+import json
+ls
+#=
+import json
+O.run([O.cmd(['ls'])])
+
+for f in xs:
+    $ echo a
+#=
+for f in xs:
+    O.check(O.run([O.cmd(['echo', 'a'])]))
+
+for f in xs: $ echo a
+#=
+for f in xs:
+    O.check(O.run([O.cmd(['echo', 'a'])]))
+
+x = 1
+ls
+y = 2
+#=
+x = 1
+O.run([O.cmd(['ls'])])
+y = 2
+
+x = 1; ls; y = 2
+#=
+x = 1
+O.display(ls)
+y = 2
+
+def f():
+    return $HOME
+$ f
+#=
+def f():
+    return O.env['HOME']
+O.run([O.cmd(['f'])])
+
+@@
+x = 1
+$ ls
+#=
+x = 1
+O.run([O.cmd(['ls'])])
+
+@ $X = $Y
+#=
+O.env['X'] = O.env['Y']
+
+for $X in y: pass
+#=
+for O.env['X'] in y:
+    pass
+
+@ with a as $X: pass
+#=
+with a as O.env['X']:
+    pass
+
+@dec
+def f(): pass
+#=
+@dec
+def f():
+    pass
+
+# `$ L` in Python (T5.5)
+
+if $ git diff --quiet: print("clean")
+#=
+if O.run([O.cmd(['git', 'diff', '--quiet'])]):
+    print('clean')
+
+while not $ ping -c1 -W1 h > /dev/null: time.sleep(1)
+#=
+while not O.run([O.cmd(['ping', '-c1', '-W1', 'h'], redirects=[
+    O.redir(1, '>', '/dev/null'),
+])]):
+    time.sleep(1)
+
+def f():
+    return $ make
+#=
+def f():
+    return O.run([O.cmd(['make'])])
+
+if $ grep -q x f: y()
+#=
+if O.run([O.cmd(['grep', '-q', 'x', 'f'])]):
+    y()
+
+if x and $ true: y()
+#=
+if x and O.run([O.cmd(['true'])]):
+    y()
+
+if $ a:
+    pass
+elif $ b: y()
+#=
+if O.run([O.cmd(['a'])]):
+    pass
+elif O.run([O.cmd(['b'])]):
+    y()
+
+# runs
+
+if $ test -d /: print("yes")
+#> yes
+
+# T21.11: the `if` ended normally
+if $ test -d /nope: print("yes")
+else: print("no")
+#> no
+
+# a keyword argument is no assignment
+print(1, 2, sep = "-")
+#> 1-2
+
+# a first word with `(` is Python
+print("hi")
+#> hi
+
+import os; print(os.sep)
+#> /
+
+@ x = 3; print(x)
+#> 3
+
+# `@ ` before a compound header (S§2)
+@ if True: $ echo hi
+#> hi
+
+if True: @ if True: print(1)
+#> 1
+
+@ for f in ["a"]: $ echo @(f)
+#> a
+
+# `match` is a name here (M10 review)
+x = 0; match: int = 1; print(match)
+#> 1
+
+# `echo ok` is Python after `;`: an error
+x = 2; print(x * 2); echo ok
+#? 1

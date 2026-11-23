@@ -5,7 +5,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from tests.cases import ALL
+from tests.programs import ALL
 from tests.syntax.test_rule1 import FRAGMENTS
 from xoxo.syntax.nesting import NestPlan, plan
 from xoxo.syntax.scanner import scan

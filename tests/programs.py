@@ -1,4 +1,6 @@
-"""Programs shared by several test modules: SPEC §14 and §12 examples."""
+"""Programs without expectations, shared by several test modules as input (property,
+highlighting and timing tests): SPEC §14 and §12 examples and mixed statements. Cases
+with expectations are in `tests/cases/*.xo` (`tests/xocases.py`)."""
 
 # SPEC §14 (examples), one statement or block per entry.
 SPEC_14 = [

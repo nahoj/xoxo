@@ -4,7 +4,7 @@ import pytest
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
-from tests.cases import ALL
+from tests.programs import ALL
 from tests.syntax.test_rule1 import FRAGMENTS
 from xoxo.syntax.scan_cache import ScanCache
 from xoxo.syntax.scanner import scan

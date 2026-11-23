@@ -7,9 +7,10 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from tests.cases import ALL, PURE_U, SPEC_14
 from tests.fakes import FakeBackend
+from tests.programs import ALL, PURE_U, SPEC_14
 from tests.syntax.test_rule1 import FRAGMENTS
+from tests.xocases import Case, lowering_cases, lowering_dump
 from xoxo.compiler import compile_xoxo
 from xoxo.compiler.lower import lower_module
 from xoxo.runtime import Session
@@ -34,220 +35,16 @@ def unparse(text: str, *, interactive: bool = False) -> str:
     return ast.unparse(lowered(text, interactive=interactive))
 
 
-# Golden table: source -> ast.unparse(lowered module). `O` stands for `__xoxo__`.
-GOLDEN = [
-    ("", ""),
-    ("ls", "O.run([O.cmd(['ls'])])"),
-    (
-        "ls -la | grep py",
-        "O.run([O.cmd(['ls', '-la']), O.cmd(['grep', 'py'])], joins=('|',))",
-    ),
-    ("a; b", "O.run([O.cmd(['a'])])\nO.run([O.cmd(['b'])])"),
-    ("a\nb c", "O.run([O.cmd(['a'])])\nO.run([O.cmd(['b', 'c'])])"),
-    (
-        "a | b | c",
-        "O.run([O.cmd(['a']), O.cmd(['b']), O.cmd(['c'])], joins=('|', '|'))",
-    ),
-    ("ls # comment\n\n# more\n", "O.run([O.cmd(['ls'])])"),
-    # words (T3.6): a constant unless something in the word expands
-    ("ls *.py", "O.run([O.cmd(['ls', O.word(('bare', '*.py'))])])"),
-    ("echo ~/x", "O.run([O.cmd(['echo', O.word(('bare', '~/x'))])])"),
-    ("echo ~", "O.run([O.cmd(['echo', O.word(('bare', '~'))])])"),
-    # a `~` after an unquoted `=` is not a constant either
-    ("echo --prefix=~/x", "O.run([O.cmd(['echo', O.word(('bare', '--prefix=~/x'))])])"),
-    ("echo a=\\~", "O.run([O.cmd(['echo', 'a=~'])])"),
-    ("echo 'a='~", "O.run([O.cmd(['echo', 'a=~'])])"),  # the `=` is quoted
-    (
-        'echo $HOME "$HOME/x"',
-        "O.run([O.cmd(['echo', O.word(('env', 'HOME')),"
-        " O.word(('env', 'HOME'), ('lit', '/x'))])])",
-    ),
-    (
-        "EDITOR=vim git rebase -i HEAD~3",
-        "O.run([O.cmd(['git', 'rebase', '-i', 'HEAD~3'], env=[('EDITOR', 'vim')])])",
-    ),
-    ("echo '*' a\\*", "O.run([O.cmd(['echo', '*', 'a*'])])"),
-    ("echo ${X:-d}", "O.run([O.cmd(['echo', O.word(('env_default', 'X', 'd'))])])"),
-    ("echo ${X:-}", "O.run([O.cmd(['echo', O.word(('env_default', 'X', ''))])])"),
-    ("echo $?", "O.run([O.cmd(['echo', O.word(('status',))])])"),
-    ("echo \"a b\" 'c d' e\\ f", "O.run([O.cmd(['echo', 'a b', 'c d', 'e f'])])"),
-    ('echo ""', "O.run([O.cmd(['echo', ''])])"),
-    (
-        'echo a"$X"b',
-        "O.run([O.cmd(['echo', O.word(('bare', 'a'), ('env', 'X'), ('bare', 'b'))])])",
-    ),
-    (  # lit and bare stay apart: globbing depends on it
-        "echo a*'b'*",
-        "O.run([O.cmd(['echo', O.word(('bare', 'a*'), ('lit', 'b'), ('bare', '*'))])])",
-    ),
-    ("echo a~ x[ a]", "O.run([O.cmd(['echo', 'a~', 'x[', 'a]'])])"),
-    ("cat <<< a*", "O.run([O.cmd(['cat'], redirects=[O.redir(0, '<<<', 'a*')])])"),
-    (
-        "cat <<< ~/x",
-        "O.run([O.cmd(['cat'], redirects=[O.redir(0, '<<<', "
-        "O.word(('bare', '~/x'), glob=False))])])",
-    ),
-    ("echo \"~\" '~/x' \\~", "O.run([O.cmd(['echo', '~', '~/x', '~'])])"),
-    # braces (T15.1): never a constant; one alternative per word that bracex gives
-    (
-        "echo f{,.bak}",
-        "O.run([O.cmd(['echo', O.word(('brace', (('bare', 'f'),), (('bare', 'f.bak'),)))])])",
-    ),
-    (
-        "echo {a,b{c,d}}",
-        "O.run([O.cmd(['echo', O.word(('brace', (('bare', 'a'),), (('bare', 'bc'),),"
-        " (('bare', 'bd'),)))])])",
-    ),
-    (
-        'echo {a,"b c",$X}',
-        "O.run([O.cmd(['echo', O.word(('brace', (('bare', 'a'),), (('lit', 'b c'),),"
-        " (('env', 'X'),)))])])",
-    ),
-    (
-        "echo {1..3}x",
-        "O.run([O.cmd(['echo', O.word(('brace', (('bare', '1x'),), (('bare', '2x'),),"
-        " (('bare', '3x'),)))])])",
-    ),
-    (
-        "echo {$(ls),@(xs)}",
-        "O.run([O.cmd(['echo', O.word(('brace', (('value', O.capture(lambda: O.run([O.cmd(['ls'])]))),),"
-        " (('value', xs),)))])])",
-    ),
-    ("echo '{a,b}' {a,b ab}", "O.run([O.cmd(['echo', '{a,b}', '{a,b', 'ab}'])])"),
-    (
-        "X={a,b} env",
-        "O.run([O.cmd(['env'], env=[('X', '{a,b}')])])",
-    ),
-    ("$EDITOR x", "O.run([O.cmd([O.word(('env', 'EDITOR')), 'x'])])"),
-    ("FOO= cmd", "O.run([O.cmd(['cmd'], env=[('FOO', '')])])"),
-    (  # env values: tilde and substitutions, never a glob
-        "A=~/x B=*.py C=$X D=a\\ b cmd",
-        "O.run([O.cmd(['cmd'], env=[('A', O.word(('bare', '~/x'), glob=False)),"
-        " ('B', '*.py'), ('C', O.word(('env', 'X'), glob=False)), ('D', 'a b')])])",
-    ),
-    # `|&` and `!` (T3.10)
-    ("make |& tee log", "O.run([O.cmd(['make']), O.cmd(['tee', 'log'])], joins=('|&',))"),
-    (
-        "a | b |& c",
-        "O.run([O.cmd(['a']), O.cmd(['b']), O.cmd(['c'])], joins=('|', '|&'))",
-    ),
-    ("! grep -q x f", "O.run([O.cmd(['grep', '-q', 'x', 'f'])], bang=True)"),
-    ("! a | b", "O.run([O.cmd(['a']), O.cmd(['b'])], joins=('|',), bang=True)"),
-    # redirections (T3.9)
-    ("cat < f", "O.run([O.cmd(['cat'], redirects=[O.redir(0, '<', 'f')])])"),
-    ("ls > $X", "O.run([O.cmd(['ls'], redirects=[O.redir(1, '>', O.word(('env', 'X')))])])"),
-    ("ls 2>&1", "O.run([O.cmd(['ls'], redirects=[O.redir(2, 'dup', 1)])])"),
-    ('cat <<< "a b"', "O.run([O.cmd(['cat'], redirects=[O.redir(0, '<<<', 'a b')])])"),
-    (
-        "sort < f > g 2>> e",
-        "O.run([O.cmd(['sort'], redirects=[O.redir(0, '<', 'f'),"
-        " O.redir(1, '>', 'g'), O.redir(2, '>>', 'e')])])",
-    ),
-    ("ls > *.log", "O.run([O.cmd(['ls'], redirects=[O.redir(1, '>', O.word(('bare', '*.log')))])])"),
-    ("ls &> ~/o", "O.run([O.cmd(['ls'], redirects=[O.redir(1, '&>', O.word(('bare', '~/o')))])])"),
-    (
-        "A=1 sort < f | wc 2>&1",
-        "O.run([O.cmd(['sort'], redirects=[O.redir(0, '<', 'f')], env=[('A', '1')]),"
-        " O.cmd(['wc'], redirects=[O.redir(2, 'dup', 1)])], joins=('|',))",
-    ),
-]  # fmt: skip
-
-
-# Python (T5.4): the text as written, with `$NAME` and `$?` substituted.
-GOLDEN += [
-    ("x = 5", "x = 5"),
-    ("@ x = 1", "x = 1"),
-    ('$EDITOR = "vim"', "O.env['EDITOR'] = 'vim'"),
-    ("$X += 'a'", "O.env['X'] += 'a'"),
-    ("del $X", "del O.env['X']"),
-    ("@ print($HOME, $?)", "O.display(print(O.env['HOME'], O.last()))"),
-    ('@ y = f"{$HOME}/x"', "y = f\"{O.env['HOME']}/x\""),
-    ("import json\nls", "import json\nO.run([O.cmd(['ls'])])"),
-    ("for f in xs:\n    $ echo a", "for f in xs:\n    O.check(O.run([O.cmd(['echo', 'a'])]))"),
-    ("for f in xs: $ echo a", "for f in xs:\n    O.check(O.run([O.cmd(['echo', 'a'])]))"),
-    ("x = 1\nls\ny = 2", "x = 1\nO.run([O.cmd(['ls'])])\ny = 2"),
-    ("x = 1; ls; y = 2", "x = 1\n__xoxo__.display(ls)\ny = 2".replace("__xoxo__", "O")),
-    ("def f():\n    return $HOME\n$ f", "def f():\n    return O.env['HOME']\nO.run([O.cmd(['f'])])"),
-    ("@@\nx = 1\n$ ls", "x = 1\nO.run([O.cmd(['ls'])])"),
-    ("@ $X = $Y", "O.env['X'] = O.env['Y']"),
-    ("for $X in y: pass", "for O.env['X'] in y:\n    pass"),
-    ("@ with a as $X: pass", "with a as O.env['X']:\n    pass"),
-    ("@dec\ndef f(): pass", "@dec\ndef f():\n    pass"),
-    # `$ L` and `![L]` (T5.5)
-    (
-        'if $ git diff --quiet: print("clean")',
-        "if O.run([O.cmd(['git', 'diff', '--quiet'])]):\n    print('clean')",
-    ),
-    (
-        "while not $ ping -c1 -W1 h > /dev/null: time.sleep(1)",
-        "while not O.run([O.cmd(['ping', '-c1', '-W1', 'h'],"
-        " redirects=[O.redir(1, '>', '/dev/null')])]):\n    time.sleep(1)",
-    ),
-    ("ok = ![git diff --quiet]",
-     "ok = O.result(lambda: O.run([O.cmd(['git', 'diff', '--quiet'])]))"),
-    ("def f():\n    return $ make", "def f():\n    return O.run([O.cmd(['make'])])"),
-    ("if $ grep -q x f: y()", "if O.run([O.cmd(['grep', '-q', 'x', 'f'])]):\n    y()"),
-    ("if x and $ true: y()", "if x and O.run([O.cmd(['true'])]):\n    y()"),
-    # `$(L)` (T5.8)
-    (
-        "n = $(git rev-list --count HEAD)",
-        "n = O.capture(lambda: O.run([O.cmd(['git', 'rev-list', '--count', 'HEAD'])]))",
-    ),
-    (
-        "echo $(date)",
-        "O.run([O.cmd(['echo', O.word(('value', O.capture(lambda: O.run([O.cmd(['date'])]))))])])",
-    ),
-    (
-        'echo "$(git log -1 --format="%h")"',
-        "O.run([O.cmd(['echo', O.word(('scalar', O.capture(lambda:"
-        " O.run([O.cmd(['git', 'log', '-1', '--format=%h'])]))))])])",
-    ),
-    (
-        "@ x = $(a; b)",
-        "x = O.capture(lambda: O.run([O.cmd(['a'])]), lambda: O.run([O.cmd(['b'])]))",
-    ),
-    (
-        "echo $(echo $(echo a))",
-        "O.run([O.cmd(['echo', O.word(('value', O.capture(lambda: O.run([O.cmd(['echo',"
-        " O.word(('value', O.capture(lambda: O.run([O.cmd(['echo', 'a'])]))))])]))))])])",
-    ),
-    ("@ f($(ls), $?)", "O.display(f(O.capture(lambda: O.run([O.cmd(['ls'])])), O.last()))"),
-    (
-        "@ x = $(echo @($HOME))",
-        "x = O.capture(lambda: O.run([O.cmd(['echo', O.word(('value', O.env['HOME']))])]))",
-    ),
-    # `@(X)` (T5.6)
-    (
-        'git commit -m @(f"wip {n}")',
-        "O.run([O.cmd(['git', 'commit', '-m', O.word(('value', f'wip {n}'))])])",
-    ),
-    (
-        'echo "Hello $USER, you have @(len(todo)) items"',
-        "O.run([O.cmd(['echo', O.word(('lit', 'Hello '), ('env', 'USER'),"
-        " ('lit', ', you have '), ('scalar', len(todo)), ('lit', ' items'))])])",
-    ),
-    ("$ @(build) clean", "O.run([O.cmd([O.word(('value', build)), 'clean'])])"),
-    ("wc -l @(f)", "O.run([O.cmd(['wc', '-l', O.word(('value', f))])])"),
-    ("echo @(names).txt", "O.run([O.cmd(['echo', O.word(('value', names), ('bare', '.txt'))])])"),
-    ("echo @($HOME)", "O.run([O.cmd(['echo', O.word(('value', O.env['HOME']))])])"),
-    ("echo @(\n  x)", "O.run([O.cmd(['echo', O.word(('value', x))])])"),
-    ("echo @(x := 1)", "O.run([O.cmd(['echo', O.word(('value', (x := 1)))])])"),
-    ("echo @(a, b) 'c'", "O.run([O.cmd(['echo', O.word(('value', (a, b))), 'c'])])"),
-    (
-        "for f in xs:\n    $ wc -l @(f)",
-        "for f in xs:\n    O.check(O.run([O.cmd(['wc', '-l', O.word(('value', f))])]))",
-    ),
-    ("@ x = ![a | b] or ![c]",
-     "x = O.result(lambda: O.run([O.cmd(['a']), O.cmd(['b'])], joins=('|',)))"
-     " or O.result(lambda: O.run([O.cmd(['c'])]))"),
-    ("if $ a:\n    pass\nelif $ b: y()", "if O.run([O.cmd(['a'])]):\n    pass\nelif O.run([O.cmd(['b'])]):\n    y()"),
-]  # fmt: skip
-
-
-@pytest.mark.parametrize(("text", "expected"), GOLDEN)
-def test_golden(text: str, expected: str) -> None:
-    """As at the prompt: nothing is checked there (T6.2 has its own table)."""
-    assert unparse(text, interactive=True) == expected.replace("O.", "__xoxo__.")
+@pytest.mark.parametrize("case", lowering_cases())
+def test_lowering_case(case: Case) -> None:
+    """The `#=` block of a case file (`tests/xocases.py`), compared as an AST."""
+    assert case.lowering is not None
+    actual = lowered(case.text, interactive=case.interactive)
+    expected = ast.parse(case.lowering)
+    if lowering_dump(actual) != ast.dump(expected):
+        shown = ast.unparse(actual).replace("__xoxo__.", "O.")
+        assert shown == ast.unparse(expected), case.show()
+        pytest.fail(f"same text, different trees\n{case.show()}")
 
 
 # Lists (T6.1), lowered as at the interactive top level: nothing is checked there.

@@ -8,13 +8,14 @@ Since you left (2026-11-23, after `project/past_mvp.md`):
   - T24.2: `project/architecture/decisions.md` is 145 numbered entries, readable without rendering. "Confirm" became "By: the PO / an agent". New entries add "Options:".
   - T24.3: `docs/glossary.md`, a first draft: please read it, the terms then name things in code, tests and docs.
   - T24.4: `tools/test.py` runs `tests/test_layers.py` first and stops if it fails (`XOXO_TEST_NO_ARCH=1` skips that step).
+- T24.5 (with the PO, 2026-11-23): `GOLDEN` and `COMMANDS` are now 7 case files, `tests/cases/*.xo` (format: `tests/xocases.py`; decision 146). The expected lowering is Python code after `#=`, compared as an AST, so it is highlighted and laid out freely (long ones re-laid by Haiku). 6434 tests before and after. `tests/cases.py` → `tests/programs.py` (inputs without expectations). The other tables (`LISTS`, `GROUPS`, `ERRORS`, `QUOTING`, `BRACE_RUNS`…) are still Python: a later task if wanted.
 - M23 reviewed (2026-11-23), accepted. T23.0a–c meet their criteria (the 50-run measurement of T23.0c is in its commit; no failure). One finding, fixed in the review: since T23.0b, `$PWD = "/x"` lasts only until the next read (`echo $PWD` prints the real directory; bash prints `/x`). The docs and A§10.6 said the assignment "wins", and its row could not fail. Now: rows that read `$PWD` again, the `cd` docs and decision 143 say so, with option (c) (sync only when the cwd changed since the last sync, as bash). Yours if you care; the interim stands otherwise.
 
 ## What I need from you
 
-- A look at `docs/glossary.md` and at the M24 tasks (T24.5–T24.10) before a session starts on them. T24.5 asks you to look at the first `.xo` case file before the rest is converted.
+- A look at `docs/glossary.md` and at the M24 tasks (T24.6–T24.10) before a session starts on them.
 
 ## Resuming (for agents)
 
-- Next: T24.5, then T24.6–T24.10 in order, one new session each (T24.7 in 2–3). T24.9 updates `.claude/workflows/xoxo-milestones.js`: until then, do not run that workflow; its prompts still describe the old process (Confirm values, `--pending`, ARCHITECTURE as the reference).
+- Next: T24.6, then T24.7–T24.10 in order, one new session each (T24.7 in 2–3). T24.9 updates `.claude/workflows/xoxo-milestones.js`: until then, do not run that workflow; its prompts still describe the old process (Confirm values, `--pending`, ARCHITECTURE as the reference).
 - Manual runs: temp `HOME`/`XDG_*`/`TMPDIR` given to xoxo only (never to `uv`). The suite is `tools/test.py -n auto` (`-m perf` serial); the 3.13 suite from `.venv-py313` (TASKS.md Conventions).

@@ -94,7 +94,7 @@ def test_a_line_past_the_end_gives_nothing() -> None:
 
 
 def test_the_fragments_of_every_line_rebuild_the_text() -> None:
-    from tests.cases import ALL
+    from tests.programs import ALL
 
     for text in ALL:
         got = "\n".join("".join(piece for _, piece in line) for line in lines(text))

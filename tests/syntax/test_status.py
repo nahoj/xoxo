@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.cases import SPEC_12, SPEC_14
+from tests.programs import SPEC_12, SPEC_14
 from xoxo.syntax.status import (
     InputStatus,
     continuation_indent,

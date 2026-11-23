@@ -1,0 +1,91 @@
+# Chains: pipes, `;`, `&&`, `||`, `!`, groups, value pipes (docs/language.md, "Chains"). Format: tests/xocases.py.
+
+#: interactive
+
+ls -la | grep py
+#=
+O.run([O.cmd(['ls', '-la']), O.cmd(['grep', 'py'])], joins=('|',))
+
+a; b
+#=
+O.run([O.cmd(['a'])])
+O.run([O.cmd(['b'])])
+
+a
+b c
+#=
+O.run([O.cmd(['a'])])
+O.run([O.cmd(['b', 'c'])])
+
+a | b | c
+#=
+O.run([O.cmd(['a']), O.cmd(['b']), O.cmd(['c'])], joins=('|', '|'))
+
+# `|&` and `!` (T3.10)
+
+make |& tee log
+#=
+O.run([O.cmd(['make']), O.cmd(['tee', 'log'])], joins=('|&',))
+
+a | b |& c
+#=
+O.run([O.cmd(['a']), O.cmd(['b']), O.cmd(['c'])], joins=('|', '|&'))
+
+! grep -q x f
+#=
+O.run([O.cmd(['grep', '-q', 'x', 'f'])], bang=True)
+
+! a | b
+#=
+O.run([O.cmd(['a']), O.cmd(['b'])], joins=('|',), bang=True)
+
+# runs
+
+echo hi | tr a-z A-Z
+#> HI
+
+echo a; echo b | cat
+#> a
+#> b
+
+#: blank-lines
+echo one
+
+# comment
+echo two # trailing
+#> one
+#> two
+
+echo a; echo b
+#> a
+#> b
+
+(false; echo in) || echo not-reached
+#> in
+
+echo a && (false; echo not-reached)
+#> a
+#? 1
+
+@ x = "hi" |$ (cat; echo z) |> .split()
+@ print(x)
+#> ['hi', 'z']
+
+@ v = "hi" |$ { cat; echo z } |> .split()
+@ print(v)
+#> ['hi', 'z']
+
+# `{ L }` (2026-11-22): the current context
+
+{ cd /; echo a
+  echo b } > /dev/null; pwd; (cd /tmp); pwd
+#> /
+#> /
+
+# checked as a group is
+{ echo a; false; }; echo not-reached
+#> a
+#? 1
+
+{ exit 4; }; echo not-reached
+#? 4

@@ -11,7 +11,7 @@ from collections.abc import Callable
 
 import pytest
 
-from tests.cases import mixed_text
+from tests.programs import mixed_text
 from xoxo.syntax.scan_cache import ScanCache
 from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile

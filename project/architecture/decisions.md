@@ -1177,3 +1177,11 @@ A builtin of `define_builtin` (`alias`, `unalias`, `shopt`) or `define_source` (
 Why: xonsh's pipeline costs about 2 ms per command for a callable alias (a thread, its readers, the `$ARGS` swap, whose writes each scan every variable pattern); the builtin's own work is 0.45 ms. 300 `alias` lines: 0.91 s → 0.26 s; 300 `source-xoxo` lines: 0.42 s → 0.23 s; 300 `cd .`: 0.80 s → 0.26 s.
 
 Refs: A§10.8 (2026-11-23, the PO: `source-xoxo` of a file of 78 `alias` lines took 0.42 s against 0.22 s for `source-bash`; scope confirmed by the PO). By: the PO, 2026-11-23.
+
+## 146. Test cases as `.xo` files; the expected lowering as Python code
+
+The lowering table and the `xoxo -c` table are case files, `tests/cases/*.xo`, one per topic of `docs/language.md`, read by `tests/xocases.py`. A case is the xoxo text as typed; `#> ` lines give stdout, `#? N` the status; `#=` alone is followed by the expected lowering as plain Python code up to the next blank line, compared with the lowering as an AST (`ast.dump`), so it may be laid out over several lines. Options: (b) `#= ` comment lines holding `ast.unparse`'s text (the first draft): one line per statement, not highlighted; (c) `ruff format` for the layout: one bracket per line, about 8 times the lines of a hand layout. Cases with compile errors stay in their topic's file. `tests/cases.py`, programs without expectations used as input by property, highlighting and timing tests, became `tests/programs.py`.
+
+Why: a case is most readable as xoxo text and Python text that the editor highlights (xoxo-lsp reads the expected code as P: every expectation starts with an assignment, a keyword or a call). An error case only marks its own lines: the highlighter and the scanner's errors are local, the compile check shows the first error.
+
+Refs: TASKS.md T24.5 (2026-11-23, the PO: "ce qui devrait être le plus lisible, c'est la sortie. Et ça, c'est du Python"). By: the PO (the expected lowering as code), an agent (the rest).

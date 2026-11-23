@@ -4,7 +4,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from tests.cases import ALL, SPEC_14, mixed_text
+from tests.programs import ALL, SPEC_14, mixed_text
 from tests.syntax.test_rule1 import FRAGMENTS
 from xoxo.syntax import Mode, SourceFile, scan
 from xoxo.syntax.highlight import Styled, spans, window
