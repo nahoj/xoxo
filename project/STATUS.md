@@ -2,8 +2,7 @@
 
 Since you left (M21 review, 2026-11-23):
 - M21 is built and accepted: `)` inside `![`, bash globs through wcmatch (`[^a]`, `[[:alpha:]]`, `globfollow`, `dotglob`, `nocaseglob`), string aliases as xoxo U, `alias`/`unalias` (`source-xoxo aliases.sh` works, Ubuntu's default aliases too), function aliases on the main thread when alone.
-- The review found five defects, planned as T22.0a–e (TASKS.md M22). The worst: a function alias that runs its own name (`def myls(args): $ ls -d @(args)`) is called three times, and a user's `cd` wrapper cannot reach the real `cd` (xonsh's "Recursive calls" error). Also `which ll` crashes on a text alias, and `f &` with a function alias prints nothing (older than M21).
-- Your T21.10 (`$PWD`) and T21.11 (`$?` after a P statement) are not started: they come after the fixes. The review added a row to T21.10 (a `mkcd` function alias) and a pitfall to T21.11.
+- The review's five defects, T22.0a–e, are fixed. T21.10 (`$PWD` follows the real directory) is built; T21.11 (`$?` after a P statement) is next.
 - All checks green: both suites, `-m perf`, seeds 1–6.
 
 ## What I need from you
@@ -26,6 +25,6 @@ Since you left (M21 review, 2026-11-23):
 
 ## Resuming (for agents)
 
-- Loop: `../.claude/workflows/xoxo-milestones.js`; next: T22.0a–e (TASKS.md M22), in order, two or three per session; then T21.10, T21.11; then the direction session (M22's scope). T21.8/T21.9 only on an answer.
+- Loop: `../.claude/workflows/xoxo-milestones.js`; next: T21.11; then the direction session (M22's scope). T21.8/T21.9 only on an answer.
 - Manual runs: temp `HOME`/`XDG_*`/`TMPDIR` given to xoxo only (never to `uv`). With agent-tui, put the variables inside the command and type `echo $HOME` first. The suite is `tools/test.py -n auto` (`-m perf` serial); the 3.13 suite from `.venv-py313` (Conventions).
 - `docs/differences_from_xonsh.md` and `.html` are generated from the toml: edit the toml, then run `tools/gen_docs.py`.

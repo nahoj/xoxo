@@ -673,6 +673,34 @@ def test_cd_prints_nothing_but_cd_dash_prints_the_directory_it_went_to(
     assert os.getcwd() == str(start)
 
 
+def test_sync_pwd_follows_the_real_directory(
+    xonsh_session: XonshBackend,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """T21.10: a bare `os.chdir` is followed; a `$PWD` through a symlink stays; a
+    removed cwd leaves `$PWD` as it is."""
+    real = tmp_path / "real"
+    (real / "sub").mkdir(parents=True)
+    (tmp_path / "link").symlink_to(real)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setitem(XSH.env, "PWD", str(tmp_path / "link"))
+    os.chdir(tmp_path / "link")
+    xonsh_session.sync_pwd()
+    assert XSH.env["PWD"] == str(tmp_path / "link")  # same directory: kept
+    os.chdir(real / "sub")
+    xonsh_session.sync_pwd()
+    assert XSH.env["PWD"] == str(real / "sub")
+    gone = tmp_path / "gone"
+    gone.mkdir()
+    os.chdir(gone)
+    xonsh_session.sync_pwd()
+    gone.rmdir()
+    xonsh_session.sync_pwd()
+    assert XSH.env["PWD"] == str(gone)
+    assert run(xonsh_session, Command(("cd", str(tmp_path)))) == (0,)
+
+
 def test_the_cd_wrapper_passes_a_failure_through_unchanged() -> None:
     """xonsh's message and status stay (its "no previous directory" case)."""
     from xoxo.runtime.xonsh_builtins import wrap_cd

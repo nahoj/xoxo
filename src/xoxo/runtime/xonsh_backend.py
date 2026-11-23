@@ -25,7 +25,7 @@ from xoxo.runtime.aliases import FunctionAlias, TextAlias, Unaliased
 from xoxo.runtime.backend import Proc
 from xoxo.runtime.types import Command, Redirect, RedirectError
 from xoxo.runtime.xonsh_aliases import XoxoAliases
-from xoxo.runtime.xonsh_builtins import Builtins
+from xoxo.runtime.xonsh_builtins import Builtins, sync_pwd
 from xoxo.runtime.xonsh_jobtable import (
     SILENT,
     install_locked_waitpid,
@@ -327,6 +327,9 @@ class XonshBackend:
         os.chdir(path)
         XSH.env["OLDPWD"] = previous
         XSH.env["PWD"] = os.getcwd()
+
+    def sync_pwd(self) -> None:
+        sync_pwd()
 
     def job_mark(self, number: int) -> str:
         return job_mark(number)

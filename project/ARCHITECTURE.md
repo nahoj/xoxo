@@ -1026,6 +1026,7 @@ class Backend(Protocol):
     @property
     def dirstack(self) -> list[str]                  # mutable, for subshell()
     def chdir(self, path: str) -> None               # os.chdir + $PWD/$OLDPWD
+    def sync_pwd(self) -> None                       # $PWD = os.getcwd() unless it names the same directory (T21.10)
     def take_exit(self) -> int | None                # pending `exit` status, cleared
     def setup_interactive(self) -> None              # terminal ownership, job control
     def command_names(self) -> Mapping[str, Literal["alias", "executable"]]
@@ -1076,6 +1077,7 @@ M7 wrote the not-found line inside `XonshBackend.start` (T7.7). The M7 review mo
 | `env`, `env_str` | `XSH.env`, `XSH.env.get_detyped(name)` |
 | `dirstack` | `xonsh.dirstack.DIRSTACK` |
 | `chdir` | `os.chdir(path)`; `XSH.env["OLDPWD"]` = previous cwd, `XSH.env["PWD"] = os.getcwd()` |
+| `sync_pwd` (T21.10) | if `$PWD` is not an absolute path with `os.path.samefile($PWD, os.getcwd())` (an `OSError`, e.g. a removed cwd, keeps `$PWD`), `XSH.env["PWD"] = os.getcwd()`; `$OLDPWD` untouched, no `on_chdir` (interim). Run before each prompt (`Repl.run`) and by the `cd`, `pushd`, `popd` and `dirs` wrappers. The subshell restore keeps the logical `$PWD` through `_restore_env`. |
 | `take_exit` | read `XSH.exit`, set it to `None` |
 | `setup_interactive` | `xonsh.main._setup_controlling_terminal()` (private), `xonsh.procs.jobs.ignore_sigtstp()`, `XSH.env["XONSH_INTERACTIVE"] = True` (E8) |
 | `command_names` | `XSH.commands_cache.all_commands` (keys) and `XSH.aliases`, under a lock: `CommandsCache.update_cache` is check-then-rebuild with no lock (it records the new `$PATH` mtimes and alias checksum before the new dict is built), so a second caller meanwhile gets the old, possibly empty, dict. xoxo's own calls are the only concurrent ones: its execution path never reaches the cache (`captured="hiddenobject"` short-circuits `predict_threadable`), and the cache only replaces its dict whole, so the GIL keeps every read consistent. |

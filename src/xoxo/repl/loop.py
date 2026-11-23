@@ -190,6 +190,7 @@ class Repl:
         warned = False  # "There are stopped jobs." was said and nothing ran since
         while True:
             self._print_job_notices()
+            self.session.backend.sync_pwd()
             try:
                 text = self._read()
             except KeyboardInterrupt:  # ^C at the prompt clears the line

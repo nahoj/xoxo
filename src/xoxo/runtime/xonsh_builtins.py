@@ -15,6 +15,7 @@ Reserved to the backend. A builtin that needs the shell's state (`source`,
 ``define_source`` or ``define_builtin``.
 """
 
+import functools
 import os
 from collections.abc import Callable, Sequence
 from typing import Any, Literal
@@ -106,6 +107,35 @@ def _bg_alias(args: Sequence[str], stdin: Any = None) -> tuple[Any, ...]:
 # --- cd --------------------------------------------------------------------------
 
 
+def sync_pwd() -> None:
+    """`$PWD` names the real directory again after a bare `os.chdir`: when it is not an
+    absolute path of the same directory as ``os.getcwd()``, it becomes that. Otherwise
+    it is left as it is (it keeps its symlinks). `$OLDPWD` stays; no `on_chdir`."""
+    env = XSH.env
+    pwd = str(env.get("PWD", ""))
+    try:
+        cwd = os.getcwd()
+    except OSError:  # the directory was removed: bash keeps `$PWD`
+        return
+    try:
+        if os.path.isabs(pwd) and os.path.samefile(pwd, cwd):
+            return
+    except OSError:
+        pass
+    env["PWD"] = cwd
+
+
+def synced(function: Any) -> Any:
+    """``function`` (a directory alias of xonsh's) run after `sync_pwd`."""
+
+    @functools.wraps(function)
+    def run(args: list[str], *rest: Any, **kwargs: Any) -> Any:
+        sync_pwd()
+        return function(args, *rest, **kwargs)
+
+    return run
+
+
 def wrap_cd(xonsh_cd: Any) -> Any:
     """xonsh's `cd` with bash's two differences on `cd -`: it prints the
     new directory, and before any `cd` (`$OLDPWD` unset, empty or `.`, xonsh's start
@@ -116,6 +146,7 @@ def wrap_cd(xonsh_cd: Any) -> Any:
         dash = list(args) == ["-"] and not os.path.isdir("-")
         if dash and str(XSH.env.get("OLDPWD", "")) in ("", "."):
             return "", "cd: OLDPWD not set\n", 1
+        sync_pwd()
         result = xonsh_cd(args, stdin)
         if dash and result[2] == 0:
             return f"{XSH.env['PWD']}\n", result[1], 0
@@ -153,6 +184,8 @@ class Builtins:
         # bash's words for the job table; fg and bg keep xonsh's
         # threading attributes (`fg` is unthreadable: it takes the terminal).
         XSH.aliases["cd"] = wrap_cd(XSH.aliases["cd"])
+        for name in ("pushd", "popd", "dirs"):
+            XSH.aliases[name] = synced(XSH.aliases[name])
         XSH.aliases["jobs"] = _jobs_alias
         XSH.aliases["fg"] = _fg_alias
         XSH.aliases["bg"] = _bg_alias

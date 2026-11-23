@@ -195,6 +195,14 @@ class FakeBackend:
         self.env["OLDPWD"] = previous
         self.env["PWD"] = os.getcwd()
 
+    def sync_pwd(self) -> None:
+        try:
+            if os.path.samefile(str(self.env.get("PWD", "")), os.getcwd()):
+                return
+        except OSError:
+            pass
+        self.env["PWD"] = os.getcwd()
+
     def take_exit(self) -> int | None:
         status, self.exit_status = self.exit_status, None
         return status

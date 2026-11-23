@@ -159,6 +159,24 @@ COMMANDS = [
         "e\n",
         0,
     ),
+    (
+        'import os\nos.makedirs("d/sub")\nos.chdir("d")\ncd sub\n'
+        "basename $PWD\nbasename $(dirname $PWD)",
+        "sub\nd\n",
+        0,
+    ),  # T21.10: `cd` after a bare os.chdir
+    (
+        "import os\ndef mkcd(args): os.makedirs(args[0]); os.chdir(args[0])\n"
+        'aliases["mkcd"] = mkcd\nmkcd d\nmkdir sub\ncd sub\n'
+        "basename $(dirname $PWD)",
+        "d\n",
+        0,
+    ),
+    (
+        "mkdir r\nln -s r l\ncd l\n( cd / )\nbasename $PWD\nx = $(cd /)\nbasename $PWD",
+        "l\nl\n",
+        0,
+    ),  # the subshell restores the logical path
     ('def f(args): return None\naliases["f"] = f\nf', "", 0),
     ('def f(args): return 3\naliases["f"] = f\nf', "", 3),
     ('def f(args): return "out\\n"\naliases["f"] = f\nf', "out\n", 0),

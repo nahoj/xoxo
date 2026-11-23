@@ -64,6 +64,11 @@ class Backend(Protocol):
         """Change directory, updating `$PWD` and `$OLDPWD`."""
         ...
 
+    def sync_pwd(self) -> None:
+        """`$PWD` follows the real directory when it was changed behind the shell's
+        back (`os.chdir`); a `$PWD` naming the same directory is kept."""
+        ...
+
     def take_exit(self) -> int | None:
         """The pending `exit` status, cleared by the call."""
         ...

@@ -51,7 +51,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 - [x] T21.7 M21's end: the docs, the PO's rows, the checks
 - [ ] T21.8 Extended globs (only if the PO picks decision 139 (b))
 - [ ] T21.9 A function stage's commands follow its streams (only if the PO picks decision 137 (c))
-- [ ] T21.10 `$PWD` follows the real directory
+- [x] T21.10 `$PWD` follows the real directory
 - [ ] T21.11 A P statement that ends normally resets `$?`
 
 ### T21.1 `)` inside `![` is "unexpected `)`" at the `)`
