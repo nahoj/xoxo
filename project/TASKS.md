@@ -201,7 +201,7 @@ Opened by the M21 review (2026-11-23). The fixes come first; what follows them i
 - [x] T22.0a A user's alias named like a builtin, or that calls its own name, runs once and reaches the builtin
 - [x] T22.0b `which NAME` of a text alias prints its text
 - [x] T22.0c A function alias's traceback leaves out xonsh's frames
-- [ ] T22.0d `aliases | {…}` compiles the strings it adds
+- [x] T22.0d `aliases | {…}` compiles the strings it adds
 - [ ] T22.0e A function alias run with `&` keeps its output
 
 ### T22.0a A user's alias named like a builtin, or that calls its own name, runs once and reaches the builtin

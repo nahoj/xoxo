@@ -232,10 +232,18 @@ class XoxoAliases(Aliases):  # type: ignore[misc]
         return "a Python function" if callable(self._raw[name]) else "a xonsh alias"
 
     def _common_or(self, other: Mapping[str, Any]) -> "XoxoAliases":
-        merged = super()._common_or(other)
+        # xonsh's `_common_or` builds `Aliases(merged)`, whose `__setitem__` reads a
+        # new string with xonsh's lexer: here the entries of `self` are copied (already
+        # compiled) and each entry of `other` goes through xoxo's `__setitem__`. The
+        # docs follow xonsh's rule: a key that `other` sets surrenders its old doc
+        # unless `other` supplies one.
         result = type(self)()
         result._compile, result._report = self._compile, self._report
         result._system = self._system
-        result._raw = merged._raw
-        result._docs = merged._docs
+        result._raw = self._raw.copy()
+        result._docs = self._docs.copy()
+        for key in dict(other):
+            result[key] = other[key]
+        if isinstance(other, Aliases):
+            result._docs.update(other._docs)
         return result

@@ -1206,3 +1206,36 @@ def test_a_missing_program_behind_an_alias_name_is_not_found(
         [Command((Unaliased("xoxo-t-nowhere"), "-x"))], background=False
     )
     assert (proc.not_found, proc.wait()) == (0, (127,))
+
+
+def test_a_merge_compiles_the_strings_it_adds(
+    xonsh_session: XonshBackend, alias_table: Any
+) -> None:
+    """`aliases | {…}` and `{…} | aliases` read a new string as xoxo does (T22.0d),
+    not with xonsh's lexer; a dict-form entry keeps its doc, and the table is not
+    changed."""
+    from xoxo.runtime.aliases import TextAlias
+    from xoxo.syntax import Diagnostic, SourceFile, Span, XoxoSyntaxError
+
+    alias_table["xoxo-t-old"] = {"alias": "echo old", "doc": "the old one"}
+    merged = alias_table | {
+        "xoxo-t-z": "echo z",
+        "xoxo-t-d": {"alias": "echo d", "doc": "d"},
+    }
+    assert isinstance(merged["xoxo-t-z"], TextAlias)
+    assert merged["xoxo-t-z"].kind == "command"
+    assert merged.get_doc("xoxo-t-d") == "d"
+    assert merged.get_doc("xoxo-t-old") == "the old one"
+    assert "xoxo-t-z" not in alias_table
+    assert type(merged) is type(alias_table)
+
+    def compile_text(name: str, text: str) -> Any:
+        if ")" in text:
+            raise XoxoSyntaxError(
+                Diagnostic(Span(0, 1), "unexpected `)`"), SourceFile(name, text)
+            )
+        return alias_table.view("xoxo-t-old")
+
+    xonsh_session.set_alias_hooks(compile_text, lambda exc, file: None)
+    with pytest.raises(XoxoSyntaxError):
+        {"xoxo-t-bad": "ls )"} | alias_table
