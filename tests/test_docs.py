@@ -57,7 +57,6 @@ def _bad(row_change: dict[str, object]) -> list[str]:
         ({"reasons": ["fun"]}, "unknown reason"),
         ({"reasons": []}, "at least one"),
         ({"status": "soon"}, "unknown status"),
-        ({"tag": "boss"}, "unknown tag"),
         ({"domain": "nowhere"}, "unknown domain"),
         ({"decisions": ["x"]}, "list of numbers"),
         ({"colour": "red"}, "unknown keys"),
@@ -211,42 +210,8 @@ def test_link_check_finds_dangling_links(tmp_path: Path) -> None:
     ]
 
 
-# --- tags ----------------------------------------------------------------------------
-
-TAGS = frozenset(gen.TAGS)
-_TAG_END = re.compile(r"\s\[([a-z][a-z-]*)\]\s*$")
-
-
-def tag_of(heading: str) -> str | None:
-    """The tag a heading ends with (``Words [agent]`` gives ``agent``), or None."""
-    m = _TAG_END.search(heading)
-    return m.group(1) if m else None
-
-
-def tag_errors(path: Path) -> list[str]:
-    """Headings of level 3 and table rows (a last cell that is a bracketed word) whose
-    tag is not one of `gen.TAGS`."""
-    errors: list[str] = []
-    for line in _prose(path):
-        m = _HEADING.match(line)
-        if m and len(m.group(1)) == 3:
-            tag = tag_of(m.group(2))
-            if tag is not None and tag not in TAGS:
-                errors.append(f"{path.name}: {m.group(2)!r}: unknown tag [{tag}]")
-        elif line.startswith("|") and line.rstrip().endswith("|"):
-            last = line.rstrip()[:-1].rsplit("|", 1)[-1].strip()
-            if re.fullmatch(r"\[[a-z][a-z-]*\]", last) and last[1:-1] not in TAGS:
-                errors.append(f"{path.name}: {line[:40]!r}: unknown tag {last}")
-    return errors
-
-
 def _pages() -> list[Path]:
     return sorted((ROOT / "docs").glob("*.md"))
-
-
-@pytest.mark.parametrize("path", _pages(), ids=lambda p: p.name)
-def test_tags_are_known(path: Path) -> None:
-    assert tag_errors(path) == []
 
 
 def test_every_page_of_the_index_exists_and_is_listed() -> None:
@@ -254,86 +219,6 @@ def test_every_page_of_the_index_exists_and_is_listed() -> None:
     for page in _pages():
         if page.name != "README.md":
             assert f"]({page.name})" in index, f"{page.name} is not in docs/README.md"
-
-
-@pytest.mark.parametrize(
-    "text, errors",
-    [
-        ("### Words [agent]\n", []),
-        ("### Words\n", []),
-        ("### Words [PO-via-agent]\n", []),
-        ("### Words [provisional]\n", []),
-        ("### Words [agnet]\n", ["unknown tag [agnet]"]),
-        ("### `![…]` forms\n", []),
-        ("## Not a section [bogus]\n", []),
-        (
-            "| Enter | runs | [agent] |\n| Tab | x | [nope] |\n| a | b | |\n",
-            ["unknown tag [nope]"],
-        ),
-    ],
-)
-def test_tag_check(tmp_path: Path, text: str, errors: list[str]) -> None:
-    page = tmp_path / "p.md"
-    page.write_text(text)
-    assert [e.split(": ", 2)[-1] for e in tag_errors(page)] == errors
-
-
-# --- --pending -----------------------------------------------------------------------
-
-_FIXTURE = """\
-# Page
-
-### Fine [PO]
-
-Text.
-
-### Waits [agent]
-
-Rules: decisions 12 and 34.
-
-### Asks [open]
-
-Interim; see decision 7.
-
-### Plain
-
-```
-### Not a heading [open]
-```
-
-| Key | What | Tag |
-|---|---|---|
-| A | one | [PO] |
-| B | two, decision 9 | [agent] |
-"""
-
-
-def test_pending_lists_open_first_then_agent() -> None:
-    entries = gen.pending_pages({"docs/p.md": _FIXTURE})
-    lines = [line for t in gen.PENDING_TAGS for tag, line in entries if tag == t]
-    assert lines == [
-        "docs/p.md: Asks [open] (#7)",
-        "docs/p.md: Waits [agent] (#12 #34)",
-        "docs/p.md: B [agent] (#9)",
-    ]
-
-
-def test_pending_rows_of_the_toml() -> None:
-    data = {
-        "row": [
-            {"xoxo": "a", "topic": "T", "tag": "agent", "decisions": [3, 4]},
-            {"xoxo": "b", "tag": "PO", "decisions": [1]},
-            {"xoxo": "c", "decisions": []},
-        ]
-    }
-    assert gen.pending_rows(data) == [
-        ("agent", "docs/differences_from_xonsh.toml: T [agent] (#3 #4)")
-    ]
-
-
-def test_pending_ends_with_the_count() -> None:
-    lines = gen.pending(gen.load())
-    assert re.fullmatch(r"\d+ waiting: \d+ \[open\], \d+ \[agent\]", lines[-1])
 
 
 @pytest.mark.parametrize("name, limit", [("README.md", 100), ("project/STATUS.md", 30)])

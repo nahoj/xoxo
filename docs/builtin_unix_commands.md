@@ -135,7 +135,7 @@ Xonsh builtin (no doc). It knows aliases, but for a builtin it prints the Python
 
 Prints how the xonsh runtime was launched (which is not how xoxo was).
 
-### `xontrib` [provisional]
+### `xontrib`
 
 loads xonsh extensions, written for xonsh's shell (prompt, key bindings, events).
 

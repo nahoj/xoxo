@@ -11,7 +11,7 @@ The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`
 
 ## Settings
 
-### The `config` fields [agent]
+### The `config` fields
 
 | Field | Type, default | What it does |
 |---|---|---|
@@ -32,13 +32,13 @@ The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`
 
 The `bool` fields can be read and set with the builtin [`shopt`](builtin_unix_commands.md#shopt).
 
-### Style classes [agent]
+### Style classes
 
 `config.style` overrides the default colors (ANSI color names, no backgrounds) of these classes: `u.command`, `u.word`, `u.string`, `u.escape`, `u.variable`, `u.operator`, `u.redirect`, `u.assign`, `p.keyword`, `p.builtin`, `p.number`, `p.string`, `p.operator`, `p.name`, `p.variable`, `sigil`, `form`, `pipe`, `comment` and `error`. A mode alone (`xoxo.u`, `xoxo.p`) tints all of its classes.
 
     config.style = {"u.command": "bold ansiblue", "comment": "italic ansibrightblack"}
 
-### prompt_toolkit options [agent]
+### prompt_toolkit options
 
 `config.prompt_toolkit` is passed to `PromptSession` over xoxo's own options. `key_bindings` are added to xoxo's, after them, so yours win on the same key. The equivalent of xonsh's `$COMPLETIONS_DISPLAY = "readline"` is:
 
@@ -47,9 +47,9 @@ The `bool` fields can be read and set with the builtin [`shopt`](builtin_unix_co
 
 `MULTI_COLUMN` is xonsh's `multi`; the default `COLUMN` is a menu under the cursor. Other examples: `{"mouse_support": True}`, `{"wrap_lines": False}`.
 
-### Environment, aliases and other files [agent]
+### Environment, aliases and other files
 
-The rc file is the place for them. Aliases are xonsh's mapping, and a string alias is xoxo text compiled when it is set. bash's `alias` and `unalias` work too, so a file of bash aliases is read with `source-xoxo aliases.sh`. A function can be an alias too (`aliases["mkcd"] = mkcd`); [Aliases](./language.md#aliases-agent) says how each kind runs.
+The rc file is the place for them. Aliases are xonsh's mapping, and a string alias is xoxo text compiled when it is set. bash's `alias` and `unalias` work too, so a file of bash aliases is read with `source-xoxo aliases.sh`. A function can be an alias too (`aliases["mkcd"] = mkcd`); [Aliases](./language.md#aliases) says how each kind runs.
 
     $EDITOR = "micro"
     aliases["ll"] = "ls -la"

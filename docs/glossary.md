@@ -1,0 +1,99 @@
+# Glossary
+
+The words xoxo's docs, code and tests use, one meaning each. When a name in the code differs, it is given in parentheses. A new term, or a term used with a new meaning, is added here first.
+
+## The language
+
+**U, P**: the two kinds of text. U (Unix) is read like a shell; P (Python) is read like Python. Which one a piece of text is depends only on the text before it, never on what is defined (rule 1, "lexical modes").
+
+**Mode**: whether the text being read is U or P.
+
+**Default mode**: the mode of a statement that does not say: U at the top level, P inside a block. `@@` alone on the first line of a file makes it P at the top level.
+
+**Statement start**: what decides the mode of a statement: `$ `, `@ `, a Python keyword, an assignment, a first word with a `(` in it, else the default mode.
+
+**Sigil**: `$` introduces U, `@` introduces P, `!` asks for a process object (`![…]`, `!(…)`).
+
+**Open form**: `$ ` or `@ ` with a space: switches the mode up to the end of what can follow. Only where an expression starts and nothing comes after it.
+
+**Delimited form**: a form with brackets, used inside something else: `$(…)`, `${ … }`, `![…]`, `!(…)`, `@(…)`.
+
+**Command**: one program or builtin with its words and redirections, and optional `NAME=value` prefixes (`UCommand`).
+
+**Word**: one argument of a command as written. After expansion a word can give zero, one or several arguments (globs, braces, lists).
+
+**Expansion**: turning words into arguments: variables, `$(…)`, `@(…)`, `~`, globs, braces. Done when evaluation reaches the command.
+
+**Pipeline**: commands or groups joined by `|` or `|&`, running at the same time (`UPipeline`). Its value is a `Result`.
+
+**List**: pipelines joined by `&&` and `||` (`UList`). A U statement is a list.
+
+**Operand**: one element of a list, between `&&` and `||`.
+
+**Group**: `( L )`, a subshell, or `{ L }`, run in the current context (`Group`).
+
+**Subshell**: what `( L )` and `$(…)` run in: changes to the working directory and environment do not outlive it. xoxo does not fork for it.
+
+**Stream pipe**: `|` and `|&`: commands connected by OS pipes.
+
+**Value pipe**: `|>`, `<|`, `|$`: the left side ends, its value is passed to the right side.
+
+**Function side**: the P side of `|>` or `<|`: a callable, an expression using `it`, or `.attr` shorthand.
+
+**`it`**: the value of the nearest enclosing value pipe, inside its function side.
+
+**Capture**: collecting output as text instead of letting it reach the current destination: `$(…)`, `${ … }`, capture flags (`![-oe …]`).
+
+**Capture flags**: a word like `-o`, `-e`, `-oe`, `-eO` right after the opening bracket of `$(`, `![`, `!(`: which streams are captured (lowercase adds a stream, uppercase removes it).
+
+**Current destination**: where the stdout of commands goes when nothing in the text says otherwise: the terminal, a capture buffer, or the file of a redirected group. Dynamically scoped: it also applies to commands run from functions called meanwhile.
+
+**Wiring**: where the stdin, stdout and stderr of a pipeline go, as read from the operators around it.
+
+**Process object**: a `Result` or a `Job`.
+
+**`Result`**: the outcome of a finished pipeline or list: `.returncode`, `.pipestatus`, `.out`, `.err`; true when the return code is 0.
+
+**`Job`**: a started pipeline that is not waited for (`!(p)`, `p &`); `.wait()` gives its `Result`.
+
+**Failure**: a `Result` whose return code is not 0. Whether a failure raises `CommandError` depends on the form and on where it is: a failed `$(…)` always raises; in scripts, blocks and functions a list raises when its last operand fails; at the interactive top level it only sets `$?`.
+
+**`$?`**: the `Result` of the last pipeline that ended.
+
+**Display**: printing the value of a statement at the prompt; only for P values that are not `None`.
+
+**One-line block**: compound statements nested on one line: `for f in fs: if f.is_file(): $ wc -l @(f)`.
+
+**Alias**: a command name that runs something else: a string alias (xoxo U-text), a list alias (words), or a function alias (a Python callable).
+
+**Builtin**: a command run inside xoxo, not as a program (`cd`, `alias`, `exit`, …).
+
+**Session object `@.`**: access to the shell's state from P (`@.env`, `@.imp`, `@.lastcmd`).
+
+**rc file**: `~/.config/xoxo/rc.xo`, run at the start of an interactive shell.
+
+## Inside xoxo
+
+**Scanner**: reads the text left to right and decides U and P, with a stack of frames (`syntax.scanner`, `ScanState`).
+
+**Frame**: one level of nesting the scanner is in: a bracket, a quote, a form (`syntax.tokens`).
+
+**Parser**: builds the xoxo AST from the tokens (`syntax.parser`, `syntax.nodes`).
+
+**P region**: a stretch of P text in the AST, kept as source and parsed by Python's own parser (`PRegion`).
+
+**Hole**: the place of a U form inside a P region (`Hole`).
+
+**Lowering**: turning the xoxo AST into a Python AST (`compiler`). Generated code calls the runtime only through the `Ops` object.
+
+**`Ops`**: the runtime's interface for generated code, named `__xoxo__` in every namespace and `O` in tests (`runtime.ops`).
+
+**Backend**: what starts processes and holds the environment, aliases and builtins: an interface (`runtime.backend`) with one real implementation on xonsh (`XonshBackend`) and a fake in tests.
+
+**Session**: the state of one running shell: backend, `Ops`, `$?`, namespace (`runtime.session`). Not to be confused with a login session on the OS.
+
+**Completion context**: what the cursor is in, as completion sees it (`completion.contexts`).
+
+**Provider**: a source of completion candidates: paths, commands, carapace, Python names, jedi (`completion.providers`).
+
+**Golden table**: a test table of source text and the exact Python it lowers to (`tests/compiler/test_lowering.py`).

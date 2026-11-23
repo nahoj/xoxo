@@ -2,16 +2,16 @@
 
 Every key xoxo binds or changes. The prompt is prompt_toolkit's, so its emacs keys work as usual (see its [key bindings](https://python-prompt-toolkit.readthedocs.io/en/stable/pages/advanced_topics/key_bindings.html)): ^A ^E ^K ^U ^W, Alt+B and Alt+F, ^Y, ^_ for undo.
 
-| Key | What it does | Tag |
-|---|---|---|
-| Enter | In an open menu of several candidates, accepts the selected one. Else runs the input when it is whole (anywhere on its last line), or starts the next line, indented. As xonsh. | [PO] |
-| Alt+Enter | Always runs the input, wherever the cursor is, even an unfinished one (its error is shown). As xonsh. | [PO] |
-| Shift+Enter | Always starts a new line. As xonsh, with the same [terminal support](https://xon.sh/keyboard_shortcuts.html). | [PO] |
-| Tab | Completes; with several candidates a menu opens and Tab moves through it. | |
-| Right, ^E, ^F | Take the whole grey suggestion (at the end of the line). | |
-| Alt+Right, Ctrl+Right | Take one word of the grey suggestion; without one, Alt+Right moves a word forward. | [agent] |
-| Up, Down | With text typed, walk the history entries that start with it; with none, walk all of them. | [agent] |
-| ^R | Searches the history, as prompt_toolkit does. With atuin's xonsh script loaded from the rc file (see [interactive.md](interactive.md#atuin-po-via-agent)), it is atuin's search instead: its choice replaces the line, and Enter in it runs the choice. | [agent] |
-| Enter in ^R | Ends the search and acts as Enter on the line found: a complete line runs. | [agent] |
-| ^C | Clears the line. In a running command, interrupts it. | |
-| ^D | Leaves, on an empty line. With stopped jobs it warns once; a second ^D leaves. | |
+| Key | What it does |
+|---|---|
+| Enter | In an open menu of several candidates, accepts the selected one. Else runs the input when it is whole (anywhere on its last line), or starts the next line, indented. As xonsh. |
+| Alt+Enter | Always runs the input, wherever the cursor is, even an unfinished one (its error is shown). As xonsh. |
+| Shift+Enter | Always starts a new line. As xonsh, with the same [terminal support](https://xon.sh/keyboard_shortcuts.html). |
+| Tab | Completes; with several candidates a menu opens and Tab moves through it. |
+| Right, ^E, ^F | Take the whole grey suggestion (at the end of the line). |
+| Alt+Right, Ctrl+Right | Take one word of the grey suggestion; without one, Alt+Right moves a word forward. |
+| Up, Down | With text typed, walk the history entries that start with it; with none, walk all of them. |
+| ^R | Searches the history, as prompt_toolkit does. With atuin's xonsh script loaded from the rc file (see [interactive.md](interactive.md#atuin)), it is atuin's search instead: its choice replaces the line, and Enter in it runs the choice. |
+| Enter in ^R | Ends the search and acts as Enter on the line found: a complete line runs. |
+| ^C | Clears the line. In a running command, interrupts it. |
+| ^D | Leaves, on an empty line. With stopped jobs it warns once; a second ^D leaves. |

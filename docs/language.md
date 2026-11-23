@@ -1,74 +1,86 @@
 # The language
 
-xoxo reads each statement as Unix (U) or as Python (P), by how it starts, never by what is defined. This page is the tour; the rules are in [SPEC.md](../project/SPEC.md), cited as "SPEC §n". Tags in the headings say who decided: see the [index](README.md).
+xoxo reads each statement as Unix (U) or as Python (P), by how it starts, never by what is defined. This page is the tour; the rules are in [SPEC.md](../project/SPEC.md), cited as "SPEC §n".
 
 Examples are lines typed at the prompt, shown without it.
 
 ## Modes
 
-### A statement is Unix or Python by its start [PO]
+### A statement is Unix or Python by its start
 
 At the top level a line is Unix unless it plainly starts like Python: a keyword (`import`, `for`, `def`, …), an assignment (`x = 1`, `$EDITOR = "vim"`), or a first word with a `(` in it (`print(x)`). Inside a block, the default is Python.
 
-    ls -la | grep py          # Unix x = 5                     # Python: an assignment print(x * 2)              # Python: a call for f in files:           # Python n = len(f)
+    ls -la | grep py          # Unix
+    x = 5                     # Python: an assignment
+    print(x * 2)              # Python: a call
+    for f in files:           # Python
+        n = len(f)
 
 SPEC §2.
 
-### `$ ` and `@ ` choose explicitly [PO]
+### `$ ` and `@ ` choose explicitly
 
 `$ ` at the start of a statement says Unix, `@ ` says Python, wherever the statement is. They are how a command goes in a block and an expression gets shown.
 
-    @ x + 1                   # Python: shows 6 for f in files: $ wc -l @(f)          # Unix, in a block $ echo hi; echo there     # after `;` the mode stays the same
+    @ x + 1                   # Python: shows 6
+    for f in files:
+        $ wc -l @(f)          # Unix, in a block
+    $ echo hi; echo there     # after `;` the mode stays the same
 
 SPEC §1, §2.
 
-### Several statements on a line [PO]
+### Several statements on a line
 
 `;` separates statements. The next one starts in the mode of the previous one: `@ x = 3; x + 1` is Python throughout, `ls; cd src` is Unix throughout.
 
 ## Commands
 
-### Words and quotes [agent]
+### Words and quotes
 
 Words follow bash. `'…'` is literal; `"…"` expands `$NAME`, `${NAME}`, `$?`, `$(…)` and `@(…)`; a bare `\` escapes a special character. `~` and globs expand (globs: [their own section](#globs)). An unset `$NAME` is an error: write `${NAME:-default}` for an optional value. Braces expand as in bash (`cp f{,.bak}`, `mkdir -p src/{a,b}`, `{1..5}`, `{a..e}`), before everything else, so `*.{py,md}` is two globs.
 
-    echo "Hello $USER" '$USER' ~/src/*.py rg \bfoo\b src
+    echo "Hello $USER" '$USER' ~/src/*.py
+    rg \bfoo\b src
 
 SPEC §5.
 
-### Brackets match [PO]
+### Brackets match
 
 Unquoted `( ) [ ] { }` come in pairs within their command, as in xonsh: `echo }`, `echo a]` and `tr { [` are errors, so write `\}` or `'['`. A newline inside an open bracket continues the line. A glob class's content does not count (`*.[(]`, `[]a]`), and neither does a `${X:-…}` default. Matched, a bracket does what its place says: a glob, the command `[ … ]`, a brace expansion, a literal `{}` or `HEAD@{1}`, a group.
 
-    find . -name '*.orig' -exec rm {} \; [ -f x ] && echo HEAD@{1} *.[ch]
+    find . -name '*.orig' -exec rm {} \;
+    [ -f x ] && echo HEAD@{1} *.[ch]
 
 SPEC §5.1.
 
-### Python values in a word [agent]
+### Python values in a word
 
 `@(expr)` puts a Python value into a command. One value is one argument and is never split or globbed; a list is several arguments.
 
-    echo "wip @(n + 1)" rm @($(fd -e pyc).splitlines())
+    echo "wip @(n + 1)"
+    rm @($(fd -e pyc).splitlines())
 
 SPEC §8.1.
 
-### Variables for one command [agent]
+### Variables for one command
 
 `NAME=value cmd` sets a variable for that command. In Python, `$NAME` reads and assigns the environment.
 
-    EDITOR=vim git rebase -i HEAD~3 $PATH.append("/opt/bin")
+    EDITOR=vim git rebase -i HEAD~3
+    $PATH.append("/opt/bin")
 
-### Redirections [agent]
+### Redirections
 
 bash's: `< > >> 2> 2>> &> &>> 2>&1 1>&2 <<<`. xonsh's `e>` family is an error that shows the bash spelling. Groups take redirections too.
 
-    make 2> err.log (cd src && make) > build.log
+    make 2> err.log
+    (cd src && make) > build.log
 
 SPEC §5.4.
 
 ## Globs
 
-### Glob patterns [agent]
+### Glob patterns
 
 In an unquoted word, `*`, `?`, `[…]` and `**` expand to the paths that match, sorted. A class reads as bash reads it: `[abc]`, `[a-z]`, `[!a]` or `[^a]` (not `a`), `[]a]` (a `]` first is a member), the POSIX classes `[[:alpha:]]`, `[[:upper:]]`, `[[:alpha:][:digit:]]`; `/` is never in a class. `**` matches any number of directories (`src/**/*.py`), with no option to turn on. A name that starts with `.` matches only a pattern that starts with `.` (see `dotglob` below). Only glob characters typed in the source are active: a quoted or escaped `*` is literal, and the value of a `$NAME`, `$(…)` or `@(…)` is never globbed (`@("x*y")` names the file `x*y`). A glob as the command name is an error.
 
@@ -76,11 +88,11 @@ In an unquoted word, `*`, `?`, `[…]` and `**` expand to the paths that match, 
 
 SPEC §5.1, §5.3.
 
-### A glob with no match [PO]
+### A glob with no match
 
 It is an error, as an unset variable is: `echo *.nomatch` stops with `no match for '*.nomatch'`. `config.failglob = False` (or `shopt -u failglob`) passes the pattern as typed, as bash does. In a word with braces, a glob with no match is dropped and the word fails only when none matches: `ls *.{py,md}` with no `.md` file lists the `.py` files.
 
-### Glob options [open]
+### Glob options
 
 Four `config` fields, also set with `shopt -s NAME` and `shopt -u NAME` (see [config](config.md)):
 
@@ -89,13 +101,11 @@ Four `config` fields, also set with `shopt -s NAME` and `shopt -u NAME` (see [co
 - `dotglob` (off): globs also match names that start with `.`, never `.` and `..`.
 - `nocaseglob` (off): globs ignore case.
 
-The names `globfollow`, `dotglob` and `nocaseglob`, and `globfollow` on by default, wait for you (decision 138; bash ≥ 4.3 never follows links in `**`).
-
-### No extended globs [PO-via-agent]
+### No extended globs
 
 bash's `extglob` patterns (`?(…)`, `*(…)`, `+(…)`, `@(…)`, `!(…)`) do not exist, and no option turns them on: an option cannot change how a line is read, and `@(…)` is Python (decision 139, confirmed 2026-11-23). `ls *.@(py|md)` fails with a hint. Write `*.{py,md}`, a glob per pattern, or `Path.glob` in Python.
 
-### Globs in bash, zsh and xonsh [agent]
+### Globs in bash, zsh and xonsh
 
 - A glob with no match
   - bash: passed as typed (`failglob` makes it an error, `nullglob` removes it)
@@ -123,31 +133,37 @@ bash's `extglob` patterns (`?(…)`, `*(…)`, `+(…)`, `@(…)`, `!(…)`) do 
 
 ## Chains
 
-### Pipes, `&&`, `||`, `;` [agent]
+### Pipes, `&&`, `||`, `;`
 
 As in bash: `|` and `|&` pipe, `&&` and `||` chain on the status, `!` negates. In a chain, a Python operand is allowed only as the last one.
 
-    test -d build || mkdir build && cd build make && @ notify()
+    test -d build || mkdir build && cd build
+    make && @ notify()
 
 SPEC §3.
 
-### Value pipes [agent]
+### Value pipes
 
 `|>` feeds a command's output, as text, to a Python function; `|$` feeds a Python value to a command's stdin; `<|` is the same with the command on the left. A leading `.` calls a method.
 
-    ls -la |> .splitlines() |> len @ [1, 2, 3] |> json.dumps |$ cat jq '.[] | .name' <| json.dumps(rows)
+    ls -la |> .splitlines() |> len
+    @ [1, 2, 3] |> json.dumps |$ cat
+    jq '.[] | .name' <| json.dumps(rows)
 
 SPEC §6.2.
 
-### Groups and subshells [agent]
+### Groups and subshells
 
 `( … )` and `$(…)` run in a subshell: the directory, the environment and the umask come back after it.
 
-    (cd src && make) root = $(cd @(d) && git rev-parse --show-toplevel)
+    (cd src && make)
+    root = $(cd @(d) && git rev-parse --show-toplevel)
 
-`{ … }` and `${ … }` [PO] are the same without the subshell, as in bash: a `cd` inside stays, `exit` leaves the shell. `{` is a word followed by a space; the `}` that matches it closes, so the `;` before it is optional. `${ … }` is a value, like `$(…)`: the word goes on after its `}`.
+`{ … }` and `${ … }` are the same without the subshell, as in bash: a `cd` inside stays, `exit` leaves the shell. `{` is a word followed by a space; the `}` that matches it closes, so the `;` before it is optional. `${ … }` is a value, like `$(…)`: the word goes on after its `}`.
 
-    { make; make test } > build.log here = ${ cd src; pwd } echo "${ git rev-parse --short HEAD }-dirty"
+    { make; make test } > build.log
+    here = ${ cd src; pwd }
+    echo "${ git rev-parse --short HEAD }-dirty"
 
 In a block, where Python is the default, a line starting with `{` or `(` is Python: write `$ { … }`.
 
@@ -155,11 +171,14 @@ SPEC §4.4.
 
 ## Capturing
 
-### Three forms [PO]
+### Three forms
 
 What a command does with its output depends on the form around it.
 
-    $(cmd)       # stdout as a string, no trailing newline ![cmd]       # runs it, output on the terminal, gives a Result !(cmd)       # starts it, gives a Job: .wait(), .done cmd &        # in the background; the shell says when it ends
+    $(cmd)       # stdout as a string, no trailing newline
+    ![cmd]       # runs it, output on the terminal, gives a Result
+    !(cmd)       # starts it, gives a Job: .wait(), .done
+    cmd &        # in the background; the shell says when it ends
 
 Flags right after the bracket choose what is captured: `-o` stdout, `-e` stderr, a capital removes. `![-oe cmd]` keeps both; `$(-e cmd)` is both streams as text. `$(…)` and `![…]` take several commands, separated by `;` or newlines; `&` and `!(…)` take one pipeline only.
 
@@ -167,47 +186,51 @@ Flags right after the bracket choose what is captured: `-o` stdout, `-e` stderr,
 
 SPEC §4.
 
-### The result [PO]
+### The result
 
 A `Result` has `.returncode`, `.pipestatus`, `.out` and `.err` (an error when that stream was not captured). It is true when the status is 0. `$?` is the last pipeline's `Result` in Python, and its status as text in a command word. A Python statement at the top level (an assignment, `if`, `def`, `print(…)`) that ends normally sets it back to success once it has ended, as a bash assignment does: `false` then `x = 1` leaves `$?` at 0 (and the prompt shows no failure). A script whose last statement is Python exits 0.
 
-    if not r: print(r.err) echo "status: $?"
+    if not r: print(r.err)
+    echo "status: $?"
 
 SPEC §9.1.
 
 ## Failures
 
-### A failing command [agent]
+### A failing command
 
 At the prompt a failure sets `$?` and nothing is raised. In a script, a statement whose last command fails raises `CommandError` (bash's `set -e` rule, decided by reading the line). `$(cmd)` raises when `cmd` fails; `![…]` never does.
 
-    from xoxo import CommandError try: x = $(false) except CommandError as e: print(e.returncode)
+    from xoxo import CommandError
+    try: x = $(false)
+    except CommandError as e: print(e.returncode)
 
 A script stopped by a failure exits with that command's status; a signal `n` gives `128 + n`. SPEC §9.2.
 
-### A command that does not exist [agent]
+### A command that does not exist
 
 Status 127 and one line, `xoxo: NAME: command not found`, as in bash. A Python name typed alone adds a hint: `x` runs a command, `@ x` shows the value.
 
-### `$?` after an error at the prompt [open]
+### `$?` after an error at the prompt
 
-A Python error (`1/0`) sets `$?` to `<returncode=1>`; a syntax error leaves it alone. Interim; the options are in decision 67.
+A Python error (`1/0`) sets `$?` to `<returncode=1>`; a syntax error leaves it alone.
 
-### `$?` after a Python statement that ran commands [open]
+### `$?` after a Python statement that ran commands
 
-A Python statement that ran commands without raising resets `$?` to success like any other, scripts included: `r = ![false]`, `if $ false: pass`, and a `try` that caught a failed `$(…)` all leave `$?` at 0. `x = $(false)` is not one of them: it raises, so the statement keeps the failure (`$?` is 1; a script stops with status 1). Interim; the option is bash's rule, the last command run outside a condition (`r = ![false]` would give 1), in decision 144.
+A Python statement that ran commands without raising resets `$?` to success like any other, scripts included: `r = ![false]`, `if $ false: pass`, and a `try` that caught a failed `$(…)` all leave `$?` at 0. `x = $(false)` is not one of them: it raises, so the statement keeps the failure (`$?` is 1; a script stops with status 1).
 
 ## Python side
 
-### Commands inside Python [agent]
+### Commands inside Python
 
 `$ L` is a command where a value is expected; it gives a `Result`. It works after `return`, in `if`, `while` and `for` headers, and as an operand of `not`, `and`, `or` and comparisons. Elsewhere use `![…]`.
 
-    if $ git diff --quiet: print("clean") n = $(git rev-list --count HEAD) |> int
+    if $ git diff --quiet: print("clean")
+    n = $(git rev-list --count HEAD) |> int
 
 SPEC §7.
 
-### The session object `@.` [PO-via-agent]
+### The session object `@.`
 
 `@.` followed by a name, where a Python value can start, is xoxo's session object. It has three attributes, in xonsh's spelling:
 
@@ -217,11 +240,13 @@ SPEC §7.
 
 Nothing else: `@.ctx`, `@.shell` and the other names of xonsh's session are errors that say so. After a value, `@` is still a matrix product (`a @.5` is `a @ 0.5`). A statement may start with `@.` (`@.env["X"] = "1"`), and a decorator may be `@@.imp.functools.cache`. In a command's words `@` is plain text (`echo @.env` prints `@.env`).
 
-    @.env["EDITOR"] = "vi" with @.env.swap(LC_ALL="C"): $ sort data.txt
+    @.env["EDITOR"] = "vi"
+    with @.env.swap(LC_ALL="C"):
+        $ sort data.txt
 
 SPEC §2, §6.
 
-### Values are shown at the prompt [agent]
+### Values are shown at the prompt
 
 At the prompt a Python expression that is not `None` is displayed; a command shows its own output instead.
 
@@ -229,42 +254,47 @@ At the prompt a Python expression that is not `None` is displayed; a command sho
 
 SPEC §9.3.
 
-### One-line blocks [PO-via-agent]
+### One-line blocks
 
 The colon of a header may be followed by another header, as in Coconut. A clause on the same line belongs to the innermost header that can take it. A clause on the next line lines up with its header's column, as in Python. A block after such a line is indented past its innermost header's column, by any width.
 
-    with open(p) as fh: for line in fh: print(line.rstrip()) if a: if b: x() else: y()         # the else of `if b`
+    with open(p) as fh: for line in fh: print(line.rstrip())
+    if a: if b: x() else: y()         # the else of `if b`
 
 After a colon the mode is Python, so a command there needs `$ `. SPEC §2.
 
-### Python words in a command [PO-via-agent]
+### Python words in a command
 
 A `$ ` command that follows Python code on its line (a header, a colon, an operand) takes the rest of the line, so a word that Python could read as the rest of the line (`and`, `or`, `not`, `in`, `is`, `if`, `else`, `elif`, `except`, `except*`, `finally`, `as`) would be an argument. It is an error instead: quote the word or write the command as `![…]`. Other keywords stay words (`if a: $ type ls`).
 
-    if $ echo and True: print(1)     # error: `and` in a `$ ` command if a: ![make] else: print("no")
+    if $ echo and True: print(1)     # error: `and` in a `$ ` command
+    if a: ![make] else: print("no")
 
 SPEC §7.
 
-### Aliases [agent]
+### Aliases
 
 `aliases["ll"] = "ls -la"` and `alias ll='ls -la'` define a string alias, which is xoxo text compiled when it is set (a bad text is an error there). A one-command alias replaces the command and the words you type go after it. A pipeline alias is spliced into your pipeline: with `alias psg='ps aux | grep'`, `psg ssh | wc -l` is `ps aux | grep ssh | wc -l`. An alias of several commands (`alias up='cd .. && ls'`) runs alone as a group, so its `cd` stays; used as a stage of a pipeline, with `&` or in `!(…)` it is an error with a hint (`$(up) |$ …` captures it). Arguments always go at the end: there is no `$args`.
 
-    alias ll='ls -la' alias up='cd .. && ls' ll src          # ls -la src up | cat        # error: an alias of several commands is a whole pipeline
+    alias ll='ls -la'
+    alias up='cd .. && ls'
+    ll src          # ls -la src
+    up | cat        # error: an alias of several commands is a whole pipeline
 
 A function alias (`aliases["f"] = f`) gets `args`, `stdin`, … as in xonsh. When it is the whole command (`f a`, `f > log`, `$(f)`), it runs in the shell's own thread: its commands and the programs they start behave as at the prompt, and an exception is a Python exception. As a stage of a pipeline, or with `&`, it runs in xonsh's thread and an exception is reported on the stage's stderr. `command NAME` skips aliases.
 
 ## Scripts and lines
 
-### Running files [agent]
+### Running files
 
 `xoxo script.xo args…` runs a file; arguments are in `sys.argv`. A script's first line `@@` makes Python the default at its top level.
 
     xoxo -c 'ls -la | grep py'
 
-### Comments and long lines [agent]
+### Comments and long lines
 
 `#` starts a comment at the start of a word. A line continues after a trailing `\`, `|`, `&&`, `||` or `|>` (a comment may follow it), and inside quotes, brackets and `$(…)`. SPEC §10.
 
-### ^C in a script [PO]
+### ^C in a script
 
 No traceback: the script ends as killed by SIGINT, so a calling loop can stop.

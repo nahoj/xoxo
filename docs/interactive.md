@@ -4,17 +4,17 @@ What the prompt does. The keys are in [keys.md](keys.md), the settings in [confi
 
 ## The prompt
 
-### The prompt text [PO]
+### The prompt text
 
 The default prompt is `xoxo$ `. `config.prompt` is a string, or a function that returns text (ANSI escapes allowed); commands the function runs do not change `$?`.
 
     config.prompt = lambda: $(starship prompt --status=@($?.returncode))
 
-### The rc file [agent]
+### The rc file
 
 The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`) before the first prompt, in xoxo syntax, in the namespace you work in. A missing file is fine, an error in it is reported and the shell starts anyway, `exit N` in it ends the shell. xonsh's rc files are not read. `--no-rc` skips it; scripts never read it. [config.md](config.md) lists the settings.
 
-### Enter and several lines [PO]
+### Enter and several lines
 
 As in xonsh: Enter runs the input when it is whole, wherever the cursor is on its last line. When the input is not finished (an open bracket, a block, a trailing `|`), or there is text below the cursor, it starts a new line, indented. Alt+Enter always runs the input. Shift+Enter always starts a new line (`if a: x()` Shift+Enter `else: y()`).
 
@@ -25,7 +25,7 @@ Shift+Enter needs the same terminal support as in xonsh: see its [keyboard short
 
 ## History
 
-### The history file [PO]
+### The history file
 
 History is prompt_toolkit's own: a file at `$XDG_STATE_HOME/xoxo/history` (`~/.local/state/xoxo/history`). There is no `history` command; atuin is the way to search a long history (below).
 
@@ -33,11 +33,11 @@ History is prompt_toolkit's own: a file at `$XDG_STATE_HOME/xoxo/history` (`~/.l
 
 An input that starts with a space or a tab runs as without it and is not stored in xoxo's history (bash's `HISTCONTROL=ignorespace`). A block typed after the space keeps its shape: the indentation common to its lines is dropped. The input is still given to the events below as typed, as xonsh does; atuin itself skips it.
 
-### The grey suggestion and Up [agent]
+### The grey suggestion and Up
 
 The most recent entry that starts with what you typed shows in grey. Right takes it all, Alt+Right or Ctrl+Right one word. Up and Down with text typed walk the entries that start with it.
 
-### atuin [PO-via-agent]
+### atuin
 
 xoxo has no atuin code. It fires xonsh's `on_precommand`, `on_postcommand` and `on_ptk_create` events (see Hooks), which is all atuin's own xonsh script needs. Put these lines in the rc file:
 
@@ -48,7 +48,7 @@ xoxo has no atuin code. It fires xonsh's `on_precommand`, `on_postcommand` and `
 
 Every input then goes to atuin with its status and duration, and ^R is atuin's search. `--disable-up-arrow` keeps Up as xoxo's prefix walk; without it atuin takes Up (decision 98's Up stays xoxo's only with the flag). Startup costs what these lines and atuin's script run: `atuin init`, `atuin uuid` and a background `prepare-search-index`, about 90 ms in all (M18 review). Other tools' xonsh scripts that use only these three events may work the same way.
 
-### Hooks [PO-via-agent]
+### Hooks
 
 `config.before_command` and `config.after_command` are lists of functions called around each input the prompt runs (not scripts, `-c` or the rc file). A hook that raises prints one line; `$?` is not changed by hooks.
 
@@ -58,25 +58,25 @@ The prompt also fires three of xonsh's events: `on_precommand` (`cmd`, the input
 
 ## Completion
 
-### What Tab completes [agent]
+### What Tab completes
 
 Command names, paths (also after `--opt=`), `$VARIABLES`, `~user`, capture flags, and Python names and attributes of what you defined or imported. Arguments of commands come from [carapace](https://carapace.sh) when it is installed. A prefix with no uppercase letter also matches other cases (`readme` finds `README.md`, after the exact matches); one with an uppercase letter matches exactly. When a completion has nothing to offer, the bottom line says why until the next key.
 
 In a brace word, Tab completes the alternative under the cursor: `ls src/{co⇥` lists `common/` and `compiler/`, `cp src/{main.py,ut⇥` the names that start with `ut`, and only that alternative is written (a file gets no space: the brace is still open; a name with a comma is quoted). After a closed group (`ls {a,b}/fo⇥`) there is nothing to offer and the bottom line says "paths: not completed after a closed `{…}`".
 
-### Python completion after calls [open]
+### Python completion after calls
 
-After a call, a subscript or a literal (`Path(p).re`, `rows[0].pa`, `$(ls).split()[0].st`) the attributes come from [jedi](https://github.com/davidhalter/jedi). It reads the source and the declared types of what you defined or imported and never runs your objects. It loads after the first prompt, in a thread, and keeps its cache in `$XDG_CACHE_HOME/xoxo/jedi`. `config.jedi = False` turns it off. Interim: decisions 85 (no live objects) and 88 (a thread).
+After a call, a subscript or a literal (`Path(p).re`, `rows[0].pa`, `$(ls).split()[0].st`) the attributes come from [jedi](https://github.com/davidhalter/jedi). It reads the source and the declared types of what you defined or imported and never runs your objects. It loads after the first prompt, in a thread, and keeps its cache in `$XDG_CACHE_HOME/xoxo/jedi`. `config.jedi = False` turns it off.
 
 ## Display
 
-### Highlighting [agent]
+### Highlighting
 
 The line is colored as you type, by what it is: Unix command, word, string, variable, Python keyword, name, number, operators. The coloring shows how xoxo reads the line, not whether a command exists. `config.highlight` and `config.style` change it ([config.md](config.md)).
 
 ## Jobs
 
-### Background jobs [agent]
+### Background jobs
 
 `cmd &` prints `[1] PID` and, before a later prompt, `[1]+  Done  cmd`. ^Z stops the foreground job. `jobs`, `fg` and `bg` print bash's lines and take `%N`, `%+`, `%-`. `fg` returns the job's status; ^D with stopped jobs warns once.
 

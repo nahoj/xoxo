@@ -3,6 +3,10 @@
     uv run tools/test.py -n auto           the whole suite
     uv run tools/test.py -m perf           any pytest arguments
 
+The architecture checks (`tests/test_layers.py`) run first, alone; when they fail
+the suite does not run: wrong layering is fixed before anything else. Set
+`XOXO_TEST_NO_ARCH=1` to skip that first step.
+
 Linux only, with bubblewrap (`bwrap`). Inside, the system is read-only, `$HOME` is
 an empty tmpfs (gone at exit), `/tmp` is private, and only the repository is
 writable. The directories of `PATH` under the home are mounted read-only, with the
@@ -16,10 +20,12 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+ARCH_TESTS = "tests/test_layers.py"
 
 
 def _readable(home: Path) -> list[Path]:
@@ -70,9 +76,14 @@ def main() -> int:
         "--die-with-parent",
         "--setenv", "XOXO_TEST_SANDBOX", "1",
         "--chdir", str(ROOT),
-        sys.executable, "-m", "pytest", *sys.argv[1:],
+        sys.executable, "-m", "pytest",
     ]  # fmt: skip
-    os.execv(bwrap, args)
+    if not os.environ.get("XOXO_TEST_NO_ARCH"):
+        arch = subprocess.run([*args, "-q", "-x", "-p", "no:xdist", ARCH_TESTS])
+        if arch.returncode != 0:
+            print(f"{ARCH_TESTS} failed: fix the layering first", file=sys.stderr)
+            return arch.returncode
+    os.execv(bwrap, [*args, *sys.argv[1:]])
 
 
 if __name__ == "__main__":

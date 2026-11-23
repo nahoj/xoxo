@@ -55,7 +55,6 @@ notes = "`x` alone runs the command `x`. `print(x)`, `os.chdir(d)` work as typed
 reasons = ["intent"]
 decisions = [41]
 status = "mvp"
-tag = "PO"
 unlearn = true
 
 [[row]]
@@ -75,7 +74,6 @@ xoxo = "Starts with a Python keyword (`import`, `for`, `if`, `def`, `with`, …)
 reasons = ["intent"]
 decisions = [41]
 status = "mvp"
-tag = "PO"
 
 [[row]]
 domain = "modes"
@@ -85,7 +83,6 @@ xoxo = "needs `$ ` (`    $ ls -l`); a bare `ls -l` in a block is a compile error
 reasons = ["intent"]
 decisions = [94]
 status = "mvp"
-tag = "PO"
 
 [[row]]
 domain = "modes"
@@ -95,7 +92,6 @@ xoxo = "always P at statement start; run them with `$ type ls`. `and as in is or
 reasons = ["intent"]
 decisions = [20]
 status = "mvp"
-tag = "agent"
 
 [[row]]
 domain = "modes"
@@ -114,7 +110,6 @@ xoxo = "`;` separates statements; the next one starts in the mode of the previou
 reasons = ["intent"]
 decisions = [53]
 status = "mvp"
-tag = "PO"
 
 [[row]]
 domain = "modes"
@@ -124,7 +119,6 @@ xoxo = "`@ ` = Python mode, `@(…)` = Python value, `@name` = decorator, matmul
 reasons = ["intent", "runtime"]
 decisions = [119]
 status = "mvp"
-tag = "PO-via-agent"
 
 [[row]]
 domain = "modes"
@@ -134,7 +128,6 @@ xoxo = "`xoxo$ ` by default (configurable); docs write examples after `$ `, whic
 reasons = ["intent"]
 decisions = [60]
 status = "mvp"
-tag = "PO"
 
 [[row]]
 domain = "running"
@@ -154,7 +147,6 @@ notes = "`![…]` and `!(…)` capture nothing unless a flag asks (`-o`, `-e`, `
 reasons = ["robustness"]
 decisions = [57]
 status = "mvp"
-tag = "PO"
 unlearn = true
 
 [[row]]
@@ -213,7 +205,6 @@ xoxo = "[later], spelling not fixed (`@($(cmd).split())` meanwhile). `@$(…)` a
 reasons = ["intent", "robustness"]
 decisions = [52]
 status = "later"
-tag = "agent"
 unlearn = true
 
 [[row]]
@@ -235,7 +226,6 @@ notes = "`&` and `!(…)` only on a single pipeline. At the prompt, `cmd &` prin
 reasons = ["bash"]
 decisions = [8, 66]
 status = "mvp"
-tag = "agent"
 
 [[row]]
 domain = "running"
@@ -265,7 +255,6 @@ xoxo = "`.returncode`"
 reasons = ["runtime"]
 decisions = [54]
 status = "mvp"
-tag = "PO"
 
 [[row]]
 domain = "result"
@@ -275,7 +264,6 @@ xoxo = "`.pipestatus`"
 reasons = ["runtime"]
 decisions = [54]
 status = "mvp"
-tag = "PO"
 
 [[row]]
 domain = "result"
@@ -330,7 +318,6 @@ xoxo = "`$?` (a `Result`, in P), `$?` as text in U words (`echo $?`); `$LAST_RET
 reasons = ["bash"]
 decisions = [55]
 status = "mvp"
-tag = "PO"
 
 [[row]]
 domain = "failures"
@@ -340,7 +327,6 @@ xoxo = "sets `$?`, never raises"
 reasons = ["bash"]
 decisions = [18]
 status = "mvp"
-tag = "agent"
 
 [[row]]
 domain = "failures"
@@ -350,7 +336,6 @@ xoxo = "raises if the *last operand* failed, statically, like bash `set -e`: the
 reasons = ["bash"]
 decisions = [18]
 status = "mvp"
-tag = "agent"
 
 [[row]]
 domain = "failures"
@@ -360,7 +345,6 @@ xoxo = "raises `CommandError`"
 reasons = ["robustness"]
 decisions = [18]
 status = "mvp"
-tag = "agent"
 
 [[row]]
 domain = "failures"
@@ -370,7 +354,6 @@ xoxo = "`![…]` and `Job.wait()` never raise"
 reasons = ["simplicity"]
 decisions = [18]
 status = "mvp"
-tag = "agent"
 
 [[row]]
 domain = "failures"
@@ -380,7 +363,6 @@ xoxo = "`CommandError`, a subclass of `subprocess.CalledProcessError`; `from xox
 reasons = ["python"]
 decisions = [51, 99]
 status = "mvp"
-tag = "agent"
 
 [[row]]
 domain = "failures"
@@ -390,7 +372,6 @@ xoxo = "the failed command's status"
 reasons = ["bash"]
 decisions = [49]
 status = "mvp"
-tag = "agent"
 
 [[row]]
 domain = "failures"
@@ -400,7 +381,6 @@ xoxo = "`128 + n` (bash)"
 reasons = ["bash"]
 decisions = [24]
 status = "mvp"
-tag = "agent"
 
 [[row]]
 domain = "failures"
@@ -410,7 +390,6 @@ xoxo = "status 127 and one line `xoxo: NAME: command not found` (bash), written 
 reasons = ["bash", "robustness"]
 decisions = [18, 70, 73]
 status = "mvp"
-tag = "agent"
 
 [[row]]
 domain = "failures"
@@ -477,7 +456,6 @@ xoxo = "escapes a U-special character; otherwise kept: `rg \\bfoo\\b` works"
 reasons = ["bash", "intent"]
 decisions = [14]
 status = "mvp"
-tag = "agent"
 
 [[row]]
 domain = "words"
@@ -523,7 +501,6 @@ xoxo = "literal except `@(` (and a word starting with `@$(`)"
 reasons = ["runtime"]
 decisions = [52]
 status = "mvp"
-tag = "agent"
 
 [[row]]
 domain = "words"
@@ -543,7 +520,6 @@ notes = "bash expands `x=~/y` but not `--prefix=~/y`; zsh neither. The error is 
 reasons = ["bash", "robustness"]
 decisions = [59, 110]
 status = "mvp"
-tag = "PO-via-agent"
 
 [[row]]
 domain = "words"
@@ -554,7 +530,6 @@ notes = "bash's `failglob` by default, bash's default as an option. With braces,
 reasons = ["bash", "robustness"]
 decisions = [116]
 status = "mvp"
-tag = "PO"
 
 [[row]]
 domain = "words"
@@ -564,7 +539,6 @@ xoxo = "bash's, through wcmatch: `[^a]` is `[!a]`, POSIX classes (`[[:alpha:]]`,
 reasons = ["bash"]
 decisions = [138]
 status = "mvp"
-tag = "agent"
 
 [[row]]
 domain = "words"
@@ -574,7 +548,6 @@ xoxo = "`shopt` names over `config`: `dotglob`, `nocaseglob` (bash's), `globfoll
 reasons = ["bash", "intent"]
 decisions = [138, 139]
 status = "mvp"
-tag = "open"
 
 [[row]]
 domain = "words"
@@ -647,7 +620,6 @@ xoxo = "`FOO=bar cmd`; `$FOO=… cmd` is an error with a hint"
 reasons = ["bash"]
 decisions = [52]
 status = "mvp"
-tag = "agent"
 unlearn = true
 
 [[row]]
@@ -667,7 +639,6 @@ xoxo = "`with @.env.swap(FOO=1):`, same spelling, xoxo's own object (restores th
 reasons = ["runtime"]
 decisions = [119]
 status = "mvp"
-tag = "PO"
 
 [[row]]
 domain = "env"
@@ -686,7 +657,6 @@ notes = "an error with the bash spelling as hint, when the word before `>` is ex
 reasons = ["bash"]
 decisions = [61]
 status = "mvp"
-tag = "PO"
 unlearn = true
 
 [[row]]
@@ -706,7 +676,6 @@ xoxo = "between commands only; in P they are errors with a hint for `and`/`or`; 
 reasons = ["bash", "robustness"]
 decisions = [7]
 status = "mvp"
-tag = "agent"
 unlearn = true
 
 [[row]]
@@ -735,7 +704,6 @@ xoxo = "bash's: `< > >> 2> 2>> &> &>> 2>&1 1>&2 >&2 <<<`; the `e>` family is an 
 reasons = ["bash"]
 decisions = [61]
 status = "mvp"
-tag = "PO"
 
 [[row]]
 domain = "pipes"
@@ -745,7 +713,6 @@ xoxo = "same on commands (runtime); bash's order on groups"
 reasons = ["runtime"]
 decisions = [28, 50]
 status = "mvp"
-tag = "agent"
 
 [[row]]
 domain = "pipes"
@@ -755,7 +722,6 @@ xoxo = "compile error"
 reasons = ["robustness"]
 decisions = [46]
 status = "mvp"
-tag = "agent"
 
 [[row]]
 domain = "pipes"
@@ -828,7 +794,6 @@ xoxo = "same (`@.imp.json.dumps(x)`); a submodule is imported when it is missing
 reasons = ["intent"]
 decisions = [119]
 status = "mvp"
-tag = "PO"
 
 [[row]]
 domain = "python"
@@ -838,7 +803,6 @@ xoxo = "`with open(p) as fh: for line in fh: print(line)`. A clause on the next 
 reasons = ["intent"]
 decisions = [91, 92, 102, 103, 104, 105]
 status = "mvp"
-tag = "PO-via-agent"
 
 [[row]]
 domain = "python"
@@ -866,7 +830,6 @@ xoxo = "`~/.config/xoxo/rc.xo` (xoxo syntax), read by the interactive shell only
 reasons = ["simplicity"]
 decisions = [36, 65]
 status = "mvp"
-tag = "agent"
 
 [[row]]
 domain = "shell"
@@ -876,7 +839,6 @@ xoxo = "`xoxo-lsp`, installed with xoxo: the scanner's classes as semantic token
 reasons = ["intent"]
 decisions = [123, 124, 125]
 status = "mvp"
-tag = "agent"
 
 [[row]]
 domain = "shell"
@@ -913,7 +875,6 @@ xoxo = "prompt_toolkit's `FileHistory` (atuin recommended, loaded from the rc fi
 reasons = ["simplicity"]
 decisions = [72]
 status = "mvp"
-tag = "agent"
 
 [[row]]
 domain = "shell"
@@ -923,7 +884,6 @@ xoxo = "lexical coloring of the line by mode and token kind (Unix command, word,
 reasons = ["intent"]
 decisions = [84]
 status = "mvp"
-tag = "agent"
 
 [[row]]
 domain = "shell"
@@ -951,18 +911,16 @@ xoxo = "same mapping. **A string alias is xoxo U**, compiled when it is set (a s
 reasons = ["intent"]
 decisions = [135]
 status = "mvp"
-tag = "PO"
 
 [[row]]
 domain = "shell"
 topic = "string alias: arguments and kinds"
 xonsh = "a list alias gets the arguments appended; an `ExecAlias` gets them as `$args`, `$arg0`… only; any alias runs anywhere (an `ExecAlias` as a callable, in a thread)"
-xoxo = "arguments always appended to the alias's last command, no `$args`. A one-command alias replaces the command; a pipeline alias is spliced into the user's pipeline (`psg x | wc -l` is `ps aux | grep x | wc -l`); an alias of several commands (`cd .. && ls`) runs alone as a group in the current context, and as a stage of a pipeline, with `&` or in `!(…)` it is an error (interim)"
+xoxo = "arguments always appended to the alias's last command, no `$args`. A one-command alias replaces the command; a pipeline alias is spliced into the user's pipeline (`psg x | wc -l` is `ps aux | grep x | wc -l`); an alias of several commands (`cd .. && ls`) runs alone as a group in the current context, and as a stage of a pipeline, with `&` or in `!(…)` it is an error"
 notes = "bash reads an alias's text into the line, so `up | wc` is `cd .. && ls | wc`; xoxo keeps bash's meaning where it is clear and its rule that a group is a whole pipeline where it is not."
 reasons = ["bash", "robustness"]
 decisions = [135]
 status = "mvp"
-tag = "open"
 
 [[row]]
 domain = "shell"
@@ -972,7 +930,6 @@ xoxo = "resolved by xoxo, the words literal (`[\"echo\", \"$HOME\"]` prints `$HO
 reasons = ["robustness"]
 decisions = [135]
 status = "mvp"
-tag = "agent"
 
 [[row]]
 domain = "shell"
@@ -982,7 +939,6 @@ xoxo = "bash's `alias NAME=TEXT…`, `alias`, `alias -p`, `alias NAME`, `unalias
 reasons = ["bash"]
 decisions = [136]
 status = "mvp"
-tag = "agent"
 
 [[row]]
 domain = "shell"
@@ -992,7 +948,6 @@ xoxo = "same protocol (`args`, `stdin`, `stdout`, … ; return values). Alone (`
 reasons = ["robustness"]
 decisions = [137]
 status = "mvp"
-tag = "open"
 
 [[row]]
 domain = "shell"
@@ -1002,7 +957,6 @@ xoxo = "runs files in the language of their extension, else of their `#!` line, 
 reasons = ["intent"]
 decisions = [56, 100, 118]
 status = "mvp"
-tag = "PO"
 
 [[row]]
 domain = "shell"
@@ -1012,7 +966,6 @@ xoxo = "none (removed from the alias table too): capture is fixed, failures foll
 reasons = ["simplicity", "robustness"]
 decisions = [18, 57, 58, 64]
 status = "mvp"
-tag = "agent"
 unlearn = true
 
 [[row]]
@@ -1032,7 +985,6 @@ xoxo = "goes back and prints the directory, as bash; before any `cd` it fails wi
 reasons = ["bash"]
 decisions = [75]
 status = "mvp"
-tag = "agent"
 
 [[row]]
 domain = "shell"
@@ -1042,7 +994,6 @@ xoxo = "bash's words: `[1]+  Stopped                 sleep 30`, `fg` prints the 
 reasons = ["bash"]
 decisions = [74]
 status = "mvp"
-tag = "agent"
 
 [[row]]
 domain = "words"
@@ -1053,7 +1004,6 @@ notes = "`$(L)` is a subshell already, so `$((cd d && ls))` equals `$(cd d && ls
 reasons = ["bash", "robustness"]
 decisions = [111]
 status = "mvp"
-tag = "PO-via-agent"
 
 [[row]]
 domain = "shell"
@@ -1064,7 +1014,6 @@ notes = "These three are what atuin's own xonsh script needs (`atuin init xonsh`
 reasons = ["simplicity"]
 decisions = [120]
 status = "mvp"
-tag = "PO-via-agent"
 
 [[row]]
 domain = "shell"
@@ -1075,7 +1024,6 @@ notes = "A shortcut, so that switching an option at the prompt needs no `from xo
 reasons = ["bash"]
 decisions = [117]
 status = "mvp"
-tag = "PO-via-agent"
 
 [[row]]
 domain = "shell"
@@ -1086,7 +1034,6 @@ notes = "xoxo already replaces `jobs`, `fg`, `bg`, `source` and wraps `cd` the s
 reasons = ["bash"]
 decisions = [114]
 status = "mvp"
-tag = "PO-via-agent"
 
 [[row]]
 domain = "shell"
@@ -1097,7 +1044,6 @@ notes = "xoxo's completion uses none of xonsh's completers, so `completer add` c
 reasons = ["simplicity"]
 decisions = []
 status = "mvp"
-tag = "PO"
 
 [[row]]
 domain = "shell"
@@ -1108,7 +1054,6 @@ notes = "The Windows part of xonsh; never tested here."
 reasons = ["simplicity"]
 decisions = []
 status = "mvp"
-tag = "PO"
 
 [[row]]
 domain = "shell"
@@ -1119,7 +1064,6 @@ notes = "The string is xonsh syntax, not xoxo's. `time CMD` is the file `/usr/bi
 reasons = ["intent"]
 decisions = []
 status = "mvp"
-tag = "PO"
 
 [[row]]
 domain = "shell"
@@ -1130,7 +1074,6 @@ notes = "It writes xonsh's rc, which xoxo does not read, and `xonfig info` descr
 reasons = ["simplicity"]
 decisions = []
 status = "mvp"
-tag = "PO"
 
 [[row]]
 domain = "shell"
@@ -1141,7 +1084,6 @@ notes = "That namespace holds xoxo's own handle, `__xoxo__`: after `xreset` ever
 reasons = ["robustness"]
 decisions = []
 status = "mvp"
-tag = "PO"
 
 [[row]]
 domain = "shell"
@@ -1152,7 +1094,6 @@ notes = "In xoxo it started xoxo (`xxonsh --version` printed `xoxo 0.1.0`): a na
 reasons = ["robustness"]
 decisions = []
 status = "mvp"
-tag = "PO"
 
 [[row]]
 domain = "shell"
@@ -1163,7 +1104,6 @@ notes = "They run xonsh syntax, not xoxo's, and nothing in `src/xoxo` uses them.
 reasons = ["intent", "simplicity"]
 decisions = []
 status = "mvp"
-tag = "PO"
 
 [[row]]
 domain = "shell"
@@ -1200,4 +1140,3 @@ xoxo = "`@@` as the first line makes top-level statements P"
 reasons = ["intent"]
 decisions = [15]
 status = "mvp"
-tag = "agent"

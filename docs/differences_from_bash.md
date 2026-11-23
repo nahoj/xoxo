@@ -2,22 +2,22 @@
 
 What changes for someone who knows bash, grouped by why. Every line was checked with `xoxo -c` on 2026-11-20; the rules are in [SPEC.md](../project/SPEC.md). Most errors below come with a hint giving the xoxo form.
 
-A tag says who decided (see the [index](README.md#tags)); no tag means the rule is the spec's and settled. `(same as OSH)` marks a rule that OSH, the bash-compatible shell of the Oils project, takes too against bash (its `known-differences` list); `(same as OSH `strict_x`)`, one that OSH has as a strict option, named. It is evidence that bash's behaviour was not worth keeping, not a promise to follow OSH.
+`(same as OSH)` marks a rule that OSH, the bash-compatible shell of the Oils project, takes too against bash (its `known-differences` list); `(same as OSH `strict_x`)`, one that OSH has as a strict option, named. It is evidence that bash's behaviour was not worth keeping, not a promise to follow OSH.
 
 ## The same as bash
 
 Pipes `|` `|&`; `&&` `||` `!` `;` `&`; the redirections `< > >> 2> 2>> &> &>> 2>&1 1>&2 >&2 <<<`; `'…'` literal and `"…"` expanding `$NAME`, `$(…)`, `$?`; `\` escapes; `~`; globs `* ? [ ] **`; `NAME=value cmd`; `( … )` subshells; `{ …; }` groups; `$(…)`; `${ cmd; }` (bash 5.3); `${NAME}`, `${NAME:-default}`; `[ … ]` and `test`; `cmd &`, ^Z; a leading space keeps a line out of history (`HISTCONTROL=ignorespace`).
 
-| bash                                    | xoxo                                                  | tag            |
-|-----------------------------------------|-------------------------------------------------------|----------------|
-| `cd -` prints the directory             | same                                                  | [PO]           |
-| `jobs`, `fg`, `bg` and their lines      | same words and `%N`, `%+`, `%-`                       | [agent]        |
-| command not found: status 127, one line | same                                                  | [PO]           |
-| `command NAME`, `command -v`, `-V`      | same words; `-p` is an error                          | [PO-via-agent] |
-| `shopt -s/-u/-q/-p NAME`, `shopt`       | same, over `config`'s booleans                        | [PO]           |
-| `source script.sh`                      | bash runs it, its environment and functions come back | [PO]           |
-| `{ a; b }`, `{ a; b}`                   | the `;` before `}` is optional: the matching `}` closes | [PO]         |
-| `${ pwd; }/x`                           | same                                                  | [PO]           |
+| bash                                    | xoxo |
+|-----------------------------------------|-------------------------------------------------------|
+| `cd -` prints the directory             | same |
+| `jobs`, `fg`, `bg` and their lines      | same words and `%N`, `%+`, `%-` |
+| command not found: status 127, one line | same |
+| `command NAME`, `command -v`, `-V`      | same words; `-p` is an error |
+| `shopt -s/-u/-q/-p NAME`, `shopt`       | same, over `config`'s booleans |
+| `source script.sh`                      | bash runs it, its environment and functions come back |
+| `{ a; b }`, `{ a; b}`                   | the `;` before `}` is optional: the matching `}` closes |
+| `${ pwd; }/x`                           | same |
 
 ## Python owns it
 
@@ -63,13 +63,13 @@ xoxo is Python with commands in it, so whatever Python already does is written t
   - xoxo: the same (`alias` and `unalias` are builtins), or `aliases["ll"] = "ls -l"`; the text is xoxo (SPEC §13.1)
 
 - `print(x)` as a command name
-  - xoxo [PO]: a `(` in the first word makes the line Python
+  - xoxo: a `(` in the first word makes the line Python
 
 - `type ls`, `import`: commands named like a Python keyword
-  - xoxo [agent] (same as OSH, where a keyword shadows a command and `command func` runs it): `$ type ls`: the keyword would start Python
+  - xoxo (same as OSH, where a keyword shadows a command and `command func` runs it): `$ type ls`: the keyword would start Python
 
 - `$?` is the status
-  - xoxo [PO]: a status string in a command word; a `Result` in Python: `if $?:` means success, `$? == 0` is a `TypeError`
+  - xoxo: a status string in a command word; a `Result` in Python: `if $?:` means success, `$? == 0` is a `TypeError`
 
 ## Fail loudly instead of guessing
 
@@ -79,13 +79,13 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
   - xoxo: an error; `${NOPE:-}` for an optional value
 
 - `echo *.nomatch` passes the pattern
-  - xoxo [PO]: an error (`config.failglob = False` for bash's behaviour); in a word with braces, `*.{py,md}` drops the `*.md` that matches nothing and fails only when no glob matches
+  - xoxo: an error (`config.failglob = False` for bash's behaviour); in a word with braces, `*.{py,md}` drops the `*.md` that matches nothing and fails only when no glob matches
 
 - `**` does not follow symbolic links to directories (bash ≥ 4.3)
-  - xoxo [agent]: it does, as Python's `glob` did; `config.globfollow = False` (or `shopt -u globfollow`) for bash's behaviour
+  - xoxo: it does, as Python's `glob` did; `config.globfollow = False` (or `shopt -u globfollow`) for bash's behaviour
 
 - `echo ~nosuchuser` passes `~nosuchuser` as typed
-  - xoxo [PO-via-agent] (same as OSH `strict_tilde`): an error; quote or escape the `~` to keep it. After an `=`, and for `~-`, `~+`, `~N`, the text stays as typed
+  - xoxo (same as OSH `strict_tilde`): an error; quote or escape the `~` to keep it. After an `=`, and for `~-`, `~+`, `~N`, the text stays as typed
 
 - `$VAR` and `$(…)` are split on spaces and globbed
   - xoxo: never, one value is one argument
@@ -95,7 +95,7 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
   - xoxo: an error: write `\$` or quote it
 
 - `$((a && b))` is arithmetic or a group in `$(`, whichever the text parses as
-  - xoxo [PO-via-agent] (same as OSH, where `$((` is only ever arithmetic): an error with the hint `@(1 + 2)`. A group right inside `$(` is written with a blank: `$( (cd d) )`
+  - xoxo (same as OSH, where `$((` is only ever arithmetic): an error with the hint `@(1 + 2)`. A group right inside `$(` is written with a blank: `$( (cd d) )`
 
 - `x=3` alone sets a shell variable
   - xoxo: an error, so a Python assignment without spaces does not silently do the wrong thing
@@ -108,41 +108,41 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
   - xoxo: an error
 
 - an unmatched bracket in a word is literal (`echo }`, `tr { [`, `echo a]`)
-  - xoxo [PO]: unquoted `( ) [ ] { }` must match within their command, as in xonsh: an error; write `\}`, `'['`. A newline inside an open bracket continues the line. A glob class's content is not counted (`*.[(]`, `[]a]`), nor a `${X:-…}` default
+  - xoxo: unquoted `( ) [ ] { }` must match within their command, as in xonsh: an error; write `\}`, `'['`. A newline inside an open bracket continues the line. A glob class's content is not counted (`*.[(]`, `[]a]`), nor a `${X:-…}` default
 
 - a script goes on after a failure (without `set -e`)
-  - xoxo [agent]: a script stops at a failed statement, by `set -e`'s rule; `set` does not exist
+  - xoxo: a script stops at a failed statement, by `set -e`'s rule; `set` does not exist
 
 - `x=$(false)` gives an empty string
-  - xoxo [agent]: `$(…)` raises `CommandError`; `![cmd]` never raises
+  - xoxo: `$(…)` raises `CommandError`; `![cmd]` never raises
 
 - `if found && size > limit`
-  - xoxo [agent]: in Python text, `&&` and `||` are errors with the hint `and`/`or`
+  - xoxo: in Python text, `&&` and `||` are errors with the hint `and`/`or`
 
 - a script file that is not UTF-8 is read as bytes
-  - xoxo [PO-via-agent]: one error line with the line and the byte (`xoxo: f.xo: line 3: not valid UTF-8 (byte 0xff)`), status 2; no traceback
+  - xoxo: one error line with the line and the byte (`xoxo: f.xo: line 3: not valid UTF-8 (byte 0xff)`), status 2; no traceback
 
 ## One way to do it
 
 Forms that are left out because another one already covers them.
 
-| bash                           | xoxo                                                                    | tag            |
-|--------------------------------|-------------------------------------------------------------------------|----------------|
-| `` `cmd` ``                    | `$(cmd)`; backquotes are reserved                                       |                |
-| `cat <<EOF … EOF`              | `cat <<< """…"""` (triple quotes span lines), or `cmd <\| value`        |                |
-| `$'a\tb'` (C escapes)          | `@("a\tb")`; `"…"` keeps bash's rule (`"\d"` stays two characters)      |                |
-| `*.@(py\|md)` (extended globs) | none: `*.{py,md}`, a glob per pattern, or `Path.glob`; an error says so | [PO-via-agent] |
-| `history`                      | none: atuin, or the file `~/.local/state/xoxo/history`                  | [agent]        |
-| `!!`, `!$` (history expansion) | none: `!!` is a literal word; Up and atuin recall lines                 | [agent]        |
+| bash                           | xoxo |
+|--------------------------------|-------------------------------------------------------------------------|
+| `` `cmd` ``                    | `$(cmd)`; backquotes are reserved |
+| `cat <<EOF … EOF`              | `cat <<< """…"""` (triple quotes span lines), or `cmd <\| value` |
+| `$'a\tb'` (C escapes)          | `@("a\tb")`; `"…"` keeps bash's rule (`"\d"` stays two characters) |
+| `*.@(py\|md)` (extended globs) | none: `*.{py,md}`, a glob per pattern, or `Path.glob`; an error says so |
+| `history`                      | none: atuin, or the file `~/.local/state/xoxo/history` |
+| `!!`, `!$` (history expansion) | none: `!!` is a literal word; Up and atuin recall lines |
 
 ## Not built yet
 
-| bash                                    | status                                                  | tag |
-|-----------------------------------------|---------------------------------------------------------|-----|
-| `<(cmd)`, `>(cmd)`                      | reserved, "not implemented yet"                         |     |
-| `( a; b ) \| c` (a group in a pipeline) | an error in the first version                           |     |
-| `nullglob`, `pipefail`                  | planned, as `shopt` names (no `set -o`)                 | PO  |
-| xoxo as a login shell                   | not recommended; set the terminal's command to `xoxo`   | PO  |
+| bash                                    | status |
+|-----------------------------------------|---------------------------------------------------------|
+| `<(cmd)`, `>(cmd)`                      | reserved, "not implemented yet" |
+| `( a; b ) \| c` (a group in a pipeline) | an error in the first version |
+| `nullglob`, `pipefail`                  | planned, as `shopt` names (no `set -o`) |
+| xoxo as a login shell                   | not recommended; set the terminal's command to `xoxo` |
 
 ## Not bash at all
 

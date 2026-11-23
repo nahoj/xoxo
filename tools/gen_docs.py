@@ -2,7 +2,6 @@
 
     uv run python tools/gen_docs.py            write docs/differences_from_xonsh.g.md and docs/differences_from_xonsh.g.html
     uv run python tools/gen_docs.py --check    exit 1 and name the stale files
-    uv run python tools/gen_docs.py --pending  what waits for the PO
 
 The TOML is the source (ARCHITECTURE.md section 16.1). Standard library
 only: this script is run by hand and by `tests/test_docs.py`, with nothing to install.
@@ -11,7 +10,6 @@ only: this script is run by hand and by `tests/test_docs.py`, with nothing to in
 from __future__ import annotations
 
 import json
-import re
 import sys
 import tomllib
 from pathlib import Path
@@ -37,16 +35,9 @@ STATUSES: dict[str, str] = {
     "open": "undecided",
     "no": "not planned",
 }
-TAGS: dict[str, str] = {
-    "PO": "the PO wrote or chose it",
-    "PO-via-agent": "an agent proposed it, the PO said yes or chose among options",
-    "agent": "an agent's decision the PO has not confirmed",
-    "open": "waits for the PO (the text gives the interim)",
-    "provisional": "the PO's choice for now, which they may revisit",
-}
 
 ROW_KEYS = {
-    "domain", "topic", "xonsh", "xoxo", "notes", "reasons", "decisions", "status", "tag",
+    "domain", "topic", "xonsh", "xoxo", "notes", "reasons", "decisions", "status",
     "unlearn",
 }  # fmt: skip
 ROW_REQUIRED = ("domain", "xonsh", "xoxo", "reasons", "decisions", "status")
@@ -111,8 +102,6 @@ def validate(data: dict[str, Any]) -> list[str]:
             errors.append(f"{where}: decisions must be a list of numbers")
         if row.get("status") not in STATUSES:
             errors.append(f"{where}: unknown status {row.get('status')!r}")
-        if "tag" in row and row["tag"] not in TAGS:
-            errors.append(f"{where}: unknown tag {row['tag']!r}")
         if "unlearn" in row and not isinstance(row["unlearn"], bool):
             errors.append(f"{where}: unlearn must be true or false")
     return errors
@@ -135,7 +124,7 @@ def _decisions(row: dict[str, Any]) -> str:
 
 def _table(rows: list[dict[str, Any]]) -> list[str]:
     topics = any(r.get("topic") for r in rows)
-    head = ["xonsh", "xoxo", "why", "decisions", "tag"]
+    head = ["xonsh", "xoxo", "why", "decisions"]
     if topics:
         head.insert(0, "")
     lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
@@ -148,7 +137,6 @@ def _table(rows: list[dict[str, Any]]) -> list[str]:
             xoxo,
             _cell(_why(r)),
             _decisions(r),
-            f"[{r['tag']}]" if r.get("tag") else "",
         ]
         if topics:
             cells.insert(0, _cell(r.get("topic", "")))
@@ -175,12 +163,6 @@ def render_md(data: dict[str, Any]) -> str:
         "",
     ]
     out += [f"- **{rid}**: {text}" for rid, text in REASONS.items()]
-    out += [
-        "",
-        "**Tag** says who decided; no tag means xonsh's or Python's behaviour kept, or a detail:",
-        "",
-    ]
-    out += [f"- **[{tag}]**: {text}" for tag, text in TAGS.items()]
     out += [
         "",
         "A row marked `[later]`, `[no]` or `[open]` in its text is not built.",
@@ -222,13 +204,11 @@ _PAGE = """<!doctype html>
   color-scheme: light dark;
   --bg: #fbfbfa; --fg: #1d1f21; --muted: #62676d; --card: #ffffff; --line: #dcdedf;
   --accent: #1f5fbf; --chip: #eef1f5; --code: #eceff3;
-  --t-PO: #1d7a3a; --t-via: #1f5fbf; --t-agent: #9a6700; --t-open: #b3261e;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #15171a; --fg: #e4e6e8; --muted: #9aa1a9; --card: #1d2024; --line: #343840;
     --accent: #7db0ff; --chip: #262a30; --code: #2a2f36;
-    --t-PO: #5fd283; --t-via: #7db0ff; --t-agent: #e0b04a; --t-open: #ff8a80;
   }
 }
 * { box-sizing: border-box; }
@@ -263,9 +243,6 @@ article .topic { font-weight: 600; }
 .cols div { overflow-wrap: anywhere; min-width: 0; }
 .meta { margin-top: .4rem; display: flex; flex-wrap: wrap; gap: .3rem .6rem; font-size: .85rem;
   color: var(--muted); }
-.tag { font-weight: 600; }
-.tag-PO { color: var(--t-PO); } .tag-PO-via-agent { color: var(--t-via); }
-.tag-agent { color: var(--t-agent); } .tag-open { color: var(--t-open); }
 .badge { border: 1px solid var(--line); border-radius: 4px; padding: 0 .35rem; }
 .empty { color: var(--muted); }
 @media (max-width: 40rem) { .cols { grid-template-columns: 1fr; } .cols .h.second { margin-top: .4rem; } }
@@ -282,7 +259,6 @@ article .topic { font-weight: 600; }
     <button class="chip" type="button" data-group="reason" aria-pressed="false">reason</button>
   </div>
   <div class="row" id="statuses"><span class="label">Status</span></div>
-  <div class="row" id="tags"><span class="label">Tag</span></div>
   <div class="row"><span class="label">Search</span>
     <input id="q" type="search" placeholder="text in a row" aria-label="Search the rows"></div>
   <div class="muted" id="count"></div>
@@ -293,8 +269,7 @@ article .topic { font-weight: 600; }
 <script>
 "use strict";
 const DATA = JSON.parse(document.getElementById("data").textContent);
-const state = { group: "domain", status: new Set(Object.keys(DATA.statuses)),
-  tags: new Set([...Object.keys(DATA.tags), ""]), q: "" };
+const state = { group: "domain", status: new Set(Object.keys(DATA.statuses)), q: "" };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const md = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
@@ -318,7 +293,6 @@ function chips(box, items, set, extra) {
   }
 }
 chips($("statuses"), Object.entries(DATA.statuses), state.status, DATA.statuses);
-chips($("tags"), [...Object.keys(DATA.tags).map((t) => [t, t]), ["", "no tag"]], state.tags, DATA.tags);
 for (const b of document.querySelectorAll("button[data-group]")) {
   b.addEventListener("click", () => {
     state.group = b.dataset.group;
@@ -331,7 +305,6 @@ $("q").addEventListener("input", (e) => { state.q = e.target.value.toLowerCase()
 
 function visible(r) {
   if (!state.status.has(r.status)) return false;
-  if (!state.tags.has(r.tag || "")) return false;
   if (!state.q) return true;
   return [r.topic, r.xonsh, r.xoxo, r.notes].join(" ").toLowerCase().includes(state.q);
 }
@@ -339,13 +312,12 @@ function visible(r) {
 function card(r) {
   const a = document.createElement("article");
   const dom = DATA.domains.find((d) => d.id === r.domain);
-  const tag = r.tag ? `<span class="tag tag-${r.tag}">[${r.tag}]</span>` : "";
   const topic = r.topic ? `<span class="topic">${md(r.topic)}</span>` : "";
   const notes = r.notes ? `<div class="meta">${md(r.notes)}</div>` : "";
   a.innerHTML = `<header>${topic}${r.unlearn ? '<span class="badge">to unlearn</span>' : ""}</header>
     <div class="cols"><div class="h">xonsh</div><div class="h second">xoxo</div>
     <div>${md(r.xonsh)}</div><div>${md(r.xoxo)}</div></div>${notes}
-    <div class="meta">${tag}<span>${esc(DATA.statuses[r.status])}</span>
+    <div class="meta"><span>${esc(DATA.statuses[r.status])}</span>
     <span>${esc(dom ? dom.title : r.domain)}</span><span>${r.reasons.map(esc).join(", ")}</span>
     ${r.decisions.length ? `<span title="decisions">${r.decisions.map((n) => "#" + n).join(" ")}</span>` : ""}</div>`;
   return a;
@@ -391,10 +363,8 @@ def render_html(data: dict[str, Any]) -> str:
         "domains": data["domain"],
         "reasons": REASONS,
         "statuses": STATUSES,
-        "tags": TAGS,
         "rows": [
-            {"topic": "", "notes": "", "tag": "", "unlearn": False} | row
-            for row in data["row"]
+            {"topic": "", "notes": "", "unlearn": False} | row for row in data["row"]
         ],
     }
     # `<` as an escape keeps the JSON from closing its own <script> element.
@@ -420,103 +390,17 @@ def render_all(data: dict[str, Any] | None = None) -> dict[str, str]:
     }
 
 
-# --- what waits for the PO ---------------------------------------------------
-
-PENDING_TAGS = ("open", "agent")  # [open] first
-_HEADING = re.compile(r"^###\s+(.*?)\s+\[([a-z][a-z-]*)\]\s*$")
-_ROW_TAG = re.compile(r"\|\s*\[([a-z][a-z-]*)\]\s*\|\s*$")
-_DECISIONS = re.compile(r"\bdecisions?\s+(\d+(?:(?:,\s*|\s+and\s+)\d+)*)")
-
-
-def _numbers(text: str) -> list[int]:
-    found = {int(n) for m in _DECISIONS.findall(text) for n in re.findall(r"\d+", m)}
-    return sorted(found)
-
-
-def _entry(page: str, label: str, tag: str, numbers: list[int]) -> tuple[str, str]:
-    refs = " (" + " ".join(f"#{n}" for n in numbers) + ")" if numbers else ""
-    return tag, f"{page}: {label} [{tag}]{refs}"
-
-
-def pending_pages(pages: dict[str, str]) -> list[tuple[str, str]]:
-    """(tag, line) for every ``[agent]`` and ``[open]`` section (a ``###`` heading
-    ending with the tag) and table row (a last cell with the tag) of the given pages
-    (name -> text). Decision numbers are those the section's own text names."""
-    found: list[tuple[str, str]] = []
-    for name, text in pages.items():
-        label: str | None = None
-        tag = ""
-        body: list[str] = []
-        fence = False
-        for line in [*text.splitlines(), "# end"]:
-            if line.startswith(("```", "~~~")):
-                fence = not fence
-            if fence:
-                continue
-            if line.startswith("#"):
-                if label is not None and tag in PENDING_TAGS:
-                    found.append(_entry(name, label, tag, _numbers(" ".join(body))))
-                m = _HEADING.match(line)
-                label, tag, body = (m.group(1), m.group(2), []) if m else (None, "", [])
-            elif line.startswith("|") and (m := _ROW_TAG.search(line)):
-                if m.group(1) in PENDING_TAGS:
-                    cell = line.strip().strip("|").split("|")[0].strip()
-                    found.append(_entry(name, cell, m.group(1), _numbers(line)))
-            else:
-                body.append(line)
-    return found
-
-
-def pending_rows(data: dict[str, Any]) -> list[tuple[str, str]]:
-    found: list[tuple[str, str]] = []
-    for row in data.get("row", []):
-        tag = row.get("tag")
-        if tag in PENDING_TAGS:
-            label = str(row.get("topic") or row["xoxo"]).replace("\n", " ")
-            if len(label) > 60:
-                label = label[:57] + "..."
-            found.append(
-                _entry(
-                    "docs/differences_from_xonsh.toml",
-                    label,
-                    tag,
-                    list(row["decisions"]),
-                )
-            )
-    return found
-
-
-def pending(data: dict[str, Any]) -> list[str]:
-    """The lines of ``--pending``: [open] first, then [agent], then the count."""
-    pages = {
-        f"docs/{p.name}": p.read_text(encoding="utf-8")
-        for p in sorted((ROOT / "docs").glob("*.md"))
-        if f"docs/{p.name}" not in OUTPUTS  # generated: its rows come from the TOML
-    }
-    entries = pending_pages(pages) + pending_rows(data)
-    lines = [line for t in PENDING_TAGS for tag, line in entries if tag == t]
-    counts = {t: sum(1 for tag, _ in entries if tag == t) for t in PENDING_TAGS}
-    lines.append(
-        f"{len(entries)} waiting: {counts['open']} [open], {counts['agent']} [agent]"
-    )
-    return lines
-
-
 def main(argv: list[str]) -> int:
     check = "--check" in argv
-    show_pending = "--pending" in argv
-    unknown = [a for a in argv if a not in ("--check", "--pending", "xonsh")]
-    if unknown or (check and show_pending):
-        print(f"usage: {COMMAND} [--check | --pending]", file=sys.stderr)
+    unknown = [a for a in argv if a not in ("--check", "xonsh")]
+    if unknown:
+        print(f"usage: {COMMAND} [--check]", file=sys.stderr)
         return 2
     data = load()
     errors = validate(data)
     if errors:
         print("docs/differences_from_xonsh.toml:", *errors, sep="\n  ", file=sys.stderr)
         return 1
-    if show_pending:
-        print(*pending(data), sep="\n")
-        return 0
     files = render_all(data)
     if check:
         stale = [
