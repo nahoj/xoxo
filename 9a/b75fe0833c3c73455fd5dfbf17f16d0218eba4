@@ -1,0 +1,34 @@
+project/architecture/decisions.md
+  s_cdba5016ef6c82::t_9e595c417219c5 122
+project/ARCHITECTURE.md
+  s_cdba5016ef6c82::t_9e595c417219c5 1190
+docs/differences_from_xonsh.toml
+  s_cdba5016ef6c82::t_9e595c417219c5 1001
+src/xoxo/interpreter/source_language.py
+  s_cdba5016ef6c82::t_9e595c417219c5 4,37,68
+tests/interpreter/test_execute.py
+  s_cdba5016ef6c82::t_b7273322c7cd64 278,288
+  s_cdba5016ef6c82::t_b0823aad4405f6 304,306,308,322
+docs/differences_from_xonsh.g.md
+  s_cdba5016ef6c82::t_b7273322c7cd64 193
+docs/differences_from_xonsh.g.html
+  s_cdba5016ef6c82::t_b7273322c7cd64 79
+tests/e2e/test_repl.py
+  s_cdba5016ef6c82::t_9e595c417219c5 544,547-548,551
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9ab75fe0833c3c73455fd5dfbf17f16d0218eba4",
+  "prompts": {},
+  "sessions": {
+    "s_cdba5016ef6c82": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c2206ed7-ff5b-4069-97d6-936dc6083a4d",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <johan.grande@voltalis.com>"
+    }
+  }
+}
