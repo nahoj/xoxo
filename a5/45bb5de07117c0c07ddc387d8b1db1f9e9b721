@@ -1,0 +1,29 @@
+docs/language.md
+  s_bfe6588e1f86a7::t_cdf60e42f798d6 172,196-198
+  s_bfe6588e1f86a7::t_512af4ce9b662b 199
+tests/e2e/test_scripts.py
+  s_bfe6588e1f86a7::t_cdf60e42f798d6 55
+project/SPEC.md
+  s_bfe6588e1f86a7::t_cdf60e42f798d6 440
+project/TASKS.md
+  s_bfe6588e1f86a7::t_cdf60e42f798d6 267
+tests/interpreter/test_execute.py
+  s_bfe6588e1f86a7::t_1e11ceeef6890d 126-129
+  s_bfe6588e1f86a7::t_cdf60e42f798d6 130-132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a545bb5de07117c0c07ddc387d8b1db1f9e9b721",
+  "prompts": {},
+  "sessions": {
+    "s_bfe6588e1f86a7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5788e04b-b9e2-416e-8a19-70eb66517791",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
