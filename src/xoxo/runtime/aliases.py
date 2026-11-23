@@ -185,9 +185,12 @@ def _expand(
     whole: bool,
 ) -> tuple[list[Command], list[Join]] | Group:
     name = cmd.argv[0]
-    if name in expanded or name in blocked:
-        return [cmd], []
     alias = lookup(name)
+    if name in expanded or name in blocked:
+        if alias is None:
+            return [cmd], []
+        # An alias xoxo will not expand again: the name is no alias for the backend.
+        return [Command((Unaliased(name), *cmd.argv[1:]), cmd.redirects, cmd.env)], []
     if isinstance(alias, FunctionAlias):
         return _function_alias(alias, cmd) if whole else ([cmd], [])
     if not isinstance(alias, TextAlias):

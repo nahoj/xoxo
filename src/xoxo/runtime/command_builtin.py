@@ -7,7 +7,7 @@ wires them to its tables (``runtime.xonsh_builtins``).
 
 from collections.abc import Callable, Collection, Mapping, Sequence
 
-from xoxo.runtime.aliases import TextAlias, quoted
+from xoxo.runtime.aliases import TextAlias, Unaliased, quoted
 
 __all__ = ["answer", "kind_of", "through"]
 
@@ -36,7 +36,7 @@ def through(
         return argv, None
     name = rest[0]
     if name in builtins:
-        return rest, None
+        return (Unaliased(name), *rest[1:]), None
     path = locate(name) if name else None
     if path is None:
         return argv, name

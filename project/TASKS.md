@@ -198,7 +198,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 Opened by the M21 review (2026-11-23). The fixes come first; what follows them is the direction session's. Each fix is one concern, one commit (`T22.0x: <title>`), with ruff, mypy and the suite; the last one also runs the 3.13 suite.
 
-- [ ] T22.0a A user's alias named like a builtin, or that calls its own name, runs once and reaches the builtin
+- [x] T22.0a A user's alias named like a builtin, or that calls its own name, runs once and reaches the builtin
 - [ ] T22.0b `which NAME` of a text alias prints its text
 - [ ] T22.0c A function alias's traceback leaves out xonsh's frames
 - [ ] T22.0d `aliases | {…}` compiles the strings it adds

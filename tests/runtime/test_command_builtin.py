@@ -3,6 +3,7 @@
 import pytest
 
 from xoxo.runtime import command_builtin as cb
+from xoxo.runtime.aliases import Unaliased
 
 BUILTINS = {"cd", "exit"}
 FILES = {"ls": "/bin/ls", "git": "/usr/bin/git"}
@@ -35,6 +36,12 @@ def test_through(
     argv: tuple[str, ...], expected: tuple[str, ...], missing: str | None
 ) -> None:
     assert cb.through(argv, BUILTINS, locate) == (expected, missing)
+
+
+def test_through_marks_a_builtin_so_that_no_alias_of_its_name_runs() -> None:
+    argv, _ = cb.through(("command", "cd", "/tmp"), BUILTINS, locate)
+    assert isinstance(argv[0], Unaliased)
+    assert not isinstance(argv[1], Unaliased)
 
 
 ALIASES = {

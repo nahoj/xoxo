@@ -9,7 +9,7 @@ import pytest
 from xonsh.built_ins import XSH
 
 from xoxo.runtime import Session
-from xoxo.runtime.aliases import resolve
+from xoxo.runtime.aliases import Unaliased, resolve
 from xoxo.runtime.types import Command, Redirect, RedirectError
 from xoxo.runtime.xonsh_backend import XonshBackend
 
@@ -890,7 +890,7 @@ def test_command_skips_an_alias(
     cmds, _ = resolve([Command(("ls", "/dev/null"))], [], xonsh_session.alias)
     assert run(xonsh_session, *cmds) == (0,)
     assert captured(capfd) == ("ALIAS /dev/null\n", "")
-    assert run(xonsh_session, Command(("ls", "/dev/null"))) == (0,)
+    assert run(xonsh_session, Command((Unaliased("ls"), "/dev/null"))) == (0,)
     assert captured(capfd) == ("/dev/null\n", "")
     assert run(xonsh_session, Command(("command", "ls", "/dev/null"))) == (0,)
     assert captured(capfd) == ("/dev/null\n", "")
@@ -1164,12 +1164,10 @@ def test_a_name_left_marked_runs_the_program_not_the_alias(
 ) -> None:
     """`Ops` expanded the text aliases already: one left at the head of a command
     (`alias echo='false'` after its expansion) names the program."""
-    from xoxo.runtime.aliases import Unaliased
-
     alias_table["echo"] = "false"
     try:
         out = tmp_path / "out"
-        command = Command(("echo", "program"), (Redirect(1, "w", str(out)),))
+        command = Command((Unaliased("echo"), "program"), (Redirect(1, "w", str(out)),))
         assert run(xonsh_session, command) == (0,)
         assert out.read_text() == "program\n"
         assert alias_table.get(Unaliased("echo"), "dflt") == "dflt"
@@ -1177,9 +1175,34 @@ def test_a_name_left_marked_runs_the_program_not_the_alias(
         del alias_table["echo"]
 
 
+def test_a_replaced_builtin_is_reached_through_an_unaliased_name(
+    xonsh_session: XonshBackend, alias_table: Any
+) -> None:
+    """`get` of an `Unaliased` name answers what xonsh answers for the entry that xoxo
+    installed (the user replaced `cd`); a replaced list alias stays gone; a name with
+    no system entry is no alias."""
+    system_cd = alias_table._system["cd"]
+    user_cd = lambda args: (None, None, 0)  # noqa: E731
+    alias_table["cd"] = user_cd
+    alias_table["xoxo-t-fn"] = user_cd
+    try:
+        assert alias_table.replaced_builtin("cd")
+        found = alias_table.get([Unaliased("cd"), "/x"], "dflt")
+        assert found[0] is system_cd
+        assert found[1:] == ["/x"]
+        assert alias_table.get(Unaliased("xoxo-t-fn"), "dflt") == "dflt"
+        assert not alias_table.replaced_builtin("xoxo-t-fn")
+    finally:
+        alias_table["cd"] = system_cd
+        del alias_table["xoxo-t-fn"]
+    assert alias_table.get([Unaliased("cd")], "dflt")[0] is system_cd
+
+
 def test_a_missing_program_behind_an_alias_name_is_not_found(
     xonsh_session: XonshBackend, alias_table: Any
 ) -> None:
     alias_table["xoxo-t-nowhere"] = "xoxo-t-nowhere -x"
-    proc = xonsh_session.start([Command(("xoxo-t-nowhere", "-x"))], background=False)
+    proc = xonsh_session.start(
+        [Command((Unaliased("xoxo-t-nowhere"), "-x"))], background=False
+    )
     assert (proc.not_found, proc.wait()) == (0, (127,))

@@ -14,7 +14,13 @@ from typing import Any, TextIO
 from xonsh.aliases import Aliases, FuncAlias, run_alias_by_params
 from xonsh.procs.proxies import parse_proxy_return
 
-from xoxo.runtime.aliases import FunctionAlias, TextAlias, Unaliased, word_alias
+from xoxo.runtime.aliases import (
+    RUNNING,
+    FunctionAlias,
+    TextAlias,
+    Unaliased,
+    word_alias,
+)
 from xoxo.runtime.types import CommandError
 
 __all__ = ["XoxoAliases"]
@@ -84,6 +90,9 @@ class _Guarded(FuncAlias):  # type: ignore[misc]
         called_alias_name: Any = None,
         env: Any = None,
     ) -> Any:
+        # This thread starts with no running alias: say which one runs, so that its own
+        # name inside it is no alias (as on the main thread).
+        token = RUNNING.set(RUNNING.get() | {self.name})
         try:
             return super().__call__(
                 args,
@@ -100,6 +109,8 @@ class _Guarded(FuncAlias):  # type: ignore[misc]
         except Exception as exc:
             self._report(exc, stderr or sys.stderr)
             return exc.result.returncode if isinstance(exc, CommandError) else 1
+        finally:
+            RUNNING.reset(token)
 
 
 class XoxoAliases(Aliases):  # type: ignore[misc]
@@ -134,6 +145,15 @@ class XoxoAliases(Aliases):  # type: ignore[misc]
             return raw
         return None
 
+    def has_builtin(self, name: str) -> bool:
+        """Whether ``name`` is a builtin (a callable that xoxo or xonsh installed), the
+        user's or not: the entry still exists."""
+        return callable(self._system.get(str(name))) and name in self._raw
+
+    def replaced_builtin(self, name: str) -> bool:
+        """Whether ``name`` is a builtin that the user's entry now replaces."""
+        return self.has_builtin(name) and self._raw[name] is not self._system[str(name)]
+
     def set_hooks(self, compile: CompileHook, report: ReportHook) -> None:
         """How a string alias is compiled and how an exception in xonsh's thread is
         reported (set before the rc file runs)."""
@@ -157,7 +177,16 @@ class XoxoAliases(Aliases):  # type: ignore[misc]
         a text alias reached from xonsh's own code gets a runner that says it cannot."""
         name = key[0] if isinstance(key, list) else key
         if isinstance(name, Unaliased):
-            return default
+            if self.replaced_builtin(name):
+                rest = key[1:] if isinstance(key, list) else []
+                return self.eval_alias(
+                    self._system[str(name)],
+                    seen_tokens={name},
+                    decorators=decorators,
+                    acc_args=rest,
+                )
+            if not self.has_builtin(name):
+                return default
         raw = self._raw.get(name)
         if isinstance(raw, TextAlias):
             rest = key[1:] if isinstance(key, list) else []

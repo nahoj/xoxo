@@ -134,8 +134,13 @@ def _not_found(argv: Sequence[str]) -> bool:
     name with a `/` and in `$PATH` otherwise. A path that exists but cannot be run (a
     directory, no exec bit) is left to xonsh, whose "permission denied" says so."""
     name = argv[0]
-    # An `Unaliased` name was a text alias that xoxo expanded: it names a program.
-    if not name or (not isinstance(name, Unaliased) and name in XSH.aliases):
+    # An `Unaliased` name is no alias: a program, or the builtin the user replaced.
+    if not name:
+        return False
+    if isinstance(name, Unaliased):
+        if XSH.aliases.has_builtin(name):
+            return False
+    elif name in XSH.aliases:
         return False
     if locate_executable(name) is not None:
         return False
@@ -234,21 +239,12 @@ class XonshBackend:
     ) -> None:
         self._aliases.set_hooks(compile, report)
 
-    def _unaliased(self, command: Command) -> Command:
-        """``command`` with its first word marked as no alias when it names a text
-        alias: ``Ops`` expanded those, so one left is a program (`alias ls='ls -a'`)."""
-        name = command.argv[0]
-        if not isinstance(self._aliases.view(name), TextAlias):
-            return command
-        return dataclasses.replace(command, argv=(Unaliased(name), *command.argv[1:]))
-
     def start(self, commands: Sequence[Command], *, background: bool) -> Proc:
         resolved: list[Command] = []
         for index, command in enumerate(commands):
             argv, missing = self._own.through_command(command.argv)
             if argv is not command.argv:
                 command = dataclasses.replace(command, argv=argv)
-            command = self._unaliased(command)
             if missing is not None or _not_found(command.argv):
                 # xonsh aborts the whole pipeline; so does this. `Ops` says why.
                 return _ExitedProc(

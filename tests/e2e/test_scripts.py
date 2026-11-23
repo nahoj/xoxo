@@ -198,7 +198,39 @@ COMMANDS = [
         "1\n",
         0,
     ),
-    ('def ls(args): $ ls -d @(args)\naliases["ls"] = ls\nls /', "/\n", 0),
+    (
+        'def myls(args):\n    print("hi", args)\n    $ ls -d @(args)\naliases["ls"] = myls\nls /',
+        "hi ['/']\n/\n",
+        0,
+    ),
+    (
+        'def myls(args):\n    print("hi", args)\n    $ ls -d @(args)\naliases["ls"] = myls\nls / | cat',
+        "hi ['/']\n/\n",
+        0,
+    ),
+    (
+        'def myls(args):\n    print("hi", args)\n    $ ls -d @(args)\naliases["ls"] = myls\nx = !(ls /)\nx.wait()',
+        "hi ['/']\n/\n",
+        0,
+    ),
+    (
+        "import os\nos.makedirs($HOME, exist_ok=True)\n"
+        'def myls(args):\n    open($HOME + "/n", "a").write("x")\n    $ ls -d @(args)\n'
+        'aliases["ls"] = myls\nls / &\nsleep 1\nprint(open($HOME + "/n").read())',
+        "/\nx\n",
+        0,
+    ),
+    (
+        'def mycd(args):\n    print("mycd")\n    $ cd @(args)\naliases["cd"] = mycd\ncd /tmp; pwd',
+        "mycd\n/tmp\n",
+        0,
+    ),
+    (
+        'def mycd(args):\n    print("mycd")\n    $ command cd @(args)\naliases["cd"] = mycd\ncd /tmp; pwd',
+        "mycd\n/tmp\n",
+        0,
+    ),
+    ("alias cd='cd /tmp && pwd'\ncd", "/tmp\n", 0),
     ('def cd(args): print("mine", args)\naliases["cd"] = cd\ncd x', "mine ['x']\n", 0),
     ('def f(args): $ false\naliases["f"] = f\nf 2> /dev/null\necho no', "", 1),
     (

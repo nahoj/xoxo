@@ -92,11 +92,20 @@ def test_a_function_alias_reached_through_a_text_alias_is_a_group() -> None:
     assert seen == [["z", "y"]]
 
 
-def test_a_function_alias_in_running_is_no_alias() -> None:
-    cmd = Command(("f",))
+def test_a_function_alias_in_running_is_marked_unaliased() -> None:
+    cmd = Command(("f", "x"))
     function = FunctionAlias("f", lambda args, stdin: 0)
-    out = resolve([cmd], [], {"f": function}.get, whole=True, running=frozenset({"f"}))
-    assert out == ([cmd], [])
+    cmds, _ = resolve(
+        [cmd], [], {"f": function}.get, whole=True, running=frozenset({"f"})
+    )
+    assert cmds == [cmd]
+    assert isinstance(cmds[0].argv[0], Unaliased)
+
+
+def test_a_function_alias_in_a_pipeline_is_not_marked() -> None:
+    function = FunctionAlias("f", lambda args, stdin: 0)
+    cmds, _ = resolve([Command(("f",)), Command(("cat",))], ["|"], {"f": function}.get)
+    assert not isinstance(cmds[0].argv[0], Unaliased)
 
 
 def test_the_first_word_of_the_replacement_is_looked_up_again() -> None:
@@ -111,6 +120,8 @@ def test_the_first_word_of_the_replacement_is_looked_up_again() -> None:
 def test_a_name_expanded_on_the_way_runs_as_a_program() -> None:
     cmds, _ = one(Command(("ls", "x")), command_alias("ls", "ls --color"))
     assert cmds == [Command(("ls", "--color", "x"))]
+    assert isinstance(cmds[0].argv[0], Unaliased)
+    assert not isinstance(cmds[0].argv[1], Unaliased)
 
 
 def test_a_loop_stops_at_the_second_use_of_a_name() -> None:
@@ -132,10 +143,9 @@ def test_a_chain_of_a_hundred_expansions_is_not() -> None:
 
 def test_the_names_whose_body_runs_are_no_alias() -> None:
     cmd = Command(("ll",))
-    assert one(cmd, command_alias("ll", "ls -la"), running=frozenset({"ll"})) == (
-        [cmd],
-        [],
-    )
+    cmds, _ = one(cmd, command_alias("ll", "ls -la"), running=frozenset({"ll"}))
+    assert cmds == [cmd]
+    assert isinstance(cmds[0].argv[0], Unaliased)
 
 
 def test_redirections_and_assignments_go_after_the_aliass() -> None:
@@ -247,7 +257,9 @@ def test_words_for_a_list_alias_that_ends_in_a_group_are_an_error() -> None:
 
 def test_a_list_alias_in_running_is_no_alias() -> None:
     cmd = Command(("up",))
-    assert one(cmd, list_alias("up"), running=frozenset({"up"})) == ([cmd], [])
+    cmds, _ = one(cmd, list_alias("up"), running=frozenset({"up"}))
+    assert cmds == [cmd]
+    assert isinstance(cmds[0].argv[0], Unaliased)
 
 
 def test_a_list_aliass_words_are_literal() -> None:
