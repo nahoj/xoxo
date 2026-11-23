@@ -7,7 +7,7 @@ Citations: "A§n" is `ARCHITECTURE.md`, "S§n" is `SPEC.md` (both being emptied 
 ## State
 
 - M1–M23 are done and reviewed; their task texts are gone (git: `git show 3f93ab2:project/TASKS.md` for M1–M22, `git show cd8a542:project/TASKS.md` for M23).
-- Now: M24, how the project documents itself after the MVP (the PO's `project/past_mvp.md`, 2026-11-23). T24.1–T24.4 were done in the session that wrote M24; the rest is for new sessions, in order.
+- Now: M24, how the project documents itself after the MVP (the PO's `project/past_mvp.md`, 2026-11-23). T24.1–T24.4 were done in the session that wrote M24; the rest is for new sessions, in order. M25 (REPL start-up) is planned and independent of M24.
 
 ## Conventions for implementers
 
@@ -93,6 +93,29 @@ The PO's `project/past_mvp.md` (2026-11-23) and AGENTS.md "Where each kind of fa
 - **Concern**: the PO: the docs could use more examples. Rules in `docs/*.md` often have none, or one.
 - **Do**: per page, an example for each rule that has none, typed as at the prompt, with what it prints when that helps. Prefer examples from real use (the PO's `examples/rc.xo`, the e2e rows). Keep pages readable: an example replaces a sentence where it can.
 - **Done**: the PO has read the pages.
+
+## M25: REPL start-up, two easy wins
+
+The PO, 2026-11-24, after a measurement of the REPL's start (first prompt in a pty, median of 8, temp HOME: about 300 ms, with or without rc): imports about 250 ms (xoxo 100, of which 73 dataclasses for 41 ms; stdlib 95; prompt_toolkit 40; xonsh 30; pygments 20; wcwidth 15), `start_session` about 75 ms (`XSH.load` 55, of which xonsh's `Env()` about 50; `XonshStyle()` 14), `Repl()` 9. Independent of M24; either order. Start-up matters "to an extent" (A§1 principle 6): each task keeps its change small and states the gain measured the same way before and after (the method above: a pty, time to the first prompt, median of 8 after one cold run; and the phase alone with `time.perf_counter`). The dataclasses stay (the PO, 2026-11-24: none of the ways to precompile them is worth 40 ms; mypyc would be a study of its own, for speed in general).
+
+- [ ] T25.1 xonsh's colour style built on first use
+- [ ] T25.2 xonsh's variable patterns not scanned for every variable
+
+### T25.1 xonsh's colour style built on first use
+
+- **Concern**: `runtime/xonsh_shell.py` builds `XonshStyle(XSH.env.get("XONSH_COLOR_STYLE"))` in `_Frontend.__init__`, at `install` (from `XonshBackend.set_color_printer`, at every start): about 14 ms (pygments' style). It is read only when xonsh prints colour itself (`print_color`, `styler.styles` for `trace`, `xontrib list`, a traceback).
+- **Do**: build the styler on first use (a property, or in `_styles()`), with the same result for every caller, `styler` included (xonsh code may read `XSH.shell.shell.styler` directly: check with `rg 'shell\.styler|\.styler\b'` in xonsh).
+- **Done**: no `XonshStyle` before the first prompt (a row: a session started, no `xonsh.pyghooks.XonshStyle` instance created, or the import-time check if the module itself is no longer loaded); `trace` and `xontrib list` still print in colour (their existing rows pass); the gain measured.
+
+### T25.2 xonsh's variable patterns not scanned for every variable
+
+- **Concern**: xonsh's `Env._find_var_pattern(key)` (`xonsh/environ.py`, xonsh 0.25) scans every default variable (159) for a `VarPattern` default (2 of them), and the values in `_d`, each time a variable outside `DEFAULT_VARS` is set or typed (validator, converter, detyper: several calls per set). `Env()` does it for each inherited variable: about 50 ms with 123 variables in `os.environ`. Decision 145 met the same cost on every write (`$ARGS` swaps in callable aliases).
+- **Options** (choose, say which and why in a decision entry):
+  - (a) a fix in xonsh: keep the names of the pattern variables (defaults with a `VarPattern`, and values of `_d` that are one) up to date where `_vars` and `_d` change, and scan only those; a pull request upstream, and xoxo pins the version that has it.
+  - (b) a patch in xoxo's backend (`runtime/xonsh_backend.py` or a `runtime/xonsh_*` module of its own, under `tests/test_layers.py`'s rule): replace `Env._find_var_pattern` with a version that scans a cached list of pattern variables, invalidated when `_vars` or a `VarPattern` value of `_d` changes; a compat row in `tests/backend/test_xonsh_compat.py` fails when xonsh's method changes (its source hash, or a behaviour row), so an upgrade sees it.
+  - (c) both: (b) now, removed when (a) is released.
+- **Constraints**: the same answers as xonsh's method for every key (a row with the two default patterns, a user-set `VarPattern`, one set to `None` to disable it); the threads that read `XSH.env` (`_detyped` in `xonsh_backend.py`, the completion threads) see no stale cache.
+- **Done**: `Env()` at start-up and a write of a variable outside `DEFAULT_VARS` measured before and after (the start-up as above; decision 145's 300 `alias` lines through `source-xoxo` as a second measure); the suite passes on 3.13 and 3.14; `-m perf` passes.
 
 ## Later
 
