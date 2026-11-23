@@ -6,7 +6,7 @@ Citations: "A§n" is `ARCHITECTURE.md`, "S§n" is `SPEC.md` (both being emptied 
 
 ## State
 
-- M1–M22 are done and reviewed; their task texts are gone (git: `git show 3f93ab2:project/TASKS.md`). M23's fixes are done, not reviewed.
+- M1–M23 are done and reviewed; their task texts are gone (git: `git show 3f93ab2:project/TASKS.md` for M1–M22, `git show cd8a542:project/TASKS.md` for M23).
 - Now: M24, how the project documents itself after the MVP (the PO's `project/past_mvp.md`, 2026-11-23). T24.1–T24.4 were done in the session that wrote M24; the rest is for new sessions, in order.
 
 ## Conventions for implementers
@@ -93,51 +93,6 @@ The PO's `project/past_mvp.md` (2026-11-23) and AGENTS.md "Where each kind of fa
 - **Concern**: the PO: the docs could use more examples. Rules in `docs/*.md` often have none, or one.
 - **Do**: per page, an example for each rule that has none, typed as at the prompt, with what it prints when that helps. Prefer examples from real use (the PO's `examples/rc.xo`, the e2e rows). Keep pages readable: an example replaces a sentence where it can.
 - **Done**: the PO has read the pages.
-
-## M23
-
-Opened by the M22 review (2026-11-23). The fixes come first; what follows them is the direction session's (the PO stops the run after the fixes). Each fix is one concern, one commit (`T23.0x: <title>`), with ruff, mypy and the suite; the last one also runs the 3.13 suite.
-
-- [x] T23.0a The `$?` docs say what runs: `x = $(false)` raises; the interim in its own `[open]` section
-- [x] T23.0b `$PWD` is synced when xoxo reads it or starts a command
-- [x] T23.0c `test_brace_alternatives` failed once under load: measure, make a failure readable
-
-### T23.0a The `$?` docs say what runs: `x = $(false)` raises; the interim in its own `[open]` section
-
-- **Concern**: decision 144. T21.11's SPEC §6.1 paragraph and `docs/language.md` say `x = $(false)` gives `$?` 0. It does not: `$(…)` raises when its command fails (S§9.2, `docs/language.md` "A failing command"), so the statement ends with an exception and `$?` is 1 (checked by the review: `x = $(false)` then `echo $?` prints `1` at the prompt; with `-c` the script stops, status 1). The interim's real cases are a statement that ran commands that did not raise: `r = ![false]`, `if $ false: …`, a `try` that caught a failed `$(…)`. Also, the interim sits inline in `### The result [PO]` as a `` `[open]` `` word, which `tools/gen_docs.py --pending` cannot list. And the row `(["false", "$ true && @ x"], 1)` of `AFTER_P_STATEMENT` passes only because the fake's second status makes `true` fail: with `true` succeeding, `@ x` would be a `NameError`.
-- **Files**: `project/SPEC.md` §6.1 (the paragraph T21.11 added), `docs/language.md` ("The result", a new section in "Failures"), `tests/interpreter/test_execute.py` (`AFTER_P_STATEMENT`), `tests/e2e/test_scripts.py` (`COMMANDS`).
-- **Start**: first of M23.
-- **Done**:
-  1. SPEC §6.1: the interim sentence gives `r = ![false]`, `if $ false: pass` and a `try` that caught a failed `$(…)` as the cases that give 0, says that `x = $(false)` raises and so keeps the failure, and cites decision 144. The rest of the paragraph stays.
-  2. `docs/language.md`: "The result [PO]" keeps the rule (a Python statement that ends normally resets `$?`: `false` then `x = 1`; a script whose last statement is Python exits 0) without the `[open]` sentence. A new section `` ### `$?` after a Python statement that ran commands [open] ``, right after `` ### `$?` after an error at the prompt [open] ``, gives the interim with its three examples, says `x = $(false)` keeps the failure, and names the option and decision 144. `uv run python tools/gen_docs.py --pending` lists it with `#144`.
-  3. Rows: `AFTER_P_STATEMENT` gains a failing capture `x = $(false)` → 1 (an exception: `_status_after`) and `r = ![false]` → 0; the `$ true && @ x` row becomes one whose statements all run as written (`x = 1` first, and a fake where `true` succeeds, status 0; or `$ false && @ x` with status 1 and a comment that says `@ x` is not reached). e2e: `x = $(false)` alone as a script → status 1.
-  4. Ruff, mypy, the suite.
-- **Refs**: S§6.1, S§9.2, decisions 67, 144; T21.11.
-
-### T23.0b `$PWD` is synced when xoxo reads it or starts a command
-
-- **Concern**: decision 143. T21.10 syncs `$PWD` before the prompt and in the `cd`, `pushd`, `popd`, `dirs` wrappers only. In a script, and inside one input at the prompt, what follows a bare `os.chdir` reads a stale `$PWD`: `xoxo -c $'import os\nos.chdir("/tmp")\necho $PWD'` prints the start directory (checked by the review; `pwd` prints `/tmp`). A child gets the stale value too (`printenv PWD`; `sh` and `bash` check `$PWD` themselves, most programs do not). Also: no row fails if `Repl.run` stops calling `sync_pwd` (every e2e row goes through `cd`), and `FakeBackend.sync_pwd` is not the real rule (no `isabs`; a removed cwd makes `os.getcwd()` raise).
-- **Files**: `src/xoxo/runtime/ops.py` (`_ExpansionEnv.env_str`, `Ops.env`, `Ops.run`, `Ops.start`, `Ops.feed`), `tests/fakes.py` (`FakeBackend.sync_pwd`), `tests/runtime/test_ops.py`, `tests/repl/test_hooks.py` (or the module with `Repl.run`'s rows), `tests/e2e/test_scripts.py`, `docs/builtin_unix_commands.md` (`cd`), `project/ARCHITECTURE.md` §10.6 (the `sync_pwd` row).
-- **Start**: after T23.0a.
-- **Done**:
-  1. `Ops` calls `self._session.backend.sync_pwd()`: in `_ExpansionEnv.env_str` when the name is `PWD` (a word reads `$PWD`); in the `Ops.env` property (Python code reads or writes `$NAME`: the name is not known there, so for every name; one `getcwd` and two `stat`s, and execution speed is not a budget); and before a pipeline starts in `run`, `start` and `feed` (the child's environment). No other caller: completion and the LSP read no `Ops`.
-  2. `FakeBackend.sync_pwd` follows `xonsh_builtins.sync_pwd`'s rule (`isabs`, `os.getcwd()`'s `OSError` keeps `$PWD`) and counts its calls in a public attribute.
-  3. Rows: e2e scripts `import os` + `os.makedirs("d")` + `os.chdir("d")`, then each of `basename $PWD`, `@ print(os.path.basename($PWD))`, `printenv PWD | xargs basename` → `d`; `for n in ["a", "b"]: os.makedirs(n); os.chdir(n); $ basename $PWD` → `a`, `b`. A unit row in `tests/runtime/test_ops.py`: `Ops.word` of `$PWD` after `os.chdir` gives the new directory (FakeBackend). A REPL row: an input that runs `os.chdir(d)`, then the fake's count (or `$PWD`) shows `sync_pwd` ran before the next prompt; the row fails when the call in `Repl.run` is removed (check by removing it once).
-  4. `docs/builtin_unix_commands.md` (`cd`): `$PWD` is set from the real directory when xoxo reads it, starts a command, draws the prompt, or runs `cd`, `pushd`, `popd`, `dirs`. A§10.6's `sync_pwd` row says the same.
-  5. Ruff, mypy, the suite.
-- **Refs**: A§10.5, A§10.6, decision 143; T21.10.
-- **Pitfalls**: `$PWD = "/x"` in Python goes through `Ops.env` too: the sync runs first, then the assignment wins (a row). `sync_pwd` writes `XSH.env`: main thread only; never from a completion or LSP thread. `@.env["PWD"]` reads the backend directly and is not synced: leave it (say so in the A§10.6 row).
-
-### T23.0c `test_brace_alternatives` failed once under load: measure, make a failure readable
-
-- **Concern**: the T21.11 implementer saw `tests/e2e/test_complete.py::test_brace_alternatives` fail once in a full `-n auto` run; it passed alone and in the next full run, and its failure text was not kept. The review ran the file 25 times with `-n 8` beside the 3.13 suite and seeds 1–2: no failure. Path completion has no deadline (`config.completion_timeout` is jedi's and carapace's), so the cause is unknown; the row's assertions compare item lists only, so a failure would not show the markers or the context.
-- **Files**: `tests/e2e/test_complete.py`.
-- **Start**: after T23.0b (independent of it).
-- **Done**:
-  1. Each assertion of `test_brace_alternatives` (and of the file's other path rows) carries the whole document as its message (`assert …, document`), so a failure shows the markers, the context and the items.
-  2. The measurement of Conventions "Flaky tests": the row in a loop of 50 under load (a full `tools/test.py -n auto` started beside it, restarted when it ends). If it fails, the cause and its fix go in this commit, with the failing document in the body; if not, the body gives the count and the load, and the task closes.
-  3. Ruff, mypy, the suite, the 3.13 suite (the last fix task).
-- **Refs**: Conventions "Flaky tests", `project/skills/xoxo-testing`.
 
 ## Later
 

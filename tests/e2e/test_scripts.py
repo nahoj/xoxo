@@ -184,6 +184,11 @@ COMMANDS = [
     ),  # the subshell restores the logical path
     ('import os\nos.makedirs("d")\nos.chdir("d")\nbasename $PWD', "d\n", 0),
     (
+        'import os\n$PWD = "/"\n@ print($PWD == os.getcwd())',
+        "True\n",
+        0,
+    ),  # decision 143: the next read of `$PWD` syncs it back
+    (
         'import os\nos.makedirs("d")\nos.chdir("d")\n@ print(os.path.basename($PWD))',
         "d\n",
         0,

@@ -19,7 +19,7 @@ xoxo's, replacing xonsh's (https://xon.sh/aliases.html#bg): bash's line `[1]+ cm
 
 ### `cd`
 
-xonsh's, wrapped (https://xon.sh/aliases.html#cd). `cd -` prints the directory, as bash; before any `cd` it says `cd: OLDPWD not set` with status 1 (xonsh stays in place). `$PWD` follows the real directory: after a bare `os.chdir` (a Python statement, a function alias), xoxo sets it from the real one when it reads `$PWD` (a word, or Python code reading `$NAME`), before it starts a command, at the next prompt, and in `cd`, `pushd`, `popd` and `dirs`, unless it already names the same directory (it keeps its symlinks). `on_chdir` is not fired for that. `$CDPATH`, `$AUTO_PUSHD` and the other settings are xonsh's.
+xonsh's, wrapped (https://xon.sh/aliases.html#cd). `cd -` prints the directory, as bash; before any `cd` it says `cd: OLDPWD not set` with status 1 (xonsh stays in place). `$PWD` follows the real directory: after a bare `os.chdir` (a Python statement, a function alias), xoxo sets it from the real one when it reads `$PWD` (a word, or Python code reading `$NAME`), before it starts a command, at the next prompt, and in `cd`, `pushd`, `popd` and `dirs`, unless it already names the same directory (it keeps its symlinks). `on_chdir` is not fired for that. So an assignment of another directory does not last: `$PWD = "/x"` then `echo $PWD` prints the real directory (bash prints `/x` until the next `cd`). `$CDPATH`, `$AUTO_PUSHD` and the other settings are xonsh's.
 
 ### `command`
 

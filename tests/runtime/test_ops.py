@@ -849,14 +849,17 @@ def test_pwd_is_synced_when_read_or_before_a_command(
     assert backend.env["PWD"] == str(tmp_path)
 
 
-def test_an_assignment_to_pwd_wins_over_the_sync(
+def test_an_assignment_to_pwd_lasts_until_the_next_read(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Decision 143: the sync runs before the write, so the write is stored; the next
+    read syncs again and `$PWD` names the real directory (bash keeps `/x` until `cd`)."""
     backend, session = make()
     monkeypatch.chdir(tmp_path)
     backend.env["PWD"] = str(tmp_path)
     session.ops.env["PWD"] = "/x"
     assert backend.env["PWD"] == "/x"
+    assert session.ops.env["PWD"] == str(tmp_path)
 
 
 # --- words, expanded against the session -------------------------------------------

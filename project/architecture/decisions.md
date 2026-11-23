@@ -1156,11 +1156,11 @@ Refs: S§13.1, A§10.8 (2026-11-23, the M21 review; T22.0a). By: an agent.
 
 ## 143. `$PWD` follows the real directory
 
-`sync_pwd()`: when `$PWD` is not an absolute path naming the directory `os.getcwd()` names (`os.path.samefile`), it becomes `os.getcwd()`; otherwise it is kept with its symlinks; a removed cwd leaves it. Run before each prompt and in the `cd`, `pushd`, `popd`, `dirs` wrappers (T21.10), and when xoxo reads `$PWD` or starts a command (T23.0b). `$OLDPWD` is not touched. Interim: `on_chdir` is not fired. Options: (b) fire `on_chdir(olddir=<old $PWD>, newdir=<cwd>)`, so xontribs and prompt tools that load state on a directory change see a bare `os.chdir` too.
+`sync_pwd()`: when `$PWD` is not an absolute path naming the directory `os.getcwd()` names (`os.path.samefile`), it becomes `os.getcwd()`; otherwise it is kept with its symlinks; a removed cwd leaves it. Run before each prompt and in the `cd`, `pushd`, `popd`, `dirs` wrappers (T21.10), and when xoxo reads `$PWD` or starts a command (T23.0b). `$OLDPWD` is not touched. Interim: `on_chdir` is not fired. Options: (b) fire `on_chdir(olddir=<old $PWD>, newdir=<cwd>)`, so xontribs and prompt tools that load state on a directory change see a bare `os.chdir` too. Since T23.0b an assignment of another directory lasts until the next read (`$PWD = "/x"` then `echo $PWD` prints the real one; bash keeps `/x` until `cd`). Option: (c) sync only when `os.getcwd()` differs from the cwd seen at the last sync, so an assignment lasts until a real directory change, as in bash (also one `getcwd` instead of a `getcwd` and two `stat`s per read).
 
 Why: The kernel's cwd is the real state; bash checks `$PWD` against it the same way. A path that a bare `os.chdir` reached through a symlink comes back resolved (`$PWD` cannot know the link).
 
-Refs: S§4.4, A§10.5, A§10.6 (2026-11-23, the PO's note on where the current directory lives; T21.10, T23.0b). By: an agent (the `on_chdir` part).
+Refs: S§4.4, A§10.5, A§10.6 (2026-11-23, the PO's note on where the current directory lives; T21.10, T23.0b). By: an agent (the `on_chdir` part; the M23 review, the interim for an assignment).
 
 ## 144. `$?` after a Python statement
 
