@@ -1,0 +1,28 @@
+tests/backend/test_xonsh_compat.py
+  s_bfe6588e1f86a7::t_3e5607d8a5e119 477-483
+src/xoxo/runtime/aliases.py
+  s_bfe6588e1f86a7::t_27b6b0748faba6 71-76
+  s_bfe6588e1f86a7::t_6a9d854a633dc0 9
+tests/e2e/test_scripts.py
+  s_bfe6588e1f86a7::t_3e5607d8a5e119 109-112
+tests/runtime/test_aliases.py
+  s_bfe6588e1f86a7::t_3e5607d8a5e119 276-281
+project/TASKS.md
+  s_bfe6588e1f86a7::t_6f3344b197d239 202
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e68cd6ddde993b9bf6eb2c7f48d30673dac8f709",
+  "prompts": {},
+  "sessions": {
+    "s_bfe6588e1f86a7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5788e04b-b9e2-416e-8a19-70eb66517791",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
