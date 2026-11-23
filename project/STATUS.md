@@ -1,10 +1,9 @@
 # Where we are  (<= 30 lines; rewritten, not appended; older content is in git)
 
-Since you left (M22 review, 2026-11-23):
-- Your commit efcc7fe is applied: 139 and 141 are recorded as yours (no extended globs: T21.8 dropped). `docs/language.md` has a "Globs" section: patterns, no match, the options, no extended globs, then bash, zsh and xonsh compared (checked on all three). The 3 lines you removed were stale and nothing used them. The LSP item is gone.
-- M22 is built and accepted: T22.0a–e (the M21 fixes), T21.10 (`$PWD` follows a bare `os.chdir`), T21.11 (`false` then `x = 1`: `$?` is 0, the prompt shows no failure).
-- Three small fixes are planned, T23.0a–c: the `$?` docs say `x = $(false)` gives 0 (it raises, so 1); `$PWD` stays stale in a script after `os.chdir` until a `cd`; a completion test failed once under load.
-- All checks green: both suites, `-m perf`, seeds 1–6.
+Since you left (M23 fixes, 2026-11-23):
+- Your commit efcc7fe is applied: 139 and 141 are recorded as yours (no extended globs: T21.8 dropped). `docs/language.md` has a "Globs" section (patterns, options, bash/zsh/xonsh compared). The LSP item is gone.
+- M22 is accepted (T22.0a–e, T21.10, T21.11) and its three fixes are done: T23.0a (the `$?` docs: `x = $(false)` raises, so `$?` is 1; the interim is its own `[open]` section, decision 144), T23.0b (`$PWD` is synced when xoxo reads it, in Python `$NAME` reads and writes, and before a command starts), T23.0c (`test_brace_alternatives`: 0 failures in 50 runs under load, no cause found, so no fix; its failures now print the whole result).
+- No review of the M23 fixes was run (the run's goal stopped after them). Suites on 3.14 and 3.13 passed in each task's report (3.13: 6438).
 
 ## Your question: what does the atuin `$ATUIN_SESSION` bug do?
 
@@ -25,5 +24,5 @@ Since you left (M22 review, 2026-11-23):
 
 ## Resuming (for agents)
 
-- Loop: `../.claude/workflows/xoxo-milestones.js`; next: T23.0a–c (TASKS.md M23) in order; then stop for the PO (no direction session in this run). T21.9 only on an answer to 137.
+- Loop: `../.claude/workflows/xoxo-milestones.js`; M23's fixes T23.0a–c are done; next: the direction session (M23's scope), after the PO's answers below. T21.9 only on an answer to 137.
 - Manual runs: temp `HOME`/`XDG_*`/`TMPDIR` given to xoxo only (never to `uv`). With agent-tui, put the variables inside the command and type `echo $HOME` first. The suite is `tools/test.py -n auto` (`-m perf` serial); the 3.13 suite from `.venv-py313` (Conventions).
