@@ -266,7 +266,7 @@ Opened by the M22 review (2026-11-23). The fixes come first; what follows them i
 
 - [x] T23.0a The `$?` docs say what runs: `x = $(false)` raises; the interim in its own `[open]` section
 - [x] T23.0b `$PWD` is synced when xoxo reads it or starts a command
-- [ ] T23.0c `test_brace_alternatives` failed once under load: measure, make a failure readable
+- [x] T23.0c `test_brace_alternatives` failed once under load: measure, make a failure readable
 
 ### T23.0a The `$?` docs say what runs: `x = $(false)` raises; the interim in its own `[open]` section
 

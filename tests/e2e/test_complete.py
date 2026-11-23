@@ -96,9 +96,10 @@ def test_a_path_in_the_current_directory(complete) -> None:  # type: ignore[no-u
     (work / "my dir").mkdir()
     (work / ".hidden").write_text("")
     document = complete("xoxo-no-such-command ")
-    assert texts(document) == ["alpha.txt ", "'my dir/'"]
-    assert complete("xoxo-no-such-command my")["items"][0]["text"] == "'my dir/'"
-    assert document["context"]["kind"] == "CmdArg"
+    assert texts(document) == ["alpha.txt ", "'my dir/'"], document
+    document2 = complete("xoxo-no-such-command my")
+    assert document2["items"][0]["text"] == "'my dir/'", document2
+    assert document["context"]["kind"] == "CmdArg", document
 
 
 def test_an_environment_variable(complete) -> None:  # type: ignore[no-untyped-def]
@@ -160,19 +161,19 @@ def test_brace_alternatives(complete) -> None:  # type: ignore[no-untyped-def]
     (work / "src" / "compiler").mkdir()
     (work / "src" / "main.py").write_text("")
     document = complete("ls src/{co")
-    assert texts(document) == ["common/", "compiler/"]
-    assert document["context"]["brace_head"] == 4
-    assert texts(complete("ls src/{common,ma")) == ["main.py"]
-    assert texts(complete("ls {src/co")) == [
-        "src/common/",
-        "src/compiler/",
-    ]
+    assert texts(document) == ["common/", "compiler/"], document
+    assert document["context"]["brace_head"] == 4, document
+    document = complete("ls src/{common,ma")
+    assert texts(document) == ["main.py"], document
+    document = complete("ls {src/co")
+    assert texts(document) == ["src/common/", "src/compiler/"], document
     closed = complete("ls {a,b}/x")
     assert (texts(closed), closed["markers"]) == (
         [],
         ["paths: not completed after a closed `{…}`"],
-    )
+    ), closed
     # the buffer after inserting the first candidate: no space after a file
-    first = complete("ls src/{common,ma")["items"][0]
-    assert first["text"] == "main.py"
-    assert first["start"] == len("ls src/{common,")
+    document = complete("ls src/{common,ma")
+    first = document["items"][0]
+    assert first["text"] == "main.py", document
+    assert first["start"] == len("ls src/{common,"), document
