@@ -6,8 +6,8 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 
 ## State
 
-- M1–M21 are done and reviewed (M21 for T21.0a–c, T21.1–T21.7: accepted with fixes T22.0a–e, 2026-11-23). Next: T22.0a–e in order, then T21.10 and T21.11 (the PO's tasks of 2026-11-23, left in M21), then the direction session (M22's scope after the fixes is theirs).
-- Waiting on the PO, built with their interims meanwhile: 135 (a list alias in a pipeline is an error; list words literal; the session's namespace), 137 (a function alias alone on the main thread), 138 (the option names, `globfollow` on), 139 (no extended globs), 141 (the `[provisional]` tag), 142 (new: a builtin's name inside a user's alias of that name runs the builtin; T22.0a builds the interim). T21.8 and T21.9 run only on an answer. Older: decisions 85, 67 and `uv run python tools/gen_docs.py --pending`.
+- M1–M22 are done and reviewed (M22 for T22.0a–e, T21.10, T21.11: accepted with fixes T23.0a–c, 2026-11-23). Next: T23.0a–c in order, then stop for the PO: M23's scope after the fixes is the direction session's.
+- The PO confirmed decisions 139 (no extended globs: T21.8 is not built) and 141 (the `[provisional]` tag) on 2026-11-23. Waiting on the PO, built with their interims meanwhile: 135 (a list alias in a pipeline is an error; list words literal; the session's namespace), 137 (a function alias alone on the main thread), 138 (the option names, `globfollow` on), 142 (a builtin's name inside a user's alias of that name runs the builtin), 143 (new: `on_chdir` not fired by the `$PWD` sync), 144 (new: `$?` after a Python statement that ran commands). T21.9 runs only on an answer. Older: decisions 85, 67 and `uv run python tools/gen_docs.py --pending`.
 
 ## Conventions for implementers
 
@@ -34,7 +34,8 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 | | Milestone | Goal | Exit criteria |
 |---|---|---|---|
 | M21 | The M20 fixes; the PO's notes of 2026-11-22: `)` in `![`, bash globs, aliases | T21.0a–c (done). T21.1: `)` inside `![` is "unexpected `)`" at the `)`. T21.2: globbing through wcmatch, bash's classes in the scanner and the matcher, `globfollow`, `dotglob`, `nocaseglob`. T21.3–T21.6: string aliases as xoxo U (command, pipeline, list), `alias`/`unalias`, function aliases on the main thread when alone (S§13.1, A§10.8). T21.7: docs and the milestone's end. | The rows of each task pass; `source-xoxo` of a file of bash aliases defines them all (T21.5's e2e row); `xoxo -c 'echo [[:upper:]]*'` matches bash; the suite on 3.14 with no warnings summary, the 3.13 suite, seeds 1–6, `-m perf`; `tools/gen_docs.py --pending` lists the new rows. |
-| M22 | The M21 review's fixes; scope after them: the direction session | T22.0a: a user's alias named like a builtin, or calling its own name, runs it once and reaches the builtin. T22.0b: `which` of a text alias. T22.0c: function alias tracebacks without xonsh's frames. T22.0d: `aliases \| {…}` compiles its strings. T22.0e: a function alias with `&` keeps its output. | The rows of each task pass; the suite on 3.14 with no warnings summary; the 3.13 suite in the last fix task. |
+| M22 | The M21 review's fixes, then the PO's T21.10 and T21.11 (left in M21's list) | T22.0a: a user's alias named like a builtin, or calling its own name, runs it once and reaches the builtin. T22.0b: `which` of a text alias. T22.0c: function alias tracebacks without xonsh's frames. T22.0d: `aliases \| {…}` compiles its strings. T22.0e: a function alias with `&` keeps its output. T21.10: `$PWD` follows the real directory. T21.11: a Python statement resets `$?`. | The rows of each task pass; the suite on 3.14 with no warnings summary; the 3.13 suite in the last fix task. |
+| M23 | The M22 review's fixes; scope after them: the direction session | T23.0a: the `$?` docs say what runs (`x = $(false)` raises), the interim in its own `[open]` section. T23.0b: `$PWD` is synced when xoxo reads it or starts a command, not only at the prompt. T23.0c: `test_brace_alternatives` failed once under load. | The rows of each task pass; the suite on 3.14 with no warnings summary; the 3.13 suite in the last fix task. |
 
 ## M21
 
@@ -49,7 +50,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 - [x] T21.5 `alias` and `unalias`
 - [x] T21.6 Function aliases on the main thread when alone
 - [x] T21.7 M21's end: the docs, the PO's rows, the checks
-- [ ] T21.8 Extended globs (only if the PO picks decision 139 (b))
+- [ ] T21.8 Extended globs: not built (the PO confirmed decision 139, 2026-11-23: no extended globs)
 - [ ] T21.9 A function stage's commands follow its streams (only if the PO picks decision 137 (c))
 - [x] T21.10 `$PWD` follows the real directory
 - [x] T21.11 A P statement that ends normally resets `$?`
@@ -151,14 +152,9 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 - **Refs**: AGENTS.md (docs rules), A§16.1.
 - **Pitfalls**: `docs/differences_from_xonsh.md` and `.html` are generated: edit the toml only.
 
-### T21.8 Extended globs (only if the PO picks decision 139 (b))
+### T21.8 Extended globs (not built)
 
-- **Concern**: decision 139 (b): `?(…)`, `*(…)`, `+(…)`, `!(…)` in a word are extended globs, always (no option), `@(…)` stays Python.
-- **Files**: to be detailed after the answer: `syntax.scan_u` (a frame for the group: `|` is an alternative, nesting), `syntax.nodes` (a glob part), `syntax.highlight`, `completion.analyze_u` (no completion inside), `runtime.expand` (`EXTGLOB`), `compiler.bash_forms` (the `@(a|b)` hint now says `+(a|b)` or braces), SPEC §5.1, §6.4.
-- **Start**: only on the PO's answer.
-- **Done**: to be written with the answer (rows: `ls !(*.txt)`, `echo *.+(py|md)`, `?(a|b)c`; `!(make)` at a statement start stays a Job).
-- **Refs**: decisions 113, 139.
-- **Pitfalls**: rule 1: nothing in the scan may depend on `config`.
+The PO confirmed decision 139 on 2026-11-23: no extended globs, no option. The plan for (b) is in git (the M21 review's TASKS.md).
 
 ### T21.9 A function stage's commands follow its streams (only if the PO picks decision 137 (c))
 
@@ -176,8 +172,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 - **Start**: after T21.7 (or any time: it touches no file of T21.4–T21.6 but `xonsh_builtins.py`).
 - **Done**:
   1. `sync_pwd()`: if `$PWD` is not an absolute path naming the same directory as `os.getcwd()` (`os.path.samefile`; an `OSError` counts as not the same), `$PWD` becomes `os.getcwd()`; else it is left as is (it keeps its symlinks). `$OLDPWD` is not touched, `on_chdir` is not fired (to decide: fire it with the old `$PWD`, since xontribs and starship-like tools load state on it; interim: not fired).
-  2. It runs before `cd`, `pushd`, `popd` and `dirs` (in their wrappers) and before the prompt is drawn. Rows: `os.chdir(d)` then `cd sub` lands in `d/sub`; then `$PWD` is `d/sub`; a `cd` through a symlink keeps the symlink in `$PWD` (no regression); a removed cwd leaves `$PWD` as is (bash prints it).
-  2b. A function alias that calls `os.chdir` runs on the main thread since T21.6 (`def mkcd(args): os.makedirs(args[0]); os.chdir(args[0])`, `aliases["mkcd"] = mkcd`): after `mkcd d`, `cd sub` lands in `d/sub` and `$PWD` names `d` at the next prompt (a row).
+  2. It runs before `cd`, `pushd`, `popd` and `dirs` (in their wrappers) and before the prompt is drawn. Rows: `os.chdir(d)` then `cd sub` lands in `d/sub`; then `$PWD` is `d/sub`; a `cd` through a symlink keeps the symlink in `$PWD` (no regression); a removed cwd leaves `$PWD` as is (bash prints it). 2b. A function alias that calls `os.chdir` runs on the main thread since T21.6 (`def mkcd(args): os.makedirs(args[0]); os.chdir(args[0])`, `aliases["mkcd"] = mkcd`): after `mkcd d`, `cd sub` lands in `d/sub` and `$PWD` names `d` at the next prompt (a row).
   3. `XonshBackend.chdir` (the subshell restore) keeps the logical path: it sets `$PWD` to the saved `$PWD` when that names the directory it went back to, not `os.getcwd()`. Row: in a symlinked directory, `$PWD` is the same after `( cd / )` and after `$(cd /)`.
 - **Refs**: S§4.4 (subshells restore the directory), A§10.3.
 - **Pitfalls**: the check runs per prompt: one `stat` of each path, no `realpath` walk of a slow network mount on every key (it is not on the completion path; `interpreter/sources.py` already uses `os.getcwd()`).
@@ -189,7 +184,7 @@ Reference: `ARCHITECTURE.md` (cited as "A§n"). Language: `SPEC.md` (cited as "S
 - **Start**: after T21.7.
 - **Done**:
   1. A top-level statement whose root is P and that ends without an exception sets `$?` to `<returncode=0>` once it has ended, so `false` then `print($?)` prints the failure and only then resets it. A statement whose root is U (a list, `$ L`) sets `$?` as today. An exception keeps today's rule (`_status_after`).
-  2. To decide with the PO (interim in parentheses): a P statement that runs commands inside (`x = $(false)`: bash gives 1 for `x=$(false)`; interim: 0, the statement succeeded); a compound P statement (`if $ false: pass`, `for`, `def`: bash gives the status of the last command run in it, 0 for `if false; then :; fi`; interim: 0); scripts (interim: the same rule, so a script whose last statement is P exits 0, as bash's last command does).
+  2. To decide with the PO (interim in parentheses): a P statement that runs commands inside and does not raise (`r = ![false]`; interim: 0, the statement succeeded; `x = $(false)` raises, so it keeps its status: corrected by the M22 review); a compound P statement (`if $ false: pass`, `for`, `def`: bash gives the status of the last command run in it, 0 for `if false; then :; fi`; interim: 0); scripts (interim: the same rule, so a script whose last statement is P exits 0, as bash's last command does).
   3. Rows: at the prompt, `false` then `x = 1` gives `rtn=0` to `on_postcommand` and `$?.returncode == 0`; `false` then `true && @ x` keeps the U rule; `xoxo -c 'false\nx = 1'` exits 0; `xoxo -c 'x = 1\nfalse'` exits 1.
 - **Refs**: S§9.2 (`$?` at the prompt), S§9.3 (what is a P root), `_status_after` in `interpreter/execute.py` (the rule for exceptions).
 - **Pitfalls**: the reset must be outside the statement (after it), not at its start, or `print($?)` would print 0. `$LAST_RETURN_CODE` follows `$?`. A list alias or a function alias run alone (`Ops._run_group`, T21.4/T21.6) is a U command: it sets `$?` itself, as today; `aliases["f"] = f` is a P statement and resets it.
@@ -264,3 +259,48 @@ Opened by the M21 review (2026-11-23). The fixes come first; what follows them i
   3. Ruff, mypy, the suite, the 3.13 suite (the last fix task).
 - **Refs**: A§10.6, A§10.8, decision 137; xonsh's `procs/pipelines.py` (`CommandPipeline`, `end`, `_end`), `procs/proxies.py` (`ProcProxyThread`), read only.
 - **Pitfalls**: a background job's output must not wait for `jobs` or for the next prompt to appear, and must not end up in a temp file that is removed with the job.
+
+## M23
+
+Opened by the M22 review (2026-11-23). The fixes come first; what follows them is the direction session's (the PO stops the run after the fixes). Each fix is one concern, one commit (`T23.0x: <title>`), with ruff, mypy and the suite; the last one also runs the 3.13 suite.
+
+- [ ] T23.0a The `$?` docs say what runs: `x = $(false)` raises; the interim in its own `[open]` section
+- [ ] T23.0b `$PWD` is synced when xoxo reads it or starts a command
+- [ ] T23.0c `test_brace_alternatives` failed once under load: measure, make a failure readable
+
+### T23.0a The `$?` docs say what runs: `x = $(false)` raises; the interim in its own `[open]` section
+
+- **Concern**: decision 144. T21.11's SPEC §6.1 paragraph and `docs/language.md` say `x = $(false)` gives `$?` 0. It does not: `$(…)` raises when its command fails (S§9.2, `docs/language.md` "A failing command"), so the statement ends with an exception and `$?` is 1 (checked by the review: `x = $(false)` then `echo $?` prints `1` at the prompt; with `-c` the script stops, status 1). The interim's real cases are a statement that ran commands that did not raise: `r = ![false]`, `if $ false: …`, a `try` that caught a failed `$(…)`. Also, the interim sits inline in `### The result [PO]` as a `` `[open]` `` word, which `tools/gen_docs.py --pending` cannot list. And the row `(["false", "$ true && @ x"], 1)` of `AFTER_P_STATEMENT` passes only because the fake's second status makes `true` fail: with `true` succeeding, `@ x` would be a `NameError`.
+- **Files**: `project/SPEC.md` §6.1 (the paragraph T21.11 added), `docs/language.md` ("The result", a new section in "Failures"), `tests/interpreter/test_execute.py` (`AFTER_P_STATEMENT`), `tests/e2e/test_scripts.py` (`COMMANDS`).
+- **Start**: first of M23.
+- **Done**:
+  1. SPEC §6.1: the interim sentence gives `r = ![false]`, `if $ false: pass` and a `try` that caught a failed `$(…)` as the cases that give 0, says that `x = $(false)` raises and so keeps the failure, and cites decision 144. The rest of the paragraph stays.
+  2. `docs/language.md`: "The result [PO]" keeps the rule (a Python statement that ends normally resets `$?`: `false` then `x = 1`; a script whose last statement is Python exits 0) without the `[open]` sentence. A new section `` ### `$?` after a Python statement that ran commands [open] ``, right after `` ### `$?` after an error at the prompt [open] ``, gives the interim with its three examples, says `x = $(false)` keeps the failure, and names the option and decision 144. `uv run python tools/gen_docs.py --pending` lists it with `#144`.
+  3. Rows: `AFTER_P_STATEMENT` gains a failing capture `x = $(false)` → 1 (an exception: `_status_after`) and `r = ![false]` → 0; the `$ true && @ x` row becomes one whose statements all run as written (`x = 1` first, and a fake where `true` succeeds, status 0; or `$ false && @ x` with status 1 and a comment that says `@ x` is not reached). e2e: `x = $(false)` alone as a script → status 1.
+  4. Ruff, mypy, the suite.
+- **Refs**: S§6.1, S§9.2, decisions 67, 144; T21.11.
+
+### T23.0b `$PWD` is synced when xoxo reads it or starts a command
+
+- **Concern**: decision 143. T21.10 syncs `$PWD` before the prompt and in the `cd`, `pushd`, `popd`, `dirs` wrappers only. In a script, and inside one input at the prompt, what follows a bare `os.chdir` reads a stale `$PWD`: `xoxo -c $'import os\nos.chdir("/tmp")\necho $PWD'` prints the start directory (checked by the review; `pwd` prints `/tmp`). A child gets the stale value too (`printenv PWD`; `sh` and `bash` check `$PWD` themselves, most programs do not). Also: no row fails if `Repl.run` stops calling `sync_pwd` (every e2e row goes through `cd`), and `FakeBackend.sync_pwd` is not the real rule (no `isabs`; a removed cwd makes `os.getcwd()` raise).
+- **Files**: `src/xoxo/runtime/ops.py` (`_ExpansionEnv.env_str`, `Ops.env`, `Ops.run`, `Ops.start`, `Ops.feed`), `tests/fakes.py` (`FakeBackend.sync_pwd`), `tests/runtime/test_ops.py`, `tests/repl/test_hooks.py` (or the module with `Repl.run`'s rows), `tests/e2e/test_scripts.py`, `docs/builtin_unix_commands.md` (`cd`), `project/ARCHITECTURE.md` §10.6 (the `sync_pwd` row).
+- **Start**: after T23.0a.
+- **Done**:
+  1. `Ops` calls `self._session.backend.sync_pwd()`: in `_ExpansionEnv.env_str` when the name is `PWD` (a word reads `$PWD`); in the `Ops.env` property (Python code reads or writes `$NAME`: the name is not known there, so for every name; one `getcwd` and two `stat`s, and execution speed is not a budget); and before a pipeline starts in `run`, `start` and `feed` (the child's environment). No other caller: completion and the LSP read no `Ops`.
+  2. `FakeBackend.sync_pwd` follows `xonsh_builtins.sync_pwd`'s rule (`isabs`, `os.getcwd()`'s `OSError` keeps `$PWD`) and counts its calls in a public attribute.
+  3. Rows: e2e scripts `import os` + `os.makedirs("d")` + `os.chdir("d")`, then each of `basename $PWD`, `@ print(os.path.basename($PWD))`, `printenv PWD | xargs basename` → `d`; `for n in ["a", "b"]: os.makedirs(n); os.chdir(n); $ basename $PWD` → `a`, `b`. A unit row in `tests/runtime/test_ops.py`: `Ops.word` of `$PWD` after `os.chdir` gives the new directory (FakeBackend). A REPL row: an input that runs `os.chdir(d)`, then the fake's count (or `$PWD`) shows `sync_pwd` ran before the next prompt; the row fails when the call in `Repl.run` is removed (check by removing it once).
+  4. `docs/builtin_unix_commands.md` (`cd`): `$PWD` is set from the real directory when xoxo reads it, starts a command, draws the prompt, or runs `cd`, `pushd`, `popd`, `dirs`. A§10.6's `sync_pwd` row says the same.
+  5. Ruff, mypy, the suite.
+- **Refs**: A§10.5, A§10.6, decision 143; T21.10.
+- **Pitfalls**: `$PWD = "/x"` in Python goes through `Ops.env` too: the sync runs first, then the assignment wins (a row). `sync_pwd` writes `XSH.env`: main thread only; never from a completion or LSP thread. `@.env["PWD"]` reads the backend directly and is not synced: leave it (say so in the A§10.6 row).
+
+### T23.0c `test_brace_alternatives` failed once under load: measure, make a failure readable
+
+- **Concern**: the T21.11 implementer saw `tests/e2e/test_complete.py::test_brace_alternatives` fail once in a full `-n auto` run; it passed alone and in the next full run, and its failure text was not kept. The review ran the file 25 times with `-n 8` beside the 3.13 suite and seeds 1–2: no failure. Path completion has no deadline (`config.completion_timeout` is jedi's and carapace's), so the cause is unknown; the row's assertions compare item lists only, so a failure would not show the markers or the context.
+- **Files**: `tests/e2e/test_complete.py`.
+- **Start**: after T23.0b (independent of it).
+- **Done**:
+  1. Each assertion of `test_brace_alternatives` (and of the file's other path rows) carries the whole document as its message (`assert …, document`), so a failure shows the markers, the context and the items.
+  2. The measurement of Conventions "Flaky tests": the row in a loop of 50 under load (a full `tools/test.py -n auto` started beside it, restarted when it ends). If it fails, the cause and its fix go in this commit, with the failing document in the body; if not, the body gives the count and the load, and the task closes.
+  3. Ruff, mypy, the suite, the 3.13 suite (the last fix task).
+- **Refs**: Conventions "Flaky tests", `project/skills/xoxo-testing`.

@@ -1,6 +1,6 @@
 # xoxo documentation
 
-- [language.md](language.md): the two modes, commands, capturing, chains, failures, blocks.
+- [language.md](language.md): the two modes, commands, globs, capturing, chains, failures, blocks.
 - [interactive.md](interactive.md): the prompt, history and atuin, completion, highlighting, jobs.
 - [keys.md](keys.md): every key xoxo binds, in one table.
 - [config.md](config.md): the rc file and every `config` setting.
