@@ -1,0 +1,42 @@
+project/STATUS.md
+  h_96cd7f7b70c4c3 19
+AGENTS.md
+  h_96cd7f7b70c4c3 10,12
+README.md
+  h_96cd7f7b70c4c3 44
+docs/README.md
+  h_96cd7f7b70c4c3 8
+docs/builtin_unix_commands.md
+  h_96cd7f7b70c4c3 201
+docs/differences_from_xonsh.g.md
+  h_96cd7f7b70c4c3 3
+docs/differences_from_xonsh.toml
+  h_96cd7f7b70c4c3 3
+project/ARCHITECTURE.md
+  h_96cd7f7b70c4c3 105,1535,1539-1540,1740
+project/SPEC.md
+  h_96cd7f7b70c4c3 478
+project/TASKS.md
+  h_96cd7f7b70c4c3 153
+project/architecture/decisions.md
+  h_96cd7f7b70c4c3 111
+src/xoxo/lsp/server.py
+  h_96cd7f7b70c4c3 16,41,157-184
+tests/lsp/test_options.py
+  h_96cd7f7b70c4c3 1-26
+tests/test_docs.py
+  h_96cd7f7b70c4c3 103
+tools/gen_docs.py
+  h_96cd7f7b70c4c3 3,22,121,168,212,418-419
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d69339f901eb7f8c8d73a188c115dab4844eff3e",
+  "prompts": {},
+  "humans": {
+    "h_96cd7f7b70c4c3": {
+      "author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
