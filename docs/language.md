@@ -33,6 +33,9 @@ Reference: [model](language_reference.md#model), [statements](language_reference
 
 `;` separates statements. The next one starts in the mode of the previous one: `@ x = 3; x + 1` is Python throughout, `ls; cd src` is Unix throughout.
 
+    echo a; echo b            # Unix throughout
+    @ x = 3; x + 1            # Python throughout: shows 4
+
 ## Commands
 
 ### Words and quotes
@@ -41,6 +44,8 @@ Words follow bash. `'…'` is literal; `"…"` expands `$NAME`, `${NAME}`, `$?`,
 
     echo "Hello $USER" '$USER' ~/src/*.py
     rg \bfoo\b src
+    echo ${NOPE:-default}     # prints default; plain $NOPE is an error: xoxo: $NOPE is not set
+    echo {1..5} f{,.bak}      # prints 1 2 3 4 5 f f.bak
 
 Reference: [words](language_reference.md#words).
 
@@ -50,6 +55,7 @@ Unquoted `( ) [ ] { }` come in pairs within their command, as in xonsh: `echo }`
 
     find . -name '*.orig' -exec rm {} \;
     [ -f x ] && echo HEAD@{1} *.[ch]
+    echo }                    # error: unmatched `}`, with the hint: quote it or escape it: `\}`
 
 Reference: [parts of a word](language_reference.md#parts).
 
@@ -59,6 +65,7 @@ Reference: [parts of a word](language_reference.md#parts).
 
     echo "wip @(n + 1)"
     rm @($(fd -e pyc).splitlines())
+    echo @("x*y")             # prints x*y: the value is not globbed
 
 Reference: [conversions](language_reference.md#value-to-arguments).
 
@@ -67,6 +74,8 @@ Reference: [conversions](language_reference.md#value-to-arguments).
 `NAME=value cmd` sets a variable for that command. In Python, `$NAME` reads and assigns the environment.
 
     EDITOR=vim git rebase -i HEAD~3
+    FOO=bar sh -c 'echo $FOO'     # prints bar
+    echo ${FOO:-unset}            # prints unset: it was set for that command only
     $PATH.append("/opt/bin")
 
 ### Redirections
@@ -75,6 +84,8 @@ bash's: `< > >> 2> 2>> &> &>> 2>&1 1>&2 <<<`. xonsh's `e>` family is an error th
 
     make 2> err.log
     (cd src && make) > build.log
+    echo a > o.txt; echo b >> o.txt; cat o.txt    # prints a, then b
+    cat <<< hi                                      # prints hi
 
 Reference: [redirections](language_reference.md#redirections).
 
@@ -85,12 +96,18 @@ Reference: [redirections](language_reference.md#redirections).
 In an unquoted word, `*`, `?`, `[…]` and `**` expand to the paths that match, sorted. A class reads as bash reads it: `[abc]`, `[a-z]`, `[!a]` or `[^a]` (not `a`), `[]a]` (a `]` first is a member), the POSIX classes `[[:alpha:]]`, `[[:upper:]]`, `[[:alpha:][:digit:]]`; `/` is never in a class. `**` matches any number of directories (`src/**/*.py`), with no option to turn on. A name that starts with `.` matches only a pattern that starts with `.` (see `dotglob` below). Only glob characters typed in the source are active: a quoted or escaped `*` is literal, and the value of a `$NAME`, `$(…)` or `@(…)` is never globbed (`@("x*y")` names the file `x*y`). A glob as the command name is an error.
 
     ls src/**/*.py [[:upper:]]* '*literal*' rm @(name)*.bak
+    ls [!a]*.py               # the .py files that do not start with a
 
 Reference: [parts of a word](language_reference.md#parts), [expansion](language_reference.md#expansion).
 
 ### A glob with no match
 
 It is an error, as an unset variable is: `echo *.nomatch` stops with `no match for '*.nomatch'`. `config.failglob = False` (or `shopt -u failglob`) passes the pattern as typed, as bash does. In a word with braces, a glob with no match is dropped and the word fails only when none matches: `ls *.{py,md}` with no `.md` file lists the `.py` files.
+
+    echo *.nomatch            # error, $? is 1: xoxo: no match for '*.nomatch'
+    ls *.{py,nomatch}         # lists the .py files
+    shopt -u failglob
+    echo *.nomatch            # prints *.nomatch
 
 ### Glob options
 
@@ -101,9 +118,16 @@ Four `config` fields, also set with `shopt -s NAME` and `shopt -u NAME` (see [co
 - `dotglob` (off): globs also match names that start with `.`, never `.` and `..`.
 - `nocaseglob` (off): globs ignore case.
 
+    shopt -s dotglob
+    echo *                    # also lists .hidden, not . or ..
+
 ### No extended globs
 
 bash's `extglob` patterns (`?(…)`, `*(…)`, `+(…)`, `@(…)`, `!(…)`) do not exist, and no option turns them on: an option cannot change how a line is read, and `@(…)` is Python (decision 139, confirmed 2026-11-23). `ls *.@(py|md)` fails with a hint. Write `*.{py,md}`, a glob per pattern, or `Path.glob` in Python.
+
+    ls *.@(py|md)
+    NameError: name 'py' is not defined
+    hint: xoxo has no extended globs, and `@(…)` is Python: use braces (`*.{py,md}`), one glob per pattern, or `Path.glob`
 
 ### Globs in bash, zsh and xonsh
 
@@ -139,6 +163,8 @@ As in bash: `|` and `|&` pipe, `&&` and `||` chain on the status, `!` negates. I
 
     test -d build || mkdir build && cd build
     make && @ notify()
+    echo hi | tr a-z A-Z      # prints HI
+    ! false && echo negated   # prints negated
 
 Reference: [expressions](language_reference.md#expressions).
 
@@ -146,8 +172,9 @@ Reference: [expressions](language_reference.md#expressions).
 
 `|>` feeds a command's output, as text, to a Python function; `|$` feeds a Python value to a command's stdin; `<|` is the same with the command on the left. A leading `.` calls a method.
 
-    ls -la |> .splitlines() |> len
-    @ [1, 2, 3] |> json.dumps |$ cat
+    ls -la |> .splitlines() |> len        # shows the number of lines
+    import json
+    @ [1, 2, 3] |> json.dumps |$ cat      # prints [1, 2, 3]
     jq '.[] | .name' <| json.dumps(rows)
 
 Reference: [the function side](language_reference.md#the-function-side-of--and-).
@@ -158,12 +185,14 @@ Reference: [the function side](language_reference.md#the-function-side-of--and-)
 
     (cd src && make)
     root = $(cd @(d) && git rev-parse --show-toplevel)
+    (cd src && pwd); pwd      # prints .../src, then the directory we were in
 
 `{ … }` and `${ … }` are the same without the subshell, as in bash: a `cd` inside stays, `exit` leaves the shell. `{` is a word followed by a space; the `}` that matches it closes, so the `;` before it is optional. `${ … }` is a value, like `$(…)`: the word goes on after its `}`.
 
     { make; make test } > build.log
     here = ${ cd src; pwd }
     echo "${ git rev-parse --short HEAD }-dirty"
+    { cd src; pwd }; pwd      # the `cd` stays: .../src twice
 
 In a block, where Python is the default, a line starting with `{` or `(` is Python: write `$ { … }`.
 
@@ -183,6 +212,9 @@ What a command does with its output depends on the form around it.
 Flags right after the bracket choose what is captured: `-o` stdout, `-e` stderr, a capital removes. `![-oe cmd]` keeps both; `$(-e cmd)` is both streams as text. `$(…)` and `![…]` take several commands, separated by `;` or newlines; `&` and `!(…)` take one pipeline only.
 
     r = ![-oe sh -c 'echo out; echo err >&2; exit 1']
+    @ r                       # shows <returncode=1 err='err'>
+    j = !(sleep 0.2)
+    @ j.wait()                # shows <returncode=0>
 
 Reference: [running and capturing](language_reference.md#running-and-capturing).
 
@@ -192,6 +224,9 @@ A `Result` has `.returncode`, `.pipestatus`, `.out` and `.err` (an error when th
 
     if not r: print(r.err)
     echo "status: $?"
+    false
+    @ $?                      # shows <returncode=1>
+    @ r.err                   # shows 'err\n'
 
 Reference: [truth](language_reference.md#truth).
 
@@ -203,7 +238,7 @@ At the prompt a failure sets `$?` and nothing is raised. In a script, a statemen
 
     from xoxo import CommandError
     try: x = $(false)
-    except CommandError as e: print(e.returncode)
+    except CommandError as e: print(e.returncode)      # prints 1
 
 A script stopped by a failure exits with that command's status; a signal `n` gives `128 + n`. Reference: [failure of a command](language_reference.md#failure-of-a-command).
 
@@ -211,13 +246,20 @@ A script stopped by a failure exits with that command's status; a signal `n` giv
 
 Status 127 and one line, `xoxo: NAME: command not found`, as in bash. A Python name typed alone adds a hint: `x` runs a command, `@ x` shows the value.
 
+    nosuch
+    xoxo: nosuch: command not found
+    @ $?                      # shows <returncode=127>
+
 ### `$?` after an error at the prompt
 
 A Python error (`1/0`) sets `$?` to `<returncode=1>`; a syntax error leaves it alone.
 
+    @ 1/0                     # a traceback ending in ZeroDivisionError: division by zero
+    @ $?                      # shows <returncode=1>
+
 ### `$?` after a Python statement that ran commands
 
-A Python statement that ran commands without raising resets `$?` to success like any other, scripts included: `r = ![false]`, `if $ false: pass`, and a `try` that caught a failed `$(…)` all leave `$?` at 0. `x = $(false)` is not one of them: it raises, so the statement keeps the failure (`$?` is 1; a script stops with status 1).
+A Python statement that ran commands without raising resets `$?` to success like any other, scripts included: `r = ![false]`, `if $ false: pass`, and a `try` that caught a failed `$(…)` all leave `$?` at 0 (`false` then `x = 1` then `@ $?` shows `<returncode=0>`). `x = $(false)` is not one of them: it raises, so the statement keeps the failure (`$?` is 1; a script stops with status 1).
 
 ## Python side
 
@@ -250,7 +292,9 @@ Reference: [the session object](language_reference.md#the-session-object-).
 
 At the prompt a Python expression that is not `None` is displayed; a command shows its own output instead.
 
-    @ 2 ** 10
+    @ 2 ** 10                 # shows 1024
+    @ $(ls).split()[0].upper()   # shows 'A.PY' when a.py is the first file
+    ls                        # shows ls's own output, not a value
 
 Reference: [display](language_reference.md#display).
 
@@ -267,7 +311,9 @@ After a colon the mode is Python, so a command there needs `$ `. Reference: [one
 
 A `$ ` command that follows Python code on its line (a header, a colon, an operand) takes the rest of the line, so a word that Python could read as the rest of the line (`and`, `or`, `not`, `in`, `is`, `if`, `else`, `elif`, `except`, `except*`, `finally`, `as`) would be an argument. It is an error instead: quote the word or write the command as `![…]`. Other keywords stay words (`if a: $ type ls`).
 
-    if $ echo and True: print(1)     # error: `and` in a `$ ` command
+    if $ echo and True: print(1)
+    xoxo: `and` cannot be used unquoted in a `$ ` command that follows Python code on its line
+    hint: quote it, or write the command as `![…]`
     if a: ![make] else: print("no")
 
 Reference: [where things end](language_reference.md#where-things-end).

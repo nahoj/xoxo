@@ -32,6 +32,10 @@ The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`
 
 The `bool` fields can be read and set with the builtin [`shopt`](builtin_unix_commands.md#shopt).
 
+    shopt -s dotglob
+    shopt dotglob             # prints "dotglob", a tab, "on"
+    config.failglob = False   # the same as shopt -u failglob
+
 ### Style classes
 
 `config.style` overrides the default colors (ANSI color names, no backgrounds) of these classes: `u.command`, `u.word`, `u.string`, `u.escape`, `u.variable`, `u.operator`, `u.redirect`, `u.assign`, `p.keyword`, `p.builtin`, `p.number`, `p.string`, `p.operator`, `p.name`, `p.variable`, `sigil`, `form`, `pipe`, `comment` and `error`. A mode alone (`xoxo.u`, `xoxo.p`) tints all of its classes.

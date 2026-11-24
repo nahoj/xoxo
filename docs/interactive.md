@@ -9,6 +9,7 @@ What the prompt does. The keys are in [keys.md](keys.md), the settings in [confi
 The default prompt is `xoxo$ `. `config.prompt` is a string, or a function that returns text (ANSI escapes allowed); commands the function runs do not change `$?`.
 
     config.prompt = lambda: $(starship prompt --status=@($?.returncode))
+    config.prompt = "> "      # a fixed prompt
 
 ### The rc file
 
@@ -33,9 +34,14 @@ History is prompt_toolkit's own: a file at `$XDG_STATE_HOME/xoxo/history` (`~/.l
 
 An input that starts with a space or a tab runs as without it and is not stored in xoxo's history (bash's `HISTCONTROL=ignorespace`). A block typed after the space keeps its shape: the indentation common to its lines is dropped. The input is still given to the events below as typed, as xonsh does; atuin itself skips it.
 
+    ␣echo secret              # runs, prints secret, and is not in the history file
+
 ### The grey suggestion and Up
 
 The most recent entry that starts with what you typed shows in grey. Right takes it all, Alt+Right or Ctrl+Right one word. Up and Down with text typed walk the entries that start with it.
+
+    git status -sb⏎
+    gi                        # grey after the cursor: `t status -sb`; Right takes it
 
 ### atuin
 
@@ -52,7 +58,11 @@ Every input then goes to atuin with its status and duration, and ^R is atuin's s
 
 `config.before_command` and `config.after_command` are lists of functions called around each input the prompt runs (not scripts, `-c` or the rc file). A hook that raises prints one line; `$?` is not changed by hooks.
 
+    from xoxo.config import config
+    config.before_command.append(lambda text: print("before:", text.strip()))
     config.after_command.append(lambda text, status, seconds: print(f"{seconds:.1f}s"))
+
+With these in the rc file, `echo hi` prints `before: echo hi`, `hi`, then `0.0s`.
 
 The prompt also fires three of xonsh's events: `on_precommand` (`cmd`, the input with its newline) before the input runs, `on_postcommand` (`cmd`, `rtn`, `out`, `ts`) after it, and `on_ptk_create` once when the prompt is built (`prompter`, `history`, `completer`, `bindings`: keys added to `bindings` apply). Order: `before_command`, `on_precommand`, the input, `on_postcommand`, `after_command`. xonsh's runtime under xoxo still fires its own events, in scripts too (`on_chdir`, `on_envvar_new`, `on_envvar_change`, `on_pre_spec_run`, `on_post_spec_run`); the other events of xonsh's shell (`on_pre_prompt`, `on_post_prompt`, `on_transform_command`, `on_command_not_found`, `on_post_init`, `on_exit`, …) are never fired: a handler for one registers and never runs. `exit` typed at the prompt still fires `on_postcommand` (xonsh skips it), so atuin records its end. A handler that raises is xonsh's warning (the error and "Exception raised in event handler; ignored."), and the input runs.
 
@@ -102,5 +112,8 @@ The line is colored as you type, by what it is: Unix command, word, string, vari
 `cmd &` prints `[1] PID` and, before a later prompt, `[1]+  Done  cmd`. ^Z stops the foreground job. `jobs`, `fg` and `bg` print bash's lines and take `%N`, `%+`, `%-`. `fg` returns the job's status; ^D with stopped jobs warns once.
 
     sleep 30 &
+    [1] 2206716
     jobs
+    [1]+  Running                 sleep 30 &
     fg %1
+    sleep 30
