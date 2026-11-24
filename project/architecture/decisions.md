@@ -1213,3 +1213,11 @@ Options: an `int` (then `if $?:` would mean failure, the opposite of `if $ cmd:`
 Why: `if $?:` means success, as `if $ cmd:` does; a comparison with an `int` is where the two readings of a status collide, so it fails loudly.
 
 Refs: `docs/language_reference.md`, The Python side (SPEC §6.1, removed in T24.7b), decision 30. By: an agent, from the spec.
+
+## 150. Left out of the language, and not specified on purpose
+
+Left out, none needed by the design: a `glob()` helper or a word-list form for P, a `lines` helper, `$'…'`, process substitution `<(…)`, streaming P stages, path literals, groups as stages of a pipeline, captures in the middle of a pipeline. A short form for an env var that holds a command with arguments (`$EDITOR`, OPEN-M) is not given either: `@(shlex.split($EDITOR))` says it (decision 19). The order in which the commands of a pipeline start is not specified, so a runtime that starts them one by one, each connected to the previous, would also conform; the xonsh backend gives its whole pipeline to xonsh at once (decision 1). `Job` is not awaitable: the language waits implicitly, so code that runs commands is ordinary synchronous Python (the spec's `await job` was never built). Builtins (`cd`, `exit`, …), job control, history, the prompt and the error-raising options belong to the runtime and have no syntax.
+
+Why: each is a feature to add when someone needs it, compatible with the grammar; none changes what exists.
+
+Refs: SPEC §13 and §15 (removed in T24.7c), `docs/language_reference.md`, Not included. By: an agent, from the spec.

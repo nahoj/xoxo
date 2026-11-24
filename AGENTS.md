@@ -12,7 +12,7 @@ One home per kind of fact. Do not copy a fact into a second place: point to its 
 - What comes next: `project/TASKS.md`. A task's text is deleted once it is done, reviewed and fixed; git keeps it.
 - How to work (testing, perf, review, hands-on): `project/skills/`. Skills never restate behaviour.
 
-Not homes: `project/SPEC.md` and most of `project/ARCHITECTURE.md` predate this rule and are being emptied into the homes above (TASKS.md, M24); do not add to them. `project/notes/`: dated studies and the PO's notes, snapshots that are not kept up to date. `project/STATUS.md`: temporary.
+Not a home: most of `project/ARCHITECTURE.md` predates this rule and is being emptied into the homes above (TASKS.md, M24); do not add to them. `project/notes/`: dated studies and the PO's notes, snapshots that are not kept up to date. `project/STATUS.md`: temporary.
 
 Who decided something is recorded in the decisions log ("By:"). Nothing waits for the PO by default: a choice an agent made stands until someone revisits it. Ask the PO only for choices that are theirs (meaning of the language, user-visible defaults with real alternatives), and say so in STATUS.md with the options and the interim.
 

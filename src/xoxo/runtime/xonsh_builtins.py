@@ -1,8 +1,8 @@
 """The commands xoxo defines itself, in one place (ARCHITECTURE.md §10.6, decision 115).
 
 A xoxo builtin is an entry of xonsh's alias table that xoxo wrote or wrapped. They are
-runtime, not syntax (SPEC §13): the language never sees them, `$ cmd` runs them like any
-command.
+runtime, not syntax (decision 150): the language never sees them, `$ cmd` runs them
+like any command.
 
 See the full list in `docs/builtin_unix_commands.md`
 

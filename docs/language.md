@@ -283,6 +283,8 @@ Reference: [where things end](language_reference.md#where-things-end).
 
 A function alias (`aliases["f"] = f`) gets `args`, `stdin`, … as in xonsh. When it is the whole command (`f a`, `f > log`, `$(f)`), it runs in the shell's own thread: its commands and the programs they start behave as at the prompt, and an exception is a Python exception. As a stage of a pipeline, or with `&`, it runs in xonsh's thread and an exception is reported on the stage's stderr. `command NAME` skips aliases.
 
+Reference: [aliases](language_reference.md#aliases).
+
 ## Scripts and lines
 
 ### Running files

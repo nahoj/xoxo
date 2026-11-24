@@ -390,6 +390,39 @@ Every redirection operator has a target, which must expand to exactly one string
 
 xonsh's named redirections are errors whose hint gives the bash spelling: a word that is exactly `o`, `e`, `a`, `out`, `err` or `all` directly followed by `>` or `>>` (`cmd e> f` becomes `cmd 2> f`), and the words made of two of these names around `>` or `>&` (`e>o`, `err>out`, `o>&e` become `2>&1`, `1>&2`). Bash reads `e> f` as the argument `e` with stdout into `f`; nobody writes that on purpose, and `echo e >f` or `echo 'e'>f` still say it.
 
+## Aliases
+
+`aliases` is xonsh's mapping from a command name to an alias. A command whose first word, after expansion, names an alias runs the alias: what a command runs depends on this mapping, never on how the text is scanned. `command NAME` bypasses aliases.
+
+### String aliases
+
+A string alias (`aliases["ll"] = "ls -la"`, or `alias ll='ls -la'`) is xoxo U text, whoever sets it (a xonsh file too): what `![…]` may hold, lists separated by `;` or newlines, each ending in U. A Python statement, `&`, `@@`/`$$`, an empty text or a list ending in P is an error. The text is compiled when it is set: a syntax error is raised by the assignment, its location named `<alias NAME>`. Python inside it (`@(x)`) is evaluated when the alias runs, in the session's namespace (where top-level code runs), not at the call site. By its shape, an alias is:
+
+- a **command** (one simple command)
+  - the command that names it is replaced by the alias's command, followed by its own words; the alias's redirections and `NAME=value` come before the command's
+  - it may stand wherever a command may: `ll src | less`, `ll &`, `$(ll)`
+- a **pipeline** (two or more commands joined by `|`, `|&`)
+  - its commands replace the one command in its pipeline: `psg ssh | wc -l` with `alias psg='ps aux | grep'` is `ps aux | grep ssh | wc -l`
+  - the command's words and redirections go to the alias's last command, its `NAME=value` to every command of the alias
+- a **list** (anything else: `&&`, `||`, `;`, a newline, a group, `!`, a value pipe)
+  - it runs as a group `{ L }` in the current context, with the command's words after its last command, the command's redirections and stdin on the group, and its `NAME=value` set for the duration of the group
+  - it is a whole pipeline, like a group: as a stage of a pipeline, in `!(…)` or with `&` it is an error (bash reads its text into the pipeline)
+  - a list whose last command is a group takes no words
+
+The words of a command are always appended (bash's rule); there is no `$args`. After a replacement, the first word of each new command is looked up again, except the names already expanded on the way (`alias ls='ls --color'` runs the program `ls`); while an alias's body runs, its own name is no alias for the commands inside it.
+
+A **list alias** (`aliases["ll"] = ["ls", "-la"]`) is a command alias whose words are literal: they are not expanded again (xonsh expands `$NAME` and `~` in them).
+
+`alias NAME=TEXT…` defines string aliases. `alias` and `alias -p` print every alias that is not a builtin as `alias NAME='TEXT'` lines, `alias NAME…` prints those, `unalias NAME…` removes them. A bad text prints its error and gives status 1; the other arguments are still done.
+
+### Function aliases
+
+A function alias (`aliases["f"] = f`, `@aliases.register("f")`) follows xonsh's protocol: `f` takes any of `args`, `stdin`, `stdout`, `stderr`, `spec`, `stack`, … and returns `None`, a status, a string for stdout, or `(out, err[, status])`.
+
+When the command is the whole pipeline (`f a`, `f > log`, `$(f)`, `![-o f]`, `x |$ f`), `f` is called in the current context like a group. Its `print`, its commands and the programs they start have the destination and the terminal. `stdout` and `stderr` are `sys.stdout` and `sys.stderr`, `stdin` is `sys.stdin` when the command's stdin is redirected (else `None`), `spec` and `stack` are `None`, and an exception propagates as from a call.
+
+As a stage of a pipeline, in `!(…)` or with `&`, it runs in xonsh's thread with the stage's streams as `stdin`/`stdout`/`stderr`. The commands it runs inherit the shell's streams, not the stage's. An exception is reported and gives status 1.
+
 ## The Python side
 
 P is Python (the version of the running interpreter) plus the operators above and the forms below. It does not depend on the Coconut compiler.

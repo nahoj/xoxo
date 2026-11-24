@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.programs import SPEC_12, SPEC_14
+from tests.programs import EXAMPLES, FORMS
 from xoxo.syntax.status import (
     InputStatus,
     continuation_indent,
@@ -168,11 +168,11 @@ def test_status(text: str, expected: InputStatus) -> None:
 
 
 def test_the_spec_examples_are_complete_inputs() -> None:
-    for line in [*SPEC_14, *SPEC_12]:
+    for line in [*EXAMPLES, *FORMS]:
         assert status(line) in (C, X), line  # never INCOMPLETE on a whole line
 
 
-@pytest.mark.parametrize("line", SPEC_14)
+@pytest.mark.parametrize("line", EXAMPLES)
 def test_the_spec_programs_are_complete(line: str) -> None:
     assert status(line + "\n") is C
 

@@ -1,8 +1,8 @@
 """xoxo: a shell language mixing Unix shell syntax and Python.
 
-The runtime's public names (S§13) are importable from here: ``from xoxo import
-CommandError``. They load lazily (PEP 562), so ``import xoxo`` and ``xoxo --version``
-import nothing more (F5).
+The runtime's public names (``runtime/types.py``) are importable from here:
+``from xoxo import CommandError``. They load lazily (PEP 562), so ``import xoxo`` and
+``xoxo --version`` import nothing more (F5).
 """
 
 from typing import TYPE_CHECKING, Any

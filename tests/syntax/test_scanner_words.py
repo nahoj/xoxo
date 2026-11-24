@@ -295,8 +295,8 @@ def test_command_position_forms(text: str, expected: str) -> None:
     assert show(text) == expected
 
 
-# Words from SPEC §14.
-SPEC_WORDS = [
+# Words from the examples.
+EXAMPLE_WORDS = [
     ("rg '\\bfoo\\b' src", f"{S} W_TEXT[rg] W_SQ['\\bfoo\\b'] W_TEXT[src]"),
     ("EDITOR=vim git rebase -i HEAD~3",
      f"{S} ENV_ASSIGN[EDITOR=] W_TEXT[vim] W_TEXT[git] W_TEXT[rebase] W_TEXT[-i] "
@@ -313,7 +313,7 @@ SPEC_WORDS = [
 ]  # fmt: skip
 
 
-@pytest.mark.parametrize(("text", "expected"), SPEC_WORDS)
+@pytest.mark.parametrize(("text", "expected"), EXAMPLE_WORDS)
 def test_spec_examples(text: str, expected: str) -> None:
     assert show(text) == expected
 

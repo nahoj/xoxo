@@ -8,7 +8,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from tests.fakes import FakeBackend
-from tests.programs import ALL, PURE_U, SPEC_14
+from tests.programs import ALL, EXAMPLES, PURE_U
 from tests.syntax.test_rule1 import FRAGMENTS
 from tests.xocases import Case, lowering_cases, lowering_dump
 from xoxo.compiler import compile_xoxo
@@ -678,8 +678,8 @@ def test_syntax_errors_propagate() -> None:
         compile_xoxo(SourceFile("<xoxo-1>", "! (a)"), interactive=True)
 
 
-# SPEC §14, the lines that are pure Unix text (M3 exit): source -> lowering.
-SPEC_LINES = {
+# the lines that are pure Unix text (M3 exit): source -> lowering.
+EXAMPLE_LINES = {
     "ls -la | grep py": (
         "O.run([O.cmd(['ls', '-la']), O.cmd(['grep', 'py'])], joins=('|',))"
     ),
@@ -698,15 +698,15 @@ SPEC_LINES = {
 
 
 def test_spec_lines_are_all_covered() -> None:
-    assert set(SPEC_LINES) == set(PURE_U)
+    assert set(EXAMPLE_LINES) == set(PURE_U)
 
 
-@pytest.mark.parametrize(("text", "expected"), SPEC_LINES.items())
+@pytest.mark.parametrize(("text", "expected"), EXAMPLE_LINES.items())
 def test_spec_line_lowering(text: str, expected: str) -> None:
     assert unparse(text, interactive=True) == expected.replace("O.", "__xoxo__.")
 
 
-# SPEC §14 lines that M5 lowers as it goes (T5.11 pins them all).
+# EXAMPLES lines that M5 lowers as it goes (T5.11 pins them all).
 LOWERED_IN_M5 = {
     "$ type ls": "O.run([O.cmd(['type', 'ls'])])",
     "if not r: print(r.err)": "if not r:\n    print(r.err)",
@@ -736,7 +736,7 @@ def test_spec_lines_of_m5(text: str, expected: str) -> None:
     assert unparse(text, interactive=True) == expected.replace("O.", "__xoxo__.")
 
 
-# SPEC §14 lines that M6 lowers, as at the interactive top level (T6.10 pins them all).
+# EXAMPLES lines that M6 lowers, as at the interactive top level (T6.10 pins them all).
 LOWERED_IN_M6 = {
     "test -d build || mkdir build && cd build": (
         "(O.run([O.cmd(['test', '-d', 'build'])]) or O.run([O.cmd(['mkdir', 'build'])]))"
@@ -864,10 +864,10 @@ def test_spec_lines_of_m6(text: str, expected: str) -> None:
 
 
 def test_every_spec_line_is_lowered() -> None:
-    """M6 is complete: no line of SPEC §14 is left "not implemented yet" (T6.11)."""
+    """M6 is complete: no line of EXAMPLES is left "not implemented yet" (T6.11)."""
     known = PURE_U | LOWERED_IN_M5.keys() | LOWERED_IN_M6.keys() | LOWERED_IN_M9.keys()
-    assert [line for line in SPEC_14 if line not in known] == []
-    for line in SPEC_14:
+    assert [line for line in EXAMPLES if line not in known] == []
+    for line in EXAMPLES:
         compile_xoxo(SourceFile("<spec>", line), interactive=True)
 
 

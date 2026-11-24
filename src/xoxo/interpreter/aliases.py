@@ -57,8 +57,9 @@ class AliasHooks:
 
 
 def alias_builtin(backend: Backend, args: Sequence[str]) -> Run:
-    """`alias [-p] [NAME[=TEXT] …]` (S§13.1, decision 136): definitions, a listing, a
-    lookup; the status is 1 when an argument failed, the others are still done."""
+    """`alias [-p] [NAME[=TEXT] …]` (language reference, Aliases; decision 136):
+    definitions, a listing, a lookup; the status is 1 when an argument failed, the
+    others are still done."""
     operands = list(args)
     while operands and operands[0].startswith("-") and operands[0] != "-":
         option = operands.pop(0)

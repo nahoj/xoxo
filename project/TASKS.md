@@ -2,7 +2,7 @@
 
 What comes next. A task's text is deleted once it is done, reviewed and its fixes are done: git keeps it. Why things are as they are: `architecture/decisions.md`. Lessons learned: `project/skills/`.
 
-Citations: "A§n" is `ARCHITECTURE.md`, "S§n" is `SPEC.md` (both being emptied by M24).
+Citations: "A§n" is `ARCHITECTURE.md` (being emptied by M24). `SPEC.md` is gone (T24.7): its content is in `docs/language_reference.md`, the tests, the decisions and `runtime/semantics.py`.
 
 ## State
 
@@ -32,7 +32,7 @@ DO NOT use the workflow before it is updated in T24.9.
 
 ## M24: one home per fact
 
-The PO's `project/past_mvp.md` (2026-11-23) and AGENTS.md "Where each kind of fact lives". Goal: each fact about xoxo is written once, in its home; `SPEC.md` is gone and `ARCHITECTURE.md` is short. One commit per task, `T24.n: <title>`; ruff, mypy and the suite as usual (most tasks touch no code). The PO's choices for this milestone: no compiler templates; the "Python equivalents" live in the runtime, as the code that runs; a long decisions log is fine; no executable blocks in the user docs, but more examples.
+The PO's `project/past_mvp.md` (2026-11-23) and AGENTS.md "Where each kind of fact lives". Goal: each fact about xoxo is written once, in its home; `SPEC.md` is gone (done) and `ARCHITECTURE.md` is short. One commit per task, `T24.n: <title>`; ruff, mypy and the suite as usual (most tasks touch no code). The PO's choices for this milestone: no compiler templates; the "Python equivalents" live in the runtime, as the code that runs; a long decisions log is fine; no executable blocks in the user docs, but more examples.
 
 - [x] T24.1 Who-decided tags out of the user docs; `gen_docs --pending` gone
 - [x] T24.2 The decisions log as numbered entries, not a table; "By:" instead of "Confirm"
@@ -40,7 +40,7 @@ The PO's `project/past_mvp.md` (2026-11-23) and AGENTS.md "Where each kind of fa
 - [x] T24.4 `tools/test.py` runs `tests/test_layers.py` first and stops if it fails
 - [x] T24.5 Test cases as `.xo` files: the golden table, then the script rows
 - [x] T24.6 The runtime's semantic core: the constructs defined by the code that runs
-- [ ] T24.7 Empty SPEC.md into docs, tests and decisions; delete it
+- [x] T24.7 Empty SPEC.md into docs, tests and decisions; delete it
 - [ ] T24.8 Cut ARCHITECTURE.md to what spans modules
 - [ ] T24.9 The process: the milestones workflow, STATUS.md, the skills
 - [ ] T24.10 More examples in the user docs

@@ -371,7 +371,7 @@ def test_no_rc_is_accepted(xoxo) -> None:  # type: ignore[no-untyped-def]
     assert xoxo("--no-rc", "-c", "echo hi").stdout == "hi\n"
 
 
-# --- SPEC §14, the lines that are pure Unix text (M3 exit) ---------------------------
+# --- the lines that are pure Unix text (M3 exit) ---------------------------
 
 
 @pytest.fixture
@@ -432,7 +432,7 @@ def test_spec_14_find_exec(xoxo, tmp_path: Path) -> None:  # type: ignore[no-unt
     assert left == ["keep.txt", "sub/keep.py"]
 
 
-# --- SPEC §14, the lines of M5 --------------------------------------------------------
+# --- the lines of M5 --------------------------------------------------------
 
 
 def test_spec_14_m5_script(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
@@ -553,7 +553,7 @@ def test_background_jobs_with_real_commands(xoxo) -> None:  # type: ignore[no-un
     assert "a Job has no truth value" in done.stderr
 
 
-# --- the runnable lines of SPEC §14 as one script (T6.11) ---------------------------
+# --- the runnable lines of EXAMPLES as one script (T6.11) ---------------------------
 
 STAND_INS = {
     "git": """case "$1" in
@@ -567,7 +567,7 @@ esac""",
     "jq": """exec python3 -c 'import json, sys; print(*[r["name"] for r in json.load(sys.stdin)], sep="\\n")'""",
 }
 
-SPEC_SCRIPT = """\
+EXAMPLES_SCRIPT = """\
 @ import json
 @ from pathlib import Path
 @ d = "."
@@ -612,7 +612,7 @@ def test_the_runnable_lines_of_spec_14(xoxo, tmp_path: Path) -> None:  # type: i
         program.write_text(f"#!/bin/sh\n{body}\n")
         program.chmod(0o755)
     script = tmp_path / "spec.xo"
-    script.write_text(SPEC_SCRIPT)
+    script.write_text(EXAMPLES_SCRIPT)
     done = xoxo(str(script), path=bin_dir)
     assert done.returncode == 0, done.stderr
     lines = done.stdout.splitlines()
@@ -1014,7 +1014,7 @@ def test_the_repl_hung_up_leaves_no_temp_dir_and_hangs_up_its_jobs(
             os.killpg(shell.pid, signal.SIGKILL)
 
 
-# --- SPEC §14, the one-line nested blocks of M9 ----------------------------------------
+# --- the one-line nested blocks of M9 ----------------------------------------
 
 
 def test_a_failed_command_in_a_nested_body_exits_1(xoxo) -> None:  # type: ignore[no-untyped-def]

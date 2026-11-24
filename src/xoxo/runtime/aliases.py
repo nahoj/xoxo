@@ -1,4 +1,4 @@
-"""Aliases as xoxo sees them (ARCHITECTURE.md §10.8, SPEC §13.1, decisions 135-137).
+"""Aliases as xoxo sees them (language reference "Aliases", decisions 135-137).
 
 Standard library and ``runtime.types`` only: the rules are tested over a fake lookup.
 ``resolve`` replaces a command that names a text alias by the alias's commands, the

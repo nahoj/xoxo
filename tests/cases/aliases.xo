@@ -8,7 +8,7 @@ $ @thread echo hi
 @thread echo hi
 #? 1
 
-# string aliases are xoxo U (T21.3, S§13.1)
+# string aliases are xoxo U (T21.3, language reference: Aliases)
 
 aliases["ll"] = "echo a b"
 ll c

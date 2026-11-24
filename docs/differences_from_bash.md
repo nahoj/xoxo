@@ -60,7 +60,7 @@ xoxo is Python with commands in it, so whatever Python already does is written t
   - xoxo: `[ -f a ]` or `test -f a`; comparisons in Python: `if x == "y":`
 
 - `alias ll='ls -l'`
-  - xoxo: the same (`alias` and `unalias` are builtins), or `aliases["ll"] = "ls -l"`; the text is xoxo (SPEC §13.1)
+  - xoxo: the same (`alias` and `unalias` are builtins), or `aliases["ll"] = "ls -l"`; the text is xoxo ([language reference](language_reference.md#aliases))
 
 - `print(x)` as a command name
   - xoxo: a `(` in the first word makes the line Python

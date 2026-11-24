@@ -64,6 +64,27 @@ Command names, paths (also after `--opt=`), `$VARIABLES`, `~user`, capture flags
 
 In a brace word, Tab completes the alternative under the cursor: `ls src/{co⇥` lists `common/` and `compiler/`, `cp src/{main.py,ut⇥` the names that start with `ut`, and only that alternative is written (a file gets no space: the brace is still open; a name with a comma is quoted). After a closed group (`ls {a,b}/fo⇥`) there is nothing to offer and the bottom line says "paths: not completed after a closed `{…}`".
 
+### What each position offers
+
+The position comes from the text before the cursor, with no guessing and nothing run.
+
+- a command name: after the start of a statement, `$ `, `$(`, `${ `, `![`, `!(`, `(`, `{ `, `|`, `|&`, `|$ `, `&&`, `||`, and after an env assignment (`A=1 `)
+  - commands and aliases
+- right after `$(-`, `![-`, `!(-`
+  - capture flags
+- an argument
+  - the command's external completer (carapace), else paths
+- after `$`
+  - environment variables
+- Python (after `@ `, `@(`, `|>`, `<|`, in a block)
+  - names and attributes
+- after `|> .` when the left side is Unix, and after `$(…).`
+  - `str` attributes
+- after `![…].`
+  - `Result` attributes
+- after `!(…).`
+  - `Job` attributes
+
 ### Python completion after calls
 
 After a call, a subscript or a literal (`Path(p).re`, `rows[0].pa`, `$(ls).split()[0].st`) the attributes come from [jedi](https://github.com/davidhalter/jedi). It reads the source and the declared types of what you defined or imported and never runs your objects. It loads after the first prompt, in a thread, and keeps its cache in `$XDG_CACHE_HOME/xoxo/jedi`. `config.jedi = False` turns it off.

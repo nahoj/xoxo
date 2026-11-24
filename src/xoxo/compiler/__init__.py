@@ -42,7 +42,7 @@ def compile_xoxo(src: SourceFile, *, interactive: bool) -> CodeType:
 
 
 def compile_alias(src: SourceFile) -> AliasCode:
-    """Compile the text of a string alias (SPEC §13.1, ARCHITECTURE.md §10.8); raises
+    """Compile the text of a string alias (language reference, Aliases); raises
     ``XoxoSyntaxError`` at a span of ``src``, whose name is `<alias NAME>`. The source
     is registered like an input's, so that tracebacks show it."""
     alias = build_alias(src)

@@ -1,4 +1,4 @@
-"""A string alias's text to its kind and code (ARCHITECTURE.md §10.8, SPEC §13.1).
+"""A string alias's text to its kind and code (language reference, Aliases).
 
 The text is xoxo U, what `![…]` may hold. Its shape gives the kind; a command or a
 pipeline compiles to a module that defines ``abi.ALIAS``. Standard library and
@@ -49,7 +49,7 @@ class AliasCode:
 
 def alias_kind(src: SourceFile) -> Kind:
     """The kind of the alias text ``src``; raises ``XoxoSyntaxError`` for a text that
-    cannot be an alias (SPEC §13.1)."""
+    cannot be an alias (language reference, Aliases)."""
     return _analyse(src)[0]
 
 

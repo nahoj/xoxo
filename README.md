@@ -43,6 +43,6 @@ To use it as a terminal's shell, set the terminal emulator's command to `xoxo` (
 - [docs/differences_from_bash.md](docs/differences_from_bash.md): every difference from bash, grouped by reason.
 - [docs/differences_from_xonsh.g.md](docs/differences_from_xonsh.g.md), or the sortable [docs/differences_from_xonsh.g.html](docs/differences_from_xonsh.g.html): every difference from xonsh, with the reason.
 - [examples/rc.xo](examples/rc.xo): a commented rc file.
-- [project/SPEC.md](project/SPEC.md): the language's rules.
+- [docs/language_reference.md](docs/language_reference.md): the language's rules.
 - [project/ARCHITECTURE.md](project/ARCHITECTURE.md), [project/TASKS.md](project/TASKS.md): the design and the build plan.
 - [tests/e2e/README.md](tests/e2e/README.md): the checks to do by hand in a terminal.

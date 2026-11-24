@@ -1,9 +1,9 @@
 """Programs without expectations, shared by several test modules as input (property,
-highlighting and timing tests): SPEC §14 and §12 examples and mixed statements. Cases
+highlighting and timing tests): the examples, the forms of the language and mixed statements. Cases
 with expectations are in `tests/cases/*.xo` (`tests/xocases.py`)."""
 
-# SPEC §14 (examples), one statement or block per entry.
-SPEC_14 = [
+# The examples (the language's first set), one statement or block per entry.
+EXAMPLES = [
     "ls -la | grep py",
     "EDITOR=vim git rebase -i HEAD~3",
     "test -d build || mkdir build && cd build",
@@ -34,7 +34,7 @@ SPEC_14 = [
     "if $ test -d .git: for f in $(git ls-files) |> .splitlines(): $ wc -l @(f)",
 ]
 
-# The lines of SPEC §14 that are pure Unix text: M3 runs them (the others need `&&`,
+# The lines of EXAMPLES that are pure Unix text: M3 runs them (the others need `&&`,
 # groups, `@(…)`, captures or Python, from M5).
 PURE_U = [
     "ls -la | grep py",
@@ -44,10 +44,10 @@ PURE_U = [
     "ssh user@host uptime",
     'echo "exit status: $?"',
 ]
-assert all(line in SPEC_14 for line in PURE_U)
+assert all(line in EXAMPLES for line in PURE_U)
 
-# The xoxo column of SPEC §12, with names for the parts.
-SPEC_12 = [
+# One line per form, with names for the parts.
+FORMS = [
     "p",
     "p &",
     "!(p)",
@@ -96,12 +96,12 @@ MIXED = [
     "@@.imp.functools.cache\ndef f(): return f(@.lastcmd, a @.5)\n",
     "echo @.env @(@.env['X']) user@.host",
 ]
-ALL = [*SPEC_14, *SPEC_12, *MIXED]
+ALL = [*EXAMPLES, *FORMS, *MIXED]
 
 
 def mixed_text(size: int) -> str:
-    """About ``size`` characters of programs: SPEC §14 lines and blocks, in a loop."""
-    programs = [*SPEC_14, *MIXED]
+    """About ``size`` characters of programs: the example lines and blocks, in a loop."""
+    programs = [*EXAMPLES, *MIXED]
     lines: list[str] = []
     total = 0
     while total < size:

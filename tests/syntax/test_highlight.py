@@ -4,7 +4,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from tests.programs import ALL, SPEC_14, mixed_text
+from tests.programs import ALL, EXAMPLES, mixed_text
 from tests.syntax.test_rule1 import FRAGMENTS
 from xoxo.syntax import Mode, SourceFile, scan
 from xoxo.syntax.highlight import Styled, spans, window
@@ -188,7 +188,7 @@ def test_spans_are_ordered_in_the_text_and_cover_the_errors(
     check_spans(text, default)
 
 
-@pytest.mark.parametrize("text", [*ALL, *SPEC_14, mixed_text(2000)])
+@pytest.mark.parametrize("text", [*ALL, *EXAMPLES, mixed_text(2000)])
 def test_every_example_gives_spans_without_an_exception(text: str) -> None:
     check_spans(text, Mode.U)
     check_spans(text + "\n", Mode.U)
