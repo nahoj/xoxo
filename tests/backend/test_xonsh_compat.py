@@ -526,3 +526,30 @@ def test_xonshs_find_var_pattern_is_the_one_xoxo_replaces() -> None:
     assert len(writers) == 3, (
         writers
     )  # __init__ (the "__THREAD_LOCAL__" key), register, deregister
+
+
+def test_expand_path_is_what_xonshs_p_strings_expand(
+    xonsh_session: XonshBackend, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`p"…"` is `Path(backend.expand_path(text))` (T25.3): `docs/strings.rst`'s table
+    (`$EVAR`), `${NAME}` left as typed, an unset name left as typed, `~` at the start
+    and after the first `=` and each `:` after it. A xonsh upgrade that changes
+    `expand_path` shows here."""
+    env = xonsh_session.env
+    monkeypatch.setitem(env, "EVAR", "1")
+    monkeypatch.setenv("HOME", "/home/x")  # `~` is expanded by `os.path`
+    monkeypatch.delitem(env, "XOXO_NOT_SET", raising=False)
+    expand = xonsh_session.expand_path
+    assert expand("/$EVAR/'{var}'") == "/1/'{var}'"
+    assert expand("/$EVAR/\\'{var}\\'") == "/1/\\'{var}\\'"
+    assert expand("${EVAR}/a") == "${EVAR}/a"
+    assert expand("$XOXO_NOT_SET/a") == "$XOXO_NOT_SET/a"
+    assert expand("~/x") == "/home/x/x"
+    assert expand("a=~/x:~/y") == "a=/home/x/x:/home/x/y"
+    assert expand("a/~") == "a/~"
+    monkeypatch.setitem(env, "EXPAND_ENV_VARS", False)
+    assert expand("/$EVAR/a") == "/$EVAR/a"
+    assert expand("~/x") == "/home/x/x"
+    monkeypatch.setitem(env, "EXPAND_ENV_VARS", True)
+    monkeypatch.setitem(env, "XONSH_SUBPROC_ARG_EXPANDUSER", False)
+    assert expand("~/$EVAR") == "~/1"

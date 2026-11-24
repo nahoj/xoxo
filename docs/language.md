@@ -272,6 +272,15 @@ A Python statement that ran commands without raising resets `$?` to success like
 
 Reference: [where things end](language_reference.md#where-things-end).
 
+### Path strings
+
+A `p` prefix on a string makes it a `pathlib.Path`, with `$NAME` and a leading `~` expanded as xonsh does. It is Python text: in a word, write `@(p"…")`.
+
+    for f in p"~/notes".glob("*.md"): print(f.stem)
+    cfg = p"$HOME/.config" / "xoxo"
+
+Reference: [path strings](language_reference.md#path-strings).
+
 ### The session object `@.`
 
 `@.` followed by a name, where a Python value can start, is xoxo's session object. It has three attributes, in xonsh's spelling:

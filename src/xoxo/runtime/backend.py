@@ -67,6 +67,12 @@ class Backend(Protocol):
         """The whole environment as a child process sees it."""
         ...
 
+    def expand_path(self, text: str) -> str:
+        """``text`` as xonsh's p-strings expand it: `$NAME` (set ones only, while
+        `$EXPAND_ENV_VARS`) and a leading `~` (while
+        `$XONSH_SUBPROC_ARG_EXPANDUSER`)."""
+        ...
+
     @property
     def dirstack(self) -> list[str]:
         """The directory stack, mutable (for subshells)."""

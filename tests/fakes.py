@@ -1,6 +1,7 @@
 """Test doubles."""
 
 import os
+import re
 from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from pathlib import Path
 from typing import Literal, TextIO
@@ -193,6 +194,16 @@ class FakeBackend:
 
     def env_strings(self) -> dict[str, str]:
         return {name: str(value) for name, value in self.env.items()}
+
+    def expand_path(self, text: str) -> str:
+        """Enough for the rows: `$NAME` of its env (an unset one stays) and a leading
+        `~`."""
+        text = re.sub(
+            r"\$([A-Za-z_]\w*)",
+            lambda m: str(self.env[m[1]]) if m[1] in self.env else m[0],
+            text,
+        )
+        return os.path.expanduser(text) if text.startswith("~") else text
 
     def chdir(self, path: str) -> None:
         """Like the real backend: the process changes directory."""

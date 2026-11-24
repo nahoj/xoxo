@@ -3,7 +3,7 @@ import itertools
 
 import pytest
 
-from xoxo.syntax.pylex import PREFIXES, scan_py_string, string_start
+from xoxo.syntax.pylex import PATH_PREFIXES, PREFIXES, scan_py_string, string_start
 
 
 def prefix_cases() -> list[str]:
@@ -188,3 +188,38 @@ def test_every_prefix_combination_is_decided() -> None:
         if string_start(f'{"".join(p)}"x"', 0) is not None
     }
     assert {p.lower() for p in accepted} == PREFIXES
+
+
+def test_path_prefixes_are_p_with_r_and_f_in_any_order() -> None:
+    assert {
+        "p", "pr", "rp", "pf", "fp", "prf", "rpf", "rfp", "pfr", "fpr", "frp",
+    } == PATH_PREFIXES  # fmt: skip
+
+
+@pytest.mark.parametrize("prefix", sorted(PATH_PREFIXES))
+def test_a_p_prefix_in_any_letter_case_of_r_and_f_starts_a_string(prefix: str) -> None:
+    for variant in sorted({prefix, prefix.replace("r", "R"), prefix.replace("f", "F")}):
+        text = f'{variant}"x"'
+        scan = scan_py_string(text, 0)
+        assert scan is not None
+        assert (scan.path, scan.prefix, scan.body_start) == (
+            True, variant, len(variant) + 1
+        )  # fmt: skip
+        assert scan.formatted == ("f" in prefix)
+        assert scan.raw == ("r" in prefix)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ['P"x"', 'Pr"x"', 'pb"x"', 'pu"x"', 'pt"x"', 'pp"x"', 'xp"x"', 'prr"x"', 'rpr"x"',
+     'prb"x"', 'pfb"x"', 'bpr"x"'],
+)  # fmt: skip
+def test_not_a_path_prefix(text: str) -> None:
+    assert scan_py_string(text, 0) is None
+    assert string_start(text, 0) is None
+
+
+def test_a_plain_string_is_not_a_path() -> None:
+    scan = scan_py_string('rf"x"', 0)
+    assert scan is not None
+    assert not scan.path

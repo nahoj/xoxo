@@ -31,7 +31,10 @@ class PRegion:
     """Python source with holes for xoxo forms."""
 
     span: Span
-    pieces: tuple[Text | Hole | Pipe | Guard | Nest | Reindent | Session, ...]
+    pieces: tuple[
+        Text | Hole | Pipe | Guard | Nest | Reindent | Session | PathOpen | PathClose,
+        ...,
+    ]
     kind: Literal["module", "expr"]
     # A list operand: whether the value is a command's (a plain pipeline, `x |$ p`,
     # `p <| x`) and not Python's (`ls |> len`); only the parser knows.
@@ -59,6 +62,22 @@ class Hole:
 class Session:
     """The `@` of `@.name`: lowered to the name of xoxo's session object. The `.name`
     after it is ordinary Python text."""
+
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
+class PathOpen:
+    """The prefix of a p-string (`p`, `pf`, `Rp`, …): lowered to the call that makes a
+    path, and the prefix without its `p`, so that the literal after it is Python's."""
+
+    span: Span
+    prefix: str  # as written, without the `p`
+
+
+@dataclass(frozen=True, slots=True)
+class PathClose:
+    """Where a p-string ends (zero width): the end of the call."""
 
     span: Span
 

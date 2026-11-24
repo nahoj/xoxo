@@ -22,6 +22,7 @@ BLOCK = "block"
 CHECK = "check"
 TEXT = "text"
 DISPLAY = "display"
+PATH = "path"  # `p"…"`: the path that a p-string stands for
 ENV = "env"  # an attribute: the typed environment, subscripted by `$NAME`
 
 # The function a string alias's module defines, and its one parameter: the words that
@@ -51,5 +52,6 @@ METHODS = (
     CHECK,
     TEXT,
     DISPLAY,
+    PATH,
 )
 ATTRIBUTES = (ENV,)

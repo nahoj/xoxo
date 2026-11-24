@@ -4,7 +4,7 @@ import re
 
 from xoxo.syntax.keywords import CLAUSE_KEYWORDS, CONTINUATION_WORDS
 from xoxo.syntax.nodes import POSIX_CLASS
-from xoxo.syntax.pylex import PREFIXES
+from xoxo.syntax.pylex import PATH_PREFIXES, PREFIXES
 from xoxo.syntax.scan_state import NAME, ScanState
 from xoxo.syntax.tokens import (
     U_ESCAPABLE,
@@ -267,19 +267,20 @@ def _text(
     state: ScanState, frame: UListFrame, pos: int, end: int, boundary: bool
 ) -> None:
     word = state.text[pos:end]
-    if (
-        boundary
-        and state.text[end : end + 1] in ("'", '"')
-        and word.lower() in PREFIXES
-    ):
-        _begin_word(frame)
-        state.error(
-            pos,
-            end,
-            f"`{word}` before a quote is not a string prefix in a word",
-            'use `@(f"…")` for a Python string',
-        )
-        return
+    if boundary and state.text[end : end + 1] in ("'", '"'):
+        lowered = word.lower()
+        path = lowered in PATH_PREFIXES and "P" not in word
+        if path or lowered in PREFIXES:
+            _begin_word(frame)
+            state.error(
+                pos,
+                end,
+                f"`{word}` before a quote is not a string prefix in a word",
+                'use `@(p"…")` for a path'
+                if path
+                else 'use `@(f"…")` for a Python string',
+            )
+            return
     _begin_word(frame)
     emit_u(state, frame, Tok.W_TEXT, pos, end)
 

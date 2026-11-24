@@ -10,6 +10,7 @@ after Python stages (T8.6: the shadow of the chain up to the stage).
 
 import keyword
 import re
+from pathlib import Path
 from typing import Literal, cast
 
 from xoxo.completion.contexts import (
@@ -49,7 +50,9 @@ _FORM_TYPES: dict[Tok, Typed] = {
 }
 _PIPES = frozenset({Tok.VPIPE, Tok.LPIPE, Tok.UPIPE})
 # Tokens that, just before the cursor, leave no name to complete.
-_FINISHED = frozenset({Tok.PY_CLOSE, Tok.PY_STR, Tok.CLOSE, Tok.VAR, Tok.STATUS})
+_FINISHED = frozenset(
+    {Tok.PY_CLOSE, Tok.PY_STR, Tok.PATH_CLOSE, Tok.CLOSE, Tok.VAR, Tok.STATUS}
+)
 
 
 def python_context(
@@ -68,7 +71,7 @@ def _string(text: str, cursor: int, frame: PStringFrame) -> Context:
     literal = frame.string
     quote = cast("Literal['\\'', '\"']", literal.quote[0])
     start = literal.body_start
-    return PyStrPath(text[start:cursor], quote, Span(start, cursor))
+    return PyStrPath(text[start:cursor], quote, Span(start, cursor), literal.path)
 
 
 _ENV_KEY = re.compile(r"@\.env\s*(?:\[|\.\s*get\s*\()\s*\Z")
@@ -94,7 +97,8 @@ class _Reader:
         self.text = text
         self.cursor = cursor
         self.result = result
-        self.real = [t for t in tokens if t.end > t.start]
+        # the zero-width `PATH_CLOSE` ends a p-string: the others are statement markers
+        self.real = [t for t in tokens if t.end > t.start or t.kind is Tok.PATH_CLOSE]
         self.prefix = ""
         end = len(self.real)
         if end and self.real[-1].end == cursor and self._is_name(self.real[-1]):
@@ -141,6 +145,8 @@ class _Reader:
             return Typed(Result)
         if token.kind is Tok.SESSION:  # `@.` itself
             return Typed(AtSession)
+        if token.kind is Tok.PATH_CLOSE:
+            return Typed(Path)
         if token.kind is Tok.CLOSE:
             return self._closed_form(i)
         if token.kind in _PIPES:  # `|> .name`: the shorthand for `it.name`
@@ -231,6 +237,8 @@ class _Reader:
         if pipe.kind is not Tok.VPIPE or i == 0:
             return _INFERENCE
         left = self.real[i - 1]
+        if left.kind is Tok.PATH_CLOSE:
+            return Typed(Path)
         if not self._is_name(left):
             return _INFERENCE
         base = self._name_chain(i - 1, infer=False)

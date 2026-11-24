@@ -6,6 +6,10 @@ inside strings never confuse the modes. The rules are the newest Python's
 t-strings may nest strings, reuse their own quote and hold replacement fields inside
 the fields' format specs. They are fixed here, not taken from the running interpreter,
 so that the mode of the text after a string never depends on the Python version.
+
+The p prefixes (`p"…"`, `pr"…"`, `pf"…"`) are xonsh's path literals and P's only: they
+are not Python's, and a name glued to a quote is a syntax error in Python, so no valid
+Python changes its meaning.
 """
 
 import re
@@ -13,11 +17,18 @@ from dataclasses import dataclass
 
 # Valid string prefixes, lowercase. Python accepts any letter case.
 PREFIXES = frozenset({"r", "b", "u", "f", "t", "rb", "br", "fr", "rf", "tr", "rt"})
+# The p prefixes: one lowercase `p` with `r`, `f`, `rf` or `fr` (any letter case, any
+# order). Every prefix xonsh takes, and the orders its regex forgets (`prf`, `pfr`).
+PATH_PREFIXES = frozenset(
+    base[:i] + "p" + base[i:]
+    for base in ("", "r", "f", "rf", "fr")
+    for i in range(len(base) + 1)
+)
 _PREFIXES_OR_NONE = PREFIXES | {""}
 _FORMATTED = frozenset("ft")
 
 _IDENTIFIER = re.compile(r"[^\W\d]\w*")
-_PREFIX_LETTERS = re.compile(r"[A-Za-z]{0,2}")
+_PREFIX_LETTERS = re.compile(r"[A-Za-z]{0,3}")
 
 # The body of a one-line literal up to its closing quote, a newline or the end of the
 # text: runs of ordinary characters and backslash pairs (a backslash may precede a
@@ -65,6 +76,11 @@ class StringScan:
         return "r" in self.prefix.lower()
 
     @property
+    def path(self) -> bool:
+        """A p-string (`p"…"`, `pf"…"`): its value is a path."""
+        return "p" in self.prefix
+
+    @property
     def is_bytes(self) -> bool:
         return "b" in self.prefix.lower()
 
@@ -81,7 +97,11 @@ def string_start(text: str, pos: int) -> int | None:
     quote_at = prefix.end()
     if quote_at >= len(text) or text[quote_at] not in "'\"":
         return None
-    if prefix.group().lower() not in _PREFIXES_OR_NONE:
+    letters = prefix.group()
+    lowered = letters.lower()
+    if lowered not in _PREFIXES_OR_NONE and not (
+        lowered in PATH_PREFIXES and "P" not in letters
+    ):
         return None
     return quote_at
 

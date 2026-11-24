@@ -1,0 +1,153 @@
+# Path strings (T25.3, docs/language_reference.md, "Path strings"). Format: tests/xocases.py.
+
+# --- lowering: every prefix family ---
+
+x = p"/tmp"
+#=
+x = O.path('/tmp')
+
+x = p'/tmp'
+#=
+x = O.path('/tmp')
+
+x = p"""a
+b"""
+#=
+x = O.path('a\nb')
+
+x = pr"a\d"
+#=
+x = O.path(r'a\d')
+
+x = rp"a\d"
+#=
+x = O.path(r'a\d')
+
+x = Rp"a\d"
+#=
+x = O.path(r'a\d')
+
+x = pR"a\d"
+#=
+x = O.path(r'a\d')
+
+x = pf"{y}/a"
+#=
+x = O.path(f'{y}/a')
+
+x = fp"{y}/a"
+#=
+x = O.path(f'{y}/a')
+
+x = pF"{y}/a"
+#=
+x = O.path(f'{y}/a')
+
+x = prf"{y}\a"
+#=
+x = O.path(rf'{y}\a')
+
+x = pfr"{y}\a"
+#=
+x = O.path(rf'{y}\a')
+
+x = rpf"{y}\a"
+#=
+x = O.path(rf'{y}\a')
+
+x = frp"{y}\a"
+#=
+x = O.path(rf'{y}\a')
+
+x = FRp"{y}\a"
+#=
+x = O.path(rf'{y}\a')
+
+# a form in a field, as in any f-string
+x = pf"{$HOME}/x"
+#=
+x = O.path(f"{O.env['HOME']}/x")
+
+# a p-string in a field of an f-string
+x = f"{p'~'}"
+#=
+x = f"{O.path('~')}"
+
+# a p-string in a call, a list, an attribute, a call on it
+f(p"a", "b")
+#=
+f(O.path('a'), 'b')
+
+x = [p"a", "b"]
+#=
+x = [O.path('a'), 'b']
+
+p"x".exists()
+#=
+O.path('x').exists()
+
+x = p"a" / "b"
+#=
+x = O.path('a') / 'b'
+
+# --- run: strings.rst's table (T25.3) ---
+
+$EVAR = "1"
+var = 2
+print(p"/$EVAR/\'{var}\'")
+#> /1/'{var}'
+
+$EVAR = "1"
+var = 2
+print(pr"/$EVAR/\'{var}\'")
+#> /1/\'{var}\'
+
+$EVAR = "1"
+var = 2
+print(pf"/$EVAR/\'{var}\'")
+#> /1/'2'
+
+$EVAR = "1"
+print(repr(p"/$EVAR/a"))
+#> PosixPath('/1/a')
+
+print(type(p"x").__name__)
+#> PosixPath
+
+import pathlib
+print(p"~/x" == pathlib.Path($HOME) / "x")
+#> True
+
+# an unset variable stays as typed, where a U word fails
+print(p"$XOXO_NOT_SET/a")
+#> $XOXO_NOT_SET/a
+
+# `${NAME}` is not expanded (xonsh's rule, PO question in STATUS.md)
+$EVAR = "1"
+print(p"/${EVAR}/a")
+#> /${EVAR}/a
+
+echo p"x"
+#? 1
+
+# --- not prefixes: a name, then a string (Python's error) ---
+
+x = pp"a"
+#? 1
+
+x = P"a"
+#? 1
+
+x = pb"a"
+#? 1
+
+# --- joined to another string ---
+
+x = p"a" "b"
+#? 1
+
+x = "a" p"b"
+#? 1
+
+x = p"a" p"b"
+#? 1

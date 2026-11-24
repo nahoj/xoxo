@@ -68,6 +68,8 @@ The words xoxo's docs, code and tests use, one meaning each. When a name in the 
 
 **Builtin**: a command run inside xoxo, not as a program (`cd`, `alias`, `exit`, …).
 
+**p-string**: a Python string with a `p` prefix (`p"~/x"`, `pf"{d}/x"`), whose value is a `pathlib.Path` with `$NAME` and `~` expanded as xonsh does. P only: in a word it is an error.
+
 **Session object `@.`**: access to the shell's state from P (`@.env`, `@.imp`, `@.lastcmd`).
 
 **rc file**: `~/.config/xoxo/rc.xo`, run at the start of an interactive shell.

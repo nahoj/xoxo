@@ -55,7 +55,7 @@ The PO, 2026-11-24, after a measurement of the REPL's start (first prompt in a p
 
 - [x] T25.1 xonsh's colour style built on first use
 - [x] T25.2 xonsh's variable patterns not scanned for every variable
-- [ ] T25.3 p-strings
+- [x] T25.3 p-strings
 
 ### T25.1 xonsh's colour style built on first use
 

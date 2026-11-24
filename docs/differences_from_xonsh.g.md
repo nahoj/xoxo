@@ -100,7 +100,7 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 |---|---|---|---|---|
 | `'…'` | Python string; **`$VAR` expanded**; Python escapes (`'a\tb'` is a tab) | literal, as in bash<br>Matters for jq, awk, sed and regexes. | bash |  |
 | `"…"` | Python string; `$VAR` expanded; `$(…)` and `@(…)` *not* substituted; Python escapes | bash rules: `$NAME`, `${NAME}`, `$?`, `$(…)`, `@(…)` substituted; only `\\ \" \$ \@` and backslash-newline are escapes | bash |  |
-| `r"…"`, `f"…"`, `p"…"` in a command | supported | error with hint `@(f"…")` | bash |  |
+| `r"…"`, `f"…"`, `p"…"` in a command | supported | error with hint `@(f"…")` for a Python string, `@(p"…")` for a path | bash | #14 #152 |
 | Bare `\` | – | escapes a U-special character; otherwise kept: `rg \bfoo\b` works | bash, intent | #14 |
 | `$UNSET` in a command | left as the text `$UNSET` | error; `${UNSET:-default}` for optional values | robustness |  |
 | `${expr}` | environment lookup by Python expression; `${...}` is the env object | `${NAME}` only; `${NAME:-default}`; `${ cmd }` with a space is bash 5.3's capture in the current context | bash |  |
@@ -155,7 +155,7 @@ P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)
 |---|---|---|---|---|
 | Python versions | xonsh's own parser | `ast.parse` of the running Python | python |  |
 | `$ L` as a value | – | allowed after `return`, in `if`/`while`/`for … in`/`with` headers, as an operand of `not`/`and`/`or`/comparisons; not in an assignment value or inside brackets (use `![…]`) | intent |  |
-| Path literals `p"…"` | yes | [no] for now (`Path("…")`) | simplicity |  |
+| Path literals `p"…"` | yes: `p`, `pr`, `pf` and their orders; `XonshPathLiteral`, a `Path` with `.cd()`; `p"a" p"b"` is `p"ab"` | same expansion (xonsh's own `expand_path`: `$NAME` and a leading `~`, not `${NAME}`), a plain `pathlib.Path` without `.cd()`; `p"a" p"b"` and `p"a" "b"` are errors; every order of `p`, `r`, `f` is a prefix (`prf`, `pfr`)<br>A plain `Path` because the backend gives data only, and `.cd()` would have to go through it to keep `$PWD` right. In a word, `p"…"` is an error (see the row on prefixes in a command). | runtime, robustness | #152 |
 | Help `x?`, `x??` | yes | [no] | simplicity |  |
 | Macros `f!(…)`, `with! …` | yes | [no] | simplicity |  |
 | Inline import `@.imp.json` | yes | same (`@.imp.json.dumps(x)`); a submodule is imported when it is missing (`@.imp.xml.etree.ElementTree`) | intent | #119 |

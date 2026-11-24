@@ -224,6 +224,7 @@ class PyStrPath:
     prefix: str
     quote: Literal["'", '"']
     span: Span
+    path: bool = False  # a p-string: a `~` at its start is the home directory
 
 
 @dataclass(frozen=True, slots=True)

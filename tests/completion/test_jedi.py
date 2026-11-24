@@ -72,6 +72,11 @@ ROWS: list[tuple[str, dict[str, Any], dict[str, Any], set[str]]] = [
     ("@ {1: 2}.ke", {}, {}, {"keys"}),
     ("@ (a + b).bit", {"a": 1, "b": 2}, {}, {"bit_length", "bit_count"}),
     ("@ $(ls).split()[0].st", {}, {}, {"startswith", "strip"}),
+    # p-strings (T25.3): a `Path`
+    ('@ p"/tmp".exi', {}, {}, {"exists"}),
+    ('x = p"/tmp".parent.na', {}, {}, {"name"}),
+    ('x = pf"{a}/b".parent.na', {"a": "x"}, {}, {"name"}),
+    ('x = p"a" |> .parent |> .na', {}, {}, {"name"}),
     # xoxo's session object (`@.`): the shadow types the placeholder
     ("x = @.lastcmd.out.spl", {}, {}, {"split", "splitlines"}),
     ("@.env.keys().isd", {}, {}, {"isdisjoint"}),

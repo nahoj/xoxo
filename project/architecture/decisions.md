@@ -124,7 +124,7 @@ Refs: §4.3. By: an agent, from the spec or a review.
 
 ## 14. OPEN-E
 
-As stated, plus: lone `$` literal in `"…"`; `@(list)` in `"…"` is an error; `${NAME:-x}` default is literal without whitespace or `}`; bare-word `\` escapes only U-special characters (`rg \bfoo\b` works); a string prefix glued to a quote (`f"…"`) is an error.
+As stated, plus: lone `$` literal in `"…"`; `@(list)` in `"…"` is an error; `${NAME:-x}` default is literal without whitespace or `}`; bare-word `\` escapes only U-special characters (`rg \bfoo\b` works); a string prefix glued to a quote (`f"…"`) is an error, and since decision 152 the p prefixes too (`echo p"x"`; the hint is ``use `@(p"…")` for a path``).
 
 Why: review G5, G6, G7; language.md "\ sans quotes"
 
@@ -1198,7 +1198,7 @@ Refs: `docs/language_reference.md`, The function side (SPEC §6.2, removed in T2
 
 ## 148. Coconut and xonsh syntax that xoxo does not take
 
-From Coconut: partial application `f$(x)` and iterator slicing `x$[a:b]` (they collide with `$(` and `$[`). Left for later, compatible with the grammar: starred and none-aware pipes, composition `..`, none-aware operators, implicit lambdas `(=> _ + 1)`. Not planned: implicit application `f x`, operator functions, pattern matching, `data`, `where`, tail call optimization. From xonsh: `${expr}`, macros, `?`/`??` help suffixes, backquote globs, `p"…"` path strings, `and`/`or` between commands, decorator aliases, the `e>o` redirections, `$[…]`, `@$(…)`; `@$(…)` may come back as sugar and is an error meanwhile. Extended globs: decisions 113 and 139.
+From Coconut: partial application `f$(x)` and iterator slicing `x$[a:b]` (they collide with `$(` and `$[`). Left for later, compatible with the grammar: starred and none-aware pipes, composition `..`, none-aware operators, implicit lambdas `(=> _ + 1)`. Not planned: implicit application `f x`, operator functions, pattern matching, `data`, `where`, tail call optimization. From xonsh: `${expr}`, macros, `?`/`??` help suffixes, backquote globs, `and`/`or` between commands, decorator aliases, the `e>o` redirections, `$[…]`, `@$(…)`; `p"…"` path strings: superseded by decision 152; `@$(…)` may come back as sugar and is an error meanwhile. Extended globs: decisions 113 and 139.
 
 Why: partial application and iterator slicing collide with `$(` and `$[`; for the rest, the errors carry a hint that names the xoxo form.
 
@@ -1216,7 +1216,7 @@ Refs: `docs/language_reference.md`, The Python side (SPEC §6.1, removed in T24.
 
 ## 150. Left out of the language, and not specified on purpose
 
-Left out, none needed by the design: a `glob()` helper or a word-list form for P, a `lines` helper, `$'…'`, process substitution `<(…)`, streaming P stages, path literals, groups as stages of a pipeline, captures in the middle of a pipeline. A short form for an env var that holds a command with arguments (`$EDITOR`, OPEN-M) is not given either: `@(shlex.split($EDITOR))` says it (decision 19). The order in which the commands of a pipeline start is not specified, so a runtime that starts them one by one, each connected to the previous, would also conform; the xonsh backend gives its whole pipeline to xonsh at once (decision 1). `Job` is not awaitable: the language waits implicitly, so code that runs commands is ordinary synchronous Python (the spec's `await job` was never built). Builtins (`cd`, `exit`, …), job control, history, the prompt and the error-raising options belong to the runtime and have no syntax.
+Left out, none needed by the design: a `glob()` helper or a word-list form for P, a `lines` helper, `$'…'`, process substitution `<(…)`, streaming P stages, path literals (superseded by decision 152), groups as stages of a pipeline, captures in the middle of a pipeline. A short form for an env var that holds a command with arguments (`$EDITOR`, OPEN-M) is not given either: `@(shlex.split($EDITOR))` says it (decision 19). The order in which the commands of a pipeline start is not specified, so a runtime that starts them one by one, each connected to the previous, would also conform; the xonsh backend gives its whole pipeline to xonsh at once (decision 1). `Job` is not awaitable: the language waits implicitly, so code that runs commands is ordinary synchronous Python (the spec's `await job` was never built). Builtins (`cd`, `exit`, …), job control, history, the prompt and the error-raising options belong to the runtime and have no syntax.
 
 Why: each is a feature to add when someone needs it, compatible with the grammar; none changes what exists.
 
@@ -1231,3 +1231,13 @@ Options: (a) a fix in xonsh and a pull request, xoxo pinning the release that ha
 Why: a write of a variable outside the defaults cost 385 us, `Env()` 15 ms, the same scan again for each `$ARGS` swap of a callable alias (decision 145). Measured (this machine, 126 inherited variables, temp HOME given to xoxo only): `Env()` 14.9 ms → 1.3 ms; one write of a variable outside the defaults 385 us → 9 us; first prompt in a pty, median of 8 after a cold run, 250 ms → 238-243 ms; 300 `alias` lines through `source-xoxo` (whole `xoxo -c`) 0.385 s → 0.377 s. Remove `xonsh_env.py` and its rows when xonsh keeps the pattern names itself (to propose upstream: the same two caches, in `Env`).
 
 Refs: TASKS.md T25.2 (PO, 2026-11-24, M25). By: an agent.
+
+## 152. p-strings in P
+
+`p"…"` works in P as in xonsh, with the differences below. The prefix is one lowercase `p` with `r`, `f`, `rf` or `fr` in any letter case and any order (`p`, `pr`, `rp`, `pf`, `fp`, `prf`, `rpf`, `rfp`, `pfr`, `fpr`, `frp`): every prefix xonsh takes, and the orders its regex forgets. `P`, `pb`, `pu`, `pt`, `pp` are not prefixes (a name, then a string, as before); no valid Python changes meaning, since a name glued to a quote is a syntax error in Python. The scanner emits `PATH_OPEN` (the prefix), the literal from its quote, and a zero-width `PATH_CLOSE`; the lowering is `__xoxo__.path(<literal without its p>)`. The value is `pathlib.Path(backend.expand_path(s))`: `s` is the literal's value (after its fields, for `pf`), expanded by xonsh's own `expand_path` through the backend (`$NAME` when set, `~` at the start and after the first `=` and each `:` after it, while `$EXPAND_ENV_VARS` and `$XONSH_SUBPROC_ARG_EXPANDUSER` are on), so the expansion is xonsh's by construction; a compat row pins it. A plain `pathlib.Path`, not xonsh's `XonshPathLiteral` (no `.cd()`, which would have to go through the backend's `chdir` to keep `$PWD`): the backend gives data only. A p-string next to another string on one line (`p"a" "b"`, `"a" p"b"`, `p"a" p"b"`) is a scanner error, where xonsh joins two p-strings. In a word, a p prefix glued to a quote is decision 14's error. In completion, a `~` at the start of a p-string is the home directory, and `p"…".` completes the attributes of `pathlib.Path`.
+
+Options: the PO's question: (a) xonsh's expansion through its `expand_path` (chosen: "like strings.rst", `${NAME}` and an unset `$NAME` stay as typed); (b) xoxo's word rules (`$NAME` and `${NAME}`, unset is an error, `~` as in a word), a function of xoxo's runtime in place of the backend call: changes only `semantics.path` and the docs. A `.cd()` subclass of xoxo's own `Path`: the method would need the backend to change the directory and `$PWD`.
+
+Why: the PO asked for p-strings "like xonsh's strings.rst"; reusing `expand_path` keeps the same answers across xonsh upgrades with one compat row.
+
+Refs: TASKS.md T25.3, the PO 2026-11-24; `docs/language_reference.md`, Path strings. By: an agent (interim for the PO's question: (a)).

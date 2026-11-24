@@ -45,9 +45,10 @@ _FORM_TYPES = {
     Tok.CSUBST_OPEN: "str",
     Tok.RESULT_OPEN: "Result",
     Tok.JOB_OPEN: "Job",
+    Tok.PATH_OPEN: "Path",  # a p-string, up to its zero-width `PATH_CLOSE`
 }
-_OPENERS = PAREN_OPENERS | {Tok.PY_OPEN}
-_CLOSERS = frozenset({Tok.PY_CLOSE, Tok.CLOSE})
+_OPENERS = PAREN_OPENERS | {Tok.PY_OPEN, Tok.PATH_OPEN}
+_CLOSERS = frozenset({Tok.PY_CLOSE, Tok.CLOSE, Tok.PATH_CLOSE})
 _PIPES = frozenset({Tok.VPIPE, Tok.LPIPE, Tok.UPIPE})
 # Tokens before a statement's first word that are not part of it.
 _STATEMENT_GAPS = frozenset(
@@ -314,6 +315,8 @@ class _Render:
         imported = sorted({t for _, t in self.placeholders if t in ("Job", "Result")})
         if imported:
             header.append(f"from xoxo.runtime.types import {', '.join(imported)}")
+        if any(t == "Path" for _, t in self.placeholders):
+            header.append("from pathlib import Path")
         if any(t == "AtSession" for _, t in self.placeholders):
             header.append("from xoxo.runtime.at_session import AtSession")
         header += [f"{name}: {declared}" for name, declared in self.placeholders]

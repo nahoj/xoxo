@@ -8,6 +8,7 @@ The methods that stand for a form (``run``, ``capture``, ``subshell``…) only p
 session to its definition in ``semantics``.
 """
 
+import pathlib
 from collections.abc import Callable, MutableMapping, Sequence
 from typing import TYPE_CHECKING, Literal
 
@@ -201,6 +202,10 @@ class Ops:
     def text(self, result: Result) -> str:
         """The text of a pipeline that ran to give a value (``semantics.text``)."""
         return semantics.text(result)
+
+    def path(self, text: str) -> pathlib.Path:
+        """The path a p-string stands for (``semantics.path``)."""
+        return semantics.path(self._session, text)
 
     def display(self, value: object) -> None:
         """What the REPL shows for an expression statement (``semantics.display``)."""

@@ -323,6 +323,63 @@ def test_fstring_field_errors_say_not_implemented() -> None:
     assert diagnostic.message == "`$(…)` in an f-string: not implemented yet"
 
 
+# --- p-strings (T25.3): PATH_OPEN (the prefix), the literal, PATH_CLOSE (zero width) --
+
+PSTRINGS = [
+    ('x = p"/tmp"', f'{P} PY[x] PY[=] PATH_OPEN[p] PY_STR["/tmp"] PATH_CLOSE'),
+    ("x = pr'a'", f"{P} PY[x] PY[=] PATH_OPEN[pr] PY_STR['a'] PATH_CLOSE"),
+    ('x = Rp"a"', f'{P} PY[x] PY[=] PATH_OPEN[Rp] PY_STR["a"] PATH_CLOSE'),
+    ('x = pf"{y}/a"', f'{P} PY[x] PY[=] PATH_OPEN[pf] PY_STR["{{y}}/a"] PATH_CLOSE'),
+    ('x = pf"{$HOME}/a"',
+     f'{P} PY[x] PY[=] PATH_OPEN[pf] PY_STR["{{] VAR[$HOME] PY_STR[}}/a"] PATH_CLOSE'),
+    ('y = p"""a\nb""".x', f'{P} PY[y] PY[=] PATH_OPEN[p] PY_STR["""a\\nb"""] PATH_CLOSE PY[.] PY[x]'),
+    ('f(p"a", "b")',
+     f'{P} PY[f] PY_OPEN[(] PATH_OPEN[p] PY_STR["a"] PATH_CLOSE PY[,] PY_STR["b"] PY_CLOSE[)]'),
+    ('x = f"{p\'~\'}"',
+     f'{P} PY[x] PY[=] PY_STR[f"{{] PATH_OPEN[p] PY_STR[\'~\'] PATH_CLOSE PY_STR[}}"]'),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), PSTRINGS)
+def test_p_strings(text: str, expected: str) -> None:
+    assert show(text) == expected
+
+
+@pytest.mark.parametrize("text", ['x = P"a"', 'x = pb"a"', 'x = pp"a"', 'x = xp"a"'])
+def test_not_a_path_prefix_is_a_name_then_a_string(text: str) -> None:
+    kinds = [t.kind for t in scanned(text, Mode.P).tokens]
+    assert Tok.PATH_OPEN not in kinds
+    assert kinds.count(Tok.PY_STR) == 1
+
+
+def test_an_unclosed_p_string_goes_on_to_the_next_line() -> None:
+    result = scanned('x = p"""a\nb', Mode.P)
+    assert [f.kind.name for f in result.stack] == ["MODULE", "P_REGION", "P_STR"]
+    assert Tok.PATH_CLOSE not in [t.kind for t in result.tokens]
+
+
+JOINED = [
+    'x = p"a" "b"', 'x = "a" p"b"', 'x = p"a" p"b"', "x = pf'a' f'b'", 'x = p"a"p"b"',
+    'x = ("a" p"b")', 'x = p"""a""" "b"',
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("text", JOINED)
+def test_a_p_string_joined_to_another_string_is_an_error(text: str) -> None:
+    (diagnostic,) = scanned(text, Mode.P).diagnostics
+    assert diagnostic.message == "a p-string cannot be joined to another string"
+    assert diagnostic.hint == "write one p-string, or join paths with `/`"
+
+
+NOT_JOINED = ['x = ("a"\n p"b")', 'x = ["a", p"b"]', 'x = p"a" + "b"', 'x = "a" "b"',
+              'x = f"{p\'a\'}"', 'x = f"{p\'a\'}" if c else "b"']  # fmt: skip
+
+
+@pytest.mark.parametrize("text", NOT_JOINED)
+def test_strings_that_are_not_joined_are_fine(text: str) -> None:
+    assert not scanned(text, Mode.P).diagnostics
+
+
 # --- nested forms and the frames they leave open (completion study, §3.2) -----------
 
 NESTED_FRAMES = [

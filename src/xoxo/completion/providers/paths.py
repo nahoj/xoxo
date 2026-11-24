@@ -185,10 +185,10 @@ def _directory(typed: str, cwd: str, ctx: PathContext, sources: Sources) -> str:
 
 def _tilde_is_real(ctx: PathContext) -> bool:
     """A `~` at the start of an unquoted word is the home directory; quoted, in Python
-    or after a substitution it is a name. (The prefix of a word with a substitution is
-    source text: a quote before the `~` shows in it.)"""
+    (but in a p-string) or after a substitution it is a name. (The prefix of a word with
+    a substitution is source text: a quote before the `~` shows in it.)"""
     if isinstance(ctx, PyStrPath):
-        return False
+        return ctx.path
     if isinstance(ctx, CmdArg):
         return ctx.home
     return ctx.word.tilde

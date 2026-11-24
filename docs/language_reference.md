@@ -360,7 +360,7 @@ One-quote strings may also span lines. Single quotes stay literal as in bash bec
 
 Inside `$(…)` and `@(…)` within double quotes, scanning starts afresh, so quotes nest: `"$(git log -1 --format="%h")"`.
 
-For C escapes or Python string semantics (f-strings), use `@("…\n")` or `@(f"…")`.
+For C escapes or Python string semantics (f-strings), use `@("…\n")` or `@(f"…")`. A string prefix glued to a quote at the start of a word (`echo f"x"`, `echo p"x"`) is an error: the hint is ``use `@(f"…")` for a Python string``, and ``use `@(p"…")` for a path`` for a p prefix.
 
 ### Expansion
 
@@ -444,6 +444,26 @@ A top-level statement whose root is P (an assignment, `if`, `def`, `print($?)`, 
 
 In P, `@` and `@=` after an operand are Python's matrix multiplication.
 
+### Path strings
+
+A string with a `p` prefix is a path: `p"~/notes"` is a `pathlib.Path`. The prefix is one lowercase `p`, with Python's `r`, `f` or `rf`/`fr` (any letter case, any order): `p`, `pr`, `rp`, `pf`, `fp`, `prf`, `pfr`, … `P`, `pb`, `pu`, `pt` and `pp` are not prefixes. A p-string is Python text only: in a word it is an error (see Strings). The rest of the literal is Python's own: quotes, triple quotes, escapes, and for `pf` replacement fields, which may hold xoxo forms (`pf"{$HOME}/x"`).
+
+The value is `pathlib.Path(s)`, where `s` is the literal's value (after its fields, for `pf`) expanded as xonsh's p-strings are:
+
+- `$NAME`
+  - replaced by the variable when it is set; an unset name stays as typed (`p"$NOPE/a"` is `Path("$NOPE/a")`, where the word `$NOPE/a` is an error). `${NAME}` is not replaced. Only while `$EXPAND_ENV_VARS` is true (the default).
+- `~` and `~user`
+  - at the start, and after the first `=` and after each `:` that follows it (`p"a=~/x:~/y"`), while `$XONSH_SUBPROC_ARG_EXPANDUSER` is true (the default).
+- `pr"\d"`
+  - keeps its backslash, and is expanded all the same.
+
+    for f in p"~/notes".glob("*.md"): print(f.stem)
+    cfg = p"$HOME/.config" / "xoxo"
+    text = pf"{base}/{name}.txt".read_text()
+    @ pr"C:\tmp\x".name
+
+Two p-strings, or a p-string and another string, next to each other on a line (`p"a" "b"`, `"a" p"b"`, `p"a" p"b"`) are an error, "a p-string cannot be joined to another string": write one p-string, or join paths with `/`. The value is a plain `pathlib.Path`: it has no `.cd()`, and `mkdir`, `chmod` and `touch` return what `pathlib` gives them (decision 152). `differences_from_xonsh.g.md` lists the differences from xonsh.
+
 ### The function side of `|>` and `<|`
 
 `x |> f` and `f <| x` apply the function side `f` to the value `x`. It is one of:
@@ -477,7 +497,7 @@ A failed command left of `|>` or `|$` raises `CommandError`, like `$(…)`.
 
 From Coconut: partial application `f$(x)` and iterator slicing `x$[a:b]` (they collide with `$(` and `$[`), starred and none-aware pipes, composition `..`, none-aware operators, implicit lambdas `(=> _ + 1)`, implicit application `f x`, operator functions, pattern matching, `data`, `where`, tail call optimization.
 
-From xonsh: `$[…]` is an error (use `cmd` or `$ cmd`); `@$(…)` is an error whose hint gives `@($(…).split())`; `${expr}`, macros, `?`/`??` help suffixes, backquote globs, `p"…"` path strings, `and`/`or` between commands, decorator aliases, the `e>o` family of redirections, and extended globs (`*.@(py|md)`: `@(` is always Python; use braces or one glob per pattern). `! (…)` with a space is a negated group. `differences_from_xonsh.g.md` lists every difference from xonsh that a user can see.
+From xonsh: `$[…]` is an error (use `cmd` or `$ cmd`); `@$(…)` is an error whose hint gives `@($(…).split())`; `${expr}`, macros, `?`/`??` help suffixes, backquote globs, `and`/`or` between commands, decorator aliases, the `e>o` family of redirections, and extended globs (`*.@(py|md)`: `@(` is always Python; use braces or one glob per pattern). `! (…)` with a space is a negated group. `differences_from_xonsh.g.md` lists every difference from xonsh that a user can see.
 
 ### The session object `@.`
 

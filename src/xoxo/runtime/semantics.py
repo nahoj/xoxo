@@ -8,6 +8,7 @@ decision 3), ``subshell`` (the state a command can change, restored afterwards) 
 files, how aliases are resolved, how a missing command is reported.
 """
 
+import pathlib
 import sys
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Literal
@@ -218,6 +219,13 @@ def text(value: Result) -> str:
     if not value:
         raise CommandError(value)
     return strip_text(value.out)
+
+
+def path(session: "Session", text: str) -> pathlib.Path:
+    """The value of a p-string (`p"~/x"`): the path that ``text`` names, expanded as
+    xonsh's p-strings are (`$NAME`, `~`), as a plain ``pathlib.Path`` (language
+    reference, Path strings)."""
+    return pathlib.Path(session.backend.expand_path(text))
 
 
 def display(value: object) -> None:

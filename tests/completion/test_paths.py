@@ -90,6 +90,9 @@ ROWS = [
     ("ls '~/¦", TILDE_DIR),
     ("ls '~'/¦", TILDE_DIR),
     ('x = open("~/¦', TILDE_DIR),  # Python has no `~`
+    ('x = p"~/¦', SUB),  # a p-string has
+    ("x = pr'~/x¦", SUB),
+    ('x = p"sub/¦', SUB),
     ('ls "~"/¦', TILDE_DIR),
     ("ls ${D:-sub}/¦", SUB),
     ("ls $D/../sub/¦", SUB),

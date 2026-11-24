@@ -179,6 +179,10 @@ GLUED_PREFIXES = [
     'echo f"x"', "echo r'x'", 'echo rb"x"', "echo Rb'x'", "echo u'x'", "echo fr'x'",
     "echo t'x'",
 ]  # fmt: skip
+GLUED_PATH_PREFIXES = [
+    'echo p"x"', "echo pr'x'", 'echo rp"x"', 'echo pf"x"', 'echo Rp"x"', 'echo prf"x"',
+    "echo frp'x'",
+]  # fmt: skip
 
 
 @pytest.mark.parametrize("text", GLUED_PREFIXES)
@@ -189,7 +193,25 @@ def test_string_prefix_glued_to_a_quote_is_an_error(text: str) -> None:
     assert diagnostic.hint == 'use `@(f"…")` for a Python string'
 
 
-NOT_PREFIXES = ['echo abc"x"', 'echo "f"x', "echo a-f'x'", "echo f 'x'", "echo bar'x'"]
+@pytest.mark.parametrize("text", GLUED_PATH_PREFIXES)
+def test_p_prefix_glued_to_a_quote_is_an_error_with_its_own_hint(text: str) -> None:
+    (diagnostic,) = scanned(text).diagnostics
+    assert diagnostic.hint == 'use `@(p"…")` for a path'
+    assert diagnostic.message.endswith(
+        "before a quote is not a string prefix in a word"
+    )
+
+
+NOT_PREFIXES = [
+    'echo abc"x"',
+    'echo "f"x',
+    "echo a-f'x'",
+    "echo f 'x'",
+    "echo bar'x'",
+    'echo P"x"',
+    'echo pb"x"',
+    'echo pp"x"',
+]
 
 
 @pytest.mark.parametrize("text", NOT_PREFIXES)

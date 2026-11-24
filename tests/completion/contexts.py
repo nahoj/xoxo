@@ -6,6 +6,7 @@ source text that a candidate replaces (default: the quote and the prefix).
 """
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import Literal
 
 from xoxo.completion.contexts import (
@@ -156,8 +157,8 @@ def module(dotted: str, prefix: str = "", *, members: bool = False) -> Expected:
     return py(Module(dotted, members), prefix)
 
 
-def strpath(prefix: str, quote: Literal["'", '"']) -> Expected:
-    return lambda c: PyStrPath(prefix, quote, _span(c, prefix))
+def strpath(prefix: str, quote: Literal["'", '"'], *, path: bool = False) -> Expected:
+    return lambda c: PyStrPath(prefix, quote, _span(c, prefix), path)
 
 
 def sub(raw: str) -> Word:
@@ -347,12 +348,39 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("57", f'$EDITOR = "vi{CURSOR}', strpath("vi", '"')),
     ("57", f'@ open("/us{CURSOR}', strpath("/us", '"')),
     ("57", f"x = 'a b{CURSOR}", strpath("a b", "'")),
+    # p-strings (T25.3): a path, and its `~` is the home directory
+    ("p", f'x = p"/us{CURSOR}', strpath("/us", '"', path=True)),
+    ("p", f"x = pr'~/{CURSOR}", strpath("~/", "'", path=True)),
+    ("p", f'x = Rp"""a{CURSOR}', strpath("a", '"', path=True)),
+    ("p", f'x = pf"{{x}}/a{CURSOR}', strpath("{x}/a", '"', path=True)),
     ("57", f'x = """a{CURSOR}', strpath("a", '"')),
     ("62", f"@ a & {CURSOR}", names()),
     ("63", f'echo @(f"{{$(ls |> .sp{CURSOR}', typed(str, "sp")),
     ("63", f'echo @(f"{{x.re{CURSOR}', attr("x", prefix="re")),
     # `$(…)` and `![…]` have a known type
     ("-", f"x = $(ls).sp{CURSOR}", typed(str, "sp")),
+    ("p", f'x = p"/tmp".exi{CURSOR}', typed(Path, "exi")),
+    ("p", f'@ p"/tmp".{CURSOR}', typed(Path)),
+    ("p", f'x = pf"{{a}}/b".{CURSOR}', typed(Path)),
+    ("p", f'x = p"a" |> .{CURSOR}', typed(Path)),
+    ("p", f'x = p"a" |> .na{CURSOR}', typed(Path, "na")),
+    (
+        "p",
+        f'x = p"/tmp".parent.na{CURSOR}',
+        expr(
+            "from pathlib import Path\n__xoxo_s0__: Path\n__xoxo_s0__.parent.na",
+            prefix="na",
+        ),
+    ),
+    (
+        "p",
+        f'x = f(p"/tmp", 1).par{CURSOR}',
+        expr(
+            "from pathlib import Path\n__xoxo_s0__: Path\nf(__xoxo_s0__, 1).par",
+            prefix="par",
+            free=("f",),
+        ),
+    ),
     ("-", f"x = ${{ ls }}.sp{CURSOR}", typed(str, "sp")),
     ("-", f"x = ![make].{CURSOR}", typed(Result)),
     ("-", f"@ ![ls].{CURSOR}", typed(Result)),

@@ -9,7 +9,7 @@ import re
 
 from xoxo.syntax import scan_pforms
 from xoxo.syntax.keywords import CLAUSE_KEYWORDS
-from xoxo.syntax.pylex import scan_py_string, string_start
+from xoxo.syntax.pylex import StringScan, scan_py_string, string_start
 from xoxo.syntax.scan_state import BLANKS, ScanState
 from xoxo.syntax.tokens import (
     Frame,
@@ -36,8 +36,8 @@ _ASSIGNMENT_OPERATORS = frozenset(
      "<<=", ":="}
 )  # fmt: skip
 _FORM = re.compile(
-    r"\$|!\[|!\(|@\."
-)  # the start of a xoxo form inside an f-string field
+    r"\$|!\[|!\(|@\.|(?<!\w)[rRfF]{0,2}p[rRfF]{0,2}[\"']"
+)  # the start of a xoxo form (or a p-string) inside an f-string field
 _CLOSERS = {"(": ")", "[": "]", "{": "}"}
 # Previous tokens after which a line ends without ending the P statement. (A line
 # that ends in `|$ ` continues in the Unix pipeline that it starts.)
@@ -285,21 +285,52 @@ def _close(state: ScanState, frame: PFrame, pos: int, char: str) -> None:
 
 
 def _string(state: ScanState, frame: PFrame, pos: int) -> None:
-    """A string literal: one PY_STR token, or frames when it holds xoxo forms."""
+    """A string literal: one PY_STR token, or frames when it holds xoxo forms. A
+    p-string is a ``PATH_OPEN`` (its prefix), the literal from its quote, and a
+    zero-width ``PATH_CLOSE`` where it ends."""
     literal = scan_py_string(state.text, pos)
     assert literal is not None
     if not literal.closed and literal.end < state.n:  # a newline ends a one-line string
         state.error(pos, literal.end, "unterminated string literal")
         return
+    if _joined_to_path(state, frame, pos, literal):
+        state.error(
+            pos,
+            literal.end,
+            "a p-string cannot be joined to another string",
+            "write one p-string, or join paths with `/`",
+        )
+        return
     text = state.text
+    start = pos
+    if literal.path:
+        start = literal.body_start - len(literal.quote)  # the literal from its quote
+        state.emit(Tok.PATH_OPEN, pos, start, Mode.P, literal.prefix.replace("p", ""))
     has_forms = any(_FORM.search(text, f.start, f.end) for f in literal.fields)
     if literal.fields and (has_forms or not literal.closed):
         state.push(PStringFrame(pos, string=literal))
         return
-    state.emit(Tok.PY_STR, pos, literal.end, Mode.P)
+    state.emit(Tok.PY_STR, start, literal.end, Mode.P)
+    if literal.closed and literal.path:
+        state.emit(Tok.PATH_CLOSE, literal.end, literal.end, Mode.P)
     state.touch(frame, Tok.PY_STR)
     if not literal.closed:  # the text ends inside it
         state.push(PStringFrame(pos, string=literal))
+
+
+def _joined_to_path(
+    state: ScanState, frame: PFrame, pos: int, literal: StringScan
+) -> bool:
+    """Whether the string at ``pos`` follows another string literal on the same line,
+    with only blanks between them, and one of the two is a p-string."""
+    if frame.after is not Tok.PY_STR or not state.tokens:
+        return False
+    before = state.tokens[-1]
+    if before.kind not in (Tok.PY_STR, Tok.PATH_CLOSE):
+        return False
+    if state.text[before.end : pos].strip(BLANKS):
+        return False
+    return literal.path or before.kind is Tok.PATH_CLOSE
 
 
 def scan_p_str(state: ScanState, frame: PStringFrame) -> None:
@@ -315,4 +346,6 @@ def scan_p_str(state: ScanState, frame: PStringFrame) -> None:
     state.emit(Tok.PY_STR, pos, literal.end, Mode.P)
     if literal.closed:
         state.pop()
+        if literal.path:
+            state.emit(Tok.PATH_CLOSE, literal.end, literal.end, Mode.P)
         state.touch(state.top, Tok.PY_STR)

@@ -27,6 +27,8 @@ from xoxo.syntax.nodes import (
     Lit,
     Module,
     Nest,
+    PathClose,
+    PathOpen,
     Pipe,
     PRegion,
     PySubst,
@@ -291,6 +293,10 @@ class _Parser:
                     pieces.hole(Hole(_span(token), StatusRef(_span(token))))
                 case Tok.SESSION:
                     pieces.session(Session(_span(token)))
+                case Tok.PATH_OPEN:
+                    pieces.path_open(PathOpen(_span(token), str(token.value)))
+                case Tok.PATH_CLOSE:
+                    pieces.path_close(PathClose(_span(token)))
                 case Tok.OPEN_P:
                     pieces.drop(token.start, self._after_blanks(token.end))
                 case Tok.FILE_DEFAULT_P:
@@ -955,7 +961,7 @@ def _lone_subst_pipeline(ulist: UList) -> UPipeline | None:
     return None
 
 
-Piece = Text | Hole | Pipe | Guard | Nest | Reindent | Session
+Piece = Text | Hole | Pipe | Guard | Nest | Reindent | Session | PathOpen | PathClose
 
 
 class _Pieces:
@@ -975,6 +981,16 @@ class _Pieces:
         """The `@` of `@.` at ``session.span``, in place of its text."""
         self.drop(session.span.start, session.span.end)
         self._pieces.append(session)
+
+    def path_open(self, opening: PathOpen) -> None:
+        """The prefix of a p-string at ``opening.span``, in place of its text."""
+        self.drop(opening.span.start, opening.span.end)
+        self._pieces.append(opening)
+
+    def path_close(self, closing: PathClose) -> None:
+        """The end of a p-string, at ``closing.span`` (zero width)."""
+        self.drop(closing.span.start, closing.span.end)
+        self._pieces.append(closing)
 
     def pipe(self, pipe: Pipe) -> None:
         """A value pipe at ``pipe.span``, in place of its text."""
@@ -1055,7 +1071,7 @@ def _is_call(text: str, tokens: list[Token], index: int) -> bool:
     if index == 0:
         return False
     before = tokens[index - 1]
-    if before.kind in (Tok.PY_CLOSE, Tok.PY_STR):
+    if before.kind in (Tok.PY_CLOSE, Tok.PY_STR, Tok.PATH_CLOSE):
         return True
     name = text[before.start : before.end]
     return before.kind is Tok.PY and name.isidentifier() and not keyword.iskeyword(name)

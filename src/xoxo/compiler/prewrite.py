@@ -18,6 +18,8 @@ The rewriting, by piece:
 - ``Nest(span, indent)``: a newline and ``indent``; ``Reindent(span, indent)``:
   ``indent``;
 - ``Session(span)``, the ``@`` of ``@.``: ``abi.SESSION``;
+- ``PathOpen(span, prefix)``, the prefix of a p-string: ``__xoxo__.path(`` and the
+  prefix without its `p`; ``PathClose(span)`` (zero width): ``)``;
 - ``@ `` at a statement start and a leading ``@@`` are dropped, not blanked (blanking
   would indent the statement).
 
@@ -43,6 +45,8 @@ from xoxo.syntax.nodes import (
     Guard,
     Hole,
     Nest,
+    PathClose,
+    PathOpen,
     Pipe,
     PRegion,
     Reindent,
@@ -83,6 +87,10 @@ def rewrite(region: PRegion, names: Iterator[int]) -> Rewritten:
                 _emit(posmap, parts, f"| {sentinel} |{tail}", span)
             case Session(span=span):
                 _emit(posmap, parts, abi.SESSION, span)
+            case PathOpen(span=span, prefix=prefix):
+                _emit(posmap, parts, f"{abi.OPS}.{abi.PATH}({prefix}", span)
+            case PathClose(span=span):
+                _emit(posmap, parts, ")", span)
             case Guard(span=span):
                 _emit(posmap, parts, f"{abi.PAREN}(", span)
             case Nest(span=span, indent=indent):

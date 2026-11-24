@@ -4,6 +4,7 @@ import os
 import pkgutil
 import sys
 import types
+from pathlib import Path
 
 import pytest
 
@@ -67,6 +68,7 @@ ATTR_ROWS = [
     (Typed(Result), "", {"returncode", "pipestatus", "out", "err", "cmd"}),
     (Typed(Result), "re", {"returncode"}),
     (Typed(Result), "pi", {"pipestatus"}),
+    (Typed(Path), "exi", {"exists"}),
 ]
 
 

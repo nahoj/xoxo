@@ -19,7 +19,7 @@ from xonsh.procs import jobs as xonsh_jobs
 from xonsh.procs.executables import is_explicit_path, locate_executable
 from xonsh.procs.proxies import ProcProxyThread
 from xonsh.procs.specs import run_subproc
-from xonsh.tools import XonshError
+from xonsh.tools import XonshError, expand_path
 
 import xoxo.runtime.xonsh_env  # noqa: F401  (imported for its effect, T25.2)
 from xoxo.runtime.aliases import FunctionAlias, TextAlias, Unaliased, builtin_alias
@@ -329,6 +329,9 @@ class XonshBackend:
 
     def env_strings(self) -> dict[str, str]:
         return {str(k): str(v) for k, v in _detyped().items()}
+
+    def expand_path(self, text: str) -> str:
+        return expand_path(text)  # type: ignore[no-any-return]
 
     @property
     def dirstack(self) -> list[str]:

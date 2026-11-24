@@ -443,9 +443,9 @@ status = "mvp"
 domain = "words"
 topic = "`r\"…\"`, `f\"…\"`, `p\"…\"` in a command"
 xonsh = "supported"
-xoxo = "error with hint `@(f\"…\")`"
+xoxo = "error with hint `@(f\"…\")` for a Python string, `@(p\"…\")` for a path"
 reasons = ["bash"]
-decisions = []
+decisions = [14, 152]
 status = "mvp"
 
 [[row]]
@@ -762,11 +762,12 @@ status = "mvp"
 [[row]]
 domain = "python"
 topic = "Path literals `p\"…\"`"
-xonsh = "yes"
-xoxo = "[no] for now (`Path(\"…\")`)"
-reasons = ["simplicity"]
-decisions = []
-status = "no"
+xonsh = "yes: `p`, `pr`, `pf` and their orders; `XonshPathLiteral`, a `Path` with `.cd()`; `p\"a\" p\"b\"` is `p\"ab\"`"
+xoxo = "same expansion (xonsh's own `expand_path`: `$NAME` and a leading `~`, not `${NAME}`), a plain `pathlib.Path` without `.cd()`; `p\"a\" p\"b\"` and `p\"a\" \"b\"` are errors; every order of `p`, `r`, `f` is a prefix (`prf`, `pfr`)"
+notes = "A plain `Path` because the backend gives data only, and `.cd()` would have to go through it to keep `$PWD` right. In a word, `p\"…\"` is an error (see the row on prefixes in a command)."
+reasons = ["runtime", "robustness"]
+decisions = [152]
+status = "mvp"
 
 [[row]]
 domain = "python"

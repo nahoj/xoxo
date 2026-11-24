@@ -82,6 +82,8 @@ class Tok(_Enum):
     PY_STR = auto()  # a complete Python string literal
     PY_OPEN = auto()  # ( [ { inside P
     PY_CLOSE = auto()
+    PATH_OPEN = auto()  # the prefix of a p-string (`p`, `pf`, …); the rest is in .value
+    PATH_CLOSE = auto()  # zero width: where a p-string ends
     ERROR = auto()  # unexpected input; the token carries a Diagnostic
 
 

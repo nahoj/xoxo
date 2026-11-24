@@ -58,6 +58,9 @@ ROWS = [
     ("x = None or True", "p.name[x] p.operator[=] p.builtin[None] p.keyword[or] p.builtin[True]"),
     ("x = a.print", "p.name[x] p.operator[=] p.name[a] p.operator[.] p.name[print]"),
     ('x = f"a{b}c" + "s"', 'p.name[x] p.operator[=] p.string[f"a{b}c"] p.operator[+] p.string["s"]'),
+    ('x = p"/tmp"', 'p.name[x] p.operator[=] p.string[p] p.string["/tmp"]'),
+    ('x = pf"{x}/y"', 'p.name[x] p.operator[=] p.string[pf] p.string["{x}/y"]'),
+    ('x = pf"{$HOME}"', 'p.name[x] p.operator[=] p.string[pf] p.string["{] p.variable[$HOME] p.string[}"]'),
     ("x = $NAME + $?", "p.name[x] p.operator[=] p.variable[$NAME] p.operator[+] p.variable[$?]"),
     # keywords, soft keywords
     ("if x: pass", "p.keyword[if] p.name[x] p.operator[:] p.keyword[pass]"),

@@ -90,6 +90,7 @@ _OPERATOR_CLASS = {
     Tok.UPIPE: "pipe",
     Tok.COMMENT: "comment",
     Tok.PY_STR: "p.string",
+    Tok.PATH_OPEN: "p.string",
     Tok.PY_OPEN: "p.operator",
     Tok.PY_CLOSE: "p.operator",
     Tok.HEADER_COLON: "p.operator",
