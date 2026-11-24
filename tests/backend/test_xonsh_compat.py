@@ -526,6 +526,12 @@ def test_xonshs_find_var_pattern_is_the_one_xoxo_replaces() -> None:
     assert len(writers) == 3, (
         writers
     )  # __init__ (the "__THREAD_LOCAL__" key), register, deregister
+    # The whole class (a changed signature, a new writer) and the direct users of its
+    # maps outside it: Env reads `_d._local` once, and none writes.
+    class_source = inspect.getsource(InternalEnvironDict)
+    assert hashlib.sha256(class_source.encode()).hexdigest()[:16] == "3fa5acdbc739274a"
+    direct = re.findall(r"_d\._(?:local|global)\b", env_source)
+    assert len(direct) == 1, direct
 
 
 def test_expand_path_is_what_xonshs_p_strings_expand(

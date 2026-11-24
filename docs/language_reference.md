@@ -360,7 +360,7 @@ One-quote strings may also span lines. Single quotes stay literal as in bash bec
 
 Inside `$(…)` and `@(…)` within double quotes, scanning starts afresh, so quotes nest: `"$(git log -1 --format="%h")"`.
 
-For C escapes or Python string semantics (f-strings), use `@("…\n")` or `@(f"…")`. A string prefix glued to a quote at the start of a word (`echo f"x"`, `echo p"x"`) is an error: the hint is ``use `@(f"…")` for a Python string``, and ``use `@(p"…")` for a path`` for a p prefix.
+For C escapes or Python string semantics (f-strings), use `@("…\n")` or `@(f"…")`. A string prefix glued to a quote at the start of a word (`echo f"x"`, `echo p"x"`) is an error: the hint is ``use `@(f"…")` for a Python string``, and ``use `@(p"…")` for a path`` for a p prefix (``start the line with `@ ` for a path`` when the p-string starts the line: `@ p"~/a" / "b" |> print`).
 
 ### Expansion
 
@@ -457,10 +457,18 @@ The value is `pathlib.Path(s)`, where `s` is the literal's value (after its fiel
 - `pr"\d"`
   - keeps its backslash, and is expanded all the same.
 
+Examples:
+
     for f in p"~/notes".glob("*.md"): print(f.stem)
     cfg = p"$HOME/.config" / "xoxo"
     text = pf"{base}/{name}.txt".read_text()
-    @ pr"C:\tmp\x".name
+    print(pr"~/a\b".name)
+
+The last one gives `a\b`: the backslash is kept, and on POSIX it is part of the name.
+
+The expansion is xonsh's, so it reads the process environment where a word reads xoxo's: `~` in a p-string is `os.path.expanduser` of the process's `HOME`, while a word's `~` is `$HOME`. After `$HOME = "/foo"`, `echo ~/a` prints `/foo/a` and `p"~/a"` is still under the old home (xonsh gives the old home for both). This is the interim of the choice in decision 152.
+
+A p-string is an expression, never a pattern: `case p"x":` is a call pattern and raises `TypeError` when it runs (compare with a guard: `case v if v == p"x":`). It is not an attribute name either: `os.p"x"` is an error, "a xoxo form cannot be used here".
 
 Two p-strings, or a p-string and another string, next to each other on a line (`p"a" "b"`, `"a" p"b"`, `p"a" p"b"`) are an error, "a p-string cannot be joined to another string": write one p-string, or join paths with `/`. The value is a plain `pathlib.Path`: it has no `.cd()`, and `mkdir`, `chmod` and `touch` return what `pathlib` gives them (decision 152). `differences_from_xonsh.g.md` lists the differences from xonsh.
 

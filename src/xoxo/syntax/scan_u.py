@@ -271,12 +271,22 @@ def _text(
         lowered = word.lower()
         path = lowered in PATH_PREFIXES and "P" not in word
         if path or lowered in PREFIXES:
+            starts_line = (
+                frame.cmd_pos
+                and frame.after is None
+                and not frame.assigns
+                and not frame.delimited
+            )
             _begin_word(frame)
             state.error(
                 pos,
                 end,
                 f"`{word}` before a quote is not a string prefix in a word",
-                'use `@(p"…")` for a path'
+                (
+                    "start the line with `@ ` for a path"
+                    if starts_line
+                    else 'use `@(p"…")` for a path'
+                )
                 if path
                 else 'use `@(f"…")` for a Python string',
             )

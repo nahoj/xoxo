@@ -414,3 +414,16 @@ def test_an_unknown_posix_class_keeps_the_old_reading() -> None:
 
 def test_a_class_with_a_slash_is_a_bracket_pair() -> None:
     assert show("echo [a/b]") == f"{S} W_TEXT[echo] W_TEXT[[a/b]]"
+
+
+STARTS_LINE = [
+    'p"~/a" / "b" |> print', "pr'x'.name", 'pf"{x}"',
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("text", STARTS_LINE)
+def test_p_prefix_glued_to_a_quote_at_the_start_of_a_line_says_to_start_with_an_at(
+    text: str,
+) -> None:
+    (diagnostic,) = scanned(text).diagnostics
+    assert diagnostic.hint == "start the line with `@ ` for a path"

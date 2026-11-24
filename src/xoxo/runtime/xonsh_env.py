@@ -27,72 +27,95 @@ from xonsh.environ import Env, InternalEnvironDict, VarPattern
 
 __all__ = ["install"]
 
-_lock = threading.Lock()
-
 
 class _Vars(dict[str, Any]):
-    """``Env._vars`` that knows its defaults that are a ``VarPattern``."""
+    """``Env._vars`` that knows its defaults that are a ``VarPattern``.
+
+    Every writer holds a lock for the write and the invalidation together, and so does
+    the computation of the list: a list computed while a write is under way cannot be
+    stored after that write's invalidation. A reader that finds a list cached before a
+    write simply read before the write."""
 
     _patterns: tuple[tuple[str, VarPattern], ...] | None = None
+    _guard = threading.RLock()
 
     def patterns(self) -> tuple[tuple[str, VarPattern], ...]:
         found = self._patterns
         if found is None:
-            found = tuple(
-                (name, var.default)
-                for name, var in self.items()
-                if isinstance(var.default, VarPattern)
-            )
-            self._patterns = found
+            with self._guard:
+                found = self._patterns
+                if found is None:
+                    found = tuple(
+                        (name, var.default)
+                        for name, var in self.items()
+                        if isinstance(var.default, VarPattern)
+                    )
+                    self._patterns = found
         return found
 
-    def _changed(self) -> None:
-        self._patterns = None
-
     def __setitem__(self, key: str, value: Any) -> None:
-        self._changed()
-        super().__setitem__(key, value)
+        with self._guard:
+            super().__setitem__(key, value)
+            self._patterns = None
 
     def __delitem__(self, key: str) -> None:
-        self._changed()
-        super().__delitem__(key)
+        with self._guard:
+            super().__delitem__(key)
+            self._patterns = None
 
     def pop(self, *args: Any) -> Any:
-        self._changed()
-        return super().pop(*args)
+        with self._guard:
+            try:
+                return super().pop(*args)
+            finally:
+                self._patterns = None
 
     def popitem(self) -> tuple[str, Any]:
-        self._changed()
-        return super().popitem()
+        with self._guard:
+            try:
+                return super().popitem()
+            finally:
+                self._patterns = None
 
     def clear(self) -> None:
-        self._changed()
-        super().clear()
+        with self._guard:
+            super().clear()
+            self._patterns = None
 
     def update(self, *args: Any, **kwargs: Any) -> None:
-        self._changed()
-        super().update(*args, **kwargs)
+        with self._guard:
+            try:
+                super().update(*args, **kwargs)
+            finally:
+                self._patterns = None
 
     def setdefault(self, key: str, default: Any = None) -> Any:
-        self._changed()
-        return super().setdefault(key, default)
+        with self._guard:
+            try:
+                return super().setdefault(key, default)
+            finally:
+                self._patterns = None
 
     def __ior__(self, other: Any) -> "_Vars":  # type: ignore[override,misc]
-        self._changed()
-        super().update(other)
+        self.update(other)
         return self
 
 
-def _tracked_vars(env: Env) -> _Vars:
-    """``env._vars`` as a ``_Vars``: replaced once, at the first call (``Env.__init__``
-    makes it, then writes the inherited variables, so that is within its own thread)."""
-    found = env._vars
-    if type(found) is not _Vars:
-        with _lock:
-            found = env._vars
-            if type(found) is not _Vars:
-                found = env._vars = _Vars(found)
-    return found
+class _TrackedVars:
+    """``Env._vars``, always a ``_Vars``: the dict ``Env.__init__`` assigns is wrapped
+    when it is assigned, before any thread can see the environment, so no write goes
+    to a dict that is replaced afterwards."""
+
+    def __get__(self, env: Any, owner: Any = None) -> Any:
+        if env is None:
+            return self
+        found = env.__dict__["_vars"]
+        if type(found) is not _Vars:  # an Env made before the install
+            found = env.__dict__["_vars"] = _Vars(found)
+        return found
+
+    def __set__(self, env: Any, value: Any) -> None:
+        env.__dict__["_vars"] = value if type(value) is _Vars else _Vars(value)
 
 
 def _find_var_pattern(self: Env, key: str) -> Any:
@@ -102,7 +125,7 @@ def _find_var_pattern(self: Env, key: str) -> Any:
         for val in d.values():
             if isinstance(val, VarPattern) and val.match(key):
                 return val.to_var()
-    for name, pattern in _tracked_vars(self).patterns():
+    for name, pattern in self._vars.patterns():
         if name not in d and pattern.match(key):
             return pattern.to_var()
     return None
@@ -139,6 +162,7 @@ def install() -> None:
         cls.__ior__,
         lambda a: a[0].values() if isinstance(a[0], Mapping) else None,
     )
+    Env._vars = _TrackedVars()
     Env._xonsh_find_var_pattern = Env._find_var_pattern
     Env._find_var_pattern = _find_var_pattern
     Env._xoxo_patterns = True

@@ -151,3 +151,9 @@ x = "a" p"b"
 
 x = p"a" p"b"
 #? 1
+
+# --- not after a dot (an attribute name cannot be a form) ---
+
+import os
+x = os.p"a"
+#? 1

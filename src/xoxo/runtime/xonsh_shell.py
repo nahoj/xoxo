@@ -17,6 +17,7 @@ call to anything else is an ``AttributeError``, as when there was no shell.
 """
 
 import sys
+import threading
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any, TextIO
 
@@ -34,13 +35,15 @@ class _Frontend:
     def __init__(self, render: Render) -> None:
         self._render = render
         self._styler: XonshStyle | None = None
+        self._styler_lock = threading.Lock()
 
     @property
     def styler(self) -> XonshStyle:
         """xonsh's colour style, built on first use (about 14 ms)."""
-        if self._styler is None:
-            self._styler = XonshStyle(XSH.env.get("XONSH_COLOR_STYLE"))
-        return self._styler
+        with self._styler_lock:
+            if self._styler is None:
+                self._styler = XonshStyle(XSH.env.get("XONSH_COLOR_STYLE"))
+            return self._styler
 
     def _styles(self) -> Mapping[Any, str]:
         self.styler.style_name = XSH.env.get("XONSH_COLOR_STYLE")

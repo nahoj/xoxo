@@ -100,7 +100,7 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 |---|---|---|---|---|
 | `'…'` | Python string; **`$VAR` expanded**; Python escapes (`'a\tb'` is a tab) | literal, as in bash<br>Matters for jq, awk, sed and regexes. | bash |  |
 | `"…"` | Python string; `$VAR` expanded; `$(…)` and `@(…)` *not* substituted; Python escapes | bash rules: `$NAME`, `${NAME}`, `$?`, `$(…)`, `@(…)` substituted; only `\\ \" \$ \@` and backslash-newline are escapes | bash |  |
-| `r"…"`, `f"…"`, `p"…"` in a command | supported | error with hint `@(f"…")` for a Python string, `@(p"…")` for a path | bash | #14 #152 |
+| `r"…"`, `f"…"`, `p"…"` in a command | supported | error with hint `@(f"…")` for a Python string, `@(p"…")` for a path (at the start of a line: start the line with `@`) | bash | #14 #152 |
 | Bare `\` | – | escapes a U-special character; otherwise kept: `rg \bfoo\b` works | bash, intent | #14 |
 | `$UNSET` in a command | left as the text `$UNSET` | error; `${UNSET:-default}` for optional values | robustness |  |
 | `${expr}` | environment lookup by Python expression; `${...}` is the env object | `${NAME}` only; `${NAME:-default}`; `${ cmd }` with a space is bash 5.3's capture in the current context | bash |  |

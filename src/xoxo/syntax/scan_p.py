@@ -293,6 +293,10 @@ def _string(state: ScanState, frame: PFrame, pos: int) -> None:
     if not literal.closed and literal.end < state.n:  # a newline ends a one-line string
         state.error(pos, literal.end, "unterminated string literal")
         return
+    if literal.path and frame.after is not Tok.PY_STR and frame.after_text == ".":
+        # `os.p"x"`: an attribute name cannot be a form (as `os.$HOME`)
+        state.error(pos, literal.end, "a xoxo form cannot be used here")
+        return
     if _joined_to_path(state, frame, pos, literal):
         state.error(
             pos,
