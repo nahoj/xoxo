@@ -1076,7 +1076,7 @@ ORDER = "if a: x() else: y()\nelse: z()"
 
 
 def test_the_error_that_starts_first_is_raised() -> None:
-    """T10.0c (A§8.1): the parser's error of line 1, not the plan's of line 2."""
+    """T10.0c: the parser's error of line 1, not the plan's of line 2."""
     with pytest.raises(XoxoSyntaxError, match="missing command"):
         p(f"> f\n{ORDER}")
     with pytest.raises(XoxoSyntaxError, match="has its `else` already"):

@@ -1,4 +1,4 @@
-"""The engine: analysis, routing, ranking and insertion together (A§13.7)."""
+"""The engine: analysis, routing, ranking and insertion together."""
 
 import random
 import threading
@@ -122,7 +122,7 @@ def test_a_marker_from_a_provider(tmp_path: Path) -> None:
 
 @pytest.fixture
 def brace_dir(tmp_path: Path) -> str:
-    """`src/common/`, `src/compiler/`, `src/main.py` and `a,b.txt` (A§13.10)."""
+    """`src/common/`, `src/compiler/`, `src/main.py` and `a,b.txt`."""
     (tmp_path / "src" / "common").mkdir(parents=True)
     (tmp_path / "src" / "compiler").mkdir()
     (tmp_path / "src" / "main.py").write_text("")
@@ -317,7 +317,7 @@ def test_an_analysis_failure_is_a_marker(monkeypatch: pytest.MonkeyPatch) -> Non
     )
 
 
-# (text, expected): A§13.3 as updated: one route, read from the word
+# (text, expected): the routes: one route, read from the word
 EXECUTABLE_ROWS = [
     ("./r", [("./run.sh ", 0, 3), ("./runner/", 0, 3)]),
     ("sub/", [("sub/tool ", 0, 4)]),

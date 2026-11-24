@@ -1,4 +1,4 @@
-"""The lexer of the prompt (A§12.1): fragments by line, the style, the shared scan."""
+"""The lexer of the prompt: fragments by line, the style, the shared scan."""
 
 from typing import Any
 
@@ -174,7 +174,7 @@ def test_the_default_style_uses_only_ansi_colors_and_no_backgrounds() -> None:
 
 
 def test_every_class_that_spans_can_have_has_a_default_style() -> None:
-    """The classes of A§12.1."""
+    """The style classes."""
     expected = {
         "u.command", "u.word", "u.string", "u.escape", "u.variable", "u.operator",
         "u.redirect", "u.assign", "p.keyword", "p.builtin", "p.number", "p.string",

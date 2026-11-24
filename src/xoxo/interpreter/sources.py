@@ -1,4 +1,4 @@
-"""``Sources`` for completion, over the session (ARCHITECTURE.md §13.2)."""
+"""``Sources`` for completion, over the session."""
 
 import os
 from collections.abc import Iterable, Mapping, Sequence

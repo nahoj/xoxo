@@ -1,4 +1,4 @@
-"""Scanning between statements: lines, indentation and statement starts (§7.2, §7.3)."""
+"""Scanning between statements: lines, indentation and statement starts."""
 
 import re
 
@@ -137,7 +137,7 @@ def _statement(state: ScanState, frame: ModuleFrame, pos: int) -> None:
 
 def _misplaced(state: ScanState, pos: int, start: Start) -> bool:
     """The errors of a statement that follows a header colon or a `;` and may not
-    (A§7.3): any after the colon of a `match`, a decorator after either.
+    Any after the colon of a `match`, a decorator after either.
     The clauses and compound statements are decided at their own colon
     (``scan_p._header_colon``). Reports whether it found one."""
     follows = state.follows

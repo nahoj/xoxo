@@ -1,4 +1,4 @@
-"""Aliases on the interpreter's side (ARCHITECTURE.md §10.8).
+"""Aliases on the interpreter's side.
 
 Compiling the text of a string alias and running it in the session's namespace: the
 table (``runtime.xonsh_aliases``) calls the hooks of ``AliasHooks`` when a string is

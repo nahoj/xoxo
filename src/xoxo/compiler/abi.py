@@ -1,4 +1,4 @@
-"""The names generated code uses (ARCHITECTURE.md §9.4, §10.1).
+"""The names generated code uses.
 
 The compiler does not import the runtime. ``tests/compiler/test_abi.py`` checks that
 ``runtime.ops.Ops`` has every name listed here.
@@ -25,11 +25,11 @@ DISPLAY = "display"
 ENV = "env"  # an attribute: the typed environment, subscripted by `$NAME`
 
 # The function a string alias's module defines, and its one parameter: the words that
-# the command that names the alias adds (A§10.8).
+# the command that names the alias adds.
 ALIAS = "__xoxo_alias__"
 ALIAS_ARGS = "__xoxo_args__"
 
-# Names that stand for syntax in the text handed to `ast.parse` (A§9.2). Never in the
+# Names that stand for syntax in the text handed to `ast.parse`. Never in the
 # lowered code: the value pipe lowering replaces them.
 PIPE_SENTINELS = {"|>": "__xoxo_vp__", "<|": "__xoxo_lp__", "|$": "__xoxo_up__"}
 IT = "__xoxo_it__"  # `.name` as a function side: the value, `it`, before the dot

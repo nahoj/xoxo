@@ -1,4 +1,4 @@
-"""Arguments from carapace (ARCHITECTURE.md §13.4).
+"""Arguments from carapace.
 
 `carapace CMD export CMD ARGV… PREFIX` in a subprocess, with the words as the user
 typed them, decoded, in the session's directory and environment, with no stdin. Its
@@ -69,7 +69,7 @@ def provide(ctx: CmdArg, sources: Sources) -> ProviderResult:
     env = dict(sources.child_env())
     prefix = str(arguments[-1]) if arguments else ""
     smart = bool(prefix) and prefix == prefix.lower()
-    if smart:  # carapace's own case-insensitive matching, for file names (A§13.6)
+    if smart:  # carapace's own case-insensitive matching, for file names
         env["CARAPACE_MATCH"] = "1"
     try:
         done = _run(argv, cwd=sources.cwd(), env=env)
@@ -102,8 +102,9 @@ _FILE_TAGS = ("files", "directories")
 
 def _sorted_file_lists(values: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The values in carapace's order, except that each run of one file tag is sorted
-    by the key of A§13.6 (`cat ~/⇥` came by codepoint, `cd ~/⇥` by casefold): the
-    other tags keep the order carapace chose, which may mean something."""
+    by the ranking key of `completion.rank` (`cat ~/⇥` came by codepoint, `cd ~/⇥` by
+    casefold): the other tags keep the order carapace chose, which may mean
+    something."""
     out: list[dict[str, Any]] = []
     run: list[dict[str, Any]] = []
 

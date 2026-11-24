@@ -1,8 +1,20 @@
-"""The seam between xoxo and a process runtime (ARCHITECTURE.md §10.5).
+"""The seam between xoxo and a process runtime.
 
 Data only: expanded argv lists and redirections to paths go in, exit statuses come
 out. No runtime object reaches generated code or users.
-"""
+
+``Proc.wait`` returns one status per command, normalized: a signal ``n`` is ``128+n``, a
+command that did not start is 127, a stopped (^Z) pipeline is 148. ``Proc.not_found`` is
+the index of the command the runtime could not find (nothing started) and
+``not_found_name`` the name looked for when it is not that command's first word
+(``command NAME``): the backend only says which, and ``Ops`` writes the message, with
+its hint, where that command's stderr goes. ``Backend.start`` takes commands joined by
+``|`` with redirects ``r``, ``w``, ``a`` and ``dup`` only, and raises ``RedirectError``
+when a target cannot be opened or the redirections cannot run. ``command_names`` is
+called from the completion and warm-up threads and must be thread-safe.
+``define_source`` and ``define_builtin`` make ``NAME ARGS…`` call a runner of the
+interpreter on the main thread; the runner says what is wrong and the backend only
+gives the status."""
 
 from collections.abc import Callable, Mapping, MutableMapping, Sequence
 from typing import Literal, Protocol, TextIO

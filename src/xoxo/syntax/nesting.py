@@ -1,4 +1,4 @@
-"""The nesting plan of one-line nested blocks (ARCHITECTURE.md §8.1).
+"""The nesting plan of one-line nested blocks.
 
 ``plan`` reads the parser's tokens and says where the Python text needs a new line of
 its own: after a header colon that is followed by a compound statement (a *nest point*),
@@ -9,6 +9,43 @@ header at its column, as it would in the text written out. It never decides a mo
 reports only what Python cannot see (errors E1-E4): about headers that are nested or
 written after `@ `, or that took a same-line clause. A text with none of these has an
 empty plan.
+
+Accept table, by the statement so far and its last clause: ``if`` and ``if … elif``
+take ``elif`` and ``else``; ``for``, ``async for`` and ``while`` take ``else``; ``try``
+takes ``except``, ``except*`` and ``finally``; ``try … except`` takes those and
+``else``; ``try … else`` takes ``finally``; ``with``, ``def``, ``class``, ``match``,
+``case`` and a statement after its ``else`` or ``finally`` take nothing.
+
+Per line the plan looks at the head statement. After a line that ended with a header
+colon it opens that header's block, whose width must be past the header's column (E3).
+A clause (``elif``, ``else``, ``except``, ``finally``) binds to the entry, from the top
+of the stack, whose column is the clause keyword's (none: E1; one that does not accept
+it: E2), and a clause bound to an ``@ `` header is reindented to that header's
+indentation. Any other line pops the entries wider than it. Each later statement of the
+line is a nest point after a header colon (a ``Nest`` at the colon, indentation = the
+line's plus spaces up to the header's column) or a same-line clause (the innermost
+entry of this line that accepts it, none: E4). The errors are about the clause keyword
+or the block line's first token:
+
+- E1 "this `else` lines up with no header", hinting at the nearest header that accepts
+  it;
+- E2 "the `with` of line N takes no `else`" or "has its `else` already";
+- E3 "the block of `for` (line N) must be indented past its column C";
+- E4 "no header of this line takes `else`".
+
+The output is ``NestPlan(nests, reindents, diagnostics)``: ``nests`` maps the token
+index of a nest point's header colon (or a same-line clause's statement marker) to the
+indentation of the new line, ``reindents`` the index of a clause line's first token to
+its new indentation. A text with none of these has an empty plan. The parser raises
+whichever of its own first error and the plan's first diagnostic starts first; the
+scanner's come before both. A nested header on a continuation line of a bracketed header
+takes its column on its own physical line.
+
+    if a: for f in fs: g(f)        if a:
+    else: y()                      ······for f in fs: g(f)
+                                   else: y()
+
+(``·`` is a space the rewriting adds.)
 """
 
 import itertools
@@ -326,8 +363,8 @@ def _accepts(entry: _Entry, clause: str) -> bool:
 
 
 def accepts(kind: str, last: str | None, clause: str) -> bool:
-    """A§8.1's accept table: whether a compound statement of ``kind`` whose last
-    clause is ``last`` (None: it has none yet) can take ``clause``."""
+    """The accept table (module docstring): whether a compound statement of ``kind``
+    whose last clause is ``last`` (None: it has none yet) can take ``clause``."""
     if kind == "if":
         return last in (None, "elif") and clause in ("elif", "else")
     if kind in _LOOPS:

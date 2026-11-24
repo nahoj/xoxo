@@ -1,4 +1,4 @@
-"""The rules of `command` (ARCHITECTURE.md §10.6, decision 114), no runtime in sight.
+"""The rules of `command` (decision 114), no runtime in sight.
 
 Standard library only. The lookups (which names are builtins, which are aliases, where a
 file is) are passed in, so that the rules run and are tested without xonsh; the backend

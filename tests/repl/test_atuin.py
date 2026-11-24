@@ -1,4 +1,4 @@
-"""atuin's own ``atuin init xonsh`` script in the REPL (A§12.2), with a fake ``atuin``.
+"""atuin's own ``atuin init xonsh`` script in the REPL, with a fake ``atuin``.
 
 The script (``tests/data/atuin_init_xonsh.xsh``, atuin 18.24.8) is run as the rc lines
 of ``docs/interactive.md`` do: ``XSH.builtins.execx``. It needs the REPL to fire

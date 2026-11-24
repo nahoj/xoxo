@@ -1,8 +1,8 @@
-"""Rule 1 (A§1): the mode of a character is decided by the text before it.
+"""Rule 1: the mode of a character is decided by the text before it.
 
 Scanning a prefix of a text gives the same modes as scanning the whole text, up to the
 declared exceptions: a statement whose Unix or Python start depends on what follows
-(OPEN-1 and keywords, A§7.3), and the last token of the prefix, which may still grow
+(OPEN-1 and keywords), and the last token of the prefix, which may still grow
 (`|$` into `|$ `, `:` into a header colon, `&` into `&&`), which includes the few
 characters before the end.
 """

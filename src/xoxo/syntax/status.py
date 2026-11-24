@@ -1,4 +1,4 @@
-"""Whether the text typed at the prompt is a whole input (ARCHITECTURE.md §12).
+"""Whether the text typed at the prompt is a whole input.
 
 The REPL asks on Enter: an incomplete input continues on the next line, a complete or
 invalid one is accepted (an invalid input is accepted so that its error is shown).

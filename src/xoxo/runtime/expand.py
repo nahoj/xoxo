@@ -1,7 +1,7 @@
 """Word expansion: braces, tilde, substitution, lists, globbing (language reference,
 Expansion).
 
-A word reaches here as the tuples of ARCHITECTURE.md §9.4:
+A word reaches here as the tuples that `compiler.lower_u` builds:
 
     ("lit", s)                 quoted text, literal
     ("bare", s)                unquoted source text: tilde and glob characters active

@@ -1,4 +1,4 @@
-"""Offsets and LSP positions (A§21 "Positions", decision 128).
+"""Offsets and LSP positions (decision 128).
 
 Inside the server a position is an offset: a Python string index, as in
 ``SourceFile``. LSP's is a (line, character) pair, 0-based, whose character counts

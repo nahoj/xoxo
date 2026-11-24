@@ -1,6 +1,6 @@
-"""Classification of a statement start as Unix or Python (ARCHITECTURE.md §7.3).
+"""Classification of a statement start as Unix or Python.
 
-``classify_statement`` applies the rules of §7.3 in order to the text at the first
+``classify_statement`` applies the rules below in order to the text at the first
 character of a statement (the `![`/`!(` half of rule 6 comes before the look-aheads). It
 is a pure function of the text: the scanner calls it and acts on the answer.
 """
@@ -64,9 +64,9 @@ class Start:
 def classify_statement(
     text: str, pos: int, default: Mode, *, eof_is_eol: bool, first_in_file: bool
 ) -> Start | None:
-    """The §7.3 classification of the statement that starts at ``pos``.
+    """The classification of the statement that starts at ``pos``.
 
-    ``default`` is the mode of a statement here by the indentation rule (§7.2).
+    ``default`` is the mode of a statement here by the indentation rule.
     ``eof_is_eol`` says whether the end of the text counts as a line end (a prefix
     scanned for completion may continue). Returns None for a ``@@`` that is not
     allowed here: the caller reports it.
@@ -291,7 +291,7 @@ def _skip_quoted(text: str, start: int) -> int:
 def _skip_parens(text: str, start: int) -> int:
     """The end of the `(…)` at ``start``, or of its line if it is not closed there: like
     quotes, the look-ahead stops at the line end, so that what is before a checkpoint
-    depends only on the text before it (A§7.1)."""
+    depends only on the text before it."""
     depth = 0
     for i in range(start, len(text)):
         if text[i] == "\n":

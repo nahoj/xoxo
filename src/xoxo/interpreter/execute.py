@@ -1,4 +1,4 @@
-"""Running source text in a session (ARCHITECTURE.md §5.3)."""
+"""Running source text in a session."""
 
 import os
 import signal

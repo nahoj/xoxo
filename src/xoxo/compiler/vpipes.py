@@ -1,4 +1,4 @@
-"""Value pipe chains to calls (ARCHITECTURE.md §9.3).
+"""Value pipe chains to calls.
 
 The rewritten text of a region holds each `|>` as `| __xoxo_vp__ |`, so Python parses a
 chain as one left spine of `BitOr`s with sentinel names in it. ``fold`` takes the

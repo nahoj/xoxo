@@ -1,4 +1,4 @@
-"""``compiler.compile_alias``: the text of a string alias to its kind and code (A§10.8)."""
+"""``compiler.compile_alias``: the text of a string alias to its kind and code."""
 
 import linecache
 from typing import Any

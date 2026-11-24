@@ -1,4 +1,4 @@
-"""File and directory names (ARCHITECTURE.md §13.3, §13.6).
+"""File and directory names.
 
 The word typed so far is turned into a directory to list and a name prefix. A word
 with a substitution is read as source text: only `$NAME`, `${NAME}` and `~` are

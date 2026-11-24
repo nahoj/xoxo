@@ -1,4 +1,4 @@
-"""The ``XSH.shell`` that xoxo gives xonsh (ARCHITECTURE.md §10.6).
+"""The ``XSH.shell`` that xoxo gives xonsh.
 
 xonsh prints coloured text through ``XSH.shell.shell.print_color`` and, when it finds
 no shell, falls back to ``print``: a list of pygments tokens (what ``trace`` hands over)

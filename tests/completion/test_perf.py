@@ -1,4 +1,4 @@
-"""Latency budgets F2, F3 and F5 of A§13.8. Run with `pytest -m perf`.
+"""Latency budgets F2, F3 and F5 (ARCHITECTURE.md, Latency budgets). Run with `pytest -m perf`.
 
 F6 (keys typed during a slow provider) is in ``tests/repl/test_completion.py`` and F7
 (only routed providers run) in ``tests/completion/test_routes.py``: they check
@@ -146,7 +146,7 @@ def test_f5_jedi_is_not_imported_by_the_engine_or_a_static_completion(
     tmp_path: Path,
 ) -> None:
     """jedi comes with the first inference (or the warm-up), not with the engine, the
-    routes or a completion that does not need it (A§13.9)."""
+    routes or a completion that does not need it."""
     code = (
         "import sys; sys.path.insert(0, sys.argv[1])\n"
         "from tests.fakes import FakeSources\n"

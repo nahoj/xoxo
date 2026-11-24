@@ -1,4 +1,29 @@
-"""Import rules of ARCHITECTURE.md section 5.2, checked on all of src/xoxo."""
+"""Import rules between the packages of src/xoxo, checked on every module.
+
+This file is the home of the rules: the tables below are the rules, the text here says
+why. ``tools/test.py`` runs it first.
+
+- Layers, from the bottom: ``syntax`` (stdlib only), ``compiler`` (``syntax``),
+  ``runtime`` (stdlib only), ``completion`` (``syntax``, ``runtime.types``,
+  ``runtime.at_session``, ``config``), ``interpreter`` (all of those, never ``repl``),
+  ``repl``, ``cli``. ``lsp`` sits beside ``repl``: it never imports ``interpreter``,
+  ``repl``, the rest of ``runtime``, xonsh or prompt_toolkit, and nothing imports it.
+- ``compiler`` does not import ``runtime``: the names generated code uses are
+  ``compiler/abi.py``, and a test checks that ``runtime.ops.Ops`` has each.
+- Third-party packages by module: xonsh only in the ``runtime.xonsh_*`` modules (the
+  seam); prompt_toolkit only in ``repl`` and ``interpreter.colors``; jedi only in
+  ``completion.providers.jedi`` (and only from the warm-up or the worker, never before
+  the first prompt); bracex in ``syntax.braces`` and wcmatch in ``runtime.expand``, both
+  imported on first use; pygls and lsprotocol in ``lsp``. ``lsp.positions`` and
+  ``lsp.tokens`` import the standard library only.
+- ``RESTRICTED`` keeps the seam closed: each ``xonsh_*`` module is imported by
+  ``xonsh_backend`` (and ``xonsh_jobtable`` also by ``xonsh_builtins``) and by nothing
+  else, and only ``interpreter.startup`` instantiates ``XonshBackend``.
+- The package module ``xoxo`` imports ``runtime.types`` only, inside a module
+  ``__getattr__``, so that ``import xoxo`` loads nothing more.
+- ``completion`` reads runtime data through ``completion.sources.Sources``, never
+  through xonsh.
+"""
 
 import ast
 import sys

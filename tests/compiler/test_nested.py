@@ -1,4 +1,4 @@
-"""One-line nested blocks lowered (T9.5, T12.3, A§8.1, A§9.2).
+"""One-line nested blocks lowered (T9.5, T12.3).
 
 Two properties: a text with no nest point lowers exactly as before M9, and joining a
 header with its sole compound child on one line (as language reference, Statements allows), with the child's

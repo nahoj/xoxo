@@ -1,4 +1,4 @@
-"""The command being typed, read from the scanner's tokens (ARCHITECTURE.md §13.1).
+"""The command being typed, read from the scanner's tokens.
 
 ``read_command`` collects the words of the command that holds the cursor: its
 environment assignments, its redirection targets and its arguments. A nested form
@@ -49,7 +49,7 @@ class WordView:
 
     @property
     def error(self) -> Diagnostic | None:
-        """The first scanner error inside the word, if any (A§7.6)."""
+        """The first scanner error inside the word, if any."""
         return next((t.diagnostic for t in self.tokens if t.kind is Tok.ERROR), None)
 
 

@@ -104,7 +104,7 @@ def test_free_it(code: str, free: bool) -> None:
     assert free_it(ast.parse(code, mode="eval").body) is free
 
 
-# Nested bodies follow the effect rule too (A§9.5): the error is at the expression.
+# Nested bodies follow the effect rule too: the error is at the expression.
 @pytest.mark.parametrize("text", ["if True: if True: ls", "for x in y: if x: ls"])
 @pytest.mark.parametrize("interactive", [False, True])
 def test_a_nested_statement_must_be_a_call(text: str, interactive: bool) -> None:

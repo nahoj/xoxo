@@ -1,4 +1,4 @@
-"""Key bindings of the prompt: Enter and multiline input (ARCHITECTURE.md §12)."""
+"""Key bindings of the prompt: Enter and multiline input."""
 
 import re
 from collections.abc import Callable

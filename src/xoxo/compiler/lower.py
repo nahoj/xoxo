@@ -1,4 +1,4 @@
-"""xoxo AST to Python AST: P regions (ARCHITECTURE.md §9.1, §9.2).
+"""xoxo AST to Python AST: P regions.
 
 A region is rewritten to Python text, parsed by ``ast.parse``, its positions moved back
 to the xoxo source, and then each placeholder name is replaced by the lowering of the
@@ -47,8 +47,8 @@ def lower_module(
     """Lower a parsed module to a Python module (not yet compiled).
 
     With ``interactive``, an expression statement of the module body is displayed;
-    elsewhere it must have an effect (A§9.5). Outside the interactive top level a U
-    statement that must not fail is wrapped in ``Ops.check`` (A§9.5). With ``reset``, a
+    elsewhere it must have an effect. Outside the interactive top level a U
+    statement that must not fail is wrapped in ``Ops.check``. With ``reset``, a
     statement of the module body that runs no command is followed by ``Ops.reset()``:
     `$?` is a success once a P statement ended (language reference, The Python side).
     """
@@ -299,7 +299,7 @@ class _Substitution(ast.NodeTransformer):
 
     def visit_JoinedStr(self, node: ast.JoinedStr) -> ast.AST:
         """Python copies the source of `{x=}` into a string constant, here the
-        rewritten text: give it the text the user wrote (A§9.2)."""
+        rewritten text: give it the text the user wrote."""
         self.generic_visit(node)
         for value in node.values:
             if isinstance(value, ast.Constant) and isinstance(value.value, str):
@@ -321,7 +321,7 @@ class _Substitution(ast.NodeTransformer):
 
     def _refuse_leftovers(self, node: ast.AST) -> None:
         """A placeholder in a keyword, a parameter, an attribute or an import name has
-        nowhere to go (A§9.2)."""
+        nowhere to go."""
         if isinstance(node, ast.Constant):
             return  # a string of the user's own
         for _, value in ast.iter_fields(node):

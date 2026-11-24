@@ -1,4 +1,4 @@
-"""Errors at run time are reported at the xoxo source (A§11, E5)."""
+"""Errors at run time are reported at the xoxo source (E5)."""
 
 import types
 from pathlib import Path

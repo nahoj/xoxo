@@ -1,4 +1,4 @@
-"""Python names, attributes and modules, from static reads only (ARCHITECTURE.md §13.5).
+"""Python names, attributes and modules, from static reads only.
 
 Nothing here runs user code (criterion P2): no ``dir(obj)`` (it calls ``__dir__``), no
 attribute access that could reach a property, ``__getattr__`` or a module's PEP 562

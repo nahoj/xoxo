@@ -1,4 +1,4 @@
-"""Resumable scans for completion (ARCHITECTURE.md §7.1).
+"""Resumable scans for completion.
 
 Between two keystrokes only the end of the buffer usually changes. ``ScanCache`` keeps
 the last result and, for the next text, continues from the last checkpoint that comes

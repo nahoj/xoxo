@@ -120,7 +120,7 @@ def test_dollar_forms(text: str, expected: str) -> None:
     assert show(text) == expected
 
 
-# `$` followed by anything else outside quotes is an error (spec §5.1).
+# `$` followed by anything else outside quotes is an error.
 BAD_DOLLAR = [
     ("echo $", "ERROR[$]"),
     ("echo $ x", "ERROR[$] W_TEXT[x]"),

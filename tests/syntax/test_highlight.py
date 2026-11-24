@@ -1,4 +1,4 @@
-"""Highlighting classes (A§12.1): tokens to styled spans, a pure function."""
+"""Highlighting classes: tokens to styled spans, a pure function."""
 
 import pytest
 from hypothesis import given, settings

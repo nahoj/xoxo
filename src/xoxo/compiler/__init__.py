@@ -20,7 +20,7 @@ __all__ = [
 ]
 
 # The source of every compiled input, by name: tracebacks name them, and so do the
-# error reports that draw carets under the source (A§11).
+# error reports that draw carets under the source.
 _SOURCES: dict[str, SourceFile] = {}
 
 
@@ -33,7 +33,7 @@ def compile_xoxo(src: SourceFile, *, interactive: bool) -> CodeType:
     """Compile xoxo source to a code object; raises ``XoxoSyntaxError``.
 
     The source is registered in ``linecache`` under its name, so tracebacks show xoxo
-    lines (ARCHITECTURE.md §9.1).
+    lines.
     """
     code = _build(src, interactive=interactive)
     _register_source(src)
@@ -53,7 +53,7 @@ def compile_alias(src: SourceFile) -> AliasCode:
 
 def check(src: SourceFile) -> XoxoSyntaxError | None:
     """The error ``compile_xoxo(src, interactive=False)`` raises, or None; the source is
-    registered nowhere (for editors, A§21). Never executes anything."""
+    registered nowhere (for editors). Never executes anything."""
     try:
         _build(src, interactive=False)
     except XoxoSyntaxError as error:

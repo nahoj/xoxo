@@ -1,5 +1,5 @@
 """Command hooks: ``config.before_command``, ``config.after_command`` and xonsh's
-``on_precommand`` and ``on_postcommand`` events (ARCHITECTURE.md §12.2)."""
+``on_precommand`` and ``on_postcommand`` events."""
 
 import sys
 import time

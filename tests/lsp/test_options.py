@@ -1,4 +1,4 @@
-"""The client's options: ``initializationOptions`` and ``didChangeConfiguration`` (A§21)."""
+"""The client's options: ``initializationOptions`` and ``didChangeConfiguration``."""
 
 import pytest
 from lsprotocol import types

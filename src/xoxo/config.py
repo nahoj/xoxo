@@ -31,21 +31,21 @@ class Config:
     completion_timeout: float = 2.0
     carapace: bool = True
     jedi: bool = True
-    """Python inference through jedi for calls, subscripts and literals (A§13.9)."""
+    """Python inference through jedi for calls, subscripts and literals."""
     highlight: bool = True
     style: dict[str, str] = field(default_factory=dict)
     """Class name (`u.command`, `p.keyword`, …) → prompt_toolkit style string, over the
-    default style of ``repl.lexer`` (A§12.1)."""
+    default style of ``repl.lexer``."""
     prompt_toolkit: dict[str, Any] = field(default_factory=dict)
     """Keyword arguments for prompt_toolkit's ``PromptSession``, over xoxo's own
     (``complete_style``, ``mouse_support``, …). ``key_bindings`` are added after
     xoxo's instead of replacing them."""
     before_command: list[Callable[[str], object]] = field(default_factory=list)
-    """Called with the input's text before the REPL runs it (A§12.2)."""
+    """Called with the input's text before the REPL runs it."""
     after_command: list[Callable[[str, int, float], object]] = field(
         default_factory=list
     )
-    """Called with the text, status and seconds after the REPL ran it (A§12.2)."""
+    """Called with the text, status and seconds after the REPL ran it."""
     failglob: bool = True
     """A glob with no match is an error; in a word with braces it is dropped, and an
     error only when none of its globs matches. False: passed as typed (language

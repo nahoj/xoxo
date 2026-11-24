@@ -1,4 +1,4 @@
-"""Environment variable names (ARCHITECTURE.md §13.3)."""
+"""Environment variable names."""
 
 import re
 

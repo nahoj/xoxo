@@ -1,4 +1,4 @@
-"""What the jedi provider relies on in jedi's internals (A§13.9, risk 2 of A§19).
+"""What the jedi provider relies on in jedi's internals (ARCHITECTURE.md, Risks).
 
 The import guard wraps `jedi.inference.compiled.access.load_module`: a new jedi is a
 deliberate upgrade, so these rows fail when it changes what the wrapper needs."""

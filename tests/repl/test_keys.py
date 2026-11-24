@@ -1,4 +1,4 @@
-"""The Enter key's decisions, on a buffer without a terminal (A§12 "Continuation")."""
+"""The Enter key's decisions, on a buffer without a terminal."""
 
 from collections.abc import Iterator
 from types import SimpleNamespace

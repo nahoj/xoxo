@@ -1,4 +1,4 @@
-"""What is being completed (ARCHITECTURE.md §13.1).
+"""What is being completed.
 
 ``analyze`` turns the text before the cursor into one of these. Each context carries
 what its providers need: the prefix typed so far (unquoted), the quote it is in, and
@@ -59,7 +59,7 @@ class CmdArg:
     # value only; ``value_tilde``: it starts with a `~` that is the home directory.
     value_start: int = 0
     value_tilde: bool = False
-    # In a brace alternative (`cp src/{main.py,ut|`, §13.10): ``prefix`` is the path the
+    # In a brace alternative (`cp src/{main.py,ut|`): ``prefix`` is the path the
     # alternative names (`src/ut`), ``span`` the alternative only, and the first
     # ``brace_head`` characters of ``prefix`` (`src/`) were typed outside the span.
     brace_head: int | None = None
@@ -180,7 +180,7 @@ class Module:
 
 @dataclass(frozen=True, slots=True)
 class Shadow:
-    """The expression before a `.` as plain Python, for jedi (ARCHITECTURE.md §13.9).
+    """The expression before a `.` as plain Python, for jedi.
 
     ``source`` is a preamble (the declarations of the placeholders of fixed type) and
     the expression with each xoxo form replaced by a placeholder, ending at the cursor

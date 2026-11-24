@@ -1,4 +1,4 @@
-"""Building a session (ARCHITECTURE.md §12): the only place that picks a backend."""
+"""Building a session: the only place that picks a backend."""
 
 import atexit
 import builtins

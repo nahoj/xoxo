@@ -67,7 +67,7 @@ def pytest_collection_modifyitems(
 @pytest.fixture(scope="session", autouse=True)
 def private_temp_dir(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     """Point ``tempfile`` at a pytest temp dir, so that the temp directories of the
-    sessions that tests make (A§10.1) do not pile up in /tmp."""
+    sessions that tests make do not pile up in /tmp."""
     directory = tmp_path_factory.mktemp("tempdir")
     saved = tempfile.tempdir
     tempfile.tempdir = str(directory)

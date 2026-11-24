@@ -1,4 +1,4 @@
-"""User-facing error reports (ARCHITECTURE.md §11).
+"""User-facing error reports.
 
 Errors of the source (syntax, expansion, a failed command) name the xoxo source line
 and put carets under what failed; any other exception is a Python traceback, whose

@@ -1,4 +1,4 @@
-"""The scanner's diagnostics, the merge, and the debounced compile check (A§21)."""
+"""The scanner's diagnostics, the merge, and the debounced compile check."""
 
 import asyncio
 import threading

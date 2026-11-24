@@ -1,4 +1,4 @@
-"""Is the REPL input complete? (T2.8, A§12)"""
+"""Is the REPL input complete? (T2.8)"""
 
 import pytest
 

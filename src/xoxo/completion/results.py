@@ -1,4 +1,4 @@
-"""What providers return and the engine gives back (ARCHITECTURE.md §13.6)."""
+"""What providers return and the engine gives back."""
 
 from dataclasses import dataclass
 from typing import Literal

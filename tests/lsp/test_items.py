@@ -1,4 +1,4 @@
-"""Completions as LSP items (A§21)."""
+"""Completions as LSP items."""
 
 from xoxo.completion.results import Completion
 from xoxo.lsp.items import to_items

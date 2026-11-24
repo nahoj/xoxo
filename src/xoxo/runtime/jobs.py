@@ -1,4 +1,4 @@
-"""Background jobs that the interactive shell announced (ARCHITECTURE.md §12).
+"""Background jobs that the interactive shell announced.
 
 Only `p &` at the prompt is announced; a `!(p)` job is a value. The table
 here holds what is needed to say, before a later prompt, that one ended: bash's line.

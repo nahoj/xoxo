@@ -1,4 +1,4 @@
-"""Values that cross the backend seam and reach users (ARCHITECTURE.md §6.4)."""
+"""Values that cross the backend seam and reach users."""
 
 import subprocess
 from collections.abc import Callable, Mapping

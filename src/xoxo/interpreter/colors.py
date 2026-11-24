@@ -1,4 +1,4 @@
-"""Printing coloured text for xonsh (ARCHITECTURE.md §10.6).
+"""Printing coloured text for xonsh.
 
 xonsh prints some of its output (``trace``, ``xontrib list``, a traceback) through
 ``print_color``, which hands the text over as pygments tokens. xoxo has no xonsh shell

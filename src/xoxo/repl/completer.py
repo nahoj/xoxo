@@ -84,8 +84,7 @@ class LazyCompleter(Completer):
 
 # ``XoxoCompleter.get_completions`` runs on prompt_toolkit's completion thread
 # (``complete_in_thread=True``); prompt_toolkit drops what it returns when the document
-# has changed meanwhile, which is all the "generation counter" the engine needs
-# (ARCHITECTURE.md §13.7).
+# has changed meanwhile, which is all the "generation counter" the engine needs.
 class XoxoCompleter(Completer):
     """The completions of an ``Engine`` for the text before the cursor."""
 
@@ -102,7 +101,7 @@ class XoxoCompleter(Completer):
 
     def empty_name_count(self, text: str, cursor: int) -> int | None:
         """The size of the list a Tab on an empty command name would open, or None
-        when the cursor is not at one (§12). Never raises."""
+        when the cursor is not at one. Never raises."""
         try:
             return self._engine.empty_name_count(text, cursor)
         except Exception:

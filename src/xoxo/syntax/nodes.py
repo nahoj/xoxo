@@ -1,4 +1,4 @@
-"""The xoxo AST (ARCHITECTURE.md §6.2).
+"""The xoxo AST.
 
 U syntax is structured; P syntax stays text with holes for the xoxo forms inside it.
 Every node has a ``span`` into the source.
@@ -34,7 +34,7 @@ class PRegion:
     pieces: tuple[Text | Hole | Pipe | Guard | Nest | Reindent | Session, ...]
     kind: Literal["module", "expr"]
     # A list operand: whether the value is a command's (a plain pipeline, `x |$ p`,
-    # `p <| x`) and not Python's (`ls |> len`); only the parser knows (A§8).
+    # `p <| x`) and not Python's (`ls |> len`); only the parser knows.
     ends_in_u: bool = True
 
 
@@ -84,7 +84,7 @@ class Guard:
 class Nest:
     """The blanks (and a backslash-newline) between a header colon and the compound
     statement after it on its line, or before a clause that follows a statement on its
-    line (A§8.1): lowered to a newline and ``indent``. A ``module`` region only."""
+    line: lowered to a newline and ``indent``. A ``module`` region only."""
 
     span: Span
     indent: str
@@ -93,7 +93,7 @@ class Nest:
 @dataclass(frozen=True, slots=True)
 class Reindent:
     """The indentation of a clause line that lines up with a header written after `@ `
-    (an empty span when there is none): lowered to ``indent``, the header's (A§8.1).
+    (an empty span when there is none): lowered to ``indent``, the header's.
     A ``module`` region only."""
 
     span: Span
@@ -189,7 +189,7 @@ POSIX_CLASS = (
 
 # The glob characters of an unquoted text; `[]` and an unclosed `[` are literal. A
 # class is as bash reads it (`[^a]`, `[]a]`, `[[:alpha:]]`, no `/`). The runtime
-# expands with the same pattern (A§9.4).
+# expands with the same pattern.
 GLOB = re.compile(rf"[*?]|\[[!^]?+\]?+(?:{POSIX_CLASS}|[^\]/])*+\]")
 
 

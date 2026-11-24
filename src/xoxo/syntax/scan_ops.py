@@ -1,4 +1,4 @@
-"""Scanning of Unix operators, redirections and line ends (ARCHITECTURE.md §7.5).
+"""Scanning of Unix operators, redirections and line ends.
 
 The ``U_LIST`` frame handler: it reads operators itself and leaves the parts of words
 to ``scan_u``.
@@ -80,7 +80,7 @@ def scan_u_list(state: ScanState, frame: UListFrame) -> None:
 
 
 def _capture_flags(state: ScanState, frame: UListFrame, pos: int) -> bool:
-    """The flag word right after `$(`, `![` or `!(`: `-oe`, `-eO` (A§4.3)."""
+    """The flag word right after `$(`, `![` or `!(`: `-oe`, `-eO`."""
     if frame.opener not in FLAG_OPENERS or frame.after is not None:
         return False
     if pos != frame.start + 2:
@@ -105,7 +105,7 @@ def finish_u(state: ScanState) -> None:
 def _ends_command(state: ScanState, frame: UListFrame, *, at_end: bool = False) -> None:
     """A command ends: a pending redirection has no target; `NAME=v` alone is bad; a
     `[` or `{` still open is an error at its opener. At the end of the text the open
-    brackets stay: the input may go on (the parser reports them, A§7.5)."""
+    brackets stay: the input may go on (the parser reports them)."""
     if frame.brackets and not at_end:
         for char, start, command_word in frame.brackets:
             hint = (

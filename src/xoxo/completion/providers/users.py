@@ -1,4 +1,4 @@
-"""User names after `~` (ARCHITECTURE.md §13.3)."""
+"""User names after `~`."""
 
 import pwd
 from functools import cache

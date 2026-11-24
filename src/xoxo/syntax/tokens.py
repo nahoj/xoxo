@@ -1,4 +1,4 @@
-"""Token and frame types of the scanner (ARCHITECTURE.md §6.1)."""
+"""Token and frame types of the scanner."""
 
 from dataclasses import dataclass, field
 from enum import Enum, auto
@@ -6,7 +6,7 @@ from enum import Enum, auto
 from xoxo.syntax.diagnostics import Diagnostic
 from xoxo.syntax.pylex import Field, StringScan
 
-# Characters a backslash can escape in a word (A§7.5); before any other character the
+# Characters a backslash can escape in a word; before any other character the
 # backslash stands for itself (`rg \bfoo\b`). A newline is a line continuation.
 U_ESCAPABLE = " \t'\"\\$@;&|<>()*?[]{}~#!"
 
@@ -125,7 +125,7 @@ DELIMITED_OPENERS = (
 )
 PAREN_OPENERS = DELIMITED_OPENERS | {Tok.PSUBST_OPEN}
 _NOT_PAREN_CLOSED = BRACE_OPENERS | {Tok.RESULT_OPEN}
-# The forms that take capture flags right after their opener (A§7.4).
+# The forms that take capture flags right after their opener.
 FLAG_OPENERS = frozenset({Tok.SUBST_OPEN, Tok.RESULT_OPEN, Tok.JOB_OPEN})
 FLAG_OPENER_TEXT = {Tok.SUBST_OPEN: "$(", Tok.RESULT_OPEN: "![", Tok.JOB_OPEN: "!("}
 
@@ -243,7 +243,7 @@ class PStringFrame(Frame):
 
 @dataclass(frozen=True, slots=True)
 class Checkpoint:
-    """The whole scanner state at a line start between statements (A§7.1).
+    """The whole scanner state at a line start between statements.
 
     Only the ``MODULE`` frame is open there, so this is all a scan needs to continue.
     """

@@ -1,4 +1,4 @@
-"""The brace alternative at the cursor (ARCHITECTURE.md §13.10).
+"""The brace alternative at the cursor.
 
 The unquoted text of the word being completed is read left to right with a stack of
 open `{`. A `{` still open at the cursor makes a brace alternative: the path it names is

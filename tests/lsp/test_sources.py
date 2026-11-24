@@ -1,4 +1,4 @@
-"""``EditorSources``: commands from ``$PATH``, the environment, the cwd (A§21)."""
+"""``EditorSources``: commands from ``$PATH``, the environment, the cwd."""
 
 import os
 import subprocess

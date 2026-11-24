@@ -1,4 +1,4 @@
-"""The xoxo forms inside Python text (ARCHITECTURE.md §7.4).
+"""The xoxo forms inside Python text.
 
 `$NAME`, `$?`, `$(`, `![`, `!(`, the open form `$ `, the value pipes, `|$ `, and the
 operators `&&`, `||`, `&` that end a Python stage of a Unix list. ``scan_p`` calls

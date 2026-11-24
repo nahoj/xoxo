@@ -1,4 +1,4 @@
-"""``xoxo-lsp`` over stdio (A§21): the server as a subprocess, driven by pygls's own
+"""``xoxo-lsp`` over stdio: the server as a subprocess, driven by pygls's own
 client under ``asyncio.run`` (no pytest-asyncio)."""
 
 import asyncio

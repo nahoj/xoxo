@@ -1,4 +1,4 @@
-"""``xoxo-lsp`` and ``python -m xoxo.lsp``: the language server on stdio (A§21)."""
+"""``xoxo-lsp`` and ``python -m xoxo.lsp``: the language server on stdio."""
 
 import argparse
 

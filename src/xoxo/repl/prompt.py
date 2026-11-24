@@ -1,4 +1,4 @@
-"""The prompt text (ARCHITECTURE.md §12)."""
+"""The prompt text."""
 
 import sys
 

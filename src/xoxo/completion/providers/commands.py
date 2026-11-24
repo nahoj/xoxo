@@ -1,4 +1,4 @@
-"""Command names (ARCHITECTURE.md §13.3)."""
+"""Command names."""
 
 from xoxo.completion.contexts import CmdName
 from xoxo.completion.rank import matches

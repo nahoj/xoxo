@@ -1,4 +1,4 @@
-"""What providers read (ARCHITECTURE.md §13.2).
+"""What providers read.
 
 The shell implements ``Sources`` over the session and the backend; tests use a
 dict-backed fake. That is what makes the runtime-independence property testable: the

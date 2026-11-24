@@ -1,4 +1,4 @@
-"""`Ops`: the ABI of generated code (ARCHITECTURE.md §10.1).
+"""`Ops`: the ABI of generated code.
 
 One instance per session, bound to ``__xoxo__`` in every namespace the shell executes
 in: words, `NAME=value` prefixes and redirections, pipelines and jobs, captures,
@@ -63,8 +63,8 @@ class Ops:
         return self._session.backend.env
 
     def word(self, *parts: Part, glob: bool = True) -> list[str]:
-        """Expand a word (language reference, Expansion): the parts of ARCHITECTURE.md
-        §9.4.
+        """Expand a word (language reference, Expansion): the parts that
+        `compiler.lower_u` builds (see `runtime.expand`).
 
         Several words come back for a list value or a glob; ``glob=False`` (the value
         of `NAME=value`) leaves glob characters alone.

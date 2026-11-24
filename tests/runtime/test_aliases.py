@@ -1,4 +1,4 @@
-"""``runtime.aliases.resolve`` over a fake lookup (A§10.8, decision 135)."""
+"""``runtime.aliases.resolve`` over a fake lookup (decision 135)."""
 
 from collections.abc import Callable, Sequence
 

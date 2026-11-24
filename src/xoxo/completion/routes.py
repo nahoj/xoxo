@@ -1,4 +1,4 @@
-"""Which provider answers which context (ARCHITECTURE.md §13.3).
+"""Which provider answers which context.
 
 One provider per context, chosen from the text alone, so there is no order to get
 wrong. An argument goes to the first that applies: the directories of a builtin (`cd`,
@@ -75,7 +75,7 @@ def route(ctx: Context, sources: Sources) -> Provider | None:
     if isinstance(ctx, CmdArg):
         return arg_route(ctx, sources)
     if isinstance(ctx, Py) and isinstance(ctx.base, Expr):
-        return JEDI  # chosen by the shape of the text, never by time (A§13.3)
+        return JEDI  # chosen by the shape of the text, never by time
     return ROUTES[type(ctx)]
 
 
@@ -86,7 +86,7 @@ def arg_route(ctx: CmdArg, sources: Sources) -> Provider:
     if command in BUILTIN_SPECS:
         return BUILTIN_SPECS[command]
     # carapace reads a `~` as home, and cannot read a substitution or a brace
-    # alternative (A§13.10)
+    # alternative
     if (
         ctx.raw
         or ctx.brace_head is not None

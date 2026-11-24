@@ -1,7 +1,7 @@
-"""Tokens to xoxo AST (ARCHITECTURE.md §8).
+"""Tokens to xoxo AST.
 
 The module is a P region whose holes are the U forms (lists of pipelines, groups,
-captures, jobs), value pipes and guards (A§8). The first scanner error in the text and
+captures, jobs), value pipes and guards. The first scanner error in the text and
 every construct the language does not have yet raise ``XoxoSyntaxError``.
 """
 
@@ -157,7 +157,7 @@ def _unclosed_quotes(stack: list[Frame]) -> list[Diagnostic]:
 
 
 def _unclosed_brackets(stack: list[Frame]) -> list[Diagnostic]:
-    """A `[` or `{` of a U word left open at the end of a whole text (A§7.5)."""
+    """A `[` or `{` of a U word left open at the end of a whole text."""
     return [
         Diagnostic(
             Span(start, start + 1),
@@ -213,7 +213,7 @@ class _Parser:
     # --- grammar -------------------------------------------------------------------
 
     def module(self) -> Module:
-        """The module; of the parser's error and the plan's first diagnostic (A§8.1),
+        """The module; of the parser's error and the plan's first diagnostic,
         the one that starts first is raised."""
         plan_errors = self.nesting.diagnostics
         try:
@@ -238,7 +238,7 @@ class _Parser:
         """The Python text from ``start`` and the xoxo forms in it: tokens are read up
         to one of ``enders`` (not consumed) or the last one. Text pieces are exact
         source slices; each form is a hole, each value pipe a ``Pipe`` and each P
-        bracket that holds one a ``Guard``; `@ ` and `@@` are dropped (A§8, A§9.2).
+        bracket that holds one a ``Guard``; `@ ` and `@@` are dropped.
         ``leading`` is the U pipeline that starts an operand. ``self.flow`` says
         what the region does with its value pipes."""
         pieces = _Pieces(self.src.text, start)
@@ -326,7 +326,7 @@ class _Parser:
 
     def _value_pipe(self, token: Token, pieces: "_Pieces", flow: "_Flow") -> None:
         """A `|>`, `<|` or `|$` (and the U pipeline after it) in a region, with the
-        checks that need to know what stands on its left (A§8)."""
+        checks that need to know what stands on its left."""
         op = _VALUE_PIPES[token.kind]
         following = self.tokens[self.i + 1] if self.i + 1 < len(self.tokens) else None
         end = token.end
@@ -381,7 +381,7 @@ class _Parser:
 
     def _blank_since(self, first: int) -> bool:
         """Whether the tokens read since index ``first`` hold no code: a region made of
-        them would be an empty tuple once wrapped in parentheses (A§9.2)."""
+        them would be an empty tuple once wrapped in parentheses."""
         return all(t.kind in _BLANK for t in self.tokens[first : self.i])
 
     def _after_blanks(self, offset: int) -> int:
@@ -442,12 +442,12 @@ class _Parser:
         return Hole(ulist.span, ulist)
 
     def _result_form(self) -> Hole:
-        """`![L]`, `![A; B]`, `![-oe L]`: lists separated by `;` or newlines (A§8)."""
+        """`![L]`, `![A; B]`, `![-oe L]`: lists separated by `;` or newlines."""
         streams, body, whole = self._delimited(self._next(), "result")
         return Hole(whole, ResultForm(whole, body, streams))
 
     def _job_form(self) -> Hole:
-        """`!(p)`, `!(-o p)`: one pipeline of commands (A§8)."""
+        """`!(p)`, `!(-o p)`: one pipeline of commands."""
         streams, body, whole = self._delimited(self._next(), "job")
         if len(body) > 1:
             raise self._fail_span(
@@ -570,7 +570,7 @@ class _Parser:
         return UList(span, tuple(operands), tuple(ops), tail, False, context)
 
     def _tail_in_form(self, tail: PRegion) -> None:
-        """`$(a && @ x)`: the value of the form is that of a command (A§8)."""
+        """`$(a && @ x)`: the value of the form is that of a command."""
         opener = self._forms[-1]
         form = f"{opener}…{_CLOSERS_OF[opener]}"
         raise self._fail_span(
@@ -596,7 +596,7 @@ class _Parser:
 
     def _operand(self, previous: Token) -> PRegion:
         """A pipeline as an operand of a list; value pipes after it make the operand
-        a chain, a region that starts with the pipeline's hole (A§6.2)."""
+        a chain, a region that starts with the pipeline's hole."""
         pipeline = self._pipeline(previous)
         hole = Hole(pipeline.span, pipeline)
         following = self._peek()
@@ -854,7 +854,7 @@ class _Parser:
     ) -> tuple[UList, ...]:
         """The lists up to the `)` that closes ``opener``'s form (not consumed) or the
         end of the tokens. `;` and newlines separate them, comments may stand between
-        them, and a separator with no list before it is an error (A§8)."""
+        them, and a separator with no list before it is an error."""
         lists: list[UList] = []
         previous = opener
         after_list = False

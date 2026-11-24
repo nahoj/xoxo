@@ -1,4 +1,15 @@
-"""Temp files and file descriptors (ARCHITECTURE.md §10.3)."""
+"""Temp files and file descriptors.
+
+``destination(redirects)`` is a context manager over file descriptors 0, 1 and 2: it
+flushes ``sys.stdout`` and ``sys.stderr``, then for each ``Redirect`` in the written
+order saves the fd (``os.dup``) and ``os.dup2``s the opened target onto it (``r``
+read-only on fd 0, ``w`` truncating, ``a`` appending) or, for ``dup``, the fd it merges
+into; on exit it flushes and restores in reverse, also on an exception. Children
+inherit the swap, and so does Python's own ``os.write``. It is the only code that
+touches the process's descriptors. ``TempDir`` is one private directory per session,
+made on first use and removed by ``Session.close``; ``TempFiles`` are one pipeline's
+files, removed when it ends.
+"""
 
 import itertools
 import os

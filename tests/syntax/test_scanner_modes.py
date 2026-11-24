@@ -76,7 +76,7 @@ def test_a_prefix_may_still_become_a_variable() -> None:
     assert show("x = $HO", stop=7) == f"{P} PY[x] PY[=] VAR[$HO]"
 
 
-# The open form `$ L` (A§7.4): where an expression starts, and nowhere else.
+# The open form `$ L`: where an expression starts, and nowhere else.
 OPEN_FORMS_ALLOWED = [
     "$ make",  # a statement
     "if $ test -d x: y",
@@ -258,7 +258,7 @@ def test_comparisons_are_not_arrows(text: str) -> None:
     assert not scanned(text).diagnostics
 
 
-# --- stages end where A§7.2 says ---------------------------------------------------
+# --- stages end where the frames say ---------------------------------------------------
 
 STAGE_ENDS = [
     ("ls |> f; g", f"{S} W_TEXT[ls] VPIPE[|>] PY[f] SEMI[;] {S} W_TEXT[g]"),

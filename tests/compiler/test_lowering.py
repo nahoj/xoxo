@@ -576,7 +576,7 @@ def test_a_lambda_of_the_users_is_not_looked_into() -> None:
 
 
 def test_a_capture_in_a_class_body_does_not_see_the_class_names() -> None:
-    """The body is a lambda, and a lambda in a class does not see its names (A§9.4)."""
+    """The body is a lambda, and a lambda in a class does not see its names."""
     with pytest.raises(NameError, match="'x'"):
         run("class A:\n    x = 1\n    y = $(echo @(x))")
 
@@ -871,7 +871,7 @@ def test_every_spec_line_is_lowered() -> None:
         compile_xoxo(SourceFile("<spec>", line), interactive=True)
 
 
-# The examples of A§9.6, as at the prompt unless the source says `(script)`.
+# The first examples of the lowering, as at the prompt unless the source says `(script)`.
 A96 = [
     ("ls -la | grep py",
      "O.run([O.cmd(['ls', '-la']), O.cmd(['grep', 'py'])], joins=('|',))", True),
@@ -922,7 +922,7 @@ def run_as(
     return backend
 
 
-# Failure rules (A§9.5): (source, statuses, raises at the prompt, in a
+# Failure rules: (source, statuses, raises at the prompt, in a
 # script). `$?` is set either way; only a statement that must not fail raises.
 FAILURES = [
     ("false", [(1,)], False, True),  # U statement

@@ -1,4 +1,4 @@
-"""Per-process state (ARCHITECTURE.md §10.4)."""
+"""Per-process state."""
 
 from dataclasses import dataclass
 from typing import Any, Protocol

@@ -1,4 +1,4 @@
-"""F4 of A§13.8: jedi inference, warm and the first Tab after the warm-up. Run with
+"""F4 (ARCHITECTURE.md, Latency budgets): jedi inference, warm and the first Tab after the warm-up. Run with
 `pytest -m perf`. Thresholds are three times the budgets (p95 150 ms, first Tab 300 ms)."""
 
 import json
@@ -22,7 +22,7 @@ from xoxo.config import config
 pytestmark = pytest.mark.perf
 
 REPO = Path(__file__).resolve().parents[2]
-# One shape per family of A§13.9 (T9.0c); every shape stays a correctness row of
+# One shape per family of the jedi provider (T9.0c); every shape stays a correctness row of
 # `test_jedi.ROWS`. The 29 rows of ROWS would each repeat the warm-up for little.
 SHAPES = [
     '@ "a b".upper().spl',

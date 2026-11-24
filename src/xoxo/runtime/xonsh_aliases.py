@@ -1,4 +1,4 @@
-"""xonsh's alias table, as xoxo keeps it (ARCHITECTURE.md §10.8).
+"""xonsh's alias table, as xoxo keeps it.
 
 Reserved to the backend. ``XoxoAliases`` is given to ``XSH.load(aliases=…)``, so
 that `aliases`, `XSH.aliases` and the files that xonsh sources write through one object.

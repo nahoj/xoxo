@@ -1,4 +1,4 @@
-"""From the text before the cursor to a typed context (ARCHITECTURE.md §13.1).
+"""From the text before the cursor to a typed context.
 
 The scanner reads ``text[:cursor]`` as a prefix; its open frames say where the cursor
 is, and the tokens of the command say what is being typed. Nothing here looks at
@@ -51,10 +51,10 @@ from xoxo.syntax.tokens import (
 
 
 class Analyzer:
-    """``analyze`` that resumes the scan of the last text (A§13.8)."""
+    """``analyze`` that resumes the scan of the last text (F1)."""
 
     def __init__(self, cache: ScanCache | None = None) -> None:
-        # The REPL shares its cache with the highlighting lexer (A§13.7).
+        # The REPL shares its cache with the highlighting lexer.
         self._cache = cache or ScanCache()
 
     def analyze(self, text: str, cursor: int) -> Context:
@@ -205,7 +205,7 @@ class _Reader:
 
     def _brace_argument(self, current: WordView, found: braces.Alternative) -> Context:
         """The argument whose last word has a brace alternative at the cursor: the
-        path is what the alternative names (A§13.10)."""
+        path is what the alternative names."""
         pieces = found.pieces
         tokens = [t for piece in pieces for t in piece.tokens]
         value = decode(self.text, tokens)

@@ -1,4 +1,4 @@
-"""Python inference through jedi (A§13.9), with the real jedi unless a row says so."""
+"""Python inference through jedi, with the real jedi unless a row says so."""
 
 import codecs
 import collections
@@ -59,7 +59,7 @@ def names(done: Completions) -> set[str]:
     return {item.display for item in done.items}
 
 
-# --- the shapes of A§13.9 ------------------------------------------------------------
+# --- the shapes of the jedi provider ------------------------------------------------------------
 
 ROWS: list[tuple[str, dict[str, Any], dict[str, Any], set[str]]] = [
     # (text, namespace, other sources, names that must be offered)

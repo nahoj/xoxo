@@ -1,4 +1,4 @@
-"""The language server ``xoxo-lsp`` (ARCHITECTURE.md §21): xoxo's highlighting,
+"""The language server ``xoxo-lsp``: xoxo's highlighting,
 diagnostics and completion for editors, from the scanner, the compiler and the
 completion engine. It never builds a session and never runs user code.
 

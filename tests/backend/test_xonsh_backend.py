@@ -467,7 +467,7 @@ def test_command_names_wait_for_the_cache_to_be_rebuilt(
     xonsh_session: XonshBackend, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """xonsh records the new `$PATH` before it builds the new index: a second caller
-    meanwhile must wait for it, not get the old, empty one (A§10.6)."""
+    meanwhile must wait for it, not get the old, empty one."""
     program = tmp_path / "xoxo-new-command"
     program.write_text("#!/bin/sh\n")
     program.chmod(0o755)
@@ -1136,7 +1136,7 @@ def test_the_removed_python_names_are_gone_but_xonsh_still_has_them(
     assert run(xonsh_session, Command(("source-xonsh", str(script)))) == (0,)
 
 
-# --- aliases (T21.3, A§10.8) -----------------------------------------------------------
+# --- aliases (T21.3) -----------------------------------------------------------
 
 
 @pytest.fixture

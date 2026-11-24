@@ -92,7 +92,7 @@ P_TABLE = [
      "STMT_P PY[x] PY[=] PY_OPEN[(] PY[1] PY[,] CONT[\\n] PY[2] PY_CLOSE[)]"),
     ("x = 1 + \\\n    2", "STMT_P PY[x] PY[=] PY[1] PY[+] CONT[\\\\n] PY[2]"),
     ("x = [\n\n1]", "STMT_P PY[x] PY[=] PY_OPEN[[] CONT[\\n] CONT[\\n] PY[1] PY_CLOSE[]]"),
-    # header colons (A§7.4)
+    # header colons
     ("if x: y", "STMT_P PY[if] PY[x] HEADER_COLON[:] STMT_P PY[y]"),
     ("else:", "STMT_P PY[else] HEADER_COLON[:]"),
     ("if x:\n", "STMT_P PY[if] PY[x] HEADER_COLON[:] NEWLINE[\\n]"),
@@ -147,7 +147,7 @@ def test_default_p(text: str, expected: str) -> None:
     assert show(text, default=P) == expected
 
 
-# Indentation: an indented line is Python by default (A§7.2).
+# Indentation: an indented line is Python by default.
 INDENT_TABLE = [
     ("  y", "INDENT[  ] STMT_P PY[y]"),
     ("\ty", "INDENT[\\t] STMT_P PY[y]"),

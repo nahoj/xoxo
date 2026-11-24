@@ -1,4 +1,4 @@
-"""Positions of rewritten Python text, mapped back to the xoxo source (A§9.2, E5).
+"""Positions of rewritten Python text, mapped back to the xoxo source (E5).
 
 The compiler hands ``ast.parse`` a rewritten text: holes became names, `@ ` was dropped.
 A ``PosMap`` is built while that text is emitted and says where each part of it came
@@ -128,7 +128,7 @@ def source_line(
 ) -> int:
     """The source line of the start of line ``line`` of the rewritten text (Python's
     messages say "on line N" in rewritten lines, which value pipes and nested lines
-    change, A§9.2); a line the text does not have stays as it is."""
+    change); a line the text does not have stays as it is."""
     if not 1 <= line <= rewritten.line_count:
         return line
     return src.line_col(posmap.to_source(rewritten.offset(line, 0)))[0]

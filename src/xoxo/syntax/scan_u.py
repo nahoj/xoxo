@@ -1,4 +1,4 @@
-"""Scanning of Unix text (ARCHITECTURE.md §7.5): words and their parts."""
+"""Scanning of Unix text: words and their parts."""
 
 import re
 
@@ -176,7 +176,7 @@ def _python_word(
     """An unquoted word of a command that runs to the end of its statement, on a line
     where Python code comes first (after a header colon, in a header, as an operand),
     whose literal start is one of ``CONTINUATION_WORDS`` (`and`, `else:`, `and$(…)`,
-    not `android`, `-and`): an error (A§7.3, decision 105). Reports whether it was
+    not `android`, `-and`): an error (decision 105). Reports whether it was
     one. ``end`` is the end of the bare text: a quote or a `$` after it does not
     matter, and a header's colon is not part of it."""
     if (

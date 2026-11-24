@@ -7,7 +7,7 @@ not count. When bracex gives something other than the word itself, the word beco
 ``Brace`` part, each alternative a result rebuilt into parts. The runtime generates the
 words (``runtime.expand``). Braces stay literal in a ``NAME=value`` prefix and inside
 double quotes, as in bash; highlighting sees the word as plain text. Completion reads
-the alternative at the cursor itself (``completion.braces``, A§13.10).
+the alternative at the cursor itself (``completion.braces``).
 """
 
 from xoxo.syntax.nodes import Brace, Lit, WordPart

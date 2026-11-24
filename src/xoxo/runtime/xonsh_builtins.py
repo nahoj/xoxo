@@ -1,4 +1,4 @@
-"""The commands xoxo defines itself, in one place (ARCHITECTURE.md §10.6, decision 115).
+"""The commands xoxo defines itself, in one place (decision 115).
 
 A xoxo builtin is an entry of xonsh's alias table that xoxo wrote or wrapped. They are
 runtime, not syntax (decision 150): the language never sees them, `$ cmd` runs them

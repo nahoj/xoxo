@@ -1,4 +1,4 @@
-"""What a bash user types out of habit: one message and one hint (ARCHITECTURE.md §11).
+"""What a bash user types out of habit: one message and one hint.
 
 ``explain`` runs on an error path only, after parsing or lowering raised: it reads the
 source line that holds the error and, when that line has the shape of a bash form,

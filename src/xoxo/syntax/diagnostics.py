@@ -1,4 +1,4 @@
-"""Diagnostics: what went wrong, where, and how it is shown (ARCHITECTURE.md §11)."""
+"""Diagnostics: what went wrong, where, and how it is shown."""
 
 from dataclasses import dataclass
 

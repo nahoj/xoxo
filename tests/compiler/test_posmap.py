@@ -1,4 +1,4 @@
-"""``PosMap``: positions of rewritten text back in the source (A§9.2, E5)."""
+"""``PosMap``: positions of rewritten text back in the source (E5)."""
 
 import ast
 from collections.abc import Sequence

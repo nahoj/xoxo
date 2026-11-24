@@ -1,4 +1,4 @@
-"""Bash forms get one message and one hint (A§11 "Bash forms"); near misses do not."""
+"""Bash forms get one message and one hint; near misses do not."""
 
 import pytest
 

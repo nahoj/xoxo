@@ -1,4 +1,4 @@
-"""The nesting plan (T12.3, A§8.1), as the skeleton it gives
+"""The nesting plan (T12.3), as the skeleton it gives
 Python and the errors E1-E4."""
 
 import pytest
@@ -199,7 +199,7 @@ def test_the_skeleton(text: str, expected: str) -> None:
     assert shown == expected
     assert not result.diagnostics
     if "@" not in text:
-        assert not result.reindents  # Python binds what it can see (A§8.1)
+        assert not result.reindents  # Python binds what it can see
 
 
 def test_the_indentation_text_of_a_nest_point_is_its_lines_plus_spaces() -> None:

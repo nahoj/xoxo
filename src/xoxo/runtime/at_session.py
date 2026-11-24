@@ -1,4 +1,4 @@
-"""The object behind `@.`: xoxo's session, in xonsh's spelling (ARCHITECTURE.md §10.7).
+"""The object behind `@.`: xoxo's session, in xonsh's spelling.
 
 Three attributes and nothing else: ``env`` (a view of the backend's environment),
 ``imp`` (inline import) and ``lastcmd`` (the last ``Result``, as `$?`). Not xonsh's

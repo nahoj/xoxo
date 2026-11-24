@@ -1,4 +1,4 @@
-"""The paths provider over a temp directory (A§13.3, A§13.6)."""
+"""The paths provider over a temp directory."""
 
 import os
 from pathlib import Path

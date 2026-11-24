@@ -1,4 +1,4 @@
-"""Tracebacks and syntax errors point at the xoxo source (E5, A§11)."""
+"""Tracebacks and syntax errors point at the xoxo source (E5)."""
 
 import ast
 import itertools
@@ -88,7 +88,7 @@ def test_a_name_error_after_a_u_first_stage_points_at_the_function() -> None:
     assert failing_position(line) == (1, 1, start, start + len("undefined_g"))
 
 
-# --- Python's own texts name source lines (T9.3, A§9.1, A§9.2) -------------------------
+# --- Python's own texts name source lines (T9.3) -------------------------
 
 JOINED = "x = [1] |>\n  len\n"  # one rewritten line for two source lines
 

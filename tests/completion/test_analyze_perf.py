@@ -1,4 +1,4 @@
-"""Latency of ``analyze`` (A§13.8 F1). Run with `pytest -m perf`.
+"""Latency of ``analyze`` (ARCHITECTURE.md, Latency budgets F1). Run with `pytest -m perf`.
 
 Budgets, at the 99th percentile: a cold analysis of a 300-character statement takes
 1 ms; through ``Analyzer``, after a one-character edit on the last line of a 10 kB

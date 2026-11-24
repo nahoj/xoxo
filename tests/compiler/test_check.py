@@ -1,4 +1,4 @@
-"""``compiler.check``: the error ``compile_xoxo`` raises, with nothing registered (A§21)."""
+"""``compiler.check``: the error ``compile_xoxo`` raises, with nothing registered."""
 
 import linecache
 

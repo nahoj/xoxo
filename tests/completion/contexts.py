@@ -79,7 +79,7 @@ def brace(
     tilde: bool = False,
     source: bool = False,
 ) -> Expected:
-    """An argument with a brace alternative at the cursor (A§13.10): ``raw`` is the word
+    """An argument with a brace alternative at the cursor: ``raw`` is the word
     as typed, ``prefix`` the path the alternative names (source text with ``source``),
     ``head`` how much of it was typed outside the span, ``alt`` the span's text
     (default: the prefix after the head)."""
@@ -381,7 +381,7 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("at", f"@.env['X'] = f(@.env['HO{CURSOR}", env("HO")),
     ("at", f"x = a @.{CURSOR}", nothing("needs inference")),  # a matmul, not the object
     ("at", f"x = @.env.get('a', 'b{CURSOR}", strpath("b", "'")),
-    # what needs inference is the shadow of its expression, for jedi (A§13.9)
+    # what needs inference is the shadow of its expression, for jedi
     ("-", f"x = f(a).b{CURSOR}", expr("f(a).b", prefix="b", free=("f", "a"))),
     ("-", f"x = d[0].b{CURSOR}", expr("d[0].b", prefix="b", free=("d",))),
     ("-", f"x = a.b(c).d{CURSOR}", expr("a.b(c).d", prefix="d", free=("a", "c"))),
@@ -465,7 +465,7 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("-", f"@ x = $ {CURSOR}", nothing("`$ ` is not allowed here")),
 ]
 
-# Rows for features that come later (A§18): they must fail until then.
+# Rows for features that come later: they must fail until then.
 LATER: list[tuple[str, str, Expected, str]] = [
     ("51", f"ls *.p{CURSOR}", nothing("a glob"), "later: glob completion"),
     ("58", f"f = (x, y) => x.{CURSOR}", names(), "later: arrow lambdas"),

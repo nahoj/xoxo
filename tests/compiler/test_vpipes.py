@@ -1,4 +1,4 @@
-"""Value pipe chains lowered to calls (T6.6, A§9.3)."""
+"""Value pipe chains lowered to calls (T6.6)."""
 
 import ast
 
@@ -112,7 +112,7 @@ def test_a_chain_never_leaves_a_sentinel_behind() -> None:
         assert "__xoxo_paren__" not in lowered
 
 
-# The statement rules (A§9.5): (source, interactive top level, script)
+# The statement rules: (source, interactive top level, script)
 STATEMENTS = [
     ("ls -la |> .splitlines() |> len",
      "O.display(len(O.text(O.run([O.cmd(['ls', '-la'])], capture='out')).splitlines()))",

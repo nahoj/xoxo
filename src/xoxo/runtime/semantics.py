@@ -43,7 +43,7 @@ def run(
     stdin: object,
     bang: bool,
 ) -> Result:
-    """Run a pipeline to completion and set ``$?`` (ARCHITECTURE.md §10.1).
+    """Run a pipeline to completion and set ``$?``.
 
     Captures and a stdin value go through temp files; they are removed whatever
     happens. Raises ``SystemExit`` when the pipeline was an `exit` command.
@@ -80,7 +80,7 @@ def start(
     job, so that the shell says before a later prompt that it ended.
 
     Steps (1)-(3) of ``run``; the job's ``wait`` does the rest: it reads and deletes
-    the temp files, builds the ``Result`` and sets ``$?``, once (A§10.1). The job
+    the temp files, builds the ``Result`` and sets ``$?``, once. The job
     keeps the destination it started with: the descriptors are inherited here.
     """
     resolved = expand_aliases(session, cmds, joins, whole=False)
@@ -184,7 +184,7 @@ def subshell(
     group with its status as a ``Result``, without raising: ``(exit 3)`` is
     `<returncode=3>`.
 
-    As a stage of a chain (A§9.4), a ``stdin`` value is written to a temp file of
+    As a stage of a chain, a ``stdin`` value is written to a temp file of
     the call that the group reads ahead of its own redirections, and ``capture``
     does what ``result`` does around the subshell.
     """
@@ -205,7 +205,7 @@ def block(
 
 def check[T](value: T) -> T:
     """``value``, or a ``CommandError`` when it is a failed ``Result``: what a
-    statement that must not fail is wrapped in (A§9.5)."""
+    statement that must not fail is wrapped in."""
     if isinstance(value, Result) and not value:
         raise CommandError(value)
     return value
@@ -222,7 +222,7 @@ def text(value: Result) -> str:
 
 def display(value: object) -> None:
     """What the REPL shows for an expression statement: ``sys.displayhook``, which
-    skips None, binds `_` and may be replaced (A§10.1)."""
+    skips None, binds `_` and may be replaced."""
     sys.displayhook(value)
 
 
@@ -231,7 +231,7 @@ def _run_group(
 ) -> Result:
     """Run an alias of several commands, or a function alias, as `{ L }` in the
     current context: its name is no alias meanwhile, and the command's `NAME=value`
-    is set for the duration (A§10.8)."""
+    is set for the duration."""
     token = RUNNING.set(RUNNING.get() | {group.name})
     try:
         redirected = stdin is not NO_STDIN or any(r.fd == 0 for r in group.redirects)

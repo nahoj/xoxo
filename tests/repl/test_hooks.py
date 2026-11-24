@@ -1,4 +1,4 @@
-"""``config.before_command`` and ``config.after_command`` (A§12.2)."""
+"""``config.before_command`` and ``config.after_command``."""
 
 from typing import Any
 
@@ -170,7 +170,7 @@ def test_scripts_and_the_rc_file_call_no_hook(tmp_path: Any) -> None:
     assert events == []
 
 
-# xonsh's events (A§12.2): fired through the backend, by the interactive REPL only.
+# xonsh's events: fired through the backend, by the interactive REPL only.
 
 
 def fired(backend: FakeBackend, name: str) -> list[dict[str, Any]]:

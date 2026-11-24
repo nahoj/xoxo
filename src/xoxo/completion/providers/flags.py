@@ -1,5 +1,4 @@
-"""The capture flags after `$(`, `![` and `!(` (ARCHITECTURE.md §13.3; language
-reference, Capture flags)."""
+"""The capture flags after `$(`, `![` and `!(` (language reference, Capture flags)."""
 
 from xoxo.completion.contexts import CaptureFlags
 from xoxo.completion.results import Candidate, ProviderResult

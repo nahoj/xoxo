@@ -1,4 +1,4 @@
-"""The documents the client has open (A§21 "Documents")."""
+"""The documents the client has open."""
 
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING

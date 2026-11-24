@@ -1,4 +1,4 @@
-"""The brace alternative at the cursor (A§13.10), read from the tokens of a word."""
+"""The brace alternative at the cursor, read from the tokens of a word."""
 
 import pytest
 from hypothesis import given

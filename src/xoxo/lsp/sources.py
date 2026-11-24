@@ -1,4 +1,4 @@
-"""``Sources`` for completion with no session behind it (A§21 "EditorSources").
+"""``Sources`` for completion with no session behind it.
 
 The server never builds a session, never reads an rc file and never runs user code: what
 completion reads is the server's environment (the IDE's), its ``$PATH`` and a constant

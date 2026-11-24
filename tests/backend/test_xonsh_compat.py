@@ -338,7 +338,7 @@ def test_a_pipeline_goes_through_the_waitpid_wrapper(
     assert calls
 
 
-# --- the alias table (T21.3, A§10.6 and A§10.8) ----------------------------------------
+# --- the alias table  (T21.3) ----------------------------------------
 
 
 def test_xsh_load_keeps_the_table_it_is_given(xonsh_session: XonshBackend) -> None:

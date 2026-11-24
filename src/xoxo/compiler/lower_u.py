@@ -1,7 +1,7 @@
-"""U nodes to Python AST (ARCHITECTURE.md §9.4).
+"""U nodes to Python AST.
 
 Lists, pipelines, groups, captures, `![…]`, `!(…)` and the words of commands, with the
-checks that the failure rules ask for (A§9.4, A§9.5). For example:
+checks that the failure rules ask for. For example:
 
     ls -la | grep py  ->  __xoxo__.run([__xoxo__.cmd(['ls', '-la']),
                                         __xoxo__.cmd(['grep', 'py'])], joins=('|',))
@@ -56,7 +56,7 @@ class ULowering:
         # ``feed`` are called back by the chain's fold, which cannot pass it on.
         self._chain_checked = False
         # The command of a list alias that ends in the words of the command that names
-        # the alias (A§10.8): its words end in ``abi.ALIAS_ARGS``.
+        # the alias: its words end in ``abi.ALIAS_ARGS``.
         self._args_target: UCommand | None = None
 
     def unsupported(self, span: Span, what: str) -> XoxoSyntaxError:
@@ -79,7 +79,7 @@ class ULowering:
         tail `@ X` is the last one.
 
         A ``checked`` list raises ``CommandError`` when its last operand fails, as
-        bash's `set -e` does (A§9.5): not when the tail is last, nor for `! p`.
+        bash's `set -e` does: not when the tail is last, nor for `! p`.
         """
         if ulist.background:  # `p &`: one pipeline; never checked or displayed
             (operand,) = ulist.operands
@@ -167,7 +167,7 @@ class ULowering:
     ) -> ast.Call:
         """`( A ; B ) > f` as `O.subshell(lambda: A, lambda: B, redirects=[…])`, `{ A ;
         B }` as `O.block(…)`; the lists are checked when the statement that holds the
-        group is (A§9.5). As a stage of a chain it also takes the value of `<|`/`|$`
+        group is. As a stage of a chain it also takes the value of `<|`/`|$`
         (``stdin``, evaluated before the redirect targets) and the ``capture`` of a
         value that is read."""
         thunks = self._thunks(group.body, "a group", checked=checked)
@@ -205,7 +205,7 @@ class ULowering:
         self, pipeline: UPipeline, stdin: ast.expr | None, *, capture: bool
     ) -> ast.expr:
         """`p`, `p <| x`; when ``capture``, the stripped text of its output, which
-        raises when the pipeline fails (A§9.3)."""
+        raises when the pipeline fails."""
         run = self._run(
             pipeline,
             checked=self._chain_checked,
@@ -265,7 +265,7 @@ class ULowering:
         return cmds, keywords
 
     def alias_result(self, pipeline: UPipeline) -> ast.Tuple:
-        """`(cmds, joins)` of a string alias's pipeline (A§10.8): the commands of
+        """`(cmds, joins)` of a string alias's pipeline: the commands of
         `O.run` and its joins, with the name ``abi.ALIAS_ARGS`` (a list of words, which
         ``O.cmd`` flattens) ending the last command's words."""
         cmds, keywords = self._pipeline_args(pipeline, "")
@@ -283,7 +283,7 @@ class ULowering:
     def alias_block(
         self, lists: tuple[UList, ...], target: UCommand | None
     ) -> ast.Call:
-        """`O.block(lambda: L, …)` for an alias of several commands (A§10.8): the
+        """`O.block(lambda: L, …)` for an alias of several commands: the
         lists are checked as those of a group are; the words of the alias's user end
         ``target``'s (None: the last element is a group, which takes none)."""
         self._args_target = target
@@ -340,7 +340,7 @@ class ULowering:
         return ast.Tuple(elts=[kind, value], ctx=ast.Load())
 
     def _part(self, part: WordPart) -> ast.Tuple:
-        """A word part as the tuple ``Ops.word`` takes (ARCHITECTURE.md §9.4)."""
+        """A word part as the tuple ``Ops.word`` takes."""
         items: tuple[str, ...]
         match part:
             case PySubst(region=region, in_dq=in_dq):

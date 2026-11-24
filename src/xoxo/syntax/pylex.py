@@ -1,4 +1,4 @@
-"""Lexing of Python string literals (ARCHITECTURE.md §5.3, §7.4).
+"""Lexing of Python string literals.
 
 The scanner uses this to find where a Python string ends, so that quotes and brackets
 inside strings never confuse the modes. The rules are the newest Python's

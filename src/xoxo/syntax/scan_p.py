@@ -1,4 +1,4 @@
-"""Scanning of Python text (ARCHITECTURE.md §7.4).
+"""Scanning of Python text.
 
 P text is opaque to xoxo: names, numbers and operators become ``PY`` tokens, and the
 scanner only tracks what decides where a P region ends: strings, brackets, newlines,
@@ -118,7 +118,7 @@ def _name(state: ScanState, frame: PFrame, pos: int) -> None:
 
 def _starts_clause(state: ScanState, frame: PRegionFrame, word: str, end: int) -> bool:
     """Whether the name ``word`` (ending at ``end``) is a clause that follows the
-    statement ``frame`` on a line that has had a header colon (A§7.3):
+    statement ``frame`` on a line that has had a header colon:
     in the statement's own text, not before its header's colon, and, for `else`, with
     its colon (`x if c else y` is an expression). The look-ahead stays on the line."""
     if (
@@ -139,7 +139,7 @@ def _starts_clause(state: ScanState, frame: PRegionFrame, word: str, end: int) -
 
 def _end_statement_at_clause(state: ScanState) -> None:
     """End the statement before the clause word at the position, with no separator:
-    the module frame starts a statement there (the plan binds it, §8.1)."""
+    the module frame starts a statement there (the nesting plan binds it)."""
     state.pop()
     state.after_stmt = (Tok.STMT_P, "")
 
@@ -196,7 +196,7 @@ def _header_colon(state: ScanState, frame: PFrame, pos: int) -> bool:
 
 
 def _misplaced_header(state: ScanState, frame: PRegionFrame) -> None:
-    """A header that follows a colon or a `;` on its line (M9, A§7.3): a
+    """A header that follows a colon or a `;` on its line (M9): a
     clause or a `case` starts its own line, a compound statement does not follow a
     `;`. Decided here, at the colon: `case(x)` and `match(y)` are calls without one.
     The span is the keyword."""

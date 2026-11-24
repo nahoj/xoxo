@@ -1,4 +1,4 @@
-"""From a buffer and a cursor to completions (ARCHITECTURE.md §13.7).
+"""From a buffer and a cursor to completions.
 
 ``analyze`` says what is being typed, the routes say which provider answers, its
 candidates are ranked and each is turned into the text that replaces the typed word.
@@ -71,7 +71,7 @@ class Engine:
 
     def warm_up(self) -> None:
         """Build the slow indexes in the calling thread: the commands, carapace's list,
-        the module names, jedi's parse of the common shapes (A§13.9). The first Tab then
+        the module names, jedi's parse of the common shapes. The first Tab then
         finds them ready. A step that fails is skipped: the Tab that needs it does the
         work again."""
         for step in (

@@ -1,4 +1,4 @@
-"""The interactive input loop (ARCHITECTURE.md §12)."""
+"""The interactive input loop."""
 
 import os
 import sys
@@ -113,7 +113,7 @@ class Repl:
         completer: Completer | None = None,
     ) -> None:
         self.session = session
-        # One scan of the buffer serves highlighting and completion (A§13.7).
+        # One scan of the buffer serves highlighting and completion.
         self.cache = ScanCache()
         self.completer = completer or LazyCompleter(
             lambda: session_completer(session, self._show_markers, self.cache)

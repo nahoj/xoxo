@@ -1,4 +1,4 @@
-"""What xoxo reads and changes in xonsh's job table (ARCHITECTURE.md §10.6).
+"""What xoxo reads and changes in xonsh's job table.
 
 Shared by the backend (starting a pipeline, the notices before a prompt) and by the job
 builtins (`jobs`, `fg`, `bg`, in ``xonsh_builtins``). Reserved to those two.

@@ -1,4 +1,4 @@
-"""Python completion from static reads (A§13.5, criterion P2)."""
+"""Python completion from static reads (criterion P2)."""
 
 import os
 import pkgutil

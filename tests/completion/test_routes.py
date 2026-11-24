@@ -1,4 +1,4 @@
-"""Routing (A§13.3) and F7: only the routed provider runs, for every row of the table."""
+"""Routing and F7: only the routed provider runs, for every row of the table."""
 
 from collections import Counter
 from collections.abc import Iterator
@@ -73,7 +73,7 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> Counter[str]:
 
 
 def expected_provider(ctx: Context) -> str | None:
-    """The name of the one provider that may answer ``ctx`` (A§13.3, as a table)."""
+    """The name of the one provider that may answer ``ctx`` (as a table)."""
     match ctx:
         case CmdName():
             return "executables" if "/" in ctx.prefix else "commands"

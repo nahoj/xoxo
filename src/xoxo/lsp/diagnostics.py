@@ -1,4 +1,4 @@
-"""Diagnostics of an open document (A§21 "Diagnostics"): the scanner's at each change,
+"""Diagnostics of an open document: the scanner's at each change,
 the compile check later, off the loop, for the current version only.
 
 Nothing here knows pygls: the server converts and publishes.

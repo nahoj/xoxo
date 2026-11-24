@@ -1,4 +1,4 @@
-"""Contexts in Python text (ARCHITECTURE.md §13.1, §13.5), read from the tokens.
+"""Contexts in Python text, read from the tokens.
 
 Only what the text shows is used: a chain of plain names (`os.path`), the fixed types
 of `$(…)`, `![…]`, `!(…)`, `$?` and of the left side of a value pipe that is a Unix
@@ -199,7 +199,7 @@ class _Reader:
 
     def _session_chain(self, names: list[str], infer: bool) -> PyBase | Nothing:
         """The base after `@.` and the plain names ``names``: what each attribute of
-        xoxo's session object is (A§13.5)."""
+        xoxo's session object is."""
         first, rest = names[0], names[1:]
         if first not in SESSION_ATTRIBUTES:
             return Nothing("`@.` has `env`, `imp` and `lastcmd`")

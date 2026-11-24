@@ -1,4 +1,4 @@
-"""The commands, env and users providers over ``FakeSources`` (A§13.3)."""
+"""The commands, env and users providers over ``FakeSources``."""
 
 import pwd
 

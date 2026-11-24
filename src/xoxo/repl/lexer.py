@@ -1,4 +1,4 @@
-"""Highlighting in the prompt (ARCHITECTURE.md §12.1).
+"""Highlighting in the prompt.
 
 ``XoxoLexer`` is a prompt_toolkit ``Lexer`` over ``syntax.highlight``: it scans the
 buffer once through the scan cache that completion shares, and builds the fragments of

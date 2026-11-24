@@ -1433,7 +1433,7 @@ def test_not_found_in_the_background_writes_the_line_and_no_job(
     assert job.wait().returncode == 127
 
 
-# --- text aliases (T21.3, A§10.8) -------------------------------------------------------
+# --- text aliases (T21.3) -------------------------------------------------------
 
 
 def with_aliases(backend: FakeBackend) -> None:

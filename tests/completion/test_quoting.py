@@ -147,7 +147,7 @@ ROWS = [
     ("x = pri¦", of("py", "print"), "x = print"),
     # a Python string: its own escapes, never closed
     ('x = open("/et¦', dir_("etc"), 'x = open("/etc/'),
-    # a brace alternative (A§13.10): only the alternative is written, no space or closer
+    # a brace alternative: only the alternative is written, no space or closer
     ("ls src/{co¦", of("dir", "common"), "ls src/{common/"),
     ("ls src/{common,ma¦", file("main.py"), "ls src/{common,main.py"),
     ("ls {src/co¦", of("dir", "common"), "ls {src/common/"),
@@ -314,7 +314,7 @@ def test_braces_round_trip(
     tmp_path_factory: pytest.TempPathFactory,
 ) -> None:
     """A name written in a brace alternative and closed with `}` expands to the words
-    that the alternatives name (A§13.10)."""
+    that the alternatives name."""
     before, start_of_name, words = typed
     text = "ls " + before
     ctx = analyze(text, len(text))

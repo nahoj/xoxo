@@ -1,4 +1,4 @@
-"""`xoxo --complete`: the completions at a cursor, as JSON (ARCHITECTURE.md §5.3).
+"""`xoxo --complete`: the completions at a cursor, as JSON.
 
 For debugging and for tests: it runs the engine over a real session, without a REPL.
 """

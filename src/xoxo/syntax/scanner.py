@@ -1,4 +1,4 @@
-"""The pushdown scanner (ARCHITECTURE.md §7), shared by the compiler and completion.
+"""The pushdown scanner, shared by the compiler and completion.
 
 The scanner reads text left to right with a stack of frames. One handler per frame
 kind reads a token at the current position; a frame that meets something it does not
@@ -9,6 +9,35 @@ The handlers are functions of a ``ScanState`` and their frame, in modules of one
 concern each: ``scan_module`` (between statements), ``scan_ops`` and ``scan_u``
 (Unix operators, Unix words), ``scan_p`` and ``scan_pforms`` (Python text, the xoxo
 forms in it), all on top of ``scan_state``.
+
+Frames (one handler each): ``MODULE`` (the default mode, U, or P after ``@@``; between
+statements it is alone on the stack, so ``scan(stop=n)`` always knows the default),
+``U_LIST`` (a command list: a U statement, ``$ ``, ``$(``, ``![``, ``!(``, a group; or
+only a pipeline after ``|$ ``), ``U_DQ`` and ``U_SQ`` (quotes in U), ``P_REGION``
+(Python text: a P statement, ``@ ``, ``@(``, a value pipe's stage), ``P_BRACKET``, and
+``P_STR`` and ``P_FFIELD`` (through ``pylex``, PEP 701). A frame pops at its own ender
+(a quote, ``)``, a statement end, a ``HEADER_COLON`` in a header) and leaves anything
+else to the frame below. Nested one-line blocks add no frame: their binding is the
+nesting plan's.
+
+A prefix is not a whole text. With ``stop``, the end of the text is not a line end:
+where a rule looks at the next character (``|$`` and a space, ``&`` and the end of the
+line, a keyword before the end of the line), an unknown next character keeps the reading
+that more typing can still extend (``$`` alone is a variable being typed). Rule 1 of the
+language holds: the mode of a character depends only on the text before it, except for
+the one bounded look-ahead of the assignment rule in ``starts``. A hypothesis test
+checks that the modes of ``scan(t[:n])`` equal those of ``scan(t)`` on ``[0, n)``.
+
+Checkpoints (decision 44). A line start reached through a ``NEWLINE`` with only
+``MODULE`` on the stack is a checkpoint: the whole state there is the offset,
+``MODULE.stmt_default``, whether a statement was seen (for ``@@``) and the token and
+diagnostic counts, so scanning ``text[k:]`` from it gives the remaining tokens shifted
+by ``k`` (``scan_cache``). Not checkpoints: a line start after a backslash-newline,
+inside brackets, strings or a continued pipeline. State that crosses a line
+(``statement_mode``, ``after_stmt``, ``line_colon``) is reset at a line start for that
+reason. ERROR tokens that are found only when a construct ends (``NAME=value`` alone, a
+redirection with no target) are appended then, so tokens are in order of emission, not
+of position: the parser raises the diagnostic with the smallest start.
 """
 
 from collections.abc import Callable

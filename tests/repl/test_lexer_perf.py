@@ -1,4 +1,4 @@
-"""Latency of highlighting (A§13.8 F8). Run with `pytest -m perf`.
+"""Latency of highlighting (ARCHITECTURE.md, Latency budgets F8). Run with `pytest -m perf`.
 
 Budgets at the 99th percentile: after a one-character edit at the end of a 10 kB
 buffer, the lexer (scan through the shared cache) and the fragments of the 40 lines

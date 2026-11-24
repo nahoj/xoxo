@@ -1,4 +1,4 @@
-"""Highlighting classes: tokens to styled spans (ARCHITECTURE.md §12.1).
+"""Highlighting classes: tokens to styled spans.
 
 A pure function of the scan. Everything is read from the token kinds, their mode and
 whether whitespace precedes them; the scanner already decided where words end, so

@@ -1,5 +1,4 @@
-"""Attributes of an expression that only inference can type, through jedi
-(ARCHITECTURE.md §13.9).
+"""Attributes of an expression that only inference can type, through jedi.
 
 jedi never sees an object of the session (criterion P2): it is given
 source, the shadow of the expression with a declaration for each name it reads, made
@@ -7,6 +6,43 @@ from what the object's class says without running anything. It runs in one daemo
 worker thread, the caller waits up to ``config.completion_timeout``, and an answer
 that comes late is kept for the next Tab on the same text. jedi is imported on first
 use (never before the first prompt, F5), by this module only.
+
+No live objects (P2): jedi's ``Interpreter`` probes the objects it is given (measured in
+jedi 0.20.1, in safe mode: ``__getattr__("__wrapped__")``, ``__dir__``, and it descends
+into live containers), so it gets none. ``jedi.Script(source,
+environment=jedi.InterpreterEnvironment())`` gets a preamble that declares each free
+name from what can be read without running code: a module in ``sys.modules`` as
+``import m as name``; an instance of a class importable by its ``__module__`` and
+``__qualname__`` as ``name: m.Class``; such a class as ``name = m.Class``; an exact
+``list``, ``tuple``, ``set`` or ``dict`` as that type, with the class of its first item
+when importable the same way; anything else gets no declaration (marker "`x` cannot be
+inferred"). Classes are read with ``type(obj)`` and ``type.__dict__``, never
+``getattr`` on the object. A module is declared only when jedi would read it from its
+file: jedi asks every finder of ``sys.meta_path``, and a finder whose loader has no
+file (an import hook such as pytest's rewriter) makes it import the module and read
+live objects, so the provider declares a module, and a class of it, only when it and
+each package above it that is loaded has a ``SourceFileLoader``, an
+``ExtensionFileLoader`` or the ``BuiltinImporter``.
+
+The covered shapes are an attribute after a base the static path cannot type: calls,
+subscripts, literals, parenthesized expressions, chains that mix them, xoxo forms in
+them, and the input of a value-pipe stage after Python stages. Names, plain chains,
+``Typed`` bases and modules stay on the static path, so which provider answers depends
+on the shape of the text, never on time.
+
+On timeout the marker is ``python: jedi timed out`` and the job keeps running; its
+answer is kept in a one-entry cache keyed by the shadow source. ``drain(timeout)`` (for
+tests) submits an empty job and waits for it. The warm-up infers a fixed list of shapes
+(``"".``, ``pathlib.Path("").``, ``subprocess.run([]).``, a ``Result`` placeholder,
+``re.match("", "").``, a ``list[pathlib.Path]`` subscript) so that the first Tab finds
+their modules parsed (0.7 to 0.8 s with a populated cache, 2 to 2.3 s on a first
+session; typing loses no key). jedi's cache directory is ``$XDG_CACHE_HOME/xoxo/jedi``:
+a first completion in a fresh process is 0.9 to 1.4 s with it empty and 0.16 to 0.36 s
+populated. parso writes its pickles in place, so a process that exits during the
+warm-up leaves a truncated file that every later job fails on: when a job raises
+``EOFError`` or ``pickle.UnpicklingError`` the worker clears the directory and runs the
+job once more. If jedi cannot be imported the marker is ``python: jedi is not
+available``; ``config.jedi = False`` gives ``python: jedi is off``.
 """
 
 import builtins

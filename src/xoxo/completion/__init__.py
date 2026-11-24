@@ -1,4 +1,4 @@
-"""Completion: contexts from the scanner, candidates from providers (A§13)."""
+"""Completion: contexts from the scanner, candidates from providers."""
 
 from xoxo.completion.engine import Engine
 from xoxo.completion.results import Completions

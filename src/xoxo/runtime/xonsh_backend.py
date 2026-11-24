@@ -1,4 +1,4 @@
-"""The only module that imports xonsh (ARCHITECTURE.md §10.6).
+"""The only module that imports xonsh.
 
 xonsh is used as a library: its subprocess pipeline, environment, aliases, builtins
 and job table. xoxo never uses its parser, its capture modes or its shell.
@@ -376,7 +376,7 @@ class XonshBackend:
 
     def command_names(self) -> Mapping[str, Literal["alias", "executable"]]:
         # `update_cache` records the new `$PATH` before it builds the new dict: a
-        # second caller meanwhile would get the old one, possibly empty (A§10.6).
+        # second caller meanwhile would get the old one, possibly empty.
         with _COMMANDS_LOCK:
             names: dict[str, Literal["alias", "executable"]] = dict.fromkeys(
                 XSH.commands_cache.all_commands, "executable"

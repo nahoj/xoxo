@@ -1,4 +1,4 @@
-"""Matching and ordering of candidates (ARCHITECTURE.md §13.6)."""
+"""Matching and ordering of candidates."""
 
 from collections.abc import Iterable
 

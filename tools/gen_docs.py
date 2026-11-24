@@ -3,7 +3,7 @@
     uv run python tools/gen_docs.py            write docs/differences_from_xonsh.g.md and docs/differences_from_xonsh.g.html
     uv run python tools/gen_docs.py --check    exit 1 and name the stale files
 
-The TOML is the source (ARCHITECTURE.md section 16.1). Standard library
+The TOML is the source (`docs/differences_from_xonsh.toml`). Standard library
 only: this script is run by hand and by `tests/test_docs.py`, with nothing to install.
 """
 

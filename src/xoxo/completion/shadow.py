@@ -1,4 +1,4 @@
-"""The expression before a `.` as plain Python (ARCHITECTURE.md §13.9).
+"""The expression before a `.` as plain Python.
 
 ``shadow_of`` walks back from the `.` over one primary (an atom and its trailers) in the
 tokens of the statement and rewrites each xoxo form in it as a placeholder with a fixed
@@ -6,6 +6,25 @@ type. In a stage of a value pipe, the stages before it are assignments (T8.6), a
 compiler runs them. It is a function of the text and runs nothing (criterion P1). It
 never walks before the statement's first token: the tokens it is given are that
 statement's.
+
+The shadow is a preamble plus ``text[start:dot] + "." + prefix``. Each xoxo form in it
+is a placeholder ``__xoxo_s{n}__`` declared in the preamble with its fixed type:
+``$(…)`` ``str``; ``![…]`` and ``$?`` ``Result``; ``!(…)`` ``Job``; ``$NAME`` ``str``,
+or ``list[str]`` when the variable's value is a sequence (``$PATH``), which the provider
+reads through ``Sources`` (analysis reads no runtime state). ``Shadow(source, line,
+column, free_names, env)``: ``free_names`` are the plain names the expression reads,
+which the provider declares; ``env`` maps each ``$NAME`` placeholder to its variable.
+In a ``.`` stage (``|> .a.``, read as ``it.a.``) or a stage with a free ``it``, the
+stages before it become assignments ``__xoxo_v{k}__`` from the chain's start.
+
+When the statement at the cursor follows header colons on its logical line, the shadow
+starts with those headers as indented Python (each from its keyword to its colon; a
+clause header gets a dummy opener: ``if True: pass`` before ``elif`` and ``else``,
+``try: pass`` before ``except`` and ``finally``, ``match None:`` before ``case``) and
+the stage lines go one level deeper per header, so a name a header binds
+(``for p in ps: p.na``) is not a free name. A same-line clause before the cursor goes at
+the level of the header it binds to. The headers of earlier lines that enclose the
+cursor are not rendered yet (``TASKS.md``, Later).
 """
 
 import ast
@@ -90,7 +109,7 @@ def shadow_of(
 def header_names(text: str, tokens: list[Token]) -> frozenset[str]:
     """The names that the headers before the cursor's statement, on its logical line,
     bind (`for p in ps: p.na¦` binds `p`); empty without a header or when a header
-    cannot be read (§13.9)."""
+    cannot be read."""
     if not any(t.kind is Tok.HEADER_COLON for t in tokens):
         return frozenset()
     headers = _headers(_Render(text, tokens), text, tokens, len(tokens))

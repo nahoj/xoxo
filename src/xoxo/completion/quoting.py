@@ -1,4 +1,4 @@
-"""The text inserted for a candidate in its context (ARCHITECTURE.md §13.6).
+"""The text inserted for a candidate in its context.
 
 ``insertion(cand, ctx)`` gives the text that replaces the buffer from ``start`` to the
 end of the context's span. Quoting follows the quote the user opened; a word without
@@ -13,7 +13,7 @@ A finished word is closed and followed by one space; a directory (ending with `/
 a word that the provider says goes on (``nospace``) are closed with no space, except in
 a quote that the user typed, which stays open. A word with a
 substitution (its prefix is source text) is never rewritten: only what follows its last
-`/` is replaced. In a brace alternative (A§13.10) the head typed before it is never
+`/` is replaced. In a brace alternative the head typed before it is never
 written again, a file gets no space and a name with a `,` is quoted.
 """
 
@@ -49,9 +49,10 @@ _PLAIN_CHECK = _SPECIAL | _SPECIAL_AT_START | _NO_BACKSLASH | {"@", "=", ":"}
 _QUOTES = re.compile(r"'+")
 _ENV_ASSIGN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 # A command name that the scanner would take for the start of a Python statement
-# (A§7.3 rule 5; whitespace, `(` and `;` after the keyword are quoted anyway).
+# (rule 5 of `syntax.starts`; whitespace, `(` and `;` after the keyword are quoted
+# anyway).
 _KEYWORD_START = re.compile(f"(?:{'|'.join(sorted(STATEMENT_KEYWORDS))})(?::|\\Z)")
-# A word that makes the statement Python when it follows the first word (A§7.3 rule 4).
+# A word that makes the statement Python when it follows the first word.
 _ASSIGNMENT_OPERATOR = re.compile(r"(?:[-+*/%@&|^]|//|\*\*|>>|<<)?=")
 # Where a word is: the command name, the word after it, or any other.
 Place = Literal["command", "second", "argument"]

@@ -1,4 +1,4 @@
-"""Statement-start classification: the six rules of A§7.3, in order (T2.3)."""
+"""Statement-start classification: the six rules of `syntax.starts`, in order (T2.3)."""
 
 import pytest
 
@@ -85,7 +85,7 @@ def test_open_form_tokens() -> None:
 RULE_2_3 = [
     ("@deco", Mode.U, "STMT_P DECORATOR_AT"),
     ("@deco(1)\ndef f(): pass", Mode.U, "STMT_P DECORATOR_AT STMT_P STMT_P"),
-    ("@(x)", Mode.U, "STMT_U"),  # a command whose name is a value (A§3.4)
+    ("@(x)", Mode.U, "STMT_U"),  # a command whose name is a value
     ("@(x)", Mode.P, "STMT_P DECORATOR_AT"),
     ("@@", Mode.U, "FILE_DEFAULT_P"),
     ("@@  # P by default\nls", Mode.U, "FILE_DEFAULT_P STMT_P"),

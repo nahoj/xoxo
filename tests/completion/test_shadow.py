@@ -1,4 +1,4 @@
-"""The shadow of the expression before a `.` (ARCHITECTURE.md §13.9)."""
+"""The shadow of the expression before a `.`."""
 
 import pytest
 

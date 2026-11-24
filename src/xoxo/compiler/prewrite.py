@@ -1,11 +1,37 @@
-"""A ``PRegion`` as Python text, for ``ast.parse`` (ARCHITECTURE.md §9.2).
+"""A ``PRegion`` as Python text, for ``ast.parse``.
 
 Text pieces are copied; each hole is replaced by a placeholder name, `__xh{n}__`, with
 `n` from a counter that one compilation shares between its regions. A name that starts
 with `__xh` is therefore reserved. An `expr` region is wrapped in parentheses, so that
 the newlines and blanks that are legal inside `@(…)` stay legal. The ``PosMap`` records
 where every piece came from. Nothing is parsed here.
-"""
+
+The rewriting, by piece:
+
+- a ``Hole``: the placeholder name;
+- ``|>`` as ``| __xoxo_vp__ |``, ``<|`` as ``| __xoxo_lp__ |``, ``|$ `` and its hole as
+  ``| __xoxo_up__ | __xh{n}__``;
+- a function side that starts with ``.name`` after a value pipe: ``__xoxo_it__.name``;
+- a P bracket whose contents hold a value pipe at depth 0: ``__xoxo_paren__(``, so the
+  AST keeps the grouping (unwrapped in lowering);
+- a newline continued by a trailing value pipe: a space;
+- ``Nest(span, indent)``: a newline and ``indent``; ``Reindent(span, indent)``:
+  ``indent``;
+- ``Session(span)``, the ``@`` of ``@.``: ``abi.SESSION``;
+- ``@ `` at a statement start and a leading ``@@`` are dropped, not blanked (blanking
+  would indent the statement).
+
+Every piece records a segment in the ``PosMap``; ``ast.parse`` then runs in ``exec``
+mode (``eval`` for an ``expr`` region), a ``SyntaxError`` is mapped back and has its
+sentinel names stripped, and each node's position is mapped (UTF-8 byte columns) before
+the holes are substituted. A placeholder is replaced where it is a ``Name``; an
+``EnvRef`` takes the name's context (a load, store or ``del`` target), every other hole
+is load-only (``$? = 1`` is an error at the hole); a placeholder left anywhere else (a
+keyword argument, a parameter, an attribute or import name, a ``match`` capture) is "a
+xoxo form cannot be used here". Because value pipes are written as ``|``, Python's own
+precedence gives the grouping: ``x |> len > 3`` is a comparison of the chain with 3.
+Python reads a nested line as written out, so its indentation errors are about columns
+the user typed."""
 
 import re
 from collections.abc import Iterator

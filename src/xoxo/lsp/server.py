@@ -1,4 +1,4 @@
-"""The pygls glue of the language server (A§21).
+"""The pygls glue of the language server.
 
 Nothing here writes to stdout, which carries the protocol; logging goes to stderr.
 """
@@ -190,7 +190,7 @@ def initialized(params: types.InitializedParams) -> None:
 
 
 def warm_up() -> None:
-    """Build the slow indexes once, off the loop (A§13.7, A§13.9)."""
+    """Build the slow indexes once, off the loop."""
     from xoxo.completion.engine import Engine
     from xoxo.lsp.sources import EditorSources
 
@@ -206,7 +206,7 @@ def complete_document(
     log: Callable[[str], None] = lambda message: None,
 ) -> types.CompletionList:
     """The completion list at an LSP position of ``document``'s text as it is now. One
-    request at a time (ptk's rule, A§13.7); a document that moved while this one waited
+    request at a time (ptk's rule); a document that moved while this one waited
     for its turn gets an empty, incomplete list: the client asks again."""
     version, text = document.version, document.text
     with server.completion_lock:

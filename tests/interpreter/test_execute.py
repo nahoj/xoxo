@@ -178,7 +178,7 @@ def test_a_script_does_not_set_status_for_an_error() -> None:
     assert session.last_result.returncode == 0
 
 
-# --- one-line nested blocks: failure rules (A§9.5) ------------------------------------
+# --- one-line nested blocks: failure rules ------------------------------------
 
 
 def test_a_nested_line_runs_its_body_per_item() -> None:

@@ -1,4 +1,4 @@
-"""The documentation's generated files and links (ARCHITECTURE.md section 16.1)."""
+"""The documentation's generated files and links (`docs/differences_from_xonsh.toml`)."""
 
 from __future__ import annotations
 

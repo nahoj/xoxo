@@ -1,4 +1,4 @@
-"""Completions as LSP completion items (A§21 "Completion")."""
+"""Completions as LSP completion items."""
 
 from collections.abc import Iterable
 

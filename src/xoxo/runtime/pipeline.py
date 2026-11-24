@@ -1,5 +1,5 @@
 """The plumbing under the forms of ``semantics``: temp files, redirections that wire a
-pipeline, alias resolution, the not-found line (ARCHITECTURE.md §10.1).
+pipeline, alias resolution, the not-found line.
 
 Nothing here says what a form means; ``semantics`` does.
 """
@@ -115,7 +115,7 @@ def _display(cmds: Sequence[Command], joins: Sequence[str]) -> str:
 
 class Plan:
     """A pipeline ready to start: the temp files of its captures, here-strings and
-    stdin value, and the commands wired to them (A§10.1 steps 1-2)."""
+    stdin value, and the commands wired to them."""
 
     def __init__(
         self,
@@ -161,7 +161,7 @@ def expand_aliases(
     *,
     whole: bool,
 ) -> tuple[list[Command], list[Literal["|", "|&"]]] | Group:
-    """The pipeline with its text aliases expanded (A§10.8): a command alias is
+    """The pipeline with its text aliases expanded: a command alias is
     replaced, a pipeline alias spliced in; with ``whole``, an alias of several
     commands that is the whole pipeline comes back as a ``Group``."""
     if len(joins) != len(cmds) - 1:  # ``Plan`` says so
