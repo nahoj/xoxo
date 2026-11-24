@@ -1,0 +1,43 @@
+docs/builtin_unix_commands.md
+  s_fc745fa6997bb0::t_92b896ea129f7e 201
+AGENTS.md
+  s_fc745fa6997bb0::t_92b896ea129f7e 10,12
+tests/test_docs.py
+  s_fc745fa6997bb0::t_92b896ea129f7e 103
+project/architecture/decisions.md
+  s_fc745fa6997bb0::t_92b896ea129f7e 111
+docs/differences_from_xonsh.g.html
+  s_fc745fa6997bb0::t_92b896ea129f7e 1-171
+README.md
+  s_fc745fa6997bb0::t_92b896ea129f7e 44
+docs/differences_from_xonsh.g.md
+  s_fc745fa6997bb0::t_92b896ea129f7e 1-210
+docs/differences_from_xonsh.toml
+  s_fc745fa6997bb0::t_92b896ea129f7e 3
+project/ARCHITECTURE.md
+  s_fc745fa6997bb0::t_92b896ea129f7e 105,1535,1539-1540
+docs/README.md
+  s_fc745fa6997bb0::t_92b896ea129f7e 8
+project/TASKS.md
+  s_fc745fa6997bb0::t_92b896ea129f7e 153
+tools/gen_docs.py
+  s_fc745fa6997bb0::t_92b896ea129f7e 3,22,121,168,212,418-419
+project/SPEC.md
+  s_fc745fa6997bb0::t_92b896ea129f7e 478
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e40a5d9f2da21b509cfb9ba90e8c7d5b01b9c1cb",
+  "prompts": {},
+  "sessions": {
+    "s_fc745fa6997bb0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ef6bebf2-543f-4177-a397-c7c8ea2f58a9",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <johan.grande@voltalis.com>"
+    }
+  }
+}

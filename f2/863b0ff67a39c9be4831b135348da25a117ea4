@@ -1,0 +1,79 @@
+docs/interactive.md
+  s_bbd7371ba02bec::t_f23c86f593847e 67-87
+tests/syntax/test_status.py
+  s_bbd7371ba02bec::t_b06cec2bbb707f 171,175
+  s_bbd7371ba02bec::t_fed9031c5efcba 5
+src/xoxo/__init__.py
+  s_bbd7371ba02bec::t_6cffa732991b31 4-5
+  s_bbd7371ba02bec::t_92a817ab8064a5 3
+tests/programs.py
+  s_bbd7371ba02bec::t_b06cec2bbb707f 2,5-6,37,47,49-50,99,103-104
+project/TASKS.md
+  s_bbd7371ba02bec::t_190c32edf3d3b3 5,35,43
+tests/compiler/test_lowering.py
+  s_bbd7371ba02bec::t_fed9031c5efcba 11
+  s_bbd7371ba02bec::t_b06cec2bbb707f 681-682,701,704,709,739,867,869-870
+docs/differences_from_xonsh.toml
+  s_bbd7371ba02bec::t_190c32edf3d3b3 802
+src/xoxo/interpreter/aliases.py
+  s_bbd7371ba02bec::t_92a817ab8064a5 60
+  s_bbd7371ba02bec::t_6cffa732991b31 61-62
+docs/language_reference.md
+  s_bbd7371ba02bec::t_f23c86f593847e 393-425
+docs/differences_from_xonsh.g.md
+  s_bbd7371ba02bec::t_fed9031c5efcba 162
+README.md
+  s_bbd7371ba02bec::t_80a3062f0bef87 46
+tests/cases/aliases.xo
+  s_bbd7371ba02bec::t_d79f745a8516ed 11
+docs/differences_from_bash.md
+  s_bbd7371ba02bec::t_d79f745a8516ed 63
+tests/syntax/test_highlight.py
+  s_bbd7371ba02bec::t_b06cec2bbb707f 7,191
+docs/builtin_unix_commands.md
+  s_bbd7371ba02bec::t_d79f745a8516ed 14
+docs/differences_from_xonsh.g.html
+  s_bbd7371ba02bec::t_fed9031c5efcba 73
+tests/e2e/test_scripts.py
+  s_bbd7371ba02bec::t_b06cec2bbb707f 374,435,556,570,615,1017
+src/xoxo/compiler/alias.py
+  s_bbd7371ba02bec::t_d79f745a8516ed 52
+  s_bbd7371ba02bec::t_92a817ab8064a5 1
+src/xoxo/runtime/xonsh_builtins.py
+  s_bbd7371ba02bec::t_6cffa732991b31 4-5
+tests/syntax/test_scanner_words.py
+  s_bbd7371ba02bec::t_b06cec2bbb707f 298-299,316
+tests/runtime/test_command_builtin.py
+  s_bbd7371ba02bec::t_d79f745a8516ed 1
+AGENTS.md
+  s_bbd7371ba02bec::t_fed9031c5efcba 15
+project/STATUS.md
+  s_bbd7371ba02bec::t_c0eddae932476e 13-14,20,24
+project/architecture/decisions.md
+  s_bbd7371ba02bec::t_862950503fa8d1 1216-1218,1220-1223
+  s_bbd7371ba02bec::t_b06cec2bbb707f 1219
+src/xoxo/runtime/command_builtin.py
+  s_bbd7371ba02bec::t_6cffa732991b31 1
+src/xoxo/runtime/aliases.py
+  s_bbd7371ba02bec::t_92a817ab8064a5 1
+src/xoxo/compiler/__init__.py
+  s_bbd7371ba02bec::t_92a817ab8064a5 45
+docs/language.md
+  s_bbd7371ba02bec::t_f23c86f593847e 286-287
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f2863b0ff67a39c9be4831b135348da25a117ea4",
+  "prompts": {},
+  "sessions": {
+    "s_bbd7371ba02bec": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f04255e-4d06-4bb3-aedb-99dfb14cd406",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}

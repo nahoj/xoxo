@@ -1,0 +1,26 @@
+src/xoxo/runtime/xonsh_shell.py
+  s_bbd7371ba02bec::t_e2cdf677af9d1f 36-39,41-43
+  s_bbd7371ba02bec::t_96c25d64f5605e 40
+tests/backend/test_xonsh_shell.py
+  s_bbd7371ba02bec::t_4dd9d11a0dee75 79-102
+project/TASKS.md
+  s_bbd7371ba02bec::t_3c46152ee7ea03 56
+project/STATUS.md
+  s_bbd7371ba02bec::t_209fa7e5de28c1 11,22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c12e7d04beba4451e5046f8568d24fc4606fe35d",
+  "prompts": {},
+  "sessions": {
+    "s_bbd7371ba02bec": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f04255e-4d06-4bb3-aedb-99dfb14cd406",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}

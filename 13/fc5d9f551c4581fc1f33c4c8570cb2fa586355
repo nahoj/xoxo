@@ -1,0 +1,367 @@
+src/xoxo/config.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 34,38,44,48
+src/xoxo/syntax/parser.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,4,160,216,241,329,384,445,450,573,599,857
+src/xoxo/runtime/xonsh_backend.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,379
+src/xoxo/compiler/vpipes.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/interpreter/complete.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/runtime/jobs.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/syntax/braces.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 10
+src/xoxo/completion/results.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+tests/runtime/test_aliases.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/completion/shadow.py
+  s_bbd7371ba02bec::t_276ce3577fea70 10-13,15-18
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+  s_bbd7371ba02bec::t_61a30ee0272001 9,14,19-27
+  s_bbd7371ba02bec::t_b4e64d61291d51 112
+tests/syntax/test_scanner_words.py
+  s_bbd7371ba02bec::t_b4e64d61291d51 123
+src/xoxo/syntax/scan_p.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,121,199
+  s_bbd7371ba02bec::t_b4e64d61291d51 142
+src/xoxo/lsp/documents.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/lsp/diagnostics.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/runtime/xonsh_shell.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/syntax/highlight.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+tests/compiler/test_vpipes.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,115
+tests/syntax/test_status.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/runtime/xonsh_jobtable.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/completion/analyze.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,57,208
+  s_bbd7371ba02bec::t_b4e64d61291d51 54
+tests/syntax/test_scanner.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 95,150
+tests/test_docs.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/runtime/notfound.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 4
+tests/syntax/test_parser.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1079
+src/xoxo/completion/providers/jedi.py
+  s_bbd7371ba02bec::t_86cc7e95604140 1
+  s_bbd7371ba02bec::t_61a30ee0272001 9-12,26-37
+  s_bbd7371ba02bec::t_276ce3577fea70 13-25,38-45
+tests/compiler/test_nested.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+tests/lsp/test_sources.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+tests/compiler/test_check.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/completion/providers/commands.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+tests/completion/test_analyze_perf.py
+  s_bbd7371ba02bec::t_b4e64d61291d51 1
+tests/lsp/test_diagnostics.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/lsp/__init__.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/repl/loop.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,116
+src/xoxo/runtime/streams.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+  s_bbd7371ba02bec::t_61a30ee0272001 2-12
+src/xoxo/syntax/keywords.py
+  s_bbd7371ba02bec::t_b4e64d61291d51 1
+  s_bbd7371ba02bec::t_f1c710d79f64e8 9
+src/xoxo/lsp/sources.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/compiler/__init__.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 23,36,56
+src/xoxo/syntax/scan_ops.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,83,108
+tests/compiler/test_posmap.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+tests/compiler/test_alias.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+tests/lsp/test_lsp_perf.py
+  s_bbd7371ba02bec::t_b4e64d61291d51 1
+src/xoxo/compiler/abi.py
+  s_bbd7371ba02bec::t_b4e64d61291d51 1
+  s_bbd7371ba02bec::t_f1c710d79f64e8 28,32
+tests/repl/test_keys.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/completion/providers/env.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/compiler/lower_u.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,4,59,82,170,208,268,286,343
+src/xoxo/completion/analyze_p.py
+  s_bbd7371ba02bec::t_b4e64d61291d51 1
+  s_bbd7371ba02bec::t_f1c710d79f64e8 202
+src/xoxo/interpreter/execute.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+tests/interpreter/test_execute.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 181
+tests/lsp/test_options.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+tests/repl/test_lexer_perf.py
+  s_bbd7371ba02bec::t_b4e64d61291d51 1
+src/xoxo/syntax/diagnostics.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/completion/__init__.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/runtime/session.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+pyproject.toml
+  s_bbd7371ba02bec::t_f1c710d79f64e8 48
+tests/compiler/test_checks.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 107
+tests/repl/test_lexer.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+  s_bbd7371ba02bec::t_b4e64d61291d51 177
+tests/backend/test_xonsh_backend.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 470,1139
+tests/syntax/test_scanner_modes.py
+  s_bbd7371ba02bec::t_b4e64d61291d51 261
+  s_bbd7371ba02bec::t_f1c710d79f64e8 79
+tests/completion/test_providers.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+tests/repl/test_atuin.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+tests/syntax/test_nesting.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,202
+src/xoxo/completion/providers/carapace.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,72
+  s_bbd7371ba02bec::t_276ce3577fea70 105-106
+  s_bbd7371ba02bec::t_122d2a5068ebb1 107
+src/xoxo/completion/providers/flags.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/completion/sources.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/completion/contexts.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,183
+  s_bbd7371ba02bec::t_b4e64d61291d51 62
+src/xoxo/repl/completer.py
+  s_bbd7371ba02bec::t_86cc7e95604140 87
+  s_bbd7371ba02bec::t_b4e64d61291d51 104
+src/xoxo/runtime/xonsh_aliases.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/runtime/backend.py
+  s_bbd7371ba02bec::t_1bb859711296f0 17
+  s_bbd7371ba02bec::t_61a30ee0272001 5-9
+  s_bbd7371ba02bec::t_276ce3577fea70 10-16
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/compiler/posmap.py
+  s_bbd7371ba02bec::t_86cc7e95604140 131
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/repl/keys.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+tests/completion/test_jedi.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+  s_bbd7371ba02bec::t_b4e64d61291d51 62
+tests/completion/test_jedi_compat.py
+  s_bbd7371ba02bec::t_b4e64d61291d51 1
+src/xoxo/repl/lexer.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+tests/completion/contexts.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 82,384,468
+tests/completion/test_jedi_perf.py
+  s_bbd7371ba02bec::t_b4e64d61291d51 1,25
+tests/syntax/test_highlight.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/completion/routes.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,78,89
+src/xoxo/interpreter/aliases.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/interpreter/errors.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+tests/syntax/test_scanner_perf.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+  s_bbd7371ba02bec::t_b4e64d61291d51 3
+src/xoxo/runtime/subshell.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/runtime/pipeline.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 2,118,164
+tests/completion/test_python_provider.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/runtime/expand.py
+  s_bbd7371ba02bec::t_b4e64d61291d51 4
+src/xoxo/runtime/types.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+project/TASKS.md
+  s_bbd7371ba02bec::t_4449c83919190a 122-123
+  s_bbd7371ba02bec::t_f566065fdf962a 125
+  s_bbd7371ba02bec::t_b53821018bafb7 5,26-27,31,44,65,128-138
+  s_bbd7371ba02bec::t_b9f7c175d78d95 124
+  s_bbd7371ba02bec::t_3c967f08ea4e20 85
+  s_bbd7371ba02bec::t_7110bf679ff6c1 120-121
+src/xoxo/syntax/tokens.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,9,128,246
+tests/compiler/test_bash_forms.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/runtime/at_session.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/syntax/nodes.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,37,87,96,192
+tests/completion/test_paths.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/syntax/pylex.py
+  s_bbd7371ba02bec::t_b4e64d61291d51 1
+tests/completion/test_braces.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+tests/completion/test_engine.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,125
+  s_bbd7371ba02bec::t_b4e64d61291d51 320
+src/xoxo/completion/providers/users.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+project/ARCHITECTURE.md
+  s_bbd7371ba02bec::t_642a773cffee7b 3,5,7,9-11,13-15,17,19,23,26,35,41,51,53,55,63,65,67,69,71-76,78,80-85,87,89,91,93,95,97,99,101,103,105,107,109,111-116,118,120,122,124,126-131,133,135,137,139-148,150,152,154-158,160,162,164-172,174,176,179-180,182-187
+tools/gen_docs.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 6
+tests/syntax/test_rule1.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,5
+src/xoxo/lsp/positions.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+tests/test_layers.py
+  s_bbd7371ba02bec::t_101aee03a18acc 1-26
+src/xoxo/compiler/lower.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 50-51,302,324
+  s_bbd7371ba02bec::t_b4e64d61291d51 1
+tests/completion/test_routes.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,76
+src/xoxo/syntax/scanner.py
+  s_bbd7371ba02bec::t_276ce3577fea70 16-21
+  s_bbd7371ba02bec::t_61a30ee0272001 12-15,22-40
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/syntax/scan_state.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,68
+src/xoxo/compiler/bash_forms.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/syntax/scan_pforms.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/completion/providers/paths.py
+  s_bbd7371ba02bec::t_b4e64d61291d51 1
+tests/completion/test_quoting.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 150,317
+tests/e2e/test_lsp.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+tests/conftest.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 70
+src/xoxo/syntax/starts.py
+  s_bbd7371ba02bec::t_b4e64d61291d51 3,67,69
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,294
+project/skills/xoxo-perf/SKILL.md
+  s_bbd7371ba02bec::t_b4e64d61291d51 6
+src/xoxo/compiler/checks.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/syntax/status.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/repl/hooks.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 2
+src/xoxo/repl/prompt.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/syntax/scan_u.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,179
+tests/completion/test_shadow.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/runtime/ops.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+  s_bbd7371ba02bec::t_b4e64d61291d51 66-67
+src/xoxo/runtime/xonsh_builtins.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+tests/runtime/test_ops.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1436
+src/xoxo/interpreter/startup.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/completion/providers/python.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/lsp/server.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,193,209
+src/xoxo/compiler/prewrite.py
+  s_bbd7371ba02bec::t_1bb859711296f0 34
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+  s_bbd7371ba02bec::t_61a30ee0272001 8-17,20-23
+  s_bbd7371ba02bec::t_276ce3577fea70 18-19,24-33
+src/xoxo/syntax/scan_module.py
+  s_bbd7371ba02bec::t_c296263b235814 140
+  s_bbd7371ba02bec::t_b4e64d61291d51 1
+tests/backend/test_xonsh_compat.py
+  s_bbd7371ba02bec::t_b4e64d61291d51 341
+src/xoxo/interpreter/colors.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/completion/engine.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,74
+src/xoxo/interpreter/sources.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/runtime/command_builtin.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/runtime/semantics.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 46,83,187,208,225,234
+tests/completion/test_smart_case.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/syntax/nesting.py
+  s_bbd7371ba02bec::t_276ce3577fea70 15-17,30-31,366-367
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+  s_bbd7371ba02bec::t_61a30ee0272001 12-14,18-29,32-48
+tests/lsp/test_items.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/completion/analyze_u.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,52
+AGENTS.md
+  s_bbd7371ba02bec::t_79d5e4cfccb59e 10,15
+src/xoxo/completion/quoting.py
+  s_bbd7371ba02bec::t_276ce3577fea70 52-53
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,16,55
+src/xoxo/lsp/__main__.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+tests/repl/test_hooks.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,173
+tests/completion/test_perf.py
+  s_bbd7371ba02bec::t_b4e64d61291d51 1
+  s_bbd7371ba02bec::t_f1c710d79f64e8 149
+tests/e2e/README.md
+  s_bbd7371ba02bec::t_b4e64d61291d51 67,83
+tests/syntax/test_statement_start.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 88
+  s_bbd7371ba02bec::t_b4e64d61291d51 1
+src/xoxo/syntax/scan_cache.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+tests/syntax/test_scan_cache.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+tests/interpreter/test_errors.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+tests/compiler/test_positions.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1,91
+src/xoxo/lsp/tokens.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+tests/compiler/test_lowering.py
+  s_bbd7371ba02bec::t_b4e64d61291d51 874
+  s_bbd7371ba02bec::t_f1c710d79f64e8 579,925
+src/xoxo/completion/rank.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/completion/braces.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+src/xoxo/lsp/items.py
+  s_bbd7371ba02bec::t_f1c710d79f64e8 1
+project/STATUS.md
+  s_bbd7371ba02bec::t_2c4fa782569f44 4-11,15,19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "13fc5d9f551c4581fc1f33c4c8570cb2fa586355",
+  "prompts": {},
+  "sessions": {
+    "s_bbd7371ba02bec": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f04255e-4d06-4bb3-aedb-99dfb14cd406",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}

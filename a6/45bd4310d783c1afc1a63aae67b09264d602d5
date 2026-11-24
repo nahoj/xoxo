@@ -1,0 +1,20 @@
+project/TASKS.md
+  s_bbd7371ba02bec::t_6a46c49def02cf 82-122
+  s_bbd7371ba02bec::t_e539ece7e0c5dc 58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a645bd4310d783c1afc1a63aae67b09264d602d5",
+  "prompts": {},
+  "sessions": {
+    "s_bbd7371ba02bec": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f04255e-4d06-4bb3-aedb-99dfb14cd406",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}

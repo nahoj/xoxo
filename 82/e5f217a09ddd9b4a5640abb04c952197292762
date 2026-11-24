@@ -1,0 +1,76 @@
+project/architecture/decisions.md
+  s_bbd7371ba02bec::t_62324a7df899e0 1191,1193,1195-1196,1203,1211,1213
+  s_bbd7371ba02bec::t_2f7863baf66c48 327,1188-1190,1192,1194,1197-1202,1204-1210,1212,1214-1215
+docs/differences_from_xonsh.toml
+  s_bbd7371ba02bec::t_60b45d94f8ebaa 44,100,482,685
+src/xoxo/compiler/lower.py
+  s_bbd7371ba02bec::t_2d25e8ffce760f 53
+src/xoxo/runtime/expand.py
+  s_bbd7371ba02bec::t_2d25e8ffce760f 11-12
+src/xoxo/runtime/notfound.py
+  s_bbd7371ba02bec::t_60b45d94f8ebaa 25
+docs/language.md
+  s_bbd7371ba02bec::t_c015a77b4e0320 63,153,196,208,231,247,255,273,296
+src/xoxo/runtime/convert.py
+  s_bbd7371ba02bec::t_2d25e8ffce760f 1-3,26-27,56-57,68-69
+  s_bbd7371ba02bec::t_27b999cca3bbb9 42
+src/xoxo/syntax/scan_ops.py
+  s_bbd7371ba02bec::t_27b999cca3bbb9 26
+tests/cases/modes.xo
+  s_bbd7371ba02bec::t_feb0f505c5bb4b 205-293
+project/ARCHITECTURE.md
+  s_bbd7371ba02bec::t_60b45d94f8ebaa 1157
+src/xoxo/runtime/ops.py
+  s_bbd7371ba02bec::t_2d25e8ffce760f 210-211
+src/xoxo/syntax/scan_pforms.py
+  s_bbd7371ba02bec::t_2d25e8ffce760f 82-83
+  s_bbd7371ba02bec::t_27b999cca3bbb9 216
+tests/runtime/test_convert.py
+  s_bbd7371ba02bec::t_27b999cca3bbb9 1
+tests/cases/commands.xo
+  s_bbd7371ba02bec::t_feb0f505c5bb4b 279-316
+project/SPEC.md
+  s_bbd7371ba02bec::t_a15f0de8e3faa6 3
+docs/differences_from_xonsh.g.html
+  s_bbd7371ba02bec::t_40bc4f38f065bf 73
+project/STATUS.md
+  s_bbd7371ba02bec::t_6d924e59a185fc 13-14
+tests/cases/failures.xo
+  s_bbd7371ba02bec::t_feb0f505c5bb4b 50-92
+src/xoxo/compiler/checks.py
+  s_bbd7371ba02bec::t_2d25e8ffce760f 87-89
+docs/differences_from_xonsh.g.md
+  s_bbd7371ba02bec::t_40bc4f38f065bf 45,107,141,152
+tests/runtime/test_ops.py
+  s_bbd7371ba02bec::t_40bc4f38f065bf 953-955
+  s_bbd7371ba02bec::t_27b999cca3bbb9 745
+src/xoxo/runtime/semantics.py
+  s_bbd7371ba02bec::t_2d25e8ffce760f 122-123,216-217
+docs/language_reference.md
+  s_bbd7371ba02bec::t_feb0f505c5bb4b 492
+  s_bbd7371ba02bec::t_50bc061aaece91 10,392-491,493-574
+tests/cases/chains.xo
+  s_bbd7371ba02bec::t_feb0f505c5bb4b 92-135
+tests/runtime/test_notfound.py
+  s_bbd7371ba02bec::t_60b45d94f8ebaa 32
+docs/builtin_unix_commands.md
+  s_bbd7371ba02bec::t_60b45d94f8ebaa 187
+tests/syntax/test_scanner_ops.py
+  s_bbd7371ba02bec::t_27b999cca3bbb9 174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "82e5f217a09ddd9b4a5640abb04c952197292762",
+  "prompts": {},
+  "sessions": {
+    "s_bbd7371ba02bec": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f04255e-4d06-4bb3-aedb-99dfb14cd406",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}

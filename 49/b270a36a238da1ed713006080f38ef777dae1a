@@ -1,0 +1,47 @@
+docs/interactive.md
+  s_bbd7371ba02bec::t_d5ce370c0c3079 11
+  s_bbd7371ba02bec::t_a6696235fa5a5f 82
+docs/language.md
+  s_bbd7371ba02bec::t_a6696235fa5a5f 312
+tests/cases/chains.xo
+  s_bbd7371ba02bec::t_83675b55830c98 128
+  s_bbd7371ba02bec::t_c1afd3e0721901 126,129
+  s_bbd7371ba02bec::t_7a6cd96ba8f8f8 124-125,127,130,134
+  s_bbd7371ba02bec::t_7b43c171eb3813 131-133
+docs/language_reference.md
+  s_bbd7371ba02bec::t_a6696235fa5a5f 516
+docs/config.md
+  s_bbd7371ba02bec::t_a6696235fa5a5f 36
+project/ARCHITECTURE.md
+  s_bbd7371ba02bec::t_a6696235fa5a5f 140
+  s_bbd7371ba02bec::t_ae38547e587d2c 99,101,116
+project/STATUS.md
+  s_bbd7371ba02bec::t_924480f26b561d 5,8-10,16-18,22
+src/xoxo/runtime/semantics.py
+  s_bbd7371ba02bec::t_5ee9604bd89345 82-84
+project/TASKS.md
+  s_bbd7371ba02bec::t_a6696235fa5a5f 54
+  s_bbd7371ba02bec::t_3c778a2f4cf359 10
+src/xoxo/syntax/parser.py
+  s_bbd7371ba02bec::t_7a6cd96ba8f8f8 305,307,309-310,339-341,346-347,351-353
+  s_bbd7371ba02bec::t_83675b55830c98 318-319
+  s_bbd7371ba02bec::t_5ee9604bd89345 342-345,1021-1022
+src/xoxo/runtime/streams.py
+  s_bbd7371ba02bec::t_d5ce370c0c3079 3-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "49b270a36a238da1ed713006080f38ef777dae1a",
+  "prompts": {},
+  "sessions": {
+    "s_bbd7371ba02bec": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f04255e-4d06-4bb3-aedb-99dfb14cd406",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
