@@ -79,9 +79,9 @@ def start(
     ``announce`` (`p &`): on an interactive session print `[N] PID` and record the
     job, so that the shell says before a later prompt that it ended.
 
-    Steps (1)-(3) of ``run``; the job's ``wait`` does the rest: it reads and deletes
-    the temp files, builds the ``Result`` and sets ``$?``, once. The job
-    keeps the destination it started with: the descriptors are inherited here.
+    What ``run`` does up to the start; the job's ``wait`` does the rest: it reads and
+    deletes the temp files, builds the ``Result`` and sets ``$?``, once. The job keeps
+    the destination it started with: the descriptors are inherited here.
     """
     resolved = expand_aliases(session, cmds, joins, whole=False)
     assert not isinstance(resolved, Group)

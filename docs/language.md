@@ -309,7 +309,7 @@ After a colon the mode is Python, so a command there needs `$ `. Reference: [one
 
 ### Python words in a command
 
-A `$ ` command that follows Python code on its line (a header, a colon, an operand) takes the rest of the line, so a word that Python could read as the rest of the line (`and`, `or`, `not`, `in`, `is`, `if`, `else`, `elif`, `except`, `except*`, `finally`, `as`) would be an argument. It is an error instead: quote the word or write the command as `![…]`. Other keywords stay words (`if a: $ type ls`).
+A `$ ` command that follows Python code on its line (a header, a colon, an operand) takes the rest of the line, so a word that Python could read as the rest of the line (`and`, `or`, `not`, `in`, `is`, `if`, `else`, `elif`, `except`, `except*`, `finally`, `as`) would be an argument. It is an error instead: quote the word or write the command as `![…]`. Other keywords stay words (`if a: $ echo for while`).
 
     if $ echo and True: print(1)
     xoxo: `and` cannot be used unquoted in a `$ ` command that follows Python code on its line

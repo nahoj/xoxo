@@ -96,9 +96,9 @@ Signals: SIGINT is at its default action until the session exists (a lost ^C bef
 
 **Words are expanded before any command starts**: Python evaluates `cmd`, `word` and `redir` left to right before `run` is called (review G12). The "exactly one string" checks live in `Ops.redir` and `Ops.cmd`.
 
-**`$?` has one writer** (`Session.last_result`; the others call it): `Ops.run`, `Job.wait`, `Ops.reset`, and the REPL on ^C or a reported error. Its setter also sets `$LAST_RETURN_CODE` (decision 55), which a subshell does not restore. A prompt callable runs with both saved and put back.
+**`$?` has one writer** (`Session.last_result`; the others call it): `semantics.run`, `Job.wait`, `Ops.reset`, and the REPL on ^C or a reported error. Its setter also sets `$LAST_RETURN_CODE` (decision 55), which a subshell does not restore. A prompt callable runs with both saved and put back.
 
-**Statuses are normalized by the backend**: a signal `n` is `128+n`, a command that did not start is 127, a stopped (^Z) pipeline is 148. The not-found message is written by `Ops`, not by a backend: the backend says which command it could not find (`Proc.not_found`, `Proc.not_found_name` for `command NAME`) and starts nothing, so user-facing text comes from one layer and a second backend cannot word it differently.
+**Statuses are normalized by the backend**: a signal `n` is `128+n`, a command that did not start is 127, a stopped (^Z) pipeline is 148. The not-found message is written by `runtime.pipeline.report_not_found` (called by `semantics.run` and `start`), not by a backend: the backend says which command it could not find (`Proc.not_found`, `Proc.not_found_name` for `command NAME`) and starts nothing, so user-facing text comes from one layer and a second backend cannot word it differently.
 
 **The compiler does not import the runtime**: the names generated code uses are `compiler/abi.py`, and a test checks that `runtime.ops.Ops` has each. `Ops` is the ABI; `runtime/semantics.py` defines what each form does, over `destination`, `subshell` and `TempFiles`.
 
@@ -113,7 +113,7 @@ Signals: SIGINT is at its default action until the session exists (a lost ^C bef
 - Inputs compiled by `compile_xoxo` are in `linecache` and the compiler's registry; history is the REPL's `FileHistory` (decision 5; atuin is the PO's choice, through xonsh's events, decision 120).
 - Settings are `xoxo.config.config`, read once from the rc file before the first prompt.
 - Completion caches: xonsh's `CommandsCache`, the `Engine`'s `Analyzer`, `functools.cache` in providers, the REPL's `ScanCache`, jedi's one-entry answer cache and its parse cache in `$XDG_CACHE_HOME/xoxo/jedi` (shared by the REPL and `xoxo-lsp`; a truncated pickle left by a process that exited mid-write is cleared and the job retried, T21.0a).
-- Which aliases run is a `ContextVar` in `runtime.aliases` set by `Ops` around a list or function alias's group.
+- Which aliases run is a `ContextVar` in `runtime.aliases` set by `semantics._run_group` around a list or function alias's group.
 
 **Errors**: one renderer for carets (above); a `CommandError` at top level is one line, in a block it adds the innermost xoxo frame; a traceback hides frames inside `xoxo/`; every error on the path of a keystroke (scanner, `status()`, highlighting, completion) is a value, never an exception. The bash-form hints (`compiler.bash_forms`) sit on error paths only.
 
@@ -137,7 +137,7 @@ A second backend (a pure-Python runtime on `os.posix_spawn`, with Oils' `core/pr
 The budgets are rules; each has a test, which is where the numbers and the measurements live (`-m perf`, serial; thresholds at 3 times the budget in CI, decision 133 for L1 and L2). A change that touches a budgeted path runs `-m perf` before its commit (`TASKS.md`, Conventions).
 
 - **F1** `analyze` per keystroke: at most 1 ms p99 after a one-character edit, whatever the buffer size (resumed scan, decision 44); cold on a 300-character statement; a full scan of 2 kB at most 3 ms p99. `tests/completion/test_analyze_perf.py`, `tests/syntax/test_scanner_perf.py`.
-- **F2** in-process completion kinds (commands, paths up to 1k entries, env, Python static): p95 at most 30 ms warm. `tests/completion/test_perf.py`. The cost grows with the candidate count; a command name with an empty or one-letter prefix is the one that comes near (Risks, 7).
+- **F2** in-process completion kinds (commands, paths up to 1k entries, env, Python static): p95 at most 30 ms warm. `tests/completion/test_perf.py`. The cost grows with the candidate count; a command name with an empty or one-letter prefix is the one that comes near (Risks, 6).
 - **F3** external provider (carapace): p95 at most 100 ms warm; hard timeout 2 s with a marker. `tests/completion/test_perf.py`.
 - **F4** jedi inference: p95 at most 150 ms warm per shape, the first Tab after the warm-up at most 300 ms, hard timeout `config.completion_timeout` with a marker. `tests/completion/test_jedi_perf.py`.
 - **F5** start-up: nothing of completion imported before the first prompt; the first Tab at most 200 ms. `tests/completion/test_perf.py` and an import-time check.

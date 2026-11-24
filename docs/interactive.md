@@ -8,6 +8,7 @@ What the prompt does. The keys are in [keys.md](keys.md), the settings in [confi
 
 The default prompt is `xoxo$ `. `config.prompt` is a string, or a function that returns text (ANSI escapes allowed); commands the function runs do not change `$?`.
 
+    from xoxo.config import config
     config.prompt = lambda: $(starship prompt --status=@($?.returncode))
     config.prompt = "> "      # a fixed prompt
 
@@ -78,7 +79,7 @@ In a brace word, Tab completes the alternative under the cursor: `ls src/{co⇥`
 
 The position comes from the text before the cursor, with no guessing and nothing run.
 
-- a command name: after the start of a statement, `$ `, `$(`, `${ `, `![`, `!(`, `(`, `{ `, `|`, `|&`, `|$ `, `&&`, `||`, and after an env assignment (`A=1 `)
+- a command name: after the start of a statement, `$ `, `$(`, `${ `, `![`, `!(`, `(`, `{ `, `|`, `|&`, `|$ `, `&&`, `||`, after an env assignment (`A=1 `), and after a capture flag word (`$(-e `)
   - commands and aliases
 - right after `$(-`, `![-`, `!(-`
   - capture flags

@@ -121,6 +121,17 @@ cat <| "[1]" |> .strip() |> print
 @ print <| len <| "abc"
 #? 1
 
+# also inside brackets, one `<|` per bracket
+print(len <| str <| 5)
+#? 1
+
+print([f <| g <| x])
+#? 1
+
+# a `<|` per argument, or one in an inner bracket, is not chained
+print(len <| "ab", (len <| "c"), [len <| "abc"])
+#> 2 1 [3]
+
 # a failed command left of `|>` or `|$` raises
 try: $(false) |> print
 except Exception as e: print(type(e).__name__)

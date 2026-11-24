@@ -33,7 +33,7 @@ The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`
 The `bool` fields can be read and set with the builtin [`shopt`](builtin_unix_commands.md#shopt).
 
     shopt -s dotglob
-    shopt dotglob             # prints "dotglob", a tab, "on"
+    shopt dotglob             # prints the name padded to 15 columns, a tab and "on" (or "off", with status 1)
     config.failglob = False   # the same as shopt -u failglob
 
 ### Style classes

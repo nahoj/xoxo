@@ -302,11 +302,12 @@ class _Parser:
                     raise self._lone_amp(token)
                 case Tok.PY_OPEN if self.i in self.guards:
                     pieces.guard(Guard(_span(token)))
-                    flow.depth += 1
+                    flow.open_brackets.append(False)
                 case Tok.PY_OPEN:
-                    flow.depth += 1
+                    flow.open_brackets.append(False)
                 case Tok.PY_CLOSE:
-                    flow.depth -= 1
+                    if flow.open_brackets:
+                        flow.open_brackets.pop()
                 case Tok.PY if reserved := RESERVED_NAME.search(self._text(token)):
                     start = token.start + reserved.start()
                     raise self._fail_span(
@@ -314,6 +315,8 @@ class _Parser:
                         f"`{reserved.group()}` is a name reserved by xoxo",
                         "choose another name",
                     )
+                case Tok.PY if flow.open_brackets and "," in self._text(token):
+                    flow.open_brackets[-1] = False  # a new argument or element
                 case _ if token.kind in _P_TEXT:
                     pass
                 case _:
@@ -333,12 +336,21 @@ class _Parser:
         if following is not None and "\n" in self.src.text[token.end : following.start]:
             end = following.start  # the pipe, the newline and the indentation
         pipe = Pipe(Span(token.start, end), op)
-        top = flow.depth == 0
-        if op == "<|" and top:
-            if any(p.op == "<|" for p in flow.top):
+        top = not flow.open_brackets
+        if op == "<|":
+            # one `<|` per bracket frame (or per statement outside any bracket)
+            chained = (
+                flow.open_brackets[-1]
+                if flow.open_brackets
+                else any(p.op == "<|" for p in flow.top)
+            )
+            if chained:
                 raise self._fail_span(
                     pipe.span, "`<|` cannot be chained", "write `x |> g |> f`"
                 )
+            if flow.open_brackets:
+                flow.open_brackets[-1] = True
+        if op == "<|" and top:
             left = flow.left
             if left is not None and (flow.fed or _reads_stdin(left) is not None):
                 raise self._fail_span(pipe.span, "stdin is given twice")
@@ -1006,7 +1018,8 @@ class _Flow:
 
     ends_in_u: bool = False  # the region ends in a command
     top: list[Pipe] = field(default_factory=list)  # the pipes outside any bracket
-    depth: int = 0  # P brackets open
+    # the P brackets open, each: a `<|` was read in it
+    open_brackets: list[bool] = field(default_factory=list)
     left: UPipeline | None = None  # the pipeline just before the next token
     fed: bool = False  # `left` already has its stdin from a `|$`
 

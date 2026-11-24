@@ -513,7 +513,7 @@ Nothing else ends it. `,`, `==`, `and`, `in`, `is`, `>`, `]`, `}` are command te
     if $(whoami) == "root":
     if $ whoami |> it == "root":
 
-So that a Python word is never an argument by mistake, a word that Python could read as the rest of the line (`and`, `or`, `not`, `in`, `is`, `if`, `else`, `elif`, `except`, `except*`, `finally`, `as`) cannot start an unquoted word of a `$ ` command that follows Python code on its line: after a header colon, in a header, as an operand. `if $ echo and True:` and `if a: $ rm x else: y()` are errors; quote the word (`"and"`) or write the command as `![…]`. The word's unquoted start is what counts: `and$(f)` is refused, `android` and `-and` pass. Other keywords stay words (`if a: $ type ls`), and after `;` the rule does not apply.
+So that a Python word is never an argument by mistake, a word that Python could read as the rest of the line (`and`, `or`, `not`, `in`, `is`, `if`, `else`, `elif`, `except`, `except*`, `finally`, `as`) cannot start an unquoted word of a `$ ` command that follows Python code on its line: after a header colon, in a header, as an operand. `if $ echo and True:` and `if a: $ rm x else: y()` are errors; quote the word (`"and"`) or write the command as `![…]`. The word's unquoted start is what counts: `and$(f)` is refused, `android` and `-and` pass. Other keywords stay words (`if a: $ echo for while`), and after `;` the rule does not apply.
 
 Inside `![…]`, `[` and `]` match, so a `]` ends the form only when every `[` opened inside it is closed: `![[ -f x ]]`, `![ls *.[ch]]`.
 

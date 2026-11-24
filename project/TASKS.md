@@ -7,7 +7,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 ## State
 
 - M1–M23 are done and reviewed; their task texts are gone (git: `git show 3f93ab2:project/TASKS.md` for M1–M22, `git show cd8a542:project/TASKS.md` for M23).
-- Now: M24, how the project documents itself after the MVP (the PO's `project/past_mvp.md`, 2026-11-23). T24.1–T24.4 were done in the session that wrote M24; the rest is for new sessions, in order. M25 (REPL start-up) is planned and independent of M24.
+- M24 (how the project documents itself after the MVP, the PO's `project/past_mvp.md`, 2026-11-23) is reviewed and fixed, T24.1–T24.8 done (git: `git show da90b91:project/TASKS.md`). Left of it: T24.9 (skipped for now) and T24.10 (the PO has yet to read the pages). M25 (REPL start-up) is planned and independent.
 
 ## Conventions for implementers
 
@@ -34,53 +34,8 @@ DO NOT use the workflow before it is updated in T24.9.
 
 The PO's `project/past_mvp.md` (2026-11-23) and AGENTS.md "Where each kind of fact lives". Goal: each fact about xoxo is written once, in its home; `SPEC.md` is gone (done) and `ARCHITECTURE.md` is short. One commit per task, `T24.n: <title>`; ruff, mypy and the suite as usual (most tasks touch no code). The PO's choices for this milestone: no compiler templates; the "Python equivalents" live in the runtime, as the code that runs; a long decisions log is fine; no executable blocks in the user docs, but more examples.
 
-- [x] T24.1 Who-decided tags out of the user docs; `gen_docs --pending` gone
-- [x] T24.2 The decisions log as numbered entries, not a table; "By:" instead of "Confirm"
-- [x] T24.3 `docs/glossary.md`
-- [x] T24.4 `tools/test.py` runs `tests/test_layers.py` first and stops if it fails
-- [x] T24.5 Test cases as `.xo` files: the golden table, then the script rows
-- [x] T24.6 The runtime's semantic core: the constructs defined by the code that runs
-- [x] T24.7 Empty SPEC.md into docs, tests and decisions; delete it
-- [x] T24.8 Cut ARCHITECTURE.md to what spans modules
 - [ ] T24.9 The process: the milestones workflow, STATUS.md, the skills
 - [ ] T24.10 More examples in the user docs
-
-### T24.5 Test cases as `.xo` files: the golden table, then the script rows
-
-- **Concern**: `GOLDEN` in `tests/compiler/test_lowering.py` (source → `ast.unparse` of the lowering) and `COMMANDS` in `tests/e2e/test_scripts.py` (code, stdout, status) are the most readable statement of what xoxo means, but the xoxo text is inside Python string literals: escaped, not highlighted. In an `.xo` file the editor highlights it through xoxo-lsp (JetBrains, Neovim, Helix: `docs/xoxo-lsp.md`); IntelliJ cannot inject xoxo into a Python string (a custom file type is not an injectable language).
-- **Design to propose, then build** (the PO looks at the first converted file before the rest is converted):
-  - A case is xoxo text as typed, followed by its expectation in comment lines, so the file is still xoxo: `#> ` lines for the expected Python (golden) or stdout (scripts), `#? status 1`, `#! error: fragment` for a compile error, `#: interactive` before a case for the interactive lowering. Cases are separated by a blank line; a case that needs a blank line inside says so with a directive.
-  - A small loader in `tests/` turns a file into `pytest.param`s with id `file:line` and the first line of the case; a failure shows the case's text, the expected and the actual side by side.
-  - Group files by topic, mirroring the sections of `docs/` (modes, commands, captures, value pipes, failures, blocks, aliases…), not by test module. The glossary's terms name them.
-  - Check how xoxo-lsp shows a file that holds cases with compile errors (it reads the file as one program): if one error spoils the highlighting of what follows, put error cases in their own files.
-  - Python-only checks that do not fit a case (hypothesis, fakes with state) stay in Python.
-- **Files**: `tests/compiler/test_lowering.py`, `tests/e2e/test_scripts.py`, a loader (for example `tests/xocases.py`), new `tests/cases/*.xo` (name to choose), `tests/test_docs.py` if docs link to cases.
-- **Done**: `GOLDEN` and `COMMANDS` are gone from the Python files, every row is in a case file, the same number of tests pass (count before and after), and `tests/cases.py` (SPEC §14 and §12 lists) is folded in or justified.
-
-### T24.6 The runtime's semantic core: the constructs defined by the code that runs
-
-- **Concern**: SPEC §12 defines each construct by Python (`capture(thunk)` = `with subshell(), destination(Buffer()) as buf: …`), but that text is not the code and has drifted: it says `destination` uses a `ContextVar` and a `sys.stdout` proxy, decision 3 says `dup2` and no proxy. `runtime/ops.py` (634 lines) mixes the meaning of each form with plumbing (temp files, `_Plan`, alias resolution, `Group` dispatch).
-- **Do**: separate a short module (name to choose, e.g. `runtime/semantics.py`) whose functions read as the definitions of the forms that `Ops` exposes (`run`, `start`, `feed`, `capture`, `result`, `subshell`, `block`, `check`, `text`, `display`), each a few lines composed of context managers and helpers (`subshell()`, `destination(…)`, `wiring(…)`), from the plumbing below it. `Ops` keeps its methods (the generated code's interface, decision-free), delegating or becoming those functions. Module docstring: "the meaning of each form; the lowering's golden cases show which form each construct becomes".
-- **Constraints**: no change of behaviour; the golden cases unchanged; `tests/test_layers.py` updated for the new module; `-m perf` passes (execution speed is secondary but no measurable loss); no new indirection per call beyond a function call.
-- **Done**: SPEC §12 and §13 can be deleted (T24.7) because their content is this module; ARCHITECTURE.md no longer describes it (T24.8).
-
-### T24.7 Empty SPEC.md into docs, tests and decisions; delete it
-
-- **Concern**: SPEC.md (57k chars) restates what `docs/`, the tests and the decisions say, and disagrees with them in places (its status line still says "Nothing here is settled"). It is cited about 114 times in 47 files (`rg 'S§|SPEC §|SPEC\.md' src tests docs tools project/skills .claude`).
-- **Do**, section by section (2–3 sessions; S§1–5, S§6–10, S§11–15):
-  - A rule a user needs: in `docs/` (`language.md`, or a new reference page when the tour would get unreadable: the PO deletes from user docs to keep them readable, so precise rules may need a reference page next to the tour).
-  - An edge case: a test row (a case file once T24.5 is done), if none covers it; write the row, do not just move the sentence.
-  - A reason or a rejected option not yet in the decisions log: added to the entry that made the choice.
-  - History (the status line, "Changes from 0.3", `OPEN-x` labels, dated amendments): dropped; git has it.
-  - S§12–13: replaced by T24.6's module.
-  - Every citation of SPEC.md is then replaced by its new home, or removed.
-- **Done**: `project/SPEC.md` deleted; `rg 'S§|SPEC'` finds nothing outside `project/notes/` and the decisions log's "Refs" (kept as history).
-
-### T24.8 Cut ARCHITECTURE.md to what spans modules
-
-- **Concern**: ARCHITECTURE.md is 303k chars (1744 lines), about ten times the user docs. Much of it copies the code (§5.1 tree, §6 data structures, §10.1 `Ops` signatures), the tests (§9.6 lowering examples, §13.8 budgets, §5.2 import rules), or is history (milestone tags in headings, §18 MVP scope, §17 now a pointer). Cited about 246 times in 148 files.
-- **Do**: keep, short: principles, the data flow, processes and threads, the cross-module invariants (fd swap, temp files, which thread may touch `XSH.env`, latency budgets as rules with a pointer to their tests), the `Backend` seam, risks. A per-module description goes to that module's docstring if it says something the docstring does not. §20 "Future" goes to this file's "Later". The experiments of §4 (E1…, cited by decisions) stay, short. Replace citations as in T24.7.
-- **Done**: ARCHITECTURE.md under about 30k chars; no section restates code, tests or decisions.
 
 ### [SKIP FOR NOW] T24.9 The process: the milestones workflow, STATUS.md, the skills
 
@@ -96,7 +51,7 @@ The PO's `project/past_mvp.md` (2026-11-23) and AGENTS.md "Where each kind of fa
 
 ## M25: REPL start-up, two easy wins
 
-The PO, 2026-11-24, after a measurement of the REPL's start (first prompt in a pty, median of 8, temp HOME: about 300 ms, with or without rc): imports about 250 ms (xoxo 100, of which 73 dataclasses for 41 ms; stdlib 95; prompt_toolkit 40; xonsh 30; pygments 20; wcwidth 15), `start_session` about 75 ms (`XSH.load` 55, of which xonsh's `Env()` about 50; `XonshStyle()` 14), `Repl()` 9. Independent of M24; either order. Start-up matters "to an extent" (A§1 principle 6): each task keeps its change small and states the gain measured the same way before and after (the method above: a pty, time to the first prompt, median of 8 after one cold run; and the phase alone with `time.perf_counter`). The dataclasses stay (the PO, 2026-11-24: none of the ways to precompile them is worth 40 ms; mypyc would be a study of its own, for speed in general).
+The PO, 2026-11-24, after a measurement of the REPL's start (first prompt in a pty, median of 8, temp HOME: about 300 ms, with or without rc): imports about 250 ms (xoxo 100, of which 73 dataclasses for 41 ms; stdlib 95; prompt_toolkit 40; xonsh 30; pygments 20; wcwidth 15), `start_session` about 75 ms (`XSH.load` 55, of which xonsh's `Env()` about 50; `XonshStyle()` 14), `Repl()` 9. Independent of M24; either order. Start-up matters "to an extent" (ARCHITECTURE.md, Principles, 6): each task keeps its change small and states the gain measured the same way before and after (the method above: a pty, time to the first prompt, median of 8 after one cold run; and the phase alone with `time.perf_counter`). The dataclasses stay (the PO, 2026-11-24: none of the ways to precompile them is worth 40 ms; mypyc would be a study of its own, for speed in general).
 
 - [ ] T25.1 xonsh's colour style built on first use
 - [ ] T25.2 xonsh's variable patterns not scanned for every variable
