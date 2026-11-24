@@ -1,0 +1,26 @@
+docs/config.md
+  s_bbd7371ba02bec::t_844473a2284cf3 35-38
+docs/language.md
+  s_bbd7371ba02bec::t_28037c1992efa1 36-38,47-48,58,68,77-78,87-88,99,107-111,121-123,128-131,166-167,175-177,188,195,215-217,227-229,241,249-252,257-259,262,295-297,314-316
+docs/interactive.md
+  s_bbd7371ba02bec::t_538c4b6ecd05a8 12,37-38,45,61-62,65-66,115,117,119
+  s_bbd7371ba02bec::t_844473a2284cf3 43-44
+project/STATUS.md
+  s_bbd7371ba02bec::t_18b3c3cb6614bc 5,15,20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "da90b911264fabf64208bcbe627909876acceb77",
+  "prompts": {},
+  "sessions": {
+    "s_bbd7371ba02bec": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f04255e-4d06-4bb3-aedb-99dfb14cd406",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
