@@ -76,3 +76,27 @@ def test_xonsh_still_runs_a_command(shell: None, xonsh_session: XonshBackend) ->
     from xoxo.runtime.types import Command
 
     assert xonsh_session.start((Command(("true",)),), background=False).wait() == (0,)
+
+
+def test_the_colour_style_is_built_on_first_use(
+    shell: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """T25.1: no ``XonshStyle`` at install; one, shared, for every later reader."""
+    from xonsh import pyghooks
+
+    built: list[object] = []
+    real = pyghooks.XonshStyle
+
+    def counting(*args: object, **kwargs: object) -> object:
+        built.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr("xoxo.runtime.xonsh_shell.XonshStyle", counting)
+    XSH.shell = None
+    from xoxo.runtime.xonsh_shell import install
+
+    install(print_tokens)
+    assert built == []
+    styler = XSH.shell.shell.styler  # type: ignore[attr-defined]
+    assert styler is XSH.shell.shell.styler  # type: ignore[attr-defined]
+    assert built == [1]

@@ -33,7 +33,14 @@ class _Frontend:
 
     def __init__(self, render: Render) -> None:
         self._render = render
-        self.styler = XonshStyle(XSH.env.get("XONSH_COLOR_STYLE"))
+        self._styler: XonshStyle | None = None
+
+    @property
+    def styler(self) -> XonshStyle:
+        """xonsh's colour style, built on first use (about 14 ms)."""
+        if self._styler is None:
+            self._styler = XonshStyle(XSH.env.get("XONSH_COLOR_STYLE"))
+        return self._styler
 
     def _styles(self) -> Mapping[Any, str]:
         self.styler.style_name = XSH.env.get("XONSH_COLOR_STYLE")
