@@ -119,7 +119,8 @@ def feed(
     capture: Capture,
     bang: bool,
 ) -> Result:
-    """`v |$ p`: run the pipeline with ``value`` as its stdin (SPEC §8.3)."""
+    """`v |$ p`: run the pipeline with ``value`` as its stdin (language reference,
+    Conversions)."""
     return run(session, cmds, joins, capture, value, bang)
 
 
@@ -212,7 +213,8 @@ def check[T](value: T) -> T:
 
 def text(value: Result) -> str:
     """The output of a pipeline that ran to give a value: ``CommandError`` when it
-    failed, else the text without its trailing newlines (SPEC §8.2)."""
+    failed, else the text without its trailing newlines (language reference,
+    Conversions)."""
     if not value:
         raise CommandError(value)
     return strip_text(value.out)

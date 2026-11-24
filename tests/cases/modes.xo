@@ -202,3 +202,92 @@ NAME=value
 
 $NAME=v echo hi
 #? 1
+
+# `$?` is a `Result`, not an int (language reference, The Python side)
+true
+print($?.returncode == 0)
+#> True
+
+true
+print($? == 0)
+#? 1
+
+![sh -c 'exit 3']
+print($LAST_RETURN_CODE)
+#> 3
+
+# `@` after an operand is the matrix product, `@.` before one the session object
+class M: __matmul__ = lambda s, o: "mm"
+m = M()
+print(m @.5, m @ m)
+m @= 1
+print(m)
+#> mm mm
+#> mm
+
+# the session object: `env`, `swap`, `imp`, `lastcmd`; xonsh's own names are errors
+$XOXO_T = "a"
+with @.env.swap(XOXO_T="b", XOXO_U="z"): print($XOXO_T, $XOXO_U)
+print($XOXO_T, "XOXO_U" in @.env)
+#> b z
+#> a False
+
+print(@.imp.os.sep, @.imp.xml.etree.ElementTree.__name__)
+#> / xml.etree.ElementTree
+
+@.imp.os.xoxo_probe = 1
+import os
+print(os.xoxo_probe)
+#> 1
+
+print(@.ctx)
+#? 1
+
+echo @.env user@host
+#> @.env user@host
+
+# an open form is not allowed in an assignment or in brackets; `@ ` only as the last operand
+x = $ echo a
+#? 1
+
+print($ echo a)
+#? 1
+
+$ true && @ 1 || echo b
+#? 1
+
+# a word of Python in a `$ ` command that follows Python code is an error
+if $ echo and True: print(1)
+#? 1
+
+if 1: $ echo android -and
+#> android -and
+
+if 1: $ echo x; echo and
+#? 1
+
+# `,`, `==`, `in` are command text
+echo a, b == c in d is e
+#> a, b == c in d is e
+
+# continuation and comments (language reference, Lines)
+echo a |
+cat
+#> a
+
+echo a && # c
+echo b
+#> a
+#> b
+
+echo a \
+b
+#> a b
+
+echo "a
+b"
+#> a
+#> b
+
+echo a#b "a #b" # c
+#> a#b a #b

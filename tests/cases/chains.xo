@@ -89,3 +89,47 @@ echo a && (false; echo not-reached)
 
 { exit 4; }; echo not-reached
 #? 4
+
+# the function side of `|>`: a callable, `it`, a leading `.` (language reference, The function side)
+
+echo ab |> str.upper |> print
+#> AB
+
+echo ab |> it.upper() |> print
+#> AB
+
+echo ab |> .upper() |> print
+#> AB
+
+# `it` bound by a lambda is not free: the lambda is the callable
+echo ab |> (lambda it: it + "!") |> print
+#> ab!
+
+# a stage stops before a comparison; a parenthesized stage may hold `if … else`
+x = $(echo ab) |> len > 1
+print(x)
+#> True
+
+echo "" |> (it if it else "empty") |> print
+#> empty
+
+# one level, left associative: the pipe applies to the stdout of `cat <| …`
+cat <| "[1]" |> .strip() |> print
+#> [1]
+
+# `<|` cannot be chained
+@ print <| len <| "abc"
+#? 1
+
+# a failed command left of `|>` or `|$` raises
+try: $(false) |> print
+except Exception as e: print(type(e).__name__)
+#> CommandError
+
+try: @ "a" |$ false |> print
+except Exception as e: print(type(e).__name__)
+#> CommandError
+
+# arrow lambdas are not built
+print((x => x + 1)(2))
+#? 1

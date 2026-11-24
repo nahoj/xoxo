@@ -23,7 +23,7 @@ _FD_REDIRECT = re.compile(r"2>&1|1>&2|2>>|2>")
 _FLAGS = re.compile(r"-([A-Za-z]+)")
 _ANY_REDIRECT = ("&>>", "&>", "<<<", "<", ">&2", ">>", ">")
 
-# Previous tokens after which a newline continues the list (§10).
+# Previous tokens after which a newline continues the list (language reference, Lines).
 _CONTINUES_LINE = frozenset({Tok.PIPE, Tok.PIPE_AMP, Tok.AND_AND, Tok.OR_OR, Tok.UPIPE})
 _ENV_ONLY_HINT = "use `$NAME = …` to set an environment variable"
 # xonsh's named redirections: `e> f`, `o>>f`, `err>out`, `a>&o`.

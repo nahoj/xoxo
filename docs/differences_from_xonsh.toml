@@ -41,7 +41,7 @@ title = "Pipes, lists, redirections"
 [[domain]]
 id = "python"
 title = "Python side (P)"
-intro = "P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)`, `![…]`, `!(…)`, `$ L` in a few positions (SPEC §7), the value pipes and `it`."
+intro = "P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)`, `![…]`, `!(…)`, `$ L` in a few positions (language reference, Where things end), the value pipes and `it`."
 
 [[domain]]
 id = "shell"
@@ -97,7 +97,7 @@ status = "mvp"
 domain = "modes"
 topic = "Explicit forms"
 xonsh = "`$(…)` `!(…)` `$[…]` `![…]` `@(…)` `@$(…)` `${…}`"
-xoxo = "`$(…)` `![…]` `!(…)` `@(…)`, with capture flags (`$(-e …)`, `![-o …]`); `${ L }` (bash 5.3's capture without subshell); open forms `$ L` and `@ X` (no closing bracket; only where nothing can follow, SPEC §7)"
+xoxo = "`$(…)` `![…]` `!(…)` `@(…)`, with capture flags (`$(-e …)`, `![-o …]`); `${ L }` (bash 5.3's capture without subshell); open forms `$ L` and `@ X` (no closing bracket; only where nothing can follow, language reference, Where things end)"
 reasons = ["intent"]
 decisions = []
 status = "mvp"
@@ -479,7 +479,7 @@ status = "mvp"
 domain = "words"
 topic = "`@(x)`"
 xonsh = "`str(x)` for anything; a list gives several args; a callable in first position is an alias"
-xoxo = "str, path, bytes, numbers, iterables (SPEC §8.1); `None`, `Result` and other objects are errors; no callables"
+xoxo = "str, path, bytes, numbers, iterables (language reference, Conversions); `None`, `Result` and other objects are errors; no callables"
 reasons = ["robustness"]
 decisions = []
 status = "mvp"
@@ -682,7 +682,7 @@ unlearn = true
 domain = "pipes"
 topic = "Python function in a pipeline"
 xonsh = "`cmd | @(lambda args, stdin: …)`, callable aliases"
-xoxo = "value pipes: `cmd |> f`, `cmd |> it.upper()`, `data |$ cmd`, `cmd <| data` (SPEC §6.2); callable *aliases* (named) still work"
+xoxo = "value pipes: `cmd |> f`, `cmd |> it.upper()`, `data |$ cmd`, `cmd <| data` (language reference, The function side); callable *aliases* (named) still work"
 reasons = ["intent"]
 decisions = []
 status = "mvp"

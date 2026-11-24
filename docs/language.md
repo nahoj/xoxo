@@ -60,7 +60,7 @@ Reference: [parts of a word](language_reference.md#parts).
     echo "wip @(n + 1)"
     rm @($(fd -e pyc).splitlines())
 
-SPEC §8.1.
+Reference: [conversions](language_reference.md#value-to-arguments).
 
 ### Variables for one command
 
@@ -150,7 +150,7 @@ Reference: [expressions](language_reference.md#expressions).
     @ [1, 2, 3] |> json.dumps |$ cat
     jq '.[] | .name' <| json.dumps(rows)
 
-SPEC §6.2.
+Reference: [the function side](language_reference.md#the-function-side-of--and-).
 
 ### Groups and subshells
 
@@ -193,7 +193,7 @@ A `Result` has `.returncode`, `.pipestatus`, `.out` and `.err` (an error when th
     if not r: print(r.err)
     echo "status: $?"
 
-SPEC §9.1.
+Reference: [truth](language_reference.md#truth).
 
 ## Failures
 
@@ -205,7 +205,7 @@ At the prompt a failure sets `$?` and nothing is raised. In a script, a statemen
     try: x = $(false)
     except CommandError as e: print(e.returncode)
 
-A script stopped by a failure exits with that command's status; a signal `n` gives `128 + n`. SPEC §9.2.
+A script stopped by a failure exits with that command's status; a signal `n` gives `128 + n`. Reference: [failure of a command](language_reference.md#failure-of-a-command).
 
 ### A command that does not exist
 
@@ -228,7 +228,7 @@ A Python statement that ran commands without raising resets `$?` to success like
     if $ git diff --quiet: print("clean")
     n = $(git rev-list --count HEAD) |> int
 
-SPEC §7.
+Reference: [where things end](language_reference.md#where-things-end).
 
 ### The session object `@.`
 
@@ -244,7 +244,7 @@ Nothing else: `@.ctx`, `@.shell` and the other names of xonsh's session are erro
     with @.env.swap(LC_ALL="C"):
         $ sort data.txt
 
-Reference: [statements](language_reference.md#statements-and-the-default-mode). SPEC §6.
+Reference: [the session object](language_reference.md#the-session-object-).
 
 ### Values are shown at the prompt
 
@@ -252,7 +252,7 @@ At the prompt a Python expression that is not `None` is displayed; a command sho
 
     @ 2 ** 10
 
-SPEC §9.3.
+Reference: [display](language_reference.md#display).
 
 ### One-line blocks
 
@@ -270,7 +270,7 @@ A `$ ` command that follows Python code on its line (a header, a colon, an opera
     if $ echo and True: print(1)     # error: `and` in a `$ ` command
     if a: ![make] else: print("no")
 
-SPEC §7.
+Reference: [where things end](language_reference.md#where-things-end).
 
 ### Aliases
 
@@ -293,7 +293,7 @@ A function alias (`aliases["f"] = f`) gets `args`, `stdin`, … as in xonsh. Whe
 
 ### Comments and long lines
 
-`#` starts a comment at the start of a word. A line continues after a trailing `\`, `|`, `&&`, `||` or `|>` (a comment may follow it), and inside quotes, brackets and `$(…)`. SPEC §10.
+`#` starts a comment at the start of a word. A line continues after a trailing `\`, `|`, `&&`, `||` or `|>` (a comment may follow it), and inside quotes, brackets and `$(…)`. Reference: [lines](language_reference.md#lines-comments-continuation).
 
 ### ^C in a script
 

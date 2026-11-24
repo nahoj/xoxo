@@ -1154,7 +1154,7 @@ What a bash or zsh user types out of habit is already an error in xoxo, or (`$((
 | `function g { … }` reaching the backend | `function` not found | (the not-found line) | `def g(): $ …` |
 | `[[ -f x ]]` | `[[` not found | (the not-found line) | `test -f x` or `[ -f x ]` |
 | `local a=1`, `declare`, `typeset` | not found | (the not-found line) | a variable is Python's: `a = 1`; `$NAME = …` for the environment |
-| `set -e` | not found | (the not-found line) | a script already stops at a failed command (SPEC §9.2) |
+| `set -e` | not found | (the not-found line) | a script already stops at a failed command |
 | `$ 1+2` (a name that Python reads as arithmetic with a number) | `1+2` not found | (the not-found line) | arithmetic is Python's: `@(1+2)` |
 | `d["a"]`, `d.x` at the prompt (a name bound in the namespace, then `[` or `.`) | `d[a]` not found | (the not-found line) | `d` is a Python name: `@ ` before the line for its value |
 

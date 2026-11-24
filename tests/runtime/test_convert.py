@@ -1,4 +1,4 @@
-"""The conversion tables of SPEC §8: one row per behaviour."""
+"""The conversion tables of the language reference (Conversions): one row per behaviour."""
 
 import os
 from collections.abc import Iterator

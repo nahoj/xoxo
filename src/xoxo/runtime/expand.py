@@ -8,7 +8,8 @@ A word reaches here as the tuples of ARCHITECTURE.md §9.4:
     ("env", name)              `$NAME`
     ("env_default", name, d)   `${NAME:-d}`
     ("status",)                `$?`
-    ("value", x)               `@(X)` or `$(L)`: any value of SPEC §8.1, lists multiply
+    ("value", x)               `@(X)` or `$(L)`: any value of the language
+                           reference, Conversions; lists multiply
     ("scalar", x)              the same inside `"…"`: a list is an error
     ("brace", alt, alt, …)     `{a,b}`: each alt is a tuple of parts
 """

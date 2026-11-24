@@ -50,7 +50,7 @@ def lower_module(
     elsewhere it must have an effect (A§9.5). Outside the interactive top level a U
     statement that must not fail is wrapped in ``Ops.check`` (A§9.5). With ``reset``, a
     statement of the module body that runs no command is followed by ``Ops.reset()``:
-    `$?` is a success once a P statement ended (SPEC §9.2, T21.11).
+    `$?` is a success once a P statement ended (language reference, The Python side).
     """
     tree = _Lowering(src, interactive=interactive, reset=reset).region(mod.body)
     assert isinstance(tree, ast.Module)

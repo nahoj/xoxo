@@ -184,7 +184,7 @@ See `differences_from_bash.md` for details.
 - `mapfile`, `readarray` - `lines = $(cmd).splitlines()`.
 - `read` - `x = input("? ")`, or `x = $(cmd)` for a command's output.
 - `readonly`
-- `set` - Hint: a script already stops at a failed command (SPEC section 9.2). bash's `set -o` options will be `shopt` names.
+- `set` - Hint: a script already stops at a failed command. bash's `set -o` options will be `shopt` names.
 - `shift` - `sys.argv` is a list: `del sys.argv[1]`.
 - `times` - `os.times()` is Python's.
 - `trap` - `signal.signal(…)` is Python's.

@@ -207,7 +207,8 @@ class Ops:
         semantics.display(value)
 
     def reset(self) -> None:
-        """A top-level P statement ended normally: `$?` is a success (SPEC §9.2)."""
+        """A top-level P statement ended normally: `$?` is a success (language
+        reference, The Python side)."""
         self._session.last_result = Result(0, (0,))
 
     def last(self) -> Result:

@@ -276,3 +276,41 @@ echo $XOXO_UNSET_VARIABLE
 # `@` is literal except in `@(`
 echo user@host HEAD@{1} @scope/pkg
 #> user@host HEAD@{1} @scope/pkg
+
+# value to arguments: a list is several, `str(v)` for numbers, a `bool` is an error (language reference, Conversions)
+echo @(["a b", 1, 2.5]) @(b"by") @(__import__("pathlib").Path("p"))
+#> a b 1 2.5 by p
+
+echo @(5 > 3)
+#? 1
+
+echo @(None)
+#? 1
+
+echo @({"k": 1})
+#> k
+
+# a value to stdin: a `str` gets a newline unless it ends with one, `bytes` are unchanged, elements get one each
+@ "ab" |$ wc -c
+#> 3
+
+@ "ab\n" |$ wc -c
+#> 3
+
+@ "" |$ wc -c
+#> 0
+
+@ b"ab" |$ wc -c
+#> 2
+
+@ ["a", "b"] |$ cat
+#> a
+#> b
+
+@ 3 |$ cat
+#? 1
+
+# captured text loses all its trailing newlines
+x = $(printf 'a\n\n\n')
+print(repr(x))
+#> 'a'

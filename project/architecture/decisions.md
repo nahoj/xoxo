@@ -324,7 +324,7 @@ Refs: §2. By: an agent, from the spec or a review.
 
 ## 39. Arrow lambdas
 
-Out (error "not implemented yet").
+Out (error "not implemented yet"). When built: `x => expr` and `(x, y) => expr` are `lambda x: expr` and `lambda x, y: expr`, with the precedence of `lambda`.
 
 Why: cover grammar; review P8 open points
 
@@ -1185,3 +1185,31 @@ The lowering table and the `xoxo -c` table are case files, `tests/cases/*.xo`, o
 Why: a case is most readable as xoxo text and Python text that the editor highlights (xoxo-lsp reads the expected code as P: every expectation starts with an assignment, a keyword or a call). An error case only marks its own lines: the highlighter and the scanner's errors are local, the compile check shows the first error.
 
 Refs: TASKS.md T24.5 (2026-11-23, the PO: "ce qui devrait être le plus lisible, c'est la sortie. Et ça, c'est du Python"). By: the PO (the expected lowering as code), an agent (the rest).
+
+## 147. The placeholder of a value pipe is `it`
+
+The function side of `|>` and `<|` binds the name `it` (free occurrences only: a lambda, a comprehension or a nested value pipe that binds it shuts it out); a side that starts with `.` is `it.…`; any other side is called with the value.
+
+Options: `_`, as in Coconut's implicit lambdas: it collides with the throwaway variable, `case _:`, gettext and the REPL's last value.
+
+Why: `it` is a free name in those places; `.name` shortens the commonest case, a method call on the previous value.
+
+Refs: `docs/language_reference.md`, The function side (SPEC §6.2, removed in T24.7b). By: an agent, from the spec.
+
+## 148. Coconut and xonsh syntax that xoxo does not take
+
+From Coconut: partial application `f$(x)` and iterator slicing `x$[a:b]` (they collide with `$(` and `$[`). Left for later, compatible with the grammar: starred and none-aware pipes, composition `..`, none-aware operators, implicit lambdas `(=> _ + 1)`. Not planned: implicit application `f x`, operator functions, pattern matching, `data`, `where`, tail call optimization. From xonsh: `${expr}`, macros, `?`/`??` help suffixes, backquote globs, `p"…"` path strings, `and`/`or` between commands, decorator aliases, the `e>o` redirections, `$[…]`, `@$(…)`; `@$(…)` may come back as sugar and is an error meanwhile. Extended globs: decisions 113 and 139.
+
+Why: partial application and iterator slicing collide with `$(` and `$[`; for the rest, the errors carry a hint that names the xoxo form.
+
+Refs: `docs/language_reference.md`, Not included (SPEC §6.4, removed in T24.7b). By: an agent, from the spec.
+
+## 149. `$?` is a `Result`, and it does not compare with an `int`
+
+`$?` in Python is the `Result` of the last pipeline; `Result == int` raises `TypeError` ("use `.returncode`"). `$LAST_RETURN_CODE` is the `int`.
+
+Options: an `int` (then `if $?:` would mean failure, the opposite of `if $ cmd:`).
+
+Why: `if $?:` means success, as `if $ cmd:` does; a comparison with an `int` is where the two readings of a status collide, so it fails loudly.
+
+Refs: `docs/language_reference.md`, The Python side (SPEC §6.1, removed in T24.7b), decision 30. By: an agent, from the spec.

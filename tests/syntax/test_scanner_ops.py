@@ -171,7 +171,7 @@ def test_a_prefix_has_a_redirection_that_may_get_its_target() -> None:
     assert show("make 2> ", stop=8) == f"{S} W_TEXT[make] REDIR[2>]"
 
 
-# --- lines and continuation (§10) ---------------------------------------------------
+# --- lines and continuation (language reference, Lines) ---------------------------------------------------
 
 CONTINUATION = [
     ("ls |\ngrep", f"{S} W_TEXT[ls] PIPE[|] CONT[\\n] W_TEXT[grep]"),

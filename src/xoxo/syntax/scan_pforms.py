@@ -79,7 +79,8 @@ def _open_list(state: ScanState, frame: PFrame, pos: int, kind: Tok) -> None:
 
 
 def _open_form(state: ScanState, frame: PFrame, pos: int) -> None:
-    """`$ L` in Python text: legal only where an expression starts (§7)."""
+    """`$ L` in Python text: legal only where an expression starts (language
+    reference, Where things end)."""
     if not _open_form_legal(frame):
         state.error(
             pos,
@@ -212,7 +213,7 @@ def ampersand(state: ScanState, frame: PFrame, pos: int) -> bool:
     if rest.startswith(AFTER_AMPERSAND) or (
         not rest and state.at_eol(state.line_end(pos))
     ):
-        state.pop()  # a `&` with no operand ends the statement (§7)
+        state.pop()  # a `&` with no operand ends the statement (Where things end)
         return True
     return False
 

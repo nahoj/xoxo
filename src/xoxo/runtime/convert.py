@@ -1,4 +1,6 @@
-"""Conversions between Python values, arguments, text and stdin (SPEC §8).
+"""Conversions between Python values, arguments, text and stdin.
+
+The rules are the language reference's, Conversions.
 
 Pure functions of values; the expansion (``expand``) and ``Ops`` use them.
 """
@@ -21,7 +23,8 @@ def _is_scalar(value: object) -> bool:
 
 
 def to_scalar(value: object) -> str:
-    """One argument from a `str`, path, `bytes`, `int` or `float` (SPEC §8.1).
+    """One argument from a `str`, path, `bytes`, `int` or `float` (language
+    reference, Conversions).
 
     This is the conversion inside `"…"`, where a list is an error.
     """
@@ -36,7 +39,7 @@ def to_scalar(value: object) -> str:
 
 def to_args(value: object) -> list[str]:
     """The arguments a value stands for: one for a scalar, one per element of another
-    iterable, none for an empty one (SPEC §8.1)."""
+    iterable, none for an empty one (language reference, Conversions)."""
     if _is_scalar(value):
         return [to_scalar(value)]
     if isinstance(value, Iterable):
@@ -50,7 +53,8 @@ def decode(data: bytes) -> str:
 
 
 def strip_text(text: str) -> str:
-    """Captured text as a value: without its trailing newlines (SPEC §8.2)."""
+    """Captured text as a value: without its trailing newlines (language reference,
+    Conversions)."""
     return text.rstrip("\n")
 
 
@@ -61,7 +65,8 @@ def exit_status(leaving: SystemExit) -> int:
 
 
 def to_stdin_bytes(value: object) -> bytes:
-    """The bytes a value feeds to a command's stdin (SPEC §8.3)."""
+    """The bytes a value feeds to a command's stdin (language reference,
+    Conversions)."""
     if isinstance(value, str):
         data = _encode(value)
         return data if not data or data.endswith(b"\n") else data + b"\n"

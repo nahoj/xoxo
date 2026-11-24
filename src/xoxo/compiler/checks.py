@@ -84,9 +84,9 @@ _COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)
 
 
 def free_it(node: ast.AST, *, bound: bool = False) -> bool:
-    """Whether ``it`` occurs free in ``node`` (SPEC §6.2): not bound by a lambda
-    parameter or a comprehension target (nested value pipes are lowered first, to
-    lambdas, so they bind it the same way)."""
+    """Whether ``it`` occurs free in ``node`` (language reference, The function
+    side): not bound by a lambda parameter or a comprehension target (nested value
+    pipes are lowered first, to lambdas, so they bind it the same way)."""
     if isinstance(node, ast.Name):
         return node.id == "it" and isinstance(node.ctx, ast.Load) and not bound
     if isinstance(node, ast.Lambda):

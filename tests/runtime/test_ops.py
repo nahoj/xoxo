@@ -742,7 +742,7 @@ def test_subshell_reads_a_stdin_value_from_a_temp_file_that_is_removed() -> None
     _, session = make()
     o = session.ops
     value = o.subshell(lambda: os.read(0, 100), stdin="hi")
-    assert value == b"hi\n"  # the §8.3 bytes of a str
+    assert value == b"hi\n"  # the bytes of a str (language reference, Conversions)
     assert list(session.temp._path.iterdir()) == []  # type: ignore[union-attr]
 
 
@@ -950,7 +950,9 @@ def test_feed_passes_the_options_of_run() -> None:
     result = o.feed("x", [o.cmd(["wc"])], capture="out")
     assert result.out == "2\n"
     with pytest.raises(ExpansionError):
-        o.feed(3, [o.cmd(["wc"])])  # SPEC §8.3: anything else is an error
+        o.feed(
+            3, [o.cmd(["wc"])]
+        )  # anything else is an error (language reference, Conversions)
 
 
 # --- `![L]`, `![-oe L]`: result; `$(-e L)`: capture flags --------------------------

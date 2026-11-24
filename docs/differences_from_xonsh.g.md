@@ -42,7 +42,7 @@ A row marked `[later]`, `[no]` or `[open]` in its text is not built.
 | Python statement at top level | just works | Starts with a Python keyword (`import`, `for`, `if`, `def`, `with`, …), a decorator, `NAME = …` / `$NAME = …` / `d[k] += …`, or a first word containing `(` (`print(x)`, `$PATH.append(p)`) → P. Anything else (`x`, `x + 1`, `[a, b]`) needs `@ `. | intent | #41 |
 | Command inside a block | just works (`ls -l` in a `for` body) | needs `$ ` (`    $ ls -l`); a bare `ls -l` in a block is a compile error ("an expression statement must be a call", hint `$ `); also after a header colon on the same line: `for f in fs: $ rm @(f)` (xonsh guesses there too: `if x: ls` runs `ls`). | intent | #94 |
 | Commands named like keywords | `type`, `import`… guessed (`$XONSH_BUILTINS_TO_CMD`) | always P at statement start; run them with `$ type ls`. `and as in is or` are not keywords there, so `as -o x.o x.s` runs. | intent | #20 |
-| Explicit forms | `$(…)` `!(…)` `$[…]` `![…]` `@(…)` `@$(…)` `${…}` | `$(…)` `![…]` `!(…)` `@(…)`, with capture flags (`$(-e …)`, `![-o …]`); `${ L }` (bash 5.3's capture without subshell); open forms `$ L` and `@ X` (no closing bracket; only where nothing can follow, SPEC §7) | intent |  |
+| Explicit forms | `$(…)` `!(…)` `$[…]` `![…]` `@(…)` `@$(…)` `${…}` | `$(…)` `![…]` `!(…)` `@(…)`, with capture flags (`$(-e …)`, `![-o …]`); `${ L }` (bash 5.3's capture without subshell); open forms `$ L` and `@ X` (no closing bracket; only where nothing can follow, language reference, Where things end) | intent |  |
 | Several statements on a line | Python rules | `;` separates statements; the next one starts in the mode of the previous one: `@ x = 3; x + 1` is P throughout, `ls; cd src` U throughout. | intent | #53 |
 | `@` | the session object ("conch": `@.env`, `@.imp`, `@.lastcmd`), `@(…)`, matmul, decorators | `@ ` = Python mode, `@(…)` = Python value, `@name` = decorator, matmul after an operand, `@.` = xoxo's session object: `@.env`, `@.imp`, `@.lastcmd` only (not xonsh's `XSH`: `@.ctx`, `@.shell`… are errors). | intent, runtime | #119 |
 | Prompt | `@ ` | `xoxo$ ` by default (configurable); docs write examples after `$ `, which pastes as the U sigil | intent | #60 |
@@ -104,7 +104,7 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 | Bare `\` | – | escapes a U-special character; otherwise kept: `rg \bfoo\b` works | bash, intent | #14 |
 | `$UNSET` in a command | left as the text `$UNSET` | error; `${UNSET:-default}` for optional values | robustness |  |
 | `${expr}` | environment lookup by Python expression; `${...}` is the env object | `${NAME}` only; `${NAME:-default}`; `${ cmd }` with a space is bash 5.3's capture in the current context | bash |  |
-| `@(x)` | `str(x)` for anything; a list gives several args; a callable in first position is an alias | str, path, bytes, numbers, iterables (SPEC §8.1); `None`, `Result` and other objects are errors; no callables | robustness |  |
+| `@(x)` | `str(x)` for anything; a list gives several args; a callable in first position is an alias | str, path, bytes, numbers, iterables (language reference, Conversions); `None`, `Result` and other objects are errors; no callables | robustness |  |
 | `pre@(['a','b'])post` | `preapost prebpost` | same | runtime |  |
 | `@` inside a word | `user@host` literal | literal except `@(` (and a word starting with `@$(`) | runtime | #52 |
 | `#` | comment at the start of a word (`echo a#b` prints `a#b`); quirk: not after `;` (`a;#c` runs `#c`) | comment at the start of a word, after `;` too | bash |  |
@@ -138,7 +138,7 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 |  | xonsh | xoxo | why | decisions |
 |---|---|---|---|---|
 | stream pipes | `\|` (no `\|&`) | `\|`, `\|&` | bash |  |
-| Python function in a pipeline | `cmd \| @(lambda args, stdin: …)`, callable aliases | value pipes: `cmd \|> f`, `cmd \|> it.upper()`, `data \|$ cmd`, `cmd <\| data` (SPEC §6.2); callable *aliases* (named) still work | intent |  |
+| Python function in a pipeline | `cmd \| @(lambda args, stdin: …)`, callable aliases | value pipes: `cmd \|> f`, `cmd \|> it.upper()`, `data \|$ cmd`, `cmd <\| data` (language reference, The function side); callable *aliases* (named) still work | intent |  |
 | `!` negation | – (syntax error) | `! cmd` | bash |  |
 | redirections | `> >> < 2> 2>&1 &>`; xonsh-only `e> o> a> all> err> out> e>o …` | bash's: `< > >> 2> 2>> &> &>> 2>&1 1>&2 >&2 <<<`; the `e>` family is an error with a hint | bash | #61 |
 | `2>&1` order | stderr follows stdout's final target whatever the order | same on commands (runtime); bash's order on groups | runtime | #28 #50 |
@@ -149,7 +149,7 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 
 ## 8. Python side (P)
 
-P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)`, `![…]`, `!(…)`, `$ L` in a few positions (SPEC §7), the value pipes and `it`.
+P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)`, `![…]`, `!(…)`, `$ L` in a few positions (language reference, Where things end), the value pipes and `it`.
 
 |  | xonsh | xoxo | why | decisions |
 |---|---|---|---|---|

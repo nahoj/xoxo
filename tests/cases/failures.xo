@@ -47,3 +47,46 @@ print($?)
 print($?)
 #> <returncode=1>
 #> <returncode=0>
+
+# which forms raise (language reference, Evaluation details)
+
+# `![…]` and `! p` never raise
+![false]
+echo ok
+#> ok
+
+! false
+echo ok
+#> ok
+
+# only the last operand of `&&` / `||` counts
+false && true; echo reached
+#> reached
+
+true && false; echo not-reached
+#? 1
+
+false || false; echo not-reached
+#? 1
+
+echo hi | false; echo not-reached
+#? 1
+
+# `$(L)` raises a `CommandError` that carries what was captured
+from xoxo import CommandError
+try: x = $(sh -c "echo out; exit 2")
+except CommandError as e: print(e.returncode, e.output.strip())
+#> 2 out
+
+x = $(sh -c "exit 2")
+#? 2
+
+# a `Result` is true when the status is 0; `None` is false in `&&`/`||`
+if $ true: print("yes")
+if not $ false: print("no")
+#> yes
+#> no
+
+# a command that does not exist is status 127
+no-such-command-xoxo
+#? 127

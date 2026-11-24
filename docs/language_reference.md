@@ -7,7 +7,7 @@ The exact rules of the language, for when [the tour](language.md) is not enough:
 A xoxo program is a Python program with two additions:
 
 - **Unix stages (U).** A command written in shell syntax (`cmd arg <input`) is an operand of an expression. Evaluating it runs the command; its value is a `Result`.
-- **Operators that chain stages.** Some come from the shell (`|`, `|&`, `&&`, `||`), some are functional (`|>`, `<|`, `|$`). The Python side (P) also gets the placeholder `it`, arrow lambdas and one-line nested blocks.
+- **Operators that chain stages.** Some come from the shell (`|`, `|&`, `&&`, `||`), some are functional (`|>`, `<|`, `|$`). The Python side (P) also gets the placeholder `it` and one-line nested blocks.
 
 Evaluation is eager and goes left to right, as in Python: a command runs when evaluation reaches it. The language waits for it immediately, unless the list ends with `&`.
 
@@ -389,3 +389,186 @@ Each word that brace expansion gives then goes through steps 2–4 on its own: `
 Every redirection operator has a target, which must expand to exactly one string. There are no heredocs: use a triple-quoted string with `<<<`, or `<|`.
 
 xonsh's named redirections are errors whose hint gives the bash spelling: a word that is exactly `o`, `e`, `a`, `out`, `err` or `all` directly followed by `>` or `>>` (`cmd e> f` becomes `cmd 2> f`), and the words made of two of these names around `>` or `>&` (`e>o`, `err>out`, `o>&e` become `2>&1`, `1>&2`). Bash reads `e> f` as the argument `e` with stdout into `f`; nobody writes that on purpose, and `echo e >f` or `echo 'e'>f` still say it.
+
+## The Python side
+
+P is Python (the version of the running interpreter) plus the operators above and the forms below. It does not depend on the Coconut compiler.
+
+### Unix forms
+
+- `$ L`
+  - where allowed (see Where things end): the value of `L`
+- `$(L)`, `${ L }`, `![L]`, `!(p)`
+  - see Running and capturing
+- `$NAME`
+  - the environment variable, as the typed Python value that the runtime holds (`$PATH` is a list). It can be assigned and deleted.
+- `$?`
+  - the `Result` of the last command
+
+`$?` is a `Result` rather than an `int`, so that `if $?:` means success as `if $ cmd:` does. Comparing a `Result` with an `int` raises `TypeError`, so `$? == 0` fails loudly: write `$?.returncode == 0`. The environment variable `$LAST_RETURN_CODE` (an `int`, as in xonsh) is always `$?.returncode`.
+
+A top-level statement whose root is P (an assignment, `if`, `def`, `print($?)`, an expression) that ends without an exception sets `$?` to `<returncode=0>` once it has ended, so `false` then `print($?)` prints the failure and only then resets it. A statement of commands (a list, `$ L`, `![L]`) leaves `$?` as it set it, and an exception keeps the failure. A script whose last statement is P exits 0. This also holds when the statement ran commands that did not raise: `r = ![false]`, `if $ false: pass` and a `try` that caught a failed `$(…)` give 0, where bash's rule would give 1 for the first. `x = $(false)` raises (see Evaluation details), so it keeps the failure.
+
+In P, `@` and `@=` after an operand are Python's matrix multiplication.
+
+### The function side of `|>` and `<|`
+
+`x |> f` and `f <| x` apply the function side `f` to the value `x`. It is one of:
+
+- an expression that contains a free occurrence of the name `it`
+  - evaluated with `it` bound to the value
+- an expression that starts with `.`
+  - shorthand for `it.…`: `.splitlines()`, `.name`
+- any other expression
+  - it must evaluate to a callable, which is called with the value
+
+An occurrence of `it` is free when it is not bound inside the function side by a lambda, a comprehension or a nested value pipe, so `x |> (lambda it: it * 2)` calls the lambda with `x`. `it` is bound by the nearest enclosing value pipe; elsewhere it is an ordinary name.
+
+    ls -la |> .splitlines() |> len
+    curl -s $API/items |> json.loads |> it["items"][:3]
+    jq '.[] | .name' <| json.dumps(rows)
+    @ rows |> json.dumps |$ jq '.[] | .name' |> .splitlines()
+    ![-e make -j8] |> .err.splitlines() |> len
+
+A P stage stops before a comparison, `not`, `and`, `or`, `if … else` and lambda: `ls |> len > 3` is `(ls |> len) > 3`. A stage that needs one of these is parenthesized: `x |> (it if it else [])`.
+
+All value pipes are at one level and left associative: `jq . <| data |> json.loads` is `(jq . <| data) |> json.loads`. A second `<|` in a chain is an error whose hint is `x |> g |> f`.
+
+A failed command left of `|>` or `|$` raises `CommandError`, like `$(…)`.
+
+### Arrow lambdas
+
+`x => expr` and `(x, y) => expr` are meant to be `lambda x: expr` and `lambda x, y: expr`. They are not built: the scanner reports "arrow lambdas: not implemented yet". Use `lambda`.
+
+### Not included
+
+From Coconut: partial application `f$(x)` and iterator slicing `x$[a:b]` (they collide with `$(` and `$[`), starred and none-aware pipes, composition `..`, none-aware operators, implicit lambdas `(=> _ + 1)`, implicit application `f x`, operator functions, pattern matching, `data`, `where`, tail call optimization.
+
+From xonsh: `$[…]` is an error (use `cmd` or `$ cmd`); `@$(…)` is an error whose hint gives `@($(…).split())`; `${expr}`, macros, `?`/`??` help suffixes, backquote globs, `p"…"` path strings, `and`/`or` between commands, decorator aliases, the `e>o` family of redirections, and extended globs (`*.@(py|md)`: `@(` is always Python; use braces or one glob per pattern). `! (…)` with a space is a negated group. `differences_from_xonsh.g.md` lists every difference from xonsh that a user can see.
+
+### The session object `@.`
+
+`@.` followed by a name, where a Python operand starts (after `=`, `(`, `,`, an operator, `return`, `|>`, inside `@(…)`, in an f-string field, after `@ `), is xoxo's session object, in the spelling that xonsh uses. It has three attributes:
+
+- `env`
+  - the environment as a mapping: `[]`, `get`, `in`, `del`, iteration. `swap(**values)` is a context manager that sets the values and, on exit (also after an exception), restores the previous ones or removes the names that were unset. `help(name)` prints what the runtime documents about the variable.
+- `imp`
+  - inline import: `@.imp.json.dumps(x)`, `@.imp.os.path.join(a, b)`. The attribute is the module that `importlib.import_module` gives; a missing attribute of a module is its submodule, imported on the spot (`@.imp.xml.etree.ElementTree`). `@.imp.m` stands for the module: attributes read and set go to it, and `importlib.reload` takes `sys.modules['m']`.
+- `lastcmd`
+  - the `Result` of the last command, the object that `$?` is
+
+Any other attribute is an `AttributeError` that names the three; for xonsh's own (`ctx`, `shell`, `execer`, `history`, `aliases`, `builtins`, `commands_cache`, …) it also says that xoxo does not expose xonsh's session.
+
+After an operand `@` is the matrix product (`a @.5` is `a @ 0.5`, as in Python). A statement that starts with `@.` is P. In a word `@` is a plain character, except in `@(`: `echo @.env` prints `@.env`; in `"…"` nothing changes.
+
+## Where things end
+
+All rules apply to unquoted text outside brackets opened in the region.
+
+**A command** ends before the first of:
+
+- `|`, `|&` (the pipeline continues with another command)
+- `|>`, `|$ `, `<|`
+- `&&`, `||`
+- `;`, a standalone `&`, end of line
+- the `)` closing the enclosing `$(`, `!(`, `@(` or group, the `]` closing the enclosing `![`, or the word `}` closing the enclosing `{ … }` or `${ … }`
+- in the header of a compound statement: a `:` followed by whitespace or end of line
+
+Nothing else ends it. `,`, `==`, `and`, `in`, `is`, `>`, `]`, `}` are command text:
+
+    if $ whoami == "root":      # WRONG: runs `whoami == root`
+    if $(whoami) == "root":
+    if $ whoami |> it == "root":
+
+So that a Python word is never an argument by mistake, a word that Python could read as the rest of the line (`and`, `or`, `not`, `in`, `is`, `if`, `else`, `elif`, `except`, `except*`, `finally`, `as`) cannot start an unquoted word of a `$ ` command that follows Python code on its line: after a header colon, in a header, as an operand. `if $ echo and True:` and `if a: $ rm x else: y()` are errors; quote the word (`"and"`) or write the command as `![…]`. The word's unquoted start is what counts: `and$(f)` is refused, `android` and `-and` pass. Other keywords stay words (`if a: $ type ls`), and after `;` the rule does not apply.
+
+Inside `![…]`, `[` and `]` match, so a `]` ends the form only when every `[` opened inside it is closed: `![[ -f x ]]`, `![ls *.[ch]]`.
+
+**P text** follows Python's grammar. Scanning left to right, it continues until `|$ `, `&&` or `||`, after which the text is U, or until `;`, a `&` not followed by an operand, end of line, or a closing bracket of the enclosing code. Inside it `|`, `&`, `<`, `>` are Python operators.
+
+**Open forms.** `$ L` contains a whole list and `@ X` the rest of the P text: they extend to `;`, a standalone `&`, end of line, the `)` of the enclosing delimited form, or the `:` of a compound statement header. They are allowed only:
+
+- at the start of a statement;
+- at the start of an operand of `&&` or `||` (`@ ` only, and only as the last operand of the list: `$ a && @ x || b` is an error);
+- in P: after `return`; in a compound statement header (`if`, `elif`, `while`, `for … in`, `with`); as the operand of `not`, `and`, `or` or a comparison.
+
+They are not allowed in the value of an assignment (`=`, augmented, annotated, `:=`), inside brackets opened in P (call arguments, displays, subscripts, parentheses), or as a word of a command. Use `![…]`, `$(…)`, `@(…)` there: with parentheses, the sigil is written outside, so `($ L)` and `(@ X)` are errors.
+
+    if $ test -d .git && git diff --quiet: print("clean")
+    while not $ ping -c1 -W1 @(host) > /dev/null: time.sleep(1)
+    return $ make
+    x = ![make]                 # not: x = $ make, nor x = ($ make)
+    print($(ls))                # not: print($ ls)
+
+## Conversions
+
+### Value to arguments
+
+This is the conversion of `$(…)` and `@(…)` in a word, and of the value of an `@(…)` that is a whole word.
+
+- `str`
+  - one argument, unchanged
+- `os.PathLike`
+  - one argument, `os.fspath(v)`
+- `bytes`
+  - one argument, `os.fsdecode(v)`
+- `int`, `float`
+  - one argument, `str(v)`
+- any other iterable (a `list`, a `tuple`, a generator, a `dict`: its keys)
+  - one argument per element, each converted by the rows above; an empty one gives no argument
+- `None`, a `bool`, a `Result`, a `Job`, anything else
+  - an error. A `bool` is not an `int` here: `@(a == b)` is almost always a mistake.
+
+Inside `"…"` a value is one piece of text and a list is an error.
+
+### Captured output to a Python value
+
+Decoded as UTF-8, with undecodable bytes kept as surrogate escapes; all trailing newlines are removed. The `.out` and `.err` of a `Result` are decoded the same way but not stripped.
+
+### Python value to stdin
+
+This is the conversion of the left side of `|$` and the right side of `<|`.
+
+- `str`
+  - encoded, followed by a newline unless empty or already ending with one
+- `bytes`
+  - unchanged
+- any other iterable of `str` or `bytes`
+  - each element followed by a newline
+- anything else (an `int`, an iterable that holds one)
+  - an error
+
+When the left side of `|$` is a pipeline, the value is its captured stdout. The newline rule makes `ls |> it.upper() |$ wc -l` count every line, as `<<<` does in bash.
+
+## Evaluation details
+
+### Truth
+
+- A `Result` is true when the exit status is 0 (the status of the last command of the pipeline; `pipefail` is a runtime option).
+- `&&` and `||` are Python's `and` and `or`: a P operand counts by its Python truth value, so `None` is false. Their value is the value of the last operand evaluated.
+- A Python exception is not a failure: it propagates and aborts the statement.
+
+### Failure of a command
+
+- Never raise: `![…]`, `Job.wait()`, `$ L` used as a value, `! p`, and an operand of `&&` or `||` that is not the last one evaluated (`false && x`, `true || x`). Their value is the `Result`.
+- Always raise `CommandError`, which carries the `Result`: `$(L)` whose value is a failed `Result`; a failed pipeline left of `|>` or `|$`.
+- A statement of commands whose last command fails: in a script, a block or a function it raises, as bash's `set -e` does, decided by reading the line (`true && false` raises, `false && true` does not, `false || false` does). At the prompt it never raises: it sets `$?`, which the prompt can show.
+- A command that does not exist is a `Result` with status 127. An error in expanding a word is an exception.
+
+### Display
+
+In the interactive shell, an expression statement displays its value when the root of the expression is a P node, or a value pipe that ends in P, and the value is not `None`, as the Python REPL does. A U statement (a list, whatever it contains) displays nothing.
+
+    ls |> .splitlines() |> len        # a value pipe ending in P: prints 30
+    @ True and $ true                 # the root is `and`: prints <returncode=0>
+    true && @ True                    # the root is a list: prints nothing
+
+A `Result` displays compactly: `<returncode=0>`, `<returncode=1 err='…'>`.
+
+## Lines, comments, continuation
+
+- Source text is UTF-8. A file or standard input that is not gets one error line naming the line and the byte, and status 2.
+- `#` starts a comment in both modes (in U, at the start of a word: `echo a#b` prints `a#b`).
+- U text continues on the next line after a trailing `|`, `|&`, `|>`, `|$`, `<|`, `&&`, `||` or backslash, and inside an unclosed quote, `$(`, `${ `, `![`, `!(`, `@(`, group (`( … )`, `{ … }`) or bracket of a word (`[`, `{`). A comment may end a line that goes on (`ls | # c`).
+- P follows Python's rules, plus continuation after the same trailing operators (except `|`).
+- Blocks use Python's indentation rules; continuation lines are exempt. After a line of nested headers, an indented block belongs to the innermost one and is indented past its column (see One-line blocks).
