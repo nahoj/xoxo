@@ -1,0 +1,39 @@
+tests/test_layers.py
+  s_bbd7371ba02bec::t_4df39790335720 45,55,108,128
+src/xoxo/runtime/xonsh_backend.py
+  s_bbd7371ba02bec::t_3d4d41907f22cb 24
+project/TASKS.md
+  s_bbd7371ba02bec::t_d055c268479625 57
+project/STATUS.md
+  s_bbd7371ba02bec::t_d055c268479625 11,22
+project/architecture/decisions.md
+  s_bbd7371ba02bec::t_d055c268479625 1224-1233
+tests/backend/test_xonsh_compat.py
+  s_bbd7371ba02bec::t_8ce6f52c50c624 484-528
+tests/backend/test_xonsh_env.py
+  s_bbd7371ba02bec::t_8ce6f52c50c624 1-36,41-45,47-107,109-117
+  s_bbd7371ba02bec::t_962d50ea11fcfc 118-128
+  s_bbd7371ba02bec::t_1b544f9c3393d2 37-40,46,108
+src/xoxo/runtime/xonsh_env.py
+  s_bbd7371ba02bec::t_7bbe75de7833c1 1-18,20-22,24-79,81-94,96-112,115-116,121-132,137,139,141,145-147
+  s_bbd7371ba02bec::t_f1373633a3a52a 80
+  s_bbd7371ba02bec::t_0cd65b5430cbcd 19
+  s_bbd7371ba02bec::t_4df39790335720 23,113-114,117-120,140
+  s_bbd7371ba02bec::t_8d68ab8b0ae167 95,133-136,138,142-144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b2f48dca96e46abe38ef23b1b65abc3ea63ce45e",
+  "prompts": {},
+  "sessions": {
+    "s_bbd7371ba02bec": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f04255e-4d06-4bb3-aedb-99dfb14cd406",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
