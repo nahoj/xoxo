@@ -481,3 +481,48 @@ def test_xonsh_which_joins_a_non_callable_alias_entry() -> None:
     from xonsh.xoreutils import which
 
     assert '" ".join(alias)' in inspect.getsource(which.print_alias)
+
+
+# --- the variable patterns  (T25.2, decision 151) ---------------------
+
+
+def test_xonshs_find_var_pattern_is_the_one_xoxo_replaces() -> None:
+    """`xonsh_env` answers like this method with a cache; if its source, or the
+    methods that store into the environment's dict, or the writers of `Env._vars`
+    change, read decision 151 and the new xonsh code before updating the hash."""
+    import hashlib
+
+    from xonsh.environ import Env, InternalEnvironDict
+
+    import xoxo.runtime.xonsh_env  # noqa: F401  (the patch)
+
+    source = inspect.getsource(Env._xonsh_find_var_pattern)  # type: ignore[attr-defined]
+    assert hashlib.sha256(source.encode()).hexdigest()[:16] == "573feeec39ded749"
+    own = {
+        name
+        for name, value in vars(InternalEnvironDict).items()
+        if callable(value) or isinstance(value, property)
+    }
+    assert own == {
+        "__delitem__",
+        "__init__",
+        "__ior__",
+        "__setitem__",
+        "_local",
+        "del_locally",
+        "get_local_overrides",
+        "maps",
+        "pop",
+        "popitem",
+        "set_local_overrides",
+        "set_locally",
+    }
+    env_source = inspect.getsource(inspect.getmodule(Env))  # type: ignore[arg-type]
+    import re
+
+    writers = re.findall(
+        r"self\._vars(?:\[[^\]]*\]\s*=[^=]|\.(?:pop|update|clear))", env_source
+    )
+    assert len(writers) == 3, (
+        writers
+    )  # __init__ (the "__THREAD_LOCAL__" key), register, deregister

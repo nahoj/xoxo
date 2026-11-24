@@ -54,7 +54,7 @@ The PO's `project/past_mvp.md` (2026-11-23) and AGENTS.md "Where each kind of fa
 The PO, 2026-11-24, after a measurement of the REPL's start (first prompt in a pty, median of 8, temp HOME: about 300 ms, with or without rc): imports about 250 ms (xoxo 100, of which 73 dataclasses for 41 ms; stdlib 95; prompt_toolkit 40; xonsh 30; pygments 20; wcwidth 15), `start_session` about 75 ms (`XSH.load` 55, of which xonsh's `Env()` about 50; `XonshStyle()` 14), `Repl()` 9. Independent of M24; either order. Start-up matters "to an extent" (ARCHITECTURE.md, Principles, 6): each task keeps its change small and states the gain measured the same way before and after (the method above: a pty, time to the first prompt, median of 8 after one cold run; and the phase alone with `time.perf_counter`). The dataclasses stay (the PO, 2026-11-24: none of the ways to precompile them is worth 40 ms; mypyc would be a study of its own, for speed in general).
 
 - [x] T25.1 xonsh's colour style built on first use
-- [ ] T25.2 xonsh's variable patterns not scanned for every variable
+- [x] T25.2 xonsh's variable patterns not scanned for every variable
 
 ### T25.1 xonsh's colour style built on first use
 

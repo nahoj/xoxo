@@ -1221,3 +1221,13 @@ Left out, none needed by the design: a `glob()` helper or a word-list form for P
 Why: each is a feature to add when someone needs it, compatible with the grammar; none changes what exists.
 
 Refs: SPEC §13 and §15 (removed in T24.7c), `docs/language_reference.md`, Not included. By: an agent, from the spec.
+
+## 151. xonsh's variable-pattern lookup is replaced in xoxo, with a cache that cannot be stale
+
+`runtime/xonsh_env.py` (imported by the backend) replaces `Env._find_var_pattern` with a version that answers as xonsh's does for every key and scans only what can hold a `VarPattern`: the defaults that are one (2 of 159, a cached tuple on `_vars`, which becomes a `dict` subclass that drops the tuple on any write), and the values of `_d` only once a `VarPattern` was stored in any `_d` by any thread (`InternalEnvironDict._may_hold_pattern`, set by `__setitem__`, `set_locally`, `set_local_overrides`, `|=`; never cleared). Without a user-set pattern, a lookup costs 2 matches instead of 280 `isinstance` checks. A user-set pattern, or one set to `None`, keeps xonsh's order and answers (the original method is kept as `Env._xonsh_find_var_pattern` and the rows compare both). `test_xonsh_compat` fails when the method's source (hash), the methods of `InternalEnvironDict`, or the writers of `Env._vars` change.
+
+Options: (a) a fix in xonsh and a pull request, xoxo pinning the release that has it: an agent here cannot make the pull request, and the pin would wait for it. (c) both: (b) now, removed when (a) is released: that is (b) with the note below. A cache keyed on the key (xonsh's `Env` would need an invalidation hook on every write to `_d`, which is the same tracking, for more memory).
+
+Why: a write of a variable outside the defaults cost 385 us, `Env()` 15 ms, the same scan again for each `$ARGS` swap of a callable alias (decision 145). Measured (this machine, 126 inherited variables, temp HOME given to xoxo only): `Env()` 14.9 ms → 1.3 ms; one write of a variable outside the defaults 385 us → 9 us; first prompt in a pty, median of 8 after a cold run, 250 ms → 238-243 ms; 300 `alias` lines through `source-xoxo` (whole `xoxo -c`) 0.385 s → 0.377 s. Remove `xonsh_env.py` and its rows when xonsh keeps the pattern names itself (to propose upstream: the same two caches, in `Env`).
+
+Refs: TASKS.md T25.2 (PO, 2026-11-24, M25). By: an agent.

@@ -21,6 +21,7 @@ from xonsh.procs.proxies import ProcProxyThread
 from xonsh.procs.specs import run_subproc
 from xonsh.tools import XonshError
 
+import xoxo.runtime.xonsh_env  # noqa: F401  (imported for its effect, T25.2)
 from xoxo.runtime.aliases import FunctionAlias, TextAlias, Unaliased, builtin_alias
 from xoxo.runtime.backend import Proc
 from xoxo.runtime.types import Command, Redirect, RedirectError

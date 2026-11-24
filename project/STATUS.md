@@ -8,7 +8,7 @@ Since you left (2026-11-23, after `project/past_mvp.md`):
   - T24.8: `project/ARCHITECTURE.md` is 28k chars, cited by heading (`git show f2863b0:project/ARCHITECTURE.md` has the old text).
   - T24.10: about 30 examples in `docs/language.md`, `interactive.md`, `config.md`; each was run. Not touched: `keys.md`, `xoxo-lsp.md`, `python_builtins.md` (WIP), `language_reference.md`.
   - Review fixes: a second `<|` inside one bracket is now an error (as the docs and decision 12 say; `f(a <| x, b <| y)` and `<|` in an inner bracket stay legal), and small corrections in docs, ARCHITECTURE.md and docstrings.
-- M25 (your request): two REPL start-up wins. T25.1 done (xonsh's colour style built on first use: 13.5 ms off `install`, first prompt about 267 -> 253 ms, pty median of 8). Left: T25.2 (variable patterns, about 50 ms); T25.3 (p-strings) is yours, an Opus design first.
+- M25 (your request): two REPL start-up wins. T25.1 done (xonsh's colour style built on first use: 13.5 ms off `install`, first prompt about 267 -> 253 ms, pty median of 8). T25.2 done (variable patterns: `runtime/xonsh_env.py`, decision 151; `Env()` 15 -> 1.3 ms, first prompt about 250 -> 240 ms). Left: T25.3 (p-strings) is yours, an Opus design first.
 - M23 reviewed, accepted. One open choice of yours: `$PWD = "/x"` lasts only until the next read (decision 143, option (c): sync only when the cwd changed since the last sync, as bash). The interim stands otherwise.
 
 ## What I need from you
@@ -19,5 +19,5 @@ Since you left (2026-11-23, after `project/past_mvp.md`):
 
 ## Resuming (for agents)
 
-- Next: T25.2 (M25). Do not run `.claude/workflows/xoxo-milestones.js` until T24.9 updates it: its prompts still describe the old process.
+- Next: T25.3 (M25), after the Opus design. Do not run `.claude/workflows/xoxo-milestones.js` until T24.9 updates it: its prompts still describe the old process.
 - Manual runs: temp `HOME`/`XDG_*`/`TMPDIR` given to xoxo only (never to `uv`). The suite is `tools/test.py -n auto` (`-m perf` serial); the 3.13 suite from `.venv-py313` (TASKS.md Conventions).
