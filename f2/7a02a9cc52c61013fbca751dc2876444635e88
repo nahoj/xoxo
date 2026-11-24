@@ -1,0 +1,50 @@
+src/xoxo/runtime/xonsh_env.py
+  s_bbd7371ba02bec::t_6f1d42e1cba710 110-115
+  s_bbd7371ba02bec::t_b836c1a86b77c5 32-37,40,45-53,57-59,62-64,67-71,74-78,81-83,86-90,93-97,100,104-109,117-118,128
+  s_bbd7371ba02bec::t_9b5ce3d992c8af 165
+  s_bbd7371ba02bec::t_cdbabb8113aba1 116
+src/xoxo/syntax/scan_u.py
+  s_bbd7371ba02bec::t_c9677a23a3dd3c 274-279,285-289
+tests/syntax/test_scanner_words.py
+  s_bbd7371ba02bec::t_03275504dd37a8 417-429
+docs/differences_from_xonsh.toml
+  s_bbd7371ba02bec::t_40c76c89afade2 446
+docs/differences_from_xonsh.g.md
+  s_bbd7371ba02bec::t_40c76c89afade2 103
+project/TASKS.md
+  s_bbd7371ba02bec::t_40c76c89afade2 10,62-63
+docs/differences_from_xonsh.g.html
+  s_bbd7371ba02bec::t_40c76c89afade2 73
+docs/language_reference.md
+  s_bbd7371ba02bec::t_e875de3336b032 363,460-461,465
+  s_bbd7371ba02bec::t_a56fe4d8a6916d 466-471
+tests/backend/test_xonsh_compat.py
+  s_bbd7371ba02bec::t_ffe37157d42a41 529-534
+src/xoxo/runtime/xonsh_shell.py
+  s_bbd7371ba02bec::t_6f1d42e1cba710 20
+  s_bbd7371ba02bec::t_b836c1a86b77c5 38,43-46
+project/STATUS.md
+  s_bbd7371ba02bec::t_1119deaf36cbaa 5-10,14-18,22
+src/xoxo/syntax/scan_p.py
+  s_bbd7371ba02bec::t_b8801c9c758b50 296-299
+project/architecture/decisions.md
+  s_bbd7371ba02bec::t_00a4a57fef5e75 1231,1241-1242
+tests/cases/strings.xo
+  s_bbd7371ba02bec::t_907fdd230a3dcf 154-159
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f27a02a9cc52c61013fbca751dc2876444635e88",
+  "prompts": {},
+  "sessions": {
+    "s_bbd7371ba02bec": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f04255e-4d06-4bb3-aedb-99dfb14cd406",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
