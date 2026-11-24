@@ -1,0 +1,118 @@
+docs/language_reference.md
+  s_bbd7371ba02bec::t_8ac720951e1b0c 363,447-460,464,466,500
+  s_bbd7371ba02bec::t_38cd39ea8f2d19 461-463,465
+tests/syntax/test_scanner_modes.py
+  s_bbd7371ba02bec::t_7423934e215344 335
+  s_bbd7371ba02bec::t_802a0cf9c1beb1 343,345,350,356,369,380
+  s_bbd7371ba02bec::t_2a57d9b7627df3 326-334,336-342,344,346-349,351-355,357-368,370-379,381-382
+tests/completion/test_jedi.py
+  s_bbd7371ba02bec::t_c309027a703cff 75-79
+src/xoxo/completion/contexts.py
+  s_bbd7371ba02bec::t_3b8caa2bd9e3cb 227
+src/xoxo/runtime/ops.py
+  s_bbd7371ba02bec::t_31b4cdba35d807 11
+  s_bbd7371ba02bec::t_fc78424f89ebe3 206-209
+tests/syntax/test_highlight.py
+  s_bbd7371ba02bec::t_9ff48e47264a06 61-63
+src/xoxo/syntax/tokens.py
+  s_bbd7371ba02bec::t_e38785d8eeaac8 85-86
+tests/completion/test_shadow.py
+  s_bbd7371ba02bec::t_c309027a703cff 10,24-25
+tests/completion/contexts.py
+  s_bbd7371ba02bec::t_bf4b71b772214d 363
+  s_bbd7371ba02bec::t_84fdc0fa1b19b9 161,351-355
+  s_bbd7371ba02bec::t_48d52de8118648 9,160,367-383
+  s_bbd7371ba02bec::t_ca8a9ba2b46669 362,364-366
+tests/fakes.py
+  s_bbd7371ba02bec::t_fc78424f89ebe3 198-202,204-207
+  s_bbd7371ba02bec::t_31b4cdba35d807 4,203
+tests/cases/strings.xo
+  s_bbd7371ba02bec::t_0730ab09864c64 117-118
+  s_bbd7371ba02bec::t_c978615e8d9135 1-116,119-153
+src/xoxo/runtime/semantics.py
+  s_bbd7371ba02bec::t_fc78424f89ebe3 11,224-228
+  s_bbd7371ba02bec::t_7c408a36f9e1b1 229-230
+tests/completion/test_paths.py
+  s_bbd7371ba02bec::t_84fdc0fa1b19b9 93-95
+project/TASKS.md
+  s_bbd7371ba02bec::t_6f61b5c7fcde36 58
+docs/differences_from_xonsh.toml
+  s_bbd7371ba02bec::t_38cd39ea8f2d19 446,448,765-770
+tests/backend/test_xonsh_compat.py
+  s_bbd7371ba02bec::t_b58b88f186629a 529-539,541-555
+  s_bbd7371ba02bec::t_c39272278797ce 540
+tests/syntax/test_pylex.py
+  s_bbd7371ba02bec::t_b670b08052e099 6,191-193,195,197-225
+  s_bbd7371ba02bec::t_04c92b452ad0b5 194,196
+src/xoxo/syntax/highlight.py
+  s_bbd7371ba02bec::t_f829a7d2522956 93
+tests/syntax/test_rule1.py
+  s_bbd7371ba02bec::t_ae7c47893e9eac 78
+docs/differences_from_xonsh.g.html
+  s_bbd7371ba02bec::t_38cd39ea8f2d19 73
+docs/language.md
+  s_bbd7371ba02bec::t_38cd39ea8f2d19 275-283
+tests/syntax/test_scanner_words.py
+  s_bbd7371ba02bec::t_b670b08052e099 182-185,196-199,203-204
+  s_bbd7371ba02bec::t_04c92b452ad0b5 200-202,205-214
+src/xoxo/completion/shadow.py
+  s_bbd7371ba02bec::t_3b8caa2bd9e3cb 48,50-51,318-319
+docs/differences_from_xonsh.g.md
+  s_bbd7371ba02bec::t_38cd39ea8f2d19 103,158
+src/xoxo/runtime/xonsh_backend.py
+  s_bbd7371ba02bec::t_fc78424f89ebe3 22,333-334
+  s_bbd7371ba02bec::t_9a6a56cd2d145a 335
+project/architecture/decisions.md
+  s_bbd7371ba02bec::t_bf10741c1db263 127,1201,1219,1234-1243
+tests/completion/test_python_provider.py
+  s_bbd7371ba02bec::t_c309027a703cff 71
+  s_bbd7371ba02bec::t_2119e0e82ba82a 7
+src/xoxo/syntax/nodes.py
+  s_bbd7371ba02bec::t_f6d2833c7b5826 34,37,69-80,82
+  s_bbd7371ba02bec::t_31b4cdba35d807 35-36
+  s_bbd7371ba02bec::t_edc8f5a11d49d1 81,83-84
+docs/glossary.md
+  s_bbd7371ba02bec::t_38cd39ea8f2d19 71-72
+project/STATUS.md
+  s_bbd7371ba02bec::t_6f61b5c7fcde36 11,16,23
+src/xoxo/syntax/scan_u.py
+  s_bbd7371ba02bec::t_f081636b08f1b2 7,270-278,282-283
+  s_bbd7371ba02bec::t_31b4cdba35d807 279-281
+src/xoxo/completion/analyze_p.py
+  s_bbd7371ba02bec::t_04c92b452ad0b5 13
+  s_bbd7371ba02bec::t_3b8caa2bd9e3cb 53-55,74,100-101,148-149,240-241
+src/xoxo/syntax/pylex.py
+  s_bbd7371ba02bec::t_e38785d8eeaac8 9-12,20-26,31,78-82,100-104
+src/xoxo/syntax/parser.py
+  s_bbd7371ba02bec::t_f6d2833c7b5826 296-299,964,985-994,1074
+  s_bbd7371ba02bec::t_31b4cdba35d807 30-31
+src/xoxo/syntax/scan_p.py
+  s_bbd7371ba02bec::t_027771378e3a72 305,307-308,313
+  s_bbd7371ba02bec::t_d2603213f9f103 12,39-40,288-290,296-303,306,314-315,321-335,349-350
+src/xoxo/completion/providers/paths.py
+  s_bbd7371ba02bec::t_3b8caa2bd9e3cb 188-189,191
+src/xoxo/compiler/abi.py
+  s_bbd7371ba02bec::t_f6d2833c7b5826 25,55
+src/xoxo/compiler/prewrite.py
+  s_bbd7371ba02bec::t_f6d2833c7b5826 21-22,48-49,90-93
+src/xoxo/runtime/backend.py
+  s_bbd7371ba02bec::t_fc78424f89ebe3 70-71,74
+  s_bbd7371ba02bec::t_87e5337113a022 72-73
+  s_bbd7371ba02bec::t_56198d979492c9 69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "39c9a3603bf7c99c5fff902138ee3496348b506b",
+  "prompts": {},
+  "sessions": {
+    "s_bbd7371ba02bec": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f04255e-4d06-4bb3-aedb-99dfb14cd406",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
