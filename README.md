@@ -1,3 +1,10 @@
+> ⚠️ This project is beta and this README is a draft. Use at your own risk! ⚠️
+
+```shell
+# Install with this command, then optionally follow docs/editors/*.md
+uv tool install --managed-python 'git+https://github.com/nahoj/xoxo'
+```
+
 # xoxo
 
 xoxo is a shell language that mixes Unix shell syntax and Python. It is a Python package built on the xonsh runtime (process pipelines, environment, job control).
