@@ -23,8 +23,14 @@ Run = tuple[str | None, str | None, int]  # standard output, standard error, sta
 
 ALIAS_USAGE = "alias: usage: alias [-p] [name[=value] ... ]\n"
 UNALIAS_USAGE = "unalias: usage: unalias name [name ...]\n"
-# What a name may not hold (bash's own rule is the shell's metacharacters).
-_BAD_NAME = frozenset("'\"$/=`\\|&;<>()[]{}#!*?~ \t\n")
+
+
+def _valid_name(name: str) -> bool:
+    """An alias name is any file name (so that an alias differs as little as possible
+    from a command): not empty, no `/` (a word with one is a path), no NUL. A name that
+    holds `=` is written in the builtin as `NAME=TEXT` cut at the first `=`, so not
+    here."""
+    return bool(name) and "/" not in name and "\0" not in name
 
 
 class AliasHooks:
@@ -81,7 +87,7 @@ def alias_builtin(backend: Backend, args: Sequence[str]) -> Run:
                 err.append(f"alias: {name}: not found\n")
             else:
                 out.append(_definition(name, entry) + "\n")
-        elif not name or _BAD_NAME & set(name):
+        elif not _valid_name(name):
             err.append(f"alias: {name}: invalid alias name\n")
         else:
             try:

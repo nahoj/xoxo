@@ -55,7 +55,6 @@ def test_the_other_arguments_are_still_done(table) -> None:  # type: ignore[no-u
 
 def test_a_bad_name(table) -> None:  # type: ignore[no-untyped-def]
     backend, alias, _ = table
-    assert alias("bad name=x") == (None, "alias: bad name: invalid alias name\n", 1)
     assert alias("=x") == (None, "alias: : invalid alias name\n", 1)
     assert alias("a/b=x")[2] == 1
     assert backend.alias_entries() == {}
@@ -126,3 +125,15 @@ def test_unalias_options_and_no_name_are_status_2(table, args) -> None:  # type:
     out, err, status = unalias(*args)
     assert (out, status) == (None, 2)
     assert err is not None and "usage: unalias" in err
+
+
+def test_brackets_are_allowed_in_a_name(table) -> None:  # type: ignore[no-untyped-def]
+    backend, alias, _ = table
+    assert alias("[=/usr/bin/test", "]]=x") == (None, None, 0)
+    assert backend.alias("[") is not None and backend.alias("]]") is not None
+
+
+def test_any_file_name_is_a_name(table) -> None:  # type: ignore[no-untyped-def]
+    backend, alias, _ = table
+    assert alias("a b=x", "$x=y", "{=z", "a=echo b=c") == (None, None, 0)
+    assert backend.alias("a b") is not None and backend.alias("a") is not None

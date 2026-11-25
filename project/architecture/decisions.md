@@ -1243,3 +1243,11 @@ With (a), `~` is `os.path.expanduser`, which reads the process's `HOME`, while a
 Why: the PO asked for p-strings "like xonsh's strings.rst"; reusing `expand_path` keeps the same answers across xonsh upgrades with one compat row.
 
 Refs: TASKS.md T25.3, the PO 2026-11-24; `docs/language_reference.md`, Path strings. By: an agent (interim for the PO's question: (a)).
+
+## 153. An alias name is any file name
+
+The builtin `alias` accepts any name that could be a file name: not empty, no `/`, no NUL. `NAME=TEXT` is cut at the first `=`, so a name never holds one there. A quoted word (`'a b'`) already triggers an alias.
+
+Why: an alias should differ as little as possible from a command, and a command can be any file name. Bash refuses blanks, quotes, `$` and metacharacters; xoxo's old list was close to that and also refused `[`, which bash accepts (`alias '['=…` failed).
+
+Refs: the PO, 2026-11-25. By: the PO.
