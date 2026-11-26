@@ -1,0 +1,25 @@
+src/xoxo/interpreter/aliases.py
+  s_a63e67a3d8f111::t_06c5e934f060c0 28-33
+  s_a63e67a3d8f111::t_460e0e7b1b780b 26-27
+tests/interpreter/test_alias_builtin.py
+  s_a63e67a3d8f111::t_9119409f9701a5 128-131,133
+  s_a63e67a3d8f111::t_ccec776999791a 132
+  s_a63e67a3d8f111::t_bc7430399e8260 134-137,139
+  s_a63e67a3d8f111::t_836d45c9675684 138
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "13da102475e2959d254fbcd561036f75f9bab111",
+  "prompts": {},
+  "sessions": {
+    "s_a63e67a3d8f111": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d465c4cc-b217-4712-a008-c8dffccf9b08",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    }
+  }
+}
