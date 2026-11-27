@@ -2,12 +2,11 @@
 
 What comes next. A task's text is deleted once it is done, reviewed and its fixes are done: git keeps it. Wishes not yet planned: `backlog/nahoj.md` (the PO's) and `backlog/agent-proposed.md`. Why things are as they are: `architecture/decisions.md`. Lessons learned: `project/skills/`.
 
-Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency budgets"), never by a number (T24.8). `SPEC.md` is gone (T24.7): its content is in `docs/language_reference.md`, the tests, the decisions and `runtime/semantics.py`.
+Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency budgets"), never by a number. Other jointly authoritative sources: `docs/language_reference.md`, the tests, the decisions and `runtime/semantics.py`.
 
 ## State
 
-- M1–M23 are done and reviewed; their task texts are gone (git: `git show 3f93ab2:project/TASKS.md` for M1–M22, `git show cd8a542:project/TASKS.md` for M23).
-- M24 (how the project documents itself after the MVP, the PO's `notes/archives/past_mvp.md`, 2026-11-23) is reviewed and fixed, T24.1–T24.8 done (git: `git show da90b91:project/TASKS.md`). Left of it: T24.9 (done 2026-11-27: the workflow and the skills) and T24.10, both reviewed by the PO's reading, not by the workflow. M25 (REPL start-up and p-strings) is reviewed and fixed too, T25.1–T25.3 done (git: `git show 39c9a36:project/TASKS.md`).
+
 
 ## Conventions for implementers
 
@@ -28,21 +27,16 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 - **Flaky tests.** A fix for a flaky row is checked by running that row (or its file) in a loop under load, for example `for i in $(seq 20); do uv run tools/test.py -n auto tests/…::row || break; done` with a full `tools/test.py -n auto` started beside it. Repeated full runs on a quiet machine are not an exit criterion: M19's sixteen found nothing, while M18's failure showed only under a load of 16–18 (PO, 2026-11-22). Otherwise one full run, plus the warnings summary check, is enough.
 - **Tests first-class.** Table-driven, one row per behavior (`.xo` case files and tables: `tests/xocases.py`, `project/skills/xoxo-testing`). No test may touch the user's xonsh or xoxo configuration: the autouse session fixture `isolated_home` sets `HOME`, `XONSH_*` and `XDG_*` to a temp dir for every test and every process a test starts, and a session check fails the run if the real home's xoxo directories changed.
 
-## M24: one home per fact
-
-The PO's `notes/archives/past_mvp.md` (2026-11-23) and AGENTS.md "Where each kind of fact lives". Goal: each fact about xoxo is written once, in its home; `SPEC.md` is gone (done) and `ARCHITECTURE.md` is short. One commit per task, `T24.n: <title>`; ruff, mypy and the suite as usual (most tasks touch no code). The PO's choices for this milestone: no compiler templates; the "Python equivalents" live in the runtime, as the code that runs; a long decisions log is fine; no executable blocks in the user docs, but more examples.
-
-- [x] T24.9 The process: the milestones workflow, STATUS.md, the skills
-- [ ] T24.10 More examples in the user docs
-
-### T24.9 The process: the milestones workflow, STATUS.md, the skills
-
-- **Concern**: `.claude/workflows/xoxo-milestones.js` encodes the build-phase process: ARCHITECTURE as "the reference", §17 rows with "Confirm" values, "decisions waiting for the author", `--pending`.
-- **Do**: update its prompts to AGENTS.md: decisions as entries with "By:" and "Options:"; nothing waits for the PO by default, only questions that are the PO's go to STATUS.md; a review deletes the texts of done tasks once their fixes are done; a new behaviour goes to docs + case files + code, not to SPEC/ARCHITECTURE. Audit `project/skills/*` and drop what restates behaviour (keep how-to-work notes).
-- **Done**: no prompt or skill mentions `--pending`, tags, "Confirm" or SPEC.md as a place to write.
 
 ### T24.10 More examples in the user docs
 
 - **Concern**: the PO: the docs could use more examples. Rules in `docs/*.md` often have none, or one.
-- **Do**: per page, an example for each rule that has none, typed as at the prompt, with what it prints when that helps. Prefer examples from real use (the PO's `examples/rc.xo`, the e2e rows). Keep pages readable: an example replaces a sentence where it can.
-- **Done**: the PO has read the pages.
+- **Do**: per page, an example for >=1/2 of rules that have none, typed as at the prompt, with what it prints when that helps. Prefer examples from real use (the PO's `examples/rc.xo`, the e2e rows). Keep pages readable: an example replaces a sentence where it can.
+
+### T25 g-strings
+
+in P, g"..." → contents interpreted as a globbing U word. {} ~ $var $(...) etc allowed, g"a" treated as a pattern that matches only a.
+result: list[str]
+no match → empty list regardless of failglob opt. other opts applied.
+gp"..." → list[Path]
+fg"..." → error
