@@ -1251,3 +1251,26 @@ The builtin `alias` accepts any name that could be a file name: not empty, no `/
 Why: an alias should differ as little as possible from a command, and a command can be any file name. Bash refuses blanks, quotes, `$` and metacharacters; xoxo's old list was close to that and also refused `[`, which bash accepts (`alias '['=…` failed).
 
 Refs: the PO, 2026-11-25. By: the PO.
+
+## 154. g-strings in P
+
+`g"…"` and `g'…'` in P are globs. The content is one U word, scanned and expanded as an argument of a command is: quotes, `\` escapes, `$NAME`, `${NAME}`, `${NAME:-d}`, `$?`, `$(…)`, `${ … }`, `@(…)`, braces, `~`, glob classes, brackets that match (decision 134). The value is the list of the paths that match: `list[str]` for `g`, `list[pathlib.Path]` for `gp` or `pg`. Every alternative is a pattern, even with no glob character (`g"a"` is `["a"]` when `a` exists, else `[]`), and a URL is not exempt (decision 32). A pattern with no match adds nothing, whatever `failglob` says, so a g-string with no match is `[]`. `dotglob`, `nocaseglob`, `globfollow` and `**` apply as in a word. Each alternative's matches are sorted, the alternatives stay in order and duplicates are kept, as in a word. The values of `$NAME`, `$(…)` and `@(…)` are literal in the pattern.
+
+Prefixes: `g`, `gp`, `pg`, lowercase. The same letters with one `f` or `F` in any order (`fg`, `gf`, `gpf`, `fpg`, …) are an error: "a g-string has no replacement fields", hint ``put a Python value in with `@(…)`: `g"@(d)/*.py"` ``. Any other letters (`G`, `gr`, `gb`, `gg`) are no prefix: a name, then a string, as before. One quote only: `g"""` and `g'''` are an error. A newline before the closing quote is an error, "unterminated g-string". Interim (PO question): a blank, `;`, `|`, `&`, `<` or `>` unquoted in a g-string (the characters that end a word) is an error, hint ``quote or escape it: `g"'a b'*"` ``. `(` and `)` are errors as in a word.
+
+As for a p-string (decision 152): a g-string next to another string on one line is an error ("a g-string cannot be joined to another string", hint "join lists with `+`"); `os.g"x"` is an error; `case g"x":` is a call pattern that raises `TypeError` when it runs (documented, not diagnosed). In a word, a g prefix glued to a quote, and the refused `f` forms, are decision 14's error, with the hint "a word is a glob already: write it without `g` and the quotes" (``start the line with `@ ` for a glob`` when it starts the line). Before, `echo g"x"` printed `gx`, as bash does.
+
+Built as: tokens `GLOB_OPEN` (the prefix and the quote; its value says whether paths), the word's parts in mode U inside a `U_GLOB` frame, `GLOB_CLOSE` (the quote); a `GlobString(span, word, paths)` node, a hole of its P region like `$(…)`; the lowering `__xoxo__.glob(<the parts that O.word takes>)`, with `paths=True` for `gp`, never folded into a constant; `expand_word(…, pattern=True)` at run time.
+
+Options:
+- The content: (a) a U word (chosen, the PO's outline); (b) a Python literal expanded by xonsh's `globpath`, as xonsh's `` g`…` ``.
+- `$` and `~`: xoxo's word rules (chosen: unset is an error, `${NAME}` works, `~` is `$HOME`). This differs from the p-strings' interim (decision 152 (a), xonsh's `expand_path`).
+- Blanks and `;|&<>`: (a) an error (interim, cheapest to undo); (b) literal text, as in Python's `glob.glob("a b*")` and xonsh's `` g`a b*` ``.
+- No match: `[]` (the PO); an error under `failglob`; the pattern as typed.
+- Fields: an error (the PO). A `gf` would make `{` both a field and a brace expansion.
+- The result: a plain `list` (chosen: data only, as p-strings give a plain `Path`); xonsh's `XonshList` (`.sorted()`, `.files()`).
+- `pg` with `gp`: xonsh's backquote prefixes take any order.
+
+Why: the PO's outline. One set of rules for a pattern typed in a command and in Python (`ls $D/*.py`, `g"$D/*.py"`), on one implementation (`expand_word`); a substituted value cannot inject a glob (a `$D` that holds `[1]`). `[]` on no match: Python code tests `if not g"…":` and loops over nothing, where an error would need a `try`.
+
+Refs: TASKS.md T26 (the PO's outline, 2026-11-27); `docs/language_reference.md`, Glob strings (T26.4). By: the PO (a U word, `list[str]` and `list[Path]`, `[]` whatever `failglob`, the other options apply, `g"a"`, `fg` an error); an agent (the rest; the interim for blanks), 2026-11-27.
