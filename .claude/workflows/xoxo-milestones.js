@@ -1,100 +1,124 @@
 export const meta = {
   name: 'xoxo-milestones',
-  description: 'xoxo: implement project/TASKS.md in Sonnet sessions of 2-4 tasks, arbitrate design gaps, review each milestone with Opus, then plan the next or stop',
-  whenToUse: 'Unattended xoxo implementation runs; resumes from project/TASKS.md, project/STATUS.md and git',
+  description: 'xoxo: take a list of tasks (a milestone, a few loose tasks, or a request in words) to done: plan if needed, implement in Sonnet sessions, review with Opus, fix, check, close',
+  whenToUse: 'Unattended xoxo runs on project/TASKS.md; resumes from TASKS.md, STATUS.md and git',
   phases: [
-    { title: 'Plan', detail: 'read TASKS/STATUS/git: what comes next', model: 'sonnet' },
-    { title: 'Implement', detail: 'Sonnet, 2-4 tasks per session, one commit per task', model: 'sonnet' },
-    { title: 'Arbitrate', detail: 'Opus settles a design gap an implementer reports', model: 'opus' },
-    { title: 'Hygiene', detail: 'tree state, stray processes, agent-tui sessions', model: 'haiku' },
-    { title: 'Review', detail: 'Opus milestone review: fixes as next tasks, next milestone detailed', model: 'opus' },
-    { title: 'Design', detail: 'Opus design task (language change), folded into the docs', model: 'opus' },
-    { title: 'Direction', detail: 'Opus picks the next post-MVP milestone, or stops', model: 'opus' },
+    { title: 'Plan', detail: 'Sonnet reads TASKS/STATUS/git: what comes next', model: 'sonnet' },
+    { title: 'Write', detail: 'Opus writes, details or designs tasks the goal needs', model: 'opus' },
+    { title: 'Implement', detail: 'Sonnet, 1-4 tasks per session, one commit per task', model: 'sonnet' },
+    { title: 'Arbitrate', detail: 'Opus settles a gap an implementer reports', model: 'opus' },
+    { title: 'Review', detail: 'Opus reviews a unit; fixes written in TASKS.md', model: 'opus' },
+    { title: 'Fix', detail: 'Sonnet does the review fixes', model: 'sonnet' },
+    { title: 'Check', detail: 'Opus checks the fixes, then closes the unit', model: 'opus' },
+    { title: 'Hygiene', detail: 'tree state, stray processes, agent-tui sessions, real home', model: 'haiku' },
   ],
 }
 
 // ---------------------------------------------------------------------------
-// Orchestration of xoxo's build, as done by hand in the 2026-11-17/18 session:
-//   plan -> implement (batches) -> [arbitrate on a stop] -> hygiene -> ... ->
-//   review -> (design | implement | direction) -> ...
-// State lives in the repo (project/TASKS.md ticks, STATUS.md, commits), never in this
-// script, so a run can be resumed (resumeFromRunId) or restarted from scratch.
-// Stops, with a reason, when: an agent is unavailable (quota), a decision needs
-// the author, a review or design says nothing can proceed, the direction
-// session sees no clear way forward, or args.maxMilestones reviews are done.
+// A run takes work to done, unit by unit. A *unit* is what one review covers: a
+// milestone, or a few loose tasks reviewed together. For each unit:
+//   [write tasks] -> implement (sessions) -> review -> fix -> check -> ... -> closed
+// "Closed" means: tasks done, reviewed, review fixes done and checked, task texts
+// deleted from TASKS.md (AGENTS.md). Review fixes are not left for later work: a
+// finding is fixed in the unit, or deliberately moved ("Later", a PO question) with
+// its reason.
 //
-// args: a string is the author's goal for the run (same as { goal }), or an object,
-// all fields optional:
-//   goal              the author's goal in their words ("do up to T17.2, review, the
-//                     fixes, stop"): it bounds what the planner batches and when it
-//                     stops, and the reviewer and direction session read it
-//   maxMilestones     reviews before stopping (default 3)
+// State lives in the repo (TASKS.md ticks and "Review fixes" lists, STATUS.md,
+// commit subjects), never in this script, so a run can be resumed (resumeFromRunId)
+// or restarted from scratch.
+//
+// Agents may stop early with a reason: the planner when the goal is reached or what
+// remains is not worth doing now; an implementer when a task turns out wrong or
+// pointless; a reviewer or checker when the unit should not go on. The run also
+// stops on a quota (agent unavailable), after args.maxReviews reviews, or when the
+// token budget runs low.
+//
+// args: a string is the PO's goal (same as { goal }), or an object, all optional:
+//   goal              the PO's goal in their words: task ids or ranges ("T26.1-T26.4",
+//                     "T24.9, T27.2"), a milestone ("M26"), a request with no task yet
+//                     ("p-strings like xonsh's"), stops ("no review", "stop after
+//                     T26.2"). Empty: the startable unticked tasks of TASKS.md.
+//   maxReviews        units reviewed before stopping (default 3)
+//   fixRounds         fix + check rounds per unit before what is left is moved out
+//                     (default 2)
 //   firstInstruction  text appended to the first implementer's prompt
-//   backlog           polish items known to the orchestrator, for Direction
-//   priorReports      implementer reports of the current milestone made before this
-//                     run, for its review
-//   priorArbitrations decisions taken during the current milestone before this run
+//   priorReports      implementer reports of the current unit made before this run
 // ---------------------------------------------------------------------------
 
 const A = typeof args === 'string' ? { goal: args } : (args || {})
 const GOAL = (A.goal || '').trim()
-const MAX_MILESTONES = A.maxMilestones || 3
+const MAX_REVIEWS = A.maxReviews || 3
+const FIX_ROUNDS = A.fixRounds || 2
 const REPO = '/home/jg/perso/soft/xonsh-stuff/xoxo'
 const GP = 'general-purpose'
+const SONNET_TRAILER = 'Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>'
+const OPUS_TRAILER = 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'
 
 const COMMON = `
-Repo: ${REPO}, branch main. xoxo is a shell that mixes Unix shell syntax and Python and
-runs on the xonsh runtime. The author is not available during this run; your structured
-output is your only channel back.
-Rules for every role:
-- Read AGENTS.md first; project/STATUS.md says where the project stands and lists the
-  decisions waiting for the author (follow their interim choices).
-- project/skills/ holds short notes by kind of work (xoxo-testing, xoxo-perf,
-  xoxo-syntax-compiler, xoxo-runtime, xoxo-hands-on, xoxo-review), incomplete on purpose:
-  read the ones that match your task. They are notes, not procedure; this prompt wins.
-- Never touch the author's real HOME: every manual run uses a temp HOME, XDG_CONFIG_HOME,
-  XDG_DATA_HOME, XDG_STATE_HOME, XDG_CACHE_HOME and TMPDIR (the test suite has a guard).
-  agent-tui starts programs from its daemon, which does not see your shell's variables:
-  \`HOME=$T/h agent-tui run …\` runs xoxo in the REAL home (the M11 review wrote the
-  author's history file that way). Put the variables inside the command, as in
-  tests/e2e/README.md "Setup": \`agent-tui run -- env HOME=$T/h XDG_…=… python -m xoxo\`,
-  and type \`echo $HOME\` first in every session to check.
-- Long commands: Bash with run_in_background, then wait for its notification. Never write
-  \`while pgrep -f …\` loops: pgrep -f matches the loop's own command line, so they never
-  end. When you finish, nothing you started may still run (tests, REPLs, agent-tui
-  sessions: close them).
-- git: never push, never amend or rewrite commits, stage your own files by path.
-  Trailer: implementers \`Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\`;
-  Opus roles \`Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\`.
-- project/SPEC.md is the author's language: edit it only where your role says so.
-- Completion latency is a hard requirement (tested budgets); execution speed is not.`
+Repo: ${REPO}, branch main. xoxo is past its MVP and is the PO's daily shell; work is
+incremental. The PO is not available during this run: your structured output is your
+only channel back, and project/STATUS.md is what they read when they return.
+- AGENTS.md says where each kind of fact lives and how decisions, STATUS.md and task
+  texts work; project/TASKS.md "Conventions for implementers" has the commands and checks.
+  Follow them; this prompt only adds what the run needs.
+- project/skills/ (xoxo-testing, xoxo-perf, xoxo-syntax-compiler, xoxo-runtime,
+  xoxo-hands-on, xoxo-review): notes by kind of work. Read the ones that match yours.
+- Nothing waits for the PO: when a choice is theirs (meaning of the language, a
+  user-visible default with real alternatives), take the interim that is cheapest to
+  undo, and write the question in STATUS.md with the options and the interim.
+- Never touch the PO's real HOME (xoxo-hands-on: in agent-tui the variables go inside
+  the command, after \`env\`, and \`echo $HOME\` comes first).
+- Long commands: Bash with run_in_background, then wait for the notification. Never a
+  \`while pgrep -f …\` loop (it matches itself and never ends). When you finish, nothing
+  you started still runs (tests, REPLs, agent-tui sessions).
+- git: never push, amend or rewrite; stage your own files by path. Trailer:`
+
+const SONNET_COMMON = `${COMMON} \`${SONNET_TRAILER}\`.`
+const OPUS_COMMON = `${COMMON} \`${OPUS_TRAILER}\`.`
+
+function goalText() {
+  return GOAL ? `\nThe PO's goal for this run: "${GOAL}"\n` : '\nThe PO gave no goal: the work is the startable unticked tasks of project/TASKS.md.\n'
+}
 
 // ----------------------------------------------------------------- schemas
 
 const PLAN_SCHEMA = {
   type: 'object',
   properties: {
-    milestone: { type: 'string', description: 'current milestone, e.g. "M9"' },
-    state: { type: 'string', enum: ['implement', 'review', 'design', 'plan_next', 'done'] },
+    state: { type: 'string', enum: ['write', 'implement', 'review', 'fix', 'check', 'done'] },
+    unit: { type: 'string', description: 'the review unit: "M26", or loose task ids "T24.9, T27.2"' },
+    tasks: { type: 'array', items: { type: 'string' }, description: 'task ids of the unit' },
     batches: {
       type: 'array',
-      description: 'implement only: sessions of 2-4 task ids, in order',
+      description: 'implement only: sessions of task ids, in order',
       items: { type: 'array', items: { type: 'string' } },
     },
-    design_task: { type: 'string', description: 'design only: the task id' },
-    reason: { type: 'string' },
+    write: { type: 'string', description: 'write only: what to write, detail or design' },
+    reason: { type: 'string', description: 'one line' },
   },
-  required: ['milestone', 'state', 'batches', 'reason'],
+  required: ['state', 'unit', 'tasks', 'batches', 'reason'],
+}
+
+const WRITE_SCHEMA = {
+  type: 'object',
+  properties: {
+    commit: { type: 'string' },
+    tasks: { type: 'array', items: { type: 'string' }, description: 'ids written or detailed' },
+    safe_to_build: { type: 'boolean', description: 'can the tasks start before the PO answers?' },
+    summary: { type: 'string' },
+    po_questions: { type: 'array', items: { type: 'string' } },
+  },
+  required: ['commit', 'tasks', 'safe_to_build', 'summary', 'po_questions'],
 }
 
 const IMPL_SCHEMA = {
   type: 'object',
   properties: {
-    status: { type: 'string', enum: ['done', 'blocked', 'failed'] },
+    status: { type: 'string', enum: ['done', 'blocked', 'stop', 'failed'] },
     commits: { type: 'array', items: { type: 'string' }, description: '"hash title"' },
     report: {
       type: 'string',
-      description: 'per task: deviations and open points for the reviewer; last full run counts and timings; seeds; budgets; flaky tests; agent-tui checks',
+      description: 'per task: deviations and open points for the reviewer; checks run and their results; flaky rows; hands-on checks',
     },
     blocker: {
       type: 'object',
@@ -107,6 +131,7 @@ const IMPL_SCHEMA = {
       },
       required: ['task', 'problem', 'options', 'recommendation', 'tree'],
     },
+    stop_reason: { type: 'string', description: 'stop only: why the work should not go on' },
   },
   required: ['status', 'commits', 'report'],
 }
@@ -114,11 +139,37 @@ const IMPL_SCHEMA = {
 const ARBITER_SCHEMA = {
   type: 'object',
   properties: {
-    decision: { type: 'string', enum: ['continue', 'stop_for_author'] },
+    decision: { type: 'string', enum: ['continue', 'stop'] },
     instruction: { type: 'string', description: 'for the implementer: what to do, which files' },
-    recorded: { type: 'string', description: 'decision number and where it is written' },
+    recorded: { type: 'string', description: 'decision entry number and STATUS line, or "not worth an entry"' },
   },
   required: ['decision', 'instruction', 'recorded'],
+}
+
+const REVIEW_SCHEMA = {
+  type: 'object',
+  properties: {
+    verdict: { type: 'string' },
+    commit: { type: 'string' },
+    next: { type: 'string', enum: ['fix', 'closed', 'stop'] },
+    fixes: { type: 'array', items: { type: 'string' }, description: 'ids of the review fixes written (R1, …)' },
+    moved: { type: 'array', items: { type: 'string' }, description: 'findings moved out of the unit, with where and why' },
+    summary: { type: 'string', description: 'at most 15 lines' },
+    po_questions: { type: 'array', items: { type: 'string' } },
+  },
+  required: ['verdict', 'commit', 'next', 'fixes', 'moved', 'summary', 'po_questions'],
+}
+
+const CHECK_SCHEMA = {
+  type: 'object',
+  properties: {
+    next: { type: 'string', enum: ['closed', 'fix', 'stop'] },
+    commit: { type: 'string' },
+    fixes: { type: 'array', items: { type: 'string' }, description: 'fix only: ids of the new review fixes' },
+    moved: { type: 'array', items: { type: 'string' } },
+    summary: { type: 'string' },
+  },
+  required: ['next', 'commit', 'summary'],
 }
 
 const HYGIENE_SCHEMA = {
@@ -132,233 +183,193 @@ const HYGIENE_SCHEMA = {
   required: ['tree', 'killed', 'real_home', 'notes'],
 }
 
-const REVIEW_SCHEMA = {
-  type: 'object',
-  properties: {
-    verdict: { type: 'string' },
-    commit: { type: 'string' },
-    next: { type: 'string', enum: ['implement', 'design', 'plan_next', 'stop_for_author'] },
-    summary: { type: 'string', description: 'fix tasks, next tasks, test results; at most 25 lines' },
-    author_decisions: { type: 'array', items: { type: 'string' } },
-  },
-  required: ['verdict', 'commit', 'next', 'summary', 'author_decisions'],
-}
-
-const DESIGN_SCHEMA = {
-  type: 'object',
-  properties: {
-    commit: { type: 'string' },
-    safe_to_build: { type: 'boolean', description: 'can the tasks you detailed start before the author answers?' },
-    summary: { type: 'string' },
-    author_decisions: { type: 'array', items: { type: 'string' } },
-  },
-  required: ['commit', 'safe_to_build', 'summary', 'author_decisions'],
-}
-
-const DIRECTION_SCHEMA = {
-  type: 'object',
-  properties: {
-    decision: { type: 'string', enum: ['planned', 'no_clear_direction'] },
-    commit: { type: 'string' },
-    summary: { type: 'string' },
-  },
-  required: ['decision', 'summary'],
-}
-
 // ----------------------------------------------------------------- prompts
 
-function goalText() {
-  return GOAL ? `\nThe author's goal for this run: "${GOAL}"\n` : ''
-}
-
 function planPrompt(history) {
-  const done = history.filter(h => h.step !== 'plan' && h.step !== 'hygiene').map(h =>
-    h.step === 'implement' ? `implement ${h.batch.join('+')}: ${h.status}` :
-    h.step === 'review' ? `review ${h.milestone}: ${h.commit}` :
-    h.step === 'design' ? `design ${h.task}: ${h.commit}` :
-    h.step === 'direction' ? `direction: ${h.decision} ${h.commit || ''}` :
-    `${h.step} ${h.task || ''}: ${h.decision || ''}`)
-  const goal = GOAL ? `
-The author's goal for this run (it overrides the rules below): "${GOAL}"
-- Batch only tasks the goal covers (by id, range or milestone; "fixes" after a review
-  means the T<n>.0* tasks that review added). Never a task past the goal's last one.
-- "review" only if the goal asks for that milestone's review; "design" or "plan_next"
-  only if the goal covers that step.
-- Answer "done" as soon as the goal is reached, or when the next step by the rules
-  below is outside it. When unsure, "done": stopping early is cheap, overrunning is not.
+  const done = history.filter(h => h.step !== 'plan' && h.step !== 'hygiene')
+    .map(h => `${h.step} ${h.what || ''}: ${h.result || ''}`)
+  return `You are the planner of an xoxo run. Change nothing.
+${goalText()}
 Steps already taken in this run: ${done.length ? done.join('; ') : '(none)'}
-` : ''
-  return PLAN_PROMPT + goal
+Read ${REPO}/project/TASKS.md, project/STATUS.md and \`git log --oneline -30\`.
+Find the current *unit*: the work one review covers. A milestone is one unit. Loose
+tasks (small, unrelated, from "Later", or across milestones) taken together in this run
+are one unit, named by their ids; split them only if together they would be too much
+for one careful review. The goal bounds everything: never a task, review or step
+outside it.
+Answer the first that applies:
+- "fix": the unit has a "Review <unit>" commit and an unticked item in its "Review
+  fixes" list in TASKS.md.
+- "check": the unit's review fixes are all ticked but the unit is not closed (its task
+  texts are still in TASKS.md, no "Close <unit>" commit after them).
+- "review": every task of the unit is ticked (except one waiting for the PO), and no
+  "Review <unit>" commit comes after them; unless the goal says no review.
+- "write": the goal asks for work that has no task text yet, or the next task is a
+  design task, says it needs a design first, or is an outline too vague for an
+  implementer to follow to the letter. Say what to write in \`write\`.
+- "implement": the unit has unticked tasks that can start. Leave out tasks marked SKIP,
+  tasks waiting for a PO answer that has not come, and tasks whose prerequisites are
+  unticked. Group them, in TASKS.md order, into sessions: 2-4 small tasks, a large task
+  or one touching the core compile path alone (or with one small task).
+- "done": the goal is reached; or what remains is outside it, waits for the PO, or is
+  not worth doing now (say which). When unsure between "done" and starting something
+  the goal may not cover, "done".
+Output: state, unit, tasks (ids of the unit), batches ([] unless implement), write (if
+write), reason (one line).`
 }
 
-const PLAN_PROMPT = `You are the planner of an xoxo build run. Change nothing.
-Read ${REPO}/project/TASKS.md (milestone table, each milestone's checklist), project/STATUS.md
-(resume point, decisions waiting for the author) and \`git log --oneline -30\`.
-Say what comes next:
-- "implement": the current milestone has unticked tasks that can start. Leave out tasks
-  conditional on an author answer that has not come ("only if decision N is answered …"),
-  design tasks (they are "design") and tasks whose prerequisites are unticked. Group the
-  startable tasks, in project/TASKS.md order and respecting each task's "Start", into sessions
-  of 2-4 tasks; a task project/TASKS.md presents as large or as touching the core compile path
-  gets a session alone or with one small task; the end-to-end task may close the last
-  session.
-- "review": every task of the current milestone is ticked, except conditional ones
-  waiting for the author, and no commit whose subject starts with "Review <milestone>"
-  comes after them.
-- "design": the next task to start is a design task (an Opus session, no code).
-- "plan_next": the last milestone is reviewed and project/TASKS.md has no later milestone with
-  tasks to start.
-- "done": none of the above.
-Output: milestone, state, batches (task ids such as "T9.5"; [] unless implement),
-design_task (if design), reason (one line).`
+function writePrompt(what) {
+  return `You write xoxo tasks so that Sonnet implementers can follow them to the letter.
+${OPUS_COMMON}${goalText()}
+What to write: ${what}
+Read project/TASKS.md (format and depth: Concern, Do, Done, Files; the conventions),
+project/STATUS.md, the docs and decisions the work touches (search
+project/architecture/decisions.md for the construct or module first: a change that
+undoes a past choice gets a new entry that supersedes it), and the code. Probe today's
+behaviour (\`uv run xoxo -c …\`, \`--dump tokens\`).
+- A design: examples; each question with options, consequences and your choice
+  (closest to Python, then xonsh, unless the shell side argues otherwise); the choices
+  worth tracking as decision entries (By: an agent, Options, Why); the PO's questions in
+  STATUS.md with an interim. The design lives in the task text and the decisions, not
+  in a separate document; a long study may go to project/notes/.
+- Tasks: each says where the new behaviour goes (docs, case files or tables, code) and
+  ends with what proves it done. Mark a task that applies only after a PO answer.
+- If the work is small and clear once written, say so in the task ("one session").
+Rewrite project/STATUS.md (resume point). One commit \`Plan <unit or topic>\` (or
+\`<task id>: design\`) with a short body.
+Output: commit, tasks, safe_to_build (false only if nothing can start before the PO
+answers), summary, po_questions.`
+}
 
-function implPrompt(milestone, batch, extra) {
-  return `You are an implementer for xoxo milestone ${milestone}. Your tasks, in order:
-${batch.join(', ')}. One commit per task; stop after the last one.
-${COMMON}
-Read: project/TASKS.md "Conventions for implementers" (commands, commit format, which checks a
-task needs: follow them exactly), the ${milestone} section header and each task's
-section, with the ARCHITECTURE/SPEC sections and §17 decisions it cites; then
+function implPrompt(unit, batch, extra) {
+  return `You are an xoxo implementer. Your tasks, in order: ${batch.join(', ')} (unit
+${unit}). One commit per task; stop after the last one.
+${SONNET_COMMON}
+Read TASKS.md "Conventions for implementers" and follow them exactly (commit format,
+which checks a task needs), each task's section and what it cites, then
 \`git log -8 --stat\`.
-State: a task ticked in the committed project/TASKS.md (\`git show HEAD:project/TASKS.md\`)
-is done, skip it; a tick that is only in the working tree is not. Uncommitted changes in
-the tree come from an interrupted earlier attempt at the first task of your list not
-ticked in HEAD:
-read the diff, continue it if sound, else \`git stash\` it and say so.
-Per task: implement exactly what it says (what it does not cover stays "not implemented
-yet"); run the checks the conventions require (seeds 1-6 after a change in syntax/,
-compiler/ or completion/; \`-m perf\` and the 3.13 suite where the conventions ask);
-commit \`T<id>: <title>\` with a short body (what, deviations, why) and the trailer, the
-checkbox ticked in the same commit. Small factual corrections to project/ARCHITECTURE.md go in
-the task's commit; design changes do not. Interactive behaviour: agent-tui (Skill tool,
-skill "agent-tui").
-Status "blocked" instead of improvising when ARCHITECTURE/TASKS is wrong, ambiguous or
-incomplete for the task, a budget cannot be met, a pre-existing test fails, or the suite
-is flaky beyond one perf re-run: leave the tree clean or with that task's partial work
-uncommitted, and fill \`blocker\`. Do not stop for what you can decide within the task.
+State: a task ticked in the committed TASKS.md (\`git show HEAD:project/TASKS.md\`) is
+done, skip it. Uncommitted changes come from an interrupted attempt at the first task
+not ticked in HEAD: read the diff, continue it if sound, else \`git stash\` it and say so.
+Per task: do what it says; a new behaviour goes to the docs, the case files or tables,
+and the code, each in its home (AGENTS.md); a choice worth tracking gets a decision
+entry. In your last commit, rewrite project/STATUS.md (done, resume point).
+Status "blocked" instead of improvising when the task, the docs or the code are wrong,
+ambiguous or incomplete for it, a budget cannot be met, or a test fails that was passing
+before: leave the tree clean or with that task's partial work uncommitted, and fill
+\`blocker\`. Do not stop for what you can decide within the task. Status "stop" when the
+task turns out pointless or harmful as written (say why in stop_reason).
 ${extra ? 'Instruction from the orchestrator: ' + extra : ''}
-Output: status, commits, report (compact), blocker if blocked.`
+Output: status, commits, report (compact), blocker or stop_reason.`
 }
 
-function arbiterPrompt(milestone, r) {
-  return `You are the arbiter for xoxo milestone ${milestone}, acting as the author's
-delegate: an implementer stopped on a gap, and you decide it.
-${COMMON}
+function arbiterPrompt(unit, r) {
+  return `You are the arbiter for xoxo unit ${unit}: an implementer stopped on a gap, and
+you decide it in the PO's absence.
+${OPUS_COMMON}
 The stop: ${JSON.stringify(r.blocker)}
 The implementer's report: ${r.report}
-Read what you need (code, ARCHITECTURE, SPEC, TASKS, \`git diff\`, a probe with
-\`uv run xoxo -c …\`). Pick the option closest to SPEC and to Python/xonsh behaviour and
-cheapest to change later. Record it: a §17 row in project/ARCHITECTURE.md (next free number,
-Confirm "yes (light)", or "author" when it picks between real alternatives of meaning),
-the ARCHITECTURE section it changes, and a line in project/STATUS.md. Do not commit: the
-implementer commits your edits with its task. Answer "stop_for_author" only when the
-decision would change SPEC in a way no author decision covers, or the gap needs a
-redesign.
-Output: decision, instruction (precise: what to do, which files, that your doc edits go
-in its commit), recorded.`
+Read what you need (code, docs, decisions, TASKS.md, \`git diff\`, a probe with
+\`uv run xoxo -c …\`). Pick the option closest to the docs and to Python/xonsh, and
+cheapest to change later. Record it where AGENTS.md says: a decision entry (By: an
+agent, Options, Why) if it is worth tracking, a short code comment if it is minor; the
+task text if it was wrong; a STATUS.md question with the interim if the choice is the
+PO's. Do not commit: the implementer commits your edits with its task.
+Answer "stop" only when no interim is safe (the gap needs a redesign beyond the unit, or
+any interim would be costly to undo).
+Output: decision, instruction (precise: what to do, which files, that your edits go in
+its commit), recorded.`
 }
 
-const HYGIENE_PROMPT = `Check ${REPO} after an implementation session; you are a janitor,
-not a developer.
+function reviewPrompt(unit, tasks, reports, arbitrations) {
+  return `You review xoxo unit ${unit} (tasks ${tasks.join(', ')}). Sonnet implementers wrote
+it. Your job is to bring it to done, not to plan later work.
+${OPUS_COMMON}${goalText()}
+Read the skill xoxo-review, the tasks' texts, the unit's commits, the docs, decisions and
+code they touch. Scale the review to the unit: a doc change gets a careful reading, a
+language change a hands-on session and the full checks.
+Implementers' reports: ${reports.length ? reports.join('\n---\n') : '(none collected in this run: read the commit bodies)'}
+Arbitrations: ${arbitrations.length ? arbitrations.join('\n---\n') : '(none)'}
+1. Review against the tasks and AGENTS.md: correctness, the everyday-shell experience,
+   each fact in its home and not repeated, layering, tests that can fail, dead code. Try
+   the program. Run the checks the Conventions ask at the end of a unit. Judge each
+   deviation: accept it (recorded where it belongs) or make it a fix.
+2. Each finding is one of:
+   - a fix: written in TASKS.md, in the unit's section, as a list "Review fixes" of
+     unticked items \`- [ ] R1 <title>\`, each with what, where and what proves it done,
+     precise enough for Sonnet. A one-line fix you can check now may go in your commit
+     instead.
+   - moved: too large for the unit or outside its concern: to "Later" in TASKS.md, or a
+     new task if the goal covers it, with why. Not a way to skip work the unit owes.
+   - a PO question: in STATUS.md with the options and an interim.
+3. No fixes left: close the unit in the same commit (below). Otherwise rewrite
+   STATUS.md (what is done, what the fixes are).
+4. One commit \`Review ${unit}\`, a bullet body.
+Closing a unit: delete the texts of its tasks (and of its Review fixes list) from
+TASKS.md; its "State" line says where git keeps them (\`git show <hash>:project/TASKS.md\`,
+the commit before the deletion); a task kept for the PO (waiting for their reading or
+answer) stays. Rewrite STATUS.md: a short "since you left", the PO's questions, the
+resume point.
+Output: verdict, commit, next ("fix"; "closed"; "stop" if the unit should not go on,
+say why), fixes, moved, summary, po_questions.`
+}
+
+function fixPrompt(unit) {
+  return `You do the review fixes of xoxo unit ${unit}: the unticked items of its "Review
+fixes" list in project/TASKS.md, in order.
+${SONNET_COMMON}
+Read TASKS.md "Conventions for implementers" (checks), the list, and the review commit
+(\`git log --grep '^Review ${unit}' -1\`, then git show). Same state rules as
+implementers: an item ticked in HEAD is done; uncommitted changes are an interrupted
+attempt at the first unticked item.
+Commits: one per item, \`${unit} review: R<n> <title>\`, or one \`${unit} review: fixes\`
+when the items are small; tick each item in its commit. Do not delete task texts (the
+checker closes the unit). In your last commit, rewrite STATUS.md's resume point.
+Status "blocked" with \`blocker\` when an item is wrong or ambiguous, as for a task.
+Output: status, commits, report (per item: what changed, checks run), blocker.`
+}
+
+function checkPrompt(unit, round, lastRound) {
+  return `You check the review fixes of xoxo unit ${unit} (round ${round}) and close the unit.
+${OPUS_COMMON}
+Read the "Review fixes" list in TASKS.md, the review commit and the fix commits since it
+(\`git log --oneline\`). For each item: is it done as written, does what proves it pass?
+Run the checks the Conventions ask at the end of a unit (and try the program where an
+item changed behaviour).
+- All good, or only trivial things you fix and check yourself: close the unit (delete
+  the texts of its tasks and of its Review fixes list from TASKS.md, its "State" line
+  says where git keeps them; a task kept for the PO stays; STATUS.md rewritten: a short
+  "since you left", the PO's questions, the resume point). One commit \`Close ${unit}\`.
+${lastRound
+  ? `- This is the last round: do not add fixes. What is still wrong is moved: a new task
+  if it is in the goal, else "Later" or a STATUS.md question, with why. Then close.`
+  : `- An item not done, or a new problem a fix made: add it as a new unticked item to the
+  list, rewrite STATUS.md's resume point, commit \`Review ${unit}: round ${round + 1}\`.`}
+Output: next ("closed"; "fix" if you added items; "stop" if the unit should not go on,
+say why), commit, fixes (new ids), moved, summary.`
+}
+
+const HYGIENE_PROMPT = `Check ${REPO} after a session; you are a janitor, not a developer.
 1. \`git -C ${REPO} status --short\`: report it. Change nothing in the repo.
 2. Leftover processes: \`ps -eo pid,ppid,etime,cmd\`. Kill (plain \`kill PID\`) only:
-   zsh -c wait loops whose command contains "pgrep -f" (they never end), with their
+   shell wait loops whose command contains "pgrep -f" (they never end), with their
    \`sleep\` children; pytest runs; \`python -m xoxo\` processes. Never kill the
    agent-tui daemon, an IDE, a terminal, or anything you are not sure is a leftover.
 3. agent-tui: list its sessions; if stopped or stale ones remain, clean them up
    (its cleanup command with --yes).
-4. The author's real home: run
+4. The PO's real home: run
    \`find ~/.config/xoxo ~/.local/state/xoxo ~/.cache/xoxo -mmin -180 ! -path '*/.local/state/xoxo/history*' -printf '%TY-%Tm-%Td %TH:%TM %p\\n' 2>/dev/null | sort | tail -20\`
    and report its lines as they are. Do not open, change or delete these files (the
-   author uses xoxo too; the orchestrator judges). The history file is left out on
-   purpose: xoxo is the author's login shell, so it changes all the time.
+   PO uses xoxo too). The history file is left out on purpose: xoxo is the PO's login
+   shell, so it changes all the time.
 Output: tree ("clean" or the status lines), killed (one "pid cmd" per entry), real_home
 (step 4's lines), notes.`
-
-function reviewPrompt(milestone, reports, arbitrations) {
-  return `You are the reviewer of xoxo milestone ${milestone}. Sonnet implementers wrote it;
-your review closes it, and your plan is what the next implementers follow to the letter,
-so it must be precise.
-${COMMON}${goalText()}
-Read: project/STATUS.md, project/TASKS.md (Conventions, all of ${milestone}, any later milestone),
-the project/ARCHITECTURE.md sections the milestone touched and §17, §18, §20, project/SPEC.md and
-XONSH.md as needed, the previous review (\`git log --grep '^Review' -1\`, then git show)
-for shape and depth, and the milestone's commits.
-Implementers' reports: ${reports.length ? reports.join('\n---\n') : '(none collected in this run: read the commit bodies)'}
-Arbitrations: ${arbitrations.length ? arbitrations.join('\n---\n') : '(none)'}
-Job:
-1. Review against TASKS and ARCHITECTURE: correctness, layering, duplication, dead code,
-   test quality, everyday-shell experience. Try the real program (\`uv run xoxo -c\`,
-   scripts, the REPL through agent-tui). Run the full suite, \`-m perf\`, the 3.13 suite and seeds
-   1-6; report a flaky test as a finding. Judge each deviation: accept and
-   record it, or make it a fix.
-2. project/ARCHITECTURE.md: deviations, the "Updated after…" line, §17 rows with Confirm values.
-3. project/TASKS.md: the fixes as the next milestone's first tasks (T<n>.0a/b/…, one concern
-   each). The next milestone: if detailed, check it against what changed; if an outline
-   whose first task is a design task, leave it to the design session; if an outline
-   otherwise, detail it in the usual format and depth (last task: end to end);
-   if none exists, put the fixes in a new milestone and leave its scope to the direction
-   session.
-4. project/STATUS.md: progress, resume point, decisions waiting for the author (new ones
-   with options and interims; drop resolved ones), and a "since you left" summary of at
-   most 5 lines at the top (the author reads it first).
-5. One commit \`Review ${milestone}\` (\`; detail M<n>\` if you detailed one), a bullet body
-   per file, the Opus trailer.
-project/SPEC.md only to apply a decision the author already took. Source code: trivial fixes only,
-with the full checks passing. What needs the author goes to STATUS with options and an
-interim; the plan must not depend on it.
-Output: verdict, commit, next ("implement" if tasks can start; "design" if the next
-milestone starts with a design task; "plan_next" if nothing is planned beyond the fixes;
-"stop_for_author" if nothing can proceed without the author), summary, author_decisions
-(only those needing the author, one line each).`
-}
-
-function designPrompt(milestone, task) {
-  return `You are the designer for xoxo task ${task} (milestone ${milestone}), a design task:
-no code.
-${COMMON}
-Read the task's text in project/TASKS.md, project/SPEC.md, project/ARCHITECTURE.md (§7-§9, §11-§13, §17, §20),
-XONSH.md, project/INTENT.md, earlier design notes in project/NOTES/ (for format), and the code it
-touches. Probe today's behaviour with \`uv run xoxo --dump tokens -c …\` and real runs.
-Write project/NOTES/<today's date>_<topic>-design.md: examples; each question with options,
-consequences and a recommendation (closest to Python, then Coconut/xonsh, unless the
-shell side argues otherwise); SPEC text; ARCHITECTURE changes; §17 rows; which part is
-safe to build before the author answers; the implementation tasks in project/TASKS.md format.
-Then fold it in: project/SPEC.md (allowed here: tag each new rule with its decision number; mark
-interims; leave what needs the author at today's behaviour or as an error), project/ARCHITECTURE.md,
-project/TASKS.md (detailed tasks, the task ticked; a task that only applies after an author answer
-is marked "only if …"), project/STATUS.md (decisions for the author, resume point). One commit
-\`${task}: <title>\` with a bullet body per file and the Opus trailer.
-Output: commit, safe_to_build, summary, author_decisions.`
-}
-
-function directionPrompt(milestone, backlog) {
-  return `You set the direction of xoxo after milestone ${milestone}: nothing further is
-planned. Decide whether a clear, worthwhile next milestone exists; if so, plan it.
-${COMMON}${goalText()}
-Inputs: project/INTENT.md (the author's aims); the author's post-MVP priorities, in order
-(syntax highlighting: done in M8; jedi completion: done in M8; Coconut-like one-line
-nested blocks: M9; then polish); project/STATUS.md (open items, decisions); ARCHITECTURE
-§18/§20 ("later"); XONSH.md; README; and a hands-on session with the shell (agent-tui,
-temp HOME) to find what an everyday user trips on.
-Polish backlog known to the orchestrator: ${backlog || '(none)'}
-Prefer what makes the shell better to use daily over new language features. A language
-change (SPEC) needs a design task and author decisions: plan one only if the author asked
-for it. What needs the author's taste, answers or environment is not a clear direction.
-If what remains is mostly waiting on the author, or marginal, answer
-"no_clear_direction" and say why: that is a good answer.
-If planned: the next milestone in project/TASKS.md (table row with exit criteria, checklist,
-tasks in the usual format and depth, last task end to end), the ARCHITECTURE
-sections it rests on, project/STATUS.md (resume point); one commit \`Plan M<n>\` with the
-Opus trailer.
-Output: decision, commit (if planned), summary.`
-}
 
 // ----------------------------------------------------------------- loop
 
 const history = []
 let reports = A.priorReports ? [A.priorReports] : []
-let arbitrations = A.priorArbitrations ? [A.priorArbitrations] : []
+let arbitrations = []
 let reviews = 0
 let firstInstruction = A.firstInstruction || ''
 
@@ -367,107 +378,143 @@ function stop(reason, more) {
   return Object.assign({ stopped: reason, reviews, history }, more || {})
 }
 
-// After every session that may have run things: tree, leftovers, the real home.
+function lowBudget() {
+  return budget.total && budget.remaining() < 150_000
+}
+
 async function hygiene(after) {
-  phase('Hygiene')
   const h = await agent(HYGIENE_PROMPT, {
     label: `hygiene after ${after}`, phase: 'Hygiene', schema: HYGIENE_SCHEMA,
     model: 'haiku', effort: 'low', agentType: GP,
   })
   if (!h) return
-  history.push({ step: 'hygiene', after, tree: h.tree, killed: h.killed, real_home: h.real_home })
+  history.push({ step: 'hygiene', what: after, result: h.tree })
   if (h.tree !== 'clean') log(`tree not clean after ${after}: ${h.tree}`)
   if (h.real_home.length) log(`real home changed (last 3 h) after ${after}: ${h.real_home.length} entries`)
 }
 
-for (let round = 0; round < 60; round++) {
-  phase('Plan')
+// One Sonnet session (implement or fix), with up to two arbitrations on a block.
+// Returns null when it went through, or a stop() result.
+async function session(kind, unit, label, makePrompt) {
+  let extra = firstInstruction
+  firstInstruction = ''
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const r = await agent(makePrompt(extra), {
+      label: `${label}${attempt ? ' (again)' : ''}`, phase: kind === 'fix' ? 'Fix' : 'Implement',
+      schema: IMPL_SCHEMA, model: 'sonnet', agentType: GP,
+    })
+    if (!r) return stop(`agent unavailable (${kind})`, { unit })
+    history.push({ step: kind, what: label, result: `${r.status}; ${r.commits.join('; ')}` })
+    reports.push(`[${label}] ${r.status}; commits: ${r.commits.join('; ')}\n${r.report}`)
+    if (r.status === 'done') { await hygiene(label); return null }
+    if (r.status === 'stop') { await hygiene(label); return stop(`${label}: ${r.stop_reason || 'stopped'}`, { report: r.report }) }
+    if (r.status === 'failed' || !r.blocker) return stop(`${label} failed`, { report: r.report })
+
+    const a = await agent(arbiterPrompt(unit, r), {
+      label: `arbitrate ${r.blocker.task}`, phase: 'Arbitrate', schema: ARBITER_SCHEMA,
+      model: 'opus', agentType: GP,
+    })
+    if (!a) return stop('agent unavailable (arbitrate)', { blocker: r.blocker })
+    history.push({ step: 'arbitrate', what: r.blocker.task, result: `${a.decision} (${a.recorded})` })
+    arbitrations.push(`${r.blocker.task}: ${r.blocker.problem}\n-> ${a.decision}: ${a.instruction} (${a.recorded})`)
+    if (a.decision === 'stop') return stop('a gap needs the PO', { blocker: r.blocker, arbiter: a })
+    extra = `the arbiter answered your earlier stop on ${r.blocker.task}: ${a.instruction}`
+  }
+  return stop(`${label}: still blocked after two arbitrations`)
+}
+
+// Fix and check rounds until the unit is closed. `round` is the next check's number.
+async function finish(unit, round) {
+  for (; round <= FIX_ROUNDS; round++) {
+    const s = await session('fix', unit, `fix ${unit} #${round}`, extra =>
+      fixPrompt(unit) + (extra ? '\nInstruction from the orchestrator: ' + extra : ''))
+    if (s) return s
+    if (lowBudget()) return stop('token budget low (fixes done, not checked)', { unit })
+    const c = await agent(checkPrompt(unit, round, round >= FIX_ROUNDS), {
+      label: `check ${unit} #${round}`, phase: 'Check', schema: CHECK_SCHEMA,
+      model: 'opus', agentType: GP,
+    })
+    if (!c) return stop('agent unavailable (check)', { unit })
+    history.push({ step: 'check', what: unit, result: `${c.next} ${c.commit}` })
+    await hygiene(`check ${unit}`)
+    if (c.next === 'closed') { log(`${unit} closed`); return null }
+    if (c.next === 'stop') return stop(`check of ${unit}: ${c.summary}`, { check: c })
+  }
+  return stop(`${unit}: fixes still open after ${FIX_ROUNDS} rounds`)
+}
+
+function resetUnit() {
+  reports = []
+  arbitrations = []
+}
+
+for (let round = 0; round < 40; round++) {
+  if (lowBudget()) return stop('token budget low')
   const plan = await agent(planPrompt(history), {
     label: `plan #${round}`, phase: 'Plan', schema: PLAN_SCHEMA,
     model: 'sonnet', effort: 'low', agentType: GP,
   })
   if (!plan) return stop('agent unavailable (plan)')
-  history.push({ step: 'plan', milestone: plan.milestone, state: plan.state, batches: plan.batches, reason: plan.reason })
-  log(`${plan.milestone}: ${plan.state}${plan.batches.length ? ' ' + JSON.stringify(plan.batches) : ''}`)
+  history.push({ step: 'plan', what: plan.unit, result: plan.state })
+  log(`${plan.unit}: ${plan.state}${plan.batches.length ? ' ' + JSON.stringify(plan.batches) : ''} (${plan.reason})`)
+  const unit = plan.unit
 
-  if (plan.state === 'done') return stop(GOAL ? `goal reached or next step outside it: ${plan.reason}` : 'nothing left to do')
+  if (plan.state === 'done') return stop(plan.reason)
+
+  if (plan.state === 'write') {
+    const w = await agent(writePrompt(plan.write || plan.reason), {
+      label: `write ${unit}`, phase: 'Write', schema: WRITE_SCHEMA, model: 'opus', agentType: GP,
+    })
+    if (!w) return stop('agent unavailable (write)')
+    history.push({ step: 'write', what: w.tasks.join(', '), result: w.commit })
+    await hygiene(`write ${unit}`)
+    if (!w.safe_to_build) return stop('the written tasks wait for the PO', { write: w })
+    continue
+  }
 
   if (plan.state === 'implement') {
     if (!plan.batches.length) return stop('planner gave no batch', { plan })
     for (const batch of plan.batches) {
-      let extra = firstInstruction
-      firstInstruction = ''
-      let finished = false
-      for (let attempt = 0; attempt < 3 && !finished; attempt++) {
-        phase('Implement')
-        const r = await agent(implPrompt(plan.milestone, batch, extra), {
-          label: `impl ${batch.join('+')}${attempt ? ' (again)' : ''}`,
-          phase: 'Implement', schema: IMPL_SCHEMA, model: 'sonnet', agentType: GP,
-        })
-        if (!r) return stop('agent unavailable (implement)', { batch })
-        history.push({ step: 'implement', batch, status: r.status, commits: r.commits })
-        reports.push(`[${batch.join(', ')}] ${r.status}; commits: ${r.commits.join('; ')}\n${r.report}`)
-        if (r.status === 'done') { finished = true; break }
-        if (r.status === 'failed' || !r.blocker) return stop('implementer failed', { batch, report: r.report })
-
-        phase('Arbitrate')
-        const a = await agent(arbiterPrompt(plan.milestone, r), {
-          label: `arbitrate ${r.blocker.task}`, phase: 'Arbitrate', schema: ARBITER_SCHEMA,
-          model: 'opus', agentType: GP,
-        })
-        if (!a) return stop('agent unavailable (arbitrate)', { blocker: r.blocker })
-        history.push({ step: 'arbitrate', task: r.blocker.task, decision: a.decision, recorded: a.recorded })
-        arbitrations.push(`${r.blocker.task}: ${r.blocker.problem}\n-> ${a.decision}: ${a.instruction} (${a.recorded})`)
-        if (a.decision === 'stop_for_author') return stop('a decision needs the author', { blocker: r.blocker, arbiter: a })
-        extra = `the arbiter answered your earlier stop on ${r.blocker.task}: ${a.instruction}`
-      }
-      if (!finished) return stop('still blocked after two arbitrations', { batch })
-
-      await hygiene(batch.join('+'))
+      const s = await session('implement', unit, `impl ${batch.join('+')}`, extra => implPrompt(unit, batch, extra))
+      if (s) return s
+      if (lowBudget()) return stop('token budget low')
     }
     continue
   }
 
   if (plan.state === 'review') {
-    phase('Review')
-    const rv = await agent(reviewPrompt(plan.milestone, reports, arbitrations), {
-      label: `review ${plan.milestone}`, phase: 'Review', schema: REVIEW_SCHEMA,
-      model: 'opus', agentType: GP,
+    if (reviews >= MAX_REVIEWS) return stop(`review cap (${MAX_REVIEWS}) reached; next: review ${unit}`)
+    const rv = await agent(reviewPrompt(unit, plan.tasks, reports, arbitrations), {
+      label: `review ${unit}`, phase: 'Review', schema: REVIEW_SCHEMA, model: 'opus', agentType: GP,
     })
     if (!rv) return stop('agent unavailable (review)')
-    history.push({ step: 'review', milestone: plan.milestone, verdict: rv.verdict, commit: rv.commit, next: rv.next, summary: rv.summary, author: rv.author_decisions })
-    await hygiene(`review ${plan.milestone}`)
-    reports = []
-    arbitrations = []
     reviews++
-    if (rv.next === 'stop_for_author') return stop('the review needs the author', { review: rv })
-    if (reviews >= MAX_MILESTONES) return stop(`milestone cap (${MAX_MILESTONES} reviews)`, { review: rv })
+    history.push({ step: 'review', what: unit, result: `${rv.next} ${rv.commit}; fixes ${rv.fixes.join(' ')}` })
+    await hygiene(`review ${unit}`)
+    if (rv.next === 'stop') return stop(`review of ${unit}: ${rv.summary}`, { review: rv })
+    if (rv.next === 'fix') {
+      const f = await finish(unit, 1)
+      if (f) return f
+    }
+    resetUnit()
     continue
   }
 
-  if (plan.state === 'design') {
-    phase('Design')
-    const d = await agent(designPrompt(plan.milestone, plan.design_task || '(the next design task)'), {
-      label: `design ${plan.design_task || plan.milestone}`, phase: 'Design', schema: DESIGN_SCHEMA,
-      model: 'opus', agentType: GP,
-    })
-    if (!d) return stop('agent unavailable (design)')
-    history.push({ step: 'design', task: plan.design_task, commit: d.commit, safe: d.safe_to_build, summary: d.summary, author: d.author_decisions })
-    await hygiene(`design ${plan.design_task || plan.milestone}`)
-    if (!d.safe_to_build) return stop('the design waits for the author', { design: d })
-    continue
-  }
-
-  if (plan.state === 'plan_next') {
-    phase('Direction')
-    const dn = await agent(directionPrompt(plan.milestone, A.backlog), {
-      label: `direction after ${plan.milestone}`, phase: 'Direction', schema: DIRECTION_SCHEMA,
-      model: 'opus', agentType: GP,
-    })
-    if (!dn) return stop('agent unavailable (direction)')
-    history.push({ step: 'direction', decision: dn.decision, commit: dn.commit, summary: dn.summary })
-    await hygiene(`direction after ${plan.milestone}`)
-    if (dn.decision === 'no_clear_direction') return stop('no clear direction', { direction: dn })
+  if (plan.state === 'fix' || plan.state === 'check') {
+    // Resuming a unit reviewed in an earlier run.
+    if (plan.state === 'check') {
+      const c = await agent(checkPrompt(unit, 1, FIX_ROUNDS <= 1), {
+        label: `check ${unit}`, phase: 'Check', schema: CHECK_SCHEMA, model: 'opus', agentType: GP,
+      })
+      if (!c) return stop('agent unavailable (check)')
+      history.push({ step: 'check', what: unit, result: `${c.next} ${c.commit}` })
+      await hygiene(`check ${unit}`)
+      if (c.next === 'stop') return stop(`check of ${unit}: ${c.summary}`, { check: c })
+      if (c.next === 'closed') { resetUnit(); continue }
+    }
+    const f = await finish(unit, plan.state === 'check' ? 2 : 1)
+    if (f) return f
+    resetUnit()
     continue
   }
 

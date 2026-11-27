@@ -33,5 +33,4 @@ DRAFT, deliberately incomplete: lessons kept from the M2–M14 reviews, no proce
 
 - A warning seen once under another flag is a finding: trace it now. `ResourceWarning` is hidden by default (M14).
 - Property "compiles or raises `XoxoSyntaxError`" finds crashes tables miss (M3); make it check messages too (M6).
-- Parametrize ids must not depend on the hash seed (sort sets).
 - e2e dominates suite time: one `xoxo -c` per behaviour that needs a real process, several statements per run (M3).

@@ -7,11 +7,9 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 ## State
 
 - M1–M23 are done and reviewed; their task texts are gone (git: `git show 3f93ab2:project/TASKS.md` for M1–M22, `git show cd8a542:project/TASKS.md` for M23).
-- M24 (how the project documents itself after the MVP, the PO's `project/past_mvp.md`, 2026-11-23) is reviewed and fixed, T24.1–T24.8 done (git: `git show da90b91:project/TASKS.md`). Left of it: T24.9 (skipped for now) and T24.10 (the PO has yet to read the pages). M25 (REPL start-up and p-strings) is reviewed and fixed too, T25.1–T25.3 done (git: `git show 39c9a36:project/TASKS.md`).
+- M24 (how the project documents itself after the MVP, the PO's `project/past_mvp.md`, 2026-11-23) is reviewed and fixed, T24.1–T24.8 done (git: `git show da90b91:project/TASKS.md`). Left of it: T24.9 (done 2026-11-27: the workflow and the skills) and T24.10, both reviewed by the PO's reading, not by the workflow. M25 (REPL start-up and p-strings) is reviewed and fixed too, T25.1–T25.3 done (git: `git show 39c9a36:project/TASKS.md`).
 
 ## Conventions for implementers
-
-DO NOT use the workflow before it is updated in T24.9.
 
 - **Commands** (from the repo root; `uv run tools/test.py` takes the same arguments as `uv run pytest` and runs it in the sandbox: prefer it, AGENTS.md):
   - `uv sync`: create or refresh `.venv`
@@ -34,10 +32,10 @@ DO NOT use the workflow before it is updated in T24.9.
 
 The PO's `project/past_mvp.md` (2026-11-23) and AGENTS.md "Where each kind of fact lives". Goal: each fact about xoxo is written once, in its home; `SPEC.md` is gone (done) and `ARCHITECTURE.md` is short. One commit per task, `T24.n: <title>`; ruff, mypy and the suite as usual (most tasks touch no code). The PO's choices for this milestone: no compiler templates; the "Python equivalents" live in the runtime, as the code that runs; a long decisions log is fine; no executable blocks in the user docs, but more examples.
 
-- [ ] T24.9 The process: the milestones workflow, STATUS.md, the skills
+- [x] T24.9 The process: the milestones workflow, STATUS.md, the skills
 - [ ] T24.10 More examples in the user docs
 
-### [SKIP FOR NOW] T24.9 The process: the milestones workflow, STATUS.md, the skills
+### T24.9 The process: the milestones workflow, STATUS.md, the skills
 
 - **Concern**: `.claude/workflows/xoxo-milestones.js` encodes the build-phase process: ARCHITECTURE as "the reference", §17 rows with "Confirm" values, "decisions waiting for the author", `--pending`.
 - **Do**: update its prompts to AGENTS.md: decisions as entries with "By:" and "Options:"; nothing waits for the PO by default, only questions that are the PO's go to STATUS.md; a review deletes the texts of done tasks once their fixes are done; a new behaviour goes to docs + case files + code, not to SPEC/ARCHITECTURE. Audit `project/skills/*` and drop what restates behaviour (keep how-to-work notes).
