@@ -450,11 +450,11 @@ status = "mvp"
 
 [[row]]
 domain = "words"
-topic = "`r\"…\"`, `f\"…\"`, `p\"…\"` in a command"
+topic = "`r\"…\"`, `f\"…\"`, `p\"…\"`, `g\"…\"` in a command"
 xonsh = "supported"
-xoxo = "error with hint `@(f\"…\")` for a Python string, `@(p\"…\")` for a path (at the start of a line: start the line with `@`)"
+xoxo = "error with hint `@(f\"…\")` for a Python string, `@(p\"…\")` for a path, `a word is a glob already: write it without g and the quotes` for `g` (at the start of a line: start the line with `@`)"
 reasons = ["bash"]
-decisions = [14, 152]
+decisions = [14, 152, 154]
 status = "mvp"
 
 [[row]]
@@ -562,9 +562,9 @@ status = "mvp"
 domain = "words"
 topic = "Regex / path globs"
 xonsh = "`` `re` ``, `` g`…` ``, `` p`…` ``"
-xoxo = "backquotes reserved; Python's `glob`/`Path.glob` in P"
-reasons = ["simplicity"]
-decisions = []
+xoxo = "`g\"…\"` and `gp\"…\"` in P (a list of `str` or `Path`): the content is a word, with a word's rules for `$` and `~`, `[]` on no match whatever `failglob` says; no regex globs, no `f`, no search functions; backquotes reserved"
+reasons = ["simplicity", "intent"]
+decisions = [154]
 status = "mvp"
 
 [[row]]

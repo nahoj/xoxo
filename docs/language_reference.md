@@ -362,6 +362,8 @@ Inside `$(…)` and `@(…)` within double quotes, scanning starts afresh, so qu
 
 For C escapes or Python string semantics (f-strings), use `@("…\n")` or `@(f"…")`. A string prefix glued to a quote at the start of a word (`echo f"x"`, `echo p"x"`) is an error: the hint is ``use `@(f"…")` for a Python string``, and ``use `@(p"…")` for a path`` for a p prefix (``start the line with `@ ` for a path`` when the p-string starts the line: `@ p"~/a" / "b" |> print`).
 
+A `g` prefix glued to a quote at the start of a word (`echo g"x"`, `echo gp'x'`, `echo pg"x"`, `echo fg"x"`) is an error too, with the hint "a word is a glob already: write it without `g` and the quotes" (``start the line with `@ ` for a glob`` when it starts the line). Before, `echo g"x"` printed `gx`, as bash does.
+
 ### Expansion
 
 For each word, when its command is reached, in this order:
@@ -472,6 +474,37 @@ A p-string is an expression, never a pattern: `case p"x":` is a call pattern and
 
 Two p-strings, or a p-string and another string, next to each other on a line (`p"a" "b"`, `"a" p"b"`, `p"a" p"b"`) are an error, "a p-string cannot be joined to another string": write one p-string, or join paths with `/`. The value is a plain `pathlib.Path`: it has no `.cd()`, and `mkdir`, `chmod` and `touch` return what `pathlib` gives them (decision 152). `differences_from_xonsh.g.md` lists the differences from xonsh.
 
+### Glob strings
+
+A string with a `g` prefix is a glob: `g"*.py"` is the list of the paths that match, as `*.py` is in a word. The prefixes are `g`, `gp` and `pg`, lowercase: `g"…"` and `g'…'` give a `list[str]`, `gp"…"` a `list[pathlib.Path]`. A g-string is Python text only: in a word it is an error (see Strings). The same letters with one `f` or `F` (`fg`, `gf`, `gpf`, `fpg`, …) are an error, "a g-string has no replacement fields", with the hint to use `@(…)` (`g"@(d)/*.py"`). `G`, `gr`, `gb` and `gg` are no prefixes: a name, then a string, as before. `g"""` and `g'''` are an error: one quote only, and the g-string ends on its line ("unterminated g-string" otherwise).
+
+The content is not a Python literal: it is one word, scanned and expanded as an argument of a command is (see Parts and Expansion). Quotes, `\` escapes, `$NAME`, `${NAME}`, `${NAME:-d}`, `$(…)`, `${ … }`, `@(…)`, braces and `~` all work, and `*`, `?`, `[…]` and `**` are glob characters. There is no `r` (a backslash is an escape, as in a word) and no replacement field. The differences from a word:
+
+- every alternative is a pattern
+  - even one with no glob character: `g"a"` is `["a"]` when `a` exists, `[]` when it does not
+- no match gives nothing
+  - a pattern that matches nothing adds nothing, whatever `config.failglob` says, so a g-string with no match is `[]`; the other options (`dotglob`, `nocaseglob`, `globfollow`, `**`) apply as in a word
+- no URL exception
+  - `g"http://x/?"` is matched like any pattern
+- values are literal
+  - the value of `$NAME`, `$(…)` and `@(…)` is never a pattern (a `$D` that holds `[1]` matches the name `[1]`)
+- an unset `$NAME` is an error
+  - as in a word; `${NAME:-d}` for an optional one
+
+The matches of each alternative are sorted, the alternatives keep their order and duplicates are kept, as in a word. `~` is `$HOME` as xoxo has it.
+
+Interim (a question for the PO, decision 154): a blank, `;`, `|`, `&`, `<` or `>` unquoted in a g-string, the characters that end a word, is an error with the hint to quote or escape it (`g"'a b'*"`, `g"a\ b*"`). `(` and `)` are errors as in a word. The other option is to take them as literal text, as Python's `glob.glob("a b*")` does.
+
+Examples:
+
+    for f in gp"src/**/*.py": print(f.stem)
+    if not g"*.lock": print("no lock file")
+    $D = "d"; print(g"$D/*.{py,md}")
+    d = "src"; print(g"@(d)/*.py")
+    echo @(g"*.py")
+
+A g-string is an expression, never a pattern: `case g"x":` is an error, "a xoxo form cannot be used here", as is `os.g"x"` (an attribute name). Two strings next to each other on a line (`g"a" "b"`, `"a" g"b"`, `g"a" g"b"`) it is an error, "a g-string cannot be joined to another string": join lists with `+` (`g"*.py" + g"*.md"`). The value is a plain `list`, with none of xonsh's `.sorted()` or `.files()`. `differences_from_xonsh.g.md` lists the differences from xonsh.
+
 ### The function side of `|>` and `<|`
 
 `x |> f` and `f <| x` apply the function side `f` to the value `x`. It is one of:
@@ -505,7 +538,7 @@ A failed command left of `|>` or `|$` raises `CommandError`, like `$(…)`.
 
 From Coconut: partial application `f$(x)` and iterator slicing `x$[a:b]` (they collide with `$(` and `$[`), starred and none-aware pipes, composition `..`, none-aware operators, implicit lambdas `(=> _ + 1)`, implicit application `f x`, operator functions, pattern matching, `data`, `where`, tail call optimization.
 
-From xonsh: `$[…]` is an error (use `cmd` or `$ cmd`); `@$(…)` is an error whose hint gives `@($(…).split())`; `${expr}`, macros, `?`/`??` help suffixes, backquote globs, `and`/`or` between commands, decorator aliases, the `e>o` family of redirections, and extended globs (`*.@(py|md)`: `@(` is always Python; use braces or one glob per pattern). `! (…)` with a space is a negated group. `differences_from_xonsh.g.md` lists every difference from xonsh that a user can see.
+From xonsh: `$[…]` is an error (use `cmd` or `$ cmd`); `@$(…)` is an error whose hint gives `@($(…).split())`; `${expr}`, macros, `?`/`??` help suffixes, backquote globs (write `g"…"`, see Glob strings), `and`/`or` between commands, decorator aliases, the `e>o` family of redirections, and extended globs (`*.@(py|md)`: `@(` is always Python; use braces or one glob per pattern). `! (…)` with a space is a negated group. `differences_from_xonsh.g.md` lists every difference from xonsh that a user can see.
 
 ### The session object `@.`
 

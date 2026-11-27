@@ -100,6 +100,16 @@ In an unquoted word, `*`, `?`, `[…]` and `**` expand to the paths that match, 
 
 Reference: [parts of a word](language_reference.md#parts), [expansion](language_reference.md#expansion).
 
+### In Python: g-strings
+
+In Python text, `g"…"` is a glob that gives a list: `list[str]`, or `list[Path]` for `gp"…"`. Its content is a word, so `$NAME`, `~`, braces and `@(…)` work as in a command; no match gives `[]` whatever `failglob` says.
+
+    for f in gp"src/**/*.py": print(f.stem)
+    if not g"*.lock": print("no lock file")
+    print(g"$HOME/*.{py,md}")
+
+Reference: [glob strings](language_reference.md#glob-strings).
+
 ### A glob with no match
 
 It is an error, as an unset variable is: `echo *.nomatch` stops with `no match for '*.nomatch'`. `config.failglob = False` (or `shopt -u failglob`) passes the pattern as typed, as bash does. In a word with braces, a glob with no match is dropped and the word fails only when none matches: `ls *.{py,md}` with no `.md` file lists the `.py` files.
