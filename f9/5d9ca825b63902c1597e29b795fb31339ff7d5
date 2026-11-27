@@ -1,0 +1,38 @@
+src/xoxo/repl/loop.py
+  s_9c6e4600c6fd9e::t_8f56477a019e4d 29,148
+docs/interactive.md
+  s_9c6e4600c6fd9e::t_8f56477a019e4d 23-24
+project/STATUS.md
+  s_9c6e4600c6fd9e::t_7c02db590ddc5f 9,24
+src/xoxo/repl/prompt.py
+  s_9c6e4600c6fd9e::t_8f56477a019e4d 1,46-54
+tests/repl/test_prompt.py
+  s_9c6e4600c6fd9e::t_8f56477a019e4d 121-132,136-139
+  s_9c6e4600c6fd9e::t_4c999a35d961d0 133-135
+tests/repl/test_repl.py
+  s_9c6e4600c6fd9e::t_4c999a35d961d0 3-4,12,14,99-121
+project/TASKS.md
+  s_9c6e4600c6fd9e::t_7c02db590ddc5f 11
+examples/rc.xo
+  s_9c6e4600c6fd9e::t_8f56477a019e4d 84-85
+docs/config.md
+  s_9c6e4600c6fd9e::t_8f56477a019e4d 61
+tests/e2e/README.md
+  s_9c6e4600c6fd9e::t_bee465a6865583 84-85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f95d9ca825b63902c1597e29b795fb31339ff7d5",
+  "prompts": {},
+  "sessions": {
+    "s_9c6e4600c6fd9e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "608bdff4-2d25-47d2-b52a-a6357a695004",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
