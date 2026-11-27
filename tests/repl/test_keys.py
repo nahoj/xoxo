@@ -12,6 +12,7 @@ from prompt_toolkit.document import Document
 from xoxo.repl.keys import (
     SHIFT_ENTER,
     _Question,
+    handle_closer,
     handle_enter,
     handle_tab,
     make_bindings,
@@ -55,6 +56,9 @@ AT_THE_END = [
     ("make 2>", True, "make 2>"),
     ("echo $", True, "echo $"),  # an invalid input is accepted, to show its error
     ("if x:\n    ", False, "if x:\n    \n    "),
+    ("echo @(", False, "echo @(\n    "),
+    ("  echo @(", False, "  echo @(\n      "),  # the margin
+    ("x = [", False, "x = [\n    "),
 ]
 
 
@@ -129,6 +133,33 @@ def test_enter_with_an_open_menu_and_no_selection_is_a_plain_enter() -> None:
 def bound_keys() -> Iterator[tuple[str, ...]]:
     for binding in make_bindings().bindings:
         yield tuple(getattr(key, "value", key) for key in binding.keys)
+
+
+# (text, cursor or None for the end, closer, text after)
+CLOSERS = [
+    ("echo @(\n    ", None, ")", "echo @(\n)"),
+    ("  echo @(\n      ", None, ")", "  echo @(\n  )"),
+    ("echo @(\n    1 ", None, ")", "echo @(\n    1 )"),  # text before the cursor
+    ("echo @(\n    ls", 12, ")", "echo @(\n    )ls"),  # text after it
+    ("echo @(\n    ", None, "]", "echo @(\n    ]"),
+    ("if x:\n    ", None, ")", "if x:\n    )"),
+]
+
+
+@pytest.mark.parametrize(("text", "cursor", "char", "after"), CLOSERS)
+def test_closer(text: str, cursor: int | None, char: str, after: str) -> None:
+    buffer = Buffer()
+    buffer.text = text
+    buffer.cursor_position = len(text) if cursor is None else cursor
+    handle_closer(buffer, char)
+    assert buffer.text == after
+    assert buffer.cursor_position == after.index(char) + 1
+
+
+def test_closers_are_bound() -> None:
+    keys = list(bound_keys())
+    for closer in ")]}":
+        assert (closer,) in keys
 
 
 def test_enter_and_alt_enter_are_bound() -> None:

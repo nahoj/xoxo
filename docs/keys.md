@@ -4,9 +4,10 @@ Every key xoxo binds or changes. The prompt is prompt_toolkit's, so its emacs ke
 
 | Key | What it does |
 |---|---|
-| Enter | In an open menu of several candidates, accepts the selected one. Else runs the input when it is whole (anywhere on its last line), or starts the next line, indented. As xonsh. |
+| Enter | In an open menu of several candidates, accepts the selected one. Else runs the input when it is whole (anywhere on its last line), or starts the next line, indented ([how](interactive.md#enter-and-several-lines)). |
 | Alt+Enter | Always runs the input, wherever the cursor is, even an unfinished one (its error is shown). As xonsh. |
 | Shift+Enter | Always starts a new line. As xonsh, with the same [terminal support](https://xon.sh/keyboard_shortcuts.html). |
+| `)` `]` `}` | On a line of blanks, goes back to the line of the opener it closes ([interactive.md](interactive.md#enter-and-several-lines)). |
 | Tab | Completes; with several candidates a menu opens and Tab moves through it. |
 | Right, ^E, ^F | Take the whole grey suggestion (at the end of the line). |
 | Alt+Right, Ctrl+Right | Take one word of the grey suggestion; without one, Alt+Right moves a word forward. |

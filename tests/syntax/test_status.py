@@ -5,6 +5,7 @@ import pytest
 from tests.programs import EXAMPLES, FORMS
 from xoxo.syntax.status import (
     InputStatus,
+    closer_indent,
     continuation_indent,
     split_margin,
     status,
@@ -217,6 +218,37 @@ INDENTS = [
     ("if a: x()\nelse:", "    "),
     ("@ if a: x()\n  else:", " " * 6),
     ("\tif a: for b in c:", "\t" + " " * 10),  # the tab counts 8 columns
+    # after a line that ends with an opener: that line's indentation plus four
+    ("echo @(", "    "),
+    ("echo $(", "    "),
+    ("x = $(", "    "),
+    ("x = @$(", "    "),
+    ("![", "    "),
+    ("x = !(", "    "),
+    ("{", "    "),
+    ("echo ${ ", "    "),
+    ("(", "    "),
+    ("print(", "    "),
+    ("x = [", "    "),
+    ("x = {", "    "),
+    ("echo $(  # c", "    "),
+    ('echo "a $(', "    "),
+    ("x = $(ls) + $(", "    "),
+    ("echo @(f(", "    "),  # one step however many openers end the line
+    ("echo $(\n    ls @(", " " * 8),
+    ("if 1:\n    x = $(", " " * 8),
+    ("if 1:\n\tx = $(", "\t    "),
+    ("for x in $(", "    "),
+    ("for x in $(\n    echo a b\n):", "    "),  # the header rule
+    # not after an opener: the last line's indentation
+    ("echo $(\n    ls", "    "),
+    ("echo @(\n    ", "    "),
+    ("echo @(\n", ""),
+    ("x = (1,", ""),
+    ("x = $(echo \\", ""),
+    ("echo $(ls |", ""),
+    ("[ -f x", ""),
+    ("echo 'a", ""),
 ]
 
 
@@ -238,3 +270,23 @@ def test_continuation_indent(text: str, indent: str) -> None:
 )
 def test_split_margin(text: str, expected: tuple[str, str]) -> None:
     assert split_margin(text) == expected
+
+
+# (text up to the cursor, closer, the indentation of the opener's line)
+CLOSER_INDENTS = [
+    ("echo @(\n    ", ")", ""),
+    ("echo @(\n    ", "]", None),
+    ("if 1:\n    x = $(\n        ", ")", "    "),
+    ("![\n    ", "]", ""),
+    ("{\n    ", "}", ""),
+    ("echo ${\n    ", "}", ""),
+    ("x = [\n    1,\n    ", "]", ""),
+    ("echo $(\n    ls @(\n        ", ")", "    "),
+    ("if x:\n    ", ")", None),
+    ('echo "\n    ', ")", None),
+]
+
+
+@pytest.mark.parametrize(("text", "closer", "indent"), CLOSER_INDENTS)
+def test_closer_indent(text: str, closer: str, indent: str | None) -> None:
+    assert closer_indent(text, closer) == indent

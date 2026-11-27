@@ -7,7 +7,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 ## State
 
 - [x] T24.10 More examples in the user docs (done; the PO's reading is pending)
-- [ ] T27.1 Indent after an opener at the end of a line (decision 155)
+- [x] T27.1 Indent after an opener at the end of a line (decision 155)
 
 ## Conventions for implementers
 

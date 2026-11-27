@@ -22,7 +22,13 @@ from prompt_toolkit.key_binding.bindings.named_commands import get_by_name
 from prompt_toolkit.key_binding.key_processor import KeyPressEvent
 from prompt_toolkit.search import accept_search
 
-from xoxo.syntax import InputStatus, continuation_indent, split_margin, status
+from xoxo.syntax import (
+    InputStatus,
+    closer_indent,
+    continuation_indent,
+    split_margin,
+    status,
+)
 
 forward_word = get_by_name("forward-word")
 
@@ -70,6 +76,25 @@ def handle_enter(buffer: Buffer) -> None:
         buffer.insert_text("\n" + margin + continuation_indent(body))
     else:
         buffer.insert_text("\n")
+
+
+def handle_closer(buffer: Buffer, char: str) -> None:
+    """A closer (``)``, ``]``, ``}``) typed on a line of blanks goes back to the line
+    of the opener it closes (decision 155): the line's blanks become the opener line's
+    own, margin included. Anywhere else it is inserted as typed."""
+    text = buffer.text
+    cursor = buffer.cursor_position
+    start = text.rfind("\n", 0, cursor) + 1
+    end = text.find("\n", cursor)
+    end = len(text) if end < 0 else end
+    if not text[start:end].strip():
+        margin, body = split_margin(text[:cursor])
+        indent = closer_indent(body, char)
+        if indent is not None:
+            buffer.cursor_position = end
+            buffer.delete_before_cursor(end - start)
+            buffer.insert_text(margin + indent)
+    buffer.insert_text(char)
 
 
 def suggestion_piece(suggestion: str) -> str:
@@ -155,6 +180,8 @@ def make_bindings(
     question = _Question()
     lister = name_lister(completer)
 
+    insert_mode = vi_insert_mode | emacs_insert_mode
+
     @bindings.add("tab", filter=~Condition(lambda: question.pending))
     def _(event: KeyPressEvent) -> None:
         handle_tab(event, question, lister, readline_like())
@@ -180,6 +207,15 @@ def make_bindings(
         buffer.cursor_position = len(buffer.text)
         handle_enter(buffer)
 
+    for closer in ")]}":
+
+        @bindings.add(closer, filter=insert_mode & ~Condition(lambda: question.pending))
+        def _(event: KeyPressEvent) -> None:
+            """A closer typed on a line of blanks goes back to its opener's line
+            (decision 155)."""
+            handle_closer(event.current_buffer, event.data)
+            event.current_buffer.insert_text(event.data * (event.arg - 1))
+
     @bindings.add("escape", "right", filter=Condition(suggestion_available))
     @bindings.add("c-right", filter=Condition(suggestion_available))
     def _(event: KeyPressEvent) -> None:
@@ -197,8 +233,6 @@ def make_bindings(
         """Alt+Enter runs the input as it is, whatever its status and the cursor
         (xonsh's "execute block now")."""
         event.current_buffer.validate_and_handle()
-
-    insert_mode = vi_insert_mode | emacs_insert_mode
 
     @bindings.add(SHIFT_ENTER, filter=insert_mode)
     def _(event: KeyPressEvent) -> None:

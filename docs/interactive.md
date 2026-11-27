@@ -20,6 +20,12 @@ The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`
 
 As in xonsh: Enter runs the input when it is whole, wherever the cursor is on its last line. When the input is not finished (an open bracket, a block, a trailing `|`), or there is text below the cursor, it starts a new line, indented. Alt+Enter always runs the input. Shift+Enter always starts a new line (`if a: x()` Shift+Enter `else: y()`).
 
+After a line that ends with an opener (`$(`, `@(`, `![`, `!(`, `${ `, `(`, `[`, `{`), the next line is indented four more than that line, one step however many openers end it. A `)`, `]` or `}` typed on a line of blanks goes back to the line of the opener it closes. xonsh keeps the line's indentation there and leaves the closer where it is typed.
+
+    echo @(⏎
+        2 + 2⏎
+    )⏎                        # prints 4: the `)` went back to column 0 when typed
+
 Shift+Enter needs the same terminal support as in xonsh: see its [keyboard shortcuts](https://xon.sh/keyboard_shortcuts.html).
 
     for f in files:⏎

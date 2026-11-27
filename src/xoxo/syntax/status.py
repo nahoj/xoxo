@@ -13,9 +13,11 @@ from xoxo.syntax.tokens import (
     PAREN_OPENERS,
     Frame,
     FrameKind,
+    PBracketFrame,
     PStringFrame,
     ScanResult,
     Tok,
+    Token,
     UListFrame,
 )
 
@@ -28,6 +30,19 @@ _CONTINUING = frozenset(
     }
 )  # fmt: skip
 _INSIGNIFICANT = frozenset({Tok.COMMENT, Tok.NEWLINE, Tok.INDENT})
+# Openers after which the next line is indented one step (decision 155): the U forms
+# that end at a closer (`$(`, `@(`, `![`, `!(`, `${ `, `{ `, `( `) and a P bracket.
+_HANGING_OPENERS = PAREN_OPENERS | {Tok.PY_OPEN}
+# The closer of each U frame opener (a P bracket carries its own).
+_CLOSER_OF = {
+    Tok.SUBST_OPEN: ")",
+    Tok.JOB_OPEN: ")",
+    Tok.GROUP_OPEN: ")",
+    Tok.PSUBST_OPEN: ")",
+    Tok.RESULT_OPEN: "]",
+    Tok.BRACE_OPEN: "}",
+    Tok.CSUBST_OPEN: "}",
+}
 # Frames that end only at their closer: the input goes on while one is open.
 _OPEN_UNTIL_CLOSED = frozenset(
     {FrameKind.U_DQ, FrameKind.U_SQ, FrameKind.P_BRACKET, FrameKind.P_FFIELD}
@@ -91,12 +106,16 @@ def continuation_indent(text: str) -> str:
     last line, and after the colon of a compound header the column of the header's
     keyword plus four (for a nested header, a same-line clause or one
     after `@ `, that header's column, not the line's). Unless the last line is a block's
-    empty first line that is already indented past the header's column."""
+    empty first line that is already indented past the header's column. After a line
+    that ends with an opener (`echo @(`, `x = [`), that line's indentation plus four
+    (decision 155)."""
     last_line = text.rsplit("\n", 1)[-1]
     indent = last_line[: len(last_line) - len(last_line.lstrip(" \t"))]
     result = scan(SourceFile("<input>", text))
     tokens = [t for t in result.tokens if t.kind not in _INSIGNIFICANT]
     if not tokens or tokens[-1].kind is not Tok.HEADER_COLON:
+        if tokens and _ends_with_opener(result, tokens[-1], len(text) - len(last_line)):
+            return indent + INDENT_STEP
         return indent
     parser_tokens = [t for t in result.tokens if t.kind is not Tok.CONT]
     column = open_header_column(text, parser_tokens)
@@ -109,6 +128,38 @@ def continuation_indent(text: str) -> str:
     lead_line = text[text.rfind("\n", 0, tokens[-1].start) + 1 :]
     lead = lead_line[: len(lead_line) - len(lead_line.lstrip(" \t"))]
     return lead + " " * max(column + len(INDENT_STEP) - indent_width(lead), 0)
+
+
+def closer_indent(text: str, closer: str) -> str | None:
+    """The indentation a ``closer`` typed after ``text`` should have: ``text`` is the
+    input up to the cursor and its last line holds blanks only. When ``closer`` closes
+    the innermost open frame, the leading blanks of the line that holds that frame's
+    opener; else None (decision 155)."""
+    result = scan(SourceFile("<input>", text))
+    frame = result.stack[-1]
+    frame_closer = (
+        frame.closer
+        if isinstance(frame, PBracketFrame)
+        else _CLOSER_OF.get(frame.opener)
+        if frame.opener
+        else None
+    )
+    if frame_closer != closer:
+        return None
+    line = text[text.rfind("\n", 0, frame.start) + 1 :]
+    return line[: len(line) - len(line.lstrip(" \t"))]
+
+
+def _ends_with_opener(result: ScanResult, last: Token, last_line_start: int) -> bool:
+    """Whether ``last``, the last significant token, opens the innermost open frame and
+    stands on the last line."""
+    frame = result.stack[-1]
+    return (
+        last.kind in _HANGING_OPENERS
+        and last.kind is frame.opener
+        and last.start == frame.start
+        and last.start >= last_line_start
+    )
 
 
 def _open_frames(frames: list[Frame]) -> InputStatus | None:

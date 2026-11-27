@@ -915,6 +915,15 @@ status = "mvp"
 
 [[row]]
 domain = "shell"
+topic = "Enter inside an open bracket or form"
+xonsh = "the next line keeps the line's indentation (`$INDENT` only after a colon); a closer stays where it is typed"
+xoxo = "after a line that ends with an opener (`$(`, `@(`, `![`, `(`, `[`…) the next line is indented four more; a `)`, `]` or `}` typed on a line of blanks goes back to its opener's line"
+reasons = ["intent"]
+decisions = [155]
+status = "mvp"
+
+[[row]]
+domain = "shell"
 topic = "aliases"
 xonsh = "`aliases[…] = …`; a string alias is xonsh code (`ExecAlias`) or a list split by xonsh's lexer"
 xoxo = "same mapping. **A string alias is xoxo U**, compiled when it is set (a syntax error is raised there, located in `<alias NAME>`), whoever sets it (also a `.xsh` file)"

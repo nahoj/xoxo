@@ -2,10 +2,10 @@
 
 Since you left (2026-11-23, after `notes/archives/past_mvp.md`):
 - New process in AGENTS.md: "Where each kind of fact lives". Nothing waits for you by default; an agent's choice stands until revisited.
-- M24 done and reviewed. T24.9 done with you (2026-11-27). T24.10: examples added to `docs/language.md`, `interactive.md`, `config.md`, your reading pending; your new text in TASKS.md asks for at least half of the rules with none, per page.
+- M24 done and reviewed. T24.9 done with you (2026-11-27). T24.10 done (2026-11-27 run): examples added across `docs/` (the language reference, interactive, config, keys, builtins, xoxo-lsp, python_builtins; language.md already had them); your reading pending.
 - M25 done, reviewed, fixed: T25.1 colour style on first use, T25.2 variable patterns (decision 151), T25.3 p-strings (decision 152).
 - 2026-11-27, run "2 tasks in TASKS.md": your outline "T25 g-strings" became M26 (T26.1–T26.4; renamed because T25.n are M25's), designed in decision 154, built, reviewed, fixed and closed. `g"*.py"` gives `list[str]`, `gp"…"` gives `list[Path]`; the content is a word (`$NAME`, `~`, braces, `$(…)`, `@(…)`), and no match gives `[]` whatever `failglob` says. Highlighting, completion and docs are done (language reference "Glob strings", language.md, glossary, differences). One deviation from decision 154, accepted: `case g"x":` is an error ("a xoxo form cannot be used here"), not a `TypeError` at run time; decision 154 and the docs say so. Review fix R1: completion inside a g-string adds no trailing space and never quotes with the g-string's own closer. A bug older than M26 (a form glued to a keyword, `$(echo a)if 1 else 2`) is in `backlog/agent-proposed.md`.
-- 2026-11-27, run "2 tasks in TASKS.md" (second): your outline T27 (indent after `$(`, `@(` and Enter) is written as one task, designed in decision 155: after a line that ends with an opener (the xoxo forms and Python's brackets), the next line gets that line's indentation plus four; a closer typed on a line of blanks goes back to its opener's line. Not built yet.
+- 2026-11-27, run "2 tasks in TASKS.md" (second): your outline T27 (indent after `$(`, `@(` and Enter) is built (T27.1, decision 155): after a line that ends with an opener (the xoxo forms and Python's brackets), the next line gets that line's indentation plus four; a closer typed on a line of blanks goes back to its opener's line (`syntax/status.py` `continuation_indent`, `closer_indent`; `repl/keys.py` `handle_closer`). Hands-on checked (`echo @(` ⏎ `2+2` ⏎ `)` prints 4). Awaits review.
 - `backlog/agent-proposed.md` cited a decision 154 that did not exist (terminal hand-off bug): I changed it to 145 (xoxo's builtins alone, `source-bash` among them), my reading. Check it if you meant another one.
 
 ## What I need from you
@@ -20,5 +20,5 @@ Since you left (2026-11-23, after `notes/archives/past_mvp.md`):
 
 ## Resuming (for agents)
 
-- Next: T24.10 (the other pages), then T27 (decision 155, one session). M26 is closed; the g-string blanks interim is (a), built. Option (b) would touch the scanner (a blank run read as text that does not split the word, like `ScanState.emit`'s rule for an escaped blank) and the docs (Glob strings, the interim paragraph).
+- Next: review T24.10 and T27.1; T27.2 (wrapping at the right edge) is in TASKS.md. M26 is closed; the g-string blanks interim is (a), built. Option (b) would touch the scanner (a blank run read as text that does not split the word, like `ScanState.emit`'s rule for an escaped blank) and the docs (Glob strings, the interim paragraph).
 - Manual runs: temp `HOME`/`XDG_*`/`TMPDIR` given to xoxo only (never to `uv`). The suite is `tools/test.py -n auto` (`-m perf` serial); the 3.13 suite from `.venv-py313` (TASKS.md Conventions).
