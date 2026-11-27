@@ -20,7 +20,7 @@ export const meta = {
 //   [write tasks] -> implement (sessions) -> review -> fix -> check -> ... -> closed
 // "Closed" means: tasks done, reviewed, review fixes done and checked, task texts
 // deleted from TASKS.md (AGENTS.md). Review fixes are not left for later work: a
-// finding is fixed in the unit, or deliberately moved ("Later", a PO question) with
+// finding is fixed in the unit, or deliberately moved (the backlog, a PO question) with
 // its reason.
 //
 // State lives in the repo (TASKS.md ticks and "Review fixes" lists, STATUS.md,
@@ -35,9 +35,11 @@ export const meta = {
 //
 // args: a string is the PO's goal (same as { goal }), or an object, all optional:
 //   goal              the PO's goal in their words: task ids or ranges ("T26.1-T26.4",
-//                     "T24.9, T27.2"), a milestone ("M26"), a request with no task yet
-//                     ("p-strings like xonsh's"), stops ("no review", "stop after
-//                     T26.2"). Empty: the startable unticked tasks of TASKS.md.
+//                     "T24.9, T27.2"), a milestone ("M26"), backlog items ("the
+//                     terminal hand-off bug in agent-proposed.md", "nahoj.md's first
+//                     two"), a request with no task yet ("p-strings like xonsh's"),
+//                     stops ("no review", "stop after T26.2"). Empty: the startable
+//                     unticked tasks of TASKS.md.
 //   maxReviews        units reviewed before stopping (default 3)
 //   fixRounds         fix + check rounds per unit before what is left is moved out
 //                     (default 2)
@@ -192,8 +194,10 @@ function planPrompt(history) {
 ${goalText()}
 Steps already taken in this run: ${done.length ? done.join('; ') : '(none)'}
 Read ${REPO}/project/TASKS.md, project/STATUS.md and \`git log --oneline -30\`.
+Backlog items the goal names are in project/backlog/ (nahoj.md, agent-proposed.md); they
+have no task text until the "write" step makes them tasks.
 Find the current *unit*: the work one review covers. A milestone is one unit. Loose
-tasks (small, unrelated, from "Later", or across milestones) taken together in this run
+tasks (small, unrelated, from the backlog, or across milestones) taken together in this run
 are one unit, named by their ids; split them only if together they would be too much
 for one careful review. The goal bounds everything: never a task, review or step
 outside it.
@@ -204,7 +208,8 @@ Answer the first that applies:
   texts are still in TASKS.md, no "Close <unit>" commit after them).
 - "review": every task of the unit is ticked (except one waiting for the PO), and no
   "Review <unit>" commit comes after them; unless the goal says no review.
-- "write": the goal asks for work that has no task text yet, or the next task is a
+- "write": the goal asks for work that has no task text yet (a backlog item, a
+  request), or the next task is a
   design task, says it needs a design first, or is an outline too vague for an
   implementer to follow to the letter. Say what to write in \`write\`.
 - "implement": the unit has unticked tasks that can start. Leave out tasks marked SKIP,
@@ -235,6 +240,8 @@ behaviour (\`uv run xoxo -c …\`, \`--dump tokens\`).
 - Tasks: each says where the new behaviour goes (docs, case files or tables, code) and
   ends with what proves it done. Mark a task that applies only after a PO answer.
 - If the work is small and clear once written, say so in the task ("one session").
+- A backlog item (project/backlog/) made into a task: as its file's header says, in the
+  same commit. Loose tasks go in a section of their own, named after the run's topic.
 Rewrite project/STATUS.md (resume point). One commit \`Plan <unit or topic>\` (or
 \`<task id>: design\`) with a short body.
 Output: commit, tasks, safe_to_build (false only if nothing can start before the PO
@@ -299,8 +306,8 @@ Arbitrations: ${arbitrations.length ? arbitrations.join('\n---\n') : '(none)'}
      unticked items \`- [ ] R1 <title>\`, each with what, where and what proves it done,
      precise enough for Sonnet. A one-line fix you can check now may go in your commit
      instead.
-   - moved: too large for the unit or outside its concern: to "Later" in TASKS.md, or a
-     new task if the goal covers it, with why. Not a way to skip work the unit owes.
+   - moved: too large for the unit or outside its concern: to
+     project/backlog/agent-proposed.md, or a new task if the goal covers it, with why. Not a way to skip work the unit owes.
    - a PO question: in STATUS.md with the options and an interim.
 3. No fixes left: close the unit in the same commit (below). Otherwise rewrite
    STATUS.md (what is done, what the fixes are).
@@ -342,7 +349,8 @@ item changed behaviour).
   "since you left", the PO's questions, the resume point). One commit \`Close ${unit}\`.
 ${lastRound
   ? `- This is the last round: do not add fixes. What is still wrong is moved: a new task
-  if it is in the goal, else "Later" or a STATUS.md question, with why. Then close.`
+  if it is in the goal, else project/backlog/agent-proposed.md or a STATUS.md question,
+  with why. Then close.`
   : `- An item not done, or a new problem a fix made: add it as a new unticked item to the
   list, rewrite STATUS.md's resume point, commit \`Review ${unit}: round ${round + 1}\`.`}
 Output: next ("closed"; "fix" if you added items; "stop" if the unit should not go on,

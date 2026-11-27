@@ -24,7 +24,7 @@ clause header gets a dummy opener: ``if True: pass`` before ``elif`` and ``else`
 the stage lines go one level deeper per header, so a name a header binds
 (``for p in ps: p.na``) is not a free name. A same-line clause before the cursor goes at
 the level of the header it binds to. The headers of earlier lines that enclose the
-cursor are not rendered yet (``TASKS.md``, Later).
+cursor are not rendered yet (``project/backlog/agent-proposed.md``).
 """
 
 import ast

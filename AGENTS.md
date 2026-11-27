@@ -10,6 +10,7 @@ One home per kind of fact. Do not copy a fact into a second place: point to its 
 - Rules that span modules (threads, fds, the `Ops` interface, layering): `project/ARCHITECTURE.md`, kept short (under about 30k chars; cited by heading, not by number), or a test when the rule can be checked (`tests/test_layers.py` for imports).
 - Why, for choices worth tracking: `project/architecture/decisions.md`. Before changing a behaviour, search it for the construct or module you touch: a change that undoes a past choice gets a new entry that supersedes the old one.
 - What comes next: `project/TASKS.md`. A task's text is deleted once it is done, reviewed and fixed; git keeps it.
+- What is wished but not planned: `project/backlog/`: `nahoj.md` (the PO's) and `agent-proposed.md` (ideas, bugs and polish agents find). Each file's header says how it is kept.
 - How to work (testing, perf, review, hands-on): `project/skills/`. Skills never restate behaviour.
 
 Not homes: `project/notes/`: dated studies and the PO's notes, snapshots that are not kept up to date. `project/STATUS.md`: temporary.

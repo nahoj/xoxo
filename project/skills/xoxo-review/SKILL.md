@@ -12,5 +12,5 @@ DRAFT, deliberately incomplete. See also xoxo-testing and xoxo-hands-on.
 - Numbers in a task text (columns, counts) may be wrong: compare with the program (M12).
 - Run the checks a milestone's end needs (`project/TASKS.md`, Conventions) and look for a warnings summary.
 - Try the shell by hand for a few minutes: reviews found defects that way every time.
-- Fix small things in the review itself. A finding is fixed before the work closes, or moved on purpose ("Later", a question for the PO) with its reason, never left for the next milestone by default.
+- Fix small things in the review itself. A finding is fixed before the work closes, or moved on purpose (`project/backlog/agent-proposed.md`, a question for the PO) with its reason, never left for the next milestone by default.
 - Check that each fact the work added is in its home (AGENTS.md) and not repeated elsewhere.
