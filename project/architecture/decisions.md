@@ -1292,3 +1292,20 @@ Options:
 Why: the PO's outline (T27): the next line indented, as after a header. Python's REPL (3.13) indents only after a colon and xonsh copies the line's indentation (its `$INDENT` only after a colon); PEP 8 and black indent a hanging continuation one level past the line, and close it at the line's column, as in the PO's example. Indentation inside a bracket or a xoxo form is not significant (Python's implicit joining; a U list ignores it), so the inserted blanks change no meaning, tabs included (a tab-indented line gets its tab, then four spaces).
 
 Refs: TASKS.md T27; decisions 97, 103; `docs/interactive.md`, Enter and several lines; `docs/keys.md`. By: an agent, 2026-11-27 (the PO's outline: the indent; the closer is the PO's question, interim (a)).
+
+## 156. A line wider than the screen wraps to column 0
+
+At the prompt, the part of a line that prompt_toolkit wraps at the right edge of the screen starts at column 0, with no prefix; a line after a newline (a continuation line) still starts with blanks as wide as the prompt's last line, as before. Both apply to every line of the input. `prompt_continuation` in `config.prompt_toolkit` replaces xoxo's and wins, as any option there.
+
+    my > super > duper > prompt $ echo aaaaaaaaaaaaaaaa bbbb |
+    cccc dddd                          # the wrap: column 0
+                                  echo next line   # a continuation: under the prompt's end
+
+Options:
+- The wrapped part: (a) column 0 (chosen: the PO's outline; xonsh's `continuation_tokens` returns `""` on a soft wrap; bash and zsh do the same); (b) under the prompt's end (prompt_toolkit's default, xoxo until now: a long prompt leaves a narrow column).
+- Continuation lines: (a) unchanged, blanks as wide as the prompt (chosen: the PO asked about the wrap only, and T27.1's indentation is measured from there, so `)` sits under `echo`); (b) column 0 too, as bash's `PS2` would with an empty value; (c) xonsh's `$MULTILINE_PROMPT` dots.
+- Where: (a) a `prompt_continuation` callable given to `PromptSession`, before `config.prompt_toolkit` (chosen: prompt_toolkit's own hook, one function, the user can replace it); (b) a `wrap_lines=False` default (no wrap at all: the line scrolls, which hides text).
+
+Why: the PO's outline (T27.2): with a long prompt, the wrap under the prompt's end wastes most of the line. xonsh does the same; nothing in the language changes.
+
+Refs: TASKS.md T27.2; decision 155; `docs/interactive.md`, Enter and several lines. By: an agent, 2026-11-27 (the PO's outline).

@@ -7,7 +7,8 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 ## State
 
 - [x] T24.10 More examples in the user docs (done; the PO's reading is pending)
-- [x] T27.1 Indent after an opener at the end of a line (decision 155)
+- [x] T27.1 Indent after an opener at the end of a line (decision 155; review pending)
+- [ ] T27.2 A line wider than the screen wraps to column 0 (decision 156)
 
 ## Conventions for implementers
 
@@ -53,14 +54,18 @@ The PO's outline (2026-11-27): "after an openings such as $( @( etc followed by 
 - **Files**: `src/xoxo/syntax/{status,__init__}.py`, `src/xoxo/repl/keys.py`, `tests/syntax/test_status.py`, `tests/repl/test_keys.py`, `docs/{interactive,keys}.md`, `docs/differences_from_xonsh.toml` and its generated files, `project/architecture/decisions.md` (155, only if the build differs).
 
 
-### T27.2
+### T27.2 A line wider than the screen wraps to column 0
 
-typing in the repl, when reaching the right side of the screen, it should wrap to the left side of the screen, not to after the prompt
+The PO's outline (2026-11-27): "typing in the repl, when reaching the right side of the screen, it should wrap to the left side of the screen, not to after the prompt", with the example `my > super > duper > prompt $ echo aaaaaaaaaaaaaaaa bbbb |` wrapping to `cccc dddd` under the prompt's end, where column 0 was wanted. The design is decision 156: read it first. One session, one commit (`T27.2: A line wider than the screen wraps to column 0`).
 
-Currently:
-
-```
-my > super > duper > prompt $ echo aaaaaaaaaaaaaaaa bbbb |
-                              cccc dddd # but wanted:
-cccc dddd
-```
+- **Concern**: `repl/loop.py` gives `PromptSession` no `prompt_continuation`, so prompt_toolkit's `_get_continuation` puts blanks as wide as the prompt before every line but the first, a wrapped part (`wrap_count > 0`) included. Probed (agent-tui, 30 columns, prompt `xoxo$ `): `echo aaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbb cccc |` shows its wrap as `      bbbbbbbbbbbbbbb cccc |`, six blanks first. xonsh's `continuation_tokens` returns `""` on a soft wrap.
+- **Do**:
+  - `src/xoxo/repl/prompt.py`: `def continuation(width: int, line_number: int, wrap_count: int) -> str`, prompt_toolkit's `prompt_continuation` signature: `""` when `wrap_count > 0` (the wrapped part of any line, the first included), else `" " * width` (a line after a newline: as today). Docstring: one sentence each, citing decision 156. Update the module docstring ("The prompt text" → the prompt text and the prefix of the lines after it).
+  - `src/xoxo/repl/loop.py`: in the `PromptSession(**{…})` dict, `"prompt_continuation": continuation,` before `**options` (so `config.prompt_toolkit` can replace it, as every option there). Nothing else changes: `wrap_lines` stays ptk's default (`True`); the buffer, `continuation_indent` and `handle_closer` are untouched (the prefix is display only).
+  - Rows, `tests/repl/test_prompt.py`, a table `CONTINUATIONS` (width, line_number, wrap_count, expected) for `prompt.continuation`: `(6, 0, 1, "")` (the first line's wrap); `(6, 0, 3, "")`; `(6, 1, 0, " " * 6)` (a continuation line); `(6, 2, 1, "")` (its wrap); `(30, 1, 0, " " * 30)`; `(0, 1, 0, "")`.
+  - Rows, `tests/repl/test_repl.py`: a `Repl(make session, input=pipe, output=DummyOutput())` (as the other tests there build it) has `repl.prompt.prompt_continuation is continuation`; with `config.prompt_toolkit = {"prompt_continuation": "> "}` (restore `config` afterwards, as `test_prompt.py`'s `restore_config` does) it is `"> "`. No row calls prompt_toolkit's private `_get_line_prefix`: the hand run checks the screen.
+  - By hand, once (xoxo-hands-on, `tests/e2e/README.md` Setup, `agent-tui run --cols 30 --rows 12 env HOME=$T/h … $PWD/.venv/bin/python -m xoxo --no-rc`; never `uv run` after `env HOME=…`: it rewrites `uv.lock`): `echo $HOME` ⏎ first (the temp one). Type `echo aaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbb cccc |` ⏎ then `echo 111111111111111111111111111111 2222` without ⏎: the screenshot shows `xoxo$ echo aaaaaaaaaaaaaaaaaa ` on one row and `bbbbbbbbbbbbbbb cccc |` at column 0 on the next; then `      echo 1111111111111111111` (six blanks: the continuation line) and `11111111111 2222` at column 0. ⏎ prints `111111111111111111111111111111 2222`. ArrowLeft back over a wrap boundary and typing a letter there puts it where the cursor shows (prompt_toolkit computes the wrap from the prefix: check it once). Kill the session; no `xoxo-*` left in `$T`.
+  - `tests/e2e/README.md`: scenario 28, **A line wider than the screen** (T27.2), the hand run above in one paragraph, as the others are written.
+  - Docs: `docs/interactive.md`, Enter and several lines: one sentence after the first paragraph: a line wider than the screen wraps to column 0; the lines after a newline start under the prompt's end (as in xonsh). `docs/config.md`, prompt_toolkit options: append to "Other examples" `{"prompt_continuation": "... "}` (a prefix for every line after the first, the wrapped parts too); the same in `examples/rc.xo` beside `{"wrap_lines": False}`. No row in `docs/differences_from_xonsh.toml` (xonsh wraps to column 0 too).
+- **Done**: the rows pass; the hand run as stated (paste the screenshot rows in the commit body); `tests/test_docs.py` passes; ruff, mypy, the suite. No `-m perf` (no budgeted path).
+- **Files**: `src/xoxo/repl/{prompt,loop}.py`, `tests/repl/{test_prompt,test_repl}.py`, `tests/e2e/README.md`, `docs/{interactive,config}.md`, `examples/rc.xo`, `project/architecture/decisions.md` (156, only if the build differs).
