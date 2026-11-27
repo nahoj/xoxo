@@ -1,0 +1,14 @@
+project/TASKS.md
+  h_37cf0ca79efab3 37,39,53-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "da759921f08e82d2835eeaaf2019f88494447e8b",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
