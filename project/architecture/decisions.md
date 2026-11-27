@@ -1274,3 +1274,21 @@ Options:
 Why: the PO's outline. One set of rules for a pattern typed in a command and in Python (`ls $D/*.py`, `g"$D/*.py"`), on one implementation (`expand_word`); a substituted value cannot inject a glob (a `$D` that holds `[1]`). `[]` on no match: Python code tests `if not g"…":` and loops over nothing, where an error would need a `try`.
 
 Refs: TASKS.md T26 (the PO's outline, 2026-11-27); `docs/language_reference.md`, Glob strings (T26.4). By: the PO (a U word, `list[str]` and `list[Path]`, `[]` whatever `failglob`, the other options apply, `g"a"`, `fg` an error); an agent (the rest; the interim for blanks), 2026-11-27.
+
+## 155. The line after an opener, and its closer
+
+At the prompt, Enter at the end of an incomplete input whose last line ends with an opener that is still open (`$(`, `@$(`, `@(`, `![`, `!(`, `${ `, `{ `, `( `, or a Python `(`, `[`, `{`; a comment may follow it) starts the next line with that line's indentation plus four spaces (`INDENT_STEP`), one step however many openers end the line (`echo @(f(`). Nested over lines, each such line adds its step (`echo $(` ⏎ `    ls @(` ⏎ gives eight spaces). Any other continuation keeps the last line's indentation, as before: text after the opener (`x = (1,`), a trailing `|`, a backslash, an open quote, a word's bracket (`[ -f x`). After a header colon, decision 103's rule is unchanged, so `for x in $(` ⏎ `    echo a b` ⏎ `):` indents the block four past `for`. A closer `)`, `]` or `}` typed on a line that holds only blanks, when it closes the innermost frame open before the cursor, first replaces those blanks with the indentation of the line that holds that frame's opener (`echo @(` ⏎ `    2+2` ⏎ `)` puts `)` at column 0). Enter away from the end of the text and Shift+Enter are unchanged (a bare newline; the line's indentation).
+
+    echo @(⏎
+        2 + 2⏎
+    )⏎
+
+Options:
+- Width: (a) the line's indentation plus four (chosen); (b) the opener's column plus four, as decision 103 measures a block from its header's keyword (`echo @(` ⏎ nine spaces); (c) the column after the opener (PEP 8's visual indent).
+- When: (a) only when the opener ends the line (chosen: PEP 8's hanging indent; `x = (1,` keeps today's behaviour); (b) on every line inside an open bracket.
+- Which openers: (a) the xoxo forms and Python's brackets (chosen: `echo @(f(` and `print(` behave alike); (b) the xoxo forms only.
+- The closer: (a) back to its opener's line (interim, the PO's question: editors do it, Python's REPL and xonsh do not); (b) left where it is typed (four Backspaces for the PO's example).
+
+Why: the PO's outline (T27): the next line indented, as after a header. Python's REPL (3.13) indents only after a colon and xonsh copies the line's indentation (its `$INDENT` only after a colon); PEP 8 and black indent a hanging continuation one level past the line, and close it at the line's column, as in the PO's example. Indentation inside a bracket or a xoxo form is not significant (Python's implicit joining; a U list ignores it), so the inserted blanks change no meaning, tabs included (a tab-indented line gets its tab, then four spaces).
+
+Refs: TASKS.md T27; decisions 97, 103; `docs/interactive.md`, Enter and several lines; `docs/keys.md`. By: an agent, 2026-11-27 (the PO's outline: the indent; the closer is the PO's question, interim (a)).
