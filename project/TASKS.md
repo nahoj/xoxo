@@ -6,7 +6,6 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-- M26 (g-strings, decision 154) closed 2026-11-27: its task texts (T26.1–T26.4) and review fixes (R1) are in git at 9f4cc59.
 - Next: T24.10 (the PO's text), then T27 (decision 155).
 
 ## Conventions for implementers
@@ -34,11 +33,10 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 - **Concern**: the PO: the docs could use more examples. Rules in `docs/*.md` often have none, or one.
 - **Do**: per page, an example for >=1/2 of rules that have none, typed as at the prompt, with what it prints when that helps. Prefer examples from real use (the PO's `examples/rc.xo`, the e2e rows). Keep pages readable: an example replaces a sentence where it can.
 
-### T27 Indent after an opener at the end of a line
+
+### T27.1 Indent after an opener at the end of a line
 
 The PO's outline (2026-11-27): "after an openings such as $( @( etc followed by enter, the next line(s) should be indented", with the example `echo @(` ⏎ `    2+2` ⏎ `)`. The design is decision 155: read it first. One session, one commit (`T27: Indent after an opener at the end of a line`).
-
-- [ ] T27 Indent after an opener at the end of a line
 
 - **Concern**: Enter at the end of `echo @(` starts the next line with the line's own indentation (none), as xonsh does; after a header colon it indents four (decision 103). Probed today: `continuation_indent("echo @(")`, `("x = $(")`, `("print(")` all give `""`; `"if 1:\n    x = $("` gives four spaces. A `)` typed on the indented line stays where it is typed.
 - **Do**:
@@ -52,3 +50,16 @@ The PO's outline (2026-11-27): "after an openings such as $( @( etc followed by 
   - Docs: `docs/interactive.md`, Enter and several lines: one sentence (after a line that ends with an opener, the next line is indented four more; a closer typed on a line of blanks goes back to its opener's line; xonsh keeps the line's indentation there) and the example of decision 155 beside the one there. `docs/keys.md`: the Enter row keeps its length (replace "As xonsh." with a link to that section); a row for `)` `]` `}` under 150 characters. `docs/differences_from_xonsh.toml`, domain `shell`, after "completion display…": a row `topic = "Enter inside an open bracket or form"`, `xonsh = "the next line keeps the line's indentation (`$INDENT` only after a colon); a closer stays where it is typed"`, xoxo the rule in a line, `reasons = ["intent"]`, `decisions = [155]`, `status = "mvp"`; then `uv run python tools/gen_docs.py`. `docs/language_reference.md` is about the language, not the keys: unchanged. Decision 155: correct it where the build differs.
 - **Done**: the rows pass; the hand run as stated; `tests/test_docs.py` passes; ruff, mypy, the suite. No `-m perf` (neither the scanner nor completion changes; `closer_indent` scans only on a closer typed on a line of blanks).
 - **Files**: `src/xoxo/syntax/{status,__init__}.py`, `src/xoxo/repl/keys.py`, `tests/syntax/test_status.py`, `tests/repl/test_keys.py`, `docs/{interactive,keys}.md`, `docs/differences_from_xonsh.toml` and its generated files, `project/architecture/decisions.md` (155, only if the build differs).
+
+
+### T27.2
+
+typing in the repl, when reaching the right side of the screen, it should wrap to the left side of the screen, not to after the prompt
+
+Currently:
+
+```
+my > super > duper > prompt $ echo aaaaaaaaaaaaaaaa bbbb |
+                              cccc dddd # but wanted:
+cccc dddd
+```
