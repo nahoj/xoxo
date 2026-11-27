@@ -1,0 +1,26 @@
+docs/differences_from_xonsh.g.html
+  h_37cf0ca79efab3 73
+docs/differences_from_xonsh.g.md
+  h_37cf0ca79efab3 57
+docs/differences_from_xonsh.toml
+  h_37cf0ca79efab3 152-160
+src/xoxo/cli.py
+  h_37cf0ca79efab3 10,79-80,106-114
+src/xoxo/runtime/xonsh_backend.py
+  h_37cf0ca79efab3 19,42-64,239
+tests/backend/test_xonsh_backend.py
+  h_37cf0ca79efab3 54-68
+tests/e2e/test_scripts.py
+  h_37cf0ca79efab3 31-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7ff9e773ee401c822a5df8baaf14603c82a35c8f",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
