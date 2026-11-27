@@ -1,0 +1,23 @@
+project/STATUS.md
+  s_9c6e4600c6fd9e::t_ecd99f6e34e9c4 9,24
+project/architecture/decisions.md
+  s_9c6e4600c6fd9e::t_8ad5d4b20840a8 1295-1311
+project/TASKS.md
+  s_9c6e4600c6fd9e::t_b55d96c9e94d40 10-11,57,59,61-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "853d517ccbed35818559e42b59bfbe8fc49b4dba",
+  "prompts": {},
+  "sessions": {
+    "s_9c6e4600c6fd9e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "608bdff4-2d25-47d2-b52a-a6357a695004",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
