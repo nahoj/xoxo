@@ -1,0 +1,39 @@
+tests/completion/contexts.py
+  s_9c6e4600c6fd9e::t_842c4f5e79c8a1 94,310-311,316-319,321
+  s_9c6e4600c6fd9e::t_30deda5d1fda91 66,68-69,72-74,86,312
+src/xoxo/completion/analyze.py
+  s_9c6e4600c6fd9e::t_b6ab06de72147f 45
+  s_9c6e4600c6fd9e::t_d0ab9fef06ec23 206-208,242,282-284,291-295
+  s_9c6e4600c6fd9e::t_e1fb3a3055163e 184
+  s_9c6e4600c6fd9e::t_360fd1a104cdd0 296
+src/xoxo/completion/quoting.py
+  s_9c6e4600c6fd9e::t_d0ab9fef06ec23 12-15,101,114-119,121,140-145,148,152-157,162-163,165,177,186-190,195-200,205-206,208-210,234,238
+tests/completion/test_quoting.py
+  s_9c6e4600c6fd9e::t_601f0caba471f0 15,170-172,174-175,177,273-282,286-295
+  s_9c6e4600c6fd9e::t_e1fb3a3055163e 173,176
+  s_9c6e4600c6fd9e::t_5debe0ef5058ef 284-285
+  s_9c6e4600c6fd9e::t_d264110ba1ab50 283
+  s_9c6e4600c6fd9e::t_d2eb76a02c1338 296-297
+project/TASKS.md
+  s_9c6e4600c6fd9e::t_e1fb3a3055163e 51
+src/xoxo/completion/contexts.py
+  s_9c6e4600c6fd9e::t_d0ab9fef06ec23 66-67
+project/STATUS.md
+  s_9c6e4600c6fd9e::t_56b71eb828261c 7,21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9f4cc59dd8bbaeb9dcd47f2112cf5087328e58aa",
+  "prompts": {},
+  "sessions": {
+    "s_9c6e4600c6fd9e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "608bdff4-2d25-47d2-b52a-a6357a695004",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
