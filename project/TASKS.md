@@ -113,3 +113,18 @@ How it differs from the p-strings (T25.3, decision 152), in short: a p-string is
   - `project/architecture/decisions.md`: in 14, the rule covers the g prefixes (`echo g"x"`, decision 154); in 148, after "backquote globs": "(`g"…"` instead: decision 154)"; in 150, "a `glob()` helper … for P" gets "(superseded by decision 154)". Decision 154 itself is written; correct it where the build differs.
 - **Done**: `tests/test_docs.py` passes (generated files current); every example of the new subsection run once by hand (`uv run env HOME=… xoxo -c …`, a temp dir) gives what the page says.
 - **Files**: `docs/{language_reference,language,glossary}.md`, `docs/differences_from_xonsh.toml` and its generated files, `project/architecture/decisions.md`.
+
+
+
+### T27
+
+after an openings such as $( @( etc followed by enter, the next line(s) should be indented)
+
+ex:
+
+echo @(
+    2+2
+)
+
+
+
