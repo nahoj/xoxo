@@ -1,0 +1,31 @@
+project/skills/xoxo-syntax-compiler/SKILL.md
+  s_f07f6690de84c8::t_539c68b6116702 14,25
+project/STATUS.md
+  s_f07f6690de84c8::t_ae813df48a1fc0 5,18,22
+project/skills/xoxo-review/SKILL.md
+  s_f07f6690de84c8::t_1bbe388e04d22e 13,15-16
+project/TASKS.md
+  s_f07f6690de84c8::t_ae41339f0b9d46 10,35,38
+project/skills/xoxo-runtime/SKILL.md
+  s_f07f6690de84c8::t_c7dae90ae758c5 8
+.claude/workflows/xoxo-milestones.js
+  s_f07f6690de84c8::t_1f2458939c27b3 3-4,6-13,18-24,26-43,45,50-51,54-55,58-81,88-90,93,96-97,99-111,117,121,134,142,144,154-158,160,163,166,168-169,172,175,178-181,183,189-192,194-241,244-249,251-261,263,266-269,272-281,284-352,355,360,363-364,372,381-384,391,396-452,458-462,464-473,478-480,486-488,492-499,503-517
+project/skills/xoxo-perf/SKILL.md
+  s_f07f6690de84c8::t_dd7503010998a1 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5b77602649d7985d8d7fa965f40c581efc0a4775",
+  "prompts": {},
+  "sessions": {
+    "s_f07f6690de84c8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf082a55-df80-4c53-ad08-d2b65cd3fc9c",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
