@@ -503,7 +503,7 @@ Examples:
     d = "src"; print(g"@(d)/*.py")
     echo @(g"*.py")
 
-A g-string is an expression, never a pattern: `case g"x":` is an error, "a xoxo form cannot be used here", as is `os.g"x"` (an attribute name). Two strings next to each other on a line (`g"a" "b"`, `"a" g"b"`, `g"a" g"b"`) it is an error, "a g-string cannot be joined to another string": join lists with `+` (`g"*.py" + g"*.md"`). The value is a plain `list`, with none of xonsh's `.sorted()` or `.files()`. `differences_from_xonsh.g.md` lists the differences from xonsh.
+A g-string is an expression, never a pattern: `case g"x":` is an error, "a xoxo form cannot be used here", as is `os.g"x"` (an attribute name). Two strings next to each other on a line (`g"a" "b"`, `"a" g"b"`, `g"a" g"b"`) are an error, "a g-string cannot be joined to another string": join lists with `+` (`g"*.py" + g"*.md"`). The value is a plain `list`, with none of xonsh's `.sorted()` or `.files()`. `differences_from_xonsh.g.md` lists the differences from xonsh.
 
 ### The function side of `|>` and `<|`
 

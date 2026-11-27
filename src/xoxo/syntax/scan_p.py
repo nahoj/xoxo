@@ -38,7 +38,7 @@ _ASSIGNMENT_OPERATORS = frozenset(
      "<<=", ":="}
 )  # fmt: skip
 _FORM = re.compile(
-    r"\$|!\[|!\(|@\.|(?<!\w)(?:[rRfF]{0,2}p[rRfF]{0,2}|[fFgp]{1,3})[\"']"
+    r"\$|!\[|!\(|@\.|(?<!\w)(?:[rRfF]{0,2}p[rRfF]{0,2}|[fF]?g[fF]?p?[fF]?|[fF]?p[fF]?g[fF]?)[\"']"
 )  # the start of a xoxo form (a p-string, a g-string) inside an f-string field
 _CLOSERS = {"(": ")", "[": "]", "{": "}"}
 # Previous tokens after which a line ends without ending the P statement. (A line
