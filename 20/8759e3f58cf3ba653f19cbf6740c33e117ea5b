@@ -1,0 +1,21 @@
+src/xoxo/runtime/xonsh_jobtable.py
+  s_360cc889ad50d6::t_34fa5205a71ac8 85-86,88-92,100-108,118-123
+tests/backend/test_xonsh_backend.py
+  s_360cc889ad50d6::t_892d67d8af81c9 807-843
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "208759e3f58cf3ba653f19cbf6740c33e117ea5b",
+  "prompts": {},
+  "sessions": {
+    "s_360cc889ad50d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "86de334d-efcd-4b64-8a5a-37e03a912447",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
