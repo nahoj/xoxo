@@ -51,6 +51,13 @@ The rows are tried in this order:
 
 **Keywords.** The list is fixed by xoxo, not taken from the running interpreter, so that the meaning of a script does not change with the Python version: `False` `None` `True` `and` `as` `assert` `async` `await` `break` `case` `class` `continue` `def` `del` `elif` `else` `except` `finally` `for` `from` `global` `if` `import` `in` `is` `lambda` `match` `nonlocal` `not` `or` `pass` `raise` `return` `try` `type` `while` `with` `yield`. A command with one of these names is run with `$ `. Outside the start of a statement, Python keywords mean nothing in U.
 
+    ls -la                    # U: the default at top level
+    x = 5                     # P: an assignment
+    $EDITOR = "vim"           # P: an assignment
+    print(x)                  # P: a `(` in the first word
+    import os                 # P: a keyword
+    echo user@host HEAD@{1}   # U: `@` is special only in `@(`
+
 ### The default mode
 
 The default mode is **U at top level** and **P inside a block** (including function bodies). `$ ` and `@ ` are valid everywhere, so marked code can be moved in and out of blocks unchanged.
@@ -72,9 +79,20 @@ A U statement is a list (see Expressions). `$ L` as a statement is the same as `
 
 A decorator line starts with `@` immediately followed by a name, and ends after the decorator expression, as in Python. The expression may itself start with `@.`: `@@.imp.functools.cache` is the decorator `@.imp.functools.cache` (`@@` alone on the first line of a file is still the default switch). `@name` followed by more text on the same line is an error: it is how xonsh writes its decorator aliases (`@thread cmd`, `@json curl …`), which xoxo does not have; the hint gives the xoxo form (a value pipe such as `curl … |> json.loads`, or nothing for `@thread` and `@unthread`, since capture behaviour is fixed). In U mode, a statement starting with `@(` is a command; decorators of the form `@(expr)` are only available where the default mode is P.
 
+    @functools.cache
+    def f(x): ...
+    @@.imp.functools.cache    # the decorator `@.imp.functools.cache`
+    def g(x): ...
+    @thread ls                # error: xonsh's decorator alias
+
 ### Statements without effect
 
 In P, an expression statement must have an effect: a call, `await`, `yield`, a U form, a value pipe, a string (docstring) or `...`. Anything else is a compile error with a hint. This catches shell text that is also valid Python, such as `make`, `ls -la` (`ls - la`) or `wc -l @(f)` (`wc - (l @ f)`) in a block. At the top level of the interactive shell, expression statements are displayed and the rule does not apply.
+
+    for f in files:
+        wc -l @(f)            # error, hint: prefix with `$ `
+        $ wc -l @(f)          # a command
+        print(f)              # a call
 
 ### One-line blocks
 
@@ -192,6 +210,9 @@ Lexical details:
 - `|$` is the operator only when followed by whitespace. `ls |$PAGER` is a pipe into the command named by `$PAGER`.
 - `<|` is not valid in bash nor in Python, so it needs no rule.
 
+    ls |$PAGER                # a pipe into the command named by $PAGER
+    echo hi |$ cat            # the operator: followed by a blank
+
 Restrictions:
 
 - A statement made only of `NAME=value` is an error (use `$NAME = …`), so that a Python assignment typed without spaces does not silently become an environment variable.
@@ -199,6 +220,10 @@ Restrictions:
 - A pipeline that receives stdin twice (`x |$ a <| y`, `x |$ a < file`) is an error.
 - A group is a whole pipeline: `( a; b ) | c` is an error.
 - `<(`, `>(` and backquotes are reserved in U.
+
+    x=3                       # error: use `$x = "3"`, or `x = 3` for Python
+    ( a; b ) | c              # error: a group is a whole pipeline
+    echo `ls`                 # error: backquotes are reserved, the hint is `$(ls)`
 
 ### Evaluation and wiring
 
@@ -218,6 +243,10 @@ For each pipeline the wiring is read from the text:
   - inherited, unless `|&` or a capture flag
 
 Redirections written in a command override this wiring for that command.
+
+    cd src && ls *.py                 # the glob is expanded after the `cd`
+    ls |> .splitlines() |> len        # stdout of `ls` is captured as text
+    echo hi |& cat                    # stderr goes into the pipe too
 
 ### Lists in command position
 
@@ -271,6 +300,11 @@ In a U word, `$(L)` gives the same value, converted to arguments, and `@(X)` is 
 `&` ends a statement like `;` does. The statement is then evaluated as a whole in the background and must end in a U stage. To keep the job as a value, use `!(p)`: `j = !(make)`, then `j.wait()` gives its `Result`. `&` inside `$(…)`, `![…]` or `!(…)` is an error.
 
 A `Job` is not a `Result`: its truth value and the `Result` attributes (`.returncode`, `.out`, …) are errors whose hint is `.wait()` or `![…]`, so that no wait is hidden in an attribute access.
+
+    sleep 30 &                # the shell says when it ends
+    j = !(make)               # a Job
+    @ j.wait()                # a Result, once make has ended
+    j.returncode              # error: use `.wait().returncode`, or `![…]` to run and wait
 
 ### Capture flags
 
@@ -350,6 +384,12 @@ A glob in command position is an error. `#` at the start of a word begins a comm
 
 `$NAME` is never split. A variable holding a command with arguments (`EDITOR="code -w"`) is used as `@(shlex.split($EDITOR)) file`.
 
+    echo foo\ bar \* \$HOME      # prints foo bar * $HOME
+    echo ${HOME}x ${NOPE:-d}  # the value then x; d
+    echo ~/src --prefix=~/x   # the home directory twice
+    echo {a,b}{1,2} f{,.bak}  # prints a1 a2 b1 b2 f f.bak
+    echo $((1 + 2))           # error, hint: `@(1 + 2)`
+
 ### Strings
 
 - `'…'`: literal: no escapes, no substitution
@@ -359,6 +399,11 @@ A glob in command position is an error. `#` at the start of a word begins a comm
 One-quote strings may also span lines. Single quotes stay literal as in bash because programs passed as arguments (`jq`, `awk`, `sed`, regexes) rely on it. Double quotes follow bash for the same reason: `"\bfoo"`, `"\d+"`, `"a\|b"` reach the program unchanged.
 
 Inside `$(…)` and `@(…)` within double quotes, scanning starts afresh, so quotes nest: `"$(git log -1 --format="%h")"`.
+
+    echo 'a $HOME' "a $HOME" "a\d" "a\$HOME"    # prints a $HOME, a /home/me, a\d, a$HOME
+    grep -E "\d+|\bfoo" f                       # the program gets \d+|\bfoo as typed
+    cat <<< """two
+    lines"""
 
 For C escapes or Python string semantics (f-strings), use `@("…\n")` or `@(f"…")`. A string prefix glued to a quote at the start of a word (`echo f"x"`, `echo p"x"`) is an error: the hint is ``use `@(f"…")` for a Python string``, and ``use `@(p"…")` for a path`` for a p prefix (``start the line with `@ ` for a path`` when the p-string starts the line: `@ p"~/a" / "b" |> print`).
 
@@ -379,6 +424,12 @@ Brace expansion follows bash, as the `bracex` library implements it. An unquoted
 
 Each word that brace expansion gives then goes through steps 2–4 on its own: `~` starts a word again (`{~,/tmp}/x`), and only the words that hold a glob are globbed. In a word without braces each glob needs a match, an `@(list)` alternative included. In a word with a brace expansion a glob with no match is dropped (`*.{py,md}` with `a.py` and no `.md` file gives `a.py`), and the word is an error only when none of its globs matches (`*.{zz,yy}`: "no match for '*.zz', '*.yy'"; a quoted or glob-free alternative does not count). With `config.failglob = False`, a glob with no match is passed as typed, as in bash and xonsh (`*.{py,md}` gives `a.py *.md`, in the order of the alternatives). A brace expansion is an error in command position (as a glob) and as a redirection target (a target is one word); in the value of `NAME=value` before a command it is literal, as in bash.
 
+    echo {5..1} {01..03} {1..10..4} {a..e}     # 5 4 3 2 1, 01 02 03, 1 5 9, a b c d e
+    echo {x{a,b}} \{a,b                        # {xa} {xb}, then {a,b}
+    echo @(names).txt                          # names = ["a", "b"]: a.txt b.txt
+    echo *.{py,zz}                             # only the .py files: the `*.zz` is dropped
+    ls *.{zz,yy}                               # error: no match for '*.zz', '*.yy'
+
 ### Redirections
 
 - `< word`: stdin from a file
@@ -391,6 +442,12 @@ Each word that brace expansion gives then goes through steps 2–4 on its own: `
 Every redirection operator has a target, which must expand to exactly one string. There are no heredocs: use a triple-quoted string with `<<<`, or `<|`.
 
 xonsh's named redirections are errors whose hint gives the bash spelling: a word that is exactly `o`, `e`, `a`, `out`, `err` or `all` directly followed by `>` or `>>` (`cmd e> f` becomes `cmd 2> f`), and the words made of two of these names around `>` or `>&` (`e>o`, `err>out`, `o>&e` become `2>&1`, `1>&2`). Bash reads `e> f` as the argument `e` with stdout into `f`; nobody writes that on purpose, and `echo e >f` or `echo 'e'>f` still say it.
+
+    make > log 2>&1           # both streams to a file
+    sort < in.txt >> out.txt
+    echo a 1>&2               # to stderr
+    cmd e> f                  # error, hint: `2>`
+    cat <<< "one line"
 
 ## Aliases
 
@@ -417,6 +474,14 @@ A **list alias** (`aliases["ll"] = ["ls", "-la"]`) is a command alias whose word
 
 `alias NAME=TEXT…` defines string aliases. `alias` and `alias -p` print every alias that is not a builtin as `alias NAME='TEXT'` lines, `alias NAME…` prints those, `unalias NAME…` removes them. A bad text prints its error and gives status 1; the other arguments are still done.
 
+    alias ll='ls -la'
+    alias psg='ps aux | grep'
+    alias up='cd .. && ls'
+    ll src | less             # ls -la src | less
+    psg ssh | wc -l           # ps aux | grep ssh | wc -l
+    up                        # a group: the `cd` stays
+    aliases["ll"] = ["ls", "-la"]     # a list alias: the words are literal
+
 ### Function aliases
 
 A function alias (`aliases["f"] = f`, `@aliases.register("f")`) follows xonsh's protocol: `f` takes any of `args`, `stdin`, `stdout`, `stderr`, `spec`, `stack`, … and returns `None`, a status, a string for stdout, or `(out, err[, status])`.
@@ -424,6 +489,12 @@ A function alias (`aliases["f"] = f`, `@aliases.register("f")`) follows xonsh's 
 When the command is the whole pipeline (`f a`, `f > log`, `$(f)`, `![-o f]`, `x |$ f`), `f` is called in the current context like a group. Its `print`, its commands and the programs they start have the destination and the terminal. `stdout` and `stderr` are `sys.stdout` and `sys.stderr`, `stdin` is `sys.stdin` when the command's stdin is redirected (else `None`), `spec` and `stack` are `None`, and an exception propagates as from a call.
 
 As a stage of a pipeline, in `!(…)` or with `&`, it runs in xonsh's thread with the stage's streams as `stdin`/`stdout`/`stderr`. The commands it runs inherit the shell's streams, not the stage's. An exception is reported and gives status 1.
+
+    def hello(args, stdin=None):
+        print("hello", *args)
+    aliases["hello"] = hello
+    hello a b                 # prints hello a b
+    hello a b | tr a-z A-Z    # a stage of a pipeline: xonsh's thread
 
 ## The Python side
 
@@ -445,6 +516,11 @@ P is Python (the version of the running interpreter) plus the operators above an
 A top-level statement whose root is P (an assignment, `if`, `def`, `print($?)`, an expression) that ends without an exception sets `$?` to `<returncode=0>` once it has ended, so `false` then `print($?)` prints the failure and only then resets it. A statement of commands (a list, `$ L`, `![L]`) leaves `$?` as it set it, and an exception keeps the failure. A script whose last statement is P exits 0. This also holds when the statement ran commands that did not raise: `r = ![false]`, `if $ false: pass` and a `try` that caught a failed `$(…)` give 0, where bash's rule would give 1 for the first. `x = $(false)` raises (see Evaluation details), so it keeps the failure.
 
 In P, `@` and `@=` after an operand are Python's matrix multiplication.
+
+    if $?: print("ok")        # success
+    ok = $?.returncode == 0   # not `$? == 0`, a TypeError
+    $PATH.append("/opt/bin")  # $PATH is a list
+    $EDITOR = "vim"; del $EDITOR
 
 ### Path strings
 
@@ -534,11 +610,18 @@ A failed command left of `|>` or `|$` raises `CommandError`, like `$(…)`.
 
 `x => expr` and `(x, y) => expr` are meant to be `lambda x: expr` and `lambda x, y: expr`. They are not built: the scanner reports "arrow lambdas: not implemented yet". Use `lambda`.
 
+    f = x => x + 1            # error: arrow lambdas: not implemented yet
+    f = lambda x: x + 1       # use this
+
 ### Not included
 
 From Coconut: partial application `f$(x)` and iterator slicing `x$[a:b]` (they collide with `$(` and `$[`), starred and none-aware pipes, composition `..`, none-aware operators, implicit lambdas `(=> _ + 1)`, implicit application `f x`, operator functions, pattern matching, `data`, `where`, tail call optimization.
 
 From xonsh: `$[…]` is an error (use `cmd` or `$ cmd`); `@$(…)` is an error whose hint gives `@($(…).split())`; `${expr}`, macros, `?`/`??` help suffixes, backquote globs (write `g"…"`, see Glob strings), `and`/`or` between commands, decorator aliases, the `e>o` family of redirections, and extended globs (`*.@(py|md)`: `@(` is always Python; use braces or one glob per pattern). `! (…)` with a space is a negated group. `differences_from_xonsh.g.md` lists every difference from xonsh that a user can see.
+
+    $[ls]                     # error: write `ls` or `$ ls`
+    @$(ls)                    # error: write `@($(ls).split())`
+    ls *.@(py|md)             # error: write `*.{py,md}`
 
 ### The session object `@.`
 
@@ -554,6 +637,11 @@ From xonsh: `$[…]` is an error (use `cmd` or `$ cmd`); `@$(…)` is an error w
 Any other attribute is an `AttributeError` that names the three; for xonsh's own (`ctx`, `shell`, `execer`, `history`, `aliases`, `builtins`, `commands_cache`, …) it also says that xoxo does not expose xonsh's session.
 
 After an operand `@` is the matrix product (`a @.5` is `a @ 0.5`, as in Python). A statement that starts with `@.` is P. In a word `@` is a plain character, except in `@(`: `echo @.env` prints `@.env`; in `"…"` nothing changes.
+
+    @.env["X"] = "1"
+    with @.env.swap(LC_ALL="C"): $ sort f
+    print(@.imp.os.path.join("a", "b"))   # prints a/b
+    print(@.lastcmd)                      # the object that `$?` is
 
 ## Where things end
 
@@ -615,9 +703,18 @@ This is the conversion of `$(…)` and `@(…)` in a word, and of the value of a
 
 Inside `"…"` a value is one piece of text and a list is an error.
 
+    echo @("a b") @(["c", "d e"]) @(3) @(Path("/tmp"))    # five arguments: a b, c, d e, 3, /tmp
+    echo @(None)              # error: cannot use a None as an argument
+    echo @(a == b)            # error: a bool
+    echo "n = @(n)"           # one piece of text
+
 ### Captured output to a Python value
 
 Decoded as UTF-8, with undecodable bytes kept as surrogate escapes; all trailing newlines are removed. The `.out` and `.err` of a `Result` are decoded the same way but not stripped.
+
+    x = $(echo a; echo b)     # 'a\nb'
+    r = ![-o echo a]
+    r.out                     # 'a\n'
 
 ### Python value to stdin
 
@@ -634,6 +731,10 @@ This is the conversion of the left side of `|$` and the right side of `<|`.
 
 When the left side of `|$` is a pipeline, the value is its captured stdout. The newline rule makes `ls |> it.upper() |$ wc -l` count every line, as `<<<` does in bash.
 
+    @ "hi" |$ cat             # prints hi
+    @ ["a", "b"] |$ cat       # prints a, b
+    @ 3 |$ cat                # error: cannot send a int to stdin
+
 ## Evaluation details
 
 ### Truth
@@ -642,12 +743,21 @@ When the left side of `|$` is a pipeline, the value is its captured stdout. The 
 - `&&` and `||` are Python's `and` and `or`: a P operand counts by its Python truth value, so `None` is false. Their value is the value of the last operand evaluated.
 - A Python exception is not a failure: it propagates and aborts the statement.
 
+    if $ test -d build: print("yes")
+    make && @ notify("built")             # a P operand after `&&`
+    print(None or 3)                      # prints 3
+
 ### Failure of a command
 
 - Never raise: `![…]`, `Job.wait()`, `$ L` used as a value, `! p`, and an operand of `&&` or `||` that is not the last one evaluated (`false && x`, `true || x`). Their value is the `Result`.
 - Always raise `CommandError`, which carries the `Result`: `$(L)` whose value is a failed `Result`; a failed pipeline left of `|>` or `|$`.
 - A statement of commands whose last command fails: in a script, a block or a function it raises, as bash's `set -e` does, decided by reading the line (`true && false` raises, `false && true` does not, `false || false` does). At the prompt it never raises: it sets `$?`, which the prompt can show.
 - A command that does not exist is a `Result` with status 127. An error in expanding a word is an exception.
+
+    false && true; echo $?    # prints 1, and nothing is raised
+    r = ![false]              # a Result, nothing raised
+    x = $(false)              # raises CommandError
+    nosuch                    # xoxo: nosuch: command not found, status 127
 
 ### Display
 
@@ -666,3 +776,10 @@ A `Result` displays compactly: `<returncode=0>`, `<returncode=1 err='…'>`.
 - U text continues on the next line after a trailing `|`, `|&`, `|>`, `|$`, `<|`, `&&`, `||` or backslash, and inside an unclosed quote, `$(`, `${ `, `![`, `!(`, `@(`, group (`( … )`, `{ … }`) or bracket of a word (`[`, `{`). A comment may end a line that goes on (`ls | # c`).
 - P follows Python's rules, plus continuation after the same trailing operators (except `|`).
 - Blocks use Python's indentation rules; continuation lines are exempt. After a line of nested headers, an indented block belongs to the innermost one and is indented past its column (see One-line blocks).
+
+    echo a#b                  # prints a#b
+    echo a # a comment
+    ls |                      # continues on the next line
+        wc -l
+    echo "two
+    lines"

@@ -15,3 +15,11 @@ Every key xoxo binds or changes. The prompt is prompt_toolkit's, so its emacs ke
 | Enter in ^R | Ends the search and acts as Enter on the line found: a complete line runs. |
 | ^C | Clears the line. In a running command, interrupts it. |
 | ^D | Leaves, on an empty line. With stopped jobs it warns once; a second ^D leaves. |
+
+For example:
+
+    ls |⏎                     # Enter: the input is not finished, so a new line
+    wc -l⏎                    # Enter: whole, it runs `ls | wc -l`
+    if a: x()⇧⏎               # Shift+Enter: a new line, whatever the input
+    else: y()⌥⏎               # Alt+Enter: runs both lines
+    git st⇥                   # Tab: completes (a menu when there are several)

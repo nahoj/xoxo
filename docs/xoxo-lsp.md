@@ -20,6 +20,14 @@ The server speaks stdio only; clients usually add `--stdio`, which is accepted.
 - Completion: commands, paths, variables, Python names and attributes, and carapace and jedi as at the prompt. Typing `-` opens it, so `ls -` lists the short and long options and `ls --` the long ones.
 - Not yet: hover, go to definition, references, symbols, signature help, formatting.
 
+For this file:
+
+    for f in os.listdir("."):
+        $ ls -la @(f) | grep py   # `ls` and `grep` commands, `@(` a macro, `|` an operator
+    echo (a                       # a diagnostic at once: `(` inside a word, with the hint
+
+typing `ls -` completes to the options of `ls` (carapace), and `os.pa` to `os.path`.
+
 ## What it does not know
 
 - The rc file and the aliases it defines: completion knows the aliases of a shell without an rc file.

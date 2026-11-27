@@ -25,6 +25,12 @@ Shift+Enter needs the same terminal support as in xonsh: see its [keyboard short
     for f in files:⏎
         $ wc -l @(f)⏎⏎
 
+    ls |⏎                     # unfinished: a new line, not a run
+    wc -l⏎                    # whole: it runs `ls | wc -l`
+    echo a b⏎                 # with the cursor after `echo`: it still runs the whole line
+    x = [1,⏎                  # an open bracket: a new line
+    2]⏎
+
 ## History
 
 ### The history file
@@ -73,6 +79,11 @@ The prompt also fires three of xonsh's events: `on_precommand` (`cmd`, the input
 
 Command names, paths (also after `--opt=`), `$VARIABLES`, `~user`, capture flags, and Python names and attributes of what you defined or imported. Arguments of commands come from [carapace](https://carapace.sh) when it is installed. A prefix with no uppercase letter also matches other cases (`readme` finds `README.md`, after the exact matches); one with an uppercase letter matches exactly. When a completion has nothing to offer, the bottom line says why until the next key.
 
+    ls ~/.con⇥                # ~/.config/
+    echo $HO⇥                 # $HOME
+    @ os.pa⇥                  # os.path (after `import os`)
+    readme⇥                   # README.md, when no `readme` file exists
+
 In a brace word, Tab completes the alternative under the cursor: `ls src/{co⇥` lists `common/` and `compiler/`, `cp src/{main.py,ut⇥` the names that start with `ut`, and only that alternative is written (a file gets no space: the brace is still open; a name with a comma is quoted). After a closed group (`ls {a,b}/fo⇥`) there is nothing to offer and the bottom line says "paths: not completed after a closed `{…}`".
 
 ### What each position offers
@@ -96,15 +107,30 @@ The position comes from the text before the cursor, with no guessing and nothing
 - after `!(…).`
   - `Job` attributes
 
+    gi⇥                       # a command name: git, gio, …
+    git checkout ma⇥          # an argument: carapace lists the branches
+    $(-⇥                      # the capture flags
+    $(ls).sp⇥                 # `str` attributes: split, splitlines, …
+    !(sleep 1).wa⇥            # `Job` attributes: wait
+
 ### Python completion after calls
 
 After a call, a subscript or a literal (`Path(p).re`, `rows[0].pa`, `$(ls).split()[0].st`) the attributes come from [jedi](https://github.com/davidhalter/jedi). It reads the source and the declared types of what you defined or imported and never runs your objects. It loads after the first prompt, in a thread, and keeps its cache in `$XDG_CACHE_HOME/xoxo/jedi`. `config.jedi = False` turns it off.
+
+    from pathlib import Path
+    Path("a").with_⇥          # with_name, with_stem, with_suffix, …
+    rows = $(ls).split()
+    rows[0].upp⇥              # upper
 
 ## Display
 
 ### Highlighting
 
 The line is colored as you type, by what it is: Unix command, word, string, variable, Python keyword, name, number, operators. The coloring shows how xoxo reads the line, not whether a command exists. `config.highlight` and `config.style` change it ([config.md](config.md)).
+
+    echo "a $HOME" | wc -l     # command `echo`, string, variable, pipe, command `wc`
+    x = [n for n in range(3)]  # Python: names, keywords, numbers
+    config.highlight = False   # in the rc file: plain text
 
 ## Jobs
 
@@ -118,3 +144,7 @@ The line is colored as you type, by what it is: Unix command, word, string, vari
     [1]+  Running                 sleep 30 &
     fg %1
     sleep 30
+
+    sleep 30⏎
+    ^Z                        # stops it, the prompt comes back
+    bg %1                     # it runs in the background

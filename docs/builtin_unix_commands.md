@@ -13,13 +13,22 @@ A builtin in xoxo is an entry of xonsh's alias table, so it is a command like an
 
 Like [the bash builtin](https://www.gnu.org/software/bash/manual/html_node/Bash-Builtins.html#index-alias), with xoxo's reading of the text ([language reference](language_reference.md#aliases)): `alias NAME=TEXT…` is `aliases[NAME] = TEXT`, a string alias that is xoxo U text compiled at once. A bad text prints its error (named `<alias NAME>`), the other arguments are still defined, and the status is 1. `alias` and `alias -p` print every alias that is not a builtin, sorted, as `alias NAME='TEXT'` lines that `source-xoxo` reads back (a function alias is a comment line); `alias NAME…` prints those, and `alias: NAME: not found` (status 1) for the others. A name may not hold a blank, a quote, `$`, `/`, `=`, a backtick or one of `|&;<>()[]{}`. Other options are status 2. A trailing blank in the text means nothing (bash: the next word is looked up as an alias too).
 
+    alias ll='ls -la'         # defines it
+    alias ll                  # prints alias ll='ls -la'
+    alias nope                # alias: nope: not found, status 1
+
 ### `bg`
 
 xoxo's, replacing xonsh's (https://xon.sh/aliases.html#bg): bash's line `[1]+ cmd &`; `%N`, `%+`, `%%`, `%-` are accepted.
 
+    bg %1                     # resumes the stopped job 1 in the background
+
 ### `cd`
 
 xonsh's, wrapped (https://xon.sh/aliases.html#cd). `cd -` prints the directory, as bash; before any `cd` it says `cd: OLDPWD not set` with status 1 (xonsh stays in place). `$PWD` follows the real directory: after a bare `os.chdir` (a Python statement, a function alias), xoxo sets it from the real one when it reads `$PWD` (a word, or Python code reading `$NAME`), before it starts a command, at the next prompt, and in `cd`, `pushd`, `popd` and `dirs`, unless it already names the same directory (it keeps its symlinks). `on_chdir` is not fired for that. So an assignment of another directory does not last: `$PWD = "/x"` then `echo $PWD` prints the real directory (bash prints `/x` until the next `cd`). `$CDPATH`, `$AUTO_PUSHD` and the other settings are xonsh's.
+
+    cd /tmp; cd /; cd -       # the last one prints /tmp
+    cd /nosuch                # an error, status 1
 
 ### `command`
 
@@ -29,13 +38,21 @@ Like [the bash builtin](https://www.gnu.org/software/bash/manual/html_node/Bash-
 
 `-p` and the other options are errors (status 2).
 
+    command -v cd ls          # cd, then ls's path (or `alias ls='…'`)
+    command -V cd             # cd is a shell builtin
+    command ls                # runs ls itself, whatever alias `ls` is
+
 ### `dirs`
 
 [Xonsh builtin](https://xon.sh/aliases.html#dirs).
 
+    pushd /tmp; dirs          # prints /tmp and the previous directory
+
 ### `disown`
 
 [Xonsh builtin](https://xon.sh/aliases.html#disown). It takes a plain number: `disown 1` works, `disown %1` is an error (`fg` and `bg` accept `%1`).
+
+    sleep 30 &; disown 1      # the shell forgets job 1
 
 ### `EOF`
 
@@ -49,9 +66,15 @@ Like [the bash builtin](https://www.gnu.org/software/bash/manual/html_node/Bash-
 
 [Xonsh builtin](https://xon.sh/aliases.html#exit-quit-eof). `exit 3` ends with status 3.
 
+    exit 3                    # the shell ends with status 3
+    exit                      # with the status of the last command
+
 ### `fg`
 
 xoxo's, replacing xonsh's (https://xon.sh/aliases.html#fg): it prints the command, gives the job's status (130 after ^C, 148 if stopped again); `fg: %9: no such job`.
+
+    fg %1                     # prints the job's command and waits for it
+    fg %9                     # fg: %9: no such job
 
 ### `grep`, `egrep`, `fgrep`
 
@@ -60,6 +83,9 @@ xoxo's, replacing xonsh's (https://xon.sh/aliases.html#fg): it prints the comman
 ### `jobs`
 
 xoxo's, replacing xonsh's (https://xon.sh/aliases.html#id3): one bash line per job, `[1]+  Stopped                 sleep 30`, oldest first.
+
+    sleep 30 &
+    jobs                      # [1]+  Running                 sleep 30 &
 
 ### `ls`
 
@@ -89,6 +115,8 @@ All of them take effect at once.
 
 [Xonsh builtin](https://xon.sh/aliases.html#showcmd). It prints the words the command receives, so it is a way to see what a glob or `$VAR` became.
 
+    showcmd echo *.py "a b" $HOME     # ['echo', 'a.py', 'b.py', 'a b', '/home/me']
+
 ### `source`
 
 Execute the contents of shell files in a supported language in the current context.
@@ -103,11 +131,18 @@ The output of the executed code is shown.
 
 Contrary to Bash and Xonsh, `source` does not accept arguments for the scripts being executed, nor bare code to execute, as arguments.
 
+    source ~/.config/xoxo/aliases.xo      # xoxo
+    source env.sh                         # bash: its variables and aliases come back
+    source .venv/bin/activate.xsh         # xonsh
+
 ### `source-foreign`, `source-bash`, `source-sh`, `source-zsh`
 
 [Xonsh builtins](https://xon.sh/aliases.html#source-foreign) that execute shell files or bare code with another interpreter, then extract its environment and aliases back into the current environment.
 
 Note: These commands don't show the output of executed code by default. It can be enabled with `--show-output`.
+
+    source-bash ~/.profile.d/paths.sh
+    source-bash --show-output setup.sh    # also prints what it printed
 
 ### `source-xonsh`
 
@@ -119,6 +154,8 @@ Note: This command interprets arguments either as files to execute, or as argume
 
 Execute the contents of xoxo files in the current context. `source-xoxo FILES` executes the given files in order; the first that fails stops the others.
 
+    source-xoxo a.xo b.xo     # b.xo does not run if a.xo fails
+
 ### `trace`
 
 [Xonsh builtin](https://xon.sh/aliases.html#trace). Similar to `set -o xtrace` in bash.
@@ -127,9 +164,14 @@ Execute the contents of xoxo files in the current context. `source-xoxo FILES` e
 
 `unalias NAME…` removes each alias. An unknown name is `unalias: NAME: not found`, a builtin (`cd`, `source`, …) is `unalias: NAME: a builtin` (`del aliases["cd"]` still works in Python), both status 1 with the other names still removed. `-a` and other options are status 2: `-a` would remove the builtins, which are entries of the same table.
 
+    unalias ll                # removes it
+    unalias cd                # unalias: cd: a builtin, status 1
+
 ### `which`
 
 Xonsh builtin (no doc). It knows aliases, but for a builtin it prints the Python object (`xonsh.aliases.FuncAlias({'name': 'cd', …})`); `command -v NAME` is the readable answer.
+
+    which ls                  # ls --color=auto -v, when ls is an alias
 
 ### `xcontext`
 

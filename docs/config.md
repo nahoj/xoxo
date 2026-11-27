@@ -30,6 +30,15 @@ The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`
 | `dotglob` | `bool`, `False` | Globs also match names that start with `.` (never `.` and `..`). |
 | `nocaseglob` | `bool`, `False` | Globs ignore case. |
 
+In an rc file:
+
+    config.prompt = lambda: f"{Path.cwd().name} $ "      # a function: called for each prompt
+    config.completion_timeout = 5.0       # a slow carapace completer gets 5 seconds
+    config.carapace = False               # paths only after a command's name
+    config.before_command.append(lambda text: print("run:", text.strip()))
+    config.dotglob = True                 # `echo *` lists .gitignore too
+    config.globfollow = False             # `**` does not follow symbolic links, as bash
+
 The `bool` fields can be read and set with the builtin [`shopt`](builtin_unix_commands.md#shopt).
 
     shopt -s dotglob
