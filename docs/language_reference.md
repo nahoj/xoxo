@@ -304,7 +304,7 @@ A `Job` is not a `Result`: its truth value and the `Result` attributes (`.return
     sleep 30 &                # the shell says when it ends
     j = !(make)               # a Job
     @ j.wait()                # a Result, once make has ended
-    j.returncode              # error: use `.wait().returncode`, or `![…]` to run and wait
+    print(j.returncode)       # error: use `.wait().returncode`, or `![…]` to run and wait
 
 ### Capture flags
 
@@ -388,7 +388,7 @@ A glob in command position is an error. `#` at the start of a word begins a comm
     echo ${HOME}x ${NOPE:-d}  # the value then x; d
     echo ~/src --prefix=~/x   # the home directory twice
     echo {a,b}{1,2} f{,.bak}  # prints a1 a2 b1 b2 f f.bak
-    echo $((1 + 2))           # error, hint: `@(1 + 2)`
+    echo $((1 + 2))           # error, hint: arithmetic is Python's, `@(…)`
 
 ### Strings
 

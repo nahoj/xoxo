@@ -32,6 +32,7 @@ The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`
 
 In an rc file:
 
+    from pathlib import Path
     config.prompt = lambda: f"{Path.cwd().name} $ "      # a function: called for each prompt
     config.completion_timeout = 5.0       # a slow carapace completer gets 5 seconds
     config.carapace = False               # paths only after a command's name
