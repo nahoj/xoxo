@@ -1,33 +1,31 @@
 project/STATUS.md
   h_96cd7f7b70c4c3 19
-AGENTS.md
-  h_96cd7f7b70c4c3 10,12
-README.md
-  h_96cd7f7b70c4c3 44
-docs/README.md
-  h_96cd7f7b70c4c3 8
 docs/builtin_unix_commands.md
-  h_96cd7f7b70c4c3 201
-docs/differences_from_xonsh.g.md
-  h_96cd7f7b70c4c3 3
-docs/differences_from_xonsh.toml
-  h_96cd7f7b70c4c3 3
-project/ARCHITECTURE.md
-  h_96cd7f7b70c4c3 105,1535,1539-1540,1740
-project/SPEC.md
-  h_96cd7f7b70c4c3 478
-project/TASKS.md
-  h_96cd7f7b70c4c3 153
-project/architecture/decisions.md
-  h_96cd7f7b70c4c3 111
-src/xoxo/lsp/server.py
-  h_96cd7f7b70c4c3 16,41,157-184
-tests/lsp/test_options.py
-  h_96cd7f7b70c4c3 1-26
+  s_fc745fa6997bb0::t_92b896ea129f7e 201
+AGENTS.md
+  s_fc745fa6997bb0::t_92b896ea129f7e 10,12
 tests/test_docs.py
-  h_96cd7f7b70c4c3 103
+  s_fc745fa6997bb0::t_92b896ea129f7e 103
+project/architecture/decisions.md
+  s_fc745fa6997bb0::t_92b896ea129f7e 111
+docs/differences_from_xonsh.g.html
+  s_fc745fa6997bb0::t_92b896ea129f7e 1-171
+README.md
+  s_fc745fa6997bb0::t_92b896ea129f7e 44
+docs/differences_from_xonsh.g.md
+  s_fc745fa6997bb0::t_92b896ea129f7e 1-210
+docs/differences_from_xonsh.toml
+  s_fc745fa6997bb0::t_92b896ea129f7e 3
+project/ARCHITECTURE.md
+  s_fc745fa6997bb0::t_92b896ea129f7e 105,1535,1539-1540
+docs/README.md
+  s_fc745fa6997bb0::t_92b896ea129f7e 8
+project/TASKS.md
+  s_fc745fa6997bb0::t_92b896ea129f7e 153
 tools/gen_docs.py
-  h_96cd7f7b70c4c3 3,22,121,168,212,418-419
+  s_fc745fa6997bb0::t_92b896ea129f7e 3,22,121,168,212,418-419
+project/SPEC.md
+  s_fc745fa6997bb0::t_92b896ea129f7e 478
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -37,6 +35,16 @@ tools/gen_docs.py
   "humans": {
     "h_96cd7f7b70c4c3": {
       "author": "Johan Grande <nahoj@crans.org>"
+    }
+  },
+  "sessions": {
+    "s_fc745fa6997bb0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ef6bebf2-543f-4177-a397-c7c8ea2f58a9",
+        "model": "unknown"
+      },
+      "human_author": "Johan Grande <johan.grande@voltalis.com>"
     }
   }
 }

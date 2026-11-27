@@ -1,20 +1,20 @@
+project/architecture/decisions.md
+  s_cdba5016ef6c82::t_9e595c417219c5 122
+project/ARCHITECTURE.md
+  s_cdba5016ef6c82::t_9e595c417219c5 1190
+docs/differences_from_xonsh.toml
+  s_cdba5016ef6c82::t_9e595c417219c5 1001
 src/xoxo/interpreter/source_language.py
   s_cdba5016ef6c82::t_9e595c417219c5 4,37,68
-docs/differences_from_xonsh.g.html
-  s_cdba5016ef6c82::t_b7273322c7cd64 79
 tests/interpreter/test_execute.py
   s_cdba5016ef6c82::t_b7273322c7cd64 278,288
   s_cdba5016ef6c82::t_b0823aad4405f6 304,306,308,322
-tests/e2e/test_repl.py
-  s_cdba5016ef6c82::t_9e595c417219c5 544,547-548,551
-project/ARCHITECTURE.md
-  s_cdba5016ef6c82::t_9e595c417219c5 1190
-project/architecture/decisions.md
-  s_cdba5016ef6c82::t_9e595c417219c5 122
-docs/differences_from_xonsh.toml
-  s_cdba5016ef6c82::t_9e595c417219c5 1001
 docs/differences_from_xonsh.g.md
   s_cdba5016ef6c82::t_b7273322c7cd64 193
+docs/differences_from_xonsh.g.html
+  s_cdba5016ef6c82::t_b7273322c7cd64 79
+tests/e2e/test_repl.py
+  s_cdba5016ef6c82::t_9e595c417219c5 544,547-548,551
 ---
 {
   "schema_version": "authorship/3.0.0",
