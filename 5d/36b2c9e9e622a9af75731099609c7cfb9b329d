@@ -1,0 +1,28 @@
+src/xoxo/compiler/abi.py
+  s_9c6e4600c6fd9e::t_abd4533e9d21a8 14,45
+src/xoxo/runtime/expand.py
+  s_9c6e4600c6fd9e::t_abd4533e9d21a8 74-78,87-91,100,103-104,143,146-147,155-159
+tests/runtime/test_expand.py
+  s_9c6e4600c6fd9e::t_3a1a84c3d51a3d 524-593
+src/xoxo/runtime/ops.py
+  s_9c6e4600c6fd9e::t_abd4533e9d21a8 76-82
+  s_9c6e4600c6fd9e::t_1a0e77c1e6fbbe 75
+project/TASKS.md
+  s_9c6e4600c6fd9e::t_67ef2db3092b76 44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5d36b2c9e9e622a9af75731099609c7cfb9b329d",
+  "prompts": {},
+  "sessions": {
+    "s_9c6e4600c6fd9e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "608bdff4-2d25-47d2-b52a-a6357a695004",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
