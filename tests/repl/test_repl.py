@@ -1,6 +1,7 @@
 """Repl logic over a fake backend: what happens when a command is interrupted."""
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -8,7 +9,9 @@ from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.output import DummyOutput
 
 from tests.fakes import FakeBackend, FakeProc
+from xoxo.config import config
 from xoxo.repl.loop import Repl
+from xoxo.repl.prompt import continuation
 from xoxo.runtime import Session
 from xoxo.runtime.types import Command
 
@@ -93,3 +96,26 @@ def test_job_notices_are_printed_before_the_next_prompt(
     assert capfd.readouterr().err == (
         "[1] 1000\n[1]+  Done                    sleep 1\n"
     )
+
+
+@pytest.fixture
+def restore_config() -> Iterator[None]:
+    """``config`` is shared state."""
+    saved = replace(config)
+    yield
+    for name, value in vars(saved).items():
+        setattr(config, name, value)
+
+
+def test_prompt_continuation_is_xoxos_and_config_replaces_it(
+    restore_config: None,
+) -> None:
+    session = Session(FakeBackend(), {})
+    session.namespace["__xoxo__"] = session.ops
+    pipe: Any
+    with create_pipe_input() as pipe:
+        repl = Repl(session, input=pipe, output=DummyOutput())
+        assert repl.prompt.prompt_continuation is continuation
+        config.prompt_toolkit = {"prompt_continuation": "> "}
+        repl = Repl(session, input=pipe, output=DummyOutput())
+        assert repl.prompt.prompt_continuation == "> "

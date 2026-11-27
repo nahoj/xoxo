@@ -8,7 +8,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 - [x] T24.10 More examples in the user docs (done; the PO's reading is pending)
 - [x] T27.1 Indent after an opener at the end of a line (decision 155; review pending)
-- [ ] T27.2 A line wider than the screen wraps to column 0 (decision 156)
+- [x] T27.2 A line wider than the screen wraps to column 0 (decision 156; review pending)
 
 ## Conventions for implementers
 

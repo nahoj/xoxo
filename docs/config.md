@@ -58,7 +58,7 @@ The `bool` fields can be read and set with the builtin [`shopt`](builtin_unix_co
     from prompt_toolkit.shortcuts import CompleteStyle
     config.prompt_toolkit = {"complete_style": CompleteStyle.READLINE_LIKE}
 
-`MULTI_COLUMN` is xonsh's `multi`; the default `COLUMN` is a menu under the cursor. Other examples: `{"mouse_support": True}`, `{"wrap_lines": False}`.
+`MULTI_COLUMN` is xonsh's `multi`; the default `COLUMN` is a menu under the cursor. Other examples: `{"mouse_support": True}`, `{"wrap_lines": False}`, `{"prompt_continuation": "... "}` (a prefix for every line after the first, the wrapped parts too).
 
 ### Environment, aliases and other files
 

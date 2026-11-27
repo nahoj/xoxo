@@ -81,7 +81,8 @@ config.highlight = True
 # config.prompt_toolkit = {"complete_style": CompleteStyle.READLINE_LIKE}
 #
 # Other examples: {"mouse_support": True}, {"wrap_lines": False},
-# {"key_bindings": my_bindings} (a prompt_toolkit KeyBindings).
+# {"prompt_continuation": "... "} (a prefix for every line after the first, the wrapped
+# parts too), {"key_bindings": my_bindings} (a prompt_toolkit KeyBindings).
 
 # --- Environment and aliases --------------------------------------------------------
 # $EDITOR = "micro"

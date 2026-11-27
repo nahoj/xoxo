@@ -26,7 +26,7 @@ from xoxo.repl.completer import LazyCompleter, session_completer
 from xoxo.repl.hooks import CommandHooks
 from xoxo.repl.keys import MODIFY_OTHER_KEYS_OFF, MODIFY_OTHER_KEYS_ON, make_bindings
 from xoxo.repl.lexer import XoxoLexer, make_style
-from xoxo.repl.prompt import PromptState, prompt_text
+from xoxo.repl.prompt import PromptState, continuation, prompt_text
 from xoxo.runtime import Session
 from xoxo.runtime.convert import exit_status
 from xoxo.runtime.types import Result
@@ -145,6 +145,7 @@ class Repl:
                 "enable_history_search": True,
                 "lexer": XoxoLexer(self.cache),  # plain when `config.highlight` is off
                 "style": make_style(config.style),
+                "prompt_continuation": continuation,
                 **options,
                 "input": input,
                 "output": output,

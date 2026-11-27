@@ -118,3 +118,22 @@ def test_interrupt_in_the_callable_gives_the_default_prompt(
     config.prompt = interrupted
     assert shown(make()) == "xoxo$ "
     assert capfd.readouterr().err == ""
+
+
+CONTINUATIONS = [
+    (6, 0, 1, ""),  # the first line's wrap
+    (6, 0, 3, ""),
+    (6, 1, 0, " " * 6),  # a continuation line
+    (6, 2, 1, ""),  # its wrap
+    (30, 1, 0, " " * 30),
+    (0, 1, 0, ""),
+]
+
+
+@pytest.mark.parametrize(
+    ("width", "line_number", "wrap_count", "expected"), CONTINUATIONS
+)
+def test_continuation(
+    width: int, line_number: int, wrap_count: int, expected: str
+) -> None:
+    assert prompt.continuation(width, line_number, wrap_count) == expected

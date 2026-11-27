@@ -1,4 +1,4 @@
-"""The prompt text."""
+"""The prompt text and the prefix of the lines after it."""
 
 import sys
 
@@ -43,3 +43,12 @@ def prompt_text(session: Session, state: PromptState) -> AnyFormattedText:
         session.last_result = saved
     state.reported = False
     return ANSI(text)
+
+
+def continuation(width: int, line_number: int, wrap_count: int) -> str:
+    """The prefix of a line of the input (prompt_toolkit's ``prompt_continuation``).
+
+    A part wrapped at the right edge of the screen starts at column 0, as in xonsh
+    (decision 156). A line after a newline starts with blanks as wide as the prompt.
+    """
+    return "" if wrap_count > 0 else " " * width
