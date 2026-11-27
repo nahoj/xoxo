@@ -1,0 +1,43 @@
+AGENTS.md
+  s_f07f6690de84c8::t_84557b9f7b494b 13
+.claude/workflows/xoxo-milestones.js
+  s_f07f6690de84c8::t_cbb280f889e296 23,38-42,197-198,200,211-212,309-310,352-353
+  s_f07f6690de84c8::t_519c6a2ada9d66 243-244
+project/skills/xoxo-review/SKILL.md
+  s_f07f6690de84c8::t_cbb280f889e296 15
+project/backlog/agent-proposed.md
+  s_f07f6690de84c8::t_0e24a4eb013a2e 1-14
+src/xoxo/completion/shadow.py
+  s_f07f6690de84c8::t_cbb280f889e296 27
+project/STATUS.md
+  h_96cd7f7b70c4c3 3
+  s_f07f6690de84c8::t_cbb280f889e296 8,22
+project/TASKS.md
+  s_f07f6690de84c8::t_ae41339f0b9d46 10
+  s_f07f6690de84c8::t_0e24a4eb013a2e 3
+  s_bbd7371ba02bec::t_190c32edf3d3b3 33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3a2c58b2e6f7e6e12b6b7a00d6d400022fa80927",
+  "prompts": {},
+  "sessions": {
+    "s_bbd7371ba02bec": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f04255e-4d06-4bb3-aedb-99dfb14cd406",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Johan Grande <nahoj@crans.org>"
+    },
+    "s_f07f6690de84c8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf082a55-df80-4c53-ad08-d2b65cd3fc9c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
