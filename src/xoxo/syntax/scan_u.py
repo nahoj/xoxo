@@ -4,7 +4,12 @@ import re
 
 from xoxo.syntax.keywords import CLAUSE_KEYWORDS, CONTINUATION_WORDS
 from xoxo.syntax.nodes import POSIX_CLASS
-from xoxo.syntax.pylex import PATH_PREFIXES, PREFIXES
+from xoxo.syntax.pylex import (
+    GLOB_FIELD_PREFIXES,
+    GLOB_PREFIXES,
+    PATH_PREFIXES,
+    PREFIXES,
+)
 from xoxo.syntax.scan_state import NAME, ScanState
 from xoxo.syntax.tokens import (
     U_ESCAPABLE,
@@ -263,6 +268,23 @@ def _bad_closer(state: ScanState, frame: UListFrame, pos: int) -> None:
         state.error(pos, pos + 1, f"unmatched `{char}`", hint)
 
 
+def _prefix_hint(starts_line: bool, path: bool, glob: bool) -> str:
+    """The hint for a string prefix glued to a quote in a word."""
+    if glob:
+        return (
+            "start the line with `@ ` for a glob"
+            if starts_line
+            else "a word is a glob already: write it without `g` and the quotes"
+        )
+    if path:
+        return (
+            "start the line with `@ ` for a path"
+            if starts_line
+            else 'use `@(p"…")` for a path'
+        )
+    return 'use `@(f"…")` for a Python string'
+
+
 def _text(
     state: ScanState, frame: UListFrame, pos: int, end: int, boundary: bool
 ) -> None:
@@ -270,7 +292,8 @@ def _text(
     if boundary and state.text[end : end + 1] in ("'", '"'):
         lowered = word.lower()
         path = lowered in PATH_PREFIXES and "P" not in word
-        if path or lowered in PREFIXES:
+        glob = word in GLOB_PREFIXES or word in GLOB_FIELD_PREFIXES
+        if path or glob or lowered in PREFIXES:
             starts_line = (
                 frame.cmd_pos
                 and frame.after is None
@@ -282,13 +305,7 @@ def _text(
                 pos,
                 end,
                 f"`{word}` before a quote is not a string prefix in a word",
-                (
-                    "start the line with `@ ` for a path"
-                    if starts_line
-                    else 'use `@(p"…")` for a path'
-                )
-                if path
-                else 'use `@(f"…")` for a Python string',
+                _prefix_hint(starts_line, path, glob),
             )
             return
     _begin_word(frame)

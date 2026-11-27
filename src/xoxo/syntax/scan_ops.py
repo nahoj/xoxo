@@ -11,6 +11,7 @@ from xoxo.syntax.scan_u import emit_u, ends_header, word_boundary, word_part
 from xoxo.syntax.tokens import (
     BRACE_OPENERS,
     FLAG_OPENERS,
+    FrameKind,
     Mode,
     PRegionFrame,
     Tok,
@@ -47,7 +48,7 @@ def scan_u_list(state: ScanState, frame: UListFrame) -> None:
     if char == "\n":
         _newline(state, frame, pos)
     elif char == ";":
-        _ends_command(state, frame)
+        ends_command(state, frame)
         _semicolon(state, frame, pos)
     elif char == "#" and boundary:
         state.emit(Tok.COMMENT, pos, state.line_end(pos), Mode.U)
@@ -58,10 +59,10 @@ def scan_u_list(state: ScanState, frame: UListFrame) -> None:
     elif char in "<>":
         _angle(state, frame, pos)
     elif char == ")":
-        _ends_command(state, frame)
+        ends_command(state, frame)
         _close(state, frame, pos)
     elif char in "]}" and state.closes_form(frame, char):
-        _ends_command(state, frame)
+        ends_command(state, frame)
         state.pop()
         if frame.delimited:
             state.emit(Tok.CLOSE, pos, pos + 1, state.mode_of(state.top))
@@ -69,7 +70,7 @@ def scan_u_list(state: ScanState, frame: UListFrame) -> None:
     elif char == "-" and _capture_flags(state, frame, pos):
         return
     elif char == ":" and frame.in_header and ends_header(state, pos):
-        _ends_command(state, frame)
+        ends_command(state, frame)
         state.pop()  # the colon ends the header: the Python frame below reads it
     elif char in "12" and boundary and (fd_redirect := _FD_REDIRECT.match(text, pos)):
         _redirect_op(state, frame, pos, fd_redirect.group())
@@ -95,14 +96,18 @@ def _capture_flags(state: ScanState, frame: UListFrame, pos: int) -> bool:
 def finish_u(state: ScanState) -> None:
     """At the end of a complete text, the open statements end."""
     for frame in reversed(state.stack):
-        if isinstance(frame, UListFrame) and not frame.delimited:
-            _ends_command(state, frame, at_end=True)
+        if (
+            isinstance(frame, UListFrame)
+            and not frame.delimited
+            and frame.kind is not FrameKind.U_GLOB  # `scan_glob.finish_globs`
+        ):
+            ends_command(state, frame, at_end=True)
 
 
 # --- ends of commands and lists ----------------------------------------------------
 
 
-def _ends_command(state: ScanState, frame: UListFrame, *, at_end: bool = False) -> None:
+def ends_command(state: ScanState, frame: UListFrame, *, at_end: bool = False) -> None:
     """A command ends: a pending redirection has no target; `NAME=v` alone is bad; a
     `[` or `{` still open is an error at its opener. At the end of the text the open
     brackets stay: the input may go on (the parser reports them)."""
@@ -143,12 +148,12 @@ def _newline(state: ScanState, frame: UListFrame, pos: int) -> None:
     if frame.after in _CONTINUES_LINE or frame.brackets:  # brackets: 2026-11-22
         state.emit(Tok.CONT, pos, pos + 1, Mode.U)
     elif not frame.delimited:
-        _ends_command(state, frame)
+        ends_command(state, frame)
         state.pop()  # ends the statement; the frame below consumes it
     elif frame.cmd_pos:
         state.emit(Tok.CONT, pos, pos + 1, Mode.U)  # nothing to separate
     else:
-        _ends_command(state, frame)
+        ends_command(state, frame)
         state.emit(Tok.SEMI, pos, pos + 1, Mode.U)  # a newline is a `;` here (G1)
         frame.cmd_pos = True
         frame.after = Tok.SEMI
@@ -199,7 +204,7 @@ def _bar(state: ScanState, frame: UListFrame, pos: int) -> None:
 
 
 def _pipe(state: ScanState, frame: UListFrame, pos: int, kind: Tok, width: int) -> None:
-    _ends_command(state, frame)
+    ends_command(state, frame)
     emit_u(state, frame, kind, pos, pos + width)
     frame.cmd_pos = True
 
@@ -208,7 +213,7 @@ def _list_operator(
     state: ScanState, frame: UListFrame, pos: int, kind: Tok, width: int
 ) -> None:
     """`&&` and `||`: they end a pipeline that was only a right-hand side."""
-    _ends_command(state, frame)
+    ends_command(state, frame)
     if frame.pipeline_only:
         state.pop()
         return
@@ -218,7 +223,7 @@ def _list_operator(
 
 def _value_pipe(state: ScanState, frame: UListFrame, pos: int, operator: str) -> None:
     """`|>`, `<|` (a Python stage follows) and `|$ ` (a pipeline follows)."""
-    _ends_command(state, frame)
+    ends_command(state, frame)
     if frame.pipeline_only:
         state.pop()  # value pipes are left associative: the pipeline ends here
         return
@@ -257,7 +262,7 @@ def _ampersand(state: ScanState, frame: UListFrame, pos: int) -> None:
         bad = bool(rest) and not rest.startswith(ends)
         if bad:
             frame.redir_pending = False  # the error below says what `2> &1` meant
-        _ends_command(state, frame)
+        ends_command(state, frame)
         if bad:
             state.error(
                 pos,

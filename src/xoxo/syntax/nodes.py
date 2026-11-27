@@ -55,6 +55,7 @@ class Hole:
         | EnvRef
         | StatusRef
         | UPipeRHS
+        | GlobString
     )
 
 
@@ -304,6 +305,16 @@ class JobForm:
     span: Span
     pipeline: UPipeline
     streams: Streams = NO_STREAMS
+
+
+@dataclass(frozen=True, slots=True)
+class GlobString:
+    """`g"…"` in P (decision 154): the paths that its content, one word, matches; a
+    list of ``Path`` for `gp"…"` (``paths``)."""
+
+    span: Span
+    word: Word
+    paths: bool
 
 
 @dataclass(frozen=True, slots=True)

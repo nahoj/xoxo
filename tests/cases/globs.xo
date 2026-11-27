@@ -1,0 +1,207 @@
+# Glob strings (T26, decision 154). Format: tests/xocases.py.
+
+# --- lowering ---
+
+x = g"*.py"
+#=
+x = O.glob(('bare', '*.py'))
+
+x = g'*.py'
+#=
+x = O.glob(('bare', '*.py'))
+
+x = gp"*.py"
+#=
+x = O.glob(('bare', '*.py'), paths=True)
+
+x = pg"*.py"
+#=
+x = O.glob(('bare', '*.py'), paths=True)
+
+# never a constant: the files decide
+x = g"a"
+#=
+x = O.glob(('bare', 'a'))
+
+x = g""
+#=
+x = O.glob(('lit', ''))
+
+x = g"$D/*.py"
+#=
+x = O.glob(('env', 'D'), ('bare', '/*.py'))
+
+x = g"${D}/*.py"
+#=
+x = O.glob(('env', 'D'), ('bare', '/*.py'))
+
+x = g'"$D"*'
+#=
+x = O.glob(('env', 'D'), ('bare', '*'))
+
+x = g"{a,b}*"
+#=
+x = O.glob(('brace', (('bare', 'a*'),), (('bare', 'b*'),)))
+
+x = g"'a b'*"
+#=
+x = O.glob(('lit', 'a b'), ('bare', '*'))
+
+x = g"a\ b*"
+#=
+x = O.glob(('bare', 'a'), ('lit', ' '), ('bare', 'b*'))
+
+x = g"~/x/*"
+#=
+x = O.glob(('bare', '~/x/*'))
+
+x = g"@(d)/*.md"
+#=
+x = O.glob(('value', d), ('bare', '/*.md'))
+
+x = g"$(echo src)/*.py"
+#=
+x = O.glob(('value', O.capture(lambda: O.run([O.cmd(['echo', 'src'])]))), ('bare', '/*.py'))
+
+x = g"$(echo "a b")*"
+#=
+x = O.glob(('value', O.capture(lambda: O.run([O.cmd(['echo', 'a b'])]))), ('bare', '*'))
+
+for f in g"*.py": print(f)
+#=
+for f in O.glob(('bare', '*.py')): print(f)
+
+x = len(g"*") + 1
+#=
+x = len(O.glob(('bare', '*'))) + 1
+
+x = g"*"[0]
+#=
+x = O.glob(('bare', '*'))[0]
+
+x = g"*.py" + g"*.md"
+#=
+x = O.glob(('bare', '*.py')) + O.glob(('bare', '*.md'))
+
+x = f"{g'*.py'}"
+#=
+x = f"{O.glob(('bare', '*.py'))}"
+
+echo @(g"*.py")
+#=
+O.check(O.run([O.cmd(['echo', O.word(('value', O.glob(('bare', '*.py'))))])]))
+
+# --- run ---
+
+touch a.py b.py c.md .h.py; mkdir d; touch d/e.py
+print(g"*.py")
+print(gp"*.py")
+#> ['a.py', 'b.py']
+#> [PosixPath('a.py'), PosixPath('b.py')]
+
+touch a.py b.py
+print(g"a.py", g"zz", g"*.zz")
+shopt -u failglob
+print(g"a.py", g"zz", g"*.zz")
+#> ['a.py'] [] []
+#> ['a.py'] [] []
+
+touch a.py b.py c.md
+print(g"*.{md,py}")
+#> ['c.md', 'a.py', 'b.py']
+
+touch a.py b.py; mkdir d; touch d/e.py
+print(g"**/*.py")
+#> ['a.py', 'b.py', 'd/e.py']
+
+touch a.py b.py .h.py
+shopt -s dotglob
+print(g"*.py")
+#> ['.h.py', 'a.py', 'b.py']
+
+mkdir d; touch d/e.py
+$D = "d"
+print(g"$D/*")
+#> ['d/e.py']
+
+touch a.py
+print(g"'*.py'")
+#> []
+
+print(g"$XOXO_NOT_SET/*")
+#? 1
+
+mkdir -p ~; touch ~/x1
+print(g"~/x*" == [$HOME + "/x1"])
+#> True
+
+touch a.py b.py
+echo @(g"*.py")
+#> a.py b.py
+
+touch a.py b.py
+for f in gp"*.py": print(f.stem)
+#> a
+#> b
+
+# --- errors ---
+
+x = fg"*"
+#? 1
+
+x = gf"*"
+#? 1
+
+x = gpf"*"
+#? 1
+
+x = g"""a"""
+#? 1
+
+x = g"a b"
+#? 1
+
+x = g"a;b"
+#? 1
+
+x = g"(a)"
+#? 1
+
+x = g"{a"
+#? 1
+
+x = g"*.py" "b"
+#? 1
+
+x = "a" g"b"
+#? 1
+
+x = g"a" g"b"
+#? 1
+
+import os
+x = os.g"a"
+#? 1
+
+echo g"*.py"
+#? 1
+
+g"*.py"
+#? 1
+
+x = g"it's*"
+#? 1
+
+x = g'a"b*'
+#? 1
+
+# --- not prefixes: a name, then a string (Python's error) ---
+
+x = G"a"
+#? 1
+
+x = gr"a"
+#? 1
+
+x = gg"a"
+#? 1

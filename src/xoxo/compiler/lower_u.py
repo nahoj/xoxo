@@ -23,6 +23,7 @@ from xoxo.syntax.nodes import (
     Brace,
     Capture,
     EnvAssign,
+    GlobString,
     Group,
     Hole,
     JobForm,
@@ -120,6 +121,13 @@ class ULowering:
         if not node.subshell:
             keywords.append(ast.keyword("subshell", ast.Constant(False)))
         return self.at(call(abi.CAPTURE, thunks, keywords), node.span)
+
+    def glob(self, node: GlobString) -> ast.Call:
+        """`g"…"` as `O.glob(parts…)`, `paths=True` for `gp"…"`: never a constant, the
+        files decide."""
+        parts: list[ast.expr] = [self._part(p) for p in node.word.parts]
+        keywords = [ast.keyword("paths", ast.Constant(True))] if node.paths else []
+        return self.at(call(abi.GLOB, parts, keywords), node.span)
 
     def job(self, node: JobForm) -> ast.Call:
         """`!(p)`, `!(-o p)` as `O.start([cmds], capture=…)`: a `Job`."""

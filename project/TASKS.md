@@ -42,7 +42,7 @@ The design is decision 154: read it first. Every rule a task builds is stated th
 How it differs from the p-strings (T25.3, decision 152), in short: a p-string is a Python literal (escapes, `r`, `f` fields, triple quotes) whose value goes through xonsh's `expand_path`, scanned in P as `PATH_OPEN`, `PY_STR`, `PATH_CLOSE` and rewritten by prewrite pieces; a g-string's content is a U word scanned in mode U in a frame of its own, parsed into a hole like `$(…)`, lowered by `lower_u`, expanded by xoxo's `expand_word`: no fields, no `r`, one quote, unset `$NAME` an error, `~` from `$HOME`.
 
 - [x] T26.1 g-strings: expansion at run time
-- [ ] T26.2 g-strings: syntax and lowering
+- [x] T26.2 g-strings: syntax and lowering
 - [ ] T26.3 g-strings: highlighting and completion
 - [ ] T26.4 g-strings: docs and decisions
 

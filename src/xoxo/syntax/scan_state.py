@@ -25,7 +25,9 @@ VALUE_PIPES = {"|>": Tok.VPIPE, "<|": Tok.LPIPE}
 # What may follow a `&` that ends a statement (instead of an operand after it).
 AFTER_AMPERSAND = ("\n", "#", ")", ";")
 
-_U_FRAMES = frozenset({FrameKind.U_LIST, FrameKind.U_DQ, FrameKind.U_SQ})
+_U_FRAMES = frozenset(
+    {FrameKind.U_LIST, FrameKind.U_DQ, FrameKind.U_SQ, FrameKind.U_GLOB}
+)
 _P_FRAMES = frozenset(
     {FrameKind.P_REGION, FrameKind.P_BRACKET, FrameKind.P_STR, FrameKind.P_FFIELD}
 )

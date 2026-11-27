@@ -51,8 +51,11 @@ _FORM_TYPES: dict[Tok, Typed] = {
 _PIPES = frozenset({Tok.VPIPE, Tok.LPIPE, Tok.UPIPE})
 # Tokens that, just before the cursor, leave no name to complete.
 _FINISHED = frozenset(
-    {Tok.PY_CLOSE, Tok.PY_STR, Tok.PATH_CLOSE, Tok.CLOSE, Tok.VAR, Tok.STATUS}
-)
+    {
+        Tok.PY_CLOSE, Tok.PY_STR, Tok.PATH_CLOSE, Tok.GLOB_CLOSE, Tok.CLOSE, Tok.VAR,
+        Tok.STATUS,
+    }
+)  # fmt: skip
 
 
 def python_context(

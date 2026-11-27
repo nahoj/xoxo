@@ -6,13 +6,15 @@ scanner only tracks what decides where a P region ends: strings, brackets, newli
 """
 
 import re
+from typing import Literal
 
 from xoxo.syntax import scan_pforms
 from xoxo.syntax.keywords import CLAUSE_KEYWORDS
-from xoxo.syntax.pylex import StringScan, scan_py_string, string_start
+from xoxo.syntax.pylex import StringScan, glob_start, scan_py_string, string_start
 from xoxo.syntax.scan_state import BLANKS, ScanState
 from xoxo.syntax.tokens import (
     Frame,
+    GlobFrame,
     Mode,
     PBracketFrame,
     PFieldFrame,
@@ -36,8 +38,8 @@ _ASSIGNMENT_OPERATORS = frozenset(
      "<<=", ":="}
 )  # fmt: skip
 _FORM = re.compile(
-    r"\$|!\[|!\(|@\.|(?<!\w)[rRfF]{0,2}p[rRfF]{0,2}[\"']"
-)  # the start of a xoxo form (or a p-string) inside an f-string field
+    r"\$|!\[|!\(|@\.|(?<!\w)(?:[rRfF]{0,2}p[rRfF]{0,2}|[fFgp]{1,3})[\"']"
+)  # the start of a xoxo form (a p-string, a g-string) inside an f-string field
 _CLOSERS = {"(": ")", "[": "]", "{": "}"}
 # Previous tokens after which a line ends without ending the P statement. (A line
 # that ends in `|$ ` continues in the Unix pipeline that it starts.)
@@ -101,6 +103,9 @@ def _token(
 def _name(state: ScanState, frame: PFrame, pos: int) -> None:
     match = _IDENTIFIER.match(state.text, pos)
     assert match is not None
+    if (quote_at := glob_start(state.text, pos)) is not None:  # `g"…"`
+        _glob_string(state, frame, pos, quote_at)
+        return
     if string_start(state.text, pos) is not None:  # a string prefix: `rb"…"`
         _string(state, frame, pos)
         return
@@ -297,7 +302,11 @@ def _string(state: ScanState, frame: PFrame, pos: int) -> None:
         # `os.p"x"`: an attribute name cannot be a form (as `os.$HOME`)
         state.error(pos, literal.end, "a xoxo form cannot be used here")
         return
-    if _joined_to_path(state, frame, pos, literal):
+    joined = _joined_to_path(state, frame, pos, literal)
+    if joined == "g":
+        state.error(pos, literal.end, *_JOINED_GLOB)
+        return
+    if joined:
         state.error(
             pos,
             literal.end,
@@ -322,19 +331,62 @@ def _string(state: ScanState, frame: PFrame, pos: int) -> None:
         state.push(PStringFrame(pos, string=literal))
 
 
+_JOINED_GLOB = (
+    "a g-string cannot be joined to another string",
+    "join lists with `+`",
+)
+
+
+def _glob_string(state: ScanState, frame: PFrame, pos: int, quote_at: int) -> None:
+    """A g-string (decision 154): its prefix and quote are a ``GLOB_OPEN``, its word a
+    ``GlobFrame``. The refused forms (an `f`, triple quotes, after a `.`, joined to a
+    string) are errors; except for the triple quotes, the string is scanned all the
+    same, so that no error follows from the one."""
+    text = state.text
+    prefix = text[pos:quote_at]
+    quote = text[quote_at]
+    if text.startswith(quote * 3, quote_at):
+        literal = scan_py_string(text, quote_at)
+        assert literal is not None
+        state.error(
+            pos,
+            literal.end,
+            "a g-string has one quote, not three",
+            f"write `g{quote}…{quote}`",
+        )
+        return
+    if "f" in prefix.lower():
+        state.error_at(
+            pos,
+            quote_at,
+            "a g-string has no replacement fields",
+            'put a Python value in with `@(…)`: `g"@(d)/*.py"`',
+        )
+    elif frame.after is not Tok.PY_STR and frame.after_text == ".":
+        # `os.g"x"`: an attribute name cannot be a form (as `os.$HOME`)
+        state.error_at(pos, quote_at + 1, "a xoxo form cannot be used here")
+    elif _joined_to_path(state, frame, pos, None):
+        state.error_at(pos, quote_at + 1, *_JOINED_GLOB)
+    state.emit(Tok.GLOB_OPEN, pos, quote_at + 1, Mode.P, "p" if "p" in prefix else "")
+    state.push(GlobFrame(pos, Tok.GLOB_OPEN, closer=quote, cmd_pos=False))
+
+
 def _joined_to_path(
-    state: ScanState, frame: PFrame, pos: int, literal: StringScan
-) -> bool:
-    """Whether the string at ``pos`` follows another string literal on the same line,
-    with only blanks between them, and one of the two is a p-string."""
+    state: ScanState, frame: PFrame, pos: int, literal: StringScan | None
+) -> Literal["g", "p", ""]:
+    """Whether the string at ``pos`` (a g-string when ``literal`` is None) follows
+    another string literal on the same line, with only blanks between them, and one of
+    the two is a p-string or a g-string: which of the two kinds, else empty."""
     if frame.after is not Tok.PY_STR or not state.tokens:
-        return False
+        return ""
     before = state.tokens[-1]
-    if before.kind not in (Tok.PY_STR, Tok.PATH_CLOSE):
-        return False
+    if before.kind not in (Tok.PY_STR, Tok.PATH_CLOSE, Tok.GLOB_CLOSE):
+        return ""
     if state.text[before.end : pos].strip(BLANKS):
-        return False
-    return literal.path or before.kind is Tok.PATH_CLOSE
+        return ""
+    if literal is None or before.kind is Tok.GLOB_CLOSE:
+        return "g"
+    return "p" if literal.path or before.kind is Tok.PATH_CLOSE else ""
 
 
 def scan_p_str(state: ScanState, frame: PStringFrame) -> None:

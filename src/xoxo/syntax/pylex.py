@@ -24,6 +24,17 @@ PATH_PREFIXES = frozenset(
     for base in ("", "r", "f", "rf", "fr")
     for i in range(len(base) + 1)
 )
+# The g prefixes (g-strings, decision 154): `g`, `gp` or `pg`, lowercase. A g-string is
+# no Python string: `string_start` does not take them; `glob_start` and the scanner of
+# P (`scan_p`) and of words (`scan_u`) read them.
+GLOB_PREFIXES = frozenset({"g", "gp", "pg"})
+# The same with one `f` or `F` at any place: refused, with a message of their own.
+GLOB_FIELD_PREFIXES = frozenset(
+    base[:i] + f + base[i:]
+    for base in GLOB_PREFIXES
+    for f in "fF"
+    for i in range(len(base) + 1)
+)
 _PREFIXES_OR_NONE = PREFIXES | {""}
 _FORMATTED = frozenset("ft")
 
@@ -104,6 +115,20 @@ def string_start(text: str, pos: int) -> int | None:
     ):
         return None
     return quote_at
+
+
+def glob_start(text: str, pos: int) -> int | None:
+    """If a g-string starts at ``pos`` (a g prefix, with or without an `f`, glued to a
+    quote), the offset of its opening quote."""
+    prefix = _PREFIX_LETTERS.match(text, pos)
+    assert prefix is not None  # the pattern matches the empty string
+    quote_at = prefix.end()
+    if quote_at >= len(text) or text[quote_at] not in "'\"":
+        return None
+    letters = prefix.group()
+    if letters in GLOB_PREFIXES or letters in GLOB_FIELD_PREFIXES:
+        return quote_at
+    return None
 
 
 def scan_py_string(text: str, pos: int) -> StringScan | None:

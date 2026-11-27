@@ -84,6 +84,8 @@ class Tok(_Enum):
     PY_CLOSE = auto()
     PATH_OPEN = auto()  # the prefix of a p-string (`p`, `pf`, …); the rest is in .value
     PATH_CLOSE = auto()  # zero width: where a p-string ends
+    GLOB_OPEN = auto()  # a g-string's prefix and quote; .value is "p" for `gp`/`pg`
+    GLOB_CLOSE = auto()  # the closing quote of a g-string
     ERROR = auto()  # unexpected input; the token carries a Diagnostic
 
 
@@ -111,6 +113,7 @@ class FrameKind(_Enum):
     U_LIST = auto()  # statement, `$ `, `$(`, `![`, `!(`, group, or `|$ ` pipeline
     U_DQ = auto()  # inside "…" / """…"""
     U_SQ = auto()  # inside an unclosed '…'
+    U_GLOB = auto()  # inside g"…" / g'…': one U word, no blank
     P_REGION = auto()  # P text
     P_BRACKET = auto()  # ( [ { opened in P
     P_STR = auto()  # unclosed Python string
@@ -190,6 +193,15 @@ class UListFrame(Frame):
     def paren_closed(self) -> bool:
         """It ends at a `)`: `$(`, `!(`, `( … )`."""
         return self.delimited and self.opener not in _NOT_PAREN_CLOSED
+
+
+@dataclass(slots=True, kw_only=True)
+class GlobFrame(UListFrame):
+    """Inside a g-string (decision 154): the parts of one word, in a frame of its own
+    that no closer of a frame below reaches. It is no command: ``cmd_pos`` is False."""
+
+    kind: FrameKind = field(default=FrameKind.U_GLOB, init=False)
+    closer: str  # the quote that closes it
 
 
 @dataclass(slots=True, kw_only=True)

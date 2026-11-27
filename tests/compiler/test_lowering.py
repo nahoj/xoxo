@@ -9,7 +9,7 @@ from hypothesis import strategies as st
 
 from tests.fakes import FakeBackend
 from tests.programs import ALL, EXAMPLES, PURE_U
-from tests.syntax.test_rule1 import FRAGMENTS
+from tests.syntax.test_rule1 import ALL_FRAGMENTS
 from tests.xocases import Case, lowering_cases, lowering_dump
 from xoxo.compiler import compile_xoxo
 from xoxo.compiler.lower import lower_module
@@ -1033,7 +1033,7 @@ REDIRECTION_FRAGMENTS = [
 @settings(max_examples=500, deadline=None)
 @given(
     text=st.lists(
-        st.sampled_from([*FRAGMENTS, *ALL, *REDIRECTION_FRAGMENTS]),
+        st.sampled_from([*ALL_FRAGMENTS, *ALL, *REDIRECTION_FRAGMENTS]),
         min_size=1,
         max_size=8,
     ).map(" ".join)

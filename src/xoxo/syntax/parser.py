@@ -20,6 +20,7 @@ from xoxo.syntax.nodes import (
     Capture,
     EnvAssign,
     EnvRef,
+    GlobString,
     Group,
     Guard,
     Hole,
@@ -285,6 +286,11 @@ class _Parser:
                     self.i += 1
                     capture = self._capture(token, in_dq=False)
                     pieces.hole(Hole(capture.span, capture))
+                    continue
+                case Tok.GLOB_OPEN:
+                    self.i += 1
+                    glob = self._glob_string(token)
+                    pieces.hole(Hole(glob.span, glob))
                     continue
                 case Tok.VAR:
                     node: EnvRef | StatusRef = EnvRef(_span(token), str(token.value))
@@ -832,6 +838,24 @@ class _Parser:
                 self.i -= 1
                 raise self._not_implemented(token)
 
+    def _glob_string(self, opener: Token) -> GlobString:
+        """The word between the quotes of `g"…"`, braces parsed as in a word; an empty
+        one is one empty quoted text, as `""`. The opener is read."""
+        parts: list[WordPart] = []
+        while (token := self._peek()) is not None and token.kind is not Tok.GLOB_CLOSE:
+            self._part(parts)
+        closer = self._next()  # the scanner closed every g-string of a whole text
+        inner = Span(opener.end, closer.start)
+        if not parts:
+            parts.append(Lit(inner, "", True, False))
+        elif has_unquoted_brace(parts):
+            try:
+                parts = list(parse_braces(tuple(parts), inner))
+            except BraceError as error:
+                raise self._fail_span(error.span, error.message) from None
+        word = Word(inner, tuple(parts))
+        return GlobString(Span(opener.start, closer.end), word, opener.value == "p")
+
     def _double_quoted(self, parts: list[WordPart], opener: Token) -> None:
         """The parts between `"` and `"`, added to ``parts`` (an empty text if none)."""
         before = len(parts)
@@ -1071,7 +1095,7 @@ def _is_call(text: str, tokens: list[Token], index: int) -> bool:
     if index == 0:
         return False
     before = tokens[index - 1]
-    if before.kind in (Tok.PY_CLOSE, Tok.PY_STR, Tok.PATH_CLOSE):
+    if before.kind in (Tok.PY_CLOSE, Tok.PY_STR, Tok.PATH_CLOSE, Tok.GLOB_CLOSE):
         return True
     name = text[before.start : before.end]
     return before.kind is Tok.PY and name.isidentifier() and not keyword.iskeyword(name)

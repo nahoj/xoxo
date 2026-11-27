@@ -56,7 +56,7 @@ _STATEMENT_GAPS = frozenset(
 )
 _CONSTANTS = frozenset({"None", "True", "False"})
 # Tokens that end a primary, so that a `(`, `[` or `.` after them is a trailer.
-_ATOM_TOKENS = frozenset({Tok.PY_STR, Tok.VAR, Tok.STATUS, Tok.SESSION})
+_ATOM_TOKENS = frozenset({Tok.PY_STR, Tok.GLOB_CLOSE, Tok.VAR, Tok.STATUS, Tok.SESSION})
 # What cannot be inside a primary that is shadowed.
 _FOREIGN = _PIPES | {Tok.PSUBST_OPEN, Tok.GROUP_OPEN, Tok.BRACE_OPEN, Tok.ERROR}
 # Where the first operand of a chain of value pipes starts, at the chain's depth: after

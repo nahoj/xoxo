@@ -7,16 +7,17 @@ becomes an ``ERROR`` token and scanning continues.
 
 The handlers are functions of a ``ScanState`` and their frame, in modules of one
 concern each: ``scan_module`` (between statements), ``scan_ops`` and ``scan_u``
-(Unix operators, Unix words), ``scan_p`` and ``scan_pforms`` (Python text, the xoxo
-forms in it), all on top of ``scan_state``.
+(Unix operators, Unix words), ``scan_glob`` (g-strings), ``scan_p`` and
+``scan_pforms`` (Python text, the xoxo forms in it), all on top of ``scan_state``.
 
 Frames (one handler each): ``MODULE`` (the default mode, U, or P after ``@@``; between
 statements it is alone on the stack, so ``scan(stop=n)`` always knows the default),
 ``U_LIST`` (a command list: a U statement, ``$ ``, ``$(``, ``![``, ``!(``, a group; or
-only a pipeline after ``|$ ``), ``U_DQ`` and ``U_SQ`` (quotes in U), ``P_REGION``
-(Python text: a P statement, ``@ ``, ``@(``, a value pipe's stage), ``P_BRACKET``, and
-``P_STR`` and ``P_FFIELD`` (through ``pylex``, PEP 701). A frame pops at its own ender
-(a quote, ``)``, a statement end, a ``HEADER_COLON`` in a header) and leaves anything
+only a pipeline after ``|$ ``), ``U_DQ`` and ``U_SQ`` (quotes in U), ``U_GLOB`` (the
+word of a g-string), ``P_REGION`` (Python text: a P statement, ``@ ``, ``@(``, a value
+pipe's stage), ``P_BRACKET``, and ``P_STR`` and ``P_FFIELD`` (through ``pylex``,
+PEP 701). A frame pops at its own ender (a quote, ``)``, a statement end, a
+``HEADER_COLON`` in a header) and leaves anything
 else to the frame below. Nested one-line blocks add no frame: their binding is the
 nesting plan's.
 
@@ -43,6 +44,7 @@ of position: the parser raises the diagnostic with the smallest start.
 from collections.abc import Callable
 from typing import Any
 
+from xoxo.syntax.scan_glob import finish_globs, scan_u_glob
 from xoxo.syntax.scan_module import scan_module
 from xoxo.syntax.scan_ops import finish_u, scan_u_list
 from xoxo.syntax.scan_p import scan_p, scan_p_str
@@ -56,6 +58,7 @@ _HANDLERS: dict[FrameKind, Callable[[ScanState, Any], None]] = {
     FrameKind.MODULE: scan_module,
     FrameKind.U_LIST: scan_u_list,
     FrameKind.U_DQ: scan_u_dq,
+    FrameKind.U_GLOB: scan_u_glob,
     FrameKind.P_STR: scan_p_str,
     FrameKind.P_REGION: scan_p,
     FrameKind.P_BRACKET: scan_p,
@@ -93,4 +96,5 @@ def scan(
         _HANDLERS[frame.kind](state, frame)
     if state.eof_is_eol:
         finish_u(state)
+        finish_globs(state)
     return state.result()

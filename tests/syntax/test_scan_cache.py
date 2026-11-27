@@ -5,7 +5,7 @@ from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from tests.programs import ALL
-from tests.syntax.test_rule1 import FRAGMENTS
+from tests.syntax.test_rule1 import ALL_FRAGMENTS
 from xoxo.syntax.scan_cache import ScanCache
 from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile
@@ -131,7 +131,7 @@ def test_the_result_does_not_share_its_lists_with_the_cache() -> None:
 
 # --- random programs and edits ---------------------------------------------------------
 
-PIECES = [*FRAGMENTS, *ALL, "@@\n", "\n", "\n", "\n  ", "x = 1\n", "'''", '"""']
+PIECES = [*ALL_FRAGMENTS, *ALL, "@@\n", "\n", "\n", "\n  ", "x = 1\n", "'''", '"""']
 programs = st.lists(st.sampled_from(PIECES), min_size=1, max_size=14).map("".join)
 edit_pieces = st.one_of(
     st.sampled_from(PIECES), st.text(alphabet="ab '\"\\\n()|", max_size=3)
