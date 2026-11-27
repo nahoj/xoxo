@@ -72,6 +72,14 @@ class Ops:
         """
         return expand_word(parts, self._expansion_env, glob=glob)
 
+    def glob(self, *parts: Part, paths: bool = False) -> list[str] | list[pathlib.Path]:
+        """The paths that match a g-string: `g"…"` and `gp"…"` (language reference,
+        Glob strings). Every alternative is a pattern and none matching gives `[]`;
+        ``paths`` gives `pathlib.Path` objects instead of strings.
+        """
+        found = expand_word(parts, self._expansion_env, pattern=True)
+        return [pathlib.Path(f) for f in found] if paths else found
+
     def redir(self, fd: int, op: str, target: str | list[str] | int) -> list[Redirect]:
         """The redirections that one written redirection stands for (language
         reference, Redirections).

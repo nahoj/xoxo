@@ -71,7 +71,11 @@ class ExpandEnv(Protocol):
 
 
 def expand_word(
-    parts: Sequence[Part], env: ExpandEnv, *, glob: bool = True
+    parts: Sequence[Part],
+    env: ExpandEnv,
+    *,
+    glob: bool = True,
+    pattern: bool = False,
 ) -> list[str]:
     """The words that ``parts`` expand to; ``glob=False`` leaves glob characters alone.
 
@@ -80,6 +84,11 @@ def expand_word(
     ``failglob`` (the default) a glob with no match is an error, except that in a word
     with braces it is dropped, the word being an error only when none of its globs
     matches; without, it is passed as typed.
+
+    ``pattern=True`` (g-strings, decision 154) reads every alternative as a pattern,
+    even with no glob character and even with `://`, and returns the paths that match:
+    an alternative with no match adds nothing, with no error whatever ``failglob``
+    says, and is never passed as typed. The other glob options apply.
     """
     failglob = env.failglob()
     has_brace = any(part[0] == "brace" for part in parts)
@@ -88,9 +97,11 @@ def expand_word(
     misses: list[str] = []
     matched = False
     for variant in variants:
-        for text, matches in _expand_one(variant, env, glob):
+        for text, matches in _expand_one(variant, env, glob, pattern):
             if matches is None:
                 words.append(text)
+            elif pattern:
+                words.extend(matches)
             elif matches:
                 words.extend(matches)
                 matched = True
@@ -129,10 +140,11 @@ def _merge(head: list[Part], tail: list[Part]) -> list[Part]:
 
 
 def _expand_one(
-    parts: Sequence[Part], env: ExpandEnv, glob: bool
+    parts: Sequence[Part], env: ExpandEnv, glob: bool, pattern: bool = False
 ) -> list[tuple[str, list[str] | None]]:
     """Tilde, substitution, list multiplication and globbing of a word with no brace:
-    each alternative's text with its sorted matches, or None when it is not globbed."""
+    each alternative's text with its sorted matches, or None when it is not globbed.
+    With ``pattern`` every alternative is globbed, a URL included."""
     parts = _tilde(parts, env)
     # Each alternative is its text and the pieces of its glob pattern: (bare?, text);
     # what is not bare is escaped, but only when there is a glob (wcmatch is lazy).
@@ -140,6 +152,11 @@ def _expand_one(
     for part in parts:
         options = _options(part, env)
         alternatives = [(a + t, b + p) for a, b in alternatives for t, p in options]
+    if pattern:
+        return [
+            (text, _match(_pattern(pieces), env.glob_options()) if text else [])
+            for text, pieces in alternatives
+        ]
     if not (glob and any(_is_glob(part) for part in parts)):
         return [(text, None) for text, _ in alternatives]
     return [

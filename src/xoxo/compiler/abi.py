@@ -11,6 +11,7 @@ CMD = "cmd"
 RUN = "run"
 FEED = "feed"
 WORD = "word"
+GLOB = "glob"  # `g"…"`: the paths that a g-string matches
 REDIR = "redir"
 LAST = "last"
 RESET = "reset"
@@ -41,6 +42,7 @@ METHODS = (
     RUN,
     FEED,
     WORD,
+    GLOB,
     REDIR,
     LAST,
     RESET,

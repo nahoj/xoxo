@@ -521,3 +521,73 @@ def test_a_class_with_a_slash_is_no_class(bash_tree: Path) -> None:
 
 def _typed(parts: list[Part]) -> str:
     return "".join(str(part[1]) for part in parts)
+
+
+# --- patterns (g-strings, decision 154) ----------------------------------------------
+
+
+@pytest.fixture
+def gtree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    for name in ("a.py", "b.py", "c.md", ".h.py", "d/e.py"):
+        path = tmp_path / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("")
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
+def patterns(*parts: Part, env: Env | None = None) -> list[str]:
+    return expand_word(parts, env or Env(failglob=False, DIR="d"), pattern=True)
+
+
+# (parts, matches), run in the `gtree` directory
+PATTERNS: list[tuple[list[Part], list[str]]] = [
+    ([bare("*.py")], ["a.py", "b.py"]),
+    ([bare("a.py")], ["a.py"]),  # no glob character, still matched
+    ([bare("zz")], []),
+    ([bare("*.zz")], []),
+    ([brace([bare("*.")], [bare("x")])], []),
+    ([bare("*."), brace([bare("md")], [bare("py")])], ["c.md", "a.py", "b.py"]),
+    ([bare("*."), brace([bare("zz")], [bare("yy")])], []),  # no error
+    ([brace([bare("a")], [bare("a")]), bare(".py")], ["a.py", "a.py"]),
+    ([lit("*.py")], []),  # a quoted `*` is literal
+    ([lit("")], []),
+    ([("env", "DIR"), bare("/*")], ["d/e.py"]),
+    ([("value", ["a", "c"]), bare(".*")], ["a.py", "c.md"]),
+    ([bare("**/*.py")], ["a.py", "b.py", "d/e.py"]),
+    ([bare("http://x/?")], []),  # a URL is matched too
+]
+
+
+@pytest.mark.parametrize(
+    ("parts", "expected"), PATTERNS, ids=[repr(p)[:50] for p, _ in PATTERNS]
+)
+def test_pattern(gtree: Path, parts: list[Part], expected: list[str]) -> None:
+    assert patterns(*parts) == expected
+
+
+def test_a_pattern_with_no_match_is_empty_with_failglob(gtree: Path) -> None:
+    assert patterns(bare("*.zz"), env=Env(failglob=True)) == []
+    assert patterns(bare("zz"), env=Env(failglob=True)) == []
+
+
+def test_a_pattern_with_an_unset_variable_is_an_error(gtree: Path) -> None:
+    with pytest.raises(ExpansionError, match="NOPE"):
+        patterns(("env", "NOPE"), bare("/*"))
+
+
+def test_pattern_dotglob(gtree: Path) -> None:
+    env = Env(failglob=False, globs=GlobOptions(dotglob=True))
+    assert patterns(bare("*.py"), env=env) == [".h.py", "a.py", "b.py"]
+
+
+def test_pattern_nocaseglob(gtree: Path) -> None:
+    env = Env(failglob=False, globs=GlobOptions(nocase=True))
+    assert patterns(bare("*.PY"), env=env) == ["a.py", "b.py"]
+
+
+def test_pattern_tilde(gtree: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    home = tmp_path_factory.mktemp("home")
+    (home / "x1").write_text("")
+    env = Env(failglob=False, HOME=str(home))
+    assert patterns(bare("~/x*"), env=env) == [f"{home}/x1"]
