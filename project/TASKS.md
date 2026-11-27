@@ -43,7 +43,7 @@ How it differs from the p-strings (T25.3, decision 152), in short: a p-string is
 
 - [x] T26.1 g-strings: expansion at run time
 - [x] T26.2 g-strings: syntax and lowering
-- [ ] T26.3 g-strings: highlighting and completion
+- [x] T26.3 g-strings: highlighting and completion
 - [ ] T26.4 g-strings: docs and decisions
 
 ### T26.1 g-strings: expansion at run time

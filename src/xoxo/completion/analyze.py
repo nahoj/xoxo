@@ -97,6 +97,7 @@ def _context(text: str, cursor: int, result: ScanResult) -> Context:
         FrameKind.U_LIST,
         FrameKind.U_DQ,
         FrameKind.U_SQ,
+        FrameKind.U_GLOB,
     ):
         return python_context(text, cursor, result, tokens)
     return _Reader(text, cursor, result, frame, tokens).context()
@@ -177,7 +178,7 @@ class _Reader:
         if self.view.redirect_pending:
             return Redir(Word("", ""), "", "", span)
         args = self.view.args
-        if not args:
+        if not args and not self.view.glob:
             return CmdName(Word("", ""), "", "", span, self._stmt_start())
         return CmdArg((*self._argv(args), Word("", "")), "", "", span)
 
@@ -192,7 +193,7 @@ class _Reader:
             and decode(self.text, current.tokens) is not None
         ):
             return User(prefix[1:], Span(current.start + 1, self.cursor))
-        if len(args) == 1:
+        if len(args) == 1 and not self.view.glob:
             return CmdName(word, prefix, self.quote, span, self._stmt_start())
         if "{" in self.text[current.start : self.cursor]:
             found = braces.alternative(self.text, current.tokens, self.cursor)
@@ -285,7 +286,9 @@ class _Reader:
         return self.view.boundary is Tok.STMT_U and not self.view.has_assign
 
     def _argv(self, args: list[WordView]) -> tuple[Word, ...]:
-        return tuple(
+        """The words of the command; a g-string has no name: an empty one stands for it
+        (no command's options apply, paths do)."""
+        return (Word("", ""),) * self.view.glob + tuple(
             Word(self.text[w.start : w.end], decode(self.text, w.tokens)) for w in args
         )
 

@@ -301,6 +301,19 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("60", f"x = 5 && {CURSOR}", nothing("`&&` is only valid in a Unix list")),
     ("61", f"make & {CURSOR}", name(start=True)),
     ("64", f'd["{CURSOR}', name("d[", '"', start=True, raw='d["')),
+    # g-strings (T26.3): an argument word of no command, never a command name
+    ("g", f'x = g"{CURSOR}', arg("", "")),
+    ("g", f'x = g"sr{CURSOR}', arg("", "sr", prefix="sr")),
+    ("g", f"x = gp'src/*.p{CURSOR}", arg("", "src/*.p", prefix="src/*.p")),
+    ("g", f'x = g"$HO{CURSOR}', env("HO")),
+    ("g", f'x = g"${{HO{CURSOR}', env("HO", braced=True)),
+    ("g", f'x = g"~us{CURSOR}', user("us")),
+    ("g", f'x = g"~/{CURSOR}', arg("", "~/", prefix="~/")),
+    ("g", f'x = g"$D/s{CURSOR}', arg("", sub("$D/s"), prefix="$D/s")),
+    ("g", f"x = g\"'my d{CURSOR}", arg("", Word("'my d", "my d"), prefix="my d", quote="'")),
+    ("g", f'x = g"{{src,te{CURSOR}', brace("", raw="{src,te", prefix="te", head=0)),
+    ("g", f'x = g"$(ls s{CURSOR}', arg("ls", "s", prefix="s")),
+    ("g", f'echo @(g"sr{CURSOR}', arg("", "sr", prefix="sr")),
 ]  # fmt: skip
 
 # Rows of the table for Python positions.
@@ -354,6 +367,21 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("p", f'x = Rp"""a{CURSOR}', strpath("a", '"', path=True)),
     ("p", f'x = pf"{{x}}/a{CURSOR}', strpath("{x}/a", '"', path=True)),
     ("57", f'x = """a{CURSOR}', strpath("a", '"')),
+    # g-strings (T26.3): after one, a list
+    ("g", f'x = g"*".app{CURSOR}', typed(list, "app")),
+    (
+        "g",
+        f'x = gp"*"[0].ste{CURSOR}',
+        expr(
+            "__xoxo_s0__: list[Path]\n__xoxo_s0__[0].ste".replace(
+                "__xoxo_s0__: list[Path]",
+                "from pathlib import Path\n__xoxo_s0__: list[Path]",
+            ),
+            prefix="ste",
+        ),
+    ),
+    ("g", f'x = g"*" |> .app{CURSOR}', typed(list, "app")),
+    ("g", f'x = g"*"{CURSOR}', nothing("nothing to complete here")),
     ("62", f"@ a & {CURSOR}", names()),
     ("63", f'echo @(f"{{$(ls |> .sp{CURSOR}', typed(str, "sp")),
     ("63", f'echo @(f"{{x.re{CURSOR}', attr("x", prefix="re")),

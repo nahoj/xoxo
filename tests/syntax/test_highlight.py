@@ -59,6 +59,12 @@ ROWS = [
     ("x = a.print", "p.name[x] p.operator[=] p.name[a] p.operator[.] p.name[print]"),
     ('x = f"a{b}c" + "s"', 'p.name[x] p.operator[=] p.string[f"a{b}c"] p.operator[+] p.string["s"]'),
     ('x = p"/tmp"', 'p.name[x] p.operator[=] p.string[p] p.string["/tmp"]'),
+    # g-strings (T26.3): the quotes are strings, the content is an argument word
+    ('x = g"$D/*.py"', 'p.name[x] p.operator[=] p.string[g"] u.variable[$D] u.word[/*.py] p.string["]'),
+    ("x = gp\"'a'*\"", "p.name[x] p.operator[=] p.string[gp\"] u.string['a'] u.word[*] p.string[\"]"),
+    ('x = g"$(ls)*"', 'p.name[x] p.operator[=] p.string[g"] form[$(] u.command[ls] form[)] u.word[*] p.string["]'),
+    ('x = g"a\\ b" + 1', 'p.name[x] p.operator[=] p.string[g"] u.word[a] u.escape[\\ ] u.word[b] p.string["] p.operator[+] p.number[1]'),
+    ('echo @(g"*") x', 'u.command[echo] form[@(] p.string[g"] u.word[*] p.string["] form[)] u.word[x]'),
     ('x = pf"{x}/y"', 'p.name[x] p.operator[=] p.string[pf] p.string["{x}/y"]'),
     ('x = pf"{$HOME}"', 'p.name[x] p.operator[=] p.string[pf] p.string["{] p.variable[$HOME] p.string[}"]'),
     ("x = $NAME + $?", "p.name[x] p.operator[=] p.variable[$NAME] p.operator[+] p.variable[$?]"),

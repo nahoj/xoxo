@@ -150,6 +150,8 @@ class _Reader:
             return Typed(AtSession)
         if token.kind is Tok.PATH_CLOSE:
             return Typed(Path)
+        if token.kind is Tok.GLOB_CLOSE:  # a g-string: a list (decision 154)
+            return Typed(list)
         if token.kind is Tok.CLOSE:
             return self._closed_form(i)
         if token.kind in _PIPES:  # `|> .name`: the shorthand for `it.name`
@@ -242,6 +244,8 @@ class _Reader:
         left = self.real[i - 1]
         if left.kind is Tok.PATH_CLOSE:
             return Typed(Path)
+        if left.kind is Tok.GLOB_CLOSE:
+            return Typed(list)
         if not self._is_name(left):
             return _INFERENCE
         base = self._name_chain(i - 1, infer=False)

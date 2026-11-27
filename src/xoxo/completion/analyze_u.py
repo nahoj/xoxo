@@ -1,5 +1,7 @@
 """The command being typed, read from the scanner's tokens.
 
+A g-string (decision 154) is read as a command with no name: its word is an argument.
+
 ``read_command`` collects the words of the command that holds the cursor: its
 environment assignments, its redirection targets and its arguments. A nested form
 (`$(…)`, `@(…)`) that is already closed is part of the word that holds it.
@@ -60,6 +62,7 @@ class CommandView:
     boundary: Tok  # the token that started it
     words: list[WordView] = field(default_factory=list)
     redirect_pending: bool = False  # a redirection is waiting for its target
+    glob: bool = False  # a g-string: no command name, its one word is an argument
 
     @property
     def args(self) -> list[WordView]:
@@ -71,9 +74,9 @@ class CommandView:
 
 
 def command_frame(stack: list[Frame]) -> Frame | None:
-    """The innermost Unix list: the one whose command holds the cursor."""
+    """The innermost Unix list or g-string: the one whose command holds the cursor."""
     for frame in reversed(stack):
-        if frame.kind is FrameKind.U_LIST:
+        if frame.kind in (FrameKind.U_LIST, FrameKind.U_GLOB):
             return frame
     return None
 
@@ -90,7 +93,7 @@ def read_command(tokens: list[Token], frame: Frame) -> CommandView:
             continue
         covered = max(covered, token.end)
         if token.start == frame.start and _opens(frame, kind):
-            view = CommandView(kind)  # the opener of the frame itself
+            view = CommandView(kind, glob=kind is Tok.GLOB_OPEN)  # the frame's opener
         elif depth:
             _join(view, token)  # inside a nested form: part of the word around it
             depth += (kind in PAREN_OPENERS) - (kind is Tok.CLOSE)

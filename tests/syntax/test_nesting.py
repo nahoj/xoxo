@@ -6,7 +6,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from tests.programs import ALL
-from tests.syntax.test_rule1 import ALL_FRAGMENTS
+from tests.syntax.test_rule1 import FRAGMENTS
 from xoxo.syntax.nesting import NestPlan, plan
 from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile
@@ -393,6 +393,6 @@ def test_the_spec_lines_have_no_plan_unless_nested(text: str) -> None:
 
 
 @settings(max_examples=300, deadline=None)
-@given(st.lists(st.sampled_from(ALL_FRAGMENTS), max_size=14).map("".join))
+@given(st.lists(st.sampled_from(FRAGMENTS), max_size=14).map("".join))
 def test_a_text_without_a_nest_point_has_an_empty_plan(text: str) -> None:
     check_empty(text)

@@ -63,7 +63,12 @@ def test_the_context_at_the_end_of_a_token_is_of_its_mode(
     that the token is U text and a P context that it is P text. Skipped: structure
     tokens and statements whose mode depends on what follows (OPEN-1)."""
     whole = scan(SourceFile("t", text))
-    tokens = [t for t in whole.tokens if t.end > t.start and t.kind not in STRUCTURE]
+    # A g-string's opener is P text, the cursor after it is in its U word (T26.3).
+    tokens = [
+        t
+        for t in whole.tokens
+        if t.end > t.start and t.kind not in STRUCTURE and t.kind is not Tok.GLOB_OPEN
+    ]
     if not tokens:
         return
     token = data.draw(st.sampled_from(tokens))

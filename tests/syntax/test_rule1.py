@@ -76,20 +76,12 @@ FRAGMENTS = [
     "{a,b}", "=", "==", "+=", ":", "if", "else", "for", "in", "def", "lambda", "not",
     "return", "import", ".", ",", "~", "*", "!", "=>", "FOO=1", "host:", "@deco",
     "{ ", " }", "${ ", "; }", "{ a; }", "[ch]", "[]a]", "[(]", "\\[", "\\}", "if a: ", "for x in y: ", "with open(p) as fh: ", "if a: if b: ", "for f in fs: $ ", ": for f in fs: ", "else: ", "match x: ", "case 1: ", "\\\n", "$ ls", "@ x", "if $ a:", "x = $(ls)", "p'", 'p"', 'pf"{', "Rp'", 'p"a" ', "print(", "f(a, b)", " else: ", " except E: ", "if a: x() else: ", "@ if a: ", "@ for x in y: ", "print(x)", "os.f(", "; ", "@thread x",
+    "g'", 'g"', 'gp"', 'g"a b"', 'g"*.py"', 'g"$(ls)*"', "g'\"a\"'", 'g"{a,b}"', 'fg"', 'g"@(x)"',
 ]  # fmt: skip
-# g-strings (T26.2). Apart from FRAGMENTS until completion and highlighting know them
-# (T26.3), which the tests that share FRAGMENTS need.
-GLOB_FRAGMENTS = [
-    "g'", 'g"', 'gp"', 'g"a b"', 'g"*.py"', 'g"$(ls)*"', "g'\"a\"'", 'g"{a,b}"', 'fg"',
-    'g"@(x)"',
-]  # fmt: skip
-ALL_FRAGMENTS = [*FRAGMENTS, *GLOB_FRAGMENTS]
 
 
 @settings(max_examples=400, deadline=None)
-@given(
-    text=st.lists(st.sampled_from(ALL_FRAGMENTS), min_size=1, max_size=12).map("".join)
-)
+@given(text=st.lists(st.sampled_from(FRAGMENTS), min_size=1, max_size=12).map("".join))
 @pytest.mark.parametrize("default", [Mode.U, Mode.P])
 def test_modes_of_a_prefix_are_modes_of_the_whole(text: str, default: Mode) -> None:
     check_prefixes(text, default)
@@ -98,7 +90,7 @@ def test_modes_of_a_prefix_are_modes_of_the_whole(text: str, default: Mode) -> N
 @settings(max_examples=150, deadline=None)
 @given(
     lines=st.lists(st.sampled_from(ALL), min_size=1, max_size=4).map("\n".join),
-    tail=st.lists(st.sampled_from(ALL_FRAGMENTS), max_size=5).map("".join),
+    tail=st.lists(st.sampled_from(FRAGMENTS), max_size=5).map("".join),
 )
 def test_modes_of_a_prefix_on_whole_lines(lines: str, tail: str) -> None:
     check_prefixes(lines + tail, Mode.U)

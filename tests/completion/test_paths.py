@@ -94,6 +94,15 @@ ROWS = [
     ("x = pr'~/x¦", SUB),
     ('x = p"sub/¦', SUB),
     ('ls "~"/¦', TILDE_DIR),
+    # a g-string is a word: its `~`, `$NAME` and quotes are a word's (T26.3)
+    ('x = g"¦', HERE),
+    ('x = g"su¦', {("sub", "dir")}),
+    ('x = g"sub/¦', SUB),
+    ('x = gp"~/¦', SUB),
+    ('x = g"$HOME/¦', SUB),
+    ("x = g\"'my d¦", {("my dir", "dir")}),
+    ('x = g"my\\ dir/¦', MY_DIR),
+    ('x = g"sub/../sub/¦', SUB),
     ("ls ${D:-sub}/¦", SUB),
     ("ls $D/../sub/¦", SUB),
     # `--opt=value`, `a=b`, and the default of `${NAME:-…}` (T7.9)

@@ -46,9 +46,10 @@ _FORM_TYPES = {
     Tok.RESULT_OPEN: "Result",
     Tok.JOB_OPEN: "Job",
     Tok.PATH_OPEN: "Path",  # a p-string, up to its zero-width `PATH_CLOSE`
+    Tok.GLOB_OPEN: "list[str]",  # a g-string, up to its `GLOB_CLOSE` (`_form_type`)
 }
-_OPENERS = PAREN_OPENERS | {Tok.PY_OPEN, Tok.PATH_OPEN}
-_CLOSERS = frozenset({Tok.PY_CLOSE, Tok.CLOSE, Tok.PATH_CLOSE})
+_OPENERS = PAREN_OPENERS | {Tok.PY_OPEN, Tok.PATH_OPEN, Tok.GLOB_OPEN}
+_CLOSERS = frozenset({Tok.PY_CLOSE, Tok.CLOSE, Tok.PATH_CLOSE, Tok.GLOB_CLOSE})
 _PIPES = frozenset({Tok.VPIPE, Tok.LPIPE, Tok.UPIPE})
 # Tokens before a statement's first word that are not part of it.
 _STATEMENT_GAPS = frozenset(
@@ -56,7 +57,7 @@ _STATEMENT_GAPS = frozenset(
 )
 _CONSTANTS = frozenset({"None", "True", "False"})
 # Tokens that end a primary, so that a `(`, `[` or `.` after them is a trailer.
-_ATOM_TOKENS = frozenset({Tok.PY_STR, Tok.GLOB_CLOSE, Tok.VAR, Tok.STATUS, Tok.SESSION})
+_ATOM_TOKENS = frozenset({Tok.PY_STR, Tok.VAR, Tok.STATUS, Tok.SESSION})
 # What cannot be inside a primary that is shadowed.
 _FOREIGN = _PIPES | {Tok.PSUBST_OPEN, Tok.GROUP_OPEN, Tok.BRACE_OPEN, Tok.ERROR}
 # Where the first operand of a chain of value pipes starts, at the chain's depth: after
@@ -115,6 +116,13 @@ def header_names(text: str, tokens: list[Token]) -> frozenset[str]:
         return frozenset()
     headers = _headers(_Render(text, tokens), text, tokens, len(tokens))
     return headers.bound if headers else frozenset()
+
+
+def _form_type(opener: Token) -> str:
+    """The declared type of the placeholder of the form that ``opener`` opens."""
+    if opener.kind is Tok.GLOB_OPEN and opener.value == "p":
+        return "list[Path]"
+    return _FORM_TYPES[opener.kind]
 
 
 class _Walk:
@@ -243,7 +251,7 @@ class _Render:
                 if closer is None or closer >= end:
                     return None
                 name = self._placeholder()
-                self.placeholders.append((name, _FORM_TYPES[kind]))
+                self.placeholders.append((name, _form_type(token)))
                 parts += [self.text[pos : token.start], name]
                 pos = tokens[closer].end
                 i = closer + 1
@@ -315,7 +323,7 @@ class _Render:
         imported = sorted({t for _, t in self.placeholders if t in ("Job", "Result")})
         if imported:
             header.append(f"from xoxo.runtime.types import {', '.join(imported)}")
-        if any(t == "Path" for _, t in self.placeholders):
+        if any("Path" in t for _, t in self.placeholders):
             header.append("from pathlib import Path")
         if any(t == "AtSession" for _, t in self.placeholders):
             header.append("from xoxo.runtime.at_session import AtSession")

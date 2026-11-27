@@ -77,6 +77,11 @@ ROWS: list[tuple[str, dict[str, Any], dict[str, Any], set[str]]] = [
     ('x = p"/tmp".parent.na', {}, {}, {"name"}),
     ('x = pf"{a}/b".parent.na', {"a": "x"}, {}, {"name"}),
     ('x = p"a" |> .parent |> .na', {}, {}, {"name"}),
+    # g-strings (T26.3): a `list[str]`, a `list[Path]`
+    ('x = g"*".app', {}, {}, {"append"}),
+    ('x = g"*"[0].upp', {}, {}, {"upper"}),
+    ('x = gp"*"[0].ste', {}, {}, {"stem"}),
+    ('x = g"*" |> .app', {}, {}, {"append"}),
     # xoxo's session object (`@.`): the shadow types the placeholder
     ("x = @.lastcmd.out.spl", {}, {}, {"split", "splitlines"}),
     ("@.env.keys().isd", {}, {}, {"isdisjoint"}),

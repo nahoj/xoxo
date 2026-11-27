@@ -91,6 +91,8 @@ _OPERATOR_CLASS = {
     Tok.COMMENT: "comment",
     Tok.PY_STR: "p.string",
     Tok.PATH_OPEN: "p.string",
+    Tok.GLOB_OPEN: "p.string",
+    Tok.GLOB_CLOSE: "p.string",
     Tok.PY_OPEN: "p.operator",
     Tok.PY_CLOSE: "p.operator",
     Tok.HEADER_COLON: "p.operator",
@@ -117,6 +119,13 @@ class _List:
         self.in_word = False  # the previous token was part of a word
         self.redir = False  # the next word is a redirection target
         self.word = "arg"  # the word being read: command, arg or target
+
+
+def _glob_list() -> _List:
+    """The list of a g-string's content (decision 154): one word, an argument."""
+    top = _List()
+    top.cmd_pos = False
+    return top
 
 
 def _python_class(token: Token, text: str, previous: str, soft: bool) -> str:
@@ -229,6 +238,14 @@ def spans(
             py = _PythonState(previous=text[token.start : token.end])
         elif kind is Tok.CLOSE:
             cls = _close(stack)
+        elif kind is Tok.GLOB_OPEN:
+            # A g-string's content is an argument word: never a command name.
+            stack.append(_glob_list())
+            cls = "p.string"
+        elif kind is Tok.GLOB_CLOSE:
+            if len(stack) > 1:
+                stack.pop()
+            cls = "p.string"
         elif kind in _FORMS or kind in _GROUPS:
             cls = _open_form(stack, token)
         elif kind in _WORD_CLASS or kind in _INSIDE_QUOTES:
