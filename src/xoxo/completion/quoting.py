@@ -9,6 +9,10 @@ one gets the shortest form that the scanner reads back as the name:
 - whitespace, several specials, or characters no backslash can express (a newline, a
   backquote): `'…'`; with a `'` in the name too, backslashes, or `"…"` when needed.
 
+Inside a g-string (``CmdArg.glob`` is its closer) the quoting never uses the closer
+(`"…"` or backslashes in `g'…'`, `'…'` or backslashes in `g"…"`), and a finished file is
+followed by nothing: the g-string is not closed, a space would be a blank in it.
+
 A finished word is closed and followed by one space; a directory (ending with `/`) and
 a word that the provider says goes on (``nospace``) are closed with no space, except in
 a quote that the user typed, which stays open. A word with a
@@ -94,6 +98,7 @@ def _word(
     """A name for the word of ``ctx``, whose typed part is ``ctx.prefix``."""
     prefix, quote, start, raw = ctx.prefix, ctx.quote, ctx.span.start, ctx.raw
     brace = ctx.brace_head if isinstance(ctx, CmdArg) else None
+    glob = ctx.glob if isinstance(ctx, CmdArg) else ""
     is_path = cand.kind in ("file", "dir")
     value = ctx.value_start if isinstance(ctx, CmdArg) and is_path else 0
     slash = max(prefix.rfind("/") + 1, value) if is_path else 0  # `--opt=` stays
@@ -106,9 +111,14 @@ def _word(
         begin = max(slash, _opener_end(prefix, quote)) if quote else slash
         name = name[max(0, base - begin) :]
         opener, body = _in_context(
-            name, quote, start_of_word=False, place="argument", brace=brace
+            name,
+            quote,
+            start_of_word=False,
+            place="argument",
+            brace=brace,
+            glob=glob,
         )
-        text = _finish(opener + body, opener, cand, quote, brace)
+        text = _finish(opener + body, opener, cand, quote, brace, bool(glob))
         return text, start + max(begin, base) - base
     # A value: the whole word is written again, with the directory typed so far.
     full, head = (prefix[base:slash] if slash >= base else "") + name, ""
@@ -127,21 +137,32 @@ def _word(
             cut = tilde_at - base
             head, full = full[:cut] + tilde.group(), full[tilde.end() :]
     opener, body = _in_context(
-        full, quote, start_of_word=not head and not base, place=place, brace=brace
+        full,
+        quote,
+        start_of_word=not head and not base,
+        place=place,
+        brace=brace,
+        glob=glob,
     )
     text = head + (quote or opener) + body
-    return _finish(text, opener, cand, quote, brace), start
+    return _finish(text, opener, cand, quote, brace, bool(glob)), start
 
 
 def _finish(
-    text: str, opener: str, cand: Candidate, quote: Quote, brace: int | None
+    text: str,
+    opener: str,
+    cand: Candidate,
+    quote: Quote,
+    brace: int | None,
+    glob: bool = False,
 ) -> str:
     """Close the quote and add a space after a finished word. A directory, and a word
     that the provider says goes on (``nospace``) or that is in a brace alternative
     (the brace is still open), keep a quote that the user typed open; one that this
-    insertion opened is closed, with no space."""
+    insertion opened is closed, with no space. In a g-string (``glob``) a file is
+    followed by no space either."""
     closer = quote or (opener[:1] if opener[:1] in ("'", '"') else "")
-    if cand.kind == "dir" or cand.nospace or brace is not None:
+    if cand.kind == "dir" or cand.nospace or brace is not None or glob:
         return text if quote else text + closer
     return text + closer + " "
 
@@ -153,6 +174,7 @@ def _in_context(
     start_of_word: bool,
     place: Place,
     brace: int | None = None,
+    glob: str = "",
 ) -> tuple[str, str]:
     """``name`` as an opener (a quote to open, or empty) and the text after it."""
     if quote in ("'", "'''"):
@@ -161,19 +183,31 @@ def _in_context(
     if quote in ('"', '"""'):
         return "", _escape_double(name)
     return _bare(
-        name, start_of_word=start_of_word, place=place, brace=brace is not None
+        name,
+        start_of_word=start_of_word,
+        place=place,
+        brace=brace is not None,
+        glob=glob,
     )
 
 
 def _bare(
-    name: str, *, start_of_word: bool, place: Place, brace: bool = False
+    name: str,
+    *,
+    start_of_word: bool,
+    place: Place,
+    brace: bool = False,
+    glob: str = "",
 ) -> tuple[str, str]:
     """``name`` in a word with no quote open: ``(opener, text)``, the opener being the
     quote that the text opens (the closer is the same character). In a brace
     alternative a `,` would split it and `\\,` is no escape (decision 14): the name is
-    quoted."""
+    quoted. ``glob``: the closer of the g-string the word is in, which no quote of the
+    result may be."""
     if brace and "," in name:
-        return ("'", name) if "'" not in name else ('"', _escape_double(name))
+        if "'" not in name and glob != "'":
+            return "'", name
+        return '"', _escape_double(name)
     if _PLAIN_CHECK.isdisjoint(name) and name not in STATEMENT_KEYWORDS:
         return "", name
     marks = [
@@ -197,11 +231,11 @@ def _bare(
     )
     if not marks and not unescapable:
         return "", name
-    if "'" not in name:
+    if "'" not in name and glob != "'":
         spaced = any(char in " \t" for char in name)
         if unescapable or spaced or len(marks) > 1:
             return "'", name
-    if not unescapable:
+    if not unescapable or glob == '"':  # (no way out for a `'` and a newline)
         chars = list(name)
         for i in reversed(marks):
             chars.insert(i, "\\")

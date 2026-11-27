@@ -42,6 +42,7 @@ from xoxo.syntax.tokens import (
     FLAG_OPENERS,
     Frame,
     FrameKind,
+    GlobFrame,
     Mode,
     QuoteFrame,
     ScanResult,
@@ -180,7 +181,7 @@ class _Reader:
         args = self.view.args
         if not args and not self.view.glob:
             return CmdName(Word("", ""), "", "", span, self._stmt_start())
-        return CmdArg((*self._argv(args), Word("", "")), "", "", span)
+        return CmdArg((*self._argv(args), Word("", "")), "", "", span, glob=self._glob)
 
     def _argument(self, current: WordView) -> Context:
         args = self.view.args
@@ -202,7 +203,9 @@ class _Reader:
             if isinstance(found, braces.Alternative):
                 return self._brace_argument(current, found)
         start, tilde = self._value_start(current.tokens, word.value is None)
-        return CmdArg(self._argv(args), prefix, self.quote, span, start, tilde)
+        return CmdArg(
+            self._argv(args), prefix, self.quote, span, start, tilde, glob=self._glob
+        )
 
     def _brace_argument(self, current: WordView, found: braces.Alternative) -> Context:
         """The argument whose last word has a brace alternative at the cursor: the
@@ -236,6 +239,7 @@ class _Reader:
             start,
             tilde,
             brace_head,
+            self._glob,
         )
 
     def _value_start(self, tokens: list[Token], raw: bool) -> tuple[int, bool]:
@@ -275,12 +279,20 @@ class _Reader:
             prefix = self.text[start : self.cursor]
             # The default is a word of its own, plain text: paths complete in it.
             argv = (*self._argv(self.view.args)[:-1], Word(prefix, prefix))
-            return CmdArg(argv, prefix, self.quote, Span(start, self.cursor))
+            return CmdArg(
+                argv, prefix, self.quote, Span(start, self.cursor), glob=self._glob
+            )
         if text.endswith("}"):
             return Nothing("the variable is complete")
         return EnvVar(text[2:], True, self.in_dq, Span(token.start + 2, self.cursor))
 
     # --- helpers ------------------------------------------------------------------
+
+    @property
+    def _glob(self) -> str:
+        """The closer of the g-string that holds the cursor, else ""."""
+        frame = self.frame
+        return frame.closer if isinstance(frame, GlobFrame) else ""
 
     def _stmt_start(self) -> bool:
         return self.view.boundary is Tok.STMT_U and not self.view.has_assign

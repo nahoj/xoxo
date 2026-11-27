@@ -12,6 +12,7 @@ from hypothesis import strategies as st
 from tests.fakes import FakeBackend
 from xoxo.compiler import compile_xoxo
 from xoxo.completion.analyze import analyze
+from xoxo.completion.contexts import CmdArg
 from xoxo.completion.quoting import insertion
 from xoxo.completion.results import Candidate, Kind
 from xoxo.runtime import Session
@@ -166,6 +167,14 @@ ROWS = [
     ('x = open("/tmp/x¦', file("it's"), "x = open(\"/tmp/it's"),
     ('x = open("/tmp/x¦', file('a"b\\c'), 'x = open("/tmp/a\\"b\\\\c'),
     ('x = open("x¦', file("a\nb\t\x7f\u0085"), 'x = open("a\\nb\\t\\x7f\\x85'),
+    # in a g-string: no space after a file, and the quoting never uses its closer
+    ('x = g"a.p¦', file("a.py"), 'x = g"a.py'),
+    ('x = g"sr¦', of("dir", "src"), 'x = g"src/'),
+    ('x = g"sp¦', file("sp ace.py"), "x = g\"'sp ace.py'"),
+    ("x = g'sp¦", file("sp ace.py"), "x = g'sp\\ ace.py"),
+    ("x = g'it¦", file("it's"), "x = g'it\\'s"),
+    ("x = g'sp¦", file("sp a`b"), 'x = g\'"sp a`b"'),
+    ("x = g'sr¦", of("dir", "my src"), "x = g'my\\ src/"),
 ]
 
 
@@ -259,6 +268,31 @@ PLACES = {
     # the inner command runs first, so it is the one that the recorder keeps
     "capture": ("echo $(cat ", ")", lambda c: c.argv[1]),
 }
+
+
+@settings(max_examples=200, deadline=None)
+@given(
+    name=names,
+    closer=st.sampled_from(["'", '"']),
+    is_dir=st.booleans(),
+)
+def test_glob_words_round_trip(name: str, closer: str, is_dir: bool) -> None:
+    """In `g"…"` and `g'…'` the inserted text never ends the g-string, and the word
+    that it makes reads back as the name (the g-string itself is not run: a pattern
+    would match files, not the name)."""
+    assume("\n" not in name)  # a newline ends the line, and so the g-string
+    # (a `'` with a backquote has no form in `g"…"`: the backquote needs a quote)
+    assume(not (closer == '"' and "'" in name and "`" in name))
+    text = "x = g" + closer
+    ctx = analyze(text, len(text))
+    kind: Kind = "dir" if is_dir else "file"
+    inserted, start = insertion(Candidate(name, kind), ctx)
+    buffer = text[:start] + inserted
+    assert not buffer.endswith(" ") or name.endswith(" ")
+    again = analyze(buffer, len(buffer))
+    assert isinstance(again, CmdArg), buffer
+    assert again.glob == closer, buffer
+    assert again.word.value == name + ("/" if is_dir else ""), buffer
 
 
 @settings(max_examples=300, deadline=None)

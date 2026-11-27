@@ -63,6 +63,8 @@ class CmdArg:
     # alternative names (`src/ut`), ``span`` the alternative only, and the first
     # ``brace_head`` characters of ``prefix`` (`src/`) were typed outside the span.
     brace_head: int | None = None
+    # In a g-string: its closer (`"` or `'`), which no quoting may use; else "".
+    glob: str = ""
 
     @property
     def word(self) -> Word:

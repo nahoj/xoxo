@@ -63,11 +63,15 @@ def arg(
     raw: str | None = None,
     value: int = 0,
     tilde: bool = False,
+    glob: str = "",
 ) -> Expected:
-    """The words are plain strings (raw = value) or ``Word``; the last is the one typed."""
+    """The words are plain strings (raw = value) or ``Word``; the last is the one typed.
+    ``glob``: the closer of the g-string it is in."""
     words = tuple(Word(w, w) if isinstance(w, str) else w for w in argv)
     raw = quote + prefix if raw is None else raw
-    return lambda c: CmdArg(words, prefix, quote, _span(c, raw), value, tilde)
+    return lambda c: CmdArg(
+        words, prefix, quote, _span(c, raw), value, tilde, glob=glob
+    )
 
 
 def brace(
@@ -79,6 +83,7 @@ def brace(
     value: int = 0,
     tilde: bool = False,
     source: bool = False,
+    glob: str = "",
 ) -> Expected:
     """An argument with a brace alternative at the cursor: ``raw`` is the word
     as typed, ``prefix`` the path the alternative names (source text with ``source``),
@@ -86,7 +91,7 @@ def brace(
     (default: the prefix after the head)."""
     words = (*(Word(w, w) for w in argv), Word(raw, None if source else prefix))
     text = prefix[head:] if alt is None else alt
-    return lambda c: CmdArg(words, prefix, "", _span(c, text), value, tilde, head)
+    return lambda c: CmdArg(words, prefix, "", _span(c, text), value, tilde, head, glob)
 
 
 def redir(
@@ -302,18 +307,18 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("61", f"make & {CURSOR}", name(start=True)),
     ("64", f'd["{CURSOR}', name("d[", '"', start=True, raw='d["')),
     # g-strings (T26.3): an argument word of no command, never a command name
-    ("g", f'x = g"{CURSOR}', arg("", "")),
-    ("g", f'x = g"sr{CURSOR}', arg("", "sr", prefix="sr")),
-    ("g", f"x = gp'src/*.p{CURSOR}", arg("", "src/*.p", prefix="src/*.p")),
+    ("g", f'x = g"{CURSOR}', arg("", "", glob='"')),
+    ("g", f'x = g"sr{CURSOR}', arg("", "sr", prefix="sr", glob='"')),
+    ("g", f"x = gp'src/*.p{CURSOR}", arg("", "src/*.p", prefix="src/*.p", glob="'")),
     ("g", f'x = g"$HO{CURSOR}', env("HO")),
     ("g", f'x = g"${{HO{CURSOR}', env("HO", braced=True)),
     ("g", f'x = g"~us{CURSOR}', user("us")),
-    ("g", f'x = g"~/{CURSOR}', arg("", "~/", prefix="~/")),
-    ("g", f'x = g"$D/s{CURSOR}', arg("", sub("$D/s"), prefix="$D/s")),
-    ("g", f"x = g\"'my d{CURSOR}", arg("", Word("'my d", "my d"), prefix="my d", quote="'")),
-    ("g", f'x = g"{{src,te{CURSOR}', brace("", raw="{src,te", prefix="te", head=0)),
+    ("g", f'x = g"~/{CURSOR}', arg("", "~/", prefix="~/", glob='"')),
+    ("g", f'x = g"$D/s{CURSOR}', arg("", sub("$D/s"), prefix="$D/s", glob='"')),
+    ("g", f"x = g\"'my d{CURSOR}", arg("", Word("'my d", "my d"), prefix="my d", quote="'", glob='"')),
+    ("g", f'x = g"{{src,te{CURSOR}', brace("", raw="{src,te", prefix="te", head=0, glob='"')),
     ("g", f'x = g"$(ls s{CURSOR}', arg("ls", "s", prefix="s")),
-    ("g", f'echo @(g"sr{CURSOR}', arg("", "sr", prefix="sr")),
+    ("g", f'echo @(g"sr{CURSOR}', arg("", "sr", prefix="sr", glob='"')),
 ]  # fmt: skip
 
 # Rows of the table for Python positions.
