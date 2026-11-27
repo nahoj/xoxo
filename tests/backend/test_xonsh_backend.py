@@ -804,6 +804,43 @@ def test_jobs_output_goes_through_a_pipe(
         proc.wait()
 
 
+def test_jobs_does_not_count_its_own_foreground_pipeline(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """xonsh adds `jobs | wc -l` to its table after it started it, so `jobs` may or may
+    not find the pipeline there (CI, Python 3.13: 2 lines instead of 1). Here it is
+    always there, running in the foreground, as in the unlucky order."""
+    from xonsh.procs import jobs as xonsh_jobs
+
+    class Running:
+        def poll(self) -> None:
+            return None
+
+    proc = xonsh_session.start([Command(("sleep", "5"))], background=True)
+    table, tasks = xonsh_jobs.get_jobs(), xonsh_jobs.get_tasks()
+    own = 900
+    table[own] = {
+        "cmds": [["jobs"], "|", ["wc", "-l"]],
+        "pids": [],
+        "status": "running",
+        "obj": Running(),
+        "bg": False,
+        "pipeline": None,
+    }
+    tasks.appendleft(own)
+    try:
+        capfd.readouterr()
+        run(xonsh_session, Command(("jobs",)))
+        assert capfd.readouterr().out == (
+            f"[{proc.job_number}]+  Running                 sleep 5 &\n"
+        )
+    finally:
+        tasks.remove(own)
+        del table[own]
+        os.kill(proc.pids[-1], 9)
+        proc.wait()
+
+
 def test_fg_prints_the_command_and_gives_the_status_of_the_job(
     xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
 ) -> None:

@@ -82,14 +82,28 @@ def job_number(pipeline: Any) -> int | None:
 
 
 def live_jobs() -> list[int]:
-    """The numbers of the jobs that have not ended, the current one first."""
+    """The numbers of the jobs that have not ended, the current one first. Not the
+    foreground pipeline that is asking (see ``is_running_foreground``)."""
     jobs = xonsh_jobs.get_jobs()
-    return [t for t in xonsh_jobs.get_tasks() if (job := jobs.get(t)) and alive(job)]
+    return [
+        t
+        for t in xonsh_jobs.get_tasks()
+        if (job := jobs.get(t)) and alive(job) and not is_running_foreground(job)
+    ]
 
 
 def alive(job: Mapping[str, Any]) -> bool:
     obj = job.get("obj")
     return obj is not None and obj.poll() is None
+
+
+def is_running_foreground(job: Mapping[str, Any]) -> bool:
+    """A job that runs in the foreground, not stopped: the pipeline that a builtin like
+    `jobs` belongs to (`jobs | wc -l`). xonsh starts a pipeline, which starts the
+    builtin's thread, and only then adds the pipeline to its table: the builtin may see
+    its own pipeline or not. As in bash, it must not count it. A stopped job (^Z) is
+    not in this case, and nothing else runs in the foreground at the same time."""
+    return not job["bg"] and job_state(job) == "Running"
 
 
 def job_mark(number: int) -> str:
@@ -101,7 +115,12 @@ def job_mark(number: int) -> str:
     order = [
         t
         for t in xonsh_jobs.get_tasks()
-        if t == number or ((job := jobs.get(t)) and job["obj"].poll() is None)
+        if t == number
+        or (
+            (job := jobs.get(t))
+            and job["obj"].poll() is None
+            and not is_running_foreground(job)
+        )
     ]
     if number not in order:
         order.insert(0, number)
