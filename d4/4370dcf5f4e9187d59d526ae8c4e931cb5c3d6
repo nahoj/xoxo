@@ -1,0 +1,39 @@
+docs/differences_from_xonsh.toml
+  s_c29c5513e3e702::t_8968b0873edeaa 155,157-160
+  s_c29c5513e3e702::t_6949cf90c76d26 154,156
+  s_c29c5513e3e702::t_0707a6341522ae 152-153
+tests/backend/test_xonsh_backend.py
+  s_c29c5513e3e702::t_8968b0873edeaa 54-57,59,61-64,66-68
+  s_c29c5513e3e702::t_32ee88bc28f76c 65
+  s_c29c5513e3e702::t_b79d7d85b65d91 58,60
+docs/differences_from_xonsh.g.md
+  s_c29c5513e3e702::t_6949cf90c76d26 57
+src/xoxo/cli.py
+  s_c29c5513e3e702::t_c3a7807be326a5 10
+  s_c29c5513e3e702::t_7c84140ab3839b 79-80,106-112
+  s_c29c5513e3e702::t_e072731cfb3770 113-114
+tests/e2e/test_scripts.py
+  s_c29c5513e3e702::t_5c4e57f0c1fe7b 37-38
+  s_c29c5513e3e702::t_3b963f35b23b8b 36
+  s_c29c5513e3e702::t_c3a7807be326a5 31-35
+src/xoxo/runtime/xonsh_backend.py
+  s_c29c5513e3e702::t_8968b0873edeaa 42-64,239
+docs/differences_from_xonsh.g.html
+  s_c29c5513e3e702::t_6949cf90c76d26 73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d44370dcf5f4e9187d59d526ae8c4e931cb5c3d6",
+  "prompts": {},
+  "sessions": {
+    "s_c29c5513e3e702": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5aa7bfc9-f516-483d-815a-7b8f43856811",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <johan.grande@voltalis.com>"
+    }
+  }
+}
