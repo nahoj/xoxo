@@ -54,6 +54,7 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 
 |  | xonsh | xoxo | why | decisions |
 |---|---|---|---|---|
+|  | runs a `#!` script as `INTERPRETER ARGS SCRIPT`, after rewriting the interpreter (`/usr/bin/env` dropped, `/bin/X` and `/usr/bin/X` looked up on `$PATH`), the `#!` line split with `shlex` | the kernel runs it, as from bash<br>Works from bash, breaks from xonsh: `#!/usr/bin/env -S python3 -u` (xonsh drops `/usr/bin/env` and keeps the rest, so it tries to run a command named `-S`); `#!/home/u/proj/.venv/bin/python` (any interpreter path ending in `python` is replaced by the `python` on `$PATH`, which may be another Python, without the venv's packages). `#!/usr/bin/env python3 -u` fails on Linux, write `#!/usr/bin/env -S python3 -u`. A file without `#!` still runs with `sh` (`.xsh`, `.py`: xonsh). | bash |  |
 | run, output to terminal | `cmd`, `$[cmd]` | `cmd`, `$ cmd` | runtime |  |
 | run, get a result object, output to terminal | `![cmd]` (`HiddenCommandPipeline`) | `![cmd]`, or `$ cmd` where a value is expected (`if $ git diff --quiet:`)<br>same spelling | runtime |  |
 | run, capture stdout and stderr into an object | `!(cmd)` | `![-oe cmd]` (`-o` stdout only, `-e` stderr only)<br>xoxo captures only what flags ask, whatever the command (language reference, Capture flags): no threadable guessing, no `@thread`/`@unthread`. | intent, robustness |  |

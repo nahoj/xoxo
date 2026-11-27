@@ -7,6 +7,7 @@ an import, and ``--version`` stays fast and needs no xonsh.
 """
 
 import argparse
+import os
 import sys
 from collections.abc import Sequence
 from typing import cast
@@ -75,6 +76,8 @@ def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
     from xoxo.interpreter.startup import start_session
     from xoxo.syntax import SourceFile
 
+    script = options.file if options.code is None else None
+    _name_process(os.path.basename(script) if script else "xoxo")
     if options.complete is not None:
         print(complete_json(options.complete, options.cursor))
         return 0
@@ -98,6 +101,15 @@ def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
     sys.argv = ["-c", *rest, *options.args]
     src = SourceFile("<string>", options.code)
     return guarded(session, lambda: run_source(session, src, interactive=False))
+
+
+def _name_process(name: str) -> None:
+    """The name a terminal's tab and `ps` show: a script's, as the kernel gives a `#!`
+    script run from bash; `python` otherwise, when run by `python -m xoxo` or by a
+    `#!/usr/bin/env` line. Linux cuts it at 15 bytes."""
+    if sys.platform == "linux":
+        with open("/proc/self/comm", "w") as comm:
+            comm.write(name)
 
 
 def _dump(options: argparse.Namespace) -> int:

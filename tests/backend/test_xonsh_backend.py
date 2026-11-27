@@ -51,6 +51,21 @@ def test_pids(xonsh_session: XonshBackend) -> None:
     assert proc.done
 
 
+def test_the_kernel_runs_a_shebang_script(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """Not xonsh's rewrite: the process keeps the script's name (a terminal tab
+    shows it); without `#!`, `sh` runs the file."""
+    shebang = tmp_path / "my-script"
+    shebang.write_text("#!/bin/sh -u\ncat /proc/$$/comm\n")
+    plain = tmp_path / "plain"
+    plain.write_text("echo plain\n")
+    for script in (shebang, plain):
+        script.chmod(0o755)
+        assert run(xonsh_session, Command((str(script),))) == (0,)
+    assert capfd.readouterr().out.splitlines() == ["my-script", "plain"]
+
+
 def test_redirect_character_stays_an_argument(
     xonsh_session: XonshBackend,
     capfd: pytest.CaptureFixture[str],

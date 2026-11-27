@@ -16,6 +16,7 @@ from xonsh.built_ins import XSH
 from xonsh.dirstack import DIRSTACK
 from xonsh.execer import Execer
 from xonsh.procs import jobs as xonsh_jobs
+from xonsh.procs import specs as xonsh_specs
 from xonsh.procs.executables import is_explicit_path, locate_executable
 from xonsh.procs.proxies import ProcProxyThread
 from xonsh.procs.specs import run_subproc
@@ -36,6 +37,29 @@ from xoxo.runtime.xonsh_jobtable import (
     status,
 )
 from xoxo.runtime.xonsh_shell import Render, install
+
+
+def _install_kernel_shebang() -> None:
+    """Let the kernel run a ``#!`` script, as other shells do.
+
+    xonsh reads the ``#!`` line itself and runs the interpreter it finds there, after
+    rewriting it (``/usr/bin/env`` dropped, ``/…/venv/bin/python`` turned into the
+    ``python`` on ``$PATH``): the process is named after the interpreter, and the
+    script may run with another one. A file without ``#!`` keeps xonsh's rule.
+    """
+    original = xonsh_specs.get_script_subproc_command
+    if getattr(original, "xoxo_wrapped", False):
+        return
+
+    def get_script_subproc_command(fname: str, args: list[str]) -> list[str] | None:
+        command = original(fname, args)  # first: it raises when not executable
+        if command is None:
+            return None
+        with open(fname, "rb") as f:
+            return None if f.read(2) == b"#!" else command
+
+    get_script_subproc_command.xoxo_wrapped = True  # type: ignore[attr-defined]
+    xonsh_specs.get_script_subproc_command = get_script_subproc_command
 
 
 def _detyped() -> Mapping[str, Any]:
@@ -212,6 +236,7 @@ class XonshBackend:
         XSH.env["XONSH_INTERACTIVE"] = False
         install_silent_job_print()
         install_locked_waitpid()
+        _install_kernel_shebang()
         # xoxo's own commands: what it wrote or wrapped in xonsh's alias table
         self._own = Builtins()
         # xoxo's builtins and sources, as ``Ops`` runs one alone (decision 145).

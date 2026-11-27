@@ -28,6 +28,14 @@ def test_run_case(xoxo, case: Case) -> None:  # type: ignore[no-untyped-def]
     assert actual == expected, f"{case.show()}\n--- stderr\n{done.stderr}"
 
 
+def test_process_name(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    show = "sh -c 'cat /proc/$PPID/comm'"
+    script = tmp_path / "a-long-script-name.xo"
+    script.write_text(show)
+    assert xoxo("-c", show, "name").stdout == "xoxo\n"
+    assert xoxo(str(script)).stdout == "a-long-script-n\n"  # Linux keeps 15 bytes
+
+
 def test_home_and_variables(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
     home = str(tmp_path / "home")
     assert xoxo("-c", "echo $HOME").stdout == f"{home}\n"

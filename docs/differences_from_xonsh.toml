@@ -151,6 +151,15 @@ unlearn = true
 
 [[row]]
 domain = "running"
+xonsh = "runs a `#!` script as `INTERPRETER ARGS SCRIPT`, after rewriting the interpreter (`/usr/bin/env` dropped, `/bin/X` and `/usr/bin/X` looked up on `$PATH`), the `#!` line split with `shlex`"
+xoxo = "the kernel runs it, as from bash"
+notes = "Works from bash, breaks from xonsh: `#!/usr/bin/env -S python3 -u` (xonsh drops `/usr/bin/env` and keeps the rest, so it tries to run a command named `-S`); `#!/home/u/proj/.venv/bin/python` (any interpreter path ending in `python` is replaced by the `python` on `$PATH`, which may be another Python, without the venv's packages). `#!/usr/bin/env python3 -u` fails on Linux, write `#!/usr/bin/env -S python3 -u`. A file without `#!` still runs with `sh` (`.xsh`, `.py`: xonsh)."
+reasons = ["bash"]
+decisions = []
+status = "mvp"
+
+[[row]]
+domain = "running"
 topic = "run, output to terminal"
 xonsh = "`cmd`, `$[cmd]`"
 xoxo = "`cmd`, `$ cmd`"
