@@ -33,7 +33,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 - **Concern**: the PO: the docs could use more examples. Rules in `docs/*.md` often have none, or one.
 - **Do**: per page, an example for >=1/2 of rules that have none, typed as at the prompt, with what it prints when that helps. Prefer examples from real use (the PO's `examples/rc.xo`, the e2e rows). Keep pages readable: an example replaces a sentence where it can.
 
-### T27
+### T27.1
 
 after an openings such as $( @( etc followed by enter, the next line(s) should be indented)
 
@@ -43,5 +43,12 @@ echo @(
     2+2
 )
 
+### T27.2
 
+typing in the repl, when reaching the right side of the screen, it should to the left side of the screen, not to after the prompt
+
+Currently:
+
+my > super > duper > prompt $ echo aaaaaaaaaaaaaaaa bbbb |
+                              cccc dddd
 
