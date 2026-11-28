@@ -106,6 +106,9 @@ print(g"a.py", g"zz", g"*.zz")
 #> ['a.py'] [] []
 #> ['a.py'] [] []
 
+print(g"*.nomatch"or ["none"])
+#> ['none']
+
 touch a.py b.py c.md
 print(g"*.{md,py}")
 #> ['c.md', 'a.py', 'b.py']

@@ -20,6 +20,8 @@ The rewriting, by piece:
 - ``Session(span)``, the ``@`` of ``@.``: ``abi.SESSION``;
 - ``PathOpen(span, prefix)``, the prefix of a p-string: ``__xoxo__.path(`` and the
   prefix without its `p`; ``PathClose(span)`` (zero width): ``)``;
+- a blank after a ``Hole`` when the next text starts with a letter, a digit or ``_``
+  (`$(echo a)if x else y`), zero-width in the ``PosMap``;
 - ``@ `` at a statement start and a leading ``@@`` are dropped, not blanked (blanking
   would indent the statement).
 
@@ -77,9 +79,12 @@ def rewrite(region: PRegion, names: Iterator[int]) -> Rewritten:
     if wrapped:
         _emit(posmap, parts, "(", Span(region.span.start, region.span.start))
     previous: Pipe | None = None  # the piece before, when it is a `|>`
+    hole_end: int | None = None  # where the piece before ends, when it is a hole
     for piece in region.pieces:
         match piece:
             case Text():
+                if hole_end is not None and _glued(piece.text):
+                    _emit(posmap, parts, " ", Span(hole_end, hole_end))
                 _text(posmap, parts, piece, after_pipe=previous is not None)
             case Pipe(op=op, span=span):
                 sentinel = abi.PIPE_SENTINELS[op]
@@ -102,6 +107,7 @@ def rewrite(region: PRegion, names: Iterator[int]) -> Rewritten:
                 holes[name] = piece
                 _emit(posmap, parts, name, piece.span)
         previous = piece if isinstance(piece, Pipe) and piece.op == "|>" else None
+        hole_end = piece.span.end if isinstance(piece, Hole) else None
     if wrapped:
         _emit(posmap, parts, ")", Span(region.span.end, region.span.end))
     return Rewritten("".join(parts), holes, posmap)
@@ -123,6 +129,12 @@ def _text(posmap: PosMap, parts: list[str], piece: Text, *, after_pipe: bool) ->
         return
     posmap.copy(piece.span.start, text)
     parts.append(text)
+
+
+def _glued(text: str) -> bool:
+    """Whether ``text``, right after a hole, would join the placeholder's name
+    (`$(echo a)if x else y`): a keyword needs a blank in front."""
+    return text[:1] == "_" or text[:1].isalnum()
 
 
 def _starts_name(char: str) -> bool:

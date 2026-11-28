@@ -28,6 +28,9 @@ ROWS = [
     ("@ print($A, $B)", "print(__xh0__, __xh1__)", {"__xh0__": "$A", "__xh1__": "$B"}),
     ("$X += 'a'", "__xh0__ += 'a'", {"__xh0__": "$X"}),
     ("@@\nx = 1", "\nx = 1", {}),
+    # a hole glued to a keyword gets a blank
+    ("@ print($(echo a)if 1 else 2)", "print(__xh0__ if 1 else 2)", {"__xh0__": "(capture (ulist:capture (pipe (cmd echo a))))"}),
+    ('@ print(g"*.md"or [])', "print(__xh0__ or [])", {"__xh0__": "(GlobString word=*.md paths=False)"}),
     # a U statement in a block is a hole like any other
     (
         "for f in xs:\n    $ wc -l f\n    @ y = 1",

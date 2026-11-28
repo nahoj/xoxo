@@ -57,6 +57,10 @@ echo "[$(echo x; echo y)]"
 #> [x
 #> y]
 
+# glued to a keyword
+print($(echo a)if 1 else 2)
+#> a
+
 # a failed `$(…)` raises: the script stops with its status
 x = $(false)
 #? 1
