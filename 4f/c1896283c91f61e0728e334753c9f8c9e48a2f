@@ -1,0 +1,16 @@
+.github/workflows/test.yml
+  h_37cf0ca79efab3 40-59
+project/backlog/2026-11-28_single_wsl_test_failure.md
+  h_37cf0ca79efab3 1-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4fc1896283c91f61e0728e334753c9f8c9e48a2f",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
