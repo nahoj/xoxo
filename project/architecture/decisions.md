@@ -64,7 +64,7 @@ List context (review C1); an operand followed by `&&`/`||` must end in U; `@ X` 
 
 Why: review O-IJ; `make && @ notify()` still works.
 
-Refs: §3.1, §7, OPEN-I, OPEN-J (blocker C1); `docs/language.md`. By: an agent.
+Refs: §3.1, §7, OPEN-I, OPEN-J (blocker C1); `../../docs/language_tour.md`. By: an agent.
 
 ## 8. `L &`
 
@@ -72,7 +72,7 @@ Refs: §3.1, §7, OPEN-I, OPEN-J (blocker C1); `docs/language.md`. By: an agent.
 
 Why: cwd is process-global; no fork (review R1).
 
-Refs: §4.2 (blocker R1); `docs/language.md`. By: an agent.
+Refs: §4.2 (blocker R1); `../../docs/language_tour.md`. By: an agent.
 
 ## 9. OPEN-A
 
@@ -88,7 +88,7 @@ bash: equal precedence, left associative.
 
 Why: spec draft, review O-B
 
-Refs: §3.1; `docs/language.md`. By: an agent, from the spec or a review.
+Refs: §3.1; `../../docs/language_tour.md`. By: an agent, from the spec or a review.
 
 ## 11. OPEN-H
 
@@ -96,7 +96,7 @@ Coconut's level (just above `|`).
 
 Why: spec draft; enables Appendix A
 
-Refs: §6.2; `docs/language.md`. By: an agent, from the spec or a review.
+Refs: §6.2; `../../docs/language_tour.md`. By: an agent, from the spec or a review.
 
 ## 12. OPEN-G
 
@@ -104,7 +104,7 @@ One level, left associative; chained `<|` is an error.
 
 Why: review O-G
 
-Refs: §6.2; `docs/language.md`. By: an agent.
+Refs: §6.2; `../../docs/language_tour.md`. By: an agent.
 
 ## 13. OPEN-K
 
@@ -120,7 +120,7 @@ As stated, plus: lone `$` literal in `"…"`; `@(list)` in `"…"` is an error; 
 
 Why: review G5, G6, G7; language.md "\ sans quotes"
 
-Refs: §5.2; `docs/language.md`. By: an agent.
+Refs: §5.2; `../../docs/language_tour.md`. By: an agent.
 
 ## 15. OPEN-F
 
@@ -128,7 +128,7 @@ Refs: §5.2; `docs/language.md`. By: an agent.
 
 Why: keeps rule 1 per file (review O-F, A5)
 
-Refs: §2; `docs/language.md`. By: an agent.
+Refs: §2; `../../docs/language_tour.md`. By: an agent.
 
 ## 16. OPEN-1
 
@@ -152,7 +152,7 @@ Never raise: `![…]`, `Job.wait()`, `$ L` as value, `! p`, non-last operands of
 
 Why: review O-8; YSH does the same for `$(…)` (Oils study)
 
-Refs: §9.2; `docs/language.md`. By: an agent.
+Refs: §9.2; `../../docs/language_tour.md`. By: an agent.
 
 ## 19. OPEN-M
 
@@ -176,7 +176,7 @@ Display when the root is a P node or a value pipe ending in P and the value is n
 
 Why: fixes the spec's own example
 
-Refs: §9.3, review C2; `docs/language.md`. By: an agent.
+Refs: §9.3, review C2; `../../docs/language_tour.md`. By: an agent.
 
 ## 22. Newline in groups
 
@@ -200,7 +200,7 @@ Refs: review G2. By: an agent, from the spec or a review.
 
 Why: bash users read `$?`
 
-Refs: review G10; `docs/language.md`. By: an agent.
+Refs: review G10; `../../docs/language_tour.md`. By: an agent.
 
 ## 25. `x |> f` evaluation order
 
@@ -208,7 +208,7 @@ Refs: review G10; `docs/language.md`. By: an agent.
 
 Why: the spec is the reference; changing it later touches one lowering rule
 
-Refs: §12, review C5; `docs/language.md`. By: an agent.
+Refs: §12, review C5; `../../docs/language_tour.md`. By: an agent.
 
 ## 26. `await`/`yield`/`:=` in a function side or `$(…)`
 
@@ -216,7 +216,7 @@ Compile error.
 
 Why: lambdas would misbehave silently
 
-Refs: review G4; `docs/language.md`. By: an agent, from the spec or a review.
+Refs: review G4; `../../docs/language_tour.md`. By: an agent, from the spec or a review.
 
 ## 27. `.out`/`.err`
 
@@ -232,7 +232,7 @@ Refs: review G10. By: an agent, from the spec or a review.
 
 Why: xonsh's semantics, pinned by compat tests. Rewriting `2> f 1>&2` into `> f 2>&1` was considered: it fixes only a spelling nobody writes.
 
-Refs: §5.4; `docs/language.md`. By: an agent.
+Refs: §5.4; `../../docs/language_tour.md`. By: an agent.
 
 ## 29. Expansion order
 
@@ -248,7 +248,7 @@ Set by every pipeline when it ends, and by nothing else.
 
 Why: bash
 
-Refs: review C6; `docs/language.md`. By: an agent, from the spec or a review.
+Refs: review C6; `../../docs/language_tour.md`. By: an agent, from the spec or a review.
 
 ## 31. Brace expansion
 
@@ -264,7 +264,7 @@ Refs: §5.1. By: an agent, from the spec or a review.
 
 Why: `curl https://x/api?a=1`
 
-Refs: review G8; `docs/language.md`. By: an agent.
+Refs: review G8; `../../docs/language_tour.md`. By: an agent.
 
 ## 33. `&` followed by text
 
@@ -272,7 +272,7 @@ In a list, `&` followed by anything but a comment or `)` is an error.
 
 Why: `make 2> &1` typo
 
-Refs: review P5; `docs/language.md`. By: an agent, from the spec or a review.
+Refs: review P5; `../../docs/language_tour.md`. By: an agent, from the spec or a review.
 
 ## 34. `@(x)` alone at top level
 
@@ -280,7 +280,7 @@ Error with hints `$ @(x)` / `@ x`.
 
 Why: silent wrong reading otherwise
 
-Refs: review P6; `docs/language.md`. By: an agent.
+Refs: review P6; `../../docs/language_tour.md`. By: an agent.
 
 ## 35. Builtins
 
@@ -304,7 +304,7 @@ Refs: –; `docs/interactive.md`, `docs/config.md`. By: an agent.
 
 Why: no positional parameter syntax yet
 
-Refs: review G9; `docs/language.md`. By: an agent, from the spec or a review.
+Refs: review G9; `../../docs/language_tour.md`. By: an agent, from the spec or a review.
 
 ## 38. One-line nested compound statements
 
@@ -336,7 +336,7 @@ A statement whose first word contains an unquoted `(` other than `$(`, `@(`, or 
 
 Why: the most frequent xonsh habit; the text was an error before, so nothing that ran changes meaning
 
-Refs: review A3, spec §2; `docs/language.md`. By: the PO, 2026-11-17.
+Refs: review A3, spec §2; `../../docs/language_tour.md`. By: the PO, 2026-11-17.
 
 ## 42. Subshell contents
 
@@ -344,7 +344,7 @@ Restore cwd, env, dirstack and umask; `exit` inside returns its status.
 
 Why: review R6, G11
 
-Refs: §4.4, review G11; `docs/language.md`. By: an agent, from the spec or a review.
+Refs: §4.4, review G11; `../../docs/language_tour.md`. By: an agent, from the spec or a review.
 
 ## 43. Spec edits suggested by the completion study
 
@@ -368,7 +368,7 @@ Tilde at the start and substitutions; no globbing; exactly one string.
 
 Why: bash does not glob assignments; a glob there is almost always a mistake
 
-Refs: §3.2, §5.1; `docs/language.md`. By: an agent.
+Refs: §3.2, §5.1; `../../docs/language_tour.md`. By: an agent.
 
 ## 46. Redirections xonsh cannot run
 
@@ -384,7 +384,7 @@ Tilde and substitutions; no globbing (as decision 45).
 
 Why: A here-string is text, not a path; bash does not glob it. The letter of §5.3 made `cat <<< a*` a "no match" error (M3).
 
-Refs: §5.3, §5.4; `docs/language.md`. By: an agent.
+Refs: §5.3, §5.4; `../../docs/language_tour.md`. By: an agent.
 
 ## 48. Tab on an empty command name
 
@@ -400,7 +400,7 @@ The failed command's status (`CommandError.returncode`), as bash `set -e`; any o
 
 Why: bash scripts and CI read it
 
-Refs: §9.2, decision 18; `docs/language.md`. By: an agent.
+Refs: §9.2, decision 18; `../../docs/language_tour.md`. By: an agent.
 
 ## 50. Group redirections
 
@@ -408,7 +408,7 @@ Applied by xoxo in the written order (bash's): `( … ) 2>&1 > f` leaves stderr 
 
 Why: groups use xoxo's own fd swap (decision 3); mimicking xonsh's order there would copy a deviation into new code.
 
-Refs: review G2, decision 28; `docs/language.md`. By: an agent.
+Refs: review G2, decision 28; `../../docs/language_tour.md`. By: an agent.
 
 ## 51. `CommandError` base class
 
@@ -416,7 +416,7 @@ Subclass of `subprocess.CalledProcessError` (`returncode`, `cmd`, `output`, `std
 
 Why: xonsh raises `CalledProcessError`, so `except CalledProcessError:` in xonsh code and habits keeps working; standard Python name for the same thing (`XONSH.md`, xonsh comparison 2026-11-17).
 
-Refs: §13, decision 18; `docs/language.md`. By: an agent.
+Refs: §13, decision 18; `../../docs/language_tour.md`. By: an agent.
 
 ## 52. Reserved xonsh forms
 
@@ -424,7 +424,7 @@ Errors with the xoxo form as hint: a word starting with `$[` or `@$(` (`![`, `!(
 
 Why: These ran silently as something else (`@` plus the output, a command named `![cmd`); principle 5 wants the error so the sugar can come later.
 
-Refs: §3.2, §5.1, §6.4; `docs/language.md`. By: an agent.
+Refs: §3.2, §5.1, §6.4; `../../docs/language_tour.md`. By: an agent.
 
 ## 53. Mode after `;`
 
@@ -432,7 +432,7 @@ The statement after `;` defaults to the mode the previous one started in; sigils
 
 Why: `@ x = 3; print(x)` and `$ make; echo done` (in a block) read as written; still lexical.
 
-Refs: spec §2; `docs/language.md`. By: the PO, 2026-11-17.
+Refs: spec §2; `../../docs/language_tour.md`. By: the PO, 2026-11-17.
 
 ## 54. `Result` field names
 
@@ -440,7 +440,7 @@ Refs: spec §2; `docs/language.md`. By: the PO, 2026-11-17.
 
 Why: xonsh's `CommandPipeline` and Python's `CompletedProcess`/`CalledProcessError` (decision 51) use these names.
 
-Refs: spec §6.1, §13; `docs/language.md`. By: the PO, 2026-11-17.
+Refs: spec §6.1, §13; `../../docs/language_tour.md`. By: the PO, 2026-11-17.
 
 ## 55. `$LAST_RETURN_CODE`
 
@@ -448,7 +448,7 @@ An `int` env var set wherever `$?` is set (decision 30), in scripts too.
 
 Why: xonsh prompt habits and tools read it; one line where `$?` is set.
 
-Refs: spec §6.1; `docs/language.md`. By: the PO, 2026-11-17.
+Refs: spec §6.1; `../../docs/language_tour.md`. By: the PO, 2026-11-17.
 
 ## 56. `source`
 
@@ -456,7 +456,7 @@ Refs: spec §6.1; `docs/language.md`. By: the PO, 2026-11-17.
 
 Why: a xoxo shell sources xoxo; compat names as xonsh does with `source-bash`.
 
-Refs: spec §13; `docs/language.md`. By: the PO, 2026-11-17.
+Refs: spec §13; `../../docs/language_tour.md`. By: the PO, 2026-11-17.
 
 ## 57. Capture forms
 
@@ -466,7 +466,7 @@ Refs: spec §13; `docs/language.md`. By: the PO, 2026-11-17.
 
 Why: One type per form and a constant capture behaviour (no threadable guessing, no `@thread`); removes the traps of decision 13. Streaming comes later, through `Job`.
 
-Refs: spec §1, §4.1–§4.3, §7, §12; A§6, §7, §8, §9.4, §10.1, §10.3; `docs/language.md`. By: the PO, 2026-11-17.
+Refs: spec §1, §4.1–§4.3, §7, §12; A§6, §7, §8, §9.4, §10.1, §10.3; `../../docs/language_tour.md`. By: the PO, 2026-11-17.
 
 ## 58. Decorator aliases
 
@@ -482,7 +482,7 @@ Tilde expansion at the start of a word and after any unquoted `=` (`--prefix=~/x
 
 Why: `./configure --prefix=~/.local` works; superset of bash's assignment-like rule.
 
-Refs: spec §5.1; `docs/language.md`. By: the PO, 2026-11-17.
+Refs: spec §5.1; `../../docs/language_tour.md`. By: the PO, 2026-11-17.
 
 ## 60. Default prompt
 
@@ -498,7 +498,7 @@ Errors with the bash spelling as hint: a word exactly `o`, `e`, `a`, `out`, `err
 
 Why: Bash reads `e> f` as the argument `e`; silent for a xonsh user. Only nushell shares the names; bash, zsh, YSH, elvish, fish use fd numbers (round 2 note §5).
 
-Refs: spec §5.4; `docs/language.md`. By: the PO, 2026-11-17.
+Refs: spec §5.4; `../../docs/language_tour.md`. By: the PO, 2026-11-17.
 
 ## 62. First-word look-ahead across lines
 
@@ -514,7 +514,7 @@ Refs: §2 rule 1, decision 44 (T6.10a). By: an agent.
 
 Why: The value is a `Result`; whether the chain was written after `@ ` should not decide whether a failing `jq` stops a script.
 
-Refs: §9.2, decision 18 (M6 review); `docs/language.md`. By: an agent.
+Refs: §9.2, decision 18 (M6 review); `../../docs/language_tour.md`. By: an agent.
 
 ## 64. xonsh's decorator aliases
 
@@ -546,7 +546,7 @@ Interim: a run-time error other than `CommandError` sets `$?` to `<returncode=1>
 
 Why: (a) makes `$?` say "the last input failed" for anything that ran; (b) is the letter of decision 30; (c) is bash.
 
-Refs: decision 30, spec §6.1 (M6 review); `docs/language.md`. By: the PO.
+Refs: decision 30, spec §6.1 (M6 review); `../../docs/language_tour.md`. By: the PO.
 
 ## 68. ^C in a script
 
@@ -554,7 +554,7 @@ No traceback; xoxo closes the session, restores SIGINT's default and kills itsel
 
 Why: what bash and well-behaved tools do.
 
-Refs: spec §13 (M6 review; open since M1); `docs/language.md`. By: the PO.
+Refs: spec §13 (M6 review; open since M1); `../../docs/language_tour.md`. By: the PO.
 
 ## 69. Standard input not a terminal
 
@@ -570,7 +570,7 @@ One line `xoxo: NAME: command not found` on the current stderr, status 127, in t
 
 Why: A missing command printed three lines from xonsh, one localized; bash prints one.
 
-Refs: decision 18 (M6 review); `docs/language.md`. By: an agent.
+Refs: decision 18 (M6 review); `../../docs/language_tour.md`. By: an agent.
 
 ## 71. Call before P2 error
 
@@ -594,7 +594,7 @@ The line goes where the command's stderr goes (`2> f`, `&> f`, a capture's file)
 
 Why: bash writes the message to the command's stderr (`cmd 2>/dev/null || echo missing` is a common probe); `x |> len` ran a command `x` with no word of why; users type `export` and `alias`.
 
-Refs: decision 70 (M7 review); `docs/language.md`. By: an agent.
+Refs: decision 70 (M7 review); `../../docs/language_tour.md`. By: an agent.
 
 ## 74. Job lines
 
@@ -634,7 +634,7 @@ A failed `$(…)`'s `CommandError` carries what the capture read: `.output` is t
 
 Why: M7 gave `None`: the text was read, then dropped; `except CalledProcessError as e: print(e.output)` is the Python habit.
 
-Refs: decision 51 (M7 review); `docs/language.md`. By: an agent.
+Refs: decision 51 (M7 review); `../../docs/language_tour.md`. By: an agent.
 
 ## 79. Completion markers
 
@@ -738,7 +738,7 @@ Every compound header's colon may be followed on its line by nothing, a comment,
 
 Why: Coconut's grammar and Python's rules; each error was already Python's "invalid syntax".
 
-Refs: S§2 One-line blocks (M9); `docs/language.md`. By: the PO, 2026-11-22.
+Refs: S§2 One-line blocks (M9); `../../docs/language_tour.md`. By: the PO, 2026-11-22.
 
 ## 92. Clause binding after nested headers
 
@@ -746,7 +746,7 @@ A line of nested headers reads as each header after a colon on its own line at i
 
 Why: The PO's note: P text over a newline follows Python's indentation norms. Python binds the clauses itself through the rewriting (decision 95).
 
-Refs: S§2, S§10, S§15; `docs/language.md`. By: the PO, 2026-11-22.
+Refs: S§2, S§10, S§15; `../../docs/language_tour.md`. By: the PO, 2026-11-22.
 
 ## 93. Ambiguous `else`
 
@@ -754,7 +754,7 @@ Answered by the PO (2026-11-19): on the same line, the innermost header that tak
 
 Why: "`if …: for …: … else: …` → the `for`'s `else`; the same for `try:` and any other construct" (`notes`).
 
-Refs: S§2 (M9); `docs/language.md`. By: the PO.
+Refs: S§2 (M9); `../../docs/language_tour.md`. By: the PO.
 
 ## 94. Mode after a header colon
 
@@ -762,7 +762,7 @@ P, as on the next line, at every depth; the §7.3 rules apply at each statement 
 
 Why: Python and Coconut; S§2's "blocks are P". (b) is what a bash or xonsh user types first, but a body would change mode when moved to the next line and `if a: x |> f` would change meaning.
 
-Refs: A§7.2; `docs/language.md`. By: the PO, 2026-11-22.
+Refs: A§7.2; `../../docs/language_tour.md`. By: the PO, 2026-11-22.
 
 ## 95. Lowering of nested lines
 
@@ -802,7 +802,7 @@ Refs: decision 5 (M11, the PO's note 4); `docs/interactive.md`, `docs/keys.md`. 
 
 Why: S§13 names them, but no session could (`except CommandError` was a `NameError`); `subprocess.CalledProcessError` keeps working (decision 51).
 
-Refs: S§13, decision 51 (M11); `docs/language.md`. By: an agent.
+Refs: S§13, decision 51 (M11); `../../docs/language_tour.md`. By: an agent.
 
 ## 100. `source FILE`
 
@@ -810,7 +810,7 @@ The file runs as a script in the session's namespace (decision 18: a failed comm
 
 Why: bash's behaviour where it has one; `.venv/bin/activate` is the file most `source`d by hand, and `source-bash` runs it.
 
-Refs: S§13, decision 56 (M11); `docs/language.md`. By: an agent.
+Refs: S§13, decision 56 (M11); `../../docs/language_tour.md`. By: an agent.
 
 ## 101. Tab after a directory whose name needs quoting
 
@@ -826,7 +826,7 @@ A clause (`elif`, `except`, `finally`, `else` followed by `:`) after a simple st
 
 Why: The PO's choice (2026-11-19) and note 1's first example; Coconut. `else` needs its colon so that `x if c else y` keeps its meaning.
 
-Refs: S§2 (T12.1; T12.2–T12.3, built); `docs/language.md`. By: the PO; the details by an agent.
+Refs: S§2 (T12.1; T12.2–T12.3, built); `../../docs/language_tour.md`. By: the PO; the details by an agent.
 
 ## 103. The block after a line of nested headers
 
@@ -834,7 +834,7 @@ Refs: S§2 (T12.1; T12.2–T12.3, built); `docs/language.md`. By: the PO; the de
 
 Why: Python's norm, which Python checks through the rewriting. (b) refuses exactly what (a) accepts, so (a) later changes no working program (principle 5). Cost of (b): four-space blocks move right.
 
-Refs: S§2, S§10 (T12.1; T12.3, T12.4 built); `docs/language.md`. By: the PO, 2026-11-22.
+Refs: S§2, S§10 (T12.1; T12.3, T12.4 built); `../../docs/language_tour.md`. By: the PO, 2026-11-22.
 
 ## 104. `@ ` and columns
 
@@ -842,7 +842,7 @@ A header's column is its keyword's, after `@ ` and its blanks, and so is a claus
 
 Why: The note's second and third examples; one rule for nested headers and `@ ` ones.
 
-Refs: S§2 (T12.1; T12.3, built); `docs/language.md`. By: the PO, 2026-11-22.
+Refs: S§2 (T12.1; T12.3, built); `../../docs/language_tour.md`. By: the PO, 2026-11-22.
 
 ## 105. Python words in a nested command
 
@@ -850,7 +850,7 @@ An unquoted word that Python could read as the rest of its line (`and`, `or`, `n
 
 Why: Safety: `if a: $ rm -rf build else: …` would pass `else:` to `rm`, and `if $ echo and True:` runs `echo and True`. Not after `;` (the Python before it is closed). Not a `\b` match on the text: `find -and`, `-not`, `-or`.
 
-Refs: S§2, S§7 (T12.1; T12.2 and T17.1 built; widened by the PO 2026-11-22); `docs/language.md`. By: the PO, 2026-11-22.
+Refs: S§2, S§7 (T12.1; T12.2 and T17.1 built; widened by the PO 2026-11-22); `../../docs/language_tour.md`. By: the PO, 2026-11-22.
 
 ## 106. Command hooks and atuin
 
@@ -882,7 +882,7 @@ Bash's rules as `bracex` implements them (S§5.3); the PO accepts its difference
 
 Why: bash habits (`cp f{,.bak}`); a maintained library instead of ~170 lines of parser; (b), (c) follow error-over-surprise (principle 5, decision 32); (d) is the bash and xonsh habit for `*.{py,md}`.
 
-Refs: S§5.1, S§5.3 (2026-11-20, the PO's request; `bracex` chosen by the PO the same day); `docs/language.md`. By: the PO, 2026-11-20: (b), (c), (e) and the rest confirmed; (d) confirmed by T15.3, which replaced the "did you mean" hint of T15.2, then superseded by decision 116.
+Refs: S§5.1, S§5.3 (2026-11-20, the PO's request; `bracex` chosen by the PO the same day); `../../docs/language_tour.md`. By: the PO, 2026-11-20: (b), (c), (e) and the rest confirmed; (d) confirmed by T15.3, which replaced the "did you mean" hint of T15.2, then superseded by decision 116.
 
 ## 110. `~name` of an unknown user
 
@@ -890,7 +890,7 @@ An error: "`~name`: no such user (quote or escape the `~` to keep it)". Only for
 
 Why: The other unset or unmatched things (`$UNSET`, a glob) are errors; a typo in a user name is the same mistake.
 
-Refs: S§5.1, OSH `strict_tilde` (T15.4, the PO, 2026-11-20); `docs/language.md`. By: the PO; the two exceptions by an agent.
+Refs: S§5.1, OSH `strict_tilde` (T15.4, the PO, 2026-11-20); `../../docs/language_tour.md`. By: the PO; the two exceptions by an agent.
 
 ## 111. `$((`
 
@@ -898,7 +898,7 @@ A scanner error with the hint `@(n + 1)` and `$( (…) )`, in a word and in `"�
 
 Why: `$(L)` is a subshell already, so `$((cd d && ls))` equals `$(cd d && ls)` and a group right inside costs a blank; the rule is two characters, not a guess at a command name.
 
-Refs: S§5.1, OSH `$((` is always arithmetic (T15.4, the PO, 2026-11-20); `docs/language.md`. By: the PO.
+Refs: S§5.1, OSH `$((` is always arithmetic (T15.4, the PO, 2026-11-20); `../../docs/language_tour.md`. By: the PO.
 
 ## 112. A source that is not UTF-8
 
@@ -922,7 +922,7 @@ Refs: S§6.4, OSH extglob (T15.4, the PO, 2026-11-20); A§11. By: the PO.
 
 Why: A shell with aliases needs a way to run what an alias hides; `command -v NAME` is the usual probe in scripts. xoxo already replaces xonsh's `jobs`, `fg`, `bg`, `source` and wraps `cd` the same way (decisions 56, 74, 75).
 
-Refs: S§13 (T15.4, the PO, 2026-11-20); A§10.6; `docs/language.md`, `../docs/differences_from_xonsh.toml`. By: the PO; the interim by an agent.
+Refs: S§13 (T15.4, the PO, 2026-11-20); A§10.6; `../../docs/language_tour.md`, `../docs/differences_from_xonsh.toml`. By: the PO; the interim by an agent.
 
 ## 115. Where the builtins live
 
@@ -938,7 +938,7 @@ Refs: A§10.6, decision 35 (T15.5, the PO, 2026-11-20). By: the PO.
 
 Why: Error over surprise (principle 5), with bash's behaviour one setting away; the PO first chose bash's default, then the error (2026-11-21). Dropping in brace words keeps `*.{py,md}` usable, as zsh does not. `Session.options` keeps `runtime` from importing `xoxo.config` (A§5.2).
 
-Refs: S§5.3, decision 109 (d) (T15.6, the PO, 2026-11-20/21); `docs/language.md`, `docs/config.md`, `../docs/differences_from_xonsh.toml`. By: the PO.
+Refs: S§5.3, decision 109 (d) (T15.6, the PO, 2026-11-20/21); `../../docs/language_tour.md`, `docs/config.md`, `../docs/differences_from_xonsh.toml`. By: the PO.
 
 ## 117. `shopt`
 
@@ -954,7 +954,7 @@ Refs: S§13 (T15.7, the PO, 2026-11-21); A§10.5; `docs/config.md`, `docs/differ
 
 Why: The PO: `source` should run what it is given; xoxo when nothing says otherwise. xonsh's commands have no working arguments (`source-foreign` reads more files, xonsh's `source` gives `$ARGS` until a name is a file), so neither has xoxo's. The dot-file names, `.py`, `.profile` and the python `#!` are the agent's.
 
-Refs: S§13, decisions 56, 100 (the PO, 2026-11-21); A§12; `docs/language.md`, `docs/config.md`, `docs/differences_from_bash.md`, `../docs/differences_from_xonsh.toml`. By: the PO; the details by an agent.
+Refs: S§13, decisions 56, 100 (the PO, 2026-11-21); A§12; `../../docs/language_tour.md`, `docs/config.md`, `docs/differences_from_bash.md`, `../docs/differences_from_xonsh.toml`. By: the PO; the details by an agent.
 
 ## 119. `@.`, the session object
 
@@ -1136,7 +1136,7 @@ Refs: A§7.5 (2026-11-22, the PO: "ok"; Q6; T21.1). By: the PO.
 
 `provisional` is a fifth tag, in `tools/gen_docs.py`'s `TAGS` (one vocabulary for pages and the TOML; `tests/test_docs.py` reads it): "the PO's choice for now, which they may revisit". It is not in `PENDING_TAGS`, so `--pending` no longer lists `xontrib`. The page's text stays the PO's. Options: (b) change the heading back to `[open]` or to `[agent]`; (c) commit with the row red; a page-only tag that the TOML does not accept.
 
-Why: The PO chose the word and dropped the proposal, so the item no longer waits for them; reverting their wording is not an agent's call, and a red suite blocks every later commit. One line in `TAGS` and one in `docs/README.md` are cheap to rename or remove.
+Why: The PO chose the word and dropped the proposal, so the item no longer waits for them; reverting their wording is not an agent's call, and a red suite blocks every later commit. One line in `TAGS` and one in `../../docs/index.md` are cheap to rename or remove.
 
 Refs: A§16 (2026-11-23, the PO's commit 8d3dcb6 changed `### `xontrib` [open]` in `docs/builtin_unix_commands.md` to `[provisional]` and removed the agent's proposal; found red by T21.7; confirmed by the PO 2026-11-23: "ok"). By: the PO.
 
@@ -1174,7 +1174,7 @@ Refs: A§10.8 (2026-11-23, the PO: `source-xoxo` of a file of 78 `alias` lines t
 
 ## 146. Test cases as `.xo` files; the expected lowering as Python code
 
-The lowering table and the `xoxo -c` table are case files, `tests/cases/*.xo`, one per topic of `docs/language.md`, read by `tests/xocases.py`. A case is the xoxo text as typed; `#> ` lines give stdout, `#? N` the status; `#=` alone is followed by the expected lowering as plain Python code up to the next blank line, compared with the lowering as an AST (`ast.dump`), so it may be laid out over several lines. Options: (b) `#= ` comment lines holding `ast.unparse`'s text (the first draft): one line per statement, not highlighted; (c) `ruff format` for the layout: one bracket per line, about 8 times the lines of a hand layout. Cases with compile errors stay in their topic's file. `tests/cases.py`, programs without expectations used as input by property, highlighting and timing tests, became `tests/programs.py`.
+The lowering table and the `xoxo -c` table are case files, `tests/cases/*.xo`, one per topic of `../../docs/language_tour.md`, read by `tests/xocases.py`. A case is the xoxo text as typed; `#> ` lines give stdout, `#? N` the status; `#=` alone is followed by the expected lowering as plain Python code up to the next blank line, compared with the lowering as an AST (`ast.dump`), so it may be laid out over several lines. Options: (b) `#= ` comment lines holding `ast.unparse`'s text (the first draft): one line per statement, not highlighted; (c) `ruff format` for the layout: one bracket per line, about 8 times the lines of a hand layout. Cases with compile errors stay in their topic's file. `tests/cases.py`, programs without expectations used as input by property, highlighting and timing tests, became `tests/programs.py`.
 
 Why: a case is most readable as xoxo text and Python text that the editor highlights (xoxo-lsp reads the expected code as P: every expectation starts with an assignment, a keyword or a call). An error case only marks its own lines: the highlighter and the scanner's errors are local, the compile check shows the first error.
 

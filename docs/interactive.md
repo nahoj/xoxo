@@ -1,6 +1,6 @@
 # The interactive shell
 
-What the prompt does. The keys are in [keys.md](keys.md), the settings in [config.md](config.md), the language in [language.md](language.md).
+What the prompt does. The keys are in [keys.md](keys.md), the settings in [config.md](config.md), the language in [language.md](language_tour.md).
 
 ## The prompt
 
@@ -85,12 +85,12 @@ The prompt also fires three of xonsh's events: `on_precommand` (`cmd`, the input
 
 ### What Tab completes
 
-Command names, paths (also after `--opt=`), `$VARIABLES`, `~user`, capture flags, and Python names and attributes of what you defined or imported. Arguments of commands come from [carapace](https://carapace.sh) when it is installed. A prefix with no uppercase letter also matches other cases (`readme` finds `README.md`, after the exact matches); one with an uppercase letter matches exactly. When a completion has nothing to offer, the bottom line says why until the next key.
+Command names, paths (also after `--opt=`), `$VARIABLES`, `~user`, capture flags, and Python names and attributes of what you defined or imported. Arguments of commands come from [carapace](https://carapace.sh) when it is installed. A prefix with no uppercase letter also matches other cases (`myfile` finds `MYFILE.md`, after the exact matches); one with an uppercase letter matches exactly. When a completion has nothing to offer, the bottom line says why until the next key.
 
     ls ~/.con⇥                # ~/.config/
     echo $HO⇥                 # $HOME
     @ os.pa⇥                  # os.path (after `import os`)
-    readme⇥                   # README.md, when no `readme` file exists
+    myfile⇥                   # MYFILE.md, when no `myfile` file exists
 
 In a brace word, Tab completes the alternative under the cursor: `ls src/{co⇥` lists `common/` and `compiler/`, `cp src/{main.py,ut⇥` the names that start with `ut`, and only that alternative is written (a file gets no space: the brace is still open; a name with a comma is quoted). After a closed group (`ls {a,b}/fo⇥`) there is nothing to offer and the bottom line says "paths: not completed after a closed `{…}`".
 

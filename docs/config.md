@@ -63,7 +63,7 @@ The `bool` fields can be read and set with the builtin [`shopt`](builtin_unix_co
 
 ### Environment, aliases and other files
 
-The rc file is the place for them. Aliases are xonsh's mapping, and a string alias is xoxo text compiled when it is set. bash's `alias` and `unalias` work too, so a file of bash aliases is read with `source-xoxo aliases.sh`. A function can be an alias too (`aliases["mkcd"] = mkcd`); [Aliases](./language.md#aliases) says how each kind runs.
+The rc file is the place for them. Aliases are xonsh's mapping, and a string alias is xoxo text compiled when it is set. bash's `alias` and `unalias` work too, so a file of bash aliases is read with `source-xoxo aliases.sh`. A function can be an alias too (`aliases["mkcd"] = mkcd`); [Aliases](language_tour.md#aliases) says how each kind runs.
 
     $EDITOR = "micro"
     aliases["ll"] = "ls -la"

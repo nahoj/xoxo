@@ -1,6 +1,6 @@
 # The language: reference
 
-The exact rules of the language, for when [the tour](language.md) is not enough: how a statement is read, what each operator means, what a command's words become. The words used here are defined in the [glossary](glossary.md). The behaviour of each rule is pinned by the case files of `tests/cases/` and by the tests; the reasons of the choices are in `project/architecture/decisions.md`.
+The exact rules of the language, for when [the tour](language_tour.md) is not enough: how a statement is read, what each operator means, what a command's words become. The words used here are defined in the [glossary](glossary.md). The behaviour of each rule is pinned by the case files of `tests/cases/` and by the tests; the reasons of the choices are in `project/architecture/decisions.md`.
 
 ## Model
 
