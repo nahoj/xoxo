@@ -1,0 +1,48 @@
+tests/e2e/test_osh_rows.py
+  s_0aeff3ad02caae::t_f79ffa244074d0 44-46
+tests/xocases.py
+  s_0aeff3ad02caae::t_ac348239f0ff1b 63-64
+tests/runtime/test_destination.py
+  s_0aeff3ad02caae::t_ac348239f0ff1b 136,151
+tests/runtime/test_ops.py
+  s_0aeff3ad02caae::t_6cb78fe164b142 1327-1335
+  s_0aeff3ad02caae::t_857afaa287019a 1336-1337
+tests/cases/aliases.xo
+  s_0aeff3ad02caae::t_c1e321eaf1de9e 217
+  s_0aeff3ad02caae::t_f79ffa244074d0 124-126,218,221-222
+src/xoxo/runtime/jobs.py
+  s_0aeff3ad02caae::t_75cee0100edbfd 29-30
+tests/backend/test_xonsh_shell.py
+  s_0aeff3ad02caae::t_ae0142cc55db59 32-34
+tests/e2e/test_scripts.py
+  s_0aeff3ad02caae::t_ac348239f0ff1b 32,36-37,132
+  s_0aeff3ad02caae::t_ae0142cc55db59 689-696
+  s_0aeff3ad02caae::t_9acb86b324bbef 764-766,769-772,777-779,784-791,1041
+  s_0aeff3ad02caae::t_c6cc2fa5b3dd05 133-134
+  s_0aeff3ad02caae::t_348aa1b7b9a3d8 697-698
+  s_0aeff3ad02caae::t_7162f772489aac 761-763
+src/xoxo/completion/providers/users.py
+  s_0aeff3ad02caae::t_75cee0100edbfd 14-16
+  s_0aeff3ad02caae::t_49d4bd8bd99304 17-18
+tests/backend/test_xonsh_backend.py
+  s_0aeff3ad02caae::t_bcf38e8886ae0e 61
+  s_0aeff3ad02caae::t_ac348239f0ff1b 430-433,1088
+  s_0aeff3ad02caae::t_aead05521e7807 2
+  s_0aeff3ad02caae::t_ed8b52e9f9378a 1089-1090
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f7e196f9fc36385cb1f77275567af9c2525bb6ef",
+  "prompts": {},
+  "sessions": {
+    "s_0aeff3ad02caae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c29ce32f-e993-4dda-868a-b831b6869d14",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
