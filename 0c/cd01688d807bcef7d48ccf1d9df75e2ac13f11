@@ -1,0 +1,24 @@
+tests/compiler/test_bash_forms.py
+  s_dd4b57bb462b18::t_a9c754faecff90 37-46,159
+src/xoxo/compiler/bash_forms.py
+  s_dd4b57bb462b18::t_69b7f891c7d5e2 272-280,287-299,301-325,328-336,341-343,347-348,363,365,377,412,421,434,443
+  s_dd4b57bb462b18::t_a9c754faecff90 15,300,326-327
+project/TASKS.md
+  s_dd4b57bb462b18::t_e9bb0b5ae94ca3 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0ccd01688d807bcef7d48ccf1d9df75e2ac13f11",
+  "prompts": {},
+  "sessions": {
+    "s_dd4b57bb462b18": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f735a9ac-2ad5-4ff7-bbf8-4474f9881f84",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
