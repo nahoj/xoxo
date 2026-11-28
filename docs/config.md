@@ -49,9 +49,11 @@ The `bool` fields can be read and set with the builtin [`shopt`](builtin_unix_co
 
 ### Style classes
 
-`config.style` overrides the default colors (ANSI color names, no backgrounds) of these classes: `u.command`, `u.word`, `u.string`, `u.escape`, `u.variable`, `u.operator`, `u.redirect`, `u.assign`, `p.keyword`, `p.builtin`, `p.number`, `p.string`, `p.operator`, `p.name`, `p.variable`, `sigil`, `form`, `pipe`, `comment` and `error`. A mode alone (`xoxo.u`, `xoxo.p`) tints all of its classes.
+`config.style` overrides the default colors (ANSI color names, no backgrounds) of these classes: `u.command`, `u.command.unknown`, `u.word`, `u.string`, `u.escape`, `u.variable`, `u.operator`, `u.redirect`, `u.assign`, `p.keyword`, `p.builtin`, `p.number`, `p.string`, `p.operator`, `p.name`, `p.variable`, `sigil`, `form`, `pipe`, `comment` and `error`. A mode alone (`xoxo.u`, `xoxo.p`) tints all of its classes.
 
     config.style = {"u.command": "bold ansiblue", "comment": "italic ansibrightblack"}
+
+`u.command.unknown` is a command name that does not exist (red by default; it takes `u.command`'s style under its own); `config.style = {"u.command.unknown": ""}` turns it off.
 
 ### prompt_toolkit options
 

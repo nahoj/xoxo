@@ -4,7 +4,9 @@
 buffer once through the scan cache that completion shares, and builds the fragments of
 a line only when prompt_toolkit asks for that line. It imports nothing from
 ``completion``, so the first prompt stays as fast as F5 says. It reads
-``config.highlight`` at each render, so `shopt -u highlight` applies at once.
+``config.highlight`` at each render, so `shopt -u highlight` applies at once. Given a
+snapshot of the command names (``known``), it marks a command that is not in it
+(decision 162).
 """
 
 from bisect import bisect_right
@@ -23,6 +25,7 @@ from xoxo.syntax.scan_cache import ScanCache
 # The command and the keyword stand out; plain words and Python names stay plain.
 DEFAULT_STYLE: dict[str, str] = {
     "u.command": "bold ansigreen",
+    "u.command.unknown": "bold ansired",  # over u.command's: only the color changes
     "u.word": "",
     "u.string": "ansiyellow",
     "u.escape": "ansiyellow",
@@ -63,17 +66,64 @@ def fragment_style(cls: str) -> str:
     return f"class:xoxo.{cls}"
 
 
-class XoxoLexer(Lexer):
-    """Colors the buffer by its scan: no runtime state, no parser."""
+# A command word with one of these is not a plain name (a path, a quote, an expansion):
+# it is not checked.
+_NOT_PLAIN = frozenset("/\\'\"$@~*?[]{}=")
+# The classes of the pieces of a word: a span that touches one is part of a longer word.
+_WORD_PARTS = frozenset({"u.command", "u.word", "u.string", "u.escape", "u.variable"})
 
-    def __init__(self, cache: ScanCache) -> None:
+
+def mark_unknown(text: str, found: list[Styled], known: frozenset[str]) -> list[Styled]:
+    """``found`` with the command names that are not in ``known`` as
+    `u.command.unknown`. Only a plain word is checked: one `u.command` span that no
+    other piece of a word touches, with none of ``_NOT_PLAIN``."""
+    out = list(found)
+    for i, span in enumerate(found):
+        name = text[span.start : span.end]
+        if span.cls != "u.command" or name in known or _NOT_PLAIN.intersection(name):
+            continue
+        before = found[i - 1] if i else None
+        after = found[i + 1] if i + 1 < len(found) else None
+        if (before and before.end == span.start and before.cls in _WORD_PARTS) or (
+            after and after.start == span.end and after.cls in _WORD_PARTS
+        ):
+            continue
+        out[i] = Styled(span.start, span.end, "u.command.unknown")
+    return out
+
+
+class XoxoLexer(Lexer):
+    """Colors the buffer by its scan: no runtime state, no parser.
+
+    ``known`` gives the current snapshot of the command names, or None while there is
+    none (nothing is marked then)."""
+
+    def __init__(
+        self,
+        cache: ScanCache,
+        known: Callable[[], frozenset[str] | None] = lambda: None,
+    ) -> None:
         self._cache = cache
+        self._known = known
+        # The snapshot last seen and how many were: ptk caches the fragments by text
+        # and ``invalidation_hash``, so a new snapshot must change the hash (the
+        # object is kept, so that its ``id`` cannot be reused meanwhile).
+        self._snapshot: frozenset[str] | None = None
+        self._generation = 0
+
+    def _current(self) -> frozenset[str] | None:
+        snapshot = self._known()
+        if snapshot is not self._snapshot:
+            self._snapshot = snapshot
+            self._generation += 1
+        return snapshot
 
     def lex_document(self, document: Document) -> Callable[[int], StyleAndTextTuples]:
         if not config.highlight:  # the plain lines, as prompt_toolkit's SimpleLexer
             plain = document.lines
             return lambda n: [("", plain[n])] if 0 <= n < len(plain) else []
         text = document.text
+        snapshot = self._current()
         result = self._cache.scan(text)
         lines = document.lines
         offsets = [0]
@@ -94,7 +144,10 @@ class XoxoLexer(Lexer):
             # visible lines, not for the whole buffer.
             key = window(result, begin, end)
             if key not in read:
-                read[key] = spans(text, result, *key)
+                found = spans(text, result, *key)
+                read[key] = (
+                    found if snapshot is None else mark_unknown(text, found, snapshot)
+                )
             return _fragments(text, read[key], begin, end)
 
         return get_line
@@ -102,7 +155,8 @@ class XoxoLexer(Lexer):
     def invalidation_hash(self) -> Hashable:
         # ptk caches the fragments by text and this hash: a change of
         # `config.highlight` recolors the line already typed.
-        return (id(self), config.highlight)
+        self._current()
+        return (id(self), config.highlight, self._generation)
 
 
 def _fragments(

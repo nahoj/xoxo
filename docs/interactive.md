@@ -138,10 +138,11 @@ After a call, a subscript or a literal (`Path(p).re`, `rows[0].pa`, `$(ls).split
 
 ### Highlighting
 
-The line is colored as you type, by what it is: Unix command, word, string, variable, Python keyword, name, number, operators. The coloring shows how xoxo reads the line, not whether a command exists. `config.highlight` and `config.style` change it ([config.md](config.md)).
+The line is colored as you type, by what it is: Unix command, word, string, variable, Python keyword, name, number, operators. A command name that is not an alias, a builtin or a program on `$PATH` is red once the shell has its list of commands (a second or so after start); names with `/`, quotes, `$` or globs are not checked. `config.highlight` and `config.style` change it ([config.md](config.md)).
 
     echo "a $HOME" | wc -l     # command `echo`, string, variable, pipe, command `wc`
     x = [n for n in range(3)]  # Python: names, keywords, numbers
+    gti status                 # `gti` is red: no such command
     config.highlight = False   # in the rc file: plain text
 
 ## Jobs

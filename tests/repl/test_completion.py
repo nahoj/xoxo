@@ -227,6 +227,22 @@ def test_start_builds_the_completer_and_warms_it_up_once() -> None:
     assert warmed == ["up"]
 
 
+def test_on_warm_runs_after_the_warm_up() -> None:
+    order: list[str] = []
+
+    class Warm(XoxoCompleter):
+        def warm_up(self) -> None:
+            order.append("up")
+
+    def boom() -> None:
+        order.append("warm")
+        raise RuntimeError("swallowed")
+
+    lazy = LazyCompleter(lambda: Warm(Engine(FakeSources())), boom)
+    lazy._warm_up()  # what the thread runs
+    assert order == ["up", "warm"]
+
+
 # --- Tab on an empty command name ----------------------------------
 
 

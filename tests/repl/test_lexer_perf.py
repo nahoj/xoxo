@@ -39,6 +39,21 @@ def test_f8_a_keystroke_at_the_end_of_a_big_buffer() -> None:
     assert p99_ms(keystroke) <= 6.0  # 3 x 2 ms
 
 
+def test_f8_a_keystroke_with_a_snapshot_of_command_names() -> None:
+    """Decision 162: the check of each command is a set lookup."""
+    base = mixed_text(10_000)
+    names = frozenset(f"cmd{i}" for i in range(5_000))
+    lexer = XoxoLexer(ScanCache(), lambda: names)
+    texts = [base, base + "x"]
+    keystroke_and_render(lexer, base)
+    count = iter(range(10**6))
+
+    def keystroke() -> object:
+        return keystroke_and_render(lexer, texts[next(count) % 2])
+
+    assert p99_ms(keystroke) <= 6.0  # 3 x 2 ms
+
+
 def test_f8_a_keystroke_in_one_long_literal() -> None:
     """One statement of 300 lines with no checkpoint inside (T9.0b): the 40 visible
     lines read its tokens once, not once per line (171 ms before)."""

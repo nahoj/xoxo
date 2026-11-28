@@ -890,9 +890,9 @@ status = "mvp"
 domain = "shell"
 topic = "syntax highlighting"
 xonsh = "pygments styles (`$XONSH_COLOR_STYLE`), `$XONSH_STYLE_OVERRIDES`"
-xoxo = "lexical coloring of the line by mode and token kind (Unix command, word, string, variable, Python keyword, name, …); ANSI color names; `config.highlight`, `config.style`. A command that does not exist is not marked"
+xoxo = "lexical coloring of the line by mode and token kind (Unix command, word, string, variable, Python keyword, name, …); ANSI color names; `config.highlight`, `config.style`. A command that does not exist is red (`u.command.unknown`), from a list taken when the completion warm-up ends"
 reasons = ["intent"]
-decisions = [84]
+decisions = [84, 162]
 status = "mvp"
 
 [[row]]

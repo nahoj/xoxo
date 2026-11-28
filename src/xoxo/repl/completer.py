@@ -5,6 +5,7 @@ providers are loaded in a background thread that starts as the prompt appears, o
 the first Tab, whichever comes first.
 """
 
+import contextlib
 import threading
 from collections.abc import Callable, Iterable, Iterator
 from typing import TYPE_CHECKING
@@ -34,10 +35,16 @@ def session_completer(
 
 
 class LazyCompleter(Completer):
-    """A completer made by ``factory`` on first use, from any thread."""
+    """A completer made by ``factory`` on first use, from any thread. ``on_warm`` is
+    called at the end of the warm-up, in its thread."""
 
-    def __init__(self, factory: Callable[[], Completer]) -> None:
+    def __init__(
+        self,
+        factory: Callable[[], Completer],
+        on_warm: Callable[[], None] | None = None,
+    ) -> None:
         self._factory = factory
+        self._on_warm = on_warm
         self._completer: Completer | None = None
         self._lock = threading.Lock()
         self._started = False
@@ -57,6 +64,9 @@ class LazyCompleter(Completer):
         warm_up = getattr(completer, "warm_up", None)
         if warm_up is not None:
             warm_up()
+        if self._on_warm is not None:
+            with contextlib.suppress(Exception):  # as a failed warm-up step
+                self._on_warm()
 
     def _get(self) -> Completer:
         with self._lock:

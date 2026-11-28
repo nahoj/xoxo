@@ -121,8 +121,12 @@ class Repl:
         self.session = session
         # One scan of the buffer serves highlighting and completion.
         self.cache = ScanCache()
+        # The command names that highlighting checks against; None until the
+        # completion warm-up ends (decision 162).
+        self._known: frozenset[str] | None = None
         self.completer = completer or LazyCompleter(
-            lambda: session_completer(session, self._show_markers, self.cache)
+            lambda: session_completer(session, self._show_markers, self.cache),
+            self._on_warm,
         )
         options = dict(config.prompt_toolkit)
         bindings: KeyBindingsBase = make_bindings(
@@ -149,7 +153,9 @@ class Repl:
                 "history": history,
                 "auto_suggest": AutoSuggestFromHistory(),
                 "enable_history_search": True,
-                "lexer": XoxoLexer(self.cache),  # plain when `config.highlight` is off
+                "lexer": XoxoLexer(
+                    self.cache, lambda: self._known
+                ),  # plain when `config.highlight` is off
                 "style": make_style(config.style),
                 "prompt_continuation": continuation,
                 **options,
@@ -171,6 +177,18 @@ class Repl:
         # Markers show in the bottom toolbar until the next keystroke.
         self.prompt.default_buffer.on_text_changed += self._clear_markers
         self.prompt.default_buffer.on_cursor_position_changed += self._clear_markers
+
+    def _on_warm(self) -> None:
+        """The warm-up is done (in its thread): the command names are known now."""
+        self._refresh_known()
+        self.prompt.app.invalidate()
+
+    def _refresh_known(self) -> None:
+        """Take the command names again. The snapshot object stays when nothing
+        changed, so that the lexer does not recolor for nothing."""
+        names = frozenset(self.session.backend.command_names())
+        if names != self._known:
+            self._known = names
 
     def _show_markers(self, markers: tuple[str, ...], document: Document) -> None:
         """What a completion says besides its candidates (a failure, a refusal, a
@@ -221,6 +239,8 @@ class Repl:
         """One prompt. On a terminal, xterm's modifyOtherKeys (level 1) is on while it
         reads, so that Shift+Enter is told from Enter, and off again after, also on
         ^C, ^D and errors: commands run without it (as xonsh does)."""
+        if self._known is not None:  # the warm-up is done: new aliases, a new $PATH
+            self._refresh_known()
         output = self.prompt.output
         enabled = _is_terminal(output)
         if enabled:

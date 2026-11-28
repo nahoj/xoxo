@@ -11,7 +11,7 @@ from tests.fakes import FakeBackend, FakeSources
 from xoxo.completion.engine import Engine
 from xoxo.config import config
 from xoxo.repl.completer import session_completer
-from xoxo.repl.lexer import DEFAULT_STYLE, XoxoLexer, make_style
+from xoxo.repl.lexer import DEFAULT_STYLE, XoxoLexer, fragment_style, make_style
 from xoxo.repl.loop import Repl
 from xoxo.runtime import Session
 from xoxo.syntax.scan_cache import ScanCache
@@ -176,8 +176,8 @@ def test_the_default_style_uses_only_ansi_colors_and_no_backgrounds() -> None:
 def test_every_class_that_spans_can_have_has_a_default_style() -> None:
     """The style classes."""
     expected = {
-        "u.command", "u.word", "u.string", "u.escape", "u.variable", "u.operator",
-        "u.redirect", "u.assign", "p.keyword", "p.builtin", "p.number", "p.string",
+        "u.command", "u.command.unknown", "u.word", "u.string", "u.escape",
+        "u.variable", "u.operator", "u.redirect", "u.assign", "p.keyword", "p.builtin", "p.number", "p.string",
         "p.operator", "p.name", "p.variable", "sigil", "form", "pipe", "comment",
         "error",
     }  # fmt: skip
@@ -195,6 +195,78 @@ def test_the_mode_class_tints_every_class_of_the_mode() -> None:
     style = make_style({"u": "underline"})
     attrs = style.get_attrs_for_style_str("class:xoxo.u class:xoxo.u.command")
     assert attrs.underline is True
+
+
+# --- a command that does not exist (decision 162) ---------------------------------
+
+KNOWN = frozenset({"git", "ls"})
+UNKNOWN = "u.command.unknown"
+
+
+def marked(text: str, known: frozenset[str] | None = KNOWN) -> list[str]:
+    """The text of the fragments of the class `u.command.unknown`."""
+    get_line = XoxoLexer(ScanCache(), lambda: known).lex_document(Document(text))
+    return [
+        piece
+        for n in range(text.count("\n") + 1)
+        for style, piece, *_ in get_line(n)
+        if style.endswith(UNKNOWN)
+    ]
+
+
+# (text, the command names marked)
+UNKNOWN_ROWS = [
+    ("gti status", ["gti"]),
+    ("git status", []),
+    ("ls | gti", ["gti"]),
+    ("ls|gti", ["gti"]),
+    ("x = $(gti)", ["gti"]),
+    ("gti\ngit\nfoo", ["gti", "foo"]),
+    ("FOO=1 git", []),
+    ("FOO=1 gti", ["gti"]),
+    ("./gti", []),
+    ("'gti'", []),
+    ('"gti" x', []),
+    ("$X/gti", []),
+    ("gt*", []),
+    ("e{a,b}", []),
+    ("~/gti", []),
+    ("a\\ b", []),
+    ("gti\\ b", []),
+    ("x=gti", []),
+    ("x = 1", []),
+]
+
+
+@pytest.mark.parametrize(("text", "names"), UNKNOWN_ROWS)
+def test_a_command_that_does_not_exist_is_marked(text: str, names: list[str]) -> None:
+    assert marked(text) == names
+
+
+def test_nothing_is_marked_without_a_snapshot() -> None:
+    assert marked("gti status", None) == []
+
+
+def test_the_unknown_class_inherits_the_style_of_the_command_class() -> None:
+    style = make_style({"u.command": "underline"})
+    attrs = style.get_attrs_for_style_str(fragment_style(UNKNOWN))
+    assert attrs.underline is True
+    assert attrs.color == "ansired"
+    off = make_style({UNKNOWN: ""}).get_attrs_for_style_str(fragment_style(UNKNOWN))
+    assert off.color == "ansigreen"
+
+
+def test_a_new_snapshot_changes_the_invalidation_hash() -> None:
+    current: list[frozenset[str] | None] = [None]
+    lexer = XoxoLexer(ScanCache(), lambda: current[0])
+    none = lexer.invalidation_hash()
+    assert lexer.invalidation_hash() == none
+    current[0] = frozenset({"git"})
+    first = lexer.invalidation_hash()
+    assert first != none
+    assert lexer.invalidation_hash() == first
+    current[0] = frozenset({"git", "gti"})
+    assert lexer.invalidation_hash() != first
 
 
 # --- in the REPL -------------------------------------------------------------------
@@ -217,6 +289,33 @@ def test_the_repl_has_a_lexer_and_the_style_of_the_config() -> None:
         config.style.update(saved)
     assert isinstance(shell.prompt.lexer, XoxoLexer)
     assert color(shell.prompt.style, "u.command") == "ansired"
+
+
+def test_the_repl_marks_unknown_commands_once_warm_and_follows_the_names() -> None:
+    with create_pipe_input() as pipe:
+        shell = make_repl(pipe)
+    backend = shell.session.backend
+    assert isinstance(backend, FakeBackend)
+    lexer = shell.prompt.lexer
+    assert isinstance(lexer, XoxoLexer)
+
+    def reds() -> list[str]:
+        get_line = lexer.lex_document(Document("gti"))
+        return [p for style, p, *_ in get_line(0) if style.endswith(UNKNOWN)]
+
+    backend.commands = {"git": "executable"}
+    assert reds() == []  # no snapshot before the warm-up
+    shell._on_warm()  # what the warm-up thread calls
+    assert reds() == ["gti"]
+    snapshot = shell._known
+    backend.commands = {"git": "executable", "gti": "alias"}
+    shell._refresh_known()  # before the next prompt
+    assert reds() == []
+    shell._refresh_known()
+    assert shell._known is not snapshot
+    again = shell._known
+    shell._refresh_known()
+    assert shell._known is again  # unchanged names keep the object
 
 
 def test_plain_lines_when_highlighting_is_off(monkeypatch: pytest.MonkeyPatch) -> None:
