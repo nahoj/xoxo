@@ -52,7 +52,8 @@ jobs:
       - run: curl -LsSf https://astral.sh/uv/${{ env.UV_VERSION }}/install.sh | sh
       # The checkout is on a Windows drive (drvfs, 9P: slow imports and process starts, a
       # 42 min run and timing failures): the venv goes in the WSL home, ext4.
-      - run: |
+      - name: Run tests
+        run: |
           export UV_PROJECT_ENVIRONMENT=$HOME/.venv
           ~/.local/bin/uv sync --python ${{ env.PYTHON_MAIN }}
           ~/.local/bin/uv run pytest -n auto
