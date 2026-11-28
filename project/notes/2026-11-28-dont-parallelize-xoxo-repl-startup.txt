@@ -1,0 +1,70 @@
+ ▐▛███▛█   Claude Code v2.1.332
+▝▜██████▀  Opus 5.5 · Claude Pro
+ ▝▝   ▝▝   ~/perso/soft/xonsh-stuff/xoxo
+
+
+❯ could xoxo repl startup be parallelized to speed it up?
+  notes from M25:
+  measurement of the REPL's start (first prompt in a pty, median of 8, temp
+  HOME: about 300 ms, with or without rc): imports about 250 ms (xoxo 100, of
+  which 73 dataclasses for 41 ms; stdlib 95; prompt_toolkit 40; xonsh 30;
+  pygments 20; wcwidth 15), start_session about 75 ms (XSH.load 55, of which
+  xonsh's Env() about 50; XonshStyle() 14), Repl() 9. Independent of M24;
+  either order. Start-up matters "to an extent" (A§1 principle 6): each task
+  keeps its change small and states the gain measured the same way before and
+  after (the method above: a pty, time to the first prompt, median of 8 after
+  one cold run; and the phase alone with time.perf_counter). The dataclasses
+  stay (the PO, 2026-11-24: none of the ways to precompile them is worth 40 ms;
+  mypyc would be a study of its own, for speed in general).
+
+  Ran 4 shell commands (ctrl+o to expand)
+  ⎿  19 skills available
+
+● Not really. Splitting the startup work across threads gains nothing, and only
+  one variant of the idea is worth pursuing.
+
+  Why threads don't help. This Python is 3.14 with the GIL. Almost all of the
+  ~300 ms is the CPU running Python code on the main thread: imports, Env(),
+  XonshStyle(), the rc file. Two threads doing that work just take turns. I
+  tried it: one thread imported xoxo.repl.loop (prompt_toolkit) while the main
+  thread imported xoxo.interpreter.startup. That's 6 runs of each in the
+  scratchpad, without the pty method.
+  - Sequential took 207–293 ms and threaded took 221–270 ms. That's no gain,
+    within the noise.
+  - Every threaded run failed with _DeadlockError on
+    prompt_toolkit.formatted_text. Both import chains reach prompt_toolkit's
+    internal circular imports, and two threads importing them at once trip the
+    import locks. So doing this for real would mean ordering imports carefully,
+    for nothing.
+
+  The steps also depend on each other: the rc needs the session, the session
+  needs xonsh's Env, and the prompt needs what the rc set. Your rc is on that
+  path, so the compiler (~70 ms of imports) has to load before the first prompt
+  anyway.
+
+  The variant that can work: do less before the first prompt, and the rest while
+  you type. The completion warm-up thread already does this. Once the prompt is
+  drawn, the main thread sits waiting for keystrokes, so a background thread
+  can use that time. The only candidates I see are the highlighting stack:
+  xonsh.pyghooks, pygments and XonshStyle(), about 35 ms together, roughly 10%
+  of startup. I haven't checked that the first prompt can be drawn without them.
+  If you type before they load, the first characters show without highlighting
+  and then get recoloured, a visible flicker. For 35 ms that's a judgment call,
+  and the prompt's own colours may need the style anyway.
+
+  Two other options I'd rule out:
+  - Free-threaded Python (3.14t): the only way to get real parallel work. But
+    the import chains share most of their dependencies (asyncio, dataclasses,
+    prompt_toolkit), so the overlap is small. The import-lock deadlock above
+    stays, and it means running the daily shell on a less common build that is
+    slower on a single thread.
+  - A pre-started server that forks a shell for each new terminal: it would
+    remove almost all the startup time. But the forked shell isn't a child of
+    the terminal, so taking the terminal over and job control get fragile.
+    That's why no shell does it.
+
+  If you want the ~35 ms, I can first check whether the first prompt really
+  needs XonshStyle and pygments, then write it up as a small task measured with
+  the M25 method.
+
+✻ Brewed for 1m 17s · done 10:25
