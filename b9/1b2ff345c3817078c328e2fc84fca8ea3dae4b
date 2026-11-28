@@ -1,0 +1,14 @@
+docs/builtin_unix_commands.md
+  h_37cf0ca79efab3 193-201
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b91b2ff345c3817078c328e2fc84fca8ea3dae4b",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
