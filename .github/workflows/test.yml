@@ -53,5 +53,9 @@ jobs:
       - name: Install uv inside Alpine
         shell: wsl-ash_Alpine-3.24 {0}
         run: curl -LsSf https://astral.sh/uv/${{ env.UV_VERSION }}/install.sh | sh
-      - run: ~/.local/bin/uv sync --python ${{ env.PYTHON_MAIN }}
-      - run: ~/.local/bin/uv run pytest -n auto
+      # The checkout is on a Windows drive (drvfs, 9P: slow imports and process starts, a
+      # 42 min run and timing failures): the venv goes in the WSL home, ext4.
+      - run: |
+          export UV_PROJECT_ENVIRONMENT=$HOME/.venv
+          ~/.local/bin/uv sync --python ${{ env.PYTHON_MAIN }}
+          ~/.local/bin/uv run pytest -n auto

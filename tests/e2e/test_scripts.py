@@ -913,6 +913,9 @@ def test_ctrl_c_at_startup_is_a_silent_sigint_death(
         ):
             break
     where = f"after {attempts} attempt(s), status {shell.returncode}"
+    if died_in_pythons_start(shell.returncode, err, session_started=started):
+        # every start outlasted the delay (a venv on a slow drive): nothing of xoxo's to test
+        pytest.skip(f"Python's own start outlasts {delay} s ({where})")
     assert shell.returncode == -signal.SIGINT, f"{where}; stderr:\n{err}"
     assert (out, err) == ("", ""), f"{where}; stdout {out!r}; stderr:\n{err}"
     assert list(temp.iterdir()) == [], where

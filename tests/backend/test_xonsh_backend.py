@@ -355,7 +355,9 @@ def test_command_names(xonsh_session: XonshBackend) -> None:
 def test_no_alias_name_starts_with_an_at(xonsh_session: XonshBackend) -> None:
     """Xonsh's decorator aliases are removed from the alias table."""
     assert not [name for name in XSH.aliases if str(name).startswith("@")]
-    assert not [name for name in xonsh_session.command_names() if name.startswith("@")]
+    names = xonsh_session.command_names()
+    # not the executables: WSL's Windows `$PATH` holds `@AppHelpToast.png` and the like
+    assert not [n for n, kind in names.items() if kind == "alias" and n.startswith("@")]
 
 
 def test_there_is_no_history_alias(xonsh_session: XonshBackend) -> None:
