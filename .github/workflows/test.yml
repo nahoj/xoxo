@@ -46,7 +46,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # v7.2.0
         with:
-          distribution: Ubuntu-26.04
+          distribution: Debian-12
           use-cache: true
       - run: curl -LsSf https://astral.sh/uv/${{ env.UV_VERSION }}/install.sh | sh
       - run: ~/.local/bin/uv sync --python ${{ env.PYTHON_MAIN }}
