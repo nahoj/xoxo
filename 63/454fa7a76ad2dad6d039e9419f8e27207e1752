@@ -1,0 +1,29 @@
+src/xoxo/compiler/prewrite.py
+  s_dd4b57bb462b18::t_618186780d9886 23-24,82,86-87,110,134-137
+  s_dd4b57bb462b18::t_16368e8f27f8dc 138-139
+tests/cases/globs.xo
+  s_dd4b57bb462b18::t_42dab069d7bc0b 109-111
+tests/cases/capturing.xo
+  s_dd4b57bb462b18::t_42dab069d7bc0b 60-63
+tests/compiler/test_prewrite.py
+  s_dd4b57bb462b18::t_42dab069d7bc0b 31-32
+  s_dd4b57bb462b18::t_9dad643e7b631c 33
+project/TASKS.md
+  s_dd4b57bb462b18::t_12a7cb2870c14a 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "63454fa7a76ad2dad6d039e9419f8e27207e1752",
+  "prompts": {},
+  "sessions": {
+    "s_dd4b57bb462b18": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f735a9ac-2ad5-4ff7-bbf8-4474f9881f84",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
