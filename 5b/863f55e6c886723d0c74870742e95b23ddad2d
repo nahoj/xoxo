@@ -1,0 +1,23 @@
+.github/workflows/test.yml
+  s_d24d8e4baf3151::t_225bdbd52b2c12 56-61
+tests/backend/test_xonsh_backend.py
+  s_d24d8e4baf3151::t_225bdbd52b2c12 358-360
+tests/e2e/test_scripts.py
+  s_d24d8e4baf3151::t_1cae3b46f9da73 916-918
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5b863f55e6c886723d0c74870742e95b23ddad2d",
+  "prompts": {},
+  "sessions": {
+    "s_d24d8e4baf3151": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8702b96e-0d3d-4b25-bc4a-f8c6044abf32",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
