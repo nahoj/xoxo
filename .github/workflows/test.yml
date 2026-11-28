@@ -47,6 +47,7 @@ jobs:
       - uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # v7.2.0
         with:
           distribution: Debian-12
+          additional-packages: ca-certificates curl
           use-cache: true
       - run: curl -LsSf https://astral.sh/uv/${{ env.UV_VERSION }}/install.sh | sh
       # The checkout is on a Windows drive (drvfs, 9P: slow imports and process starts, a
