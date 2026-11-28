@@ -76,9 +76,7 @@ class Tok(_Enum):
     PSUBST_OPEN = auto()  # `@(`
     RESULT_OPEN = auto()  # `![` (P only), closed by `]`
     JOB_OPEN = auto()  # `!(` (P only)
-    CAPTURE_FLAGS = (
-        auto()
-    )  # `|-oe…` last in `$(`, `![`, `!(`, from the `|`; letters in .value
+    CAPTURE_FLAGS = auto()  # `|-oe` ending `$(`, `![`, `!(`; letters in .value
     # P
     PY = auto()  # an opaque chunk of Python source
     PY_STR = auto()  # a complete Python string literal

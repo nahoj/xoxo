@@ -1,6 +1,9 @@
 # Where we are  (<= 20 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-Capture flags at the end of the form (`$(cmd |-e)`, decision 158): T28.1 (syntax, completion, tests) and T28.2 (docs, differences, backlog line, e2e README) are done, no deviation. Next: review of M28. 1 new decision: 158.
+M28 done, reviewed and closed: capture flags at the end of the form (`$(cmd |-e)`, `![… |-oe]`, `!(… |-o)`), decision 158. No deviation. 1 new decision: 158.
+
+- The old spelling `$(-e …)` is now an error with a hint: an rc file or script of yours that uses it fails until respelled.
+- Review: a `-e` on the line after a `|` (`$(ls |⏎-e)`) is a command, not the flags; the reference and decision 158 now say "after a `|` on the same line", with a scanner row.
 
 ## What I need from you
 

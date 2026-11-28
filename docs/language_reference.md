@@ -316,7 +316,7 @@ A word made of `-` and letters, written after a `|` and last in `$(…)`, `![…
 - `![…]` and `!(…)`: nothing by default
   - `-o`: stdout into `.out`; `-e`: stderr into `.err`; `-oe`: both, separately
 
-A flag that changes nothing (`$(… |-o)`, `![… |-O]`), one that leaves `$(…)` with nothing to capture (`$(… |-O)`) and any other letter are errors; the other letters are kept for later variants. After a `|`, an unquoted `-` and letters is always the flag word, and an error anywhere but last in one of the three forms (`$(a |-e b)`, `ls |-e`, `${ ls |-e }`): a command of that name is quoted (`$(a |'-e')`). `$(-e L)`, xoxo's former spelling, is an error with a hint.
+A flag that changes nothing (`$(… |-o)`, `![… |-O]`), one that leaves `$(…)` with nothing to capture (`$(… |-O)`) and any other letter are errors; the other letters are kept for later variants. After a `|` on the same line, an unquoted `-` and letters is always the flag word, and an error anywhere but last in one of the three forms (`$(a |-e b)`, `ls |-e`, `${ ls |-e }`): a command of that name is quoted (`$(a |'-e')`). `$(-e L)`, xoxo's former spelling, is an error with a hint.
 
 The behaviour of a form does not depend on the command: `![vim f]` and `!(fzf)` capture nothing, so interactive programs keep the terminal. A stream not captured goes to the current destination (stdout) or is inherited (stderr).
 

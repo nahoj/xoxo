@@ -44,7 +44,7 @@ The words xoxo's docs, code and tests use, one meaning each. When a name in the 
 
 **Capture**: collecting output as text instead of letting it reach the current destination: `$(…)`, `${ … }`, capture flags (`![… |-oe]`).
 
-**Capture flags**: a word like `|-o`, `|-e`, `|-oe`, `|-eO` last before the closing bracket of `$(`, `![`, `!(`: which streams are captured (lowercase adds a stream, uppercase removes it).
+**Capture flags**: a word like `-o`, `-e`, `-oe`, `-eO` after a `|`, last before the closing bracket of `$(`, `![`, `!(`: which streams are captured (lowercase adds a stream, uppercase removes it).
 
 **Current destination**: where the stdout of commands goes when nothing in the text says otherwise: the terminal, a capture buffer, or the file of a redirected group. Dynamically scoped: it also applies to commands run from functions called meanwhile.
 
