@@ -5,25 +5,63 @@ completion reads is the server's environment (the IDE's), its ``$PATH`` and a co
 list of the aliases every session has.
 """
 
+import functools
 import os
 import re
+import shutil
+import sys
 import threading
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-# The `alias` names of a session without rc (`start_session(interactive=False,
-# rc=False).backend.command_names()`): xoxo's builtins and xonsh's default aliases. A
-# test compares them with a real session; when it fails, update this from its message.
-SESSION_COMMANDS = frozenset(
+# The `alias` names every platform has in a session without rc (`start_session(
+# interactive=False, rc=False).backend.command_names()`): xoxo's builtins and xonsh's
+# default aliases. `session_commands` adds the platform's own. A test compares the
+# result with a real session; when it fails, update from its message.
+_COMMON_COMMANDS = frozenset(
     {
-        "EOF", "alias", "bg", "cd", "command", "dirs", "disown", "egrep", "exec",
-        "exit", "fg", "fgrep", "grep", "jobs", "ls", "popd", "pushd", "quit", "shopt",
-        "showcmd", "source", "source-bash", "source-foreign", "source-sh",
-        "source-xonsh", "source-xoxo", "source-zsh", "trace", "unalias", "which",
-        "xcontext", "xexec", "xontrib", "xpip", "xpython",
+        "EOF", "alias", "bg", "cd", "command", "dirs", "disown", "exec", "exit", "fg",
+        "jobs", "popd", "pushd", "quit", "shopt", "showcmd", "source", "source-bash",
+        "source-foreign", "source-sh", "source-xonsh", "source-xoxo", "source-zsh",
+        "trace", "unalias", "which", "xcontext", "xexec", "xontrib", "xpip", "xpython",
     }
 )  # fmt: skip
+
+# Windows: the `cmd.exe` builtins xonsh borrows (`WINDOWS_CMD_ALIASES`) and a few more.
+_WINDOWS_COMMANDS = frozenset(
+    {
+        "call", "clear", "cls", "copy", "del", "dir", "echo", "erase", "md", "mkdir",
+        "mklink", "move", "rd", "ren", "rename", "rmdir", "source-bat", "time", "type",
+        "vol",
+    }
+)  # fmt: skip
+
+
+@functools.lru_cache(maxsize=4)
+def session_commands(platform: str = sys.platform, path: str = "") -> frozenset[str]:
+    """
+    ``_COMMON_COMMANDS`` plus the aliases xonsh's ``make_default_aliases`` adds on
+    ``platform`` (a ``sys.platform``); on Windows ``path`` (the ``$PATH``) decides
+    ``activate``/``deactivate`` (conda found) and ``sudo`` (none found).
+
+    Spur-of-the-moment Windows support for exhaustiveness. Can be dropped for any
+    reason.
+    """
+    if platform.startswith("win"):
+        extra = set(_WINDOWS_COMMANDS)
+        if shutil.which("conda", path=path):
+            extra |= {"activate", "deactivate"}
+        if not shutil.which("sudo", path=path):
+            extra.add("sudo")
+        return _COMMON_COMMANDS | extra
+    extra = set()
+    if not platform.startswith(("netbsd", "openbsd")):
+        extra.add("ls")  # `-G` or `--color=auto -v`
+    if not platform.startswith(("darwin", "openbsd")):
+        extra |= {"grep", "egrep", "fgrep"}  # `--color=auto`
+    return _COMMON_COMMANDS | extra
+
 
 # xonsh 0.25's `EnvPath` patterns: the variables whose value is a list of paths.
 _SEQUENCE = re.compile(r"\w*PATH|\w*DIRS")
@@ -89,10 +127,9 @@ class EditorSources:
         self._index = _INDEX if index is None else index
 
     def commands(self) -> Mapping[str, str]:
-        found = dict.fromkeys(
-            self._index.names(self._environ.get("PATH", "")), "executable"
-        )
-        found.update(dict.fromkeys(SESSION_COMMANDS, "alias"))
+        path = self._environ.get("PATH", "")
+        found = dict.fromkeys(self._index.names(path), "executable")
+        found.update(dict.fromkeys(session_commands(path=path), "alias"))
         return found
 
     def env_names(self) -> Iterable[str]:

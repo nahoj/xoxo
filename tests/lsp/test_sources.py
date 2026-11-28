@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from xoxo.lsp.sources import SESSION_COMMANDS, EditorSources, PathIndex, root_for
+from xoxo.lsp.sources import EditorSources, PathIndex, root_for, session_commands
 
 
 def make(directory: Path, name: str, *, executable: bool) -> Path:
@@ -56,12 +56,39 @@ def test_session_commands_are_those_of_a_session_without_rc() -> None:
         [sys.executable, "-c", code], capture_output=True, text=True, timeout=60
     )
     actual = frozenset(done.stdout.split())
-    assert actual == SESSION_COMMANDS, (
-        "update SESSION_COMMANDS in xoxo/lsp/sources.py: "
-        f"missing {sorted(actual - SESSION_COMMANDS)}, "
-        f"extra {sorted(SESSION_COMMANDS - actual)}"
+    expected = session_commands()
+    assert actual == expected, (
+        "update SESSION_COMMANDS or session_commands in xoxo/lsp/sources.py: "
+        f"missing {sorted(actual - expected)}, extra {sorted(expected - actual)}"
     )
-    assert len(SESSION_COMMANDS) == 35
+
+
+@pytest.mark.parametrize(
+    ("platform", "present", "absent"),
+    [
+        ("linux", {"ls", "grep", "egrep", "fgrep"}, {"cls"}),
+        ("darwin", {"ls"}, {"grep", "egrep", "fgrep"}),
+        ("freebsd14", {"ls", "grep", "fgrep"}, set()),
+        ("netbsd10", {"grep", "fgrep"}, {"ls"}),
+        ("openbsd7", set(), {"ls", "grep", "fgrep"}),
+        ("win32", {"cls", "dir", "call", "source-bat", "cd"}, {"ls", "grep"}),
+    ],
+)
+def test_session_commands_by_platform(
+    platform: str, present: set[str], absent: set[str]
+) -> None:
+    names = session_commands(platform)
+    assert present <= names
+    assert not absent & names
+
+
+def test_session_commands_on_windows_follow_the_path(tmp_path: Path) -> None:
+    conda = tmp_path / "conda"
+    conda.write_text("")
+    conda.chmod(0o755)
+    with_conda = session_commands("win32", str(tmp_path))
+    assert {"activate", "deactivate", "sudo"} <= with_conda
+    assert not {"activate", "deactivate"} & session_commands("win32", "")
 
 
 @pytest.mark.parametrize(
