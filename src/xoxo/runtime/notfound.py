@@ -22,7 +22,6 @@ _HINTS = {
     "declare": "a variable is Python's: `a = 1`; `$NAME = …` for the environment",
     "typeset": "a variable is Python's: `a = 1`; `$NAME = …` for the environment",
     "select": "no `select`: print the choices, then `input()`",
-    "set": "a script already stops at a failed command",
 }
 
 # xonsh names that xoxo removed (docs/differences_from_xonsh.toml, "xonsh builtins

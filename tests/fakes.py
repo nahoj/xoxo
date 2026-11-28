@@ -82,6 +82,7 @@ class FakeBackend:
         self.builtins: dict[
             str, Callable[[Sequence[str]], tuple[str | None, str | None, int]]
         ] = {}
+        self.traces: list[tuple[str, bool]] = []
 
     def set_color_printer(self, render: Callable[..., None]) -> None:
         self.color_printer = render
@@ -95,6 +96,9 @@ class FakeBackend:
         run: Callable[[Sequence[str]], tuple[str | None, str | None, int]],
     ) -> None:
         self.builtins[name] = run
+
+    def trace(self, filename: str, on: bool) -> None:
+        self.traces.append((filename, on))
 
     def alias(self, name: str) -> TextAlias | FunctionAlias | None:
         if name in self.builtins and name not in self.aliases:

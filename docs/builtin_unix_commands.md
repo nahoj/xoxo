@@ -99,9 +99,18 @@ xoxo's, replacing xonsh's (https://xon.sh/aliases.html#id3): one bash line per j
 
 [Xonsh builtin](https://xon.sh/aliases.html#exit-quit-eof), same as `exit`.
 
+### `set`
+
+`set -o NAME` is `shopt -s NAME` and `set +o NAME` is `shopt -u NAME` (same errors, `set:` for `shopt:`). `set -o` alone lists as `shopt` does; `set +o` alone prints `set -o NAME` or `set +o NAME` lines. `set -x` and `set +x` are `trace on` and `trace off` for the file that runs them (it prints each line from the next one on). Letters combine (`set -xo dotglob`). Any other option is status 2, with the reason for `-e` (a script already stops at a failed command) and `-u` (an unset `$NAME` is already an error); `set` alone prints the usage. bash's `set NAME…` (the positional parameters) is not implemented. Decision 160.
+
+    set -o dotglob       # shopt -s dotglob
+    set +o dotglob
+    set -x               # trace the next lines of this file
+    set +x
+
 ### `shopt`
 
-Read and write boolean xoxo `config` fields, with bash's flags: `shopt` lists them (`name<TAB>on`), `-s NAME…` and `-u NAME…` set and unset, `-q NAME…` gives a status (0 when all are on), `-p` prints `shopt -s NAME` lines. An unknown name has status 1, an unknown flag status 2. bash's `set -o` options are `shopt` names in xoxo.
+Read and write boolean xoxo `config` fields, with bash's flags: `shopt` lists them (`name<TAB>on`), `-s NAME…` and `-u NAME…` set and unset, `-q NAME…` gives a status (0 when all are on), `-p` prints `shopt -s NAME` lines. An unknown name has status 1, an unknown flag status 2.
 
     shopt -u failglob        # config.failglob = False
     shopt -s jedi carapace
@@ -158,7 +167,7 @@ Execute the contents of xoxo files in the current context. `source-xoxo FILES` e
 
 ### `trace`
 
-[Xonsh builtin](https://xon.sh/aliases.html#trace). Similar to `set -o xtrace` in bash.
+[Xonsh builtin](https://xon.sh/aliases.html#trace). `set -x` and `set +x` do the same for the file that runs them (bash's `set -o xtrace`).
 
 ### `unalias`
 
@@ -226,7 +235,6 @@ See `differences_from_bash.md` for details.
 - `mapfile`, `readarray` - `lines = $(cmd).splitlines()`.
 - `read` - `x = input("? ")`, or `x = $(cmd)` for a command's output.
 - `readonly`
-- `set` - Hint: a script already stops at a failed command. bash's `set -o` options will be `shopt` names.
 - `shift` - `sys.argv` is a list: `del sys.argv[1]`.
 - `times` - `os.times()` is Python's.
 - `trap` - `signal.signal(…)` is Python's.

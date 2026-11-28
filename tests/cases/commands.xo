@@ -314,3 +314,7 @@ echo @({"k": 1})
 x = $(printf 'a\n\n\n')
 print(repr(x))
 #> 'a'
+
+# `set -o NAME` is `shopt -s NAME` (decision 160): the script stops if `shopt -q` fails
+set -o dotglob
+shopt -q dotglob

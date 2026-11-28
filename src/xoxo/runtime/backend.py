@@ -110,6 +110,11 @@ class Backend(Protocol):
         its standard error (None when empty) and its status. `command NAME` runs it."""
         ...
 
+    def trace(self, filename: str, on: bool) -> None:
+        """`trace on FILE` or `trace off FILE`: xonsh's tracer prints each line run in
+        ``filename``, the current frame's included."""
+        ...
+
     def runtime_builtins(self) -> frozenset[str]:
         """The names the runtime links into `builtins` for its own use: they stay
         usable, completion leaves them out."""

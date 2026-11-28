@@ -12,6 +12,7 @@ from xoxo.config import config, rc_path
 from xoxo.interpreter.aliases import AliasHooks, alias_builtin, unalias_builtin
 from xoxo.interpreter.colors import print_tokens
 from xoxo.interpreter.execute import open_script, run_source, source_file, source_xoxo
+from xoxo.interpreter.set_builtin import Set, trace_calling_code
 from xoxo.interpreter.shopt import Shopt
 from xoxo.runtime import Session
 from xoxo.runtime.at_session import AtSession
@@ -38,6 +39,7 @@ def start_session(*, interactive: bool, rc: bool) -> Session:
     backend.define_source("source-xoxo", partial(source_xoxo, session))
     shopt = Shopt(config)
     backend.define_builtin("shopt", shopt)
+    backend.define_builtin("set", Set(shopt, partial(trace_calling_code, backend)))
     backend.define_builtin("alias", partial(alias_builtin, backend))
     backend.define_builtin("unalias", partial(unalias_builtin, backend))
     atexit.register(session.close)

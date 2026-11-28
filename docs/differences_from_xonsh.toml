@@ -1038,10 +1038,10 @@ status = "mvp"
 domain = "shell"
 topic = "xoxo builtin `shopt`"
 xonsh = "no `shopt`: options are `$` variables (`$XONSH_…`)"
-xoxo = "bash's `shopt` over the boolean fields of `config`: `shopt`, `-s`, `-u`, `-q`, `-p`; `shopt -u failglob` is `config.failglob = False`; no `set -o`"
+xoxo = "bash's `shopt` over the boolean fields of `config`: `shopt`, `-s`, `-u`, `-q`, `-p`; `shopt -u failglob` is `config.failglob = False`; `set -o NAME` is `shopt -s NAME`, `set -x` is `trace on`"
 notes = "A shortcut, so that switching an option at the prompt needs no `from xoxo.config import config`."
 reasons = ["bash"]
-decisions = [117]
+decisions = [117, 160]
 status = "mvp"
 
 [[row]]

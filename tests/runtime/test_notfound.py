@@ -29,7 +29,6 @@ ROWS = [
     ("local", False, MOVED),
     ("declare", False, MOVED),
     ("typeset", False, MOVED),
-    ("set", False, "a script already stops at a failed command"),
     ("select", False, "no `select`: print the choices, then `input()`"),
     ("xreset", False, REMOVED),
     ("timeit", False, REMOVED),

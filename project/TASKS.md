@@ -6,7 +6,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-- [ ] T29.1 `set -o`, `set -x` (decision 160)
+- [x] T29.1 `set -o`, `set -x` (decision 160)
 - [ ] T29.2 The right prompt (decision 161)
 - [ ] T29.3 Bash-form hints: a brace list, `[[ … ]]`
 - [ ] T29.4 A form glued to a keyword

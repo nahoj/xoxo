@@ -6,6 +6,8 @@ Polish candidates: three got no task. `@if a:` (hint since T11.4) and the 8-spac
 
 `set -x` is `trace on` as asked, but xonsh's tracer is weak at the prompt and under `-c`: new backlog item "`trace` (and `set -x`) outside a file".
 
+T29.1 done. Deviations: `-o` followed by a word starting with `-` or `+` lists, as bash (the word is an option, not a name); `set -x` traces from the next line on (xonsh's tracer), `set +x` itself is traced.
+
 ARCHITECTURE.md (Signals) and `cli._repl` disagree on when SIGINT is caught at the REPL's start: T29.6 makes the code follow ARCHITECTURE.md.
 
 ## What I need from you

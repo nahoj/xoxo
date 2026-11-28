@@ -14,7 +14,7 @@ Pipes `|` `|&`; `&&` `||` `!` `;` `&`; the redirections `< > >> 2> 2>> &> &>> 2>
 | `jobs`, `fg`, `bg` and their lines      | same words and `%N`, `%+`, `%-` |
 | command not found: status 127, one line | same |
 | `command NAME`, `command -v`, `-V`      | same words; `-p` is an error |
-| `shopt -s/-u/-q/-p NAME`, `shopt`       | same, over `config`'s booleans |
+| `shopt -s/-u/-q/-p NAME`, `shopt`       | same, over `config`'s booleans; `set -o/+o NAME`, `set -x` |
 | `source script.sh`                      | bash runs it, its environment and functions come back |
 | `{ a; b }`, `{ a; b}`                   | the `;` before `}` is optional: the matching `}` closes |
 | `${ pwd; }/x`                           | same |
@@ -111,7 +111,7 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
   - xoxo: unquoted `( ) [ ] { }` must match within their command, as in xonsh: an error; write `\}`, `'['`. A newline inside an open bracket continues the line. A glob class's content is not counted (`*.[(]`, `[]a]`), nor a `${X:-…}` default
 
 - a script goes on after a failure (without `set -e`)
-  - xoxo: a script stops at a failed statement, by `set -e`'s rule; `set` does not exist
+  - xoxo: a script stops at a failed statement, by `set -e`'s rule; `set -e` itself is refused, with that reason
 
 - `x=$(false)` gives an empty string
   - xoxo: `$(…)` raises `CommandError`; `![cmd]` never raises
@@ -141,7 +141,7 @@ Forms that are left out because another one already covers them.
 |-----------------------------------------|---------------------------------------------------------|
 | `<(cmd)`, `>(cmd)`                      | reserved, "not implemented yet" |
 | `( a; b ) \| c` (a group in a pipeline) | an error in the first version |
-| `nullglob`, `pipefail`                  | planned, as `shopt` names (no `set -o`) |
+| `nullglob`, `pipefail`                  | planned, as `shopt` names |
 | xoxo as a login shell                   | not recommended; set the terminal's command to `xoxo` |
 
 ## Not bash at all

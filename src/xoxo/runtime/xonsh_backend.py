@@ -268,6 +268,14 @@ class XonshBackend:
         self._aliases.mark_system(name)
         self._builtin_aliases[name] = builtin_alias(name, run)
 
+    def trace(self, filename: str, on: bool) -> None:
+        from xonsh.tracer import tracer
+
+        if on:
+            tracer.start(filename)
+        else:
+            tracer.stop(filename)
+
     def alias(self, name: str) -> TextAlias | FunctionAlias | None:
         builtin = self._builtin_aliases.get(name)
         if (
