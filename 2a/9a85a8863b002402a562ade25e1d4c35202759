@@ -1,0 +1,55 @@
+.claude/workflows/xoxo-milestones.js
+  s_1fe625e7b68ea2::t_f228e825d23db5 281
+  s_1fe625e7b68ea2::t_71d13abd147ff2 69,280
+  s_1fe625e7b68ea2::t_4986de57b436ff 238,245,263,283-286,311,313,318,347
+  s_1fe625e7b68ea2::t_2c59d6039c0b23 301-302
+  s_1fe625e7b68ea2::t_0abbeeabbe5e51 70,237,282
+project/architecture/decisions.md
+  s_1fe625e7b68ea2::t_770ce16fe446c0 1277-1279,1285,1287
+  s_1fe625e7b68ea2::t_0abbeeabbe5e51 3,5,9,11
+  s_1fe625e7b68ea2::t_0d32b596b8cd15 1251,1253,1255,1257,1288-1295
+  s_6b3ddcb1c4050e::t_15471ea949c571 463-464,1296-1305
+AGENTS.md
+  s_1fe625e7b68ea2::t_71d13abd147ff2 24
+  s_1fe625e7b68ea2::t_4986de57b436ff 34-38
+  s_1fe625e7b68ea2::t_0a39f9aee68c28 7-8
+  s_1fe625e7b68ea2::t_b24df62a9f7d8a 33
+  s_1fe625e7b68ea2::t_0abbeeabbe5e51 3-6,17
+src/xoxo/syntax/scan_glob.py
+  s_1fe625e7b68ea2::t_0a39f9aee68c28 23
+docs/language_reference.md
+  s_1fe625e7b68ea2::t_0a39f9aee68c28 572
+project/skills/xoxo-review/SKILL.md
+  s_1fe625e7b68ea2::t_2c59d6039c0b23 17
+tests/test_docs.py
+  s_1fe625e7b68ea2::t_b24df62a9f7d8a 224
+project/TASKS.md
+  s_6b3ddcb1c4050e::t_a53982d0729a96 9-10,32-73
+  s_6b3ddcb1c4050e::t_663c3a71f4205d 74
+project/STATUS.md
+  s_6b3ddcb1c4050e::t_88d0e619f5f15c 3,7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2a9a85a8863b002402a562ade25e1d4c35202759",
+  "prompts": {},
+  "sessions": {
+    "s_1fe625e7b68ea2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f978020d-cd7e-41f8-a4c4-556994dad20f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    },
+    "s_6b3ddcb1c4050e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ab138119-3fac-4a88-95e4-f391d387fc59",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}

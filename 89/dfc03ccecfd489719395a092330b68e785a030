@@ -1,0 +1,23 @@
+project/architecture/decisions.md
+  s_fe1b78a678d6e3::t_2a1442e96394eb 1299
+tests/syntax/test_parser.py
+  s_fe1b78a678d6e3::t_2a1442e96394eb 605
+project/STATUS.md
+  s_fe1b78a678d6e3::t_996737460bda38 4-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "89dfc03ccecfd489719395a092330b68e785a030",
+  "prompts": {},
+  "sessions": {
+    "s_fe1b78a678d6e3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22a66538-5702-48c8-8551-a529abf1e914",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
