@@ -1,0 +1,103 @@
+tests/syntax/test_rule1.py
+  s_6b3ddcb1c4050e::t_08e5b408db9c2f 75
+tests/runtime/test_ops.py
+  s_6b3ddcb1c4050e::t_e6f6ee884f0e22 1051,1053
+  s_6b3ddcb1c4050e::t_a2cefbe6d8a4c4 958,1001,1012,1079
+tests/completion/test_engine.py
+  s_6b3ddcb1c4050e::t_9fd8cd1dc3b5b5 61-62,79
+  s_6b3ddcb1c4050e::t_08e5b408db9c2f 63-68
+  s_6b3ddcb1c4050e::t_0fe9870563dd33 69
+tests/e2e/test_scripts.py
+  s_6b3ddcb1c4050e::t_a2cefbe6d8a4c4 532,534,543-544,550,606,609,645-646,921-922
+src/xoxo/runtime/types.py
+  s_6b3ddcb1c4050e::t_c0877677ef1c71 71,78
+tests/syntax/test_scanner_modes.py
+  s_6b3ddcb1c4050e::t_a2cefbe6d8a4c4 24,28,30,60
+  s_6b3ddcb1c4050e::t_9fd8cd1dc3b5b5 25-27,29,31-49,61-64
+tests/syntax/test_statement_start.py
+  s_6b3ddcb1c4050e::t_a2cefbe6d8a4c4 180
+project/TASKS.md
+  s_6b3ddcb1c4050e::t_f72b10f7a9e74e 9
+src/xoxo/syntax/scan_ops.py
+  s_6b3ddcb1c4050e::t_7d9757116a2a70 13-14,25-26,28-29,89-91,99-107,206-207,217-218,223-234
+  s_6b3ddcb1c4050e::t_4941b7301dfba8 235-236
+src/xoxo/completion/analyze_u.py
+  s_6b3ddcb1c4050e::t_4d69a2a3783f20 20
+src/xoxo/completion/providers/flags.py
+  s_6b3ddcb1c4050e::t_c0877677ef1c71 1
+tests/syntax/test_parser.py
+  s_6b3ddcb1c4050e::t_bda6745488bb0f 569
+  s_6b3ddcb1c4050e::t_9fd8cd1dc3b5b5 560,568,615
+  s_6b3ddcb1c4050e::t_df04a9ad8c3d72 558-559,561-567,570-571,595-600,602,604-614,616-632
+  s_6b3ddcb1c4050e::t_a2cefbe6d8a4c4 298,533-535,542-543,546,548,550,552,554-555,601,603
+project/STATUS.md
+  s_6b3ddcb1c4050e::t_d16d4b74084259 3
+src/xoxo/compiler/lower_u.py
+  s_6b3ddcb1c4050e::t_c0877677ef1c71 133,146
+tests/cases/capturing.xo
+  s_6b3ddcb1c4050e::t_a2cefbe6d8a4c4 68
+  s_6b3ddcb1c4050e::t_b75ce74c8e4375 104-109
+  s_6b3ddcb1c4050e::t_08e5b408db9c2f 111-112
+src/xoxo/syntax/tokens.py
+  s_6b3ddcb1c4050e::t_7d9757116a2a70 138
+  s_6b3ddcb1c4050e::t_5f3b48088f0884 135
+  s_6b3ddcb1c4050e::t_d1ffbae27ab477 79-81
+src/xoxo/runtime/semantics.py
+  s_6b3ddcb1c4050e::t_c0877677ef1c71 134,166
+src/xoxo/syntax/nodes.py
+  s_6b3ddcb1c4050e::t_c0877677ef1c71 258,293,303
+src/xoxo/syntax/parser.py
+  s_6b3ddcb1c4050e::t_5f3b48088f0884 317-318
+  s_6b3ddcb1c4050e::t_619e4994f4ee04 106-107,473,478,490-491,495,497-502,504
+  s_6b3ddcb1c4050e::t_8d2fe63ed20c8d 503,517-525,543-547,549-552,609-615,931-934
+  s_6b3ddcb1c4050e::t_d1ffbae27ab477 58,514-516
+tests/programs.py
+  s_6b3ddcb1c4050e::t_a2cefbe6d8a4c4 27,29,54,76
+src/xoxo/completion/analyze.py
+  s_6b3ddcb1c4050e::t_4d69a2a3783f20 51,130,139-140,144-145,147,165-167,169,175,178-200
+  s_6b3ddcb1c4050e::t_b0bbbb66ee0603 201
+tests/completion/contexts.py
+  s_6b3ddcb1c4050e::t_08e5b408db9c2f 214-230
+  s_6b3ddcb1c4050e::t_5071fa0346098e 355,426,428
+src/xoxo/completion/contexts.py
+  s_6b3ddcb1c4050e::t_49846f2fca890b 145-147
+  s_6b3ddcb1c4050e::t_c0877677ef1c71 144
+tests/syntax/test_highlight.py
+  s_6b3ddcb1c4050e::t_df04a9ad8c3d72 101
+tests/syntax/test_scan_cache.py
+  s_6b3ddcb1c4050e::t_08e5b408db9c2f 162
+tests/runtime/test_types.py
+  s_6b3ddcb1c4050e::t_e6f6ee884f0e22 124,126
+tests/syntax/test_status.py
+  s_6b3ddcb1c4050e::t_08e5b408db9c2f 46-49
+tests/fakes.py
+  s_6b3ddcb1c4050e::t_a2cefbe6d8a4c4 189
+tests/compiler/test_lowering.py
+  s_6b3ddcb1c4050e::t_08e5b408db9c2f 1028-1029
+  s_6b3ddcb1c4050e::t_e6f6ee884f0e22 1066
+  s_6b3ddcb1c4050e::t_a2cefbe6d8a4c4 66,68,70,79-80,85-87,277,761,764,892,934,937,1057,1071,1073,1079,1096
+project/architecture/decisions.md
+  s_6b3ddcb1c4050e::t_23446b9aab2ec6 377
+tests/cases/aliases.xo
+  s_6b3ddcb1c4050e::t_a2cefbe6d8a4c4 120
+tests/backend/test_xonsh_backend.py
+  s_6b3ddcb1c4050e::t_a2cefbe6d8a4c4 524,532
+tests/e2e/test_repl.py
+  s_6b3ddcb1c4050e::t_a2cefbe6d8a4c4 507
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "945447afd01fdc033ac88066a7af3bb2a2c8d07e",
+  "prompts": {},
+  "sessions": {
+    "s_6b3ddcb1c4050e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ab138119-3fac-4a88-95e4-f391d387fc59",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
