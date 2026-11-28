@@ -1,0 +1,32 @@
+.claude/workflows/xoxo-milestones.js
+  h_37cf0ca79efab3 69-70,237-238,245,263,280-286,301-302,311,313,318,347
+AGENTS.md
+  h_37cf0ca79efab3 3-8,17,24,33-38
+docs/language_reference.md
+  h_37cf0ca79efab3 572
+project/STATUS.md
+  h_37cf0ca79efab3 1,5
+project/TASKS.md
+  h_37cf0ca79efab3 9
+project/architecture/decisions.md
+  h_37cf0ca79efab3 3,5,9,11,1249,1251,1253,1255,1275-1277,1283-1289,1291,1293
+project/backlog/agent-proposed.md
+  h_37cf0ca79efab3 14-27
+project/skills/xoxo-review/SKILL.md
+  h_37cf0ca79efab3 17
+src/xoxo/syntax/scan_glob.py
+  h_37cf0ca79efab3 23
+tests/test_docs.py
+  h_37cf0ca79efab3 224
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "55a4d5065e90b1719cab462d39a46ce57c0e3ab0",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
