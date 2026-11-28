@@ -66,8 +66,8 @@ only channel back, and project/STATUS.md is what they read when they return.
 - project/skills/ (xoxo-testing, xoxo-perf, xoxo-syntax-compiler, xoxo-runtime,
   xoxo-hands-on, xoxo-review): notes by kind of work. Read the ones that match yours.
 - Nothing waits for the PO: when a choice is theirs (meaning of the language, a
-  user-visible default with real alternatives), take the interim that is cheapest to
-  undo, and write the question in STATUS.md with the options and the interim.
+  user-visible default with real alternatives), build the option you judge best and ask
+  as AGENTS.md says.
 - Never touch the PO's real HOME (xoxo-hands-on: in agent-tui the variables go inside
   the command, after \`env\`, and \`echo $HOME\` comes first).
 - Long commands: Bash with run_in_background, then wait for the notification. Never a
@@ -234,15 +234,15 @@ undoes a past choice gets a new entry that supersedes it), and the code. Probe t
 behaviour (\`uv run xoxo -c …\`, \`--dump tokens\`).
 - A design: examples; each question with options, consequences and your choice
   (closest to Python, then xonsh, unless the shell side argues otherwise); the choices
-  worth tracking as decision entries (By: an agent, Options, Why); the PO's questions in
-  STATUS.md with an interim. The design lives in the task text and the decisions, not
+  worth a decision entry (AGENTS.md says which and how short); the PO's questions as
+  in AGENTS.md. The design lives in the task text and the decisions, not
   in a separate document; a long study may go to project/notes/.
 - Tasks: each says where the new behaviour goes (docs, case files or tables, code) and
   ends with what proves it done. Mark a task that applies only after a PO answer.
 - If the work is small and clear once written, say so in the task ("one session").
 - A backlog item (project/backlog/) made into a task: as its file's header says, in the
   same commit. Loose tasks go in a section of their own, named after the run's topic.
-Rewrite project/STATUS.md (resume point). One commit \`Plan <unit or topic>\` (or
+Rewrite project/STATUS.md. One commit \`Plan <unit or topic>\` (or
 \`<task id>: design\`) with a short body.
 Output: commit, tasks, safe_to_build (false only if nothing can start before the PO
 answers), summary, po_questions.`
@@ -260,7 +260,7 @@ done, skip it. Uncommitted changes come from an interrupted attempt at the first
 not ticked in HEAD: read the diff, continue it if sound, else \`git stash\` it and say so.
 Per task: do what it says; a new behaviour goes to the docs, the case files or tables,
 and the code, each in its home (AGENTS.md); a choice worth tracking gets a decision
-entry. In your last commit, rewrite project/STATUS.md (done, resume point).
+entry. In your last commit, rewrite project/STATUS.md.
 Status "blocked" instead of improvising when the task, the docs or the code are wrong,
 ambiguous or incomplete for it, a budget cannot be met, or a test fails that was passing
 before: leave the tree clean or with that task's partial work uncommitted, and fill
@@ -277,13 +277,13 @@ ${OPUS_COMMON}
 The stop: ${JSON.stringify(r.blocker)}
 The implementer's report: ${r.report}
 Read what you need (code, docs, decisions, TASKS.md, \`git diff\`, a probe with
-\`uv run xoxo -c …\`). Pick the option closest to the docs and to Python/xonsh, and
-cheapest to change later. Record it where AGENTS.md says: a decision entry (By: an
-agent, Options, Why) if it is worth tracking, a short code comment if it is minor; the
-task text if it was wrong; a STATUS.md question with the interim if the choice is the
-PO's. Do not commit: the implementer commits your edits with its task.
-Answer "stop" only when no interim is safe (the gap needs a redesign beyond the unit, or
-any interim would be costly to undo).
+\`uv run xoxo -c …\`). Pick the option you judge best: weigh the docs, Python and
+xonsh, the everyday-shell experience and the cost of changing it later. Record it
+where AGENTS.md says: a decision entry if it is worth one, a short code comment if it is minor; the
+task text if it was wrong; a STATUS.md question (by decision number) if the choice is
+the PO's. Do not commit: the implementer commits your edits with its task.
+Answer "stop" only when no option is safe to build (the gap needs a redesign beyond the
+unit, or any option would be costly to undo).
 Output: decision, instruction (precise: what to do, which files, that your edits go in
 its commit), recorded.`
 }
@@ -298,8 +298,8 @@ language change a hands-on session and the full checks.
 Implementers' reports: ${reports.length ? reports.join('\n---\n') : '(none collected in this run: read the commit bodies)'}
 Arbitrations: ${arbitrations.length ? arbitrations.join('\n---\n') : '(none)'}
 1. Review against the tasks and AGENTS.md: correctness, the everyday-shell experience,
-   each fact in its home and not repeated, layering, tests that can fail, dead code. Try
-   the program. Run the checks the Conventions ask at the end of a unit. Judge each
+   each fact in its home and not repeated, concision (AGENTS.md, Writing), layering,
+   tests that can fail, dead code. Try the program. Run the checks the Conventions ask at the end of a unit. Judge each
    deviation: accept it (recorded where it belongs) or make it a fix.
 2. Each finding is one of:
    - a fix: written in TASKS.md, in the unit's section, as a list "Review fixes" of
@@ -308,15 +308,14 @@ Arbitrations: ${arbitrations.length ? arbitrations.join('\n---\n') : '(none)'}
      instead.
    - moved: too large for the unit or outside its concern: to
      project/backlog/agent-proposed.md, or a new task if the goal covers it, with why. Not a way to skip work the unit owes.
-   - a PO question: in STATUS.md with the options and an interim.
+   - a PO question: as in AGENTS.md (decision entry, STATUS.md line).
 3. No fixes left: close the unit in the same commit (below). Otherwise rewrite
-   STATUS.md (what is done, what the fixes are).
+   STATUS.md (the fixes are in TASKS.md: point to them).
 4. One commit \`Review ${unit}\`, a bullet body.
 Closing a unit: delete the texts of its tasks (and of its Review fixes list) from
 TASKS.md; its "State" line says where git keeps them (\`git show <hash>:project/TASKS.md\`,
 the commit before the deletion); a task kept for the PO (waiting for their reading or
-answer) stays. Rewrite STATUS.md: a short "since you left", the PO's questions, the
-resume point.
+answer) stays. Rewrite STATUS.md.
 Output: verdict, commit, next ("fix"; "closed"; "stop" if the unit should not go on,
 say why), fixes, moved, summary, po_questions.`
 }
@@ -345,8 +344,7 @@ Run the checks the Conventions ask at the end of a unit (and try the program whe
 item changed behaviour).
 - All good, or only trivial things you fix and check yourself: close the unit (delete
   the texts of its tasks and of its Review fixes list from TASKS.md, its "State" line
-  says where git keeps them; a task kept for the PO stays; STATUS.md rewritten: a short
-  "since you left", the PO's questions, the resume point). One commit \`Close ${unit}\`.
+  says where git keeps them; a task kept for the PO stays; STATUS.md rewritten). One commit \`Close ${unit}\`.
 ${lastRound
   ? `- This is the last round: do not add fixes. What is still wrong is moved: a new task
   if it is in the goal, else project/backlog/agent-proposed.md or a STATUS.md question,

@@ -20,7 +20,7 @@ from xoxo.syntax.tokens import (
     Tok,
 )
 
-# The characters that end a word, and a blank: the interim error (decision 154).
+# The characters that end a word, and a blank: an error (decision 157).
 _ENDS_WORD = re.compile(r"[ \t;|&<>]+")
 # A double-quoted part on one line: the text up to its closing quote.
 _DQ_ON_LINE = re.compile(r'"(?:[^"\\\n]|\\.)*"')

@@ -6,8 +6,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-- [x] T24.10 More examples in the user docs (done and reviewed 2026-11-27; kept for the PO's reading, then delete its text)
-- [x] T27.1 Indent after an opener at the end of a line (decision 155), T27.2 A line wider than the screen wraps to column 0 (decision 156): done, reviewed and closed 2026-11-27; texts in `git show f95d9ca:project/TASKS.md`
+
 
 ## Conventions for implementers
 
@@ -28,8 +27,3 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 - **Flaky tests.** A fix for a flaky row is checked by running that row (or its file) in a loop under load, for example `for i in $(seq 20); do uv run tools/test.py -n auto tests/…::row || break; done` with a full `tools/test.py -n auto` started beside it. Repeated full runs on a quiet machine are not an exit criterion: M19's sixteen found nothing, while M18's failure showed only under a load of 16–18 (PO, 2026-11-22). Otherwise one full run, plus the warnings summary check, is enough.
 - **Tests first-class.** Table-driven, one row per behavior (`.xo` case files and tables: `tests/xocases.py`, `project/skills/xoxo-testing`). No test may touch the user's xonsh or xoxo configuration: the autouse session fixture `isolated_home` sets `HOME`, `XONSH_*` and `XDG_*` to a temp dir for every test and every process a test starts, and a session check fails the run if the real home's xoxo directories changed.
 
-
-### T24.10 More examples in the user docs
-
-- **Concern**: the PO: the docs could use more examples. Rules in `docs/*.md` often have none, or one.
-- **Do**: per page, an example for >=1/2 of rules that have none, typed as at the prompt, with what it prints when that helps. Prefer examples from real use (the PO's `examples/rc.xo`, the e2e rows). Keep pages readable: an example replaces a sentence where it can.

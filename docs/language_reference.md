@@ -569,7 +569,7 @@ The content is not a Python literal: it is one word, scanned and expanded as an 
 
 The matches of each alternative are sorted, the alternatives keep their order and duplicates are kept, as in a word. `~` is `$HOME` as xoxo has it.
 
-Interim (a question for the PO, decision 154): a blank, `;`, `|`, `&`, `<` or `>` unquoted in a g-string, the characters that end a word, is an error with the hint to quote or escape it (`g"'a b'*"`, `g"a\ b*"`). `(` and `)` are errors as in a word. The other option is to take them as literal text, as Python's `glob.glob("a b*")` does.
+A blank, `;`, `|`, `&`, `<` or `>` unquoted in a g-string, the characters that end a word, is an error with the hint to quote or escape it (`g"'a b'*"`, `g"a\ b*"`). `(` and `)` are errors as in a word (decision 157).
 
 Examples:
 
