@@ -1,0 +1,40 @@
+tests/e2e/README.md
+  s_6b3ddcb1c4050e::t_668e7b218a5da3 34
+docs/language_reference.md
+  s_6b3ddcb1c4050e::t_668e7b218a5da3 48,281,311,314-315,319,323,325,327,329-331,489,601,716
+docs/language.md
+  s_6b3ddcb1c4050e::t_668e7b218a5da3 222,224
+docs/differences_from_xonsh.g.md
+  s_6b3ddcb1c4050e::t_1cc1cb5f56ae46 27,45,60-61
+project/STATUS.md
+  s_6b3ddcb1c4050e::t_47f3bb64a84676 3
+docs/differences_from_xonsh.toml
+  s_6b3ddcb1c4050e::t_1cc1cb5f56ae46 102,148,187,196
+  s_6b3ddcb1c4050e::t_668e7b218a5da3 100,145,184,194
+docs/interactive.md
+  s_6b3ddcb1c4050e::t_668e7b218a5da3 101,103,120
+project/backlog/agent-proposed.md
+  s_6b3ddcb1c4050e::t_668e7b218a5da3 11
+docs/differences_from_xonsh.g.html
+  s_6b3ddcb1c4050e::t_1cc1cb5f56ae46 73
+project/TASKS.md
+  s_6b3ddcb1c4050e::t_47f3bb64a84676 10
+docs/glossary.md
+  s_6b3ddcb1c4050e::t_668e7b218a5da3 45,47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "30e7b0049fac778c1362a2225850226db207ae0b",
+  "prompts": {},
+  "sessions": {
+    "s_6b3ddcb1c4050e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ab138119-3fac-4a88-95e4-f391d387fc59",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
