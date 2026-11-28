@@ -1,0 +1,65 @@
+src/xoxo/compiler/alias.py
+  s_bbb9627a003ac1::t_80ecc6fe29e030 3-6,16,26,39-42,51-52,57,68,75-76,81,89,111-120,128-131,136-138,140-141,143-156
+  s_bbb9627a003ac1::t_d126bddd2c0018 69-70,132-135,139,142
+src/xoxo/runtime/xonsh_aliases.py
+  s_bbb9627a003ac1::t_fa503ed5a215bc 14,27,44-45,49,53-60,62-73,75-83,220,222
+  s_bbb9627a003ac1::t_0d431a36584fe4 221,234-243,245-247
+  s_bbb9627a003ac1::t_1d2a2ca35b445b 46-48
+  s_bbb9627a003ac1::t_09a114c5619556 61
+  s_bbb9627a003ac1::t_8abd96fac7b755 244
+  s_bbb9627a003ac1::t_cc263487a61fa9 50-52,74
+  s_bbb9627a003ac1::t_9b9d500d976e49 248
+tests/compiler/test_alias.py
+  s_bbb9627a003ac1::t_5ee3705ac57c8e 35-44,67-68,70,138-144,201-203,219
+  s_bbb9627a003ac1::t_ea90fc2ee69454 182-187
+  s_bbb9627a003ac1::t_85bc7731b0927b 69
+src/xoxo/interpreter/aliases.py
+  s_bbb9627a003ac1::t_85bc7731b0927b 57
+docs/builtin_unix_commands.md
+  s_bbb9627a003ac1::t_74d0bf8fc569eb 14
+project/architecture/decisions.md
+  s_bbb9627a003ac1::t_8abd96fac7b755 1313
+  s_bbb9627a003ac1::t_74d0bf8fc569eb 1097
+  s_bbb9627a003ac1::t_732bfb7dd19f94 1306-1312,1314-1319
+project/STATUS.md
+  s_bbb9627a003ac1::t_74d0bf8fc569eb 3,5,9
+src/xoxo/compiler/lower.py
+  s_bbb9627a003ac1::t_80ecc6fe29e030 61-63,65-68
+docs/differences_from_xonsh.g.html
+  s_bbb9627a003ac1::t_732bfb7dd19f94 73
+docs/differences_from_xonsh.toml
+  s_bbb9627a003ac1::t_732bfb7dd19f94 938,941,948-950
+src/xoxo/runtime/xonsh_backend.py
+  s_bbb9627a003ac1::t_fa503ed5a215bc 29,217
+tests/backend/test_xonsh_backend.py
+  s_bbb9627a003ac1::t_5a6686cd5c2f77 1376-1399,1401-1404,1406-1411,1415-1416
+  s_bbb9627a003ac1::t_ee093352465cd2 13-19
+  s_bbb9627a003ac1::t_8abd96fac7b755 1400,1405,1412-1414,1417-1419
+docs/language_reference.md
+  s_bbb9627a003ac1::t_8abd96fac7b755 475
+  s_bbb9627a003ac1::t_732bfb7dd19f94 471,473-474
+tests/runtime/test_aliases.py
+  s_bbb9627a003ac1::t_5ee3705ac57c8e 132-181
+docs/differences_from_xonsh.g.md
+  s_bbb9627a003ac1::t_732bfb7dd19f94 183-184
+src/xoxo/compiler/lower_u.py
+  s_bbb9627a003ac1::t_80ecc6fe29e030 275,278,280-285
+src/xoxo/runtime/aliases.py
+  s_bbb9627a003ac1::t_a5bc6d2decfade 61-62,70-76,187-189,235-238,240,242-243,245-246,262-293
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0d9e060cdb46f71b1e15001db89b36ac1b4b2708",
+  "prompts": {},
+  "sessions": {
+    "s_bbb9627a003ac1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8013c805-fa6d-4b71-9ae1-d12215a144bd",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
