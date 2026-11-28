@@ -460,6 +460,8 @@ Refs: spec §13; `docs/language.md`. By: the PO, 2026-11-17.
 
 ## 57. Capture forms
 
+**Flag placement superseded by decision 158** (`$(L |-e)`, was `$(-e L)`).
+
 `$(L)`: `str` (stdout). `![L]`: `Result`, waited for. `!(p)`: `Job`, not waited for. `L` must end in U. A flag word after the bracket picks streams: `o` stdout, `e` stderr (lowercase adds to the default, uppercase removes); `$(-e L)` merges both in order. Reading an uncaptured `.out`/`.err` is an error with a hint. Removed: `?(…)`, `?>`, target-less captures; `$[…]` stays an error.
 
 Why: One type per form and a constant capture behaviour (no threadable guessing, no `@thread`); removes the traps of decision 13. Streaming comes later, through `Job`.
@@ -1291,3 +1293,13 @@ An unquoted blank or `;|&<>` in a g-string is an error, hint "quote or escape it
 Options (PO question): (a) the error, cheapest to undo; (b) literal text, as `glob.glob("a b*")` and xonsh (touches the scanner and the docs).
 
 By: an agent, 2026-11-27.
+
+## 158. Capture flags at the end of the form
+
+Supersedes 57's placement: the flags are a word `-` and letters after a `|`, last in `$(…)`, `![…]` or `!(…)`: `$(make |-e)`, `![make; make test |-oe]`, `!(pytest -x |-o)`. Letters and defaults as before. Blanks may come before and after the flag word (`$(ls | -e )`). They cover the whole form, every list in it (`$(a && b |-e)` captures `a`'s stderr too). After a `|`, an unquoted `-` and letters followed by a word end is always the flag word: elsewhere (`$(a |-e b)`, `ls |-e`, `${ ls |-e }`) it is an error; a command of that name is quoted (`$(a |'-e')`). The old `$(-e L)` is an error whose hint gives the new spelling.
+
+Options: blanks after `|`: (a) allowed (built); (b) only the glued `|-e`, `| -e` running a command `-e`. The old form: (a) an error (built); (b) still accepted.
+
+Why: the PO's spelling (the stream choice reads after the command, as a redirection does). A command whose name starts with `-` is so rare that taking the unquoted word costs nothing, and an error is cheaper to undo than a second reading.
+
+By: the PO, 2026-11-28 (the form, quoting); an agent (blanks, the errors).
