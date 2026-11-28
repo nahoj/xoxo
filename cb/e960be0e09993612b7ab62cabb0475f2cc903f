@@ -1,0 +1,21 @@
+README.md
+  s_983796fbeae9f9::t_f91664fdde558d 26
+tests/test_docs.py
+  s_983796fbeae9f9::t_a9584650cbaa5a 176-177,224
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cbe960be0e09993612b7ab62cabb0475f2cc903f",
+  "prompts": {},
+  "sessions": {
+    "s_983796fbeae9f9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a4cf8850-e223-43f9-8a60-5a9a10bc8c56",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
