@@ -1,0 +1,16 @@
+.github/workflows/test.yml
+  h_37cf0ca79efab3 20,50,53
+project/backlog/agent-proposed.md
+  h_37cf0ca79efab3 14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "547310febcfa76bb9d85d172ce472df7f52ad1e2",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
