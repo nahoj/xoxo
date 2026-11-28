@@ -6,9 +6,11 @@ Polish candidates: three got no task. `@if a:` (hint since T11.4) and the 8-spac
 
 `set -x` is `trace on` as asked, but xonsh's tracer is weak at the prompt and under `-c`: new backlog item "`trace` (and `set -x`) outside a file".
 
-T29.1, T29.2 done. T29.1 deviations: `-o` followed by a word starting with `-` or `+` lists, as bash (the word is an option, not a name); `set -x` traces from the next line on (xonsh's tracer), `set +x` itself is traced.
+T29.1, T29.2, T29.3, T29.5 done. T29.1 deviations: `-o` followed by a word starting with `-` or `+` lists, as bash (the word is an option, not a name); `set -x` traces from the next line on (xonsh's tracer), `set +x` itself is traced.
 
 T29.2: the right prompt is empty when `config.right_prompt` is `""`, then `config.prompt_toolkit["rprompt"]` still applies. Your rc has no `config.right_prompt` yet: add the Starship line from `examples/rc.xo`.
+
+T29.3: the brace-word check comes before `ast.parse` (`{a,b}` parses as a set, and the task's own row wants the hint). T29.5: with `$XONSH_DEBUG` on, the alias name is xonsh's repr again.
 
 ARCHITECTURE.md (Signals) and `cli._repl` disagree on when SIGINT is caught at the REPL's start: T29.6 makes the code follow ARCHITECTURE.md.
 

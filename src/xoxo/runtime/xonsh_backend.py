@@ -26,7 +26,11 @@ import xoxo.runtime.xonsh_env  # noqa: F401  (imported for its effect, T25.2)
 from xoxo.runtime.aliases import FunctionAlias, TextAlias, Unaliased, builtin_alias
 from xoxo.runtime.backend import Proc
 from xoxo.runtime.types import Command, Redirect, RedirectError
-from xoxo.runtime.xonsh_aliases import XoxoAliases, keep_foreign_texts
+from xoxo.runtime.xonsh_aliases import (
+    XoxoAliases,
+    install_alias_errors,
+    keep_foreign_texts,
+)
 from xoxo.runtime.xonsh_builtins import Builtins, sync_pwd
 from xoxo.runtime.xonsh_jobtable import (
     SILENT,
@@ -236,6 +240,7 @@ class XonshBackend:
         # background job it starts when it thinks it is.
         XSH.env["XONSH_INTERACTIVE"] = False
         install_silent_job_print()
+        install_alias_errors()
         install_locked_waitpid()
         _install_kernel_shebang()
         # xoxo's own commands: what it wrote or wrapped in xonsh's alias table

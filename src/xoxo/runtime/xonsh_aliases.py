@@ -6,13 +6,17 @@ A string is compiled as xoxo U when it is set; xoxo resolves text aliases itself
 (``runtime.aliases.resolve``), so xonsh never sees one in a command it starts.
 """
 
+import re
 import shlex
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, TextIO
 
 import xonsh.foreign_shells as foreign_shells
+import xonsh.procs.proxies as proxies
+import xonsh.tools as xonsh_tools
 from xonsh.aliases import Aliases, FuncAlias, run_alias_by_params
+from xonsh.built_ins import XSH
 from xonsh.procs.proxies import parse_proxy_return
 
 from xoxo.runtime.aliases import (
@@ -24,7 +28,7 @@ from xoxo.runtime.aliases import (
 )
 from xoxo.runtime.types import CommandError
 
-__all__ = ["ForeignWords", "XoxoAliases", "keep_foreign_texts"]
+__all__ = ["ForeignWords", "XoxoAliases", "install_alias_errors", "keep_foreign_texts"]
 
 # xonsh's builtins that ``view`` gives as a ``FunctionAlias``, so that alone they run
 # on the main thread without xonsh's pipeline (decision 145). Each reads neither
@@ -325,3 +329,43 @@ class XoxoAliases(Aliases):  # type: ignore[misc]
         if isinstance(other, Aliases):
             result._docs.update(other._docs)
         return result
+
+
+_EXCEPTION_IN = re.compile(r"Exception in (?:thread )?")
+
+
+def install_alias_errors() -> None:
+    """Make a failed xonsh alias print one line (once per process).
+
+    xonsh's ``ProcProxy`` reports an alias that raised with the repr of its internals
+    (`Exception in {'cls': 'ProcProxy', 'name': None, 'func': …}`) and the exception's
+    last line, and xoxo reports the failure itself after. ``get_proc_proxy_name`` gives
+    the alias name instead, and ``print_exception`` (which ``proxies`` reads off
+    ``xonsh.tools`` at each call) prints `xoxo: NAME: Type: message` for that message,
+    unless ``$XONSH_DEBUG`` is on (then both are xonsh's own)."""
+    if getattr(proxies.get_proc_proxy_name, "xoxo_wrapped", False):
+        return
+    original_name = proxies.get_proc_proxy_name
+    original_print = xonsh_tools.print_exception
+
+    def get_proc_proxy_name(cls: Any) -> str:
+        if XSH.env.get("XONSH_DEBUG"):
+            return str(original_name(cls))
+        env = getattr(cls, "env", None)
+        name = (env.get("__ALIAS_NAME") if env else None) or getattr(cls, "name", None)
+        return str(name) if name else str(original_name(cls))
+
+    def print_exception(
+        msg: Any = None, exc_info: Any = None, source_msg: Any = None
+    ) -> None:
+        found = _EXCEPTION_IN.match(source_msg) if isinstance(source_msg, str) else None
+        exc = (exc_info or sys.exc_info())[1]
+        if found is None or exc is None or XSH.env.get("XONSH_DEBUG"):
+            original_print(msg, exc_info, source_msg)
+            return
+        name = source_msg[found.end() :]
+        print(f"xoxo: {name}: {type(exc).__name__}: {exc}", file=sys.stderr)
+
+    get_proc_proxy_name.xoxo_wrapped = True  # type: ignore[attr-defined]
+    proxies.get_proc_proxy_name = get_proc_proxy_name
+    xonsh_tools.print_exception = print_exception

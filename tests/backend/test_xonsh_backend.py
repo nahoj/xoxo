@@ -606,6 +606,30 @@ def test_source_xonsh_is_xonshs_source(
     assert XSH.env["XOXO_SOURCED"] == "yes"
 
 
+def test_a_failed_xonsh_alias_prints_one_line(
+    xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """T29.5: xonsh's `Exception in {'cls': 'ProcProxy', …}` repr and its traceback
+    line give way to `xoxo: NAME: Type: message`."""
+    assert run(xonsh_session, Command(("source-xonsh", "/nonexistent"))) == (1,)
+    assert capfd.readouterr().err == (
+        "xoxo: source-xonsh: RuntimeError: "
+        "must source at least one file, '/nonexistent' does not exist.\n"
+    )
+
+
+def test_xonsh_debug_brings_back_xonshs_report(
+    xonsh_session: XonshBackend,
+    capfd: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(XSH.env, "XONSH_DEBUG", 1)
+    run(xonsh_session, Command(("source-xonsh", "/nonexistent")))
+    err = capfd.readouterr().err
+    assert "Exception in {" in err
+    assert "must source at least one file" in err
+
+
 def test_define_source_makes_name_call_the_runner(
     xonsh_session: XonshBackend,
 ) -> None:

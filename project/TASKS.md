@@ -10,7 +10,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 - [x] T29.2 The right prompt (decision 161)
 - [x] T29.3 Bash-form hints: a brace list, `[[ … ]]`
 - [ ] T29.4 A form glued to a keyword
-- [ ] T29.5 One line for a failed xonsh alias
+- [x] T29.5 One line for a failed xonsh alias
 - [ ] T29.6 The REPL's lost ^C at start
 - [ ] T29.7 Highlighting a command that does not exist (decision 162)
 - [ ] T29.8 `$[…]`: syntax, runtime, tests (decision 163)

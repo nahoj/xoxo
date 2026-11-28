@@ -312,6 +312,22 @@ def test_proc_untraced_waitpid_signature_and_lock(xonsh_session: XonshBackend) -
         assert hasattr(proc, "_waitpid_lock")
 
 
+def test_proc_proxy_reports_through_the_names_xoxo_patches(
+    xonsh_session: XonshBackend,
+) -> None:
+    """T29.5: `install_alias_errors` replaces `proxies.get_proc_proxy_name` and
+    `xonsh.tools.print_exception`: `ProcProxy` must still call both by those names
+    (the latter through the module), with a `source_msg` of `Exception in …`."""
+    from xonsh.procs import proxies
+
+    for cls in (proxies.ProcProxy, proxies.ProcProxyThread):
+        source = inspect.getsource(cls)
+        assert "xt.print_exception(" in source
+        assert "get_proc_proxy_name(self)" in source
+    assert 'source_msg="Exception in "' in inspect.getsource(proxies.ProcProxy)
+    assert getattr(proxies.get_proc_proxy_name, "xoxo_wrapped", False)
+
+
 def test_prev_proc_closer_still_polls() -> None:
     from xonsh.procs.pipelines import PrevProcCloser
 
