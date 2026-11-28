@@ -48,8 +48,6 @@ jobs:
         with:
           distribution: Ubuntu-26.04
           use-cache: true
-      - run: |
-          curl -LsSf https://astral.sh/uv/${{ env.UV_VERSION }}/install.sh | sh
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: curl -LsSf https://astral.sh/uv/${{ env.UV_VERSION }}/install.sh | sh
       - run: ~/.local/bin/uv sync --python ${{ env.PYTHON_MAIN }}
       - run: ~/.local/bin/uv run pytest -n auto
