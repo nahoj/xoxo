@@ -11,6 +11,7 @@ import sys
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, TextIO
 
+import xonsh.foreign_shells as foreign_shells
 from xonsh.aliases import Aliases, FuncAlias, run_alias_by_params
 from xonsh.procs.proxies import parse_proxy_return
 
@@ -23,7 +24,7 @@ from xoxo.runtime.aliases import (
 )
 from xoxo.runtime.types import CommandError
 
-__all__ = ["XoxoAliases"]
+__all__ = ["ForeignWords", "XoxoAliases", "keep_foreign_texts"]
 
 # xonsh's builtins that ``view`` gives as a ``FunctionAlias``, so that alone they run
 # on the main thread without xonsh's pipeline (decision 145). Each reads neither
@@ -38,6 +39,46 @@ MAIN_THREAD_BUILTINS = frozenset(
 
 CompileHook = Callable[[str, str], TextAlias]
 ReportHook = Callable[[BaseException, TextIO], None]
+
+
+class ForeignWords(list[str]):
+    """A list alias that `source-bash` (any `source-foreign`) read from the shell's
+    `alias` output, with that ``text``: xoxo compiles the text instead (bash's
+    `$EDITOR`, `~`, `|` and `&&` mean what they mean in xoxo), the words if it
+    cannot."""
+
+    def __init__(self, words: list[str], text: str) -> None:
+        super().__init__(words)
+        self.text = text
+
+
+_xonsh_parse_aliases = foreign_shells.parse_aliases
+
+
+def _parse_aliases(s: str, *args: Any, **kwargs: Any) -> dict[str, Any]:
+    """xonsh's ``parse_aliases``, each list it makes a ``ForeignWords`` with the text it
+    split (its own reading of the `alias` lines, repeated here)."""
+    aliases: dict[str, Any] = _xonsh_parse_aliases(s, *args, **kwargs)
+    found = foreign_shells.ALIAS_RE.search(s)
+    if found is None:
+        return aliases
+    for line in found.group(1).replace("\\\n", " ").splitlines():
+        if not line.startswith("alias ") or "=" not in line:
+            continue
+        key, value = line[6:].split("=", 1)
+        value = value.replace("'\\''", "'")
+        if len(value) >= 2 and value[0] == "'" and value[-1] == "'":
+            value = value[1:-1]
+        words = aliases.get(key)
+        if type(words) is list:
+            aliases[key] = ForeignWords(words, value)
+    return aliases
+
+
+def keep_foreign_texts() -> None:
+    """Make `source-foreign` keep the text of the aliases it splits into words (once
+    per process; ``foreign_shell_data`` reads the module's name when it runs)."""
+    foreign_shells.parse_aliases = _parse_aliases
 
 
 def _from_xonsh(name: str, alias: TextAlias) -> Callable[..., Any]:
@@ -176,6 +217,9 @@ class XoxoAliases(Aliases):  # type: ignore[misc]
         self._report = report
 
     def __setitem__(self, key: str, val: Any) -> None:
+        if isinstance(val, ForeignWords) and self._compile is not None:
+            super().__setitem__(key, self._foreign(key, val))
+            return
         wrapper = val if isinstance(val, dict) and "alias" in val else None
         text = val["alias"] if wrapper is not None else val
         if isinstance(text, str):
@@ -186,6 +230,21 @@ class XoxoAliases(Aliases):  # type: ignore[misc]
             compiled = self._compile(key, text)
             val = {**wrapper, "alias": compiled} if wrapper is not None else compiled
         super().__setitem__(key, val)
+
+    def _foreign(self, key: str, words: ForeignWords) -> TextAlias | ForeignWords:
+        """The text alias of a foreign shell's alias: its text, or `$ ` and its text
+        (the shell reads commands only: `pass show`, `import …` are programs there);
+        else its words, and a line that says why."""
+        assert self._compile is not None
+        error: Exception | None = None
+        for text in (words.text, f"$ {words.text}"):
+            # The hook raises xoxo's syntax error, which ``runtime`` cannot import.
+            try:
+                return self._compile(key, text)
+            except Exception as exc:
+                error = error or exc
+        print(f"xoxo: alias {key}: {error}; kept as words", file=sys.stderr)
+        return words
 
     def get(self, key: Any, default: Any = None, decorators: Any = None) -> Any:
         """xonsh's lookup, except that a name xoxo marked ``Unaliased`` is no alias and

@@ -54,7 +54,7 @@ class AliasHooks:
         def build(args: list[str]) -> Any:
             return function(args)
 
-        return TextAlias(name, text, alias.kind, build, alias.takes_args)
+        return TextAlias(name, text, alias.kind, build, alias.takes_args, alias.open)
 
     def report(self, exc: BaseException, file: TextIO) -> None:
         """Report an exception that the runtime caught in its thread, on ``file``."""

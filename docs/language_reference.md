@@ -468,9 +468,11 @@ A string alias (`aliases["ll"] = "ls -la"`, or `alias ll='ls -la'`) is xoxo U te
   - it is a whole pipeline, like a group: as a stage of a pipeline, in `!(…)` or with `&` it is an error (bash reads its text into the pipeline)
   - a list whose last command is a group takes no words
 
-The words of a command are always appended (bash's rule); there is no `$args`. After a replacement, the first word of each new command is looked up again, except the names already expanded on the way (`alias ls='ls --color'` runs the program `ls`); while an alias's body runs, its own name is no alias for the commands inside it.
+A text may also end in an operator that needs a command (`|`, `|&`, `&&`, `||`, `;`): the command's words are then that command, looked up as an alias again (`alias x='cd .. &&'`: `x ls` is `cd .. && ls`; `x` alone is an error). A text that ends in a blank (`alias sudo='sudo '`) makes the next word an alias too, as in bash, when that alias is words only (no redirection, no `NAME=value`).
 
-A **list alias** (`aliases["ll"] = ["ls", "-la"]`) is a command alias whose words are literal: they are not expanded again (xonsh expands `$NAME` and `~` in them).
+Otherwise the words of a command are appended (bash's rule); there is no `$args`. After a replacement, the first word of each new command is looked up again, except the names already expanded on the way (`alias ls='ls --color'` runs the program `ls`); while an alias's body runs, its own name is no alias for the commands inside it.
+
+A **list alias** (`aliases["ll"] = ["ls", "-la"]`) is a command alias whose words are literal: they are not expanded again (xonsh expands `$NAME` and `~` in them). The aliases that `source-bash` (any `source-foreign`) reads are string aliases with bash's text, or `$ ` and the text (`pass show`: a program, not Python), when it compiles. Else they are as xonsh makes them: words (with a line that says why), or a text run by bash for one with `;`, `` ` `` or `$(`.
 
 `alias NAME=TEXT…` defines string aliases. `alias` and `alias -p` print every alias that is not a builtin as `alias NAME='TEXT'` lines, `alias NAME…` prints those, `unalias NAME…` removes them. A bad text prints its error and gives status 1; the other arguments are still done.
 

@@ -1094,7 +1094,7 @@ Refs: S§13.1, A§10.8, A§10.1 (2026-11-22, the PO: "string aliases are interpr
 
 ## 136. `alias` and `unalias`
 
-xoxo builtins through `define_builtin`: `alias NAME=TEXT…` (each is `aliases[NAME] = TEXT`; a bad text prints its error, status 1, the rest still done; a bad name "invalid alias name"), `alias`/`alias -p` (every non-builtin alias, sorted, `alias NAME='TEXT'`, a list in `shlex.join`, a function as a `# NAME: a Python function` line), `alias NAME…` (`not found`: status 1), `unalias NAME…` (a builtin refused, status 1); `unalias -a` and other options status 2. A trailing blank in the text means nothing. The not-found hint for `alias` goes; `SESSION_COMMANDS` gains both.
+xoxo builtins through `define_builtin`: `alias NAME=TEXT…` (each is `aliases[NAME] = TEXT`; a bad text prints its error, status 1, the rest still done; a bad name "invalid alias name"), `alias`/`alias -p` (every non-builtin alias, sorted, `alias NAME='TEXT'`, a list in `shlex.join`, a function as a `# NAME: a Python function` line), `alias NAME…` (`not found`: status 1), `unalias NAME…` (a builtin refused, status 1); `unalias -a` and other options status 2. A trailing blank in the text means nothing (superseded by 159). The not-found hint for `alias` goes; `SESSION_COMMANDS` gains both.
 
 Why: bash's words and statuses; `-a` would delete `cd` and the other builtins, which live in the same table. `unalias` was not asked for; it is one function and alias files use it.
 
@@ -1303,3 +1303,17 @@ Options: blanks after `|`: (a) allowed (built); (b) only the glued `|-e`, `| -e`
 Why: the PO's spelling (the stream choice reads after the command, as a redirection does). A command whose name starts with `-` is so rare that taking the unquoted word costs nothing, and an error is cheaper to undo than a second reading.
 
 By: the PO, 2026-11-28 (the form, quoting); an agent (blanks, the errors).
+
+## 159. Open string aliases, trailing blank, `source-foreign` texts
+
+Extends 135, supersedes 136's "a trailing blank means nothing":
+
+- A text may end in `|`, `|&`, `&&`, `||` or `;`: the user's words are the command after it, looked up as an alias again; no words is a run-time error. Checked at definition: the text and a placeholder command must compile. A text ending in Python (`|>`) stays refused.
+- A text ending in a space or tab makes the next word an alias too (bash), when that alias is one command of words only.
+- `source-foreign` keeps the text of each alias that xonsh splits into words (a wrapper over `foreign_shells.parse_aliases`); xoxo compiles that text, else `$ ` and the text (a first word that is a Python keyword: `pass show`, ImageMagick's `import`), else keeps the words and prints why (`firefox &`, `<(…)`, `$'…'`: broken as words too, but no longer silently).
+
+Options: textual expansion before parsing (bash's): rejected, as the scanner and highlighting would depend on the alias table, a file compiles whole before its `alias` lines run, and `@(…)` heads stay dynamic. For `source-foreign`: nothing (`|`, `~`, `$EDITOR` stay broken); expanding the words only (two rules for one file).
+
+Why: closer to bash's "the text is a prefix" without giving up compile-once; xonsh splits `ls | less` into words, so such bash aliases were wrong.
+
+By: the PO, 2026-11-28 (prefix, trailing blank, `source-foreign` only for lists); an agent (the placeholder check, words-only after a blank).

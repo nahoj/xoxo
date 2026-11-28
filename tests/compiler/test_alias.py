@@ -32,7 +32,16 @@ KINDS = [
     ("! grep x", "list"),
     ("ls |> .upper() |$ cat", "list"),
     ("ls # a comment", "command"),
-    ("ls;", "command"),
+    ("ls\n", "command"),
+    # open: the user's words are the command after the operator
+    ("ps aux |", "pipeline"),
+    ("a |&", "pipeline"),
+    ("cd .. &&", "list"),
+    ("a ||", "list"),
+    ("ls;", "list"),
+    ("a | b && ", "list"),
+    ("echo \\;", "command"),
+    ("echo '|'", "command"),
 ]
 
 
@@ -55,6 +64,10 @@ REFUSED = [
     ("a && x |> f", "an alias must end in a command, not in Python", None),
     ("ls )", "unexpected `)`", None),
     ("echo ${", None, None),
+    ("ls | # c", "missing command after `|`", None),
+    ("echo @(", None, None),
+    ('echo "|', None, None),
+    ("cd .. && x |>", "an alias must end in a command, not in Python", None),
 ]
 
 
@@ -122,6 +135,13 @@ def test_a_pipeline_alias_adds_the_words_to_its_last_command() -> None:
     assert joins == ("|",)
 
 
+def test_an_open_pipeline_alias_makes_the_words_its_last_command() -> None:
+    cmds, joins = build("ps aux |", ["grep", "ssh"])
+    assert cmds == [Command(("ps", "aux")), Command(("grep", "ssh"))]
+    assert joins == ("|",)
+    assert compile_alias(src("ps aux |")).open
+
+
 def test_a_pipeline_alias_keeps_its_joins() -> None:
     _, joins = build("a |& b | c", [])
     assert joins == ("|&", "|")
@@ -159,6 +179,12 @@ def run_list(text: str, args: list[str]) -> list[Command]:
         def check(self, value: Any) -> Any:
             return value
 
+        def word(self, *parts: tuple[str, Any], **_: Any) -> list[str]:
+            # The open alias's placeholder: one `("value", words)` part.
+            ((kind, value),) = parts
+            assert kind == "value"
+            return list(value)
+
     scope: dict[str, Any] = {abi.OPS: Recorder()}
     exec(compile_alias(src(text)).code, scope)
     scope[abi.ALIAS](args)
@@ -172,6 +198,9 @@ LISTS = [
     ("! grep q", ["x"], [("grep", "q", "x")]),
     ("ls |> .upper() |$ cat", ["x"], [("ls",), ("cat", "x")]),
     ("a && b | c", ["x"], [("a",), ("b",), ("c", "x")]),
+    ("cd .. &&", ["ls", "x"], [("cd", ".."), ("ls", "x")]),
+    ("a;", ["b", "x"], [("a",), ("b", "x")]),
+    ("a && b |", ["c", "x"], [("a",), ("b",), ("c", "x")]),
 ]
 
 
@@ -187,6 +216,7 @@ TAKES_ARGS = [
     ("a; (b)", False),
     ("a && { b; c }", False),
     ("! grep x", True),
+    ("(b) &&", True),
 ]
 
 

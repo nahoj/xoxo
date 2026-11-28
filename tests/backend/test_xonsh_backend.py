@@ -10,7 +10,13 @@ import pytest
 from xonsh.built_ins import XSH
 
 from xoxo.runtime import Session
-from xoxo.runtime.aliases import FunctionAlias, TextAlias, Unaliased, resolve
+from xoxo.runtime.aliases import (
+    FunctionAlias,
+    TextAlias,
+    Unaliased,
+    resolve,
+    word_alias,
+)
 from xoxo.runtime.types import Command, Redirect, RedirectError
 from xoxo.runtime.xonsh_aliases import MAIN_THREAD_BUILTINS
 from xoxo.runtime.xonsh_backend import XonshBackend
@@ -1202,7 +1208,6 @@ def test_the_removed_python_names_are_gone_but_xonsh_still_has_them(
 def alias_table(xonsh_session: XonshBackend) -> Iterator[Any]:
     """The table of the process's one xonsh session, with a compile hook that makes
     a command alias of the text's words; the names a test adds are removed after."""
-    from xoxo.runtime.aliases import word_alias
 
     def compile_text(name: str, text: str) -> Any:
         return word_alias(name, text.split(), text)
@@ -1368,3 +1373,47 @@ def test_a_background_function_alias_prints_while_the_job_runs(
         assert capfd.readouterr().out == "r\n"
     finally:
         del XSH.aliases["f"]
+
+
+def test_source_foreign_keeps_the_text_of_the_aliases_it_splits(
+    xonsh_session: XonshBackend,
+) -> None:
+    import xonsh.foreign_shells as foreign_shells
+
+    from xoxo.runtime.xonsh_aliases import ForeignWords
+
+    output = (
+        "__XONSH_ALIAS_BEG__\n"
+        "alias l='ls | wc -l'\n"
+        "alias q='echo '\\''$X'\\'''\n"
+        "alias s='echo `date`'\n"
+        "__XONSH_ALIAS_END__\n"
+    )
+    parsed = foreign_shells.parse_aliases(output, "bash")
+    assert isinstance(parsed["l"], ForeignWords)
+    assert (parsed["l"], parsed["l"].text) == (["ls", "|", "wc", "-l"], "ls | wc -l")
+    assert parsed["q"].text == "echo '$X'"
+    assert not isinstance(parsed["s"], list)  # run by the shell, as xonsh does
+
+
+def test_foreign_words_are_compiled_from_their_text_else_kept(
+    alias_table: Any, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from xoxo.runtime.xonsh_aliases import ForeignWords
+
+    def compile_text(name: str, text: str) -> Any:
+        if "!" in text or text.startswith("pass"):
+            raise ValueError("not xoxo")
+        return word_alias(name, ["compiled", text], text)
+
+    alias_table._compile = compile_text
+    alias_table["xoxo-t-fw"] = ForeignWords(["ls", "|", "wc"], "ls | wc")
+    assert alias_table.view("xoxo-t-fw").build([])[0][0].argv == ("compiled", "ls | wc")
+    # a command whose name is a Python keyword: compiled as `$ TEXT`
+    alias_table["xoxo-t-fw1"] = ForeignWords(["pass", "show"], "pass show")
+    assert str(alias_table.view("xoxo-t-fw1")) == "$ pass show"
+    alias_table["xoxo-t-fw2"] = ForeignWords(["a", "!"], "a !")
+    assert alias_table["xoxo-t-fw2"] == ["a", "!"]
+    assert (
+        capsys.readouterr().err == "xoxo: alias xoxo-t-fw2: not xoxo; kept as words\n"
+    )

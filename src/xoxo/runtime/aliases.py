@@ -58,7 +58,8 @@ class TextAlias:
     alias, ``args`` (the command's words after its name, already expanded) added to the
     last command. ``kind`` is `command` (one command), `pipeline` (several) or `list`
     (several commands: ``build(args)`` runs them and returns the last ``Result``).
-    ``takes_args`` is False when the last command of a list is a group.
+    ``takes_args`` is False when the last command of a list is a group. ``open``: the
+    text ends in an operator (`cd .. &&`), and ``args`` are the command after it.
     """
 
     name: str
@@ -66,6 +67,13 @@ class TextAlias:
     kind: Literal["command", "pipeline", "list"]
     build: Callable[[list[str]], Any] = field(compare=False, repr=False)
     takes_args: bool = True
+    open: bool = False
+
+    @property
+    def chains(self) -> bool:
+        """bash's trailing blank (`alias sudo='sudo '`): the word after the alias's
+        name is looked up as an alias too."""
+        return not self.open and self.text[-1:] in (" ", "\t")
 
     def __str__(self) -> str:
         return self.text
@@ -176,7 +184,9 @@ def resolve(
     return out_cmds, out_joins
 
 
-def _list_alias(alias: TextAlias, cmd: Command, *, whole: bool) -> Group:
+def _list_alias(
+    alias: TextAlias, cmd: Command, args: list[str], *, whole: bool
+) -> Group:
     name = alias.name
     if not whole:
         raise AliasError(
@@ -184,7 +194,6 @@ def _list_alias(alias: TextAlias, cmd: Command, *, whole: bool) -> Group:
             "it is a whole pipeline, like a group\n"
             f"hint: capture it: `$({name}) |$ …`"
         )
-    args = list(cmd.argv[1:])
     if args and not alias.takes_args:
         raise AliasError(
             f"{name} ({alias.text}) ends in a group, which takes no words: "
@@ -223,16 +232,19 @@ def _expand(
         return _function_alias(alias, cmd) if whole else ([cmd], [])
     if not isinstance(alias, TextAlias):
         return [cmd], []
-    steps[0] += 1
-    if steps[0] > MAX_EXPANSIONS:
-        raise AliasError(
-            f"{name}: too many alias expansions (more than {MAX_EXPANSIONS})"
-        )
-    if alias.kind == "list":
-        return _list_alias(alias, cmd, whole=whole)
-    built, built_joins = alias.build(list(cmd.argv[1:]))
-    last = len(built) - 1
+    _count(name, steps)
     seen = expanded | {name}
+    args = list(cmd.argv[1:])
+    if alias.open and not args:
+        raise AliasError(
+            f"{name} ({alias.text}) needs a command after it: `{name} CMD …`"
+        )
+    if alias.chains:
+        args = _chain(args, lookup, blocked | seen, steps)
+    if alias.kind == "list":
+        return _list_alias(alias, cmd, args, whole=whole)
+    built, built_joins = alias.build(args)
+    last = len(built) - 1
     out_cmds: list[Command] = []
     out_joins: list[Join] = []
     for index, part in enumerate(built):
@@ -247,3 +259,35 @@ def _expand(
         out_cmds.extend(sub[0])
         out_joins.extend(sub[1])
     return out_cmds, out_joins
+
+
+def _count(name: str, steps: list[int]) -> None:
+    steps[0] += 1
+    if steps[0] > MAX_EXPANSIONS:
+        raise AliasError(
+            f"{name}: too many alias expansions (more than {MAX_EXPANSIONS})"
+        )
+
+
+def _chain(
+    args: list[str],
+    lookup: Callable[[str], TextAlias | FunctionAlias | None],
+    blocked: frozenset[str],
+    steps: list[int],
+) -> list[str]:
+    """``args`` with their first word expanded as an alias, after an alias whose text
+    ends in a blank (bash's rule). Only an alias of words is expanded there: one
+    command with no redirections and no `NAME=value` (the words stand as arguments); its
+    first word is looked up again, as a command's is."""
+    while args and args[0] not in blocked:
+        alias = lookup(args[0])
+        if not isinstance(alias, TextAlias) or alias.kind != "command" or alias.open:
+            break
+        _count(args[0], steps)
+        built, _ = alias.build(args[1:])
+        (part,) = built
+        if part.redirects or part.env:
+            break
+        blocked |= {args[0]}
+        args = list(part.argv)
+    return args

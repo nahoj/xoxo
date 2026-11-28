@@ -272,16 +272,17 @@ class ULowering:
             keywords.append(ast.keyword("bang", ast.Constant(True)))
         return cmds, keywords
 
-    def alias_result(self, pipeline: UPipeline) -> ast.Tuple:
+    def alias_result(self, pipeline: UPipeline, *, append: bool) -> ast.Tuple:
         """`(cmds, joins)` of a string alias's pipeline: the commands of
         `O.run` and its joins, with the name ``abi.ALIAS_ARGS`` (a list of words, which
-        ``O.cmd`` flattens) ending the last command's words."""
+        ``O.cmd`` flattens) ending the last command's words when ``append``."""
         cmds, keywords = self._pipeline_args(pipeline, "")
-        last = cmds.elts[-1]
-        assert isinstance(last, ast.Call)
-        words = last.args[0]
-        assert isinstance(words, ast.List)
-        words.elts.append(ast.Name(abi.ALIAS_ARGS, ast.Load()))
+        if append:
+            last = cmds.elts[-1]
+            assert isinstance(last, ast.Call)
+            words = last.args[0]
+            assert isinstance(words, ast.List)
+            words.elts.append(ast.Name(abi.ALIAS_ARGS, ast.Load()))
         joins: ast.expr = ast.Tuple(elts=[], ctx=ast.Load())
         for keyword in keywords:
             if keyword.arg == "joins":

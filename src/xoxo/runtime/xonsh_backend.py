@@ -26,7 +26,7 @@ import xoxo.runtime.xonsh_env  # noqa: F401  (imported for its effect, T25.2)
 from xoxo.runtime.aliases import FunctionAlias, TextAlias, Unaliased, builtin_alias
 from xoxo.runtime.backend import Proc
 from xoxo.runtime.types import Command, Redirect, RedirectError
-from xoxo.runtime.xonsh_aliases import XoxoAliases
+from xoxo.runtime.xonsh_aliases import XoxoAliases, keep_foreign_texts
 from xoxo.runtime.xonsh_builtins import Builtins, sync_pwd
 from xoxo.runtime.xonsh_jobtable import (
     SILENT,
@@ -214,6 +214,7 @@ class XonshBackend:
     def __init__(self, namespace: dict[str, Any]) -> None:
         before = set(vars(builtins))
         self._aliases = XoxoAliases(make_default_aliases())
+        keep_foreign_texts()
         XSH.load(
             ctx=namespace, execer=Execer(filename="<xonsh>"), aliases=self._aliases
         )

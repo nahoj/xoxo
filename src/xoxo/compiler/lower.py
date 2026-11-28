@@ -58,10 +58,14 @@ def lower_module(
     return tree
 
 
-def lower_alias(pipeline: UPipeline, src: SourceFile) -> ast.Module:
+def lower_alias(
+    pipeline: UPipeline, src: SourceFile, *, append: bool = True
+) -> ast.Module:
     """The module of a command or pipeline alias: it defines ``abi.ALIAS``, which takes
-    the words of the command that names the alias and returns `(cmds, joins)`."""
-    return _alias_module(_Lowering(src, interactive=False).u.alias_result(pipeline))
+    the words of the command that names the alias and returns `(cmds, joins)`; they end
+    the last command when ``append`` (else the text places them itself)."""
+    lowering = _Lowering(src, interactive=False)
+    return _alias_module(lowering.u.alias_result(pipeline, append=append))
 
 
 def lower_alias_list(

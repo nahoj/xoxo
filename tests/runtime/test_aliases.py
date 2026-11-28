@@ -129,6 +129,56 @@ def test_a_loop_stops_at_the_second_use_of_a_name() -> None:
     assert cmds == [Command(("a", "2", "1"))]
 
 
+def open_alias(name: str, text: str) -> TextAlias:
+    """`TEXT |`: the user's words are its last command."""
+
+    def build(args: list[str]) -> tuple[list[Command], tuple[str, ...]]:
+        return [Command(tuple(text.split())), Command(tuple(args))], ("|",)
+
+    return TextAlias(name, f"{text} |", "pipeline", build, open=True)
+
+
+def test_the_words_after_an_open_alias_are_a_command_looked_up_again() -> None:
+    cmds, joins = one(
+        Command(("p", "ll", "x")), open_alias("p", "ps"), command_alias("ll", "ls -la")
+    )
+    assert cmds == [Command(("ps",)), Command(("ls", "-la", "x"))]
+    assert joins == ["|"]
+
+
+def test_an_open_alias_without_words_is_an_error() -> None:
+    with pytest.raises(AliasError, match="needs a command after it"):
+        one(Command(("p",)), open_alias("p", "ps"))
+
+
+def test_after_a_trailing_blank_the_next_word_is_an_alias_too() -> None:
+    cmds, _ = one(
+        Command(("sudo", "ll", "x")),
+        command_alias("sudo", "sudo "),
+        command_alias("ll", "ls -la"),
+        command_alias("ls", "ls --color"),
+    )
+    assert cmds == [Command(("sudo", "ls", "--color", "-la", "x"))]
+
+
+def test_without_a_trailing_blank_the_next_word_is_not() -> None:
+    cmds, _ = one(
+        Command(("s", "ll")), command_alias("s", "sudo"), command_alias("ll", "ls -la")
+    )
+    assert cmds == [Command(("sudo", "ll"))]
+
+
+def test_after_a_trailing_blank_an_alias_with_a_redirection_is_not_expanded() -> None:
+    redirected = TextAlias(
+        "ll",
+        "ls > f",
+        "command",
+        lambda args: ([Command(("ls", *args), (Redirect(1, "w", "f"),))], ()),
+    )
+    cmds, _ = one(Command(("sudo", "ll")), command_alias("sudo", "sudo "), redirected)
+    assert cmds == [Command(("sudo", "ll"))]
+
+
 def test_a_chain_of_more_than_a_hundred_expansions_is_an_error() -> None:
     aliases = [command_alias(f"a{i}", f"a{i + 1}") for i in range(150)]
     with pytest.raises(AliasError, match="too many"):
