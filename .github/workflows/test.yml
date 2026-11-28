@@ -7,19 +7,23 @@ on:
 permissions:
   contents: read
 
+env:
+  PYTHON_MAIN: "3.14"
+  UV_VERSION: "0.13.9" # uv docs: "It is considered best practice to pin to a specific uv version"
+
 jobs:
   testing:
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.13", "3.14"]
-    runs-on: ubuntu-latest
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
-          # uv docs: "It is considered best practice to pin to a specific uv version"
-          version: "0.13.9"
+          version: ${{ env.UV_VERSION }}
           enable-cache: true
           python-version: ${{ matrix.python-version }}
       - run: uv sync
@@ -27,8 +31,38 @@ jobs:
       - run: uv run ruff format --check
       - run: uv run mypy src
       - run: uv run pytest -n auto
-      # The latency budgets run serially (-n is refused with -m perf), on 3.14 only.
+      # The latency budgets run serially (-n is refused with -m perf), on PYTHON_MAIN only.
       # carapace is not installed on the runner: its tests skip, and completion falls
       # back to paths.
       - run: uv run pytest -m perf
-        if: matrix.python-version == '3.14'
+        if: matrix.python-version == env.PYTHON_MAIN && matrix.os == 'ubuntu-latest'
+
+  # Native Windows is not supported: this job only confirms that it fails.
+  windows:
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_MAIN }}
+      - run: uv sync
+      - run: uv run pytest -n auto
+
+  wsl:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: wsl-bash {0}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # 7.2.0
+        with:
+          distribution: Ubuntu-26.04
+          use-cache: true
+      - run: |
+          curl -LsSf https://astral.sh/uv/${{ env.UV_VERSION }}/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: ~/.local/bin/uv sync --python ${{ env.PYTHON_MAIN }}
+      - run: ~/.local/bin/uv run pytest -n auto
