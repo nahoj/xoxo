@@ -14,7 +14,6 @@ Ideas, bugs and polish found by agents, not yet planned (the former "Later" of `
 
 ## Polish candidates
 
-- `type` (decision 87, for the PO)
 - a hint for `@if a:` without the space (read as a xonsh decorator alias with the value-pipe hint)
 - Enter on the still-empty first line of a block indents eight spaces, not four (`status.continuation_indent`)
 - a ^C during xonsh's load at the REPL's start can still be lost (harmless)
