@@ -9,7 +9,7 @@ permissions:
 
 env:
   PYTHON_MAIN: "3.14"
-  UV_VERSION: "0.13.9" # uv docs: "It is considered best practice to pin to a specific uv version"
+  UV_VERSION: "0.13.10" # uv docs: "It is considered best practice to pin to a specific uv version"
 
 jobs:
   testing:
@@ -37,19 +37,6 @@ jobs:
       - run: uv run pytest -m perf
         if: matrix.python-version == env.PYTHON_MAIN && matrix.os == 'ubuntu-latest'
 
-  # Native Windows is not supported: this job only confirms that it fails.
-  windows:
-    runs-on: windows-latest
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          version: ${{ env.UV_VERSION }}
-          python-version: ${{ env.PYTHON_MAIN }}
-      - run: uv sync
-      - run: uv run pytest -n auto
-
   wsl:
     runs-on: windows-latest
     defaults:
@@ -57,7 +44,7 @@ jobs:
         shell: wsl-bash {0}
     steps:
       - uses: actions/checkout@v7
-      - uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # 7.2.0
+      - uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # v7.2.0
         with:
           distribution: Ubuntu-26.04
           use-cache: true
