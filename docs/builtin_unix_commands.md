@@ -123,13 +123,13 @@ Execute the contents of shell files in a supported language in the current conte
 
 `source FILES` detects the language of the given files and executes them using a specialized `source-*` command. xoxo, Xonsh, or Python code is executed natively, whereas other shell languages go through `source-foreign`.
 
-Each file's language is detected using its extension, or, if ambiguous, its `#!` line. Files whose `#!` line names `osh` are treated as Bash. Files whose type is not detected are executed as xoxo.
+Each file's language is detected using its extension, or, if ambiguous, its `#!` line. Files whose `#!` line names `osh` are treated as bash. Files whose type is not detected are executed as xoxo.
 
 All files in a `source FILES` command must be in the same language, or nothing runs.
 
 The output of the executed code is shown.
 
-Contrary to Bash and Xonsh, `source` does not accept arguments for the scripts being executed, nor bare code to execute, as arguments.
+Contrary to bash and xonsh, `source` does not accept arguments for the scripts being executed, nor bare code to execute, as arguments.
 
     source ~/.config/xoxo/aliases.xo      # xoxo
     source env.sh                         # bash: its variables and aliases come back
@@ -188,7 +188,7 @@ The Python interpreter xoxo runs on, and its `pip`.
 
 ## Non-builtins
 
-Commands that are built into Bash that xoxo runs from the `$PATH` (unless they are redefined). See `man <command>` for each.
+Commands that are built into bash that xoxo runs from the `$PATH` (unless they are redefined). See `man <command>` for each.
 
 - `[`
 - `echo`

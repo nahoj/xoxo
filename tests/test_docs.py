@@ -173,8 +173,8 @@ def link_errors(path: Path) -> list[str]:
 
 def _doc_files() -> list[Path]:
     return [
-        ROOT / "index.md",
-        *sorted((ROOT / "docs").glob("*.md")),
+        ROOT / "README.md",
+        *sorted((ROOT / "docs").glob("**/*.md")),
     ]
 
 
@@ -221,7 +221,7 @@ def test_every_page_of_the_index_exists_and_is_listed() -> None:
             assert f"]({page.name})" in index, f"{page.name} is not in docs/index.md"
 
 
-@pytest.mark.parametrize("name, limit", [("index.md", 100), ("project/STATUS.md", 20)])
+@pytest.mark.parametrize("name, limit", [("README.md", 100), ("project/STATUS.md", 20)])
 def test_short_files_stay_short(name: str, limit: int) -> None:
     lines = (ROOT / name).read_text(encoding="utf-8").splitlines()
     assert len(lines) <= limit, f"{name} has {len(lines)} lines, the limit is {limit}"
