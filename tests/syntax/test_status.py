@@ -45,7 +45,6 @@ STATUS_TABLE = [
     ("x = !(make", I),
     ("x = $(make |-e", I),
     ("x = $(make |-e)", C),
-    ("x = $(-e make)", X),
     ("x = ![make |-oe", I),
     ("x = ![[ -f x ]", I),
     ("x = ![[ -f x ]]", C),

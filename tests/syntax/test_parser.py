@@ -602,13 +602,7 @@ FORM_ERRORS = [
      "flags are `o` and `e` (add a stream), `O` and `E` (remove it)", (7, 8)),
     ("!(ls |-oX)", "unknown capture flag `X`",
      "flags are `o` and `e` (add a stream), `O` and `E` (remove it)", (8, 9)),
-    # the former place of the flags, and flags where none can be (decision 158)
-    ("$(-e ls)", "capture flags go at the end: `$(… |-e)`",
-     "quote a command named `-e`: `'-e'`", (2, 4)),
-    ("![-oe ls]", "capture flags go at the end: `![… |-oe]`",
-     "quote a command named `-oe`: `'-oe'`", (2, 5)),
-    ("x = !(-o ls)", "capture flags go at the end: `!(… |-o)`",
-     "quote a command named `-o`: `'-o'`", (6, 8)),
+    # flags where none can be (decision 158)
     ("$(a |-e b)", "capture flags end the form",
      "move it before the `)`; quote a command named `-e`: `| '-e'`", (4, 7)),
     ("![a |-oe b]", "capture flags end the form",

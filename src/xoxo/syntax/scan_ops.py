@@ -10,9 +10,6 @@ from xoxo.syntax.scan_state import AFTER_AMPERSAND, VALUE_PIPES, ScanState
 from xoxo.syntax.scan_u import emit_u, ends_header, word_boundary, word_part
 from xoxo.syntax.tokens import (
     BRACE_OPENERS,
-    FLAG_CLOSER_TEXT,
-    FLAG_OPENER_TEXT,
-    FLAG_OPENERS,
     FrameKind,
     Mode,
     PRegionFrame,
@@ -22,9 +19,6 @@ from xoxo.syntax.tokens import (
 
 # Redirections that start with a digit: only at the start of a word.
 _FD_REDIRECT = re.compile(r"2>&1|1>&2|2>>|2>")
-# The old flag word right after the opener: `-` and letters, then whitespace (`$(-)`
-# and `$(-1)` are commands).
-_FLAGS = re.compile(r"-([A-Za-z]+)")
 # The flag word after a `|`: `-` and letters, then a word end (decision 158).
 _FLAGS_AFTER_BAR = re.compile(r"\|[ \t]*-([A-Za-z]+)(?=[\s;|&<>)\]}]|$)")
 _ANY_REDIRECT = ("&>>", "&>", "<<<", "<", ">&2", ">>", ">")
@@ -72,8 +66,6 @@ def scan_u_list(state: ScanState, frame: UListFrame) -> None:
         if frame.delimited:
             state.emit(Tok.CLOSE, pos, pos + 1, state.mode_of(state.top))
         # else the closer ends a pipeline inside the form; the frame below reads it
-    elif char == "-" and _capture_flags(state, frame, pos):
-        return
     elif char == ":" and frame.in_header and ends_header(state, pos):
         ends_command(state, frame)
         state.pop()  # the colon ends the header: the Python frame below reads it
@@ -83,28 +75,6 @@ def scan_u_list(state: ScanState, frame: UListFrame) -> None:
         return
     else:
         word_part(state, frame, pos, boundary)
-
-
-def _capture_flags(state: ScanState, frame: UListFrame, pos: int) -> bool:
-    """The former place of the flags, right after `$(`, `![` or `!(` (`$(-e ls)`):
-    an error whose hint gives the new place. The word is then read as a word (so
-    False is returned)."""
-    if frame.opener not in FLAG_OPENERS or frame.after is not None:
-        return False
-    if pos != frame.start + 2:
-        return False
-    flags = _FLAGS.match(state.text, pos)
-    if flags is None or not state.space_after(flags.end()):
-        return False
-    opener = FLAG_OPENER_TEXT[frame.opener]
-    closer = FLAG_CLOSER_TEXT[frame.opener]
-    state.error_at(
-        pos,
-        flags.end(),
-        f"capture flags go at the end: `{opener}… |-{flags.group(1)}{closer}`",
-        f"quote a command named `-{flags.group(1)}`: `'-{flags.group(1)}'`",
-    )
-    return False
 
 
 def finish_u(state: ScanState) -> None:

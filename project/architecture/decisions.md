@@ -1296,7 +1296,7 @@ By: an agent, 2026-11-27.
 
 ## 158. Capture flags at the end of the form
 
-Supersedes 57's placement: the flags are a word `-` and letters after a `|`, last in `$(…)`, `![…]` or `!(…)`: `$(make |-e)`, `![make; make test |-oe]`, `!(pytest -x |-o)`. Letters and defaults as before. Blanks may come before and after the flag word (`$(ls | -e )`). They cover the whole form, every list in it (`$(a && b |-e)` captures `a`'s stderr too). After a `|` on the same line, an unquoted `-` and letters followed by a word end is always the flag word: elsewhere (`$(a |-e b)`, `ls |-e`, `${ ls |-e }`) it is an error; a command of that name is quoted (`$(a |'-e')`). The old `$(-e L)` is an error whose hint gives the new spelling.
+Supersedes 57's placement: the flags are a word `-` and letters after a `|`, last in `$(…)`, `![…]` or `!(…)`: `$(make |-e)`, `![make; make test |-oe]`, `!(pytest -x |-o)`. Letters and defaults as before. Blanks may come before and after the flag word (`$(ls | -e )`). They cover the whole form, every list in it (`$(a && b |-e)` captures `a`'s stderr too). After a `|` on the same line, an unquoted `-` and letters followed by a word end is always the flag word: elsewhere (`$(a |-e b)`, `ls |-e`, `${ ls |-e }`) it is an error; a command of that name is quoted (`$(a |'-e')`).
 
 Options: blanks after `|`: (a) allowed (built); (b) only the glued `|-e`, `| -e` running a command `-e`. The old form: (a) an error (built); (b) still accepted.
 
