@@ -12,6 +12,7 @@ library and ``syntax`` only.
 import ast
 import re
 from collections.abc import Callable, Iterator
+from itertools import pairwise
 
 from xoxo.syntax import Diagnostic, SourceFile, Span, XoxoSyntaxError
 from xoxo.syntax.keywords import HEADER_KEYWORDS, STATEMENT_KEYWORDS
@@ -268,26 +269,83 @@ def _statement(line: str, col: int, next_line: str) -> Found | None:
     return None
 
 
-def _condition(text: str) -> str:
-    """The command a bash condition stands for: `[ … ]` and `[[ … ]]` are `test`."""
-    for opening, closing in (("[[", "]]"), ("[", "]")):
+_QUOTED = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"")
+_TEST_OPERATORS = frozenset({"&&", "||", "<", ">", "=~", "(", ")"})
+
+
+def _bracket_inner(text: str) -> tuple[str, bool] | None:
+    """For a condition that is `[ … ]` or `[[ … ]]` alone: (what is inside, whether
+    `test` reads it as bash does), else None. `[ … ]` is the `[` program, so `test`
+    is right; `[[ … ]]` has operators and patterns that `test` reads otherwise."""
+    for opening, closing, double in (("[[", "]]", True), ("[", "]", False)):
         if (
             text.startswith(opening + " ")
             and text.endswith(" " + closing)
             and next(_top_level(text), None)
             is None  # one bracket, not `[ a ] and [ b ]`
         ):
-            return "test " + text[len(opening) : -len(closing)].strip()
-    return text
+            inner = text[len(opening) : -len(closing)].strip()
+            return inner, not double or _test_reads_like_bash(inner)
+    return None
+
+
+def _test_reads_like_bash(inner: str) -> bool:
+    """No word of a `[[ … ]]` body is an operator `test` lacks, and no pattern follows
+    `=`, `==` or `!=`."""
+    words = inner.split()
+    if _TEST_OPERATORS.intersection(words):
+        return False
+    return not any(
+        previous in ("=", "==", "!=") and re.search(r"[*?\[]", _QUOTED.sub("", word))
+        for previous, word in pairwise(words)
+    )
+
+
+def _condition(text: str) -> str:
+    """The command a bash condition stands for, as it follows the keyword in a hint:
+    `$ test …` for `[ … ]` and a `[[ … ]]` that `test` reads alike, `…` for a `[[ … ]]`
+    that it does not, else `$ ` and the text."""
+    bracket = _bracket_inner(text)
+    if bracket is None:
+        return "$ " + text
+    inner, same = bracket
+    return f"$ test {inner}" if same else "…"
+
+
+def _bash_condition(text: str) -> bool:
+    """``text`` is a `[ … ]` or `[[ … ]]` condition: bash's shape."""
+    return _bracket_inner(text) is not None
+
+
+_BRACE_WORD = re.compile(r"\{[^{}\s]*(?:\.\.|,)[^{}\s]*\}")
+_INT_RANGE = re.compile(r"\{(-?\d+)\.\.(-?\d+)\}")
+
+
+def _brace_list(rest: str) -> bool:
+    """``rest`` is one word with an unquoted brace expansion (`{1..3}`, `{a,b}`)."""
+    unquoted = _QUOTED.sub("x", rest)
+    return len(rest.split()) == 1 and _BRACE_WORD.search(unquoted) is not None
+
+
+def _items(rest: str) -> str:
+    """The list of a `for` in a hint: `range(A, B + 1)` for exactly `{A..B}` with
+    integers `A <= B`, else `…`."""
+    match = _INT_RANGE.fullmatch(rest.strip())
+    if match and int(match[1]) <= int(match[2]):
+        return f"range({match[1]}, {int(match[2]) + 1})"
+    return "…"
 
 
 def _bash_rest(rest: str, next_line: str) -> bool:
     """``rest`` of a `for … in`/`while` header that is the last line of the source and
-    has no colon: bash's shape (two or more words, or an unquoted `*` or `?`) and not
-    Python's (it does not parse as an expression)."""
+    has no colon: bash's shape (two or more words, an unquoted `*` or `?`, or one brace
+    word) and not Python's (it does not parse as an expression, a brace word apart: a
+    colon is missing either way)."""
     rest = rest.strip()
     if next_line or _header_colon(rest):
         return False
+    if _brace_list(rest):
+        return True
     try:
         ast.parse(rest, mode="eval")
     except SyntaxError:
@@ -302,7 +360,9 @@ def _for(line: str, start: int, next_line: str) -> Found | None:
     if not match:
         return None
     cut = _split_at(match[2], "do")
+    items = match[2]
     if cut is not None:
+        items = cut[0]
         body = _first_command(cut[1])
     elif not _header_colon(match[2]) and (opens := _opens(next_line, "do")):
         body = _first_command(next_line[opens.end() :].lstrip("; "))
@@ -314,7 +374,7 @@ def _for(line: str, start: int, next_line: str) -> Found | None:
     body = re.sub(rf"\$\{{{name}\}}|\${name}\b", f"@({name})", body)
     return (
         "bash's `for … do … done` is not xoxo",
-        f"for {name} in …: $ {body or '…'}",
+        f"for {name} in {_items(items)}: $ {body or '…'}",
         None,
     )
 
@@ -349,9 +409,7 @@ def _while(line: str, start: int, next_line: str) -> Found | None:
         condition = cut[0]
     elif (
         not _header_colon(match[1])
-        and (
-            _opens(next_line, "do") or _condition(match[1].strip()) != match[1].strip()
-        )
+        and (_opens(next_line, "do") or _bash_condition(match[1].strip()))
     ) or _bash_rest(match[1], next_line):
         condition = match[1].strip()
     else:
@@ -360,7 +418,7 @@ def _while(line: str, start: int, next_line: str) -> Found | None:
         return None
     return (
         "bash's `while … do … done` is not xoxo",
-        f"while $ {_condition(condition)}: …",
+        f"while {_condition(condition)}: …",
         None,
     )
 
@@ -373,7 +431,7 @@ def _if(line: str, start: int, next_line: str) -> Found | None:
     if cut is not None:
         condition = cut[0]
     elif not _header_colon(match[2]) and (
-        _opens(next_line, "then") or _condition(match[2].strip()) != match[2].strip()
+        _opens(next_line, "then") or _bash_condition(match[2].strip())
     ):
         condition = match[2].strip()
     else:
@@ -382,7 +440,7 @@ def _if(line: str, start: int, next_line: str) -> Found | None:
         return None
     return (
         "bash's `if … then … fi` is not xoxo",
-        f"{match[1]} $ {_condition(condition)}: …",
+        f"{match[1]} {_condition(condition)}: …",
         None,
     )
 

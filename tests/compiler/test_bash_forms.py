@@ -34,6 +34,16 @@ ROWS = [
     ("for f in *; do\n    echo $f\ndone", FOR, "for f in …: $ …"),
     ("if x:\n    for f in *; do echo $f; done", FOR, "for f in …: $ echo @(f)"),
     ("x = 1; for f in $(ls); do echo $f; done", FOR, "for f in …: $ echo @(f)"),
+    # a brace list, and a `[[ … ]]` that `test` reads otherwise (T29.3)
+    ("for i in {1..3}", FOR, "for i in range(1, 4): $ …"),
+    ("for i in {a,b}", FOR, "for i in …: $ …"),
+    ("for i in {1..3}; do echo $i; done", FOR, "for i in range(1, 4): $ echo @(i)"),
+    ("for i in {3..1}; do echo $i; done", FOR, "for i in …: $ echo @(i)"),
+    ("if [[ $a < b ]]; then echo y; fi", IF, "if …: …"),
+    ("if [[ -f a && -f b ]]; then echo y; fi", IF, "if …: …"),
+    ("if [[ $a == b* ]]; then echo y; fi", IF, "if …: …"),
+    ('if [[ $a == "b*" ]]; then echo y; fi', IF, 'if $ test $a == "b*": …'),
+    ("while [[ $a =~ b ]]", WHILE, "while …: …"),
     # while
     ("while true; do echo hi; done", WHILE, "while $ true: …"),
     ("while [ -f x ]; do sleep 1; done", WHILE, "while $ test -f x: …"),
@@ -146,6 +156,7 @@ NEAR_MISSES_COMPILE = [
     "type X[T] = list[T]",
     "for (x) in y: pass",
     "for f in fs:\n    pass\nthen = 1",
+    "for i in {1, 2}:\n    pass",
 ]
 
 
