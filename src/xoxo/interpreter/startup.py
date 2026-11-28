@@ -23,8 +23,9 @@ from xoxo.runtime.xonsh_backend import XonshBackend
 def start_session(*, interactive: bool, rc: bool) -> Session:
     """Create the namespace, the xonsh backend and the session.
 
-    ``rc`` says whether to run ``rc.xo``: only an interactive shell does.
-    ``exit N`` in the rc file raises ``SystemExit`` out of here.
+    ``rc`` says whether to run ``rc.xo``: only an interactive shell does (the REPL runs
+    it itself, through ``run_rc``, once SIGINT is caught). ``exit N`` in the rc file
+    raises ``SystemExit`` out of here.
     """
     namespace = {"__name__": "__main__", "__builtins__": builtins}
     backend = XonshBackend(namespace)
@@ -56,6 +57,17 @@ def start_session(*, interactive: bool, rc: bool) -> Session:
         session.close()
         raise
     return session
+
+
+def run_rc(session: Session) -> None:
+    """Run ``rc.xo`` in a session that ``start_session(rc=False)`` made. A ^C closes
+    the session (``main`` dies of SIGINT, which skips the atexit hook) and propagates;
+    ``exit N`` raises ``SystemExit``."""
+    try:
+        _run_rc(session)
+    except KeyboardInterrupt:
+        session.close()
+        raise
 
 
 def _run_rc(session: Session) -> None:

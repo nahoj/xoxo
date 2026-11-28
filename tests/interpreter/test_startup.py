@@ -184,3 +184,30 @@ def test_sighup_hangs_up_the_jobs_of_an_interactive_shell_first(
     handler(signal.SIGHUP, None)
     assert ("hangup" in backend.events) is hangs_up
     session.close()
+
+
+def test_run_rc_closes_the_session_on_ctrl_c(
+    backend: FakeBackend, config_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session = start(rc=False)
+    closed: list[bool] = []
+    monkeypatch.setattr(session, "close", lambda: closed.append(True))
+
+    def interrupted(_: Session) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(startup, "_run_rc", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        startup.run_rc(session)
+    assert closed == [True]
+
+
+def test_run_rc_runs_the_rc_of_a_session_started_without(
+    backend: FakeBackend, config_home: Path
+) -> None:
+    write_rc(config_home, "ran = 1\n")
+    session = start(rc=False)
+    assert "ran" not in session.namespace
+    startup.run_rc(session)
+    assert session.namespace["ran"] == 1
+    session.close()

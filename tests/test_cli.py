@@ -140,3 +140,45 @@ def test_runtime_names_are_importable_from_the_package() -> None:
     assert xoxo.Job is types.Job
     with pytest.raises(AttributeError):
         xoxo.Nothing  # noqa: B018
+
+
+def test_the_repl_catches_sigint_between_start_session_and_the_rc(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """T29.6 (ARCHITECTURE.md, Threads, Signals): `SIG_DFL` while xonsh loads,
+    Python's handler for the rc file. The entry module's `SIG_DFL` is set here."""
+    from xoxo import cli
+    from xoxo.interpreter import startup
+    from xoxo.repl import loop
+
+    calls: list[tuple[str, object]] = []
+
+    def start_session(*, interactive: bool, rc: bool) -> str:
+        calls.append(
+            ("start_session", (interactive, rc, signal.getsignal(signal.SIGINT)))
+        )
+        return "session"
+
+    def run_rc(session: str) -> None:
+        calls.append(("run_rc", (session, signal.getsignal(signal.SIGINT))))
+
+    class FakeRepl:
+        def __init__(self, session: str) -> None:
+            calls.append(("Repl", session))
+
+        def run(self) -> int:
+            return 0
+
+    monkeypatch.setattr(startup, "start_session", start_session)
+    monkeypatch.setattr(startup, "run_rc", run_rc)
+    monkeypatch.setattr(loop, "Repl", FakeRepl)
+    before = signal.signal(signal.SIGINT, signal.SIG_DFL)
+    try:
+        assert cli._repl(cli._parser().parse_args([])) == 0
+    finally:
+        signal.signal(signal.SIGINT, before)
+    assert calls == [
+        ("start_session", (True, False, signal.SIG_DFL)),
+        ("run_rc", ("session", signal.default_int_handler)),
+        ("Repl", "session"),
+    ]

@@ -53,7 +53,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         # imports and `start_session` of a script run (a ^C there is a silent death
         # with nothing to clean, and CPython cannot lose it in an import lock's
         # weakref callback, where it ignores a `KeyboardInterrupt`); `_catch_sigint`
-        # puts Python's handler back once the script is about to run.
+        # puts Python's handler back once the script is about to run (the REPL: once
+        # the session exists, before rc.xo).
         parser = _parser()
         options = parser.parse_args(sys.argv[1:] if argv is None else argv)
         return _run(parser, options)
@@ -135,12 +136,17 @@ def _dump(options: argparse.Namespace) -> int:
 
 def _repl(options: argparse.Namespace) -> int:
     from xoxo.interpreter.execute import exit_status
-    from xoxo.interpreter.startup import start_session
+    from xoxo.interpreter.startup import run_rc, start_session
     from xoxo.repl.loop import Repl
 
-    _catch_sigint()  # rc.xo may create the temp dir: `start_session` cleans on ^C
     try:
-        session = start_session(interactive=True, rc=not options.no_rc)
+        # SIGINT stays at its default action while xonsh loads (a ^C is a silent death,
+        # as for a script); only rc.xo, which may create the temp dir, runs with
+        # Python's handler: `run_rc` cleans on ^C.
+        session = start_session(interactive=True, rc=False)
+        _catch_sigint()
+        if not options.no_rc:
+            run_rc(session)
     except SystemExit as exit_:  # `exit N` in rc.xo
         return exit_status(exit_)
     return Repl(session).run()
