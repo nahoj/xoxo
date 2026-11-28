@@ -120,6 +120,62 @@ def test_interrupt_in_the_callable_gives_the_default_prompt(
     assert capfd.readouterr().err == ""
 
 
+def right_shown(session: Session, state: prompt.PromptState | None = None) -> str:
+    parts = to_formatted_text(
+        prompt.right_prompt_text(session, state or prompt.PromptState())
+    )
+    return "".join(text for _, text, *_ in parts)
+
+
+def test_right_prompt_is_empty_by_default() -> None:
+    assert right_shown(make()) == ""
+
+
+def test_right_prompt_string() -> None:
+    config.right_prompt = "R"
+    assert right_shown(make()) == "R"
+
+
+def test_right_prompt_callable_with_ansi() -> None:
+    config.right_prompt = lambda: "\x1b[1mR\x1b[0m"
+    parts = to_formatted_text(prompt.right_prompt_text(make(), prompt.PromptState()))
+    assert "".join(text for _, text, *_ in parts) == "R"
+    assert any("bold" in style for style, *_ in parts)
+
+
+def test_right_prompt_commands_do_not_change_status() -> None:
+    session = make(FakeBackend([(1,), (0,)], stdout=[b"", b"R"]))
+    run(
+        session, "from xoxo.config import config\nconfig.right_prompt = lambda: $(true)"
+    )
+    run(session, "false")
+    assert right_shown(session) == "R"
+    assert session.backend.started[-1][0].argv == ("true",)
+    assert repr(session.last_result) == "<returncode=1>"
+
+
+def test_raising_right_prompt_is_reported_once_and_shown_as_nothing(
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    config.right_prompt = raising
+    session, state = make(), prompt.PromptState()
+    assert right_shown(session, state) == ""
+    assert capfd.readouterr().err == "xoxo: right prompt: ValueError: boom\n"
+    assert right_shown(session, state) == ""
+    assert capfd.readouterr().err == ""
+
+
+def test_right_prompt_interrupt_gives_nothing(
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    def interrupted() -> str:
+        raise KeyboardInterrupt
+
+    config.right_prompt = interrupted
+    assert right_shown(make()) == ""
+    assert capfd.readouterr().err == ""
+
+
 CONTINUATIONS = [
     (6, 0, 1, ""),  # the first line's wrap
     (6, 0, 3, ""),

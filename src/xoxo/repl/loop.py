@@ -4,6 +4,7 @@ import os
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 from prompt_toolkit import PromptSession
 from prompt_toolkit.auto_suggest import AutoSuggestFromHistory
@@ -26,7 +27,12 @@ from xoxo.repl.completer import LazyCompleter, session_completer
 from xoxo.repl.hooks import CommandHooks
 from xoxo.repl.keys import MODIFY_OTHER_KEYS_OFF, MODIFY_OTHER_KEYS_ON, make_bindings
 from xoxo.repl.lexer import XoxoLexer, make_style
-from xoxo.repl.prompt import PromptState, continuation, prompt_text
+from xoxo.repl.prompt import (
+    PromptState,
+    continuation,
+    prompt_text,
+    right_prompt_text,
+)
 from xoxo.runtime import Session
 from xoxo.runtime.convert import exit_status
 from xoxo.runtime.types import Result
@@ -160,6 +166,7 @@ class Repl:
         )
         self.count = 0
         self._prompt_state = PromptState()
+        self._right_prompt_state = PromptState()
         self.hooks = CommandHooks(session)
         # Markers show in the bottom toolbar until the next keystroke.
         self.prompt.default_buffer.on_text_changed += self._clear_markers
@@ -220,9 +227,13 @@ class Repl:
             output.write_raw(MODIFY_OTHER_KEYS_ON)
             output.flush()
         try:
-            return self.prompt.prompt(
-                prompt_text(self.session, self._prompt_state), pre_run=self._warm_up
-            )
+            message = prompt_text(self.session, self._prompt_state)
+            extra: dict[str, Any] = {}
+            if config.right_prompt != "":  # else `config.prompt_toolkit` may set it
+                extra["rprompt"] = right_prompt_text(
+                    self.session, self._right_prompt_state
+                )
+            return self.prompt.prompt(message, pre_run=self._warm_up, **extra)
         finally:
             if enabled:
                 output.write_raw(MODIFY_OTHER_KEYS_OFF)

@@ -872,9 +872,9 @@ status = "mvp"
 domain = "shell"
 topic = "prompt"
 xonsh = "`$PROMPT` with `{fields}`, `$RIGHT_PROMPT`…"
-xoxo = "`config.prompt` (`from xoxo.config import config` in `rc.xo`), a string or a callable (starship: `lambda: $(starship prompt --status=@($?.returncode))`); commands the callable runs do not change `$?`"
+xoxo = "`config.prompt` and `config.right_prompt` (`from xoxo.config import config` in `rc.xo`), a string or a callable (starship: `lambda: $(starship prompt --status=@($?.returncode))`, `lambda: $(starship prompt --right --status=@($?.returncode))`); commands the callable runs do not change `$?`"
 reasons = ["simplicity"]
-decisions = []
+decisions = [161]
 status = "mvp"
 
 [[row]]

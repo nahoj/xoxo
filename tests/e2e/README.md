@@ -58,7 +58,7 @@ Each gives the keys, then what to see.
 
     Start: the prompt is `[p]$ `; `false` ⏎ then `@ $?` ⏎ still shows `<returncode=1>`. An rc with a mistake (`ls {a,b}`) is reported with its path and the shell starts.
 
-17. **Starship** (if installed): `config.prompt = lambda: $(starship prompt --status=@($?.returncode))` in the rc: the starship prompt shows, and after `false` it shows the failing status.
+17. **Starship** (if installed): `config.prompt = lambda: $(starship prompt --status=@($?.returncode))` in the rc: the starship prompt shows, and after `false` it shows the failing status. With `config.right_prompt = lambda: $(starship prompt --right --status=@($?.returncode))` too: the right prompt shows on the right of the first line and disappears when the input reaches it.
 
 18. **Hang-up.** `x = $(echo a)` ⏎, `sleep 60` ⏎, then close the terminal (or `agent-tui kill`). In another shell: no `sleep 60` is left running and `$T` holds no `xoxo-*` entry.
 

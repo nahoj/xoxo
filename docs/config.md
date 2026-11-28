@@ -16,6 +16,7 @@ The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`
 | Field | Type, default | What it does |
 |---|---|---|
 | `prompt` | `str` or function, `"xoxo$ "` | The prompt text; a function may use ANSI escapes. |
+| `right_prompt` | `str` or function, `""` | The right prompt, on the first line, hidden when the input reaches it; as `prompt`. |
 | `history_path` | `Path`, `$XDG_STATE_HOME/xoxo/history` | The history file. |
 | `completion_timeout` | `float`, `2.0` | Seconds an external completer (carapace) may take. |
 | `carapace` | `bool`, `True` | Arguments of commands from carapace, if installed. |

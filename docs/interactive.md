@@ -12,6 +12,10 @@ The default prompt is `xoxo$ `. `config.prompt` is a string, or a function that 
     config.prompt = lambda: $(starship prompt --status=@($?.returncode))
     config.prompt = "> "      # a fixed prompt
 
+`config.right_prompt` is the same for the right of the first line (empty by default); it disappears when the input reaches it. With Starship:
+
+    config.right_prompt = lambda: $(starship prompt --right --status=@($?.returncode))
+
 ### The rc file
 
 The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`) before the first prompt, in xoxo syntax, in the namespace you work in. A missing file is fine, an error in it is reported and the shell starts anyway, `exit N` in it ends the shell. xonsh's rc files are not read. `--no-rc` skips it; scripts never read it. [config.md](config.md) lists the settings.

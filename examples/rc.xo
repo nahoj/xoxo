@@ -15,6 +15,10 @@ from xoxo.config import config
 # Starship (https://starship.rs): `$?` is the Result of the last statement.
 config.prompt = lambda: $(starship prompt --status=@($?.returncode))
 
+# A right prompt, on the first line, hidden when the input reaches it; the same rules
+# as `config.prompt`. Default: "" (none).
+config.right_prompt = lambda: $(starship prompt --right --status=@($?.returncode))
+
 # --- History ------------------------------------------------------------------------
 # prompt_toolkit's file history. Default: $XDG_STATE_HOME/xoxo/history.
 # config.history_path = Path("~/.xoxo_history").expanduser()

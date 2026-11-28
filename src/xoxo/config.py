@@ -27,6 +27,9 @@ class Config:
     """Settings that users may change from ``rc.xo``."""
 
     prompt: str | Callable[[], str] = DEFAULT_PROMPT
+    right_prompt: str | Callable[[], str] = ""
+    """Shown on the right of the prompt's first line, hidden when the input reaches it.
+    As ``prompt``; empty: none (``prompt_toolkit["rprompt"]`` still works)."""
     history_path: Path = field(default_factory=_default_history_path)
     completion_timeout: float = 2.0
     carapace: bool = True

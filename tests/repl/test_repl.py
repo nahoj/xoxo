@@ -5,6 +5,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
+from prompt_toolkit.formatted_text import to_formatted_text
 from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.output import DummyOutput
 
@@ -119,3 +120,29 @@ def test_prompt_continuation_is_xoxos_and_config_replaces_it(
         config.prompt_toolkit = {"prompt_continuation": "> "}
         repl = Repl(session, input=pipe, output=DummyOutput())
         assert repl.prompt.prompt_continuation == "> "
+
+
+def rprompt_during_a_prompt() -> object:
+    """What the session's ``rprompt`` is once a prompt is up (``pre_run``)."""
+    session = Session(FakeBackend(), {})
+    session.namespace["__xoxo__"] = session.ops
+    pipe: Any
+    with create_pipe_input() as pipe:
+        pipe.send_text("\x04")
+        repl = Repl(session, input=pipe, output=DummyOutput())
+        seen: list[object] = []
+        repl._warm_up = lambda: seen.append(repl.prompt.rprompt)  # type: ignore[method-assign]
+        repl.run()
+    return seen[0]
+
+
+def test_right_prompt_is_the_sessions_rprompt(restore_config: None) -> None:
+    config.right_prompt = "R"
+    rprompt = rprompt_during_a_prompt()
+    assert "".join(t for _, t, *_ in to_formatted_text(rprompt)) == "R"
+
+
+def test_without_right_prompt_the_ptk_option_stands(restore_config: None) -> None:
+    config.right_prompt = ""
+    config.prompt_toolkit = {"rprompt": "U"}
+    assert rprompt_during_a_prompt() == "U"
