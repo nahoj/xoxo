@@ -1,0 +1,14 @@
+project/notes/2026-11-28-dont-parallelize-xoxo-repl-startup.txt
+  h_37cf0ca79efab3 1-70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fedc79716dfcff79e22a62c14d2b8e471f0ab2e9",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
