@@ -420,6 +420,8 @@ Refs: §13, decision 18; `../../docs/language_tour.md`. By: an agent.
 
 ## 52. Reserved xonsh forms
 
+**`$[…]` superseded by decision 163** (the uncaptured form).
+
 Errors with the xoxo form as hint: a word starting with `$[` or `@$(` (`![`, `!(` became forms, decision 57); a command whose first word starts with `$NAME=` (xonsh: `$NAME='v' cmd`).
 
 Why: These ran silently as something else (`@` plus the output, a command named `![cmd`); principle 5 wants the error so the sugar can come later.
@@ -461,6 +463,8 @@ Refs: spec §13; `../../docs/language_tour.md`. By: the PO, 2026-11-17.
 ## 57. Capture forms
 
 **Flag placement superseded by decision 158** (`$(L |-e)`, was `$(-e L)`).
+
+**"`$[…]` stays an error" superseded by decision 163.**
 
 `$(L)`: `str` (stdout). `![L]`: `Result`, waited for. `!(p)`: `Job`, not waited for. `L` must end in U. A flag word after the bracket picks streams: `o` stdout, `e` stderr (lowercase adds to the default, uppercase removes); `$(-e L)` merges both in order. Reading an uncaptured `.out`/`.err` is an error with a hint. Removed: `?(…)`, `?>`, target-less captures; `$[…]` stays an error.
 
@@ -942,6 +946,8 @@ Refs: S§5.3, decision 109 (d) (T15.6, the PO, 2026-11-20/21); `../../docs/langu
 
 ## 117. `shopt`
 
+**"No `set -o`" superseded by decision 160.**
+
 `shopt` over the boolean fields of `config` (`shell.shopt`, given to the backend by `start_session` through `Backend.define_builtin`): bash's `-s`, `-u`, `-q`, `-p`, words and statuses; no `set -o` (its options will be `shopt` names). `highlight` is live for it (T18.1: no field is start-only any more; `atuin` went with decision 120).
 
 Why: A shortcut for `from xoxo.config import config; config.X = …` at the prompt; bash's name.
@@ -1192,6 +1198,8 @@ Refs: `docs/language_reference.md`, The function side (SPEC §6.2, removed in T2
 
 ## 148. Coconut and xonsh syntax that xoxo does not take
 
+**`$[…]` superseded by decision 163.**
+
 From Coconut: partial application `f$(x)` and iterator slicing `x$[a:b]` (they collide with `$(` and `$[`). Left for later, compatible with the grammar: starred and none-aware pipes, composition `..`, none-aware operators, implicit lambdas `(=> _ + 1)`. Not planned: implicit application `f x`, operator functions, pattern matching, `data`, `where`, tail call optimization. From xonsh: `${expr}`, macros, `?`/`??` help suffixes, backquote globs (`g"…"` instead: decision 154), `and`/`or` between commands, decorator aliases, the `e>o` redirections, `$[…]`, `@$(…)`; `p"…"` path strings: superseded by decision 152; `@$(…)` may come back as sugar and is an error meanwhile. Extended globs: decisions 113 and 139.
 
 Why: partial application and iterator slicing collide with `$(` and `$[`; for the rest, the errors carry a hint that names the xoxo form.
@@ -1317,3 +1325,43 @@ Options: textual expansion before parsing (bash's): rejected, as the scanner and
 Why: closer to bash's "the text is a prefix" without giving up compile-once; xonsh splits `ls | less` into words, so such bash aliases were wrong.
 
 By: the PO, 2026-11-28 (prefix, trailing blank, `source-foreign` only for lists); an agent (the placeholder check, words-only after a blank).
+
+## 160. `set -o` and `set -x`
+
+`set -o NAME` and `set +o NAME` are `shopt -s NAME` and `shopt -u NAME`; `set -o` alone lists as `shopt` does, `set +o` prints `set -o NAME` or `set +o NAME` lines. `set -x` and `set +x` are `trace on` and `trace off` for the code that runs them; there is no `xtrace` option. Any other letter is an error (status 2), with the reason for `-e` and `-u`; `set` alone is a usage error.
+
+Options: an `xtrace` field of `config`: the PO did not want it. `set` alone listing the variables (bash): not built.
+
+Why: bash's spelling, for one small builtin; tracing stays xonsh's tracer.
+
+By: the PO, 2026-11-29 (the two aliases, no `xtrace`); an agent (listings, errors).
+
+## 161. The right prompt
+
+`config.right_prompt`, empty by default: what `config.prompt` is (a string, or a callable run with `$?` kept, whose failure is reported once), shown on the right of the first line as prompt_toolkit's `rprompt` (hidden when the input reaches it). It is computed once per prompt, after the left one. Starship: `lambda: $(starship prompt --right --status=@($?.returncode))`.
+
+Options: `config.prompt_toolkit["rprompt"]`, which works today but is re-run at each render and does not keep `$?`; computing both prompts in threads at once (saves about 80 ms with Starship, but `$?` and the runtime are not thread-safe).
+
+Why: xonsh's `$RIGHT_PROMPT`, with the left prompt's contract.
+
+By: the PO, 2026-11-29 (Starship's right prompt); an agent (the field, sequential).
+
+## 162. A command name that does not exist is highlighted
+
+A command name that is a plain word (none of `/ \ ' " $ @ ~ * ? [ ] { } =`) and is not an alias, a builtin or an executable on `$PATH` gets the class `u.command.unknown` (bold red; it inherits `u.command`'s style). The REPL's lexer checks it against a snapshot of `Backend.command_names`, taken when the completion warm-up ends and refreshed before each prompt; before that, nothing is marked. As in fish, a name is marked while it is typed (`gi` until `git`).
+
+Options: leaving the word at the cursor alone (prompt_toolkit caches the lexing by text, not by cursor); checking paths too (a file system call at each render); a class of `syntax.highlight` (it would need runtime state, and the LSP would inherit it).
+
+Why: fish's red, the PO's request; a set lookup keeps F8.
+
+By: the PO, 2026-11-29 (the wish, from the warm index); an agent (the class, the plain-word rule).
+
+## 163. `$[…]`, the uncaptured form
+
+Supersedes the `$[…]` error of 52, 57 and 148. `$[L]` runs `L` with its stdout and stderr on the shell's own (descriptors 1 and 2 as the session found them at its start), whatever captures or redirections surround it, here or in a caller: a function alias that runs `$[echo working]` shows `working` even inside `x = $(f)`. Standard input is unchanged. Otherwise it is `![…]`: lists separated by `;` or newlines, `L` ends in U, the value is the last list's `Result`, it never raises, P only (a statement that starts with it is P; in a U word it is an error); no capture flags and no `&`.
+
+Options: the value `None` (xonsh's); raising as `$ L` does in a script; `/dev/tty` instead of the session's descriptors (wrong for `xoxo script.xo > log`).
+
+Why: the PO: "like xonsh if not especially complex": output that no caller can capture. As the twin of `![…]` it costs a token and an `Ops` method.
+
+By: the PO, 2026-11-29 (the meaning); an agent (the `Result`, never raising, the session's descriptors).
