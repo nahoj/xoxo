@@ -1,0 +1,35 @@
+.claude/workflows/xoxo-milestones.js
+  s_1fe625e7b68ea2::t_2c59d6039c0b23 301-302
+  s_1fe625e7b68ea2::t_0abbeeabbe5e51 70,237,282
+project/architecture/decisions.md
+  s_1fe625e7b68ea2::t_0abbeeabbe5e51 3,5,9,11
+  s_1fe625e7b68ea2::t_0d32b596b8cd15 1249,1251,1253,1255,1286-1293
+src/xoxo/syntax/scan_glob.py
+  s_1fe625e7b68ea2::t_0a39f9aee68c28 23
+docs/language_reference.md
+  s_1fe625e7b68ea2::t_0a39f9aee68c28 572
+project/skills/xoxo-review/SKILL.md
+  s_1fe625e7b68ea2::t_2c59d6039c0b23 17
+AGENTS.md
+  s_1fe625e7b68ea2::t_0a39f9aee68c28 7-8
+  s_1fe625e7b68ea2::t_b24df62a9f7d8a 33
+  s_1fe625e7b68ea2::t_0abbeeabbe5e51 3-6,17
+tests/test_docs.py
+  s_1fe625e7b68ea2::t_b24df62a9f7d8a 224
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "53c880e1ab577dc76ef4a79f028049c4c97600de",
+  "prompts": {},
+  "sessions": {
+    "s_1fe625e7b68ea2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f978020d-cd7e-41f8-a4c4-556994dad20f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
