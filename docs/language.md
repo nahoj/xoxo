@@ -219,9 +219,9 @@ What a command does with its output depends on the form around it.
     !(cmd)       # starts it, gives a Job: .wait(), .done
     cmd &        # in the background; the shell says when it ends
 
-Flags right after the bracket choose what is captured: `-o` stdout, `-e` stderr, a capital removes. `![-oe cmd]` keeps both; `$(-e cmd)` is both streams as text. `$(…)` and `![…]` take several commands, separated by `;` or newlines; `&` and `!(…)` take one pipeline only.
+Flags last in the form, after a `|`, choose what is captured: `-o` stdout, `-e` stderr, a capital removes. `![cmd |-oe]` keeps both; `$(cmd |-e)` is both streams as text. `$(…)` and `![…]` take several commands, separated by `;` or newlines; `&` and `!(…)` take one pipeline only.
 
-    r = ![-oe sh -c 'echo out; echo err >&2; exit 1']
+    r = ![sh -c 'echo out; echo err >&2; exit 1' |-oe]
     @ r                       # shows <returncode=1 err='err'>
     j = !(sleep 0.2)
     @ j.wait()                # shows <returncode=0>

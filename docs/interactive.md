@@ -98,9 +98,9 @@ In a brace word, Tab completes the alternative under the cursor: `ls src/{co⇥`
 
 The position comes from the text before the cursor, with no guessing and nothing run.
 
-- a command name: after the start of a statement, `$ `, `$(`, `${ `, `![`, `!(`, `(`, `{ `, `|`, `|&`, `|$ `, `&&`, `||`, after an env assignment (`A=1 `), and after a capture flag word (`$(-e `)
+- a command name: after the start of a statement, `$ `, `$(`, `${ `, `![`, `!(`, `(`, `{ `, `|`, `|&`, `|$ `, `&&`, `||`, after an env assignment (`A=1 `)
   - commands and aliases
-- right after `$(-`, `![-`, `!(-`
+- after `|-` before the closer of `$(`, `![`, `!(`
   - capture flags
 - an argument
   - the command's external completer (carapace), else paths
@@ -117,7 +117,7 @@ The position comes from the text before the cursor, with no guessing and nothing
 
     gi⇥                       # a command name: git, gio, …
     git checkout ma⇥          # an argument: carapace lists the branches
-    $(-⇥                      # the capture flags
+    $(ls |-⇥                  # the capture flags
     $(ls).sp⇥                 # `str` attributes: split, splitlines, …
     !(sleep 1).wa⇥            # `Job` attributes: wait
 

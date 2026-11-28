@@ -45,7 +45,7 @@ The rows are tried in this order:
 - A first word containing an unquoted `(` other than in `$(` or `@(`, or starting with `![`: P.
 - Anything else: the **default mode** of the context.
 
-**Calls at statement start.** The first word is lexed with U rules; when it contains a `(` that does not open `$(` or `@(`, the statement is P: `print(x)`, `os.chdir(d)`, `$PATH.append(p)`, `json.loads(s)["k"]`, `!(make)`. The same holds for a first word starting with `![` (`![-e make].err`). Elsewhere in a U word these are errors, so the rule gives a meaning to text that had none. A statement starting with `(` is a group, and one starting with `@(` is a command.
+**Calls at statement start.** The first word is lexed with U rules; when it contains a `(` that does not open `$(` or `@(`, the statement is P: `print(x)`, `os.chdir(d)`, `$PATH.append(p)`, `json.loads(s)["k"]`, `!(make)`. The same holds for a first word starting with `![` (`![make |-e].err`). Elsewhere in a U word these are errors, so the rule gives a meaning to text that had none. A statement starting with `(` is a group, and one starting with `@(` is a command.
 
 **Assignments.** A statement whose first whitespace-delimited word is followed by a standalone assignment operator (`=`, `+=`, `-=`, …) is a P assignment: `x = 5`, `$EDITOR = "vim"`, `d["k"] += 1`. Targets containing spaces (`a, b = …`, `x: int = …`) need `@ `.
 
@@ -278,7 +278,7 @@ When the first word of a command is `@(expr)`, the value is converted like any o
 
 Each delimited form has one type: `$(…)` is a `str`, `![…]` a `Result`, `!(…)` a `Job`. So `L` must end in a U stage there; a list ending in P is an error whose hint moves the P part out (`$(ls) |> .splitlines()`). In `!(p)`, `p` is one pipeline of commands (no `&&`, `||`, group or value pipe), like a background statement.
 
-`![L]` is the delimited form of `$ L`. Like `$(…)` it may hold several lists separated by `;` or newlines (`![-o make; make test]`): they run in turn, a capture covers all of them, and the value is the `Result` of the last. Where an open form is not allowed (an assignment value, inside brackets), `![L]` is used:
+`![L]` is the delimited form of `$ L`. Like `$(…)` it may hold several lists separated by `;` or newlines (`![make; make test |-o]`): they run in turn, a capture covers all of them, and the value is the `Result` of the last. Where an open form is not allowed (an assignment value, inside brackets), `![L]` is used:
 
     if $ git diff --quiet: print("clean")
     ok = ![git diff --quiet]
@@ -308,27 +308,27 @@ A `Job` is not a `Result`: its truth value and the `Result` attributes (`.return
 
 ### Capture flags
 
-A word made of `-` and letters, written right after the opening bracket of `$(`, `![` or `!(`, says which streams are captured. `o` is stdout and `e` stderr. A lowercase letter adds the stream to the form's default, an uppercase one removes it.
+A word made of `-` and letters, written after a `|` and last in `$(…)`, `![…]` or `!(…)`, says which streams are captured; blanks may surround it (`$(ls |-e)`, `$(ls | -e )`). It covers every list of the form. `o` is stdout and `e` stderr. A lowercase letter adds the stream to the form's default, an uppercase one removes it.
 
 - `$(…)`: stdout by default
-  - `$(-e L)`: stdout and stderr in one text, in the order written
-  - `$(-eO L)`: stderr only
+  - `$(L |-e)`: stdout and stderr in one text, in the order written
+  - `$(L |-eO)`: stderr only
 - `![…]` and `!(…)`: nothing by default
   - `-o`: stdout into `.out`; `-e`: stderr into `.err`; `-oe`: both, separately
 
-A flag that changes nothing (`$(-o …)`, `![-O …]`), one that leaves `$(…)` with nothing to capture (`$(-O …)`) and any other letter are errors; the other letters are kept for later variants. A command name never starts with `-`, so the flag word takes nothing that works.
+A flag that changes nothing (`$(… |-o)`, `![… |-O]`), one that leaves `$(…)` with nothing to capture (`$(… |-O)`) and any other letter are errors; the other letters are kept for later variants. After a `|`, an unquoted `-` and letters is always the flag word, and an error anywhere but last in one of the three forms (`$(a |-e b)`, `ls |-e`, `${ ls |-e }`): a command of that name is quoted (`$(a |'-e')`). `$(-e L)`, xoxo's former spelling, is an error with a hint.
 
 The behaviour of a form does not depend on the command: `![vim f]` and `!(fzf)` capture nothing, so interactive programs keep the terminal. A stream not captured goes to the current destination (stdout) or is inherited (stderr).
 
-A capture covers what every command of the list writes to that stream: in `![-e a | b]` the stderr of `a` and `b` is captured, whereas `a | b 2> f` redirects only that of `b`.
+A capture covers what every command of the list writes to that stream: in `![a | b |-e]` the stderr of `a` and `b` is captured, whereas `a | b 2> f` redirects only that of `b`.
 
-Reading `.out` or `.err` of a `Result` that did not capture that stream is an error whose hint gives the flag (`![-o …]`); it is not `None`. A xonsh user who writes `![cmd].out` is told, rather than handed `None`.
+Reading `.out` or `.err` of a `Result` that did not capture that stream is an error whose hint gives the flag (`![… |-o]`); it is not `None`. A xonsh user who writes `![cmd].out` is told, rather than handed `None`.
 
-    r = ![-oe make -j8]
+    r = ![make -j8 |-oe]
     if not r: print(r.err)
-    log = $(-e make -j8)
-    n = ![-e make -j8].err.splitlines() |> len
-    j = !(-o pytest -x)
+    log = $(make -j8 |-e)
+    n = ![make -j8 |-e].err.splitlines() |> len
+    j = !(pytest -x |-o)
 
 ### Subshells
 
@@ -486,7 +486,7 @@ A **list alias** (`aliases["ll"] = ["ls", "-la"]`) is a command alias whose word
 
 A function alias (`aliases["f"] = f`, `@aliases.register("f")`) follows xonsh's protocol: `f` takes any of `args`, `stdin`, `stdout`, `stderr`, `spec`, `stack`, … and returns `None`, a status, a string for stdout, or `(out, err[, status])`.
 
-When the command is the whole pipeline (`f a`, `f > log`, `$(f)`, `![-o f]`, `x |$ f`), `f` is called in the current context like a group. Its `print`, its commands and the programs they start have the destination and the terminal. `stdout` and `stderr` are `sys.stdout` and `sys.stderr`, `stdin` is `sys.stdin` when the command's stdin is redirected (else `None`), `spec` and `stack` are `None`, and an exception propagates as from a call.
+When the command is the whole pipeline (`f a`, `f > log`, `$(f)`, `![f |-o]`, `x |$ f`), `f` is called in the current context like a group. Its `print`, its commands and the programs they start have the destination and the terminal. `stdout` and `stderr` are `sys.stdout` and `sys.stderr`, `stdin` is `sys.stdin` when the command's stdin is redirected (else `None`), `spec` and `stack` are `None`, and an exception propagates as from a call.
 
 As a stage of a pipeline, in `!(…)` or with `&`, it runs in xonsh's thread with the stage's streams as `stdin`/`stdout`/`stderr`. The commands it runs inherit the shell's streams, not the stage's. An exception is reported and gives status 1.
 
@@ -598,7 +598,7 @@ An occurrence of `it` is free when it is not bound inside the function side by a
     curl -s $API/items |> json.loads |> it["items"][:3]
     jq '.[] | .name' <| json.dumps(rows)
     @ rows |> json.dumps |$ jq '.[] | .name' |> .splitlines()
-    ![-e make -j8] |> .err.splitlines() |> len
+    ![make -j8 |-e] |> .err.splitlines() |> len
 
 A P stage stops before a comparison, `not`, `and`, `or`, `if … else` and lambda: `ls |> len > 3` is `(ls |> len) > 3`. A stage that needs one of these is parenthesized: `x |> (it if it else [])`.
 
@@ -713,7 +713,7 @@ Inside `"…"` a value is one piece of text and a list is an error.
 Decoded as UTF-8, with undecodable bytes kept as surrogate escapes; all trailing newlines are removed. The `.out` and `.err` of a `Result` are decoded the same way but not stripped.
 
     x = $(echo a; echo b)     # 'a\nb'
-    r = ![-o echo a]
+    r = ![echo a |-o]
     r.out                     # 'a\n'
 
 ### Python value to stdin

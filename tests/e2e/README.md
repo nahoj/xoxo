@@ -31,7 +31,7 @@ Each gives the keys, then what to see.
 
 5. **Tab with carapace** (if `carapace` is installed): `git checkout ` Tab shows branches; `ls -` Tab shows options. Without it: no error, paths only.
 
-6. **Capture flags.** `x = $(-` Tab offers `e` and `O` only; `![-oe` Tab offers nothing.
+6. **Capture flags.** `x = $(ls |-` Tab offers `e` and `O` only; `![make |-oe` Tab offers nothing.
 
 7. **Auto-suggest and ^R.** Run `echo hello` and `echo other`. At the prompt type `ec`: a grey `ho other` follows; ArrowRight accepts it. Ctrl+u, then Ctrl+r and `hel`: `echo hello` is found; Enter runs it at once. Ctrl+u, `ec`, Alt+ArrowRight: `echo ` is taken (one word of the suggestion); Ctrl+u, `ec`, ArrowUp: the last `echo` entry, not the last entry.
 

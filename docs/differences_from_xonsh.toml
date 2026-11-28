@@ -97,9 +97,9 @@ status = "mvp"
 domain = "modes"
 topic = "Explicit forms"
 xonsh = "`$(…)` `!(…)` `$[…]` `![…]` `@(…)` `@$(…)` `${…}`"
-xoxo = "`$(…)` `![…]` `!(…)` `@(…)`, with capture flags (`$(-e …)`, `![-o …]`); `${ L }` (bash 5.3's capture without subshell); open forms `$ L` and `@ X` (no closing bracket; only where nothing can follow, language reference, Where things end)"
+xoxo = "`$(…)` `![…]` `!(…)` `@(…)`, with capture flags (`$(… |-e)`, `![… |-o]`); `${ L }` (bash 5.3's capture without subshell); open forms `$ L` and `@ X` (no closing bracket; only where nothing can follow, language reference, Where things end)"
 reasons = ["intent"]
-decisions = []
+decisions = [158]
 status = "mvp"
 
 [[row]]
@@ -142,10 +142,10 @@ unlearn = true
 [[row]]
 domain = "running"
 xonsh = "`!(cmd).out`, `![cmd].out`"
-xoxo = "`![-o cmd].out`"
+xoxo = "`![cmd |-o].out`"
 notes = "`![…]` and `!(…)` capture nothing unless a flag asks (`-o`, `-e`, `-oe`); reading `.out` then is an error with the hint. `!(…)` is a running `Job`."
 reasons = ["robustness"]
-decisions = [57]
+decisions = [57, 158]
 status = "mvp"
 unlearn = true
 
@@ -181,19 +181,19 @@ status = "mvp"
 domain = "running"
 topic = "run, capture stdout and stderr into an object"
 xonsh = "`!(cmd)`"
-xoxo = "`![-oe cmd]` (`-o` stdout only, `-e` stderr only)"
+xoxo = "`![cmd |-oe]` (`-o` stdout only, `-e` stderr only)"
 notes = "xoxo captures only what flags ask, whatever the command (language reference, Capture flags): no threadable guessing, no `@thread`/`@unthread`."
 reasons = ["intent", "robustness"]
-decisions = []
+decisions = [158]
 status = "mvp"
 
 [[row]]
 domain = "running"
 topic = "capture stdout and stderr as one text"
 xonsh = "`$(cmd 2>&1)`"
-xoxo = "`$(-e cmd)`; stderr only: `$(-eO cmd)`"
+xoxo = "`$(cmd |-e)`; stderr only: `$(cmd |-eO)`"
 reasons = ["simplicity"]
-decisions = []
+decisions = [158]
 status = "mvp"
 
 [[row]]

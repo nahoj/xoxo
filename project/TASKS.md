@@ -7,7 +7,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 ## State
 
 - [x] T28.1 Capture flags at the end of the form: syntax, completion, tests (decision 158)
-- [ ] T28.2 Capture flags at the end of the form: docs (decision 158)
+- [x] T28.2 Capture flags at the end of the form: docs (decision 158)
 
 
 ## Conventions for implementers
