@@ -190,15 +190,15 @@ The Python interpreter xoxo runs on, and its `pip`.
 
 Commands that are built into bash that xoxo runs from the `$PATH` (unless they are redefined). See `man <command>` for each.
 
-- `[`
-- `echo`
-- `false`
-- `kill` - takes process ids only: `kill %1` fails. `os.kill(pid, signal.SIGTERM)` is Python's.
-- `printf`
-- `pwd` - prints the physical directory by default, where bash's prints the logical one: in a symlinked directory `pwd` gives the target, `pwd -L` and `$PWD` the link.
-- `test`
-- `time`
-- `true`
+- [\[](https://man.archlinux.org/man/test.1)
+- [echo](https://man.archlinux.org/man/echo.1)
+- [false](https://man.archlinux.org/man/false.1)
+- [kill](https://man.archlinux.org/man/kill.1) - takes process ids only: `kill %1` fails. `os.kill(pid, signal.SIGTERM)` is Python's.
+- [printf](https://man.archlinux.org/man/printf.1)
+- [pwd](https://man.archlinux.org/man/pwd.1) - prints the physical directory by default, where bash's prints the logical one: in a symlinked directory `pwd` gives the target, `pwd -L` and `$PWD` the link.
+- [test](https://man.archlinux.org/man/test.1)
+- [time](https://man.archlinux.org/man/time.1)
+- [true](https://man.archlinux.org/man/true.1)
 
 
 ## Bash builtins absent from xoxo
