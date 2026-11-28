@@ -1,0 +1,21 @@
+.github/workflows/test.yml
+  s_04b0a4db355716::t_ea6d946486cf31 39-47,50-65,67
+  s_04b0a4db355716::t_fc25d212a55525 20-21
+  s_04b0a4db355716::t_78f27a6eaa6298 10-13,26,34,38,48-49,66,68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bf32cc141d1dfdb4106e9b7d1e18b2e1e7398033",
+  "prompts": {},
+  "sessions": {
+    "s_04b0a4db355716": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d3652d45-d27f-4d2c-a5c5-b3cc14e629f6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
