@@ -1,0 +1,30 @@
+README.md
+  h_37cf0ca79efab3 1,22-68,70,72,74,76,83,87
+docs/config.md
+  h_37cf0ca79efab3 66
+docs/differences_from_bash.md
+  h_37cf0ca79efab3 149
+docs/index.md
+  h_37cf0ca79efab3 1-31
+docs/interactive.md
+  h_37cf0ca79efab3 3,88,93
+docs/language_reference.md
+  h_37cf0ca79efab3 3
+project/architecture/decisions.md
+  h_37cf0ca79efab3 67,75,91,99,107,123,131,155,179,203,211,219,235,251,267,275,283,307,339,347,371,387,403,411,419,427,435,443,451,459,469,485,501,517,549,557,573,597,637,741,749,757,765,805,813,829,837,845,853,885,893,901,925,941,957,1139,1177
+tests/e2e/README.md
+  h_37cf0ca79efab3 71
+tests/test_docs.py
+  h_37cf0ca79efab3 176,218,220-221,224
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4c09dd9b0e73dbee7777cfe1dbbfa7a6bcee84fd",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
