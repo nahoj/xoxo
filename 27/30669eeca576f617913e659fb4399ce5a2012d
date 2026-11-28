@@ -1,0 +1,27 @@
+.claude/workflows/xoxo-milestones.js
+  s_1fe625e7b68ea2::t_f228e825d23db5 281-282
+  s_1fe625e7b68ea2::t_71d13abd147ff2 69-70,280
+  s_1fe625e7b68ea2::t_4986de57b436ff 237-238,245,263,283-286,311,313,318,347
+project/architecture/decisions.md
+  s_1fe625e7b68ea2::t_4986de57b436ff 7-8,1270
+  s_1fe625e7b68ea2::t_770ce16fe446c0 1298-1300,1306,1308
+AGENTS.md
+  s_1fe625e7b68ea2::t_71d13abd147ff2 18
+  s_1fe625e7b68ea2::t_4986de57b436ff 27-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2730669eeca576f617913e659fb4399ce5a2012d",
+  "prompts": {},
+  "sessions": {
+    "s_1fe625e7b68ea2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f978020d-cd7e-41f8-a4c4-556994dad20f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
