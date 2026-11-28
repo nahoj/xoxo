@@ -1,0 +1,14 @@
+.github/workflows/test.yml
+  h_37cf0ca79efab3 55-56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d8652a2a6423577e9597a8e0573c2096a97e71d9",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
