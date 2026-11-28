@@ -6,7 +6,6 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-- M28 (capture flags at the end of the form, decision 158) done and reviewed; its tasks' texts: `git show 30e7b00:project/TASKS.md`.
 
 
 ## Conventions for implementers
@@ -27,3 +26,23 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 - **Parallel tests.** Parametrize ids must not depend on the hash seed (no `repr` of a set: sort it), or xdist's workers collect different tests. A test that fails only under `-n` is fixed; if it cannot be, pin it with `@pytest.mark.xdist_group("name")` and write the reason next to it (the config would need `--dist loadgroup`).
 - **Flaky tests.** A fix for a flaky row is checked by running that row (or its file) in a loop under load, for example `for i in $(seq 20); do uv run tools/test.py -n auto tests/…::row || break; done` with a full `tools/test.py -n auto` started beside it. Repeated full runs on a quiet machine are not an exit criterion: M19's sixteen found nothing, while M18's failure showed only under a load of 16–18 (PO, 2026-11-22). Otherwise one full run, plus the warnings summary check, is enough.
 - **Tests first-class.** Table-driven, one row per behavior (`.xo` case files and tables: `tests/xocases.py`, `project/skills/xoxo-testing`). No test may touch the user's xonsh or xoxo configuration: the autouse session fixture `isolated_home` sets `HOME`, `XONSH_*` and `XDG_*` to a temp dir for every test and every process a test starts, and a session check fails the run if the real home's xoxo directories changed.
+
+
+## To do
+
+
+set -/+o  same as  shopt -s/-u
+set -/+x  same as  trace on/off (no xtrace opt)
+
+
+right prompt (Starship's with my config)
+
+
+all agent-proposed.md's "Polish candidates" except "Don't do for now"
+
+
+**Highlighting**: mark a command name that does not exist (fish's red), from the completion index when it is warm (runtime state, so not one of the lexical classes).
+
+
+$[ like xonsh if not esp complex - run U code that is not locally captured and cannot be captured by calling code
+
