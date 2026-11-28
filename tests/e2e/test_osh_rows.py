@@ -41,8 +41,9 @@ ROWS = [
     ("echo $((cd /tmp && pwd))", "", 1, "`$((…))` is bash's arithmetic"),
     ("echo $( (echo hi) )", "hi\n", 0, ""),
     ("((true || false) && true); echo $?", "0\n", 0, ""),
-    # no lastpipe, no `read`: the last stage in the shell is `|>`
-    ("echo hi | read x", "", 127, "read: command not found"),
+    # no lastpipe, no `mapfile` (`read` is a program on macOS): the last stage in the
+    # shell is `|>`
+    ("echo hi | mapfile x", "", 127, "mapfile: command not found"),
     ("x = $(echo hi)\n@ print(x)", "hi\n", 0, ""),
     # brace expansion follows bash, not OSH's all-or-nothing (an unescaped unmatched
     # `{` is an error since 2026-11-22: brackets match in U)

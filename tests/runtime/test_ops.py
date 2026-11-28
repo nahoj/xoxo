@@ -1324,6 +1324,17 @@ def test_status_text(code: int, text: str) -> None:
     assert status_text(code) == text
 
 
+def test_status_text_drops_the_number_macos_adds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import signal
+
+    from xoxo.runtime.jobs import status_text
+
+    monkeypatch.setattr(signal, "strsignal", lambda n: f"Killed: {n}")
+    assert status_text(137) == "Killed"
+
+
 # --- command not found: where the line goes ----------------------------
 
 LINE = "xoxo: nosuch: command not found\n"

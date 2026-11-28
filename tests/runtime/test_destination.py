@@ -133,7 +133,7 @@ def test_a_target_that_cannot_be_opened_restores_what_was_swapped(
 
 def test_no_descriptor_leaks(tmp_path: Path) -> None:
     def open_descriptors() -> int:
-        return len(os.listdir("/proc/self/fd"))
+        return len(os.listdir("/dev/fd"))
 
     before = open_descriptors()
     for _ in range(3):
@@ -148,7 +148,7 @@ def test_a_child_inherits_the_swapped_descriptor_but_not_the_saved_one(
     target = tmp_path / "out"
     with destination([w(1, target)]):
         # the child lists its open descriptors: 0, 1, 2 and nothing more
-        sh("ls /proc/self/fd | sort -n | tr '\\n' ' '; echo")
+        sh("ls /dev/fd | sort -n | tr '\\n' ' '; echo")
     assert set(target.read_text().split()) - {"0", "1", "2", "3"} == set()
 
 

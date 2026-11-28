@@ -1,4 +1,5 @@
 import os
+import shutil
 import threading
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
@@ -57,7 +58,7 @@ def test_the_kernel_runs_a_shebang_script(
     """Not xonsh's rewrite: the process keeps the script's name (a terminal tab
     shows it); without `#!`, `sh` runs the file."""
     shebang = tmp_path / "my-script"
-    shebang.write_text("#!/bin/sh -u\ncat /proc/$$/comm\n")
+    shebang.write_text("#!/bin/sh -u\nps -p $$ -o comm= | sed 's|.*/||'\n")
     plain = tmp_path / "plain"
     plain.write_text("echo plain\n")
     for script in (shebang, plain):
@@ -426,8 +427,10 @@ def test_a_stdin_value_through_wc(session: Session) -> None:
     result = o.run([o.cmd(["wc", "-l"])], stdin="a\nb\nc", capture="out")
     assert result.out is not None
     assert result.out.strip() == "3"  # the newline rule: the last line counts
-    assert o.run([o.cmd(["wc", "-c"])], stdin=b"\xff\xfe", capture="out").out == "2\n"
-    assert o.run([o.cmd(["wc", "-l"])], stdin=["x", "y"], capture="out").out == "2\n"
+    out = o.run([o.cmd(["wc", "-c"])], stdin=b"\xff\xfe", capture="out").out
+    assert out is not None and out.strip() == "2"  # macOS pads
+    out = o.run([o.cmd(["wc", "-l"])], stdin=["x", "y"], capture="out").out
+    assert out is not None and out.strip() == "2"
     assert leftovers(session) == []
 
 
@@ -1082,7 +1085,9 @@ def test_what_exists_runs_as_before(
     script.write_text("#!/bin/sh\nexit 7\n")
     script.chmod(0o755)
     assert run(xonsh_session, Command(("cd", "."))) == (0,)  # an alias
-    assert run(xonsh_session, Command(("/bin/true",))) == (0,)  # an absolute path
+    assert run(xonsh_session, Command((shutil.which("true") or "true",))) == (
+        0,
+    )  # an absolute path
     monkeypatch.chdir(tmp_path)
     assert run(xonsh_session, Command(("./xoxo-added-command",))) == (7,)  # ./x
     # a directory added to $PATH during the session

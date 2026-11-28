@@ -29,7 +29,9 @@ def on_a_terminal(call) -> str:  # type: ignore[no-untyped-def]
     master, slave = pty.openpty()
     with os.fdopen(slave, "w") as out:
         call(out)
-    text = os.read(master, 4096).decode()
+        out.flush()
+        # read before the slave closes: macOS drops what is pending then
+        text = os.read(master, 4096).decode()
     os.close(master)
     return text
 

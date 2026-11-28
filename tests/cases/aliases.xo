@@ -121,9 +121,9 @@ aliases["up"] = "cd / && pwd"
 #> /
 #>
 
-# `ls -d x`: no such file
-aliases["up"] = "cd / && ls"
-up -d x 2> /dev/null
+# the status of the last command
+aliases["up"] = "cd / && sh"
+up -c 'exit 2'
 #? 2
 
 # takes no words
@@ -214,12 +214,12 @@ x = $(f | cat)
 
 # function aliases
 
-# the commands it runs follow its redirections (the file's own name)
-def f(args): $ sh -c "readlink /proc/self/fd/1"
+# the commands it runs follow its redirections
+def f(args): $ sh -c "echo inside"
 aliases["f"] = f
 f > o
-basename $(cat o)
-#> o
+cat o
+#> inside
 
 def f(args): return None
 aliases["f"] = f

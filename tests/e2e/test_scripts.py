@@ -29,11 +29,12 @@ def test_run_case(xoxo, case: Case) -> None:  # type: ignore[no-untyped-def]
 
 
 def test_process_name(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
-    show = "sh -c 'cat /proc/$PPID/comm'"
+    show = "sh -c 'ps -p $PPID -o comm= | sed \"s|.*/||\"'"
     script = tmp_path / "a-long-script-name.xo"
     script.write_text(show)
     assert xoxo("-c", show, "name").stdout == "xoxo\n"
-    assert xoxo(str(script)).stdout == "a-long-script-n\n"  # Linux keeps 15 bytes
+    # Linux keeps 15 bytes
+    assert xoxo(str(script)).stdout in {"a-long-script-n\n", "a-long-script-name.xo\n"}
 
 
 def test_home_and_variables(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
@@ -128,7 +129,9 @@ def test_stderr_merged_into_a_pipe(xoxo) -> None:  # type: ignore[no-untyped-def
 
 def test_input_redirections(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
     (tmp_path / "in").write_text("b\na\n")
-    done = xoxo("-c", 'sort < in > sorted; cat sorted; cat <<< "a b"; wc -l < in')
+    done = xoxo(
+        "-c", 'sort < in > sorted; cat sorted; cat <<< "a b"; wc -l < in | tr -d " "'
+    )
     assert (done.stdout, done.returncode) == ("a\nb\na b\n2\n", 0), done.stderr
     done = xoxo("-c", "tr a-z A-Z <<< $HOME/x | tr -d /")
     assert done.stdout.endswith("X\n")
@@ -479,6 +482,7 @@ def test_spec_14_m5_script(xoxo, tmp_path: Path) -> None:  # type: ignore[no-unt
     done = xoxo(str(script), path=bin_dir)
     assert done.returncode == 0, done.stderr
     lines = done.stdout.splitlines()
+    lines = [line.lstrip() for line in lines]  # `wc` pads on macOS
     assert lines[0] == "git commit -m wip 3"
     assert lines[1].endswith("you have 2 items") and lines[1].startswith("Hello ")
     assert lines[2:] == ["1 src/a.py", "clean", "in a block", "42"]
@@ -514,7 +518,7 @@ def test_a_group_runs_in_a_subshell_with_its_redirections(xoxo, tmp_path: Path) 
 
 
 def test_value_pipes_with_real_commands(xoxo) -> None:  # type: ignore[no-untyped-def]
-    assert xoxo("-c", '@ ["a", "b"] |$ wc -l').stdout == "2\n"
+    assert xoxo("-c", '@ ["a", "b"] |$ wc -l').stdout.strip() == "2"
     assert xoxo("-c", "@ 'x y' |$ tr a-z A-Z").stdout == "X Y\n"
     assert xoxo("-c", "tr a-z A-Z <| 'abc'").stdout == "ABC\n"
     assert xoxo("-c", "echo a b |> .split() |$ cat").stdout == "a\nb\n"
@@ -623,7 +627,7 @@ def test_the_runnable_lines_of_spec_14(xoxo, tmp_path: Path) -> None:  # type: i
     script.write_text(EXAMPLES_SCRIPT)
     done = xoxo(str(script), path=bin_dir)
     assert done.returncode == 0, done.stderr
-    lines = done.stdout.splitlines()
+    lines = [line.lstrip() for line in done.stdout.splitlines()]  # `wc` pads on macOS
     listing, rest = lines[:3], lines[3:]
     assert [line.split()[-1] for line in listing] == ["a.pyc", "b.pyc", "x.py"]
     assert rest == [
@@ -681,16 +685,21 @@ def test_exit_in_rc_ends_the_shell_with_its_status(tmp_path: Path) -> None:
         start_new_session=True,
     )
     os.close(slave)
-    assert shell.wait(timeout=60) == 3
     out = b""
-    deadline = time.monotonic() + 10  # never a bare read: it blocks while a child of
-    try:  # the shell still holds the slave
-        while time.monotonic() < deadline and select.select([master], [], [], 0.1)[0]:
-            if not (chunk := os.read(master, 4096)):
+    # Read while the shell runs: macOS drops what is pending once the slave is closed.
+    # Never a bare read: it blocks while a child of the shell still holds the slave.
+    deadline = time.monotonic() + 60
+    try:
+        while time.monotonic() < deadline:
+            if select.select([master], [], [], 0.1)[0]:
+                if not (chunk := os.read(master, 4096)):
+                    break
+                out += chunk
+            elif shell.poll() is not None:
                 break
-            out += chunk
     except OSError:  # EIO: the slave side is closed
         pass
+    assert shell.wait(timeout=60) == 3
     os.close(master)
     assert b"from-rc" in out and b"not-reached" not in out
 
@@ -742,25 +751,42 @@ def test_the_stdin_script_does_not_read_the_rc(xoxo, tmp_path: Path) -> None:  #
 # --- ^C in a script (interim) ---------------------------------------------
 
 
+def process_table() -> list[tuple[int, int, str]]:
+    """(pid, ppid, command name) of every process, from one `ps` (portable: no `/proc`
+    on macOS)."""
+    out = subprocess.run(
+        ["ps", "-A", "-o", "pid=,ppid=,comm="], capture_output=True, text=True
+    ).stdout
+    rows = []
+    for line in out.splitlines():
+        pid, ppid, comm = line.split(None, 2)
+        rows.append((int(pid), int(ppid), Path(comm).name))
+    return rows
+
+
 def wait_for_child(pid: int, program: str) -> int:
     """The pid of the child of ``pid`` that runs ``program``, once it runs (30 s at
-    most). The program is argv[0] of the child: a child that has not exec'd yet has the
-    shell's own command line, which holds the `-c` text. A child may end between the
-    two reads of `/proc` (xonsh runs `uname -p` at startup; `$(echo a)` an `echo`): it
-    is skipped (M8 review: both were the flaky failures of the ^C test)."""
+    most). A child that has not exec'd yet still has the shell's own command name. A
+    child may end before it is looked at (xonsh runs `uname -p` at startup; `$(echo a)`
+    an `echo`): it is just not in the next table (M8 review: both were the flaky
+    failures of the ^C test)."""
     import time
 
-    children = Path(f"/proc/{pid}/task/{pid}/children")
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
-        with contextlib.suppress(OSError):
-            for child in children.read_text().split():
-                with contextlib.suppress(OSError):
-                    argv0 = Path(f"/proc/{child}/cmdline").read_bytes().split(b"\0")[0]
-                    if Path(os.fsdecode(argv0)).name == program:
-                        return int(child)
+        for child, ppid, comm in process_table():
+            if ppid == pid and comm == program:
+                return child
         time.sleep(0.05)
     raise AssertionError(f"no `{program}` child of {pid} after 30 s")
+
+
+def is_running(pid: int) -> bool:
+    """Whether ``pid`` exists and is not a zombie."""
+    state = subprocess.run(
+        ["ps", "-p", str(pid), "-o", "stat="], capture_output=True, text=True
+    ).stdout.strip()
+    return bool(state) and not state.startswith("Z")
 
 
 @pytest.mark.parametrize("how", ["file", "code", "stdin"])
@@ -1012,10 +1038,9 @@ def test_the_repl_hung_up_leaves_no_temp_dir_and_hangs_up_its_jobs(
         assert shell.wait(timeout=30) == -1
         assert list(temp.iterdir()) == []
         deadline = time.monotonic() + 10
-        while Path(f"/proc/{sleeper}").exists() and time.monotonic() < deadline:
+        while is_running(sleeper) and time.monotonic() < deadline:
             time.sleep(0.05)
-        stat = Path(f"/proc/{sleeper}/stat")
-        assert not stat.exists() or " Z " in stat.read_text()  # hung up: gone
+        assert not is_running(sleeper)  # hung up: gone
     finally:
         os.close(master)
         if shell is not None and shell.poll() is None:

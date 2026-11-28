@@ -11,8 +11,11 @@ from xoxo.completion.sources import Sources
 
 @cache
 def _users() -> tuple[tuple[str, str], ...]:
-    """The (name, home) of every user, read once per process."""
-    return tuple((entry.pw_name, entry.pw_dir) for entry in pwd.getpwall())
+    """
+    The (name, home) of every user, read once per process (macOS lists `root` twice).
+    """
+    homes = {entry.pw_name: entry.pw_dir for entry in reversed(pwd.getpwall())}
+    return tuple(reversed(homes.items()))
 
 
 def provide(ctx: User, sources: Sources) -> ProviderResult:

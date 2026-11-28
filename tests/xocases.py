@@ -60,7 +60,8 @@ def run_expectations(stdout: str, status: int) -> str:
     """``stdout`` and ``status`` as the lines of a case file, for a failure to show: the
     actual side can be pasted into the file. Output without a final newline ends in
     ``(no-eol)``."""
-    lines = stdout.split("\n")
+    # `wc` pads its numbers on macOS: blanks around a line do not count
+    lines = [line.strip() for line in stdout.split("\n")]
     if stdout.endswith("\n"):
         lines.pop()
     elif stdout:

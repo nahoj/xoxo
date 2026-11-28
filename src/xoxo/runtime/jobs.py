@@ -26,7 +26,8 @@ def status_text(code: int) -> str:
     if code == 0:
         return "Done"
     if code > 128 and code - 128 in signal.valid_signals():
-        return signal.strsignal(code - 128) or f"Exit {code}"
+        # macOS words it `Killed: 9`: keep what precedes the `:`.
+        return (signal.strsignal(code - 128) or f"Exit {code}").split(":")[0]
     return f"Exit {code}"
 
 
