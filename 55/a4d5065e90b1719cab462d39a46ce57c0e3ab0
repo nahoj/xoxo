@@ -1,23 +1,42 @@
 .claude/workflows/xoxo-milestones.js
   h_37cf0ca79efab3 69-70,237-238,245,263,280-286,301-302,311,313,318,347
+  s_1fe625e7b68ea2::t_f228e825d23db5 281
+  s_1fe625e7b68ea2::t_71d13abd147ff2 69,280
+  s_1fe625e7b68ea2::t_4986de57b436ff 238,245,263,283-286,311,313,318,347
+  s_1fe625e7b68ea2::t_2c59d6039c0b23 301-302
+  s_1fe625e7b68ea2::t_0abbeeabbe5e51 70,237,282
 AGENTS.md
   h_37cf0ca79efab3 3-8,17,24,33-38
+  s_1fe625e7b68ea2::t_71d13abd147ff2 24
+  s_1fe625e7b68ea2::t_4986de57b436ff 34-38
+  s_1fe625e7b68ea2::t_0a39f9aee68c28 7-8
+  s_1fe625e7b68ea2::t_b24df62a9f7d8a 33
+  s_1fe625e7b68ea2::t_0abbeeabbe5e51 3-6,17
 docs/language_reference.md
   h_37cf0ca79efab3 572
+  s_1fe625e7b68ea2::t_0a39f9aee68c28 572
 project/STATUS.md
   h_37cf0ca79efab3 1,5
+  s_6b3ddcb1c4050e::t_3ee8bb876ac7e5 3
+  s_fe1b78a678d6e3::t_996737460bda38 4
 project/TASKS.md
   h_37cf0ca79efab3 9
 project/architecture/decisions.md
   h_37cf0ca79efab3 3,5,9,11,1249,1251,1253,1255,1275-1277,1283-1289,1291,1293
+  s_1fe625e7b68ea2::t_770ce16fe446c0 1275-1277,1283,1285
+  s_1fe625e7b68ea2::t_0abbeeabbe5e51 3,5,9,11
+  s_1fe625e7b68ea2::t_0d32b596b8cd15 1249,1251,1253,1255,1286-1293
 project/backlog/agent-proposed.md
   h_37cf0ca79efab3 14-27
 project/skills/xoxo-review/SKILL.md
   h_37cf0ca79efab3 17
+  s_1fe625e7b68ea2::t_2c59d6039c0b23 17
 src/xoxo/syntax/scan_glob.py
   h_37cf0ca79efab3 23
+  s_1fe625e7b68ea2::t_0a39f9aee68c28 23
 tests/test_docs.py
   h_37cf0ca79efab3 224
+  s_1fe625e7b68ea2::t_b24df62a9f7d8a 224
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -27,6 +46,32 @@ tests/test_docs.py
   "humans": {
     "h_37cf0ca79efab3": {
       "author": "Claude <nahoj@crans.org>"
+    }
+  },
+  "sessions": {
+    "s_1fe625e7b68ea2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f978020d-cd7e-41f8-a4c4-556994dad20f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    },
+    "s_6b3ddcb1c4050e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ab138119-3fac-4a88-95e4-f391d387fc59",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    },
+    "s_fe1b78a678d6e3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22a66538-5702-48c8-8551-a529abf1e914",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
     }
   }
 }
