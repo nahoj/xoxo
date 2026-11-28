@@ -521,7 +521,7 @@ INTERLEAVED = sh("echo a; echo b >&2; echo c")
 
 
 def test_capture_both_keeps_the_order_of_the_writes(session: Session) -> None:
-    """`$(-e L)`: one file, so the interleaving is exact."""
+    """`$(L |-e)`: one file, so the interleaving is exact."""
     o = session.ops
     assert o.capture(lambda: o.run([INTERLEAVED]), streams="both") == "a\nb\nc"
 
@@ -529,7 +529,7 @@ def test_capture_both_keeps_the_order_of_the_writes(session: Session) -> None:
 def test_capture_err_alone_leaves_stdout_to_the_destination(
     session: Session, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    """`$(-eO L)`: stderr is the value; stdout reaches the destination."""
+    """`$(L |-eO)`: stderr is the value; stdout reaches the destination."""
     o = session.ops
     assert o.capture(lambda: o.run([INTERLEAVED]), streams="err") == "b"
     assert capfd.readouterr().out == "a\nc\n"

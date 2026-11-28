@@ -159,7 +159,7 @@ def apply_edit(text: str, edit: tuple[int, int, str]) -> str:
 
 
 @example(  # found by hypothesis; before the fix a look-ahead crossed a newline
-    text="$(-e ls( L )\n  @deco\ndef f(): pass\n)x = $?",
+    text="$(ls( L )\n  @deco\ndef f(): pass\n |-e)x = $?",
     steps=[(0, 0, "ls")],
     cursors=[341, 0, 0, 0, 0, 0],
 )

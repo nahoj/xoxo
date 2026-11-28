@@ -529,9 +529,9 @@ def test_value_pipes_with_real_commands(xoxo) -> None:  # type: ignore[no-untype
 
 def test_capture_forms_with_real_commands(xoxo) -> None:  # type: ignore[no-untyped-def]
     code = (
-        "r = ![-oe sh -c 'echo o; echo e >&2; exit 3']\n"
+        "r = ![sh -c 'echo o; echo e >&2; exit 3' |-oe]\n"
         "@ print(r.returncode, repr(r.out), repr(r.err))\n"
-        "log = $(-e sh -c 'echo a; echo b >&2; echo c')\n"
+        "log = $(sh -c 'echo a; echo b >&2; echo c' |-e)\n"
         "@ print(repr(log))\n"
         "ok = ![true]\n"
         "@ print(bool(ok))\n"
@@ -540,14 +540,14 @@ def test_capture_forms_with_real_commands(xoxo) -> None:  # type: ignore[no-unty
     assert done.stdout == "3 'o\\n' 'e\\n'\n'a\\nb\\nc'\nTrue\n", done.stderr
     done = xoxo("-c", "r = ![echo hi]\n@ print(r.out)")
     assert done.returncode == 1
-    assert "stdout was not captured: write `![-o …]`" in done.stderr
-    done = xoxo("-c", "x = $(-e sh -c 'echo e >&2; exit 2')\necho not-reached")
+    assert "stdout was not captured: write `![… |-o]`" in done.stderr
+    done = xoxo("-c", "x = $(sh -c 'echo e >&2; exit 2' |-e)\necho not-reached")
     assert (done.stdout, done.returncode) == ("", 2)
 
 
 def test_background_jobs_with_real_commands(xoxo) -> None:  # type: ignore[no-untyped-def]
     code = (
-        "j = !(-o sh -c 'sleep 0.1; echo late')\n"
+        "j = !(sh -c 'sleep 0.1; echo late' |-o)\n"
         "@ print(j.done)\n"
         "r = j.wait()\n"
         "@ print(r.returncode, repr(r.out), j.done)\n"
@@ -603,10 +603,10 @@ root = $(cd @(d) && git rev-parse --show-toplevel)
 @ print(root == str(Path.cwd()))
 for f in Path("src").rglob("*.py"): $ wc -l @(f)
 if $ git diff --quiet: print("clean")
-r = ![-oe make -j8]
+r = ![make -j8 |-oe]
 if not r: print(r.err)
 @ print(r.out.strip())
-![-e make -j8].err.splitlines() |> len
+![make -j8 |-e].err.splitlines() |> len
 j = !(make -j8)
 @ print(j.wait().returncode)
 """
@@ -642,8 +642,8 @@ def test_the_runnable_lines_of_spec_14(xoxo, tmp_path: Path) -> None:  # type: i
         "True",
         "0 src/m.py",
         "clean",
-        "make -j8",  # `![-oe …]` printed by the script
-        "make -j8",  # `![-e …]`: stdout is not captured
+        "make -j8",  # `![… |-oe]` printed by the script
+        "make -j8",  # `![… |-e]`: stdout is not captured
         "make -j8",  # the job
         "0",
     ]
@@ -918,8 +918,8 @@ def test_command_not_found_follows_a_stderr_redirection(xoxo) -> None:  # type: 
 
 
 def test_command_not_found_goes_to_the_current_stderr(xoxo) -> None:  # type: ignore[no-untyped-def]
-    """The line is written to fd 2 as it is then: captured by `![-e …]`."""
-    done = xoxo("-c", "r = ![-e nosuch-xoxo]\n@ print(repr(r.err), r.returncode)")
+    """The line is written to fd 2 as it is then: captured by `![… |-e]`."""
+    done = xoxo("-c", "r = ![nosuch-xoxo |-e]\n@ print(repr(r.err), r.returncode)")
     assert (done.stdout, done.stderr) == (
         "'xoxo: nosuch-xoxo: command not found\\n' 127\n",
         "",

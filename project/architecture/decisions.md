@@ -374,7 +374,7 @@ Refs: §3.2, §5.1; `docs/language.md`. By: an agent.
 
 Compile errors "not implemented yet" for what xonsh cannot run: stdout redirected on a command followed by `|`/`|&` (`a > f | b`), stdin redirected after one, one fd redirected twice in a command. A written redirection overrides the wiring of `|&`, captures and stdin values for its fd (`a 2> f |& b` runs).
 
-Why: xonsh refuses them at run time, after earlier statements ran; a static error has carets (principle 5). `2>&1 >/dev/null | b` is `@ $(-eO a) |$ b` (decision 57).
+Why: xonsh refuses them at run time, after earlier statements ran; a static error has carets (principle 5). `2>&1 >/dev/null | b` is `@ $(a |-eO) |$ b` (decisions 57, 158).
 
 Refs: §3.3, §5.4. By: an agent.
 

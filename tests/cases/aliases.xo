@@ -117,7 +117,7 @@ x = $(up)
 #> /
 
 aliases["up"] = "cd / && pwd"
-@ print(![-o up].out)
+@ print(![up |-o].out)
 #> /
 #>
 

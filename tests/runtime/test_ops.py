@@ -955,7 +955,7 @@ def test_feed_passes_the_options_of_run() -> None:
         )  # anything else is an error (language reference, Conversions)
 
 
-# --- `![L]`, `![-oe L]`: result; `$(-e L)`: capture flags --------------------------
+# --- `![L]`, `![L |-oe]`: result; `$(L |-e)`: capture flags --------------------------
 
 
 def echo(o: ops.Ops, *words: str) -> Result:
@@ -998,7 +998,7 @@ def test_a_result_keeps_both_streams_apart() -> None:
 
 
 def test_a_result_of_a_list_holds_the_output_of_every_command() -> None:
-    """`![-o a && b].out`: the commands of the list write to the same capture."""
+    """`![a && b |-o].out`: the commands of the list write to the same capture."""
     _, session = make((0,), (0,), stdout=[b"a\n", b"b\n"])
     o = session.ops
     value = o.result(
@@ -1009,7 +1009,7 @@ def test_a_result_of_a_list_holds_the_output_of_every_command() -> None:
 
 
 def test_a_result_of_lists_runs_them_in_turn_and_is_the_last_one() -> None:
-    """`![-o a; b]`: the capture covers both lists; the status is the last one's."""
+    """`![a; b |-o]`: the capture covers both lists; the status is the last one's."""
     _, session = make((3,), (0,), stdout=[b"a\n", b"b\n"])
     o = session.ops
     value = o.result(
@@ -1048,9 +1048,9 @@ def test_a_result_without_the_flag_says_which_one_to_write() -> None:
     o = session.ops
     value = o.result(lambda: echo(o, "hi"))
     assert isinstance(value, Result)
-    with pytest.raises(NotCapturedError, match=r"!\[-o …\]"):
+    with pytest.raises(NotCapturedError, match=r"!\[… \|-o\]"):
         _ = value.out
-    with pytest.raises(NotCapturedError, match=r"!\[-e …\]"):
+    with pytest.raises(NotCapturedError, match=r"!\[… \|-e\]"):
         _ = value.err
 
 
@@ -1076,7 +1076,7 @@ def test_temp_files_of_a_result_are_removed() -> None:
 def test_capture_err_alone_leaves_stdout_to_the_destination(
     capfd: pytest.CaptureFixture[str],
 ) -> None:
-    """`$(-eO L)`: stderr is the value, stdout goes where it would have gone."""
+    """`$(L |-eO)`: stderr is the value, stdout goes where it would have gone."""
     _, session = make((0,), stdout=[b"out\n"], stderr=[b"err\n"])
     o = session.ops
     text = o.capture(lambda: echo(o, "x"), streams="err")

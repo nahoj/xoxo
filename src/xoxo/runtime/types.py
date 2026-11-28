@@ -68,14 +68,14 @@ class Result:
     def out(self) -> str:
         """The captured stdout; an error when it was not captured."""
         if self._stdout is None:
-            raise NotCapturedError("stdout was not captured: write `![-o …]`")
+            raise NotCapturedError("stdout was not captured: write `![… |-o]`")
         return self._stdout
 
     @property
     def err(self) -> str:
         """The captured stderr; an error when it was not captured."""
         if self._stderr is None:
-            raise NotCapturedError("stderr was not captured: write `![-e …]`")
+            raise NotCapturedError("stderr was not captured: write `![… |-e]`")
         return self._stderr
 
     def __bool__(self) -> bool:

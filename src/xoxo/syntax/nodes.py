@@ -255,7 +255,7 @@ NO_STREAMS: Streams = frozenset()
 
 @dataclass(frozen=True, slots=True)
 class Capture:
-    """`$(L)` or `$(-e L)`, in a word (``in_dq`` says whether inside double quotes) or
+    """`$(L)` or `$(L |-e)`, in a word (``in_dq`` says whether inside double quotes) or
     in P. Without flags it captures stdout. `${ L }` when not ``subshell``: the lists
     run in the current context."""
 
@@ -290,7 +290,7 @@ WordPart = Lit | Var | Status | Capture | PySubst | Brace
 
 @dataclass(frozen=True, slots=True)
 class ResultForm:
-    """`![L]`, `![A; B]` or `![-oe L]`: lists run in turn, the value is the last
+    """`![L]`, `![A; B]` or `![L |-oe]`: lists run in turn, the value is the last
     one's; it captures nothing without flags."""
 
     span: Span
@@ -300,7 +300,7 @@ class ResultForm:
 
 @dataclass(frozen=True, slots=True)
 class JobForm:
-    """`!(p)` or `!(-o p)`: one pipeline of commands, started and not waited for."""
+    """`!(p)` or `!(p |-o)`: one pipeline of commands, started and not waited for."""
 
     span: Span
     pipeline: UPipeline

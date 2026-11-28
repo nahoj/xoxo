@@ -504,7 +504,7 @@ def test_a_group_and_a_job_at_the_prompt(
     shell, pipe = repl
     pipe.send_text(
         f"(echo a; sh -c 'echo b >&2') &> /dev/null{ENTER}"
-        f"j = !(-o echo job){ENTER}@ j.wait().out{ENTER}{CTRL_D}"
+        f"j = !(echo job |-o){ENTER}@ j.wait().out{ENTER}{CTRL_D}"
     )
     shell.run()
     assert capfd.readouterr().out == "'job\\n'\n"

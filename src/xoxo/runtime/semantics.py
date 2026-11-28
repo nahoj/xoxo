@@ -131,7 +131,7 @@ def capture(
     streams: Literal["out", "err", "both"],
     subshell: bool,
 ) -> str:
-    """`$(L)`, `$(A; B)`, `$(-e L)`: what the lists write, as text (language reference,
+    """`$(L)`, `$(A; B)`, `$(L |-e)`: what the lists write, as text (language reference,
     Running and capturing).
 
     The thunks run in turn in a subshell whose ``streams`` go to a temp file: one
@@ -163,7 +163,7 @@ def capture(
 
 
 def result(session: "Session", thunks: Sequence[Thunk], capture: Capture) -> object:
-    """`![L]`, `![A; B]`, `![-oe L]`: the lists in turn, and the ``Result`` of the
+    """`![L]`, `![A; B]`, `![L |-oe]`: the lists in turn, and the ``Result`` of the
     last; it never raises on failure.
 
     Not a subshell: a `cd` inside stays. With ``capture``, the streams go to

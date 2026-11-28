@@ -65,7 +65,7 @@ x = $(false)
 # the `try` ended normally, a P statement: `$?` is reset (T21.11)
 import subprocess
 try:
-    x = $(-e sh -c 'echo x; exit 3')
+    x = $(sh -c 'echo x; exit 3' |-e)
 except subprocess.CalledProcessError as e:
     print(e.returncode, e.cmd, e.output, $LAST_RETURN_CODE)
 #> 3 sh -c 'echo x; exit 3' x
@@ -101,9 +101,15 @@ x = (
 echo $LAST_RETURN_CODE
 #> 1
 
+# the flags end the form and cover every list of it
+@ print(repr($(sh -c 'echo a; echo b >&2' |-e)))
+@ print(repr(![echo a; echo b |-o].out))
+#> 'a\nb'
+#> 'a\nb\n'
+
 # the last command's status; several commands, over lines
-r = ![-o echo a; false
-  echo b]
+r = ![echo a; false
+  echo b |-o]
 @ print(repr(r.out), r.returncode)
 #> 'a\nb\n' 0
 

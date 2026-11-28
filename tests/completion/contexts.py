@@ -211,17 +211,23 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("err", f"echo ![ls].{CURSOR}", nothing("`![…]` and `!(…)` are not words")),
     ("err", f"echo print($(ls).{CURSOR}", nothing("`(` inside a word")),
     ("err", f"ls (x) fo{CURSOR}", arg("ls", sub("(x)"), "fo", prefix="fo")),
-    ("cf", f"x = $(-{CURSOR}", flags()),
-    ("cf", f"echo $(-{CURSOR}", flags()),
-    ("cf", f"x = $(-e{CURSOR}", flags("$(", "e")),
-    ("cf", f"x = ![-{CURSOR}", flags("![")),
-    ("cf", f"![-o{CURSOR}", flags("![", "o")),
-    ("cf", f"![-oe{CURSOR}", flags("![", "oe")),
-    ("cf", f"x = !(-{CURSOR}", flags("!(")),
-    ("cf", f"x = ![-o {CURSOR}", name("", start=False)),  # commands, after the flag word
-    ("cf", f"x = $(-eO ls {CURSOR}", arg("ls", "")),
-    ("cf", f"x = $(a -{CURSOR}", arg("a", "-", prefix="-")),  # not right after the opener
-    ("cf", f"x = $( -{CURSOR}", name("-")),  # a space first: a command
+    ("cf", f"x = $(ls |-{CURSOR}", flags()),
+    ("cf", f"x = $(ls | -{CURSOR}", flags()),
+    ("cf", f"echo $(ls |-{CURSOR}", flags()),
+    ("cf", f"x = $(ls |-e{CURSOR}", flags("$(", "e")),
+    ("cf", f"x = ![make |-{CURSOR}", flags("![")),
+    ("cf", f"![make |-o{CURSOR}", flags("![", "o")),
+    ("cf", f"![make |-oe{CURSOR}", flags("![", "oe")),
+    ("cf", f"x = !(make |-{CURSOR}", flags("!(")),
+    ("cf", f"x = $(ls |$ cat |-{CURSOR}", flags()),  # the pipeline after `|$ `
+    ("cf", f"x = $(ls |-e {CURSOR}", nothing("only the closer may follow the capture flags")),
+    ("cf", f"x = ![make |-o {CURSOR}", nothing("only the closer may follow the capture flags")),
+    ("cf", f"x = $(-{CURSOR}", name("-")),  # right after the opener: a command
+    ("cf", f"x = $( -{CURSOR}", name("-")),
+    ("cf", f"x = $(a -{CURSOR}", arg("a", "-", prefix="-")),  # not after a `|`
+    ("cf", f"x = $(a |&-{CURSOR}", name("-")),  # `|&` has no flags
+    ("cf", f"x = $( (ls |-{CURSOR}", name("-")),  # not the end of the form
+    ("cf", f"ls |-{CURSOR}", name("-")),  # not in a form
     ("19", f"ls > ou{CURSOR}", redir("ou")),
     ("19", f"ls 2>> {CURSOR}", redir("")),
     ("19", f"cat < {CURSOR}", redir("")),
@@ -346,7 +352,7 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("40", f"for f in files: $ wc -l @(f{CURSOR}", names("f")),
     ("42", f"make && @ noti{CURSOR}", names("noti")),
     ("43", f"if found && si{CURSOR}", nothing("`&&` is only valid in a Unix list")),
-    ("29", f"@ ![-e make].e{CURSOR}", typed(Result, "e")),
+    ("29", f"@ ![make |-e].e{CURSOR}", typed(Result, "e")),
     ("47", f"@ $?.{CURSOR}", typed(Result)),
     ("47", f"x = $?.r{CURSOR}", typed(Result, "r")),
     ("54", f"@ $?.pi{CURSOR}", typed(Result, "pi")),
@@ -417,9 +423,9 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("-", f"x = ${{ ls }}.sp{CURSOR}", typed(str, "sp")),
     ("-", f"x = ![make].{CURSOR}", typed(Result)),
     ("-", f"@ ![ls].{CURSOR}", typed(Result)),
-    ("-", f"@ ![-e ls].er{CURSOR}", typed(Result, "er")),
+    ("-", f"@ ![ls |-e].er{CURSOR}", typed(Result, "er")),
     ("-", f"@ !(ls).{CURSOR}", typed(Job)),
-    ("-", f"@ !(-o ls).wa{CURSOR}", typed(Job, "wa")),
+    ("-", f"@ !(ls |-o).wa{CURSOR}", typed(Job, "wa")),
     ("-", f"![ls].{CURSOR}", typed(Result)),  # a statement that starts with `![` is P
     ("-", f"x = ![make $(a)].o{CURSOR}", typed(Result, "o")),
     # `@.` is xoxo's session object: its three names, then what each one is

@@ -1,4 +1,4 @@
-"""The capture flags after `$(`, `![` and `!(` (language reference, Capture flags)."""
+"""The capture flags that end `$(`, `![` and `!(` (language reference)."""
 
 from xoxo.completion.contexts import CaptureFlags
 from xoxo.completion.results import Candidate, ProviderResult

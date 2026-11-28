@@ -63,11 +63,11 @@ LISTS = [
      "x = O.capture(lambda: O.run([O.cmd(['cd', '/tmp'])]) and O.run([O.cmd(['pwd'])]))"),
     ("r = ![a || b]",
      "r = O.result(lambda: O.run([O.cmd(['a'])]) or O.run([O.cmd(['b'])]))"),
-    ("log = $(-e make)",
+    ("log = $(make |-e)",
      "log = O.capture(lambda: O.run([O.cmd(['make'])]), streams='both')"),
-    ("log = $(-eO make)",
+    ("log = $(make |-eO)",
      "log = O.capture(lambda: O.run([O.cmd(['make'])]), streams='err')"),
-    ("echo $(-e make)",
+    ("echo $(make |-e)",
      "O.run([O.cmd(['echo', O.word(('value', O.capture(lambda: O.run([O.cmd(['make'])]),"
      " streams='both')))])])"),
     ("make &", "O.start([O.cmd(['make'])], announce=True)"),
@@ -76,15 +76,15 @@ LISTS = [
      " announce=True)"),
     ("$ make &", "O.start([O.cmd(['make'])], announce=True)"),
     ("j = !(sleep 1)", "j = O.start([O.cmd(['sleep', '1'])])"),
-    ("j = !(-oe make)", "j = O.start([O.cmd(['make'])], capture='both')"),
-    ("j = !(-o make)", "j = O.start([O.cmd(['make'])], capture='out')"),
+    ("j = !(make |-oe)", "j = O.start([O.cmd(['make'])], capture='both')"),
+    ("j = !(make |-o)", "j = O.start([O.cmd(['make'])], capture='out')"),
     ("j = !(a | b > f)",
      "j = O.start([O.cmd(['a']), O.cmd(['b'], redirects=[O.redir(1, '>', 'f')])],"
      " joins=('|',))"),
     ("!(make).wait()", "O.display(O.start([O.cmd(['make'])]).wait())"),
-    ("r = ![-o make]", "r = O.result(lambda: O.run([O.cmd(['make'])]), capture='out')"),
-    ("r = ![-e make]", "r = O.result(lambda: O.run([O.cmd(['make'])]), capture='err')"),
-    ("r = ![-oe a && b]",
+    ("r = ![make |-o]", "r = O.result(lambda: O.run([O.cmd(['make'])]), capture='out')"),
+    ("r = ![make |-e]", "r = O.result(lambda: O.run([O.cmd(['make'])]), capture='err')"),
+    ("r = ![a && b |-oe]",
      "r = O.result(lambda: O.run([O.cmd(['a'])]) and O.run([O.cmd(['b'])]), capture='both')"),
     ("if $ a && b: x()",
      "if O.run([O.cmd(['a'])]) and O.run([O.cmd(['b'])]):\n    x()"),
@@ -274,7 +274,7 @@ def test_effect_and_display_rules(
 BARE_CAPTURES = [
     "if True:\n    $(ls)",
     "try: $(false)\nexcept E: pass",
-    "if a:\n    $(-e ls)",
+    "if a:\n    $(ls |-e)",
 ]
 SCRIPT_CAPTURES = ["@ $(ls)"]  # refused in a script, shown at the prompt
 
@@ -758,10 +758,10 @@ LOWERED_IN_M6 = {
     "@ rows |> json.dumps |$ jq '.[] | .name'": (
         "O.feed(json.dumps(rows), [O.cmd(['jq', '.[] | .name'])])"
     ),
-    "r = ![-oe make -j8]": (
+    "r = ![make -j8 |-oe]": (
         "r = O.result(lambda: O.run([O.cmd(['make', '-j8'])]), capture='both')"
     ),
-    "![-e make -j8].err.splitlines() |> len": (
+    "![make -j8 |-e].err.splitlines() |> len": (
         "O.display(len(O.result(lambda: O.run([O.cmd(['make', '-j8'])]),"
         " capture='err').err.splitlines()))"
     ),
@@ -889,7 +889,7 @@ A96 = [
      "    O.check(O.run([O.cmd(['wc', '-l', O.word(('value', f))])]))", True),
     ('if $ git diff --quiet: print("clean")',
      "if O.run([O.cmd(['git', 'diff', '--quiet'])]):\n    print('clean')", True),
-    ("r = ![-oe make -j8]",
+    ("r = ![make -j8 |-oe]",
      "r = O.result(lambda: O.run([O.cmd(['make', '-j8'])]), capture='both')", True),
     ("j = !(make -j8)", "j = O.start([O.cmd(['make', '-j8'])])", True),
     ("ls -la |> .splitlines() |> len",
@@ -931,10 +931,10 @@ FAILURES = [
     ("false || @ 1", [(1,)], False, False),  # a tail
     ("! true", [(0,)], False, False),  # `! p`
     ("x = ![false]", [(1,)], False, False),  # a Result never raises
-    ("x = ![-e false]", [(1,)], False, False),
+    ("x = ![false |-e]", [(1,)], False, False),
     ("j = !(false)\n@ j.wait()", [(1,)], False, False),  # nor a job after wait
     ("x = $(false)", [(1,)], True, True),  # a value that failed
-    ("x = $(-e false)", [(1,)], True, True),
+    ("x = $(false |-e)", [(1,)], True, True),
     ("if $ false: pass", [(1,)], False, False),  # `$ L` as a value
     ("(false; true)", [(1,), (0,)], False, True),  # the lists of a group
     ("(true; false)", [(0,), (1,)], False, True),
@@ -1025,8 +1025,8 @@ REDIRECTION_FRAGMENTS = [
     "![",
     "!(",
     "]",
-    "$(-e ",
-    "![-o ",
+    " |-e",
+    " |-o",
 ]
 
 
@@ -1054,7 +1054,7 @@ def test_compiling_raises_nothing_but_syntax_errors(text: str) -> None:
 def test_a_result_form_holds_the_streams_that_the_flags_ask_for() -> None:
     backend = FakeBackend([(0,), (0,), (0,)], stdout=[b"hi\n", b"a\n", b"b\n"])
     _, namespace = run(
-        "r = ![-o echo hi]\nboth = ![-o a && b]\nplain = ![c]",
+        "r = ![echo hi |-o]\nboth = ![a && b |-o]\nplain = ![c]",
         backend,
     )
     assert namespace["r"].out == "hi\n"  # type: ignore[attr-defined]
@@ -1063,20 +1063,20 @@ def test_a_result_form_holds_the_streams_that_the_flags_ask_for() -> None:
 
 def test_a_result_form_without_the_flag_says_so() -> None:
     _, namespace = run("r = ![echo hi]", FakeBackend([(0,)], stdout=[b"hi\n"]))
-    with pytest.raises(NotCapturedError, match=r"!\[-o …\]"):
+    with pytest.raises(NotCapturedError, match=r"!\[… \|-o\]"):
         namespace["r"].out  # type: ignore[attr-defined]  # noqa: B018
 
 
 def test_a_failed_result_form_does_not_raise_and_sets_the_status() -> None:
-    _, namespace = run("![-e false]\nrc = $?.returncode", FakeBackend([(1,)]))
+    _, namespace = run("![false |-e]\nrc = $?.returncode", FakeBackend([(1,)]))
     assert namespace["rc"] == 1
-    _, namespace = run("r = ![-e false]", FakeBackend([(1,)]))
+    _, namespace = run("r = ![false |-e]", FakeBackend([(1,)]))
     assert namespace["r"].returncode == 1  # type: ignore[attr-defined]
 
 
 def test_a_failed_capture_with_flags_raises() -> None:
     with pytest.raises(CommandError):
-        run("x = $(-e false)", FakeBackend([(1,)]))
+        run("x = $(false |-e)", FakeBackend([(1,)]))
 
 
 def test_a_background_statement_starts_a_job_and_goes_on() -> None:
@@ -1093,7 +1093,7 @@ def test_a_background_statement_is_not_checked() -> None:
 
 def test_a_job_value_waits_when_asked_to() -> None:
     _, namespace = run(
-        "j = !(-o make)\nbefore = $?.returncode\nr = j.wait()\nafter = $?.returncode",
+        "j = !(make |-o)\nbefore = $?.returncode\nr = j.wait()\nafter = $?.returncode",
         FakeBackend([(3,)], stdout=[b"out\n"]),
     )
     assert namespace["before"] == 0  # `$?` is set by wait

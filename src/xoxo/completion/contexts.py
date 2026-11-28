@@ -141,10 +141,10 @@ class User:
 
 @dataclass(frozen=True, slots=True)
 class CaptureFlags:
-    """The flag word right after `$(`, `![` or `!(` (`$(-e`): one more letter. ``span``
-    is empty, at the cursor. ``opener`` is the form's opener and ``typed`` the letters
-    already after the `-`: what a letter changes depends on both (language
-    reference, Capture flags)."""
+    """The flag word that ends `$(`, `![` or `!(` (`$(ls |-e`): one more letter.
+    ``span`` is empty, at the cursor. ``opener`` is the form's opener and ``typed``
+    the letters already after the `-`: what a letter changes depends on both
+    (language reference, Capture flags)."""
 
     prefix: str
     span: Span

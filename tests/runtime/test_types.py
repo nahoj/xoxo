@@ -121,9 +121,9 @@ def test_a_job_has_a_repr() -> None:
 def test_a_stream_that_was_not_captured_is_an_error_not_none() -> None:
     result = Result(0, (0,), out="o\n")
     assert result.out == "o\n"
-    with pytest.raises(NotCapturedError, match=r"!\[-e …\]"):
+    with pytest.raises(NotCapturedError, match=r"!\[… \|-e\]"):
         _ = result.err
-    with pytest.raises(NotCapturedError, match=r"!\[-o …\]"):
+    with pytest.raises(NotCapturedError, match=r"!\[… \|-o\]"):
         _ = Result(0).out
     assert (getattr(result, "out", None), getattr(result, "err", None)) == ("o\n", None)
 

@@ -177,7 +177,7 @@ def test_assignment_look_ahead_needs_the_whole_operator() -> None:
 PROCESS_FORMS = [
     ("![make]", Mode.U, "STMT_P"),
     ("!(make)", Mode.U, "STMT_P"),
-    ("![-e make].err.splitlines()", Mode.U, "STMT_P"),
+    ("![make |-e].err.splitlines()", Mode.U, "STMT_P"),
     ("!(sleep 1).wait()", Mode.U, "STMT_P"),
     ("![ls] = 1", Mode.U, "STMT_P"),
     ("a; ![ls]", Mode.U, "STMT_U STMT_P"),

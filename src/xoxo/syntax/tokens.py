@@ -76,7 +76,9 @@ class Tok(_Enum):
     PSUBST_OPEN = auto()  # `@(`
     RESULT_OPEN = auto()  # `![` (P only), closed by `]`
     JOB_OPEN = auto()  # `!(` (P only)
-    CAPTURE_FLAGS = auto()  # `-oe…` right after `$(`, `![`, `!(`; the letters in .value
+    CAPTURE_FLAGS = (
+        auto()
+    )  # `|-oe…` last in `$(`, `![`, `!(`, from the `|`; letters in .value
     # P
     PY = auto()  # an opaque chunk of Python source
     PY_STR = auto()  # a complete Python string literal
@@ -130,9 +132,10 @@ DELIMITED_OPENERS = (
 )
 PAREN_OPENERS = DELIMITED_OPENERS | {Tok.PSUBST_OPEN}
 _NOT_PAREN_CLOSED = BRACE_OPENERS | {Tok.RESULT_OPEN}
-# The forms that take capture flags right after their opener.
+# The forms that take capture flags at their end (decision 158).
 FLAG_OPENERS = frozenset({Tok.SUBST_OPEN, Tok.RESULT_OPEN, Tok.JOB_OPEN})
 FLAG_OPENER_TEXT = {Tok.SUBST_OPEN: "$(", Tok.RESULT_OPEN: "![", Tok.JOB_OPEN: "!("}
+FLAG_CLOSER_TEXT = {Tok.SUBST_OPEN: ")", Tok.RESULT_OPEN: "]", Tok.JOB_OPEN: ")"}
 
 
 @dataclass(slots=True)

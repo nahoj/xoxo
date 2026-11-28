@@ -55,6 +55,7 @@ from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile, Span
 from xoxo.syntax.tokens import (
     BRACE_OPENERS,
+    FLAG_OPENERS,
     PAREN_OPENERS,
     Frame,
     Mode,
@@ -102,7 +103,8 @@ _BLANK = frozenset({Tok.NEWLINE, Tok.COMMENT})
 # Tokens that end a pipeline: the statement, a header's colon, an enclosing form.
 _LIST_OPS: dict[Tok, Literal["&&", "||"]] = {Tok.AND_AND: "&&", Tok.OR_OR: "||"}
 _PIPELINE_ENDS = frozenset(
-    {Tok.NEWLINE, Tok.SEMI, Tok.COMMENT, Tok.HEADER_COLON, Tok.CLOSE, *_LIST_OPS}
+    {Tok.NEWLINE, Tok.SEMI, Tok.COMMENT, Tok.HEADER_COLON, Tok.CLOSE, Tok.CAPTURE_FLAGS}
+    | _LIST_OPS.keys()
 )
 # Tokens that end the `@ X` that closes a list (it extends as far as Python text does).
 _TAIL_ENDS = _PIPELINE_ENDS | {Tok.AMP}
@@ -312,6 +314,8 @@ class _Parser:
                     raise self._fail(token, "empty statement")
                 case Tok.AMP:
                     raise self._lone_amp(token)
+                case Tok.CAPTURE_FLAGS:
+                    raise self._misplaced_flags(token)
                 case Tok.PY_OPEN if self.i in self.guards:
                     pieces.guard(Guard(_span(token)))
                     flow.open_brackets.append(False)
@@ -466,12 +470,12 @@ class _Parser:
         return Hole(ulist.span, ulist)
 
     def _result_form(self) -> Hole:
-        """`![L]`, `![A; B]`, `![-oe L]`: lists separated by `;` or newlines."""
+        """`![L]`, `![A; B]`, `![L |-oe]`: lists separated by `;` or newlines."""
         streams, body, whole = self._delimited(self._next(), "result")
         return Hole(whole, ResultForm(whole, body, streams))
 
     def _job_form(self) -> Hole:
-        """`!(p)`, `!(-o p)`: one pipeline of commands."""
+        """`!(p)`, `!(p |-o)`: one pipeline of commands."""
         streams, body, whole = self._delimited(self._next(), "job")
         if len(body) > 1:
             raise self._fail_span(
@@ -483,13 +487,21 @@ class _Parser:
     def _delimited(
         self, opener: Token, context: Literal["capture", "result", "job"]
     ) -> tuple[Streams, tuple[UList, ...], Span]:
-        """The form that ``opener`` (`$(`, `![`, `!(`, already read) starts: its flags,
-        its lists and its whole span, with the closer read. A form with no list, or
+        """The form that ``opener`` (`$(`, `![`, `!(`, already read) starts: its lists,
+        its flags and its whole span, with the closer read. A form with no list, or
         whose closer is missing, is an error."""
         default = STDOUT if context == "capture" else NO_STREAMS
         form = self._form_text(opener)
-        streams = self._streams(opener, form, default)
+        self._forms.append(form)
         lists = self._lists(opener, context)
+        flags = self._peek()
+        streams = default
+        if flags is not None and flags.kind is Tok.CAPTURE_FLAGS:
+            self.i += 1
+            following = self._skip_comments()
+            if following is not None and following.kind is not Tok.CLOSE:
+                raise self._misplaced_flags(flags, form)
+            streams = self._streams(flags, form, default)
         self._forms.pop()
         closer = self._peek()
         if closer is None:
@@ -498,6 +510,18 @@ class _Parser:
             raise self._fail_span(Span(opener.start, closer.end), "missing command")
         self.i += 1
         return streams, lists, Span(opener.start, closer.end)
+
+    def _misplaced_flags(
+        self, token: Token, form: str | None = None
+    ) -> XoxoSyntaxError:
+        """A flag word where it cannot be: not last in its form (``form`` is the form
+        it should end) or in no `$(…)`, `![…]` or `!(…)` at all."""
+        quote = f"quote a command named `-{token.value}`: `| '-{token.value}'`"
+        if form is None:
+            message = "capture flags only end `$(…)`, `![…]` or `!(…)`"
+            return self._fail(token, message, quote)
+        move = f"move it before the `{_CLOSERS_OF[form]}`"
+        return self._fail(token, "capture flags end the form", f"{move}; {quote}")
 
     def _form_text(self, opener: Token) -> str:
         """How the form that ``opener`` starts is named in messages: `$(`, `${ `."""
@@ -516,20 +540,16 @@ class _Parser:
             "use `![…]` for a list, a group or `!`",
         )
 
-    def _streams(self, opener: Token, form: str, default: Streams) -> Streams:
-        """The flags right after ``opener`` resolved against the form's ``default``
-        (language reference, Capture flags): a lowercase letter adds a stream, an
-        uppercase one removes it. A flag that changes nothing, an unknown letter and
-        `$(…)` left with no stream are errors. Registers ``form`` as the one being
-        read."""
-        self._forms.append(form)
-        token = self._peek()
-        if token is None or token.kind is not Tok.CAPTURE_FLAGS:
-            return default
-        self.i += 1
+    def _streams(self, token: Token, form: str, default: Streams) -> Streams:
+        """The flag word ``token`` resolved against the form's ``default`` (language
+        reference, Capture flags): a lowercase letter adds a stream, an uppercase one
+        removes it. A flag that changes nothing, an unknown letter and `$(…)` left with
+        no stream are errors."""
         streams = set(default)
-        for offset, letter in enumerate(str(token.value)):
-            span = Span(token.start + 1 + offset, token.start + 2 + offset)
+        letters = str(token.value)
+        for offset, letter in enumerate(letters):
+            at = token.end - len(letters) + offset
+            span = Span(at, at + 1)
             name = _STREAM_FLAGS.get(letter.lower())
             if name is None:
                 raise self._fail_span(
@@ -586,6 +606,13 @@ class _Parser:
                 )
             break
         first = operands[0].span.start if start is None else start
+        flags = self._peek()
+        if (
+            flags is not None
+            and flags.kind is Tok.CAPTURE_FLAGS
+            and context not in _VALUE_FORMS
+        ):
+            raise self._misplaced_flags(flags)
         if context in _VALUE_FORMS and tail is not None:
             self._tail_in_form(tail)
         if tail is None and context in _VALUE_FORMS and not flows[-1].ends_in_u:
@@ -901,6 +928,10 @@ class _Parser:
         previous = opener
         after_list = False
         while (token := self._skip_comments()) and token.kind is not Tok.CLOSE:
+            if token.kind is Tok.CAPTURE_FLAGS:
+                if opener.kind not in FLAG_OPENERS:  # `${ L |-e }`
+                    raise self._misplaced_flags(token)
+                break  # the form reads it
             if token.kind is not Tok.SEMI:
                 lists.append(self._list(previous, context))
                 after_list = True

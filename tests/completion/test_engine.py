@@ -58,14 +58,15 @@ ROWS = [
     ("gi¦t status", [("gist ", 0, 2), ("git ", 0, 2)]),  # the text after the cursor
     ("# a comment", []),
     # capture flags: the letters that change something, inserted at the cursor (language reference, Capture flags)
-    ("x = $(-", [("e", 7, 7), ("O", 7, 7)]),
-    ("x = $(-e", [("O", 8, 8)]),
-    ("![-", [("o", 3, 3), ("e", 3, 3)]),
-    ("!(-", [("o", 3, 3), ("e", 3, 3)]),
-    ("![-o", [("e", 4, 4)]),
-    ("![-oe", []),
-    ("$(-O", [("e", 4, 4)]),
-    ("x = $(-e g", [("gist ", 9, 10), ("git ", 9, 10), ("gs ", 9, 10)]),
+    ("x = $(ls |-", [("e", 11, 11), ("O", 11, 11)]),
+    ("x = $(ls |-e", [("O", 12, 12)]),
+    ("![make |-", [("o", 9, 9), ("e", 9, 9)]),
+    ("!(make |-", [("o", 9, 9), ("e", 9, 9)]),
+    ("![make |-o", [("e", 10, 10)]),
+    ("![make |-oe", []),
+    ("$(ls |-O", [("e", 8, 8)]),
+    ("x = $(ls |-e ", []),
+    ("x = $(g", [("gist ", 6, 7), ("git ", 6, 7), ("gs ", 6, 7)]),
 ]
 
 
@@ -75,7 +76,7 @@ def test_complete(text: str, expected: list[tuple[str, int, int]]) -> None:
 
 
 def test_the_flag_letters_have_a_description() -> None:
-    result = Engine(sources()).complete("$(-", 3)
+    result = Engine(sources()).complete("$(ls |-", 8)
     assert [(c.display, c.meta) for c in result.items] == [
         ("e", "capture stderr (adds it)"),
         ("O", "do not capture stdout (removes it)"),

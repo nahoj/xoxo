@@ -186,7 +186,7 @@ class FakeBackend:
                     _write(redirect, err)
                     written.add(redirect.target)
         if err and not written:
-            os.write(2, err)  # the current stderr: the swapped one inside `![-e …]`
+            os.write(2, err)  # the current stderr: the swapped one inside `![… |-e]`
 
     def env_str(self, name: str) -> str | None:
         value = self.env.get(name)

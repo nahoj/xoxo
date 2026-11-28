@@ -130,7 +130,7 @@ class ULowering:
         return self.at(call(abi.GLOB, parts, keywords), node.span)
 
     def job(self, node: JobForm) -> ast.Call:
-        """`!(p)`, `!(-o p)` as `O.start([cmds], capture=…)`: a `Job`."""
+        """`!(p)`, `!(p |-o)` as `O.start([cmds], capture=…)`: a `Job`."""
         streams = _STREAMS.get(node.streams, "")
         return self._start(node.pipeline, streams, node.span)
 
@@ -143,7 +143,7 @@ class ULowering:
         return self.at(call(abi.START, [cmds], keywords), span)
 
     def result(self, node: ResultForm) -> ast.Call:
-        """`![A; B]` as `O.result(lambda: A, lambda: B)`, `![-oe L]` with
+        """`![A; B]` as `O.result(lambda: A, lambda: B)`, `![L |-oe]` with
         `capture='both'`: not a subshell, and the lists are not checked (a `Result`
         never raises)."""
         thunks = self._thunks(node.body, "`![…]`", checked=False)

@@ -10,6 +10,8 @@ from xoxo.syntax.scan_state import AFTER_AMPERSAND, VALUE_PIPES, ScanState
 from xoxo.syntax.scan_u import emit_u, ends_header, word_boundary, word_part
 from xoxo.syntax.tokens import (
     BRACE_OPENERS,
+    FLAG_CLOSER_TEXT,
+    FLAG_OPENER_TEXT,
     FLAG_OPENERS,
     FrameKind,
     Mode,
@@ -20,8 +22,11 @@ from xoxo.syntax.tokens import (
 
 # Redirections that start with a digit: only at the start of a word.
 _FD_REDIRECT = re.compile(r"2>&1|1>&2|2>>|2>")
-# A flag word: `-` and letters, then whitespace (`$(-)` and `$(-1)` are commands).
+# The old flag word right after the opener: `-` and letters, then whitespace (`$(-)`
+# and `$(-1)` are commands).
 _FLAGS = re.compile(r"-([A-Za-z]+)")
+# The flag word after a `|`: `-` and letters, then a word end (decision 158).
+_FLAGS_AFTER_BAR = re.compile(r"\|[ \t]*-([A-Za-z]+)(?=[\s;|&<>)\]}]|$)")
 _ANY_REDIRECT = ("&>>", "&>", "<<<", "<", ">&2", ">>", ">")
 
 # Previous tokens after which a newline continues the list (language reference, Lines).
@@ -81,7 +86,9 @@ def scan_u_list(state: ScanState, frame: UListFrame) -> None:
 
 
 def _capture_flags(state: ScanState, frame: UListFrame, pos: int) -> bool:
-    """The flag word right after `$(`, `![` or `!(`: `-oe`, `-eO`."""
+    """The former place of the flags, right after `$(`, `![` or `!(` (`$(-e ls)`):
+    an error whose hint gives the new place. The word is then read as a word (so
+    False is returned)."""
     if frame.opener not in FLAG_OPENERS or frame.after is not None:
         return False
     if pos != frame.start + 2:
@@ -89,8 +96,15 @@ def _capture_flags(state: ScanState, frame: UListFrame, pos: int) -> bool:
     flags = _FLAGS.match(state.text, pos)
     if flags is None or not state.space_after(flags.end()):
         return False
-    emit_u(state, frame, Tok.CAPTURE_FLAGS, pos, flags.end(), flags.group(1))
-    return True
+    opener = FLAG_OPENER_TEXT[frame.opener]
+    closer = FLAG_CLOSER_TEXT[frame.opener]
+    state.error_at(
+        pos,
+        flags.end(),
+        f"capture flags go at the end: `{opener}… |-{flags.group(1)}{closer}`",
+        f"quote a command named `-{flags.group(1)}`: `'-{flags.group(1)}'`",
+    )
+    return False
 
 
 def finish_u(state: ScanState) -> None:
@@ -189,7 +203,8 @@ def _close(state: ScanState, frame: UListFrame, pos: int) -> None:
 
 
 def _bar(state: ScanState, frame: UListFrame, pos: int) -> None:
-    """`|`, `|&`, `||`, `|>` and `|$ ` (the last only before whitespace)."""
+    """`|`, `|&`, `||`, `|>`, `|$ ` (the last only before whitespace) and the capture
+    flags `|-e`."""
     two = state.text[pos : pos + 2]
     if two == "||":
         _list_operator(state, frame, pos, Tok.OR_OR, 2)
@@ -199,8 +214,24 @@ def _bar(state: ScanState, frame: UListFrame, pos: int) -> None:
         _value_pipe(state, frame, pos, "|$ ")
     elif two == "|&":
         _pipe(state, frame, pos, Tok.PIPE_AMP, 2)
+    elif (flags := _FLAGS_AFTER_BAR.match(state.text, pos)) is not None:
+        _flags_word(state, frame, pos, flags)
     else:
         _pipe(state, frame, pos, Tok.PIPE, 1)
+
+
+def _flags_word(
+    state: ScanState, frame: UListFrame, pos: int, flags: re.Match[str]
+) -> None:
+    """`|-oe`: one token from the `|` to the last letter, for any list: the parser says
+    where it may stand. After `|$ ` the pipeline ends first, so the token comes in the
+    list of the form around it (unless a Python region is around)."""
+    ends_command(state, frame)
+    if frame.pipeline_only and isinstance(state.stack[-2], UListFrame):
+        state.pop()  # the frame below reads the `|`
+        return
+    emit_u(state, frame, Tok.CAPTURE_FLAGS, pos, flags.end(), flags.group(1))
+    frame.cmd_pos = True
 
 
 def _pipe(state: ScanState, frame: UListFrame, pos: int, kind: Tok, width: int) -> None:

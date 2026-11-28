@@ -48,6 +48,7 @@ from xoxo.syntax.tokens import (
     ScanResult,
     Tok,
     Token,
+    UListFrame,
 )
 
 
@@ -126,6 +127,7 @@ class _Reader:
         self.text = text
         self.cursor = cursor
         self.frame = frame
+        self.stack = result.stack
         self.view = read_command(tokens, frame)
         top = result.stack[-1]
         self.quote = cast("Quote", top.closer) if isinstance(top, QuoteFrame) else ""
@@ -134,13 +136,15 @@ class _Reader:
 
     def context(self) -> Context:
         words = self.view.words
+        if self.last is not None and self.last.kind is Tok.CAPTURE_FLAGS:
+            return self._after_flags(self.last)
         if not words or words[-1].end != self.cursor:
             return self._new_word()
         if self._is_flag_word(words):
-            assert self.frame.opener is not None
-            opener = FLAG_OPENER_TEXT[self.frame.opener]
+            opener = self._flag_form()
+            assert opener is not None
             typed = self.text[words[0].start + 1 : self.cursor]
-            return CaptureFlags("", Span(self.cursor, self.cursor), opener, typed)
+            return self._flags(opener, typed)
         current = words[-1]
         assert self.last is not None
         if (error := current.error) is not None:
@@ -158,18 +162,42 @@ class _Reader:
         return self._argument(current)
 
     def _is_flag_word(self, words: list[WordView]) -> bool:
-        """Whether the only word so far is `-` and letters, right after the opener of
-        a form that takes capture flags (`$(-e`, `![-o`)."""
-        frame, word = self.frame, words[0]
+        """Whether the only word of the command is `-` and letters, after a `|` in a
+        form that takes capture flags (`$(ls |-e`, `![make | -o`)."""
+        word = words[0]
         return (
-            frame.opener in FLAG_OPENERS
+            self.view.boundary is Tok.PIPE
             and len(words) == 1
-            and word.start == frame.start + 2
             and len(word.tokens) == 1
             and word.tokens[0].kind is Tok.W_TEXT
             and re.fullmatch(r"-[A-Za-z]*", self.text[word.start : self.cursor])
             is not None
+            and self._flag_form() is not None
         )
+
+    def _after_flags(self, flags: Token) -> Context:
+        """The last token is a flag word: one more letter at its end, nothing after a
+        blank (only the closer may follow)."""
+        opener = self._flag_form()
+        if flags.end == self.cursor and opener is not None:
+            return self._flags(opener, str(flags.value))
+        return Nothing("only the closer may follow the capture flags")
+
+    def _flags(self, opener: Tok, typed: str) -> CaptureFlags:
+        span = Span(self.cursor, self.cursor)
+        return CaptureFlags("", span, FLAG_OPENER_TEXT[opener], typed)
+
+    def _flag_form(self) -> Tok | None:
+        """The opener of the form that a flag word here would end, if it takes flags:
+        the frame of the command, or, for the pipeline after `|$ `, the one around
+        it."""
+        frames = iter(reversed(self.stack))
+        frame = next(f for f in frames if f is self.frame)
+        while frame.opener is Tok.UPIPE:
+            frame = next(frames, frame)
+            if not isinstance(frame, UListFrame):
+                return None
+        return frame.opener if frame.opener in FLAG_OPENERS else None
 
     # --- positions ----------------------------------------------------------------
 
