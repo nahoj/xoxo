@@ -4,10 +4,12 @@ Nothing here writes to stdout, which carries the protocol; logging goes to stder
 """
 
 import asyncio
+import linecache
 import logging
 import sys
 import threading
 from collections.abc import Callable
+from pathlib import Path
 
 from lsprotocol import types
 from pygls.lsp.server import LanguageServer
@@ -17,13 +19,13 @@ from xoxo.config import Config, config
 from xoxo.lsp.diagnostics import CheckScheduler, kept, merged, scanner_diagnostics
 from xoxo.lsp.documents import Document, document_name
 from xoxo.lsp.items import to_items
-from xoxo.lsp.positions import Encoding, to_offset, to_position
-from xoxo.lsp.python import hover
+from xoxo.lsp.positions import Encoding, to_offset, to_position, units
+from xoxo.lsp.python import Here, There, definition, hover
 from xoxo.lsp.sources import root_for
 from xoxo.lsp.tokens import TOKEN_MODIFIERS, TOKEN_TYPES, encode
 from xoxo.syntax import Diagnostic
 from xoxo.syntax.highlight import spans
-from xoxo.syntax.source import SourceFile
+from xoxo.syntax.source import SourceFile, Span
 
 
 class XoxoLanguageServer(LanguageServer):
@@ -271,6 +273,51 @@ def hover_at(params: types.HoverParams) -> types.Hover | None:
     return types.Hover(
         contents=types.MarkupContent(types.MarkupKind.Markdown, markdown)
     )
+
+
+def location_here(document: Document, span: Span) -> types.Location:
+    """A span of ``document``'s text as an LSP location in the negotiated encoding."""
+    start = to_position(document.src, span.start, server.encoding)
+    end = to_position(document.src, span.end, server.encoding)
+    return types.Location(
+        document.uri, types.Range(types.Position(*start), types.Position(*end))
+    )
+
+
+def location_there(place: There) -> types.Location:
+    """A name of another file as an LSP location. The columns are code points: they
+    are converted with the line as read from the file (as they are when it is
+    unreadable)."""
+    line = place.line - 1
+    text = linecache.getline(place.path, place.line).rstrip("\n")
+    start, end = place.column, place.column + place.length
+    if text:
+        enc = server.encoding
+        start = units(text[: place.column], enc)
+        end = start + units(text[place.column : place.column + place.length], enc)
+    return types.Location(
+        Path(place.path).as_uri(),
+        types.Range(types.Position(line, start), types.Position(line, end)),
+    )
+
+
+@server.feature(types.TEXT_DOCUMENT_DEFINITION)
+@server.thread()
+def definition_at(params: types.DefinitionParams) -> list[types.Location] | None:
+    document = server.documents.get(params.text_document.uri)
+    if document is None:
+        return None
+    shadow = document.current_shadow()
+    if shadow is None:
+        return None
+    position = params.position
+    offset = to_offset(document.src, position.line, position.character, server.encoding)
+    return [
+        location_here(document, place.span)
+        if isinstance(place, Here)
+        else location_there(place)
+        for place in definition(shadow, offset, document.path)
+    ]
 
 
 def start() -> None:

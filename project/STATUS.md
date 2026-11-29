@@ -1,6 +1,6 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-Milestone T30 (the language server's noted features): T30.1–T30.3 done (the file shadow; the server keeps it per document; hover). Next: T30.4.
+Milestone T30 (the language server's noted features): T30.1–T30.4 done (the file shadow; the server keeps it per document; hover; definition). Next: T30.5.
 
 - 7 new decisions: 167–173. No question for the PO.
 - Two homes disagreed: the old TASKS.md outline called the whole-file shadow "decision 96 (c)"; 96 (c) is the REPL completion's enclosing headers (still in the backlog). The file shadow is decision 167; 96 is unchanged.

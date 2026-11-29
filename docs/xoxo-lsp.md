@@ -19,7 +19,8 @@ The server speaks stdio only; clients usually add `--stdio`, which is accepted.
 - Diagnostics: the scanner's errors at once, and the compiler's first error shortly after you stop typing, with its `hint:` line.
 - Completion: commands, paths, variables, Python names and attributes, and carapace and jedi as at the prompt. Typing `-` opens it, so `ls -` lists the short and long options and `ls --` the long ones.
 - Hover: the type and documentation of a Python name, in `@(…)` too. A function or class shows its signature, a module its name, anything else `name: type`. Nothing over a command or another form.
-- Not yet: go to definition, references, symbols, signature help, formatting.
+- Go to definition: of a Python name, in `@(…)` too, in the file or in another (`os.path.join` goes to `posixpath.py`). A builtin goes to its stub.
+- Not yet: references, symbols, signature help, formatting.
 
 For this file:
 
@@ -42,4 +43,4 @@ typing `ls -` completes to the options of `ls` (carapace), and `os.pa` to `os.pa
 Two options, set in the client's initialization options (a JSON object); other keys are ignored.
 
 - `carapace` (`true`): complete arguments of commands with carapace, if installed.
-- `jedi` (`true`): Python completion after calls, subscripts and literals, and hover.
+- `jedi` (`true`): Python completion after calls, subscripts and literals, hover and go to definition.

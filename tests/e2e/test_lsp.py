@@ -5,7 +5,7 @@ import asyncio
 import os
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 import pytest
@@ -471,9 +471,11 @@ def test_completion_of_an_undefined_name_says_so(probe_dir: Path) -> None:
     assert any("`json` is not defined" in message for message in logs)
 
 
-async def hover_session(text: str, line: int, character: int) -> types.Hover | None:
-    """Open ``text``, hover at a position. The file shadow comes with the compile check,
-    so the request is asked again until it answers (30 s at most)."""
+async def jedi_session[T](
+    text: str, ask: Callable[[LanguageClient, str], Awaitable[T | None]]
+) -> T | None:
+    """Open ``text``, then ``ask`` until it answers. The file shadow comes with the
+    compile check, so the request is asked again until it answers (30 s at most)."""
     client = LanguageClient("test-client", "0")
 
     @client.feature(types.TEXT_DOCUMENT_PUBLISH_DIAGNOSTICS)
@@ -482,7 +484,7 @@ async def hover_session(text: str, line: int, character: int) -> types.Hover | N
 
     await client.start_io(sys.executable, "-m", "xoxo.lsp")
     uri = "file:///tmp/h.xo"
-    answer: types.Hover | None = None
+    answer: T | None = None
     try:
         await asyncio.wait_for(
             client.initialize_async(
@@ -501,17 +503,9 @@ async def hover_session(text: str, line: int, character: int) -> types.Hover | N
             )
         )
         deadline = asyncio.get_running_loop().time() + 30
-        while answer is None and asyncio.get_running_loop().time() < deadline:
-            answer = await asyncio.wait_for(
-                client.text_document_hover_async(
-                    types.HoverParams(
-                        text_document=types.TextDocumentIdentifier(uri=uri),
-                        position=types.Position(line, character),
-                    )
-                ),
-                timeout=30,
-            )
-            if answer is None:
+        while not answer and asyncio.get_running_loop().time() < deadline:
+            answer = await asyncio.wait_for(ask(client, uri), timeout=30)
+            if not answer:
                 await asyncio.sleep(0.3)
         await client.shutdown_async(None)
         client.exit(None)
@@ -521,12 +515,37 @@ async def hover_session(text: str, line: int, character: int) -> types.Hover | N
 
 
 def test_hover() -> None:
-    answer = asyncio.run(hover_session("out = $(git status)\nprint(out)", 1, 8))
+    async def ask(client: LanguageClient, uri: str) -> types.Hover | None:
+        return await client.text_document_hover_async(
+            types.HoverParams(
+                text_document=types.TextDocumentIdentifier(uri=uri),
+                position=types.Position(1, 8),
+            )
+        )
+
+    answer = asyncio.run(jedi_session("out = $(git status)\nprint(out)", ask))
     assert answer is not None
     contents = answer.contents
     assert isinstance(contents, types.MarkupContent)
     assert contents.kind == types.MarkupKind.Markdown
     assert "out: str" in contents.value
+
+
+def test_definition() -> None:
+    async def ask(client: LanguageClient, uri: str) -> list[types.Location] | None:
+        found = await client.text_document_definition_async(
+            types.DefinitionParams(
+                text_document=types.TextDocumentIdentifier(uri=uri),
+                position=types.Position(1, 11),
+            )
+        )
+        return found if isinstance(found, list) and found else None  # type: ignore[return-value]
+
+    answer = asyncio.run(jedi_session("name = 'é'\n$ echo @(name)", ask))
+    assert answer is not None
+    (location,) = answer
+    assert location.uri == "file:///tmp/h.xo"
+    assert location.range == types.Range(types.Position(0, 0), types.Position(0, 4))
 
 
 def test_the_server_imports_no_session_code(tmp_path: Path) -> None:

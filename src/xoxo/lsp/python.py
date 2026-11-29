@@ -9,20 +9,41 @@ answer back to the xoxo text through the shadow.
 import logging
 from collections.abc import Callable
 from concurrent.futures import TimeoutError
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from xoxo.compiler.file_shadow import FileShadow
 from xoxo.completion.providers import jedi as worker
 from xoxo.config import config
+from xoxo.syntax.source import Span
 
 log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class Here:
+    """A name of the document itself, as a span of its xoxo text."""
+
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
+class There:
+    """A name of another file, as jedi gives it: ``line`` from 1, ``column`` and
+    ``length`` in code points."""
+
+    path: str
+    line: int
+    column: int
+    length: int
 
 
 def hover(shadow: FileShadow, offset: int, path: str | None) -> str | None:
     """Markdown for the Python name at a source offset: a code block with its
     signature (a function or class), `module NAME`, or `WORD: TYPE`, then its
     docstring. None where there is no Python name, or jedi does not know it."""
-    at = shadow.to_shadow(offset)
+    at = _to_shadow(shadow, offset)
     if at is None:
         return None
     text = shadow.text
@@ -37,6 +58,51 @@ def hover(shadow: FileShadow, offset: int, path: str | None) -> str | None:
         return _markdown(names[0], word) if names else None
 
     return _ask(job)
+
+
+def definition(shadow: FileShadow, offset: int, path: str | None) -> list[Here | There]:
+    """Where the Python name at a source offset is defined: in the document (`Here`)
+    or in another file (`There`); a builtin with no file is left out, and so is a name
+    in the shadow's preamble."""
+    at = _to_shadow(shadow, offset)
+    if at is None:
+        return []
+    text = shadow.text
+    line, column = _line_column(text, at)
+
+    def job(jedi: Any, environment: Any) -> list[Here | There]:
+        script = jedi.Script(text, path=path, environment=environment)
+        found: list[Here | There] = []
+        for name in script.goto(line, column, follow_imports=True):
+            place = _place(name, shadow, path)
+            if place is not None and place not in found:
+                found.append(place)
+        return found
+
+    return _ask(job) or []
+
+
+def _place(name: Any, shadow: FileShadow, path: str | None) -> Here | There | None:
+    """One of jedi's names as a place: None for a builtin with no file, a name of the
+    preamble, or a name that jedi cannot place."""
+    module = name.module_path
+    if _is_this_file(module, name, path):
+        if name.line is None or name.column is None:
+            return None
+        start = _offset(shadow.text, name.line, name.column)
+        span = shadow.span_to_source(start, start + len(name.name))
+        return Here(span) if span is not None else None
+    if module is None:
+        return None
+    if name.line is None or name.column is None:
+        return There(str(module), 1, 0, 0)
+    return There(str(module), name.line, name.column, len(name.name))
+
+
+def _is_this_file(module: Path | None, name: Any, path: str | None) -> bool:
+    if path is None:
+        return module is None and not name.in_builtin_module()
+    return module is not None and Path(module) == Path(path)
 
 
 def _ask[T](job: Callable[[Any, Any], T]) -> T | None:
@@ -74,13 +140,27 @@ def _markdown(name: Any, word: str) -> str:
     return f"{block}\n\n{doc}" if doc else block
 
 
+def _to_shadow(shadow: FileShadow, offset: int) -> int | None:
+    """``shadow.to_shadow(offset)``; at the end of a word, where the text copied ends
+    (`@(name¦)`), the end of that word in the shadow."""
+    at = shadow.to_shadow(offset)
+    if at is None and offset > 0 and _is_word(shadow.source[offset - 1 : offset]):
+        before = shadow.to_shadow(offset - 1)
+        at = None if before is None else before + 1
+    return at
+
+
+def _is_word(char: str) -> bool:
+    return char.isalnum() or char == "_"
+
+
 def _word_at(text: str, at: int) -> str:
     """The identifier characters around an offset (empty when there are none)."""
     start = at
-    while start > 0 and (text[start - 1].isalnum() or text[start - 1] == "_"):
+    while start > 0 and _is_word(text[start - 1]):
         start -= 1
     end = at
-    while end < len(text) and (text[end].isalnum() or text[end] == "_"):
+    while end < len(text) and _is_word(text[end]):
         end += 1
     return text[start:end]
 
@@ -88,3 +168,11 @@ def _word_at(text: str, at: int) -> str:
 def _line_column(text: str, at: int) -> tuple[int, int]:
     """jedi's position of an offset: line from 1, column in characters."""
     return text.count("\n", 0, at) + 1, at - (text.rfind("\n", 0, at) + 1)
+
+
+def _offset(text: str, line: int, column: int) -> int:
+    """The offset of jedi's position (line from 1, column in characters)."""
+    start = 0
+    for _ in range(line - 1):
+        start = text.index("\n", start) + 1
+    return start + column

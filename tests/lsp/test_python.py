@@ -1,5 +1,6 @@
 """``lsp.python``: jedi's queries over a file shadow, with the real jedi (decision 169)."""
 
+import re
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -8,8 +9,8 @@ import pytest
 from tests.programs import file_text
 from xoxo.compiler.file_shadow import FileShadow, file_shadow
 from xoxo.config import config
-from xoxo.lsp.python import hover
-from xoxo.syntax import SourceFile, parse
+from xoxo.lsp.python import Here, There, definition, hover
+from xoxo.syntax import SourceFile, Span, parse
 
 CURSOR = "¦"
 
@@ -48,6 +49,7 @@ ROWS: list[tuple[str, str | None]] = [
     ('p = p"~/a"\nprint(p¦)', block("p: Path")),
     ('for f in g"*.md":\n    print(f¦)', block("f: str")),
     ("def f(name: str):\n    $ echo @(na¦me)", block("name: str")),
+    ("def f(name: str):\n    $ echo @(name¦)", block("name: str")),
     ("l¦s -l", None),
     ("x = $(l¦s)", None),
     ("x = 1 +¦ 2", None),
@@ -100,3 +102,70 @@ def test_file_text_parses() -> None:
     text = file_text(3_000)
     assert 3_000 <= len(text) < 4_000
     assert shadow_of(text).source == text
+
+
+def spans_of(src: str, needle: str) -> list[Span]:
+    """The spans of every occurrence of ``needle`` in ``src``."""
+    found, at = [], src.find(needle)
+    while at >= 0:
+        found.append(Span(at, at + len(needle)))
+        at = src.find(needle, at + 1)
+    return found
+
+
+def definition_at(
+    marked: str, sequences: frozenset[str] = frozenset(), path: str | None = None
+) -> tuple[str, list[Here | There]]:
+    src = marked.replace(CURSOR, "")
+    return src, definition(shadow_of(src, sequences), marked.index(CURSOR), path)
+
+
+# (text with the cursor, the offset of the definition's name; its length is the word's)
+HERE_ROWS: list[tuple[str, int]] = [
+    ("def f(): pass\nf¦()", 4),
+    ("x = $(ls)\nprint(x¦)", 0),
+    ("x = 1\n$ echo @(x¦)", 0),
+    ("def f(name: str):\n    $ echo @(na¦me)", 6),
+    ("x = $PATH\nprint(x¦)", 0),
+]
+
+
+@pytest.mark.parametrize(("marked", "start"), HERE_ROWS, ids=[r[0] for r in HERE_ROWS])
+def test_definition_in_the_file(marked: str, start: int) -> None:
+    src, found = definition_at(marked, frozenset({"PATH"}))
+    length = len(re.match(r"\w+", src[start:]).group())  # type: ignore[union-attr]
+    assert found == [Here(Span(start, start + length))]
+
+
+def test_definition_in_another_file() -> None:
+    _, found = definition_at("import os\nprint(os.path.jo¦in)")
+    assert len(found) == 1
+    place = found[0]
+    assert isinstance(place, There)
+    assert place.path.endswith("path.py")
+    assert place.length == len("join")
+    assert place.line >= 1
+
+
+def test_definition_of_a_builtin_is_in_its_stub() -> None:
+    _, found = definition_at("pri¦nt(1)")
+    assert len(found) == 1
+    place = found[0]
+    assert isinstance(place, There)
+    assert place.path.endswith("builtins.pyi")
+
+
+@pytest.mark.parametrize("marked", ["l¦s -l", "x = $(l¦s)", "x = 1 +¦ 2"])
+def test_no_definition_of_a_command(marked: str) -> None:
+    assert definition_at(marked)[1] == []
+
+
+def test_definition_with_jedi_off() -> None:
+    config.jedi = False
+    assert definition_at("x = 1\nprint(x¦)")[1] == []
+
+
+def test_definition_in_a_file_with_a_path(tmp_path: Path) -> None:
+    src = "def f(): pass\nf()"
+    found = definition(shadow_of(src), len(src) - 2, str(tmp_path / "t.xo"))
+    assert found == [Here(Span(4, 5))]
