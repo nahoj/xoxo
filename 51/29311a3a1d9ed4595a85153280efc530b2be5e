@@ -1,0 +1,29 @@
+tests/runtime/test_conditional.py
+  s_4add8c8606d772::t_624ab8d9c2a474 85
+src/xoxo/runtime/conditional.py
+  s_4add8c8606d772::t_624ab8d9c2a474 58-59
+docs/language_reference.md
+  s_4add8c8606d772::t_0aa67a4496fc39 367
+project/TASKS.md
+  s_4add8c8606d772::t_10b589fdd28570 9
+project/STATUS.md
+  s_4add8c8606d772::t_37f010e59ce95c 3,5-9
+docs/differences_from_bash.md
+  s_4add8c8606d772::t_0aa67a4496fc39 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5129311a3a1d9ed4595a85153280efc530b2be5e",
+  "prompts": {},
+  "sessions": {
+    "s_4add8c8606d772": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d3125d46-55ad-4cde-980d-6c1a83b2b1b0",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
