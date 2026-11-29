@@ -1,0 +1,19 @@
+tests/test_docs.py
+  s_ed0f35c398c3a4::t_9c0b0eab2c0d51 224-226
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "10cdf300e9341d11a37c8584778c2e2093f30f3a",
+  "prompts": {},
+  "sessions": {
+    "s_ed0f35c398c3a4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "767b6bef-3c46-4825-a1db-fa3bd1d62744",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
