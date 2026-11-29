@@ -53,6 +53,9 @@ class Tok(_Enum):
     ENV_ASSIGN = auto()  # `NAME=` at command position
     GROUP_OPEN = auto()  # `(` at command position
     BRACE_OPEN = auto()  # `{` alone at command position, closed by a word `}`
+    TEST_OPEN = auto()  # `[[` at command position, closed by the word `]]`
+    TEST_CLOSE = auto()  # the word `]]` that closes it
+    TEST_OP = auto()  # `&&`, `||`, `!`, `(`, `)`, `<`, `>` inside `[[ … ]]` (in .value)
     CLOSE = auto()  # `)`, `]` or `}` closing any U frame
     # value pipes (both modes)
     VPIPE = auto()  # `|>`
@@ -115,6 +118,7 @@ class FrameKind(_Enum):
     U_DQ = auto()  # inside "…" / """…"""
     U_SQ = auto()  # inside an unclosed '…'
     U_GLOB = auto()  # inside g"…" / g'…': one U word, no blank
+    U_TEST = auto()  # inside `[[ … ]]` (decision 165)
     P_REGION = auto()  # P text
     P_BRACKET = auto()  # ( [ { opened in P
     P_STR = auto()  # unclosed Python string
@@ -214,6 +218,19 @@ class GlobFrame(UListFrame):
 
     kind: FrameKind = field(default=FrameKind.U_GLOB, init=False)
     closer: str  # the quote that closes it
+
+
+@dataclass(slots=True, kw_only=True)
+class CondFrame(UListFrame):
+    """Inside `[[ … ]]` (decision 165): words and the operators of bash's conditional
+    expression, in a frame of its own that ends at the word `]]`. It is no command:
+    ``cmd_pos`` is False, and ``brackets`` stays empty (a bracket of a word is text)."""
+
+    kind: FrameKind = field(default=FrameKind.U_TEST, init=False)
+    parens: int = 0  # the `(` of the expression not closed yet
+    regex: bool = False  # the word being read is the right side of `=~`
+    regex_depth: int = 0  # the `(` of that regex not closed yet
+    regex_parts: int = 0  # the parts of it read so far
 
 
 @dataclass(slots=True, kw_only=True)

@@ -12,11 +12,13 @@ A word reaches here as the tuples that `compiler.lower_u` builds:
                            reference, Conversions; lists multiply
     ("scalar", x)              the same inside `"…"`: a list is an error
     ("brace", alt, alt, …)     `{a,b}`: each alt is a tuple of parts
+    ("quoted", part)           a `$NAME` or `$?` inside `"…"`; only in an operand of
+                           `[[ … ]]` (``expand_operand``)
 """
 
 import pwd
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -114,6 +116,33 @@ def expand_word(
     if misses and not matched:
         raise ExpansionError(f"no match for {', '.join(map(repr, misses))}")
     return words
+
+
+def expand_operand(
+    parts: Sequence[Part], env: ExpandEnv, escape: Callable[[str], str] | None
+) -> str:
+    """The one string that an operand of `[[ … ]]` stands for (decision 165): tilde
+    and substitutions as in a word, no braces, no splitting, no glob. A part that is
+    quoted (text in quotes or escaped, a `("quoted", …)` part, a value inside
+    quotes, a tilde's home) goes through ``escape`` (None: as it is); what is not stays
+    as typed or valued, so that bash reads a pattern or a regular expression in it.
+    Anything but one string for each part is an error."""
+    text: list[str] = []
+    for part in _tilde(parts, env):
+        quoted = part[0] == "quoted"
+        options = _options(part[1] if quoted else part, env)  # type: ignore[arg-type]
+        if len(options) != 1:
+            raise ExpansionError(
+                f"an operand of `[[ … ]]` expands to {len(options)} words, expected one"
+            )
+        value = options[0][0]
+        active = not quoted and part[0] in _ACTIVE
+        text.append(value if active or escape is None else escape(value))
+    return "".join(text)
+
+
+# The parts of an operand whose text is read as a pattern or a regular expression.
+_ACTIVE = frozenset({"bare", "env", "env_default", "status", "value"})
 
 
 def _braces(parts: Sequence[Part]) -> list[list[Part]]:

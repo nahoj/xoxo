@@ -22,6 +22,7 @@ from xoxo.syntax.nodes import (
     STDOUT,
     Brace,
     Capture,
+    CondOp,
     EnvAssign,
     GlobString,
     Group,
@@ -37,6 +38,7 @@ from xoxo.syntax.nodes import (
     UList,
     UPipeline,
     UPipeRHS,
+    UTest,
     Var,
     Word,
     WordPart,
@@ -302,7 +304,9 @@ class ULowering:
         thunks = self._thunks(lists, "an alias", checked=True)
         return call(abi.BLOCK, thunks, [])
 
-    def _cmd(self, command: UCommand | Group) -> ast.Call:
+    def _cmd(self, command: UCommand | Group | UTest) -> ast.Call:
+        if isinstance(command, UTest):
+            return self._test(command)
         assert isinstance(command, UCommand)  # the parser puts a group alone
         words = ast.List(elts=[self._word(w) for w in command.words], ctx=ast.Load())
         if command is self._args_target:
@@ -319,6 +323,69 @@ class ULowering:
             )
             keywords.append(ast.keyword("env", assigns))
         return self.at(call(abi.CMD, [words], keywords), command.span)
+
+    def _test(self, test: UTest) -> ast.Call:
+        """`[[ … ]]` as `O.test(script, operands)` (decision 165): the script is the
+        text that bash runs, with the operators as written and a placeholder for each
+        operand (`"${1}"` when the word is all quoted, else `${1}`, so that a pattern
+        stays one); an operand is its context (`plain`, `pattern` after `==`, `=~`
+        after a regex operator) and the parts of its word. The positions of the
+        operands of `-eq` and the like are `ints`: they are checked before bash runs."""
+        items = test.items
+        operators = [_operator(i) if isinstance(i, Word) else None for i in items]
+        script = ["[["]
+        operands: list[ast.expr] = []
+        slots: dict[int, int] = {}  # item -> operand number
+        for index, item in enumerate(items):
+            if isinstance(item, CondOp):
+                script.append(item.op)
+            elif (operator := operators[index]) is not None:
+                script.append(operator)
+            else:
+                number = slots[index] = len(operands) + 1
+                before = operators[index - 1] if index else None
+                quoted = all(_quoted(part) for part in item.parts)
+                script.append(f'"${{{number}}}"' if quoted else f"${{{number}}}")
+                context = "plain" if quoted else _context(before)
+                operands.append(self._cond_operand(item, context))
+        script.append("]]")
+        keywords: list[ast.keyword] = []
+        ints = sorted(
+            {
+                slots[near]
+                for index, operator in enumerate(operators)
+                if operator in _INTEGER_OPERATORS
+                for near in (index - 1, index + 1)
+                if near in slots
+            }
+        )
+        if ints:
+            numbers = ast.List([ast.Constant(n) for n in ints], ast.Load())
+            keywords.append(ast.keyword("ints", numbers))
+        if test.redirects:
+            redirects = ast.List(
+                elts=[self._redir(r) for r in test.redirects], ctx=ast.Load()
+            )
+            keywords.append(ast.keyword("redirects", redirects))
+        args = [
+            ast.Constant(" ".join(script)),
+            ast.List(operands, ast.Load()),
+        ]
+        return self.at(call(abi.TEST, args, keywords), test.span)
+
+    def _cond_operand(self, word: Word, context: str) -> ast.Tuple:
+        """An operand of `[[ … ]]`: ``(context, part, …)``. The runtime escapes its
+        quoted parts when the operand is a `pattern` or a `regex`."""
+        parts = [self._cond_part(part) for part in word.parts]
+        return ast.Tuple([ast.Constant(context), *parts], ast.Load())
+
+    def _cond_part(self, part: WordPart) -> ast.Tuple:
+        """A part of an operand: as in a word, and `("quoted", part)` for a variable
+        or `$?` inside `"…"` (a value inside quotes says so already)."""
+        lowered = self._part(part)
+        if isinstance(part, Var | Status) and part.in_dq:
+            return ast.Tuple([ast.Constant("quoted"), lowered], ast.Load())
+        return lowered
 
     def _redir(self, redir: Redir) -> ast.Call:
         """`O.redir(fd, op, target)`; a `dup` has the fd to merge into, not a word.
@@ -385,6 +452,46 @@ _STREAMS = {
     frozenset({"err"}): "err",
     frozenset({"out", "err"}): "both",
 }
+
+
+# The words of `[[ … ]]` that are operators, written as bash writes them (`-o` is
+# refused by the parser).
+_UNARY_OPERATORS = frozenset({"-" + letter for letter in "abcdefghkprstuwxzGLNOSnvR"})
+_INTEGER_OPERATORS = frozenset({"-eq", "-ne", "-lt", "-le", "-gt", "-ge"})
+_PATTERN_OPERATORS = frozenset({"==", "!=", "="})
+_BINARY_OPERATORS = (
+    _INTEGER_OPERATORS | _PATTERN_OPERATORS | {"=~", "-nt", "-ot", "-ef"}
+)
+
+
+def _operator(word: Word) -> str | None:
+    """The text of ``word`` when it is an operator of `[[ … ]]`: an unquoted literal."""
+    match word.parts:
+        case (Lit(text=text, quoted=False),) if (
+            text in _UNARY_OPERATORS or text in _BINARY_OPERATORS
+        ):
+            return text
+    return None
+
+
+def _context(before: str | None) -> str:
+    """What an operand is, by the operator written before it."""
+    if before == "=~":
+        return "regex"
+    return "pattern" if before in _PATTERN_OPERATORS else "plain"
+
+
+def _quoted(part: WordPart) -> bool:
+    """Whether a part of a word is quoted: text in quotes or escaped, or a substitution
+    in `"…"`."""
+    match part:
+        case Lit(quoted=quoted):
+            return quoted
+        case Var(in_dq=in_dq) | Status(in_dq=in_dq) | Capture(in_dq=in_dq):
+            return in_dq
+        case PySubst(in_dq=in_dq):
+            return in_dq
+    return False
 
 
 def _bang(operand: PRegion) -> bool:

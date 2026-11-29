@@ -12,7 +12,7 @@ import pathlib
 from collections.abc import Callable, MutableMapping, Sequence
 from typing import TYPE_CHECKING, Literal
 
-from xoxo.runtime import semantics
+from xoxo.runtime import conditional, semantics
 from xoxo.runtime.expand import GlobOptions, Part, expand_word
 from xoxo.runtime.pipeline import NO_STDIN
 from xoxo.runtime.types import Command, ExpansionError, Job, Redirect, Result
@@ -130,6 +130,22 @@ class Ops:
             prefixes[name] = _exactly_one(values, f"{name}=")
         flat = tuple(r for group in redirects for r in group)
         return Command(tuple(words), flat, prefixes)
+
+    def test(
+        self,
+        script: str,
+        operands: Sequence[Sequence[Part]],
+        *,
+        ints: Sequence[int] = (),
+        redirects: Sequence[list[Redirect]] = (),
+    ) -> Command:
+        """`[[ … ]]` as a command that runs it in bash (``runtime.conditional``).
+        ``script`` is the expression with a placeholder for each operand; an operand
+        is ``(context, part…)``, and each of ``ints`` (numbers from 1) must expand to
+        an integer. ``redirects`` are the results of ``redir``."""
+        return conditional.command(
+            self._expansion_env, script, operands, ints, redirects
+        )
 
     def run(
         self,

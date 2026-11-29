@@ -18,6 +18,7 @@ from xoxo.syntax.nodes import (
     STDOUT,
     Brace,
     Capture,
+    CondOp,
     EnvAssign,
     EnvRef,
     GlobString,
@@ -46,6 +47,7 @@ from xoxo.syntax.nodes import (
     UList,
     UPipeline,
     UPipeRHS,
+    UTest,
     Var,
     Word,
     WordPart,
@@ -123,6 +125,12 @@ _CLOSERS_OF = {
     "{ ": " }",
 }
 _GROUP_OPENERS = frozenset({Tok.GROUP_OPEN, Tok.BRACE_OPEN})
+# The operators of `[[ … ]]` that are not words, as the scanner gives them.
+_COND_OPS: dict[str, Literal["&&", "||", "!", "(", ")", "<", ">"]] = {
+    "&&": "&&", "||": "||", "!": "!", "(": "(", ")": ")", "<": "<", ">": ">",
+}  # fmt: skip
+# After these an operand may start: `-o` there would be bash's option test.
+_UNARY_AFTER = frozenset({"&&", "||", "(", "!"})
 _STREAM_FLAGS: dict[str, Literal["out", "err"]] = {"o": "out", "e": "err"}
 # Tokens of Python text that stay as they are in the source.
 _P_TEXT = frozenset(
@@ -725,12 +733,49 @@ class _Parser:
         span = Span(begin, elements[-1].span.end)
         return UPipeline(span, bang is not None, tuple(elements), tuple(joins))
 
-    def _element(self, previous: Token) -> UCommand | Group:
-        """A group where one starts, else a command."""
+    def _element(self, previous: Token) -> UCommand | Group | UTest:
+        """A group or a `[[ … ]]` where one starts, else a command."""
         token = self._peek()
         if token is not None and token.kind in _GROUP_OPENERS:
             return self._group()
+        if token is not None and token.kind is Tok.TEST_OPEN:
+            return self._test()
         return self._command(previous)
+
+    def _test(self) -> UTest:
+        """`[[ … ]]` and the redirections after its `]]`; the opener is next."""
+        opener = self._next()
+        items: list[CondOp | Word] = []
+        while (token := self._peek()) is not None and token.kind is not Tok.TEST_CLOSE:
+            if token.kind is Tok.TEST_OP:
+                self.i += 1
+                items.append(CondOp(_span(token), _COND_OPS[str(token.value)]))
+            elif token.kind in _WORD_START:
+                items.append(self._word(braces=False))  # bash expands none in `[[`
+            else:
+                raise self._not_implemented(token)
+        closer = self._peek()
+        if closer is None:
+            raise self._fail(opener, "unclosed `[[`", "close it with a word `]]`")
+        self.i += 1
+        self._check_cond(items)
+        redirects: list[Redir] = []
+        while (token := self._peek()) is not None and token.kind is Tok.REDIR:
+            redirects.append(self._redirect())
+        end = redirects[-1].span.end if redirects else closer.end
+        return UTest(Span(opener.start, end), tuple(items), tuple(redirects))
+
+    def _check_cond(self, items: list[CondOp | Word]) -> None:
+        """`-o` where an operand starts tests a bash option: xoxo has none."""
+        starts = True
+        for item in items:
+            if starts and isinstance(item, Word) and _literal_text(item) == "-o":
+                raise self._fail_span(
+                    item.span,
+                    "`-o` tests a bash option",
+                    "an xoxo option is tested with `shopt -q NAME`",
+                )
+            starts = isinstance(item, CondOp) and item.op in _UNARY_AFTER
 
     def _group(self) -> Group:
         """`( L ; L … )` or `{ L ; L … }` and the redirections after the closer."""
@@ -768,6 +813,10 @@ class _Parser:
                 redirects.append(self._redirect())
             elif token.kind is Tok.BANG:
                 raise self._fail(token, "`!` can only start a pipeline")
+            elif token.kind is Tok.TEST_OPEN:  # after `NAME=value`
+                raise self._fail(
+                    token, "`NAME=value` before `[[ … ]]`: not implemented yet"
+                )
             elif token.kind in _WORD_START:
                 words.append(self._word())
             else:
@@ -994,6 +1043,15 @@ class _Parser:
 
     def _text(self, token: Token) -> str:
         return self.src.text[token.start : token.end]
+
+
+def _literal_text(word: Word) -> str | None:
+    """The text of a word that is one unquoted literal (an operator of `[[`), else
+    None."""
+    match word.parts:
+        case (Lit(text=text, quoted=False),):
+            return text
+    return None
 
 
 def _single_pipeline(ulist: UList) -> UPipeline | None:

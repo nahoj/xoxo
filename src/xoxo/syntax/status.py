@@ -167,7 +167,11 @@ def _ends_with_opener(result: ScanResult, last: Token, last_line_start: int) -> 
 def _open_frames(frames: list[Frame]) -> InputStatus | None:
     """The verdict of the frames still open at the end, if they decide it."""
     for frame in frames:
-        if frame.kind in _OPEN_UNTIL_CLOSED or frame.opener in PAREN_OPENERS:
+        if (
+            frame.kind in _OPEN_UNTIL_CLOSED
+            or frame.opener in PAREN_OPENERS
+            or frame.opener is Tok.TEST_OPEN
+        ):
             return InputStatus.INCOMPLETE
         if isinstance(frame, UListFrame) and frame.brackets:  # `[ -f x` (2026-11-22)
             return InputStatus.INCOMPLETE

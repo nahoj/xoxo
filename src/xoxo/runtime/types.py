@@ -24,6 +24,7 @@ class Command:
     argv: tuple[str, ...]  # non-empty
     redirects: tuple[Redirect, ...] = ()
     env: Mapping[str, str] = field(default_factory=dict)  # detyped strings
+    shown: str = ""  # how a message names the command; "": its argv
 
 
 class NotCapturedError(AttributeError):

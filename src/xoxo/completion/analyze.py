@@ -100,6 +100,7 @@ def _context(text: str, cursor: int, result: ScanResult) -> Context:
         FrameKind.U_DQ,
         FrameKind.U_SQ,
         FrameKind.U_GLOB,
+        FrameKind.U_TEST,
     ):
         return python_context(text, cursor, result, tokens)
     return _Reader(text, cursor, result, frame, tokens).context()
@@ -207,6 +208,8 @@ class _Reader:
         if self.view.redirect_pending:
             return Redir(Word("", ""), "", "", span)
         args = self.view.args
+        if self.view.boundary is Tok.TEST_CLOSE and not args:
+            return Nothing("only an operator or a redirection may follow `]]`")
         if not args and not self.view.glob:
             return CmdName(Word("", ""), "", "", span, self._stmt_start())
         return CmdArg((*self._argv(args), Word("", "")), "", "", span, glob=self._glob)

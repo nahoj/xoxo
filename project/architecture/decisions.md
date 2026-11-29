@@ -594,7 +594,7 @@ Refs: decision 5 (M7 review); `docs/interactive.md`. By: an agent.
 
 ## 73. Command not found: where and what
 
-The line goes where the command's stderr goes (`2> f`, `&> f`, a capture's file), else to the current fd 2. One `hint:` line follows for a name bound in the user namespace (`@ x`) and for bash names xoxo lacks (`export`, `alias`, `unset`, `history`, `type`, `local`, `declare`, `[[`, `1+2`, `d[a]`, …), with the xoxo spelling.
+The line goes where the command's stderr goes (`2> f`, `&> f`, a capture's file), else to the current fd 2. One `hint:` line follows for a name bound in the user namespace (`@ x`) and for bash names xoxo lacks (`export`, `alias`, `unset`, `history`, `type`, `local`, `declare`, `1+2`, `d[a]`, …), with the xoxo spelling.
 
 Why: bash writes the message to the command's stderr (`cmd 2>/dev/null || echo missing` is a common probe); `x |> len` ran a command `x` with no word of why; users type `export` and `alias`.
 
@@ -1391,3 +1391,13 @@ Options: `((` always an error (OSH's, and 111's rule for `$((`); no check (today
 Why: bash's own rule (it reads arithmetic exactly when `((` matches `))`), so only what bash reads as arithmetic is refused.
 
 By: the PO, 2026-11-29 (matching `))`); an agent (the hint).
+
+## 167. `[[ … ]]` operands: quoting and the bash that runs
+
+Refines 165. A word that is all quoted is `"$N"` in the script: literal. Any other operand is `$N`, a pattern after `==`, `!=` and `=`, a regex after `=~`; its quoted parts (text, `"$x"`, `\*`, a tilde's home) get their pattern or regex characters escaped, so `"$dir"/*.c` keeps `$dir` literal. bash runs as `command bash …` (no alias of `bash` in the way), and a message names the expression, not that argv (`Command.shown`).
+
+Options: `"$N"` or `$N` by the word's first part (a quoted prefix makes its `*` literal, an unquoted one makes `$dir` a pattern); no escaping.
+
+Why: the word as bash reads it, with a few characters of escaping and no copy of its rules.
+
+By: an agent.

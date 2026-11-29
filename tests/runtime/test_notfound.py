@@ -25,7 +25,6 @@ ROWS = [
     ("type", False, "`which NAME` says what a name runs"),
     ("until", False, "`while not $ cmd: …`"),
     ("function", False, "`def name(): $ cmd`"),
-    ("[[", False, "`test -f x` or `[ -f x ]`"),
     ("local", False, MOVED),
     ("declare", False, MOVED),
     ("typeset", False, MOVED),

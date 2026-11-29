@@ -202,6 +202,8 @@ Precedence, tightest first:
   - run `L` as a subshell
 - `{ L }` (U)
   - run `L` in the current context
+- `[[ E ]]` (U)
+  - bash's conditional expression `E`, run by bash ([Conditional expressions](#conditional-expressions))
 
 A P operand of `&&` or `||` is written `@ expr`: `make && @ notify("built")`. A `Result` is true when its exit status is 0.
 
@@ -346,6 +348,21 @@ A group `{ L }` runs `L` in the **current context**, as bash's `{ L; }`: a `cd` 
 `${ L }` captures like `$(L)` but in the current context, as ksh93's and bash 5.3's `${ cmd; }`. It is told apart from `${NAME}` by the whitespace after `{`. It ends at the `}` that matches it, and the word around it goes on: `"${ pwd; }/x"`, `${ pwd}/x`, `${ ls }.splitlines()`. It takes no capture flags.
 
 A deferred command is a function: `def deploy(): $ make && git push`.
+
+### Conditional expressions
+
+`[[ … ]]` is bash's conditional expression, and bash runs it: xoxo reads the expression, expands each operand by its own rules, and runs `bash --norc --noprofile -c '[[ … ]]'` on the values (about a process each time). The operators, the patterns, the regular expressions and the status are bash's.
+
+    [[ -f $path && $name == *.py ]] && echo python
+    if $ [[ $answer =~ ^(y|yes)$ ]]: $ echo ok
+
+- `[[` is a whole word at command position followed by whitespace, and `]]` a whole word that closes it (a blank, the end of the line, an operator or the header's colon follows). Inside, `&&`, `||`, `(`, `)`, `<` and `>` are the expression's operators, glued to a word or not (`[[ a<b ]]`), and so is a `!` where an operand may start. A newline continues the line. `;`, `&` and `|` are errors; quote one to use it as text.
+- An operand is a word: `$NAME`, `${NAME:-x}`, `$?`, `$(…)`, `@(…)`, quotes, escapes, and a `~` at its start. It is one string: a list value is an error, nothing is split or brace-expanded, and a glob character is for bash's pattern, never for the files.
+- A word that is all quoted is literal: `[[ $f == "*.c" ]]` compares with the text `*.c`. One that is not is a pattern after `==`, `!=` and `=` (the value of an unquoted `$p` too: `[[ $f == $p ]]`) and a regular expression after `=~`. In a word that has both, the quoted parts are literal: `[[ $f == "$dir"/*.c ]]`.
+- The right side of `=~` is read as bash reads it: its parentheses nest and may hold blanks (`^(a|b c)$`), `|` is text, a `$` that starts no name is a literal `$` (`^[0-9]+$`). `<`, `>`, `&` and `;` outside its parentheses are errors: quote them. `BASH_REMATCH` is not kept.
+- The operands of `-eq`, `-ne`, `-lt`, `-le`, `-gt` and `-ge` must be integers, else the error is xoxo's, before bash runs: bash would evaluate the text as arithmetic, and `a[$(cmd)]` runs a command. `-o` (bash's shell options) is an error; `shopt -q NAME` tests an xoxo option.
+- The status and the messages of stderr are bash's: 0, 1, and 2 for a syntax error of bash (`[[ -n ]]`).
+- It is a command like any other: it can follow `!`, `&&`, `||`, a pipe or `|$`, take redirections after `]]`, run with `&`, and be the condition of `if $ [[ … ]]:`. `NAME=value [[ … ]]` is not implemented yet. `[[` anywhere but at command position is an ordinary word (`[[:alpha:]]` is a glob class).
 
 ## Words
 

@@ -1,0 +1,170 @@
+# Conditional expressions: `[[ … ]]`, run by bash (decision 165). Format: tests/xocases.py.
+
+#: interactive
+
+# the expression goes to bash as text with a placeholder for each operand; an operand is
+# its context and the parts of its word
+
+[[ -f x ]]
+#=
+O.run([O.test('[[ -f ${1} ]]', [('plain', ('bare', 'x'))])])
+
+[[ "$a" == b ]]
+#=
+O.run([O.test('[[ "${1}" == ${2} ]]', [('plain', ('quoted', ('env', 'a'))), ('pattern', ('bare', 'b'))])])
+
+# an unquoted operand after `==` is a pattern, a quoted part of it is literal
+[[ $f == "$d"/*.c ]]
+#=
+O.run([O.test('[[ ${1} == ${2} ]]', [('plain', ('env', 'f')),
+    ('pattern', ('quoted', ('env', 'd')), ('bare', '/*.c'))])])
+
+[[ $s =~ ^(a|"b c")+$ ]]
+#=
+O.run([O.test('[[ ${1} =~ ${2} ]]', [('plain', ('env', 's')),
+    ('regex', ('bare', '^(a|'), ('lit', 'b c'), ('bare', ')+$'))])])
+
+# the operands of `-eq` and the like are checked before bash runs
+[[ $n -eq @(m) ]]
+#=
+O.run([O.test('[[ ${1} -eq ${2} ]]', [('plain', ('env', 'n')), ('plain', ('value', m))], ints=[1, 2])])
+
+[[ ( -n $a || ! -z $b ) && $(echo c) == c ]]
+#=
+O.run([O.test('[[ ( -n ${1} || ! -z ${2} ) && ${3} == ${4} ]]', [('plain', ('env', 'a')),
+    ('plain', ('env', 'b')), ('plain', ('value', O.capture(lambda: O.run([O.cmd(['echo', 'c'])])))),
+    ('pattern', ('bare', 'c'))])])
+
+[[ -f x ]] && echo y || echo n 2> f
+#=
+O.run([O.test('[[ -f ${1} ]]', [('plain', ('bare', 'x'))])]) and O.run([O.cmd(['echo', 'y'])]) or O.run([O.cmd(['echo', 'n'], redirects=[O.redir(2, '>', 'f')])])
+
+! [[ -f x ]] | cat
+#=
+O.run([O.test('[[ -f ${1} ]]', [('plain', ('bare', 'x'))]), O.cmd(['cat'])], joins=('|',), bang=True)
+
+[[ a == b ]] 2> f
+#=
+O.run([O.test('[[ ${1} == ${2} ]]', [('plain', ('bare', 'a')), ('pattern', ('bare', 'b'))],
+    redirects=[O.redir(2, '>', 'f')])])
+
+# runs
+
+[[ -d . ]] && echo dir
+[[ -d nosuchdir ]] || echo nodir
+[[ -n "" ]] || echo $?
+[[ -z "" ]]; echo $?
+#> dir
+#> nodir
+#> 1
+#> 0
+
+# patterns, quoted and not
+$f = "abc.c"
+[[ $f == *.c ]] && echo 1
+[[ $f == "*.c" ]] || echo 2
+[[ $f == a*c ]] && echo 3
+p = "a?c.*"
+[[ $f == @(p) ]] && echo 4
+[[ $f == "@(p)" ]] || echo 5
+$d = "a*"
+[[ "a*b.c" == "$d"b.c ]] && echo 6
+[[ "axb.c" == "$d"b.c ]] || echo 7
+[[ $f != *.h ]] && echo 8
+#> 1
+#> 2
+#> 3
+#> 4
+#> 5
+#> 6
+#> 7
+#> 8
+
+# a regular expression: parentheses, `|`, `$`, a blank in parentheses, quoted parts
+[[ abc =~ ^a(b|x)c$ ]] && echo 1
+[[ ac =~ ^a(b|x)c$ ]] || echo 2
+[[ "a b" =~ ^(a b)$ ]] && echo 3
+[[ 2024 =~ ^[0-9]{4}$ ]] && echo 4
+[[ "a.c" =~ a"."c ]] && echo 5
+[[ abc =~ a"."c ]] || echo 6
+[[ abc =~ a.c && -n x ]] && echo 7
+#> 1
+#> 2
+#> 3
+#> 4
+#> 5
+#> 6
+#> 7
+
+# operators, groups and `!`
+[[ ( -n a || -n "" ) && ! ( b == c ) ]] && echo 1
+[[ a < b && b > a ]] && echo 2
+[[ ! -n "" ]] && echo 3
+[[ a == b || ( ! -z a && c == c ) ]] && echo 4
+#> 1
+#> 2
+#> 3
+#> 4
+
+# integers
+p = 3
+[[ 3 -eq 3 && 3 -lt 10 && 10 -gt 3 && 3 -le 3 && 3 -ge 3 && 3 -ne 4 ]] && echo 1
+[[ @(p) -eq 3 ]] && echo 2
+[[ "03" -eq 3 ]] && echo 3
+[[ -3 -lt 0 ]] && echo 4
+#> 1
+#> 2
+#> 3
+#> 4
+
+# `$(…)` and `@(…)` operands, `$NAME` of the environment, `~`
+x = $(echo hello)
+[[ $(echo hello) == @(x) ]] && echo 1
+[[ $HOME == ~ ]] && echo 2
+[[ ${NOPE:-dflt} == dflt ]] && echo 3
+[[ "$HOME/x" == ~/x ]] && echo 4
+#> 1
+#> 2
+#> 3
+#> 4
+
+# in lists, pipelines and conditions
+[[ -d . ]] && [[ -d . ]] && echo both
+[[ -d x ]] || [[ -d . ]] && echo either
+[[ -d . ]] | cat; echo $?
+! [[ -d x ]] && echo negated
+if $ [[ -d . ]]: $ echo then
+q = 5
+while $ [[ @(q) -lt 2 ]]: $ echo never
+#> both
+#> either
+#> 0
+#> negated
+#> then
+
+# a quoted `[[` is an argument, not the command
+echo "[[" a "]]"
+#> [[ a ]]
+
+# the status is bash's, and so is its message
+[[ -n ]]
+#? 2
+
+# a status 1 stops a script
+[[ -d nosuchdir ]]; echo not-reached
+#? 1
+
+# an operand of `-eq` that is not an integer: xoxo's error, bash does not run
+[[ abc -eq 1 ]]
+#? 1
+
+[[ 1 -eq "1 + 1" ]]
+#? 1
+
+[[ 1 -lt $(echo 'a[$(touch pwned)]') ]]
+#? 1
+
+# a list value is not one operand
+l = ["a", "b"]
+[[ @(l) == a ]]
+#? 1

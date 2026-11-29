@@ -6,7 +6,7 @@ What changes for someone who knows bash, grouped by why. Every line was checked 
 
 ## The same as bash
 
-Pipes `|` `|&`; `&&` `||` `!` `;` `&`; the redirections `< > >> 2> 2>> &> &>> 2>&1 1>&2 >&2 <<<`; `'…'` literal and `"…"` expanding `$NAME`, `$(…)`, `$?`; `\` escapes; `~`; globs `* ? [ ] **`; `NAME=value cmd`; `( … )` subshells; `{ …; }` groups; `$(…)`; `${ cmd; }` (bash 5.3); `${NAME}`, `${NAME:-default}`; `[ … ]` and `test`; `cmd &`, ^Z; a leading space keeps a line out of history (`HISTCONTROL=ignorespace`).
+Pipes `|` `|&`; `&&` `||` `!` `;` `&`; the redirections `< > >> 2> 2>> &> &>> 2>&1 1>&2 >&2 <<<`; `'…'` literal and `"…"` expanding `$NAME`, `$(…)`, `$?`; `\` escapes; `~`; globs `* ? [ ] **`; `NAME=value cmd`; `( … )` subshells; `{ …; }` groups; `$(…)`; `${ cmd; }` (bash 5.3); `${NAME}`, `${NAME:-default}`; `[ … ]` and `test`; `[[ … ]]` (run by bash itself, see below); `cmd &`, ^Z; a leading space keeps a line out of history (`HISTCONTROL=ignorespace`).
 
 | bash                                    | xoxo |
 |-----------------------------------------|-------------------------------------------------------|
@@ -17,6 +17,7 @@ Pipes `|` `|&`; `&&` `||` `!` `;` `&`; the redirections `< > >> 2> 2>> &> &>> 2>
 | `shopt -s/-u/-q/-p NAME`, `shopt`       | same, over `config`'s booleans; `set -o/+o NAME`, `set -x` |
 | `source script.sh`                      | bash runs it, its environment and functions come back |
 | `{ a; b }`, `{ a; b}`                   | the `;` before `}` is optional: the matching `}` closes |
+| `[[ -f a && $x == y* ]]`                | same: bash runs it on xoxo's values ([language reference](language_reference.md#conditional-expressions)) |
 | `${ pwd; }/x`                           | same |
 
 ## Python owns it
@@ -55,9 +56,6 @@ xoxo is Python with commands in it, so whatever Python already does is written t
 
 - `read x <<< hi`; `cmd | read x`
   - xoxo: `x = $(cmd)`
-
-- `[[ -f a && $x == y ]]`
-  - xoxo: `[ -f a ]` or `test -f a`; comparisons in Python: `if x == "y":`
 
 - `alias ll='ls -l'`
   - xoxo: the same (`alias` and `unalias` are builtins), or `aliases["ll"] = "ls -l"`; the text is xoxo ([language reference](language_reference.md#aliases))
@@ -115,6 +113,15 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
 
 - `x=$(false)` gives an empty string
   - xoxo: `$(…)` raises `CommandError`; `![cmd]` never raises
+
+- `[[ $a -eq $b ]]` evaluates the operands as arithmetic (`[[ 1+1 -eq 2 ]]`, `a[$(cmd)]` runs a command)
+  - xoxo: an operand of `-eq`, `-ne`, `-lt`, `-le`, `-gt`, `-ge` that is not an integer is an error, before bash
+
+- `[[ -o noclobber ]]` tests a bash option
+  - xoxo: an error; `shopt -q NAME` for an xoxo option
+
+- `[[ $s =~ re ]]` sets `BASH_REMATCH`
+  - xoxo: runs in its own bash: it is not kept; `re.match` in Python for the groups
 
 - `if found && size > limit`
   - xoxo: in Python text, `&&` and `||` are errors with the hint `and`/`or`

@@ -150,7 +150,7 @@ class UPipeline:
 
     span: Span
     bang: bool
-    elements: tuple[UCommand | Group, ...]
+    elements: tuple[UCommand | Group | UTest, ...]
     joins: tuple[Literal["|", "|&"], ...]
 
 
@@ -162,6 +162,26 @@ class UCommand:
     assigns: tuple[EnvAssign, ...]
     words: tuple[Word, ...]
     redirects: tuple[Redir, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class UTest:
+    """`[[ … ]]` (decision 165): the operators and operands of bash's conditional
+    expression, as written, and the redirections after `]]`. Which words are operators
+    (`-f`, `==`) is the lowering's to say."""
+
+    span: Span
+    items: tuple[CondOp | Word, ...]
+    redirects: tuple[Redir, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class CondOp:
+    """An operator of `[[ … ]]` that is not a word: `&&`, `||`, `!`, `(`, `)`, `<`,
+    `>`."""
+
+    span: Span
+    op: Literal["&&", "||", "!", "(", ")", "<", ">"]
 
 
 @dataclass(frozen=True, slots=True)

@@ -13,6 +13,7 @@ from xoxo.syntax.pylex import (
 from xoxo.syntax.scan_state import NAME, ScanState
 from xoxo.syntax.tokens import (
     U_ESCAPABLE,
+    CondFrame,
     FrameKind,
     Mode,
     PRegionFrame,
@@ -97,8 +98,17 @@ def _begin_word(frame: UListFrame) -> None:
 # --- word parts --------------------------------------------------------------------
 
 
-def word_part(state: ScanState, frame: UListFrame, pos: int, boundary: bool) -> None:
-    """Read one part of a word: text, a quote, a `$` form, an escape, `@(`."""
+def word_part(
+    state: ScanState,
+    frame: UListFrame,
+    pos: int,
+    boundary: bool,
+    *,
+    brackets: bool = True,
+) -> None:
+    """Read one part of a word: text, a quote, a `$` form, an escape, `@(`. With
+    ``brackets`` off, the `[`, `]`, `{` and `}` of its text are not matched, as in
+    `[[ … ]]`."""
     char = state.text[pos]
     if char == "'":
         _single_quoted(state, frame, pos)
@@ -134,8 +144,10 @@ def word_part(state: ScanState, frame: UListFrame, pos: int, boundary: bool) -> 
             "`![…]` and `!(…)` are not words",
             "a Result or a Job is not an argument; use `$(…)` for the output",
         )
-    else:
+    elif brackets:
         _bare(state, frame, pos, boundary)
+    else:
+        bare_run(state, frame, pos, boundary)
 
 
 def _bare(state: ScanState, frame: UListFrame, pos: int, boundary: bool) -> None:
@@ -152,6 +164,9 @@ def _bare(state: ScanState, frame: UListFrame, pos: int, boundary: bool) -> None
         text = match.group()
         if command_word and text == "{" and state.space_after(end):
             _brace_group(state, frame, pos)
+            return
+        if command_word and text == "[[" and state.space_after(end):
+            _cond_open(state, frame, pos)
             return
         end = _brackets(state, frame, pos, end, command_word)
         if end == pos:  # a `]` or `}` that closes nothing open
@@ -172,7 +187,7 @@ def _bare(state: ScanState, frame: UListFrame, pos: int, boundary: bool) -> None
     if end > pos:
         if _python_word(state, frame, pos, end, boundary):
             return
-        _text(state, frame, pos, end, boundary)
+        text_run(state, frame, pos, end, boundary)
 
 
 def _python_word(
@@ -286,9 +301,11 @@ def _prefix_hint(starts_line: bool, path: bool, glob: bool) -> str:
     return 'use `@(f"…")` for a Python string'
 
 
-def _text(
+def text_run(
     state: ScanState, frame: UListFrame, pos: int, end: int, boundary: bool
 ) -> None:
+    """``text[pos:end]`` as a W_TEXT part, unless it is a string prefix glued to a
+    quote."""
     word = state.text[pos:end]
     if boundary and state.text[end : end + 1] in ("'", '"'):
         lowered = word.lower()
@@ -345,6 +362,23 @@ def _brace_group(state: ScanState, frame: UListFrame, pos: int) -> None:
     emit_u(state, frame, Tok.BRACE_OPEN, pos, pos + 1)
     frame.cmd_pos = False
     state.push(UListFrame(pos, Tok.BRACE_OPEN))
+
+
+def _cond_open(state: ScanState, frame: UListFrame, pos: int) -> None:
+    """`[[ ` at command position: bash's conditional expression (decision 165), read by
+    ``scan_test`` up to the word `]]`."""
+    _begin_word(frame)
+    emit_u(state, frame, Tok.TEST_OPEN, pos, pos + 2)
+    state.push(CondFrame(pos, Tok.TEST_OPEN, cmd_pos=False, after=Tok.TEST_OPEN))
+
+
+def bare_run(state: ScanState, frame: UListFrame, pos: int, boundary: bool) -> None:
+    """The run of unquoted text at ``pos`` as one word part, with no bracket matching:
+    what `[[ … ]]` reads (its `[`, `]`, `{` and `}` are text). ``pos`` holds a
+    character that starts bare text, not another kind of part."""
+    match = _BARE.match(state.text, pos)
+    assert match is not None
+    text_run(state, frame, pos, match.end(), boundary)
 
 
 def _paren(state: ScanState, frame: UListFrame, pos: int) -> None:

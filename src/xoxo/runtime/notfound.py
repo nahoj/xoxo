@@ -17,7 +17,6 @@ _HINTS = {
     "type": "`which NAME` says what a name runs",
     "until": "`while not $ cmd: …`",
     "function": "`def name(): $ cmd`",
-    "[[": "`test -f x` or `[ -f x ]`",
     "local": "a variable is Python's: `a = 1`; `$NAME = …` for the environment",
     "declare": "a variable is Python's: `a = 1`; `$NAME = …` for the environment",
     "typeset": "a variable is Python's: `a = 1`; `$NAME = …` for the environment",

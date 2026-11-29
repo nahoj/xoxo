@@ -12,7 +12,6 @@ library and ``syntax`` only.
 import ast
 import re
 from collections.abc import Callable, Iterator
-from itertools import pairwise
 
 from xoxo.syntax import Diagnostic, SourceFile, Span, XoxoSyntaxError
 from xoxo.syntax.keywords import HEADER_KEYWORDS, STATEMENT_KEYWORDS
@@ -270,51 +269,33 @@ def _statement(line: str, col: int, next_line: str) -> Found | None:
 
 
 _QUOTED = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"")
-_TEST_OPERATORS = frozenset({"&&", "||", "<", ">", "=~", "(", ")"})
 
 
-def _bracket_inner(text: str) -> tuple[str, bool] | None:
-    """For a condition that is `[ … ]` or `[[ … ]]` alone: (what is inside, whether
-    `test` reads it as bash does), else None. `[ … ]` is the `[` program, so `test`
-    is right; `[[ … ]]` has operators and patterns that `test` reads otherwise."""
-    for opening, closing, double in (("[[", "]]", True), ("[", "]", False)):
-        if (
-            text.startswith(opening + " ")
-            and text.endswith(" " + closing)
-            and next(_top_level(text), None)
-            is None  # one bracket, not `[ a ] and [ b ]`
-        ):
-            inner = text[len(opening) : -len(closing)].strip()
-            return inner, not double or _test_reads_like_bash(inner)
+def _bracket(text: str, opening: str, closing: str) -> str | None:
+    """What is inside ``text`` when it is one `opening … closing` bracket alone (not
+    `[ a ] and [ b ]`), else None."""
+    if (
+        text.startswith(opening + " ")
+        and text.endswith(" " + closing)
+        and next(_top_level(text), None) is None
+    ):
+        return text[len(opening) : -len(closing)].strip()
     return None
-
-
-def _test_reads_like_bash(inner: str) -> bool:
-    """No word of a `[[ … ]]` body is an operator `test` lacks, and no pattern follows
-    `=`, `==` or `!=`."""
-    words = inner.split()
-    if _TEST_OPERATORS.intersection(words):
-        return False
-    return not any(
-        previous in ("=", "==", "!=") and re.search(r"[*?\[]", _QUOTED.sub("", word))
-        for previous, word in pairwise(words)
-    )
 
 
 def _condition(text: str) -> str:
     """The command a bash condition stands for, as it follows the keyword in a hint:
-    `$ test …` for `[ … ]` and a `[[ … ]]` that `test` reads alike, `…` for a `[[ … ]]`
-    that it does not, else `$ ` and the text."""
-    bracket = _bracket_inner(text)
-    if bracket is None:
-        return "$ " + text
-    inner, same = bracket
-    return f"$ test {inner}" if same else "…"
+    `$ test …` for `[ … ]` (the `[` program is `test`), else `$ ` and the text, a
+    `[[ … ]]` being a command of xoxo (decision 165)."""
+    inner = _bracket(text, "[", "]")
+    return "$ " + text if inner is None else f"$ test {inner}"
 
 
 def _bash_condition(text: str) -> bool:
     """``text`` is a `[ … ]` or `[[ … ]]` condition: bash's shape."""
-    return _bracket_inner(text) is not None
+    return _bracket(text, "[", "]") is not None or (
+        _bracket(text, "[[", "]]") is not None
+    )
 
 
 _BRACE_WORD = re.compile(r"\{[^{}\s]*(?:\.\.|,)[^{}\s]*\}")

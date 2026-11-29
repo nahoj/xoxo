@@ -107,9 +107,9 @@ def write_here_strings(
 
 def _display(cmds: Sequence[Command], joins: Sequence[str]) -> str:
     """The pipeline as one line, for messages."""
-    parts = [shlex.join(cmds[0].argv)]
+    parts = [cmds[0].shown or shlex.join(cmds[0].argv)]
     for join, cmd in zip(joins, cmds[1:], strict=True):
-        parts += [join, shlex.join(cmd.argv)]
+        parts += [join, cmd.shown or shlex.join(cmd.argv)]
     return " ".join(parts)
 
 

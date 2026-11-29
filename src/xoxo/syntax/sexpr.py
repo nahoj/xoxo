@@ -49,6 +49,10 @@ def sexpr(node: object) -> str:
         case n.Group(body=body, redirects=redirects, subshell=subshell):
             name = "group" if subshell else "block"
             return f"({name}{_items(body)}{_items(redirects)})"
+        case n.UTest(items=items, redirects=redirects):
+            return f"(test{_items(items)}{_items(redirects)})"
+        case n.CondOp(op=op):
+            return op
         case n.UCommand(assigns=assigns, words=words, redirects=redirects):
             return f"(cmd{_items(assigns)}{_items(words)}{_items(redirects)})"
         case n.Redir(fd=fd, op=op, target=target):

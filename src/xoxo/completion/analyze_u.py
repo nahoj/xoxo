@@ -1,6 +1,7 @@
 """The command being typed, read from the scanner's tokens.
 
-A g-string (decision 154) is read as a command with no name: its word is an argument.
+A g-string (decision 154) and `[[ … ]]` (decision 165) are read as commands with no
+name: their words are arguments.
 
 ``read_command`` collects the words of the command that holds the cursor: its
 environment assignments, its redirection targets and its arguments. A nested form
@@ -62,7 +63,7 @@ class CommandView:
     boundary: Tok  # the token that started it
     words: list[WordView] = field(default_factory=list)
     redirect_pending: bool = False  # a redirection is waiting for its target
-    glob: bool = False  # a g-string: no command name, its one word is an argument
+    glob: bool = False  # a g-string or `[[ … ]]`: no command name, words are arguments
 
     @property
     def args(self) -> list[WordView]:
@@ -76,7 +77,7 @@ class CommandView:
 def command_frame(stack: list[Frame]) -> Frame | None:
     """The innermost Unix list or g-string: the one whose command holds the cursor."""
     for frame in reversed(stack):
-        if frame.kind in (FrameKind.U_LIST, FrameKind.U_GLOB):
+        if frame.kind in (FrameKind.U_LIST, FrameKind.U_GLOB, FrameKind.U_TEST):
             return frame
     return None
 
@@ -86,19 +87,29 @@ def read_command(tokens: list[Token], frame: Frame) -> CommandView:
     view = CommandView(Tok.STMT_U)
     depth = 0  # how deep in nested forms of the current word
     in_quote = False
+    in_test = False  # inside a `[[ … ]]` that the frame does not hold: closed by now
     covered = frame.start  # tokens found after the fact start before this: skipped
     for token in tokens:
         kind = token.kind
         if token.start < covered:
             continue
         covered = max(covered, token.end)
-        if token.start == frame.start and _opens(frame, kind):
-            view = CommandView(kind, glob=kind is Tok.GLOB_OPEN)  # the frame's opener
+        if in_test:
+            in_test = kind is not Tok.TEST_CLOSE
+            if not in_test:
+                view = CommandView(kind)  # nothing follows a `]]` but an operator
+        elif token.start == frame.start and _opens(frame, kind):
+            glob = kind in (Tok.GLOB_OPEN, Tok.TEST_OPEN)
+            view = CommandView(kind, glob=glob)  # the frame's opener
         elif depth:
             _join(view, token)  # inside a nested form: part of the word around it
             depth += (kind in PAREN_OPENERS) - (kind is Tok.CLOSE)
         elif kind in _BOUNDARIES:
             view = CommandView(kind)
+        elif kind is Tok.TEST_OPEN:
+            in_test = True
+        elif kind is Tok.TEST_OP:  # inside the frame's `[[ … ]]`: a new operand
+            view = CommandView(kind, glob=True)
         elif kind is Tok.REDIR:
             view.redirect_pending = not _is_dup(token)
         elif kind is Tok.ENV_ASSIGN:

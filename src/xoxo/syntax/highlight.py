@@ -78,6 +78,9 @@ _OPERATOR_CLASS = {
     Tok.BANG: "u.operator",
     Tok.GROUP_OPEN: "u.operator",
     Tok.BRACE_OPEN: "u.operator",
+    Tok.TEST_OPEN: "u.operator",
+    Tok.TEST_CLOSE: "u.operator",
+    Tok.TEST_OP: "u.operator",
     Tok.REDIR: "u.redirect",
     Tok.ENV_ASSIGN: "u.assign",
     Tok.OPEN_U: "sigil",
@@ -346,6 +349,8 @@ def _after_operator(top: _List, kind: Tok) -> None:
         top.redir = False
     elif kind is Tok.REDIR:
         top.redir = True
+    elif kind is Tok.TEST_OPEN:  # the words of `[[ … ]]` are operands, not commands
+        top.cmd_pos = False
     elif kind is Tok.ENV_ASSIGN:  # the next part is its value, in the same word
         top.in_word = True
         top.word = "arg"

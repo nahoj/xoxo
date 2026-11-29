@@ -34,24 +34,25 @@ ROWS = [
     ("for f in *; do\n    echo $f\ndone", FOR, "for f in …: $ …"),
     ("if x:\n    for f in *; do echo $f; done", FOR, "for f in …: $ echo @(f)"),
     ("x = 1; for f in $(ls); do echo $f; done", FOR, "for f in …: $ echo @(f)"),
-    # a brace list, and a `[[ … ]]` that `test` reads otherwise (T29.3)
+    # a brace list
     ("for i in {1..3}", FOR, "for i in range(1, 4): $ …"),
     ("for i in {a,b}", FOR, "for i in …: $ …"),
     ("for i in {1..3}; do echo $i; done", FOR, "for i in range(1, 4): $ echo @(i)"),
     ("for i in {3..1}; do echo $i; done", FOR, "for i in …: $ echo @(i)"),
     ("for i in {01..3}", FOR, "for i in range(1, 4): $ …"),
-    ("if [[ $a < b ]]; then echo y; fi", IF, "if …: …"),
-    ("if [[ -f a && -f b ]]; then echo y; fi", IF, "if …: …"),
-    ("if [[ $a == b* ]]; then echo y; fi", IF, "if …: …"),
-    ('if [[ $a == "b*" ]]; then echo y; fi', IF, 'if $ test $a == "b*": …'),
-    ("while [[ $a =~ b ]]", WHILE, "while …: …"),
+    # a `[[ … ]]` is a command of xoxo: the hint offers it as it is (decision 165)
+    ("if [[ $a < b ]]; then echo y; fi", IF, "if $ [[ $a < b ]]: …"),
+    ("if [[ -f a && -f b ]]; then echo y; fi", IF, "if $ [[ -f a && -f b ]]: …"),
+    ("if [[ $a == b* ]]; then echo y; fi", IF, "if $ [[ $a == b* ]]: …"),
+    ('if [[ $a == "b*" ]]; then echo y; fi', IF, 'if $ [[ $a == "b*" ]]: …'),
+    ("while [[ $a =~ b ]]", WHILE, "while $ [[ $a =~ b ]]: …"),
     # while
     ("while true; do echo hi; done", WHILE, "while $ true: …"),
     ("while [ -f x ]; do sleep 1; done", WHILE, "while $ test -f x: …"),
     ("if x:\n    while read l; do echo; done", WHILE, "while $ read l: …"),
     # if / elif
     ("if [ -f x ]; then echo y; fi", IF, "if $ test -f x: …"),
-    ("if [[ -f x ]]; then echo y; fi", IF, "if $ test -f x: …"),
+    ("if [[ -f x ]]; then echo y; fi", IF, "if $ [[ -f x ]]: …"),
     ("if grep -q a f; then echo y; fi", IF, "if $ grep -q a f: …"),
     ("if x:\n    if [ -d d ]; then ls; fi", IF, "if $ test -d d: …"),
     ("if x:\n    $ true\nelif [ -n y ]; then ls", IF, "elif $ test -n y: …"),
@@ -99,7 +100,7 @@ ROWS = [
     ("x = 1\nfor f in a b c", FOR, "for f in …: $ …"),
     ("x = 1\nwhile read l", WHILE, "while $ read l: …"),
     ("if x:\n    for f in *\n", FOR, "for f in …: $ …"),
-    ("while [[ -n $x ]]", WHILE, "while $ test -n $x: …"),
+    ("while [[ -n $x ]]", WHILE, "while $ [[ -n $x ]]: …"),
     ("if x:\n    while [ -f y ]", WHILE, "while $ test -f y: …"),
     (
         "case $x in\n  fast) ls;;\nesac",

@@ -8,6 +8,7 @@ OPS = "__xoxo__"  # the ``Ops`` instance, bound in every execution namespace
 SESSION = "__xoxo_at__"  # the object `@.` stands for, bound next to it
 
 CMD = "cmd"
+TEST = "test"  # `[[ … ]]`: the command that runs it in bash
 RUN = "run"
 FEED = "feed"
 WORD = "word"
@@ -40,6 +41,7 @@ PAREN = "__xoxo_paren__"  # a grouping bracket that holds a value pipe
 
 METHODS = (
     CMD,
+    TEST,
     RUN,
     FEED,
     WORD,
