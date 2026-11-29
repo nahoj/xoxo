@@ -191,6 +191,34 @@ def test_semantic_tokens_follow_the_edits() -> None:
     assert first != second
 
 
+def test_semantic_tokens_range_is_advertised() -> None:
+    result, _ = run_initialize(None)
+    options = result.capabilities.semantic_tokens_provider
+    assert options is not None
+    assert options.range is True
+    assert options.full is True
+
+
+def test_semantic_tokens_range() -> None:
+    async def ask(client: LanguageClient, uri: str) -> list[int] | None:
+        found = await client.text_document_semantic_tokens_range_async(
+            types.SemanticTokensRangeParams(
+                text_document=types.TextDocumentIdentifier(uri=uri),
+                range=types.Range(types.Position(1, 0), types.Position(2, 0)),
+            )
+        )
+        return list(found.data) if found is not None and found.data else None
+
+    answer = asyncio.run(jedi_session(TEXT, ask))
+    expected = encode(
+        SourceFile("x", TEXT),
+        spans(TEXT, ScanCache().scan(TEXT), 17, 31),
+        Encoding.UTF16,
+    )
+    assert answer == expected
+    assert answer is not None and answer[0] == 1  # the first token is on line 1
+
+
 async def diagnostics_session(
     first: str, second: str | None
 ) -> tuple[list[types.Diagnostic], list[types.Diagnostic]]:

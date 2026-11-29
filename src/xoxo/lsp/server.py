@@ -109,6 +109,14 @@ def semantic_data(document: Document, enc: Encoding) -> list[int]:
     return encode(document.src, spans(document.text, document.scan()), enc)
 
 
+def semantic_range_data(
+    document: Document, start: int, end: int, enc: Encoding
+) -> list[int]:
+    """The ``data`` of the tokens that touch ``text[start:end]``, encoded from the
+    document's start, as LSP says."""
+    return encode(document.src, spans(document.text, document.scan(), start, end), enc)
+
+
 @server.feature(types.TEXT_DOCUMENT_DID_OPEN)
 def did_open(params: types.DidOpenTextDocumentParams) -> None:
     item = params.text_document
@@ -153,6 +161,20 @@ def semantic_tokens_full(params: types.SemanticTokensParams) -> types.SemanticTo
     if document is None:
         return types.SemanticTokens(data=[])
     return types.SemanticTokens(data=semantic_data(document, server.encoding))
+
+
+@server.feature(types.TEXT_DOCUMENT_SEMANTIC_TOKENS_RANGE, LEGEND)
+def semantic_tokens_range(
+    params: types.SemanticTokensRangeParams,
+) -> types.SemanticTokens:
+    document = server.documents.get(params.text_document.uri)
+    if document is None:
+        return types.SemanticTokens(data=[])
+    enc = server.encoding
+    first, last = params.range.start, params.range.end
+    start = to_offset(document.src, first.line, first.character, enc)
+    end = to_offset(document.src, last.line, last.character, enc)
+    return types.SemanticTokens(data=semantic_range_data(document, start, end, enc))
 
 
 @server.feature(types.INITIALIZE)

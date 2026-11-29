@@ -1,7 +1,11 @@
 """``lsp.tokens``: the class map and the delta encoding of semantic tokens."""
 
+import pytest
+
 from tests.programs import mixed_text
+from xoxo.lsp.documents import Document
 from xoxo.lsp.positions import Encoding
+from xoxo.lsp.server import semantic_range_data
 from xoxo.lsp.tokens import CLASSES, TOKEN_MODIFIERS, TOKEN_TYPES, UNMAPPED, encode
 from xoxo.syntax.highlight import spans
 from xoxo.syntax.scan_cache import ScanCache
@@ -78,3 +82,53 @@ def test_the_data_is_delta_encoded() -> None:
 def test_a_builtin_has_the_default_library_modifier() -> None:
     [(_, _, _, kind, bits)] = [t for t in tokens("@@\nlen") if t[2] == 3]
     assert TOKEN_TYPES[kind] == "function" and bits == 1
+
+
+def absolute(data: list[int]) -> list[tuple[int, int, int, int, int]]:
+    """``data`` as (line, start, length, type, modifiers) with absolute positions."""
+    out = []
+    line = start = 0
+    for i in range(0, len(data), 5):
+        delta_line, delta_start, length, kind, bits = data[i : i + 5]
+        line += delta_line
+        start = delta_start if delta_line else start + delta_start
+        out.append((line, start, length, kind, bits))
+    return out
+
+
+MULTILINE = "x = (1 +\n     2 +\n     3)\nls\n"
+
+
+@pytest.mark.parametrize(
+    ("text", "first", "last"),
+    [
+        (mixed_text(2000), 10, 20),
+        (mixed_text(2000), 0, 10_000),
+        (mixed_text(2000), 12, 12),
+        (MULTILINE, 1, 2),
+        (MULTILINE, 2, 3),
+    ],
+    ids=["lines 10-20", "whole text", "empty range", "inside a statement", "its end"],
+)
+def test_a_range_is_the_full_tokens_that_touch_it(
+    text: str, first: int, last: int
+) -> None:
+    lines = text.split("\n")
+    start = sum(len(line) + 1 for line in lines[:first])
+    end = min(len(text), sum(len(line) + 1 for line in lines[:last]))
+    src = SourceFile("t", text)
+    scan = ScanCache().scan(text)
+    ranged = absolute(
+        semantic_range_data(
+            Document("file:///t.xo", "t", text, 1), start, end, Encoding.UTF16
+        )
+    )
+    full = absolute(encode(src, spans(text, scan), Encoding.UTF16))
+
+    def offset(token: tuple[int, int, int, int, int]) -> tuple[int, int]:
+        line, col, length, _, _ = token
+        begin = sum(len(x) + 1 for x in lines[:line]) + col
+        return begin, begin + length
+
+    touching = [t for t in full if offset(t)[0] < end and offset(t)[1] > start]
+    assert ranged == touching

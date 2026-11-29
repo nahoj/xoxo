@@ -2,7 +2,7 @@
 
 What spans modules: the principles, the data flow, the processes and threads, the rules several modules must keep, the seam to xonsh, the latency budgets, the risks and the experiments. Nothing else lives here: what xoxo does is in `docs/`, exact behaviour is in the tests, how a module works is in its docstring, why a choice was made is in `architecture/decisions.md`, what comes next is in `TASKS.md` (AGENTS.md, "Where each kind of fact lives"). The module layout is the tree under `src/xoxo/`: each package and module opens with a docstring that says what it is for.
 
-Sections are cited by their heading, not by a number: "ARCHITECTURE.md, Latency budgets". Experiment and budget ids (E1…E10, F1…F8, L1, L1b, L2) are stable.
+Sections are cited by their heading, not by a number: "ARCHITECTURE.md, Latency budgets". Experiment and budget ids (E1…E10, F1…F8, L1, L1b, L1c, L2) are stable.
 
 ## Principles
 
@@ -145,6 +145,7 @@ The budgets are rules; each has a test, which is where the numbers and the measu
 - **F7** no wasted work: only the routed provider runs. `tests/completion/test_routes.py`.
 - **F8** highlighting: a keystroke at the end of a 10 kB buffer at most 2 ms p99 (shared-cache scan plus the fragments of the visible lines); a 300-character statement from scratch at most 1 ms p99; a keystroke in one 10 kB statement at most 20 ms p99. The lexer reads only the statements around the visible window, so the cost is per statement, not per buffer. `tests/repl/test_lexer_perf.py`.
 - **L1, L1b** semantic tokens in the server: a one-character edit at the end of a 10 kB document at most 20 ms p95 (L1); a new 10 kB document at most 40 ms p95 (L1b). `tests/lsp/test_lsp_perf.py`.
+- **L1c** semantic tokens of a range in the server: lines 400–460 of a 50 kB document after a one-character edit at its end, at most 20 ms p95. `tests/lsp/test_lsp_perf.py`.
 - **L2** completion in the server: in-process kinds with the cursor at the end of a 10 kB document, p95 at most 30 ms. `tests/lsp/test_lsp_perf.py`.
 - **L3** hover in the server: in a 10 kB file, warm, p95 at most 150 ms. `tests/lsp/test_lsp_perf.py`.
 

@@ -1,9 +1,9 @@
-"""Latency budgets L1, L1b, L2 and L3 (ARCHITECTURE.md, Latency budgets; tokens, completion, hover). Run with `pytest -m perf`.
+"""Latency budgets L1, L1b, L1c, L2 and L3 (ARCHITECTURE.md, Latency budgets; tokens, completion, hover). Run with `pytest -m perf`.
 
 Thresholds are three times the budgets (study §4.8)."""
 
-# Budgets: L1 <= 20 ms p95, L1b <= 40 ms p95, L2 <= 30 ms p95, L3 <= 150 ms p95. The
-# asserted thresholds below are 3x those budgets (60, 120, 90 and 450 ms), as in the
+# Budgets: L1 <= 20 ms p95, L1b <= 40 ms p95, L1c <= 20 ms p95, L2 <= 30 ms p95, L3 <= 150 ms p95. The
+# asserted thresholds below are 3x those budgets (60, 120, 60, 90 and 450 ms), as in the
 # other perf files (decision 133).
 
 import statistics
@@ -19,7 +19,7 @@ from xoxo.config import config
 from xoxo.lsp.documents import Document
 from xoxo.lsp.positions import Encoding
 from xoxo.lsp.python import hover
-from xoxo.lsp.server import complete_document, semantic_data
+from xoxo.lsp.server import complete_document, semantic_data, semantic_range_data
 from xoxo.syntax import SourceFile, parse
 
 pytestmark = pytest.mark.perf
@@ -54,6 +54,29 @@ def test_l1b_tokens_of_a_new_document() -> None:
     p95 = times[int(RUNS * 0.95)]
     print(f"L1b: median {statistics.median(times):.1f} ms, p95 {p95:.1f} ms")
     assert p95 <= 120.0  # 3x the 40 ms budget
+
+
+def test_l1c_tokens_of_a_range_after_a_one_character_edit() -> None:
+    """Lines 400-460 of a 50 kB document, after an edit at its end."""
+    text = mixed_text(50_000)
+    lines = text.split("\n")
+    start = sum(len(line) + 1 for line in lines[:400])
+    end = sum(len(line) + 1 for line in lines[:460])
+    document = Document("file:///t.xo", "/t.xo", text, 1)
+    semantic_range_data(document, start, end, Encoding.UTF16)  # the open
+    counter = 0
+
+    def edit_and_tokens() -> None:
+        nonlocal counter
+        counter += 1
+        document.text += "x" if counter % 2 else "y"
+        document.version += 1
+        assert semantic_range_data(document, start, end, Encoding.UTF16)
+
+    times = timings_ms(edit_and_tokens, RUNS)
+    p95 = times[int(RUNS * 0.95)]
+    print(f"L1c: median {statistics.median(times):.1f} ms, p95 {p95:.1f} ms")
+    assert p95 <= 60.0  # 3x the 20 ms budget
 
 
 def test_l2_completion_of_a_command_name(
