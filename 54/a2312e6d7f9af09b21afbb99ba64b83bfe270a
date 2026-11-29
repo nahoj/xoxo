@@ -1,0 +1,32 @@
+tests/runtime/test_types.py
+  s_413fd513f063e2::t_c00017c2b184fb 93-94,110
+docs/builtin_unix_commands.md
+  s_413fd513f063e2::t_c00017c2b184fb 205
+src/xoxo/runtime/semantics.py
+  s_413fd513f063e2::t_c00017c2b184fb 112-113
+src/xoxo/runtime/types.py
+  s_413fd513f063e2::t_c00017c2b184fb 126-130,137,140
+docs/language_tour.md
+  s_413fd513f063e2::t_c00017c2b184fb 220
+tests/runtime/test_ops.py
+  s_413fd513f063e2::t_b07d8f3f570bb7 1250
+  s_413fd513f063e2::t_c00017c2b184fb 1246-1249,1251-1252
+docs/language_reference.md
+  s_413fd513f063e2::t_c00017c2b184fb 306
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "54a2312e6d7f9af09b21afbb99ba64b83bfe270a",
+  "prompts": {},
+  "sessions": {
+    "s_413fd513f063e2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "07fb8ef1-e700-4fea-85a8-c4a8d679f65f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
