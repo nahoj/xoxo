@@ -1,0 +1,33 @@
+src/xoxo/compiler/file_shadow.py
+  s_896e897d21bbbc::t_245ba3c195b35a 53-58
+project/TASKS.md
+  s_896e897d21bbbc::t_2836861af7b33a 9
+src/xoxo/lsp/symbols.py
+  s_896e897d21bbbc::t_245ba3c195b35a 15,98,120
+src/xoxo/lsp/python.py
+  s_896e897d21bbbc::t_245ba3c195b35a 16,46,65,88,218-225
+  s_896e897d21bbbc::t_355a46c9c20456 226-227
+tests/lsp/test_python.py
+  s_896e897d21bbbc::t_319a16130cb832 56-59,162,195-196
+  s_896e897d21bbbc::t_1b05d937d4d623 197-198
+project/ARCHITECTURE.md
+  s_896e897d21bbbc::t_1bb99631454038 75
+project/STATUS.md
+  s_896e897d21bbbc::t_fd5265c915d28e 3,6-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0e403d6880c618d1fad539ebc6773c87afc498d2",
+  "prompts": {},
+  "sessions": {
+    "s_896e897d21bbbc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a03fb672-3e8d-4dac-b7ab-13a210dcd481",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
