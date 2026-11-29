@@ -82,6 +82,34 @@ def definition(shadow: FileShadow, offset: int, path: str | None) -> list[Here |
     return _ask(job) or []
 
 
+def references(
+    shadow: FileShadow, offset: int, path: str | None, include_declaration: bool
+) -> list[Span]:
+    """The uses in this file of the Python name at a source offset, in order; its
+    declarations too when ``include_declaration``."""
+    at = _to_shadow(shadow, offset)
+    if at is None:
+        return []
+    text = shadow.text
+    line, column = _line_column(text, at)
+
+    def job(jedi: Any, environment: Any) -> list[Span]:
+        script = jedi.Script(text, path=path, environment=environment)
+        names = script.get_references(
+            line, column, scope="file", include_builtins=False
+        )
+        found: list[Span] = []
+        for name in names:
+            if name.is_definition() and not include_declaration:
+                continue
+            place = _place(name, shadow, path)
+            if isinstance(place, Here) and place.span not in found:
+                found.append(place.span)
+        return sorted(found, key=lambda span: span.start)
+
+    return _ask(job) or []
+
+
 def _place(name: Any, shadow: FileShadow, path: str | None) -> Here | There | None:
     """One of jedi's names as a place: None for a builtin with no file, a name of the
     preamble, or a name that jedi cannot place."""

@@ -548,6 +548,21 @@ def test_definition() -> None:
     assert location.range == types.Range(types.Position(0, 0), types.Position(0, 4))
 
 
+def test_references() -> None:
+    async def ask(client: LanguageClient, uri: str) -> list[types.Location] | None:
+        return await client.text_document_references_async(
+            types.ReferenceParams(
+                text_document=types.TextDocumentIdentifier(uri=uri),
+                position=types.Position(1, 11),
+                context=types.ReferenceContext(include_declaration=False),
+            )
+        )
+
+    answer = asyncio.run(jedi_session("name = 'é'\n$ echo @(name)\nprint(name)", ask))
+    assert answer is not None
+    assert [location.range.start.line for location in answer] == [1, 2]
+
+
 def test_the_server_imports_no_session_code(tmp_path: Path) -> None:
     script = """
 import sys, time

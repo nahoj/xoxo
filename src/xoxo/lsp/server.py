@@ -20,7 +20,7 @@ from xoxo.lsp.diagnostics import CheckScheduler, kept, merged, scanner_diagnosti
 from xoxo.lsp.documents import Document, document_name
 from xoxo.lsp.items import to_items
 from xoxo.lsp.positions import Encoding, to_offset, to_position, units
-from xoxo.lsp.python import Here, There, definition, hover
+from xoxo.lsp.python import Here, There, definition, hover, references
 from xoxo.lsp.sources import root_for
 from xoxo.lsp.tokens import TOKEN_MODIFIERS, TOKEN_TYPES, encode
 from xoxo.syntax import Diagnostic
@@ -318,6 +318,23 @@ def definition_at(params: types.DefinitionParams) -> list[types.Location] | None
         else location_there(place)
         for place in definition(shadow, offset, document.path)
     ]
+
+
+@server.feature(types.TEXT_DOCUMENT_REFERENCES)
+@server.thread()
+def references_at(params: types.ReferenceParams) -> list[types.Location] | None:
+    document = server.documents.get(params.text_document.uri)
+    if document is None:
+        return None
+    shadow = document.current_shadow()
+    if shadow is None:
+        return None
+    position = params.position
+    offset = to_offset(document.src, position.line, position.character, server.encoding)
+    spans = references(
+        shadow, offset, document.path, params.context.include_declaration
+    )
+    return [location_here(document, span) for span in spans]
 
 
 def start() -> None:

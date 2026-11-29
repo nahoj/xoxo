@@ -9,7 +9,7 @@ import pytest
 from tests.programs import file_text
 from xoxo.compiler.file_shadow import FileShadow, file_shadow
 from xoxo.config import config
-from xoxo.lsp.python import Here, There, definition, hover
+from xoxo.lsp.python import Here, There, definition, hover, references
 from xoxo.syntax import SourceFile, Span, parse
 
 CURSOR = "¦"
@@ -169,3 +169,48 @@ def test_definition_in_a_file_with_a_path(tmp_path: Path) -> None:
     src = "def f(): pass\nf()"
     found = definition(shadow_of(src), len(src) - 2, str(tmp_path / "t.xo"))
     assert found == [Here(Span(4, 5))]
+
+
+def references_at(
+    marked: str, include_declaration: bool = True, path: str | None = None
+) -> tuple[str, list[Span]]:
+    src = marked.replace(CURSOR, "")
+    shadow = shadow_of(src)
+    return src, references(shadow, marked.index(CURSOR), path, include_declaration)
+
+
+def test_references() -> None:
+    marked = "x = 1\nprint(x¦)\n$ echo @(x)\ny = x"
+    src, found = references_at(marked)
+    xs = [Span(at, at + 1) for at in (0, 12, 24, 31)]
+    assert {src[at] for at in (0, 12, 24, 31)} == {"x"}
+    assert found == xs
+    assert references_at(marked, False)[1] == xs[1:]
+
+
+def test_references_of_a_parameter_used_in_a_command_line() -> None:
+    marked = "def f(na¦me):\n    $ echo @(name)\n    return name"
+    src, found = references_at(marked)
+    assert found == spans_of(src, "name")
+    assert references_at(marked, False)[1] == spans_of(src, "name")[1:]
+
+
+def test_references_of_a_for_target() -> None:
+    marked = 'for f¦ in g"*.md":\n    print(f)\n    $ ls @(f)'
+    src, found = references_at(marked)
+    assert found == [Span(4, 5), *[s for s in spans_of(src, "f") if s.start > 20]]
+    assert len(found) == 3
+    assert references_at(marked, False)[1] == found[1:]
+
+
+def test_references_in_a_stale_shadow() -> None:
+    old = shadow_of("a = 1\nb = a\n")
+    text = "a = 1\nb = a\nc = (a, a\n"
+    new = old.splice(text)
+    found = references(new, text.index("a\nc"), None, True)
+    assert found == [Span(at, at + 1) for at in (0, 10, 17, 20)]
+
+
+@pytest.mark.parametrize("marked", ["l¦s -l", "x = $(l¦s)"])
+def test_no_references_of_a_command(marked: str) -> None:
+    assert references_at(marked)[1] == []
