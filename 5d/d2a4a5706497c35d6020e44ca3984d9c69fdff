@@ -1,0 +1,16 @@
+docs/differences_from_xonsh.g.html
+  h_37cf0ca79efab3 73
+docs/differences_from_xonsh.g.md
+  h_37cf0ca79efab3 172
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5dd2a4a5706497c35d6020e44ca3984d9c69fdff",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
