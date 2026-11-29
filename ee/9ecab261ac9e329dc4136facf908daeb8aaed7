@@ -1,0 +1,41 @@
+project/STATUS.md
+  s_4add8c8606d772::t_1d1f7cd4c12705 5-8,12
+  s_4add8c8606d772::t_881ffb0f295ddc 3
+src/xoxo/syntax/tokens.py
+  s_4add8c8606d772::t_b4ffce287f9338 192-194
+tests/syntax/test_arithmetic_group.py
+  s_4add8c8606d772::t_eee596081d9c9f 1-20,22-25,27-78
+  s_4add8c8606d772::t_e623652de64f8d 26
+  s_4add8c8606d772::t_7a03db53b988e1 21
+src/xoxo/syntax/scan_ops.py
+  s_4add8c8606d772::t_b4ffce287f9338 159,175-195
+  s_4add8c8606d772::t_e85ddc4207b8fe 196-197
+docs/language_reference.md
+  s_4add8c8606d772::t_c3044b37bd54ea 346-347
+tests/cases/arithmetic.xo
+  s_4add8c8606d772::t_eee596081d9c9f 1-9,11-19,21-36
+  s_4add8c8606d772::t_3984f959d2a700 10,20
+tests/syntax/test_scanner_words.py
+  s_4add8c8606d772::t_71aaa762e07a65 271-276
+docs/differences_from_bash.md
+  s_4add8c8606d772::t_c3044b37bd54ea 48-50,101-102
+  s_4add8c8606d772::t_c173b150a7d2dc 103
+project/TASKS.md
+  s_4add8c8606d772::t_c3044b37bd54ea 32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ee9ecab261ac9e329dc4136facf908daeb8aaed7",
+  "prompts": {},
+  "sessions": {
+    "s_4add8c8606d772": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d3125d46-55ad-4cde-980d-6c1a83b2b1b0",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
