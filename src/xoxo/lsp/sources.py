@@ -16,7 +16,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 # The `alias` names every platform has in a session without rc (`start_session(
-# interactive=False, rc=False).backend.command_names()`): xoxo's builtins and xonsh's
+# interactive=False).backend.command_names()`): xoxo's builtins and xonsh's
 # default aliases. `session_commands` adds the platform's own. A test compares the
 # result with a real session; when it fails, update from its message.
 _COMMON_COMMANDS = frozenset(

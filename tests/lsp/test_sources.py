@@ -49,7 +49,7 @@ def test_the_index_is_kept_while_nothing_changes(
 def test_session_commands_are_those_of_a_session_without_rc() -> None:
     code = (
         "from xoxo.interpreter.startup import start_session;"
-        "s = start_session(interactive=False, rc=False);"
+        "s = start_session(interactive=False);"
         "print(*sorted(n for n, k in s.backend.command_names().items() if k == 'alias'))"
     )
     done = subprocess.run(

@@ -47,7 +47,10 @@ def write_rc(home: Path, text: str) -> None:
 
 
 def start(*, interactive: bool = True, rc: bool = True) -> Session:
-    session = startup.start_session(interactive=interactive, rc=rc)
+    """A session as the REPL makes it: ``start_session``, then ``run_rc`` when ``rc``."""
+    session = startup.start_session(interactive=interactive)
+    if rc:
+        startup.run_rc(session)
     return session
 
 
@@ -129,12 +132,12 @@ def test_exit_in_rc_leaves_start_session(
     assert info.value.code == 3
 
 
-@pytest.mark.parametrize(("interactive", "rc"), [(True, False), (False, True)])
-def test_rc_is_read_only_by_an_interactive_shell_without_no_rc(
-    backend: FakeBackend, config_home: Path, interactive: bool, rc: bool
+@pytest.mark.parametrize("interactive", [True, False])
+def test_start_session_never_reads_the_rc(
+    backend: FakeBackend, config_home: Path, interactive: bool
 ) -> None:
     write_rc(config_home, "ran = 1\n")
-    session = start(interactive=interactive, rc=rc)
+    session = startup.start_session(interactive=interactive)
     assert "ran" not in session.namespace
     session.close()
 

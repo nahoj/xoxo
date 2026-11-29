@@ -1,6 +1,6 @@
 # Where we are  (<= 20 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-T29.1–T29.9 done and reviewed (`Review T29.1-T29.9`). One fix left: R1 (TASKS.md, "Small features and polish", Review fixes). 4 new decisions this milestone: 160, 161, 162, 163.
+T29.1–T29.9 done, reviewed and fixed (R1 done: `start_session` runs no rc). Next: the checker closes the unit (task texts are still in TASKS.md). 4 new decisions this milestone: 160, 161, 162, 163.
 
 Deviations kept:
 - T29.1: `set -o` followed by a word starting with `-` or `+` lists, as bash; `set -x` traces from the next line on, `set +x` itself is traced. `set -x` at the prompt and under `-c` is weak: backlog, "`trace` (and `set -x`) outside a file".

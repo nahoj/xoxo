@@ -15,7 +15,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 - [x] T29.7 Highlighting a command that does not exist (decision 162)
 - [x] T29.8 `$[…]`: syntax, runtime, tests (decision 163)
 - [x] T29.9 `$[…]`: docs (decision 163)
-- [ ] T29 review fixes: R1 (in "Small features and polish", Review fixes)
+- [x] T29 review fixes: R1 (in "Small features and polish", Review fixes)
 
 
 ## Conventions for implementers
@@ -46,7 +46,7 @@ The PO's five "To do" lines of 2026-11-29: `set` (T29.1), the right prompt (T29.
 
 One short session, one commit (`T29 R1: start_session runs no rc`).
 
-- [ ] R1 **`start_session` loses its `rc` parameter.** Since T29.6 no caller in `src` passes `rc=True` (`cli.py` twice, `interpreter/complete.py`, all `rc=False`): the rc branch of `start_session` (`interpreter/startup.py`) is dead outside the tests. Remove the parameter and the `if rc: _run_rc(session)` branch (keep `interactive`); the docstring says the REPL runs the rc through `run_rc`. Update the callers: `cli.py`, `interpreter/complete.py`, `tests/lsp/test_sources.py` (the `-c` string), `tests/test_cli.py` (the fake `start_session` and its expected tuple), and `tests/interpreter/test_startup.py`: its `start()` helper calls `start_session(interactive=…)` then `run_rc(session)` when `rc` is true; `test_rc_is_read_only_by_an_interactive_shell_without_no_rc` loses its `(False, True)` row (a non-interactive session never reads the rc: say so in one row that calls `start_session(interactive=False)` with an rc file present). Done: `rg -n "rc=" src tests` finds no `start_session` argument; ruff, mypy, the suite.
+- [x] R1 **`start_session` loses its `rc` parameter.** Since T29.6 no caller in `src` passes `rc=True` (`cli.py` twice, `interpreter/complete.py`, all `rc=False`): the rc branch of `start_session` (`interpreter/startup.py`) is dead outside the tests. Remove the parameter and the `if rc: _run_rc(session)` branch (keep `interactive`); the docstring says the REPL runs the rc through `run_rc`. Update the callers: `cli.py`, `interpreter/complete.py`, `tests/lsp/test_sources.py` (the `-c` string), `tests/test_cli.py` (the fake `start_session` and its expected tuple), and `tests/interpreter/test_startup.py`: its `start()` helper calls `start_session(interactive=…)` then `run_rc(session)` when `rc` is true; `test_rc_is_read_only_by_an_interactive_shell_without_no_rc` loses its `(False, True)` row (a non-interactive session never reads the rc: say so in one row that calls `start_session(interactive=False)` with an rc file present). Done: `rg -n "rc=" src tests` finds no `start_session` argument; ruff, mypy, the suite.
 
 ### T29.1 `set -o`, `set -x`
 

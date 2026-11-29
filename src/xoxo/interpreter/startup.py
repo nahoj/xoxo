@@ -20,12 +20,11 @@ from xoxo.runtime.types import Result
 from xoxo.runtime.xonsh_backend import XonshBackend
 
 
-def start_session(*, interactive: bool, rc: bool) -> Session:
+def start_session(*, interactive: bool) -> Session:
     """Create the namespace, the xonsh backend and the session.
 
-    ``rc`` says whether to run ``rc.xo``: only an interactive shell does (the REPL runs
-    it itself, through ``run_rc``, once SIGINT is caught). ``exit N`` in the rc file
-    raises ``SystemExit`` out of here.
+    Runs no rc file: the REPL runs ``rc.xo`` itself, through ``run_rc``, once SIGINT is
+    caught.
     """
     namespace = {"__name__": "__main__", "__builtins__": builtins}
     backend = XonshBackend(namespace)
@@ -52,8 +51,6 @@ def start_session(*, interactive: bool, rc: bool) -> Session:
         if interactive:
             session.interactive = True
             backend.setup_interactive()
-            if rc:
-                _run_rc(session)
     except KeyboardInterrupt:  # `main` dies of SIGINT, which skips the atexit hook
         session.close()
         raise
@@ -75,7 +72,7 @@ def _own_streams() -> tuple[int, int] | None:
 
 
 def run_rc(session: Session) -> None:
-    """Run ``rc.xo`` in a session that ``start_session(rc=False)`` made. A ^C closes
+    """Run ``rc.xo`` in a session that ``start_session`` made. A ^C closes
     the session (``main`` dies of SIGINT, which skips the atexit hook) and propagates;
     ``exit N`` raises ``SystemExit``."""
     try:

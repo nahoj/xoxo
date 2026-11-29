@@ -16,7 +16,7 @@ def complete_json(text: str, cursor: int | None) -> str:
     from xoxo.completion import Engine  # only a completion needs the engine (F5)
 
     cursor = len(text) if cursor is None else cursor
-    session = start_session(interactive=False, rc=False)
+    session = start_session(interactive=False)
     try:
         engine = Engine(SessionSources(session))
         context = engine.context(text, cursor)

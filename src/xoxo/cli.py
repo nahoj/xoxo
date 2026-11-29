@@ -91,7 +91,7 @@ def _run(parser: argparse.ArgumentParser, options: argparse.Namespace) -> int:
         return _dump(options)
     if not has_source and sys.stdin.isatty():
         return _repl(options)
-    session = start_session(interactive=False, rc=False)
+    session = start_session(interactive=False)
     _catch_sigint()  # the session creates its temp dir lazily: nothing to clean before
     if not has_source:  # a script on standard input
         return guarded(session, lambda: run_stdin(session))
@@ -143,7 +143,7 @@ def _repl(options: argparse.Namespace) -> int:
         # SIGINT stays at its default action while xonsh loads (a ^C is a silent death,
         # as for a script); only rc.xo, which may create the temp dir, runs with
         # Python's handler: `run_rc` cleans on ^C.
-        session = start_session(interactive=True, rc=False)
+        session = start_session(interactive=True)
         _catch_sigint()
         if not options.no_rc:
             run_rc(session)
