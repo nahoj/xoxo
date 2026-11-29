@@ -54,6 +54,7 @@ from xoxo.syntax.nodes import (
     Reindent,
     Session,
     Text,
+    regions_in,
 )
 from xoxo.syntax.source import Span
 
@@ -70,47 +71,91 @@ class Rewritten:
     posmap: PosMap
 
 
-def rewrite(region: PRegion, names: Iterator[int]) -> Rewritten:
-    """``region`` as Python text; ``names`` gives the number of each placeholder."""
-    posmap = PosMap()
-    holes: dict[str, Hole] = {}
-    parts: list[str] = []
-    wrapped = region.kind == "expr"
-    if wrapped:
-        _emit(posmap, parts, "(", Span(region.span.start, region.span.start))
-    previous: Pipe | None = None  # the piece before, when it is a `|>`
-    hole_end: int | None = None  # where the piece before ends, when it is a hole
-    for piece in region.pieces:
-        match piece:
-            case Text():
-                if hole_end is not None and _glued(piece.text):
-                    _emit(posmap, parts, " ", Span(hole_end, hole_end))
-                _text(posmap, parts, piece, after_pipe=previous is not None)
-            case Pipe(op=op, span=span):
-                sentinel = abi.PIPE_SENTINELS[op]
-                tail = " " if op == "|$" else ""
-                _emit(posmap, parts, f"| {sentinel} |{tail}", span)
-            case Session(span=span):
-                _emit(posmap, parts, abi.SESSION, span)
-            case PathOpen(span=span, prefix=prefix):
-                _emit(posmap, parts, f"{abi.OPS}.{abi.PATH}({prefix}", span)
-            case PathClose(span=span):
-                _emit(posmap, parts, ")", span)
-            case Guard(span=span):
-                _emit(posmap, parts, f"{abi.PAREN}(", span)
-            case Nest(span=span, indent=indent):
-                _emit(posmap, parts, "\n" + indent, span)
-            case Reindent(span=span, indent=indent):
-                _emit(posmap, parts, indent, span)
-            case Hole():
-                name = PLACEHOLDER.format(next(names))
-                holes[name] = piece
-                _emit(posmap, parts, name, piece.span)
-        previous = piece if isinstance(piece, Pipe) and piece.op == "|>" else None
-        hole_end = piece.span.end if isinstance(piece, Hole) else None
-    if wrapped:
-        _emit(posmap, parts, ")", Span(region.span.end, region.span.end))
-    return Rewritten("".join(parts), holes, posmap)
+def rewrite(
+    region: PRegion, names: Iterator[int], *, nested: bool = False
+) -> Rewritten:
+    """``region`` as Python text; ``names`` gives the number of each placeholder.
+
+    With ``nested``, a hole that holds regions (the code of `@(…)`, a list's operands)
+    is written as a call of its placeholder with those regions, rewritten the same way,
+    as its arguments: ``NAME(`` stands for the source up to the first region, `, ` for
+    what lies between two, `)` for the rest. Every hole, the inner ones too, is in
+    ``Rewritten.holes``. For a language server: the result is not what the lowering
+    parses."""
+    writer = _Writer(names, nested)
+    writer.region(region)
+    return Rewritten("".join(writer.parts), writer.holes, writer.posmap)
+
+
+class _Writer:
+    """The text, holes and position map of one rewriting, which nested regions share."""
+
+    def __init__(self, names: Iterator[int], nested: bool) -> None:
+        self.names = names
+        self.nested = nested
+        self.posmap = PosMap()
+        self.holes: dict[str, Hole] = {}
+        self.parts: list[str] = []
+
+    def region(self, region: PRegion) -> None:
+        posmap, parts = self.posmap, self.parts
+        wrapped = region.kind == "expr"
+        if wrapped:
+            _emit(posmap, parts, "(", Span(region.span.start, region.span.start))
+        previous: Pipe | None = None  # the piece before, when it is a `|>`
+        hole_end: int | None = None  # where the piece before ends, when it is a hole
+        for piece in region.pieces:
+            match piece:
+                case Text():
+                    if hole_end is not None and _glued(piece.text):
+                        _emit(posmap, parts, " ", Span(hole_end, hole_end))
+                    _text(posmap, parts, piece, after_pipe=previous is not None)
+                case Pipe(op=op, span=span):
+                    sentinel = abi.PIPE_SENTINELS[op]
+                    tail = " " if op == "|$" else ""
+                    _emit(posmap, parts, f"| {sentinel} |{tail}", span)
+                case Session(span=span):
+                    _emit(posmap, parts, abi.SESSION, span)
+                case PathOpen(span=span, prefix=prefix):
+                    _emit(posmap, parts, f"{abi.OPS}.{abi.PATH}({prefix}", span)
+                case PathClose(span=span):
+                    _emit(posmap, parts, ")", span)
+                case Guard(span=span):
+                    _emit(posmap, parts, f"{abi.PAREN}(", span)
+                case Nest(span=span, indent=indent):
+                    _emit(posmap, parts, "\n" + indent, span)
+                case Reindent(span=span, indent=indent):
+                    _emit(posmap, parts, indent, span)
+                case Hole():
+                    self.hole(piece)
+            previous = piece if isinstance(piece, Pipe) and piece.op == "|>" else None
+            hole_end = piece.span.end if isinstance(piece, Hole) else None
+        if wrapped:
+            _emit(posmap, parts, ")", Span(region.span.end, region.span.end))
+
+    def hole(self, hole: Hole) -> None:
+        name = PLACEHOLDER.format(next(self.names))
+        self.holes[name] = hole
+        inner = regions_in(hole.node) if self.nested else []
+        if not inner:
+            _emit(self.posmap, self.parts, name, hole.span)
+            return
+        _emit(
+            self.posmap,
+            self.parts,
+            f"{name}(",
+            Span(hole.span.start, inner[0].span.start),
+        )
+        for before, region in zip([None, *inner], inner, strict=False):
+            if before is not None:
+                _emit(
+                    self.posmap,
+                    self.parts,
+                    ", ",
+                    Span(before.span.end, region.span.start),
+                )
+            self.region(region)
+        _emit(self.posmap, self.parts, ")", Span(inner[-1].span.end, hole.span.end))
 
 
 def _text(posmap: PosMap, parts: list[str], piece: Text, *, after_pipe: bool) -> None:

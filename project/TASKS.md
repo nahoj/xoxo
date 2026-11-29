@@ -64,7 +64,7 @@ so hover on `out` says `out: str`, on `greet` its signature and docstring, on `r
 - Symbols: from the shadow's AST, not jedi (171).
 - Diagnostics: pulled when the client pulls (172); warnings collected per thread, which also fixes a race the server has today (173: `compiler/lower.py` swaps `catch_warnings` "on the main thread", but the server's checks run in pygls's pool).
 
-### T30.1 The file shadow and its position map
+### [x] T30.1 The file shadow and its position map
 
 One long session, one commit. Decision 167.
 

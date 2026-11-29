@@ -7,7 +7,7 @@ Every node has a ``span`` into the source.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, is_dataclass
 from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
@@ -361,3 +361,25 @@ class UPipeRHS:
 
     span: Span
     pipeline: UPipeline
+
+
+def regions_in(node: object) -> list[PRegion]:
+    """The ``PRegion`` s directly under ``node`` (the code inside `@(…)`, a list's
+    operands, `@ X`), in source order. A region is not entered: its own holes are its
+    own."""
+    found: list[PRegion] = []
+    _collect(node, found)
+    found.sort(key=lambda region: region.span.start)
+    return found
+
+
+def _collect(value: object, found: list[PRegion]) -> None:
+    if isinstance(value, PRegion):
+        found.append(value)
+    elif isinstance(value, tuple):
+        for item in value:
+            _collect(item, found)
+    elif is_dataclass(value) and not isinstance(value, type):
+        for field in fields(value):
+            if field.name != "span":
+                _collect(getattr(value, field.name), found)

@@ -243,3 +243,25 @@ def test_only_a_line_after_on_is_replaced() -> None:
         error, posmap, SourceFile("<r>", text), SourceFile("<s>", "x\ny"), {}
     )
     assert mapped.diagnostic.message == "quoted 'line 2' and on line 9x"
+
+
+# from_source and copied_to_source: ([pieces], source offset, rewritten offset or None)
+FROM_SOURCE: list[tuple[list[Piece], int, int | None]] = [
+    ([("copy", 0, "x = "), ("replace", (4, 6), "__xh0__"), ("copy", 6, " + 1")], 0, 0),
+    ([("copy", 0, "x = "), ("replace", (4, 6), "__xh0__"), ("copy", 6, " + 1")], 3, 3),
+    ([("copy", 0, "x = "), ("replace", (4, 6), "__xh0__"), ("copy", 6, " + 1")], 4, None),
+    ([("copy", 0, "x = "), ("replace", (4, 6), "__xh0__"), ("copy", 6, " + 1")], 5, None),
+    ([("copy", 0, "x = "), ("replace", (4, 6), "__xh0__"), ("copy", 6, " + 1")], 6, 11),
+    ([("copy", 0, "x = "), ("replace", (4, 6), "__xh0__"), ("copy", 6, " + 1")], 10, None),
+    ([("copy", 2, "x = 1")], 2, 0),
+    ([("copy", 2, "x = 1")], 1, None),
+    ([("replace", (0, 0), "("), ("copy", 0, "x"), ("replace", (1, 1), ")")], 0, 1),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("pieces", "offset", "expected"), FROM_SOURCE)
+def test_from_source(pieces: list[Piece], offset: int, expected: int | None) -> None:
+    posmap, _ = build(pieces)
+    assert posmap.from_source(offset) == expected
+    if expected is not None:
+        assert posmap.copied_to_source(expected) == offset

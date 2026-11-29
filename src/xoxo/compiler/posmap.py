@@ -26,15 +26,20 @@ class _Piece:
     src_start: int
     src_end: int
     copied: bool
+    closes: bool = False  # a replaced piece whose text starts with `)`
 
 
 class PosMap:
     """Built in the order the rewritten text is written: ``copy`` and ``replace`` add
-    to its end. Text that is dropped is simply not added."""
+    to its end. Text that is dropped is simply not added. The pieces stand in source
+    order, so their source starts (and ends) never decrease."""
 
     def __init__(self) -> None:
         self._pieces: list[_Piece] = []
         self._starts: list[int] = []
+        self._ends: list[int] = []  # the source end of each piece
+        self._copied: list[_Piece] = []  # the copied pieces, by source start
+        self._copied_src: list[int] = []
         self._length = 0
 
     @property
@@ -49,15 +54,115 @@ class PosMap:
     def replace(self, src: Span, new_text: str) -> None:
         """``new_text`` stands for the source span ``src`` (which may be empty: text
         that the source does not have, such as the parentheses of an expression)."""
-        self._add(src.start, src.end, len(new_text), copied=False)
+        self._add(
+            src.start, src.end, len(new_text), copied=False, closes=new_text[:1] == ")"
+        )
 
-    def _add(self, src_start: int, src_end: int, length: int, *, copied: bool) -> None:
+    def _add(
+        self,
+        src_start: int,
+        src_end: int,
+        length: int,
+        *,
+        copied: bool,
+        closes: bool = False,
+    ) -> None:
         if length:
             end = self._length + length
-            piece = _Piece(self._length, end, src_start, src_end, copied)
+            piece = _Piece(self._length, end, src_start, src_end, copied, closes)
             self._pieces.append(piece)
             self._starts.append(self._length)
+            self._ends.append(src_end)
+            if copied:
+                self._copied.append(piece)
+                self._copied_src.append(src_start)
             self._length = end
+
+    def from_source(self, offset: int) -> int | None:
+        """The offset in the rewritten text of ``offset`` in the source, when it lies
+        in a copied piece; None in text that the rewriting replaced or dropped."""
+        index = bisect_right(self._copied_src, offset) - 1
+        if index >= 0:
+            piece = self._copied[index]
+            if offset < piece.src_end:
+                return piece.start + offset - piece.src_start
+        return None
+
+    def copied_to_source(self, offset: int) -> int | None:
+        """The source offset of ``offset`` in the rewritten text, when it lies in a
+        copied piece; None in text that stands for a form or was added."""
+        if not 0 <= offset < self._length:
+            return None
+        piece = self._pieces[bisect_right(self._starts, offset) - 1]
+        return piece.src_start + offset - piece.start if piece.copied else None
+
+    def replaced_around(self, src_offset: int) -> tuple[int, int, int, int] | None:
+        """The replaced piece that holds ``src_offset`` strictly inside its source, as
+        its (rewritten start, rewritten end, source start, source end)."""
+        index = bisect_right(self._ends, src_offset)  # the first piece ending after
+        if index < len(self._pieces):
+            piece = self._pieces[index]
+            if not piece.copied and piece.src_start < src_offset < piece.src_end:
+                return piece.start, piece.end, piece.src_start, piece.src_end
+        return None
+
+    def boundary(self, src_offset: int) -> int:
+        """The offset in the rewritten text that stands between what comes before
+        ``src_offset`` in the source and what comes after: after every piece that ends
+        at or before it, but before the closing text that a form adds right there (a
+        `)` that stands for nothing): text typed at ``src_offset`` goes inside the form
+        that the closing text ends."""
+        index = bisect_right(self._ends, src_offset)
+        if index < len(self._pieces):
+            piece = self._pieces[index]
+            if piece.copied and piece.src_start < src_offset:
+                return piece.start + src_offset - piece.src_start
+        while index and self._pieces[index - 1].closes:
+            piece = self._pieces[index - 1]
+            if piece.src_start != src_offset or piece.src_end != src_offset:
+                break
+            index -= 1
+        return self._pieces[index].start if index < len(self._pieces) else self._length
+
+    def spliced(
+        self, start: int, end: int, src_start: int, src_shift: int, length: int
+    ) -> "PosMap":
+        """This map with the rewritten text from ``start`` to ``end`` (from
+        ``boundary`` or the borders of a piece) replaced by ``length`` characters copied
+        from the source at ``src_start``; what comes after stands ``src_shift`` further
+        in the source."""
+        result = PosMap()
+        for piece in self._pieces:
+            if piece.end <= start:
+                result._add_piece(piece, 0)
+            elif piece.start < start:  # a copied piece that the cut divides
+                kept = start - piece.start
+                result._add(piece.src_start, piece.src_start + kept, kept, copied=True)
+        if length:
+            result._add(src_start, src_start + length, length, copied=True)
+        for piece in self._pieces:
+            if piece.start >= end:
+                result._add_piece(piece, src_shift)
+            elif piece.end > end:
+                dropped = end - piece.start
+                shift = src_shift + dropped
+                size = piece.end - end
+                result._add(
+                    piece.src_start + shift,
+                    piece.src_end + src_shift,
+                    size,
+                    copied=True,
+                )
+        return result
+
+    def _add_piece(self, piece: _Piece, src_shift: int) -> None:
+        self._add(
+            piece.src_start + src_shift,
+            piece.src_end + src_shift,
+            piece.end - piece.start,
+            copied=piece.copied,
+            closes=piece.closes,
+        )
 
     def to_source(self, offset: int, *, end: bool = False) -> int:
         """The source offset of ``offset`` in the rewritten text. For the end of a node

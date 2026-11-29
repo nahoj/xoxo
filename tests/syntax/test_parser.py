@@ -4,7 +4,7 @@ import pytest
 
 from xoxo.syntax import Mode, SourceFile, Span, XoxoSyntaxError, nodes, parse
 from xoxo.syntax import parser as parser_module
-from xoxo.syntax.nodes import Lit, Word
+from xoxo.syntax.nodes import Hole, Lit, Word, regions_in
 from xoxo.syntax.scanner import scan
 from xoxo.syntax.sexpr import sexpr
 from xoxo.syntax.tokens import Mode as TokMode
@@ -1150,3 +1150,22 @@ def test_a_paren_that_belongs_to_a_form_below_is_not_an_error(text: str) -> None
 def test_a_stray_paren_in_a_capture_is_one_diagnostic(text: str) -> None:
     errors = [t for t in scan(SourceFile("t", text)).tokens if t.kind is Tok.ERROR]
     assert len(errors) == 1
+
+
+# regions_in: (source, the text of the regions directly under the first hole)
+REGIONS = [
+    ("ls -l", ["ls -l"]),
+    ("make && echo ok", ["make", "echo ok"]),
+    ("make && @ notify(1)", ["make", "notify(1)"]),
+    ("echo @(a) @(b)", ["echo @(a) @(b)"]),
+    ("x = $(echo)", ["echo"]),
+    ("x = $HOME", []),
+]
+
+
+@pytest.mark.parametrize(("src", "expected"), REGIONS)
+def test_regions_in(src: str, expected: list[str]) -> None:
+    module = parse(SourceFile("t", src))
+    hole = next(p for p in module.body.pieces if isinstance(p, Hole))
+    regions = regions_in(hole.node)
+    assert [src[r.span.start : r.span.end] for r in regions] == expected
