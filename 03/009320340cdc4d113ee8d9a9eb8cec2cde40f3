@@ -1,0 +1,23 @@
+project/TASKS.md
+  s_dd4b57bb462b18::t_637959e9b1cc13 9
+project/STATUS.md
+  s_dd4b57bb462b18::t_36eb25ea9c929d 3
+tests/interpreter/test_startup.py
+  s_dd4b57bb462b18::t_c8f829dc8d17f1 125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "03009320340cdc4d113ee8d9a9eb8cec2cde40f3",
+  "prompts": {},
+  "sessions": {
+    "s_dd4b57bb462b18": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f735a9ac-2ad5-4ff7-bbf8-4474f9881f84",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
