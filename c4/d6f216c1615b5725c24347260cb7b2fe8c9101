@@ -1,0 +1,47 @@
+docs/differences_from_xonsh.g.html
+  s_82a954a2ff5371::t_124bb5b8484d0f 73
+docs/differences_from_xonsh.g.md
+  s_82a954a2ff5371::t_124bb5b8484d0f 172
+src/xoxo/data/rc.xo
+  s_82a954a2ff5371::t_8690e82a1edefc 3-8,10-17,19,23-114
+  s_82a954a2ff5371::t_12e9f43af24b95 1-2,9,18,20-22
+tests/conftest.py
+  s_82a954a2ff5371::t_5dd93213e013e3 125-128
+tests/interpreter/test_startup.py
+  s_82a954a2ff5371::t_107f6f6efe7af8 153
+  s_82a954a2ff5371::t_5dd93213e013e3 144-147,160-166
+  s_82a954a2ff5371::t_29d14df0890c2a 156-159
+  s_82a954a2ff5371::t_58dbbd5c569cca 7,149-152,154-155
+  s_82a954a2ff5371::t_2d16b7628ed0aa 8
+  s_82a954a2ff5371::t_f9052b66bb8e73 148
+AGENTS.md
+  s_82a954a2ff5371::t_74cbfdd66d1362 39
+docs/config.md
+  s_82a954a2ff5371::t_74cbfdd66d1362 3
+tests/e2e/test_pty.py
+  s_82a954a2ff5371::t_29d14df0890c2a 68,75-77
+docs/differences_from_xonsh.toml
+  s_82a954a2ff5371::t_124bb5b8484d0f 838
+src/xoxo/interpreter/startup.py
+  s_82a954a2ff5371::t_12e9f43af24b95 91,98-99,107-109
+  s_82a954a2ff5371::t_dd5838ad798dcf 92-94
+  s_82a954a2ff5371::t_58dbbd5c569cca 8,100-103,105-106
+  s_82a954a2ff5371::t_107f6f6efe7af8 104
+  s_82a954a2ff5371::t_58f83562f8bb00 7,10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c4d6f216c1615b5725c24347260cb7b2fe8c9101",
+  "prompts": {},
+  "sessions": {
+    "s_82a954a2ff5371": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddd24a67-17ff-4a46-8841-b0ec10f7cbef",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
