@@ -1,0 +1,36 @@
+src/xoxo/lsp/server.py
+  s_896e897d21bbbc::t_818707829a6aa1 117,167-169
+  s_896e897d21bbbc::t_9604b0311312d9 112-116,118-119,166,170-177
+  s_896e897d21bbbc::t_1f4fe45a37431a 178-179
+tests/e2e/test_lsp.py
+  s_896e897d21bbbc::t_c1d6d03c263b34 215
+  s_896e897d21bbbc::t_1ec157270c2d95 194-214,216-221
+tests/lsp/test_lsp_perf.py
+  s_896e897d21bbbc::t_6a92a63ec07f43 1,5-6,22,59-79
+  s_896e897d21bbbc::t_e928625b71cd5a 80-81
+project/TASKS.md
+  s_896e897d21bbbc::t_7fc10069c0f6ea 9,179
+tests/lsp/test_tokens.py
+  s_896e897d21bbbc::t_1ec157270c2d95 3-4,6,8,85-132
+  s_896e897d21bbbc::t_f54080d5f68713 133-134
+project/ARCHITECTURE.md
+  s_896e897d21bbbc::t_6a92a63ec07f43 5,148
+docs/xoxo-lsp.md
+  s_896e897d21bbbc::t_6a92a63ec07f43 18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "696418d7052bd053c0e08ab60d9eb3ec9a18f3fe",
+  "prompts": {},
+  "sessions": {
+    "s_896e897d21bbbc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a03fb672-3e8d-4dac-b7ab-13a210dcd481",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
