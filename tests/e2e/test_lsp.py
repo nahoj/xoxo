@@ -563,6 +563,32 @@ def test_references() -> None:
     assert [location.range.start.line for location in answer] == [1, 2]
 
 
+def test_signature_help() -> None:
+    async def ask(client: LanguageClient, uri: str) -> types.SignatureHelp | None:
+        return await client.text_document_signature_help_async(
+            types.SignatureHelpParams(
+                text_document=types.TextDocumentIdentifier(uri=uri),
+                position=types.Position(1, 10),
+            )
+        )
+
+    text = "def greet(name: str, n=1): pass\ngreet('a', )\n"
+    answer = asyncio.run(jedi_session(text, ask))
+    assert answer is not None
+    (info,) = answer.signatures
+    assert info.label == "greet(name: str, n=1)"
+    assert answer.active_signature == 0
+    assert answer.active_parameter == 1
+
+
+def test_signature_help_is_advertised() -> None:
+    result, _ = run_initialize(None)
+    options = result.capabilities.signature_help_provider
+    assert options is not None
+    assert list(options.trigger_characters or []) == ["(", ","]
+    assert list(options.retrigger_characters or []) == [")"]
+
+
 def test_document_symbols() -> None:
     async def ask(
         client: LanguageClient, uri: str

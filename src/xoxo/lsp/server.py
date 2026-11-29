@@ -20,7 +20,7 @@ from xoxo.lsp.diagnostics import CheckScheduler, kept, merged, scanner_diagnosti
 from xoxo.lsp.documents import Document, document_name
 from xoxo.lsp.items import to_items
 from xoxo.lsp.positions import Encoding, to_offset, to_position, units
-from xoxo.lsp.python import Here, There, definition, hover, references
+from xoxo.lsp.python import Here, There, definition, hover, references, signature
 from xoxo.lsp.sources import root_for
 from xoxo.lsp.symbols import Symbol, symbols
 from xoxo.lsp.tokens import TOKEN_MODIFIERS, TOKEN_TYPES, encode
@@ -336,6 +336,42 @@ def references_at(params: types.ReferenceParams) -> list[types.Location] | None:
         shadow, offset, document.path, params.context.include_declaration
     )
     return [location_here(document, span) for span in spans]
+
+
+@server.feature(
+    types.TEXT_DOCUMENT_SIGNATURE_HELP,
+    types.SignatureHelpOptions(
+        trigger_characters=["(", ","], retrigger_characters=[")"]
+    ),
+)
+@server.thread()
+def signature_help_at(params: types.SignatureHelpParams) -> types.SignatureHelp | None:
+    document = server.documents.get(params.text_document.uri)
+    if document is None:
+        return None
+    shadow = document.current_shadow()  # a call being typed does not parse (168)
+    if shadow is None:
+        return None
+    position = params.position
+    offset = to_offset(document.src, position.line, position.character, server.encoding)
+    found = signature(shadow, offset, document.path)
+    if not found:
+        return None
+    return types.SignatureHelp(
+        signatures=[
+            types.SignatureInformation(
+                label=item.label,
+                documentation=item.documentation or None,
+                parameters=[
+                    types.ParameterInformation(label=p) for p in item.parameters
+                ],
+                active_parameter=item.active,
+            )
+            for item in found
+        ],
+        active_signature=0,
+        active_parameter=found[0].active,
+    )
 
 
 _SYMBOL_KINDS = {

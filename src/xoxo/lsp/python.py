@@ -110,6 +110,45 @@ def references(
     return _ask(job) or []
 
 
+@dataclass(frozen=True, slots=True)
+class Signature:
+    """One signature of a call: its ``label`` (`greet(name: str, n=1)`), the text of
+    each parameter (a substring of the label, else its name), its docstring, and the
+    index of the parameter being typed (None when the cursor is on none)."""
+
+    label: str
+    parameters: tuple[str, ...]
+    documentation: str
+    active: int | None
+
+
+def signature(shadow: FileShadow, offset: int, path: str | None) -> list[Signature]:
+    """The signatures of the call that holds a source offset (several for an overloaded
+    function), the first one active; [] outside a call, or when jedi does not know the
+    callee."""
+    at = _to_shadow(shadow, offset)
+    if at is None:
+        return []
+    text = shadow.text
+    line, column = _line_column(text, at)
+
+    def job(jedi: Any, environment: Any) -> list[Signature]:
+        script = jedi.Script(text, path=path, environment=environment)
+        found = []
+        for item in script.get_signatures(line, column):
+            label = item.to_string()
+            parameters = tuple(
+                (p.to_string() if p.to_string() in label else p.name)
+                for p in item.params
+            )
+            found.append(
+                Signature(label, parameters, item.docstring(raw=True), item.index)
+            )
+        return found
+
+    return _ask(job) or []
+
+
 def _place(name: Any, shadow: FileShadow, path: str | None) -> Here | There | None:
     """One of jedi's names as a place: None for a builtin with no file, a name of the
     preamble, or a name that jedi cannot place."""
@@ -169,10 +208,10 @@ def _markdown(name: Any, word: str) -> str:
 
 
 def _to_shadow(shadow: FileShadow, offset: int) -> int | None:
-    """``shadow.to_shadow(offset)``; at the end of a word, where the text copied ends
-    (`@(name¦)`), the end of that word in the shadow."""
+    """``shadow.to_shadow(offset)``; at the end of copied text (`@(name¦)`, the end of
+    the file), just after its last character in the shadow."""
     at = shadow.to_shadow(offset)
-    if at is None and offset > 0 and _is_word(shadow.source[offset - 1 : offset]):
+    if at is None and offset > 0:
         before = shadow.to_shadow(offset - 1)
         at = None if before is None else before + 1
     return at

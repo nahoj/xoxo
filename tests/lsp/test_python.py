@@ -9,7 +9,7 @@ import pytest
 from tests.programs import file_text
 from xoxo.compiler.file_shadow import FileShadow, file_shadow
 from xoxo.config import config
-from xoxo.lsp.python import Here, There, definition, hover, references
+from xoxo.lsp.python import Here, There, definition, hover, references, signature
 from xoxo.syntax import SourceFile, Span, parse
 
 CURSOR = "¦"
@@ -214,3 +214,47 @@ def test_references_in_a_stale_shadow() -> None:
 @pytest.mark.parametrize("marked", ["l¦s -l", "x = $(l¦s)"])
 def test_no_references_of_a_command(marked: str) -> None:
     assert references_at(marked)[1] == []
+
+
+GREET = 'def greet(name: str, n=1):\n    """Say hello."""\n\n'
+
+
+def test_signature_help() -> None:
+    marked = GREET + 'greet("a", ¦)'
+    src = marked.replace(CURSOR, "")
+    (found,) = signature(shadow_of(src), marked.index(CURSOR), None)
+    assert found.label == "greet(name: str, n=1)"
+    assert found.parameters == ("name: str", "n=1")
+    assert found.active == 1
+    assert found.documentation == "Say hello."
+
+
+def test_signature_help_while_the_call_does_not_parse() -> None:
+    """The shadow of the full text, spliced with the text cut after the comma."""
+    full = GREET + 'greet("a", 2)'
+    text = GREET + 'greet("a", '
+    shadow = shadow_of(full).splice(text)
+    (found,) = signature(shadow, len(text), None)
+    assert found.label == "greet(name: str, n=1)"
+    assert found.active == 1
+
+
+def test_signature_help_in_a_region() -> None:
+    marked = "$ echo @(len(¦))"
+    src = marked.replace(CURSOR, "")
+    (found,) = signature(shadow_of(src), marked.index(CURSOR), None)
+    assert found.label.startswith("len(")
+    assert found.active == 0
+
+
+@pytest.mark.parametrize("marked", ["x = 1¦", "l¦s -l", "ls -l¦", "x = (1,¦ 2)"])
+def test_no_signature_help_outside_a_call(marked: str) -> None:
+    src = marked.replace(CURSOR, "")
+    assert signature(shadow_of(src), marked.index(CURSOR), None) == []
+
+
+def test_signature_help_with_jedi_off() -> None:
+    config.jedi = False
+    marked = GREET + 'greet("a", ¦)'
+    src = marked.replace(CURSOR, "")
+    assert signature(shadow_of(src), marked.index(CURSOR), None) == []
