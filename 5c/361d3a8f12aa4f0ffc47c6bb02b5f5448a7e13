@@ -1,0 +1,36 @@
+docs/glossary.md
+  s_dd4b57bb462b18::t_b342f7dbe9c18e 19,49
+  s_dd4b57bb462b18::t_9992d8641436c9 50
+project/STATUS.md
+  s_dd4b57bb462b18::t_e113ef1bc4a173 9
+docs/language_reference.md
+  s_dd4b57bb462b18::t_b342f7dbe9c18e 17,26,45,48,164,513
+  s_dd4b57bb462b18::t_1cab98df7be76b 272-273,288-289,300,383,385,626
+docs/differences_from_xonsh.g.html
+  s_dd4b57bb462b18::t_26b477a851f840 73
+docs/differences_from_xonsh.toml
+  s_dd4b57bb462b18::t_26b477a851f840 100,135-138,164
+project/TASKS.md
+  s_dd4b57bb462b18::t_e113ef1bc4a173 17
+docs/differences_from_xonsh.g.md
+  s_dd4b57bb462b18::t_26b477a851f840 44,56,58
+docs/language_tour.md
+  s_dd4b57bb462b18::t_8058a4fceb4098 213
+  s_dd4b57bb462b18::t_b342f7dbe9c18e 219
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5c361d3a8f12aa4f0ffc47c6bb02b5f5448a7e13",
+  "prompts": {},
+  "sessions": {
+    "s_dd4b57bb462b18": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f735a9ac-2ad5-4ff7-bbf8-4474f9881f84",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
