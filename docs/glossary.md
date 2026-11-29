@@ -16,7 +16,7 @@ The words xoxo's docs, code and tests use, one meaning each. When a name in the 
 
 **Open form**: `$ ` or `@ ` with a space: switches the mode up to the end of what can follow. Only where an expression starts and nothing comes after it.
 
-**Delimited form**: a form with brackets, used inside something else: `$(…)`, `${ … }`, `![…]`, `!(…)`, `@(…)`.
+**Delimited form**: a form with brackets, used inside something else: `$(…)`, `${ … }`, `![…]`, `$[…]`, `!(…)`, `@(…)`.
 
 **Command**: one program or builtin with its words and redirections, and optional `NAME=value` prefixes (`UCommand`).
 
@@ -45,6 +45,8 @@ The words xoxo's docs, code and tests use, one meaning each. When a name in the 
 **Capture**: collecting output as text instead of letting it reach the current destination: `$(…)`, `${ … }`, capture flags (`![… |-oe]`).
 
 **Capture flags**: a word like `-o`, `-e`, `-oe`, `-eO` after a `|`, last before the closing bracket of `$(`, `![`, `!(`: which streams are captured (lowercase adds a stream, uppercase removes it).
+
+**Uncaptured form**: `$[L]`, `![L]` with its stdout and stderr on the shell's own, whatever captures or redirections surround it: output that no caller can capture.
 
 **Current destination**: where the stdout of commands goes when nothing in the text says otherwise: the terminal, a capture buffer, or the file of a redirected group. Dynamically scoped: it also applies to commands run from functions called meanwhile.
 

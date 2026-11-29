@@ -97,7 +97,7 @@ status = "mvp"
 domain = "modes"
 topic = "Explicit forms"
 xonsh = "`$(…)` `!(…)` `$[…]` `![…]` `@(…)` `@$(…)` `${…}`"
-xoxo = "`$(…)` `![…]` `!(…)` `@(…)`, with capture flags (`$(… |-e)`, `![… |-o]`); `${ L }` (bash 5.3's capture without subshell); open forms `$ L` and `@ X` (no closing bracket; only where nothing can follow, language reference, Where things end)"
+xoxo = "`$(…)` `![…]` `$[…]` `!(…)` `@(…)`, with capture flags (`$(… |-e)`, `![… |-o]`); `${ L }` (bash 5.3's capture without subshell); open forms `$ L` and `@ X` (no closing bracket; only where nothing can follow, language reference, Where things end)"
 reasons = ["intent"]
 decisions = [158]
 status = "mvp"
@@ -132,12 +132,11 @@ status = "mvp"
 [[row]]
 domain = "running"
 xonsh = "`$[cmd]`"
-xoxo = "`cmd`, or `$ cmd`"
-notes = "`$[…]` at the start of a word is an error: \"`$[…]` is xonsh's form\", hint \"write the command alone, or `$ cmd` where a value is expected\"."
-reasons = ["simplicity"]
-decisions = []
+xoxo = "`$[cmd]`"
+notes = "Same form: the output goes to the shell's own stdout and stderr, even inside a capture. The value is a `Result` (xonsh: `None`), and it never raises. No capture flags, no `&`. In a U word it is an error (a `Result` is not an argument)."
+reasons = ["intent"]
+decisions = [163]
 status = "mvp"
-unlearn = true
 
 [[row]]
 domain = "running"
@@ -162,7 +161,7 @@ status = "mvp"
 domain = "running"
 topic = "run, output to terminal"
 xonsh = "`cmd`, `$[cmd]`"
-xoxo = "`cmd`, `$ cmd`"
+xoxo = "`cmd`, `$ cmd`, `$[cmd]`"
 reasons = ["runtime"]
 decisions = []
 status = "mvp"

@@ -14,7 +14,7 @@ Evaluation is eager and goes left to right, as in Python: a command runs when ev
 Text is U:
 
 - at the start of a top-level statement;
-- after `$ `, and inside `$(…)`, `![…]`, `!(…)`, `${ … }`, `( … )` and `{ … }` groups;
+- after `$ `, and inside `$(…)`, `![…]`, `$[…]`, `!(…)`, `${ … }`, `( … )` and `{ … }` groups;
 - after `|`, `|&`, `|$ `, `&&`, `||`.
 
 Text is P everywhere else, in particular after `@ `, inside `@(…)`, and after `|>`, `<|`.
@@ -23,7 +23,7 @@ Text is P everywhere else, in particular after `@ `, inside `@(…)`, and after 
 
 - **Lexical modes.** Whether a character belongs to U or P is found by scanning the text left to right, tracking quotes and brackets. It never depends on runtime state (defined names, existing commands, aliases).
 - **Sigils.** `$` introduces Unix and `@` introduces Python. `!` (in `![` and `!(`) asks for a process object: a `Result` or a `Job`. In P, `@` after an operand stays Python's matrix multiplication.
-- **Open and delimited forms.** An open form (`$ `, `@ `, with a space) switches the mode and extends to the right as far as it can, so a line is typed left to right without closing anything. It is allowed only where an expression starts and nothing can follow it. A delimited form (`$(…)`, `![…]`, `!(…)`, `@(…)`) is used inside something else; its sigil is always written outside the brackets. Open forms never capture; `$(…)` captures stdout, and flags right after the opening bracket of `$(`, `![`, `!(` change what is captured.
+- **Open and delimited forms.** An open form (`$ `, `@ `, with a space) switches the mode and extends to the right as far as it can, so a line is typed left to right without closing anything. It is allowed only where an expression starts and nothing can follow it. A delimited form (`$(…)`, `![…]`, `$[…]`, `!(…)`, `@(…)`) is used inside something else; its sigil is always written outside the brackets. Open forms never capture; `$(…)` captures stdout, and flags right after the opening bracket of `$(`, `![`, `!(` change what is captured.
 - **No re-interpretation of values.** A value inserted into a command is never split on whitespace nor globbed. One value is one argument; a list is several.
 - **Unix parts read like a Unix shell, Python parts read like Python.** `|`, `&`, `<`, `>` keep their shell meaning in U and their Python meaning in P. Where bash and xonsh differ, neither has priority: the better design is chosen case by case.
 - **Visible wiring.** Where the stdin, stdout and stderr of a pipeline go, relative to the current destination, is decided by the operators around it and known from the text. The current destination itself is dynamically scoped, as in bash and with `contextlib.redirect_stdout`.
@@ -42,10 +42,10 @@ The rows are tried in this order:
 - `@name` (a decorator line, nothing after it) and `@.name` (the session object): P.
 - `WORD = …`, `WORD += …` and the other assignments: a P assignment. `match = …` and `type = …` are assignments.
 - A Python keyword (list below): P.
-- A first word containing an unquoted `(` other than in `$(` or `@(`, or starting with `![`: P.
+- A first word containing an unquoted `(` other than in `$(` or `@(`, or starting with `![` or `$[`: P.
 - Anything else: the **default mode** of the context.
 
-**Calls at statement start.** The first word is lexed with U rules; when it contains a `(` that does not open `$(` or `@(`, the statement is P: `print(x)`, `os.chdir(d)`, `$PATH.append(p)`, `json.loads(s)["k"]`, `!(make)`. The same holds for a first word starting with `![` (`![make |-e].err`). Elsewhere in a U word these are errors, so the rule gives a meaning to text that had none. A statement starting with `(` is a group, and one starting with `@(` is a command.
+**Calls at statement start.** The first word is lexed with U rules; when it contains a `(` that does not open `$(` or `@(`, the statement is P: `print(x)`, `os.chdir(d)`, `$PATH.append(p)`, `json.loads(s)["k"]`, `!(make)`. The same holds for a first word starting with `![` (`![make |-e].err`) or `$[`. Elsewhere in a U word these are errors, so the rule gives a meaning to text that had none. A statement starting with `(` is a group, and one starting with `@(` is a command.
 
 **Assignments.** A statement whose first whitespace-delimited word is followed by a standalone assignment operator (`=`, `+=`, `-=`, …) is a P assignment: `x = 5`, `$EDITOR = "vim"`, `d["k"] += 1`. Targets containing spaces (`a, b = …`, `x: int = …`) need `@ `.
 
@@ -161,7 +161,7 @@ There `else` is a clause only when a colon follows it, so a conditional expressi
     env_assign:= NAME '=' word
     p_stage   := a Python expression made of `|` (bitwise or) and tighter operators
 
-A `list` starts in U. It appears as a U statement, after `$ `, and inside `$(…)`, `![…]`, `!(…)`, `${ … }` and groups. `&&` and `||` exist only in a list: in P text they are a syntax error, with a hint to use `and`/`or`. So `if found && size > limit:` is rejected instead of running the command `size` with its output redirected to a file named `limit`.
+A `list` starts in U. It appears as a U statement, after `$ `, and inside `$(…)`, `![…]`, `$[…]`, `!(…)`, `${ … }` and groups. `&&` and `||` exist only in a list: in P text they are a syntax error, with a hint to use `and`/`or`. So `if found && size > limit:` is rejected instead of running the command `size` with its output redirected to a file named `limit`.
 
 The mode of the first stage of a chain comes from the context. The mode of every other stage comes from the operator before it.
 
@@ -269,6 +269,8 @@ When the first word of a command is `@(expr)`, the value is converted like any o
   - stdout goes to the current destination; the value of `L`: a `Result`, or a Python value when `L` ends in P
 - `![L]`
   - the current destination, unless flags; the `Result` of `L`, after it ends
+- `$[L]`
+  - the shell's own stdout and stderr, whatever captures or redirections surround it; the `Result` of `L`, after it ends
 - `!(p)`
   - the current destination, unless flags; a `Job`: `p` is started and not waited for
 - `$(L)`
@@ -283,6 +285,8 @@ Each delimited form has one type: `$(…)` is a `str`, `![…]` a `Result`, `!(�
     if $ git diff --quiet: print("clean")
     ok = ![git diff --quiet]
 
+`$[L]` is `![L]` with the output on the shell's own stdout and stderr (as they were when the session started), whatever captures or redirections surround it, here or in a caller. A function alias that runs `$[echo working]` shows `working` even inside `x = $(f)`; the captured text holds only what the alias wrote otherwise. Standard input is unchanged. There are no capture flags and no `&`; like `![…]` it never raises. A statement that starts with `$[` is P.
+
 `$(…)`, `![…]` and `$ ` cover the whole list, across `&&` and `||`:
 
     root = $(cd @(d) && git rev-parse --show-toplevel)    # cwd is unchanged afterwards
@@ -293,7 +297,7 @@ In `$(L)`, the captured text is everything written to the capture buffer while `
     files = $(ls) |> .splitlines()
     n = $(git rev-list --count HEAD) |> int
 
-In a U word, `$(L)` gives the same value, converted to arguments, and `@(X)` is the value of `X`, converted the same way. `![…]` and `!(…)` are not words: a `Result` or a `Job` is not an argument.
+In a U word, `$(L)` gives the same value, converted to arguments, and `@(X)` is the value of `X`, converted the same way. `![…]`, `$[…]` and `!(…)` are not words: a `Result` or a `Job` is not an argument.
 
 ### Background
 
@@ -376,9 +380,9 @@ A **glob class** is a `[` and the `]` that ends it in the same piece of bare tex
 - `[:alpha:]` and the other POSIX classes (`alnum`, `alpha`, `ascii`, `blank`, `cntrl`, `digit`, `graph`, `lower`, `print`, `punct`, `space`, `upper`, `word`, `xdigit`) are members (`[[:alpha:]]`, `[[:alpha:][:digit:]_]`)
 - a `/` is not a member, so `[a/b]` is no class
 - its content is no bracket, so it may hold `(`, `)`, `{`, `}`, `[` (`*.[(]`, `*[[]*`); it holds no blank, quote, escape, `$`, `@(` or operator
-- a class whose first member is `]` is an error where a `]` could also end something (directly in `![…]`, and in `$[…]` when it comes, or inside an open `[`): write the command in a group, `![{ ls []a] }]`
+- a class whose first member is `]` is an error where a `]` could also end something (directly in `![…]` or `$[…]`, or inside an open `[`): write the command in a group, `![{ ls []a] }]`
 
-A word starting with `$[` (xonsh's uncaptured run) or `@$(` (xonsh's splitting capture) is an error whose hint gives the xoxo form (`cmd` or `$ cmd`; `@($(…).split())`). `@$(` inside a word (`user@$(hostname)`) stays a literal `@` followed by a substitution. A word starting with `![` or `!(` is an error except as the first word of a statement, which is then P: their values are not arguments.
+A word starting with `@$(` (xonsh's splitting capture) is an error whose hint gives the xoxo form (`@($(…).split())`). `@$(` inside a word (`user@$(hostname)`) stays a literal `@` followed by a substitution. A word starting with `![`, `$[` or `!(` is an error except as the first word of a statement, which is then P: their values are not arguments.
 
 A glob in command position is an error. `#` at the start of a word begins a comment.
 
@@ -506,7 +510,7 @@ P is Python (the version of the running interpreter) plus the operators above an
 
 - `$ L`
   - where allowed (see Where things end): the value of `L`
-- `$(L)`, `${ L }`, `![L]`, `!(p)`
+- `$(L)`, `${ L }`, `![L]`, `$[L]`, `!(p)`
   - see Running and capturing
 - `$NAME`
   - the environment variable, as the typed Python value that the runtime holds (`$PATH` is a list). It can be assigned and deleted.
@@ -619,9 +623,8 @@ A failed command left of `|>` or `|$` raises `CommandError`, like `$(…)`.
 
 From Coconut: partial application `f$(x)` and iterator slicing `x$[a:b]` (they collide with `$(` and `$[`), starred and none-aware pipes, composition `..`, none-aware operators, implicit lambdas `(=> _ + 1)`, implicit application `f x`, operator functions, pattern matching, `data`, `where`, tail call optimization.
 
-From xonsh: `$[…]` is an error (use `cmd` or `$ cmd`); `@$(…)` is an error whose hint gives `@($(…).split())`; `${expr}`, macros, `?`/`??` help suffixes, backquote globs (write `g"…"`, see Glob strings), `and`/`or` between commands, decorator aliases, the `e>o` family of redirections, and extended globs (`*.@(py|md)`: `@(` is always Python; use braces or one glob per pattern). `! (…)` with a space is a negated group. `differences_from_xonsh.g.md` lists every difference from xonsh that a user can see.
+From xonsh: `@$(…)` is an error whose hint gives `@($(…).split())`; `${expr}`, macros, `?`/`??` help suffixes, backquote globs (write `g"…"`, see Glob strings), `and`/`or` between commands, decorator aliases, the `e>o` family of redirections, and extended globs (`*.@(py|md)`: `@(` is always Python; use braces or one glob per pattern). `! (…)` with a space is a negated group. `differences_from_xonsh.g.md` lists every difference from xonsh that a user can see.
 
-    $[ls]                     # error: write `ls` or `$ ls`
     @$(ls)                    # error: write `@($(ls).split())`
     ls *.@(py|md)             # error: write `*.{py,md}`
 

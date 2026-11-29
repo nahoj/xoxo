@@ -210,12 +210,13 @@ Reference: [subshells](language_reference.md#subshells).
 
 ## Capturing
 
-### Three forms
+### Forms
 
 What a command does with its output depends on the form around it.
 
     $(cmd)       # stdout as a string, no trailing newline
     ![cmd]       # runs it, output on the terminal, gives a Result
+    $[cmd]       # like ![cmd], on the shell's own stdout and stderr: no capture around it catches the output
     !(cmd)       # starts it, gives a Job: .wait(), .done
     cmd &        # in the background; the shell says when it ends
 

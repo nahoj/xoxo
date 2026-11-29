@@ -14,7 +14,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 - [x] T29.6 The REPL's lost ^C at start
 - [x] T29.7 Highlighting a command that does not exist (decision 162)
 - [x] T29.8 `$[…]`: syntax, runtime, tests (decision 163)
-- [ ] T29.9 `$[…]`: docs (decision 163)
+- [x] T29.9 `$[…]`: docs (decision 163)
 
 
 ## Conventions for implementers
