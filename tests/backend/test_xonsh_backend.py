@@ -58,6 +58,21 @@ def test_pids(xonsh_session: XonshBackend) -> None:
     assert proc.done
 
 
+def test_an_unthreadable_alias_gives_no_pid(xonsh_session: XonshBackend) -> None:
+    """xonsh's `ProcProxy` has the shell's pid: it is not the job's."""
+    from xonsh.tools import unthreadable
+
+    XSH.aliases["xoxo-test-unthreadable"] = unthreadable(lambda: 0)
+    try:
+        proc = xonsh_session.start(
+            [Command(("xoxo-test-unthreadable",))], background=False
+        )
+        proc.wait()
+    finally:
+        del XSH.aliases["xoxo-test-unthreadable"]
+    assert proc.pids == ()
+
+
 def test_the_kernel_runs_a_shebang_script(
     xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:

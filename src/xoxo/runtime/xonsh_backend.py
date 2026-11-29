@@ -117,8 +117,12 @@ class XonshProc:
         self.job_number = job_number
         self.not_found: int | None = None
         self.not_found_name: str | None = None
-        # Callable aliases run as threads inside xonsh and have no pid.
-        self.pids = tuple(int(p.pid) for p in pipeline.procs if p and p.pid)
+        # Callable aliases run inside xonsh: a thread has no pid, an unthreadable one
+        # gives the shell's own, which is not the job's (`kill` would kill the shell).
+        shell = os.getpid()
+        self.pids = tuple(
+            int(p.pid) for p in pipeline.procs if p and p.pid and p.pid != shell
+        )
         self._drain: threading.Thread | None = None
 
     def drain_in_background(self) -> None:
