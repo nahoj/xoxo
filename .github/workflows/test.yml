@@ -7,6 +7,11 @@ on:
 permissions:
   contents: read
 
+# A new push to the same ref cancels the previous run if it is still going.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   PYTHON_MAIN: "3.14"
   UV_VERSION: "0.13.10" # uv docs: "It is considered best practice to pin to a specific uv version"
