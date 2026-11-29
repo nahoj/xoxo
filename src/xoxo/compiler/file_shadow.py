@@ -12,6 +12,7 @@ A file that does not parse keeps the last shadow that did: ``FileShadow.splice``
 the text changed since into it (decision 168).
 """
 
+import ast
 import itertools
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -72,6 +73,19 @@ class FileShadow:
     text: str
     _preamble: int  # the length of the preamble
     _posmap: PosMap = field(repr=False)
+    _memo: dict[str, ast.Module | None] = field(
+        default_factory=dict, repr=False, compare=False
+    )
+
+    @property
+    def tree(self) -> ast.Module | None:
+        """``ast.parse(text)``, made on first use; None if Python does not parse it."""
+        if "tree" not in self._memo:
+            try:
+                self._memo["tree"] = ast.parse(self.text)
+            except (SyntaxError, ValueError):
+                self._memo["tree"] = None
+        return self._memo["tree"]
 
     @property
     def body(self) -> str:

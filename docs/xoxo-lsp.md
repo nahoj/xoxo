@@ -21,7 +21,8 @@ The server speaks stdio only; clients usually add `--stdio`, which is accepted.
 - Hover: the type and documentation of a Python name, in `@(…)` too. A function or class shows its signature, a module its name, anything else `name: type`. Nothing over a command or another form.
 - Go to definition: of a Python name, in `@(…)` too, in the file or in another (`os.path.join` goes to `posixpath.py`). A builtin goes to its stub.
 - References: the uses of a Python name in this file only, with or without its declaration as the client asks.
-- Not yet: symbols, signature help, formatting.
+- Symbols: the outline of the file: functions, classes with their methods, and the names assigned at the top of the file or of a class. Not imports, nor a function's locals. While the file does not parse, the outline of the last text that did.
+- Not yet: signature help, formatting.
 
 For this file:
 

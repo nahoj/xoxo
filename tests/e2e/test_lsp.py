@@ -563,6 +563,32 @@ def test_references() -> None:
     assert [location.range.start.line for location in answer] == [1, 2]
 
 
+def test_document_symbols() -> None:
+    async def ask(
+        client: LanguageClient, uri: str
+    ) -> list[types.DocumentSymbol] | None:
+        found = await client.text_document_document_symbol_async(
+            types.DocumentSymbolParams(
+                text_document=types.TextDocumentIdentifier(uri=uri)
+            )
+        )
+        return found if isinstance(found, list) and found else None  # type: ignore[return-value]
+
+    text = "é = 1\nclass C:\n    def m(self): pass\n"
+    answer = asyncio.run(jedi_session(text, ask))
+    assert answer is not None
+    variable, klass = answer
+    assert (variable.name, variable.kind) == ("é", types.SymbolKind.Variable)
+    assert klass.kind == types.SymbolKind.Class
+    assert klass.range == types.Range(types.Position(1, 0), types.Position(2, 21))
+    assert klass.selection_range == types.Range(
+        types.Position(1, 6), types.Position(1, 7)
+    )
+    assert klass.children is not None
+    (method,) = klass.children
+    assert (method.name, method.kind) == ("m", types.SymbolKind.Method)
+
+
 def test_the_server_imports_no_session_code(tmp_path: Path) -> None:
     script = """
 import sys, time

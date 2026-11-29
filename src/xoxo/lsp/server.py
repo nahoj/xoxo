@@ -22,6 +22,7 @@ from xoxo.lsp.items import to_items
 from xoxo.lsp.positions import Encoding, to_offset, to_position, units
 from xoxo.lsp.python import Here, There, definition, hover, references
 from xoxo.lsp.sources import root_for
+from xoxo.lsp.symbols import Symbol, symbols
 from xoxo.lsp.tokens import TOKEN_MODIFIERS, TOKEN_TYPES, encode
 from xoxo.syntax import Diagnostic
 from xoxo.syntax.highlight import spans
@@ -335,6 +336,44 @@ def references_at(params: types.ReferenceParams) -> list[types.Location] | None:
         shadow, offset, document.path, params.context.include_declaration
     )
     return [location_here(document, span) for span in spans]
+
+
+_SYMBOL_KINDS = {
+    "function": types.SymbolKind.Function,
+    "method": types.SymbolKind.Method,
+    "class": types.SymbolKind.Class,
+    "variable": types.SymbolKind.Variable,
+}
+
+
+def document_symbol(document: Document, symbol: Symbol) -> types.DocumentSymbol:
+    """``symbol`` and its children as an LSP symbol in the negotiated encoding."""
+
+    def range_of(span: Span) -> types.Range:
+        start = to_position(document.src, span.start, server.encoding)
+        end = to_position(document.src, span.end, server.encoding)
+        return types.Range(types.Position(*start), types.Position(*end))
+
+    return types.DocumentSymbol(
+        name=symbol.name,
+        kind=_SYMBOL_KINDS[symbol.kind],
+        range=range_of(symbol.span),
+        selection_range=range_of(symbol.name_span),
+        children=[document_symbol(document, child) for child in symbol.children],
+    )
+
+
+@server.feature(types.TEXT_DOCUMENT_DOCUMENT_SYMBOL)
+@server.thread()
+def document_symbols(
+    params: types.DocumentSymbolParams,
+) -> list[types.DocumentSymbol] | None:
+    document = server.documents.get(params.text_document.uri)
+    shadow = document.shadow if document is not None else None
+    if document is None or shadow is None:
+        return None
+    text = document.src.text
+    return [document_symbol(document, s) for s in symbols(shadow, text)]
 
 
 def start() -> None:
