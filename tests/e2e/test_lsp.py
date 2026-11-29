@@ -219,6 +219,87 @@ def test_semantic_tokens_range() -> None:
     assert answer is not None and answer[0] == 1  # the first token is on line 1
 
 
+async def pulling_session(
+    first: str, second: str
+) -> tuple[list[types.PublishDiagnosticsParams], list[types.Diagnostic], str | None]:
+    """A client that pulls: open ``first``, change it to ``second``, pull. The pushes it
+    got, the pulled diagnostics and the result id; the same pull again must be
+    unchanged."""
+    client = LanguageClient("test-client", "0")
+    published: list[types.PublishDiagnosticsParams] = []
+
+    @client.feature(types.TEXT_DOCUMENT_PUBLISH_DIAGNOSTICS)
+    def collect(params: types.PublishDiagnosticsParams) -> None:
+        published.append(params)
+
+    await client.start_io(sys.executable, "-m", "xoxo.lsp")
+    uri = "file:///tmp/p.xo"
+    ident = types.TextDocumentIdentifier(uri=uri)
+    try:
+        init = await asyncio.wait_for(
+            client.initialize_async(
+                types.InitializeParams(
+                    capabilities=types.ClientCapabilities(
+                        text_document=types.TextDocumentClientCapabilities(
+                            diagnostic=types.DiagnosticClientCapabilities()
+                        )
+                    ),
+                    root_uri=None,
+                )
+            ),
+            timeout=30,
+        )
+        assert init.capabilities.diagnostic_provider is not None
+        client.initialized(types.InitializedParams())
+        client.text_document_did_open(
+            types.DidOpenTextDocumentParams(
+                text_document=types.TextDocumentItem(
+                    uri=uri, language_id="xoxo", version=1, text=first
+                )
+            )
+        )
+        client.text_document_did_change(
+            types.DidChangeTextDocumentParams(
+                text_document=types.VersionedTextDocumentIdentifier(uri=uri, version=2),
+                content_changes=[
+                    types.TextDocumentContentChangeWholeDocument(text=second)
+                ],
+            )
+        )
+        await asyncio.sleep(1)  # a push, if any, would have come (delay 0.25 s)
+        report = await asyncio.wait_for(
+            client.text_document_diagnostic_async(
+                types.DocumentDiagnosticParams(text_document=ident)
+            ),
+            timeout=30,
+        )
+        assert isinstance(report, types.RelatedFullDocumentDiagnosticReport)
+        again = await asyncio.wait_for(
+            client.text_document_diagnostic_async(
+                types.DocumentDiagnosticParams(
+                    text_document=ident, previous_result_id=report.result_id
+                )
+            ),
+            timeout=30,
+        )
+        assert isinstance(again, types.RelatedUnchangedDocumentDiagnosticReport)
+        assert again.result_id == report.result_id
+        await client.shutdown_async(None)
+        client.exit(None)
+    finally:
+        await client.stop()
+    return published, list(report.items), report.result_id
+
+
+def test_a_client_that_pulls_gets_no_push() -> None:
+    published, items, result_id = asyncio.run(
+        pulling_session("ls\n", "for i in range(2): echo hi\n")
+    )
+    assert published == []
+    assert result_id == "2"
+    assert len(items) == 1 and "$ " in items[0].message
+
+
 async def diagnostics_session(
     first: str, second: str | None
 ) -> tuple[list[types.Diagnostic], list[types.Diagnostic]]:

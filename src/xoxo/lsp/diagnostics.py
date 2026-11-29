@@ -71,6 +71,45 @@ def analyse_document(document: Document) -> Analysis:
     return Analysis(compiled, shadow)
 
 
+def store(current: Document, analysis: Analysis, version: int) -> bool:
+    """Keep what the check of ``version`` found on ``current``: its shadow (valid for
+    its own text, whatever the document became since; a later one that is already
+    there stays) and, when the document is still at ``version``, its compile error.
+    Whether it was still there."""
+    if analysis.shadow is not None and current.shadow_version <= version:
+        current.shadow, current.shadow_version = analysis.shadow, version
+    if current.version != version:
+        return False
+    current.compiled = analysis.compiled
+    current.analysed = version
+    return True
+
+
+@dataclass(frozen=True, slots=True)
+class PullReport:
+    """The answer to a pull: the version as ``result_id`` and the diagnostics, or None
+    when the client's ``previous`` result still holds."""
+
+    result_id: str
+    found: list[Diagnostic] | None
+
+
+def pull_report(document: Document, previous: str | None) -> PullReport:
+    """The diagnostics of the document's current text, for a client that pulls (decision
+    172). The check runs on a snapshot, here and now, and its analysis is stored as the
+    scheduler's would be; the same version again is answered from that."""
+    version, text = document.version, document.text  # as the scheduler's snapshot
+    result_id = str(version)
+    if previous == result_id and document.analysed == version:
+        return PullReport(result_id, None)
+    snapshot = Document(document.uri, document.name, text, version)
+    analysis = analyse_document(snapshot)
+    store(document, analysis, version)
+    return PullReport(
+        result_id, merged(scanner_diagnostics(snapshot.scan()), analysis.compiled)
+    )
+
+
 class CheckScheduler:
     """One debounced compile check per document. Every method runs on the loop; the
     check itself runs in ``executor`` (the default one when None)."""
@@ -128,13 +167,8 @@ class CheckScheduler:
         current = self._documents.get(uri)
         if current is None:
             return
-        # A shadow is valid for its own text, whatever the document became since; a
-        # later one that is already there stays.
-        if analysis.shadow is not None and current.shadow_version <= version:
-            current.shadow, current.shadow_version = analysis.shadow, version
-        if current.version != version:
+        if not store(current, analysis, version):
             return  # a newer text has its own check
-        current.compiled = analysis.compiled
         self._publish(
             uri,
             version,

@@ -13,6 +13,7 @@ from xoxo.lsp.diagnostics import (
     analyse_document,
     kept,
     merged,
+    pull_report,
     scanner_diagnostics,
 )
 from xoxo.lsp.documents import Document
@@ -333,3 +334,54 @@ def test_a_check_for_an_old_text_still_stores_its_shadow(
 )
 def test_document_path(uri: str, path: str | None) -> None:
     assert Document(uri, "n", "", 1).path == path
+
+
+def test_a_pull_of_a_valid_document_is_full_and_empty() -> None:
+    document = Document(URI, "/t.xo", "x = $(ls)\n", 1)
+    report = pull_report(document, None)
+    assert (report.result_id, report.found) == ("1", [])
+    assert document.shadow is not None and document.analysed == 1
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [("ls >\n", "`>` needs a target"), ("for i in range(2): echo hi\n", "`$ `")],
+    ids=["scanner", "compile"],
+)
+def test_a_pull_reports_the_errors(text: str, message: str) -> None:
+    report = pull_report(Document(URI, "/t.xo", text, 1), None)
+    assert report.found is not None
+    assert [message in f"{d.message} {d.hint}" for d in report.found] == [True]
+
+
+def test_the_same_result_id_twice_is_unchanged(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    document = Document(URI, "/t.xo", "ls >\n", 1)
+    first = pull_report(document, None)
+    calls: list[int] = []
+    real = diagnostics.analyse_document
+    monkeypatch.setattr(
+        diagnostics,
+        "analyse_document",
+        lambda d: (calls.append(d.version), real(d))[1],
+    )
+    again = pull_report(document, first.result_id)
+    assert (again.result_id, again.found) == ("1", None)
+    assert calls == []  # no check: the analysis is kept
+    full = pull_report(document, None)  # no previous id: full
+    assert full.found == first.found and calls == [1]
+
+
+def test_a_newer_version_is_full() -> None:
+    document = Document(URI, "/t.xo", "ls >\n", 1)
+    first = pull_report(document, None)
+    document.text, document.version = "ls\n", 2
+    second = pull_report(document, first.result_id)
+    assert (second.result_id, second.found) == ("2", [])
+
+
+def test_a_pull_of_a_version_the_check_has_not_analysed_is_full() -> None:
+    """The client's previous id matches, but no analysis is stored for this version."""
+    document = Document(URI, "/t.xo", "ls >\n", 1)
+    assert pull_report(document, "1").found is not None

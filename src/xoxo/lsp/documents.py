@@ -20,7 +20,9 @@ class Document:
     scan of that text (made on first use, once per version, through its own cache).
 
     ``shadow`` is the file shadow of the latest text that the compile check parsed, and
-    ``shadow_version`` that text's version (decision 168)."""
+    ``shadow_version`` that text's version (decision 168). ``analysed`` is the version
+    whose compile check has been stored here (a pull answers "unchanged" from it,
+    decision 172)."""
 
     uri: str
     name: str
@@ -29,6 +31,7 @@ class Document:
     compiled: Diagnostic | None = None
     shadow: FileShadow | None = None
     shadow_version: int = -1
+    analysed: int = -1
     _cache: ScanCache = field(default_factory=ScanCache, repr=False)
     _scanned: tuple[str, SourceFile, ScanResult] | None = field(
         default=None, repr=False

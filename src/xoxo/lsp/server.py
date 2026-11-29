@@ -16,7 +16,13 @@ from pygls.lsp.server import LanguageServer
 
 from xoxo import __version__
 from xoxo.config import Config, config
-from xoxo.lsp.diagnostics import CheckScheduler, kept, merged, scanner_diagnostics
+from xoxo.lsp.diagnostics import (
+    CheckScheduler,
+    kept,
+    merged,
+    pull_report,
+    scanner_diagnostics,
+)
 from xoxo.lsp.documents import Document, document_name
 from xoxo.lsp.items import to_items
 from xoxo.lsp.positions import Encoding, to_offset, to_position, units
@@ -43,6 +49,7 @@ class XoxoLanguageServer(LanguageServer):
         self.completion_lock = threading.Lock()
         self.checks = CheckScheduler(self.documents, self.publish, executor=None)
         self.initial_options: dict[str, bool] = {}
+        self.pulls = False  # the client pulls diagnostics: nothing is pushed
 
     @property
     def encoding(self) -> Encoding:
@@ -121,6 +128,8 @@ def semantic_range_data(
 def did_open(params: types.DidOpenTextDocumentParams) -> None:
     item = params.text_document
     document = server.refresh(item.uri, item.version)
+    if server.pulls:
+        return
     server.publish(item.uri, document.version, scanner_diagnostics(document.scan()))
     server.checks.start(item.uri, 0)
 
@@ -130,6 +139,8 @@ def did_change(params: types.DidChangeTextDocumentParams) -> None:
     uri = params.text_document.uri
     old = server.documents[uri].text if uri in server.documents else ""
     document = server.refresh(uri, params.text_document.version)
+    if server.pulls:
+        return
     document.compiled = kept(document.compiled, old, document.text)
     server.publish(
         uri,
@@ -141,7 +152,7 @@ def did_change(params: types.DidChangeTextDocumentParams) -> None:
 
 @server.feature(types.TEXT_DOCUMENT_DID_SAVE)
 def did_save(params: types.DidSaveTextDocumentParams) -> None:
-    if params.text_document.uri in server.documents:
+    if not server.pulls and params.text_document.uri in server.documents:
         server.checks.start(params.text_document.uri, 0)
 
 
@@ -149,10 +160,33 @@ def did_save(params: types.DidSaveTextDocumentParams) -> None:
 def did_close(params: types.DidCloseTextDocumentParams) -> None:
     uri = params.text_document.uri
     server.checks.cancel(uri)
-    if server.documents.pop(uri, None) is not None:
+    if server.documents.pop(uri, None) is not None and not server.pulls:
         server.text_document_publish_diagnostics(
             types.PublishDiagnosticsParams(uri=uri, diagnostics=[])
         )
+
+
+@server.feature(
+    types.TEXT_DOCUMENT_DIAGNOSTIC,
+    types.DiagnosticOptions(
+        identifier="xoxo", inter_file_dependencies=False, workspace_diagnostics=False
+    ),
+)
+@server.thread()
+def diagnostic_pull(
+    params: types.DocumentDiagnosticParams,
+) -> types.DocumentDiagnosticReport:
+    document = server.documents.get(params.text_document.uri)
+    if document is None:
+        return types.RelatedFullDocumentDiagnosticReport(items=[])
+    report = pull_report(document, params.previous_result_id)
+    if report.found is None:
+        return types.RelatedUnchangedDocumentDiagnosticReport(
+            result_id=report.result_id
+        )
+    return types.RelatedFullDocumentDiagnosticReport(
+        items=server.lsp_diagnostics(document, report.found), result_id=report.result_id
+    )
 
 
 @server.feature(types.TEXT_DOCUMENT_SEMANTIC_TOKENS_FULL, LEGEND)
@@ -180,6 +214,8 @@ def semantic_tokens_range(
 @server.feature(types.INITIALIZE)
 def initialize(params: types.InitializeParams) -> None:
     server.main_loop = asyncio.get_running_loop()
+    capability = params.capabilities.text_document
+    server.pulls = capability is not None and capability.diagnostic is not None
     server.initial_options = options_from(params.initialization_options)
     apply_options(server.initial_options)
 
