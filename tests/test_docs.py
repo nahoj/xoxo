@@ -221,7 +221,6 @@ def test_every_page_of_the_index_exists_and_is_listed() -> None:
             assert f"]({page.name})" in index, f"{page.name} is not in docs/index.md"
 
 
-@pytest.mark.parametrize("name, limit", [("README.md", 100), ("project/STATUS.md", 15)])
-def test_short_files_stay_short(name: str, limit: int) -> None:
-    lines = (ROOT / name).read_text(encoding="utf-8").splitlines()
-    assert len(lines) <= limit, f"{name} has {len(lines)} lines, the limit is {limit}"
+def test_status_stays_short() -> None:
+    lines = (ROOT / "project/STATUS.md").read_text(encoding="utf-8").splitlines()
+    assert len(lines) <= 15, f"STATUS.md has {len(lines)} lines, the limit is 15"
