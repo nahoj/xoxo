@@ -156,6 +156,7 @@ def _close(state: ScanState, frame: UListFrame, pos: int) -> None:
     """A `)`: it closes `$(`, `!(` and a group; `![` has its own closer, `]`, and
     `{ L }` and `${ L }` theirs, `}`."""
     if frame.paren_closed:
+        _group_ends(state, frame, pos)
         state.pop()
         state.emit(Tok.CLOSE, pos, pos + 1, state.mode_of(state.top))
         return
@@ -169,6 +170,29 @@ def _close(state: ScanState, frame: UListFrame, pos: int) -> None:
         state.pop()  # the `)` belongs to a form below
     else:
         state.error(pos, pos + 1, "unexpected `)`")
+
+
+def _group_ends(state: ScanState, frame: UListFrame, pos: int) -> None:
+    """The `)` at ``pos`` ends ``frame``. A group whose first command is a group that
+    ended right before this `)` is `((…))`, which bash reads as arithmetic when it
+    starts a command: an error (decision 166); any other `((` is nested groups."""
+    if frame.opener is not Tok.GROUP_OPEN:
+        return
+    if frame.inner_end == pos:
+        state.error_at(
+            frame.start,
+            pos + 1,
+            "`((…))` is bash's arithmetic",
+            "arithmetic is Python's: `@(n + 1)`; a group in a group needs a "
+            "space: `( (…) )`",
+        )
+    parent = state.stack[-2]
+    if (
+        isinstance(parent, UListFrame)
+        and parent.opener is Tok.GROUP_OPEN
+        and frame.start == parent.start + 1
+    ):
+        parent.inner_end = pos + 1
 
 
 # --- operators ---------------------------------------------------------------------

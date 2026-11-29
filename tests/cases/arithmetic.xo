@@ -1,0 +1,36 @@
+# `((` at the start of a command: bash's arithmetic is an error, nested groups run (decision 166). Format: tests/xocases.py.
+
+# runs: a group in a group
+((true || false) && echo a)
+( (echo b) )
+(((echo c) ) )
+( (echo d); (echo e) )
+(echo "((x))")
+echo '((x))' "((y))" \(\(z\)\)
+(echo f; ((echo g); echo h))
+#> a
+#> b
+#> c
+#> d
+#> e
+#> ((x))
+#> ((x)) ((y)) ((z))
+#> f
+#> g
+#> h
+
+# errors: nothing runs
+echo before; ((i++))
+#? 1
+
+(( 1 + 2 ))
+#? 1
+
+((cd d && ls))
+#? 1
+
+true && ((echo x))
+#? 1
+
+x = $( ((echo x)) )
+#? 1

@@ -45,6 +45,9 @@ xoxo is Python with commands in it, so whatever Python already does is written t
 - `$((n + 1))`
   - xoxo: `@(n + 1)`
 
+- `((i++))`, `(( n > 3 ))`
+  - xoxo: `i += 1`, `if n > 3:`; `((…))` at the start of a command is an error with the hint `@(…)`
+
 - `${x#pre}`, `${x%.c}`, `${#x}`, `${x/a/b}`
   - xoxo: `@(x.removeprefix("pre"))`, `@(x.removesuffix(".c"))`, `@(len(x))`, `@(x.replace("a", "b"))`
 
@@ -94,6 +97,9 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
 
 - `$((a && b))` is arithmetic or a group in `$(`, whichever the text parses as
   - xoxo (same as OSH, where `$((` is only ever arithmetic): an error with the hint `@(1 + 2)`. A group right inside `$(` is written with a blank: `$( (cd d) )`
+
+- `((cd d && ls))` is arithmetic whenever the text ends in `))`; `((a || b) && c)` is nested groups
+  - xoxo (bash's rule, as an error instead of arithmetic): `((…))` is an error with the hint `@(1 + 2)`. A group in a group is written with a blank, `( (cd d) )`, or does not end in `))`
 
 - `x=3` alone sets a shell variable
   - xoxo: an error, so a Python assignment without spaces does not silently do the wrong thing

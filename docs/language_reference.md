@@ -343,6 +343,8 @@ A group `( L )` and `$(L)` run as a **subshell**, without a fork: the working di
     (cd src && make)
     (cd build && cmake .. && make) > build.log
 
+`((` followed by `))` is an error where a command starts, as `$((` is: bash reads `((i++))` and `(( n > 3 ))` as arithmetic, which is Python's here (`@(n + 1)`). The rule is bash's: it applies when the group that opens right after the first `(` ends right before the last `)`, so `((cd d && ls))` is an error too, while `((a || b) && c)`, `((a); (b))` and `( (cd d) )` are groups in a group. A parenthesis in quotes does not count.
+
 A group `{ L }` runs `L` in the **current context**, as bash's `{ L; }`: a `cd` or an assignment inside stays, and `exit` leaves the shell. It takes redirections like `( L )`: `{ make; make test; } > log`. `{` opens it only as a whole word at command position, followed by whitespace; it ends at the `}` that matches it, so the `;` before it is optional and the `}` may touch the last word (`{ a; b }`, `{ a; b; }`, `{ a; b}`). A `{` or `}` of a word inside is matched like any other (`{ echo {x} }`); escape or quote one that is alone (`{ echo \} }`). Lists inside are separated by `;` or newlines. As with `( L )`, a statement that starts with `{` where the default mode is P (a block) is Python, a dict or set display: write `$ { … }` there.
 
 `${ L }` captures like `$(L)` but in the current context, as ksh93's and bash 5.3's `${ cmd; }`. It is told apart from `${NAME}` by the whitespace after `{`. It ends at the `}` that matches it, and the word around it goes on: `"${ pwd; }/x"`, `${ pwd}/x`, `${ ls }.splitlines()`. It takes no capture flags.

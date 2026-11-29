@@ -189,6 +189,9 @@ class UListFrame(Frame):
     brackets: list[tuple[str, int, bool]] = field(default_factory=list)
     after: Tok | None = None  # previous significant token
     after_python: bool = False  # the list follows Python code on its line (T17.1)
+    # For a group: where the group that opened right after its `(` ended, to see
+    # whether the `)` that closes this one follows it at once: `((…))` (decision 166).
+    inner_end: int = -1
 
     @property
     def list_ctx(self) -> bool:
