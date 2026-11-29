@@ -6,7 +6,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-Milestone T30 (the language server: jedi on a whole-file shadow, symbols, signature help, tokens by range, pull diagnostics, warnings) planned below; T30.1–T30.9 built. The last closed unit, T-cond and T-arith: `git show ee9ecab:project/TASKS.md`.
+Milestone T30 (the language server: jedi on a whole-file shadow, symbols, signature help, tokens by range, pull diagnostics, warnings) planned below; T30.1–T30.10 built. The last closed unit, T-cond and T-arith: `git show ee9ecab:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -198,7 +198,7 @@ One session, one commit. After T30.2. Decision 172.
 - **Done**: the rows pass; ruff, mypy, the suite.
 - **Files**: `src/xoxo/lsp/{server,diagnostics,documents}.py`, `tests/lsp/test_diagnostics.py`, `tests/e2e/test_lsp.py`, `docs/xoxo-lsp.md`.
 
-### T30.10 SyntaxWarnings as Warning diagnostics
+### [x] T30.10 SyntaxWarnings as Warning diagnostics
 
 One session, one commit. After T30.9; the last of the milestone. Decision 173.
 

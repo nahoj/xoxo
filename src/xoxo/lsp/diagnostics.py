@@ -21,7 +21,8 @@ from xoxo.syntax.tokens import ScanResult
 # Seconds between the last change and the compile check; tests lower it.
 CHECK_DELAY = 0.25
 
-Publish = Callable[[str, int, list[Diagnostic]], None]
+# uri, version, errors, warnings
+Publish = Callable[[str, int, list[Diagnostic], tuple[Diagnostic, ...]], None]
 
 
 def scanner_diagnostics(result: ScanResult) -> list[Diagnostic]:
@@ -49,26 +50,36 @@ def kept(compiled: Diagnostic | None, old: str, new: str) -> Diagnostic | None:
     return compiled if compiled.span.end < first else None
 
 
+def kept_warnings(
+    found: tuple[Diagnostic, ...], old: str, new: str
+) -> tuple[Diagnostic, ...]:
+    """The warnings last published for ``old`` that still hold for ``new``: each one
+    that ends before the first offset where the texts differ."""
+    first = len(os.path.commonprefix([old, new]))  # noqa: RUF071  (characters, not paths)
+    return tuple(d for d in found if d.span.end < first)
+
+
 @dataclass(frozen=True, slots=True)
 class Analysis:
-    """What the check of a text found: its compile error and, when it parsed, its
-    shadow."""
+    """What the check of a text found: its compile error, Python's warnings and, when
+    it parsed, its shadow."""
 
     compiled: Diagnostic | None
     shadow: FileShadow | None
+    warnings: tuple[Diagnostic, ...] = ()
 
 
 def analyse_document(document: Document) -> Analysis:
     """The compile error of the document's current text, or None, and its shadow when
     it parses (one parse for both; decision 167)."""
-    checked = analyse(document.src)
+    checked = analyse(document.src, warnings=True)
     compiled = checked.error.diagnostic if checked.error is not None else None
     shadow = None
     if checked.module is not None:
         shadow = file_shadow(
             checked.module, document.text, EditorSources(None).env_is_sequence
         )
-    return Analysis(compiled, shadow)
+    return Analysis(compiled, shadow, checked.warnings)
 
 
 def store(current: Document, analysis: Analysis, version: int) -> bool:
@@ -81,17 +92,19 @@ def store(current: Document, analysis: Analysis, version: int) -> bool:
     if current.version != version:
         return False
     current.compiled = analysis.compiled
+    current.warnings = analysis.warnings
     current.analysed = version
     return True
 
 
 @dataclass(frozen=True, slots=True)
 class PullReport:
-    """The answer to a pull: the version as ``result_id`` and the diagnostics, or None
-    when the client's ``previous`` result still holds."""
+    """The answer to a pull: the version as ``result_id`` and the errors and warnings,
+    or None for ``found`` when the client's ``previous`` result still holds."""
 
     result_id: str
     found: list[Diagnostic] | None
+    warnings: tuple[Diagnostic, ...] = ()
 
 
 def pull_report(document: Document, previous: str | None) -> PullReport:
@@ -106,7 +119,9 @@ def pull_report(document: Document, previous: str | None) -> PullReport:
     analysis = analyse_document(snapshot)
     store(document, analysis, version)
     return PullReport(
-        result_id, merged(scanner_diagnostics(snapshot.scan()), analysis.compiled)
+        result_id,
+        merged(scanner_diagnostics(snapshot.scan()), analysis.compiled),
+        analysis.warnings,
     )
 
 
@@ -173,4 +188,5 @@ class CheckScheduler:
             uri,
             version,
             merged(scanner_diagnostics(current.scan()), analysis.compiled),
+            analysis.warnings,
         )

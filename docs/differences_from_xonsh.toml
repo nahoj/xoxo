@@ -844,9 +844,9 @@ status = "mvp"
 domain = "shell"
 topic = "editor support"
 xonsh = "the third-party xonsh-language-server, with a TextMate grammar or tree-sitter for colours"
-xoxo = "`xoxo-lsp`, installed with xoxo: the scanner's classes as semantic tokens, the compiler's errors, the prompt's completion; no grammar for the editor to keep in step (docs/xoxo-lsp.md)"
+xoxo = "`xoxo-lsp`, installed with xoxo: the scanner's classes as semantic tokens, the compiler's errors and Python's warnings, the prompt's completion, hover, definition, references, symbols and signature help through jedi; no grammar for the editor to keep in step (docs/xoxo-lsp.md)"
 reasons = ["intent"]
-decisions = [123, 124, 125]
+decisions = [123, 124, 125, 167, 168, 169, 170, 171, 172, 173]
 status = "mvp"
 
 [[row]]

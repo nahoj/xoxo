@@ -5,11 +5,12 @@ import linecache
 from dataclasses import dataclass
 from types import CodeType
 
+from xoxo.compiler import pywarnings
 from xoxo.compiler.alias import AliasCode, alias_kind, build_alias
 from xoxo.compiler.bash_forms import explain
 from xoxo.compiler.lower import lower_module
 from xoxo.compiler.posmap import source_syntax_error
-from xoxo.syntax import Module, SourceFile, XoxoSyntaxError, parse
+from xoxo.syntax import Diagnostic, Module, SourceFile, Span, XoxoSyntaxError, parse
 
 __all__ = [
     "AliasCode",
@@ -56,15 +57,33 @@ def compile_alias(src: SourceFile) -> AliasCode:
 
 @dataclass(frozen=True, slots=True)
 class Checked:
-    """What ``analyse`` found: the error of the compilation, if any, and the parse when
-    it succeeded (a file can parse and still not compile: `return` at the top)."""
+    """What ``analyse`` found: the error of the compilation, if any, the parse when
+    it succeeded (a file can parse and still not compile: `return` at the top) and, when
+    asked, Python's warnings of the source."""
 
     error: XoxoSyntaxError | None
     module: Module | None
+    warnings: tuple[Diagnostic, ...] = ()
 
 
-def analyse(src: SourceFile) -> Checked:
-    """``check``, and the parse it made. The source is registered nowhere."""
+def analyse(src: SourceFile, *, warnings: bool = False) -> Checked:
+    """``check``, and the parse it made. The source is registered nowhere. With
+    ``warnings``, Python's `SyntaxWarning`s of the check come back as diagnostics, each
+    on its line (decision 173); it needs ``pywarnings.install()``."""
+    if not warnings:
+        return _analyse(src)
+    assert pywarnings.installed(), "analyse(warnings=True) needs pywarnings.install()"
+    with pywarnings.collecting() as caught:
+        checked = _analyse(src)
+    found = tuple(
+        _warning(src, message, line)
+        for message, name, line in caught
+        if name == src.name
+    )
+    return Checked(checked.error, checked.module, found)
+
+
+def _analyse(src: SourceFile) -> Checked:
     try:
         module = _parse(src)
     except XoxoSyntaxError as error:
@@ -74,6 +93,16 @@ def analyse(src: SourceFile) -> Checked:
     except XoxoSyntaxError as error:
         return Checked(error, module)
     return Checked(None, module)
+
+
+def _warning(src: SourceFile, message: str, line: int) -> Diagnostic:
+    """A warning at ``line`` of ``src``: from its first non-blank character to the
+    line's end (the whole line when it is out of range)."""
+    if not 1 <= line <= src.line_count:
+        return Diagnostic(Span(0, 0), message)
+    text = src.line_text(line)
+    start = src.offset(line, len(text) - len(text.lstrip()))
+    return Diagnostic(Span(start, src.offset(line, len(text))), message)
 
 
 def check(src: SourceFile) -> XoxoSyntaxError | None:

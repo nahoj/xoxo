@@ -15,7 +15,7 @@ import re
 import warnings
 from typing import TYPE_CHECKING
 
-from xoxo.compiler import abi, vpipes
+from xoxo.compiler import abi, pywarnings, vpipes
 from xoxo.compiler.checks import check_effect
 from xoxo.compiler.lower_u import ULowering, call
 from xoxo.compiler.posmap import PosMap, map_syntax_error, remap, source_line
@@ -118,31 +118,37 @@ class _Lowering:
     def _parse(self, rewritten: Rewritten, region: PRegion) -> ast.AST:
         generated = SourceFile("<rewritten>", rewritten.text)
         mode = "exec" if region.kind == "module" else "eval"
+        caught: list[pywarnings.Caught] = []
         try:
-            # Compilation runs on the main thread (never from completion), so the
-            # process-wide `catch_warnings` is safe here.
-            with warnings.catch_warnings(record=True) as caught:
-                warnings.simplefilter("always")
-                tree = ast.parse(rewritten.text, mode=mode)
+            if pywarnings.active():
+                # The language server's pool: a collector of this thread, no swap of
+                # the filters (decision 173).
+                with pywarnings.collecting() as caught:
+                    tree = ast.parse(rewritten.text, mode=mode)
+            else:
+                # The REPL compiles on the main thread (never from completion), so the
+                # process-wide `catch_warnings` is safe here.
+                with warnings.catch_warnings(record=True) as recorded:
+                    warnings.simplefilter("always")
+                    tree = ast.parse(rewritten.text, mode=mode)
+                caught = [(str(w.message), generated.name, w.lineno) for w in recorded]
         except SyntaxError as error:
             names = {name: self.source_of(h) for name, h in rewritten.holes.items()}
             raise map_syntax_error(
                 error, rewritten.posmap, generated, self.src, names
             ) from None
-        for warning in caught:
-            self._warn_again(warning, rewritten.posmap, generated)
+        for message, _, lineno in caught:
+            self._warn_again(message, lineno, rewritten.posmap, generated)
         remap(tree, rewritten.posmap, generated, self.src)
         return tree
 
     def _warn_again(
-        self, warning: warnings.WarningMessage, posmap: PosMap, generated: SourceFile
+        self, message: str, lineno: int, posmap: PosMap, generated: SourceFile
     ) -> None:
-        """A warning of ``ast.parse`` (a `SyntaxWarning`) issued again at the source
-        name and the source line of its rewritten line, under the user's filters."""
-        line = source_line(warning.lineno, posmap, generated, self.src)
-        warnings.warn_explicit(
-            str(warning.message), warning.category, self.src.name, line
-        )
+        """A `SyntaxWarning` of ``ast.parse`` issued again at the source name and the
+        source line of its rewritten line, under the user's filters."""
+        line = source_line(lineno, posmap, generated, self.src)
+        warnings.warn_explicit(message, SyntaxWarning, self.src.name, line)
 
     def hole(self, hole: Hole, context: ast.expr_context) -> ast.expr:
         """The expression that a hole stands for, in a Load, Store or Del position."""

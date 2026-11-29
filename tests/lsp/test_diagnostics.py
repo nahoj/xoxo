@@ -12,6 +12,7 @@ from xoxo.lsp.diagnostics import (
     CheckScheduler,
     analyse_document,
     kept,
+    kept_warnings,
     merged,
     pull_report,
     scanner_diagnostics,
@@ -70,7 +71,7 @@ class Probe:
         self.published: list[tuple[int, list[Diagnostic]]] = []
         self.scheduler = CheckScheduler(
             self.documents,
-            lambda uri, version, found: self.published.append((version, found)),
+            lambda uri, version, found, warned: self.published.append((version, found)),
         )
 
     def edit(self, text: str, version: int) -> None:
@@ -385,3 +386,20 @@ def test_a_pull_of_a_version_the_check_has_not_analysed_is_full() -> None:
     """The client's previous id matches, but no analysis is stored for this version."""
     document = Document(URI, "/t.xo", "ls >\n", 1)
     assert pull_report(document, "1").found is not None
+
+
+WARNED = 'x = "\\d"\n'  # the line is `x = "\d"`
+
+
+def test_a_warning_is_not_an_error() -> None:
+    report = pull_report(Document(URI, "/t.xo", WARNED, 1), None)
+    assert report.found == []
+    assert ["invalid escape sequence" in w.message for w in report.warnings] == [True]
+    assert report.warnings[0].span == Span(0, len(WARNED) - 1)
+
+
+def test_an_edit_after_a_warning_keeps_it_and_one_before_drops_it() -> None:
+    warned = pull_report(Document(URI, "/t.xo", WARNED, 1), None).warnings
+    assert kept_warnings(warned, WARNED, WARNED + "y = 1\n") == warned
+    assert kept_warnings(warned, WARNED, "# c\n" + WARNED) == ()
+    assert kept_warnings(warned, WARNED, WARNED.replace("x", "xy", 1)) == ()

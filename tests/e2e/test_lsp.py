@@ -390,6 +390,14 @@ def test_compile_error_and_its_repair() -> None:
     assert repaired == []
 
 
+def test_a_python_warning_is_published_as_a_warning() -> None:
+    found, _ = asyncio.run(diagnostics_session('x = "\\d"\n', None))
+    assert [(d.severity, d.range.start.line) for d in found] == [
+        (types.DiagnosticSeverity.Warning, 0)
+    ]
+    assert "invalid escape sequence" in found[0].message
+
+
 def test_the_compile_error_stays_while_it_lies_before_the_edit() -> None:
     asyncio.run(_kept_error_session())
 

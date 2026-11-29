@@ -15,10 +15,12 @@ from lsprotocol import types
 from pygls.lsp.server import LanguageServer
 
 from xoxo import __version__
+from xoxo.compiler import pywarnings
 from xoxo.config import Config, config
 from xoxo.lsp.diagnostics import (
     CheckScheduler,
     kept,
+    kept_warnings,
     merged,
     pull_report,
     scanner_diagnostics,
@@ -68,28 +70,43 @@ class XoxoLanguageServer(LanguageServer):
         return document
 
     def lsp_diagnostics(
-        self, document: Document, found: list[Diagnostic]
+        self,
+        document: Document,
+        found: list[Diagnostic],
+        warnings: tuple[Diagnostic, ...] = (),
     ) -> list[types.Diagnostic]:
-        """``found`` as LSP diagnostics of ``document`` in the negotiated encoding."""
+        """``found`` (errors) and ``warnings`` as LSP diagnostics of ``document`` in the
+        negotiated encoding."""
         out = []
-        for diagnostic in found:
-            start = to_position(document.src, diagnostic.span.start, self.encoding)
-            end = to_position(document.src, diagnostic.span.end, self.encoding)
-            message = diagnostic.message
-            if diagnostic.hint:
-                message += f"\nhint: {diagnostic.hint}"
-            out.append(
-                types.Diagnostic(
-                    range=types.Range(types.Position(*start), types.Position(*end)),
-                    message=message,
-                    severity=types.DiagnosticSeverity.Error,
-                    source="xoxo",
+        for severity, group in (
+            (types.DiagnosticSeverity.Error, found),
+            (types.DiagnosticSeverity.Warning, warnings),
+        ):
+            for diagnostic in group:
+                start = to_position(document.src, diagnostic.span.start, self.encoding)
+                end = to_position(document.src, diagnostic.span.end, self.encoding)
+                message = diagnostic.message
+                if diagnostic.hint:
+                    message += f"\nhint: {diagnostic.hint}"
+                out.append(
+                    types.Diagnostic(
+                        range=types.Range(types.Position(*start), types.Position(*end)),
+                        message=message,
+                        severity=severity,
+                        source="xoxo",
+                    )
                 )
-            )
         return out
 
-    def publish(self, uri: str, version: int, found: list[Diagnostic]) -> None:
-        """Send ``found`` for ``version`` of ``uri`` (called on the loop)."""
+    def publish(
+        self,
+        uri: str,
+        version: int,
+        found: list[Diagnostic],
+        warnings: tuple[Diagnostic, ...] = (),
+    ) -> None:
+        """Send ``found`` and ``warnings`` for ``version`` of ``uri`` (called on the
+        loop)."""
         document = self.documents.get(uri)
         if document is None:
             return
@@ -97,7 +114,7 @@ class XoxoLanguageServer(LanguageServer):
             types.PublishDiagnosticsParams(
                 uri=uri,
                 version=version,
-                diagnostics=self.lsp_diagnostics(document, found),
+                diagnostics=self.lsp_diagnostics(document, found, warnings),
             )
         )
 
@@ -142,10 +159,12 @@ def did_change(params: types.DidChangeTextDocumentParams) -> None:
     if server.pulls:
         return
     document.compiled = kept(document.compiled, old, document.text)
+    document.warnings = kept_warnings(document.warnings, old, document.text)
     server.publish(
         uri,
         document.version,
         merged(scanner_diagnostics(document.scan()), document.compiled),
+        document.warnings,
     )
     server.checks.start(uri)
 
@@ -185,7 +204,8 @@ def diagnostic_pull(
             result_id=report.result_id
         )
     return types.RelatedFullDocumentDiagnosticReport(
-        items=server.lsp_diagnostics(document, report.found), result_id=report.result_id
+        items=server.lsp_diagnostics(document, report.found, report.warnings),
+        result_id=report.result_id,
     )
 
 
@@ -473,4 +493,5 @@ def document_symbols(
 def start() -> None:
     """Serve on stdio until the client sends ``exit``."""
     logging.basicConfig(stream=sys.stderr, level=logging.WARNING)
+    pywarnings.install()  # before any thread of the pool checks a text (decision 173)
     server.start_io()
