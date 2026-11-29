@@ -6,20 +6,64 @@ Typing a command should flow from left to right, without going back to what is a
 
 xoxo takes the aim of xonsh, the power and cleanliness of Python without a loss of productivity at the prompt, and leaves its attempt to make the two syntaxes one. It owes much to xonsh and to Coconut (value pipes). It is not POSIX-compatible.
 
-## A short session
+## What you can do with it
 
-Lines to type at the prompt, shown without it:
+```console
+$ ls -la | grep py              # Run a Unix command: pipes, quotes, $VAR, ~, globs
+-rw-rw-r--  1 nahoj nahoj   2247 Nov 23 21:08 pyproject.toml
 
-```shell
-ls -la | grep py              # Unix: pipes, quotes, $VAR, ~, globs
-x = 5                         # an assignment is Python
-@ print(x * 2)                # `@ ` forces Python, `$ ` forces Unix
-n = $(git rev-list --count HEAD) |> int
-echo "wip @(n + 1)"           # `@(…)` puts a Python value into a word
-r = ![false]                  # a Result: .returncode .out .err
-ls |> .splitlines() |> len    # value pipes
-for f in Path("src").rglob("*.py"): $ wc -l @(f)
+$ @ from math import *          # Run Python after `@ `
+
+$ print(sqrt(2))                # A method call doesn't need @
+1.4142135623730951
+
+$ for f in g"src/**/*.py":      # Nor does a Python statement starting with a keyword, actually.
+      if $(basename @(f)).startswith('cli'):  # Did you notice the glob string
+          $ wc -l @(f)          # And the Python inside Unix inside Python
+152 src/xoxo/cli.py
+
+$ # You can write nested Python clauses on a single line (who would have thought of that?)
+$ for f in g"src/**/*.py": if $(basename @(f)).startswith('cli'): $ wc -l @(f)
+152 src/xoxo/cli.py
+
+$ @ 2 |> sqrt |> print          # Pipe a Python value to a Python method!
+1.4142135623730951              # You may recognize |> from F# or Coconut
+
+$ ls |> .splitlines() |> len |$ cat >file_count  # Pipe Unix to Python to Unix
+
+
+$ j = !(time -p sleep 1 |-e)    # A running Job, with an option to capture stderr
+$ @ j.cmd
+'time -p sleep 1'
+
+$ r = j.wait()                  # A Result
+$ @ print(r.err)
+real 1.00
+user 0.00
+sys 0.00
+
+$ @ r.returncode
+0
+
+$ # Use Shift+Enter to add to line that is already a complete command
+$ for f in g"src/**/*.py": if $(basename @(f)).startswith('cli'): $ wc -l @(f) # Shift+Enter
+                           else:
+                               print("This if/else is called a fashion statement.")
+  else: pass  # Gotcha: the non-indented `else` is connected to the `for`
+# output not shown
 ```
+
+## What xoxo is not
+
+- The ultimate language unifying the best of 14  worlds.
+  - xoxo is 2 worlds, and going easily from one to the other. That's it.
+- Blazingly fast and written in Rust.
+  - Completion is tested to be fast, however. But execution speed is not a focus.
+- POSIX-compatible or fully anything-compatible
+- pronounced [ǃoǃo]
+  - unless you want to. You can pronounce it in any way you like.
+- a proper functional language with high-flying-order operators (check out [Coconut](https://coconut-lang.org/) for one)
+- big and professional like gnu bash.
 
 ## Install
 
