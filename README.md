@@ -1,4 +1,4 @@
-> ⚠️ This project is not stable and this README and the rest of the docs are a draft. Use at your own risk! ⚠️
+> ⚠️ This project is not stable and this README and other docs are a draft. Use at your own risk! ⚠️
 
 xoxo is a shell language that mixes Unix shell syntax and Python. It is a Python package built on the xonsh runtime (process pipelines, environment, job control).
 
@@ -10,45 +10,57 @@ xoxo takes the aim of xonsh, the power and cleanliness of Python without a loss 
 
 Lines to type at the prompt, shown without it:
 
-    ls -la | grep py              # Unix: pipes, quotes, $VAR, ~, globs
-    x = 5                         # an assignment is Python
-    @ print(x * 2)                # `@ ` forces Python, `$ ` forces Unix
-    n = $(git rev-list --count HEAD) |> int
-    echo "wip @(n + 1)"           # `@(…)` puts a Python value into a word
-    r = ![false]                  # a Result: .returncode .out .err
-    ls |> .splitlines() |> len    # value pipes
-    for f in Path("src").rglob("*.py"): $ wc -l @(f)
+```shell
+ls -la | grep py              # Unix: pipes, quotes, $VAR, ~, globs
+x = 5                         # an assignment is Python
+@ print(x * 2)                # `@ ` forces Python, `$ ` forces Unix
+n = $(git rev-list --count HEAD) |> int
+echo "wip @(n + 1)"           # `@(…)` puts a Python value into a word
+r = ![false]                  # a Result: .returncode .out .err
+ls |> .splitlines() |> len    # value pipes
+for f in Path("src").rglob("*.py"): $ wc -l @(f)
+```
 
 ## Install
 
-#### Shortcut
+#### Jump start
 
-If you have [mise](https://mise.jdx.dev/), you can install xoxo with:
+To install a full-featured xoxo using [mise](https://mise.jdx.dev/):
 
 ```shell
-mise use -g uv atuin carapace starship 'pipy:git+https://github.com/nahoj/xoxo.git[python=3.14]'
+mise use -g uv atuin carapace starship 'aqua:fish-shell/fish-shell' 'pipx:git+https://github.com/nahoj/xoxo.git[python=3.14]'
+fish -c fish_update_completions >/dev/null &
 wget -nc -O ~/.config/xoxo/rc.xo 'https://raw.githubusercontent.com/nahoj/xoxo/refs/heads/main/examples/rc.xo'
-[ -d ~/.local/share/atuin ] || atuin setup
+[ -d ~/.config/atuin ] || atuin setup
 xoxo
 ```
 
+To run a minimal xoxo without installing it:
+
+```shell
+uvx 'git+https://github.com/nahoj/xoxo'
+# or
+mise x 'pipx:git+https://github.com/nahoj/xoxo.git' -- xoxo
+```
+
 #### Required
-Python 3.13 or 3.14 and [uv](https://docs.astral.sh/uv/) on Linux or other Unix-like system. macOS: expected to run but untested. Native Windows not supported, WSL untested.
+
+xoxo requires Python 3.13 or 3.14 and [uv](https://docs.astral.sh/uv/), on Linux or other Unix-like system. macOS and WSL are expected to run but untested. Native Windows is not supported.
 
 #### Recommended
 
 xoxo's recommended setup uses:
 
-- [Carapace](https://carapace.sh/) (completion of command arguments)
+- [Carapace](https://carapace.sh/) (completion of command arguments) + fish (greatly extends Carapace's command catalog)
 - [Atuin](https://atuin.sh/) (command history that can share your history between xoxo and other shells)
 - [Starship](https://starship.rs/) (fancy prompt)
 
-Given that these tools exist, only basic versions of the features they provide is built into xoxo.
+Given that these tools exist, only basic versions of the features they provide is built into xoxo itself.
 
-If you have mise, you can install all three as follows.
+If you have mise, you can install them as follows.
 
 ```shell
-mise use -g atuin carapace starship
+mise use -g atuin carapace starship 'aqua:fish-shell/fish-shell'
 atuin setup
 ```
 
