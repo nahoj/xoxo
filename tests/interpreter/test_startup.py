@@ -122,9 +122,7 @@ def test_unreadable_rc_gives_one_line(
     session.close()
 
 
-def test_exit_in_rc_leaves_start_session(
-    backend: FakeBackend, config_home: Path
-) -> None:
+def test_exit_in_rc_leaves_run_rc(backend: FakeBackend, config_home: Path) -> None:
     write_rc(config_home, "exit 3\n")
     backend.exit_status = 3
     with pytest.raises(SystemExit) as info:
