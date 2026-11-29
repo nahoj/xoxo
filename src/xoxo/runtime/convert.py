@@ -74,7 +74,7 @@ def to_stdin_bytes(value: object) -> bytes:
         return value
     if isinstance(value, Iterable):
         return b"".join(_line(item) for item in value)
-    raise ExpansionError(f"cannot send a {_describe(value)} to stdin")
+    return to_stdin_bytes(str(value))
 
 
 def _encode(text: str) -> bytes:
@@ -87,4 +87,4 @@ def _line(item: object) -> bytes:
         return _encode(item) + b"\n"
     if isinstance(item, bytes):
         return item + b"\n"
-    raise ExpansionError(f"cannot send a {_describe(item)} to stdin")
+    return _encode(str(item)) + b"\n"

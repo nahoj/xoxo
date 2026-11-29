@@ -296,10 +296,15 @@ def test_stdin_value_is_written_to_a_file_for_the_first_command(
     assert not Path(str(redirect.target)).exists()
 
 
-def test_stdin_none_is_a_value_that_is_an_error() -> None:
+class _Unprintable:
+    def __str__(self) -> str:
+        raise ValueError("no text")
+
+
+def test_a_stdin_value_that_fails_to_convert_runs_nothing() -> None:
     backend, session = make()
-    with pytest.raises(ExpansionError, match="None"):
-        session.ops.run([session.ops.cmd(["x"])], stdin=None)
+    with pytest.raises(ValueError, match="no text"):
+        session.ops.run([session.ops.cmd(["x"])], stdin=_Unprintable())
     assert backend.started == []  # nothing ran, nothing was left behind
 
 
@@ -949,10 +954,6 @@ def test_feed_passes_the_options_of_run() -> None:
     o = session.ops
     result = o.feed("x", [o.cmd(["wc"])], capture="out")
     assert result.out == "2\n"
-    with pytest.raises(ExpansionError):
-        o.feed(
-            3, [o.cmd(["wc"])]
-        )  # anything else is an error (language reference, Conversions)
 
 
 # --- `![L]`, `![L |-oe]`: result; `$(L |-e)`: capture flags --------------------------

@@ -1365,3 +1365,9 @@ Options: the value `None` (xonsh's); raising as `$ L` does in a script; `/dev/tt
 Why: the PO: "like xonsh if not especially complex": output that no caller can capture. As the twin of `![…]` it costs a token and an `Ops` method.
 
 By: the PO, 2026-11-29 (the meaning); an agent (the `Result`, never raising, the session's descriptors).
+
+## 164. Any value to stdin [provisional]
+
+A value left of `|$` or right of `<|` that is not `str`, `bytes` or an iterable is its `str()`, as is an element of an iterable that is neither `str` nor `bytes` (`3`, `None`, `[1, 2]`); no longer an error.
+
+Options: `None` as empty input; `json.dumps` for containers (`|> json.dumps` says it). Why: what `print` would write; one rule. By: the PO, 2026-11-29 (any value); an agent (`str()`, `None` included).

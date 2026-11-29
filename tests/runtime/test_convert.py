@@ -143,6 +143,15 @@ STDIN = [
     (["a\n"], b"a\n\n"),  # each element is a line, whatever it ends with
     ([""], b"\n"),
     ((s for s in ("x", "y")), b"x\ny\n"),
+    # anything else is its `str()`, an element too
+    (3, b"3\n"),
+    (None, b"None\n"),
+    (True, b"True\n"),
+    (Path("p"), b"p\n"),
+    (Result(0), b"<returncode=0>\n"),
+    ([1, None], b"1\nNone\n"),
+    ([["a"]], b"['a']\n"),
+    ({"k": 1}, b"k\n"),  # an iterable: its keys
 ]
 
 
@@ -151,18 +160,6 @@ STDIN = [
 )
 def test_to_stdin_bytes(value: object, expected: bytes) -> None:
     assert to_stdin_bytes(value) == expected
-
-
-STDIN_BAD = [
-    (None, "None"), (3, "int"), (True, "bool"), (Result(0), "Result"), ([1], "int"),
-    (["a", None], "None"), ([["a"]], "list"), (Path("p"), "PosixPath"),
-]  # fmt: skip
-
-
-@pytest.mark.parametrize(("value", "word"), STDIN_BAD, ids=[w for _, w in STDIN_BAD])
-def test_to_stdin_bytes_errors(value: object, word: str) -> None:
-    with pytest.raises(ExpansionError, match=word):
-        to_stdin_bytes(value)
 
 
 @pytest.mark.parametrize(("code", "status"), [(3, 3), (0, 0), (None, 0), ("boom", 1)])

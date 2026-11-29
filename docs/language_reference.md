@@ -721,7 +721,7 @@ Decoded as UTF-8, with undecodable bytes kept as surrogate escapes; all trailing
     r = ![echo a |-o]
     r.out                     # 'a\n'
 
-### Python value to stdin
+### Python value to stdin [provisional]
 
 This is the conversion of the left side of `|$` and the right side of `<|`.
 
@@ -729,16 +729,16 @@ This is the conversion of the left side of `|$` and the right side of `<|`.
   - encoded, followed by a newline unless empty or already ending with one
 - `bytes`
   - unchanged
-- any other iterable of `str` or `bytes`
-  - each element followed by a newline
-- anything else (an `int`, an iterable that holds one)
-  - an error
+- any other iterable
+  - each element followed by a newline; an element that is neither `str` nor `bytes` is its `str()`
+- anything else (`3`, `None`, a path)
+  - its `str()`, as a `str`
 
 When the left side of `|$` is a pipeline, the value is its captured stdout. The newline rule makes `ls |> it.upper() |$ wc -l` count every line, as `<<<` does in bash.
 
     @ "hi" |$ cat             # prints hi
     @ ["a", "b"] |$ cat       # prints a, b
-    @ 3 |$ cat                # error: cannot send a int to stdin
+    @ 3 |$ cat                # prints 3
 
 ## Evaluation details
 
