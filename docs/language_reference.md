@@ -364,7 +364,7 @@ A deferred command is a function: `def deploy(): $ make && git push`.
 - The right side of `=~` is read as bash reads it: its parentheses nest and may hold blanks (`^(a|b c)$`), `|` is text, a `$` that starts no name is a literal `$` (`^[0-9]+$`). `<`, `>`, `&` and `;` outside its parentheses are errors: quote them. `BASH_REMATCH` is not kept.
 - The operands of `-eq`, `-ne`, `-lt`, `-le`, `-gt` and `-ge` must be integers, else the error is xoxo's, before bash runs: bash would evaluate the text as arithmetic, and `a[$(cmd)]` runs a command. `-o` (bash's shell options) is an error; `shopt -q NAME` tests an xoxo option.
 - The status and the messages of stderr are bash's: 0, 1, and 2 for a syntax error of bash (`[[ -n ]]`).
-- It is a command like any other: it can follow `!`, `&&`, `||`, a pipe or `|$`, take redirections after `]]`, run with `&`, and be the condition of `if $ [[ … ]]:`. `NAME=value [[ … ]]` is not implemented yet. `[[` anywhere but at command position is an ordinary word (`[[:alpha:]]` is a glob class).
+- It is a command like any other: it can follow `!`, `&&`, `||`, a pipe or `|$`, take redirections after `]]`, and be the condition of `if $ [[ … ]]:`. `NAME=value [[ … ]]` and `[[ … ]] &` are not implemented yet. `[[` anywhere but at command position is an ordinary word (`[[:alpha:]]` is a glob class).
 
 ## Words
 

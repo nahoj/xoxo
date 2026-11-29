@@ -82,7 +82,7 @@ def test_the_command() -> None:
     assert command == Command(
         (*BASH, '[[ -f "${1}" && ${2} == ${3} ]]', "bash", "a b", "/home/me", "x*"),
         (Redirect(2, "w", "f"), Redirect(1, "dup", 2)),
-        {},
+        {"BASH_ENV": ""},
         "[[ -f 'a b' && /home/me == 'x*' ]]",
     )
 

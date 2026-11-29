@@ -6,7 +6,7 @@ What changes for someone who knows bash, grouped by why. Every line was checked 
 
 ## The same as bash
 
-Pipes `|` `|&`; `&&` `||` `!` `;` `&`; the redirections `< > >> 2> 2>> &> &>> 2>&1 1>&2 >&2 <<<`; `'…'` literal and `"…"` expanding `$NAME`, `$(…)`, `$?`; `\` escapes; `~`; globs `* ? [ ] **`; `NAME=value cmd`; `( … )` subshells; `{ …; }` groups; `$(…)`; `${ cmd; }` (bash 5.3); `${NAME}`, `${NAME:-default}`; `[ … ]` and `test`; `[[ … ]]` (run by bash itself, see below); `cmd &`, ^Z; a leading space keeps a line out of history (`HISTCONTROL=ignorespace`).
+Pipes `|` `|&`; `&&` `||` `!` `;` `&`; the redirections `< > >> 2> 2>> &> &>> 2>&1 1>&2 >&2 <<<`; `'…'` literal and `"…"` expanding `$NAME`, `$(…)`, `$?`; `\` escapes; `~`; globs `* ? [ ] **`; `NAME=value cmd`; `( … )` subshells; `{ …; }` groups; `$(…)`; `${ cmd; }` (bash 5.3); `${NAME}`, `${NAME:-default}`; `[ … ]` and `test`; `cmd &`, ^Z; a leading space keeps a line out of history (`HISTCONTROL=ignorespace`).
 
 | bash                                    | xoxo |
 |-----------------------------------------|-------------------------------------------------------|

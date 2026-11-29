@@ -55,7 +55,8 @@ def command(
             )
     argv = ("command", "bash", "--norc", "--noprofile", "-c", script, "bash", *values)
     flat = tuple(r for group in redirects for r in group)
-    return Command(argv, flat, {}, _shown(script, values))
+    # An empty `BASH_ENV`: a non-interactive bash would source that file at each test.
+    return Command(argv, flat, {"BASH_ENV": ""}, _shown(script, values))
 
 
 def _shown(script: str, values: Sequence[str]) -> str:
