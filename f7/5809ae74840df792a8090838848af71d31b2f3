@@ -1,0 +1,25 @@
+project/TASKS.md
+  s_3a0ee272f86c12::t_384aa1147003c3 32
+  s_3a0ee272f86c12::t_112a535e192232 31
+  s_3a0ee272f86c12::t_f14d5379b4c2ac 28-30
+  s_3a0ee272f86c12::t_34ac3dfba249b2 33
+project/architecture/decisions.md
+  s_3a0ee272f86c12::t_9d738d52fa9a60 1374-1383
+  s_3a0ee272f86c12::t_384aa1147003c3 1384-1393
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f75809ae74840df792a8090838848af71d31b2f3",
+  "prompts": {},
+  "sessions": {
+    "s_3a0ee272f86c12": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f21607dc-57d5-4766-9734-8e89b51c5ce3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
