@@ -32,13 +32,13 @@ $ @ 2 |> sqrt |> print          # Pipe a Python value to a Python method!
 $ ls |> .splitlines() |> len |$ cat >file_count  # Pipe Unix to Python to Unix
 
 
-$ j = !(time -p sleep 1 |-e)    # A running Job, with an option to capture stderr
-$ @ j.cmd
-'time -p sleep 1'
+$ j = !(time -p sleep 10 |-e)   # A running Job, with an option to capture stderr
+$ @ j.pid
+1542831
 
 $ r = j.wait()                  # A Result
 $ @ print(r.err)
-real 1.00
+real 10.00
 user 0.00
 sys 0.00
 
