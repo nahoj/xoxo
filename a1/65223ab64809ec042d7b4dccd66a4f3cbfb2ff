@@ -1,0 +1,19 @@
+.github/dependabot.yml
+  s_4fab6672682acf::t_7a97d245c73115 1-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a165223ab64809ec042d7b4dccd66a4f3cbfb2ff",
+  "prompts": {},
+  "sessions": {
+    "s_4fab6672682acf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1b61a6e1-57a9-49c8-9e1c-964f9496fb68",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
