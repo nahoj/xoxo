@@ -90,8 +90,8 @@ def test_job_wait_is_idempotent() -> None:
         calls.append(1)
         return Result(0)
 
-    job = Job("sleep 1 &", finish, lambda: state["done"])
-    assert job.cmd == "sleep 1 &"
+    job = Job("sleep 1 &", finish, lambda: state["done"], 42)
+    assert (job.cmd, job.pid) == ("sleep 1 &", 42)
     assert not job.done
     state["done"] = True
     assert job.done
@@ -107,6 +107,7 @@ def test_a_job_is_not_a_result() -> None:
         with pytest.raises(AttributeError, match=rf"\.{name}.*\.wait\(\)"):
             getattr(job, name)
     assert not hasattr(job, "nothing_like_it")
+    assert job.pid is None
     assert job.wait().returncode == 0  # nothing was waited for by the checks above
 
 

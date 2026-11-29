@@ -217,7 +217,7 @@ What a command does with its output depends on the form around it.
     $(cmd)       # stdout as a string, no trailing newline
     ![cmd]       # runs it, output on the terminal, gives a Result
     $[cmd]       # like ![cmd], on the shell's own stdout and stderr: no capture around it catches the output
-    !(cmd)       # starts it, gives a Job: .wait(), .done
+    !(cmd)       # starts it, gives a Job: .wait(), .done, .pid
     cmd &        # in the background; the shell says when it ends
 
 Flags last in the form, after a `|`, choose what is captured: `-o` stdout, `-e` stderr, a capital removes. `![cmd |-oe]` keeps both; `$(cmd |-e)` is both streams as text. `$(…)` and `![…]` take several commands, separated by `;` or newlines; `&` and `!(…)` take one pipeline only.

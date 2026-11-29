@@ -109,7 +109,8 @@ def start(
         session.last_result = result
         return result
 
-    return Job(plan.display, finish, lambda: proc.done)
+    pid = proc.pids[-1] if proc.pids else None
+    return Job(plan.display, finish, lambda: proc.done, pid)
 
 
 def feed(

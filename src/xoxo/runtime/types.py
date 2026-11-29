@@ -123,15 +123,21 @@ _RESULT_NAMES = frozenset({"returncode", "pipestatus", "out", "err", "inverted"}
 class Job:
     """A background pipeline (`p &`, `!(p)`). It is not a ``Result``: its truth value
     and the ``Result`` attributes are errors whose hint is `.wait()`, so that no wait
-    is hidden in an attribute access."""
+    is hidden in an attribute access.
+
+    ``pid`` is the last process's, as bash's `$!`; None when the pipeline started none
+    of its own (callable aliases run inside the shell). It is kept after the wait,
+    when the system may have given it to another process."""
 
     def __init__(
         self,
         cmd: str,
         finish: Callable[[], Result],
         is_done: Callable[[], bool],
+        pid: int | None = None,
     ) -> None:
         self.cmd = cmd
+        self.pid = pid
         self._finish = finish
         self._is_done = is_done
         self._result: Result | None = None

@@ -1243,6 +1243,13 @@ def test_a_job_with_a_pipeline_has_its_statuses() -> None:
     assert (result.returncode, result.pipestatus, result.cmd) == (0, (1, 0), "a | b")
 
 
+def test_the_pid_of_a_job_is_its_last_process() -> None:
+    backend, session = make((0, 0))
+    o = session.ops
+    job = o.start([o.cmd(["a"]), o.cmd(["b"])], joins=("|",))
+    assert job.pid == backend.procs[0].pids[-1] == 1001
+
+
 def test_the_streams_of_a_job_are_read_by_wait() -> None:
     backend, session = make((0,), stdout=[b"hi\n"], stderr=[b"w\n"])
     o = session.ops
