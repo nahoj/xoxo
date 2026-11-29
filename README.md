@@ -70,7 +70,7 @@ To install a full-featured xoxo using [mise](https://mise.jdx.dev/):
 
 ```shell
 mise use -g uv atuin carapace starship 'aqua:fish-shell/fish-shell' \
-    'pipx:git+https://github.com/nahoj/xoxo.git[python=3.14]'
+    'pipx:git+https://github.com/nahoj/xoxo.git@main[python=3.14]'
 fish -c fish_update_completions >/dev/null && carapace --clear-cache &
 [ -d ~/.config/atuin ] || atuin setup
 xoxo
@@ -122,7 +122,7 @@ atuin setup
 # Install from GitHub with
 uv tool install --managed-python 'git+https://github.com/nahoj/xoxo'
 # or
-mise use -g 'pipx:git+https://github.com/nahoj/xoxo.git[python=3.14]'
+mise use -g 'pipx:git+https://github.com/nahoj/xoxo.git@main[python=3.14]'
 # or from a local clone of the repo
 uv tool install --managed-python -e .
 ```
