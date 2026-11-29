@@ -1,9 +1,10 @@
-"""Latency budgets L1, L1b and L2 (ARCHITECTURE.md, Latency budgets; tokens, completion). Run with `pytest -m perf`.
+"""Latency budgets L1, L1b, L2 and L3 (ARCHITECTURE.md, Latency budgets; tokens, completion, hover). Run with `pytest -m perf`.
 
 Thresholds are three times the budgets (study §4.8)."""
 
-# Budgets: L1 <= 20 ms p95, L1b <= 40 ms p95, L2 <= 30 ms p95. The asserted thresholds
-# below are 3x those budgets (60, 120 and 90 ms), as in the other perf files (decision 133).
+# Budgets: L1 <= 20 ms p95, L1b <= 40 ms p95, L2 <= 30 ms p95, L3 <= 150 ms p95. The
+# asserted thresholds below are 3x those budgets (60, 120, 90 and 450 ms), as in the
+# other perf files (decision 133).
 
 import statistics
 from pathlib import Path
@@ -11,11 +12,15 @@ from pathlib import Path
 import pytest
 
 from tests.completion.test_perf import timings_ms
-from tests.programs import mixed_text
+from tests.programs import file_text, mixed_text
+from xoxo.compiler.file_shadow import file_shadow
+from xoxo.completion.providers import jedi as jedi_provider
 from xoxo.config import config
 from xoxo.lsp.documents import Document
 from xoxo.lsp.positions import Encoding
+from xoxo.lsp.python import hover
 from xoxo.lsp.server import complete_document, semantic_data
+from xoxo.syntax import SourceFile, parse
 
 pytestmark = pytest.mark.perf
 
@@ -79,3 +84,23 @@ def test_l2_completion_of_a_command_name(
     p95 = times[int(RUNS * 0.95)]
     print(f"L2: median {statistics.median(times):.1f} ms, p95 {p95:.1f} ms")
     assert p95 <= 90.0  # 3x the 30 ms budget
+
+
+def test_l3_hover_in_a_file() -> None:
+    """A name in the middle of a 10 kB file, warm (its first call parses the file's
+    imports, the preamble's runtime modules included)."""
+    text = file_text(10_000)
+    shadow = file_shadow(parse(SourceFile("t", text)), text)
+    offset = text.index("out_20 = ") + 2
+    old_timeout = config.completion_timeout
+    config.completion_timeout = 30.0
+    try:
+        first = hover(shadow, offset, "/t.xo")
+        assert first is not None and "out_20: str" in first
+        times = timings_ms(lambda: hover(shadow, offset, "/t.xo"), RUNS)
+    finally:
+        config.completion_timeout = old_timeout
+        jedi_provider.drain(30.0)
+    p95 = times[int(RUNS * 0.95)]
+    print(f"L3: median {statistics.median(times):.1f} ms, p95 {p95:.1f} ms")
+    assert p95 <= 450.0  # 3x the 150 ms budget

@@ -70,7 +70,7 @@ One process. The main thread executes (the REPL loop calls `exec`). Other thread
 
 - **prompt_toolkit's completion thread** (`complete_in_thread=True`, E6) runs `Engine.complete`. ptk drops the results for a document that changed and runs one completion at a time, so two analyses never overlap. Completion never raises into the prompt: a failure is a marker.
 - **The warm-up thread** (`repl.completer.LazyCompleter.start`, from the first prompt's `pre_run`): one daemon thread that imports the engine and warms the commands index, `carapace --list`, the module list and jedi. A step that fails is skipped silently (an exception in a thread would print over the prompt); the first Tab that needs it does it again.
-- **The jedi worker** (`completion.providers.jedi`): one daemon thread with a queue (not a `ThreadPoolExecutor`, whose threads the interpreter joins at exit: ^D during the warm-up would wait for it). The caller waits up to `config.completion_timeout`; a late answer is kept for the next Tab on the same text; jedi cannot be cancelled.
+- **The jedi worker** (`completion.providers.jedi`): one daemon thread with a queue (not a `ThreadPoolExecutor`, whose threads the interpreter joins at exit: ^D during the warm-up would wait for it). The caller waits up to `config.completion_timeout`; a late answer is kept for the next Tab on the same text; jedi cannot be cancelled. The language server's queries (hover, …) run on it too, through `submit` (decision 169).
 - **xonsh's threads**: reader threads and `ProcProxyThread` for callable aliases, and a daemon drain thread that `XonshBackend.start` runs for a background pipeline whose last command is a callable alias.
 - **The language server**: pygls's asyncio loop on the main thread (sync, scan, scanner diagnostics, semantic tokens); the compile check and completion run in pygls's thread pool, one completion at a time (a lock). The compile check also builds the document's file shadow (decision 167), from its own parse.
 - There is no background Python evaluation: `p &` is a process in xonsh's job table.
@@ -146,6 +146,7 @@ The budgets are rules; each has a test, which is where the numbers and the measu
 - **F8** highlighting: a keystroke at the end of a 10 kB buffer at most 2 ms p99 (shared-cache scan plus the fragments of the visible lines); a 300-character statement from scratch at most 1 ms p99; a keystroke in one 10 kB statement at most 20 ms p99. The lexer reads only the statements around the visible window, so the cost is per statement, not per buffer. `tests/repl/test_lexer_perf.py`.
 - **L1, L1b** semantic tokens in the server: a one-character edit at the end of a 10 kB document at most 20 ms p95 (L1); a new 10 kB document at most 40 ms p95 (L1b). `tests/lsp/test_lsp_perf.py`.
 - **L2** completion in the server: in-process kinds with the cursor at the end of a 10 kB document, p95 at most 30 ms. `tests/lsp/test_lsp_perf.py`.
+- **L3** hover in the server: in a 10 kB file, warm, p95 at most 150 ms. `tests/lsp/test_lsp_perf.py`.
 
 The routing is by the shape of the text, never by time, so a set of candidates never depends on how fast a provider was.
 

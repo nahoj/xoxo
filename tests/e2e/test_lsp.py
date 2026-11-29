@@ -471,6 +471,64 @@ def test_completion_of_an_undefined_name_says_so(probe_dir: Path) -> None:
     assert any("`json` is not defined" in message for message in logs)
 
 
+async def hover_session(text: str, line: int, character: int) -> types.Hover | None:
+    """Open ``text``, hover at a position. The file shadow comes with the compile check,
+    so the request is asked again until it answers (30 s at most)."""
+    client = LanguageClient("test-client", "0")
+
+    @client.feature(types.TEXT_DOCUMENT_PUBLISH_DIAGNOSTICS)
+    def ignore(params: types.PublishDiagnosticsParams) -> None:
+        pass
+
+    await client.start_io(sys.executable, "-m", "xoxo.lsp")
+    uri = "file:///tmp/h.xo"
+    answer: types.Hover | None = None
+    try:
+        await asyncio.wait_for(
+            client.initialize_async(
+                types.InitializeParams(
+                    capabilities=types.ClientCapabilities(), root_uri=None
+                )
+            ),
+            timeout=30,
+        )
+        client.initialized(types.InitializedParams())
+        client.text_document_did_open(
+            types.DidOpenTextDocumentParams(
+                text_document=types.TextDocumentItem(
+                    uri=uri, language_id="xoxo", version=1, text=text
+                )
+            )
+        )
+        deadline = asyncio.get_running_loop().time() + 30
+        while answer is None and asyncio.get_running_loop().time() < deadline:
+            answer = await asyncio.wait_for(
+                client.text_document_hover_async(
+                    types.HoverParams(
+                        text_document=types.TextDocumentIdentifier(uri=uri),
+                        position=types.Position(line, character),
+                    )
+                ),
+                timeout=30,
+            )
+            if answer is None:
+                await asyncio.sleep(0.3)
+        await client.shutdown_async(None)
+        client.exit(None)
+    finally:
+        await client.stop()
+    return answer
+
+
+def test_hover() -> None:
+    answer = asyncio.run(hover_session("out = $(git status)\nprint(out)", 1, 8))
+    assert answer is not None
+    contents = answer.contents
+    assert isinstance(contents, types.MarkupContent)
+    assert contents.kind == types.MarkupKind.Markdown
+    assert "out: str" in contents.value
+
+
 def test_the_server_imports_no_session_code(tmp_path: Path) -> None:
     script = """
 import sys, time

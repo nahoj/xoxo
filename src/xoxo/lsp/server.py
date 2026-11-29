@@ -18,6 +18,7 @@ from xoxo.lsp.diagnostics import CheckScheduler, kept, merged, scanner_diagnosti
 from xoxo.lsp.documents import Document, document_name
 from xoxo.lsp.items import to_items
 from xoxo.lsp.positions import Encoding, to_offset, to_position
+from xoxo.lsp.python import hover
 from xoxo.lsp.sources import root_for
 from xoxo.lsp.tokens import TOKEN_MODIFIERS, TOKEN_TYPES, encode
 from xoxo.syntax import Diagnostic
@@ -250,6 +251,25 @@ def completion(params: types.CompletionParams) -> types.CompletionList:
         server.encoding,
         root,
         log_from_thread,
+    )
+
+
+@server.feature(types.TEXT_DOCUMENT_HOVER)
+@server.thread()
+def hover_at(params: types.HoverParams) -> types.Hover | None:
+    document = server.documents.get(params.text_document.uri)
+    if document is None:
+        return None
+    shadow = document.current_shadow()
+    if shadow is None:
+        return None
+    position = params.position
+    offset = to_offset(document.src, position.line, position.character, server.encoding)
+    markdown = hover(shadow, offset, document.path)
+    if markdown is None:
+        return None
+    return types.Hover(
+        contents=types.MarkupContent(types.MarkupKind.Markdown, markdown)
     )
 
 

@@ -13,9 +13,10 @@ why. ``tools/test.py`` runs it first.
 - Third-party packages by module: xonsh only in the ``runtime.xonsh_*`` modules (the
   seam); prompt_toolkit only in ``repl`` and ``interpreter.colors``; jedi only in
   ``completion.providers.jedi`` (and only from the warm-up or the worker, never before
-  the first prompt); bracex in ``syntax.braces`` and wcmatch in ``runtime.expand``, both
-  imported on first use; pygls and lsprotocol in ``lsp``. ``lsp.positions`` and
-  ``lsp.tokens`` import the standard library only.
+  the first prompt; the language server's queries, ``lsp.python``, run on its worker
+  through ``submit`` and import no jedi); bracex in ``syntax.braces`` and wcmatch in
+  ``runtime.expand``, both imported on first use; pygls and lsprotocol in ``lsp``.
+  ``lsp.positions`` and ``lsp.tokens`` import the standard library only.
 - ``RESTRICTED`` keeps the seam closed: each ``xonsh_*`` module is imported by
   ``xonsh_backend`` (and ``xonsh_jobtable`` also by ``xonsh_builtins``) and by nothing
   else, and only ``interpreter.startup`` instantiates ``XonshBackend``.
@@ -225,6 +226,8 @@ BAD_MODULES = [
     ("xoxo.completion.engine", "import jedi", "imports jedi"),
     ("xoxo.completion.providers.python", "import jedi", "imports jedi"),
     ("xoxo.completion.providers.jedi", "import jedi", ""),
+    ("xoxo.lsp.python", "import jedi", "imports jedi"),
+    ("xoxo.lsp.python", "from xoxo.completion.providers import jedi", ""),
     ("xoxo.interpreter.startup", "import xoxo.runtime.xonsh_backend", ""),
     ("xoxo.repl.loop", "import xoxo.runtime.xonsh_builtins", "reserved to"),
     ("xoxo.runtime.ops", "import xoxo.runtime.xonsh_jobtable", "reserved to"),

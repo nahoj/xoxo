@@ -109,3 +109,23 @@ def mixed_text(size: int) -> str:
         lines.append(line)
         total += len(line) + 1
     return "\n".join(lines)[:size]
+
+
+def file_text(size: int) -> str:
+    """About ``size`` characters of a file the language server's jedi queries read: the
+    same block repeated with numbered names (``greet_0``, ``out_0``, …). It parses."""
+    blocks: list[str] = []
+    total = 0
+    while total < size:
+        n = len(blocks)
+        block = (
+            f"def greet_{n}(name: str, n=1):\n"
+            '    """Say hello."""\n'
+            "    $ echo hello @(name)\n"
+            f"    out_{n} = $(git status)\n"
+            f"    return out_{n}.splitlines()\n"
+            f"r_{n} = ![make]\n"
+        )
+        blocks.append(block)
+        total += len(block)
+    return "".join(blocks)

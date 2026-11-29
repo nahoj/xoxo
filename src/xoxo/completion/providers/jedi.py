@@ -43,6 +43,10 @@ warm-up leaves a truncated file that every later job fails on: when a job raises
 ``EOFError`` or ``pickle.UnpicklingError`` the worker clears the directory and runs the
 job once more. If jedi cannot be imported the marker is ``python: jedi is not
 available``; ``config.jedi = False`` gives ``python: jedi is off``.
+
+The language server's queries (hover, definition, references, signature help; decision
+169) run on the same worker through ``submit``, which hands the job jedi and its
+environment: ``lsp.python`` imports no jedi.
 """
 
 import builtins
@@ -198,13 +202,11 @@ class _Worker:
     caches and is not meant to run twice at once."""
 
     def __init__(self) -> None:
-        self._jobs: queue.Queue[tuple[Callable[[], _Names], Future[_Names]]] = (
-            queue.Queue()
-        )
+        self._jobs: queue.Queue[tuple[Callable[[], Any], Future[Any]]] = queue.Queue()
         threading.Thread(target=self._run, name="xoxo-jedi", daemon=True).start()
 
-    def submit(self, job: Callable[[], _Names]) -> Future[_Names]:
-        future: Future[_Names] = Future()
+    def submit[T](self, job: Callable[[], T]) -> Future[T]:
+        future: Future[T] = Future()
         self._jobs.put((job, future))
         return future
 
@@ -234,17 +236,37 @@ _cache: tuple[_Key, Future[_Names]] | None = None
 def _infer(key: _Key) -> Future[_Names]:
     """The answer for ``key``: the pending or finished one if the last request had the
     same key, else a new job."""
-    global _worker, _cache
+    global _cache
     with _lock:
         if _cache is not None and _cache[0] == key:
             cached = _cache[1]
             if not (cached.done() and cached.exception() is not None):
                 return cached  # a failure is not kept: it is tried again
-        if _worker is None:
-            _worker = _Worker()
-        future = _worker.submit(lambda: _run(*key))
+        future = _enqueue(lambda: _run(*key))
         _cache = (key, future)
         return future
+
+
+def _enqueue[T](job: Callable[[], T]) -> Future[T]:
+    """``job`` on the worker, started on first use. Called with the lock held."""
+    global _worker
+    if _worker is None:
+        _worker = _Worker()
+    return _worker.submit(job)
+
+
+def submit[T](job: Callable[[Any, Any], T]) -> Future[T] | None:
+    """``job(jedi, environment)`` on the worker, for the language server's queries
+    (decision 169): ``lsp.python`` imports no jedi and gets it here. Not through the
+    one-entry cache. None when ``config.jedi`` is off or jedi cannot be imported; the
+    caller waits for the future as ``provide`` does."""
+    if not config.jedi:
+        return None
+    jedi = _load()
+    if jedi is None:
+        return None
+    with _lock:
+        return _enqueue(lambda: job(jedi, _environment))
 
 
 def reset() -> None:
