@@ -1,10 +1,12 @@
-# Example rc file for xoxo: copy it to ~/.config/xoxo/rc.xo ($XDG_CONFIG_HOME/xoxo/rc.xo).
+# Example rc file for xoxo: copied to ~/.config/xoxo/rc.xo ($XDG_CONFIG_HOME/xoxo/rc.xo)
+# by the first interactive shell that finds none.
 #
 # It runs once, before the first prompt, in xoxo syntax and in the namespace you work in:
 # what it defines (names, imports, functions) is there at the prompt.
 # Every setting below is shown with its default value unless the comment says otherwise.
 # Keep this file in step with src/xoxo/config.py.
 
+import shutil
 from pathlib import Path
 from xoxo.config import config
 
@@ -13,11 +15,11 @@ from xoxo.config import config
 # runs do not change `$?`. Default: "xoxo$ ".
 
 # Starship (https://starship.rs): `$?` is the Result of the last statement.
-config.prompt = lambda: $(starship prompt --status=@($?.returncode))
-
-# A right prompt, on the first line, hidden when the input reaches it; the same rules
+# A right prompt, on the first line, is hidden when the input reaches it; the same rules
 # as `config.prompt`. Default: "" (none).
-config.right_prompt = lambda: $(starship prompt --right --status=@($?.returncode))
+if shutil.which("starship"):
+    config.prompt = lambda: $(starship prompt --status=@($?.returncode))
+    config.right_prompt = lambda: $(starship prompt --right --status=@($?.returncode))
 
 # --- History ------------------------------------------------------------------------
 # prompt_toolkit's file history. Default: $XDG_STATE_HOME/xoxo/history.
@@ -26,7 +28,6 @@ config.right_prompt = lambda: $(starship prompt --right --status=@($?.returncode
 # atuin (https://atuin.sh): its own xonsh script, run on xoxo's xonsh events. Every input
 # goes to atuin with its status and duration, and ^R becomes atuin's search.
 # `--disable-up-arrow` keeps Up as xoxo's prefix walk.
-# import shutil
 # from xonsh.built_ins import XSH
 # if shutil.which("atuin"):
 #     XSH.builtins.execx($(atuin init xonsh --disable-up-arrow))

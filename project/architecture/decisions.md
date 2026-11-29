@@ -972,7 +972,7 @@ Refs: S§2, S§6; `notes/2026-11-17_xonsh-alignment.md` §5 option (c) (the PO, 
 
 ## 120. The REPL fires xonsh's events; atuin by its own script
 
-The interactive REPL fires `on_precommand`, `on_postcommand` and `on_ptk_create` as xonsh does and no other event of xonsh's shell (xonsh's runtime still fires its own, such as `on_chdir`: M18 review); atuin is loaded from the rc file by `XSH.builtins.execx($(atuin init xonsh --disable-up-arrow))`. `config.atuin`, `shell.atuin` and `shopt`'s start-only rule are removed; `config.before_command` and `config.after_command` stay as the plain Python way. Options: (a) a `xoxo.contrib.atuin` module enabled from rc, (b) a snippet in `examples/rc.xo`.
+The interactive REPL fires `on_precommand`, `on_postcommand` and `on_ptk_create` as xonsh does and no other event of xonsh's shell (xonsh's runtime still fires its own, such as `on_chdir`: M18 review); atuin is loaded from the rc file by `XSH.builtins.execx($(atuin init xonsh --disable-up-arrow))`. `config.atuin`, `shell.atuin` and `shopt`'s start-only rule are removed; `config.before_command` and `config.after_command` stay as the plain Python way. Options: (a) a `xoxo.contrib.atuin` module enabled from rc, (b) a snippet in `../../src/xoxo/data/rc.xo`.
 
 Why: atuin ships every shell's integration, the hooks are the same as xonsh's, and other tools' xonsh scripts may work too.
 

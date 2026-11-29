@@ -36,7 +36,7 @@ Who decided something is recorded in the decisions log ("By:"). Nothing waits fo
   - the PO's questions, one line each, by decision or task number ("Decision 154: (a) or (b)?"). The options and arguments are in the entry, not repeated here.
   - two homes that disagree, until fixed.
   - for agents, the next step when TASKS.md does not make it obvious. Not the conventions (TASKS.md, AGENTS.md).
-- `examples/rc.xo`: commented example rc file. Update it when `src/xoxo/config.py` or what an rc file can do changes.
+- `src/xoxo/data/rc.xo`: commented example rc file, copied to the user's rc path when there is none. Update it when `src/xoxo/config.py` or what an rc file can do changes.
 
 ## Reference projects
 

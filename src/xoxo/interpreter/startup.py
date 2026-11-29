@@ -4,7 +4,10 @@ import atexit
 import builtins
 import os
 import signal
+import sys
+from datetime import date
 from functools import partial
+from importlib.resources import files
 from types import FrameType
 
 from xoxo.compiler import abi
@@ -85,12 +88,25 @@ def run_rc(session: Session) -> None:
 def _run_rc(session: Session) -> None:
     """Run ``rc.xo`` as a script in the session's namespace.
 
-    A missing file is skipped; an unreadable one or an error in it is reported and the
-    shell starts anyway (a broken rc must not lock the user out).
+    A missing file is first created from the default (``xoxo/data/rc.xo``, which is
+    ``examples/rc.xo``), its first paragraph replaced by a dated line; if it cannot be,
+    it is skipped. An unreadable one or an error in it is reported and the shell starts
+    anyway (a broken rc must not lock the user out).
     """
     path = rc_path()
     if not path.exists():
-        return
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            example = (files("xoxo") / "data" / "rc.xo").read_text()
+            # Its first paragraph is about the example; the rest stays.
+            rest = example[example.index("\n#\n") :]
+            header = (
+                "# xoxo interactive-shell configuration file, copied from the default"
+            )
+            path.write_text(f"{header} on {date.today().isoformat()}.{rest}")
+        except OSError:
+            return
+        print(f"xoxo: created {path} from the default", file=sys.stderr)
     src = open_script(str(path))
     if src is None:
         return

@@ -22,15 +22,14 @@ $ for f in g"src/**/*.py":      # Nor does a Python statement starting with a ke
           $ wc -l @(f)          # And the Python inside Unix inside Python
 152 src/xoxo/cli.py
 
-$ # You can write nested Python clauses on a single line (who would have thought of that?)
+$ # You can nest Python clauses on a single line (who would have thought of that?)
 $ for f in g"src/**/*.py": if $(basename @(f)).startswith('cli'): $ wc -l @(f)
 152 src/xoxo/cli.py
 
 $ @ 2 |> sqrt |> print          # Pipe a Python value to a Python method!
-1.4142135623730951              # You may recognize |> from F# or Coconut
+1.4142135623730951              # You may recognize |> from F# or Coconut
 
 $ ls |> .splitlines() |> len |$ cat >file_count  # Pipe Unix to Python to Unix
-
 
 $ j = !(time -p sleep 10 |-e)   # A running Job, with an option to capture stderr
 $ @ j.pid
@@ -55,47 +54,55 @@ $ for f in g"src/**/*.py": if $(basename @(f)).startswith('cli'): $ wc -l @(f) #
 
 ## What xoxo is not
 
-- The ultimate language unifying the best of 14  worlds.
-  - xoxo is 2 worlds, and going easily from one to the other. That's it.
+- The ultimate language, unifying the best of 14 worlds.
+  - xoxo is 2 worlds, and easy ways to switch between them. That's it.
+- POSIX-compatible or fully anything-compatible.
 - Blazingly fast and written in Rust.
   - Completion is tested to be fast, however. But execution speed is not a focus.
-- POSIX-compatible or fully anything-compatible
+- a proper functional language intended for high-flying-order algorithmics (check out [Coconut](https://coconut-lang.org/) for one)
 - pronounced [ǃoǃo]
   - unless you want to. You can pronounce it in any way you like.
-- a proper functional language with high-flying-order operators (check out [Coconut](https://coconut-lang.org/) for one)
 - big and professional like gnu bash.
 
-## Install
-
-#### Jump start
+## Quick start
 
 To install a full-featured xoxo using [mise](https://mise.jdx.dev/):
 
 ```shell
-mise use -g uv atuin carapace starship 'aqua:fish-shell/fish-shell' 'pipx:git+https://github.com/nahoj/xoxo.git[python=3.14]'
-fish -c fish_update_completions >/dev/null &
-wget -nc -O ~/.config/xoxo/rc.xo 'https://raw.githubusercontent.com/nahoj/xoxo/refs/heads/main/examples/rc.xo'
+mise use -g uv atuin carapace starship 'aqua:fish-shell/fish-shell' \
+    'pipx:git+https://github.com/nahoj/xoxo.git[python=3.14]'
+fish -c fish_update_completions >/dev/null && carapace --clear-cache &
 [ -d ~/.config/atuin ] || atuin setup
 xoxo
 ```
 
-To run a minimal xoxo without installing it:
+To run a minimal xoxo without installing it, use one of:
 
 ```shell
 uvx 'git+https://github.com/nahoj/xoxo'
-# or
+```
+```shell
 mise x 'pipx:git+https://github.com/nahoj/xoxo.git' -- xoxo
 ```
 
+or from a local clone of this repository:
+
+```shell
+uv sync
+uv run xoxo
+```
+
+## Installation details
+
 #### Required
 
-xoxo requires Python 3.13 or 3.14 and [uv](https://docs.astral.sh/uv/), on Linux or other Unix-like system. macOS and WSL are expected to run but untested. Native Windows is not supported.
+xoxo requires Python 3.13 or 3.14 and [uv](https://docs.astral.sh/uv/), on Linux or other Unix-like system. macOS and WSL are expected to run but untested. Native Windows is not supported at this point.
 
 #### Recommended
 
 xoxo's recommended setup uses:
 
-- [Carapace](https://carapace.sh/) (completion of command arguments) + fish (greatly extends Carapace's command catalog)
+- [Carapace](https://carapace.sh/) (completion of command arguments) + fish (extends Carapace's command catalog)
 - [Atuin](https://atuin.sh/) (command history that can share your history between xoxo and other shells)
 - [Starship](https://starship.rs/) (fancy prompt)
 
@@ -105,6 +112,7 @@ If you have mise, you can install them as follows.
 
 ```shell
 mise use -g atuin carapace starship 'aqua:fish-shell/fish-shell'
+fish -c fish_update_completions && carapace --clear-cache
 atuin setup
 ```
 
@@ -120,8 +128,6 @@ uv tool install --managed-python -e .
 ```
 
 (`--managed-python` / `[python=3.14]` keeps the shell's Python out of the system's, so a distribution upgrade cannot break it. xoxo brings its own xonsh (`xonsh==0.25.*`): do not install it into an existing xonsh environment; the two coexist, and xoxo does not read xonsh's rc files.)
-
-Copy [examples/rc.xo](examples/rc.xo) into your `~/.config/xoxo/`. It contains
 
 You can now run: `xoxo`
 

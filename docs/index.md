@@ -9,7 +9,7 @@
 - [Differences From Bash](differences_from_bash.md): what differs from bash, and why.
 - [Differences From Xonsh](differences_from_xonsh.g.md): what differs from xonsh, and why.
 - [Builtin Unix Commands](builtin_unix_commands.md): every bash builtin, A to Z, and what xoxo does with it; the xonsh names that should not be reachable.
-- [Language Reference](language_reference.md): the language's exact rules; [../examples/rc.xo](../examples/rc.xo): a commented rc file.
+- [Language Reference](language_reference.md): the language's exact rules; [../examples/rc.xo](../src/xoxo/data/rc.xo): a commented rc file.
 - [Glossary](glossary.md): the words xoxo's docs, code and tests use.
 - [Python Builtins](python_builtins.md): WIP.
 

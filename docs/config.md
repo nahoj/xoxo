@@ -1,6 +1,6 @@
 # Configuration
 
-The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`) before the first prompt. It is xoxo syntax in your namespace: what it defines is there at the prompt. Settings are attributes of `config`. [examples/rc.xo](../examples/rc.xo) is a commented rc file with all of them.
+The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`) before the first prompt. It is xoxo syntax in your namespace: what it defines is there at the prompt. Settings are attributes of `config`. [examples/rc.xo](../src/xoxo/data/rc.xo) is a commented rc file with all of them: the first interactive shell that finds no rc file creates it from this one (`--no-rc` creates none).
 
     from pathlib import Path
     from xoxo.config import config

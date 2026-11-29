@@ -65,13 +65,16 @@ def spawn_on_a_pty(cwd: Path, env: dict[str, str]) -> tuple[int, int]:
 def _pty_env(tmp_path: Path) -> tuple[Path, dict[str, str]]:
     """The temp home (also the shell's cwd) and the environment of a pty row: every
     state variable, ``HOME``, ``TMPDIR`` (``tmp_path/tmp``) and ``TERM`` point into
-    ``tmp_path``."""
+    ``tmp_path``. The rc file is empty: a row writes its own."""
     state = tmp_path / "home"
     temp = tmp_path / "tmp"
     for d in (state, temp):
         d.mkdir()
     env = {**os.environ, **{n: str(state / n.lower()) for n in STATE_VARS}}
     env.update(HOME=str(state), TMPDIR=str(temp), TERM="xterm-256color")
+    rc = Path(env["XDG_CONFIG_HOME"]) / "xoxo" / "rc.xo"
+    rc.parent.mkdir(parents=True)
+    rc.touch()
     return state, env
 
 
@@ -212,7 +215,6 @@ def test_atuin_records_each_input_with_its_status(tmp_path: Path) -> None:
         pytest.skip("atuin is not installed")
     state, env = _pty_env(tmp_path)
     rc = Path(env["XDG_CONFIG_HOME"]) / "xoxo" / "rc.xo"
-    rc.parent.mkdir(parents=True)
     rc.write_text(
         "import shutil\n"
         "from xonsh.built_ins import XSH\n"
@@ -281,7 +283,6 @@ def test_a_function_alias_alone_has_the_terminal(tmp_path: Path) -> None:
     xonsh's thread its stdin is /dev/null)."""
     state, env = _pty_env(tmp_path)
     rc = Path(env["XDG_CONFIG_HOME"]) / "xoxo" / "rc.xo"
-    rc.parent.mkdir(parents=True)
     rc.write_text(
         "def tty(args): $ sh -c 'test -t 0 && test -t 1 && echo is-a-tty'\n"
         'aliases["tty"] = tty\n'

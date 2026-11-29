@@ -4,6 +4,8 @@ import os
 import signal
 from collections.abc import Iterator
 from dataclasses import replace
+from datetime import date
+from importlib.resources import files
 from pathlib import Path
 
 import pytest
@@ -78,14 +80,6 @@ def test_rc_defines_names_for_the_prompt(
     session.close()
 
 
-def test_missing_rc_is_silent(
-    backend: FakeBackend, config_home: Path, capfd: pytest.CaptureFixture[str]
-) -> None:
-    start().close()
-    captured = capfd.readouterr()
-    assert (captured.out, captured.err) == ("", "")
-
-
 def test_failing_rc_reports_and_the_session_starts(
     config_home: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -145,6 +139,29 @@ def test_rc_changes_the_settings(backend: FakeBackend, config_home: Path) -> Non
     start().close()
     assert config.prompt == "> "
     assert isinstance(config, Config)
+
+
+def test_a_missing_rc_is_created_from_the_example(
+    backend: FakeBackend, config_home: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    start().close()
+    example = (files("xoxo") / "data" / "rc.xo").read_text()
+    first, rest = (config_home / "rc.xo").read_text().split("\n", 1)
+    today = date.today().isoformat()
+    assert (
+        first
+        == f"# xoxo interactive-shell configuration file, copied from the default on {today}."
+    )
+    assert rest == example[example.index("\n#\n") + 1 :]
+    assert (
+        capsys.readouterr().err
+        == f"xoxo: created {config_home / 'rc.xo'} from the default\n"
+    )
+
+
+def test_no_rc_creates_none(backend: FakeBackend, config_home: Path) -> None:
+    start(rc=False).close()
+    assert not (config_home / "rc.xo").exists()
 
 
 def test_rc_is_not_read_from_the_real_home(isolated_home: Path) -> None:

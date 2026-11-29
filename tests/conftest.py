@@ -122,6 +122,10 @@ def isolated_home(
         for name in STATE_VARS:
             patch.setenv(name, str(home / name.lower()))
         patch.setenv("HOME", str(home))
+        # An empty rc: an interactive shell would otherwise create one from the default.
+        rc = home / "xdg_config_home" / "xoxo" / "rc.xo"
+        rc.parent.mkdir(parents=True)
+        rc.touch()
         yield home
 
 
