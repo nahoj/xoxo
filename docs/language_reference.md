@@ -285,7 +285,7 @@ Each delimited form has one type: `$(…)` is a `str`, `![…]` a `Result`, `!(�
     if $ git diff --quiet: print("clean")
     ok = ![git diff --quiet]
 
-`$[L]` is `![L]` with the output on the shell's own stdout and stderr (as they were when the session started), whatever captures or redirections surround it, here or in a caller. A function alias that runs `$[echo working]` shows `working` even inside `x = $(f)`; the captured text holds only what the alias wrote otherwise. Standard input is unchanged. There are no capture flags and no `&`; like `![…]` it never raises. A statement that starts with `$[` is P.
+`$[L]` is `![L]` with the output on the shell's own stdout and stderr (as they were when the session started), whatever captures or redirections surround it, here or in a caller. A function alias that runs `$[echo working]` shows `working` even inside `x = $(f)`; the captured text holds only what the alias wrote otherwise. Standard input is unchanged. There are no capture flags and no `&`; like `![…]` it never raises.
 
 `$(…)`, `![…]` and `$ ` cover the whole list, across `&&` and `||`:
 

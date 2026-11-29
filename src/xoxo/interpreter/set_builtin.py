@@ -63,7 +63,8 @@ class Set:
                         err.append("set: -x: no xoxo code to trace\n")
                         status = 1
                 elif letter == "o":
-                    named = rest.pop(0) if rest and rest[0][:1] not in "-+" else None
+                    flag = rest and rest[0][:1] in ("-", "+")
+                    named = rest.pop(0) if rest and not flag else None
                     status = max(status, self._option(on, named, out, err))
                 else:
                     reason = _REASONS.get(letter)

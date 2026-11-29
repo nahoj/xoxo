@@ -39,6 +39,7 @@ ROWS = [
     ("for i in {a,b}", FOR, "for i in …: $ …"),
     ("for i in {1..3}; do echo $i; done", FOR, "for i in range(1, 4): $ echo @(i)"),
     ("for i in {3..1}; do echo $i; done", FOR, "for i in …: $ echo @(i)"),
+    ("for i in {01..3}", FOR, "for i in range(1, 4): $ …"),
     ("if [[ $a < b ]]; then echo y; fi", IF, "if …: …"),
     ("if [[ -f a && -f b ]]; then echo y; fi", IF, "if …: …"),
     ("if [[ $a == b* ]]; then echo y; fi", IF, "if …: …"),

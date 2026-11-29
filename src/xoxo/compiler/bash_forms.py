@@ -332,7 +332,7 @@ def _items(rest: str) -> str:
     integers `A <= B`, else `…`."""
     match = _INT_RANGE.fullmatch(rest.strip())
     if match and int(match[1]) <= int(match[2]):
-        return f"range({match[1]}, {int(match[2]) + 1})"
+        return f"range({int(match[1])}, {int(match[2]) + 1})"  # `{01..3}`: not `01`
     return "…"
 
 

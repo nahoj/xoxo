@@ -63,10 +63,22 @@ def test_an_unknown_option_name_is_status_1() -> None:
     )
 
 
+def test_an_empty_name_is_a_name() -> None:
+    # `""[:1] in "-+"` is true: the empty word was read as no name (review)
+    assert Rig().set(["-o", ""])[1:] == ("set: : invalid shell option name\n", 1)
+
+
 def test_o_then_plus_o_in_one_call() -> None:
     rig = Rig()
     assert rig.set(["-o", "dotglob", "+o", "jedi"]) == (None, None, 0)
     assert (rig.target.dotglob, rig.target.jedi) == (True, False)
+
+
+def test_o_before_an_option_lists_as_bash_does() -> None:
+    rig = Rig()
+    out, err, status = rig.set(["-o", "-x"])
+    assert (out, err, status) == (Shopt(rig.target)([])[0], None, 0)
+    assert rig.traces == [True]
 
 
 def test_letters_combine() -> None:
