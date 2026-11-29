@@ -1,0 +1,107 @@
+src/xoxo/syntax/scan_ops.py
+  s_dd4b57bb462b18::t_9aa249a5c6df03 13
+  s_dd4b57bb462b18::t_c0b76f9ba24073 163-165,260
+src/xoxo/completion/shadow.py
+  s_dd4b57bb462b18::t_7f983d22af3669 47
+src/xoxo/runtime/session.py
+  s_dd4b57bb462b18::t_f42185f1a328a5 3,69
+  s_dd4b57bb462b18::t_f848716dfb7d29 4,46-48,65,67-68,70-71
+src/xoxo/syntax/scan_u.py
+  s_dd4b57bb462b18::t_0db78b34539875 249,251,449-451
+src/xoxo/syntax/status.py
+  s_dd4b57bb462b18::t_98967b3677cbc6 34-35
+  s_dd4b57bb462b18::t_7f983d22af3669 44
+tests/syntax/test_highlight.py
+  s_dd4b57bb462b18::t_41f63cd6f29c16 102-103
+tests/syntax/test_status.py
+  s_dd4b57bb462b18::t_41f63cd6f29c16 45-48
+src/xoxo/syntax/scan_state.py
+  s_dd4b57bb462b18::t_0db78b34539875 190,195-202
+  s_dd4b57bb462b18::t_c0b76f9ba24073 168,192
+  s_dd4b57bb462b18::t_9aa249a5c6df03 9
+  s_dd4b57bb462b18::t_4422cb1e63b642 203
+src/xoxo/syntax/starts.py
+  s_dd4b57bb462b18::t_0db78b34539875 106-107
+tests/completion/test_shadow.py
+  s_dd4b57bb462b18::t_cc0d2be9964d9b 27
+src/xoxo/syntax/sexpr.py
+  s_dd4b57bb462b18::t_b81ea05115dc71 42-44
+project/STATUS.md
+  s_dd4b57bb462b18::t_01e2622345c20c 5,9-16
+tests/completion/test_properties.py
+  s_dd4b57bb462b18::t_cc0d2be9964d9b 44
+src/xoxo/syntax/highlight.py
+  s_dd4b57bb462b18::t_f42185f1a328a5 285-287
+  s_dd4b57bb462b18::t_7f983d22af3669 53
+src/xoxo/compiler/lower_u.py
+  s_dd4b57bb462b18::t_f595ea82fe4fbd 148-149
+  s_dd4b57bb462b18::t_f848716dfb7d29 150-151
+src/xoxo/runtime/ops.py
+  s_dd4b57bb462b18::t_f848716dfb7d29 186,188-189
+  s_dd4b57bb462b18::t_f42185f1a328a5 187
+src/xoxo/runtime/semantics.py
+  s_dd4b57bb462b18::t_f848716dfb7d29 176-189
+src/xoxo/completion/analyze_p.py
+  s_dd4b57bb462b18::t_7f983d22af3669 49
+  s_dd4b57bb462b18::t_f42185f1a328a5 225-226
+src/xoxo/compiler/abi.py
+  s_dd4b57bb462b18::t_f848716dfb7d29 20,52
+tests/syntax/test_parser.py
+  s_dd4b57bb462b18::t_689d37ba1af280 286-290,590-592
+  s_dd4b57bb462b18::t_262a9ed7c6fda4 651-657,670-671
+  s_dd4b57bb462b18::t_bcd8f9205a2af0 93,389
+tests/completion/contexts.py
+  s_dd4b57bb462b18::t_cc0d2be9964d9b 212,427-428
+tests/syntax/test_scanner_modes.py
+  s_dd4b57bb462b18::t_41f63cd6f29c16 55-65
+  s_dd4b57bb462b18::t_c86ccd6f6e3fe5 357-374
+src/xoxo/syntax/scan_pforms.py
+  s_dd4b57bb462b18::t_ca57d4c7b11856 76-78
+  s_dd4b57bb462b18::t_bb33506803f187 13,29
+  s_dd4b57bb462b18::t_98967b3677cbc6 72-74
+  s_dd4b57bb462b18::t_0db78b34539875 42-43
+tests/runtime/test_ops.py
+  s_dd4b57bb462b18::t_d57e60317f6796 1140,1142-1150
+  s_dd4b57bb462b18::t_20d7be1c841df5 1112
+  s_dd4b57bb462b18::t_79f43b55b0c1ab 1076-1087,1091-1093,1096-1111,1113-1139,1141,1151-1174
+  s_dd4b57bb462b18::t_ca57d4c7b11856 1088-1090,1094-1095
+tests/compiler/test_lowering.py
+  s_dd4b57bb462b18::t_cc0d2be9964d9b 187,936-937
+src/xoxo/syntax/tokens.py
+  s_dd4b57bb462b18::t_1b13a6c5160ee4 78,129-130,135-137,141-143
+  s_dd4b57bb462b18::t_ca57d4c7b11856 131-134
+src/xoxo/interpreter/startup.py
+  s_dd4b57bb462b18::t_f595ea82fe4fbd 34,63-74
+  s_dd4b57bb462b18::t_ae3b9a6e491151 75-76
+tests/syntax/test_statement_start.py
+  s_dd4b57bb462b18::t_41f63cd6f29c16 179-182
+tests/cases/capturing.xo
+  s_dd4b57bb462b18::t_ca57d4c7b11856 110-112
+  s_dd4b57bb462b18::t_cc0d2be9964d9b 108-109,113-127
+src/xoxo/syntax/parser.py
+  s_dd4b57bb462b18::t_ca57d4c7b11856 116-124
+  s_dd4b57bb462b18::t_b81ea05115dc71 114,289,481-488,501-503,594-596,939-941
+src/xoxo/syntax/nodes.py
+  s_dd4b57bb462b18::t_ca57d4c7b11856 144
+  s_dd4b57bb462b18::t_b81ea05115dc71 294-296,301
+project/TASKS.md
+  s_dd4b57bb462b18::t_01e2622345c20c 16
+project/ARCHITECTURE.md
+  s_dd4b57bb462b18::t_a93e2a4abcffb7 91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "64ed17794f06841539784ab6ff46262504bae246",
+  "prompts": {},
+  "sessions": {
+    "s_dd4b57bb462b18": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f735a9ac-2ad5-4ff7-bbf8-4474f9881f84",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
