@@ -1,0 +1,37 @@
+src/xoxo/interpreter/set_builtin.py
+  s_dd4b57bb462b18::t_e30cf5e28158e9 66-67
+project/backlog/agent-proposed.md
+  s_dd4b57bb462b18::t_92280d0d1ccac8 22
+tests/compiler/test_bash_forms.py
+  s_dd4b57bb462b18::t_912e52f4b3fd62 42
+docs/language_reference.md
+  s_dd4b57bb462b18::t_b6f34125b9538a 288
+project/STATUS.md
+  s_dd4b57bb462b18::t_2a25f0a0cdc9cd 3,5-8,10
+project/TASKS.md
+  s_dd4b57bb462b18::t_3d4e033cbd8920 18
+  s_dd4b57bb462b18::t_6abfd6152e2f16 45-50
+docs/glossary.md
+  s_dd4b57bb462b18::t_6e2dc9479369b9 49
+tests/interpreter/test_set.py
+  s_dd4b57bb462b18::t_5284391a7f6a92 77-83
+  s_dd4b57bb462b18::t_3362d6d9e2350a 66-70
+src/xoxo/compiler/bash_forms.py
+  s_dd4b57bb462b18::t_bf8ca953e16cdb 335
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "40b9227787ae5d008855163ce9bbf51c42f67a49",
+  "prompts": {},
+  "sessions": {
+    "s_dd4b57bb462b18": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f735a9ac-2ad5-4ff7-bbf8-4474f9881f84",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
