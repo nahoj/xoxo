@@ -1391,3 +1391,73 @@ Options: `((` always an error (OSH's, and 111's rule for `$((`); no check (today
 Why: bash's own rule (it reads arithmetic exactly when `((` matches `))`), so only what bash reads as arithmetic is refused.
 
 By: the PO, 2026-11-29 (matching `))`); an agent (the hint).
+
+## 167. The server's whole-file shadow
+
+`compiler.file_shadow` renders a file that parses as one Python text for jedi: the compiler's rewriting of the module (decision 95 included), where a hole that holds P regions (`@(…)`, a list's operands, `@ X`) is a call of its placeholder with those regions as arguments, so every P region is at its place. A preamble types each placeholder: `$(…)` `str`; `![…]`, `$[…]`, `$?` and U statements `Result`; `!(…)` `Job`; `$NAME` `str` or `list[str]`; `g"…"` `list[str]`, `gp"…"` `list[Path]`; `__xoxo__` `Ops`, `@.` `AtSession`. A position map goes both ways. A value pipe has no type (`x | __xoxo_vp__ | f`). The compile check's job builds it, from its own parse.
+
+Options: from the tokens, as the completion shadow (no blocks); xonsh-language-server's text substitution (a second reading of the language).
+
+Why: the rewriting already maps every piece back (E5); a function of the text that runs nothing (P2). Decision 96 (c) is the REPL's completion: unchanged.
+
+By: an agent, 2026-11-29.
+
+## 168. A file that does not parse
+
+jedi's requests read the last shadow that parsed, with the text changed since then copied in as it is (widened to the forms it touches); jedi recovers from the errors. No shadow yet: no answer.
+
+Options: no answer while the file does not parse; the last shadow through the unchanged prefix and suffix only.
+
+Why: while a call is typed (`f(a, `) the file does not parse, and signature help is for that moment.
+
+By: an agent, 2026-11-29.
+
+## 169. jedi's queries in the server
+
+Hover, definition, references and signature help run `jedi.Script(shadow, path=the file)` on the completion's jedi worker, each waiting up to `config.completion_timeout`, then answering nothing; `jedi: false` turns them off. `lsp.python` holds them; `completion.providers.jedi.submit` hands it jedi, which no other module imports.
+
+Options: a second worker (jedi's caches are global); `jedi.Project` with the workspace.
+
+Why: one jedi at a time, one guard against imports (decision 89), one parse cache.
+
+By: an agent, 2026-11-29.
+
+## 170. References in the file
+
+`textDocument/references` lists the uses in the document only (jedi's `scope="file"`).
+
+Options: `scope="project"`: jedi parses every `.py` file under the project root (seconds on a large tree), and `.xo` files are not Python to it.
+
+Why: a name a xoxo file defines is used in that file only.
+
+By: an agent, 2026-11-29.
+
+## 171. Document symbols
+
+From the Python AST of the last shadow that parsed: `def` and `class` with their nesting (a `def` in a class is a method), and the names assigned at module and class level, statements under `if`, `for`, `with`, `try` included. Not: imports, a function's locals, `$NAME = …`.
+
+Options: the lowered tree (only when the whole file compiles); jedi's `get_names` (a wait on the worker).
+
+Why: what Python outlines show; no jedi, and an answer whenever the file once parsed.
+
+By: an agent, 2026-11-29.
+
+## 172. Pull diagnostics
+
+When the client says it pulls (`textDocument.diagnostic`: LSP4IJ, VS Code), the server answers `textDocument/diagnostic` and pushes nothing; otherwise it pushes (decision 126). A pull checks the current text in the request's thread, with no delay of its own (the client debounces); its `resultId` is the version, and the same version gives `unchanged`.
+
+Options: push only; both (VS Code shows both lists).
+
+Why: the client knows when it shows the file; LSP4IJ pulls after each change with a debounce (its `LSPSupport.md`).
+
+By: an agent, 2026-11-29.
+
+## 173. SyntaxWarnings of the check
+
+A `SyntaxWarning` of the check (`"\d"`, `x is 1`) is a Warning diagnostic on its line. Each thread collects its own: `compiler.pywarnings.install()`, called once before the server's threads start, replaces `warnings.showwarning` by a function that gives a `SyntaxWarning` to the calling thread's collector, if it has one, and anything else to the previous function; the lowering skips `catch_warnings` while a collector is active.
+
+Options: `catch_warnings` under a lock (it still swaps the filters of every thread: another thread's warning is caught or lost); 3.14's context-aware warnings (not on 3.13, an interpreter flag); a subprocess.
+
+Why: `catch_warnings` swaps module globals; two checks that overlap in pygls's pool can leave the swap in place. The REPL keeps it (the main thread compiles).
+
+By: an agent, 2026-11-29.
