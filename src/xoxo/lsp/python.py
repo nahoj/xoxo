@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from xoxo.compiler.file_shadow import FileShadow
+from xoxo.compiler.file_shadow import FileShadow, is_internal
 from xoxo.completion.providers import jedi as worker
 from xoxo.config import config
 from xoxo.syntax.source import Span
@@ -43,13 +43,11 @@ def hover(shadow: FileShadow, offset: int, path: str | None) -> str | None:
     """Markdown for the Python name at a source offset: a code block with its
     signature (a function or class), `module NAME`, or `WORD: TYPE`, then its
     docstring. None where there is no Python name, or jedi does not know it."""
-    at = _to_shadow(shadow, offset)
+    at = _name_at(shadow, offset)
     if at is None:
         return None
     text = shadow.text
     word = _word_at(text, at)
-    if not word:
-        return None
     line, column = _line_column(text, at)
 
     def job(jedi: Any, environment: Any) -> str | None:
@@ -64,7 +62,7 @@ def definition(shadow: FileShadow, offset: int, path: str | None) -> list[Here |
     """Where the Python name at a source offset is defined: in the document (`Here`)
     or in another file (`There`); a builtin with no file is left out, and so is a name
     in the shadow's preamble."""
-    at = _to_shadow(shadow, offset)
+    at = _name_at(shadow, offset)
     if at is None:
         return []
     text = shadow.text
@@ -87,7 +85,7 @@ def references(
 ) -> list[Span]:
     """The uses in this file of the Python name at a source offset, in order; its
     declarations too when ``include_declaration``."""
-    at = _to_shadow(shadow, offset)
+    at = _name_at(shadow, offset)
     if at is None:
         return []
     text = shadow.text
@@ -215,6 +213,16 @@ def _to_shadow(shadow: FileShadow, offset: int) -> int | None:
         before = shadow.to_shadow(offset - 1)
         at = None if before is None else before + 1
     return at
+
+
+def _name_at(shadow: FileShadow, offset: int) -> int | None:
+    """``_to_shadow``, where a name of the file stands: None where there is no word, or
+    the word is one of the shadow's own (`x = ¦$(ls)` lands on a placeholder)."""
+    at = _to_shadow(shadow, offset)
+    if at is None:
+        return None
+    word = _word_at(shadow.text, at)
+    return None if not word or is_internal(word) else at
 
 
 def _is_word(char: str) -> bool:

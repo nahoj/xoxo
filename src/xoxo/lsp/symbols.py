@@ -12,7 +12,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from xoxo.compiler.file_shadow import FileShadow, changed
+from xoxo.compiler.file_shadow import FileShadow, changed, is_internal
 from xoxo.syntax.source import Span
 
 Kind = Literal["function", "method", "class", "variable"]
@@ -95,7 +95,7 @@ class _Outline:
         node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef,
         scope: str,
     ) -> Symbol | None:
-        if _is_internal(node.name):
+        if is_internal(node.name):
             return None
         start = self._start(node)
         header = _HEADER.match(self._text, start)
@@ -117,17 +117,13 @@ class _Outline:
         return Symbol(node.name, kind, _around(span, name), name, tuple(children))
 
     def _variable(self, target: ast.Name, stmt: ast.stmt) -> Symbol | None:
-        if _is_internal(target.id):
+        if is_internal(target.id):
             return None
         span = self._shadow.span_to_source(self._start(stmt), self._end(stmt))
         name = self._shadow.span_to_source(self._start(target), self._end(target))
         if span is None or name is None:
             return None
         return Symbol(target.id, "variable", _around(span, name), name)
-
-
-def _is_internal(name: str) -> bool:
-    return name.startswith(("__xh", "__xoxo"))
 
 
 def _around(span: Span, name: Span) -> Span:

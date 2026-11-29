@@ -53,6 +53,10 @@ ROWS: list[tuple[str, str | None]] = [
     ("l¦s -l", None),
     ("x = $(l¦s)", None),
     ("x = 1 +¦ 2", None),
+    # at a form's start: its placeholder is not a name of the file
+    ("x = ¦$(ls)", None),
+    ("j = ¦!(make)", None),
+    ("print(¦$HOME)", None),
 ]
 
 
@@ -155,7 +159,7 @@ def test_definition_of_a_builtin_is_in_its_stub() -> None:
     assert place.path.endswith("builtins.pyi")
 
 
-@pytest.mark.parametrize("marked", ["l¦s -l", "x = $(l¦s)", "x = 1 +¦ 2"])
+@pytest.mark.parametrize("marked", ["l¦s -l", "x = $(l¦s)", "x = 1 +¦ 2", "x = ¦$(ls)"])
 def test_no_definition_of_a_command(marked: str) -> None:
     assert definition_at(marked)[1] == []
 
@@ -186,6 +190,10 @@ def test_references() -> None:
     assert {src[at] for at in (0, 12, 24, 31)} == {"x"}
     assert found == xs
     assert references_at(marked, False)[1] == xs[1:]
+
+
+def test_no_references_of_a_placeholder() -> None:
+    assert references_at("x = ¦$(ls)\ny = $(ls)")[1] == []
 
 
 def test_references_of_a_parameter_used_in_a_command_line() -> None:

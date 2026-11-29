@@ -50,6 +50,12 @@ _HEAD = (
 )
 
 
+def is_internal(name: str) -> bool:
+    """Whether a name is the shadow's own (a placeholder, a name of the preamble), not
+    one of the file."""
+    return name.startswith(("__xh", "__xoxo"))
+
+
 def changed(old: str, new: str) -> tuple[int, int, int]:
     """What differs between two texts: the length of their common prefix, and where
     the rest that differs ends in ``old`` and in ``new`` (the common suffix does not
