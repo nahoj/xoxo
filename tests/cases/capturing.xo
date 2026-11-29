@@ -105,6 +105,26 @@ x = (
 echo $LAST_RETURN_CODE
 #> 1
 
+# `$[L]`: a Result on the shell's own streams, whatever captures around it
+
+def f():
+    $[echo seen]
+    $ echo kept
+aliases["f"] = f
+x = $(f)
+@ print(repr(x))
+#> seen
+#> 'kept'
+
+@ y = $[echo a; false]
+@ print(y.returncode)
+#> a
+#> 1
+
+x = $[ls]
+#=
+x = O.uncaptured(lambda: O.run([O.cmd(['ls'])]))
+
 # the flags end the form and cover every list of it
 @ print(repr($(sh -c 'echo a; echo b >&2' |-e)))
 @ print(repr(![echo a; echo b |-o].out))

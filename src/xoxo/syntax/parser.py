@@ -111,9 +111,17 @@ _TAIL_ENDS = _PIPELINE_ENDS | {Tok.AMP}
 # A pipeline after `|$` may stand in a P bracket, whose closer ends it too.
 _U_ENDS = _TAIL_ENDS | {Tok.PY_CLOSE}
 # The list contexts whose last operand must end in a command.
-_VALUE_FORMS = frozenset({"capture", "result", "job"})
+_VALUE_FORMS = frozenset({"capture", "result", "uncaptured", "job"})
 # The closer of each form that takes capture flags.
-_CLOSERS_OF = {"$(": ")", "![": "]", "!(": ")", "(": ")", "${ ": " }", "{ ": " }"}
+_CLOSERS_OF = {
+    "$(": ")",
+    "![": "]",
+    "$[": "]",
+    "!(": ")",
+    "(": ")",
+    "${ ": " }",
+    "{ ": " }",
+}
 _GROUP_OPENERS = frozenset({Tok.GROUP_OPEN, Tok.BRACE_OPEN})
 _STREAM_FLAGS: dict[str, Literal["out", "err"]] = {"o": "out", "e": "err"}
 # Tokens of Python text that stay as they are in the source.
@@ -278,7 +286,7 @@ class _Parser:
                 case Tok.OPEN_U:
                     pieces.hole(self._open_form())
                     continue
-                case Tok.RESULT_OPEN:
+                case Tok.RESULT_OPEN | Tok.UNCAPTURED_OPEN:
                     pieces.hole(self._result_form())
                     continue
                 case Tok.JOB_OPEN:
@@ -470,9 +478,14 @@ class _Parser:
         return Hole(ulist.span, ulist)
 
     def _result_form(self) -> Hole:
-        """`![L]`, `![A; B]`, `![L |-oe]`: lists separated by `;` or newlines."""
-        streams, body, whole = self._delimited(self._next(), "result")
-        return Hole(whole, ResultForm(whole, body, streams))
+        """`![L]`, `![A; B]`, `![L |-oe]`: lists separated by `;` or newlines. `$[L]`
+        reads the same, without flags."""
+        opener = self._next()
+        uncaptured = opener.kind is Tok.UNCAPTURED_OPEN
+        streams, body, whole = self._delimited(
+            opener, "uncaptured" if uncaptured else "result"
+        )
+        return Hole(whole, ResultForm(whole, body, streams, uncaptured))
 
     def _job_form(self) -> Hole:
         """`!(p)`, `!(p |-o)`: one pipeline of commands."""
@@ -485,7 +498,9 @@ class _Parser:
         return Hole(whole, JobForm(whole, pipeline, streams))
 
     def _delimited(
-        self, opener: Token, context: Literal["capture", "result", "job"]
+        self,
+        opener: Token,
+        context: Literal["capture", "result", "uncaptured", "job"],
     ) -> tuple[Streams, tuple[UList, ...], Span]:
         """The form that ``opener`` (`$(`, `![`, `!(`, already read) starts: its lists,
         its flags and its whole span, with the closer read. A form with no list, or
@@ -576,7 +591,9 @@ class _Parser:
     def _list(
         self,
         previous: Token,
-        context: Literal["stmt", "open", "capture", "result", "job", "group"],
+        context: Literal[
+            "stmt", "open", "capture", "result", "uncaptured", "job", "group"
+        ],
         start: int | None = None,
     ) -> UList:
         """pipeline (`&&` or `||` pipeline)* [`&&` or `||` `@ X`]: the list that starts
@@ -919,7 +936,9 @@ class _Parser:
         return Capture(whole, lists, in_dq, streams, subshell)
 
     def _lists(
-        self, opener: Token, context: Literal["capture", "result", "job", "group"]
+        self,
+        opener: Token,
+        context: Literal["capture", "result", "uncaptured", "job", "group"],
     ) -> tuple[UList, ...]:
         """The lists up to the `)` that closes ``opener``'s form (not consumed) or the
         end of the tokens. `;` and newlines separate them, comments may stand between

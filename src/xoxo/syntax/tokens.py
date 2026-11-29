@@ -75,6 +75,7 @@ class Tok(_Enum):
     CSUBST_OPEN = auto()  # `${` before whitespace, closed by a word `}`
     PSUBST_OPEN = auto()  # `@(`
     RESULT_OPEN = auto()  # `![` (P only), closed by `]`
+    UNCAPTURED_OPEN = auto()  # `$[` (P only), closed by `]`
     JOB_OPEN = auto()  # `!(` (P only)
     CAPTURE_FLAGS = auto()  # `|-oe` ending `$(`, `![`, `!(`; letters in .value
     # P
@@ -125,11 +126,21 @@ BRACE_OPENERS = frozenset({Tok.BRACE_OPEN, Tok.CSUBST_OPEN})
 # Openers of the U lists that end only at their closer (`)`, `]` for `![`, `}` for the
 # brace forms), and of every form that a ``Tok.CLOSE`` closes.
 DELIMITED_OPENERS = (
-    frozenset({Tok.SUBST_OPEN, Tok.RESULT_OPEN, Tok.JOB_OPEN, Tok.GROUP_OPEN})
+    frozenset(
+        {
+            Tok.SUBST_OPEN,
+            Tok.RESULT_OPEN,
+            Tok.UNCAPTURED_OPEN,
+            Tok.JOB_OPEN,
+            Tok.GROUP_OPEN,
+        }
+    )
     | BRACE_OPENERS
 )
 PAREN_OPENERS = DELIMITED_OPENERS | {Tok.PSUBST_OPEN}
-_NOT_PAREN_CLOSED = BRACE_OPENERS | {Tok.RESULT_OPEN}
+# The openers whose list ends at a `]`.
+SQUARE_OPENERS = frozenset({Tok.RESULT_OPEN, Tok.UNCAPTURED_OPEN})
+_NOT_PAREN_CLOSED = BRACE_OPENERS | SQUARE_OPENERS
 # The forms that take capture flags at their end (decision 158).
 FLAG_OPENERS = frozenset({Tok.SUBST_OPEN, Tok.RESULT_OPEN, Tok.JOB_OPEN})
 FLAG_OPENER_TEXT = {Tok.SUBST_OPEN: "$(", Tok.RESULT_OPEN: "![", Tok.JOB_OPEN: "!("}

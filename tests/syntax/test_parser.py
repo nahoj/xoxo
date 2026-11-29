@@ -90,6 +90,7 @@ ERRORS = [
     ("x = ![ls []a]]", "a glob class that starts with `]` is ambiguous here", (9, 13)),
     ("echo [ x []] ]", "a glob class that starts with `]` is ambiguous here", (9, 12)),
     ("x = ![ls [^]a]]", "a glob class that starts with `]` is ambiguous here", (9, 14)),
+    ("x = $[ls []a]]", "a glob class that starts with `]` is ambiguous here", (9, 13)),
     ("{ a & }", "`&` is not allowed inside `{ … }`", (4, 5)),
     ("{ a } b", "a group takes redirections, not arguments", (6, 7)),
     ("{ a } | b", "a group cannot be part of a pipeline", (0, 5)),
@@ -282,6 +283,11 @@ OPEN_TABLE = [
      '(module "if " (ulist:open (pipe (cmd a))) ":\\n  pass\\nelif " (ulist:open (pipe (cmd b))) ": 1")'),
     ("ok = ![git diff --quiet]",
      '(module "ok = " (result (ulist:result (pipe (cmd git diff --quiet)))))'),
+    ("x = $[ls]", '(module "x = " (uncaptured (ulist:uncaptured (pipe (cmd ls)))))'),
+    ("$[a && b]",
+     '(module (uncaptured (ulist:uncaptured (and (pipe (cmd a)) (pipe (cmd b))))))'),
+    ("$[a; b]",
+     '(module (uncaptured (ulist:uncaptured (pipe (cmd a))) (ulist:uncaptured (pipe (cmd b)))))'),
     ("x = f(![ls], 2)", '(module "x = f(" (result (ulist:result (pipe (cmd ls)))) ", 2)")'),
     ("@ x = ![a] + ![b]",
      '(module "x = " (result (ulist:result (pipe (cmd a)))) " + " (result (ulist:result (pipe (cmd b)))))'),
@@ -380,6 +386,7 @@ GROUP_TABLE = [
     ("{ echo a}", "(module (ulist (pipe (block (ulist:group (pipe (cmd echo a)))))))"),
     ("{ ls |> f}", '(module (ulist (pipe (block (ulist:group (pregion expr (pipe (cmd ls)) " " |> " f"))))))'),
     ("{ echo [ a ] {x} }", "(module (ulist (pipe (block (ulist:group (pipe (cmd echo [ a ] {x})))))))"),
+    ("x = $[{ ls []a] }]", '(module "x = " (uncaptured (ulist:uncaptured (pipe (block (ulist:group (pipe (cmd ls []a]))))))))'),
     ("x = ![{ ls []a] }]", '(module "x = " (result (ulist:result (pipe (block (ulist:group (pipe (cmd ls []a]))))))))'),
     ("x = ![ls *.[ch] [(] [{]]",
      '(module "x = " (result (ulist:result (pipe (cmd ls *.[ch] [(] [{])))))'),  # a glob class escapes its content
@@ -580,6 +587,9 @@ def test_capture_forms(text: str, expected: str) -> None:
     assert sexpr(parse(SourceFile("t", text))) == expected
 
 
+NOT_A_WORD_HINT = (
+    "a Result is not an argument; run it as a statement, or `$(…)` for the output"
+)
 ARITH = "`$((…))` is bash's arithmetic"
 ARITH_HINT = (
     "arithmetic is Python's: `@(n + 1)`; a group in `$(` needs a space: `$( (…) )`"
@@ -638,6 +648,13 @@ FORM_ERRORS = [
     ("$(ls |> len)", "`$(…)` must end in a command, not Python code",
      "write `$(ls) |> len`", (2, 11)),
     ("![make &]", "`&` is not allowed inside `![…]`", "use `!(p)` for a job you keep", (7, 8)),
+    ("$[sleep 1 &]", "`&` is not allowed inside `$[…]`", "use `!(p)` for a job you keep", (10, 11)),
+    ("$[ls |-o]", "capture flags only end `$(…)`, `![…]` or `!(…)`",
+     "quote a command named `-o`: `| '-o'`", (5, 8)),
+    ("$[ls |> len]", "`$[…]` must end in a command, not Python code",
+     "write `$[ls] |> len`", (2, 11)),
+    ("x = $[ls", "unclosed `$[`", None, (4, 6)),
+    ("x = $[]", "missing command", None, (4, 7)),
     ("!(make &)", "`&` is not allowed inside `!(…)`", "use `!(p)` for a job you keep", (7, 8)),
     ("$(make &)", "`&` is not allowed inside `$(…)`", "use `!(p)` for a job you keep", (7, 8)),
     ("echo ![ls]", "`![…]` and `!(…)` are not words",
@@ -650,10 +667,8 @@ FORM_ERRORS = [
     ("echo $(( 1 + 2 ))", ARITH, ARITH_HINT, (5, 8)),
     ("echo $((cd d && ls))", ARITH, ARITH_HINT, (5, 8)),
     ('echo "$((1+2))"', ARITH, ARITH_HINT, (6, 9)),
-    ("echo $[ls]", "`$[…]` is xonsh's form",
-     "write the command alone, or `$ cmd` where a value is expected", (5, 7)),
-    ("$[ls]", "`$[…]` is xonsh's form",
-     "write the command alone, or `$ cmd` where a value is expected", (0, 2)),
+    ("echo $[ls]", "`$[…]` is not a word", NOT_A_WORD_HINT, (5, 7)),
+    ("ls && $[ls]", "`$[…]` is not a word", NOT_A_WORD_HINT, (6, 8)),
     ("echo @$(echo a b)", "`@$(…)` is xonsh's form",
      "write `@($(cmd).split())` (splitting is not in the language yet)", (5, 8)),
     ("$FOO=1 env", "`$NAME=value` before a command is xonsh's form",

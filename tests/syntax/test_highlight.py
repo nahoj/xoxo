@@ -99,6 +99,8 @@ ROWS = [
     ("x = 1 # c", "p.name[x] p.operator[=] p.number[1] comment[# c]"),
     # capture forms and value pipes
     ("![make |-e] |> .err", "form[![] u.command[make] form[|-e] form[]] pipe[|>] p.operator[.] p.name[err]"),
+    ("$[ls]", "form[$[] u.command[ls] form[]]"),
+    ("x = $[ls -l]", "p.name[x] p.operator[=] form[$[] u.command[ls] u.word[-l] form[]]"),
     ("j = !(make -j8)", "p.name[j] p.operator[=] form[!(] u.command[make] u.word[-j8] form[)]"),
     ('@ "x" |$ cat', 'sigil[@] p.string["x"] pipe[|$] u.command[cat]'),
     ("x |$ (cat; echo z)", "u.command[x] pipe[|$] u.operator[(] u.command[cat] u.operator[;] u.command[echo] u.word[z] u.operator[)]"),

@@ -6,6 +6,7 @@ from xoxo.syntax.diagnostics import Diagnostic
 from xoxo.syntax.source import Span
 from xoxo.syntax.tokens import (
     BRACE_OPENERS,
+    SQUARE_OPENERS,
     Checkpoint,
     Frame,
     FrameKind,
@@ -164,7 +165,7 @@ class ScanState:
 
     def bracket_closes_below(self) -> bool:
         """Whether a `]` would end a frame below the top one: the `![` around it."""
-        return self.form_below() is Tok.RESULT_OPEN
+        return self.form_below() in SQUARE_OPENERS
 
     def brace_closes_below(self) -> bool:
         """Whether a `}` would end a frame below the top one: `{ L }` or `${ L }`."""
@@ -186,15 +187,19 @@ class ScanState:
         of them (`{ x |$ cat }`) ends there too, leaving the closer to the form."""
         if frame.brackets:
             return False
-        if frame.delimited:
-            opener = frame.opener
-        elif frame.opener is Tok.STMT_U:
-            return False
-        else:
-            opener = self.form_below()
+        opener = self.form_of(frame)
         if char == "]":
-            return opener is Tok.RESULT_OPEN
+            return opener in SQUARE_OPENERS
         return opener in BRACE_OPENERS
+
+    def form_of(self, frame: UListFrame) -> Tok | None:
+        """The opener of the form that ends ``frame``'s list: its own, or the one below
+        for a pipeline after `|$ `; None for a statement."""
+        if frame.delimited:
+            return frame.opener
+        if frame.opener is Tok.STMT_U:
+            return None
+        return self.form_below()
 
     # --- writing -------------------------------------------------------------------
 

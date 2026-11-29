@@ -41,6 +41,7 @@ STRUCTURE = frozenset(
         Tok.HEADER_COLON, Tok.INDENT, Tok.FILE_DEFAULT_P, Tok.ERROR, Tok.PIPE,
         Tok.UPIPE, Tok.REDIR, Tok.LPIPE, Tok.VPIPE, Tok.CAPTURE_FLAGS,
         Tok.SUBST_OPEN, Tok.PSUBST_OPEN, Tok.RESULT_OPEN, Tok.JOB_OPEN, Tok.GROUP_OPEN,
+        Tok.UNCAPTURED_OPEN,
     }
 )  # fmt: skip
 

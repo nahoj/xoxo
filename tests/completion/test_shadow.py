@@ -24,6 +24,7 @@ ROWS: list[tuple[str, str, tuple[str, ...], tuple[tuple[str, str], ...]]] = [
     (f'@ p"/tmp".parent.na{CURSOR}', PATH + "__xoxo_s0__.parent.na", (), ()),
     (f'@ f(pf"{{a}}/b", 1).par{CURSOR}', PATH + "f(__xoxo_s0__, 1).par", ("f",), ()),
     (f"@ ![ls].out.spl{CURSOR}", RESULT + "__xoxo_s0__.out.spl", (), ()),
+    (f"@ $[ls].out.spl{CURSOR}", RESULT + "__xoxo_s0__.out.spl", (), ()),
     (f"@ !(ls).stdout.re{CURSOR}", "from xoxo.runtime.types import Job\n__xoxo_s0__: Job\n__xoxo_s0__.stdout.re", (), ()),
     (f"@ $HOME.spl{CURSOR}", "__xoxo_s0__.spl", (), (("__xoxo_s0__", "HOME"),)),
     (f"@ @.lastcmd.out.spl{CURSOR}", AT + "__xoxo_s0__.lastcmd.out.spl", (), ()),

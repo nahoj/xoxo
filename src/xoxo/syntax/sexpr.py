@@ -39,8 +39,9 @@ def sexpr(node: object) -> str:
             name = "ulist" if context == "stmt" else f"ulist:{context}"
             name += "&" if bg else ""
             return f"({name} {_folded(ops, (*operands, *([tail] if tail else [])))})"
-        case n.ResultForm(body=body, streams=streams):
-            return f"(result{_streams(streams, n.NO_STREAMS)}{_items(body)})"
+        case n.ResultForm(body=body, streams=streams, uncaptured=uncaptured):
+            name = "uncaptured" if uncaptured else "result"
+            return f"({name}{_streams(streams, n.NO_STREAMS)}{_items(body)})"
         case n.JobForm(pipeline=pipeline, streams=streams):
             return f"(job{_streams(streams, n.NO_STREAMS)} {sexpr(pipeline)})"
         case n.UPipeline(bang=bang, elements=elements, joins=joins):

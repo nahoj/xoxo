@@ -17,6 +17,7 @@ LAST = "last"
 RESET = "reset"
 CAPTURE = "capture"
 RESULT = "result"
+UNCAPTURED = "uncaptured"
 START = "start"
 SUBSHELL = "subshell"
 BLOCK = "block"
@@ -48,6 +49,7 @@ METHODS = (
     RESET,
     CAPTURE,
     RESULT,
+    UNCAPTURED,
     START,
     SUBSHELL,
     BLOCK,

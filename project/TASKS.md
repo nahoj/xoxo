@@ -13,7 +13,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 - [x] T29.5 One line for a failed xonsh alias
 - [x] T29.6 The REPL's lost ^C at start
 - [x] T29.7 Highlighting a command that does not exist (decision 162)
-- [ ] T29.8 `$[…]`: syntax, runtime, tests (decision 163)
+- [x] T29.8 `$[…]`: syntax, runtime, tests (decision 163)
 - [ ] T29.9 `$[…]`: docs (decision 163)
 
 

@@ -50,7 +50,7 @@ _STARTS_WORD = frozenset(
 _INSIDE_QUOTES = frozenset({Tok.DQ_TEXT, Tok.DQ_ESC, Tok.DQ_CLOSE})
 _FORMS = frozenset(
     {Tok.SUBST_OPEN, Tok.PSUBST_OPEN, Tok.RESULT_OPEN, Tok.JOB_OPEN, Tok.CAPTURE_FLAGS}
-    | {Tok.CSUBST_OPEN}
+    | {Tok.CSUBST_OPEN, Tok.UNCAPTURED_OPEN}
 )
 _GROUPS = frozenset({Tok.GROUP_OPEN, Tok.BRACE_OPEN})
 # After these a command name may follow.
@@ -282,9 +282,9 @@ class _PythonState:
 
 
 def _open_form(stack: list[_List], token: Token) -> str:
-    """`$(`, `${`, `![`, `!(`, `@(`, the flags after them, and a group's `(` or `{`:
-    a form starts (or continues) a word in the list it is in; all but the flags also
-    open a list."""
+    """`$(`, `${`, `![`, `$[`, `!(`, `@(`, the flags after them, and a group's `(` or
+    `{`: a form starts (or continues) a word in the list it is in; all but the flags
+    also open a list."""
     kind = token.kind
     top = stack[-1]
     if kind is Tok.CAPTURE_FLAGS:

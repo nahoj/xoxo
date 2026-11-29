@@ -31,6 +31,7 @@ def start_session(*, interactive: bool, rc: bool) -> Session:
     backend = XonshBackend(namespace)
     backend.set_color_printer(print_tokens)
     session = Session(backend, namespace)
+    session.own_streams = _own_streams()
     hooks = AliasHooks(session)
     backend.set_alias_hooks(hooks.compile, hooks.report)
     session.options = (
@@ -57,6 +58,20 @@ def start_session(*, interactive: bool, rc: bool) -> Session:
         session.close()
         raise
     return session
+
+
+def _own_streams() -> tuple[int, int] | None:
+    """Copies of descriptors 1 and 2 as they are now, where `$[…]` writes (decision
+    163); None when either cannot be copied (a closed descriptor)."""
+    copies: list[int] = []
+    try:
+        for fd in (1, 2):
+            copies.append(os.dup(fd))
+    except OSError:
+        for copy in copies:
+            os.close(copy)
+        return None
+    return copies[0], copies[1]
 
 
 def run_rc(session: Session) -> None:

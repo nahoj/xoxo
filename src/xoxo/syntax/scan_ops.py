@@ -10,6 +10,7 @@ from xoxo.syntax.scan_state import AFTER_AMPERSAND, VALUE_PIPES, ScanState
 from xoxo.syntax.scan_u import emit_u, ends_header, word_boundary, word_part
 from xoxo.syntax.tokens import (
     BRACE_OPENERS,
+    SQUARE_OPENERS,
     FrameKind,
     Mode,
     PRegionFrame,
@@ -159,8 +160,9 @@ def _close(state: ScanState, frame: UListFrame, pos: int) -> None:
         state.emit(Tok.CLOSE, pos, pos + 1, state.mode_of(state.top))
         return
     owner = frame.opener if frame.delimited else state.form_below()
-    if owner is Tok.RESULT_OPEN:  # `f(![a )])`: not the `)` of `f(`
-        state.error(pos, pos + 1, "unexpected `)`", "`![…]` ends at `]`")
+    if owner in SQUARE_OPENERS:  # `f(![a )])`: not the `)` of `f(`
+        form = "![…]" if owner is Tok.RESULT_OPEN else "$[…]"
+        state.error(pos, pos + 1, "unexpected `)`", f"`{form}` ends at `]`")
     elif owner in BRACE_OPENERS:  # not the `$(` around: `$( { a ) }`
         state.error(pos, pos + 1, "unexpected `)`", "`{ … }` and `${ … }` end at `}`")
     elif state.paren_closes_below():
@@ -255,7 +257,7 @@ def _ampersand(state: ScanState, frame: UListFrame, pos: int) -> None:
         rest = state.after_ampersand(pos)
         ends = (
             (*AFTER_AMPERSAND, "]")
-            if frame.opener is Tok.RESULT_OPEN
+            if frame.opener in SQUARE_OPENERS
             else (*AFTER_AMPERSAND, "}")
             if frame.opener in BRACE_OPENERS
             else AFTER_AMPERSAND

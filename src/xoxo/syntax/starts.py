@@ -103,8 +103,8 @@ def classify_statement(
             )
         if after == "(" and default is Mode.P:
             return Start(Mode.P, Tok.DECORATOR_AT, pos + 1)
-    # Rule 6, its `![` and `!(` half: a form that makes a process object.
-    if text.startswith(("![", "!("), pos):
+    # Rule 6, its `![` and `!(` half: a form that makes a process object (`$[` too).
+    if text.startswith(("![", "!(", "$["), pos):
         return Start(Mode.P)
     word_end = _first_word_end(text, pos)
     # Rule 4: assignment (OPEN-1).

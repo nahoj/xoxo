@@ -141,7 +141,7 @@ class UList:
     ops: tuple[Literal["&&", "||"], ...]
     tail: PRegion | None  # `@ X` as last operand
     background: bool  # trailing `&`
-    context: Literal["stmt", "open", "capture", "result", "job", "group"]
+    context: Literal["stmt", "open", "capture", "result", "uncaptured", "job", "group"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -291,11 +291,14 @@ WordPart = Lit | Var | Status | Capture | PySubst | Brace
 @dataclass(frozen=True, slots=True)
 class ResultForm:
     """`![L]`, `![A; B]` or `![L |-oe]`: lists run in turn, the value is the last
-    one's; it captures nothing without flags."""
+    one's; it captures nothing without flags. `$[L]` is the same node with
+    ``uncaptured`` set (a flag, not a sibling: everything else reads both alike): it
+    runs on the session's own streams (decision 163), and has no flags."""
 
     span: Span
     body: tuple[UList, ...]
     streams: Streams = NO_STREAMS
+    uncaptured: bool = False
 
 
 @dataclass(frozen=True, slots=True)

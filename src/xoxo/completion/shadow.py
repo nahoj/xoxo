@@ -44,6 +44,7 @@ _FORM_TYPES = {
     Tok.SUBST_OPEN: "str",
     Tok.CSUBST_OPEN: "str",
     Tok.RESULT_OPEN: "Result",
+    Tok.UNCAPTURED_OPEN: "Result",
     Tok.JOB_OPEN: "Job",
     Tok.PATH_OPEN: "Path",  # a p-string, up to its zero-width `PATH_CLOSE`
     Tok.GLOB_OPEN: "list[str]",  # a g-string, up to its `GLOB_CLOSE` (`_form_type`)

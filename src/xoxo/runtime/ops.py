@@ -183,6 +183,10 @@ class Ops:
         """`![L]`: the ``Result`` of the lists, never raising (``semantics.result``)."""
         return semantics.result(self._session, thunks, capture)
 
+    def uncaptured(self, *thunks: Callable[[], object]) -> object:
+        """`$[L]`: the lists on the session's own streams (``semantics.uncaptured``)."""
+        return semantics.uncaptured(self._session, thunks)
+
     def subshell(
         self,
         *thunks: Callable[[], object],

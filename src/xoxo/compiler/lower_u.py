@@ -145,7 +145,10 @@ class ULowering:
     def result(self, node: ResultForm) -> ast.Call:
         """`![A; B]` as `O.result(lambda: A, lambda: B)`, `![L |-oe]` with
         `capture='both'`: not a subshell, and the lists are not checked (a `Result`
-        never raises)."""
+        never raises). `$[A; B]` is `O.uncaptured(lambda: A, lambda: B)`."""
+        if node.uncaptured:
+            thunks = self._thunks(node.body, "`$[…]`", checked=False)
+            return self.at(call(abi.UNCAPTURED, thunks, []), node.span)
         thunks = self._thunks(node.body, "`![…]`", checked=False)
         keywords: list[ast.keyword] = []
         if node.streams:

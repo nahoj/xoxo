@@ -31,7 +31,8 @@ _CONTINUING = frozenset(
 )  # fmt: skip
 _INSIGNIFICANT = frozenset({Tok.COMMENT, Tok.NEWLINE, Tok.INDENT})
 # Openers after which the next line is indented one step (decision 155): the U forms
-# that end at a closer (`$(`, `@(`, `![`, `!(`, `${ `, `{ `, `( `) and a P bracket.
+# that end at a closer (`$(`, `@(`, `![`, `$[`, `!(`, `${ `, `{ `, `( `) and a P
+# bracket.
 _HANGING_OPENERS = PAREN_OPENERS | {Tok.PY_OPEN}
 # The closer of each U frame opener (a P bracket carries its own).
 _CLOSER_OF = {
@@ -40,6 +41,7 @@ _CLOSER_OF = {
     Tok.GROUP_OPEN: ")",
     Tok.PSUBST_OPEN: ")",
     Tok.RESULT_OPEN: "]",
+    Tok.UNCAPTURED_OPEN: "]",
     Tok.BRACE_OPEN: "}",
     Tok.CSUBST_OPEN: "}",
 }

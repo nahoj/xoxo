@@ -10,6 +10,7 @@ import keyword
 from xoxo.syntax.keywords import OPEN_FORM_AFTER
 from xoxo.syntax.scan_state import AFTER_AMPERSAND, NAME, ScanState
 from xoxo.syntax.tokens import (
+    SQUARE_OPENERS,
     Mode,
     PFieldFrame,
     PFrame,
@@ -25,7 +26,7 @@ _LIST_OPERATORS = {"&&": "and", "||": "or"}
 
 
 def dollar(state: ScanState, frame: PFrame, pos: int) -> None:
-    """`$NAME`, `$?`, `$(`, `${ ` and the open form `$ L`."""
+    """`$NAME`, `$?`, `$(`, `$[`, `${ ` and the open form `$ L`."""
     text = state.text
     after = text[pos + 1 : pos + 2]
     if name := NAME.match(text, pos + 1):
@@ -38,6 +39,8 @@ def dollar(state: ScanState, frame: PFrame, pos: int) -> None:
         _open_list(state, frame, pos, Tok.SUBST_OPEN)
     elif after == "{" and text[pos + 2 : pos + 3] in (" ", "\t", "\n"):
         _open_list(state, frame, pos, Tok.CSUBST_OPEN)
+    elif after == "[":
+        _open_list(state, frame, pos, Tok.UNCAPTURED_OPEN)
     elif state.space_after(pos + 1):
         _open_form(state, frame, pos)
     elif not after:  # the end of a prefix: a name may follow
@@ -66,10 +69,13 @@ def bang(state: ScanState, frame: PFrame, pos: int) -> bool:
 
 
 def _open_list(state: ScanState, frame: PFrame, pos: int, kind: Tok) -> None:
-    """`$(`, `![` or `!(`: a U list closed by `)` (`]`). Not yet allowed in f-string
-    fields, but scanned all the same, so that completion still sees where it is."""
+    """`$(`, `![`, `$[` or `!(`: a U list closed by `)` (`]`). Not yet allowed in
+    f-string fields, but scanned all the same, so that completion still sees where it
+    is."""
     if isinstance(frame, PFieldFrame):
-        closer = {Tok.RESULT_OPEN: "]", Tok.CSUBST_OPEN: " }"}.get(kind, ")")
+        closer = (
+            " }" if kind is Tok.CSUBST_OPEN else "]" if kind in SQUARE_OPENERS else ")"
+        )
         opener = state.text[pos : pos + 2] + (" " if kind is Tok.CSUBST_OPEN else "")
         state.not_implemented(pos, pos + 2, f"`{opener}…{closer}` in an f-string")
     else:

@@ -52,6 +52,17 @@ P_FORMS = [
     ("x = ![ls *.[ch]]",
      f"{P} PY[x] PY[=] RESULT_OPEN[![] W_TEXT[ls] W_TEXT[*.[ch]] CLOSE[]]"),
     ("![ls].err", f"{P} RESULT_OPEN[![] W_TEXT[ls] CLOSE[]] PY[.] PY[err]"),
+    ("x = $[ls]",
+     f"{P} PY[x] PY[=] UNCAPTURED_OPEN[$[] W_TEXT[ls] CLOSE[]]"),
+    ("$[ls]", f"{P} UNCAPTURED_OPEN[$[] W_TEXT[ls] CLOSE[]]"),
+    ("x = $[a; b]",
+     f"{P} PY[x] PY[=] UNCAPTURED_OPEN[$[] W_TEXT[a] SEMI[;] W_TEXT[b] CLOSE[]]"),
+    ("x = $[[ -f x ]]",
+     f"{P} PY[x] PY[=] UNCAPTURED_OPEN[$[] W_TEXT[[] W_TEXT[-f] W_TEXT[x] W_TEXT[]] CLOSE[]]"),
+    ("x = $[ls *.[ch]]",
+     f"{P} PY[x] PY[=] UNCAPTURED_OPEN[$[] W_TEXT[ls] W_TEXT[*.[ch]] CLOSE[]]"),
+    ("x = $[ls |-o]",
+     f"{P} PY[x] PY[=] UNCAPTURED_OPEN[$[] W_TEXT[ls] CAPTURE_FLAGS[|-o] CLOSE[]]"),
     ("x = $(-) $(-1)",
      f"{P} PY[x] PY[=] SUBST_OPEN[$(] W_TEXT[-] CLOSE[)] SUBST_OPEN[$(] W_TEXT[-1] CLOSE[)]"),
     ("x = $( -e ls)",
@@ -343,6 +354,24 @@ def test_fstring_fields(text: str, expected: str) -> None:
 def test_fstring_field_errors_say_not_implemented() -> None:
     (diagnostic,) = scanned('x = f"{$(ls)}"').diagnostics
     assert diagnostic.message == "`$(…)` in an f-string: not implemented yet"
+    (diagnostic,) = scanned('x = f"{$[ls]}"').diagnostics
+    assert diagnostic.message == "`$[…]` in an f-string: not implemented yet"
+
+
+@pytest.mark.parametrize(
+    ("text", "hint"),
+    [
+        ("x = ![ls []a]]", "write the command in a group: `![{ ls []a] }]`"),
+        ("x = $[ls []a]]", "write the command in a group: `$[{ ls []a] }]`"),
+    ],
+)
+def test_glob_class_hint_names_the_form(text: str, hint: str) -> None:
+    errors = [d for d in scanned(text).diagnostics if "starts with `]`" in d.message]
+    assert [d.hint for d in errors] == [hint]
+
+
+def test_a_string_holds_dollar_bracket_as_text() -> None:
+    assert not scanned('echo "$[ls]"').diagnostics
 
 
 # --- p-strings (T25.3): PATH_OPEN (the prefix), the literal, PATH_CLOSE (zero width) --

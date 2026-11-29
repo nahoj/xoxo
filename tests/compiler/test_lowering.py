@@ -184,6 +184,7 @@ CHECKED = [
     ("a && ! b", "O.run([O.cmd(['a'])]) and O.run([O.cmd(['b'])], bang=True)"),
     ("if $ make:\n    pass", "if O.run([O.cmd(['make'])]):\n    pass"),
     ("x = ![make]", "x = O.result(lambda: O.run([O.cmd(['make'])]))"),
+    ("x = $[make]", "x = O.uncaptured(lambda: O.run([O.cmd(['make'])]))"),
     ("x = $(a && b)",
      "x = O.capture(lambda: O.run([O.cmd(['a'])]) and O.run([O.cmd(['b'])]))"),
     # a body and a function are not the top level, even when it is interactive
@@ -932,6 +933,8 @@ FAILURES = [
     ("! true", [(0,)], False, False),  # `! p`
     ("x = ![false]", [(1,)], False, False),  # a Result never raises
     ("x = ![false |-e]", [(1,)], False, False),
+    ("x = $[false]", [(1,)], False, False),  # nor an uncaptured one
+    ("$[false]", [(1,)], False, False),
     ("j = !(false)\n@ j.wait()", [(1,)], False, False),  # nor a job after wait
     ("x = $(false)", [(1,)], True, True),  # a value that failed
     ("x = $(false |-e)", [(1,)], True, True),

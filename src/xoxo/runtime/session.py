@@ -1,5 +1,7 @@
 """Per-process state."""
 
+import contextlib
+import os
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -41,6 +43,9 @@ class Session:
         self.temp = TempDir()
         self.last_result = Result(0)
         self.interactive = False  # set by `start_session`: announce `p &`
+        # Copies of descriptors 1 and 2 as the session found them (`start_session`):
+        # where `$[…]` writes (decision 163). None: it writes where `![…]` does.
+        self.own_streams: tuple[int, int] | None = None
         self.background = BackgroundJobs()
         self.options: Options = DefaultOptions()
         self.ops = Ops(self)
@@ -57,5 +62,10 @@ class Session:
         self.backend.env[LAST_RETURN_CODE] = result.returncode
 
     def close(self) -> None:
-        """Remove what the session left on disk."""
+        """Remove what the session left on disk, and close its own streams."""
         self.temp.cleanup()
+        if self.own_streams is not None:
+            for fd in self.own_streams:
+                with contextlib.suppress(OSError):
+                    os.close(fd)
+            self.own_streams = None

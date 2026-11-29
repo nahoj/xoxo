@@ -173,6 +173,20 @@ def result(session: "Session", thunks: Sequence[Thunk], capture: Capture) -> obj
     return _capturing(session, lambda: _in_turn(thunks), capture)
 
 
+def uncaptured(session: "Session", thunks: Sequence[Thunk]) -> object:
+    """`$[L]`, `$[A; B]`: what ``result`` does (the lists in turn, the ``Result`` of
+    the last, never raising), with stdout and stderr on the session's own
+    (``session.own_streams``, the descriptors it found at its start): whatever
+    captures or redirections surround it, here or in a caller, its output reaches
+    them (decision 163). Standard input is unchanged. A session with no own streams
+    runs it as ``result`` without capture."""
+    if session.own_streams is None:
+        return _in_turn(thunks)
+    out, err = session.own_streams
+    with destination([Redirect(1, "dup", out), Redirect(2, "dup", err)]):
+        return _in_turn(thunks)
+
+
 def subshell(
     session: "Session",
     thunks: Sequence[Thunk],

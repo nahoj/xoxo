@@ -246,8 +246,9 @@ def _check_class(state: ScanState, frame: UListFrame, start: int, end: int) -> N
     open_square = any(char == "[" for char, _, _ in frame.brackets)
     if not open_square and not state.closes_form(frame, "]"):
         return
+    opener = "$[" if state.form_of(frame) is Tok.UNCAPTURED_OPEN else "!["
     hint = (
-        "write the command in a group: `![{ ls []a] }]`"
+        f"write the command in a group: `{opener}{{ ls []a] }}]`"
         if not open_square
         else "a `]` there could also close the `[` before it"
     )
@@ -445,8 +446,9 @@ def _dollar(
         state.error(
             pos,
             pos + 2,
-            "`$[…]` is xonsh's form",
-            "write the command alone, or `$ cmd` where a value is expected",
+            "`$[…]` is not a word",
+            "a Result is not an argument; run it as a statement, or `$(…)` for "
+            "the output",
         )
     elif (name := NAME.match(text, pos + 1)) and (
         command_word and boundary and text.startswith("=", name.end())

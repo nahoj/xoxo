@@ -46,6 +46,7 @@ _FORM_TYPES: dict[Tok, Typed] = {
     Tok.SUBST_OPEN: Typed(str),
     Tok.CSUBST_OPEN: Typed(str),
     Tok.RESULT_OPEN: Typed(Result),
+    Tok.UNCAPTURED_OPEN: Typed(Result),
     Tok.JOB_OPEN: Typed(Job),
 }
 _PIPES = frozenset({Tok.VPIPE, Tok.LPIPE, Tok.UPIPE})
@@ -221,8 +222,8 @@ class _Reader:
         return Typed(EnvView if first == "env" else Result)
 
     def _closed_form(self, i: int) -> PyBase | Nothing:
-        """The type of `$(…)` (text), `![…]` (a Result) and `!(…)` (a Job) that ends at
-        ``real[i]``."""
+        """The type of `$(…)` (text), `![…]` and `$[…]` (a Result) and `!(…)` (a Job)
+        that ends at ``real[i]``."""
         depth = 0
         for j in range(i, -1, -1):
             kind = self.real[j].kind

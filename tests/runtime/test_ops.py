@@ -1073,6 +1073,105 @@ def test_temp_files_of_a_result_are_removed() -> None:
     assert temp._path is None or not list(temp._path.iterdir())
 
 
+# --- `$[L]`: uncaptured (decision 163) ----------------------------------------------
+
+
+def own_streams(session: Session, tmp_path: Path) -> tuple[Path, Path]:
+    """Give the session two files as its own stdout and stderr (closed with it)."""
+    out, err = tmp_path / "own.out", tmp_path / "own.err"
+    flags = os.O_WRONLY | os.O_CREAT
+    session.own_streams = (os.open(out, flags), os.open(err, flags))
+    return out, err
+
+
+def test_uncaptured_inside_a_capture_writes_to_the_own_streams(tmp_path: Path) -> None:
+    _, session = make(
+        (0,), (0,), stdout=[b"seen\n", b"kept\n"], stderr=[b"warn\n", b""]
+    )
+    out, err = own_streams(session, tmp_path)
+    o = session.ops
+    text = o.capture(
+        lambda: o.uncaptured(lambda: echo(o, "seen")) and echo(o, "kept"),
+        streams="both",
+    )
+    assert text == "kept"
+    assert (out.read_text(), err.read_text()) == ("seen\n", "warn\n")
+
+
+def test_uncaptured_beats_a_redirection_around_it(tmp_path: Path) -> None:
+    _, session = make((0,), stdout=[b"seen\n"])
+    out, _ = own_streams(session, tmp_path)
+    o = session.ops
+    target = tmp_path / "elsewhere"
+    value = o.subshell(
+        lambda: o.uncaptured(lambda: echo(o, "seen")),
+        redirects=[[Redirect(1, "w", str(target))]],
+    )
+    assert isinstance(value, Result)
+    assert out.read_text() == "seen\n"
+    assert target.read_text() == ""
+
+
+def test_uncaptured_is_the_result_of_the_last_list_and_never_raises(
+    tmp_path: Path,
+) -> None:
+    _, session = make((0,), (3,))
+    own_streams(session, tmp_path)
+    o = session.ops
+    value = o.uncaptured(lambda: echo(o, "a"), lambda: echo(o, "b"))
+    assert isinstance(value, Result)
+    assert value.returncode == 3
+    assert session.last_result.returncode == 3
+
+
+def test_uncaptured_leaves_the_descriptors_as_they_were(
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    _, session = make((0,), (0,), stdout=[b"own\n", b"here\n"])
+    out, _ = own_streams(session, tmp_path)
+    o = session.ops
+    o.uncaptured(lambda: echo(o, "own"))
+    echo(o, "here")  # back on the current stdout
+    assert out.read_text() == "own\n"
+    assert capfd.readouterr().out == "here\n"
+
+
+def test_uncaptured_leaves_stdin_alone(tmp_path: Path) -> None:
+    _, session = make()
+    own_streams(session, tmp_path)
+    inside: list[os.stat_result] = []
+
+    def look() -> Result:
+        inside.append(os.fstat(0))
+        return Result(0)
+
+    before = os.fstat(0)
+    session.ops.uncaptured(look)
+    assert inside == [before]
+
+
+def test_uncaptured_without_own_streams_runs_as_a_result_does(
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    _, session = make((0,), stdout=[b"shown\n"])
+    o = session.ops
+    value = o.uncaptured(lambda: echo(o, "x"))
+    assert isinstance(value, Result)
+    assert capfd.readouterr().out == "shown\n"
+
+
+def test_closing_the_session_closes_its_own_streams(tmp_path: Path) -> None:
+    _, session = make()
+    own_streams(session, tmp_path)
+    assert session.own_streams is not None
+    fds = session.own_streams
+    session.close()
+    assert session.own_streams is None
+    for fd in fds:
+        with pytest.raises(OSError):
+            os.fstat(fd)
+
+
 def test_capture_err_alone_leaves_stdout_to_the_destination(
     capfd: pytest.CaptureFixture[str],
 ) -> None:
