@@ -1,0 +1,33 @@
+docs/xoxo-lsp.md
+  s_896e897d21bbbc::t_c1d1367513847c 25-26,49
+tests/e2e/test_lsp.py
+  s_896e897d21bbbc::t_c1d1367513847c 566-587,590-591
+  s_896e897d21bbbc::t_1416e6ce10fd71 588-589
+src/xoxo/lsp/server.py
+  s_896e897d21bbbc::t_c1d1367513847c 23,341-374
+  s_896e897d21bbbc::t_95468dd5864fad 375-376
+project/STATUS.md
+  s_896e897d21bbbc::t_1efa602f13314f 3,6-12,14-15
+tests/lsp/test_python.py
+  s_896e897d21bbbc::t_c1d1367513847c 12,217-260
+project/TASKS.md
+  s_896e897d21bbbc::t_1416e6ce10fd71 9,170
+src/xoxo/lsp/python.py
+  s_896e897d21bbbc::t_d81999c6fcf74f 113-151,211-212,214
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "151396c81dbff5a1e1b0ad1872b23013406b94c6",
+  "prompts": {},
+  "sessions": {
+    "s_896e897d21bbbc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a03fb672-3e8d-4dac-b7ab-13a210dcd481",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
