@@ -6,7 +6,6 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-- T29.1–T29.9 (small features and polish, decisions 160–163) closed 2026-11-29: their task texts and review fixes (R1) are in git at a7171b0.
 
 ## Conventions for implementers
 
@@ -26,3 +25,9 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 - **Parallel tests.** Parametrize ids must not depend on the hash seed (no `repr` of a set: sort it), or xdist's workers collect different tests. A test that fails only under `-n` is fixed; if it cannot be, pin it with `@pytest.mark.xdist_group("name")` and write the reason next to it (the config would need `--dist loadgroup`).
 - **Flaky tests.** A fix for a flaky row is checked by running that row (or its file) in a loop under load, for example `for i in $(seq 20); do uv run tools/test.py -n auto tests/…::row || break; done` with a full `tools/test.py -n auto` started beside it. Repeated full runs on a quiet machine are not an exit criterion: M19's sixteen found nothing, while M18's failure showed only under a load of 16–18 (PO, 2026-11-22). Otherwise one full run, plus the warnings summary check, is enough.
 - **Tests first-class.** Table-driven, one row per behavior (`.xo` case files and tables: `tests/xocases.py`, `project/skills/xoxo-testing`). No test may touch the user's xonsh or xoxo configuration: the autouse session fixture `isolated_home` sets `HOME`, `XONSH_*` and `XDG_*` to a temp dir for every test and every process a test starts, and a session check fails the run if the real home's xoxo directories changed.
+
+## To do
+
+- **`[[ … ]]` through bash** (decision 165): scanner and parser (the `[[` operators, `=~`'s right side), highlighting, the lowering and an `Ops` call that runs bash; remove the `[[` hint (decision 73) and make the `if [[ … ]]:` hint (`bash_forms._bracket_inner`) offer the `[[` command itself; docs (`differences_from_bash.md`, `builtin_unix_commands.md`, `language_reference.md`, `differences_from_xonsh.toml` if a row is touched). Cases: patterns quoted and not, `=~` with `(a|b)`, `-eq` on a non-integer, `$(…)` and `@(…)` operands, `[[` in `&&`/`||` lists and as a P condition, a bash syntax error (status 2).
+- **`((` arithmetic as an error** (decision 166): the scanner rule, with the hint; a `bash_forms` row if the hint lives there; docs (`differences_from_bash.md`, `language_reference.md`). Cases: `((i++))`, `(( 1 + 2 ))`, `((cd d && ls))` (an error), `((a || b) && c)` and `( (a) )` (run), parentheses in quotes, `((` not at the start of a command.
+- **Language server**: hover, definition and references through jedi on a whole-file shadow (decision 96 (c): every P region rendered, every U statement a typed placeholder, a position map back; xonsh-language-server's `jedi.Script` over its preprocessed file is the model); document symbols from the parser's AST; signature help; semantic tokens `range` for large files (VS Code); pull diagnostics; a `SyntaxWarning` of `compile()` as a Warning diagnostic (`warnings.catch_warnings` is process-wide and the check runs beside completion's threads).

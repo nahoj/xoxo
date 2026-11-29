@@ -1371,3 +1371,23 @@ By: the PO, 2026-11-29 (the meaning); an agent (the `Result`, never raising, the
 A value left of `|$` or right of `<|` that is not `str`, `bytes` or an iterable is its `str()`, as is an element of an iterable that is neither `str` nor `bytes` (`3`, `None`, `[1, 2]`); no longer an error.
 
 Options: `None` as empty input; `json.dumps` for containers (`|> json.dumps` says it). Why: what `print` would write; one rule. By: the PO, 2026-11-29 (any value); an agent (`str()`, `None` included).
+
+## 165. `[[ … ]]` runs in bash
+
+Supersedes the `[[` hint of 73. `[[ … ]]` as a command: xoxo scans it (inside, `&&`, `||`, `!`, `(`, `)`, `<`, `>` are `[[` operators; the right side of `=~` is read as bash reads it), expands each operand by its own rules (`$NAME`, `$(…)`, `@(…)`; no splitting, no glob), and runs `bash --norc --noprofile -c '[[ … ]]' bash ARGS…`, where each operand is `"$N"` if it was quoted and `$N` if not (so `== $p` stays a pattern). The status and stderr are bash's. An operand of `-eq`, `-ne`, `-lt`, `-le`, `-gt`, `-ge` that is not an integer is xoxo's error, before bash; `-o` is an error; `BASH_REMATCH` is not kept.
+
+Options: reimplementing `[[` in xoxo (a second copy of bash's rules, never quite the same); the raw text to bash (bash's `$(…)`, no `@(…)`); `source-bash` (an environment dump per test).
+
+Why: bash's semantics with no copy of them; bash sees values, never the user's text. The integer check closes bash's arithmetic on values (`a[$(cmd)]`). About 1.5 ms a test.
+
+By: the PO, 2026-11-29 (bash's `[[`, not a copy); an agent (operands as arguments, the integer check).
+
+## 166. `((` as a command
+
+A command that starts with `((` whose inner `(` closes right before the outer `)` (`((i++))`, `(( n > 3 ))`) is a scanner error with the hint `@(…)` for arithmetic and `( (…) )` for a nested subshell; nothing runs. Any other `((` is nested subshells, as today (`((a || b) && c)`).
+
+Options: `((` always an error (OSH's, and 111's rule for `$((`); no check (today: `i++: command not found`).
+
+Why: bash's own rule (it reads arithmetic exactly when `((` matches `))`), so only what bash reads as arithmetic is refused.
+
+By: the PO, 2026-11-29 (matching `))`); an agent (the hint).
