@@ -7,7 +7,14 @@ import time
 import pytest
 
 from xoxo.lsp import diagnostics
-from xoxo.lsp.diagnostics import CheckScheduler, kept, merged, scanner_diagnostics
+from xoxo.lsp.diagnostics import (
+    Analysis,
+    CheckScheduler,
+    analyse_document,
+    kept,
+    merged,
+    scanner_diagnostics,
+)
 from xoxo.lsp.documents import Document
 from xoxo.syntax import Diagnostic
 from xoxo.syntax.source import Span
@@ -72,13 +79,13 @@ class Probe:
 
 def test_two_changes_start_one_check(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[int] = []
-    real = diagnostics.compile_check
+    real = diagnostics.analyse_document
 
-    def counting(document: Document) -> Diagnostic | None:
+    def counting(document: Document) -> Analysis:
         calls.append(document.version)
         return real(document)
 
-    monkeypatch.setattr(diagnostics, "compile_check", counting)
+    monkeypatch.setattr(diagnostics, "analyse_document", counting)
 
     async def scenario() -> Probe:
         probe = Probe()
@@ -97,14 +104,14 @@ def test_two_changes_start_one_check(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_a_stale_check_publishes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     started, release = threading.Event(), threading.Event()
-    real = diagnostics.compile_check
+    real = diagnostics.analyse_document
 
-    def slow(document: Document) -> Diagnostic | None:
+    def slow(document: Document) -> Analysis:
         started.set()
         release.wait(5)
         return real(document)
 
-    monkeypatch.setattr(diagnostics, "compile_check", slow)
+    monkeypatch.setattr(diagnostics, "analyse_document", slow)
 
     async def scenario() -> Probe:
         probe = Probe()
@@ -164,10 +171,10 @@ def test_the_delay_is_a_constant(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_a_check_that_raises_is_logged_and_counts_as_none(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    def failing(document: Document) -> Diagnostic | None:
+    def failing(document: Document) -> Analysis:
         raise RecursionError("too deep")
 
-    monkeypatch.setattr(diagnostics, "compile_check", failing)
+    monkeypatch.setattr(diagnostics, "analyse_document", failing)
 
     async def scenario() -> Probe:
         probe = Probe()
@@ -199,3 +206,130 @@ def test_the_real_check_of_200_nested_parentheses() -> None:
     probe = asyncio.run(scenario())
     assert len(probe.published) == 1
     assert errors == []
+
+
+async def _check(probe: Probe) -> None:
+    probe.scheduler.start(URI, 0)
+    await asyncio.sleep(0.5)
+
+
+def test_a_valid_document_gets_its_shadow() -> None:
+    async def scenario() -> Probe:
+        probe = Probe("x = $(ls)\ny = x\n")
+        await _check(probe)
+        return probe
+
+    document = asyncio.run(scenario()).documents[URI]
+    assert document.shadow is not None
+    assert document.shadow.source == "x = $(ls)\ny = x\n"
+    assert document.shadow_version == 1
+    assert document.current_shadow() is document.shadow
+
+
+def test_a_file_that_stops_parsing_keeps_its_shadow() -> None:
+    async def scenario() -> Probe:
+        probe = Probe("a = 1\nb = a\n")
+        await _check(probe)
+        probe.edit("a = 1\nb = a\nls >\n", 2)
+        await _check(probe)
+        return probe
+
+    document = asyncio.run(scenario()).documents[URI]
+    assert document.compiled is not None
+    assert document.shadow is not None
+    assert document.shadow.source == "a = 1\nb = a\n"
+    assert document.shadow_version == 1
+    current = document.current_shadow()
+    assert current is not None
+    assert current.source == "a = 1\nb = a\nls >\n"
+    assert current.body == "a = 1\nb = a\nls >\n"
+    assert document.current_shadow() is current  # cached per text
+
+
+def test_a_document_that_never_parsed_has_no_shadow() -> None:
+    document = Document(URI, "/t.xo", "ls >", 1)
+    assert document.current_shadow() is None
+    analysis = analyse_document(document)
+    assert analysis.shadow is None
+    assert analysis.compiled is not None
+
+
+def test_a_file_that_parses_but_does_not_compile_has_a_shadow() -> None:
+    analysis = analyse_document(Document(URI, "/t.xo", "return 1\n", 1))
+    assert analysis.compiled is not None
+    assert analysis.shadow is not None
+
+
+def test_a_check_that_ends_late_keeps_the_later_shadow(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    release = threading.Event()
+    real = diagnostics.analyse_document
+
+    def slow_first(document: Document) -> Analysis:
+        if document.version == 1:
+            release.wait(5)
+        return real(document)
+
+    monkeypatch.setattr(diagnostics, "analyse_document", slow_first)
+
+    async def scenario() -> Probe:
+        probe = Probe("a = 1\n")
+        probe.scheduler.start(URI, 0)
+        await asyncio.sleep(0.1)  # the first check is waiting
+        probe.edit("b = 2\n", 2)
+        probe.scheduler.start(URI, 0)
+        await asyncio.sleep(0.4)
+        release.set()
+        await asyncio.sleep(0.4)
+        return probe
+
+    probe = asyncio.run(scenario())
+    document = probe.documents[URI]
+    assert document.shadow is not None
+    assert document.shadow.source == "b = 2\n"
+    assert document.shadow_version == 2
+    assert [v for v, _ in probe.published] == [2]
+
+
+def test_a_check_for_an_old_text_still_stores_its_shadow(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    release = threading.Event()
+    real = diagnostics.analyse_document
+
+    def slow(document: Document) -> Analysis:
+        release.wait(5)
+        return real(document)
+
+    monkeypatch.setattr(diagnostics, "analyse_document", slow)
+
+    async def scenario() -> Probe:
+        probe = Probe("a = 1\n")
+        probe.scheduler.start(URI, 0)
+        await asyncio.sleep(0.1)
+        probe.edit("a = 12\n", 2)
+        release.set()
+        await asyncio.sleep(0.4)
+        return probe
+
+    probe = asyncio.run(scenario())
+    document = probe.documents[URI]
+    assert probe.published == []
+    assert document.shadow is not None
+    assert document.shadow.source == "a = 1\n"
+    current = document.current_shadow()
+    assert current is not None
+    assert current.body == "a = 12\n"
+
+
+@pytest.mark.parametrize(
+    ("uri", "path"),
+    [
+        ("file:///home/a%20b/t.xo", "/home/a b/t.xo"),
+        ("untitled:Untitled-1", None),
+    ],
+    ids=["file", "other scheme"],
+)
+def test_document_path(uri: str, path: str | None) -> None:
+    assert Document(uri, "n", "", 1).path == path

@@ -9,9 +9,12 @@ import logging
 import os
 from collections.abc import Callable, Mapping
 from concurrent.futures import Executor
+from dataclasses import dataclass
 
-from xoxo.compiler import check
+from xoxo.compiler import analyse
+from xoxo.compiler.file_shadow import FileShadow, file_shadow
 from xoxo.lsp.documents import Document
+from xoxo.lsp.sources import EditorSources
 from xoxo.syntax import Diagnostic
 from xoxo.syntax.tokens import ScanResult
 
@@ -46,10 +49,26 @@ def kept(compiled: Diagnostic | None, old: str, new: str) -> Diagnostic | None:
     return compiled if compiled.span.end < first else None
 
 
-def compile_check(document: Document) -> Diagnostic | None:
-    """The compile error of the document's current text, or None."""
-    error = check(document.src)
-    return error.diagnostic if error is not None else None
+@dataclass(frozen=True, slots=True)
+class Analysis:
+    """What the check of a text found: its compile error and, when it parsed, its
+    shadow."""
+
+    compiled: Diagnostic | None
+    shadow: FileShadow | None
+
+
+def analyse_document(document: Document) -> Analysis:
+    """The compile error of the document's current text, or None, and its shadow when
+    it parses (one parse for both; decision 167)."""
+    checked = analyse(document.src)
+    compiled = checked.error.diagnostic if checked.error is not None else None
+    shadow = None
+    if checked.module is not None:
+        shadow = file_shadow(
+            checked.module, document.text, EditorSources(None).env_is_sequence
+        )
+    return Analysis(compiled, shadow)
 
 
 class CheckScheduler:
@@ -96,20 +115,28 @@ class CheckScheduler:
             return
         version = document.version
         snapshot = Document(document.uri, document.name, document.text, version)
-        compiled: Diagnostic | None
+        analysis: Analysis
         try:
-            compiled = await asyncio.get_running_loop().run_in_executor(
-                self._executor, compile_check, snapshot
+            analysis = await asyncio.get_running_loop().run_in_executor(
+                self._executor, analyse_document, snapshot
             )
         except Exception as error:  # not BaseException: CancelledError must cancel
             logging.getLogger(__name__).warning(
                 "compile check of %s failed: %s: %s", uri, type(error).__name__, error
             )
-            compiled = None
+            analysis = Analysis(None, None)
         current = self._documents.get(uri)
-        if current is None or current.version != version:
+        if current is None:
+            return
+        # A shadow is valid for its own text, whatever the document became since; a
+        # later one that is already there stays.
+        if analysis.shadow is not None and current.shadow_version <= version:
+            current.shadow, current.shadow_version = analysis.shadow, version
+        if current.version != version:
             return  # a newer text has its own check
-        current.compiled = compiled
+        current.compiled = analysis.compiled
         self._publish(
-            uri, version, merged(scanner_diagnostics(current.scan()), compiled)
+            uri,
+            version,
+            merged(scanner_diagnostics(current.scan()), analysis.compiled),
         )

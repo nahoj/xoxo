@@ -2,17 +2,20 @@
 
 import ast
 import linecache
+from dataclasses import dataclass
 from types import CodeType
 
 from xoxo.compiler.alias import AliasCode, alias_kind, build_alias
 from xoxo.compiler.bash_forms import explain
 from xoxo.compiler.lower import lower_module
 from xoxo.compiler.posmap import source_syntax_error
-from xoxo.syntax import SourceFile, XoxoSyntaxError, parse
+from xoxo.syntax import Module, SourceFile, XoxoSyntaxError, parse
 
 __all__ = [
     "AliasCode",
+    "Checked",
     "alias_kind",
+    "analyse",
     "check",
     "compile_alias",
     "compile_xoxo",
@@ -51,20 +54,49 @@ def compile_alias(src: SourceFile) -> AliasCode:
     return alias
 
 
+@dataclass(frozen=True, slots=True)
+class Checked:
+    """What ``analyse`` found: the error of the compilation, if any, and the parse when
+    it succeeded (a file can parse and still not compile: `return` at the top)."""
+
+    error: XoxoSyntaxError | None
+    module: Module | None
+
+
+def analyse(src: SourceFile) -> Checked:
+    """``check``, and the parse it made. The source is registered nowhere."""
+    try:
+        module = _parse(src)
+    except XoxoSyntaxError as error:
+        return Checked(error, None)
+    try:
+        _compile(module, src, interactive=False)
+    except XoxoSyntaxError as error:
+        return Checked(error, module)
+    return Checked(None, module)
+
+
 def check(src: SourceFile) -> XoxoSyntaxError | None:
     """The error ``compile_xoxo(src, interactive=False)`` raises, or None; the source is
     registered nowhere (for editors). Never executes anything."""
-    try:
-        _build(src, interactive=False)
-    except XoxoSyntaxError as error:
-        return error
-    return None
+    return analyse(src).error
 
 
 def _build(src: SourceFile, *, interactive: bool) -> CodeType:
     """The code object of ``src``, with no side effect (both callers use it)."""
+    return _compile(_parse(src), src, interactive=interactive)
+
+
+def _parse(src: SourceFile) -> Module:
     try:
-        tree = lower_module(parse(src), src, interactive=interactive, reset=True)
+        return parse(src)
+    except XoxoSyntaxError as error:
+        raise explain(error) from None
+
+
+def _compile(module: Module, src: SourceFile, *, interactive: bool) -> CodeType:
+    try:
+        tree = lower_module(module, src, interactive=interactive, reset=True)
     except XoxoSyntaxError as error:
         raise explain(error) from None
     ast.fix_missing_locations(tree)

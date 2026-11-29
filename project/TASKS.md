@@ -6,7 +6,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-Milestone T30 (the language server: jedi on a whole-file shadow, symbols, signature help, tokens by range, pull diagnostics, warnings) planned below; nothing built. The last closed unit, T-cond and T-arith: `git show ee9ecab:project/TASKS.md`.
+Milestone T30 (the language server: jedi on a whole-file shadow, symbols, signature help, tokens by range, pull diagnostics, warnings) planned below; T30.1–T30.2 built. The last closed unit, T-cond and T-arith: `git show ee9ecab:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -92,7 +92,7 @@ One long session, one commit. Decision 167.
 - **Done**: the rows pass; the lowering and position rows unchanged; ruff, mypy, the suite.
 - **Files**: `src/xoxo/syntax/nodes.py`, `src/xoxo/compiler/{prewrite,posmap,file_shadow}.py`, `tests/compiler/test_file_shadow.py`.
 
-### T30.2 The server keeps a shadow per document
+### [x] T30.2 The server keeps a shadow per document
 
 One short session, one commit. After T30.1.
 
