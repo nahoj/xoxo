@@ -10,7 +10,8 @@ the suite does not run: wrong layering is fixed before anything else. Set
 Linux only, with bubblewrap (`bwrap`). Inside, the system is read-only, `$HOME` is
 an empty tmpfs (gone at exit), `/tmp` is private, and only the repository is
 writable. The directories of `PATH` under the home are mounted read-only, with the
-targets of the links they hold, so that tools such as atuin and carapace are found.
+targets of the links they hold, so that tools such as atuin and carapace are found; a mise shim of those two is
+resolved outside (`mise which`) and its install directory mounted.
 The tests' own guards (`isolated_home`, `real_home_is_left_alone` in
 `tests/conftest.py`) still apply when pytest runs without this script.
 Standard library only.
@@ -26,6 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ARCH_TESTS = "tests/test_layers.py"
+REAL_TOOLS = ("carapace", "atuin")  # see tests/real_tools.py
 
 
 def _readable(home: Path) -> list[Path]:
@@ -59,6 +61,21 @@ def _readable(home: Path) -> list[Path]:
     return sorted(p for p in found if p.is_relative_to(home) and p.exists())
 
 
+def _resolved_shims(home: Path) -> dict[str, str]:
+    """Real binaries behind mise shims (under the sandbox's empty home mise cannot
+    resolve them): name -> path, for `tests/real_tools.py` (`XOXO_REAL_<NAME>`)."""
+    mise = shutil.which("mise")
+    found: dict[str, str] = {}
+    for name in REAL_TOOLS:
+        path = shutil.which(name)
+        if mise and path and Path(path).resolve().name == "mise":
+            out = subprocess.run([mise, "which", name], capture_output=True, text=True)
+            real = out.stdout.strip()
+            if out.returncode == 0 and real and Path(real).is_relative_to(home):
+                found[name] = real
+    return found
+
+
 def main() -> int:
     bwrap = shutil.which("bwrap")
     if not sys.platform.startswith("linux") or bwrap is None:
@@ -68,6 +85,12 @@ def main() -> int:
     args = [bwrap, "--ro-bind", "/", "/", "--tmpfs", str(home)]
     for path in _readable(home):
         args += ["--ro-bind", str(path), str(path)]
+    for name, real in _resolved_shims(home).items():
+        args += ["--setenv", f"XOXO_REAL_{name.upper()}", real]
+        install = Path(real).resolve().parent
+        args += ["--ro-bind", str(install), str(install)]
+        if Path(real).parent != install:  # a link's own directory
+            args += ["--ro-bind", str(Path(real).parent), str(Path(real).parent)]
     args += [
         "--bind", str(ROOT), str(ROOT),
         "--tmpfs", "/tmp",

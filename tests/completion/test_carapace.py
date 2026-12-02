@@ -1,7 +1,6 @@
 """The carapace provider over a fake `carapace` script, and over the real one if present."""
 
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -11,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from tests.fakes import FakeSources
+from tests.real_tools import real_binary
 from xoxo.completion.analyze import analyze
 from xoxo.completion.contexts import CmdArg
 from xoxo.completion.providers import carapace
@@ -18,7 +18,7 @@ from xoxo.completion.results import ProviderResult
 from xoxo.config import config
 
 FAKE = Path(__file__).with_name("fake_carapace.py")
-REAL = shutil.which("carapace")
+REAL = real_binary("carapace")
 CURSOR = "¦"
 
 
@@ -280,6 +280,7 @@ def patient(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.usefixtures("patient")
 def test_real_list_has_git() -> None:
     ENV.update(os.environ)
+    ENV["PATH"] = _with_real_on_path()
     assert {"git", "ls"} <= carapace.commands(sources())
 
 
@@ -287,6 +288,7 @@ def test_real_list_has_git() -> None:
 @pytest.mark.usefixtures("patient")
 def test_real_branches_and_whole_word_options(tmp_path: Path) -> None:
     ENV.update(os.environ)
+    ENV["PATH"] = _with_real_on_path()
     env = {**os.environ, "GIT_AUTHOR_NAME": "n", "GIT_AUTHOR_EMAIL": "a@b",
            "GIT_COMMITTER_NAME": "n", "GIT_COMMITTER_EMAIL": "a@b"}  # fmt: skip
     for args in (["init", "-q", "."], ["commit", "-q", "--allow-empty", "-m", "x"],
@@ -302,6 +304,13 @@ def test_real_branches_and_whole_word_options(tmp_path: Path) -> None:
 @real
 def test_real_smart_case_finds_a_file_by_its_lowercase_prefix(tmp_path: Path) -> None:
     ENV.update(os.environ)
+    ENV["PATH"] = _with_real_on_path()
     (tmp_path / "README.md").write_text("")
     result = ask("cat rea¦", cwd=str(tmp_path))
     assert [c.name for c in result.candidates] == ["README.md"]
+
+
+def _with_real_on_path() -> str:
+    """`PATH` with the directory of the resolved binary first (it may be a mise shim's target)."""
+    assert REAL is not None
+    return os.pathsep.join([str(Path(REAL).parent), os.environ.get("PATH", "")])

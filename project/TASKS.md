@@ -6,7 +6,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-Unit T31 (aliases, terminal, prompt echo, LSP rename) planned below; T31.1–T31.7 built. The last closed milestone, T30: `git show eb12690:project/TASKS.md`.
+Unit T31 (aliases, terminal, prompt echo, LSP rename) planned below; T31.1–T31.8 built. The last closed milestone, T30: `git show eb12690:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -101,7 +101,7 @@ The PO's six "To do" items of 2026-12-02 (their words: `git show a860320:project
   - `lsp/server.py`: `TEXT_DOCUMENT_PREPARE_RENAME`: the range of the name under the cursor when `rename_spans` gives spans (the one that holds the offset), else None. `TEXT_DOCUMENT_RENAME` with `RenameOptions(prepare_provider=True)`: a new name that is not `str.isidentifier()` or is `keyword.iskeyword` raises `JsonRpcInvalidParams` with the reason; a refusal raises `JsonRpcInvalidRequest` (pygls's `exceptions`) with it; else `WorkspaceEdit(changes={uri: [TextEdit(range, new_name), …]})`. Both `@server.thread()`, no shadow: None.
 - **Done**: `tests/lsp/test_python.py` table (file, cursor, spans or reason): a variable used in `@(…)`, a function and its calls, a parameter, a class attribute; refused: `import os` (`os`), `from m import x` (`x`), `print`, a cursor on a command word. `tests/e2e/test_lsp.py`: one prepareRename and one rename round trip, and an invalid new name. `docs/xoxo-lsp.md`, "What it does": "Rename: a Python name the file defines, in this file only; not a name from an import or another file." `jedi: false` lists rename too.
 
-### [ ] T31.8 The real carapace and atuin rows run under a temp HOME
+### [x] T31.8 The real carapace and atuin rows run under a temp HOME
 
 - **Concern**: 4 rows fail on this host, in and out of the sandbox: `tests/completion/test_carapace.py::test_real_*` (3) and `tests/e2e/test_pty.py::test_atuin_records_each_input_with_its_status`. `carapace` and `atuin` are mise shims; under the tests' temp HOME mise tries to install them and they answer nothing.
 - **Do**: resolve the binary once, before HOME changes: `mise which NAME` when `shutil.which(NAME)` is a mise shim (a symlink to `mise`), else as is; one helper in `tests/`, used by `REAL` and by the atuin row. `tools/test.py`: mount what the resolved binary needs, if the sandbox hides it.

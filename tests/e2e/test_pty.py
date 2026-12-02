@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from tests.conftest import STATE_VARS
+from tests.real_tools import real_binary
 
 pytestmark = pytest.mark.e2e
 
@@ -60,6 +61,9 @@ def spawn_on_a_pty(cwd: Path, env: dict[str, str]) -> tuple[int, int]:
     finally:
         os.close(slave)
     return pid, master
+
+
+ATUIN = real_binary("atuin")  # at import: before the tests swap HOME (mise shims)
 
 
 def _pty_env(tmp_path: Path) -> tuple[Path, dict[str, str]]:
@@ -207,13 +211,13 @@ def _drive(fd: int, steps: list[bytes], *, drain_after: float = 0.0) -> str:
 def test_atuin_records_each_input_with_its_status(tmp_path: Path) -> None:
     """T13.6, T18.1: with atuin's own xonsh script loaded by the rc file, ``echo one``
     and ``false`` reach the real atuin's database (temp home) with statuses 0 and 1."""
-    import shutil
     import subprocess
 
-    atuin = shutil.which("atuin")
+    atuin = ATUIN
     if atuin is None:
         pytest.skip("atuin is not installed")
     state, env = _pty_env(tmp_path)
+    env["PATH"] = os.pathsep.join([str(Path(atuin).parent), env.get("PATH", "")])
     rc = Path(env["XDG_CONFIG_HOME"]) / "xoxo" / "rc.xo"
     rc.write_text(
         "import shutil\n"
