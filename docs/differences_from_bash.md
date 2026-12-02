@@ -8,17 +8,17 @@ What changes for someone who knows bash, grouped by why. Every line was checked 
 
 Pipes `|` `|&`; `&&` `||` `!` `;` `&`; the redirections `< > >> 2> 2>> &> &>> 2>&1 1>&2 >&2 <<<`; `'…'` literal and `"…"` expanding `$NAME`, `$(…)`, `$?`; `\` escapes; `~`; globs `* ? [ ] **`; `NAME=value cmd`; `( … )` subshells; `{ …; }` groups; `$(…)`; `${ cmd; }` (bash 5.3); `${NAME}`, `${NAME:-default}`; `[ … ]` and `test`; `cmd &`, ^Z; a leading space keeps a line out of history (`HISTCONTROL=ignorespace`).
 
-| bash                                    | xoxo |
-|-----------------------------------------|-------------------------------------------------------|
-| `cd -` prints the directory             | same |
-| `jobs`, `fg`, `bg` and their lines      | same words and `%N`, `%+`, `%-` |
-| command not found: status 127, one line | same |
-| `command NAME`, `command -v`, `-V`      | same words; `-p` is an error |
-| `shopt -s/-u/-q/-p NAME`, `shopt`       | same, over `config`'s booleans; `set -o/+o NAME`, `set -x` |
-| `source script.sh`                      | bash runs it, its environment and functions come back |
-| `{ a; b }`, `{ a; b}`                   | the `;` before `}` is optional: the matching `}` closes |
+| bash                                    | xoxo                                                                                                      |
+|-----------------------------------------|-----------------------------------------------------------------------------------------------------------|
+| `cd -` prints the directory             | same                                                                                                      |
+| `jobs`, `fg`, `bg` and their lines      | same words and `%N`, `%+`, `%-`                                                                           |
+| command not found: status 127, one line | same                                                                                                      |
+| `command NAME`, `command -v`, `-V`      | same words; `-p` is an error                                                                              |
+| `shopt -s/-u/-q/-p NAME`, `shopt`       | same, over `config`'s booleans; `set -o/+o NAME`, `set -x`                                                |
+| `source script.sh`                      | bash runs it, its environment and functions come back                                                     |
+| `{ a; b }`, `{ a; b}`                   | the `;` before `}` is optional: the matching `}` closes                                                   |
 | `[[ -f a && $x == y* ]]`                | same: bash runs it on xoxo's values ([language reference](language_reference.md#conditional-expressions)) |
-| `${ pwd; }/x`                           | same |
+| `${ pwd; }/x`                           | same                                                                                                      |
 
 ## Python owns it
 
@@ -139,22 +139,22 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
 
 Forms that are left out because another one already covers them.
 
-| bash                           | xoxo |
+| bash                           | xoxo                                                                    |
 |--------------------------------|-------------------------------------------------------------------------|
-| `` `cmd` ``                    | `$(cmd)`; backquotes are reserved |
-| `cat <<EOF … EOF`              | `cat <<< """…"""` (triple quotes span lines), or `cmd <\| value` |
-| `$'a\tb'` (C escapes)          | `@("a\tb")`; `"…"` keeps bash's rule (`"\d"` stays two characters) |
+| `` `cmd` ``                    | `$(cmd)`; backquotes are reserved                                       |
+| `cat <<EOF … EOF`              | `cat <<< """…"""` (triple quotes span lines), or `cmd <\| value`        |
+| `$'a\tb'` (C escapes)          | `@("a\tb")`; `"…"` keeps bash's rule (`"\d"` stays two characters)      |
 | `*.@(py\|md)` (extended globs) | none: `*.{py,md}`, a glob per pattern, or `Path.glob`; an error says so |
-| `history`                      | none: atuin, or the file `~/.local/state/xoxo/history` |
-| `!!`, `!$` (history expansion) | none: `!!` is a literal word; Up and atuin recall lines |
+| `history`                      | none: atuin, or the file `~/.local/state/xoxo/history`                  |
+| `!!`, `!$` (history expansion) | none: `!!` is a literal word; Up and atuin recall lines                 |
 
 ## Not built yet
 
-| bash                                    | status |
-|-----------------------------------------|---------------------------------------------------------|
-| `<(cmd)`, `>(cmd)`                      | reserved, "not implemented yet" |
-| `( a; b ) \| c` (a group in a pipeline) | an error in the first version |
-| `nullglob`, `pipefail`                  | planned, as `shopt` names |
+| bash                                    | status                                                |
+|-----------------------------------------|-------------------------------------------------------|
+| `<(cmd)`, `>(cmd)`                      | reserved, "not implemented yet"                       |
+| `( a; b ) \| c` (a group in a pipeline) | an error in the first version                         |
+| `nullglob`, `pipefail`                  | planned, as `shopt` names                             |
 | xoxo as a login shell                   | not recommended; set the terminal's command to `xoxo` |
 
 ## Not bash at all
