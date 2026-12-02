@@ -6,7 +6,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-Unit T31 (aliases, terminal, prompt echo, LSP rename) planned below; T31.1, T31.2 built. The last closed milestone, T30: `git show eb12690:project/TASKS.md`.
+Unit T31 (aliases, terminal, prompt echo, LSP rename) planned below; T31.1–T31.3 built. The last closed milestone, T30: `git show eb12690:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -64,7 +64,7 @@ The PO's six "To do" items of 2026-12-02 (their words: `git show a860320:project
   - a function alias, and `x='ls >'` → unchanged
   - in `test_routes.py`: `c ` with `c='cd'` routes to the directories. `docs/interactive.md`, "What each position offers": the argument line adds "an alias's arguments as those of what it expands to (`ll -⇥` as `ls -l -⇥`)". `-m perf` passes.
 
-### [ ] T31.3 Completion inside `alias NAME='TEXT`
+### [x] T31.3 Completion inside `alias NAME='TEXT`
 
 - **Concern**: `alias ll='ls --col⇥` completes paths for `ll=ls --col`. Decision 174.
 - **Do**:
@@ -100,3 +100,9 @@ The PO's six "To do" items of 2026-12-02 (their words: `git show a860320:project
   - `lsp/python.py`: `rename_spans(shadow, offset, path) -> list[Span] | str`: the source spans to rewrite, or why not. Name at the offset (`_name_at`; none: "no Python name here"). In one jedi job: `script.goto(line, column, follow_imports=False)`; refused when it gives nothing, or a name not in this file (`_is_this_file`: "`x` is defined in another file"; builtins included), or a definition inside an import statement (from `ast.parse(shadow.text)`: the definition's shadow offset inside an `ast.Import` or `ast.ImportFrom`: "`x` comes from an import"). Then `get_references(line, column, scope="file", include_builtins=False)`, each through `_place`; refused when one is not `Here` or its source text is not the name ("a use of `x` is not plain text here"). The spans sorted, without duplicates.
   - `lsp/server.py`: `TEXT_DOCUMENT_PREPARE_RENAME`: the range of the name under the cursor when `rename_spans` gives spans (the one that holds the offset), else None. `TEXT_DOCUMENT_RENAME` with `RenameOptions(prepare_provider=True)`: a new name that is not `str.isidentifier()` or is `keyword.iskeyword` raises `JsonRpcInvalidParams` with the reason; a refusal raises `JsonRpcInvalidRequest` (pygls's `exceptions`) with it; else `WorkspaceEdit(changes={uri: [TextEdit(range, new_name), …]})`. Both `@server.thread()`, no shadow: None.
 - **Done**: `tests/lsp/test_python.py` table (file, cursor, spans or reason): a variable used in `@(…)`, a function and its calls, a parameter, a class attribute; refused: `import os` (`os`), `from m import x` (`x`), `print`, a cursor on a command word. `tests/e2e/test_lsp.py`: one prepareRename and one rename round trip, and an invalid new name. `docs/xoxo-lsp.md`, "What it does": "Rename: a Python name the file defines, in this file only; not a name from an import or another file." `jedi: false` lists rename too.
+
+### [ ] T31.8 The real carapace and atuin rows run under a temp HOME
+
+- **Concern**: 4 rows fail on this host, in and out of the sandbox: `tests/completion/test_carapace.py::test_real_*` (3) and `tests/e2e/test_pty.py::test_atuin_records_each_input_with_its_status`. `carapace` and `atuin` are mise shims; under the tests' temp HOME mise tries to install them and they answer nothing.
+- **Do**: resolve the binary once, before HOME changes: `mise which NAME` when `shutil.which(NAME)` is a mise shim (a symlink to `mise`), else as is; one helper in `tests/`, used by `REAL` and by the atuin row. `tools/test.py`: mount what the resolved binary needs, if the sandbox hides it.
+- **Done**: the 4 rows pass with `.venv/bin/python tools/test.py` and with a bare pytest; a skip (not a failure) when the tool is missing. Delete the "Baseline failures" line of `project/STATUS.md`.

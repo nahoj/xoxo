@@ -107,7 +107,7 @@ The position comes from the text before the cursor, with no guessing and nothing
 - after `|-` before the closer of `$(`, `![`, `!(`
   - capture flags
 - an argument
-  - the command's external completer (carapace), else paths; an alias's arguments as those of what it expands to (`ll -⇥` as `ls -l -⇥`)
+  - the command's external completer (carapace), else paths; an alias's arguments as those of what it expands to (`ll -⇥` as `ls -l -⇥`); inside `alias NAME='TEXT` the text is completed as a command line, with no trailing space (`alias ll='ls --col⇥`)
 - after `$`
   - environment variables
 - Python (after `@ `, `@(`, `|>`, `<|`, in a block)

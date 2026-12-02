@@ -62,6 +62,9 @@ class Engine:
         if not all_names and _is_empty_name(ctx):
             return Completions()
         if isinstance(ctx, CmdArg):
+            alias_text = aliases.inner(ctx, text)
+            if alias_text is not None:
+                return self._inside_alias(ctx, *alias_text, all_names)
             ctx = aliases.expand(ctx, self._sources)
         provider = route(ctx, self._sources)
         if provider is None:
@@ -71,6 +74,24 @@ class Engine:
         ranked = rank(result.candidates, prefix, ordered=result.ordered)
         items = tuple(_completion(candidate, ctx) for candidate in ranked)
         return Completions(items, (result.marker,) if result.marker else ())
+
+    def _inside_alias(
+        self, ctx: CmdArg, typed: str, start: int, all_names: bool
+    ) -> Completions:
+        """The completions of the text of `alias NAME='TEXT`, as a command line of its
+        own (decision 174): each item escaped for the quote, with no trailing space."""
+        inner = Engine(self._sources).complete(typed, len(typed), all_names=all_names)
+        items = tuple(
+            Completion(
+                aliases.escape(item.text, ctx.quote).removesuffix(" "),
+                item.start + start,
+                item.end + start,
+                item.display,
+                item.meta,
+            )
+            for item in inner.items
+        )
+        return Completions(items, inner.markers)
 
     def warm_up(self) -> None:
         """Build the slow indexes in the calling thread: the commands, carapace's list,

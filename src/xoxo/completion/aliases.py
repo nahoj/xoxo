@@ -6,6 +6,7 @@ Only the text of an alias is read, as the completion analyzer reads it: nothing 
 
 import dataclasses
 import functools
+import re
 import threading
 
 from xoxo.completion.analyze import Analyzer
@@ -57,6 +58,30 @@ def expand(ctx: CmdArg, sources: Sources) -> CmdArg:
             break
         position += run[-1][1]
     return dataclasses.replace(ctx, argv=tuple(argv))
+
+
+def inner(ctx: CmdArg, text: str) -> tuple[str, int] | None:
+    """The alias text typed so far and its offset in the buffer ``text``, when the word
+    is `NAME='TEXT` or `NAME="TEXT` of an `alias` command and the buffer reads the text
+    as typed (no escape, no `$`); else None."""
+    if ctx.argv[0].value != "alias" or ctx.index < 1 or ctx.value_start <= 0:
+        return None
+    if ctx.quote not in ("'", '"') or ctx.brace_head is not None or ctx.glob:
+        return None
+    if ctx.raw:
+        return None
+    typed = ctx.prefix[ctx.value_start :]
+    start = ctx.span.end - len(typed)
+    if start < 1 or text[start : ctx.span.end] != typed or text[start - 1] != ctx.quote:
+        return None
+    return typed, start
+
+
+def escape(text: str, quote: str) -> str:
+    """``text`` as it is written inside ``quote`` (`'` or `"`)."""
+    if quote == "'":
+        return text.replace("'", "'\\''")
+    return re.sub(r"([\\\"$`])", r"\\\1", text)
 
 
 def _chains(run: list[tuple[str, int]]) -> bool:

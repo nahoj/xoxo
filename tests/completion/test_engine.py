@@ -339,3 +339,40 @@ def test_a_command_name_with_a_slash_is_a_path(
     (tmp_path / "sub" / "tool").chmod(0o755)
     (tmp_path / "sub" / "notes").write_text("")
     assert complete(text, cwd=str(tmp_path)) == expected
+
+
+# --- inside `alias NAME='TEXT` (decision 174) ------------------------------------------
+
+
+@pytest.fixture
+def fake_ls_options(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(carapace, "commands", lambda _s: frozenset({"ls"}))
+    monkeypatch.setattr(
+        routes,
+        "CARAPACE",
+        lambda ctx, _s: ProviderResult(
+            (Candidate("--color", "flag", nospace=True), Candidate("-l", "flag"))
+        ),
+    )
+
+
+ALIAS_ROWS = [
+    ("alias ll='ls -", [("--color", 13, 14), ("-l", 13, 14)]),
+    ('alias ll="ls -', [("--color", 13, 14), ("-l", 13, 14)]),
+    ("alias ll='ls --col", [("--color", 13, 18)]),
+    ("alias ll='gi", [("gist", 10, 12), ("git", 10, 12)]),
+    ("alias x='cd .. && gi", [("gist", 18, 20), ("git", 18, 20)]),
+    ('alias ll="ls $HOME/', []),  # as today: not read as a command line
+]
+
+
+@pytest.mark.usefixtures("fake_ls_options")
+@pytest.mark.parametrize(("text", "expected"), ALIAS_ROWS)
+def test_inside_an_alias_text(text: str, expected: list[tuple[str, int, int]]) -> None:
+    assert complete(text) == expected
+
+
+def test_a_file_name_is_escaped_for_the_alias_quote(tmp_path: Path) -> None:
+    (tmp_path / "it's").write_text("")
+    assert complete("alias x='cat it", cwd=str(tmp_path)) == [("it\\'\\''s", 13, 15)]
+    assert complete('alias x="cat it', cwd=str(tmp_path)) == [("it\\\\'s", 13, 15)]
