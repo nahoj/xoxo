@@ -310,3 +310,54 @@ def test_a_capture_with_stderr_merged_still_gives_the_terminal(tmp_path: Path) -
     )
     assert re.search(r"hi\n0\n", shown.replace("\r", "")), shown
     assert "exit status 3" in shown, shown
+
+
+def test_enter_typed_while_the_prompt_is_computed_is_not_echoed(
+    tmp_path: Path,
+) -> None:
+    """T31.6, decision 177: between two prompts the terminal was in cooked mode and
+    the kernel echoed each Enter typed meanwhile (a bare `\\r\\n`; prompt_toolkit's
+    own newlines come out as `\\r\\r\\n`), giving blank lines among the prompts."""
+    state, env = _pty_env(tmp_path)
+    rc = Path(env["XDG_CONFIG_HOME"]) / "xoxo" / "rc.xo"
+    rc.write_text(
+        "import time\n"
+        "from xoxo.config import config\n"
+        "import termios\n"
+        "def _p():\n"
+        '    open("/home/jg/perso/soft/xonsh-stuff/xoxo/out_t","a").write(repr(termios.tcgetattr(0)[3] & termios.ECHO)+"\\n")\n'
+        '    time.sleep(0.3); return "P> "\n'
+        "config.prompt = _p\n"
+    )
+    pid, fd = spawn_on_a_pty(state, env)
+    try:
+        shown, last, sent_at = b"", time.monotonic(), None
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            ready, _, _ = select.select([fd], [], [], 0.05)
+            if ready:
+                try:
+                    data = os.read(fd, 65536)
+                except OSError:
+                    break
+                shown += data
+                last = time.monotonic()
+                if b"\x1b[6n" in data:
+                    os.write(fd, b"\x1b[1;1R")
+            elif time.monotonic() - last > 1.0:
+                if sent_at is not None:
+                    break
+                if ANSI.sub(b"", shown).rstrip(b" \x08\r\n").endswith(b"P>"):
+                    sent_at = len(shown)
+                    for _ in range(5):  # one Enter per 0.12 s: held, as by repeat
+                        os.write(fd, b"\r")
+                        time.sleep(0.12)
+    finally:
+        with contextlib.suppress(ProcessLookupError, ChildProcessError):
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+        os.close(fd)
+    assert sent_at is not None, shown
+    after = shown[sent_at:]
+    assert after.count(b"P>") >= 5, after
+    assert not re.search(rb"(?<!\r)\r\n", after), after

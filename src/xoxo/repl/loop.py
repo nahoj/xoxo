@@ -1,8 +1,11 @@
 """The interactive input loop."""
 
+import contextlib
 import os
 import sys
+import termios
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +54,29 @@ def is_private(text: str) -> bool:
     """An input that starts with a space or a tab is kept out of the history, as
     bash's ``HISTCONTROL=ignorespace`` does."""
     return text[:1].isspace()
+
+
+@contextlib.contextmanager
+def _no_echo() -> Iterator[None]:
+    """ECHO off on the terminal while the prompt is computed (decision 177): between
+    two prompts it is in cooked mode, and the kernel would echo each Enter typed
+    meanwhile. TCSANOW, never TCSAFLUSH, which drops typeahead. A no-op when stdin is
+    not a terminal or the attributes cannot be read or set."""
+    saved = None
+    try:
+        if sys.stdin.isatty():
+            saved = termios.tcgetattr(0)
+            changed = list(saved)
+            changed[3] &= ~termios.ECHO
+            termios.tcsetattr(0, termios.TCSANOW, changed)
+    except (termios.error, OSError, ValueError):
+        saved = None
+    try:
+        yield
+    finally:
+        if saved is not None:
+            with contextlib.suppress(termios.error, OSError):
+                termios.tcsetattr(0, termios.TCSANOW, saved)
 
 
 class _PrivateAwareHistory(InMemoryHistory):
@@ -239,20 +265,24 @@ class Repl:
         """One prompt. On a terminal, xterm's modifyOtherKeys (level 1) is on while it
         reads, so that Shift+Enter is told from Enter, and off again after, also on
         ^C, ^D and errors: commands run without it (as xonsh does)."""
-        if self._known is not None:  # the warm-up is done: new aliases, a new $PATH
-            self._refresh_known()
+        with _no_echo():  # keys typed meanwhile are read by the prompt, not echoed
+            if self._known is not None:  # the warm-up is done: new aliases, a new $PATH
+                self._refresh_known()
+            message = prompt_text(self.session, self._prompt_state)
+            rprompt = (
+                right_prompt_text(self.session, self._right_prompt_state)
+                if config.right_prompt != ""
+                else None
+            )
         output = self.prompt.output
         enabled = _is_terminal(output)
         if enabled:
             output.write_raw(MODIFY_OTHER_KEYS_ON)
             output.flush()
         try:
-            message = prompt_text(self.session, self._prompt_state)
             extra: dict[str, Any] = {}
-            if config.right_prompt != "":  # else `config.prompt_toolkit` may set it
-                extra["rprompt"] = right_prompt_text(
-                    self.session, self._right_prompt_state
-                )
+            if rprompt is not None:  # else `config.prompt_toolkit` may set it
+                extra["rprompt"] = rprompt
             return self.prompt.prompt(message, pre_run=self._warm_up, **extra)
         finally:
             if enabled:

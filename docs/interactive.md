@@ -6,7 +6,7 @@ What the prompt does. The keys are in [keys.md](keys.md), the settings in [confi
 
 ### The prompt text
 
-The default prompt is `xoxo$ `. `config.prompt` is a string, or a function that returns text (ANSI escapes allowed); commands the function runs do not change `$?`.
+The default prompt is `xoxo$ `. `config.prompt` is a string, or a function that returns text (ANSI escapes allowed); commands the function runs do not change `$?`. Keys typed while the prompt is computed are not echoed; the next prompt reads them.
 
     from xoxo.config import config
     config.prompt = lambda: $(starship prompt --status=@($?.returncode))

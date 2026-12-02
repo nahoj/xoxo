@@ -1,6 +1,6 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-Unit T31 planned in TASKS.md from the six "To do" items: seven one-session tasks; T31.1–T31.5 built.
+Unit T31 planned in TASKS.md from the six "To do" items: seven one-session tasks; T31.1–T31.6 built.
 
 - 5 new decisions: 174–178. No question for the PO.
 - Item 2 (trailing blank) was decided in 159 and built, but its chain differs from bash (`e e ll`, `e x ll`): T31.1 fixed it (no new decision).

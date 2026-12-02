@@ -6,7 +6,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-Unit T31 (aliases, terminal, prompt echo, LSP rename) planned below; T31.1–T31.5 built. The last closed milestone, T30: `git show eb12690:project/TASKS.md`.
+Unit T31 (aliases, terminal, prompt echo, LSP rename) planned below; T31.1–T31.6 built. The last closed milestone, T30: `git show eb12690:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -87,7 +87,7 @@ The PO's six "To do" items of 2026-12-02 (their words: `git show a860320:project
   - `runtime/streams.py` `destination`: when `redirects` is not empty and `THREADED.get()` is set, raise `AliasError` before any `dup`: "NAME runs in a thread (a stage of a pipeline, `!(…)` or `&`): it cannot capture or redirect a group", then "hint: run it alone: `$(NAME …) |$ …`". `_Guarded` reports it as any exception (status 1).
 - **Done**: `tests/cases/aliases.xo` (or an interpreter table if the case format cannot define functions): `h | tr a-z A-Z` and `g | tr a-z A-Z` above give status 1 and the message on stderr; a function alias that runs `$[echo x]` in a pipeline too; one that runs `echo x > /dev/null` then `print("kept")` in a pipeline gives `KEPT`; `$(g) |$ tr a-z A-Z` gives `GOT 'HI'`. `docs/language_reference.md`, Function aliases: the wrong sentence becomes "The commands it runs write to the stage's streams. A capture or a redirected group inside it is an error: run it alone (`$(f a) |$ tr a-z A-Z`)." `docs/differences_from_xonsh.toml`, row "function aliases": the same in `xoxo`, `decisions = [137, 176]`; run `tools/gen_docs.py`.
 
-### [ ] T31.6 No echo while the prompt is computed
+### [x] T31.6 No echo while the prompt is computed
 
 - **Concern**: held Enter under Starship gives blank lines among prompts: between two prompts the terminal is in cooked mode, so the kernel echoes each Enter typed while the next prompt is computed (about 100 ms with Starship). Judged clean and bounded (decision 177): only the REPL's prompt computation changes; the PO's "repeat the last prompt" was not built (Enter would no longer refresh the prompt).
 - **Do**: `repl/loop.py`: a context manager `_no_echo()`: when `sys.stdin.isatty()`, `termios.tcgetattr(0)`, clear `ECHO` in the local flags, `tcsetattr(0, TCSANOW, …)` (never `TCSAFLUSH`: it drops typeahead); restore the saved attributes with `TCSANOW` at exit, also on an exception; a `termios.error` or `OSError` makes it a no-op. In `_read`, `_refresh_known()`, `prompt_text(…)` and `right_prompt_text(…)` run under it, and the attributes are restored before `self.prompt.prompt(…)` (prompt_toolkit restores at its exit the attributes it found: entered with ECHO off, commands would run without echo). Nothing else runs under it.
