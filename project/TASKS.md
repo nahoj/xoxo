@@ -6,7 +6,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-Unit T31 (aliases, terminal, prompt echo, LSP rename) planned below; T31.1–T31.3 built. The last closed milestone, T30: `git show eb12690:project/TASKS.md`.
+Unit T31 (aliases, terminal, prompt echo, LSP rename) planned below; T31.1–T31.4 built. The last closed milestone, T30: `git show eb12690:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -72,7 +72,7 @@ The PO's six "To do" items of 2026-12-02 (their words: `git show a860320:project
   - `engine._complete`: when `inner` gives `(t, start)`, complete `t` as a buffer of its own (a fresh `Analyzer`, not the shared cache: the same steps, T31.2 included), then shift each item's `start` and `end` by `start`, escape its text for the quote (`'…'`: `'` → `'\''`; `"…"`: a backslash before `\`, `"`, `$`, `` ` ``) and drop one trailing space. Its markers are kept.
 - **Done**: rows in `tests/completion/test_engine.py` (fake carapace and sources): `alias ll='ls -` gives `ls`'s options with no trailing space; `alias ll='gi` gives `git`; `alias x='cd .. && l` gives commands; `alias ll="ls -` as `'…'`; a file `it's` in `'…'` is inserted escaped; `alias ll="ls $HOME/` is completed as today. `docs/interactive.md`: one sentence and the example `alias ll='ls --col⇥`. `-m perf` passes.
 
-### [ ] T31.4 The terminal through `/dev/tty`
+### [x] T31.4 The terminal through `/dev/tty`
 
 - **Concern**: xonsh gives the terminal with `tcsetpgrp(FD_STDERR, …)` (`xonsh.procs.jobs.give_terminal_to`, called as `xj.give_terminal_to` from `procs/pipelines.py` and by name in `jobs.py`). In `$(… |-e)` or `![… |-e]` fd 2 is the capture's file, the call fails with ENOTTY, which xonsh ignores: `![bash -ic 'echo hi' |-e]` ends with status 148 (bash stops itself), as does a `source-bash` function or `;` alias in such a capture (decision 145). Decision 175.
 - **Do**: in the seam, beside the other job glue (`runtime/xonsh_jobtable.py`), `install_terminal_fd()` called by `XonshBackend.setup_interactive` after `_setup_controlling_terminal()`: open `/dev/tty` (`O_RDWR | O_NOCTTY | O_CLOEXEC`); on `OSError`, `os.dup(2)` when `os.isatty(2)`; else return and leave xonsh's function. Then set `xonsh.procs.jobs.give_terminal_to` to xoxo's copy of xonsh's POSIX body (same signals blocked, same errnos 22, 25, 13 and `ProcessLookupError` giving False) on that fd. The fd stays open for the process. A comment says why (decision 175).

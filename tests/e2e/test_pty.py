@@ -296,3 +296,17 @@ def test_a_function_alias_alone_has_the_terminal(tmp_path: Path) -> None:
             os.waitpid(pid, 0)
         os.close(fd)
     assert "is-a-tty" in shown.replace("tty\n", "", 1)
+
+
+def test_a_capture_with_stderr_merged_still_gives_the_terminal(tmp_path: Path) -> None:
+    """T31.4, decision 175: `|-e` makes fd 2 a file, so xonsh's tcsetpgrp failed and
+    `bash -ic` stopped itself (status 148)."""
+    shown = _typed(
+        tmp_path,
+        [
+            b"print(![bash -ic 'echo hi' |-e].returncode)\r",
+            b"x = $(bash -ic 'exit 3' |-e)\r",
+        ],
+    )
+    assert re.search(r"hi\n0\n", shown.replace("\r", "")), shown
+    assert "exit status 3" in shown, shown

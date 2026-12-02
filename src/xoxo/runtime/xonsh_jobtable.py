@@ -5,6 +5,7 @@ builtins (`jobs`, `fg`, `bg`, in ``xonsh_builtins``). Reserved to those two.
 """
 
 import functools
+import os
 import shlex
 import signal
 import threading
@@ -64,6 +65,39 @@ def install_locked_waitpid() -> None:
 
     proc_untraced_waitpid.xoxo_wrapped = True  # type: ignore[attr-defined]
     xonsh_jobs.proc_untraced_waitpid = proc_untraced_waitpid
+
+
+# xonsh gives the terminal with `tcsetpgrp(FD_STDERR, ...)`. In `$(... |-e)` or
+# `![... |-e]` fd 2 is the capture's file: the call fails with ENOTTY, which xonsh
+# ignores, and a child such as `bash -ic` stops itself (status 148). xoxo uses a
+# descriptor of its own, as bash's `shell_tty` (decision 175).
+def install_terminal_fd() -> None:
+    try:
+        fd = os.open("/dev/tty", os.O_RDWR | os.O_NOCTTY | os.O_CLOEXEC)
+    except OSError:
+        if not os.isatty(2):
+            return
+        fd = os.dup(2)
+        os.set_inheritable(fd, False)
+    block = (signal.SIGTTOU, signal.SIGTTIN, signal.SIGTSTP, signal.SIGCHLD)
+
+    def give_terminal_to(pgid: int | None) -> bool:
+        if pgid is None:
+            return False
+        old = signal.pthread_sigmask(signal.SIG_BLOCK, block)
+        try:
+            os.tcsetpgrp(fd, pgid)
+            return True
+        except ProcessLookupError:
+            return False
+        except OSError as e:
+            if e.errno in (22, 25, 13):  # as xonsh: nothing to give, no tty, denied
+                return False
+            raise
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, old)
+
+    xonsh_jobs.give_terminal_to = give_terminal_to
 
 
 def status(code: int | None) -> int:
