@@ -15,6 +15,7 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
+from xoxo.runtime.aliases import THREADED, AliasError
 from xoxo.runtime.convert import decode
 from xoxo.runtime.types import Redirect, RedirectError
 
@@ -101,8 +102,16 @@ def destination(redirects: Sequence[Redirect]) -> Iterator[None]:
     Children started inside inherit the swapped descriptors and so do ``print``,
     callable aliases and ``os.system`` (E4). Python's buffers are flushed at both ends;
     each fd is saved once and restored to what it was before, in reverse order, also
-    when the body raises. A target that cannot be opened is a ``RedirectError``.
+    when the body raises. A target that cannot be opened is a ``RedirectError``. In a
+    function alias that runs in xonsh's thread a swap is an ``AliasError`` (decision
+    176): the descriptors are the process's, not the thread's.
     """
+    if redirects and (name := THREADED.get()) is not None:
+        raise AliasError(
+            f"{name} runs in a thread (a stage of a pipeline, `!(…)` or `&`): "
+            "it cannot capture or redirect a group\n"
+            f"hint: run it alone: `$({name} …) |$ …`"
+        )
     flush_std()
     saved: dict[int, int] = {}
     try:

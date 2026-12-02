@@ -6,7 +6,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-Unit T31 (aliases, terminal, prompt echo, LSP rename) planned below; T31.1–T31.4 built. The last closed milestone, T30: `git show eb12690:project/TASKS.md`.
+Unit T31 (aliases, terminal, prompt echo, LSP rename) planned below; T31.1–T31.5 built. The last closed milestone, T30: `git show eb12690:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -78,7 +78,7 @@ The PO's six "To do" items of 2026-12-02 (their words: `git show a860320:project
 - **Do**: in the seam, beside the other job glue (`runtime/xonsh_jobtable.py`), `install_terminal_fd()` called by `XonshBackend.setup_interactive` after `_setup_controlling_terminal()`: open `/dev/tty` (`O_RDWR | O_NOCTTY | O_CLOEXEC`); on `OSError`, `os.dup(2)` when `os.isatty(2)`; else return and leave xonsh's function. Then set `xonsh.procs.jobs.give_terminal_to` to xoxo's copy of xonsh's POSIX body (same signals blocked, same errnos 22, 25, 13 and `ProcessLookupError` giving False) on that fd. The fd stays open for the process. A comment says why (decision 175).
 - **Done**: `tests/e2e/test_pty.py`: `print(![bash -ic 'echo hi' |-e].returncode)` prints `hi` then `0` (148 before; check the row fails without the change), and `x = $(bash -ic 'exit 3' |-e)` gives a `CommandError` with status 3, not 148. The full suite passes.
 
-### [ ] T31.5 A capture inside a threaded function alias is an error
+### [x] T31.5 A capture inside a threaded function alias is an error
 
 - **Concern**: in xonsh's thread (a function alias in a pipeline, `!(…)` or `&`: decision 137) xoxo's descriptor swap (`runtime.streams.destination`) is process-wide and races with the pipeline, and xonsh tees the thread's commands to the stage's stream. Probed: with `def _g(args): x = $(echo hi); print("got", repr(x))`, `$(g | tr a-z A-Z)` gives `"HI\nGOT ''"`; with `def _h(args): $ { echo seen; } > /dev/null; print("kept")`, 20 runs of `$(h | tr a-z A-Z)` gave `'SEEN\nKEPT'` 13 times and `''` 7. `docs/language_reference.md` ("The commands it runs inherit the shell's streams, not the stage's") disagrees with the probe: they reach the stage's stdout. Decision 176.
 - **Do**:
@@ -106,3 +106,5 @@ The PO's six "To do" items of 2026-12-02 (their words: `git show a860320:project
 - **Concern**: 4 rows fail on this host, in and out of the sandbox: `tests/completion/test_carapace.py::test_real_*` (3) and `tests/e2e/test_pty.py::test_atuin_records_each_input_with_its_status`. `carapace` and `atuin` are mise shims; under the tests' temp HOME mise tries to install them and they answer nothing.
 - **Do**: resolve the binary once, before HOME changes: `mise which NAME` when `shutil.which(NAME)` is a mise shim (a symlink to `mise`), else as is; one helper in `tests/`, used by `REAL` and by the atuin row. `tools/test.py`: mount what the resolved binary needs, if the sandbox hides it.
 - **Done**: the 4 rows pass with `.venv/bin/python tools/test.py` and with a bare pytest; a skip (not a failure) when the tool is missing. Delete the "Baseline failures" line of `project/STATUS.md`.
+
+### [ ] T31.9

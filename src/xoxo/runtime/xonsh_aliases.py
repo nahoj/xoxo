@@ -21,6 +21,7 @@ from xonsh.procs.proxies import parse_proxy_return
 
 from xoxo.runtime.aliases import (
     RUNNING,
+    THREADED,
     FunctionAlias,
     TextAlias,
     Unaliased,
@@ -153,6 +154,7 @@ class _Guarded(FuncAlias):  # type: ignore[misc]
         # This thread starts with no running alias: say which one runs, so that its own
         # name inside it is no alias (as on the main thread).
         token = RUNNING.set(RUNNING.get() | {self.name})
+        threaded = THREADED.set(self.name)
         try:
             return super().__call__(
                 args,
@@ -170,6 +172,7 @@ class _Guarded(FuncAlias):  # type: ignore[misc]
             self._report(exc, stderr or sys.stderr)
             return exc.result.returncode if isinstance(exc, CommandError) else 1
         finally:
+            THREADED.reset(threaded)
             RUNNING.reset(token)
 
 

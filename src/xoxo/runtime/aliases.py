@@ -16,6 +16,7 @@ from xoxo.runtime.types import Command, ExpansionError, Redirect, Result
 
 __all__ = [
     "RUNNING",
+    "THREADED",
     "AliasError",
     "FunctionAlias",
     "Group",
@@ -36,6 +37,11 @@ MAX_EXPANSIONS = 100
 RUNNING: ContextVar[frozenset[str]] = ContextVar(
     "xoxo_running_aliases", default=frozenset()
 )
+
+# The name of the function alias that runs in xonsh's thread (a stage of a pipeline,
+# `!(…)`, `&`: decision 137), None elsewhere. Descriptors 0-2 are process-wide, so no
+# swap may happen there (decision 176).
+THREADED: ContextVar[str | None] = ContextVar("xoxo_threaded_alias", default=None)
 
 
 class AliasError(ExpansionError):
