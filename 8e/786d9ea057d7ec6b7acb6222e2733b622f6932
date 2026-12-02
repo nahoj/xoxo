@@ -1,0 +1,14 @@
+docs/differences_from_bash.md
+  h_37cf0ca79efab3 11-19,21,142,144-146,148-149,153-157
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8e786d9ea057d7ec6b7acb6222e2733b622f6932",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
