@@ -220,7 +220,9 @@ def _expand(
     steps: list[int],
     *,
     whole: bool,
+    done: int = 0,
 ) -> tuple[list[Command], list[Join]] | Group:
+    """``done``: how many words at the end of ``cmd`` went through a chain already."""
     name = cmd.argv[0]
     alias = lookup(name)
     if name in expanded or name in blocked:
@@ -240,7 +242,8 @@ def _expand(
             f"{name} ({alias.text}) needs a command after it: `{name} CMD …`"
         )
     if alias.chains:
-        args = _chain(args, lookup, blocked | seen, steps)
+        args = _chain(args, lookup, blocked, steps, done)
+        done = len(args)
     if alias.kind == "list":
         return _list_alias(alias, cmd, args, whole=whole)
     built, built_joins = alias.build(args)
@@ -253,7 +256,15 @@ def _expand(
         merged = Command(part.argv, redirects, env)
         if index:
             out_joins.append(built_joins[index - 1])
-        sub = _expand(merged, lookup, blocked, seen, steps, whole=whole and last == 0)
+        sub = _expand(
+            merged,
+            lookup,
+            blocked,
+            seen,
+            steps,
+            whole=whole and last == 0,
+            done=done if index == last else 0,
+        )
         if isinstance(sub, Group):
             return sub
         out_cmds.extend(sub[0])
@@ -274,20 +285,53 @@ def _chain(
     lookup: Callable[[str], TextAlias | FunctionAlias | None],
     blocked: frozenset[str],
     steps: list[int],
+    done: int,
 ) -> list[str]:
-    """``args`` with their first word expanded as an alias, after an alias whose text
-    ends in a blank (bash's rule). Only an alias of words is expanded there: one
-    command with no redirections and no `NAME=value` (the words stand as arguments); its
-    first word is looked up again, as a command's is."""
-    while args and args[0] not in blocked:
-        alias = lookup(args[0])
-        if not isinstance(alias, TextAlias) or alias.kind != "command" or alias.open:
+    """``args`` with the words that bash's trailing blank reaches expanded: the first
+    one, then the one after each replacement whose alias chains again. The last
+    ``done`` words went through a chain already and are left alone."""
+    out = list(args)
+    limit = len(out) - done
+    index = 0
+    while index < limit:
+        found = _replacement(out[index], lookup, blocked, steps)
+        if found is None:
             break
-        _count(args[0], steps)
-        built, _ = alias.build(args[1:])
-        (part,) = built
-        if part.redirects or part.env:
+        words, chains = found
+        out[index : index + 1] = words
+        limit += len(words) - 1
+        index += len(words)
+        if not chains:
             break
-        blocked |= {args[0]}
-        args = list(part.argv)
-    return args
+    return out
+
+
+def _replacement(
+    word: str,
+    lookup: Callable[[str], TextAlias | FunctionAlias | None],
+    blocked: frozenset[str],
+    steps: list[int],
+) -> tuple[list[str], bool] | None:
+    """The words that replace ``word`` as an argument, and whether the next word is
+    looked up too, or None when it is not expanded. Only an alias of words is: one
+    command with no redirections and no `NAME=value` (the words stand as arguments);
+    its first word is looked up again as a command's is, with ``word`` blocked. The
+    replacement chains when the alias's text ends in a blank, or is that first word
+    alone and the alias it names chains."""
+    if word in blocked:
+        return None
+    alias = lookup(word)
+    if not isinstance(alias, TextAlias) or alias.kind != "command" or alias.open:
+        return None
+    _count(word, steps)
+    built, _ = alias.build([])
+    (part,) = built
+    if part.redirects or part.env:
+        return None
+    words = list(part.argv)
+    chains = alias.chains
+    inner = _replacement(words[0], lookup, blocked | {word}, steps)
+    if inner is not None:
+        words[:1] = inner[0]
+        chains = chains or (len(part.argv) == 1 and inner[1])
+    return words, chains

@@ -179,6 +179,87 @@ def test_after_a_trailing_blank_an_alias_with_a_redirection_is_not_expanded() ->
     assert cmds == [Command(("sudo", "ll"))]
 
 
+def blank_alias(name: str, text: str) -> TextAlias:
+    return word_alias(name, text.split(), text + " ")
+
+
+# bash 5's answers, probed (T31.1): the walk goes word by word, not first word by first
+CHAIN_ROWS = [
+    pytest.param(
+        ("e", "e", "ll"),
+        [blank_alias("e", "echo"), command_alias("ll", "ls -l")],
+        ("echo", "echo", "ls", "-l"),
+        id="a name expanded earlier is expanded again",
+    ),
+    pytest.param(
+        ("sudo", "sudo", "ll"),
+        [blank_alias("sudo", "sudo"), command_alias("ll", "ls -l")],
+        ("sudo", "sudo", "ls", "-l"),
+        id="sudo sudo ll",
+    ),
+    pytest.param(
+        ("e", "x", "ll"),
+        [
+            blank_alias("e", "echo"),
+            blank_alias("x", "echo X"),
+            command_alias("ll", "ls -l"),
+        ],
+        ("echo", "echo", "X", "ls", "-l"),
+        id="the word after a replacement that chains",
+    ),
+    pytest.param(
+        ("t", "ll"),
+        [
+            blank_alias("t", "s"),
+            command_alias("s", "echo S"),
+            command_alias("ll", "ls -l"),
+        ],
+        ("echo", "S", "ls", "-l"),
+        id="a chain through an alias that does not chain",
+    ),
+    pytest.param(
+        ("w", "ll"),
+        [
+            command_alias("w", "u f"),
+            blank_alias("u", "echo"),
+            command_alias("f", "foo"),
+            command_alias("ll", "ls -l"),
+        ],
+        ("echo", "foo", "ll"),
+        id="the word after u's argument is not reached",
+    ),
+    pytest.param(
+        ("v", "ll"),
+        [
+            blank_alias("v", "u"),
+            command_alias("u", "echo"),
+            command_alias("ls", "ls --color"),
+            command_alias("ll", "ls -l"),
+        ],
+        ("echo", "ls", "--color", "-l"),
+        id="a word is expanded once",
+    ),
+    pytest.param(
+        ("e", "s", "ll"),
+        [
+            blank_alias("e", "echo"),
+            command_alias("s", "echo S"),
+            command_alias("ll", "ls -l"),
+        ],
+        ("echo", "echo", "S", "ll"),
+        id="no blank, no chain",
+    ),
+]
+
+
+@pytest.mark.parametrize(("argv", "aliases", "expected"), CHAIN_ROWS)
+def test_a_trailing_blank_chains_as_in_bash(
+    argv: tuple[str, ...], aliases: list[TextAlias], expected: tuple[str, ...]
+) -> None:
+    cmds, _ = one(Command(argv), *aliases)
+    assert tuple(cmds[0].argv) == expected
+
+
 def test_a_chain_of_more_than_a_hundred_expansions_is_an_error() -> None:
     aliases = [command_alias(f"a{i}", f"a{i + 1}") for i in range(150)]
     with pytest.raises(AliasError, match="too many"):

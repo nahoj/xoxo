@@ -6,7 +6,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-Unit T31 (aliases, terminal, prompt echo, LSP rename) planned below; nothing built. The last closed milestone, T30: `git show eb12690:project/TASKS.md`.
+Unit T31 (aliases, terminal, prompt echo, LSP rename) planned below; T31.1 built. The last closed milestone, T30: `git show eb12690:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -31,7 +31,7 @@ Unit T31 (aliases, terminal, prompt echo, LSP rename) planned below; nothing bui
 
 The PO's six "To do" items of 2026-12-02 (their words: `git show a860320:project/TASKS.md`). Decisions 174–178 hold the choices; nothing waits for the PO. The tasks are independent; T31.3 comes after T31.2 (same module). Each is one session.
 
-### [ ] T31.1 A trailing blank chains as in bash
+### [x] T31.1 A trailing blank chains as in bash
 
 - **Concern**: decision 159's trailing blank is built but its chain is not bash's. `_chain` (`runtime/aliases.py`) skips a name already expanded in the command, and after expanding the next word it looks up the first word of that word's replacement instead of the word after it. Probed (`alias e='echo '; alias x='echo X '; alias ll='ls -l'`): xoxo `e e ll` prints `e ll`, `e x ll` prints `echo X ll`. bash 5:
   - `e e ll` → `echo ls -l`; `sudo sudo ll` (`alias sudo='sudo '`) runs `sudo sudo ls -l`

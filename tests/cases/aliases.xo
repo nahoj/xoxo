@@ -359,3 +359,16 @@ aliases["f"] = f
 aliases["g"] = "f 1"
 g 2
 #> ['1', '2']
+
+# a trailing blank chains as in bash (T31.1)
+alias e='echo '; alias lx='ls-l'
+e e lx
+#> echo ls-l
+
+alias e='echo '; alias x='echo X '; alias lx='ls-l'
+e x lx
+#> echo X ls-l
+
+alias t='s '; alias s='echo S'; alias lx='ls-l'
+t lx
+#> S ls-l

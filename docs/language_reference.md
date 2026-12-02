@@ -491,7 +491,7 @@ A string alias (`aliases["ll"] = "ls -la"`, or `alias ll='ls -la'`) is xoxo U te
   - it is a whole pipeline, like a group: as a stage of a pipeline, in `!(…)` or with `&` it is an error (bash reads its text into the pipeline)
   - a list whose last command is a group takes no words
 
-A text may also end in an operator that needs a command (`|`, `|&`, `&&`, `||`, `;`): the command's words are then that command, looked up as an alias again (`alias x='cd .. &&'`: `x ls` is `cd .. && ls`; `x` alone is an error). A text that ends in a blank (`alias sudo='sudo '`) makes the next word an alias too, as in bash, when that alias is words only (no redirection, no `NAME=value`).
+A text may also end in an operator that needs a command (`|`, `|&`, `&&`, `||`, `;`): the command's words are then that command, looked up as an alias again (`alias x='cd .. &&'`: `x ls` is `cd .. && ls`; `x` alone is an error). A text that ends in a blank (`alias sudo='sudo '`) makes the next word an alias too, and so on while the replacement ends in a blank (`sudo sudo ll`), as in bash, when that alias is words only (no redirection, no `NAME=value`).
 
 Otherwise the words of a command are appended (bash's rule); there is no `$args`. After a replacement, the first word of each new command is looked up again, except the names already expanded on the way (`alias ls='ls --color'` runs the program `ls`); while an alias's body runs, its own name is no alias for the commands inside it.
 
