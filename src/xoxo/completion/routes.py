@@ -4,7 +4,8 @@ One provider per context, chosen from the text alone, so there is no order to ge
 wrong. An argument goes to the first that applies: the directories of a builtin (`cd`,
 `pushd`), the paths for a word carapace cannot read as typed, carapace for the commands
 it has a completer for (it answers files too), the paths. A command name is never
-rewritten to choose the route: an alias is routed as itself.
+rewritten to choose the route. An alias's arguments are routed by what it expands to
+(``completion.aliases``, before ``route``).
 """
 
 from collections.abc import Callable

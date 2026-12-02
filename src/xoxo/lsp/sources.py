@@ -157,6 +157,9 @@ class EditorSources:
     def child_env(self) -> Mapping[str, str]:
         return dict(self._environ)
 
+    def alias_text(self, name: str) -> str | None:
+        return None  # the editor has no rc
+
 
 def root_for(uri: str, folders: Iterable[str]) -> str | None:
     """The directory to complete in for the document ``uri``: the workspace folder that

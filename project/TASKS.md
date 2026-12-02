@@ -6,7 +6,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-Unit T31 (aliases, terminal, prompt echo, LSP rename) planned below; T31.1 built. The last closed milestone, T30: `git show eb12690:project/TASKS.md`.
+Unit T31 (aliases, terminal, prompt echo, LSP rename) planned below; T31.1, T31.2 built. The last closed milestone, T30: `git show eb12690:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -45,7 +45,7 @@ The PO's six "To do" items of 2026-12-02 (their words: `git show a860320:project
   - `_count` still counts every expansion (100 at most).
 - **Done**: `tests/runtime/test_aliases.py`: one row per bash probe above (fake lookup, as the three trailing-blank tests); the existing rows pass. `tests/cases/aliases.xo`: `e e ll`, `e x ll` and `t ll` with `echo` aliases and their outputs. `docs/language_reference.md`, Aliases: the trailing-blank sentence gains "and so on (`sudo sudo ll`)".
 
-### [ ] T31.2 Completion of an alias's arguments
+### [x] T31.2 Completion of an alias's arguments
 
 - **Concern**: `ll -⇥` asks carapace about `ll`, which it does not know (`routes.arg_route`: "an alias is routed as itself"). Backlog item "expanding a command alias for carapace". Decision 174.
 - **Do**:

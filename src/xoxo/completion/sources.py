@@ -48,3 +48,8 @@ class Sources(Protocol):
     def child_env(self) -> Mapping[str, str]:
         """The environment a child process sees (what carapace is run with)."""
         ...
+
+    def alias_text(self, name: str) -> str | None:
+        """The text of the string or list alias ``name``; None for a function alias, a
+        builtin and a name that is no alias."""
+        ...

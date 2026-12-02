@@ -9,8 +9,9 @@ import contextlib
 from functools import partial
 from typing import TypeGuard
 
+from xoxo.completion import aliases
 from xoxo.completion.analyze import Analyzer
-from xoxo.completion.contexts import CmdName, Context, Located, Nothing
+from xoxo.completion.contexts import CmdArg, CmdName, Context, Located, Nothing
 from xoxo.completion.providers import carapace, jedi, python
 from xoxo.completion.quoting import insertion
 from xoxo.completion.rank import rank
@@ -60,6 +61,8 @@ class Engine:
             return Completions(markers=(ctx.reason,))
         if not all_names and _is_empty_name(ctx):
             return Completions()
+        if isinstance(ctx, CmdArg):
+            ctx = aliases.expand(ctx, self._sources)
         provider = route(ctx, self._sources)
         if provider is None:
             return Completions()

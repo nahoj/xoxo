@@ -3,6 +3,7 @@
 import os
 from collections.abc import Iterable, Mapping, Sequence
 
+from xoxo.runtime.aliases import TextAlias
 from xoxo.runtime.session import Session
 
 
@@ -43,3 +44,7 @@ class SessionSources:
 
     def child_env(self) -> Mapping[str, str]:
         return self._session.backend.env_strings()
+
+    def alias_text(self, name: str) -> str | None:
+        alias = self._session.backend.alias(name)
+        return alias.text if isinstance(alias, TextAlias) else None

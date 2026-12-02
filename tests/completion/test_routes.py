@@ -8,7 +8,7 @@ import pytest
 
 from tests.completion.contexts import CURSOR, P_TABLE, U_TABLE
 from tests.fakes import FakeSources
-from xoxo.completion import routes
+from xoxo.completion import aliases, routes
 from xoxo.completion.analyze import analyze
 from xoxo.completion.contexts import (
     CaptureFlags,
@@ -164,3 +164,19 @@ def test_the_real_tables() -> None:
     assert routes.ROUTES[CmdName] is routes.COMMANDS
     assert set(routes.BUILTIN_SPECS) == {"cd", "pushd"}
     assert routes.route(Nothing("x"), FakeSources()) is None
+
+
+def test_an_alias_is_routed_by_what_it_expands_to(calls: Counter[str]) -> None:
+    sources = FakeSources(aliases={"c": "cd", "g": "git"})
+    for buffer, expected in (
+        ("c ", "directories"),
+        ("g ", "carapace"),
+        ("h ", "paths"),
+    ):
+        ctx = analyze(buffer, len(buffer))
+        assert isinstance(ctx, CmdArg)
+        provider = routes.route(aliases.expand(ctx, sources), sources)
+        assert provider is not None
+        provider(ctx, sources)
+        assert calls == Counter({expected: 1})
+        calls.clear()

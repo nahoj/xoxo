@@ -266,7 +266,9 @@ class FakeSources:
         namespace: Mapping[str, object] | None = None,
         cwd: str = "/",
         runtime_builtins: Iterable[str] = (),
+        aliases: Mapping[str, str] | None = None,
     ) -> None:
+        self._aliases = dict(aliases or {})
         self._runtime_builtins = frozenset(runtime_builtins)
         self._commands = dict(commands or {})
         self.env = dict(env or {})
@@ -301,3 +303,6 @@ class FakeSources:
 
     def child_env(self) -> Mapping[str, str]:
         return dict(self.env)
+
+    def alias_text(self, name: str) -> str | None:
+        return self._aliases.get(name)
