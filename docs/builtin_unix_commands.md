@@ -200,7 +200,6 @@ The Python interpreter xoxo runs on, and its `pip`.
 Commands that are built into bash that xoxo runs from the `$PATH` (unless they are redefined). See `man <command>` for each.
 
 - [\[](https://man.archlinux.org/man/test.1)
-- `[[` - runs in `bash`, which must be in `$PATH`: see [conditional expressions](language_reference.md#conditional-expressions).
 - [echo](https://man.archlinux.org/man/echo.1)
 - [false](https://man.archlinux.org/man/false.1)
 - [kill](https://man.archlinux.org/man/kill.1) - takes process ids only: `kill %1` fails. `os.kill(pid, signal.SIGTERM)` is Python's; a job's pid is `j.pid` (`kill @(j.pid)`).
