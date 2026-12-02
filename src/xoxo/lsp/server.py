@@ -4,6 +4,7 @@ Nothing here writes to stdout, which carries the protocol; logging goes to stder
 """
 
 import asyncio
+import keyword
 import linecache
 import logging
 import sys
@@ -12,6 +13,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from lsprotocol import types
+from pygls.exceptions import JsonRpcInvalidParams, JsonRpcInvalidRequest
 from pygls.lsp.server import LanguageServer
 
 from xoxo import __version__
@@ -28,7 +30,15 @@ from xoxo.lsp.diagnostics import (
 from xoxo.lsp.documents import Document, document_name
 from xoxo.lsp.items import to_items
 from xoxo.lsp.positions import Encoding, to_offset, to_position, units
-from xoxo.lsp.python import Here, There, definition, hover, references, signature
+from xoxo.lsp.python import (
+    Here,
+    There,
+    definition,
+    hover,
+    references,
+    rename_spans,
+    signature,
+)
 from xoxo.lsp.sources import root_for
 from xoxo.lsp.symbols import Symbol, symbols
 from xoxo.lsp.tokens import TOKEN_MODIFIERS, TOKEN_TYPES, encode
@@ -414,6 +424,57 @@ def references_at(params: types.ReferenceParams) -> list[types.Location] | None:
         shadow, offset, document.path, params.context.include_declaration
     )
     return [location_here(document, span) for span in spans]
+
+
+def lsp_range(document: Document, span: Span) -> types.Range:
+    """A span of ``document``'s text as an LSP range in the negotiated encoding."""
+    start = to_position(document.src, span.start, server.encoding)
+    end = to_position(document.src, span.end, server.encoding)
+    return types.Range(types.Position(*start), types.Position(*end))
+
+
+def rename_target(
+    uri: str, position: types.Position
+) -> tuple[Document, list[Span] | str, int] | None:
+    """The document, the spans to rewrite (or the refusal) and the offset for a rename
+    request; None when the document or its shadow is unknown."""
+    document = server.documents.get(uri)
+    shadow = document.current_shadow() if document is not None else None
+    if document is None or shadow is None:
+        return None
+    offset = to_offset(document.src, position.line, position.character, server.encoding)
+    return document, rename_spans(shadow, offset, document.path), offset
+
+
+@server.feature(types.TEXT_DOCUMENT_PREPARE_RENAME)
+@server.thread()
+def prepare_rename_at(params: types.PrepareRenameParams) -> types.Range | None:
+    found = rename_target(params.text_document.uri, params.position)
+    if found is None:
+        return None
+    document, spans, offset = found
+    if isinstance(spans, str):
+        return None
+    for span in spans:
+        if span.start <= offset <= span.end:
+            return lsp_range(document, span)
+    return None
+
+
+@server.feature(types.TEXT_DOCUMENT_RENAME, types.RenameOptions(prepare_provider=True))
+@server.thread()
+def rename_at(params: types.RenameParams) -> types.WorkspaceEdit | None:
+    new = params.new_name
+    if not new.isidentifier() or keyword.iskeyword(new):
+        raise JsonRpcInvalidParams(f"`{new}` is not a valid name")
+    found = rename_target(params.text_document.uri, params.position)
+    if found is None:
+        return None
+    document, spans, _ = found
+    if isinstance(spans, str):
+        raise JsonRpcInvalidRequest(spans)
+    edits = [types.TextEdit(lsp_range(document, span), new) for span in spans]
+    return types.WorkspaceEdit(changes={document.uri: edits})
 
 
 @server.feature(

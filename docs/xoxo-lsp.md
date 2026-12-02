@@ -21,6 +21,7 @@ The server speaks stdio only; clients usually add `--stdio`, which is accepted.
 - Hover: the type and documentation of a Python name, in `@(…)` too. A function or class shows its signature, a module its name, anything else `name: type`. Nothing over a command or another form.
 - Go to definition: of a Python name, in `@(…)` too, in the file or in another (`os.path.join` goes to `posixpath.py`). A builtin goes to its stub.
 - References: the uses of a Python name in this file only, with or without its declaration as the client asks.
+- Rename: a Python name the file defines, in this file only; not a name from an import or another file.
 - Symbols: the outline of the file: functions, classes with their methods, and the names assigned at the top of the file or of a class. Not imports, nor a function's locals. While the file does not parse, the outline of the last text that did.
 - Signature help: while you type the arguments of a call of a Python function, in `@(…)` too: its signature with the parameter you are on, and its docstring. It works while the rest of the file does not parse.
 - Not yet: formatting.
@@ -46,4 +47,4 @@ typing `ls -` completes to the options of `ls` (carapace), and `os.pa` to `os.pa
 Two options, set in the client's initialization options (a JSON object); other keys are ignored.
 
 - `carapace` (`true`): complete arguments of commands with carapace, if installed.
-- `jedi` (`true`): Python completion after calls, subscripts and literals, hover, go to definition, references and signature help.
+- `jedi` (`true`): Python completion after calls, subscripts and literals, hover, go to definition, references, rename and signature help.

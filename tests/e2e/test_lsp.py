@@ -680,6 +680,51 @@ def test_references() -> None:
     assert [location.range.start.line for location in answer] == [1, 2]
 
 
+def rename_session(new_name: str, text: str = "name = 'é'\n$ echo @(name)") -> str:
+    """The new text of the rename, or the error's message."""
+
+    async def ask(client: LanguageClient, uri: str) -> str | None:
+        try:
+            edit = await client.text_document_rename_async(
+                types.RenameParams(
+                    text_document=types.TextDocumentIdentifier(uri=uri),
+                    position=types.Position(1, 11),
+                    new_name=new_name,
+                )
+            )
+        except Exception as error:
+            return str(error)
+        assert edit is not None and edit.changes is not None
+        return ",".join(
+            f"{e.range.start.line}:{e.new_text}"
+            for edits in edit.changes.values()
+            for e in edits
+        )
+
+    return asyncio.run(jedi_session(text, ask)) or ""
+
+
+def test_prepare_rename_and_rename() -> None:
+    async def prepare(client: LanguageClient, uri: str) -> types.Range | None:
+        found = await client.text_document_prepare_rename_async(
+            types.PrepareRenameParams(
+                text_document=types.TextDocumentIdentifier(uri=uri),
+                position=types.Position(1, 11),
+            )
+        )
+        return found if isinstance(found, types.Range) else None
+
+    text = "name = 'é'\n$ echo @(name)\nprint(name)"
+    assert asyncio.run(jedi_session(text, prepare)) == types.Range(
+        types.Position(1, 9), types.Position(1, 13)
+    )
+    assert rename_session("title", text) == "0:title,1:title,2:title"
+
+
+def test_rename_to_an_invalid_name_is_an_error() -> None:
+    assert "not a valid name" in rename_session("class")
+
+
 def test_signature_help() -> None:
     async def ask(client: LanguageClient, uri: str) -> types.SignatureHelp | None:
         return await client.text_document_signature_help_async(

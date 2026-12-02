@@ -9,7 +9,15 @@ import pytest
 from tests.programs import file_text
 from xoxo.compiler.file_shadow import FileShadow, file_shadow
 from xoxo.config import config
-from xoxo.lsp.python import Here, There, definition, hover, references, signature
+from xoxo.lsp.python import (
+    Here,
+    There,
+    definition,
+    hover,
+    references,
+    rename_spans,
+    signature,
+)
 from xoxo.syntax import SourceFile, Span, parse
 
 CURSOR = "¦"
@@ -266,3 +274,35 @@ def test_signature_help_with_jedi_off() -> None:
     marked = GREET + 'greet("a", ¦)'
     src = marked.replace(CURSOR, "")
     assert signature(shadow_of(src), marked.index(CURSOR), None) == []
+
+
+def rename_at(marked: str) -> tuple[str, list[Span] | str]:
+    src = marked.replace(CURSOR, "")
+    return src, rename_spans(shadow_of(src), marked.index(CURSOR), None)
+
+
+@pytest.mark.parametrize(
+    ("marked", "word"),
+    [
+        ("x = 1\nprint(x¦)\n$ echo @(x)\ny = x", "x"),
+        ("def fn¦(): pass\nfn()\nz = fn", "fn"),
+        ("def f(na¦me):\n    $ echo @(name)\n    return name", "name"),
+        ("class C:\n    attr¦ = 1\n\nprint(C.attr)", "attr"),
+    ],
+)
+def test_rename_spans(marked: str, word: str) -> None:
+    src, found = rename_at(marked)
+    assert found == spans_of(src, word)
+
+
+@pytest.mark.parametrize(
+    ("marked", "reason"),
+    [
+        ("import o¦s\nprint(os)", "`os` comes from an import"),
+        ("from m import x\nprint(x¦)", "`x` comes from an import"),
+        ("pri¦nt(1)", "`print` is defined in another file"),
+        ("l¦s -l", "no Python name here"),
+    ],
+)
+def test_rename_refused(marked: str, reason: str) -> None:
+    assert rename_at(marked)[1] == reason

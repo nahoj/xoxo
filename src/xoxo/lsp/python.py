@@ -6,6 +6,7 @@ after it; an exception from jedi is logged and answers nothing. The caller maps 
 answer back to the xoxo text through the shadow.
 """
 
+import ast
 import logging
 from collections.abc import Callable
 from concurrent.futures import TimeoutError
@@ -106,6 +107,73 @@ def references(
         return sorted(found, key=lambda span: span.start)
 
     return _ask(job) or []
+
+
+def rename_spans(shadow: FileShadow, offset: int, path: str | None) -> list[Span] | str:
+    """The source spans to rewrite to rename the Python name at a source offset (all
+    of its definitions and uses in this file, in order), or the reason why not (decision
+    178): no name, defined in another file or a builtin, bound by an import, a use whose
+    source text is not the name, or no answer from jedi."""
+    at = _name_at(shadow, offset)
+    if at is None:
+        return "no Python name here"
+    text = shadow.text
+    line, column = _line_column(text, at)
+    word = _word_at(text, at)
+    imports = _import_ranges(shadow)
+
+    def job(jedi: Any, environment: Any) -> list[Span] | str:
+        script = jedi.Script(text, path=path, environment=environment)
+        defined = script.goto(line, column, follow_imports=False)
+        if not defined:
+            return f"`{word}` is not defined here"
+        names = script.get_references(
+            line, column, scope="file", include_builtins=False
+        )
+        for name in names:
+            at = (name.line or 0, name.column or 0)
+            if any(start <= at < end for start, end in imports):
+                return f"`{word}` comes from an import"
+        for name in defined:
+            if not _is_this_file(name.module_path, name, path):
+                return f"`{word}` is defined in another file"
+        found: list[Span] = []
+        for name in names:
+            place = _place(name, shadow, path)
+            if not isinstance(place, Here) or (
+                shadow.source[place.span.start : place.span.end] != word
+            ):
+                return f"a use of `{word}` is not plain text here"
+            if place.span not in found:
+                found.append(place.span)
+        return sorted(found, key=lambda span: span.start)
+
+    answer = _ask(job)
+    return "jedi gave no answer" if answer is None else answer
+
+
+def _import_ranges(
+    shadow: FileShadow,
+) -> list[tuple[tuple[int, int], tuple[int, int]]]:
+    """The (line, column) ranges of the import statements of a shadow, columns in code
+    points as jedi's (``ast`` counts UTF-8 bytes)."""
+    tree = shadow.tree
+    if tree is None:
+        return []
+    lines = shadow.text.split("\n")
+
+    def point(line: int, byte_column: int) -> tuple[int, int]:
+        head = lines[line - 1].encode()[:byte_column]
+        return line, len(head.decode(errors="ignore"))
+
+    return [
+        (
+            point(node.lineno, node.col_offset),
+            point(node.end_lineno or node.lineno, node.end_col_offset or 0),
+        )
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Import | ast.ImportFrom)
+    ]
 
 
 @dataclass(frozen=True, slots=True)

@@ -6,7 +6,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-Unit T31 (aliases, terminal, prompt echo, LSP rename) planned below; T31.1–T31.6 built. The last closed milestone, T30: `git show eb12690:project/TASKS.md`.
+Unit T31 (aliases, terminal, prompt echo, LSP rename) planned below; T31.1–T31.7 built. The last closed milestone, T30: `git show eb12690:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -93,7 +93,7 @@ The PO's six "To do" items of 2026-12-02 (their words: `git show a860320:project
 - **Do**: `repl/loop.py`: a context manager `_no_echo()`: when `sys.stdin.isatty()`, `termios.tcgetattr(0)`, clear `ECHO` in the local flags, `tcsetattr(0, TCSANOW, …)` (never `TCSAFLUSH`: it drops typeahead); restore the saved attributes with `TCSANOW` at exit, also on an exception; a `termios.error` or `OSError` makes it a no-op. In `_read`, `_refresh_known()`, `prompt_text(…)` and `right_prompt_text(…)` run under it, and the attributes are restored before `self.prompt.prompt(…)` (prompt_toolkit restores at its exit the attributes it found: entered with ECHO off, commands would run without echo). Nothing else runs under it.
 - **Done**: `tests/e2e/test_pty.py`: an rc with `def _p(): time.sleep(0.3); return "P> "` and `config.prompt = _p`; after the first prompt, five `\r` in one write; once quiet, the screen shows six `P> ` lines and no blank line between them (check the row fails without the change). `docs/interactive.md`: one sentence: keys typed while the prompt is computed are not echoed; the next prompt reads them.
 
-### [ ] T31.7 Rename in the language server
+### [x] T31.7 Rename in the language server
 
 - **Concern**: no `textDocument/rename`. Backlog: "Language server", rename. Decision 178.
 - **Do**:
@@ -113,3 +113,11 @@ The PO's six "To do" items of 2026-12-02 (their words: `git show a860320:project
   -  pour l'instant, ça peut être implémenté dans la commande cd built-in, mais à terme, j'aimerais que cette fonctionnalité soit séparée du cœur de xoxo, soit chargée de façon optionnelle par l'utilisateur.
 
 - J'aimerais que `docs/differences_from_bash.md` mentionne aussi zsh. A priori aux mêmes endroits, colonne "bash and zsh", car zsh souvent identique à bash, mais à voir.
+
+- A `help NAME` command (as in bash and fish): the documentation of what `which -a NAME` finds, by kind, as zsh's `run-help` does (`/usr/share/zsh/functions/Misc/run-help`).
+  - String alias: its expansion, then the help of its target. Function alias: its docstring and `file:line`.
+  - Builtin: its parser's `format_help()`, else its docstring. Not through `--help`, whose `SystemExit` ends the shell (backlog: "which --help exits the shell").
+  - `$PATH`: `man`, else `NAME --help` in `$PAGER` with stdin closed.
+  - Several definitions: one line for each shadowed one; a file reached twice (`/bin` and `/usr/bin`, `os.path.samefile`) counts once.
+  - `help` alone: its usage, and `help(obj)` for Python objects (no clash: `help(x)` is Python, `help x` a command).
+  - Later: Alt-h on the command under the cursor, the line kept (zsh's widget); subcommands, as zsh's `run-help-git` and `run-help-sudo` (`git commit` → `man git-commit`, `sudo rm` → `man rm`).
