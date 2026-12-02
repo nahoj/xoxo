@@ -1,0 +1,35 @@
+tools/test.py
+  s_f54892488256f1::t_87b99d13e18a60 13-14,30,64-78,88-93
+project/STATUS.md
+  s_f54892488256f1::t_15462d28b043c3 3
+  s_f54892488256f1::t_a81b84c47b0bae 11
+tests/e2e/test_pty.py
+  s_f54892488256f1::t_7ceb120ae3b9c6 220
+  s_f54892488256f1::t_c369fa0bbe37d0 15
+  s_f54892488256f1::t_15462d28b043c3 66-68,216
+tests/real_tools.py
+  s_f54892488256f1::t_87b99d13e18a60 9,17-19
+  s_f54892488256f1::t_15462d28b043c3 28-32
+  s_f54892488256f1::t_c369fa0bbe37d0 1-8,10-16,20-27,33-37
+project/TASKS.md
+  s_f54892488256f1::t_15462d28b043c3 9,104
+tests/completion/test_carapace.py
+  s_f54892488256f1::t_c369fa0bbe37d0 13,21
+  s_f54892488256f1::t_a7073c65781d62 283,291,307,311-316
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dd6dfbb9112299a1a4fdafbcc561f2320525a9d3",
+  "prompts": {},
+  "sessions": {
+    "s_f54892488256f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8759f7c5-3b3a-411b-96ad-e05222856806",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
