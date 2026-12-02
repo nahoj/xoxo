@@ -107,4 +107,9 @@ The PO's six "To do" items of 2026-12-02 (their words: `git show a860320:project
 - **Do**: resolve the binary once, before HOME changes: `mise which NAME` when `shutil.which(NAME)` is a mise shim (a symlink to `mise`), else as is; one helper in `tests/`, used by `REAL` and by the atuin row. `tools/test.py`: mount what the resolved binary needs, if the sandbox hides it.
 - **Done**: the 4 rows pass with `.venv/bin/python tools/test.py` and with a bare pytest; a skip (not a failure) when the tool is missing. Delete the "Baseline failures" line of `project/STATUS.md`.
 
-### [ ] T31.9
+## to Write and implement
+
+- J'aimerais que la complétion de la commande cd, lorsque l'argument chemin commence par \, propose `\<parent>\`, puis `\<parent>\<grandparent>\`, etc. puis qu'à la l'exec ça se transforme en ../../../ .
+  -  pour l'instant, ça peut être implémenté dans la commande cd built-in, mais à terme, j'aimerais que cette fonctionnalité soit séparée du cœur de xoxo, soit chargée de façon optionnelle par l'utilisateur.
+
+- J'aimerais que `docs/differences_from_bash.md` mentionne aussi zsh. A priori aux mêmes endroits, colonne "bash and zsh", car zsh souvent identique à bash, mais à voir.
