@@ -1,0 +1,42 @@
+src/xoxo/runtime/streams.py
+  s_f54892488256f1::t_e2c920ec45fdab 18,105-107,109-114
+docs/differences_from_xonsh.toml
+  s_f54892488256f1::t_0e99eb0a2e600e 965,967
+docs/language_reference.md
+  s_f54892488256f1::t_0e99eb0a2e600e 516
+docs/differences_from_xonsh.g.md
+  s_f54892488256f1::t_0e99eb0a2e600e 186
+src/xoxo/runtime/aliases.py
+  s_f54892488256f1::t_e2c920ec45fdab 19,41-44
+  s_f54892488256f1::t_a9f6916f46bd20 45
+project/STATUS.md
+  s_f54892488256f1::t_d36aa6306d66a7 3
+docs/differences_from_xonsh.g.html
+  s_f54892488256f1::t_0e99eb0a2e600e 73
+tests/cases/aliases.xo
+  s_f54892488256f1::t_123e5b71e33d0c 217-219,225-227,232-233,238-240,245-247,249
+  s_f54892488256f1::t_2282f4e744cfe7 215-216,220,224,228,231,234,237,241-244,248,250-251
+  s_f54892488256f1::t_29de985bf5bf60 222
+  s_f54892488256f1::t_6db1071d3915f6 221,223,229-230,235-236
+project/TASKS.md
+  s_f54892488256f1::t_d36aa6306d66a7 9,81
+  s_f54892488256f1::t_7dbf51812bbf50 109-110
+src/xoxo/runtime/xonsh_aliases.py
+  s_f54892488256f1::t_e2c920ec45fdab 24,157,175
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ab978adc283d5e13f55cf944efccbd975cde3752",
+  "prompts": {},
+  "sessions": {
+    "s_f54892488256f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8759f7c5-3b3a-411b-96ad-e05222856806",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
