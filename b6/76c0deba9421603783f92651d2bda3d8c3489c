@@ -1,0 +1,43 @@
+docs/interactive.md
+  s_f54892488256f1::t_933e975b6eab9a 110
+tests/fakes.py
+  s_f54892488256f1::t_933e975b6eab9a 269,271,306-308
+src/xoxo/completion/engine.py
+  s_f54892488256f1::t_933e975b6eab9a 12,14,64-65
+tests/completion/test_aliases.py
+  s_f54892488256f1::t_4564d3f04ac7c9 31-33
+  s_f54892488256f1::t_5219befbe831b5 1-30,34-38
+project/STATUS.md
+  s_f54892488256f1::t_ac20668e3a84ce 3
+project/TASKS.md
+  s_f54892488256f1::t_ac20668e3a84ce 9,48
+src/xoxo/completion/aliases.py
+  s_f54892488256f1::t_933e975b6eab9a 65-70
+  s_f54892488256f1::t_5292bd7ed9a226 1-64
+src/xoxo/lsp/sources.py
+  s_f54892488256f1::t_933e975b6eab9a 160-162
+tests/completion/test_routes.py
+  s_f54892488256f1::t_4564d3f04ac7c9 11,167-182
+src/xoxo/interpreter/sources.py
+  s_f54892488256f1::t_933e975b6eab9a 6,47-50
+src/xoxo/completion/routes.py
+  s_f54892488256f1::t_933e975b6eab9a 7-8
+src/xoxo/completion/sources.py
+  s_f54892488256f1::t_933e975b6eab9a 51-55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b676c0deba9421603783f92651d2bda3d8c3489c",
+  "prompts": {},
+  "sessions": {
+    "s_f54892488256f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8759f7c5-3b3a-411b-96ad-e05222856806",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
