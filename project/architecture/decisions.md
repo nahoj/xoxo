@@ -1461,3 +1461,53 @@ Options: `catch_warnings` under a lock (it still swaps the filters of every thre
 Why: `catch_warnings` swaps module globals; two checks that overlap in pygls's pool can leave the swap in place. The REPL keeps it (the main thread compiles).
 
 By: an agent, 2026-11-29.
+
+## 174. Completion reads an alias's text
+
+An argument of a command named by a string or list alias is completed as what the alias's text expands to: its last command's words, as the completion analyzer reads the text, replace the name (`ll -⇥` with `ll='ls -l'` asks carapace about `ls -l -`); their first word is looked up again (each name once), and after a text that ends in a blank the next word too (decision 159: `sudo ll -⇥`). Inside `alias NAME='TEXT` or `"TEXT` the text is completed as a command line, each candidate escaped for the quote and with no trailing space (it would make the alias chain). A function alias, or a text that is not a command, is completed as itself.
+
+Options: the words of `TextAlias.build` (it expands `$X`, globs and `@(…)`: code would run on Tab); nothing (carapace does not know the alias's name).
+
+Why: bash's `_complete_alias` and fish's `--wraps` read the text the same way; completion stays a function of the text and the tables, nothing runs.
+
+By: the PO, 2026-12-02 (the wish); an agent (the textual reading, no trailing space).
+
+## 175. The terminal through `/dev/tty`
+
+In an interactive session xoxo gives the terminal to a job through a descriptor of its own: `/dev/tty`, opened by `setup_interactive` (close-on-exec, kept for the session), else a copy of fd 2 when it is a terminal, else xonsh's fd 2. xoxo's function replaces `xonsh.procs.jobs.give_terminal_to`, with xonsh's body and the errors it ignores.
+
+Options: fd 2 (xonsh's: fails while fd 2 is a capture's file); the session's copy of fd 2 (`own_streams`: not a terminal after `xoxo 2> log`); fd 0.
+
+Why: bash's `shell_tty`; `$(bash -ic … |-e)` and decision 145's groups in such a capture stopped the child (status 148).
+
+By: an agent, 2026-12-02.
+
+## 176. No capture or redirected group in a threaded function alias
+
+Inside a function alias that xonsh runs in its thread (a stage of a pipeline, `!(…)`, `&`: decision 137), a form that would swap descriptors 0–2 (decision 3: `$(…)`, `${ … }`, `![… |-o]`, `$[…]`, a redirected group or subshell, a list or function alias run as a group with redirections) is an error, raised before any swap, with the hint to run the alias alone: `$(NAME …) |$ …`. A command's own redirections (`echo x > f`) still work.
+
+Options: (a) a destination per thread: xoxo's swaps through xonsh's per-thread `STDOUT_DISPATCHER`/`STDERR_DISPATCHER` and explicit descriptors for the commands it starts (137's (c)); stdin and the terminal stay process-wide; (b) as before: `$(…)` gives `''`, a redirection is ignored, and the process-wide swap races with the pipeline (its output sometimes on the terminal).
+
+Why: no reading of a process-wide swap from a thread is right; an error is one check, and the alias alone (on the main thread) does what was meant.
+
+By: an agent, 2026-12-02.
+
+## 177. No echo while the prompt is computed
+
+While the REPL computes the next prompt (`config.prompt`, `config.right_prompt`, the command index refresh), the terminal's ECHO is off (stdin a terminal only; `TCSANOW`, typeahead kept); it is restored before prompt_toolkit starts. Keys typed meanwhile are read by the next prompt instead of echoed by the kernel: held Enter under a slow prompt (Starship) gives one prompt line per Enter, no blank lines.
+
+Options: reuse the last prompt after an empty input (Enter would no longer refresh a git status or a clock); reuse it only when keys are waiting (the first slow prompt still echoes); nothing.
+
+Why: the blank lines are the kernel's echo of Enter in cooked mode while the prompt is computed; turning echo off keeps every prompt fresh and touches nothing else.
+
+By: the PO, 2026-12-02 (the wish, only if clean); an agent (no echo).
+
+## 178. Rename in the language server
+
+`textDocument/rename` renames a Python name that the file defines, in this file only (decision 170): its definitions and uses, from jedi's references. Refused, with the reason as the error: a name defined in another file, a builtin, a name bound by an import, a use whose source text is not the name, a new name that is not an identifier or is a keyword. `textDocument/prepareRename` gives the name's range, or nothing where rename is refused.
+
+Options: jedi's `Script.rename` (it edits other files and follows imports); every `.xo` file of the workspace (no index of them).
+
+Why: what the server can check from one file; an imported name belongs to its module.
+
+By: the PO, 2026-12-02 (rename); an agent (this file, the refusals).
