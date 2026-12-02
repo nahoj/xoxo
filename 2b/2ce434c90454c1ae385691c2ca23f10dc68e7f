@@ -1,0 +1,49 @@
+src/xoxo/lsp/server.py
+  s_f54892488256f1::t_41314d4aee5a29 7,16,429-452,454-455,458-477
+  s_f54892488256f1::t_a5adc3a3af0d7d 33-41,453,456-457
+  s_f54892488256f1::t_305e3dca7b3bec 478-479
+src/xoxo/lsp/python.py
+  s_f54892488256f1::t_41314d4aee5a29 123,156,158-160,163-168,170-173
+  s_f54892488256f1::t_d5c86edae21342 9,112-122,124-129,136,140,142-155,157,161-162,169,174-176
+  s_f54892488256f1::t_5e30c77520f0e4 130-133,137-139,141
+  s_f54892488256f1::t_985977919f5443 134-135
+  s_f54892488256f1::t_193193ab00384f 177-178
+tests/lsp/test_python.py
+  s_f54892488256f1::t_3e46dbb4619e0e 280-282
+  s_f54892488256f1::t_87665247140c8d 277-279
+  s_f54892488256f1::t_632ad50980feb3 283-285
+  s_f54892488256f1::t_951dd43255c425 12-20,286-308
+project/TASKS.md
+  s_1d5d7a6dff64aa::t_e36e2c4b98892d 116-123
+  s_f54892488256f1::t_f8741b52a4f3dc 9,96
+tests/e2e/test_lsp.py
+  s_f54892488256f1::t_3a23898a749327 683-727
+project/STATUS.md
+  s_f54892488256f1::t_f8741b52a4f3dc 3
+docs/xoxo-lsp.md
+  s_f54892488256f1::t_927c9e8302b1c5 24,50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2b2ce434c90454c1ae385691c2ca23f10dc68e7f",
+  "prompts": {},
+  "sessions": {
+    "s_1d5d7a6dff64aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "75d9b7b1-bfc5-4188-a414-44a68a90bfc2",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    },
+    "s_f54892488256f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8759f7c5-3b3a-411b-96ad-e05222856806",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
