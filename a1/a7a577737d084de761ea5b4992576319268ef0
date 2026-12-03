@@ -1,0 +1,25 @@
+project/backlog/agent-proposed.md
+  s_f54892488256f1::t_59d854e440708d 22-23
+project/STATUS.md
+  s_f54892488256f1::t_19c566d6bc3aae 3,5-7
+project/architecture/decisions.md
+  s_f54892488256f1::t_fc77a7f371977f 1526-1561
+project/TASKS.md
+  s_f54892488256f1::t_84182eb607a6e2 9,30,32,34,36-174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a1a7a577737d084de761ea5b4992576319268ef0",
+  "prompts": {},
+  "sessions": {
+    "s_f54892488256f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8759f7c5-3b3a-411b-96ad-e05222856806",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
