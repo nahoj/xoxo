@@ -1006,6 +1006,15 @@ status = "mvp"
 
 [[row]]
 domain = "shell"
+topic = "builtin `cd` with ancestor names"
+xonsh = "no such form: `\\src` is a file name"
+xoxo = "`cd \\src\\me` is `cd ../..` when `src` and `me` are the names of `$PWD`'s parent and grandparent, else an error; Tab completes them"
+reasons = ["intent"]
+decisions = [180, 181]
+status = "mvp"
+
+[[row]]
+domain = "shell"
 topic = "builtins `jobs`, `fg`, `bg`"
 xonsh = "xonsh's: `jobs` prints job dicts, `fg`/`bg` take a number or `+`/`-`"
 xoxo = "bash's words: `[1]+  Stopped                 sleep 30`, `fg` prints the command, `bg` prints `[1]+ cmd &`; `%N`, `%+`, `%%`, `%-` accepted; `fg` gives the job's status (130 after ^C, 148 if stopped again); `fg: %9: no such job`, `fg: no current job` with status 1"

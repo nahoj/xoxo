@@ -25,6 +25,7 @@ from xonsh.procs import jobs as xonsh_jobs
 from xonsh.procs.executables import locate_executable
 from xonsh.tools import unthreadable
 
+import xoxo.runtime.ancestor_path as ancestor_path
 import xoxo.runtime.command_builtin as command_builtin
 from xoxo.runtime.jobs import JobError, job_line, resolve_job
 from xoxo.runtime.xonsh_jobtable import (
@@ -139,14 +140,23 @@ def synced(function: Any) -> Any:
 def wrap_cd(xonsh_cd: Any) -> Any:
     """xonsh's `cd` with bash's two differences on `cd -`: it prints the
     new directory, and before any `cd` (`$OLDPWD` unset, empty or `.`, xonsh's start
-    value) it says `cd: OLDPWD not set` with status 1. Everything else, messages and
-    statuses, is xonsh's."""
+    value) it says `cd: OLDPWD not set` with status 1. An ancestor path (`\\src\\me`,
+    decision 180) is lowered to `../..` first, or is an error with status 1. Everything
+    else, messages and statuses, is xonsh's."""
 
     def cd(args: list[str], stdin: Any = None) -> Any:
         dash = list(args) == ["-"] and not os.path.isdir("-")
         if dash and str(XSH.env.get("OLDPWD", "")) in ("", "."):
             return "", "cd: OLDPWD not set\n", 1
         sync_pwd()
+        # decision 183's hook: the ancestor paths
+        pwd = str(XSH.env["PWD"])
+        try:
+            args = [
+                a if os.path.isdir(a) else ancestor_path.lower(a, pwd) for a in args
+            ]
+        except ancestor_path.AncestorError as error:
+            return "", f"cd: {error}\n", 1
         result = xonsh_cd(args, stdin)
         if dash and result[2] == 0:
             return f"{XSH.env['PWD']}\n", result[1], 0

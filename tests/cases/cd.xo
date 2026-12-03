@@ -66,3 +66,33 @@ import os
 for n in ["a", "b"]: os.makedirs(n); os.chdir(n); $ basename $PWD
 #> a
 #> b
+
+# ancestor paths (decision 180)
+mkdir -p a/b/c
+cd a/b/c
+cd \b\a
+basename $PWD
+#> a
+
+mkdir -p a/b/c
+cd a/b/c
+cd '\b\'
+basename $PWD
+#> b
+
+mkdir -p a/b/c
+cd a/b/c
+cd \x
+#? 1
+
+mkdir '\x'
+cd '\x'
+basename $PWD
+#> \x
+
+mkdir -p r/s
+ln -s r l
+cd l/s
+cd \l
+basename $PWD
+#> l

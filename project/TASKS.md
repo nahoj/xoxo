@@ -39,7 +39,7 @@ Examples (from `/home/me/src/app`, `$PWD` logical):
     help ll                   # ll is aliased to `ls -la', then ls's lines and man page
     help cd                   # cd is a shell builtin, then its section of the builtins page
 
-### [ ] T33.1 Ancestor paths in `cd`
+### [x] T33.1 Ancestor paths in `cd`
 
 One session. Decisions 180 and 183.
 
