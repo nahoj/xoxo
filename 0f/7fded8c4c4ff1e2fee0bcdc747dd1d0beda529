@@ -1,0 +1,19 @@
+.github/workflows/test.yml
+  s_057d3040772dac::t_127abbd9984dbe 35-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0f7fded8c4c4ff1e2fee0bcdc747dd1d0beda529",
+  "prompts": {},
+  "sessions": {
+    "s_057d3040772dac": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d8badb2-4a00-44a5-ae5b-a73740eb1aa9",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
