@@ -1494,7 +1494,7 @@ By: an agent, 2026-12-02.
 
 ## 177. No echo while the prompt is computed
 
-While the REPL computes the next prompt (`config.prompt`, `config.right_prompt`, the command index refresh), the terminal's ECHO is off (stdin a terminal only; `TCSANOW`, typeahead kept); it is restored before prompt_toolkit starts. Keys typed meanwhile are read by the next prompt instead of echoed by the kernel: held Enter under a slow prompt (Starship) gives one prompt line per Enter, no blank lines.
+While the REPL computes the next prompt (`config.prompt`, `config.right_prompt`, the command index refresh), the terminal's ECHO is off (stdin a terminal only; `TCSANOW`, typeahead kept); it is restored in prompt_toolkit's `pre_run`, just before its raw mode. Keys typed meanwhile are read by the next prompt instead of echoed by the kernel: held Enter under a slow prompt (Starship) gives one prompt line per Enter, no blank lines.
 
 Options: reuse the last prompt after an empty input (Enter would no longer refresh a git status or a clock); reuse it only when keys are waiting (the first slow prompt still echoes); nothing.
 

@@ -5,7 +5,6 @@ import os
 import sys
 import termios
 import time
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -56,24 +55,27 @@ def is_private(text: str) -> bool:
     return text[:1].isspace()
 
 
-@contextlib.contextmanager
-def _no_echo() -> Iterator[None]:
-    """ECHO off on the terminal while the prompt is computed (decision 177): between
-    two prompts it is in cooked mode, and the kernel would echo each Enter typed
-    meanwhile. TCSANOW, never TCSAFLUSH, which drops typeahead. A no-op when stdin is
-    not a terminal or the attributes cannot be read or set."""
-    saved = None
-    try:
-        if sys.stdin.isatty():
-            saved = termios.tcgetattr(0)
-            changed = list(saved)
-            changed[3] &= ~termios.ECHO
-            termios.tcsetattr(0, termios.TCSANOW, changed)
-    except (termios.error, OSError, ValueError):
-        saved = None
-    try:
-        yield
-    finally:
+class _EchoOff:
+    """ECHO off on the terminal from the end of one command to the start of
+    prompt_toolkit's raw mode (decision 177): in between it is in cooked mode, and the
+    kernel would echo each Enter typed while the prompt is computed. TCSANOW, never
+    TCSAFLUSH, which drops typeahead. A no-op when stdin is not a terminal or the
+    attributes cannot be read or set. ``restore`` is idempotent."""
+
+    def __init__(self) -> None:
+        self._saved: list[Any] | None = None
+        try:
+            if sys.stdin.isatty():
+                saved = termios.tcgetattr(0)
+                changed = list(saved)
+                changed[3] &= ~termios.ECHO
+                termios.tcsetattr(0, termios.TCSANOW, changed)
+                self._saved = saved
+        except (termios.error, OSError, ValueError):
+            self._saved = None
+
+    def restore(self) -> None:
+        saved, self._saved = self._saved, None
         if saved is not None:
             with contextlib.suppress(termios.error, OSError):
                 termios.tcsetattr(0, termios.TCSANOW, saved)
@@ -265,7 +267,8 @@ class Repl:
         """One prompt. On a terminal, xterm's modifyOtherKeys (level 1) is on while it
         reads, so that Shift+Enter is told from Enter, and off again after, also on
         ^C, ^D and errors: commands run without it (as xonsh does)."""
-        with _no_echo():  # keys typed meanwhile are read by the prompt, not echoed
+        echo = _EchoOff()  # keys typed meanwhile are read by the prompt, not echoed
+        try:
             if self._known is not None:  # the warm-up is done: new aliases, a new $PATH
                 self._refresh_known()
             message = prompt_text(self.session, self._prompt_state)
@@ -274,20 +277,28 @@ class Repl:
                 if config.right_prompt != ""
                 else None
             )
-        output = self.prompt.output
-        enabled = _is_terminal(output)
-        if enabled:
-            output.write_raw(MODIFY_OTHER_KEYS_ON)
-            output.flush()
-        try:
-            extra: dict[str, Any] = {}
-            if rprompt is not None:  # else `config.prompt_toolkit` may set it
-                extra["rprompt"] = rprompt
-            return self.prompt.prompt(message, pre_run=self._warm_up, **extra)
-        finally:
+            output = self.prompt.output
+            enabled = _is_terminal(output)
             if enabled:
-                output.write_raw(MODIFY_OTHER_KEYS_OFF)
+                output.write_raw(MODIFY_OTHER_KEYS_ON)
                 output.flush()
+            try:
+                extra: dict[str, Any] = {}
+                if rprompt is not None:  # else `config.prompt_toolkit` may set it
+                    extra["rprompt"] = rprompt
+
+                def pre_run() -> None:
+                    # Just before raw mode: it restores at its exit what it finds here.
+                    echo.restore()
+                    self._warm_up()
+
+                return self.prompt.prompt(message, pre_run=pre_run, **extra)
+            finally:
+                if enabled:
+                    output.write_raw(MODIFY_OTHER_KEYS_OFF)
+                    output.flush()
+        finally:
+            echo.restore()  # an error before pre_run
 
     def _print_job_notices(self) -> None:
         """Before a prompt: bash's line for each announced job that ended meanwhile."""
