@@ -1,24 +1,28 @@
-# xoxo for bash users
+# xoxo for bash and zsh users
 
-What changes for someone who knows bash, grouped by why. Every line was checked with `xoxo -c` on 2026-11-20; the rules are in [the language reference](language_reference.md). Most errors below come with a hint giving the xoxo form.
+What changes for someone who knows bash or zsh, grouped by why. Every line was checked with `xoxo -c` on 2026-11-20, and against zsh 5.9 (`zsh -f -c`, `zsh -f -i -c` for prompt behaviours) on 2026-12-03; the rules are in [the language reference](language_reference.md). Most errors below come with a hint giving the xoxo form.
 
 `(same as OSH)` marks a rule that OSH, the bash-compatible shell of the Oils project, takes too against bash (its `known-differences` list); `(same as OSH `strict_x`)`, one that OSH has as a strict option, named. It is evidence that bash's behaviour was not worth keeping, not a promise to follow OSH.
 
-## The same as bash
+## The same as bash and zsh
 
-Pipes `|` `|&`; `&&` `||` `!` `;` `&`; the redirections `< > >> 2> 2>> &> &>> 2>&1 1>&2 >&2 <<<`; `'…'` literal and `"…"` expanding `$NAME`, `$(…)`, `$?`; `\` escapes; `~`; globs `* ? [ ] **`; `NAME=value cmd`; `( … )` subshells; `{ …; }` groups; `$(…)`; `${ cmd; }` (bash 5.3); `${NAME}`, `${NAME:-default}`; `[ … ]` and `test`; `cmd &`, ^Z; a leading space keeps a line out of history (`HISTCONTROL=ignorespace`).
+Pipes `|` `|&`; `&&` `||` `!` `;` `&`; the redirections `< > >> 2> 2>> &> &>> 2>&1 1>&2 >&2 <<<`; `'…'` literal and `"…"` expanding `$NAME`, `$(…)`, `$?`; `\` escapes; `~`; globs `* ? [ ] **`; `NAME=value cmd`; `( … )` subshells; `{ …; }` groups; `$(…)`; `${ cmd; }` (bash 5.3; not zsh 5.9); `${NAME}`, `${NAME:-default}`; `[ … ]` and `test`; `cmd &`, ^Z; a leading space keeps a line out of history (bash's `HISTCONTROL=ignorespace`, zsh's `setopt hist_ignore_space`).
 
-| bash                                    | xoxo                                                                                                      |
-|-----------------------------------------|-----------------------------------------------------------------------------------------------------------|
-| `cd -` prints the directory             | same                                                                                                      |
-| `jobs`, `fg`, `bg` and their lines      | same words and `%N`, `%+`, `%-`                                                                           |
-| command not found: status 127, one line | same                                                                                                      |
-| `command NAME`, `command -v`, `-V`      | same words; `-p` is an error                                                                              |
-| `shopt -s/-u/-q/-p NAME`, `shopt`       | same, over `config`'s booleans; `set -o/+o NAME`, `set -x`                                                |
-| `source script.sh`                      | bash runs it, its environment and functions come back                                                     |
-| `{ a; b }`, `{ a; b}`                   | the `;` before `}` is optional: the matching `}` closes                                                   |
-| `[[ -f a && $x == y* ]]`                | same: bash runs it on xoxo's values ([language reference](language_reference.md#conditional-expressions)) |
-| `${ pwd; }/x`                           | same                                                                                                      |
+| bash and zsh                             | xoxo                                                                                             |
+|------------------------------------------|--------------------------------------------------------------------------------------------------|
+| `cd -` prints the directory              | same                                                                                             |
+| bash: `jobs`, `fg`, `bg` and their lines | same words and `%N`, `%+`, `%-`                                                                  |
+| zsh: `jobs` says `[1]  + running …`      | bash's lines; same `%N`, `%+`, `%-`                                                              |
+| command not found: status 127, one line  | same                                                                                             |
+| `command NAME`, `command -v`, `-V`       | same words; `-p` is an error                                                                     |
+| bash: `shopt -s/-u/-q/-p NAME`, `shopt`  | same, over `config`'s booleans; `set -o/+o NAME`, `set -x`                                       |
+| zsh: `setopt NAME`, `unsetopt NAME`      | `shopt -s NAME`, `shopt -u NAME`; `set -o/+o NAME`, `set -x`                                     |
+| `source script.sh`                       | bash runs it (a zsh script too), its environment and functions come back                         |
+| bash: `{ a; b }`, `{ a; b}`              | the `;` before `}` is optional: the matching `}` closes                                          |
+| zsh: `{ a; b }`                          | same as xoxo; `{ a; b}` too                                                                      |
+| `[[ -f a && $x == y* ]]`                 | same: bash runs it on xoxo's values ([reference](language_reference.md#conditional-expressions)) |
+| bash: `${ pwd; }/x`                      | same                                                                                             |
+| zsh: `${ pwd; }/x`                       | zsh 5.9 says "bad substitution"; xoxo runs it as bash does                                       |
 
 ## Python owns it
 
@@ -58,6 +62,7 @@ xoxo is Python with commands in it, so whatever Python already does is written t
   - xoxo: `os.getpid()`, `random.randint(…)`
 
 - `read x <<< hi`; `cmd | read x`
+  - zsh: `cmd | read x` sets `x` too (the last stage runs in the shell)
   - xoxo: `x = $(cmd)`
 
 - `alias ll='ls -l'`
@@ -80,15 +85,19 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
   - xoxo: an error; `${NOPE:-}` for an optional value
 
 - `echo *.nomatch` passes the pattern
+  - zsh: "no matches found", status 1, as xoxo
   - xoxo: an error (`config.failglob = False` for bash's behaviour); in a word with braces, `*.{py,md}` drops the `*.md` that matches nothing and fails only when no glob matches
 
 - `**` does not follow symbolic links to directories (bash ≥ 4.3)
+  - zsh: `**/` does not follow them either; `***/` does
   - xoxo: it does, as Python's `glob` did; `config.globfollow = False` (or `shopt -u globfollow`) for bash's behaviour
 
 - `echo ~nosuchuser` passes `~nosuchuser` as typed
+  - zsh: "no such user or named directory", as xoxo
   - xoxo (same as OSH `strict_tilde`): an error; quote or escape the `~` to keep it. After an `=`, and for `~-`, `~+`, `~N`, the text stays as typed
 
 - `$VAR` and `$(…)` are split on spaces and globbed
+  - zsh: `$VAR` is neither split nor globbed (as xoxo); `$(…)` is split
   - xoxo: never, one value is one argument
   - split on purpose: `@($(cmd).split())`, `@(shlex.split($EDITOR))`
 
@@ -96,9 +105,11 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
   - xoxo: an error: write `\$` or quote it
 
 - `$((a && b))` is arithmetic or a group in `$(`, whichever the text parses as
+  - zsh: `$((` is arithmetic only (as OSH)
   - xoxo (same as OSH, where `$((` is only ever arithmetic): an error with the hint `@(1 + 2)`. A group right inside `$(` is written with a blank: `$( (cd d) )`
 
 - `((cd d && ls))` is arithmetic whenever the text ends in `))`; `((a || b) && c)` is nested groups
+  - zsh: `((…))` is arithmetic only: `((cd d && ls))` is a "bad math expression"
   - xoxo (bash's rule, as an error instead of arithmetic): `((…))` is an error with the hint `@(1 + 2)`. A group in a group is written with a blank, `( (cd d) )`, or does not end in `))`
 
 - `x=3` alone sets a shell variable
@@ -106,12 +117,14 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
 
 - `{a,b}`, `{1..5}`
   - xoxo: same (the `bracex` library), but a brace command name and more than 1000 words are errors
-  - `$x{a,b}` reads `$x`, then the braces (`1a 1b` with `x=1`); bash expands the braces first and reads `$xa` and `$xb`
+  - `$x{a,b}` reads `$x`, then the braces (`1a 1b` with `x=1`); bash expands the braces first and reads `$xa` and `$xb`; zsh reads `$x` first, as xoxo
 
 - a glob as the command name
+  - zsh: runs the first match
   - xoxo: an error
 
 - an unmatched bracket in a word is literal (`echo }`, `tr { [`, `echo a]`)
+  - zsh: `echo }` is a parse error too; `tr { [` and `echo a]` are literal
   - xoxo: unquoted `( ) [ ] { }` must match within their command, as in xonsh: an error; write `\}`, `'['`. A newline inside an open bracket continues the line. A glob class's content is not counted (`*.[(]`, `[]a]`), nor a `${X:-…}` default
 
 - a script goes on after a failure (without `set -e`)
@@ -121,12 +134,15 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
   - xoxo: `$(…)` raises `CommandError`; `![cmd]` never raises
 
 - `[[ $a -eq $b ]]` evaluates the operands as arithmetic (`[[ 1+1 -eq 2 ]]`, `a[$(cmd)]` runs a command)
+  - zsh: the same: the operands are arithmetic
   - xoxo: an operand of `-eq`, `-ne`, `-lt`, `-le`, `-gt`, `-ge` that is not an integer is an error, before bash
 
 - `[[ -o noclobber ]]` tests a bash option
+  - zsh: `-o` tests a zsh option
   - xoxo: an error; `shopt -q NAME` for an xoxo option
 
 - `[[ $s =~ re ]]` sets `BASH_REMATCH`
+  - zsh: sets `$MATCH` and `$match` (`BASH_REMATCH` with `setopt bash_rematch`)
   - xoxo: runs in its own bash: it is not kept; `re.match` in Python for the groups
 
 - `if found && size > limit`
@@ -139,24 +155,26 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
 
 Forms that are left out because another one already covers them.
 
-| bash                           | xoxo                                                                    |
-|--------------------------------|-------------------------------------------------------------------------|
-| `` `cmd` ``                    | `$(cmd)`; backquotes are reserved                                       |
-| `cat <<EOF … EOF`              | `cat <<< """…"""` (triple quotes span lines), or `cmd <\| value`        |
-| `$'a\tb'` (C escapes)          | `@("a\tb")`; `"…"` keeps bash's rule (`"\d"` stays two characters)      |
-| `*.@(py\|md)` (extended globs) | none: `*.{py,md}`, a glob per pattern, or `Path.glob`; an error says so |
-| `history`                      | none: atuin, or the file `~/.local/state/xoxo/history`                  |
-| `!!`, `!$` (history expansion) | none: `!!` is a literal word; Up and atuin recall lines                 |
+| bash and zsh                         | xoxo                                                                    |
+|--------------------------------------|-------------------------------------------------------------------------|
+| `` `cmd` ``                          | `$(cmd)`; backquotes are reserved                                       |
+| `cat <<EOF … EOF`                    | `cat <<< """…"""` (triple quotes span lines), or `cmd <\| value`        |
+| `$'a\tb'` (C escapes)                | `@("a\tb")`; `"…"` keeps bash's rule (`"\d"` stays two characters)      |
+| bash: `*.@(py\|md)` (extended globs) | none: `*.{py,md}`, a glob per pattern, or `Path.glob`; an error says so |
+| zsh: `*.(py\|md)` (no option needed) | none: the same ways                                                     |
+| `history`                            | none: atuin, or the file `~/.local/state/xoxo/history`                  |
+| `!!`, `!$` (history expansion)       | none: `!!` is a literal word; Up and atuin recall lines                 |
 
 ## Not built yet
 
-| bash                                    | status                                                |
-|-----------------------------------------|-------------------------------------------------------|
-| `<(cmd)`, `>(cmd)`                      | reserved, "not implemented yet"                       |
-| `( a; b ) \| c` (a group in a pipeline) | an error in the first version                         |
-| `nullglob`, `pipefail`                  | planned, as `shopt` names                             |
-| xoxo as a login shell                   | not recommended; set the terminal's command to `xoxo` |
+| bash and zsh                                | status                                                |
+|---------------------------------------------|-------------------------------------------------------|
+| `<(cmd)`, `>(cmd)` (zsh also `=(cmd)`)      | reserved, "not implemented yet"                       |
+| `( a; b ) \| c` (a group in a pipeline)     | an error in the first version                         |
+| bash: `nullglob`, `pipefail`                | planned, as `shopt` names                             |
+| zsh: `setopt null_glob`, `setopt pipe_fail` | planned, as `shopt` names                             |
+| xoxo as a login shell                       | not recommended; set the terminal's command to `xoxo` |
 
-## Not bash at all
+## Neither bash nor zsh
 
 Things bash has no form for: value pipes (`ls |> .splitlines() |> len`, `@ rows |> json.dumps |$ jq .`), `![…]` and `!(…)` returning a `Result` or a `Job` with capture flags, Python values in words (`@(expr)`), `$PATH` as a list in Python. See [language.md](language_tour.md).

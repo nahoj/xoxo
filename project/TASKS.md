@@ -6,7 +6,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-T33 written (the PO's three wishes of 2026-12-03); T33.1 first. The last closed unit, T32: `git show e462692:project/TASKS.md`.
+T33 written (the PO's three wishes of 2026-12-03); T33.1 and T33.3 done, T33.2 next. The last closed unit, T32: `git show e462692:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -89,7 +89,7 @@ One session. Decisions 181, 182, 183. After T33.1.
 - **Done**: the four checks; `-m perf` (the analysis is a budgeted path); by hand in agent-tui (xoxo-hands-on), from a directory three levels deep: `cd \` then Tab twice shows `\<parent>\<grandparent>`, Enter runs it with no continuation line, `pwd` shows the grandparent.
 - **Files**: `src/xoxo/completion/analyze_u.py`, `results.py`, `providers/ancestors.py`, `routes.py`, `quoting.py`, `tests/test_layers.py`, `tests/completion/…`, `docs/interactive.md`.
 
-### [ ] T33.3 The bash page covers zsh
+### [x] T33.3 The bash page covers zsh
 
 One session. No decision (the PO's request; the page states it).
 
