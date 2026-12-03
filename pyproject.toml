@@ -84,3 +84,6 @@ follow_imports = "skip"
 module = "xonsh.*"
 ignore_missing_imports = true
 follow_imports = "skip"
+
+[tool.uv]
+exclude-newer = "1 day"
