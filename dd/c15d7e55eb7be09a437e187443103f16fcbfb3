@@ -1,0 +1,25 @@
+project/TASKS.md
+  s_f54892488256f1::t_65574fb19df5af 116
+project/architecture/decisions.md
+  s_f54892488256f1::t_65574fb19df5af 1497
+src/xoxo/repl/loop.py
+  s_f54892488256f1::t_65574fb19df5af 58-78,270-271,280-281,283,285-301
+project/STATUS.md
+  s_f54892488256f1::t_7731aa7a1eaeb3 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ddc15d7e55eb7be09a437e187443103f16fcbfb3",
+  "prompts": {},
+  "sessions": {
+    "s_f54892488256f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8759f7c5-3b3a-411b-96ad-e05222856806",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
