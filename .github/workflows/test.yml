@@ -32,8 +32,9 @@ jobs:
           enable-cache: true
           python-version: ${{ matrix.python-version }}
       - run: uv sync
-      - run: uv run ruff check
-      - run: uv run ruff format --check
+      # Pure style (line length, import order, formatting) is enforced by the pre-commit
+      # hook only: it does not fail CI.
+      - run: uv run ruff check --ignore E501,I
       - run: uv run mypy src
       - run: uv run pytest -n auto
       # The latency budgets run serially (-n is refused with -m perf), on PYTHON_MAIN only.
