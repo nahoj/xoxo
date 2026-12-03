@@ -1,0 +1,19 @@
+tests/backend/test_xonsh_backend.py
+  s_aacb61b51d6d37::t_13f70295a58d03 649-663,681
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d2e174178c4e9b9a560e5ea1a9ec6eaa53ecb1c7",
+  "prompts": {},
+  "sessions": {
+    "s_aacb61b51d6d37": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "493fea3f-ba6d-4007-b790-45342cc7545e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
