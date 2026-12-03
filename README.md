@@ -104,7 +104,7 @@ uv run xoxo
 xoxo's recommended setup uses:
 
 - [Carapace](https://carapace.sh/) (completion of command arguments) + [fish](https://fishshell.com/#platform_tabs) (extends Carapace's command catalog)
-  - <span style="font-size: smaller">Yes, this is the second other shell that xoxo uses for what it's best at. And you haven't seen `source-foreign`.</span>
+  - <sub>Yes, this is the second other shell that xoxo uses for what it's best at. And you haven't seen `source-foreign`.</sub>
 - [Atuin](https://atuin.sh/) (command history that can share your history between xoxo and other shells)
 - [Starship](https://starship.rs/) (fancy prompt)
 
