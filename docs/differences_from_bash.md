@@ -18,7 +18,7 @@ Pipes `|` `|&`; `&&` `||` `!` `;` `&`; the redirections `< > >> 2> 2>> &> &>> 2>
 | bash: `help cd`                          | same for builtins; also aliases, functions and programs (`man`)                                  |
 | bash: `shopt -s/-u/-q/-p NAME`, `shopt`  | same, over `config`'s booleans; `set -o/+o NAME`, `set -x`                                       |
 | zsh: `setopt NAME`, `unsetopt NAME`      | `shopt -s NAME`, `shopt -u NAME`; `set -o/+o NAME`, `set -x`                                     |
-| `source script.sh`                       | bash runs it (a zsh script too), its environment and functions come back                         |
+| `source script.sh`                       | bash runs it (even a zsh script), its environment and functions come back                        |
 | bash: `{ a; b }`, `{ a; b}`              | the `;` before `}` is optional: the matching `}` closes                                          |
 | zsh: `{ a; b }`                          | same as xoxo; `{ a; b}` too                                                                      |
 | `[[ -f a && $x == y* ]]`                 | same: bash runs it on xoxo's values ([reference](language_reference.md#conditional-expressions)) |
@@ -121,7 +121,6 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
   - `$x{a,b}` reads `$x`, then the braces (`1a 1b` with `x=1`); bash expands the braces first and reads `$xa` and `$xb`; zsh reads `$x` first, as xoxo
 
 - a glob as the command name
-  - zsh: runs the first match
   - xoxo: an error
 
 - an unmatched bracket in a word is literal (`echo }`, `tr { [`, `echo a]`)
@@ -135,7 +134,7 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
   - xoxo: `$(…)` raises `CommandError`; `![cmd]` never raises
 
 - `[[ $a -eq $b ]]` evaluates the operands as arithmetic (`[[ 1+1 -eq 2 ]]`, `a[$(cmd)]` runs a command)
-  - zsh: the same: the operands are arithmetic
+  - zsh: the same
   - xoxo: an operand of `-eq`, `-ne`, `-lt`, `-le`, `-gt`, `-ge` that is not an integer is an error, before bash
 
 - `[[ -o noclobber ]]` tests a bash option

@@ -73,9 +73,12 @@ def _show(session: Session, name: str, seen: set[str]) -> int:
     """The lines for ``name``, then the help of its first definition: its status."""
     seen.add(name)
     definitions = session.backend.definitions(name)
+    if not definitions:  # an alias's target that runs nothing
+        print(f"help: {name}: not found", file=sys.stderr, flush=True)
+        return 1
     for definition in definitions:
         print(_line(name, definition), flush=True)
-    return _help_of(session, name, definitions, 0, seen) if definitions else 0
+    return _help_of(session, name, definitions, 0, seen)
 
 
 def _help_of(

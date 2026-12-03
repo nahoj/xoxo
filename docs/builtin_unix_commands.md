@@ -29,7 +29,7 @@ xonsh's, wrapped (https://xon.sh/aliases.html#cd). `cd -` prints the directory, 
 
     cd /tmp; cd /; cd -       # the last one prints /tmp
     cd /nosuch                # an error, status 1
-    cd \src\me              # from /home/me/src/app: /home/me
+    cd \src\me                # from /home/me/src/app: /home/me
 
 ### `command`
 
@@ -83,9 +83,9 @@ xoxo's, replacing xonsh's (https://xon.sh/aliases.html#fg): it prints the comman
 
 ### `help`
 
-xoxo's. `help NAME` prints what NAME runs, one line per definition in the words of bash's `type -a` (an alias, a builtin, a function alias, a file of the `$PATH`), then the documentation of the first: an alias's target, a function's docstring, a builtin's section of this page (then its parser's usage, when it has one), a program's `man` page, else its `--help` (stdin from `/dev/null`) through `$PAGER` (`less` by default). A name that runs nothing is an error (status 1), with a hint when it is a Python name: `help(obj)` with a parenthesis is Python's help on an object. `help NAME | cmd` is an error, as `source` in a pipeline; `help NAME > f` and `$(help NAME)` work.
+xoxo's. `help NAME` prints what NAME runs, one line per definition in the words of bash's `type -a` (an alias, a builtin, a function alias, a file of the `$PATH`), then the documentation of the first: an alias's target, a function's docstring, a builtin's section of this page (then its parser's usage, else its docstring), a program's `man` page, else its `--help` (stdin from `/dev/null`) through `$PAGER` (`less` by default). A name that runs nothing, or an alias's target that does, is an error (status 1), with a hint when it is a Python name: `help(obj)` with a parenthesis is Python's help on an object. `help NAME | cmd` is an error, as `source` in a pipeline; `help NAME > f` and `$(help NAME)` work.
 
-    help ll                   # ll is aliased to `ls -la', then ls's lines
+    help ll                   # ll is aliased to `ls -la', then ls's lines and `man ls`
     help cd                   # cd is a shell builtin, then its section of this page
     help(len)                 # Python's
 

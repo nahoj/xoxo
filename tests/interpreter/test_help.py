@@ -116,6 +116,23 @@ def test_an_alias_of_its_own_name_shows_the_next_definition(
     assert out == ("f is aliased to `f --x'\nf is a function alias (a.py:3)\nDoes f.\n")
 
 
+def test_an_alias_whose_target_runs_nothing(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    backend = FakeBackend()
+    backend.defined["f"] = [Definition("alias", "xoxo-nosuch -v")]
+    session = Session(backend, {})
+    try:
+        result = run(session, capsys, "f")
+    finally:
+        session.close()
+    assert result == (
+        1,
+        "f is aliased to `xoxo-nosuch -v'\n",
+        "help: xoxo-nosuch: not found\n",
+    )
+
+
 def test_a_function_without_a_docstring(capsys: pytest.CaptureFixture[str]) -> None:
     backend = FakeBackend()
     backend.defined["f"] = [Definition("function", "")]
@@ -217,7 +234,6 @@ def test_the_status_is_the_help_commands(
     session: Session,
     fakes: Path,
     capfd: pytest.CaptureFixture[str],
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     XSH.env["TOOL_STATUS"] = "2"
     status, _ = run_text(session, capfd, "tool")

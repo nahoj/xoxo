@@ -288,7 +288,9 @@ class Builtins:
             else:
                 found.append(_function_definition(raw))
         path = XSH.env.get("PATH", [])
-        dirs = [path] if isinstance(path, str) else [str(d) for d in path]
+        dirs = (
+            path.split(os.pathsep) if isinstance(path, str) else [str(d) for d in path]
+        )
         found.extend(Definition("file", f) for f in files_on(name, dirs))
         return found
 

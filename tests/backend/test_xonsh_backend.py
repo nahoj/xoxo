@@ -1305,8 +1305,12 @@ def test_the_main_thread_builtins_are_function_aliases_while_the_table_holds_the
     would silently send it back to the pipeline); the user's entry replaces it."""
     for name in MAIN_THREAD_BUILTINS:
         assert isinstance(alias_table.view(name), FunctionAlias), name
+    system_cd = alias_table._system["cd"]
     alias_table["cd"] = ["echo", "x"]
-    assert isinstance(alias_table.view("cd"), TextAlias)
+    try:
+        assert isinstance(alias_table.view("cd"), TextAlias)
+    finally:
+        alias_table["cd"] = system_cd  # later tests read `cd` as the builtin
 
 
 def test_a_name_left_marked_runs_the_program_not_the_alias(

@@ -1556,6 +1556,6 @@ Options: zsh's `run-help` (a key between definitions); bash's `help` (builtins o
 
 ## 185. A builtin's help is its section of the builtins page
 
-`help` shows a builtin's section of `docs/builtin_unix_commands.md`, then its parser's `format_help()` when it has one. The page is in the wheel (`xoxo/data/`), read from `docs/` in a checkout.
+`help` shows a builtin's section of `docs/builtin_unix_commands.md`, then its parser's `format_help()`, else its docstring. The page is in the wheel (`xoxo/data/`), read from `docs/` in a checkout.
 
 Options: (a) the wish: the parser's help, else the docstring (most of xoxo's builtins have none; xonsh's give their class's). Why: the page is the builtins' one home and has every builtin. By: an agent, 2026-12-03.
