@@ -319,9 +319,10 @@ def test_a_capture_with_stderr_merged_still_gives_the_terminal(tmp_path: Path) -
 def test_enter_typed_while_the_prompt_is_computed_is_not_echoed(
     tmp_path: Path,
 ) -> None:
-    """T31.6, decision 177: between two prompts the terminal was in cooked mode and
-    the kernel echoed each Enter typed meanwhile (a bare `\\r\\n`; prompt_toolkit's
-    own newlines come out as `\\r\\r\\n`), giving blank lines among the prompts."""
+    """T31.6, T32.1, decisions 177 and 179: between two prompts the terminal was in
+    cooked mode and the kernel echoed each Enter typed meanwhile (a bare `\\r\\n`;
+    prompt_toolkit's own newlines come out as `\\r\\r\\n`), giving blank lines among
+    the prompts. The gap included prompt_toolkit's exit, which restores ECHO."""
     state, env = _pty_env(tmp_path)
     rc = Path(env["XDG_CONFIG_HOME"]) / "xoxo" / "rc.xo"
     rc.write_text(
@@ -363,3 +364,23 @@ def test_enter_typed_while_the_prompt_is_computed_is_not_echoed(
     after = shown[sent_at:]
     assert after.count(b"P>") >= 5, after
     assert not re.search(rb"(?<!\r)\r\n", after), after
+
+
+def test_commands_and_exit_have_echo_on(tmp_path: Path) -> None:
+    """T32.1, decision 179: ECHO is off between commands, on while one runs (also
+    after an empty input) and when the shell leaves."""
+    import termios
+
+    state, env = _pty_env(tmp_path)
+    pid, fd = spawn_on_a_pty(state, env)
+    try:
+        shown = _drive(fd, [b"\r", b"stty -a\r", b"\x04"], drain_after=1.0)
+        at_exit = termios.tcgetattr(fd)[3] & termios.ECHO
+    finally:
+        with contextlib.suppress(ProcessLookupError, ChildProcessError):
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+        os.close(fd)
+    assert at_exit, "ECHO is off after the shell left"
+    assert re.search(r"(?<![-\w])echo(?![\w])", shown), shown
+    assert not re.search(r"-echo(?![\w])", shown), shown

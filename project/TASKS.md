@@ -29,7 +29,7 @@ Task T32.1 (moved from T31's check) below, ready to build. The last closed unit,
 
 ## Held Enter after a command (T32)
 
-### [ ] T32.1 No echo between two commands
+### [x] T32.1 No echo between two commands
 
 One session. Decision 179 (written; supersedes 177) is the design.
 

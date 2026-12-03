@@ -56,14 +56,20 @@ def is_private(text: str) -> bool:
 
 
 class _EchoOff:
-    """ECHO off on the terminal from the end of one command to the start of
-    prompt_toolkit's raw mode (decision 177): in between it is in cooked mode, and the
-    kernel would echo each Enter typed while the prompt is computed. TCSANOW, never
-    TCSAFLUSH, which drops typeahead. A no-op when stdin is not a terminal or the
-    attributes cannot be read or set. ``restore`` is idempotent."""
+    """ECHO off on the terminal between two commands (decision 179): from the end of
+    one command to the start of the next, through prompt_toolkit's raw mode and its
+    exit, which restores the attributes it found at its entry. Otherwise the kernel
+    would echo each Enter typed meanwhile. TCSANOW, never TCSAFLUSH, which drops
+    typeahead. A no-op when stdin is not a terminal or the attributes cannot be read
+    or set. ``off`` does nothing when already off (the attributes saved first are
+    kept); ``restore`` is idempotent."""
 
     def __init__(self) -> None:
         self._saved: list[Any] | None = None
+
+    def off(self) -> None:
+        if self._saved is not None:
+            return
         try:
             if sys.stdin.isatty():
                 saved = termios.tcgetattr(0)
@@ -199,6 +205,7 @@ class Repl:
             bindings=event_bindings,
         )
         self.count = 0
+        self._echo = _EchoOff()
         self._prompt_state = PromptState()
         self._right_prompt_state = PromptState()
         self.hooks = CommandHooks(session)
@@ -242,63 +249,64 @@ class Repl:
     def run(self) -> int:
         """Loop until ^D on an empty line or `exit`; return the exit status."""
         warned = False  # "There are stopped jobs." was said and nothing ran since
-        while True:
-            self._print_job_notices()
-            self.session.backend.sync_pwd()
-            try:
-                text = self._read()
-            except KeyboardInterrupt:  # ^C at the prompt clears the line
-                continue
-            except EOFError:  # ^D on an empty line
-                if not warned and self.session.backend.stopped_jobs():
-                    print("There are stopped jobs.", file=sys.stderr)
-                    warned = True  # a second ^D leaves, as in bash
+        try:
+            while True:
+                self._echo.off()  # until the next command runs (decision 179)
+                self._print_job_notices()
+                self.session.backend.sync_pwd()
+                try:
+                    text = self._read()
+                except KeyboardInterrupt:  # ^C at the prompt clears the line
                     continue
-                return self.session.last_result.returncode
-            if not text.strip():
-                continue
-            warned = False
-            try:
-                self._execute(text)
-            except SystemExit as exit_:
-                return exit_status(exit_)
+                except EOFError:  # ^D on an empty line
+                    if not warned and self.session.backend.stopped_jobs():
+                        print("There are stopped jobs.", file=sys.stderr)
+                        warned = True  # a second ^D leaves, as in bash
+                        continue
+                    return self.session.last_result.returncode
+                if not text.strip():
+                    continue
+                warned = False
+                self._echo.restore()
+                try:
+                    self._execute(text)
+                except SystemExit as exit_:
+                    return exit_status(exit_)
+        finally:
+            self._echo.restore()
 
     def _read(self) -> str:
         """One prompt. On a terminal, xterm's modifyOtherKeys (level 1) is on while it
         reads, so that Shift+Enter is told from Enter, and off again after, also on
         ^C, ^D and errors: commands run without it (as xonsh does)."""
-        echo = _EchoOff()  # keys typed meanwhile are read by the prompt, not echoed
+        if self._known is not None:  # the warm-up is done: new aliases, a new $PATH
+            self._refresh_known()
+        message = prompt_text(self.session, self._prompt_state)
+        rprompt = (
+            right_prompt_text(self.session, self._right_prompt_state)
+            if config.right_prompt != ""
+            else None
+        )
+        output = self.prompt.output
+        enabled = _is_terminal(output)
+        if enabled:
+            output.write_raw(MODIFY_OTHER_KEYS_ON)
+            output.flush()
         try:
-            if self._known is not None:  # the warm-up is done: new aliases, a new $PATH
-                self._refresh_known()
-            message = prompt_text(self.session, self._prompt_state)
-            rprompt = (
-                right_prompt_text(self.session, self._right_prompt_state)
-                if config.right_prompt != ""
-                else None
-            )
-            output = self.prompt.output
-            enabled = _is_terminal(output)
-            if enabled:
-                output.write_raw(MODIFY_OTHER_KEYS_ON)
-                output.flush()
-            try:
-                extra: dict[str, Any] = {}
-                if rprompt is not None:  # else `config.prompt_toolkit` may set it
-                    extra["rprompt"] = rprompt
+            extra: dict[str, Any] = {}
+            if rprompt is not None:  # else `config.prompt_toolkit` may set it
+                extra["rprompt"] = rprompt
 
-                def pre_run() -> None:
-                    # Just before raw mode: it restores at its exit what it finds here.
-                    echo.restore()
-                    self._warm_up()
+            def pre_run() -> None:
+                # Raw mode is entered with ECHO off and restores it off at its exit
+                # (decision 179).
+                self._warm_up()
 
-                return self.prompt.prompt(message, pre_run=pre_run, **extra)
-            finally:
-                if enabled:
-                    output.write_raw(MODIFY_OTHER_KEYS_OFF)
-                    output.flush()
+            return self.prompt.prompt(message, pre_run=pre_run, **extra)
         finally:
-            echo.restore()  # an error before pre_run
+            if enabled:
+                output.write_raw(MODIFY_OTHER_KEYS_OFF)
+                output.flush()
 
     def _print_job_notices(self) -> None:
         """Before a prompt: bash's line for each announced job that ended meanwhile."""
