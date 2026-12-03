@@ -6,7 +6,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-Unit T31 (aliases, terminal, prompt echo, LSP rename) planned below; T31.1–T31.8 built and reviewed; R1 fixed and checked; R2 (round 2 of the check) is left. The last closed milestone, T30: `git show eb12690:project/TASKS.md`.
+Task T32.1 (moved from T31's check) below, not written yet. The last closed unit, T31 (aliases, terminal, prompt echo, LSP rename): `git show ddc15d7:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -27,96 +27,13 @@ Unit T31 (aliases, terminal, prompt echo, LSP rename) planned below; T31.1–T31
 - **Flaky tests.** A fix for a flaky row is checked by running that row (or its file) in a loop under load, for example `for i in $(seq 20); do uv run tools/test.py -n auto tests/…::row || break; done` with a full `tools/test.py -n auto` started beside it. Repeated full runs on a quiet machine are not an exit criterion: M19's sixteen found nothing, while M18's failure showed only under a load of 16–18 (PO, 2026-11-22). Otherwise one full run, plus the warnings summary check, is enough.
 - **Tests first-class.** Table-driven, one row per behavior (`.xo` case files and tables: `tests/xocases.py`, `project/skills/xoxo-testing`). No test may touch the user's xonsh or xoxo configuration: the autouse session fixture `isolated_home` sets `HOME`, `XONSH_*` and `XDG_*` to a temp dir for every test and every process a test starts, and a session check fails the run if the real home's xoxo directories changed.
 
-## Aliases, terminal, prompt echo, LSP rename (T31)
+## Held Enter after a command (T32)
 
-The PO's six "To do" items of 2026-12-02 (their words: `git show a860320:project/TASKS.md`). Decisions 174–178 hold the choices; nothing waits for the PO. The tasks are independent; T31.3 comes after T31.2 (same module). Each is one session.
+### [ ] T32.1 No echo between prompt_toolkit's exit and the next prompt
 
-### [x] T31.1 A trailing blank chains as in bash
-
-- **Concern**: decision 159's trailing blank is built but its chain is not bash's. `_chain` (`runtime/aliases.py`) skips a name already expanded in the command, and after expanding the next word it looks up the first word of that word's replacement instead of the word after it. Probed (`alias e='echo '; alias x='echo X '; alias ll='ls -l'`): xoxo `e e ll` prints `e ll`, `e x ll` prints `echo X ll`. bash 5:
-  - `e e ll` → `echo ls -l`; `sudo sudo ll` (`alias sudo='sudo '`) runs `sudo sudo ls -l`
-  - `e x ll` → `echo X ls -l`
-  - `t ll` with `t='s '`, `s='echo S'` → `S ls -l`; `w ll` with `w='u f'`, `u='echo '`, `f='foo'` → `foo ll`
-  - `v ll` with `v='u '`, `ls='ls --color'` → `ls --color -l` (`ls` expanded once)
-  - `e s ll` with `s='echo S'` (no blank) → `echo S ll`
-- **Do** (`runtime/aliases.py` only; decision 159 unchanged):
-  - `_chain` walks words, not first words. At position `i` (start: the first argument), the word is expanded when it names a `TextAlias` of kind `command`, not `open`, whose one command has no redirection and no `NAME=value` (today's test), and is not in ``blocked`` (`RUNNING` and the alias whose body is being built: not the names expanded earlier in the command). Its words (`build([])`) replace it; their first word is expanded again the same way with that name blocked (bash's rule inside a replacement). The walk goes on to the word right after the replacement only if the replacing alias chains: its text ends in a blank, or its text is that first word alone and the alias it named chains. Otherwise it stops.
-  - Each word is chained once. `_expand` takes `done: int` (default 0): how many words at the end of the command went through a chain already. An alias that chains runs `_chain` on its arguments, then expands its built command with `done=len(args)`; `_chain` stops before those `done` words. (So `v ll` above expands `ll` and `ls` once, and `w ll` still expands `f` after `u`.)
-  - `_count` still counts every expansion (100 at most).
-- **Done**: `tests/runtime/test_aliases.py`: one row per bash probe above (fake lookup, as the three trailing-blank tests); the existing rows pass. `tests/cases/aliases.xo`: `e e ll`, `e x ll` and `t ll` with `echo` aliases and their outputs. `docs/language_reference.md`, Aliases: the trailing-blank sentence gains "and so on (`sudo sudo ll`)".
-
-### [x] T31.2 Completion of an alias's arguments
-
-- **Concern**: `ll -⇥` asks carapace about `ll`, which it does not know (`routes.arg_route`: "an alias is routed as itself"). Backlog item "expanding a command alias for carapace". Decision 174.
-- **Do**:
-  - `completion/sources.py`: `Sources.alias_text(name) -> str | None`: the text of a string or list alias, None for a function alias, a builtin and a name that is no alias. `interpreter/sources.py`: `backend.alias(name)`, its `.text` when a `TextAlias`. `lsp/sources.py`: None (the editor has no rc). `tests/fakes.py` `FakeSources`: from a dict given to its constructor (default empty).
-  - `completion/aliases.py` (new; docstring: decision 174, nothing runs): `expand(ctx: CmdArg, sources: Sources) -> CmdArg`. Its own `Analyzer()` (no scan cache); the analysis of a text kept in an `lru_cache(64)` keyed by the text.
-    - `words(text)`: analyze `text + " "` at its end. `CmdArg`: its `argv` without the last (empty) word: the last command's words. `CmdName` (an open text, `cd .. &&`): `()`, and the user's words are the command. Anything else (`ls >`): None, the alias is not expanded.
-    - Command position: while `argv[0].value` names an alias with a text and was not expanded yet in this call: `argv = words(text) + argv[1:]`. Stop when `argv` would keep only the word being typed (it is then a command name: out of scope, return `ctx`), or after 100 steps.
-    - Chain: if the text of the last alias expanded at the command position ends in a space or tab, the word after the alias's words (when it is not the word being typed) is expanded the same way, spliced at its place, and so on while the replacing text ends in a blank (T31.1's rule, over `Word`s; the names already expanded may be expanded again there).
-    - Return `dataclasses.replace(ctx, argv=argv)`; `prefix`, `span` and the typed word are unchanged.
-  - `completion/engine.py` `_complete`: a `CmdArg` goes through `aliases.expand` before `route`. `routes.py`'s docstring: an alias's arguments are routed by what it expands to (`completion.aliases`).
-- **Done**: a table in `tests/completion/test_aliases.py` (aliases, buffer, the `argv` values `expand` gives):
-  - `ll -` with `ll='ls -l'` → `ls -l -`; `ls -` with `ls='ls --color=auto'` → `ls --color=auto -`
-  - `sudo ll ` with `sudo='sudo '` → `sudo ls -l `; with `s='sudo'`, `s ll ` → `sudo ll `
-  - `g ` with `g='git log | less'` → `less `; `up ls -` with `up='cd .. &&'` → `ls -`; `up ` → unchanged
-  - `e ` with `e='echo $HOME'` → `echo` and a word whose value is None (carapace then gives its marker)
-  - a function alias, and `x='ls >'` → unchanged
-  - in `test_routes.py`: `c ` with `c='cd'` routes to the directories. `docs/interactive.md`, "What each position offers": the argument line adds "an alias's arguments as those of what it expands to (`ll -⇥` as `ls -l -⇥`)". `-m perf` passes.
-
-### [x] T31.3 Completion inside `alias NAME='TEXT`
-
-- **Concern**: `alias ll='ls --col⇥` completes paths for `ll=ls --col`. Decision 174.
-- **Do**:
-  - `completion/aliases.py`: `inner(ctx: CmdArg, text: str) -> tuple[str, int] | None`: the alias text typed so far and its offset in the buffer, when `argv[0].value == "alias"`, the word is the second or later, `ctx.value_start > 0`, `ctx.quote` is `'` or `"`, `ctx.brace_head is None`, not `ctx.glob`, and the buffer reads the text with no escape: `start = ctx.span.end - len(t)` with `t = ctx.prefix[ctx.value_start:]`, `text[start:ctx.span.end] == t` and `text[start - 1] == ctx.quote`. Else None (`"ls $HOME/` keeps today's paths).
-  - `engine._complete`: when `inner` gives `(t, start)`, complete `t` as a buffer of its own (a fresh `Analyzer`, not the shared cache: the same steps, T31.2 included), then shift each item's `start` and `end` by `start`, escape its text for the quote (`'…'`: `'` → `'\''`; `"…"`: a backslash before `\`, `"`, `$`, `` ` ``) and drop one trailing space. Its markers are kept.
-- **Done**: rows in `tests/completion/test_engine.py` (fake carapace and sources): `alias ll='ls -` gives `ls`'s options with no trailing space; `alias ll='gi` gives `git`; `alias x='cd .. && l` gives commands; `alias ll="ls -` as `'…'`; a file `it's` in `'…'` is inserted escaped; `alias ll="ls $HOME/` is completed as today. `docs/interactive.md`: one sentence and the example `alias ll='ls --col⇥`. `-m perf` passes.
-
-### [x] T31.4 The terminal through `/dev/tty`
-
-- **Concern**: xonsh gives the terminal with `tcsetpgrp(FD_STDERR, …)` (`xonsh.procs.jobs.give_terminal_to`, called as `xj.give_terminal_to` from `procs/pipelines.py` and by name in `jobs.py`). In `$(… |-e)` or `![… |-e]` fd 2 is the capture's file, the call fails with ENOTTY, which xonsh ignores: `![bash -ic 'echo hi' |-e]` ends with status 148 (bash stops itself), as does a `source-bash` function or `;` alias in such a capture (decision 145). Decision 175.
-- **Do**: in the seam, beside the other job glue (`runtime/xonsh_jobtable.py`), `install_terminal_fd()` called by `XonshBackend.setup_interactive` after `_setup_controlling_terminal()`: open `/dev/tty` (`O_RDWR | O_NOCTTY | O_CLOEXEC`); on `OSError`, `os.dup(2)` when `os.isatty(2)`; else return and leave xonsh's function. Then set `xonsh.procs.jobs.give_terminal_to` to xoxo's copy of xonsh's POSIX body (same signals blocked, same errnos 22, 25, 13 and `ProcessLookupError` giving False) on that fd. The fd stays open for the process. A comment says why (decision 175).
-- **Done**: `tests/e2e/test_pty.py`: `print(![bash -ic 'echo hi' |-e].returncode)` prints `hi` then `0` (148 before; check the row fails without the change), and `x = $(bash -ic 'exit 3' |-e)` gives a `CommandError` with status 3, not 148. The full suite passes.
-
-### [x] T31.5 A capture inside a threaded function alias is an error
-
-- **Concern**: in xonsh's thread (a function alias in a pipeline, `!(…)` or `&`: decision 137) xoxo's descriptor swap (`runtime.streams.destination`) is process-wide and races with the pipeline, and xonsh tees the thread's commands to the stage's stream. Probed: with `def _g(args): x = $(echo hi); print("got", repr(x))`, `$(g | tr a-z A-Z)` gives `"HI\nGOT ''"`; with `def _h(args): $ { echo seen; } > /dev/null; print("kept")`, 20 runs of `$(h | tr a-z A-Z)` gave `'SEEN\nKEPT'` 13 times and `''` 7. `docs/language_reference.md` ("The commands it runs inherit the shell's streams, not the stage's") disagrees with the probe: they reach the stage's stdout. Decision 176.
-- **Do**:
-  - `runtime/aliases.py`: `THREADED: ContextVar[str | None]` (default None), the name of the function alias running in xonsh's thread.
-  - `runtime/xonsh_aliases.py` `_Guarded`: set it around the call of the function, reset after (token). The main-thread call of decision 137 (`FunctionAlias.call`) does not set it.
-  - `runtime/streams.py` `destination`: when `redirects` is not empty and `THREADED.get()` is set, raise `AliasError` before any `dup`: "NAME runs in a thread (a stage of a pipeline, `!(…)` or `&`): it cannot capture or redirect a group", then "hint: run it alone: `$(NAME …) |$ …`". `_Guarded` reports it as any exception (status 1).
-- **Done**: `tests/cases/aliases.xo` (or an interpreter table if the case format cannot define functions): `h | tr a-z A-Z` and `g | tr a-z A-Z` above give status 1 and the message on stderr; a function alias that runs `$[echo x]` in a pipeline too; one that runs `echo x > /dev/null` then `print("kept")` in a pipeline gives `KEPT`; `$(g) |$ tr a-z A-Z` gives `GOT 'HI'`. `docs/language_reference.md`, Function aliases: the wrong sentence becomes "The commands it runs write to the stage's streams. A capture or a redirected group inside it is an error: run it alone (`$(f a) |$ tr a-z A-Z`)." `docs/differences_from_xonsh.toml`, row "function aliases": the same in `xoxo`, `decisions = [137, 176]`; run `tools/gen_docs.py`.
-
-### [x] T31.6 No echo while the prompt is computed
-
-- **Concern**: held Enter under Starship gives blank lines among prompts: between two prompts the terminal is in cooked mode, so the kernel echoes each Enter typed while the next prompt is computed (about 100 ms with Starship). Judged clean and bounded (decision 177): only the REPL's prompt computation changes; the PO's "repeat the last prompt" was not built (Enter would no longer refresh the prompt).
-- **Do**: `repl/loop.py`: a context manager `_no_echo()`: when `sys.stdin.isatty()`, `termios.tcgetattr(0)`, clear `ECHO` in the local flags, `tcsetattr(0, TCSANOW, …)` (never `TCSAFLUSH`: it drops typeahead); restore the saved attributes with `TCSANOW` at exit, also on an exception; a `termios.error` or `OSError` makes it a no-op. In `_read`, `_refresh_known()`, `prompt_text(…)` and `right_prompt_text(…)` run under it, and the attributes are restored before `self.prompt.prompt(…)` (prompt_toolkit restores at its exit the attributes it found: entered with ECHO off, commands would run without echo). Nothing else runs under it.
-- **Done**: `tests/e2e/test_pty.py`: an rc with `def _p(): time.sleep(0.3); return "P> "` and `config.prompt = _p`; after the first prompt, five `\r` in one write; once quiet, the screen shows six `P> ` lines and no blank line between them (check the row fails without the change). `docs/interactive.md`: one sentence: keys typed while the prompt is computed are not echoed; the next prompt reads them.
-
-### [x] T31.7 Rename in the language server
-
-- **Concern**: no `textDocument/rename`. Backlog: "Language server", rename. Decision 178.
-- **Do**:
-  - `lsp/python.py`: `rename_spans(shadow, offset, path) -> list[Span] | str`: the source spans to rewrite, or why not. Name at the offset (`_name_at`; none: "no Python name here"). In one jedi job: `script.goto(line, column, follow_imports=False)`; refused when it gives nothing, or a name not in this file (`_is_this_file`: "`x` is defined in another file"; builtins included), or a definition inside an import statement (from `ast.parse(shadow.text)`: the definition's shadow offset inside an `ast.Import` or `ast.ImportFrom`: "`x` comes from an import"). Then `get_references(line, column, scope="file", include_builtins=False)`, each through `_place`; refused when one is not `Here` or its source text is not the name ("a use of `x` is not plain text here"). The spans sorted, without duplicates.
-  - `lsp/server.py`: `TEXT_DOCUMENT_PREPARE_RENAME`: the range of the name under the cursor when `rename_spans` gives spans (the one that holds the offset), else None. `TEXT_DOCUMENT_RENAME` with `RenameOptions(prepare_provider=True)`: a new name that is not `str.isidentifier()` or is `keyword.iskeyword` raises `JsonRpcInvalidParams` with the reason; a refusal raises `JsonRpcInvalidRequest` (pygls's `exceptions`) with it; else `WorkspaceEdit(changes={uri: [TextEdit(range, new_name), …]})`. Both `@server.thread()`, no shadow: None.
-- **Done**: `tests/lsp/test_python.py` table (file, cursor, spans or reason): a variable used in `@(…)`, a function and its calls, a parameter, a class attribute; refused: `import os` (`os`), `from m import x` (`x`), `print`, a cursor on a command word. `tests/e2e/test_lsp.py`: one prepareRename and one rename round trip, and an invalid new name. `docs/xoxo-lsp.md`, "What it does": "Rename: a Python name the file defines, in this file only; not a name from an import or another file." `jedi: false` lists rename too.
-
-### [x] T31.8 The real carapace and atuin rows run under a temp HOME
-
-- **Concern**: 4 rows fail on this host, in and out of the sandbox: `tests/completion/test_carapace.py::test_real_*` (3) and `tests/e2e/test_pty.py::test_atuin_records_each_input_with_its_status`. `carapace` and `atuin` are mise shims; under the tests' temp HOME mise tries to install them and they answer nothing.
-- **Do**: resolve the binary once, before HOME changes: `mise which NAME` when `shutil.which(NAME)` is a mise shim (a symlink to `mise`), else as is; one helper in `tests/`, used by `REAL` and by the atuin row. `tools/test.py`: mount what the resolved binary needs, if the sandbox hides it.
-- **Done**: the 4 rows pass with `.venv/bin/python tools/test.py` and with a bare pytest; a skip (not a failure) when the tool is missing. Delete the "Baseline failures" line of `project/STATUS.md`.
-
-### Review fixes
-
-- [x] R1 The runtime chain inside an argument's replacement, as bash and completion
-  - What: `_replacement` (`runtime/aliases.py`) expands only the first word of an argument's replacement; when that word's alias chains, the words after it in the replacement are not reached. With `alias e='echo ' w='u f' u='echo ' f=foo x='echo X ' y='x x' ll='ls -l'`, xoxo runs `e w ll` as `echo echo f ll` and `e y ll` as `echo echo X x ll`; bash 5 prints `foo ll` and `X echo X ls -l` (argv `echo echo foo ll`, `echo echo X echo X ls -l`), and `completion.aliases.expand` already gives bash's words. bash's rule is a token stream: after a word replaced by an alias's text, the next word read is looked up when the previous one ended a text that ends in a blank; an alias's name is blocked only while its own text is being read.
-  - Where: `_chain`/`_replacement` only (decision 159 and T31.1's rows unchanged). One way: `_chain` walks a list of pending words, each tagged with the names whose text it comes from; a replaced word's words are pushed in its place with that name added, the first one looked up, the next ones looked up when the word before them ended a text that ends in a blank.
-  - Done: the two rows above in `CHAIN_ROWS` (`tests/runtime/test_aliases.py`) with bash's argv, and the same two buffers in `tests/completion/test_aliases.py` (they pass today: they keep the two homes aligned); all existing rows pass; `tests/cases/aliases.xo` unchanged.
-- [x] R2 Held Enter is still echoed in the gap before prompt_toolkit's raw mode
-  - What: `tests/e2e/test_pty.py::test_enter_typed_while_the_prompt_is_computed_is_not_echoed` failed once in the full 3.13 run (`.venv-py313`, `-n auto`: a bare `\r\n` after the first prompt), passed alone 3 times and in its file. A real gap behind it: `_read` (`repl/loop.py`) restores ECHO when `_no_echo` exits, and prompt_toolkit enters raw mode only later (`Application.run_async`: session setup, `pre_run`, then `input.raw_mode()`); an Enter typed in between is echoed, and load widens it.
-  - One way: keep ECHO off until `pre_run` and restore it there (chained before `self._warm_up`): `raw_mode()` reads the attributes it restores at exit after `pre_run`, so prompt_toolkit still finds and restores ECHO on (commands and `run_in_terminal` bindings keep echo). Decision 177's "restored before `prompt(…)`" becomes "restored in its `pre_run`" (the code's docstring; no new decision unless the fixer changes more). The gap after prompt_toolkit's exit (an empty line: job notices, `sync_pwd`) stays out of scope.
-  - Done: the row passes 20 times in a loop with a full `-n auto` run beside it (Conventions, Flaky tests), on 3.14 and once on 3.13.
+- **Concern**: decision 177 turns ECHO off from `_read`'s start to prompt_toolkit's `pre_run` (T31 R2). The gap before, from prompt_toolkit's exit to `_read` (`Repl.run`: `_execute` of an empty input skipped, `_print_job_notices`, `sync_pwd`), is still in cooked mode: an Enter typed there is echoed. `tests/e2e/test_pty.py::test_enter_typed_while_the_prompt_is_computed_is_not_echoed` failed 1 of 20 runs beside a full `-n auto` run (T31 close, 2026-12-03): a bare `\r\n` right after the first prompt's exit (`\x1b[?2004l`).
+- **Do**: to be written: ECHO off from prompt_toolkit's exit (or at least for an empty input) to the next `pre_run`, without running commands with echo off; decision 177's text follows.
+- **Done**: the row passes 20 times in a loop with a full `-n auto` run beside it (Conventions, Flaky tests).
 
 ## to Write and implement
 
