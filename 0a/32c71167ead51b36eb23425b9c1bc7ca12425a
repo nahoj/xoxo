@@ -1,0 +1,74 @@
+src/xoxo/runtime/backend.py
+  s_f54892488256f1::t_f75f1612d6bd5b 23,159-161
+  s_f54892488256f1::t_f79e43feaccefe 162-163
+src/xoxo/runtime/xonsh_builtins.py
+  s_f54892488256f1::t_9227ca0a73312c 177-179,204-206
+  s_f54892488256f1::t_b22f176064299a 19,31,170-176,180-203,207-210,276-293
+  s_f54892488256f1::t_fc719f6cd1fdd8 294
+src/xoxo/runtime/xonsh_aliases.py
+  s_f54892488256f1::t_b22f176064299a 220-223
+src/xoxo/interpreter/startup.py
+  s_f54892488256f1::t_9227ca0a73312c 18
+  s_f54892488256f1::t_818e579936be81 45
+docs/differences_from_xonsh.g.html
+  s_f54892488256f1::t_266e1b274bf8b8 73
+tests/backend/test_xonsh_backend.py
+  s_f54892488256f1::t_5dd1746a936f54 20,1460-1525
+src/xoxo/runtime/definitions.py
+  s_f54892488256f1::t_f75f1612d6bd5b 1-26,28-42
+  s_f54892488256f1::t_c425db3b34ae88 27
+docs/differences_from_xonsh.g.md
+  s_f54892488256f1::t_266e1b274bf8b8 195
+tests/interpreter/test_help.py
+  s_f54892488256f1::t_c425db3b34ae88 73-75
+  s_f54892488256f1::t_9227ca0a73312c 1-72,76-138
+tests/fakes.py
+  s_f54892488256f1::t_f75f1612d6bd5b 71-72,114-115
+  s_f54892488256f1::t_b6e72d6fcc3bf5 10
+  s_f54892488256f1::t_b83fd9c643ef77 116
+tests/runtime/test_definitions.py
+  s_f54892488256f1::t_5dd1746a936f54 1-40
+docs/builtin_unix_commands.md
+  s_f54892488256f1::t_16514f5e04641f 62,84-91,231
+src/xoxo/lsp/sources.py
+  s_f54892488256f1::t_818e579936be81 25
+docs/differences_from_bash.md
+  s_f54892488256f1::t_266e1b274bf8b8 18
+project/STATUS.md
+  s_f54892488256f1::t_47a9618cf16f87 3,8
+src/xoxo/runtime/xonsh_backend.py
+  s_f54892488256f1::t_b22f176064299a 28,300-301
+  s_f54892488256f1::t_d2eafee0586b8e 302
+pyproject.toml
+  s_f54892488256f1::t_818e579936be81 41-43
+project/TASKS.md
+  s_f54892488256f1::t_47a9618cf16f87 9,123
+tests/test_layers.py
+  s_f54892488256f1::t_b22f176064299a 43,55
+docs/differences_from_xonsh.toml
+  s_f54892488256f1::t_51b808cf819533 1067-1074
+  s_f54892488256f1::t_b33451ece68076 1065-1066
+src/xoxo/interpreter/help.py
+  s_f54892488256f1::t_c425db3b34ae88 129,132
+  s_f54892488256f1::t_818e579936be81 1-128,130-131,133-136
+tests/cases/help.xo
+  s_f54892488256f1::t_dd0fcea44edbb7 1-7,9-32,39
+  s_f54892488256f1::t_9ce2e1550df58d 8
+  s_f54892488256f1::t_d8dc82476fbf07 33-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0a32c71167ead51b36eb23425b9c1bc7ca12425a",
+  "prompts": {},
+  "sessions": {
+    "s_f54892488256f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8759f7c5-3b3a-411b-96ad-e05222856806",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
