@@ -646,6 +646,21 @@ def test_xonsh_debug_brings_back_xonshs_report(
     assert "must source at least one file" in err
 
 
+@pytest.fixture
+def undefine(xonsh_session: XonshBackend) -> Iterator[None]:
+    """Undoes the test's `define_*`: the session is shared, and `help`'s test checks
+    that every name it defines has a section."""
+    own = xonsh_session._own
+    names = own.names
+    try:
+        yield
+    finally:
+        for name in own.names - names:
+            XSH.aliases.pop(name, None)
+        own.names = names
+
+
+@pytest.mark.usefixtures("undefine")
 def test_define_source_makes_name_call_the_runner(
     xonsh_session: XonshBackend,
 ) -> None:
@@ -663,6 +678,7 @@ def test_define_source_makes_name_call_the_runner(
     assert seen == [["f.xo", "a"], ["g"]]
 
 
+@pytest.mark.usefixtures("undefine")
 def test_define_builtin_answers_and_is_a_builtin_for_command(
     xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
 ) -> None:
