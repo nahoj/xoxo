@@ -34,6 +34,11 @@ def p99_ms(work: Callable[[], object], *, rounds: int = 4, runs: int = 150) -> f
     return min(timings_ms(work, runs)[int(runs * 0.99)] for _ in range(rounds))
 
 
+def best_median_ms(work: Callable[[], object], *, runs: int, rounds: int = 5) -> float:
+    """The median of ``work``, best of a few rounds: one median alone varied by 2x locally."""
+    return min(statistics.median(timings_ms(work, runs)) for _ in range(rounds))
+
+
 def scan_of(size: int) -> Callable[[], object]:
     src = SourceFile("t", mixed_text(size))
     return lambda: scan(src)
@@ -50,8 +55,8 @@ def test_scan_speed(size: int, limit: float) -> None:
 
 def test_scan_time_grows_linearly() -> None:
     """10 kB takes about five times as long as 2 kB: no quadratic behaviour."""
-    small = statistics.median(timings_ms(scan_of(2_000), 60))
-    large = statistics.median(timings_ms(scan_of(10_000), 30))
+    small = best_median_ms(scan_of(2_000), runs=20)
+    large = best_median_ms(scan_of(10_000), runs=10)
     assert large <= 7 * small
 
 
