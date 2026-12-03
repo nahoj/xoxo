@@ -1,0 +1,24 @@
+project/TASKS.md
+  s_f54892488256f1::t_24b3befc733101 110-116
+  s_f54892488256f1::t_996b29ba88b13d 9
+project/STATUS.md
+  s_f54892488256f1::t_cd5e27b9f8cfa1 3,7-9
+tools/test.py
+  s_f54892488256f1::t_b8c959dda561d9 13-15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "60a79a5dbe610a7f2e287b62eee9e9ad7b283180",
+  "prompts": {},
+  "sessions": {
+    "s_f54892488256f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8759f7c5-3b3a-411b-96ad-e05222856806",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
