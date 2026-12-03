@@ -1,6 +1,6 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-Unit T31 built, reviewed, review fixes done (R1: the runtime chain inside an argument's replacement follows bash's token stream). Next: the checker closes the unit.
+Unit T31 built, reviewed, R1 fixed and checked. The check found R2 (TASKS.md): the T31.6 pty row flaked once in the 3.13 full run; ECHO comes back before prompt_toolkit's raw mode. Next: fix R2, then check again.
 
 - 5 new decisions: 174–178. No question for the PO.
 - Item 4: an error, not a destination per thread (decision 176); the per-thread option went to `backlog/agent-proposed.md`.

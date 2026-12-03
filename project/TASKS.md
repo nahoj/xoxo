@@ -6,7 +6,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-Unit T31 (aliases, terminal, prompt echo, LSP rename) planned below; T31.1–T31.8 built and reviewed; its Review fixes are left. The last closed milestone, T30: `git show eb12690:project/TASKS.md`.
+Unit T31 (aliases, terminal, prompt echo, LSP rename) planned below; T31.1–T31.8 built and reviewed; R1 fixed and checked; R2 (round 2 of the check) is left. The last closed milestone, T30: `git show eb12690:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -113,6 +113,10 @@ The PO's six "To do" items of 2026-12-02 (their words: `git show a860320:project
   - What: `_replacement` (`runtime/aliases.py`) expands only the first word of an argument's replacement; when that word's alias chains, the words after it in the replacement are not reached. With `alias e='echo ' w='u f' u='echo ' f=foo x='echo X ' y='x x' ll='ls -l'`, xoxo runs `e w ll` as `echo echo f ll` and `e y ll` as `echo echo X x ll`; bash 5 prints `foo ll` and `X echo X ls -l` (argv `echo echo foo ll`, `echo echo X echo X ls -l`), and `completion.aliases.expand` already gives bash's words. bash's rule is a token stream: after a word replaced by an alias's text, the next word read is looked up when the previous one ended a text that ends in a blank; an alias's name is blocked only while its own text is being read.
   - Where: `_chain`/`_replacement` only (decision 159 and T31.1's rows unchanged). One way: `_chain` walks a list of pending words, each tagged with the names whose text it comes from; a replaced word's words are pushed in its place with that name added, the first one looked up, the next ones looked up when the word before them ended a text that ends in a blank.
   - Done: the two rows above in `CHAIN_ROWS` (`tests/runtime/test_aliases.py`) with bash's argv, and the same two buffers in `tests/completion/test_aliases.py` (they pass today: they keep the two homes aligned); all existing rows pass; `tests/cases/aliases.xo` unchanged.
+- [ ] R2 Held Enter is still echoed in the gap before prompt_toolkit's raw mode
+  - What: `tests/e2e/test_pty.py::test_enter_typed_while_the_prompt_is_computed_is_not_echoed` failed once in the full 3.13 run (`.venv-py313`, `-n auto`: a bare `\r\n` after the first prompt), passed alone 3 times and in its file. A real gap behind it: `_read` (`repl/loop.py`) restores ECHO when `_no_echo` exits, and prompt_toolkit enters raw mode only later (`Application.run_async`: session setup, `pre_run`, then `input.raw_mode()`); an Enter typed in between is echoed, and load widens it.
+  - One way: keep ECHO off until `pre_run` and restore it there (chained before `self._warm_up`): `raw_mode()` reads the attributes it restores at exit after `pre_run`, so prompt_toolkit still finds and restores ECHO on (commands and `run_in_terminal` bindings keep echo). Decision 177's "restored before `prompt(…)`" becomes "restored in its `pre_run`" (the code's docstring; no new decision unless the fixer changes more). The gap after prompt_toolkit's exit (an empty line: job notices, `sync_pwd`) stays out of scope.
+  - Done: the row passes 20 times in a loop with a full `-n auto` run beside it (Conventions, Flaky tests), on 3.14 and once on 3.13.
 
 ## to Write and implement
 
