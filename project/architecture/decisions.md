@@ -1523,3 +1523,39 @@ Options: off again as soon as `prompt()` returns (prompt_toolkit's tail after it
 Why: prompt_toolkit restores at its exit what it found at its entry; leaving ECHO off there closes the gap. Commands still run with it, and `run_in_terminal` turns it on (prompt_toolkit's cooked mode).
 
 By: an agent, 2026-12-03.
+
+## 180. Ancestor paths in `cd`
+
+`cd \a\b` goes up one directory per name, each the name of the next ancestor of `$PWD` (logical, as `cd ..`): from `/home/me/src/app`, `cd \src\me` is `cd ../..`. The builtin `cd` rewrites the argument before xonsh's `cd` runs. Names that are not those ancestors are an error, status 1. A directory with the literal name wins; a trailing `\` is ignored.
+
+Options: count the names without checking them; rewrite at compile time. Why: a line recalled from history in another directory fails instead of going elsewhere. By: the PO, 2026-12-03 (the wish); an agent (the check).
+
+## 181. Completing an ancestor path
+
+Tab on a bare `cd` argument that starts with `\` adds one level: `cd \⇥` gives `\src`, Tab again `\src\me`; a partial last name completes to the next ancestor's when it is a prefix of it. No trailing `\` and no space after it.
+
+Options: (a) the wish's `\src\` (Enter would continue the line: the user must delete the `\`); (b) every ancestor at once in the menu; (c) a typed name jumps to any ancestor further up. Why: the completed line runs as it is. By: the PO, 2026-12-03 (the wish); an agent (no trailing `\`).
+
+## 182. A backslash before the cursor is part of the word
+
+For completion, a `\` that ends the text before the cursor belongs to the word being typed, not to a line continuation: `cd \⇥` completes the word `\`, `ls my\⇥` the word `my\`.
+
+Options: as before (a new empty word after the `\`: `ls my\⇥` offered every file); a pending escape (`my\⇥` → `my\ dir`, as bash). Why: the continuation needs the newline that is not typed yet. By: an agent, 2026-12-03.
+
+## 183. Ancestor paths are a separable part
+
+The feature is `runtime/ancestor_path.py` (standard library only) and `completion/providers/ancestors.py`, reached through two lines: `BUILTIN_SPECS["cd"]` in `completion.routes` and `wrap_cd` in `runtime.xonsh_builtins`. Nothing else knows it.
+
+Options: a `config` switch now (no default to choose yet); a plugin interface now (one feature to shape it). Why: the PO wants it loadable by the user later; two hooks are what a loader would register. By: the PO, 2026-12-03 (later optional); an agent (the seam).
+
+## 184. `help NAME`
+
+`help NAME` prints bash's `type -a` lines for NAME (a file reached twice by `$PATH` once, `os.path.samefile`), then the help of the first definition: a string alias's target's (the next definition when the target is NAME), a function alias's docstring, a builtin's (decision 185), a file's `man` page, else `FILE --help` with stdin from `/dev/null`, through `$PAGER`. Never a builtin's `--help`. `help` alone: its usage, which points to `help(obj)`. One NAME.
+
+Options: zsh's `run-help` (a key between definitions); bash's `help` (builtins only). Why: one command for whatever a name runs. By: the PO, 2026-12-03; an agent (`/dev/null`, one NAME).
+
+## 185. A builtin's help is its section of the builtins page
+
+`help` shows a builtin's section of `docs/builtin_unix_commands.md`, then its parser's `format_help()` when it has one. The page is in the wheel (`xoxo/data/`), read from `docs/` in a checkout.
+
+Options: (a) the wish: the parser's help, else the docstring (most of xoxo's builtins have none; xonsh's give their class's). Why: the page is the builtins' one home and has every builtin. By: an agent, 2026-12-03.

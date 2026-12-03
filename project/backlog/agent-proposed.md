@@ -19,6 +19,8 @@ Ideas, bugs and polish found by agents, not yet planned (the former "Later" of `
 
 
 
+- **From T33's plan**: completion of a pending escape (`ls my\⇥` → `my\ dir`, decision 182 (b)); an ancestor path that jumps by name (`cd \pe⇥` → `\soft\perso`, decision 181 (c)); `help NAME | cmd` (an unthreadable builtin in a pipeline is an error, as `source`).
+
 ### PO: Don't do for now
 
 - `$((x * 2))` cannot get the arithmetic hint (`*` is a glob before the command runs)
