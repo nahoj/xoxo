@@ -6,7 +6,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-T33 written (the PO's three wishes of 2026-12-03); T33.1–T33.4 done, T33.5 next. The last closed unit, T32: `git show e462692:project/TASKS.md`.
+T33 written (the PO's three wishes of 2026-12-03); T33.1–T33.5 done (review pending). The last closed unit, T32: `git show e462692:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -154,7 +154,7 @@ Decisions 184 and 185. Files on `$PATH` get their lines here and their help in T
 - **Done**: the four checks; the rows above; `uv build --wheel -o <tmp>` then `unzip -l` lists `xoxo/data/builtin_unix_commands.md`; by hand: `xoxo -c 'help pushd'` shows the section then xonsh's usage, with no `SystemExit`.
 - **Files**: `src/xoxo/runtime/definitions.py`, `runtime/backend.py`, `runtime/xonsh_builtins.py`, `runtime/xonsh_backend.py`, `src/xoxo/interpreter/help.py`, `interpreter/startup.py`, `lsp/sources.py`, `pyproject.toml`, `tests/…` as above, `docs/builtin_unix_commands.md`, `docs/differences_from_xonsh.toml` and its generated files, `docs/differences_from_bash.md`.
 
-### [ ] T33.5 `help` for a program: `man`, else `--help`
+### [x] T33.5 `help` for a program: `man`, else `--help`
 
 One session. Decision 184. After T33.4.
 

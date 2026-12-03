@@ -1,6 +1,7 @@
 """`help NAME` over the real xonsh backend (decisions 184, 185)."""
 
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from xonsh.built_ins import XSH
@@ -126,11 +127,101 @@ def test_a_function_without_a_docstring(capsys: pytest.CaptureFixture[str]) -> N
     assert out == "f is a function alias\n(no docstring)\n"
 
 
-def test_a_file_shows_only_its_line(
-    session: Session, capsys: pytest.CaptureFixture[str]
+FAKE_MAN = """#!/bin/sh
+if [ "$1" = -w ]; then [ "$2" = known ]; exit; fi
+echo "MAN $1"
+"""
+FAKE_TOOL = """#!/bin/sh
+echo "usage: tool $*"
+if [ -t 0 ] || [ -n "$(cat)" ]; then echo stdin not empty; else echo stdin empty; fi
+exit ${TOOL_STATUS:-0}
+"""
+
+
+@pytest.fixture
+def fakes(tmp_path: Path) -> Iterator[Path]:
+    for name, text in (
+        ("man", FAKE_MAN),
+        ("tool", FAKE_TOOL),
+        ("known", "#!/bin/sh\n"),
+    ):
+        path = tmp_path / name
+        path.write_text(text)
+        path.chmod(0o755)
+    saved = {key: XSH.env.get(key) for key in ("PATH", "PAGER", "TOOL_STATUS")}
+    XSH.env["PATH"] = [str(tmp_path), *XSH.env["PATH"]]
+    XSH.env["PAGER"] = "cat"
+    try:
+        yield tmp_path
+    finally:
+        for key, value in saved.items():
+            if value is None:
+                XSH.env.pop(key, None)
+            else:
+                XSH.env[key] = value
+
+
+def run_text(
+    session: Session, capfd: pytest.CaptureFixture[str], *args: str
+) -> tuple[int, str]:
+    """`help ARGS`: its status and what it and its children wrote to stdout."""
+    status = help_builtin(session, args)
+    return status, capfd.readouterr().out
+
+
+def test_a_file_with_a_man_page_runs_man(
+    session: Session, fakes: Path, capfd: pytest.CaptureFixture[str]
 ) -> None:
-    _, out, _ = run(session, capsys, "cat")
-    assert out.splitlines()[0].startswith("cat is ") and out.count("\n") == 1
+    status, out = run_text(session, capfd, "known")
+    assert (status, out) == (0, f"known is {fakes}/known\nMAN known\n")
+
+
+def test_a_file_without_one_shows_its_help_with_no_input(
+    session: Session, fakes: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    status, out = run_text(session, capfd, "tool")
+    assert (status, out) == (
+        0,
+        f"tool is {fakes}/tool\nusage: tool --help\nstdin empty\n",
+    )
+
+
+@pytest.mark.parametrize("pager", ["", "xoxo-no-such-pager"])
+def test_no_pager_still_shows_the_help(
+    session: Session, fakes: Path, capfd: pytest.CaptureFixture[str], pager: str
+) -> None:
+    XSH.env["PAGER"] = pager
+    if not pager:
+        XSH.env["PATH"] = [str(fakes), "/nonexistent"]  # no `less` either
+    status, out = run_text(session, capfd, "tool")
+    assert status == 0 and "usage: tool --help\n" in out
+
+
+def test_an_alias_to_a_file_shows_both_lines_then_the_help(
+    session: Session, fakes: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    XSH.aliases["t"] = ["tool", "-v"]
+    try:
+        status, out = run_text(session, capfd, "t")
+    finally:
+        del XSH.aliases["t"]
+    assert status == 0
+    assert out.splitlines()[:3] == [
+        "t is aliased to `tool -v'",
+        f"tool is {fakes}/tool",
+        "usage: tool --help",
+    ]
+
+
+def test_the_status_is_the_help_commands(
+    session: Session,
+    fakes: Path,
+    capfd: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    XSH.env["TOOL_STATUS"] = "2"
+    status, _ = run_text(session, capfd, "tool")
+    assert status == 2
 
 
 def test_the_section_of_a_heading_with_several_names() -> None:

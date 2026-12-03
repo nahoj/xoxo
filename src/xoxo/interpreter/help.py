@@ -7,7 +7,10 @@ section of the builtins page.
 
 import importlib.resources
 import keyword
+import os
 import re
+import shlex
+import shutil
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -44,8 +47,7 @@ def help_builtin(session: Session, args: Sequence[str]) -> int:
             print(f'hint: help("{name}") is Python\'s help', file=sys.stderr)
         sys.stderr.flush()
         return 1
-    _show(session, name, set())
-    return 0
+    return _show(session, name, set())
 
 
 def _in_builtins(name: str) -> bool:
@@ -67,14 +69,13 @@ def _line(name: str, definition: Definition) -> str:
             return f"{name} is {definition.detail}"
 
 
-def _show(session: Session, name: str, seen: set[str]) -> None:
-    """The lines for ``name``, then the help of its first definition."""
+def _show(session: Session, name: str, seen: set[str]) -> int:
+    """The lines for ``name``, then the help of its first definition: its status."""
     seen.add(name)
     definitions = session.backend.definitions(name)
     for definition in definitions:
         print(_line(name, definition), flush=True)
-    if definitions:
-        _help_of(session, name, definitions, 0, seen)
+    return _help_of(session, name, definitions, 0, seen) if definitions else 0
 
 
 def _help_of(
@@ -83,20 +84,20 @@ def _help_of(
     definitions: list[Definition],
     index: int,
     seen: set[str],
-) -> None:
-    """The help of ``definitions[index]``."""
+) -> int:
+    """The help of ``definitions[index]``: its status."""
     definition = definitions[index]
     match definition.kind:
         case "alias":
             words = definition.detail.split(None, 1)
             target = words[0] if words else ""
             if not re.fullmatch(r"[\w.+-]+", target):
-                return
+                return 0
             if target == name:
                 if index + 1 < len(definitions):
-                    _help_of(session, name, definitions, index + 1, seen)
+                    return _help_of(session, name, definitions, index + 1, seen)
             elif target not in seen:
-                _show(session, target, seen)
+                return _show(session, target, seen)
         case "function":
             print(definition.doc or "(no docstring)", flush=True)
         case "builtin":
@@ -105,7 +106,35 @@ def _help_of(
             if parts:
                 print("\n\n".join(parts), flush=True)
         case _:
-            pass  # a file's help: T33.5
+            return _file_help(session, name, definition.detail)
+    return 0
+
+
+def _file_help(session: Session, name: str, path: str) -> int:
+    """`man NAME` when there is a page, else `PATH --help` through the pager.
+
+    Run through ``session.ops`` so that the shell's `$PATH`, environment and terminal
+    apply. The lines are already flushed: `man` takes the screen after them.
+    """
+    ops = session.ops
+    probe = ops.run([ops.cmd(["man", "-w", name])], capture="both")
+    if probe.returncode == 0:
+        return ops.run([ops.cmd(["man", name])]).returncode
+    no_input = ops.redir(0, "<", "/dev/null")
+    commands = [ops.cmd([path, "--help"], redirects=[no_input])]
+    pager = _pager(session)
+    if pager:
+        commands.append(ops.cmd(pager))
+    return ops.run(commands, joins=["|&"] * (len(commands) - 1)).pipestatus[0]
+
+
+def _pager(session: Session) -> list[str]:
+    """`$PAGER` (else `less`) as words; none when its program is not on the `$PATH`."""
+    env = session.ops.env
+    words = shlex.split(str(env.get("PAGER") or "")) or ["less"]
+    path = env.get("PATH", "")
+    search = path if isinstance(path, str) else os.pathsep.join(map(str, path))  # type: ignore[call-overload]
+    return words if shutil.which(words[0], path=search) else []
 
 
 def _page() -> str | None:
