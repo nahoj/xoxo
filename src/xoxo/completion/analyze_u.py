@@ -1,7 +1,10 @@
-"""The command being typed, read from the scanner's tokens.
+r"""The command being typed, read from the scanner's tokens.
 
 A g-string (decision 154) and `[[ … ]]` (decision 165) are read as commands with no
 name: their words are arguments.
+
+A `\` that ends the text (no newline yet) is a word part, not a continuation (decision
+182).
 
 ``read_command`` collects the words of the command that holds the cursor: its
 environment assignments, its redirection targets and its arguments. A nested form
@@ -89,8 +92,11 @@ def read_command(tokens: list[Token], frame: Frame) -> CommandView:
     in_quote = False
     in_test = False  # inside a `[[ … ]]` that the frame does not hold: closed by now
     covered = frame.start  # tokens found after the fact start before this: skipped
+    last = tokens[-1] if tokens else None
     for token in tokens:
         kind = token.kind
+        if kind is Tok.CONT and token is last and token.end - token.start == 1:
+            kind = Tok.W_TEXT  # decision 182: a `\` with no newline yet is typed text
         if token.start < covered:
             continue
         covered = max(covered, token.end)
@@ -160,7 +166,9 @@ def decode(text: str, tokens: list[Token]) -> str | None:
             parts.append("" if token.value == "\n" else str(token.value))
         elif kind in (Tok.W_SQ, Tok.W_TSQ):
             parts.append(_inside_single_quotes(text, token))
-        elif kind in (Tok.W_TEXT, Tok.DQ_TEXT):
+        elif kind in (Tok.W_TEXT, Tok.DQ_TEXT) or (
+            kind is Tok.CONT and token.end - token.start == 1
+        ):
             parts.append(text[token.start : token.end])
     return "".join(parts)
 

@@ -6,7 +6,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-T33 written (the PO's three wishes of 2026-12-03); T33.1 and T33.3 done, T33.2 next. The last closed unit, T32: `git show e462692:project/TASKS.md`.
+T33 written (the PO's three wishes of 2026-12-03); T33.1–T33.3 done, T33.4 next. The last closed unit, T32: `git show e462692:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -62,7 +62,7 @@ One session. Decisions 180 and 183.
 - **Done**: the four checks of the Conventions; the rows above pass; `uv run env HOME=<tmp> xoxo -c 'cd /usr/share/doc; cd \share\usr; pwd'` prints `/usr`.
 - **Files**: `src/xoxo/runtime/ancestor_path.py`, `src/xoxo/runtime/xonsh_builtins.py`, `tests/test_layers.py`, `tests/runtime/test_ancestor_path.py`, `tests/cases/cd.xo`, `docs/builtin_unix_commands.md`, `docs/glossary.md`, `docs/differences_from_xonsh.toml` and its generated files.
 
-### [ ] T33.2 Completing ancestor paths
+### [x] T33.2 Completing ancestor paths
 
 One session. Decisions 181, 182, 183. After T33.1.
 

@@ -367,3 +367,20 @@ def test_python_strings_round_trip(name: str, quote: str) -> None:
     inserted, start = insertion(Candidate(name, "file"), analyze(text, len(text)))
     literal = (text[:start] + inserted)[len("x = open(") :]
     assert ast.literal_eval(literal + quote) == "/tmp/" + name
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["\\a", "\\my dir\\x", "\\(x)\\a$b", "\\~\\#c", "\\a\\b\\c"],
+)
+def test_ancestor_words_round_trip(value: str) -> None:
+    """An ancestor path is written bare and read back as the same value."""
+    inserted, start = insertion(
+        Candidate(value, "ancestor", nospace=True), analyze("cd ", 3)
+    )
+    assert start == 3
+    text = "cd " + inserted
+    ctx = analyze(text, len(text))
+    assert isinstance(ctx, CmdArg)
+    assert ctx.prefix == value
+    assert not ctx.quote

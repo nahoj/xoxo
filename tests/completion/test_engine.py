@@ -376,3 +376,53 @@ def test_a_file_name_is_escaped_for_the_alias_quote(tmp_path: Path) -> None:
     (tmp_path / "it's").write_text("")
     assert complete("alias x='cat it", cwd=str(tmp_path)) == [("it\\'\\''s", 13, 15)]
     assert complete('alias x="cat it', cwd=str(tmp_path)) == [("it\\\\'s", 13, 15)]
+
+
+Found = tuple[list[tuple[str, int, int]], tuple[str, ...]]
+
+
+def _ancestors(text: str, cwd: Path | str, pwd: Path | str | None = None) -> Found:
+    """(items, markers) of ``text`` with the working directory ``cwd`` and ``$PWD``."""
+    env = {"PWD": str(pwd)} if pwd else {}
+    result = Engine(FakeSources(cwd=str(cwd), env=env)).complete(text, len(text))
+    return [(c.text, c.start, c.end) for c in result.items], tuple(result.markers)
+
+
+def test_ancestor_paths(tmp_path: Path) -> None:
+    """Decision 181: one level per Tab, `cd` only."""
+    cwd = tmp_path / "a" / "b" / "c"
+    cwd.mkdir(parents=True)
+    (cwd / "sub").mkdir()
+    no = (f"ancestors: no ancestor of {cwd} matches",)
+    rows: list[tuple[str, Found]] = [
+        ("cd \\", ([("\\b", 3, 4)], ())),
+        ("cd \\b", ([("\\b\\a", 3, 5)], ())),
+        ("cd \\b\\", ([("\\b\\a", 3, 6)], ())),
+        ("cd \\b\\a", ([(f"\\b\\a\\{tmp_path.name}", 3, 7)], ())),
+        ("cd \\B", ([], no)),  # an uppercase prefix matches exactly
+        ("cd \\x", ([], no)),
+        ("cd 'x", ([], ())),  # directories, as before
+        ("pushd \\", ([], ())),
+    ]
+    for text, expected in rows:
+        assert _ancestors(text, cwd) == expected, text
+    assert _ancestors("cd s", cwd) == ([("sub/", 3, 4)], ())
+
+
+def test_ancestor_paths_follow_the_logical_pwd(tmp_path: Path) -> None:
+    (tmp_path / "r" / "s").mkdir(parents=True)
+    (tmp_path / "l").symlink_to("r")
+    items, _ = _ancestors("cd \\", tmp_path / "r" / "s", tmp_path / "l" / "s")
+    assert items == [("\\l", 3, 4)]
+
+
+def test_nothing_above_the_last_ancestor() -> None:
+    assert _ancestors("cd \\x", "/x/y") == (
+        [("\\x", 3, 5)],
+        ("ancestors: nothing above /x",),
+    )
+
+
+def test_other_commands_get_paths_not_ancestors(tmp_path: Path) -> None:
+    (tmp_path / "\\dir").mkdir()
+    assert _ancestors("ls \\d", tmp_path) == ([("\\\\dir/", 3, 5)], ())

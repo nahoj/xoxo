@@ -5,7 +5,7 @@ why. ``tools/test.py`` runs it first.
 
 - Layers, from the bottom: ``syntax`` (stdlib only), ``compiler`` (``syntax``),
   ``runtime`` (stdlib only), ``completion`` (``syntax``, ``runtime.types``,
-  ``runtime.at_session``, ``config``), ``interpreter`` (all of those, never ``repl``),
+  ``runtime.at_session``, ``runtime.ancestor_path``, ``config``), ``interpreter`` (all of those, never ``repl``),
   ``repl``, ``cli``. ``lsp`` sits beside ``repl``: it never imports ``interpreter``,
   ``repl``, the rest of ``runtime``, xonsh or prompt_toolkit, and nothing imports it.
 - ``compiler`` does not import ``runtime``: the names generated code uses are
@@ -65,6 +65,7 @@ INTERNAL: dict[str, tuple[str, ...]] = {
         "xoxo.syntax",
         "xoxo.runtime.types",
         "xoxo.runtime.at_session",
+        "xoxo.runtime.ancestor_path",
         "xoxo.config",
     ),
     "xoxo.interpreter": (

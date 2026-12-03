@@ -13,6 +13,8 @@ Inside a g-string (``CmdArg.glob`` is its closer) the quoting never uses the clo
 (`"…"` or backslashes in `g'…'`, `'…'` or backslashes in `g"…"`), and a finished file is
 followed by nothing: the g-string is not closed, a space would be a blank in it.
 
+An ancestor path (decision 181) is written bare, with no space and no final backslash.
+
 A finished word is closed and followed by one space; a directory (ending with `/`) and
 a word that the provider says goes on (``nospace``) are closed with no space, except in
 a quote that the user typed, which stays open. A word with a
@@ -40,6 +42,7 @@ from xoxo.completion.contexts import (
 )
 from xoxo.completion.results import Candidate
 from xoxo.syntax.keywords import STATEMENT_KEYWORDS
+from xoxo.syntax.tokens import U_ESCAPABLE
 
 # Characters that end or change a word wherever they are.
 _SPECIAL = frozenset(" \t'\"\\$;&|<>()*?[]{}")
@@ -70,6 +73,8 @@ def insertion(cand: Candidate, ctx: Context) -> tuple[str, int]:
             if cand.kind == "keyword" and not ctx.quote:
                 return cand.name + " ", ctx.span.start
             return _word(cand, ctx, "command")
+        case CmdArg() if cand.kind == "ancestor":
+            return _ancestor_word(cand.name), ctx.span.start
         case CmdArg():
             return _word(cand, ctx, "second" if ctx.index == 1 else "argument")
         case Redir() | EnvAssignVal():
@@ -90,6 +95,16 @@ def insertion(cand: Candidate, ctx: Context) -> tuple[str, int]:
 
 
 # --- U words -----------------------------------------------------------------------
+
+
+def _ancestor_word(value: str) -> str:
+    r"""An ancestor path (`\my dir\x`) as a bare word. A name that starts with a
+    character that `\` would escape is set off by an escaped backslash."""
+    out: list[str] = []
+    for name in value[1:].split("\\"):
+        out.append("\\\\" if name[:1] in U_ESCAPABLE else "\\")
+        out.append("".join("\\" + c if c in U_ESCAPABLE else c for c in name))
+    return "".join(out)
 
 
 def _word(

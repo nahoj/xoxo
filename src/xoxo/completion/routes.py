@@ -2,10 +2,11 @@
 
 One provider per context, chosen from the text alone, so there is no order to get
 wrong. An argument goes to the first that applies: the directories of a builtin (`cd`,
-`pushd`), the paths for a word carapace cannot read as typed, carapace for the commands
-it has a completer for (it answers files too), the paths. A command name is never
-rewritten to choose the route. An alias's arguments are routed by what it expands to
-(``completion.aliases``, before ``route``).
+`pushd`; `cd` first tries the ancestor paths, decision 183), the paths for a word
+carapace cannot read as typed, carapace for the commands it has a completer for (it
+answers files too), the paths. A command name is never rewritten to choose the route.
+An alias's arguments are routed by what it expands to (``completion.aliases``, before
+``route``).
 """
 
 from collections.abc import Callable
@@ -27,6 +28,7 @@ from xoxo.completion.contexts import (
     User,
 )
 from xoxo.completion.providers import (
+    ancestors,
     carapace,
     commands,
     env,
@@ -53,8 +55,14 @@ DIRECTORIES: Provider = partial(paths.provide, dirs_only=True)
 EXECUTABLES: Provider = partial(paths.provide, executables=True)
 CARAPACE: Provider = carapace.provide
 
-# What a builtin takes as arguments, by the name that the user types.
-BUILTIN_SPECS: dict[str, Provider] = {"cd": DIRECTORIES, "pushd": DIRECTORIES}
+ANCESTORS_OR_DIRECTORIES: Provider = partial(ancestors.provide, otherwise=DIRECTORIES)
+
+# What a builtin takes as arguments, by the name that the user types. `cd`: the hook of
+# the ancestor paths (decision 183).
+BUILTIN_SPECS: dict[str, Provider] = {
+    "cd": ANCESTORS_OR_DIRECTORIES,
+    "pushd": DIRECTORIES,
+}
 
 ROUTES: dict[type[Context], Provider | None] = {
     CmdName: COMMANDS,

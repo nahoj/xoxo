@@ -1,6 +1,6 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-T33.1 and T33.3 done (an implementer run); next: T33.2 (needs T33.1), T33.4, T33.5. Decisions 180–185 were written at planning.
+T33.1–T33.3 done (implementer runs); next: T33.4, T33.5. Decisions 180–185 were written at planning.
 
 - Decision 181: the completion inserts `\src\me`, not your `\src\me\` (a trailing `\` makes Enter continue the line). Keep it, or (a)?
 - Decision 185: `help` shows a builtin's section of `docs/builtin_unix_commands.md` (packaged), not its docstring as the wish said. Keep it, or (a)?

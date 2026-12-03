@@ -4,8 +4,9 @@ from dataclasses import dataclass
 from typing import Literal
 
 Kind = Literal[
-    "command", "keyword", "alias", "file", "dir", "env", "user", "py", "value", "flag"
-]
+    "command", "keyword", "alias", "file", "dir", "env", "user", "py", "value", "flag",
+    "ancestor",
+]  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)

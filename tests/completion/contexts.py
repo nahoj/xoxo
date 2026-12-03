@@ -186,6 +186,12 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("10", f"git commit -m 'fix{CURSOR}", arg("git", "commit", "-m", Word("'fix", "fix"), prefix="fix", quote="'")),
     ("11", f"ls 'my d{CURSOR}", arg("ls", Word("'my d", "my d"), prefix="my d", quote="'")),
     ("11", f"ls my\\ d{CURSOR}", arg("ls", Word("my\\ d", "my d"), prefix="my d", raw="my\\ d")),
+    # a `\` that ends the text is typed text, not a continuation (decision 182)
+    ("d182", f"cd \\{CURSOR}", arg("cd", "\\", prefix="\\")),
+    ("d182", f"cd \\a\\{CURSOR}", arg("cd", "\\a\\", prefix="\\a\\")),
+    ("d182", f"ls my\\{CURSOR}", arg("ls", "my\\", prefix="my\\")),
+    ("d182", f"echo a \\{CURSOR}", arg("echo", "a", "\\", prefix="\\")),
+    ("d182", f"echo a \\\nb{CURSOR}", arg("echo", "a", "b", prefix="b")),
     ("11", f"echo '''ab{CURSOR}", arg("echo", Word("'''ab", "ab"), prefix="ab", quote="'''")),
     ("11", f'echo """ab{CURSOR}', arg("echo", Word('"""ab', "ab"), prefix="ab", quote='"""')),
     ("12", f"echo $HO{CURSOR}", env("HO")),
