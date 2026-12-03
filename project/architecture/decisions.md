@@ -1494,6 +1494,8 @@ By: an agent, 2026-12-02.
 
 ## 177. No echo while the prompt is computed
 
+**Superseded by decision 179** (ECHO stays off through prompt_toolkit's exit).
+
 While the REPL computes the next prompt (`config.prompt`, `config.right_prompt`, the command index refresh), the terminal's ECHO is off (stdin a terminal only; `TCSANOW`, typeahead kept); it is restored in prompt_toolkit's `pre_run`, just before its raw mode. Keys typed meanwhile are read by the next prompt instead of echoed by the kernel: held Enter under a slow prompt (Starship) gives one prompt line per Enter, no blank lines.
 
 Options: reuse the last prompt after an empty input (Enter would no longer refresh a git status or a clock); reuse it only when keys are waiting (the first slow prompt still echoes); nothing.
@@ -1511,3 +1513,13 @@ Options: jedi's `Script.rename` (it edits other files and follows imports); ever
 Why: what the server can check from one file; an imported name belongs to its module.
 
 By: the PO, 2026-12-02 (rename); an agent (this file, the refusals).
+
+## 179. No echo between commands
+
+In the REPL the terminal's ECHO is off from the end of a command to the start of the next one: through the job notices, the prompt's computation, prompt_toolkit and its exit, and any empty input (stdin a terminal only; `TCSANOW`, typeahead kept). It is turned on just before a command runs (hooks included) and when the REPL loop ends. prompt_toolkit's raw mode, entered with ECHO off, leaves it off at its exit. Supersedes 177 (ECHO back on in `pre_run`, so prompt_toolkit's exit restored it and an Enter typed then was echoed).
+
+Options: off again as soon as `prompt()` returns (prompt_toolkit's tail after its raw mode still echoes: the race narrows, it stays); off for an empty input only (no simpler).
+
+Why: prompt_toolkit restores at its exit what it found at its entry; leaving ECHO off there closes the gap. Commands still run with it, and `run_in_terminal` turns it on (prompt_toolkit's cooked mode).
+
+By: an agent, 2026-12-03.

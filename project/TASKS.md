@@ -6,7 +6,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-Task T32.1 (moved from T31's check) below, not written yet. The last closed unit, T31 (aliases, terminal, prompt echo, LSP rename): `git show ddc15d7:project/TASKS.md`.
+Task T32.1 (moved from T31's check) below, ready to build. The last closed unit, T31 (aliases, terminal, prompt echo, LSP rename): `git show ddc15d7:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -29,11 +29,22 @@ Task T32.1 (moved from T31's check) below, not written yet. The last closed unit
 
 ## Held Enter after a command (T32)
 
-### [ ] T32.1 No echo between prompt_toolkit's exit and the next prompt
+### [ ] T32.1 No echo between two commands
 
-- **Concern**: decision 177 turns ECHO off from `_read`'s start to prompt_toolkit's `pre_run` (T31 R2). The gap before, from prompt_toolkit's exit to `_read` (`Repl.run`: `_execute` of an empty input skipped, `_print_job_notices`, `sync_pwd`), is still in cooked mode: an Enter typed there is echoed. `tests/e2e/test_pty.py::test_enter_typed_while_the_prompt_is_computed_is_not_echoed` failed 1 of 20 runs beside a full `-n auto` run (T31 close, 2026-12-03): a bare `\r\n` right after the first prompt's exit (`\x1b[?2004l`).
-- **Do**: to be written: ECHO off from prompt_toolkit's exit (or at least for an empty input) to the next `pre_run`, without running commands with echo off; decision 177's text follows.
-- **Done**: the row passes 20 times in a loop with a full `-n auto` run beside it (Conventions, Flaky tests).
+One session. Decision 179 (written; supersedes 177) is the design.
+
+- **Concern**: decision 177 turned ECHO off from `_read`'s start to prompt_toolkit's `pre_run`. prompt_toolkit's raw mode restores at its exit the attributes it found at its entry (`raw_mode.__init__` reads them, `__exit__` sets them back), so ECHO is on again from its exit to the next `_read` (`Repl.run`: an empty input skipped, `_print_job_notices`, `sync_pwd`): an Enter typed there is echoed. `tests/e2e/test_pty.py::test_enter_typed_while_the_prompt_is_computed_is_not_echoed` failed 1 of 20 runs beside a full `-n auto` run (T31 close): a bare `\r\n` right after the first prompt's exit (`\x1b[?2004l`).
+- **Do** (all in `src/xoxo/repl/loop.py`):
+  - `_EchoOff`: no work in `__init__` (`self._saved = None`); a method `off()` holds today's `__init__` body and does nothing when `self._saved` is not None (already off: keep the attributes saved first). `restore()` unchanged. Docstring: between two commands, decision 179.
+  - `Repl.__init__`: `self._echo = _EchoOff()`.
+  - `Repl.run`: the `while` loop inside `try: … finally: self._echo.restore()`. First line of the loop body, before `_print_job_notices`: `self._echo.off()`. After `warned = False` and before the `try: self._execute(text)`: `self._echo.restore()`. Nothing else turns it on: `^C` at the prompt, an empty input and "There are stopped jobs." keep it off; `return` and any exception leave through the `finally`.
+  - `Repl._read`: drop `echo = _EchoOff()`, the outer `try/finally` and `echo.restore()` in `pre_run` (which keeps `self._warm_up()` and gets the comment: raw mode is entered with ECHO off and restores it off at its exit, decision 179).
+  - Do not turn ECHO off from `prompt()`'s return or in a prompt_toolkit hook; do not touch `keys.py` (`run_in_terminal` turns ECHO on itself).
+- **Tests** (`tests/e2e/test_pty.py`):
+  - the existing row: its docstring cites decision 179 and says the gap was prompt_toolkit's exit too; no change to its body.
+  - a new row `test_commands_and_exit_have_echo_on` (deterministic): spawn as `_typed` does, `_drive(fd, [b"\r", b"stty -a\r", b"\x04"], drain_after=1.0)`; before closing `fd`, `termios.tcgetattr(fd)[3] & termios.ECHO` is set (on Linux the master gives the slave's attributes, even once the slave is closed). Assert the `stty -a` output has `echo` as a whole word (`re.search(r"(?<![-\w])echo(?![\w])", …)`) and no `-echo` word: the command after an empty input runs with ECHO on, and the shell leaves it on at ^D.
+- **Done**: the four checks of the Conventions; the existing row passes 20 times in a loop with a full `-n auto` run beside it (Conventions, Flaky tests), and the new row passes; the new row fails when the `restore()` before `_execute` is removed (it guards the fix; it passes today too). Only decision 179 and the docstrings change in the text; no `docs/` change (nothing user-visible besides the fix).
+- **Files**: `src/xoxo/repl/loop.py`, `tests/e2e/test_pty.py`.
 
 ## to Write and implement
 
