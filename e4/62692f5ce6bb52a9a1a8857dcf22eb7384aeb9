@@ -1,0 +1,25 @@
+src/xoxo/repl/loop.py
+  s_f54892488256f1::t_5832c99a6a8b08 59-65,69-72,208,252-259,261-276,282-294,296-306,308
+tests/e2e/test_pty.py
+  s_f54892488256f1::t_2bee2001723d8c 322-325,367-386
+project/TASKS.md
+  s_f54892488256f1::t_6f503a285a37a6 32
+project/STATUS.md
+  s_f54892488256f1::t_d547ae15559935 3,6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e462692f5ce6bb52a9a1a8857dcf22eb7384aeb9",
+  "prompts": {},
+  "sessions": {
+    "s_f54892488256f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8759f7c5-3b3a-411b-96ad-e05222856806",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
