@@ -121,7 +121,8 @@ def _python_value(body: str, quote: str) -> str:
 
 
 _QUOTES = ("'''", '"""', "'", '"')
-# What a backslash escapes in `"…"` (unquoted: `u_escapes`; a lone one stands for itself).
+# What a backslash escapes in `"…"` (unquoted: `u_escapes`; a lone one stands for
+# itself).
 _IN_DQ = ("\\", '"', "$", "@", "\n")
 
 
