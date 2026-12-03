@@ -370,17 +370,25 @@ def test_python_strings_round_trip(name: str, quote: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "value",
-    ["\\a", "\\my dir\\x", "\\(x)\\a$b", "\\~\\#c", "\\a\\b\\c"],
+    ("value", "word"),
+    [
+        ("\\a", "\\\\a\\\\"),
+        ("\\my dir\\x", "\\\\my\\ dir\\\\x\\\\"),
+        ("\\(x)\\a$b", "\\\\\\(x\\)\\\\a\\$b\\\\"),
+        ("\\~\\#c", "\\\\\\~\\\\\\#c\\\\"),
+        ("\\.x\\_y", "\\\\.x\\\\_y\\\\"),
+        ("\\a\\/", "\\\\a\\\\/"),  # the root: no final backslash
+    ],
 )
-def test_ancestor_words_round_trip(value: str) -> None:
-    """An ancestor path is written bare and read back as the same value."""
+def test_ancestor_words_round_trip(value: str, word: str) -> None:
+    """An ancestor path is written bare, each backslash escaped and one at the end
+    (decision 187), and read back as the same value."""
     inserted, start = insertion(
         Candidate(value, "ancestor", nospace=True), analyze("cd ", 3)
     )
-    assert start == 3
+    assert (inserted, start) == (word, 3)
     text = "cd " + inserted
     ctx = analyze(text, len(text))
     assert isinstance(ctx, CmdArg)
-    assert ctx.prefix == value
+    assert ctx.prefix.removesuffix("\\") == value
     assert not ctx.quote

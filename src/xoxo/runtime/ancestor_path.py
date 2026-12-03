@@ -2,8 +2,8 @@ r"""Ancestor paths: `cd \src\me` goes up to the ancestors of `$PWD` it names.
 
 Standard library only. An ancestor path is a word that starts with `\` and lists names
 of `$PWD`'s ancestors from the parent up (decision 180): from `/home/me/src/app`,
-`\src\me` is `../..`. A name that is not the next ancestor is an error, a trailing `\`
-is ignored.
+`\src\me` is `../..`. The root's name is `/` (`\src\me\home\/`, decision 187). A name
+that is not the next ancestor is an error, a trailing `\` is ignored.
 
 The feature is separable (decision 183) and reached through two hooks: ``wrap_cd`` in
 ``runtime.xonsh_builtins`` calls ``lower``, and ``BUILTIN_SPECS["cd"]`` in
@@ -23,15 +23,18 @@ class AncestorError(Exception):
 
 
 def ancestors(pwd: str) -> list[str]:
-    """The names of the ancestors of ``pwd``, parent first, the root left out. The list
-    stops before the first name that no bare word can write."""
-    names = os.path.normpath(pwd).split("/")[:-1]
+    """The names of the ancestors of ``pwd``, parent first, the root last as `/`. The
+    list stops before the first name that no bare word can write."""
+    path = os.path.normpath(pwd)
+    if path == "/":
+        return []
+    names = path.split("/")[:-1]
     result: list[str] = []
     for name in reversed([n for n in names if n]):
         if any(c in name for c in _UNWRITABLE):
-            break
+            return result
         result.append(name)
-    return result
+    return [*result, "/"]
 
 
 def names_of(value: str) -> list[str] | None:

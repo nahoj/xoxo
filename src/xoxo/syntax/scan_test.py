@@ -18,7 +18,7 @@ popped at the word `]]`. Inside:
 
 from xoxo.syntax.scan_state import NAME, ScanState
 from xoxo.syntax.scan_u import emit_u, ends_header, text_run, word_part
-from xoxo.syntax.tokens import U_ESCAPABLE, CondFrame, Mode, Tok, UListFrame
+from xoxo.syntax.tokens import CondFrame, Mode, Tok, UListFrame, u_escapes
 
 _OPERATORS = ("&&", "||")
 # What may follow the `]]` that closes: a blank, the end of the line, an operator.
@@ -192,7 +192,7 @@ def _starts_part(state: ScanState, pos: int) -> bool:
     char = text[pos]
     following = text[pos + 1 : pos + 2]
     if char == "\\":
-        return following in ("", "\n") or following in U_ESCAPABLE
+        return following == "" or u_escapes(following)
     if char == "@":
         return following == "("
     if char == "$":

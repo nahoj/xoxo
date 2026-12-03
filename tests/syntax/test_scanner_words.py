@@ -18,7 +18,10 @@ ESCAPES = [
     ("echo \\# \\! \\~ \\{ \\}",
      f"{S} W_TEXT[echo] W_ESC[\\#] W_ESC[\\!] W_ESC[\\~] W_ESC[\\{{] W_ESC[\\}}]"),
     ("echo \\< \\> \\| \\&", f"{S} W_TEXT[echo] W_ESC[\\<] W_ESC[\\>] W_ESC[\\|] W_ESC[\\&]"),
-    # before an ordinary character the backslash stays
+    # any ASCII character but a letter or a digit (decision 186)
+    ("echo \\. \\- \\,", f"{S} W_TEXT[echo] W_ESC[\\.] W_ESC[\\-] W_ESC[\\,]"),
+    # before a letter, a digit or non-ASCII the backslash stays
+    ("echo \\é\\1", f"{S} W_TEXT[echo] W_TEXT[\\é\\1]"),
     ("rg \\bfoo\\b src", f"{S} W_TEXT[rg] W_TEXT[\\bfoo\\b] W_TEXT[src]"),
     ("echo a\\nb", f"{S} W_TEXT[echo] W_TEXT[a\\nb]"),
     ("echo \\", f"{S} W_TEXT[echo] CONT[\\]"),

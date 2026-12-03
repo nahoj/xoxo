@@ -373,7 +373,7 @@ A deferred command is a function: `def deploy(): $ make && git push`.
 A word is a run of adjacent parts with no whitespace between them.
 
 - bare text: literal
-- `\c`: the character `c`, literal (`foo\ bar`, `\*`, `\$`, `\@`, `\;`). Backslash-newline joins lines.
+- `\c`: before an ASCII character but a letter or a digit, that character, literal (`foo\ bar`, `\*`, `\$`, `\.`); before a letter, a digit or a non-ASCII character, the backslash is kept (`rg \bfoo\b`, `grep -E \d+`), where bash and zsh drop it. Backslash-newline joins lines.
 - `$NAME`, `${NAME}`: the value of the environment variable as a string, one argument. An error if unset.
 - `${NAME:-default}`: the value, or `default` when unset or empty
 - `$?`: the exit status of the last command, as a string
@@ -416,8 +416,11 @@ A glob in command position is an error. `#` at the start of a word begins a comm
 ### Strings
 
 - `'…'`: literal: no escapes, no substitution
-- `"…"`: `$NAME`, `${NAME}`, `$?`, `$(…)`, `${ … }`, `@(…)` are substituted. `\\`, `\"`, `\$`, `\@` and backslash-newline are escapes; any other backslash is kept literally, as in bash. Backquotes are literal.
-- `'''…'''`, `"""…"""`: as the one-quote form; may contain newlines and the quote character
+- `"…"`: similar to bash and zsh: `$NAME`, `${NAME}`, `${NAME:-d}`, `$?` and `$(…)` are substituted; `\\`, `\"`, `\$` and backslash-newline are escapes, and any other backslash is kept. Except:
+  - `${ … }` and `@(…)` are substituted too, and `\@` is an escape;
+  - backquotes are literal, so `` \` `` is two characters;
+  - `$((…))` is an error (arithmetic is Python's).
+- `'''…'''` is `'…'` and `"""…"""` is `"…"`, and they may contain newlines and their quote character.
 
 One-quote strings may also span lines. Single quotes stay literal as in bash because programs passed as arguments (`jq`, `awk`, `sed`, regexes) rely on it. Double quotes follow bash for the same reason: `"\bfoo"`, `"\d+"`, `"a\|b"` reach the program unchanged.
 

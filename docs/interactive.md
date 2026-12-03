@@ -108,7 +108,6 @@ The position comes from the text before the cursor, with no guessing and nothing
   - capture flags
 - an argument
   - the command's external completer (carapace), else paths; an alias's arguments as those of what it expands to (`ll -⇥` as `ls -l -⇥`); inside `alias NAME='TEXT` the text is completed as a command line, with no trailing space (`alias ll='ls --col⇥`)
-  - `cd`'s argument starting with `\`: the parent's name, then one level up per Tab (`cd \⇥` → `\src`, `⇥` → `\src\me`), see [cd](builtin_unix_commands.md#cd)
 - after `$`
   - environment variables
 - Python (after `@ `, `@(`, `|>`, `<|`, in a block)
@@ -122,7 +121,6 @@ The position comes from the text before the cursor, with no guessing and nothing
 
     gi⇥                       # a command name: git, gio, …
     git checkout ma⇥          # an argument: carapace lists the branches
-    cd \⇥                     # \src, the parent's name; Tab again: \src\me
     $(ls |-⇥                  # the capture flags
     $(ls).sp⇥                 # `str` attributes: split, splitlines, …
     !(sleep 1).wa⇥            # `Job` attributes: wait

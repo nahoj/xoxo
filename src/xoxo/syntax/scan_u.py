@@ -12,7 +12,6 @@ from xoxo.syntax.pylex import (
 )
 from xoxo.syntax.scan_state import NAME, ScanState
 from xoxo.syntax.tokens import (
-    U_ESCAPABLE,
     CondFrame,
     FrameKind,
     Mode,
@@ -20,16 +19,17 @@ from xoxo.syntax.tokens import (
     QuoteFrame,
     Tok,
     UListFrame,
+    u_escapes,
 )
 
 # Bare text: any run without a character that starts another kind of part.
 _BARE = re.compile(
-    r"(?:[^ \t\n'\"\\$@;|&<>()`]|@(?!\()|\\(?![ \t\n'\"\\$@;&|<>()*?\[\]{}~#!]|\Z))+"
+    r"(?:[^ \t\n'\"\\$@;|&<>()`]|@(?!\()|\\(?=[A-Za-z0-9]|[^\x00-\x7f]))+"
 )
 # The same without brackets: most bare text, which has nothing to match (2026-11-22).
 _PLAIN = re.compile(
     r"(?:[^ \t\n'\"\\$@;|&<>()`[\]{}]|@(?!\()"
-    r"|\\(?![ \t\n'\"\\$@;&|<>()*?\[\]{}~#!]|\Z))*"
+    r"|\\(?=[A-Za-z0-9]|[^\x00-\x7f]))*"
 )
 _ENV_ASSIGN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 # A glob class as bash and wcmatch read it (decision 138): `!` or `^` after the `[`,
@@ -343,11 +343,11 @@ def _env_assign(
 def _escapes(state: ScanState, pos: int) -> bool:
     """Whether the backslash at ``pos`` is an escape, a continuation or the end."""
     nxt = state.text[pos + 1 : pos + 2]
-    return nxt in ("", "\n") or nxt in U_ESCAPABLE
+    return nxt == "" or u_escapes(nxt)
 
 
 def _escape(state: ScanState, frame: UListFrame, pos: int) -> None:
-    """`\\c` for a U-special `c`, or a line continuation."""
+    """`\\c` for an ASCII `c` but a letter or digit, or a line continuation."""
     nxt = state.text[pos + 1 : pos + 2]
     if nxt in ("", "\n"):  # a lone backslash may end the text
         state.emit(Tok.CONT, pos, pos + 1 + len(nxt), Mode.U, "\\")

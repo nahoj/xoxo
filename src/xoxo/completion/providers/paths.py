@@ -16,7 +16,7 @@ from xoxo.completion.contexts import CmdArg, CmdName, EnvAssignVal, PyStrPath, R
 from xoxo.completion.rank import matches
 from xoxo.completion.results import Candidate, ProviderResult
 from xoxo.completion.sources import Sources
-from xoxo.syntax.tokens import U_ESCAPABLE
+from xoxo.syntax.tokens import u_escapes
 
 _VARIABLE = re.compile(
     r"\$(?:\{(?P<braced>[A-Za-z_][A-Za-z0-9_]*)(?::-(?P<default>[^}]*))?\}"
@@ -121,8 +121,7 @@ def _python_value(body: str, quote: str) -> str:
 
 
 _QUOTES = ("'''", '"""', "'", '"')
-# What a backslash escapes, unquoted and in `"…"` (a lone backslash stands for itself).
-_UNQUOTED = (*U_ESCAPABLE, "\n")
+# What a backslash escapes in `"…"` (unquoted: `u_escapes`; a lone one stands for itself).
 _IN_DQ = ("\\", '"', "$", "@", "\n")
 
 
@@ -146,7 +145,9 @@ def _decode_source(raw: str, split: int, sources: Sources) -> tuple[str, str]:
         elif quote in ("'", "'''"):
             out.append(char)
             i += 1
-        elif char == "\\" and raw[i + 1 : i + 2] in (_IN_DQ if quote else _UNQUOTED):
+        elif char == "\\" and (
+            raw[i + 1 : i + 2] in _IN_DQ if quote else u_escapes(raw[i + 1 : i + 2])
+        ):
             out.append("" if raw[i + 1] == "\n" else raw[i + 1])
             i += 2
         elif raw.startswith(("$(", "$?", "@("), i):

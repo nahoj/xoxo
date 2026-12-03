@@ -389,16 +389,16 @@ def _ancestors(text: str, cwd: Path | str, pwd: Path | str | None = None) -> Fou
 
 
 def test_ancestor_paths(tmp_path: Path) -> None:
-    """Decision 181: one level per Tab, `cd` only."""
+    """Decisions 181 and 187: one level per Tab, `cd` only."""
     cwd = tmp_path / "a" / "b" / "c"
     cwd.mkdir(parents=True)
     (cwd / "sub").mkdir()
     no = (f"ancestors: no ancestor of {cwd} matches",)
     rows: list[tuple[str, Found]] = [
-        ("cd \\", ([("\\b", 3, 4)], ())),
-        ("cd \\b", ([("\\b\\a", 3, 5)], ())),
-        ("cd \\b\\", ([("\\b\\a", 3, 6)], ())),
-        ("cd \\b\\a", ([(f"\\b\\a\\{tmp_path.name}", 3, 7)], ())),
+        ("cd \\", ([("\\\\b\\\\", 3, 4)], ())),
+        ("cd \\b", ([("\\\\b\\\\a\\\\", 3, 5)], ())),
+        ("cd \\\\b\\\\", ([("\\\\b\\\\a\\\\", 3, 8)], ())),
+        ("cd \\\\b\\\\a\\\\", ([(f"\\\\b\\\\a\\\\{tmp_path.name}\\\\", 3, 11)], ())),
         ("cd \\B", ([], no)),  # an uppercase prefix matches exactly
         ("cd \\x", ([], no)),
         ("cd 'x", ([], ())),  # directories, as before
@@ -413,13 +413,15 @@ def test_ancestor_paths_follow_the_logical_pwd(tmp_path: Path) -> None:
     (tmp_path / "r" / "s").mkdir(parents=True)
     (tmp_path / "l").symlink_to("r")
     items, _ = _ancestors("cd \\", tmp_path / "r" / "s", tmp_path / "l" / "s")
-    assert items == [("\\l", 3, 4)]
+    assert items == [("\\\\l\\\\", 3, 4)]
 
 
-def test_nothing_above_the_last_ancestor() -> None:
-    assert _ancestors("cd \\x", "/x/y") == (
-        [("\\x", 3, 5)],
-        ("ancestors: nothing above /x",),
+def test_the_root_is_the_last_ancestor() -> None:
+    """Decision 187: the root is `/`, with no backslash after it."""
+    assert _ancestors("cd \\x", "/x/y") == ([("\\\\x\\\\/", 3, 5)], ())
+    assert _ancestors("cd \\\\x\\\\/", "/x/y") == (
+        [("\\\\x\\\\/", 3, 9)],
+        ("ancestors: nothing above /",),
     )
 
 

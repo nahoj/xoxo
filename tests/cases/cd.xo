@@ -96,3 +96,14 @@ cd l/s
 cd \l
 basename $PWD
 #> l
+
+mkdir -p a/b/c
+cd a/b/c
+cd \\b\\a\\
+basename $PWD
+#> a
+
+cd /tmp
+cd \\/
+pwd
+#> /

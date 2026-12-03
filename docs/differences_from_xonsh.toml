@@ -459,10 +459,10 @@ status = "mvp"
 [[row]]
 domain = "words"
 topic = "Bare `\\`"
-xonsh = "–"
-xoxo = "escapes a U-special character; otherwise kept: `rg \\bfoo\\b` works"
+xonsh = "always kept, except at the end of a line: `x\\ y` is two words `x\\` and `y`"
+xoxo = "escapes an ASCII character other than a letter or a digit; otherwise kept: `rg \\bfoo\\b` works"
 reasons = ["bash", "intent"]
-decisions = [14]
+decisions = [14, 186]
 status = "mvp"
 
 [[row]]
@@ -1008,9 +1008,9 @@ status = "mvp"
 domain = "shell"
 topic = "builtin `cd` with ancestor names"
 xonsh = "no such form: `\\src` is a file name"
-xoxo = "`cd \\src\\me` is `cd ../..` when `src` and `me` are the names of `$PWD`'s parent and grandparent, else an error; Tab completes them"
+xoxo = "(to be split out of xoxo's core)  `cd \\src\\me` is `cd ../..` when `src` and `me` are the names of `$PWD`'s parent and grandparent (the root is `/`), else an error; Tab completes them as `\\\\src\\\\me\\\\`"
 reasons = ["intent"]
-decisions = [180, 181]
+decisions = [180, 181, 187]
 status = "mvp"
 
 [[row]]

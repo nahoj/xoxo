@@ -65,7 +65,7 @@ SCAN_TABLE = [
     ("[[ $x =~ a|b ]]", f"{S} {OPEN} VAR[$x] W_TEXT[=~] W_TEXT[a|b] {CLOSE}"),
     ("[[ $x =~ (a;b&c<d>e) ]]", f"{S} {OPEN} VAR[$x] W_TEXT[=~] W_TEXT[(a;b&c<d>e)] {CLOSE}"),
     ("[[ $x =~ ^[0-9]{2}$ ]]", f"{S} {OPEN} VAR[$x] W_TEXT[=~] W_TEXT[^[0-9]{{2}}$] {CLOSE}"),
-    ("[[ $x =~ \\.\\( ]]", f"{S} {OPEN} VAR[$x] W_TEXT[=~] W_TEXT[\\.] W_ESC[\\(] {CLOSE}"),
+    ("[[ $x =~ \\.\\( ]]", f"{S} {OPEN} VAR[$x] W_TEXT[=~] W_ESC[\\.] W_ESC[\\(] {CLOSE}"),
     (
         '[[ $x =~ ^$y"a b"$ ]]',
         f"{S} {OPEN} VAR[$x] W_TEXT[=~] W_TEXT[^] VAR[$y] DQ_OPEN[\"] DQ_TEXT[a b] DQ_CLOSE[\"] W_TEXT[$] {CLOSE}",

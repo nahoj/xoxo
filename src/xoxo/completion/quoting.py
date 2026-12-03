@@ -13,7 +13,7 @@ Inside a g-string (``CmdArg.glob`` is its closer) the quoting never uses the clo
 (`"…"` or backslashes in `g'…'`, `'…'` or backslashes in `g"…"`), and a finished file is
 followed by nothing: the g-string is not closed, a space would be a blank in it.
 
-An ancestor path (decision 181) is written bare, with no space and no final backslash.
+An ancestor path (decision 187) is written bare, its backslashes escaped, with no space.
 
 A finished word is closed and followed by one space; a directory (ending with `/`) and
 a word that the provider says goes on (``nospace``) are closed with no space, except in
@@ -42,12 +42,13 @@ from xoxo.completion.contexts import (
 )
 from xoxo.completion.results import Candidate
 from xoxo.syntax.keywords import STATEMENT_KEYWORDS
-from xoxo.syntax.tokens import U_ESCAPABLE
 
 # Characters that end or change a word wherever they are.
 _SPECIAL = frozenset(" \t'\"\\$;&|<>()*?[]{}")
 # Characters that are special only at the start of a word.
 _SPECIAL_AT_START = frozenset("~#!")
+# What a backslash sets off inside a name of an ancestor path.
+_ANCESTOR_SPECIAL = _SPECIAL | _SPECIAL_AT_START | {"@"}
 # What no backslash can express: a continuation, and the unimplemented backquote.
 _NO_BACKSLASH = frozenset("\n`")
 # A name with none of these (and not a keyword) is written as it is: the common case,
@@ -98,13 +99,15 @@ def insertion(cand: Candidate, ctx: Context) -> tuple[str, int]:
 
 
 def _ancestor_word(value: str) -> str:
-    r"""An ancestor path (`\my dir\x`) as a bare word. A name that starts with a
-    character that `\` would escape is set off by an escaped backslash."""
-    out: list[str] = []
-    for name in value[1:].split("\\"):
-        out.append("\\\\" if name[:1] in U_ESCAPABLE else "\\")
-        out.append("".join("\\" + c if c in U_ESCAPABLE else c for c in name))
-    return "".join(out)
+    r"""An ancestor path (`\my dir\x`) as a bare word: each backslash escaped, and one
+    more at the end unless the path ends at the root (`\\x\\/`), so that Enter runs it
+    and Tab adds a level (decision 187)."""
+    names = value[1:].split("\\")
+    word = "".join(
+        "\\\\" + "".join("\\" + c if c in _ANCESTOR_SPECIAL else c for c in name)
+        for name in names
+    )
+    return word if names[-1] == "/" else word + "\\\\"
 
 
 def _word(
@@ -216,9 +219,8 @@ def _bare(
 ) -> tuple[str, str]:
     """``name`` in a word with no quote open: ``(opener, text)``, the opener being the
     quote that the text opens (the closer is the same character). In a brace
-    alternative a `,` would split it and `\\,` is no escape (decision 14): the name is
-    quoted. ``glob``: the closer of the g-string the word is in, which no quote of the
-    result may be."""
+    alternative a `,` would split it: the name is quoted. ``glob``: the closer of the
+    g-string the word is in, which no quote of the result may be."""
     if brace and "," in name:
         if "'" not in name and glob != "'":
             return "'", name

@@ -5,11 +5,11 @@ import pytest
 from xoxo.runtime.ancestor_path import AncestorError, ancestors, lower, names_of
 
 ANCESTORS = [
-    ("/home/me/x", ["me", "home"]),
-    ("/home/me/x/", ["me", "home"]),
-    ("/home/me/./x", ["me", "home"]),
+    ("/home/me/x", ["me", "home", "/"]),
+    ("/home/me/x/", ["me", "home", "/"]),
+    ("/home/me/./x", ["me", "home", "/"]),
     ("/", []),
-    ("/home", []),
+    ("/home", ["/"]),
     ("/a/b\\c/d/e", ["d"]),
     ("/a/b\nc/d", []),
 ]
@@ -47,6 +47,9 @@ LOWER = [
     ("\\q", "/a/x/y", None),
     ("\\x", "/a/x/y/z", None),
     ("\\a\\b\\c", "/a/b", None),
+    ("\\x\\a\\/", "/a/x/y", "../../.."),  # the root (decision 187)
+    ("\\/", "/a", ".."),
+    ("\\/", "/a/x", None),
     ("-P", "/a/b", "-P"),
     ("..", "/a/b", ".."),
     ("/tmp", "/a/b", "/tmp"),

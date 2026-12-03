@@ -6,9 +6,12 @@ from enum import Enum, auto
 from xoxo.syntax.diagnostics import Diagnostic
 from xoxo.syntax.pylex import Field, StringScan
 
-# Characters a backslash can escape in a word; before any other character the
-# backslash stands for itself (`rg \bfoo\b`). A newline is a line continuation.
-U_ESCAPABLE = " \t'\"\\$@;&|<>()*?[]{}~#!"
+
+def u_escapes(char: str) -> bool:
+    """Whether a backslash before ``char`` escapes it in a word: any ASCII character
+    but a letter or a digit. Before those and before non-ASCII the backslash stands for
+    itself (`rg \\bfoo\\b`). A newline is a line continuation."""
+    return char != "" and char.isascii() and not char.isalnum()
 
 
 class _Enum(Enum):

@@ -116,7 +116,7 @@ Refs: §4.3. By: an agent, from the spec or a review.
 
 ## 14. OPEN-E
 
-As stated, plus: lone `$` literal in `"…"`; `@(list)` in `"…"` is an error; `${NAME:-x}` default is literal without whitespace or `}`; bare-word `\` escapes only U-special characters (`rg \bfoo\b` works); a string prefix glued to a quote (`f"…"`) is an error, and since decision 152 the p prefixes too (`echo p"x"`; the hint is ``use `@(p"…")` for a path``), and since decision 154 the g prefixes (`echo g"x"`; the hint is "a word is a glob already: write it without `g` and the quotes").
+As stated, plus: lone `$` literal in `"…"`; `@(list)` in `"…"` is an error; `${NAME:-x}` default is literal without whitespace or `}`; bare-word `\` escapes only U-special characters (`rg \bfoo\b` works; since decision 186, any ASCII character but a letter or a digit); a string prefix glued to a quote (`f"…"`) is an error, and since decision 152 the p prefixes too (`echo p"x"`; the hint is ``use `@(p"…")` for a path``), and since decision 154 the g prefixes (`echo g"x"`; the hint is "a word is a glob already: write it without `g` and the quotes").
 
 Why: review G5, G6, G7; language.md "\ sans quotes"
 
@@ -1532,7 +1532,7 @@ Options: count the names without checking them; rewrite at compile time. Why: a 
 
 ## 181. Completing an ancestor path
 
-Tab on a bare `cd` argument that starts with `\` adds one level: `cd \⇥` gives `\src`, Tab again `\src\me`; a partial last name completes to the next ancestor's when it is a prefix of it. No trailing `\` and no space after it.
+Tab on a bare `cd` argument that starts with `\` adds one level: `cd \⇥` gives `\src`, Tab again `\src\me`; a partial last name completes to the next ancestor's when it is a prefix of it. No trailing `\` and no space after it. Since decision 187: `\\src\\me\\`, up to the root.
 
 Options: (a) the wish's `\src\` (Enter would continue the line: the user must delete the `\`); (b) every ancestor at once in the menu; (c) a typed name jumps to any ancestor further up. Why: the completed line runs as it is. By: the PO, 2026-12-03 (the wish); an agent (no trailing `\`).
 
@@ -1544,7 +1544,7 @@ Options: as before (a new empty word after the `\`: `ls my\⇥` offered every fi
 
 ## 183. Ancestor paths are a separable part
 
-The feature is `runtime/ancestor_path.py` (standard library only) and `completion/providers/ancestors.py`, reached through two lines: `BUILTIN_SPECS["cd"]` in `completion.routes` and `wrap_cd` in `runtime.xonsh_builtins`. Nothing else knows it.
+The feature is `runtime/ancestor_path.py` (standard library only) and `completion/providers/ancestors.py`, reached through `BUILTIN_SPECS["cd"]` in `completion.routes` and `wrap_cd` in `runtime.xonsh_builtins`. The candidate kind `"ancestor"` (`completion.results`) and its writing (`_ancestor_word` in `completion.quoting`) are in the core too.
 
 Options: a `config` switch now (no default to choose yet); a plugin interface now (one feature to shape it). Why: the PO wants it loadable by the user later; two hooks are what a loader would register. By: the PO, 2026-12-03 (later optional); an agent (the seam).
 
@@ -1559,3 +1559,15 @@ Options: zsh's `run-help` (a key between definitions); bash's `help` (builtins o
 `help` shows a builtin's section of `docs/builtin_unix_commands.md`, then its parser's `format_help()`, else its docstring. The page is in the wheel (`xoxo/data/`), read from `docs/` in a checkout.
 
 Options: (a) the wish: the parser's help, else the docstring (most of xoxo's builtins have none; xonsh's give their class's). Why: the page is the builtins' one home and has every builtin. By: an agent, 2026-12-03.
+
+## 186. A bare `\` escapes any ASCII character but a letter or a digit
+
+In a word outside quotes, `\c` is `c` when `c` is ASCII and not a letter or a digit (`\.`, `\-`, `\,` too), and stays `\c` before a letter, a digit or a non-ASCII character. Supersedes decision 14's list of U-special characters. `grep \.` now gets `.`, as in bash; `cd \\.config` names the ancestor `.config`.
+
+Options: (a) decision 14's list (`\.` kept: `grep -E \d+\.\d+` worked unquoted); (b) bash's (`\c` is always `c`). Why: a rule that is easy to state; `\b`, `\d`, `\w` and `cd \src` still work. By: the PO, 2026-12-03.
+
+## 187. Completed ancestor paths escape their backslashes; the root is `/`
+
+Tab writes an ancestor path with each backslash escaped and one more at the end: `cd \⇥` gives `\\src\\`, Tab again `\\src\\me\\`. The root is the last ancestor, named `/` (`\\src\\me\\home\\/`, `cd` reads it as `../../../..`), with nothing after it. Supersedes decision 181's form.
+
+Options: decision 181's `\src\me` (no final backslash: it would continue the line). Why: an escaped final `\\` runs as it is and shows the next level is one Tab away; the backslashes no longer depend on decision 186's rule. By: the PO, 2026-12-03.
