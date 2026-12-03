@@ -1,0 +1,27 @@
+docs/differences_from_bash.md
+  s_f54892488256f1::t_12699278f548fc 11-25
+  s_f54892488256f1::t_486dbb2e284a44 1,7-10,65,88,92,96,100,108,112,120,123,127,137,141,145,158-166,170-176,178
+  s_f54892488256f1::t_07040128b14dc5 3
+docs/index.md
+  s_f54892488256f1::t_486dbb2e284a44 9
+project/STATUS.md
+  s_f54892488256f1::t_d68a7ff10aecef 3,7
+project/TASKS.md
+  s_f54892488256f1::t_aa65e4ee79f20b 9,92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e77aebf29f2e260e4b473a45b858887f361380d4",
+  "prompts": {},
+  "sessions": {
+    "s_f54892488256f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8759f7c5-3b3a-411b-96ad-e05222856806",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
