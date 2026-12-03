@@ -1,0 +1,24 @@
+README.md
+  s_13ba5b0a57ed31::t_c9d855fcb22a8f 99
+  s_13ba5b0a57ed31::t_920689702ee064 100
+docs/config.md
+  s_13ba5b0a57ed31::t_c9d855fcb22a8f 85
+docs/xoxo-lsp.md
+  s_13ba5b0a57ed31::t_c9d855fcb22a8f 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "84a6fccabfcb2f9ebbf7ca8325b44a4cafe8c962",
+  "prompts": {},
+  "sessions": {
+    "s_13ba5b0a57ed31": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "938e299c-ed3f-4d11-9be6-388ce230e883",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
