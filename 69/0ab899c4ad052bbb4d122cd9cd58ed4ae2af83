@@ -1,0 +1,61 @@
+src/xoxo/completion/providers/paths.py
+  s_87f201c4dd0d48::t_1f354827ba53ac 19,124,148-150
+tests/completion/test_engine.py
+  s_87f201c4dd0d48::t_1f354827ba53ac 392,398-401,416,419-424
+docs/differences_from_xonsh.toml
+  s_87f201c4dd0d48::t_5457f820d9c81c 1011
+  s_87f201c4dd0d48::t_e2e360d41a117a 1013
+  s_87f201c4dd0d48::t_1f354827ba53ac 462-463,465
+tests/completion/test_quoting.py
+  s_87f201c4dd0d48::t_1f354827ba53ac 373-381,383-385,389,393
+src/xoxo/syntax/scan_test.py
+  s_87f201c4dd0d48::t_1f354827ba53ac 21,195
+tests/syntax/test_conditional.py
+  s_87f201c4dd0d48::t_1f354827ba53ac 68
+docs/builtin_unix_commands.md
+  s_87f201c4dd0d48::t_5457f820d9c81c 28
+  s_87f201c4dd0d48::t_aabac859ad0179 29-31
+src/xoxo/completion/quoting.py
+  s_87f201c4dd0d48::t_1f354827ba53ac 16,50-51,102-110,222-223
+docs/differences_from_xonsh.g.html
+  s_87f201c4dd0d48::t_e2e360d41a117a 73
+src/xoxo/syntax/scan_u.py
+  s_87f201c4dd0d48::t_1f354827ba53ac 22,27,32,346,350
+docs/language_reference.md
+  s_87f201c4dd0d48::t_1f354827ba53ac 376,419-423
+tests/syntax/test_scanner_words.py
+  s_87f201c4dd0d48::t_1f354827ba53ac 21-24
+tests/cases/cd.xo
+  s_87f201c4dd0d48::t_1f354827ba53ac 99,102-109
+  s_87f201c4dd0d48::t_4128658d440d20 100-101
+project/architecture/decisions.md
+  s_87f201c4dd0d48::t_362c447edf5a99 1547
+  s_87f201c4dd0d48::t_1f354827ba53ac 119,1562-1567
+  s_87f201c4dd0d48::t_5457f820d9c81c 1535,1568-1570,1572-1573
+  s_87f201c4dd0d48::t_e2e360d41a117a 1571
+src/xoxo/syntax/tokens.py
+  s_87f201c4dd0d48::t_1f354827ba53ac 9-14
+src/xoxo/runtime/ancestor_path.py
+  s_87f201c4dd0d48::t_1f354827ba53ac 5-6,26-31,35,37
+tests/runtime/test_ancestor_path.py
+  s_87f201c4dd0d48::t_1f354827ba53ac 8-10,12,50-52
+docs/differences_from_xonsh.g.md
+  s_87f201c4dd0d48::t_e2e360d41a117a 190
+  s_87f201c4dd0d48::t_1f354827ba53ac 105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "690ab899c4ad052bbb4d122cd9cd58ed4ae2af83",
+  "prompts": {},
+  "sessions": {
+    "s_87f201c4dd0d48": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a0269551-97c7-406d-9a98-54488fcd56e3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
