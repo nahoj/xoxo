@@ -124,7 +124,7 @@ function card(r) {
     <div>${md(r.xonsh)}</div><div>${md(r.xoxo)}</div></div>${notes}
     <div class="meta"><span>${esc(DATA.statuses[r.status])}</span>
     <span>${esc(dom ? dom.title : r.domain)}</span><span>${r.reasons.map(esc).join(", ")}</span>
-    ${r.decisions.length ? `<span title="decisions">${r.decisions.map((n) => "#" + n).join(" ")}</span>` : ""}</div>`;
+    ${r.decisions.length ? `<span title="decisions">${r.decisions.map((n) => "#" + esc(String(n))).join(" ")}</span>` : ""}</div>`;
   return a;
 }
 
