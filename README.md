@@ -58,7 +58,7 @@ $ for f in g"src/**/*.py": if $(basename @(f)).startswith('cli'): $ wc -l @(f) #
   - xoxo is 2 worlds, and easy ways to switch between them. That's it.
 - POSIX-compatible or fully anything-compatible.
 - Blazingly fast and written in Rust.
-  - Completion is tested to be fast, however. But execution speed is not a focus.
+  - But completion is tested for speed. However, execution speed is not a focus.
 - a proper functional language intended for high-flying-order algorithmics (check out [Coconut](https://coconut-lang.org/) for one)
 - pronounced [ǃoǃo]
   - unless you want to. You can pronounce it in any way you like.
@@ -96,13 +96,15 @@ uv run xoxo
 
 #### Required
 
-xoxo requires Python 3.13 or 3.14 and [uv](https://docs.astral.sh/uv/), on Linux or other Unix-like system. macOS and WSL are expected to run but untested. Native Windows is not supported at this point.
+- Python 3.13 or 3.14 with [uv](https://docs.astral.sh/uv/) (recommended, or other Python package installer)
+- Linux or other Unix-like system. macOS and WSL are expected to run but untested. Native Windows is not supported at this point.
 
 #### Recommended
 
 xoxo's recommended setup uses:
 
-- [Carapace](https://carapace.sh/) (completion of command arguments) + fish (extends Carapace's command catalog)
+- [Carapace](https://carapace.sh/) (completion of command arguments) + [fish](https://fishshell.com/#platform_tabs) (extends Carapace's command catalog)
+  - <span style="font-size: smaller">Yes, this is the second other shell that xoxo uses for what it's best at. And you haven't seen `source-foreign`.</span>
 - [Atuin](https://atuin.sh/) (command history that can share your history between xoxo and other shells)
 - [Starship](https://starship.rs/) (fancy prompt)
 
@@ -127,24 +129,30 @@ mise use -g 'pipx:git+https://github.com/nahoj/xoxo.git@main[python=3.14]'
 uv tool install --managed-python -e .
 ```
 
-(`--managed-python` / `[python=3.14]` keeps the shell's Python out of the system's, so a distribution upgrade cannot break it. xoxo brings its own xonsh (`xonsh==0.25.*`): do not install it into an existing xonsh environment; the two coexist, and xoxo does not read xonsh's rc files.)
+You can now run: `xoxo`.
 
-You can now run: `xoxo`
+To use it as a terminal's shell, set the terminal emulator's command to `xoxo`.
 
-#### Editors
+Libraries for imports at the prompt: [docs/config.md](https://nahoj.github.io/xoxo/config.html).
 
-xoxo comes with a language server, [xoxo-lsp](docs/xoxo-lsp.md).
+> ℹ️ You can install xoxo with any Python package installer, such as `pipx install -e .`. However, pip/pipx rely on the system Python, so a distribution upgrade that replaces the installed Python can break your xoxo install. If you use xoxo as your main shell, using uv with `--managed-python` or mise with `[python=3.14]` is safer.
 
-Libraries for imports at the prompt: [docs/config.md](docs/config.md).
+> ⚠️ Using xoxo as system login shell is not supported.
+
+> ℹ️ xoxo brings its own xonsh (`xonsh==0.25.*`): do not install it into an existing xonsh environment; the two coexist, and xoxo does not read xonsh's rc files.)
+
+#### CLI usage
 
     xoxo -c 'ls -la | grep py'     # one command line, then exit
     xoxo script.xo arg1 arg2       # a script
     echo 'echo hi' | xoxo          # a script on standard input
     xoxo --complete 'git ch'       # the completions of a text, as JSON
 
-To use it as a terminal's shell, set the terminal emulator's command to `xoxo` (the system login shell is not supported yet).
+#### Editors
+
+See [docs/editors/](https://nahoj.github.io/xoxo/) for instructions to add support for xoxo in your IDE using xoxo's language server, [xoxo-lsp](https://nahoj.github.io/xoxo/xoxo-lsp.md).
 
 ## Documentation
 
-- [docs/](docs/index.md): the language, the prompt, differences from bash and xonsh, etc.
+- [docs/](https://nahoj.github.io/xoxo/index.md): the language, the prompt, differences from bash and xonsh, etc.
 - [project/ARCHITECTURE.md](project/ARCHITECTURE.md): technical design.

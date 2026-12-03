@@ -4,9 +4,8 @@
 
 ## Install
 
-`xoxo-lsp` is installed with xoxo itself:
+`xoxo-lsp` is installed with xoxo itself ([installation](../README.md#xoxo-itself)), check with:
 
-    uv tool install xoxo
     xoxo-lsp --version
 
 See `./editors/` for instructions to configure xoxo as a language and `xoxo-lsp` in various editors.
