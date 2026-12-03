@@ -1,0 +1,41 @@
+tests/interpreter/test_help.py
+  s_f54892488256f1::t_7ab5ceaf6a2caf 119-135
+docs/differences_from_xonsh.g.html
+  s_f54892488256f1::t_7ab5ceaf6a2caf 73
+tests/backend/test_xonsh_backend.py
+  s_f54892488256f1::t_fd296cbb5fd1ab 1308,1310-1313
+src/xoxo/interpreter/help.py
+  s_f54892488256f1::t_7ab5ceaf6a2caf 76-78,81
+src/xoxo/runtime/xonsh_builtins.py
+  s_f54892488256f1::t_7ab5ceaf6a2caf 291-293
+docs/differences_from_xonsh.g.md
+  s_f54892488256f1::t_7ab5ceaf6a2caf 195
+project/STATUS.md
+  s_f54892488256f1::t_9deb61aa6fb1a2 3
+docs/builtin_unix_commands.md
+  s_f54892488256f1::t_7ab5ceaf6a2caf 32,86,88
+docs/differences_from_xonsh.toml
+  s_f54892488256f1::t_7ab5ceaf6a2caf 1069
+project/architecture/decisions.md
+  s_f54892488256f1::t_7ab5ceaf6a2caf 1559
+docs/differences_from_bash.md
+  s_f54892488256f1::t_7ab5ceaf6a2caf 21,137
+project/TASKS.md
+  s_f54892488256f1::t_9deb61aa6fb1a2 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e7c3898eb9911fedf0acc2356097d1ee179f3219",
+  "prompts": {},
+  "sessions": {
+    "s_f54892488256f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8759f7c5-3b3a-411b-96ad-e05222856806",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
