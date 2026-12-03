@@ -20,6 +20,7 @@ from collections.abc import Callable, Mapping, MutableMapping, Sequence
 from typing import Literal, Protocol, TextIO
 
 from xoxo.runtime.aliases import FunctionAlias, TextAlias
+from xoxo.runtime.definitions import Definition
 from xoxo.runtime.types import Command
 
 
@@ -153,6 +154,11 @@ class Backend(Protocol):
         ``builtin_alias``) or sources (``define_source``), or None (no alias, another
         builtin, any other callable). Called on the main thread by ``Ops`` for the
         first word of every command."""
+        ...
+
+    def definitions(self, name: str) -> list[Definition]:
+        """What ``name`` runs, in `type -a`'s order: the alias table's entry, then the
+        files of `$PATH` (each file once)."""
         ...
 
     def alias_entries(self) -> dict[str, TextAlias | str]:

@@ -217,6 +217,10 @@ class XoxoAliases(Aliases):  # type: ignore[misc]
         """Whether ``name`` is a builtin that the user's entry now replaces."""
         return self.has_builtin(name) and self._raw[name] is not self._system[str(name)]
 
+    def raw(self, name: str) -> Any:
+        """The object stored under ``name`` (None when there is none)."""
+        return self._raw.get(name)
+
     def set_hooks(self, compile: CompileHook, report: ReportHook) -> None:
         """How a string alias is compiled and how an exception in xonsh's thread is
         reported (set before the rc file runs)."""

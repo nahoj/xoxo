@@ -15,6 +15,7 @@ Pipes `|` `|&`; `&&` `||` `!` `;` `&`; the redirections `< > >> 2> 2>> &> &>> 2>
 | zsh: `jobs` says `[1]  + running …`      | bash's lines; same `%N`, `%+`, `%-`                                                              |
 | command not found: status 127, one line  | same                                                                                             |
 | `command NAME`, `command -v`, `-V`       | same words; `-p` is an error                                                                     |
+| bash: `help cd`                          | same for builtins; also aliases, functions and programs (`man`)                                  |
 | bash: `shopt -s/-u/-q/-p NAME`, `shopt`  | same, over `config`'s booleans; `set -o/+o NAME`, `set -x`                                       |
 | zsh: `setopt NAME`, `unsetopt NAME`      | `shopt -s NAME`, `shopt -u NAME`; `set -o/+o NAME`, `set -x`                                     |
 | `source script.sh`                       | bash runs it (a zsh script too), its environment and functions come back                         |

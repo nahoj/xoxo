@@ -17,6 +17,7 @@ from xoxo.runtime.aliases import (
     resolve,
     word_alias,
 )
+from xoxo.runtime.definitions import Definition
 from xoxo.runtime.types import Command, Redirect, RedirectError
 from xoxo.runtime.xonsh_aliases import MAIN_THREAD_BUILTINS
 from xoxo.runtime.xonsh_backend import XonshBackend
@@ -1456,3 +1457,69 @@ def test_foreign_words_are_compiled_from_their_text_else_kept(
     assert (
         capsys.readouterr().err == "xoxo: alias xoxo-t-fw2: not xoxo; kept as words\n"
     )
+
+
+# --- definitions (T33.4) --------------------------------------------------------
+
+
+def _kinds(backend: XonshBackend, name: str) -> list[str]:
+    return [d.kind for d in backend.definitions(name)]
+
+
+def test_definitions_of_a_string_alias_and_a_list_alias(
+    xonsh_session: XonshBackend, alias_table: Any
+) -> None:
+    alias_table["xoxo-t-s"] = "echo -n x"
+    alias_table["xoxo-t-l"] = ["echo", "a b"]
+    assert xonsh_session.definitions("xoxo-t-s") == [Definition("alias", "echo -n x")]
+    assert xonsh_session.definitions("xoxo-t-l") == [Definition("alias", "echo a b")]
+
+
+def test_definitions_of_a_builtin_with_a_parser(xonsh_session: XonshBackend) -> None:
+    (definition,) = xonsh_session.definitions("pushd")
+    assert (definition.kind, definition.detail) == ("builtin", "pushd")
+    assert definition.doc is not None and definition.doc.startswith("usage:")
+
+
+def test_definitions_of_a_builtin_without_one_has_no_class_docstring(
+    xonsh_session: XonshBackend,
+) -> None:
+    (definition,) = xonsh_session.definitions("cd")
+    assert (definition.kind, definition.doc) == ("builtin", None)
+
+
+def test_definitions_of_a_users_function(
+    xonsh_session: XonshBackend, alias_table: Any
+) -> None:
+    def mine(args: list[str]) -> None:
+        """Does mine."""
+
+    alias_table["xoxo-t-f"] = mine
+    (definition,) = xonsh_session.definitions("xoxo-t-f")
+    assert definition.kind == "function"
+    assert definition.detail == f"{__file__}:{mine.__code__.co_firstlineno}"
+    assert definition.doc == "Does mine."
+
+
+def test_a_function_that_replaced_a_builtin_is_a_function(
+    xonsh_session: XonshBackend,
+) -> None:
+    original = XSH.aliases.raw("cd")
+    XSH.aliases["cd"] = lambda args: None
+    try:
+        assert _kinds(xonsh_session, "cd") == ["function"]
+    finally:
+        XSH.aliases["cd"] = original
+    assert _kinds(xonsh_session, "cd") == ["builtin"]
+
+
+def test_an_alias_comes_before_the_file(
+    xonsh_session: XonshBackend, alias_table: Any
+) -> None:
+    alias_table["cat"] = "cat -n"
+    try:
+        assert _kinds(xonsh_session, "cat") == ["alias", "file"]
+    finally:
+        del alias_table["cat"]
+    assert _kinds(xonsh_session, "cat") == ["file"]
+    assert xonsh_session.definitions("xoxo-no-such-name") == []

@@ -25,6 +25,7 @@ from xonsh.tools import XonshError, expand_path
 import xoxo.runtime.xonsh_env  # noqa: F401  (imported for its effect, T25.2)
 from xoxo.runtime.aliases import FunctionAlias, TextAlias, Unaliased, builtin_alias
 from xoxo.runtime.backend import Proc
+from xoxo.runtime.definitions import Definition
 from xoxo.runtime.types import Command, Redirect, RedirectError
 from xoxo.runtime.xonsh_aliases import (
     XoxoAliases,
@@ -295,6 +296,9 @@ class XonshBackend:
         ):
             return builtin
         return self._aliases.view(name)
+
+    def definitions(self, name: str) -> list[Definition]:
+        return self._own.definitions(name)
 
     def alias_entries(self) -> dict[str, TextAlias | str]:
         found: dict[str, TextAlias | str] = {}

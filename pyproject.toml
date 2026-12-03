@@ -38,6 +38,9 @@ path = "src/xoxo/__init__.py"
 [tool.hatch.build.targets.wheel]
 packages = ["src/xoxo"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"docs/builtin_unix_commands.md" = "xoxo/data/builtin_unix_commands.md"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-m 'not perf'"

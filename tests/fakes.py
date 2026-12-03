@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Literal, TextIO
 
 from xoxo.runtime.aliases import FunctionAlias, TextAlias, builtin_alias
+from xoxo.runtime.definitions import Definition
 from xoxo.runtime.types import Command, Redirect
 
 
@@ -67,6 +68,8 @@ class FakeBackend:
         self.stopped = 0
         self.missing: set[str] = set()
         """Command names that are "not found": nothing starts, every status is 127."""
+        self.defined: dict[str, list[Definition]] = {}
+        """What `definitions(name)` answers."""
         self.aliases: dict[str, TextAlias | FunctionAlias] = {}
         """What `alias(name)` answers: the tests' own alias table."""
         self.alias_hooks: (
@@ -107,6 +110,9 @@ class FakeBackend:
             run = self.source_runners[name]
             return FunctionAlias(name, lambda args, _: run(args))
         return self.aliases.get(name)
+
+    def definitions(self, name: str) -> list[Definition]:
+        return list(self.defined.get(name, []))
 
     def alias_entries(self) -> dict[str, TextAlias | str]:
         found: dict[str, TextAlias | str] = {}

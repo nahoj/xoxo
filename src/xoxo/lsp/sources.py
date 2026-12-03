@@ -22,7 +22,7 @@ from urllib.parse import unquote, urlparse
 _COMMON_COMMANDS = frozenset(
     {
         "EOF", "alias", "bg", "cd", "command", "dirs", "disown", "exec", "exit", "fg",
-        "jobs", "popd", "pushd", "quit", "set", "shopt", "showcmd", "source",
+        "help", "jobs", "popd", "pushd", "quit", "set", "shopt", "showcmd", "source",
         "source-bash", "source-foreign", "source-sh", "source-xonsh", "source-xoxo",
         "source-zsh", "trace", "unalias", "which", "xcontext", "xexec", "xontrib",
         "xpip", "xpython",

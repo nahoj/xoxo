@@ -59,7 +59,7 @@ Like [the bash builtin](https://www.gnu.org/software/bash/manual/html_node/Bash-
 
 [Xonsh builtin](https://xon.sh/aliases.html#exit-quit-eof), same as exit.
 
-### `exec`
+### `exec`, `xexec`
 
 [Xonsh builtin](https://xon.sh/aliases.html#exec-and-xexec). `exec echo hi` replaces the shell; `exec(…)` with a parenthesis is Python's.
 
@@ -80,6 +80,14 @@ xoxo's, replacing xonsh's (https://xon.sh/aliases.html#fg): it prints the comman
 ### `grep`, `egrep`, `fgrep`
 
 [Aliased by Xonsh](https://xon.sh/aliases.html#grep) to `grep/egrep/fgrep --color=auto`.
+
+### `help`
+
+xoxo's. `help NAME` prints what NAME runs, one line per definition in the words of bash's `type -a` (an alias, a builtin, a function alias, a file of the `$PATH`), then the documentation of the first: an alias's target, a function's docstring, a builtin's section of this page (then its parser's usage, when it has one). A name that runs nothing is an error (status 1), with a hint when it is a Python name: `help(obj)` with a parenthesis is Python's help on an object. `help NAME | cmd` is an error, as `source` in a pipeline; `help NAME > f` and `$(help NAME)` work.
+
+    help ll                   # ll is aliased to `ls -la', then ls's lines
+    help cd                   # cd is a shell builtin, then its section of this page
+    help(len)                 # Python's
 
 ### `jobs`
 
@@ -220,7 +228,7 @@ See `differences_from_bash.md` for details.
 - `bind` - The keys are prompt_toolkit's: see [keys.md](keys.md).
 - `break`, `continue`, `return` - not commands, Python statements: they work inside a `for`, `while` or `def`.
 - `builtin` - `command NAME` runs NAME with no alias in the way, a builtin as itself.
-- `caller`, `enable`, `help`, `suspend`
+- `caller`, `enable`, `suspend`
 - `compgen`, `complete`, `compopt` - For completion in xoxo, see [interactive.md](interactive.md).
 - `declare`, `local`, `typeset` - Hint: a variable is Python's, `a = 1`; `$NAME = …` for the environment.
 - `eval`

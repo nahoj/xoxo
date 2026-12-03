@@ -16,6 +16,7 @@ Reserved to the backend. A builtin that needs the shell's state (`source`,
 """
 
 import functools
+import inspect
 import os
 from collections.abc import Callable, Sequence
 from typing import Any, Literal
@@ -27,6 +28,7 @@ from xonsh.tools import unthreadable
 
 import xoxo.runtime.ancestor_path as ancestor_path
 import xoxo.runtime.command_builtin as command_builtin
+from xoxo.runtime.definitions import Definition, files_on
 from xoxo.runtime.jobs import JobError, job_line, resolve_job
 from xoxo.runtime.xonsh_jobtable import (
     SILENT,
@@ -165,6 +167,47 @@ def wrap_cd(xonsh_cd: Any) -> Any:
     return cd
 
 
+# --- definitions (help) ----------------------------------------------------------
+
+
+def _unwrap(alias: Any) -> Any:
+    """The function under xonsh's wrappers (`FuncAlias.func`, `partial.func`,
+    `__wrapped__`)."""
+    while True:
+        if isinstance(alias, functools.partial) or (
+            hasattr(alias, "func") and not hasattr(alias, "parser")
+        ):
+            alias = alias.func
+        elif hasattr(alias, "__wrapped__"):
+            alias = inspect.unwrap(alias)
+        else:
+            return alias
+
+
+def _builtin_doc(alias: Any) -> str | None:
+    """A builtin's parser help, else its function's docstring; never the docstring of
+    a class (`ArgParserAlias`'s: the object is not a function)."""
+    target = _unwrap(alias)
+    parser = getattr(target, "parser", None)
+    if parser is not None:
+        return str(parser.format_help())
+    if inspect.isfunction(target) or inspect.ismethod(target):
+        return inspect.getdoc(target)
+    return None
+
+
+def _function_definition(alias: Any) -> Definition:
+    target = _unwrap(alias)
+    code = getattr(target, "__code__", None)
+    detail = ""
+    if code is not None:
+        detail = (
+            f"{inspect.getsourcefile(target) or code.co_filename}:{code.co_firstlineno}"
+        )
+    doc = inspect.getdoc(target) if inspect.isroutine(target) else None
+    return Definition("function", detail, doc)
+
+
 # --- the table -------------------------------------------------------------------
 
 
@@ -229,6 +272,25 @@ class Builtins:
 
         XSH.aliases[name] = builtin
         self.names = self.names | {name}
+
+    def definitions(self, name: str) -> list[Definition]:
+        """The table's entry for ``name`` (if any), then the files of `$PATH`."""
+        found: list[Definition] = []
+        raw = XSH.aliases.raw(name)
+        if raw is not None:
+            if isinstance(raw, str | list | tuple):
+                text = raw if isinstance(raw, str) else " ".join(map(str, raw))
+                found.append(Definition("alias", text))
+            elif not callable(raw):
+                found.append(Definition("alias", str(raw)))
+            elif name in self.names and not XSH.aliases.replaced_builtin(name):
+                found.append(Definition("builtin", name, _builtin_doc(raw)))
+            else:
+                found.append(_function_definition(raw))
+        path = XSH.env.get("PATH", [])
+        dirs = [path] if isinstance(path, str) else [str(d) for d in path]
+        found.extend(Definition("file", f) for f in files_on(name, dirs))
+        return found
 
     def through_command(
         self, argv: tuple[str, ...]

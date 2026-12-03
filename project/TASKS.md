@@ -6,7 +6,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-T33 written (the PO's three wishes of 2026-12-03); T33.1–T33.3 done, T33.4 next. The last closed unit, T32: `git show e462692:project/TASKS.md`.
+T33 written (the PO's three wishes of 2026-12-03); T33.1–T33.4 done, T33.5 next. The last closed unit, T32: `git show e462692:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -120,7 +120,7 @@ One session. No decision (the PO's request; the page states it).
 - **Done**: `uv run tools/test.py -n auto tests/test_docs.py` (links, slugs); the page read once from top to bottom; the report lists the rows checked beyond the list above.
 - **Files**: `docs/differences_from_bash.md`, `docs/index.md`.
 
-### [ ] T33.4 The `help` builtin: lines, aliases, functions, builtins
+### [x] T33.4 The `help` builtin: lines, aliases, functions, builtins
 
 Decisions 184 and 185. Files on `$PATH` get their lines here and their help in T33.5 (until then, nothing after the lines).
 

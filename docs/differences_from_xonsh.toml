@@ -1064,6 +1064,16 @@ status = "mvp"
 
 [[row]]
 domain = "shell"
+topic = "xoxo builtin `help`"
+xonsh = "`help` is Python's; `help ls` runs a command `help`; `x?` and `x??` describe a Python object"
+xoxo = "`help NAME`: `type -a`'s lines, then the documentation of what runs (alias target, docstring, the builtins page, `man`); `help(obj)` is Python's"
+notes = "A program's `man` page or `--help` comes with the next step."
+reasons = ["bash"]
+decisions = [184, 185]
+status = "mvp"
+
+[[row]]
+domain = "shell"
 topic = "builtin `completer`"
 xonsh = "adds, removes and lists xonsh completers"
 xoxo = "not available: `xoxo: completer: command not found`, `hint: this xonsh builtin is not available in xoxo`, status 127"

@@ -1,0 +1,39 @@
+# `help NAME` (decisions 184, 185). Format: tests/xocases.py.
+
+help cd | head -1
+#? 1
+
+help cd > out.txt
+head -1 out.txt
+grep -c 'OLDPWD not set' out.txt
+#> cd is a shell builtin
+#> 1
+
+alias ll='ls -la'
+help ll > out.txt
+head -2 out.txt
+#> ll is aliased to `ls -la'
+#> ls is aliased to `ls --color=auto -v'
+
+def mine(args):
+    """Says hi."""
+    print("hi")
+aliases["mine"] = mine
+help mine > out.txt
+tail -1 out.txt
+#> Says hi.
+
+help nosuch
+#? 1
+
+x = $(help cd)
+print(x.splitlines()[0])
+#> cd is a shell builtin
+
+# a parenthesis in the first word: Python's help
+import contextlib, io
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    help(len)
+print(out.getvalue().splitlines()[0])
+#> Help on built-in function len in module builtins:
