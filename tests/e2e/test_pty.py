@@ -375,6 +375,9 @@ def test_commands_and_exit_have_echo_on(tmp_path: Path) -> None:
     pid, fd = spawn_on_a_pty(state, env)
     try:
         shown = _drive(fd, [b"\r", b"stty -a\r", b"\x04"], drain_after=1.0)
+        deadline = time.monotonic() + 10  # the shell's last restore, not a quiet gap
+        while time.monotonic() < deadline and not os.waitpid(pid, os.WNOHANG)[0]:
+            time.sleep(0.05)
         at_exit = termios.tcgetattr(fd)[3] & termios.ECHO
     finally:
         with contextlib.suppress(ProcessLookupError, ChildProcessError):
