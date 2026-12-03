@@ -240,6 +240,29 @@ CHAIN_ROWS = [
         id="a word is expanded once",
     ),
     pytest.param(
+        ("e", "w", "ll"),
+        [
+            blank_alias("e", "echo"),
+            command_alias("w", "u f"),
+            blank_alias("u", "echo"),
+            command_alias("f", "foo"),
+            command_alias("ll", "ls -l"),
+        ],
+        ("echo", "echo", "foo", "ll"),
+        id="a replacement's words chain among themselves",
+    ),
+    pytest.param(
+        ("e", "y", "ll"),
+        [
+            blank_alias("e", "echo"),
+            command_alias("y", "x x"),
+            blank_alias("x", "echo X"),
+            command_alias("ll", "ls -l"),
+        ],
+        ("echo", "echo", "X", "echo", "X", "ls", "-l"),
+        id="a replacement ending in a chain reaches the next word",
+    ),
+    pytest.param(
         ("e", "s", "ll"),
         [
             blank_alias("e", "echo"),

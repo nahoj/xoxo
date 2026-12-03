@@ -296,20 +296,33 @@ def _chain(
     """``args`` with the words that bash's trailing blank reaches expanded: the first
     one, then the one after each replacement whose alias chains again. The last
     ``done`` words went through a chain already and are left alone."""
-    out = list(args)
-    limit = len(out) - done
-    index = 0
-    while index < limit:
-        found = _replacement(out[index], lookup, blocked, steps)
+    limit = len(args) - done
+    out, _ = _stream(args[:limit], lookup, blocked, steps)
+    return out + args[limit:]
+
+
+def _stream(
+    words: list[str],
+    lookup: Callable[[str], TextAlias | FunctionAlias | None],
+    blocked: frozenset[str],
+    steps: list[int],
+) -> tuple[list[str], bool]:
+    """Bash's token stream over ``words``, the first one looked up: a word is looked
+    up when the one before it was replaced by a text that ends in a blank (or whose
+    last word's replacement does). ``blocked``: the names whose text is being read.
+    Returns the words and whether the word after them is looked up too."""
+    out: list[str] = []
+    for index, word in enumerate(words):
+        found = _replacement(word, lookup, blocked, steps)
         if found is None:
-            break
-        words, chains = found
-        out[index : index + 1] = words
-        limit += len(words) - 1
-        index += len(words)
+            out.extend(words[index:])
+            return out, False
+        replaced, chains = found
+        out.extend(replaced)
         if not chains:
-            break
-    return out
+            out.extend(words[index + 1 :])
+            return out, False
+    return out, True
 
 
 def _replacement(
@@ -321,9 +334,8 @@ def _replacement(
     """The words that replace ``word`` as an argument, and whether the next word is
     looked up too, or None when it is not expanded. Only an alias of words is: one
     command with no redirections and no `NAME=value` (the words stand as arguments);
-    its first word is looked up again as a command's is, with ``word`` blocked. The
-    replacement chains when the alias's text ends in a blank, or is that first word
-    alone and the alias it names chains."""
+    its words are read as a stream, with ``word`` blocked. The replacement chains
+    when the alias's text ends in a blank, or its last word's replacement does."""
     if word in blocked:
         return None
     alias = lookup(word)
@@ -334,10 +346,5 @@ def _replacement(
     (part,) = built
     if part.redirects or part.env:
         return None
-    words = list(part.argv)
-    chains = alias.chains
-    inner = _replacement(words[0], lookup, blocked | {word}, steps)
-    if inner is not None:
-        words[:1] = inner[0]
-        chains = chains or (len(part.argv) == 1 and inner[1])
-    return words, chains
+    words, inner = _stream(list(part.argv), lookup, blocked | {word}, steps)
+    return words, alias.chains or inner

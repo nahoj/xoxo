@@ -11,6 +11,16 @@ from xoxo.completion.contexts import CmdArg
 TABLE: list[tuple[dict[str, str], str, tuple[str | None, ...]]] = [
     ({"ll": "ls -l"}, "ll -", ("ls", "-l", "-")),
     ({"ls": "ls --color=auto"}, "ls -", ("ls", "--color=auto", "-")),
+    (
+        {"e": "echo ", "w": "u f", "u": "echo ", "f": "foo", "ll": "ls -l"},
+        "e w ll ",
+        ("echo", "echo", "foo", "ll", ""),
+    ),
+    (
+        {"e": "echo ", "y": "x x", "x": "echo X ", "ll": "ls -l"},
+        "e y ll ",
+        ("echo", "echo", "X", "echo", "X", "ls", "-l", ""),
+    ),
     ({"sudo": "sudo ", "ll": "ls -l"}, "sudo ll ", ("sudo", "ls", "-l", "")),
     ({"s": "sudo", "ll": "ls -l"}, "s ll ", ("sudo", "ll", "")),
     ({"g": "git log | less"}, "g ", ("less", "")),

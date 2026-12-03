@@ -1,6 +1,6 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-Unit T31 built and reviewed; one review fix left: R1 in TASKS.md (runtime alias chain inside an argument's replacement, `e w ll`). Then close the unit.
+Unit T31 built, reviewed, review fixes done (R1: the runtime chain inside an argument's replacement follows bash's token stream). Next: the checker closes the unit.
 
 - 5 new decisions: 174–178. No question for the PO.
 - Item 4: an error, not a destination per thread (decision 176); the per-thread option went to `backlog/agent-proposed.md`.

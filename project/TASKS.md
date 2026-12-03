@@ -109,7 +109,7 @@ The PO's six "To do" items of 2026-12-02 (their words: `git show a860320:project
 
 ### Review fixes
 
-- [ ] R1 The runtime chain inside an argument's replacement, as bash and completion
+- [x] R1 The runtime chain inside an argument's replacement, as bash and completion
   - What: `_replacement` (`runtime/aliases.py`) expands only the first word of an argument's replacement; when that word's alias chains, the words after it in the replacement are not reached. With `alias e='echo ' w='u f' u='echo ' f=foo x='echo X ' y='x x' ll='ls -l'`, xoxo runs `e w ll` as `echo echo f ll` and `e y ll` as `echo echo X x ll`; bash 5 prints `foo ll` and `X echo X ls -l` (argv `echo echo foo ll`, `echo echo X echo X ls -l`), and `completion.aliases.expand` already gives bash's words. bash's rule is a token stream: after a word replaced by an alias's text, the next word read is looked up when the previous one ended a text that ends in a blank; an alias's name is blocked only while its own text is being read.
   - Where: `_chain`/`_replacement` only (decision 159 and T31.1's rows unchanged). One way: `_chain` walks a list of pending words, each tagged with the names whose text it comes from; a replaced word's words are pushed in its place with that name added, the first one looked up, the next ones looked up when the word before them ended a text that ends in a blank.
   - Done: the two rows above in `CHAIN_ROWS` (`tests/runtime/test_aliases.py`) with bash's argv, and the same two buffers in `tests/completion/test_aliases.py` (they pass today: they keep the two homes aligned); all existing rows pass; `tests/cases/aliases.xo` unchanged.
