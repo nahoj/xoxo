@@ -1,0 +1,14 @@
+src/xoxo/completion/providers/paths.py
+  h_37cf0ca79efab3 124-125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7f947f4389d61b38d0786c5e6f8defd6e2531133",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
