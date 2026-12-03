@@ -327,9 +327,7 @@ def test_enter_typed_while_the_prompt_is_computed_is_not_echoed(
     rc.write_text(
         "import time\n"
         "from xoxo.config import config\n"
-        "import termios\n"
         "def _p():\n"
-        '    open("/home/jg/perso/soft/xonsh-stuff/xoxo/out_t","a").write(repr(termios.tcgetattr(0)[3] & termios.ECHO)+"\\n")\n'
         '    time.sleep(0.3); return "P> "\n'
         "config.prompt = _p\n"
     )

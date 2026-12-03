@@ -10,8 +10,9 @@ the suite does not run: wrong layering is fixed before anything else. Set
 Linux only, with bubblewrap (`bwrap`). Inside, the system is read-only, `$HOME` is
 an empty tmpfs (gone at exit), `/tmp` is private, and only the repository is
 writable. The directories of `PATH` under the home are mounted read-only, with the
-targets of the links they hold, so that tools such as atuin and carapace are found; a mise shim of those two is
-resolved outside (`mise which`) and its install directory mounted.
+targets of the links they hold, so that tools such as atuin and carapace are found; a
+mise shim of those two is resolved outside (`mise which`) and its install directory
+mounted.
 The tests' own guards (`isolated_home`, `real_home_is_left_alone` in
 `tests/conftest.py`) still apply when pytest runs without this script.
 Standard library only.

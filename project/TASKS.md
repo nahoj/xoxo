@@ -6,7 +6,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-Unit T31 (aliases, terminal, prompt echo, LSP rename) planned below; T31.1–T31.8 built. The last closed milestone, T30: `git show eb12690:project/TASKS.md`.
+Unit T31 (aliases, terminal, prompt echo, LSP rename) planned below; T31.1–T31.8 built and reviewed; its Review fixes are left. The last closed milestone, T30: `git show eb12690:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -106,6 +106,13 @@ The PO's six "To do" items of 2026-12-02 (their words: `git show a860320:project
 - **Concern**: 4 rows fail on this host, in and out of the sandbox: `tests/completion/test_carapace.py::test_real_*` (3) and `tests/e2e/test_pty.py::test_atuin_records_each_input_with_its_status`. `carapace` and `atuin` are mise shims; under the tests' temp HOME mise tries to install them and they answer nothing.
 - **Do**: resolve the binary once, before HOME changes: `mise which NAME` when `shutil.which(NAME)` is a mise shim (a symlink to `mise`), else as is; one helper in `tests/`, used by `REAL` and by the atuin row. `tools/test.py`: mount what the resolved binary needs, if the sandbox hides it.
 - **Done**: the 4 rows pass with `.venv/bin/python tools/test.py` and with a bare pytest; a skip (not a failure) when the tool is missing. Delete the "Baseline failures" line of `project/STATUS.md`.
+
+### Review fixes
+
+- [ ] R1 The runtime chain inside an argument's replacement, as bash and completion
+  - What: `_replacement` (`runtime/aliases.py`) expands only the first word of an argument's replacement; when that word's alias chains, the words after it in the replacement are not reached. With `alias e='echo ' w='u f' u='echo ' f=foo x='echo X ' y='x x' ll='ls -l'`, xoxo runs `e w ll` as `echo echo f ll` and `e y ll` as `echo echo X x ll`; bash 5 prints `foo ll` and `X echo X ls -l` (argv `echo echo foo ll`, `echo echo X echo X ls -l`), and `completion.aliases.expand` already gives bash's words. bash's rule is a token stream: after a word replaced by an alias's text, the next word read is looked up when the previous one ended a text that ends in a blank; an alias's name is blocked only while its own text is being read.
+  - Where: `_chain`/`_replacement` only (decision 159 and T31.1's rows unchanged). One way: `_chain` walks a list of pending words, each tagged with the names whose text it comes from; a replaced word's words are pushed in its place with that name added, the first one looked up, the next ones looked up when the word before them ended a text that ends in a blank.
+  - Done: the two rows above in `CHAIN_ROWS` (`tests/runtime/test_aliases.py`) with bash's argv, and the same two buffers in `tests/completion/test_aliases.py` (they pass today: they keep the two homes aligned); all existing rows pass; `tests/cases/aliases.xo` unchanged.
 
 ## to Write and implement
 
