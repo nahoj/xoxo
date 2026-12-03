@@ -1,0 +1,29 @@
+project/TASKS.md
+  s_f54892488256f1::t_900edeed8e1496 157
+  s_f54892488256f1::t_043bfd4f387a3e 9
+src/xoxo/interpreter/help.py
+  s_f54892488256f1::t_4708348655db03 10,12-13,50,72-73,78,87-88,95,98,100,109-137
+tests/interpreter/test_help.py
+  s_f54892488256f1::t_ddd5f2a70970b5 4,130-141,148-150,152-153,176-179,181,183-190,192-195,197-200,202-204,206-216,222,224
+  s_f54892488256f1::t_83c9949f088410 142-147,151,154-175,180,182,191,196,201,205,217-220,223
+docs/builtin_unix_commands.md
+  s_f54892488256f1::t_900edeed8e1496 86
+project/STATUS.md
+  s_f54892488256f1::t_bef4370b467ec6 3,8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "33decfeb42e5da5dd56af71ecbd1e1b023fa8873",
+  "prompts": {},
+  "sessions": {
+    "s_f54892488256f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8759f7c5-3b3a-411b-96ad-e05222856806",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
