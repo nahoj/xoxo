@@ -7,7 +7,7 @@ name = "xoxo"
 dynamic = ["version"]
 description = "A shell language mixing Unix shell syntax and Python, built on the xonsh runtime."
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.13,<3.15"
 dependencies = [
     "xonsh==0.25.*",
     "prompt_toolkit>=3.0.50",
