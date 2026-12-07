@@ -1,0 +1,33 @@
+tests/cases/capturing.xo
+  s_7f0277035b32ab::t_4b8260613eb126 26,134
+project/TASKS.md
+  s_7f0277035b32ab::t_80cd311f49dd49 59
+project/architecture/decisions.md
+  s_7f0277035b32ab::t_80cd311f49dd49 1583
+project/STATUS.md
+  s_7f0277035b32ab::t_bef8d5202f8cec 3,5-7
+src/xoxo/compiler/lower_u.py
+  s_7f0277035b32ab::t_2a0e75423fdbc0 176
+  s_7f0277035b32ab::t_f9611f8fe9fbca 118,152,154,162-167,169-173,175,177-178
+  s_7f0277035b32ab::t_bb0653658ebe66 149-150
+tests/cases/failures.xo
+  s_7f0277035b32ab::t_bb0653658ebe66 127-159
+docs/language_reference.md
+  s_7f0277035b32ab::t_80cd311f49dd49 783
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "adee0a49f86d2aa75909aaa32654d2ead16bf7c5",
+  "prompts": {},
+  "sessions": {
+    "s_7f0277035b32ab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e8f572c9-5a2a-4ff1-a707-0a7f9735bbcc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
