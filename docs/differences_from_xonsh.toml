@@ -331,9 +331,9 @@ status = "mvp"
 domain = "failures"
 topic = "A failing command at the prompt"
 xonsh = "raises silently (`$XONSH_SUBPROC_RAISE_ERROR`, on by default); the rest of the input is skipped"
-xoxo = "sets `$?`, never raises"
+xoxo = "the same: raises silently, `$?` holds the `Result`, the rest of the input is skipped; a displayed `Result` is shown first; a failure in a function keeps its message"
 reasons = ["bash"]
-decisions = [18]
+decisions = [18, 189]
 status = "mvp"
 
 [[row]]

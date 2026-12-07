@@ -245,7 +245,7 @@ Reference: [truth](language_reference.md#truth).
 
 ### A failing command
 
-At the prompt a failure sets `$?` and nothing is raised. In a script, a failure raises `CommandError` where the code drops it: a statement whose last command fails (bash's `set -e` rule, decided by reading the line), and a `![…]`, `$[…]` or `j.wait()` used as a statement. A `Result` that is tested or used does not raise: `r = ![false]`, `if ![false]: …`. `$(cmd)` raises when `cmd` fails.
+A failure raises `CommandError` where the code drops it, at the prompt as in a script: a statement whose last command fails (bash's `set -e` rule, decided by reading the line), and a `![…]`, `$[…]` or `j.wait()` used as a statement. At the prompt the error prints nothing, `$?` holds the failure and the rest of the input is skipped: `false; echo hi` prints nothing. A `Result` that is tested or used does not raise: `r = ![false]`, `if ![false]: …`. `$(cmd)` raises when `cmd` fails.
 
     from xoxo import CommandError
     try: x = $(false)

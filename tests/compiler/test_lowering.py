@@ -47,18 +47,19 @@ def test_lowering_case(case: Case) -> None:
         pytest.fail(f"same text, different trees\n{case.show()}")
 
 
-# Lists (T6.1), lowered as at the interactive top level: nothing is checked there.
+# Lists (T6.1), lowered as at the interactive top level.
 LISTS = [
     ("test -d build || mkdir build && cd build",
      "(O.run([O.cmd(['test', '-d', 'build'])]) or O.run([O.cmd(['mkdir', 'build'])]))"
-     " and O.run([O.cmd(['cd', 'build'])])"),
+     " and O.check(O.run([O.cmd(['cd', 'build'])]))"),
     ("make && @ notify()", "O.run([O.cmd(['make'])]) and notify()"),
     ("a && b || c && d",
      "(O.run([O.cmd(['a'])]) and O.run([O.cmd(['b'])]) or O.run([O.cmd(['c'])]))"
-     " and O.run([O.cmd(['d'])])"),
+     " and O.check(O.run([O.cmd(['d'])]))"),
     ("a && b && c",
-     "O.run([O.cmd(['a'])]) and O.run([O.cmd(['b'])]) and O.run([O.cmd(['c'])])"),
-    ("a | b || c", "O.run([O.cmd(['a']), O.cmd(['b'])], joins=('|',)) or O.run([O.cmd(['c'])])"),
+     "O.run([O.cmd(['a'])]) and O.run([O.cmd(['b'])]) and O.check(O.run([O.cmd(['c'])]))"),
+    ("a | b || c",
+     "O.run([O.cmd(['a']), O.cmd(['b'])], joins=('|',)) or O.check(O.run([O.cmd(['c'])]))"),
     ("x = $(cd /tmp && pwd)",
      "x = O.capture(lambda: O.run([O.cmd(['cd', '/tmp'])]) and O.run([O.cmd(['pwd'])]))"),
     ("r = ![a || b]",
@@ -68,8 +69,8 @@ LISTS = [
     ("log = $(make |-eO)",
      "log = O.capture(lambda: O.run([O.cmd(['make'])]), streams='err')"),
     ("echo $(make |-e)",
-     "O.run([O.cmd(['echo', O.word(('value', O.capture(lambda: O.run([O.cmd(['make'])]),"
-     " streams='both')))])])"),
+     "O.check(O.run([O.cmd(['echo', O.word(('value', O.capture(lambda: O.run([O.cmd(['make'])]),"
+     " streams='both')))])]))"),
     ("make &", "O.start([O.cmd(['make'])], announce=True)"),
     ("make -j8 | tee log &",
      "O.start([O.cmd(['make', '-j8']), O.cmd(['tee', 'log'])], joins=('|',),"
@@ -100,58 +101,52 @@ def test_lists(text: str, expected: str) -> None:
     assert unparse(text, interactive=True) == expected.replace("O.", "__xoxo__.")
 
 
-# Groups (T6.4): (source, interactive top level, script). The lists of a group are
-# checked when the statement that holds it is.
+# Groups (T6.4): (source, script, interactive top level when it differs: it displays).
+# The lists of a group are checked when the statement that holds it is.
 GROUPS = [
     ("(cd src && make)",
-     "O.subshell(lambda: O.run([O.cmd(['cd', 'src'])]) and O.run([O.cmd(['make'])]))",
      "O.check(O.subshell(lambda: O.run([O.cmd(['cd', 'src'])])"
-     " and O.check(O.run([O.cmd(['make'])]))))"),
+     " and O.check(O.run([O.cmd(['make'])]))))",
+     None),
     ("(cd src; make) > log",
-     "O.subshell(lambda: O.run([O.cmd(['cd', 'src'])]), lambda: O.run([O.cmd(['make'])]),"
-     " redirects=[O.redir(1, '>', 'log')])",
      "O.check(O.subshell(lambda: O.check(O.run([O.cmd(['cd', 'src'])])),"
-     " lambda: O.check(O.run([O.cmd(['make'])])), redirects=[O.redir(1, '>', 'log')]))"),
+     " lambda: O.check(O.run([O.cmd(['make'])])), redirects=[O.redir(1, '>', 'log')]))",
+     None),
     ("(a; b) &> f",
-     "O.subshell(lambda: O.run([O.cmd(['a'])]), lambda: O.run([O.cmd(['b'])]),"
-     " redirects=[O.redir(1, '&>', 'f')])",
      "O.check(O.subshell(lambda: O.check(O.run([O.cmd(['a'])])),"
-     " lambda: O.check(O.run([O.cmd(['b'])])), redirects=[O.redir(1, '&>', 'f')]))"),
+     " lambda: O.check(O.run([O.cmd(['b'])])), redirects=[O.redir(1, '&>', 'f')]))",
+     None),
     ("(false; echo x)",
-     "O.subshell(lambda: O.run([O.cmd(['false'])]), lambda: O.run([O.cmd(['echo', 'x'])]))",
      "O.check(O.subshell(lambda: O.check(O.run([O.cmd(['false'])])),"
-     " lambda: O.check(O.run([O.cmd(['echo', 'x'])]))))"),
+     " lambda: O.check(O.run([O.cmd(['echo', 'x'])]))))",
+     None),
     ("(a) 2>&1 > f",
-     "O.subshell(lambda: O.run([O.cmd(['a'])]),"
-     " redirects=[O.redir(2, 'dup', 1), O.redir(1, '>', 'f')])",
      "O.check(O.subshell(lambda: O.check(O.run([O.cmd(['a'])])),"
-     " redirects=[O.redir(2, 'dup', 1), O.redir(1, '>', 'f')]))"),
+     " redirects=[O.redir(2, 'dup', 1), O.redir(1, '>', 'f')]))",
+     None),
     ("((a; b); c)",
-     "O.subshell(lambda: O.subshell(lambda: O.run([O.cmd(['a'])]),"
-     " lambda: O.run([O.cmd(['b'])])), lambda: O.run([O.cmd(['c'])]))",
      "O.check(O.subshell(lambda: O.check(O.subshell(lambda: O.check(O.run([O.cmd(['a'])])),"
-     " lambda: O.check(O.run([O.cmd(['b'])])))), lambda: O.check(O.run([O.cmd(['c'])]))))"),
+     " lambda: O.check(O.run([O.cmd(['b'])])))), lambda: O.check(O.run([O.cmd(['c'])]))))",
+     None),
     ("(a) && b",
-     "O.subshell(lambda: O.run([O.cmd(['a'])])) and O.run([O.cmd(['b'])])",
-     "O.subshell(lambda: O.run([O.cmd(['a'])])) and O.check(O.run([O.cmd(['b'])]))"),
+     "O.subshell(lambda: O.run([O.cmd(['a'])])) and O.check(O.run([O.cmd(['b'])]))",
+     None),
     ("(echo a; echo b) |> len",
-     "O.display(len(O.text(O.subshell(lambda: O.run([O.cmd(['echo', 'a'])]),"
-     " lambda: O.run([O.cmd(['echo', 'b'])]), capture='out'))))",
      "len(O.text(O.subshell(lambda: O.check(O.run([O.cmd(['echo', 'a'])])),"
-     " lambda: O.check(O.run([O.cmd(['echo', 'b'])])), capture='out')))"),
+     " lambda: O.check(O.run([O.cmd(['echo', 'b'])])), capture='out')))",
+     "O.display(len(O.text(O.subshell(lambda: O.run([O.cmd(['echo', 'a'])]),"
+     " lambda: O.run([O.cmd(['echo', 'b'])]), capture='out'))))"),
     ("(cat) <| \"hi\"",
-     "O.subshell(lambda: O.run([O.cmd(['cat'])]), stdin='hi')",
-     "O.check(O.subshell(lambda: O.check(O.run([O.cmd(['cat'])])), stdin='hi'))"),
+     "O.check(O.subshell(lambda: O.check(O.run([O.cmd(['cat'])])), stdin='hi'))",
+     None),
     ("@ \"x\" |$ (cat; echo z)",
-     "O.subshell(lambda: O.run([O.cmd(['cat'])]), lambda: O.run([O.cmd(['echo', 'z'])]),"
-     " stdin='x')",
      "O.check(O.subshell(lambda: O.run([O.cmd(['cat'])]),"
-     " lambda: O.run([O.cmd(['echo', 'z'])]), stdin='x'))"),
+     " lambda: O.run([O.cmd(['echo', 'z'])]), stdin='x'))",
+     None),
     ("(echo a) |$ wc -l",
-     "O.feed(O.text(O.subshell(lambda: O.run([O.cmd(['echo', 'a'])]), capture='out')),"
-     " [O.cmd(['wc', '-l'])])",
      "O.check(O.feed(O.text(O.subshell(lambda: O.check(O.run([O.cmd(['echo', 'a'])])),"
-     " capture='out')), [O.cmd(['wc', '-l'])]))"),
+     " capture='out')), [O.cmd(['wc', '-l'])]))",
+     None),
     ("x = $( (cd /; pwd) )",
      "x = O.capture(lambda: O.subshell(lambda: O.run([O.cmd(['cd', '/'])]),"
      " lambda: O.run([O.cmd(['pwd'])])))",
@@ -162,10 +157,12 @@ GROUPS = [
 ]  # fmt: skip
 
 
-@pytest.mark.parametrize(("text", "interactive", "script"), GROUPS)
-def test_groups(text: str, interactive: str, script: str | None) -> None:
-    assert unparse(text, interactive=True) == interactive.replace("O.", "__xoxo__.")
-    assert unparse(text) == (script or interactive).replace("O.", "__xoxo__.")
+@pytest.mark.parametrize(("text", "script", "interactive"), GROUPS)
+def test_groups(text: str, script: str, interactive: str | None) -> None:
+    assert unparse(text) == script.replace("O.", "__xoxo__.")
+    assert unparse(text, interactive=True) == (interactive or script).replace(
+        "O.", "__xoxo__."
+    )
 
 
 # Failure rules (T6.2), as in a script: the last operand of a statement is checked.
@@ -204,9 +201,10 @@ def test_a_def_body_is_checked_when_interactive() -> None:
     assert unparse("def build():\n    $ make", interactive=True) == expected
 
 
-def test_the_interactive_top_level_checks_nothing() -> None:
+def test_the_interactive_top_level_checks_as_a_script_does() -> None:
     expected = (
-        "__xoxo__.run([__xoxo__.cmd(['a'])]) and __xoxo__.run([__xoxo__.cmd(['b'])])"
+        "__xoxo__.run([__xoxo__.cmd(['a'])]) "
+        "and __xoxo__.check(__xoxo__.run([__xoxo__.cmd(['b'])]))"
     )
     assert unparse("a && b", interactive=True) == expected
 
@@ -217,7 +215,8 @@ EFFECTS = [
     ("@ None", None, "O.display(None)"),
     ("@ x", None, "O.display(x)"),
     ("@ f()", "O.check(f())", "O.display(f())"),
-    ("@ True and $ true", None, "O.display(True and O.run([O.cmd(['true'])]))"),
+    ("@ True and $ true", None,
+     "O.display(True and O.check(O.run([O.cmd(['true'])])), raises=False)"),
     ("@ $HOME", None, "O.display(O.env['HOME'])"),
     # `p &` is never checked or displayed; `!(p)` is a P value (shown at the prompt)
     ("make &", "O.start([O.cmd(['make'])], announce=True)",
@@ -228,9 +227,9 @@ EFFECTS = [
     ("@ 'doc'", '"""doc"""', "O.display('doc')"),
     ("@ ...", "...", "O.display(...)"),
     ("@ await f()", "O.check(await f())", "O.display(await f())"),
-    # a U statement: checked unless it is at the interactive top level
-    ("make", "O.check(O.run([O.cmd(['make'])]))", "O.run([O.cmd(['make'])])"),
-    ("$ make", "O.check(O.run([O.cmd(['make'])]))", "O.run([O.cmd(['make'])])"),
+    # a U statement: checked at the interactive top level too (decision 189)
+    ("make", "O.check(O.run([O.cmd(['make'])]))", "O.check(O.run([O.cmd(['make'])]))"),
+    ("$ make", "O.check(O.run([O.cmd(['make'])]))", "O.check(O.run([O.cmd(['make'])]))"),
     ("x = 1\n@ x + 1", None, "x = 1\nO.display(x + 1)"),
     # blocks and bodies: the rule applies even when interactive
     ("if a:\n    f()", "if a:\n    O.check(f())", "if a:\n    O.check(f())"),
@@ -324,7 +323,7 @@ def test_locations_follow_the_source() -> None:
     first, second = tree.body
     assert (first.lineno, first.col_offset, first.end_col_offset) == (1, 0, 2)
     assert (second.lineno, second.col_offset, second.end_col_offset) == (2, 0, 12)
-    run = second.value  # type: ignore[attr-defined]
+    run = second.value.args[0]  # type: ignore[attr-defined]  # under `check`
     cmd1, cmd2 = run.args[0].elts
     assert (cmd1.col_offset, cmd1.end_col_offset) == (0, 2)  # "é": 2 UTF-8 bytes
     assert (cmd2.col_offset, cmd2.end_col_offset) == (5, 12)  # "grep é" in bytes
@@ -333,7 +332,7 @@ def test_locations_follow_the_source() -> None:
 
 
 def test_exec_against_ops_over_fake_backend() -> None:
-    backend = FakeBackend([(0, 1), (0,)])
+    backend = FakeBackend([(0, 0), (0,)])
     session = Session(backend, {})
     namespace = {"__xoxo__": session.ops}
     code = compile_xoxo(
@@ -441,7 +440,7 @@ def test_exit_in_a_group_sets_the_status_and_the_script_goes_on() -> None:
     session = Session(backend, {})
     namespace: dict[str, object] = {"__xoxo__": session.ops}
     code = compile_xoxo(
-        SourceFile("<xoxo-1>", "(exit 3)\nx = $?.returncode"), interactive=True
+        SourceFile("<xoxo-1>", "r = ![(exit 3)]\nx = r.returncode"), interactive=True
     )
     exec(code, namespace)
     assert namespace["x"] == 3
@@ -501,15 +500,17 @@ def test_an_inverted_result_is_never_raised() -> None:
     run("! true\ntrue && ! true", FakeBackend([(0,), (0,), (0,)]))
 
 
-def test_the_interactive_top_level_sets_the_status_and_goes_on() -> None:
+def test_the_interactive_top_level_raises_and_sets_the_status() -> None:
     backend = FakeBackend([(1,), (0,)])
     session = Session(backend, {})
     code = compile_xoxo(
         SourceFile("<xoxo-1>", "false\n@ rc = $?.returncode"), interactive=True
     )
     namespace: dict[str, object] = {"__xoxo__": session.ops}
-    exec(code, namespace)
-    assert namespace["rc"] == 1
+    with pytest.raises(CommandError):
+        exec(code, namespace)
+    assert "rc" not in namespace  # the rest of the input is skipped
+    assert session.last_result.returncode == 1
 
 
 def test_the_chain_of_bash_is_left_associative() -> None:
@@ -682,18 +683,21 @@ def test_syntax_errors_propagate() -> None:
 # the lines that are pure Unix text (M3 exit): source -> lowering.
 EXAMPLE_LINES = {
     "ls -la | grep py": (
-        "O.run([O.cmd(['ls', '-la']), O.cmd(['grep', 'py'])], joins=('|',))"
+        "O.check(O.run([O.cmd(['ls', '-la']), O.cmd(['grep', 'py'])], joins=('|',)))"
     ),
     "EDITOR=vim git rebase -i HEAD~3": (
-        "O.run([O.cmd(['git', 'rebase', '-i', 'HEAD~3'], env=[('EDITOR', 'vim')])])"
+        "O.check(O.run([O.cmd(['git', 'rebase', '-i', 'HEAD~3'], env=[('EDITOR', "
+        "'vim')])]))"
     ),
     "find . -name '*.orig' -exec rm {} \\;": (
-        "O.run([O.cmd(['find', '.', '-name', '*.orig', '-exec', 'rm', '{}', ';'])])"
+        "O.check(O.run([O.cmd(['find', '.', '-name', '*.orig', '-exec', 'rm', "
+        "'{}', ';'])]))"
     ),
-    "rg '\\bfoo\\b' src": "O.run([O.cmd(['rg', '\\\\bfoo\\\\b', 'src'])])",
-    "ssh user@host uptime": "O.run([O.cmd(['ssh', 'user@host', 'uptime'])])",
+    "rg '\\bfoo\\b' src": "O.check(O.run([O.cmd(['rg', '\\\\bfoo\\\\b', 'src'])]))",
+    "ssh user@host uptime": "O.check(O.run([O.cmd(['ssh', 'user@host', 'uptime'])]))",
     'echo "exit status: $?"': (
-        "O.run([O.cmd(['echo', O.word(('lit', 'exit status: '), ('status',))])])"
+        "O.check(O.run([O.cmd(['echo', O.word(('lit', 'exit status: '), "
+        "('status',))])]))"
     ),
 }
 
@@ -709,14 +713,16 @@ def test_spec_line_lowering(text: str, expected: str) -> None:
 
 # EXAMPLES lines that M5 lowers as it goes (T5.11 pins them all).
 LOWERED_IN_M5 = {
-    "$ type ls": "O.run([O.cmd(['type', 'ls'])])",
+    "$ type ls": "O.check(O.run([O.cmd(['type', 'ls'])]))",
     "if not r: print(r.err)": "if not r:\n    O.check(print(r.err))",
     'echo "Hello $USER, you have @(len(todo)) items"': (
-        "O.run([O.cmd(['echo', O.word(('lit', 'Hello '), ('env', 'USER'),"
-        " ('lit', ', you have '), ('scalar', len(todo)), ('lit', ' items'))])])"
+        "O.check(O.run([O.cmd(['echo', O.word(('lit', 'Hello '), ('env', "
+        "'USER'), ('lit', ', you have '), ('scalar', len(todo)), ('lit', ' "
+        "items'))])]))"
     ),
     'git commit -m @(f"wip {n}")': (
-        "O.run([O.cmd(['git', 'commit', '-m', O.word(('value', f'wip {n}'))])])"
+        "O.check(O.run([O.cmd(['git', 'commit', '-m', O.word(('value', f'wip "
+        "{n}'))])]))"
     ),
     'for f in Path("src").rglob("*.py"): $ wc -l @(f)': (
         "for f in Path('src').rglob('*.py'):\n"
@@ -740,8 +746,8 @@ def test_spec_lines_of_m5(text: str, expected: str) -> None:
 # EXAMPLES lines that M6 lowers, as at the interactive top level (T6.10 pins them all).
 LOWERED_IN_M6 = {
     "test -d build || mkdir build && cd build": (
-        "(O.run([O.cmd(['test', '-d', 'build'])]) or O.run([O.cmd(['mkdir', 'build'])]))"
-        " and O.run([O.cmd(['cd', 'build'])])"
+        "(O.run([O.cmd(['test', '-d', 'build'])]) or O.run([O.cmd(['mkdir', "
+        "'build'])])) and O.check(O.run([O.cmd(['cd', 'build'])]))"
     ),
     "ls -la |> .splitlines() |> len": (
         "O.display(len(O.text(O.run([O.cmd(['ls', '-la'])], capture='out')).splitlines()))"
@@ -750,14 +756,14 @@ LOWERED_IN_M6 = {
         "n = int(O.capture(lambda: O.run([O.cmd(['git', 'rev-list', '--count', 'HEAD'])])))"
     ),
     "rm @($(fd -e pyc).splitlines())": (
-        "O.run([O.cmd(['rm', O.word(('value',"
-        " O.capture(lambda: O.run([O.cmd(['fd', '-e', 'pyc'])])).splitlines()))])])"
+        "O.check(O.run([O.cmd(['rm', O.word(('value', O.capture(lambda: "
+        "O.run([O.cmd(['fd', '-e', 'pyc'])])).splitlines()))])]))"
     ),
     "jq '.[] | .name' <| json.dumps(rows)": (
-        "O.run([O.cmd(['jq', '.[] | .name'])], stdin=json.dumps(rows))"
+        "O.check(O.run([O.cmd(['jq', '.[] | .name'])], stdin=json.dumps(rows)))"
     ),
     "@ rows |> json.dumps |$ jq '.[] | .name'": (
-        "O.feed(json.dumps(rows), [O.cmd(['jq', '.[] | .name'])])"
+        "O.check(O.feed(json.dumps(rows), [O.cmd(['jq', '.[] | .name'])]))"
     ),
     "r = ![make -j8 |-oe]": (
         "r = O.result(lambda: O.run([O.cmd(['make', '-j8'])]), capture='both')"
@@ -768,7 +774,8 @@ LOWERED_IN_M6 = {
     ),
     "j = !(make -j8)": "j = O.start([O.cmd(['make', '-j8'])])",
     "(cd src && make)": (
-        "O.subshell(lambda: O.run([O.cmd(['cd', 'src'])]) and O.run([O.cmd(['make'])]))"
+        "O.check(O.subshell(lambda: O.run([O.cmd(['cd', 'src'])]) and "
+        "O.check(O.run([O.cmd(['make'])]))))"
     ),
     "root = $(cd @(d) && git rev-parse --show-toplevel)": (
         "root = O.capture(lambda: O.run([O.cmd(['cd', O.word(('value', d))])])"
@@ -875,13 +882,19 @@ def test_every_spec_line_is_lowered() -> None:
 # The first examples of the lowering, as at the prompt unless the source says `(script)`.
 A96 = [
     ("ls -la | grep py",
-     "O.run([O.cmd(['ls', '-la']), O.cmd(['grep', 'py'])], joins=('|',))", True),
+     (
+        "O.check(O.run([O.cmd(['ls', '-la']), O.cmd(['grep', 'py'])], "
+        "joins=('|',)))"
+    ), True),
     ("test -d build || mkdir build && cd build",
      "(O.run([O.cmd(['test', '-d', 'build'])]) or O.run([O.cmd(['mkdir', 'build'])]))"
      " and O.check(O.run([O.cmd(['cd', 'build'])]))", False),
     ('echo "Hello $USER, you have @(len(todo)) items"',
-     "O.run([O.cmd(['echo', O.word(('lit', 'Hello '), ('env', 'USER'),"
-     " ('lit', ', you have '), ('scalar', len(todo)), ('lit', ' items'))])])", True),
+     (
+        "O.check(O.run([O.cmd(['echo', O.word(('lit', 'Hello '), ('env', "
+        "'USER'), ('lit', ', you have '), ('scalar', len(todo)), ('lit', ' "
+        "items'))])]))"
+    ), True),
     ("n = $(git rev-list --count HEAD) |> int",
      "n = int(O.capture(lambda: O.run([O.cmd(['git', 'rev-list', '--count', 'HEAD'])])))",
      True),
@@ -897,9 +910,12 @@ A96 = [
      "O.display(len(O.text(O.run([O.cmd(['ls', '-la'])], capture='out')).splitlines()))",
      True),
     ("@ rows |> json.dumps |$ jq '.[] | .name'",
-     "O.feed(json.dumps(rows), [O.cmd(['jq', '.[] | .name'])])", True),
+     "O.check(O.feed(json.dumps(rows), [O.cmd(['jq', '.[] | .name'])]))", True),
     ("(cd src && make)",
-     "O.subshell(lambda: O.run([O.cmd(['cd', 'src'])]) and O.run([O.cmd(['make'])]))",
+     (
+        "O.check(O.subshell(lambda: O.run([O.cmd(['cd', 'src'])]) and "
+        "O.check(O.run([O.cmd(['make'])]))))"
+    ),
      True),
 ]  # fmt: skip
 
@@ -923,33 +939,33 @@ def run_as(
     return backend
 
 
-# Failure rules: (source, statuses, raises at the prompt, in a
-# script). `$?` is set either way; only a statement that must not fail raises.
+# Failure rules: (source, statuses, raises at the prompt, in a script): the same
+# (decision 189). `$?` is set either way; only a statement that must not fail raises.
 FAILURES = [
-    ("false", [(1,)], False, True),  # U statement
-    ("true && false", [(0,), (1,)], False, True),  # last operand
+    ("false", [(1,)], True, True),  # U statement
+    ("true && false", [(0,), (1,)], True, True),  # last operand
     ("false && true", [(1,)], False, False),  # not the last operand
     ("false || @ 1", [(1,)], False, False),  # a tail
     ("! true", [(0,)], False, False),  # `! p`
     ("x = ![false]", [(1,)], False, False),  # a Result never raises
     ("x = ![false |-e]", [(1,)], False, False),
     ("x = $[false]", [(1,)], False, False),  # nor an uncaptured one
-    ("$[false]", [(1,)], False, True),  # dropped
-    ("j = !(false)\n@ j.wait()", [(1,)], False, True),  # dropped
+    ("$[false]", [(1,)], True, True),  # dropped
+    ("j = !(false)\n@ j.wait()", [(1,)], True, True),  # dropped
     ("x = $(false)", [(1,)], True, True),  # a value that failed
     ("x = $(false |-e)", [(1,)], True, True),
     ("if $ false: pass", [(1,)], False, False),  # `$ L` as a value
-    ("(false; true)", [(1,), (0,)], False, True),  # the lists of a group
-    ("(true; false)", [(0,), (1,)], False, True),
+    ("(false; true)", [(1,), (0,)], True, True),  # the lists of a group
+    ("(true; false)", [(0,), (1,)], True, True),
     ("false |> len", [(1,)], True, True),  # a chain ending in P
     ("@ x = $(echo) |> len", [(1,)], True, True),
-    ("cat <| 'x'", [(1,)], False, True),  # `p <| x`
-    ("@ 'x' |$ cat", [(1,)], False, True),  # `|$` as a P statement
-    ("@ str(1) |$ cat", [(1,)], False, True),
+    ("cat <| 'x'", [(1,)], True, True),  # `p <| x`
+    ("@ 'x' |$ cat", [(1,)], True, True),  # `|$` as a P statement
+    ("@ str(1) |$ cat", [(1,)], True, True),
     ("(false; echo in) || echo x", [(1,), (0,)], False, False),  # group lists: last operand only
     ("(false; echo in) && echo x", [(1,), (0,), (0,)], False, False),
-    ("echo a && (false; echo b)", [(0,), (1,)], False, True),
-    ("x |$ cat", [(0,), (1,)], False, True),  # `|$` as a U statement
+    ("echo a && (false; echo b)", [(0,), (1,)], True, True),
+    ("x |$ cat", [(0,), (1,)], True, True),  # `|$` as a U statement
     ("false &", [(1,)], False, False),  # background
     ('if True: for f in ["a"]: $ false', [(1,)], True, True),  # a nested body (T9.5)
 ]  # fmt: skip

@@ -4,7 +4,7 @@
 
 ls
 #=
-O.run([O.cmd(['ls'])])
+O.check(O.run([O.cmd(['ls'])]))
 
 #: blank-lines
 ls # comment
@@ -12,240 +12,240 @@ ls # comment
 # more
 
 #=
-O.run([O.cmd(['ls'])])
+O.check(O.run([O.cmd(['ls'])]))
 
 # words (T3.6): a constant unless something in the word expands
 
 ls *.py
 #=
-O.run([O.cmd(['ls', O.word(('bare', '*.py'))])])
+O.check(O.run([O.cmd(['ls', O.word(('bare', '*.py'))])]))
 
 echo ~/x
 #=
-O.run([O.cmd(['echo', O.word(('bare', '~/x'))])])
+O.check(O.run([O.cmd(['echo', O.word(('bare', '~/x'))])]))
 
 echo ~
 #=
-O.run([O.cmd(['echo', O.word(('bare', '~'))])])
+O.check(O.run([O.cmd(['echo', O.word(('bare', '~'))])]))
 
 # a `~` after an unquoted `=` is not a constant either
 echo --prefix=~/x
 #=
-O.run([O.cmd(['echo', O.word(('bare', '--prefix=~/x'))])])
+O.check(O.run([O.cmd(['echo', O.word(('bare', '--prefix=~/x'))])]))
 
 echo a=\~
 #=
-O.run([O.cmd(['echo', 'a=~'])])
+O.check(O.run([O.cmd(['echo', 'a=~'])]))
 
 # the `=` is quoted
 echo 'a='~
 #=
-O.run([O.cmd(['echo', 'a=~'])])
+O.check(O.run([O.cmd(['echo', 'a=~'])]))
 
 echo $HOME "$HOME/x"
 #=
-O.run([O.cmd(['echo',
+O.check(O.run([O.cmd(['echo',
     O.word(('env', 'HOME')), O.word(('env', 'HOME'), ('lit', '/x')),
-])])
+])]))
 
 EDITOR=vim git rebase -i HEAD~3
 #=
-O.run([O.cmd(['git', 'rebase', '-i', 'HEAD~3'], env=[('EDITOR', 'vim')])])
+O.check(O.run([O.cmd(['git', 'rebase', '-i', 'HEAD~3'], env=[('EDITOR', 'vim')])]))
 
 echo '*' a\*
 #=
-O.run([O.cmd(['echo', '*', 'a*'])])
+O.check(O.run([O.cmd(['echo', '*', 'a*'])]))
 
 echo ${X:-d}
 #=
-O.run([O.cmd(['echo', O.word(('env_default', 'X', 'd'))])])
+O.check(O.run([O.cmd(['echo', O.word(('env_default', 'X', 'd'))])]))
 
 echo ${X:-}
 #=
-O.run([O.cmd(['echo', O.word(('env_default', 'X', ''))])])
+O.check(O.run([O.cmd(['echo', O.word(('env_default', 'X', ''))])]))
 
 echo $?
 #=
-O.run([O.cmd(['echo', O.word(('status',))])])
+O.check(O.run([O.cmd(['echo', O.word(('status',))])]))
 
 echo "a b" 'c d' e\ f
 #=
-O.run([O.cmd(['echo', 'a b', 'c d', 'e f'])])
+O.check(O.run([O.cmd(['echo', 'a b', 'c d', 'e f'])]))
 
 echo ""
 #=
-O.run([O.cmd(['echo', ''])])
+O.check(O.run([O.cmd(['echo', ''])]))
 
 echo a"$X"b
 #=
-O.run([O.cmd(['echo', O.word(('bare', 'a'), ('env', 'X'), ('bare', 'b'))])])
+O.check(O.run([O.cmd(['echo', O.word(('bare', 'a'), ('env', 'X'), ('bare', 'b'))])]))
 
 # lit and bare stay apart: globbing depends on it
 echo a*'b'*
 #=
-O.run([O.cmd(['echo', O.word(('bare', 'a*'), ('lit', 'b'), ('bare', '*'))])])
+O.check(O.run([O.cmd(['echo', O.word(('bare', 'a*'), ('lit', 'b'), ('bare', '*'))])]))
 
 echo a~ x[ a]
 #=
-O.run([O.cmd(['echo', 'a~', 'x[', 'a]'])])
+O.check(O.run([O.cmd(['echo', 'a~', 'x[', 'a]'])]))
 
 cat <<< a*
 #=
-O.run([O.cmd(['cat'], redirects=[O.redir(0, '<<<', 'a*')])])
+O.check(O.run([O.cmd(['cat'], redirects=[O.redir(0, '<<<', 'a*')])]))
 
 cat <<< ~/x
 #=
-O.run([O.cmd(['cat'], redirects=[
+O.check(O.run([O.cmd(['cat'], redirects=[
     O.redir(0, '<<<', O.word(('bare', '~/x'), glob=False)),
-])])
+])]))
 
 echo "~" '~/x' \~
 #=
-O.run([O.cmd(['echo', '~', '~/x', '~'])])
+O.check(O.run([O.cmd(['echo', '~', '~/x', '~'])]))
 
 # braces (T15.1): never a constant; one alternative per word that bracex gives
 
 echo f{,.bak}
 #=
-O.run([O.cmd(['echo', O.word(('brace', (('bare', 'f'),), (('bare', 'f.bak'),)))])])
+O.check(O.run([O.cmd(['echo', O.word(('brace', (('bare', 'f'),), (('bare', 'f.bak'),)))])]))
 
 echo {a,b{c,d}}
 #=
-O.run([O.cmd(['echo', O.word((
+O.check(O.run([O.cmd(['echo', O.word((
     'brace',
     (('bare', 'a'),), (('bare', 'bc'),), (('bare', 'bd'),),
-))])])
+))])]))
 
 echo {a,"b c",$X}
 #=
-O.run([O.cmd(['echo', O.word((
+O.check(O.run([O.cmd(['echo', O.word((
     'brace',
     (('bare', 'a'),), (('lit', 'b c'),), (('env', 'X'),),
-))])])
+))])]))
 
 echo {1..3}x
 #=
-O.run([O.cmd(['echo', O.word((
+O.check(O.run([O.cmd(['echo', O.word((
     'brace',
     (('bare', '1x'),), (('bare', '2x'),), (('bare', '3x'),),
-))])])
+))])]))
 
 echo {$(ls),@(xs)}
 #=
-O.run([O.cmd(['echo', O.word((
+O.check(O.run([O.cmd(['echo', O.word((
     'brace',
     (('value', O.capture(lambda: O.run([O.cmd(['ls'])]))),),
     (('value', xs),),
-))])])
+))])]))
 
 echo '{a,b}' {a,b ab}
 #=
-O.run([O.cmd(['echo', '{a,b}', '{a,b', 'ab}'])])
+O.check(O.run([O.cmd(['echo', '{a,b}', '{a,b', 'ab}'])]))
 
 X={a,b} env
 #=
-O.run([O.cmd(['env'], env=[('X', '{a,b}')])])
+O.check(O.run([O.cmd(['env'], env=[('X', '{a,b}')])]))
 
 # variables for one command
 
 $EDITOR x
 #=
-O.run([O.cmd([O.word(('env', 'EDITOR')), 'x'])])
+O.check(O.run([O.cmd([O.word(('env', 'EDITOR')), 'x'])]))
 
 FOO= cmd
 #=
-O.run([O.cmd(['cmd'], env=[('FOO', '')])])
+O.check(O.run([O.cmd(['cmd'], env=[('FOO', '')])]))
 
 # env values: tilde and substitutions, never a glob
 A=~/x B=*.py C=$X D=a\ b cmd
 #=
-O.run([O.cmd(['cmd'], env=[
+O.check(O.run([O.cmd(['cmd'], env=[
     ('A', O.word(('bare', '~/x'), glob=False)),
     ('B', '*.py'),
     ('C', O.word(('env', 'X'), glob=False)),
     ('D', 'a b'),
-])])
+])]))
 
 # redirections (T3.9)
 
 cat < f
 #=
-O.run([O.cmd(['cat'], redirects=[O.redir(0, '<', 'f')])])
+O.check(O.run([O.cmd(['cat'], redirects=[O.redir(0, '<', 'f')])]))
 
 ls > $X
 #=
-O.run([O.cmd(['ls'], redirects=[O.redir(1, '>', O.word(('env', 'X')))])])
+O.check(O.run([O.cmd(['ls'], redirects=[O.redir(1, '>', O.word(('env', 'X')))])]))
 
 ls 2>&1
 #=
-O.run([O.cmd(['ls'], redirects=[O.redir(2, 'dup', 1)])])
+O.check(O.run([O.cmd(['ls'], redirects=[O.redir(2, 'dup', 1)])]))
 
 cat <<< "a b"
 #=
-O.run([O.cmd(['cat'], redirects=[O.redir(0, '<<<', 'a b')])])
+O.check(O.run([O.cmd(['cat'], redirects=[O.redir(0, '<<<', 'a b')])]))
 
 sort < f > g 2>> e
 #=
-O.run([O.cmd(['sort'], redirects=[
+O.check(O.run([O.cmd(['sort'], redirects=[
     O.redir(0, '<', 'f'), O.redir(1, '>', 'g'), O.redir(2, '>>', 'e'),
-])])
+])]))
 
 ls > *.log
 #=
-O.run([O.cmd(['ls'], redirects=[O.redir(1, '>', O.word(('bare', '*.log')))])])
+O.check(O.run([O.cmd(['ls'], redirects=[O.redir(1, '>', O.word(('bare', '*.log')))])]))
 
 ls &> ~/o
 #=
-O.run([O.cmd(['ls'], redirects=[O.redir(1, '&>', O.word(('bare', '~/o')))])])
+O.check(O.run([O.cmd(['ls'], redirects=[O.redir(1, '&>', O.word(('bare', '~/o')))])]))
 
 A=1 sort < f | wc 2>&1
 #=
-O.run([
+O.check(O.run([
     O.cmd(['sort'], redirects=[O.redir(0, '<', 'f')], env=[('A', '1')]),
     O.cmd(['wc'], redirects=[O.redir(2, 'dup', 1)]),
-], joins=('|',))
+], joins=('|',)))
 
 # `@(X)` (T5.6)
 
 git commit -m @(f"wip {n}")
 #=
-O.run([O.cmd(['git', 'commit', '-m', O.word(('value', f'wip {n}'))])])
+O.check(O.run([O.cmd(['git', 'commit', '-m', O.word(('value', f'wip {n}'))])]))
 
 echo "Hello $USER, you have @(len(todo)) items"
 #=
-O.run([O.cmd(['echo', O.word(
+O.check(O.run([O.cmd(['echo', O.word(
     ('lit', 'Hello '), ('env', 'USER'), ('lit', ', you have '),
     ('scalar', len(todo)), ('lit', ' items'),
-)])])
+)])]))
 
 $ @(build) clean
 #=
-O.run([O.cmd([O.word(('value', build)), 'clean'])])
+O.check(O.run([O.cmd([O.word(('value', build)), 'clean'])]))
 
 wc -l @(f)
 #=
-O.run([O.cmd(['wc', '-l', O.word(('value', f))])])
+O.check(O.run([O.cmd(['wc', '-l', O.word(('value', f))])]))
 
 echo @(names).txt
 #=
-O.run([O.cmd(['echo', O.word(('value', names), ('bare', '.txt'))])])
+O.check(O.run([O.cmd(['echo', O.word(('value', names), ('bare', '.txt'))])]))
 
 echo @($HOME)
 #=
-O.run([O.cmd(['echo', O.word(('value', O.env['HOME']))])])
+O.check(O.run([O.cmd(['echo', O.word(('value', O.env['HOME']))])]))
 
 echo @(
   x)
 #=
-O.run([O.cmd(['echo', O.word(('value', x))])])
+O.check(O.run([O.cmd(['echo', O.word(('value', x))])]))
 
 echo @(x := 1)
 #=
-O.run([O.cmd(['echo', O.word(('value', (x := 1)))])])
+O.check(O.run([O.cmd(['echo', O.word(('value', (x := 1)))])]))
 
 echo @(a, b) 'c'
 #=
-O.run([O.cmd(['echo', O.word(('value', (a, b))), 'c'])])
+O.check(O.run([O.cmd(['echo', O.word(('value', (a, b))), 'c'])]))
 
 for f in xs:
     $ wc -l @(f)

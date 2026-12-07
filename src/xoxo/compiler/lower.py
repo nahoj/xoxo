@@ -245,8 +245,9 @@ class _Substitution(ast.NodeTransformer):
             self._u_statements.add(id(node))
         if hole and isinstance(hole.node, UList) and hole.node.context == "stmt":
             ulist = hole.node
-            node.value = self._lowering.u.ulist(ulist, checked=not shown)
-            if shown and _is_python_chain(ulist):  # `ls |> len` shows its value
+            shows_value = shown and _is_python_chain(ulist)
+            node.value = self._lowering.u.ulist(ulist, checked=not shows_value)
+            if shows_value:  # `ls |> len` shows its value
                 value = call(abi.DISPLAY, [node.value], [])
                 node.value = ast.copy_location(value, node.value)
             return node
@@ -263,10 +264,15 @@ class _Substitution(ast.NodeTransformer):
         last = self._ends_in_u.get(id(node.value))
         if last is not None:
             self._u_statements.add(id(node))
-        if shown:
-            if last is None:
-                value = call(abi.DISPLAY, [node.value], [])
-                node.value = ast.copy_location(value, node.value)
+        if shown and last is None:
+            # Displayed, then checked (decision 189) by `display`; a chain's last
+            # operand is checked before, as `false and x` must not raise.
+            keywords = []
+            if isinstance(node.value, ast.BoolOp):
+                node.value = _checked(node.value)
+                keywords = [ast.keyword("raises", ast.Constant(False))]
+            value = call(abi.DISPLAY, [node.value], keywords)
+            node.value = ast.copy_location(value, node.value)
         elif not isinstance(node.value, ast.Constant) and (
             last is None or not last.bang
         ):

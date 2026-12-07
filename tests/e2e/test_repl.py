@@ -498,6 +498,48 @@ def test_a_failed_command_shows_nothing_and_sets_the_status(
     assert capfd.readouterr().out == "<returncode=1>\n"
 
 
+# Decision 189: the prompt raises as a script does, silently at the top level. (input,
+# stdout, `$?.returncode` after it); a failed `Result` is displayed, then raises.
+PROMPT_FAILURES = [
+    ("false; echo hi", "", 1),
+    ("true && false; echo hi", "", 1),
+    ("![false]; $ echo hi", "<returncode=1>\n", 1),
+    ("![false |-e]; $ echo hi", "<returncode=1>\n", 1),
+    ("$ echo hi; ![false]", "hi\n<returncode=1>\n", 1),
+    ("![true]", "<returncode=0>\n", 0),
+    ("![false], ![true]", "(<returncode=1>, <returncode=0>)\n", 0),
+    ("if True: ![false]", "", 1),
+    ("if ![false] and ![true]: pass", "", 0),
+]
+
+
+@pytest.mark.parametrize(
+    ("text", "out", "status"), PROMPT_FAILURES, ids=[f[0] for f in PROMPT_FAILURES]
+)
+def test_the_prompt_raises_as_a_script_does(
+    repl: tuple[Repl, Any],
+    capfd: pytest.CaptureFixture[str],
+    text: str,
+    out: str,
+    status: int,
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"{text}{ENTER}print($?.returncode){ENTER}{CTRL_D}")
+    shell.run()
+    captured = capfd.readouterr()
+    assert captured.out == f"{out}{status}\n"
+    assert captured.err == ""
+
+
+def test_a_failure_in_a_function_at_the_prompt_keeps_its_message(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"def f(): ![false]{ENTER}{ENTER}f(){ENTER}{CTRL_D}")
+    shell.run()
+    assert "xoxo: false: exit status 1" in capfd.readouterr().err
+
+
 def test_a_group_and_a_job_at_the_prompt(
     repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
 ) -> None:
@@ -906,14 +948,12 @@ def test_command_not_found_is_one_line_in_the_repl(
 def test_a_python_name_used_as_a_command_gets_a_hint(
     repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
 ) -> None:
-    """The line, its hint, then the value pipe's own error."""
+    """The line and its hint; the value pipe's own failure is silent at the prompt."""
     shell, pipe = repl
     pipe.send_text(f"x = [1]{ENTER}x |> len{ENTER}{CTRL_D}")
     shell.run()
     assert capfd.readouterr().err == (
-        "xoxo: x: command not found\n"
-        "hint: `x` is a Python name: `@ x` for its value\n"
-        "xoxo: x: exit status 127\n"
+        "xoxo: x: command not found\nhint: `x` is a Python name: `@ x` for its value\n"
     )
 
 

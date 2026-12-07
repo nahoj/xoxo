@@ -4,32 +4,32 @@
 
 ls -la | grep py
 #=
-O.run([O.cmd(['ls', '-la']), O.cmd(['grep', 'py'])], joins=('|',))
+O.check(O.run([O.cmd(['ls', '-la']), O.cmd(['grep', 'py'])], joins=('|',)))
 
 a; b
 #=
-O.run([O.cmd(['a'])])
-O.run([O.cmd(['b'])])
+O.check(O.run([O.cmd(['a'])]))
+O.check(O.run([O.cmd(['b'])]))
 
 a
 b c
 #=
-O.run([O.cmd(['a'])])
-O.run([O.cmd(['b', 'c'])])
+O.check(O.run([O.cmd(['a'])]))
+O.check(O.run([O.cmd(['b', 'c'])]))
 
 a | b | c
 #=
-O.run([O.cmd(['a']), O.cmd(['b']), O.cmd(['c'])], joins=('|', '|'))
+O.check(O.run([O.cmd(['a']), O.cmd(['b']), O.cmd(['c'])], joins=('|', '|')))
 
 # `|&` and `!` (T3.10)
 
 make |& tee log
 #=
-O.run([O.cmd(['make']), O.cmd(['tee', 'log'])], joins=('|&',))
+O.check(O.run([O.cmd(['make']), O.cmd(['tee', 'log'])], joins=('|&',)))
 
 a | b |& c
 #=
-O.run([O.cmd(['a']), O.cmd(['b']), O.cmd(['c'])], joins=('|', '|&'))
+O.check(O.run([O.cmd(['a']), O.cmd(['b']), O.cmd(['c'])], joins=('|', '|&')))
 
 ! grep -q x f
 #=

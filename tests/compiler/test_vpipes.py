@@ -120,7 +120,7 @@ STATEMENTS = [
     ("@ x |> f", "O.display(f(x))", "O.check(f(x))"),
     ("@ x |> .name", "O.display(x.name)", "O.check(x.name)"),  # a value pipe has an effect
     ("a; ls |> len",
-     "O.run([O.cmd(['a'])])\nO.display(len(O.text(O.run([O.cmd(['ls'])], capture='out'))))",
+     "O.check(O.run([O.cmd(['a'])]))\nO.display(len(O.text(O.run([O.cmd(['ls'])], capture='out'))))",
      "O.check(O.run([O.cmd(['a'])]))\nlen(O.text(O.run([O.cmd(['ls'])], capture='out')))"),
     # a list is not displayed, whatever it holds
     ("a && b |> f",
@@ -128,10 +128,11 @@ STATEMENTS = [
      "O.run([O.cmd(['a'])]) and f(O.text(O.run([O.cmd(['b'])], capture='out')))"),
     ("a || @ x |> f", "O.run([O.cmd(['a'])]) or f(x)", "O.run([O.cmd(['a'])]) or f(x)"),
     # `|$` and `p <| x` show nothing, at the prompt or as a P statement
-    ("p <| x", "O.run([O.cmd(['p'])], stdin=x)", "O.check(O.run([O.cmd(['p'])], stdin=x))"),
-    ("x |$ p", "O.feed(O.text(O.run([O.cmd(['x'])], capture='out')), [O.cmd(['p'])])",
+    ("p <| x", "O.check(O.run([O.cmd(['p'])], stdin=x))", "O.check(O.run([O.cmd(['p'])], stdin=x))"),
+    ("x |$ p",
+     "O.check(O.feed(O.text(O.run([O.cmd(['x'])], capture='out')), [O.cmd(['p'])]))",
      "O.check(O.feed(O.text(O.run([O.cmd(['x'])], capture='out')), [O.cmd(['p'])]))"),
-    ("@ x |$ p", "O.feed(x, [O.cmd(['p'])])", "O.check(O.feed(x, [O.cmd(['p'])]))"),
+    ("@ x |$ p", "O.check(O.feed(x, [O.cmd(['p'])]))", "O.check(O.feed(x, [O.cmd(['p'])]))"),
     ("@ x |$ ! p", "O.feed(x, [O.cmd(['p'])], bang=True)",
      "O.feed(x, [O.cmd(['p'])], bang=True)"),  # `! p` is never checked
     ("@ f <| x", "O.display(f(x))", "O.check(f(x))"),
@@ -293,7 +294,8 @@ def test_status_is_set_by_a_stdin_pipe(monkeypatch: pytest.MonkeyPatch) -> None:
     session = Session(backend, {})
     monkeypatch.setattr("sys.displayhook", lambda value: None)
     code = compile_xoxo(SourceFile("<xoxo-1>", "@ 'x' |$ cat"), interactive=True)
-    exec(code, {"__xoxo__": session.ops})
+    with pytest.raises(CommandError):
+        exec(code, {"__xoxo__": session.ops})
     assert session.last_result.returncode == 4
 
 

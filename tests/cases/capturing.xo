@@ -10,15 +10,15 @@ n = O.capture(lambda: O.run([O.cmd(['git', 'rev-list', '--count', 'HEAD'])]))
 
 echo $(date)
 #=
-O.run([O.cmd(['echo', O.word(('value', O.capture(lambda: O.run([O.cmd(['date'])]))))])])
+O.check(O.run([O.cmd(['echo', O.word(('value', O.capture(lambda: O.run([O.cmd(['date'])]))))])]))
 
 # in double quotes, one word
 echo "$(git log -1 --format="%h")"
 #=
-O.run([O.cmd(['echo', O.word((
+O.check(O.run([O.cmd(['echo', O.word((
     'scalar',
     O.capture(lambda: O.run([O.cmd(['git', 'log', '-1', '--format=%h'])])),
-))])])
+))])]))
 
 # several commands, one function each
 @ x = $(a; b)
@@ -27,7 +27,7 @@ x = O.capture(lambda: O.check(O.run([O.cmd(['a'])])), lambda: O.run([O.cmd(['b']
 
 echo $(echo $(echo a))
 #=
-O.run([O.cmd(['echo', O.word((
+O.check(O.run([O.cmd(['echo', O.word((
     'value',
     O.capture(lambda: O.run([
         O.cmd(['echo', O.word((
@@ -35,7 +35,7 @@ O.run([O.cmd(['echo', O.word((
             O.capture(lambda: O.run([O.cmd(['echo', 'a'])])),
         ))]),
     ])),
-))])])
+))])]))
 
 @ f($(ls), $?)
 #=

@@ -83,13 +83,11 @@ def test_a_failed_capture_in_a_script(capsys: pytest.CaptureFixture[str]) -> Non
     ]
 
 
-def test_a_failed_capture_at_the_interactive_top_level_is_one_line(
+def test_a_failed_capture_at_the_interactive_top_level_is_silent(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     backend = FakeBackend([(2,)])
-    assert errors(capsys, "@ x = $(make -j8)", interactive=True, backend=backend) == [
-        "xoxo: make -j8: exit status 2"
-    ]
+    assert errors(capsys, "@ x = $(make -j8)", interactive=True, backend=backend) == []
 
 
 def test_a_failed_capture_in_a_function_has_its_line_even_when_interactive(
@@ -192,6 +190,22 @@ def test_a_failed_command_at_the_interactive_top_level_is_silent(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     assert errors(capsys, "false", interactive=True, backend=FakeBackend([(1,)])) == []
+
+
+def test_a_failed_command_in_a_block_at_the_prompt_is_silent(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    text = "if True: ![false]"
+    assert errors(capsys, text, interactive=True, backend=FakeBackend([(1,)])) == []
+
+
+def test_a_failed_command_in_a_function_at_the_prompt_keeps_its_message(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    text = "def f():\n    ![false]\n@ f()"
+    lines = errors(capsys, text, interactive=True, backend=FakeBackend([(1,)]))
+    assert lines[-1] == "xoxo: false: exit status 1"
+    assert len(lines) > 1
 
 
 def test_only_xonshs_alias_module_is_plumbing_among_its_frames() -> None:

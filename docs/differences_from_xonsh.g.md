@@ -84,7 +84,7 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 
 |  | xonsh | xoxo | why | decisions |
 |---|---|---|---|---|
-| A failing command at the prompt | raises silently (`$XONSH_SUBPROC_RAISE_ERROR`, on by default); the rest of the input is skipped | sets `$?`, never raises | bash | #18 |
+| A failing command at the prompt | raises silently (`$XONSH_SUBPROC_RAISE_ERROR`, on by default); the rest of the input is skipped | the same: raises silently, `$?` holds the `Result`, the rest of the input is skipped; a displayed `Result` is shown first; a failure in a function keeps its message | bash | #18 #189 |
 | … in a script | raises if the *last executed* command of the statement failed: `test -f x && source x` raises when `x` is missing | raises if the *last operand* failed, statically, like bash `set -e`: the same line does not raise | bash | #18 |
 | `$(failing)` | raises | raises `CommandError` | robustness | #18 |
 | `![…]`, `!(…)` | `![…]` raises alone and in an assignment (`_SubprocChainRaiseWrapper`), `!(…)` never | a failed `![…]`, `$[…]` or `Job.wait()` raises where its `Result` is dropped (an expression statement); not when it is tested or used (`r = ![false]`, `if ![false]:`) | simplicity | #18 #188 |

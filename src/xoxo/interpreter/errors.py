@@ -37,17 +37,23 @@ def report(exc: BaseException, *, interactive: bool) -> None:
 
     Syntax errors are rendered with their source line and carets. Expansion errors and
     failed commands are one message under the line of the innermost xoxo frame, except
-    a failed command at the interactive top level, which is one line. Other exceptions
-    are tracebacks without the frames inside the xoxo package.
+    a failed command at the interactive top level, which prints nothing. Other
+    exceptions are tracebacks without the frames inside the xoxo package.
     """
     if isinstance(exc, XoxoSyntaxError):
         print(exc.render(), file=sys.stderr)
         return
     if isinstance(exc, ExpansionError | CommandError):
         where = _innermost_source_position(exc.__traceback__)
+        if (
+            interactive
+            and isinstance(exc, CommandError)
+            and where is not None
+            and where.module_level
+        ):
+            return  # the command said what it had to; `$?` holds its `Result`
         lines = [f"xoxo: {exc}"]
-        one_line = interactive and isinstance(exc, CommandError)
-        if where is not None and not (one_line and where.module_level):
+        if where is not None:
             lines = [*location_lines(where.src, where.span), *lines]
         print("\n".join(lines), file=sys.stderr)
         return

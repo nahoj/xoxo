@@ -310,10 +310,11 @@ def test_a_capture_with_stderr_merged_still_gives_the_terminal(tmp_path: Path) -
         [
             b"print(![bash -ic 'echo hi' |-e].returncode)\r",
             b"x = $(bash -ic 'exit 3' |-e)\r",
+            b"print($?.returncode)\r",
         ],
     )
     assert re.search(r"hi\n0\n", shown.replace("\r", "")), shown
-    assert "exit status 3" in shown, shown
+    assert "\n3\n" in shown.replace("\r", ""), shown
 
 
 def test_enter_typed_while_the_prompt_is_computed_is_not_echoed(

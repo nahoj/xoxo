@@ -781,7 +781,7 @@ A failed `Result` raises `CommandError`, which carries it, where the code drops 
 - Not dropped, so nothing raises: a `Result` that is tested (`if`, `while`, `not`, an operand of `&&` or `||` but the last, `! p`) or used (assigned, passed, returned, stored, in a tuple: `![a], ![b]`). A failed `Result` is false, and `$?` holds it.
 - `$(L)`, `${ L }` and `@$(L)` always raise when their value is a failed `Result`; so does a failed pipeline left of `|>` or `|$`.
 - `$(…)`, `${ … }`, `![…]` and `$[…]` check every list but the last as a statement, whatever the form is used for: `$(echo a; false; echo b)` raises at `false`. The last list is dropped, tested or used as the form is. The lists of a group (`( … )`, `{ … }`) are checked as the statement that holds the group is: `(false; true)` raises, `(false; echo in) || echo x` prints `in`, as in bash.
-- At the prompt a statement of commands never raises: it sets `$?`, which the prompt can show.
+- The prompt raises as a script does, then catches the error at the top level: it prints nothing (`$?` holds the `Result`) and skips the rest of the input, so `false; echo hi` does not reach `echo`. A failure raised inside a function keeps its message.
 - A command that does not exist is a `Result` with status 127. An error in expanding a word is an exception.
 
     false && true; echo $?    # prints 1, and nothing is raised
@@ -801,7 +801,7 @@ In the interactive shell, an expression statement displays its value when the ro
     @ True and $ true                 # the root is `and`: prints <returncode=0>
     true && @ True                    # the root is a list: prints nothing
 
-A `Result` displays compactly: `<returncode=0>`, `<returncode=1 err='…'>`.
+A `Result` displays compactly: `<returncode=0>`, `<returncode=1 err='…'>`. Displaying is not a use: a failed `Result` is displayed, then raises (`![false]` shows `<returncode=1>`, and the rest of the input is skipped). A tuple is a use: `![false], ![true]` is shown and not raised.
 
 ## Lines, comments, continuation
 

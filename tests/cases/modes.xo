@@ -39,7 +39,7 @@ import json
 ls
 #=
 import json
-O.run([O.cmd(['ls'])])
+O.check(O.run([O.cmd(['ls'])]))
 
 for f in xs:
     $ echo a
@@ -57,7 +57,7 @@ ls
 y = 2
 #=
 x = 1
-O.run([O.cmd(['ls'])])
+O.check(O.run([O.cmd(['ls'])]))
 y = 2
 
 x = 1; ls; y = 2
@@ -72,14 +72,14 @@ $ f
 #=
 def f():
     return O.env['HOME']
-O.run([O.cmd(['f'])])
+O.check(O.run([O.cmd(['f'])]))
 
 @@
 x = 1
 $ ls
 #=
 x = 1
-O.run([O.cmd(['ls'])])
+O.check(O.run([O.cmd(['ls'])]))
 
 @ $X = $Y
 #=

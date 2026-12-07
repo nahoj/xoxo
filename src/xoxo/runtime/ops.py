@@ -235,9 +235,9 @@ class Ops:
         """The path a p-string stands for (``semantics.path``)."""
         return semantics.path(self._session, text)
 
-    def display(self, value: object) -> None:
+    def display(self, value: object, raises: bool = True) -> None:
         """What the REPL shows for an expression statement (``semantics.display``)."""
-        semantics.display(value)
+        semantics.display(value, raises)
 
     def reset(self) -> None:
         """A top-level P statement ended normally: `$?` is a success (language

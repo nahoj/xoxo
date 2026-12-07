@@ -63,7 +63,7 @@ Examples:
 - **Docs**: `docs/language_reference.md` (the forms that take several lists).
 - **Tests**: `$(echo a; false; echo b)`, `${ false; true }`, `![false; true]`, `{ false; true }`, `( false; true )` raise; `$(false || true; echo b)` does not.
 
-### [ ] T34.3 The prompt raises too (decision 189)
+### [x] T34.3 The prompt raises too (decision 189)
 
 - **Do**:
   - At the interactive top level, check as elsewhere (T34.1), displayed values too: display first, then check.

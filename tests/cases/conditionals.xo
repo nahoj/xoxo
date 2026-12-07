@@ -7,37 +7,37 @@
 
 [[ -f x ]]
 #=
-O.run([O.test('[[ -f ${1} ]]', [('plain', ('bare', 'x'))])])
+O.check(O.run([O.test('[[ -f ${1} ]]', [('plain', ('bare', 'x'))])]))
 
 [[ "$a" == b ]]
 #=
-O.run([O.test('[[ "${1}" == ${2} ]]', [('plain', ('quoted', ('env', 'a'))), ('pattern', ('bare', 'b'))])])
+O.check(O.run([O.test('[[ "${1}" == ${2} ]]', [('plain', ('quoted', ('env', 'a'))), ('pattern', ('bare', 'b'))])]))
 
 # an unquoted operand after `==` is a pattern, a quoted part of it is literal
 [[ $f == "$d"/*.c ]]
 #=
-O.run([O.test('[[ ${1} == ${2} ]]', [('plain', ('env', 'f')),
-    ('pattern', ('quoted', ('env', 'd')), ('bare', '/*.c'))])])
+O.check(O.run([O.test('[[ ${1} == ${2} ]]', [('plain', ('env', 'f')),
+    ('pattern', ('quoted', ('env', 'd')), ('bare', '/*.c'))])]))
 
 [[ $s =~ ^(a|"b c")+$ ]]
 #=
-O.run([O.test('[[ ${1} =~ ${2} ]]', [('plain', ('env', 's')),
-    ('regex', ('bare', '^(a|'), ('lit', 'b c'), ('bare', ')+$'))])])
+O.check(O.run([O.test('[[ ${1} =~ ${2} ]]', [('plain', ('env', 's')),
+    ('regex', ('bare', '^(a|'), ('lit', 'b c'), ('bare', ')+$'))])]))
 
 # the operands of `-eq` and the like are checked before bash runs
 [[ $n -eq @(m) ]]
 #=
-O.run([O.test('[[ ${1} -eq ${2} ]]', [('plain', ('env', 'n')), ('plain', ('value', m))], ints=[1, 2])])
+O.check(O.run([O.test('[[ ${1} -eq ${2} ]]', [('plain', ('env', 'n')), ('plain', ('value', m))], ints=[1, 2])]))
 
 [[ ( -n $a || ! -z $b ) && $(echo c) == c ]]
 #=
-O.run([O.test('[[ ( -n ${1} || ! -z ${2} ) && ${3} == ${4} ]]', [('plain', ('env', 'a')),
+O.check(O.run([O.test('[[ ( -n ${1} || ! -z ${2} ) && ${3} == ${4} ]]', [('plain', ('env', 'a')),
     ('plain', ('env', 'b')), ('plain', ('value', O.capture(lambda: O.run([O.cmd(['echo', 'c'])])))),
-    ('pattern', ('bare', 'c'))])])
+    ('pattern', ('bare', 'c'))])]))
 
 [[ -f x ]] && echo y || echo n 2> f
 #=
-O.run([O.test('[[ -f ${1} ]]', [('plain', ('bare', 'x'))])]) and O.run([O.cmd(['echo', 'y'])]) or O.run([O.cmd(['echo', 'n'], redirects=[O.redir(2, '>', 'f')])])
+O.run([O.test('[[ -f ${1} ]]', [('plain', ('bare', 'x'))])]) and O.run([O.cmd(['echo', 'y'])]) or O.check(O.run([O.cmd(['echo', 'n'], redirects=[O.redir(2, '>', 'f')])]))
 
 ! [[ -f x ]] | cat
 #=
@@ -45,8 +45,8 @@ O.run([O.test('[[ -f ${1} ]]', [('plain', ('bare', 'x'))]), O.cmd(['cat'])], joi
 
 [[ a == b ]] 2> f
 #=
-O.run([O.test('[[ ${1} == ${2} ]]', [('plain', ('bare', 'a')), ('pattern', ('bare', 'b'))],
-    redirects=[O.redir(2, '>', 'f')])])
+O.check(O.run([O.test('[[ ${1} == ${2} ]]', [('plain', ('bare', 'a')), ('pattern', ('bare', 'b'))],
+    redirects=[O.redir(2, '>', 'f')])]))
 
 # runs
 

@@ -244,10 +244,13 @@ def path(session: "Session", text: str) -> pathlib.Path:
     return pathlib.Path(session.backend.expand_path(text))
 
 
-def display(value: object) -> None:
+def display(value: object, raises: bool = True) -> None:
     """What the REPL shows for an expression statement: ``sys.displayhook``, which
-    skips None, binds `_` and may be replaced."""
+    skips None, binds `_` and may be replaced. Then the value is checked, as a dropped
+    one is (decision 189): a failed `Result` is shown, then raises."""
     sys.displayhook(value)
+    if raises:
+        check(value)
 
 
 def _run_group(
