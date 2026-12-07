@@ -18,10 +18,12 @@ if TYPE_CHECKING:
 
 USAGE = "set: usage: set [-+x] [-+o [optname]]\n"
 
-_REASONS = {
-    "e": "a script already stops at a failed command",
-    "u": "an unset `$NAME` is already an error",
+# `-e` and `-u` do nothing; turning them off cannot be honoured (decision 191).
+_CANNOT_DISABLE = {
+    "errexit": "a failed command raises unless its result is used (cmd || true)",
+    "nounset": "an unset $NAME is always an error (${NAME:-default})",
 }
+_LETTERS = {"e": "errexit", "u": "nounset"}
 
 
 def trace_calling_code(backend: Backend, on: bool) -> bool:
@@ -62,13 +64,21 @@ class Set:
                     if not self.trace(on):
                         err.append("set: -x: no xoxo code to trace\n")
                         status = 1
+                elif letter in _LETTERS:
+                    if not on:
+                        refusal = _refusal(f"+{letter}", _LETTERS[letter])
+                        return self._finish(out, [*err, refusal], 2)
                 elif letter == "o":
                     flag = rest and rest[0][:1] in ("-", "+")
                     named = rest.pop(0) if rest and not flag else None
+                    if named in _CANNOT_DISABLE:
+                        if not on:
+                            refusal = _refusal(f"+o {named}", named)
+                            return self._finish(out, [*err, refusal], 2)
+                        continue
                     status = max(status, self._option(on, named, out, err))
                 else:
-                    reason = _REASONS.get(letter)
-                    first = _invalid(f"{arg[0]}{letter}", reason)
+                    first = _invalid(f"{arg[0]}{letter}")
                     return self._finish(out, [*err, first, USAGE], 2)
         return self._finish(out, err, status)
 
@@ -98,6 +108,9 @@ class Set:
         return "".join(out) or None, "".join(err) or None, status
 
 
-def _invalid(option: str, reason: str | None = None) -> str:
-    suffix = f": {reason}" if reason else ""
-    return f"set: {option}: invalid option{suffix}\n"
+def _refusal(option: str, name: str) -> str:
+    return f"set: {option}: {name} cannot be disabled: {_CANNOT_DISABLE[name]}\n"
+
+
+def _invalid(option: str) -> str:
+    return f"set: {option}: invalid option\n"

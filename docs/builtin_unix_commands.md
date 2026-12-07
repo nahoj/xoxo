@@ -118,7 +118,7 @@ xoxo's, replacing xonsh's (https://xon.sh/aliases.html#id3): one bash line per j
 
 ### `set`
 
-`set -o NAME` is `shopt -s NAME` and `set +o NAME` is `shopt -u NAME` (same errors, `set:` for `shopt:`). `set -o` alone lists as `shopt` does; `set +o` alone prints `set -o NAME` or `set +o NAME` lines. `set -x` and `set +x` are `trace on` and `trace off` for the file that runs them (it prints each line from the next one on). Letters combine (`set -xo dotglob`). Any other option is status 2, with the reason for `-e` (a script already stops at a failed command) and `-u` (an unset `$NAME` is already an error); `set` alone prints the usage. bash's `set NAME…` (the positional parameters) is not implemented. Decision 160.
+`set -o NAME` is `shopt -s NAME` and `set +o NAME` is `shopt -u NAME` (same errors, `set:` for `shopt:`). `set -o` alone lists as `shopt` does; `set +o` alone prints `set -o NAME` or `set +o NAME` lines. `set -x` and `set +x` are `trace on` and `trace off` for the file that runs them (it prints each line from the next one on). Letters combine (`set -xo dotglob`). `-e`, `-u`, `-o errexit` and `-o nounset` do nothing, so `set -euo pipefail` runs; `+e`, `+u` and the `+o` forms are errors (status 2) that say why (decision 191). Any other option is status 2; `set` alone prints the usage. bash's `set NAME…` (the positional parameters) is not implemented. Decision 160.
 
     set -o dotglob       # shopt -s dotglob
     set +o dotglob

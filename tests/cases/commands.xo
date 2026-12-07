@@ -322,3 +322,29 @@ print(repr(x))
 # `set -o NAME` is `shopt -s NAME` (decision 160): the script stops if `shopt -q` fails
 set -o dotglob
 shopt -q dotglob
+
+# `set -e`, `set -u` do nothing; `+e`, `+u` are refused (decision 191)
+set -e
+echo a
+#> a
+
+set -euo pipefail
+echo b
+#> b
+
+set +e
+#? 2
+
+set +u
+#? 2
+
+set +o errexit
+#? 2
+
+set -o errexit
+set -o nounset
+echo c
+#> c
+
+set -k
+#? 2

@@ -21,9 +21,18 @@ class Rig:
         return self.traceable
 
 
-def invalid(letter: str, reason: str | None = None) -> str:
-    suffix = f": {reason}" if reason else ""
-    return f"set: {letter}: invalid option{suffix}\n{USAGE}"
+def invalid(letter: str) -> str:
+    return f"set: {letter}: invalid option\n{USAGE}"
+
+
+NO_E = (
+    "set: {}: errexit cannot be disabled: "
+    "a failed command raises unless its result is used (cmd || true)\n"
+)
+NO_U = (
+    "set: {}: nounset cannot be disabled: "
+    "an unset $NAME is always an error (${{NAME:-default}})\n"
+)
 
 
 def test_o_sets_and_unsets_a_shopt_option() -> None:
@@ -103,8 +112,6 @@ def test_x_without_xoxo_code_is_status_1() -> None:
 @pytest.mark.parametrize(
     ("args", "first"),
     [
-        (["-e"], invalid("-e", "a script already stops at a failed command")),
-        (["-u"], invalid("-u", "an unset `$NAME` is already an error")),
         (["-k"], invalid("-k")),
         (["+L"], invalid("+L")),
         (["word"], f"set: word: invalid option\n{USAGE}"),
@@ -116,3 +123,42 @@ def test_any_other_letter_is_status_2(args: list[str], first: str) -> None:
 
 def test_no_argument_is_the_usage() -> None:
     assert Rig().set([]) == (None, USAGE, 2)
+
+
+@pytest.mark.parametrize(
+    "args",
+    [["-e"], ["-u"], ["-eu"], ["-o", "errexit"], ["-o", "nounset"], ["-eo", "errexit"]],
+)
+def test_e_and_u_do_nothing(args: list[str]) -> None:
+    rig = Rig()
+    before = vars(rig.target).copy()
+    assert rig.set(args) == (None, None, 0)
+    assert vars(rig.target) == before
+    assert rig.traces == []
+
+
+def test_euo_pipefail_sets_pipefail() -> None:
+    rig = Rig()
+    assert rig.set(["-euo", "pipefail"]) == (None, None, 0)
+    assert rig.target.pipefail is True
+
+
+def test_ex_traces() -> None:
+    rig = Rig()
+    assert rig.set(["-ex"]) == (None, None, 0)
+    assert rig.traces == [True]
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["+e"], NO_E.format("+e")),
+        (["+u"], NO_U.format("+u")),
+        (["+eu"], NO_E.format("+e")),
+        (["+o", "errexit"], NO_E.format("+o errexit")),
+        (["+o", "nounset"], NO_U.format("+o nounset")),
+    ],
+)
+def test_turning_e_and_u_off_is_an_error(args: list[str], message: str) -> None:
+    rig = Rig()
+    assert rig.set(args) == (None, message, 2)

@@ -77,7 +77,7 @@ Examples:
 - **Docs**: `docs/differences_from_bash.md`, the "planned" rows for `pipefail` (bash and zsh's `pipe_fail`): `nullglob` stays planned. `docs/language_reference.md` ("Truth").
 - **Tests**: `false | true`, `true | false`, `exit 3 | false | true` with the option off and on (`returncode`, `pipestatus`, truth, a raise in a script); `set -o pipefail` and `shopt -s pipefail` both set it.
 
-### [ ] T34.5 `set -e`, `set -u` (decision 191)
+### [x] T34.5 `set -e`, `set -u` (decision 191)
 
 - **Do**: `interpreter/set_builtin.py`: `-e`, `-u` (also inside `-eux`) do nothing; `+e`, `+u` are errors with decision 191's messages, status 2. `-o errexit`, `-o nounset` do nothing; `+o errexit`, `+o nounset` are the same errors (before `shopt` sees the name). `_REASONS` goes.
 - **Docs**: `docs/differences_from_bash.md` (`set -e` row), `docs/builtin_unix_commands.md` (`set`: its "a script already stops" goes).
