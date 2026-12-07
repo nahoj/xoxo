@@ -56,7 +56,7 @@ Examples:
 - **Docs**: `docs/language_reference.md` ("Failure of a command": the rule, tested and used positions, examples); `docs/glossary.md` ("Failure", and an entry "Dropped" for the term); `docs/language_tour.md` ("A failing command"); `docs/differences_from_bash.md` (`set -e` row); `docs/differences_from_xonsh.toml`: the row "`![…]`, `!(…)`" (its xonsh column is wrong: xonsh's `![…]` raises alone and in an assignment, `xonsh/parsers/base.py`, `_SubprocChainRaiseWrapper`), the failing-command rows, "tuning"; then `uv run python tools/gen_docs.py`.
 - **Tests**: a table, statement in a script → raises or not: `![false]`, `r = ![false]`, `if ![false]: pass`, `print(![false])`, `if ![false] and ![true]: pass`, `![true] and ![false]` (raises), `![false] and ![true]`, `j = !(false)` then `j.wait()` (raises) or `r = j.wait()`, `def f(): return ![false]` then `f()` (raises) or `r = f()`, a function whose value is that of `! true` called as a statement (raises), `$[false]` (raises), `x = $[false]`, `! false`, `true && ! true`, `x = $ false`, `![false], ![true]` (a tuple: used).
 
-### [ ] T34.2 Lists inside a form stop at a failure (decision 188)
+### [x] T34.2 Lists inside a form stop at a failure (decision 188)
 
 - **Concern**: `$(echo a; false; echo b)` gives `'a\nb'`: only the last list of a form is checked (bash without `inherit_errexit`). Moved from `backlog/agent-proposed.md`.
 - **Do**: in `$(…)`, `${ … }`, `![…]`, `$[…]` and groups, check every list but the last as a U statement is.

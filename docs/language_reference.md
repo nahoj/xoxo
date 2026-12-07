@@ -780,7 +780,7 @@ A failed `Result` raises `CommandError`, which carries it, where the code drops 
 
 - Not dropped, so nothing raises: a `Result` that is tested (`if`, `while`, `not`, an operand of `&&` or `||` but the last, `! p`) or used (assigned, passed, returned, stored, in a tuple: `![a], ![b]`). A failed `Result` is false, and `$?` holds it.
 - `$(L)`, `${ L }` and `@$(L)` always raise when their value is a failed `Result`; so does a failed pipeline left of `|>` or `|$`.
-- Each form that holds several lists (`$(…)`, `${ … }`, `![…]`, `$[…]`, `( … )`, `{ … }`) checks every list but the last as a statement, as bash does for the commands of a function: `$(echo a; false; echo b)` raises at `false`. The last list is dropped, tested or used as the form is.
+- `$(…)`, `${ … }`, `![…]` and `$[…]` check every list but the last as a statement, whatever the form is used for: `$(echo a; false; echo b)` raises at `false`. The last list is dropped, tested or used as the form is. The lists of a group (`( … )`, `{ … }`) are checked as the statement that holds the group is: `(false; true)` raises, `(false; echo in) || echo x` prints `in`, as in bash.
 - At the prompt a statement of commands never raises: it sets `$?`, which the prompt can show.
 - A command that does not exist is a `Result` with status 127. An error in expanding a word is an exception.
 

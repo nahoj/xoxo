@@ -124,6 +124,39 @@ subprocess.run(["false"])
 echo ok
 #> ok
 
+# every list of a form but the last is a statement (decision 188)
+x = $(echo a; false; echo b)
+echo not-reached
+#? 1
+
+x = ${ echo a; false; echo b }
+echo not-reached
+#? 1
+
+${ false; true }
+echo not-reached
+#? 1
+
+r = ![false; true]
+echo not-reached
+#? 1
+
+{ false; true }
+echo not-reached
+#? 1
+
+( false; true )
+echo not-reached
+#? 1
+
+x = $(false || true; echo b)
+print(x)
+#> b
+
+r = ![true; false]
+print(r)
+#> <returncode=1>
+
 # only the last operand of `&&` / `||` counts
 false && true; echo reached
 #> reached

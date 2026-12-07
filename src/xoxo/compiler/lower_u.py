@@ -115,7 +115,7 @@ class ULowering:
         """`$(A; B)` as `O.capture(lambda: A, lambda: B)`, `${ A }` with
         `subshell=False`; no `await`, `yield` or `:=` in the lists."""
         form = "`$(…)`" if node.subshell else "`${ … }`"
-        thunks = self._thunks(node.body, form, checked=False)
+        thunks = self._thunks(node.body, form, checked=False, leading=True)
         keywords: list[ast.keyword] = []
         if node.streams != STDOUT:
             streams = ast.Constant(_STREAMS[node.streams])
@@ -146,12 +146,12 @@ class ULowering:
 
     def result(self, node: ResultForm) -> ast.Call:
         """`![A; B]` as `O.result(lambda: A, lambda: B)`, `![L |-oe]` with
-        `capture='both'`: not a subshell, and the lists are not checked (a `Result`
-        never raises). `$[A; B]` is `O.uncaptured(lambda: A, lambda: B)`."""
+        `capture='both'`: not a subshell; every list but the last is checked.
+        `$[A; B]` is `O.uncaptured(lambda: A, lambda: B)`."""
         if node.uncaptured:
-            thunks = self._thunks(node.body, "`$[…]`", checked=False)
+            thunks = self._thunks(node.body, "`$[…]`", checked=False, leading=True)
             return self.at(call(abi.UNCAPTURED, thunks, []), node.span)
-        thunks = self._thunks(node.body, "`![…]`", checked=False)
+        thunks = self._thunks(node.body, "`![…]`", checked=False, leading=True)
         keywords: list[ast.keyword] = []
         if node.streams:
             capture = ast.Constant(_STREAMS[node.streams])
@@ -159,12 +159,23 @@ class ULowering:
         return self.at(call(abi.RESULT, thunks, keywords), node.span)
 
     def _thunks(
-        self, lists: tuple[UList, ...], what: str, *, checked: bool
+        self,
+        lists: tuple[UList, ...],
+        what: str,
+        *,
+        checked: bool,
+        leading: bool | None = None,
     ) -> list[ast.expr]:
-        """One lambda per list, which may not use `await`, `yield` or `:=`."""
+        """One lambda per list, which may not use `await`, `yield` or `:=`. The last
+        list is checked as ``checked`` says, the others as ``leading`` (``checked``
+        when None): a form that holds a value checks them, whatever it is used for; a
+        group does as the statement that holds it does, so a tested `(false; x) || y`
+        goes on, as in bash."""
         thunks: list[ast.expr] = []
-        for ulist in lists:
-            body = self.ulist(ulist, checked=checked)
+        last = len(lists) - 1
+        for index, ulist in enumerate(lists):
+            wanted = checked if index == last or leading is None else leading
+            body = self.ulist(ulist, checked=wanted)
             check_function_side(body, self.src, what)
             arguments = ast.arguments([], [], None, [], [], None, [])
             thunks.append(self.at(ast.Lambda(arguments, body), ulist.span))

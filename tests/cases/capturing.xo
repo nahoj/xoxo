@@ -23,7 +23,7 @@ O.run([O.cmd(['echo', O.word((
 # several commands, one function each
 @ x = $(a; b)
 #=
-x = O.capture(lambda: O.run([O.cmd(['a'])]), lambda: O.run([O.cmd(['b'])]))
+x = O.capture(lambda: O.check(O.run([O.cmd(['a'])])), lambda: O.run([O.cmd(['b'])]))
 
 echo $(echo $(echo a))
 #=
@@ -131,7 +131,7 @@ x = O.uncaptured(lambda: O.run([O.cmd(['ls'])]))
 #> 'a\nb\n'
 
 # the last command's status; several commands, over lines
-r = ![echo a; false
+r = ![echo a; false || true
   echo b |-o]
 @ print(repr(r.out), r.returncode)
 #> 'a\nb\n' 0
