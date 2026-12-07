@@ -1,9 +1,8 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-T33 closed (decisions 180–185); its review fixed what it found in its own commit. No task written.
+T34 rewritten after the PO's changes of 2026-12-07. 7 new decisions: 188–194.
 
-- Decision 181: the completion inserts `\src\me`, not your `\src\me\` (a trailing `\` makes Enter continue the line). Keep it, or (a)?
-- Decision 185: `help` shows a builtin's section of `docs/builtin_unix_commands.md` (packaged), not its docstring as the wish said. Keep it, or (a)?
-- Moved to the backlog: Alt-h and subcommand help (`nahoj.md`); three small follow-ups (`agent-proposed.md`, "From T33's plan").
-- T31.5's implementer ran `xoxo -c` twice with your real HOME: `~/.local/share/xoxo` (history) may hold its probes.
+- Fixed in T34.1: `docs/differences_from_xonsh.toml` says xonsh's `![…]` never raises; it does alone and in an assignment.
+- Moved to the backlog (Upstream): xonsh's `cd -L`.
+- Decision 185: `help` shows a builtin's section of `docs/builtin_unix_commands.md`, not its docstring. Keep it, or (a)?
 - `uv run` rewrites `uv.lock` here (global `exclude-newer`): not committed.

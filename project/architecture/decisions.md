@@ -148,6 +148,8 @@ Refs: §5.1. By: an agent, from the spec or a review.
 
 ## 18. OPEN-8
 
+**Statement rule and "never raise" for `![…]` and `Job.wait()` superseded by decisions 188 and 189.**
+
 Never raise: `![…]`, `Job.wait()`, `$ L` as value, `! p`, non-last operands of `&&`/`||`. Always raise `CommandError`: `$(L)` whose value is a failed `Result`; a failed pipeline left of `|>` or `|$`. In scripts, blocks and functions, raise when the last operand fails (bash `set -e`, static); at the interactive top level never raise, set `$?`. Command not found: `Result` with rc 127; expansion errors: exceptions.
 
 Why: review O-8; YSH does the same for `$(…)` (Oils study)
@@ -461,6 +463,8 @@ Why: a xoxo shell sources xoxo; compat names as xonsh does with `source-bash`.
 Refs: spec §13; `../../docs/language_tour.md`. By: the PO, 2026-11-17.
 
 ## 57. Capture forms
+
+**`!(p)`'s default (nothing captured) superseded by decision 192.**
 
 **Flag placement superseded by decision 158** (`$(L |-e)`, was `$(-e L)`).
 
@@ -1328,6 +1332,8 @@ By: the PO, 2026-11-28 (prefix, trailing blank, `source-foreign` only for lists)
 
 ## 160. `set -o` and `set -x`
 
+**Errors for `-e` and `-u` superseded by decision 191.**
+
 `set -o NAME` and `set +o NAME` are `shopt -s NAME` and `shopt -u NAME`; `set -o` alone lists as `shopt` does, `set +o` prints `set -o NAME` or `set +o NAME` lines. `set -x` and `set +x` are `trace on` and `trace off` for the code that runs them; there is no `xtrace` option. Any other letter is an error (status 2), with the reason for `-e` and `-u`; `set` alone is a usage error.
 
 Options: an `xtrace` field of `config`: the PO did not want it. `set` alone listing the variables (bash): not built.
@@ -1571,3 +1577,45 @@ Options: (a) decision 14's list (`\.` kept: `grep -E \d+\.\d+` worked unquoted);
 Tab writes an ancestor path with each backslash escaped and one more at the end: `cd \⇥` gives `\\src\\`, Tab again `\\src\\me\\`. The root is the last ancestor, named `/` (`\\src\\me\\home\\/`, `cd` reads it as `../../../..`), with nothing after it. Supersedes decision 181's form.
 
 Options: decision 181's `\src\me` (no final backslash: it would continue the line). Why: an escaped final `\\` runs as it is and shows the next level is one Tab away; the backslashes no longer depend on decision 186's rule. By: the PO, 2026-12-03.
+
+## 188. A failure raises where its `Result` is dropped
+
+Supersedes decision 18's statement rule and its "never raise" for `![…]` and `Job.wait()`. A failed `Result` raises `CommandError` where the code drops it: the value of an expression statement (a U statement, `![…]`, `$[…]`, `j.wait()`, a call that returns one) and the last operand of a dropped `&&`, `||`, `and` or `or`. Not where it is tested (`if`, `while`, `not`, `! p`, an operand of a chain but the last: `false && true` does not raise) or used (assigned, passed, returned, stored, in a tuple too: `![a], ![b]`). Inside `$(…)`, `${ … }`, `![…]`, `$[…]` and groups, every list but the last is a statement. The position is read from the text, the value checked when it runs. The rest of decision 18 stands: `$(…)`, `${ … }` and `@$(…)` always raise.
+
+Options: (a) xonsh's: the last operand that ran decides (`false && true` raises), an assignment raises, and so does the outermost `and`/`or` holding a command, even in an `if`; (b) decision 18 (U statements only); (c) only where the text shows a `Result` (`j.wait()` would not raise). Precedent: Perl's `use Fatal qw(:void …)`, discouraged because a value used by accident silences the failure; here only the process forms and what returns them give a `Result`, and writing one asks for the status. Why: one rule for every form; bash's `set -e` for chains; positions are lexical, so there is no `if myfunc` trap. By: the PO, 2026-12-07 (the rule, `false && true`, `$(…)`); an agent (the run-time check, lists inside forms).
+
+## 189. The prompt raises too
+
+At the interactive top level, decision 188 applies as in a script. The prompt still displays the value of an expression statement (decision 194), a `Result` too (`![ls]` shows `<returncode=0>`), but displaying is not a use: a failed `Result` is displayed, then raises. The prompt catches the `CommandError` of a top-level statement as it does a bare command's failure: it prints nothing more (`$?` holds the `Result`) and skips the rest of the input; one raised inside a function keeps decision 18's message.
+
+Options: decision 18 (the prompt only sets `$?`); xonsh's (raises; prints the error when `$XONSH_PROMPT_SHOW_SUBPROC_ERROR` is on); a displayed `Result` is used (no raise); a `Result` displayed only when it holds a capture, as xonsh hides `![…]`'s. Why: a line runs as in a script (`build; rm -r old` does not reach `rm` when `build` fails); what the prompt shows is the REPL's, not the language's. By: the PO, 2026-12-03, 2026-12-07; an agent (silent).
+
+## 190. `pipefail`
+
+A `shopt` option, off by default (`set -o pipefail` through decision 160): when on, a pipeline's `returncode` is that of its last command that failed, 0 when none did; `pipestatus` is unchanged. Its truth, `$?` and the raising rules follow.
+
+Options: `$XONSH_PIPEFAIL`-like env var (xonsh has none). Why: bash's; one more `config` field, as `failglob`. By: the PO, 2026-12-03.
+
+## 191. `set -e` and `set -u` are accepted; `+e`, `+u` are errors
+
+`set -e`, `set -u`, `set -o errexit` and `set -o nounset` do nothing (status 0), so `set -euo pipefail` runs. `set +e`, `set +u` and the `+o` forms are errors (status 2): `set: +e: errexit cannot be disabled: a failed command raises unless its result is used (cmd || true)` and `set: +u: nounset cannot be disabled: an unset $NAME is always an error (${NAME:-default})`. Supersedes decision 160's error for `-e` and `-u`.
+
+Options: decision 160 (`-e`, `-u` errors with the reason). Why: the bash script preamble runs unchanged; turning either off cannot be honoured, so it says so, in xoxo's terms ("raises", not "stops") and with the way out. By: the PO, 2026-12-03 (accept, refuse), 2026-12-07 (specific messages, "raises"); an agent (the wording, `-o` names).
+
+## 192. `!(…)` captures stdout and stderr by default
+
+Supersedes decision 57's default for `!(p)`: the `Result` of its `wait()` has `.out` and `.err` unless a flag removes them (`!(p |-E)`, `!(p |-OE)`). `![…]` still captures nothing by default.
+
+Options: decision 57 (nothing, as `![…]`). Why: a job runs while the prompt is back, and its output would mix with what is typed; xonsh's `!(…)` captures too. A job that writes much keeps it in memory until `wait()`: `|-OE` leaves it on the terminal. By: the PO, 2026-12-07.
+
+## 193. General guideline: A known option that changes nothing is accepted
+
+A known option or capture flag that asks for what is already the defaut is accepted and does nothing: `$(… |-o)`, `![… |-O]`, `!(… |-oe)` (decision 192), `set -e` (decision 191). An unknown letter and `$(… |-O)` (no stream left: the form would have no value) stay errors.
+
+Options: errors (built: they pointed at a probable mistake). Why: the PO's rule: a habit or a script from another shell, or a flag written to be explicit, is not a mistake. By: the PO, 2026-12-07 (the rule); an agent (`$(… |-O)` stays an error).
+
+## 194. The prompt displays expression statements in blocks too
+
+At the prompt, an expression statement is displayed in a block of the input too (`if c: 2 ** 0.5`, `for i in r: i`), as Python's and xonsh's REPLs do (compile mode `single`), but not in a `def` or `class` body. The rule of statements without effect does not apply to them there, as at the top level. A `Result` is displayed too (decision 189): `for f in fs: ![cp @(f) d]` shows one per file, `$ cp @(f) d` none.
+
+Options: the top level only (built). Why: Python's and xonsh's REPLs; the same rule in a block as on its own line. By: the PO, 2026-12-07.
