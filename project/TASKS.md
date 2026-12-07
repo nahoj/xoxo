@@ -6,7 +6,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-T34 written (failures, `pipefail`, `set -e`, `!(…)` capture, options that change nothing, `which --help`). The last closed unit, T33 (ancestor paths in `cd`, zsh in the bash page, `help`): `git show 33decfe:project/TASKS.md`.
+T34 written (failures, `pipefail`, `set -e`, `!(…)` capture, options that change nothing, `which --help`). T35 written (mise, `$PATH = "$PATH"`, no "feature ownership" in the docs). The last closed unit, T33 (ancestor paths in `cd`, zsh in the bash page, `help`): `git show 33decfe:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -108,3 +108,24 @@ Examples:
 - **Do**: `compiler/lower.py`: what `_top_level` holds becomes every statement of the input outside `def`, `async def` and `class` bodies (the blocks of `if`, `for`, `while`, `with`, `try` and `match` included); `check_effect` stays off for them at the prompt.
 - **Docs**: `docs/language_reference.md` ("Display", "Statements without effect").
 - **Tests**: at the prompt: `if True: 2 ** 0.5` (shown), `for i in range(2): i` (0, 1), `if True: 1` (shown; in a script an error), `def f(): return 3` then `f()` (shown once, by the call), `class C: 4` (an error, as in a script), `for c in "ab": ![true]` (two `Result`s).
+
+## mise, `$PATH = "$PATH"`, no "feature ownership" in the docs (T35)
+
+The PO's wishes of 2026-12-07. Independent tasks.
+
+### [ ] T35.1 mise for xoxo
+
+- **Do**: read what `mise activate xonsh`, `mise deactivate xonsh`, `mise shell … xonsh` and `mise sh … xonsh` print (mise 2026.12.3 is installed) and translate it to xoxo, in `src/xoxo/data/` for now (a file per form or one module, as the code calls for). Say in `rc.xo` how to load it.
+- **Tests**: what loads and runs without mise's network or the real home (a fake `mise` on the `$PATH` printing a fixed script).
+
+### [ ] T35.2 `$PATH = "$PATH"` ends the shell
+
+- **Concern**: at the prompt, `$PATH = "$PATH"` crashes or exits the shell; in a script it runs (`print("after")` follows). Find why (the interactive path, the prompt or completion reading `$PATH`, …).
+- **Do**: the assignment works at the prompt as in a script.
+- **Tests**: the prompt row (agent-tui or the REPL harness), `$PATH = "$PATH"` then a command found on the `$PATH`.
+
+### [ ] T35.3 No "feature ownership" in the docs
+
+- **Concern**: the docs say a feature "is Python's" or "Python owns it" (`docs/builtin_unix_commands.md`, `docs/language_reference.md`, `docs/differences_from_bash.md` "Python owns it": "whatever Python already does is written the Python way"), as if each thing had only one way to be done. There is no such rule (PO, 2026-12-07): any rule of the kind is revoked.
+- **Do**: reword to say what to write instead ("`os.umask(0o22)` sets it"), not who owns it. Rename "Python owns it". Search the decisions for a choice argued from that rule: a new entry revokes it (it states the PO's word); the forms it refused stay refused unless a task says otherwise.
+- **Docs**: the files above, `docs/differences_from_xonsh.toml` (`is Python's` in two rows); regenerate.
