@@ -1,0 +1,43 @@
+tests/compiler/test_lowering.py
+  s_7f0277035b32ab::t_46e3682d75fdb9 91,156
+  s_7f0277035b32ab::t_78115208856072 234-236,238-242,244-245,248-265,294-295,301,319
+  s_7f0277035b32ab::t_9337148a2ca662 733,748-750,753,922-925
+docs/glossary.md
+  s_7f0277035b32ab::t_fc8d0085577b83 61
+tests/cases/modes.xo
+  s_7f0277035b32ab::t_4bd3b3619c92f3 110,117,128,133,142
+docs/language_reference.md
+  s_7f0277035b32ab::t_fc8d0085577b83 90,798,803
+src/xoxo/compiler/lower.py
+  s_7f0277035b32ab::t_c6cd5763d7aad6 16
+  s_7f0277035b32ab::t_dd24df1309c9e0 198-214,230,235
+project/STATUS.md
+  s_7f0277035b32ab::t_594a5b6718c5a3 3,5-9
+tests/compiler/test_checks.py
+  s_7f0277035b32ab::t_46e3682d75fdb9 109-110,113,115
+tests/compiler/test_vpipes.py
+  s_7f0277035b32ab::t_46e3682d75fdb9 139,141
+docs/language_tour.md
+  s_7f0277035b32ab::t_594a5b6718c5a3 313,318
+project/TASKS.md
+  s_7f0277035b32ab::t_594a5b6718c5a3 106
+tests/e2e/test_repl.py
+  s_7f0277035b32ab::t_de0afe98cec295 300-303,305-320,323,326
+  s_7f0277035b32ab::t_a64df6df68cc78 304,327,529
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0b1812da213894ecb143be7abb19d130528e46c1",
+  "prompts": {},
+  "sessions": {
+    "s_7f0277035b32ab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e8f572c9-5a2a-4ff1-a707-0a7f9735bbcc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
