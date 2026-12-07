@@ -1,0 +1,69 @@
+tests/cases/modes.xo
+  s_7f0277035b32ab::t_c5b3be50ec235a 110,117,128,133,142
+  s_7f0277035b32ab::t_a977fb7f62e2ea 215
+project/TASKS.md
+  s_7f0277035b32ab::t_f4ef00df5e7f32 49
+tests/compiler/test_nested.py
+  s_7f0277035b32ab::t_84759f1570f68c 181-196,202
+src/xoxo/runtime/semantics.py
+  s_7f0277035b32ab::t_80f438249b578e 224-227
+docs/language_tour.md
+  s_7f0277035b32ab::t_6d09fc3395f3b5 248
+tests/cases/globs.xo
+  s_7f0277035b32ab::t_c5b3be50ec235a 72
+tests/compiler/test_vpipes.py
+  s_7f0277035b32ab::t_3511ab0da42bab 83,120-121,137
+tests/compiler/test_positions.py
+  s_7f0277035b32ab::t_84759f1570f68c 142-145,151,211
+  s_7f0277035b32ab::t_0ff39761494fbf 6
+tests/interpreter/test_execute.py
+  s_7f0277035b32ab::t_a977fb7f62e2ea 160
+src/xoxo/compiler/lower.py
+  s_7f0277035b32ab::t_308007e4d641a5 270-273
+  s_7f0277035b32ab::t_d6246fd821daf1 193-200,254,256-258
+  s_7f0277035b32ab::t_80f438249b578e 201-209,263-264,266-268
+docs/differences_from_xonsh.g.html
+  s_7f0277035b32ab::t_febd19d6d0e0e0 73
+docs/language_reference.md
+  s_7f0277035b32ab::t_6d09fc3395f3b5 779-784,788-789,791-792
+  s_7f0277035b32ab::t_f4ef00df5e7f32 290
+tests/cases/strings.xo
+  s_7f0277035b32ab::t_c5b3be50ec235a 79,87
+docs/differences_from_bash.md
+  s_7f0277035b32ab::t_6d09fc3395f3b5 131,134
+tests/cases/failures.xo
+  s_7f0277035b32ab::t_1a5bcee93445a4 52,54-106,114-125
+  s_7f0277035b32ab::t_a977fb7f62e2ea 38,45,47
+  s_7f0277035b32ab::t_b467ae02de078e 126
+tests/cases/capturing.xo
+  s_7f0277035b32ab::t_a977fb7f62e2ea 104
+docs/glossary.md
+  s_7f0277035b32ab::t_6d09fc3395f3b5 61-63
+tests/compiler/test_lowering.py
+  s_7f0277035b32ab::t_3511ab0da42bab 384,1074
+  s_7f0277035b32ab::t_c5b3be50ec235a 937-938
+  s_7f0277035b32ab::t_61e59ae141769c 90,160,219,225-226,230,236-238,242,713,727,730,783,799,805,808,812,816,820,824,840,844,848,852,892
+src/xoxo/runtime/types.py
+  s_7f0277035b32ab::t_cfb95059619c51 86
+  s_7f0277035b32ab::t_80f438249b578e 85,87-89
+docs/differences_from_xonsh.toml
+  s_7f0277035b32ab::t_6d09fc3395f3b5 360-361,363,406
+docs/differences_from_xonsh.g.md
+  s_7f0277035b32ab::t_febd19d6d0e0e0 90,95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "072429300e10bc7d432aab64eaccf98e4661c556",
+  "prompts": {},
+  "sessions": {
+    "s_7f0277035b32ab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e8f572c9-5a2a-4ff1-a707-0a7f9735bbcc",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
