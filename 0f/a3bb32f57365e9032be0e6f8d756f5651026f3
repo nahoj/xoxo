@@ -1,0 +1,73 @@
+tests/cases/capturing.xo
+  s_7f0277035b32ab::t_10e9f716d13c17 13
+  s_7f0277035b32ab::t_77b4288869becf 18,21,30,38
+tests/compiler/test_vpipes.py
+  s_7f0277035b32ab::t_3759173bf7a66b 123,131-133,135,297-298
+src/xoxo/compiler/lower.py
+  s_7f0277035b32ab::t_4c28160cc39ee8 248-250,267,272,275
+  s_7f0277035b32ab::t_e611ae66914abf 273
+  s_7f0277035b32ab::t_3b3a3c9efc55c8 268-271,274
+tests/interpreter/test_errors.py
+  s_7f0277035b32ab::t_0909fae8c233c0 195-210
+  s_7f0277035b32ab::t_3759173bf7a66b 86,90
+docs/differences_from_xonsh.g.md
+  s_7f0277035b32ab::t_1b2de72fcb6507 87
+docs/language_reference.md
+  s_7f0277035b32ab::t_1b2de72fcb6507 784
+  s_7f0277035b32ab::t_b714f84e194546 804
+docs/differences_from_xonsh.g.html
+  s_7f0277035b32ab::t_1b2de72fcb6507 73
+src/xoxo/runtime/semantics.py
+  s_7f0277035b32ab::t_e611ae66914abf 247,252-253
+  s_7f0277035b32ab::t_3b3a3c9efc55c8 249-250
+tests/e2e/test_pty.py
+  s_7f0277035b32ab::t_c68364a37ebb51 313,317
+tests/cases/conditionals.xo
+  s_7f0277035b32ab::t_c585fdacf0925c 40
+  s_7f0277035b32ab::t_10e9f716d13c17 10,14,30
+  s_7f0277035b32ab::t_77b4288869becf 19-20,24-25,34,36,48-49
+tests/cases/chains.xo
+  s_7f0277035b32ab::t_10e9f716d13c17 7,11-12,17-18,22,28,32
+docs/differences_from_xonsh.toml
+  s_7f0277035b32ab::t_1b2de72fcb6507 334,336
+src/xoxo/interpreter/errors.py
+  s_7f0277035b32ab::t_4c28160cc39ee8 48-54,56
+  s_7f0277035b32ab::t_38503aff5d7c34 40-41
+docs/language_tour.md
+  s_7f0277035b32ab::t_1b2de72fcb6507 248
+tests/e2e/test_repl.py
+  s_7f0277035b32ab::t_9606134d62ee0e 512
+  s_7f0277035b32ab::t_c68364a37ebb51 501-511,513-542,951
+  s_7f0277035b32ab::t_624d14d6fa013f 956
+tests/cases/commands.xo
+  s_7f0277035b32ab::t_77b4288869becf 47,49,98,100,114,117,121,124,128,131,135,139,162,167,189,191,203,206,216,219
+  s_7f0277035b32ab::t_10e9f716d13c17 7,15,21,25,29,34,38,43,53,57,61,65,69,73,77,81,86,90,94,104,110,143,147,153,157,173,177,181,185,195,199,212,223,227,231,235,240,244,248
+src/xoxo/runtime/ops.py
+  s_7f0277035b32ab::t_e611ae66914abf 238,240
+tests/cases/modes.xo
+  s_7f0277035b32ab::t_10e9f716d13c17 42,60,75,82
+tests/compiler/test_lowering.py
+  s_7f0277035b32ab::t_f68cffd5930afe 54,58,60-62,72-73
+  s_7f0277035b32ab::t_ec66f943139ec2 104-105,109-110,113-114,117-118,121-122,125-126,129-130,132-133,136-138,140-141,144-145,148-149,160-165
+  s_7f0277035b32ab::t_3759173bf7a66b 326,335,443,503,510-513
+  s_7f0277035b32ab::t_1e9bfd8b774bee 686,689-690,693-694,696-697,699-700,716,719-721,724-725,749-750,759-760,763,766,777-778,885-888,893-897,913,915-918
+  s_7f0277035b32ab::t_4482a4151f7b2a 50,204,206-207,218-219,230-232,942-943,945-946,953-954,958-959,962-964,967-968
+project/TASKS.md
+  s_7f0277035b32ab::t_86367549b11de5 66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0fa3bb32f57365e9032be0e6f8d756f5651026f3",
+  "prompts": {},
+  "sessions": {
+    "s_7f0277035b32ab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e8f572c9-5a2a-4ff1-a707-0a7f9735bbcc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
