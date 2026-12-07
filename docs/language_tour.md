@@ -310,11 +310,12 @@ Reference: [the session object](language_reference.md#the-session-object-).
 
 ### Values are shown at the prompt
 
-At the prompt a Python expression that is not `None` is displayed; a command shows its own output instead.
+At the prompt a Python expression that is not `None` is displayed, in a block too (not in a `def` or `class`); a command shows its own output instead.
 
     @ 2 ** 10                 # shows 1024
     @ $(ls).split()[0].upper()   # shows 'A.PY' when a.py is the first file
     ls                        # shows ls's own output, not a value
+    for i in range(2): i      # shows 0 then 1
 
 Reference: [display](language_reference.md#display).
 

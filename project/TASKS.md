@@ -103,7 +103,7 @@ Examples:
 - **Do**: a `SystemExit` from a callable alias ends that command with its status; only `exit` ends the shell. Check xonsh's other argparse aliases.
 - **Tests**: `which --help; echo after` (both, status 0), `which --bogus; echo after` (status 2, `after` printed), `exit 3` still exits with 3.
 
-### [ ] T34.9 The prompt displays expression statements in blocks (decision 194)
+### [x] T34.9 The prompt displays expression statements in blocks (decision 194)
 
 - **Do**: `compiler/lower.py`: what `_top_level` holds becomes every statement of the input outside `def`, `async def` and `class` bodies (the blocks of `if`, `for`, `while`, `with`, `try` and `match` included); `check_effect` stays off for them at the prompt.
 - **Docs**: `docs/language_reference.md` ("Display", "Statements without effect").

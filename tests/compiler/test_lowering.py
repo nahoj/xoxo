@@ -88,7 +88,7 @@ LISTS = [
     ("r = ![a && b |-oe]",
      "r = O.result(lambda: O.run([O.cmd(['a'])]) and O.run([O.cmd(['b'])]), capture='both')"),
     ("if $ a && b: x()",
-     "if O.run([O.cmd(['a'])]) and O.run([O.cmd(['b'])]):\n    O.check(x())"),
+     "if O.run([O.cmd(['a'])]) and O.run([O.cmd(['b'])]):\n    O.display(x())"),
     ("root = $(cd @(d) && git rev-parse --show-toplevel)",
      "root = O.capture(lambda: O.run([O.cmd(['cd', O.word(('value', d))])])"
      " and O.run([O.cmd(['git', 'rev-parse', '--show-toplevel'])]))"),
@@ -153,7 +153,7 @@ GROUPS = [
      None),
     ("if $ (cd x && make):\n    y()",
      "if O.subshell(lambda: O.run([O.cmd(['cd', 'x'])]) and O.run([O.cmd(['make'])])):\n    O.check(y())",
-     None),
+     "if O.subshell(lambda: O.run([O.cmd(['cd', 'x'])]) and O.run([O.cmd(['make'])])):\n    O.display(y())"),
 ]  # fmt: skip
 
 
@@ -231,23 +231,38 @@ EFFECTS = [
     ("make", "O.check(O.run([O.cmd(['make'])]))", "O.check(O.run([O.cmd(['make'])]))"),
     ("$ make", "O.check(O.run([O.cmd(['make'])]))", "O.check(O.run([O.cmd(['make'])]))"),
     ("x = 1\n@ x + 1", None, "x = 1\nO.display(x + 1)"),
-    # blocks and bodies: the rule applies even when interactive
-    ("if a:\n    f()", "if a:\n    O.check(f())", "if a:\n    O.check(f())"),
+    # blocks display at the prompt, and must have an effect in a script (decision 194);
+    # a `def` or `class` body must have one at the prompt too
+    ("if a:\n    f()", "if a:\n    O.check(f())", "if a:\n    O.display(f())"),
     ("if a:\n    ![ls]", "if a:\n    O.check(O.result(lambda: O.run([O.cmd(['ls'])])))",
-     "if a:\n    O.check(O.result(lambda: O.run([O.cmd(['ls'])])))"),
-    ("if a:\n    $ make", "if a:\n    O.check(O.run([O.cmd(['make'])]))", "if a:\n    O.check(O.run([O.cmd(['make'])]))"),
-    ("if a:\n    make", None, None),
-    ("if a:\n    ls -la", None, None),
+     "if a:\n    O.display(O.result(lambda: O.run([O.cmd(['ls'])])))"),
+    ("if a:\n    $ make", "if a:\n    O.check(O.run([O.cmd(['make'])]))",
+     "if a:\n    O.check(O.run([O.cmd(['make'])]))"),
+    ("if a:\n    make", None, "if a:\n    O.display(make)"),
+    ("if a:\n    ls -la", None, "if a:\n    O.display(ls - la)"),
     ("def f():\n    g()\n    'text'\n    ...", "def f():\n    O.check(g())\n    'text'\n    ...", "def f():\n    O.check(g())\n    'text'\n    ..."),
-    ("if a: x", None, None),
-    ("for f in xs: x + 1", None, None),
+    ("if a: x", None, "if a:\n    O.display(x)"),
+    ("for f in xs: x + 1", None, "for f in xs:\n    O.display(x + 1)"),
     ("def f():\n    x", None, None),
     ("class A:\n    x", None, None),
-    ("if a:\n    wc -l @(f)", None, None),
-    ("if a:\n    $X", None, None),
-    ("if a:\n    $?", None, None),
-    ("if a:\n    1 + 1", None, None),
-    ("@ x = $(ls)\nwith a:\n    ls -la", None, None),
+    ("if a:\n    wc -l @(f)", None, "if a:\n    O.display(wc - l @ f)"),
+    ("if a:\n    $X", None, "if a:\n    O.display(O.env['X'])"),
+    ("if a:\n    $?", None, "if a:\n    O.display(O.last())"),
+    ("if a:\n    1 + 1", None, "if a:\n    O.display(1 + 1)"),
+    ("@ x = $(ls)\nwith a:\n    ls -la", None,
+     "x = O.capture(lambda: O.run([O.cmd(['ls'])]))\nwith a:\n    O.display(ls - la)"),
+    ("if True: 1", None, "if True:\n    O.display(1)"),
+    ("for i in range(2): i", None, "for i in range(2):\n    O.display(i)"),
+    ("try: 1\nexcept E: 2", None,
+     "try:\n    O.display(1)\nexcept E:\n    O.display(2)"),
+    ("while a: 1\nelse: 2", None, "while a:\n    O.display(1)\nelse:\n    O.display(2)"),
+    ("with a: 1", None, "with a:\n    O.display(1)"),
+    ("match a:\n    case 1: 2", None,
+     "match a:\n    case 1:\n        O.display(2)"),
+    ("if a:\n    def f():\n        x", None, None),
+    ("class C: 4", None, None),
+    ("for c in 'ab': ![true]", "for c in 'ab':\n    O.check(O.result(lambda: O.run([O.cmd(['true'])])))",
+     "for c in 'ab':\n    O.display(O.result(lambda: O.run([O.cmd(['true'])])))"),
 ]  # fmt: skip
 
 
@@ -276,13 +291,14 @@ BARE_CAPTURES = [
     "try: $(false)\nexcept E: pass",
     "if a:\n    $(ls |-e)",
 ]
-SCRIPT_CAPTURES = ["@ $(ls)"]  # refused in a script, shown at the prompt
+# refused in a script, shown at the prompt, in a block too (decision 194)
+SCRIPT_CAPTURES = ["@ $(ls)", *BARE_CAPTURES]
 
 
 @pytest.mark.parametrize("text", BARE_CAPTURES)
 def test_a_bare_capture_says_its_output_is_unused(text: str) -> None:
     with pytest.raises(XoxoSyntaxError) as raised:
-        unparse(text, interactive=True)
+        unparse(text)
     diagnostic = raised.value.diagnostic
     assert diagnostic.message == "the output of `$(…)` is not used"
     assert diagnostic.hint == "run it with `$ cmd`, or keep it: `x = $(cmd)`"
@@ -300,7 +316,7 @@ def test_a_capture_at_the_interactive_top_level_is_displayed(text: str) -> None:
 def test_the_error_is_at_the_statement() -> None:
     text = "if a:\n    wc -l @(f)\n"
     with pytest.raises(XoxoSyntaxError) as raised:
-        compile_xoxo(SourceFile("<t>", text), interactive=True)
+        compile_xoxo(SourceFile("<t>", text), interactive=False)
     span = raised.value.diagnostic.span
     assert text[span.start : span.end] == "wc -l @(f)"
 
@@ -714,7 +730,7 @@ def test_spec_line_lowering(text: str, expected: str) -> None:
 # EXAMPLES lines that M5 lowers as it goes (T5.11 pins them all).
 LOWERED_IN_M5 = {
     "$ type ls": "O.check(O.run([O.cmd(['type', 'ls'])]))",
-    "if not r: print(r.err)": "if not r:\n    O.check(print(r.err))",
+    "if not r: print(r.err)": "if not r:\n    O.display(print(r.err))",
     'echo "Hello $USER, you have @(len(todo)) items"': (
         "O.check(O.run([O.cmd(['echo', O.word(('lit', 'Hello '), ('env', "
         "'USER'), ('lit', ', you have '), ('scalar', len(todo)), ('lit', ' "
@@ -729,11 +745,12 @@ LOWERED_IN_M5 = {
         "    O.check(O.run([O.cmd(['wc', '-l', O.word(('value', f))])]))"
     ),
     "while not $ ping -c1 -W1 @(host) > /dev/null: time.sleep(1)": (
-        "while not O.run([O.cmd(['ping', '-c1', '-W1', O.word(('value', host))],"
-        " redirects=[O.redir(1, '>', '/dev/null')])]):\n    O.check(time.sleep(1))"
+        "while not O.run([O.cmd(['ping', '-c1', '-W1', O.word(('value', host))], "
+        "redirects=[O.redir(1, '>', '/dev/null')])]):\n    "
+        "O.display(time.sleep(1))"
     ),
     'if $ git diff --quiet: print("clean")': (
-        "if O.run([O.cmd(['git', 'diff', '--quiet'])]):\n    O.check(print('clean'))"
+        "if O.run([O.cmd(['git', 'diff', '--quiet'])]):\n    O.display(print('clean'))"
     ),
 }
 
@@ -902,7 +919,10 @@ A96 = [
      "for f in Path('src').rglob('*.py'):\n"
      "    O.check(O.run([O.cmd(['wc', '-l', O.word(('value', f))])]))", True),
     ('if $ git diff --quiet: print("clean")',
-     "if O.run([O.cmd(['git', 'diff', '--quiet'])]):\n    O.check(print('clean'))", True),
+     (
+        "if O.run([O.cmd(['git', 'diff', '--quiet'])]):\n    "
+        "O.display(print('clean'))"
+    ), True),
     ("r = ![make -j8 |-oe]",
      "r = O.result(lambda: O.run([O.cmd(['make', '-j8'])]), capture='both')", True),
     ("j = !(make -j8)", "j = O.start([O.cmd(['make', '-j8'])])", True),

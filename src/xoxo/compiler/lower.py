@@ -13,7 +13,7 @@ import ast
 import itertools
 import re
 import warnings
-from typing import TYPE_CHECKING
+from collections.abc import Iterator
 
 from xoxo.compiler import abi, pywarnings, vpipes
 from xoxo.compiler.checks import check_effect
@@ -37,9 +37,6 @@ from xoxo.syntax.nodes import (
     UPipeRHS,
 )
 from xoxo.syntax.source import SourceFile
-
-if TYPE_CHECKING:
-    from collections.abc import Iterator
 
 
 def lower_module(
@@ -198,6 +195,23 @@ def _last_operand(value: ast.expr) -> ast.expr:
     return value
 
 
+def _outside_bodies(body: list[ast.stmt]) -> Iterator[ast.stmt]:
+    """The statements of ``body`` and of the blocks inside it (`if`, `for`, `while`,
+    `with`, `try`, `match`), but not of a `def` or `class`: what the prompt displays
+    (decision 194)."""
+    for stmt in body:
+        yield stmt
+        if isinstance(stmt, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            continue
+        for _, value in ast.iter_fields(stmt):
+            if isinstance(value, list):
+                for item in value:
+                    if isinstance(item, ast.stmt):
+                        yield from _outside_bodies([item])
+                    elif isinstance(item, ast.match_case | ast.ExceptHandler):
+                        yield from _outside_bodies(item.body)
+
+
 def _checked(value: ast.expr) -> ast.expr:
     """``Ops.check(value)``; of a `BoolOp`, its last operand: `![a] and ![b]` is
     dropped as bash drops `a && b`, where only `b` counts."""
@@ -213,12 +227,12 @@ class _Substitution(ast.NodeTransformer):
     def __init__(self, lowering: _Lowering, rewritten: Rewritten) -> None:
         self._lowering = lowering
         self._holes = rewritten.holes
-        self._top_level: set[int] = set()  # the statements of the module body
+        self._top_level: set[int] = set()  # the statements outside def and class
         self._u_statements: set[int] = set()  # those that run commands: `$?` is theirs
         self._ends_in_u: dict[int, UPipeline] = {}  # chain -> the command it ends in
 
     def visit_Module(self, node: ast.Module) -> ast.AST:
-        self._top_level = {id(stmt) for stmt in node.body}
+        self._top_level = {id(stmt) for stmt in _outside_bodies(node.body)}
         self.generic_visit(node)
         if not self._lowering.reset:
             return node

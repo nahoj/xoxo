@@ -58,7 +58,7 @@ The words xoxo's docs, code and tests use, one meaning each. When a name in the 
 
 **`Job`**: a started pipeline that is not waited for (`!(p)`, `p &`); `.wait()` gives its `Result`.
 
-**Failure**: a `Result` whose return code is not 0. A failure raises `CommandError` when it is dropped (see **Dropped**), and a failed `$(…)` always raises; at the interactive top level a statement of commands only sets `$?`.
+**Failure**: a `Result` whose return code is not 0. A failure raises `CommandError` when it is dropped (see **Dropped**), and a failed `$(…)` always raises; at the prompt too (silently at the top level).
 
 **Dropped**: a `Result` that is the value of an expression statement, or of the last operand of a dropped `&&`, `||`, `and` or `or`; not tested (`if`, `not`, a non-last operand, `! p`) nor used (assigned, passed, returned, stored).
 

@@ -87,7 +87,7 @@ A decorator line starts with `@` immediately followed by a name, and ends after 
 
 ### Statements without effect
 
-In P, an expression statement must have an effect: a call, `await`, `yield`, a U form, a value pipe, a string (docstring) or `...`. Anything else is a compile error with a hint. This catches shell text that is also valid Python, such as `make`, `ls -la` (`ls - la`) or `wc -l @(f)` (`wc - (l @ f)`) in a block. At the top level of the interactive shell, expression statements are displayed and the rule does not apply.
+In P, an expression statement must have an effect: a call, `await`, `yield`, a U form, a value pipe, a string (docstring) or `...`. Anything else is a compile error with a hint. This catches shell text that is also valid Python, such as `make`, `ls -la` (`ls - la`) or `wc -l @(f)` (`wc - (l @ f)`) in a block. At the prompt, expression statements are displayed, in a block too (see Display), and the rule does not apply, except in a `def` or `class` body.
 
     for f in files:
         wc -l @(f)            # error, hint: prefix with `$ `
@@ -795,11 +795,12 @@ A failed `Result` raises `CommandError`, which carries it, where the code drops 
 
 ### Display
 
-In the interactive shell, an expression statement displays its value when the root of the expression is a P node, or a value pipe that ends in P, and the value is not `None`, as the Python REPL does. A U statement (a list, whatever it contains) displays nothing.
+In the interactive shell, an expression statement displays its value, in the blocks of the input too (`if`, `for`, `while`, `with`, `try`, `match`) but not in a `def` or `class` body, when the root of the expression is a P node, or a value pipe that ends in P, and the value is not `None`, as the Python REPL does. A U statement (a list, whatever it contains) displays nothing.
 
     ls |> .splitlines() |> len        # a value pipe ending in P: prints 30
     @ True and $ true                 # the root is `and`: prints <returncode=0>
     true && @ True                    # the root is a list: prints nothing
+    for i in range(2): i              # prints 0 and 1
 
 A `Result` displays compactly: `<returncode=0>`, `<returncode=1 err='…'>`. Displaying is not a use: a failed `Result` is displayed, then raises (`![false]` shows `<returncode=1>`, and the rest of the input is skipped). A tuple is a use: `![false], ![true]` is shown and not raised.
 

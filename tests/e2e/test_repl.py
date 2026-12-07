@@ -297,16 +297,34 @@ def test_a_python_expression_is_displayed(
     assert capfd.readouterr().out == "2\n<returncode=0>\n"
 
 
-def test_an_expression_in_a_block_must_have_an_effect(
-    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+# Decision 194: the prompt displays an expression statement in a block, not in a `def`
+# or `class` body. (input, stdout, stderr fragment)
+PROMPT_BLOCKS = [
+    ("if True: 2 ** 0.5", "1.4142135623730951\n", ""),
+    ("for i in range(2): i", "0\n1\n", ""),
+    ("if True: 1", "1\n", ""),
+    ("def f(): return 3\n\nf()", "3\n", ""),
+    ("class C: 4", "", "an expression statement must be a call"),
+    ('for c in "ab": ![true]', "<returncode=0>\n<returncode=0>\n", ""),
+]
+
+
+@pytest.mark.parametrize(
+    ("text", "out", "err"), PROMPT_BLOCKS, ids=[b[0] for b in PROMPT_BLOCKS]
+)
+def test_the_prompt_displays_expressions_in_blocks(
+    repl: tuple[Repl, Any],
+    capfd: pytest.CaptureFixture[str],
+    text: str,
+    out: str,
+    err: str,
 ) -> None:
     shell, pipe = repl
-    pipe.send_text(f"if True:{ENTER}make{ENTER}{ENTER}echo next{ENTER}{CTRL_D}")
+    pipe.send_text(f"{text}{ENTER}{ENTER}{CTRL_D}")
     shell.run()
     captured = capfd.readouterr()
-    assert captured.out == "next\n"
-    assert "an expression statement must be a call" in captured.err
-    assert "hint: prefix with `$ ` to run it as a command" in captured.err
+    assert captured.out == out
+    assert (err in captured.err) if err else captured.err == ""
 
 
 def test_tab_completes_a_name_assigned_in_an_earlier_input(
@@ -508,7 +526,7 @@ PROMPT_FAILURES = [
     ("$ echo hi; ![false]", "hi\n<returncode=1>\n", 1),
     ("![true]", "<returncode=0>\n", 0),
     ("![false], ![true]", "(<returncode=1>, <returncode=0>)\n", 0),
-    ("if True: ![false]", "", 1),
+    ("if True: ![false]", "<returncode=1>\n", 1),
     ("if ![false] and ![true]: pass", "", 0),
 ]
 

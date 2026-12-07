@@ -136,9 +136,9 @@ STATEMENTS = [
     ("@ x |$ ! p", "O.feed(x, [O.cmd(['p'])], bang=True)",
      "O.feed(x, [O.cmd(['p'])], bang=True)"),  # `! p` is never checked
     ("@ f <| x", "O.display(f(x))", "O.check(f(x))"),
-    # a block is not the top level
+    # a block displays too (decision 194)
     ("if x:\n    $ ls |> len",
-     "if x:\n    len(O.text(O.run([O.cmd(['ls'])], capture='out')))",
+     "if x:\n    O.display(len(O.text(O.run([O.cmd(['ls'])], capture='out'))))",
      "if x:\n    len(O.text(O.run([O.cmd(['ls'])], capture='out')))"),
 ]  # fmt: skip
 
