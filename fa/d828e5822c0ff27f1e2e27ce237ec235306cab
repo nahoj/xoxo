@@ -1,0 +1,33 @@
+src/xoxo/interpreter/set_builtin.py
+  s_7f0277035b32ab::t_1c5ab1ad4b6d48 23-24,112
+  s_7f0277035b32ab::t_95e665ad791c2e 21
+  s_7f0277035b32ab::t_c9fb686e3bfcaa 22,26,67-70,74-78,81,111,113-116
+tests/interpreter/test_set.py
+  s_7f0277035b32ab::t_5abf4cbe892066 24-35,126-164
+docs/builtin_unix_commands.md
+  s_7f0277035b32ab::t_5abf4cbe892066 121
+docs/differences_from_bash.md
+  s_7f0277035b32ab::t_5abf4cbe892066 131
+project/TASKS.md
+  s_7f0277035b32ab::t_915c7e16f945ac 80
+tests/cases/commands.xo
+  s_7f0277035b32ab::t_5abf4cbe892066 325-350
+project/STATUS.md
+  s_7f0277035b32ab::t_957177ef6f9a1f 3,8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fad828e5822c0ff27f1e2e27ce237ec235306cab",
+  "prompts": {},
+  "sessions": {
+    "s_7f0277035b32ab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e8f572c9-5a2a-4ff1-a707-0a7f9735bbcc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
