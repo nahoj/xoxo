@@ -107,14 +107,14 @@ def f():
 if $ git diff --quiet: print("clean")
 #=
 if O.run([O.cmd(['git', 'diff', '--quiet'])]):
-    print('clean')
+    O.check(print('clean'))
 
 while not $ ping -c1 -W1 h > /dev/null: time.sleep(1)
 #=
 while not O.run([O.cmd(['ping', '-c1', '-W1', 'h'], redirects=[
     O.redir(1, '>', '/dev/null'),
 ])]):
-    time.sleep(1)
+    O.check(time.sleep(1))
 
 def f():
     return $ make
@@ -125,12 +125,12 @@ def f():
 if $ grep -q x f: y()
 #=
 if O.run([O.cmd(['grep', '-q', 'x', 'f'])]):
-    y()
+    O.check(y())
 
 if x and $ true: y()
 #=
 if x and O.run([O.cmd(['true'])]):
-    y()
+    O.check(y())
 
 if $ a:
     pass
@@ -139,7 +139,7 @@ elif $ b: y()
 if O.run([O.cmd(['a'])]):
     pass
 elif O.run([O.cmd(['b'])]):
-    y()
+    O.check(y())
 
 # runs
 
@@ -212,8 +212,7 @@ true
 print($? == 0)
 #? 1
 
-![sh -c 'exit 3']
-print($LAST_RETURN_CODE)
+sh -c 'exit 3' || echo $LAST_RETURN_CODE
 #> 3
 
 # `@` after an operand is the matrix product, `@.` before one the session object

@@ -128,10 +128,10 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
   - xoxo: unquoted `( ) [ ] { }` must match within their command, as in xonsh: an error; write `\}`, `'['`. A newline inside an open bracket continues the line. A glob class's content is not counted (`*.[(]`, `[]a]`), nor a `${X:-…}` default
 
 - a script goes on after a failure (without `set -e`)
-  - xoxo: a script stops at a failed statement, by `set -e`'s rule; `set -e` itself is refused, with that reason
+  - xoxo: a script stops at a failed statement, by `set -e`'s rule; `set -e` itself is refused, with that reason. A dropped `![…]`, `$[…]` or `j.wait()` stops it too
 
 - `x=$(false)` gives an empty string
-  - xoxo: `$(…)` raises `CommandError`; `![cmd]` never raises
+  - xoxo: `$(…)` raises `CommandError`; `![cmd]` raises only where its `Result` is dropped (`r = ![cmd]` does not)
 
 - `[[ $a -eq $b ]]` evaluates the operands as arithmetic (`[[ 1+1 -eq 2 ]]`, `a[$(cmd)]` runs a command)
   - zsh: the same

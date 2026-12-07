@@ -35,27 +35,92 @@ echo a | grep b
 
 # T21.11: a P statement resets `$?`
 
-![false]
+r = ![false]
 x = 1
 
 x = 1
 ![false]
 #? 1
 
-![false]
+print(![false], $?)
 print($?)
-print($?)
-#> <returncode=1>
+#> <returncode=1> <returncode=1>
 #> <returncode=0>
 
 # which forms raise (language reference, Evaluation details)
 
-# `![…]` and `! p` never raise
+# a dropped failure raises, a tested or used one does not (decision 188)
 ![false]
+echo not-reached
+#? 1
+
+r = ![false]
+if ![false]: pass
+print(![false])
+echo ok
+#> <returncode=1>
+#> ok
+
+if ![false] and ![true]: pass
+echo ok
+#> ok
+
+![true] and ![false]
+echo not-reached
+#? 1
+
+![false] and ![true]
+echo ok
+#> ok
+
+j = !(false)
+j.wait()
+echo not-reached
+#? 1
+
+j = !(false)
+r = j.wait()
+echo ok
+#> ok
+
+def f(): return ![false]
+f()
+echo not-reached
+#? 1
+
+def f(): return ![false]
+r = f()
+echo ok
+#> ok
+
+# `! p` is exempt where it is written, not where it is returned
+def f(): return ![! true]
+f()
+echo not-reached
+#? 1
+
+$[false]
+echo not-reached
+#? 1
+
+x = $[false]
 echo ok
 #> ok
 
 ! false
+echo ok
+#> ok
+
+true && ! true
+echo ok
+#> ok
+
+t = ![false], ![true]
+echo ok
+#> ok
+
+import subprocess
+subprocess.run(["false"])
 echo ok
 #> ok
 

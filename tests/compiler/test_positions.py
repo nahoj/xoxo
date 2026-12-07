@@ -3,6 +3,7 @@
 import ast
 import itertools
 import warnings
+from types import SimpleNamespace
 
 import pytest
 
@@ -138,12 +139,16 @@ def test_a_syntax_warning_follows_the_users_filters() -> None:
             compile_xoxo(src, interactive=False)
 
 
+# What a script needs of the runtime for a dropped value (`Ops.check`).
+NAMESPACE = {"__xoxo__": SimpleNamespace(check=lambda value: value)}
+
+
 # One-line nested blocks (T9.5): errors and tracebacks point at the source line.
 def test_a_run_time_error_in_a_nested_line_points_at_the_source() -> None:
     text = "for x in [1, 0]: if True: print(1 / x)"
     code = compile_xoxo(SourceFile("<xoxo-1>", text), interactive=False)
     with pytest.raises(ZeroDivisionError) as raised:
-        exec(code, {})
+        exec(code, NAMESPACE)
     traceback = raised.value.__traceback__
     assert traceback is not None
     while traceback.tb_next is not None:
@@ -203,7 +208,7 @@ def test_a_run_time_error_in_a_same_line_clause_points_at_the_source() -> None:
     text = "if False: pass else: print(1 / 0)"
     code = compile_xoxo(SourceFile("<xoxo-1>", text), interactive=False)
     with pytest.raises(ZeroDivisionError) as raised:
-        exec(code, {})
+        exec(code, NAMESPACE)
     traceback = raised.value.__traceback__
     assert traceback is not None
     while traceback.tb_next is not None:

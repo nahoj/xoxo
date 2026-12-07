@@ -87,12 +87,12 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 | A failing command at the prompt | raises silently (`$XONSH_SUBPROC_RAISE_ERROR`, on by default); the rest of the input is skipped | sets `$?`, never raises | bash | #18 |
 | … in a script | raises if the *last executed* command of the statement failed: `test -f x && source x` raises when `x` is missing | raises if the *last operand* failed, statically, like bash `set -e`: the same line does not raise | bash | #18 |
 | `$(failing)` | raises | raises `CommandError` | robustness | #18 |
-| `![…]`, `!(…)` | never raise | `![…]` and `Job.wait()` never raise | simplicity | #18 |
+| `![…]`, `!(…)` | `![…]` raises alone and in an assignment (`_SubprocChainRaiseWrapper`), `!(…)` never | a failed `![…]`, `$[…]` or `Job.wait()` raises where its `Result` is dropped (an expression statement); not when it is tested or used (`r = ![false]`, `if ![false]:`) | simplicity | #18 #188 |
 | exception type | `subprocess.CalledProcessError` | `CommandError`, a subclass of `subprocess.CalledProcessError`; `from xoxo import CommandError` to catch it by name | python | #51 #99 |
 | script exit status after a failure | 1 | the failed command's status | bash | #49 |
 | killed by signal n | status `-n` | `128 + n` (bash) | bash | #24 |
 | command not found | status 1; xonsh's message, suggestions, and the system's `command-not-found` | status 127 and one line `xoxo: NAME: command not found` (bash), written where the command's `2>` goes, plus one `hint:` line for a Python name (`x \|> len`) and for `export`, `unset`, `history`, `type` | bash, robustness | #18 #70 #73 |
-| tuning | `$XONSH_SUBPROC_RAISE_ERROR`, `$XONSH_SUBPROC_CMD_RAISE_ERROR` | no option; xoxo pins xonsh's own to off | runtime |  |
+| tuning | `$XONSH_SUBPROC_RAISE_ERROR`, `$XONSH_SUBPROC_CMD_RAISE_ERROR` | no option: a dropped failure always raises (decision 188); xoxo pins xonsh's own to off | runtime |  |
 
 
 ## 5. Words and strings (U side)

@@ -101,8 +101,7 @@ x = (
     or O.result(lambda: O.run([O.cmd(['c'])]))
 )
 
-![false]
-echo $LAST_RETURN_CODE
+false || echo $LAST_RETURN_CODE
 #> 1
 
 # `$[L]`: a Result on the shell's own streams, whatever captures around it

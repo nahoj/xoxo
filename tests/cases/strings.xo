@@ -76,7 +76,7 @@ x = f"{O.path('~')}"
 # a p-string in a call, a list, an attribute, a call on it
 f(p"a", "b")
 #=
-f(O.path('a'), 'b')
+O.check(f(O.path('a'), 'b'))
 
 x = [p"a", "b"]
 #=
@@ -84,7 +84,7 @@ x = [O.path('a'), 'b']
 
 p"x".exists()
 #=
-O.path('x').exists()
+O.check(O.path('x').exists())
 
 x = p"a" / "b"
 #=

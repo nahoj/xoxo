@@ -157,7 +157,7 @@ def test_print_status_shows_the_failure_before_the_reset(
 
 def test_a_script_ending_in_a_p_statement_exits_0() -> None:
     _, session = make((1,))
-    assert run(session, "![false]\nx = 1") == 0
+    assert run(session, "r = ![false]\nx = 1") == 0
     _, session = make((1,))
     assert run(session, "x = 1\n![false]") == 1
 

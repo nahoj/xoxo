@@ -287,7 +287,7 @@ Each delimited form has one type: `$(…)` is a `str`, `![…]` a `Result`, `!(�
     if $ git diff --quiet: print("clean")
     ok = ![git diff --quiet]
 
-`$[L]` is `![L]` with the output on the shell's own stdout and stderr (as they were when the session started), whatever captures or redirections surround it, here or in a caller. A function alias that runs `$[echo working]` shows `working` even inside `x = $(f)`; the captured text holds only what the alias wrote otherwise. Standard input is unchanged. There are no capture flags and no `&`; like `![…]` it never raises.
+`$[L]` is `![L]` with the output on the shell's own stdout and stderr (as they were when the session started), whatever captures or redirections surround it, here or in a caller. A function alias that runs `$[echo working]` shows `working` even inside `x = $(f)`; the captured text holds only what the alias wrote otherwise. Standard input is unchanged. There are no capture flags and no `&`; like `![…]` it raises only where its `Result` is dropped.
 
 `$(…)`, `![…]` and `$ ` cover the whole list, across `&&` and `||`:
 
@@ -776,13 +776,20 @@ When the left side of `|$` is a pipeline, the value is its captured stdout. The 
 
 ### Failure of a command
 
-- Never raise: `![…]`, `Job.wait()`, `$ L` used as a value, `! p`, and an operand of `&&` or `||` that is not the last one evaluated (`false && x`, `true || x`). Their value is the `Result`.
-- Always raise `CommandError`, which carries the `Result`: `$(L)` whose value is a failed `Result`; a failed pipeline left of `|>` or `|$`.
-- A statement of commands whose last command fails: in a script, a block or a function it raises, as bash's `set -e` does, decided by reading the line (`true && false` raises, `false && true` does not, `false || false` does). At the prompt it never raises: it sets `$?`, which the prompt can show.
+A failed `Result` raises `CommandError`, which carries it, where the code drops it: where it is the value of an expression statement, or of the last operand of a dropped `&&`, `||`, `and` or `or`. That covers a statement of commands (`make`, `$ L`), `![…]`, `$[…]`, `j.wait()` and a call that returns a `Result`. It is the rule of bash's `set -e`, read from the text (`true && false` raises, `false && true` does not, `false || false` does) and applied when the statement runs, to what the value is (a dropped `subprocess.run(…)` never raises).
+
+- Not dropped, so nothing raises: a `Result` that is tested (`if`, `while`, `not`, an operand of `&&` or `||` but the last, `! p`) or used (assigned, passed, returned, stored, in a tuple: `![a], ![b]`). A failed `Result` is false, and `$?` holds it.
+- `$(L)`, `${ L }` and `@$(L)` always raise when their value is a failed `Result`; so does a failed pipeline left of `|>` or `|$`.
+- Each form that holds several lists (`$(…)`, `${ … }`, `![…]`, `$[…]`, `( … )`, `{ … }`) checks every list but the last as a statement, as bash does for the commands of a function: `$(echo a; false; echo b)` raises at `false`. The last list is dropped, tested or used as the form is.
+- At the prompt a statement of commands never raises: it sets `$?`, which the prompt can show.
 - A command that does not exist is a `Result` with status 127. An error in expanding a word is an exception.
 
     false && true; echo $?    # prints 1, and nothing is raised
+    true && false             # raises CommandError
+    ![false]                  # raises: the Result is dropped
     r = ![false]              # a Result, nothing raised
+    if ![false]: pass         # tested: nothing raised
+    j = !(false); j.wait()    # raises
     x = $(false)              # raises CommandError
     nosuch                    # xoxo: nosuch: command not found, status 127
 

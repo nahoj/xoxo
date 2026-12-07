@@ -82,6 +82,11 @@ class Result:
     def __bool__(self) -> bool:
         return self.returncode == 0
 
+    def check_returncode(self) -> None:
+        """Raise ``CommandError`` when it failed (``CompletedProcess``'s name)."""
+        if self.returncode != 0:
+            raise CommandError(self)
+
     def inverted(self) -> "Result":
         """The result of `! p`: success becomes failure and the reverse."""
         return Result(

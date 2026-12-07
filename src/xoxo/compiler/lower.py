@@ -190,6 +190,23 @@ def _is_python_chain(ulist: UList) -> bool:
     )
 
 
+def _last_operand(value: ast.expr) -> ast.expr:
+    """The operand of a `BoolOp` that gives its value when nothing short-circuits:
+    the last, looked into."""
+    while isinstance(value, ast.BoolOp):
+        value = value.values[-1]
+    return value
+
+
+def _checked(value: ast.expr) -> ast.expr:
+    """``Ops.check(value)``; of a `BoolOp`, its last operand: `![a] and ![b]` is
+    dropped as bash drops `a && b`, where only `b` counts."""
+    if isinstance(value, ast.BoolOp):
+        value.values[-1] = _checked(value.values[-1])
+        return value
+    return ast.copy_location(call(abi.CHECK, [value], []), value)
+
+
 class _Substitution(ast.NodeTransformer):
     """Replaces each placeholder name by its hole, and refuses any left elsewhere."""
 
@@ -234,20 +251,26 @@ class _Substitution(ast.NodeTransformer):
                 node.value = ast.copy_location(value, node.value)
             return node
         pipes = vpipes.is_chain(node.value)
+        tail = self._placeholder(_last_operand(node.value))  # `![a] and ![b]`
         if not shown and not (
-            pipes or (hole and isinstance(hole.node, UList | ResultForm | JobForm))
+            pipes
+            or (hole and isinstance(hole.node, UList | ResultForm | JobForm))
+            or (tail and isinstance(tail.node, ResultForm))
         ):
             capture = hole is not None and isinstance(hole.node, Capture)
             check_effect(node, self._lowering.src, capture=capture)
         self.generic_visit(node)
-        if (last := self._ends_in_u.get(id(node.value))) is not None:
+        last = self._ends_in_u.get(id(node.value))
+        if last is not None:
             self._u_statements.add(id(node))
-            if not shown and not last.bang:  # checked like a U statement
-                value = call(abi.CHECK, [node.value], [])
+        if shown:
+            if last is None:
+                value = call(abi.DISPLAY, [node.value], [])
                 node.value = ast.copy_location(value, node.value)
-        elif shown:
-            value = call(abi.DISPLAY, [node.value], [])
-            node.value = ast.copy_location(value, node.value)
+        elif not isinstance(node.value, ast.Constant) and (
+            last is None or not last.bang
+        ):
+            node.value = _checked(node.value)  # dropped: checked (decision 188)
         return node
 
     def visit_BinOp(self, node: ast.BinOp) -> ast.AST:

@@ -46,7 +46,7 @@ Examples:
     $(ls |-o)                        # accepted
     which --help                     # prints the help; the shell goes on
 
-### [ ] T34.1 A dropped failure raises (decision 188)
+### [x] T34.1 A dropped failure raises (decision 188)
 
 - **Concern**: `compiler/lower_u.py` (`ulist`) checks the last operand of a U statement, which is already bash's chain rule; `lower.py` (`visit_Expr`) checks a P statement that ends in U (`_ends_in_u`), and nothing else.
 - **Do**:

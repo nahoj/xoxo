@@ -357,10 +357,10 @@ status = "mvp"
 [[row]]
 domain = "failures"
 topic = "`![…]`, `!(…)`"
-xonsh = "never raise"
-xoxo = "`![…]` and `Job.wait()` never raise"
+xonsh = "`![…]` raises alone and in an assignment (`_SubprocChainRaiseWrapper`), `!(…)` never"
+xoxo = "a failed `![…]`, `$[…]` or `Job.wait()` raises where its `Result` is dropped (an expression statement); not when it is tested or used (`r = ![false]`, `if ![false]:`)"
 reasons = ["simplicity"]
-decisions = [18]
+decisions = [18, 188]
 status = "mvp"
 
 [[row]]
@@ -403,7 +403,7 @@ status = "mvp"
 domain = "failures"
 topic = "tuning"
 xonsh = "`$XONSH_SUBPROC_RAISE_ERROR`, `$XONSH_SUBPROC_CMD_RAISE_ERROR`"
-xoxo = "no option; xoxo pins xonsh's own to off"
+xoxo = "no option: a dropped failure always raises (decision 188); xoxo pins xonsh's own to off"
 reasons = ["runtime"]
 decisions = []
 status = "mvp"

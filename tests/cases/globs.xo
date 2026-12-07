@@ -69,7 +69,7 @@ x = O.glob(('value', O.capture(lambda: O.run([O.cmd(['echo', 'a b'])]))), ('bare
 
 for f in g"*.py": print(f)
 #=
-for f in O.glob(('bare', '*.py')): print(f)
+for f in O.glob(('bare', '*.py')): O.check(print(f))
 
 x = len(g"*") + 1
 #=

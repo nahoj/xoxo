@@ -80,7 +80,7 @@ CHAINS = [
     ("p <| x |$ q",
      "O.check(O.feed(O.text(O.run([O.cmd(['p'])], capture='out', stdin=x)), [O.cmd(['q'])]))"),
     ("@ x |$ a |> f",  # the output of `x |$ a` is the value
-     "f(O.text(O.feed(x, [O.cmd(['a'])], capture='out')))"),
+     "O.check(f(O.text(O.feed(x, [O.cmd(['a'])], capture='out'))))"),
     ("@ x |$ a |$ b",
      "O.check(O.feed(O.text(O.feed(x, [O.cmd(['a'])], capture='out')), [O.cmd(['b'])]))"),
     ("make && x |$ p",
@@ -117,8 +117,8 @@ STATEMENTS = [
     ("ls -la |> .splitlines() |> len",
      "O.display(len(O.text(O.run([O.cmd(['ls', '-la'])], capture='out')).splitlines()))",
      "len(O.text(O.run([O.cmd(['ls', '-la'])], capture='out')).splitlines())"),
-    ("@ x |> f", "O.display(f(x))", "f(x)"),
-    ("@ x |> .name", "O.display(x.name)", "x.name"),  # a value pipe has an effect
+    ("@ x |> f", "O.display(f(x))", "O.check(f(x))"),
+    ("@ x |> .name", "O.display(x.name)", "O.check(x.name)"),  # a value pipe has an effect
     ("a; ls |> len",
      "O.run([O.cmd(['a'])])\nO.display(len(O.text(O.run([O.cmd(['ls'])], capture='out'))))",
      "O.check(O.run([O.cmd(['a'])]))\nlen(O.text(O.run([O.cmd(['ls'])], capture='out')))"),
@@ -134,7 +134,7 @@ STATEMENTS = [
     ("@ x |$ p", "O.feed(x, [O.cmd(['p'])])", "O.check(O.feed(x, [O.cmd(['p'])]))"),
     ("@ x |$ ! p", "O.feed(x, [O.cmd(['p'])], bang=True)",
      "O.feed(x, [O.cmd(['p'])], bang=True)"),  # `! p` is never checked
-    ("@ f <| x", "O.display(f(x))", "f(x)"),
+    ("@ f <| x", "O.display(f(x))", "O.check(f(x))"),
     # a block is not the top level
     ("if x:\n    $ ls |> len",
      "if x:\n    len(O.text(O.run([O.cmd(['ls'])], capture='out')))",

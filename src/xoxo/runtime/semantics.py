@@ -221,9 +221,10 @@ def block(
 
 def check[T](value: T) -> T:
     """``value``, or a ``CommandError`` when it is a failed ``Result``: what a
-    statement that must not fail is wrapped in."""
-    if isinstance(value, Result) and not value:
-        raise CommandError(value)
+    dropped value is wrapped in (decision 188). By type: a dropped
+    ``subprocess.run(…)`` does not raise."""
+    if isinstance(value, Result):
+        value.check_returncode()
     return value
 
 

@@ -178,12 +178,28 @@ def statements(draw: Any, depth: int, in_loop: bool) -> "Compound | str":
     return Compound(kind, clauses)
 
 
+class _Unchecked(ast.NodeTransformer):
+    """Takes the `Ops.check` off an expression statement: the property is about the
+    layout, and every dropped value is checked (decision 188)."""
+
+    def visit_Expr(self, node: ast.Expr) -> ast.Expr:
+        value = node.value
+        if (
+            isinstance(value, ast.Call)
+            and isinstance(value.func, ast.Attribute)
+            and value.func.attr == abi.CHECK
+        ):
+            node.value = value.args[0]
+        self.generic_visit(node)
+        return node
+
+
 def lowered_dump(text: str) -> str:
     src = SourceFile("<collapse>", text)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", SyntaxWarning)
         tree = lower_module(parse(src), src, interactive=False)
-    return ast.dump(tree)
+    return ast.dump(_Unchecked().visit(tree))
 
 
 @settings(max_examples=300, deadline=None)
