@@ -188,3 +188,58 @@ if not $ false: print("no")
 # a command that does not exist is status 127
 no-such-command-xoxo
 #? 127
+
+# pipefail (decision 190): off, the status is the last command's; on, the last failed one's
+false | true; echo $?
+#> 0
+
+true | false || echo $?
+#> 1
+
+sh -c 'exit 3' | false | true; echo $?
+#> 0
+
+shopt -s pipefail
+sh -c 'exit 3' | true | true || echo $?
+#> 3
+
+r = ![sh -c 'exit 3' | false | true]
+print(r.returncode, r.pipestatus, bool(r))
+#> 0 (3, 1, 0) True
+
+shopt -s pipefail
+false | true || echo $?
+#> 1
+
+shopt -s pipefail
+sh -c 'exit 3' | false | true; echo not-reached
+#? 1
+
+shopt -s pipefail
+sh -c 'exit 3' | true | true; echo not-reached
+#? 3
+
+shopt -s pipefail
+true | true; echo ok
+#> ok
+
+shopt -s pipefail
+r = ![sh -c 'exit 3' | false | true]
+print(r.returncode, r.pipestatus, bool(r))
+#> 1 (3, 1, 0) False
+
+# `set -o pipefail` is the same switch
+set -o pipefail
+r = ![false | true]
+print(r.returncode)
+#> 1
+
+shopt -s pipefail
+shopt -u pipefail
+r = ![false | true]
+print(r.returncode)
+#> 0
+
+shopt -s pipefail
+shopt -q pipefail && echo on
+#> on

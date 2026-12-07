@@ -21,6 +21,7 @@ class Options(Protocol):
     globfollow: bool
     dotglob: bool
     nocaseglob: bool
+    pipefail: bool
 
 
 @dataclass
@@ -31,6 +32,7 @@ class DefaultOptions:
     globfollow: bool = True
     dotglob: bool = False
     nocaseglob: bool = False
+    pipefail: bool = False
 
 
 class Session:

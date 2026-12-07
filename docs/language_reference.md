@@ -766,7 +766,7 @@ When the left side of `|$` is a pipeline, the value is its captured stdout. The 
 
 ### Truth
 
-- A `Result` is true when the exit status is 0 (the status of the last command of the pipeline; `pipefail` is a runtime option).
+- A `Result` is true when the exit status is 0 (the status of the last command of the pipeline; with `shopt -s pipefail` (`set -o pipefail`, `config.pipefail`) it is that of the last command that failed, 0 when none did; `pipestatus` is unchanged).
 - `&&` and `||` are Python's `and` and `or`: a P operand counts by its Python truth value, so `None` is false. Their value is the value of the last operand evaluated.
 - A Python exception is not a failure: it propagates and aborts the statement.
 

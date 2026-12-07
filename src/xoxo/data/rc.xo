@@ -47,6 +47,10 @@ config.failglob = True
 # config.nocaseglob = False
 # config.globfollow = True
 
+# --- Pipelines ----------------------------------------------------------------------
+# bash's pipefail: a pipeline's status is its last failed command's, not the last one's.
+# config.pipefail = False
+
 # --- Hooks --------------------------------------------------------------------------
 # Lists of functions the interactive prompt calls around each input it runs (not
 # scripts, `xoxo -c`, `source` or this file). `$?` is not changed by them; an exception

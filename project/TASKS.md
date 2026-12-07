@@ -71,7 +71,7 @@ Examples:
 - **Docs**: `docs/language_reference.md` ("Failure of a command"; "Display": top-level statements only, a failed `Result` shown, then raised), `docs/language_tour.md`, `docs/differences_from_xonsh.toml` (row "A failing command at the prompt": now xonsh's behaviour); regenerate.
 - **Tests**: at the prompt: `false; echo hi` (nothing printed, `$?` = 1), `true && false; echo hi`, `![false]; $ echo hi` and `![false |-e]; $ echo hi` (shown, then `echo` skipped), `$ echo hi; ![false]` (`hi`, shown, `$?` = 1), `![true]` (shown), `![false], ![true]` (shown, not raised), `if True: ![false]` (not shown, as nothing nested: raised), a block and a function (message kept).
 
-### [ ] T34.4 `pipefail` (decision 190)
+### [x] T34.4 `pipefail` (decision 190)
 
 - **Do**: `pipefail: bool = False` in `config.Config` (docstring), `runtime/session.Options` and `DefaultOptions`; where the runtime makes a `Result` from a pipeline's statuses, the `returncode` is the last nonzero status when it is on. `src/xoxo/data/rc.xo`: one commented line.
 - **Docs**: `docs/differences_from_bash.md`, the "planned" rows for `pipefail` (bash and zsh's `pipe_fail`): `nullglob` stays planned. `docs/language_reference.md` ("Truth").

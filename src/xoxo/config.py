@@ -59,6 +59,9 @@ class Config:
     """Globs also match names that start with `.` (never `.` and `..`; bash's)."""
     nocaseglob: bool = False
     """Globs match without regard to case (bash's `nocaseglob`)."""
+    pipefail: bool = False
+    """A pipeline's `returncode` is that of its last command that failed, 0 when none
+    did (bash's `pipefail`; `pipestatus` is unchanged)."""
 
 
 config = Config()

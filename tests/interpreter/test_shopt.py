@@ -20,6 +20,7 @@ def test_the_options_are_the_boolean_fields() -> None:
         "globfollow",
         "dotglob",
         "nocaseglob",
+        "pipefail",
     ]
 
 
@@ -41,12 +42,12 @@ def test_the_list_in_bashs_words() -> None:
     assert out.splitlines()[0] == "carapace       \ton"
     assert shopt(["-p", "jedi"]) == ("shopt -u jedi\n", None, 1)
     assert shopt(["-u"]) == (
-        "jedi           \toff\ndotglob        \toff\nnocaseglob     \toff\n",
+        "jedi           \toff\ndotglob        \toff\nnocaseglob     \toff\npipefail       \toff\n",
         None,
         0,
     )
     assert shopt(["-up"]) == (
-        "shopt -u jedi\nshopt -u dotglob\nshopt -u nocaseglob\n",
+        "shopt -u jedi\nshopt -u dotglob\nshopt -u nocaseglob\nshopt -u pipefail\n",
         None,
         0,
     )

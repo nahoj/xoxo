@@ -171,8 +171,8 @@ Forms that are left out because another one already covers them.
 |---------------------------------------------|-------------------------------------------------------|
 | `<(cmd)`, `>(cmd)` (zsh also `=(cmd)`)      | reserved, "not implemented yet"                       |
 | `( a; b ) \| c` (a group in a pipeline)     | an error in the first version                         |
-| bash: `nullglob`, `pipefail`                | planned, as `shopt` names                             |
-| zsh: `setopt null_glob`, `setopt pipe_fail` | planned, as `shopt` names                             |
+| bash: `nullglob`                            | planned, as a `shopt` name                            |
+| zsh: `setopt null_glob`                     | planned, as a `shopt` name                            |
 | xoxo as a login shell                       | not recommended; set the terminal's command to `xoxo` |
 
 ## Neither bash nor zsh

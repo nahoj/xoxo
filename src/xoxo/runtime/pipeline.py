@@ -142,11 +142,15 @@ class Plan:
             self.files.discard()
             raise
         self.display = _display(cmds, joins)
+        self._pipefail = session.options.pipefail
 
     def result(self, statuses: tuple[int, ...]) -> Result:
         """The ``Result`` of the run, with the texts the files hold."""
+        returncode = statuses[-1]
+        if self._pipefail:  # the last command that failed, 0 when none did
+            returncode = next((s for s in reversed(statuses) if s), 0)
         return Result(
-            statuses[-1],
+            returncode,
             statuses,
             None if self.out is None else self.files.text(self.out),
             None if self.err is None else self.files.text(self.err),
