@@ -1,0 +1,19 @@
+project/TASKS.md
+  s_0c05210d52c9f4::t_93d9039584ec60 9,111-131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b7cc45636260c776c26f3163fb0f3b6e8cb57575",
+  "prompts": {},
+  "sessions": {
+    "s_0c05210d52c9f4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ad72aacf-5946-4a33-95e7-127d9827b937",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
