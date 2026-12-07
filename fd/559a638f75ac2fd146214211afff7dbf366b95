@@ -1,0 +1,37 @@
+docs/differences_from_bash.md
+  s_7f0277035b32ab::t_9cd3ab5848f2d1 174-175
+src/xoxo/runtime/pipeline.py
+  s_7f0277035b32ab::t_09b621d2182368 145,149-151,153
+tests/cases/failures.xo
+  s_7f0277035b32ab::t_93a4792ac1dffa 196,202-205,211-212
+  s_7f0277035b32ab::t_89d43d04d7aa0b 191-195,197-201,206-210,213-245
+docs/language_reference.md
+  s_7f0277035b32ab::t_9cd3ab5848f2d1 769
+tests/interpreter/test_shopt.py
+  s_7f0277035b32ab::t_ca51edf8ead37f 23,45,50
+src/xoxo/data/rc.xo
+  s_7f0277035b32ab::t_03aed6a2e71c8f 50-53
+src/xoxo/runtime/session.py
+  s_7f0277035b32ab::t_09b621d2182368 24,35
+src/xoxo/config.py
+  s_7f0277035b32ab::t_03aed6a2e71c8f 62
+  s_7f0277035b32ab::t_d7cf7b02aa2282 63-64
+project/TASKS.md
+  s_7f0277035b32ab::t_c13b29f9f1c261 74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fd559a638f75ac2fd146214211afff7dbf366b95",
+  "prompts": {},
+  "sessions": {
+    "s_7f0277035b32ab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e8f572c9-5a2a-4ff1-a707-0a7f9735bbcc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
