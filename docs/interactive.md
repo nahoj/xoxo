@@ -79,7 +79,7 @@ Every input then goes to atuin with its status and duration, and ^R is atuin's s
 
     import importlib.resources, shutil
     if shutil.which("mise"):
-        source @(importlib.resources.files("xoxo") / "data" / "mise.xo")
+        $ source @(importlib.resources.files("xoxo") / "data" / "mise.xo")
 
 ### Hooks
 

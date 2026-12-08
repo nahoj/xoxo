@@ -613,6 +613,15 @@ status = "mvp"
 
 [[row]]
 domain = "env"
+topic = "a path variable assigned a reference to itself"
+xonsh = "`$PATH = \"/opt/bin:$PATH\"` keeps the entry `$PATH`, expanded at each read: `RecursionError` in every later command"
+xoxo = "the entry stands for the old entries, as in bash"
+reasons = ["bash", "robustness"]
+decisions = [195]
+status = "mvp"
+
+[[row]]
+domain = "env"
 topic = "unset in Python"
 xonsh = "`KeyError`"
 xoxo = "`KeyError`"

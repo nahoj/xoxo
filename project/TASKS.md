@@ -6,7 +6,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-T35 done (mise, `$PATH = "$PATH"`, no "feature ownership" in the docs): its review is next. The last closed unit, T34 (failures, `pipefail`, `set -e`, `!(…)` capture, options that change nothing, `which --help`): `git show 8e7d302:project/TASKS.md`.
+No unit open. The last closed unit, T35 (mise, `$PATH = "$PATH"`, no "feature ownership" in the docs): `git show 6b1b2f3:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -26,24 +26,3 @@ T35 done (mise, `$PATH = "$PATH"`, no "feature ownership" in the docs): its revi
 - **Parallel tests.** Parametrize ids must not depend on the hash seed (no `repr` of a set: sort it), or xdist's workers collect different tests. A test that fails only under `-n` is fixed; if it cannot be, pin it with `@pytest.mark.xdist_group("name")` and write the reason next to it (the config would need `--dist loadgroup`).
 - **Flaky tests.** A fix for a flaky row is checked by running that row (or its file) in a loop under load, for example `for i in $(seq 20); do uv run tools/test.py -n auto tests/…::row || break; done` with a full `tools/test.py -n auto` started beside it. Repeated full runs on a quiet machine are not an exit criterion: M19's sixteen found nothing, while M18's failure showed only under a load of 16–18 (PO, 2026-11-22). Otherwise one full run, plus the warnings summary check, is enough.
 - **Tests first-class.** Table-driven, one row per behavior (`.xo` case files and tables: `tests/xocases.py`, `project/skills/xoxo-testing`). No test may touch the user's xonsh or xoxo configuration: the autouse session fixture `isolated_home` sets `HOME`, `XONSH_*` and `XDG_*` to a temp dir for every test and every process a test starts, and a session check fails the run if the real home's xoxo directories changed.
-
-## mise, `$PATH = "$PATH"`, no "feature ownership" in the docs (T35)
-
-The PO's wishes of 2026-12-07. Independent tasks.
-
-### [x] T35.1 mise for xoxo
-
-- **Do**: read what `mise activate xonsh`, `mise deactivate xonsh`, `mise shell … xonsh` and `mise sh … xonsh` print (mise 2026.12.3 is installed) and translate it to xoxo, in `src/xoxo/data/` for now (a file per form or one module, as the code calls for). Say in `rc.xo` how to load it.
-- **Tests**: what loads and runs without mise's network or the real home (a fake `mise` on the `$PATH` printing a fixed script).
-
-### [x] T35.2 `$PATH = "$PATH"` ends the shell
-
-- **Concern**: at the prompt, `$PATH = "$PATH"` crashes or exits the shell; in a script it runs (`print("after")` follows). Find why (the interactive path, the prompt or completion reading `$PATH`, …).
-- **Do**: the assignment works at the prompt as in a script.
-- **Tests**: the prompt row (agent-tui or the REPL harness), `$PATH = "$PATH"` then a command found on the `$PATH`.
-
-### [x] T35.3 No "feature ownership" in the docs
-
-- **Concern**: the docs say a feature "is Python's" or "Python owns it" (`docs/builtin_unix_commands.md`, `docs/language_reference.md`, `docs/differences_from_bash.md` "Python owns it": "whatever Python already does is written the Python way"), as if each thing had only one way to be done. There is no such rule (PO, 2026-12-07): any rule of the kind is revoked.
-- **Do**: reword to say what to write instead ("`os.umask(0o22)` sets it"), not who owns it. Rename "Python owns it". Search the decisions for a choice argued from that rule: a new entry revokes it (it states the PO's word); the forms it refused stay refused unless a task says otherwise.
-- **Docs**: the files above, `docs/differences_from_xonsh.toml` (`is Python's` in two rows); regenerate.

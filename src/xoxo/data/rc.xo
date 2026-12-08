@@ -37,7 +37,7 @@ if shutil.which("starship"):
 # `mise deactivate` work.
 # import importlib.resources
 # if shutil.which("mise"):
-#     source @(importlib.resources.files("xoxo") / "data" / "mise.xo")
+#     $ source @(importlib.resources.files("xoxo") / "data" / "mise.xo")
 
 # The bool settings have a command form at the prompt too: `shopt -u failglob`,
 # `shopt -u highlight`, `shopt` to list them.

@@ -2,9 +2,7 @@
 # xoxo does not fire `on_pre_prompt` and `on_chdir` for `cd`, so `mise hook-env` runs
 # once now and after each input (`config.after_command`), which covers both.
 # `mise deactivate`, `mise shell` and `mise sh` print xonsh code: it is run here.
-# Load it from the rc file, once mise is found:
-#     if shutil.which("mise"):
-#         source @(importlib.resources.files("xoxo") / "data" / "mise.xo")
+# How to load it: `rc.xo`, docs/interactive.md.
 
 import shutil
 import subprocess
@@ -16,33 +14,31 @@ from xoxo.config import config
 _MISE = shutil.which("mise") or "mise"
 
 
-def _run(*args: str) -> str:
-    """What `mise ARGS` prints, with the current environment; its errors reach stderr."""
-    return subprocess.run(
+def _mise_run(*args: str) -> int:
+    """Run mise's xonsh script printed by `mise ARGS` (`XSH.env[...] = ...` lines), with
+    the current environment; its errors reach stderr."""
+    done = subprocess.run(
         [_MISE, *args], env=XSH.env.detype(), stdout=subprocess.PIPE, check=False
-    ).stdout.decode()
-
-
-def _apply(script: str) -> None:
-    """Run mise's xonsh script (`XSH.env[...] = ...` lines)."""
-    exec(script, {})
+    )
+    exec(done.stdout.decode(), {})
+    return done.returncode
 
 
 def _mise_hook(*_: Any) -> None:
-    _apply(_run("hook-env", "-s", "xonsh"))
+    _mise_run("hook-env", "-s", "xonsh")
 
 
-def _mise(args: list[str]) -> None:
-    """`mise`: the commands that change this shell run mise's script, the others pass."""
+def _mise(args: list[str]) -> int:
+    """`mise`: the commands that change this shell run mise's script; the others run as a
+    command, so that they follow a pipe and give their status."""
     if args and args[0] == "deactivate":
-        _apply(_run(*args))
         if _mise_hook in config.after_command:
             config.after_command.remove(_mise_hook)
         XSH.aliases.pop("mise", None)
-    elif args and args[0] in ("shell", "sh"):
-        _apply(_run(*args))
-    else:
-        subprocess.run([_MISE, *args], env=XSH.env.detype(), check=False)
+        return _mise_run(*args)
+    if args and args[0] in ("shell", "sh"):
+        return _mise_run(*args)
+    return ![@(_MISE) @(args)].returncode
 
 
 # `mise activate xonsh`: the original `$PATH`, so that `mise deactivate` restores it
