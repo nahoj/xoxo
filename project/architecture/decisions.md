@@ -262,11 +262,9 @@ Refs: review G8; `../../docs/language_tour.md`. By: an agent.
 
 ## 33. `&` followed by text
 
-In a list, `&` followed by anything but a comment or `)` is an error.
+`&` ends a statement as `;` does, so `L1 & L2` runs `L1` in the background and then `L2` (bash). The typo `make 2> &1` stays an error: a redirection with no target, whose hint is `2>&1` without spaces.
 
-Why: `make 2> &1` typo
-
-Refs: review P5; `../../docs/language_tour.md`. By: an agent, from the spec or a review.
+Options: an error for any text after `&` (built until T36.9). Why: the PO's wish (2026-12-08); a U `&` has no other reading, and the typo is caught by the missing target. By: the PO, T36.9.
 
 ## 34. `@(x)` alone at top level
 
@@ -926,11 +924,9 @@ Refs: S§13 (T15.4, the PO, 2026-11-20); A§10.6; `../../docs/language_tour.md`,
 
 ## 115. Where the builtins live
 
-The commands xoxo defines itself are in `runtime.xonsh_builtins` (the glue over xonsh's alias table, one class, a docstring that lists them and says how to add one), with the job table in `runtime.xonsh_jobtable` and the pure rules in `runtime.jobs` and `runtime.command_builtin`. `XonshBackend` keeps process start, environment and notices (542 → 253 lines). No behaviour change. Not a registry: decision 35's "no speculative abstraction" stands for xonsh's own aliases, which stay as they are.
+Two places, by the layer a builtin needs. The ones written over the interpreter (compiler, `config`, the session: `alias`, `unalias`, `help`, `set`, `shopt`, `source`, `source-xoxo`) are the package `interpreter.builtins`, which `interpreter.startup` alone imports to register them (`define_builtin`, `define_source`). The ones written over xonsh's tables (`cd`, `jobs`, `fg`, `bg`, `command`) are `runtime.xonsh_builtins`, with their pure rules in `runtime.jobs`, `runtime.command_builtin` and `runtime.ancestor_path`.
 
-Why: Six builtins were spread over four files and the backend did two jobs; one place to read, to document and to test. They are runtime, not syntax (S§13).
-
-Refs: A§10.6, decision 35 (T15.5, the PO, 2026-11-20). By: the PO.
+Why: only `runtime.xonsh_*` may import xonsh, `runtime` may not import `interpreter`, and `completion` reads `runtime.ancestor_path`. By: the PO (T15.5, 2026-11-20; T36.7, 2026-12-08).
 
 ## 116. A glob with no match
 
@@ -1104,11 +1100,9 @@ Refs: S§13.1, A§10.8 (2026-11-22, the PO: "`alias foo=...`", so that `source-x
 
 ## 137. Function aliases
 
-xonsh's protocol (`aliases[k] = f`, `@aliases.register`; parameters and return values as xonsh's). When the command is the whole pipeline of `run`/`feed`, xoxo calls the function on the main thread as a group: destination, terminal and nested commands as in `{ L }`; `stdout`/`stderr` are `sys.stdout`/`sys.stderr`, `stdin` is `sys.stdin` only when redirected, `spec` and `stack` None; exceptions propagate (S§9.1). As a stage of a pipeline, `&` or `!(…)`: xonsh's thread, its exception reported by xoxo (status 1, or the `CommandError`'s). Only a user's `FuncAlias`; builtins and other callables stay xonsh's. Options: (a) xonsh's mechanism as is; (c) also make the commands inside a function stage follow its streams (`/dev/fd/N` wiring from a `ContextVar`).
+xonsh's protocol (`aliases[k] = f`, `@aliases.register`; parameters and return values as xonsh's). When the command is the whole pipeline of `run`/`feed`, xoxo calls the function on the main thread as a group: destination, terminal and nested commands as in `{ L }`; `stdout`/`stderr` are `sys.stdout`/`sys.stderr`, `stdin` is `sys.stdin` only when redirected, `spec` and `stack` None; exceptions propagate (S§9.1). As a stage of a pipeline, `&` or `!(…)`: xonsh's thread, its exception reported by xoxo (status 1, or the `CommandError`'s), and the commands it starts get the stage's streams as `/dev/fd/N` redirections (T36.5). Only a user's `FuncAlias`; builtins and other callables stay xonsh's.
 
-Why: Probed: in xonsh's thread a function's commands write to the terminal and read `/dev/null`, even alone, and a program it starts has no terminal; alone on the main thread, `f` behaves like `f(args)`. (c) is more code for a corner a list alias or a value pipe covers.
-
-Refs: S§13.1, A§10.8 (2026-11-22, the PO: "P2: aliases defined as P functions"; Q3; T21.6). By: an agent; `spec`/`stack` None when alone; (c) not built.
+Options: xonsh's mechanism as is: its commands follow the stage only when xonsh's threadable predictor says so (not for a program named by its path, `less`, …), and read the process's stdin. Why: `mise doctor | head` printed everything (T36.5); alone on the main thread, `f` behaves like `f(args)`. By: an agent (T21.6; T36.5).
 
 ## 138. Globbing through wcmatch
 
@@ -1214,7 +1208,7 @@ Refs: `docs/language_reference.md`, The Python side (SPEC §6.1, removed in T24.
 
 ## 150. Left out of the language, and not specified on purpose
 
-Left out, none needed by the design: a `glob()` helper or a word-list form for P (superseded by decision 154), a `lines` helper, `$'…'`, process substitution `<(…)`, streaming P stages, path literals (superseded by decision 152), groups as stages of a pipeline, captures in the middle of a pipeline. A short form for an env var that holds a command with arguments (`$EDITOR`, OPEN-M) is not given either: `@(shlex.split($EDITOR))` says it (decision 19). The order in which the commands of a pipeline start is not specified, so a runtime that starts them one by one, each connected to the previous, would also conform; the xonsh backend gives its whole pipeline to xonsh at once (decision 1). `Job` is not awaitable: the language waits implicitly, so code that runs commands is ordinary synchronous Python (the spec's `await job` was never built). Builtins (`cd`, `exit`, …), job control, history, the prompt and the error-raising options belong to the runtime and have no syntax.
+Left out, none needed by the design: a `glob()` helper or a word-list form for P (superseded by decision 154), a `lines` helper, `$'…'`, `>(…)` (`<(…)`: decision 197), streaming P stages, path literals (superseded by decision 152), groups as stages of a pipeline, captures in the middle of a pipeline. A short form for an env var that holds a command with arguments (`$EDITOR`, OPEN-M) is not given either: `@(shlex.split($EDITOR))` says it (decision 19). The order in which the commands of a pipeline start is not specified, so a runtime that starts them one by one, each connected to the previous, would also conform; the xonsh backend gives its whole pipeline to xonsh at once (decision 1). `Job` is not awaitable: the language waits implicitly, so code that runs commands is ordinary synchronous Python (the spec's `await job` was never built). Builtins (`cd`, `exit`, …), job control, history, the prompt and the error-raising options belong to the runtime and have no syntax.
 
 Why: each is a feature to add when someone needs it, compatible with the grammar; none changes what exists.
 
@@ -1480,15 +1474,11 @@ Why: bash's `shell_tty`; `$(bash -ic … |-e)` and decision 145's groups in such
 
 By: an agent, 2026-12-02.
 
-## 176. No capture or redirected group in a threaded function alias
+## 176. A destination per thread in a threaded function alias
 
-Inside a function alias that xonsh runs in its thread (a stage of a pipeline, `!(…)`, `&`: decision 137), a form that would swap descriptors 0–2 (decision 3: `$(…)`, `${ … }`, `![… |-o]`, `$[…]`, a redirected group or subshell, a list or function alias run as a group with redirections) is an error, raised before any swap, with the hint to run the alias alone: `$(NAME …) |$ …`. A command's own redirections (`echo x > f`) still work.
+Inside a function alias that runs in xonsh's thread (decision 137), a form that swaps descriptors 0–2 (decision 3: `$(…)`, `${ … }`, `![… |-o]`, `$[…]`, a redirected group) changes the thread's descriptors only: the commands it starts get them as `/dev/fd/N` redirections, and Python's `sys.stdout`/`sys.stderr` follow through xonsh's per-thread dispatchers. Python's `sys.stdin` and the terminal stay the process's.
 
-Options: (a) a destination per thread: xoxo's swaps through xonsh's per-thread `STDOUT_DISPATCHER`/`STDERR_DISPATCHER` and explicit descriptors for the commands it starts (137's (c)); stdin and the terminal stay process-wide; (b) as before: `$(…)` gives `''`, a redirection is ignored, and the process-wide swap races with the pipeline (its output sometimes on the terminal).
-
-Why: no reading of a process-wide swap from a thread is right; an error is one check, and the alias alone (on the main thread) does what was meant.
-
-By: an agent, 2026-12-02.
+Options: an error with the hint `$(NAME …) |$ …` (built until T36.8); the process-wide swap (it races with the pipeline). Why: the alias means the same in a pipeline as alone. By: an agent (2026-12-02; T36.8).
 
 ## 177. No echo while the prompt is computed
 
@@ -1623,3 +1613,9 @@ Options: xonsh's (the entry stays and is expanded at each read, which reads itse
 The docs and hints say what to write (`os.umask(0o22)`, `n = n + 1`), not that a feature "is Python's" or "belongs to Python". No decision rests on such a rule; each form refused stays refused, for its own entry's reason.
 
 Why: the PO's word, 2026-12-07: there is no rule that each thing has one way to be done. By: the PO.
+
+## 197. `<(L)` is a temp file
+
+`<(L)` in a U word runs `L` to completion (as `$(…)`, a subshell) with its stdout in a temp file, and stands for that file's path; the file is removed when the command that names it ends. A failed `L` raises as `$(…)` does, before the command runs. `>(…)` stays reserved.
+
+Options: bash's stream (a FIFO in the temp dir fed by a thread from a background `L`: concurrent, `L`'s status lost, more code); a refusal. Why: xoxo's failure rules need `L`'s status (decision 188); xonsh passes no descriptor to a child (E2). By: an agent (T36.10); the PO's question in STATUS.md.

@@ -1,10 +1,12 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-T34 and T35 closed; no unit open. Decisions 188–196.
-- T34.2 deviates from decision 188's text: the lists of a group are checked as the statement holding it is (`(false; echo in) || echo x` prints `in`, as bash); decision 188 amended. Accepted.
-- T34.3: a shown `A and B` checks its last operand before the display: `![true] and ![false]` raises without showing. A failure in a module-level block at the prompt is silent like a top-level one; only a function keeps its message. Accepted.
-- T34.4: tests use `sh -c 'exit 3' | …` (`exit` in a pipeline ends the shell). `set -ex` is only unit-tested: under `-c` the trace is the backlog's "`trace` outside a file".
-- T35.1 review: the documented rc lines failed (`source` in an `if` body needs `$ `), and the `mise` alias's other commands ignored a pipe and lost their status: fixed in the review. Checked at a real prompt with mise (a `cd` into a project sets its `[env]`).
-- T35.2: decision 195 is an agent's (splice the old entries, rather than an error).
+T36 open; T36.5–T36.10 planned 2026-12-08. Decisions 33, 115, 137, 176 (rewritten) and 197 (new) state their design ahead of the code (TASKS.md, T36's intro).
+- T36.5: `$(mise doctor | head)` captures the whole output too (not 10 lines). Cause: xonsh's threadable predictor refuses a command named by its path (`_MISE`), which then writes to the process's fd 1. A prototype of the fix passed the suite.
+- T36.6: `not` is P at the top level (checked); only `and`, `as`, `in`, `is`, `or` are wrong in the doc.
+- T36.9: the language reference already said "`&` ends a statement like `;` does"; decision 33 refused text after `&`. The task builds the reference's reading.
+- T36.7 (agent's choice): `interpreter/builtins/` with `alias`, `help`, `options` (`set` and `shopt`), `source`; xonsh's wrapped builtins stay in `runtime.xonsh_builtins` (decision 115).
+- T36.8 (agent's choice): per-thread descriptors, given to commands as `/dev/fd/N` and to `print` through xonsh's dispatchers (decision 176).
+- T36.10, PO: `<(L)` is planned as a temp file (decision 197: `L` ends before the command starts, its failure raises). Keep it, or bash's stream (a FIFO fed by a thread, `L`'s status lost)?
+- T36.11, PO: a completer per command: `project/notes/2026-12-08_custom-completers.md`. (a) `config.completers`, (b) xonsh's protocol, or (c) carapace specs only? Recommended: (a), with (c) documented.
 - Decision 185: `help` shows a builtin's section of `docs/builtin_unix_commands.md`, not its docstring. Keep it, or (a)?
 - `uv run` rewrites `uv.lock` here (global `exclude-newer`): not committed.
