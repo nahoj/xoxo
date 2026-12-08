@@ -1610,7 +1610,7 @@ Options: decision 57 (nothing, as `![…]`). Why: a job runs while the prompt is
 
 ## 193. General guideline: A known option that changes nothing is accepted
 
-A known option or capture flag that asks for what is already the defaut is accepted and does nothing: `$(… |-o)`, `![… |-O]`, `!(… |-oe)` (decision 192), `set -e` (decision 191). An unknown letter and `$(… |-O)` (no stream left: the form would have no value) stay errors.
+A known option or capture flag that asks for what is already the default is accepted and does nothing: `$(… |-o)`, `![… |-O]`, `!(… |-oe)` (decision 192), `set -e` (decision 191). An unknown letter and `$(… |-O)` (no stream left: the form would have no value) stay errors.
 
 Options: errors (built: they pointed at a probable mistake). Why: the PO's rule: a habit or a script from another shell, or a flag written to be explicit, is not a mistake. By: the PO, 2026-12-07 (the rule); an agent (`$(… |-O)` stays an error).
 

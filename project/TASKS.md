@@ -6,7 +6,7 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-T34 written (failures, `pipefail`, `set -e`, `!(…)` capture, options that change nothing, `which --help`). T35 written (mise, `$PATH = "$PATH"`, no "feature ownership" in the docs). The last closed unit, T33 (ancestor paths in `cd`, zsh in the bash page, `help`): `git show 33decfe:project/TASKS.md`.
+T34 done and reviewed (failures, `pipefail`, `set -e`, `!(…)` capture, options that change nothing, `which --help`): its review fixes are left. T35 done (mise, `$PATH = "$PATH"`, no "feature ownership" in the docs). The last closed unit, T33 (ancestor paths in `cd`, zsh in the bash page, `help`): `git show 33decfe:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -108,6 +108,13 @@ Examples:
 - **Do**: `compiler/lower.py`: what `_top_level` holds becomes every statement of the input outside `def`, `async def` and `class` bodies (the blocks of `if`, `for`, `while`, `with`, `try` and `match` included); `check_effect` stays off for them at the prompt.
 - **Docs**: `docs/language_reference.md` ("Display", "Statements without effect").
 - **Tests**: at the prompt: `if True: 2 ** 0.5` (shown), `for i in range(2): i` (0, 1), `if True: 1` (shown; in a script an error), `def f(): return 3` then `f()` (shown once, by the call), `class C: 4` (an error, as in a script), `for c in "ab": ![true]` (two `Result`s).
+
+### Review fixes
+
+- [ ] R1 A NameError on a command name at the prompt gets the `$ ` hint
+  - **What**: since T34.9, `if True: make`, `for f in l: ls -la`, `for f in l: wc -l @(f)` at the prompt print a bare `NameError: name 'make' is not defined` traceback; before, the compile error said `hint: prefix with `$ ` to run it as a command` (`bash_forms.COMMAND_HINT`). `interpreter/errors.py` (`report`) already adds a hint after a `NameError` (`extglob_hint`): add `COMMAND_HINT` there when the session is interactive and `exc.name` is a command (a builtin, an alias or on `$PATH`: reuse the lookup `notfound` or the highlighter uses; respect `tests/test_layers.py`). No hint for a name that is not a command.
+  - **Docs**: `docs/language_reference.md` ("Statements without effect"): one clause that at the prompt such a line fails with this hint.
+  - **Done when**: rows in `tests/e2e/test_repl.py` (REPL harness): `if True: make` and `for f in ["a"]: ls -la` give the traceback then the hint line; `if True: nosuchname_x` gives no hint.
 
 ## mise, `$PATH = "$PATH"`, no "feature ownership" in the docs (T35)
 

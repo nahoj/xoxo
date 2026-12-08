@@ -403,9 +403,9 @@ status = "mvp"
 domain = "failures"
 topic = "tuning"
 xonsh = "`$XONSH_SUBPROC_RAISE_ERROR`, `$XONSH_SUBPROC_CMD_RAISE_ERROR`"
-xoxo = "no option: a dropped failure always raises (decision 188); xoxo pins xonsh's own to off"
+xoxo = "no option: a dropped failure always raises; xoxo pins xonsh's own to off"
 reasons = ["runtime"]
-decisions = []
+decisions = [188]
 status = "mvp"
 
 [[row]]

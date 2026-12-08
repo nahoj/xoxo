@@ -92,7 +92,7 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 | script exit status after a failure | 1 | the failed command's status | bash | #49 |
 | killed by signal n | status `-n` | `128 + n` (bash) | bash | #24 |
 | command not found | status 1; xonsh's message, suggestions, and the system's `command-not-found` | status 127 and one line `xoxo: NAME: command not found` (bash), written where the command's `2>` goes, plus one `hint:` line for a Python name (`x \|> len`) and for `export`, `unset`, `history`, `type` | bash, robustness | #18 #70 #73 |
-| tuning | `$XONSH_SUBPROC_RAISE_ERROR`, `$XONSH_SUBPROC_CMD_RAISE_ERROR` | no option: a dropped failure always raises (decision 188); xoxo pins xonsh's own to off | runtime |  |
+| tuning | `$XONSH_SUBPROC_RAISE_ERROR`, `$XONSH_SUBPROC_CMD_RAISE_ERROR` | no option: a dropped failure always raises; xoxo pins xonsh's own to off | runtime | #188 |
 
 
 ## 5. Words and strings (U side)
