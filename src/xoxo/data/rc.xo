@@ -123,3 +123,7 @@ config.highlight = True
 # and `@.lastcmd` (the last Result) work as in xonsh. A line may start with `@.`.
 # @.env["EDITOR"] = "vi"
 # @.env["XDG_DATA_DIRS"] = @.imp.os.pathsep.join(["/usr/share", "/usr/local/share"])
+
+# --- Tool inits ---------------------------------------------------------------------
+# Mise
+#source @(@.imp.sysconfig.get_path("purelib"))/xoxo/data/mise.xo
