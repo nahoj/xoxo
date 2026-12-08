@@ -1,0 +1,55 @@
+tests/syntax/test_parser.py
+  s_7f0277035b32ab::t_879598437b9db2 601
+project/architecture/decisions.md
+  s_7f0277035b32ab::t_879598437b9db2 1628-1633
+src/xoxo/syntax/scan_u.py
+  s_7f0277035b32ab::t_dd6328df84d258 469
+tests/syntax/test_arithmetic_group.py
+  s_7f0277035b32ab::t_dd6328df84d258 11
+docs/language_reference.md
+  s_7f0277035b32ab::t_6c6497e2b51113 348,389,416,424
+tests/e2e/test_scripts.py
+  s_7f0277035b32ab::t_dd6328df84d258 210,218
+tests/e2e/test_pty.py
+  s_7f0277035b32ab::t_dd6328df84d258 282
+docs/differences_from_xonsh.g.md
+  s_7f0277035b32ab::t_879598437b9db2 120,195
+docs/differences_from_bash.md
+  s_7f0277035b32ab::t_879598437b9db2 28,30
+tests/e2e/README.md
+  s_7f0277035b32ab::t_dd6328df84d258 83
+docs/builtin_unix_commands.md
+  s_7f0277035b32ab::t_6c6497e2b51113 73,223,242,250,256-257,259-260
+src/xoxo/runtime/notfound.py
+  s_7f0277035b32ab::t_dd6328df84d258 20-22,80
+docs/differences_from_xonsh.toml
+  s_7f0277035b32ab::t_6c6497e2b51113 1029,1069
+src/xoxo/syntax/scan_ops.py
+  s_7f0277035b32ab::t_dd6328df84d258 186
+tests/runtime/test_notfound.py
+  s_7f0277035b32ab::t_dd6328df84d258 11,36-39
+docs/differences_from_xonsh.g.html
+  s_7f0277035b32ab::t_879598437b9db2 73
+src/xoxo/runtime/conditional.py
+  s_7f0277035b32ab::t_dd6328df84d258 54
+project/STATUS.md
+  s_7f0277035b32ab::t_7bdd1869853793 3-5
+project/TASKS.md
+  s_7f0277035b32ab::t_6a4196c6a11570 127
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b7f2b48c8c0531cb59c36f83f01361dd1edd22de",
+  "prompts": {},
+  "sessions": {
+    "s_7f0277035b32ab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e8f572c9-5a2a-4ff1-a707-0a7f9735bbcc",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
