@@ -1,0 +1,44 @@
+docs/differences_from_xonsh.g.md
+  s_82189d301ad9b3::t_30ebf9ed7618d2 187
+docs/differences_from_xonsh.g.html
+  s_82189d301ad9b3::t_30ebf9ed7618d2 73
+docs/differences_from_xonsh.toml
+  s_82189d301ad9b3::t_30ebf9ed7618d2 974
+project/STATUS.md
+  s_82189d301ad9b3::t_35d48a60f55d71 3
+src/xoxo/runtime/xonsh_aliases.py
+  s_82189d301ad9b3::t_dccadd72838abf 9-11,14,31
+  s_82189d301ad9b3::t_f22fec895e45d8 141-161,188
+src/xoxo/runtime/pipeline.py
+  s_82189d301ad9b3::t_dccadd72838abf 9,15,78-108,172-173
+src/xoxo/runtime/streams.py
+  s_82189d301ad9b3::t_f22fec895e45d8 109-110
+src/xoxo/runtime/aliases.py
+  s_82189d301ad9b3::t_dccadd72838abf 42
+  s_82189d301ad9b3::t_f22fec895e45d8 10,24,43-57
+docs/language_reference.md
+  s_82189d301ad9b3::t_30ebf9ed7618d2 534
+tests/cases/aliases.xo
+  s_82189d301ad9b3::t_0a9be1a6d282d3 251-282,284,286,288-311
+  s_82189d301ad9b3::t_0f29989e283528 283,285,287
+project/ARCHITECTURE.md
+  s_82189d301ad9b3::t_30ebf9ed7618d2 91
+project/TASKS.md
+  s_82189d301ad9b3::t_35d48a60f55d71 66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "66adbef85cffa8622918c80a7d94f345eb1b9e93",
+  "prompts": {},
+  "sessions": {
+    "s_82189d301ad9b3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ea28c120-ef46-4bf5-b1be-6cfc3295dc0f",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
