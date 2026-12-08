@@ -6,13 +6,13 @@ Nothing here says what a form means; ``semantics`` does.
 
 import os
 import shlex
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
-from xoxo.runtime.aliases import Group, resolve
+from xoxo.runtime.aliases import THREADED, Group, resolve
 from xoxo.runtime.backend import Proc
 from xoxo.runtime.convert import to_stdin_bytes
 from xoxo.runtime.notfound import not_found_message
@@ -73,6 +73,37 @@ def _wire(
             added.append(Redirect(2, "a", str(err)))
         wired.append(replace(cmd, redirects=(*cmd.redirects, *added)))
     return wired
+
+
+def _inherit(
+    cmds: Sequence[Command],
+    joins: Sequence[Literal["|", "|&"]],
+    fds: Mapping[int, int],
+) -> list[Command]:
+    """The commands with the streams of the function alias thread that starts them.
+
+    Descriptors 0-2 are the process's; the stage's are elsewhere (``Threaded.fds``),
+    and a command follows them only when xonsh's predictor captures it. So each
+    command is given `/dev/fd/N` redirections (paths, not ints: ARCHITECTURE.md,
+    Experiments, E2): stdin for the first, stdout for the last, stderr for each whose
+    stderr is not in the pipe; never for an fd that it redirects already (xonsh
+    refuses two redirections of one fd).
+    """
+    last = len(cmds) - 1
+    result: list[Command] = []
+    for index, cmd in enumerate(cmds):
+        own = {r.fd for r in cmd.redirects}
+        piped_err = index < last and joins[index] == "|&"
+        added = [
+            Redirect(fd, "r" if fd == 0 else "a", f"/dev/fd/{n}")
+            for fd, n in fds.items()
+            if fd not in own
+            and (fd != 0 or index == 0)
+            and (fd != 1 or index == last)
+            and (fd != 2 or not piped_err)
+        ]
+        result.append(replace(cmd, redirects=(*added, *cmd.redirects)))
+    return result
 
 
 def stderr_file(cmd: Command) -> tuple[str, str] | None:
@@ -138,6 +169,8 @@ class Plan:
                 for c in cmds
             ]
             self.wired = _wire(with_files, joins, stdin_file, self.out, self.err)
+            if (threaded := THREADED.get()) is not None and threaded.fds:
+                self.wired = _inherit(self.wired, joins, threaded.fds)
         except BaseException:
             self.files.discard()
             raise

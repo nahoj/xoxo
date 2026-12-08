@@ -63,7 +63,7 @@ The PO's wishes of 2026-12-08. Independent tasks, except that T36.8 comes after 
 - **Citations**: for a deleted entry, rewrite or drop each "decision N" in code, tests, docs and skills (`rg 'decisions? [0-9]+'`, about 210 today); `project/notes/` is left as it is.
 - **Check**: no citation of a deleted number is left; the PO reads the result as one commit.
 
-### [ ] T36.5 Commands inside a function-alias stage get the stage's streams
+### [x] T36.5 Commands inside a function-alias stage get the stage's streams
 
 - **Concern**: with `mise.xo` loaded, `mise doctor | head` prints the whole output, and `$(mise doctor | head)` captures it all (the PO saw 10 lines; under `xoxo -c` it is the whole output too). The `mise` alias runs `![@(_MISE) …]` with `_MISE` an absolute path. In a function alias that runs in xonsh's thread, a command follows the stage's stdout only when xonsh's threadable predictor captures it (xonsh pipes its output to the thread's `sys.stdout`); the predictor says no for a path (`/usr/bin/seq`, `$(which mise)`), for `less` and the like, and the command then writes to the process's fd 1. Its stdin is never the stage's: `echo hi | c | tr a-z A-Z`, where `c` runs `$ cat`, prints nothing. Programs the predictor accepts get a pty, so `test -t 1` is true inside `f | cat`. Decision 137 now says what to build; the docs already claim "the commands it runs write to the stage's streams".
 - **Do** (one session; a prototype passed the whole suite, so nothing else should move):

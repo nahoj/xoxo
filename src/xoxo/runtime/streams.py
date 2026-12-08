@@ -106,7 +106,8 @@ def destination(redirects: Sequence[Redirect]) -> Iterator[None]:
     function alias that runs in xonsh's thread a swap is an ``AliasError`` (decision
     176): the descriptors are the process's, not the thread's.
     """
-    if redirects and (name := THREADED.get()) is not None:
+    if redirects and (threaded := THREADED.get()) is not None:
+        name = threaded.name
         raise AliasError(
             f"{name} runs in a thread (a stage of a pipeline, `!(…)` or `&`): "
             "it cannot capture or redirect a group\n"

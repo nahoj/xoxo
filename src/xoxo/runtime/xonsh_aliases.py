@@ -6,8 +6,12 @@ A string is compiled as xoxo U when it is set; xoxo resolves text aliases itself
 (``runtime.aliases.resolve``), so xonsh never sees one in a command it starts.
 """
 
+import fcntl
+import io
+import os
 import re
 import shlex
+import stat
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, TextIO
@@ -24,6 +28,7 @@ from xoxo.runtime.aliases import (
     THREADED,
     FunctionAlias,
     TextAlias,
+    Threaded,
     Unaliased,
     word_alias,
 )
@@ -133,6 +138,27 @@ def _caller(
     return call
 
 
+def _stage_fds(stdin: Any, stdout: Any, stderr: Any) -> dict[int, int]:
+    """The descriptors that stand for 0, 1 and 2 in the stage: those of its streams
+    that are not the process's own."""
+    fds: dict[int, int] = {}
+    for fd, stream in enumerate((stdin, stdout, stderr)):
+        if stream is None:
+            continue
+        try:
+            n = stream.fileno()
+        except (OSError, ValueError, AttributeError, io.UnsupportedOperation):
+            continue
+        if n == fd:
+            continue
+        if fd > 0 and stat.S_ISREG(os.fstat(n).st_mode):
+            # The commands open it again in append mode (`/dev/fd/N`): without the
+            # flag the function's own writes would overwrite theirs (`f 2> log | cat`).
+            fcntl.fcntl(n, fcntl.F_SETFL, fcntl.fcntl(n, fcntl.F_GETFL) | os.O_APPEND)
+        fds[fd] = n
+    return fds
+
+
 class _Guarded(FuncAlias):  # type: ignore[misc]
     """A user's function alias as xonsh's thread runs it: an exception is reported
     on the stage's stderr in xoxo's words (``report``), not by xonsh's `Exception in
@@ -159,7 +185,7 @@ class _Guarded(FuncAlias):  # type: ignore[misc]
         # This thread starts with no running alias: say which one runs, so that its own
         # name inside it is no alias (as on the main thread).
         token = RUNNING.set(RUNNING.get() | {self.name})
-        threaded = THREADED.set(self.name)
+        threaded = THREADED.set(Threaded(self.name, _stage_fds(stdin, stdout, stderr)))
         try:
             return super().__call__(
                 args,

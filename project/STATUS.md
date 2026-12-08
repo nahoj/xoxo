@@ -1,9 +1,8 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-T36 open (T36.1–T36.3 done); T36.5–T36.10 planned 2026-12-08. Decisions 33, 115, 137, 176 (rewritten) and 197 (new) state their design ahead of the code (TASKS.md, T36's intro).
+T36 open (T36.1–T36.3, T36.5 done); T36.5–T36.10 planned 2026-12-08. Decisions 33, 115, 137, 176 (rewritten) and 197 (new) state their design ahead of the code (TASKS.md, T36's intro).
 - T36.2 (agent's choice): the prefill for a lone `@name` is `$ @(name)`, not `$ @name` as the task says: the first word of a statement stays literal (decorators), so `$ @name` runs a command named `@name`. A lone `$NAME` or `@name` is read as complete on Enter (`repl/keys.py`), displayed as `@ …` (`repl/loop.py`, `syntax.lone_value`).
 - T36.3 (agent's choice): only the string-prefix hint (`f"…"`, `p"…"`, `g"…"` glued in a word) was ambiguous; it now also gives the text reading (`'f'"…"`). The other hints were left: one reading, or both already (`at_name_hint`, parser's `$ @(x)` / `@ x`).
-- T36.5: `$(mise doctor | head)` captures the whole output too (not 10 lines). Cause: xonsh's threadable predictor refuses a command named by its path (`_MISE`), which then writes to the process's fd 1. A prototype of the fix passed the suite.
 - T36.6: `not` is P at the top level (checked); only `and`, `as`, `in`, `is`, `or` are wrong in the doc.
 - T36.9: the language reference already said "`&` ends a statement like `;` does"; decision 33 refused text after `&`. The task builds the reference's reading.
 - T36.7 (agent's choice): `interpreter/builtins/` with `alias`, `help`, `options` (`set` and `shopt`), `source`; xonsh's wrapped builtins stay in `runtime.xonsh_builtins` (decision 115).

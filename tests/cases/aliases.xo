@@ -248,6 +248,67 @@ aliases["g"] = g
 @ $(g) |$ tr a-z A-Z
 #> GOT 'HI'
 
+# the commands of a function alias in a pipeline get the stage's streams (decision 137)
+
+import shutil
+def f(args): $ @(shutil.which("seq")) 5
+aliases["f"] = f
+f | head -2
+#> 1
+#> 2
+
+import shutil
+def f(args): $ @(shutil.which("seq")) 5
+aliases["f"] = f
+x = $(f | head -2)
+@ print(repr(x))
+#> '1\n2'
+
+def c(args): $ cat
+aliases["c"] = c
+echo hi | c | tr a-z A-Z
+#> HI
+
+def c(args): $ cat
+aliases["c"] = c
+printf '1\n2\n' | c | tr 1 X
+#> X
+#> 2
+
+def t(args): $ sh -c 'test -t 1 && echo tty || echo pipe'
+aliases["t"] = t
+t | cat
+#> pipe
+
+import sys
+def o(args):
+    print("a", file=sys.stderr, flush=True)
+    $ sh -c 'echo b >&2'
+    print("c", file=sys.stderr, flush=True)
+aliases["o"] = o
+o 2> log | cat
+cat log
+#> a
+#> b
+#> c
+
+def e(args): $ sh -c 'echo e >&2' 2>&1
+aliases["e"] = e
+e 2>/dev/null | tr a-z A-Z
+#> E
+
+def w(args): $ echo x > o
+aliases["w"] = w
+w | cat
+cat o
+#> x
+
+import shutil
+def f(args): $ @(shutil.which("seq")) @(args[0])
+aliases["f"] = f
+@ print(repr(!(f 3).wait().out))
+#> '1\n2\n3\n'
+
 # function aliases
 
 # the commands it runs follow its redirections

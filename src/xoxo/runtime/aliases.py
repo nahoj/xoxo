@@ -7,7 +7,7 @@ way bash reads an alias, before the backend sees the pipeline.
 
 import shlex
 import sys
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -21,6 +21,7 @@ __all__ = [
     "FunctionAlias",
     "Group",
     "TextAlias",
+    "Threaded",
     "Unaliased",
     "builtin_alias",
     "quoted",
@@ -38,10 +39,22 @@ RUNNING: ContextVar[frozenset[str]] = ContextVar(
     "xoxo_running_aliases", default=frozenset()
 )
 
-# The name of the function alias that runs in xonsh's thread (a stage of a pipeline,
-# `!(…)`, `&`: decision 137), None elsewhere. Descriptors 0-2 are process-wide, so no
-# swap may happen there (decision 176).
-THREADED: ContextVar[str | None] = ContextVar("xoxo_threaded_alias", default=None)
+
+@dataclass(frozen=True, slots=True)
+class Threaded:
+    """A function alias that runs in xonsh's thread: its ``name``, and ``fds``, the
+    descriptors that stand for 0, 1 and 2 in this thread (an fd absent is the
+    process's own)."""
+
+    name: str
+    fds: Mapping[int, int] = field(default_factory=dict)
+
+
+# Set while a function alias runs in xonsh's thread (a stage of a pipeline, `!(…)`,
+# `&`: decision 137), None elsewhere. Descriptors 0-2 are process-wide, so no swap
+# may happen there; the commands it starts are given the thread's as `/dev/fd/N`
+# redirections (decision 176).
+THREADED: ContextVar[Threaded | None] = ContextVar("xoxo_threaded_alias", default=None)
 
 
 class AliasError(ExpansionError):
