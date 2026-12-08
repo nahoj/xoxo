@@ -72,6 +72,9 @@ def test_wcmatch_reads_the_same_classes(pattern: str, expected: list[str]) -> No
         assert not sets, translated
 
 
+# The checks for glob expansion across layers in this file rely on wcmatch's internal
+# regex output, and a new major version could change it.
+# When bumping wcmatch, check the changelog vs. the compat rows.
 def test_the_pinned_version() -> None:
     from wcmatch import __meta__
 
