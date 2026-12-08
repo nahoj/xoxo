@@ -1,0 +1,74 @@
+tests/completion/contexts.py
+  s_82189d301ad9b3::t_fa492d5850728d 316-320
+tests/syntax/test_scanner_words.py
+  s_82189d301ad9b3::t_08c61b2d8545d2 324,340,364-367
+  s_82189d301ad9b3::t_ce18dac83587b6 295-323,325-326,335-339,341-363,368-378,380
+  s_82189d301ad9b3::t_c12de49a64713a 379
+  s_82189d301ad9b3::t_e61ed3b67e9a6f 381-382
+tests/syntax/test_parser.py
+  s_82189d301ad9b3::t_c12de49a64713a 898
+src/xoxo/syntax/tokens.py
+  s_82189d301ad9b3::t_10ccf4f035260c 266
+docs/language_reference.md
+  s_82189d301ad9b3::t_31a5725ee60e5f 384,392-404
+docs/differences_from_xonsh.toml
+  s_82189d301ad9b3::t_8043e7473afe55 118,507-508
+tests/e2e/test_osh_rows.py
+  s_82189d301ad9b3::t_74383f74548d28 54-57
+tests/cases/commands.xo
+  s_82189d301ad9b3::t_cc96ba0d16c142 256-270,273,275,296-307
+  s_82189d301ad9b3::t_5a8ef74a1b991b 271-272,274
+docs/differences_from_xonsh.g.html
+  s_82189d301ad9b3::t_8043e7473afe55 73
+src/xoxo/compiler/bash_forms.py
+  s_82189d301ad9b3::t_a0b7cf234a53ff 542
+  s_82189d301ad9b3::t_b5f6678b66beb8 536-541,543-544
+docs/language_tour.md
+  s_82189d301ad9b3::t_8043e7473afe55 69-70
+  s_82189d301ad9b3::t_151d391c8118a6 64
+tests/compiler/test_bash_forms.py
+  s_82189d301ad9b3::t_74383f74548d28 6,237-250,252
+  s_82189d301ad9b3::t_a0f66cfff2408a 251
+  s_82189d301ad9b3::t_71705e7f540706 253-254
+tests/completion/test_properties.py
+  s_82189d301ad9b3::t_fa492d5850728d 67-69,73-76
+src/xoxo/syntax/scan_p.py
+  s_82189d301ad9b3::t_10ccf4f035260c 11,283-284
+docs/differences_from_xonsh.g.md
+  s_82189d301ad9b3::t_8043e7473afe55 46,110
+src/xoxo/syntax/scan_u.py
+  s_82189d301ad9b3::t_10ccf4f035260c 5,131-133
+src/xoxo/interpreter/errors.py
+  s_82189d301ad9b3::t_6899f5737203df 76-77
+  s_82189d301ad9b3::t_b5f6678b66beb8 18
+tests/compiler/test_file_shadow.py
+  s_82189d301ad9b3::t_f93af8673fa61b 151-155,159
+  s_82189d301ad9b3::t_5776024da7416a 156-158,160-166
+src/xoxo/syntax/scan_atname.py
+  s_82189d301ad9b3::t_4fa7a6280133d0 1-51,53-54,57-60,63-152,154-156
+  s_82189d301ad9b3::t_c12de49a64713a 61-62
+  s_82189d301ad9b3::t_10ccf4f035260c 55-56
+  s_82189d301ad9b3::t_116e99c3787a63 52,153
+project/STATUS.md
+  s_82189d301ad9b3::t_db19df1709a1ca 3,13
+project/TASKS.md
+  s_82189d301ad9b3::t_88e6c7e97a7044 34
+project/architecture/decisions.md
+  s_82189d301ad9b3::t_582728ca9fe785 1622-1627
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3ad8688fd5f215dfb5bab425fa130b40ca976f73",
+  "prompts": {},
+  "sessions": {
+    "s_82189d301ad9b3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ea28c120-ef46-4bf5-b1be-6cfc3295dc0f",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
