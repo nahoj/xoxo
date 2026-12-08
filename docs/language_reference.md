@@ -303,11 +303,12 @@ In a U word, `$(L)` gives the same value, converted to arguments, and `@(X)` is 
 
 ### Background
 
-`&` ends a statement like `;` does. The statement is then evaluated as a whole in the background and must end in a U stage. To keep the job as a value, use `!(p)`: `j = !(make)`, then `j.wait()` gives its `Result`. `&` inside `$(…)`, `![…]` or `!(…)` is an error.
+`&` ends a statement like `;` does. The statement is then evaluated as a whole in the background and must end in a U stage. To keep the job as a value, use `!(p)`: `j = !(make)`, then `j.wait()` gives its `Result`. `&` inside `$(…)`, `![…]` or `!(…)` is an error. A redirection with no target before `&` (`make 2> &1`) is the error of the redirection, with the hint `2>&1`.
 
 A `Job` is not a `Result`: its truth value and the `Result` attributes (`.returncode`, `.out`, …) are errors whose hint is `.wait()` or `![…]`, so that no wait is hidden in an attribute access. `.pid` is the pid of the pipeline's last process, as bash's `$!`, or `None` when it has none of its own (a callable alias runs inside the shell).
 
     sleep 30 &                # the shell says when it ends
+    sleep 30 & echo started   # then echo runs at once
     j = !(make)               # a Job
     @ j.wait()                # a Result, once make has ended
     print(j.returncode)       # error: use `.wait().returncode`, or `![…]` to run and wait

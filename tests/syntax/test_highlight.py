@@ -22,6 +22,7 @@ ROWS = [
     # command position: the first word, after `|`, `&&`, `||`, `;`, `&`
     ("ls -la | grep py", "u.command[ls] u.word[-la] u.operator[|] u.command[grep] u.word[py]"),
     ("a && b || c; d &", "u.command[a] u.operator[&&] u.command[b] u.operator[||] u.command[c] u.operator[;] u.command[d] u.operator[&]"),
+    ("a & b", "u.command[a] u.operator[&] u.command[b]"),
     ("a |& b", "u.command[a] u.operator[|&] u.command[b]"),
     # `NAME=value` prefixes are skipped
     ("FOO=1 make -j4", "u.assign[FOO=] u.word[1] u.command[make] u.word[-j4]"),

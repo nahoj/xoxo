@@ -117,7 +117,7 @@ The PO's wishes of 2026-12-08. Independent tasks, except that T36.8 comes after 
   - `tests/runtime/test_destination.py`: the thread path with a `Threaded` whose `point` records its calls: the order of `2>&1 > f` (fd 2 keeps the old fd 1), `w` truncates and appends, descriptors closed and `THREADED` restored after an exception, `RedirectError` for a missing directory, the process's descriptors untouched (`os.fstat(1)` before and after).
 - **Done**: the rows pass; no `runs in a thread` message is left in `src/`.
 
-### [ ] T36.9 `L1 & L2`
+### [x] T36.9 `L1 & L2`
 
 - **Concern**: `sleep 30 & echo started` is an error ("`&` must end the command"); `sleep 30 &; echo started` works. The language reference already says "`&` ends a statement like `;` does"; decision 33 refused text after `&` to catch the typo `make 2> &1`, which a redirection with no target catches already (`make 2>` is "`2>` needs a target"). Decision 33 is rewritten: sound, built.
 - **Do** (one session):

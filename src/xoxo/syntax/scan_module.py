@@ -47,6 +47,8 @@ def scan_module(state: ScanState, frame: ModuleFrame) -> None:
         state.emit(Tok.CONT, pos, pos + 2, state.line_default, "\\")
     elif char == "&":
         state.emit(Tok.AMP, pos, pos + 1, state.line_default)
+        state.line_default = state.statement_mode  # as after `;`
+        state.after_stmt = (Tok.AMP, "")
     elif char == "#":
         state.emit(Tok.COMMENT, pos, state.line_end(pos), state.line_default)
     elif char == ")":

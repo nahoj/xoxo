@@ -179,6 +179,7 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("4", f"fo{CURSOR}", name("fo", start=True)),
     ("6", f"os.pa{CURSOR}", name("os.pa", start=True)),  # a command until the `(`
     ("53", f"ls; c{CURSOR}", name("c", start=True)),
+    ("-", f"sleep 1 & ec{CURSOR}", name("ec", start=True)),
     ("9", f"git ch{CURSOR}", arg("git", "ch", prefix="ch")),
     ("9", f"git {CURSOR}", arg("git", "")),
     ("9", f"git commit -m {CURSOR}", arg("git", "commit", "-m", "")),

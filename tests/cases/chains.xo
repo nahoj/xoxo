@@ -11,6 +11,24 @@ a; b
 O.check(O.run([O.cmd(['a'])]))
 O.check(O.run([O.cmd(['b'])]))
 
+# `&` ends a statement as `;` does (T36.9)
+sleep 1 & echo b
+#=
+O.start([O.cmd(['sleep', '1'])], announce=True)
+O.check(O.run([O.cmd(['echo', 'b'])]))
+
+if 1:
+    $ true & echo b
+#=
+if 1:
+    O.start([O.cmd(['true'])], announce=True)
+    O.check(O.run([O.cmd(['echo', 'b'])]))
+
+true & x = 1
+#=
+O.start([O.cmd(['true'])], announce=True)
+x = 1
+
 a
 b c
 #=
@@ -144,3 +162,7 @@ except Exception as e: print(type(e).__name__)
 # arrow lambdas are not built
 print((x => x + 1)(2))
 #? 1
+
+# `&` ends a statement: the next one runs at once
+true & echo b
+#> b

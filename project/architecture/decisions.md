@@ -264,7 +264,7 @@ Refs: review G8; `../../docs/language_tour.md`. By: an agent.
 
 `&` ends a statement as `;` does, so `L1 & L2` runs `L1` in the background and then `L2` (bash). The typo `make 2> &1` stays an error: a redirection with no target, whose hint is `2>&1` without spaces.
 
-Options: an error for any text after `&` (built until T36.9). Why: the PO's wish (2026-12-08); a U `&` has no other reading, and the typo is caught by the missing target. By: the PO, T36.9.
+Options: an error for any text after `&`. Why: the PO's wish (2026-12-08); a U `&` has no other reading, and the typo is caught by the missing target. By: the PO, T36.9.
 
 ## 34. `@(x)` alone at top level
 

@@ -162,7 +162,7 @@ STATUS_TABLE = [
     ("make -j8 2> ", X),
     ("a, b = 1, 2", X),
     ("{a; }", X),  # `{a` leaves a `{` open at the `;`
-    ("ls &1", X),
+    ("ls 2> &1", X),
     ("x = 1 && y", X),
     ("if x:\n    echo $", X),
     ("a &> ) 'x", X),

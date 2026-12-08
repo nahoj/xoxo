@@ -286,17 +286,23 @@ def _ampersand(state: ScanState, frame: UListFrame, pos: int) -> None:
             if frame.opener in BRACE_OPENERS
             else AFTER_AMPERSAND
         )
-        bad = bool(rest) and not rest.startswith(ends)
-        if bad:
-            frame.redir_pending = False  # the error below says what `2> &1` meant
+        # Text after `&` ends the statement as at `;`, except in a form (decision 33).
+        inside_form = frame.delimited or state.form_below() is not None
+        text_follows = bool(rest) and not rest.startswith(ends)
+        if frame.redir_pending and text_follows:
+            # `make 2> &1`: the operator's own message, with the hint
+            frame.redir_pending = False
+            token = state.tokens[-1]
+            state.error_at(
+                token.start,
+                token.end,
+                f"`{token.value}` needs a target",
+                "`2>&1` is written without spaces",
+            )
+        bad = inside_form and text_follows
         ends_command(state, frame)
         if bad:
-            state.error(
-                pos,
-                pos + 1,
-                "`&` must end the command",
-                "`2>&1` is written without spaces; `&&` joins commands",
-            )
+            state.error(pos, pos + 1, "`&` must end the command", "`&&` joins commands")
         elif frame.delimited:
             emit_u(state, frame, Tok.AMP, pos, pos + 1)
         else:

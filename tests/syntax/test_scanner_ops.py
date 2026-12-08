@@ -23,6 +23,7 @@ OPERATORS = [
     ("a &", f"{S} W_TEXT[a] AMP[&]"),
     ("a & # note", f"{S} W_TEXT[a] AMP[&] COMMENT[# note]"),
     ("a &; b", f"{S} W_TEXT[a] AMP[&] SEMI[;] {S} W_TEXT[b]"),
+    ("a & b", f"{S} W_TEXT[a] AMP[&] {S} W_TEXT[b]"),
     ("a &\nb", f"{S} W_TEXT[a] AMP[&] NEWLINE[\\n] {S} W_TEXT[b]"),
     ("(a &)", f"{S} GROUP_OPEN[(] W_TEXT[a] AMP[&] CLOSE[)]"),
 ]  # fmt: skip
@@ -116,14 +117,20 @@ def test_redirections(text: str, expected: str) -> None:
     assert show(text) == expected
 
 
-# A `&` that is followed by text in a list is an error (review P5).
-def test_ampersand_followed_by_text_is_an_error() -> None:
-    result = scanned("make 2> &1")
-    assert show("make 2> &1").startswith(f"{S} W_TEXT[make] REDIR[2>] ERROR[&]")
-    assert (
-        result.diagnostics[0].hint
-        == "`2>&1` is written without spaces; `&&` joins commands"
-    )
+# A redirection with no target followed by `&`: the typo `2> &1` (decision 33).
+@pytest.mark.parametrize(
+    "text", ["make 2> &1", "echo a >& f", "echo a 2>& 1", "make 2> &1 | cat"]
+)
+def test_a_redirection_with_no_target_before_ampersand(text: str) -> None:
+    diagnostic = scanned(text).diagnostics[0]
+    assert diagnostic.message.endswith("needs a target")
+    assert diagnostic.hint == "`2>&1` is written without spaces"
+
+
+# Text after a `&` inside a form is an error (decision 33).
+@pytest.mark.parametrize("text", ["$(a & b)", "![a & b]", "(a & b)", "{ a & b; }"])
+def test_ampersand_followed_by_text_in_a_form_is_an_error(text: str) -> None:
+    assert scanned(text).diagnostics[0].message == "`&` must end the command"
 
 
 # --- a `>`, `2>` or `&>` with no target is an error (no target-less captures) -------

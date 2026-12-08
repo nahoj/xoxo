@@ -291,6 +291,11 @@ class _Parser:
                     continue
                 case Tok.STMT_U:
                     pieces.hole(self._statement())
+                    if (
+                        self.tokens[self.i - 1].kind is Tok.AMP
+                        and self._starts_statement()
+                    ):
+                        pieces.text(self.tokens[self.i - 1].end, "; ")  # `a & b`
                     continue
                 case Tok.OPEN_U:
                     pieces.hole(self._open_form())
@@ -423,6 +428,11 @@ class _Parser:
             "`&` can only end a Unix pipeline",
             "in Python text it is the bitwise and, which needs an operand",
         )
+
+    def _starts_statement(self) -> bool:
+        """Whether a statement starts at the current token."""
+        token = self._peek()
+        return token is not None and token.kind in (Tok.STMT_U, Tok.STMT_P)
 
     def _blank_since(self, first: int) -> bool:
         """Whether the tokens read since index ``first`` hold no code: a region made of
@@ -1138,6 +1148,11 @@ class _Pieces:
         """A clause line's indentation at ``reindent.span``, in place of its text."""
         self.drop(reindent.span.start, reindent.span.end)
         self._pieces.append(reindent)
+
+    def text(self, at: int, text: str) -> None:
+        """Text the source does not hold, at ``at``, after a hole that ends there."""
+        self._cut(at)
+        self._pieces.append(Text(Span(at, at), text))
 
     def drop(self, start: int, end: int) -> None:
         """The text from ``start`` to ``end`` is not part of the region."""

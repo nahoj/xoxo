@@ -236,6 +236,11 @@ AFTER_SEMICOLON = [
     ("if a:\n    $ make; echo done", Mode.U, "STMT_P STMT_U OPEN_U STMT_U"),
     ("@ x = 3; ls\nls", Mode.U, "STMT_P OPEN_P STMT_P STMT_U"),  # a line end resets
     ("  ls; ls", Mode.U, "STMT_P STMT_P"),
+    # `&` ends a statement as `;` does (T36.9)
+    ("ls & cd src", Mode.U, "STMT_U STMT_U"),
+    ("ls & x = 1", Mode.U, "STMT_U STMT_P"),
+    ("ls & x = 1; ls", Mode.U, "STMT_U STMT_P STMT_P"),
+    ("if a:\n    $ make & echo done", Mode.U, "STMT_P STMT_U OPEN_U STMT_U"),
 ]
 
 

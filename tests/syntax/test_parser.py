@@ -158,6 +158,18 @@ ERRORS = [
     ("(a) &", "`&` can only follow one pipeline of commands", (4, 5)),
     ("(a &)", "`&` is not allowed inside `(…)`", (3, 4)),
     ("(a) &>", "`&>` needs a target", (4, 6)),
+    # `L1 & L2` (T36.9): the typo, a second `&`, a list before `&`, a form
+    ("make 2> &1", "`2>` needs a target", (5, 7)),
+    ("echo a >& f", "`>` needs a target", (7, 8)),
+    ("echo a 2>& 1", "`2>` needs a target", (7, 9)),
+    ("echo a & & echo b", "`&` can only end a Unix pipeline", (9, 10)),
+    (
+        "echo a && sleep 1 & echo b",
+        "`&` can only follow one pipeline of commands",
+        (18, 19),
+    ),
+    ("$(sleep 1 & echo b)", "`&` must end the command", (10, 11)),
+    ("echo a &&& echo b", "missing command after `&&`", (7, 9)),
     ("(a;; b)", "empty statement", (3, 4)),
     ("(; a)", "empty statement", (1, 2)),
     # a redirection alone has nothing to apply to
