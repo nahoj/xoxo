@@ -75,4 +75,4 @@ def test_wcmatch_reads_the_same_classes(pattern: str, expected: list[str]) -> No
 def test_the_pinned_version() -> None:
     from wcmatch import __meta__
 
-    assert (12, 0) <= __meta__.__version_info__[:2] < (13, 0)
+    assert (13, 0) <= __meta__.__version_info__[:2] < (14, 0)
