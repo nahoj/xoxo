@@ -270,6 +270,7 @@ class Status:
 # flags).
 Streams = frozenset[Literal["out", "err"]]
 STDOUT: Streams = frozenset({"out"})
+BOTH_STREAMS: Streams = frozenset({"out", "err"})
 NO_STREAMS: Streams = frozenset()
 
 
@@ -323,11 +324,12 @@ class ResultForm:
 
 @dataclass(frozen=True, slots=True)
 class JobForm:
-    """`!(p)` or `!(p |-o)`: one pipeline of commands, started and not waited for."""
+    """`!(p)` or `!(p |-O)`: one pipeline of commands, started and not waited for. It
+    captures stdout and stderr unless a flag removes one (decision 192)."""
 
     span: Span
     pipeline: UPipeline
-    streams: Streams = NO_STREAMS
+    streams: Streams = BOTH_STREAMS
 
 
 @dataclass(frozen=True, slots=True)

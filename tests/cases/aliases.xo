@@ -54,7 +54,6 @@ aliases["ll"] = "echo a b"
 ll &
 @ print(!(ll).wait().returncode)
 #> a b
-#> a b
 #> 0
 
 aliases["ll"] = "echo a b"
@@ -344,7 +343,7 @@ def myls(args):
     $ ls -d @(args)
 aliases["ls"] = myls
 x = !(ls /)
-x.wait()
+@ print(x.wait().out, end="")
 #> hi ['/']
 #> /
 

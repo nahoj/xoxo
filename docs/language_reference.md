@@ -319,12 +319,14 @@ A word made of `-` and letters, written after a `|` and last in `$(…)`, `![…
 - `$(…)`: stdout by default
   - `$(L |-e)`: stdout and stderr in one text, in the order written
   - `$(L |-eO)`: stderr only
-- `![…]` and `!(…)`: nothing by default
+- `![…]`: nothing by default
   - `-o`: stdout into `.out`; `-e`: stderr into `.err`; `-oe`: both, separately
+- `!(…)`: stdout and stderr, separately, by default
+  - `-E`: no `.err`; `-O`: no `.out`; `-OE`: nothing
 
 A flag that changes nothing (`$(… |-o)`, `![… |-O]`), one that leaves `$(…)` with nothing to capture (`$(… |-O)`) and any other letter are errors; the other letters are kept for later variants. After a `|` on the same line, an unquoted `-` and letters is always the flag word, and an error anywhere but last in one of the three forms (`$(a |-e b)`, `ls |-e`, `${ ls |-e }`): a command of that name is quoted (`$(a |'-e')`).
 
-The behaviour of a form does not depend on the command: `![vim f]` and `!(fzf)` capture nothing, so interactive programs keep the terminal. A stream not captured goes to the current destination (stdout) or is inherited (stderr).
+The behaviour of a form does not depend on the command: `![vim f]` captures nothing and `!(fzf |-OE)` neither, so interactive programs keep the terminal. A stream not captured goes to the current destination (stdout) or is inherited (stderr).
 
 A capture covers what every command of the list writes to that stream: in `![a | b |-e]` the stderr of `a` and `b` is captured, whereas `a | b 2> f` redirects only that of `b`.
 
@@ -334,7 +336,7 @@ Reading `.out` or `.err` of a `Result` that did not capture that stream is an er
     if not r: print(r.err)
     log = $(make -j8 |-e)
     n = ![make -j8 |-e].err.splitlines() |> len
-    j = !(pytest -x |-o)
+    j = !(pytest -x)          # j.wait().out and .err
 
 ### Subshells
 

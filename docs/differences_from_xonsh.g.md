@@ -23,7 +23,7 @@ A row marked `[later]`, `[no]` or `[open]` in its text is not built.
 |  | xonsh | xoxo | why | decisions |
 |---|---|---|---|---|
 |  | `x` to show a variable | `@ x`<br>`x` alone runs the command `x`. `print(x)`, `os.chdir(d)` work as typed: a `(` in the first word means Python. | intent | #41 |
-|  | `!(cmd).out`, `![cmd].out` | `![cmd \|-o].out`<br>`![…]` and `!(…)` capture nothing unless a flag asks (`-o`, `-e`, `-oe`); reading `.out` then is an error with the hint. `!(…)` is a running `Job`. | robustness | #57 #158 |
+|  | `!(cmd).out`, `![cmd].out` | `![cmd \|-o].out`<br>`![…]` captures nothing unless a flag asks (`-o`, `-e`, `-oe`); reading `.out` then is an error with the hint. `!(…)` is a running `Job` that captures stdout and stderr (`\|-OE` for none), as xonsh's. | robustness | #57 #158 #192 |
 | split output into arguments | `@$(cmd)` | [later], spelling not fixed (`@($(cmd).split())` meanwhile). `@$(…)` at the start of a word is an error with this hint; `x@$(cmd)` is `x@` + `$(cmd)`. | intent, robustness | #52 |
 |  | `echo "a\tb"` (tab) | `echo @("a\tb")`<br>Double quotes follow bash: `\t` stays two characters. | bash |  |
 |  | `echo '$HOME'` (xonsh expands it!) | `echo "$HOME"`<br>Single quotes are literal, as in bash. | bash |  |
@@ -57,7 +57,7 @@ Copying from xonsh's own documentation: its examples are written after a `@ ` pr
 |  | runs a `#!` script as `INTERPRETER ARGS SCRIPT`, after rewriting the interpreter (`/usr/bin/env` dropped, `/bin/X` and `/usr/bin/X` looked up on `$PATH`), the `#!` line split with `shlex` | the kernel runs it, as from bash<br>Works from bash, breaks from xonsh: `#!/usr/bin/env -S python3 -u` (xonsh drops `/usr/bin/env` and keeps the rest, so it tries to run a command named `-S`); `#!/home/u/proj/.venv/bin/python` (any interpreter path ending in `python` is replaced by the `python` on `$PATH`, which may be another Python, without the venv's packages). `#!/usr/bin/env python3 -u` fails on Linux, write `#!/usr/bin/env -S python3 -u`. A file without `#!` still runs with `sh` (`.xsh`, `.py`: xonsh). | bash |  |
 | run, output to terminal | `cmd`, `$[cmd]` | `cmd`, `$ cmd`, `$[cmd]` | runtime |  |
 | run, get a result object, output to terminal | `![cmd]` (`HiddenCommandPipeline`) | `![cmd]`, or `$ cmd` where a value is expected (`if $ git diff --quiet:`)<br>same spelling | runtime |  |
-| run, capture stdout and stderr into an object | `!(cmd)` | `![cmd \|-oe]` (`-o` stdout only, `-e` stderr only)<br>xoxo captures only what flags ask, whatever the command (language reference, Capture flags): no threadable guessing, no `@thread`/`@unthread`. | intent, robustness | #158 |
+| run, capture stdout and stderr into an object | `!(cmd)` | `![cmd \|-oe]` (`-o` stdout only, `-e` stderr only); `!(cmd)` captures both<br>`![…]` captures only what flags ask, whatever the command (language reference, Capture flags): no threadable guessing, no `@thread`/`@unthread`. | intent, robustness | #158 #192 |
 | capture stdout and stderr as one text | `$(cmd 2>&1)` | `$(cmd \|-e)`; stderr only: `$(cmd \|-eO)` | simplicity | #158 |
 | capture stdout as text | `$(cmd)` | `$(cmd)`<br>xonsh strips the trailing newline only of single-line output (`'a\nb\n'` stays); xoxo strips all trailing newlines, like bash. | bash |  |
 | lines of output | `$(cmd).splitlines()`, iterate over `!(cmd)` | `$(cmd).splitlines()`, or `cmd \|> .splitlines()`<br>`Result` is not iterable. | simplicity |  |

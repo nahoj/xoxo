@@ -142,9 +142,9 @@ status = "mvp"
 domain = "running"
 xonsh = "`!(cmd).out`, `![cmd].out`"
 xoxo = "`![cmd |-o].out`"
-notes = "`![…]` and `!(…)` capture nothing unless a flag asks (`-o`, `-e`, `-oe`); reading `.out` then is an error with the hint. `!(…)` is a running `Job`."
+notes = "`![…]` captures nothing unless a flag asks (`-o`, `-e`, `-oe`); reading `.out` then is an error with the hint. `!(…)` is a running `Job` that captures stdout and stderr (`|-OE` for none), as xonsh's."
 reasons = ["robustness"]
-decisions = [57, 158]
+decisions = [57, 158, 192]
 status = "mvp"
 unlearn = true
 
@@ -180,10 +180,10 @@ status = "mvp"
 domain = "running"
 topic = "run, capture stdout and stderr into an object"
 xonsh = "`!(cmd)`"
-xoxo = "`![cmd |-oe]` (`-o` stdout only, `-e` stderr only)"
-notes = "xoxo captures only what flags ask, whatever the command (language reference, Capture flags): no threadable guessing, no `@thread`/`@unthread`."
+xoxo = "`![cmd |-oe]` (`-o` stdout only, `-e` stderr only); `!(cmd)` captures both"
+notes = "`![…]` captures only what flags ask, whatever the command (language reference, Capture flags): no threadable guessing, no `@thread`/`@unthread`."
 reasons = ["intent", "robustness"]
-decisions = [158]
+decisions = [158, 192]
 status = "mvp"
 
 [[row]]

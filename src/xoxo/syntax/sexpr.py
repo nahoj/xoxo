@@ -43,7 +43,7 @@ def sexpr(node: object) -> str:
             name = "uncaptured" if uncaptured else "result"
             return f"({name}{_streams(streams, n.NO_STREAMS)}{_items(body)})"
         case n.JobForm(pipeline=pipeline, streams=streams):
-            return f"(job{_streams(streams, n.NO_STREAMS)} {sexpr(pipeline)})"
+            return f"(job{_streams(streams, n.BOTH_STREAMS)} {sexpr(pipeline)})"
         case n.UPipeline(bang=bang, elements=elements, joins=joins):
             return f"(pipe{' !' if bang else ''}{_joined(elements, joins)})"
         case n.Group(body=body, redirects=redirects, subshell=subshell):

@@ -14,6 +14,7 @@ from xoxo.syntax.braces import BraceError, has_unquoted_brace, parse_braces
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.keywords import RESERVED_NAME
 from xoxo.syntax.nodes import (
+    BOTH_STREAMS,
     NO_STREAMS,
     STDOUT,
     Brace,
@@ -513,7 +514,7 @@ class _Parser:
         """The form that ``opener`` (`$(`, `![`, `!(`, already read) starts: its lists,
         its flags and its whole span, with the closer read. A form with no list, or
         whose closer is missing, is an error."""
-        default = STDOUT if context == "capture" else NO_STREAMS
+        default = {"capture": STDOUT, "job": BOTH_STREAMS}.get(context, NO_STREAMS)
         form = self._form_text(opener)
         self._forms.append(form)
         lists = self._lists(opener, context)
@@ -590,7 +591,7 @@ class _Parser:
                 streams.add(name)
             else:
                 streams.discard(name)
-        if not streams:
+        if not streams and default == STDOUT:  # only `$(…)` has to have a value
             raise self._fail_span(
                 _span(token), f"`{form}…{_CLOSERS_OF[form]}` would capture nothing"
             )

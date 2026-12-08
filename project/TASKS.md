@@ -83,7 +83,7 @@ Examples:
 - **Docs**: `docs/differences_from_bash.md` (`set -e` row), `docs/builtin_unix_commands.md` (`set`: its "a script already stops" goes).
 - **Tests**: `set -e`, `set -u`, `set -eu`, `set -euo pipefail` (status 0; `pipefail` on), `set -ex` (traces), `set +e`, `set +u`, `set +o errexit`, `set -o errexit`, `set -k` (unknown letter: as now).
 
-### [ ] T34.6 `!(…)` captures stdout and stderr (decision 192)
+### [x] T34.6 `!(…)` captures stdout and stderr (decision 192)
 
 - **Do**: the default capture of `!(…)` in the parser's flags and wherever the runtime reads it.
 - **Docs**: `docs/language_reference.md` ("Capture flags": the defaults; `!(fzf)` leaves "interactive programs keep the terminal"), `docs/language_tour.md`, `docs/differences_from_xonsh.toml` (rows "`!(cmd).out`…" and "run, capture stdout and stderr into an object"); regenerate.

@@ -551,7 +551,7 @@ def test_capture_forms_with_real_commands(xoxo) -> None:  # type: ignore[no-unty
 
 def test_background_jobs_with_real_commands(xoxo) -> None:  # type: ignore[no-untyped-def]
     code = (
-        "j = !(sh -c 'sleep 0.1; echo late' |-o)\n"
+        "j = !(sh -c 'sleep 0.1; echo late' |-E)\n"
         "@ print(j.done)\n"
         "r = j.wait()\n"
         "@ print(r.returncode, repr(r.out), j.done)\n"
@@ -563,6 +563,26 @@ def test_background_jobs_with_real_commands(xoxo) -> None:  # type: ignore[no-un
     done = xoxo("-c", "j = !(false)\n@ print(bool(j))")
     assert done.returncode == 1
     assert "a Job has no truth value" in done.stderr
+
+
+def test_a_job_captures_stdout_and_stderr_by_default(xoxo) -> None:  # type: ignore[no-untyped-def]
+    both = "sh -c 'echo a; echo b >&2'"
+    code = (
+        f"r = !({both}).wait()\n@ print(repr(r.out), repr(r.err))\n"
+        f"r = !({both} |-E).wait()\n@ print(repr(r.out))\n"
+        f"r = !({both} |-O).wait()\n@ print(repr(r.err))\n"
+        f"r = !({both} |-OE).wait()\n"
+    )
+    done = xoxo("-c", code)
+    # a stream not captured goes to the terminal: `a` twice (`-O`, `-OE`), after `print`
+    assert done.stdout == "'a\\n' 'b\\n'\n'a\\n'\na\n'b\\n'\na\n", done.stderr
+    for flag, read in (("E", "err"), ("O", "out")):
+        done = xoxo("-c", f"r = !({both} |-{flag}).wait()\n@ print(r.{read})")
+        assert done.returncode == 1
+        assert (
+            f"{read.replace('out', 'stdout').replace('err', 'stderr')} was not captured"
+            in done.stderr
+        )
 
 
 # --- the runnable lines of EXAMPLES as one script (T6.11) ---------------------------
@@ -648,8 +668,7 @@ def test_the_runnable_lines_of_spec_14(xoxo, tmp_path: Path) -> None:  # type: i
         "clean",
         "make -j8",  # `![… |-oe]` printed by the script
         "make -j8",  # `![… |-e]`: stdout is not captured
-        "make -j8",  # the job
-        "0",
+        "0",  # the job's output is captured
     ]
 
 

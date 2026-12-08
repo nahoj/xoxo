@@ -76,13 +76,14 @@ LISTS = [
      "O.start([O.cmd(['make', '-j8']), O.cmd(['tee', 'log'])], joins=('|',),"
      " announce=True)"),
     ("$ make &", "O.start([O.cmd(['make'])], announce=True)"),
-    ("j = !(sleep 1)", "j = O.start([O.cmd(['sleep', '1'])])"),
-    ("j = !(make |-oe)", "j = O.start([O.cmd(['make'])], capture='both')"),
-    ("j = !(make |-o)", "j = O.start([O.cmd(['make'])], capture='out')"),
+    ("j = !(sleep 1)", "j = O.start([O.cmd(['sleep', '1'])], capture='both')"),
+    ("j = !(make |-E)", "j = O.start([O.cmd(['make'])], capture='out')"),
+    ("j = !(make |-O)", "j = O.start([O.cmd(['make'])], capture='err')"),
+    ("j = !(make |-OE)", "j = O.start([O.cmd(['make'])])"),
     ("j = !(a | b > f)",
      "j = O.start([O.cmd(['a']), O.cmd(['b'], redirects=[O.redir(1, '>', 'f')])],"
-     " joins=('|',))"),
-    ("!(make).wait()", "O.display(O.start([O.cmd(['make'])]).wait())"),
+     " joins=('|',), capture='both')"),
+    ("!(make).wait()", "O.display(O.start([O.cmd(['make'])], capture='both').wait())"),
     ("r = ![make |-o]", "r = O.result(lambda: O.run([O.cmd(['make'])]), capture='out')"),
     ("r = ![make |-e]", "r = O.result(lambda: O.run([O.cmd(['make'])]), capture='err')"),
     ("r = ![a && b |-oe]",
@@ -221,7 +222,7 @@ EFFECTS = [
     # `p &` is never checked or displayed; `!(p)` is a P value (shown at the prompt)
     ("make &", "O.start([O.cmd(['make'])], announce=True)",
      "O.start([O.cmd(['make'])], announce=True)"),
-    ("!(make)", "O.check(O.start([O.cmd(['make'])]))", "O.display(O.start([O.cmd(['make'])]))"),
+    ("!(make)", "O.check(O.start([O.cmd(['make'])], capture='both'))", "O.display(O.start([O.cmd(['make'])], capture='both'))"),
     ("@ ![ls]", "O.check(O.result(lambda: O.run([O.cmd(['ls'])])))",
      "O.display(O.result(lambda: O.run([O.cmd(['ls'])])))"),
     ("@ 'doc'", '"""doc"""', "O.display('doc')"),
@@ -789,7 +790,7 @@ LOWERED_IN_M6 = {
         "O.display(len(O.result(lambda: O.run([O.cmd(['make', '-j8'])]),"
         " capture='err').err.splitlines()))"
     ),
-    "j = !(make -j8)": "j = O.start([O.cmd(['make', '-j8'])])",
+    "j = !(make -j8)": "j = O.start([O.cmd(['make', '-j8'])], capture='both')",
     "(cd src && make)": (
         "O.check(O.subshell(lambda: O.run([O.cmd(['cd', 'src'])]) and "
         "O.check(O.run([O.cmd(['make'])]))))"
@@ -925,7 +926,7 @@ A96 = [
     ), True),
     ("r = ![make -j8 |-oe]",
      "r = O.result(lambda: O.run([O.cmd(['make', '-j8'])]), capture='both')", True),
-    ("j = !(make -j8)", "j = O.start([O.cmd(['make', '-j8'])])", True),
+    ("j = !(make -j8)", "j = O.start([O.cmd(['make', '-j8'])], capture='both')", True),
     ("ls -la |> .splitlines() |> len",
      "O.display(len(O.text(O.run([O.cmd(['ls', '-la'])], capture='out')).splitlines()))",
      True),
@@ -1132,7 +1133,7 @@ def test_a_background_statement_is_not_checked() -> None:
 
 def test_a_job_value_waits_when_asked_to() -> None:
     _, namespace = run(
-        "j = !(make |-o)\nbefore = $?.returncode\nr = j.wait()\nafter = $?.returncode",
+        "j = !(make |-E)\nbefore = $?.returncode\nr = j.wait()\nafter = $?.returncode",
         FakeBackend([(3,)], stdout=[b"out\n"]),
     )
     assert namespace["before"] == 0  # `$?` is set by wait
