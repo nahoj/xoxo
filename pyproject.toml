@@ -13,9 +13,9 @@ dependencies = [
     "prompt_toolkit>=3.0.50",
     "jedi>=0.19,<0.21",
     "bracex>=3.2.4,<4",
-    "wcmatch>=12.0.4,<13",
+    "wcmatch>=13.0,<14",
     "pygments>=2",
-    "pygls>=2.1,<3",
+    "pygls>=3.0.0,<4",
 ]
 
 [project.scripts]
@@ -25,7 +25,7 @@ xoxo-lsp = "xoxo.lsp.__main__:run"
 [dependency-groups]
 dev = [
     "pytest>=8",
-    "hypothesis>=6.170.17",
+    "hypothesis>=6.170.28",
     "ruff>=0.17.6",
     "mypy>=1.13",
     "pre-commit>=4",
