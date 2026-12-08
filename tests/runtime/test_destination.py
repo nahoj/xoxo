@@ -7,12 +7,13 @@ pytest captures fd 1 and replaces ``sys.stdout`` with its own file, so the tests
 import os
 import subprocess
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 
+from xoxo.runtime.aliases import THREADED, Threaded
 from xoxo.runtime.streams import destination, flush_std
 from xoxo.runtime.types import Redirect, RedirectError
 
@@ -224,3 +225,102 @@ def test_a_here_string_is_not_a_destination() -> None:
         destination([Redirect(0, "here", "x")]),
     ):
         pytest.fail("the body must not run")
+
+
+# --- in a function alias's thread (T36.8, decision 176) ------------------------------
+
+
+class Pointed:
+    """A ``Threaded.point`` that records its calls and its undos."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[int, int]] = []
+        self.undone: list[int] = []
+
+    def __call__(self, fd: int, n: int) -> Callable[[], None]:
+        self.calls.append((fd, n))
+        return lambda: self.undone.append(fd)
+
+
+@contextmanager
+def threaded(fds: dict[int, int] | None = None) -> Iterator[Pointed]:
+    point = Pointed()
+    token = THREADED.set(Threaded("f", fds or {}, point))
+    try:
+        yield point
+    finally:
+        THREADED.reset(token)
+
+
+def current() -> dict[int, int]:
+    found = THREADED.get()
+    assert found is not None
+    return dict(found.fds)
+
+
+def test_in_a_thread_the_process_descriptors_stay(tmp_path: Path) -> None:
+    before = identity(0), identity(1), identity(2)
+    with threaded() as point, destination([w(1, tmp_path / "o"), w(2, tmp_path / "e")]):
+        assert (identity(0), identity(1), identity(2)) == before
+        assert sorted(point.calls) == [(1, current()[1]), (2, current()[2])]
+    assert (identity(0), identity(1), identity(2)) == before
+    assert sorted(point.undone) == [1, 2]
+
+
+def test_in_a_thread_the_map_follows_the_written_order(tmp_path: Path) -> None:
+    """`2>&1 > f`: fd 2 keeps the old fd 1."""
+    with threaded({1: 40}) as point, destination([dup(2, 1), w(1, tmp_path / "f")]):
+        now = current()
+        assert now[2] == 40 and now[1] not in (1, 40)
+        assert point.calls == [(1, now[1]), (2, 40)]
+    with threaded({1: 40}), destination([w(1, tmp_path / "f"), dup(2, 1)]):
+        now = current()
+        assert now[1] == now[2]
+
+
+def test_in_a_thread_a_dup_of_an_absent_fd_is_the_process_fd() -> None:
+    with threaded() as point, destination([dup(2, 1)]):
+        assert current() == {2: 1}
+        assert point.calls == [(2, 1)]
+
+
+def test_in_a_thread_w_truncates_and_a_appends(tmp_path: Path) -> None:
+    target = tmp_path / "f"
+    target.write_text("old\n")
+    with threaded(), destination([Redirect(1, "a", str(target))]):
+        os.write(current()[1], b"new\n")
+    assert target.read_text() == "old\nnew\n"
+    with threaded(), destination([w(1, target)]):
+        os.write(current()[1], b"x\n")
+    assert target.read_text() == "x\n"
+
+
+def test_in_a_thread_a_file_is_read_on_fd_0(tmp_path: Path) -> None:
+    source = tmp_path / "in"
+    source.write_text("data\n")
+    with threaded(), destination([Redirect(0, "r", str(source))]):
+        assert os.read(current()[0], 10) == b"data\n"
+
+
+def test_in_a_thread_the_state_is_restored_after_an_exception(tmp_path: Path) -> None:
+    def open_descriptors() -> int:
+        return len(os.listdir("/dev/fd"))
+
+    before = open_descriptors()
+    with threaded({1: 40}) as point:
+        with pytest.raises(RuntimeError), destination([w(1, tmp_path / "f")]):
+            raise RuntimeError("boom")
+        assert current() == {1: 40}
+        assert point.undone == [1]
+    assert THREADED.get() is None
+    assert open_descriptors() == before
+
+
+def test_in_a_thread_a_missing_directory_is_a_redirect_error(tmp_path: Path) -> None:
+    with threaded() as point:
+        with (
+            pytest.raises(RedirectError, match="missing/x: No such file"),
+            destination([w(1, tmp_path / "ok"), w(2, tmp_path / "missing" / "x")]),
+        ):
+            pytest.fail("the body must not run")
+        assert current() == {} and point.calls == []

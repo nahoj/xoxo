@@ -102,7 +102,7 @@ The PO's wishes of 2026-12-08. Independent tasks, except that T36.8 comes after 
 - **Docs**: ARCHITECTURE.md, The Backend seam, the bullet on builtins (it lists `source`, `shopt`, `alias`, `unalias` in `runtime.xonsh_builtins`, which is already wrong): both places, by decision 115. The docstring of `runtime/xonsh_builtins.py` ("To add one", "A builtin that needs the shell's state") points to `interpreter.builtins`. `rg 'interpreter\.(help|shopt|set_builtin|source_language)|interpreter/(help|shopt|set_builtin|source_language)'` outside `project/notes/` finds nothing left.
 - **Done**: the suite passes with no test changed but imports; `git diff -M --stat` shows `help.py` as a rename.
 
-### [ ] T36.8 Captures and redirected groups inside a function-alias stage
+### [x] T36.8 Captures and redirected groups inside a function-alias stage
 
 - **Concern**: inside a function alias that runs in xonsh's thread, `$(…)`, `${ … }`, `![… |-o]`, `$[…]` and a redirected group are an error today (the old decision 176): `x = $(git rev-parse HEAD)` in an alias breaks it as a stage of a pipeline. Decision 176 now says: a destination per thread. After T36.5.
 - **Do**:

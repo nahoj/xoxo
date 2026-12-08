@@ -971,7 +971,7 @@ status = "mvp"
 domain = "shell"
 topic = "function aliases"
 xonsh = "`aliases[k] = f`: always run as a callable in a thread; `print` follows the pipe, the commands it runs do not, and a program it starts has no terminal; an exception prints `Exception in thread {…}`"
-xoxo = "same protocol (`args`, `stdin`, `stdout`, … ; return values). Alone (`f a`, `f > log`, `$(f)`), called on the main thread like a group: its commands, programs and `cd` behave as at the prompt, an exception is a Python exception; `spec` and `stack` are `None`. In a pipeline: xonsh's thread, an exception reported by xoxo in one line (`xoxo: NAME: Type: message`; `$XONSH_DEBUG` keeps xonsh's); its commands read and write the stage's streams, and a capture or a redirected group inside it is an error (run it alone: `$(f a) |$ tr a-z A-Z`)"
+xoxo = "same protocol (`args`, `stdin`, `stdout`, … ; return values). Alone (`f a`, `f > log`, `$(f)`), called on the main thread like a group: its commands, programs and `cd` behave as at the prompt, an exception is a Python exception; `spec` and `stack` are `None`. In a pipeline: xonsh's thread, an exception reported by xoxo in one line (`xoxo: NAME: Type: message`; `$XONSH_DEBUG` keeps xonsh's); its commands read and write the stage's streams, and a capture or a redirected group inside it applies to it only"
 reasons = ["robustness"]
 decisions = [137, 176]
 status = "mvp"

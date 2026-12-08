@@ -44,16 +44,18 @@ RUNNING: ContextVar[frozenset[str]] = ContextVar(
 class Threaded:
     """A function alias that runs in xonsh's thread: its ``name``, and ``fds``, the
     descriptors that stand for 0, 1 and 2 in this thread (an fd absent is the
-    process's own)."""
+    process's own). ``point(fd, n)`` makes this thread's ``sys.stdout`` (fd 1) or
+    ``sys.stderr`` (fd 2) write to descriptor ``n``, and returns the undo."""
 
     name: str
-    fds: Mapping[int, int] = field(default_factory=dict)
+    fds: Mapping[int, int]
+    point: Callable[[int, int], Callable[[], None]] = field(compare=False, repr=False)
 
 
 # Set while a function alias runs in xonsh's thread (a stage of a pipeline, `!(…)`,
 # `&`: decision 137), None elsewhere. Descriptors 0-2 are process-wide, so no swap
-# may happen there; the commands it starts are given the thread's as `/dev/fd/N`
-# redirections (decision 176).
+# may happen there: a capture or a redirected group changes ``fds`` instead, and the
+# commands it starts are given them as `/dev/fd/N` redirections (decision 176).
 THREADED: ContextVar[Threaded | None] = ContextVar("xoxo_threaded_alias", default=None)
 
 

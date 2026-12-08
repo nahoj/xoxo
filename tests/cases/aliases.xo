@@ -211,42 +211,54 @@ x = $(f | cat)
 @ print(x)
 #> False
 
-# a capture or a redirected group in a threaded function alias is an error (decision 176)
+# a capture or a redirected group in a threaded function alias applies to the stage only (decision 176)
 
 def h(args):
     $ { echo seen; } > /dev/null
     print("kept")
 aliases["h"] = h
-h 2>&1 | grep -A1 '^xoxo:'
-#> xoxo: h runs in a thread (a stage of a pipeline, `!(…)` or `&`): it cannot capture or redirect a group
-#> hint: run it alone: `$(h …) |$ …`
-
-def g(args):
-    x = $(echo hi)
-    print("got", repr(x))
-aliases["g"] = g
-g 2>&1 | grep -c '^xoxo: g runs in a thread'
-#> 1
-
-def f(args):
-    $[echo x]
-aliases["f"] = f
-f 2>&1 | grep -c '^xoxo: f runs in a thread'
-#> 1
-
-def f(args):
-    $ echo x > /dev/null
-    print("kept")
-aliases["f"] = f
-f | tr a-z A-Z
+h 2>&1 | tr a-z A-Z
 #> KEPT
 
 def g(args):
     x = $(echo hi)
     print("got", repr(x))
 aliases["g"] = g
-@ $(g) |$ tr a-z A-Z
+g | tr a-z A-Z
 #> GOT 'HI'
+
+def f(args):
+    $[echo x]
+aliases["f"] = f
+f | wc -l
+#> x
+#> 0
+
+def g(args):
+    x = $(echo hi)
+    print("g got", x)
+def g2(args):
+    x = $(echo ho)
+    print("g2 got", x)
+aliases["g"] = g
+aliases["g2"] = g2
+g | g2 | cat
+#> g2 got ho
+
+def g(args):
+    x = $(echo hi)
+    print("got", repr(x))
+aliases["g"] = g
+x = $(g | tr a-z A-Z)
+@ print(repr(x))
+#> "GOT 'HI'"
+
+def f(args):
+    $ { cat; } < i
+aliases["f"] = f
+echo from-i > i
+f | tr a-z A-Z
+#> FROM-I
 
 # the commands of a function alias in a pipeline get the stage's streams (decision 137)
 

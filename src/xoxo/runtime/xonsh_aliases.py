@@ -13,6 +13,7 @@ import re
 import shlex
 import stat
 import sys
+import threading
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, TextIO
 
@@ -113,12 +114,19 @@ def _caller(
     func = alias.func if isinstance(alias, FuncAlias) else alias
 
     def call(args: Sequence[str], stdin_redirected: bool) -> int:
+        # In a function alias's thread, fd 0 may be a file that a group redirected:
+        # `sys.stdin` stays the process's there (xonsh has no stdin dispatcher).
+        threaded = THREADED.get()
+        mapped = threaded.fds.get(0) if threaded is not None else None
+        stdin = sys.stdin
+        if stdin_redirected and mapped is not None:
+            stdin = open(mapped, closefd=False)  # noqa: SIM115 (closed below)
         try:
             returned = run_alias_by_params(
                 func,
                 {
                     "args": list(args),
-                    "stdin": sys.stdin if stdin_redirected else None,
+                    "stdin": stdin if stdin_redirected else None,
                     "stdout": sys.stdout,
                     "stderr": sys.stderr,
                     "spec": None,
@@ -132,6 +140,9 @@ def _caller(
             # (xonsh's proxies do the same; `exit` does not raise, it sets XSH.exit)
             code = leaving.code
             return code if isinstance(code, int) else int(bool(code))
+        finally:
+            if stdin is not sys.stdin:
+                stdin.close()
         status: int = parse_proxy_return(returned, sys.stdout, sys.stderr)
         return status
 
@@ -157,6 +168,31 @@ def _stage_fds(stdin: Any, stdout: Any, stderr: Any) -> dict[int, int]:
             fcntl.fcntl(n, fcntl.F_SETFL, fcntl.fcntl(n, fcntl.F_GETFL) | os.O_APPEND)
         fds[fd] = n
     return fds
+
+
+def _point(fd: int, n: int) -> Callable[[], None]:
+    """``Threaded.point``: this thread's ``sys.stdout`` (fd 1) or ``sys.stderr`` (fd 2)
+    through xonsh's dispatcher, writing to descriptor ``n``. Gives the undo."""
+    dispatcher = proxies.STDOUT_DISPATCHER if fd == 1 else proxies.STDERR_DISPATCHER
+    ident = threading.get_ident()
+    previous = dispatcher.registry.get(ident)
+    env = XSH.env
+    stream = io.TextIOWrapper(
+        open(n, "wb", closefd=False),  # noqa: SIM115 (``undo`` closes it)
+        encoding=env.get("XONSH_ENCODING"),
+        errors=env.get("XONSH_ENCODING_ERRORS"),
+    )
+    dispatcher.register(stream)
+
+    def undo() -> None:
+        stream.flush()
+        stream.close()
+        if previous is None:
+            dispatcher.deregister()
+        else:
+            dispatcher.registry[ident] = previous
+
+    return undo
 
 
 class _Guarded(FuncAlias):  # type: ignore[misc]
@@ -185,7 +221,8 @@ class _Guarded(FuncAlias):  # type: ignore[misc]
         # This thread starts with no running alias: say which one runs, so that its own
         # name inside it is no alias (as on the main thread).
         token = RUNNING.set(RUNNING.get() | {self.name})
-        threaded = THREADED.set(Threaded(self.name, _stage_fds(stdin, stdout, stderr)))
+        fds = _stage_fds(stdin, stdout, stderr)
+        threaded = THREADED.set(Threaded(self.name, fds, _point))
         try:
             return super().__call__(
                 args,

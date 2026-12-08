@@ -11,11 +11,12 @@ import os
 import shutil
 import sys
 import tempfile
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 
-from xoxo.runtime.aliases import THREADED, AliasError
+from xoxo.runtime.aliases import THREADED, Threaded
 from xoxo.runtime.convert import decode
 from xoxo.runtime.types import Redirect, RedirectError
 
@@ -102,17 +103,18 @@ def destination(redirects: Sequence[Redirect]) -> Iterator[None]:
     Children started inside inherit the swapped descriptors and so do ``print``,
     callable aliases and ``os.system`` (E4). Python's buffers are flushed at both ends;
     each fd is saved once and restored to what it was before, in reverse order, also
-    when the body raises. A target that cannot be opened is a ``RedirectError``. In a
-    function alias that runs in xonsh's thread a swap is an ``AliasError`` (decision
-    176): the descriptors are the process's, not the thread's.
+    when the body raises. A target that cannot be opened is a ``RedirectError``.
+
+    Two cases (decision 176). In the process's own thread the descriptors are swapped.
+    In a function alias that runs in xonsh's thread (``THREADED``) they are not, the
+    process's being shared with the pipeline: the thread's own map (``Threaded.fds``)
+    changes instead, the files are opened on new descriptors, closed on the way out,
+    and ``Threaded.point`` makes ``sys.stdout`` and ``sys.stderr`` follow.
     """
     if redirects and (threaded := THREADED.get()) is not None:
-        name = threaded.name
-        raise AliasError(
-            f"{name} runs in a thread (a stage of a pipeline, `!(…)` or `&`): "
-            "it cannot capture or redirect a group\n"
-            f"hint: run it alone: `$({name} …) |$ …`"
-        )
+        with _in_thread(threaded, redirects):
+            yield
+        return
     flush_std()
     saved: dict[int, int] = {}
     try:
@@ -128,6 +130,49 @@ def destination(redirects: Sequence[Redirect]) -> Iterator[None]:
             os.close(copy)
 
 
+@contextmanager
+def _in_thread(threaded: Threaded, redirects: Sequence[Redirect]) -> Iterator[None]:
+    """``destination`` in a function alias's thread: the thread's map of descriptors
+    is changed, never the process's."""
+    flush_std()
+    fds = dict(threaded.fds)
+    opened: list[int] = []
+    undos: list[Callable[[], None]] = []
+    token = None
+    try:
+        for redirect in redirects:
+            if redirect.mode == "dup":
+                target = int(redirect.target)
+                fds[redirect.fd] = fds.get(target, target)
+            elif redirect.mode == "here":
+                raise ValueError("a here-string must be in a file first")
+            else:
+                n = _open(redirect)
+                opened.append(n)
+                fds[redirect.fd] = n
+        token = THREADED.set(replace(threaded, fds=fds))
+        for fd in (1, 2):
+            if fds.get(fd, fd) != threaded.fds.get(fd, fd):
+                undos.append(threaded.point(fd, fds.get(fd, fd)))
+        yield
+    finally:
+        flush_std()
+        for undo in reversed(undos):
+            undo()
+        if token is not None:
+            THREADED.reset(token)
+        for n in opened:
+            os.close(n)
+
+
+def _open(redirect: Redirect) -> int:
+    path = str(redirect.target)
+    try:
+        return os.open(path, _OPEN_FLAGS[redirect.mode], 0o666)
+    except OSError as error:
+        raise RedirectError(f"{path}: {error.strerror}") from None
+
+
 def _apply(redirect: Redirect) -> None:
     """Make descriptor ``redirect.fd`` refer to what the redirection names."""
     if redirect.mode == "dup":
@@ -135,11 +180,7 @@ def _apply(redirect: Redirect) -> None:
         return
     if redirect.mode == "here":
         raise ValueError("a here-string must be in a file first")
-    path = str(redirect.target)
-    try:
-        target = os.open(path, _OPEN_FLAGS[redirect.mode], 0o666)
-    except OSError as error:
-        raise RedirectError(f"{path}: {error.strerror}") from None
+    target = _open(redirect)
     try:
         os.dup2(target, redirect.fd)
     finally:

@@ -1478,7 +1478,7 @@ By: an agent, 2026-12-02.
 
 Inside a function alias that runs in xonsh's thread (decision 137), a form that swaps descriptors 0–2 (decision 3: `$(…)`, `${ … }`, `![… |-o]`, `$[…]`, a redirected group) changes the thread's descriptors only: the commands it starts get them as `/dev/fd/N` redirections, and Python's `sys.stdout`/`sys.stderr` follow through xonsh's per-thread dispatchers. Python's `sys.stdin` and the terminal stay the process's.
 
-Options: an error with the hint `$(NAME …) |$ …` (built until T36.8); the process-wide swap (it races with the pipeline). Why: the alias means the same in a pipeline as alone. By: an agent (2026-12-02; T36.8).
+Options: an error with the hint `$(NAME …) |$ …` (the first build); the process-wide swap (it races with the pipeline). Why: the alias means the same in a pipeline as alone. By: an agent (2026-12-02; T36.8).
 
 ## 177. No echo while the prompt is computed
 

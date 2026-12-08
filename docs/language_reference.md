@@ -531,7 +531,7 @@ A function alias (`aliases["f"] = f`, `@aliases.register("f")`) follows xonsh's 
 
 When the command is the whole pipeline (`f a`, `f > log`, `$(f)`, `![f |-o]`, `x |$ f`), `f` is called in the current context like a group. Its `print`, its commands and the programs they start have the destination and the terminal. `stdout` and `stderr` are `sys.stdout` and `sys.stderr`, `stdin` is `sys.stdin` when the command's stdin is redirected (else `None`), `spec` and `stack` are `None`, and an exception propagates as from a call.
 
-As a stage of a pipeline, in `!(…)` or with `&`, it runs in xonsh's thread with the stage's streams as `stdin`/`stdout`/`stderr`. The commands it runs read and write the stage's streams. A capture or a redirected group inside it is an error: run it alone (`$(f a) |$ tr a-z A-Z`). An exception is reported and gives status 1.
+As a stage of a pipeline, in `!(…)` or with `&`, it runs in xonsh's thread with the stage's streams as `stdin`/`stdout`/`stderr`. The commands it runs read and write the stage's streams. Captures and redirected groups inside it apply to it only; its Python code reads the process's `sys.stdin`. An exception is reported and gives status 1.
 
     def hello(args, stdin=None):
         print("hello", *args)
