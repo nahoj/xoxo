@@ -9,13 +9,13 @@ import itertools
 import os
 import sys
 import traceback
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from types import TracebackType
 
 import xoxo
 from xoxo.compiler import source_of
-from xoxo.compiler.bash_forms import extglob_hint
+from xoxo.compiler.bash_forms import COMMAND_HINT, extglob_hint
 from xoxo.runtime.types import CommandError, ExpansionError
 from xoxo.syntax import SourceFile, Span, XoxoSyntaxError
 from xoxo.syntax.diagnostics import location_lines
@@ -32,13 +32,20 @@ class _Where:
     module_level: bool  # not inside a function or a class
 
 
-def report(exc: BaseException, *, interactive: bool) -> None:
+def report(
+    exc: BaseException,
+    *,
+    interactive: bool,
+    is_command: Callable[[str], bool] = lambda name: False,
+) -> None:
     """Print ``exc`` to stderr.
 
     Syntax errors are rendered with their source line and carets. Expansion errors and
     failed commands are one message under the line of the innermost xoxo frame, except
     a failed command at the interactive top level, which prints nothing. Other
-    exceptions are tracebacks without the frames inside the xoxo package.
+    exceptions are tracebacks without the frames inside the xoxo package. A
+    ``NameError`` at the prompt on a name for which ``is_command`` holds gets the
+    ``$ `` hint (a command typed in a block reads as Python).
     """
     if isinstance(exc, XoxoSyntaxError):
         print(exc.render(), file=sys.stderr)
@@ -68,6 +75,8 @@ def report(exc: BaseException, *, interactive: bool) -> None:
             line = where.src.line_text(where.src.line_col(where.span.start)[0])
             if hint := extglob_hint(line, exc.name):
                 print(f"hint: {hint}", file=sys.stderr)
+            elif interactive and is_command(exc.name):
+                print(f"hint: {COMMAND_HINT}", file=sys.stderr)
 
 
 def _inside_xoxo(filename: str) -> bool:

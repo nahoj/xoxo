@@ -87,7 +87,7 @@ A decorator line starts with `@` immediately followed by a name, and ends after 
 
 ### Statements without effect
 
-In P, an expression statement must have an effect: a call, `await`, `yield`, a U form, a value pipe, a string (docstring) or `...`. Anything else is a compile error with a hint. This catches shell text that is also valid Python, such as `make`, `ls -la` (`ls - la`) or `wc -l @(f)` (`wc - (l @ f)`) in a block. At the prompt, expression statements are displayed, in a block too (see Display), and the rule does not apply, except in a `def` or `class` body.
+In P, an expression statement must have an effect: a call, `await`, `yield`, a U form, a value pipe, a string (docstring) or `...`. Anything else is a compile error with a hint. This catches shell text that is also valid Python, such as `make`, `ls -la` (`ls - la`) or `wc -l @(f)` (`wc - (l @ f)`) in a block. At the prompt, expression statements are displayed, in a block too (see Display), and the rule does not apply, except in a `def` or `class` body; a command typed that way fails with a `NameError` and the same hint.
 
     for f in files:
         wc -l @(f)            # error, hint: prefix with `$ `

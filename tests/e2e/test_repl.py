@@ -1178,3 +1178,25 @@ def test_a_path_assigned_itself_keeps_its_entries(
     pipe.send_text(f"echo two{ENTER}ls /{ENTER}{CTRL_D}")
     assert shell.run() == 0
     assert capfd.readouterr().out.startswith("one\ntwo\n")
+
+
+@pytest.mark.parametrize(
+    ("line", "hinted"),
+    [
+        ("if True: ls", True),
+        ('for f in ["a"]: ls -la', True),
+        ("if True: nosuchname_x", False),
+    ],
+)
+def test_a_command_in_a_prompt_block_gets_the_dollar_hint(
+    repl: tuple[Repl, Any],
+    capfd: pytest.CaptureFixture[str],
+    line: str,
+    hinted: bool,
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"{line}{ENTER}{CTRL_D}")
+    shell.run()
+    err = capfd.readouterr().err
+    assert "NameError" in err
+    assert ("hint: prefix with `$ ` to run it as a command" in err) is hinted

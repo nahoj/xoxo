@@ -42,7 +42,11 @@ def run_source(
         code = compile_xoxo(src, interactive=interactive)
         exec(code, session.namespace)
     except Exception as error:  # includes XoxoSyntaxError
-        report(error, interactive=interactive)
+        report(
+            error,
+            interactive=interactive,
+            is_command=lambda name: name in session.backend.command_names(),
+        )
         if hint is not None and isinstance(error, XoxoSyntaxError):
             print(hint, file=sys.stderr)
         if interactive and (status := _status_after(error)) is not None:

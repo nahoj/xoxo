@@ -111,7 +111,7 @@ Examples:
 
 ### Review fixes
 
-- [ ] R1 A NameError on a command name at the prompt gets the `$ ` hint
+- [x] R1 A NameError on a command name at the prompt gets the `$ ` hint
   - **What**: since T34.9, `if True: make`, `for f in l: ls -la`, `for f in l: wc -l @(f)` at the prompt print a bare `NameError: name 'make' is not defined` traceback; before, the compile error said `hint: prefix with `$ ` to run it as a command` (`bash_forms.COMMAND_HINT`). `interpreter/errors.py` (`report`) already adds a hint after a `NameError` (`extglob_hint`): add `COMMAND_HINT` there when the session is interactive and `exc.name` is a command (a builtin, an alias or on `$PATH`: reuse the lookup `notfound` or the highlighter uses; respect `tests/test_layers.py`). No hint for a name that is not a command.
   - **Docs**: `docs/language_reference.md` ("Statements without effect"): one clause that at the prompt such a line fails with this hint.
   - **Done when**: rows in `tests/e2e/test_repl.py` (REPL harness): `if True: make` and `for f in ["a"]: ls -la` give the traceback then the hint line; `if True: nosuchname_x` gives no hint.
