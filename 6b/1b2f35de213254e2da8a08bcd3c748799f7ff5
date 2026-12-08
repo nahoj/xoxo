@@ -1,0 +1,21 @@
+project/TASKS.md
+  s_7f0277035b32ab::t_af0321c50caeb4 9
+project/STATUS.md
+  s_7f0277035b32ab::t_6a36d09b73f454 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6b1b2f35de213254e2da8a08bcd3c748799f7ff5",
+  "prompts": {},
+  "sessions": {
+    "s_7f0277035b32ab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e8f572c9-5a2a-4ff1-a707-0a7f9735bbcc",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
