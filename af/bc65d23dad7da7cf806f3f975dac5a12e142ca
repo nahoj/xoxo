@@ -1,0 +1,90 @@
+src/xoxo/syntax/parser.py
+  s_82189d301ad9b3::t_e63057702bc19d 37,122,935-937
+  s_82189d301ad9b3::t_d816610f752dd6 90
+docs/language_reference.md
+  s_82189d301ad9b3::t_e098b0821b55ce 224,384
+project/TASKS.md
+  s_82189d301ad9b3::t_0807e415e07aa9 131
+docs/differences_from_xonsh.g.html
+  s_82189d301ad9b3::t_e098b0821b55ce 73
+src/xoxo/runtime/semantics.py
+  s_82189d301ad9b3::t_62956fbdfa0125 29-36,57-58,60-74,108-109,111-119,184-204,206,349-350
+  s_82189d301ad9b3::t_dc9e2de38a34e6 205
+  s_82189d301ad9b3::t_9a903ba6184ac1 351
+src/xoxo/syntax/tokens.py
+  s_82189d301ad9b3::t_9ff82859e5f4ae 83,140
+src/xoxo/syntax/scan_ops.py
+  s_82189d301ad9b3::t_234d6dc0fc67d9 325-330,332-333
+  s_82189d301ad9b3::t_ce07e29276f759 10-16,331
+docs/differences_from_xonsh.toml
+  s_82189d301ad9b3::t_e098b0821b55ce 200-206
+  s_82189d301ad9b3::t_262bb5cdaa5792 198-199
+src/xoxo/syntax/highlight.py
+  s_82189d301ad9b3::t_d816610f752dd6 53
+src/xoxo/syntax/scan_u.py
+  s_82189d301ad9b3::t_ce07e29276f759 451-458
+src/xoxo/compiler/abi.py
+  s_82189d301ad9b3::t_e63057702bc19d 20,54
+src/xoxo/runtime/streams.py
+  s_82189d301ad9b3::t_62956fbdfa0125 51,53,69-71
+  s_82189d301ad9b3::t_dc9e2de38a34e6 14
+  s_82189d301ad9b3::t_00475252e8f6a0 72
+src/xoxo/syntax/sexpr.py
+  s_82189d301ad9b3::t_e63057702bc19d 81-82
+tests/cases/capturing.xo
+  s_82189d301ad9b3::t_6566229b59251f 145-147,149,154-196
+  s_82189d301ad9b3::t_50f23e71544323 148
+  s_82189d301ad9b3::t_0dacb86b2287c0 150-153
+src/xoxo/syntax/nodes.py
+  s_82189d301ad9b3::t_e63057702bc19d 291-298,318
+  s_82189d301ad9b3::t_1285e3d8f2ebe2 290
+docs/differences_from_bash.md
+  s_82189d301ad9b3::t_ddef37266e0902 26
+  s_82189d301ad9b3::t_e098b0821b55ce 173
+src/xoxo/syntax/status.py
+  s_82189d301ad9b3::t_9ff82859e5f4ae 41
+docs/differences_from_xonsh.g.md
+  s_82189d301ad9b3::t_e098b0821b55ce 62
+src/xoxo/runtime/types.py
+  s_82189d301ad9b3::t_4f91d1f2e1d61b 20-33,42
+src/xoxo/compiler/lower_u.py
+  s_82189d301ad9b3::t_e63057702bc19d 33,441-444
+tests/syntax/test_parser.py
+  s_82189d301ad9b3::t_6566229b59251f 172-176
+src/xoxo/completion/analyze_u.py
+  s_82189d301ad9b3::t_d816610f752dd6 36
+tests/syntax/test_scanner_ops.py
+  s_82189d301ad9b3::t_dc1c2f764aae58 90-96
+src/xoxo/runtime/ops.py
+  s_82189d301ad9b3::t_4f91d1f2e1d61b 17,19-26,81-84,143-148,150-152,214-217
+  s_82189d301ad9b3::t_6cfe7026101164 13,149
+  s_82189d301ad9b3::t_a28516dd6eb28f 218
+src/xoxo/runtime/expand.py
+  s_82189d301ad9b3::t_4f91d1f2e1d61b 26,121-130
+  s_82189d301ad9b3::t_c2387c8b70c989 131-132
+src/xoxo/completion/shadow.py
+  s_82189d301ad9b3::t_d816610f752dd6 45
+tests/syntax/test_highlight.py
+  s_82189d301ad9b3::t_6566229b59251f 26
+tests/completion/contexts.py
+  s_82189d301ad9b3::t_93c35cc1d03020 183
+  s_82189d301ad9b3::t_6566229b59251f 184
+project/STATUS.md
+  s_82189d301ad9b3::t_0807e415e07aa9 3,9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "afbc65d23dad7da7cf806f3f975dac5a12e142ca",
+  "prompts": {},
+  "sessions": {
+    "s_82189d301ad9b3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ea28c120-ef46-4bf5-b1be-6cfc3295dc0f",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
