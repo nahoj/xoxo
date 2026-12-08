@@ -1,6 +1,6 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-T34 review fixes done (R1 ticked); next: the checker closes T34, then review T35. Decisions 188–196.
+T34 closed; next: review T35. Decisions 188–196.
 - T34.2 deviates from decision 188's text: the lists of a group are checked as the statement holding it is (`(false; echo in) || echo x` prints `in`, as bash); decision 188 amended. Accepted.
 - T34.3: a shown `A and B` checks its last operand before the display: `![true] and ![false]` raises without showing. A failure in a module-level block at the prompt is silent like a top-level one; only a function keeps its message. Accepted.
 - T34.4: tests use `sh -c 'exit 3' | …` (`exit` in a pipeline ends the shell). `set -ex` is only unit-tested: under `-c` the trace is the backlog's "`trace` outside a file".
