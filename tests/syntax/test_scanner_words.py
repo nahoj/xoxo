@@ -193,13 +193,19 @@ def test_string_prefix_glued_to_a_quote_is_an_error(text: str) -> None:
     result = scanned(text)
     (diagnostic,) = result.diagnostics
     assert text[diagnostic.span.start : diagnostic.span.end] == text[5:-3].rstrip("'\"")
-    assert diagnostic.hint == 'use `@(f"…")` for a Python string'
+    word = text[5:-3].rstrip("'\"")
+    assert diagnostic.hint == (
+        f'use `@(f"…")` for a Python string, or for the text, quote the letters: `\'{word}\'"…"`'
+    )
 
 
 @pytest.mark.parametrize("text", GLUED_PATH_PREFIXES)
 def test_p_prefix_glued_to_a_quote_is_an_error_with_its_own_hint(text: str) -> None:
     (diagnostic,) = scanned(text).diagnostics
-    assert diagnostic.hint == 'use `@(p"…")` for a path'
+    word = text[5:-3].rstrip("'\"")
+    assert diagnostic.hint == (
+        f'use `@(p"…")` for a path, or for the text, quote the letters: `\'{word}\'"…"`'
+    )
     assert diagnostic.message.endswith(
         "before a quote is not a string prefix in a word"
     )
@@ -512,4 +518,6 @@ def test_p_prefix_glued_to_a_quote_at_the_start_of_a_line_says_to_start_with_an_
     text: str,
 ) -> None:
     (diagnostic,) = scanned(text).diagnostics
-    assert diagnostic.hint == "start the line with `@ ` for a path"
+    assert (diagnostic.hint or "").startswith(
+        "start the line with `@ ` for a path, or "
+    )

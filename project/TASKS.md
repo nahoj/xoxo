@@ -50,7 +50,7 @@ The PO's wishes of 2026-12-08. Independent tasks, except that T36.8 comes after 
 - **Docs**: `interactive.md`, `differences_from_xonsh.toml` if a row covers it.
 - **Tests**: prompt rows (agent-tui or the REPL harness): a value, an unset name, a command name and its prefill, `@name` then Shift+Enter and a `def`.
 
-### [ ] T36.3 Hints that give both readings
+### [x] T36.3 Hints that give both readings
 
 - **Concern**: a hint on an ambiguous form should give both readings, as `@(f)"…"` or `@(f"…")` (PO rule, `project/skills/xoxo-syntax-compiler`). Not every hint is ambiguous.
 - **Do**: go over the hints (`compiler/bash_forms.py`, `runtime/notfound.py`, scanner and parser errors); where the text has two plausible meanings, give both. Leave the others.

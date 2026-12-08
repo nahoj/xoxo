@@ -288,21 +288,24 @@ def _bad_closer(state: ScanState, frame: UListFrame, pos: int) -> None:
         state.error(pos, pos + 1, f"unmatched `{char}`", hint)
 
 
-def _prefix_hint(starts_line: bool, path: bool, glob: bool) -> str:
-    """The hint for a string prefix glued to a quote in a word."""
+def _prefix_hint(starts_line: bool, path: bool, glob: bool, word: str) -> str:
+    """The hint for a string prefix glued to a quote in a word: both readings, the
+    Python string and the text ``word`` followed by a quoted string."""
     if glob:
-        return (
+        first = (
             "start the line with `@ ` for a glob"
             if starts_line
             else "a word is a glob already: write it without `g` and the quotes"
         )
-    if path:
-        return (
+    elif path:
+        first = (
             "start the line with `@ ` for a path"
             if starts_line
             else 'use `@(p"…")` for a path'
         )
-    return 'use `@(f"…")` for a Python string'
+    else:
+        first = 'use `@(f"…")` for a Python string'
+    return f"""{first}, or for the text, quote the letters: `'{word}'"…"`"""
 
 
 def text_run(
@@ -327,7 +330,7 @@ def text_run(
                 pos,
                 end,
                 f"`{word}` before a quote is not a string prefix in a word",
-                _prefix_hint(starts_line, path, glob),
+                _prefix_hint(starts_line, path, glob, word),
             )
             return
     _begin_word(frame)

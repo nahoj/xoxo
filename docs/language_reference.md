@@ -446,7 +446,7 @@ Inside `$(…)` and `@(…)` within double quotes, scanning starts afresh, so qu
     cat <<< """two
     lines"""
 
-For C escapes or Python string semantics (f-strings), use `@("…\n")` or `@(f"…")`. A string prefix glued to a quote at the start of a word (`echo f"x"`, `echo p"x"`) is an error: the hint is ``use `@(f"…")` for a Python string``, and ``use `@(p"…")` for a path`` for a p prefix (``start the line with `@ ` for a path`` when the p-string starts the line: `@ p"~/a" / "b" |> print`).
+For C escapes or Python string semantics (f-strings), use `@("…\n")` or `@(f"…")`. A string prefix glued to a quote at the start of a word (`echo f"x"`, `echo p"x"`) is an error: the hint gives both readings: ``use `@(f"…")` for a Python string`` (``use `@(p"…")` for a path`` for a p prefix, ``start the line with `@ ` for a path`` when the p-string starts the line: `@ p"~/a" / "b" |> print`), or the text, by quoting the letters (`'f'"x"`).
 
 A `g` prefix glued to a quote at the start of a word (`echo g"x"`, `echo gp'x'`, `echo pg"x"`, `echo fg"x"`) is an error too, with the hint "a word is a glob already: write it without `g` and the quotes" (``start the line with `@ ` for a glob`` when it starts the line). Before, `echo g"x"` printed `gx`, as bash does.
 

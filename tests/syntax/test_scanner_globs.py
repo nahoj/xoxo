@@ -128,14 +128,19 @@ GLUED_GLOB_PREFIXES = ['echo g"x"', "echo gp'x'", 'echo pg"x"', 'echo fg"x"']
 @pytest.mark.parametrize("text", GLUED_GLOB_PREFIXES)
 def test_g_prefix_glued_to_a_quote_in_a_word_is_an_error(text: str) -> None:
     (diagnostic,) = scanned(text).diagnostics
+    word = text[5:-3].rstrip("'\"")
     assert diagnostic.hint == (
-        "a word is a glob already: write it without `g` and the quotes"
+        "a word is a glob already: write it without `g` and the quotes, "
+        f"or for the text, quote the letters: `'{word}'\"…\"`"
     )
 
 
 def test_g_prefix_glued_to_a_quote_at_the_line_start_has_its_own_hint() -> None:
     (diagnostic,) = scanned('g"*.py"').diagnostics
-    assert diagnostic.hint == "start the line with `@ ` for a glob"
+    assert diagnostic.hint == (
+        "start the line with `@ ` for a glob, "
+        "or for the text, quote the letters: `'g'\"…\"`"
+    )
 
 
 @pytest.mark.parametrize(
