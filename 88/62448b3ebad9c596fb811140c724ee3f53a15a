@@ -1,0 +1,24 @@
+src/xoxo/runtime/xonsh_aliases.py
+  s_7f0277035b32ab::t_290d6963e535a1 128-129
+  s_7f0277035b32ab::t_ea6274ab7fca47 111-127
+tests/cases/failures.xo
+  s_7f0277035b32ab::t_557aba8313d54d 246-255
+project/TASKS.md
+  s_7f0277035b32ab::t_9c95f710fa0612 100
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8862448b3ebad9c596fb811140c724ee3f53a15a",
+  "prompts": {},
+  "sessions": {
+    "s_7f0277035b32ab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e8f572c9-5a2a-4ff1-a707-0a7f9735bbcc",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
