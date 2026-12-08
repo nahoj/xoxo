@@ -1,0 +1,53 @@
+tests/cases/aliases.xo
+  s_7f0277035b32ab::t_29e0ce7cd5e6d2 346
+tests/syntax/test_parser.py
+  s_7f0277035b32ab::t_d26a8d3bdf4ea6 614
+  s_7f0277035b32ab::t_404ec3656c6245 549-551
+docs/language_tour.md
+  s_7f0277035b32ab::t_4c667e41f03d79 220,223
+docs/language_reference.md
+  s_7f0277035b32ab::t_4c667e41f03d79 322,324-325,329,339
+tests/compiler/test_lowering.py
+  s_7f0277035b32ab::t_404ec3656c6245 80-82,85,1136
+  s_7f0277035b32ab::t_d26a8d3bdf4ea6 79,86,225,793,929
+src/xoxo/syntax/nodes.py
+  s_7f0277035b32ab::t_6bd843052c7852 273,327-328,332
+src/xoxo/syntax/parser.py
+  s_7f0277035b32ab::t_72336893b044ae 594
+  s_7f0277035b32ab::t_6bd843052c7852 17,517
+src/xoxo/syntax/sexpr.py
+  s_7f0277035b32ab::t_6bd843052c7852 46
+tests/e2e/test_scripts.py
+  s_7f0277035b32ab::t_95e4261f9ba4ee 671
+  s_7f0277035b32ab::t_b9928553cd1ea4 577-578
+  s_7f0277035b32ab::t_26646d7c9507da 582-585
+  s_7f0277035b32ab::t_0ca48608a733ae 554
+  s_7f0277035b32ab::t_753fa995f16eb3 568-576,579-581,586-587
+tests/e2e/test_repl.py
+  s_7f0277035b32ab::t_0ca48608a733ae 567
+docs/differences_from_xonsh.toml
+  s_7f0277035b32ab::t_4c667e41f03d79 145,183-184
+  s_7f0277035b32ab::t_26646d7c9507da 147,186
+docs/differences_from_xonsh.g.html
+  s_7f0277035b32ab::t_26646d7c9507da 73
+docs/differences_from_xonsh.g.md
+  s_7f0277035b32ab::t_26646d7c9507da 26,60
+project/TASKS.md
+  s_7f0277035b32ab::t_0b38e8643950ee 86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "42beadc81c18ba5b30ae9b5552449423431e3ae7",
+  "prompts": {},
+  "sessions": {
+    "s_7f0277035b32ab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e8f572c9-5a2a-4ff1-a707-0a7f9735bbcc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
