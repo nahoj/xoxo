@@ -183,7 +183,7 @@ def _group_ends(state: ScanState, frame: UListFrame, pos: int) -> None:
             frame.start,
             pos + 1,
             "`((…))` is bash's arithmetic",
-            "arithmetic is Python's: `@(n + 1)`; a group in a group needs a "
+            "write arithmetic as `@(n + 1)`; a group in a group needs a "
             "space: `( (…) )`",
         )
     parent = state.stack[-2]

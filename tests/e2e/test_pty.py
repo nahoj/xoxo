@@ -279,7 +279,7 @@ def test_arithmetic_gets_its_hint_at_the_prompt(tmp_path: Path) -> None:
     """``$((1+2))`` is an error that names Python's form."""
     shown = _typed(tmp_path, [b"echo $((1+2))\r"])
     assert "xoxo: `$((…))` is bash's arithmetic" in shown
-    assert "hint: arithmetic is Python's: `@(n + 1)`" in shown
+    assert "hint: write arithmetic as `@(n + 1)`" in shown
 
 
 def test_a_function_alias_alone_has_the_terminal(tmp_path: Path) -> None:

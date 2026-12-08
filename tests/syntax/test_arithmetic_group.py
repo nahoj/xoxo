@@ -8,7 +8,7 @@ from xoxo.syntax import SourceFile, XoxoSyntaxError, parse
 from xoxo.syntax.sexpr import sexpr
 
 MESSAGE = "`((…))` is bash's arithmetic"
-HINT = "arithmetic is Python's: `@(n + 1)`; a group in a group needs a space: `( (…) )`"
+HINT = "write arithmetic as `@(n + 1)`; a group in a group needs a space: `( (…) )`"
 
 # (text, span of the error: from the first `(` to the last `)`)
 ERRORS = [

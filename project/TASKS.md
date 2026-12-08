@@ -124,7 +124,7 @@ The PO's wishes of 2026-12-07. Independent tasks.
 - **Do**: the assignment works at the prompt as in a script.
 - **Tests**: the prompt row (agent-tui or the REPL harness), `$PATH = "$PATH"` then a command found on the `$PATH`.
 
-### [ ] T35.3 No "feature ownership" in the docs
+### [x] T35.3 No "feature ownership" in the docs
 
 - **Concern**: the docs say a feature "is Python's" or "Python owns it" (`docs/builtin_unix_commands.md`, `docs/language_reference.md`, `docs/differences_from_bash.md` "Python owns it": "whatever Python already does is written the Python way"), as if each thing had only one way to be done. There is no such rule (PO, 2026-12-07): any rule of the kind is revoked.
 - **Do**: reword to say what to write instead ("`os.umask(0o22)` sets it"), not who owns it. Rename "Python owns it". Search the decisions for a choice argued from that rule: a new entry revokes it (it states the PO's word); the forms it refused stay refused unless a task says otherwise.

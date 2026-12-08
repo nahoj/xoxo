@@ -25,9 +25,9 @@ Pipes `|` `|&`; `&&` `||` `!` `;` `&`; the redirections `< > >> 2> 2>> &> &>> 2>
 | bash: `${ pwd; }/x`                      | same                                                                                             |
 | zsh: `${ pwd; }/x`                       | zsh 5.9 says "bad substitution"; xoxo runs it as bash does                                       |
 
-## Python owns it
+## Control flow, variables, arithmetic, strings
 
-xoxo is Python with commands in it, so whatever Python already does is written the Python way: control flow, variables, arithmetic, strings. A statement that starts like Python (a keyword, `NAME = …`, a call) is Python.
+xoxo is Python with commands in it: these are written as in Python. A statement that starts like Python (a keyword, `NAME = …`, a call) is Python.
 
 - `if cmd; then …; fi`, `for … do … done`, `while`, `case`
   - xoxo: `if $ cmd: …`, `for i in xs: $ echo @(i)`, `while`, `match`

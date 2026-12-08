@@ -17,9 +17,9 @@ _HINTS = {
     "type": "`which NAME` says what a name runs",
     "until": "`while not $ cmd: …`",
     "function": "`def name(): $ cmd`",
-    "local": "a variable is Python's: `a = 1`; `$NAME = …` for the environment",
-    "declare": "a variable is Python's: `a = 1`; `$NAME = …` for the environment",
-    "typeset": "a variable is Python's: `a = 1`; `$NAME = …` for the environment",
+    "local": "write a variable as `a = 1`; `$NAME = …` for the environment",
+    "declare": "write a variable as `a = 1`; `$NAME = …` for the environment",
+    "typeset": "write a variable as `a = 1`; `$NAME = …` for the environment",
     "select": "no `select`: print the choices, then `input()`",
 }
 
@@ -77,7 +77,7 @@ def _hint(name: str, namespace: Mapping[str, object]) -> str | None:
     if known is not None:
         return known
     if _is_arithmetic(name):
-        return f"arithmetic is Python's: `@({name})`"
+        return f"write arithmetic as `@({name})`"
     match = _SUBSCRIPT.match(name)
     if match and match[1] in namespace:
         return f"`{match[1]}` is a Python name: `@ ` before the line for its value"

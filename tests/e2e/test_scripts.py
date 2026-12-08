@@ -207,7 +207,7 @@ def test_bash_arithmetic_is_a_syntax_error_with_the_python_form(xoxo) -> None:  
     done = xoxo("-c", "echo $((1+2))")
     assert done.returncode == 1
     assert "xoxo: `$((…))` is bash's arithmetic" in done.stderr
-    assert "hint: arithmetic is Python's: `@(n + 1)`" in done.stderr
+    assert "hint: write arithmetic as `@(n + 1)`" in done.stderr
 
 
 def test_a_name_that_reads_as_arithmetic_still_gets_a_hint(xoxo) -> None:  # type: ignore[no-untyped-def]
@@ -215,7 +215,7 @@ def test_a_name_that_reads_as_arithmetic_still_gets_a_hint(xoxo) -> None:  # typ
     assert done.returncode == 127
     lines = done.stderr.splitlines()
     assert lines[0] == "xoxo: 1+2: command not found"
-    assert lines[1] == "hint: arithmetic is Python's: `@(1+2)`"
+    assert lines[1] == "hint: write arithmetic as `@(1+2)`"
 
 
 def test_a_capture_runs_in_a_subshell(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]

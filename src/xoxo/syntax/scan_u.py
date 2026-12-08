@@ -466,7 +466,7 @@ def _dollar(
                 pos,
                 pos + 3,
                 "`$((…))` is bash's arithmetic",
-                "arithmetic is Python's: `@(n + 1)`; a group in `$(` needs a "
+                "write arithmetic as `@(n + 1)`; a group in `$(` needs a "
                 "space: `$( (…) )`",
             )
     elif nxt == "?":

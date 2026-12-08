@@ -598,9 +598,7 @@ NOT_A_WORD_HINT = (
     "a Result is not an argument; run it as a statement, or `$(…)` for the output"
 )
 ARITH = "`$((…))` is bash's arithmetic"
-ARITH_HINT = (
-    "arithmetic is Python's: `@(n + 1)`; a group in `$(` needs a space: `$( (…) )`"
-)
+ARITH_HINT = "write arithmetic as `@(n + 1)`; a group in `$(` needs a space: `$( (…) )`"
 
 FORM_ERRORS = [
     ("x = ![a && @ f()]", "`![…]` must end in a command, not Python code",

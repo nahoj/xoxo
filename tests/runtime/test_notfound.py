@@ -8,7 +8,7 @@ def line(name: str) -> str:
 
 
 REMOVED = "this xonsh builtin is not available in xoxo"
-MOVED = "a variable is Python's: `a = 1`; `$NAME = …` for the environment"
+MOVED = "write a variable as `a = 1`; `$NAME = …` for the environment"
 
 # (name, in the namespace, hint or None)
 ROWS = [
@@ -33,10 +33,10 @@ ROWS = [
     ("timeit", False, REMOVED),
     ("source-cmd", False, REMOVED),
     ("execx", False, REMOVED),
-    ("1+2", False, "arithmetic is Python's: `@(1+2)`"),
-    ("2*(3+4)", False, "arithmetic is Python's: `@(2*(3+4))`"),
-    ("-1", False, "arithmetic is Python's: `@(-1)`"),
-    ("x+1", False, "arithmetic is Python's: `@(x+1)`"),
+    ("1+2", False, "write arithmetic as `@(1+2)`"),
+    ("2*(3+4)", False, "write arithmetic as `@(2*(3+4))`"),
+    ("-1", False, "write arithmetic as `@(-1)`"),
+    ("x+1", False, "write arithmetic as `@(x+1)`"),
     # near misses of the arithmetic shape
     ("docker-compose", False, None),
     ("git-lfs", False, None),

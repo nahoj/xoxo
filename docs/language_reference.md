@@ -345,7 +345,7 @@ A group `( L )` and `$(L)` run as a **subshell**, without a fork: the working di
     (cd src && make)
     (cd build && cmake .. && make) > build.log
 
-`((` followed by `))` is an error where a command starts, as `$((` is: bash reads `((i++))` and `(( n > 3 ))` as arithmetic, which is Python's here (`@(n + 1)`). The rule is bash's: it applies when the group that opens right after the first `(` ends right before the last `)`, so `((cd d && ls))` is an error too, while `((a || b) && c)`, `((a); (b))` and `( (cd d) )` are groups in a group. A parenthesis in quotes does not count.
+`((` followed by `))` is an error where a command starts, as `$((` is: bash reads `((i++))` and `(( n > 3 ))` as arithmetic, which is written `@(n + 1)` here. The rule is bash's: it applies when the group that opens right after the first `(` ends right before the last `)`, so `((cd d && ls))` is an error too, while `((a || b) && c)`, `((a); (b))` and `( (cd d) )` are groups in a group. A parenthesis in quotes does not count.
 
 A group `{ L }` runs `L` in the **current context**, as bash's `{ L; }`: a `cd` or an assignment inside stays, and `exit` leaves the shell. It takes redirections like `( L )`: `{ make; make test; } > log`. `{` opens it only as a whole word at command position, followed by whitespace; it ends at the `}` that matches it, so the `;` before it is optional and the `}` may touch the last word (`{ a; b }`, `{ a; b; }`, `{ a; b}`). A `{` or `}` of a word inside is matched like any other (`{ echo {x} }`); escape or quote one that is alone (`{ echo \} }`). Lists inside are separated by `;` or newlines. As with `( L )`, a statement that starts with `{` where the default mode is P (a block) is Python, a dict or set display: write `$ { … }` there.
 
@@ -386,7 +386,7 @@ A word is a run of adjacent parts with no whitespace between them.
 - `{a,b}`, `{1..5}`, `{a..e}`: brace expansion; `{}` and `{x}` are literal
 - strings: see Strings
 
-`$` followed by anything else (whitespace, end of word) is an error: write `\$` or quote it. `$((` is an error too, in a word and in `"…"`: arithmetic is Python's (`@(n + 1)`), and `$(L)` is already a subshell, so a group right inside it is written with a blank, `$( (…) )`.
+`$` followed by anything else (whitespace, end of word) is an error: write `\$` or quote it. `$((` is an error too, in a word and in `"…"`: arithmetic is written `@(n + 1)`, and `$(L)` is already a subshell, so a group right inside it is written with a blank, `$( (…) )`.
 
 `@` is special only in `@(`. Elsewhere it is literal: `user@host`, `@scope/pkg`, `HEAD@{1}`, `curl -d @file` need no quoting.
 
@@ -413,7 +413,7 @@ A glob in command position is an error. `#` at the start of a word begins a comm
     echo ${HOME}x ${NOPE:-d}  # the value then x; d
     echo ~/src --prefix=~/x   # the home directory twice
     echo {a,b}{1,2} f{,.bak}  # prints a1 a2 b1 b2 f f.bak
-    echo $((1 + 2))           # error, hint: arithmetic is Python's, `@(…)`
+    echo $((1 + 2))           # error, hint: write arithmetic as `@(…)`
 
 ### Strings
 
@@ -421,7 +421,7 @@ A glob in command position is an error. `#` at the start of a word begins a comm
 - `"…"`: similar to bash and zsh: `$NAME`, `${NAME}`, `${NAME:-d}`, `$?` and `$(…)` are substituted; `\\`, `\"`, `\$` and backslash-newline are escapes, and any other backslash is kept. Except:
   - `${ … }` and `@(…)` are substituted too, and `\@` is an escape;
   - backquotes are literal, so `` \` `` is two characters;
-  - `$((…))` is an error (arithmetic is Python's).
+  - `$((…))` is an error (write arithmetic as `@(…)`).
 - `'''…'''` is `'…'` and `"""…"""` is `"…"`, and they may contain newlines and their quote character.
 
 One-quote strings may also span lines. Single quotes stay literal as in bash because programs passed as arguments (`jq`, `awk`, `sed`, regexes) rely on it. Double quotes follow bash for the same reason: `"\bfoo"`, `"\d+"`, `"a\|b"` reach the program unchanged.

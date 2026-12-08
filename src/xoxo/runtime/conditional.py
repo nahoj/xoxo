@@ -51,7 +51,7 @@ def command(
         if _INTEGER.fullmatch(values[number - 1]) is None:
             raise ExpansionError(
                 f"`[[ … ]]`: {values[number - 1]!r} is not an integer"
-                " (arithmetic is Python's: `@(…)`)"
+                " (write arithmetic as `@(…)`)"
             )
     argv = ("command", "bash", "--norc", "--noprofile", "-c", script, "bash", *values)
     flat = tuple(r for group in redirects for r in group)

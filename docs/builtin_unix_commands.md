@@ -70,7 +70,7 @@ Like [the bash builtin](https://www.gnu.org/software/bash/manual/html_node/Bash-
 
 ### `exec`, `xexec`
 
-[Xonsh builtin](https://xon.sh/aliases.html#exec-and-xexec). `exec echo hi` replaces the shell; `exec(…)` with a parenthesis is Python's.
+[Xonsh builtin](https://xon.sh/aliases.html#exec-and-xexec). `exec echo hi` replaces the shell; `exec(…)` with a parenthesis is a Python call.
 
 ### `exit`
 
@@ -220,7 +220,7 @@ Commands that are built into bash that xoxo runs from the `$PATH` (unless they a
 - [\[](https://man.archlinux.org/man/test.1)
 - [echo](https://man.archlinux.org/man/echo.1)
 - [false](https://man.archlinux.org/man/false.1)
-- [kill](https://man.archlinux.org/man/kill.1) - takes process ids only: `kill %1` fails. `os.kill(pid, signal.SIGTERM)` is Python's; a job's pid is `j.pid` (`kill @(j.pid)`).
+- [kill](https://man.archlinux.org/man/kill.1) - takes process ids only: `kill %1` fails. `os.kill(pid, signal.SIGTERM)` sends a signal; a job's pid is `j.pid` (`kill @(j.pid)`).
 - [printf](https://man.archlinux.org/man/printf.1)
 - [pwd](https://man.archlinux.org/man/pwd.1) - prints the physical directory by default, where bash's prints the logical one: in a symlinked directory `pwd` gives the target, `pwd -L` and `$PWD` the link.
 - [test](https://man.archlinux.org/man/test.1)
@@ -239,7 +239,7 @@ See `differences_from_bash.md` for details.
 - `builtin` - `command NAME` runs NAME with no alias in the way, a builtin as itself.
 - `caller`, `enable`, `suspend`
 - `compgen`, `complete`, `compopt` - For completion in xoxo, see [interactive.md](interactive.md).
-- `declare`, `local`, `typeset` - Hint: a variable is Python's, `a = 1`; `$NAME = …` for the environment.
+- `declare`, `local`, `typeset` - Hint: write a variable as `a = 1`; `$NAME = …` for the environment.
 - `eval`
 - `export` - Hint: `$NAME = "value"`, or `NAME=value cmd` for one command.
 - `fc` - The history is prompt_toolkit's, or atuin's: see [interactive.md](interactive.md).
@@ -247,17 +247,17 @@ See `differences_from_bash.md` for details.
 - `getopts` - In a script, `sys.argv` and `argparse`.
 - `hash`
 - `history` - The history is prompt_toolkit's, Up and ^R.
-- `let` - Arithmetic is Python's: `n = n + 1`.
+- `let` - Write `n = n + 1`.
 - `logout` - Use `exit`.
 - `mapfile`, `readarray` - `lines = $(cmd).splitlines()`.
 - `read` - `x = input("? ")`, or `x = $(cmd)` for a command's output.
 - `readonly`
 - `shift` - `sys.argv` is a list: `del sys.argv[1]`.
-- `times` - `os.times()` is Python's.
-- `trap` - `signal.signal(…)` is Python's.
+- `times` - `os.times()` gives the times.
+- `trap` - `signal.signal(…)` sets a handler.
 - `type` - Hint: `which NAME` says what a name runs; `command -v NAME` says it in bash's words. `type ls` alone would start a Python type alias.
-- `ulimit` - `resource.setrlimit(…)` is Python's.
-- `umask` - `os.umask(0o22)` is Python's, and gives back the old value.
+- `ulimit` - `resource.setrlimit(…)` sets a limit.
+- `umask` - `os.umask(0o22)` sets it and gives back the old value.
 - `unset` - Hint: `del $NAME`.
 - `until` - Hint: `while not $ cmd: …`.
 - `wait` - `job = !(cmd)` starts a command, `job.wait()` waits for it.
