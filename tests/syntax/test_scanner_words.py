@@ -287,19 +287,97 @@ def test_parens(text: str, expected: str) -> None:
 
 AT = [
     ("ssh user@host", f"{S} W_TEXT[ssh] W_TEXT[user@host]"),
-    ("npm i @scope/pkg", f"{S} W_TEXT[npm] W_TEXT[i] W_TEXT[@scope/pkg]"),
-    ("curl -d @file", f"{S} W_TEXT[curl] W_TEXT[-d] W_TEXT[@file]"),
     ("git log HEAD@{1}", f"{S} W_TEXT[git] W_TEXT[log] W_TEXT[HEAD@{{1}}]"),
     ("echo a@ b", f"{S} W_TEXT[echo] W_TEXT[a@] W_TEXT[b]"),
     ("@(build) clean",
      f"{S} PSUBST_OPEN[@(] PY[build] CLOSE[)] W_TEXT[clean]"),
     ("echo @(x)y", f"{S} W_TEXT[echo] PSUBST_OPEN[@(] PY[x] CLOSE[)] W_TEXT[y]"),
+    # `@name` and `@name(args)` (T36.1): the tokens of `@(…)`, the `@` alone as opener
+    # and a zero-width CLOSE at the end of the form
+    ("echo @x", f"{S} W_TEXT[echo] PSUBST_OPEN[@] PY[x] CLOSE"),
+    ("echo @x y", f"{S} W_TEXT[echo] PSUBST_OPEN[@] PY[x] CLOSE W_TEXT[y]"),
+    ("echo @f(a, b)",
+     f"{S} W_TEXT[echo] PSUBST_OPEN[@] PY[f] PY_OPEN[(] PY[a] PY[,] PY[b] PY_CLOSE[)] "
+     "CLOSE"),
+    ("echo @f(a(1))\"x\"",
+     f"{S} W_TEXT[echo] PSUBST_OPEN[@] PY[f] PY_OPEN[(] PY[a] PY_OPEN[(] PY[1] "
+     'PY_CLOSE[)] PY_CLOSE[)] CLOSE DQ_OPEN["] DQ_TEXT[x] DQ_CLOSE["]'),
+    ('echo @d"/o"',
+     f'{S} W_TEXT[echo] PSUBST_OPEN[@] PY[d] CLOSE DQ_OPEN["] DQ_TEXT[/o] DQ_CLOSE["]'),
+    ("echo 'a'@d",
+     f"{S} W_TEXT[echo] W_SQ['a'] PSUBST_OPEN[@] PY[d] CLOSE"),
+    ('echo "$p"@d',
+     f'{S} W_TEXT[echo] DQ_OPEN["] VAR[$p] DQ_CLOSE["] PSUBST_OPEN[@] PY[d] CLOSE'),
+    ("echo @x;", f"{S} W_TEXT[echo] PSUBST_OPEN[@] PY[x] CLOSE SEMI[;]"),
+    ("(echo @x)",
+     f"{S} GROUP_OPEN[(] W_TEXT[echo] PSUBST_OPEN[@] PY[x] CLOSE CLOSE[)]"),
+    ("echo >@x", f"{S} W_TEXT[echo] REDIR[>] PSUBST_OPEN[@] PY[x] CLOSE"),
+    # literal: not followed by a letter or `_`, after other text, in quotes, the
+    # first word (a decorator)
+    ("echo @ @{u} @~2 @-x @8.8.8.8 @.env",
+     f"{S} W_TEXT[echo] W_TEXT[@] W_TEXT[@{{u}}] W_TEXT[@~2] W_TEXT[@-x] "
+     "W_TEXT[@8.8.8.8] W_TEXT[@.env]"),
+    ("echo --o=@x -F f=@x $x@y",
+     f"{S} W_TEXT[echo] W_TEXT[--o=@x] W_TEXT[-F] W_TEXT[f=@x] VAR[$x] W_TEXT[@y]"),
+    ("echo \\ @x", f"{S} W_TEXT[echo] W_ESC[\\ ] W_TEXT[@x]"),
+    ("echo @(a)@b", f"{S} W_TEXT[echo] PSUBST_OPEN[@(] PY[a] CLOSE[)] W_TEXT[@b]"),
+    ("$ @x a", f"{S} OPEN_U[$] W_TEXT[@x] W_TEXT[a]"),
+    ("A=1 @x", f"{S} ENV_ASSIGN[A=] W_TEXT[1] W_TEXT[@x]"),
+    ("echo a | @x", f"{S} W_TEXT[echo] W_TEXT[a] PIPE[|] W_TEXT[@x]"),
 ]  # fmt: skip
 
 
 @pytest.mark.parametrize(("text", "expected"), AT)
 def test_at_sign_is_literal_except_before_a_paren(text: str, expected: str) -> None:
     assert show(text) == expected
+
+
+# `@name` at the end of a prefix may go on (completion): the form stays open, as `@(`
+AT_PREFIXES = [
+    ("echo @", ["MODULE", "U_LIST", "P_REGION"]),
+    ("echo @na", ["MODULE", "U_LIST", "P_REGION"]),
+    ("echo @f(a", ["MODULE", "U_LIST", "P_REGION", "P_BRACKET"]),
+    ("echo @f(a)", ["MODULE", "U_LIST"]),
+    ("echo @f(a) ", ["MODULE", "U_LIST"]),
+    ("echo @x ", ["MODULE", "U_LIST"]),
+    ("echo a@", ["MODULE", "U_LIST"]),
+]
+
+
+@pytest.mark.parametrize(("text", "expected"), AT_PREFIXES)
+def test_at_name_in_a_prefix(text: str, expected: list[str]) -> None:
+    assert frames(text, stop=len(text)) == expected
+
+
+def test_a_lone_at_is_literal_in_a_whole_text() -> None:
+    assert show("echo @") == f"{S} W_TEXT[echo] W_TEXT[@]"
+
+
+# What cannot follow `@name` or `@name(…)`: an error, and nothing after it.
+AT_ERRORS = [
+    ("echo @types/node", "text glued to `@types`", "`@(types)/node`", (5, 16)),
+    ("echo @a@b", "text glued to `@a`", "`@(a)@b`", (5, 9)),
+    ("echo @x$y", "text glued to `@x`", "`@(x)$y`", (5, 9)),
+    ("echo @data.json", "`@data.…` is not supported yet", "`@(data).json`", (5, 15)),
+    ("echo @x.y", "`@x.…` is not supported yet", "`@(x.y)`", (5, 9)),
+    ("echo @x[0]", "`@x[…` is not supported yet", "`@(x[0])`", (5, 10)),
+    ("echo @f(a)(b)", "text after `@name(…)` is not supported yet", "`@(f(x).y)`", (10, 13)),
+    ("echo @f(a).b", "text after `@name(…)` is not supported yet", "`@(f(x).y)`", (10, 12)),
+    ("echo @f(a)[0]", "text after `@name(…)` is not supported yet", "`@(f(x).y)`", (10, 13)),
+    ("echo @f(a)b", "text after `@name(…)` is not supported yet", "`@(f(x).y)`", (10, 11)),
+    ('echo @f"x"', "`@f` before a quote is not a string prefix", '`@(f)"…"`', (5, 7)),
+    ("echo @r'x'", "`@r` before a quote is not a string prefix", "`@(r'…')`", (5, 7)),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "message", "hint", "span"), AT_ERRORS)
+def test_at_name_errors(
+    text: str, message: str, hint: str, span: tuple[int, int]
+) -> None:
+    (diagnostic,) = scanned(text).diagnostics
+    assert diagnostic.message == message
+    assert hint in (diagnostic.hint or "")
+    assert (diagnostic.span.start, diagnostic.span.end) == span
 
 
 COMMAND_POSITION = [

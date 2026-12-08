@@ -3,7 +3,7 @@
 import pytest
 
 from xoxo.compiler import compile_xoxo
-from xoxo.compiler.bash_forms import extglob_hint
+from xoxo.compiler.bash_forms import at_name_hint, extglob_hint
 from xoxo.syntax import SourceFile, XoxoSyntaxError
 
 
@@ -232,6 +232,24 @@ NOT_AN_EXTGLOB = [
 @pytest.mark.parametrize(("line", "name"), NOT_AN_EXTGLOB)
 def test_other_name_errors_get_no_extglob_hint(line: str, name: str) -> None:
     assert extglob_hint(line, name) is None
+
+
+AT_NAME = [
+    ("echo @x", "x", True),
+    ("echo 'a'@x", "x", True),
+    ("echo @x(1)", "x", True),
+    ("echo user@x", "x", False),
+    ("echo @(x)", "x", False),
+    ("echo @xy", "x", False),
+    ("echo @x", "y", False),
+]
+
+
+@pytest.mark.parametrize(("line", "name", "hinted"), AT_NAME)
+def test_at_name_gets_a_hint(line: str, name: str, hinted: bool) -> None:
+    hint = at_name_hint(line, name)
+    assert (hint is not None) == hinted
+    assert hint is None or f"`'@{name}'`" in hint
 
 
 # A command in a block that is not valid Python: Python's message plus the `$ ` hint.

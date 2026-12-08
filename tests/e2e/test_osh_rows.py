@@ -51,6 +51,10 @@ ROWS = [
     ("echo {a,b}{", "", 1, "unclosed `{`"),
     # no extended globs: the error says what to write
     ("echo *.@(py|md)", "", 1, "hint: xoxo has no extended globs"),
+    # `@name` is a value; a NameError says how to get the text (T36.1)
+    ("x = 'v'\necho @x/ 'a'@x", "", 1, "text glued to `@x`"),
+    ("x = 'v'\necho @x 'a'@x", "v av\n", 0, ""),
+    ("echo @nosuch_xoxo", "", 1, "hint: `@nosuch_xoxo` is the value of `nosuch_xoxo`"),
 ]
 
 

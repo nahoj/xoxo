@@ -253,6 +253,26 @@ for f in xs:
 for f in xs:
     O.check(O.run([O.cmd(['wc', '-l', O.word(('value', f))])]))
 
+# `@name` and `@name(args)` are `@(name)` and `@(name(args))`
+
+echo @x
+#=
+O.check(O.run([O.cmd(['echo', O.word(('value', x))])]))
+
+echo @f(a, b) @g()
+#=
+O.check(O.run([O.cmd(['echo', O.word(('value', f(a, b))), O.word(('value', g()))])]))
+
+wc -l @d"/out.txt" "pre"@d '$p'@latest
+#=
+O.check(O.run([O.cmd(['wc', '-l', O.word(('value', d), ('lit', '/out.txt')),
+    O.word(('lit', 'pre'), ('value', d)), O.word(('lit', '$p'), ('value', latest))])]))
+
+# the first word of a statement is literal (decorators)
+$ @x a
+#=
+O.check(O.run([O.cmd(['@x', 'a'])]))
+
 # runs
 
 # `e>` is no redirection: an error
@@ -273,9 +293,18 @@ echo ${XOXO_UNSET_VARIABLE:-dflt}
 echo $XOXO_UNSET_VARIABLE
 #? 1
 
-# `@` is literal except in `@(`
-echo user@host HEAD@{1} @scope/pkg
-#> user@host HEAD@{1} @scope/pkg
+# `@` is literal except in `@(`, `@name` and `@name(args)` at the start of a word
+echo user@host HEAD@{1} 'x'@ @ @{u} @~2 @8.8.8.8 @.env --o=@x
+#> user@host HEAD@{1} x@ @ @{u} @~2 @8.8.8.8 @.env --o=@x
+
+echo "@x" '@x'
+#> @x @x
+
+echo @scope/pkg
+#? 1
+
+echo @data.json
+#? 1
 
 # value to arguments: a list is several, `str(v)` for numbers, a `bool` is an error (language reference, Conversions)
 echo @(["a b", 1, 2.5]) @(b"by") @(__import__("pathlib").Path("p"))

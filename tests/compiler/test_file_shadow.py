@@ -148,6 +148,22 @@ def test_maps_of_a_python_name_inside_a_form() -> None:
     assert result.span_to_source(mapped, mapped + 4) == Span(inside, inside + 4)
 
 
+@pytest.mark.parametrize(
+    ("form", "region"),
+    [("@(name)", "name"), ("@name", "name"), ("@name(1)", "name(1)")],
+)
+def test_the_short_forms_of_at_are_regions_as_well(form: str, region: str) -> None:
+    """`@name` and `@name(args)` are shadowed as `@(name)` and `@(name(args))` (T36.1)."""
+    src = f"def f(name):\n    $ echo hello {form}\n"
+    result = shadow(src)
+    assert result.text.endswith(f"def f(name):\n    __xh0__((__xh1__(({region}))))\n")
+    inside = src.index("name", src.index("hello"))
+    mapped = result.to_shadow(inside)
+    assert mapped is not None
+    assert result.text[mapped : mapped + 4] == "name"
+    assert result.to_source(mapped) == inside
+
+
 def test_maps_of_text_that_stands_for_a_form() -> None:
     result = shadow(SRC)
     assert result.to_shadow(SRC.index("echo")) is None

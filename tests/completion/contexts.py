@@ -313,8 +313,11 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("52", f"cat >{{a{CURSOR}", redir("{a")),
     ("52", f"X={{a{CURSOR}", assign("X", "{a")),
     ("52", f"echo $(ls src/{{co{CURSOR}", brace("ls", raw="src/{co", prefix="src/co", head=4)),
-    ("53", f"ls @{CURSOR}", arg("ls", "@", prefix="@")),
-    ("53", f"curl -d @da{CURSOR}", arg("curl", "-d", "@da", prefix="@da")),
+    ("53", f"ls @{CURSOR}", names()),  # T36.1: as after `@(`
+    ("53", f"curl -d @da{CURSOR}", names("da")),
+    ("53", f"curl -d a@da{CURSOR}", arg("curl", "-d", "a@da", prefix="a@da")),
+    ("53", f'curl -d "x"@da{CURSOR}', names("da")),
+    ("53", f"curl -d @f(da{CURSOR}", names("da")),
     ("54", f"@{CURSOR}", name("@", start=True)),
     ("60", f"x = 5 && {CURSOR}", nothing("`&&` is only valid in a Unix list")),
     ("61", f"make & {CURSOR}", name(start=True)),

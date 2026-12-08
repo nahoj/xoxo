@@ -381,6 +381,7 @@ A word is a run of adjacent parts with no whitespace between them.
 - `$?`: the exit status of the last command, as a string
 - `$(L)`, `${ L }`: the value of the list `L`, converted to arguments. Captured text is one argument.
 - `@(X)`: the value of the Python expression `X`, converted to arguments
+- `@name`, `@name(args)`: `@(name)` and `@(name(args))`; see below
 - `*` `?` `[…]` `**`: glob
 - `~`, `~user`: the home directory, at the start of a word and after an unquoted `=` (`NAME=~/x`, `--prefix=~/x`, as in xonsh). A `~name` that starts a word and names no user is an error (quote or escape the `~` to keep it); after an `=` it stays text, and so do bash's `~-`, `~+` and `~N`
 - `{a,b}`, `{1..5}`, `{a..e}`: brace expansion; `{}` and `{x}` are literal
@@ -388,7 +389,19 @@ A word is a run of adjacent parts with no whitespace between them.
 
 `$` followed by anything else (whitespace, end of word) is an error: write `\$` or quote it. `$((` is an error too, in a word and in `"…"`: arithmetic is written `@(n + 1)`, and `$(L)` is already a subshell, so a group right inside it is written with a blank, `$( (…) )`.
 
-`@` is special only in `@(`. Elsewhere it is literal: `user@host`, `@scope/pkg`, `HEAD@{1}`, `curl -d @file` need no quoting.
+`@` is special only in `@(` and in `@name`. Elsewhere it is literal: `user@host`, `HEAD@{1}`, `--o=@x`, `@~2` need no quoting.
+
+**`@name` and `@name(args)`** are `@(name)` and `@(name(args))`: the same value, the same expansion (a list gives several words, joined to the rest of the word), `args` being Python text as in `@(…)`. They start a word or follow a closing quote, and the word then ends or a quote opens: `@d"/out.txt"`, `"pre"@d`, `"$p"@latest`. A name is a letter or `_` and what Python allows after. Literal, as before: `@` alone or followed by another character (`@{u}`, `@8.8.8.8`, `@.env`), `@` after other text, `@` inside `"…"`, and the first word of a statement (a decorator). An error, nothing runs, when what follows is not a quote or the end of the word:
+
+- bare text (`@types/node`, `@data.json`): write `@(types)/node`, or quote it, `'@types/node'`
+- an attribute, a subscript or a second call (`@x.y`, `@x[0]`, `@f(a)(b)`, `@f(a).b`): not supported yet; write `@(…)`
+- a string prefix, `f r b u p g`, before a quote (`@f"…"`): write `@(f)"…"` for the value or `@(f"…")` for a Python string
+
+A `NameError` from such a word says that `'@name'` is the literal word.
+
+    echo @user@host           # error: bare text after the name
+    git add @files           # the list `files`, one argument per element
+    curl -d @f(1)"x"          # the value of `f(1)`, then `x`
 
 `(` inside a word is an error, except in `$(`, `@(`, in a glob class (below), and in the first word of a statement, which it makes P.
 

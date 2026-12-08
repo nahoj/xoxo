@@ -64,11 +64,16 @@ def test_the_context_at_the_end_of_a_token_is_of_its_mode(
     that the token is U text and a P context that it is P text. Skipped: structure
     tokens and statements whose mode depends on what follows (OPEN-1)."""
     whole = scan(SourceFile("t", text))
-    # A g-string's opener is P text, the cursor after it is in its U word (T26.3).
+    # A g-string's opener is P text, the cursor after it is in its U word (T26.3). A
+    # lone `@` at a word start is literal in the whole text, and where the text may go
+    # on (a prefix) the start of `@name` (T36.1).
     tokens = [
         t
         for t in whole.tokens
-        if t.end > t.start and t.kind not in STRUCTURE and t.kind is not Tok.GLOB_OPEN
+        if t.end > t.start
+        and t.kind not in STRUCTURE
+        and t.kind is not Tok.GLOB_OPEN
+        and not (t.kind is Tok.W_TEXT and text[t.start : t.end] == "@")
     ]
     if not tokens:
         return

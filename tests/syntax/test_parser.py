@@ -895,7 +895,7 @@ WORDS = [
     ("echo a\\\nb", cmd("echo", "ab")),  # the M1 rule: a continuation joins the word
     ('echo a\\\n"b"', cmd("echo", '(word a "b")')),
     ("echo a \\\n b", cmd("echo", "a", "b")),
-    ("echo user@host @scope/pkg HEAD@{1} a@", cmd("echo", "user@host", "@scope/pkg", "HEAD@{1}", "a@")),
+    ("echo user@host @ HEAD@{1} a@", cmd("echo", "user@host", "@", "HEAD@{1}", "a@")),
     ("echo a~ HEAD~3 x/~", cmd("echo", "a~", "HEAD~3", "x/~")),
     ("echo \"~ *\" '~ *' \\~ \\?", cmd("echo", '(word "~ *")', "(word '~ *')", "(word '~')", "(word '?')")),
     ('echo "a"~', cmd("echo", '(word "a" ~)')),

@@ -31,7 +31,7 @@ T36 open. The last closed unit, T35 (mise, `$PATH = "$PATH"`, no "feature owners
 
 The PO's wishes of 2026-12-08. Independent tasks, except that T36.8 comes after T36.5. Decisions 33, 115, 137, 176 and 197 already state the design of T36.5–T36.10: until a task is done, the code and its docs differ from them.
 
-### [ ] T36.1 `@name` and `@name(args)` in a word
+### [x] T36.1 `@name` and `@name(args)` in a word
 
 - **Concern**: going from U to P in a list takes `@(…)`; `@x` is shorter.
 - **Do**: in a bare U word, `@name` is `@(name)` and `@name(args)` is `@(name(args))`: same value and expansion (a list gives several words, combined with the rest of the word). `args` is P, scanned as in `@(…)`.

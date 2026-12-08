@@ -61,11 +61,13 @@ Reference: [parts of a word](language_reference.md#parts).
 
 ### Python values in a word
 
-`@(expr)` puts a Python value into a command. One value is one argument and is never split or globbed; a list is several arguments.
+`@(expr)` puts a Python value into a command. One value is one argument and is never split or globbed; a list is several arguments. At the start of a word or after a closing quote, `@name` is `@(name)` and `@name(args)` is `@(name(args))`.
 
     echo "wip @(n + 1)"
     rm @($(fd -e pyc).splitlines())
     echo @("x*y")             # prints x*y: the value is not globbed
+    git add @files            # `@(files)`: a name alone needs no parentheses
+    cp @src(1) @dir"/out"     # `@(src(1))`, `@(dir)"/out"`
 
 Reference: [conversions](language_reference.md#value-to-arguments).
 

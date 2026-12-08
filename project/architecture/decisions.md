@@ -1619,3 +1619,9 @@ Why: the PO's word, 2026-12-07: there is no rule that each thing has one way to 
 `<(L)` in a U word runs `L` to completion (as `$(…)`, a subshell) with its stdout in a temp file, and stands for that file's path; the file is removed when the command that names it ends. A failed `L` raises as `$(…)` does, before the command runs. `>(…)` stays reserved.
 
 Options: bash's stream (a FIFO in the temp dir fed by a thread from a background `L`: concurrent, `L`'s status lost, more code); a refusal. Why: xoxo's failure rules need `L`'s status (decision 188); xonsh passes no descriptor to a child (E2). By: an agent (T36.10); the PO's question in STATUS.md.
+
+## 198. `@name` in a word
+
+`@name` and `@name(args)` are `@(name)` and `@(name(args))` at the start of a word or after a closing quote, and only when the word then ends or a quote opens. Text glued to them is an error (`@types/node`), not a literal: the reading of the same word would depend on what follows. The first word of a statement stays literal (decision 58).
+
+Options: `.attr`, `[…]` and a second call after the name (Python's postfix: `@x.y`): left out for now, an error whose hint gives `@(…)`; bare text read as literal when it cannot be a name (`@scope/pkg`): refused, a word must not change meaning with its last character. By: the PO's wish, 2026-12-08 (T36.1).

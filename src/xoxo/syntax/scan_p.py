@@ -8,7 +8,7 @@ scanner only tracks what decides where a P region ends: strings, brackets, newli
 import re
 from typing import Literal
 
-from xoxo.syntax import scan_pforms
+from xoxo.syntax import scan_atname, scan_pforms
 from xoxo.syntax.keywords import CLAUSE_KEYWORDS
 from xoxo.syntax.pylex import StringScan, glob_start, scan_py_string, string_start
 from xoxo.syntax.scan_state import BLANKS, ScanState
@@ -280,6 +280,8 @@ def _close(state: ScanState, frame: PFrame, pos: int, char: str) -> None:
         state.emit(Tok.PY_CLOSE, pos, pos + 1, Mode.P)
         state.pop()
         state.touch(state.top, Tok.PY_CLOSE, char)
+        if char == ")" and isinstance(top := state.top, PRegionFrame) and top.implicit:
+            scan_atname.end_of_call(state, top, pos + 1)  # `@name(…)` ends here
     elif isinstance(frame, PBracketFrame):
         state.error(pos, pos + 1, f"unexpected `{char}`", f"expected `{frame.closer}`")
     else:

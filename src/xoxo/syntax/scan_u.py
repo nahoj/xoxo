@@ -2,6 +2,7 @@
 
 import re
 
+from xoxo.syntax import scan_atname
 from xoxo.syntax.keywords import CLAUSE_KEYWORDS, CONTINUATION_WORDS
 from xoxo.syntax.nodes import POSIX_CLASS
 from xoxo.syntax.pylex import (
@@ -127,6 +128,9 @@ def word_part(
         _begin_word(frame)
         emit_u(state, frame, Tok.PSUBST_OPEN, pos, pos + 2)
         state.push(PRegionFrame(pos, Tok.PSUBST_OPEN))
+    elif char == "@" and scan_atname.starts_at(state, frame, pos, boundary):
+        _begin_word(frame)
+        scan_atname.start(state, frame, pos)
     elif char == "@" and boundary and state.text.startswith("$(", pos + 1):
         _begin_word(frame)
         state.error_at(

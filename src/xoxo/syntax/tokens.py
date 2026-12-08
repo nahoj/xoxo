@@ -263,6 +263,7 @@ class PRegionFrame(PFrame):
     header: str = ""  # the compound keyword that starts the statement
     assign_seen: bool = False  # an assignment operator at depth 0
     lambdas: int = 0  # `lambda`s waiting for their colon
+    implicit: bool = False  # the region of `@name` or `@name(…)`: no `(` of its own
 
 
 @dataclass(slots=True, kw_only=True)

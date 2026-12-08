@@ -533,3 +533,12 @@ def extglob_hint(line: str, name: str) -> str | None:
                 "(`*.{py,md}`), one glob per pattern, or `Path.glob`"
             )
     return None
+
+
+def at_name_hint(line: str, name: str) -> str | None:
+    """The hint for a NameError on ``name`` raised by a source ``line`` that holds the
+    word `@name` or `@name(…)` (the value of a Python name, T36.1), else None: the user
+    may have meant the text. Pure: it reads the text only."""
+    if re.search(rf"(?:^|[\s'\"]){re.escape('@' + name)}(?!\w)", line) is None:
+        return None
+    return f"`@{name}` is the value of `{name}`; for the text, quote it: `'@{name}'`"
