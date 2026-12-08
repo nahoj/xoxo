@@ -1,0 +1,50 @@
+src/xoxo/syntax/scan_ops.py
+  s_82189d301ad9b3::t_bc0278cb680ad2 290-302,305
+  s_82189d301ad9b3::t_9d908c2ce0f4ef 289
+src/xoxo/syntax/parser.py
+  s_82189d301ad9b3::t_9d908c2ce0f4ef 1153
+  s_82189d301ad9b3::t_4646c394d7acf0 298,432-436,1152,1154-1155
+  s_82189d301ad9b3::t_142d8f804cb4a7 294-297
+  s_82189d301ad9b3::t_1147a6733473cc 1156
+tests/completion/contexts.py
+  s_82189d301ad9b3::t_a9881efb7ec367 182
+project/TASKS.md
+  s_82189d301ad9b3::t_5c9dcd918e680d 120
+tests/syntax/test_scanner_ops.py
+  s_82189d301ad9b3::t_a9881efb7ec367 26,120-133
+src/xoxo/syntax/scan_module.py
+  s_82189d301ad9b3::t_a4a5a90a4e1861 50-51
+docs/language_reference.md
+  s_82189d301ad9b3::t_880f4ff9c58c74 306,311
+project/STATUS.md
+  s_82189d301ad9b3::t_5c9dcd918e680d 3,6
+tests/cases/chains.xo
+  s_82189d301ad9b3::t_d1181e86506a2a 14-31,165-168
+tests/syntax/test_statement_start.py
+  s_82189d301ad9b3::t_a9881efb7ec367 239-243
+tests/syntax/test_highlight.py
+  s_82189d301ad9b3::t_a9881efb7ec367 25
+tests/syntax/test_parser.py
+  s_82189d301ad9b3::t_142d8f804cb4a7 166-170
+  s_82189d301ad9b3::t_d1181e86506a2a 161-165,171-172
+project/architecture/decisions.md
+  s_82189d301ad9b3::t_880f4ff9c58c74 267
+tests/syntax/test_status.py
+  s_82189d301ad9b3::t_98435e00adb285 165
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "055a09ae5ab84b33c40a76640286bf5529a18c3e",
+  "prompts": {},
+  "sessions": {
+    "s_82189d301ad9b3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ea28c120-ef46-4bf5-b1be-6cfc3295dc0f",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
