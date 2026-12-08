@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from xoxo.runtime.convert import to_args, to_scalar
-from xoxo.runtime.types import ExpansionError
+from xoxo.runtime.types import ExpansionError, Owning
 
 Part = tuple[object, ...]
 _Pieces = tuple[tuple[bool, str], ...]
@@ -116,6 +116,18 @@ def expand_word(
     if misses and not matched:
         raise ExpansionError(f"no match for {', '.join(map(repr, misses))}")
     return words
+
+
+def temps_of(parts: Sequence[Part]) -> tuple[str, ...]:
+    """The temp files that the `<(L)` values among ``parts`` own, braces included."""
+    found: list[str] = []
+    for part in parts:
+        if part[0] == "brace":
+            for alternative in part[1:]:
+                found.extend(temps_of(alternative))  # type: ignore[arg-type]
+        elif part[0] == "value" and isinstance(part[1], Owning):
+            found.extend(part[1].temps)
+    return tuple(found)
 
 
 def expand_operand(

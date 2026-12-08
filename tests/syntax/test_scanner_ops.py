@@ -86,8 +86,14 @@ REDIRECTIONS = [
     ("> FOO=1 cmd", f"{S} REDIR[>] W_TEXT[FOO=1] W_TEXT[cmd]"),
     ("FOO=1 >f cmd", f"{S} ENV_ASSIGN[FOO=] W_TEXT[1] REDIR[>] W_TEXT[f] W_TEXT[cmd]"),
     # reserved forms
-    ("a <(b)", f"{S} W_TEXT[a] ERROR[<(] W_TEXT[b] ERROR[)]"),
     ("a >(b)", f"{S} W_TEXT[a] ERROR[>(] W_TEXT[b] ERROR[)]"),
+    ("a <<(b)", f"{S} W_TEXT[a] ERROR[<<(] PROC_OPEN[<(] W_TEXT[b] CLOSE[)]"),
+    # `<(L)`: a word, or a part of one; the rules of `$(`
+    ("a <(b)", f"{S} W_TEXT[a] PROC_OPEN[<(] W_TEXT[b] CLOSE[)]"),
+    ("a --f=<(b)x", f"{S} W_TEXT[a] W_TEXT[--f=] PROC_OPEN[<(] W_TEXT[b] CLOSE[)] W_TEXT[x]"),
+    ("a < <(b)", f"{S} W_TEXT[a] REDIR[<] PROC_OPEN[<(] W_TEXT[b] CLOSE[)]"),
+    ("a <(b <(c))", f"{S} W_TEXT[a] PROC_OPEN[<(] W_TEXT[b] PROC_OPEN[<(] W_TEXT[c] CLOSE[)] CLOSE[)]"),
+    ("a <(b | c; d)", f"{S} W_TEXT[a] PROC_OPEN[<(] W_TEXT[b] PIPE[|] W_TEXT[c] SEMI[;] W_TEXT[d] CLOSE[)]"),
     ("a `b`", f"{S} W_TEXT[a] ERROR[`] W_TEXT[b] ERROR[`]"),
     # `{ L }` and `${ L }` (2026-11-22): `}` closes as a whole word
     ("{ a; }", f"{S} BRACE_OPEN[{{] W_TEXT[a] SEMI[;] CLOSE[}}]"),

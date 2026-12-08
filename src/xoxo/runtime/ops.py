@@ -10,12 +10,20 @@ session to its definition in ``semantics``.
 
 import pathlib
 from collections.abc import Callable, MutableMapping, Sequence
+from dataclasses import replace
 from typing import TYPE_CHECKING, Literal
 
 from xoxo.runtime import conditional, semantics
-from xoxo.runtime.expand import GlobOptions, Part, expand_word
+from xoxo.runtime.expand import GlobOptions, Part, expand_word, temps_of
 from xoxo.runtime.pipeline import NO_STDIN
-from xoxo.runtime.types import Command, ExpansionError, Job, Redirect, Result
+from xoxo.runtime.types import (
+    Command,
+    ExpansionError,
+    Job,
+    Owning,
+    Redirect,
+    Result,
+)
 
 if TYPE_CHECKING:
     from xoxo.runtime.session import Session
@@ -70,7 +78,10 @@ class Ops:
         Several words come back for a list value or a glob; ``glob=False`` (the value
         of `NAME=value`) leaves glob characters alone.
         """
-        return expand_word(parts, self._expansion_env, glob=glob)
+        words = expand_word(parts, self._expansion_env, glob=glob)
+        if temps := temps_of(parts):  # the words of `<(L)` keep its files
+            return [Owning(word, temps) for word in words]
+        return words
 
     def glob(self, *parts: Part, paths: bool = False) -> list[str] | list[pathlib.Path]:
         """The paths that match a g-string: `g"…"` and `gp"…"` (language reference,
@@ -129,7 +140,16 @@ class Ops:
             values = [value] if isinstance(value, str) else value
             prefixes[name] = _exactly_one(values, f"{name}=")
         flat = tuple(r for group in redirects for r in group)
-        return Command(tuple(words), flat, prefixes)
+        owners = [*words, *prefixes.values(), *(r.target for r in flat)]
+        temps = tuple(t for w in owners if isinstance(w, Owning) for t in w.temps)
+        if temps:  # the command owns the files; its words are plain strings
+            words = [str(w) for w in words]
+            prefixes = {name: str(value) for name, value in prefixes.items()}
+            flat = tuple(
+                replace(r, target=str(r.target)) if isinstance(r.target, Owning) else r
+                for r in flat
+            )
+        return Command(tuple(words), flat, prefixes, temps=temps)
 
     def test(
         self,
@@ -190,6 +210,11 @@ class Ops:
     ) -> str:
         """`$(L)`, `${ L }`: what the lists write, as text (``semantics.capture``)."""
         return semantics.capture(self._session, thunks, streams, subshell)
+
+    def procsub(self, *thunks: Callable[[], object]) -> str:
+        """`<(L)`: the path of a temp file that holds what the lists write
+        (``semantics.procsub``)."""
+        return semantics.procsub(self._session, thunks)
 
     def result(
         self,

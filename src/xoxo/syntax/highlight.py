@@ -50,7 +50,7 @@ _STARTS_WORD = frozenset(
 _INSIDE_QUOTES = frozenset({Tok.DQ_TEXT, Tok.DQ_ESC, Tok.DQ_CLOSE})
 _FORMS = frozenset(
     {Tok.SUBST_OPEN, Tok.PSUBST_OPEN, Tok.RESULT_OPEN, Tok.JOB_OPEN, Tok.CAPTURE_FLAGS}
-    | {Tok.CSUBST_OPEN, Tok.UNCAPTURED_OPEN}
+    | {Tok.CSUBST_OPEN, Tok.UNCAPTURED_OPEN, Tok.PROC_OPEN}
 )
 _GROUPS = frozenset({Tok.GROUP_OPEN, Tok.BRACE_OPEN})
 # After these a command name may follow.

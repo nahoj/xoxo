@@ -221,7 +221,7 @@ Restrictions:
 - A command whose first word starts with `$NAME=` is an error with the hint `NAME=value cmd`: it is xonsh's spelling of the environment prefix, and would otherwise run a command named after the value of `$NAME`.
 - A pipeline that receives stdin twice (`x |$ a <| y`, `x |$ a < file`) is an error.
 - A group is a whole pipeline: `( a; b ) | c` is an error.
-- `<(`, `>(` and backquotes are reserved in U.
+- `>(` and backquotes are reserved in U; `<<(` is an error (`cat < <(L)` has a blank).
 
     x=3                       # error: use `$x = "3"`, or `x = 3` for Python
     ( a; b ) | c              # error: a group is a whole pipeline
@@ -381,6 +381,7 @@ A word is a run of adjacent parts with no whitespace between them.
 - `${NAME:-default}`: the value, or `default` when unset or empty
 - `$?`: the exit status of the last command, as a string
 - `$(L)`, `${ L }`: the value of the list `L`, converted to arguments. Captured text is one argument.
+- `<(L)`: the path of a temp file that holds what the list `L` writes to stdout (bash's process substitution, as a file rather than a stream). `L` runs to the end first, as in `$(L)` (a subshell; a failure raises before the command runs), and the file is removed when the command that names it ends (a background job: when it is waited for). Part of a word as `$(L)` is: `--file=<(ls)`; not inside `"…"`. `cat < <(L)` redirects from it. In P, `<(` is a comparison
 - `@(X)`: the value of the Python expression `X`, converted to arguments
 - `@name`, `@name(args)`: `@(name)` and `@(name(args))`; see below
 - `*` `?` `[…]` `**`: glob

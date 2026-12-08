@@ -33,7 +33,7 @@ _PARTS = frozenset(
 _SUBSTITUTIONS = frozenset(
     {
         Tok.VAR, Tok.VAR_BRACED, Tok.VAR_DEFAULT, Tok.STATUS, Tok.SUBST_OPEN,
-        Tok.CSUBST_OPEN, Tok.PSUBST_OPEN,
+        Tok.CSUBST_OPEN, Tok.PSUBST_OPEN, Tok.PROC_OPEN,
     }
 )  # fmt: skip
 

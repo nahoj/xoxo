@@ -23,6 +23,7 @@ Pipes `|` `|&`; `&&` `||` `!` `;` `&`; the redirections `< > >> 2> 2>> &> &>> 2>
 | zsh: `{ a; b }`                          | same as xoxo; `{ a; b}` too                                                                      |
 | `[[ -f a && $x == y* ]]`                 | same: bash runs it on xoxo's values ([reference](language_reference.md#conditional-expressions)) |
 | bash: `${ pwd; }/x`                      | same                                                                                             |
+| bash, zsh: `diff <(sort a) <(sort b)`    | same, as a temp file: `L` ends first, `<(tail -f f)` waits until ^C                              |
 | zsh: `${ pwd; }/x`                       | zsh 5.9 says "bad substitution"; xoxo runs it as bash does                                       |
 
 ## Control flow, variables, arithmetic, strings
@@ -169,7 +170,7 @@ Forms that are left out because another one already covers them.
 
 | bash and zsh                                | status                                                |
 |---------------------------------------------|-------------------------------------------------------|
-| `<(cmd)`, `>(cmd)` (zsh also `=(cmd)`)      | reserved, "not implemented yet"                       |
+| `>(cmd)`, zsh `=(cmd)`                      | reserved, "not implemented yet"                       |
 | `( a; b ) \| c` (a group in a pipeline)     | an error in the first version                         |
 | bash: `nullglob`                            | planned, as a `shopt` name                            |
 | zsh: `setopt null_glob`                     | planned, as a `shopt` name                            |

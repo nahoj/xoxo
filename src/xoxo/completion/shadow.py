@@ -42,6 +42,7 @@ NEEDS_INFERENCE = Nothing("needs inference")
 # The forms that are values in Python text, with the type of the placeholder.
 _FORM_TYPES = {
     Tok.SUBST_OPEN: "str",
+    Tok.PROC_OPEN: "str",
     Tok.CSUBST_OPEN: "str",
     Tok.RESULT_OPEN: "Result",
     Tok.UNCAPTURED_OPEN: "Result",

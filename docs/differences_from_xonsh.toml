@@ -197,6 +197,15 @@ status = "mvp"
 
 [[row]]
 domain = "running"
+topic = "process substitution"
+xonsh = "none"
+xoxo = "`diff <(sort a) <(sort b)`, `cat < <(L)`: a temp file that holds `L`'s stdout, its path the word, removed when the command ends. `L` ends before the command starts (`<(tail -f f)` waits until ^C); a failed `L` raises. `>(…)` is reserved"
+reasons = ["bash", "robustness"]
+decisions = [197]
+status = "mvp"
+
+[[row]]
+domain = "running"
 topic = "capture stdout as text"
 xonsh = "`$(cmd)`"
 xoxo = "`$(cmd)`"

@@ -17,6 +17,20 @@ class Redirect:
     target: str | int  # a path; an fd for "dup"; the string of a here-string
 
 
+class Owning(str):
+    """A word that owns temp files (`<(L)`, decision 197): the paths of the temp files
+    the command that holds the word takes charge of and removes when it ends. The
+    value of `<(L)` is one, owning its own file; a word made from one (`--f=<(L)`)
+    owns the same files. It is a plain ``str`` otherwise."""
+
+    temps: tuple[str, ...]
+
+    def __new__(cls, text: str, temps: tuple[str, ...]) -> "Owning":
+        word = super().__new__(cls, text)
+        word.temps = temps
+        return word
+
+
 @dataclass(frozen=True, slots=True)
 class Command:
     """An expanded command: argv, redirections and `NAME=v` prefixes."""
@@ -25,6 +39,7 @@ class Command:
     redirects: tuple[Redirect, ...] = ()
     env: Mapping[str, str] = field(default_factory=dict)  # detyped strings
     shown: str = ""  # how a message names the command; "": its argv
+    temps: tuple[str, ...] = ()  # the files of its `<(L)` words, removed when it ends
 
 
 class NotCapturedError(AttributeError):

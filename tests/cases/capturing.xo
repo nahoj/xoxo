@@ -142,3 +142,55 @@ r = ![cd /; false]
 pwd
 #> 1
 #> /
+
+# `<(L)`: a temp file that holds what L writes, as a word (decision 197)
+
+echo --f=<(true) < <(b)
+#=
+O.check(O.run([O.cmd(
+    ['echo', O.word(('bare', '--f='), ('value', O.procsub(lambda: O.run([O.cmd(['true'])]))))],
+    redirects=[O.redir(0, '<', O.word(('value', O.procsub(lambda: O.run([O.cmd(['b'])])))))],
+)]))
+
+cat <(echo a)
+#> a
+
+cat < <(echo a)
+#> a
+
+diff <(echo a) <(echo a) && echo same
+#> same
+
+diff <(echo a) <(cat <(echo a)) && echo same
+#> same
+
+cat <(echo a) $(echo /dev/null)
+#> a
+
+# the word keeps its text around the path
+x = $(echo --f=<(true))
+@ print(x.startswith("--f=/"))
+#> True
+
+# the file is gone when the command ends
+p = $(echo <(echo a))
+@ import os; print(os.path.exists(p))
+#> False
+
+# a failed list raises before the command runs
+cat <(false)
+#? 1
+
+# a function alias alone reads it
+def f(args):
+    print(open(args[0]).read(), end="")
+aliases["f"] = f
+f <(echo a)
+#> a
+
+@ print(repr(!(cat <(echo a)).wait().out))
+#> 'a\n'
+
+# a group's redirection
+{ cat; } < <(echo a)
+#> a

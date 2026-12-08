@@ -80,6 +80,7 @@ class Tok(_Enum):
     SUBST_OPEN = auto()  # `$(`
     CSUBST_OPEN = auto()  # `${` before whitespace, closed by a word `}`
     PSUBST_OPEN = auto()  # `@(`
+    PROC_OPEN = auto()  # `<(`
     RESULT_OPEN = auto()  # `![` (P only), closed by `]`
     UNCAPTURED_OPEN = auto()  # `$[` (P only), closed by `]`
     JOB_OPEN = auto()  # `!(` (P only)
@@ -136,6 +137,7 @@ DELIMITED_OPENERS = (
     frozenset(
         {
             Tok.SUBST_OPEN,
+            Tok.PROC_OPEN,
             Tok.RESULT_OPEN,
             Tok.UNCAPTURED_OPEN,
             Tok.JOB_OPEN,

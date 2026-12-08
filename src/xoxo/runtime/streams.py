@@ -11,7 +11,7 @@ import os
 import shutil
 import sys
 import tempfile
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
@@ -48,9 +48,9 @@ class TempDir:
 class TempFiles:
     """The temp files of one pipeline, removed together."""
 
-    def __init__(self, temp: TempDir) -> None:
+    def __init__(self, temp: TempDir, owned: Iterable[str] = ()) -> None:
         self._temp = temp
-        self._paths: list[Path] = []
+        self._paths: list[Path] = [Path(p) for p in owned]
 
     def __enter__(self) -> "TempFiles":
         return self
@@ -65,6 +65,10 @@ class TempFiles:
         if content is not None:
             path.write_bytes(content)
         return path
+
+    def adopt(self, paths: Iterable[str]) -> None:
+        """Take charge of files made elsewhere (`<(L)`): removed with the others."""
+        self._paths.extend(Path(p) for p in paths)
 
     def text(self, path: Path) -> str:
         """What a command wrote there, decoded; nothing if it never ran."""

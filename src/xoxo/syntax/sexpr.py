@@ -78,6 +78,8 @@ def sexpr(node: object) -> str:
             shown = _streams(streams, n.STDOUT)
             name = "capture" if subshell else "capture-here"
             return ("dq" if in_dq else "") + f"({name}{shown}{_items(body)})"
+        case n.ProcSub(body=body):
+            return f"(procsub{_items(body)})"
         case n.Brace(alternatives=alternatives):
             return "(brace" + "".join(" " + _alternative(a) for a in alternatives) + ")"
         case n.EnvRef(name=name):

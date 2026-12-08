@@ -169,6 +169,11 @@ ERRORS = [
         (18, 19),
     ),
     ("$(sleep 1 & echo b)", "`&` must end the command", (10, 11)),
+    # `<(L)` (T36.10): the rules of `$(`
+    ("echo <(a & b)", "`&` must end the command", (9, 10)),
+    ("echo <()", "missing command", (5, 8)),
+    ("echo <(a", "unclosed `<(`", (5, 7)),
+    ("echo <(a |-e)", "capture flags only end `$(…)`, `![…]` or `!(…)`", (9, 12)),
     ("echo a &&& echo b", "missing command after `&&`", (7, 9)),
     ("(a;; b)", "empty statement", (3, 4)),
     ("(; a)", "empty statement", (1, 2)),

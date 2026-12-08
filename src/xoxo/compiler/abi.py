@@ -17,6 +17,7 @@ REDIR = "redir"
 LAST = "last"
 RESET = "reset"
 CAPTURE = "capture"
+PROCSUB = "procsub"  # `<(L)`: the path of a temp file that holds what L writes
 RESULT = "result"
 UNCAPTURED = "uncaptured"
 START = "start"
@@ -50,6 +51,7 @@ METHODS = (
     LAST,
     RESET,
     CAPTURE,
+    PROCSUB,
     RESULT,
     UNCAPTURED,
     START,

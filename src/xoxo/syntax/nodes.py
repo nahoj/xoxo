@@ -288,6 +288,15 @@ class Capture:
 
 
 @dataclass(frozen=True, slots=True)
+class ProcSub:
+    """`<(L)` in a word: the path of a temp file that holds what the lists write
+    (decision 197)."""
+
+    span: Span
+    body: tuple[UList, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class PySubst:
     """`@(X)` in a word."""
 
@@ -306,7 +315,7 @@ class Brace:
     alternatives: tuple[tuple[WordPart, ...], ...]
 
 
-WordPart = Lit | Var | Status | Capture | PySubst | Brace
+WordPart = Lit | Var | Status | Capture | ProcSub | PySubst | Brace
 
 
 @dataclass(frozen=True, slots=True)

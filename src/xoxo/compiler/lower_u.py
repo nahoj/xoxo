@@ -30,6 +30,7 @@ from xoxo.syntax.nodes import (
     JobForm,
     Lit,
     PRegion,
+    ProcSub,
     PySubst,
     Redir,
     ResultForm,
@@ -437,6 +438,10 @@ class ULowering:
                 return self._value(self._expression(region), in_dq=in_dq)
             case Capture(in_dq=in_dq):
                 return self._value(self.capture(part), in_dq=in_dq)
+            case ProcSub(body=body):
+                thunks = self._thunks(body, "`<(…)`", checked=False, leading=True)
+                call_ = self.at(call(abi.PROCSUB, thunks, []), part.span)
+                return self._value(call_, in_dq=False)
             case Lit(text=text, quoted=quoted):
                 items = ("lit" if quoted else "bare", text)
             case Var(name=name, default=None):

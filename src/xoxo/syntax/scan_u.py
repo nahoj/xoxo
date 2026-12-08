@@ -448,6 +448,14 @@ def scan_u_dq(state: ScanState, frame: QuoteFrame) -> None:
         state.emit(Tok.DQ_TEXT, pos, end, Mode.U)
 
 
+def process_substitution(state: ScanState, frame: UListFrame, pos: int) -> None:
+    """`<(`: a part of a word (`cat <(ls)`, `--file=<(ls)`), opening a U list that
+    the `)` closes, as `$(` does (decision 197)."""
+    _begin_word(frame)
+    emit_u(state, frame, Tok.PROC_OPEN, pos, pos + 2)
+    state.push(UListFrame(pos, Tok.PROC_OPEN))
+
+
 # --- `$` ---------------------------------------------------------------------------
 
 

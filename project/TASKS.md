@@ -128,7 +128,7 @@ The PO's wishes of 2026-12-08. Independent tasks, except that T36.8 comes after 
 - **Docs**: language reference, Background: an example `sleep 30 & echo started`. language tour if it shows `&;`. `docs/builtin_unix_commands.md`: `sleep 30 &; disown 1` may stay.
 - **Tests**: lowering rows (`#=`) in the case file that holds `&` today: `sleep 1 & echo b`, `$ true & echo b` in a block, `true & x = 1`; run rows: `true & echo b` → `b`; errors: `make 2> &1`, `echo a >& f`, `echo a & & echo b`, `echo a && sleep 1 & echo b`, `$(sleep 1 & echo b)`; `tests/syntax/test_statement_start.py` rows for the statement after `&`; a completion row (`sleep 1 & ec⇥` gives commands); a highlighting row. Seeds 1–6 (scanner change).
 
-### [ ] T36.10 `<(L)`: process substitution as a temp file
+### [x] T36.10 `<(L)`: process substitution as a temp file
 
 - **Concern**: `diff <(sort a) <(sort b)` is "not implemented yet". Sound as a temp file (decision 197): `L` runs first, its stdout in a temp file, the word is the path. A stream (bash) would lose `L`'s status, which xoxo's failure rules need, and needs a FIFO and a thread over xonsh. PO question in STATUS.md: build this, or the stream later; the task applies either way, its runtime part changes if the PO wants the stream.
 - **Do**:

@@ -26,7 +26,14 @@ from xoxo.runtime.pipeline import (
 )
 from xoxo.runtime.streams import TempFiles, destination, flush_std
 from xoxo.runtime.subshell import subshell as _subshell
-from xoxo.runtime.types import Command, CommandError, Job, Redirect, Result
+from xoxo.runtime.types import (
+    Command,
+    CommandError,
+    Job,
+    Owning,
+    Redirect,
+    Result,
+)
 
 if TYPE_CHECKING:
     from xoxo.runtime.session import Session
@@ -47,8 +54,24 @@ def run(
     """Run a pipeline to completion and set ``$?``.
 
     Captures and a stdin value go through temp files; they are removed whatever
-    happens. Raises ``SystemExit`` when the pipeline was an `exit` command.
+    happens, and so are the files of the commands' `<(L)` words (decision 197).
+    Raises ``SystemExit`` when the pipeline was an `exit` command.
     """
+    temps = [t for c in cmds for t in c.temps]
+    try:
+        return _run(session, cmds, joins, capture, stdin, bang)
+    finally:
+        TempFiles(session.temp, temps).discard()
+
+
+def _run(
+    session: "Session",
+    cmds: Sequence[Command],
+    joins: Sequence[Join],
+    capture: Capture,
+    stdin: object,
+    bang: bool,
+) -> Result:
     resolved = expand_aliases(session, cmds, joins, whole=True)
     if isinstance(resolved, Group):
         return _run_group(session, resolved, capture, stdin, bang)
@@ -82,11 +105,18 @@ def start(
 
     What ``run`` does up to the start; the job's ``wait`` does the rest: it reads and
     deletes the temp files, builds the ``Result`` and sets ``$?``, once. The job keeps
-    the destination it started with: the descriptors are inherited here.
+    the destination it started with: the descriptors are inherited here. The files
+    of the commands' `<(L)` words go when the job is waited for.
     """
-    resolved = expand_aliases(session, cmds, joins, whole=False)
-    assert not isinstance(resolved, Group)
-    plan = Plan(session, *resolved, capture)
+    temps = [t for c in cmds for t in c.temps]
+    try:
+        resolved = expand_aliases(session, cmds, joins, whole=False)
+        assert not isinstance(resolved, Group)
+        plan = Plan(session, *resolved, capture)
+    except BaseException:
+        TempFiles(session.temp, temps).discard()
+        raise
+    plan.files.adopt(temps)
     try:
         flush_std()
         session.backend.sync_pwd()
@@ -151,6 +181,29 @@ def capture(
             session, thunks, capture_redirects(streams, path), subshell=subshell
         )
         text = files.text(path)
+    return _captured(value, text, streams)
+
+
+def procsub(session: "Session", thunks: Sequence[Thunk]) -> Owning:
+    """`<(L)`: what ``capture`` does with stdout, but the file is kept and the value
+    is its path, which the word owns (``Owning``): the command that holds the word
+    removes the file when it ends, else the session's temp dir does (decision 197).
+    A failed list raises as `$(…)` does."""
+    files = TempFiles(session.temp)
+    path = files.new()
+    try:
+        value = _in_context(
+            session, thunks, capture_redirects("out", path), subshell=True
+        )
+        _captured(value, files.text(path), "out")
+    except BaseException:
+        files.discard()
+        raise
+    return Owning(str(path), (str(path),))
+
+
+def _captured(value: object, text: str, streams: Literal["out", "err", "both"]) -> str:
+    """The text of a capture whose last list gave ``value``: an error when it failed."""
     if not isinstance(value, Result):
         raise TypeError(f"`$(…)` must end in a command, not {type(value).__name__}")
     if not value:
@@ -292,6 +345,9 @@ def _group(
         with TempFiles(session.temp) as files:
             flat = list(
                 write_here_strings(tuple(r for g in redirects for r in g), files)
+            )
+            files.adopt(  # `{ L } < <(M)`: the files of the targets
+                t for r in flat if isinstance(r.target, Owning) for t in r.target.temps
             )
             if stdin is not NO_STDIN:
                 flat.insert(0, Redirect(0, "r", str(files.new(to_stdin_bytes(stdin)))))

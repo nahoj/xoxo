@@ -34,6 +34,7 @@ from xoxo.syntax.nodes import (
     PathOpen,
     Pipe,
     PRegion,
+    ProcSub,
     PySubst,
     Redir,
     RedirOp,
@@ -86,7 +87,7 @@ _WORD_START = frozenset(
     {
         Tok.W_TEXT, Tok.W_ESC, Tok.W_SQ, Tok.W_TSQ, Tok.DQ_OPEN, Tok.VAR,
         Tok.VAR_BRACED, Tok.VAR_DEFAULT, Tok.STATUS, Tok.SUBST_OPEN, Tok.PSUBST_OPEN,
-        Tok.CSUBST_OPEN,
+        Tok.CSUBST_OPEN, Tok.PROC_OPEN,
     }
 )  # fmt: skip
 # After these, a `;` has no statement before it.
@@ -118,6 +119,7 @@ _VALUE_FORMS = frozenset({"capture", "result", "uncaptured", "job"})
 # The closer of each form that takes capture flags.
 _CLOSERS_OF = {
     "$(": ")",
+    "<(": ")",
     "![": "]",
     "$[": "]",
     "!(": ")",
@@ -930,6 +932,9 @@ class _Parser:
                 parts.append(self._py_subst(token, in_dq=False))
             case Tok.SUBST_OPEN | Tok.CSUBST_OPEN:
                 parts.append(self._capture(token, in_dq=False))
+            case Tok.PROC_OPEN:
+                _, lists, whole = self._delimited(token, "capture")
+                parts.append(ProcSub(whole, lists))
             case Tok.VAR | Tok.VAR_BRACED | Tok.VAR_DEFAULT | Tok.STATUS:
                 parts.append(self._substitution(token, in_dq=False))
             case _:

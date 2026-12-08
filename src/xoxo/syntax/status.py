@@ -38,6 +38,7 @@ _HANGING_OPENERS = PAREN_OPENERS | {Tok.PY_OPEN}
 # The closer of each U frame opener (a P bracket carries its own).
 _CLOSER_OF = {
     Tok.SUBST_OPEN: ")",
+    Tok.PROC_OPEN: ")",
     Tok.JOB_OPEN: ")",
     Tok.GROUP_OPEN: ")",
     Tok.PSUBST_OPEN: ")",

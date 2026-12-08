@@ -7,7 +7,13 @@ to ``scan_u``.
 import re
 
 from xoxo.syntax.scan_state import AFTER_AMPERSAND, VALUE_PIPES, ScanState
-from xoxo.syntax.scan_u import emit_u, ends_header, word_boundary, word_part
+from xoxo.syntax.scan_u import (
+    emit_u,
+    ends_header,
+    process_substitution,
+    word_boundary,
+    word_part,
+)
 from xoxo.syntax.tokens import (
     BRACE_OPENERS,
     SQUARE_OPENERS,
@@ -316,8 +322,15 @@ def _angle(state: ScanState, frame: UListFrame, pos: int) -> None:
     text = state.text
     if text.startswith("<|", pos):
         _value_pipe(state, frame, pos, "<|")
-    elif text.startswith(("<(", ">("), pos):
-        state.not_implemented(pos, pos + 2, "process substitution")
+    elif text.startswith("<<(", pos):
+        state.error_at(
+            pos, pos + 3, "`<<(` is not a form", "write `< <(…)`, with a space"
+        )
+        state.pos = pos + 1  # the `<(` that follows is read as any substitution
+    elif text.startswith("<(", pos):
+        process_substitution(state, frame, pos)
+    elif text.startswith(">(", pos):
+        state.not_implemented(pos, pos + 2, "process substitution `>(…)`")
     elif text[pos] == ">" and _named_redirect(state, frame, pos):
         return
     else:
