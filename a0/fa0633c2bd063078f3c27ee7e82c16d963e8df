@@ -1,0 +1,30 @@
+project/STATUS.md
+  s_7f0277035b32ab::t_0e3c0c62f6e8b8 3,8
+docs/builtin_unix_commands.md
+  s_7f0277035b32ab::t_a056c88f443a45 9
+src/xoxo/syntax/parser.py
+  s_7f0277035b32ab::t_dfea0d66d12d9c 570-571,584
+tests/syntax/test_parser.py
+  s_7f0277035b32ab::t_2d55b5f8fa462e 550-554
+  s_7f0277035b32ab::t_dfea0d66d12d9c 555,613-614
+docs/language_reference.md
+  s_7f0277035b32ab::t_73470e546cf0d0 327
+project/TASKS.md
+  s_7f0277035b32ab::t_a056c88f443a45 92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a0fa0633c2bd063078f3c27ee7e82c16d963e8df",
+  "prompts": {},
+  "sessions": {
+    "s_7f0277035b32ab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e8f572c9-5a2a-4ff1-a707-0a7f9735bbcc",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
