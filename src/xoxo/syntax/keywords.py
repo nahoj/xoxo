@@ -11,8 +11,8 @@ import re
 # would be taken for one of them, so the parser refuses it (T7.10).
 RESERVED_NAME = re.compile(r"(?<!\w)(?:__xh\d+__|__xoxo_(?:vp|lp|up|it|paren)__)(?!\w)")
 
-# Words that make a statement Python when they start it. The spec's list minus `and`,
-# `as`, `in`, `is`, `or`, which cannot start a Python statement.
+# Words that make a statement Python when they start it: the **Keywords.** paragraph of
+# docs/language_reference.md (a test checks that the two agree).
 STATEMENT_KEYWORDS = frozenset(
     {
         "False", "None", "True", "assert", "async", "await", "break", "case",

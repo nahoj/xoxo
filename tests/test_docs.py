@@ -224,3 +224,13 @@ def test_every_page_of_the_index_exists_and_is_listed() -> None:
 def test_status_stays_short() -> None:
     lines = (ROOT / "project/STATUS.md").read_text(encoding="utf-8").splitlines()
     assert len(lines) <= 15, f"STATUS.md has {len(lines)} lines, the limit is 15"
+
+
+def test_keywords_paragraph_is_the_statement_keywords() -> None:
+    from xoxo.syntax.keywords import STATEMENT_KEYWORDS
+
+    text = (ROOT / "docs/language_reference.md").read_text(encoding="utf-8")
+    paragraph = next(p for p in text.splitlines() if p.startswith("**Keywords.**"))
+    listed = paragraph.split("`False`", 1)[1].split("`yield`", 1)[0]
+    words = {"False", "yield"} | set(re.findall(r"`(\w+)`", listed))
+    assert words == STATEMENT_KEYWORDS

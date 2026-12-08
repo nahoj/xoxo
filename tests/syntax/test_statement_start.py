@@ -411,6 +411,7 @@ KEYWORDS = [
     ("in.telnetd", "STMT_U"),
     ("as -o x.o x.s", "STMT_U"),
     ("and x", "STMT_U"),
+    ("in x", "STMT_U"),
     ("or x", "STMT_U"),
     ("is x", "STMT_U"),
     ("if2 x", "STMT_U"),

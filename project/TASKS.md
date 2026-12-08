@@ -82,7 +82,7 @@ The PO's wishes of 2026-12-08. Independent tasks, except that T36.8 comes after 
   - `!(f 3)`: `print(repr(!(f 3).wait().out))` → `'1\n2\n3\n'`
 - **Done**: the rows pass, and the path, stdin and terminal rows fail before the change; by hand (a temp `HOME`, xoxo-hands-on), `xoxo -c` with `source src/xoxo/data/mise.xo` then `mise --help | head -2` prints two lines and `x = $(mise --help | head -2)` holds two.
 
-### [ ] T36.6 `and`, `as`, `in`, `is`, `or` do not start a Python statement
+### [x] T36.6 `and`, `as`, `in`, `is`, `or` do not start a Python statement
 
 - **Concern**: language reference, How a statement starts: the keyword list holds `and` `as` `in` `is` `or`, which cannot start a Python statement: the scanner does not take them (`syntax/keywords.STATEMENT_KEYWORDS`), so `or x` runs the command `or`. `not` is right: `not true` is a P statement. (The PO's note named `not` too: checked, it is P.)
 - **Do** (one session): in the **Keywords.** paragraph, list `STATEMENT_KEYWORDS` exactly (drop the five), then: "`and`, `as`, `in`, `is` and `or` cannot start a Python statement: at the start of a statement they are command names." The comment of `STATEMENT_KEYWORDS` points to that paragraph instead of "the spec's list".

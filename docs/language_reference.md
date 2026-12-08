@@ -49,7 +49,7 @@ The rows are tried in this order:
 
 **Assignments.** A statement whose first whitespace-delimited word is followed by a standalone assignment operator (`=`, `+=`, `-=`, …) is a P assignment: `x = 5`, `$EDITOR = "vim"`, `d["k"] += 1`. Targets containing spaces (`a, b = …`, `x: int = …`) need `@ `.
 
-**Keywords.** The list is fixed by xoxo, not taken from the running interpreter, so that the meaning of a script does not change with the Python version: `False` `None` `True` `and` `as` `assert` `async` `await` `break` `case` `class` `continue` `def` `del` `elif` `else` `except` `finally` `for` `from` `global` `if` `import` `in` `is` `lambda` `match` `nonlocal` `not` `or` `pass` `raise` `return` `try` `type` `while` `with` `yield`. A command with one of these names is run with `$ `. Outside the start of a statement, Python keywords mean nothing in U.
+**Keywords.** The list is fixed by xoxo, not taken from the running interpreter, so that the meaning of a script does not change with the Python version: `False` `None` `True` `assert` `async` `await` `break` `case` `class` `continue` `def` `del` `elif` `else` `except` `finally` `for` `from` `global` `if` `import` `lambda` `match` `nonlocal` `not` `pass` `raise` `return` `try` `type` `while` `with` `yield`. `and`, `as`, `in`, `is` and `or` cannot start a Python statement: at the start of a statement they are command names. A command with one of these names is run with `$ `. Outside the start of a statement, Python keywords mean nothing in U.
 
     ls -la                    # U: the default at top level
     x = 5                     # P: an assignment
