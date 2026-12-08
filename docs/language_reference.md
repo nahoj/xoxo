@@ -537,7 +537,7 @@ P is Python (the version of the running interpreter) plus the operators above an
 - `$(L)`, `${ L }`, `![L]`, `$[L]`, `!(p)`
   - see Running and capturing
 - `$NAME`
-  - the environment variable, as the typed Python value that the runtime holds (`$PATH` is a list). It can be assigned and deleted.
+  - the environment variable, as the typed Python value that the runtime holds (`$PATH` is a list). It can be assigned and deleted. In a path variable, an entry that is only a reference to the variable (`$PATH = "/opt/bin:$PATH"`, `$PATH = ["/opt/bin", "$PATH"]`) stands for the entries it held before.
 - `$?`
   - the `Result` of the last command
 

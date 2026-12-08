@@ -1,4 +1,5 @@
-"""xonsh's variable patterns without a scan of every variable (T25.2, decision 151).
+"""Patches of xonsh's ``Env``: its variable patterns without a scan of every variable
+(T25.2, decision 151), and a path variable assigned a value that refers to itself.
 
 Reserved to the backend, which imports it for its effect: ``Env._find_var_pattern`` is
 replaced by a version that gives the same answer for every key.
@@ -19,11 +20,12 @@ each inherited variable. This version scans
 ``Env._vars`` writers change, and run the original method against this one.
 """
 
+import os
 import threading
 from collections.abc import Mapping
 from typing import Any
 
-from xonsh.environ import Env, InternalEnvironDict, VarPattern
+from xonsh.environ import Env, EnvPath, InternalEnvironDict, VarPattern
 
 __all__ = ["install"]
 
@@ -148,6 +150,40 @@ def _storing(original: Any, values: Any) -> Any:
     return method
 
 
+def _without_self_reference(key: str, new: Any, old: Any) -> Any:
+    """``new`` for the path variable ``key``, where each entry that is only a
+    reference to ``key`` (`$PATH`, `${PATH}`) is replaced by the entries ``old`` holds
+    (T35.2, decision 195). xonsh keeps the entry and expands it at each read, which
+    refers to itself forever (``RecursionError``)."""
+    if isinstance(new, str):
+        entries = new.split(os.pathsep)
+    elif isinstance(new, list | tuple):
+        entries = list(new)
+    else:
+        return new
+    own = (f"${key}", f"${{{key}}}")
+    if not any(isinstance(entry, str) and entry in own for entry in entries):
+        return new
+    kept = list(old._l)  # the entries as stored, not expanded
+    return [
+        part
+        for entry in entries
+        for part in (kept if isinstance(entry, str) and entry in own else [entry])
+    ]
+
+
+def _set_item(original: Any) -> Any:
+    def method(self: Env, key: str, val: Any, *args: Any, **kwargs: Any) -> Any:
+        old = self._d.get(key) if isinstance(key, str) else None
+        if isinstance(old, EnvPath):
+            val = _without_self_reference(key, val, old)
+        return original(self, key, val, *args, **kwargs)
+
+    method.__name__ = original.__name__
+    method.__doc__ = original.__doc__
+    return method
+
+
 def install() -> None:
     """Replace the method, and the storing methods of the dict; once."""
     if getattr(Env, "_xoxo_patterns", False):
@@ -162,6 +198,7 @@ def install() -> None:
         cls.__ior__,
         lambda a: a[0].values() if isinstance(a[0], Mapping) else None,
     )
+    Env._set_item = _set_item(Env._set_item)
     Env._vars = _TrackedVars()
     Env._xonsh_find_var_pattern = Env._find_var_pattern
     Env._find_var_pattern = _find_var_pattern

@@ -118,7 +118,7 @@ The PO's wishes of 2026-12-07. Independent tasks.
 - **Do**: read what `mise activate xonsh`, `mise deactivate xonsh`, `mise shell … xonsh` and `mise sh … xonsh` print (mise 2026.12.3 is installed) and translate it to xoxo, in `src/xoxo/data/` for now (a file per form or one module, as the code calls for). Say in `rc.xo` how to load it.
 - **Tests**: what loads and runs without mise's network or the real home (a fake `mise` on the `$PATH` printing a fixed script).
 
-### [ ] T35.2 `$PATH = "$PATH"` ends the shell
+### [x] T35.2 `$PATH = "$PATH"` ends the shell
 
 - **Concern**: at the prompt, `$PATH = "$PATH"` crashes or exits the shell; in a script it runs (`print("after")` follows). Find why (the interactive path, the prompt or completion reading `$PATH`, …).
 - **Do**: the assignment works at the prompt as in a script.

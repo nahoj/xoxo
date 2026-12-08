@@ -126,3 +126,24 @@ def test_the_backend_installs_the_patch_in_a_fresh_process() -> None:
         "assert hasattr(Env, '_xonsh_find_var_pattern')"
     )
     subprocess.run([sys.executable, "-c", code], check=True)
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("$PATH", ["/a", "/b"]),
+        ("${PATH}", ["/a", "/b"]),
+        ("/x:$PATH", ["/x", "/a", "/b"]),
+        (["/x", "$PATH", "/y"], ["/x", "/a", "/b", "/y"]),
+        ("/x:/y", ["/x", "/y"]),
+        ("$HOME/bin", ["$HOME/bin"]),
+    ],
+)
+def test_a_path_assigned_a_reference_to_itself_keeps_its_old_entries(
+    value: str | list[str], expected: list[str]
+) -> None:
+    """T35.2, decision 195: `$PATH = "$PATH"` was a RecursionError at the next read."""
+    env = Env({"HOME": "/h", "PATH": "/a:/b"})
+    env["PATH"] = value
+    assert list(env["PATH"]._l) == expected
+    assert len(env["PATH"]) == len(expected)

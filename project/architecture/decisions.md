@@ -1619,3 +1619,9 @@ Options: errors (built: they pointed at a probable mistake). Why: the PO's rule:
 At the prompt, an expression statement is displayed in a block of the input too (`if c: 2 ** 0.5`, `for i in r: i`), as Python's and xonsh's REPLs do (compile mode `single`), but not in a `def` or `class` body. The rule of statements without effect does not apply to them there, as at the top level. A `Result` is displayed too (decision 189): `for f in fs: ![cp @(f) d]` shows one per file, `$ cp @(f) d` none.
 
 Options: the top level only (built). Why: Python's and xonsh's REPLs; the same rule in a block as on its own line. By: the PO, 2026-12-07.
+
+## 195. A path variable assigned a reference to itself keeps its old entries
+
+`$PATH = "$PATH"`, `"/opt/bin:$PATH"` and `["/opt/bin", "${PATH}"]`: an entry that is only `$NAME` or `${NAME}`, in a path variable (an `EnvPath`) assigned a string or a list, is replaced by the entries it held, as in bash. Other embedded references (`"$PATH/x"`) stay as xonsh has them.
+
+Options: xonsh's (the entry stays and is expanded at each read, which reads itself: `RecursionError` in any later command, the prompt's completion included); an error at the assignment. Why: the bash habit works, and the loop has no other meaning. By: an agent (T35.2).

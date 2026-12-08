@@ -1167,3 +1167,14 @@ def test_modify_other_keys_is_not_asked_when_output_is_not_a_terminal(
         os.close(read_end)
         os.close(write_end)
     assert "\x1b[>4;1m" not in log
+
+
+def test_a_path_assigned_itself_keeps_its_entries(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    """T35.2: `$PATH = "$PATH"` ended the shell (RecursionError at the next read)."""
+    shell, pipe = repl
+    pipe.send_text(f'$PATH = "$PATH"{ENTER}echo one{ENTER}$PATH = "/x:$PATH"{ENTER}')
+    pipe.send_text(f"echo two{ENTER}ls /{ENTER}{CTRL_D}")
+    assert shell.run() == 0
+    assert capfd.readouterr().out.startswith("one\ntwo\n")

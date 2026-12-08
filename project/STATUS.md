@@ -1,6 +1,6 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-T34.1–T34.7, T34.9 done (decisions 188–194 are T34's design). Next: T34.8.
+T34 done (decisions 188–194 are its design); T35.2 done (decision 195: `$PATH = "$PATH"` splices the old entries; the cause was a `RecursionError` on the next read, in scripts too). Next: T35.1, T35.3.
 
 - T34.2 deviates from decision 188's text: the lists of a group are checked as the statement holding the group is (`(false; echo in) || echo x` prints `in`, as bash and the osh row `test_osh_rows`). Decision 188 amended.
 - T34.3: a displayed `Result` is checked by `display` itself. A shown `A and B` checks its last operand before the display (`display(…, raises=False)`): `![true] and ![false]` raises without showing. A failure in a module-level block (`if True: ![false]`) is silent like a top-level one; only a function keeps its message.
