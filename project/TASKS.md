@@ -62,3 +62,33 @@ The PO's wishes of 2026-12-08. Independent tasks.
 - **Do**: keep an entry only when AGENTS.md's rule wants it (something not done, or a reason and options that do not fit in a comment or a test); delete the rest, entries "Superseded by" included. Cut each kept entry to a few lines, as entries 1–30. The aim is a few dozen entries. Numbers are not reused.
 - **Citations**: for a deleted entry, rewrite or drop each "decision N" in code, tests, docs and skills (`rg 'decisions? [0-9]+'`, about 210 today); `project/notes/` is left as it is.
 - **Check**: no citation of a deleted number is left; the PO reads the result as one commit.
+
+### [ ] T36.5 Bug (tâche et suivantes à écrire))
+
+`mise doctor |head` outputs the whole mise doctor output. Whereas echo $(mise doctor |head) works: outputs only the first 10 lines.
+
+### [ ] T36.6 Doc
+
+`language_reference.md#How a statement starts` out of date: keywords like 'and or not' are not P at the top level.
+
+### [ ] T36.7
+
+I want a package (maybe under `interpreter` which already contains help,set_builtin,shopt,etc) with the definition of builtin commands in it, except if some can't easily be isolated there. Je n'ai pas d'idée préconçue sur le découpage en fichiers. Make it make sense, don't render sth ugly just to fit the task.
+
+### [ ] T36.8
+
+You noted this, can you fix it without me?
+
+**Function aliases in a thread**: a destination per thread (decision 176 (a)), so that a capture or a redirected group works inside a function alias that is a stage of a pipeline: xoxo's swaps through xonsh's per-thread `STDOUT_DISPATCHER`/`STDERR_DISPATCHER`, explicit descriptors for the commands it starts. Found while planning T31.5 (2026-12-02).
+
+### [ ] T36.9
+
+J'aimerais que cette forme soit autorisée `L1 & L2`, ce qui ne devrait pas poser problème sachant que ... &; ... fonctionne. Mais étudie le fait que ce soit sain.
+
+### [ ] T36.10
+
+J'aimerais <() dans U, idem, seulement si c'est sain.
+
+### [ ] T36.11 Étude complétion custom
+
+J'aimerais qu'on puisse définir un compléteur custom pour une commande (on le peut en xonsh).  Étudie le sujet pour voir si on peut faire comme dans xonsh, ou quelque chose de différent si nécessaire. S'il y a plusieurs façons de faire et que ça mérite mon avis, écris juste une note, sinon, si tu es confiant, écrire les tâche(s) et implémentation directe.

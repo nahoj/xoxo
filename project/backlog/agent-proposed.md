@@ -11,7 +11,7 @@ Ideas, bugs and polish found by agents, not yet planned (the former "Later" of `
 - **`trace` (and `set -x`) outside a file**: xonsh's tracer follows files by absolute path, so at the prompt `trace on` traces only the rest of its own input (each input is its own `<xoxo-N>`), and under `xoxo -c` it prints `<string>:N:` lines without their text (`normabspath("<string>")` misses `linecache`) and traces other `<string>` code too. Found while planning T29.1 (2026-11-29). A fix: xoxo's own line tracer over `compiler.source_of`, on for later inputs until `set +x`.
 - **The shadow's copy of the clause rule**: `completion.shadow._starts_clause` finds a same-line clause again from the token text, because the analysis drops the scanner's zero-width statement markers; passing the statement starts to the shadow would remove the copy.
 - **Inconnues sur macOS** : les 6 tests de wait_for_child vérifient le nettoyage du temp dir et le HUP/TERM/^C des enfants. Le pty du REPL et le nom de processus (test_process_name, shebang) vérifient des comportements propres à Linux. Une fois les helpers portés, ils peuvent révéler de vrais écarts sur macOS, et le seul moyen de le savoir est un second run CI. https://github.com/nahoj/xoxo/actions/runs/46183530640/job/141098231038
-- **Function aliases in a thread**: a destination per thread (decision 176 (a)), so that a capture or a redirected group works inside a function alias that is a stage of a pipeline: xoxo's swaps through xonsh's per-thread `STDOUT_DISPATCHER`/`STDERR_DISPATCHER`, explicit descriptors for the commands it starts. Found while planning T31.5 (2026-12-02).
+
 
 ## Polish candidates
 
