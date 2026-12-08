@@ -7,7 +7,7 @@ import pytest
 from xonsh.built_ins import XSH
 
 from tests.fakes import FakeBackend
-from xoxo.interpreter.help import USAGE, help_builtin, section_of
+from xoxo.interpreter.builtins.help import USAGE, help_builtin, section_of
 from xoxo.lsp.sources import session_commands
 from xoxo.runtime import Session
 from xoxo.runtime.definitions import Definition

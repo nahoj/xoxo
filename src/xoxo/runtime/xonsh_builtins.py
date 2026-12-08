@@ -10,8 +10,8 @@ To add one: write its function here, register it in ``Builtins.__init__`` before
 snapshot of ``names``, list it above, and give it a row in
 `docs/differences_from_xonsh.toml`. The pure parts of a builtin go in a module with no
 xonsh (``runtime.jobs``, ``runtime.command_builtin``); this module is the glue.
-Reserved to the backend. A builtin that needs the shell's state (`source`,
-`source-xoxo`, `shopt`) is given by the shell through
+Reserved to the backend. A builtin that needs the shell's state (the compiler, `config`,
+the session) is written in ``interpreter.builtins`` and given by the shell through
 ``define_source`` or ``define_builtin``.
 """
 

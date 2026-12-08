@@ -88,7 +88,7 @@ The PO's wishes of 2026-12-08. Independent tasks, except that T36.8 comes after 
 - **Do** (one session): in the **Keywords.** paragraph, list `STATEMENT_KEYWORDS` exactly (drop the five), then: "`and`, `as`, `in`, `is` and `or` cannot start a Python statement: at the start of a statement they are command names." The comment of `STATEMENT_KEYWORDS` points to that paragraph instead of "the spec's list".
 - **Tests**: `tests/syntax/test_statement_start.py`: a row `("in x", "STMT_U")` beside `and x`. `tests/test_docs.py`: the list of the **Keywords.** paragraph (its backquoted words, `False` to `yield`) is `STATEMENT_KEYWORDS`.
 
-### [ ] T36.7 The builtins written over the interpreter in one package
+### [x] T36.7 The builtins written over the interpreter in one package
 
 - **Concern**: the builtins that `interpreter.startup` registers live in six modules beside the interpreter's own (`aliases.py`, `help.py`, `set_builtin.py`, `shopt.py`, `source_language.py`, and `execute.py` for `source`); the PO wants them in one package. A pure refactor: no behaviour changes.
 - **Design** (decision 115, rewritten): the package `src/xoxo/interpreter/builtins/` (the glossary's word):

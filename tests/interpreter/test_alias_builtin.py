@@ -5,7 +5,8 @@ from collections.abc import Callable, Iterator
 import pytest
 
 from tests.fakes import FakeBackend
-from xoxo.interpreter.aliases import AliasHooks, alias_builtin, unalias_builtin
+from xoxo.interpreter.aliases import AliasHooks
+from xoxo.interpreter.builtins.alias import alias_builtin, unalias_builtin
 from xoxo.runtime import Session
 from xoxo.runtime.aliases import FunctionAlias, word_alias
 

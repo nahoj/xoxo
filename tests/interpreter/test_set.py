@@ -3,8 +3,8 @@
 import pytest
 
 from xoxo.config import Config
-from xoxo.interpreter.set_builtin import USAGE, Set
-from xoxo.interpreter.shopt import Shopt, option_names
+from xoxo.interpreter.builtins.options import SET_USAGE as USAGE
+from xoxo.interpreter.builtins.options import Set, Shopt, option_names
 
 Result = tuple[str | None, str | None, int]
 

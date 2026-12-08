@@ -1,22 +1,86 @@
-"""`set`: `set -o NAME` over `shopt`, `set -x` over xonsh's tracer (decision 160).
+"""`shopt` and `set`: the boolean fields of ``config`` by name, with bash's flags
+(decision 117), and `set` over them (decision 160): `set -o NAME` is `shopt -s NAME`,
+`set -x` is `trace on` for the xoxo code that runs it.
 
-The interpreter defines it through ``Backend.define_builtin``
-(``interpreter.startup``). ``-o NAME`` is `shopt -s NAME`; ``-x`` is `trace on` for the
-xoxo code that runs it.
+Defined through ``Backend.define_builtin`` (``interpreter.builtins``): the runtime does
+not import ``config``.
 """
 
 import sys
 from collections.abc import Callable, Sequence
+from dataclasses import fields
 from typing import TYPE_CHECKING
 
 from xoxo.compiler import source_of
-from xoxo.interpreter.shopt import Shopt, option_names
+from xoxo.config import Config, config
 from xoxo.runtime.backend import Backend
 
 if TYPE_CHECKING:
     from types import FrameType
 
-USAGE = "set: usage: set [-+x] [-+o [optname]]\n"
+SHOPT_USAGE = "shopt: usage: shopt [-pqsu] [optname ...]\n"
+
+
+def option_names() -> list[str]:
+    """The boolean fields of ``Config``, in their order."""
+    return [f.name for f in fields(Config) if f.type is bool]
+
+
+class Shopt:
+    """The `shopt` command over ``target``."""
+
+    def __init__(self, target: Config = config) -> None:
+        self.target = target
+
+    def __call__(self, args: Sequence[str]) -> tuple[str | None, str | None, int]:
+        flags: set[str] = set()
+        rest = list(args)
+        while rest and rest[0].startswith("-") and len(rest[0]) > 1:
+            arg = rest.pop(0)
+            if arg == "--":
+                break
+            for letter in arg[1:]:
+                if letter not in "pqsu":
+                    return None, f"shopt: -{letter}: invalid option\n{SHOPT_USAGE}", 2
+                flags.add(letter)
+        if {"s", "u"} <= flags:
+            message = "shopt: cannot set and unset shell options simultaneously\n"
+            return None, message, 1
+        known = option_names()
+        errors: list[str] = []
+        valid = []
+        for name in rest:
+            if name in known:
+                valid.append(name)
+            else:
+                errors.append(f"shopt: {name}: invalid shell option name\n")
+        status = 1 if errors else 0
+        lines: list[str] = []
+        setting = "s" in flags or "u" in flags
+        if setting and rest:
+            for name in valid:
+                setattr(self.target, name, "s" in flags)
+        elif setting:  # `-s` or `-u` alone: the options that are on, or off
+            wanted = "s" in flags
+            lines = [
+                self._line(n, flags) for n in known if getattr(self.target, n) is wanted
+            ]
+        else:
+            shown = valid if rest else known
+            lines = [self._line(n, flags) for n in shown]
+            if rest and not all(getattr(self.target, n) for n in valid):
+                status = 1
+        out = "" if "q" in flags else "".join(lines)
+        return out or None, "".join(errors) or None, status
+
+    def _line(self, name: str, flags: set[str]) -> str:
+        on = bool(getattr(self.target, name))
+        if "p" in flags:
+            return f"shopt {'-s' if on else '-u'} {name}\n"
+        return f"{name:<15}\t{'on' if on else 'off'}\n"
+
+
+SET_USAGE = "set: usage: set [-+x] [-+o [optname]]\n"
 
 # `-e` and `-u` do nothing; turning them off cannot be honoured (decision 191).
 _CANNOT_DISABLE = {
@@ -49,7 +113,7 @@ class Set:
 
     def __call__(self, args: Sequence[str]) -> tuple[str | None, str | None, int]:
         if not args:
-            return None, USAGE, 2
+            return None, SET_USAGE, 2
         out: list[str] = []
         err: list[str] = []
         status = 0
@@ -57,7 +121,7 @@ class Set:
         while rest:
             arg = rest.pop(0)
             if len(arg) < 2 or arg[0] not in "-+":
-                return self._finish(out, [*err, _invalid(arg), USAGE], 2)
+                return self._finish(out, [*err, _invalid(arg), SET_USAGE], 2)
             on = arg[0] == "-"
             for letter in arg[1:]:
                 if letter == "x":
@@ -79,7 +143,7 @@ class Set:
                     status = max(status, self._option(on, named, out, err))
                 else:
                     first = _invalid(f"{arg[0]}{letter}")
-                    return self._finish(out, [*err, first, USAGE], 2)
+                    return self._finish(out, [*err, first, SET_USAGE], 2)
         return self._finish(out, err, status)
 
     def _option(

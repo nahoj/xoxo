@@ -19,7 +19,8 @@ why. ``tools/test.py`` runs it first.
   ``lsp.positions`` and ``lsp.tokens`` import the standard library only.
 - ``RESTRICTED`` keeps the seam closed: each ``xonsh_*`` module is imported by
   ``xonsh_backend`` (and ``xonsh_jobtable`` also by ``xonsh_builtins``) and by nothing
-  else, and only ``interpreter.startup`` instantiates ``XonshBackend``.
+  else, and only ``interpreter.startup`` instantiates ``XonshBackend`` and imports the
+  package ``interpreter.builtins`` (the builtins written over the interpreter).
 - The package module ``xoxo`` imports ``runtime.types`` only, inside a module
   ``__getattr__``, so that ``import xoxo`` loads nothing more.
 - ``completion`` reads runtime data through ``completion.sources.Sources``, never
@@ -68,6 +69,13 @@ INTERNAL: dict[str, tuple[str, ...]] = {
         "xoxo.runtime.types",
         "xoxo.runtime.at_session",
         "xoxo.runtime.ancestor_path",
+        "xoxo.config",
+    ),
+    "xoxo.interpreter.builtins": (
+        "xoxo.interpreter",
+        "xoxo.compiler",
+        "xoxo.syntax",
+        "xoxo.runtime",
         "xoxo.config",
     ),
     "xoxo.interpreter": (
@@ -125,7 +133,8 @@ THIRD_PARTY: dict[str, tuple[str, ...]] = {
 # Modules that import no third-party package at all.
 STDLIB_ONLY = ("xoxo.lsp.positions", "xoxo.lsp.tokens")
 
-# Modules that only the listed modules may import.
+# Modules (or packages: their modules too) that only the listed modules may import;
+# the modules of a package may also import each other.
 RESTRICTED: dict[str, tuple[str, ...]] = {
     "xoxo.runtime.xonsh_aliases": ("xoxo.runtime.xonsh_backend",),
     "xoxo.runtime.xonsh_backend": ("xoxo.interpreter.startup",),
@@ -136,6 +145,7 @@ RESTRICTED: dict[str, tuple[str, ...]] = {
         "xoxo.runtime.xonsh_builtins",
     ),
     "xoxo.runtime.xonsh_shell": ("xoxo.runtime.xonsh_backend",),
+    "xoxo.interpreter.builtins": ("xoxo.interpreter.startup",),
 }
 
 
@@ -177,8 +187,11 @@ def violations(module: str, source: str, *, is_package: bool = False) -> list[st
         if top == "xoxo":
             if name != "xoxo" and not any(_within(name, a) for a in allowed):
                 found.append(f"{module} imports {name}")
-            owners = RESTRICTED.get(name)
-            if owners and module not in owners:
+            # a package is reserved with its modules, which may import one another
+            key, owners = next(
+                ((k, o) for k, o in RESTRICTED.items() if _within(name, k)), ("", ())
+            )
+            if owners and not any(_within(module, o) for o in (*owners, key)):
                 found.append(
                     f"{module} imports {name}, reserved to {', '.join(owners)}"
                 )
@@ -233,6 +246,14 @@ BAD_MODULES = [
     ("xoxo.lsp.python", "import jedi", "imports jedi"),
     ("xoxo.lsp.python", "from xoxo.completion.providers import jedi", ""),
     ("xoxo.interpreter.startup", "import xoxo.runtime.xonsh_backend", ""),
+    ("xoxo.repl.loop", "import xoxo.interpreter.builtins.help", "reserved to"),
+    (
+        "xoxo.interpreter.execute",
+        "import xoxo.interpreter.builtins.source",
+        "reserved to",
+    ),
+    ("xoxo.interpreter.builtins.source", "import xoxo.interpreter.execute", ""),
+    ("xoxo.interpreter.startup", "import xoxo.interpreter.builtins", ""),
     ("xoxo.repl.loop", "import xoxo.runtime.xonsh_builtins", "reserved to"),
     ("xoxo.runtime.ops", "import xoxo.runtime.xonsh_jobtable", "reserved to"),
     ("xoxo.runtime.semantics", "import xonsh", "imports xonsh"),

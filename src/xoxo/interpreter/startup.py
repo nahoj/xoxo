@@ -6,18 +6,15 @@ import os
 import signal
 import sys
 from datetime import date
-from functools import partial
 from importlib.resources import files
 from types import FrameType
 
 from xoxo.compiler import abi
 from xoxo.config import config, rc_path
-from xoxo.interpreter.aliases import AliasHooks, alias_builtin, unalias_builtin
+from xoxo.interpreter.aliases import AliasHooks
+from xoxo.interpreter.builtins import define_builtins
 from xoxo.interpreter.colors import print_tokens
-from xoxo.interpreter.execute import open_script, run_source, source_file, source_xoxo
-from xoxo.interpreter.help import help_builtin
-from xoxo.interpreter.set_builtin import Set, trace_calling_code
-from xoxo.interpreter.shopt import Shopt
+from xoxo.interpreter.execute import open_script, run_source
 from xoxo.runtime import Session
 from xoxo.runtime.at_session import AtSession
 from xoxo.runtime.types import Result
@@ -40,14 +37,7 @@ def start_session(*, interactive: bool) -> Session:
     session.options = (
         config  # read live: `config.failglob = False` takes effect at once
     )
-    backend.define_source("source", partial(source_file, session))
-    backend.define_source("source-xoxo", partial(source_xoxo, session))
-    backend.define_source("help", partial(help_builtin, session))
-    shopt = Shopt(config)
-    backend.define_builtin("shopt", shopt)
-    backend.define_builtin("set", Set(shopt, partial(trace_calling_code, backend)))
-    backend.define_builtin("alias", partial(alias_builtin, backend))
-    backend.define_builtin("unalias", partial(unalias_builtin, backend))
+    define_builtins(session, backend)
     atexit.register(session.close)
     try:
         namespace[abi.OPS] = session.ops

@@ -12,7 +12,7 @@ import pytest
 from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.output import DummyOutput
 
-from xoxo.interpreter.execute import source_file, source_xoxo
+from xoxo.interpreter.builtins.source import source_file, source_xoxo
 from xoxo.repl import loop as repl_module
 from xoxo.repl.loop import Repl
 from xoxo.runtime import Session
