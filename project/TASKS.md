@@ -97,7 +97,7 @@ Examples:
 - **Docs**: `docs/language_reference.md` ("Capture flags"), `docs/builtin_unix_commands.md`.
 - **Tests**: `$(echo a |-o)`, `![true |-O]`, `!(true |-oe)` accepted; `$(true |-O)`, `$(true |-x)` errors.
 
-### [ ] T34.8 `which --help` leaves the shell
+### [x] T34.8 `which --help` leaves the shell
 
 - **Concern**: xonsh's `which` (`xonsh/xoreutils/which.py`) parses with a plain `argparse`: `--help` or a bad option raises `SystemExit`, and xoxo exits with its status (`which --help; echo after` prints no `after`; `which --help | head -1` is fine). The `except SystemExit` in `runtime/xonsh_backend.py` (`start`) is meant for `exit`: find where this one goes through.
 - **Do**: a `SystemExit` from a callable alias ends that command with its status; only `exit` ends the shell. Check xonsh's other argparse aliases.

@@ -243,3 +243,13 @@ print(r.returncode)
 shopt -s pipefail
 shopt -q pipefail && echo on
 #> on
+
+# T34.8: argparse's `--help` or a bad option ends the alias, not the shell
+which --help > /dev/null; echo after
+#> after
+
+which --bogus 2> /dev/null; echo after
+#? 2
+
+which --bogus 2> /dev/null || echo "status $?"
+#> status 2

@@ -108,20 +108,25 @@ def _caller(
     func = alias.func if isinstance(alias, FuncAlias) else alias
 
     def call(args: Sequence[str], stdin_redirected: bool) -> int:
-        returned = run_alias_by_params(
-            func,
-            {
-                "args": list(args),
-                "stdin": sys.stdin if stdin_redirected else None,
-                "stdout": sys.stdout,
-                "stderr": sys.stderr,
-                "spec": None,
-                "stack": None,
-                "alias_name": getattr(func, "__alias_name__", name),
-                "called_alias_name": name,
-                "env": {},
-            },
-        )
+        try:
+            returned = run_alias_by_params(
+                func,
+                {
+                    "args": list(args),
+                    "stdin": sys.stdin if stdin_redirected else None,
+                    "stdout": sys.stdout,
+                    "stderr": sys.stderr,
+                    "spec": None,
+                    "stack": None,
+                    "alias_name": getattr(func, "__alias_name__", name),
+                    "called_alias_name": name,
+                    "env": {},
+                },
+            )
+        except SystemExit as leaving:  # argparse's `--help`: ends the command only
+            # (xonsh's proxies do the same; `exit` does not raise, it sets XSH.exit)
+            code = leaving.code
+            return code if isinstance(code, int) else int(bool(code))
         status: int = parse_proxy_return(returned, sys.stdout, sys.stderr)
         return status
 
