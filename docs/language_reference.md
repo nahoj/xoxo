@@ -324,7 +324,7 @@ A word made of `-` and letters, written after a `|` and last in `$(…)`, `![…
 - `!(…)`: stdout and stderr, separately, by default
   - `-E`: no `.err`; `-O`: no `.out`; `-OE`: nothing
 
-A flag that changes nothing (`$(… |-o)`, `![… |-O]`), one that leaves `$(…)` with nothing to capture (`$(… |-O)`) and any other letter are errors; the other letters are kept for later variants. After a `|` on the same line, an unquoted `-` and letters is always the flag word, and an error anywhere but last in one of the three forms (`$(a |-e b)`, `ls |-e`, `${ ls |-e }`): a command of that name is quoted (`$(a |'-e')`).
+A flag that changes nothing is accepted (`$(… |-o)`, `![… |-O]`, `!(… |-oe)`); one that leaves `$(…)` with nothing to capture (`$(… |-O)`) and any other letter are errors (the other letters are kept for later variants). After a `|` on the same line, an unquoted `-` and letters is always the flag word, and an error anywhere but last in one of the three forms (`$(a |-e b)`, `ls |-e`, `${ ls |-e }`): a command of that name is quoted (`$(a |'-e')`).
 
 The behaviour of a form does not depend on the command: `![vim f]` captures nothing and `!(fzf |-OE)` neither, so interactive programs keep the terminal. A stream not captured goes to the current destination (stdout) or is inherited (stderr).
 

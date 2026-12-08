@@ -89,7 +89,7 @@ Examples:
 - **Docs**: `docs/language_reference.md` ("Capture flags": the defaults; `!(fzf)` leaves "interactive programs keep the terminal"), `docs/language_tour.md`, `docs/differences_from_xonsh.toml` (rows "`!(cmd).out`…" and "run, capture stdout and stderr into an object"); regenerate.
 - **Tests**: `j = !(sh -c 'echo a; echo b >&2')`, then `.wait()`'s `.out` and `.err`; `|-E`, `|-O`, `|-OE` (reading what is not captured: the error and its hint).
 
-### [ ] T34.7 An option that changes nothing is accepted (decision 193)
+### [x] T34.7 An option that changes nothing is accepted (decision 193)
 
 - **Do**:
   - `syntax/parser.py` (capture flags): a flag that changes nothing is accepted; an unknown letter and `$(… |-O)` stay errors.

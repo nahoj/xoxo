@@ -567,8 +567,8 @@ class _Parser:
     def _streams(self, token: Token, form: str, default: Streams) -> Streams:
         """The flag word ``token`` resolved against the form's ``default`` (language
         reference, Capture flags): a lowercase letter adds a stream, an uppercase one
-        removes it. A flag that changes nothing, an unknown letter and `$(…)` left with
-        no stream are errors."""
+        removes it. A flag that changes nothing is accepted (decision 193); an unknown
+        letter and `$(…)` left with no stream are errors."""
         streams = set(default)
         letters = str(token.value)
         for offset, letter in enumerate(letters):
@@ -581,13 +581,7 @@ class _Parser:
                     f"unknown capture flag `{letter}`",
                     "flags are `o` and `e` (add a stream), `O` and `E` (remove it)",
                 )
-            adds = letter.islower()
-            if adds == (name in streams):
-                state = "already captured" if adds else "not captured anyway"
-                raise self._fail_span(
-                    span, f"`{letter}` changes nothing: {name} is {state} here"
-                )
-            if adds:
+            if letter.islower():
                 streams.add(name)
             else:
                 streams.discard(name)

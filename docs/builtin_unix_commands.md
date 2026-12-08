@@ -6,6 +6,7 @@ The code is `src/xoxo/runtime/xonsh_builtins.py`.
 
 A builtin in xoxo is an entry of xonsh's alias table, so it is a command like any other (`$ cd d`, `cd d`, and `command NAME` runs it as itself).
 
+A known bash option that asks for what xoxo already does is accepted and does nothing (`set -e`, decision 193).
 
 ## The list
 
