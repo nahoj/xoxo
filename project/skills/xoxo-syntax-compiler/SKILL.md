@@ -25,3 +25,4 @@ DRAFT, deliberately incomplete: design lessons from the M2–M14 reviews.
 - Recognisers read the source line, never Python's message (`compiler/bash_forms.py` docstring).
 - A recogniser leaves a line alone when it does not look like the bash form: a wrong hint is worse than none (M14).
 - Hints give the xoxo form in one line, with the user's own words where cheap.
+- An error on an ambiguous form hints both readings (`@(f)"…"` or `@(f"…")`) (PO).

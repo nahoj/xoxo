@@ -229,8 +229,7 @@ ${OPUS_COMMON}${goalText()}
 What to write: ${what}
 Read project/TASKS.md (format and depth: Concern, Do, Done, Files; the conventions),
 project/STATUS.md, the docs and decisions the work touches (search
-project/architecture/decisions.md for the construct or module first: a change that
-undoes a past choice gets a new entry that supersedes it), and the code. Probe today's
+project/architecture/decisions.md for the construct or module first), and the code. Probe today's
 behaviour (\`uv run xoxo -c …\`, \`--dump tokens\`).
 - A design: examples; each question with options, consequences and your choice
   (closest to Python, then xonsh, unless the shell side argues otherwise); the choices
@@ -280,8 +279,7 @@ Read what you need (code, docs, decisions, TASKS.md, \`git diff\`, a probe with
 \`uv run xoxo -c …\`). Pick the option you judge best: weigh the docs, Python and
 xonsh, the everyday-shell experience and the cost of changing it later. Record it
 where AGENTS.md says: a decision entry if it is worth one, a short code comment if it is minor; the
-task text if it was wrong; a STATUS.md question (by decision number) if the choice is
-the PO's. Do not commit: the implementer commits your edits with its task.
+task text if it was wrong; a STATUS.md line if the PO should know or decide (AGENTS.md). Do not commit: the implementer commits your edits with its task.
 Answer "stop" only when no option is safe to build (the gap needs a redesign beyond the
 unit, or any option would be costly to undo).
 Output: decision, instruction (precise: what to do, which files, that your edits go in
@@ -308,7 +306,7 @@ Arbitrations: ${arbitrations.length ? arbitrations.join('\n---\n') : '(none)'}
      instead.
    - moved: too large for the unit or outside its concern: to
      project/backlog/agent-proposed.md, or a new task if the goal covers it, with why. Not a way to skip work the unit owes.
-   - a PO question: as in AGENTS.md (decision entry, STATUS.md line).
+   - a PO question: as in AGENTS.md (in the task, a STATUS.md line).
 3. No fixes left: close the unit in the same commit (below). Otherwise rewrite
    STATUS.md (the fixes are in TASKS.md: point to them).
 4. One commit \`Review ${unit}\`, a bullet body.

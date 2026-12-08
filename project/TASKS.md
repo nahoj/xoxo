@@ -1,12 +1,12 @@
 # xoxo: upcoming work
 
-What comes next. A task's text is deleted once it is done, reviewed and its fixes are done: git keeps it. Wishes not yet planned: `backlog/nahoj.md` (the PO's) and `backlog/agent-proposed.md`. Why things are as they are: `architecture/decisions.md`. Lessons learned: `project/skills/`.
+What comes next. A task's text is deleted once it is done, reviewed and its fixes are done. Wishes not yet planned: `backlog/nahoj.md` (the PO's) and `backlog/agent-proposed.md`. Why things are as they are: `architecture/decisions.md`. Lessons learned: `project/skills/`.
 
 Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency budgets"), never by a number. Other jointly authoritative sources: `docs/language_reference.md`, the tests, the decisions and `runtime/semantics.py`.
 
 ## State
 
-No unit open. The last closed unit, T35 (mise, `$PATH = "$PATH"`, no "feature ownership" in the docs): `git show 6b1b2f3:project/TASKS.md`.
+T36 open. The last closed unit, T35 (mise, `$PATH = "$PATH"`, no "feature ownership" in the docs): `git show 6b1b2f3:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -26,3 +26,39 @@ No unit open. The last closed unit, T35 (mise, `$PATH = "$PATH"`, no "feature ow
 - **Parallel tests.** Parametrize ids must not depend on the hash seed (no `repr` of a set: sort it), or xdist's workers collect different tests. A test that fails only under `-n` is fixed; if it cannot be, pin it with `@pytest.mark.xdist_group("name")` and write the reason next to it (the config would need `--dist loadgroup`).
 - **Flaky tests.** A fix for a flaky row is checked by running that row (or its file) in a loop under load, for example `for i in $(seq 20); do uv run tools/test.py -n auto tests/…::row || break; done` with a full `tools/test.py -n auto` started beside it. Repeated full runs on a quiet machine are not an exit criterion: M19's sixteen found nothing, while M18's failure showed only under a load of 16–18 (PO, 2026-11-22). Otherwise one full run, plus the warnings summary check, is enough.
 - **Tests first-class.** Table-driven, one row per behavior (`.xo` case files and tables: `tests/xocases.py`, `project/skills/xoxo-testing`). No test may touch the user's xonsh or xoxo configuration: the autouse session fixture `isolated_home` sets `HOME`, `XONSH_*` and `XDG_*` to a temp dir for every test and every process a test starts, and a session check fails the run if the real home's xoxo directories changed.
+
+## `@name` in words, lone `$x`/`@x` at the prompt, two-way hints (T36)
+
+The PO's wishes of 2026-12-08. Independent tasks.
+
+### [ ] T36.1 `@name` and `@name(args)` in a word
+
+- **Concern**: going from U to P in a list takes `@(…)`; `@x` is shorter.
+- **Do**: in a bare U word, `@name` is `@(name)` and `@name(args)` is `@(name(args))`: same value and expansion (a list gives several words, combined with the rest of the word). `args` is P, scanned as in `@(…)`.
+  - Where: at the start of a word or right after a closing quote; then the word ends or a quote opens (`@d"/out.txt"`, `"pre"@d`, `"$p"@latest`).
+  - Unchanged, literal: `@` not followed by a letter or `_` (`@`, `@{u}`, `@~2`, `@-`, `@8.8.8.8`, `@.env`); `@` after other text (`user@host`, `--o=@x`, `-F f=@x`); inside `"…"`; the first word of a statement (decorators, decision 58).
+  - Errors, nothing runs: bare text right after (`@types/node`, `@data.json`), hint `@(types)/node` or `'@types/node'`; `.attr`, `[…]` or a second call after (not supported yet), hint `@(…)`; one of `f r b u p g` then a quote (`@f"…"`), hint `@(f)"…"` or `@(f"…")`.
+  - A `NameError` from such a word gets the hint `'@name'` (a literal word).
+  - Highlighting as P; completion after `@` at a word start offers what it offers in `@(`; the LSP shadow file treats it as `@(…)`.
+- **Docs**: language reference (words, expansion), language tour, `differences_from_xonsh.toml` (the `@` row, then `tools/gen_docs.py`).
+- **Tests**: one row per case above, as tables.
+
+### [ ] T36.2 Lone `$NAME` or `@name` at the prompt shows its value
+
+- **Concern**: at the prompt, `$x` alone runs the value as a command and `@x` alone starts a decorator; one wants to see the value.
+- **Do**: at the interactive top level, an input that is only `$NAME` or `@name` (blanks and a comment allowed) is read as `@ $NAME` / `@ name` and displayed. When the value is a `str` that is a command name (`Backend.command_names`), the next prompt's buffer is prefilled with `$ $NAME` / `$ @name`: Enter runs it. Scripts, blocks and longer inputs are unchanged; `$ $x` always runs. A top-level decorator at the prompt then needs Shift+Enter after `@name`; dotted ones (`@functools.cache`) are unchanged.
+- **Docs**: `interactive.md`, `differences_from_xonsh.toml` if a row covers it.
+- **Tests**: prompt rows (agent-tui or the REPL harness): a value, an unset name, a command name and its prefill, `@name` then Shift+Enter and a `def`.
+
+### [ ] T36.3 Hints that give both readings
+
+- **Concern**: a hint on an ambiguous form should give both readings, as `@(f)"…"` or `@(f"…")` (PO rule, `project/skills/xoxo-syntax-compiler`). Not every hint is ambiguous.
+- **Do**: go over the hints (`compiler/bash_forms.py`, `runtime/notfound.py`, scanner and parser errors); where the text has two plausible meanings, give both. Leave the others.
+- **Tests**: the changed hints' rows.
+
+### [ ] T36.4 Prune the decisions
+
+- **Concern**: `decisions.md` has about 195 entries (120 kB), many of them 15 lines long; reading it costs more than it gives (PO, 2026-12-08).
+- **Do**: keep an entry only when AGENTS.md's rule wants it (something not done, or a reason and options that do not fit in a comment or a test); delete the rest, entries "Superseded by" included. Cut each kept entry to a few lines, as entries 1–30. The aim is a few dozen entries. Numbers are not reused.
+- **Citations**: for a deleted entry, rewrite or drop each "decision N" in code, tests, docs and skills (`rg 'decisions? [0-9]+'`, about 210 today); `project/notes/` is left as it is.
+- **Check**: no citation of a deleted number is left; the PO reads the result as one commit.

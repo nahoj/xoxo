@@ -1,8 +1,8 @@
 # Decisions
 
-Choices worth tracking, numbered in order; code, tests and docs cite them as "decision N". What goes here and how short: AGENTS.md (entries 1–30 are the model; many later ones are too long or group several choices).
+What is not done, and reasons that do not fit in a comment or a test; numbered, and code, tests and docs cite them as "decision N". What goes here and how short: AGENTS.md (entries 1–30 are the model).
 
-An entry states what is built. Before changing a behaviour, search here for it: a change that undoes an entry gets a new one, "supersedes N", and N starts with "Superseded by M"; nothing is deleted. "Interim" in older entries means what was built; new entries do not use it.
+An entry states what is built. Before changing a behaviour, search here for it. "Interim" in older entries means what was built; new entries do not use it.
 
     ## N. Topic
 
@@ -137,14 +137,6 @@ Yes, with the first word lexed by U rules; `a, b = …`, `d[a + b] = …`, `x: i
 Why: review P2
 
 Refs: §2. By: an agent, from the spec or a review.
-
-## 17. OPEN-5
-
-No `@name` shorthand.
-
-Why: spec draft
-
-Refs: §5.1. By: an agent, from the spec or a review.
 
 ## 18. OPEN-8
 
