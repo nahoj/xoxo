@@ -1,0 +1,29 @@
+src/xoxo/syntax/keywords.py
+  s_82189d301ad9b3::t_f2307272fa2c12 14-15
+docs/language_reference.md
+  s_82189d301ad9b3::t_f2307272fa2c12 52
+tests/syntax/test_statement_start.py
+  s_82189d301ad9b3::t_f2307272fa2c12 414
+tests/test_docs.py
+  s_82189d301ad9b3::t_f2307272fa2c12 227-236
+project/TASKS.md
+  s_82189d301ad9b3::t_f52ea603c516ef 85
+project/STATUS.md
+  s_82189d301ad9b3::t_f52ea603c516ef 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9cfd61b864e4e8955ee93a5e541c03f8a4a9c395",
+  "prompts": {},
+  "sessions": {
+    "s_82189d301ad9b3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ea28c120-ef46-4bf5-b1be-6cfc3295dc0f",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
