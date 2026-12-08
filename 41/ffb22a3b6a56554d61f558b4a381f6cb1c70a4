@@ -1,0 +1,27 @@
+docs/interactive.md
+  s_7f0277035b32ab::t_ef54a6187bc96e 76-83
+src/xoxo/data/rc.xo
+  s_7f0277035b32ab::t_e9d8c9bdb6d17c 34-40
+tests/e2e/test_mise.py
+  s_7f0277035b32ab::t_087834def5721e 1-41
+src/xoxo/data/mise.xo
+  s_7f0277035b32ab::t_9aea709812aa4f 1-54
+project/TASKS.md
+  s_7f0277035b32ab::t_ef54a6187bc96e 116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "41ffb22a3b6a56554d61f558b4a381f6cb1c70a4",
+  "prompts": {},
+  "sessions": {
+    "s_7f0277035b32ab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e8f572c9-5a2a-4ff1-a707-0a7f9735bbcc",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
