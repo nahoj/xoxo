@@ -1200,3 +1200,70 @@ def test_a_command_in_a_prompt_block_gets_the_dollar_hint(
     err = capfd.readouterr().err
     assert "NameError" in err
     assert ("hint: prefix with `$ ` to run it as a command" in err) is hinted
+
+
+SHIFT_ENTER = "\x1b[27;2;13~"
+
+
+def test_lone_name_shows_its_value(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"x = [1, 2]{ENTER}@x  # why{ENTER}$HOME{ENTER}{CTRL_D}")
+    shell.run()
+    out = capfd.readouterr().out
+    assert out.splitlines()[0] == "[1, 2]"
+    assert out.splitlines()[1] == repr(shell.session.backend.env_str("HOME"))
+
+
+def test_lone_unset_name_is_an_error_not_a_command(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"@nope{ENTER}{CTRL_D}")
+    shell.run()
+    captured = capfd.readouterr()
+    assert captured.out == ""
+    assert "nope" in captured.err
+
+
+def test_lone_name_holding_a_command_prefills_the_next_prompt(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"c = 'echo'{ENTER}@c{ENTER}{ENTER}{CTRL_D}")
+    shell.run()
+    # 'echo' is shown, then `$ @(c)` runs it (an empty line)
+    assert capfd.readouterr().out == "'echo'\n\n"
+
+
+def test_lone_env_name_holding_a_command_prefills_the_next_prompt(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"$C = 'echo'{ENTER}$C{ENTER}{ENTER}{CTRL_D}")
+    assert shell.run() == 0
+    assert capfd.readouterr().out == "'echo'\n\n"
+
+
+def test_lone_name_that_is_not_a_command_does_not_prefill(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f"c = 'no such command'{ENTER}@c{ENTER}{ENTER}{CTRL_D}")
+    shell.run()
+    assert capfd.readouterr().out == "'no such command'\n"
+    assert shell.count == 2  # the empty Enter ran nothing
+
+
+def test_decorator_at_the_prompt_needs_shift_enter(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(
+        f"def deco(f): return f{ENTER}"
+        f"@deco{SHIFT_ENTER}def g(): return 5{ENTER}{ENTER}"
+        f"@ g(){ENTER}{CTRL_D}"
+    )
+    shell.run()
+    assert capfd.readouterr().out == "5\n"

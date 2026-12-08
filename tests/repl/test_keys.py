@@ -59,6 +59,8 @@ AT_THE_END = [
     ("echo @(", False, "echo @(\n    "),
     ("  echo @(", False, "  echo @(\n      "),  # the margin
     ("x = [", False, "x = [\n    "),
+    ("@x", True, "@x"),  # a lone name is shown, not a decorator
+    ("@x.y", False, "@x.y\n"),
 ]
 
 

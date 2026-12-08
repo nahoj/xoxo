@@ -9,6 +9,7 @@ from xoxo.syntax.status import (
     InputStatus,
     closer_indent,
     continuation_indent,
+    lone_value,
     split_margin,
     status,
 )
@@ -24,6 +25,7 @@ __all__ = [
     "XoxoSyntaxError",
     "closer_indent",
     "continuation_indent",
+    "lone_value",
     "parse",
     "scan",
     "split_margin",

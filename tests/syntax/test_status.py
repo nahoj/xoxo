@@ -7,6 +7,7 @@ from xoxo.syntax.status import (
     InputStatus,
     closer_indent,
     continuation_indent,
+    lone_value,
     split_margin,
     status,
 )
@@ -295,3 +296,38 @@ CLOSER_INDENTS = [
 @pytest.mark.parametrize(("text", "closer", "indent"), CLOSER_INDENTS)
 def test_closer_indent(text: str, closer: str, indent: str | None) -> None:
     assert closer_indent(text, closer) == indent
+
+
+@pytest.mark.parametrize(
+    ("text", "name"),
+    [
+        ("$x", "$x"),
+        ("@x", "@x"),
+        ("  @_x1  ", "@_x1"),
+        ("$x # why\n", "$x"),
+        ("@x   #", "@x"),
+    ],
+)
+def test_lone_value(text: str, name: str) -> None:
+    assert lone_value(text) == name
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "$",
+        "@",
+        "$x y",
+        "@x.y",
+        "@f(x)",
+        "$x#c",
+        "$?",
+        "$1",
+        "@(x)",
+        "@x\n@y",
+        "$x\ndef",
+    ],
+)
+def test_not_a_lone_value(text: str) -> None:
+    assert lone_value(text) is None

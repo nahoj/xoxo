@@ -4,6 +4,7 @@ The REPL asks on Enter: an incomplete input continues on the next line, a comple
 invalid one is accepted (an invalid input is accepted so that its error is shown).
 """
 
+import re
 from enum import Enum, auto
 
 from xoxo.syntax.nesting import indent_width, open_header_column
@@ -81,6 +82,18 @@ def split_margin(text: str) -> tuple[str, str]:
         for line in lines
     ]
     return margin, "\n".join(body)
+
+
+_LONE_VALUE = re.compile(
+    r"[ \t]*(\$[A-Za-z_]\w*|@[A-Za-z_]\w*)(?:[ \t]+#.*)?[ \t]*\n?", re.DOTALL
+)
+
+
+def lone_value(text: str) -> str | None:
+    """``$NAME`` or ``@name`` when ``text`` is only that (blanks and a comment allowed,
+    one line), else None: the prompt shows its value instead of running it."""
+    match = _LONE_VALUE.fullmatch(text)
+    return match.group(1) if match else None
 
 
 def status(text: str) -> InputStatus:

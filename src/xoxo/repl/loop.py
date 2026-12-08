@@ -38,7 +38,7 @@ from xoxo.repl.prompt import (
 from xoxo.runtime import Session
 from xoxo.runtime.convert import exit_status
 from xoxo.runtime.types import Result
-from xoxo.syntax import SourceFile, split_margin
+from xoxo.syntax import SourceFile, lone_value, split_margin
 from xoxo.syntax.scan_cache import ScanCache
 
 _SIGINT_STATUS = 128 + 2
@@ -205,6 +205,7 @@ class Repl:
             bindings=event_bindings,
         )
         self.count = 0
+        self._prefill = ""  # the next prompt's buffer
         self._echo = _EchoOff()
         self._prompt_state = PromptState()
         self._right_prompt_state = PromptState()
@@ -302,7 +303,10 @@ class Repl:
                 # (decision 179).
                 self._warm_up()
 
-            return self.prompt.prompt(message, pre_run=pre_run, **extra)
+            prefill, self._prefill = self._prefill, ""
+            return self.prompt.prompt(
+                message, pre_run=pre_run, default=prefill, **extra
+            )
         finally:
             if enabled:
                 output.write_raw(MODIFY_OTHER_KEYS_OFF)
@@ -321,7 +325,11 @@ class Repl:
     def _execute(self, text: str) -> None:
         self.count += 1
         # Leading indentation is the history opt-out, not a block: dropped here.
-        src = SourceFile(f"<xoxo-{self.count}>", split_margin(text)[1])
+        body = split_margin(text)[1]
+        lone = lone_value(body)
+        if lone is not None:  # shown, as `@ $x` or `@ x` (T36.2)
+            body = f"@ {lone.removeprefix('@')}"
+        src = SourceFile(f"<xoxo-{self.count}>", body)
         input_text = text.removesuffix("\n")
         start = time.monotonic()
         status = 1
@@ -338,3 +346,22 @@ class Repl:
             raise
         finally:
             self.hooks.after(input_text, status, time.monotonic() - start, started)
+        if lone is not None:
+            self._prefill = self._command_prefill(lone)
+
+    def _command_prefill(self, lone: str) -> str:
+        """``$ $x`` or ``$ @(x)`` when the lone ``$x`` or ``@x`` just shown is a ``str``
+        that names a command, so that Enter runs it; else nothing."""
+        backend = self.session.backend
+        try:
+            if lone.startswith("$"):
+                value = backend.env.get(lone[1:])
+            else:
+                value = self.session.namespace.get(lone[1:])
+        except Exception:  # the value's own code can fail: nothing to offer then
+            return ""
+        if isinstance(value, str) and value in backend.command_names():
+            # `$ @c` would run a command named "@c": the first word of a statement
+            # stays literal (decorators), so the long form for `@name`.
+            return f"$ {lone}" if lone[0] == "$" else f"$ @({lone[1:]})"
+        return ""

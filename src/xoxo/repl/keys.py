@@ -26,6 +26,7 @@ from xoxo.syntax import (
     InputStatus,
     closer_indent,
     continuation_indent,
+    lone_value,
     split_margin,
     status,
 )
@@ -67,7 +68,9 @@ def handle_enter(buffer: Buffer) -> None:
     cursor = buffer.cursor_position
     at_end = cursor == len(text)
     margin, body = split_margin(text)  # a leading blank only opts out of the history
-    input_status = status(body)
+    input_status = (
+        InputStatus.COMPLETE if lone_value(body) else status(body)
+    )  # a lone `@name` is shown, not a decorator
     line_end = text.find("\n", cursor)
     on_last_line = line_end < 0 or not text[line_end:].strip()
     if on_last_line and input_status is not InputStatus.INCOMPLETE:

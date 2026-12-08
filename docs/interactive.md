@@ -24,6 +24,8 @@ The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`
 
 As in xonsh: Enter runs the input when it is whole, wherever the cursor is on its last line. When the input is not finished (an open bracket, a block, a trailing `|`), or there is text below the cursor, it starts a new line, indented. Alt+Enter always runs the input. Shift+Enter always starts a new line (`if a: x()` Shift+Enter `else: y()`).
 
+At the prompt, an input that is only `$NAME` or `@name` (a comment allowed) shows the value, as `@ $NAME` or `@ name` does; a script or a longer input is unchanged. When the value is a string that names a command, the next prompt starts with `$ $NAME` or `$ @(name)` already typed: Enter runs it. `@name` alone is complete, so a decorator typed at the prompt needs Shift+Enter after it (dotted ones, `@functools.cache`, are unchanged).
+
 Shift+Enter needs the same terminal support as in xonsh: see its [keyboard shortcuts](https://xon.sh/keyboard_shortcuts.html).
 
     for f in files:⏎

@@ -43,7 +43,7 @@ The PO's wishes of 2026-12-08. Independent tasks, except that T36.8 comes after 
 - **Docs**: language reference (words, expansion), language tour, `differences_from_xonsh.toml` (the `@` row, then `tools/gen_docs.py`).
 - **Tests**: one row per case above, as tables.
 
-### [ ] T36.2 Lone `$NAME` or `@name` at the prompt shows its value
+### [x] T36.2 Lone `$NAME` or `@name` at the prompt shows its value
 
 - **Concern**: at the prompt, `$x` alone runs the value as a command and `@x` alone starts a decorator; one wants to see the value.
 - **Do**: at the interactive top level, an input that is only `$NAME` or `@name` (blanks and a comment allowed) is read as `@ $NAME` / `@ name` and displayed. When the value is a `str` that is a command name (`Backend.command_names`), the next prompt's buffer is prefilled with `$ $NAME` / `$ @name`: Enter runs it. Scripts, blocks and longer inputs are unchanged; `$ $x` always runs. A top-level decorator at the prompt then needs Shift+Enter after `@name`; dotted ones (`@functools.cache`) are unchanged.

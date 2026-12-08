@@ -22,7 +22,7 @@ A row marked `[later]`, `[no]` or `[open]` in its text is not built.
 
 |  | xonsh | xoxo | why | decisions |
 |---|---|---|---|---|
-|  | `x` to show a variable | `@ x`<br>`x` alone runs the command `x`. `print(x)`, `os.chdir(d)` work as typed: a `(` in the first word means Python. | intent | #41 |
+|  | `x` to show a variable | `@ x`<br>`x` alone runs the command `x`; at the prompt only, `@x` and `$X` alone show the value too. `print(x)`, `os.chdir(d)` work as typed: a `(` in the first word means Python. | intent | #41 |
 |  | `!(cmd).out`, `![cmd].out` | `![cmd \|-o].out`<br>`![…]` captures nothing unless a flag asks (`-o`, `-e`, `-oe`); reading `.out` then is an error with the hint. `!(…)` is a running `Job` that captures stdout and stderr (`\|-OE` for none), as xonsh's. | robustness | #57 #158 #192 |
 | split output into arguments | `@$(cmd)` | [later], spelling not fixed (`@($(cmd).split())` meanwhile). `@$(…)` at the start of a word is an error with this hint; `x@$(cmd)` is `x@` + `$(cmd)`. | intent, robustness | #52 |
 |  | `echo "a\tb"` (tab) | `echo @("a\tb")`<br>Double quotes follow bash: `\t` stays two characters. | bash |  |
