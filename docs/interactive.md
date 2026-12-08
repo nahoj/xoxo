@@ -73,6 +73,14 @@ xoxo has no atuin code. It fires xonsh's `on_precommand`, `on_postcommand` and `
 
 Every input then goes to atuin with its status and duration, and ^R is atuin's search. `--disable-up-arrow` keeps Up as xoxo's prefix walk; without it atuin takes Up (decision 98's Up stays xoxo's only with the flag). Startup costs what these lines and atuin's script run: `atuin init`, `atuin uuid` and a background `prepare-search-index`, about 90 ms in all (M18 review). Other tools' xonsh scripts that use only these three events may work the same way.
 
+### mise
+
+`mise activate xonsh` needs events xoxo does not fire (`on_pre_prompt`; `on_chdir` for `cd`). `xoxo/data/mise.xo` is its translation: it runs `mise hook-env` once and after each input (a `config.after_command` hook), and defines the `mise` alias so that `mise shell` and `mise deactivate` change the session. In the rc file:
+
+    import importlib.resources, shutil
+    if shutil.which("mise"):
+        source @(importlib.resources.files("xoxo") / "data" / "mise.xo")
+
 ### Hooks
 
 `config.before_command` and `config.after_command` are lists of functions called around each input the prompt runs (not scripts, `-c` or the rc file). A hook that raises prints one line; `$?` is not changed by hooks.

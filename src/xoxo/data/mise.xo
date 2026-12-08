@@ -1,0 +1,54 @@
+# mise (https://mise.jdx.dev) for xoxo: what `mise activate xonsh` prints, translated.
+# xoxo does not fire `on_pre_prompt` and `on_chdir` for `cd`, so `mise hook-env` runs
+# once now and after each input (`config.after_command`), which covers both.
+# `mise deactivate`, `mise shell` and `mise sh` print xonsh code: it is run here.
+# Load it from the rc file, once mise is found:
+#     if shutil.which("mise"):
+#         source @(importlib.resources.files("xoxo") / "data" / "mise.xo")
+
+import shutil
+import subprocess
+from typing import Any
+
+from xonsh.built_ins import XSH
+from xoxo.config import config
+
+_MISE = shutil.which("mise") or "mise"
+
+
+def _run(*args: str) -> str:
+    """What `mise ARGS` prints, with the current environment; its errors reach stderr."""
+    return subprocess.run(
+        [_MISE, *args], env=XSH.env.detype(), stdout=subprocess.PIPE, check=False
+    ).stdout.decode()
+
+
+def _apply(script: str) -> None:
+    """Run mise's xonsh script (`XSH.env[...] = ...` lines)."""
+    exec(script, {})
+
+
+def _mise_hook(*_: Any) -> None:
+    _apply(_run("hook-env", "-s", "xonsh"))
+
+
+def _mise(args: list[str]) -> None:
+    """`mise`: the commands that change this shell run mise's script, the others pass."""
+    if args and args[0] == "deactivate":
+        _apply(_run(*args))
+        if _mise_hook in config.after_command:
+            config.after_command.remove(_mise_hook)
+        XSH.aliases.pop("mise", None)
+    elif args and args[0] in ("shell", "sh"):
+        _apply(_run(*args))
+    else:
+        subprocess.run([_MISE, *args], env=XSH.env.detype(), check=False)
+
+
+# `mise activate xonsh`: the original `$PATH`, so that `mise deactivate` restores it
+if "__MISE_ORIG_PATH" not in XSH.env:
+    XSH.env["__MISE_ORIG_PATH"] = XSH.env.detype()["PATH"]
+XSH.env["MISE_SHELL"] = "xonsh"
+XSH.aliases["mise"] = _mise
+config.after_command.append(_mise_hook)
+_mise_hook()

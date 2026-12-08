@@ -31,6 +31,13 @@ if shutil.which("starship"):
 # from xonsh.built_ins import XSH
 # if shutil.which("atuin"):
 #     XSH.builtins.execx($(atuin init xonsh --disable-up-arrow))
+#
+# mise (https://mise.jdx.dev): `mise activate xonsh` translated for xoxo (`mise.xo`, in
+# the same package data). Its tools and variables follow the directory; `mise shell` and
+# `mise deactivate` work.
+# import importlib.resources
+# if shutil.which("mise"):
+#     source @(importlib.resources.files("xoxo") / "data" / "mise.xo")
 
 # The bool settings have a command form at the prompt too: `shopt -u failglob`,
 # `shopt -u highlight`, `shopt` to list them.
