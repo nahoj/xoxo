@@ -1,0 +1,58 @@
+src/xoxo/runtime/xonsh_builtins.py
+  s_82189d301ad9b3::t_b10a40639d4375 13-14
+src/xoxo/interpreter/aliases.py
+  s_82189d301ad9b3::t_99a3f1fd2a2409 5,14-15,17
+tests/interpreter/test_shopt.py
+  s_82189d301ad9b3::t_23a0f5725b3b33 6
+tests/interpreter/test_set.py
+  s_82189d301ad9b3::t_fb2b4ce5d2cbd4 6-7
+src/xoxo/interpreter/builtins/options.py
+  s_82189d301ad9b3::t_e59f84dffee0ec 1-180
+src/xoxo/interpreter/startup.py
+  s_82189d301ad9b3::t_23a0f5725b3b33 14-15,17,40
+project/ARCHITECTURE.md
+  s_82189d301ad9b3::t_b10a40639d4375 122,130
+project/TASKS.md
+  s_82189d301ad9b3::t_b10a40639d4375 91
+tests/interpreter/test_alias_builtin.py
+  s_82189d301ad9b3::t_23a0f5725b3b33 8-9
+src/xoxo/interpreter/builtins/alias.py
+  s_82189d301ad9b3::t_99a3f1fd2a2409 1-87
+tests/interpreter/test_help.py
+  s_82189d301ad9b3::t_23a0f5725b3b33 10
+src/xoxo/interpreter/builtins/help.py
+  s_82189d301ad9b3::t_23a0f5725b3b33 1-168
+src/xoxo/interpreter/builtins/source.py
+  s_82189d301ad9b3::t_23a0f5725b3b33 2-174
+  s_82189d301ad9b3::t_0c7a006f0ef3c3 1
+tests/test_layers.py
+  s_82189d301ad9b3::t_981299b199a091 22-23,136-137,190-194,250-254
+  s_82189d301ad9b3::t_fb2b4ce5d2cbd4 74-80,148,249,255-256
+tests/interpreter/test_execute.py
+  s_82189d301ad9b3::t_fb2b4ce5d2cbd4 7-8
+src/xoxo/interpreter/execute.py
+  s_82189d301ad9b3::t_981299b199a091 6,15
+project/STATUS.md
+  s_82189d301ad9b3::t_b10a40639d4375 3
+tests/e2e/test_repl.py
+  s_82189d301ad9b3::t_23a0f5725b3b33 15
+src/xoxo/interpreter/builtins/__init__.py
+  s_82189d301ad9b3::t_23a0f5725b3b33 1-5,9-33
+  s_82189d301ad9b3::t_0c7a006f0ef3c3 6-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4c3bc85c9999a59c0e6281769a4c4382e9324b69",
+  "prompts": {},
+  "sessions": {
+    "s_82189d301ad9b3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ea28c120-ef46-4bf5-b1be-6cfc3295dc0f",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
