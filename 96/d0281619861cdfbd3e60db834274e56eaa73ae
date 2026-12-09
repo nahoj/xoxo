@@ -1,0 +1,52 @@
+tests/runtime/test_wcmatch_compat.py
+  s_82189d301ad9b3::t_153861d47322ea 1-3
+docs/differences_from_xonsh.g.md
+  s_82189d301ad9b3::t_6a9dbcee7a972b 111
+src/xoxo/completion/providers/jedi.py
+  s_82189d301ad9b3::t_58aedf06a16384 259-262
+src/xoxo/interpreter/builtins/options.py
+  s_82189d301ad9b3::t_58aedf06a16384 1-3
+project/TASKS.md
+  s_82189d301ad9b3::t_466b899c3fbe12 30
+  s_82189d301ad9b3::t_8816e46440f211 9
+project/backlog/agent-proposed.md
+  s_82189d301ad9b3::t_4afaeae312624a 10
+tests/completion/test_quoting.py
+  s_82189d301ad9b3::t_153861d47322ea 384-385
+docs/differences_from_xonsh.g.html
+  s_82189d301ad9b3::t_6a9dbcee7a972b 73
+project/STATUS.md
+  s_82189d301ad9b3::t_dda590363e531f 8
+  s_82189d301ad9b3::t_44894ece7b5c5c 3-7,9,11
+src/xoxo/repl/loop.py
+  s_82189d301ad9b3::t_cf984871cfc05c 330
+src/xoxo/compiler/bash_forms.py
+  s_82189d301ad9b3::t_cf984871cfc05c 540
+project/architecture/decisions.md
+  s_82189d301ad9b3::t_d7d42bee2f4f3d 233
+  s_82189d301ad9b3::t_085188b1fe131b 25
+tests/compiler/test_lowering.py
+  s_82189d301ad9b3::t_153861d47322ea 963-964
+docs/differences_from_xonsh.toml
+  s_82189d301ad9b3::t_cf984871cfc05c 517
+src/xoxo/syntax/status.py
+  s_82189d301ad9b3::t_abb47aa0a68774 88
+tests/syntax/test_status.py
+  s_82189d301ad9b3::t_abb47aa0a68774 330
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "96d0281619861cdfbd3e60db834274e56eaa73ae",
+  "prompts": {},
+  "sessions": {
+    "s_82189d301ad9b3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ea28c120-ef46-4bf5-b1be-6cfc3295dc0f",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
