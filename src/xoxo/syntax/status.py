@@ -85,9 +85,7 @@ def split_margin(text: str) -> tuple[str, str]:
     return margin, "\n".join(body)
 
 
-_LONE_VALUE = re.compile(
-    r"[ \t]*(\$[A-Za-z_]\w*|@[A-Za-z_]\w*)(?:[ \t]+#.*)?[ \t]*\n?", re.DOTALL
-)
+_LONE_VALUE = re.compile(r"[ \t]*(\$[A-Za-z_]\w*|@[A-Za-z_]\w*)(?:[ \t]+#.*)?[ \t]*\n?")
 
 
 def lone_value(text: str) -> str | None:

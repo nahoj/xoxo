@@ -1,6 +1,6 @@
-"""The glob classes of the scanner, of `nodes.GLOB` and of expansion against wcmatch
-: the three regexes agree, and each class they find is one that wcmatch
-turns into a character set, so that the scanner and the matcher cannot drift."""
+"""The glob classes of the scanner, of `nodes.GLOB` and of expansion against wcmatch:
+the three regexes agree, and each class they find is one that wcmatch turns into a
+character set, so that the scanner and the matcher cannot drift."""
 
 import re
 

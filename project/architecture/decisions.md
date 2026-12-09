@@ -22,7 +22,7 @@ Why: avoids xonsh's threadable/PTY guessing; one mechanism.
 
 ## 3. Current destination
 
-fd 0/1/2 swap with `dup2` for the dynamic extent; flush `sys.stdout` before each pipeline. No `ContextVar`/`sys.stdout` proxy.
+fd 0/1/2 swap with `dup2` for the dynamic extent; flush `sys.stdout` before each pipeline. No `ContextVar`/`sys.stdout` proxy, except in a function alias's thread (decision 176).
 
 Why: covers children, `print` and aliases at once. Output of other user threads during a capture goes to the capture.
 
@@ -230,7 +230,7 @@ The docs and hints say what to write (`os.umask(0o22)`, `n = n + 1`), not that a
 
 ## 197. `<(L)` is a temp file
 
-`<(L)` in a U word runs `L` to completion (as `$(…)`) with its stdout in a temp file, and stands for that file's path; the file is removed when the command that names it ends. A failed `L` raises as `$(…)` does, before the command runs. `>(…)` stays reserved.
+`<(L)` in a U word runs `L` to completion (as `$(…)`) with its stdout in a temp file, and stands for that file's path; the file is removed when the command that names it ends. A failed `L` raises as `$(…)` does, before the command runs. `>(…)` stays reserved. In `[[ … ]]` the file goes only with the session's temp dir.
 
 Options: bash's stream (a FIFO fed by a thread from a background `L`: concurrent, `L`'s status lost); a refusal. Why: xoxo's failure rules need `L`'s status; xonsh passes no descriptor to a child.
 

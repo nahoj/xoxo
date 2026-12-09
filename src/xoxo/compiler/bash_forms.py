@@ -537,7 +537,7 @@ def extglob_hint(line: str, name: str) -> str | None:
 
 def at_name_hint(line: str, name: str) -> str | None:
     """The hint for a NameError on ``name`` raised by a source ``line`` that holds the
-    word `@name` or `@name(…)` (the value of a Python name, T36.1), else None: the user
+    word `@name` or `@name(…)` (the value of a Python name), else None: the user
     may have meant the text. Pure: it reads the text only."""
     if re.search(rf"(?:^|[\s'\"]){re.escape('@' + name)}(?!\w)", line) is None:
         return None

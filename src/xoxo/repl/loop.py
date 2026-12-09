@@ -327,7 +327,7 @@ class Repl:
         # Leading indentation is the history opt-out, not a block: dropped here.
         body = split_margin(text)[1]
         lone = lone_value(body)
-        if lone is not None:  # shown, as `@ $x` or `@ x` (T36.2)
+        if lone is not None:  # shown, as `@ $x` or `@ x`
             body = f"@ {lone.removeprefix('@')}"
         src = SourceFile(f"<xoxo-{self.count}>", body)
         input_text = text.removesuffix("\n")

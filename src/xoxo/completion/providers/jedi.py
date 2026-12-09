@@ -256,10 +256,10 @@ def _enqueue[T](job: Callable[[], T]) -> Future[T]:
 
 
 def submit[T](job: Callable[[Any, Any], T]) -> Future[T] | None:
-    """``job(jedi, environment)`` on the worker, for the language server's queries
-    : ``lsp.python`` imports no jedi and gets it here. Not through the
-     one-entry cache. None when ``config.jedi`` is off or jedi cannot be imported; the
-     caller waits for the future as ``provide`` does."""
+    """``job(jedi, environment)`` on the worker, for the language server's queries:
+    ``lsp.python`` imports no jedi and gets it here. Not through the one-entry cache.
+    None when ``config.jedi`` is off or jedi cannot be imported; the caller waits for
+    the future as ``provide`` does."""
     if not config.jedi:
         return None
     jedi = _load()

@@ -960,8 +960,8 @@ def run_as(
     return backend
 
 
-# Failure rules: (source, statuses, raises at the prompt, in a script): the same
-# . `$?` is set either way; only a statement that must not fail raises.
+# Failure rules: (source, statuses, raises at the prompt, in a script): the same.
+# `$?` is set either way; only a statement that must not fail raises.
 FAILURES = [
     ("false", [(1,)], True, True),  # U statement
     ("true && false", [(0,), (1,)], True, True),  # last operand

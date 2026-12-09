@@ -327,6 +327,7 @@ def test_lone_value(text: str, name: str) -> None:
         "@(x)",
         "@x\n@y",
         "$x\ndef",
+        "$x # c\nls",
     ],
 )
 def test_not_a_lone_value(text: str) -> None:

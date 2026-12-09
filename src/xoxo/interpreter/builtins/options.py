@@ -1,6 +1,6 @@
-"""`shopt` and `set`: the boolean fields of ``config`` by name, with bash's flags
-, and `set` over them: `set -o NAME` is `shopt -s NAME`,
-`set -x` is `trace on` for the xoxo code that runs it.
+"""`shopt` and `set`: the boolean fields of ``config`` by name, with bash's flags, and
+`set` over them: `set -o NAME` is `shopt -s NAME`, `set -x` is `trace on` for the xoxo
+code that runs it.
 
 Defined through ``Backend.define_builtin`` (``interpreter.builtins``): the runtime does
 not import ``config``.
