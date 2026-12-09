@@ -1,4 +1,4 @@
-# `((` at the start of a command: bash's arithmetic is an error, nested groups run (decision 166). Format: tests/xocases.py.
+# `((` at the start of a command: bash's arithmetic is an error, nested groups run. Format: tests/xocases.py.
 
 # runs: a group in a group
 ((true || false) && echo a)

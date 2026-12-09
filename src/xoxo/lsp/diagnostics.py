@@ -71,7 +71,7 @@ class Analysis:
 
 def analyse_document(document: Document) -> Analysis:
     """The compile error of the document's current text, or None, and its shadow when
-    it parses (one parse for both; decision 167)."""
+    it parses (one parse for both)."""
     checked = analyse(document.src, warnings=True)
     compiled = checked.error.diagnostic if checked.error is not None else None
     shadow = None
@@ -108,8 +108,8 @@ class PullReport:
 
 
 def pull_report(document: Document, previous: str | None) -> PullReport:
-    """The diagnostics of the document's current text, for a client that pulls (decision
-    172). The check runs on a snapshot, here and now, and its analysis is stored as the
+    """The diagnostics of the document's current text, for a client that pulls. The
+    check runs on a snapshot, here and now, and its analysis is stored as the
     scheduler's would be; the same version again is answered from that."""
     version, text = document.version, document.text  # as the scheduler's snapshot
     result_id = str(version)

@@ -340,7 +340,7 @@ _JOINED_GLOB = (
 
 
 def _glob_string(state: ScanState, frame: PFrame, pos: int, quote_at: int) -> None:
-    """A g-string (decision 154): its prefix and quote are a ``GLOB_OPEN``, its word a
+    """A g-string: its prefix and quote are a ``GLOB_OPEN``, its word a
     ``GlobFrame``. The refused forms (an `f`, triple quotes, after a `.`, joined to a
     string) are errors; except for the triple quotes, the string is scanned all the
     same, so that no error follows from the one."""

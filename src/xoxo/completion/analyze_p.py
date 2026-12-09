@@ -151,7 +151,7 @@ class _Reader:
             return Typed(AtSession)
         if token.kind is Tok.PATH_CLOSE:
             return Typed(Path)
-        if token.kind is Tok.GLOB_CLOSE:  # a g-string: a list (decision 154)
+        if token.kind is Tok.GLOB_CLOSE:  # a g-string: a list
             return Typed(list)
         if token.kind is Tok.CLOSE:
             return self._closed_form(i)

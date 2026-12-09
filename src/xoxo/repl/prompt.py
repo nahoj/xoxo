@@ -30,7 +30,7 @@ def prompt_text(session: Session, state: PromptState) -> AnyFormattedText:
 
 def right_prompt_text(session: Session, state: PromptState) -> AnyFormattedText:
     """``config.right_prompt``, under the rules of `prompt_text`; the fallback is
-    nothing (decision 161)."""
+    nothing."""
     return _text(session, state, config.right_prompt, "", "right prompt")
 
 
@@ -64,7 +64,7 @@ def _text(
 def continuation(width: int, line_number: int, wrap_count: int) -> str:
     """The prefix of a line of the input (prompt_toolkit's ``prompt_continuation``).
 
-    A part wrapped at the right edge of the screen starts at column 0, as in xonsh
-    (decision 156). A line after a newline starts with blanks as wide as the prompt.
+    A part wrapped at the right edge of the screen starts at column 0, as in xonsh. A
+    line after a newline starts with blanks as wide as the prompt.
     """
     return "" if wrap_count > 0 else " " * width

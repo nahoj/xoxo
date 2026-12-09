@@ -1,4 +1,4 @@
-"""`source` and `source-xoxo`, and the language of a file (decision 118).
+"""`source` and `source-xoxo`, and the language of a file.
 
 The extension decides; `.sh`, a file with another extension or none is decided by its
 `#!` line; `.sh` with no usable `#!` is sh, any other file xoxo. Each language but

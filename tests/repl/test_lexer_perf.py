@@ -40,7 +40,7 @@ def test_f8_a_keystroke_at_the_end_of_a_big_buffer() -> None:
 
 
 def test_f8_a_keystroke_with_a_snapshot_of_command_names() -> None:
-    """Decision 162: the check of each command is a set lookup."""
+    """The check of each command is a set lookup."""
     base = mixed_text(10_000)
     names = frozenset(f"cmd{i}" for i in range(5_000))
     lexer = XoxoLexer(ScanCache(), lambda: names)

@@ -18,7 +18,7 @@ ESCAPES = [
     ("echo \\# \\! \\~ \\{ \\}",
      f"{S} W_TEXT[echo] W_ESC[\\#] W_ESC[\\!] W_ESC[\\~] W_ESC[\\{{] W_ESC[\\}}]"),
     ("echo \\< \\> \\| \\&", f"{S} W_TEXT[echo] W_ESC[\\<] W_ESC[\\>] W_ESC[\\|] W_ESC[\\&]"),
-    # any ASCII character but a letter or a digit (decision 186)
+    # any ASCII character but a letter or a digit
     ("echo \\. \\- \\,", f"{S} W_TEXT[echo] W_ESC[\\.] W_ESC[\\-] W_ESC[\\,]"),
     # before a letter, a digit or non-ASCII the backslash stays
     ("echo \\é\\1", f"{S} W_TEXT[echo] W_TEXT[\\é\\1]"),
@@ -278,7 +278,7 @@ PARENS = [
     ("echo (x)", f"{S} W_TEXT[echo] ERROR[(] W_TEXT[x] ERROR[)]"),
     ("(cd x)", f"{S} GROUP_OPEN[(] W_TEXT[cd] W_TEXT[x] CLOSE[)]"),
     ("( (a) )", f"{S} GROUP_OPEN[(] GROUP_OPEN[(] W_TEXT[a] CLOSE[)] CLOSE[)]"),
-    # `((…))` is bash's arithmetic: an error over the whole form (decision 166)
+    # `((…))` is bash's arithmetic: an error over the whole form
     (
         "((a))",
         f"{S} GROUP_OPEN[(] GROUP_OPEN[(] W_TEXT[a] CLOSE[)] ERROR[((a))] CLOSE[)]",
@@ -481,7 +481,7 @@ def test_an_escaped_blank_does_not_separate_words() -> None:
     ]
 
 
-# Glob classes as bash and wcmatch read them (decision 138): one W_TEXT, no error.
+# Glob classes as bash and wcmatch read them: one W_TEXT, no error.
 BASH_CLASSES = [
     "echo [[:alpha:]]",
     "echo [[:alpha:][:digit:]]*",

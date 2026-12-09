@@ -1,8 +1,8 @@
 r"""Ancestor paths: `cd \src\me` goes up to the ancestors of `$PWD` it names.
 
 Standard library only. An ancestor path is a word that starts with `\` and lists names
-of `$PWD`'s ancestors from the parent up (decision 180): from `/home/me/src/app`,
-`\src\me` is `../..`. The root's name is `/` (`\src\me\home\/`, decision 187). A name
+of `$PWD`'s ancestors from the parent up: from `/home/me/src/app`,
+`\src\me` is `../..`. The root's name is `/` (`\src\me\home\/`). A name
 that is not the next ancestor is an error, a trailing `\` is ignored.
 
 The feature is separable (decision 183) and reached through two hooks: ``wrap_cd`` in

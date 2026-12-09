@@ -67,7 +67,7 @@ for n in ["a", "b"]: os.makedirs(n); os.chdir(n); $ basename $PWD
 #> a
 #> b
 
-# ancestor paths (decision 180)
+# ancestor paths
 mkdir -p a/b/c
 cd a/b/c
 cd \b\a

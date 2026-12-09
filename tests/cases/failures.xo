@@ -189,7 +189,7 @@ if not $ false: print("no")
 no-such-command-xoxo
 #? 127
 
-# pipefail (decision 190): off, the status is the last command's; on, the last failed one's
+# pipefail: off, the status is the last command's; on, the last failed one's
 false | true; echo $?
 #> 0
 

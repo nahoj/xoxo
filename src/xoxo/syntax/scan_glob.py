@@ -1,4 +1,4 @@
-"""Scanning of g-strings (decision 154): the content of `g"…"` and `g'…'`.
+"""Scanning of g-strings: the content of `g"…"` and `g'…'`.
 
 The content is one U word, read by the parts of ``scan_u`` in a ``GlobFrame`` of its
 own. What differs from a word: it ends at its closing quote, on its line; a blank or one

@@ -11,7 +11,7 @@ DRAFT, deliberately incomplete: design lessons from the M2–M14 reviews.
 - A sigil that is "valid everywhere" (`@ `) is a row in every reader of a statement's first word: scanner, parser, shadow (jedi), highlighter (M10).
 - A soft keyword (`match`, `case`, `type`) is a keyword only with what follows it.
 - A set of token kinds spelled in two places drifts: derive from `syntax.tokens` (M6).
-- Before adding scanner state, read the checkpoint rule (`syntax/scanner.py` docstring, decision 44): the highlighting window (decision 90) depends on it too.
+- Before adding scanner state, read the checkpoint rule (`syntax/scanner.py` docstring): the highlighting window depends on it too.
 
 ## Source text and rewriting
 

@@ -1,4 +1,4 @@
-"""`((…))` at the start of a command is an error (decision 166); other `((` are nested
+"""`((…))` at the start of a command is an error; other `((` are nested
 groups."""
 
 import pytest

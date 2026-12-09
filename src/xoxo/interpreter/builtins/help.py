@@ -1,4 +1,4 @@
-"""The `help` builtin (decisions 184 and 185): what a name runs, then its documentation.
+"""The `help` builtin (decision 185): what a name runs, then its documentation.
 
 The lines are bash's `type -a` words, one per definition the backend finds. The help is
 that of the first definition: an alias's target, a function's docstring, a builtin's

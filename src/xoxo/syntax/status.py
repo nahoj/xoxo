@@ -31,7 +31,7 @@ _CONTINUING = frozenset(
     }
 )  # fmt: skip
 _INSIGNIFICANT = frozenset({Tok.COMMENT, Tok.NEWLINE, Tok.INDENT})
-# Openers after which the next line is indented one step (decision 155): the U forms
+# Openers after which the next line is indented one step: the U forms
 # that end at a closer (`$(`, `@(`, `![`, `$[`, `!(`, `${ `, `{ `, `( `) and a P
 # bracket.
 _HANGING_OPENERS = PAREN_OPENERS | {Tok.PY_OPEN}
@@ -123,8 +123,7 @@ def continuation_indent(text: str) -> str:
     keyword plus four (for a nested header, a same-line clause or one
     after `@ `, that header's column, not the line's). Unless the last line is a block's
     empty first line that is already indented past the header's column. After a line
-    that ends with an opener (`echo @(`, `x = [`), that line's indentation plus four
-    (decision 155)."""
+    that ends with an opener (`echo @(`, `x = [`), that line's indentation plus four."""
     last_line = text.rsplit("\n", 1)[-1]
     indent = last_line[: len(last_line) - len(last_line.lstrip(" \t"))]
     result = scan(SourceFile("<input>", text))
@@ -150,7 +149,7 @@ def closer_indent(text: str, closer: str) -> str | None:
     """The indentation a ``closer`` typed after ``text`` should have: ``text`` is the
     input up to the cursor and its last line holds blanks only. When ``closer`` closes
     the innermost open frame, the leading blanks of the line that holds that frame's
-    opener; else None (decision 155)."""
+    opener; else None."""
     result = scan(SourceFile("<input>", text))
     frame = result.stack[-1]
     frame_closer = (

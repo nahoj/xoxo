@@ -528,7 +528,7 @@ def test_the_hint_of_a_clause_after_a_semicolon_says_to_drop_it() -> None:
 
 # (text, the word in the message, the text under the error's span) for a Python word
 # that starts a word of a `$ ` command that follows Python code on its line
-# (decision 105, T12.2 and T17.1).
+# (T12.2 and T17.1).
 PYTHON_WORDS = [
     ("if a: $ make else: echo no", "else", "else:"),
     ("if a: $ grep except f", "except", "except"),

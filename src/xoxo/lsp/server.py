@@ -554,5 +554,5 @@ def document_symbols(
 def start() -> None:
     """Serve on stdio until the client sends ``exit``."""
     logging.basicConfig(stream=sys.stderr, level=logging.WARNING)
-    pywarnings.install()  # before any thread of the pool checks a text (decision 173)
+    pywarnings.install()  # before any thread of the pool checks a text
     server.start_io()

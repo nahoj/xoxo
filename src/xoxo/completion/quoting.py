@@ -13,7 +13,7 @@ Inside a g-string (``CmdArg.glob`` is its closer) the quoting never uses the clo
 (`"…"` or backslashes in `g'…'`, `'…'` or backslashes in `g"…"`), and a finished file is
 followed by nothing: the g-string is not closed, a space would be a blank in it.
 
-An ancestor path (decision 187) is written bare, its backslashes escaped, with no space.
+An ancestor path is written bare, its backslashes escaped, with no space.
 
 A finished word is closed and followed by one space; a directory (ending with `/`) and
 a word that the provider says goes on (``nospace``) are closed with no space, except in
@@ -101,7 +101,7 @@ def insertion(cand: Candidate, ctx: Context) -> tuple[str, int]:
 def _ancestor_word(value: str) -> str:
     r"""An ancestor path (`\my dir\x`) as a bare word: each backslash escaped, and one
     more at the end unless the path ends at the root (`\\x\\/`), so that Enter runs it
-    and Tab adds a level (decision 187)."""
+    and Tab adds a level."""
     names = value[1:].split("\\")
     word = "".join(
         "\\\\" + "".join("\\" + c if c in _ANCESTOR_SPECIAL else c for c in name)

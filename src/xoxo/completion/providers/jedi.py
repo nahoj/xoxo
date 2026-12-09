@@ -44,8 +44,8 @@ warm-up leaves a truncated file that every later job fails on: when a job raises
 job once more. If jedi cannot be imported the marker is ``python: jedi is not
 available``; ``config.jedi = False`` gives ``python: jedi is off``.
 
-The language server's queries (hover, definition, references, signature help; decision
-169) run on the same worker through ``submit``, which hands the job jedi and its
+The language server's queries (hover, definition, references, signature help) run on the
+same worker through ``submit``, which hands the job jedi and its
 environment: ``lsp.python`` imports no jedi.
 """
 
@@ -257,9 +257,9 @@ def _enqueue[T](job: Callable[[], T]) -> Future[T]:
 
 def submit[T](job: Callable[[Any, Any], T]) -> Future[T] | None:
     """``job(jedi, environment)`` on the worker, for the language server's queries
-    (decision 169): ``lsp.python`` imports no jedi and gets it here. Not through the
-    one-entry cache. None when ``config.jedi`` is off or jedi cannot be imported; the
-    caller waits for the future as ``provide`` does."""
+    : ``lsp.python`` imports no jedi and gets it here. Not through the
+     one-entry cache. None when ``config.jedi`` is off or jedi cannot be imported; the
+     caller waits for the future as ``provide`` does."""
     if not config.jedi:
         return None
     jedi = _load()

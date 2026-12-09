@@ -125,7 +125,7 @@ class _List:
 
 
 def _glob_list() -> _List:
-    """The list of a g-string's content (decision 154): one word, an argument."""
+    """The list of a g-string's content: one word, an argument."""
     top = _List()
     top.cmd_pos = False
     return top

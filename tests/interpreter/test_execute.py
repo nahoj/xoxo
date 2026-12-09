@@ -270,7 +270,7 @@ def test_source_a_xo_file_with_a_syntax_error_has_no_hint(
     assert "hint:" not in capsys.readouterr().err
 
 
-# --- `source` picks the language, `source-xoxo` (decision 118) ----------------------
+# --- `source` picks the language, `source-xoxo` ----------------------
 
 
 @pytest.mark.parametrize(

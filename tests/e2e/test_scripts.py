@@ -284,7 +284,7 @@ BRACE_RUNS = [
     ("from xoxo.config import config; config.failglob = False\necho *.{zz,yy} {*.md,plain}", "*.zz *.yy *.md plain\n"),
     ("shopt -u failglob\necho *.{zz,yy} *.md", "*.zz *.yy *.md\n"),  # shopt is the same switch
     ("echo *.{py,md} {*.md,plain,*.py}", "a.py b.py plain a.py b.py\n"),
-    ("touch Q1 q2; echo [[:upper:]]*", "Q1\n"),  # bash's classes (decision 138)
+    ("touch Q1 q2; echo [[:upper:]]*", "Q1\n"),  # bash's classes
     ("touch Q1 q2; echo [^a]*.py [[:alpha:]]*.py", "b.py a.py b.py\n"),
     ("touch Q1 q2; shopt -s nocaseglob; echo [[:upper:]]?", "Q1 q2\n"),
     ("touch .zz; shopt -s dotglob; echo .z*; echo *z", ".zz\n.zz\n"),
@@ -1101,7 +1101,7 @@ def test_a_clause_at_no_header_s_column_exits_1(xoxo) -> None:  # type: ignore[n
 
 
 def test_a_python_word_in_a_nested_command_exits_1(xoxo) -> None:  # type: ignore[no-untyped-def]
-    """Decision 105 widened (T17.1): `and` is not an argument of `echo` here."""
+    """Widened (T17.1): `and` is not an argument of `echo` here."""
     done = xoxo("-c", "if $ echo and True: print(42)")
     assert (done.stdout, done.returncode) == ("", 1)
     assert "`and` cannot be used unquoted in a `$ ` command" in done.stderr
@@ -1201,7 +1201,7 @@ def test_exit_in_a_sourced_file_ends_the_shell(xoxo, tmp_path: Path) -> None:  #
     assert (done.returncode, done.stdout) == (4, "in\n")
 
 
-# `shopt` (decision 117): the boolean fields of `config`, bash's flags and words.
+# `shopt`: the boolean fields of `config`, bash's flags and words.
 SHOPT_RUNS = [
     ("shopt failglob; echo $?", "failglob       \ton\n0\n"),
     ("shopt -u failglob\nshopt -p failglob", "shopt -u failglob\n"),

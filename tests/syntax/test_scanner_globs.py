@@ -1,4 +1,4 @@
-"""g-strings (T26.2, decision 154): GLOB_OPEN, the word in a U_GLOB frame, GLOB_CLOSE."""
+"""g-strings (T26.2): GLOB_OPEN, the word in a U_GLOB frame, GLOB_CLOSE."""
 
 import pytest
 

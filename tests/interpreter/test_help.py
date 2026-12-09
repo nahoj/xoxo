@@ -1,4 +1,4 @@
-"""`help NAME` over the real xonsh backend (decisions 184, 185)."""
+"""`help NAME` over the real xonsh backend (decision 185)."""
 
 from collections.abc import Iterator
 from pathlib import Path

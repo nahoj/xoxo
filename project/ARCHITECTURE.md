@@ -70,9 +70,9 @@ One process. The main thread executes (the REPL loop calls `exec`). Other thread
 
 - **prompt_toolkit's completion thread** (`complete_in_thread=True`, E6) runs `Engine.complete`. ptk drops the results for a document that changed and runs one completion at a time, so two analyses never overlap. Completion never raises into the prompt: a failure is a marker.
 - **The warm-up thread** (`repl.completer.LazyCompleter.start`, from the first prompt's `pre_run`): one daemon thread that imports the engine and warms the commands index, `carapace --list`, the module list and jedi. A step that fails is skipped silently (an exception in a thread would print over the prompt); the first Tab that needs it does it again.
-- **The jedi worker** (`completion.providers.jedi`): one daemon thread with a queue (not a `ThreadPoolExecutor`, whose threads the interpreter joins at exit: ^D during the warm-up would wait for it). The caller waits up to `config.completion_timeout`; a late answer is kept for the next Tab on the same text; jedi cannot be cancelled. The language server's queries (hover, …) run on it too, through `submit` (decision 169).
+- **The jedi worker** (`completion.providers.jedi`): one daemon thread with a queue (not a `ThreadPoolExecutor`, whose threads the interpreter joins at exit: ^D during the warm-up would wait for it). The caller waits up to `config.completion_timeout`; a late answer is kept for the next Tab on the same text; jedi cannot be cancelled. The language server's queries (hover, …) run on it too, through `submit`.
 - **xonsh's threads**: reader threads and `ProcProxyThread` for callable aliases, and a daemon drain thread that `XonshBackend.start` runs for a background pipeline whose last command is a callable alias.
-- **The language server**: pygls's asyncio loop on the main thread (sync, scan, scanner diagnostics, semantic tokens); the compile check, a pull of diagnostics, completion, symbols and the jedi queries run in pygls's thread pool, one completion at a time (a lock). The compile check also builds the document's file shadow (decision 167), from its own parse.
+- **The language server**: pygls's asyncio loop on the main thread (sync, scan, scanner diagnostics, semantic tokens); the compile check, a pull of diagnostics, completion, symbols and the jedi queries run in pygls's thread pool, one completion at a time (a lock). The compile check also builds the document's file shadow, from its own parse.
 - There is no background Python evaluation: `p &` is a process in xonsh's job table.
 
 Rules for state shared between threads:
@@ -88,7 +88,7 @@ Signals: SIGINT is at its default action until the session exists (a lost ^C bef
 
 ## Invariants across modules
 
-**The destination is a swap of file descriptors 0, 1 and 2** for the dynamic extent of a capture, a group's redirections or a value fed to a command (`runtime.streams.destination`, the only code that touches them; E4). Child processes inherit it, so does Python's `os.write`. Python's buffered `sys.stdout` and `sys.stderr` are flushed before each pipeline starts and at every swap boundary (`flush_std`): without it the order is wrong. Redirections of a group are applied by xoxo (bash's order for dups: `( … ) 2>&1 > f` leaves stderr on the terminal); a command's own redirections are applied by xonsh (decision 28). `$[…]` swaps 1 and 2 back to the session's own (`Session.own_streams`, copies made at start; decision 163). In a function alias that runs in xonsh's thread nothing is swapped: `Threaded.fds` holds the descriptors that stand for 0–2 there (a capture or a redirected group changes that map, per thread; `Threaded.point` makes `sys.stdout`/`sys.stderr` follow), and `pipeline._inherit` gives each command of a pipeline it starts `/dev/fd/N` redirections for them (decision 176).
+**The destination is a swap of file descriptors 0, 1 and 2** for the dynamic extent of a capture, a group's redirections or a value fed to a command (`runtime.streams.destination`, the only code that touches them; E4). Child processes inherit it, so does Python's `os.write`. Python's buffered `sys.stdout` and `sys.stderr` are flushed before each pipeline starts and at every swap boundary (`flush_std`): without it the order is wrong. Redirections of a group are applied by xoxo (bash's order for dups: `( … ) 2>&1 > f` leaves stderr on the terminal); a command's own redirections are applied by xonsh (decision 28). `$[…]` swaps 1 and 2 back to the session's own (`Session.own_streams`, copies made at start). In a function alias that runs in xonsh's thread nothing is swapped: `Threaded.fds` holds the descriptors that stand for 0–2 there (a capture or a redirected group changes that map, per thread; `Threaded.point` makes `sys.stdout`/`sys.stderr` follow), and `pipeline._inherit` gives each command of a pipeline it starts `/dev/fd/N` redirections for them (decision 176).
 
 **Streams are wired with files, not pipes.** Captures, stdin values and `2>` over every command are redirections to temporary file paths; xonsh's own capture modes are never used, and redirect tuples never carry int fds (E2: xonsh's predictor reads them as argv). A command's `Redirect`s are `r`, `w`, `a` and `dup` only.
 
@@ -96,7 +96,7 @@ Signals: SIGINT is at its default action until the session exists (a lost ^C bef
 
 **Words are expanded before any command starts**: Python evaluates `cmd`, `word` and `redir` left to right before `run` is called (review G12). The "exactly one string" checks live in `Ops.redir` and `Ops.cmd`.
 
-**`$?` has one writer** (`Session.last_result`; the others call it): `semantics.run`, `Job.wait`, `Ops.reset`, and the REPL on ^C or a reported error. Its setter also sets `$LAST_RETURN_CODE` (decision 55), which a subshell does not restore. A prompt callable runs with both saved and put back.
+**`$?` has one writer** (`Session.last_result`; the others call it): `semantics.run`, `Job.wait`, `Ops.reset`, and the REPL on ^C or a reported error. Its setter also sets `$LAST_RETURN_CODE`, which a subshell does not restore. A prompt callable runs with both saved and put back.
 
 **Statuses are normalized by the backend**: a signal `n` is `128+n`, a command that did not start is 127, a stopped (^Z) pipeline is 148. The not-found message is written by `runtime.pipeline.report_not_found` (called by `semantics.run` and `start`), not by a backend: the backend says which command it could not find (`Proc.not_found`, `Proc.not_found_name` for `command NAME`) and starts nothing, so user-facing text comes from one layer and a second backend cannot word it differently.
 
@@ -110,7 +110,7 @@ Signals: SIGINT is at its default action until the session exists (a lost ^C bef
 
 - The typed environment is `XSH.env` (through `backend.env`); the cwd is the process's, with `$PWD` synced by `Backend.sync_pwd` (before each prompt, by `cd` and the directory-stack builtins, and by `Ops` when a word or Python code reads `$PWD`; decision 143); the directory stack is xonsh's `DIRSTACK`.
 - The user namespace is `Session.namespace` (also `XSH.ctx`); the job table is xonsh's; a pending `exit` is `XSH.exit`, read by `take_exit`.
-- Inputs compiled by `compile_xoxo` are in `linecache` and the compiler's registry; history is the REPL's `FileHistory` (decision 5; atuin is the PO's choice, through xonsh's events, decision 120).
+- Inputs compiled by `compile_xoxo` are in `linecache` and the compiler's registry; history is the REPL's `FileHistory` (decision 5; atuin is the PO's choice, through xonsh's events).
 - Settings are `xoxo.config.config`, read once from the rc file before the first prompt.
 - Completion caches: xonsh's `CommandsCache`, the `Engine`'s `Analyzer`, `functools.cache` in providers, the REPL's `ScanCache`, jedi's one-entry answer cache and its parse cache in `$XDG_CACHE_HOME/xoxo/jedi` (shared by the REPL and `xoxo-lsp`; a truncated pickle left by a process that exited mid-write is cleared and the job retried, T21.0a).
 - Which aliases run is a `ContextVar` in `runtime.aliases` set by `semantics._run_group` around a list or function alias's group.
@@ -123,7 +123,7 @@ Signals: SIGINT is at its default action until the session exists (a lost ^C bef
 
 `XonshBackend` is the implementation, with these rules:
 
-- `__init__` loads xonsh once (`XSH.load` with xoxo's alias table and an `Execer` that only xonsh's own needs use, so xonsh code is never parsed as xoxo), pins `XONSH_SUBPROC_CMD_RAISE_ERROR=False` and `XONSH_CAPTURE_ALWAYS=False` (they change what `hiddenobject` does) and `XONSH_INTERACTIVE=False` until `setup_interactive` (xonsh prints a job dict for every background job otherwise). No `.xonshrc`, no xontribs. The 13 decorator aliases (`@thread`, `@json`, …) are removed (decision 64). xoxo keeps `XSH.shell` as a stand-in (`runtime.xonsh_shell`) so xonsh's coloured output works headless.
+- `__init__` loads xonsh once (`XSH.load` with xoxo's alias table and an `Execer` that only xonsh's own needs use, so xonsh code is never parsed as xoxo), pins `XONSH_SUBPROC_CMD_RAISE_ERROR=False` and `XONSH_CAPTURE_ALWAYS=False` (they change what `hiddenobject` does) and `XONSH_INTERACTIVE=False` until `setup_interactive` (xonsh prints a job dict for every background job otherwise). No `.xonshrc`, no xontribs. The 13 decorator aliases (`@thread`, `@json`, …) are removed. xoxo keeps `XSH.shell` as a stand-in (`runtime.xonsh_shell`) so xonsh's coloured output works headless.
 - `start` calls `xonsh.procs.specs.run_subproc(cmds, captured="hiddenobject", envs=…)` and nothing else of the pipeline API (E1, E2). A `Command` becomes `[*argv, *redirect_tuples]`; commands are joined by `"|"`, plus `"&"` for a background start; `envs` is parallel to `cmds` (the `"|"` and `"&"` entries get `None`); the redirect tuples are `("<", p)`, `(">", p)`, `(">>", p)`, `("2>", p)`, `("2>>", p)`, `("2>&1",)`, `("1>&2",)`. `XonshError` from opening a target becomes `RedirectError`. `exit` makes `run_subproc` raise `SystemExit` with `XSH.exit` set: `start` returns a finished proc and `take_exit` reports it. xonsh cannot run a stdout redirect on a command before `|`, a stdin redirect after one, or one fd redirected twice: the parser refuses them first (decision 46).
 - "Not found" is decided before `run_subproc`, with `xonsh.procs.executables.locate_executable` (the function xonsh launches with, not the commands cache, so the two cannot disagree).
 - xonsh reaps the last process of a pipeline of two or more commands twice, so under load its status could read 0: `runtime.xonsh_jobtable.install_locked_waitpid` wraps `proc_untraced_waitpid` (T12.0a).
@@ -134,9 +134,9 @@ A second backend (a pure-Python runtime on `os.posix_spawn`, with Oils' `core/pr
 
 ## Latency budgets
 
-The budgets are rules; each has a test, which is where the numbers and the measurements live (`-m perf`, serial; thresholds at 3 times the budget in CI, decision 133 for L1 and L2). A change that touches a budgeted path runs `-m perf` before its commit (`TASKS.md`, Conventions).
+The budgets are rules; each has a test, which is where the numbers and the measurements live (`-m perf`, serial; thresholds at 3 times the budget in CI). A change that touches a budgeted path runs `-m perf` before its commit (`TASKS.md`, Conventions).
 
-- **F1** `analyze` per keystroke: at most 1 ms p99 after a one-character edit, whatever the buffer size (resumed scan, decision 44); cold on a 300-character statement; a full scan of 2 kB at most 3 ms p99. `tests/completion/test_analyze_perf.py`, `tests/syntax/test_scanner_perf.py`.
+- **F1** `analyze` per keystroke: at most 1 ms p99 after a one-character edit, whatever the buffer size (resumed scan); cold on a 300-character statement; a full scan of 2 kB at most 3 ms p99. `tests/completion/test_analyze_perf.py`, `tests/syntax/test_scanner_perf.py`.
 - **F2** in-process completion kinds (commands, paths up to 1k entries, env, Python static): p95 at most 30 ms warm. `tests/completion/test_perf.py`. The cost grows with the candidate count; a command name with an empty or one-letter prefix is the one that comes near (Risks, 6).
 - **F3** external provider (carapace): p95 at most 100 ms warm; hard timeout 2 s with a marker. `tests/completion/test_perf.py`.
 - **F4** jedi inference: p95 at most 150 ms warm per shape, the first Tab after the warm-up at most 300 ms, hard timeout `config.completion_timeout` with a marker. `tests/completion/test_jedi_perf.py`.
@@ -156,7 +156,7 @@ The routing is by the shape of the text, never by time, so a set of candidates n
 - uv drives everything (Python, the venv, the tools); hatchling builds; the supported Pythons are decision 6, and mypy's `python_version` and ruff's `target-version` are the lowest, so a newer API is flagged unless guarded.
 - Dependencies: `xonsh==0.25.*`, `prompt_toolkit`, `jedi`, `bracex`, `wcmatch`, `pygls`; dev groups in `pyproject.toml` (PEP 735). The commands, the checks before a commit and the CI steps are `TASKS.md` Conventions and `.github/workflows/test.yml`.
 - The entry points are `xoxo` (`xoxo.__main__:run`, whose first line sets SIGINT's default action) and `xoxo-lsp`. Debug views: `xoxo --complete TEXT`, `xoxo --dump {tokens,ast,python}`.
-- pre-commit runs ruff, ruff format and mypy through `uv run --frozen`, so the hook, CI and `uv run` agree (decision 122).
+- pre-commit runs ruff, ruff format and mypy through `uv run --frozen`, so the hook, CI and `uv run` agree.
 - The documentation's generated files come from `docs/differences_from_xonsh.toml` through `tools/gen_docs.py`; `tests/test_docs.py` fails when they differ from their source.
 
 ## Experiments

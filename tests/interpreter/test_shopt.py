@@ -1,4 +1,4 @@
-"""`shopt` over a ``Config`` of its own (decision 117)."""
+"""`shopt` over a ``Config`` of its own."""
 
 import pytest
 

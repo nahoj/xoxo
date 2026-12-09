@@ -83,7 +83,7 @@ def handle_enter(buffer: Buffer) -> None:
 
 def handle_closer(buffer: Buffer, char: str) -> None:
     """A closer (``)``, ``]``, ``}``) typed on a line of blanks goes back to the line
-    of the opener it closes (decision 155): the line's blanks become the opener line's
+    of the opener it closes: the line's blanks become the opener line's
     own, margin included. Anywhere else it is inserted as typed."""
     text = buffer.text
     cursor = buffer.cursor_position
@@ -214,8 +214,7 @@ def make_bindings(
 
         @bindings.add(closer, filter=insert_mode & ~Condition(lambda: question.pending))
         def _(event: KeyPressEvent) -> None:
-            """A closer typed on a line of blanks goes back to its opener's line
-            (decision 155)."""
+            """A closer typed on a line of blanks goes back to its opener's line."""
             handle_closer(event.current_buffer, event.data)
             event.current_buffer.insert_text(event.data * (event.arg - 1))
 

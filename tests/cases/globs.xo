@@ -1,4 +1,4 @@
-# Glob strings (T26, decision 154). Format: tests/xocases.py.
+# Glob strings (T26). Format: tests/xocases.py.
 
 # --- lowering ---
 

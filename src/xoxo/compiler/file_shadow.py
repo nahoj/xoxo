@@ -1,4 +1,4 @@
-"""A whole file as Python text for the language server's jedi (decision 167).
+"""A whole file as Python text for the language server's jedi.
 
 The shadow is a preamble that types each placeholder, then the compiler's rewriting of
 the module (``prewrite.rewrite`` with ``nested``): a hole that holds Python regions
@@ -9,7 +9,7 @@ is not parsed here (a hole where Python does not allow a call, `$(x) = 1`, leave
 jedi to recover).
 
 A file that does not parse keeps the last shadow that did: ``FileShadow.splice`` copies
-the text changed since into it (decision 168).
+the text changed since into it.
 """
 
 import ast
@@ -122,8 +122,8 @@ class FileShadow:
 
     def splice(self, text: str) -> "FileShadow":
         """The shadow of ``text``, a change of ``source`` that need not parse: this
-        shadow up to what differs, the new text copied as it is, this shadow after it
-        (decision 168). What differs is widened to whole pieces: a form that is touched
+        shadow up to what differs, the new text copied as it is, this shadow after it.
+        What differs is widened to whole pieces: a form that is touched
         is copied."""
         start, old_end, new_end = changed(self.source, text)
         posmap = self._posmap

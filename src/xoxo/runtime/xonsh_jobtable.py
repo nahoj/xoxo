@@ -70,7 +70,7 @@ def install_locked_waitpid() -> None:
 # xonsh gives the terminal with `tcsetpgrp(FD_STDERR, ...)`. In `$(... |-e)` or
 # `![... |-e]` fd 2 is the capture's file: the call fails with ENOTTY, which xonsh
 # ignores, and a child such as `bash -ic` stops itself (status 148). xoxo uses a
-# descriptor of its own, as bash's `shell_tty` (decision 175).
+# descriptor of its own, as bash's `shell_tty`.
 def install_terminal_fd() -> None:
     try:
         fd = os.open("/dev/tty", os.O_RDWR | os.O_NOCTTY | os.O_CLOEXEC)

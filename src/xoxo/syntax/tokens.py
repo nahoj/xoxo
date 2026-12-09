@@ -150,7 +150,7 @@ PAREN_OPENERS = DELIMITED_OPENERS | {Tok.PSUBST_OPEN}
 # The openers whose list ends at a `]`.
 SQUARE_OPENERS = frozenset({Tok.RESULT_OPEN, Tok.UNCAPTURED_OPEN})
 _NOT_PAREN_CLOSED = BRACE_OPENERS | SQUARE_OPENERS
-# The forms that take capture flags at their end (decision 158).
+# The forms that take capture flags at their end.
 FLAG_OPENERS = frozenset({Tok.SUBST_OPEN, Tok.RESULT_OPEN, Tok.JOB_OPEN})
 FLAG_OPENER_TEXT = {Tok.SUBST_OPEN: "$(", Tok.RESULT_OPEN: "![", Tok.JOB_OPEN: "!("}
 FLAG_CLOSER_TEXT = {Tok.SUBST_OPEN: ")", Tok.RESULT_OPEN: "]", Tok.JOB_OPEN: ")"}
@@ -195,7 +195,7 @@ class UListFrame(Frame):
     after: Tok | None = None  # previous significant token
     after_python: bool = False  # the list follows Python code on its line (T17.1)
     # For a group: where the group that opened right after its `(` ended, to see
-    # whether the `)` that closes this one follows it at once: `((…))` (decision 166).
+    # whether the `)` that closes this one follows it at once: `((…))`.
     inner_end: int = -1
 
     @property
@@ -221,7 +221,7 @@ class UListFrame(Frame):
 
 @dataclass(slots=True, kw_only=True)
 class GlobFrame(UListFrame):
-    """Inside a g-string (decision 154): the parts of one word, in a frame of its own
+    """Inside a g-string: the parts of one word, in a frame of its own
     that no closer of a frame below reaches. It is no command: ``cmd_pos`` is False."""
 
     kind: FrameKind = field(default=FrameKind.U_GLOB, init=False)

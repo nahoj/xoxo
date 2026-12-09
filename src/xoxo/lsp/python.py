@@ -1,4 +1,4 @@
-"""jedi's queries over a file shadow, for the language server (decisions 167-169).
+"""jedi's queries over a file shadow, for the language server.
 
 jedi comes from ``completion.providers.jedi.submit`` and runs on its worker, never
 imported here. Each query waits up to ``config.completion_timeout`` and answers nothing
@@ -111,8 +111,8 @@ def references(
 
 def rename_spans(shadow: FileShadow, offset: int, path: str | None) -> list[Span] | str:
     """The source spans to rewrite to rename the Python name at a source offset (all
-    of its definitions and uses in this file, in order), or the reason why not (decision
-    178): no name, defined in another file or a builtin, bound by an import, a use whose
+    of its definitions and uses in this file, in order), or the reason why not: no name,
+    defined in another file or a builtin, bound by an import, a use whose
     source text is not the name, or no answer from jedi."""
     at = _name_at(shadow, offset)
     if at is None:

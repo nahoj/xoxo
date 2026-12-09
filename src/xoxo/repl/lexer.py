@@ -5,8 +5,7 @@ buffer once through the scan cache that completion shares, and builds the fragme
 a line only when prompt_toolkit asks for that line. It imports nothing from
 ``completion``, so the first prompt stays as fast as F5 says. It reads
 ``config.highlight`` at each render, so `shopt -u highlight` applies at once. Given a
-snapshot of the command names (``known``), it marks a command that is not in it
-(decision 162).
+snapshot of the command names (``known``), it marks a command that is not in it.
 """
 
 from bisect import bisect_right

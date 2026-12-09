@@ -19,11 +19,11 @@ class Document:
     """An open document: its URI, its name, its latest text and version, and the
     scan of that text (made on first use, once per version, through its own cache).
 
-    ``compiled`` is the compile error last found and ``warnings`` Python's warnings
-    (decision 173). ``shadow`` is the file shadow of the latest text that the compile
-    check parsed, and ``shadow_version`` that text's version (decision 168).
+    ``compiled`` is the compile error last found and ``warnings`` Python's warnings.
+    ``shadow`` is the file shadow of the latest text that the compile
+    check parsed, and ``shadow_version`` that text's version.
     ``analysed`` is the version whose compile check has been stored here (a pull answers
-    "unchanged" from it, decision 172)."""
+    "unchanged" from it)."""
 
     uri: str
     name: str

@@ -24,7 +24,7 @@ PATH_PREFIXES = frozenset(
     for base in ("", "r", "f", "rf", "fr")
     for i in range(len(base) + 1)
 )
-# The g prefixes (g-strings, decision 154): `g`, `gp` or `pg`, lowercase. A g-string is
+# The g prefixes (g-strings): `g`, `gp` or `pg`, lowercase. A g-string is
 # no Python string: `string_start` does not take them; `glob_start` and the scanner of
 # P (`scan_p`) and of words (`scan_u`) read them.
 GLOB_PREFIXES = frozenset({"g", "gp", "pg"})

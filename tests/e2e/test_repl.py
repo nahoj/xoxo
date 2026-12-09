@@ -297,7 +297,7 @@ def test_a_python_expression_is_displayed(
     assert capfd.readouterr().out == "2\n<returncode=0>\n"
 
 
-# Decision 194: the prompt displays an expression statement in a block, not in a `def`
+# The prompt displays an expression statement in a block, not in a `def`
 # or `class` body. (input, stdout, stderr fragment)
 PROMPT_BLOCKS = [
     ("if True: 2 ** 0.5", "1.4142135623730951\n", ""),
@@ -516,7 +516,7 @@ def test_a_failed_command_shows_nothing_and_sets_the_status(
     assert capfd.readouterr().out == "<returncode=1>\n"
 
 
-# Decision 189: the prompt raises as a script does, silently at the top level. (input,
+# The prompt raises as a script does, silently at the top level. (input,
 # stdout, `$?.returncode` after it); a failed `Result` is displayed, then raises.
 PROMPT_FAILURES = [
     ("false; echo hi", "", 1),

@@ -579,7 +579,7 @@ class _Parser:
     def _streams(self, token: Token, form: str, default: Streams) -> Streams:
         """The flag word ``token`` resolved against the form's ``default`` (language
         reference, Capture flags): a lowercase letter adds a stream, an uppercase one
-        removes it. A flag that changes nothing is accepted (decision 193); an unknown
+        removes it. A flag that changes nothing is accepted; an unknown
         letter and `$(…)` left with no stream are errors."""
         streams = set(default)
         letters = str(token.value)

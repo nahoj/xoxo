@@ -1,4 +1,4 @@
-"""The builtins `alias` and `unalias` (decision 136), written over the backend's table,
+"""The builtins `alias` and `unalias`, written over the backend's table,
 so that `alias NAME=TEXT` is `aliases[NAME] = TEXT`."""
 
 from collections.abc import Sequence
@@ -24,7 +24,7 @@ def _valid_name(name: str) -> bool:
 
 
 def alias_builtin(backend: Backend, args: Sequence[str]) -> Run:
-    """`alias [-p] [NAME[=TEXT] …]` (language reference, Aliases; decision 136):
+    """`alias [-p] [NAME[=TEXT] …]` (language reference, Aliases):
     definitions, a listing, a lookup; the status is 1 when an argument failed, the
     others are still done."""
     operands = list(args)

@@ -73,7 +73,7 @@ xoxo has no atuin code. It fires xonsh's `on_precommand`, `on_postcommand` and `
     if shutil.which("atuin"):
         XSH.builtins.execx($(atuin init xonsh --disable-up-arrow))
 
-Every input then goes to atuin with its status and duration, and ^R is atuin's search. `--disable-up-arrow` keeps Up as xoxo's prefix walk; without it atuin takes Up (decision 98's Up stays xoxo's only with the flag). Startup costs what these lines and atuin's script run: `atuin init`, `atuin uuid` and a background `prepare-search-index`, about 90 ms in all (M18 review). Other tools' xonsh scripts that use only these three events may work the same way.
+Every input then goes to atuin with its status and duration, and ^R is atuin's search. `--disable-up-arrow` keeps Up as xoxo's prefix walk; without it atuin takes Up. Startup costs what these lines and atuin's script run: `atuin init`, `atuin uuid` and a background `prepare-search-index`, about 90 ms in all (M18 review). Other tools' xonsh scripts that use only these three events may work the same way.
 
 ### mise
 

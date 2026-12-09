@@ -142,7 +142,7 @@ def test_the_backend_installs_the_patch_in_a_fresh_process() -> None:
 def test_a_path_assigned_a_reference_to_itself_keeps_its_old_entries(
     value: str | list[str], expected: list[str]
 ) -> None:
-    """T35.2, decision 195: `$PATH = "$PATH"` was a RecursionError at the next read."""
+    """T35.2: `$PATH = "$PATH"` was a RecursionError at the next read."""
     env = Env({"HOME": "/h", "PATH": "/a:/b"})
     env["PATH"] = value
     assert list(env["PATH"]._l) == expected

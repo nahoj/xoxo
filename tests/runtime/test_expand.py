@@ -440,7 +440,7 @@ def test_unknown_part_is_a_bug() -> None:
         words(("nope", 1))
 
 
-# --- bash's classes and the glob options, through wcmatch (decision 138) -------------
+# --- bash's classes and the glob options, through wcmatch -------------
 
 
 @pytest.fixture
@@ -523,7 +523,7 @@ def _typed(parts: list[Part]) -> str:
     return "".join(str(part[1]) for part in parts)
 
 
-# --- patterns (g-strings, decision 154) ----------------------------------------------
+# --- patterns (g-strings) ----------------------------------------------
 
 
 @pytest.fixture

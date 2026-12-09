@@ -30,7 +30,7 @@ language holds: the mode of a character depends only on the text before it, exce
 the one bounded look-ahead of the assignment rule in ``starts``. A hypothesis test
 checks that the modes of ``scan(t[:n])`` equal those of ``scan(t)`` on ``[0, n)``.
 
-Checkpoints (decision 44). A line start reached through a ``NEWLINE`` with only
+Checkpoints. A line start reached through a ``NEWLINE`` with only
 ``MODULE`` on the stack is a checkpoint: the whole state there is the offset,
 ``MODULE.stmt_default``, whether a statement was seen (for ``@@``) and the token and
 diagnostic counts, so scanning ``text[k:]`` from it gives the remaining tokens shifted

@@ -1,4 +1,4 @@
-"""An alias's arguments are completed as those of what it expands to (decision 174).
+"""An alias's arguments are completed as those of what it expands to.
 
 Only the text of an alias is read, as the completion analyzer reads it: nothing runs, no
 `$X` or `@(…)` is evaluated (a word with one has no value).

@@ -1,4 +1,4 @@
-# `help NAME` (decisions 184, 185). Format: tests/xocases.py.
+# `help NAME`. Format: tests/xocases.py.
 
 help cd | head -1
 #? 1

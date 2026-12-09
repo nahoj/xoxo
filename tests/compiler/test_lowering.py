@@ -228,11 +228,11 @@ EFFECTS = [
     ("@ 'doc'", '"""doc"""', "O.display('doc')"),
     ("@ ...", "...", "O.display(...)"),
     ("@ await f()", "O.check(await f())", "O.display(await f())"),
-    # a U statement: checked at the interactive top level too (decision 189)
+    # a U statement: checked at the interactive top level too
     ("make", "O.check(O.run([O.cmd(['make'])]))", "O.check(O.run([O.cmd(['make'])]))"),
     ("$ make", "O.check(O.run([O.cmd(['make'])]))", "O.check(O.run([O.cmd(['make'])]))"),
     ("x = 1\n@ x + 1", None, "x = 1\nO.display(x + 1)"),
-    # blocks display at the prompt, and must have an effect in a script (decision 194);
+    # blocks display at the prompt, and must have an effect in a script;
     # a `def` or `class` body must have one at the prompt too
     ("if a:\n    f()", "if a:\n    O.check(f())", "if a:\n    O.display(f())"),
     ("if a:\n    ![ls]", "if a:\n    O.check(O.result(lambda: O.run([O.cmd(['ls'])])))",
@@ -292,7 +292,7 @@ BARE_CAPTURES = [
     "try: $(false)\nexcept E: pass",
     "if a:\n    $(ls |-e)",
 ]
-# refused in a script, shown at the prompt, in a block too (decision 194)
+# refused in a script, shown at the prompt, in a block too
 SCRIPT_CAPTURES = ["@ $(ls)", *BARE_CAPTURES]
 
 
@@ -961,7 +961,7 @@ def run_as(
 
 
 # Failure rules: (source, statuses, raises at the prompt, in a script): the same
-# (decision 189). `$?` is set either way; only a statement that must not fail raises.
+# . `$?` is set either way; only a statement that must not fail raises.
 FAILURES = [
     ("false", [(1,)], True, True),  # U statement
     ("true && false", [(0,), (1,)], True, True),  # last operand

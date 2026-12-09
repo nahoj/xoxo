@@ -1,10 +1,9 @@
 r"""The command being typed, read from the scanner's tokens.
 
-A g-string (decision 154) and `[[ … ]]` (decision 165) are read as commands with no
+A g-string and `[[ … ]]` (decision 165) are read as commands with no
 name: their words are arguments.
 
-A `\` that ends the text (no newline yet) is a word part, not a continuation (decision
-182).
+A `\` that ends the text (no newline yet) is a word part, not a continuation.
 
 ``read_command`` collects the words of the command that holds the cursor: its
 environment assignments, its redirection targets and its arguments. A nested form
@@ -96,7 +95,7 @@ def read_command(tokens: list[Token], frame: Frame) -> CommandView:
     for token in tokens:
         kind = token.kind
         if kind is Tok.CONT and token is last and token.end - token.start == 1:
-            kind = Tok.W_TEXT  # decision 182: a `\` with no newline yet is typed text
+            kind = Tok.W_TEXT  # a `\` with no newline yet is typed text
         if token.start < covered:
             continue
         covered = max(covered, token.end)

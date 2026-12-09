@@ -1,4 +1,4 @@
-"""``lsp.symbols``: the outline of a file shadow (decision 171)."""
+"""``lsp.symbols``: the outline of a file shadow."""
 
 import pytest
 

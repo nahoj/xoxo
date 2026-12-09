@@ -407,7 +407,7 @@ GROUP_TABLE = [
     ("x = ![{ ls []a] }]", '(module "x = " (result (ulist:result (pipe (block (ulist:group (pipe (cmd ls []a]))))))))'),
     ("x = ![ls *.[ch] [(] [{]]",
      '(module "x = " (result (ulist:result (pipe (cmd ls *.[ch] [(] [{])))))'),  # a glob class escapes its content
-    ("![ls [[:alpha:]]]", "(module (result (ulist:result (pipe (cmd ls [[:alpha:]])))))"),  # decision 138
+    ("![ls [[:alpha:]]]", "(module (result (ulist:result (pipe (cmd ls [[:alpha:]])))))"),
     ("![ls [^a]* [[:alpha:][:digit:]]]",
      "(module (result (ulist:result (pipe (cmd ls [^a]* [[:alpha:][:digit:]])))))"),
     ("echo [ -f x # c\n  ]", "(module (ulist (pipe (cmd echo [ -f x ]))))"),  # a newline in brackets goes on
@@ -631,7 +631,7 @@ FORM_ERRORS = [
      "flags are `o` and `e` (add a stream), `O` and `E` (remove it)", (7, 8)),
     ("!(ls |-OX)", "unknown capture flag `X`",
      "flags are `o` and `e` (add a stream), `O` and `E` (remove it)", (8, 9)),
-    # flags where none can be (decision 158)
+    # flags where none can be
     ("$(a |-e b)", "capture flags end the form",
      "move it before the `)`; quote a command named `-e`: `| '-e'`", (4, 7)),
     ("![a |-oe b]", "capture flags end the form",

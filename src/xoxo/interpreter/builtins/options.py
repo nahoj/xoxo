@@ -1,5 +1,5 @@
 """`shopt` and `set`: the boolean fields of ``config`` by name, with bash's flags
-(decision 117), and `set` over them (decision 160): `set -o NAME` is `shopt -s NAME`,
+, and `set` over them: `set -o NAME` is `shopt -s NAME`,
 `set -x` is `trace on` for the xoxo code that runs it.
 
 Defined through ``Backend.define_builtin`` (``interpreter.builtins``): the runtime does
@@ -82,7 +82,7 @@ class Shopt:
 
 SET_USAGE = "set: usage: set [-+x] [-+o [optname]]\n"
 
-# `-e` and `-u` do nothing; turning them off cannot be honoured (decision 191).
+# `-e` and `-u` do nothing; turning them off cannot be honoured.
 _CANNOT_DISABLE = {
     "errexit": "a failed command raises unless its result is used (cmd || true)",
     "nounset": "an unset $NAME is always an error (${NAME:-default})",

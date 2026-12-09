@@ -1,4 +1,4 @@
-r"""Ancestor paths of `cd` (decisions 181 and 183): `cd \⇥` gives `\src`, Tab again
+r"""Ancestor paths of `cd` (decision 183): `cd \⇥` gives `\src`, Tab again
 `\src\me`.
 
 Only a bare word that starts with `\` is answered here; any other goes to the provider

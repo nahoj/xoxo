@@ -1,4 +1,4 @@
-"""Expansion of an alias's arguments for completion (decision 174)."""
+"""Expansion of an alias's arguments for completion."""
 
 import pytest
 

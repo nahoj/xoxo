@@ -35,7 +35,7 @@ CLAUSE_KEYWORDS = frozenset({"elif", "else", "except", "finally"})
 
 # Words that could continue the Python of a line (operators, the conditional,
 # `with … as`, the clause words): an error as an unquoted word of a `$ ` command that
-# follows Python code on its line (decision 105, T17.1). Not `keyword.kwlist`: the
+# follows Python code on its line (T17.1). Not `keyword.kwlist`: the
 # other keywords stay words (`if a: $ type ls`).
 CONTINUATION_WORDS = frozenset(
     {

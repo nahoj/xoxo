@@ -56,7 +56,7 @@ The PO's wishes of 2026-12-08. Independent tasks, except that T36.8 comes after 
 - **Do**: go over the hints (`compiler/bash_forms.py`, `runtime/notfound.py`, scanner and parser errors); where the text has two plausible meanings, give both. Leave the others.
 - **Tests**: the changed hints' rows.
 
-### [ ] T36.4 Prune the decisions
+### [x] T36.4 Prune the decisions
 
 - **Concern**: `decisions.md` has about 195 entries (120 kB), many of them 15 lines long; reading it costs more than it gives (PO, 2026-12-08).
 - **Do**: keep an entry only when AGENTS.md's rule wants it (something not done, or a reason and options that do not fit in a comment or a test); delete the rest, entries "Superseded by" included. Cut each kept entry to a few lines, as entries 1–30. The aim is a few dozen entries. Numbers are not reused.

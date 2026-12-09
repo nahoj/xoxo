@@ -87,7 +87,7 @@ def expand_word(
     with braces it is dropped, the word being an error only when none of its globs
     matches; without, it is passed as typed.
 
-    ``pattern=True`` (g-strings, decision 154) reads every alternative as a pattern,
+    ``pattern=True`` (g-strings) reads every alternative as a pattern,
     even with no glob character and even with `://`, and returns the paths that match:
     an alternative with no match adds nothing, with no error whatever ``failglob``
     says, and is never passed as typed. The other glob options apply.
@@ -208,7 +208,7 @@ def _expand_one(
 
 
 def _match(pattern: str, options: GlobOptions) -> list[str]:
-    """The sorted paths that match ``pattern`` as bash reads it (wcmatch, decision 138).
+    """The sorted paths that match ``pattern`` as bash reads it (wcmatch).
     Never `BRACE`, `GLOBTILDE`, `EXTGLOB`, `NEGATE` or `SPLIT`: braces and tilde are
     xoxo's own, on the source parts, and `!`, `@`, `+`, `|` mean nothing special."""
     global _wcglob

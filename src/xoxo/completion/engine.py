@@ -79,7 +79,7 @@ class Engine:
         self, ctx: CmdArg, typed: str, start: int, all_names: bool
     ) -> Completions:
         """The completions of the text of `alias NAME='TEXT`, as a command line of its
-        own (decision 174): each item escaped for the quote, with no trailing space."""
+        own: each item escaped for the quote, with no trailing space."""
         inner = Engine(self._sources).complete(typed, len(typed), all_names=all_names)
         items = tuple(
             Completion(

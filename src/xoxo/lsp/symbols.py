@@ -1,4 +1,4 @@
-"""The outline of a xoxo file, for the language server (decision 171).
+"""The outline of a xoxo file, for the language server.
 
 From the Python AST of a file shadow, not jedi: functions, classes (their methods and
 nested classes) and the names assigned at module and class level, through the

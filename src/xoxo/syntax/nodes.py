@@ -323,7 +323,7 @@ class ResultForm:
     """`![L]`, `![A; B]` or `![L |-oe]`: lists run in turn, the value is the last
     one's; it captures nothing without flags. `$[L]` is the same node with
     ``uncaptured`` set (a flag, not a sibling: everything else reads both alike): it
-    runs on the session's own streams (decision 163), and has no flags."""
+    runs on the session's own streams, and has no flags."""
 
     span: Span
     body: tuple[UList, ...]
@@ -334,7 +334,7 @@ class ResultForm:
 @dataclass(frozen=True, slots=True)
 class JobForm:
     """`!(p)` or `!(p |-O)`: one pipeline of commands, started and not waited for. It
-    captures stdout and stderr unless a flag removes one (decision 192)."""
+    captures stdout and stderr unless a flag removes one."""
 
     span: Span
     pipeline: UPipeline
@@ -343,7 +343,7 @@ class JobForm:
 
 @dataclass(frozen=True, slots=True)
 class GlobString:
-    """`g"…"` in P (decision 154): the paths that its content, one word, matches; a
+    """`g"…"` in P: the paths that its content, one word, matches; a
     list of ``Path`` for `gp"…"` (``paths``)."""
 
     span: Span

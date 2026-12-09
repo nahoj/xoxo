@@ -107,7 +107,7 @@ def test_free_it(code: str, free: bool) -> None:
 # Nested bodies follow the effect rule too: the error is at the expression.
 @pytest.mark.parametrize("text", ["if True: if True: ls", "for x in y: if x: ls"])
 def test_a_nested_statement_must_be_a_call(text: str) -> None:
-    """In a script; the prompt displays it (decision 194)."""
+    """In a script; the prompt displays it."""
     from xoxo.compiler import compile_xoxo
 
     compile_xoxo(SourceFile("<nested>", text), interactive=True)

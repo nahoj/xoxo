@@ -1,4 +1,4 @@
-"""Python's `SyntaxWarning`s of a check, collected per thread (decision 173).
+"""Python's `SyntaxWarning`s of a check, collected per thread.
 
 ``warnings.catch_warnings`` swaps module globals, so two checks that overlap in the
 language server's thread pool can leave the swap in place. ``install()`` instead puts

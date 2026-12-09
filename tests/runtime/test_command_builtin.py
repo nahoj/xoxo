@@ -1,4 +1,4 @@
-"""The rules of `command` (decision 114), with the lookups passed in: no xonsh."""
+"""The rules of `command`, with the lookups passed in: no xonsh."""
 
 import pytest
 

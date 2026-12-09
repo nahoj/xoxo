@@ -6,13 +6,13 @@ The code is `src/xoxo/runtime/xonsh_builtins.py`.
 
 A builtin in xoxo is an entry of xonsh's alias table, so it is a command like any other (`$ cd d`, `cd d`, and `command NAME` runs it as itself).
 
-A known bash option that asks for what xoxo already does is accepted and does nothing (`set -e`, decision 193).
+A known bash option that asks for what xoxo already does is accepted and does nothing (`set -e`).
 
 ## The list
 
 ### `alias`
 
-Like [the bash builtin](https://www.gnu.org/software/bash/manual/html_node/Bash-Builtins.html#index-alias), with xoxo's reading of the text ([language reference](language_reference.md#aliases)): `alias NAME=TEXT…` is `aliases[NAME] = TEXT`, a string alias that is xoxo U text compiled at once. A bad text prints its error (named `<alias NAME>`), the other arguments are still defined, and the status is 1. `alias` and `alias -p` print every alias that is not a builtin, sorted, as `alias NAME='TEXT'` lines that `source-xoxo` reads back (a function alias is a comment line); `alias NAME…` prints those, and `alias: NAME: not found` (status 1) for the others. A name is any file name: not empty, no `/` (decision 153). Other options are status 2. A trailing blank in the text makes the next word an alias too, as in bash.
+Like [the bash builtin](https://www.gnu.org/software/bash/manual/html_node/Bash-Builtins.html#index-alias), with xoxo's reading of the text ([language reference](language_reference.md#aliases)): `alias NAME=TEXT…` is `aliases[NAME] = TEXT`, a string alias that is xoxo U text compiled at once. A bad text prints its error (named `<alias NAME>`), the other arguments are still defined, and the status is 1. `alias` and `alias -p` print every alias that is not a builtin, sorted, as `alias NAME='TEXT'` lines that `source-xoxo` reads back (a function alias is a comment line); `alias NAME…` prints those, and `alias: NAME: not found` (status 1) for the others. A name is any file name: not empty, no `/`. Other options are status 2. A trailing blank in the text makes the next word an alias too, as in bash.
 
     alias ll='ls -la'         # defines it
     alias ll                  # prints alias ll='ls -la'
@@ -119,7 +119,7 @@ xoxo's, replacing xonsh's (https://xon.sh/aliases.html#id3): one bash line per j
 
 ### `set`
 
-`set -o NAME` is `shopt -s NAME` and `set +o NAME` is `shopt -u NAME` (same errors, `set:` for `shopt:`). `set -o` alone lists as `shopt` does; `set +o` alone prints `set -o NAME` or `set +o NAME` lines. `set -x` and `set +x` are `trace on` and `trace off` for the file that runs them (it prints each line from the next one on). Letters combine (`set -xo dotglob`). `-e`, `-u`, `-o errexit` and `-o nounset` do nothing, so `set -euo pipefail` runs; `+e`, `+u` and the `+o` forms are errors (status 2) that say why (decision 191). Any other option is status 2; `set` alone prints the usage. bash's `set NAME…` (the positional parameters) is not implemented. Decision 160.
+`set -o NAME` is `shopt -s NAME` and `set +o NAME` is `shopt -u NAME` (same errors, `set:` for `shopt:`). `set -o` alone lists as `shopt` does; `set +o` alone prints `set -o NAME` or `set +o NAME` lines. `set -x` and `set +x` are `trace on` and `trace off` for the file that runs them (it prints each line from the next one on). Letters combine (`set -xo dotglob`). `-e`, `-u`, `-o errexit` and `-o nounset` do nothing, so `set -euo pipefail` runs; `+e`, `+u` and the `+o` forms are errors (status 2) that say why. Any other option is status 2; `set` alone prints the usage. bash's `set NAME…` (the positional parameters) is not implemented.
 
     set -o dotglob       # shopt -s dotglob
     set +o dotglob

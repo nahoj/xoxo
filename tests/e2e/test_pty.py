@@ -303,7 +303,7 @@ def test_a_function_alias_alone_has_the_terminal(tmp_path: Path) -> None:
 
 
 def test_a_capture_with_stderr_merged_still_gives_the_terminal(tmp_path: Path) -> None:
-    """T31.4, decision 175: `|-e` makes fd 2 a file, so xonsh's tcsetpgrp failed and
+    """T31.4: `|-e` makes fd 2 a file, so xonsh's tcsetpgrp failed and
     `bash -ic` stopped itself (status 148)."""
     shown = _typed(
         tmp_path,
@@ -320,7 +320,7 @@ def test_a_capture_with_stderr_merged_still_gives_the_terminal(tmp_path: Path) -
 def test_enter_typed_while_the_prompt_is_computed_is_not_echoed(
     tmp_path: Path,
 ) -> None:
-    """T31.6, T32.1, decisions 177 and 179: between two prompts the terminal was in
+    """T31.6, T32.1, decision 179: between two prompts the terminal was in
     cooked mode and the kernel echoed each Enter typed meanwhile (a bare `\\r\\n`;
     prompt_toolkit's own newlines come out as `\\r\\r\\n`), giving blank lines among
     the prompts. The gap included prompt_toolkit's exit, which restores ECHO."""

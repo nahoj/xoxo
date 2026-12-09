@@ -4,7 +4,7 @@ Thresholds are three times the budgets (study §4.8)."""
 
 # Budgets: L1 <= 20 ms p95, L1b <= 40 ms p95, L1c <= 20 ms p95, L2 <= 30 ms p95, L3 <= 150 ms p95. The
 # asserted thresholds below are 3x those budgets (60, 120, 60, 90 and 450 ms), as in the
-# other perf files (decision 133).
+# other perf files.
 
 import statistics
 from pathlib import Path

@@ -348,11 +348,11 @@ x = $(printf 'a\n\n\n')
 print(repr(x))
 #> 'a'
 
-# `set -o NAME` is `shopt -s NAME` (decision 160): the script stops if `shopt -q` fails
+# `set -o NAME` is `shopt -s NAME`: the script stops if `shopt -q` fails
 set -o dotglob
 shopt -q dotglob
 
-# `set -e`, `set -u` do nothing; `+e`, `+u` are refused (decision 191)
+# `set -e`, `set -u` do nothing; `+e`, `+u` are refused
 set -e
 echo a
 #> a

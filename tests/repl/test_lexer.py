@@ -197,7 +197,7 @@ def test_the_mode_class_tints_every_class_of_the_mode() -> None:
     assert attrs.underline is True
 
 
-# --- a command that does not exist (decision 162) ---------------------------------
+# --- a command that does not exist ---------------------------------
 
 KNOWN = frozenset({"git", "ls"})
 UNKNOWN = "u.command.unknown"

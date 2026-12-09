@@ -119,7 +119,7 @@ class _Lowering:
         try:
             if pywarnings.active():
                 # The language server's pool: a collector of this thread, no swap of
-                # the filters (decision 173).
+                # the filters.
                 with pywarnings.collecting() as caught:
                     tree = ast.parse(rewritten.text, mode=mode)
             else:
@@ -197,8 +197,7 @@ def _last_operand(value: ast.expr) -> ast.expr:
 
 def _outside_bodies(body: list[ast.stmt]) -> Iterator[ast.stmt]:
     """The statements of ``body`` and of the blocks inside it (`if`, `for`, `while`,
-    `with`, `try`, `match`), but not of a `def` or `class`: what the prompt displays
-    (decision 194)."""
+    `with`, `try`, `match`), but not of a `def` or `class`: what the prompt displays."""
     for stmt in body:
         yield stmt
         if isinstance(stmt, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
@@ -279,7 +278,7 @@ class _Substitution(ast.NodeTransformer):
         if last is not None:
             self._u_statements.add(id(node))
         if shown and last is None:
-            # Displayed, then checked (decision 189) by `display`; a chain's last
+            # Displayed, then checked by `display`; a chain's last
             # operand is checked before, as `false and x` must not raise.
             keywords = []
             if isinstance(node.value, ast.BoolOp):

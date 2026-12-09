@@ -1,4 +1,4 @@
-"""Semantic tokens (decision 125): the legend, the map from
+"""Semantic tokens: the legend, the map from
 the highlighter's classes to token types, and LSP's delta encoding."""
 
 from xoxo.lsp.positions import Encoding, to_position, units

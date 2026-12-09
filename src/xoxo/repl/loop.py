@@ -156,7 +156,7 @@ class Repl:
         # One scan of the buffer serves highlighting and completion.
         self.cache = ScanCache()
         # The command names that highlighting checks against; None until the
-        # completion warm-up ends (decision 162).
+        # completion warm-up ends.
         self._known: frozenset[str] | None = None
         self.completer = completer or LazyCompleter(
             lambda: session_completer(session, self._show_markers, self.cache),

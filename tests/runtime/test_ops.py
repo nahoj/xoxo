@@ -1074,7 +1074,7 @@ def test_temp_files_of_a_result_are_removed() -> None:
     assert temp._path is None or not list(temp._path.iterdir())
 
 
-# --- `$[L]`: uncaptured (decision 163) ----------------------------------------------
+# --- `$[L]`: uncaptured ----------------------------------------------
 
 
 def own_streams(session: Session, tmp_path: Path) -> tuple[Path, Path]:

@@ -26,7 +26,7 @@ from xoxo.syntax.tokens import (
 
 # Redirections that start with a digit: only at the start of a word.
 _FD_REDIRECT = re.compile(r"2>&1|1>&2|2>>|2>")
-# The flag word after a `|`: `-` and letters, then a word end (decision 158).
+# The flag word after a `|`: `-` and letters, then a word end.
 _FLAGS_AFTER_BAR = re.compile(r"\|[ \t]*-([A-Za-z]+)(?=[\s;|&<>)\]}]|$)")
 _ANY_REDIRECT = ("&>>", "&>", "<<<", "<", ">&2", ">>", ">")
 
@@ -181,7 +181,7 @@ def _close(state: ScanState, frame: UListFrame, pos: int) -> None:
 def _group_ends(state: ScanState, frame: UListFrame, pos: int) -> None:
     """The `)` at ``pos`` ends ``frame``. A group whose first command is a group that
     ended right before this `)` is `((…))`, which bash reads as arithmetic when it
-    starts a command: an error (decision 166); any other `((` is nested groups."""
+    starts a command: an error; any other `((` is nested groups."""
     if frame.opener is not Tok.GROUP_OPEN:
         return
     if frame.inner_end == pos:

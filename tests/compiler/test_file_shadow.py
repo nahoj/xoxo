@@ -1,5 +1,4 @@
-"""``file_shadow``: a whole file as Python text for jedi, and its position maps
-(decisions 167, 168)."""
+"""``file_shadow``: a whole file as Python text for jedi, and its position maps."""
 
 import ast
 import itertools

@@ -1,4 +1,4 @@
-"""`set` over a ``Config`` of its own and a recording trace (decision 160)."""
+"""`set` over a ``Config`` of its own and a recording trace."""
 
 import pytest
 

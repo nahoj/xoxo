@@ -69,7 +69,7 @@ class Checked:
 def analyse(src: SourceFile, *, warnings: bool = False) -> Checked:
     """``check``, and the parse it made. The source is registered nowhere. With
     ``warnings``, Python's `SyntaxWarning`s of the check come back as diagnostics, each
-    on its line (decision 173); it needs ``pywarnings.install()``."""
+    on its line; it needs ``pywarnings.install()``."""
     if not warnings:
         return _analyse(src)
     assert pywarnings.installed(), "analyse(warnings=True) needs pywarnings.install()"

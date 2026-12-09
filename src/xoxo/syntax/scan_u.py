@@ -33,7 +33,7 @@ _PLAIN = re.compile(
     r"|\\(?=[A-Za-z0-9]|[^\x00-\x7f]))*"
 )
 _ENV_ASSIGN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
-# A glob class as bash and wcmatch read it (decision 138): `!` or `^` after the `[`,
+# A glob class as bash and wcmatch read it: `!` or `^` after the `[`,
 # `]` right after it a member, `[:alpha:]` and the other POSIX classes members: its
 # content is no bracket, and may hold `(`, `)`, `{`, `}`, `[` (2026-11-22). No blank,
 # quote, escape, substitution, operator of a word or `/`.
@@ -200,7 +200,7 @@ def _python_word(
     """An unquoted word of a command that runs to the end of its statement, on a line
     where Python code comes first (after a header colon, in a header, as an operand),
     whose literal start is one of ``CONTINUATION_WORDS`` (`and`, `else:`, `and$(…)`,
-    not `android`, `-and`): an error (decision 105). Reports whether it was
+    not `android`, `-and`): an error. Reports whether it was
     one. ``end`` is the end of the bare text: a quote or a `$` after it does not
     matter, and a header's colon is not part of it."""
     if (

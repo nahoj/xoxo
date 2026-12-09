@@ -53,8 +53,8 @@ def start_session(*, interactive: bool) -> Session:
 
 
 def _own_streams() -> tuple[int, int] | None:
-    """Copies of descriptors 1 and 2 as they are now, where `$[…]` writes (decision
-    163); None when either cannot be copied (a closed descriptor)."""
+    """Copies of descriptors 1 and 2 as they are now, where `$[…]` writes; None when
+    either cannot be copied (a closed descriptor)."""
     copies: list[int] = []
     try:
         for fd in (1, 2):

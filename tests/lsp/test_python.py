@@ -1,4 +1,4 @@
-"""``lsp.python``: jedi's queries over a file shadow, with the real jedi (decision 169)."""
+"""``lsp.python``: jedi's queries over a file shadow, with the real jedi."""
 
 import re
 from collections.abc import Iterator

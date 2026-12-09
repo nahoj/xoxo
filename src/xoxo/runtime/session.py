@@ -46,7 +46,7 @@ class Session:
         self.last_result = Result(0)
         self.interactive = False  # set by `start_session`: announce `p &`
         # Copies of descriptors 1 and 2 as the session found them (`start_session`):
-        # where `$[…]` writes (decision 163). None: it writes where `![…]` does.
+        # where `$[…]` writes. None: it writes where `![…]` does.
         self.own_streams: tuple[int, int] | None = None
         self.background = BackgroundJobs()
         self.options: Options = DefaultOptions()

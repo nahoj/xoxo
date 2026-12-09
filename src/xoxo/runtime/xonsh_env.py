@@ -153,7 +153,7 @@ def _storing(original: Any, values: Any) -> Any:
 def _without_self_reference(key: str, new: Any, old: Any) -> Any:
     """``new`` for the path variable ``key``, where each entry that is only a
     reference to ``key`` (`$PATH`, `${PATH}`) is replaced by the entries ``old`` holds
-    (T35.2, decision 195). xonsh keeps the entry and expands it at each read, which
+    (T35.2). xonsh keeps the entry and expands it at each read, which
     refers to itself forever (``RecursionError``)."""
     if isinstance(new, str):
         entries = new.split(os.pathsep)

@@ -341,7 +341,7 @@ def test_a_command_name_with_a_slash_is_a_path(
     assert complete(text, cwd=str(tmp_path)) == expected
 
 
-# --- inside `alias NAME='TEXT` (decision 174) ------------------------------------------
+# --- inside `alias NAME='TEXT` ------------------------------------------
 
 
 @pytest.fixture
@@ -389,7 +389,7 @@ def _ancestors(text: str, cwd: Path | str, pwd: Path | str | None = None) -> Fou
 
 
 def test_ancestor_paths(tmp_path: Path) -> None:
-    """Decisions 181 and 187: one level per Tab, `cd` only."""
+    """One level per Tab, `cd` only."""
     cwd = tmp_path / "a" / "b" / "c"
     cwd.mkdir(parents=True)
     (cwd / "sub").mkdir()
@@ -417,7 +417,7 @@ def test_ancestor_paths_follow_the_logical_pwd(tmp_path: Path) -> None:
 
 
 def test_the_root_is_the_last_ancestor() -> None:
-    """Decision 187: the root is `/`, with no backslash after it."""
+    """The root is `/`, with no backslash after it."""
     assert _ancestors("cd \\x", "/x/y") == ([("\\\\x\\\\/", 3, 5)], ())
     assert _ancestors("cd \\\\x\\\\/", "/x/y") == (
         [("\\\\x\\\\/", 3, 9)],

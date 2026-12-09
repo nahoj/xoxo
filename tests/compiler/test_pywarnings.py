@@ -1,4 +1,4 @@
-"""Python's warnings of a check, collected per thread (decision 173)."""
+"""Python's warnings of a check, collected per thread."""
 
 import threading
 import warnings

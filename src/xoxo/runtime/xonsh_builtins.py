@@ -142,8 +142,8 @@ def synced(function: Any) -> Any:
 def wrap_cd(xonsh_cd: Any) -> Any:
     """xonsh's `cd` with bash's two differences on `cd -`: it prints the
     new directory, and before any `cd` (`$OLDPWD` unset, empty or `.`, xonsh's start
-    value) it says `cd: OLDPWD not set` with status 1. An ancestor path (`\\src\\me`,
-    decision 180) is lowered to `../..` first, or is an error with status 1. Everything
+    value) it says `cd: OLDPWD not set` with status 1. An ancestor path (`\\src\\me`) is
+    lowered to `../..` first, or is an error with status 1. Everything
     else, messages and statuses, is xonsh's."""
 
     def cd(args: list[str], stdin: Any = None) -> Any:

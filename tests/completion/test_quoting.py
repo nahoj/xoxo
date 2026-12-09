@@ -382,7 +382,7 @@ def test_python_strings_round_trip(name: str, quote: str) -> None:
 )
 def test_ancestor_words_round_trip(value: str, word: str) -> None:
     """An ancestor path is written bare, each backslash escaped and one at the end
-    (decision 187), and read back as the same value."""
+    , and read back as the same value."""
     inserted, start = insertion(
         Candidate(value, "ancestor", nospace=True), analyze("cd ", 3)
     )

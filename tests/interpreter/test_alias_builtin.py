@@ -1,4 +1,4 @@
-"""`alias` and `unalias` over a fake backend with the real compile hook (decision 136)."""
+"""`alias` and `unalias` over a fake backend with the real compile hook."""
 
 from collections.abc import Callable, Iterator
 

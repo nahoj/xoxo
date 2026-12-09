@@ -1,4 +1,4 @@
-"""What a name can run, as data (decision 184): the backend's answer to `help NAME`.
+"""What a name can run, as data: the backend's answer to `help NAME`.
 
 Standard library only. ``Definition`` is one thing NAME runs, in `type -a`'s order: the
 alias table's entry, then the files of `$PATH`.
