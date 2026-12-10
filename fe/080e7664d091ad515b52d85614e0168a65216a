@@ -1,0 +1,92 @@
+docs/differences_from_bash.md
+  s_31d3f37f42c2fa::t_fa5c38f4327d60 29-35
+  s_31d3f37f42c2fa::t_d699273116b0a4 171,181-182
+tests/syntax/test_parser.py
+  s_31d3f37f42c2fa::t_011060eae1e1b0 23-28,31-33,634-637
+  s_31d3f37f42c2fa::t_82b143a102d88b 29-30,221
+  s_31d3f37f42c2fa::t_0a1a410c4cb496 222-223
+  s_31d3f37f42c2fa::t_747a40063cf982 732-740
+docs/differences_from_xonsh.g.md
+  s_31d3f37f42c2fa::t_fa5c38f4327d60 115
+project/ARCHITECTURE.md
+  s_31d3f37f42c2fa::t_bc4e9b2d4e98b6 63,65,157
+tests/syntax/test_highlight.py
+  s_31d3f37f42c2fa::t_747a40063cf982 45-46
+tests/test_layers.py
+  s_31d3f37f42c2fa::t_bc4e9b2d4e98b6 17-18,129
+docs/differences_from_xonsh.toml
+  s_31d3f37f42c2fa::t_6c2372f9770933 553-560
+  s_31d3f37f42c2fa::t_e18b01fd159430 551-552
+docs/language_tour.md
+  s_31d3f37f42c2fa::t_6c2372f9770933 115-125,148
+project/backlog/agent-proposed.md
+  s_31d3f37f42c2fa::t_8d51f8e5e29ad0 28
+project/TASKS.md
+  s_31d3f37f42c2fa::t_d1c331cd69a4e9 32
+src/xoxo/syntax/nodes.py
+  s_31d3f37f42c2fa::t_1adf12d79b96b8 318-327
+src/xoxo/runtime/expand.py
+  s_31d3f37f42c2fa::t_2ac0d52af29de7 15,20,23,43-80,128-129,143,146,226,228-237,245-254,257,261,264-268,273-275,277-278,287,291-332
+src/xoxo/syntax/scan_u.py
+  s_31d3f37f42c2fa::t_567025fc5b94c8 403-406,425-426
+  s_31d3f37f42c2fa::t_e0ca6935e9d74f 398-399,453
+  s_31d3f37f42c2fa::t_1adf12d79b96b8 435,437
+  s_31d3f37f42c2fa::t_2ac0d52af29de7 436
+  s_31d3f37f42c2fa::t_e50d4a427e87bb 18,44-45,394-397,400-402,412,421-424,427-434,438-452,454-457
+  s_31d3f37f42c2fa::t_24c0af88433fce 458-459
+project/architecture/decisions.md
+  s_31d3f37f42c2fa::t_8d51f8e5e29ad0 242-247
+src/xoxo/syntax/highlight.py
+  s_31d3f37f42c2fa::t_410bbaf70535c0 34
+src/xoxo/syntax/tokens.py
+  s_31d3f37f42c2fa::t_410bbaf70535c0 84
+src/xoxo/completion/analyze_u.py
+  s_31d3f37f42c2fa::t_e50d4a427e87bb 30
+  s_31d3f37f42c2fa::t_410bbaf70535c0 36
+tests/cases/globs.xo
+  s_31d3f37f42c2fa::t_3b12e95721fe69 250
+  s_31d3f37f42c2fa::t_d146447f3d3ee1 201-249,251-338
+tests/runtime/test_glob_qualifiers.py
+  s_31d3f37f42c2fa::t_e19de627eaa896 1-38,44-46,49-53,55-77,79,81-133
+  s_31d3f37f42c2fa::t_9ddd893c78e9aa 39-43,47-48,54,78,80
+src/xoxo/syntax/sexpr.py
+  s_31d3f37f42c2fa::t_1adf12d79b96b8 85-86
+docs/differences_from_xonsh.g.html
+  s_31d3f37f42c2fa::t_fa5c38f4327d60 73
+src/xoxo/compiler/lower_u.py
+  s_31d3f37f42c2fa::t_2ac0d52af29de7 27
+  s_31d3f37f42c2fa::t_2323d389456a7e 454-455
+project/STATUS.md
+  s_31d3f37f42c2fa::t_d1c331cd69a4e9 2-10
+docs/language_reference.md
+  s_31d3f37f42c2fa::t_6c2372f9770933 387,408,462,465-483
+src/xoxo/syntax/parser.py
+  s_31d3f37f42c2fa::t_2ac0d52af29de7 25,858
+  s_31d3f37f42c2fa::t_410bbaf70535c0 91
+  s_31d3f37f42c2fa::t_3e0d75b0203d4f 875-876,885-890,903
+  s_31d3f37f42c2fa::t_1adf12d79b96b8 933-934
+pyproject.toml
+  s_31d3f37f42c2fa::t_15145167a84061 19
+tests/syntax/test_scanner_words.py
+  s_31d3f37f42c2fa::t_0a1a410c4cb496 14,277
+  s_31d3f37f42c2fa::t_9ddd893c78e9aa 283-286,289-296
+  s_31d3f37f42c2fa::t_6848f51e02287b 279-282,287-288,297-303
+uv.lock
+  s_31d3f37f42c2fa::t_798906eca9661c 362-370,670,692
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fe080e7664d091ad515b52d85614e0168a65216a",
+  "prompts": {},
+  "sessions": {
+    "s_31d3f37f42c2fa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2c341385-8d0a-4bcc-b49f-0cc99a6424ce",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
