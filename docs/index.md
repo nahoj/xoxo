@@ -2,7 +2,7 @@ Welcome to xoxo documentation
 
 ### Start Here
 
-- [README](../README.md): a few examples, and how to install xoxo
+- [README](https://github.com/nahoj/xoxo): a few examples, and how to install xoxo
 - [Language Tour](language_tour.md): the two modes, commands, globs, capturing, chains, failures, blocks.
 
 ### Learn More
@@ -10,7 +10,7 @@ Welcome to xoxo documentation
 - [Differences From Bash](differences_from_bash_and_zsh.md): what differs from bash and zsh, and why.
 - [Differences From Xonsh](differences_from_xonsh.g.md): what differs from xonsh, and why.
 - [Builtin Unix Commands](builtin_unix_commands.md): every bash builtin, A to Z, and what xoxo does with it; the xonsh names that should not be reachable.
-- [Configuration](config.md): `rc.xo` (see [the default one](../src/xoxo/data/rc.xo)) and every `config` setting.
+- [Configuration](config.md): `config` setting and the init file `rc.xo` (see the default one [../src/xoxo/data/rc.xo](https://github.com/nahoj/xoxo/blob/main/src/xoxo/data/rc.xo)).
 - [Language Reference](language_reference.md): the language's exact rules.
 - ([Python Builtins](python_builtins.md): draft.)
 
@@ -37,7 +37,6 @@ xoxo ships with a language server, [xoxo-lsp](xoxo-lsp.md). Read how you can add
 
 #### Code and Tests to Read
 
-- [`runtime/semantics.py`](../src/xoxo/runtime/semantics.py): what each form does, in plain Python.
-- [`tests/cases/`](../tests/cases/): xoxo text with its output, exit status or Python lowering (format: [`tests/xocases.py`](../tests/xocases.py)).
-- [`compiler/lower_u.py`](../src/xoxo/compiler/lower_u.py): how U statements become Python.
-- [`compiler/abi.py`](../src/xoxo/compiler/abi.py): the names that generated code calls.
+- [`../src/xoxo/runtime/semantics.py`](https://github.com/nahoj/xoxo/tree/main/src/xoxo/runtime/semantics.py): what each form does, in plain Python.
+- [`../tests/cases/`](https://github.com/nahoj/xoxo/tree/main/tests/cases/): xoxo text with its output, exit status or Python lowering (format: [`../tests/xocases.py`](https://github.com/nahoj/xoxo/tree/main/tests/xocases.py)).
+- [`../src/xoxo/compiler/lower_u.py`](https://github.com/nahoj/xoxo/tree/main/src/xoxo/compiler/lower_u.py): how U statements become Python.
