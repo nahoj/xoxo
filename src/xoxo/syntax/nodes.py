@@ -315,7 +315,16 @@ class Brace:
     alternatives: tuple[tuple[WordPart, ...], ...]
 
 
-WordPart = Lit | Var | Status | Capture | ProcSub | PySubst | Brace
+@dataclass(frozen=True, slots=True)
+class GlobQual:
+    """`(N.)` at the end of a word: its glob qualifiers, as in zsh. ``text`` is what
+    stands between the parentheses, the letters the scanner accepted."""
+
+    span: Span
+    text: str
+
+
+WordPart = Lit | Var | Status | Capture | ProcSub | PySubst | Brace | GlobQual
 
 
 @dataclass(frozen=True, slots=True)

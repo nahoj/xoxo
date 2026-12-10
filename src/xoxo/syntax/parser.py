@@ -22,6 +22,7 @@ from xoxo.syntax.nodes import (
     CondOp,
     EnvAssign,
     EnvRef,
+    GlobQual,
     GlobString,
     Group,
     Guard,
@@ -87,7 +88,7 @@ _WORD_START = frozenset(
     {
         Tok.W_TEXT, Tok.W_ESC, Tok.W_SQ, Tok.W_TSQ, Tok.DQ_OPEN, Tok.VAR,
         Tok.VAR_BRACED, Tok.VAR_DEFAULT, Tok.STATUS, Tok.SUBST_OPEN, Tok.PSUBST_OPEN,
-        Tok.CSUBST_OPEN, Tok.PROC_OPEN,
+        Tok.CSUBST_OPEN, Tok.PROC_OPEN, Tok.GLOB_QUAL,
     }
 )  # fmt: skip
 # After these, a `;` has no statement before it.
@@ -854,7 +855,7 @@ class _Parser:
         """A glob or a brace expansion in command position is an error (language
         reference, Words)."""
         for part in word.parts:
-            if isinstance(part, Lit) and part.has_glob:
+            if (isinstance(part, Lit) and part.has_glob) or isinstance(part, GlobQual):
                 raise self._fail_span(part.span, "a glob cannot be a command name")
             if isinstance(part, Brace):
                 raise self._fail_span(
@@ -871,6 +872,8 @@ class _Parser:
         if following is None or following.kind not in _WORD_START:
             raise self._fail(token, f"`{token.value}` needs a target")
         target = self._word()
+        if op == "<<<":
+            self._no_qualifiers(target, "a `<<<` string is not globbed")
         for part in target.parts:
             if isinstance(part, Brace):
                 raise self._fail_span(
@@ -878,6 +881,12 @@ class _Parser:
                     "a redirection target is one word; brace expansion gives several",
                 )
         return Redir(Span(token.start, target.span.end), fd, op, target)
+
+    def _no_qualifiers(self, word: Word, message: str) -> None:
+        """A word that is never globbed takes no glob qualifiers."""
+        for part in word.parts:
+            if isinstance(part, GlobQual):
+                raise self._fail_span(part.span, message, "quote the parentheses")
 
     def _env_assign(self) -> EnvAssign:
         """`NAME=` and the word attached to it, which may be empty."""
@@ -891,6 +900,7 @@ class _Parser:
             value = Word(Span(token.end, token.end), ())
         else:
             value = self._word(braces=False)  # literal, as in bash
+            self._no_qualifiers(value, "the value of `NAME=value` is not globbed")
         return EnvAssign(Span(token.start, value.span.end), str(token.value), value)
 
     # --- words ---------------------------------------------------------------------
@@ -920,6 +930,8 @@ class _Parser:
         match token.kind:
             case Tok.W_TEXT:
                 _add(parts, Lit(span, self._text(token), False, False))
+            case Tok.GLOB_QUAL:
+                parts.append(GlobQual(span, str(token.value)))
             case Tok.W_ESC:
                 _add(parts, Lit(span, str(token.value), True, False))
             case Tok.W_SQ | Tok.W_TSQ:

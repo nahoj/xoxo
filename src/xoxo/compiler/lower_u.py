@@ -24,6 +24,7 @@ from xoxo.syntax.nodes import (
     Capture,
     CondOp,
     EnvAssign,
+    GlobQual,
     GlobString,
     Group,
     Hole,
@@ -450,6 +451,8 @@ class ULowering:
                 items = ("env_default", name, default)
             case Status():
                 items = ("status",)
+            case GlobQual(text=text):
+                items = ("qual", text)
             case Brace(alternatives=alternatives):
                 alts = [
                     ast.Tuple(elts=[self._part(p) for p in alt], ctx=ast.Load())

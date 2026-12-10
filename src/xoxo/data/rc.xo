@@ -48,11 +48,9 @@ if shutil.which("starship"):
 # word matches. False: passed as typed, as bash does. Settable in a script too.
 config.failglob = True
 # bash's dotglob (patterns also match names starting with `.`, never `.` and `..`) and
-# nocaseglob; globfollow: `**` descends into symbolic links to directories (on here;
-# bash >= 4.3 does not follow them).
+# nocaseglob. `**` does not descend into symbolic links to directories; `***` does (zsh).
 # config.dotglob = False
 # config.nocaseglob = False
-# config.globfollow = True
 
 # --- Pipelines ----------------------------------------------------------------------
 # bash's pipefail: a pipeline's status is its last failed command's, not the last one's.

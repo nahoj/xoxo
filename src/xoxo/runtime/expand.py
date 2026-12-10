@@ -12,12 +12,15 @@ A word reaches here as the tuples that `compiler.lower_u` builds:
                            reference, Conversions; lists multiply
     ("scalar", x)              the same inside `"…"`: a list is an error
     ("brace", alt, alt, …)     `{a,b}`: each alt is a tuple of parts
+    ("qual", q)                the glob qualifiers `(q)` that end the word
     ("quoted", part)           a `$NAME` or `$?` inside `"…"`; only in an operand of
                            `[[ … ]]` (``expand_operand``)
 """
 
+import os
 import pwd
 import re
+import stat
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -37,12 +40,49 @@ _GLOB = re.compile(rf"[*?]|\[[!^]?+\]?+(?:{_POSIX}|[^\]/])*+\]")
 
 _wcglob: Any = None  # wcmatch.glob, imported on the first glob (13-16 ms)
 
+# The glob qualifiers (language reference, Expansion, step 4): the kinds of file they
+# test, in the order of ``_file_test``; the scanner has the same letters
+# (`scan_u._QUAL_LETTERS`).
+_QUAL_TESTS = frozenset("./@*F")
+_QUAL_FLAGS = frozenset("NDn^-")
+
+
+@dataclass(frozen=True, slots=True)
+class _Qualifiers:
+    """The glob qualifiers of a word, parsed: the flags for the pattern and the tests
+    that a path must pass, each as (letter, negated, follows links)."""
+
+    text: str
+    nullglob: bool = False
+    dotglob: bool = False
+    numeric: bool = False
+    tests: tuple[tuple[str, bool, bool], ...] = ()
+
+
+def _parse_qualifiers(text: str) -> _Qualifiers:
+    """The qualifiers of ``text`` (what stands between the parentheses): `^` and `-`
+    toggle for the letters after them, as in zsh."""
+    flags: set[str] = set()
+    tests: list[tuple[str, bool, bool]] = []
+    negated = follow = False
+    for letter in text:
+        if letter == "^":
+            negated = not negated
+        elif letter == "-":
+            follow = not follow
+        elif letter in _QUAL_TESTS:
+            tests.append((letter, negated, follow))
+        elif letter in _QUAL_FLAGS:
+            flags.add(letter)
+        else:
+            raise ExpansionError(f"`{letter}` is not a glob qualifier")
+    return _Qualifiers(text, "N" in flags, "D" in flags, "n" in flags, tuple(tests))
+
 
 @dataclass(frozen=True, slots=True)
 class GlobOptions:
     """The glob options of the session (language reference, Expansion)."""
 
-    follow: bool = True
     dotglob: bool = False
     nocase: bool = False
 
@@ -68,7 +108,7 @@ class ExpandEnv(Protocol):
         ...
 
     def glob_options(self) -> GlobOptions:
-        """`globfollow`, `dotglob` and `nocaseglob` of the session."""
+        """`dotglob` and `nocaseglob` of the session."""
         ...
 
 
@@ -85,7 +125,8 @@ def expand_word(
     value multiplies the word, left to right. Unset variables are errors. With
     ``failglob`` (the default) a glob with no match is an error, except that in a word
     with braces it is dropped, the word being an error only when none of its globs
-    matches; without, it is passed as typed.
+    matches; without, it is passed as typed. A word that ends in glob qualifiers is
+    always a glob, and `N` makes a miss give nothing, whatever ``failglob``.
 
     ``pattern=True`` (g-strings) reads every alternative as a pattern,
     even with no glob character and even with `://`, and returns the paths that match:
@@ -99,10 +140,10 @@ def expand_word(
     misses: list[str] = []
     matched = False
     for variant in variants:
-        for text, matches in _expand_one(variant, env, glob, pattern):
+        for text, matches, quiet in _expand_one(variant, env, glob, pattern):
             if matches is None:
                 words.append(text)
-            elif pattern:
+            elif pattern or quiet:
                 words.extend(matches)
             elif matches:
                 words.extend(matches)
@@ -182,10 +223,18 @@ def _merge(head: list[Part], tail: list[Part]) -> list[Part]:
 
 def _expand_one(
     parts: Sequence[Part], env: ExpandEnv, glob: bool, pattern: bool = False
-) -> list[tuple[str, list[str] | None]]:
+) -> list[tuple[str, list[str] | None, bool]]:
     """Tilde, substitution, list multiplication and globbing of a word with no brace:
-    each alternative's text with its sorted matches, or None when it is not globbed.
-    With ``pattern`` every alternative is globbed, a URL included."""
+    each alternative's text with its sorted matches (None when it is not globbed) and
+    whether a miss is no error (`N`). With ``pattern`` every alternative is globbed, a
+    URL included; so is one that ends in glob qualifiers."""
+    qualifiers = None
+    if parts and parts[-1][0] == "qual":
+        if glob:
+            qualifiers = _parse_qualifiers(str(parts[-1][1]))
+            parts = parts[:-1]
+        else:  # not globbed: the parentheses are text
+            parts = [*parts[:-1], ("lit", f"({parts[-1][1]})")]
     parts = _tilde(parts, env)
     # Each alternative is its text and the pieces of its glob pattern: (bare?, text);
     # what is not bare is escaped, but only when there is a glob (wcmatch is lazy).
@@ -193,22 +242,40 @@ def _expand_one(
     for part in parts:
         options = _options(part, env)
         alternatives = [(a + t, b + p) for a, b in alternatives for t, p in options]
+    if qualifiers is not None:
+        typed = f"({qualifiers.text})"
+        return [
+            (
+                text + typed,
+                _match(_pattern(pieces), env.glob_options(), qualifiers),
+                qualifiers.nullglob,
+            )
+            for text, pieces in alternatives
+        ]
     if pattern:
         return [
-            (text, _match(_pattern(pieces), env.glob_options()) if text else [])
+            (text, _match(_pattern(pieces), env.glob_options()) if text else [], True)
             for text, pieces in alternatives
         ]
     if not (glob and any(_is_glob(part) for part in parts)):
-        return [(text, None) for text, _ in alternatives]
+        return [(text, None, False) for text, _ in alternatives]
     return [
         # A URL: its `?` and `[` are no globs.
-        (text, None if "://" in text else _match(_pattern(pieces), env.glob_options()))
+        (
+            text,
+            None if "://" in text else _match(_pattern(pieces), env.glob_options()),
+            False,
+        )
         for text, pieces in alternatives
     ]
 
 
-def _match(pattern: str, options: GlobOptions) -> list[str]:
-    """The sorted paths that match ``pattern`` as bash reads it (wcmatch).
+def _match(
+    pattern: str, options: GlobOptions, qualifiers: _Qualifiers | None = None
+) -> list[str]:
+    """The sorted paths that match ``pattern`` as bash reads it (wcmatch), but `***`
+    follows symbolic links to directories as in zsh (`**` does not); then the
+    ``qualifiers``' dotglob, tests and sort.
     Never `BRACE`, `GLOBTILDE`, `EXTGLOB`, `NEGATE` or `SPLIT`: braces and tilde are
     xoxo's own, on the source parts, and `!`, `@`, `+`, `|` mean nothing special."""
     global _wcglob
@@ -216,14 +283,53 @@ def _match(pattern: str, options: GlobOptions) -> list[str]:
         from wcmatch import glob
 
         _wcglob = glob
-    flags = _wcglob.GLOBSTAR
-    if options.follow:
-        flags |= _wcglob.FOLLOW
-    if options.dotglob:
+    flags = _wcglob.GLOBSTAR | _wcglob.GLOBSTARLONG
+    if options.dotglob or (qualifiers is not None and qualifiers.dotglob):
         flags |= _wcglob.DOTGLOB
     if options.nocase:
         flags |= _wcglob.IGNORECASE
-    return sorted(_wcglob.glob(pattern, flags=flags))
+    paths = sorted(_wcglob.glob(pattern, flags=flags))
+    if qualifiers is None:
+        return paths
+    for letter, negated, follow in qualifiers.tests:
+        paths = [p for p in paths if _file_test(letter, p, follow) != negated]
+    if qualifiers.numeric:
+        import natsort
+
+        paths = natsort.natsorted(paths)  # stable: ties keep the code-point order
+    return paths
+
+
+def _file_test(letter: str, path: str, follow: bool) -> bool:
+    """Whether ``path`` is of the kind ``letter`` says (zsh's qualifiers): on the file
+    itself, or with ``follow`` on what a link points to; a broken link is then still
+    a link."""
+    try:
+        mode = (os.stat if follow else os.lstat)(path).st_mode
+    except OSError:
+        try:
+            mode = os.lstat(path).st_mode
+        except OSError:
+            return False
+    match letter:
+        case ".":
+            return stat.S_ISREG(mode)
+        case "/":
+            return stat.S_ISDIR(mode)
+        case "@":
+            return stat.S_ISLNK(mode)
+        case "*":
+            return stat.S_ISREG(mode) and bool(mode & 0o111)
+        case _:  # "F": a directory with something in it
+            return stat.S_ISDIR(mode) and _non_empty(path)
+
+
+def _non_empty(directory: str) -> bool:
+    try:
+        with os.scandir(directory) as entries:
+            return next(entries, None) is not None
+    except OSError:
+        return False
 
 
 def _escape(text: str) -> str:

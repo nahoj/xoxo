@@ -42,6 +42,8 @@ ROWS = [
     ("echo ${ pwd; }/x y", "u.command[echo] form[${] u.command[pwd] u.operator[;] form[}] u.word[/x] u.word[y]"),
     ("{ pwd; {x} }", "u.operator[{] u.command[pwd] u.operator[;] u.command[{x}] u.operator[}]"),
     ("echo $(ls | wc)", "u.command[echo] form[$(] u.command[ls] u.operator[|] u.command[wc] form[)]"),
+    ("ls *(.n) x", "u.command[ls] u.word[*] u.escape[(.n)] u.word[x]"),
+    ('x = g"*(N)"', 'p.name[x] p.operator[=] p.string[g"] u.word[*] u.escape[(N)] p.string["]'),
     ("ls $(echo a)b", "u.command[ls] form[$(] u.command[echo] u.word[a] form[)] u.word[b]"),
     # words of several parts: one span per part, all `u.command` in the first word
     (

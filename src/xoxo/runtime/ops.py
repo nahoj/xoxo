@@ -55,7 +55,7 @@ class _ExpansionEnv:
 
     def glob_options(self) -> GlobOptions:
         options = self._session.options
-        return GlobOptions(options.globfollow, options.dotglob, options.nocaseglob)
+        return GlobOptions(options.dotglob, options.nocaseglob)
 
 
 class Ops:

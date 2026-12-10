@@ -11,7 +11,7 @@ ESCAPES = [
     ("a\\ b", f"{S} W_TEXT[a] W_ESC[\\ ] W_TEXT[b]"),
     ("\\*.py", f"{S} W_ESC[\\*] W_TEXT[.py]"),
     ("echo \\$HOME", f"{S} W_TEXT[echo] W_ESC[\\$] W_TEXT[HOME]"),
-    ("echo \\@(x)", f"{S} W_TEXT[echo] W_ESC[\\@] ERROR[(] W_TEXT[x] ERROR[)]"),
+    ("echo \\@(x)", f"{S} W_TEXT[echo] W_ESC[\\@] ERROR[(x)]"),
     ("echo \\;", f"{S} W_TEXT[echo] W_ESC[\\;]"),
     ("echo \\\\", f"{S} W_TEXT[echo] W_ESC[\\\\]"),
     ("echo \\'\\\"", f"{S} W_TEXT[echo] W_ESC[\\'] W_ESC[\\\"]"),
@@ -274,8 +274,33 @@ def test_braces_are_plain_text(text: str, expected: str) -> None:
 
 
 PARENS = [
-    ("echo a(b)", f"{S} W_TEXT[echo] W_TEXT[a] ERROR[(] W_TEXT[b] ERROR[)]"),
+    ("echo a(b)", f"{S} W_TEXT[echo] W_TEXT[a] ERROR[(b)]"),
     ("echo (x)", f"{S} W_TEXT[echo] ERROR[(] W_TEXT[x] ERROR[)]"),
+    # glob qualifiers: `(…)` glued to the end of a word (T37)
+    ("echo *(.)", f"{S} W_TEXT[echo] W_TEXT[*] GLOB_QUAL[(.)]"),
+    ("echo *(.n) x", f"{S} W_TEXT[echo] W_TEXT[*] GLOB_QUAL[(.n)] W_TEXT[x]"),
+    ("echo *(^-@)", f"{S} W_TEXT[echo] W_TEXT[*] GLOB_QUAL[(^-@)]"),
+    (
+        "echo f(N);ls",
+        f"{S} W_TEXT[echo] W_TEXT[f] GLOB_QUAL[(N)] SEMI[;] {S} W_TEXT[ls]",
+    ),
+    ("echo f(N)|cat", f"{S} W_TEXT[echo] W_TEXT[f] GLOB_QUAL[(N)] PIPE[|] W_TEXT[cat]"),
+    ("echo f(N)>o", f"{S} W_TEXT[echo] W_TEXT[f] GLOB_QUAL[(N)] REDIR[>] W_TEXT[o]"),
+    (
+        "echo $(ls f(N))",
+        f"{S} W_TEXT[echo] SUBST_OPEN[$(] W_TEXT[ls] W_TEXT[f] GLOB_QUAL[(N)] CLOSE[)]",
+    ),
+    (
+        'echo "a"(N)',
+        f'{S} W_TEXT[echo] DQ_OPEN["] DQ_TEXT[a] DQ_CLOSE["] GLOB_QUAL[(N)]',
+    ),
+    ("echo $X(N)", f"{S} W_TEXT[echo] VAR[$X] GLOB_QUAL[(N)]"),
+    ("echo *.{a,b}(N)", f"{S} W_TEXT[echo] W_TEXT[*.{{a,b}}] GLOB_QUAL[(N)]"),
+    ("echo f(N", f"{S} W_TEXT[echo] W_TEXT[f] ERROR[(] W_TEXT[N]"),
+    ("echo f(N)x", f"{S} W_TEXT[echo] W_TEXT[f] ERROR[(] W_TEXT[N] ERROR[)] W_TEXT[x]"),
+    ("echo f(x)", f"{S} W_TEXT[echo] W_TEXT[f] ERROR[(x)]"),
+    ("echo f(a|b)", f"{S} W_TEXT[echo] W_TEXT[f] ERROR[(a|b)]"),
+    ("echo f()", f"{S} W_TEXT[echo] W_TEXT[f] ERROR[(] ERROR[)]"),
     ("(cd x)", f"{S} GROUP_OPEN[(] W_TEXT[cd] W_TEXT[x] CLOSE[)]"),
     ("( (a) )", f"{S} GROUP_OPEN[(] GROUP_OPEN[(] W_TEXT[a] CLOSE[)] CLOSE[)]"),
     # `((…))` is bash's arithmetic: an error over the whole form

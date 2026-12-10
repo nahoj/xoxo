@@ -17,7 +17,6 @@ def test_the_options_are_the_boolean_fields() -> None:
         "jedi",
         "highlight",
         "failglob",
-        "globfollow",
         "dotglob",
         "nocaseglob",
         "pipefail",

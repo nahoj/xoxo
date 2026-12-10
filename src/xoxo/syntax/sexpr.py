@@ -82,6 +82,8 @@ def sexpr(node: object) -> str:
             return f"(procsub{_items(body)})"
         case n.Brace(alternatives=alternatives):
             return "(brace" + "".join(" " + _alternative(a) for a in alternatives) + ")"
+        case n.GlobQual(text=text):
+            return f"(qual {text})"
         case n.EnvRef(name=name):
             return f"${name}"
         case n.StatusRef():

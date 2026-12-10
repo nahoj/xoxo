@@ -25,3 +25,4 @@ Ideas, bugs and polish found by agents, not yet planned (the former "Later" of `
 
 - `$((x * 2))` cannot get the arithmetic hint (`*` is a glob before the command runs)
 - xonsh's builtins are names of every session, so `@ ⇥` offers `aliases`, `events`, `printx`, `print_color`, `default_aliases`, `XonshError` among Python's
+- **Glob qualifiers** (T37): zsh's `*.(py|md)` alternation, `o`/`O` ordering, `[a,b]` ranges, `e:…:` and `+func`; completion of a word that ends in qualifiers (it offers nothing after `(…)`).

@@ -81,6 +81,7 @@ class Tok(_Enum):
     CSUBST_OPEN = auto()  # `${` before whitespace, closed by a word `}`
     PSUBST_OPEN = auto()  # `@(`
     PROC_OPEN = auto()  # `<(`
+    GLOB_QUAL = auto()  # `(N.)` ending a word: glob qualifiers, the content in .value
     RESULT_OPEN = auto()  # `![` (P only), closed by `]`
     UNCAPTURED_OPEN = auto()  # `$[` (P only), closed by `]`
     JOB_OPEN = auto()  # `!(` (P only)

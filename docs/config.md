@@ -27,7 +27,6 @@ The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`
 | `before_command` | `list`, `[]` | Functions `f(text)` called before each input. |
 | `after_command` | `list`, `[]` | Functions `f(text, status, seconds)` called after it. |
 | `failglob` | `bool`, `True` | A glob with no match is an error (with braces: if none matches). |
-| `globfollow` | `bool`, `True` | `**` descends into symbolic links to directories (bash ≥ 4.3 does not). |
 | `dotglob` | `bool`, `False` | Globs also match names that start with `.` (never `.` and `..`). |
 | `nocaseglob` | `bool`, `False` | Globs ignore case. |
 
@@ -39,7 +38,6 @@ In an rc file:
     config.carapace = False               # paths only after a command's name
     config.before_command.append(lambda text: print("run:", text.strip()))
     config.dotglob = True                 # `echo *` lists .gitignore too
-    config.globfollow = False             # `**` does not follow symbolic links, as bash
 
 The `bool` fields can be read and set with the builtin [`shopt`](builtin_unix_commands.md#shopt).
 

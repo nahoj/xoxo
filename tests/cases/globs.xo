@@ -198,6 +198,144 @@ x = g"it's*"
 x = g'a"b*'
 #? 1
 
+# --- glob qualifiers (T37) ---
+
+echo *(.)
+#=
+O.check(O.run([O.cmd(['echo', O.word(('bare', '*'), ('qual', '.'))])]))
+
+echo f(N) *.{py,md}(N)
+#=
+O.check(O.run([O.cmd(['echo', O.word(('bare', 'f'), ('qual', 'N')), O.word(('brace', (('bare', '*.py'), ('qual', 'N')), (('bare', '*.md'), ('qual', 'N'))))])]))
+
+echo $D(N)
+#=
+O.check(O.run([O.cmd(['echo', O.word(('env', 'D'), ('qual', 'N'))])]))
+
+x = g"*(.n)"
+#=
+x = O.glob(('bare', '*'), ('qual', '.n'))
+
+touch f1 f2 f10 a01 a1 .h; mkdir d e; touch e/x; ln -s f1 l; ln -s nope bl; chmod +x f2
+echo *(.)
+echo *(/)
+echo *(@)
+echo *(*)
+echo *(F)
+echo *(D)
+echo *(^.)
+echo *(.*)
+echo *(/F)
+#> a01 a1 f1 f10 f2
+#> d e
+#> bl l
+#> f2
+#> e
+#> .h a01 a1 bl d e f1 f10 f2 l
+#> bl d e l
+#> f2
+#> e
+
+# `-`: on the target; a broken link fails `.` and passes `@`
+touch f1; ln -s f1 l; ln -s nope bl; mkdir d; ln -s d ld
+echo *(-.)
+echo *(-@)
+echo *(-/)
+echo *(-^@)
+echo *(@-.)
+#> f1 l
+#> bl
+#> d ld
+#> d f1 l ld
+#> l
+
+# `n`: numeric sort; ties keep the code-point order (a01 before a1)
+touch f2 f10 f1 a01 a1 a10 a2
+echo f*(n)
+echo a*(n)
+echo a*(.n)
+#> f1 f2 f10
+#> a01 a1 a2 a10
+#> a01 a1 a2 a10
+
+# `N`: no match gives nothing, whatever failglob; without it a miss is the usual error
+touch f
+echo nope(N) f(N) zz*(N) end
+shopt -u failglob
+echo nope(N) end
+echo nope(.)
+#> f end
+#> end
+#> nope(.)
+
+touch f
+echo nope(.)
+#? 1
+
+# a qualifier makes the word a glob, but a value stays literal
+touch 'a*'; touch ab
+$V = "a*"
+echo $V(.) @($V)(.) "a*"(.)
+echo a*(.)
+#> a* a* a*
+#> a* ab
+
+# braces: each alternative has the qualifier
+touch a.py b.md; mkdir c.py
+echo *.{py,md}(.)
+echo *.{py,md}(/)
+#> a.py b.md
+#> c.py
+
+# `**` and `***`, with `-`
+mkdir -p s/t; touch s/t/f; ln -s ../s/t s/lt; ln -s nothing s/bl
+echo **/*(.)
+echo ***/*(.)
+echo ***/*(-@)
+#> s/t/f
+#> s/lt/f s/t/f
+#> s/bl
+
+# `D` for this pattern only
+touch .h a
+echo *(D.) *(.)
+#> .h a a
+
+# $ for a statement that starts with a glob, and g-strings
+touch a.py; mkdir d
+print(g"*(.)", g"*(/)", g"*(N)", g"zz(N)")
+print(gp"*(.)")
+#> ['a.py'] ['d'] ['a.py', 'd'] []
+#> [PosixPath('a.py')]
+
+# errors
+echo *(x)
+#? 1
+
+echo *(o)
+#? 1
+
+echo *(a|b)
+#? 1
+
+echo *.(py|md)
+#? 1
+
+echo f()
+#? 1
+
+$ *(.)
+#? 1
+
+$ A=a(N) env
+#? 1
+
+cat <<< a(N)
+#? 1
+
+x = g"(N)"
+#? 1
+
 # --- not prefixes: a name, then a string (Python's error) ---
 
 x = G"a"

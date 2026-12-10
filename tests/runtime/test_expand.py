@@ -457,8 +457,7 @@ def bash_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return tmp_path
 
 
-FOLLOW = GlobOptions(follow=True)
-NO_FOLLOW = GlobOptions(follow=False)
+BASH = GlobOptions()
 
 LETTERS = sorted(
     ["A1", "a", "a]", "ab", "b", "c", "link", "q\\w", "real", "sub", "x*y"]
@@ -466,39 +465,40 @@ LETTERS = sorted(
 
 # (parts, options, matches)
 BASH_GLOBS: list[tuple[list[Part], GlobOptions, list[str]]] = [
-    ([bare("[^a]")], FOLLOW, ["b", "c"]),
-    ([bare("[!a]")], FOLLOW, ["b", "c"]),
-    ([bare("[[:alpha:]]")], FOLLOW, ["a", "b", "c"]),
-    ([bare("[[:upper:]]*")], FOLLOW, ["A1"]),
-    ([bare("[[:alpha:][:digit:]]*")], FOLLOW, LETTERS),
-    ([bare("[]a]")], FOLLOW, ["a"]),
-    ([bare("a[]]")], FOLLOW, ["a]"]),
+    ([bare("[^a]")], BASH, ["b", "c"]),
+    ([bare("[!a]")], BASH, ["b", "c"]),
+    ([bare("[[:alpha:]]")], BASH, ["a", "b", "c"]),
+    ([bare("[[:upper:]]*")], BASH, ["A1"]),
+    ([bare("[[:alpha:][:digit:]]*")], BASH, LETTERS),
+    ([bare("[]a]")], BASH, ["a"]),
+    ([bare("a[]]")], BASH, ["a]"]),
     (
         [bare("[!]a]*")],
-        FOLLOW,
+        BASH,
         ["A1", "[x", "b", "c", "link", "q\\w", "real", "sub", "x*y"],
     ),
-    ([bare("[[]x")], FOLLOW, ["[x"]),
-    ([bare("x[*]y")], FOLLOW, ["x*y"]),
+    ([bare("[[]x")], BASH, ["[x"]),
+    ([bare("x[*]y")], BASH, ["x*y"]),
+    ([bare("**/*.py")], BASH, ["real/r.py", "sub/deep/d.py", "sub/s.py"]),
     (
-        [bare("**/*.py")],
-        FOLLOW,
+        [bare("***/*.py")],
+        BASH,
         ["link/r.py", "real/r.py", "sub/deep/d.py", "sub/s.py"],
     ),
-    ([bare("**/*.py")], NO_FOLLOW, ["real/r.py", "sub/deep/d.py", "sub/s.py"]),
+    ([bare("su***")], BASH, ["sub"]),
     ([bare("[[:upper:]]*")], GlobOptions(nocase=True), LETTERS),
     ([bare("A*")], GlobOptions(nocase=True), ["A1", "a", "a]", "ab"]),
-    ([("value", "x*y")], FOLLOW, ["x*y"]),
-    ([("value", "q\\w")], FOLLOW, ["q\\w"]),
-    ([("value", "[x")], FOLLOW, ["[x"]),
-    ([("value", "[x"), bare("*")], FOLLOW, ["[x"]),
+    ([("value", "x*y")], BASH, ["x*y"]),
+    ([("value", "q\\w")], BASH, ["q\\w"]),
+    ([("value", "[x")], BASH, ["[x"]),
+    ([("value", "[x"), bare("*")], BASH, ["[x"]),
 ]
 
 
 @pytest.mark.parametrize(
     ("parts", "options", "expected"),
     BASH_GLOBS,
-    ids=[f"{p!r:.40}-{o.follow}{o.nocase}" for p, o, _ in BASH_GLOBS],
+    ids=[f"{p!r:.40}-{o.nocase}" for p, o, _ in BASH_GLOBS],
 )
 def test_bash_glob(
     bash_tree: Path, parts: list[Part], options: GlobOptions, expected: list[str]

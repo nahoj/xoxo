@@ -31,6 +31,7 @@ class Styled:
 _WORD_CLASS = {
     Tok.W_TEXT: "u.word",
     Tok.W_ESC: "u.escape",
+    Tok.GLOB_QUAL: "u.escape",
     Tok.DQ_ESC: "u.escape",
     Tok.W_SQ: "u.string",
     Tok.W_TSQ: "u.string",

@@ -384,7 +384,7 @@ A word is a run of adjacent parts with no whitespace between them.
 - `<(L)`: the path of a temp file that holds what the list `L` writes to stdout (bash's process substitution, as a file rather than a stream). `L` runs to the end first, as in `$(L)` (a subshell; a failure raises before the command runs), and the file is removed when the command that names it ends (a background job: when it is waited for). Part of a word as `$(L)` is: `--file=<(ls)`; not inside `"…"`. `cat < <(L)` redirects from it. In P, `<(` is a comparison
 - `@(X)`: the value of the Python expression `X`, converted to arguments
 - `@name`, `@name(args)`: `@(name)` and `@(name(args))`; see below
-- `*` `?` `[…]` `**`: glob
+- `*` `?` `[…]` `**`: glob; `(N.)` at the end of a word: glob qualifiers (Expansion, step 4)
 - `~`, `~user`: the home directory, at the start of a word and after an unquoted `=` (`NAME=~/x`, `--prefix=~/x`, as in xonsh). A `~name` that starts a word and names no user is an error (quote or escape the `~` to keep it); after an `=` it stays text, and so do bash's `~-`, `~+` and `~N`
 - `{a,b}`, `{1..5}`, `{a..e}`: brace expansion; `{}` and `{x}` are literal
 - strings: see Strings
@@ -405,7 +405,7 @@ A `NameError` from such a word says that `'@name'` is the literal word.
     git add @files           # the list `files`, one argument per element
     curl -d @f(1)"x"          # the value of `f(1)`, then `x`
 
-`(` inside a word is an error, except in `$(`, `@(`, in a glob class (below), and in the first word of a statement, which it makes P.
+`(` inside a word is an error, except in `$(`, `@(`, in a glob class (below), in glob qualifiers (Expansion, step 4), and in the first word of a statement, which it makes P.
 
 **Brackets match.** In U text, every `(`, `)`, `[`, `]`, `{`, `}` that is not quoted, escaped, in a comment, in the default of `${NAME:-default}` or inside a glob class must be matched by one of its kind, properly nested (`[{]}` is an error), within its command: one still open at a `;`, `|`, `&&`, `||` or at the closer of the form around it is an error, and so is a closer that matches nothing (`echo }`, `echo a]`, `tr { [`: write `\}`, `'['`). A newline inside an open bracket continues the line, as a blank (`[ -f x` then `]` on the next line). Each form has its own brackets: `$(…)`, `@(…)` and `"…"` hide theirs from the word around them. Once matched, a bracket plays the role its context gives it: `(` opens a group or a form; `[` is a glob class, the command `[` and its last argument `]`, or opens `![`; `{` is a brace expansion, a literal pair (`{}`, `{x}`, `HEAD@{1}`, `{{ .Title }}`), a group `{ L }` or `${ L }`. A command name follows the same rule and needs nothing else: `{}` is a command name like any word.
 
@@ -459,9 +459,28 @@ For each word, when its command is reached, in this order:
 1. brace expansion (on the source text);
 2. tilde expansion;
 3. `$NAME`, `$?`, `$(…)`, `@(…)` substitution. A list value produces one word per element, combined with the rest of the word like a brace expansion (`@(names).txt`);
-4. globbing. Only glob characters written unquoted in the source are active; substituted values are matched literally. `*`, `?` and classes as in bash; `**` matches any number of directories, and descends into symbolic links to directories unless `config.globfollow = False` (bash does not since 4.3). Names starting with `.` are matched only by patterns starting with `.`, unless `config.dotglob` (bash's `dotglob`; `.` and `..` never). Matching is case-sensitive unless `config.nocaseglob` (bash's). A pattern with no match is an error, as with bash's `failglob`, except in a word with braces (below); `config.failglob = False` passes it unchanged, as bash does by default.
+4. globbing. Only glob characters written unquoted in the source are active; substituted values are matched literally. `*`, `?` and classes as in bash; `**` matches any number of directories without descending into symbolic links to directories (bash ≥ 4.3); `***` descends into them (zsh's). Names starting with `.` are matched only by patterns starting with `.`, unless `config.dotglob` (bash's `dotglob`; `.` and `..` never). Matching is case-sensitive unless `config.nocaseglob` (bash's). A pattern with no match is an error, as with bash's `failglob`, except in a word with braces (below); `config.failglob = False` passes it unchanged, as bash does by default. Glob qualifiers, `(N)` and the like, change this word by word (below).
 
 Results are never split or expanded again.
+
+**Glob qualifiers** (zsh's). A `(…)` glued to the end of a word, a g-string's content included, holds qualifiers: `ls *(.)`, `rm -r build*(/N)`, `echo **/*.log(.n)`. The word is a glob even with no glob character: `f(N)` is `f` if it exists and nothing otherwise. Substituted values stay literal, as in any glob. With braces, every alternative gets the qualifiers (`*.{py,md}(N)`). The qualifiers, in any order and number:
+
+- `N`
+  - no match gives nothing, whatever `failglob` says
+- `D`
+  - `dotglob` for this pattern
+- `.` `/` `@` `*` `F`
+  - the paths that are regular files, directories, symbolic links, executable regular files, non-empty directories; the tests combine with *and* (`*(.*)`: executable files)
+  - the tests look at the file itself, so a link is only `@`
+- `^`
+  - negates each test after it; a second `^` undoes it (`*(^/)`, `*(^@/)`: neither a link nor a directory)
+- `-`
+  - the tests after it look at what a link points to, and a second `-` undoes it (`*(-/)`: directories and links to directories); a broken link fails `.`, `/`, `F` and `*` and passes `@`, so `*(-@)` lists the broken links
+  - it does not change where `**` and `***` descend
+- `n`
+  - numeric order, `f2` before `f10`: `natsort` with its default algorithm on the list in code-point order, so ties (`a01`, `a1`) keep it; not zsh's: `a1b` comes before `a01c`
+
+The matches are sorted by code point unless `n`. Any other qualifier is an error that names it (`o`, `O`, `[a,b]`, `e:…:`, `+func` are not implemented); a `|` inside (zsh's `*.(py|md)`) is "not implemented yet". The `(` must follow a part of the word and be followed by its end (a blank, `;`, `|`, `&`, `<`, `>`, a `)` that closes a form, or the closing quote of a g-string): otherwise it is the error `(` inside a word. Qualifiers are an error in command position (as a glob), in the value of `NAME=value` and in the string of `<<<`, which are not globbed.
 
 Brace expansion follows bash, as the `bracex` library implements it. An unquoted `{` and its matching unquoted `}` with at least one unquoted comma between them, at their own nesting level, give one word per alternative, left to right; alternatives may be empty and may nest: `f{,.bak}` gives `f f.bak`, `{a,b}{1,2}` gives `a1 a2 b1 b2`, `{a,b{c,d}}` gives `a bc bd`. Quotes, escapes, `$(…)`, `@(…)` and `${…}` hide the `{`, `,` and `}` inside them, and an alternative may hold them: `{a,"b c",$X}`. `{X..Y}` and `{X..Y..S}` are sequences of integers (`{5..1}`, `{1..10..2}`; a leading zero pads every number to the widest, `{01..10}`) or of single letters of the same case (`{a..e}`). An unmatched brace is an error: `\{a,b` gives `{a,b`. Any other pair of braces is literal (`{}`, `{x}`, `HEAD@{1}`) and the braces inside it still expand: `{x{a,b}}` gives `{xa} {xb}`. Where `bracex` differs from bash, xoxo follows `bracex` (a step of 0 counts as 1). A word whose braces would give more than 1000 words is an error.
 
@@ -604,7 +623,7 @@ The content is not a Python literal: it is one word, scanned and expanded as an 
 - every alternative is a pattern
   - even one with no glob character: `g"a"` is `["a"]` when `a` exists, `[]` when it does not
 - no match gives nothing
-  - a pattern that matches nothing adds nothing, whatever `config.failglob` says, so a g-string with no match is `[]`; the other options (`dotglob`, `nocaseglob`, `globfollow`, `**`) apply as in a word
+  - a pattern that matches nothing adds nothing, whatever `config.failglob` says, so a g-string with no match is `[]`; the other options (`dotglob`, `nocaseglob`) and `**`, `***` apply as in a word
 - no URL exception
   - `g"http://x/?"` is matched like any pattern
 - values are literal

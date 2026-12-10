@@ -112,6 +112,17 @@ In Python text, `g"…"` is a glob that gives a list: `list[str]`, or `list[Path
 
 Reference: [glob strings](language_reference.md#glob-strings).
 
+### Glob qualifiers
+
+zsh's qualifiers: a `(…)` glued to the end of a glob restricts and orders its matches. `.` regular files, `/` directories, `@` symbolic links, `*` executable files, `F` non-empty directories, `^` negates, `-` looks through links, `D` includes dotfiles, `n` sorts numerically, `N` gives nothing instead of an error when there is no match. The word is a glob even with no glob character (`f(N)`). Any other qualifier is an error; `*.(py|md)` is not implemented yet (use braces, `*.{py,md}(.)`).
+
+    ls *(.)                   # files only
+    rm -r build*(/N)          # directories, and no error if there are none
+    echo **/*.log(.n)         # numeric order: log2 before log10
+    echo *(-@)                # broken links
+
+Reference: [Expansion](language_reference.md#expansion), step 4.
+
 ### A glob with no match
 
 It is an error, as an unset variable is: `echo *.nomatch` stops with `no match for '*.nomatch'`. `config.failglob = False` (or `shopt -u failglob`) passes the pattern as typed, as bash does. In a word with braces, a glob with no match is dropped and the word fails only when none matches: `ls *.{py,md}` with no `.md` file lists the `.py` files.
@@ -123,10 +134,9 @@ It is an error, as an unset variable is: `echo *.nomatch` stops with `no match f
 
 ### Glob options
 
-Four `config` fields, also set with `shopt -s NAME` and `shopt -u NAME` (see [config](config.md)):
+Three `config` fields, also set with `shopt -s NAME` and `shopt -u NAME` (see [config](config.md)):
 
 - `failglob` (on): a glob with no match is an error.
-- `globfollow` (on): `**` descends into symbolic links to directories.
 - `dotglob` (off): globs also match names that start with `.`, never `.` and `..`.
 - `nocaseglob` (off): globs ignore case.
 
@@ -135,7 +145,7 @@ Four `config` fields, also set with `shopt -s NAME` and `shopt -u NAME` (see [co
 
 ### No extended globs
 
-bash's `extglob` patterns (`?(…)`, `*(…)`, `+(…)`, `@(…)`, `!(…)`) do not exist, and no option turns them on: an option cannot change how a line is read, and `@(…)` is Python (decision 139, confirmed 2026-11-23). `ls *.@(py|md)` fails with a hint. Write `*.{py,md}`, a glob per pattern, or `Path.glob` in Python.
+bash's `extglob` patterns (`?(…)`, `*(…)`, `+(…)`, `@(…)`, `!(…)`) do not exist, and no option turns them on (a `(…)` at the end of a word is a [glob qualifier list](#glob-qualifiers), `*(.)`, as in zsh): an option cannot change how a line is read, and `@(…)` is Python (decision 139, confirmed 2026-11-23). `ls *.@(py|md)` fails with a hint. Write `*.{py,md}`, a glob per pattern, or `Path.glob` in Python.
 
     ls *.@(py|md)
     NameError: name 'py' is not defined
@@ -152,7 +162,7 @@ bash's `extglob` patterns (`?(…)`, `*(…)`, `+(…)`, `@(…)`, `!(…)`) do 
   - bash: only after `shopt -s globstar` (otherwise it is `*`); never follows links (bash ≥ 4.3)
   - zsh: always; `**/` does not follow links, `***/` does
   - xonsh: always; follows links
-  - xoxo: always; follows links unless `globfollow` is off
+  - xoxo: as zsh
 - Names that start with `.`
   - bash: `shopt -s dotglob`; zsh: `setopt GLOB_DOTS` or the qualifier `*(D)`; xonsh: `$DOTGLOB = True`; xoxo: `shopt -s dotglob`
 - Case

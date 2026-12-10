@@ -27,12 +27,13 @@ _PARTS = frozenset(
     {
         Tok.W_TEXT, Tok.W_ESC, Tok.W_SQ, Tok.W_TSQ, Tok.DQ_OPEN, Tok.DQ_TEXT,
         Tok.DQ_ESC, Tok.DQ_CLOSE, Tok.VAR, Tok.VAR_BRACED, Tok.VAR_DEFAULT, Tok.STATUS,
+        Tok.GLOB_QUAL,
     }
 )  # fmt: skip
 _SUBSTITUTIONS = frozenset(
     {
         Tok.VAR, Tok.VAR_BRACED, Tok.VAR_DEFAULT, Tok.STATUS, Tok.SUBST_OPEN,
-        Tok.CSUBST_OPEN, Tok.PSUBST_OPEN, Tok.PROC_OPEN,
+        Tok.CSUBST_OPEN, Tok.PSUBST_OPEN, Tok.PROC_OPEN, Tok.GLOB_QUAL,
     }
 )  # fmt: skip
 

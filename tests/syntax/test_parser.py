@@ -20,6 +20,17 @@ def ls(*words: str) -> str:
 
 
 PARSE_TABLE = [
+    # glob qualifiers: the last part of a word, braces give each alternative one
+    ("echo *(.)", f"(module {ls('echo', '(word * (qual .))')})"),
+    ("echo a(N) b", f"(module {ls('echo', '(word a (qual N))', 'b')})"),
+    ('echo "a"$X(N)', f"(module {ls('echo', '(word \"a\" $X (qual N))')})"),
+    (
+        "echo *.{py,md}(N)",
+        "(module (ulist (pipe (cmd echo (word (brace (word *.py (qual N))"
+        " (word *.md (qual N))))))))",
+    ),
+    ("ls > a(N)", "(module (ulist (pipe (cmd ls (redir 1 > (word a (qual N)))))))"),
+    ('x = g"*(.n)"', '(module "x = " (GlobString word=(word * (qual .n)) paths=False))'),
     ("", "(module)"),
     ("ls -la", f"(module {ls('ls', '-la')})"),
     (
@@ -207,6 +218,9 @@ ERRORS = [
     ("a 2> f 2> g", "redirecting stderr twice: not implemented yet", (7, 11)),
     ("a &> f 2>&1", "redirecting stderr twice: not implemented yet", (7, 11)),
     ("a > f 1>&2", "redirecting stdout twice: not implemented yet", (6, 10)),
+    ("$ A=a(N) env", "the value of `NAME=value` is not globbed", (5, 8)),
+    ("cat <<< a(N)", "a `<<<` string is not globbed", (9, 12)),
+    ("$ *(.)", "a glob cannot be a command name", (2, 3)),
     # the earliest error in the text, though the other is found first
     ("FOO=$(x $)", "`NAME=value` alone does nothing", (0, 10)),
 ]
@@ -617,6 +631,10 @@ NOT_A_WORD_HINT = (
 ARITH = "`$((…))` is bash's arithmetic"
 ARITH_HINT = "write arithmetic as `@(n + 1)`; a group in `$(` needs a space: `$( (…) )`"
 
+QUALIFIER_HINT = (
+    "the glob qualifiers are `N D . / @ * F n ^ -`; to keep the parentheses, "
+    "quote them or use `$(…)` or `@(…)`"
+)
 FORM_ERRORS = [
     ("x = ![a && @ f()]", "`![…]` must end in a command, not Python code",
      "move the Python part out of `![…]`, or use `if …:`", (13, 16)),
@@ -711,7 +729,15 @@ FORM_ERRORS = [
     ("echo o>e", "`o>e` is xonsh's form", "write `1>&2`", (5, 8)),
     ("echo out>err", "`out>err` is xonsh's form", "write `1>&2`", (5, 12)),
     ("echo o>&e", "`o>&e` is xonsh's form", "write `1>&2`", (5, 9)),
-    ("echo ?(ls)", "`(` inside a word", "quote it, or use `$(…)` or `@(…)`", (6, 7)),
+    ("echo f(a b)", "`(` inside a word", "quote it, or use `$(…)` or `@(…)`", (6, 7)),
+    ("echo (N)", "`(` inside a word", "quote it, or use `$(…)` or `@(…)`", (5, 6)),
+    ("echo a(N)b", "`(` inside a word", "quote it, or use `$(…)` or `@(…)`", (6, 7)),
+    ("echo *(.)(N)", "`(` inside a word", "quote it, or use `$(…)` or `@(…)`", (6, 7)),
+    ("echo ?(ls)", "`l` is not a glob qualifier", QUALIFIER_HINT, (6, 10)),
+    ("echo *(,)", "`,` is not a glob qualifier", QUALIFIER_HINT, (6, 9)),
+    ("echo *(o)", "`o` is not a glob qualifier", QUALIFIER_HINT, (6, 9)),
+    ("echo *(e:'x':)", "`(` inside a word", "quote it, or use `$(…)` or `@(…)`", (6, 7)),
+    ("echo *(.|/)", "`(a|b)` in a word: not implemented yet", "for alternatives, use braces: `*.{py,md}`", (6, 11)),
     ("x = ![ls", "unclosed `![`", None, (4, 6)),
     ("x = !(ls", "unclosed `!(`", None, (4, 6)),
     ("x = !()", "missing command", None, (4, 7)),

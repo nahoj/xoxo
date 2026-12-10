@@ -60,9 +60,9 @@ cli ──▶ repl ──▶ interpreter ──▶ compiler ──▶ syntax
  └──▶ interpreter     └─────▶ runtime ──▶ (stdlib)    runtime.xonsh_backend ──▶ xonsh
 ```
 
-`lsp` sits beside `repl`: it imports `syntax`, `compiler`, `completion` and little of `runtime`, never `interpreter`, `repl`, xonsh or prompt_toolkit. The rules (who may import whom, which module may import xonsh, prompt_toolkit, jedi, pygls, bracex, wcmatch) are the table at the top of `tests/test_layers.py`, which parses every module's imports and fails on a violation. `tools/test.py` runs it first. When a change does not fit the layers, restructure; do not add an exception without a decision.
+`lsp` sits beside `repl`: it imports `syntax`, `compiler`, `completion` and little of `runtime`, never `interpreter`, `repl`, xonsh or prompt_toolkit. The rules (who may import whom, which module may import xonsh, prompt_toolkit, jedi, pygls, bracex, wcmatch, natsort) are the table at the top of `tests/test_layers.py`, which parses every module's imports and fails on a violation. `tools/test.py` runs it first. When a change does not fit the layers, restructure; do not add an exception without a decision.
 
-Laziness is part of the rules: `import xoxo` loads nothing more; nothing of completion (and not jedi) is imported before the first prompt (F5); `bracex` and `wcmatch` are imported on first use.
+Laziness is part of the rules: `import xoxo` loads nothing more; nothing of completion (and not jedi) is imported before the first prompt (F5); `bracex`, `wcmatch` and `natsort` are imported on first use.
 
 ## Processes and threads
 
@@ -154,7 +154,7 @@ The routing is by the shape of the text, never by time, so a set of candidates n
 ## Tooling
 
 - uv drives everything (Python, the venv, the tools); hatchling builds; the supported Pythons are decision 6, and mypy's `python_version` and ruff's `target-version` are the lowest, so a newer API is flagged unless guarded.
-- Dependencies: `xonsh==0.25.*`, `prompt_toolkit`, `jedi`, `bracex`, `wcmatch`, `pygls`; dev groups in `pyproject.toml` (PEP 735). The commands, the checks before a commit and the CI steps are `TASKS.md` Conventions and `.github/workflows/test.yml`.
+- Dependencies: `xonsh==0.25.*`, `prompt_toolkit`, `jedi`, `bracex`, `wcmatch`, `natsort`, `pygls`; dev groups in `pyproject.toml` (PEP 735). The commands, the checks before a commit and the CI steps are `TASKS.md` Conventions and `.github/workflows/test.yml`.
 - The entry points are `xoxo` (`xoxo.__main__:run`, whose first line sets SIGINT's default action) and `xoxo-lsp`. Debug views: `xoxo --complete TEXT`, `xoxo --dump {tokens,ast,python}`.
 - pre-commit runs ruff, ruff format and mypy through `uv run --frozen`, so the hook, CI and `uv run` agree.
 - The documentation's generated files come from `docs/differences_from_xonsh.toml` through `tools/gen_docs.py`; `tests/test_docs.py` fails when they differ from their source.

@@ -18,7 +18,6 @@ class Options(Protocol):
     in the shell (``start_session``), ``DefaultOptions`` otherwise."""
 
     failglob: bool
-    globfollow: bool
     dotglob: bool
     nocaseglob: bool
     pipefail: bool
@@ -29,7 +28,6 @@ class DefaultOptions:
     """The defaults of ``xoxo.config.Config``, for a session the shell did not start."""
 
     failglob: bool = True
-    globfollow: bool = True
     dotglob: bool = False
     nocaseglob: bool = False
     pipefail: bool = False

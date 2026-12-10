@@ -15,6 +15,7 @@ from xoxo.syntax.scan_state import NAME, ScanState
 from xoxo.syntax.tokens import (
     CondFrame,
     FrameKind,
+    GlobFrame,
     Mode,
     PRegionFrame,
     QuoteFrame,
@@ -40,6 +41,8 @@ _ENV_ASSIGN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 _GLOB_CLASS = re.compile(
     rf"\[[!^]?+\]?+(?:{POSIX_CLASS}|[^\s'\"\\;|&<>$`\]/@]|@(?!\())*+\]"
 )
+# What ends a word without being blank: its list's operators and the `)` of a form.
+_WORD_ENDERS = frozenset(";|&<>)")
 _BRACKET_CHARS = frozenset("[]{}")
 _OPENER_OF = {"]": "[", "}": "{"}
 _CLOSER_OF = {"[": "]", "{": "}"}
@@ -388,18 +391,70 @@ def bare_run(state: ScanState, frame: UListFrame, pos: int, boundary: bool) -> N
     text_run(state, frame, pos, match.end(), boundary)
 
 
+# Glob qualifiers: `(…)` glued to the end of a word, with no blank, quote or `$`.
+_QUALIFIERS = re.compile(r"\(([^()\s'\"\\$;&<>`]+)\)")
+_QUAL_LETTERS = frozenset("NnD./@*F^-")
+_QUAL_HINT = (
+    "the glob qualifiers are `N D . / @ * F n ^ -`; to keep the parentheses, "
+    "quote them or use `$(…)` or `@(…)`"
+)
+
+
+# Tokens that a `(N)` right after them does not qualify: it would be the whole word.
+_NO_QUALIFIERS_AFTER = frozenset({Tok.GLOB_OPEN, Tok.REDIR, Tok.ENV_ASSIGN})
+
+
 def _paren(state: ScanState, frame: UListFrame, pos: int) -> None:
     if frame.cmd_pos and not frame.redir_pending:
         emit_u(state, frame, Tok.GROUP_OPEN, pos, pos + 1)
         frame.cmd_pos = False
         state.push(UListFrame(pos, Tok.GROUP_OPEN))
-    else:
+    elif not _qualifiers(state, frame, pos):
         state.error(
             pos,
             pos + 1,
             "`(` inside a word",
             "quote it, or use `$(…)` or `@(…)`",
         )
+
+
+def _qualifiers(state: ScanState, frame: UListFrame, pos: int) -> bool:
+    """`(N.)` glued to the end of a word: glob qualifiers, as in zsh. One token whose
+    value is the text between the parentheses; an error when it holds anything but
+    the supported qualifiers. Reports whether it was one (``pos`` is at its `(`)."""
+    last = state.tokens[-1] if state.tokens else None
+    if state.space_before(pos) or last is None or last.kind in _NO_QUALIFIERS_AFTER:
+        return False
+    match = _QUALIFIERS.match(state.text, pos)
+    if match is None:
+        return False
+    end = match.end()
+    if isinstance(frame, GlobFrame):
+        ends = state.text.startswith(frame.closer, end)
+    else:
+        ends = (
+            end >= state.n or state.space_after(end) or state.text[end] in _WORD_ENDERS
+        )
+    if not ends:
+        return False
+    content = match.group(1)
+    if "|" in content:
+        state.error(
+            pos,
+            end,
+            "`(a|b)` in a word: not implemented yet",
+            "for alternatives, use braces: `*.{py,md}`",
+        )
+    elif bad := next((c for c in content if c not in _QUAL_LETTERS), None):
+        state.error(
+            pos,
+            end,
+            f"`{bad}` is not a glob qualifier",
+            _QUAL_HINT,
+        )
+    else:
+        emit_u(state, frame, Tok.GLOB_QUAL, pos, end, content)
+    return True
 
 
 # --- quotes ------------------------------------------------------------------------

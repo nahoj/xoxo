@@ -26,6 +26,13 @@ Pipes `|` `|&`; `&&` `||` `!` `;` `&`; the redirections `< > >> 2> 2>> &> &>> 2>
 | bash, zsh: `diff <(sort a) <(sort b)`    | same, as a temp file: `L` ends first, `<(tail -f f)` waits until ^C                              |
 | zsh: `${ pwd; }/x`                       | zsh 5.9 says "bad substitution"; xoxo runs it as bash does                                       |
 
+zsh's glob qualifiers, a `(…)` at the end of a word, work with these letters: `N D . / @ * F ^ - n`.
+
+- `ls *(.)`, `f(N)`
+  - bash: `*(…)` is an extended glob (`extglob`), which xoxo does not have
+  - xoxo: as zsh; the word is a glob even without a glob character; any other qualifier is an error (no `o`/`O`, `[a,b]`, `e:…:`, `+func`), and `*.(py|md)` is "not implemented yet"
+  - `n` is `natsort`'s order: it differs from zsh's on leading zeros (`a1b` before `a01c`)
+
 ## Control flow, variables, arithmetic, strings
 
 xoxo is Python with commands in it: these are written as in Python. A statement that starts like Python (a keyword, `NAME = …`, a call) is Python.
@@ -90,9 +97,8 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
   - zsh: "no matches found", status 1, as xoxo
   - xoxo: an error (`config.failglob = False` for bash's behaviour); in a word with braces, `*.{py,md}` drops the `*.md` that matches nothing and fails only when no glob matches
 
-- `**` does not follow symbolic links to directories (bash ≥ 4.3)
-  - zsh: `**/` does not follow them either; `***/` does
-  - xoxo: it does, as Python's `glob` did; `config.globfollow = False` (or `shopt -u globfollow`) for bash's behaviour
+- `***` is `**`
+  - zsh, xoxo: `***` also descends into symbolic links to directories, which `**` does not
 
 - `echo ~nosuchuser` passes `~nosuchuser` as typed
   - zsh: "no such user or named directory", as xoxo
@@ -162,7 +168,7 @@ Forms that are left out because another one already covers them.
 | `cat <<EOF … EOF`                    | `cat <<< """…"""` (triple quotes span lines), or `cmd <\| value`        |
 | `$'a\tb'` (C escapes)                | `@("a\tb")`; `"…"` keeps bash's rule (`"\d"` stays two characters)      |
 | bash: `*.@(py\|md)` (extended globs) | none: `*.{py,md}`, a glob per pattern, or `Path.glob`; an error says so |
-| zsh: `*.(py\|md)` (no option needed) | none: the same ways                                                     |
+| zsh: `*.(py\|md)` (no option needed) | none yet ("not implemented yet"): the same ways                         |
 | `history`                            | none: atuin, or the file `~/.local/state/xoxo/history`                  |
 | `!!`, `!$` (history expansion)       | none: `!!` is a literal word; Up and atuin recall lines                 |
 
@@ -172,8 +178,8 @@ Forms that are left out because another one already covers them.
 |---------------------------------------------|-------------------------------------------------------|
 | `>(cmd)`, zsh `=(cmd)`                      | reserved, "not implemented yet"                       |
 | `( a; b ) \| c` (a group in a pipeline)     | an error in the first version                         |
-| bash: `nullglob`                            | planned, as a `shopt` name                            |
-| zsh: `setopt null_glob`                     | planned, as a `shopt` name                            |
+| bash: `nullglob`                            | planned, as a `shopt` name; `(N)` till then           |
+| zsh: `setopt null_glob`                     | planned, as a `shopt` name; `(N)` till then           |
 | xoxo as a login shell                       | not recommended; set the terminal's command to `xoxo` |
 
 ## Neither bash nor zsh

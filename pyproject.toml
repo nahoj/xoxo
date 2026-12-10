@@ -16,6 +16,7 @@ dependencies = [
     "wcmatch>=13.0,<14",
     "pygments>=2",
     "pygls>=3.0.0,<4",
+    "natsort>=8,<9",
 ]
 
 [project.scripts]
