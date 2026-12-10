@@ -133,23 +133,44 @@ uv tool install --managed-python -e .
 
 You can now run: `xoxo`.
 
-To use it as a terminal's shell, set the terminal emulator's command to `xoxo`.
-
-Libraries for imports at the prompt: [docs/config.md](https://nahoj.github.io/xoxo/config.html).
-
 > ℹ️ You can install xoxo with any Python package installer, such as `pipx install -e .`. However, pip/pipx rely on the system Python, so a distribution upgrade that replaces the installed Python can break your xoxo install. If you use xoxo as your main shell, using uv with `--managed-python` or mise with `[python=3.14]` is safer.
 
-> ⚠️ Using xoxo as system login shell is not supported.
+#### Using xoxo as primary shell
+
+> ⚠️ Using xoxo as a **system login** shell is untested and not supported. However, you can:
+
+- Configure any terminal-emulator app to run xoxo.
+- Set your SSH client to run xoxo installed on a remote host (via the host's login shell):
+  ```ssh-config
+  Host xoxo.powered.host
+      RemoteCommand /home/me/.local/bin/xoxo
+      RequestTTY yes
+  ```
+- On a physical terminal / TTY, log in and run `xoxo`.
+
+#### Using Python libraries in xoxo
+
+See [docs/config.md#libraries-at-the-prompt](https://nahoj.github.io/xoxo/config.html#libraries-at-the-prompt).
 
 > ℹ️ xoxo brings its own xonsh (`xonsh==0.25.*`): do not install it into an existing xonsh environment; the two coexist, and xoxo does not read xonsh's rc files.)
 
 #### CLI usage
 
-    xoxo -c 'ls -la | grep py'     # one command line, then exit
-    xoxo script.xo arg1 arg2       # a script
-    echo 'echo hi' | xoxo          # a script on standard input
-    xoxo --complete 'git ch'       # the completions of a text, as JSON
+```shell
+xoxo -c 'ls -la | grep py'     # one command line, then exit
+xoxo script.xo arg1 arg2       # a script
+echo 'echo hi' | xoxo          # a script on standard input
+xoxo --complete 'git ch'       # the completions of a text, as JSON
+```
 
 #### Editors
 
 See [docs/editors/](https://nahoj.github.io/xoxo/#in-your-editor) for instructions to add support for xoxo in your IDE.
+
+#### Upgrade
+
+- Installed with `uv` → `uv tool update [xoxo|--all]`
+- Installed with `mise` → ⚠️ `mise up` doesn't update a tool installed with `pipx:git+...`, so you have to run the install command again to upgrade:
+  ```shell
+  mise install -f 'pipx:git+https://github.com/nahoj/xoxo.git[python=3.14]'
+  ```
