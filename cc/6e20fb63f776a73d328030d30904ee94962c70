@@ -1,0 +1,33 @@
+docs/differences_from_bash.md
+  s_31d3f37f42c2fa::t_bcbfb26c87996f 33
+docs/language_reference.md
+  s_31d3f37f42c2fa::t_8523671a233e7f 483
+project/architecture/decisions.md
+  s_31d3f37f42c2fa::t_212ed930fe914a 243,245
+project/backlog/agent-proposed.md
+  s_31d3f37f42c2fa::t_899a5a9cedf9dc 10,12-13
+src/xoxo/completion/analyze_u.py
+  s_31d3f37f42c2fa::t_ea017519f10081 36,169
+src/xoxo/runtime/expand.py
+  s_31d3f37f42c2fa::t_d213c8138dd429 232-234
+tests/completion/test_carapace.py
+  s_31d3f37f42c2fa::t_366c85fa176152 103-104
+tests/runtime/test_glob_qualifiers.py
+  s_31d3f37f42c2fa::t_3c83d5e63cb4c0 49,64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cc6e20fb63f776a73d328030d30904ee94962c70",
+  "prompts": {},
+  "sessions": {
+    "s_31d3f37f42c2fa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2c341385-8d0a-4bcc-b49f-0cc99a6424ce",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
