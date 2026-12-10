@@ -1,0 +1,21 @@
+docs/index.md
+  s_37018d0fb66770::t_4016768ab1b8d6 37-43
+docs/technical/glossary.md
+  s_37018d0fb66770::t_8705b6ccb514dd 107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7faa28571163d9ea78c3c869adf1662b7701362e",
+  "prompts": {},
+  "sessions": {
+    "s_37018d0fb66770": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39dade43-6f23-4d2a-82e1-385c53e07bda",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
