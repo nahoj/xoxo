@@ -100,8 +100,8 @@ def test_a_fast_answer(fake: Path) -> None:
 
 
 def test_the_words_are_passed_decoded(fake: Path) -> None:
-    result = ask("argv a 'b c' d\\ e fg¦")
-    assert [c.name for c in result.candidates] == ["a", "b c", "d e", "fg"]
+    result = ask("argv a 'b c' d\\ e *(.N) fg¦")
+    assert [c.name for c in result.candidates] == ["a", "b c", "d e", "*(.N)", "fg"]
 
 
 def test_an_opt_value_comes_back_as_a_whole_word(fake: Path) -> None:

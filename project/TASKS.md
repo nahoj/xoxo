@@ -6,7 +6,6 @@ Citations: `ARCHITECTURE.md` is cited by its heading ("ARCHITECTURE.md, Latency 
 
 ## State
 
-T36 closed (`@name` in words, lone `$x`/`@x` at the prompt, two-way hints, decisions pruned, function-alias streams, `L1 & L2`, `<(L)`), except T36.11, kept for the PO's choice. Its texts: `git show 08e5334:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -26,15 +25,3 @@ T36 closed (`@name` in words, lone `$x`/`@x` at the prompt, two-way hints, decis
 - **Parallel tests.** Parametrize ids must not depend on the hash seed (no `repr` of a set: sort it), or xdist's workers collect different tests. A test that fails only under `-n` is fixed; if it cannot be, pin it with `@pytest.mark.xdist_group("name")` and write the reason next to it (the config would need `--dist loadgroup`).
 - **Flaky tests.** A fix for a flaky row is checked by running that row (or its file) in a loop under load, for example `for i in $(seq 20); do uv run tools/test.py -n auto tests/…::row || break; done` with a full `tools/test.py -n auto` started beside it. Repeated full runs on a quiet machine are not an exit criterion: M19's sixteen found nothing, while M18's failure showed only under a load of 16–18 (PO, 2026-11-22). Otherwise one full run, plus the warnings summary check, is enough.
 - **Tests first-class.** Table-driven, one row per behavior (`.xo` case files and tables: `tests/xocases.py`, `project/skills/xoxo-testing`). No test may touch the user's xonsh or xoxo configuration: the autouse session fixture `isolated_home` sets `HOME`, `XONSH_*` and `XDG_*` to a temp dir for every test and every process a test starts, and a session check fails the run if the real home's xoxo directories changed.
-
-## Next
-
-### [x] T37 zsh's glob qualifiers
-
-- **Concern**: a `(…)` glued to the end of a U word (a g-string's content included) holds glob qualifiers, as in zsh: `ls *(.)`, `rm -r build*(/N)`, `echo **/*.log(.n)`. Today it is the error "`(` inside a word", so no working line changes meaning. PO's choices, 2026-12-10:
-  - the qualifier makes the word a glob even with no glob character (zsh): `f(N)` is `f` if it exists, nothing otherwise. Substituted values stay literal, as in any glob.
-  - the set: `N` (no match gives nothing, whatever `failglob`), `D` (`dotglob` for this pattern), `.` regular files, `/` directories, `@` symbolic links, `*` executable regular files, `F` non-empty directories, `^` negates the qualifiers after it, `n` numeric sort (`f2` before `f10`): `natsort.natsorted` with its default algorithm, on the list already in code-point order so that ties (`a01`, `a1`) keep it; not `os_sorted` (locale, case and platform dependent). natsort becomes a dependency (`pyproject.toml`, ARCHITECTURE.md's list), imported on the first `n`. It differs from zsh's `(n)` on leading zeros (`a1b` before `a01c`): a row of `differences_from_bash.md`, `-` the tests after it follow links. Letters combine as in zsh (and). The file tests are zsh's: on the file itself, so a link is only `@`; after `-`, on its target, and a broken link fails `.`, `/`, `F`, `*` and passes `@` (`*(-@)`: the broken links). `-` is independent of `**`/`***`, which decide where the walk descends.
-  - any other qualifier is an error that names it. A `|` inside is "not implemented yet": zsh's `*.(py|md)` is for later. No `o`/`O`, no `[a,b]`, no `e:…:` or `+func`.
-- **Work**: a scanner frame for the qualifier list (its `[`, `,` are no brackets nor braces), highlighting, the parts and lowering, filtering and sorting after wcmatch in `runtime/expand.py`. With braces, every alternative gets the qualifier (`*.{py,md}(N)`). In command position it is an error, as a glob is.
-- **Docs**: language_reference (the `(` rule, Expansion step 4), the tour's Globs, `differences_from_bash.md` (zsh rows; `(N)` beside the planned `nullglob`), `differences_from_xonsh.toml` then `tools/gen_docs.py`.
-- **Exit**: case-file rows for each qualifier, a combination, `^`, `-` with a broken link and with `***`, `n` with leading zeros, braces, g-strings, a value that is not globbed, and the errors; `-m perf` (scanner).

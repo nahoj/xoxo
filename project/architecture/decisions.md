@@ -240,8 +240,6 @@ Options: bash's stream (a FIFO fed by a thread from a background `L`: concurrent
 
 Options: `.attr`, `[…]` and a second call after the name (`@x.y`): an error whose hint gives `@(…)`; bare text read as literal when it cannot be a name: refused, a word must not change meaning with its last character. By: the PO.
 
-## 199. Glob qualifiers
+## 199. The glob qualifier `n` is natsort's order
 
-A `(…)` glued to the end of a word is a list of zsh's qualifiers `N D . / @ * F ^ - n` (language reference, Expansion, step 4). It makes the word a glob, and a letter outside the set is an error that names it, so no `(…)` that worked changes meaning. `^` and `-` toggle, as in zsh. `n` is `natsort`'s default order on the code-point order (a new dependency, imported on the first `n`), whose leading zeros differ from zsh's.
-
-Options: `os_sorted` (locale, case and platform dependent: refused); `*.(py|md)`, `o`/`O`, `[a,b]`, `e:…:`, `+func` (not done yet: the first is an error "not implemented yet", the others "not a glob qualifier"). By: the PO.
+`n` sorts with `natsort.natsorted`'s default algorithm, on the matches in code-point order. Options: `os_sorted` (locale, case and platform dependent); zsh's own order (leading zeros differ). By: the PO.

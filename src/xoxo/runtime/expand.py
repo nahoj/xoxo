@@ -229,12 +229,9 @@ def _expand_one(
     whether a miss is no error (`N`). With ``pattern`` every alternative is globbed, a
     URL included; so is one that ends in glob qualifiers."""
     qualifiers = None
-    if parts and parts[-1][0] == "qual":
-        if glob:
-            qualifiers = _parse_qualifiers(str(parts[-1][1]))
-            parts = parts[:-1]
-        else:  # not globbed: the parentheses are text
-            parts = [*parts[:-1], ("lit", f"({parts[-1][1]})")]
+    if parts and parts[-1][0] == "qual":  # never with ``glob=False`` (the parser)
+        qualifiers = _parse_qualifiers(str(parts[-1][1]))
+        parts = parts[:-1]
     parts = _tilde(parts, env)
     # Each alternative is its text and the pieces of its glob pattern: (bare?, text);
     # what is not bare is escaped, but only when there is a glob (wcmatch is lazy).

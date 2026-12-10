@@ -33,7 +33,7 @@ _PARTS = frozenset(
 _SUBSTITUTIONS = frozenset(
     {
         Tok.VAR, Tok.VAR_BRACED, Tok.VAR_DEFAULT, Tok.STATUS, Tok.SUBST_OPEN,
-        Tok.CSUBST_OPEN, Tok.PSUBST_OPEN, Tok.PROC_OPEN, Tok.GLOB_QUAL,
+        Tok.CSUBST_OPEN, Tok.PSUBST_OPEN, Tok.PROC_OPEN,
     }
 )  # fmt: skip
 
@@ -166,7 +166,7 @@ def decode(text: str, tokens: list[Token]) -> str | None:
             parts.append("" if token.value == "\n" else str(token.value))
         elif kind in (Tok.W_SQ, Tok.W_TSQ):
             parts.append(_inside_single_quotes(text, token))
-        elif kind in (Tok.W_TEXT, Tok.DQ_TEXT) or (
+        elif kind in (Tok.W_TEXT, Tok.DQ_TEXT, Tok.GLOB_QUAL) or (
             kind is Tok.CONT and token.end - token.start == 1
         ):
             parts.append(text[token.start : token.end])

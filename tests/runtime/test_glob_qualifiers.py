@@ -46,7 +46,7 @@ ROWS: list[tuple[list[Part], list[str]]] = [
     ([bare("*"), q("^^.")], ["a01", "a1", "f1", "f10", "f2"]),
     ([bare("*"), q("^@/")], ["a01", "a1", "f1", "f10", "f2"]),  # each is negated
     ([bare("*"), q("^@^/")], ["d", "e"]),  # `^` toggles
-    ([bare("*"), q("./")], []),  # and, never or
+    ([bare("*"), q("./N")], []),  # and, never or
     # `-`: on the target; a broken link fails the kinds, passes `@`
     ([bare("*"), q("-.")], ["a01", "a1", "f1", "f10", "f2", "l"]),
     ([bare("*"), q("-/")], ["d", "e", "ld"]),
@@ -61,7 +61,7 @@ ROWS: list[tuple[list[Part], list[str]]] = [
     ([bare("f*"), q("n.")], ["f1", "f2", "f10"]),
     # a qualifier is a glob with no glob character; a value stays literal
     ([bare("f1"), q(".")], ["f1"]),
-    ([bare("f1"), q("/")], []),
+    ([bare("f1"), q("/N")], []),
     ([lit("f*"), q("N")], []),
     ([("env", "G"), q(".")], ["f1"]),
     ([bare("***/x"), q("-.")], ["e/x", "ld/x"]),
@@ -75,8 +75,6 @@ ROWS: list[tuple[list[Part], list[str]]] = [
     ids=[f"{p!r:.50}" for p, _ in ROWS],
 )
 def test_qualifiers(tree: Path, parts: list[Part], expected: list[str]) -> None:
-    if not expected:  # a miss gives nothing
-        parts = [*parts[:-1], q(str(parts[-1][1]) + "N")]
     assert expand_word(parts, Env(G="f1")) == expected
 
 
@@ -103,10 +101,6 @@ def test_a_pattern_is_filtered(tree: Path) -> None:
     result = expand_word([bare("*"), q("/")], ENV, pattern=True)
     assert result == ["d", "e"]
     assert expand_word([bare("zz"), q(".")], ENV, pattern=True) == []
-
-
-def test_without_glob_the_parentheses_are_text(tree: Path) -> None:
-    assert expand_word([bare("a"), q("N")], ENV, glob=False) == ["a(N)"]
 
 
 def test_nocase_applies(tree: Path) -> None:

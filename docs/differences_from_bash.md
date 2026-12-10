@@ -30,7 +30,7 @@ zsh's glob qualifiers, a `(…)` at the end of a word, work with these letters: 
 
 - `ls *(.)`, `f(N)`
   - bash: `*(…)` is an extended glob (`extglob`), which xoxo does not have
-  - xoxo: as zsh; the word is a glob even without a glob character; any other qualifier is an error (no `o`/`O`, `[a,b]`, `e:…:`, `+func`), and `*.(py|md)` is "not implemented yet"
+  - xoxo: as zsh; the word is a glob even without a glob character; any other qualifier is an error (no `o`/`O`, `[a,b]`, `e:…:`, `+func`)
   - `n` is `natsort`'s order: it differs from zsh's on leading zeros (`a1b` before `a01c`)
 
 ## Control flow, variables, arithmetic, strings
