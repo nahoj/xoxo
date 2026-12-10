@@ -34,3 +34,10 @@ xoxo ships with a language server, [xoxo-lsp](xoxo-lsp.md). Read how you can add
 
 - [Architecture](technical/architecture.md)
 - [Glossary](technical/glossary.md): the words xoxo's docs, code and tests use.
+
+#### Code and Tests to Read
+
+- [`runtime/semantics.py`](../src/xoxo/runtime/semantics.py): what each form does, in plain Python.
+- [`tests/cases/`](../tests/cases/): xoxo text with its output, exit status or Python lowering (format: [`tests/xocases.py`](../tests/xocases.py)).
+- [`compiler/lower_u.py`](../src/xoxo/compiler/lower_u.py): how U statements become Python.
+- [`compiler/abi.py`](../src/xoxo/compiler/abi.py): the names that generated code calls.
