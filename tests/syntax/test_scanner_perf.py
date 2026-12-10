@@ -1,6 +1,6 @@
-"""Scan speed (ARCHITECTURE.md, Latency budgets). Run with `pytest -m perf`.
+"""Scan speed (architecture.md, Latency budgets). Run with `pytest -m perf`.
 
-Budgets (ARCHITECTURE.md, Latency budgets): a full scan of 2 kB is a guard at 3 ms p99; after a one-character
+Budgets (architecture.md, Latency budgets): a full scan of 2 kB is a guard at 3 ms p99; after a one-character
 edit on the last line of 10 kB, a cached scan costs at most 1 ms p99. The thresholds
 here are three times the budgets, to absorb slower CI machines (study §4.8).
 """

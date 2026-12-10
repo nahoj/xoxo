@@ -2,7 +2,7 @@
 
 2026-11-20. Question (PO): do the differences OSH assumes with respect to bash help to steer xoxo's choices, and do some of xoxo's architecture choices already match them?
 
-Sources: Oils `doc/known-differences.md` and the `strict:all` option group (14 options). Companions: `2026-11-16_oils-runtime-study.md` (Oils as a runtime; YSH vs xoxo), `docs/differences_from_bash.md` (the user's view).
+Sources: Oils `doc/known-differences.md` and the `strict:all` option group (14 options). Companions: `2026-11-16_oils-runtime-study.md` (Oils as a runtime; YSH vs xoxo), `../../docs/differences_from_bash_and_zsh.md` (the user's view).
 
 Every xoxo behaviour below marked "checked" was run with `xoxo -c` today; what is not marked "checked" comes from the spec or the architecture and was not run.
 

@@ -147,7 +147,7 @@ Folded in: §5.2 (`wcmatch` in `runtime.expand` only, lazily; `runtime.xonsh_ali
 
 ## 5. Decisions for §17
 
-Rows 135–140 in `project/architecture/decisions.md`.
+Rows 135–140 in `../decisions.md`.
 
 
 ## 6. Safe to build before the PO answers

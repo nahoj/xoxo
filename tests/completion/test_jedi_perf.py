@@ -1,4 +1,4 @@
-"""F4 (ARCHITECTURE.md, Latency budgets): jedi inference, warm and the first Tab after the warm-up. Run with
+"""F4 (architecture.md, Latency budgets): jedi inference, warm and the first Tab after the warm-up. Run with
 `pytest -m perf`. Thresholds are three times the budgets (p95 150 ms, first Tab 300 ms)."""
 
 import json

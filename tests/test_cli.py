@@ -145,7 +145,7 @@ def test_runtime_names_are_importable_from_the_package() -> None:
 def test_the_repl_catches_sigint_between_start_session_and_the_rc(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """T29.6 (ARCHITECTURE.md, Threads, Signals): `SIG_DFL` while xonsh loads,
+    """T29.6 (architecture.md, Threads, Signals): `SIG_DFL` while xonsh loads,
     Python's handler for the rc file. The entry module's `SIG_DFL` is set here."""
     from xoxo import cli
     from xoxo.interpreter import startup

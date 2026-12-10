@@ -230,7 +230,7 @@ Commands that are built into bash that xoxo runs from the `$PATH` (unless they a
 
 ## Bash builtins absent from xoxo
 
-See `differences_from_bash.md` for details.
+See `differences_from_bash_and_zsh.md` for details.
 
 - `.` - use `source FILE`.
 - `:` - use `true` (`/usr/bin/true`)

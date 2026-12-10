@@ -229,7 +229,7 @@ ${OPUS_COMMON}${goalText()}
 What to write: ${what}
 Read project/TASKS.md (format and depth: Concern, Do, Done, Files; the conventions),
 project/STATUS.md, the docs and decisions the work touches (search
-project/architecture/decisions.md for the construct or module first), and the code. Probe today's
+project/decisions.md for the construct or module first), and the code. Probe today's
 behaviour (\`uv run xoxo -c …\`, \`--dump tokens\`).
 - A design: examples; each question with options, consequences and your choice
   (closest to Python, then xonsh, unless the shell side argues otherwise); the choices

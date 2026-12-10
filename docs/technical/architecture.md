@@ -1,6 +1,6 @@
 # xoxo architecture
 
-What spans modules: the principles, the data flow, the processes and threads, the rules several modules must keep, the seam to xonsh, the latency budgets, the risks and the experiments. Nothing else lives here: what xoxo does is in `docs/`, exact behaviour is in the tests, how a module works is in its docstring, why a choice was made is in `architecture/decisions.md`, what comes next is in `TASKS.md` (AGENTS.md, "Where each kind of fact lives"). The module layout is the tree under `src/xoxo/`: each package and module opens with a docstring that says what it is for.
+What spans modules: the principles, the data flow, the processes and threads, the rules several modules must keep, the seam to xonsh, the latency budgets, the risks and the experiments. Nothing else lives here: what xoxo does is in `..`, exact behaviour is in the tests, how a module works is in its docstring, why a choice was made is in `decisions.md`, what comes next is in `TASKS.md` (AGENTS.md, "Where each kind of fact lives"). The module layout is the tree under `src/xoxo/`: each package and module opens with a docstring that says what it is for.
 
 Sections are cited by their heading, not by a number: "ARCHITECTURE.md, Latency budgets". Experiment and budget ids (E1…E10, F1…F8, L1, L1b, L1c, L2) are stable.
 
@@ -48,7 +48,7 @@ text before cursor ──▶ scanner (same code, stops at cursor) ──▶ fram
    runs in ptk's completion thread; external providers have a hard timeout
 ```
 
-The scanner's contract for its three other consumers: it never raises (an unexpected character is an `ERROR` token plus a `Diagnostic`), and `scan(text, stop=n)` is `scan(text)` as far as `n`, except for the one declared look-ahead (a hypothesis test, `tests/syntax/test_rule1.py`). A prefix is not a whole text: where a rule looks at the next character, an unknown next character keeps the reading that more typing can still extend. `ScanCache` resumes a scan at the last checkpoint (a line start between statements) before the first changed character; the REPL's lexer and completion share one cache, which holds one snapshot replaced whole, so two threads can use it at once and the last writer wins.
+The scanner's contract for its three other consumers: it never raises (an unexpected character is an `ERROR` token plus a `Diagnostic`), and `scan(text, stop=n)` is `scan(text)` as far as `n`, except for the one declared look-ahead (a hypothesis test, `../../tests/syntax/test_rule1.py`). A prefix is not a whole text: where a rule looks at the next character, an unknown next character keeps the reading that more typing can still extend. `ScanCache` resumes a scan at the last checkpoint (a line start between statements) before the first changed character; the REPL's lexer and completion share one cache, which holds one snapshot replaced whole, so two threads can use it at once and the last writer wins.
 
 Source positions: every Python node of a P region is remapped to the xoxo source (`compiler.posmap`, columns in UTF-8 bytes, E5); inputs are registered in `linecache` and in the compiler's registry of xoxo sources; `interpreter.errors` draws carets from `co_positions()` through the one renderer `syntax.diagnostics.location_lines`. A new place that reports an error uses them, not its own arithmetic.
 
@@ -60,7 +60,7 @@ cli ──▶ repl ──▶ interpreter ──▶ compiler ──▶ syntax
  └──▶ interpreter     └─────▶ runtime ──▶ (stdlib)    runtime.xonsh_backend ──▶ xonsh
 ```
 
-`lsp` sits beside `repl`: it imports `syntax`, `compiler`, `completion` and little of `runtime`, never `interpreter`, `repl`, xonsh or prompt_toolkit. The rules (who may import whom, which module may import xonsh, prompt_toolkit, jedi, pygls, bracex, wcmatch, natsort) are the table at the top of `tests/test_layers.py`, which parses every module's imports and fails on a violation. `tools/test.py` runs it first. When a change does not fit the layers, restructure; do not add an exception without a decision.
+`lsp` sits beside `repl`: it imports `syntax`, `compiler`, `completion` and little of `runtime`, never `interpreter`, `repl`, xonsh or prompt_toolkit. The rules (who may import whom, which module may import xonsh, prompt_toolkit, jedi, pygls, bracex, wcmatch, natsort) are the table at the top of `../../tests/test_layers.py`, which parses every module's imports and fails on a violation. `tools/test.py` runs it first. When a change does not fit the layers, restructure; do not add an exception without a decision.
 
 Laziness is part of the rules: `import xoxo` loads nothing more; nothing of completion (and not jedi) is imported before the first prompt (F5); `bracex`, `wcmatch` and `natsort` are imported on first use.
 
@@ -128,36 +128,36 @@ Signals: SIGINT is at its default action until the session exists (a lost ^C bef
 - "Not found" is decided before `run_subproc`, with `xonsh.procs.executables.locate_executable` (the function xonsh launches with, not the commands cache, so the two cannot disagree).
 - xonsh reaps the last process of a pipeline of two or more commands twice, so under load its status could read 0: `runtime.xonsh_jobtable.install_locked_waitpid` wraps `proc_untraced_waitpid` (T12.0a).
 - The builtins xoxo defines or wraps are in two places (decision 115): those written over xonsh's tables (`cd`, `jobs`, `fg`, `bg`, `command`) in `runtime.xonsh_builtins`, with their pure rules in `runtime.jobs` and `runtime.command_builtin`; those written over the interpreter (`alias`, `unalias`, `help`, `set`, `shopt`, `source`, `source-xoxo`) in the package `interpreter.builtins`, which `interpreter.startup` alone imports.
-- `tests/backend/test_xonsh_compat.py` fails loudly when anything xoxo relies on in xonsh changes: its version, the `run_subproc` signature, `CommandPipeline.end/proc/pipestatus/returncode`, `locate_executable`, `print_one_job`, `get_jobs`/`get_tasks`, `hup_all_jobs`, each redirect tuple form, `XSH.exit`, `DIRSTACK`, the private `_setup_controlling_terminal` and `ignore_sigtstp`, `commands_cache.all_commands`, and the uncaptured last command inheriting fd 1. The xonsh pin (`xonsh==0.25.*`) moves only with a passing compat file.
+- `../../tests/backend/test_xonsh_compat.py` fails loudly when anything xoxo relies on in xonsh changes: its version, the `run_subproc` signature, `CommandPipeline.end/proc/pipestatus/returncode`, `locate_executable`, `print_one_job`, `get_jobs`/`get_tasks`, `hup_all_jobs`, each redirect tuple form, `XSH.exit`, `DIRSTACK`, the private `_setup_controlling_terminal` and `ignore_sigtstp`, `commands_cache.all_commands`, and the uncaptured last command inheriting fd 1. The xonsh pin (`xonsh==0.25.*`) moves only with a passing compat file.
 
 A second backend (a pure-Python runtime on `os.posix_spawn`, with Oils' `core/process.py` as the reference) is a possibility, not a plan (PO, 2026-11-17): nothing is deferred to it. A feature xonsh's runtime cannot carry is done on xonsh or left out.
 
 ## Latency budgets
 
-The budgets are rules; each has a test, which is where the numbers and the measurements live (`-m perf`, serial; thresholds at 3 times the budget in CI). A change that touches a budgeted path runs `-m perf` before its commit (`TASKS.md`, Conventions).
+The budgets are rules; each has a test, which is where the numbers and the measurements live (`-m perf`, serial; thresholds at 3 times the budget in CI). A change that touches a budgeted path runs `-m perf` before its commit (`../../project/TASKS.md`, Conventions).
 
-- **F1** `analyze` per keystroke: at most 1 ms p99 after a one-character edit, whatever the buffer size (resumed scan); cold on a 300-character statement; a full scan of 2 kB at most 3 ms p99. `tests/completion/test_analyze_perf.py`, `tests/syntax/test_scanner_perf.py`.
-- **F2** in-process completion kinds (commands, paths up to 1k entries, env, Python static): p95 at most 30 ms warm. `tests/completion/test_perf.py`. The cost grows with the candidate count; a command name with an empty or one-letter prefix is the one that comes near (Risks, 6).
-- **F3** external provider (carapace): p95 at most 100 ms warm; hard timeout 2 s with a marker. `tests/completion/test_perf.py`.
-- **F4** jedi inference: p95 at most 150 ms warm per shape, the first Tab after the warm-up at most 300 ms, hard timeout `config.completion_timeout` with a marker. `tests/completion/test_jedi_perf.py`.
-- **F5** start-up: nothing of completion imported before the first prompt; the first Tab at most 200 ms. `tests/completion/test_perf.py` and an import-time check.
+- **F1** `analyze` per keystroke: at most 1 ms p99 after a one-character edit, whatever the buffer size (resumed scan); cold on a 300-character statement; a full scan of 2 kB at most 3 ms p99. `../../tests/completion/test_analyze_perf.py`, `tests/syntax/test_scanner_perf.py`.
+- **F2** in-process completion kinds (commands, paths up to 1k entries, env, Python static): p95 at most 30 ms warm. `../../tests/completion/test_perf.py`. The cost grows with the candidate count; a command name with an empty or one-letter prefix is the one that comes near (Risks, 6).
+- **F3** external provider (carapace): p95 at most 100 ms warm; hard timeout 2 s with a marker. `../../tests/completion/test_perf.py`.
+- **F4** jedi inference: p95 at most 150 ms warm per shape, the first Tab after the warm-up at most 300 ms, hard timeout `config.completion_timeout` with a marker. `../../tests/completion/test_jedi_perf.py`.
+- **F5** start-up: nothing of completion imported before the first prompt; the first Tab at most 200 ms. `../../tests/completion/test_perf.py` and an import-time check.
 - **F6** typing is never blocked: completion is off the UI thread and no key is lost while the warm-up runs. A REPL row with ptk pipe input and a slow fake provider.
-- **F7** no wasted work: only the routed provider runs. `tests/completion/test_routes.py`.
-- **F8** highlighting: a keystroke at the end of a 10 kB buffer at most 2 ms p99 (shared-cache scan plus the fragments of the visible lines); a 300-character statement from scratch at most 1 ms p99; a keystroke in one 10 kB statement at most 20 ms p99. The lexer reads only the statements around the visible window, so the cost is per statement, not per buffer. `tests/repl/test_lexer_perf.py`.
-- **L1, L1b** semantic tokens in the server: a one-character edit at the end of a 10 kB document at most 20 ms p95 (L1); a new 10 kB document at most 40 ms p95 (L1b). `tests/lsp/test_lsp_perf.py`.
-- **L1c** semantic tokens of a range in the server: lines 400–460 of a 50 kB document after a one-character edit at its end, at most 20 ms p95. `tests/lsp/test_lsp_perf.py`.
-- **L2** completion in the server: in-process kinds with the cursor at the end of a 10 kB document, p95 at most 30 ms. `tests/lsp/test_lsp_perf.py`.
-- **L3** hover in the server: in a 10 kB file, warm, p95 at most 150 ms. `tests/lsp/test_lsp_perf.py`.
+- **F7** no wasted work: only the routed provider runs. `../../tests/completion/test_routes.py`.
+- **F8** highlighting: a keystroke at the end of a 10 kB buffer at most 2 ms p99 (shared-cache scan plus the fragments of the visible lines); a 300-character statement from scratch at most 1 ms p99; a keystroke in one 10 kB statement at most 20 ms p99. The lexer reads only the statements around the visible window, so the cost is per statement, not per buffer. `../../tests/repl/test_lexer_perf.py`.
+- **L1, L1b** semantic tokens in the server: a one-character edit at the end of a 10 kB document at most 20 ms p95 (L1); a new 10 kB document at most 40 ms p95 (L1b). `../../tests/lsp/test_lsp_perf.py`.
+- **L1c** semantic tokens of a range in the server: lines 400–460 of a 50 kB document after a one-character edit at its end, at most 20 ms p95. `../../tests/lsp/test_lsp_perf.py`.
+- **L2** completion in the server: in-process kinds with the cursor at the end of a 10 kB document, p95 at most 30 ms. `../../tests/lsp/test_lsp_perf.py`.
+- **L3** hover in the server: in a 10 kB file, warm, p95 at most 150 ms. `../../tests/lsp/test_lsp_perf.py`.
 
 The routing is by the shape of the text, never by time, so a set of candidates never depends on how fast a provider was.
 
 ## Tooling
 
 - uv drives everything (Python, the venv, the tools); hatchling builds; the supported Pythons are decision 6, and mypy's `python_version` and ruff's `target-version` are the lowest, so a newer API is flagged unless guarded.
-- Dependencies: `xonsh==0.25.*`, `prompt_toolkit`, `jedi`, `bracex`, `wcmatch`, `natsort`, `pygls`; dev groups in `pyproject.toml` (PEP 735). The commands, the checks before a commit and the CI steps are `TASKS.md` Conventions and `.github/workflows/test.yml`.
+- Dependencies: `xonsh==0.25.*`, `prompt_toolkit`, `jedi`, `bracex`, `wcmatch`, `natsort`, `pygls`; dev groups in `../../pyproject.toml` (PEP 735). The commands, the checks before a commit and the CI steps are `TASKS.md` Conventions and `.github/workflows/test.yml`.
 - The entry points are `xoxo` (`xoxo.__main__:run`, whose first line sets SIGINT's default action) and `xoxo-lsp`. Debug views: `xoxo --complete TEXT`, `xoxo --dump {tokens,ast,python}`.
 - pre-commit runs ruff, ruff format and mypy through `uv run --frozen`, so the hook, CI and `uv run` agree.
-- The documentation's generated files come from `docs/differences_from_xonsh.toml` through `tools/gen_docs.py`; `tests/test_docs.py` fails when they differ from their source.
+- The documentation's generated files come from `../differences_from_xonsh.toml` through `tools/gen_docs.py`; `tests/test_docs.py` fails when they differ from their source.
 
 ## Experiments
 
@@ -184,6 +184,6 @@ No key assumption failed. E3 was dropped.
 5. **Redirections on xonsh.** `2>&1` and `1>&2` order differs from bash (decision 28); a few bash-valid forms are errors (decision 46). Both are rare spellings.
 6. **Completion cost grows with the candidate count.** Streaming items to ptk is the remedy if the budget is exceeded.
 7. **xonsh state read from threads** (Processes and threads): the commands cache is serialized by xoxo, the detyped environment copy is read-only off the main thread.
-8. **jedi.** Its latency varies by module (a first `pathlib` parse took 1.3 s) and it cannot be cancelled; the timeout marker and the warm-up bound what the user sees. Its safe mode still runs user code through live objects (the shadow's P2 rule, in `completion/shadow.py` and `providers/jedi.py`): no object of the session may reach it, and a change that hands jedi the namespace must pass the P2 trap tests first. It adds about 56 MB and shares the GIL and the collector with the prompt. jedi's import function is wrapped: an upgrade that renames it is caught by a compat row (`tests/completion/test_jedi_compat.py`), not by a user.
+8. **jedi.** Its latency varies by module (a first `pathlib` parse took 1.3 s) and it cannot be cancelled; the timeout marker and the warm-up bound what the user sees. Its safe mode still runs user code through live objects (the shadow's P2 rule, in `completion/shadow.py` and `providers/jedi.py`): no object of the session may reach it, and a change that hands jedi the namespace must pass the P2 trap tests first. It adds about 56 MB and shares the GIL and the collector with the prompt. jedi's import function is wrapped: an upgrade that renames it is caught by a compat row (`../../tests/completion/test_jedi_compat.py`), not by a user.
 9. **Highlighting on every keystroke.** The first per-keystroke cost of the shell: F8 guards it; a scanner change that slows full scans shows there first. Its cost is per statement: one very long statement (a pasted literal) is scanned and read once per keystroke, about 15 ms at 10 kB.
-10. **Rewritten indentation.** Python reads a one-line nested block as several lines indented with spaces the user never typed (`syntax/nesting.py`), so a block indented with tabs under a nested header is Python's `TabError`, and a future Python message that quotes the rewritten columns would read oddly. The collapse property (`tests/compiler/test_nested.py`) guards the equivalence with indented Python.
+10. **Rewritten indentation.** Python reads a one-line nested block as several lines indented with spaces the user never typed (`syntax/nesting.py`), so a block indented with tabs under a nested header is Python's `TabError`, and a future Python message that quotes the rewritten columns would read oddly. The collapse property (`../../tests/compiler/test_nested.py`) guards the equivalence with indented Python.

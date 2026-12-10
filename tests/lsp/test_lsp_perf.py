@@ -1,4 +1,4 @@
-"""Latency budgets L1, L1b, L1c, L2 and L3 (ARCHITECTURE.md, Latency budgets; tokens, completion, hover). Run with `pytest -m perf`.
+"""Latency budgets L1, L1b, L1c, L2 and L3 (architecture.md, Latency budgets; tokens, completion, hover). Run with `pytest -m perf`.
 
 Thresholds are three times the budgets (study §4.8)."""
 

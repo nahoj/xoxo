@@ -194,7 +194,7 @@ None. The server reads the language as `xoxo FILE` does and changes no rule; T20
 
 ## 5. Decisions for §17
 
-123 (the PO's) to 132, in `project/architecture/decisions.md`. Confirm: 124, 125, 127 (light).
+123 (the PO's) to 132, in `../decisions.md`. Confirm: 124, 125, 127 (light).
 
 
 ## 6. Safe to build before the PO answers

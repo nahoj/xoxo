@@ -10,11 +10,11 @@ Short paragraphs. A sentence of several clauses joined by `;` is a `-` list.
 
 One home per kind of fact. Do not copy a fact into a second place: point to its home. When two places disagree, neither wins by default: say so (in your report, or in `project/STATUS.md` during a run) and fix the wrong one once it is clear which. What one home does not want does not move to another: a text with no home is not written.
 
-- What xoxo does, as a user sees it: `docs/`. The words used everywhere: `docs/glossary.md`.
+- What xoxo does, as a user sees it: `docs/`. The words used everywhere: `docs/technical/glossary.md`.
 - Exact behaviour and edge cases: the tests. Tables of cases (source, expected output, status, Python lowering) are the readable layer; keep them readable.
 - How it is built: the code and its docstrings. A minor choice not worth a test or a decision gets a short comment where it is made.
-- Rules that span modules (threads, fds, the `Ops` interface, layering): `project/ARCHITECTURE.md`, kept short (under about 30k chars; cited by heading, not by number), or a test when the rule can be checked (`tests/test_layers.py` for imports).
-- What is not done (for now or for good), and why a choice was made when its reason and the options set aside (as in MADR) do not fit in a short comment where it is built or in its test: `project/architecture/decisions.md`. Not reasons for an entry: that the PO might want otherwise on review; giving agents a rule (that goes in `project/skills/` or memory). The model is entries 1–6: one choice, a few short lines. When a choice changes, its entry is rewritten or deleted, whichever reads best; numbers are not reused.
+- Rules that span modules (threads, fds, the `Ops` interface, layering): `docs/technical/architecture.md`, kept short (under about 30k chars; cited by heading, not by number), or a test when the rule can be checked (`tests/test_layers.py` for imports).
+- What is not done (for now or for good), and why a choice was made when its reason and the options set aside (as in MADR) do not fit in a short comment where it is built or in its test: `project/decisions.md`. Not reasons for an entry: that the PO might want otherwise on review; giving agents a rule (that goes in `project/skills/` or memory). The model is entries 1–6: one choice, a few short lines. When a choice changes, its entry is rewritten or deleted, whichever reads best; numbers are not reused.
 - What comes next: `project/TASKS.md`. A task's text is deleted once it is done, reviewed and fixed.
 - What is wished but not planned: `project/backlog/`: `nahoj.md` (the PO's) and `agent-proposed.md` (ideas, bugs and polish agents find). Each file's header says how it is kept.
 - How to work (testing, perf, review, hands-on): `project/skills/`. Skills never restate behaviour.

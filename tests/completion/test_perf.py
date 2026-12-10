@@ -1,4 +1,4 @@
-"""Latency budgets F2, F3 and F5 (ARCHITECTURE.md, Latency budgets). Run with `pytest -m perf`.
+"""Latency budgets F2, F3 and F5 (architecture.md, Latency budgets). Run with `pytest -m perf`.
 
 F6 (keys typed during a slow provider) is in ``tests/repl/test_completion.py`` and F7
 (only routed providers run) in ``tests/completion/test_routes.py``: they check

@@ -216,7 +216,7 @@ Options: a `config` switch now; a plugin interface now. Why: the PO wants it loa
 
 ## 185. A builtin's help is its section of the builtins page
 
-`help` shows a builtin's section of `docs/builtin_unix_commands.md`, then its parser's `format_help()`, else its docstring. Options: the parser's help, else the docstring (most of xoxo's builtins have none). Why: the page is the builtins' one home and has every builtin.
+`help` shows a builtin's section of `../docs/builtin_unix_commands.md`, then its parser's `format_help()`, else its docstring. Options: the parser's help, else the docstring (most of xoxo's builtins have none). Why: the page is the builtins' one home and has every builtin.
 
 ## 188. A failure raises where its `Result` is dropped
 

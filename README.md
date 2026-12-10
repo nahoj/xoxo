@@ -8,6 +8,8 @@ xoxo takes the aim of xonsh, the power and cleanliness of Python without a loss 
 
 ## What you can do with it
 
+Learn more in the [docs/](https://nahoj.github.io/xoxo/index.html): the language, the prompt, differences from bash and xonsh, etc.
+
 ```console
 $ ls -la | grep py              # Run a Unix command: pipes, quotes, $VAR, ~, globs
 -rw-rw-r--  1 nahoj nahoj   2247 Nov 23 21:08 pyproject.toml
@@ -104,7 +106,7 @@ uv run xoxo
 xoxo's recommended setup uses:
 
 - [Carapace](https://carapace.sh/) (completion of command arguments) + [fish](https://fishshell.com/#platform_tabs) (extends Carapace's command catalog)
-  - <sub>Yes, this is the second other shell that xoxo uses for what it's best at. And you haven't seen `source-foreign`.</sub>
+  - <sub>Yes, this is the second other shell that xoxo uses for what it does best. And you haven't seen `source-foreign`.</sub>
 - [Atuin](https://atuin.sh/) (command history that can share your history between xoxo and other shells)
 - [Starship](https://starship.rs/) (fancy prompt)
 
@@ -150,9 +152,4 @@ Libraries for imports at the prompt: [docs/config.md](https://nahoj.github.io/xo
 
 #### Editors
 
-See [docs/editors/](https://nahoj.github.io/xoxo/) for instructions to add support for xoxo in your IDE using xoxo's language server, [xoxo-lsp](https://nahoj.github.io/xoxo/xoxo-lsp.md).
-
-## Documentation
-
-- [docs/](https://nahoj.github.io/xoxo/index.md): the language, the prompt, differences from bash and xonsh, etc.
-- [project/ARCHITECTURE.md](project/ARCHITECTURE.md): technical design.
+See [docs/editors/](https://nahoj.github.io/xoxo/#in-your-editor) for instructions to add support for xoxo in your IDE.

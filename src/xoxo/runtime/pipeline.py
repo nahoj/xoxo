@@ -84,7 +84,7 @@ def _inherit(
 
     Descriptors 0-2 are the process's; the stage's are elsewhere (``Threaded.fds``),
     and a command follows them only when xonsh's predictor captures it. So each
-    command is given `/dev/fd/N` redirections (paths, not ints: ARCHITECTURE.md,
+    command is given `/dev/fd/N` redirections (paths, not ints: architecture.md,
     Experiments, E2): stdin for the first, stdout for the last, stderr for each whose
     stderr is not in the pipe; never for an fd that it redirects already (xonsh
     refuses two redirections of one fd).

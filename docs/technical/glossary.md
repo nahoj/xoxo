@@ -104,4 +104,4 @@ The words xoxo's docs, code and tests use, one meaning each. When a name in the 
 
 **Provider**: a source of completion candidates: paths, commands, carapace, Python names, jedi (`completion.providers`).
 
-**Golden table**: a test table of source text and the exact Python it lowers to (`tests/compiler/test_lowering.py`).
+**Golden table**: a test table of source text and the exact Python it lowers to (`../../tests/compiler/test_lowering.py`).
