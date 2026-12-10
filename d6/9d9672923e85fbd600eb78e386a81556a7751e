@@ -1,0 +1,41 @@
+project/STATUS.md
+  s_31d3f37f42c2fa::t_f8ed4be79fe42f 7
+  s_31d3f37f42c2fa::t_b0e5488755c0d3 3-6,8
+tests/runtime/test_glob_qualifiers.py
+  s_31d3f37f42c2fa::t_15f4c2d33b7d6d 49,64
+tests/completion/test_carapace.py
+  s_31d3f37f42c2fa::t_74513eecf5ce66 103-104
+src/xoxo/runtime/expand.py
+  s_31d3f37f42c2fa::t_8c43dfda7751ba 232
+  s_31d3f37f42c2fa::t_687e3c689622d2 233-234
+docs/differences_from_bash.md
+  s_31d3f37f42c2fa::t_6c3b0b6cd7f680 33
+project/architecture/decisions.md
+  s_31d3f37f42c2fa::t_6c3b0b6cd7f680 243,245
+project/backlog/agent-proposed.md
+  s_31d3f37f42c2fa::t_f0875a6d44fa90 13
+  s_31d3f37f42c2fa::t_6c3b0b6cd7f680 10,12
+project/TASKS.md
+  s_31d3f37f42c2fa::t_3a2b348489d3eb 9-11
+src/xoxo/completion/analyze_u.py
+  s_31d3f37f42c2fa::t_3a0d3c8a05e7a2 36
+  s_31d3f37f42c2fa::t_0ce50d63c4baea 169
+docs/language_reference.md
+  s_31d3f37f42c2fa::t_6c3b0b6cd7f680 483
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d69d9672923e85fbd600eb78e386a81556a7751e",
+  "prompts": {},
+  "sessions": {
+    "s_31d3f37f42c2fa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2c341385-8d0a-4bcc-b49f-0cc99a6424ce",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
