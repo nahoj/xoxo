@@ -1,6 +1,7 @@
 > ⚠️ This project is not stable and this README and other docs are a draft. Use at your own risk! ⚠️
 
-xoxo is a shell language that mixes Unix shell syntax and Python. It is a Python package built on the Xonsh runtime (process pipelines, environment, job control).
+**xoxo** is a shell that offers both Unix shell syntax and Python. It is much inspired by [Xonsh](https://xon.sh/) with a
+few key operators from [Coconut](https://coconut-lang.org/).
 
 Typing a command should flow from left to right, without going back to what is already written. So there are two syntaxes, side by side and clearly delimited: a line is Unix by default (`ls -la | grep py`), and you switch to Python explicitly (`@ x = 1`), or by what the line plainly is (`print(x)`, `for …:`, `x = 1`). A completion that is predictable and fast comes with it.
 
