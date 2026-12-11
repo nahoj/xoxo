@@ -1,0 +1,32 @@
+src/xoxo/runtime/convert.py
+  s_32202220fb2156::t_dab1b63fa18a09 8,10
+  s_32202220fb2156::t_6ade564e57447d 70-71,77-78,84-88,99-100
+tests/runtime/test_convert.py
+  s_32202220fb2156::t_e49d81b70bc8c8 153-160
+docs/language_tour.md
+  s_32202220fb2156::t_e49d81b70bc8c8 201
+docs/language_reference.md
+  s_32202220fb2156::t_dab1b63fa18a09 791-792,794
+tests/cases/chains.xo
+  s_32202220fb2156::t_d3649b3a9b5bd7 169-175
+project/STATUS.md
+  s_32202220fb2156::t_1527b0dd9efba9 3,6,9
+project/TASKS.md
+  s_32202220fb2156::t_5ead82c0045c79 77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d562ff17493322511b5481ee56a06c4bbc87e773",
+  "prompts": {},
+  "sessions": {
+    "s_32202220fb2156": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "79bcdb90-eab3-49c4-adea-852a14267a22",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
