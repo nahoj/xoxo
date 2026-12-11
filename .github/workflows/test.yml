@@ -3,6 +3,7 @@ name: Testing
 on:
   push:
     branches: [main] # other branches are tested through their pull request
+    paths-ignore: ["docs/**", "project/**", "**.md", LICENSE]
   pull_request:
 
 permissions:
