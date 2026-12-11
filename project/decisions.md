@@ -106,9 +106,9 @@ Why: bash habits (`cp f{,.bak}`); a maintained library instead of a parser; erro
 
 ## 115. Where the builtins live
 
-Two places, by the layer a builtin needs. The ones written over the interpreter (`alias`, `unalias`, `help`, `set`, `shopt`, `source`, `source-xoxo`) are the package `interpreter.builtins`, which `interpreter.startup` alone imports to register them. The ones written over Xonsh's tables (`cd`, `jobs`, `fg`, `bg`, `command`) are `runtime.xonsh_builtins`, with their pure rules in `runtime.jobs`, `runtime.command_builtin` and `runtime.ancestor_path`.
+The builtins xoxo writes are the package `interpreter.builtins`, which `interpreter.startup` alone imports to register them: `jobs`, `fg` and `bg` reach the job table through `Backend.jobs` and `Backend.resume`, `command` answers from `Backend.definitions`. Xonsh's builtins that xoxo keeps or wraps (`cd`, `pushd`, `popd`, `dirs`, `disown`, `exit`, …) stay entries of its table, wrapped in `runtime.xonsh_builtins`. Pure rules: `runtime.jobs`, `runtime.command_builtin`, `runtime.ancestor_path`.
 
-Why: only `runtime.xonsh_*` may import Xonsh, `runtime` may not import `interpreter`, and `completion` reads `runtime.ancestor_path`. By: the PO.
+Options: Xonsh's wrapped builtins in the package too (the seam would carry Xonsh's functions). Why: only `runtime.xonsh_*` may import Xonsh, `runtime` may not import `interpreter`, and `completion` reads `runtime.ancestor_path`. By: the PO (one package, 2026-12-12).
 
 ## 119. `@.`, the session object
 
@@ -126,7 +126,7 @@ Options: a separate repository (would freeze internal modules into a versioned A
 
 A string alias is compiled when set and runs in the session's namespace. A command alias replaces the command, a pipeline alias is spliced into the user's pipeline, a list alias runs as a group when it is the whole pipeline. A text may end in `|`, `|&`, `&&`, `||` or `;` (the user's words are the command after it) or in a blank (the next word is an alias too).
 
-Options: bash's textual expansion before parsing: the scanner and highlighting would depend on the alias table, and a file compiles whole before its `alias` lines run. A list alias as a stage of a pipeline is an error (a thread would send its commands' output to the terminal).
+Options: bash's textual expansion before parsing: the scanner and highlighting would depend on the alias table, and a file compiles whole before its `alias` lines run. A list alias as a stage of a pipeline runs as a group stage (decision 203).
 
 ## 137. Function aliases
 
@@ -170,7 +170,7 @@ From Coconut: partial application `f$(x)` and iterator slicing `x$[a:b]` (they c
 
 ## 150. Left out, and not specified on purpose
 
-Left out, none needed by the design: a `lines` helper, `$'…'`, `>(…)`, streaming P stages, groups as stages of a pipeline, captures in the middle of a pipeline, a short form for an env var holding a command (`@(shlex.split($EDITOR))` says it), sugar for `$EDITOR`-style words. `Job` is not awaitable: the language waits implicitly. The order in which a pipeline's commands start is not specified. Builtins, job control, history, the prompt and the error-raising options belong to the runtime and have no syntax.
+Left out, none needed by the design: a `lines` helper, `$'…'`, `>(…)`, streaming P stages, captures in the middle of a pipeline, a short form for an env var holding a command (`@(shlex.split($EDITOR))` says it), sugar for `$EDITOR`-style words. `Job` is not awaitable: the language waits implicitly. The order in which a pipeline's commands start is not specified. Builtins, job control, history, the prompt and the error-raising options belong to the runtime and have no syntax.
 
 Why: each is a feature to add when someone needs it, compatible with the grammar.
 
@@ -243,3 +243,33 @@ Options: `.attr`, `[…]` and a second call after the name (`@x.y`): an error wh
 ## 199. The glob qualifier `n` is natsort's order
 
 `n` sorts with `natsort.natsorted`'s default algorithm, on the matches in code-point order. Options: `os_sorted` (locale, case and platform dependent); zsh's own order (leading zeros differ). By: the PO.
+
+## 200. `=NAME` in a word
+
+A U word that is `=` and a name (`[A-Za-z_][A-Za-z0-9_.+-]*`, unquoted, the whole word) is the path of the program NAME on `$PATH`, as zsh's `EQUALS`: aliases and builtins are skipped, no program is an expansion error. `=`, `==` and other `=…` words stay text, and so do operands of `[[ … ]]`. `=(L)` is an error whose hint is `<(L)`, a temp file already (decision 197).
+
+Options: zsh's error for `==` (breaks `[ a == b ]`); a name starting with a digit (`x =3` would look up `3`). By: the PO (asked for zsh's).
+
+## 201. Values at the prompt
+
+A displayed value goes through rich: Python syntax, a container one item per line when it does not fit the terminal's width, colors; a list or tuple of dicts with scalar values, or of equal-length rows of scalars, is a table. `config.pretty = False` is Python's `repr`. Scripts display nothing.
+
+Options: `pprint` (hanging layout, no tables); Xonsh's IPython `pretty` (same layout); JSON (`true`, `null`, tuples lost: not Python); own code (width and table rules to keep). Why: the layout the PO asked for, from a maintained library, imported at the first display.
+
+## 202. Structured values on stdin are JSON
+
+On the left of `|$` and the right of `<|`, a dict is one line of JSON, and in another iterable an element that is a dict, list or tuple is a line of JSON (JSON lines: `@ rows |$ jq .name`). The other rows of Conversions are unchanged.
+
+Options: one JSON array for a list of containers (a list is one line per element everywhere else); `str()` (Python's repr, which no tool reads).
+
+## 203. Groups as stages of a pipeline
+
+`( L ) | c`, `a | { L }` and a list alias as a stage run as a function-alias stage (decisions 137, 176): in Xonsh's thread with the stage's streams, as a subshell in both forms (bash runs every stage in one). The cwd and the environment are the process's while it runs: a `cd` inside is seen by the stages started meanwhile, and undone when it ends.
+
+Options: refuse (the first version); a child xoxo process (loses the session's Python values).
+
+## 204. Bytes, streaming and structured output
+
+`Result.raw_out` and `.raw_err` are the captured bytes (Xonsh's names). `Job.lines()` and `.chunks()` read a job's capture file while it runs; at the end they wait and raise as `$(…)` does; closed early, they terminate the job, as a closed pipe would. `Result.parse(parser=None)` is jc's parse of `.out`, by the parser named or by jc's magic on the last command's argv; none is a `LookupError`; jc is optional.
+
+Options: a `str` subclass for `$(…)` that knows its command (`.strip()` returns a plain `str`: lost at once); a capture flag (`$(L |-j)`: jc in the syntax); `None` for an unknown command (fails later, far from the cause); a pipe for streaming (a second wiring beside decision 2).
