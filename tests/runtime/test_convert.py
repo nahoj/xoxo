@@ -150,8 +150,14 @@ STDIN = [
     (Path("p"), b"p\n"),
     (Result(0), b"<returncode=0>\n"),
     ([1, None], b"1\nNone\n"),
-    ([["a"]], b"['a']\n"),
-    ({"k": 1}, b"k\n"),  # an iterable: its keys
+    # a dict, and an element that is a dict, list or tuple: a line of JSON (decision 202)
+    ({"a": 1}, b'{"a": 1}\n'),
+    ({"é": Path("/x")}, '{"é": "/x"}\n'.encode()),
+    ({}, b"{}\n"),
+    ([{"a": 1}, {"a": 2}], b'{"a": 1}\n{"a": 2}\n'),
+    ([(1, "a")], b'[1, "a"]\n'),
+    ([["a"]], b'["a"]\n'),
+    ([[1, 2], "x", 3, None], b"[1, 2]\nx\n3\nNone\n"),
 ]
 
 

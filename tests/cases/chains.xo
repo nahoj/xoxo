@@ -166,3 +166,10 @@ print((x => x + 1)(2))
 # `&` ends a statement: the next one runs at once
 true & echo b
 #> b
+
+# a dict, or a dict in a list, is JSON on stdin (decision 202)
+@ {"a": 1} |$ cat
+#> {"a": 1}
+
+cat <| [{"a": 1}]
+#> {"a": 1}

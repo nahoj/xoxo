@@ -5,8 +5,9 @@ The rules are the language reference's, Conversions.
 Pure functions of values; the expansion (``expand``) and ``Ops`` use them.
 """
 
+import json
 import os
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from xoxo.runtime.types import ExpansionError
 
@@ -66,15 +67,23 @@ def exit_status(leaving: SystemExit) -> int:
 
 def to_stdin_bytes(value: object) -> bytes:
     """The bytes a value feeds to a command's stdin (language reference,
-    Conversions)."""
+    Conversions). A dict, and an element that is a dict, list or tuple, is a line of
+    JSON (decision 202)."""
     if isinstance(value, str):
         data = _encode(value)
         return data if not data or data.endswith(b"\n") else data + b"\n"
     if isinstance(value, bytes):
         return value
+    if isinstance(value, Mapping):
+        return _json_line(value)
     if isinstance(value, Iterable):
         return b"".join(_line(item) for item in value)
     return to_stdin_bytes(str(value))
+
+
+def _json_line(value: object) -> bytes:
+    """``value`` as one line of JSON (what `str` would show is no tool's input)."""
+    return _encode(json.dumps(value, ensure_ascii=False, default=str)) + b"\n"
 
 
 def _encode(text: str) -> bytes:
@@ -87,4 +96,6 @@ def _line(item: object) -> bytes:
         return _encode(item) + b"\n"
     if isinstance(item, bytes):
         return item + b"\n"
+    if isinstance(item, Mapping | list | tuple):
+        return _json_line(item)
     return _encode(str(item)) + b"\n"

@@ -788,8 +788,10 @@ This is the conversion of the left side of `|$` and the right side of `<|`.
   - encoded, followed by a newline unless empty or already ending with one
 - `bytes`
   - unchanged
+- a `dict` (any mapping)
+  - one line of JSON (`json.dumps(value, ensure_ascii=False, default=str)`): `{"a": 1}`
 - any other iterable
-  - each element followed by a newline; an element that is neither `str` nor `bytes` is its `str()`
+  - each element followed by a newline; an element that is a `dict`, `list` or `tuple` is one line of JSON, any other that is neither `str` nor `bytes` is its `str()`: `rows |$ jq .name` for `rows = [{"name": "a"}]`
 - anything else (`3`, `None`, a path)
   - its `str()`, as a `str`
 

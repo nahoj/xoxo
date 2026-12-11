@@ -198,6 +198,7 @@ Reference: [expressions](language_reference.md#expressions).
     import json
     @ [1, 2, 3] |> json.dumps |$ cat      # prints [1, 2, 3]
     jq '.[] | .name' <| json.dumps(rows)
+    @ rows |$ jq .name                    # a list of dicts is one line of JSON each
 
 Reference: [the function side](language_reference.md#the-function-side-of--and-).
 
