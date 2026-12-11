@@ -1,0 +1,28 @@
+project/STATUS.md
+  s_32202220fb2156::t_b33f8540526a1b 3-11
+project/decisions.md
+  s_32202220fb2156::t_dbe32bec78dd8d 109,111,129,173,246-275
+project/backlog/agent-proposed.md
+  s_32202220fb2156::t_e41ac42b173011 7,9-11
+project/TASKS.md
+  s_32202220fb2156::t_8a2e9983a3f54e 32-42,44-74,76-148,150-169,171-189
+  s_32202220fb2156::t_e41ac42b173011 170
+  s_32202220fb2156::t_1297783ade14b9 9
+  s_32202220fb2156::t_cb07cd315692fe 43,75,149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9358440b08ead27fa8e00204115cee56c0f2ec8b",
+  "prompts": {},
+  "sessions": {
+    "s_32202220fb2156": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "79bcdb90-eab3-49c4-adea-852a14267a22",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
