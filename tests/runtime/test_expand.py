@@ -591,3 +591,56 @@ def test_pattern_tilde(gtree: Path, tmp_path_factory: pytest.TempPathFactory) ->
     (home / "x1").write_text("")
     env = Env(failglob=False, HOME=str(home))
     assert patterns(bare("~/x*"), env=env) == [f"{home}/x1"]
+
+
+# --- `=NAME` (decision 200) --------------------------------------------------------
+
+
+@pytest.fixture
+def equals_env(tmp_path: Path) -> Env:
+    """A `$PATH` of one directory: an executable `prog`, a plain `data`, a dir `dir`."""
+    prog = tmp_path / "prog"
+    prog.write_text("")
+    prog.chmod(0o755)
+    (tmp_path / "data").write_text("")
+    (tmp_path / "dir").mkdir()
+    (tmp_path / "dir").chmod(0o755)
+    return Env(PATH=str(tmp_path))
+
+
+# (parts, words); `{p}` is the temp directory
+EQUALS_OK: list[tuple[list[Part], list[str]]] = [
+    ([bare("=prog")], ["{p}/prog"]),
+    ([bare("=")], ["="]),
+    ([bare("==")], ["=="]),
+    ([bare("=-x")], ["=-x"]),
+    ([bare("=1")], ["=1"]),
+    ([bare("=/x")], ["=/x"]),
+    ([bare("x=prog")], ["x=prog"]),  # not at the start
+    ([lit("=prog")], ["=prog"]),  # quoted
+    ([lit("="), bare("prog")], ["=prog"]),
+]
+
+
+@pytest.mark.parametrize(("parts", "expected"), EQUALS_OK)
+def test_equals_name(
+    parts: list[Part], expected: list[str], equals_env: Env, tmp_path: Path
+) -> None:
+    assert words(*parts, env=equals_env) == [e.format(p=tmp_path) for e in expected]
+
+
+# (parts, message)
+EQUALS_ERRORS: list[tuple[list[Part], str]] = [
+    ([bare("=nosuch")], "no program nosuch on"),
+    ([bare("=data")], "no program data on"),  # not executable
+    ([bare("=dir")], "no program dir on"),  # a directory
+    ([bare("=prog"), lit("x")], "whole word"),
+    ([bare("=prog"), ("env", "EMPTY")], "whole word"),
+    ([bare("=prog*")], "whole word"),
+]
+
+
+@pytest.mark.parametrize(("parts", "message"), EQUALS_ERRORS)
+def test_equals_name_errors(parts: list[Part], message: str, equals_env: Env) -> None:
+    with pytest.raises(ExpansionError, match=message):
+        words(*parts, env=equals_env)

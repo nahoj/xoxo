@@ -121,7 +121,7 @@ zsh's qualifiers: a `(…)` glued to the end of a glob restricts and orders its 
     echo **/*.log(.n)         # numeric order: log2 before log10
     echo *(-@)                # broken links
 
-Reference: [Expansion](language_reference.md#expansion), step 4.
+Reference: [Expansion](language_reference.md#expansion), step 5.
 
 ### A glob with no match
 

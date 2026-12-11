@@ -124,6 +124,8 @@ def word_part(
         _escape(state, frame, pos)
     elif char == "(":
         _paren(state, frame, pos)
+    elif char == "=" and boundary and state.text.startswith("=(", pos):
+        _zsh_temp_file(state, frame, pos)
     elif char == "`":
         _begin_word(frame)
         state.not_implemented(pos, pos + 1, "backquotes")
@@ -501,6 +503,19 @@ def scan_u_dq(state: ScanState, frame: QuoteFrame) -> None:
         match = _DQ_TEXT[frame.closer].match(text, pos)
         end = match.end() if match else pos + 1  # a lone `$` or backslash
         state.emit(Tok.DQ_TEXT, pos, end, Mode.U)
+
+
+def _zsh_temp_file(state: ScanState, frame: UListFrame, pos: int) -> None:
+    """`=(` at the start of a word: zsh's temp-file substitution (decision 200), an
+    error; the list it opens is kept so that its `)` closes it and no error cascades."""
+    _begin_word(frame)
+    state.error(
+        pos,
+        pos + 2,
+        "`=(…)` is zsh's temp-file substitution",
+        "write `<(…)`: it is a temp file already",
+    )
+    state.push(UListFrame(pos, Tok.PROC_OPEN))
 
 
 def process_substitution(state: ScanState, frame: UListFrame, pos: int) -> None:

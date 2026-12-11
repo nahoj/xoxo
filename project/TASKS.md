@@ -33,7 +33,7 @@ T38–T48 open (the PO's wish list of 2026-12-12).
 
 In the order of priority. T41 comes before T42 (the new builtins land in the package); T45 before T46 and T47 (a `Result` keeps bytes and argv). Decisions 200–204 and the rewritten 115, 135 and 150 already state the design: until a task is done, the code and its docs differ from them. Python statements inside groups and `$(…)`, a pager for large values and completion after `=` went to `backlog/agent-proposed.md`.
 
-### [ ] T38 `=NAME`: the path of a program (zsh's `=` expansion)
+### [x] T38 `=NAME`: the path of a program (zsh's `=` expansion)
 
 - **Concern**: zsh users write `=python3 -V`, `ls -l =git`, `vim =myscript`. Today `=ls` is literal text. Decision 200 says what to build.
 - **Do** (one session):

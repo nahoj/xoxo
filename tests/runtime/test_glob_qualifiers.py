@@ -1,4 +1,4 @@
-"""Glob qualifiers in expansion (language reference, Expansion, step 4): `("qual", q)`
+"""Glob qualifiers in expansion (language reference, Expansion, step 5): `("qual", q)`
 ends a word's parts. The end-to-end rows are in `tests/cases/globs.xo`."""
 
 from pathlib import Path

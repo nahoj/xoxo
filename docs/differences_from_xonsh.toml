@@ -530,6 +530,16 @@ status = "mvp"
 
 [[row]]
 domain = "words"
+topic = "`=NAME`"
+xonsh = "literal text"
+xoxo = "a word that is `=` and a name is the path of that program on `$PATH` (`ls -l =git`), as zsh's; no such program is an error (quote the `=` to keep it). `=`, `==`, `=-x`, `=/x` stay text. `=(cmd)` is an error whose hint is `<(cmd)`"
+notes = "zsh's `=cmd`. Aliases and builtins are skipped, as zsh."
+reasons = ["intent"]
+decisions = [200]
+status = "mvp"
+
+[[row]]
+domain = "words"
 topic = "`~`, `~user`"
 xonsh = "expanded at the start of a word and after any `=` (`x=~/y`, `--prefix=~/y`), not after `:`; `~nosuchuser` stays as typed"
 xoxo = "same, but `~name` at the start of a word, for a name that is no user, is an error (quote or escape the `~` to keep it). After an `=` it stays text, and so do `~-`, `~+`, `~N`"

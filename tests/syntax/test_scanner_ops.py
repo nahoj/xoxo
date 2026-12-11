@@ -91,6 +91,7 @@ REDIRECTIONS = [
     # `<(L)`: a word, or a part of one; the rules of `$(`
     ("a <(b)", f"{S} W_TEXT[a] PROC_OPEN[<(] W_TEXT[b] CLOSE[)]"),
     ("a --f=<(b)x", f"{S} W_TEXT[a] W_TEXT[--f=] PROC_OPEN[<(] W_TEXT[b] CLOSE[)] W_TEXT[x]"),
+    ("cat =(ls)", f"{S} W_TEXT[cat] ERROR[=(] W_TEXT[ls] CLOSE[)]"),
     ("a < <(b)", f"{S} W_TEXT[a] REDIR[<] PROC_OPEN[<(] W_TEXT[b] CLOSE[)]"),
     ("a <(b <(c))", f"{S} W_TEXT[a] PROC_OPEN[<(] W_TEXT[b] PROC_OPEN[<(] W_TEXT[c] CLOSE[)] CLOSE[)]"),
     ("a <(b | c; d)", f"{S} W_TEXT[a] PROC_OPEN[<(] W_TEXT[b] PIPE[|] W_TEXT[c] SEMI[;] W_TEXT[d] CLOSE[)]"),

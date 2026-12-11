@@ -40,7 +40,7 @@ _GLOB = re.compile(rf"[*?]|\[[!^]?+\]?+(?:{_POSIX}|[^\]/])*+\]")
 
 _wcglob: Any = None  # wcmatch.glob, imported on the first glob (13-16 ms)
 
-# The glob qualifiers (language reference, Expansion, step 4): the kinds of file they
+# The glob qualifiers (language reference, Expansion, step 5): the kinds of file they
 # test, in the order of ``_file_test``; the scanner has the same letters
 # (`scan_u._QUAL_LETTERS`).
 _QUAL_TESTS = frozenset("./@*F")
@@ -232,7 +232,7 @@ def _expand_one(
     if parts and parts[-1][0] == "qual":  # never with ``glob=False`` (the parser)
         qualifiers = _parse_qualifiers(str(parts[-1][1]))
         parts = parts[:-1]
-    parts = _tilde(parts, env)
+    parts = _tilde(_equals(parts, env), env)
     # Each alternative is its text and the pieces of its glob pattern: (bare?, text);
     # what is not bare is escaped, but only when there is a glob (wcmatch is lazy).
     alternatives: list[tuple[str, _Pieces]] = [("", ())]
@@ -377,6 +377,35 @@ def _variable(name: str, env: ExpandEnv) -> str:
     if value is None:
         raise ExpansionError(f"${name} is not set")
     return value
+
+
+# `=NAME` (decision 200).
+_EQUALS_NAME = re.compile(r"=[A-Za-z_][A-Za-z0-9_.+-]*")
+
+
+def _equals(parts: Sequence[Part], env: ExpandEnv) -> Sequence[Part]:
+    """zsh's `=NAME` (decision 200): a word that is exactly one bare `=NAME` becomes
+    the path of the first executable file NAME in the `$PATH` a child sees. `=NAME`
+    followed by other parts is an error; any other `=…` stays text."""
+    if not parts or parts[0][0] != "bare":
+        return parts
+    text = str(parts[0][1])
+    if len(parts) == 1 and _EQUALS_NAME.fullmatch(text):
+        name = text[1:]
+        for directory in (env.env_str("PATH") or "").split(os.pathsep):
+            path = os.path.join(directory or ".", name)
+            if os.access(path, os.X_OK) and not os.path.isdir(path):
+                return [("lit", path)]
+        raise ExpansionError(
+            f"`{text}`: no program {name} on $PATH (quote the `=` to keep it)"
+        )
+    head = _EQUALS_NAME.match(text)
+    if head is not None:  # more follows: other parts, or text the name does not take
+        raise ExpansionError(
+            f"`{head.group()}`: an `=NAME` word is the whole word "
+            "(quote the `=` to keep it)"
+        )
+    return parts
 
 
 def _tilde(parts: Sequence[Part], env: ExpandEnv) -> Sequence[Part]:

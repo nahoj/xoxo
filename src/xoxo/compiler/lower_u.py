@@ -13,6 +13,7 @@ parts, which gives a list of words.
 """
 
 import ast
+import re
 from collections.abc import Callable
 
 from xoxo.compiler import abi
@@ -525,18 +526,23 @@ def _bang(operand: PRegion) -> bool:
     return False
 
 
+_EQUALS_NAME = re.compile(r"=[A-Za-z_]").match
+
+
 def _constant(word: Word, *, glob: bool) -> str | None:
     """The text of a word that nothing expands, else None.
 
     Glob characters expand only when ``glob`` is set, a `~` at the start or after an
-    unquoted `=` always.
+    unquoted `=` always, and so does an `=NAME` at the start (decision 200).
     """
     texts: list[str] = []
     for index, part in enumerate(word.parts):
         if not isinstance(part, Lit):
             return None
         if not part.quoted:
-            if (index == 0 and part.text.startswith("~")) or "=~" in part.text:
+            if index == 0 and (part.text.startswith("~") or _EQUALS_NAME(part.text)):
+                return None
+            if "=~" in part.text:
                 return None
             if glob and part.has_glob:
                 return None

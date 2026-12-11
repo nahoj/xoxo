@@ -377,3 +377,19 @@ echo c
 
 set -k
 #? 2
+
+# `=NAME` is the path of a program (decision 200)
+[ =sh = "$(command -v sh)" ] && echo same
+#> same
+
+=sh -c 'echo hi'
+#> hi
+
+[ a == a ] && echo eq
+#> eq
+
+echo =nosuch
+#? 1
+
+echo '=nosuch'
+#> =nosuch

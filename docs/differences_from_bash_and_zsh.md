@@ -104,6 +104,9 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
   - zsh: "no such user or named directory", as xoxo
   - xoxo (same as OSH `strict_tilde`): an error; quote or escape the `~` to keep it. After an `=`, and for `~-`, `~+`, `~N`, the text stays as typed
 
+- `=cmd` (zsh)
+  - zsh, xoxo: the path of the program `cmd` on `$PATH`, aliases and builtins skipped; no program is an error. Only a whole word: `=`, `==` and `[ a == b ]` are text
+
 - `$VAR` and `$(…)` are split on spaces and globbed
   - zsh: `$VAR` is neither split nor globbed (as xoxo); `$(…)` is split
   - xoxo: never, one value is one argument
@@ -169,6 +172,7 @@ Forms that are left out because another one already covers them.
 | `$'a\tb'` (C escapes)                | `@("a\tb")`; `"…"` keeps bash's rule (`"\d"` stays two characters)      |
 | bash: `*.@(py\|md)` (extended globs) | none: `*.{py,md}`, a glob per pattern, or `Path.glob`; an error says so |
 | zsh: `*.(py\|md)` (no option needed) | none yet ("not implemented yet"): the same ways                         |
+| zsh: `=(cmd)` (a temp file)          | `<(cmd)`: it is a temp file already; `=(cmd)` is an error that says so  |
 | `history`                            | none: atuin, or the file `~/.local/state/xoxo/history`                  |
 | `!!`, `!$` (history expansion)       | none: `!!` is a literal word; Up and atuin recall lines                 |
 
@@ -176,7 +180,7 @@ Forms that are left out because another one already covers them.
 
 | bash and zsh                                | status                                                |
 |---------------------------------------------|-------------------------------------------------------|
-| `>(cmd)`, zsh `=(cmd)`                      | reserved, "not implemented yet"                       |
+| `>(cmd)`                                    | reserved, "not implemented yet"                       |
 | `( a; b ) \| c` (a group in a pipeline)     | an error in the first version                         |
 | bash: `nullglob`                            | planned, as a `shopt` name; `(N)` till then           |
 | zsh: `setopt null_glob`                     | planned, as a `shopt` name; `(N)` till then           |
