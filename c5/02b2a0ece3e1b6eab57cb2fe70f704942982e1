@@ -1,0 +1,53 @@
+src/xoxo/compiler/lower_u.py
+  s_32202220fb2156::t_e349f7c2cc2eec 529-531,536,543-545
+  s_32202220fb2156::t_d803b3fe9084da 16
+docs/language_tour.md
+  s_32202220fb2156::t_452bccd248315b 124
+docs/differences_from_xonsh.g.md
+  s_32202220fb2156::t_452bccd248315b 113
+tests/runtime/test_glob_qualifiers.py
+  s_32202220fb2156::t_5f75ced45eb8c7 1
+tests/cases/commands.xo
+  s_32202220fb2156::t_44904483ee638a 380-395
+tests/runtime/test_expand.py
+  s_32202220fb2156::t_5f75ced45eb8c7 644
+  s_32202220fb2156::t_343153d3111f4d 594-643,645-646
+src/xoxo/syntax/scan_u.py
+  s_32202220fb2156::t_19d961255b1966 508-520
+  s_32202220fb2156::t_16cbccdf5a0ad4 127-128
+tests/syntax/test_scanner_ops.py
+  s_32202220fb2156::t_44904483ee638a 94
+docs/differences_from_xonsh.g.html
+  s_32202220fb2156::t_452bccd248315b 73
+docs/differences_from_xonsh.toml
+  s_32202220fb2156::t_24e43fc29a314a 533-540
+  s_32202220fb2156::t_aaf0d6067ebeab 531-532
+src/xoxo/runtime/expand.py
+  s_32202220fb2156::t_6bff69a3f312d2 382,402-407
+  s_32202220fb2156::t_356c23e5df6b30 235,383-401,408
+  s_32202220fb2156::t_452bccd248315b 43
+  s_32202220fb2156::t_aad7e7e69b7080 409-410
+docs/language_reference.md
+  s_32202220fb2156::t_452bccd248315b 387,408,488
+  s_32202220fb2156::t_24e43fc29a314a 460-463
+docs/differences_from_bash_and_zsh.md
+  s_32202220fb2156::t_24e43fc29a314a 107-109,175,183
+project/TASKS.md
+  s_32202220fb2156::t_63352a7e6ea4c7 36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c502b2a0ece3e1b6eab57cb2fe70f704942982e1",
+  "prompts": {},
+  "sessions": {
+    "s_32202220fb2156": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "79bcdb90-eab3-49c4-adea-852a14267a22",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
