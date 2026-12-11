@@ -1,4 +1,4 @@
-A shell language mixing common Unix syntax with Python in a way strongly inspired by xonsh and simple coconut.
+A shell language mixing common Unix syntax with Python in a way strongly inspired by Xonsh and simple coconut.
 
 References:
 - `../../xonsh/docs/tutorial.rst` (~57k chars, ~1800 lines)

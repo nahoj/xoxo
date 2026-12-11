@@ -8,8 +8,8 @@ Welcome to xoxo documentation
 ### Learn More
 
 - [Differences From Bash](differences_from_bash_and_zsh.md): what differs from bash and zsh, and why.
-- [Differences From Xonsh](differences_from_xonsh.g.md): what differs from xonsh, and why.
-- [Builtin Unix Commands](builtin_unix_commands.md): every bash builtin, A to Z, and what xoxo does with it; the xonsh names that should not be reachable.
+- [Differences From Xonsh](differences_from_xonsh.g.md): what differs from Xonsh, and why.
+- [Builtin Unix Commands](builtin_unix_commands.md): every bash builtin, A to Z, and what xoxo does with it; the Xonsh names that should not be reachable.
 - [Configuration](config.md): `config` setting and the init file `rc.xo` (see the default one [../src/xoxo/data/rc.xo](https://github.com/nahoj/xoxo/blob/main/src/xoxo/data/rc.xo)).
 - [Language Reference](language_reference.md): the language's exact rules.
 - ([Python Builtins](python_builtins.md): draft.)

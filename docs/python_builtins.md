@@ -3,7 +3,7 @@ Draft to rework. Things from Xonsh in Python code.
 
 ### `events`
 
-xonsh's event registry. Only what xonsh's runtime fires reaches a handler: `on_chdir`, `on_envvar_*`, imports. Checked in a script: `on_precommand`, `on_postcommand`, `on_command_not_found` and `on_exit` never ran. A handler on one of the shell events (`on_pre_prompt`, …) is silently dead: `src/xoxo` fires none. Proposal: keep the name, document the short list that works.
+Xonsh's event registry. Only what Xonsh's runtime fires reaches a handler: `on_chdir`, `on_envvar_*`, imports. Checked in a script: `on_precommand`, `on_postcommand`, `on_command_not_found` and `on_exit` never ran. A handler on one of the shell events (`on_pre_prompt`, …) is silently dead: `src/xoxo` fires none. Proposal: keep the name, document the short list that works.
 
     @events.on_chdir
     def show(olddir, newdir, **kw):
@@ -12,7 +12,7 @@ xonsh's event registry. Only what xonsh's runtime fires reaches a handler: `on_c
 
 ### `XonshError`, `XonshCalledProcessError`
 
-xonsh's exceptions. xoxo raises `CommandError`.
+Xonsh's exceptions. xoxo raises `CommandError`.
 
 ### `__xonsh__`, `aliases`, `default_aliases`, `print_color`, `printx`
 

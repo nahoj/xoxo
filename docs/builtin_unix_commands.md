@@ -4,7 +4,7 @@ Commands that are defined by xoxo in Unix code. This includes commands inherited
 
 The code is `src/xoxo/runtime/xonsh_builtins.py`.
 
-A builtin in xoxo is an entry of xonsh's alias table, so it is a command like any other (`$ cd d`, `cd d`, and `command NAME` runs it as itself).
+A builtin in xoxo is an entry of Xonsh's alias table, so it is a command like any other (`$ cd d`, `cd d`, and `command NAME` runs it as itself).
 
 A known bash option that asks for what xoxo already does is accepted and does nothing (`set -e`).
 
@@ -20,21 +20,21 @@ Like [the bash builtin](https://www.gnu.org/software/bash/manual/html_node/Bash-
 
 ### `bg`
 
-xoxo's, replacing xonsh's (https://xon.sh/aliases.html#bg): bash's line `[1]+ cmd &`; `%N`, `%+`, `%%`, `%-` are accepted.
+xoxo's, replacing Xonsh's (https://xon.sh/aliases.html#bg): bash's line `[1]+ cmd &`; `%N`, `%+`, `%%`, `%-` are accepted.
 
     bg %1                     # resumes the stopped job 1 in the background
 
 ### `cd`
 
-Wrapper around [the xonsh builtin](https://xon.sh/aliases.html#cd).
+Wrapper around [the Xonsh builtin](https://xon.sh/aliases.html#cd).
 
-`cd -` prints the directory, as bash; before any `cd` it says `cd: OLDPWD not set` with status 1 (xonsh stays in place).
+`cd -` prints the directory, as bash; before any `cd` it says `cd: OLDPWD not set` with status 1 (Xonsh stays in place).
 
 `$PWD` follows the real directory: after a bare `os.chdir` (a Python statement, a function alias), xoxo sets it from the real one when it reads `$PWD` (a word, or Python code reading `$NAME`), before it starts a command, at the next prompt, and in `cd`, `pushd`, `popd` and `dirs`, unless it already names the same directory (it keeps its symlinks). `on_chdir` is not fired for that. So an assignment of another directory does not last: `$PWD = "/x"` then `echo $PWD` prints the real directory (bash prints `/x` until the next `cd`).
 
 (to be split out of xoxo's core) `cd \NAME…` goes up to the ancestor of `$PWD` that the names lead to, from the parent up (`cd \src\me` or `cd \\src\\me\\` from `/home/me/src/app` is `cd ../..`), the root named `/` (`\\src\\me\\home\\/`); other names are an error (status 1), and a directory with the literal name wins; Tab completes them.
 
-`$CDPATH`, `$AUTO_PUSHD` and the other settings are xonsh's.
+`$CDPATH`, `$AUTO_PUSHD` and the other settings are Xonsh's.
 
     cd /tmp; cd /; cd -       # the last one prints /tmp
     cd /nosuch                # an error, status 1
@@ -81,7 +81,7 @@ Like [the bash builtin](https://www.gnu.org/software/bash/manual/html_node/Bash-
 
 ### `fg`
 
-xoxo's, replacing xonsh's (https://xon.sh/aliases.html#fg): it prints the command, gives the job's status (130 after ^C, 148 if stopped again); `fg: %9: no such job`.
+xoxo's, replacing Xonsh's (https://xon.sh/aliases.html#fg): it prints the command, gives the job's status (130 after ^C, 148 if stopped again); `fg: %9: no such job`.
 
     fg %1                     # prints the job's command and waits for it
     fg %9                     # fg: %9: no such job
@@ -100,7 +100,7 @@ xoxo's. `help NAME` prints what NAME runs, one line per definition in the words 
 
 ### `jobs`
 
-xoxo's, replacing xonsh's (https://xon.sh/aliases.html#id3): one bash line per job, `[1]+  Stopped                 sleep 30`, oldest first.
+xoxo's, replacing Xonsh's (https://xon.sh/aliases.html#id3): one bash line per job, `[1]+  Stopped                 sleep 30`, oldest first.
 
     sleep 30 &
     jobs                      # [1]+  Running                 sleep 30 &
@@ -156,11 +156,11 @@ All files in a `source FILES` command must be in the same language, or nothing r
 
 The output of the executed code is shown.
 
-Contrary to bash and xonsh, `source` does not accept arguments for the scripts being executed, nor bare code to execute, as arguments.
+Contrary to bash and Xonsh, `source` does not accept arguments for the scripts being executed, nor bare code to execute, as arguments.
 
     source ~/.config/xoxo/aliases.xo      # xoxo
     source env.sh                         # bash: its variables and aliases come back
-    source .venv/bin/activate.xsh         # xonsh
+    source .venv/bin/activate.xsh         # Xonsh
 
 ### `source-foreign`, `source-bash`, `source-sh`, `source-zsh`
 
@@ -202,11 +202,11 @@ Xonsh builtin (no doc). It knows aliases, but for a builtin it prints the Python
 
 ### `xcontext`
 
-Prints how the xonsh runtime was launched (which is not how xoxo was).
+Prints how the Xonsh runtime was launched (which is not how xoxo was).
 
 ### `xontrib`
 
-loads xonsh extensions, written for xonsh's shell (prompt, key bindings, events).
+loads Xonsh extensions, written for Xonsh's shell (prompt, key bindings, events).
 
 ### `xpip`, `xpython`
 

@@ -8,17 +8,17 @@ An entry states what is built or refused. Before changing a behaviour, search he
 
     The choice, in a line or two. Options: the others, if worth naming. Why: the reason.
 
-## 1. Running on xonsh
+## 1. Running on Xonsh
 
-Bypass `Execer`; own Python AST; call only `run_subproc(…, captured="hiddenobject")`. xonsh's `Execer` stays `XSH.execer` for xonsh code.
+Bypass `Execer`; own Python AST; call only `run_subproc(…, captured="hiddenobject")`. Xonsh's `Execer` stays `XSH.execer` for Xonsh code.
 
-Why: no xonsh parser on the path; two front ends on one execer are avoided.
+Why: no Xonsh parser on the path; two front ends on one execer are avoided.
 
 ## 2. Stream wiring
 
-Captures, `2>` over every command, stdin values: redirections to temp-file paths. Never xonsh's capture modes.
+Captures, `2>` over every command, stdin values: redirections to temp-file paths. Never Xonsh's capture modes.
 
-Why: avoids xonsh's threadable/PTY guessing; one mechanism.
+Why: avoids Xonsh's threadable/PTY guessing; one mechanism.
 
 ## 3. Current destination
 
@@ -28,13 +28,13 @@ Why: covers children, `print` and aliases at once. Output of other user threads 
 
 ## 4. REPL
 
-Own prompt_toolkit `PromptSession`; reuse xonsh's terminal and job control only.
+Own prompt_toolkit `PromptSession`; reuse Xonsh's terminal and job control only.
 
 Why: `PromptToolkitShell` is tied to the execer.
 
 ## 5. History
 
-prompt_toolkit's defaults only (`FileHistory`, `AutoSuggestFromHistory`, its search); no xonsh history backend, nothing beyond (the PO uses atuin).
+prompt_toolkit's defaults only (`FileHistory`, `AutoSuggestFromHistory`, its search); no Xonsh history backend, nothing beyond (the PO uses atuin).
 
 ## 6. Python version
 
@@ -56,9 +56,9 @@ Why: lambdas would misbehave silently.
 
 ## 28. `2>&1`, `1>&2` order; group redirections
 
-`2>&1` merges into wherever stdout finally goes, whatever the order (xonsh): `2>&1 > f` differs from bash. `1>&2` goes to the stderr the command started with: `2> f 1>&2` sends stdout to the terminal (bash: to `f`). Groups apply their redirections in the written order, as bash.
+`2>&1` merges into wherever stdout finally goes, whatever the order (Xonsh): `2>&1 > f` differs from bash. `1>&2` goes to the stderr the command started with: `2> f 1>&2` sends stdout to the terminal (bash: to `f`). Groups apply their redirections in the written order, as bash.
 
-Why: xonsh's semantics, pinned by compat tests. Rewriting `2> f 1>&2` into `> f 2>&1` fixes a spelling nobody writes; copying xonsh's order into groups would copy a deviation into new code.
+Why: Xonsh's semantics, pinned by compat tests. Rewriting `2> f 1>&2` into `> f 2>&1` fixes a spelling nobody writes; copying Xonsh's order into groups would copy a deviation into new code.
 
 ## 33. `&` followed by text
 
@@ -70,15 +70,15 @@ Options: an error for any text after `&`. Why: a U `&` has no other reading, and
 
 Not built (error "not implemented yet"). When built: `x => expr` is `lambda x: expr`, with `lambda`'s precedence.
 
-## 46. Redirections xonsh cannot run
+## 46. Redirections Xonsh cannot run
 
 Compile errors "not implemented yet": stdout redirected on a command followed by `|`/`|&` (`a > f | b`), stdin redirected after one, one fd redirected twice in a command. A written redirection overrides the wiring of `|&`, captures and stdin values for its fd.
 
-Why: xonsh refuses them at run time, after earlier statements ran; a static error has carets. `2>&1 >/dev/null | b` is `@ $(a |-eO) |$ b`.
+Why: Xonsh refuses them at run time, after earlier statements ran; a static error has carets. `2>&1 >/dev/null | b` is `@ $(a |-eO) |$ b`.
 
 ## 58. Decorator aliases
 
-Not supported. `@name` followed by more text on the line is an error whose hint gives the xoxo form (`@json curl …` → `curl … |> json.loads`). xonsh's own `@…` aliases are removed from `XSH.aliases` at backend start. Python decorators alone on their line are P.
+Not supported. `@name` followed by more text on the line is an error whose hint gives the xoxo form (`@json curl …` → `curl … |> json.loads`). Xonsh's own `@…` aliases are removed from `XSH.aliases` at backend start. Python decorators alone on their line are P.
 
 Why: their roles (capture mode, failure mode, output conversion) are covered by capture forms, failure rules and value pipes; keeps `@name` free.
 
@@ -106,15 +106,15 @@ Why: bash habits (`cp f{,.bak}`); a maintained library instead of a parser; erro
 
 ## 115. Where the builtins live
 
-Two places, by the layer a builtin needs. The ones written over the interpreter (`alias`, `unalias`, `help`, `set`, `shopt`, `source`, `source-xoxo`) are the package `interpreter.builtins`, which `interpreter.startup` alone imports to register them. The ones written over xonsh's tables (`cd`, `jobs`, `fg`, `bg`, `command`) are `runtime.xonsh_builtins`, with their pure rules in `runtime.jobs`, `runtime.command_builtin` and `runtime.ancestor_path`.
+Two places, by the layer a builtin needs. The ones written over the interpreter (`alias`, `unalias`, `help`, `set`, `shopt`, `source`, `source-xoxo`) are the package `interpreter.builtins`, which `interpreter.startup` alone imports to register them. The ones written over Xonsh's tables (`cd`, `jobs`, `fg`, `bg`, `command`) are `runtime.xonsh_builtins`, with their pure rules in `runtime.jobs`, `runtime.command_builtin` and `runtime.ancestor_path`.
 
-Why: only `runtime.xonsh_*` may import xonsh, `runtime` may not import `interpreter`, and `completion` reads `runtime.ancestor_path`. By: the PO.
+Why: only `runtime.xonsh_*` may import Xonsh, `runtime` may not import `interpreter`, and `completion` reads `runtime.ancestor_path`. By: the PO.
 
 ## 119. `@.`, the session object
 
-xonsh's spelling `@.` is kept, but xoxo's own object stands behind it, not xonsh's `XSH`: `@.env`, `@.imp` and `@.lastcmd`; any other attribute is an `AttributeError` naming these. It is read only where a Python operand starts (after an operand `@` stays matmul).
+Xonsh's spelling `@.` is kept, but xoxo's own object stands behind it, not Xonsh's `XSH`: `@.env`, `@.imp` and `@.lastcmd`; any other attribute is an `AttributeError` naming these. It is read only where a Python operand starts (after an operand `@` stays matmul).
 
-Options: expose `XSH`: xonsh's internals would become xoxo's API, `@.ctx.clear()` could remove `__xoxo__`, and xonsh objects would appear where xoxo has its own. By: the PO.
+Options: expose `XSH`: Xonsh's internals would become xoxo's API, `@.ctx.clear()` could remove `__xoxo__`, and Xonsh objects would appear where xoxo has its own. By: the PO.
 
 ## 123. Editors through one language server
 
@@ -130,9 +130,9 @@ Options: bash's textual expansion before parsing: the scanner and highlighting w
 
 ## 137. Function aliases
 
-xonsh's protocol (`aliases[k] = f`, `@aliases.register`). Alone as the whole pipeline, xoxo calls the function on the main thread as a group: destination, terminal and nested commands as in `{ L }`; exceptions propagate. As a stage of a pipeline, `&` or `!(…)`: xonsh's thread, its exception reported by xoxo, and the commands it starts get the stage's streams as `/dev/fd/N` redirections. Only a user's `FuncAlias`; builtins and other callables stay xonsh's.
+Xonsh's protocol (`aliases[k] = f`, `@aliases.register`). Alone as the whole pipeline, xoxo calls the function on the main thread as a group: destination, terminal and nested commands as in `{ L }`; exceptions propagate. As a stage of a pipeline, `&` or `!(…)`: Xonsh's thread, its exception reported by xoxo, and the commands it starts get the stage's streams as `/dev/fd/N` redirections. Only a user's `FuncAlias`; builtins and other callables stay Xonsh's.
 
-Options: xonsh's mechanism as is: its commands follow the stage only when its threadable predictor says so, and read the process's stdin (`mise doctor | head` printed everything).
+Options: Xonsh's mechanism as is: its commands follow the stage only when its threadable predictor says so, and read the process's stdin (`mise doctor | head` printed everything).
 
 ## 139. Extended globs
 
@@ -150,19 +150,19 @@ A top-level statement that runs no command and ends without an exception sets `$
 
 Options: such a statement leaves the status of the last command it ran outside a condition (bash's rule for compound commands; needs a counter per statement). Why: the prompt (`on_postcommand`, starship) must not show a failure for a statement that succeeded.
 
-## 145. xoxo's builtins alone run without xonsh's pipeline
+## 145. xoxo's builtins alone run without Xonsh's pipeline
 
-A builtin of `define_builtin` or `define_source` that is alone in a whole pipeline runs as a function alias does alone (decision 137). In a pipeline, with `&`, after `command`, or replaced by the user's entry, it stays in xonsh's pipeline. xonsh's own builtins in `MAIN_THREAD_BUILTINS` take the same path (an allowlist, each read for `spec`, `stack` and the terminal).
+A builtin of `define_builtin` or `define_source` that is alone in a whole pipeline runs as a function alias does alone (decision 137). In a pipeline, with `&`, after `command`, or replaced by the user's entry, it stays in Xonsh's pipeline. Xonsh's own builtins in `MAIN_THREAD_BUILTINS` take the same path (an allowlist, each read for `spec`, `stack` and the terminal).
 
-Why: xonsh's pipeline costs about 2 ms per command for a callable alias; 300 `alias` lines 0.91 s → 0.26 s.
+Why: Xonsh's pipeline costs about 2 ms per command for a callable alias; 300 `alias` lines 0.91 s → 0.26 s.
 
 ## 147. The placeholder of a value pipe is `it`
 
 Options: `_` (Coconut's implicit lambdas): it collides with the throwaway variable, `case _:`, gettext and the REPL's last value.
 
-## 148. Coconut and xonsh syntax xoxo does not take
+## 148. Coconut and Xonsh syntax xoxo does not take
 
-From Coconut: partial application `f$(x)` and iterator slicing `x$[a:b]` (they collide with `$(` and `$[`). Left for later, compatible with the grammar: starred and none-aware pipes, composition `..`, none-aware operators, implicit lambdas. Not planned: implicit application `f x`, operator functions, pattern matching, `data`, `where`, tail call optimization. From xonsh: `${expr}`, macros, `?`/`??` help suffixes, backquote globs (`g"…"` instead), `and`/`or` between commands, the `e>o` redirections, `@$(…)`. The errors carry a hint that names the xoxo form.
+From Coconut: partial application `f$(x)` and iterator slicing `x$[a:b]` (they collide with `$(` and `$[`). Left for later, compatible with the grammar: starred and none-aware pipes, composition `..`, none-aware operators, implicit lambdas. Not planned: implicit application `f x`, operator functions, pattern matching, `data`, `where`, tail call optimization. From Xonsh: `${expr}`, macros, `?`/`??` help suffixes, backquote globs (`g"…"` instead), `and`/`or` between commands, the `e>o` redirections, `@$(…)`. The errors carry a hint that names the xoxo form.
 
 ## 149. `$?` is a `Result`, and it does not compare with an `int`
 
@@ -174,21 +174,21 @@ Left out, none needed by the design: a `lines` helper, `$'…'`, `>(…)`, strea
 
 Why: each is a feature to add when someone needs it, compatible with the grammar.
 
-## 151. xonsh's variable-pattern lookup is replaced
+## 151. Xonsh's variable-pattern lookup is replaced
 
-`runtime/xonsh_env.py` replaces `Env._find_var_pattern` with a version that answers as xonsh's does but scans only what can hold a `VarPattern` (the 2 defaults that are one, and `_d` once a pattern was stored in it). `test_xonsh_compat` fails when xonsh's method or writers change.
+`runtime/xonsh_env.py` replaces `Env._find_var_pattern` with a version that answers as Xonsh's does but scans only what can hold a `VarPattern` (the 2 defaults that are one, and `_d` once a pattern was stored in it). `test_xonsh_compat` fails when Xonsh's method or writers change.
 
-Options: a fix in xonsh, xoxo pinning the release (an agent cannot make the pull request); a cache keyed on the key (the same tracking, more memory). Why: a write outside the defaults cost 385 us and `Env()` 15 ms; now 9 us and 1.3 ms. Remove the module when xonsh keeps the pattern names itself.
+Options: a fix in Xonsh, xoxo pinning the release (an agent cannot make the pull request); a cache keyed on the key (the same tracking, more memory). Why: a write outside the defaults cost 385 us and `Env()` 15 ms; now 9 us and 1.3 ms. Remove the module when Xonsh keeps the pattern names itself.
 
 ## 152. p-strings in P
 
-`p"…"` works in P as in xonsh: the value is `pathlib.Path(backend.expand_path(s))`, so the expansion is xonsh's by construction. A plain `Path`, not `XonshPathLiteral` (no `.cd()`). A p-string next to another string on a line is a scanner error. In a word, a p prefix glued to a quote is an error.
+`p"…"` works in P as in Xonsh: the value is `pathlib.Path(backend.expand_path(s))`, so the expansion is Xonsh's by construction. A plain `Path`, not `XonshPathLiteral` (no `.cd()`). A p-string next to another string on a line is a scanner error. In a word, a p prefix glued to a quote is an error.
 
-Options: xoxo's word rules (`$NAME`, `${NAME}`, unset is an error, `~` as in a word): changes only `semantics.path` and the docs. With xonsh's, `~` reads the process's `HOME` while a word's reads xoxo's `$HOME`. By: the PO (asked for "like xonsh").
+Options: xoxo's word rules (`$NAME`, `${NAME}`, unset is an error, `~` as in a word): changes only `semantics.path` and the docs. With Xonsh's, `~` reads the process's `HOME` while a word's reads xoxo's `$HOME`. By: the PO (asked for "like Xonsh").
 
 ## 157. Blanks in a g-string
 
-An unquoted blank or `;|&<>` in a g-string is an error, hint "quote or escape it". Options (PO question): literal text, as `glob.glob("a b*")` and xonsh (touches the scanner and the docs).
+An unquoted blank or `;|&<>` in a g-string is an error, hint "quote or escape it". Options (PO question): literal text, as `glob.glob("a b*")` and Xonsh (touches the scanner and the docs).
 
 ## 165. `[[ … ]]` runs in bash
 
@@ -198,7 +198,7 @@ Options: reimplementing `[[` (a second copy of bash's rules, never quite the sam
 
 ## 176. A destination per thread in a threaded function alias
 
-Inside a function alias that runs in xonsh's thread (decision 137), a form that swaps descriptors 0–2 changes the thread's descriptors only: the commands it starts get them as `/dev/fd/N` redirections, and `sys.stdout`/`sys.stderr` follow through xonsh's per-thread dispatchers. `sys.stdin` and the terminal stay the process's.
+Inside a function alias that runs in Xonsh's thread (decision 137), a form that swaps descriptors 0–2 changes the thread's descriptors only: the commands it starts get them as `/dev/fd/N` redirections, and `sys.stdout`/`sys.stderr` follow through Xonsh's per-thread dispatchers. `sys.stdin` and the terminal stay the process's.
 
 Options: an error with a hint (the first build); the process-wide swap (races with the pipeline).
 
@@ -222,7 +222,7 @@ Options: a `config` switch now; a plugin interface now. Why: the PO wants it loa
 
 A failed `Result` raises `CommandError` where the code drops it: the value of an expression statement (a U statement, `![…]`, `$[…]`, `j.wait()`, a call that returns one) and the last operand of a dropped `&&`, `||`, `and` or `or`. Not where it is tested (`if`, `while`, `not`, `! p`, an operand of a chain but the last) or used (assigned, passed, returned, stored). `$(…)`, `${ … }` and `@$(…)` always raise. The position is read from the text, the value checked when it runs. At the interactive top level the same rule applies: a failed `Result` is displayed, then raises; the prompt prints nothing more and skips the rest of the input.
 
-Options: xonsh's (the last operand that ran decides, an assignment raises); only U statements; only where the text shows a `Result`. Why: one rule for every form; bash's `set -e` for chains; positions are lexical, so no `if myfunc` trap; a line runs as in a script. By: the PO.
+Options: Xonsh's (the last operand that ran decides, an assignment raises); only U statements; only where the text shows a `Result`. Why: one rule for every form; bash's `set -e` for chains; positions are lexical, so no `if myfunc` trap; a line runs as in a script. By: the PO.
 
 ## 196. No "feature ownership" rule
 
@@ -232,7 +232,7 @@ The docs and hints say what to write (`os.umask(0o22)`, `n = n + 1`), not that a
 
 `<(L)` in a U word runs `L` to completion (as `$(…)`) with its stdout in a temp file, and stands for that file's path; the file is removed when the command that names it ends. A failed `L` raises as `$(…)` does, before the command runs. `>(…)` stays reserved. In `[[ … ]]` the file goes only with the session's temp dir.
 
-Options: bash's stream (a FIFO fed by a thread from a background `L`: concurrent, `L`'s status lost); a refusal. Why: xoxo's failure rules need `L`'s status; xonsh passes no descriptor to a child.
+Options: bash's stream (a FIFO fed by a thread from a background `L`: concurrent, `L`'s status lost); a refusal. Why: xoxo's failure rules need `L`'s status; Xonsh passes no descriptor to a child.
 
 ## 198. `@name` in a word
 

@@ -132,7 +132,7 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
 
 - an unmatched bracket in a word is literal (`echo }`, `tr { [`, `echo a]`)
   - zsh: `echo }` is a parse error too; `tr { [` and `echo a]` are literal
-  - xoxo: unquoted `( ) [ ] { }` must match within their command, as in xonsh: an error; write `\}`, `'['`. A newline inside an open bracket continues the line. A glob class's content is not counted (`*.[(]`, `[]a]`), nor a `${X:-…}` default
+  - xoxo: unquoted `( ) [ ] { }` must match within their command, as in Xonsh: an error; write `\}`, `'['`. A newline inside an open bracket continues the line. A glob class's content is not counted (`*.[(]`, `[]a]`), nor a `${X:-…}` default
 
 - a script goes on after a failure (without `set -e`)
   - xoxo: a script stops at a failed statement, by `set -e`'s rule; `set -e` and `set -u` are accepted and do nothing, `set +e` and `set +u` are errors. A dropped `![…]`, `$[…]` or `j.wait()` stops it too

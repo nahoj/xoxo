@@ -25,7 +25,7 @@ Text is P everywhere else, in particular after `@ `, inside `@(…)`, and after 
 - **Sigils.** `$` introduces Unix and `@` introduces Python. `!` (in `![` and `!(`) asks for a process object: a `Result` or a `Job`. In P, `@` after an operand stays Python's matrix multiplication.
 - **Open and delimited forms.** An open form (`$ `, `@ `, with a space) switches the mode and extends to the right as far as it can, so a line is typed left to right without closing anything. It is allowed only where an expression starts and nothing can follow it. A delimited form (`$(…)`, `![…]`, `$[…]`, `!(…)`, `@(…)`) is used inside something else; its sigil is always written outside the brackets. Open forms never capture; `$(…)` captures stdout, and flags right after the opening bracket of `$(`, `![`, `!(` change what is captured.
 - **No re-interpretation of values.** A value inserted into a command is never split on whitespace nor globbed. One value is one argument; a list is several.
-- **Unix parts read like a Unix shell, Python parts read like Python.** `|`, `&`, `<`, `>` keep their shell meaning in U and their Python meaning in P. Where bash and xonsh differ, neither has priority: the better design is chosen case by case.
+- **Unix parts read like a Unix shell, Python parts read like Python.** `|`, `&`, `<`, `>` keep their shell meaning in U and their Python meaning in P. Where bash and Xonsh differ, neither has priority: the better design is chosen case by case.
 - **Visible wiring.** Where the stdin, stdout and stderr of a pipeline go, relative to the current destination, is decided by the operators around it and known from the text. The current destination itself is dynamically scoped, as in bash and with `contextlib.redirect_stdout`.
 - **Python semantics.** Every construct is defined by the Python that runs it: `src/xoxo/runtime/semantics.py`.
 
@@ -77,13 +77,13 @@ A U statement is a list (see Expressions). `$ L` as a statement is the same as `
 
 ### Decorators
 
-A decorator line starts with `@` immediately followed by a name, and ends after the decorator expression, as in Python. The expression may itself start with `@.`: `@@.imp.functools.cache` is the decorator `@.imp.functools.cache` (`@@` alone on the first line of a file is still the default switch). `@name` followed by more text on the same line is an error: it is how xonsh writes its decorator aliases (`@thread cmd`, `@json curl …`), which xoxo does not have; the hint gives the xoxo form (a value pipe such as `curl … |> json.loads`, or nothing for `@thread` and `@unthread`, since capture behaviour is fixed). In U mode, a statement starting with `@(` is a command; decorators of the form `@(expr)` are only available where the default mode is P.
+A decorator line starts with `@` immediately followed by a name, and ends after the decorator expression, as in Python. The expression may itself start with `@.`: `@@.imp.functools.cache` is the decorator `@.imp.functools.cache` (`@@` alone on the first line of a file is still the default switch). `@name` followed by more text on the same line is an error: it is how Xonsh writes its decorator aliases (`@thread cmd`, `@json curl …`), which xoxo does not have; the hint gives the xoxo form (a value pipe such as `curl … |> json.loads`, or nothing for `@thread` and `@unthread`, since capture behaviour is fixed). In U mode, a statement starting with `@(` is a command; decorators of the form `@(expr)` are only available where the default mode is P.
 
     @functools.cache
     def f(x): ...
     @@.imp.functools.cache    # the decorator `@.imp.functools.cache`
     def g(x): ...
-    @thread ls                # error: xonsh's decorator alias
+    @thread ls                # error: Xonsh's decorator alias
 
 ### Statements without effect
 
@@ -218,7 +218,7 @@ Lexical details:
 Restrictions:
 
 - A statement made only of `NAME=value` is an error (use `$NAME = …`), so that a Python assignment typed without spaces does not silently become an environment variable.
-- A command whose first word starts with `$NAME=` is an error with the hint `NAME=value cmd`: it is xonsh's spelling of the environment prefix, and would otherwise run a command named after the value of `$NAME`.
+- A command whose first word starts with `$NAME=` is an error with the hint `NAME=value cmd`: it is Xonsh's spelling of the environment prefix, and would otherwise run a command named after the value of `$NAME`.
 - A pipeline that receives stdin twice (`x |$ a <| y`, `x |$ a < file`) is an error.
 - A group is a whole pipeline: `( a; b ) | c` is an error.
 - `>(` and backquotes are reserved in U; `<<(` is an error (`cat < <(L)` has a blank).
@@ -252,7 +252,7 @@ Redirections written in a command override this wiring for that command.
 
 ### Lists in command position
 
-When the first word of a command is `@(expr)`, the value is converted like any other word: a string is the command name, a list of strings is the command and its first arguments (as in xonsh).
+When the first word of a command is `@(expr)`, the value is converted like any other word: a string is the command name, a list of strings is the command and its first arguments (as in Xonsh).
 
     build = ["make", "-j8"]
     @(build) clean
@@ -331,7 +331,7 @@ The behaviour of a form does not depend on the command: `![vim f]` captures noth
 
 A capture covers what every command of the list writes to that stream: in `![a | b |-e]` the stderr of `a` and `b` is captured, whereas `a | b 2> f` redirects only that of `b`.
 
-Reading `.out` or `.err` of a `Result` that did not capture that stream is an error whose hint gives the flag (`![… |-o]`); it is not `None`. A xonsh user who writes `![cmd].out` is told, rather than handed `None`.
+Reading `.out` or `.err` of a `Result` that did not capture that stream is an error whose hint gives the flag (`![… |-o]`); it is not `None`. A Xonsh user who writes `![cmd].out` is told, rather than handed `None`.
 
     r = ![make -j8 |-oe]
     if not r: print(r.err)
@@ -385,7 +385,7 @@ A word is a run of adjacent parts with no whitespace between them.
 - `@(X)`: the value of the Python expression `X`, converted to arguments
 - `@name`, `@name(args)`: `@(name)` and `@(name(args))`; see below
 - `*` `?` `[…]` `**`: glob; `(N.)` at the end of a word: glob qualifiers (Expansion, step 4)
-- `~`, `~user`: the home directory, at the start of a word and after an unquoted `=` (`NAME=~/x`, `--prefix=~/x`, as in xonsh). A `~name` that starts a word and names no user is an error (quote or escape the `~` to keep it); after an `=` it stays text, and so do bash's `~-`, `~+` and `~N`
+- `~`, `~user`: the home directory, at the start of a word and after an unquoted `=` (`NAME=~/x`, `--prefix=~/x`, as in Xonsh). A `~name` that starts a word and names no user is an error (quote or escape the `~` to keep it); after an `=` it stays text, and so do bash's `~-`, `~+` and `~N`
 - `{a,b}`, `{1..5}`, `{a..e}`: brace expansion; `{}` and `{x}` are literal
 - strings: see Strings
 
@@ -418,7 +418,7 @@ A **glob class** is a `[` and the `]` that ends it in the same piece of bare tex
 - its content is no bracket, so it may hold `(`, `)`, `{`, `}`, `[` (`*.[(]`, `*[[]*`); it holds no blank, quote, escape, `$`, `@(` or operator
 - a class whose first member is `]` is an error where a `]` could also end something (directly in `![…]` or `$[…]`, or inside an open `[`): write the command in a group, `![{ ls []a] }]`
 
-A word starting with `@$(` (xonsh's splitting capture) is an error whose hint gives the xoxo form (`@($(…).split())`). `@$(` inside a word (`user@$(hostname)`) stays a literal `@` followed by a substitution. A word starting with `![`, `$[` or `!(` is an error except as the first word of a statement, which is then P: their values are not arguments.
+A word starting with `@$(` (Xonsh's splitting capture) is an error whose hint gives the xoxo form (`@($(…).split())`). `@$(` inside a word (`user@$(hostname)`) stays a literal `@` followed by a substitution. A word starting with `![`, `$[` or `!(` is an error except as the first word of a statement, which is then P: their values are not arguments.
 
 A glob in command position is an error. `#` at the start of a word begins a comment.
 
@@ -484,7 +484,7 @@ The matches are sorted by code point unless `n`. Any other qualifier is an error
 
 Brace expansion follows bash, as the `bracex` library implements it. An unquoted `{` and its matching unquoted `}` with at least one unquoted comma between them, at their own nesting level, give one word per alternative, left to right; alternatives may be empty and may nest: `f{,.bak}` gives `f f.bak`, `{a,b}{1,2}` gives `a1 a2 b1 b2`, `{a,b{c,d}}` gives `a bc bd`. Quotes, escapes, `$(…)`, `@(…)` and `${…}` hide the `{`, `,` and `}` inside them, and an alternative may hold them: `{a,"b c",$X}`. `{X..Y}` and `{X..Y..S}` are sequences of integers (`{5..1}`, `{1..10..2}`; a leading zero pads every number to the widest, `{01..10}`) or of single letters of the same case (`{a..e}`). An unmatched brace is an error: `\{a,b` gives `{a,b`. Any other pair of braces is literal (`{}`, `{x}`, `HEAD@{1}`) and the braces inside it still expand: `{x{a,b}}` gives `{xa} {xb}`. Where `bracex` differs from bash, xoxo follows `bracex` (a step of 0 counts as 1). A word whose braces would give more than 1000 words is an error.
 
-Each word that brace expansion gives then goes through steps 2–4 on its own: `~` starts a word again (`{~,/tmp}/x`), and only the words that hold a glob are globbed. In a word without braces each glob needs a match, an `@(list)` alternative included. In a word with a brace expansion a glob with no match is dropped (`*.{py,md}` with `a.py` and no `.md` file gives `a.py`), and the word is an error only when none of its globs matches (`*.{zz,yy}`: "no match for '*.zz', '*.yy'"; a quoted or glob-free alternative does not count). With `config.failglob = False`, a glob with no match is passed as typed, as in bash and xonsh (`*.{py,md}` gives `a.py *.md`, in the order of the alternatives). A brace expansion is an error in command position (as a glob) and as a redirection target (a target is one word); in the value of `NAME=value` before a command it is literal, as in bash.
+Each word that brace expansion gives then goes through steps 2–4 on its own: `~` starts a word again (`{~,/tmp}/x`), and only the words that hold a glob are globbed. In a word without braces each glob needs a match, an `@(list)` alternative included. In a word with a brace expansion a glob with no match is dropped (`*.{py,md}` with `a.py` and no `.md` file gives `a.py`), and the word is an error only when none of its globs matches (`*.{zz,yy}`: "no match for '*.zz', '*.yy'"; a quoted or glob-free alternative does not count). With `config.failglob = False`, a glob with no match is passed as typed, as in bash and Xonsh (`*.{py,md}` gives `a.py *.md`, in the order of the alternatives). A brace expansion is an error in command position (as a glob) and as a redirection target (a target is one word); in the value of `NAME=value` before a command it is literal, as in bash.
 
     echo {5..1} {01..03} {1..10..4} {a..e}     # 5 4 3 2 1, 01 02 03, 1 5 9, a b c d e
     echo {x{a,b}} \{a,b                        # {xa} {xb}, then {a,b}
@@ -503,7 +503,7 @@ Each word that brace expansion gives then goes through steps 2–4 on its own: `
 
 Every redirection operator has a target, which must expand to exactly one string. There are no heredocs: use a triple-quoted string with `<<<`, or `<|`.
 
-xonsh's named redirections are errors whose hint gives the bash spelling: a word that is exactly `o`, `e`, `a`, `out`, `err` or `all` directly followed by `>` or `>>` (`cmd e> f` becomes `cmd 2> f`), and the words made of two of these names around `>` or `>&` (`e>o`, `err>out`, `o>&e` become `2>&1`, `1>&2`). Bash reads `e> f` as the argument `e` with stdout into `f`; nobody writes that on purpose, and `echo e >f` or `echo 'e'>f` still say it.
+Xonsh's named redirections are errors whose hint gives the bash spelling: a word that is exactly `o`, `e`, `a`, `out`, `err` or `all` directly followed by `>` or `>>` (`cmd e> f` becomes `cmd 2> f`), and the words made of two of these names around `>` or `>&` (`e>o`, `err>out`, `o>&e` become `2>&1`, `1>&2`). Bash reads `e> f` as the argument `e` with stdout into `f`; nobody writes that on purpose, and `echo e >f` or `echo 'e'>f` still say it.
 
     make > log 2>&1           # both streams to a file
     sort < in.txt >> out.txt
@@ -513,11 +513,11 @@ xonsh's named redirections are errors whose hint gives the bash spelling: a word
 
 ## Aliases
 
-`aliases` is xonsh's mapping from a command name to an alias. A command whose first word, after expansion, names an alias runs the alias: what a command runs depends on this mapping, never on how the text is scanned. `command NAME` bypasses aliases.
+`aliases` is Xonsh's mapping from a command name to an alias. A command whose first word, after expansion, names an alias runs the alias: what a command runs depends on this mapping, never on how the text is scanned. `command NAME` bypasses aliases.
 
 ### String aliases
 
-A string alias (`aliases["ll"] = "ls -la"`, or `alias ll='ls -la'`) is xoxo U text, whoever sets it (a xonsh file too): what `![…]` may hold, lists separated by `;` or newlines, each ending in U. A Python statement, `&`, `@@`/`$$`, an empty text or a list ending in P is an error. The text is compiled when it is set: a syntax error is raised by the assignment, its location named `<alias NAME>`. Python inside it (`@(x)`) is evaluated when the alias runs, in the session's namespace (where top-level code runs), not at the call site. By its shape, an alias is:
+A string alias (`aliases["ll"] = "ls -la"`, or `alias ll='ls -la'`) is xoxo U text, whoever sets it (a Xonsh file too): what `![…]` may hold, lists separated by `;` or newlines, each ending in U. A Python statement, `&`, `@@`/`$$`, an empty text or a list ending in P is an error. The text is compiled when it is set: a syntax error is raised by the assignment, its location named `<alias NAME>`. Python inside it (`@(x)`) is evaluated when the alias runs, in the session's namespace (where top-level code runs), not at the call site. By its shape, an alias is:
 
 - a **command** (one simple command)
   - the command that names it is replaced by the alias's command, followed by its own words; the alias's redirections and `NAME=value` come before the command's
@@ -534,7 +534,7 @@ A text may also end in an operator that needs a command (`|`, `|&`, `&&`, `||`, 
 
 Otherwise the words of a command are appended (bash's rule); there is no `$args`. After a replacement, the first word of each new command is looked up again, except the names already expanded on the way (`alias ls='ls --color'` runs the program `ls`); while an alias's body runs, its own name is no alias for the commands inside it.
 
-A **list alias** (`aliases["ll"] = ["ls", "-la"]`) is a command alias whose words are literal: they are not expanded again (xonsh expands `$NAME` and `~` in them). The aliases that `source-bash` (any `source-foreign`) reads are string aliases with bash's text, or `$ ` and the text (`pass show`: a program, not Python), when it compiles. Else they are as xonsh makes them: words (with a line that says why), or a text run by bash for one with `;`, `` ` `` or `$(`.
+A **list alias** (`aliases["ll"] = ["ls", "-la"]`) is a command alias whose words are literal: they are not expanded again (Xonsh expands `$NAME` and `~` in them). The aliases that `source-bash` (any `source-foreign`) reads are string aliases with bash's text, or `$ ` and the text (`pass show`: a program, not Python), when it compiles. Else they are as Xonsh makes them: words (with a line that says why), or a text run by bash for one with `;`, `` ` `` or `$(`.
 
 `alias NAME=TEXT…` defines string aliases. `alias` and `alias -p` print every alias that is not a builtin as `alias NAME='TEXT'` lines, `alias NAME…` prints those, `unalias NAME…` removes them. A bad text prints its error and gives status 1; the other arguments are still done.
 
@@ -548,17 +548,17 @@ A **list alias** (`aliases["ll"] = ["ls", "-la"]`) is a command alias whose word
 
 ### Function aliases
 
-A function alias (`aliases["f"] = f`, `@aliases.register("f")`) follows xonsh's protocol: `f` takes any of `args`, `stdin`, `stdout`, `stderr`, `spec`, `stack`, … and returns `None`, a status, a string for stdout, or `(out, err[, status])`.
+A function alias (`aliases["f"] = f`, `@aliases.register("f")`) follows Xonsh's protocol: `f` takes any of `args`, `stdin`, `stdout`, `stderr`, `spec`, `stack`, … and returns `None`, a status, a string for stdout, or `(out, err[, status])`.
 
 When the command is the whole pipeline (`f a`, `f > log`, `$(f)`, `![f |-o]`, `x |$ f`), `f` is called in the current context like a group. Its `print`, its commands and the programs they start have the destination and the terminal. `stdout` and `stderr` are `sys.stdout` and `sys.stderr`, `stdin` is `sys.stdin` when the command's stdin is redirected (else `None`), `spec` and `stack` are `None`, and an exception propagates as from a call.
 
-As a stage of a pipeline, in `!(…)` or with `&`, it runs in xonsh's thread with the stage's streams as `stdin`/`stdout`/`stderr`. The commands it runs read and write the stage's streams. Captures and redirected groups inside it apply to it only; its Python code reads the process's `sys.stdin`. An exception is reported and gives status 1.
+As a stage of a pipeline, in `!(…)` or with `&`, it runs in Xonsh's thread with the stage's streams as `stdin`/`stdout`/`stderr`. The commands it runs read and write the stage's streams. Captures and redirected groups inside it apply to it only; its Python code reads the process's `sys.stdin`. An exception is reported and gives status 1.
 
     def hello(args, stdin=None):
         print("hello", *args)
     aliases["hello"] = hello
     hello a b                 # prints hello a b
-    hello a b | tr a-z A-Z    # a stage of a pipeline: xonsh's thread
+    hello a b | tr a-z A-Z    # a stage of a pipeline: Xonsh's thread
 
 ## The Python side
 
@@ -575,7 +575,7 @@ P is Python (the version of the running interpreter) plus the operators above an
 - `$?`
   - the `Result` of the last command
 
-`$?` is a `Result` rather than an `int`, so that `if $?:` means success as `if $ cmd:` does. Comparing a `Result` with an `int` raises `TypeError`, so `$? == 0` fails loudly: write `$?.returncode == 0`. The environment variable `$LAST_RETURN_CODE` (an `int`, as in xonsh) is always `$?.returncode`.
+`$?` is a `Result` rather than an `int`, so that `if $?:` means success as `if $ cmd:` does. Comparing a `Result` with an `int` raises `TypeError`, so `$? == 0` fails loudly: write `$?.returncode == 0`. The environment variable `$LAST_RETURN_CODE` (an `int`, as in Xonsh) is always `$?.returncode`.
 
 A top-level statement whose root is P (an assignment, `if`, `def`, `print($?)`, an expression) that ends without an exception sets `$?` to `<returncode=0>` once it has ended, so `false` then `print($?)` prints the failure and only then resets it. A statement of commands (a list, `$ L`, `![L]`) leaves `$?` as it set it, and an exception keeps the failure. A script whose last statement is P exits 0. This also holds when the statement ran commands that did not raise: `r = ![false]`, `if $ false: pass` and a `try` that caught a failed `$(…)` give 0, where bash's rule would give 1 for the first. `x = $(false)` raises (see Evaluation details), so it keeps the failure.
 
@@ -590,7 +590,7 @@ In P, `@` and `@=` after an operand are Python's matrix multiplication.
 
 A string with a `p` prefix is a path: `p"~/notes"` is a `pathlib.Path`. The prefix is one lowercase `p`, with Python's `r`, `f` or `rf`/`fr` (any letter case, any order): `p`, `pr`, `rp`, `pf`, `fp`, `prf`, `pfr`, … `P`, `pb`, `pu`, `pt` and `pp` are not prefixes. A p-string is Python text only: in a word it is an error (see Strings). The rest of the literal is Python's own: quotes, triple quotes, escapes, and for `pf` replacement fields, which may hold xoxo forms (`pf"{$HOME}/x"`).
 
-The value is `pathlib.Path(s)`, where `s` is the literal's value (after its fields, for `pf`) expanded as xonsh's p-strings are:
+The value is `pathlib.Path(s)`, where `s` is the literal's value (after its fields, for `pf`) expanded as Xonsh's p-strings are:
 
 - `$NAME`
   - replaced by the variable when it is set; an unset name stays as typed (`p"$NOPE/a"` is `Path("$NOPE/a")`, where the word `$NOPE/a` is an error). `${NAME}` is not replaced. Only while `$EXPAND_ENV_VARS` is true (the default).
@@ -608,7 +608,7 @@ Examples:
 
 The last one gives `a\b`: the backslash is kept, and on POSIX it is part of the name.
 
-The expansion is xonsh's, so it reads the process environment where a word reads xoxo's: `~` in a p-string is `os.path.expanduser` of the process's `HOME`, while a word's `~` is `$HOME`. After `$HOME = "/foo"`, `echo ~/a` prints `/foo/a` and `p"~/a"` is still under the old home (xonsh gives the old home for both). This is the interim of the choice in decision 152.
+The expansion is Xonsh's, so it reads the process environment where a word reads xoxo's: `~` in a p-string is `os.path.expanduser` of the process's `HOME`, while a word's `~` is `$HOME`. After `$HOME = "/foo"`, `echo ~/a` prints `/foo/a` and `p"~/a"` is still under the old home (Xonsh gives the old home for both). This is the interim of the choice in decision 152.
 
 A p-string is an expression, never a pattern: `case p"x":` is a call pattern and raises `TypeError` when it runs (compare with a guard: `case v if v == p"x":`). It is not an attribute name either: `os.p"x"` is an error, "a xoxo form cannot be used here".
 
@@ -643,7 +643,7 @@ Examples:
     d = "src"; print(g"@(d)/*.py")
     echo @(g"*.py")
 
-A g-string is an expression, never a pattern: `case g"x":` is an error, "a xoxo form cannot be used here", as is `os.g"x"` (an attribute name). Two strings next to each other on a line (`g"a" "b"`, `"a" g"b"`, `g"a" g"b"`) are an error, "a g-string cannot be joined to another string": join lists with `+` (`g"*.py" + g"*.md"`). The value is a plain `list`, with none of xonsh's `.sorted()` or `.files()`. `differences_from_xonsh.g.md` lists the differences from xonsh.
+A g-string is an expression, never a pattern: `case g"x":` is an error, "a xoxo form cannot be used here", as is `os.g"x"` (an attribute name). Two strings next to each other on a line (`g"a" "b"`, `"a" g"b"`, `g"a" g"b"`) are an error, "a g-string cannot be joined to another string": join lists with `+` (`g"*.py" + g"*.md"`). The value is a plain `list`, with none of Xonsh's `.sorted()` or `.files()`. `differences_from_xonsh.g.md` lists the differences from xonsh.
 
 ### The function side of `|>` and `<|`
 
@@ -681,14 +681,14 @@ A failed command left of `|>` or `|$` raises `CommandError`, like `$(…)`.
 
 From Coconut: partial application `f$(x)` and iterator slicing `x$[a:b]` (they collide with `$(` and `$[`), starred and none-aware pipes, composition `..`, none-aware operators, implicit lambdas `(=> _ + 1)`, implicit application `f x`, operator functions, pattern matching, `data`, `where`, tail call optimization.
 
-From xonsh: `@$(…)` is an error whose hint gives `@($(…).split())`; `${expr}`, macros, `?`/`??` help suffixes, backquote globs (write `g"…"`, see Glob strings), `and`/`or` between commands, decorator aliases, the `e>o` family of redirections, and extended globs (`*.@(py|md)`: `@(` is always Python; use braces or one glob per pattern). `! (…)` with a space is a negated group. `differences_from_xonsh.g.md` lists every difference from xonsh that a user can see.
+From Xonsh: `@$(…)` is an error whose hint gives `@($(…).split())`; `${expr}`, macros, `?`/`??` help suffixes, backquote globs (write `g"…"`, see Glob strings), `and`/`or` between commands, decorator aliases, the `e>o` family of redirections, and extended globs (`*.@(py|md)`: `@(` is always Python; use braces or one glob per pattern). `! (…)` with a space is a negated group. `differences_from_xonsh.g.md` lists every difference from Xonsh that a user can see.
 
     @$(ls)                    # error: write `@($(ls).split())`
     ls *.@(py|md)             # error: write `*.{py,md}`
 
 ### The session object `@.`
 
-`@.` followed by a name, where a Python operand starts (after `=`, `(`, `,`, an operator, `return`, `|>`, inside `@(…)`, in an f-string field, after `@ `), is xoxo's session object, in the spelling that xonsh uses. It has three attributes:
+`@.` followed by a name, where a Python operand starts (after `=`, `(`, `,`, an operator, `return`, `|>`, inside `@(…)`, in an f-string field, after `@ `), is xoxo's session object, in the spelling that Xonsh uses. It has three attributes:
 
 - `env`
   - the environment as a mapping: `[]`, `get`, `in`, `del`, iteration. `swap(**values)` is a context manager that sets the values and, on exit (also after an exception), restores the previous ones or removes the names that were unset. `help(name)` prints what the runtime documents about the variable.
@@ -697,7 +697,7 @@ From xonsh: `@$(…)` is an error whose hint gives `@($(…).split())`; `${expr}
 - `lastcmd`
   - the `Result` of the last command, the object that `$?` is
 
-Any other attribute is an `AttributeError` that names the three; for xonsh's own (`ctx`, `shell`, `execer`, `history`, `aliases`, `builtins`, `commands_cache`, …) it also says that xoxo does not expose xonsh's session.
+Any other attribute is an `AttributeError` that names the three; for Xonsh's own (`ctx`, `shell`, `execer`, `history`, `aliases`, `builtins`, `commands_cache`, …) it also says that xoxo does not expose Xonsh's session.
 
 After an operand `@` is the matrix product (`a @.5` is `a @ 0.5`, as in Python). A statement that starts with `@.` is P. In a word `@` is a plain character, except in `@(`: `echo @.env` prints `@.env`; in `"…"` nothing changes.
 

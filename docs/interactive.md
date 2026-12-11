@@ -18,15 +18,15 @@ The default prompt is `xoxo$ `. `config.prompt` is a string, or a function that 
 
 ### The rc file
 
-The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`) before the first prompt, in xoxo syntax, in the namespace you work in. A missing file is fine, an error in it is reported and the shell starts anyway, `exit N` in it ends the shell. xonsh's rc files are not read. `--no-rc` skips it; scripts never read it. [config.md](config.md) lists the settings.
+The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`) before the first prompt, in xoxo syntax, in the namespace you work in. A missing file is fine, an error in it is reported and the shell starts anyway, `exit N` in it ends the shell. Xonsh's rc files are not read. `--no-rc` skips it; scripts never read it. [config.md](config.md) lists the settings.
 
 ### Enter and several lines
 
-As in xonsh: Enter runs the input when it is whole, wherever the cursor is on its last line. When the input is not finished (an open bracket, a block, a trailing `|`), or there is text below the cursor, it starts a new line, indented. Alt+Enter always runs the input. Shift+Enter always starts a new line (`if a: x()` Shift+Enter `else: y()`).
+As in Xonsh: Enter runs the input when it is whole, wherever the cursor is on its last line. When the input is not finished (an open bracket, a block, a trailing `|`), or there is text below the cursor, it starts a new line, indented. Alt+Enter always runs the input. Shift+Enter always starts a new line (`if a: x()` Shift+Enter `else: y()`).
 
 At the prompt, an input that is only `$NAME` or `@name` (a comment allowed) shows the value, as `@ $NAME` or `@ name` does; a script or a longer input is unchanged. When the value is a string that names a command, the next prompt starts with `$ $NAME` or `$ @(name)` already typed: Enter runs it. `@name` alone is complete, so a decorator typed at the prompt needs Shift+Enter after it (dotted ones, `@functools.cache`, are unchanged).
 
-Shift+Enter needs the same terminal support as in xonsh: see its [keyboard shortcuts](https://xon.sh/keyboard_shortcuts.html).
+Shift+Enter needs the same terminal support as in Xonsh: see its [keyboard shortcuts](https://xon.sh/keyboard_shortcuts.html).
 
     for f in files:⏎
         $ wc -l @(f)⏎⏎
@@ -37,13 +37,13 @@ Shift+Enter needs the same terminal support as in xonsh: see its [keyboard short
     x = [1,⏎                  # an open bracket: a new line
     2]⏎
 
-After a line that ends with an opener (`$(`, `@(`, `![`, `!(`, `${ `, `(`, `[`, `{`), the next line is indented four more than that line, one step however many openers end it. A `)`, `]` or `}` typed on a line of blanks goes back to the line of the opener it closes. xonsh keeps the line's indentation there and leaves the closer where it is typed.
+After a line that ends with an opener (`$(`, `@(`, `![`, `!(`, `${ `, `(`, `[`, `{`), the next line is indented four more than that line, one step however many openers end it. A `)`, `]` or `}` typed on a line of blanks goes back to the line of the opener it closes. Xonsh keeps the line's indentation there and leaves the closer where it is typed.
 
     echo @(⏎
         2 + 2⏎
     )⏎                        # prints 4: the `)` went back to column 0 when typed
 
-A line wider than the screen wraps to column 0; the lines after a newline start under the prompt's end (as in xonsh).
+A line wider than the screen wraps to column 0; the lines after a newline start under the prompt's end (as in Xonsh).
 
 ## History
 
@@ -53,7 +53,7 @@ History is prompt_toolkit's own: a file at `$XDG_STATE_HOME/xoxo/history` (`~/.l
 
 ### A leading space
 
-An input that starts with a space or a tab runs as without it and is not stored in xoxo's history (bash's `HISTCONTROL=ignorespace`). A block typed after the space keeps its shape: the indentation common to its lines is dropped. The input is still given to the events below as typed, as xonsh does; atuin itself skips it.
+An input that starts with a space or a tab runs as without it and is not stored in xoxo's history (bash's `HISTCONTROL=ignorespace`). A block typed after the space keeps its shape: the indentation common to its lines is dropped. The input is still given to the events below as typed, as Xonsh does; atuin itself skips it.
 
     ␣echo secret              # runs, prints secret, and is not in the history file
 
@@ -66,14 +66,14 @@ The most recent entry that starts with what you typed shows in grey. Right takes
 
 ### atuin
 
-xoxo has no atuin code. It fires xonsh's `on_precommand`, `on_postcommand` and `on_ptk_create` events (see Hooks), which is all atuin's own xonsh script needs. Put these lines in the rc file:
+xoxo has no atuin code. It fires Xonsh's `on_precommand`, `on_postcommand` and `on_ptk_create` events (see Hooks), which is all atuin's own Xonsh script needs. Put these lines in the rc file:
 
     import shutil
     from xonsh.built_ins import XSH
     if shutil.which("atuin"):
-        XSH.builtins.execx($(atuin init xonsh --disable-up-arrow))
+        XSH.builtins.execx($(atuin init Xonsh --disable-up-arrow))
 
-Every input then goes to atuin with its status and duration, and ^R is atuin's search. `--disable-up-arrow` keeps Up as xoxo's prefix walk; without it atuin takes Up. Startup costs what these lines and atuin's script run: `atuin init`, `atuin uuid` and a background `prepare-search-index`, about 90 ms in all (M18 review). Other tools' xonsh scripts that use only these three events may work the same way.
+Every input then goes to atuin with its status and duration, and ^R is atuin's search. `--disable-up-arrow` keeps Up as xoxo's prefix walk; without it atuin takes Up. Startup costs what these lines and atuin's script run: `atuin init`, `atuin uuid` and a background `prepare-search-index`, about 90 ms in all (M18 review). Other tools' Xonsh scripts that use only these three events may work the same way.
 
 ### mise
 
@@ -93,7 +93,7 @@ Every input then goes to atuin with its status and duration, and ^R is atuin's s
 
 With these in the rc file, `echo hi` prints `before: echo hi`, `hi`, then `0.0s`.
 
-The prompt also fires three of xonsh's events: `on_precommand` (`cmd`, the input with its newline) before the input runs, `on_postcommand` (`cmd`, `rtn`, `out`, `ts`) after it, and `on_ptk_create` once when the prompt is built (`prompter`, `history`, `completer`, `bindings`: keys added to `bindings` apply). Order: `before_command`, `on_precommand`, the input, `on_postcommand`, `after_command`. xonsh's runtime under xoxo still fires its own events, in scripts too (`on_chdir`, `on_envvar_new`, `on_envvar_change`, `on_pre_spec_run`, `on_post_spec_run`); the other events of xonsh's shell (`on_pre_prompt`, `on_post_prompt`, `on_transform_command`, `on_command_not_found`, `on_post_init`, `on_exit`, …) are never fired: a handler for one registers and never runs. `exit` typed at the prompt still fires `on_postcommand` (xonsh skips it), so atuin records its end. A handler that raises is xonsh's warning (the error and "Exception raised in event handler; ignored."), and the input runs.
+The prompt also fires three of Xonsh's events: `on_precommand` (`cmd`, the input with its newline) before the input runs, `on_postcommand` (`cmd`, `rtn`, `out`, `ts`) after it, and `on_ptk_create` once when the prompt is built (`prompter`, `history`, `completer`, `bindings`: keys added to `bindings` apply). Order: `before_command`, `on_precommand`, the input, `on_postcommand`, `after_command`. Xonsh's runtime under xoxo still fires its own events, in scripts too (`on_chdir`, `on_envvar_new`, `on_envvar_change`, `on_pre_spec_run`, `on_post_spec_run`); the other events of Xonsh's shell (`on_pre_prompt`, `on_post_prompt`, `on_transform_command`, `on_command_not_found`, `on_post_init`, `on_exit`, …) are never fired: a handler for one registers and never runs. `exit` typed at the prompt still fires `on_postcommand` (Xonsh skips it), so atuin records its end. A handler that raises is Xonsh's warning (the error and "Exception raised in event handler; ignored."), and the input runs.
 
 ## Completion
 

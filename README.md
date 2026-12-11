@@ -1,14 +1,14 @@
 > ⚠️ This project is not stable and this README and other docs are a draft. Use at your own risk! ⚠️
 
-xoxo is a shell language that mixes Unix shell syntax and Python. It is a Python package built on the xonsh runtime (process pipelines, environment, job control).
+xoxo is a shell language that mixes Unix shell syntax and Python. It is a Python package built on the Xonsh runtime (process pipelines, environment, job control).
 
 Typing a command should flow from left to right, without going back to what is already written. So there are two syntaxes, side by side and clearly delimited: a line is Unix by default (`ls -la | grep py`), and you switch to Python explicitly (`@ x = 1`), or by what the line plainly is (`print(x)`, `for …:`, `x = 1`). A completion that is predictable and fast comes with it.
 
-xoxo takes the aim of xonsh, the power and cleanliness of Python without a loss of productivity at the prompt, and leaves its attempt to make the two syntaxes one. It owes much to xonsh and to Coconut (value pipes). It is not POSIX-compatible.
+xoxo takes the aim of Xonsh, the power and cleanliness of Python without a loss of productivity at the prompt, and leaves its attempt to make the two syntaxes one. It owes much to Xonsh and to Coconut (value pipes). It is not POSIX-compatible.
 
 ## What you can do with it
 
-Learn more in the [docs/](https://nahoj.github.io/xoxo/index.html): the language, the prompt, differences from bash and xonsh, etc.
+Learn more in the [docs/](https://nahoj.github.io/xoxo/index.html): the language, the prompt, differences from bash and Xonsh, etc.
 
 ```console
 $ ls -la | grep py              # Run a Unix command: pipes, quotes, $VAR, ~, globs
@@ -152,7 +152,7 @@ You can now run: `xoxo`.
 
 See [docs/config.md#libraries-at-the-prompt](https://nahoj.github.io/xoxo/config.html#libraries-at-the-prompt).
 
-> ℹ️ xoxo brings its own xonsh (`xonsh==0.25.*`): do not install it into an existing xonsh environment; the two coexist, and xoxo does not read xonsh's rc files.)
+> ℹ️ xoxo brings its own Xonsh (`xonsh==0.25.*`): do not install it into an existing Xonsh environment; the two coexist, and xoxo does not read Xonsh's rc files.)
 
 #### CLI usage
 

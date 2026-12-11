@@ -55,16 +55,16 @@ The `bool` fields can be read and set with the builtin [`shopt`](builtin_unix_co
 
 ### prompt_toolkit options
 
-`config.prompt_toolkit` is passed to `PromptSession` over xoxo's own options. `key_bindings` are added to xoxo's, after them, so yours win on the same key. The equivalent of xonsh's `$COMPLETIONS_DISPLAY = "readline"` is:
+`config.prompt_toolkit` is passed to `PromptSession` over xoxo's own options. `key_bindings` are added to xoxo's, after them, so yours win on the same key. The equivalent of Xonsh's `$COMPLETIONS_DISPLAY = "readline"` is:
 
     from prompt_toolkit.shortcuts import CompleteStyle
     config.prompt_toolkit = {"complete_style": CompleteStyle.READLINE_LIKE}
 
-`MULTI_COLUMN` is xonsh's `multi`; the default `COLUMN` is a menu under the cursor. Other examples: `{"mouse_support": True}`, `{"wrap_lines": False}`, `{"prompt_continuation": "... "}` (a prefix for every line after the first, the wrapped parts too).
+`MULTI_COLUMN` is Xonsh's `multi`; the default `COLUMN` is a menu under the cursor. Other examples: `{"mouse_support": True}`, `{"wrap_lines": False}`, `{"prompt_continuation": "... "}` (a prefix for every line after the first, the wrapped parts too).
 
 ### Environment, aliases and other files
 
-The rc file is the place for them. Aliases are xonsh's mapping, and a string alias is xoxo text compiled when it is set. bash's `alias` and `unalias` work too, so a file of bash aliases is read with `source-xoxo aliases.sh`. A function can be an alias too (`aliases["mkcd"] = mkcd`); [Aliases](language_tour.md#aliases) says how each kind runs.
+The rc file is the place for them. Aliases are Xonsh's mapping, and a string alias is xoxo text compiled when it is set. bash's `alias` and `unalias` work too, so a file of bash aliases is read with `source-xoxo aliases.sh`. A function can be an alias too (`aliases["mkcd"] = mkcd`); [Aliases](language_tour.md#aliases) says how each kind runs.
 
     $EDITOR = "micro"
     aliases["ll"] = "ls -la"
@@ -72,7 +72,7 @@ The rc file is the place for them. Aliases are xonsh's mapping, and a string ali
     alias up='cd .. && ls'
     source-bash ~/.profile.d/something.sh
 
-`source FILE` runs a file in the session, in xoxo, xonsh, bash, zsh or sh by its extension or `#!` line ([`source` doc](./builtin_unix_commands.md#source)). For a virtualenv, `source-bash .venv/bin/activate` (that file has neither, so `source` takes it for xoxo), or `source .venv/bin/activate.xsh` when it has one (it also gives `deactivate`).
+`source FILE` runs a file in the session, in xoxo, Xonsh, bash, zsh or sh by its extension or `#!` line ([`source` doc](./builtin_unix_commands.md#source)). For a virtualenv, `source-bash .venv/bin/activate` (that file has neither, so `source` takes it for xoxo), or `source .venv/bin/activate.xsh` when it has one (it also gives `deactivate`).
 
 ### Libraries at the prompt
 

@@ -72,7 +72,7 @@ The words xoxo's docs, code and tests use, one meaning each. When a name in the 
 
 **Builtin**: a command run inside xoxo, not as a program (`cd`, `alias`, `exit`, …).
 
-**p-string**: a Python string with a `p` prefix (`p"~/x"`, `pf"{d}/x"`), whose value is a `pathlib.Path` with `$NAME` and `~` expanded as xonsh does. P only: in a word it is an error.
+**p-string**: a Python string with a `p` prefix (`p"~/x"`, `pf"{d}/x"`), whose value is a `pathlib.Path` with `$NAME` and `~` expanded as Xonsh does. P only: in a word it is an error.
 
 **g-string**: a glob in P (`g"*.py"`, `gp"…"`) whose content is a word: the list of the paths that match, `[]` when nothing does. P only: in a word it is an error.
 
@@ -96,7 +96,7 @@ The words xoxo's docs, code and tests use, one meaning each. When a name in the 
 
 **`Ops`**: the runtime's interface for generated code, named `__xoxo__` in every namespace and `O` in tests (`runtime.ops`).
 
-**Backend**: what starts processes and holds the environment, aliases and builtins: an interface (`runtime.backend`) with one real implementation on xonsh (`XonshBackend`) and a fake in tests.
+**Backend**: what starts processes and holds the environment, aliases and builtins: an interface (`runtime.backend`) with one real implementation on Xonsh (`XonshBackend`) and a fake in tests.
 
 **Session**: the state of one running shell: backend, `Ops`, `$?`, namespace (`runtime.session`). Not to be confused with a login session on the OS.
 

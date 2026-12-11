@@ -51,7 +51,7 @@ Reference: [words](language_reference.md#words).
 
 ### Brackets match
 
-Unquoted `( ) [ ] { }` come in pairs within their command, as in xonsh: `echo }`, `echo a]` and `tr { [` are errors, so write `\}` or `'['`. A newline inside an open bracket continues the line. A glob class's content does not count (`*.[(]`, `[]a]`), and neither does a `${X:-…}` default. Matched, a bracket does what its place says: a glob, the command `[ … ]`, a brace expansion, a literal `{}` or `HEAD@{1}`, a group.
+Unquoted `( ) [ ] { }` come in pairs within their command, as in Xonsh: `echo }`, `echo a]` and `tr { [` are errors, so write `\}` or `'['`. A newline inside an open bracket continues the line. A glob class's content does not count (`*.[(]`, `[]a]`), and neither does a `${X:-…}` default. Matched, a bracket does what its place says: a glob, the command `[ … ]`, a brace expansion, a literal `{}` or `HEAD@{1}`, a group.
 
     find . -name '*.orig' -exec rm {} \;
     [ -f x ] && echo HEAD@{1} *.[ch]
@@ -82,7 +82,7 @@ Reference: [conversions](language_reference.md#value-to-arguments).
 
 ### Redirections
 
-bash's: `< > >> 2> 2>> &> &>> 2>&1 1>&2 <<<`. xonsh's `e>` family is an error that shows the bash spelling. Groups take redirections too.
+bash's: `< > >> 2> 2>> &> &>> 2>&1 1>&2 <<<`. Xonsh's `e>` family is an error that shows the bash spelling. Groups take redirections too.
 
     make 2> err.log
     (cd src && make) > build.log
@@ -151,30 +151,30 @@ bash's `extglob` patterns (`?(…)`, `*(…)`, `+(…)`, `@(…)`, `!(…)`) do 
     NameError: name 'py' is not defined
     hint: xoxo has no extended globs, and `@(…)` is Python: use braces (`*.{py,md}`), one glob per pattern, or `Path.glob`
 
-### Globs in bash, zsh and xonsh
+### Globs in bash, zsh and Xonsh
 
 - A glob with no match
   - bash: passed as typed (`failglob` makes it an error, `nullglob` removes it)
   - zsh: an error, `no matches found` (option `NOMATCH`); `*.{py,md}` fails when there is no `.md` file
-  - xonsh: passed as typed
+  - Xonsh: passed as typed
   - xoxo: an error; with braces, only when no alternative matches; `failglob = False` for bash's default
 - `**`
   - bash: only after `shopt -s globstar` (otherwise it is `*`); never follows links (bash ≥ 4.3)
   - zsh: always; `**/` does not follow links, `***/` does
-  - xonsh: always; follows links
+  - Xonsh: always; follows links
   - xoxo: as zsh
 - Names that start with `.`
-  - bash: `shopt -s dotglob`; zsh: `setopt GLOB_DOTS` or the qualifier `*(D)`; xonsh: `$DOTGLOB = True`; xoxo: `shopt -s dotglob`
+  - bash: `shopt -s dotglob`; zsh: `setopt GLOB_DOTS` or the qualifier `*(D)`; Xonsh: `$DOTGLOB = True`; xoxo: `shopt -s dotglob`
 - Case
-  - bash: `shopt -s nocaseglob`; zsh: `unsetopt CASE_GLOB`; xonsh: no option; xoxo: `shopt -s nocaseglob`
+  - bash: `shopt -s nocaseglob`; zsh: `unsetopt CASE_GLOB`; Xonsh: no option; xoxo: `shopt -s nocaseglob`
 - `[^a]` and `[[:alpha:]]`
   - bash, zsh, xoxo: "not `a`", and a POSIX class
-  - xonsh: Python's `fnmatch`: `[^a]` is `^` or `a`, and `[[:alpha:]]` is no class; `[!a]` negates
+  - Xonsh: Python's `fnmatch`: `[^a]` is `^` or `a`, and `[[:alpha:]]` is no class; `[!a]` negates
 - A variable's value
   - bash: split and globbed when unquoted
-  - zsh, xonsh, xoxo: never globbed
+  - zsh, Xonsh, xoxo: never globbed
 - More patterns
-  - bash: `extglob`; zsh: `EXTENDED_GLOB` (`^x`, `a~b`, `x#`) and qualifiers (`*(.)` files, `*(/)` directories); xonsh: regex globs `` `a.*` ``, `` g`…` ``, and `` p`…` `` for `Path`s
+  - bash: `extglob`; zsh: `EXTENDED_GLOB` (`^x`, `a~b`, `x#`) and qualifiers (`*(.)` files, `*(/)` directories); Xonsh: regex globs `` `a.*` ``, `` g`…` ``, and `` p`…` `` for `Path`s
   - xoxo: none; Python's `glob`, `Path.glob` and `re` in Python code
 
 ## Chains
@@ -297,7 +297,7 @@ Reference: [where things end](language_reference.md#where-things-end).
 
 ### Path strings
 
-A `p` prefix on a string makes it a `pathlib.Path`, with `$NAME` and a leading `~` expanded as xonsh does. It is Python text: in a word, write `@(p"…")`.
+A `p` prefix on a string makes it a `pathlib.Path`, with `$NAME` and a leading `~` expanded as Xonsh does. It is Python text: in a word, write `@(p"…")`.
 
     for f in p"~/notes".glob("*.md"): print(f.stem)
     cfg = p"$HOME/.config" / "xoxo"
@@ -306,13 +306,13 @@ Reference: [path strings](language_reference.md#path-strings).
 
 ### The session object `@.`
 
-`@.` followed by a name, where a Python value can start, is xoxo's session object. It has three attributes, in xonsh's spelling:
+`@.` followed by a name, where a Python value can start, is xoxo's session object. It has three attributes, in Xonsh's spelling:
 
 - `@.env`: the environment, as a mapping (`[]`, `get`, `in`, `del`). `@.env.swap(A=1)` is a context manager that restores the previous values on exit, also after an exception, and removes a name that was unset. `@.env.help("PATH")` prints the documentation of a variable.
 - `@.imp`: inline import, `@.imp.json.dumps(x)`, `@.imp.os.path.join(a, b)`. A submodule is imported when it is missing (`@.imp.xml.etree.ElementTree`). `@.imp.m` stands for the module: attributes read and set go to it; `importlib.reload` takes `sys.modules['m']`.
 - `@.lastcmd`: the result of the last command, the same object as `$?`.
 
-Nothing else: `@.ctx`, `@.shell` and the other names of xonsh's session are errors that say so. After a value, `@` is still a matrix product (`a @.5` is `a @ 0.5`). A statement may start with `@.` (`@.env["X"] = "1"`), and a decorator may be `@@.imp.functools.cache`. In a command's words `@` is plain text (`echo @.env` prints `@.env`).
+Nothing else: `@.ctx`, `@.shell` and the other names of Xonsh's session are errors that say so. After a value, `@` is still a matrix product (`a @.5` is `a @ 0.5`). A statement may start with `@.` (`@.env["X"] = "1"`), and a decorator may be `@@.imp.functools.cache`. In a command's words `@` is plain text (`echo @.env` prints `@.env`).
 
     @.env["EDITOR"] = "vi"
     with @.env.swap(LC_ALL="C"):
@@ -360,7 +360,7 @@ Reference: [where things end](language_reference.md#where-things-end).
     ll src          # ls -la src
     up | cat        # error: an alias of several commands is a whole pipeline
 
-A function alias (`aliases["f"] = f`) gets `args`, `stdin`, … as in xonsh. When it is the whole command (`f a`, `f > log`, `$(f)`), it runs in the shell's own thread: its commands and the programs they start behave as at the prompt, and an exception is a Python exception. As a stage of a pipeline, or with `&`, it runs in xonsh's thread and an exception is reported on the stage's stderr. `command NAME` skips aliases.
+A function alias (`aliases["f"] = f`) gets `args`, `stdin`, … as in xonsh. When it is the whole command (`f a`, `f > log`, `$(f)`), it runs in the shell's own thread: its commands and the programs they start behave as at the prompt, and an exception is a Python exception. As a stage of a pipeline, or with `&`, it runs in Xonsh's thread and an exception is reported on the stage's stderr. `command NAME` skips aliases.
 
 Reference: [aliases](language_reference.md#aliases).
 
