@@ -1,0 +1,61 @@
+docs/differences_from_bash_and_zsh.md
+  s_db37ac711597c8::t_a50e126c552e77 135
+docs/keys.md
+  s_db37ac711597c8::t_a50e126c552e77 9,15
+docs/builtin_unix_commands.md
+  s_db37ac711597c8::t_a50e126c552e77 7,23,29,31,37,84,103,159,163,205,209
+project/INTENT.md
+  s_db37ac711597c8::t_a50e126c552e77 1
+docs/technical/architecture.md
+  s_db37ac711597c8::t_cec97c90aebe31 38,60
+  s_db37ac711597c8::t_a50e126c552e77 3,9,11-12,63,74,76,80-81,87,91,93,105,107,111-113,115,122,126-131,133,164,166-167,171,174,181-182,186
+project/decisions.md
+  s_db37ac711597c8::t_a50e126c552e77 11,13,15,19,21,31,37,59,61,73,77,81,109,111,115,117,133,135,153,155,157,163,165,177,179,181,185,187,191,201,225,235
+docs/python_builtins.md
+  s_db37ac711597c8::t_a50e126c552e77 6,15
+docs/config.md
+  s_db37ac711597c8::t_a50e126c552e77 58,63,67,75
+docs/index.md
+  s_db37ac711597c8::t_a50e126c552e77 11-12
+project/skills/xoxo-runtime/SKILL.md
+  s_db37ac711597c8::t_a50e126c552e77 3,8-10
+docs/interactive.md
+  s_db37ac711597c8::t_a50e126c552e77 21,25,29,40,46,56,69,74,76,96
+docs/differences_from_xonsh.g.html
+  s_db37ac711597c8::t_c8cda28b2004b9 6,73
+docs/differences_from_xonsh.g.md
+  s_db37ac711597c8::t_c8cda28b2004b9 1,5,26,42,46,49,56-57,63,65,96,132,136,147,162,175,182,189-192,195,199-202,205-206
+project/backlog/agent-proposed.md
+  s_db37ac711597c8::t_a50e126c552e77 8,10-11,29
+project/TASKS.md
+  s_db37ac711597c8::t_a50e126c552e77 27
+project/skills/xoxo-perf/SKILL.md
+  s_db37ac711597c8::t_a50e126c552e77 10
+docs/technical/glossary.md
+  s_db37ac711597c8::t_a50e126c552e77 75,99
+docs/differences_from_xonsh.toml
+  s_db37ac711597c8::t_cec97c90aebe31 738
+  s_db37ac711597c8::t_a50e126c552e77 1,7-8,13,82,118,136,145,155,212,242,415,628,674,802,866,929,993,1002,1021,1030,1067-1068,1107,1117,1127,1137,1167,1174
+docs/language_reference.md
+  s_db37ac711597c8::t_a50e126c552e77 28,80,86,221,255,334,388,421,487,506,516,520,537,551,555,561,578,593,611,646,684,691,700
+docs/language_tour.md
+  s_db37ac711597c8::t_a50e126c552e77 54,85,154,159,164,167,169,172,175,177,300,309,315,363
+README.md
+  s_db37ac711597c8::t_a50e126c552e77 3,7,11,155
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7ea073222082146dfc1029460a97ef3ed05cc50c",
+  "prompts": {},
+  "sessions": {
+    "s_db37ac711597c8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7cc36d50-b3f6-4c29-bb69-b46d9999475b",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
