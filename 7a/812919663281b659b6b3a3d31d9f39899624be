@@ -1,0 +1,28 @@
+tests/backend/test_xonsh_compat.py
+  s_32202220fb2156::t_83089a1f6749d5 331-367
+src/xoxo/runtime/xonsh_aliases.py
+  s_32202220fb2156::t_83089a1f6749d5 38-44,453-468,470-498
+  s_32202220fb2156::t_42553ac098abff 469
+src/xoxo/runtime/xonsh_backend.py
+  s_32202220fb2156::t_83089a1f6749d5 41,291
+project/STATUS.md
+  s_32202220fb2156::t_407d8b7fbf070e 3
+project/TASKS.md
+  s_32202220fb2156::t_13dcb4800fcc69 9,201
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7a812919663281b659b6b3a3d31d9f39899624be",
+  "prompts": {},
+  "sessions": {
+    "s_32202220fb2156": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "79bcdb90-eab3-49c4-adea-852a14267a22",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
