@@ -235,6 +235,9 @@ def _bare(
         or (i == 0 and start_of_word and char in _SPECIAL_AT_START)
         or (char == "~" and i > 0 and name[i - 1] == "=")  # a tilde prefix (59)
         or (i == 0 and place == "command" and char == "@")  # `@ ` and `@name` start P
+        or (
+            i == 0 and start_of_word and char in "@=" and name[1:2].isidentifier()
+        )  # `@x`, `=x`
     ]
     unescapable = (
         any(char in _NO_BACKSLASH for char in name)

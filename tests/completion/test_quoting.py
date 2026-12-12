@@ -78,8 +78,9 @@ ROWS = [
     ("ls | ¦", of("command", "True"), "ls | 'True' "),
     ("./a¦", file("a b"), "'./a b' "),
     ("~/bin/x¦", file("x y"), "~/'bin/x y' "),
-    ("ls ¦", file("@x"), "ls @x "),
+    ("ls ¦", file("@x"), "ls \\@x "),  # `@x` would splice x
     ("ls ¦", file("="), "ls '=' "),
+    ("ls ¦", file("=x"), "ls \\=x "),  # `=x` would be the path of the program x
     ("ls ¦", file("+="), "ls '+=' "),
     ("ls a ¦", file("="), "ls a = "),
     ("x=1 ¦", of("command", "a=b"), "x=1 'a=b' "),

@@ -21,7 +21,7 @@ from xoxo.syntax.source import SourceFile
 
 
 class LanguageClient(_LanguageClient):
-    """pygls's client with every wait bounded (T48). A step that times out kills the
+    """pygls's client with every wait bounded. A step that times out kills the
     server and fails the test with the step's name and the server's stderr, instead of
     leaving the 240 s guard to say nothing. The server's stderr is read as it comes, so a
     full pipe cannot block the server."""

@@ -119,6 +119,9 @@ two | cat
 (exit 3) | cat; echo $?
 #> 0
 
+print(![(exit 3) | cat].pipestatus, ![echo a | { true; false; }].pipestatus)
+#> (3, 0) (0, 1)
+
 echo a | { cat; echo b; }
 #> a
 #> b
