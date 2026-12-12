@@ -366,18 +366,24 @@ def test_stages_threads_share_sys_stdout_whatever_the_order_they_end(
 
 
 def test_a_stage_thread_never_closes_the_processs_own_streams(
-    xonsh_session: XonshBackend,
+    xonsh_session: XonshBackend, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """T49: with `sys.stderr` the dispatcher, `ProcProxyThread.run`'s own guard
-    (`handle is sys.stderr`) lets `safe_fdclose(sp_stderr)` close the process's
-    stderr; the stage's flush then raised and its pipe stayed open (`g | g2 | cat`
-    hung)."""
+    """T49: `ProcProxyThread.run`'s own guard (`handle is sys.stderr`) misses the
+    process's stream while the dispatcher is `sys.stderr`, and the dispatcher once it
+    is not (`aliases.xo`, `a | b | cat`). A stand-in plays the process's stream, so a
+    failure closes only it."""
+    import io
+
     from xonsh.procs import proxies
 
     assert "safe_fdclose(sp_stderr)" in inspect.getsource(proxies.ProcProxyThread)
-    for dispatcher in (proxies.STDOUT_DISPATCHER, proxies.STDERR_DISPATCHER):
-        assert dispatcher.default is not None
+    for stream in ("stdout", "stderr"):
+        dispatcher = getattr(proxies, f"{stream.upper()}_DISPATCHER")
+        monkeypatch.setattr(dispatcher, "default", io.StringIO())
+        monkeypatch.setattr(sys, stream, dispatcher)  # a stage is running
         proxies.safe_fdclose(dispatcher.default)
+        monkeypatch.setattr(sys, stream, sys.__stdout__)  # no stage is running
+        proxies.safe_fdclose(dispatcher)  # its `close` closes its default
         assert not dispatcher.default.closed
 
 

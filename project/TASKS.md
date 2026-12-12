@@ -6,7 +6,7 @@ Citations: `../docs/technical/architecture.md` is cited by its heading ("ARCHITE
 
 ## State
 
-T38–T48 closed (`git show 6af2377:project/TASKS.md`); left: T42 (the PO's).
+T38–T48 closed (`git show 6af2377:project/TASKS.md`), T49 closed (`git show f39bb09:project/TASKS.md`); left: T42 (the PO's).
 
 ## Conventions for implementers
 
@@ -50,14 +50,6 @@ T42 waits for the PO.
 - **Docs**: `docs/builtin_unix_commands.md`: sections `.`, `:`, `export`, `pwd`, `unset` (help shows a builtin's section: decision 185); `disown` and `cd` updated; `pwd` leaves "Non-builtins"; `.`, `:`, `export`, `unset` leave "Bash builtins absent". `differences_from_bash_and_zsh.md`: the rows on `export X=1, unset X` and `nullglob`; `config.md` and `rc.xo`: `nullglob`. `differences_from_xonsh.toml`: rows for the new builtins where Xonsh differs (Xonsh has none of `.`, `:`, `export`, `unset`; its `pwd` is the program); `tools/gen_docs.py`.
 - **Tests**: `tests/cases/commands.xo` (or a new `tests/cases/builtins.xo`): `. f.xo` runs it; `:` → status 0; `cd /tmp; pwd` → `/tmp`; in a symlinked dir `pwd` → the link, `pwd -P` → the target; `export A=1 B=2; echo $A$B` → `12`; `export PATH="$PATH:/x"; @ $PATH[-1]` → `/x` (a list again); `export NOPE` → status 1; `export -p` holds `export A='1'`; `export 1x=2` → status 1; `unset A; echo ${A:-gone}` → `gone`; `unset NOPE` → status 0; `cd -L /tmp; pwd` → `/tmp`; `shopt -s nullglob; echo a *.nomatch b` → `a b`. `disown %1`: in `tests/e2e/test_pty.py` beside the `bg` rows. `help .`, `help export` rows in `tests/cases/help.xo`.
 - **Done**: the rows pass.
-
-### [x] T49 Flaky: a function-alias stage's `print` reaches the terminal (`aliases.xo:239`, `g | g2 | cat`)
-
-- **Concern**: under load, about 1 run in 25 of `tools/test.py -n 8 tests/e2e/test_scripts.py -k aliases.xo` beside a full run gives `g got hi` on the script's stdout: the first stage's `print` goes to the process's stdout instead of the pipe to `g2`. From T36.8. R3 of the T38–T48 review named a cause (`ProcProxyThread.run` enters `xonsh.tools.redirect_stdout(STDOUT_DISPATCHER)` in each thread; the second stage saves the dispatcher itself, so when the first ends `sys.stdout` is the process's again while the second prints) and wrapped `redirect_stdout`/`redirect_stderr` so that the first thread in saves and the last out restores (`install_shared_redirects`, commit 7a81291).
-- **Why reverted**: that wrapper made the script hang about half the time, on a quiet machine too (`xoxo g.xo` with the row's text, 18 hangs in 30 under `timeout 10`; 0 in 30 without it): `cat` waits on its stdin, whose write end (g2's stdout pipe) xoxo still holds, nothing printed. The closing check reverted it (src and its compat row).
-- **Do**: find why the shared save/restore keeps g2's pipe open or blocks its thread (a stage thread is still alive in the hang; `gdb`/`py-spy dump` on the pid, the pipe fds in `/proc/PID/fd`), then a fix that neither misroutes nor hangs. `src/xoxo/runtime/xonsh_aliases.py`.
-- **Done**: the cause named in the commit body; the row passes 40 loops beside a full `tools/test.py -n auto` (Conventions, Flaky tests), and the script above 50 runs on a quiet machine without a hang.
-
 
 ## Wish list part 2
 

@@ -247,6 +247,23 @@ aliases["g2"] = g2
 g | g2 | cat
 #> g2 got ho
 
+# T49: `b` starts while `a` runs and ends after it; the process's stderr stays open
+import sys, time
+def a(args):
+    time.sleep(0.1)
+def b(args):
+    time.sleep(0.3)
+    print("b")
+def e(args):
+    print("e", file=sys.stderr)
+aliases["a"] = a
+aliases["b"] = b
+aliases["e"] = e
+a | b | cat
+e | b | cat
+#> b
+#> b
+
 def g(args):
     x = $(echo hi)
     print("got", repr(x))

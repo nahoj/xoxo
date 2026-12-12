@@ -464,11 +464,10 @@ def install_shared_redirects() -> None:
     first of the threads in the dispatcher saves, the last restores.
 
     The thread then closes its ``sp_stdout`` and ``sp_stderr`` unless they are
-    ``sys.stdout`` or ``sys.stderr``: a stage whose stderr is not piped has the
-    process's own as ``sp_stderr``, which the check no longer recognises while the
-    dispatcher is ``sys.stderr``. The second stage closed the process's stderr, its own
-    flush then raised, the thread died before it closed its pipe and ``cat`` waited
-    for ever. The process's streams (the dispatchers' defaults) are never closed."""
+    ``sys.stdout`` or ``sys.stderr``. A stage whose stderr is not piped takes the
+    ``sys.stderr`` of the moment: the process's own or, while another stage runs, the
+    dispatcher (whose ``close`` closes the process's own). Either may no longer be
+    ``sys.stderr`` when the stage ends, so neither is ever closed (T49)."""
     if getattr(xonsh_tools.redirect_stdout, "xoxo_wrapped", False):
         return
 
@@ -504,9 +503,8 @@ def install_shared_redirects() -> None:
     close = proxies.safe_fdclose
 
     def safe_fdclose(handle: Any, cache: Any = None) -> None:
-        if handle is not proxies.STDOUT_DISPATCHER.default and (
-            handle is not proxies.STDERR_DISPATCHER.default
-        ):
+        dispatchers = (proxies.STDOUT_DISPATCHER, proxies.STDERR_DISPATCHER)
+        if all(handle is not d and handle is not d.default for d in dispatchers):
             close(handle, cache)
 
     proxies.safe_fdclose = safe_fdclose
