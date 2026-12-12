@@ -329,6 +329,7 @@ At the prompt a Python expression that is not `None` is displayed, in a block to
     @ $(ls).split()[0].upper()   # shows 'A.PY' when a.py is the first file
     ls                        # shows ls's own output, not a value
     for i in range(2): i      # shows 0 then 1
+    @ [{"n": "a", "size": 3}, {"n": "bb", "size": 10}]   # a table: header n, size
 
 Reference: [display](language_reference.md#display).
 

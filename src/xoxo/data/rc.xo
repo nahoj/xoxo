@@ -56,6 +56,11 @@ config.failglob = True
 # bash's pipefail: a pipeline's status is its last failed command's, not the last one's.
 # config.pipefail = False
 
+# --- Display ------------------------------------------------------------------------
+# A value shown at the prompt is laid out to the terminal's width (tables for lists of rows).
+# False: Python's repr.
+# config.pretty = True
+
 # --- Hooks --------------------------------------------------------------------------
 # Lists of functions the interactive prompt calls around each input it runs (not
 # scripts, `xoxo -c`, `source` or this file). `$?` is not changed by them; an exception

@@ -20,6 +20,7 @@ def test_the_options_are_the_boolean_fields() -> None:
         "dotglob",
         "nocaseglob",
         "pipefail",
+        "pretty",
     ]
 
 

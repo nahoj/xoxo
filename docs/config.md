@@ -29,6 +29,7 @@ The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`
 | `failglob` | `bool`, `True` | A glob with no match is an error (with braces: if none matches). |
 | `dotglob` | `bool`, `False` | Globs also match names that start with `.` (never `.` and `..`). |
 | `nocaseglob` | `bool`, `False` | Globs ignore case. |
+| `pretty` | `bool`, `True` | The prompt lays values out to the terminal's width, lists of rows as tables; False: Python's `repr`. |
 
 In an rc file:
 

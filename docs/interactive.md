@@ -155,6 +155,28 @@ The line is colored as you type, by what it is: Unix command, word, string, vari
     gti status                 # `gti` is red: no such command
     config.highlight = False   # in the rc file: plain text
 
+### Values
+
+A value shown at the prompt is Python syntax, laid out to the terminal's width: on one line when it fits, else a container one item per line. Nothing is cut. Colors when the output is a terminal (`NO_COLOR` is honoured). Rich does it, loaded at the first value.
+
+    @ {"name": "xoxo", "deps": ["xonsh", "prompt_toolkit", "jedi"]}   # at 50 columns:
+    {
+        'name': 'xoxo',
+        'deps': ['xonsh', 'prompt_toolkit', 'jedi']
+    }
+    @ {"a": 1}                       # fits: one line, as `repr`
+    {'a': 1}
+
+A list or tuple of at least two dicts with `str` keys and scalar values is a table with a header (the keys in first-seen order; a missing key is an empty cell). So is one of lists or tuples of the same length (at least 2) of scalars, with no header. A cell is the `str` itself or the `repr`; numbers are right-aligned.
+
+    @ [{"n": "a", "size": 3}, {"n": "bb", "size": 10}]
+     n    size
+    ─────────────
+     a       3
+     bb     10
+
+Anything else (rows of unequal lengths, a dict among ints, a single row) has the layout above. A `Result` stays `<returncode=0>`. `config.pretty = False` is Python's `repr`. Scripts display nothing.
+
 ## Jobs
 
 ### Background jobs

@@ -841,7 +841,7 @@ In the interactive shell, an expression statement displays its value, in the blo
     true && @ True                    # the root is a list: prints nothing
     for i in range(2): i              # prints 0 and 1
 
-A `Result` displays compactly: `<returncode=0>`, `<returncode=1 err='…'>`. Displaying is not a use: a failed `Result` is displayed, then raises (`![false]` shows `<returncode=1>`, and the rest of the input is skipped). A tuple is a use: `![false], ![true]` is shown and not raised.
+The value is laid out to the terminal's width, and a list of rows is a table (`config.pretty`; [interactive.md](interactive.md#values)). A `Result` displays compactly: `<returncode=0>`, `<returncode=1 err='…'>`. Displaying is not a use: a failed `Result` is displayed, then raises (`![false]` shows `<returncode=1>`, and the rest of the input is skipped). A tuple is a use: `![false], ![true]` is shown and not raised.
 
 ## Lines, comments, continuation
 

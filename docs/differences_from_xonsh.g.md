@@ -208,3 +208,4 @@ P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)
 | `$XONSH_SUBPROC_*RAISE_ERROR`, `$XONSH_CAPTURE_ALWAYS` | yes | pinned by xoxo, do not change them | runtime |  |
 | `xonsh -c` | yes | `xoxo -c` | runtime |  |
 | Python-heavy file | – | `@@` as the first line makes top-level statements P | intent |  |
+| display of values | IPython's `pretty` (`$PRETTY_PRINT_RESULTS`), colors by `$COLOR_RESULTS` | rich's layout to the terminal's width, a table for a list of rows; `config.pretty = False` is `repr` | intent | #201 |

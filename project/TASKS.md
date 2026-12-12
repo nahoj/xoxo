@@ -43,7 +43,7 @@ In the order of priority. T41 comes before T42 (the new builtins land in the pac
 - **Tests**: `tests/runtime/test_expand.py`, a table with a fake `$PATH` of a temp dir holding an executable `prog`, a non-executable `data` and a directory `dir`: `=prog` → its path; `=nosuch`, `=data`, `=dir` → the error; `=`, `==`, `=-x`, `=1`, `=/x` → unchanged; `=prog"x"` → the "whole word" error; `x=prog` → unchanged (not at the start); quoted `'=prog'` → unchanged. `tests/cases/commands.xo` run rows: `echo =sh` prints the path `command -v sh` prints; `=sh -c 'echo hi'` → `hi`; `[ a == a ] && echo eq` → `eq`; `echo =nosuch` → the error's status (as `echo $NOPE`), nothing on stdout. A scanner row for `cat =(ls)` in `tests/syntax/test_scanner*.py` (the file holding `<(` rows).
 - **Done**: the rows pass; by hand, `ls -l =git` lists git's file.
 
-### [ ] T39 Values at the prompt: pretty layout and tables
+### [x] T39 Values at the prompt: pretty layout and tables
 
 - **Concern**: the prompt shows Python's one-line `repr`: a nested dict or a `jc` result is a wall of text. Decision 201 says what to build (the PO asked for JSON-like pretty printing, adapted to the terminal's width, tables for `list[list]`). Scripts are not touched: they display nothing, and `print` is Python's.
 - **Design** (examples at 40 columns, colors off):

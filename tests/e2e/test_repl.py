@@ -1267,3 +1267,13 @@ def test_decorator_at_the_prompt_needs_shift_enter(
     )
     shell.run()
     assert capfd.readouterr().out == "5\n"
+
+
+def test_a_list_of_rows_is_shown_as_a_table(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(f'@ [{{"a": 1}}, {{"a": 2}}]{ENTER}{CTRL_D}')
+    shell.run()
+    out = capfd.readouterr().out
+    assert out.split()[0] == "a" and "{" not in out

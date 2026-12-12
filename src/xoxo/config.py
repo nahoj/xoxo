@@ -60,6 +60,9 @@ class Config:
     pipefail: bool = False
     """A pipeline's `returncode` is that of its last command that failed, 0 when none
     did (bash's `pipefail`; `pipestatus` is unchanged)."""
+    pretty: bool = True
+    """The prompt shows a value laid out to the terminal's width, a list of rows as a
+    table (decision 201). False: Python's `repr`."""
 
 
 config = Config()

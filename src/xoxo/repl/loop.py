@@ -25,6 +25,7 @@ from prompt_toolkit.shortcuts import CompleteStyle
 
 from xoxo.config import config
 from xoxo.interpreter.execute import run_source
+from xoxo.repl import display
 from xoxo.repl.completer import LazyCompleter, session_completer
 from xoxo.repl.hooks import CommandHooks
 from xoxo.repl.keys import MODIFY_OTHER_KEYS_OFF, MODIFY_OTHER_KEYS_ON, make_bindings
@@ -250,6 +251,8 @@ class Repl:
     def run(self) -> int:
         """Loop until ^D on an empty line or `exit`; return the exit status."""
         warned = False  # "There are stopped jobs." was said and nothing ran since
+        previous_hook = sys.displayhook
+        sys.displayhook = display.displayhook
         try:
             while True:
                 self._echo.off()  # until the next command runs (decision 179)
@@ -274,6 +277,7 @@ class Repl:
                 except SystemExit as exit_:
                     return exit_status(exit_)
         finally:
+            sys.displayhook = previous_hook
             self._echo.restore()
 
     def _read(self) -> str:
