@@ -185,9 +185,10 @@ def resolve(
     `ls`) and the names in ``running``.
 
     An alias of several commands is a ``Group`` when ``whole`` (the pipeline is the
-    caller's whole, run to completion) and it is the pipeline's one command; anywhere
-    else it is an ``AliasError``. A function alias is a ``Group`` in the same case
-    and is left to the backend anywhere else.
+    caller's whole, run to completion) and it is the pipeline's one command; a stage
+    of a longer pipeline that runs to completion is a group stage (``Command.stage``,
+    decision 203); anywhere else (`&`, `!(…)`) it is an ``AliasError``. A function
+    alias is a ``Group`` in the first case and is left to the backend anywhere else.
     """
     blocked = RUNNING.get() if running is None else running
     out_cmds: list[Command] = []
@@ -197,7 +198,9 @@ def resolve(
         if index:
             out_joins.append(joins[index - 1])
         steps = [0]
-        expanded = _expand(cmd, lookup, blocked, frozenset(), steps, whole=alone)
+        expanded = _expand(
+            cmd, lookup, blocked, frozenset(), steps, whole=alone, stages=whole
+        )
         if isinstance(expanded, Group):
             return expanded
         out_cmds.extend(expanded[0])
@@ -206,10 +209,10 @@ def resolve(
 
 
 def _list_alias(
-    alias: TextAlias, cmd: Command, args: list[str], *, whole: bool
-) -> Group:
+    alias: TextAlias, cmd: Command, args: list[str], *, whole: bool, stages: bool
+) -> Group | Command:
     name = alias.name
-    if not whole:
+    if not whole and not stages:
         raise AliasError(
             f"{name} is an alias of several commands ({alias.text}): "
             "it is a whole pipeline, like a group\n"
@@ -220,6 +223,16 @@ def _list_alias(
             f"{name} ({alias.text}) ends in a group, which takes no words: "
             f"{shlex.join(args)}"
         )
+    if not whole:  # a stage: its body runs in xonsh's thread, as a function alias
+
+        def stage() -> object:
+            token = RUNNING.set(RUNNING.get() | {name})
+            try:
+                return alias.build(args)
+            finally:
+                RUNNING.reset(token)
+
+        return Command((name,), cmd.redirects, cmd.env, shown=alias.text, stage=stage)
     return Group(name, lambda _: alias.build(args), cmd.redirects, dict(cmd.env))
 
 
@@ -241,6 +254,7 @@ def _expand(
     steps: list[int],
     *,
     whole: bool,
+    stages: bool,
     done: int = 0,
 ) -> tuple[list[Command], list[Join]] | Group:
     """``done``: how many words at the end of ``cmd`` went through a chain already."""
@@ -266,7 +280,8 @@ def _expand(
         args = _chain(args, lookup, blocked, steps, done)
         done = len(args)
     if alias.kind == "list":
-        return _list_alias(alias, cmd, args, whole=whole)
+        listed = _list_alias(alias, cmd, args, whole=whole, stages=stages)
+        return listed if isinstance(listed, Group) else ([listed], [])
     built, built_joins = alias.build(args)
     last = len(built) - 1
     out_cmds: list[Command] = []
@@ -284,6 +299,7 @@ def _expand(
             seen,
             steps,
             whole=whole and last == 0,
+            stages=stages,
             done=done if index == last else 0,
         )
         if isinstance(sub, Group):

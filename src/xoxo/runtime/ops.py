@@ -228,15 +228,29 @@ class Ops:
         """`$[L]`: the lists on the session's own streams (``semantics.uncaptured``)."""
         return semantics.uncaptured(self._session, thunks)
 
+    def stage(
+        self,
+        *thunks: Callable[[], object],
+        shown: str,
+        redirects: Sequence[list[Redirect]] = (),
+    ) -> Command:
+        """`( L ; M )` or `{ L ; M }` as an element of a pipeline: a command that
+        the backend runs as a function alias stage (``semantics.stage``)."""
+        command = self.cmd([shown], redirects=redirects)
+        return replace(command, shown=shown, stage=semantics.stage(thunks))
+
     def subshell(
         self,
         *thunks: Callable[[], object],
         redirects: Sequence[list[Redirect]] = (),
         stdin: object = NO_STDIN,
         capture: Literal["", "out", "err", "both"] = "",
+        bang: bool = False,
     ) -> object:
         """`( L ; M )` (``semantics.subshell``)."""
-        return semantics.subshell(self._session, thunks, redirects, stdin, capture)
+        return semantics.subshell(
+            self._session, thunks, redirects, stdin, capture, bang
+        )
 
     def block(
         self,
@@ -244,9 +258,10 @@ class Ops:
         redirects: Sequence[list[Redirect]] = (),
         stdin: object = NO_STDIN,
         capture: Literal["", "out", "err", "both"] = "",
+        bang: bool = False,
     ) -> object:
         """`{ L ; M }` (``semantics.block``)."""
-        return semantics.block(self._session, thunks, redirects, stdin, capture)
+        return semantics.block(self._session, thunks, redirects, stdin, capture, bang)
 
     def check[T](self, value: T) -> T:
         """``value``, or a ``CommandError`` when it is a failed ``Result``."""

@@ -191,14 +191,18 @@ class ULowering:
         checked: bool,
         capture: str = "",
         stdin: ast.expr | None = None,
+        bang: bool = False,
     ) -> ast.Call:
         """`( A ; B ) > f` as `O.subshell(lambda: A, lambda: B, redirects=[…])`, `{ A ;
         B }` as `O.block(…)`; the lists are checked when the statement that holds the
         group is. As a stage of a chain it also takes the value of `<|`/`|$`
         (``stdin``, evaluated before the redirect targets) and the ``capture`` of a
-        value that is read."""
-        thunks = self._thunks(group.body, "a group", checked=checked)
+        value that is read. With ``bang`` (`! ( A )`) the status is inverted and the
+        lists are not checked: the statement tests it."""
+        thunks = self._thunks(group.body, "a group", checked=checked and not bang)
         keywords: list[ast.keyword] = []
+        if bang:
+            keywords.append(ast.keyword("bang", ast.Constant(True)))
         if stdin is not None:
             keywords.append(ast.keyword("stdin", stdin))
         if group.redirects:
@@ -210,6 +214,21 @@ class ULowering:
             keywords.append(ast.keyword("capture", ast.Constant(capture)))
         name = abi.SUBSHELL if group.subshell else abi.BLOCK
         return self.at(call(name, thunks, keywords), group.span)
+
+    def _stage(self, group: Group) -> ast.Call:
+        """`( A ; B ) | c` as `O.stage(lambda: A, lambda: B, shown=…, redirects=[…])`
+        among the commands: a command that runs the group as a function alias stage
+        does (decision 203). The lists but the last are checked: the pipeline tests
+        the last one."""
+        thunks = self._thunks(group.body, "a group", checked=False, leading=True)
+        shown = "( … )" if group.subshell else "{ … }"
+        keywords = [ast.keyword("shown", ast.Constant(shown))]
+        if group.redirects:
+            redirects = ast.List(
+                elts=[self._redir(r) for r in group.redirects], ctx=ast.Load()
+            )
+            keywords.append(ast.keyword("redirects", redirects))
+        return self.at(call(abi.STAGE, thunks, keywords), group.span)
 
     def _operand(self, operand: PRegion, *, checked: bool) -> ast.expr:
         """A plain pipeline runs; a chain is a Python expression with the pipeline as
@@ -243,12 +262,13 @@ class ULowering:
 
     def feed(self, value: ast.expr, pipeline: UPipeline, *, capture: bool) -> ast.expr:
         """`v |$ p` as `O.feed(V, [cmds], …)`: ``V`` comes before the words of `p`."""
-        if isinstance(group := pipeline.elements[0], Group):
+        if isinstance(group := pipeline.elements[0], Group) and not pipeline.joins:
             run = self._subshell(
                 group,
                 checked=self._chain_checked,
                 capture="out" if capture else "",
                 stdin=value,
+                bang=pipeline.bang,
             )
             return self._text(run, pipeline) if capture else run
         cmds, keywords = self._pipeline_args(pipeline, "out" if capture else "")
@@ -266,8 +286,10 @@ class ULowering:
         capture: str = "",
         stdin: ast.expr | None = None,
     ) -> ast.Call:
-        if isinstance(group := pipeline.elements[0], Group):
-            return self._subshell(group, checked=checked, capture=capture, stdin=stdin)
+        if isinstance(group := pipeline.elements[0], Group) and not pipeline.joins:
+            return self._subshell(
+                group, checked=checked, capture=capture, stdin=stdin, bang=pipeline.bang
+            )
         cmds, keywords = self._pipeline_args(pipeline, capture, stdin)
         return self.at(call(abi.RUN, [cmds], keywords), pipeline.span)
 
@@ -321,7 +343,9 @@ class ULowering:
     def _cmd(self, command: UCommand | Group | UTest) -> ast.Call:
         if isinstance(command, UTest):
             return self._test(command)
-        assert isinstance(command, UCommand)  # the parser puts a group alone
+        if isinstance(command, Group):
+            return self._stage(command)
+        assert isinstance(command, UCommand)
         words = ast.List(elts=[self._word(w) for w in command.words], ctx=ast.Load())
         if command is self._args_target:
             words.elts.append(ast.Name(abi.ALIAS_ARGS, ast.Load()))

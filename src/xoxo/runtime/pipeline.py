@@ -6,7 +6,7 @@ Nothing here says what a form means; ``semantics`` does.
 
 import os
 import shlex
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
@@ -14,9 +14,10 @@ from typing import TYPE_CHECKING, Literal
 
 from xoxo.runtime.aliases import THREADED, Group, resolve
 from xoxo.runtime.backend import Proc
-from xoxo.runtime.convert import to_stdin_bytes
+from xoxo.runtime.convert import exit_status, to_stdin_bytes
 from xoxo.runtime.notfound import not_found_message
 from xoxo.runtime.streams import TempFiles, flush_std
+from xoxo.runtime.subshell import subshell
 from xoxo.runtime.types import Command, Redirect, Result
 
 if TYPE_CHECKING:
@@ -106,6 +107,26 @@ def _inherit(
     return result
 
 
+def _subshelled(
+    session: "Session", stage: Callable[[], object] | None
+) -> Callable[[], object] | None:
+    """A group stage run as a subshell (decision 203): what it changes in the
+    directory and the environment is undone when it ends, and `exit` inside ends the
+    stage with its status."""
+    if stage is None:
+        return None
+
+    def run() -> object:
+        with subshell(session.backend):
+            try:
+                return stage()
+            except SystemExit as leaving:
+                status = exit_status(leaving)
+                return Result(status, (status,), cmd="exit")
+
+    return run
+
+
 def stderr_file(cmd: Command) -> tuple[str, str] | None:
     """The file and mode that the written redirections send ``cmd``'s stderr to, or
     None for the current stderr: the last fd-2 redirection, or the last fd-1 one for
@@ -165,7 +186,11 @@ class Plan:
             self.err = self.files.new() if capture in ("err", "both") else None
             stdin_file = None if feed is None else self.files.new(feed)
             with_files = [
-                replace(c, redirects=write_here_strings(c.redirects, self.files))
+                replace(
+                    c,
+                    redirects=write_here_strings(c.redirects, self.files),
+                    stage=_subshelled(session, c.stage),
+                )
                 for c in cmds
             ]
             self.wired = _wire(with_files, joins, stdin_file, self.out, self.err)

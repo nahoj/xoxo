@@ -96,7 +96,7 @@ In the order of priority. T41 comes before T42 (the new builtins land in the pac
 - **Tests**: the existing rows of `jobs`, `fg`, `bg`, `command` pass unchanged (`tests/runtime/test_jobs.py`, `test_command_builtin.py`, `tests/e2e/test_pty.py`); a `FakeBackend` (`tests/fakes.py`) gets `jobs` and `resume`; new unit rows for `interpreter/builtins/jobs.py` over the fake (no job, `%9`, two jobs with marks).
 - **Done**: the suite passes with no behaviour row changed; `rg '_jobs_alias|_fg_alias|_bg_alias' src` finds nothing.
 
-### [ ] T42 `.` and other easy bash compatibility
+### [ ] (PO: skip for now, to discuss) T42 `.` and other easy bash compatibility
 
 - **Concern**: the PO wants `.` as `source` and other cheap bash/zsh/POSIX wins. Chosen for being common in pasted snippets and having one obvious meaning: `.`, `:`, `pwd` (bash's logical default), `export`, `unset`, `disown %N`, `cd -L`, `shopt -s nullglob` (planned in the docs). Not taken: `wait` (`j.wait()` exists; jobs from `&` would need job specs), `type` (decision 87), `setopt` (zsh's option names differ from `shopt`'s).
 - **Do** (after T41; each item small):
@@ -114,7 +114,7 @@ In the order of priority. T41 comes before T42 (the new builtins land in the pac
 - **Tests**: `tests/cases/commands.xo` (or a new `tests/cases/builtins.xo`): `. f.xo` runs it; `:` → status 0; `cd /tmp; pwd` → `/tmp`; in a symlinked dir `pwd` → the link, `pwd -P` → the target; `export A=1 B=2; echo $A$B` → `12`; `export PATH="$PATH:/x"; @ $PATH[-1]` → `/x` (a list again); `export NOPE` → status 1; `export -p` holds `export A='1'`; `export 1x=2` → status 1; `unset A; echo ${A:-gone}` → `gone`; `unset NOPE` → status 0; `cd -L /tmp; pwd` → `/tmp`; `shopt -s nullglob; echo a *.nomatch b` → `a b`. `disown %1`: in `tests/e2e/test_pty.py` beside the `bg` rows. `help .`, `help export` rows in `tests/cases/help.xo`.
 - **Done**: the rows pass.
 
-### [ ] T43 A compound statement after `;`
+### [x] T43 A compound statement after `;`
 
 - **Concern**: `print(1); if x: print(2)` and `cd src; for f in g"*.py": print(f)` are errors ("a compound statement cannot follow `;`"), as in Python. xoxo already nests headers on a line (One-line blocks); after `;` the same reading is regular. The PO asked for it.
 - **Rule**: a compound statement after `;` is a statement of the block that holds the statement before the `;`: it means what it means moved to a line of its own at that block's indentation. Its column, for a clause on a later line and for the indentation of its block, is its keyword's (as a header written after `@ `). The statements after its last colon are in its innermost block, as today. So:
@@ -137,7 +137,7 @@ In the order of priority. T41 comes before T42 (the new builtins land in the pac
 - **Tests**: `tests/syntax/test_statement_start.py`: the six error rows (`x(); if a: y()` …) become accepted rows. `tests/syntax/test_nesting.py` and `tests/compiler/test_nested.py`: the examples above (plan and lowering), `x(); match v:` with its `case` block indented past `match`, `x(); @decorator` still an error. `tests/cases/modes.xo` run rows: `print(1); if True: print(2)` → `1`, `2`; `echo a; for i in range(2): print(i)` → `a`, `0`, `1`; `x = 0; while x < 2: x += 1; print(x)` → `1`, `2`. `tests/syntax/test_status.py`: `x(); if a:` is incomplete. A highlighting row and a completion row (`x(); for p in ps: p.na⇥`). Seeds 1–6.
 - **Done**: the rows pass.
 
-### [ ] T44 Groups as stages of a pipeline
+### [x] T44 Groups as stages of a pipeline
 
 - **Concern**: `(echo a; echo b) | cat`, `make 2>&1 | { head; tail; }`, `{ echo header; cat f; } | less` are errors ("a group cannot be part of a pipeline"); so is an alias of several commands as a stage. Decision 203 says what to build: a group stage runs as a function-alias stage does (decisions 137, 176), in Xonsh's thread with the stage's streams, as a subshell. `! ( L )` and `! { L }`, "not implemented yet" today, come with it.
 - **Do**:

@@ -95,10 +95,10 @@ def test_dump_file(capsys: pytest.CaptureFixture[str], tmp_path) -> None:  # typ
 
 
 def test_dump_syntax_error(capsys: pytest.CaptureFixture[str]) -> None:
-    assert main(["--dump", "python", "-c", "! (a)"]) == 1
+    assert main(["--dump", "python", "-c", "echo >(a)"]) == 1
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert "`! ( … )`: not implemented yet" in captured.err
+    assert "process substitution `>(…)`: not implemented yet" in captured.err
 
 
 def test_dump_missing_file(capsys: pytest.CaptureFixture[str]) -> None:

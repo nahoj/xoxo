@@ -694,7 +694,7 @@ def test_compile_registers_the_source_in_linecache() -> None:
 
 def test_syntax_errors_propagate() -> None:
     with pytest.raises(XoxoSyntaxError, match="not implemented yet"):
-        compile_xoxo(SourceFile("<xoxo-1>", "! (a)"), interactive=True)
+        compile_xoxo(SourceFile("<xoxo-1>", "echo >(a)"), interactive=True)
 
 
 # the lines that are pure Unix text (M3 exit): source -> lowering.
@@ -1056,7 +1056,7 @@ REDIRECTION_FRAGMENTS = [
     "(a; b)",
     "(",
     ")",
-    "! (a)",
+    "echo >(a)",
     "|>",
     "<|",
     "|$ ",

@@ -383,9 +383,9 @@ def test_a_list_alias_reached_through_a_command_alias_is_a_group() -> None:
 
 
 SEVERAL = [
-    ([Command(("up",)), Command(("cat",))], ["|"], True),
-    ([Command(("cat",)), Command(("up",))], ["|"], True),
-    ([Command(("up",))], [], False),  # `&`, `!(…)`: not the caller's whole
+    ([Command(("up",)), Command(("cat",))], ["|"], False),  # `&`, `!(…)`
+    ([Command(("cat",)), Command(("up",))], ["|"], False),
+    ([Command(("up",))], [], False),  # not the caller's whole
 ]
 
 
@@ -396,6 +396,18 @@ def test_a_list_alias_anywhere_else_is_an_error_with_a_hint(
     with pytest.raises(AliasError, match=r"up is an alias of several commands") as e:
         resolve(cmds, joins, lookup_of(list_alias("up")), whole=whole)  # type: ignore[arg-type]
     assert "hint: capture it: `$(up) |$ …`" in str(e.value)
+
+
+@pytest.mark.parametrize("index", [0, 1])
+def test_a_list_alias_in_a_pipeline_that_runs_is_a_group_stage(index: int) -> None:
+    cmds = [Command(("cat",)), Command(("cat",))]
+    cmds[index] = Command(("up", "x"), env={"A": "1"})
+    resolved = resolve(cmds, ["|"], lookup_of(list_alias("up")), whole=True)  # type: ignore[arg-type]
+    assert not isinstance(resolved, Group)
+    stage = resolved[0][index]
+    assert stage.stage is not None
+    assert stage.stage() == ("ran", ["x"])
+    assert (stage.argv, stage.env, resolved[1]) == (("up",), {"A": "1"}, ["|"])
 
 
 def test_words_for_a_list_alias_that_ends_in_a_group_are_an_error() -> None:

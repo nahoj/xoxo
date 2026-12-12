@@ -6,12 +6,13 @@ and job table. xoxo never uses its parser, its capture modes or its shell.
 
 import builtins
 import dataclasses
+import itertools
 import os
 import threading
 from collections.abc import Callable, Mapping, MutableMapping, Sequence
 from typing import Any, Literal, TextIO
 
-from xonsh.aliases import make_default_aliases
+from xonsh.aliases import FuncAlias, make_default_aliases
 from xonsh.built_ins import XSH
 from xonsh.dirstack import DIRSTACK
 from xonsh.execer import Execer
@@ -27,7 +28,7 @@ from xoxo.runtime.aliases import FunctionAlias, TextAlias, Unaliased, builtin_al
 from xoxo.runtime.backend import Proc
 from xoxo.runtime.definitions import Definition
 from xoxo.runtime.jobs import JobRow
-from xoxo.runtime.types import Command, Redirect, RedirectError
+from xoxo.runtime.types import Command, Redirect, RedirectError, Result
 from xoxo.runtime.xonsh_aliases import (
     XoxoAliases,
     install_alias_errors,
@@ -49,6 +50,31 @@ from xoxo.runtime.xonsh_jobtable import (
     status,
 )
 from xoxo.runtime.xonsh_shell import Render, install
+
+_STAGES = itertools.count(1)  # the names of the aliases that stand for group stages
+
+
+def _stage_function(command: Command) -> Callable[[], int]:
+    """The function that xonsh runs for a group stage: the stage with the command's
+    `NAME=value` set meanwhile; the status of the ``Result`` it gives."""
+    stage = command.stage
+    assert stage is not None
+
+    def run() -> int:
+        env = XSH.env
+        saved = {name: env.get(name) for name in command.env}
+        env.update(command.env)
+        try:
+            value = stage()
+        finally:
+            for name, old in saved.items():
+                if old is None:
+                    env.pop(name, None)
+                else:
+                    env[name] = old
+        return value.returncode if isinstance(value, Result) else 0
+
+    return run
 
 
 def _install_kernel_shebang() -> None:
@@ -336,8 +362,24 @@ class XonshBackend:
         self._aliases.set_hooks(compile, report)
 
     def start(self, commands: Sequence[Command], *, background: bool) -> Proc:
+        staged: list[str] = []
+        try:
+            return self._start(commands, background, staged)
+        finally:
+            for name in staged:  # xonsh bound the function when it built the specs
+                del self._aliases[name]
+
+    def _start(
+        self, commands: Sequence[Command], background: bool, staged: list[str]
+    ) -> Proc:
         resolved: list[Command] = []
         for index, command in enumerate(commands):
+            if command.stage is not None:  # a group stage: a function alias
+                name = f"__xoxo_stage_{next(_STAGES)}"
+                self._aliases[name] = FuncAlias(name, _stage_function(command))
+                staged.append(name)
+                resolved.append(dataclasses.replace(command, argv=(name,)))
+                continue
             argv, missing = self._own.through_command(command.argv)
             if argv is not command.argv:
                 command = dataclasses.replace(command, argv=argv)

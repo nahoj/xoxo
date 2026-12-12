@@ -356,12 +356,12 @@ Reference: [where things end](language_reference.md#where-things-end).
 
 ### Aliases
 
-`aliases["ll"] = "ls -la"` and `alias ll='ls -la'` define a string alias, which is xoxo text compiled when it is set (a bad text is an error there). A one-command alias replaces the command and the words you type go after it. A pipeline alias is spliced into your pipeline: with `alias psg='ps aux | grep'`, `psg ssh | wc -l` is `ps aux | grep ssh | wc -l`. An alias of several commands (`alias up='cd .. && ls'`) runs alone as a group, so its `cd` stays; used as a stage of a pipeline, with `&` or in `!(…)` it is an error with a hint (`$(up) |$ …` captures it). Arguments always go at the end: there is no `$args`.
+`aliases["ll"] = "ls -la"` and `alias ll='ls -la'` define a string alias, which is xoxo text compiled when it is set (a bad text is an error there). A one-command alias replaces the command and the words you type go after it. A pipeline alias is spliced into your pipeline: with `alias psg='ps aux | grep'`, `psg ssh | wc -l` is `ps aux | grep ssh | wc -l`. An alias of several commands (`alias up='cd .. && ls'`) runs alone as a group, so its `cd` stays; used as a stage of a pipeline it is a group in a pipeline (a subshell, so its `cd` is undone); with `&` or in `!(…)` it is an error with a hint (`$(up) |$ …` captures it). Arguments always go at the end: there is no `$args`.
 
     alias ll='ls -la'
     alias up='cd .. && ls'
     ll src          # ls -la src
-    up | cat        # error: an alias of several commands is a whole pipeline
+    up | cat        # the output of `cd .. && ls`, the directory unchanged after
 
 A function alias (`aliases["f"] = f`) gets `args`, `stdin`, … as in xonsh. When it is the whole command (`f a`, `f > log`, `$(f)`), it runs in the shell's own thread: its commands and the programs they start behave as at the prompt, and an exception is a Python exception. As a stage of a pipeline, or with `&`, it runs in Xonsh's thread and an exception is reported on the stage's stderr. `command NAME` skips aliases.
 

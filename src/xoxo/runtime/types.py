@@ -40,6 +40,10 @@ class Command:
     env: Mapping[str, str] = field(default_factory=dict)  # detyped strings
     shown: str = ""  # how a message names the command; "": its argv
     temps: tuple[str, ...] = ()  # the files of its `<(L)` words, removed when it ends
+    # A group stage (decision 203): the backend runs it as a function alias in its own
+    # thread, with the stage's streams; its status is that of the ``Result`` it
+    # returns (argv is only a name to show).
+    stage: Callable[[], object] | None = field(default=None, compare=False, repr=False)
 
 
 class NotCapturedError(AttributeError):

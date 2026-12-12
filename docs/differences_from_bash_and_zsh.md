@@ -6,7 +6,7 @@ What changes for someone who knows bash or zsh, grouped by why. Every line was c
 
 ## The same as bash and zsh
 
-Pipes `|` `|&`; `&&` `||` `!` `;` `&`; the redirections `< > >> 2> 2>> &> &>> 2>&1 1>&2 >&2 <<<`; `'…'` literal and `"…"` expanding `$NAME`, `$(…)`, `$?`; `\` escapes; `~`; globs `* ? [ ] **`; `NAME=value cmd`; `( … )` subshells; `{ …; }` groups; `$(…)`; `${ cmd; }` (bash 5.3; not zsh 5.9); `${NAME}`, `${NAME:-default}`; `[ … ]` and `test`; `cmd &`, ^Z; a leading space keeps a line out of history (bash's `HISTCONTROL=ignorespace`, zsh's `setopt hist_ignore_space`).
+Pipes `|` `|&`; `&&` `||` `!` `;` `&`; the redirections `< > >> 2> 2>> &> &>> 2>&1 1>&2 >&2 <<<`; `'…'` literal and `"…"` expanding `$NAME`, `$(…)`, `$?`; `\` escapes; `~`; globs `* ? [ ] **`; `NAME=value cmd`; `( … )` subshells; `{ …; }` groups, also as a stage of a pipeline (`( a; b ) | c`, `! ( a )`); `$(…)`; `${ cmd; }` (bash 5.3; not zsh 5.9); `${NAME}`, `${NAME:-default}`; `[ … ]` and `test`; `cmd &`, ^Z; a leading space keeps a line out of history (bash's `HISTCONTROL=ignorespace`, zsh's `setopt hist_ignore_space`).
 
 | bash and zsh                             | xoxo                                                                                             |
 |------------------------------------------|--------------------------------------------------------------------------------------------------|
@@ -181,7 +181,6 @@ Forms that are left out because another one already covers them.
 | bash and zsh                                | status                                                |
 |---------------------------------------------|-------------------------------------------------------|
 | `>(cmd)`                                    | reserved, "not implemented yet"                       |
-| `( a; b ) \| c` (a group in a pipeline)     | an error in the first version                         |
 | bash: `nullglob`                            | planned, as a `shopt` name; `(N)` till then           |
 | zsh: `setopt null_glob`                     | planned, as a `shopt` name; `(N)` till then           |
 | xoxo as a login shell                       | not recommended; set the terminal's command to `xoxo` |

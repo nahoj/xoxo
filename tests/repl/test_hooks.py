@@ -47,7 +47,7 @@ def record(events: list[tuple[Any, ...]]) -> None:
     [
         ("echo hi", (), 0),
         ("false", ((1,),), 1),
-        ("! (a)", (), 1),  # a syntax error: before ran, after has 1
+        ("echo >(a)", (), 1),  # a syntax error: before ran, after has 1
     ],
 )
 def test_order_and_arguments(

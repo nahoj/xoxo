@@ -21,6 +21,7 @@ PROCSUB = "procsub"  # `<(L)`: the path of a temp file that holds what L writes
 RESULT = "result"
 UNCAPTURED = "uncaptured"
 START = "start"
+STAGE = "stage"  # a group as an element of a pipeline
 SUBSHELL = "subshell"
 BLOCK = "block"
 CHECK = "check"
@@ -55,6 +56,7 @@ METHODS = (
     RESULT,
     UNCAPTURED,
     START,
+    STAGE,
     SUBSHELL,
     BLOCK,
     CHECK,

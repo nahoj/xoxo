@@ -247,6 +247,7 @@ def subshell(
     redirects: Sequence[list[Redirect]],
     stdin: object,
     capture: Capture,
+    bang: bool = False,
 ) -> object:
     """`( L ; M )`: the thunks in turn in a subshell with the redirections applied
     (language reference, Operators); the value of the last. `exit` inside ends the
@@ -255,9 +256,17 @@ def subshell(
 
     As a stage of a chain, a ``stdin`` value is written to a temp file of
     the call that the group reads ahead of its own redirections, and ``capture``
-    does what ``result`` does around the subshell.
+    does what ``result`` does around the subshell. With ``bang`` (`! ( L )`) the
+    ``Result`` is inverted and becomes ``$?``.
     """
-    return _group(session, thunks, redirects, stdin, capture, subshell=True)
+    return _group(session, thunks, redirects, stdin, capture, bang, subshell=True)
+
+
+def stage(thunks: Sequence[Thunk]) -> Thunk:
+    """The body of a group that is a stage of a pipeline (decision 203): the thunks in
+    turn, the value of the last. ``pipeline.Plan`` runs it as a subshell, in xonsh's
+    thread, with the stage's streams."""
+    return lambda: _in_turn(thunks)
 
 
 def block(
@@ -266,10 +275,11 @@ def block(
     redirects: Sequence[list[Redirect]],
     stdin: object,
     capture: Capture,
+    bang: bool = False,
 ) -> object:
     """`{ L ; M }`: what ``subshell`` does, in the current context: a `cd` inside
     stays, and `exit` leaves the shell (2026-11-22)."""
-    return _group(session, thunks, redirects, stdin, capture, subshell=False)
+    return _group(session, thunks, redirects, stdin, capture, bang, subshell=False)
 
 
 def check[T](value: T) -> T:
@@ -338,6 +348,7 @@ def _group(
     redirects: Sequence[list[Redirect]],
     stdin: object,
     capture: Capture,
+    bang: bool,
     *,
     subshell: bool,
 ) -> object:
@@ -353,7 +364,11 @@ def _group(
                 flat.insert(0, Redirect(0, "r", str(files.new(to_stdin_bytes(stdin)))))
             return _in_context(session, thunks, flat, subshell=subshell)
 
-    return _capturing(session, run_group, capture)
+    value = _capturing(session, run_group, capture)
+    if bang and isinstance(value, Result):  # `! ( L )`: the status is inverted
+        value = value.inverted()
+        session.last_result = value
+    return value
 
 
 def _capturing(session: "Session", thunk: Thunk, capture: Capture) -> object:

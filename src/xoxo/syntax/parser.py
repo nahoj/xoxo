@@ -700,15 +700,11 @@ class _Parser:
         return region
 
     def _pipeline(self, start: Token) -> UPipeline:
-        """[`!`] element (`|` or `|&` element)*, an element being a command or a group
-        (which must be alone)."""
+        """[`!`] element (`|` or `|&` element)*: a command, a group or `[[ … ]]`."""
         first = self._peek()
         bang = first if first is not None and first.kind is Tok.BANG else None
         if bang is not None:
             self.i += 1
-            if (group := self._peek()) is not None and group.kind in _GROUP_OPENERS:
-                shown = "( … )" if group.kind is Tok.GROUP_OPEN else "{ … }"
-                raise self._fail(group, f"`! {shown}`: not implemented yet")
         elements = [self._element(bang or start)]
         joins: list[Literal["|", "|&"]] = []
         while (token := self._peek()) is not None:
@@ -727,12 +723,6 @@ class _Parser:
                 break
             else:
                 raise self._not_implemented(token)
-        if len(elements) > 1:
-            for element in elements:
-                if isinstance(element, Group):
-                    raise self._fail_span(
-                        element.span, "a group cannot be part of a pipeline"
-                    )
         commands = [e for e in elements if isinstance(e, UCommand)]
         if (refused := refused_redirect(commands)) is not None:
             redir, message = refused

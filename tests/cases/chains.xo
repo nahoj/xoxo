@@ -11,6 +11,11 @@ a; b
 O.check(O.run([O.cmd(['a'])]))
 O.check(O.run([O.cmd(['b'])]))
 
+# a group is an element of a pipeline (decision 203): `O.stage` is a command that runs it
+(a; b) | c
+#=
+O.check(O.run([O.stage(lambda: O.check(O.run([O.cmd(['a'])])), lambda: O.run([O.cmd(['b'])]), shown='( … )'), O.cmd(['c'])], joins=('|',)))
+
 # `&` ends a statement as `;` does (T36.9)
 sleep 1 & echo b
 #=
@@ -63,6 +68,58 @@ echo hi | tr a-z A-Z
 #> HI
 
 echo a; echo b | cat
+#> a
+#> b
+
+# groups as stages (decision 203)
+
+(echo a; echo b) | cat
+#> a
+#> b
+
+{ echo a; echo b; } | tr a-z A-Z
+#> A
+#> B
+
+echo x | (cat; echo y) | cat
+#> x
+#> y
+
+(false) | cat; echo $?
+#> 0
+
+shopt -s pipefail; (false) | cat || echo $?
+#> 1
+
+x = $( (echo a) | cat )
+print(repr(x))
+#> 'a'
+
+cd /; (cd /tmp) | cat; pwd
+#> /
+
+cd /; { cd /tmp; } | cat; pwd
+#> /
+
+! (false); echo $?
+#> 0
+
+! { true; }; echo $?
+#> 1
+
+(echo a; echo b) |& cat 2>&1
+#> a
+#> b
+
+alias two='echo a; echo b'
+two | cat
+#> a
+#> b
+
+(exit 3) | cat; echo $?
+#> 0
+
+echo a | { cat; echo b; }
 #> a
 #> b
 

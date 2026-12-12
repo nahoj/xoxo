@@ -130,9 +130,11 @@ aliases["t"] = "(echo a)"
 t x 2> /dev/null
 #? 2
 
-aliases["up"] = "cd / && pwd"
-up | cat 2> /dev/null
-#? 2
+# a stage of a pipeline runs as a subshell (decision 203)
+aliases["up"] = "cd /tmp && pwd"
+cd /; up | cat; pwd
+#> /tmp
+#> /
 
 aliases["up"] = "cd / && pwd"
 up 2> /dev/null &

@@ -239,14 +239,14 @@ def test_a_failed_capture_is_an_error(xoxo) -> None:  # type: ignore[no-untyped-
 
 
 def test_syntax_error_is_rendered(xoxo) -> None:  # type: ignore[no-untyped-def]
-    done = xoxo("-c", "echo ok\n! (a)")
+    done = xoxo("-c", "echo ok\necho >(a)")
     assert done.returncode == 1
     assert done.stdout == ""  # nothing runs when the source does not compile
     assert done.stderr.splitlines() == [
         '  File "<string>", line 2',
-        "    ! (a)",
-        "      ^",
-        "xoxo: `! ( … )`: not implemented yet",
+        "    echo >(a)",
+        "         ^^",
+        "xoxo: process substitution `>(…)`: not implemented yet",
     ]
 
 
@@ -366,7 +366,7 @@ def test_session_env_of_an_unset_name_is_a_plain_key_error(xoxo) -> None:  # typ
 
 def test_script_syntax_error_names_the_file(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
     script = tmp_path / "bad.xo"
-    script.write_text("echo ok\n! (a)\n")
+    script.write_text("echo ok\necho >(a)\n")
     done = xoxo(str(script))
     assert done.returncode == 1
     assert f'File "{script}", line 2' in done.stderr
@@ -753,7 +753,7 @@ def test_stdin_script_from_a_file_and_from_nothing(xoxo, tmp_path: Path) -> None
 
 
 def test_stdin_script_has_its_name_in_errors_and_argv(xoxo) -> None:  # type: ignore[no-untyped-def]
-    done = xoxo(stdin="@ import sys; print(sys.argv)\n! (a)\n")
+    done = xoxo(stdin="@ import sys; print(sys.argv)\necho >(a)\n")
     assert done.stdout == ""  # the syntax error is found before anything runs
     assert '"<stdin>", line 2' in done.stderr
     done = xoxo(stdin="@ import sys; print(sys.argv)\n")

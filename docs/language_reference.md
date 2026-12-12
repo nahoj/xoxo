@@ -204,7 +204,7 @@ Precedence, tightest first:
 - `a || b` (U list)
   - Python's `or`
 - `! p` (U)
-  - the `Result` of `p` with its status inverted, as in bash
+  - the `Result` of `p`, a pipeline of commands and groups, with its status inverted, as in bash: `! ( grep -q x f )`
 - `NAME=v cmd`
   - `cmd` with `NAME` added to its environment
 - `( L )` (U)
@@ -229,11 +229,9 @@ Restrictions:
 - A statement made only of `NAME=value` is an error (use `$NAME = …`), so that a Python assignment typed without spaces does not silently become an environment variable.
 - A command whose first word starts with `$NAME=` is an error with the hint `NAME=value cmd`: it is Xonsh's spelling of the environment prefix, and would otherwise run a command named after the value of `$NAME`.
 - A pipeline that receives stdin twice (`x |$ a <| y`, `x |$ a < file`) is an error.
-- A group is a whole pipeline: `( a; b ) | c` is an error.
 - `>(` and backquotes are reserved in U; `<<(` is an error (`cat < <(L)` has a blank).
 
     x=3                       # error: use `$x = "3"`, or `x = 3` for Python
-    ( a; b ) | c              # error: a group is a whole pipeline
     echo `ls`                 # error: backquotes are reserved, the hint is `$(ls)`
 
 ### Evaluation and wiring
@@ -357,7 +355,13 @@ A group `( L )` and `$(L)` run as a **subshell**, without a fork: the working di
 
 `((` followed by `))` is an error where a command starts, as `$((` is: bash reads `((i++))` and `(( n > 3 ))` as arithmetic, which is written `@(n + 1)` here. The rule is bash's: it applies when the group that opens right after the first `(` ends right before the last `)`, so `((cd d && ls))` is an error too, while `((a || b) && c)`, `((a); (b))` and `( (cd d) )` are groups in a group. A parenthesis in quotes does not count.
 
-A group `{ L }` runs `L` in the **current context**, as bash's `{ L; }`: a `cd` or an assignment inside stays, and `exit` leaves the shell. It takes redirections like `( L )`: `{ make; make test; } > log`. `{` opens it only as a whole word at command position, followed by whitespace; it ends at the `}` that matches it, so the `;` before it is optional and the `}` may touch the last word (`{ a; b }`, `{ a; b; }`, `{ a; b}`). A `{` or `}` of a word inside is matched like any other (`{ echo {x} }`); escape or quote one that is alone (`{ echo \} }`). Lists inside are separated by `;` or newlines. As with `( L )`, a statement that starts with `{` where the default mode is P (a block) is Python, a dict or set display: write `$ { … }` there.
+A group in a pipeline (`( a; b ) | c`, `a | { b; c }`, `a |& ( b )`) runs as a function alias does in one (Aliases): in a thread of the shell, with the stage's streams, as a subshell, `{ L }` too (bash runs every stage in one): a `cd` inside is seen by the commands started while it runs and undone when it ends, and `exit` inside ends the stage. Its status is that of its last list, at its place in `pipestatus`. A list in it fails the stage as in a group, but the last one only sets the status. A group cannot be run in the background (`( a ) | b &`, `!( … )`): an error.
+
+    (echo a; echo b) | tr a-z A-Z        # A, B
+    make 2>&1 | { head -3; tail -3; }    # the first and last lines
+    { echo header; ls; } | less          # both are paged
+
+A group `{ L }` outside a pipeline runs `L` in the **current context**, as bash's `{ L; }`: a `cd` or an assignment inside stays, and `exit` leaves the shell. It takes redirections like `( L )`: `{ make; make test; } > log`. `{` opens it only as a whole word at command position, followed by whitespace; it ends at the `}` that matches it, so the `;` before it is optional and the `}` may touch the last word (`{ a; b }`, `{ a; b; }`, `{ a; b}`). A `{` or `}` of a word inside is matched like any other (`{ echo {x} }`); escape or quote one that is alone (`{ echo \} }`). Lists inside are separated by `;` or newlines. As with `( L )`, a statement that starts with `{` where the default mode is P (a block) is Python, a dict or set display: write `$ { … }` there.
 
 `${ L }` captures like `$(L)` but in the current context, as ksh93's and bash 5.3's `${ cmd; }`. It is told apart from `${NAME}` by the whitespace after `{`. It ends at the `}` that matches it, and the word around it goes on: `"${ pwd; }/x"`, `${ pwd}/x`, `${ ls }.splitlines()`. It takes no capture flags.
 
@@ -537,7 +541,7 @@ A string alias (`aliases["ll"] = "ls -la"`, or `alias ll='ls -la'`) is xoxo U te
   - the command's words and redirections go to the alias's last command, its `NAME=value` to every command of the alias
 - a **list** (anything else: `&&`, `||`, `;`, a newline, a group, `!`, a value pipe)
   - it runs as a group `{ L }` in the current context, with the command's words after its last command, the command's redirections and stdin on the group, and its `NAME=value` set for the duration of the group
-  - it is a whole pipeline, like a group: as a stage of a pipeline, in `!(…)` or with `&` it is an error (bash reads its text into the pipeline)
+  - as the whole pipeline it runs as a group; as a stage of a pipeline it is a group stage (Subshells); in `!(…)` or with `&` it is an error (bash reads its text into the pipeline)
   - a list whose last command is a group takes no words
 
 A text may also end in an operator that needs a command (`|`, `|&`, `&&`, `||`, `;`): the command's words are then that command, looked up as an alias again (`alias x='cd .. &&'`: `x ls` is `cd .. && ls`; `x` alone is an error). A text that ends in a blank (`alias sudo='sudo '`) makes the next word an alias too, and so on while the replacement ends in a blank (`sudo sudo ll`), as in bash, when that alias is words only (no redirection, no `NAME=value`).
