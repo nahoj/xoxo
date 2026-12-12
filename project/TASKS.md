@@ -187,3 +187,17 @@ In the order of priority. T41 comes before T42 (the new builtins land in the pac
 - **Concern**: it hangs past the 240 s guard in its second session (`rename_session`), under load only: twice in three full runs (3.13 and 3.14), once in five and six runs of `tests/e2e/test_lsp.py -n 8` beside 8 busy CPUs, before T37 too (T37 review, 2026-12-10). Suspects: the waits with no timeout in the session helpers (`start_io`, `shutdown_async`, `stop`) or the server's jedi job.
 - **Do**: first make the hang say where it is: every wait of the helpers gets `asyncio.wait_for` (as the session at line ~476 does for `shutdown_async`), and on a timeout the test fails with the server's stderr and the step that timed out, then kills the server. Reproduce with the file in a loop under load (Conventions, Flaky tests), read which step times out, fix the cause in the server or the test (xoxo-testing, Flaky rows). If the cause is outside xoxo (pygls), report it and keep the timeouts with a comment naming it.
 - **Done**: the row passes 20 loops of `tests/e2e/test_lsp.py -n 8` beside a full `tools/test.py -n auto`; the commit body names the cause.
+
+
+## Wish list part 2
+
+To design and do only if it betters the project, ux+code. wishes can be split into multiple tasks.
+
+
+in docs (including dif from xonsh.toml), in markdown tables, when long text / multiple ideas in a cell, add <br> so it displays better rendered without breaking the mkd. in a table with many long cells, consider rewriting the tbl as formatted <table>, in a way readable by a human.
+you can use very shrt formatting such as <b> in table contents if github doesn't render mkd inside html.
+
+
+
+a tutorial mode, or maybe just bits of help in the repl, like "<tbd> for keys" etc ? basically make it user-friendlier. has to work with and without a custom prompt like starship.
+
