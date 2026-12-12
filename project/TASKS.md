@@ -82,7 +82,7 @@ In the order of priority. T41 comes before T42 (the new builtins land in the pac
 - **Tests**: `tests/runtime/test_convert.py` rows: `{"a": 1}` → `b'{"a": 1}\n'`; `{"é": Path("/x")}` → `'{"é": "/x"}\n'` encoded; `[{"a": 1}, {"a": 2}]` → two lines; `[(1, "a")]` → `b'[1, "a"]\n'`; `[[1, 2], "x", 3, None]` → `[1, 2]`, `x`, `3`, `None`; `{}` → `b'{}\n'`. `tests/cases/chains.xo` run rows: `@ {"a": 1} |$ cat` → `{"a": 1}`; `cat <| [{"a": 1}]` → `{"a": 1}`.
 - **Done**: the rows pass.
 
-### [ ] T41 xoxo's builtins in one package
+### [x] T41 xoxo's builtins in one package
 
 - **Concern**: the PO wants the builtins grouped in `src/xoxo/interpreter/builtins/` unless it makes the project worse. Moving Xonsh's own builtins there would copy Xonsh code or widen the seam for nothing; moving xoxo's own (`jobs`, `fg`, `bg`, `command`) costs two data-only `Backend` methods and gives `command` and `help` one lookup. Decision 115 (rewritten) says the rule: what xoxo writes is the package; Xonsh's builtins, kept or wrapped, stay in `runtime.xonsh_builtins`. Behaviour does not change.
 - **Do**:

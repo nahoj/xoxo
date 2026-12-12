@@ -135,7 +135,11 @@ def xonsh_session(isolated_home: Path) -> "XonshBackend":
     from xoxo.runtime.xonsh_backend import XonshBackend
 
     assert os.environ["HOME"] == str(isolated_home)
-    return XonshBackend({"__name__": "__main__"})
+    from xoxo.interpreter.builtins import define_backend_builtins
+
+    backend = XonshBackend({"__name__": "__main__"})
+    define_backend_builtins(backend)  # `jobs`, `fg`, `bg`, `command`
+    return backend
 
 
 @pytest.fixture(autouse=True)

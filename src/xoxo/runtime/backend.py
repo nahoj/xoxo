@@ -17,11 +17,14 @@ interpreter on the main thread; the runner says what is wrong and the backend on
 gives the status."""
 
 from collections.abc import Callable, Mapping, MutableMapping, Sequence
-from typing import Literal, Protocol, TextIO
+from typing import TYPE_CHECKING, Literal, Protocol, TextIO
 
 from xoxo.runtime.aliases import FunctionAlias, TextAlias
 from xoxo.runtime.definitions import Definition
 from xoxo.runtime.types import Command
+
+if TYPE_CHECKING:  # runtime.jobs imports this module
+    from xoxo.runtime.jobs import JobRow
 
 
 class Proc(Protocol):
@@ -132,6 +135,17 @@ class Backend(Protocol):
     def job_mark(self, number: int) -> str:
         """`+` for the current job, `-` for the previous one, else a space: the mark of
         `jobs`, as the runtime computes it."""
+        ...
+
+    def jobs(self) -> "list[JobRow]":
+        """The jobs that have not ended, the current one first (the order `fg` and `bg`
+        read their argument in)."""
+        ...
+
+    def resume(self, number: int, foreground: bool) -> int:
+        """Continue job ``number`` (one of ``jobs``) in the foreground, waiting for it,
+        or in the background. Prints nothing. The status of the job's last command
+        after a foreground resume (130 after ^C, 148 if stopped again), else 0."""
         ...
 
     def stopped_jobs(self) -> int:

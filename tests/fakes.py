@@ -8,6 +8,7 @@ from typing import Literal, TextIO
 
 from xoxo.runtime.aliases import FunctionAlias, TextAlias, builtin_alias
 from xoxo.runtime.definitions import Definition
+from xoxo.runtime.jobs import JobRow
 from xoxo.runtime.types import Command, Redirect
 
 
@@ -66,6 +67,10 @@ class FakeBackend:
         self.procs: list[FakeProc] = []
         self.marks: dict[int, str] = {}
         self.stopped = 0
+        self.job_rows: list[JobRow] = []
+        """What `jobs()` answers: the current job first."""
+        self.resumed: list[tuple[int, bool]] = []
+        self.resume_status = 0
         self.missing: set[str] = set()
         """Command names that are "not found": nothing starts, every status is 127."""
         self.defined: dict[str, list[Definition]] = {}
@@ -141,6 +146,13 @@ class FakeBackend:
 
     def job_mark(self, number: int) -> str:
         return self.marks.get(number, "+")
+
+    def jobs(self) -> list[JobRow]:
+        return list(self.job_rows)
+
+    def resume(self, number: int, foreground: bool) -> int:
+        self.resumed.append((number, foreground))
+        return self.resume_status
 
     def stopped_jobs(self) -> int:
         return self.stopped

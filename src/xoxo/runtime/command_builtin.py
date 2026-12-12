@@ -1,15 +1,16 @@
 """The rules of `command`, no runtime in sight.
 
-Standard library only. The lookups (which names are builtins, which are aliases, where a
-file is) are passed in, so that the rules run and are tested without xonsh; the backend
-wires them to its tables (``runtime.xonsh_builtins``).
+Standard library only. The lookups (which names are builtins, where a file is, how a
+name runs) are passed in, so that the rules run and are tested without xonsh;
+``through`` is wired by the backend (``runtime.xonsh_builtins``), ``answer`` by the
+builtin `command` (``interpreter.builtins.command``).
 """
 
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Sequence
 
-from xoxo.runtime.aliases import TextAlias, Unaliased, quoted
+from xoxo.runtime.aliases import Unaliased, quoted
 
-__all__ = ["answer", "kind_of", "through"]
+__all__ = ["Kind", "answer", "through"]
 
 # How a name runs: ("builtin", name), ("alias", its text) or ("file", its path).
 Kind = tuple[str, str]
@@ -41,27 +42,6 @@ def through(
     if path is None:
         return argv, name
     return (path, *rest[1:]), None
-
-
-def kind_of(
-    name: str,
-    builtins: Collection[str],
-    aliases: Mapping[str, object],
-    locate: Callable[[str], str | None],
-) -> Kind | None:
-    """How ``name`` runs, or None when it does not."""
-    if name in builtins:
-        return "builtin", name
-    if name in aliases:
-        value = aliases[name]
-        if isinstance(value, TextAlias):
-            return "alias", value.text
-        if isinstance(value, str | list | tuple):
-            return "alias", value if isinstance(value, str) else " ".join(value)
-        return "builtin", name  # a function the user defined: bash has no word for it
-    if path := locate(name):
-        return "file", path
-    return None
 
 
 def answer(

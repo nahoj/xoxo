@@ -26,13 +26,19 @@ import xoxo.runtime.xonsh_env  # noqa: F401  (imported for its effect, T25.2)
 from xoxo.runtime.aliases import FunctionAlias, TextAlias, Unaliased, builtin_alias
 from xoxo.runtime.backend import Proc
 from xoxo.runtime.definitions import Definition
+from xoxo.runtime.jobs import JobRow
 from xoxo.runtime.types import Command, Redirect, RedirectError
 from xoxo.runtime.xonsh_aliases import (
     XoxoAliases,
     install_alias_errors,
     keep_foreign_texts,
 )
-from xoxo.runtime.xonsh_builtins import Builtins, sync_pwd
+from xoxo.runtime.xonsh_builtins import (
+    Builtins,
+    job_rows,
+    resume_job,
+    sync_pwd,
+)
 from xoxo.runtime.xonsh_jobtable import (
     SILENT,
     install_locked_waitpid,
@@ -277,7 +283,10 @@ class XonshBackend:
     ) -> None:
         self._own.define_builtin(name, run)
         self._aliases.mark_system(name)
-        self._builtin_aliases[name] = builtin_alias(name, run)
+        if (
+            name != "command"
+        ):  # `start` rewrites `command NAME …`: it stays in the pipeline
+            self._builtin_aliases[name] = builtin_alias(name, run)
 
     def trace(self, filename: str, on: bool) -> None:
         from xonsh.tracer import tracer
@@ -396,6 +405,12 @@ class XonshBackend:
 
     def job_mark(self, number: int) -> str:
         return job_mark(number)
+
+    def jobs(self) -> list[JobRow]:
+        return job_rows()
+
+    def resume(self, number: int, foreground: bool) -> int:
+        return resume_job(number, foreground)
 
     def hangup_jobs(self) -> None:
         xonsh_jobs.hup_all_jobs()

@@ -2,7 +2,7 @@
 
 Commands that are defined by xoxo in Unix code. This includes commands inherited from Xonsh's backend.
 
-The code is `src/xoxo/runtime/xonsh_builtins.py`.
+The code is `src/xoxo/interpreter/builtins/` (xoxo's) and `src/xoxo/runtime/xonsh_builtins.py` (Xonsh's, kept or wrapped).
 
 A builtin in xoxo is an entry of Xonsh's alias table, so it is a command like any other (`$ cd d`, `cd d`, and `command NAME` runs it as itself).
 

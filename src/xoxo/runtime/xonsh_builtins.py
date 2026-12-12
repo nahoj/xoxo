@@ -1,25 +1,24 @@
-"""The commands xoxo defines itself, in one place (decision 115).
+"""Xonsh's builtins that xoxo keeps or wraps (decision 115): `cd`, `pushd`, `popd`,
+`dirs`, `source-xonsh`, `disown`, `exit`, … They are entries of xonsh's alias table;
+the language never sees them (decision 150), `$ cmd` runs them like any command.
 
-A xoxo builtin is an entry of xonsh's alias table that xoxo wrote or wrapped. They are
-runtime, not syntax (decision 150): the language never sees them, `$ cmd` runs them
-like any command.
+Also here: the two views of xonsh's job table that the `Backend` gives (``job_rows``,
+``resume_job``), for the builtins `jobs`, `fg` and `bg`, which xoxo writes in
+``interpreter.builtins`` with the rest of its own (`command`, `alias`, …). The full
+list is `docs/builtin_unix_commands.md`.
 
-See the full list in `docs/builtin_unix_commands.md`
-
-To add one: write its function here, register it in ``Builtins.__init__`` before the
-snapshot of ``names``, list it above, and give it a row in
-`docs/differences_from_xonsh.toml`. The pure parts of a builtin go in a module with no
-xonsh (``runtime.jobs``, ``runtime.command_builtin``); this module is the glue.
-Reserved to the backend. A builtin that needs the shell's state (the compiler, `config`,
-the session) is written in ``interpreter.builtins`` and given by the shell through
-``define_source`` or ``define_builtin``.
+To keep or wrap one: register it in ``Builtins.__init__`` before the snapshot of
+``names`` and give it a row in `docs/differences_from_xonsh.toml`. The pure parts go in
+a module with no xonsh (``runtime.jobs``, ``runtime.command_builtin``). Reserved to the
+backend.
 """
 
 import functools
 import inspect
 import os
+import sys
 from collections.abc import Callable, Sequence
-from typing import Any, Literal
+from typing import Any
 
 from xonsh.built_ins import XSH
 from xonsh.procs import jobs as xonsh_jobs
@@ -29,7 +28,7 @@ from xonsh.tools import unthreadable
 import xoxo.runtime.ancestor_path as ancestor_path
 import xoxo.runtime.command_builtin as command_builtin
 from xoxo.runtime.definitions import Definition, files_on
-from xoxo.runtime.jobs import JobError, job_line, resolve_job
+from xoxo.runtime.jobs import JobRow
 from xoxo.runtime.xonsh_jobtable import (
     SILENT,
     job_command,
@@ -50,61 +49,42 @@ def _locate(name: str) -> str | None:
     return None if path is None else str(path)
 
 
-# --- jobs, fg, bg ----------------------------------------------------------------
+# --- the job table ---------------------------------------------------------------
 
 
-def _jobs_alias(args: Sequence[str], stdin: Any = None) -> tuple[str, None, int]:
-    """bash's `jobs`: one line per job that has not ended, oldest first."""
+def job_rows() -> list[JobRow]:
+    """The jobs that have not ended, the current one first (``Backend.jobs``)."""
     with xonsh_jobs.use_main_jobs():
         table = xonsh_jobs.get_jobs()
-        lines = []
-        for number in sorted(live_jobs()):
+        rows = []
+        for number in live_jobs():
             job = table[number]
             state = job_state(job)
-            mark = job_mark(number)
             tail = " &" if job["bg"] and state == "Running" else ""
-            lines.append(job_line(number, mark, state, job_command(job) + tail))
-    return "".join(f"{line}\n" for line in lines), None, 0
+            rows.append(
+                JobRow(number, job_mark(number), state, job_command(job) + tail)
+            )
+    return rows
 
 
-def _resume(wording: Literal["fg", "bg"], args: Sequence[str]) -> tuple[Any, ...]:
-    """Shared by `fg` and `bg`: the job to act on, bash's messages, and the call of
-    xonsh's `resume_job` with its own job print silenced."""
-    try:
-        number = resolve_job(wording, list(args), live_jobs())
-    except JobError as error:
-        return None, f"{error}\n", 1
-    job = xonsh_jobs.get_jobs()[number]
-    command = job_command(job)
-    if wording == "fg":
-        print(command, flush=True)
-    else:
-        mark = job_mark(number)
-        print(f"[{number}]{mark} {command} &", flush=True)
-    SILENT.on = True
-    try:
-        failure = xonsh_jobs.resume_job([str(number)], wording)
-    finally:
-        SILENT.on = False
-    if failure is not None:  # xonsh's own refusal: not expected after resolve_job
-        return None, failure[1] or None, 1
-    if wording == "bg":
-        job["bg"] = True
-        xonsh_jobs._continue(job)
-        return None, None, 0
-    statuses = tuple(status(code) for code in job["pipeline"].pipestatus)
-    return None, None, statuses[-1] if statuses else 0
-
-
-@unthreadable  # type: ignore[untyped-decorator]
-def _fg_alias(args: Sequence[str], stdin: Any = None) -> tuple[Any, ...]:
-    """bash's `fg`: runs on the main thread, which owns the terminal."""
-    return _resume("fg", args)
-
-
-def _bg_alias(args: Sequence[str], stdin: Any = None) -> tuple[Any, ...]:
+def resume_job(number: int, foreground: bool) -> int:
+    """``Backend.resume``: xonsh's `resume_job` with its own job print silenced."""
     with xonsh_jobs.use_main_jobs():
-        return _resume("bg", args)
+        job = xonsh_jobs.get_jobs()[number]
+        SILENT.on = True
+        try:
+            failure = xonsh_jobs.resume_job([str(number)], "fg" if foreground else "bg")
+        finally:
+            SILENT.on = False
+        if failure is not None:  # xonsh's own refusal: not expected for a live job
+            print(failure[1], end="", file=sys.stderr)
+            return 1
+        if not foreground:
+            job["bg"] = True
+            xonsh_jobs._continue(job)
+            return 0
+    statuses = tuple(status(code) for code in job["pipeline"].pipestatus)
+    return statuses[-1] if statuses else 0
 
 
 # --- cd --------------------------------------------------------------------------
@@ -234,15 +214,9 @@ class Builtins:
         # `source` is xoxo's (`define_source`): `source-xonsh` is the name
         # that keeps meaning "a xonsh file".
         XSH.aliases["source-xonsh"] = XSH.aliases["source"]
-        # bash's words for the job table; fg and bg keep xonsh's
-        # threading attributes (`fg` is unthreadable: it takes the terminal).
         XSH.aliases["cd"] = wrap_cd(XSH.aliases["cd"])
         for name in ("pushd", "popd", "dirs"):
             XSH.aliases[name] = synced(XSH.aliases[name])
-        XSH.aliases["jobs"] = _jobs_alias
-        XSH.aliases["fg"] = _fg_alias
-        XSH.aliases["bg"] = _bg_alias
-        XSH.aliases["command"] = self._command
         self.names = frozenset(
             str(name) for name, value in XSH.aliases.items() if callable(value)
         )
@@ -299,11 +273,3 @@ class Builtins:
     ) -> tuple[tuple[str, ...], str | None]:
         """``command_builtin.through`` over xonsh's lookups."""
         return command_builtin.through(argv, self.names, _locate)
-
-    def _command(
-        self, args: Sequence[str], stdin: Any = None
-    ) -> tuple[str | None, str | None, int]:
-        return command_builtin.answer(args, self._kind)
-
-    def _kind(self, name: str) -> command_builtin.Kind | None:
-        return command_builtin.kind_of(name, self.names, XSH.aliases, _locate)

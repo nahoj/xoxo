@@ -42,6 +42,7 @@ INTERNAL: dict[str, tuple[str, ...]] = {
         "xoxo.runtime.aliases",
         "xoxo.runtime.backend",
         "xoxo.runtime.definitions",
+        "xoxo.runtime.jobs",
         "xoxo.runtime.types",
         "xoxo.runtime.xonsh_aliases",
         "xoxo.runtime.xonsh_builtins",

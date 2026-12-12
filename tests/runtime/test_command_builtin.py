@@ -52,23 +52,17 @@ ALIASES = {
 }
 
 
+KINDS = {
+    "cd": ("builtin", "cd"),
+    "ll": ("alias", "ls -l"),
+    "grep": ("alias", "grep --color=auto"),
+    "q": ("alias", "echo 'q'"),
+    "git": ("file", "/usr/bin/git"),
+}
+
+
 def kind(name: str) -> cb.Kind | None:
-    return cb.kind_of(name, BUILTINS, ALIASES, locate)
-
-
-KINDS = [
-    ("cd", ("builtin", "cd")),
-    ("ll", ("alias", "ls -l")),
-    ("grep", ("alias", "grep --color=auto")),
-    ("mine", ("builtin", "mine")),  # a function the user defined
-    ("git", ("file", "/usr/bin/git")),
-    ("nosuch", None),
-]
-
-
-@pytest.mark.parametrize(("name", "expected"), KINDS)
-def test_kind_of(name: str, expected: cb.Kind | None) -> None:
-    assert kind(name) == expected
+    return KINDS.get(name)
 
 
 # (args, stdout, stderr, status): bash's words
@@ -96,13 +90,3 @@ def test_answer(
     args: tuple[str, ...], out: str | None, err: str | None, status: int
 ) -> None:
     assert cb.answer(args, kind) == (out, err, status)
-
-
-def test_kind_of_reads_the_text_of_a_text_alias() -> None:
-    from xoxo.runtime.aliases import word_alias
-
-    aliases = {"ll": word_alias("ll", ["ls", "-la"], "ls -la")}
-    assert cb.kind_of("ll", set(), aliases, lambda n: None) == (
-        "alias",
-        "ls -la",
-    )
