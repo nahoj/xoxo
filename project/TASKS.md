@@ -6,7 +6,7 @@ Citations: `../docs/technical/architecture.md` is cited by its heading ("ARCHITE
 
 ## State
 
-T38–T48 built and reviewed (T42 skipped by the PO); its Review fixes R1–R3 are open.
+T38–T48 built and reviewed (T42 skipped by the PO); its Review fixes R1–R3 are done (the checker closes the unit).
 
 ## Conventions for implementers
 
@@ -198,7 +198,7 @@ In the order of priority. T41 comes before T42 (the new builtins land in the pac
   - What: `(sleep 20; echo no) | cat` at the prompt, then ^C: the prompt comes back but `sleep 20` runs on, and when it ends the stage's `echo` fails over the next prompt (`xoxo: /dev/fd/8: unable to open file`). The same with a function alias stage (`def f(): $ sleep 20; $ echo no`, `aliases["f"] = f`, `f | cat`), so it predates T44, which makes it common. Cause, seen in `ps`: the commands started in a stage's thread are in xoxo's own process group (Xonsh's `CommandPipeline.__init__` gives them `os.getpgid(0)` off the main thread, to keep the terminal with `less`: xonsh issue 4277), while the terminal's foreground group is the pipeline's (`cat`'s), so ^C never reaches them; Xonsh's `_signal_pipeline` docstring assumes xoxo's group is the foreground one. Build: the backend records the processes started while `aliases.THREADED` is set, per foreground pipeline, and when that pipeline's wait is interrupted (^C: find where `XonshBackend`/`xonsh_jobtable` see it) sends them `SIGINT`; the stage's next checked statement then fails and the stage ends. Keep the process group as it is (issue 4277). If this needs a change of design (another process group, a Xonsh patch), stop and report.
   - Where: `src/xoxo/runtime/xonsh_backend.py` (and `xonsh_jobtable.py` or `xonsh_aliases.py` as the wait needs).
   - Done: a `tests/e2e/test_pty.py` row: `(sleep 30; echo no) | cat`, ^C, then the prompt returns within 2 s, no `sleep 30` is left (`pgrep -f 'sleep 30'` on the test's own marker, e.g. `sleep 30.5`) and `no` never prints; the same row with a function alias stage. Checked in a loop under load (Conventions, Flaky tests) since it is a pty row.
-- [ ] R3 Flaky: a stage's `print` reaches the terminal (`aliases.xo:239`, `g | g2 | cat`)
+- [x] R3 Flaky: a stage's `print` reaches the terminal (`aliases.xo:239`, `g | g2 | cat`)
   - What: under load, 1 run in 25 of `tools/test.py -n 8 tests/e2e/test_scripts.py -k aliases.xo` beside a full run gave `g got hi` on the script's stdout: the first stage's `print`, after its `$(echo hi)`, went to the process's stdout instead of the pipe to `g2`. Two function-alias stages each run a capture in their thread (decision 176: `Threaded.point` and its undo, Xonsh's per-thread `sys.stdout` dispatch). Suspect: a capture's undo in one thread restores a shared or stale target while the other thread points its own (read `xonsh_aliases` where `point` is built and Xonsh's `redirect_stdout` dispatcher). From T36.8, not this unit; kept here because the unit's suite must pass.
   - Where: `src/xoxo/runtime/xonsh_aliases.py` (and `streams.py` if the capture's undo is there).
   - Done: the cause named in the commit body; the row passes 40 loops of that command beside a full `tools/test.py -n auto` (Conventions, Flaky tests).

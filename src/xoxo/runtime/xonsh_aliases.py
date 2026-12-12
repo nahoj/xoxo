@@ -35,7 +35,13 @@ from xoxo.runtime.aliases import (
 )
 from xoxo.runtime.types import CommandError
 
-__all__ = ["ForeignWords", "XoxoAliases", "install_alias_errors", "keep_foreign_texts"]
+__all__ = [
+    "ForeignWords",
+    "XoxoAliases",
+    "install_alias_errors",
+    "install_shared_redirects",
+    "keep_foreign_texts",
+]
 
 # xonsh's builtins that ``view`` gives as a ``FunctionAlias``, so that alone they run
 # on the main thread without xonsh's pipeline (decision 145). Each reads neither
@@ -444,3 +450,49 @@ def install_alias_errors() -> None:
     get_proc_proxy_name.xoxo_wrapped = True  # type: ignore[attr-defined]
     proxies.get_proc_proxy_name = get_proc_proxy_name
     xonsh_tools.print_exception = print_exception
+
+
+def install_shared_redirects() -> None:
+    """Make the threads of xonsh's function aliases share ``sys.stdout`` and
+    ``sys.stderr`` safely (once per process).
+
+    ``ProcProxyThread.run`` enters ``xonsh.tools.redirect_stdout(STDOUT_DISPATCHER)``
+    in each thread. Each entry saves the current ``sys.stdout`` and its exit restores
+    it: with two stages, the second one saves the dispatcher itself, and when the
+    first (entered first) ends, ``sys.stdout`` is the process's again while the second
+    still runs: its ``print`` goes to the terminal instead of its pipe. Here the
+    first of the threads in the dispatcher saves, the last restores."""
+    if getattr(xonsh_tools.redirect_stdout, "xoxo_wrapped", False):
+        return
+
+    def shared(base: type) -> type:
+        class Shared(base):  # type: ignore[misc]
+            xoxo_wrapped = True
+            _lock = threading.Lock()
+            _users = 0
+            _saved: Any = None
+
+            def __enter__(self) -> Any:
+                if not isinstance(self._new_target, proxies.FileThreadDispatcher):
+                    return super().__enter__()
+                with Shared._lock:
+                    if Shared._users == 0:
+                        Shared._saved = getattr(sys, self._stream)
+                        setattr(sys, self._stream, self._new_target)
+                    Shared._users += 1
+                return self._new_target
+
+            def __exit__(self, *exc: Any) -> None:
+                if not isinstance(self._new_target, proxies.FileThreadDispatcher):
+                    super().__exit__(*exc)
+                    return
+                with Shared._lock:
+                    Shared._users -= 1
+                    if Shared._users == 0:
+                        setattr(sys, self._stream, Shared._saved)
+                        Shared._saved = None
+
+        return Shared
+
+    xonsh_tools.redirect_stdout = shared(xonsh_tools.redirect_stdout)
+    xonsh_tools.redirect_stderr = shared(xonsh_tools.redirect_stderr)
