@@ -6,7 +6,7 @@ Citations: `../docs/technical/architecture.md` is cited by its heading ("ARCHITE
 
 ## State
 
-T38–T48 built and reviewed (T42 skipped by the PO); its Review fixes R1–R3 are done (the checker closes the unit).
+T38–T48 built and reviewed (T42 skipped by the PO); its Review fixes R1–R3 are done and checked; R4 (T48's flake, round 2) is next.
 
 ## Conventions for implementers
 
@@ -202,6 +202,10 @@ In the order of priority. T41 comes before T42 (the new builtins land in the pac
   - What: under load, 1 run in 25 of `tools/test.py -n 8 tests/e2e/test_scripts.py -k aliases.xo` beside a full run gave `g got hi` on the script's stdout: the first stage's `print`, after its `$(echo hi)`, went to the process's stdout instead of the pipe to `g2`. Two function-alias stages each run a capture in their thread (decision 176: `Threaded.point` and its undo, Xonsh's per-thread `sys.stdout` dispatch). Suspect: a capture's undo in one thread restores a shared or stale target while the other thread points its own (read `xonsh_aliases` where `point` is built and Xonsh's `redirect_stdout` dispatcher). From T36.8, not this unit; kept here because the unit's suite must pass.
   - Where: `src/xoxo/runtime/xonsh_aliases.py` (and `streams.py` if the capture's undo is there).
   - Done: the cause named in the commit body; the row passes 40 loops of that command beside a full `tools/test.py -n auto` (Conventions, Flaky tests).
+- [ ] R4 T48's flake is not fixed: the LSP server does not exit after `exit` under load
+  - What: in the round-1 check, `tests/e2e/test_lsp.py -n 8` beside a full run failed `test_prepare_rename_and_rename` 2 in 12 loops on 3.13, and 2 in 8 on 3.14 after a first fix. (a) 3.13: `rename_session` got the server's error "jedi gave no answer" (jedi past `config.completion_timeout`, 2 s) and took it as the answer, where the other jedi rows return None and ask again; fixed in the round-2 commit (it returns None on that message). (b) Then 3.14: `stop()` timed out (T48's 10 s bound in `LanguageClient.stop`, `tests/e2e/test_lsp.py`): after `shutdown` and `exit` the server process had not ended. That is T48's original hang (240 s in `rename_session`), which T48's bounds now turn into a TimeoutError. Suspects: pygls's `lsp_exit` calls `sys.exit` on the loop, which joins pygls's non-daemon `ThreadPoolExecutor` workers, where every `@server.thread()` handler runs (rename, prepare-rename, the compile checks of `CheckScheduler`?); one of them blocked or slow under load holds the exit. Find which (the server's stderr and a `faulthandler.dump_traceback_later` in the server under the test, or `py-spy dump` on the stuck pid), fix it in the server (a server must exit promptly on `exit`), keep the test's bounds.
+  - Where: `src/xoxo/lsp/server.py` (and `lsp/python.py` if a handler waits unbounded), `tests/e2e/test_lsp.py`.
+  - Done: the cause named in the commit body; `tests/e2e/test_lsp.py -n 8` passes 20 loops beside a full `tools/test.py -n auto`, on 3.13 and 3.14 (T48's criterion).
 
 
 ## Wish list part 2

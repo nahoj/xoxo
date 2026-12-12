@@ -745,7 +745,8 @@ def rename_session(new_name: str, text: str = "name = 'é'\n$ echo @(name)") -> 
                 )
             )
         except Exception as error:
-            return str(error)
+            # a jedi late under load (`config.completion_timeout`): ask again
+            return None if "jedi gave no answer" in str(error) else str(error)
         assert edit is not None and edit.changes is not None
         return ",".join(
             f"{e.range.start.line}:{e.new_text}"
