@@ -1,0 +1,52 @@
+docs/technical/architecture.md
+  s_41a05b3df97256::t_68dff167eff383 160
+docs/language/differences_from_xonsh.g.html
+  s_41a05b3df97256::t_fa3a44509c68c9 1-161
+docs/language/differences_from_xonsh.toml
+  s_41a05b3df97256::t_68dff167eff383 1-1243
+docs/builtin_unix_commands.md
+  s_41a05b3df97256::t_68dff167eff383 233,268
+tests/test_docs.py
+  s_41a05b3df97256::t_68dff167eff383 1
+  s_41a05b3df97256::t_fa3a44509c68c9 102
+  s_41a05b3df97256::t_fc4b21aea8ee27 103-104
+src/xoxo/runtime/notfound.py
+  s_41a05b3df97256::t_68dff167eff383 26
+  s_41a05b3df97256::t_52badd38e7a9d6 27-28
+docs/language/reference.md
+  s_41a05b3df97256::t_68dff167eff383 531,562,600
+  s_41a05b3df97256::t_9cbc4e3c102cb6 3,537
+docs/language/differences_from_xonsh.g.md
+  s_41a05b3df97256::t_fa3a44509c68c9 1-213
+src/xoxo/runtime/xonsh_builtins.py
+  s_41a05b3df97256::t_68dff167eff383 11
+  s_41a05b3df97256::t_b387395c79eed4 12-13
+tools/gen_docs.py
+  s_41a05b3df97256::t_68dff167eff383 1,3,6,20-21
+  s_41a05b3df97256::t_8173fd91104627 22-24
+AGENTS.md
+  s_41a05b3df97256::t_68dff167eff383 35-36
+docs/language/differences_from_bash_and_zsh.md
+  s_41a05b3df97256::t_68dff167eff383 1-185
+docs/language/tour.md
+  s_41a05b3df97256::t_3cd225f558f22b 50,60,103,124
+docs/index.md
+  s_41a05b3df97256::t_9cbc4e3c102cb6 15
+  s_41a05b3df97256::t_68dff167eff383 10-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2c0d6b34e0cf7f1a1c4757fae222a70f87bc84f9",
+  "prompts": {},
+  "sessions": {
+    "s_41a05b3df97256": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "215c2474-7129-47e3-9d87-7a4a25e4e82d",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
