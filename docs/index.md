@@ -3,15 +3,15 @@ Welcome to xoxo documentation
 ### Start Here
 
 - [README](https://github.com/nahoj/xoxo): a few examples, and how to install xoxo
-- [Language Tour](language_tour.md): the two modes, commands, globs, capturing, chains, failures, blocks.
+- [Language Tour](language/tour.md): the two modes, commands, globs, capturing, chains, failures, blocks.
 
 ### Learn More
 
 - [Differences From Bash](differences_from_bash_and_zsh.md): what differs from bash and zsh, and why.
 - [Differences From Xonsh](differences_from_xonsh.g.md): what differs from Xonsh, and why.
-- [Builtin Unix Commands](builtin_unix_commands.md): every bash builtin, A to Z, and what xoxo does with it; the Xonsh names that should not be reachable.
+- [Builtin Unix Commands](builtin_unix_commands.md): every command built into xoxo, A to Z, including ones provided by Xonsh, and some notes on known commands that are *not* builtins.
 - [Configuration](config.md): `config` setting and the init file `rc.xo` (see the default one [../src/xoxo/data/rc.xo](https://github.com/nahoj/xoxo/blob/main/src/xoxo/data/rc.xo)).
-- [Language Reference](language_reference.md): the language's exact rules.
+- [Language Reference](language/reference.md): the language's exact rules.
 - ([Python Builtins](python_builtins.md): draft.)
 
 ### The Interactive Shell

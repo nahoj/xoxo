@@ -1,6 +1,6 @@
 # The interactive shell
 
-What the prompt does. The keys are in [keys.md](keys.md), the settings in [config.md](config.md), the language in [language.md](language_tour.md).
+What the prompt does. The keys are in [keys.md](keys.md), the settings in [config.md](config.md), the language in [language.md](language/tour.md).
 
 ## The prompt
 

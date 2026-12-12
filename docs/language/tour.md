@@ -1,6 +1,6 @@
 # The language
 
-xoxo reads each statement as Unix (U) or as Python (P), by how it starts, never by what is defined. This page is the tour; the exact rules are in [the reference](language_reference.md).
+xoxo reads each statement as Unix (U) or as Python (P), by how it starts, never by what is defined. This page is the tour; the exact rules are in [the reference](reference.md).
 
 Examples are lines typed at the prompt, shown without it.
 
@@ -16,7 +16,7 @@ At the top level a line is Unix unless it plainly starts like Python: a keyword 
     for f in files:           # Python
         n = len(f)
 
-Reference: [statements](language_reference.md#statements-and-the-default-mode).
+Reference: [statements](reference.md#statements-and-the-default-mode).
 
 ### `$ ` and `@ ` choose explicitly
 
@@ -27,7 +27,7 @@ Reference: [statements](language_reference.md#statements-and-the-default-mode).
         $ wc -l @(f)          # Unix, in a block
     $ echo hi; echo there     # after `;` the mode stays the same
 
-Reference: [model](language_reference.md#model), [statements](language_reference.md#statements-and-the-default-mode).
+Reference: [model](reference.md#model), [statements](reference.md#statements-and-the-default-mode).
 
 ### Several statements on a line
 
@@ -47,7 +47,7 @@ Words follow bash. `'…'` is literal; `"…"` expands `$NAME`, `${NAME}`, `$?`,
     echo ${NOPE:-default}     # prints default; plain $NOPE is an error: xoxo: $NOPE is not set
     echo {1..5} f{,.bak}      # prints 1 2 3 4 5 f f.bak
 
-Reference: [words](language_reference.md#words).
+Reference: [words](reference.md#words).
 
 ### Brackets match
 
@@ -57,7 +57,7 @@ Unquoted `( ) [ ] { }` come in pairs within their command, as in Xonsh: `echo }`
     [ -f x ] && echo HEAD@{1} *.[ch]
     echo }                    # error: unmatched `}`, with the hint: quote it or escape it: `\}`
 
-Reference: [parts of a word](language_reference.md#parts).
+Reference: [parts of a word](reference.md#parts).
 
 ### Python values in a word
 
@@ -69,7 +69,7 @@ Reference: [parts of a word](language_reference.md#parts).
     git add @files            # `@(files)`: a name alone needs no parentheses
     cp @src(1) @dir"/out"     # `@(src(1))`, `@(dir)"/out"`
 
-Reference: [conversions](language_reference.md#value-to-arguments).
+Reference: [conversions](reference.md#value-to-arguments).
 
 ### Variables for one command
 
@@ -89,7 +89,7 @@ bash's: `< > >> 2> 2>> &> &>> 2>&1 1>&2 <<<`. Xonsh's `e>` family is an error th
     echo a > o.txt; echo b >> o.txt; cat o.txt    # prints a, then b
     cat <<< hi                                      # prints hi
 
-Reference: [redirections](language_reference.md#redirections).
+Reference: [redirections](reference.md#redirections).
 
 ## Globs
 
@@ -100,7 +100,7 @@ In an unquoted word, `*`, `?`, `[…]` and `**` expand to the paths that match, 
     ls src/**/*.py [[:upper:]]* '*literal*' rm @(name)*.bak
     ls [!a]*.py               # the .py files that do not start with a
 
-Reference: [parts of a word](language_reference.md#parts), [expansion](language_reference.md#expansion).
+Reference: [parts of a word](reference.md#parts), [expansion](reference.md#expansion).
 
 ### In Python: g-strings
 
@@ -110,7 +110,7 @@ In Python text, `g"…"` is a glob that gives a list: `list[str]`, or `list[Path
     if not g"*.lock": print("no lock file")
     print(g"$HOME/*.{py,md}")
 
-Reference: [glob strings](language_reference.md#glob-strings).
+Reference: [glob strings](reference.md#glob-strings).
 
 ### Glob qualifiers
 
@@ -121,7 +121,7 @@ zsh's qualifiers: a `(…)` glued to the end of a glob restricts and orders its 
     echo **/*.log(.n)         # numeric order: log2 before log10
     echo *(-@)                # broken links
 
-Reference: [Expansion](language_reference.md#expansion), step 5.
+Reference: [Expansion](reference.md#expansion), step 5.
 
 ### A glob with no match
 
@@ -134,7 +134,7 @@ It is an error, as an unset variable is: `echo *.nomatch` stops with `no match f
 
 ### Glob options
 
-Three `config` fields, also set with `shopt -s NAME` and `shopt -u NAME` (see [config](config.md)):
+Three `config` fields, also set with `shopt -s NAME` and `shopt -u NAME` (see [config](../config.md)):
 
 - `failglob` (on): a glob with no match is an error.
 - `dotglob` (off): globs also match names that start with `.`, never `.` and `..`.
@@ -188,7 +188,7 @@ As in bash: `|` and `|&` pipe, `&&` and `||` chain on the status, `!` negates. I
     echo hi | tr a-z A-Z      # prints HI
     ! false && echo negated   # prints negated
 
-Reference: [expressions](language_reference.md#expressions).
+Reference: [expressions](reference.md#expressions).
 
 ### Value pipes
 
@@ -200,7 +200,7 @@ Reference: [expressions](language_reference.md#expressions).
     jq '.[] | .name' <| json.dumps(rows)
     @ rows |$ jq .name                    # a list of dicts is one line of JSON each
 
-Reference: [the function side](language_reference.md#the-function-side-of--and-).
+Reference: [the function side](reference.md#the-function-side-of--and-).
 
 ### Groups and subshells
 
@@ -219,7 +219,7 @@ Reference: [the function side](language_reference.md#the-function-side-of--and-)
 
 In a block, where Python is the default, a line starting with `{` or `(` is Python: write `$ { … }`.
 
-Reference: [subshells](language_reference.md#subshells).
+Reference: [subshells](reference.md#subshells).
 
 ## Capturing
 
@@ -241,7 +241,7 @@ Flags last in the form, after a `|`, choose what is captured: `-o` stdout, `-e` 
     @ j.wait()                # shows <returncode=0>
     for line in !(tail -f log).lines(): print(line)   # the output as it comes; `break` ends tail
 
-Reference: [running and capturing](language_reference.md#running-and-capturing).
+Reference: [running and capturing](reference.md#running-and-capturing).
 
 ### The result
 
@@ -253,7 +253,7 @@ A `Result` has `.returncode`, `.pipestatus`, `.out` and `.err` (an error when th
     @ $?                      # shows <returncode=1>
     @ r.err                   # shows 'err\n'
 
-Reference: [truth](language_reference.md#truth).
+Reference: [truth](reference.md#truth).
 
 ## Failures
 
@@ -265,7 +265,7 @@ A failure raises `CommandError` where the code drops it, at the prompt as in a s
     try: x = $(false)
     except CommandError as e: print(e.returncode)      # prints 1
 
-A script stopped by a failure exits with that command's status; a signal `n` gives `128 + n`. Reference: [failure of a command](language_reference.md#failure-of-a-command).
+A script stopped by a failure exits with that command's status; a signal `n` gives `128 + n`. Reference: [failure of a command](reference.md#failure-of-a-command).
 
 ### A command that does not exist
 
@@ -295,7 +295,7 @@ A Python statement that ran commands without raising resets `$?` to success like
     if $ git diff --quiet: print("clean")
     n = $(git rev-list --count HEAD) |> int
 
-Reference: [where things end](language_reference.md#where-things-end).
+Reference: [where things end](reference.md#where-things-end).
 
 ### Path strings
 
@@ -304,7 +304,7 @@ A `p` prefix on a string makes it a `pathlib.Path`, with `$NAME` and a leading `
     for f in p"~/notes".glob("*.md"): print(f.stem)
     cfg = p"$HOME/.config" / "xoxo"
 
-Reference: [path strings](language_reference.md#path-strings).
+Reference: [path strings](reference.md#path-strings).
 
 ### The session object `@.`
 
@@ -320,7 +320,7 @@ Nothing else: `@.ctx`, `@.shell` and the other names of Xonsh's session are erro
     with @.env.swap(LC_ALL="C"):
         $ sort data.txt
 
-Reference: [the session object](language_reference.md#the-session-object-).
+Reference: [the session object](reference.md#the-session-object-).
 
 ### Values are shown at the prompt
 
@@ -332,7 +332,7 @@ At the prompt a Python expression that is not `None` is displayed, in a block to
     for i in range(2): i      # shows 0 then 1
     @ [{"n": "a", "size": 3}, {"n": "bb", "size": 10}]   # a table: header n, size
 
-Reference: [display](language_reference.md#display).
+Reference: [display](reference.md#display).
 
 ### One-line blocks
 
@@ -342,7 +342,7 @@ The colon of a header may be followed by another header, as in Coconut. A clause
     if a: if b: x() else: y()         # the else of `if b`
     print("start"); for f in fs: g(f) # a compound after `;`: its own line, in the same block
 
-After a colon the mode is Python, so a command there needs `$ `. Reference: [one-line blocks](language_reference.md#one-line-blocks).
+After a colon the mode is Python, so a command there needs `$ `. Reference: [one-line blocks](reference.md#one-line-blocks).
 
 ### Python words in a command
 
@@ -353,7 +353,7 @@ A `$ ` command that follows Python code on its line (a header, a colon, an opera
     hint: quote it, or write the command as `![…]`
     if a: ![make] else: print("no")
 
-Reference: [where things end](language_reference.md#where-things-end).
+Reference: [where things end](reference.md#where-things-end).
 
 ### Aliases
 
@@ -366,7 +366,7 @@ Reference: [where things end](language_reference.md#where-things-end).
 
 A function alias (`aliases["f"] = f`) gets `args`, `stdin`, … as in xonsh. When it is the whole command (`f a`, `f > log`, `$(f)`), it runs in the shell's own thread: its commands and the programs they start behave as at the prompt, and an exception is a Python exception. As a stage of a pipeline, or with `&`, it runs in Xonsh's thread and an exception is reported on the stage's stderr. `command NAME` skips aliases.
 
-Reference: [aliases](language_reference.md#aliases).
+Reference: [aliases](reference.md#aliases).
 
 ## Scripts and lines
 
@@ -378,7 +378,7 @@ Reference: [aliases](language_reference.md#aliases).
 
 ### Comments and long lines
 
-`#` starts a comment at the start of a word. A line continues after a trailing `\`, `|`, `&&`, `||` or `|>` (a comment may follow it), and inside quotes, brackets and `$(…)`. Reference: [lines](language_reference.md#lines-comments-continuation).
+`#` starts a comment at the start of a word. A line continues after a trailing `\`, `|`, `&&`, `||` or `|>` (a comment may follow it), and inside quotes, brackets and `$(…)`. Reference: [lines](reference.md#lines-comments-continuation).
 
 ### ^C in a script
 

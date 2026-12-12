@@ -1,30 +1,31 @@
 # xoxo for bash and zsh users
 
-What changes for someone who knows bash or zsh, grouped by why. Every line was checked with `xoxo -c` on 2026-11-20, and against zsh 5.9 (`zsh -f -c`, `zsh -f -i -c` for prompt behaviours) on 2026-12-03; the rules are in [the language reference](language_reference.md). Most errors below come with a hint giving the xoxo form.
+What changes for someone who knows bash or zsh, grouped by why. Every line was checked with `xoxo -c` on 2026-11-20, and against zsh 5.9 (`zsh -f -c`, `zsh -f -i -c` for prompt behaviours) on 2026-12-03; the rules are in [the language reference](language/reference.md). Most errors below come with a hint giving the xoxo form.
 
-`(same as OSH)` marks a rule that OSH, the bash-compatible shell of the Oils project, takes too against bash (its `known-differences` list); `(same as OSH `strict_x`)`, one that OSH has as a strict option, named. It is evidence that bash's behaviour was not worth keeping, not a promise to follow OSH.
+"(same as OSH)" marks a rule that OSH, the bash-compatible shell of the Oils project, takes too against bash (its `known-differences` list); "(same as OSH `strict_x`)", one that OSH has as a strict option, named. It is evidence that bash's behaviour was not worth keeping, not a promise to follow OSH.
 
-## The same as bash and zsh
+## The ~~elephant~~ Python in the room
 
-Pipes `|` `|&`; `&&` `||` `!` `;` `&`; the redirections `< > >> 2> 2>> &> &>> 2>&1 1>&2 >&2 <<<`; `'…'` literal and `"…"` expanding `$NAME`, `$(…)`, `$?`; `\` escapes; `~`; globs `* ? [ ] **`; `NAME=value cmd`; `( … )` subshells; `{ …; }` groups, also as a stage of a pipeline (`( a; b ) | c`, `! ( a )`); `$(…)`; `${ cmd; }` (bash 5.3; not zsh 5.9); `${NAME}`, `${NAME:-default}`; `[ … ]` and `test`; `cmd &`, ^Z; a leading space keeps a line out of history (bash's `HISTCONTROL=ignorespace`, zsh's `setopt hist_ignore_space`).
+Obviously, the main difference between xoxo and other shells is that xoxo contains all of Python. xoxo fundamentally *is* Python, except for the fact that you can write commands in it and combine both syntaxes.
 
-| bash and zsh                             | xoxo                                                                                             |
-|------------------------------------------|--------------------------------------------------------------------------------------------------|
-| `cd -` prints the directory              | same                                                                                             |
-| bash: `jobs`, `fg`, `bg` and their lines | same words and `%N`, `%+`, `%-`                                                                  |
-| zsh: `jobs` says `[1]  + running …`      | bash's lines; same `%N`, `%+`, `%-`                                                              |
-| command not found: status 127, one line  | same                                                                                             |
-| `command NAME`, `command -v`, `-V`       | same words; `-p` is an error                                                                     |
-| bash: `help cd`                          | same for builtins; also aliases, functions and programs (`man`)                                  |
-| bash: `shopt -s/-u/-q/-p NAME`, `shopt`  | same, over `config`'s booleans; `set -o/+o NAME`, `set -x`                                       |
-| zsh: `setopt NAME`, `unsetopt NAME`      | `shopt -s NAME`, `shopt -u NAME`; `set -o/+o NAME`, `set -x`                                     |
-| `source script.sh`                       | bash runs it (even a zsh script), its environment and functions come back                        |
-| bash: `{ a; b }`, `{ a; b}`              | the `;` before `}` is optional: the matching `}` closes                                          |
-| zsh: `{ a; b }`                          | same as xoxo; `{ a; b}` too                                                                      |
-| `[[ -f a && $x == y* ]]`                 | same: bash runs it on xoxo's values ([reference](language_reference.md#conditional-expressions)) |
-| bash: `${ pwd; }/x`                      | same                                                                                             |
-| bash, zsh: `diff <(sort a) <(sort b)`    | same, as a temp file: `L` ends first, `<(tail -f f)` waits until ^C                              |
-| zsh: `${ pwd; }/x`                       | zsh 5.9 says "bad substitution"; xoxo runs it as bash does                                       |
+However, xoxo only implements a subset of traditional Bourne/POSIX-shell syntax (and some non-POSIX constructs from bash and zsh).
+
+
+
+## Mostly-similar features
+
+| bash and zsh                            | xoxo                                                                                          |
+|-----------------------------------------|-----------------------------------------------------------------------------------------------|
+| `jobs`, `fg`, `bg`                      | same words with bash output: `%N`, `%+`, `%-`                                                 |
+| `command NAME`, `command -v`, `-V`      | same words; `-p` is an error                                                                  |
+| bash: `help cd`                         | xoxo's also covers aliases, functions and programs (`man`)                                    |
+| bash: `shopt -s/-u/-q/-p NAME`, `shopt` | same, over `config`'s booleans; `set -o/+o NAME`, `set -x`                                    |
+| zsh: `setopt NAME`, `unsetopt NAME`     | `shopt -s NAME`, `shopt -u NAME`; `set -o/+o NAME`, `set -x`                                  |
+| `source script.sh`                      | run with the `#!` shell or `sh` by default, its environment and functions come back           |
+| `{ a; b }`, `{ a; b}` (bash only)       | both                                                                                          |
+| `[[ -f a && $x == y* ]]`                | compatibility construct, see the ([reference](language/reference.md#conditional-expressions)) |
+| bash, zsh: `diff <(sort a) <(sort b)`   | same, as a temp file: `L` ends first, `<(tail -f f)` waits until ^C                           |
+| zsh: `${ pwd; }/x`                      | zsh 5.9 says "bad substitution"; xoxo runs it as bash does                                    |
 
 zsh's glob qualifiers, a `(…)` at the end of a word, work with these letters: `N D . / @ * F ^ - n`.
 
@@ -35,7 +36,7 @@ zsh's glob qualifiers, a `(…)` at the end of a word, work with these letters: 
 
 ## Control flow, variables, arithmetic, strings
 
-xoxo is Python with commands in it: these are written as in Python. A statement that starts like Python (a keyword, `NAME = …`, a call) is Python.
+xoxo is Python with commands in it: the following are written as in Python. A statement that starts like Python (a keyword, `NAME = …`, a call) is Python.
 
 - `if cmd; then …; fi`, `for … do … done`, `while`, `case`
   - xoxo: `if $ cmd: …`, `for i in xs: $ echo @(i)`, `while`, `match`
@@ -75,7 +76,7 @@ xoxo is Python with commands in it: these are written as in Python. A statement 
   - xoxo: `x = $(cmd)`
 
 - `alias ll='ls -l'`
-  - xoxo: the same (`alias` and `unalias` are builtins), or `aliases["ll"] = "ls -l"`; the text is xoxo ([language reference](language_reference.md#aliases))
+  - xoxo: the same (`alias` and `unalias` are builtins), or `aliases["ll"] = "ls -l"`; the text is xoxo ([language reference](language/reference.md#aliases))
 
 - `print(x)` as a command name
   - xoxo: a `(` in the first word makes the line Python
@@ -115,20 +116,19 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
 - `$` before a non-name is literal (`$1`, `$$`, `$'…'`)
   - xoxo: an error: write `\$` or quote it
 
-- `$((a && b))` is arithmetic or a group in `$(`, whichever the text parses as
-  - zsh: `$((` is arithmetic only (as OSH)
-  - xoxo (same as OSH, where `$((` is only ever arithmetic): an error with the hint `@(1 + 2)`. A group right inside `$(` is written with a blank: `$( (cd d) )`
-
-- `((cd d && ls))` is arithmetic whenever the text ends in `))`; `((a || b) && c)` is nested groups
-  - zsh: `((…))` is arithmetic only: `((cd d && ls))` is a "bad math expression"
-  - xoxo (bash's rule, as an error instead of arithmetic): `((…))` is an error with the hint `@(1 + 2)`. A group in a group is written with a blank, `( (cd d) )`, or does not end in `))`
+- `((cd d && ls))`, `$((a && b))`: arithmetic, or (bash) a group in `$( )` `( )`,
+  - xoxo: an error with the hint `@(1 + 2)`.
+    - A group right inside `$(` is written with a blank: `$( (cd d) )`
+    - A group in a group is either written with a blank: `( (cd d) )`, or does not end in `))`: `((a || b) && c)`
 
 - `x=3` alone sets a shell variable
   - xoxo: an error, so a Python assignment without spaces does not silently do the wrong thing
 
 - `{a,b}`, `{1..5}`
-  - xoxo: same (the `bracex` library), but a brace command name and more than 1000 words are errors
-  - `$x{a,b}` reads `$x`, then the braces (`1a 1b` with `x=1`); bash expands the braces first and reads `$xa` and `$xb`; zsh reads `$x` first, as xoxo
+  - xoxo: very similar to bash (the [bracex](https://facelessuser.github.io/bracex/) library), but a brace command name and more than 1000 words are errors
+
+- `$x{a,b}`: bash expands the braces first and reads `$xa` and `$xb`
+  - xoxo, like zsh: reads `$x`, then the braces (`1a 1b` with `x=1`)
 
 - a glob as the command name
   - xoxo: an error
@@ -178,13 +178,8 @@ Forms that are left out because another one already covers them.
 
 ## Not built yet
 
-| bash and zsh                                | status                                                |
-|---------------------------------------------|-------------------------------------------------------|
-| `>(cmd)`                                    | reserved, "not implemented yet"                       |
-| bash: `nullglob`                            | planned, as a `shopt` name; `(N)` till then           |
-| zsh: `setopt null_glob`                     | planned, as a `shopt` name; `(N)` till then           |
-| xoxo as a login shell                       | not recommended; set the terminal's command to `xoxo` |
-
-## Neither bash nor zsh
-
-Things bash has no form for: value pipes (`ls |> .splitlines() |> len`, `@ rows |> json.dumps |$ jq .`), `![…]` and `!(…)` returning a `Result` or a `Job` with capture flags, Python values in words (`@(expr)`), `$PATH` as a list in Python. See [language.md](language_tour.md).
+| bash and zsh            | status                                                |
+|-------------------------|-------------------------------------------------------|
+| `>(cmd)`                | reserved, "not implemented yet"                       |
+| `nullglob` option        | planned; `(N)` till then           |
+| xoxo as a login shell   | not recommended; set the terminal's command to `xoxo` |

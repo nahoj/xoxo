@@ -12,7 +12,7 @@ A known bash option that asks for what xoxo already does is accepted and does no
 
 ### `alias`
 
-Like [the bash builtin](https://www.gnu.org/software/bash/manual/html_node/Bash-Builtins.html#index-alias), with xoxo's reading of the text ([language reference](language_reference.md#aliases)): `alias NAME=TEXT…` is `aliases[NAME] = TEXT`, a string alias that is xoxo U text compiled at once. A bad text prints its error (named `<alias NAME>`), the other arguments are still defined, and the status is 1. `alias` and `alias -p` print every alias that is not a builtin, sorted, as `alias NAME='TEXT'` lines that `source-xoxo` reads back (a function alias is a comment line); `alias NAME…` prints those, and `alias: NAME: not found` (status 1) for the others. A name is any file name: not empty, no `/`. Other options are status 2. A trailing blank in the text makes the next word an alias too, as in bash.
+Like [the bash builtin](https://www.gnu.org/software/bash/manual/html_node/Bash-Builtins.html#index-alias), with xoxo's reading of the text ([language reference](language/reference.md#aliases)): `alias NAME=TEXT…` is `aliases[NAME] = TEXT`, a string alias that is xoxo U text compiled at once. A bad text prints its error (named `<alias NAME>`), the other arguments are still defined, and the status is 1. `alias` and `alias -p` print every alias that is not a builtin, sorted, as `alias NAME='TEXT'` lines that `source-xoxo` reads back (a function alias is a comment line); `alias NAME…` prints those, and `alias: NAME: not found` (status 1) for the others. A name is any file name: not empty, no `/`. Other options are status 2. A trailing blank in the text makes the next word an alias too, as in bash.
 
     alias ll='ls -la'         # defines it
     alias ll                  # prints alias ll='ls -la'
@@ -202,15 +202,15 @@ Xonsh builtin (no doc). It knows aliases, but for a builtin it prints the Python
 
 ### `xcontext`
 
-Prints how the Xonsh runtime was launched (which is not how xoxo was).
+*(provisional)* [Xonsh builtin](https://xon.sh/aliases.html#xcontext). Prints how the Xonsh runtime was launched (which is not how xoxo was).
 
 ### `xontrib`
 
-loads Xonsh extensions, written for Xonsh's shell (prompt, key bindings, events).
+*(unreliable, may be removed)* [Xonsh builtin](https://xon.sh/xontrib.html). Loads Xonsh extensions, written for Xonsh's shell (prompt, key bindings, events).
 
-### `xpip`, `xpython`
+### `xpython`, `xpip`
 
-The Python interpreter xoxo runs on, and its `pip`.
+[Xonsh builtins](https://xon.sh/aliases.html#xpip). The Python interpreter xoxo runs on, and its `pip`.
 
 
 ## Non-builtins
@@ -228,9 +228,9 @@ Commands that are built into bash that xoxo runs from the `$PATH` (unless they a
 - [true](https://man.archlinux.org/man/true.1)
 
 
-## Bash builtins absent from xoxo
+## Bash/Zsh builtins absent from xoxo
 
-See `differences_from_bash_and_zsh.md` for details.
+See [Differences From Bash and Zsh](differences_from_bash_and_zsh.md) for details.
 
 - `.` - use `source FILE`.
 - `:` - use `true` (`/usr/bin/true`)
@@ -265,7 +265,7 @@ See `differences_from_bash_and_zsh.md` for details.
 
 ## Xonsh builtins absent from xoxo
 
-See `differences_from_xonsh.g.md` for details.
+See [Differences From Xonsh](differences_from_xonsh.g.md) for details.
 
 - `@...` command decorators, for now
 - `completer`

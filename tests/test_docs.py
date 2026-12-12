@@ -229,7 +229,7 @@ def test_status_stays_short() -> None:
 def test_keywords_paragraph_is_the_statement_keywords() -> None:
     from xoxo.syntax.keywords import STATEMENT_KEYWORDS
 
-    text = (ROOT / "docs/language_reference.md").read_text(encoding="utf-8")
+    text = (ROOT / "docs/language/reference.md").read_text(encoding="utf-8")
     paragraph = next(p for p in text.splitlines() if p.startswith("**Keywords.**"))
     listed = paragraph.split("`False`", 1)[1].split("`yield`", 1)[0]
     words = {"False", "yield"} | set(re.findall(r"`(\w+)`", listed))
