@@ -10,6 +10,7 @@ only: this script is run by hand and by `tests/test_docs.py`, with nothing to in
 from __future__ import annotations
 
 import json
+import re
 import sys
 import tomllib
 from pathlib import Path
@@ -110,8 +111,14 @@ def validate(data: dict[str, Any]) -> list[str]:
 # --- docs/differences_from_xonsh.g.md ---------------------------------------------------------------------
 
 
+_SENTENCE_END = re.compile(r"(?<=[.?!]) (?=[A-Z`@\[$(])")
+
+
 def _cell(text: str) -> str:
-    return text.replace("|", "\\|").replace("\n", " ")
+    """One table cell: a new sentence of a long cell starts on a new line (`<br>`), so it renders readably."""
+    if len(text) > 70:
+        text = _SENTENCE_END.sub("<br>", text)
+    return text.replace("|", "\\|").replace("\n", "<br>")
 
 
 def _why(row: dict[str, Any]) -> str:

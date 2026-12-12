@@ -16,7 +16,7 @@ The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`
 | Field | Type, default | What it does |
 |---|---|---|
 | `prompt` | `str` or function, `"xoxo$ "` | The prompt text; a function may use ANSI escapes. |
-| `right_prompt` | `str` or function, `""` | The right prompt, on the first line, hidden when the input reaches it; as `prompt`. |
+| `right_prompt` | `str` or function, `""` | The right prompt, on the first line, hidden when the input reaches it.<br>As `prompt`. |
 | `history_path` | `Path`, `$XDG_STATE_HOME/xoxo/history` | The history file. |
 | `completion_timeout` | `float`, `2.0` | Seconds an external completer (carapace) may take. |
 | `carapace` | `bool`, `True` | Arguments of commands from carapace, if installed. |
@@ -29,7 +29,7 @@ The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`
 | `failglob` | `bool`, `True` | A glob with no match is an error (with braces: if none matches). |
 | `dotglob` | `bool`, `False` | Globs also match names that start with `.` (never `.` and `..`). |
 | `nocaseglob` | `bool`, `False` | Globs ignore case. |
-| `pretty` | `bool`, `True` | The prompt lays values out to the terminal's width, lists of rows as tables; False: Python's `repr`. |
+| `pretty` | `bool`, `True` | The prompt lays values out to the terminal's width, lists of rows as tables.<br>False: Python's `repr`. |
 
 In an rc file:
 
