@@ -1,0 +1,58 @@
+docs/differences_from_xonsh.toml
+  s_32202220fb2156::t_5cca7c7903b521 849
+tests/completion/test_jedi.py
+  s_32202220fb2156::t_c1a9cebe11f0ce 115
+tests/compiler/test_bash_forms.py
+  s_32202220fb2156::t_5a89411d50b10a 153
+src/xoxo/syntax/scan_p.py
+  s_32202220fb2156::t_982593273eb5b5 205-206
+docs/differences_from_xonsh.g.html
+  s_32202220fb2156::t_c9060a3b589a09 73
+tests/completion/test_shadow.py
+  s_32202220fb2156::t_c1a9cebe11f0ce 81-82
+docs/differences_from_xonsh.g.md
+  s_32202220fb2156::t_c9060a3b589a09 167
+tests/syntax/test_status.py
+  s_32202220fb2156::t_96c480bf86ae4a 131-134
+tests/syntax/test_highlight.py
+  s_32202220fb2156::t_2dd99c3bbd23d2 119
+tests/syntax/test_statement_start.py
+  s_32202220fb2156::t_4dd19d481bc03f 477-481,634
+  s_32202220fb2156::t_5a89411d50b10a 482-483,495
+docs/language_tour.md
+  s_32202220fb2156::t_5cca7c7903b521 342
+tests/compiler/test_nested.py
+  s_32202220fb2156::t_2794965b81f5e8 253-256
+  s_32202220fb2156::t_78900d2683c457 247-252
+tests/syntax/test_nesting.py
+  s_32202220fb2156::t_494a10508a442b 68
+  s_32202220fb2156::t_111c97ea783d84 64-67,69-74,295-306
+  s_32202220fb2156::t_8440d61cf58ed7 400-401,406,408-409
+  s_32202220fb2156::t_68872e0551fbd7 4-5,407
+  s_32202220fb2156::t_4dd19d481bc03f 230-234
+  s_32202220fb2156::t_2f81f4f3d06522 235-236
+tests/cases/modes.xo
+  s_32202220fb2156::t_c1a9cebe11f0ce 182-195
+src/xoxo/syntax/nesting.py
+  s_32202220fb2156::t_ae1c8a1c034329 111,165-174,274-279,290,297-320,374-378
+  s_32202220fb2156::t_4dd19d481bc03f 158-160
+  s_32202220fb2156::t_c9060a3b589a09 5,27-31
+docs/language_reference.md
+  s_32202220fb2156::t_5cca7c7903b521 107-116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "91921e5e5f33a02a3e61f4767035f36430ba9de4",
+  "prompts": {},
+  "sessions": {
+    "s_32202220fb2156": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "79bcdb90-eab3-49c4-adea-852a14267a22",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
