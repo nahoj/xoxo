@@ -24,7 +24,13 @@ from xonsh.procs.specs import run_subproc
 from xonsh.tools import XonshError, expand_path
 
 import xoxo.runtime.xonsh_env  # noqa: F401  (imported for its effect, T25.2)
-from xoxo.runtime.aliases import FunctionAlias, TextAlias, Unaliased, builtin_alias
+from xoxo.runtime.aliases import (
+    THREADED,
+    FunctionAlias,
+    TextAlias,
+    Unaliased,
+    builtin_alias,
+)
 from xoxo.runtime.backend import Proc
 from xoxo.runtime.definitions import Definition
 from xoxo.runtime.jobs import JobRow
@@ -42,9 +48,11 @@ from xoxo.runtime.xonsh_builtins import (
 )
 from xoxo.runtime.xonsh_jobtable import (
     SILENT,
+    THREAD_PROCS,
     install_locked_waitpid,
     install_silent_job_print,
     install_terminal_fd,
+    install_thread_procs,
     job_mark,
     job_number,
     status,
@@ -280,6 +288,7 @@ class XonshBackend:
         install_silent_job_print()
         install_alias_errors()
         install_locked_waitpid()
+        install_thread_procs(lambda: THREADED.get() is not None)
         _install_kernel_shebang()
         # xoxo's own commands: what it wrote or wrapped in xonsh's alias table
         self._own = Builtins()
@@ -403,6 +412,8 @@ class XonshBackend:
             cmds.append("&")
             envs.append(None)
         SILENT.on = background
+        if not background and THREADED.get() is None:  # the main thread waits here
+            THREAD_PROCS.since = THREAD_PROCS.snapshot()
         try:
             pipeline = run_subproc(cmds, captured="hiddenobject", envs=envs)
         except XonshError as error:  # a redirect target that cannot be opened
@@ -412,6 +423,7 @@ class XonshBackend:
             return _ExitedProc(code if isinstance(code, int) else int(bool(code)))
         finally:
             SILENT.on = False
+            THREAD_PROCS.since = None
         number = job_number(pipeline) if background else None
         proc = XonshProc(pipeline, len(commands), number)
         if background and _output_is_unread(pipeline):

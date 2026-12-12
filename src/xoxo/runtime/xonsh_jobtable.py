@@ -4,12 +4,13 @@ Shared by the backend (starting a pipeline, the notices before a prompt) and by 
 builtins (`jobs`, `fg`, `bg`, in ``xonsh_builtins``). Reserved to those two.
 """
 
+import contextlib
 import functools
 import os
 import shlex
 import signal
 import threading
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from xonsh.procs import jobs as xonsh_jobs
@@ -184,3 +185,78 @@ def job_state(job: Mapping[str, Any]) -> str:
     if job["status"] in ("stopped", "suspended"):
         return "Stopped"
     return "Running"
+
+
+class ThreadProcs:
+    """The processes that the stages running in xonsh's threads started.
+
+    xonsh puts them in xoxo's own process group (not the pipeline's: it keeps the
+    terminal with `less`, xonsh issue 4277), so a ^C, which the terminal sends to the
+    foreground group, does not reach them. A foreground pipeline that ^C killed sends
+    them SIGINT itself; the stage's next checked statement then fails and the stage
+    ends. ``run_subproc`` waits for a foreground pipeline, so the only moments to act
+    are when xonsh adds its job (the pipeline is started: ``add_job``) and when its
+    last process ends (xonsh then calls ``_close_prev_procs``, which joins the stages'
+    threads for 3 s).
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._procs: list[Any] = []  # Popens; the finished ones go on each add
+        #: set while the main thread starts a foreground pipeline: what ``_procs`` held
+        self.since: frozenset[int] | None = None
+
+    def add(self, pipeline: Any) -> None:
+        with self._lock:
+            self._procs = [p for p in self._procs if p.poll() is None]
+            self._procs += [p for p in pipeline.procs if p is not None and p.pid]
+
+    def snapshot(self) -> frozenset[int]:
+        """What is known now: ``interrupt`` leaves these alone."""
+        with self._lock:
+            return frozenset(id(p) for p in self._procs)
+
+    def interrupt(self, since: frozenset[int]) -> None:
+        """SIGINT to the processes added after ``since`` that still run."""
+        with self._lock:
+            procs = [p for p in self._procs if id(p) not in since and p.poll() is None]
+        for proc in procs:
+            with contextlib.suppress(OSError):  # gone meanwhile
+                os.kill(proc.pid, signal.SIGINT)
+
+    def watch(self, pipeline: Any, since: frozenset[int]) -> None:
+        """Interrupt the stages' commands when the last process of ``pipeline`` ends
+        killed by SIGINT. Wraps ``_close_prev_procs`` on this pipeline."""
+        close = pipeline._close_prev_procs
+
+        def close_prev_procs() -> None:
+            if getattr(pipeline.proc, "returncode", None) == -signal.SIGINT:
+                self.interrupt(since)
+            close()
+
+        pipeline._close_prev_procs = close_prev_procs
+
+
+THREAD_PROCS = ThreadProcs()
+
+
+def install_thread_procs(in_stage: Callable[[], bool]) -> None:
+    """Have ``THREAD_PROCS`` see the pipelines that a stage's thread starts
+    (``in_stage()`` is true in that thread) and watch the foreground ones of the
+    main thread."""
+    original = xonsh_jobs.add_job
+    if getattr(original, "xoxo_wrapped", False):
+        return
+
+    @functools.wraps(original)
+    def add_job(info: Any) -> Any:
+        pipeline = info.get("pipeline")
+        if pipeline is not None:
+            if in_stage():
+                THREAD_PROCS.add(pipeline)
+            elif THREAD_PROCS.since is not None and not info.get("bg"):
+                THREAD_PROCS.watch(pipeline, THREAD_PROCS.since)
+        return original(info)
+
+    add_job.xoxo_wrapped = True  # type: ignore[attr-defined]
+    xonsh_jobs.add_job = add_job

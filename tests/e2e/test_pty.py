@@ -388,3 +388,68 @@ def test_commands_and_exit_have_echo_on(tmp_path: Path) -> None:
     assert at_exit, "ECHO is off after the shell left"
     assert re.search(r"(?<![-\w])echo(?![\w])", shown), shown
     assert not re.search(r"-echo(?![\w])", shown), shown
+
+
+def _read_for(fd: int, seconds: float) -> bytes:
+    """What the terminal shows within ``seconds``."""
+    shown, end = b"", time.monotonic() + seconds
+    while time.monotonic() < end:
+        if select.select([fd], [], [], 0.05)[0]:
+            try:
+                data = os.read(fd, 65536)
+            except OSError:
+                break
+            shown += data
+            if b"\x1b[6n" in data:
+                os.write(fd, b"\x1b[1;1R")
+    return shown
+
+
+@pytest.mark.parametrize("stage", ["group", "alias"])
+def test_ctrl_c_ends_the_commands_a_thread_stage_started(
+    tmp_path: Path, stage: str
+) -> None:
+    """R2: the stage's commands run in xoxo's process group, not the pipeline's, so
+    the terminal's ^C does not reach them: the backend sends them SIGINT."""
+    import subprocess
+
+    state, env = _pty_env(tmp_path)
+    marker = f"sleep 30.{5 if stage == 'group' else 6}"
+    rc = Path(env["XDG_CONFIG_HOME"]) / "xoxo" / "rc.xo"
+    rc.write_text(
+        f"def f():\n    $ {marker}\n    $ echo no\naliases['f'] = f\n"
+        if stage == "alias"
+        else ""
+    )
+    line = b"f | cat\r" if stage == "alias" else f"({marker}; echo no) | cat\r".encode()
+    pid, fd = spawn_on_a_pty(state, env)
+    try:
+        _drive(fd, [b"echo ready\r"])
+        os.write(fd, line)
+        echoed = b""
+        for _ in range(20):  # up to 5 s for the stage's command to start
+            echoed += _read_for(fd, 0.25)
+            running = subprocess.run(
+                ["pgrep", "-fx", marker], capture_output=True
+            ).stdout
+            if running.strip():
+                break
+        assert running.strip(), (
+            f"the stage's command did not start: {ANSI.sub(b'', echoed)!r}"
+        )
+        os.write(fd, b"\x03")
+        t0 = time.monotonic()
+        shown = b""
+        while not _at_prompt(shown) and time.monotonic() - t0 < 2:
+            shown += _read_for(fd, 0.1)
+        assert _at_prompt(shown), ANSI.sub(b"", shown)
+        left = subprocess.run(["pgrep", "-fx", marker], capture_output=True).stdout
+        assert not left.strip(), left
+        shown += _read_for(fd, 1.0)
+        assert b"no\r\n" not in shown
+    finally:
+        subprocess.run(["pkill", "-fx", marker])
+        with contextlib.suppress(ProcessLookupError, ChildProcessError):
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+        os.close(fd)
