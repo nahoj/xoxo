@@ -16,6 +16,11 @@ O.check(O.run([O.cmd(['b'])]))
 #=
 O.check(O.run([O.stage(lambda: O.check(O.run([O.cmd(['a'])])), lambda: O.run([O.cmd(['b'])]), shown='( … )'), O.cmd(['c'])], joins=('|',)))
 
+# a stage's lists but the last are checked as a group's: not in a tested or used pipeline
+r = ![(a; b) | c]
+#=
+r = O.result(lambda: O.run([O.stage(lambda: O.run([O.cmd(['a'])]), lambda: O.run([O.cmd(['b'])]), shown='( … )'), O.cmd(['c'])], joins=('|',)))
+
 # `&` ends a statement as `;` does (T36.9)
 sleep 1 & echo b
 #=
@@ -144,6 +149,14 @@ echo a; echo b
 echo a && (false; echo not-reached)
 #> a
 #? 1
+
+(false; echo in) | cat && echo t
+#> in
+#> t
+
+@ r = ![(echo a; false; echo b) | cat]
+#> a
+#> b
 
 @ x = "hi" |$ (cat; echo z) |> .split()
 @ print(x)

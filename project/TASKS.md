@@ -190,7 +190,7 @@ In the order of priority. T41 comes before T42 (the new builtins land in the pac
 
 ### Review fixes (T38–T48)
 
-- [ ] R1 A group stage's lists are checked as a group's
+- [x] R1 A group stage's lists are checked as a group's
   - What: `lower_u._stage` checks every list but the last whatever the statement does, so a stage of a tested or used pipeline still raises: `r = ![(echo a; false; echo b) | cat]` prints the `false: exit status 1` error and skips `b`, while `r = ![(echo a; false; echo b)]` runs `b` silently. The language reference (Failure of a command) says a group's lists "are checked as the statement that holds the group is", and Subshells says a stage's list fails it "as in a group". Pass the pipeline's `checked` down to `_stage` (from `_pipeline`/`feed` through `_pipeline_args` and `_cmd`), as `_subshell` takes it: checked, the lists but the last get `O.check`; not checked, none do. The last list only sets the status, as now. In the reference's Subshells paragraph, say it in those words ("its lists but the last are checked as a group's").
   - Where: `src/xoxo/compiler/lower_u.py`, `docs/language_reference.md` (Subshells).
   - Done: `tests/cases/chains.xo` rows: `r = ![(echo a; false; echo b) | cat]` prints `a`, `b` and no error; `(false; echo in) | cat && echo t` prints `in`, `t` (the operand is tested, as the reference's `(false; echo in) || echo x`); the existing `(a; b) | c` golden is unchanged, and a golden for `r = ![(a; b) | c]` shows no `O.check` in the stage.

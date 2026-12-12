@@ -142,7 +142,7 @@ class ULowering:
     def _start(
         self, pipeline: UPipeline, capture: str, span: Span, *, announce: bool = False
     ) -> ast.Call:
-        cmds, keywords = self._pipeline_args(pipeline, capture)
+        cmds, keywords = self._pipeline_args(pipeline, capture, checked=False)
         if announce:  # `p &`: the interactive shell says when it ends
             keywords.append(ast.keyword("announce", ast.Constant(True)))
         return self.at(call(abi.START, [cmds], keywords), span)
@@ -215,12 +215,12 @@ class ULowering:
         name = abi.SUBSHELL if group.subshell else abi.BLOCK
         return self.at(call(name, thunks, keywords), group.span)
 
-    def _stage(self, group: Group) -> ast.Call:
+    def _stage(self, group: Group, *, checked: bool) -> ast.Call:
         """`( A ; B ) | c` as `O.stage(lambda: A, lambda: B, shown=…, redirects=[…])`
         among the commands: a command that runs the group as a function alias stage
-        does (decision 203). The lists but the last are checked: the pipeline tests
-        the last one."""
-        thunks = self._thunks(group.body, "a group", checked=False, leading=True)
+        does (decision 203). As in a group, the lists but the last are checked when the
+        statement that holds the pipeline is checked; the pipeline tests the last."""
+        thunks = self._thunks(group.body, "a group", checked=False, leading=checked)
         shown = "( … )" if group.subshell else "{ … }"
         keywords = [ast.keyword("shown", ast.Constant(shown))]
         if group.redirects:
@@ -271,7 +271,11 @@ class ULowering:
                 bang=pipeline.bang,
             )
             return self._text(run, pipeline) if capture else run
-        cmds, keywords = self._pipeline_args(pipeline, "out" if capture else "")
+        cmds, keywords = self._pipeline_args(
+            pipeline,
+            "out" if capture else "",
+            checked=self._chain_checked and not pipeline.bang,
+        )
         feed = self.at(call(abi.FEED, [value, cmds], keywords), pipeline.span)
         return self._text(feed, pipeline) if capture else feed
 
@@ -290,15 +294,25 @@ class ULowering:
             return self._subshell(
                 group, checked=checked, capture=capture, stdin=stdin, bang=pipeline.bang
             )
-        cmds, keywords = self._pipeline_args(pipeline, capture, stdin)
+        cmds, keywords = self._pipeline_args(
+            pipeline, capture, stdin, checked=checked and not pipeline.bang
+        )
         return self.at(call(abi.RUN, [cmds], keywords), pipeline.span)
 
     def _pipeline_args(
-        self, pipeline: UPipeline, capture: str, stdin: ast.expr | None = None
+        self,
+        pipeline: UPipeline,
+        capture: str,
+        stdin: ast.expr | None = None,
+        *,
+        checked: bool,
     ) -> tuple[ast.List, list[ast.keyword]]:
         """The command list and the keywords (`joins`, `capture`, `stdin`, `bang`) of
         a run."""
-        cmds = ast.List(elts=[self._cmd(c) for c in pipeline.elements], ctx=ast.Load())
+        cmds = ast.List(
+            elts=[self._cmd(c, checked=checked) for c in pipeline.elements],
+            ctx=ast.Load(),
+        )
         keywords: list[ast.keyword] = []
         if pipeline.joins:
             joins = ast.Tuple(
@@ -317,7 +331,7 @@ class ULowering:
         """`(cmds, joins)` of a string alias's pipeline: the commands of
         `O.run` and its joins, with the name ``abi.ALIAS_ARGS`` (a list of words, which
         ``O.cmd`` flattens) ending the last command's words when ``append``."""
-        cmds, keywords = self._pipeline_args(pipeline, "")
+        cmds, keywords = self._pipeline_args(pipeline, "", checked=True)
         if append:
             last = cmds.elts[-1]
             assert isinstance(last, ast.Call)
@@ -340,11 +354,11 @@ class ULowering:
         thunks = self._thunks(lists, "an alias", checked=True)
         return call(abi.BLOCK, thunks, [])
 
-    def _cmd(self, command: UCommand | Group | UTest) -> ast.Call:
+    def _cmd(self, command: UCommand | Group | UTest, *, checked: bool) -> ast.Call:
         if isinstance(command, UTest):
             return self._test(command)
         if isinstance(command, Group):
-            return self._stage(command)
+            return self._stage(command, checked=checked)
         assert isinstance(command, UCommand)
         words = ast.List(elts=[self._word(w) for w in command.words], ctx=ast.Load())
         if command is self._args_target:
