@@ -6,7 +6,9 @@
 
 `xoxo-lsp` is installed with xoxo itself ([installation](../README.md#xoxo-itself)), check with:
 
-    xoxo-lsp --version
+```shell
+xoxo-lsp --version
+```
 
 See `./editors/` for instructions to configure xoxo as a language and `xoxo-lsp` in various editors.
 
@@ -27,9 +29,11 @@ The server speaks stdio only; clients usually add `--stdio`, which is accepted.
 
 For this file:
 
-    for f in os.listdir("."):
-        $ ls -la @(f) | grep py   # `ls` and `grep` commands, `@(` a macro, `|` an operator
-    echo (a                       # a diagnostic at once: `(` inside a word, with the hint
+```xoxo
+for f in os.listdir("."):
+    $ ls -la @(f) | grep py   # `ls` and `grep` commands, `@(` a macro, `|` an operator
+echo (a                       # a diagnostic at once: `(` inside a word, with the hint
+```
 
 typing `ls -` completes to the options of `ls` (carapace), and `os.pa` to `os.path`.
 

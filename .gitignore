@@ -6,3 +6,4 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .venv-py313/
+_site/

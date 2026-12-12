@@ -30,9 +30,11 @@ In Unix-shell code, a basic command is a ***list*** (`L`) of words. A **word** i
 
 A `NameError` from such a word says that `'@name'` is the literal word.
 
-    echo @user@host           # error: bare text after the name
-    git add @files           # the list `files`, one argument per element
-    curl -d @f(1)"x"          # the value of `f(1)`, then `x`
+```xoxo
+echo @user@host           # error: bare text after the name
+git add @files           # the list `files`, one argument per element
+curl -d @f(1)"x"          # the value of `f(1)`, then `x`
+```
 
 `(` inside a word is an error, except in `$(`, `@(`, in a glob class (below), in glob qualifiers (Expansion, step 5), and in the first word of a statement, which it makes P.
 
@@ -53,11 +55,13 @@ A glob in command position is an error. `#` at the start of a word begins a comm
 
 `$NAME` is never split. A variable holding a command with arguments (`EDITOR="code -w"`) is used as `@(shlex.split($EDITOR)) file`.
 
-    echo foo\ bar \* \$HOME      # prints foo bar * $HOME
-    echo ${HOME}x ${NOPE:-d}  # the value then x; d
-    echo ~/src --prefix=~/x   # the home directory twice
-    echo {a,b}{1,2} f{,.bak}  # prints a1 a2 b1 b2 f f.bak
-    echo $((1 + 2))           # error, hint: write arithmetic as `@(…)`
+```xoxo
+echo foo\ bar \* \$HOME      # prints foo bar * $HOME
+echo ${HOME}x ${NOPE:-d}  # the value then x; d
+echo ~/src --prefix=~/x   # the home directory twice
+echo {a,b}{1,2} f{,.bak}  # prints a1 a2 b1 b2 f f.bak
+echo $((1 + 2))           # error, hint: write arithmetic as `@(…)`
+```
 
 ## Strings
 
@@ -72,10 +76,12 @@ One-quote strings may also span lines. Single quotes stay literal as in bash bec
 
 Inside `$(…)` and `@(…)` within double quotes, scanning starts afresh, so quotes nest: `"$(git log -1 --format="%h")"`.
 
-    echo 'a $HOME' "a $HOME" "a\d" "a\$HOME"    # prints a $HOME, a /home/me, a\d, a$HOME
-    grep -E "\d+|\bfoo" f                       # the program gets \d+|\bfoo as typed
-    cat <<< """two
-    lines"""
+```xoxo
+echo 'a $HOME' "a $HOME" "a\d" "a\$HOME"    # prints a $HOME, a /home/me, a\d, a$HOME
+grep -E "\d+|\bfoo" f                       # the program gets \d+|\bfoo as typed
+cat <<< """two
+lines"""
+```
 
 For C escapes or Python string semantics (f-strings), use `@("…\n")` or `@(f"…")`. A string prefix glued to a quote at the start of a word (`echo f"x"`, `echo p"x"`) is an error: the hint gives both readings: ``use `@(f"…")` for a Python string`` (``use `@(p"…")` for a path`` for a p prefix, ``start the line with `@ ` for a path`` when the p-string starts the line: `@ p"~/a" / "b" |> print`), or the text, by quoting the letters (`'f'"x"`).
 
@@ -116,8 +122,10 @@ Brace expansion follows bash, as the `bracex` library implements it. An unquoted
 
 Each word that brace expansion gives then goes through steps 2–5 on its own: `~` starts a word again (`{~,/tmp}/x`), and only the words that hold a glob are globbed. In a word without braces each glob needs a match, an `@(list)` alternative included. In a word with a brace expansion a glob with no match is dropped (`*.{py,md}` with `a.py` and no `.md` file gives `a.py`), and the word is an error only when none of its globs matches (`*.{zz,yy}`: "no match for '*.zz', '*.yy'"; a quoted or glob-free alternative does not count). With `config.failglob = False`, a glob with no match is passed as typed, as in bash and Xonsh (`*.{py,md}` gives `a.py *.md`, in the order of the alternatives). A brace expansion is an error in command position (as a glob) and as a redirection target (a target is one word); in the value of `NAME=value` before a command it is literal, as in bash.
 
-    echo {5..1} {01..03} {1..10..4} {a..e}     # 5 4 3 2 1, 01 02 03, 1 5 9, a b c d e
-    echo {x{a,b}} \{a,b                        # {xa} {xb}, then {a,b}
-    echo @(names).txt                          # names = ["a", "b"]: a.txt b.txt
-    echo *.{py,zz}                             # only the .py files: the `*.zz` is dropped
-    ls *.{zz,yy}                               # error: no match for '*.zz', '*.yy'
+```xoxo
+echo {5..1} {01..03} {1..10..4} {a..e}     # 5 4 3 2 1, 01 02 03, 1 5 9, a b c d e
+echo {x{a,b}} \{a,b                        # {xa} {xb}, then {a,b}
+echo @(names).txt                          # names = ["a", "b"]: a.txt b.txt
+echo *.{py,zz}                             # only the .py files: the `*.zz` is dropped
+ls *.{zz,yy}                               # error: no match for '*.zz', '*.yy'
+```

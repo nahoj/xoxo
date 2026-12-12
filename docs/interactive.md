@@ -8,13 +8,17 @@ What the prompt does. The keys are in [keys.md](keys.md), the settings in [confi
 
 The default prompt is `xoxo$ `. `config.prompt` is a string, or a function that returns text (ANSI escapes allowed); commands the function runs do not change `$?`. Keys typed while the prompt is computed are not echoed; the next prompt reads them.
 
-    from xoxo.config import config
-    config.prompt = lambda: $(starship prompt --status=@($?.returncode))
-    config.prompt = "> "      # a fixed prompt
+```xoxo
+from xoxo.config import config
+config.prompt = lambda: $(starship prompt --status=@($?.returncode))
+config.prompt = "> "      # a fixed prompt
+```
 
 `config.right_prompt` is the same for the right of the first line (empty by default); it disappears when the input reaches it. With Starship:
 
-    config.right_prompt = lambda: $(starship prompt --right --status=@($?.returncode))
+```xoxo
+config.right_prompt = lambda: $(starship prompt --right --status=@($?.returncode))
+```
 
 ### The rc file
 
@@ -28,20 +32,24 @@ At the prompt, an input that is only `$NAME` or `@name` (a comment allowed) show
 
 Shift+Enter needs the same terminal support as in Xonsh: see its [keyboard shortcuts](https://xon.sh/keyboard_shortcuts.html).
 
-    for f in files:⏎
-        $ wc -l @(f)⏎⏎
+```xoxo
+for f in files:⏎
+    $ wc -l @(f)⏎⏎
 
-    ls |⏎                     # unfinished: a new line, not a run
-    wc -l⏎                    # whole: it runs `ls | wc -l`
-    echo a b⏎                 # with the cursor after `echo`: it still runs the whole line
-    x = [1,⏎                  # an open bracket: a new line
-    2]⏎
+ls |⏎                     # unfinished: a new line, not a run
+wc -l⏎                    # whole: it runs `ls | wc -l`
+echo a b⏎                 # with the cursor after `echo`: it still runs the whole line
+x = [1,⏎                  # an open bracket: a new line
+2]⏎
+```
 
 After a line that ends with an opener (`$(`, `@(`, `![`, `!(`, `${ `, `(`, `[`, `{`), the next line is indented four more than that line, one step however many openers end it. A `)`, `]` or `}` typed on a line of blanks goes back to the line of the opener it closes. Xonsh keeps the line's indentation there and leaves the closer where it is typed.
 
-    echo @(⏎
-        2 + 2⏎
-    )⏎                        # prints 4: the `)` went back to column 0 when typed
+```xoxo
+echo @(⏎
+    2 + 2⏎
+)⏎                        # prints 4: the `)` went back to column 0 when typed
+```
 
 A line wider than the screen wraps to column 0; the lines after a newline start under the prompt's end (as in Xonsh).
 
@@ -55,23 +63,29 @@ History is prompt_toolkit's own: a file at `$XDG_STATE_HOME/xoxo/history` (`~/.l
 
 An input that starts with a space or a tab runs as without it and is not stored in xoxo's history (bash's `HISTCONTROL=ignorespace`). A block typed after the space keeps its shape: the indentation common to its lines is dropped. The input is still given to the events below as typed, as Xonsh does; atuin itself skips it.
 
-    ␣echo secret              # runs, prints secret, and is not in the history file
+```xoxo
+␣echo secret              # runs, prints secret, and is not in the history file
+```
 
 ### The grey suggestion and Up
 
 The most recent entry that starts with what you typed shows in grey. Right takes it all, Alt+Right or Ctrl+Right one word. Up and Down with text typed walk the entries that start with it.
 
-    git status -sb⏎
-    gi                        # grey after the cursor: `t status -sb`; Right takes it
+```xoxo
+git status -sb⏎
+gi                        # grey after the cursor: `t status -sb`; Right takes it
+```
 
 ### atuin
 
 xoxo has no atuin code. It fires Xonsh's `on_precommand`, `on_postcommand` and `on_ptk_create` events (see Hooks), which is all atuin's own Xonsh script needs. Put these lines in the rc file:
 
-    import shutil
-    from xonsh.built_ins import XSH
-    if shutil.which("atuin"):
-        XSH.builtins.execx($(atuin init Xonsh --disable-up-arrow))
+```xoxo
+import shutil
+from xonsh.built_ins import XSH
+if shutil.which("atuin"):
+    XSH.builtins.execx($(atuin init Xonsh --disable-up-arrow))
+```
 
 Every input then goes to atuin with its status and duration, and ^R is atuin's search. `--disable-up-arrow` keeps Up as xoxo's prefix walk; without it atuin takes Up. Startup costs what these lines and atuin's script run: `atuin init`, `atuin uuid` and a background `prepare-search-index`, about 90 ms in all (M18 review). Other tools' Xonsh scripts that use only these three events may work the same way.
 
@@ -79,17 +93,21 @@ Every input then goes to atuin with its status and duration, and ^R is atuin's s
 
 `mise activate xonsh` needs events xoxo does not fire (`on_pre_prompt`; `on_chdir` for `cd`). `xoxo/data/mise.xo` is its translation: it runs `mise hook-env` once and after each input (a `config.after_command` hook), and defines the `mise` alias so that `mise shell` and `mise deactivate` change the session. In the rc file:
 
-    import importlib.resources, shutil
-    if shutil.which("mise"):
-        $ source @(importlib.resources.files("xoxo") / "data" / "mise.xo")
+```xoxo
+import importlib.resources, shutil
+if shutil.which("mise"):
+    $ source @(importlib.resources.files("xoxo") / "data" / "mise.xo")
+```
 
 ### Hooks
 
 `config.before_command` and `config.after_command` are lists of functions called around each input the prompt runs (not scripts, `-c` or the rc file). A hook that raises prints one line; `$?` is not changed by hooks.
 
-    from xoxo.config import config
-    config.before_command.append(lambda text: print("before:", text.strip()))
-    config.after_command.append(lambda text, status, seconds: print(f"{seconds:.1f}s"))
+```xoxo
+from xoxo.config import config
+config.before_command.append(lambda text: print("before:", text.strip()))
+config.after_command.append(lambda text, status, seconds: print(f"{seconds:.1f}s"))
+```
 
 With these in the rc file, `echo hi` prints `before: echo hi`, `hi`, then `0.0s`.
 
@@ -101,10 +119,12 @@ The prompt also fires three of Xonsh's events: `on_precommand` (`cmd`, the input
 
 Command names, paths (also after `--opt=`), `$VARIABLES`, `~user`, capture flags, and Python names and attributes of what you defined or imported. Arguments of commands come from [carapace](https://carapace.sh) when it is installed. A prefix with no uppercase letter also matches other cases (`myfile` finds `MYFILE.md`, after the exact matches); one with an uppercase letter matches exactly. When a completion has nothing to offer, the bottom line says why until the next key.
 
-    ls ~/.con⇥                # ~/.config/
-    echo $HO⇥                 # $HOME
-    @ os.pa⇥                  # os.path (after `import os`)
-    myfile⇥                   # MYFILE.md, when no `myfile` file exists
+```xoxo
+ls ~/.con⇥                # ~/.config/
+echo $HO⇥                 # $HOME
+@ os.pa⇥                  # os.path (after `import os`)
+myfile⇥                   # MYFILE.md, when no `myfile` file exists
+```
 
 In a brace word, Tab completes the alternative under the cursor: `ls src/{co⇥` lists `common/` and `compiler/`, `cp src/{main.py,ut⇥` the names that start with `ut`, and only that alternative is written (a file gets no space: the brace is still open; a name with a comma is quoted). After a closed group (`ls {a,b}/fo⇥`) there is nothing to offer and the bottom line says "paths: not completed after a closed `{…}`".
 
@@ -139,10 +159,12 @@ The position comes from the text before the cursor, with no guessing and nothing
 
 After a call, a subscript or a literal (`Path(p).re`, `rows[0].pa`, `$(ls).split()[0].st`) the attributes come from [jedi](https://github.com/davidhalter/jedi). It reads the source and the declared types of what you defined or imported and never runs your objects. It loads after the first prompt, in a thread, and keeps its cache in `$XDG_CACHE_HOME/xoxo/jedi`. `config.jedi = False` turns it off.
 
-    from pathlib import Path
-    Path("a").with_⇥          # with_name, with_stem, with_suffix, …
-    rows = $(ls).split()
-    rows[0].upp⇥              # upper
+```xoxo
+from pathlib import Path
+Path("a").with_⇥          # with_name, with_stem, with_suffix, …
+rows = $(ls).split()
+rows[0].upp⇥              # upper
+```
 
 ## Display
 
@@ -150,30 +172,36 @@ After a call, a subscript or a literal (`Path(p).re`, `rows[0].pa`, `$(ls).split
 
 The line is colored as you type, by what it is: Unix command, word, string, variable, Python keyword, name, number, operators. A command name that is not an alias, a builtin or a program on `$PATH` is red once the shell has its list of commands (a second or so after start); names with `/`, quotes, `$` or globs are not checked. `config.highlight` and `config.style` change it ([config.md](config.md)).
 
-    echo "a $HOME" | wc -l     # command `echo`, string, variable, pipe, command `wc`
-    x = [n for n in range(3)]  # Python: names, keywords, numbers
-    gti status                 # `gti` is red: no such command
-    config.highlight = False   # in the rc file: plain text
+```xoxo
+echo "a $HOME" | wc -l     # command `echo`, string, variable, pipe, command `wc`
+x = [n for n in range(3)]  # Python: names, keywords, numbers
+gti status                 # `gti` is red: no such command
+config.highlight = False   # in the rc file: plain text
+```
 
 ### Values
 
 A value shown at the prompt is Python syntax, laid out to the terminal's width: on one line when it fits, else a container one item per line. Nothing is cut. Colors when the output is a terminal (`NO_COLOR` is honoured). Rich does it, loaded at the first value.
 
-    @ {"name": "xoxo", "deps": ["xonsh", "prompt_toolkit", "jedi"]}   # at 50 columns:
-    {
-        'name': 'xoxo',
-        'deps': ['xonsh', 'prompt_toolkit', 'jedi']
-    }
-    @ {"a": 1}                       # fits: one line, as `repr`
-    {'a': 1}
+```xoxosession
+$ @ {"name": "xoxo", "deps": ["xonsh", "prompt_toolkit", "jedi"]}   # at 50 columns:
+{
+    'name': 'xoxo',
+    'deps': ['xonsh', 'prompt_toolkit', 'jedi']
+}
+$ @ {"a": 1}                       # fits: one line, as `repr`
+{'a': 1}
+```
 
 A list or tuple of at least two dicts with `str` keys and scalar values is a table with a header (the keys in first-seen order; a missing key is an empty cell). So is one of lists or tuples of the same length (at least 2) of scalars, with no header. A cell is the `str` itself or the `repr`; numbers are right-aligned.
 
-    @ [{"n": "a", "size": 3}, {"n": "bb", "size": 10}]
-     n    size
-    ─────────────
-     a       3
-     bb     10
+```xoxosession
+$ @ [{"n": "a", "size": 3}, {"n": "bb", "size": 10}]
+ n    size
+─────────────
+ a       3
+ bb     10
+```
 
 Anything else (rows of unequal lengths, a dict among ints, a single row) has the layout above. A `Result` stays `<returncode=0>`. `config.pretty = False` is Python's `repr`. Scripts display nothing.
 
@@ -183,13 +211,15 @@ Anything else (rows of unequal lengths, a dict among ints, a single row) has the
 
 `cmd &` prints `[1] PID` and, before a later prompt, `[1]+  Done  cmd`. ^Z stops the foreground job. `jobs`, `fg` and `bg` print bash's lines and take `%N`, `%+`, `%-`. `fg` returns the job's status; ^D with stopped jobs warns once.
 
-    sleep 30 &
-    [1] 2206716
-    jobs
-    [1]+  Running                 sleep 30 &
-    fg %1
-    sleep 30
+```xoxosession
+$ sleep 30 &
+[1] 2206716
+$ jobs
+[1]+  Running                 sleep 30 &
+$ fg %1
+sleep 30
 
-    sleep 30⏎
-    ^Z                        # stops it, the prompt comes back
-    bg %1                     # it runs in the background
+$ sleep 30⏎
+^Z                          # stops it, the prompt comes back
+$ bg %1                     # it runs in the background
+```

@@ -2,12 +2,14 @@
 
 The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`) before the first prompt. It is xoxo syntax in your namespace: what it defines is there at the prompt. Settings are attributes of `config`. [examples/rc.xo](../src/xoxo/data/rc.xo) is a commented rc file with all of them: the first interactive shell that finds no rc file creates it from this one (`--no-rc` creates none).
 
-    from pathlib import Path
-    from xoxo.config import config
+```xoxo
+from pathlib import Path
+from xoxo.config import config
 
-    config.prompt = "> "
-    config.history_path = Path("~/.xoxo_history").expanduser()
-    config.highlight = True
+config.prompt = "> "
+config.history_path = Path("~/.xoxo_history").expanduser()
+config.highlight = True
+```
 
 ## Settings
 
@@ -33,24 +35,30 @@ The interactive shell runs `$XDG_CONFIG_HOME/xoxo/rc.xo` (`~/.config/xoxo/rc.xo`
 
 In an rc file:
 
-    from pathlib import Path
-    config.prompt = lambda: f"{Path.cwd().name} $ "      # a function: called for each prompt
-    config.completion_timeout = 5.0       # a slow carapace completer gets 5 seconds
-    config.carapace = False               # paths only after a command's name
-    config.before_command.append(lambda text: print("run:", text.strip()))
-    config.dotglob = True                 # `echo *` lists .gitignore too
+```xoxo
+from pathlib import Path
+config.prompt = lambda: f"{Path.cwd().name} $ "      # a function: called for each prompt
+config.completion_timeout = 5.0       # a slow carapace completer gets 5 seconds
+config.carapace = False               # paths only after a command's name
+config.before_command.append(lambda text: print("run:", text.strip()))
+config.dotglob = True                 # `echo *` lists .gitignore too
+```
 
 The `bool` fields can be read and set with the builtin [`shopt`](builtin_unix_commands.md#shopt).
 
-    shopt -s dotglob
-    shopt dotglob             # prints the name padded to 15 columns, a tab and "on" (or "off", with status 1)
-    config.failglob = False   # the same as shopt -u failglob
+```xoxo
+shopt -s dotglob
+shopt dotglob             # prints the name padded to 15 columns, a tab and "on" (or "off", with status 1)
+config.failglob = False   # the same as shopt -u failglob
+```
 
 ### Style classes
 
 `config.style` overrides the default colors (ANSI color names, no backgrounds) of these classes: `u.command`, `u.command.unknown`, `u.word`, `u.string`, `u.escape`, `u.variable`, `u.operator`, `u.redirect`, `u.assign`, `p.keyword`, `p.builtin`, `p.number`, `p.string`, `p.operator`, `p.name`, `p.variable`, `sigil`, `form`, `pipe`, `comment` and `error`. A mode alone (`xoxo.u`, `xoxo.p`) tints all of its classes.
 
-    config.style = {"u.command": "bold ansiblue", "comment": "italic ansibrightblack"}
+```xoxo
+config.style = {"u.command": "bold ansiblue", "comment": "italic ansibrightblack"}
+```
 
 `u.command.unknown` is a command name that does not exist (red by default; it takes `u.command`'s style under its own); `config.style = {"u.command.unknown": ""}` turns it off.
 
@@ -58,8 +66,10 @@ The `bool` fields can be read and set with the builtin [`shopt`](builtin_unix_co
 
 `config.prompt_toolkit` is passed to `PromptSession` over xoxo's own options. `key_bindings` are added to xoxo's, after them, so yours win on the same key. The equivalent of Xonsh's `$COMPLETIONS_DISPLAY = "readline"` is:
 
-    from prompt_toolkit.shortcuts import CompleteStyle
-    config.prompt_toolkit = {"complete_style": CompleteStyle.READLINE_LIKE}
+```xoxo
+from prompt_toolkit.shortcuts import CompleteStyle
+config.prompt_toolkit = {"complete_style": CompleteStyle.READLINE_LIKE}
+```
 
 `MULTI_COLUMN` is Xonsh's `multi`; the default `COLUMN` is a menu under the cursor. Other examples: `{"mouse_support": True}`, `{"wrap_lines": False}`, `{"prompt_continuation": "... "}` (a prefix for every line after the first, the wrapped parts too).
 
@@ -67,11 +77,13 @@ The `bool` fields can be read and set with the builtin [`shopt`](builtin_unix_co
 
 The rc file is the place for them. Aliases are Xonsh's mapping, and a string alias is xoxo text compiled when it is set. bash's `alias` and `unalias` work too, so a file of bash aliases is read with `source-xoxo aliases.sh`. A function can be an alias too (`aliases["mkcd"] = mkcd`); [Aliases](language/tour.md#aliases) says how each kind runs.
 
-    $EDITOR = "micro"
-    aliases["ll"] = "ls -la"
-    alias gs='git status -sb'
-    alias up='cd .. && ls'
-    source-bash ~/.profile.d/something.sh
+```xoxo
+$EDITOR = "micro"
+aliases["ll"] = "ls -la"
+alias gs='git status -sb'
+alias up='cd .. && ls'
+source-bash ~/.profile.d/something.sh
+```
 
 `source FILE` runs a file in the session, in xoxo, Xonsh, bash, zsh or sh by its extension or `#!` line ([`source` doc](./builtin_unix_commands.md#source)). For a virtualenv, `source-bash .venv/bin/activate` (that file has neither, so `source` takes it for xoxo), or `source .venv/bin/activate.xsh` when it has one (it also gives `deactivate`).
 
@@ -79,6 +91,8 @@ The rc file is the place for them. Aliases are Xonsh's mapping, and a string ali
 
 Imports come from xoxo's own environment. Install libraries with it:
 
-    uv tool install --managed-python --with requests --with rich .
+```shell
+uv tool install --managed-python --with requests --with rich .
+```
 
 or list them, one per line, in `~/.config/xoxo/requirements.txt` and run `uv tool install --managed-python --with-requirements ~/.config/xoxo/requirements.txt .`. After editing the file, run the same command again: uv keeps the list it installed, not the file's path. With pipx: `pipx inject xoxo requests rich`. `Result.parse()` needs `jc` (the extra `jc` of the package: `--with jc`).

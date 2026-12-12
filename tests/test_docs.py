@@ -18,10 +18,8 @@ ROOT = Path(__file__).resolve().parent.parent
 COMMAND = "uv run python tools/gen_docs.py"
 
 
-def _load_generator() -> ModuleType:
-    spec = importlib.util.spec_from_file_location(
-        "gen_docs", ROOT / "tools" / "gen_docs.py"
-    )
+def _load_tool(name: str) -> ModuleType:
+    spec = importlib.util.spec_from_file_location(name, ROOT / "tools" / f"{name}.py")
     assert spec is not None
     assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -29,7 +27,8 @@ def _load_generator() -> ModuleType:
     return module
 
 
-gen = _load_generator()
+gen = _load_tool("gen_docs")
+site = _load_tool("build_site")
 
 
 def test_the_toml_is_sound() -> None:
@@ -134,15 +133,6 @@ def _prose(path: Path) -> list[str]:
     return lines
 
 
-def _slug(heading: str) -> str:
-    """GitHub's anchor for a heading: lower case, punctuation dropped, spaces to hyphens."""
-    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading)  # a link keeps its text
-    text = text.replace("`", "").replace("*", "")
-    text = re.sub(r"<[^>]+>", "", text).strip().lower()
-    text = re.sub(r"[^\w\- ]", "", text)
-    return text.replace(" ", "-")
-
-
 def anchors(path: Path) -> set[str]:
     seen: dict[str, int] = {}
     found: set[str] = set()
@@ -150,7 +140,7 @@ def anchors(path: Path) -> set[str]:
         m = _HEADING.match(line)
         if not m:
             continue
-        slug = _slug(m.group(2))
+        slug = site.slug(m.group(2))
         n = seen.get(slug, 0)
         seen[slug] = n + 1
         found.add(slug if n == 0 else f"{slug}-{n}")
@@ -197,7 +187,7 @@ def test_relative_links_resolve(path: Path) -> None:
     ],
 )
 def test_slug_follows_github(heading: str, slug: str) -> None:
-    assert _slug(heading) == slug
+    assert site.slug(heading) == slug
 
 
 def test_link_check_finds_dangling_links(tmp_path: Path) -> None:
@@ -236,3 +226,24 @@ def test_keywords_paragraph_is_the_statement_keywords() -> None:
     listed = paragraph.split("`False`", 1)[1].split("`yield`", 1)[0]
     words = {"False", "yield"} | set(re.findall(r"`(\w+)`", listed))
     assert words == STATEMENT_KEYWORDS
+
+
+def test_site_builds(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    site.build(tmp_path)
+    assert capsys.readouterr().err == ""  # no unknown language
+    page = (tmp_path / "language" / "tour.html").read_text(encoding="utf-8")
+    assert 'href="reference.html#model"' in page
+    assert '<span class="x-u-command">ls</span>' in page
+
+
+def test_session_marks_typed_lines() -> None:
+    out = site.session_html("$ for f in fs:\n      $ ls\nout\n  not typed\n")
+    lines = out.splitlines()
+    assert lines[0].startswith(
+        '<span class="gp">$</span> <span class="x-p-keyword">for'
+    )
+    assert '<span class="x-u-command">ls</span>' in lines[1]
+    assert lines[2:] == [
+        '<span class="go">out</span>',
+        '<span class="go">  not typed</span>',
+    ]

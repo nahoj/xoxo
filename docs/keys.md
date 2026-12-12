@@ -19,8 +19,10 @@ Every key xoxo binds or changes. The prompt is prompt_toolkit's, so its emacs ke
 
 For example:
 
-    ls |⏎                     # Enter: the input is not finished, so a new line
-    wc -l⏎                    # Enter: whole, it runs `ls | wc -l`
-    if a: x()⇧⏎               # Shift+Enter: a new line, whatever the input
-    else: y()⌥⏎               # Alt+Enter: runs both lines
-    git st⇥                   # Tab: completes (a menu when there are several)
+```xoxo
+ls |⏎                     # Enter: the input is not finished, so a new line
+wc -l⏎                    # Enter: whole, it runs `ls | wc -l`
+if a: x()⇧⏎               # Shift+Enter: a new line, whatever the input
+else: y()⌥⏎               # Alt+Enter: runs both lines
+git st⇥                   # Tab: completes (a menu when there are several)
+```

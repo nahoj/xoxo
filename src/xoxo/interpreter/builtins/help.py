@@ -151,16 +151,23 @@ def _page() -> str | None:
 
 def section_of(name: str) -> str | None:
     """The lines under the `###` heading whose backquoted names include ``name``, up to
-    the next heading, stripped; None when the page or the section is missing."""
+    the next heading, stripped; None when the page or the section is missing. A fenced
+    code block is shown indented by four, without its fences."""
     page = _page()
     if page is None:
         return None
     lines: list[str] | None = None
+    fenced = False
     for line in page.splitlines():
         if lines is not None:
-            if line.startswith("#"):
+            if line.startswith("```"):
+                fenced = not fenced
+            elif fenced:
+                lines.append(f"    {line}" if line else "")
+            elif line.startswith("#"):
                 break
-            lines.append(line)
+            else:
+                lines.append(line)
         elif line.startswith("### ") and name in re.findall(r"`([^`]+)`", line):
             lines = []
     if lines is None:

@@ -14,15 +14,19 @@ A known bash option that asks for what xoxo already does is accepted and does no
 
 Like [the bash builtin](https://www.gnu.org/software/bash/manual/html_node/Bash-Builtins.html#index-alias), with xoxo's reading of the text ([language reference](language/reference.md#aliases)): `alias NAME=TEXT…` is `aliases[NAME] = TEXT`, a string alias that is xoxo U text compiled at once. A bad text prints its error (named `<alias NAME>`), the other arguments are still defined, and the status is 1. `alias` and `alias -p` print every alias that is not a builtin, sorted, as `alias NAME='TEXT'` lines that `source-xoxo` reads back (a function alias is a comment line); `alias NAME…` prints those, and `alias: NAME: not found` (status 1) for the others. A name is any file name: not empty, no `/`. Other options are status 2. A trailing blank in the text makes the next word an alias too, as in bash.
 
-    alias ll='ls -la'         # defines it
-    alias ll                  # prints alias ll='ls -la'
-    alias nope                # alias: nope: not found, status 1
+```xoxo
+alias ll='ls -la'         # defines it
+alias ll                  # prints alias ll='ls -la'
+alias nope                # alias: nope: not found, status 1
+```
 
 ### `bg`
 
 xoxo's, replacing Xonsh's (https://xon.sh/aliases.html#bg): bash's line `[1]+ cmd &`; `%N`, `%+`, `%%`, `%-` are accepted.
 
-    bg %1                     # resumes the stopped job 1 in the background
+```xoxo
+bg %1                     # resumes the stopped job 1 in the background
+```
 
 ### `cd`
 
@@ -36,9 +40,11 @@ Wrapper around [the Xonsh builtin](https://xon.sh/aliases.html#cd).
 
 `$CDPATH`, `$AUTO_PUSHD` and the other settings are Xonsh's.
 
-    cd /tmp; cd /; cd -       # the last one prints /tmp
-    cd /nosuch                # an error, status 1
-    cd \src\me                # from /home/me/src/app: /home/me
+```xoxo
+cd /tmp; cd /; cd -       # the last one prints /tmp
+cd /nosuch                # an error, status 1
+cd \src\me                # from /home/me/src/app: /home/me
+```
 
 ### `command`
 
@@ -48,21 +54,27 @@ Like [the bash builtin](https://www.gnu.org/software/bash/manual/html_node/Bash-
 
 `-p` and the other options are errors (status 2).
 
-    command -v cd ls          # cd, then ls's path (or `alias ls='…'`)
-    command -V cd             # cd is a shell builtin
-    command ls                # runs ls itself, whatever alias `ls` is
+```xoxo
+command -v cd ls          # cd, then ls's path (or `alias ls='…'`)
+command -V cd             # cd is a shell builtin
+command ls                # runs ls itself, whatever alias `ls` is
+```
 
 ### `dirs`
 
 [Xonsh builtin](https://xon.sh/aliases.html#dirs).
 
-    pushd /tmp; dirs          # prints /tmp and the previous directory
+```xoxo
+pushd /tmp; dirs          # prints /tmp and the previous directory
+```
 
 ### `disown`
 
 [Xonsh builtin](https://xon.sh/aliases.html#disown). It takes a plain number: `disown 1` works, `disown %1` is an error (`fg` and `bg` accept `%1`).
 
-    sleep 30 &; disown 1      # the shell forgets job 1
+```xoxo
+sleep 30 &; disown 1      # the shell forgets job 1
+```
 
 ### `EOF`
 
@@ -76,15 +88,19 @@ Like [the bash builtin](https://www.gnu.org/software/bash/manual/html_node/Bash-
 
 [Xonsh builtin](https://xon.sh/aliases.html#exit-quit-eof). `exit 3` ends with status 3.
 
-    exit 3                    # the shell ends with status 3
-    exit                      # with the status of the last command
+```xoxo
+exit 3                    # the shell ends with status 3
+exit                      # with the status of the last command
+```
 
 ### `fg`
 
 xoxo's, replacing Xonsh's (https://xon.sh/aliases.html#fg): it prints the command, gives the job's status (130 after ^C, 148 if stopped again); `fg: %9: no such job`.
 
-    fg %1                     # prints the job's command and waits for it
-    fg %9                     # fg: %9: no such job
+```xoxo
+fg %1                     # prints the job's command and waits for it
+fg %9                     # fg: %9: no such job
+```
 
 ### `grep`, `egrep`, `fgrep`
 
@@ -94,16 +110,20 @@ xoxo's, replacing Xonsh's (https://xon.sh/aliases.html#fg): it prints the comman
 
 xoxo's. `help NAME` prints what NAME runs, one line per definition in the words of bash's `type -a` (an alias, a builtin, a function alias, a file of the `$PATH`), then the documentation of the first: an alias's target, a function's docstring, a builtin's section of this page (then its parser's usage, else its docstring), a program's `man` page, else its `--help` (stdin from `/dev/null`) through `$PAGER` (`less` by default). A name that runs nothing, or an alias's target that does, is an error (status 1), with a hint when it is a Python name: `help(obj)` with a parenthesis is Python's help on an object. `help NAME | cmd` is an error, as `source` in a pipeline; `help NAME > f` and `$(help NAME)` work.
 
-    help ll                   # ll is aliased to `ls -la', then ls's lines and `man ls`
-    help cd                   # cd is a shell builtin, then its section of this page
-    help(len)                 # Python's
+```xoxo
+help ll                   # ll is aliased to `ls -la', then ls's lines and `man ls`
+help cd                   # cd is a shell builtin, then its section of this page
+help(len)                 # Python's
+```
 
 ### `jobs`
 
 xoxo's, replacing Xonsh's (https://xon.sh/aliases.html#id3): one bash line per job, `[1]+  Stopped                 sleep 30`, oldest first.
 
-    sleep 30 &
-    jobs                      # [1]+  Running                 sleep 30 &
+```xoxo
+sleep 30 &
+jobs                      # [1]+  Running                 sleep 30 &
+```
 
 ### `ls`
 
@@ -121,20 +141,24 @@ xoxo's, replacing Xonsh's (https://xon.sh/aliases.html#id3): one bash line per j
 
 `set -o NAME` is `shopt -s NAME` and `set +o NAME` is `shopt -u NAME` (same errors, `set:` for `shopt:`). `set -o` alone lists as `shopt` does; `set +o` alone prints `set -o NAME` or `set +o NAME` lines. `set -x` and `set +x` are `trace on` and `trace off` for the file that runs them (it prints each line from the next one on). Letters combine (`set -xo dotglob`). `-e`, `-u`, `-o errexit` and `-o nounset` do nothing, so `set -euo pipefail` runs; `+e`, `+u` and the `+o` forms are errors (status 2) that say why. Any other option is status 2; `set` alone prints the usage. bash's `set NAME…` (the positional parameters) is not implemented.
 
-    set -o dotglob       # shopt -s dotglob
-    set +o dotglob
-    set -x               # trace the next lines of this file
-    set +x
+```xoxo
+set -o dotglob       # shopt -s dotglob
+set +o dotglob
+set -x               # trace the next lines of this file
+set +x
+```
 
 ### `shopt`
 
 Read and write boolean xoxo `config` fields, with bash's flags: `shopt` lists them (`name<TAB>on`), `-s NAME…` and `-u NAME…` set and unset, `-q NAME…` gives a status (0 when all are on), `-p` prints `shopt -s NAME` lines. An unknown name has status 1, an unknown flag status 2.
 
-    shopt -u failglob        # config.failglob = False
-    shopt -s jedi carapace
-    shopt                    # every one, `on` or `off`
-    shopt -q highlight       # no output; status 0 when on
-    shopt -p                 # `shopt -s …` lines, for an rc file
+```xoxo
+shopt -u failglob        # config.failglob = False
+shopt -s jedi carapace
+shopt                    # every one, `on` or `off`
+shopt -q highlight       # no output; status 0 when on
+shopt -p                 # `shopt -s …` lines, for an rc file
+```
 
 All of them take effect at once.
 
@@ -142,7 +166,9 @@ All of them take effect at once.
 
 [Xonsh builtin](https://xon.sh/aliases.html#showcmd). It prints the words the command receives, so it is a way to see what a glob or `$VAR` became.
 
-    showcmd echo *.py "a b" $HOME     # ['echo', 'a.py', 'b.py', 'a b', '/home/me']
+```xoxo
+showcmd echo *.py "a b" $HOME     # ['echo', 'a.py', 'b.py', 'a b', '/home/me']
+```
 
 ### `source`
 
@@ -158,9 +184,11 @@ The output of the executed code is shown.
 
 Contrary to bash and Xonsh, `source` does not accept arguments for the scripts being executed, nor bare code to execute, as arguments.
 
-    source ~/.config/xoxo/aliases.xo      # xoxo
-    source env.sh                         # bash: its variables and aliases come back
-    source .venv/bin/activate.xsh         # Xonsh
+```xoxo
+source ~/.config/xoxo/aliases.xo      # xoxo
+source env.sh                         # bash: its variables and aliases come back
+source .venv/bin/activate.xsh         # Xonsh
+```
 
 ### `source-foreign`, `source-bash`, `source-sh`, `source-zsh`
 
@@ -168,8 +196,10 @@ Contrary to bash and Xonsh, `source` does not accept arguments for the scripts b
 
 Note: These commands don't show the output of executed code by default. It can be enabled with `--show-output`.
 
-    source-bash ~/.profile.d/paths.sh
-    source-bash --show-output setup.sh    # also prints what it printed
+```xoxo
+source-bash ~/.profile.d/paths.sh
+source-bash --show-output setup.sh    # also prints what it printed
+```
 
 ### `source-xonsh`
 
@@ -181,7 +211,9 @@ Note: This command interprets arguments either as files to execute, or as argume
 
 Execute the contents of xoxo files in the current context. `source-xoxo FILES` executes the given files in order; the first that fails stops the others.
 
-    source-xoxo a.xo b.xo     # b.xo does not run if a.xo fails
+```xoxo
+source-xoxo a.xo b.xo     # b.xo does not run if a.xo fails
+```
 
 ### `trace`
 
@@ -191,14 +223,18 @@ Execute the contents of xoxo files in the current context. `source-xoxo FILES` e
 
 `unalias NAME…` removes each alias. An unknown name is `unalias: NAME: not found`, a builtin (`cd`, `source`, …) is `unalias: NAME: a builtin` (`del aliases["cd"]` still works in Python), both status 1 with the other names still removed. `-a` and other options are status 2: `-a` would remove the builtins, which are entries of the same table.
 
-    unalias ll                # removes it
-    unalias cd                # unalias: cd: a builtin, status 1
+```xoxo
+unalias ll                # removes it
+unalias cd                # unalias: cd: a builtin, status 1
+```
 
 ### `which`
 
 Xonsh builtin (no doc). It knows aliases, but for a builtin it prints the Python object (`xonsh.aliases.FuncAlias({'name': 'cd', …})`); `command -v NAME` is the readable answer.
 
-    which ls                  # ls --color=auto -v, when ls is an alias
+```xoxo
+which ls                  # ls --color=auto -v, when ls is an alias
+```
 
 ### `xcontext`
 
