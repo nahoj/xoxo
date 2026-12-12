@@ -6,7 +6,7 @@ Citations: `../docs/technical/architecture.md` is cited by its heading ("ARCHITE
 
 ## State
 
-T38–T48 closed (`git show 6af2377:project/TASKS.md`); left: T42 (the PO's) and T49 (R3's flake, its fix reverted).
+T38–T48 closed (`git show 6af2377:project/TASKS.md`); left: T42 (the PO's).
 
 ## Conventions for implementers
 
@@ -31,7 +31,7 @@ T38–T48 closed (`git show 6af2377:project/TASKS.md`); left: T42 (the PO's) and
 
 ## Left from the wish list of 2026-12-12 (T38–T48)
 
-T42 waits for the PO. T49 comes from the unit's review.
+T42 waits for the PO.
 
 ### [ ] (PO: skip for now, to discuss) T42 `.` and other easy bash compatibility
 
@@ -51,7 +51,7 @@ T42 waits for the PO. T49 comes from the unit's review.
 - **Tests**: `tests/cases/commands.xo` (or a new `tests/cases/builtins.xo`): `. f.xo` runs it; `:` → status 0; `cd /tmp; pwd` → `/tmp`; in a symlinked dir `pwd` → the link, `pwd -P` → the target; `export A=1 B=2; echo $A$B` → `12`; `export PATH="$PATH:/x"; @ $PATH[-1]` → `/x` (a list again); `export NOPE` → status 1; `export -p` holds `export A='1'`; `export 1x=2` → status 1; `unset A; echo ${A:-gone}` → `gone`; `unset NOPE` → status 0; `cd -L /tmp; pwd` → `/tmp`; `shopt -s nullglob; echo a *.nomatch b` → `a b`. `disown %1`: in `tests/e2e/test_pty.py` beside the `bg` rows. `help .`, `help export` rows in `tests/cases/help.xo`.
 - **Done**: the rows pass.
 
-### [ ] T49 Flaky: a function-alias stage's `print` reaches the terminal (`aliases.xo:239`, `g | g2 | cat`)
+### [x] T49 Flaky: a function-alias stage's `print` reaches the terminal (`aliases.xo:239`, `g | g2 | cat`)
 
 - **Concern**: under load, about 1 run in 25 of `tools/test.py -n 8 tests/e2e/test_scripts.py -k aliases.xo` beside a full run gives `g got hi` on the script's stdout: the first stage's `print` goes to the process's stdout instead of the pipe to `g2`. From T36.8. R3 of the T38–T48 review named a cause (`ProcProxyThread.run` enters `xonsh.tools.redirect_stdout(STDOUT_DISPATCHER)` in each thread; the second stage saves the dispatcher itself, so when the first ends `sys.stdout` is the process's again while the second prints) and wrapped `redirect_stdout`/`redirect_stderr` so that the first thread in saves and the last out restores (`install_shared_redirects`, commit 7a81291).
 - **Why reverted**: that wrapper made the script hang about half the time, on a quiet machine too (`xoxo g.xo` with the row's text, 18 hangs in 30 under `timeout 10`; 0 in 30 without it): `cat` waits on its stdin, whose write end (g2's stdout pipe) xoxo still holds, nothing printed. The closing check reverted it (src and its compat row).
