@@ -1,0 +1,62 @@
+src/xoxo/runtime/jobs.py
+  s_32202220fb2156::t_6d2e89da362d5b 17-27
+  s_32202220fb2156::t_7c4291736afe0f 16
+tests/test_layers.py
+  s_32202220fb2156::t_ae6930ea538957 45
+src/xoxo/runtime/command_builtin.py
+  s_32202220fb2156::t_f34b0670324e91 3-6,9,11,13
+docs/builtin_unix_commands.md
+  s_32202220fb2156::t_9eb9b013890105 5
+tests/runtime/test_command_builtin.py
+  s_32202220fb2156::t_9eb9b013890105 55-58,60-61,64-65
+  s_32202220fb2156::t_a2dcd4881063fc 59
+src/xoxo/runtime/backend.py
+  s_32202220fb2156::t_6d2e89da362d5b 20,26-28,140-149
+  s_32202220fb2156::t_b36f77586cbae6 150
+tests/conftest.py
+  s_32202220fb2156::t_a2dcd4881063fc 138-142
+src/xoxo/runtime/xonsh_backend.py
+  s_32202220fb2156::t_6d2e89da362d5b 36-41,409-413
+  s_32202220fb2156::t_a2dcd4881063fc 286-289
+  s_32202220fb2156::t_9eb9b013890105 29
+  s_32202220fb2156::t_bfcbc62193b516 414
+src/xoxo/runtime/xonsh_builtins.py
+  s_32202220fb2156::t_297f89dc3c76e4 1-13,19,21,31,52,55-56,59-60,64-67,70-71,73-87
+src/xoxo/interpreter/builtins/command.py
+  s_32202220fb2156::t_f34b0670324e91 1-3,5-17,21-29,31-34,36-37
+  s_32202220fb2156::t_13b103a59b338c 18-20,30,35
+  s_32202220fb2156::t_114bebb88a2186 4
+docs/technical/architecture.md
+  s_32202220fb2156::t_9eb9b013890105 122,130
+tests/interpreter/test_jobs_builtins.py
+  s_32202220fb2156::t_9eb9b013890105 1-116
+tests/fakes.py
+  s_32202220fb2156::t_6d2e89da362d5b 70-73,150-155
+  s_32202220fb2156::t_297f89dc3c76e4 11
+  s_32202220fb2156::t_b823a8ee0a144c 156
+src/xoxo/interpreter/builtins/jobs.py
+  s_32202220fb2156::t_f34b0670324e91 1-52
+src/xoxo/interpreter/builtins/__init__.py
+  s_32202220fb2156::t_13b103a59b338c 1-2,4-7,15,17,42-45
+  s_32202220fb2156::t_a2dcd4881063fc 23,36-41
+project/STATUS.md
+  s_32202220fb2156::t_86a6b7bd78e071 3,5
+project/TASKS.md
+  s_32202220fb2156::t_ac61494fc0c306 85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c6bb3962ab5a56a408184c88f3ed99b7057fdef0",
+  "prompts": {},
+  "sessions": {
+    "s_32202220fb2156": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "79bcdb90-eab3-49c4-adea-852a14267a22",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
