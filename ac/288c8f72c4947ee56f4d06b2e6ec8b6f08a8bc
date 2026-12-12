@@ -1,0 +1,36 @@
+src/xoxo/runtime/xonsh_backend.py
+  s_32202220fb2156::t_23b6a6f0341a1b 415-416,426
+  s_32202220fb2156::t_18e689d810cc21 27-33,51
+  s_32202220fb2156::t_f235acc99ff4ed 55
+  s_32202220fb2156::t_ef3acbc7d01dc6 291
+src/xoxo/runtime/xonsh_jobtable.py
+  s_32202220fb2156::t_aafe1618138411 7,224
+  s_32202220fb2156::t_4fe51e3d61940b 188-195,201-205,208-223,225-226,231,240-242,247-252,259-262
+  s_32202220fb2156::t_ef3acbc7d01dc6 13,243-244
+  s_32202220fb2156::t_23b6a6f0341a1b 196-200,206-207,227-230,232-239,245-246,253-258
+tests/e2e/test_pty.py
+  s_32202220fb2156::t_a44e7e66d0b4e1 391-419,421-428,440,445,447-450,452-455
+  s_32202220fb2156::t_ce4d10283382b5 420
+  s_32202220fb2156::t_5a0e61e032aa89 433,441-442,444,446,451
+  s_32202220fb2156::t_3481eb9bbb172e 443
+  s_32202220fb2156::t_cf0e802c7fd0ad 429-432,434-436
+  s_32202220fb2156::t_ef3acbc7d01dc6 437-439
+project/TASKS.md
+  s_32202220fb2156::t_379724f472b447 197
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ac288c8f72c4947ee56f4d06b2e6ec8b6f08a8bc",
+  "prompts": {},
+  "sessions": {
+    "s_32202220fb2156": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "79bcdb90-eab3-49c4-adea-852a14267a22",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
