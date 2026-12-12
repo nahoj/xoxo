@@ -13,18 +13,16 @@ Ideas, bugs and polish found by agents, not yet planned (the former "Later" of `
 - **Known, not planned**: `xoxo FILE` prints a `RecursionError` traceback for about 200 nested `(` in mode U; an alias text that xoxo refuses (`alias e='emacs &'`) fails its line of a `source-xoxo` file, so the rest of the file is not run; `kill %1` is the program `kill` (no job specs); the `alias` listing holds `xpip` and `xpython` with this venv's paths (Xonsh's defaults); a script that catches a failed `$(…)` and ends with a Python statement exits with that command's status (a script's status is `$?`); a sourced file whose command fails is reported twice (its own error, then `source FILE: exit status N`); a block indented with tabs under a nested header is Python's `TabError`; `jobs` shows a redirection quoted (`sleep 9 '<' f &`: Xonsh's display of the argv list); `[[ a == f*(N) ]]` reaches bash with `(` as an operator and shows bash's syntax error (before T37 too).
 - **`trace` (and `set -x`) outside a file**: Xonsh's tracer follows files by absolute path, so at the prompt `trace on` traces only the rest of its own input (each input is its own `<xoxo-N>`), and under `xoxo -c` it prints `<string>:N:` lines without their text (`normabspath("<string>")` misses `linecache`) and traces other `<string>` code too. Found while planning T29.1 (2026-11-29). A fix: xoxo's own line tracer over `compiler.source_of`, on for later inputs until `set +x`.
 - **Glob qualifiers** (T37): zsh's `*.(py|md)` alternation, `o`/`O` ordering, `[a,b]` ranges; completion of the qualifier letters after `*(`.
-
 - **The shadow's copy of the clause rule**: `completion.shadow._starts_clause` finds a same-line clause again from the token text, because the analysis drops the scanner's zero-width statement markers; passing the statement starts to the shadow would remove the copy.
 - **Inconnues sur macOS** : les 6 tests de wait_for_child vérifient le nettoyage du temp dir et le HUP/TERM/^C des enfants. Le pty du REPL et le nom de processus (test_process_name, shebang) vérifient des comportements propres à Linux. Une fois les helpers portés, ils peuvent révéler de vrais écarts sur macOS, et le seul moyen de le savoir est un second run CI. https://github.com/nahoj/xoxo/actions/runs/46183530640/job/141098231038
 
 
 ## Polish candidates
 
-
-
-
-
+- tests/completion/test_quoting.py::test_words_round_trip échoue aussi sans mes modifications (« text glued to @A »). C'est un test hypothesis, et l'échec revient à chaque lancement.
 - **From T33's plan**: completion of a pending escape (`ls my\⇥` → `my\ dir`); an ancestor path that jumps by name (`cd \pe⇥` → `\soft\perso`); `help NAME | cmd` (an unthreadable builtin in a pipeline is an error, as `source`).
+
+
 
 ### PO: Don't do for now
 
