@@ -1,0 +1,34 @@
+project/TASKS.md
+  s_32202220fb2156::t_2dc5d372e5b121 9,200-201,203
+  s_32202220fb2156::t_eee83069331162 191-195,197-199,205
+  s_32202220fb2156::t_fd5b4efa91e30b 196
+  s_32202220fb2156::t_6201849b33a847 202,204
+tests/e2e/test_lsp.py
+  s_32202220fb2156::t_d1b4bf0d82ccaf 24
+tests/cases/chains.xo
+  s_32202220fb2156::t_d1b4bf0d82ccaf 122-124
+src/xoxo/completion/quoting.py
+  s_32202220fb2156::t_d525c9fce13808 238-240
+project/STATUS.md
+  s_32202220fb2156::t_68265db24a63dd 7
+  s_32202220fb2156::t_a604a4e6a15801 3,5-6,11
+tests/completion/test_quoting.py
+  s_32202220fb2156::t_f91b5627d8af39 83
+  s_32202220fb2156::t_a5da0318b7ea2e 81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "84c1516bbea81eee178bee0224f510780b702a63",
+  "prompts": {},
+  "sessions": {
+    "s_32202220fb2156": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "79bcdb90-eab3-49c4-adea-852a14267a22",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
