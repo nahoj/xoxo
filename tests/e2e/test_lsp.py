@@ -678,6 +678,9 @@ async def jedi_session[T](
                 await asyncio.sleep(0.3)
         await client.shutdown_async(None)
         client.exit(None)
+    except BaseException:
+        client._kill()  # `exit` was not sent: `stop` would wait and hide this error
+        raise
     finally:
         await client.stop()
     return answer
@@ -747,7 +750,9 @@ def rename_session(new_name: str, text: str = "name = 'é'\n$ echo @(name)") -> 
         except Exception as error:
             # a jedi late under load (`config.completion_timeout`): ask again
             return None if "jedi gave no answer" in str(error) else str(error)
-        assert edit is not None and edit.changes is not None
+        if edit is None:  # the document's shadow is not built yet (under load)
+            return None
+        assert edit.changes is not None
         return ",".join(
             f"{e.range.start.line}:{e.new_text}"
             for edits in edit.changes.values()
