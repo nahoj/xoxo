@@ -328,43 +328,6 @@ def test_proc_proxy_reports_through_the_names_xoxo_patches(
     assert getattr(proxies.get_proc_proxy_name, "xoxo_wrapped", False)
 
 
-def test_stages_threads_share_sys_stdout_whatever_the_order_they_end(
-    xonsh_session: XonshBackend,
-) -> None:
-    """R3: `ProcProxyThread.run` enters `xt.redirect_stdout(STDOUT_DISPATCHER)` in
-    each thread (by that name, through the module). A thread that ends while another
-    still runs must not put the process's stream back under it."""
-    import sys
-
-    import xonsh.tools as xt
-    from xonsh.procs import proxies
-
-    assert "xt.redirect_stdout(STDOUT_DISPATCHER)" in inspect.getsource(
-        proxies.ProcProxyThread
-    )
-    assert "xt.redirect_stderr(STDERR_DISPATCHER)" in inspect.getsource(
-        proxies.ProcProxyThread
-    )
-    for stream, enter in (
-        ("stdout", xt.redirect_stdout),
-        ("stderr", xt.redirect_stderr),
-    ):
-        dispatcher = getattr(proxies, f"{stream.upper()}_DISPATCHER")
-        before = getattr(sys, stream)
-        first, second = enter(dispatcher), enter(dispatcher)
-        with first:
-            with second:
-                pass
-            assert getattr(sys, stream) is dispatcher  # `second` ended, `first` runs
-        assert getattr(sys, stream) is before
-        first, second = enter(dispatcher), enter(dispatcher)
-        with first:
-            second.__enter__()
-        assert getattr(sys, stream) is dispatcher  # `first` ended, `second` runs
-        second.__exit__(None, None, None)
-        assert getattr(sys, stream) is before
-
-
 def test_prev_proc_closer_still_polls() -> None:
     from xonsh.procs.pipelines import PrevProcCloser
 

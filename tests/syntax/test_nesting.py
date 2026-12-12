@@ -405,7 +405,7 @@ def has_something_to_plan(text: str) -> bool:
         before = kinds[i - 1] if i else None
         if before is Tok.SEMI:  # a compound statement after `;` is a nest point
             rest = text[tokens[i].start :].lstrip("$ ")
-            if re.match(r"(if|for|while|with|try|def|class|match|async)\b", rest):
+            if re.match(r"(if|for|while|with|try|def|class|match|case|async)\b", rest):
                 return True
         if before is Tok.HEADER_COLON:
             return True

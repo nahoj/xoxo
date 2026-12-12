@@ -38,7 +38,6 @@ from xoxo.runtime.types import Command, Redirect, RedirectError, Result
 from xoxo.runtime.xonsh_aliases import (
     XoxoAliases,
     install_alias_errors,
-    install_shared_redirects,
     keep_foreign_texts,
 )
 from xoxo.runtime.xonsh_builtins import (
@@ -288,7 +287,6 @@ class XonshBackend:
         XSH.env["XONSH_INTERACTIVE"] = False
         install_silent_job_print()
         install_alias_errors()
-        install_shared_redirects()
         install_locked_waitpid()
         install_thread_procs(lambda: THREADED.get() is not None)
         _install_kernel_shebang()
