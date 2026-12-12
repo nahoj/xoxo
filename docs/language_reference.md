@@ -338,12 +338,13 @@ The behaviour of a form does not depend on the command: `![vim f]` captures noth
 
 A capture covers what every command of the list writes to that stream: in `![a | b |-e]` the stderr of `a` and `b` is captured, whereas `a | b 2> f` redirects only that of `b`.
 
-Reading `.out` or `.err` of a `Result` that did not capture that stream is an error whose hint gives the flag (`![… |-o]`); it is not `None`. A Xonsh user who writes `![cmd].out` is told, rather than handed `None`.
+Reading `.out`, `.err`, `.raw_out` or `.raw_err` of a `Result` that did not capture that stream is an error whose hint gives the flag (`![… |-o]`); it is not `None`. A Xonsh user who writes `![cmd].out` is told, rather than handed `None`.
 
     r = ![make -j8 |-oe]
     if not r: print(r.err)
     log = $(make -j8 |-e)
     n = ![make -j8 |-e].err.splitlines() |> len
+    data = ![gzip -c f |-o].raw_out    # bytes
     j = !(pytest -x)          # j.wait().out and .err
 
 ### Subshells
@@ -787,7 +788,7 @@ Inside `"…"` a value is one piece of text and a list is an error.
 
 ### Captured output to a Python value
 
-Decoded as UTF-8, with undecodable bytes kept as surrogate escapes; all trailing newlines are removed. The `.out` and `.err` of a `Result` are decoded the same way but not stripped.
+Decoded as UTF-8, with undecodable bytes kept as surrogate escapes; all trailing newlines are removed. The `.out` and `.err` of a `Result` are decoded the same way but not stripped; `.raw_out` and `.raw_err` are the bytes.
 
     x = $(echo a; echo b)     # 'a\nb'
     r = ![echo a |-o]

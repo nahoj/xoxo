@@ -194,3 +194,23 @@ f <(echo a)
 # a group's redirection
 { cat; } < <(echo a)
 #> a
+
+# the bytes, and the text decoded from them
+@ print(![printf '\xff' |-o].raw_out)
+#> b'\xff'
+
+@ print(repr(![printf '\xff' |-o].out))
+#> '\udcff'
+
+@ print(!(printf a).wait().raw_out)
+#> b'a'
+
+@ print(repr(![sh -c 'printf a >&2' |-e].raw_err))
+#> b'a'
+
+# not captured: an error that names the flag
+@ print(getattr(![true], "raw_out", "none"))
+#> none
+
+@ ![true].raw_out
+#? 1

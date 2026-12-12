@@ -387,8 +387,8 @@ def _capturing(session: "Session", thunk: Thunk, capture: Capture) -> object:
         with destination(redirects):
             value = thunk()
         texts = (
-            None if out is None else files.text(out),
-            None if err is None else files.text(err),
+            None if out is None else files.data(out),
+            None if err is None else files.data(err),
         )
     if not isinstance(value, Result):
         return value

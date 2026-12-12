@@ -8,6 +8,15 @@ from typing import Literal
 _REPR_ERR_MAX = 40
 
 
+def decode(data: bytes) -> str:
+    """Process output as text: UTF-8, undecodable bytes kept as surrogate escapes."""
+    return data.decode("utf-8", "surrogateescape")
+
+
+def _bytes(data: str | bytes | None) -> bytes | None:
+    return data.encode("utf-8", "surrogateescape") if isinstance(data, str) else data
+
+
 @dataclass(frozen=True, slots=True)
 class Redirect:
     """A redirection after expansion; what the backend receives."""
@@ -55,48 +64,59 @@ class NotCapturedError(AttributeError):
 class Result:
     """What a pipeline returns. True when it succeeded; never equal to an int or str.
 
-    ``out`` and ``err`` are the captured streams, decoded and not stripped; reading
-    one that was not captured is an error, not None (language reference, Capture
-    flags). The names follow xonsh's ``CommandPipeline`` and Python's
+    ``out`` and ``err`` are the captured streams, decoded and not stripped, ``raw_out``
+    and ``raw_err`` the bytes; reading one that was not captured is an error, not None
+    (language reference, Capture flags). The constructor takes either, as ``str`` or
+    ``bytes``. The names follow xonsh's ``CommandPipeline`` and Python's
     ``CompletedProcess``.
     """
 
     returncode: int  # last command; a signal n is 128+n
     pipestatus: tuple[int, ...]  # every command
-    _stdout: str | None  # not `_out`: Python would suggest it for `.out` (an error)
-    _stderr: str | None
+    _stdout: bytes | None  # not `_out`: Python would suggest it for `.out` (an error)
+    _stderr: bytes | None
     cmd: str  # display form of the pipeline, for messages
 
     def __init__(
         self,
         returncode: int,
         pipestatus: tuple[int, ...] = (),
-        out: str | None = None,
-        err: str | None = None,
+        out: str | bytes | None = None,
+        err: str | bytes | None = None,
         cmd: str = "",
     ) -> None:
         for name, value in (
             ("returncode", returncode),
             ("pipestatus", pipestatus),
-            ("_stdout", out),
-            ("_stderr", err),
+            ("_stdout", _bytes(out)),
+            ("_stderr", _bytes(err)),
             ("cmd", cmd),
         ):
             object.__setattr__(self, name, value)
 
     @property
-    def out(self) -> str:
-        """The captured stdout; an error when it was not captured."""
+    def raw_out(self) -> bytes:
+        """The captured stdout as bytes; an error when it was not captured."""
         if self._stdout is None:
             raise NotCapturedError("stdout was not captured: write `![… |-o]`")
         return self._stdout
 
     @property
-    def err(self) -> str:
-        """The captured stderr; an error when it was not captured."""
+    def raw_err(self) -> bytes:
+        """The captured stderr as bytes; an error when it was not captured."""
         if self._stderr is None:
             raise NotCapturedError("stderr was not captured: write `![… |-e]`")
         return self._stderr
+
+    @property
+    def out(self) -> str:
+        """The captured stdout, decoded; an error when it was not captured."""
+        return decode(self.raw_out)
+
+    @property
+    def err(self) -> str:
+        """The captured stderr, decoded; an error when it was not captured."""
+        return decode(self.raw_err)
 
     def __bool__(self) -> bool:
         return self.returncode == 0
@@ -133,7 +153,7 @@ class Result:
         return hash(self._key())
 
     def __repr__(self) -> str:
-        err = (self._stderr or "").strip()
+        err = decode(self._stderr or b"").strip()
         if not err:
             return f"<returncode={self.returncode}>"
         if len(err) > _REPR_ERR_MAX:
@@ -142,7 +162,9 @@ class Result:
 
 
 # What a ``Result`` has and a ``Job`` does not: a wait is never hidden in an attribute.
-_RESULT_NAMES = frozenset({"returncode", "pipestatus", "out", "err", "inverted"})
+_RESULT_NAMES = frozenset(
+    {"returncode", "pipestatus", "out", "err", "raw_out", "raw_err", "inverted"}
+)
 
 
 class Job:
@@ -197,7 +219,10 @@ class CommandError(subprocess.CalledProcessError):
 
     def __init__(self, result: Result) -> None:
         # The slots, not the properties: a stream that was not captured is None here.
-        super().__init__(result.returncode, result.cmd, result._stdout, result._stderr)
+        out, err = (
+            None if b is None else decode(b) for b in (result._stdout, result._stderr)
+        )
+        super().__init__(result.returncode, result.cmd, out, err)
         self.result = result
 
     def __str__(self) -> str:

@@ -48,11 +48,6 @@ def to_args(value: object) -> list[str]:
     raise ExpansionError(f"cannot use a {_describe(value)} as an argument")
 
 
-def decode(data: bytes) -> str:
-    """Process output as text: UTF-8, undecodable bytes kept as surrogate escapes."""
-    return data.decode("utf-8", "surrogateescape")
-
-
 def strip_text(text: str) -> str:
     """Captured text as a value: without its trailing newlines (language reference,
     Conversions)."""

@@ -51,6 +51,32 @@ def test_compare_with_int_or_str_raises(other: object) -> None:
         _ = Result(0) != other
 
 
+STREAMS = [  # construction argument, raw, decoded
+    ("a\n", b"a\n", "a\n"),
+    (b"a\n", b"a\n", "a\n"),
+    (b"\xff", b"\xff", "\udcff"),
+    ("\udcff", b"\xff", "\udcff"),
+    ("é", b"\xc3\xa9", "é"),
+    (b"", b"", ""),
+]
+
+
+@pytest.mark.parametrize(("given", "raw", "text"), STREAMS)
+def test_streams(given: str | bytes, raw: bytes, text: str) -> None:
+    result = Result(0, out=given, err=given)
+    assert (result.raw_out, result.raw_err) == (raw, raw)
+    assert (result.out, result.err) == (text, text)
+    assert Result(0, out=given) == Result(0, out=raw)
+
+
+@pytest.mark.parametrize("name", ["out", "raw_out", "err", "raw_err"])
+def test_not_captured(name: str) -> None:
+    flag = "-o" if name.endswith("out") else "-e"
+    with pytest.raises(NotCapturedError, match=flag):
+        getattr(Result(0), name)
+    assert getattr(Result(0), name, None) is None  # an AttributeError
+
+
 def test_compare_by_value() -> None:
     assert Result(0, (0,), "o", "e", "c") == Result(0, (0,), "o", "e", "c")
     assert Result(0) != Result(1)

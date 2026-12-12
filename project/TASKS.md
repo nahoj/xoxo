@@ -149,7 +149,7 @@ In the order of priority. T41 comes before T42 (the new builtins land in the pac
 - **Tests**: `tests/cases/chains.xo`, a section "groups as stages": `(echo a; echo b) | cat` → `a`, `b`; `{ echo a; echo b; } | tr a-z A-Z` → `A`, `B`; `echo x | (cat; echo y) | cat` → `x`, `y`; `(false) | cat; echo $?` → `0`, and with `shopt -s pipefail` → `1`; `x = $( (echo a) | cat )` → `'a'`; `(cd /tmp) | cat; pwd` and `{ cd /tmp; } | cat; pwd` print the directory of before; `! (false)` → status 0; `(echo a; echo b) |& cat 2>&1`; an alias `two='echo a; echo b'` in `two | cat`. Errors kept: `(a) &`, `!( (a) )`.
 - **Done**: the rows pass; by hand, `{ echo header; ls; } | less` pages both.
 
-### [ ] T45 `Result.raw_out` and `.raw_err`: the captured bytes
+### [x] T45 `Result.raw_out` and `.raw_err`: the captured bytes
 
 - **Concern**: a `Result` gives only decoded text; binary output (`![gzip -c f |-o]`) needs the bytes. Decision 204: `raw_out` and `raw_err`, Xonsh's names.
 - **Do** (one session):

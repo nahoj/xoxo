@@ -17,8 +17,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from xoxo.runtime.aliases import THREADED, Threaded
-from xoxo.runtime.convert import decode
-from xoxo.runtime.types import Redirect, RedirectError
+from xoxo.runtime.types import Redirect, RedirectError, decode
 
 
 class TempDir:
@@ -72,7 +71,11 @@ class TempFiles:
 
     def text(self, path: Path) -> str:
         """What a command wrote there, decoded; nothing if it never ran."""
-        return decode(path.read_bytes()) if path.exists() else ""
+        return decode(self.data(path))
+
+    def data(self, path: Path) -> bytes:
+        """What a command wrote there; nothing if it never ran."""
+        return path.read_bytes() if path.exists() else b""
 
     def discard(self) -> None:
         """Remove the files that exist."""

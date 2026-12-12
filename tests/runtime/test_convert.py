@@ -7,14 +7,13 @@ from pathlib import Path, PurePosixPath
 import pytest
 
 from xoxo.runtime.convert import (
-    decode,
     exit_status,
     strip_text,
     to_args,
     to_scalar,
     to_stdin_bytes,
 )
-from xoxo.runtime.types import ExpansionError, Result
+from xoxo.runtime.types import ExpansionError, Result, decode
 
 
 def gen() -> Iterator[object]:
