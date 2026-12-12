@@ -1,0 +1,25 @@
+project/TASKS.md
+  s_32202220fb2156::t_2cc0b69ea6483d 9,32,34,54,56-59
+project/STATUS.md
+  s_32202220fb2156::t_45744ab8ec6f31 3,5,12
+src/xoxo/runtime/xonsh_aliases.py
+  s_32202220fb2156::t_d4c4764024821b 38
+tests/syntax/test_nesting.py
+  s_32202220fb2156::t_95e20ddb852e0f 408
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4bb7d085777923ad2ec0a08a89a61af75246ba2d",
+  "prompts": {},
+  "sessions": {
+    "s_32202220fb2156": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "79bcdb90-eab3-49c4-adea-852a14267a22",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
