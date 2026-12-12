@@ -81,4 +81,4 @@ Imports come from xoxo's own environment. Install libraries with it:
 
     uv tool install --managed-python --with requests --with rich .
 
-or list them, one per line, in `~/.config/xoxo/requirements.txt` and run `uv tool install --managed-python --with-requirements ~/.config/xoxo/requirements.txt .`. After editing the file, run the same command again: uv keeps the list it installed, not the file's path. With pipx: `pipx inject xoxo requests rich`.
+or list them, one per line, in `~/.config/xoxo/requirements.txt` and run `uv tool install --managed-python --with-requirements ~/.config/xoxo/requirements.txt .`. After editing the file, run the same command again: uv keeps the list it installed, not the file's path. With pipx: `pipx inject xoxo requests rich`. `Result.parse()` needs `jc` (the extra `jc` of the package: `--with jc`).

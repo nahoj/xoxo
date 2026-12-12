@@ -171,7 +171,7 @@ In the order of priority. T41 comes before T42 (the new builtins land in the pac
 - **Tests**: `tests/cases/capturing.xo`: `for l in !(printf 'a\nb').lines(): print(l)` → `a`, `b`; `print(b"".join(!(printf ab).chunks()))` → `b'ab'`; lines arrive before the end: a job `sh -c 'echo a; sleep 2; echo b'` whose first line is read in under 1 s (`time.monotonic()`); `break` after the first line of `sh -c 'echo a; sleep 30'` returns at once and the job is done; `!(false).lines()` exhausted → `CommandError`; a second `lines()` → `RuntimeError`; `!(echo a |-O).lines()` → the error.
 - **Done**: the rows pass; no `sleep` process is left after the `break` row.
 
-### [ ] T47 `Result.parse()`: structured values through jc
+### [x] T47 `Result.parse()`: structured values through jc
 
 - **Concern**: the PO wants structured values from command output with [jc](https://kellyjonbrazil.github.io/jc/) (`res.outval`?). Decision 204: a method `Result.parse(parser=None)`, jc optional. After T45.
 - **Do**:

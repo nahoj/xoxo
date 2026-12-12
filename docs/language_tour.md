@@ -245,7 +245,7 @@ Reference: [running and capturing](language_reference.md#running-and-capturing).
 
 ### The result
 
-A `Result` has `.returncode`, `.pipestatus`, `.out` and `.err` (an error when that stream was not captured), and `.raw_out` and `.raw_err`, the bytes. It is true when the status is 0. `$?` is the last pipeline's `Result` in Python, and its status as text in a command word. A Python statement at the top level (an assignment, `if`, `def`, `print(…)`) that ends normally sets it back to success once it has ended, as a bash assignment does: `false` then `x = 1` leaves `$?` at 0 (and the prompt shows no failure). A script whose last statement is Python exits 0.
+A `Result` has `.returncode`, `.pipestatus`, `.out` and `.err` (an error when that stream was not captured), and `.raw_out` and `.raw_err`, the bytes; `.parse()` is the output as a list or dict, through jc (`![ls -l |-o].parse()`). It is true when the status is 0. `$?` is the last pipeline's `Result` in Python, and its status as text in a command word. A Python statement at the top level (an assignment, `if`, `def`, `print(…)`) that ends normally sets it back to success once it has ended, as a bash assignment does: `false` then `x = 1` leaves `$?` at 0 (and the prompt shows no failure). A script whose last statement is Python exits 0.
 
     if not r: print(r.err)
     echo "status: $?"

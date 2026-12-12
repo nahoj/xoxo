@@ -302,6 +302,15 @@ status = "mvp"
 
 [[row]]
 domain = "result"
+topic = "structured output"
+xonsh = "none built in"
+xoxo = "`.parse()`: jc's parser for the command, or the one named; jc is optional"
+reasons = ["runtime"]
+decisions = [204]
+status = "mvp"
+
+[[row]]
+domain = "result"
 topic = "truth"
 xonsh = "true when status is 0"
 xoxo = "same"

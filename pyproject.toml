@@ -24,6 +24,11 @@ dependencies = [
 xoxo = "xoxo.__main__:run"
 xoxo-lsp = "xoxo.lsp.__main__:run"
 
+[project.optional-dependencies]
+jc = [
+    "jc>=1.25",
+]
+
 [dependency-groups]
 dev = [
     "pytest>=8",
@@ -32,6 +37,7 @@ dev = [
     "mypy>=1.13",
     "pre-commit>=4",
     "pytest-xdist>=3.8.0",
+    "jc>=1.25",
 ]
 
 [tool.hatch.version]

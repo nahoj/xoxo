@@ -213,6 +213,7 @@ class Plan:
             None if self.out is None else self.files.data(self.out),
             None if self.err is None else self.files.data(self.err),
             self.display,
+            self.wired[-1].argv,
         )
 
 

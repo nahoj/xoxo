@@ -76,6 +76,7 @@ class Result:
     _stdout: bytes | None  # not `_out`: Python would suggest it for `.out` (an error)
     _stderr: bytes | None
     cmd: str  # display form of the pipeline, for messages
+    argv: tuple[str, ...]  # the last command's, aliases resolved: what ``parse`` reads
 
     def __init__(
         self,
@@ -84,6 +85,7 @@ class Result:
         out: str | bytes | None = None,
         err: str | bytes | None = None,
         cmd: str = "",
+        argv: tuple[str, ...] = (),
     ) -> None:
         for name, value in (
             ("returncode", returncode),
@@ -91,6 +93,7 @@ class Result:
             ("_stdout", _bytes(out)),
             ("_stderr", _bytes(err)),
             ("cmd", cmd),
+            ("argv", argv),
         ):
             object.__setattr__(self, name, value)
 
@@ -134,7 +137,16 @@ class Result:
             self._stdout,
             self._stderr,
             self.cmd,
+            self.argv,
         )
+
+    def parse(self, parser: str | None = None) -> object:
+        """The output as a structured value, by jc (decision 204): the parser named,
+        or the one jc's magic syntax picks for ``argv``. An error when stdout was not
+        captured, when no parser fits, or when jc is not installed."""
+        from xoxo.runtime.jc_parse import parse
+
+        return parse(self.out, self.argv, parser)
 
     def _key(self) -> tuple[object, ...]:
         return (self.returncode, self.pipestatus, self._stdout, self._stderr, self.cmd)

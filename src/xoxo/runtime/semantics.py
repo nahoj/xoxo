@@ -236,7 +236,14 @@ def _captured(value: object, text: str, streams: Literal["out", "err", "both"]) 
         # result.
         kept = (text, None) if streams != "err" else (None, text)
         raise CommandError(
-            Result(value.returncode, value.pipestatus, kept[0], kept[1], value.cmd)
+            Result(
+                value.returncode,
+                value.pipestatus,
+                kept[0],
+                kept[1],
+                value.cmd,
+                value.argv,
+            )
         )
     return strip_text(text)
 
@@ -417,7 +424,7 @@ def _capturing(session: "Session", thunk: Thunk, capture: Capture) -> object:
         )
     if not isinstance(value, Result):
         return value
-    return Result(value.returncode, value.pipestatus, *texts, value.cmd)
+    return Result(value.returncode, value.pipestatus, *texts, value.cmd, value.argv)
 
 
 def _in_turn(thunks: Sequence[Thunk]) -> object:

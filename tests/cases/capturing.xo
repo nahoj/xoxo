@@ -249,3 +249,17 @@ f <(echo a)
 @ list(!(echo a |-O).lines())
 #> a
 #? 1
+
+# `Result.parse()`: jc's value for the last command (decision 204)
+@ print(![env -i A=1 env |-o].parse())
+#> [{'name': 'A', 'value': '1'}]
+
+# an alias is resolved to the command that ran
+@ aliases['e'] = 'env -i A=1 env'; print(![e |-o].parse())
+#> [{'name': 'A', 'value': '1'}]
+
+@ print(![printf '127.0.0.1 localhost\n' |-o].parse("hosts"))
+#> [{'ip': '127.0.0.1', 'hostname': ['localhost']}]
+
+@ ![true |-o].parse()
+#? 1

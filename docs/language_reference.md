@@ -799,6 +799,11 @@ Decoded as UTF-8, with undecodable bytes kept as surrogate escapes; all trailing
     r = ![echo a |-o]
     r.out                     # 'a\n'
 
+`r.parse()` is the output as a structured value, by [jc](https://kellyjonbrazil.github.io/jc/): the parser jc's magic syntax picks for the last command (aliases resolved), or the one named. No parser for the command is a `LookupError` that says to name one; jc is optional (`config.md`, Libraries at the prompt).
+
+    ![ls -l |-o].parse()                  # a list of dicts
+    ![cat /etc/hosts |-o].parse("hosts")
+
 ### Python value to stdin [provisional]
 
 This is the conversion of the left side of `|$` and the right side of `<|`.
