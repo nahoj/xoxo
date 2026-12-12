@@ -1,0 +1,50 @@
+docs/differences_from_xonsh.g.md
+  s_32202220fb2156::t_804090b913037e 76
+docs/language_tour.md
+  s_32202220fb2156::t_804090b913037e 247
+src/xoxo/runtime/pipeline.py
+  s_32202220fb2156::t_e449d6168783fc 206,213-214
+src/xoxo/runtime/types.py
+  s_32202220fb2156::t_d7b678581ea445 165-167
+  s_32202220fb2156::t_4491eabf791f43 222-225
+  s_32202220fb2156::t_e449d6168783fc 11-19,67-70,76-77,84-85,91-92,98-99,105-106,111-120,156
+tests/cases/capturing.xo
+  s_32202220fb2156::t_9aa9e62fe37d92 201,204,207,214
+  s_32202220fb2156::t_94594b266e70d3 197-200,202-203,205-206
+  s_32202220fb2156::t_507573bc401780 208-209
+  s_32202220fb2156::t_804090b913037e 210-213,215-216
+tests/runtime/test_convert.py
+  s_32202220fb2156::t_9aa9e62fe37d92 16
+src/xoxo/runtime/streams.py
+  s_32202220fb2156::t_e449d6168783fc 20,74-78
+docs/language_reference.md
+  s_32202220fb2156::t_804090b913037e 341,347,791
+src/xoxo/runtime/semantics.py
+  s_32202220fb2156::t_e449d6168783fc 390-391
+docs/differences_from_xonsh.g.html
+  s_32202220fb2156::t_804090b913037e 73
+tests/runtime/test_types.py
+  s_32202220fb2156::t_94594b266e70d3 54-79
+docs/differences_from_xonsh.toml
+  s_32202220fb2156::t_804090b913037e 289
+project/STATUS.md
+  s_32202220fb2156::t_2588058ebb5123 3,6
+project/TASKS.md
+  s_32202220fb2156::t_750bd09281eeb5 152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7120846a6cecaa6074adf296a58c35d990cfd362",
+  "prompts": {},
+  "sessions": {
+    "s_32202220fb2156": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "79bcdb90-eab3-49c4-adea-852a14267a22",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
