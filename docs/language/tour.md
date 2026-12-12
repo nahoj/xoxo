@@ -47,7 +47,7 @@ Words follow bash. `'…'` is literal; `"…"` expands `$NAME`, `${NAME}`, `$?`,
     echo ${NOPE:-default}     # prints default; plain $NOPE is an error: xoxo: $NOPE is not set
     echo {1..5} f{,.bak}      # prints 1 2 3 4 5 f f.bak
 
-Reference: [words](reference.md#words).
+Reference: [words](words.md).
 
 ### Brackets match
 
@@ -57,7 +57,7 @@ Unquoted `( ) [ ] { }` come in pairs within their command, as in Xonsh: `echo }`
     [ -f x ] && echo HEAD@{1} *.[ch]
     echo }                    # error: unmatched `}`, with the hint: quote it or escape it: `\}`
 
-Reference: [parts of a word](reference.md#parts).
+Reference: [parts of a word](words.md#parts).
 
 ### Python values in a word
 
@@ -100,7 +100,7 @@ In an unquoted word, `*`, `?`, `[…]` and `**` expand to the paths that match, 
     ls src/**/*.py [[:upper:]]* '*literal*' rm @(name)*.bak
     ls [!a]*.py               # the .py files that do not start with a
 
-Reference: [parts of a word](reference.md#parts), [expansion](reference.md#expansion).
+Reference: [parts of a word](words.md#parts), [expansion](words.md#expansion).
 
 ### In Python: g-strings
 
@@ -121,7 +121,7 @@ zsh's qualifiers: a `(…)` glued to the end of a glob restricts and orders its 
     echo **/*.log(.n)         # numeric order: log2 before log10
     echo *(-@)                # broken links
 
-Reference: [Expansion](reference.md#expansion), step 5.
+Reference: [Expansion](words.md#expansion), step 5.
 
 ### A glob with no match
 

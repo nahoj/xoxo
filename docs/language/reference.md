@@ -1,6 +1,6 @@
 # The language: reference
 
-The exact rules of the language, for when [the tour](tour.md) is not enough: how a statement is read, what each operator means, what a command's words become. The words used here are defined in the [glossary](../technical/glossary.md). The behaviour of each rule is pinned by the case files of `../../tests/cases` and by the tests; the reasons of the choices are in `../project/decisions.md`.
+The exact rules of the language, for when [the tour](tour.md) is not enough: how a statement is read, what each operator means, what a command's words become (that part is in [Words](words.md)). The words used here are defined in the [glossary](../technical/glossary.md). The behaviour of each rule is pinned by the case files of `../../tests/cases` and by the tests; the reasons of the choices are in `../project/decisions.md`.
 
 ## Model
 
@@ -98,9 +98,15 @@ In P, an expression statement must have an effect: a call, `await`, `yield`, a U
 
 The colon of a compound statement header may be followed on the same line by simple statements separated by `;` (Python), or by another compound statement (as in Coconut), whose colon may again be followed the same way:
 
-    with open(p) as fh: for line in fh: print(line.rstrip())
-    def tidy(d): for f in Path(d).iterdir(): if f.name.endswith("~"): f.unlink()
-    for f in files: if f.suffix == ".py": $ wc -l @(f)
+```xonsh
+with open(p) as fh: for line in fh: print(line.rstrip())
+```
+```xonsh
+def tidy(d): for f in Path(d).iterdir(): if f.name.endswith("~"): f.unlink()
+```
+```xonsh
+for f in files: if f.suffix == ".py": $ wc -l @(f)
+```
 
 Any compound header may stand there (`if`, `while`, `for`, `with`, `try`, `def`, `class`, `match` and the `async` forms), and a clause line may hold one after its own colon (`else: for f in fs: g(f)`). The statements after the last colon, separated by `;`, are all in the innermost block: `if a: if b: x(); y()` runs `y()` only when `b` holds.
 
@@ -154,21 +160,23 @@ There `else` is a clause only when a colon follows it, so a conditional expressi
 
 ### Grammar
 
-    list      := expr ( ('&&' | '||') expr )*      # each expr starts with a U stage
-    expr      := a Python expression, with one more level: chain
-    chain     := stage ( vpipe stage )*            # left associative
-    vpipe     := '|>' | '<|'                       # the next stage is P
-               | '|$ '                             # the next stage is U
-    stage     := pipeline                          # U
-               | p_stage                           # P
-               | '@ ' p_stage                      # P, as an operand of && / ||
-    pipeline  := [ '!' ] element ( ('|' | '|&') element )*
-    element   := command | group
-    group     := '(' list ( ';' list )* ')' redirect*
-               | '{' list ( ';' list )* '}' redirect*
-    command   := env_assign* word ( word | redirect )*
-    env_assign:= NAME '=' word
-    p_stage   := a Python expression made of `|` (bitwise or) and tighter operators
+```ebnf
+list      := expr ( ('&&' | '||') expr )*      # each expr starts with a U stage
+expr      := a Python expression, with one more level: chain
+chain     := stage ( vpipe stage )*            # left associative
+vpipe     := '|>' | '<|'                       # the next stage is P
+           | '|$ '                             # the next stage is U
+stage     := pipeline                          # U
+           | p_stage                           # P
+           | '@ ' p_stage                      # P, as an operand of && / ||
+pipeline  := [ '!' ] element ( ('|' | '|&') element )*
+element   := command | group
+group     := '(' list ( ';' list )* ')' redirect*
+           | '{' list ( ';' list )* '}' redirect*
+command   := env_assign* word ( word | redirect )*
+env_assign:= NAME '=' word
+p_stage   := a Python expression made of `|` (bitwise or) and tighter operators
+```
 
 A `list` starts in U. It appears as a U statement, after `$ `, and inside `$(…)`, `![…]`, `$[…]`, `!(…)`, `${ … }` and groups. `&&` and `||` exist only in a list: in P text they are a syntax error, with a hint to use `and`/`or`. So `if found && size > limit:` is rejected instead of running the command `size` with its output redirected to a file named `limit`.
 
@@ -261,8 +269,10 @@ Redirections written in a command override this wiring for that command.
 
 When the first word of a command is `@(expr)`, the value is converted like any other word: a string is the command name, a list of strings is the command and its first arguments (as in Xonsh).
 
-    build = ["make", "-j8"]
-    @(build) clean
+```xonsh
+build = ["make", "-j8"]
+@(build) clean
+```
 
 ## Running and capturing
 
@@ -322,8 +332,10 @@ A `Job` is not a `Result`: its truth value and the `Result` attributes (`.return
 
 `j.lines()` and `j.chunks()` give the job's stdout while it runs: lines as text without their newline, or the bytes of each read. At the end they wait for the job and raise `CommandError` if it failed, as `$(…)` does. Closing one early (`break`, an exception, ^C) ends the job's processes with `SIGTERM`, and its status raises nothing. One reader per job: a second call, or one after `.wait()`, is a `RuntimeError` (use `.wait().out`); `!(p |-O)` has no stdout to read.
 
-    for line in !(tail -f log).lines():
-        if "ready" in line: break     # ends tail
+```xonsh
+for line in !(tail -f log).lines():
+    if "ready" in line: break     # ends tail
+```
 
 ### Capture flags
 
@@ -345,27 +357,33 @@ A capture covers what every command of the list writes to that stream: in `![a |
 
 Reading `.out`, `.err`, `.raw_out` or `.raw_err` of a `Result` that did not capture that stream is an error whose hint gives the flag (`![… |-o]`); it is not `None`. A Xonsh user who writes `![cmd].out` is told, rather than handed `None`.
 
-    r = ![make -j8 |-oe]
-    if not r: print(r.err)
-    log = $(make -j8 |-e)
-    n = ![make -j8 |-e].err.splitlines() |> len
-    data = ![gzip -c f |-o].raw_out    # bytes
-    j = !(pytest -x)          # j.wait().out and .err
+```xonsh
+r = ![make -j8 |-oe]
+if not r: print(r.err)
+log = $(make -j8 |-e)
+n = ![make -j8 |-e].err.splitlines() |> len
+data = ![gzip -c f |-o].raw_out    # bytes
+j = !(pytest -x)          # j.wait().out and .err
+```
 
 ### Subshells
 
 A group `( L )` and `$(L)` run as a **subshell**, without a fork: the working directory, the environment variables and the directory stack are saved before and restored after. `exit` inside a subshell leaves the subshell with that status. Python state is not isolated: a P operand that mutates an object has a visible effect.
 
-    (cd src && make)
-    (cd build && cmake .. && make) > build.log
+```shell
+(cd src && make)
+(cd build && cmake .. && make) > build.log
+```
 
 `((` followed by `))` is an error where a command starts, as `$((` is: bash reads `((i++))` and `(( n > 3 ))` as arithmetic, which is written `@(n + 1)` here. The rule is bash's: it applies when the group that opens right after the first `(` ends right before the last `)`, so `((cd d && ls))` is an error too, while `((a || b) && c)`, `((a); (b))` and `( (cd d) )` are groups in a group. A parenthesis in quotes does not count.
 
 A group in a pipeline (`( a; b ) | c`, `a | { b; c }`, `a |& ( b )`) runs as a function alias does in one (Aliases): in a thread of the shell, with the stage's streams, as a subshell, `{ L }` too (bash runs every stage in one): a `cd` inside is seen by the commands started while it runs and undone when it ends, and `exit` inside ends the stage. Its status is that of its last list, at its place in `pipestatus`. Its lists but the last are checked as a group's (as the statement that holds the pipeline is: not in `![…]`, `&&` operands, …), and a failing one ends the stage; the last one only sets the status. A group cannot be run in the background (`( a ) | b &`, `!( … )`): an error.
 
-    (echo a; echo b) | tr a-z A-Z        # A, B
-    make 2>&1 | { head -3; tail -3; }    # the first and last lines
-    { echo header; ls; } | less          # both are paged
+```shell
+(echo a; echo b) | tr a-z A-Z        # A, B
+make 2>&1 | { head -3; tail -3; }    # the first and last lines
+{ echo header; ls; } | less          # both are paged
+```
 
 A group `{ L }` outside a pipeline runs `L` in the **current context**, as bash's `{ L; }`: a `cd` or an assignment inside stays, and `exit` leaves the shell. It takes redirections like `( L )`: `{ make; make test; } > log`. `{` opens it only as a whole word at command position, followed by whitespace; it ends at the `}` that matches it, so the `;` before it is optional and the `}` may touch the last word (`{ a; b }`, `{ a; b; }`, `{ a; b}`). A `{` or `}` of a word inside is matched like any other (`{ echo {x} }`); escape or quote one that is alone (`{ echo \} }`). Lists inside are separated by `;` or newlines. As with `( L )`, a statement that starts with `{` where the default mode is P (a block) is Python, a dict or set display: write `$ { … }` there.
 
@@ -401,15 +419,17 @@ Every redirection operator has a target, which must expand to exactly one string
 
 Xonsh's named redirections are errors whose hint gives the bash spelling: a word that is exactly `o`, `e`, `a`, `out`, `err` or `all` directly followed by `>` or `>>` (`cmd e> f` becomes `cmd 2> f`), and the words made of two of these names around `>` or `>&` (`e>o`, `err>out`, `o>&e` become `2>&1`, `1>&2`). Bash reads `e> f` as the argument `e` with stdout into `f`; nobody writes that on purpose, and `echo e >f` or `echo 'e'>f` still say it.
 
-    make > log 2>&1           # both streams to a file
-    sort < in.txt >> out.txt
-    echo a 1>&2               # to stderr
-    cmd e> f                  # error, hint: `2>`
-    cat <<< "one line"
+```shell
+make > log 2>&1           # both streams to a file
+sort < in.txt >> out.txt
+echo a 1>&2               # to stderr
+cmd e> f                  # error, hint: `2>`
+cat <<< "one line"
+```
 
 ## Aliases
 
-`aliases` is Xonsh's mapping from a command name to an alias. A command whose first word, after expansion, names an alias runs the alias: what a command runs depends on this mapping, never on how the text is scanned. `command NAME` bypasses aliases.
+`aliases` is Xonsh's mapping from a command name to an alias. A command whose first word, after [expansion](words.md#expansion), names an alias runs the alias: what a command runs depends on this mapping, never on how the text is scanned. `command NAME` bypasses aliases.
 
 ### String aliases
 
@@ -508,13 +528,13 @@ The expansion is Xonsh's, so it reads the process environment where a word reads
 
 A p-string is an expression, never a pattern: `case p"x":` is a call pattern and raises `TypeError` when it runs (compare with a guard: `case v if v == p"x":`). It is not an attribute name either: `os.p"x"` is an error, "a xoxo form cannot be used here".
 
-Two p-strings, or a p-string and another string, next to each other on a line (`p"a" "b"`, `"a" p"b"`, `p"a" p"b"`) are an error, "a p-string cannot be joined to another string": write one p-string, or join paths with `/`. The value is a plain `pathlib.Path`: it has no `.cd()`, and `mkdir`, `chmod` and `touch` return what `pathlib` gives them (decision 152). See [Differences From Xonsh](../differences_from_xonsh.g.md).
+Two p-strings, or a p-string and another string, next to each other on a line (`p"a" "b"`, `"a" p"b"`, `p"a" p"b"`) are an error, "a p-string cannot be joined to another string": write one p-string, or join paths with `/`. The value is a plain `pathlib.Path`: it has no `.cd()`, and `mkdir`, `chmod` and `touch` return what `pathlib` gives them (decision 152). See [Differences From Xonsh](differences_from_xonsh.g.md).
 
 ### Glob strings
 
 A string with a `g` prefix is a glob: `g"*.py"` is the list of the paths that match, as `*.py` is in a word. The prefixes are `g`, `gp` and `pg`, lowercase: `g"…"` and `g'…'` give a `list[str]`, `gp"…"` a `list[pathlib.Path]`. A g-string is Python text only: in a word it is an error (see Strings). The same letters with one `f` or `F` (`fg`, `gf`, `gpf`, `fpg`, …) are an error, "a g-string has no replacement fields", with the hint to use `@(…)` (`g"@(d)/*.py"`). `G`, `gr`, `gb` and `gg` are no prefixes: a name, then a string, as before. `g"""` and `g'''` are an error: one quote only, and the g-string ends on its line ("unterminated g-string" otherwise).
 
-The content is not a Python literal: it is one word, scanned and expanded as an argument of a command is (see Parts and Expansion). Quotes, `\` escapes, `$NAME`, `${NAME}`, `${NAME:-d}`, `$(…)`, `${ … }`, `@(…)`, braces and `~` all work, and `*`, `?`, `[…]` and `**` are glob characters. There is no `r` (a backslash is an escape, as in a word) and no replacement field. The differences from a word:
+The content is not a Python literal: it is one word, scanned and expanded as an argument of a command is (see [Parts](words.md#parts) and [Expansion](words.md#expansion)). Quotes, `\` escapes, `$NAME`, `${NAME}`, `${NAME:-d}`, `$(…)`, `${ … }`, `@(…)`, braces and `~` all work, and `*`, `?`, `[…]` and `**` are glob characters. There is no `r` (a backslash is an escape, as in a word) and no replacement field. The differences from a word:
 
 - every alternative is a pattern
   - even one with no glob character: `g"a"` is `["a"]` when `a` exists, `[]` when it does not
@@ -539,7 +559,7 @@ Examples:
     d = "src"; print(g"@(d)/*.py")
     echo @(g"*.py")
 
-A g-string is an expression, never a pattern: `case g"x":` is an error, "a xoxo form cannot be used here", as is `os.g"x"` (an attribute name). Two strings next to each other on a line (`g"a" "b"`, `"a" g"b"`, `g"a" g"b"`) are an error, "a g-string cannot be joined to another string": join lists with `+` (`g"*.py" + g"*.md"`). The value is a plain `list`, with none of Xonsh's `.sorted()` or `.files()`. See [Differences From Xonsh](../differences_from_xonsh.g.md).
+A g-string is an expression, never a pattern: `case g"x":` is an error, "a xoxo form cannot be used here", as is `os.g"x"` (an attribute name). Two strings next to each other on a line (`g"a" "b"`, `"a" g"b"`, `g"a" g"b"`) are an error, "a g-string cannot be joined to another string": join lists with `+` (`g"*.py" + g"*.md"`). The value is a plain `list`, with none of Xonsh's `.sorted()` or `.files()`. See [Differences From Xonsh](differences_from_xonsh.g.md).
 
 ### The function side of `|>` and `<|`
 
@@ -577,7 +597,7 @@ A failed command left of `|>` or `|$` raises `CommandError`, like `$(…)`.
 
 From Coconut: partial application `f$(x)` and iterator slicing `x$[a:b]` (they collide with `$(` and `$[`), starred and none-aware pipes, composition `..`, none-aware operators, implicit lambdas `(=> _ + 1)`, implicit application `f x`, operator functions, pattern matching, `data`, `where`, tail call optimization.
 
-From Xonsh: `@$(…)` is an error whose hint gives `@($(…).split())`; `${expr}`, macros, `?`/`??` help suffixes, backquote globs (write `g"…"`, see Glob strings), `and`/`or` between commands, decorator aliases, the `e>o` family of redirections, and extended globs (`*.@(py|md)`: `@(` is always Python; use braces or one glob per pattern). `! (…)` with a space is a negated group. See [Differences From Xonsh](../differences_from_xonsh.g.md).
+From Xonsh: `@$(…)` is an error whose hint gives `@($(…).split())`; `${expr}`, macros, `?`/`??` help suffixes, backquote globs (write `g"…"`, see Glob strings), `and`/`or` between commands, decorator aliases, the `e>o` family of redirections, and extended globs (`*.@(py|md)`: `@(` is always Python; use braces or one glob per pattern). `! (…)` with a space is a negated group. See [Differences From Xonsh](differences_from_xonsh.g.md).
 
     @$(ls)                    # error: write `@($(ls).split())`
     ls *.@(py|md)             # error: write `*.{py,md}`
@@ -723,14 +743,16 @@ A failed `Result` raises `CommandError`, which carries it, where the code drops 
 - The prompt raises as a script does, then catches the error at the top level: it prints nothing (`$?` holds the `Result`) and skips the rest of the input, so `false; echo hi` does not reach `echo`. A failure raised inside a function keeps its message.
 - A command that does not exist is a `Result` with status 127. An error in expanding a word is an exception.
 
-    false && true; echo $?    # prints 1, and nothing is raised
-    true && false             # raises CommandError
-    ![false]                  # raises: the Result is dropped
-    r = ![false]              # a Result, nothing raised
-    if ![false]: pass         # tested: nothing raised
-    j = !(false); j.wait()    # raises
-    x = $(false)              # raises CommandError
-    nosuch                    # xoxo: nosuch: command not found, status 127
+```xonsh
+false && true; echo $?    # prints 1, and nothing is raised
+true && false             # raises CommandError
+![false]                  # raises: the Result is dropped
+r = ![false]              # a Result, nothing raised
+if ![false]: pass         # tested: nothing raised
+j = !(false); j.wait()    # raises
+x = $(false)              # raises CommandError
+nosuch                    # xoxo: nosuch: command not found, status 127
+```
 
 ### Display
 

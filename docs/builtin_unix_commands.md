@@ -230,7 +230,7 @@ Commands that are built into bash that xoxo runs from the `$PATH` (unless they a
 
 ## Bash/Zsh builtins absent from xoxo
 
-See [Differences From Bash and Zsh](differences_from_bash_and_zsh.md) for details.
+See [Differences From Bash and Zsh](language/differences_from_bash_and_zsh.md) for details.
 
 - `.` - use `source FILE`.
 - `:` - use `true` (`/usr/bin/true`)
@@ -265,7 +265,7 @@ See [Differences From Bash and Zsh](differences_from_bash_and_zsh.md) for detail
 
 ## Xonsh builtins absent from xoxo
 
-See [Differences From Xonsh](differences_from_xonsh.g.md) for details.
+See [Differences From Xonsh](language/differences_from_xonsh.g.md) for details.
 
 - `@...` command decorators, for now
 - `completer`

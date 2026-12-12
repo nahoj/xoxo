@@ -7,11 +7,12 @@ Welcome to xoxo documentation
 
 ### Learn More
 
-- [Differences From Bash](differences_from_bash_and_zsh.md): what differs from bash and zsh, and why.
-- [Differences From Xonsh](differences_from_xonsh.g.md): what differs from Xonsh, and why.
+- [Differences From Bash](language/differences_from_bash_and_zsh.md): what differs from bash and zsh, and why.
+- [Differences From Xonsh](language/differences_from_xonsh.g.md): what differs from Xonsh, and why.
 - [Builtin Unix Commands](builtin_unix_commands.md): every command built into xoxo, A to Z, including ones provided by Xonsh, and some notes on known commands that are *not* builtins.
 - [Configuration](config.md): `config` setting and the init file `rc.xo` (see the default one [../src/xoxo/data/rc.xo](https://github.com/nahoj/xoxo/blob/main/src/xoxo/data/rc.xo)).
 - [Language Reference](language/reference.md): the language's exact rules.
+- [Words](language/words.md): the parts of a word and their expansion.
 - ([Python Builtins](python_builtins.md): draft.)
 
 ### The Interactive Shell

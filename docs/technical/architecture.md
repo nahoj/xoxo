@@ -157,7 +157,7 @@ The routing is by the shape of the text, never by time, so a set of candidates n
 - Dependencies: `xonsh==0.25.*`, `prompt_toolkit`, `jedi`, `bracex`, `wcmatch`, `natsort`, `pygls`; dev groups in `../../pyproject.toml` (PEP 735). The commands, the checks before a commit and the CI steps are `TASKS.md` Conventions and `.github/workflows/test.yml`.
 - The entry points are `xoxo` (`xoxo.__main__:run`, whose first line sets SIGINT's default action) and `xoxo-lsp`. Debug views: `xoxo --complete TEXT`, `xoxo --dump {tokens,ast,python}`.
 - pre-commit runs ruff, ruff format and mypy through `uv run --frozen`, so the hook, CI and `uv run` agree.
-- The documentation's generated files come from `../differences_from_xonsh.toml` through `tools/gen_docs.py`; `tests/test_docs.py` fails when they differ from their source.
+- The documentation's generated files come from `language/differences_from_xonsh.toml` through `tools/gen_docs.py`; `tests/test_docs.py` fails when they differ from their source.
 
 ## Experiments
 

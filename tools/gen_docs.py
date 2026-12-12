@@ -1,9 +1,9 @@
-"""Generate the files that come from `docs/differences_from_xonsh.toml`.
+"""Generate the files that come from `docs/language/differences_from_xonsh.toml`.
 
-    uv run python tools/gen_docs.py            write docs/differences_from_xonsh.g.md and docs/differences_from_xonsh.g.html
+    uv run python tools/gen_docs.py            write docs/language/differences_from_xonsh.g.md and docs/language/differences_from_xonsh.g.html
     uv run python tools/gen_docs.py --check    exit 1 and name the stale files
 
-The TOML is the source (`docs/differences_from_xonsh.toml`). Standard library
+The TOML is the source (`docs/language/differences_from_xonsh.toml`). Standard library
 only: this script is run by hand and by `tests/test_docs.py`, with nothing to install.
 """
 
@@ -17,8 +17,11 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = ROOT / "docs" / "differences_from_xonsh.toml"
-OUTPUTS = ("docs/differences_from_xonsh.g.md", "docs/differences_from_xonsh.g.html")
+SOURCE = ROOT / "docs" / "language" / "differences_from_xonsh.toml"
+OUTPUTS = (
+    "docs/language/differences_from_xonsh.g.md",
+    "docs/language/differences_from_xonsh.g.html",
+)
 COMMAND = "uv run python tools/gen_docs.py"
 
 # id -> (what it means). The order is the legend's order.
@@ -108,7 +111,7 @@ def validate(data: dict[str, Any]) -> list[str]:
     return errors
 
 
-# --- docs/differences_from_xonsh.g.md ---------------------------------------------------------------------
+# --- docs/language/differences_from_xonsh.g.md ---------------------------------------------------------------------
 
 
 _SENTENCE_END = re.compile(r"(?<=[.?!]) (?=[A-Z`@\[$(])")
@@ -157,7 +160,7 @@ def render_md(data: dict[str, Any]) -> str:
     out = [
         f"# {meta['title']}",
         "",
-        f"*Generated from `docs/differences_from_xonsh.toml` by `tools/gen_docs.py`; do not edit. "
+        f"*Generated from `docs/language/differences_from_xonsh.toml` by `tools/gen_docs.py`; do not edit. "
         f"Edit the TOML, then run `{COMMAND}`.* "
         "The same rows can be sorted by reason and filtered in "
         "[differences_from_xonsh.g.html](differences_from_xonsh.g.html).",
@@ -198,7 +201,7 @@ def render_md(data: dict[str, Any]) -> str:
     return "\n".join(out).rstrip("\n") + "\n"
 
 
-# --- docs/differences_from_xonsh.g.html --------------------------------------------------------------
+# --- docs/language/differences_from_xonsh.g.html --------------------------------------------------------------
 
 _PAGE = """<!doctype html>
 <html lang="en">
@@ -259,7 +262,7 @@ article .topic { font-weight: 600; }
 <main>
 <h1 id="title"></h1>
 <p id="intro" class="muted"></p>
-<p class="muted">Generated from <code>docs/differences_from_xonsh.toml</code> by <code>tools/gen_docs.py</code>; do not edit.</p>
+<p class="muted">Generated from <code>docs/language/differences_from_xonsh.toml</code> by <code>tools/gen_docs.py</code>; do not edit.</p>
 <div class="controls">
   <div class="row"><span class="label">Group by</span>
     <button class="chip" type="button" data-group="domain" aria-pressed="true">domain</button>
@@ -392,8 +395,8 @@ def render_all(data: dict[str, Any] | None = None) -> dict[str, str]:
     """Output path (relative to the repository root) -> its content."""
     data = load() if data is None else data
     return {
-        "docs/differences_from_xonsh.g.md": render_md(data),
-        "docs/differences_from_xonsh.g.html": render_html(data),
+        "docs/language/differences_from_xonsh.g.md": render_md(data),
+        "docs/language/differences_from_xonsh.g.html": render_html(data),
     }
 
 
@@ -406,7 +409,12 @@ def main(argv: list[str]) -> int:
     data = load()
     errors = validate(data)
     if errors:
-        print("docs/differences_from_xonsh.toml:", *errors, sep="\n  ", file=sys.stderr)
+        print(
+            "docs/language/differences_from_xonsh.toml:",
+            *errors,
+            sep="\n  ",
+            file=sys.stderr,
+        )
         return 1
     files = render_all(data)
     if check:

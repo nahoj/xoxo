@@ -1,6 +1,6 @@
 # The differences between Xonsh and xoxo, one [[row]] per difference.
 # Edit this file, then run: uv run python tools/gen_docs.py
-# It writes docs/differences_from_xonsh.g.md and docs/differences_from_xonsh.g.html (tests/test_docs.py
+# It writes docs/language/differences_from_xonsh.g.md and docs/language/differences_from_xonsh.g.html (tests/test_docs.py
 # checks they are current).
 
 [meta]

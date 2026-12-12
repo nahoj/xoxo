@@ -1,6 +1,6 @@
 # xoxo for bash and zsh users
 
-What changes for someone who knows bash or zsh, grouped by why. Every line was checked with `xoxo -c` on 2026-11-20, and against zsh 5.9 (`zsh -f -c`, `zsh -f -i -c` for prompt behaviours) on 2026-12-03; the rules are in [the language reference](language/reference.md). Most errors below come with a hint giving the xoxo form.
+What changes for someone who knows bash or zsh, grouped by why. Every line was checked with `xoxo -c` on 2026-11-20, and against zsh 5.9 (`zsh -f -c`, `zsh -f -i -c` for prompt behaviours) on 2026-12-03; the rules are in [the language reference](reference.md). Most errors below come with a hint giving the xoxo form.
 
 "(same as OSH)" marks a rule that OSH, the bash-compatible shell of the Oils project, takes too against bash (its `known-differences` list); "(same as OSH `strict_x`)", one that OSH has as a strict option, named. It is evidence that bash's behaviour was not worth keeping, not a promise to follow OSH.
 
@@ -23,7 +23,7 @@ However, xoxo only implements a subset of traditional Bourne/POSIX-shell syntax 
 | zsh: `setopt NAME`, `unsetopt NAME`     | `shopt -s NAME`, `shopt -u NAME`; `set -o/+o NAME`, `set -x`                                  |
 | `source script.sh`                      | run with the `#!` shell or `sh` by default, its environment and functions come back           |
 | `{ a; b }`, `{ a; b}` (bash only)       | both                                                                                          |
-| `[[ -f a && $x == y* ]]`                | compatibility construct, see the ([reference](language/reference.md#conditional-expressions)) |
+| `[[ -f a && $x == y* ]]`                | compatibility construct, see the ([reference](reference.md#conditional-expressions)) |
 | bash, zsh: `diff <(sort a) <(sort b)`   | same, as a temp file: `L` ends first, `<(tail -f f)` waits until ^C                           |
 | zsh: `${ pwd; }/x`                      | zsh 5.9 says "bad substitution"; xoxo runs it as bash does                                    |
 
@@ -76,7 +76,7 @@ xoxo is Python with commands in it: the following are written as in Python. A st
   - xoxo: `x = $(cmd)`
 
 - `alias ll='ls -l'`
-  - xoxo: the same (`alias` and `unalias` are builtins), or `aliases["ll"] = "ls -l"`; the text is xoxo ([language reference](language/reference.md#aliases))
+  - xoxo: the same (`alias` and `unalias` are builtins), or `aliases["ll"] = "ls -l"`; the text is xoxo ([language reference](reference.md#aliases))
 
 - `print(x)` as a command name
   - xoxo: a `(` in the first word makes the line Python

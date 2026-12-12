@@ -23,8 +23,9 @@ _HINTS = {
     "select": "no `select`: print the choices, then `input()`",
 }
 
-# xonsh names that xoxo removed (docs/differences_from_xonsh.toml, "xonsh builtins
-# removed"): the `Builtins` alias table, and `XonshBackend` for the Python names.
+# xonsh names that xoxo removed (docs/language/differences_from_xonsh.toml,
+# "xonsh builtins removed"): the `Builtins` alias table, and `XonshBackend`
+# for the Python names.
 _REMOVED = (
     "completer",
     "compilex",

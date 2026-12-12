@@ -8,9 +8,9 @@ Also here: the two views of xonsh's job table that the `Backend` gives (``job_ro
 list is `docs/builtin_unix_commands.md`.
 
 To keep or wrap one: register it in ``Builtins.__init__`` before the snapshot of
-``names`` and give it a row in `docs/differences_from_xonsh.toml`. The pure parts go in
-a module with no xonsh (``runtime.jobs``, ``runtime.command_builtin``). Reserved to the
-backend.
+``names`` and give it a row in `docs/language/differences_from_xonsh.toml`. The pure
+parts go in a module with no xonsh (``runtime.jobs``, ``runtime.command_builtin``).
+Reserved to the backend.
 """
 
 import functools
