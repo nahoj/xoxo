@@ -182,7 +182,7 @@ In the order of priority. T41 comes before T42 (the new builtins land in the pac
 - **Tests**: `tests/runtime/test_jc_parse.py`: magic on `("env",)`, on a path `("/usr/bin/env",)`, on a two-word magic command jc knows (`git log` or one from `magic_commands`), an explicit parser, no parser → `LookupError`, a fake missing jc (`monkeypatch.setitem(sys.modules, "jc", None)`) → the message. `tests/cases/capturing.xo`: `print(![env -i A=1 env |-o].parse())` → what jc's `env` parser gives for `A=1` (check and write it); an alias `e='env -i A=1 env'` → the same (resolved argv).
 - **Done**: the rows pass.
 
-### [ ] T48 Flaky: `tests/e2e/test_lsp.py::test_prepare_rename_and_rename`
+### [x] T48 Flaky: `tests/e2e/test_lsp.py::test_prepare_rename_and_rename`
 
 - **Concern**: it hangs past the 240 s guard in its second session (`rename_session`), under load only: twice in three full runs (3.13 and 3.14), once in five and six runs of `tests/e2e/test_lsp.py -n 8` beside 8 busy CPUs, before T37 too (T37 review, 2026-12-10). Suspects: the waits with no timeout in the session helpers (`start_io`, `shutdown_async`, `stop`) or the server's jedi job.
 - **Do**: first make the hang say where it is: every wait of the helpers gets `asyncio.wait_for` (as the session at line ~476 does for `shutdown_async`), and on a timeout the test fails with the server's stderr and the step that timed out, then kills the server. Reproduce with the file in a loop under load (Conventions, Flaky tests), read which step times out, fix the cause in the server or the test (xoxo-testing, Flaky rows). If the cause is outside xoxo (pygls), report it and keep the timeouts with a comment naming it.

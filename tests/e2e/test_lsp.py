@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 from lsprotocol import types
-from pygls.lsp.client import LanguageClient
+from pygls.lsp.client import LanguageClient as _LanguageClient
 
 from xoxo import __version__
 from xoxo.lsp.positions import Encoding
@@ -18,6 +18,58 @@ from xoxo.lsp.tokens import encode
 from xoxo.syntax.highlight import spans
 from xoxo.syntax.scan_cache import ScanCache
 from xoxo.syntax.source import SourceFile
+
+
+class LanguageClient(_LanguageClient):
+    """pygls's client with every wait bounded (T48). A step that times out kills the
+    server and fails the test with the step's name and the server's stderr, instead of
+    leaving the 240 s guard to say nothing. The server's stderr is read as it comes, so a
+    full pipe cannot block the server."""
+
+    _stderr = b""
+    _drain: asyncio.Task[None] | None = None
+
+    async def start_io(self, cmd: str, *args: str, **kwargs: object) -> None:
+        await super().start_io(cmd, *args, **kwargs)
+        server = self._server
+        assert server is not None and server.stderr is not None
+        stream = server.stderr
+
+        async def drain() -> None:
+            while chunk := await stream.read(4096):
+                self._stderr += chunk
+
+        self._drain = asyncio.create_task(drain())
+
+    async def bounded[T](self, awaitable: Awaitable[T], timeout: float = 30) -> T:
+        """``await awaitable``, or kill the server and fail after ``timeout`` s."""
+        try:
+            return await asyncio.wait_for(awaitable, timeout=timeout)
+        except TimeoutError:
+            step = getattr(awaitable, "__qualname__", repr(awaitable))
+            self._kill()
+            pytest.fail(
+                f"{step} did not finish in {timeout} s; server stderr:\n"
+                + self._stderr.decode(errors="replace"),
+                pytrace=False,
+            )
+
+    def _kill(self) -> None:
+        if self._server is not None and self._server.returncode is None:
+            self._server.kill()
+
+    async def shutdown_async(
+        self, params: None, *args: object, **kwargs: object
+    ) -> None:  # type: ignore[override]
+        await self.bounded(super().shutdown_async(params, *args, **kwargs), timeout=10)  # type: ignore[arg-type]
+
+    async def stop(self) -> None:
+        """Stop the client; a server that does not exit is killed."""
+        try:
+            await asyncio.wait_for(super().stop(), timeout=10)
+        except TimeoutError:
+            self._kill()
+            raise
 
 
 @pytest.fixture(autouse=True)
@@ -43,7 +95,7 @@ async def initialize(
             if encodings is not None
             else None
         )
-        result = await asyncio.wait_for(
+        result = await client.bounded(
             client.initialize_async(
                 types.InitializeParams(
                     capabilities=types.ClientCapabilities(general=general),
@@ -128,7 +180,7 @@ async def tokens_session() -> tuple[list[int], list[int]]:
     await client.start_io(sys.executable, "-m", "xoxo.lsp")
     uri = "file:///tmp/x.xo"
     try:
-        await asyncio.wait_for(
+        await client.bounded(
             client.initialize_async(
                 types.InitializeParams(
                     capabilities=types.ClientCapabilities(), root_uri=None
@@ -145,7 +197,7 @@ async def tokens_session() -> tuple[list[int], list[int]]:
             )
         )
         ident = types.TextDocumentIdentifier(uri=uri)
-        first = await asyncio.wait_for(
+        first = await client.bounded(
             client.text_document_semantic_tokens_full_async(
                 types.SemanticTokensParams(text_document=ident)
             ),
@@ -162,7 +214,7 @@ async def tokens_session() -> tuple[list[int], list[int]]:
                 ],
             )
         )
-        second = await asyncio.wait_for(
+        second = await client.bounded(
             client.text_document_semantic_tokens_full_async(
                 types.SemanticTokensParams(text_document=ident)
             ),
@@ -236,7 +288,7 @@ async def pulling_session(
     uri = "file:///tmp/p.xo"
     ident = types.TextDocumentIdentifier(uri=uri)
     try:
-        init = await asyncio.wait_for(
+        init = await client.bounded(
             client.initialize_async(
                 types.InitializeParams(
                     capabilities=types.ClientCapabilities(
@@ -267,14 +319,14 @@ async def pulling_session(
             )
         )
         await asyncio.sleep(1)  # a push, if any, would have come (delay 0.25 s)
-        report = await asyncio.wait_for(
+        report = await client.bounded(
             client.text_document_diagnostic_async(
                 types.DocumentDiagnosticParams(text_document=ident)
             ),
             timeout=30,
         )
         assert isinstance(report, types.RelatedFullDocumentDiagnosticReport)
-        again = await asyncio.wait_for(
+        again = await client.bounded(
             client.text_document_diagnostic_async(
                 types.DocumentDiagnosticParams(
                     text_document=ident, previous_result_id=report.result_id
@@ -331,7 +383,7 @@ async def diagnostics_session(
     await client.start_io(sys.executable, "-m", "xoxo.lsp")
     uri = "file:///tmp/d.xo"
     try:
-        await asyncio.wait_for(
+        await client.bounded(
             client.initialize_async(
                 types.InitializeParams(
                     capabilities=types.ClientCapabilities(), root_uri=None
@@ -445,7 +497,7 @@ async def _kept_error_session() -> None:
     await client.start_io(sys.executable, "-m", "xoxo.lsp")
     uri = "file:///tmp/k.xo"
     try:
-        await asyncio.wait_for(
+        await client.bounded(
             client.initialize_async(
                 types.InitializeParams(
                     capabilities=types.ClientCapabilities(), root_uri=None
@@ -473,7 +525,7 @@ async def _kept_error_session() -> None:
         assert lines(3)[0] == []
         assert lines(3)[-1] == [(0, 7, 10)]
     finally:  # also after a failed assertion: stop() waits for the server to exit
-        await asyncio.wait_for(client.shutdown_async(None), timeout=10)
+        await client.shutdown_async(None)
         client.exit(None)
         await client.stop()
 
@@ -504,7 +556,7 @@ async def completion_session(
     lines = text.split("\n")
     position = types.Position(len(lines) - 1, len(lines[-1]))
     try:
-        await asyncio.wait_for(
+        await client.bounded(
             client.initialize_async(
                 types.InitializeParams(
                     capabilities=types.ClientCapabilities(),
@@ -525,7 +577,7 @@ async def completion_session(
         deadline = asyncio.get_running_loop().time() + 30
         while True:
             logs.clear()
-            answer = await asyncio.wait_for(
+            answer = await client.bounded(
                 client.text_document_completion_async(
                     types.CompletionParams(
                         text_document=types.TextDocumentIdentifier(uri=uri),
@@ -603,7 +655,7 @@ async def jedi_session[T](
     uri = "file:///tmp/h.xo"
     answer: T | None = None
     try:
-        await asyncio.wait_for(
+        await client.bounded(
             client.initialize_async(
                 types.InitializeParams(
                     capabilities=types.ClientCapabilities(), root_uri=None
@@ -621,7 +673,7 @@ async def jedi_session[T](
         )
         deadline = asyncio.get_running_loop().time() + 30
         while not answer and asyncio.get_running_loop().time() < deadline:
-            answer = await asyncio.wait_for(ask(client, uri), timeout=30)
+            answer = await client.bounded(ask(client, uri))
             if not answer:
                 await asyncio.sleep(0.3)
         await client.shutdown_async(None)
