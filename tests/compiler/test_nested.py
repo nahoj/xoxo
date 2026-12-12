@@ -244,6 +244,16 @@ REWRITTEN = [
     ("try: x() except OSError: y()", "try: x()\nexcept OSError: y()"),
     ("@ if a: x()\n  else: y()", "if a: x()\nelse: y()"),
     ("@ if a:\n    x()\n  else:\n    y()", "if a:\n    x()\nelse:\n    y()"),
+    ("x(); if a: y()", "x();\nif a: y()"),
+    ("x(); if a: y() else: z()", "x();\nif a: y()\nelse: z()"),
+    ("x(); if a: y()\n     else: z()", "x();\nif a: y()\nelse: z()"),
+    ("if a: x(); for b in c: d()", "if a:\n      x();\n      for b in c: d()"),
+    ("x(); for f in fs:\n         print(f)", "x();\nfor f in fs:\n         print(f)"),
+    ("if a:\n    x(); if b: y()", "if a:\n    x();\n    if b: y()"),
+    (
+        "if a: x(); if b: y(); for c in d: e()",
+        "if a:\n      x();\n      if b:\n                 y();\n                 for c in d: e()",
+    ),
 ]  # fmt: skip
 
 

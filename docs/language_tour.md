@@ -339,6 +339,7 @@ The colon of a header may be followed by another header, as in Coconut. A clause
 
     with open(p) as fh: for line in fh: print(line.rstrip())
     if a: if b: x() else: y()         # the else of `if b`
+    print("start"); for f in fs: g(f) # a compound after `;`: its own line, in the same block
 
 After a colon the mode is Python, so a command there needs `$ `. Reference: [one-line blocks](language_reference.md#one-line-blocks).
 

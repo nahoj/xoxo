@@ -128,7 +128,10 @@ STATUS_TABLE = [
     ("@ if a:", I),  # `@ ` before a header: Python wants a block (language reference, Statements)
     ("@ if a: x()", C),
     ("if a: @ if b: x()", C),
-    ("x(); if a: y()", X),
+    ("x(); if a: y()", C),
+    ("x(); if a:", I),
+    ("if a: x(); for b in c:", I),
+    ("x(); if a: y() else: z()", C),
     # decorators need what they decorate
     ("@deco", I),
     ("@deco\n", I),

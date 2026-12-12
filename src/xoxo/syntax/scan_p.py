@@ -202,9 +202,8 @@ def _header_colon(state: ScanState, frame: PFrame, pos: int) -> bool:
 
 def _misplaced_header(state: ScanState, frame: PRegionFrame) -> None:
     """A header that follows a colon or a `;` on its line (M9): a
-    clause or a `case` starts its own line, a compound statement does not follow a
-    `;`. Decided here, at the colon: `case(x)` and `match(y)` are calls without one.
-    The span is the keyword."""
+    clause or a `case` starts its own line. Decided here, at the colon: `case(x)` and
+    `match(y)` are calls without one. The span is the keyword."""
     follows = state.follows
     if (
         follows is None
@@ -235,13 +234,6 @@ def _misplaced_header(state: ScanState, frame: PRegionFrame) -> None:
             end,
             "`case` starts its own line",
             "put it at the start of the next line, in the block of its `match`",
-        )
-    elif follows[0] is Tok.SEMI:
-        state.error_at(
-            start,
-            end,
-            "a compound statement cannot follow `;`",
-            "start it on its own line",
         )
 
 

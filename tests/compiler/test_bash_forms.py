@@ -150,6 +150,7 @@ def test_spans_are_the_bash_word() -> None:
 
 # Inputs that keep their old report, or compile.
 NEAR_MISSES_COMPILE = [
+    "x = 1; if x: $ echo then",
     "for f in fs: $ echo do",
     "$ echo for do done",
     "echo '$((1+2))'",
@@ -168,7 +169,6 @@ def test_near_miss_still_compiles(text: str) -> None:
 
 
 NEAR_MISSES_ERROR = [
-    ("x = 1; if x: $ echo then", "a compound statement cannot follow `;`"),
     ("for f in : pass", "invalid syntax"),
     ("for f in fs\nx = 1", "expected ':'"),
     ("for f in fs", "expected ':'"),

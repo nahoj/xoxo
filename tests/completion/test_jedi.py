@@ -112,6 +112,7 @@ ROWS: list[tuple[str, dict[str, Any], dict[str, Any], set[str]]] = [
     ("ls @(Path(p).parent.na", {"Path": Path, "p": "x"}, {}, {"name"}),  # P8
     # names bound by a header of the line (M9)
     ("for p in ps: p.na", {"ps": [Path("x")]}, {}, {"name"}),
+    ("x = 1; for p in ps: p.na", {"ps": [Path("x")]}, {}, {"name"}),  # T43
     ("with open(f) as fh: for line in fh: print(line.st", {"open": open, "f": "x"}, {}, {"startswith", "strip"}),
     ("@ for p in ps: p.na", {"ps": [Path("x")]}, {}, {"name"}),
     ("def f(x: str): x.up", {}, {}, {"upper"}),

@@ -104,7 +104,16 @@ The colon of a compound statement header may be followed on the same line by sim
 
 Any compound header may stand there (`if`, `while`, `for`, `with`, `try`, `def`, `class`, `match` and the `async` forms), and a clause line may hold one after its own colon (`else: for f in fs: g(f)`). The statements after the last colon, separated by `;`, are all in the innermost block: `if a: if b: x(); y()` runs `y()` only when `b` holds.
 
-A compound statement cannot follow `;` (`x(); if a: y()`), as in Python. Right after a colon or a `;`, a clause (`elif`, `else`, `except`, `finally`), `case` and a decorator are errors (`if a: else: y()`). Nothing follows the colon of `match` on its line: its `case` lines come in its indented block.
+A compound statement after `;` is a statement of the block that holds the statement before the `;`: it means what it means moved to a line of its own at that block's indentation. Its column, for a clause on a later line and for the indentation of its block, is its keyword's, as for a header written after `@ `. The statements after its last colon are in its innermost block.
+
+    x(); if a: y()            # x(), then if a: y()
+    x(); if a: y()
+         else: z()            # lines up with `if`
+    if a: x(); for b in c: d()   # the loop is in the block of `if a`, after x()
+    x(); for f in fs:
+             print(f)         # the block is past the column of `for`
+
+Right after a colon or a `;`, a clause (`elif`, `else`, `except`, `finally`), `case` and a decorator are errors (`if a: else: y()`). Nothing follows the colon of `match` on its line: its `case` lines come in its indented block.
 
 A line of nested headers means what it means with each header that follows a colon moved to a line of its own, at the column where it starts. Python's indentation rules then apply to the lines that follow: a clause lines up with its header, a statement at a header's column is in the block that holds that header, and the block of a line that ends with a colon is indented past the column of its innermost header, by any width, as in Python:
 

@@ -474,6 +474,13 @@ POSITIONS = [
     ("if x:\n    ls\nls", Mode.U, "STMT_P STMT_P STMT_U"),
     ("if x:\n    $ ls\n    y = 1", Mode.U, "STMT_P STMT_U OPEN_U STMT_P"),
     ("  a; b", Mode.U, "STMT_P STMT_P"),  # after `;` the line's default
+    (
+        "echo a; for i in x: y",
+        Mode.U,
+        "STMT_U STMT_P STMT_P",
+    ),  # T43: a compound after `;`
+    ("x(); if a: y()", Mode.U, "STMT_P STMT_P STMT_P"),
+    ("x(); @ if a: y()", Mode.U, "STMT_P STMT_P OPEN_P STMT_P"),
 ]
 
 
@@ -485,7 +492,7 @@ def test_positions(text: str, default: Mode, expected: str) -> None:
 # --- after a header colon or a `;` (M9, T9.2) -----------------------------
 
 # (text, message, the text under the error's span); the clauses, `case`, compound
-# statements after `;`, decorators and what follows a `match` header.
+# decorators and what follows a `match` header.
 MISPLACED = [
     ("if a: else: b()", "`else` starts its own line", "else"),
     ("try: x(); except E: y()", "`except` starts its own line", "except"),
@@ -495,16 +502,11 @@ MISPLACED = [
     ("match x: y()", "the cases of `match` go on the next lines", "y"),
     ("match x: $ ls", "the cases of `match` go on the next lines", "$"),
     ("for x in xs: case 1: f()", "`case` starts its own line", "case"),
-    ("x(); if a: y()", "a compound statement cannot follow `;`", "if"),
-    ("x(); async def f(): pass", "a compound statement cannot follow `;`", "async"),
-    ("if a: x(); for b in c: d()", "a compound statement cannot follow `;`", "for"),
     ("if a: @dec", "a decorator starts its own line", "@"),
     ("x(); @dec", "a decorator starts its own line", "@"),
     ("if a: @dec(1)", "a decorator starts its own line", "@"),
     # `@ ` before a header: the span is the keyword's (T10.0a)
     ("if a: @ else: b()", "`else` starts its own line", "else"),
-    ("x(); @ if a: y()", "a compound statement cannot follow `;`", "if"),
-    ("x(); @ async def f(): pass", "a compound statement cannot follow `;`", "async"),
     ("match x: @ f()", "the cases of `match` go on the next lines", "@"),
 ]
 
@@ -629,8 +631,7 @@ NOT_MISPLACED = [
 def test_what_may_follow_a_colon_or_a_semicolon(text: str) -> None:
     messages = [d.message for d in scanned(text).diagnostics]
     assert not any(
-        "starts its own line" in m or "cannot follow" in m or "go on the next" in m
-        for m in messages
+        "starts its own line" in m or "go on the next" in m for m in messages
     ), messages
 
 

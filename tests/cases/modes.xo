@@ -179,6 +179,20 @@ if True: @ if True: print(1)
 x = 0; match: int = 1; print(match)
 #> 1
 
+# a compound statement after `;` is a statement of the block before it (T43)
+print(1); if True: print(2)
+#> 1
+#> 2
+
+echo a; for i in range(2): print(i)
+#> a
+#> 0
+#> 1
+
+x = 0; while x < 2: x += 1; print(x)
+#> 1
+#> 2
+
 # `echo ok` is Python after `;`: an error
 x = 2; print(x * 2); echo ok
 #? 1

@@ -1,6 +1,8 @@
 """The nesting plan (T12.3), as the skeleton it gives
 Python and the errors E1-E4."""
 
+import re
+
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -59,6 +61,17 @@ def skeleton(text: str) -> str:
 ROWS = [
     ("x = 1\nif a: x()\nelse: y()", "x = 1\nif a: x()\nelse: y()"),
     ("if a: if b: x()\nelse: y()", "if a:\n······if b: x()\nelse: y()"),
+    # a compound statement after `;` (T43): a line of its own in the block before it
+    ("x(); if a: y()", "x();\nif a: y()"),
+    ("x(); if a: y() else: z()", "x();\nif a: y()\nelse: z()"),
+    ("if a: x(); for b in c: d()", "if a:\n······x();\n······for b in c: d()"),
+    ("if a:\n    x(); for b in c: d()", "if a:\n    x();\n····for b in c: d()"),
+    ("x(); for f in fs:\n         print(f)", "x();\nfor f in fs:\n         print(f)"),
+    (
+        "x(); match v:\n         case 1: f()",
+        "x();\nmatch v:\n         case 1: f()",
+    ),
+    ("x(); @ if a: y()", "x();\nif a: y()"),
     ("if a: @ if b: x()", "if a:\n········if b: x()"),
     (
         "if a: with lock: n += 1\nelse: n -= 1",
@@ -214,6 +227,13 @@ def test_a_reindent_is_the_headers_indentation() -> None:
     assert list(result.reindents.values()) == ["  "]
 
 
+def test_a_clause_lines_up_with_a_compound_after_a_semicolon() -> None:
+    result, shown = planned("x(); if a: y()\n     else: z()")
+    assert shown == "x();\nif a: y()\nelse: z()"
+    assert list(result.reindents.values()) == [""]
+    assert not result.diagnostics
+
+
 # E1-E4: text, the text under the span, the message, the hint (None: any)
 ERRORS = [
     # E1: lines up with no header
@@ -271,6 +291,18 @@ ERRORS = [
         "except",
         "the `for` of line 1 takes no `except`",
         None,
+    ),
+    (
+        "x(); if a: y()\nelse: z()",
+        "else",
+        "this `else` lines up with no header",
+        None,
+    ),
+    (
+        "x(); for f in fs:\n    print(f)",
+        "print",
+        "the block of `for` (line 1) must be indented past its column 5",
+        "indent it to column 9",
     ),
     # E3: the block is indented past its header's column
     (
@@ -365,13 +397,16 @@ def test_a_group_with_newlines_is_one_line() -> None:
 
 def has_something_to_plan(text: str) -> bool:
     """A nest point, a clause that follows a statement, or an `@ ` header."""
-    kinds = [
-        t.kind for t in scan(SourceFile("t", text)).tokens if t.kind is not Tok.CONT
-    ]
+    tokens = [t for t in scan(SourceFile("t", text)).tokens if t.kind is not Tok.CONT]
+    kinds = [t.kind for t in tokens]
     for i, kind in enumerate(kinds):
         if kind not in (Tok.STMT_P, Tok.STMT_U):
             continue
         before = kinds[i - 1] if i else None
+        if before is Tok.SEMI:  # a compound statement after `;` is a nest point
+            rest = text[tokens[i].start :].lstrip("$ ")
+            if re.match(r"(if|for|while|with|try|def|class|match|async)\b", rest):
+                return True
         if before is Tok.HEADER_COLON:
             return True
         if before not in (None, Tok.NEWLINE, Tok.INDENT, Tok.SEMI):

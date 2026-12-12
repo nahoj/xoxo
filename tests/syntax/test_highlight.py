@@ -116,7 +116,7 @@ ROWS = [
     (")", "error[)]"),
     # after a header colon or a `;` (M9): errors on the keyword
     ("if a: else: b()", "p.keyword[if] p.name[a] p.operator[:] error[else] p.operator[:] p.name[b] p.operator[(] p.operator[)]"),
-    ("x(); if a: y()", "p.name[x] p.operator[(] p.operator[)] u.operator[;] error[if] p.name[a] p.operator[:] p.name[y] p.operator[(] p.operator[)]"),
+    ("x(); if a: y()", "p.name[x] p.operator[(] p.operator[)] u.operator[;] p.keyword[if] p.name[a] p.operator[:] p.name[y] p.operator[(] p.operator[)]"),  # T43: a compound after `;`
     ("if a: case(x)", "p.keyword[if] p.name[a] p.operator[:] p.name[case] p.operator[(] p.name[x] p.operator[)]"),
     ("if a: match = {}", "p.keyword[if] p.name[a] p.operator[:] p.name[match] p.operator[=] p.operator[{] p.operator[}]"),
     # headers on one line (M9): every keyword of a header is a keyword, a soft keyword

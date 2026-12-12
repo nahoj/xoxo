@@ -2,6 +2,7 @@
 
 ``plan`` reads the parser's tokens and says where the Python text needs a new line of
 its own: after a header colon that is followed by a compound statement (a *nest point*),
+before a compound statement that follows a `;`,
 before a clause that follows a statement on the same line, and at the start of a clause
 line that lines up with a header written after `@ `. It keeps one stack like Python's
 indentation stack over the rewritten text, so a clause on a later line binds to the
@@ -23,9 +24,11 @@ of the stack, whose column is the clause keyword's (none: E1; one that does not 
 it: E2), and a clause bound to an ``@ `` header is reindented to that header's
 indentation. Any other line pops the entries wider than it. Each later statement of the
 line is a nest point after a header colon (a ``Nest`` at the colon, indentation = the
-line's plus spaces up to the header's column) or a same-line clause (the innermost
-entry of this line that accepts it, none: E4). The errors are about the clause keyword
-or the block line's first token:
+line's plus spaces up to the header's column), a compound statement after a `;` (a
+``Nest`` at the marker, indentation = the block's; a simple statement written after
+the block's header colon moves to its own line first) or a same-line clause (the
+innermost entry of this line that accepts it, none: E4). The errors are about the
+clause keyword or the block line's first token:
 
 - E1 "this `else` lines up with no header", hinting at the nearest header that accepts
   it;
@@ -105,6 +108,7 @@ class _Statement:
     colon: int  # token index of its HEADER_COLON, or -1
     after_colon: bool  # it follows a header colon
     same_line: bool  # it follows a statement's last token: a clause
+    after_semi: bool = False  # it follows a `;`
 
 
 class _Plan:
@@ -151,10 +155,23 @@ class _Plan:
         base = next(i for i, e in enumerate(self.stack) if e is entry)
         current = entry.indent  # the rewritten indentation of the line being written
         header = entry if head.colon >= 0 else None
+        suite = (
+            None  # the first statement of the header's block written after its colon
+        )
         for previous, statement in itertools.pairwise(statements):
             if statement.after_colon and statement.kind and previous.colon >= 0:
                 current = self.nest_point(statement, current, base)
                 header = self.stack[-1]
+                suite = None
+            elif statement.after_colon and previous.colon >= 0:
+                suite = statement
+            elif statement.after_semi and statement.kind not in CLAUSE_KEYWORDS:
+                if statement.kind:
+                    if suite is not None:  # the block moves to a line of its own
+                        current = self.nest_point(suite, current, base, compound=False)
+                        suite = None
+                    current = self.after_semi(statement, current, base)
+                    header = self.stack[-1]
             elif statement.same_line and statement.kind in CLAUSE_KEYWORDS:
                 bound = self.same_line_clause(statement, base)
                 if bound is not None:
@@ -254,8 +271,12 @@ class _Plan:
 
     # --- later statements of the line ----------------------------------------------
 
-    def nest_point(self, statement: _Statement, current: str, base: int) -> str:
-        """A header after a header colon: a line of its own, at its column."""
+    def nest_point(
+        self, statement: _Statement, current: str, base: int, *, compound: bool = True
+    ) -> str:
+        """The statement after a header colon on a line of its own, at its column. A
+        simple statement (``compound`` false) is the first of a block that a compound
+        statement after a `;` joins: its entry is replaced by that one's."""
         keyword = self.tokens[statement.keyword]
         column = _column(self.text, keyword.start)
         indent = current + " " * max(column - indent_width(current), 1)
@@ -266,12 +287,36 @@ class _Plan:
                 indent_width(indent),
                 column,
                 indent,
-                statement.kind,
+                statement.kind if compound else "",
                 self.line_of(keyword),
                 special=True,
             )
         )
         return indent
+
+    def after_semi(self, statement: _Statement, current: str, base: int) -> str:
+        """A compound statement after a `;`: a line of its own in the block of the
+        statement before the `;` (indentation ``current``), its column its keyword's."""
+        keyword = self.tokens[statement.keyword]
+        stack = self.stack
+        width = indent_width(current)
+        while len(stack) > base + 1 and stack[-1].width > width:
+            stack.pop()
+        entry = _Entry(
+            width,
+            _column(self.text, keyword.start),
+            current,
+            statement.kind,
+            self.line_of(keyword),
+            special=True,
+        )
+        if stack[-1].width == width:
+            stack[-1] = entry
+        else:
+            stack.append(entry)
+        self.mark_special(base)
+        self.nests[statement.marker] = current
+        return current
 
     def same_line_clause(self, statement: _Statement, base: int) -> _Entry | None:
         """A clause after a statement of its line: the innermost header of the line
@@ -326,8 +371,11 @@ class _Plan:
             after = before is Tok.HEADER_COLON
             same_line = position > 0 and before not in (Tok.HEADER_COLON, Tok.SEMI)
             result.append(
-                _Statement(marker, keyword, sigil, kind, colon, after, same_line)
-            )
+                _Statement(
+                    marker, keyword, sigil, kind, colon, after, same_line,
+                    before is Tok.SEMI,
+                )
+            )  # fmt: skip
         return result
 
     def header_kind(self, keyword: int, stop: int) -> str:

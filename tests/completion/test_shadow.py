@@ -78,6 +78,8 @@ ROWS: list[tuple[str, str, tuple[str, ...], tuple[tuple[str, str], ...]]] = [
     (f"else: for x in y: x.a{CURSOR}", "if True: pass\nelse:\n    for x in y:\n        x.a", ("y",), ()),
     (f"for p in ps: f(p).na{CURSOR}", "for p in ps:\n    f(p).na", ("f", "ps"), ()),
     (f"for p in ps: x = 1; p.na{CURSOR}", "for p in ps:\n    p.na", ("ps",), ()),
+    (f"x(); for p in ps: p.na{CURSOR}", "for p in ps:\n    p.na", ("ps",), ()),  # T43
+    (f"if a: x(); for p in ps: p.na{CURSOR}", "if a:\n    for p in ps:\n        p.na", ("a", "ps"), ()),
     (f"for p in ps: p |> f |> .a{CURSOR}", "for p in ps:\n    __xoxo_v0__ = p\n    __xoxo_v1__ = f(__xoxo_v0__)\n    it = __xoxo_v1__\n    it.a", ("ps", "f"), ()),
     (f"for p in $PATH: p.up{CURSOR}", "for p in __xoxo_s0__:\n    p.up", (), (("__xoxo_s0__", "PATH"),)),
     # a clause after a statement goes at its header's level after a `pass` body, and
