@@ -74,6 +74,7 @@ Copying from Xonsh's own documentation: its examples are written after a `@ ` pr
 | exit status | `.returncode`, `.rtn` | `.returncode` | runtime |  |
 | every status of a pipeline | `.pipestatus` | `.pipestatus` | runtime |  |
 | stdout / stderr | `.out` (stripped), `.err`, `.output`, `.errors`, `.lines` | `.out`, `.err` (not stripped; an error when not captured), `.raw_out`, `.raw_err` (Xonsh has them too) | robustness |  |
+| streaming a command's output | iterate a `CommandPipeline` (`itercheck`) | `Job.lines()` and `.chunks()`: `!(tail -f log).lines()`; closing them early ends the job | runtime | #204 |
 | truth | true when status is 0 | same | runtime |  |
 | `== 2` | equal to its return code | `TypeError` (write `.returncode == 2`) | robustness |  |
 | iteration | lines of output | not iterable | robustness |  |

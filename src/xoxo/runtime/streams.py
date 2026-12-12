@@ -11,8 +11,9 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 from collections.abc import Callable, Iterable, Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import replace
 from pathlib import Path
 
@@ -81,6 +82,29 @@ class TempFiles:
         """Remove the files that exist."""
         for path in self._paths:
             path.unlink(missing_ok=True)
+
+
+def follow(path: Path, is_done: Callable[[], bool]) -> Iterator[bytes]:
+    """What a running job writes to ``path`` (decision 204), as it is written: each
+    read of up to 64 KiB; with nothing new, a pause of 10 ms unless the job is done,
+    which ends it after one last read to the end. The file may not exist yet."""
+    fd = None
+    try:
+        while True:
+            done = is_done()  # asked before the read: what it wrote is read
+            if fd is None:
+                with suppress(FileNotFoundError):
+                    fd = os.open(path, os.O_RDONLY)
+            data = os.read(fd, 65536) if fd is not None else b""
+            if data:
+                yield data
+            elif done:
+                return
+            else:
+                time.sleep(0.01)
+    finally:
+        if fd is not None:
+            os.close(fd)
 
 
 def flush_std() -> None:

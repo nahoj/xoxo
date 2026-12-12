@@ -320,6 +320,11 @@ A `Job` is not a `Result`: its truth value and the `Result` attributes (`.return
     @ j.wait()                # a Result, once make has ended
     print(j.returncode)       # error: use `.wait().returncode`, or `![…]` to run and wait
 
+`j.lines()` and `j.chunks()` give the job's stdout while it runs: lines as text without their newline, or the bytes of each read. At the end they wait for the job and raise `CommandError` if it failed, as `$(…)` does. Closing one early (`break`, an exception, ^C) ends the job's processes with `SIGTERM`, and its status raises nothing. One reader per job: a second call, or one after `.wait()`, is a `RuntimeError` (use `.wait().out`); `!(p |-O)` has no stdout to read.
+
+    for line in !(tail -f log).lines():
+        if "ready" in line: break     # ends tail
+
 ### Capture flags
 
 A word made of `-` and letters, written after a `|` and last in `$(…)`, `![…]` or `!(…)`, says which streams are captured; blanks may surround it (`$(ls |-e)`, `$(ls | -e )`). It covers every list of the form. `o` is stdout and `e` stderr. A lowercase letter adds the stream to the form's default, an uppercase one removes it.

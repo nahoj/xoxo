@@ -160,7 +160,7 @@ In the order of priority. T41 comes before T42 (the new builtins land in the pac
 - **Tests**: `tests/runtime/test_types.py`: rows for bytes and str construction, decoding, `NotCapturedError`. `tests/cases/capturing.xo`: `print(![printf '\xff' |-o].raw_out)` → `b'\xff'`; `print(repr(![printf '\xff' |-o].out))` → `'\udcff'`; `![true].raw_out` → the error with `-o`; `print(!(printf a).wait().raw_out)` → `b'a'`.
 - **Done**: the rows pass.
 
-### [ ] T46 `Job.lines()` and `Job.chunks()`: a job's output while it runs
+### [x] T46 `Job.lines()` and `Job.chunks()`: a job's output while it runs
 
 - **Concern**: a job's output is available only after `.wait()`; `for line in !(tail -f log).lines(): …` cannot be written. Decision 204: read the job's capture file (decision 2) while the job runs; no pipe. After T45.
 - **Do**:

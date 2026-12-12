@@ -214,3 +214,38 @@ f <(echo a)
 
 @ ![true].raw_out
 #? 1
+
+# `Job.lines()` and `.chunks()`: the output while the job runs (decision 204)
+@ for l in !(printf 'a\nb').lines(): print(l)
+#> a
+#> b
+
+@ print(b"".join(!(printf ab).chunks()))
+#> b'ab'
+
+# a line arrives before the job ends
+@ import time; t = time.monotonic(); first = next(!(sh -c 'echo a; sleep 2; echo b').lines()); print(first, time.monotonic() - t < 1)
+#> a True
+
+# `break` ends the job at once
+@ import time; t = time.monotonic(); j = !(sh -c 'echo a; exec sleep 30'); g = j.lines(); print(next(g)); g.close(); print(j.done, time.monotonic() - t < 5)
+#> a
+#> True True
+
+# its processes, and what they started, are gone
+@ g = !(sh -c 'echo a; sleep 30.25').lines(); next(g); g.close(); print(![pgrep -fx 'sleep 30.25'].returncode)
+#> 1
+
+# a failed job raises at the end, as `$(…)`
+@ for l in !(sh -c 'echo a; exit 3').lines(): print(l)
+#> a
+#? 3
+
+# one reader
+@ j = !(echo a); print(list(j.lines())); j.lines()
+#> ['a']
+#? 1
+
+@ list(!(echo a |-O).lines())
+#> a
+#? 1

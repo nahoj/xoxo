@@ -293,6 +293,15 @@ status = "mvp"
 
 [[row]]
 domain = "result"
+topic = "streaming a command's output"
+xonsh = "iterate a `CommandPipeline` (`itercheck`)"
+xoxo = "`Job.lines()` and `.chunks()`: `!(tail -f log).lines()`; closing them early ends the job"
+reasons = ["runtime"]
+decisions = [204]
+status = "mvp"
+
+[[row]]
+domain = "result"
 topic = "truth"
 xonsh = "true when status is 0"
 xoxo = "same"

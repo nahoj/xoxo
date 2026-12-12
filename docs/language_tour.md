@@ -239,6 +239,7 @@ Flags last in the form, after a `|`, choose what is captured: `-o` stdout, `-e` 
     @ r                       # shows <returncode=1 err='err'>
     j = !(sleep 0.2)
     @ j.wait()                # shows <returncode=0>
+    for line in !(tail -f log).lines(): print(line)   # the output as it comes; `break` ends tail
 
 Reference: [running and capturing](language_reference.md#running-and-capturing).
 

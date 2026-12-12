@@ -8,9 +8,13 @@ decision 3), ``subshell`` (the state a command can change, restored afterwards) 
 files, how aliases are resolved, how a missing command is reported.
 """
 
+import contextlib
+import os
 import pathlib
+import signal
 import sys
 from collections.abc import Callable, Sequence
+from functools import partial
 from typing import TYPE_CHECKING, Literal
 
 from xoxo.runtime.aliases import RUNNING, Group
@@ -24,7 +28,7 @@ from xoxo.runtime.pipeline import (
     temporary_env,
     write_here_strings,
 )
-from xoxo.runtime.streams import TempFiles, destination, flush_std
+from xoxo.runtime.streams import TempFiles, destination, flush_std, follow
 from xoxo.runtime.subshell import subshell as _subshell
 from xoxo.runtime.types import (
     Command,
@@ -91,6 +95,19 @@ def _run(
     return result
 
 
+def _descendants(pid: int) -> list[int]:
+    """The children of ``pid``, and theirs (Linux's /proc; none elsewhere)."""
+    found: list[int] = []
+    try:
+        for task in os.listdir(f"/proc/{pid}/task"):
+            text = pathlib.Path(f"/proc/{pid}/task/{task}/children").read_text()
+            for child in map(int, text.split()):
+                found += [child, *_descendants(child)]
+    except OSError:
+        pass
+    return found
+
+
 def start(
     session: "Session",
     cmds: Sequence[Command],
@@ -139,8 +156,16 @@ def start(
         session.last_result = result
         return result
 
+    def stop() -> None:
+        # The processes and what they started (`sh -c 'a; sleep 30'`), found first.
+        pids = [*proc.pids, *(d for p in proc.pids for d in _descendants(p))]
+        for pid in pids:
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, signal.SIGTERM)
+
     pid = proc.pids[-1] if proc.pids else None
-    return Job(plan.display, finish, lambda: proc.done, pid)
+    stream = None if plan.out is None else partial(follow, plan.out, lambda: proc.done)
+    return Job(plan.display, finish, lambda: proc.done, pid, stream, stop)
 
 
 def feed(

@@ -1,7 +1,7 @@
 """Values that cross the backend seam and reach users."""
 
 import subprocess
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Generator, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -182,11 +182,16 @@ class Job:
         finish: Callable[[], Result],
         is_done: Callable[[], bool],
         pid: int | None = None,
+        stream: Callable[[], Iterator[bytes]] | None = None,
+        stop: Callable[[], None] = lambda: None,
     ) -> None:
         self.cmd = cmd
         self.pid = pid
         self._finish = finish
         self._is_done = is_done
+        self._stream = stream  # the stdout capture read while it grows; None: none
+        self._stop = stop  # ends the job's processes (SIGTERM)
+        self._claimed = False
         self._result: Result | None = None
 
     def wait(self) -> Result:
@@ -194,6 +199,46 @@ class Job:
         if self._result is None:
             self._result = self._finish()
         return self._result
+
+    def chunks(self) -> Generator[bytes]:
+        """The job's stdout as it arrives (decision 204), then waits for the job and
+        raises ``CommandError`` if it failed, as `$(…)` does. Closed early, it ends the
+        job's processes and waits for them, raising nothing. One reader per job."""
+        if self._stream is None:
+            raise NotCapturedError("stdout was not captured: drop `-O`")
+        if self._claimed or self._result is not None:
+            raise RuntimeError("the job's output was read already: use `.wait().out`")
+        self._claimed = True
+        return self._read(self._stream())
+
+    def _read(self, source: Iterator[bytes]) -> Generator[bytes]:
+        finished = False
+        try:
+            yield from source
+            finished = True
+        finally:
+            if not finished:
+                self._stop()
+            result = self.wait()
+        if finished:
+            result.check_returncode()
+
+    def lines(self) -> Iterator[str]:
+        """``chunks`` cut into lines, decoded, without their newline."""
+        return self._split(self.chunks())
+
+    @staticmethod
+    def _split(chunks: Generator[bytes]) -> Generator[str]:
+        try:
+            pending = b""
+            for chunk in chunks:
+                *whole, pending = (pending + chunk).split(b"\n")
+                for line in whole:
+                    yield decode(line)
+            if pending:
+                yield decode(pending)
+        finally:
+            chunks.close()
 
     @property
     def done(self) -> bool:
