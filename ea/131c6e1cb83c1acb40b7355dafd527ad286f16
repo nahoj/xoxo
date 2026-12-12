@@ -1,0 +1,34 @@
+docs/builtin_unix_commands.md
+  h_37cf0ca79efab3 15,205,209,211,213,231,233,268
+docs/config.md
+  h_37cf0ca79efab3 68
+docs/differences_from_bash_and_zsh.md
+  h_37cf0ca79efab3 3-28,39,79,119-122,128-131,181-185
+docs/index.md
+  h_37cf0ca79efab3 6,12,14
+docs/interactive.md
+  h_37cf0ca79efab3 3
+docs/language/reference.md
+  h_37cf0ca79efab3 3,30,511,542,580,678,744
+docs/language/tour.md
+  h_37cf0ca79efab3 3,19,30,50,60,72,92,103,113,124,137,191,203,222,244,256,268,298,307,323,335,345,356,369,381
+docs/language/words.md
+  h_37cf0ca79efab3 1-123
+project/TASKS.md
+  h_37cf0ca79efab3 5
+src/xoxo/syntax/keywords.py
+  h_37cf0ca79efab3 15
+tests/test_docs.py
+  h_37cf0ca79efab3 232
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ea131c6e1cb83c1acb40b7355dafd527ad286f16",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
