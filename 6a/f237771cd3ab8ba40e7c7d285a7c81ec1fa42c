@@ -1,0 +1,24 @@
+tests/e2e/test_lsp.py
+  s_32202220fb2156::t_64acd845c5ea08 681-683
+  s_32202220fb2156::t_3befdceccce554 753-755
+project/TASKS.md
+  s_32202220fb2156::t_0fde2aff3e6e04 9,205
+project/STATUS.md
+  s_32202220fb2156::t_0fde2aff3e6e04 3,5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6af237771cd3ab8ba40e7c7d285a7c81ec1fa42c",
+  "prompts": {},
+  "sessions": {
+    "s_32202220fb2156": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "79bcdb90-eab3-49c4-adea-852a14267a22",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
