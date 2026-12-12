@@ -1,0 +1,24 @@
+tests/e2e/test_lsp.py
+  s_32202220fb2156::t_d8d63c718af9db 13,23-60,64-74,98,183,200,217,291,322,329,386,500,528,559,580,658,676
+  s_32202220fb2156::t_f51c152a85b0f2 61-63
+project/STATUS.md
+  s_32202220fb2156::t_c30eac60c52f46 3,12
+project/TASKS.md
+  s_32202220fb2156::t_b9358f7429892d 185
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a57508d2356f7ffa9ae8575bb3d2b05254ebd374",
+  "prompts": {},
+  "sessions": {
+    "s_32202220fb2156": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "79bcdb90-eab3-49c4-adea-852a14267a22",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
