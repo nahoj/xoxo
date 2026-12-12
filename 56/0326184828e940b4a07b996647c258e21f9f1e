@@ -1,0 +1,27 @@
+project/TASKS.md
+  s_32202220fb2156::t_be8f91606a88f6 193
+docs/language_reference.md
+  s_32202220fb2156::t_6c4541f3f27c26 364
+src/xoxo/compiler/lower_u.py
+  s_32202220fb2156::t_cc57118c7e62dd 218,221-223,274,278,297,299,303-308,312-315,334,357,361
+  s_32202220fb2156::t_6c4541f3f27c26 145,275-277,298
+tests/cases/chains.xo
+  s_32202220fb2156::t_6c4541f3f27c26 19-23,153-159
+  s_32202220fb2156::t_d998427b0b38c4 160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "560326184828e940b4a07b996647c258e21f9f1e",
+  "prompts": {},
+  "sessions": {
+    "s_32202220fb2156": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "79bcdb90-eab3-49c4-adea-852a14267a22",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
