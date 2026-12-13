@@ -1,0 +1,20 @@
+tests/syntax/test_scanner_perf.py
+  s_59e2e79b5245ff::t_d11d7e4635f1a5 52-61
+  s_59e2e79b5245ff::t_97e17b10febf48 62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "03bc957730086c25d2a0c86e4422ed7dcd9ea4a0",
+  "prompts": {},
+  "sessions": {
+    "s_59e2e79b5245ff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b784b89-dbaf-49fd-ae9f-ea01376ee476",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
