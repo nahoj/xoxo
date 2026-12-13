@@ -1,0 +1,14 @@
+src/xoxo/data/rc.xo
+  h_37cf0ca79efab3 96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "62d1db032b4e25a899df51557a5db31b6cc0b560",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
