@@ -1,0 +1,24 @@
+docs/builtin_unix_commands.md
+  h_37cf0ca79efab3 39,47-52,111,134,157,249
+docs/language/differences_from_bash_and_zsh.md
+  h_37cf0ca79efab3 24
+docs/language/differences_from_xonsh.g.html
+  h_37cf0ca79efab3 73
+docs/language/differences_from_xonsh.g.md
+  h_37cf0ca79efab3 209
+docs/language/differences_from_xonsh.toml
+  h_37cf0ca79efab3 1202
+src/xoxo/data/rc.xo
+  h_37cf0ca79efab3 12-37,51-52,57,75-77,86-93,95-96,105-107,111-138,141-143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a44c45a23371295becca1ef824cd35f564f4f164",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
