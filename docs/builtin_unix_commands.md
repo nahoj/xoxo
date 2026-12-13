@@ -36,15 +36,19 @@ Wrapper around [the Xonsh builtin](https://xon.sh/aliases.html#cd).
 
 `$PWD` follows the real directory: after a bare `os.chdir` (a Python statement, a function alias), xoxo sets it from the real one when it reads `$PWD` (a word, or Python code reading `$NAME`), before it starts a command, at the next prompt, and in `cd`, `pushd`, `popd` and `dirs`, unless it already names the same directory (it keeps its symlinks). `on_chdir` is not fired for that. So an assignment of another directory does not last: `$PWD = "/x"` then `echo $PWD` prints the real directory (bash prints `/x` until the next `cd`).
 
-(to be split out of xoxo's core) `cd \NAME…` goes up to the ancestor of `$PWD` that the names lead to, from the parent up (`cd \src\me` or `cd \\src\\me\\` from `/home/me/src/app` is `cd ../..`), the root named `/` (`\\src\\me\\home\\/`); other names are an error (status 1), and a directory with the literal name wins; Tab completes them.
-
-`$CDPATH`, `$AUTO_PUSHD` and the other settings are Xonsh's.
+*(to be split out of xoxo's core)* `cd \NAME…` goes up to the ancestor of `$PWD` that the names lead to, from the parent up (`cd \src\me` or `cd \\src\\me\\` from `/home/me/src/app` is `cd ../..`), the root named `/` (`\\src\\me\\home\\/`); other names are an error (status 1), and a directory with the literal name wins; Tab completes them.
 
 ```xoxo
 cd /tmp; cd /; cd -       # the last one prints /tmp
 cd /nosuch                # an error, status 1
 cd \src\me                # from /home/me/src/app: /home/me
 ```
+
+`$AUTO_PUSHD`: when True, each `cd` pushes the old directory on [the stack](https://xon.sh/aliases.html#directory-stack).
+
+`$CDPATH`: a list of roots for a relative name (`cd proj` is `~/src/proj` with `$CDPATH = [p"~/src"]`).
+- The current directory comes first, then each root in order (zsh's order, not bash's: bash tries `$CDPATH` first, so `./x` forces the local one)
+- `~`, `$VAR` and globs are expanded in each root. Not used for `/…`, `./…`, `../…`, nor for `cd -`. Tab completes under the roots for `cd`.
 
 ### `command`
 
@@ -104,7 +108,7 @@ fg %9                     # fg: %9: no such job
 
 ### `grep`, `egrep`, `fgrep`
 
-[Aliased by Xonsh](https://xon.sh/aliases.html#grep) to `grep/egrep/fgrep --color=auto`.
+*(provisional)* [Aliased by Xonsh](https://xon.sh/aliases.html#grep) to `grep/egrep/fgrep --color=auto`.
 
 ### `help`
 
@@ -127,7 +131,7 @@ jobs                      # [1]+  Running                 sleep 30 &
 
 ### `ls`
 
-[Aliased by Xonsh](https://xon.sh/aliases.html#ls) on some systems.
+*(provisional)* [Aliased by Xonsh](https://xon.sh/aliases.html#ls) on some systems.
 
 ### `popd`, `pushd`
 
@@ -150,7 +154,7 @@ set +x
 
 ### `shopt`
 
-Read and write boolean xoxo `config` fields, with bash's flags: `shopt` lists them (`name<TAB>on`), `-s NAME…` and `-u NAME…` set and unset, `-q NAME…` gives a status (0 when all are on), `-p` prints `shopt -s NAME` lines. An unknown name has status 1, an unknown flag status 2.
+*(provisional)* Read and write boolean xoxo `config` fields, with bash's flags: `shopt` lists them (`name<TAB>on`), `-s NAME…` and `-u NAME…` set and unset, `-q NAME…` gives a status (0 when all are on), `-p` prints `shopt -s NAME` lines. An unknown name has status 1, an unknown flag status 2.
 
 ```xoxo
 shopt -u failglob        # config.failglob = False
@@ -242,7 +246,7 @@ which ls                  # ls --color=auto -v, when ls is an alias
 
 ### `xontrib`
 
-*(unreliable, may be removed)* [Xonsh builtin](https://xon.sh/xontrib.html). Loads Xonsh extensions, written for Xonsh's shell (prompt, key bindings, events).
+*(untested, may be removed)* [Xonsh builtin](https://xon.sh/xontrib.html). Loads Xonsh extensions, written for Xonsh's shell (prompt, key bindings, events).
 
 ### `xpython`, `xpip`
 

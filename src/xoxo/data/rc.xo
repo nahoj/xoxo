@@ -7,8 +7,33 @@
 # Keep this file in step with src/xoxo/config.py.
 
 import shutil
-from pathlib import Path
 from xoxo.config import config
+
+# Bool settings have a command form at the prompt too: `shopt -u failglob`,
+# `shopt -u highlight`, `shopt` to list them.
+
+# --- Globbing -----------------------------------------------------------------------
+# Include names starting with `.`, except `.` and `..`
+# config.dotglob = False
+
+# True: a glob with no match is an error. False: passed as typed, as bash does.
+# config.failglob = True
+
+# config.nocaseglob = False
+
+# --- Pipelines ----------------------------------------------------------------------
+# When True, a pipeline's status is its last failed command's, not the last one's.
+# config.pipefail = False
+
+# --- prompt_toolkit -----------------------------------------------------------------
+# Keyword arguments for prompt_toolkit's PromptSession, over xoxo's own.
+# `key_bindings` are added to xoxo's (yours win on the same key), not replacing them.
+# See https://python-prompt-toolkit.readthedocs.io (PromptSession).
+# config.prompt_toolkit |= {}
+
+# Examples: {"mouse_support": True}, {"wrap_lines": False},
+# {"prompt_continuation": "... "} (a prefix for every line after the first, the wrapped
+# parts too), {"key_bindings": my_bindings} (a prompt_toolkit KeyBindings).
 
 # --- Prompt -------------------------------------------------------------------------
 # A string, or a function returning text (ANSI escapes allowed). Commands the function
@@ -23,38 +48,13 @@ if shutil.which("starship"):
 
 # --- History ------------------------------------------------------------------------
 # prompt_toolkit's file history. Default: $XDG_STATE_HOME/xoxo/history.
-# config.history_path = Path("~/.xoxo_history").expanduser()
-#
+# config.history_path = p"~/.config/xoxo/history"
+
 # atuin (https://atuin.sh): its own xonsh script, run on xoxo's xonsh events. Every input
 # goes to atuin with its status and duration, and ^R becomes atuin's search.
 # `--disable-up-arrow` keeps Up as xoxo's prefix walk.
-# from xonsh.built_ins import XSH
 # if shutil.which("atuin"):
-#     XSH.builtins.execx($(atuin init xonsh --disable-up-arrow))
-#
-# mise (https://mise.jdx.dev): `mise activate xonsh` translated for xoxo (`mise.xo`, in
-# the same package data). Its tools and variables follow the directory; `mise shell` and
-# `mise deactivate` work.
-# import importlib.resources
-# if shutil.which("mise"):
-#     $ source @(importlib.resources.files("xoxo") / "data" / "mise.xo")
-
-# The bool settings have a command form at the prompt too: `shopt -u failglob`,
-# `shopt -u highlight`, `shopt` to list them.
-
-# --- Words --------------------------------------------------------------------------
-# A glob with no match is an error (bash's failglob). In a word with braces,
-# `*.{py,md}` drops the `.md` that matches nothing; it fails only when no glob of the
-# word matches. False: passed as typed, as bash does. Settable in a script too.
-config.failglob = True
-# bash's dotglob (patterns also match names starting with `.`, never `.` and `..`) and
-# nocaseglob. `**` does not descend into symbolic links to directories; `***` does (zsh).
-# config.dotglob = False
-# config.nocaseglob = False
-
-# --- Pipelines ----------------------------------------------------------------------
-# bash's pipefail: a pipeline's status is its last failed command's, not the last one's.
-# config.pipefail = False
+#     @.env.xonsh.built_ins.XSH.builtins.execx($(atuin init xonsh --disable-up-arrow))
 
 # --- Display ------------------------------------------------------------------------
 # A value shown at the prompt is laid out to the terminal's width (tables for lists of rows).
@@ -72,9 +72,9 @@ config.failglob = True
 # --- Completion ---------------------------------------------------------------------
 # Command arguments come from carapace (https://carapace.sh) when the `carapace`
 # binary is on $PATH: nothing to set up, no `carapace _carapace` to source.
-config.carapace = True
-config.completion_timeout = 2.0   # seconds an external completer may take
-config.jedi = True                # attributes after calls, subscripts, literals
+# config.carapace = True
+# config.completion_timeout = 2.0   # seconds an external completer may take
+# config.jedi = True                # attributes after calls, subscripts, literals
 
 # Carapace option to fall back to other shells' completers (zsh, fish, bash…).
 # As of this writing, the zsh bridge is noticeably slow and the bash bridge seems to
@@ -83,8 +83,17 @@ config.jedi = True                # attributes after calls, subscripts, literals
 # local man pages (`fish -c fish_update_completions`).
 $CARAPACE_BRIDGES = "fish"
 
+# Equivalent to Xonsh's $COMPLETIONS_DISPLAY.
+# - COLUMN (default): menu under the cursor
+# - MULTI_COLUMN (Xonsh default)
+# - READLINE_LIKE: candidates printed under the prompt like `ls`, as in bash/zsh
+# config.prompt_toolkit |= {
+#     "complete_style": @.imp.prompt_toolkit.shortcuts.CompleteStyle.READLINE_LIKE
+# }
+
 # --- Highlighting -------------------------------------------------------------------
-config.highlight = True
+# config.highlight = True
+#
 # Class name -> prompt_toolkit style, over the defaults (ANSI color names). Classes:
 # u.command u.command.unknown u.word u.string u.escape u.variable u.operator
 # u.redirect u.assign
@@ -93,40 +102,42 @@ config.highlight = True
 # config.style = {"u.command": "bold ansiblue", "comment": "italic ansibrightblack"}
 # A command that does not exist is red; `{"u.command.unknown": ""}` turns it off.
 
-# --- prompt_toolkit -----------------------------------------------------------------
-# Keyword arguments for prompt_toolkit's PromptSession, over xoxo's own. Default: {}.
-# `key_bindings` are added to xoxo's (yours win on the same key), not replacing them.
-# See https://python-prompt-toolkit.readthedocs.io (PromptSession).
-#
-# Candidates printed under the prompt like `ls`, as in bash (xonsh's
-# $COMPLETIONS_DISPLAY = "readline"); MULTI_COLUMN is xonsh's "multi"; the default,
-# COLUMN, is a menu under the cursor.
-# from prompt_toolkit.shortcuts import CompleteStyle
-# config.prompt_toolkit = {"complete_style": CompleteStyle.READLINE_LIKE}
-#
-# Other examples: {"mouse_support": True}, {"wrap_lines": False},
-# {"prompt_continuation": "... "} (a prefix for every line after the first, the wrapped
-# parts too), {"key_bindings": my_bindings} (a prompt_toolkit KeyBindings).
+# --- Additional rc files ------------------------------------------------------------
+# source ~/.config/xoxo/local.xo         # another xoxo file, in this session
+# source-bash ~/.config/shell/rc.sh      # an init file common with bash/zsh, maybe
 
 # --- Environment and aliases --------------------------------------------------------
 # $EDITOR = "micro"
-# $PATH.insert(0, str(Path("~/.local/bin").expanduser()))   # $PATH is a list
-# alias .="source"                # not a builtin; make it source-xoxo or source-bash for more predictable behavior
-# aliases["ll"] = "ls -la"        # a string alias is xoxo text, compiled when it is set
-# alias gs='git status -sb'       # bash's alias and unalias work too
-# alias up='cd .. && ls'          # several commands run as a group: the cd stays
-# aliases["mkcd"] = mkcd          # a function (args, stdin, …): alone, it runs in the shell's thread
+# $PATH.insert(0, str(p"~/.local/bin"))   # $PATH is a list
 
-# --- Other files --------------------------------------------------------------------
-# source ~/.config/xoxo/local.xo         # another xoxo file, in this session
-# source-bash ~/.profile.d/something.sh  # a bash file's environment changes
+# cd options
+# $AUTO_CD = False
+# $CDPATH = ""
+$AUTO_PUSHD = True  # Default: False
+$PUSHD_SILENT = True  # Default: False
 
-# --- The session object -------------------------------------------------------------
-# `@.env` (the environment as a mapping, with `swap` and `help`), `@.imp` (inline import)
-# and `@.lastcmd` (the last Result) work as in xonsh. A line may start with `@.`.
-# @.env["EDITOR"] = "vi"
-# @.env["XDG_DATA_DIRS"] = @.imp.os.pathsep.join(["/usr/share", "/usr/local/share"])
+# aliases["ll"] = "eza -la"     # a string alias is xoxo text, compiled when it is set
+# alias up='cd .. && ls'        # the `alias` command does the same. several commands run as a group: the cd stays.
+# aliases["mkcd"] = mkcd        # a function (args, stdin, …): alone, it runs in the shell's thread
+
+# grep, egrep, fgrep, and on most systems ls, are aliased by default for coloring
+# (https://xon.sh/aliases.html#ls). If you don't want it:
+# unalias grep egrep fgrep ls
+
+# To add multiple aliases at once (a set of common interactive-mode tweaks):
+aliases |= {
+    "dd"   : "dd status=progress",
+    "less" : "less -RF",    # Colors + exit if < 1 terminal height
+    "nano" : '${EDITOR:-nano}',  # Use your favorite editor when pasting a command that runs nano
+    "pgrep": "pgrep -af",   # Show and match against the full command line
+    "pkill": "pkill -e",    # Show killed processes
+    "rg"   : "rg --smart-case",
+    "rsync": "rsync --info=progress2",
+    "sudo" : "sudo ",       # A trailing space makes the next word be expanded as an
+                            # alias too, eg. `sudo pgrep` → `sudo pgrep -af`
+}
 
 # --- Tool inits ---------------------------------------------------------------------
-# Mise
-#source @(@.imp.sysconfig.get_path("purelib"))/xoxo/data/mise.xo
+# `mise activate` translated for xoxo (https://mise.jdx.dev)
+# if shutil.which("mise"):
+#     $ source @(@.imp.importlib.resources.files("xoxo") / "data" / "mise.xo")

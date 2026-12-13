@@ -21,6 +21,7 @@ However, xoxo only implements a subset of traditional Bourne/POSIX-shell syntax 
 | bash: `help cd`                         | xoxo's also covers aliases, functions and programs (`man`)                                    |
 | bash: `shopt -s/-u/-q/-p NAME`, `shopt` | same, over `config`'s booleans; `set -o/+o NAME`, `set -x`                                    |
 | zsh: `setopt NAME`, `unsetopt NAME`     | `shopt -s NAME`, `shopt -u NAME`; `set -o/+o NAME`, `set -x`                                  |
+| bash: `$CDPATH`; zsh: `cdpath`          | a list, `$CDPATH = [p"~/src"]`; the current directory is tried first, as zsh does, bash does not |
 | `source script.sh`                      | run with the `#!` shell or `sh` by default, its environment and functions come back           |
 | `{ a; b }`, `{ a; b}` (bash only)       | both                                                                                          |
 | `[[ -f a && $x == y* ]]`                | compatibility construct, see the ([reference](reference.md#conditional-expressions)) |

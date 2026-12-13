@@ -1199,7 +1199,7 @@ status = "mvp"
 
 [[row]]
 domain = "shell"
-topic = "settings of Xonsh's shell (`$AUTO_CD`, `$XONSH_SHOW_TRACEBACK`, `$PROMPT`, `$XONSH_HISTORY_*`, `$COMPLETIONS_*`)"
+topic = "settings of Xonsh's shell (`$XONSH_SHOW_TRACEBACK`, `$PROMPT`, `$XONSH_HISTORY_*`, `$COMPLETIONS_*`)"
 xonsh = "yes"
 xoxo = "no effect: xoxo has its own REPL"
 reasons = ["simplicity"]
