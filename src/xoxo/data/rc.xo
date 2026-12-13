@@ -93,7 +93,7 @@ $CARAPACE_BRIDGES = "fish"
 
 # --- Highlighting -------------------------------------------------------------------
 # config.highlight = True
-#
+
 # Class name -> prompt_toolkit style, over the defaults (ANSI color names). Classes:
 # u.command u.command.unknown u.word u.string u.escape u.variable u.operator
 # u.redirect u.assign
