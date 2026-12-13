@@ -1,0 +1,26 @@
+project/announce.md
+  s_1acf7254620b3a::t_e02b4d0613031a 1,10-14,16-18,26,29,31,33,37,41,54-58,64,67,70,74,76-77,80,85,94,96-105,115-121,124,128-129
+  s_1acf7254620b3a::t_aca3e399e91137 3,7,19,23,25,27,47,53,59,106-107,114,122-123,131
+  s_1acf7254620b3a::t_b4b27cab66d284 2
+  s_1acf7254620b3a::t_6c9ff7f861bfdc 8
+  s_1acf7254620b3a::t_7ca956047a78ff 73
+  s_1acf7254620b3a::t_17d02d6eed8ae9 95
+  s_1acf7254620b3a::t_46b59bc970d389 125-127
+  s_1acf7254620b3a::t_d0caca97b4587a 130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "efd73c8c545109880546ac684b0747a5252ddd55",
+  "prompts": {},
+  "sessions": {
+    "s_1acf7254620b3a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "410c12b6-5fca-4665-84a2-8ba3ab5f843e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
