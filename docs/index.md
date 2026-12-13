@@ -35,6 +35,7 @@ xoxo ships with a language server, [xoxo-lsp](xoxo-lsp.md). Read how you can add
 
 - [Architecture](technical/architecture.md)
 - [Glossary](technical/glossary.md): the words xoxo's docs, code and tests use.
+- [Performance](technical/performance.md): xoxo against bash, zsh and nushell, and when Python makes it faster.
 
 #### Code and Tests to Read
 
