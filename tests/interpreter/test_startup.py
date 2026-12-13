@@ -144,6 +144,8 @@ def test_rc_changes_the_settings(backend: FakeBackend, config_home: Path) -> Non
 def test_a_missing_rc_is_created_from_the_example(
     backend: FakeBackend, config_home: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Its text and the notice. That it runs cleanly needs xonsh's alias table: a pty
+    row (``test_the_default_rc_runs_cleanly``)."""
     start().close()
     example = (files("xoxo") / "data" / "rc.xo").read_text()
     first, rest = (config_home / "rc.xo").read_text().split("\n", 1)
@@ -153,9 +155,8 @@ def test_a_missing_rc_is_created_from_the_example(
         == f"# xoxo interactive-shell configuration file, copied from the default on {today}."
     )
     assert rest == example[example.index("\n#\n") + 1 :]
-    assert (
-        capsys.readouterr().err
-        == f"xoxo: created {config_home / 'rc.xo'} from the default\n"
+    assert capsys.readouterr().err.startswith(
+        f"xoxo: created {config_home / 'rc.xo'} from the default\n"
     )
 
 

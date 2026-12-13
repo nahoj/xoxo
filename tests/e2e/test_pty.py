@@ -302,6 +302,27 @@ def test_a_function_alias_alone_has_the_terminal(tmp_path: Path) -> None:
     assert "is-a-tty" in shown.replace("tty\n", "", 1)
 
 
+def test_the_default_rc_runs_cleanly(tmp_path: Path) -> None:
+    """A missing rc is created from the default and runs with no error: its string
+    aliases are compiled."""
+    state, env = _pty_env(tmp_path)
+    (Path(env["XDG_CONFIG_HOME"]) / "xoxo" / "rc.xo").unlink()
+    # With starship the rc changes the prompt, which `_drive` waits for.
+    dirs = env["PATH"].split(os.pathsep)
+    env["PATH"] = os.pathsep.join(d for d in dirs if not Path(d, "starship").exists())
+    pid, fd = spawn_on_a_pty(state, env)
+    try:
+        shown = _drive(fd, [b"alias rg\r", b"\x04"], drain_after=1.0)
+    finally:
+        with contextlib.suppress(ProcessLookupError, ChildProcessError):
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+        os.close(fd)
+    assert "from the default\n" in shown, shown
+    assert "Traceback" not in shown and "Error" not in shown, shown
+    assert "rg --smart-case" in shown, shown
+
+
 def test_a_capture_with_stderr_merged_still_gives_the_terminal(tmp_path: Path) -> None:
     """T31.4: `|-e` makes fd 2 a file, so xonsh's tcsetpgrp failed and
     `bash -ic` stopped itself (status 148)."""
