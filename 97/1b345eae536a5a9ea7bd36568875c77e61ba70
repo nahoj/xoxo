@@ -1,0 +1,14 @@
+project/announce.md
+  h_37cf0ca79efab3 1-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "971b345eae536a5a9ea7bd36568875c77e61ba70",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
