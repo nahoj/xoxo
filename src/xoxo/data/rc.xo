@@ -53,8 +53,8 @@ if shutil.which("starship"):
 # atuin (https://atuin.sh): its own xonsh script, run on xoxo's xonsh events. Every input
 # goes to atuin with its status and duration, and ^R becomes atuin's search.
 # `--disable-up-arrow` keeps Up as xoxo's prefix walk.
-# if shutil.which("atuin"):
-#     @.env.xonsh.built_ins.XSH.builtins.execx($(atuin init xonsh --disable-up-arrow))
+if shutil.which("atuin"):
+    @.imp.xonsh.built_ins.XSH.builtins.execx($(atuin init xonsh --disable-up-arrow))
 
 # --- Display ------------------------------------------------------------------------
 # A value shown at the prompt is laid out to the terminal's width (tables for lists of rows).
