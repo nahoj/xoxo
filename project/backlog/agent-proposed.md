@@ -25,8 +25,6 @@ Ideas, bugs and polish found by agents, not yet planned (the former "Later" of `
 - tests/completion/test_quoting.py::test_words_round_trip échoue aussi sans mes modifications (« text glued to @A »). C'est un test hypothesis, et l'échec revient à chaque lancement.
 - **From T33's plan**: completion of a pending escape (`ls my\⇥` → `my\ dir`); an ancestor path that jumps by name (`cd \pe⇥` → `\soft\perso`); `help NAME | cmd` (an unthreadable builtin in a pipeline is an error, as `source`).
 
-
-
 ### PO: Don't do for now
 
 - `$((x * 2))` cannot get the arithmetic hint (`*` is a glob before the command runs)

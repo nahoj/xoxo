@@ -56,10 +56,5 @@ T42 waits for the PO.
 To design and do only if it betters the project, ux+code. wishes can be split into multiple tasks.
 
 
-in docs (including dif from xonsh.toml), in markdown tables, when long text / multiple ideas in a cell, add <br> so it displays better rendered without breaking the mkd. in a table with many long cells, consider rewriting the tbl as formatted <table>, in a way readable by a human.
-you can use very shrt formatting such as <b> in table contents if github doesn't render mkd inside html.
 
-
-
-a tutorial mode, or maybe just bits of help in the repl, like "<tbd> for keys" etc ? basically make it user-friendlier. has to work with and without a custom prompt like starship.
 
