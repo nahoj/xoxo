@@ -200,6 +200,10 @@ OPENERS = [
     ("ls # it|", "'", "ls # it'|"),
     ('x = f"{|}"', "[", 'x = f"{[|]}"'),  # an f-string field is code
     ("echo >|", "(", "echo >(|"),  # no construct opens: no closer
+    ("print| x)", "(", "print(| x)"),  # a closer waits for it
+    ("x = [|1, 2]]", "[", "x = [[|1, 2]]"),
+    ("f(|)", "(", "f((|))"),  # the closer is the outer one's
+    ("x = [|]", "[", "x = [[|]]"),
 ]
 
 

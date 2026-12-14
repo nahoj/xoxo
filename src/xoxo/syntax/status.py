@@ -251,13 +251,33 @@ def pair_state(text: str) -> PairState:
         quote = quotes[:1]
         triple = quote * 3 if quotes.startswith(quote * 3) else quote
         return PairState(True, triple or None, frame.start)
-    closer: str | None = None
+    return PairState(comment, _bracket_closer(frame), None)
+
+
+def _bracket_closer(frame: Frame) -> str | None:
+    """The closer of ``frame``'s innermost bracket: its own, or that of the last
+    bracket of a U word it holds; None for a frame that no bracket closes."""
     if isinstance(frame, PBracketFrame):
-        closer = frame.closer
-    elif frame.kind is FrameKind.P_FFIELD:
-        closer = "}"
-    elif isinstance(frame, UListFrame) and frame.brackets:
-        closer = _BRACKET_CLOSER[frame.brackets[-1][0]]
-    elif frame.opener is not None:
-        closer = _CLOSER_OF.get(frame.opener)
-    return PairState(comment, closer, None)
+        return frame.closer
+    if frame.kind is FrameKind.P_FFIELD:
+        return "}"
+    if isinstance(frame, UListFrame) and frame.brackets:
+        return _BRACKET_CLOSER[frame.brackets[-1][0]]
+    if frame.opener is not None:
+        return _CLOSER_OF.get(frame.opener)
+    return None
+
+
+def open_brackets(text: str) -> int:
+    """How many brackets and bracketed forms (``$(``, ``@(``, ``{`` of a U word, …)
+    are open at the end of ``text``. Typing an opener that leaves this count unchanged
+    matched a closer that was waiting for it."""
+    count = 0
+    for frame in scan(SourceFile("<input>", text)).stack:
+        if isinstance(frame, UListFrame):
+            count += len(frame.brackets)
+            if frame.opener is not None and frame.opener in _CLOSER_OF:
+                count += 1
+        elif _bracket_closer(frame) is not None:
+            count += 1
+    return count

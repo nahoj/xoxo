@@ -9,6 +9,7 @@ from xoxo.syntax.status import (
     closer_indent,
     continuation_indent,
     lone_value,
+    open_brackets,
     pair_state,
     split_margin,
     status,
@@ -361,3 +362,20 @@ def test_pair_state(
     text: str, in_text: bool, closer: str | None, start: int | None
 ) -> None:
     assert pair_state(text) == PairState(in_text, closer, start)
+
+
+@pytest.mark.parametrize(
+    ("text", "count"),
+    [
+        ("", 0),
+        ("print( x)", 0),
+        ("(()", 1),
+        ("f((a, b)", 1),
+        ("echo $(ls", 1),
+        ("echo {a", 1),  # a brace of a U word
+        ("x = [1, (2", 2),
+        ('echo "$(', 1),
+    ],
+)
+def test_open_brackets(text: str, count: int) -> None:
+    assert open_brackets(text) == count
