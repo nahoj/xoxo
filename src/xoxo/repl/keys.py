@@ -101,7 +101,8 @@ def opened_pair(buffer: Buffer) -> tuple[int, int] | None:
 
 def handle_opener(buffer: Buffer, char: str) -> None:
     """An opener (``(``, ``[``, ``{``, a quote) also inserts its closer after the
-    cursor, when what follows the cursor is the end of the line, a blank or a closer
+    cursor, when the scanner sees it open a construct (not ``>(``) and what follows
+    the cursor is the end of the line, a blank or a closer
     (and, for a quote, what precedes it is the start, a blank, an opener or a string
     prefix: ``f"``). In a string or a comment it is inserted as typed, except that the
     quote that closes the string moves over it when it follows the cursor. A quote
@@ -132,6 +133,8 @@ def handle_opener(buffer: Buffer, char: str) -> None:
         body = split_margin(before + char)[1]
         start = pair_state(body).string_start
         free_after = start is not None and start < len(body) - 1  # a prefix: f"
+    if not quote and free_after:  # a bracket the scanner sees open: not `>(`
+        free_after = _pair_state(before + char).closer == PAIRS[char]
     buffer.insert_text(char)
     if free_after:
         buffer.insert_text(PAIRS[char], move_cursor=False)

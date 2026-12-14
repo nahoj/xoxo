@@ -179,7 +179,7 @@ def marked(buffer: Buffer) -> str:
 
 # (text with the cursor, opener, text after)
 OPENERS = [
-    ("echo |", "(", "echo (|)"),
+    ("echo $|", "(", "echo $(|)"),
     ("|", "[", "[|]"),
     ("f(|)", "{", "f({|})"),
     ("x = | y", "(", "x = (|) y"),
@@ -199,6 +199,7 @@ OPENERS = [
     ("ls # see |", "(", "ls # see (|"),  # in a comment
     ("ls # it|", "'", "ls # it'|"),
     ('x = f"{|}"', "[", 'x = f"{[|]}"'),  # an f-string field is code
+    ("echo >|", "(", "echo >(|"),  # no construct opens: no closer
 ]
 
 
