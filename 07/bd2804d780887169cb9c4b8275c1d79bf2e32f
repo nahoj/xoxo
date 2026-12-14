@@ -1,0 +1,25 @@
+src/xoxo/data/rc.xo
+  s_43fd2bb2a24bbf::t_eef244a5e6af8d 56
+  h_37cf0ca79efab3 57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "07bd2804d780887169cb9c4b8275c1d79bf2e32f",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  },
+  "sessions": {
+    "s_43fd2bb2a24bbf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9181ef4c-c877-45ef-8c59-f3eaa67d9bd8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
