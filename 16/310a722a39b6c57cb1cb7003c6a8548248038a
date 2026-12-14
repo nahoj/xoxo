@@ -1,0 +1,71 @@
+docs/config.md
+  s_43fd2bb2a24bbf::t_4a5429315b52e4 27
+src/xoxo/repl/keys.py
+  s_43fd2bb2a24bbf::t_b82a26e12f8275 1,12,56-59,71-72,91-94,97-99,112-115,119-125,155,161,179,182-185,188,295-297,301-304,341,344-354,357-359
+  s_43fd2bb2a24bbf::t_4e208bfb166a10 109-111,116-118,146,148-150,154,166
+  s_43fd2bb2a24bbf::t_6607cd82bb5b04 129
+  s_43fd2bb2a24bbf::t_f35133015e9421 130-131,162-165
+  s_43fd2bb2a24bbf::t_504fa2ed5a3990 60-70,156-157,159-160,355-356,360-362
+  s_43fd2bb2a24bbf::t_7d1544cea0edfd 147
+  s_43fd2bb2a24bbf::t_e2f03cb4cfdbe8 73-90,186-187,204-219,363-375
+  s_43fd2bb2a24bbf::t_e62cf55f1d66a5 100-108,128,151
+  s_43fd2bb2a24bbf::t_baa2838e172dee 95-96
+  s_43fd2bb2a24bbf::t_f3864e51667fb3 152-153,158
+  s_43fd2bb2a24bbf::t_8a039247335819 220-221,376
+docs/language/differences_from_xonsh.g.html
+  s_43fd2bb2a24bbf::t_f3864e51667fb3 73
+src/xoxo/repl/loop.py
+  s_43fd2bb2a24bbf::t_b82a26e12f8275 172
+tests/repl/test_completion.py
+  s_43fd2bb2a24bbf::t_1c1c28d1b01c8f 27,276,335
+docs/language/differences_from_xonsh.toml
+  s_43fd2bb2a24bbf::t_f3864e51667fb3 939
+  s_43fd2bb2a24bbf::t_bdb8e7ded3161c 937-938,940-943
+  s_43fd2bb2a24bbf::t_7e8932d5718ec3 935-936
+docs/keys.md
+  s_43fd2bb2a24bbf::t_f3864e51667fb3 7
+  s_43fd2bb2a24bbf::t_5b6ab545ad2c82 10
+  s_43fd2bb2a24bbf::t_e2f03cb4cfdbe8 11-12
+project/backlog/agent-proposed.md
+  s_43fd2bb2a24bbf::t_0dc6a1c607e36a 27
+src/xoxo/data/rc.xo
+  s_43fd2bb2a24bbf::t_4a5429315b52e4 94-96
+src/xoxo/config.py
+  s_43fd2bb2a24bbf::t_b82a26e12f8275 39-41
+tests/repl/test_keys.py
+  s_43fd2bb2a24bbf::t_c84a5a46b0c49d 262
+  s_43fd2bb2a24bbf::t_e2f03cb4cfdbe8 266-298
+  s_43fd2bb2a24bbf::t_1b70147050f5b7 88
+  s_43fd2bb2a24bbf::t_4e208bfb166a10 173-177
+  s_43fd2bb2a24bbf::t_504fa2ed5a3990 15,220-223,236-239,260-261,263-265
+  s_43fd2bb2a24bbf::t_7e1aa6ec7b8846 21
+  s_43fd2bb2a24bbf::t_e62cf55f1d66a5 192-194,233-234,254-257
+  s_43fd2bb2a24bbf::t_f35133015e9421 240-253
+  s_43fd2bb2a24bbf::t_cff081d8d3e37e 185
+  s_43fd2bb2a24bbf::t_e36c80fbe68761 18,164-172,178-184,186-191,195-217,224-225,227-232,258-259,299-300,305-307
+  s_43fd2bb2a24bbf::t_f3864e51667fb3 218-219,226,235
+tests/e2e/test_repl.py
+  s_43fd2bb2a24bbf::t_f35133015e9421 40-43,148-155
+  s_43fd2bb2a24bbf::t_c84a5a46b0c49d 15
+  s_43fd2bb2a24bbf::t_154b24a5e98652 156-157
+docs/language/differences_from_xonsh.g.md
+  s_43fd2bb2a24bbf::t_f3864e51667fb3 183
+tests/interpreter/test_shopt.py
+  s_43fd2bb2a24bbf::t_7d1544cea0edfd 19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "16310a722a39b6c57cb1cb7003c6a8548248038a",
+  "prompts": {},
+  "sessions": {
+    "s_43fd2bb2a24bbf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9181ef4c-c877-45ef-8c59-f3eaa67d9bd8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
