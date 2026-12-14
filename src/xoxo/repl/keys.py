@@ -25,9 +25,11 @@ from prompt_toolkit.search import accept_search
 
 from xoxo.syntax import (
     InputStatus,
+    PairState,
     closer_indent,
     continuation_indent,
     lone_value,
+    pair_state,
     split_margin,
     status,
 )
@@ -54,20 +56,27 @@ MODIFY_OTHER_KEYS_OFF = "\x1b[>4;0m"
 
 
 PAIRS = {"(": ")", "[": "]", "{": "}", "'": "'", '"': '"'}
-BRACKETS = "()[]{}"
+
+
+def _pair_state(before: str) -> PairState:
+    """The scanner's :class:`PairState` at the cursor, ``before`` being the text up to
+    it (its margin set aside)."""
+    return pair_state(split_margin(before)[1])
 
 
 def closers_to_delete(buffer: Buffer) -> int:
     """How many closers Backspace deletes with the opener before the cursor: 1 in an
-    empty pair, ``(|)``; 3 in an empty triple-quoted string, after which two quotes
-    are left, as before the third was typed."""
+    empty pair, ``(|)``, ``"|"``; 3 in an empty triple-quoted string, after which two
+    quotes are left, as before the third was typed. Only the closer of the construct
+    that the opener opened counts: not a ``)`` after ``"(``."""
     before = buffer.document.text_before_cursor
     after = buffer.document.text_after_cursor
-    for quote in "'\"":
-        if before.endswith(quote * 3) and after.startswith(quote * 3):
-            return 3
-    pair = PAIRS.get(before[-1:])
-    return 1 if pair is not None and after.startswith(pair) else 0
+    if before[-1:] not in PAIRS or after[:1] not in PAIRS.values():
+        return 0
+    closer = _pair_state(before).closer
+    if closer is None or not after.startswith(closer):
+        return 0
+    return len(closer)
 
 
 def opened_pair(buffer: Buffer) -> tuple[int, int] | None:
@@ -82,8 +91,10 @@ def opened_pair(buffer: Buffer) -> tuple[int, int] | None:
         return None
     head = text[:start].rstrip(" \t")
     tail = text[end + 1 :].lstrip(" \t")
-    pair = PAIRS.get(head[-1:])
-    if head[-1:] not in "([{" or pair is None or not tail.startswith(pair):
+    if head[-1:] not in "([{" or tail[:1] not in ")]}":
+        return None
+    state = _pair_state(head)
+    if state.in_text or state.closer is None or not tail.startswith(state.closer):
         return None
     return len(head), len(text) - len(tail)
 
@@ -91,33 +102,36 @@ def opened_pair(buffer: Buffer) -> tuple[int, int] | None:
 def handle_opener(buffer: Buffer, char: str) -> None:
     """An opener (``(``, ``[``, ``{``, a quote) also inserts its closer after the
     cursor, when what follows the cursor is the end of the line, a blank or a closer
-    (and, for a quote, what precedes it is the start, a blank or an opener). A quote
-    typed before the same quote moves over it; typed after two of them, it opens a
-    triple-quoted string and inserts its three closing quotes."""
+    (and, for a quote, what precedes it is the start, a blank, an opener or a string
+    prefix: ``f"``). In a string or a comment it is inserted as typed, except that the
+    quote that closes the string moves over it when it follows the cursor. A quote
+    typed after two of them opens a triple-quoted string and inserts its three
+    closing quotes."""
     document = buffer.document
-    after = document.current_char
-    before = document.char_before_cursor
+    before = document.text_before_cursor
+    after = document.text_after_cursor
+    state = _pair_state(before)
+    if state.in_text:
+        if state.closer is not None and state.closer[0] == char and after[:1] == char:
+            buffer.cursor_position += 1
+        else:
+            buffer.insert_text(char)
+        return
+    quote = char in "'\""
     if (
-        char in "'\""
-        and document.text_before_cursor.endswith(char * 2)
-        and not document.text_before_cursor.endswith(char * 3)
-        and not document.text_after_cursor.startswith(char)
+        quote
+        and before.endswith(char * 2)
+        and not before.endswith(char * 3)
+        and not after.startswith(char)
     ):
         buffer.insert_text(char)
         buffer.insert_text(char * 3, move_cursor=False)
         return
-    free_after = (
-        document.is_cursor_at_the_end_of_line or after.isspace() or after in ")]}"
-    )
-    if char in "'\"":
-        if after == char:
-            buffer.cursor_position += 1
-            return
-        free_before = (
-            document.cursor_position == 0 or before.isspace() or before in "([{"
-        )
-        if not free_before:
-            free_after = False
+    free_after = document.is_cursor_at_the_end_of_line or after[:1] in " \t)]}"
+    if quote and free_after and before[-1:] not in ("", " ", "\t", "(", "[", "{"):
+        body = split_margin(before + char)[1]
+        start = pair_state(body).string_start
+        free_after = start is not None and start < len(body) - 1  # a prefix: f"
     buffer.insert_text(char)
     if free_after:
         buffer.insert_text(PAIRS[char], move_cursor=False)
@@ -150,7 +164,11 @@ def handle_enter(buffer: Buffer) -> None:
         buffer.insert_text("\n")  # an empty triple-quoted string: a line inside it
         return
     empty_pair = re.search(r"([(\[{])[ \t]*$", before)
-    if empty_pair and re.match(r"[ \t]*" + re.escape(PAIRS[empty_pair[1]]), rest):
+    if (
+        empty_pair
+        and re.match(r"[ \t]*" + re.escape(PAIRS[empty_pair[1]]), rest)
+        and _pair_state(before).closer == PAIRS[empty_pair[1]]
+    ):
         line = before[before.rfind("\n") + 1 :]
         line_indent = line[: len(line) - len(line.lstrip(" \t"))]
         blanks_after = len(rest) - len(rest.lstrip(" \t"))
@@ -179,13 +197,15 @@ def handle_enter(buffer: Buffer) -> None:
 def handle_closer(buffer: Buffer, char: str, autopair: bool = False) -> None:
     """A closer (``)``, ``]``, ``}``) typed on a line of blanks goes back to the line
     of the opener it closes: the line's blanks become the opener line's
-    own, margin included. With ``autopair``, typed before the same closer it moves
-    over it. Anywhere else it is inserted as typed."""
-    if autopair and buffer.document.current_char == char:
-        buffer.cursor_position += 1
-        return
-    if autopair and _step_over_the_next_line(buffer, char):
-        return
+    own, margin included. With ``autopair``, when it closes the innermost open
+    construct and follows the cursor, it moves over it (also at the start of the next
+    line from a line of blanks). Anywhere else it is inserted as typed."""
+    if autopair and _pair_state(buffer.document.text_before_cursor).closer == char:
+        if buffer.document.current_char == char:
+            buffer.cursor_position += 1
+            return
+        if _step_over_the_next_line(buffer, char):
+            return
     text = buffer.text
     cursor = buffer.cursor_position
     start = text.rfind("\n", 0, cursor) + 1

@@ -192,6 +192,13 @@ OPENERS = [
     ('x = ""|', '"', 'x = """|"""'),  # a triple-quoted string
     ("x = ''|", "'", "x = '''|'''"),
     ('x = """|"""', '"', 'x = """"|""'),  # inside one: moves over
+    ("x = f|", '"', 'x = f"|"'),  # a string prefix
+    ("x = rb|", "'", "x = rb'|'"),
+    ('echo "a |"', "(", 'echo "a (|"'),  # in a string: as typed
+    ('echo "a |"', "'", 'echo "a \'|"'),
+    ("ls # see |", "(", "ls # see (|"),  # in a comment
+    ("ls # it|", "'", "ls # it'|"),
+    ('x = f"{|}"', "[", 'x = f"{[|]}"'),  # an f-string field is code
 ]
 
 
@@ -204,7 +211,14 @@ def test_opener(text: str, char: str, after: str) -> None:
 
 @pytest.mark.parametrize(
     ("text", "char", "after"),
-    [("f(x|)", ")", "f(x)|"), ("f(x|]", ")", "f(x)|]"), ("f(|", ")", "f()|")],
+    [
+        ("f(x|)", ")", "f(x)|"),
+        ("f(x|]", ")", "f(x)|]"),
+        ("f(|", ")", "f()|"),
+        ("[x|)", ")", "[x)|)"),  # not the closer of `[`: inserted
+        ('x = "(|)"', ")", 'x = "()|)"'),  # in a string: inserted
+        ("echo {a|}", "}", "echo {a}|"),
+    ],
 )
 def test_closer_steps_over_the_same_closer(text: str, char: str, after: str) -> None:
     buffer = at_cursor(text)
@@ -259,7 +273,16 @@ def test_enter_in_an_empty_triple_quoted_string_is_a_newline() -> None:
 
 @pytest.mark.parametrize(
     ("text", "count"),
-    [("(|)", 1), ("'|'", 1), ("x = '''|'''", 3), ('"""|"""', 3), ("(|", 0), ("a|)", 0)],
+    [
+        ("(|)", 1),
+        ("'|'", 1),
+        ('x = "(|)"', 0),
+        ("[|)", 0),
+        ("x = '''|'''", 3),
+        ('"""|"""', 3),
+        ("(|", 0),
+        ("a|)", 0),
+    ],
 )
 def test_backspace_deletes_the_closers_of_an_empty_pair(text: str, count: int) -> None:
     assert closers_to_delete(at_cursor(text)) == count

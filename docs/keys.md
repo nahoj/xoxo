@@ -7,8 +7,8 @@ Every key xoxo binds or changes. The prompt is prompt_toolkit's, so its emacs ke
 | Enter | In an open menu of several candidates, accepts the selected one.<br>Before closers only, after a blank, goes to a new line; in an empty pair of brackets, opens it on three lines.<br>Else runs the input when it is whole (anywhere on its last line), or starts the next line, indented<br>([how](interactive.md#enter-and-several-lines)). |
 | Alt+Enter | Always runs the input, wherever the cursor is, even an unfinished one (its error is shown).<br>As xonsh. |
 | Shift+Enter | Always starts a new line. As Xonsh,<br>with the same [terminal support](https://xon.sh/keyboard_shortcuts.html). |
-| `(` `[` `{` `'` `"` | Insert the closer too, before a blank, a closer or the line's end.<br>A third quote closes the triple-quoted string too.<br>`config.autopair`. |
-| `)` `]` `}` | Steps over the same closer, also at the start of the next line from a line of blanks.<br>On a line of blanks, goes back to its opener's line ([how](interactive.md#enter-and-several-lines)). |
+| `(` `[` `{` `'` `"` | Insert the closer too, before a blank, a closer or the line's end; not in a string or a comment.<br>A third quote closes the triple-quoted string too.<br>`config.autopair`. |
+| `)` `]` `}` | Steps over the closer of the open bracket, also at the start of the next line from a line of blanks.<br>On a line of blanks, goes back to its opener's line ([how](interactive.md#enter-and-several-lines)). |
 | Backspace | In an empty pair, `(` `)`, deletes both; in a pair opened on three lines, folds it back. |
 | Tab | Completes.<br>With several candidates a menu opens and Tab moves through it. |
 | Right, ^E, ^F | Take the whole grey suggestion (at the end of the line). |

@@ -5,9 +5,11 @@ import pytest
 from tests.programs import EXAMPLES, FORMS
 from xoxo.syntax.status import (
     InputStatus,
+    PairState,
     closer_indent,
     continuation_indent,
     lone_value,
+    pair_state,
     split_margin,
     status,
 )
@@ -335,3 +337,27 @@ def test_lone_value(text: str, name: str) -> None:
 )
 def test_not_a_lone_value(text: str) -> None:
     assert lone_value(text) is None
+
+
+# (text up to the cursor, in a string or comment, closer, string start)
+PAIR_STATES = [
+    ("ls", False, None, None),
+    ("echo $(ls", False, ")", None),
+    ("echo {a", False, "}", None),  # a brace of a U word
+    ("f(x", False, ")", None),
+    ("x = [1, (2", False, ")", None),
+    ('echo "$(ls', False, ")", None),  # a substitution inside a string
+    ('x = f"{', False, "}", None),  # an f-string field
+    ('echo "a', True, '"', 5),
+    ("echo it'", True, "'", 7),
+    ("x = f'", True, "'", 4),  # the prefix is part of the string
+    ('x = """a', True, '"""', 4),
+    ("ls # c (", True, None, None),
+]
+
+
+@pytest.mark.parametrize(("text", "in_text", "closer", "start"), PAIR_STATES)
+def test_pair_state(
+    text: str, in_text: bool, closer: str | None, start: int | None
+) -> None:
+    assert pair_state(text) == PairState(in_text, closer, start)

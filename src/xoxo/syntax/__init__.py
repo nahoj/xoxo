@@ -7,9 +7,11 @@ from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile, Span
 from xoxo.syntax.status import (
     InputStatus,
+    PairState,
     closer_indent,
     continuation_indent,
     lone_value,
+    pair_state,
     split_margin,
     status,
 )
@@ -20,12 +22,14 @@ __all__ = [
     "InputStatus",
     "Mode",
     "Module",
+    "PairState",
     "SourceFile",
     "Span",
     "XoxoSyntaxError",
     "closer_indent",
     "continuation_indent",
     "lone_value",
+    "pair_state",
     "parse",
     "scan",
     "split_margin",

@@ -5,6 +5,7 @@ invalid one is accepted (an invalid input is accepted so that its error is shown
 """
 
 import re
+from dataclasses import dataclass
 from enum import Enum, auto
 
 from xoxo.syntax.nesting import indent_width, open_header_column
@@ -215,3 +216,48 @@ def _starts_block(result: ScanResult) -> bool:
             if after == len(tokens) or tokens[after].kind is Tok.NEWLINE:
                 return True
     return False
+
+
+_STRING_FRAMES = frozenset(
+    {FrameKind.U_DQ, FrameKind.U_SQ, FrameKind.U_GLOB, FrameKind.P_STR}
+)
+_BRACKET_CLOSER = {"(": ")", "[": "]", "{": "}"}
+
+
+@dataclass(frozen=True, slots=True)
+class PairState:
+    """What the REPL's auto-pairing needs to know at the end of a text: whether it is
+    in a string or a comment, the closer of the innermost open construct (a bracket,
+    a U form, a string's quote or quotes), and where an open string starts (its
+    prefix included)."""
+
+    in_text: bool
+    closer: str | None
+    string_start: int | None
+
+
+def pair_state(text: str) -> PairState:
+    """The :class:`PairState` at the end of ``text`` (the input up to the cursor)."""
+    result = scan(SourceFile("<input>", text))
+    frame = result.stack[-1]
+    comment = any(
+        token.kind is Tok.COMMENT and token.end == len(text)
+        for token in result.tokens[-2:]
+    )
+    if frame.kind in _STRING_FRAMES:
+        quotes = text[frame.start :].lstrip(
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        )
+        quote = quotes[:1]
+        triple = quote * 3 if quotes.startswith(quote * 3) else quote
+        return PairState(True, triple or None, frame.start)
+    closer: str | None = None
+    if isinstance(frame, PBracketFrame):
+        closer = frame.closer
+    elif frame.kind is FrameKind.P_FFIELD:
+        closer = "}"
+    elif isinstance(frame, UListFrame) and frame.brackets:
+        closer = _BRACKET_CLOSER[frame.brackets[-1][0]]
+    elif frame.opener is not None:
+        closer = _CLOSER_OF.get(frame.opener)
+    return PairState(comment, closer, None)
