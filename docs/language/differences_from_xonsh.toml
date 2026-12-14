@@ -934,6 +934,15 @@ status = "mvp"
 
 [[row]]
 domain = "shell"
+topic = "auto-pairing"
+xonsh = "`$XONSH_AUTOPAIR`, off by default"
+xoxo = "`config.autopair`, on by default; Enter after a blank before closers, or in an empty pair of brackets, goes to a new line"
+reasons = ["intent"]
+decisions = []
+status = "mvp"
+
+[[row]]
+domain = "shell"
 topic = "history"
 xonsh = "xonsh backends (json, sqlite), `history` command"
 xoxo = "prompt_toolkit's `FileHistory` (atuin recommended, loaded from the rc file with its own `atuin init xonsh`); an input that starts with a space is not stored (bash's `ignorespace`); no `history` command: `history` is a command not found whose hint says where the history is"

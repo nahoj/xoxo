@@ -24,6 +24,7 @@ Ideas, bugs and polish found by agents, not yet planned (the former "Later" of `
 
 - tests/completion/test_quoting.py::test_words_round_trip échoue aussi sans mes modifications (« text glued to @A »). C'est un test hypothesis, et l'échec revient à chaque lancement.
 - **From T33's plan**: completion of a pending escape (`ls my\⇥` → `my\ dir`); an ancestor path that jumps by name (`cd \pe⇥` → `\soft\perso`); `help NAME | cmd` (an unthreadable builtin in a pipeline is an error, as `source`).
+- **Tests: a runaway REPL test fills the RAM** (2026-12-14): an exception in a key binding, in a test that types into `Repl` through a pipe (`tests/repl/test_completion.py`'s `run_repl`), makes prompt_toolkit's "Press ENTER to continue" loop on the pipe; each worker grows by about 60 MB/s, and `-n auto` filled 64 GB. Options: a memory limit per worker in `tools/test.py` (`setrlimit` or a systemd scope), or a REPL built with `set_exception_handler=False` in tests so the exception fails the test.
 
 ### PO: Don't do for now
 

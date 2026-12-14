@@ -16,6 +16,7 @@ def test_the_options_are_the_boolean_fields() -> None:
         "carapace",
         "jedi",
         "highlight",
+        "autopair",
         "failglob",
         "dotglob",
         "nocaseglob",

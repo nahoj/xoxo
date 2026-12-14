@@ -12,6 +12,7 @@ import pytest
 from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.output import DummyOutput
 
+from xoxo.config import config
 from xoxo.interpreter.builtins.source import source_file, source_xoxo
 from xoxo.repl import loop as repl_module
 from xoxo.repl.loop import Repl
@@ -36,7 +37,10 @@ def session(xonsh_session: XonshBackend) -> Iterator[Session]:
 
 
 @pytest.fixture
-def repl(session: Session) -> Iterator[tuple[Repl, Any]]:
+def repl(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[tuple[Repl, Any]]:
+    monkeypatch.setattr(config, "autopair", False)  # the keys as typed, unpaired
     with create_pipe_input() as pipe:
         yield Repl(session, input=pipe, output=DummyOutput()), pipe
 
@@ -139,6 +143,16 @@ def test_an_open_substitution_continues_the_input(
     shell.run()
     assert ran == ["echo $(echo a\necho b)"]
     assert capfd.readouterr().out == "a\nb\n"
+
+
+def test_with_autopair_enter_after_a_blank_continues_the_input(
+    repl: tuple[Repl, Any], ran: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(config, "autopair", True)
+    shell, pipe = repl
+    pipe.send_text(f"echo $(echo a {ENTER}echo b){ENTER}echo $(echo c{ENTER}{CTRL_D}")
+    shell.run()
+    assert ran == ["echo $(echo a \necho b)", "echo $(echo c)"]
 
 
 def test_a_block_waits_for_the_empty_line(

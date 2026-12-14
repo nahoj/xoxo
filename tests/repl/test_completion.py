@@ -24,6 +24,7 @@ from xoxo.runtime import Session
 from xoxo.syntax.keywords import STATEMENT_KEYWORDS
 
 TAB, ENTER, CTRL_D, CTRL_U = "\t", "\r", "\x04", "\x15"
+CLEAR = "\x05" + CTRL_U  # ^E ^U: also what autopair put after the cursor
 
 
 @pytest.fixture(autouse=True)
@@ -272,7 +273,7 @@ def tab_then(
     text: str, answer: str, capfd: pytest.CaptureFixture[str]
 ) -> tuple[Recording, str]:
     shell = Recording(**NAMES)
-    keys = [(0, text), (0.05, TAB), (0.2, answer), (PROBE, CTRL_U + CTRL_D)]
+    keys = [(0, text), (0.05, TAB), (0.2, answer), (PROBE, CLEAR + CTRL_D)]
     run_repl(keys, shell)
     return shell, capfd.readouterr().out
 
@@ -331,7 +332,7 @@ def test_no_question_with_something_typed_or_for_an_argument(
     text: str, capfd: pytest.CaptureFixture[str]
 ) -> None:
     shell = Recording(**NAMES)
-    run_repl([(0, text), (0.05, TAB), (PROBE, CTRL_U + CTRL_D)], shell)
+    run_repl([(0, text), (0.05, TAB), (PROBE, CLEAR + CTRL_D)], shell)
     assert capfd.readouterr().out == ""
     assert shell.sizes != []  # the completion ran as before
 

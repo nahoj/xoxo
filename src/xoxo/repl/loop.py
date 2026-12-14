@@ -169,6 +169,7 @@ class Repl:
             readline_like=lambda: (
                 self.prompt.complete_style == CompleteStyle.READLINE_LIKE
             ),
+            autopair=lambda: config.autopair,
         )
         # What `on_ptk_create` handlers add (xonsh's atuin script binds ^R): after
         # xoxo's own, before the user's. `merge_key_bindings` follows later additions.

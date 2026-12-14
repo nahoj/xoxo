@@ -24,6 +24,7 @@ config.highlight = True
 | `carapace` | `bool`, `True` | Arguments of commands from carapace, if installed. |
 | `jedi` | `bool`, `True` | Python completion after calls, subscripts and literals. |
 | `highlight` | `bool`, `True` | Color the line by mode and token kind. |
+| `autopair` | `bool`, `True` | Typing an opener or a quote also inserts its closer ([keys](keys.md)). |
 | `style` | `dict`, `{}` | Class name to prompt_toolkit style, over the defaults. |
 | `prompt_toolkit` | `dict`, `{}` | Keyword arguments for prompt_toolkit's `PromptSession`. |
 | `before_command` | `list`, `[]` | Functions `f(text)` called before each input. |

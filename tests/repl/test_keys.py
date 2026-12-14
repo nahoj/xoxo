@@ -12,10 +12,13 @@ from prompt_toolkit.document import Document
 from xoxo.repl.keys import (
     SHIFT_ENTER,
     _Question,
+    closers_to_delete,
     handle_closer,
     handle_enter,
+    handle_opener,
     handle_tab,
     make_bindings,
+    opened_pair,
     suggestion_piece,
 )
 
@@ -82,7 +85,7 @@ ELSEWHERE = [
     ("ls |\ngrep py", 2, False, "ls\n |\ngrep py"),
     ("ls |\ngrep py", 8, True, "ls |\ngrep py"),
     ("if x:\n    y()\n    ", 2, False, "if\n x:\n    y()\n    "),
-    ("if x:\n    y()\n    ", 12, True, "if x:\n    y()\n    "),
+    ("if x:\n    y()\n    ", 11, True, "if x:\n    y()\n    "),
     ("echo a\necho b", 4, False, "echo\n a\necho b"),
 ]
 
@@ -158,10 +161,150 @@ def test_closer(text: str, cursor: int | None, char: str, after: str) -> None:
     assert buffer.cursor_position == after.index(char) + 1
 
 
+def at_cursor(marked: str) -> Buffer:
+    """A buffer from ``marked``, whose ``|`` is the cursor."""
+    buffer = Buffer()
+    buffer.text = marked.replace("|", "")
+    buffer.cursor_position = marked.index("|")
+    return buffer
+
+
+def marked(buffer: Buffer) -> str:
+    return (
+        buffer.text[: buffer.cursor_position]
+        + "|"
+        + buffer.text[buffer.cursor_position :]
+    )
+
+
+# (text with the cursor, opener, text after)
+OPENERS = [
+    ("echo |", "(", "echo (|)"),
+    ("|", "[", "[|]"),
+    ("f(|)", "{", "f({|})"),
+    ("x = | y", "(", "x = (|) y"),
+    ("|abc", "(", "(|abc"),  # a word follows: no closer
+    ("echo |", "'", "echo '|'"),
+    ("echo |", '"', 'echo "|"'),
+    ("echo don|", "'", "echo don'|"),  # a word precedes a quote: no closer
+    ("echo 'a|'", "'", "echo 'a'|"),  # before the same quote: moves over it
+    ("f(|)", '"', 'f("|")'),
+    ('x = ""|', '"', 'x = """|"""'),  # a triple-quoted string
+    ("x = ''|", "'", "x = '''|'''"),
+    ('x = """|"""', '"', 'x = """"|""'),  # inside one: moves over
+]
+
+
+@pytest.mark.parametrize(("text", "char", "after"), OPENERS)
+def test_opener(text: str, char: str, after: str) -> None:
+    buffer = at_cursor(text)
+    handle_opener(buffer, char)
+    assert marked(buffer) == after
+
+
+@pytest.mark.parametrize(
+    ("text", "char", "after"),
+    [("f(x|)", ")", "f(x)|"), ("f(x|]", ")", "f(x)|]"), ("f(|", ")", "f()|")],
+)
+def test_closer_steps_over_the_same_closer(text: str, char: str, after: str) -> None:
+    buffer = at_cursor(text)
+    handle_closer(buffer, char, autopair=True)
+    assert marked(buffer) == after
+
+
+@pytest.mark.parametrize(
+    ("text", "after"),
+    [
+        ("x = [|]", "x = [\n    |\n]"),
+        ("echo $(|)", "echo $(\n    |\n)"),
+        ("x = [ |]", "x = [\n    |\n]"),
+        ("x = [| ]", "x = [\n    |\n]"),
+        ("  echo @(  |  )", "  echo @(\n      |\n  )"),
+        ("if x:\n    f( |)", "if x:\n    f(\n        |\n    )"),
+    ],
+)
+def test_enter_opens_an_empty_pair(text: str, after: str) -> None:
+    buffer = RecordingBuffer()
+    buffer.text = text.replace("|", "")
+    buffer.cursor_position = text.index("|")
+    handle_enter(buffer)
+    assert not buffer.accepted
+    assert marked(buffer) == after
+
+
+@pytest.mark.parametrize("text", ["f(x|)", "echo $(ls|)", "echo '|'"])
+def test_enter_runs_what_is_shown(text: str) -> None:
+    assert press_enter(text.replace("|", ""), text.index("|")).accepted
+
+
+@pytest.mark.parametrize(
+    ("text", "after"),
+    [
+        ("echo $(ls |)", "echo $(ls \n|)"),
+        ("f(1, |))", "f(1, \n|))"),
+        ("echo 'a |'", "echo 'a \n|'"),
+    ],
+)
+def test_enter_after_a_blank_before_closers_continues(text: str, after: str) -> None:
+    buffer = press_enter(text.replace("|", ""), text.index("|"))
+    assert not buffer.accepted
+    assert marked(buffer) == after
+
+
+def test_enter_in_an_empty_triple_quoted_string_is_a_newline() -> None:
+    buffer = press_enter('x = """"""', 7)
+    assert not buffer.accepted
+    assert marked(buffer) == 'x = """\n|"""'
+
+
+@pytest.mark.parametrize(
+    ("text", "count"),
+    [("(|)", 1), ("'|'", 1), ("x = '''|'''", 3), ('"""|"""', 3), ("(|", 0), ("a|)", 0)],
+)
+def test_backspace_deletes_the_closers_of_an_empty_pair(text: str, count: int) -> None:
+    assert closers_to_delete(at_cursor(text)) == count
+
+
+@pytest.mark.parametrize(
+    ("text", "span"),
+    [
+        ("x = (\n    |\n)", (5, 11)),
+        ("  f([ \n      |  \n  ])", (5, 18)),
+        ("(\n    a|\n)", None),  # not blanks only
+        ("(\n|\n]", None),  # not its closer
+        ("'\n|\n'", None),  # not a bracket
+        ("(|)", None),
+    ],
+)
+def test_backspace_folds_a_pair_opened_on_three_lines(
+    text: str, span: tuple[int, int] | None
+) -> None:
+    assert opened_pair(at_cursor(text)) == span
+
+
+@pytest.mark.parametrize(
+    ("text", "char", "after"),
+    [
+        ("f(\n    |\n)", ")", "f(\n)|"),
+        ("  f(a,\n      |\n  )", ")", "  f(a,\n  )|"),
+        ("f(\n    |\n)", "]", "f(\n    ]|\n)"),  # another closer: as typed
+    ],
+)
+def test_a_closer_on_a_blank_line_steps_over_the_next_one(
+    text: str, char: str, after: str
+) -> None:
+    buffer = at_cursor(text)
+    handle_closer(buffer, char, autopair=True)
+    assert marked(buffer) == after
+
+
 def test_closers_are_bound() -> None:
     keys = list(bound_keys())
     for closer in ")]}":
         assert (closer,) in keys
+    for opener in "([{'\"":
+        assert (opener,) in keys
+    assert ("c-h",) in keys
 
 
 def test_enter_and_alt_enter_are_bound() -> None:

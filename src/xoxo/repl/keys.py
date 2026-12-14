@@ -1,4 +1,4 @@
-"""Key bindings of the prompt: Enter and multiline input."""
+"""Key bindings of the prompt: Enter, multiline input and pairs."""
 
 import re
 from collections.abc import Callable
@@ -9,6 +9,7 @@ from prompt_toolkit.buffer import Buffer
 from prompt_toolkit.filters import (
     Condition,
     emacs_insert_mode,
+    has_selection,
     is_searching,
     vi_insert_mode,
 )
@@ -52,8 +53,82 @@ MODIFY_OTHER_KEYS_ON = "\x1b[>4;1m"
 MODIFY_OTHER_KEYS_OFF = "\x1b[>4;0m"
 
 
+PAIRS = {"(": ")", "[": "]", "{": "}", "'": "'", '"': '"'}
+BRACKETS = "()[]{}"
+
+
+def closers_to_delete(buffer: Buffer) -> int:
+    """How many closers Backspace deletes with the opener before the cursor: 1 in an
+    empty pair, ``(|)``; 3 in an empty triple-quoted string, after which two quotes
+    are left, as before the third was typed."""
+    before = buffer.document.text_before_cursor
+    after = buffer.document.text_after_cursor
+    for quote in "'\"":
+        if before.endswith(quote * 3) and after.startswith(quote * 3):
+            return 3
+    pair = PAIRS.get(before[-1:])
+    return 1 if pair is not None and after.startswith(pair) else 0
+
+
+def opened_pair(buffer: Buffer) -> tuple[int, int] | None:
+    """In a pair of brackets opened on three lines, ``(⏎    |⏎)`` (the cursor on a line
+    of blanks between a line that ends with the opener and one that starts with its
+    closer): the span between the opener and the closer, else None."""
+    text = buffer.text
+    cursor = buffer.cursor_position
+    start = text.rfind("\n", 0, cursor)
+    end = text.find("\n", cursor)
+    if start < 0 or end < 0 or text[start:end].strip():
+        return None
+    head = text[:start].rstrip(" \t")
+    tail = text[end + 1 :].lstrip(" \t")
+    pair = PAIRS.get(head[-1:])
+    if head[-1:] not in "([{" or pair is None or not tail.startswith(pair):
+        return None
+    return len(head), len(text) - len(tail)
+
+
+def handle_opener(buffer: Buffer, char: str) -> None:
+    """An opener (``(``, ``[``, ``{``, a quote) also inserts its closer after the
+    cursor, when what follows the cursor is the end of the line, a blank or a closer
+    (and, for a quote, what precedes it is the start, a blank or an opener). A quote
+    typed before the same quote moves over it; typed after two of them, it opens a
+    triple-quoted string and inserts its three closing quotes."""
+    document = buffer.document
+    after = document.current_char
+    before = document.char_before_cursor
+    if (
+        char in "'\""
+        and document.text_before_cursor.endswith(char * 2)
+        and not document.text_before_cursor.endswith(char * 3)
+        and not document.text_after_cursor.startswith(char)
+    ):
+        buffer.insert_text(char)
+        buffer.insert_text(char * 3, move_cursor=False)
+        return
+    free_after = (
+        document.is_cursor_at_the_end_of_line or after.isspace() or after in ")]}"
+    )
+    if char in "'\"":
+        if after == char:
+            buffer.cursor_position += 1
+            return
+        free_before = (
+            document.cursor_position == 0 or before.isspace() or before in "([{"
+        )
+        if not free_before:
+            free_after = False
+    buffer.insert_text(char)
+    if free_after:
+        buffer.insert_text(PAIRS[char], move_cursor=False)
+
+
 def handle_enter(buffer: Buffer) -> None:
     """Enter: accept a candidate of an open menu of several (a menu of one is closed);
+    in an empty triple-quoted string, a newline;
+    in a pair of brackets that holds nothing or blanks, ``(|)``, open it: cursor on a
+    new indented line, the closer on the line after; after a blank, before closers
+    only (``(a |)``), continue, the closers on the new line;
     run the whole input when only blanks follow the cursor's line and it is whole
     (wherever the cursor is on that line);
     otherwise continue it: at the end of the text on a new indented line, elsewhere
@@ -68,10 +143,30 @@ def handle_enter(buffer: Buffer) -> None:
     cursor = buffer.cursor_position
     at_end = cursor == len(text)
     margin, body = split_margin(text)  # a leading blank only opts out of the history
+    before = text[:cursor]
+    line_end = text.find("\n", cursor)
+    rest = text[cursor:] if line_end < 0 else text[cursor:line_end]
+    if any(before.endswith(q) and rest.startswith(q) for q in ('"""', "'''")):
+        buffer.insert_text("\n")  # an empty triple-quoted string: a line inside it
+        return
+    empty_pair = re.search(r"([(\[{])[ \t]*$", before)
+    if empty_pair and re.match(r"[ \t]*" + re.escape(PAIRS[empty_pair[1]]), rest):
+        line = before[before.rfind("\n") + 1 :]
+        line_indent = line[: len(line) - len(line.lstrip(" \t"))]
+        blanks_after = len(rest) - len(rest.lstrip(" \t"))
+        buffer.delete(blanks_after)
+        buffer.delete_before_cursor(empty_pair.end() - empty_pair.start() - 1)
+        opened = split_margin(buffer.document.text_before_cursor)[1]
+        buffer.insert_text("\n" + margin + continuation_indent(opened))
+        buffer.insert_text("\n" + line_indent, move_cursor=False)
+        return
+    if before[-1:] in (" ", "\t") and rest.strip() and not rest.strip(")]}'\" \t"):
+        # a blank before closers only: continue, the closers on the new line
+        buffer.insert_text("\n" + margin + continuation_indent(split_margin(before)[1]))
+        return
     input_status = (
         InputStatus.COMPLETE if lone_value(body) else status(body)
     )  # a lone `@name` is shown, not a decorator
-    line_end = text.find("\n", cursor)
     on_last_line = line_end < 0 or not text[line_end:].strip()
     if on_last_line and input_status is not InputStatus.INCOMPLETE:
         buffer.validate_and_handle()  # an invalid input is accepted: its error shows
@@ -81,10 +176,16 @@ def handle_enter(buffer: Buffer) -> None:
         buffer.insert_text("\n")
 
 
-def handle_closer(buffer: Buffer, char: str) -> None:
+def handle_closer(buffer: Buffer, char: str, autopair: bool = False) -> None:
     """A closer (``)``, ``]``, ``}``) typed on a line of blanks goes back to the line
     of the opener it closes: the line's blanks become the opener line's
-    own, margin included. Anywhere else it is inserted as typed."""
+    own, margin included. With ``autopair``, typed before the same closer it moves
+    over it. Anywhere else it is inserted as typed."""
+    if autopair and buffer.document.current_char == char:
+        buffer.cursor_position += 1
+        return
+    if autopair and _step_over_the_next_line(buffer, char):
+        return
     text = buffer.text
     cursor = buffer.cursor_position
     start = text.rfind("\n", 0, cursor) + 1
@@ -98,6 +199,24 @@ def handle_closer(buffer: Buffer, char: str) -> None:
             buffer.delete_before_cursor(end - start)
             buffer.insert_text(margin + indent)
     buffer.insert_text(char)
+
+
+def _step_over_the_next_line(buffer: Buffer, char: str) -> bool:
+    """A closer typed on a line of blanks whose next line starts with it (as Enter
+    leaves an opened pair): the blank line goes, the cursor goes after that closer."""
+    text = buffer.text
+    cursor = buffer.cursor_position
+    start = text.rfind("\n", 0, cursor)
+    end = text.find("\n", cursor)
+    if start < 0 or end < 0 or text[start:end].strip():
+        return False
+    tail = text[end + 1 :]
+    if not tail.lstrip(" \t").startswith(char):
+        return False
+    buffer.cursor_position = end
+    buffer.delete_before_cursor(end - start)
+    buffer.cursor_position += len(tail) - len(tail.lstrip(" \t")) + 2
+    return True
 
 
 def suggestion_piece(suggestion: str) -> str:
@@ -173,12 +292,16 @@ def handle_tab(
 
 
 def make_bindings(
-    completer: object = None, readline_like: Callable[[], bool] = lambda: False
+    completer: object = None,
+    readline_like: Callable[[], bool] = lambda: False,
+    autopair: Callable[[], bool] = lambda: True,
 ) -> KeyBindings:
     """Enter as above, Alt+Enter (always runs the input), Shift+Enter (always a
     newline; Shift+Space and Shift+Backspace are a space and a backspace), Tab with its
-    question, and Alt+Right, Ctrl+Right (a word of the suggestion). ``readline_like``
-    says, at each Tab, whether the session's ``complete_style`` is ``READLINE_LIKE``."""
+    question, Alt+Right, Ctrl+Right (a word of the suggestion), and, while
+    ``autopair()``, openers with their closers and Backspace in an empty pair.
+    ``readline_like`` says, at each Tab, whether the session's ``complete_style`` is
+    ``READLINE_LIKE``."""
     bindings = KeyBindings()
     question = _Question()
     lister = name_lister(completer)
@@ -215,8 +338,41 @@ def make_bindings(
         @bindings.add(closer, filter=insert_mode & ~Condition(lambda: question.pending))
         def _(event: KeyPressEvent) -> None:
             """A closer typed on a line of blanks goes back to its opener's line."""
-            handle_closer(event.current_buffer, event.data)
+            handle_closer(event.current_buffer, event.data, autopair())
             event.current_buffer.insert_text(event.data * (event.arg - 1))
+
+    pairing = insert_mode & ~has_selection & Condition(autopair)
+    pairing &= ~Condition(lambda: question.pending)
+    for opener in PAIRS:
+
+        @bindings.add(opener, filter=pairing)
+        def _(event: KeyPressEvent) -> None:
+            """An opener also inserts its closer after the cursor."""
+            handle_opener(event.current_buffer, event.data)
+
+    @bindings.add(
+        "backspace",
+        filter=pairing
+        & Condition(lambda: closers_to_delete(get_app().current_buffer) > 0),
+    )
+    def _(event: KeyPressEvent) -> None:
+        """Backspace in an empty pair deletes both."""
+        buffer = event.current_buffer
+        buffer.delete(closers_to_delete(buffer))
+        buffer.delete_before_cursor(1)
+
+    @bindings.add(
+        "backspace",
+        filter=pairing
+        & Condition(lambda: opened_pair(get_app().current_buffer) is not None),
+    )
+    def _(event: KeyPressEvent) -> None:
+        """Backspace in a pair opened on three lines folds it back: ``(|)``."""
+        buffer = event.current_buffer
+        span = opened_pair(buffer)
+        if span is not None:
+            buffer.cursor_position = span[1]
+            buffer.delete_before_cursor(span[1] - span[0])
 
     @bindings.add("escape", "right", filter=Condition(suggestion_available))
     @bindings.add("c-right", filter=Condition(suggestion_available))

@@ -36,6 +36,9 @@ class Config:
     jedi: bool = True
     """Python inference through jedi for calls, subscripts and literals."""
     highlight: bool = True
+    autopair: bool = True
+    """Typing `(`, `[`, `{` or a quote also inserts its closer after the cursor;
+    typing the closer then moves over it, Backspace in the empty pair deletes both."""
     style: dict[str, str] = field(default_factory=dict)
     """Class name (`u.command`, `p.keyword`, …) → prompt_toolkit style string, over the
     default style of ``repl.lexer``."""

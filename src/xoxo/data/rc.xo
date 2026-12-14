@@ -91,6 +91,9 @@ $CARAPACE_BRIDGES = "fish"
 #     "complete_style": @.imp.prompt_toolkit.shortcuts.CompleteStyle.READLINE_LIKE
 # }
 
+# Typing ( [ { ' " also inserts the closer after the cursor.
+# config.autopair = True
+
 # --- Highlighting -------------------------------------------------------------------
 # config.highlight = True
 
