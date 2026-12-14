@@ -1,0 +1,14 @@
+project/com/2026-12-14_announcement-xonsh.md
+  h_37cf0ca79efab3 1,3,5,7,11,15,51,67,70,75,77-80,84,86,95-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6a05f2c9eeaa7c21110fc35e05aac0602ef24006",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
