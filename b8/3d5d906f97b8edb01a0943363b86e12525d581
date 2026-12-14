@@ -1,0 +1,21 @@
+tests/repl/test_keys.py
+  s_43fd2bb2a24bbf::t_802890db13f338 204-205
+src/xoxo/repl/keys.py
+  s_43fd2bb2a24bbf::t_802890db13f338 106-107,140-143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b83d5d906f97b8edb01a0943363b86e12525d581",
+  "prompts": {},
+  "sessions": {
+    "s_43fd2bb2a24bbf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9181ef4c-c877-45ef-8c59-f3eaa67d9bd8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
