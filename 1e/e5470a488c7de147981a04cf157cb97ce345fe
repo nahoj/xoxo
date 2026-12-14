@@ -1,0 +1,35 @@
+tests/repl/test_keys.py
+  s_43fd2bb2a24bbf::t_0eeb0eb1da073c 195-201,214-221,276-285
+docs/keys.md
+  s_43fd2bb2a24bbf::t_8df66cd3749db9 10-11
+tests/syntax/test_status.py
+  s_43fd2bb2a24bbf::t_8df66cd3749db9 8
+  s_43fd2bb2a24bbf::t_0eeb0eb1da073c 12,340-363
+src/xoxo/syntax/status.py
+  s_43fd2bb2a24bbf::t_46fa7909c41c35 8,219-247,251,254-256,259-263
+  s_43fd2bb2a24bbf::t_7057b6192b7a17 257-258
+  s_43fd2bb2a24bbf::t_1fa6b26729d68e 248-250
+  s_43fd2bb2a24bbf::t_eef244a5e6af8d 252-253
+src/xoxo/repl/keys.py
+  s_43fd2bb2a24bbf::t_eef244a5e6af8d 122-125
+  s_43fd2bb2a24bbf::t_1fa6b26729d68e 28,32,59-64,69-71,74-79,94-97,105-109,111-120,130-134,167-171,200-208
+src/xoxo/syntax/__init__.py
+  s_43fd2bb2a24bbf::t_eef244a5e6af8d 10
+  s_43fd2bb2a24bbf::t_46fa7909c41c35 14,25,32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1ee5470a488c7de147981a04cf157cb97ce345fe",
+  "prompts": {},
+  "sessions": {
+    "s_43fd2bb2a24bbf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9181ef4c-c877-45ef-8c59-f3eaa67d9bd8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
