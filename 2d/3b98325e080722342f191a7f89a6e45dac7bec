@@ -1,0 +1,29 @@
+tests/e2e/test_repl.py
+  s_284d5aa20ca664::t_fec42b3aa36d8b 1299
+  s_284d5aa20ca664::t_d6b0e182d425d0 1301,1304
+  s_284d5aa20ca664::t_f7a0b6783cf863 1294-1298,1300,1302-1303,1305
+src/xoxo/repl/keys.py
+  s_284d5aa20ca664::t_1c2feb9f92fce8 217-219
+  s_284d5aa20ca664::t_f0c9c6d82902c3 386-389,395
+  s_284d5aa20ca664::t_d818d9eb984880 150-157,165-167,180-182,187-188,201-207,220,374,382
+tests/repl/test_keys.py
+  s_284d5aa20ca664::t_1c2feb9f92fce8 256-290
+docs/keys.md
+  s_284d5aa20ca664::t_1799f930c34cb3 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2d3b98325e080722342f191a7f89a6e45dac7bec",
+  "prompts": {},
+  "sessions": {
+    "s_284d5aa20ca664": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b2a64f4d-c1de-4d4e-b01f-3f9961366547",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
