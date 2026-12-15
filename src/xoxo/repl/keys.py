@@ -147,7 +147,14 @@ def handle_opener(buffer: Buffer, char: str) -> None:
         buffer.insert_text(PAIRS[char], move_cursor=False)
 
 
-def handle_enter(buffer: Buffer) -> None:
+def _in_single_quoted_string(before: str) -> bool:
+    """Whether the end of ``before`` is in a string that ends on its line: a blank
+    there is part of it, not a place to continue."""
+    state = _pair_state(before)
+    return state.in_text and state.closer is not None and len(state.closer) == 1
+
+
+def handle_enter(buffer: Buffer, autopair: bool = True) -> None:
     """Enter: accept a candidate of an open menu of several (a menu of one is closed);
     in an empty triple-quoted string, a newline;
     in a pair of brackets that holds nothing or blanks, ``(|)``, open it: cursor on a
@@ -155,8 +162,9 @@ def handle_enter(buffer: Buffer) -> None:
     only (``(a |)``), continue, the closers on the new line;
     run the whole input when only blanks follow the cursor's line and it is whole
     (wherever the cursor is on that line);
-    otherwise continue it: at the end of the text on a new indented line, elsewhere
-    with a newline at the cursor."""
+    otherwise continue it: at the end of a line on a new indented line, elsewhere
+    with a newline at the cursor. Without ``autopair``, the three cases about pairs
+    above do not apply, nor the one about a blank before closers."""
     state = buffer.complete_state
     if state is not None and state.current_completion:
         buffer.complete_state = None  # the candidate is already in the text
@@ -165,17 +173,19 @@ def handle_enter(buffer: Buffer) -> None:
         # a menu of one is only the echo of what Tab inserted: Enter goes on as without
     text = buffer.text
     cursor = buffer.cursor_position
-    at_end = cursor == len(text)
     margin, body = split_margin(text)  # a leading blank only opts out of the history
     before = text[:cursor]
     line_end = text.find("\n", cursor)
     rest = text[cursor:] if line_end < 0 else text[cursor:line_end]
-    if any(before.endswith(q) and rest.startswith(q) for q in ('"""', "'''")):
+    if autopair and any(
+        before.endswith(q) and rest.startswith(q) for q in ('"""', "'''")
+    ):
         buffer.insert_text("\n")  # an empty triple-quoted string: a line inside it
         return
     empty_pair = re.search(r"([(\[{])[ \t]*$", before)
     if (
-        empty_pair
+        autopair
+        and empty_pair
         and re.match(r"[ \t]*" + re.escape(PAIRS[empty_pair[1]]), rest)
         and _pair_state(before).closer == PAIRS[empty_pair[1]]
     ):
@@ -188,7 +198,13 @@ def handle_enter(buffer: Buffer) -> None:
         buffer.insert_text("\n" + margin + continuation_indent(opened))
         buffer.insert_text("\n" + line_indent, move_cursor=False)
         return
-    if before[-1:] in (" ", "\t") and rest.strip() and not rest.strip(")]}'\" \t"):
+    if (
+        autopair
+        and before[-1:] in (" ", "\t")
+        and rest.strip()
+        and not rest.strip(")]}'\" \t")
+        and not _in_single_quoted_string(before)
+    ):
         # a blank before closers only: continue, the closers on the new line
         buffer.insert_text("\n" + margin + continuation_indent(split_margin(before)[1]))
         return
@@ -198,8 +214,10 @@ def handle_enter(buffer: Buffer) -> None:
     on_last_line = line_end < 0 or not text[line_end:].strip()
     if on_last_line and input_status is not InputStatus.INCOMPLETE:
         buffer.validate_and_handle()  # an invalid input is accepted: its error shows
-    elif at_end:
-        buffer.insert_text("\n" + margin + continuation_indent(body))
+    elif (
+        not rest.strip()
+    ):  # the end of a line: the next line is indented as it would be
+        buffer.insert_text("\n" + margin + continuation_indent(split_margin(before)[1]))
     else:
         buffer.insert_text("\n")
 
@@ -353,7 +371,7 @@ def make_bindings(
 
     @bindings.add("enter", filter=~is_searching)
     def _(event: KeyPressEvent) -> None:
-        handle_enter(event.current_buffer)
+        handle_enter(event.current_buffer, autopair())
 
     @bindings.add("enter", filter=is_searching)
     def _(event: KeyPressEvent) -> None:
@@ -361,17 +379,20 @@ def make_bindings(
         accept_search()
         buffer = event.app.current_buffer
         buffer.cursor_position = len(buffer.text)
-        handle_enter(buffer)
+        handle_enter(buffer, autopair())
 
     for closer in ")]}":
 
-        @bindings.add(closer, filter=insert_mode & ~Condition(lambda: question.pending))
+        @bindings.add(
+            closer,
+            filter=insert_mode & ~is_searching & ~Condition(lambda: question.pending),
+        )
         def _(event: KeyPressEvent) -> None:
             """A closer typed on a line of blanks goes back to its opener's line."""
             handle_closer(event.current_buffer, event.data, autopair())
             event.current_buffer.insert_text(event.data * (event.arg - 1))
 
-    pairing = insert_mode & ~has_selection & Condition(autopair)
+    pairing = insert_mode & ~is_searching & ~has_selection & Condition(autopair)
     pairing &= ~Condition(lambda: question.pending)
     for opener in PAIRS:
 

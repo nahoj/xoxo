@@ -253,6 +253,41 @@ def test_enter_opens_an_empty_pair(text: str, after: str) -> None:
     assert marked(buffer) == after
 
 
+@pytest.mark.parametrize(
+    "text", ["f(|)", "x = [ |]", "f(a, |)", "echo 'a |'", 'x = """|"""']
+)
+def test_without_autopair_enter_runs_what_is_shown(text: str) -> None:
+    buffer = RecordingBuffer()
+    buffer.text = text.replace("|", "")
+    buffer.cursor_position = text.index("|")
+    handle_enter(buffer, autopair=False)
+    assert buffer.accepted
+
+
+@pytest.mark.parametrize(
+    ("text", "after"),
+    [
+        ("x = [\n    1,|\n]", "x = [\n    1,\n    |\n]"),
+        ("f(\n    a,|\n)", "f(\n    a,\n    |\n)"),
+        ("if x:\n    y()|\n    z()", "if x:\n    y()\n    |\n    z()"),
+    ],
+)
+def test_enter_at_the_end_of_a_line_inside_the_text_is_indented(
+    text: str, after: str
+) -> None:
+    buffer = RecordingBuffer()
+    buffer.text = text.replace("|", "")
+    buffer.cursor_position = text.index("|")
+    handle_enter(buffer)
+    assert not buffer.accepted
+    assert marked(buffer) == after
+
+
+@pytest.mark.parametrize("text", ["echo 'a |'", 'echo "a |"'])
+def test_enter_after_a_blank_in_a_single_line_string_runs_it(text: str) -> None:
+    assert press_enter(text.replace("|", ""), text.index("|")).accepted
+
+
 @pytest.mark.parametrize("text", ["f(x|)", "echo $(ls|)", "echo '|'"])
 def test_enter_runs_what_is_shown(text: str) -> None:
     assert press_enter(text.replace("|", ""), text.index("|")).accepted
@@ -263,7 +298,6 @@ def test_enter_runs_what_is_shown(text: str) -> None:
     [
         ("echo $(ls |)", "echo $(ls \n|)"),
         ("f(1, |))", "f(1, \n|))"),
-        ("echo 'a |'", "echo 'a \n|'"),
     ],
 )
 def test_enter_after_a_blank_before_closers_continues(text: str, after: str) -> None:

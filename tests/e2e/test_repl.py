@@ -1291,3 +1291,15 @@ def test_a_list_of_rows_is_shown_as_a_table(
     shell.run()
     out = capfd.readouterr().out
     assert out.split()[0] == "a" and "{" not in out
+
+
+def test_autopair_does_not_pair_in_the_history_search(
+    repl: tuple[Repl, Any], ran: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(config, "autopair", True)
+    shell, pipe = repl
+    pipe.send_text(f"echo 'f(x)'{ENTER}")
+    send_later(pipe, f"{CTRL_R}f({ENTER}{CTRL_D}")
+    shell.run()
+    assert ran[-1] == "echo 'f(x)'"
+    assert len(ran) == 2

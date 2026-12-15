@@ -4,7 +4,7 @@ Every key xoxo binds or changes. The prompt is prompt_toolkit's, so its emacs ke
 
 | Key | What it does |
 |---|---|
-| Enter | In an open menu of several candidates, accepts the selected one.<br>Before closers only, after a blank, goes to a new line; in an empty pair of brackets, opens it on three lines.<br>Else runs the input when it is whole (anywhere on its last line), or starts the next line, indented<br>([how](interactive.md#enter-and-several-lines)). |
+| Enter | In an open menu of several candidates, accepts the selected one.<br>With `config.autopair`: before closers only, after a blank (not in a one-line string), goes to a new line; in an empty pair of brackets, opens it on three lines.<br>Else runs the input when it is whole (anywhere on its last line), or starts the next line, indented<br>([how](interactive.md#enter-and-several-lines)). |
 | Alt+Enter | Always runs the input, wherever the cursor is, even an unfinished one (its error is shown).<br>As xonsh. |
 | Shift+Enter | Always starts a new line. As Xonsh,<br>with the same [terminal support](https://xon.sh/keyboard_shortcuts.html). |
 | `(` `[` `{` `'` `"` | Insert the closer too, before a blank, a closer or the line's end; not in a string or a comment.<br>A third quote closes the triple-quoted string too.<br>`config.autopair`. |
