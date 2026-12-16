@@ -1,0 +1,19 @@
+project/backlog/agent-proposed.md
+  s_5515ad6d6b55a1::t_b10abe2ab21708 33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a1928a4054425cfaa22c4702a0a5628474b21e6e",
+  "prompts": {},
+  "sessions": {
+    "s_5515ad6d6b55a1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "55343ca2-dddc-45c1-8344-e40934574c97",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
