@@ -6,7 +6,7 @@ Citations: `../docs/technical/architecture.md` is cited by its heading ("ARCHITE
 
 ## State
 
-T38–T48 closed (`git show 6af2377:project/TASKS.md`), T49 closed (`git show f39bb09:project/TASKS.md`); left: T42 (the PO's).
+
 
 ## Conventions for implementers
 
@@ -28,30 +28,7 @@ T38–T48 closed (`git show 6af2377:project/TASKS.md`), T49 closed (`git show f3
 - **Tests first-class.** Table-driven, one row per behavior (`.xo` case files and tables: `tests/xocases.py`, `project/skills/xoxo-testing`). No test may touch the user's Xonsh or xoxo configuration: the autouse session fixture `isolated_home` sets `HOME`, `XONSH_*` and `XDG_*` to a temp dir for every test and every process a test starts, and a session check fails the run if the real home's xoxo directories changed.
 
 
-
-## Left from the wish list of 2026-12-12 (T38–T48)
-
-T42 waits for the PO.
-
-### [ ] (PO: skip for now, to discuss) T42 `.` and other easy bash compatibility
-
-- **Concern**: the PO wants `.` as `source` and other cheap bash/zsh/POSIX wins. Chosen for being common in pasted snippets and having one obvious meaning: `.`, `:`, `pwd` (bash's logical default), `export`, `unset`, `disown %N`, `cd -L`, `shopt -s nullglob` (planned in the docs). Not taken: `wait` (`j.wait()` exists; jobs from `&` would need job specs), `type` (decision 87), `setopt` (zsh's option names differ from `shopt`'s).
-- **Do** (after T41; each item small):
-  - `.`: `define_source(".", …)`, the same function as `source`. `help .` shows its section.
-  - `:`: `define_builtin(":", …)`: status 0, arguments ignored (expanded, as bash).
-  - `pwd`: a builtin. `pwd` and `pwd -L` print `$PWD` after `backend.sync_pwd()`; `pwd -P` prints `os.path.realpath(os.getcwd())`; other options status 2 (`pwd: -x: invalid option`).
-  - `export NAME=VALUE…` sets each in `backend.env` (Xonsh converts `PATH`-like values); `export NAME` is nothing when `$NAME` is set and `export: NAME: not set` (status 1) when not; `export` alone and `-p` print `export NAME='value'` lines for the environment as a child sees it, sorted, quoted with `shlex.quote`; `-n`, `-f` and other options status 2 with the hint `del $NAME` for `-n`. A name that is not `[A-Za-z_][A-Za-z0-9_]*`: `export: NAME: not a valid identifier`, status 1.
-  - `unset NAME…` deletes each from `backend.env`, an absent one silently (bash); `-v` is accepted; `-f` status 2, hint "a function is a Python name: `del name`".
-  - These five in `interpreter/builtins/` (a module `compat.py` for `:`, `pwd`, `export`, `unset`; `.` next to `source`).
-  - `disown %N`, `%+`, `%-`, `%%`: in `runtime/xonsh_builtins.py`, a wrapper of Xonsh's `disown` that turns a job spec into its number with `runtime.jobs.resolve_job`, as `bg` does; a plain number still works.
-  - `cd -L DIR`: `wrap_cd` drops a leading `-L` (bash's default; Xonsh refuses it). `-P` stays Xonsh's.
-  - `nullglob`: `config.nullglob: bool = False`; on, every glob of a word is as with the qualifier `(N)` (a miss gives no word), whatever `failglob` says (as `(N)` today; zsh's `null_glob` wins over `nomatch` too). In `runtime/expand.py` where `qualifiers.nullglob` is read, through `ExpandEnv` (a method `nullglob()` beside `failglob()`).
-  - `lsp/sources.py`, `_COMMON_COMMANDS`: the new names (its test says which).
-- **Docs**: `docs/builtin_unix_commands.md`: sections `.`, `:`, `export`, `pwd`, `unset` (help shows a builtin's section: decision 185); `disown` and `cd` updated; `pwd` leaves "Non-builtins"; `.`, `:`, `export`, `unset` leave "Bash builtins absent". `differences_from_bash_and_zsh.md`: the rows on `export X=1, unset X` and `nullglob`; `config.md` and `rc.xo`: `nullglob`. `differences_from_xonsh.toml`: rows for the new builtins where Xonsh differs (Xonsh has none of `.`, `:`, `export`, `unset`; its `pwd` is the program); `tools/gen_docs.py`.
-- **Tests**: `tests/cases/commands.xo` (or a new `tests/cases/builtins.xo`): `. f.xo` runs it; `:` → status 0; `cd /tmp; pwd` → `/tmp`; in a symlinked dir `pwd` → the link, `pwd -P` → the target; `export A=1 B=2; echo $A$B` → `12`; `export PATH="$PATH:/x"; @ $PATH[-1]` → `/x` (a list again); `export NOPE` → status 1; `export -p` holds `export A='1'`; `export 1x=2` → status 1; `unset A; echo ${A:-gone}` → `gone`; `unset NOPE` → status 0; `cd -L /tmp; pwd` → `/tmp`; `shopt -s nullglob; echo a *.nomatch b` → `a b`. `disown %1`: in `tests/e2e/test_pty.py` beside the `bg` rows. `help .`, `help export` rows in `tests/cases/help.xo`.
-- **Done**: the rows pass.
-
-## Wish list part 2
+## Wish list
 
 To design and do only if it betters the project, ux+code. wishes can be split into multiple tasks.
 

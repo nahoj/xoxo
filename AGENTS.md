@@ -45,10 +45,6 @@ A choice met while working:
 - The last message of a session that ran a workflow or several tasks tells the PO where to read, so that nothing is read twice: "→ STATUS.md" when everything is there. When the PO should react in the session, the message says so and asks; that question is then not in STATUS.md.
 - `src/xoxo/data/rc.xo`: commented example rc file, copied to the user's rc path when there is none. Update it when `src/xoxo/config.py` or what an rc file can do changes.
 
-## Reference projects
-
-`../xonsh`, `../coconut`, `../oils`
-
 ## Running the tests
 
 `uv run tools/test.py -n auto` (any pytest arguments; `-m perf` serially) runs pytest in a bubblewrap sandbox where the real home is an empty tmpfs and only the repository is writable. Prefer it to a bare `uv run pytest`. It runs the architecture checks (`tests/test_layers.py`) first and stops if they fail: fix the layering before anything else.

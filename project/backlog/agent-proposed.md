@@ -25,8 +25,13 @@ Ideas, bugs and polish found by agents, not yet planned (the former "Later" of `
 - tests/completion/test_quoting.py::test_words_round_trip échoue aussi sans mes modifications (« text glued to @A »). C'est un test hypothesis, et l'échec revient à chaque lancement.
 - **From T33's plan**: completion of a pending escape (`ls my\⇥` → `my\ dir`); an ancestor path that jumps by name (`cd \pe⇥` → `\soft\perso`); `help NAME | cmd` (an unthreadable builtin in a pipeline is an error, as `source`).
 - **Tests: a runaway REPL test fills the RAM** (2026-12-14): an exception in a key binding, in a test that types into `Repl` through a pipe (`tests/repl/test_completion.py`'s `run_repl`), makes prompt_toolkit's "Press ENTER to continue" loop on the pipe; each worker grows by about 60 MB/s, and `-n auto` filled 64 GB. Options: a memory limit per worker in `tools/test.py` (`setrlimit` or a systemd scope), or a REPL built with `set_exception_handler=False` in tests so the exception fails the test.
-
-### PO: Don't do for now
-
 - `$((x * 2))` cannot get the arithmetic hint (`*` is a glob before the command runs)
 - Xonsh's builtins are names of every session, so `@ ⇥` offers `aliases`, `events`, `printx`, `print_color`, `default_aliases`, `XonshError` among Python's
+
+## Xonsh PRs
+
+- https://github.com/xonsh/xonsh/pull/6703: **Flaky `aliases.xo` case `g | g2 | cat`** (found 2026-12-10): the cause is a Xonsh bug, which plain Xonsh shows too. With two function aliases in a pipeline, `g`'s output sometimes goes to the terminal instead of the pipe. Each alias thread sets `sys.stdout` for the whole process and puts the old value back when it ends (`procs/proxies.py`, `ProcProxyThread.run`), so a thread that ends first resets it under one still running. The fix is in `../xonsh`, branch `fix/proxy-redirect-refcount`; the PR is not opened yet. Until a Xonsh release has it, the case will keep failing now and then (2 runs in 200 locally); then raise xoxo's minimum `xonsh` version.
+
+## Xonsh with no effect on xoxo
+
+- (found 2026-12-10, no effect on xoxo, whose `$()` is its own) **Upstream: concurrent `$()` in function-alias threads**: in plain Xonsh, `def g(args): x = $(echo hi)`, the same in `g2`, then `g | g2 | cat` fails about 1 run in 4 ("I/O operation on closed file" in `_read_all`, `procs/pipelines.py`, or an empty capture). The capture's pipe is closed before it is read; who closes it is not traced (maybe the global job wait, `procs/jobs.py`). No Xonsh test covers it. To report upstream once traced.
