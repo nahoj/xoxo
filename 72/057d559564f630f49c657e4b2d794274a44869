@@ -1,0 +1,19 @@
+project/notes/2026-12-19b_general-knowledge_name-lookup-python-vs-shell.md
+  s_f2fe348bfe62a1::t_8781943713131e 1-128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "72057d559564f630f49c657e4b2d794274a44869",
+  "prompts": {},
+  "sessions": {
+    "s_f2fe348bfe62a1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "165b0b43-f57a-42b3-91e1-9557e4336631",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
