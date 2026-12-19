@@ -1,0 +1,20 @@
+project/notes/2026-12-17_subshell-fork-experiments.md
+  s_8086d524f2d354::t_c52f051a60a8d3 1-39
+  s_8086d524f2d354::t_a108003640539e 40-85,99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "276a93585058989ca24858be86af5af06cc6a74f",
+  "prompts": {},
+  "sessions": {
+    "s_8086d524f2d354": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a7fd96ca-5369-49a8-94d8-5707cfb34faf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
