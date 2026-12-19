@@ -10,10 +10,6 @@ import sys
 from collections.abc import Iterable, Mapping
 from typing import Any, TextIO
 
-from prompt_toolkit.formatted_text import PygmentsTokens
-from prompt_toolkit.shortcuts import print_formatted_text
-from prompt_toolkit.styles import style_from_pygments_dict
-
 
 def print_tokens(
     tokens: Iterable[tuple[Any, str]],
@@ -32,6 +28,11 @@ def print_tokens(
         out.write("".join(text for _, text in tokens) + end)
         out.flush()
         return
+    # Here, not at the top: `xoxo -c` and a script would pay ~100 ms to import it.
+    from prompt_toolkit.formatted_text import PygmentsTokens
+    from prompt_toolkit.shortcuts import print_formatted_text
+    from prompt_toolkit.styles import style_from_pygments_dict
+
     print_formatted_text(
         PygmentsTokens(list(tokens)),
         style=style_from_pygments_dict(dict(styles)),
