@@ -1,0 +1,33 @@
+AGENTS.md
+  s_9aea1ebc7d7d08::t_da6e3d1a3022c7 19
+project/TASKS.md
+  s_9aea1ebc7d7d08::t_27ad7f0b7fca7c 3
+project/backlog/agent-proposed.md
+  s_9aea1ebc7d7d08::t_84f5d64c0f78c8 3
+project/notes/2026-12-17_subshell-fork-experiments_wip.md
+  s_8086d524f2d354::t_5cf506cd941fbf 1-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c2e6e332dc4eb97f951b5dfef0510b2d4a76aa55",
+  "prompts": {},
+  "sessions": {
+    "s_8086d524f2d354": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a7fd96ca-5369-49a8-94d8-5707cfb34faf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    },
+    "s_9aea1ebc7d7d08": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ee13f953-c4ee-4c99-a1f9-758f7a4bbefb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
