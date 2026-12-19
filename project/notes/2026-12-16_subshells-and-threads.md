@@ -1,4 +1,4 @@
-# Subshells, pipelines and ordinary Python — 2026-12-16
+# Subshells, pipelines and ordinary Python — Astra — 2026-12-16
 
 Discussion note, not a language decision or an implementation task. The question was whether xoxo can offer shell-like isolation without starting a fresh Python interpreter for every substitution or making users rewrite ordinary Python.
 
