@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang=en><head><meta charset=utf-8>
+<title>Variable scopes and name–value mechanisms: Python, xonsh 0.25, bash/zsh</title>
+<style>
+body { background:#171717; color:#e5e5e5; font:14px/1.45 system-ui, sans-serif; margin:24px auto; max-width:1000px; padding:0 16px; }
+h1 { font-size:18px; font-weight:600; }
+.tabs button { background:none; border:1px solid transparent; color:#a3a3a3; padding:4px 10px; border-radius:6px; font:inherit; cursor:pointer; }
+.tabs button.on { color:#fff; border-color:#525252; background:#262626; }
+.card { background:#1f1f1f; border:1px solid #333; border-radius:10px; padding:12px 16px; margin:14px 0; }
+.card h3 { margin:0 0 4px; font-size:15px; }
+.legend { color:#a3a3a3; font-size:12px; margin:4px 0 10px; }
+.diagram { background:#121212; border-radius:6px; padding:10px; text-align:center; overflow-x:auto; }
+.diagram svg { max-width:100%; height:auto; }
+details { border-top:1px solid #333; padding:6px 0; }
+summary { cursor:pointer; }
+.code pre { background:#121212; padding:10px 12px; border-radius:6px; overflow-x:auto; font:12.5px/1.45 ui-monospace, monospace; }
+table { border-collapse:collapse; width:100%; margin-top:8px; }
+th, td { text-align:left; vertical-align:top; padding:6px 8px; border-bottom:1px solid #2e2e2e; }
+th { color:#a3a3a3; font-weight:500; }
+td:first-child { font-family:ui-monospace, monospace; font-size:12.5px; }
+.badge { border:1px solid; border-radius:9px; padding:0 7px; font-size:11.5px; white-space:nowrap; }
+</style></head><body>
+<h1>Variable scopes and name–value mechanisms: Python, xonsh 0.25, bash/zsh</h1>
+<p>Python and xonsh's bare names are <b>lexical</b>; shell variables are <b>dynamic</b> (callees see a caller's locals). xonsh's <code>$X</code> is one process table with per-thread layers on top.</p>
+<nav class=tabs><button data-i="0" class=on>Lookup chains</button><button data-i="1">Side by side</button><button data-i="2">Python</button><button data-i="3">xonsh</button><button data-i="4">bash / zsh</button></nav>
+<div class=panel data-i="0"><section class=card><h3>Python: a bare name</h3><p class=legend>Amber arrow: the compiler picks one of these for each name, once; there is no fallback between them at run time. Grey arrow: at run time, if the name isn&#x27;t here, look next there. </p><div class=diagram><svg width="598pt" height="248pt"
+ viewBox="0.00 0.00 598.00 248.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 244)">
+<title>G</title>
+<!-- fn -->
+<g id="node1" class="node">
+<title>fn</title>
+<path fill="#2e2610" stroke="#8a6d1a" d="M196.35,-172C196.35,-172 12,-172 12,-172 6,-172 0,-166 0,-160 0,-160 0,-148 0,-148 0,-142 6,-136 12,-136 12,-136 196.35,-136 196.35,-136 202.35,-136 208.35,-142 208.35,-148 208.35,-148 208.35,-160 208.35,-160 208.35,-166 202.35,-172 196.35,-172"/>
+<text xml:space="preserve" text-anchor="start" x="10.8" y="-154.55" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">Function, lambda, comprehension</text>
+<text xml:space="preserve" text-anchor="start" x="57.3" y="-145.45" font-family="sans-serif" font-size="9.00" fill="#a3a3a3">sorted at compile time</text>
+</g>
+<!-- loc -->
+<g id="node2" class="node">
+<title>loc</title>
+<path fill="#262626" stroke="#555555" d="M134.1,-104C134.1,-104 74.25,-104 74.25,-104 68.25,-104 62.25,-98 62.25,-92 62.25,-92 62.25,-80 62.25,-80 62.25,-74 68.25,-68 74.25,-68 74.25,-68 134.1,-68 134.1,-68 140.1,-68 146.1,-74 146.1,-80 146.1,-80 146.1,-92 146.1,-92 146.1,-98 140.1,-104 134.1,-104"/>
+<text xml:space="preserve" text-anchor="start" x="76.05" y="-86.55" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">Fast locals</text>
+<text xml:space="preserve" text-anchor="start" x="73.05" y="-77.45" font-family="sans-serif" font-size="9.00" fill="#a3a3a3">slots, not a dict</text>
+</g>
+<!-- fn&#45;&gt;loc -->
+<g id="edge1" class="edge">
+<title>fn&#45;&gt;loc</title>
+<path fill="none" stroke="#e0a800" stroke-width="1.4" d="M104.18,-135.66C104.18,-128.89 104.18,-120.98 104.18,-113.53"/>
+<polygon fill="#e0a800" stroke="#e0a800" stroke-width="1.4" points="106.63,-113.57 104.18,-106.57 101.73,-113.57 106.63,-113.57"/>
+</g>
+<!-- encl -->
+<g id="node3" class="node">
+<title>encl</title>
+<path fill="#262626" stroke="#555555" d="M297.35,-104C297.35,-104 221,-104 221,-104 215,-104 209,-98 209,-92 209,-92 209,-80 209,-80 209,-74 215,-68 221,-68 221,-68 297.35,-68 297.35,-68 303.35,-68 309.35,-74 309.35,-80 309.35,-80 309.35,-92 309.35,-92 309.35,-98 303.35,-104 297.35,-104"/>
+<text xml:space="preserve" text-anchor="start" x="219.8" y="-86.55" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">Enclosing cells</text>
+<text xml:space="preserve" text-anchor="start" x="241.55" y="-77.45" font-family="sans-serif" font-size="9.00" fill="#a3a3a3">nonlocal</text>
+</g>
+<!-- fn&#45;&gt;encl -->
+<g id="edge2" class="edge">
+<title>fn&#45;&gt;encl</title>
+<path fill="none" stroke="#e0a800" stroke-width="1.4" d="M144.9,-135.66C164.85,-127.16 189.04,-116.86 210.02,-107.93"/>
+<polygon fill="#e0a800" stroke="#e0a800" stroke-width="1.4" points="210.75,-110.28 216.23,-105.28 208.83,-105.77 210.75,-110.28"/>
+</g>
+<!-- glob -->
+<g id="node10" class="node">
+<title>glob</title>
+<path fill="#172036" stroke="#3b5f9e" d="M447.23,-104C447.23,-104 367.12,-104 367.12,-104 361.12,-104 355.12,-98 355.12,-92 355.12,-92 355.12,-80 355.12,-80 355.12,-74 361.12,-68 367.12,-68 367.12,-68 447.23,-68 447.23,-68 453.23,-68 459.23,-74 459.23,-80 459.23,-80 459.23,-92 459.23,-92 459.23,-98 453.23,-104 447.23,-104"/>
+<text xml:space="preserve" text-anchor="start" x="365.93" y="-86.55" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">Module globals</text>
+<text xml:space="preserve" text-anchor="start" x="379.05" y="-77.45" font-family="sans-serif" font-size="9.00" fill="#a3a3a3">a dict; exec: g</text>
+</g>
+<!-- fn&#45;&gt;glob -->
+<g id="edge3" class="edge">
+<title>fn&#45;&gt;glob</title>
+<path fill="none" stroke="#e0a800" stroke-width="1.4" d="M184.18,-135.57C234.91,-124.52 299.52,-110.45 346.12,-100.3"/>
+<polygon fill="#e0a800" stroke="#e0a800" stroke-width="1.4" points="346.51,-102.72 352.83,-98.84 345.47,-97.93 346.51,-102.72"/>
+</g>
+<!-- top -->
+<g id="node4" class="node">
+<title>top</title>
+<path fill="#262626" stroke="#555555" d="M458.1,-172C458.1,-172 398.25,-172 398.25,-172 392.25,-172 386.25,-166 386.25,-160 386.25,-160 386.25,-148 386.25,-148 386.25,-142 392.25,-136 398.25,-136 398.25,-136 458.1,-136 458.1,-136 464.1,-136 470.1,-142 470.1,-148 470.1,-148 470.1,-160 470.1,-160 470.1,-166 464.1,-172 458.1,-172"/>
+<text xml:space="preserve" text-anchor="start" x="397.05" y="-152.43" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">Module top</text>
+</g>
+<!-- top&#45;&gt;glob -->
+<g id="edge4" class="edge">
+<title>top&#45;&gt;glob</title>
+<path fill="none" stroke="#8a8a8a" stroke-width="1.4" d="M422.66,-135.66C420.46,-128.74 417.88,-120.63 415.46,-113.03"/>
+<polygon fill="#8a8a8a" stroke="#8a8a8a" stroke-width="1.4" points="417.83,-112.4 413.37,-106.47 413.16,-113.89 417.83,-112.4"/>
+</g>
+<!-- clsname -->
+<g id="node5" class="node">
+<title>clsname</title>
+<path fill="#262626" stroke="#555555" d="M385.1,-240C385.1,-240 331.25,-240 331.25,-240 325.25,-240 319.25,-234 319.25,-228 319.25,-228 319.25,-216 319.25,-216 319.25,-210 325.25,-204 331.25,-204 331.25,-204 385.1,-204 385.1,-204 391.1,-204 397.1,-210 397.1,-216 397.1,-216 397.1,-228 397.1,-228 397.1,-234 391.1,-240 385.1,-240"/>
+<text xml:space="preserve" text-anchor="start" x="330.05" y="-220.43" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">Class body</text>
+</g>
+<!-- clsns -->
+<g id="node8" class="node">
+<title>clsns</title>
+<path fill="#172036" stroke="#3b5f9e" d="M348.85,-172C348.85,-172 245.5,-172 245.5,-172 239.5,-172 233.5,-166 233.5,-160 233.5,-160 233.5,-148 233.5,-148 233.5,-142 239.5,-136 245.5,-136 245.5,-136 348.85,-136 348.85,-136 354.85,-136 360.85,-142 360.85,-148 360.85,-148 360.85,-160 360.85,-160 360.85,-166 354.85,-172 348.85,-172"/>
+<text xml:space="preserve" text-anchor="start" x="250.68" y="-154.55" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">Class namespace</text>
+<text xml:space="preserve" text-anchor="start" x="244.3" y="-145.45" font-family="sans-serif" font-size="9.00" fill="#a3a3a3">__prepare__; not methods</text>
+</g>
+<!-- clsname&#45;&gt;clsns -->
+<g id="edge5" class="edge">
+<title>clsname&#45;&gt;clsns</title>
+<path fill="none" stroke="#8a8a8a" stroke-width="1.4" d="M342.15,-203.66C335.2,-196.14 326.94,-187.21 319.42,-179.06"/>
+<polygon fill="#8a8a8a" stroke="#8a8a8a" stroke-width="1.4" points="321.3,-177.49 314.75,-174.01 317.7,-180.81 321.3,-177.49"/>
+</g>
+<!-- ann -->
+<g id="node6" class="node">
+<title>ann</title>
+<path fill="#262626" stroke="#555555" d="M282.35,-240C282.35,-240 188,-240 188,-240 182,-240 176,-234 176,-228 176,-228 176,-216 176,-216 176,-210 182,-204 188,-204 188,-204 282.35,-204 282.35,-204 288.35,-204 294.35,-210 294.35,-216 294.35,-216 294.35,-228 294.35,-228 294.35,-234 288.35,-240 282.35,-240"/>
+<text xml:space="preserve" text-anchor="start" x="186.8" y="-222.55" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">Annotation scope</text>
+<text xml:space="preserve" text-anchor="start" x="223.55" y="-213.45" font-family="sans-serif" font-size="9.00" fill="#a3a3a3">3.12+</text>
+</g>
+<!-- ann&#45;&gt;clsns -->
+<g id="edge6" class="edge">
+<title>ann&#45;&gt;clsns</title>
+<path fill="none" stroke="#8a8a8a" stroke-width="1.4" d="M251.46,-203.66C258.53,-196.14 266.92,-187.21 274.57,-179.06"/>
+<polygon fill="#8a8a8a" stroke="#8a8a8a" stroke-width="1.4" points="276.32,-180.78 279.33,-174 272.75,-177.42 276.32,-180.78"/>
+</g>
+<!-- execname -->
+<g id="node7" class="node">
+<title>execname</title>
+<path fill="#262626" stroke="#555555" d="M578.1,-240C578.1,-240 500.25,-240 500.25,-240 494.25,-240 488.25,-234 488.25,-228 488.25,-228 488.25,-216 488.25,-216 488.25,-210 494.25,-204 500.25,-204 500.25,-204 578.1,-204 578.1,-204 584.1,-204 590.1,-210 590.1,-216 590.1,-216 590.1,-228 590.1,-228 590.1,-234 584.1,-240 578.1,-240"/>
+<text xml:space="preserve" text-anchor="start" x="499.05" y="-220.43" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">exec(code, g, l)</text>
+</g>
+<!-- execl -->
+<g id="node9" class="node">
+<title>execl</title>
+<path fill="#172036" stroke="#3b5f9e" d="M570.97,-172C570.97,-172 507.37,-172 507.37,-172 501.37,-172 495.37,-166 495.37,-160 495.37,-160 495.37,-148 495.37,-148 495.37,-142 501.37,-136 507.37,-136 507.37,-136 570.97,-136 570.97,-136 576.97,-136 582.97,-142 582.97,-148 582.97,-148 582.97,-160 582.97,-160 582.97,-166 576.97,-172 570.97,-172"/>
+<text xml:space="preserve" text-anchor="start" x="512.17" y="-154.55" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">Mapping l</text>
+<text xml:space="preserve" text-anchor="start" x="506.17" y="-145.45" font-family="sans-serif" font-size="9.00" fill="#a3a3a3">not its functions</text>
+</g>
+<!-- execname&#45;&gt;execl -->
+<g id="edge9" class="edge">
+<title>execname&#45;&gt;execl</title>
+<path fill="none" stroke="#8a8a8a" stroke-width="1.4" d="M539.17,-203.66C539.17,-196.89 539.17,-188.98 539.17,-181.53"/>
+<polygon fill="#8a8a8a" stroke="#8a8a8a" stroke-width="1.4" points="541.63,-181.57 539.18,-174.57 536.73,-181.57 541.63,-181.57"/>
+</g>
+<!-- clsns&#45;&gt;encl -->
+<g id="edge7" class="edge">
+<title>clsns&#45;&gt;encl</title>
+<path fill="none" stroke="#8a8a8a" stroke-width="1.4" d="M287.19,-135.66C283.03,-128.44 278.13,-119.92 273.59,-112.04"/>
+<polygon fill="#8a8a8a" stroke="#8a8a8a" stroke-width="1.4" points="275.9,-111.13 270.28,-106.29 271.65,-113.58 275.9,-111.13"/>
+</g>
+<!-- clsns&#45;&gt;glob -->
+<g id="edge8" class="edge">
+<title>clsns&#45;&gt;glob</title>
+<path fill="none" stroke="#8a8a8a" stroke-width="1.4" d="M326.08,-135.66C339.61,-127.54 355.89,-117.77 370.3,-109.12"/>
+<polygon fill="#8a8a8a" stroke="#8a8a8a" stroke-width="1.4" points="371.53,-111.25 376.27,-105.54 369,-107.04 371.53,-111.25"/>
+</g>
+<!-- execl&#45;&gt;glob -->
+<g id="edge10" class="edge">
+<title>execl&#45;&gt;glob</title>
+<path fill="none" stroke="#8a8a8a" stroke-width="1.4" d="M504.49,-135.66C487.8,-127.31 467.63,-117.23 449.99,-108.41"/>
+<polygon fill="#8a8a8a" stroke="#8a8a8a" stroke-width="1.4" points="451.34,-106.34 443.98,-105.4 449.14,-110.72 451.34,-106.34"/>
+</g>
+<!-- blt -->
+<g id="node11" class="node">
+<title>blt</title>
+<path fill="#262626" stroke="#555555" d="M428.48,-36C428.48,-36 385.88,-36 385.88,-36 379.88,-36 373.88,-30 373.88,-24 373.88,-24 373.88,-12 373.88,-12 373.88,-6 379.88,0 385.88,0 385.88,0 428.48,0 428.48,0 434.48,0 440.48,-6 440.48,-12 440.48,-12 440.48,-24 440.48,-24 440.48,-30 434.48,-36 428.48,-36"/>
+<text xml:space="preserve" text-anchor="start" x="386.55" y="-18.55" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">Builtins</text>
+<text xml:space="preserve" text-anchor="start" x="384.68" y="-9.45" font-family="sans-serif" font-size="9.00" fill="#a3a3a3">__builtins__</text>
+</g>
+<!-- glob&#45;&gt;blt -->
+<g id="edge11" class="edge">
+<title>glob&#45;&gt;blt</title>
+<path fill="none" stroke="#8a8a8a" stroke-width="1.4" d="M407.18,-67.66C407.18,-60.89 407.18,-52.98 407.18,-45.53"/>
+<polygon fill="#8a8a8a" stroke="#8a8a8a" stroke-width="1.4" points="409.63,-45.57 407.18,-38.57 404.73,-45.57 409.63,-45.57"/>
+</g>
+</g>
+</svg>
+</div></section><section class=card><h3>xonsh: $X</h3><p class=legend>Grey arrow: if the name isn&#x27;t here, look next there. Green arrow: goes into the environment of started programs.</p><div class=diagram><svg width="355pt" height="248pt"
+ viewBox="0.00 0.00 355.00 248.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 244)">
+<title>G</title>
+<!-- ov -->
+<g id="node1" class="node">
+<title>ov</title>
+<path fill="#2e2610" stroke="#8a6d1a" d="M281.48,-240C281.48,-240 172.88,-240 172.88,-240 166.88,-240 160.88,-234 160.88,-228 160.88,-228 160.88,-216 160.88,-216 160.88,-210 166.88,-204 172.88,-204 172.88,-204 281.48,-204 281.48,-204 287.48,-204 293.48,-210 293.48,-216 293.48,-216 293.48,-228 293.48,-228 293.48,-234 287.48,-240 281.48,-240"/>
+<text xml:space="preserve" text-anchor="start" x="203.18" y="-222.55" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">Overlays</text>
+<text xml:space="preserve" text-anchor="start" x="171.68" y="-213.45" font-family="sans-serif" font-size="9.00" fill="#a3a3a3">this thread, innermost first</text>
+</g>
+<!-- sw -->
+<g id="node2" class="node">
+<title>sw</title>
+<path fill="#2e2610" stroke="#8a6d1a" d="M220.1,-172C220.1,-172 148.25,-172 148.25,-172 142.25,-172 136.25,-166 136.25,-160 136.25,-160 136.25,-148 136.25,-148 136.25,-142 142.25,-136 148.25,-136 148.25,-136 220.1,-136 220.1,-136 226.1,-136 232.1,-142 232.1,-148 232.1,-148 232.1,-160 232.1,-160 232.1,-166 226.1,-172 220.1,-172"/>
+<text xml:space="preserve" text-anchor="start" x="147.05" y="-154.55" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">swap() values</text>
+<text xml:space="preserve" text-anchor="start" x="161.68" y="-145.45" font-family="sans-serif" font-size="9.00" fill="#a3a3a3">this thread</text>
+</g>
+<!-- ov&#45;&gt;sw -->
+<g id="edge1" class="edge">
+<title>ov&#45;&gt;sw</title>
+<path fill="none" stroke="#8a8a8a" stroke-width="1.4" d="M215.88,-203.66C211.17,-196.44 205.62,-187.92 200.49,-180.04"/>
+<polygon fill="#8a8a8a" stroke="#8a8a8a" stroke-width="1.4" points="202.58,-178.76 196.7,-174.23 198.47,-181.43 202.58,-178.76"/>
+</g>
+<!-- child -->
+<g id="node5" class="node">
+<title>child</title>
+<path fill="#10291a" stroke="#2a8a4c" d="M335.1,-36C335.1,-36 155.25,-36 155.25,-36 149.25,-36 143.25,-30 143.25,-24 143.25,-24 143.25,-12 143.25,-12 143.25,-6 149.25,0 155.25,0 155.25,0 335.1,0 335.1,0 341.1,0 347.1,-6 347.1,-12 347.1,-12 347.1,-24 347.1,-24 347.1,-30 341.1,-36 335.1,-36"/>
+<text xml:space="preserve" text-anchor="start" x="154.05" y="-18.55" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">Environment of started programs</text>
+<text xml:space="preserve" text-anchor="start" x="188.93" y="-9.45" font-family="sans-serif" font-size="9.00" fill="#a3a3a3">text only, built at each start</text>
+</g>
+<!-- ov&#45;&gt;child -->
+<g id="edge4" class="edge">
+<title>ov&#45;&gt;child</title>
+<path fill="none" stroke="#22c55e" stroke-width="1.4" d="M234.74,-203.68C238.37,-194.46 242.31,-182.83 244.18,-172 251.76,-127.87 249.79,-75.52 247.56,-44.91"/>
+<polygon fill="#22c55e" stroke="#22c55e" stroke-width="1.4" points="250.03,-45.04 247.04,-38.25 245.14,-45.42 250.03,-45.04"/>
+</g>
+<!-- d -->
+<g id="node3" class="node">
+<title>d</title>
+<path fill="#2e1616" stroke="#8a3434" d="M168.98,-104C168.98,-104 111.38,-104 111.38,-104 105.38,-104 99.38,-98 99.38,-92 99.38,-92 99.38,-80 99.38,-80 99.38,-74 105.38,-68 111.38,-68 111.38,-68 168.98,-68 168.98,-68 174.98,-68 180.98,-74 180.98,-80 180.98,-80 180.98,-92 180.98,-92 180.98,-98 174.98,-104 168.98,-104"/>
+<text xml:space="preserve" text-anchor="start" x="118.8" y="-86.55" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">Table _d</text>
+<text xml:space="preserve" text-anchor="start" x="110.18" y="-77.45" font-family="sans-serif" font-size="9.00" fill="#a3a3a3">whole process</text>
+</g>
+<!-- sw&#45;&gt;d -->
+<g id="edge2" class="edge">
+<title>sw&#45;&gt;d</title>
+<path fill="none" stroke="#8a8a8a" stroke-width="1.4" d="M172.61,-135.66C167.7,-128.29 161.89,-119.57 156.54,-111.55"/>
+<polygon fill="#8a8a8a" stroke="#8a8a8a" stroke-width="1.4" points="158.91,-110.68 152.99,-106.22 154.83,-113.4 158.91,-110.68"/>
+</g>
+<!-- sw&#45;&gt;child -->
+<g id="edge5" class="edge">
+<title>sw&#45;&gt;child</title>
+<path fill="none" stroke="#22c55e" stroke-width="1.4" d="M192.02,-135.76C202.59,-112.54 221.48,-71.06 233.66,-44.31"/>
+<polygon fill="#22c55e" stroke="#22c55e" stroke-width="1.4" points="235.81,-45.49 236.48,-38.11 231.35,-43.46 235.81,-45.49"/>
+</g>
+<!-- defs -->
+<g id="node4" class="node">
+<title>defs</title>
+<path fill="#262626" stroke="#555555" d="M106.35,-36C106.35,-36 12,-36 12,-36 6,-36 0,-30 0,-24 0,-24 0,-12 0,-12 0,-6 6,0 12,0 12,0 106.35,0 106.35,0 112.35,0 118.35,-6 118.35,-12 118.35,-12 118.35,-24 118.35,-24 118.35,-30 112.35,-36 106.35,-36"/>
+<text xml:space="preserve" text-anchor="start" x="25.8" y="-18.55" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">Var defaults</text>
+<text xml:space="preserve" text-anchor="start" x="10.8" y="-9.45" font-family="sans-serif" font-size="9.00" fill="#a3a3a3">153 registered settings</text>
+</g>
+<!-- d&#45;&gt;defs -->
+<g id="edge3" class="edge">
+<title>d&#45;&gt;defs</title>
+<path fill="none" stroke="#8a8a8a" stroke-width="1.4" d="M118.89,-67.66C109.3,-59.84 97.82,-50.49 87.51,-42.09"/>
+<polygon fill="#8a8a8a" stroke="#8a8a8a" stroke-width="1.4" points="89.21,-40.31 82.24,-37.79 86.12,-44.11 89.21,-40.31"/>
+</g>
+<!-- d&#45;&gt;child -->
+<g id="edge6" class="edge">
+<title>d&#45;&gt;child</title>
+<path fill="none" stroke="#22c55e" stroke-width="1.4" d="M167.76,-67.66C180.68,-59.54 196.22,-49.77 209.98,-41.12"/>
+<polygon fill="#22c55e" stroke="#22c55e" stroke-width="1.4" points="210.99,-43.38 215.61,-37.58 208.38,-39.23 210.99,-43.38"/>
+</g>
+</g>
+</svg>
+</div><details><summary>Overlays</summary><div class=code><div class="highlight"><pre style="line-height: 125%;"><span></span><span style="color: #66D9EF">def</span><span style="color: #F8F8F2"> </span><span style="color: #A6E22E">_greet</span><span style="color: #F8F8F2">(args,</span> <span style="color: #F8F8F2">env):</span>
+    <span style="color: #F8F8F2">env[</span><span style="color: #E6DB74">"WHO"</span><span style="color: #F8F8F2">]</span> <span style="color: #FF4689">=</span> <span style="color: #E6DB74">"world"</span>      <span style="color: #959077"># this call's overlay, this thread only</span>
+    <span style="color: #F8F8F2">echo</span> <span style="color: #F8F8F2">hello</span> <span style="color: #F8F8F2">$WHO</span>           <span style="color: #959077"># hello world</span>
+    <span style="color: #F8F8F2">bash</span> <span style="color: #FF4689">-</span><span style="color: #F8F8F2">c</span> <span style="color: #E6DB74">'echo $WHO'</span>       <span style="color: #959077"># world: started programs get it</span>
+<span style="color: #F8F8F2">aliases[</span><span style="color: #E6DB74">"greet"</span><span style="color: #F8F8F2">]</span> <span style="color: #FF4689">=</span> <span style="color: #F8F8F2">_greet</span>
+<span style="color: #F8F8F2">greet</span>
+<span style="color: #E6DB74">"WHO"</span> <span style="color: #FF4689">in</span> <span style="color: #FF4689">@.</span><span style="color: #F8F8F2">env</span>                <span style="color: #959077"># False: the overlay is gone</span>
+</pre></div>
+</div></details><details><summary>swap() values</summary><div class=code><div class="highlight"><pre style="line-height: 125%;"><span></span><span style="color: #66D9EF">with</span> <span style="color: #FF4689">@.</span><span style="color: #F8F8F2">env</span><span style="color: #FF4689">.</span><span style="color: #F8F8F2">swap(LANG</span><span style="color: #FF4689">=</span><span style="color: #E6DB74">"C"</span><span style="color: #F8F8F2">):</span>   <span style="color: #959077"># this thread only</span>
+    <span style="color: #F8F8F2">locale</span> <span style="color: #FF4689">|</span> <span style="color: #F8F8F2">head</span> <span style="color: #FF4689">-</span><span style="color: #AE81FF">1</span>          <span style="color: #959077"># LANG=C</span>
+<span style="color: #F8F8F2">locale</span> <span style="color: #FF4689">|</span> <span style="color: #F8F8F2">head</span> <span style="color: #FF4689">-</span><span style="color: #AE81FF">1</span>              <span style="color: #959077"># the previous value is back</span>
+</pre></div>
+</div></details><details><summary>Table _d</summary><div class=code><div class="highlight"><pre style="line-height: 125%;"><span></span><span style="color: #F8F8F2">$EDITOR</span> <span style="color: #FF4689">=</span> <span style="color: #E6DB74">"vim"</span>               <span style="color: #959077"># every thread, every later command</span>
+<span style="color: #F8F8F2">$PATH</span><span style="color: #FF4689">.</span><span style="color: #F8F8F2">append(</span><span style="color: #E6DB74">"~/bin"</span><span style="color: #F8F8F2">)</span>         <span style="color: #959077"># typed by its Var: $PATH is an EnvPath</span>
+<span style="color: #66D9EF">del</span> <span style="color: #F8F8F2">$EDITOR</span>
+</pre></div>
+</div></details><details><summary>Var defaults</summary><div class=code><div class="highlight"><pre style="line-height: 125%;"><span></span><span style="color: #F8F8F2">$XONSH_SHOW_TRACEBACK</span>         <span style="color: #959077"># False: a default, never set</span>
+<span style="color: #E6DB74">"XONSH_SHOW_TRACEBACK"</span> <span style="color: #FF4689">in</span> <span style="color: #FF4689">@.</span><span style="color: #F8F8F2">env</span>   <span style="color: #959077"># True</span>
+<span style="color: #F8F8F2">env</span> <span style="color: #FF4689">|</span> <span style="color: #F8F8F2">grep</span> <span style="color: #F8F8F2">XONSH_SHOW_TRACEBACK</span>   <span style="color: #959077"># nothing: defaults aren't passed on</span>
+</pre></div>
+</div></details><details><summary>Environment of started programs</summary><div class=code><div class="highlight"><pre style="line-height: 125%;"><span></span><span style="color: #F8F8F2">$PATH</span>                         <span style="color: #959077"># EnvPath(['/usr/bin', '/bin'])</span>
+<span style="color: #F8F8F2">env</span> <span style="color: #FF4689">|</span> <span style="color: #F8F8F2">grep</span> <span style="color: #E6DB74">'^PATH='</span>           <span style="color: #959077"># PATH=/usr/bin:/bin, as text</span>
+<span style="color: #F8F8F2">$X</span><span style="color: #FF4689">=</span><span style="color: #AE81FF">1</span> <span style="color: #F8F8F2">env</span> <span style="color: #FF4689">|</span> <span style="color: #F8F8F2">grep</span> <span style="color: #E6DB74">'^X='</span>         <span style="color: #959077"># X=1, for this one command</span>
+</pre></div>
+</div></details></section><section class=card><h3>bash / zsh: $x</h3><p class=legend>Grey arrow: if the name isn&#x27;t here, look next there. Green arrow: goes into the environment of started programs. Blue arrow: copied into a subshell. Red arrow: thrown away.</p><div class=diagram><svg width="546pt" height="384pt"
+ viewBox="0.00 0.00 546.00 384.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 380)">
+<title>G</title>
+<!-- cur -->
+<g id="node1" class="node">
+<title>cur</title>
+<path fill="#2e2610" stroke="#8a6d1a" d="M394.55,-308C394.55,-308 263.45,-308 263.45,-308 257.45,-308 251.45,-302 251.45,-296 251.45,-296 251.45,-284 251.45,-284 251.45,-278 257.45,-272 263.45,-272 263.45,-272 394.55,-272 394.55,-272 400.55,-272 406.55,-278 406.55,-284 406.55,-284 406.55,-296 406.55,-296 406.55,-302 400.55,-308 394.55,-308"/>
+<text xml:space="preserve" text-anchor="start" x="262.25" y="-288.43" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">Current function&#39;s locals</text>
+</g>
+<!-- callers -->
+<g id="node2" class="node">
+<title>callers</title>
+<path fill="#2e2610" stroke="#8a6d1a" d="M382.93,-240C382.93,-240 275.08,-240 275.08,-240 269.08,-240 263.08,-234 263.08,-228 263.08,-228 263.08,-216 263.08,-216 263.08,-210 269.08,-204 275.08,-204 275.08,-204 382.93,-204 382.93,-204 388.93,-204 394.93,-210 394.93,-216 394.93,-216 394.93,-228 394.93,-228 394.93,-234 388.93,-240 382.93,-240"/>
+<text xml:space="preserve" text-anchor="start" x="292.25" y="-222.55" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">Callers&#39; locals</text>
+<text xml:space="preserve" text-anchor="start" x="273.88" y="-213.45" font-family="sans-serif" font-size="9.00" fill="#a3a3a3">outward, one call at a time</text>
+</g>
+<!-- cur&#45;&gt;callers -->
+<g id="edge2" class="edge">
+<title>cur&#45;&gt;callers</title>
+<path fill="none" stroke="#8a8a8a" stroke-width="1.4" d="M329,-271.66C329,-264.89 329,-256.98 329,-249.53"/>
+<polygon fill="#8a8a8a" stroke="#8a8a8a" stroke-width="1.4" points="331.45,-249.57 329,-242.57 326.55,-249.57 331.45,-249.57"/>
+</g>
+<!-- child -->
+<g id="node6" class="node">
+<title>child</title>
+<path fill="#10291a" stroke="#2a8a4c" d="M525.93,-104C525.93,-104 346.08,-104 346.08,-104 340.08,-104 334.08,-98 334.08,-92 334.08,-92 334.08,-80 334.08,-80 334.08,-74 340.08,-68 346.08,-68 346.08,-68 525.93,-68 525.93,-68 531.93,-68 537.93,-74 537.93,-80 537.93,-80 537.93,-92 537.93,-92 537.93,-98 531.93,-104 525.93,-104"/>
+<text xml:space="preserve" text-anchor="start" x="344.88" y="-86.55" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">Environment of started programs</text>
+<text xml:space="preserve" text-anchor="start" x="371.13" y="-77.45" font-family="sans-serif" font-size="9.00" fill="#a3a3a3">exported variables only, as text</text>
+</g>
+<!-- cur&#45;&gt;child -->
+<g id="edge4" class="edge">
+<title>cur&#45;&gt;child</title>
+<path fill="none" stroke="#22c55e" stroke-width="1.4" d="M366.06,-271.61C380.26,-263.55 395.73,-252.88 407,-240 428.87,-215 430.95,-204.46 438,-172 441.4,-156.36 438.33,-152 438,-136 437.85,-128.58 437.57,-120.53 437.27,-113.14"/>
+<polygon fill="#22c55e" stroke="#22c55e" stroke-width="1.4" points="439.72,-113.23 436.97,-106.35 434.83,-113.45 439.72,-113.23"/>
+</g>
+<!-- sub -->
+<g id="node7" class="node">
+<title>sub</title>
+<path fill="#172036" stroke="#3b5f9e" d="M238.55,-104C238.55,-104 83.45,-104 83.45,-104 77.45,-104 71.45,-98 71.45,-92 71.45,-92 71.45,-80 71.45,-80 71.45,-74 77.45,-68 83.45,-68 83.45,-68 238.55,-68 238.55,-68 244.55,-68 250.55,-74 250.55,-80 250.55,-80 250.55,-92 250.55,-92 250.55,-98 244.55,-104 238.55,-104"/>
+<text xml:space="preserve" text-anchor="start" x="82.25" y="-86.55" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">Subshell ( … ), $( … ), stage, &amp;</text>
+<text xml:space="preserve" text-anchor="start" x="136.63" y="-77.45" font-family="sans-serif" font-size="9.00" fill="#a3a3a3">a child shell</text>
+</g>
+<!-- cur&#45;&gt;sub -->
+<g id="edge7" class="edge">
+<title>cur&#45;&gt;sub</title>
+<path fill="none" stroke="#4f8ff7" stroke-width="1.4" d="M251.23,-284.98C174.79,-276.4 61.86,-250.31 7,-172 -2.18,-158.9 -2.44,-148.92 7,-136 20.45,-117.61 40.87,-105.95 62.48,-98.61"/>
+<polygon fill="#4f8ff7" stroke="#4f8ff7" stroke-width="1.4" points="63.16,-100.97 69.11,-96.54 61.7,-96.29 63.16,-100.97"/>
+</g>
+<!-- glob -->
+<g id="node3" class="node">
+<title>glob</title>
+<path fill="#2e1616" stroke="#8a3434" d="M385.55,-172C385.55,-172 272.45,-172 272.45,-172 266.45,-172 260.45,-166 260.45,-160 260.45,-160 260.45,-148 260.45,-148 260.45,-142 266.45,-136 272.45,-136 272.45,-136 385.55,-136 385.55,-136 391.55,-136 397.55,-142 397.55,-148 397.55,-148 397.55,-160 397.55,-160 397.55,-166 391.55,-172 385.55,-172"/>
+<text xml:space="preserve" text-anchor="start" x="271.25" y="-154.55" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">Global shell variables</text>
+<text xml:space="preserve" text-anchor="start" x="296.75" y="-145.45" font-family="sans-serif" font-size="9.00" fill="#a3a3a3">exported or not</text>
+</g>
+<!-- callers&#45;&gt;glob -->
+<g id="edge3" class="edge">
+<title>callers&#45;&gt;glob</title>
+<path fill="none" stroke="#8a8a8a" stroke-width="1.4" d="M329,-203.66C329,-196.89 329,-188.98 329,-181.53"/>
+<polygon fill="#8a8a8a" stroke="#8a8a8a" stroke-width="1.4" points="331.45,-181.57 329,-174.57 326.55,-181.57 331.45,-181.57"/>
+</g>
+<!-- callers&#45;&gt;child -->
+<g id="edge5" class="edge">
+<title>callers&#45;&gt;child</title>
+<path fill="none" stroke="#22c55e" stroke-width="1.4" d="M370.07,-203.72C384.45,-195.9 399.6,-185.35 410,-172 423.25,-155 429.78,-131.25 432.98,-113.18"/>
+<polygon fill="#22c55e" stroke="#22c55e" stroke-width="1.4" points="435.38,-113.7 434.04,-106.4 430.54,-112.94 435.38,-113.7"/>
+</g>
+<!-- callers&#45;&gt;sub -->
+<g id="edge8" class="edge">
+<title>callers&#45;&gt;sub</title>
+<path fill="none" stroke="#4f8ff7" stroke-width="1.4" d="M296.35,-203.54C281.12,-194.83 263.07,-183.67 248,-172 223.91,-153.35 199.34,-128.72 182.48,-110.78"/>
+<polygon fill="#4f8ff7" stroke="#4f8ff7" stroke-width="1.4" points="184.64,-109.5 178.08,-106.04 181.05,-112.84 184.64,-109.5"/>
+</g>
+<!-- glob&#45;&gt;child -->
+<g id="edge6" class="edge">
+<title>glob&#45;&gt;child</title>
+<path fill="none" stroke="#22c55e" stroke-width="1.4" d="M357.11,-135.66C370.28,-127.54 386.11,-117.77 400.13,-109.12"/>
+<polygon fill="#22c55e" stroke="#22c55e" stroke-width="1.4" points="401.23,-111.33 405.9,-105.57 398.66,-107.16 401.23,-111.33"/>
+</g>
+<!-- glob&#45;&gt;sub -->
+<g id="edge9" class="edge">
+<title>glob&#45;&gt;sub</title>
+<path fill="none" stroke="#4f8ff7" stroke-width="1.4" d="M284.86,-135.66C263.04,-127.09 236.55,-116.68 213.68,-107.69"/>
+<polygon fill="#4f8ff7" stroke="#4f8ff7" stroke-width="1.4" points="214.81,-105.51 207.4,-105.23 213.02,-110.07 214.81,-105.51"/>
+</g>
+<!-- priv -->
+<g id="node4" class="node">
+<title>priv</title>
+<path fill="#262626" stroke="#555555" d="M399.05,-376C399.05,-376 258.95,-376 258.95,-376 252.95,-376 246.95,-370 246.95,-364 246.95,-364 246.95,-352 246.95,-352 246.95,-346 252.95,-340 258.95,-340 258.95,-340 399.05,-340 399.05,-340 405.05,-340 411.05,-346 411.05,-352 411.05,-352 411.05,-364 411.05,-364 411.05,-370 405.05,-376 399.05,-376"/>
+<text xml:space="preserve" text-anchor="start" x="299" y="-358.55" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">zsh private</text>
+<text xml:space="preserve" text-anchor="start" x="257.75" y="-349.45" font-family="sans-serif" font-size="9.00" fill="#a3a3a3">seen in the declaring function only</text>
+</g>
+<!-- priv&#45;&gt;cur -->
+<g id="edge1" class="edge">
+<title>priv&#45;&gt;cur</title>
+<path fill="none" stroke="#8a8a8a" stroke-width="1.4" d="M329,-339.66C329,-332.89 329,-324.98 329,-317.53"/>
+<polygon fill="#8a8a8a" stroke="#8a8a8a" stroke-width="1.4" points="331.45,-317.57 329,-310.57 326.55,-317.57 331.45,-317.57"/>
+</g>
+<!-- fn -->
+<g id="node5" class="node">
+<title>fn</title>
+<path fill="#262626" stroke="#555555" d="M172.43,-172C172.43,-172 31.58,-172 31.58,-172 25.58,-172 19.58,-166 19.58,-160 19.58,-160 19.58,-148 19.58,-148 19.58,-142 25.58,-136 31.58,-136 31.58,-136 172.43,-136 172.43,-136 178.43,-136 184.43,-142 184.43,-148 184.43,-148 184.43,-160 184.43,-160 184.43,-166 178.43,-172 172.43,-172"/>
+<text xml:space="preserve" text-anchor="start" x="30.38" y="-152.43" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">Functions, aliases, options</text>
+</g>
+<!-- fn&#45;&gt;sub -->
+<g id="edge10" class="edge">
+<title>fn&#45;&gt;sub</title>
+<path fill="none" stroke="#4f8ff7" stroke-width="1.4" d="M117.5,-135.66C124.22,-128.14 132.21,-119.21 139.49,-111.06"/>
+<polygon fill="#4f8ff7" stroke="#4f8ff7" stroke-width="1.4" points="141.15,-112.89 143.99,-106.03 137.49,-109.62 141.15,-112.89"/>
+</g>
+<!-- lost -->
+<g id="node8" class="node">
+<title>lost</title>
+<path fill="#2e1616" stroke="#8a3434" d="M207.8,-36C207.8,-36 114.2,-36 114.2,-36 108.2,-36 102.2,-30 102.2,-24 102.2,-24 102.2,-12 102.2,-12 102.2,-6 108.2,0 114.2,0 114.2,0 207.8,0 207.8,0 213.8,0 219.8,-6 219.8,-12 219.8,-12 219.8,-24 219.8,-24 219.8,-30 213.8,-36 207.8,-36"/>
+<text xml:space="preserve" text-anchor="start" x="129.13" y="-18.55" font-family="sans-serif" font-weight="bold" font-size="11.00" fill="#e5e5e5">Its changes</text>
+<text xml:space="preserve" text-anchor="start" x="113" y="-9.45" font-family="sans-serif" font-size="9.00" fill="#a3a3a3">discarded when it ends</text>
+</g>
+<!-- sub&#45;&gt;lost -->
+<g id="edge11" class="edge">
+<title>sub&#45;&gt;lost</title>
+<path fill="none" stroke="#ef4444" stroke-width="1.4" d="M161,-67.66C161,-60.89 161,-52.98 161,-45.53"/>
+<polygon fill="#ef4444" stroke="#ef4444" stroke-width="1.4" points="163.45,-45.57 161,-38.57 158.55,-45.57 163.45,-45.57"/>
+</g>
+</g>
+</svg>
+</div></section></div><div class=panel data-i="1" hidden><table><thead><tr><th>Concept</th><th>Python</th><th>xonsh</th><th>bash / zsh</th></tr></thead><tbody><tr><td>Read a bare name</td><td>Locals → enclosing → globals → builtins, by the code&#x27;s position</td><td>As Python</td><td>Innermost call&#x27;s locals → callers&#x27; → globals</td></tr><tr><td>Read $X</td><td></td><td>Thread overlays → thread swaps → table → Var defaults</td><td>Same as a bare name</td></tr><tr><td>A function&#x27;s locals</td><td>Fixed at compile time; callees don&#x27;t see them</td><td>As Python</td><td>Made at run time; callees see them</td></tr><tr><td>Values that follow calls</td><td>contextvars, mock.patch, f_locals</td><td>@.env.swap, overlays (per thread)</td><td>Every local (zsh private excepted)</td></tr><tr><td>What children get</td><td>os.environ, or env=</td><td>Table + thread swaps + overlays, detyped (defaults left out)</td><td>Exported variables</td></tr><tr><td>One command&#x27;s env</td><td>subprocess(env=…)</td><td>$X=v cmd</td><td>NAME=v cmd</td></tr><tr><td>Run a file here</td><td>exec(code, g, l), runpy</td><td>source (in XSH.ctx)</td><td>source / . (in the caller&#x27;s scope)</td></tr><tr><td>Isolated copy</td><td>os.fork, multiprocessing</td><td>As Python</td><td>( … ), $( … ), pipeline stages, &amp;</td></tr><tr><td>Command names</td><td></td><td>aliases → $PATH</td><td>alias → function → builtin → $PATH</td></tr><tr><td>Value types</td><td>Any object</td><td>Any object, typed by Var; strings for children</td><td>Strings, arrays, associative arrays, integers</td></tr></tbody></table></div><div class=panel data-i="2" hidden><p class=legend>Reach: lexical = where the code is written · module = one module · call = one call you make · dynamic = while a call runs · thread · process · child = child processes · copy = a child shell with a copy of everything</p><table><thead><tr><th>Mechanism</th><th>Reach</th><th>Effect</th></tr></thead><tbody><tr><td>Assignment, del, for, with … as, import, def, class, match, :=</td><td><span class="badge" style="border-color:#3b82f6;color:#3b82f6">lexical</span></td><td>Bind in the current scope; local or not is decided at compile time</td></tr><tr><td>global, nonlocal</td><td><span class="badge" style="border-color:#3b82f6;color:#3b82f6">lexical</span></td><td>Point a function&#x27;s name at the module or an enclosing function</td></tr><tr><td>Default arguments, functools.partial</td><td><span class="badge" style="border-color:#3b82f6;color:#3b82f6">lexical</span></td><td>Values fixed when the def or partial runs</td></tr><tr><td>Decorators</td><td><span class="badge" style="border-color:#3b82f6;color:#3b82f6">lexical</span></td><td>Rebind the decorated name</td></tr><tr><td>Metaclass __prepare__</td><td><span class="badge" style="border-color:#3b82f6;color:#3b82f6">lexical</span></td><td>A custom mapping for one class body</td></tr><tr><td>import, from m import * (__all__)</td><td><span class="badge" style="border-color:#9ca3af;color:#9ca3af">module</span></td><td>Bind into the importing module&#x27;s globals</td></tr><tr><td>Module __getattr__ (PEP 562)</td><td><span class="badge" style="border-color:#9ca3af;color:#9ca3af">module</span></td><td>Fallback for m.x and from m import x</td></tr><tr><td>Per-module __builtins__ (any mapping, __missing__)</td><td><span class="badge" style="border-color:#9ca3af;color:#9ca3af">module</span></td><td>Last fallback for that module&#x27;s code, or for one exec</td></tr><tr><td>exec / eval(code, globals, locals)</td><td><span class="badge" style="border-color:#6b7280;color:#6b7280">call</span></td><td>Chosen globals (a dict) and locals (any mapping); the top level reads locals like a class body</td></tr><tr><td>runpy.run_path(init_globals=…), code.interact(local=…), pdb</td><td><span class="badge" style="border-color:#6b7280;color:#6b7280">call</span></td><td>Run code over a namespace you give, or a frame&#x27;s</td></tr><tr><td>str.format_map, string.Template, os.path.expandvars</td><td><span class="badge" style="border-color:#6b7280;color:#6b7280">call</span></td><td>Names resolved in a mapping you pass, or the env</td></tr><tr><td>func.__globals__ dict, __code__, cell.cell_contents, types.FunctionType(…, globals, …, closure)</td><td><span class="badge" style="border-color:#9ca3af;color:#9ca3af">module</span></td><td>Change what one function object sees</td></tr><tr><td>frame.f_locals (PEP 667, 3.13+)</td><td><span class="badge" style="border-color:#d97706;color:#d97706">dynamic</span></td><td>Write-through proxy: change a caller&#x27;s locals</td></tr><tr><td>unittest.mock.patch, patch.object, patch.dict</td><td><span class="badge" style="border-color:#d97706;color:#d97706">dynamic</span></td><td>Set, then restore, for a block; the whole process sees it</td></tr><tr><td>contextvars: ContextVar, copy_context().run</td><td><span class="badge" style="border-color:#d97706;color:#d97706">dynamic</span></td><td>Per thread and asyncio task; copied when a task starts</td></tr><tr><td>threading.local</td><td><span class="badge" style="border-color:#8b5cf6;color:#8b5cf6">thread</span></td><td>One value per thread</td></tr><tr><td>builtins.x = …</td><td><span class="badge" style="border-color:#dc2626;color:#dc2626">process</span></td><td>Every module, after its globals miss</td></tr><tr><td>importlib.reload, sys.modules[name] = …</td><td><span class="badge" style="border-color:#dc2626;color:#dc2626">process</span></td><td>Re-run a module into its dict; replace a module for later imports</td></tr><tr><td>os.environ (putenv)</td><td><span class="badge" style="border-color:#dc2626;color:#dc2626">process</span></td><td>One mapping for all modules; children started without env= get it</td></tr><tr><td>subprocess.*(env=…), os.exec*e</td><td><span class="badge" style="border-color:#16a34a;color:#16a34a">child</span></td><td>The environment of one child, or of the program that replaces the process</td></tr></tbody></table></div><div class=panel data-i="3" hidden><p class=legend>Reach: lexical = where the code is written · module = one module · call = one call you make · dynamic = while a call runs · thread · process · child = child processes · copy = a child shell with a copy of everything · Python mode also has every Python mechanism.</p><table><thead><tr><th>Mechanism</th><th>Reach</th><th>Effect</th></tr></thead><tbody><tr><td>Bare names, @(…)</td><td><span class="badge" style="border-color:#3b82f6;color:#3b82f6">lexical</span></td><td>Python&#x27;s scopes; at the prompt the globals are XSH.ctx</td></tr><tr><td>$X = v, del $X</td><td><span class="badge" style="border-color:#dc2626;color:#dc2626">process</span></td><td>Write the shared table, typed by the name&#x27;s Var; all threads and later children</td></tr><tr><td>with @.env.swap(X=v)</td><td><span class="badge" style="border-color:#8b5cf6;color:#8b5cf6">thread</span></td><td>Set for the block in this thread only, restored on exit</td></tr><tr><td>swap(overlay=d)</td><td><span class="badge" style="border-color:#8b5cf6;color:#8b5cf6">thread</span></td><td>Push a live dict on the thread&#x27;s overlay stack; DELETE_VAR masks a name</td></tr><tr><td>Callable alias env= parameter</td><td><span class="badge" style="border-color:#8b5cf6;color:#8b5cf6">thread</span></td><td>The alias&#x27;s overlay: writes reach the commands it starts inline</td></tr><tr><td>$X=v cmd</td><td><span class="badge" style="border-color:#16a34a;color:#16a34a">child</span></td><td>Environment of one command</td></tr><tr><td>Alias returning {&quot;env&quot;: …} (return_what=&quot;command&quot;)</td><td><span class="badge" style="border-color:#16a34a;color:#16a34a">child</span></td><td>Environment of the command the alias returns</td></tr><tr><td>env.register / deregister (Var)</td><td><span class="badge" style="border-color:#dc2626;color:#dc2626">process</span></td><td>Type, conversions and default of a name</td></tr><tr><td>$UPDATE_OS_ENVIRON</td><td><span class="badge" style="border-color:#dc2626;color:#dc2626">process</span></td><td>Mirror env writes into os.environ</td></tr><tr><td>aliases[name] = …, @aliases.register</td><td><span class="badge" style="border-color:#dc2626;color:#dc2626">process</span></td><td>Command names</td></tr><tr><td>source file.xsh</td><td><span class="badge" style="border-color:#dc2626;color:#dc2626">process</span></td><td>Runs in XSH.ctx and the shared env, also when called from a function</td></tr><tr><td>source-bash, source-zsh, source-foreign</td><td><span class="badge" style="border-color:#dc2626;color:#dc2626">process</span></td><td>Copy another shell&#x27;s env changes and functions (as aliases)</td></tr><tr><td>xonshrc, xontrib load</td><td><span class="badge" style="border-color:#dc2626;color:#dc2626">process</span></td><td>Run in XSH.ctx / import a module that edits env, aliases, events</td></tr><tr><td>xonsh script.xsh args</td><td><span class="badge" style="border-color:#6b7280;color:#6b7280">call</span></td><td>A fresh ctx; $ARGS and $ARG0… set</td></tr><tr><td>import of a .xsh module</td><td><span class="badge" style="border-color:#9ca3af;color:#9ca3af">module</span></td><td>Own globals; $X reads the one env</td></tr></tbody></table></div><div class=panel data-i="4" hidden><p class=legend>Reach: lexical = where the code is written · module = one module · call = one call you make · dynamic = while a call runs · thread · process · child = child processes · copy = a child shell with a copy of everything</p><table><thead><tr><th>Mechanism</th><th>Reach</th><th>Effect</th></tr></thead><tbody><tr><td>name=value</td><td><span class="badge" style="border-color:#d97706;color:#d97706">dynamic</span></td><td>Sets the innermost visible variable (a caller&#x27;s local if any), else a global; keeps its export flag</td></tr><tr><td>local, typeset, declare (in a function)</td><td><span class="badge" style="border-color:#d97706;color:#d97706">dynamic</span></td><td>A new variable until return; functions it calls see it</td></tr><tr><td>local -x (zsh); bash: a local of an exported name stays exported</td><td><span class="badge" style="border-color:#d97706;color:#d97706">dynamic</span></td><td>Exported local: children of this call and of its callees</td></tr><tr><td>zsh private (zsh/param/private)</td><td><span class="badge" style="border-color:#3b82f6;color:#3b82f6">lexical</span></td><td>Visible in the declaring function only, not in callees</td></tr><tr><td>zsh anonymous function () { … }</td><td><span class="badge" style="border-color:#d97706;color:#d97706">dynamic</span></td><td>A scope for locals, at any level</td></tr><tr><td>source / . file [args]</td><td><span class="badge" style="border-color:#d97706;color:#d97706">dynamic</span></td><td>Current shell and scope: the file sees the function&#x27;s locals; bash sets $1… from args</td></tr><tr><td>eval</td><td><span class="badge" style="border-color:#d97706;color:#d97706">dynamic</span></td><td>Current scope</td></tr><tr><td>NAME=v func_or_builtin</td><td><span class="badge" style="border-color:#d97706;color:#d97706">dynamic</span></td><td>Set for that call only</td></tr><tr><td>local - (bash), setopt localoptions, emulate -L (zsh)</td><td><span class="badge" style="border-color:#d97706;color:#d97706">dynamic</span></td><td>Shell options restored at return</td></tr><tr><td>declare -n, ${!name} (bash); ${(P)name} (zsh)</td><td><span class="badge" style="border-color:#d97706;color:#d97706">dynamic</span></td><td>Reach a variable by its name</td></tr><tr><td>f args, set --, shift</td><td><span class="badge" style="border-color:#6b7280;color:#6b7280">call</span></td><td>Positional parameters: per call; callees don&#x27;t see them</td></tr><tr><td>declare -g, typeset -g</td><td><span class="badge" style="border-color:#dc2626;color:#dc2626">process</span></td><td>A global, from inside a function</td></tr><tr><td>unset, readonly, export -n (bash)</td><td><span class="badge" style="border-color:#dc2626;color:#dc2626">process</span></td><td>Remove, freeze, un-export</td></tr><tr><td>{ …; }</td><td><span class="badge" style="border-color:#dc2626;color:#dc2626">process</span></td><td>Group in the current shell</td></tr><tr><td>typeset -T (zsh; PATH/path)</td><td><span class="badge" style="border-color:#dc2626;color:#dc2626">process</span></td><td>Scalar and array views of one value</td></tr><tr><td>export, declare -x</td><td><span class="badge" style="border-color:#16a34a;color:#16a34a">child</span></td><td>Export flag: children get it</td></tr><tr><td>set -a (allexport)</td><td><span class="badge" style="border-color:#16a34a;color:#16a34a">child</span></td><td>Every later assignment is exported</td></tr><tr><td>NAME=v cmd, env VAR=v cmd, env -i, exec</td><td><span class="badge" style="border-color:#16a34a;color:#16a34a">child</span></td><td>Environment of one command, or of the program that replaces the shell</td></tr><tr><td>export -f (bash)</td><td><span class="badge" style="border-color:#16a34a;color:#16a34a">child</span></td><td>Functions to child bash, as BASH_FUNC_name%% variables</td></tr><tr><td>( … ), $( … ), &lt;( … ), cmd &amp;</td><td><span class="badge" style="border-color:#16a34a;color:#16a34a">copy</span></td><td>Child shell with every variable and function; its changes are discarded</td></tr><tr><td>Pipeline stages</td><td><span class="badge" style="border-color:#16a34a;color:#16a34a">copy</span></td><td>bash: each stage a subshell (last one in the shell with lastpipe); zsh: last stage in the shell</td></tr></tbody></table></div>
+<script>
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.panel').forEach(p => p.hidden = p.dataset.i !== b.dataset.i);
+});
+</script>
+</body></html>

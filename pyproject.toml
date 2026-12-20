@@ -64,7 +64,8 @@ filterwarnings = [
 ]
 
 [tool.ruff]
-extend-exclude = ["*.md"]
+extend-exclude = ["*.md", "project"]
+force-exclude = true
 # The lowest supported version (decision 6): no syntax new in 3.14.
 target-version = "py313"
 
