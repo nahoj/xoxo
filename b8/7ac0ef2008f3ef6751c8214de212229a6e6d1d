@@ -1,0 +1,40 @@
+project/TASKS.md
+  h_37cf0ca79efab3 3
+project/general_knowledge/2026-12-19_name-lookup-python-vs-shell.md
+  h_37cf0ca79efab3 3
+project/general_knowledge/2026-12-20_os-python-xonsh-scoping-limits.md
+  h_37cf0ca79efab3 1,3,5-17,19,21,23-26,28-30,32,34,36,38
+project/notes/2026-11/2026-11-16_completion-study.md
+  h_37cf0ca79efab3 322
+project/notes/2026-11/2026-11-16_spec-review-fable.md
+  h_37cf0ca79efab3 5
+project/notes/2026-11/2026-11-17_xonsh-alignment.md
+  h_37cf0ca79efab3 27
+project/notes/2026-11/2026-11-18_nested-blocks-design.md
+  h_37cf0ca79efab3 488,505,518,531,550,565,584,586
+project/notes/2026-11/2026-11-19_clause-columns-design.md
+  h_37cf0ca79efab3 3
+project/notes/2026-11/2026-11-19_jedi-measurement.md
+  h_37cf0ca79efab3 3
+project/notes/2026-11/2026-11-22_aliases-globs-design.md
+  h_37cf0ca79efab3 3,150,160
+project/notes/2026-11/2026-11-22_language-server-design.md
+  h_37cf0ca79efab3 3,12,135,159,171,197,207,218
+project/notes/2026-11/2026-11-23_xoreutils-comparison.md
+  h_37cf0ca79efab3 5
+project/notes/2026-12-19c_variables-and-env-design.md
+  h_37cf0ca79efab3 3
+project/skills/xoxo-review/SKILL.md
+  h_37cf0ca79efab3 15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b87ac0ef2008f3ef6751c8214de212229a6e6d1d",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
