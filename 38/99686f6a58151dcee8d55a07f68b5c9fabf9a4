@@ -1,0 +1,19 @@
+project/general_knowledge/2026-12-20_python_xonsh_bashzsh_scopes_viz/scopes.html
+  s_9f63da0ae0ab65::t_60c65a3b656248 1-406
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3899686f6a58151dcee8d55a07f68b5c9fabf9a4",
+  "prompts": {},
+  "sessions": {
+    "s_9f63da0ae0ab65": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f4bab336-bc8f-4e5d-951a-ae9d44a70efb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
