@@ -2,7 +2,7 @@
 
 Question: could xoxo take some commands of the `coreutils` xontrib, one by one? The xontrib only assigns ten functions of `xonsh.xoreutils` to `aliases` (`../xonsh/xontrib/coreutils.py`); they follow xonsh's function-alias protocol `(args, stdin, stdout, stderr)`, so each can be taken alone (`aliases["umask"] = umask`).
 
-Only `umask` and `ulimit` must be builtins (they change the shell process; no executable can). Agent's proposal: take those two, leave the others to `$PATH`, remove the `xontrib` command (the `[open]` item of `docs/builtin_unix_commands.md`). Two traps for them: as a pipeline stage or with `&`, a function alias runs in a thread of the shell process (decision 137), so `umask 077 | cat` changes the shell's umask (bash: a subshell); `( … )` and `$(…)` restore the umask but not rlimits.
+Only `umask` and `ulimit` must be builtins (they change the shell process; no executable can). Agent's proposal: take those two, leave the others to `$PATH`, remove the `xontrib` command (the `[open]` item of `../../../docs/builtin_unix_commands.md`). Two traps for them: as a pipeline stage or with `&`, a function alias runs in a thread of the shell process (decision 137), so `umask 077 | cat` changes the shell's umask (bash: a subshell); `( … )` and `$(…)` restore the umask but not rlimits.
 
 The comparison below checks the other candidates. Setup: the system commands are uutils coreutils 0.10 (Rust), not GNU; bash 5.3.9 has `echo` and `pwd` as builtins, not `tee`. The xonsh functions were called directly from Python, and `tee` was also run in xoxo after `xontrib load coreutils`.
 

@@ -485,7 +485,7 @@ Section text after the T9.0/T9.1 entries:
 
 - **Concern**: the statement starts of a line after a colon or a `;` (A§7.3, decision 91).
 - **Decisions**: 91.
-- **Files**: `src/xoxo/syntax/scan_state.py` (`after_stmt`), `src/xoxo/syntax/scan_module.py`, `src/xoxo/syntax/scan_p.py` (`_header_colon`), `src/xoxo/syntax/starts.py` (the backslash), `tests/syntax/test_diagnostics.py`, `tests/syntax/test_statement_start.py`, `tests/syntax/test_status.py`, `tests/syntax/test_highlight.py`, `tests/syntax/test_rule1.py` and `tests/syntax/test_scan_cache.py` (their generators).
+- **Files**: `../../../src/xoxo/syntax/scan_state.py` (`after_stmt`), `src/xoxo/syntax/scan_module.py`, `src/xoxo/syntax/scan_p.py` (`_header_colon`), `src/xoxo/syntax/starts.py` (the backslash), `tests/syntax/test_diagnostics.py`, `tests/syntax/test_statement_start.py`, `tests/syntax/test_status.py`, `tests/syntax/test_highlight.py`, `tests/syntax/test_rule1.py` and `tests/syntax/test_scan_cache.py` (their generators).
 - **Start**: T9.1.
 - **Done**:
   1. `ScanState.after_stmt`: what ended the previous statement of the line (`HEADER_COLON` with its header word, or `SEMI`), None at a line start; set where those tokens are emitted, reset where `statement_mode` is.
@@ -502,7 +502,7 @@ Section text after the T9.0/T9.1 entries:
 
 - **Concern**: line numbers inside Python's own texts (A§9.1, A§9.2, A§11). A latent bug since M6 (a trailing value pipe joins lines); nesting makes it common.
 - **Decisions**: 95 (the part that is not to confirm).
-- **Files**: `src/xoxo/compiler/posmap.py`, `src/xoxo/compiler/lower.py`, `tests/compiler/test_posmap.py`, `tests/compiler/test_positions.py`.
+- **Files**: `../../../src/xoxo/compiler/posmap.py`, `src/xoxo/compiler/lower.py`, `tests/compiler/test_posmap.py`, `tests/compiler/test_positions.py`.
 - **Start**: T9.1 (independent of T9.2).
 - **Done**:
   1. `map_syntax_error` replaces each `on line N` of the message by the source line of the start of rewritten line N (`PosMap.to_source` of that offset). Rows: `x = [1] |>⏎ len⏎if x:⏎print(1)` → "expected an indented block after 'if' statement on line 3" (today "line 2"); `x = [1] |>⏎  len⏎y = (1,⏎  2]` → "closing parenthesis ']' does not match opening parenthesis '(' on line 3"; a message without a line is unchanged.
@@ -515,7 +515,7 @@ Section text after the T9.0/T9.1 entries:
 
 - **Concern**: the depth of each line of a nested text and the binding of clauses (A§8.1, decisions 92, 93).
 - **Decisions**: 91 (what a nest point is), 92 (binding), 93 (interim: the error).
-- **Files**: `src/xoxo/syntax/nesting.py` (new), `tests/syntax/test_nesting.py` (new), `tests/test_layers.py`.
+- **Files**: `../../../src/xoxo/syntax/nesting.py` (new), `tests/syntax/test_nesting.py` (new), `tests/test_layers.py`.
 - **Start**: T9.2.
 - **Done**:
   1. `plan(text, tokens) -> NestPlan` as A§8.1: logical lines between `NEWLINE` tokens, widths with tabs to 8, the stack of levels, the accept table, nest points, the decision-93 error, `NestPlan(nests, shifts, diagnostics)`.
@@ -528,7 +528,7 @@ Section text after the T9.0/T9.1 entries:
 
 - **Concern**: the `Nest`/`Shift` pieces and their rewriting (A§6.2, A§9.2, decision 95).
 - **Decisions**: 95; through T9.4, 92 and 93.
-- **Files**: `src/xoxo/syntax/nodes.py`, `src/xoxo/syntax/parser.py`, `src/xoxo/syntax/sexpr.py`, `src/xoxo/compiler/prewrite.py`, `tests/syntax/test_parser.py`, `tests/compiler/test_prewrite.py`, `tests/compiler/test_lowering.py` (golden), `tests/compiler/test_nested.py` (new), `tests/compiler/test_positions.py`, `tests/compiler/test_checks.py`, `tests/cases.py` (the SPEC §14 lines of M9), `tests/shell/test_execute.py`, `tests/e2e/test_scripts.py`.
+- **Files**: `../../../src/xoxo/syntax/nodes.py`, `src/xoxo/syntax/parser.py`, `src/xoxo/syntax/sexpr.py`, `src/xoxo/compiler/prewrite.py`, `tests/syntax/test_parser.py`, `tests/compiler/test_prewrite.py`, `tests/compiler/test_lowering.py` (golden), `tests/compiler/test_nested.py` (new), `tests/compiler/test_positions.py`, `tests/compiler/test_checks.py`, `tests/cases.py` (the SPEC §14 lines of M9), `tests/shell/test_execute.py`, `tests/e2e/test_scripts.py`.
 - **Start**: T9.3, T9.4.
 - **Done**:
   1. `Nest(span, depth, indent)` and `Shift(span, depth)` pieces; `sexpr` renders them `(nest 1)`, `(shift 1)`.
@@ -547,7 +547,7 @@ Section text after the T9.0/T9.1 entries:
 
 - **Concern**: rows that pin what M8's analysis and highlighting do after each colon (A§12.1, A§13.1); no code change is expected (fix what a row shows).
 - **Decisions**: 91 (94 (a): the default after a colon is P).
-- **Files**: `tests/completion/contexts.py`, `tests/completion/test_shadow.py`, `tests/syntax/test_highlight.py`, `tests/shell/test_lexer.py`; if a row fails, `src/xoxo/completion/analyze*.py` or `src/xoxo/syntax/highlight.py`.
+- **Files**: `../../../tests/completion/contexts.py`, `tests/completion/test_shadow.py`, `tests/syntax/test_highlight.py`, `tests/shell/test_lexer.py`; if a row fails, `src/xoxo/completion/analyze*.py` or `src/xoxo/syntax/highlight.py`.
 - **Start**: T9.5.
 - **Done**:
   1. Context rows: `if a: for f in fs: ¦` → `Py(Names)`; `if a: for f in fs: pri¦`; `if a: if b: $ gi¦` → `CmdName`; `for f in fs: if f: $ wc -l ¦` → `CmdArg`; `if $ test -d x: for f in $(ls ¦` → `CmdArg` in the capture; `else: for x in y: ¦`; `for f in fs: $ echo @(f); ec¦` → `CmdName` (decision 53); `for p in ps: p.na¦` → `Attr(("p",))` with its marker (T9.7 changes it); `with open(p) as fh: fh.re¦`.
@@ -562,7 +562,7 @@ Section text after the T9.0/T9.1 entries:
 
 - **Concern**: names bound by a header of the same line (A§13.9, decision 96).
 - **Decisions**: 96. Drop the task if the PO answers (a), or if time is short.
-- **Files**: `src/xoxo/completion/shadow.py`, `src/xoxo/completion/analyze_p.py`, `tests/completion/test_shadow.py`, `tests/completion/contexts.py`, `tests/completion/test_jedi.py`, `tests/completion/test_jedi_perf.py`.
+- **Files**: `../../../src/xoxo/completion/shadow.py`, `src/xoxo/completion/analyze_p.py`, `tests/completion/test_shadow.py`, `tests/completion/contexts.py`, `tests/completion/test_jedi.py`, `tests/completion/test_jedi_perf.py`.
 - **Start**: T9.6.
 - **Done**:
   1. `shadow_of` receives the statement's position on its logical line; when header colons precede the statement on the line, the shadow starts with those headers as A§13.9's new bullet says (each rendered with `_Render.range`; dummy openers for clause headers; a value pipe in a header rendered as T8.6's stage assignments before it), then the stage lines and the expression, one level deeper per header.
@@ -581,9 +581,9 @@ Outline, to detail then: `scan_p._header_colon` keeps the line's default (U for 
 ### T9.8 M9 end to end
 
 - **Concern**: the M9 exit check.
-- **Files**: `tests/e2e/README.md`, `tests/e2e/test_repl.py`, `README.md` (one example of a nested line), `XONSH.md` (the §2 and §8 rows of the design note), `NOTES/STATUS.md`.
+- **Files**: `../../../tests/e2e/README.md`, `tests/e2e/test_repl.py`, `README.md` (one example of a nested line), `XONSH.md` (the §2 and §8 rows of the design note), `NOTES/STATUS.md`.
 - **Start**: T9.7 (or T9.6 if T9.7 is dropped).
-- **Done**: on 3.12 and 3.14: the suite, `-m perf`, seeds 1–6 of the three scanner properties, of the quoting round trip and of the collapse property; every manual scenario of `tests/e2e/README.md` with agent-tui and temp `HOME`/`XDG_*`/`TMPDIR`, each result in the commit body with the exact text seen. New scenarios: (22) at the prompt, `with open("/etc/hostname") as fh: for line in fh: print(line.rstrip())` ⏎ prints the host name; `if True: for i in range(2):` ⏎ gives a line indented by four spaces, `print(i)` ⏎ ⏎ prints `0` and `1`; `if True: if False: print(1)` Alt+Enter `else: print(2)` ⏎ ⏎ prints `2`; `if a: else: b()` shows `else` in the error style while typing and, on Enter, "`else` starts its own line"; `if True: for f in fs: g(f)` Alt+Enter `else: y()` ⏎ ⏎ shows decision 93's error; (23, if T9.7) `from pathlib import Path` ⏎, `ps = [Path("x")]` ⏎, `for p in ps: p.na` Tab offers `name`. A few minutes of free use; what is found is fixed if small or listed in `NOTES/STATUS.md` for the M9 review. XONSH.md (T9.1 left its rows to this task, so that they describe what was built): §8's "One-line nested blocks" row and §2's "Command inside a block" row as in Q14 of `NOTES/2026-11-18_nested-blocks-design.md`, with the PO's answers to decisions 93 and 94 if they have come. README: one nested line among the examples.
+- **Done**: on 3.12 and 3.14: the suite, `-m perf`, seeds 1–6 of the three scanner properties, of the quoting round trip and of the collapse property; every manual scenario of `../../../tests/e2e/README.md` with agent-tui and temp `HOME`/`XDG_*`/`TMPDIR`, each result in the commit body with the exact text seen. New scenarios: (22) at the prompt, `with open("/etc/hostname") as fh: for line in fh: print(line.rstrip())` ⏎ prints the host name; `if True: for i in range(2):` ⏎ gives a line indented by four spaces, `print(i)` ⏎ ⏎ prints `0` and `1`; `if True: if False: print(1)` Alt+Enter `else: print(2)` ⏎ ⏎ prints `2`; `if a: else: b()` shows `else` in the error style while typing and, on Enter, "`else` starts its own line"; `if True: for f in fs: g(f)` Alt+Enter `else: y()` ⏎ ⏎ shows decision 93's error; (23, if T9.7) `from pathlib import Path` ⏎, `ps = [Path("x")]` ⏎, `for p in ps: p.na` Tab offers `name`. A few minutes of free use; what is found is fixed if small or listed in `NOTES/STATUS.md` for the M9 review. XONSH.md (T9.1 left its rows to this task, so that they describe what was built): §8's "One-line nested blocks" row and §2's "Command inside a block" row as in Q14 of `NOTES/2026-11-18_nested-blocks-design.md`, with the PO's answers to decisions 93 and 94 if they have come. README: one nested line among the examples.
 - **Refs**: M9 exit criteria, A§8.1, A§9.2, A§12, A§13.9, A§15.
 
 

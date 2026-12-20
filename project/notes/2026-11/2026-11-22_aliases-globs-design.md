@@ -1,6 +1,6 @@
 # Aliases, bash glob classes, `)` in `![`: design (State of 2026-11-22)
 
-Written 2026-11-22 by a design session (Opus). No code changed. Sources: the PO's notes in `project/TASKS.md` "State" (12d58fd), SPEC §4.4, §5.1, §5.3, §6.4, §13, A§7.5, A§10, decisions 64, 109, 113, 114, 116, 117, 134, xonsh 0.25's `aliases.py`, `procs/specs.py`, `procs/proxies.py`, `foreign_shells.py`, wcmatch 12.0.3 (`glob.py`, `_wcparse.py`), and probes of xoxo at 12d58fd (appendix).
+Written 2026-11-22 by a design session (Opus). No code changed. Sources: the PO's notes in `../../TASKS.md` "State" (12d58fd), SPEC §4.4, §5.1, §5.3, §6.4, §13, A§7.5, A§10, decisions 64, 109, 113, 114, 116, 117, 134, xonsh 0.25's `aliases.py`, `procs/specs.py`, `procs/proxies.py`, `foreign_shells.py`, wcmatch 12.0.3 (`glob.py`, `_wcparse.py`), and probes of xoxo at 12d58fd (appendix).
 
 Decisions **135–140**. What needs the PO's look: **135** (light: an alias of several commands as a stage of a pipeline is an error; arguments always go to the end; list aliases' words are literal), **137** (light: a function alias alone runs on the main thread; in a pipeline it stays xonsh's thread, whose nested commands are not piped), **138** (light: the option names and `follow` on by default), **139** (extended globs: the PO's option does not fit rule 1; interim: none). **136** and **140** are small. Everything is safe to build with the interims.
 
@@ -147,7 +147,7 @@ Folded in: §5.2 (`wcmatch` in `runtime.expand` only, lazily; `runtime.xonsh_ali
 
 ## 5. Decisions for §17
 
-Rows 135–140 in `../decisions.md`.
+Rows 135–140 in `../../decisions.md`.
 
 
 ## 6. Safe to build before the PO answers
@@ -157,7 +157,7 @@ All of it, with the interims: T21.1 (`)` in `![`), T21.2 (wcmatch, classes, the 
 
 ## 7. Tasks
 
-In `project/TASKS.md`, M21: T21.1–T21.7, then T21.8 and T21.9 "only if".
+In `../../TASKS.md`, M21: T21.1–T21.7, then T21.8 and T21.9 "only if".
 
 
 ## Appendix: probes (2026-11-22, this machine, Python 3.14, xonsh 0.25, 12d58fd)

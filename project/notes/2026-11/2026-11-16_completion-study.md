@@ -319,7 +319,7 @@ Backslash-escaped specials in U: whitespace, `' " \ $ ; & | < > ( )`, glob `* ? 
 
 ### 4.8 Testing context analysis
 
-1. **Table**: `tests/completion/contexts.py`, a list of `("text with | cursor", default, expected_context)`, seeded with §3.2 (64 rows) and grown with every bug. Expected values are compact constructors (`CmdArg("git", 1, prefix="ch")`).
+1. **Table**: `../../../tests/completion/contexts.py`, a list of `("text with | cursor", default, expected_context)`, seeded with §3.2 (64 rows) and grown with every bug. Expected values are compact constructors (`CmdArg("git", 1, prefix="ch")`).
 2. **Oracle consistency:** for each example program in SPEC §14 and the test corpus, and each token boundary, the analyzer's mode equals the mode in the compiler's token stream. This is trivial while they share the scanner, and it becomes the conformance test for a future tree-sitter grammar.
 3. **Prefix property:** `kind(analyze(t[:c], c)) == kind(analyze(t, c))` for random suffixes, excluding the declared `OPEN-1` case.
 4. **Runtime independence (P1):** run the table under perturbed PATH, namespace, aliases and cwd.

@@ -24,7 +24,7 @@ Small bug seen while testing, independent of the decision: the error for `print(
 | `.rcs` | `.pipestatus` | – | `PIPESTATUS` |
 | `.out`, `.err` | `.out`, `.err` | `.stdout`/`.output`, `.stderr` | – |
 
-With decision 51, `CommandError` has `.returncode` anyway, so `e.returncode` and `e.result.rc` would name the same number differently. Proposal: `.returncode` canonical, `.rc` kept as the short alias for the prompt (`$?.rc`), `.rcs` renamed `.pipestatus` (no alias: the xonsh and bash name are the same). About 15 uses in `src/`. Optional, cheap: `.lines` (xonsh) as `out.splitlines()`.
+With decision 51, `CommandError` has `.returncode` anyway, so `e.returncode` and `e.result.rc` would name the same number differently. Proposal: `.returncode` canonical, `.rc` kept as the short alias for the prompt (`$?.rc`), `.rcs` renamed `.pipestatus` (no alias: the xonsh and bash name are the same). About 15 uses in `../../../src`. Optional, cheap: `.lines` (xonsh) as `out.splitlines()`.
 
 Not recommended: making `Result == int` work as in xonsh. The `TypeError` is deliberate (`$? == 0` is the bash reflex and would be wrong with a `Result` that is true on 0).
 

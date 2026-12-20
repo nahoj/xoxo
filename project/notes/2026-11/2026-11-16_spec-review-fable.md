@@ -2,7 +2,7 @@
 
 Reviewer: Claude (Fable 5.2), 2026-11-16.
 
-Read: `SPEC.md` (all), `NOTES/archives/language.md`, `archives/architecture-input.md`, `NOTES/2026-11-15_first_session.txt`, `NOTES/archives/xonsh-operator-precedence.md`, `../xonsh/xonsh/procs/specs.py`, parts of `built_ins.py`, `procs/pipelines.py`, `procs/proxies.py`, `environ.py` (xonsh at `b3c9e1e3`), and the precedence, pipes and statement-nesting sections of `../coconut/DOCS.md`.
+Read: `SPEC.md` (all), `NOTES/archives/language.md`, `2026-11`, `NOTES/2026-11-15_first_session.txt`, `NOTES/archives/xonsh-operator-precedence.md`, `../xonsh/xonsh/procs/specs.py`, parts of `built_ins.py`, `procs/pipelines.py`, `procs/proxies.py`, `environ.py` (xonsh at `b3c9e1e3`), and the precedence, pipes and statement-nesting sections of `../coconut/DOCS.md`.
 
 Run: a 40-line prototype of the lowering in Appendix A (Python 3.14.4), and a check that a `ContextVar` is not inherited by a new thread. Nothing else was executed; statements about xonsh come from reading its code, not from running it.
 

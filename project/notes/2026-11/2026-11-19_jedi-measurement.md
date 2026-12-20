@@ -1,6 +1,6 @@
 # jedi measurement (T8.3)
 
-Settles decision 85 and the warm-up list of A§13.9 before any product code. Machine: 11th Gen Intel i5-1135G7 (8 threads), Linux 7.0, Python 3.14.4 and 3.12.16, jedi 0.20.1, parso 0.8.7, prompt_toolkit from `uv.lock`. Every child process ran with a temp `HOME`, `XDG_*`, `TMPDIR` and a temp `jedi.settings.cache_directory`. "Cold, empty cache": a fresh process and an empty cache directory (the very first session). "Populated": a fresh process whose cache directory was filled by an earlier process (every later session). "Warm": same process, after the first completion, 20 runs of the same shape. The script is in the appendix.
+Settles decision 85 and the warm-up list of A§13.9 before any product code. Machine: 11th Gen Intel i5-1135G7 (8 threads), Linux 7.0, Python 3.14.4 and 3.12.16, jedi 0.20.1, parso 0.8.7, prompt_toolkit from `../../../uv.lock`. Every child process ran with a temp `HOME`, `XDG_*`, `TMPDIR` and a temp `jedi.settings.cache_directory`. "Cold, empty cache": a fresh process and an empty cache directory (the very first session). "Populated": a fresh process whose cache directory was filled by an earlier process (every later session). "Warm": same process, after the first completion, 20 runs of the same shape. The script is in the appendix.
 
 ## Outcome
 

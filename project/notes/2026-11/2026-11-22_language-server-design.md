@@ -1,6 +1,6 @@
 # The language server: design (T20.1)
 
-Written 2026-11-22 by the T20.1 design session (Opus). No code changed. Sources: the PO's decisions of 2026-11-22 as T20.1's text records them ("Settled"), A§5, A§11, A§12.1, A§13, A§15, A§16, A§20, `project/notes/2026-11-16_completion-study.md` §3.3, the reference server `../../xonsh-tooling/xonsh-language-server` (MIT, pygls 2.0), LSP4IJ's `docs/UserDefinedLanguageServer.md`, `docs/LSPSupport.md` and `docs/UserGuide.md` and its `ClientCapabilitiesFactory.java` (`../../xonsh-tooling/lsp4ij`), the PO's `xonsh-jetbrains` plugin (`plugin.xml`), pygls 2.0/2.1 sources, and probes of xoxo at `19376d0` (appendix).
+Written 2026-11-22 by the T20.1 design session (Opus). No code changed. Sources: the PO's decisions of 2026-11-22 as T20.1's text records them ("Settled"), A§5, A§11, A§12.1, A§13, A§15, A§16, A§20, `2026-11-16_completion-study.md` §3.3, the reference server `../../xonsh-tooling/xonsh-language-server` (MIT, pygls 2.0), LSP4IJ's `docs/UserDefinedLanguageServer.md`, `docs/LSPSupport.md` and `docs/UserGuide.md` and its `ClientCapabilitiesFactory.java` (`../../xonsh-tooling/lsp4ij`), the PO's `xonsh-jetbrains` plugin (`plugin.xml`), pygls 2.0/2.1 sources, and probes of xoxo at `19376d0` (appendix).
 
 Decisions: **123** (the PO's, recorded) and **124–132**. Three need the PO's look, all light: **124** (what M20 builds and what waits), **125** (which LSP token type each highlighting class gets, so which colours the IDE draws) and **127** (what the server offers without a session: the IDE's environment, the workspace as the current directory, carapace on). Everything is safe to build with the interims: each is one table or one function.
 
@@ -9,7 +9,7 @@ The design itself is A§21; this note keeps the examples, the options and the re
 
 ## 1. Summary and examples
 
-`xoxo-lsp` is a pygls server in `src/xoxo/lsp/`. It holds the open documents, scans each one with the REPL's scanner, and answers four things from code that exists today: semantic tokens from `syntax.highlight.spans`, diagnostics from the scanner and from the compiler (never run), and completion from `completion.engine` over `EditorSources`, a `Sources` with no session behind it. It never builds a session, never reads the rc file and never runs user code.
+`xoxo-lsp` is a pygls server in `../../../src/xoxo/lsp`. It holds the open documents, scans each one with the REPL's scanner, and answers four things from code that exists today: semantic tokens from `syntax.highlight.spans`, diagnostics from the scanner and from the compiler (never run), and completion from `completion.engine` over `EditorSources`, a `Sources` with no session behind it. It never builds a session, never reads the rc file and never runs user code.
 
 A file `build.xo` open in IntelliJ with LSP4IJ:
 
@@ -132,7 +132,7 @@ A `\r` before `\n` is a character of the line for xoxo (`echo a\r` prints `a\r`,
 
 In LSP the client decides which documents a server gets; the server reads every document it is sent as a xoxo file, whatever its `languageId` and name: default mode U, `@@` on the first statement line as in a script (S§2, `OPEN-F`), `interactive=False` for the compile check (what `xoxo FILE` and the rc file use). The name in diagnostics and in the `SourceFile` is the URI's path (`file:`), else the URI.
 
-The client side, for `../../docs/xoxo-lsp.md`:
+The client side, for `../../../docs/xoxo-lsp.md`:
 
 - LSP4IJ: a user-defined server with command `xoxo-lsp` and, on the Mappings tab, the file name pattern `*.xo` with Language ID `xoxo` (as the PO's `xonsh-jetbrains` plugin maps `*.xsh;.xonshrc;xonshrc`). `rc.xo` matches. A file name pattern keeps IntelliJ's own file type (TEXT or a TextMate one), which LSP4IJ prefers to a custom file type (UserDefinedLanguageServer.md, the TypeScript note). A script without an extension has no pattern to match on content: the user adds its name as a pattern.
 - Neovim: `vim.filetype.add` with `extension = { xo = "xoxo" }` and a `pattern` whose function reads the first line for a `xoxo` shebang.
@@ -156,7 +156,7 @@ pygls runs an asyncio loop on the main thread and handles messages in order. The
 
 ### Q8. Tests and the dev install (decision 131)
 
-- (a) **Logic in plain functions, a thin pygls layer, a few stdio rows**: `lsp.positions` and `lsp.tokens` are stdlib only and tested by tables and a Hypothesis round trip; `lsp.diagnostics`, `lsp.sources` and `lsp.items` by tables over `Document`s; the server over stdio in `tests/e2e/test_lsp.py` with pygls's own `LanguageClient` under `asyncio.run` (checked by the probe: `start_io`, `initialize_async`, `text_document_semantic_tokens_full_async`, `shutdown_async`). No new test dependency.
+- (a) **Logic in plain functions, a thin pygls layer, a few stdio rows**: `lsp.positions` and `lsp.tokens` are stdlib only and tested by tables and a Hypothesis round trip; `lsp.diagnostics`, `lsp.sources` and `lsp.items` by tables over `Document`s; the server over stdio in `../../../tests/e2e/test_lsp.py` with pygls's own `LanguageClient` under `asyncio.run` (checked by the probe: `start_io`, `initialize_async`, `text_document_semantic_tokens_full_async`, `shutdown_async`). No new test dependency.
 - (b) pytest-lsp (a pytest plugin over pygls's client, with pytest-asyncio): one more dependency and an async test style the suite does not use.
 - (c) Handlers called with fake `LanguageServer` objects, as xonsh-language-server's `test_server.py` does with `SimpleNamespace` and `AsyncMock`: tests the mocks more than the server.
 
@@ -168,7 +168,7 @@ The `dev` group lists `xoxo[lsp]` (uv accepts the self-reference: checked in a s
 
 ### Q9. User documentation (decision 132)
 
-`../../docs/xoxo-lsp.md`, tagged `[agent]` per section: install (`uv tool install 'xoxo[lsp]'`), LSP4IJ (command, mapping, the colour page `Editor / Color Scheme / Language Server`, the class → colour table), VS Code (one line: no extension), Neovim and Helix (a snippet each; Helix does not ask for semantic tokens in its releases up to 25.07 as far as this session knows, to check when the page is written), what the server does not know (the rc file, its aliases, the shell's environment), the initialization options. One row in `docs/differences_from_xonsh.toml` (domain `shell`): xonsh's editor support is the third-party xonsh-language-server with a TextMate grammar or tree-sitter for colours; xoxo's is `xoxo-lsp`, in its own distribution, with semantic tokens on.
+`../../../docs/xoxo-lsp.md`, tagged `[agent]` per section: install (`uv tool install 'xoxo[lsp]'`), LSP4IJ (command, mapping, the colour page `Editor / Color Scheme / Language Server`, the class → colour table), VS Code (one line: no extension), Neovim and Helix (a snippet each; Helix does not ask for semantic tokens in its releases up to 25.07 as far as this session knows, to check when the page is written), what the server does not know (the rc file, its aliases, the shell's environment), the initialization options. One row in `docs/differences_from_xonsh.toml` (domain `shell`): xonsh's editor support is the third-party xonsh-language-server with a TextMate grammar or tree-sitter for colours; xoxo's is `xoxo-lsp`, in its own distribution, with semantic tokens on.
 
 **Recommended: as above** (decision 132, no).
 
@@ -194,7 +194,7 @@ None. The server reads the language as `xoxo FILE` does and changes no rule; T20
 
 ## 5. Decisions for §17
 
-123 (the PO's) to 132, in `../decisions.md`. Confirm: 124, 125, 127 (light).
+123 (the PO's) to 132, in `../../decisions.md`. Confirm: 124, 125, 127 (light).
 
 
 ## 6. Safe to build before the PO answers
@@ -204,7 +204,7 @@ All of T20.2–T20.6. Decision 124's answer can only add features (new tasks), 1
 
 ## 7. Tasks
 
-T20.2–T20.6 in `project/TASKS.md`, for three sessions: T20.2 and T20.3 (the package, the layers, positions and semantic tokens), T20.4 and T20.5 (diagnostics, completion), T20.6 (the user's page and the milestone's end).
+T20.2–T20.6 in `../../TASKS.md`, for three sessions: T20.2 and T20.3 (the package, the layers, positions and semantic tokens), T20.4 and T20.5 (diagnostics, completion), T20.6 (the user's page and the milestone's end).
 
 
 ## Appendix: probes (2026-11-22, this machine, Python 3.14, `19376d0`)
@@ -215,6 +215,6 @@ T20.2–T20.6 in `project/TASKS.md`, for three sessions: T20.2 and T20.3 (the pa
 - `parse`, `lower_module`, `compile()` of a valid 9.8 kB file (eight statement kinds repeated): 71.6 ms median, 94.0 p95; `parse` alone 23.5 ms.
 - `printf 'echo a\r\nx = 1\r\nprint(x)\r\n'` as a file: `echo a` prints `a\r`, `print(x)` prints `1`: a `\r` is part of its line.
 - pygls 2.1.1 (lsprotocol 2025.0.0, cattrs 26.2.1) installs on 3.14 and 3.13; `import pygls.lsp.server, lsprotocol.types` 339–372 ms on 3.14, 487 ms on 3.13 (warm disk).
-- A scratch project with `[project.optional-dependencies] lsp = ["pygls>=2.1,<3"]` and `[dependency-groups] dev = ["selfref[lsp]"]`: `uv sync` installed pygls; `uv.lock` records the extra.
+- A scratch project with `[project.optional-dependencies] lsp = ["pygls>=2.1,<3"]` and `[dependency-groups] dev = ["selfref[lsp]"]`: `uv sync` installed pygls; `../../../uv.lock` records the extra.
 - A session without rc (`start_session(interactive=False, rc=False)`): 5264 commands, 33 of them aliases: `EOF bg cd command dirs disown egrep exec exit fg fgrep grep jobs ls popd pushd quit shopt showcmd source source-bash source-foreign source-sh source-xonsh source-xoxo source-zsh trace which xcontext xexec xontrib xpip xpython`.
 - LSP4IJ (`../../xonsh-tooling/lsp4ij`): `ClientCapabilitiesFactory` sets `positionEncodings` to `[UTF16]`; `LSPSemanticTokensHighlightVisitor.suitableForFile` accepts any file a server is mapped to; semantic tokens use `full` only.

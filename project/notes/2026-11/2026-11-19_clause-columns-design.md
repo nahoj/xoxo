@@ -1,6 +1,6 @@
 # Clause lines in Python's columns: design (T12.1)
 
-Written 2026-11-19 by the T12.1 design session (Opus). No code changed. Sources: the PO's note 1 of 2026-11-18 (`NOTES/2026-11-18_PO-notes.md`) and their choice of 2026-11-19 at the top of `NOTES/STATUS.md` (moved to `NOTES/2026-11-19_PO-notes.md`), S§2 "One-line blocks", decisions 91–96, A§7.3, A§8.1, A§9.2, A§12, A§13.9, the T9.1 note (`NOTES/2026-11-18_nested-blocks-design.md`), `src/xoxo/syntax/nesting.py`, and probes of xoxo at `2967a7c` and of `ast.parse` (Python 3.14), in the appendix.
+Written 2026-11-19 by the T12.1 design session (Opus). No code changed. Sources: the PO's note 1 of 2026-11-18 (`NOTES/2026-11-18_PO-notes.md`) and their choice of 2026-11-19 at the top of `NOTES/STATUS.md` (moved to `NOTES/2026-11-19_PO-notes.md`), S§2 "One-line blocks", decisions 91–96, A§7.3, A§8.1, A§9.2, A§12, A§13.9, the T9.1 note (`NOTES/2026-11-18_nested-blocks-design.md`), `../../../src/xoxo/syntax/nesting.py`, and probes of xoxo at `2967a7c` and of `ast.parse` (Python 3.14), in the appendix.
 
 Decisions: **92**, **93** and **95** rewritten; new **102–105**. Only **103** (how far a block after a nested line is indented) is a real question for the PO; the rest follows the note, the PO's choice or Python's rule. Everything is safe to build with the interims.
 
