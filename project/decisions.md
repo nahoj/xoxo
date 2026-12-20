@@ -273,3 +273,7 @@ Options: refuse (the first version); a child xoxo process (loses the session's P
 `Result.raw_out` and `.raw_err` are the captured bytes (Xonsh's names). `Job.lines()` and `.chunks()` read a job's capture file while it runs; at the end they wait and raise as `$(…)` does; closed early, they terminate the job, as a closed pipe would. `Result.parse(parser=None)` is jc's parse of `.out`, by the parser named or by jc's magic on the last command's argv; none is a `LookupError`; jc is optional.
 
 Options: a `str` subclass for `$(…)` that knows its command (`.strip()` returns a plain `str`: lost at once); a capture flag (`$(L |-j)`: jc in the syntax); `None` for an unknown command (fails later, far from the cause); a pipe for streaming (a second wiring beside decision 2).
+
+## 205. No caching `execx` code
+
+Not worth the trouble. For things like atuin or zoxide, write the init code to a file and `source-xonsh` it in rc.xo (caching in upcoming PR to Xonsh).
