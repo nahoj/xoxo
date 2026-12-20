@@ -1,0 +1,14 @@
+project/decisions.md
+  h_37cf0ca79efab3 276-279
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "403a1b177146340e96355bfee6b00a9fe2e107f9",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
