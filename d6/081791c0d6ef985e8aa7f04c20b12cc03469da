@@ -1,0 +1,23 @@
+project/STATUS.md
+  s_c00d7fd8de6c11::t_79479edb2cb4b5 3-12
+project/TASKS.md
+  s_c00d7fd8de6c11::t_72c07c87a6474a 30-272
+project/decisions.md
+  s_c00d7fd8de6c11::t_b5ca096a7b330c 286-297
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d6081791c0d6ef985e8aa7f04c20b12cc03469da",
+  "prompts": {},
+  "sessions": {
+    "s_c00d7fd8de6c11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "45097a50-6ae9-4941-80d1-4ca581a91b26",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
