@@ -1,0 +1,69 @@
+docs/language/reference.md
+  s_c00d7fd8de6c11::t_2e1179260001c1 397,522,649-668,674
+docs/technical/architecture.md
+  s_c00d7fd8de6c11::t_3b2bd9f6bbd78c 81,108
+project/STATUS.md
+  s_c00d7fd8de6c11::t_545a84651b9a88 3,8
+project/TASKS.md
+  s_c00d7fd8de6c11::t_68b8774445b7a5 75
+src/xoxo/compiler/__init__.py
+  s_c00d7fd8de6c11::t_05e9f1d83ff735 13,132
+src/xoxo/compiler/abi.py
+  s_c00d7fd8de6c11::t_a3e3e891449e71 32,67
+src/xoxo/compiler/variables.py
+  s_c00d7fd8de6c11::t_4860daf2552e65 1-57
+src/xoxo/interpreter/dump.py
+  s_c00d7fd8de6c11::t_29c95424f28143 7,25-27
+src/xoxo/runtime/at_session.py
+  s_c00d7fd8de6c11::t_1d13f3a304f288 65-68
+src/xoxo/runtime/backend.py
+  s_c00d7fd8de6c11::t_e4b12e431d0cd1 20,26,60-61,74-95
+src/xoxo/runtime/ops.py
+  s_c00d7fd8de6c11::t_37acebd61fdf05 74-78
+src/xoxo/runtime/pipeline.py
+  s_c00d7fd8de6c11::t_f3adc0c1297799 120,237-239
+src/xoxo/runtime/semantics.py
+  s_c00d7fd8de6c11::t_c580673e85177e 454
+src/xoxo/runtime/session.py
+  s_c00d7fd8de6c11::t_8bdbe8d40ad627 14,38-39,44-45
+src/xoxo/runtime/subshell.py
+  s_c00d7fd8de6c11::t_1c319291677ea3 5-6,14,30-35,45-46
+src/xoxo/runtime/variables.py
+  s_c00d7fd8de6c11::t_404428be8f0e9f 1-3,7-9,16-22,27,32,34-35,78-81,84-85,90,181-298
+src/xoxo/runtime/xonsh_backend.py
+  s_c00d7fd8de6c11::t_e2da16c91f6d1c 13,51-55,79,350-352,420-436
+src/xoxo/runtime/xonsh_env.py
+  s_c00d7fd8de6c11::t_f33760dd581372 5-8,36-43,49,51,208-226,246-313,315-338,347-349,357-361,375-378,384-385,387-401,403-406,410-411,413-447,452-453,469,530-531
+tests/backend/test_xonsh_compat.py
+  s_c00d7fd8de6c11::t_709d20292eaf03 585-586
+tests/cases/variables.xo
+  s_c00d7fd8de6c11::t_c00913af19f0dd 1-214
+tests/compiler/test_variables.py
+  s_c00d7fd8de6c11::t_88c58a671028d8 1-34
+tests/conftest.py
+  s_c00d7fd8de6c11::t_cccd1518fd4fc3 159-167
+tests/e2e/conftest.py
+  s_c00d7fd8de6c11::t_6251dcf2e000d4 19
+tests/fakes.py
+  s_c00d7fd8de6c11::t_5e237b7fa3e34c 5-13,21,225-248
+tests/runtime/test_variables.py
+  s_c00d7fd8de6c11::t_a15839bd7b1bed 6,13,15,26-28,172-233
+tests/test_layers.py
+  s_c00d7fd8de6c11::t_fca6618c22e7e2 62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3c61cc6b08e9c6db4a96673ce03477bd54b04f0e",
+  "prompts": {},
+  "sessions": {
+    "s_c00d7fd8de6c11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "45097a50-6ae9-4941-80d1-4ca581a91b26",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
