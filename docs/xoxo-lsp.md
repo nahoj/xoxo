@@ -10,7 +10,7 @@
 xoxo-lsp --version
 ```
 
-See `./editors/` for instructions to configure xoxo as a language and `xoxo-lsp` in various editors.
+See [the JetBrains plugin](https://plugins.jetbrains.com/plugin/31595-xonsh-xoxo-coconut) and [./editors/](index.md#in-your-editor) for instructions to configure xoxo as a language and `xoxo-lsp` in other editors.
 
 The server speaks stdio only; clients usually add `--stdio`, which is accepted.
 

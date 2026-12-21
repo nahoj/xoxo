@@ -24,7 +24,7 @@ Welcome to xoxo documentation!
 
 xoxo ships with a language server, [xoxo-lsp](xoxo-lsp.md). Read how you can add support for xoxo in:
 
-- [JetBrains IDEs](editors/jetbrains.md): PyCharm, etc.
+- JetBrains IDEs (PyCharm, etc.): use the [Xonsh, xoxo, Coconut](https://plugins.jetbrains.com/plugin/31595-xonsh-xoxo-coconut) plugin.
 - [Kate](editors/kate.md) and KWrite
 - [micro](editors/micro.md)
 - [Sublime Text](editors/sublime.md)
