@@ -1,0 +1,21 @@
+README.md
+  s_c00d7fd8de6c11::t_66083c175e187a 137-138,142-143,158-159,172-173,178
+docs/index.md
+  s_c00d7fd8de6c11::t_f7aef608a7446e 27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6bac789e8e9b48406add4b56d98086036e2f78be",
+  "prompts": {},
+  "sessions": {
+    "s_c00d7fd8de6c11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "45097a50-6ae9-4941-80d1-4ca581a91b26",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
