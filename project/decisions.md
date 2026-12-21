@@ -283,3 +283,15 @@ Not worth the trouble. For things like atuin or zoxide, write the init code to a
 A thread that runs a stage or a subshell shares the process's descriptors: no `os.unshare(CLONE_FILES)`. Redirections stay those of decisions 3 and 176.
 
 Options: `CLONE_FILES` (Linux): a `dup2` in the thread would reach only that thread and its children, which would replace decision 176's `/dev/fd/N` redirections and decision 3's swap of the whole process for a stage. Why: Python objects hold fd numbers and move between threads. A socket that a global `requests.Session` pools during a stage, or a file that `logging.FileHandler(delay=True)` opens there, is later used from the main thread, where the same number names another file. Also, the copy keeps other stages' pipe ends open (the reader gets EOF only when the thread ends), and fds that other threads open later are missing from it. By: the PO (2026-12-21).
+
+## 207. Exported locals are cells, seen by Xonsh through its own dict
+
+A function's exported local stays a Python local: the thread's stack of layers holds its closure cell, so the function, its callees and the children share one value. The stack is read inside Xonsh's `InternalEnvironDict`, between its thread-local layer and its global one (`runtime/xonsh_env.py`), and Xonsh's own writes go through it.
+
+Options: `Env.swap(overlay=…)`, as the design note says: an overlay wins over `NAME=v cmd`, and a write goes under it to the global layer (a `cd` in a subshell would set the outer `$PWD`); values copied to the environment before each command (two stores to keep in step).
+
+## 208. Python statements in a group
+
+Every statement of a group's or form's body starts in U, also after a `;` that follows Python. A body that holds a Python statement is a nested function placed before the statement that holds the form (inline for a `{ … }` that is a whole statement); one of commands only stays a lambda per list.
+
+Options: after `;`, the mode of the statement before, as at the top level (`( x = 2; locale )` would be a Python error); one expression built with `:=` (no `for`, `with` or `try`). Why: lists in a group start in U already, and the design's examples read so.
