@@ -1,5 +1,7 @@
 # Variables and the environment: design (2026-12-19)
 
+Superseded by [2026-12-21_variables-exports-subshells-design.md](2026-12-21_variables-exports-subshells-design.md).
+
 The PO and Opus wrote this in a design discussion on 2026-12-19. No code was changed. It is based on [2026-12-16_subshells-and-threads.md](2026-12-16_subshells-and-threads.md) (open question: "outer = `nonlocal` or caller?"), on [2026-12-19_name-lookup-python-vs-shell.md](../general_knowledge/2026-12-19_name-lookup-python-vs-shell.md) (examples of Python versus shell lookup), and on xonsh 0.25.0 (`7fbf0358`) and xoxo `276a935`.
 
 The PO has agreed to the model in §2. §4 lists what is still open, each with an interim that is safe to build.

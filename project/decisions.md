@@ -277,3 +277,9 @@ Options: a `str` subclass for `$(…)` that knows its command (`.strip()` return
 ## 205. No caching `execx` code
 
 Not worth the trouble. For things like atuin or zoxide, write the init code to a file and `source-xonsh` it in rc.xo (caching in upcoming PR to Xonsh).
+
+## 206. No per-thread descriptor table
+
+A thread that runs a stage or a subshell shares the process's descriptors: no `os.unshare(CLONE_FILES)`. Redirections stay those of decisions 3 and 176.
+
+Options: `CLONE_FILES` (Linux): a `dup2` in the thread would reach only that thread and its children, which would replace decision 176's `/dev/fd/N` redirections and decision 3's swap of the whole process for a stage. Why: Python objects hold fd numbers and move between threads. A socket that a global `requests.Session` pools during a stage, or a file that `logging.FileHandler(delay=True)` opens there, is later used from the main thread, where the same number names another file. Also, the copy keeps other stages' pipe ends open (the reader gets EOF only when the thread ends), and fds that other threads open later are missing from it. By: the PO (2026-12-21).
