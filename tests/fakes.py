@@ -210,6 +210,9 @@ class FakeBackend:
         if err and not written:
             os.write(2, err)  # the current stderr: the swapped one inside `![… |-e]`
 
+    def set_global_env(self, name: str, value: object) -> None:
+        self.env[name] = value
+
     def env_str(self, name: str) -> str | None:
         value = self.env.get(name)
         return None if value is None else str(value)

@@ -23,7 +23,7 @@ from xonsh.procs.proxies import ProcProxyThread
 from xonsh.procs.specs import run_subproc
 from xonsh.tools import XonshError, expand_path
 
-import xoxo.runtime.xonsh_env  # noqa: F401  (imported for its effect, T25.2)
+import xoxo.runtime.variables as variables
 from xoxo.runtime.aliases import (
     THREADED,
     FunctionAlias,
@@ -47,6 +47,7 @@ from xoxo.runtime.xonsh_builtins import (
     resume_job,
     sync_pwd,
 )
+from xoxo.runtime.xonsh_env import detyped_value  # its import patches xonsh's `Env`
 from xoxo.runtime.xonsh_jobtable import (
     SILENT,
     THREAD_PROCS,
@@ -107,29 +108,6 @@ def _install_kernel_shebang() -> None:
 
     get_script_subproc_command.xoxo_wrapped = True  # type: ignore[attr-defined]
     xonsh_specs.get_script_subproc_command = get_script_subproc_command
-
-
-def _detyped() -> Mapping[str, Any]:
-    """``XSH.env.detype()``, without the cache from a thread that is not the main one.
-
-    xonsh keeps one detyped copy for all threads and a write drops it; a thread that
-    builds the copy while a write happens stores it after the drop, and the next reads
-    miss that write (the REPL's `xoxo-warm` thread read the whole environment while a
-    `source` set a variable: `$X is not set`, T17.0f). A thread-local overlay (what
-    ``swap(overlay=…)`` pushes) makes ``detype`` neither read nor store the cache.
-
-    A copy that is already there is read from any thread: only the main thread stores
-    it and every write drops it, so it is not the stale one (T18.0a: the REPL completes
-    in a thread, and detyping the whole environment costs 14 ms per read). It is the
-    test ``Env.detype`` makes itself: ``_detyped`` is set and ``_overlay_stack`` empty.
-    """
-    env = XSH.env
-    if threading.current_thread() is threading.main_thread():
-        return env.detype()  # type: ignore[no-any-return]
-    if env._detyped is not None and not env._overlay_stack:
-        return env._detyped  # type: ignore[no-any-return]
-    with env.swap(overlay={}):
-        return env.detype()  # type: ignore[no-any-return]
 
 
 # Redirect tuples understood by xonsh, by (fd, mode) and by (fd, target fd) for dups.
@@ -436,12 +414,16 @@ class XonshBackend:
     def env(self) -> MutableMapping[str, object]:
         return XSH.env  # type: ignore[no-any-return]
 
+    def set_global_env(self, name: str, value: object) -> None:
+        with variables.unlayered():
+            XSH.env[name] = value
+
     def env_str(self, name: str) -> str | None:
-        value = _detyped().get(name)
+        value = detyped_value(XSH.env, name)
         return None if value is None else str(value)
 
     def env_strings(self) -> dict[str, str]:
-        return {str(k): str(v) for k, v in _detyped().items()}
+        return {str(k): str(v) for k, v in XSH.env.detype().items()}
 
     def expand_path(self, text: str) -> str:
         return expand_path(text)  # type: ignore[no-any-return]

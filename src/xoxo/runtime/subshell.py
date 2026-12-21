@@ -5,12 +5,12 @@ command can change taken back afterwards: the directory, the environment, the
 directory stack and the umask.
 """
 
-import copy
 import os
-from collections.abc import Iterator, MutableMapping, MutableSequence, MutableSet
+from collections.abc import Iterator
 from contextlib import contextmanager
 
 from xoxo.runtime.backend import Backend
+from xoxo.runtime.variables import copied
 
 # Like `$?`, it keeps the status of what ran inside, so a subshell does not restore it.
 LAST_RETURN_CODE = "LAST_RETURN_CODE"
@@ -27,7 +27,7 @@ def subshell(backend: Backend) -> Iterator[None]:
     """
     cwd = os.getcwd()
     env = {
-        name: _copy(value)
+        name: copied(value)
         for name, value in list(backend.env.items())
         if name != LAST_RETURN_CODE
     }
@@ -41,19 +41,6 @@ def subshell(backend: Backend) -> Iterator[None]:
         backend.dirstack[:] = dirstack
         backend.chdir(cwd)  # first: it sets `$PWD` and `$OLDPWD`, which the next resets
         _restore_env(backend, env)
-
-
-def _copy(value: object) -> object:
-    """What ``value`` is now, for a later change in place (`$PATH.append(…)`) not to
-    reach it: a copy of a mutable container, any other value itself (strings, numbers
-    and paths cannot change; copying every variable took 9 ms). ``copy.copy`` is not
-    enough: xonsh's `EnvPath` shares its list with its copy."""
-    if isinstance(value, MutableSequence | MutableMapping | MutableSet):
-        try:
-            return copy.deepcopy(value)
-        except Exception:  # a container that cannot be copied is kept as it is
-            return value
-    return value
 
 
 def _restore_env(backend: Backend, saved: dict[str, object]) -> None:

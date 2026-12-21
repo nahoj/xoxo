@@ -54,7 +54,7 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
 - **Tests**: `tests/compiler/test_scopes.py`: a table, one row per rule above; and a property against the truth: for each file of a fixed sample of the standard library (`ast`, `argparse`, `contextlib`, `dataclasses`, `typing`, `asyncio/tasks`, …), `analyse(ast.parse(text))` agrees with `symtable.symtable(text, …)` for every scope and name.
 - **Done**: the table and the comparison pass on 3.13 and 3.14. One session.
 
-### [ ] T51 xoxo's variables under Xonsh's environment
+### [x] T51 xoxo's variables under Xonsh's environment
 
 - **Concern**: exported locals, a subshell's variables and bound globals must be seen by Xonsh's own code and by children, on the right thread, and Xonsh's own writes (`cd` sets `$PWD`, `source-bash`) must land in the right place. Decision 207 says how. Nothing pushes a layer yet, so no behaviour changes.
 - **Do**:

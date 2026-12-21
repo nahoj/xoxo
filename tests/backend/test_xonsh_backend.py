@@ -315,7 +315,8 @@ def test_a_thread_reads_xonshs_copy_when_it_is_built(
     xonsh_session: XonshBackend, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """T18.0a: a thread that is not the main one does not detype the environment again
-    while the cached copy is there, and sees a write of the main thread."""
+    while the cached copy is there, and sees a write of the main thread. One variable
+    is read by itself (T51)."""
     env = XSH.env
     xonsh_session.env_strings()  # builds the copy in the main thread
     calls: list[str] = []
@@ -327,8 +328,10 @@ def test_a_thread_reads_xonshs_copy_when_it_is_built(
         return real(self, key)
 
     monkeypatch.setattr(type(env), "get_detyper", get_detyper)
-    assert _in_thread(lambda: xonsh_session.env_str("PATH")) == os.environ["PATH"]
+    assert _in_thread(xonsh_session.env_strings)["PATH"] == os.environ["PATH"]
     assert calls == []
+    assert _in_thread(lambda: xonsh_session.env_str("PATH")) == os.environ["PATH"]
+    assert calls == ["PATH"]
     env["XOXO_T18"] = "x"  # drops the copy
     assert _in_thread(lambda: xonsh_session.env_str("XOXO_T18")) == "x"
     del env["XOXO_T18"]

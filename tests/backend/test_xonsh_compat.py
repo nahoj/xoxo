@@ -609,6 +609,24 @@ def test_xonshs_find_var_pattern_is_the_one_xoxo_replaces() -> None:
     assert len(direct) == 1, direct
 
 
+@pytest.mark.parametrize(
+    ("name", "digest"),
+    [("_xonsh_detype", "d15f314a8caeabdf"), ("_xonsh_swap", "a544d61241e528a8")],
+)
+def test_the_env_methods_xoxo_replaces_are_unchanged(name: str, digest: str) -> None:
+    """`xonsh_env` rewrites `Env.detype` and wraps `Env.swap`, which pins to the thread
+    what it restores; if either changes, read the new code before updating the hash.
+    The dict's class is pinned by the test above."""
+    import hashlib
+
+    from xonsh.environ import Env
+
+    import xoxo.runtime.xonsh_env  # noqa: F401  (the patch)
+
+    source = inspect.getsource(getattr(Env, name))
+    assert hashlib.sha256(source.encode()).hexdigest()[:16] == digest
+
+
 def test_expand_path_is_what_xonshs_p_strings_expand(
     xonsh_session: XonshBackend, monkeypatch: pytest.MonkeyPatch
 ) -> None:

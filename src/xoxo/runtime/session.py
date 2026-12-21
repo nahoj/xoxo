@@ -57,9 +57,10 @@ class Session:
 
     @last_result.setter
     def last_result(self, result: Result) -> None:
-        """Set `$?`; `$LAST_RETURN_CODE` follows it, as an int."""
+        """Set `$?`; `$LAST_RETURN_CODE` follows it, as an int, in the environment's
+        own store: it outlives a subshell."""
         self._last_result = result
-        self.backend.env[LAST_RETURN_CODE] = result.returncode
+        self.backend.set_global_env(LAST_RETURN_CODE, result.returncode)
 
     def close(self) -> None:
         """Remove what the session left on disk, and close its own streams."""

@@ -1,10 +1,11 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-The design of 2026-12-21 (variables, exports, subshells) is T50–T63 in TASKS.md. T50–T55 can start; T56–T62 wait for your answers on §8, as the design's header asks; T63 closes.
+The design of 2026-12-21 (variables, exports, subshells) is T50–T63 in TASKS.md. T52–T55 can start; T56–T62 wait for your answers on §8, as the design's header asks; T63 closes.
 
 - Departs from the design: a subshell's own `$X = v` is read before the globals, not after (T60), else `x = 1; ( $x = 2; echo $x )` prints 1. Xonsh sees exports from inside its environment dict, not through `Env.swap(overlay=…)` (decision 207).
-- Notable choices: each statement of a group starts in U, also after Python and `;` (decision 208), so `$(type ls)` needs `$ type ls`; a failing command in a `for` of a group always raises (T54); `( … ) &` becomes legal (T61); a function alias as a stage becomes a subshell (T61).
-- `.claude/workflows/xoxo-milestones.js`: `REPO` is `…/xonsh-stuff/xoxo`, which does not exist; T50 was built in `…/shell/xoxo`.
+- Notable choices: each statement of a group starts in U, also after Python and `;` (decision 208), so `$(type ls)` needs `$ type ls`; a failing command in a `for` of a group always raises (T54); `( … ) &` becomes legal (T61); a function alias as a stage becomes a subshell (T61); `del` of a caller's export shows the global again, except in a subshell (`runtime/variables.py`).
+- `.claude/workflows/xoxo-milestones.js`: `REPO` is `…/xonsh-stuff/xoxo`, which does not exist; T50 and T51 were built in `…/shell/xoxo`.
+- For T59: `NAME=v` on a group or function alias (`temporary_env`, `_stage_function`) writes the environment, so under an export it writes the local itself until restored: use `env.swap`.
 - For T58: `compiler.scopes` puts an annotation's names in the scope around, but the guard should skip annotations (their text can be kept as a string).
 - PO questions (the defaults are in the design, §8; what each changes is in the task):
   - T57: §8.1, the lists of shell and process variables, and only the latter written to `os.environ`?

@@ -1,8 +1,15 @@
-"""Patches of xonsh's ``Env``: its variable patterns without a scan of every variable
-(T25.2, decision 151), and a path variable assigned a value that refers to itself.
+"""Patches of xonsh's ``Env``:
 
-Reserved to the backend, which imports it for its effect: ``Env._find_var_pattern`` is
-replaced by a version that gives the same answer for every key.
+- its variable patterns without a scan of every variable (T25.2, decision 151);
+- a path variable assigned a value that refers to itself;
+- xoxo's layers (``runtime.variables``, decision 207) between its thread-local
+  variables and its global ones, for reads, writes and what children get;
+- no key left in the thread-local variables after a ``swap``.
+
+Reserved to the backend, which imports it for its effect.
+
+``Env._find_var_pattern`` is replaced by a version that gives the same answer for every
+key.
 
 xonsh's method looks at every value of the environment and every default variable
 (159, two of them a ``VarPattern``) each time a variable outside the defaults is set,
@@ -16,18 +23,22 @@ each inherited variable. This version scans
   never cleared, so a cache is never stale for a thread: a pattern stored by any thread,
   global or thread-local, turns the scan on for all).
 
-`tests/backend/test_xonsh_compat.py` fails when xonsh's method, the dict's methods or
-``Env._vars`` writers change, and run the original method against this one.
+`tests/backend/test_xonsh_compat.py` fails when a replaced method, the dict's class or
+``Env._vars`` writers change, and `test_xonsh_env.py` runs the original
+``_find_var_pattern`` against this one.
 """
 
+import contextlib
 import os
 import threading
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from typing import Any
 
 from xonsh.environ import Env, EnvPath, InternalEnvironDict, VarPattern
 
-__all__ = ["install"]
+import xoxo.runtime.variables as variables
+
+__all__ = ["detyped_value", "install"]
 
 
 class _Vars(dict[str, Any]):
@@ -184,13 +195,160 @@ def _set_item(original: Any) -> Any:
     return method
 
 
+# --- the layers ------------------------------------------------------------------
+
+
+class _Live(Mapping[str, object]):
+    """The thread's layers as one of the maps of the environment's dict."""
+
+    def __getitem__(self, key: str) -> object:
+        value = variables.lookup(key)
+        return Env.DELETE_VAR if value is variables.DELETED else value
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(variables.visible())
+
+    def __len__(self) -> int:
+        return len(variables.visible())
+
+
+LIVE = _Live()
+
+
+def _maps(self: InternalEnvironDict) -> list[Mapping[str, object]]:
+    return [self._local, LIVE, self._global]
+
+
+def _setitem(self: InternalEnvironDict, key: str, value: object) -> None:
+    # The thread-local layer first: `NAME=v cmd` wins over an export.
+    local = self._local
+    if key in local:
+        local[key] = value
+    elif not variables.write(key, value):
+        self._global[key] = value
+
+
+def _delitem(self: InternalEnvironDict, key: str) -> None:
+    local = self._local
+    if key in local:
+        del local[key]
+    elif not variables.remove(key):
+        del self._global[key]
+
+
+def _pop(self: InternalEnvironDict, key: str, *default: object) -> object:
+    local = self._local
+    if key in local:
+        return local.pop(key)
+    value = self.get(key, Env.DELETE_VAR)
+    if value is not Env.DELETE_VAR and variables.remove(key):
+        return value
+    if key in LIVE:  # unset by a layer: the store's value is not there to take
+        if default:
+            return default[0]
+        raise KeyError(key)
+    return self._global.pop(key, *default)
+
+
+# --- what children get -----------------------------------------------------------
+
+
+def _text(env: Env, key: str, value: object) -> str | None:
+    """``value`` as ``Env.detype`` gives it to a child; None when it gives none."""
+    if value is Env.DELETE_VAR:
+        return None
+    detyper = env.get_detyper(key)
+    if detyper is None:
+        return None
+    try:
+        return detyper(value)  # type: ignore[no-any-return]
+    except Exception as exc:
+        raise RuntimeError(f"Error during detyping ${key}: {exc}") from exc
+
+
+def _detype(self: Env) -> dict[str, str]:
+    """xonsh's ``Env.detype``, where the copy it keeps holds the global variables only.
+    The layers, the thread-local variables and the overlays are added to it at each
+    call, so that one of them does not cost a new copy (14 ms).
+
+    Only the main thread stores the copy: a thread that builds it while a write happens
+    would store it after the write dropped it, and the next reads would miss that write
+    (the REPL's `xoxo-warm` thread read the environment while a `source` set a
+    variable: `$X is not set`, T17.0f). Any thread reads a stored one."""
+    base: dict[str, str] | None = self._detyped
+    if base is None:
+        base = {}
+        for key, value in dict(self._d._global).items():
+            name = key if isinstance(key, str) else str(key)
+            text = _text(self, name, value)
+            if text is not None:
+                base[name] = text
+        if threading.current_thread() is threading.main_thread():
+            self._detyped = base
+    over: dict[str, object] = dict(LIVE)
+    over.update(self._d._local)
+    for overlay in self._overlay_stack:
+        over.update(overlay)
+    if not over:
+        return base
+    result = dict(base)
+    for key, value in over.items():
+        name = key if isinstance(key, str) else str(key)
+        text = _text(self, name, value)
+        if text is None:
+            result.pop(name, None)
+        else:
+            result[name] = text
+    return result
+
+
+def detyped_value(env: Env, name: str) -> str | None:
+    """``env.detype().get(name)``, without detyping the other variables."""
+    for overlay in reversed(env._overlay_stack):
+        if name in overlay:
+            return _text(env, name, overlay[name])
+    try:
+        value = env._d[name]
+    except KeyError:
+        return None
+    return _text(env, name, value)
+
+
+def _unpinning(original: Any) -> Any:
+    """``Env.swap`` that leaves no key in the thread-local variables: xonsh puts the
+    value it found back there, where it would hide what is set afterwards."""
+
+    @contextlib.contextmanager
+    def swap(
+        self: Env, other: Any = None, overlay: Any = None, **kwargs: Any
+    ) -> Iterator[Env]:
+        local = self._d._local
+        names = [*(other or ()), *kwargs]
+        names += [  # a deprecated name sets its other one too
+            var.sync for name in names if (var := self._vars.get(name)) and var.sync
+        ]
+        added = [name for name in names if name not in local]
+        try:
+            with original(self, other, overlay, **kwargs):
+                yield self
+        finally:
+            for name in added:
+                local.pop(name, None)
+
+    swap.__doc__ = original.__doc__
+    return swap
+
+
 def install() -> None:
-    """Replace the method, and the storing methods of the dict; once."""
+    """Replace the methods; once."""
     if getattr(Env, "_xoxo_patterns", False):
         return
     cls = InternalEnvironDict
     cls._may_hold_pattern = False
-    cls.__setitem__ = _storing(cls.__setitem__, lambda a: a[1:2])
+    cls.maps = property(_maps, cls.maps.fset)
+    cls.__delitem__ = _delitem
+    cls.pop = _pop
+    cls.__setitem__ = _storing(_setitem, lambda a: a[1:2])
     cls.set_locally = _storing(cls.set_locally, lambda a: a[1:2])
     cls.set_local_overrides = _storing(cls.set_local_overrides, lambda a: a[0].values())
     # ChainMap's `|=` updates the local map directly.
@@ -199,6 +357,10 @@ def install() -> None:
         lambda a: a[0].values() if isinstance(a[0], Mapping) else None,
     )
     Env._set_item = _set_item(Env._set_item)
+    Env._xonsh_detype = Env.detype
+    Env.detype = _detype
+    Env._xonsh_swap = Env.swap
+    Env.swap = _unpinning(Env.swap)
     Env._vars = _TrackedVars()
     Env._xonsh_find_var_pattern = Env._find_var_pattern
     Env._find_var_pattern = _find_var_pattern

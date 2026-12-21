@@ -1,12 +1,23 @@
-"""``xonsh_env``: the pattern lookup gives xonsh's answer for every key (T25.2)."""
+"""``xonsh_env``: the pattern lookup gives xonsh's answer for every key (T25.2), and
+xoxo's layers are part of the environment (decision 207)."""
 
+import os
 import threading
+from collections.abc import Iterator
+from contextvars import copy_context
+from pathlib import Path
+from types import CellType
 from typing import Any
 
 import pytest
+from xonsh.built_ins import XSH
 from xonsh.environ import Env, VarPattern
 
 import xoxo.runtime.xonsh_env  # noqa: F401  (the patch)
+from tests.syntax.test_scanner_perf import p99_ms
+from xoxo.runtime.types import Command, Redirect
+from xoxo.runtime.variables import Layer, pushed
+from xoxo.runtime.xonsh_backend import XonshBackend
 
 KEYS = [
     "PATH",
@@ -147,3 +158,179 @@ def test_a_path_assigned_a_reference_to_itself_keeps_its_old_entries(
     env["PATH"] = value
     assert list(env["PATH"]._l) == expected
     assert len(env["PATH"]) == len(expected)
+
+
+# --- xoxo's layers (decision 207) -----------------------------------------------
+
+NAME = "XOXO_LAYERED"
+
+
+@pytest.fixture
+def env(xonsh_session: XonshBackend) -> Iterator[Env]:
+    """The session's environment, without ``NAME`` before and after."""
+    found: Env = XSH.env
+    found.pop(NAME, None)
+    yield found
+    found.pop(NAME, None)
+
+
+def _layer(subshell: bool = False, **values: object) -> Layer:
+    return Layer({name: CellType(value) for name, value in values.items()}, subshell)
+
+
+def _child(backend: XonshBackend, tmp_path: Path, **assigned: str) -> str | None:
+    """``NAME`` as a command gets it, or None when it gets none."""
+    out = tmp_path / "out"
+    script = f'printf %s "${{{NAME}-unset}}"'
+    command = Command(("sh", "-c", script), (Redirect(1, "w", str(out)),), assigned)
+    assert backend.start([command], background=False).wait() == (0,)
+    text = out.read_text()
+    return None if text == "unset" else text
+
+
+def test_an_export_is_read_as_a_variable_and_given_to_children(
+    env: Env, xonsh_session: XonshBackend, tmp_path: Path
+) -> None:
+    env.detype()  # a copy of the global variables is there
+    with pushed(_layer(XOXO_LAYERED=7)):
+        assert env[NAME] == 7 and env.get(NAME) == 7 and NAME in env
+        assert NAME in list(env) and dict(env)[NAME] == 7
+        assert env.detype()[NAME] == "7"
+        assert xonsh_session.env_str(NAME) == "7"
+        assert xonsh_session.env_strings()[NAME] == "7"
+        assert _child(xonsh_session, tmp_path) == "7"
+    assert NAME not in env and NAME not in list(env)
+    assert env.detype().get(NAME) is None and xonsh_session.env_str(NAME) is None
+    assert _child(xonsh_session, tmp_path) is None
+
+
+def test_a_write_reaches_the_cell_and_a_delete_drops_it(env: Env) -> None:
+    env[NAME] = "global"
+    layer = _layer(XOXO_LAYERED="export")
+    with pushed(layer):
+        env[NAME] = "written"
+        assert layer.cells[NAME].cell_contents == "written"
+        del env[NAME]
+        assert env[NAME] == "global"
+    assert env[NAME] == "global"
+
+
+@pytest.mark.parametrize("how", ["del", "pop", "DELETE_VAR"])
+def test_a_name_removed_in_a_subshell_is_unset_there_only(
+    env: Env, xonsh_session: XonshBackend, tmp_path: Path, how: str
+) -> None:
+    env[NAME] = "global"
+    with pushed(_layer(subshell=True)):
+        if how == "del":
+            del env[NAME]
+        elif how == "pop":
+            assert env.pop(NAME) == "global"
+        else:
+            env[NAME] = env.DELETE_VAR
+        assert NAME not in env and NAME not in list(env)
+        assert env.pop(NAME, "none") == "none"
+        with pytest.raises(KeyError):
+            env[NAME]
+        assert NAME not in env.detype() and xonsh_session.env_str(NAME) is None
+        assert _child(xonsh_session, tmp_path) is None
+    assert env[NAME] == "global" and env.detype()[NAME] == "global"
+
+
+def test_a_value_a_child_cannot_get_hides_the_one_under_it(env: Env) -> None:
+    env[NAME] = "global"
+    env.register("XOXO_LAYERED", detype=lambda value: None, validate=lambda v: True)
+    try:
+        with pushed(_layer(XOXO_LAYERED="export")):
+            assert NAME not in env.detype()
+    finally:
+        env.deregister("XOXO_LAYERED")
+
+
+def test_a_commands_assignment_wins_over_an_export_and_nothing_stays(
+    env: Env, xonsh_session: XonshBackend, tmp_path: Path
+) -> None:
+    env[NAME] = "global"
+    with pushed(_layer(XOXO_LAYERED="export")):
+        assert _child(xonsh_session, tmp_path, XOXO_LAYERED="assigned") == "assigned"
+        with env.swap(XOXO_LAYERED="swapped"):
+            env[NAME] = "written"  # the thread-local value, not the cell
+            assert env[NAME] == "written"
+        assert env[NAME] == "export"
+        assert NAME not in env.get_swapped_values()
+        assert _child(xonsh_session, tmp_path) == "export"
+    assert NAME not in env.get_swapped_values()
+
+
+def test_a_swap_inside_another_restores_the_outer_value(env: Env) -> None:
+    with env.swap({NAME: "outer"}):
+        with env.swap(XOXO_LAYERED="inner"):
+            assert env[NAME] == "inner"
+        assert env[NAME] == "outer"
+    assert NAME not in env and NAME not in env.get_swapped_values()
+
+
+def test_a_swap_of_a_deprecated_name_pins_neither(env: Env) -> None:
+    deprecated, current = "RAISE_SUBPROC_ERROR", "XONSH_SUBPROC_CMD_RAISE_ERROR"
+    before = env[current]
+    with pytest.warns(DeprecationWarning), env.swap({deprecated: True}):
+        assert env[current] is True
+    assert env[current] == before
+    assert not {deprecated, current} & set(env.get_swapped_values())
+
+
+def test_cd_in_a_subshell_sets_its_own_pwd(
+    env: Env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "sub").mkdir()
+    before = env["PWD"]
+    own = _layer(subshell=True)
+    try:
+        with pushed(own):
+            run_cd = XSH.aliases["cd"]
+            run_cd.func([str(tmp_path / "sub")])
+            assert env["PWD"] == str(tmp_path / "sub")
+        assert own.cells["PWD"].cell_contents == str(tmp_path / "sub")
+        assert env["PWD"] == before
+    finally:
+        os.chdir(tmp_path)
+
+
+def test_another_thread_does_not_see_the_layers_unless_it_copies_the_context(
+    env: Env, xonsh_session: XonshBackend
+) -> None:
+    seen: list[str | None] = []
+
+    def read() -> None:
+        seen.append(xonsh_session.env_str(NAME))
+
+    with pushed(_layer(XOXO_LAYERED="export")):
+        for thread in (
+            threading.Thread(target=read),
+            threading.Thread(target=copy_context().run, args=(read,)),
+        ):
+            thread.start()
+            thread.join(10)
+    assert seen == [None, "export"]
+
+
+def test_the_status_of_a_command_outlives_a_subshell(
+    env: Env, xonsh_session: XonshBackend
+) -> None:
+    saved = env.get("LAST_RETURN_CODE", 0)
+    try:
+        with pushed(_layer(subshell=True)):
+            xonsh_session.set_global_env("LAST_RETURN_CODE", 3)
+        assert env["LAST_RETURN_CODE"] == 3
+        assert env.detype()["LAST_RETURN_CODE"] == "3"
+    finally:
+        xonsh_session.set_global_env("LAST_RETURN_CODE", saved)
+
+
+@pytest.mark.perf
+def test_detyping_with_an_export_costs_little_while_the_copy_is_there(
+    env: Env,
+) -> None:
+    env.detype()
+    with pushed(_layer(XOXO_LAYERED="export")):
+        assert p99_ms(env.detype) <= 1.0

@@ -63,6 +63,11 @@ class Backend(Protocol):
         """The environment with typed values (`$PATH` is a list)."""
         ...
 
+    def set_global_env(self, name: str, value: object) -> None:
+        """Set a variable in the environment's own store, past the layers
+        (``runtime.variables``): what must outlive a subshell."""
+        ...
+
     def env_str(self, name: str) -> str | None:
         """The string a child process sees for ``name``."""
         ...
