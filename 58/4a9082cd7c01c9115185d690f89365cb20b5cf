@@ -1,0 +1,26 @@
+tests/compiler/test_scopes.py
+  s_c00d7fd8de6c11::t_041eb63171e502 1-302
+  s_c00d7fd8de6c11::t_0e3605f0e34664 303-309
+src/xoxo/compiler/scopes.py
+  s_c00d7fd8de6c11::t_ebe23352b3ddba 1-268
+project/STATUS.md
+  s_c00d7fd8de6c11::t_21fc90cebc1ae1 3,7-8
+project/TASKS.md
+  s_c00d7fd8de6c11::t_e9ab54f2e0ceac 47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "584a9082cd7c01c9115185d690f89365cb20b5cf",
+  "prompts": {},
+  "sessions": {
+    "s_c00d7fd8de6c11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "45097a50-6ae9-4941-80d1-4ca581a91b26",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
