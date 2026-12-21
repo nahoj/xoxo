@@ -451,7 +451,7 @@ def _in_context(
     if not subshell:
         with destination(redirects):
             return _in_turn(thunks)
-    with _subshell(session.backend), destination(redirects):
+    with session.variables.kept(), _subshell(session.backend), destination(redirects):
         try:
             return _in_turn(thunks)
         except SystemExit as leaving:

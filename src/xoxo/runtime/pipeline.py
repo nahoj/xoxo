@@ -117,7 +117,7 @@ def _subshelled(
         return None
 
     def run() -> object:
-        with subshell(session.backend):
+        with session.variables.kept(), subshell(session.backend):
             try:
                 return stage()
             except SystemExit as leaving:
@@ -234,20 +234,10 @@ def expand_aliases(
 
 @contextmanager
 def temporary_env(session: "Session", names: dict[str, str]) -> Iterator[None]:
-    """``names`` set in the environment; each is put back (or deleted when it was
-    unset) on the way out, also after an exception."""
-    env = session.backend.env
-    missing = object()
-    saved = {name: env.get(name, missing) for name in names}
-    try:
-        env.update(names)
+    """``names`` set in the environment for the running thread; each is put back (or
+    deleted when it was unset) on the way out, also after an exception."""
+    with session.backend.override_env(names):
         yield
-    finally:
-        for name, value in saved.items():
-            if value is missing:
-                env.pop(name, None)
-            else:
-                env[name] = value
 
 
 def report_not_found(session: "Session", proc: Proc, plan: Plan) -> None:

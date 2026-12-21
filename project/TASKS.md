@@ -72,7 +72,7 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
 - **Tests**: `tests/runtime/test_variables.py` over plain layers (find, write, remove, snapshot, nesting, an exception). `tests/backend/test_xonsh_env.py`: an export is read by `XSH.env[…]`, `in`, iteration and a child; `NAME=v cmd` wins over it and nothing stays pinned after; `cd` under a `subshell` layer sets that layer's `$PWD` and not the global one; another thread does not see it, `copy_context().run` does. `test_xonsh_compat.py`: rows that fail when the patched methods change in Xonsh. A `-m perf` row: `detype()` with one export active and the cache warm costs at most 1 ms (14 ms today).
 - **Done**: these pass and the suite is unchanged. One session.
 
-### [ ] T52 A session global named like an environment variable is that variable
+### [x] T52 A session global named like an environment variable is that variable
 
 - **Concern**: §4 bind-on-write, and §3 at the top level. Today `EDITOR = "vim"` then `printenv EDITOR` prints the inherited value.
 - **Do**:

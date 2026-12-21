@@ -157,6 +157,15 @@ def isolated_history(tmp_path: Path) -> Iterator[Path]:
 
 
 @pytest.fixture(autouse=True)
+def no_session_globals_outlive_their_test() -> Iterator[None]:
+    """A test's ``Session`` on xonsh's environment leaves its globals part of it."""
+    yield
+    module = sys.modules.get("xoxo.runtime.xonsh_env")
+    if module is not None:
+        module.bind(None, None)
+
+
+@pytest.fixture(autouse=True)
 def no_jedi_job_outlives_its_test() -> Iterator[None]:
     """After the test, waits for the REPL's warm-up threads, then for the jedi worker's
     pending jobs (T13.0a, T14.0b). A job that a test's timeout left running goes on in

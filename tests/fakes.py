@@ -2,7 +2,15 @@
 
 import os
 import re
-from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
+from collections.abc import (
+    Callable,
+    Iterable,
+    Iterator,
+    Mapping,
+    MutableMapping,
+    Sequence,
+)
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal, TextIO
 
@@ -10,6 +18,7 @@ from xoxo.runtime.aliases import FunctionAlias, TextAlias, builtin_alias
 from xoxo.runtime.definitions import Definition
 from xoxo.runtime.jobs import JobRow
 from xoxo.runtime.types import Command, Redirect
+from xoxo.runtime.variables import Variables
 
 
 class FakeProc:
@@ -212,6 +221,30 @@ class FakeBackend:
 
     def set_global_env(self, name: str, value: object) -> None:
         self.env[name] = value
+
+    @property
+    def global_env(self) -> Mapping[str, object]:
+        return self.env
+
+    def delete_global_env(self, name: str) -> None:
+        self.env.pop(name, None)
+
+    def bind_variables(self, variables: Variables) -> None:
+        """Its `env` is a plain dict: the session's globals are not seen in it."""
+
+    @contextmanager
+    def override_env(self, values: Mapping[str, object]) -> Iterator[None]:
+        missing = object()
+        saved = {name: self.env.get(name, missing) for name in values}
+        self.env.update(values)
+        try:
+            yield
+        finally:
+            for name, value in saved.items():
+                if value is missing:
+                    self.env.pop(name, None)
+                else:
+                    self.env[name] = value
 
     def env_str(self, name: str) -> str | None:
         value = self.env.get(name)

@@ -29,6 +29,7 @@ TEXT = "text"
 DISPLAY = "display"
 PATH = "path"  # `p"…"`: the path that a p-string stands for
 ENV = "env"  # an attribute: the typed environment, subscripted by `$NAME`
+UNSET = "unset"  # after `del x` of a global: it is no environment variable any more
 
 # The function a string alias's module defines, and its one parameter: the words that
 # the command that names the alias adds.
@@ -63,5 +64,6 @@ METHODS = (
     TEXT,
     DISPLAY,
     PATH,
+    UNSET,
 )
 ATTRIBUTES = (ENV,)

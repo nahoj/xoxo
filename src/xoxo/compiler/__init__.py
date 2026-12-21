@@ -10,6 +10,7 @@ from xoxo.compiler.alias import AliasCode, alias_kind, build_alias
 from xoxo.compiler.bash_forms import explain
 from xoxo.compiler.lower import lower_module
 from xoxo.compiler.posmap import source_syntax_error
+from xoxo.compiler.variables import rewrite_variables
 from xoxo.syntax import Diagnostic, Module, SourceFile, Span, XoxoSyntaxError, parse
 
 __all__ = [
@@ -128,6 +129,7 @@ def _compile(module: Module, src: SourceFile, *, interactive: bool) -> CodeType:
         tree = lower_module(module, src, interactive=interactive, reset=True)
     except XoxoSyntaxError as error:
         raise explain(error) from None
+    rewrite_variables(tree)
     ast.fix_missing_locations(tree)
     try:
         return compile(tree, src.name, "exec")

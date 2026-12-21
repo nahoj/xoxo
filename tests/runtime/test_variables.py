@@ -3,13 +3,16 @@
 import threading
 from contextvars import copy_context
 from types import CellType
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from xoxo.runtime.variables import (
     DELETED,
     STACK,
+    STORE_ONLY,
     Layer,
+    Variables,
     find,
     lookup,
     pushed,
@@ -19,6 +22,9 @@ from xoxo.runtime.variables import (
     visible,
     write,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 
 def layer(subshell: bool = False, **values: object) -> Layer:
@@ -163,3 +169,65 @@ def test_the_layers_are_the_threads() -> None:
             thread.start()
             thread.join(10)
     assert seen == [{}, {"A": 1}]
+
+
+class Store:
+    def __init__(self, **values: object) -> None:
+        self.global_env: Mapping[str, object] = values
+
+    def delete_global_env(self, name: str) -> None:
+        assert isinstance(self.global_env, dict)
+        self.global_env.pop(name, None)
+
+
+def session(namespace: dict[str, Any], **store: object) -> Variables:
+    return Variables(namespace, Store(**store))
+
+
+def test_a_global_is_exported_when_it_is_flagged_or_set_in_the_store() -> None:
+    names = session(
+        {"A": 1, "B": 2, "C": 3, "_": 4, "__name__": 5},
+        A="old",
+        D="old",
+        _="old",
+        __name__="old",
+    )
+    assert names.exported() == {"A": 1}
+    assert names.assign("B", 6) and names.namespace["B"] == 6
+    assert names.exported() == {"A": 1, "B": 6}
+    for name in ("_", "__name__", "D"):  # never a global's, or no global
+        assert not names.assign(name, 7)
+    with pytest.raises(KeyError):
+        names.lookup("C")
+
+
+def test_removing_and_unsetting() -> None:
+    names = session({"A": 1, "B": 2}, A="old", B="old")
+    assert not names.remove("C")
+    assert names.remove("A") and "A" not in names.namespace
+    del names.namespace["B"]  # Python's `del`, then what follows it
+    names.unset("B")
+    assert names.store.global_env == {"A": "old"} and names.exported() == {}
+
+
+def test_a_subshell_leaves_the_exported_globals_as_they_were() -> None:
+    flagged, mutable = [1], [2]
+    names = session({"A": flagged, "B": mutable, "C": 3, "D": 4}, B="", D="")
+    names.assign("A", flagged)
+    with names.kept():
+        mutable.append(5)
+        names.namespace["D"] = "changed"
+        names.assign("C", "written")
+        with names.kept():
+            names.assign("C", "again")
+            assert names.remove("A")
+        assert names.namespace["C"] == "written" and names.namespace["A"] is flagged
+    assert names.namespace == {"A": flagged, "B": [2], "C": 3, "D": 4}
+    assert names.namespace["A"] is flagged and names.flagged == {"A"}
+
+
+def test_unlayered_hides_the_session_too() -> None:
+    assert not STORE_ONLY.get()
+    with unlayered():
+        assert STORE_ONLY.get()
+    assert not STORE_ONLY.get()

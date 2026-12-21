@@ -2,8 +2,10 @@
 
 - its variable patterns without a scan of every variable (T25.2, decision 151);
 - a path variable assigned a value that refers to itself;
-- xoxo's layers (``runtime.variables``, decision 207) between its thread-local
-  variables and its global ones, for reads, writes and what children get;
+- xoxo's layers (``runtime.variables``, decision 207), then the session's globals
+  that are variables, between its thread-local variables and its global ones, for
+  reads, writes and what children get;
+- the text of a value for a child, or an error (``text_of``);
 - no key left in the thread-local variables after a ``swap``.
 
 Reserved to the backend, which imports it for its effect.
@@ -31,14 +33,22 @@ each inherited variable. This version scans
 import contextlib
 import os
 import threading
-from collections.abc import Iterator, Mapping
+from collections.abc import (
+    Container,
+    Iterator,
+    Mapping,
+    MutableMapping,
+    MutableSequence,
+    MutableSet,
+)
 from typing import Any
 
 from xonsh.environ import Env, EnvPath, InternalEnvironDict, VarPattern
 
 import xoxo.runtime.variables as variables
+from xoxo.runtime.types import ExpansionError
 
-__all__ = ["detyped_value", "install"]
+__all__ = ["bind", "check_texts", "detyped_value", "install", "text_of"]
 
 
 class _Vars(dict[str, Any]):
@@ -195,7 +205,25 @@ def _set_item(original: Any) -> Any:
     return method
 
 
-# --- the layers ------------------------------------------------------------------
+# --- the layers and the session's globals ------------------------------------------
+
+
+def _var_of(env: Env, name: str) -> Any:
+    """The ``Var`` that xonsh registers ``name`` with or matches by a pattern, or
+    None. ``Env._find_var_pattern`` reads every value of the environment, so it
+    cannot be called while one is being read."""
+    var = env._vars.get(name)
+    if var is not None:
+        return var
+    stored = env._d._global
+    if env._d._may_hold_pattern:
+        for value in list(stored.values()):
+            if isinstance(value, VarPattern) and value.match(name):
+                return value.to_var()
+    for key, pattern in env._vars.patterns():
+        if key not in stored and pattern.match(name):
+            return pattern.to_var()
+    return None
 
 
 class _Live(Mapping[str, object]):
@@ -215,8 +243,99 @@ class _Live(Mapping[str, object]):
 LIVE = _Live()
 
 
+class _Bound(Mapping[str, object]):
+    """``LIVE``, then the session's exported globals, typed as ``env`` types them: the
+    map of the session's environment. A global that cannot be typed does not show."""
+
+    def __init__(self, env: Env, session: variables.Variables) -> None:
+        self.env = env
+        self.data = env._d
+        self.session = session
+
+    def __getitem__(self, key: str) -> object:
+        try:
+            return LIVE[key]
+        except KeyError:
+            if variables.STORE_ONLY.get():
+                raise
+        value = self.session.lookup(key)
+        var = _var_of(self.env, key)
+        if var is None or var.convert is None:
+            return value
+        try:
+            if var.validate(value):
+                return value
+            typed = var.convert(value)
+        except Exception:
+            raise KeyError(key) from None
+        # For a change in place (`$PATH.append(…)`) to stay, a global written as a
+        # path list takes the type; on the main thread, the others only read.
+        mutable = isinstance(typed, MutableSequence | MutableMapping | MutableSet)
+        main = threading.current_thread() is threading.main_thread()
+        if main and mutable and isinstance(value, str | list | tuple):
+            self.session.retype(key, value, typed)
+        return typed
+
+    def __iter__(self) -> Iterator[str]:
+        layered = variables.visible()
+        yield from layered
+        if not variables.STORE_ONLY.get():
+            for name in self.session.exported():
+                if name not in layered and name in self:
+                    yield name
+
+    def __len__(self) -> int:
+        return sum(1 for _ in self)
+
+
+_BOUND: _Bound | None = None
+
+
+def bind(env: Env, session: variables.Variables | None) -> None:
+    """The globals of ``session`` that are variables are part of ``env``: one
+    environment and one session at a time, the ones bound last. None unbinds."""
+    global _BOUND
+    _BOUND = None if session is None else _Bound(env, session)
+
+
+def _live(data: InternalEnvironDict) -> Mapping[str, object]:
+    bound = _BOUND
+    return bound if bound is not None and bound.data is data else LIVE
+
+
+def _session_of(data: InternalEnvironDict) -> variables.Variables | None:
+    """The session whose globals a write to ``data`` may reach."""
+    bound = _BOUND
+    if bound is None or bound.data is not data or variables.STORE_ONLY.get():
+        return None
+    return bound.session
+
+
 def _maps(self: InternalEnvironDict) -> list[Mapping[str, object]]:
-    return [self._local, LIVE, self._global]
+    return [self._local, _live(self), self._global]
+
+
+def _extra_keys(data: InternalEnvironDict) -> dict[str, None]:
+    """The keys of ``data`` that may not be among its global variables. Without the
+    values: a session global in the store is a key of it already, and xonsh takes
+    the length of the environment for each entry of `$PATH` that it expands."""
+    keys = dict.fromkeys(variables.visible())
+    session = _session_of(data)
+    if session is not None:
+        keys.update((n, None) for n in list(session.flagged) if n in session.namespace)
+    keys.update(dict.fromkeys(data._local))
+    return keys
+
+
+def _iter(self: InternalEnvironDict) -> Iterator[str]:
+    keys = dict.fromkeys(self._global)
+    keys.update(_extra_keys(self))
+    return iter(keys)
+
+
+def _len(self: InternalEnvironDict) -> int:
+    stored = self._global
+    return len(stored) + sum(1 for key in _extra_keys(self) if key not in stored)
 
 
 def _setitem(self: InternalEnvironDict, key: str, value: object) -> None:
@@ -225,7 +344,9 @@ def _setitem(self: InternalEnvironDict, key: str, value: object) -> None:
     if key in local:
         local[key] = value
     elif not variables.write(key, value):
-        self._global[key] = value
+        session = _session_of(self)
+        if session is None or not session.assign(key, value):
+            self._global[key] = value
 
 
 def _delitem(self: InternalEnvironDict, key: str) -> None:
@@ -233,7 +354,11 @@ def _delitem(self: InternalEnvironDict, key: str) -> None:
     if key in local:
         del local[key]
     elif not variables.remove(key):
-        del self._global[key]
+        session = _session_of(self)
+        if session is not None and session.remove(key):
+            self._global.pop(key, None)  # a flagged global may not be there
+        else:
+            del self._global[key]
 
 
 def _pop(self: InternalEnvironDict, key: str, *default: object) -> object:
@@ -247,29 +372,85 @@ def _pop(self: InternalEnvironDict, key: str, *default: object) -> object:
         if default:
             return default[0]
         raise KeyError(key)
+    session = _session_of(self)
+    if session is not None and session.remove(key):
+        self._global.pop(key, None)
+        return value
     return self._global.pop(key, *default)
 
 
 # --- what children get -----------------------------------------------------------
 
+# Values that are text, or that `str()` gives the text of (`bool` is an `int`).
+_PLAIN = (str, int, float, os.PathLike)
 
-def _text(env: Env, key: str, value: object) -> str | None:
-    """``value`` as ``Env.detype`` gives it to a child; None when it gives none."""
-    if value is Env.DELETE_VAR:
+
+def _no_text(name: str, value: object) -> ExpansionError:
+    kind = type(value).__name__
+    article = "an" if kind[0].lower() in "aeiou" else "a"
+    return ExpansionError(
+        f"${name}: {article} {kind} has no text form; a command cannot receive it\n"
+        f"hint: `@({name})`"
+    )
+
+
+def text_of(env: Env, name: str, value: object) -> str | None:
+    """The text of the variable ``name`` for a child process, or None when a child
+    does not get it; ``ExpansionError`` when ``value`` has none. A name that xonsh
+    registers or matches by a pattern goes through its converter and detyper."""
+    if value is None or value is Env.DELETE_VAR:
         return None
-    detyper = env.get_detyper(key)
+    var = _var_of(env, name)
+    if var is None and not isinstance(value, _PLAIN):
+        raise _no_text(name, value)
+    detyper = env.get_detyper(name)  # of a name xonsh does not know: `str`
     if detyper is None:
         return None
     try:
+        if var is not None and var.convert is not None and not var.validate(value):
+            value = var.convert(value)
         return detyper(value)  # type: ignore[no-any-return]
-    except Exception as exc:
-        raise RuntimeError(f"Error during detyping ${key}: {exc}") from exc
+    except Exception:
+        raise _no_text(name, value) from None
+
+
+def _text(env: Env, key: str, value: object) -> str | None:
+    """``text_of``, where a value with no text is one that a child does not get:
+    ``check_texts`` says it before a command starts."""
+    try:
+        return text_of(env, key, value)
+    except ExpansionError:
+        return None
+
+
+def check_texts(env: Env, replaced: Container[str] = ()) -> None:
+    """The ``ExpansionError`` of a variable that a child of ``env`` cannot receive, if
+    there is one; ``replaced``: the names that the command sets itself. For each
+    command, so a stored string, number or path, and a value of the type xonsh gives
+    its name, are not converted (`$PATH` alone takes 1 ms)."""
+    values: dict[str, object] = {
+        key: value
+        for key, value in list(env._d._global.items())
+        if not (value is None or isinstance(value, _PLAIN))
+    }
+    session = _session_of(env._d)
+    if session is not None:
+        values.update(session.exported())  # as they are: not typed yet
+    values.update(LIVE)
+    values.update(env._d._local)
+    for overlay in env._overlay_stack:
+        values.update(overlay)
+    for key, value in values.items():
+        if key not in replaced:
+            var = _var_of(env, str(key))
+            if var is None or not var.validate(value):
+                text_of(env, str(key), value)
 
 
 def _detype(self: Env) -> dict[str, str]:
     """xonsh's ``Env.detype``, where the copy it keeps holds the global variables only.
-    The layers, the thread-local variables and the overlays are added to it at each
-    call, so that one of them does not cost a new copy (14 ms).
+    The layers, the session's globals, the thread-local variables and the overlays are
+    added to it at each call, so that one of them does not cost a new copy (14 ms).
 
     Only the main thread stores the copy: a thread that builds it while a write happens
     would store it after the write dropped it, and the next reads would miss that write
@@ -285,7 +466,7 @@ def _detype(self: Env) -> dict[str, str]:
                 base[name] = text
         if threading.current_thread() is threading.main_thread():
             self._detyped = base
-    over: dict[str, object] = dict(LIVE)
+    over: dict[str, object] = dict(_live(self._d))
     over.update(self._d._local)
     for overlay in self._overlay_stack:
         over.update(overlay)
@@ -346,6 +527,8 @@ def install() -> None:
     cls = InternalEnvironDict
     cls._may_hold_pattern = False
     cls.maps = property(_maps, cls.maps.fset)
+    cls.__iter__ = _iter
+    cls.__len__ = _len
     cls.__delitem__ = _delitem
     cls.pop = _pop
     cls.__setitem__ = _storing(_setitem, lambda a: a[1:2])

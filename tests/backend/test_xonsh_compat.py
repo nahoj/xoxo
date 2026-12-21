@@ -582,6 +582,8 @@ def test_xonshs_find_var_pattern_is_the_one_xoxo_replaces() -> None:
         "__delitem__",
         "__init__",
         "__ior__",
+        "__iter__",  # xoxo's: ChainMap's would read the value of every session global
+        "__len__",  # xoxo's too
         "__setitem__",
         "_local",
         "del_locally",

@@ -2,7 +2,8 @@
 
 Python cannot fork a shell cheaply, so a subshell is the same process with the state a
 command can change taken back afterwards: the directory, the environment, the
-directory stack and the umask.
+directory stack and the umask. The session's globals that are variables are not this
+module's: ``variables.Variables.kept`` goes around it.
 """
 
 import os
@@ -10,7 +11,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from xoxo.runtime.backend import Backend
-from xoxo.runtime.variables import copied
+from xoxo.runtime.variables import copied, unlayered
 
 # Like `$?`, it keeps the status of what ran inside, so a subshell does not restore it.
 LAST_RETURN_CODE = "LAST_RETURN_CODE"
@@ -26,11 +27,12 @@ def subshell(backend: Backend) -> Iterator[None]:
     (a mutable container, such as `$PATH`, is copied then).
     """
     cwd = os.getcwd()
-    env = {
-        name: copied(value)
-        for name, value in list(backend.env.items())
-        if name != LAST_RETURN_CODE
-    }
+    with unlayered():  # the store: what is above it is restored by its owner
+        env = {
+            name: copied(value)
+            for name, value in list(backend.env.items())
+            if name != LAST_RETURN_CODE
+        }
     dirstack = list(backend.dirstack)
     umask = os.umask(0)
     os.umask(umask)
@@ -40,7 +42,8 @@ def subshell(backend: Backend) -> Iterator[None]:
         os.umask(umask)
         backend.dirstack[:] = dirstack
         backend.chdir(cwd)  # first: it sets `$PWD` and `$OLDPWD`, which the next resets
-        _restore_env(backend, env)
+        with unlayered():
+            _restore_env(backend, env)
 
 
 def _restore_env(backend: Backend, saved: dict[str, object]) -> None:

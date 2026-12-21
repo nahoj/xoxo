@@ -17,11 +17,13 @@ interpreter on the main thread; the runner says what is wrong and the backend on
 gives the status."""
 
 from collections.abc import Callable, Mapping, MutableMapping, Sequence
+from contextlib import AbstractContextManager
 from typing import TYPE_CHECKING, Literal, Protocol, TextIO
 
 from xoxo.runtime.aliases import FunctionAlias, TextAlias
 from xoxo.runtime.definitions import Definition
 from xoxo.runtime.types import Command
+from xoxo.runtime.variables import Variables
 
 if TYPE_CHECKING:  # runtime.jobs imports this module
     from xoxo.runtime.jobs import JobRow
@@ -55,7 +57,8 @@ class Backend(Protocol):
     """What xoxo needs from a process runtime."""
 
     def start(self, commands: Sequence[Command], *, background: bool) -> Proc:
-        """Start commands joined by `|`; RedirectError if a target cannot be opened."""
+        """Start commands joined by `|`; RedirectError if a target cannot be opened,
+        ExpansionError if a variable has no text form."""
         ...
 
     @property
@@ -66,6 +69,28 @@ class Backend(Protocol):
     def set_global_env(self, name: str, value: object) -> None:
         """Set a variable in the environment's own store, past the layers
         (``runtime.variables``): what must outlive a subshell."""
+        ...
+
+    @property
+    def global_env(self) -> Mapping[str, object]:
+        """The variables of the environment's own store: what is set in it, not the
+        defaults of the runtime."""
+        ...
+
+    def delete_global_env(self, name: str) -> None:
+        """Remove a variable from the store, if it is there."""
+        ...
+
+    def bind_variables(self, variables: Variables) -> None:
+        """The globals of ``variables``'s session that are environment variables are
+        part of the environment (``Variables``)."""
+        ...
+
+    def override_env(
+        self, values: Mapping[str, object]
+    ) -> AbstractContextManager[object]:
+        """``values`` set for the running thread while the body runs, over everything;
+        then what was there before."""
         ...
 
     def env_str(self, name: str) -> str | None:

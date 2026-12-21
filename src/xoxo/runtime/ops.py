@@ -71,6 +71,11 @@ class Ops:
         self._session.backend.sync_pwd()
         return self._session.backend.env
 
+    def unset(self, name: str) -> None:
+        """What follows `del NAME` of a global: it is no environment variable any
+        more (``Variables.unset``)."""
+        self._session.variables.unset(name)
+
     def word(self, *parts: Part, glob: bool = True) -> list[str]:
         """Expand a word (language reference, Expansion): the parts that
         `compiler.lower_u` builds (see `runtime.expand`).

@@ -1,0 +1,214 @@
+# A session global named like an environment variable is that variable (docs/language/reference.md, Variables). EDITOR is inherited, with the value `inherited` (tests/e2e/conftest.py). Format: tests/xocases.py.
+
+# assigned: children get it
+EDITOR = "vim"
+printenv EDITOR
+#> vim
+
+# a global is not exported
+x = 1
+printenv x
+#? 1
+
+# a default that Xonsh registers is not set
+TITLE = "mine"
+printenv TITLE
+#? 1
+
+# `$x = v` assigns the global and exports it
+x = 1
+$x = 2
+@ print(x)
+printenv x
+#> 2
+#> 2
+
+# every write through the environment
+x = "a"
+@ @.env["x"] = "b"
+@ print(x, "x" in @.env, $x)
+printenv x
+#> b True b
+#> b
+
+# bind on write: a variable that is set, then a global of that name
+$x = 1
+x = 2
+printenv x
+x = 3
+printenv x
+#> 2
+#> 3
+
+# every way of binding a name
+for EDITOR in ["a", "b"]: $ printenv EDITOR
+#> a
+#> b
+
+import os.path as EDITOR
+true
+#? 1
+
+if (EDITOR := "walrus"): pass
+printenv EDITOR
+#> walrus
+
+def f():
+    global EDITOR
+    EDITOR = "from f"
+f()
+printenv EDITOR
+#> from f
+
+# a local is not the global
+def f():
+    EDITOR = "local"
+    $ printenv EDITOR
+f()
+#> inherited
+
+# a value without a text form: an error when a command starts
+def EDITOR(): pass
+true
+#? 1
+
+def EDITOR(): pass
+try:
+    $ true
+except Exception as error:
+    print(error)
+#> $EDITOR: a function has no text form; a command cannot receive it
+#> hint: `@(EDITOR)`
+
+# also for a variable that is no global
+$FOO = [1, 2]
+true
+#? 1
+
+# a command that sets the name itself does not receive the other value
+$FOO = [1, 2]
+FOO=3 printenv FOO
+#> 3
+
+# a number, a truth value and a path have one
+import pathlib
+$A = 1.5
+$B = True
+C = pathlib.Path("/c")
+$C = C
+printenv A B C
+#> 1.5
+#> True
+#> /c
+
+# `del` unsets the variable
+EDITOR = "vim"
+del EDITOR
+printenv EDITOR
+#? 1
+
+EDITOR = "vim"
+a = 1
+del (a, EDITOR)
+printenv EDITOR
+#? 1
+
+def f():
+    global EDITOR
+    del EDITOR
+EDITOR = "vim"
+f()
+printenv EDITOR
+#? 1
+
+# …and a `del` that fails unsets what it had deleted
+EDITOR = "vim"
+try:
+    del EDITOR, nope
+except NameError:
+    pass
+printenv EDITOR
+#? 1
+
+# a local's `del` leaves the variable
+def f():
+    EDITOR = 1
+    del EDITOR
+f()
+printenv EDITOR
+#> inherited
+
+# `del $X` removes both
+EDITOR = "vim"
+del $EDITOR
+@ print("EDITOR" in globals())
+printenv EDITOR
+#> False
+#? 1
+
+# `_` is never bound
+$_ = "kept"
+for _ in "ab": pass
+printenv _
+#> kept
+
+# a module's globals are its own
+@ import pathlib, sys
+@ pathlib.Path("editor_lib.py").write_text('EDITOR = "lib"\n')
+@ sys.path.insert(0, ".")
+import editor_lib
+printenv EDITOR
+#> inherited
+
+# Xonsh's types: a path variable is a list once the environment is read
+PATH = "/usr/bin:/bin"
+$PATH.append("/opt/bin")
+printenv PATH
+#> /usr/bin:/bin:/opt/bin
+
+XDG_DATA_DIRS = ["/a", "/b"]
+printenv XDG_DATA_DIRS
+#> /a:/b
+
+PATH = 3
+true
+#? 1
+
+# `NAME=v` and `swap` are for the command or the block: no global is written
+x = 1
+def f(): $ printenv x
+aliases["f"] = f
+aliases["g"] = "printenv x && true"
+x=5 f
+x=6 g
+x=7 g | cat
+@ print(x)
+printenv x
+#> 5
+#> 6
+#> 7
+#> 1
+#? 1
+
+x = 1
+with @.env.swap(x="b"): $ printenv x
+@ print(x)
+#> b
+#> 1
+
+# a subshell's changes to a variable are undone
+EDITOR = "out"
+x = "py"
+def f():
+    $EDITOR = "in"
+    $x = "in"
+aliases["f"] = f
+(f; printenv EDITOR x)
+printenv EDITOR
+@ print(x)
+printenv x
+#> in
+#> in
+#> out
+#> py
+#? 1

@@ -10,6 +10,7 @@ import itertools
 import os
 import threading
 from collections.abc import Callable, Mapping, MutableMapping, Sequence
+from contextlib import AbstractContextManager
 from typing import Any, Literal, TextIO
 
 from xonsh.aliases import FuncAlias, make_default_aliases
@@ -47,7 +48,11 @@ from xoxo.runtime.xonsh_builtins import (
     resume_job,
     sync_pwd,
 )
-from xoxo.runtime.xonsh_env import detyped_value  # its import patches xonsh's `Env`
+from xoxo.runtime.xonsh_env import (  # its import patches xonsh's `Env`
+    bind,
+    check_texts,
+    detyped_value,
+)
 from xoxo.runtime.xonsh_jobtable import (
     SILENT,
     THREAD_PROCS,
@@ -71,17 +76,8 @@ def _stage_function(command: Command) -> Callable[[], int]:
     assert stage is not None
 
     def run() -> int:
-        env = XSH.env
-        saved = {name: env.get(name) for name in command.env}
-        env.update(command.env)
-        try:
+        with XSH.env.swap(command.env):  # this thread's: no variable is written
             value = stage()
-        finally:
-            for name, old in saved.items():
-                if old is None:
-                    env.pop(name, None)
-                else:
-                    env[name] = old
         return value.returncode if isinstance(value, Result) else 0
 
     return run
@@ -351,6 +347,9 @@ class XonshBackend:
         self._aliases.set_hooks(compile, report)
 
     def start(self, commands: Sequence[Command], *, background: bool) -> Proc:
+        # A group stage runs in this process: it checks its commands as it starts them
+        if children := [c.env.keys() for c in commands if c.stage is None]:
+            check_texts(XSH.env, set(children[0]).intersection(*children[1:]))
         staged: list[str] = []
         try:
             return self._start(commands, background, staged)
@@ -417,6 +416,23 @@ class XonshBackend:
     def set_global_env(self, name: str, value: object) -> None:
         with variables.unlayered():
             XSH.env[name] = value
+
+    @property
+    def global_env(self) -> Mapping[str, object]:
+        return XSH.env._d._global  # type: ignore[no-any-return]
+
+    def delete_global_env(self, name: str) -> None:
+        with variables.unlayered():
+            if name in self.global_env:
+                del XSH.env[name]
+
+    def bind_variables(self, session: variables.Variables) -> None:
+        bind(XSH.env, session)
+
+    def override_env(
+        self, values: Mapping[str, object]
+    ) -> AbstractContextManager[object]:
+        return XSH.env.swap(dict(values))  # type: ignore[no-any-return]
 
     def env_str(self, name: str) -> str | None:
         value = detyped_value(XSH.env, name)

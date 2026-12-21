@@ -394,7 +394,7 @@ j = !(pytest -x)          # j.wait().out and .err
 
 ### Subshells
 
-A group `( L )` and `$(L)` run as a **subshell**, without a fork: the working directory, the environment variables and the directory stack are saved before and restored after. `exit` inside a subshell leaves the subshell with that status. Python state is not isolated: a P operand that mutates an object has a visible effect.
+A group `( L )` and `$(L)` run as a **subshell**, without a fork: the working directory, the environment variables and the directory stack are saved before and restored after. `exit` inside a subshell leaves the subshell with that status. Python state is not isolated, except the globals that are environment variables ([Variables](#variables)): a P operand that mutates another object has a visible effect.
 
 ```xoxo
 (cd src && make)
@@ -519,7 +519,7 @@ P is Python (the version of the running interpreter) plus the operators above an
 - `$(L)`, `${ L }`, `![L]`, `$[L]`, `!(p)`
   - see Running and capturing
 - `$NAME`
-  - the environment variable, as the typed Python value that the runtime holds (`$PATH` is a list). It can be assigned and deleted. In a path variable, an entry that is only a reference to the variable (`$PATH = "/opt/bin:$PATH"`, `$PATH = ["/opt/bin", "$PATH"]`) stands for the entries it held before.
+  - the environment variable, as the typed Python value that the runtime holds (`$PATH` is a list). It can be assigned and deleted. In a path variable, an entry that is only a reference to the variable (`$PATH = "/opt/bin:$PATH"`, `$PATH = ["/opt/bin", "$PATH"]`) stands for the entries it held before. See [Variables](#variables).
 - `$?`
   - the `Result` of the last command
 
@@ -646,12 +646,32 @@ From Xonsh: `@$(…)` is an error whose hint gives `@($(…).split())`; `${expr}
 ls *.@(py|md)             # error: write `*.{py,md}`
 ```
 
+### Variables
+
+At the top level (the prompt, a script, a sourced file):
+
+- `x = v` is a Python global: commands do not receive it.
+- `$x = v`, or any other write to the environment (`@.env["x"] = v`, what a builtin sets), assigns the global `x` when there is one, and exports it. Without one, it sets the environment variable.
+- A global whose name is set in the environment is that variable (bind on write): after `EDITOR = "vim"` where `EDITOR` was inherited, commands receive `vim`.
+  - This holds however the global is bound (`for`, `import`, `def`, `with`, `:=`, etc.).
+  - A default that Xonsh registers (`$TITLE`) is not set. `_` and dunder names are never bound, and a module's globals stay its own.
+- `del x` of such a global, and `del $x`, remove both the global and the variable.
+
+A command receives each variable as text:
+
+- a name that Xonsh knows (`$PATH`, any `*PATH` or `*DIRS`, etc.): as Xonsh converts it
+- else a string, number, truth value or path: as `str()` gives it
+- `None`: not at all
+- anything else (a function, a list) is an error when a command starts, whether or not the command uses it: `$FOO: a list has no text form; a command cannot receive it`
+
+A global that is a path variable takes Xonsh's type once the environment is read: after `PATH = "/bin"`, `PATH` is soon a list, and `$PATH.append(…)` changes it.
+
 ### The session object `@.`
 
 `@.` followed by a name, where a Python operand starts (after `=`, `(`, `,`, an operator, `return`, `|>`, inside `@(…)`, in an f-string field, after `@ `), is xoxo's session object, in the spelling that Xonsh uses. It has three attributes:
 
 - `env`
-  - the environment as a mapping: `[]`, `get`, `in`, `del`, iteration. `swap(**values)` is a context manager that sets the values and, on exit (also after an exception), restores the previous ones or removes the names that were unset. `help(name)` prints what the runtime documents about the variable.
+  - the environment as a mapping: `[]`, `get`, `in`, `del`, iteration. `swap(**values)` is a context manager that sets the values for the running thread and the commands it starts and, on exit (also after an exception), restores the previous ones or removes the names that were unset. `help(name)` prints what the runtime documents about the variable.
 - `imp`
   - inline import: `@.imp.json.dumps(x)`, `@.imp.os.path.join(a, b)`. The attribute is the module that `importlib.import_module` gives; a missing attribute of a module is its submodule, imported on the spot (`@.imp.xml.etree.ElementTree`). `@.imp.m` stands for the module: attributes read and set go to it, and `importlib.reload` takes `sys.modules['m']`.
 - `lastcmd`

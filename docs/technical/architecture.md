@@ -78,7 +78,7 @@ One process. The main thread executes (the REPL loop calls `exec`). Other thread
 Rules for state shared between threads:
 
 - `XSH.env` and the namespace are read only from other threads. Xonsh keeps one detyped copy of the environment for all threads and every write drops it: a reader that took its snapshot before a write stores the copy after the drop and then serves stale values. Only the main thread stores it; any thread reads it when it is built (T17.0f, T18.0a). The copy holds the global variables only: what a thread has on top of them is added at each call. Detyping the whole environment costs 14 ms (133 variables), so completion reads names and single values.
-- On top of the environment's global variables, each thread has xoxo's layers (`runtime/variables.py`, decision 207): a `contextvars` stack, so a new thread sees none unless it runs in a copy of the context.
+- On top of the environment's global variables, each thread has xoxo's layers (`runtime/variables.py`, decision 207): a `contextvars` stack, so a new thread sees none unless it runs in a copy of the context. Between the two, for every thread, are the session's globals that are variables (`variables.Variables`): their one home is the namespace.
 - Xonsh's `CommandsCache` is not thread-safe (`update_cache` records the new `$PATH` mtimes before the new dict is built, so a second caller gets the old, possibly empty one). `XonshBackend.command_names` holds a lock; xoxo's own calls are the only concurrent ones, as its execution path never reaches the cache. A Xonsh that calls it from the main thread during execution would need the same lock.
 - The scan cache: see Data flow. `functools.cache` lists in providers may be computed twice, never wrongly.
 - jedi shares the GIL and the cycle collector with the prompt. On 3.12 a full collection during the warm-up held a keystroke up to 93 ms and the jedi heap (about 400k objects, 56 MB) slowed every later collection (decision 88, `gc.freeze()` after the warm-up). Python 3.12 is no longer supported; 3.14's incremental collector stays under 26 ms.
@@ -105,7 +105,7 @@ Signals: SIGINT is at its default action until the session exists (a lost ^C bef
 
 **Aliases are resolved by xoxo, before the backend** (`runtime.aliases.resolve`), so that Xonsh's alias evaluation never sees a text alias. Xonsh keeps the one table (`runtime.xonsh_aliases.XoxoAliases`) and runs builtins and other callables.
 
-**The subshell is fork-less**: it snapshots and restores the cwd, the environment (in place: Xonsh holds references to the mapping; containers such as `$PATH` are deep-copied), the directory stack and the umask, also on an exception. `exit` inside it is turned into a status.
+**The subshell is fork-less**: it snapshots and restores the cwd, the environment (in place: Xonsh holds references to the mapping; containers such as `$PATH` are deep-copied; the globals that are variables by `Variables.kept`), the directory stack and the umask, also on an exception. `exit` inside it is turned into a status.
 
 **State owners** (a new mutable thing says where it lives and who changes it):
 

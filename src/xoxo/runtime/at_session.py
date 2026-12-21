@@ -24,7 +24,6 @@ _XONSH_NAMES = frozenset(
         "stdout_uncaptured",
     }
 )  # fmt: skip
-_MISSING = object()
 
 
 class EnvView(MutableMapping[str, object]):
@@ -63,20 +62,11 @@ class EnvView(MutableMapping[str, object]):
 
     @contextmanager
     def swap(self, **values: object) -> Iterator["EnvView"]:
-        """Set the variables for the duration of the block. On exit, also on an
-        exception, each one has the value it had before, or is removed if it was
-        unset."""
-        env = self._backend.env
-        previous = {name: env.get(name, _MISSING) for name in values}
-        try:
-            env.update(values)
+        """Set the variables for the duration of the block, in the running thread.
+        On exit, also on an exception, each one has the value it had before, or is
+        removed if it was unset."""
+        with self._backend.override_env(values):
             yield self
-        finally:
-            for name, value in previous.items():
-                if value is _MISSING:
-                    env.pop(name, None)
-                else:
-                    env[name] = value
 
     def help(self, name: str) -> None:
         """Print what the runtime documents about the variable."""

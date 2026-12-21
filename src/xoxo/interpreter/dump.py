@@ -4,6 +4,7 @@ import ast
 from typing import Literal
 
 from xoxo.compiler.lower import lower_module
+from xoxo.compiler.variables import rewrite_variables
 from xoxo.syntax import SourceFile, parse, scan
 from xoxo.syntax.sexpr import sexpr
 from xoxo.syntax.tokens import Token
@@ -21,7 +22,9 @@ def dump(src: SourceFile, stage: Stage) -> str:
     module = parse(src)
     if stage == "ast":
         return sexpr(module)
-    return ast.unparse(lower_module(module, src, interactive=False))
+    tree = lower_module(module, src, interactive=False)
+    rewrite_variables(tree)
+    return ast.unparse(tree)
 
 
 def _token_line(src: SourceFile, token: Token) -> str:

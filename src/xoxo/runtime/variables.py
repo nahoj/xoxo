@@ -1,27 +1,38 @@
-"""The layers that sit on top of the shell's environment: the exported locals of the
-calls running on this thread, and the variables of subshells (decision 207).
+"""The shell's variables above the environment's store: the exported locals of the
+calls running on this thread and the variables of subshells (the layers, decision
+207), and the session's globals that are environment variables (``Variables``).
 
 A layer holds cells. An exported local's cell is the function's own closure cell, so the
 function, its callees and the children share one value. ``runtime.xonsh_env`` reads the
-stack inside Xonsh's environment. Under the layers is the environment's own store, which
-this module never touches: ``write`` and ``remove`` say when the caller has to.
+stack inside Xonsh's environment, then the session's globals. Under them is the
+environment's own store, which this module never writes: ``write``, ``remove``,
+``Variables.assign`` and ``Variables.remove`` say when the caller has to.
 
 A subshell's layer starts with a copy of everything below it and hides those layers:
 nothing done in the subshell reaches their cells.
 """
 
 import copy
-from collections.abc import Iterator, MutableMapping, MutableSequence, MutableSet
+from collections.abc import (
+    Iterator,
+    Mapping,
+    MutableMapping,
+    MutableSequence,
+    MutableSet,
+)
 from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from types import CellType
-from typing import Final
+from typing import Any, Final, Protocol
 
 __all__ = [
     "DELETED",
     "STACK",
+    "STORE_ONLY",
     "Layer",
+    "Store",
+    "Variables",
     "copied",
     "find",
     "lookup",
@@ -64,14 +75,19 @@ def pushed(layer: Layer) -> Iterator[Layer]:
         STACK.reset(token)
 
 
+STORE_ONLY: ContextVar[bool] = ContextVar("xoxo_store_only", default=False)
+"""Whether the running thread sees neither the layers nor the session's globals."""
+
+
 @contextmanager
 def unlayered() -> Iterator[None]:
-    """No layer while the body runs: it reads and writes the store itself."""
-    token = STACK.set(())
+    """The body reads and writes the store itself: no layer, no session global."""
+    token, only = STACK.set(()), STORE_ONLY.set(True)
     try:
         yield
     finally:
         STACK.reset(token)
+        STORE_ONLY.reset(only)
 
 
 def _reachable() -> Iterator[Layer]:
@@ -162,3 +178,121 @@ def copied(value: object) -> object:
         except Exception:  # a container that cannot be copied is kept as it is
             return value
     return value
+
+
+class Store(Protocol):
+    """The environment's own variables, under everything (``Backend``)."""
+
+    @property
+    def global_env(self) -> Mapping[str, object]: ...
+
+    def delete_global_env(self, name: str) -> None: ...
+
+
+_MISSING: Final = object()
+
+
+def _private(name: object) -> bool:
+    """A name that is never an environment variable: bash and zsh put `_` in the
+    environment of every command, so `for _ in …` would export it."""
+    if not isinstance(name, str) or name == "_":
+        return True
+    return name.startswith("__") and name.endswith("__")
+
+
+class Variables:
+    """The session's globals that are environment variables: those flagged, and
+    every global whose name is set in the store. The namespace stays the one home of
+    their values, so every way of binding a name counts.
+
+    A library's globals are not the session's: they stay private to it."""
+
+    def __init__(self, namespace: dict[str, Any], store: Store) -> None:
+        self.namespace = namespace
+        self.store = store
+        self.flagged: set[str] = set()
+        # For each running subshell: what a global held, a copy of it made then, and
+        # whether it was flagged.
+        self._kept: list[dict[str, tuple[object, object, bool]]] = []
+
+    def _is_exported(self, name: str) -> bool:
+        return not _private(name) and (
+            name in self.flagged or name in self.store.global_env
+        )
+
+    def lookup(self, name: str) -> object:
+        """The value of the global ``name`` if it is exported, else ``KeyError``."""
+        if not self._is_exported(name):
+            raise KeyError(name)
+        return self.namespace[name]
+
+    def exported(self) -> Mapping[str, object]:
+        """``lookup`` for every global that is exported."""
+        found: dict[str, object] = {}
+        # copies: another thread may write meanwhile
+        for name in (*list(self.store.global_env), *list(self.flagged)):
+            value = self.namespace.get(name, _MISSING)
+            if value is not _MISSING and not _private(name):
+                found[name] = value
+        return found
+
+    def _entry(self, name: str) -> tuple[object, object, bool]:
+        value = self.namespace.get(name, _MISSING)
+        return value, copied(value), name in self.flagged
+
+    def _keep(self, name: str) -> None:
+        for kept in self._kept:
+            if name not in kept:
+                kept[name] = self._entry(name)
+
+    def assign(self, name: str, value: object) -> bool:
+        """A write through the environment: when the session has a global ``name``,
+        assigns and flags it; else False, and the store is to be written."""
+        if _private(name) or name not in self.namespace:
+            return False
+        self._keep(name)
+        self.namespace[name] = value
+        self.flagged.add(name)
+        return True
+
+    def remove(self, name: str) -> bool:
+        """`del` through the environment: an exported global is deleted and its flag
+        dropped; then the caller removes the name from the store. Else False."""
+        if name not in self.namespace or not self._is_exported(name):
+            return False
+        self._keep(name)
+        self.namespace.pop(name, None)
+        self.flagged.discard(name)
+        return True
+
+    def unset(self, name: str) -> None:
+        """What follows Python's `del` of the global ``name``: it is no variable
+        any more."""
+        if not _private(name):
+            self.flagged.discard(name)
+            self.store.delete_global_env(name)
+
+    def retype(self, name: str, old: object, new: object) -> None:
+        """The global ``name``, still ``old``, becomes ``new``: the same variable,
+        typed as the environment types it."""
+        if self.namespace.get(name, _MISSING) is old:
+            self.namespace[name] = new
+
+    @contextmanager
+    def kept(self) -> Iterator[None]:
+        """A subshell's: what its body does to a global that is a variable, or to
+        one through the environment, is undone when it ends."""
+        kept = {name: self._entry(name) for name in self.exported()}
+        self._kept.append(kept)
+        try:
+            yield
+        finally:
+            # by identity: two subshells' records may be equal
+            self._kept = [other for other in self._kept if other is not kept]
+            for name, (value, before, flagged) in kept.items():
+                if value is _MISSING:
+                    self.namespace.pop(name, None)
+                else:  # the same object unless it was changed in place
+                    same = before is value or value == before
+                    self.namespace[name] = value if same else before
+                (self.flagged.add if flagged else self.flagged.discard)(name)
