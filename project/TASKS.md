@@ -44,7 +44,7 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
 - After `;` a statement keeps the mode of the one before it (`LANG = "C"; locale` is a Python error at the top level). Inside a group it does not (T53).
 - Each task updates the paragraph of `docs/language/reference.md` that it changes; the other pages are T63's.
 
-### [ ] T50 Scope analysis of the lowered tree
+### [x] T50 Scope analysis of the lowered tree
 
 - **Concern**: every later step asks "is `x` a local here, an enclosing function's, or a global?". Python's `symtable` reads source text only, and the lowered tree has no source.
 - **Do**: a new module `compiler/scopes.py`, standard library only, no change to what is generated.
