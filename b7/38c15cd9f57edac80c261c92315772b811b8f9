@@ -1,0 +1,27 @@
+project/notes/2026-12-21_variables-exports-subshells-design.md
+  s_9f63da0ae0ab65::t_bc070b0fdb4347 108
+  s_9f63da0ae0ab65::t_6d47d9fae9e047 1-65,67-104,106-107,109-115,117-176
+  s_9f63da0ae0ab65::t_71ecf404ac81cd 105
+  s_9f63da0ae0ab65::t_45d7435e00882c 116
+  s_9f63da0ae0ab65::t_debfa160eb5e17 66
+project/decisions.md
+  s_9f63da0ae0ab65::t_734a1def77c061 280-285
+project/notes/2026-12-19c_variables-and-env-design.md
+  s_9f63da0ae0ab65::t_b3f26e391e35d5 3-4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b738c15cd9f57edac80c261c92315772b811b8f9",
+  "prompts": {},
+  "sessions": {
+    "s_9f63da0ae0ab65": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f4bab336-bc8f-4e5d-951a-ae9d44a70efb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
