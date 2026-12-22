@@ -8,6 +8,8 @@ import builtins
 import dataclasses
 import itertools
 import os
+import signal
+import sys
 import threading
 from collections.abc import Callable, Mapping, MutableMapping, Sequence
 from contextlib import AbstractContextManager
@@ -56,12 +58,14 @@ from xoxo.runtime.xonsh_env import (  # its import patches xonsh's `Env`
 from xoxo.runtime.xonsh_jobtable import (
     SILENT,
     THREAD_PROCS,
+    ctrl_c_left_the_line_open,
     install_locked_waitpid,
     install_silent_job_print,
     install_terminal_fd,
     install_thread_procs,
     job_mark,
     job_number,
+    restore_sigint,
     status,
 )
 from xoxo.runtime.xonsh_shell import Render, install
@@ -393,6 +397,10 @@ class XonshBackend:
         SILENT.on = background
         if not background and THREADED.get() is None:  # the main thread waits here
             THREAD_PROCS.since = THREAD_PROCS.snapshot()
+        # only the main thread may set a handler, and only there is one set
+        main = threading.current_thread() is threading.main_thread()
+        sigint = signal.getsignal(signal.SIGINT) if main else None
+        pipeline = None
         try:
             pipeline = run_subproc(cmds, captured="hiddenobject", envs=envs)
         except XonshError as error:  # a redirect target that cannot be opened
@@ -403,6 +411,11 @@ class XonshBackend:
         finally:
             SILENT.on = False
             THREAD_PROCS.since = None
+            if sigint is not None:
+                restore_sigint(sigint, pipeline)
+        at_prompt = XSH.env.get("XONSH_INTERACTIVE") and not background
+        if at_prompt and ctrl_c_left_the_line_open(pipeline):
+            print(file=sys.stderr)
         number = job_number(pipeline) if background else None
         proc = XonshProc(pipeline, len(commands), number)
         if background and _output_is_unread(pipeline):

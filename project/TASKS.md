@@ -149,7 +149,7 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
 
 ### Review fixes (T50–T55)
 
-- [ ] R1 ^C works after a pipeline with a stage in a thread
+- [x] R1 ^C works after a pipeline with a stage in a thread
   - What: after `f | cat` (`f` a function alias or a group), even one that ended normally, or `f &`, ^C no longer stops Python code on the main thread: `spin` alone then hangs the shell for good. xonsh's `ProcProxyThread.__init__` installs its SIGINT handler, and only `wait()`, called for the last stage alone, puts the old one back. (There before T55, but it is T55's concern.)
   - Where: `XonshBackend._start`: on the main thread, read the handler before `run_subproc` and put it back in the `finally`, for a background start too. Checked by hand on a copy: it works.
   - Also: when the last stage is a thread (`seq 2 | spin`), ^C leaves the next prompt on the line of the `^C`. Print the newline that `spin | cat` gets, at the prompt only.

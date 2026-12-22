@@ -374,3 +374,29 @@ def install_thread_procs(in_stage: Callable[[], bool]) -> None:
         return done
 
     CommandPipeline._prev_procs_done = _prev_procs_done
+
+
+def restore_sigint(handler: Any, pipeline: Any) -> None:
+    """Put back the SIGINT ``handler`` that ``run_subproc`` found. A stage's thread
+    installs its own, which only its ``wait`` removes, and xonsh waits for the last
+    stage alone: ^C then no longer stopped Python code. A thread also puts back the
+    one it found when it is collected, or waited for by `fg`: that one is forgotten."""
+    for proc in () if pipeline is None else pipeline.procs:
+        if getattr(proc, "old_int_handler", None) is not None:
+            proc.old_int_handler = None
+    signal.signal(signal.SIGINT, handler)
+
+
+def ctrl_c_left_the_line_open(pipeline: Any) -> bool:
+    """Whether ^C ended a last stage that is a thread and nothing ended the line of
+    the terminal's `^C`: xonsh prints a newline only when it is the one that reaps a
+    process killed by SIGINT, and then sets ``signal`` on it."""
+    last = pipeline.proc
+    return (
+        isinstance(last, ProcProxyThread)
+        and (last._interrupted or getattr(pipeline, "xoxo_interrupted", False))
+        and not any(
+            (getattr(p, "signal", None) or (None,))[0] == signal.SIGINT
+            for p in pipeline.procs
+        )
+    )

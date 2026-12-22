@@ -500,3 +500,28 @@ e x lx
 alias t='s '; alias s='echo S'; alias lx='ls-l'
 t lx
 #> S ls-l
+
+# a stage's thread installs a SIGINT handler of its own: none stays, else ^C no longer stops Python code, and what is collected later installs none
+def g():
+    pass
+aliases["g"] = g
+import gc, signal
+handler = signal.getsignal(signal.SIGINT)
+g | cat
+@ print(signal.getsignal(signal.SIGINT) is handler)
+seq 2 | g
+@ print(signal.getsignal(signal.SIGINT) is handler)
+g | g
+@ print(signal.getsignal(signal.SIGINT) is handler)
+g &
+@ print(signal.getsignal(signal.SIGINT) is handler)
+g | g &
+g | g | cat
+true
+@ gc.collect()
+@ print(signal.getsignal(signal.SIGINT) is handler)
+#> True
+#> True
+#> True
+#> True
+#> True

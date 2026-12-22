@@ -419,12 +419,21 @@ def test_what_xoxo_wraps_to_reach_the_stages_on_ctrl_c(
     """T55 (``xonsh_jobtable.ThreadProcs``): the SIGINT handler of a stage's thread is
     the method ``_signal_int``, taken when the thread is made; the loop that waits for
     a pipeline calls ``_prev_procs_done`` at each turn; the pipeline has the group it
-    gave the terminal to, and calls ``_close_prev_procs`` on itself."""
+    gave the terminal to, and calls ``_close_prev_procs`` on itself. R1
+    (``restore_sigint``, ``ctrl_c_left_the_line_open``): the thread puts back
+    ``old_int_handler``, the handler marks ``_interrupted``, and the waitpid that
+    prints a newline for a death by signal sets ``signal``."""
+    from xonsh.procs import jobs as xonsh_jobs
     from xonsh.procs.pipelines import CommandPipeline
     from xonsh.procs.proxies import ProcProxyThread
 
     made = inspect.getsource(ProcProxyThread.__init__)
     assert "signal.signal(signal.SIGINT, self._signal_int)" in made
+    assert "self.old_int_handler = signal.signal(" in made
+    assert "self._interrupted = False" in made
+    assert "proc.signal = (os.WTERMSIG(wcode)" in inspect.getsource(
+        xonsh_jobs.proc_untraced_waitpid.__wrapped__  # type: ignore[attr-defined]
+    )
     assert "self._prev_procs_done()" in inspect.getsource(CommandPipeline.iterraw)
     assert "self.term_pgid = pipeline_group" in inspect.getsource(
         CommandPipeline.__init__

@@ -491,8 +491,11 @@ def spin():
 def tick():
     while True:
         time.sleep(0.01)
+def g():
+    pass
 aliases['spin'] = spin
 aliases['tick'] = tick
+aliases['g'] = g
 """
 # one statement: a Python statement sets `$?` when it ends
 AFTER = (
@@ -501,15 +504,20 @@ AFTER = (
 )
 
 
-def _ctrl_c_to_the_prompt(fd: int) -> bytes:
-    """Send ^C, and give what is shown until the prompt is back, within 2 s."""
-    os.write(fd, b"\x03")
+def _to_the_prompt(fd: int, seconds: float) -> bytes:
+    """What is shown until the prompt is back, within ``seconds``."""
     t0 = time.monotonic()
     shown = b""
-    while not _at_prompt(shown) and time.monotonic() - t0 < 2:
+    while not _at_prompt(shown) and time.monotonic() - t0 < seconds:
         shown += _read_for(fd, 0.1)
     assert _at_prompt(shown), ANSI.sub(b"", shown)
     return shown
+
+
+def _ctrl_c_to_the_prompt(fd: int) -> bytes:
+    """Send ^C, and give what is shown until the prompt is back, within 2 s."""
+    os.write(fd, b"\x03")
+    return _to_the_prompt(fd, 2)
 
 
 @pytest.mark.parametrize(
@@ -537,6 +545,8 @@ def test_ctrl_c_stops_the_python_loop_of_a_thread_stage(
         _read_for(fd, 2.0)
         shown = _ctrl_c_to_the_prompt(fd)
         assert b"KeyboardInterrupt" not in shown and b"Exception" not in shown
+        if line != "spin | true":  # its last stage is no thread: `spin` is left
+            assert b"^C\r\nxoxo$" in ANSI.sub(b"", shown)
         os.write(fd, AFTER)
         answer = re.compile(rb"stages: (\d+) (\([\d, ]*\))")
         after, t0 = b"", time.monotonic()
@@ -544,6 +554,34 @@ def test_ctrl_c_stops_the_python_loop_of_a_thread_stage(
             assert time.monotonic() - t0 < 20, ANSI.sub(b"", after)
             after += _read_for(fd, 0.1)
         assert found[1] == b"1" and b"130" in found[2], found[0]
+    finally:
+        with contextlib.suppress(ProcessLookupError, ChildProcessError):
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+        os.close(fd)
+
+
+@pytest.mark.parametrize(
+    "lines", [["echo a | g", "spin"], ["spin | cat", "spin"], ["tick &", "spin"]]
+)
+def test_ctrl_c_stops_python_code_after_a_stage_in_a_thread(
+    tmp_path: Path, lines: list[str]
+) -> None:
+    """A stage's thread installs its own SIGINT handler: it must not stay, else ^C
+    no longer stops the Python code of the main thread."""
+    state, env = _pty_env(tmp_path)
+    (Path(env["XDG_CONFIG_HOME"]) / "xoxo" / "rc.xo").write_text(SPIN)
+    pid, fd = spawn_on_a_pty(state, env)
+    try:
+        _drive(fd, [b"echo ready\r"])
+        _to_the_prompt(fd, 30)
+        for line in lines:
+            os.write(fd, line.encode() + b"\r")
+            if "spin" in line:
+                _read_for(fd, 2.0)  # it has started
+                _ctrl_c_to_the_prompt(fd)
+            else:
+                _to_the_prompt(fd, 30)
     finally:
         with contextlib.suppress(ProcessLookupError, ChildProcessError):
             os.kill(pid, signal.SIGKILL)
