@@ -1,0 +1,73 @@
+docs/language/reference.md
+  s_c00d7fd8de6c11::t_cc6c2e2c66a1a8 584,608,713-723,731,738-740
+docs/technical/architecture.md
+  s_c00d7fd8de6c11::t_85782fa77e8691 82
+project/STATUS.md
+  s_c00d7fd8de6c11::t_7d5db0f3880fbf 3,9,12,14
+project/TASKS.md
+  s_c00d7fd8de6c11::t_ca4a5b04ea8ef5 86
+src/xoxo/compiler/bodies.py
+  s_c00d7fd8de6c11::t_55be1f87c68dff 35,370-374,378,382,390
+src/xoxo/compiler/lower.py
+  s_c00d7fd8de6c11::t_8a1d8d8b43b6ac 178
+src/xoxo/compiler/lower_u.py
+  s_c00d7fd8de6c11::t_b15c45a639dce8 577,579,595-600
+src/xoxo/compiler/variables.py
+  s_c00d7fd8de6c11::t_095acc3fd0607f 1-6,10,19-37,42-45,51-81
+src/xoxo/interpreter/startup.py
+  s_c00d7fd8de6c11::t_62a4dd8301c8a9 10,30,44-46
+src/xoxo/runtime/at_session.py
+  s_c00d7fd8de6c11::t_434b695851fc9d 17,31-33,35,37,41,46,50,55,58,61,152-155
+src/xoxo/runtime/backend.py
+  s_c00d7fd8de6c11::t_b239343e3574bf 101-113
+src/xoxo/runtime/expand.py
+  s_c00d7fd8de6c11::t_650f725e5b057c 10-11,105-108,205-207,372,375-378,388-389
+src/xoxo/runtime/ops.py
+  s_c00d7fd8de6c11::t_1fe539be499a19 49-52,74-75,77
+src/xoxo/runtime/session.py
+  s_c00d7fd8de6c11::t_da49008b3462d1 14,38-40,47
+src/xoxo/runtime/variables.py
+  s_c00d7fd8de6c11::t_9105421bea89cc 3-5,17,20,37,189-192,199-204,217-222,224-227,242-285,362-383
+src/xoxo/runtime/xonsh_backend.py
+  s_c00d7fd8de6c11::t_3f477bf6658da8 57,455-467
+src/xoxo/runtime/xonsh_env.py
+  s_c00d7fd8de6c11::t_6db97973ae459b 33,389-393,397,401,403-404,409,418-428,432,435-436,461-466,519-520,523-524
+tests/cases/variables.xo
+  s_c00d7fd8de6c11::t_8cb5079b135739 87,93-94,102,266-448
+tests/compiler/test_positions.py
+  s_c00d7fd8de6c11::t_0774cdd1c331f1 31-33
+tests/compiler/test_variables.py
+  s_c00d7fd8de6c11::t_3b5ed60208af16 1-2,9-10,38-67
+tests/e2e/test_scripts.py
+  s_c00d7fd8de6c11::t_d00d780d267a32 367-387
+tests/fakes.py
+  s_c00d7fd8de6c11::t_bf4a4d7695fd6d 253-261
+tests/interpreter/test_sources.py
+  s_c00d7fd8de6c11::t_fd1121a054a9da 31-32
+tests/interpreter/test_variables_perf.py
+  s_c00d7fd8de6c11::t_f5bbe7b7e32d6e 1-48
+tests/runtime/test_at_session.py
+  s_c00d7fd8de6c11::t_3970033c40f003 13,20-21
+tests/runtime/test_expand.py
+  s_c00d7fd8de6c11::t_b6e1011403ea8e 29-31,65-66
+tests/runtime/test_ops.py
+  s_c00d7fd8de6c11::t_f1237dd99e4963 442,447-453
+tests/runtime/test_variables.py
+  s_c00d7fd8de6c11::t_221cba4d441fdb 3,15,236-249
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1239c03f3102528839a7ab179434ece951ee4f92",
+  "prompts": {},
+  "sessions": {
+    "s_c00d7fd8de6c11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "45097a50-6ae9-4941-80d1-4ca581a91b26",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
