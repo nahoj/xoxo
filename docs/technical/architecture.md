@@ -111,6 +111,7 @@ Signals: SIGINT is at its default action until the session exists (a lost ^C bef
 **State owners** (a new mutable thing says where it lives and who changes it):
 
 - The typed environment is `XSH.env` (through `backend.env`); the cwd is the process's, with `$PWD` synced by `Backend.sync_pwd` (before each prompt, by `cd` and the directory-stack builtins, and by `Ops` when a word or Python code reads `$PWD`; decision 143); the directory stack is Xonsh's `DIRSTACK`.
+- `os.environ`, the C library's locale and time zone follow the shell's own process variables (`syntax/shell_names.py`): `runtime/process_variables.py`, under its lock, at each write to the environment's store.
 - The user namespace is `Session.namespace` (also `XSH.ctx`); the job table is Xonsh's; a pending `exit` is `XSH.exit`, read by `take_exit`.
 - Inputs compiled by `compile_xoxo` are in `linecache` and the compiler's registry; history is the REPL's `FileHistory` (decision 5; atuin is the PO's choice, through Xonsh's events).
 - Settings are `xoxo.config.config`, read once from the rc file before the first prompt.

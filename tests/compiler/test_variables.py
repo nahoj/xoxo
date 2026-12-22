@@ -1,10 +1,12 @@
-"""``compiler.variables``: a `$NAME` of a local is the name, and what follows a `del`
-of a global."""
+"""``compiler.variables``: a `$NAME` of a local is the name, what follows a `del` of a
+global, and the shell and process names."""
 
 import ast
+import warnings
 
 import pytest
 
+from xoxo.compiler import check, compile_xoxo
 from xoxo.compiler.variables import rewrite_variables
 from xoxo.interpreter.dump import dump
 from xoxo.syntax import SourceFile
@@ -33,7 +35,7 @@ ROWS = [
 @pytest.mark.parametrize(("source", "expected"), ROWS, ids=[row[0] for row in ROWS])
 def test_del(source: str, expected: str) -> None:
     tree = ast.parse(source)
-    rewrite_variables(tree)
+    rewrite_variables(tree, SourceFile("<t>", source))
     assert ast.unparse(tree) == ast.unparse(ast.parse(expected))
 
 
@@ -65,3 +67,117 @@ def test_env_of_a_local(body: str, expected: str) -> None:
     assert [ast.unparse(s) for s in function.body] == [
         ast.unparse(s) for s in ast.parse(expected).body
     ]
+
+
+# A shell or process name that is no local of a function; `O` stands for `__xoxo__`.
+SHELL_NAMES = [
+    ("PATH = 'a'", "O.env['PATH'] = 'a'"),
+    ("@ print(HOME, LC_ALL, LC)", "O.check(print(O.env['HOME'], O.env['LC_ALL'], LC))"),
+    ("PATH += ['a']", "O.env['PATH'] += ['a']"),
+    ("del LANG, x", "del O.env['LANG']\ndel x\nO.unset('x')"),
+    ("@ TZ: str = 'a'", "O.env['TZ']: str = 'a'"),
+    ("@ a, *PWD = b", "a, *O.env['PWD'] = b"),
+    ("def f():\n    global LANG\n    LANG = 'C'", "global LANG\nO.env['LANG'] = 'C'"),
+    ("def f(HOME):\n    HOME = 'a'", "HOME = 'a'"),
+    ("def f():\n    @ print(HOME)", "O.check(print(O.env['HOME']))"),
+    ("class C:\n    HOME = 'a'", "HOME = 'a'"),
+]
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"), SHELL_NAMES, ids=[r[0] for r in SHELL_NAMES]
+)
+def test_shell_names(source: str, expected: str) -> None:
+    lowered = dump(SourceFile("<t>", source), "python").replace("__xoxo__", "O")
+    statements = ast.parse(lowered).body
+    if source.startswith(("def", "class")):
+        definition = statements[0]
+        assert isinstance(definition, ast.FunctionDef | ast.ClassDef)
+        statements = definition.body
+    # `unparse` writes an annotated subscript as it was built
+    assert "\n".join(map(ast.unparse, statements)) == "\n".join(
+        map(ast.unparse, ast.parse(expected).body)
+    )
+
+
+BINDINGS = [
+    ("for PATH in a: pass", "PATH", "for"),
+    ("for x, (y, *PATH) in a: pass", "PATH", "for"),
+    ("import PATH", "PATH", "import"),
+    ("import os as TZ", "TZ", "import"),
+    ("from os import sep as LANG", "LANG", "import"),
+    ("def HOME(): pass", "HOME", "def"),
+    ("class LC_ALL: pass", "LC_ALL", "class"),
+    ("with a() as PWD: pass", "PWD", "with"),
+    ("try: pass\nexcept Exception as CDPATH: pass", "CDPATH", "except"),
+    ("if (OLDPWD := 1): pass", "OLDPWD", ":="),
+    ("@ x = [PATH := y for y in a]", "PATH", ":="),
+    ("match a:\n    case PATH: pass", "PATH", "match"),
+    ("match a:\n    case [*PATH]: pass", "PATH", "match"),
+    ("match a:\n    case {**PATH}: pass", "PATH", "match"),
+    ("type PATH = int", "PATH", "type"),
+    ("def f():\n    global PATH\n    for PATH in a: pass", "PATH", "for"),
+    ("$ (\n    for PATH in a: pass\n)", "PATH", "for"),
+]
+
+
+@pytest.mark.parametrize(
+    ("source", "name", "word"), BINDINGS, ids=[r[0] for r in BINDINGS]
+)
+def test_a_shell_name_is_only_assigned(source: str, name: str, word: str) -> None:
+    error = check(SourceFile("<t>", source))
+    assert error is not None
+    assert error.diagnostic.message == f"`{name}` cannot be bound by `{word}`"
+    assert error.diagnostic.hint == f"`{name} = …`"
+
+
+BOUND_LOCALLY = [
+    "def f():\n    for PATH in a: pass",
+    "def f():\n    import os as TZ",
+    "class C:\n    def HOME(self): pass",
+    "@ x = [PATH for PATH in a]",
+    "def f(PATH): pass",
+    "x = lambda HOME: HOME",
+]
+
+
+@pytest.mark.filterwarnings("ignore:.*is a plain local here:SyntaxWarning")
+@pytest.mark.parametrize("source", BOUND_LOCALLY)
+def test_a_local_may_be_bound_any_way(source: str) -> None:
+    assert check(SourceFile("<t>", source)) is None
+
+
+# The source, then the line and name of each warning.
+WARNED = [
+    ("def f():\n    LC_ALL = 'C'\n    LC_ALL = 'D'", [(2, "LC_ALL")]),
+    (
+        "def f():\n    x, HOME = a\ndef g():\n    HOME += 'a'",
+        [(2, "HOME"), (4, "HOME")],
+    ),
+    ("def f():\n    for PATH in a: pass", [(2, "PATH")]),
+    ("def f():\n    $ true && {\n        PATH = 'a'\n    }", [(3, "PATH")]),
+    ("def f(HOME):\n    HOME = 'a'", []),
+    ("def f():\n    global HOME\n    HOME = 'a'", []),
+    ("HOME = 'a'", []),
+    ("class C:\n    HOME = 'a'", []),
+    ("$ (\n    HOME = 'a'\n)", []),
+    ("def f():\n    $HOME = 'a'", []),
+]
+
+
+@pytest.mark.parametrize(("source", "expected"), WARNED, ids=[r[0] for r in WARNED])
+def test_a_plain_local_of_a_shell_name_warns(
+    source: str, expected: list[tuple[int, str]]
+) -> None:
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        compile_xoxo(SourceFile("<t>", source), interactive=False)
+    assert [(w.lineno, str(w.message)) for w in caught] == [
+        (
+            line,
+            f"`{name}` is a plain local here: commands do not see it\n"
+            f"hint: `local -x {name} = …`",
+        )
+        for line, name in expected
+    ]
+    assert all(w.category is SyntaxWarning and w.filename == "<t>" for w in caught)

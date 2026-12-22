@@ -46,8 +46,10 @@ from typing import Any
 
 from xonsh.environ import Env, EnvPath, InternalEnvironDict, VarPattern
 
+import xoxo.runtime.process_variables as process
 import xoxo.runtime.variables as variables
 from xoxo.runtime.types import ExpansionError
+from xoxo.syntax.shell_names import is_process_name
 
 __all__ = ["bind", "check_texts", "detyped_value", "install", "text_of"]
 
@@ -293,10 +295,58 @@ _BOUND: _Bound | None = None
 
 
 def bind(env: Env, session: variables.Variables | None) -> None:
-    """The globals of ``session`` that are variables are part of ``env``: one
-    environment and one session at a time, the ones bound last. None unbinds."""
+    """The globals of ``session`` that are variables are part of ``env``, and a write
+    of a process variable to ``env``'s store reaches the process: one environment and
+    one session at a time, the ones bound last. None unbinds."""
     global _BOUND
-    _BOUND = None if session is None else _Bound(env, session)
+    if session is None:
+        _BOUND = None
+        return
+    _leave_locale_alone(env)
+    _BOUND = _Bound(env, session)
+
+
+def _is_text(value: object) -> bool:
+    return isinstance(value, str)
+
+
+def _leave_locale_alone(env: Env) -> None:
+    """xonsh's converter of an `LC_…` variable calls ``setlocale``, also for a value
+    that is a thread's or a layer's: these are plain strings instead, and ``_store``
+    does what the shell's own value needs."""
+    for name, var in list(env._vars.items()):
+        if isinstance(name, str) and name.startswith("LC_"):
+            env._vars[name] = var._replace(validate=_is_text, convert=str, detype=str)
+
+
+def _of_the_process(data: InternalEnvironDict, key: object) -> Env | None:
+    """The environment of the process, when ``key`` of ``data`` is a process variable
+    of its own store."""
+    bound = _BOUND
+    if bound is None or bound.data is not data:
+        return None
+    return bound.env if isinstance(key, str) and is_process_name(key) else None
+
+
+def _store(data: InternalEnvironDict, key: str, value: object) -> None:
+    """A write to the store: the shell's own value, which the process follows."""
+    env = _of_the_process(data, key)
+    if env is None:
+        data._global[key] = value
+        return
+    with process.LOCK:  # the store and the process keep the same value
+        data._global[key] = value
+        process.apply(key, _text(env, key, value))
+
+
+def _unstore(data: InternalEnvironDict, key: str) -> None:
+    """``del`` of ``_store``: ``KeyError`` when the store does not have ``key``."""
+    if _of_the_process(data, key) is None:
+        del data._global[key]
+        return
+    with process.LOCK:
+        del data._global[key]
+        process.apply(key, None)
 
 
 def _live(data: InternalEnvironDict) -> Mapping[str, object]:
@@ -347,7 +397,7 @@ def _setitem(self: InternalEnvironDict, key: str, value: object) -> None:
     elif not variables.write(key, value):
         session = _session_of(self)
         if session is None or not session.assign(key, value):
-            self._global[key] = value
+            _store(self, key, value)
 
 
 def _delitem(self: InternalEnvironDict, key: str) -> None:
@@ -359,7 +409,7 @@ def _delitem(self: InternalEnvironDict, key: str) -> None:
         if session is not None and session.remove(key):
             self._global.pop(key, None)  # a flagged global may not be there
         else:
-            del self._global[key]
+            _unstore(self, key)
 
 
 def _pop(self: InternalEnvironDict, key: str, *default: object) -> object:
@@ -377,7 +427,11 @@ def _pop(self: InternalEnvironDict, key: str, *default: object) -> object:
     if session is not None and session.remove(key):
         self._global.pop(key, None)
         return value
-    return self._global.pop(key, *default)
+    if key not in self._global:
+        return self._global.pop(key, *default)
+    value = self._global[key]
+    _unstore(self, key)
+    return value
 
 
 # --- what children get -----------------------------------------------------------

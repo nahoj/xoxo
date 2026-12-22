@@ -36,6 +36,7 @@ class Scope:
     bound: set[str] = field(default_factory=set)
     declared_global: set[str] = field(default_factory=set)
     declared_nonlocal: set[str] = field(default_factory=set)
+    parameters: set[str] = field(default_factory=set)
 
 
 class Scopes:
@@ -78,6 +79,22 @@ class Scopes:
             sees_class = sees_class and outer.kind == "type"
             outer = outer.parent
         return "global"
+
+    def binder(self, scope: Scope, name: str) -> Scope:
+        """The scope that ``name``, used in ``scope``, is a name of: ``scope`` itself,
+        a function around it, or the module."""
+        match self.kind(scope, name):
+            case "local":
+                return scope
+            case "global":
+                return self.scopes[0]
+        name = _mangle(name, scope.private)
+        outer = scope.parent
+        while outer is not None and (
+            outer.kind == "class" or name not in outer.bound - outer.declared_nonlocal
+        ):
+            outer = outer.parent
+        return outer or self.scopes[0]
 
 
 def analyse(tree: ast.Module) -> Scopes:
@@ -189,8 +206,7 @@ class _Analysis:
         self.visit(node.returns, around)
         inner = self.open(node, "function", around)
         for parameter in parameters:
-            self.of[id(parameter)] = inner
-            _bind(inner, parameter.arg)
+            self._parameter(parameter, inner)
         for stmt in node.body:
             self.visit(stmt, inner)
 
@@ -198,9 +214,13 @@ class _Analysis:
         self._defaults(node.args, scope)
         inner = self.open(node, "lambda", scope)
         for parameter in _parameters(node.args):
-            self.of[id(parameter)] = inner
-            _bind(inner, parameter.arg)
+            self._parameter(parameter, inner)
         self.visit(node.body, inner)
+
+    def _parameter(self, parameter: ast.arg, scope: Scope) -> None:
+        self.of[id(parameter)] = scope
+        _bind(scope, parameter.arg)
+        _bind(scope, parameter.arg, scope.parameters)
 
     def _defaults(self, arguments: ast.arguments, scope: Scope) -> None:
         for default in [*arguments.defaults, *arguments.kw_defaults]:

@@ -23,7 +23,7 @@ def dump(src: SourceFile, stage: Stage) -> str:
     if stage == "ast":
         return sexpr(module)
     tree = lower_module(module, src, interactive=False)
-    rewrite_variables(tree)
+    rewrite_variables(tree, src)
     return ast.unparse(tree)
 
 

@@ -12,6 +12,9 @@ environment's own store, which this module never writes: ``write``, ``remove``,
 
 A subshell's layer starts with a copy of everything below it and hides those layers:
 nothing done in the subshell reaches their cells.
+
+The shell and process variables (``syntax.shell_names``) have no global: the
+environment alone holds them.
 """
 
 import builtins
@@ -29,6 +32,8 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from types import CellType
 from typing import Any, Final, Protocol
+
+from xoxo.syntax.shell_names import is_shell_name
 
 __all__ = [
     "DELETED",
@@ -207,9 +212,10 @@ _MISSING: Final = object()
 
 
 def _private(name: object) -> bool:
-    """A name that is never an environment variable: bash and zsh put `_` in the
-    environment of every command, so `for _ in …` would export it."""
-    if not isinstance(name, str) or name == "_":
+    """A name whose global is never an environment variable: a shell or process name,
+    which has no global, a dunder name, and `_` (bash and zsh put it in the environment
+    of every command, so `for _ in …` would export it)."""
+    if not isinstance(name, str) or name == "_" or is_shell_name(name):
         return True
     return name.startswith("__") and name.endswith("__")
 
@@ -244,7 +250,7 @@ class Variables(MutableMapping[str, object]):
         is not exported and that nothing above the globals hides."""
         if not isinstance(name, str) or name not in self.namespace:
             return False
-        if STORE_ONLY.get() or self._is_exported(name):
+        if STORE_ONLY.get() or self._is_exported(name) or is_shell_name(name):
             return False
         try:
             lookup(name)

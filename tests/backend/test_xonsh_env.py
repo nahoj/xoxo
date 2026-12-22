@@ -1,8 +1,10 @@
 """``xonsh_env``: the pattern lookup gives xonsh's answer for every key (T25.2), and
 xoxo's layers are part of the environment (decision 207)."""
 
+import locale
 import os
 import threading
+import time
 from collections.abc import Iterator
 from contextvars import copy_context
 from pathlib import Path
@@ -13,11 +15,11 @@ import pytest
 from xonsh.built_ins import XSH
 from xonsh.environ import Env, VarPattern
 
-import xoxo.runtime.xonsh_env  # noqa: F401  (the patch)
 from tests.syntax.test_scanner_perf import p99_ms
 from xoxo.runtime.types import Command, Redirect
-from xoxo.runtime.variables import Layer, pushed
+from xoxo.runtime.variables import Layer, Variables, pushed
 from xoxo.runtime.xonsh_backend import XonshBackend
+from xoxo.runtime.xonsh_env import bind  # and the patch
 
 KEYS = [
     "PATH",
@@ -334,3 +336,77 @@ def test_detyping_with_an_export_costs_little_while_the_copy_is_there(
     env.detype()
     with pushed(_layer(XOXO_LAYERED="export")):
         assert p99_ms(env.detype) <= 1.0
+
+
+@pytest.fixture
+def bound(env: Env, xonsh_session: XonshBackend) -> Iterator[Env]:
+    """``env`` bound to a session, as in the shell."""
+    xonsh_session.bind_variables(Variables({}, xonsh_session))
+    yield env
+    bind(env, None)
+
+
+@pytest.mark.parametrize("how", ["swap", "layer"])
+def test_a_value_that_is_not_the_shells_own_leaves_the_process_alone(
+    bound: Env, how: str
+) -> None:
+    """xonsh's converter of an `LC_…` variable calls ``setlocale``: not ours."""
+    env = bound
+    before = locale.setlocale(locale.LC_NUMERIC), os.environ.get("LC_NUMERIC")
+    other = "C" if before[0] != "C" else "C.UTF-8"
+    scope = (
+        env.swap(LC_NUMERIC=other)
+        if how == "swap"
+        else pushed(_layer(subshell=True, LC_NUMERIC="old"))
+    )
+    with scope:
+        env["LC_NUMERIC"] = other
+        assert env["LC_NUMERIC"] == other
+        assert env.detype()["LC_NUMERIC"] == other
+        now = locale.setlocale(locale.LC_NUMERIC), os.environ.get("LC_NUMERIC")
+        assert now == before
+
+
+@pytest.fixture
+def process_state() -> Iterator[None]:
+    """The process's time zone and locale, put back afterwards."""
+    before = dict(os.environ)
+    saved = locale.setlocale(locale.LC_ALL)
+    yield
+    os.environ.clear()
+    os.environ.update(before)
+    locale.setlocale(locale.LC_ALL, saved)
+    time.tzset()
+
+
+@pytest.mark.parametrize("how", ["del", "pop"])
+def test_the_shells_own_process_variable_reaches_the_process(
+    bound: Env, process_state: None, how: str
+) -> None:
+    env = bound
+    store = env._d._global
+    saved = store.get("TZ")
+    try:
+        env["TZ"] = "Asia/Tokyo"
+        assert os.environ["TZ"] == "Asia/Tokyo" and time.tzname[0] == "JST"
+        if how == "del":
+            del env["TZ"]
+        else:
+            env.pop("TZ")
+        assert "TZ" not in os.environ and "TZ" not in env
+    finally:
+        if saved is not None:
+            env["TZ"] = saved
+
+
+def test_a_locale_that_cannot_be_set_warns_and_stays(
+    bound: Env, process_state: None, capsys: pytest.CaptureFixture[str]
+) -> None:
+    env = bound
+    try:
+        env["LC_ALL"] = "xx"
+        assert env["LC_ALL"] == "xx" and os.environ["LC_ALL"] == "xx"
+        warned = "xoxo: warning: LC_ALL: cannot change locale (xx)\n"
+        assert capsys.readouterr().err == warned
+    finally:
+        del env["LC_ALL"]

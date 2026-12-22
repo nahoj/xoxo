@@ -129,7 +129,7 @@ def _compile(module: Module, src: SourceFile, *, interactive: bool) -> CodeType:
         tree = lower_module(module, src, interactive=interactive, reset=True)
     except XoxoSyntaxError as error:
         raise explain(error) from None
-    rewrite_variables(tree)
+    rewrite_variables(tree, src)
     ast.fix_missing_locations(tree)
     try:
         return compile(tree, src.name, "exec")

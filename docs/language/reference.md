@@ -739,7 +739,14 @@ A command receives each variable as text:
   - in a word that reads it, `$x: a list has no text form here`; `@(x)` gives the value as it is;
   - when a command starts, whether or not the command uses it, for a variable that commands receive: `$x: a list has no text form; a command cannot receive it`
 
-A global that is a path variable takes Xonsh's type once the environment is read: after `PATH = "/bin"`, `PATH` is soon a list, and `$PATH.append(…)` changes it.
+A global that is a path variable takes Xonsh's type once the environment is read: after `XDG_DATA_DIRS = "/a"`, `XDG_DATA_DIRS` is soon a list, and `$XDG_DATA_DIRS.append(…)` changes it.
+
+Some names have no Python global. Assigning one acts at once:
+
+- **Shell variables**, `PATH`, `PWD`, `OLDPWD`, `CDPATH` and `HOME`, decide what the shell does.
+- **Process variables**, `LANG`, `TZ` and every `LC_…`, decide what the process does: setting one also sets `os.environ` and the locale or time zone of the C library. A locale that cannot be set is a warning, and the value stays. `NAME=v cmd` and `@.env.swap` are for commands only: the process does not change.
+
+At the top level, in a subshell's body and after `global`, `PATH = "/bin"` is `$PATH = "/bin"`, typed as Xonsh types it (`$PATH.append(…)` works), and `del PATH` unsets the variable. They are only assigned: binding one with `for`, `import`, `def`, `with`, etc. is a compile error. In a function such a name is a plain local, which commands do not see: assigning it there raises a `SyntaxWarning`.
 
 ### The session object `@.`
 

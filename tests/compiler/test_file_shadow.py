@@ -272,6 +272,7 @@ def test_changed(old: str, new: str, expected: tuple[int, int, int]) -> None:
 SOURCES = sorted({*ALL, *(case.text for case in all_cases())})
 
 
+@pytest.mark.filterwarnings("ignore:.*is a plain local here:SyntaxWarning")  # a row
 @pytest.mark.parametrize("src", SOURCES)
 def test_shadow_is_python_and_round_trips(src: str) -> None:
     source = SourceFile("t", src)

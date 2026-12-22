@@ -446,3 +446,119 @@ f()
 echo $x
 #> 1
 #> 2
+
+# Shell and process variables: no global, the environment's at once
+
+PATH = "/nowhere"
+ls
+#? 127
+
+PATH = ["/bin", "/usr/bin"]
+ls -d /
+printenv PATH
+#> /
+#> /bin:/usr/bin
+
+PATH = "/usr/bin"
+PATH += ["/x"]
+printenv PATH
+#> /usr/bin:/x
+
+# a target inside a tuple, too
+@ a, PATH = 1, "/usr/bin"
+printenv PATH
+@ print(a, "PATH" in globals())
+#> /usr/bin
+#> 1 False
+
+TZ = "Asia/Tokyo"
+@ import os, time
+@ print(time.tzname[0], os.environ["TZ"])
+date +%Z
+del TZ
+@ print("TZ" in os.environ)
+#> JST Asia/Tokyo
+#> JST
+#> False
+
+def f():
+    global LANG
+    LANG = "C"
+f()
+@ import os
+@ print(LANG, os.environ["LANG"])
+printenv LANG
+#> C C
+#> C
+
+LC_ALL = "C"
+@ import locale
+@ print(locale.setlocale(locale.LC_COLLATE))
+#> C
+
+# a locale that cannot be set: a warning, and the value stays
+LC_ALL = "xx"
+printenv LC_ALL
+#> xx
+
+HOME = "/x"
+echo ~ $HOME
+@ print(HOME, $HOME)
+#> /x /x
+#> /x /x
+
+HOME = "/x"
+class C:
+    HOME = HOME + "/y"
+@ print(C.HOME, HOME)
+#> /x/y /x
+
+# in a function it is a plain local, which commands do not see
+HOME = "/x"
+def f():
+    HOME = "/local"
+    $ echo $HOME
+    $ printenv HOME
+f()
+#> /local
+#> /x
+
+HOME = "/x"
+def f(HOME): $ echo $HOME
+f("/given")
+printenv HOME
+#> /given
+#> /x
+
+# a subshell's body has its shell's
+PATH = "/usr/bin:/bin"
+$ ( PATH = "/nowhere"; @ print($PATH[0], PATH[0]) )
+printenv PATH
+#> /nowhere /nowhere
+#> /usr/bin:/bin
+
+# …also for a function defined in it
+PATH = "/usr/bin:/bin"
+$ (
+    PATH = "/usr/bin"
+    def f():
+        nonlocal PATH
+        PATH = "/bin"
+    f()
+    printenv PATH
+)
+printenv PATH
+#> /bin
+#> /usr/bin:/bin
+
+# `{ … }` writes the shell's
+true && { PATH = "/usr/bin"; }
+printenv PATH
+#> /usr/bin
+
+# what a subshell did to the process is undone
+LANG = "C"
+$ ( LANG = "POSIX" )
+@ import os
+@ print(os.environ["LANG"])
+#> C

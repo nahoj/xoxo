@@ -4,7 +4,7 @@ This file is the home of the rules: the tables below are the rules, the text her
 why. ``tools/test.py`` runs it first.
 
 - Layers, from the bottom: ``syntax`` (stdlib only), ``compiler`` (``syntax``),
-  ``runtime`` (stdlib only), ``completion`` (``syntax``, ``runtime.types``,
+  ``runtime`` (stdlib, and the word lists of ``syntax.shell_names``), ``completion`` (``syntax``, ``runtime.types``,
   ``runtime.at_session``, ``runtime.ancestor_path``, ``config``), ``interpreter`` (all of those, never ``repl``),
   ``repl``, ``cli``. ``lsp`` sits beside ``repl``: it never imports ``interpreter``,
   ``repl``, the rest of ``runtime``, xonsh or prompt_toolkit, and nothing imports it.
@@ -63,12 +63,17 @@ INTERNAL: dict[str, tuple[str, ...]] = {
         "xoxo.runtime.jobs",
         "xoxo.runtime.xonsh_jobtable",
     ),
-    "xoxo.runtime.xonsh_env": ("xoxo.runtime.types", "xoxo.runtime.variables"),
+    "xoxo.runtime.xonsh_env": (
+        "xoxo.runtime.process_variables",
+        "xoxo.runtime.types",
+        "xoxo.runtime.variables",
+        "xoxo.syntax.shell_names",
+    ),
     "xoxo.runtime.xonsh_jobtable": (),
     "xoxo.runtime.xonsh_shell": (),
     "xoxo.syntax": ("xoxo.syntax",),
     "xoxo.compiler": ("xoxo.compiler", "xoxo.syntax"),
-    "xoxo.runtime": ("xoxo.runtime",),
+    "xoxo.runtime": ("xoxo.runtime", "xoxo.syntax.shell_names"),
     "xoxo.completion": (
         "xoxo.completion",
         "xoxo.syntax",

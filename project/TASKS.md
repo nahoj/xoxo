@@ -98,7 +98,7 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
 - **Perf**: in `-m perf`, a loop that reads one global and one builtin, against the same loop under plain Python. Measured on 2026-12-21: 1.3× with the mapping alone (1.45× on 3.13). The budget is written in T58, with the guard.
 - **Done**: the rows pass. One session.
 
-### [ ] T57 Shell and process variables
+### [x] T57 Shell and process variables
 
 - **Concern**: §5. `PATH = "/bin"` must change command lookup at once, and `LANG = "C"` the process.
 - **Do**:

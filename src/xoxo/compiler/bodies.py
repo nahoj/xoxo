@@ -117,6 +117,8 @@ class _Lifting:
         ast.copy_location(node, thunk)
         statements, scope, form = _body_of(thunk)
         record = _Function(node, thunk, scope == "subshell", form, holder)
+        if record.subshell:  # its body has a shell of its own (`compiler.variables`)
+            node.xoxo_subshell = True  # type: ignore[attr-defined]
         self.functions.append(record)
         node.body = self.suite(statements, node)
         self.refuse_leaving(node.body, record)
@@ -349,6 +351,8 @@ def _bind(holder: ast.AST, names: list[str]) -> None:
     `if False: name = None`, after its docstring."""
     assert isinstance(holder, _DEFS)
     targets: list[ast.expr] = [ast.Name(n, ast.Store()) for n in names]
+    for target in targets:  # no assignment of the user's (`compiler.variables`)
+        target.xoxo_declaration = True  # type: ignore[attr-defined]
     assign = ast.Assign(targets, ast.Constant(None))
     binding = ast.copy_location(
         ast.If(ast.Constant(False), [ast.copy_location(assign, holder)], []), holder
@@ -375,15 +379,7 @@ def _reads_from_outside(
             continue
         scope: Scope | None = scopes.scope_of(child)
         assert scope is not None
-        kind = scopes.kind(scope, name)
-        if kind == "free":
-            scope = scope.parent
-            while scope is not None and (
-                scope.kind == "class" or name not in scope.bound
-            ):
-                scope = scope.parent
-        elif kind == "global":
-            scope = None
+        scope = scopes.binder(scope, name)
         while scope is not None and scope is not own:
             scope = scope.parent
         if scope is None:
