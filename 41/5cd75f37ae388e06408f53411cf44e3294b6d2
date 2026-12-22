@@ -1,0 +1,67 @@
+docs/config.md
+  s_c00d7fd8de6c11::t_89fcb536aed9b6 58,66-67
+docs/interactive.md
+  s_c00d7fd8de6c11::t_7f520968f50e9d 173,179
+docs/language/reference.md
+  s_c00d7fd8de6c11::t_c660defa641c48 744
+docs/xoxo-lsp.md
+  s_c00d7fd8de6c11::t_e4fcc293d48988 19-20
+project/STATUS.md
+  s_c00d7fd8de6c11::t_79b69471b50a5b 3,7
+project/TASKS.md
+  s_c00d7fd8de6c11::t_77b7e9a43b9df9 198
+src/xoxo/compiler/__init__.py
+  s_c00d7fd8de6c11::t_e7b70168b0cbf6 3,5,15,66,71-73,76-84,86,89,95-106,109-110,115,117-121,123-124,156-159,161,164-167
+src/xoxo/compiler/scopes.py
+  s_c00d7fd8de6c11::t_cf09ff4a7031ac 5-8,12-13,17-18,32-34,107-141
+src/xoxo/compiler/unresolved.py
+  s_c00d7fd8de6c11::t_cd5aca2a33ef57 1-52
+src/xoxo/data/rc.xo
+  s_c00d7fd8de6c11::t_03d2dc3f81f0da 104
+src/xoxo/lsp/diagnostics.py
+  s_c00d7fd8de6c11::t_5a301d8fd2951c 17,19,65-66,71-72,78,85-87,102-104,138-139,146,151,196,199-200
+src/xoxo/lsp/documents.py
+  s_c00d7fd8de6c11::t_2d7f341fae6a2f 3,11,27-28,39-40,72-78,105-119
+src/xoxo/lsp/server.py
+  s_c00d7fd8de6c11::t_5ef8c2ab8089d5 44,62-64,67,85-89,151-152,160-161,221,223-225,263-265
+src/xoxo/lsp/sources.py
+  s_c00d7fd8de6c11::t_7c797e6b441249 18-26
+src/xoxo/lsp/tokens.py
+  s_c00d7fd8de6c11::t_ce87598ede34dd 37,56-68
+src/xoxo/repl/lexer.py
+  s_c00d7fd8de6c11::t_7f2ceae9b7da75 8-9,21,44-45,57-60,64,103-135,140-142,148-149,153-154,184-190,202-206,215
+src/xoxo/repl/loop.py
+  s_c00d7fd8de6c11::t_c7256809cdaa53 3,163,194-199,223-238
+src/xoxo/syntax/bound_names.py
+  s_c00d7fd8de6c11::t_e8109fc678e4d6 1-102
+tests/compiler/test_scopes.py
+  s_c00d7fd8de6c11::t_80e69034dc6e3a 17,19-20,132-188
+tests/e2e/test_lsp.py
+  s_c00d7fd8de6c11::t_0a1ad566412dca 17,872-942
+tests/lsp/test_diagnostics.py
+  s_c00d7fd8de6c11::t_2ab79e1ddeee2c 6,20,22,408-474
+tests/lsp/test_sources.py
+  s_c00d7fd8de6c11::t_242b2c8bcf5174 10-16,72-84
+tests/lsp/test_tokens.py
+  s_c00d7fd8de6c11::t_8aadbd6e80f878 6,9,136-153
+tests/repl/test_lexer.py
+  s_c00d7fd8de6c11::t_a1d7a84fc9def3 181-182,272-369
+tests/repl/test_lexer_perf.py
+  s_c00d7fd8de6c11::t_c9d0f71294dd78 50-63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "415cd75f37ae388e06408f53411cf44e3294b6d2",
+  "prompts": {},
+  "sessions": {
+    "s_c00d7fd8de6c11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "45097a50-6ae9-4941-80d1-4ca581a91b26",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
