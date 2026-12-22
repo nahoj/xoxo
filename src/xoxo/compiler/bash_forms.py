@@ -1,10 +1,11 @@
 """What a bash user types out of habit: one message and one hint.
 
 ``explain`` runs on an error path only, after parsing or lowering raised: it reads the
-source line that holds the error and, when that line has the shape of a bash form,
-returns an error at the same span with the form's message and hint. It also reads the
-next non-blank line (bash's `do`/`then` on its own line) and the lines above (a `case`
-whose pattern line holds the error). Anything else comes back unchanged, so a line
+source line that holds the error and, when a statement of it (also one inside a body,
+`( … )` etc.) has the shape of a bash form, returns an error at the same span with the
+form's message and hint. It also reads the next non-blank line (bash's `do`/`then` on
+its own line) and the lines above (a `case` whose pattern line holds the error, and the
+brackets still open). Anything else comes back unchanged, so a line
 that is not a bash form keeps its report. It never changes what compiles. Standard
 library and ``syntax`` only.
 """
@@ -12,6 +13,7 @@ library and ``syntax`` only.
 import ast
 import re
 from collections.abc import Callable, Iterator
+from typing import NamedTuple
 
 from xoxo.syntax import Diagnostic, SourceFile, Span, XoxoSyntaxError
 from xoxo.syntax.keywords import HEADER_KEYWORDS, STATEMENT_KEYWORDS
@@ -44,7 +46,7 @@ def explain(error: XoxoSyntaxError) -> XoxoSyntaxError:
     line_start = span.start - col
     found = (
         _anchored(line, col)
-        or _statement(line, col, _next_line(src, line_no))
+        or _statement(src, line_no, col)
         or _case_pattern_line(src, line_no)
     )
     if found is None:
@@ -74,11 +76,18 @@ def _command_in_block(
 
 
 def _statement_start_line(src: SourceFile, line_no: int) -> bool:
-    """The line begins a statement: no bracket is open before it (outside quotes and
-    comments) and the previous line does not end with a backslash."""
-    before = "\n".join(src.line_text(n) for n in range(1, line_no))
+    """The line begins a statement: no bracket is open before it and the previous line
+    does not end with a backslash."""
+    before = src.line_text(line_no - 1) if line_no > 1 else ""
     if before.rstrip(" \t").endswith("\\"):
         return False
+    return _open_brackets(src, line_no) == 0
+
+
+def _open_brackets(src: SourceFile, line_no: int) -> int:
+    """How many brackets are open before line ``line_no``, outside quotes and
+    comments."""
+    before = "\n".join(src.line_text(n) for n in range(1, line_no))
     quote = ""
     depth = 0
     i = 0
@@ -102,7 +111,7 @@ def _statement_start_line(src: SourceFile, line_no: int) -> bool:
         elif char in _CLOSE:
             depth = max(depth - 1, 0)
         i += 1
-    return depth == 0
+    return depth
 
 
 def _command_starts(line: str, col: int) -> list[int]:
@@ -179,6 +188,94 @@ def _starts(line: str, col: int) -> list[int]:
                 after += 1
             starts.append(after)
     return [s for s in reversed(starts) if s <= col]
+
+
+class _Bracket(NamedTuple):
+    """An open bracket of a line: where it is, its closer, and where the statements of
+    the body it opens start (None: it opens no body)."""
+
+    opener: int
+    closer: str
+    starts: list[int] | None
+
+
+def _opens_body(line: str, i: int, outer: _Bracket | None) -> bool:
+    """Whether the bracket at ``line[i]`` opens a body: `$(`, `<(`, `![`, `${ ` etc.,
+    or `(` and `{ ` where a command may start."""
+    char, previous, following = line[i], line[i - 1 : i], line[i + 1 : i + 2]
+    if char == "{" and following not in ("", " ", "\t"):
+        return False
+    if previous and previous in {"(": "$<!", "[": "$!", "{": "$"}[char]:
+        return True
+    before = line[:i].rstrip()
+    if char == "[":
+        return False
+    if before.endswith(("(", "{")):
+        return outer is not None and outer.starts is not None
+    return not before or before.endswith((";", "|", "&", "!", ":"))
+
+
+def _bodies(line: str) -> tuple[list[tuple[int, int, list[int]]], list[int]]:
+    """The bodies opened on ``line``, as (opener, closer or the line's end, statement
+    starts), and where the line closes brackets that it did not open."""
+    bodies: list[tuple[int, int, list[int]]] = []
+    strays: list[int] = []
+    stack: list[_Bracket] = []
+    quote = ""
+    i = 0
+    while i < len(line):
+        char = line[i]
+        if quote:
+            if char == "\\" and quote == '"':
+                i += 1
+            elif char == quote:
+                quote = ""
+        elif char in "'\"":
+            quote = char
+        elif char == "\\":
+            i += 1
+        elif char in _OPEN:
+            body = _opens_body(line, i, stack[-1] if stack else None)
+            starts = [_word_at(line, i + 1)] if body else None
+            stack.append(_Bracket(i, _CLOSE[_OPEN.index(char)], starts))
+        elif char in _CLOSE:
+            if not stack:
+                strays.append(i)
+            elif stack[-1].closer == char:  # else a `case` pattern's `)`, say
+                opened = stack.pop()
+                if opened.starts is not None:
+                    bodies.append((opened.opener, i, opened.starts))
+        elif char == ";" and stack and stack[-1].starts is not None:
+            stack[-1].starts.append(_word_at(line, i + 1))
+        i += 1
+    bodies += [(b.opener, len(line), b.starts) for b in stack if b.starts is not None]
+    return bodies, strays
+
+
+def _word_at(line: str, i: int) -> int:
+    """The first non-blank at or after ``i``."""
+    return len(line) - len(line[i:].lstrip())
+
+
+def _spans(src: SourceFile, line_no: int, col: int) -> list[tuple[int, int]]:
+    """(start, end) of the statements of line ``line_no`` that may hold ``col``, latest
+    first: those of the line itself (``_starts``) and those of the bodies open at
+    ``col``, which end at the body's closer. So do the line's own when a body opened
+    above closes on it."""
+    line = src.line_text(line_no)
+    bodies, strays = _bodies(line)
+    if strays and not _open_brackets(src, line_no):
+        strays = []
+    found: dict[int, int] = {}
+    for start in _starts(line, col):
+        # not a `case`, whose patterns have a `)`
+        cut = not line.startswith("case ", start)
+        closers = (c for c in strays if cut and c >= start)
+        found[start] = next(closers, len(line))
+    for opener, closer, starts in bodies:
+        if opener < col <= closer:
+            found.update((start, closer) for start in starts if start <= col)
+    return sorted(found.items(), reverse=True)
 
 
 def _split_at(text: str, keyword: str) -> tuple[str, str] | None:
@@ -259,10 +356,13 @@ def _anchored(line: str, col: int) -> Found | None:
     return None
 
 
-def _statement(line: str, col: int, next_line: str) -> Found | None:
-    for start in _starts(line, col):
+def _statement(src: SourceFile, line_no: int, col: int) -> Found | None:
+    line, next_line = src.line_text(line_no), _next_line(src, line_no)
+    for start, end in _spans(src, line_no, col):
+        # what a body's closer ends goes on on no other line
+        after = next_line if end == len(line) else ""
         for recogniser in _STATEMENT_FORMS:
-            found = recogniser(line, start, next_line)
+            found = recogniser(line[:end].rstrip(), start, after)
             if found:
                 return found
     return None

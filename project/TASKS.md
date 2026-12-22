@@ -163,7 +163,7 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
   - What: `$FOO = [1, 2]` then `echo $FOO` says "`$FOO` is not set", which is false. And `def EDITOR(): …` then `true` hints `@(EDITOR)`, which has nothing to do with `true`.
   - Where: `detyped_value` (`runtime/xonsh_env.py`) raises `text_of`'s error; `interpreter/sources.py` `env_str` makes it None for completion, and the other callers of `env_str` are checked. In a word the hint stays `@(FOO)`, or `@($FOO)` when the session has no global `FOO` (`@(FOO)` is a `NameError` there). From `check_texts` it is: `del $FOO`, or another name for the value.
   - Proof: rows in `variables.xo`: `echo $FOO`, `echo "${FOO:-d}"`, the hint in both cases and when a command starts, each hint tried; a completion row where such a variable is in the word.
-- [ ] R4 The hints for bash forms work inside a body
+- [x] R4 The hints for bash forms work inside a body
   - What: `( type ls )`, `$(type -p ls)`, `( for f in a b; do echo $f; done )`, `( if true; then echo a; fi )`, `( while true; do …; done )` say only "invalid syntax" (before T53: "command not found", with a hint for `type`). At the top level each has its message and hint.
   - Where: `compiler/bash_forms.py`: `_starts` also gives the statement starts inside the bodies that are open at the error, and what a recogniser reads ends at the body's closer (the error of `( type ls )` is at the `)`). For `type`, no other change of words.
   - Proof: rows in `test_bash_forms.py`: each form above in `( … )`, `{ … }` and `$(…)`, on one line and on lines of its own; a Python error in a body that is no bash form keeps its message.

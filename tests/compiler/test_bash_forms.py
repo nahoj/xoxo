@@ -148,6 +148,61 @@ def test_spans_are_the_bash_word() -> None:
     assert report("echo `date`")[2] == "`"
 
 
+# A form inside a body gets the same report, on one line or on lines of its own.
+IN_A_BODY = [
+    ("type ls", TYPE, "`which ls` says what a name runs"),
+    ("type -p ls", TYPE, "`which ls` says what a name runs"),
+    ("for f in a b; do echo $f; done", FOR, "for f in …: $ echo @(f)"),
+    ("if true; then echo a; fi", IF, "if $ true: …"),
+    ("while true; do echo a; done", WHILE, "while $ true: …"),
+]
+BODIES = ["( {} )", "{{ {} }}", "$({})", "(\n  {}\n)", "{{\n  {}\n}}", "$(\n  {}\n)"]
+
+
+@pytest.mark.parametrize("body", BODIES)
+@pytest.mark.parametrize(("text", "message", "hint"), IN_A_BODY)
+def test_bash_form_in_a_body(body: str, text: str, message: str, hint: str) -> None:
+    assert report(body.format(text))[:2] == (message, hint)
+
+
+BODY_ROWS = [
+    ("x = $(type -p ls)", TYPE, "`which ls` says what a name runs"),
+    ("echo a | ( echo b; type ls ) > f", TYPE, "`which ls` says what a name runs"),
+    ("( (type ls) )", TYPE, "`which ls` says what a name runs"),
+    ("( for f in *\ndo\n  echo $f\ndone )", FOR, "for f in …: $ …"),
+    ("(\n  for f in *\n  do\n    echo $f\n  done\n)", FOR, "for f in …: $ …"),
+    ("{\n  if [ -f x ]\n  then\n    echo y\n  fi\n}", IF, "if $ test -f x: …"),
+    ("( g() { echo hi; } )", FUNCTION, "def g(): $ echo hi"),
+    (
+        "{\n  case $x in a) echo a;; esac\n}",
+        CASE,
+        '`match x:` then `case "a": …` on the next lines',
+    ),
+]
+
+
+@pytest.mark.parametrize(("text", "message", "hint"), BODY_ROWS)
+def test_bash_form_in_a_body_as_written(text: str, message: str, hint: str) -> None:
+    assert report(text)[:2] == (message, hint)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "( x = foo bar )",
+        "{ print(a b) }",
+        "( x = 1; y = foo bar )",
+        "( print(type ls) )",  # a Python bracket opens no body
+        "x = [(type ls) b c]",
+        "( d = {type ls} )",
+    ],
+)
+def test_a_python_error_in_a_body_keeps_its_report(text: str) -> None:
+    message, hint, _ = report(text)
+    assert message.startswith("invalid syntax")
+    assert hint is None
+
+
 # Inputs that keep their old report, or compile.
 NEAR_MISSES_COMPILE = [
     "x = 1; if x: $ echo then",
