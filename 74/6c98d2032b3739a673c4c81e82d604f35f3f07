@@ -1,0 +1,16 @@
+project/TASKS.md
+  h_37cf0ca79efab3 36-40,57-64
+project/backlog/agent-proposed.md
+  h_37cf0ca79efab3 5,17,26,36-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "746c98d2032b3739a673c4c81e82d604f35f3f07",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
