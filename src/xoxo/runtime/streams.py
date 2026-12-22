@@ -140,7 +140,8 @@ def destination(redirects: Sequence[Redirect]) -> Iterator[None]:
     In a function alias that runs in xonsh's thread (``THREADED``) they are not, the
     process's being shared with the pipeline: the thread's own map (``Threaded.fds``)
     changes instead, the files are opened on new descriptors, closed on the way out,
-    and ``Threaded.point`` makes ``sys.stdout`` and ``sys.stderr`` follow.
+    and ``Threaded.point`` makes ``sys.stdin``, ``sys.stdout`` and ``sys.stderr``
+    follow.
     """
     if redirects and (threaded := THREADED.get()) is not None:
         with _in_thread(threaded, redirects):
@@ -182,7 +183,7 @@ def _in_thread(threaded: Threaded, redirects: Sequence[Redirect]) -> Iterator[No
                 opened.append(n)
                 fds[redirect.fd] = n
         token = THREADED.set(replace(threaded, fds=fds))
-        for fd in (1, 2):
+        for fd in (0, 1, 2):
             if fds.get(fd, fd) != threaded.fds.get(fd, fd):
                 undos.append(threaded.point(fd, fds.get(fd, fd)))
         yield

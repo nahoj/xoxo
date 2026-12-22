@@ -253,3 +253,60 @@ alias a="( x = 1; echo )"
 
 x = "a" |> ![it = 2; true]
 #? 1
+
+# `sys.stdin` of a stage is the pipe
+
+seq 3 | { import sys; for l in sys.stdin: print(l) }
+#> 1
+#>
+#> 2
+#>
+#> 3
+#>
+
+seq 3 | { x = input(); y = input("? "); print(x, y) }
+#> ? 1 2
+
+seq 3 | ( import sys; print(sys.stdin.read().split()) )
+#> ['1', '2', '3']
+
+import sys
+seq 3 | { for l in sys.stdin: print(int(l) * 2) } | { print(sys.stdin.read().split()) }
+#> ['2', '4', '6']
+
+# a redirection inside the stage is followed, and undone
+import sys
+echo a > f
+seq 3 | { { for l in sys.stdin: print("file", l, end="") } < f; for l in sys.stdin: print("pipe", l, end="") }
+#> file a
+#> pipe 1
+#> pipe 2
+#> pipe 3
+
+# a function alias, as a stage or called in one
+import sys
+def f():
+    print(sys.stdin.read().split())
+aliases["f"] = f
+echo a > g
+seq 3 | f
+seq 3 | { f }
+seq 3 | { f < g }
+f < g | cat
+#> ['1', '2', '3']
+#> ['1', '2', '3']
+#> ['a']
+#> ['a']
+
+# outside a stage it is the process's own stream again
+import sys
+own = sys.stdin
+seq 1 | { print(sys.stdin is own, sys.stdin.isatty(), sys.stdin.fileno() == 0) }
+@ print(sys.stdin is own)
+#> False False False
+#> True
+
+seq 3 | { x = 1; cat }
+#> 1
+#> 2
+#> 3

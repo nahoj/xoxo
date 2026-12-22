@@ -198,7 +198,7 @@ Options: reimplementing `[[` (a second copy of bash's rules, never quite the sam
 
 ## 176. A destination per thread in a threaded function alias
 
-Inside a function alias that runs in Xonsh's thread (decision 137), a form that swaps descriptors 0–2 changes the thread's descriptors only: the commands it starts get them as `/dev/fd/N` redirections, and `sys.stdout`/`sys.stderr` follow through Xonsh's per-thread dispatchers. `sys.stdin` and the terminal stay the process's.
+Inside a function alias that runs in Xonsh's thread (decision 137), a form that swaps descriptors 0–2 changes the thread's descriptors only: the commands it starts get them as `/dev/fd/N` redirections, and `sys.stdin`, `sys.stdout` and `sys.stderr` follow through per-thread dispatchers (Xonsh's for the outputs, xoxo's for the input). The terminal stays the process's.
 
 Options: an error with a hint (the first build); the process-wide swap (races with the pipeline).
 

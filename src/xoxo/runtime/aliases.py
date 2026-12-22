@@ -44,8 +44,9 @@ RUNNING: ContextVar[frozenset[str]] = ContextVar(
 class Threaded:
     """A function alias that runs in xonsh's thread: its ``name``, and ``fds``, the
     descriptors that stand for 0, 1 and 2 in this thread (an fd absent is the
-    process's own). ``point(fd, n)`` makes this thread's ``sys.stdout`` (fd 1) or
-    ``sys.stderr`` (fd 2) write to descriptor ``n``, and returns the undo."""
+    process's own). ``point(fd, n)`` makes this thread's ``sys.stdin`` (fd 0),
+    ``sys.stdout`` (fd 1) or ``sys.stderr`` (fd 2) use descriptor ``n``, and returns
+    the undo."""
 
     name: str
     fds: Mapping[int, int]

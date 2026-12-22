@@ -102,6 +102,63 @@ def keep_foreign_texts() -> None:
     foreign_shells.parse_aliases = _parse_aliases
 
 
+class _ThreadStdin:
+    """``sys.stdin`` while a thread has a standard input of its own (a stage, or a
+    redirection inside one), as xonsh's dispatchers are ``sys.stdout``: that thread's
+    stream for it, the process's own for any other. It takes the place of the
+    process's stream when the first stream is registered and gives it back with the
+    last one."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._streams: dict[int, Any] = {}  # by thread ident
+        self._process: Any = None
+
+    def own(self) -> Any:
+        """The stream of the calling thread."""
+        return self._streams.get(threading.get_ident(), self._process)
+
+    def register(self, stream: Any) -> Callable[[], None]:
+        """Make ``stream`` the calling thread's standard input. Gives the undo."""
+        ident = threading.get_ident()
+        with self._lock:
+            if not self._streams and sys.stdin is not self:
+                self._process = sys.stdin
+                sys.stdin = self
+            previous = self._streams.get(ident)
+            self._streams[ident] = stream
+
+        def undo() -> None:
+            with self._lock:
+                if previous is None:
+                    del self._streams[ident]
+                else:
+                    self._streams[ident] = previous
+                if not self._streams and sys.stdin is self:
+                    sys.stdin = self._process
+
+        return undo
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.own(), name)
+
+    # What Python looks up on the type, not through ``__getattr__``.
+    def __iter__(self) -> Any:
+        return iter(self.own())
+
+    def __next__(self) -> Any:
+        return next(self.own())
+
+    def __enter__(self) -> Any:
+        return self.own().__enter__()
+
+    def __exit__(self, *exc: Any) -> Any:
+        return self.own().__exit__(*exc)
+
+
+_STDIN = _ThreadStdin()
+
+
 def _from_xonsh(name: str, alias: TextAlias) -> Callable[..., Any]:
     """What xonsh runs when its own code reaches a text alias (a `.xsh` file sourced
     with `source-xonsh` that runs `ll`): it cannot run it yet, and says so."""
@@ -124,13 +181,8 @@ def _caller(
     func = alias.func if isinstance(alias, FuncAlias) else alias
 
     def call(args: Sequence[str], stdin_redirected: bool) -> int:
-        # In a function alias's thread, fd 0 may be a file that a group redirected:
-        # `sys.stdin` stays the process's there (xonsh has no stdin dispatcher).
-        threaded = THREADED.get()
-        mapped = threaded.fds.get(0) if threaded is not None else None
-        stdin = sys.stdin
-        if stdin_redirected and mapped is not None:
-            stdin = open(mapped, closefd=False)  # noqa: SIM115 (closed below)
+        # the thread's own stream, which the function may hand to another thread
+        stdin = _STDIN.own() if sys.stdin is _STDIN else sys.stdin
         try:
             returned = run_alias_by_params(
                 func,
@@ -150,9 +202,6 @@ def _caller(
             # (xonsh's proxies do the same; `exit` does not raise, it sets XSH.exit)
             code = leaving.code
             return code if isinstance(code, int) else int(bool(code))
-        finally:
-            if stdin is not sys.stdin:
-                stdin.close()
         status: int = parse_proxy_return(returned, sys.stdout, sys.stderr)
         return status
 
@@ -181,17 +230,26 @@ def _stage_fds(stdin: Any, stdout: Any, stderr: Any) -> dict[int, int]:
 
 
 def _point(fd: int, n: int) -> Callable[[], None]:
-    """``Threaded.point``: this thread's ``sys.stdout`` (fd 1) or ``sys.stderr`` (fd 2)
-    through xonsh's dispatcher, writing to descriptor ``n``. Gives the undo."""
-    dispatcher = proxies.STDOUT_DISPATCHER if fd == 1 else proxies.STDERR_DISPATCHER
-    ident = threading.get_ident()
-    previous = dispatcher.registry.get(ident)
+    """``Threaded.point``: this thread's ``sys.stdin`` (fd 0), ``sys.stdout`` (fd 1)
+    or ``sys.stderr`` (fd 2) through its dispatcher, on descriptor ``n``. Gives the
+    undo."""
     env = XSH.env
     stream = io.TextIOWrapper(
-        open(n, "wb", closefd=False),  # noqa: SIM115 (``undo`` closes it)
+        open(n, "rb" if fd == 0 else "wb", closefd=False),  # noqa: SIM115 (``undo``)
         encoding=env.get("XONSH_ENCODING"),
         errors=env.get("XONSH_ENCODING_ERRORS"),
     )
+    if fd == 0:
+        unregister = _STDIN.register(stream)
+
+        def undo_input() -> None:
+            unregister()
+            stream.close()
+
+        return undo_input
+    dispatcher = proxies.STDOUT_DISPATCHER if fd == 1 else proxies.STDERR_DISPATCHER
+    ident = threading.get_ident()
+    previous = dispatcher.registry.get(ident)
     dispatcher.register(stream)
 
     def undo() -> None:
@@ -235,6 +293,7 @@ class _Guarded(FuncAlias):  # type: ignore[misc]
         # name inside it is no alias (as on the main thread).
         token = RUNNING.set(RUNNING.get() | {self.name})
         fds = _stage_fds(stdin, stdout, stderr)
+        unregister = _STDIN.register(stdin) if 0 in fds else None
         threaded = THREADED.set(Threaded(self.name, fds, _point))
         order = 0 if getattr(spec, "background", False) else self._order
         try:
@@ -264,6 +323,8 @@ class _Guarded(FuncAlias):  # type: ignore[misc]
         finally:
             THREADED.reset(threaded)
             RUNNING.reset(token)
+            if unregister is not None:
+                unregister()
 
 
 class XoxoAliases(Aliases):  # type: ignore[misc]

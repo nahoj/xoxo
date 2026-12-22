@@ -436,7 +436,7 @@ A group `( L )` and `$(L)` run as a **subshell**, without a fork: the working di
 
 `((` followed by `))` is an error where a command starts, as `$((` is: bash reads `((i++))` and `(( n > 3 ))` as arithmetic, which is written `@(n + 1)` here. The rule is bash's: it applies when the group that opens right after the first `(` ends right before the last `)`, so `((cd d && ls))` is an error too, while `((a || b) && c)`, `((a); (b))` and `( (cd d) )` are groups in a group. A parenthesis in quotes does not count.
 
-A group in a pipeline (`( a; b ) | c`, `a | { b; c }`, `a |& ( b )`) runs as a function alias does in one (Aliases): in a thread of the shell, with the stage's streams, as a subshell, `{ L }` too (bash runs every stage in one): a `cd` inside is seen by the commands started while it runs and undone when it ends, and `exit` inside ends the stage. Its status is that of its last list, at its place in `pipestatus`. Its lists but the last are checked as a group's (as the statement that holds the pipeline is: not in `![…]`, `&&` operands, …), and a failing one ends the stage; the last one only sets the status. A group cannot be run in the background (`( a ) | b &`, `!( … )`): an error.
+A group in a pipeline (`( a; b ) | c`, `a | { b; c }`, `a |& ( b )`) runs as a function alias does in one (Aliases): in a thread of the shell, with the stage's streams (`sys.stdin` and `input()` read its input), as a subshell, `{ L }` too (bash runs every stage in one): a `cd` inside is seen by the commands started while it runs and undone when it ends, and `exit` inside ends the stage. Its status is that of its last list, at its place in `pipestatus`. Its lists but the last are checked as a group's (as the statement that holds the pipeline is: not in `![…]`, `&&` operands, …), and a failing one ends the stage; the last one only sets the status. A group cannot be run in the background (`( a ) | b &`, `!( … )`): an error.
 
 ```xoxo
 (echo a; echo b) | tr a-z A-Z        # A, B
@@ -552,7 +552,7 @@ A function alias (`aliases["f"] = f`, `@aliases.register("f")`) follows Xonsh's 
 
 When the command is the whole pipeline (`f a`, `f > log`, `$(f)`, `![f |-o]`, `x |$ f`), `f` is called in the current context like a group. Its `print`, its commands and the programs they start have the destination and the terminal. `stdout` and `stderr` are `sys.stdout` and `sys.stderr`, `stdin` is `sys.stdin` when the command's stdin is redirected (else `None`), `spec` and `stack` are `None`, and an exception propagates as from a call.
 
-As a stage of a pipeline, in `!(…)` or with `&`, it runs in Xonsh's thread with the stage's streams as `stdin`/`stdout`/`stderr`. The commands it runs read and write the stage's streams. Captures and redirected groups inside it apply to it only; its Python code reads the process's `sys.stdin`. An exception is reported and gives status 1.
+As a stage of a pipeline, in `!(…)` or with `&`, it runs in Xonsh's thread with the stage's streams as `stdin`/`stdout`/`stderr`. The commands it runs read and write the stage's streams. Its Python code reads the stage's input too (`sys.stdin`, `input()`), when the stage has one (the first of a pipeline reads the process's). Captures and redirected groups inside it apply to it only. An exception is reported and gives status 1.
 
 ```xoxo
 def hello(args, stdin=None):
