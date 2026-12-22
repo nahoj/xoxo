@@ -37,13 +37,13 @@ def check_effect(stmt: ast.Expr, src: SourceFile, *, capture: bool = False) -> N
         return
     if capture:
         diagnostic = Diagnostic(
-            _span(stmt, src),
+            span_of(stmt, src),
             "the output of `$(…)` is not used",
             "run it with `$ cmd`, or keep it: `x = $(cmd)`",
         )
         raise XoxoSyntaxError(diagnostic, src)
     diagnostic = Diagnostic(
-        _span(stmt, src),
+        span_of(stmt, src),
         "an expression statement must be a call",
         COMMAND_HINT,
     )
@@ -58,7 +58,12 @@ def check_function_side(expr: ast.expr, src: SourceFile, where: str) -> None:
         for kind, name in _FORBIDDEN.items():
             if isinstance(node, kind):
                 message = f"`{name}` is not supported inside {where} yet"
-                raise XoxoSyntaxError(Diagnostic(_span(node, src), message), src)
+                raise XoxoSyntaxError(Diagnostic(span_of(node, src), message), src)
+
+
+def has_walrus(expr: ast.expr) -> bool:
+    """Whether ``expr`` has a `:=` outside its lambdas."""
+    return any(isinstance(n, ast.NamedExpr) for n in _walk_outside_lambdas(expr))
 
 
 def _walk_outside_lambdas(node: ast.AST) -> list[ast.AST]:
@@ -70,7 +75,7 @@ def _walk_outside_lambdas(node: ast.AST) -> list[ast.AST]:
     return found
 
 
-def _span(node: ast.AST, src: SourceFile) -> Span:
+def span_of(node: ast.AST, src: SourceFile) -> Span:
     """The source span of a node that carries source positions."""
     line, col = getattr(node, "lineno", 1), getattr(node, "col_offset", 0)
     end_line = getattr(node, "end_lineno", None) or line
@@ -90,6 +95,8 @@ def free_it(node: ast.AST, *, bound: bool = False) -> bool:
     if isinstance(node, ast.Name):
         return node.id == "it" and isinstance(node.ctx, ast.Load) and not bound
     if isinstance(node, ast.Lambda):
+        if (body := getattr(node, "xoxo_body", None)) is not None:  # ``bodies``
+            return any(free_it(stmt, bound=bound) for stmt in body)
         args = node.args
         names = [a.arg for a in (*args.posonlyargs, *args.args, *args.kwonlyargs)]
         names += [a.arg for a in (args.vararg, args.kwarg) if a is not None]

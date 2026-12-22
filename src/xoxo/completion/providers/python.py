@@ -65,7 +65,8 @@ _Found = Iterator[tuple[str, Kind, str]]  # (name, kind, meta)
 
 def _names(namespace: Mapping[str, object], hidden: frozenset[str]) -> _Found:
     for name, value in namespace.items():
-        yield name, "py", type_name(value)
+        if not name.startswith("__xoxo_b"):  # the compiler's functions of bodies
+            yield name, "py", type_name(value)
     for name, value in vars(builtins).items():
         if name not in hidden:
             yield name, "py", type_name(value)

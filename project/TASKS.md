@@ -116,7 +116,7 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
 - **Tests**: `tests/syntax/test_scanner_modes.py` and `test_parser.py`: each opener with an assignment, a call, a one-line `for`, a multi-line block, `;` after Python, a comment, a nested body, the wrong-column error. Existing lowering cases stay as they are, byte for byte. Rule-1, statement-start and scan-cache properties with seeds 1–6; `-m perf` (F1, F8).
 - **Done**: these pass; `xoxo --dump ast -c '( x = 2; echo a )'` shows an assignment and a list. The largest task here: one long session. If the frame change does not fit, stop and report.
 
-### [ ] T54 Python statements in groups and forms: meaning
+### [x] T54 Python statements in groups and forms: meaning
 
 - **Concern**: §6, the body as a nested function, or inline. Follows T53; decision 208.
 - **Rule**:

@@ -13,7 +13,7 @@ import os
 import pathlib
 import signal
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from functools import partial
 from typing import TYPE_CHECKING, Literal
 
@@ -385,15 +385,7 @@ def _group(
     subshell: bool,
 ) -> object:
     def run_group() -> object:
-        with TempFiles(session.temp) as files:
-            flat = list(
-                write_here_strings(tuple(r for g in redirects for r in g), files)
-            )
-            files.adopt(  # `{ L } < <(M)`: the files of the targets
-                t for r in flat if isinstance(r.target, Owning) for t in r.target.temps
-            )
-            if stdin is not NO_STDIN:
-                flat.insert(0, Redirect(0, "r", str(files.new(to_stdin_bytes(stdin)))))
+        with _redirections(session, redirects, stdin) as flat:
             return _in_context(session, thunks, flat, subshell=subshell)
 
     value = _capturing(session, run_group, capture)
@@ -401,6 +393,32 @@ def _group(
         value = value.inverted()
         session.last_result = value
     return value
+
+
+@contextlib.contextmanager
+def redirected(
+    session: "Session", redirects: Sequence[list[Redirect]]
+) -> Iterator[None]:
+    """What `{ L } > f` does with its redirections, around the statements of a
+    `{ … }` lowered inline."""
+    with _redirections(session, redirects, NO_STDIN) as flat, destination(flat):
+        yield
+
+
+@contextlib.contextmanager
+def _redirections(
+    session: "Session", redirects: Sequence[list[Redirect]], stdin: object
+) -> Iterator[list[Redirect]]:
+    """The redirections of a group as ``destination`` takes them, with the temp files
+    that they and a ``stdin`` value need, for the extent of the ``with``."""
+    with TempFiles(session.temp) as files:
+        flat = list(write_here_strings(tuple(r for g in redirects for r in g), files))
+        files.adopt(  # `{ L } < <(M)`: the files of the targets
+            t for r in flat if isinstance(r.target, Owning) for t in r.target.temps
+        )
+        if stdin is not NO_STDIN:
+            flat.insert(0, Redirect(0, "r", str(files.new(to_stdin_bytes(stdin)))))
+        yield flat
 
 
 def _capturing(session: "Session", thunk: Thunk, capture: Capture) -> object:

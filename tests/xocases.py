@@ -26,6 +26,7 @@ expectations and no text is the empty program.
 
 import ast
 import dataclasses
+import re
 from pathlib import Path
 
 import pytest
@@ -73,8 +74,17 @@ def run_expectations(stdout: str, status: int) -> str:
 
 
 def lowering_dump(module: ast.Module) -> str:
-    """``ast.dump`` of a lowering, with ``__xoxo__`` named ``O`` as in the case files."""
-    return ast.dump(module).replace("Name(id='__xoxo__'", "Name(id='O'")
+    """``ast.dump`` of a lowering, with ``__xoxo__`` named ``O`` as in the case files.
+
+    The functions of bodies are numbered from 0 in order of appearance: their real
+    numbers are unique in the process."""
+    dump = ast.dump(module).replace("Name(id='__xoxo__'", "Name(id='O'")
+    numbers: dict[str, str] = {}
+    return re.sub(
+        r"__xoxo_b\d+__",
+        lambda match: numbers.setdefault(match[0], f"__xoxo_b{len(numbers)}__"),
+        dump,
+    )
 
 
 class CaseFileError(Exception):

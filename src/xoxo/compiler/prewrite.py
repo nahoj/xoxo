@@ -64,11 +64,13 @@ PLACEHOLDER_RE = re.compile(r"__xh\d+__")  # the same names, to find them in tex
 
 @dataclass(frozen=True, slots=True)
 class Rewritten:
-    """The text to parse, the hole behind each placeholder, and the position map."""
+    """The text to parse, the hole behind each placeholder, and the position map;
+    ``called`` names the placeholders written as calls (``nested`` only)."""
 
     text: str
     holes: dict[str, Hole]
     posmap: PosMap
+    called: frozenset[str] = frozenset()
 
 
 def rewrite(
@@ -81,10 +83,18 @@ def rewrite(
     as its arguments: ``NAME(`` stands for the source up to the first region, `, ` for
     what lies between two, `)` for the rest. Every hole, the inner ones too, is in
     ``Rewritten.holes``. For a language server: the result is not what the lowering
-    parses."""
+    parses.
+
+    Python does not allow the statements of a body (of a group or a form) in a call.
+    A hole that holds some, and is all that its line has left, is written as its bare
+    placeholder followed by lines of its indentation: the body's statements, and the
+    other regions in parentheses, in source order. Where lines cannot be added (after
+    a header's colon, in a bracket, before more of an expression), its bodies are left
+    out."""
     writer = _Writer(names, nested)
     writer.region(region)
-    return Rewritten("".join(writer.parts), writer.holes, writer.posmap)
+    text = "".join(writer.parts)
+    return Rewritten(text, writer.holes, writer.posmap, frozenset(writer.called))
 
 
 class _Writer:
@@ -96,6 +106,8 @@ class _Writer:
         self.posmap = PosMap()
         self.holes: dict[str, Hole] = {}
         self.parts: list[str] = []
+        self.called: set[str] = set()
+        self.indent = ""  # of the lines of the body being written (``nested``)
 
     def region(self, region: PRegion) -> None:
         posmap, parts = self.posmap, self.parts
@@ -104,12 +116,12 @@ class _Writer:
             _emit(posmap, parts, "(", Span(region.span.start, region.span.start))
         previous: Pipe | None = None  # the piece before, when it is a `|>`
         hole_end: int | None = None  # where the piece before ends, when it is a hole
-        for piece in region.pieces:
+        for index, piece in enumerate(region.pieces):
             match piece:
                 case Text():
                     if hole_end is not None and _glued(piece.text):
                         _emit(posmap, parts, " ", Span(hole_end, hole_end))
-                    _text(posmap, parts, piece, after_pipe=previous is not None)
+                    self.text(piece, after_pipe=previous is not None)
                 case Pipe(op=op, span=span):
                     sentinel = abi.PIPE_SENTINELS[op]
                     tail = " " if op == "|$" else ""
@@ -123,23 +135,44 @@ class _Writer:
                 case Guard(span=span):
                     _emit(posmap, parts, f"{abi.PAREN}(", span)
                 case Nest(span=span, indent=indent):
-                    _emit(posmap, parts, "\n" + indent, span)
+                    _emit(posmap, parts, "\n" + self.indent + indent, span)
                 case Reindent(span=span, indent=indent):
                     _emit(posmap, parts, indent, span)
                 case Hole():
-                    self.hole(piece)
+                    lines = not wrapped and self._ends_line(region, index)
+                    self.hole(piece, lines=lines)
             previous = piece if isinstance(piece, Pipe) and piece.op == "|>" else None
             hole_end = piece.span.end if isinstance(piece, Hole) else None
         if wrapped:
             _emit(posmap, parts, ")", Span(region.span.end, region.span.end))
 
-    def hole(self, hole: Hole) -> None:
+    def text(self, piece: Text, *, after_pipe: bool) -> None:
+        if not self.indent:
+            _text(self.posmap, self.parts, piece, after_pipe=after_pipe)
+            return
+        start = piece.span.start
+        for line in piece.text.splitlines(keepends=True):
+            stretch = Text(Span(start, start + len(line)), line)
+            _text(self.posmap, self.parts, stretch, after_pipe=after_pipe)
+            after_pipe = False
+            start += len(line)
+            if line.endswith("\n"):
+                _emit(self.posmap, self.parts, self.indent, Span(start, start))
+
+    def hole(self, hole: Hole, *, lines: bool) -> None:
+        """``lines``: lines of their own can follow the placeholder."""
         name = PLACEHOLDER.format(next(self.names))
         self.holes[name] = hole
         inner = regions_in(hole.node) if self.nested else []
+        if inner and _holds_body(hole.node):
+            if lines:
+                self._statements(name, hole)
+                return
+            inner = [r for r in inner if not _is_or_holds_body(r)]
         if not inner:
             _emit(self.posmap, self.parts, name, hole.span)
             return
+        self.called.add(name)
         _emit(
             self.posmap,
             self.parts,
@@ -156,6 +189,73 @@ class _Writer:
                 )
             self.region(region)
         _emit(self.posmap, self.parts, ")", Span(inner[-1].span.end, hole.span.end))
+
+    def _ends_line(self, region: PRegion, index: int) -> bool:
+        """Whether nothing of the statement follows the hole ``region.pieces[index]``
+        and the line before it opens no bracket or block."""
+        if not self.nested:
+            return False
+        line = "".join(self.parts).rpartition("\n")[2]
+        brackets = sum(map(line.count, "([{")) - sum(map(line.count, ")]}"))
+        match region.pieces[index + 1 : index + 3]:
+            case []:
+                rest = ""
+            case [Text(text=text), *more]:
+                rest = text.lstrip(" \t")
+                if not rest and more:
+                    return False
+            case _:
+                return False
+        if rest and not rest.startswith(("\n", ";", "#")):
+            return False
+        closes = rest.startswith("\n") and rest.lstrip()[:1] in tuple(")]},.")
+        return ":" not in line and brackets == 0 and not closes
+
+    def _statements(self, name: str, hole: Hole) -> None:
+        """The hole as its placeholder and the lines of what it holds."""
+        line = "".join(self.parts).rpartition("\n")[2]
+        indent = line[: len(line) - len(line.lstrip(" \t"))]
+        units = list(_units(hole.node))
+        _emit(
+            self.posmap,
+            self.parts,
+            name,
+            Span(hole.span.start, units[0].span.start),
+        )
+        end = units[0].span.start
+        outer = self.indent
+        self.indent = indent
+        for unit in units:
+            _emit(self.posmap, self.parts, "\n" + indent, Span(end, unit.span.start))
+            self.region(unit)
+            end = unit.span.end
+        self.indent = outer
+        # a statement, so that a `;` or a clause may follow whatever the last line is
+        _emit(self.posmap, self.parts, f"\n{indent}0", Span(end, hole.span.end))
+
+
+def _is_or_holds_body(region: PRegion) -> bool:
+    """Whether the region is a body's, or a hole of it holds one."""
+    return region.kind == "module" or any(
+        isinstance(piece, Hole) and _holds_body(piece.node) for piece in region.pieces
+    )
+
+
+def _holds_body(node: object) -> bool:
+    """Whether ``node``, a hole's, holds the statements of a body."""
+    return any(_is_or_holds_body(region) for region in regions_in(node))
+
+
+def _units(node: object) -> Iterator[PRegion]:
+    """The regions under ``node`` in source order, those that hold a body replaced by
+    what their holes hold."""
+    for region in regions_in(node):
+        if region.kind == "module" or not _is_or_holds_body(region):
+            yield region
+            continue
+        for piece in region.pieces:
+            if isinstance(piece, Hole):
+                yield from _units(piece.node)
 
 
 def _text(posmap: PosMap, parts: list[str], piece: Text, *, after_pipe: bool) -> None:

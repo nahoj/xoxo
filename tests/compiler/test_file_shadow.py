@@ -96,6 +96,23 @@ ROWS = [
     ),
     ("s = $?", "s = __xh0__", bare("__xh0__", RESULT)),
     ("if a: for b in c: print(b)", "if a:\n      for b in c: print(b)", ""),
+    # the statements of a body are lines after the form's placeholder
+    (
+        "y = $(for i in r: echo @(i))\nz = 1",
+        "y = __xh0__\nfor i in r: __xh1__((__xh2__((i))))\n0\nz = 1",
+        bare("__xh0__", "str")
+        + call("__xh1__", RESULT)
+        + call("__xh2__", RESULT),
+    ),
+    (
+        "def f():\n    $ ( x = 1\n      x.real )\n",
+        "def f():\n    __xh0__\n    x = 1\n    __xh1__((__xh2__)) \n    0\n",
+        bare("__xh0__", RESULT)
+        + call("__xh1__", RESULT)
+        + bare("__xh2__", RESULT),
+    ),
+    # no line can follow a header's colon: the body is left out
+    ("if ![x = 1]: pass", "if __xh0__: pass", bare("__xh0__", RESULT)),
 ]  # fmt: skip
 
 

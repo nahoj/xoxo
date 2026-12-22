@@ -1,0 +1,255 @@
+# Python statements in groups and forms (docs/language/reference.md, "Subshells"). Format: tests/xocases.py.
+
+#: interactive
+
+# a subshell's assignments are its own
+
+( x = 2; echo @(x) )
+#=
+def __xoxo_b0__():
+    x = 2
+    return O.check(O.run([O.cmd(['echo', O.word(('value', x))])]))
+O.check(O.subshell(__xoxo_b0__))
+
+# a whole `{ … }` is inline
+
+{ x = 2; echo a }
+#=
+x = 2
+O.check(O.run([O.cmd(['echo', 'a'])]))
+
+{ x = 2 } > f
+#=
+with O.redirected([O.redir(1, '>', 'f')]):
+    x = 2
+    O.reset()
+
+# anywhere else it is a function, which declares what it assigns
+
+{ x = 2; true } && echo b
+#=
+def __xoxo_b0__():
+    global x
+    x = 2
+    return O.run([O.cmd(['true'])])
+O.block(__xoxo_b0__) and O.check(O.run([O.cmd(['echo', 'b'])]))
+
+def f():
+    x = 1
+    $ { x = 2; true } && echo b
+#=
+def f():
+    x = 1
+    def __xoxo_b0__():
+        nonlocal x
+        x = 2
+        return O.run([O.cmd(['true'])])
+    O.block(__xoxo_b0__) and O.check(O.run([O.cmd(['echo', 'b'])]))
+
+# what a comprehension binds is a parameter
+
+v = [![n = i; true] for i in z]
+#=
+def __xoxo_b0__(i):
+    global n
+    n = i
+    return O.run([O.cmd(['true'])])
+v = [O.result(lambda: __xoxo_b0__(i)) for i in z]
+
+# run rows
+
+( x = 2; echo @(x) )
+@ print("x" in globals())
+#> 2
+#> False
+
+x = 1
+( x = 2; echo @(x) )
+@ print(x)
+#> 2
+#> 1
+
+x = 1
+( x = x + 1 )
+#? 1
+
+{ x = 2; echo a }
+@ print(x)
+#> a
+#> 2
+
+{ x = 2; echo a } > f
+cat f
+@ print(x)
+#> a
+#> 2
+
+{ x = 2; true } && echo @(x)
+#> 2
+
+def f():
+    $ { x = 2; true } && echo @(x)
+    print(x)
+f()
+#> 2
+#> 2
+
+y = ${ n = 3; echo a }
+@ print(y, n)
+#> a 3
+
+y = $(for i in [1, 2]: echo @(i))
+@ print(repr(y))
+#> '1\n2'
+
+y = $(if False: echo no)
+@ print(repr(y), $?)
+#> '' <returncode=0>
+
+( x = 1 )
+@ print($?)
+#> <returncode=0>
+
+@ print([$(n = i; echo @(n)) for i in range(2)])
+@ print("n" in globals())
+#> ['0', '1']
+#> False
+
+# a body in a condition
+
+x = 0
+if x:
+    pass
+elif ![y = 2; true]:
+    $ echo @(y)
+#> 2
+
+n = 0
+while ![n += 1; test @(n) -lt 3]:
+    $ echo @(n)
+#> 1
+#> 2
+
+# inside a compound statement of a body, a command is checked
+
+(for i in "a": false) || echo x
+#? 1
+
+( x = 1; false ) || echo x
+#> x
+
+try:
+    $ ( x = 1; false )
+except Exception as e:
+    print(e)
+#> false: exit status 1
+
+# `return` and `yield` leave a whole `{ … }` only
+
+def f():
+    $ { return 5; true }
+@ print(f())
+#> 5
+
+def g():
+    $ { yield 1; true }
+@ print(list(g()))
+#> [1]
+
+def f():
+    for i in range(3):
+        $ { if i: break
+            true }
+    return i
+@ print(f())
+#> 1
+
+( return )
+#? 1
+
+def f():
+    ![ return 1 ]
+#? 1
+
+( yield 1 )
+#? 1
+
+# outer names
+
+def f():
+    x = 1
+    $ ( nonlocal x; x = 2; echo @(x) )
+    return x
+@ print(f())
+#> 2
+#> 2
+
+def f():
+    ![ q = 1 ]
+    return q
+q = 7
+@ print(f(), q)
+#> 1 7
+
+def f():
+    "a docstring stays first"
+    ![ q = 1 ]
+    print(q)
+@ print(f.__doc__)
+f()
+#> a docstring stays first
+#> 1
+
+class C:
+    a = ![c = 1]
+#? 1
+
+class C:
+    a = $(if True: echo a)
+    b = [$(echo $(if True: echo b)) for i in "x"]
+@ print(C.a, C.b)
+#> a ['b']
+
+# `:=`
+
+x = $(echo @(n := 1) @(n))
+@ print(x, "n" in globals())
+#> 1 1 False
+
+{ echo @(m := 2) }
+@ print(m)
+#> 2
+#> 2
+
+# pipes
+
+( x = 1; echo @(x) ) | cat
+#> 1
+
+{ x = 1; echo a } | tr a b
+@ print("x" in globals())
+#> b
+#> False
+
+a = "v"
+echo in |$ { b = a; cat; echo @(b) }
+#> in
+#> v
+
+# the shell's state
+
+( cd /; x = 1; pwd )
+sh -c 'test "$PWD" != / && echo back'
+#> /
+#> back
+
+# what the body needs to be
+
+$(x = 1; ls |> len)
+#? 1
+
+alias a="( x = 1; echo )"
+#? 1
+
+x = "a" |> ![it = 2; true]
+#? 1

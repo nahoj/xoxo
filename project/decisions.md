@@ -48,9 +48,9 @@ Why: PEP 701 lexing matches `ast.parse` on both versions.
 
 Why: the cwd is process-global and there is no fork.
 
-## 26. `await`, `yield`, `:=` in a function side or `$(…)`
+## 26. `await`, `yield` in a function side, a group or a form
 
-Compile error.
+Compile error, except in a `{ … }` that is a whole statement, which is part of the code around it (decision 208). `:=` is legal in a group or a form, where it binds by the form's rule, and still an error in a value pipe's function side.
 
 Why: lambdas would misbehave silently.
 
@@ -292,7 +292,7 @@ Options: `Env.swap(overlay=…)`, as the design note says: an overlay wins over 
 
 ## 208. Python statements in a group
 
-Every statement of a group's or form's body starts in U, also after a `;` that follows Python. A body that holds a Python statement is a nested function placed before the statement that holds the form (inline for a `{ … }` that is a whole statement); one of commands only stays a lambda per list.
+Every statement of a group's or form's body starts in U, also after a `;` that follows Python. A body that holds a Python statement or a `:=` is a nested function placed before the statement that holds the form (inline for a `{ … }` that is a whole statement); one of commands only stays a lambda per list.
 
 Options: after `;`, the mode of the statement before, as at the top level (`( x = 2; locale )` would be a Python error); one expression built with `:=` (no `for`, `with` or `try`). Why: lists in a group start in U already, and the design's examples read so.
 

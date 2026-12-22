@@ -82,7 +82,7 @@ A U statement is a list (see Expressions). `$ L` as a statement is the same as `
 
 ### Statements in groups and forms
 
-The body of `( … )`, `{ … }`, `$(…)`, `${ … }`, `<(…)`, `![…]` and `$[…]` is a sequence of statements separated by `;` or newlines. A body with a Python statement is read but does not run yet: "Python statements in a group: not implemented yet".
+The body of `( … )`, `{ … }`, `$(…)`, `${ … }`, `<(…)`, `![…]` and `$[…]` is a sequence of statements separated by `;` or newlines. What Python code binds in a body, the body's value and its checks: [Subshells](#subshells).
 
 Each one starts as a statement at the start of a line does, with U as the default mode for **every** one of them, also after a `;` that follows Python, after the colon of a header, and whatever the mode around the form:
 
@@ -221,6 +221,7 @@ element   := command | group
 group     := '(' body ')' redirect*
            | '{' body '}' redirect*
 body      := statement ( ( ';' | NEWLINE ) statement )*   # Statements in groups and forms
+form      := '$(' body ')' | '${ ' body '}' | '<(' body ')' | '![' body ']' | '$[' body ']'    # flags aside
 command   := env_assign* word ( word | redirect )*
 env_assign:= NAME '=' word
 p_stage   := a Python expression made of `|` (bitwise or) and tighter operators
@@ -426,7 +427,7 @@ j = !(pytest -x)          # j.wait().out and .err
 
 ### Subshells
 
-A group `( L )` and `$(L)` run as a **subshell**, without a fork: the working directory, the environment variables and the directory stack are saved before and restored after. `exit` inside a subshell leaves the subshell with that status. Python state is not isolated, except the globals that are environment variables ([Variables](#variables)): a P operand that mutates another object has a visible effect.
+A group `( L )` and `$(L)` run as a **subshell**, without a fork: the working directory, the environment variables and the directory stack are saved before and restored after. `exit` inside a subshell leaves the subshell with that status. Python objects are shared: a P operand that mutates one has a visible effect. A global that is an environment variable ([Variables](#variables)) is restored; what the Python statements of a body bind is below.
 
 ```xoxo
 (cd src && make)
@@ -448,6 +449,25 @@ A group `{ L }` outside a pipeline runs `L` in the **current context**, as bash'
 `${ L }` captures like `$(L)` but in the current context, as ksh93's and bash 5.3's `${ cmd; }`. It is told apart from `${NAME}` by the whitespace after `{`. It ends at the `}` that matches it, and the word around it goes on: `"${ pwd; }/x"`, `${ pwd}/x`, `${ ls }.splitlines()`. It takes no capture flags.
 
 A deferred command is a function: `def deploy(): $ make && git push`.
+
+#### Python statements in a body
+
+A body that has a Python statement, or a `:=`, is one piece of Python code. What it binds depends on the form:
+
+- **Subshell forms**: `( … )`, `$(…)`, `<(…)`, and any group that is a stage of a pipeline. The body is a nested function, so what it assigns is its own. It reads outer names as a function does; `nonlocal` and `global` reach outside. `x = 1; ( x = x + 1 )` raises `UnboundLocalError`.
+- **Current-scope forms**: `{ … }`, `${ … }`, `![…]`, `$[…]`. The names they assign belong to the scope around. A `{ … }` that is a whole statement (no `!`, `|`, `&&`, `||` or `|>` around it) is part of the code around it, so `return`, `yield` and `break` work in it. Elsewhere the body is a nested function that declares what it assigns `nonlocal` or `global`: it cannot assign a name bound by a comprehension or lambda around the form, nor, for now, assign in a class body.
+
+```xoxo
+( x = 2; echo @(x) )          # prints 2; `x` outside is unchanged
+{ n = 3; echo @(n) }          # `n` stays
+![ found = True; test -e @(path) ]
+```
+
+A body that ends in a list has that list's value, as a body of commands does. One that ends in a Python statement has the value `<returncode=0>`, which is also `$?`; a capture still holds what its commands wrote: `$(for i in "ab": echo @(i))` is `"a\nb"`.
+
+The lists at the body's own level are checked as said above. A command inside a compound statement of the body is always checked, as in a function: `(for i in "a": false) || echo x` raises, where bash prints `x`.
+
+`return` cannot leave a nested body (`exit N` ends a subshell with a status), and `await` and `yield` are not supported there. An alias cannot hold Python code.
 
 ### Conditional expressions
 
@@ -849,7 +869,7 @@ A failed `Result` raises `CommandError`, which carries it, where the code drops 
 
 - Not dropped, so nothing raises: a `Result` that is tested (`if`, `while`, `not`, an operand of `&&` or `||` but the last, `! p`) or used (assigned, passed, returned, stored, in a tuple: `![a], ![b]`). A failed `Result` is false, and `$?` holds it.
 - `$(L)`, `${ L }` and `@$(L)` always raise when their value is a failed `Result`; so does a failed pipeline left of `|>` or `|$`.
-- `$(…)`, `${ … }`, `![…]` and `$[…]` check every list but the last as a statement, whatever the form is used for: `$(echo a; false; echo b)` raises at `false`. The last list is dropped, tested or used as the form is. The lists of a group (`( … )`, `{ … }`) are checked as the statement that holds the group is: `(false; true)` raises, `(false; echo in) || echo x` prints `in`, as in bash.
+- `$(…)`, `${ … }`, `![…]` and `$[…]` check every list but the last as a statement, whatever the form is used for: `$(echo a; false; echo b)` raises at `false`. The last list is dropped, tested or used as the form is. The lists of a group (`( … )`, `{ … }`) are checked as the statement that holds the group is: `(false; true)` raises, `(false; echo in) || echo x` prints `in`, as in bash. In a body with Python statements these are the rules of the lists at its own level ([Subshells](#python-statements-in-a-body)).
 - The prompt raises as a script does, then catches the error at the top level: it prints nothing (`$?` holds the `Result`) and skips the rest of the input, so `false; echo hi` does not reach `echo`. A failure raised inside a function keeps its message.
 - A command that does not exist is a `Result` with status 127. An error in expanding a word is an exception.
 

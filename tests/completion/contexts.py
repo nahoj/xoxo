@@ -367,6 +367,14 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("35", f"n = $(git rev-list --count HEAD |> in{CURSOR}", names("in")),
     ("37", f"if $ git diff --quiet: pr{CURSOR}", names("pr")),
     ("39", f"for f in files: wc{CURSOR}", names("wc")),
+    # in a body with Python statements
+    ("5", f"( x = os.pa{CURSOR}", attr("os", prefix="pa")),
+    ("5", f"{{\n    for p in ps:\n        p.na{CURSOR}", attr("p", prefix="na")),
+    (
+        "34",
+        f"y = $(for s in a: echo @(s.up{CURSOR}",
+        expr("for s in a:\n    s.up", prefix="up", free=("a",)),
+    ),
     ("40", f"for f in files: $ wc -l @(f{CURSOR}", names("f")),
     ("42", f"make && @ noti{CURSOR}", names("noti")),
     ("43", f"if found && si{CURSOR}", nothing("`&&` is only valid in a Unix list")),

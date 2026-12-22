@@ -216,3 +216,15 @@ def test_only_xonshs_alias_module_is_plumbing_among_its_frames() -> None:
 
     assert _plumbing(xonsh.aliases.__file__)
     assert not _plumbing(xonsh.tools.__file__)  # a user calling xonsh's API keeps it
+
+
+def test_a_body_with_python_is_a_lambda_in_the_traceback(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    lines = errors(capsys, "![ x = 1\n  nope(x) ]")
+    assert lines[-4:-1] == [
+        '  File "<xoxo-1>", line 2, in <lambda>',
+        "    nope(x) ]",
+        "    ^^^^",
+    ]
+    assert lines[-1].startswith("NameError: name 'nope' is not defined")

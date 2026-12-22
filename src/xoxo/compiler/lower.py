@@ -16,6 +16,7 @@ import warnings
 from collections.abc import Iterator
 
 from xoxo.compiler import abi, pywarnings, vpipes
+from xoxo.compiler.bodies import lift_bodies
 from xoxo.compiler.checks import check_effect
 from xoxo.compiler.lower_u import ULowering, call
 from xoxo.compiler.posmap import PosMap, map_syntax_error, remap, source_line
@@ -50,8 +51,11 @@ def lower_module(
     statement of the module body that runs no command is followed by ``Ops.reset()``:
     `$?` is a success once a P statement ended (language reference, The Python side).
     """
-    tree = _Lowering(src, interactive=interactive, reset=reset).region(mod.body)
+    lowering = _Lowering(src, interactive=interactive, reset=reset)
+    tree = lowering.region(mod.body)
     assert isinstance(tree, ast.Module)
+    if lowering.u.has_bodies:
+        lift_bodies(tree, src)
     return tree
 
 
@@ -61,7 +65,7 @@ def lower_alias(
     """The module of a command or pipeline alias: it defines ``abi.ALIAS``, which takes
     the words of the command that names the alias and returns `(cmds, joins)`; they end
     the last command when ``append`` (else the text places them itself)."""
-    lowering = _Lowering(src, interactive=False)
+    lowering = _Lowering(src, interactive=False, alias=True)
     return _alias_module(lowering.u.alias_result(pipeline, append=append))
 
 
@@ -70,7 +74,8 @@ def lower_alias_list(
 ) -> ast.Module:
     """The module of an alias of several commands: ``abi.ALIAS`` runs the lists and
     returns the last ``Result``; ``target`` is the command that takes the words."""
-    return _alias_module(_Lowering(src, interactive=False).u.alias_block(lists, target))
+    lowering = _Lowering(src, interactive=False, alias=True)
+    return _alias_module(lowering.u.alias_block(lists, target))
 
 
 def _alias_module(value: ast.expr) -> ast.Module:
@@ -92,12 +97,17 @@ class _Lowering:
     its regions."""
 
     def __init__(
-        self, src: SourceFile, *, interactive: bool, reset: bool = False
+        self,
+        src: SourceFile,
+        *,
+        interactive: bool,
+        reset: bool = False,
+        alias: bool = False,
     ) -> None:
         self.src = src
         self.reset = reset
         self.interactive = interactive
-        self.u = ULowering(src, self.expression)
+        self.u = ULowering(src, self.expression, self.statements, alias=alias)
         self.names: Iterator[int] = itertools.count()
 
     def region(self, region: PRegion) -> ast.AST:
@@ -111,6 +121,18 @@ class _Lowering:
         tree = self.region(region)
         assert isinstance(tree, ast.Expression)
         return tree.body
+
+    def statements(
+        self, region: PRegion, leading: bool, last: bool
+    ) -> tuple[list[ast.stmt], UList | None]:
+        """The statements of a body's region, with its own lists checked as
+        ``leading`` and ``last`` say, and the list its last statement is, if it is
+        one. None of them is displayed."""
+        rewritten = rewrite(region, self.names)
+        tree = self._parse(rewritten, region)
+        tree = _Substitution(self, rewritten, body=(leading, last)).visit(tree)
+        assert isinstance(tree, ast.Module)
+        return tree.body, getattr(tree.body[-1], "xoxo_list", None)
 
     def _parse(self, rewritten: Rewritten, region: PRegion) -> ast.AST:
         generated = SourceFile("<rewritten>", rewritten.text)
@@ -221,16 +243,32 @@ def _checked(value: ast.expr) -> ast.expr:
 
 
 class _Substitution(ast.NodeTransformer):
-    """Replaces each placeholder name by its hole, and refuses any left elsewhere."""
+    """Replaces each placeholder name by its hole, and refuses any left elsewhere.
+    For the statements of a ``body``, says whether its own lists are checked: the
+    leading ones, the last one."""
 
-    def __init__(self, lowering: _Lowering, rewritten: Rewritten) -> None:
+    def __init__(
+        self,
+        lowering: _Lowering,
+        rewritten: Rewritten,
+        *,
+        body: tuple[bool, bool] | None = None,
+    ) -> None:
         self._lowering = lowering
         self._holes = rewritten.holes
+        self._body = body
+        self._checked: dict[int, bool] = {}  # the body's own statements
         self._top_level: set[int] = set()  # the statements outside def and class
         self._u_statements: set[int] = set()  # those that run commands: `$?` is theirs
         self._ends_in_u: dict[int, UPipeline] = {}  # chain -> the command it ends in
 
     def visit_Module(self, node: ast.Module) -> ast.AST:
+        if self._body is not None:
+            leading, last = self._body
+            self._checked = {id(stmt): leading for stmt in node.body}
+            self._checked[id(node.body[-1])] = last
+            self.generic_visit(node)
+            return node
         self._top_level = {id(stmt) for stmt in _outside_bodies(node.body)}
         self.generic_visit(node)
         if not self._lowering.reset:
@@ -259,7 +297,10 @@ class _Substitution(ast.NodeTransformer):
         if hole and isinstance(hole.node, UList) and hole.node.context == "stmt":
             ulist = hole.node
             shows_value = shown and _is_python_chain(ulist)
-            node.value = self._lowering.u.ulist(ulist, checked=not shows_value)
+            checked = self._checked.get(id(node), not shows_value)
+            node.value = self._lowering.u.ulist(ulist, checked=checked)
+            node.xoxo_list = ulist  # type: ignore[attr-defined]
+            node.xoxo_value = True  # type: ignore[attr-defined]
             if shows_value:  # `ls |> len` shows its value
                 value = call(abi.DISPLAY, [node.value], [])
                 node.value = ast.copy_location(value, node.value)

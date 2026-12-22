@@ -258,7 +258,7 @@ status = "mvp"
 domain = "running"
 topic = "subshell group"
 xonsh = "–"
-xoxo = "`(cd src && make)`, `( … ) > log`, `( a; b ) | c`, `a | { b; c; }`, `! ( … )`"
+xoxo = "`(cd src && make)`, `( … ) > log`, `( a; b ) | c`, `a | { b; c; }`, `! ( … )`, Python inside: `( x = 2; echo @(x) )`"
 notes = "bash"
 reasons = ["bash"]
 decisions = []

@@ -615,7 +615,6 @@ ERRORS = [
         "x = 1",
     ),
     ("echo @(1 +)", "invalid syntax", ")"),
-    ("echo $(echo @(x := 1))", "`:=` is not supported inside `$(…)` yet", "x := 1"),
     (
         "echo $(echo @(await x))",
         "`await` is not supported inside `$(…)` yet",
@@ -631,15 +630,25 @@ ERRORS = [
         "`yield from` is not supported inside `$(…)` yet",
         "yield from y",
     ),
+    # a body with Python statements
+    ("( x = 1\n  return )", "`return` cannot leave a group", "return"),
+    ("def f():\n    ![ return 1 ]", "`return` cannot leave a group", "return 1"),
+    ("( yield 1 )", "`yield` is not supported inside a group yet", "yield 1"),
+    ("![ x = await y ]", "`await` is not supported inside `![…]` yet", "await y"),
     (
-        "@ x = $(echo $(echo @(é := 1)))",
-        "`:=` is not supported inside `$(…)` yet",
-        "é := 1",
+        "[![i = 1] for i in z]",
+        "`i` is bound by the comprehension or lambda around: `![…]` cannot assign it",
+        "i = 1",
     ),
     (
-        "@ x = $(echo @([y := 1 for z in q]))",
-        "`:=` is not supported inside `$(…)` yet",
-        "y := 1",
+        "class C:\n    ![a = 1]",
+        "assigning `a` in `![…]` in a class body: not implemented yet",
+        "a = 1",
+    ),
+    (
+        "$(x = 1; ls |> len)",
+        "`$(…)` must end in a command, not Python code",
+        "ls |> len",
     ),
     ("echo @(é é)", "invalid syntax. Perhaps you forgot a comma?", "é é"),
     ("$? = 1", "cannot assign to `$?`", "$?"),
@@ -695,25 +704,6 @@ def test_compile_registers_the_source_in_linecache() -> None:
 def test_syntax_errors_propagate() -> None:
     with pytest.raises(XoxoSyntaxError, match="not implemented yet"):
         compile_xoxo(SourceFile("<xoxo-1>", "echo >(a)"), interactive=True)
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "( x = 1 )",
-        "{ x = 1 }",
-        "x = $( y = 1 )",
-        "![ y = 1 ]",
-        "$[ y = 1 ]",
-        "cat <( y = 1 )",
-        "a | ( y = 1 )",
-    ],
-)
-def test_python_in_a_body_has_no_meaning_yet(text: str) -> None:
-    with pytest.raises(XoxoSyntaxError) as raised:
-        compile_xoxo(SourceFile("<xoxo-1>", text), interactive=False)
-    message = "Python statements in a group: not implemented yet"
-    assert raised.value.diagnostic.message == message
 
 
 # the lines that are pure Unix text (M3 exit): source -> lowering.

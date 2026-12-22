@@ -10,14 +10,19 @@ checks that the failure rules ask for. For example:
 
 A word without expansion is a constant; any other is a call of ``__xoxo__.word`` on its
 parts, which gives a list of words.
+
+A group or form runs the thunks of its body: a lambda per list; for a body with Python
+statements, or a `:=`, one lambda that holds statements, which ``bodies`` turns into a
+function.
 """
 
 import ast
 import re
 from collections.abc import Callable
+from typing import Literal
 
 from xoxo.compiler import abi
-from xoxo.compiler.checks import check_function_side
+from xoxo.compiler.checks import check_function_side, has_walrus
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.nodes import (
     STDOUT,
@@ -49,16 +54,31 @@ from xoxo.syntax.nodes import (
 )
 from xoxo.syntax.source import SourceFile, Span
 
+# The statements of a body's region, its own lists checked (the leading ones, the
+# last one), and the list that the last statement is, when it is one.
+type Statements = Callable[[PRegion, bool, bool], tuple[list[ast.stmt], UList | None]]
+# Whose what a body assigns is: its own, or the scope's around.
+type Scope = Literal["subshell", "block"]
+
 
 class ULowering:
     """Lowers the U nodes of one source. ``expression`` lowers the Python region of
-    an `@(X)`."""
+    an `@(X)`, ``statements`` that of a body; an ``alias`` takes no Python
+    statement."""
 
     def __init__(
-        self, src: SourceFile, expression: Callable[[PRegion], ast.expr]
+        self,
+        src: SourceFile,
+        expression: Callable[[PRegion], ast.expr],
+        statements: Statements,
+        *,
+        alias: bool = False,
     ) -> None:
         self.src = src
         self._expression = expression
+        self._statements = statements
+        self._alias = alias
+        self.has_bodies = False  # a lambda that ``bodies`` has to lift was made
         # Whether the group lists of the chain being lowered are checked: ``run`` and
         # ``feed`` are called back by the chain's fold, which cannot pass it on.
         self._chain_checked = False
@@ -117,9 +137,15 @@ class ULowering:
 
     def capture(self, node: Capture) -> ast.Call:
         """`$(A; B)` as `O.capture(lambda: A, lambda: B)`, `${ A }` with
-        `subshell=False`; no `await`, `yield` or `:=` in the lists."""
-        form = "`$(…)`" if node.subshell else "`${ … }`"
-        thunks = self._thunks(self._lists(node.body), form, checked=False, leading=True)
+        `subshell=False`; no `await` or `yield` in the lists."""
+        thunks = self._thunks(
+            node.body,
+            "`$(…)`" if node.subshell else "`${ … }`",
+            "subshell" if node.subshell else "block",
+            checked=False,
+            leading=True,
+            value=True,
+        )
         keywords: list[ast.keyword] = []
         if node.streams != STDOUT:
             streams = ast.Constant(_STREAMS[node.streams])
@@ -152,48 +178,80 @@ class ULowering:
         """`![A; B]` as `O.result(lambda: A, lambda: B)`, `![L |-oe]` with
         `capture='both'`: not a subshell; every list but the last is checked.
         `$[A; B]` is `O.uncaptured(lambda: A, lambda: B)`."""
-        if node.uncaptured:
-            thunks = self._thunks(
-                self._lists(node.body), "`$[…]`", checked=False, leading=True
-            )
-            return self.at(call(abi.UNCAPTURED, thunks, []), node.span)
         thunks = self._thunks(
-            self._lists(node.body), "`![…]`", checked=False, leading=True
+            node.body,
+            "`$[…]`" if node.uncaptured else "`![…]`",
+            "block",
+            checked=False,
+            leading=True,
+            value=True,
         )
+        if node.uncaptured:
+            return self.at(call(abi.UNCAPTURED, thunks, []), node.span)
         keywords: list[ast.keyword] = []
         if node.streams:
             capture = ast.Constant(_STREAMS[node.streams])
             keywords.append(ast.keyword("capture", capture))
         return self.at(call(abi.RESULT, thunks, keywords), node.span)
 
-    def _lists(self, body: Body) -> tuple[UList, ...]:
-        """The lists of ``body``; one with Python statements has none yet."""
-        if body.region is not None:
-            raise self.unsupported(body.region.span, "Python statements in a group")
-        return body.lists
-
     def _thunks(
         self,
-        lists: tuple[UList, ...],
+        body: Body,
         what: str,
+        scope: Scope,
         *,
         checked: bool,
         leading: bool | None = None,
+        value: bool = False,
     ) -> list[ast.expr]:
-        """One lambda per list, which may not use `await`, `yield` or `:=`. The last
-        list is checked as ``checked`` says, the others as ``leading`` (``checked``
-        when None): a form that holds a value checks them, whatever it is used for; a
+        """One lambda per list of ``body``, which may not use `await` or `yield`; one
+        lambda for all when it holds Python statements or a `:=`. The last list is
+        checked as ``checked`` says, the others as ``leading`` (``checked`` when
+        None): a form that holds a value checks them, whatever it is used for; a
         group does as the statement that holds it does, so a tested `(false; x) || y`
-        goes on, as in bash."""
+        goes on, as in bash. A ``value`` form must not end in a list that ends in
+        Python."""
+        leading = checked if leading is None else leading
+        if body.region is not None:
+            if self._alias:
+                raise XoxoSyntaxError(
+                    Diagnostic(body.region.span, "an alias is commands, not Python"),
+                    self.src,
+                )
+            statements, last = self._statements(body.region, leading, checked)
+            if value and last is not None and _ends_in_python(last):
+                message = f"{what} must end in a command, not Python code"
+                raise XoxoSyntaxError(Diagnostic(last.span, message), self.src)
+            return [self._nested(statements, what, scope, body.span)]
+        last_index = len(body.lists) - 1
+        values = [
+            self.ulist(ulist, checked=checked if index == last_index else leading)
+            for index, ulist in enumerate(body.lists)
+        ]
+        if not self._alias and any(has_walrus(v) for v in values):
+            statements = [ast.copy_location(ast.Expr(v), v) for v in values]
+            statements[-1].xoxo_value = True  # type: ignore[attr-defined]
+            return [self._nested(statements, what, scope, body.span)]
         thunks: list[ast.expr] = []
-        last = len(lists) - 1
-        for index, ulist in enumerate(lists):
-            wanted = checked if index == last or leading is None else leading
-            body = self.ulist(ulist, checked=wanted)
-            check_function_side(body, self.src, what)
-            arguments = ast.arguments([], [], None, [], [], None, [])
-            thunks.append(self.at(ast.Lambda(arguments, body), ulist.span))
+        for ulist, expression in zip(body.lists, values, strict=True):
+            check_function_side(expression, self.src, what)
+            thunks.append(self.at(self._lambda(expression), ulist.span))
         return thunks
+
+    def _lambda(self, body: ast.expr) -> ast.Lambda:
+        return ast.Lambda(ast.arguments([], [], None, [], [], None, []), body)
+
+    def _nested(
+        self, statements: list[ast.stmt], what: str, scope: Scope, span: Span
+    ) -> ast.Lambda:
+        """The lambda that stands for ``statements`` until ``bodies`` makes them a
+        function."""
+        thunk = self.at(self._lambda(ast.Constant(None)), span)
+        thunk.xoxo_body = statements  # type: ignore[attr-defined]
+        thunk.xoxo_scope = scope  # type: ignore[attr-defined]
+        thunk.xoxo_form = what  # type: ignore[attr-defined]
+        self.has_bodies = True
+        return thunk
 
     def _subshell(
         self,
@@ -211,7 +269,10 @@ class ULowering:
         value that is read. With ``bang`` (`! ( A )`) the status is inverted and the
         lists are not checked: the statement tests it."""
         thunks = self._thunks(
-            self._lists(group.body), "a group", checked=checked and not bang
+            group.body,
+            "a group",
+            "subshell" if group.subshell else "block",
+            checked=checked and not bang,
         )
         keywords: list[ast.keyword] = []
         if bang:
@@ -234,7 +295,7 @@ class ULowering:
         does (decision 203). As in a group, the lists but the last are checked when the
         statement that holds the pipeline is checked; the pipeline tests the last."""
         thunks = self._thunks(
-            self._lists(group.body), "a group", checked=False, leading=checked
+            group.body, "a group", "subshell", checked=False, leading=checked
         )
         shown = "( … )" if group.subshell else "{ … }"
         keywords = [ast.keyword("shown", ast.Constant(shown))]
@@ -366,7 +427,8 @@ class ULowering:
         lists are checked as those of a group are; the words of the alias's user end
         ``target``'s (None: the last element is a group, which takes none)."""
         self._args_target = target
-        thunks = self._thunks(lists, "an alias", checked=True)
+        body = Body(Span(0, len(self.src.text)), lists)
+        thunks = self._thunks(body, "an alias", "block", checked=True)
         return call(abi.BLOCK, thunks, [])
 
     def _cmd(self, command: UCommand | Group | UTest, *, checked: bool) -> ast.Call:
@@ -495,7 +557,12 @@ class ULowering:
                 return self._value(self.capture(part), in_dq=in_dq)
             case ProcSub(body=body):
                 thunks = self._thunks(
-                    self._lists(body), "`<(…)`", checked=False, leading=True
+                    body,
+                    "`<(…)`",
+                    "subshell",
+                    checked=False,
+                    leading=True,
+                    value=True,
                 )
                 call_ = self.at(call(abi.PROCSUB, thunks, []), part.span)
                 return self._value(call_, in_dq=False)
@@ -567,6 +634,11 @@ def _quoted(part: WordPart) -> bool:
         case PySubst(in_dq=in_dq):
             return in_dq
     return False
+
+
+def _ends_in_python(ulist: UList) -> bool:
+    """Whether the value of the list may be Python's, not a command's."""
+    return ulist.tail is not None or not ulist.operands[-1].ends_in_u
 
 
 def _bang(operand: PRegion) -> bool:

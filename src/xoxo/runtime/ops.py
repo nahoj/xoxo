@@ -10,6 +10,7 @@ session to its definition in ``semantics``.
 
 import pathlib
 from collections.abc import Callable, MutableMapping, Sequence
+from contextlib import AbstractContextManager
 from dataclasses import replace
 from typing import TYPE_CHECKING, Literal
 
@@ -268,6 +269,13 @@ class Ops:
         """`{ L ; M }` (``semantics.block``)."""
         return semantics.block(self._session, thunks, redirects, stdin, capture, bang)
 
+    def redirected(
+        self, redirects: Sequence[list[Redirect]]
+    ) -> AbstractContextManager[None]:
+        """The redirections of a `{ … }` lowered inline, around its statements
+        (``semantics.redirected``)."""
+        return semantics.redirected(self._session, redirects)
+
     def check[T](self, value: T) -> T:
         """``value``, or a ``CommandError`` when it is a failed ``Result``."""
         return semantics.check(value)
@@ -284,10 +292,12 @@ class Ops:
         """What the REPL shows for an expression statement (``semantics.display``)."""
         semantics.display(value, raises)
 
-    def reset(self) -> None:
-        """A top-level P statement ended normally: `$?` is a success (language
-        reference, The Python side)."""
-        self._session.last_result = Result(0, (0,))
+    def reset(self) -> Result:
+        """A top-level P statement ended normally, or a body that ends in Python:
+        `$?` is a success, which is returned (language reference, The Python side)."""
+        result = Result(0, (0,))
+        self._session.last_result = result
+        return result
 
     def last(self) -> Result:
         """The result of the last pipeline: ``$?``."""

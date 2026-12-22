@@ -25,6 +25,7 @@ STAGE = "stage"  # a group as an element of a pipeline
 SUBSHELL = "subshell"
 BLOCK = "block"
 CHECK = "check"
+REDIRECTED = "redirected"  # the redirections of a `{ … }` lowered inline
 TEXT = "text"
 DISPLAY = "display"
 PATH = "path"  # `p"…"`: the path that a p-string stands for
@@ -60,6 +61,7 @@ METHODS = (
     STAGE,
     SUBSHELL,
     BLOCK,
+    REDIRECTED,
     CHECK,
     TEXT,
     DISPLAY,

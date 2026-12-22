@@ -64,7 +64,7 @@ Copying from Xonsh's own documentation: its examples are written after a `@ ` pr
 | lines of output | `$(cmd).splitlines()`, iterate over `!(cmd)` | `$(cmd).splitlines()`, or `cmd \|> .splitlines()`<br>`Result` is not iterable. | simplicity |  |
 | background | `cmd &` | `cmd &`; `j = !(cmd)`, `j.wait()`<br>`&` and `!(…)` only on a single pipeline.<br>At the prompt, `cmd &` prints bash's `[1] PID` and later `[1]+  Done …` instead of Xonsh's job dict. | bash | #8 |
 | `cd` inside a capture | `$(cd /tmp)` changes the shell's cwd | `$(…)` and `( … )` are subshells: cwd, env, dirstack, umask restored (language reference, Subshells)<br>bash | bash |  |
-| subshell group | – | `(cd src && make)`, `( … ) > log`, `( a; b ) \| c`, `a \| { b; c; }`, `!<br>( … )`<br>bash | bash |  |
+| subshell group | – | `(cd src && make)`, `( … ) > log`, `( a; b ) \| c`, `a \| { b; c; }`, `!<br>( … )`, Python inside: `( x = 2; echo @(x) )`<br>bash | bash |  |
 
 
 ### The result object

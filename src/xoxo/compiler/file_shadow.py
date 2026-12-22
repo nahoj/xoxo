@@ -27,7 +27,6 @@ from xoxo.syntax.nodes import (
     Hole,
     JobForm,
     Module,
-    regions_in,
 )
 from xoxo.syntax.source import Span
 
@@ -166,7 +165,7 @@ def _declarations(rewritten: Rewritten, is_sequence: Callable[[str], bool]) -> s
     lines = []
     for name, hole in sorted(rewritten.holes.items(), key=_number):
         type_ = _type(hole, is_sequence)
-        if regions_in(hole.node):
+        if name in rewritten.called:
             lines.append(f"def {name}(*_: object) -> {type_}: ...\n")
         else:
             lines.append(f"{name}: {type_}\n")
