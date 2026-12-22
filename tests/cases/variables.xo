@@ -1,4 +1,4 @@
-# A session global named like an environment variable is that variable (docs/language/reference.md, Variables). EDITOR is inherited, with the value `inherited` (tests/e2e/conftest.py). Format: tests/xocases.py.
+# A session global named like an environment variable is that variable (docs/language/reference.md, Variables). EDITOR is inherited, with the value `inherited`, and XDG_DATA_DIRS is inherited too (tests/e2e/conftest.py). Format: tests/xocases.py.
 
 # assigned: children get it
 EDITOR = "vim"

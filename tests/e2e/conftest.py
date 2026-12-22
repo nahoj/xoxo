@@ -17,6 +17,7 @@ def xoxo(tmp_path: Path, tmp_path_factory: pytest.TempPathFactory):  # type: ign
     env = {**os.environ, **{name: str(state / name.lower()) for name in STATE_VARS}}
     env["HOME"] = str(state)
     env["EDITOR"] = "inherited"  # `tests/cases/variables.xo`
+    env["XDG_DATA_DIRS"] = "/usr/local/share:/usr/share"  # `tests/cases/variables.xo`
     env["TMPDIR"] = str(tmp_path_factory.mktemp("tmp"))  # the session's temp dir
 
     def run(

@@ -40,7 +40,7 @@ Independent tasks, in any order, one short session each. The causes and the chan
 
 For all: a user-visible change is written in the doc named by the task, in the same commit. T70.3 and T70.4 touch completion, a budgeted path: run `-m perf`. The last task done also runs the suite on 3.13 (Conventions).
 
-### [ ] T70.1 CI: a test needs `XDG_DATA_DIRS` in the environment
+### [x] T70.1 CI: a test needs `XDG_DATA_DIRS` in the environment
 
 - **Concern**: on the Ubuntu runner, `tests/cases/variables.xo:220` (`XDG_DATA_DIRS = ["/a", "/b"]`, then `printenv XDG_DATA_DIRS`) prints nothing. The test is wrong, not xoxo: a global is the environment variable only when that variable is set (`docs/language/reference.md`, Variables; "a default that Xonsh registers is not set"). A desktop session sets `XDG_DATA_DIRS`, the runner does not. Reproduced with `env -u XDG_DATA_DIRS uv run tools/test.py -n auto tests/e2e/test_scripts.py`: this row fails, the 804 others pass.
 - **Do**:
