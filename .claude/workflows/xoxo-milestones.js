@@ -51,7 +51,7 @@ const A = typeof args === 'string' ? { goal: args } : (args || {})
 const GOAL = (A.goal || '').trim()
 const MAX_REVIEWS = A.maxReviews || 3
 const FIX_ROUNDS = A.fixRounds || 2
-const REPO = '/home/jg/perso/soft/xonsh-stuff/xoxo'
+const REPO = '/home/jg/perso/soft/shell/xoxo'
 const GP = 'general-purpose'
 const SONNET_TRAILER = 'Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>'
 const OPUS_TRAILER = 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'
