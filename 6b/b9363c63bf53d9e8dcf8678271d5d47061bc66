@@ -1,0 +1,29 @@
+project/TASKS.md
+  s_c00d7fd8de6c11::t_c40555d2db0c32 152
+src/xoxo/runtime/xonsh_backend.py
+  s_c00d7fd8de6c11::t_fd5bb217b4f06a 11-12,61,68,400-403,414-418
+src/xoxo/runtime/xonsh_jobtable.py
+  s_c00d7fd8de6c11::t_167e36281dcc82 377-402
+tests/backend/test_xonsh_compat.py
+  s_c00d7fd8de6c11::t_8a59f4d58d7ee5 422-426,432-436
+tests/cases/aliases.xo
+  s_c00d7fd8de6c11::t_768e9ed64788dd 503-527
+tests/e2e/test_pty.py
+  s_c00d7fd8de6c11::t_adb55a635bd6a0 494-495,498,507-508,511,517-522,548-549,564-591
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6bb9363c63bf53d9e8dcf8678271d5d47061bc66",
+  "prompts": {},
+  "sessions": {
+    "s_c00d7fd8de6c11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "45097a50-6ae9-4941-80d1-4ca581a91b26",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
