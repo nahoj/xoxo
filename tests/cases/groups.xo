@@ -201,6 +201,25 @@ def f():
 ( yield 1 )
 #? 1
 
+# a group in a subshell of commands writes the subshell's names, not those outside
+
+y = 1
+( cd /; { y=2; }; echo $y )
+( true && { y=3; }; echo $y )
+{ { y=4; }; echo $y; } | cat
+@ print($({ y=5; echo $y; }), [$({ k = i; echo $k; }) for i in range(2)])
+def f():
+    y = "f"
+    $ ( { $y = "q"; }; printenv y )
+    return y
+@ print(f(), y)
+#> 2
+#> 3
+#> 4
+#> 5 ['0', '1']
+#> q
+#> f 1
+
 # outer names
 
 def f():

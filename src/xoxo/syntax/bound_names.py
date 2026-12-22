@@ -92,7 +92,7 @@ def _bound(words: list[str], colon: bool) -> Iterator[str]:
             yield from _names(_until(rest, 1, ")") if rest[:1] == ["("] else rest[:1])
         elif word in _ASSIGNS:  # at the top, the whole left side: `(a, b) = c`
             yield from _names(words[:i] if depth == 0 else words[i - 1 : i])
-        elif word == ",":
+        elif word == "," and depth == 0:  # `a, b`, whose `=` is not typed yet
             yield from _names(words[i - 1 : i] if i else [])
 
 

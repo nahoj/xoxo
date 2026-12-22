@@ -170,7 +170,7 @@ rows[0].upp⇥              # upper
 
 ### Highlighting
 
-The line is colored as you type, by what it is: Unix command, word, string, variable, Python keyword, name, number, operators. A command name that is not an alias, a builtin or a program on `$PATH` is red once the shell has its list of commands (a second or so after start); names with `/`, quotes, `$` or globs are not checked. A Python name that neither Python nor what you are typing defines is colored as `$NAME` when a variable of that name is set, since that is what it reads, and underlined when none is. This errs toward silence: the text rarely parses yet, so a name before `=` or `,`, after `for`, `as`, etc. counts as defined. `config.highlight` and `config.style` change it ([config.md](config.md)).
+The line is colored as you type, by what it is: Unix command, word, string, variable, Python keyword, name, number, operators. A command name that is not an alias, a builtin or a program on `$PATH` is red once the shell has its list of commands (a second or so after start); names with `/`, quotes, `$` or globs are not checked. A Python name that neither Python nor what you are typing defines is colored as `$NAME` when a variable of that name is set, since that is what it reads, and underlined when none is. This errs toward silence: the text rarely parses yet, so a name before `=`, before `,` outside brackets, after `for`, `as`, etc. counts as defined. `config.highlight` and `config.style` change it ([config.md](config.md)).
 
 ```xoxo
 echo "a $HOME" | wc -l     # command `echo`, string, variable, pipe, command `wc`

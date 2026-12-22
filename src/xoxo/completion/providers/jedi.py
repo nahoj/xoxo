@@ -164,6 +164,7 @@ def _load() -> Any:
                 _failed = True
                 return None
             _guard_imports()
+            _guard_sys_path()
             jedi.settings.cache_directory = str(cache_directory())
             _environment = jedi.InterpreterEnvironment()
             _jedi = jedi
@@ -192,6 +193,32 @@ def _guard_imports() -> None:
     load_module.__xoxo_guard__ = True  # type: ignore[attr-defined]
     load_module.__wrapped__ = original  # type: ignore[attr-defined]  # for the compat rows
     access.load_module = load_module
+
+
+def _guard_sys_path() -> None:
+    """Make jedi look for a module without swapping `sys.path`, which is the process's:
+    an import of the user's failed meanwhile, and their `sys.path.insert(…)` was lost.
+    The one function that does it, `functions.get_module_info`, is replaced once by one
+    that gives its finder the path. Called under the lock, before any job."""
+    from jedi.inference.compiled.subprocess import functions
+
+    original = functions.get_module_info
+    if getattr(original, "__xoxo_guard__", False):
+        return
+
+    def get_module_info(
+        inference_state: Any, sys_path: Any = None, **kwargs: Any
+    ) -> Any:
+        if sys_path is not None:
+            found = original(inference_state, path=list(sys_path), **kwargs)
+            if found[1] is not None:
+                return found
+        # a builtin that no finder gives: jedi asks for it only without a path
+        return original(inference_state, **kwargs)
+
+    get_module_info.__xoxo_guard__ = True  # type: ignore[attr-defined]
+    get_module_info.__wrapped__ = original  # type: ignore[attr-defined]  # as above
+    functions.get_module_info = get_module_info
 
 
 # --- the worker thread and the one-entry cache ---------------------------------------

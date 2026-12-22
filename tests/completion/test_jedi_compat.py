@@ -1,7 +1,8 @@
 """What the jedi provider relies on in jedi's internals (architecture.md, Risks).
 
-The import guard wraps `jedi.inference.compiled.access.load_module`: a new jedi is a
-deliberate upgrade, so these rows fail when it changes what the wrapper needs."""
+The guards wrap `jedi.inference.compiled.access.load_module` and `get_module_info` of
+its `subprocess.functions`: a new jedi is a deliberate upgrade, so these rows fail when
+it changes what the wrappers need."""
 
 import importlib
 import inspect
@@ -11,6 +12,7 @@ from typing import Any
 
 import pytest
 from jedi.inference.compiled import access
+from jedi.inference.compiled.subprocess import functions
 
 from tests.completion.contexts import CURSOR
 from tests.completion.test_jedi import complete
@@ -80,3 +82,38 @@ def test_the_guard_wraps_once() -> None:
     provider._guard_imports()
     provider._guard_imports()
     assert access.load_module is first
+
+
+def test_jedi_never_replaces_sys_path(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The user's `sys.path.insert` would be lost, and their import fail."""
+    provider._load()
+    monkeypatch.setattr(config, "completion_timeout", 30.0)
+    original = functions._find_module
+    before = sys.path
+    seen: list[tuple[str, bool]] = []
+
+    def finding(string: str, *args: Any, **kwargs: Any) -> Any:
+        seen.append((string, sys.path is before))
+        return original(string, *args, **kwargs)
+
+    monkeypatch.setattr(functions, "_find_module", finding)
+    provider.reset()
+    done = complete("@ __import__('fractions').Fraction(1).limit" + CURSOR)
+    assert provider.TIMED_OUT not in done.markers, "jedi did not answer in 30 s"
+    assert seen, "jedi no longer looks for modules with `_find_module`"
+    assert all(kept for _, kept in seen)
+
+
+def test_modules_are_found_on_the_path_that_jedi_gives(tmp_path: Path) -> None:
+    provider._load()
+    (tmp_path / "xoxo_compat_found.py").write_text("x = 1\n")
+
+    def find(name: str, path: list[str]) -> tuple[Any, bool | None]:
+        return functions.get_module_info(
+            None, string=name, full_name=name, sys_path=path, is_global_search=True
+        )
+
+    assert find("xoxo_compat_found", [str(tmp_path)])[1] is False
+    assert find("xoxo_compat_found", [])[1] is None
+    assert find("json", sys.path)[1] is True
+    assert find("_io", sys.path) == (None, False)

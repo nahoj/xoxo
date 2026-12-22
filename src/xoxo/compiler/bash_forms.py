@@ -68,7 +68,7 @@ def _command_in_block(
     if not _statement_start_line(src, line_no):
         return error
     for start in _command_starts(src, line_no, col):
-        if _command_like(line, start, col):
+        if _command_like(line, start, col) or _subshell_like(line, start):
             return XoxoSyntaxError(
                 Diagnostic(diagnostic.span, diagnostic.message, COMMAND_HINT), src
             )
@@ -134,6 +134,27 @@ def _command_starts(src: SourceFile, line_no: int, col: int) -> list[int]:
 
 _COMMAND_WORD = re.compile(r"[\w./~+-]+")
 _PATH_START = ("./", "../", "~/", "/")
+
+
+_COMMAND_AND_WORD = re.compile(
+    r"\s*[\w./~+-]+\s+(?!(?:and|as|for|if|in|is|not|or)\b)(?:-{0,2}\w|[./~$])"
+)
+
+
+def _subshell_like(line: str, start: int) -> bool:
+    """A subshell or a group at ``start``, first on a line of a block or after a
+    header's colon, where Python reads it: it holds a `;`, or a command and a word."""
+    before = line[:start]
+    if not before or (before.strip() and not before.rstrip().endswith(":")):
+        return False
+    for opener, closer, _ in _bodies(line)[0]:
+        if opener == start:
+            inner = line[opener + 1 : closer]
+            return (
+                any(char == ";" for _, char in _top_level(inner))
+                or _COMMAND_AND_WORD.match(inner) is not None
+            )
+    return False
 
 
 def _command_like(line: str, start: int, col: int) -> bool:

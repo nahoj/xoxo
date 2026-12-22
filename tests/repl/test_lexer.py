@@ -295,7 +295,8 @@ def names_marked(text: str) -> str:
 
 NAME_ROWS = [
     ("print(HOME + editor + nope + defined + len(x))", "HOME editor nope? x?"),
-    ("print(nope, 1)", ""),  # before `,`: it may be a target
+    ("@ nope, 1", ""),  # before `,`: it may be a target
+    ("print(nope, 1)", "nope?"),  # not in brackets
     ("@ nope", "nope?"),
     ("echo @(nope) $(echo @(HOME))", "nope? HOME"),
     ("@ a |> b", "a? b?"),

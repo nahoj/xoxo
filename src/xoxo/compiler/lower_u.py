@@ -292,12 +292,13 @@ class ULowering:
         value: bool = False,
     ) -> list[ast.expr]:
         """One lambda per list of ``body``, which may not use `await` or `yield`; one
-        lambda for all when it holds Python statements, an assignment or a `:=`. The
-        last list is checked as ``checked`` says, the others as ``leading``
-        (``checked`` when None): a form that holds a value checks them, whatever it is
-        used for; a subshell or a group does as the statement that holds it does, so a
-        tested `(false; x) || y` goes on, as in bash. A ``value`` form must not end in
-        a list that ends in Python."""
+        lambda for all when it holds Python statements, an assignment or a `:=`, or when
+        a group in a subshell does: its names are the subshell's. The last list is
+        checked as ``checked`` says, the others as ``leading`` (``checked`` when None):
+        a form that holds a value checks them, whatever it is used for; a subshell or a
+        group does as the statement that holds it does, so a tested `(false; x) || y`
+        goes on, as in bash. A ``value`` form must not end in a list that ends in
+        Python."""
         leading = checked if leading is None else leading
         if body.region is not None:
             if self._alias:
@@ -327,7 +328,11 @@ class ULowering:
             if index == last_index:
                 statement.xoxo_value = True  # type: ignore[attr-defined]
             statements.append(statement)
-            binds = binds or has_walrus(expression)
+            binds = (
+                binds
+                or has_walrus(expression)
+                or (scope == "subshell" and _holds_block(expression))
+            )
         if binds and not self._alias:  # in an alias, `check_function_side` says no
             return [self._nested(statements, what, scope, body.span)]
         thunks: list[ast.expr] = []
@@ -751,6 +756,12 @@ def _quoted(part: WordPart) -> bool:
 def _ends_in_python(ulist: UList) -> bool:
     """Whether the value of the list may be Python's, not a command's."""
     return ulist.tail is not None or not ulist.operands[-1].ends_in_u
+
+
+def _holds_block(expression: ast.expr) -> bool:
+    """Whether a group or form in ``expression``, not in a subshell of its own, holds
+    statements: their names are those of the body around."""
+    return any(getattr(n, "xoxo_scope", None) == "block" for n in ast.walk(expression))
 
 
 def _bang(operand: PRegion) -> bool:

@@ -387,19 +387,33 @@ def type_keys_into(shell: Repl, pipe: Any, keys: list[tuple[float, str]]) -> Non
 
 
 def test_tab_after_a_call_completes_through_jedi(
-    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+    repl: tuple[Repl, Any],
+    capfd: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """M8 (T8.5): `"a b".upper().splitl` has one candidate, `splitlines`; the first Tab
-    may wait for jedi to read the stubs."""
+    """M8 (T8.5): `"a b".upper().splitl` has one candidate, `splitlines`. jedi reads the
+    stubs first, which under load takes longer than its deadline."""
+    monkeypatch.setattr(config, "completion_timeout", 60.0)
     shell, pipe = repl
-    keys = [
-        (0, '@ x = "a b".upper().splitl'),
-        (0.1, "\t"),
-        (3.0, f"(){ENTER}"),
-        (0.5, f"@ x{ENTER}"),
-        (0.5, CTRL_D),
-    ]
-    type_keys_into(shell, pipe, keys)
+    completed: list[str] = []
+
+    def type_all() -> None:
+        pipe.send_text('@ x = "a b".upper().splitl')
+        time.sleep(0.1)
+        pipe.send_text("\t")
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            if (text := shell.prompt.default_buffer.text).endswith("splitlines"):
+                completed.append(text)
+                break
+            time.sleep(0.05)
+        pipe.send_text(f"(){ENTER}@ x{ENTER}{CTRL_D}")
+
+    typist = threading.Thread(target=type_all, daemon=True)
+    typist.start()
+    shell.run()
+    typist.join(10)
+    assert completed
     assert capfd.readouterr().out == "['A B']\n"
 
 

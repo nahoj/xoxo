@@ -324,6 +324,11 @@ COMMAND_ROWS = [
     "for d in ds: grep -r foo .",
     "for d in ds: rm -rf build",
     "for d in ds: ./run.sh x",
+    # a subshell or a group, which is Python's in a block
+    "def f():\n    ( echo a )",
+    "def f():\n    ( y = 2; echo $y )",
+    "if x: ( cd d; ls ) | cat",
+    "if x:\n    { echo a; ls; } > f",
     "x = 1  # (a note\nfor i in range(2): echo hi",  # a comment's bracket is not open
 ]
 
@@ -333,6 +338,7 @@ PYTHON_ONLY_ROWS = [
     "f(a,\n  b c)",
     "d = {1: foo bar}",
     "lambda: foo bar",
+    "if x:\n    (a - b, c d); y = 1",
 ]
 
 
