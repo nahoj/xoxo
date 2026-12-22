@@ -10,9 +10,11 @@ import pytest
 from xonsh.built_ins import XSH
 
 from tests.fakes import FakeBackend
+from xoxo.interpreter.execute import run_source
 from xoxo.interpreter.sources import SessionSources
 from xoxo.runtime import Session
 from xoxo.runtime.xonsh_backend import XonshBackend
+from xoxo.syntax import SourceFile
 
 
 def fake_session() -> tuple[FakeBackend, Session]:
@@ -145,6 +147,31 @@ def test_a_variable_without_a_text_is_nothing_to_complete_from(
     with xonsh_session.override_env({"XOXO_LIST": [1, 2]}):
         found = Engine(sources).complete("ls $XOXO_LIST/", 14)
     assert (found.items, found.markers) == ((), ("paths: $XOXO_LIST is not set",))
+
+
+# (id, script before, name, the text completion reads)
+TEXT_ROWS = [
+    ("string-global", 'x = "/usr"', "x", "/usr"),
+    ("path-global", 'from pathlib import Path\nx = Path("/usr")', "x", "/usr"),
+    ("list-global", "x = [1, 2]", "x", None),
+    ("named-like-inherited", 'HOME = "/elsewhere"', "HOME", "/elsewhere"),
+    ("unset", "", "xoxo_nope", None),
+]
+
+
+@pytest.mark.parametrize(
+    ("script", "name", "expected"),
+    [row[1:] for row in TEXT_ROWS],
+    ids=[row[0] for row in TEXT_ROWS],
+)
+def test_env_str_reads_what_word_expansion_reads(
+    script: str, name: str, expected: str | None, xonsh_session: XonshBackend
+) -> None:
+    session = Session(xonsh_session, {})
+    with xonsh_session.override_env({}):
+        session.namespace["__xoxo__"] = session.ops
+        run_source(session, SourceFile("<test>", script), interactive=False)
+        assert SessionSources(session).env_str(name) == expected
 
 
 @pytest.mark.parametrize("shell", ["bash", "zsh"])

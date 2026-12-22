@@ -25,7 +25,7 @@ class SessionSources:
 
     def env_str(self, name: str) -> str | None:
         try:
-            return self._session.backend.env_str(name)
+            return self._session.variables.text(name)
         except ExpansionError:  # no text: nothing to complete from
             return None
 

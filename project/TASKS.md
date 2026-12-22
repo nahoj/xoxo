@@ -105,7 +105,7 @@ For all: a user-visible change is written in the doc named by the task, in the s
 - **Docs**: `docs/interactive.md` ("What each position offers", and an example); one sentence in `docs/language/tour.md`, "Glob qualifiers".
 - **Done**: in the REPL (xoxo-hands-on), `ls *(` Tab shows the menu with the descriptions; the suite and `-m perf` pass.
 
-### [ ] T70.5 Completion after `$x/` when `x` is a Python name
+### [x] T70.5 Completion after `$x/` when `x` is a Python name
 
 - **Concern**: after `x = "/usr"`, `ls $x/li` runs with `/usr/li`, but `ls $x/li⇥` says "`$x` is not set": completion reads the environment only.
 - **Do**: `interpreter/sources.py`, `SessionSources.env_str`: `self._session.variables.text(name)` instead of `backend.env_str(name)`, with the same `except ExpansionError`. That is what word expansion reads (`runtime/ops.py`, `_ExpansionEnv.env_str`). Tried: `ls $x/li⇥`, `"$x/li⇥` and a `Path` work.

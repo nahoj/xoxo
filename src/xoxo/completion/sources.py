@@ -25,7 +25,7 @@ class Sources(Protocol):
         ...
 
     def env_str(self, name: str) -> str | None:
-        """The string a child process sees for ``name`` (`$HOME/…` path prefixes)."""
+        """The text `$name` expands to in a word (`$HOME/…` path prefixes), or None."""
         ...
 
     def env_is_sequence(self, name: str) -> bool:
