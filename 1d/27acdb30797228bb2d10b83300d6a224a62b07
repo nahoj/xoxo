@@ -1,0 +1,87 @@
+docs/language/reference.md
+  s_c00d7fd8de6c11::t_2f9dbc9e96b2ea 17-18,83-112,221-223,446
+project/STATUS.md
+  s_c00d7fd8de6c11::t_62cb37b0899c08 3,6-7
+project/TASKS.md
+  s_c00d7fd8de6c11::t_bfc15922d7193b 92
+project/decisions.md
+  s_c00d7fd8de6c11::t_7898442e380288 298-299
+src/xoxo/compiler/lower_u.py
+  s_c00d7fd8de6c11::t_75bdd74f6ef8c6 24,122,156-158,160-162,169-174,213-215,236-238,497-499
+src/xoxo/completion/analyze.py
+  s_c00d7fd8de6c11::t_4b95ba59ebcd9b 43-44,76-77,83-101,113-118,135-138,178,214,220,227-228
+src/xoxo/syntax/highlight.py
+  s_c00d7fd8de6c11::t_1554900305604a 14,118,120,122,237,283-290,311
+src/xoxo/syntax/nesting.py
+  s_c00d7fd8de6c11::t_e2588cd739f9a2 47-52,67,121,123,126-128,155-157,166-167,295,300,315,404-424,427,431-434,439-473
+src/xoxo/syntax/nodes.py
+  s_c00d7fd8de6c11::t_a96ed2dbee28ce 194-204,208,211,291-292,295,303,307,349
+src/xoxo/syntax/parser.py
+  s_c00d7fd8de6c11::t_f6e64528934bfd 8,21,64,98-100,518-519,521,523,530-533,537,542,550,553,651,788,793,943-944,1000,1002-1045,1052-1054,1061-1080,1083-1090,1145-1148
+src/xoxo/syntax/scan_module.py
+  s_c00d7fd8de6c11::t_6e7aa5d5745e37 1-2,6-7,17-18,27,32-35,41-44,52-57,60-104,106,109-110,113-119,129-227,231,233-234,243-248
+src/xoxo/syntax/scan_ops.py
+  s_c00d7fd8de6c11::t_4515a176585467 30,88-92,97,166-167,173-174,181-188,206,275,278,280
+src/xoxo/syntax/scan_p.py
+  s_c00d7fd8de6c11::t_c897a9558e0e28 17,134
+src/xoxo/syntax/scan_pforms.py
+  s_c00d7fd8de6c11::t_2f62ff1a45aa9b 72-73,83-86
+src/xoxo/syntax/scan_state.py
+  s_c00d7fd8de6c11::t_d0212225c88915 8,11,15,48-50,190,208-209,276-299,313-314,319
+src/xoxo/syntax/scan_u.py
+  s_c00d7fd8de6c11::t_61ffaeafeb8378 331,376,413,510,518,522-523,526,548,561
+src/xoxo/syntax/scanner.py
+  s_c00d7fd8de6c11::t_e4d9746a9c270a 16-19,51,63
+src/xoxo/syntax/sexpr.py
+  s_c00d7fd8de6c11::t_ab80bd89e1f27d 44,51,80,82,112-116
+src/xoxo/syntax/starts.py
+  s_c00d7fd8de6c11::t_ad6a5fcdb6eeef 65-71,77-78,121,244,252
+src/xoxo/syntax/status.py
+  s_c00d7fd8de6c11::t_b19e3887fa703f 11,15,17,41-42,100-101,106,108,129-131,149,163-171,202,204,207,211,256
+src/xoxo/syntax/tokens.py
+  s_c00d7fd8de6c11::t_0abc1d972f2890 122-123,136-149,182-210,213,239,244
+tests/compiler/test_lowering.py
+  s_c00d7fd8de6c11::t_5239c0552c7f32 700-718
+tests/completion/contexts.py
+  s_c00d7fd8de6c11::t_d28dc0c0243298 183,235-236,262,264,266-271
+tests/completion/test_engine.py
+  s_c00d7fd8de6c11::t_bbabafee212b01 69-70
+tests/syntax/test_conditional.py
+  s_c00d7fd8de6c11::t_5c5f0c6a5692f6 39,54,60
+tests/syntax/test_nesting.py
+  s_c00d7fd8de6c11::t_b4e952cb1aff65 12,15,395-416,434-435,445-450
+tests/syntax/test_parser.py
+  s_c00d7fd8de6c11::t_4ba75fcd41c7a1 1,3,7,1224-1377
+tests/syntax/test_rule1.py
+  s_c00d7fd8de6c11::t_fc90338092ad78 81
+tests/syntax/test_scan_cache.py
+  s_c00d7fd8de6c11::t_e5f6ee34a32c84 42
+tests/syntax/test_scanner_globs.py
+  s_c00d7fd8de6c11::t_193dd74665cd90 18
+tests/syntax/test_scanner_modes.py
+  s_c00d7fd8de6c11::t_cb2e0677981eb3 21,23,25,27,31,33,35,37,39,41,43,45,47,49,51,53-54,56-57,59,61,63,65,67,69-70,72-73,75,77,79,83,194,300,302,304,306,309,341,441,443-444,452-453,455-456,460-464,484-485,515-653
+tests/syntax/test_scanner_ops.py
+  s_c00d7fd8de6c11::t_a37222b26334ec 28,90,92-97,100-104,107,112-114,116-118,150,212,214-219,221-223,260-261,290,351
+tests/syntax/test_scanner_words.py
+  s_c00d7fd8de6c11::t_29eff111acc9d7 86,91,93,97,116,291,304-305,309,344,467-468,471,473,492
+tests/syntax/test_statement_start.py
+  s_c00d7fd8de6c11::t_280fca1e33d7df 6,19-20,22-24
+tests/syntax/test_status.py
+  s_c00d7fd8de6c11::t_932c53721e3d8a 21-27,209-210,298-299
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1d27acdb30797228bb2d10b83300d6a224a62b07",
+  "prompts": {},
+  "sessions": {
+    "s_c00d7fd8de6c11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "45097a50-6ae9-4941-80d1-4ca581a91b26",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
