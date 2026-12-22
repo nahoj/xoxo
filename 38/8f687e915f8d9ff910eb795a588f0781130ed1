@@ -1,0 +1,37 @@
+docs/language/differences_from_xonsh.g.html
+  s_c00d7fd8de6c11::t_ce8461f08e13a0 73
+docs/language/differences_from_xonsh.g.md
+  s_c00d7fd8de6c11::t_860a95c4c13a86 193
+docs/language/differences_from_xonsh.toml
+  s_c00d7fd8de6c11::t_2ef5f4bdeeb3a1 1030
+docs/language/reference.md
+  s_c00d7fd8de6c11::t_1f1a1fb71c22b8 439,555
+project/TASKS.md
+  s_c00d7fd8de6c11::t_983c4c29bf7289 157
+project/decisions.md
+  s_c00d7fd8de6c11::t_831f37d138e337 201
+src/xoxo/runtime/aliases.py
+  s_c00d7fd8de6c11::t_162e54d6678a63 47-49
+src/xoxo/runtime/streams.py
+  s_c00d7fd8de6c11::t_f73ec3fc9fa847 143-144,186
+src/xoxo/runtime/xonsh_aliases.py
+  s_c00d7fd8de6c11::t_22d9957bf9c5b6 105-161,184-185,233-235,238,242-252,296,326-327
+tests/cases/groups.xo
+  s_c00d7fd8de6c11::t_445fdff4f72f85 256-312
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "388f687e915f8d9ff910eb795a588f0781130ed1",
+  "prompts": {},
+  "sessions": {
+    "s_c00d7fd8de6c11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "45097a50-6ae9-4941-80d1-4ca581a91b26",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
