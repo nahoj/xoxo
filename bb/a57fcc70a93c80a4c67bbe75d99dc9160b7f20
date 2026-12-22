@@ -1,0 +1,31 @@
+docs/language/reference.md
+  s_c00d7fd8de6c11::t_c7d9defb1928c0 449,476,479-481
+docs/language/tour.md
+  s_c00d7fd8de6c11::t_1b091e651081f6 259
+docs/technical/glossary.md
+  s_c00d7fd8de6c11::t_9c80f6390ae536 35
+project/STATUS.md
+  s_c00d7fd8de6c11::t_dc3a5fc986141d 3,5,7
+project/TASKS.md
+  s_c00d7fd8de6c11::t_fa0db7495f0a93 218,220,222-224,228-251,255-264,268-302
+project/decisions.md
+  s_c00d7fd8de6c11::t_c4aea28f9ee8ea 289,308-313
+project/notes/2026-12-21_variables-exports-subshells-design.md
+  s_c00d7fd8de6c11::t_9887e28788d92c 5,138-141,145,202
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bba57fcc70a93c80a4c67bbe75d99dc9160b7f20",
+  "prompts": {},
+  "sessions": {
+    "s_c00d7fd8de6c11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "45097a50-6ae9-4941-80d1-4ca581a91b26",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
