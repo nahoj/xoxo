@@ -144,7 +144,7 @@ What a body does:
 - **A pipeline stage or a `&` that runs Python code** (a subshell, a group or a function alias) runs in its own thread:
   - the thread starts with a copy of the caller's exported variables, shell variables, aliases and `contextvars` context (`copy_context().run`);
   - on Linux, it calls `os.unshare(os.CLONE_FS)` first, so its `cd` and umask are its own and its children's. Decision 203's race between stages goes away;
-  - on other systems, `cd` in such a thread is an error. The backlog item "`cd` in a subshell thread outside Linux" in `../../ws-xoxo/backlog/agent-proposed.md` becomes a comment next to that error;
+  - on other systems, `cd` in such a thread is an error. The backlog item "`cd` in a subshell thread outside Linux" in `../../../backlog/agent-proposed.md` becomes a comment next to that error;
   - descriptors are shared (decision 206).
 - **^C**: `KeyboardInterrupt` is also raised in the threads of the foreground job (`PyThreadState_SetAsyncExc`). It takes effect at the next bytecode, not inside a blocking read. Xonsh only signals the processes and leaves the thread running.
 
@@ -153,10 +153,10 @@ What a body does:
 The steps in order. Each can be one or more tasks.
 
 1. **Lookup** (compiler). A scope pass on the lowered tree (`symtable` or xoxo's own) finds each name's scope. Reads of locals and closures stay Python's. A global read goes through a guard: one counter, shared by the process, of active function exports. While it is 0 the read is a plain `LOAD_GLOBAL`. Otherwise the thread's merged exports are checked first. Builtins, then the environment, come after the globals. `$x` is the same lookup, skipping builtins.
-   - Measured on Python 3.14 with a loop that does nothing but read globals (`../../ws-xoxo/scratch/dyn_guard_bench.py`):
+   - Measured on Python 3.14 with a loop that does nothing but read globals (`../../../../../ws-xoxo/scratch/dyn_guard_bench.py`):
      - **1.2–1.5×** slower while no export is active;
      - **7×** while one is active somewhere in the process.
-   - A globals mapping that checks exports first costs **11×** on the same loop (`../../ws-xoxo/scratch/dyn_before_globals_bench.py`), because CPython specializes global reads only for a plain dict.
+   - A globals mapping that checks exports first costs **11×** on the same loop (`../../../../../ws-xoxo/scratch/dyn_before_globals_bench.py`), because CPython specializes global reads only for a plain dict.
    - Locals and attributes don't change. A budget for this belongs in `-m perf`.
 2. **Shell and process variables** (§5): the list, getters and setters, the value of each shell (a swap on its thread), the effects on the process, and the compile errors and warning.
 3. **Exports** (§3, §4):

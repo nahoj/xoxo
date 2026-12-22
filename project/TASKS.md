@@ -1,12 +1,11 @@
 # xoxo: upcoming work
 
-What comes next. A task's text is deleted once it is done, reviewed and its fixes are done. Wishes not yet planned: `../../ws-xoxo/backlog/nahoj.md` (the PO's), `../../ws-xoxo/backlog/agent-proposed.md` and `../../ws-xoxo/xonsh_backlog/` (changes to Xonsh). Why things are as they are: `decisions.md`. Lessons learned: `project/skills/`.
+What comes next. A task's text is deleted once it is done, reviewed and its fixes are done. Wishes not yet planned: `backlog/nahoj.md` (the PO's), `backlog/agent-proposed.md` and `backlog_xonsh` (changes to Xonsh). Why things are as they are: `decisions.md`. Lessons learned: `project/skills/`.
 
 Citations: `../docs/technical/architecture.md` is cited by its heading ("ARCHITECTURE.md, Latency budgets"), never by a number. Other jointly authoritative sources: `../docs/language/reference.md`, the tests, the decisions and `runtime/semantics.py`.
 
 ## State
 
-T56–T69 closed (`git show fa3fd27:project/TASKS.md`: their texts). T50–T55: `git show e088d1f:project/TASKS.md`.
 
 ## Conventions for implementers
 
@@ -18,6 +17,7 @@ T56–T69 closed (`git show fa3fd27:project/TASKS.md`: their texts). T50–T55: 
   - `uv run ruff check --fix && uv run ruff format`: lint and format
   - `uv run mypy src`: type check (strict)
   - all four must pass before a commit. `-m perf` must pass before a commit that touches a budgeted path (scanner, completion, lexer, jedi provider) and in the last task of a milestone (M8 review: it is not run for every task).
+- **Milestones.** A feature that takes several tasks is a milestone: a section `## M71: <title>` (what the tasks share: the goal, the design), then its tasks `### [ ] T71.1 <title>`, `T71.2`, etc. It only groups them. A task on its own is `## [ ] T70 <title>`. Milestones and lone tasks share one sequence of numbers, never reused.
 - **One commit per task.** Message: `T<id>: <title>`, a blank line, optionally a short body, then `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`. Tick the task's checkbox in this file in the same commit.
 - **When the plan is wrong.** If a task shows that the code, ARCHITECTURE.md, a decision or the task itself is wrong, ambiguous or incomplete, stop and report (what, where, options you see). Do not improvise a design. AGENTS.md says where each kind of fact lives.
 - **Scope.** Do only what the task says. A construct the task does not cover is a diagnostic "not implemented yet", never a different reading (ARCHITECTURE.md, Principles, 5).
@@ -27,9 +27,27 @@ T56–T69 closed (`git show fa3fd27:project/TASKS.md`: their texts). T50–T55: 
 - **Flaky tests.** A fix for a flaky row is checked by running that row (or its file) in a loop under load, for example `for i in $(seq 20); do uv run tools/test.py -n auto tests/…::row || break; done` with a full `tools/test.py -n auto` started beside it. Repeated full runs on a quiet machine are not an exit criterion: M19's sixteen found nothing, while M18's failure showed only under a load of 16–18 (PO, 2026-11-22). Otherwise one full run, plus the warnings summary check, is enough.
 - **Tests first-class.** Table-driven, one row per behavior (`.xo` case files and tables: `tests/xocases.py`, `project/skills/xoxo-testing`). No test may touch the user's Xonsh or xoxo configuration: the autouse session fixture `isolated_home` sets `HOME`, `XONSH_*` and `XDG_*` to a temp dir for every test and every process a test starts, and a session check fails the run if the real home's xoxo directories changed.
 
+<!--
 ## Wish list
 
 To design and do only if it betters the project, ux+code. wishes can be split into multiple tasks.
+-->
+
+## [ ] T70 CI bug, Ubuntu, 3.13 and 3.14
+
+FAILED tests/e2e/test_scripts.py::test_run_case[variables.xo:220 XDG_DATA_DIRS = ["/a", "/b"]] - AssertionError: variables.xo:220
+  XDG_DATA_DIRS = ["/a", "/b"]
+  printenv XDG_DATA_DIRS
+  --- stderr
+    File "<string>", line 2
+      printenv XDG_DATA_DIRS
+      ^^^^^^^^^^^^^^^^^^^^^^
+  xoxo: printenv XDG_DATA_DIRS: exit status 1
+
+assert '#? 1' == '#> /a:/b'
+
+  - #> /a:/b
+  + #? 1
 
 
 

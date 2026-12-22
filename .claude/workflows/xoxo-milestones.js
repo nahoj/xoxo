@@ -258,7 +258,7 @@ ${OPUS_COMMON}${goalText()}
 2. Read the notes, project/TASKS.md, project/STATUS.md, \`git log --oneline -20\`, and
    the docs and code the notes touch. Put each note where the run will act on it: a new,
    changed or deleted task in the running unit's section; an item of its "Review fixes"
-   list if that list is open; a new section if the unit is closed. Write task texts as
+   list if that list is open; a new task or milestone if the unit is closed. Write task texts as
    the others: an implementer follows them to the letter. A note that changes intent
    also goes to the design and project/decisions.md.
 3. Commit \`Plan: <topic>\`, your files by path. Delete project/INBOX.taken.md.
@@ -280,9 +280,11 @@ behaviour (\`uv run xoxo -c …\`, \`--dump tokens\`).
   in a separate document; a long study may go to project/notes/.
 - Tasks: each says where the new behaviour goes (docs, case files or tables, code) and
   ends with what proves it done. Mark a task that applies only after a PO answer.
+- A feature that takes several tasks is a milestone, numbered as the Conventions say
+  ("Milestones"); the design they share goes at the top of its section.
 - If the work is small and clear once written, say so in the task ("one session").
 - A backlog item (project/backlog/) made into a task: as its file's header says, in the
-  same commit. Loose tasks go in a section of their own, named after the run's topic.
+  same commit. Unrelated tasks stay loose: no milestone to hold them.
 Rewrite project/STATUS.md. One commit \`Plan <unit or topic>\` (or
 \`<task id>: design\`) with a short body.
 Output: commit, tasks, safe_to_build (false only if nothing can start before the PO
@@ -342,8 +344,8 @@ Arbitrations: ${arbitrations.length ? arbitrations.join('\n---\n') : '(none)'}
    tests that can fail, dead code. Try the program. Run the checks the Conventions ask at the end of a unit. Judge each
    deviation: accept it (recorded where it belongs) or make it a fix.
 2. Each finding is one of:
-   - a fix: written in TASKS.md, in the unit's section, as a list "Review fixes" of
-     unticked items \`- [ ] R1 <title>\`, each with what, where and what proves it done,
+   - a fix: written in TASKS.md, in the milestone's section (loose tasks: in a section
+     \`## Review fixes: ${unit}\` after them), as a list "Review fixes" of unticked items \`- [ ] R1 <title>\`, each with what, where and what proves it done,
      precise enough for Sonnet. A one-line fix you can check now may go in your commit
      instead.
    - moved: too large for the unit or outside its concern: to
