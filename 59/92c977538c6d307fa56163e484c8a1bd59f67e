@@ -1,0 +1,45 @@
+docs/interactive.md
+  s_c00d7fd8de6c11::t_9f06bd3b473982 173
+docs/technical/architecture.md
+  s_c00d7fd8de6c11::t_bd64f37d795f97 76,80-82,109,113-117,127,136,176,180
+project/TASKS.md
+  s_c00d7fd8de6c11::t_3a19feb8062ad1 9
+project/skills/xoxo-testing/SKILL.md
+  s_c00d7fd8de6c11::t_75dbad1fb24f54 37
+src/xoxo/compiler/bash_forms.py
+  s_c00d7fd8de6c11::t_5cdff28d2e2ed0 71,139-159
+src/xoxo/compiler/lower_u.py
+  s_c00d7fd8de6c11::t_07a429f7612393 295-301,331-335,761-766
+src/xoxo/completion/providers/jedi.py
+  s_c00d7fd8de6c11::t_7f889b956de9a2 167,198-223
+src/xoxo/syntax/bound_names.py
+  s_c00d7fd8de6c11::t_2f882ffbba6221 95
+tests/cases/groups.xo
+  s_c00d7fd8de6c11::t_25749a8260fc2c 204-222
+tests/compiler/test_bash_forms.py
+  s_c00d7fd8de6c11::t_fb534c2b35e7d3 327-331,341
+tests/completion/test_jedi_compat.py
+  s_c00d7fd8de6c11::t_743b0ba95ad636 3-5,15,85-119
+tests/e2e/test_repl.py
+  s_c00d7fd8de6c11::t_b195bc77dfe9cb 390-392,394-396,398-416
+tests/repl/test_lexer.py
+  s_c00d7fd8de6c11::t_135a521c36651d 298-299
+project/STATUS.md
+  s_c00d7fd8de6c11::t_36cf2667b86296 3-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5992c977538c6d307fa56163e484c8a1bd59f67e",
+  "prompts": {},
+  "sessions": {
+    "s_c00d7fd8de6c11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "45097a50-6ae9-4941-80d1-4ca581a91b26",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
