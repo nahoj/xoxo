@@ -32,7 +32,7 @@ The words xoxo's docs, code and tests use, one meaning each. When a name in the 
 
 **Group**: `{ L }`: `L` run in the current context (`Compound`).
 
-**Subshell**: `( L )` (`Compound`): changes to the working directory, the environment and Python names do not outlive it. `$(…)`, `<(…)`, and a stage or job that runs Python code also run in one. xoxo does not fork for it.
+**Subshell**: `( L )` (`Compound`): changes to the working directory, the environment, the aliases and Python names do not outlive it. `$(…)`, `<(…)`, and a stage or job that runs Python code also run in one. xoxo does not fork for it.
 
 **Shell**: the main shell or a subshell, where the difference with the session matters.
 

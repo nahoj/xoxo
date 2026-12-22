@@ -256,7 +256,7 @@ Reference: [the function side](reference.md#the-function-side-of--and-).
 
 ### Subshells and groups
 
-`( … )` and `$(…)` run in a subshell: the directory, the environment, the umask and what Python assigns there do not outlive it.
+`( … )` and `$(…)` run in a subshell: the directory, the environment, the umask, the aliases, and what Python assigns or `source` defines there do not outlive it.
 
 ```xoxo
 (cd src && make)

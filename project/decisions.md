@@ -286,7 +286,7 @@ Options: `CLONE_FILES` (Linux): a `dup2` in the thread would reach only that thr
 
 ## 207. Exported locals are cells, seen by Xonsh through its own dict
 
-A function's exported local stays a Python local: the thread's stack of layers holds its closure cell, so the function, its callees and the children share one value. The stack is read inside Xonsh's `InternalEnvironDict`, between its thread-local layer and its global one (`runtime/xonsh_env.py`), and Xonsh's own writes go through it. `@.env.swap` is such a layer too, and a subshell is a layer above copies of its callers'. The session's globals that are variables are read under all layers, so a subshell's own `$X = v` comes before the global, where the design note had it after (`( $x = 2; echo $x )` after `x = 1` would print 1). For bare names, the compiled code guards each read of a global (`compiler/guard.py`).
+A function's exported local stays a Python local: the thread's stack of layers holds its closure cell, so the function, its callees and the children share one value. The stack is read inside Xonsh's `InternalEnvironDict`, between its thread-local layer and its global one (`runtime/xonsh_env.py`), and Xonsh's own writes go through it. `@.env.swap` is such a layer too, and a subshell is a layer above copies of its callers'. The session's globals that are variables are read under all layers, so a subshell's own `$X = v` comes before the global, where the design note had it after (`( $x = 2; echo $x )` after `x = 1` would print 1). The exported globals that can change in place are copied when a subshell starts, into a layer under the others, so that `XPATH.append(…)` stays in it. For bare names, the compiled code guards each read of a global (`compiler/guard.py`).
 
 Options: `Env.swap(overlay=…)`, as the design note says: an overlay wins over `NAME=v cmd`, and a write goes under it to the global layer (a `cd` in a subshell would set the outer `$PWD`); values copied to the environment before each command (two stores to keep in step); a globals mapping that looks at the exports first, instead of the guard (11× on every global read, export or none).
 
@@ -305,3 +305,9 @@ When the opener's line opens a block, its first statement gives the body's base 
 As a U statement, `x=3` is `x = "3"`: the scope of a Python assignment, never exported by itself. By: the PO (2026-12-22).
 
 Options: an error, as before (a Python assignment typed without blanks silently gives a `str`); the shell's variable even in a function, as bash (`$ x=3` and `$ x = 3` would bind two different variables). `x==3` stays an error: bash assigns `=3`.
+
+## 210. What a subshell sources or aliases is in tables of its own
+
+A subshell, stage or job has a copy of the alias table, and the files that it sources run in a namespace of its own, laid over the session's: it holds what they bind, and reads the rest from the body and the session. By: the PO (2026-12-22) for the effect.
+
+Options: put the session's namespace and aliases back at the end (a job's would show in the shell while it runs, and what the user defines meanwhile would be lost); a full copy of the namespace (what a function of the session writes with `global` would not be seen after); refuse `alias` and `source` there.

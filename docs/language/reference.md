@@ -446,7 +446,7 @@ j = !(pytest -x)          # j.wait().out and .err
 
 ### Subshells
 
-A **subshell** `( L )`, and `$(L)`, run without a fork: they have their own variables ([below](#a-subshells-variables)), and the working directory, the umask and the directory stack are restored after. `exit` inside a subshell leaves the subshell with that status. Python objects are shared: a P operand that mutates one has a visible effect. What the Python statements of a body bind is [below](#what-python-binds-in-a-body).
+A **subshell** `( L )`, and `$(L)`, run without a fork: they have their own variables and aliases ([below](#a-subshells-variables)), and the working directory, the umask and the directory stack are restored after. `exit` inside a subshell leaves the subshell with that status. Python objects are shared, exported variables aside: a P operand that mutates one has a visible effect. What the Python statements of a body bind is [below](#what-python-binds-in-a-body).
 
 ```xoxo
 (cd src && make)
@@ -473,10 +473,12 @@ A deferred command is a function: `def deploy(): $ make && git push`.
 
 #### A subshell's variables
 
-A subshell (`( … )`, `$(…)`, `<(…)`, a stage of a pipeline or a [job](#background) that runs Python code) starts with the environment, the exports and the shell and process variables of the code around it. What it writes stays in it:
+A subshell (`( … )`, `$(…)`, `<(…)`, a stage of a pipeline or a [job](#background) that runs Python code) starts with the environment, the exports, the shell and process variables and the aliases of the code around it. What it writes stays in it:
 
 - `$x = v`, `export` and what a builtin or `source-bash` sets give the subshell its own `x`, read before the session's global and before a local of a function around: `( $x = 2; echo $x )` prints 2 whatever `x` is outside.
-- A change in place stays too: `( $PATH.append("/x") )` leaves `$PATH` alone.
+- A change in place of an exported variable stays too, whatever names it: `( $PATH.append("/x") )` leaves `$PATH` alone, and after `export XPATH`, `( XPATH.append("/x") )` leaves `XPATH` alone. Of any other object, it is seen outside.
+- `alias` and `unalias` act on the subshell's own table.
+- A file that it runs with `source` acts as if written in the body: the rest of the body sees what the file binds, defines, exports or aliases, and nothing of it is left at the end. As for any `source`, a local of a function around is not the file's to read or assign.
 - A process variable (`LANG`, `LC_…`, `TZ`) reaches the subshell's commands only, not the process: the locale and time zone of xoxo do not change.
 - A name that the body assigns and that is a variable when the subshell starts (in the environment, or exported) is that variable: in `( EDITOR = "vim"; git commit )`, git gets `vim`. Before the assignment, commands get the inherited value.
 - `del $x` is bash's `unset`, for the rest of the subshell: a variable is unset there and unchanged outside. Of a caller's export, what is under it shows, as anywhere.

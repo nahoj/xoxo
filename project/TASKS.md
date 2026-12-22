@@ -215,33 +215,91 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
   - architecture.md: threads, State owners and the rules of `XSH.env`, against the code as built.
 - **Done**: the full suite on 3.14 and 3.13, `-m perf`, `tests/test_docs.py`; decisions 207–209 say what was built. One session.
 
-T67–T69 were added by the PO during the run of 2026-12-22 and are part of it. The PO's aim: a subshell behaves as bash's, only cheaper, and the user need not know that nothing forks. Accepted as they are: a `global` or `nonlocal` written in Python reaches outside, and so does a change in place of an object that is no environment variable; `cd` as built. They need a design first (write the three at once).
+### T67–T69: a subshell keeps what it does
 
-**They change what earlier tasks here built.** Where they differ, T67–T69 win, over the earlier task texts, the design and the docs as they stand:
-- Design §6, "a mutation such as `xs.append(…)` reaches the caller": no longer for an exported variable (T67, over what T60 and T61 built).
-- Aliases: T60 and T61 left one table for all shells (T68).
-- Design §8.8, "`source` is unchanged": no longer in a subshell, stage or job (T69).
+Added by the PO during the run of 2026-12-22. The PO's aim: a subshell behaves as bash's, only cheaper, and the user need not know that nothing forks. Accepted as they are: a `global` or `nonlocal` written in Python reaches outside, and so does a change in place of an object that is no environment variable; `cd` as built.
 
-For the reviewer: judge T56–T66 as amended by these three; what they replace is not a finding. Each of T67–T69 also updates the design, the reference and the decisions that say otherwise.
+**They change what T60 and T61 built**, and win over the earlier task texts. For the reviewer: judge T56–T66 as amended by these three; what they replace is not a finding. The design note (§4, §6, §8.8), the reference ("A subshell's variables"), the tour, the glossary and decisions 207 and 210 already say what T67–T69 build: correct them if the build differs. `architecture.md` is each task's.
+
+**Order**: T67, T68, T69. The mechanisms below were tried together in a throwaway prototype on 3bd2053: the probes gave the expected output, the suite passed on 3.14 and the global-read budget held. "Subshell" below includes a stage and a job.
 
 ### [ ] T67 A subshell's own copy of every exported list
 
-- **Concern**: a change in place through some accesses reaches the caller. Tried on 415cd75 with `X.append(…)` and `$X.append(…)` in `( … )`: an exported global (`export XPATH`, or a global named like an inherited variable) is changed by `XPATH.append`, not by `$XPATH.append`; a caller's `local -x ZPATH` is changed by both, in its own function and in a called one. A stage `{ @ XPATH.append("/d") } | cat` changes it too.
-- **Do**: whatever names an exported variable in a subshell, a stage or a job (bare name or `$`, global, closure or export of a caller) gives the subshell's copy. Copying when the subshell starts is fine (Python has no copy-on-write).
-- **Done**: a row for each case above, and for a nested subshell.
+- **Concern**: a change in place reaches the caller through the names that do not go through the layers. On 3bd2053:
+  - an exported global (`export XPATH`, or a global named like an inherited variable): `XPATH.append(…)` in `( … )`, a stage, a job, a nested subshell, or a function called there. `$XPATH.append(…)` stays inside: the environment copies on read (`xonsh_env._copy_in`).
+  - an exported local, from its own function: `ZPATH.append(…)` and `$ZPATH.append(…)` in a body, in a commands-only body (`( echo @(ZPATH.append("/c") or 1) )`, whose list is a lambda), and in a function nested in the exporter that the body calls. From another function it stays inside already.
+- **Do**, globals (`runtime/variables.py`, `subshell.py`):
+  - `Variables.lists()`: the exported globals whose value is a mutable container and that no layer holds, each typed by `Store.env_typed` (kept as it is if that raises). On the main thread, `retype` the global first, so that the identity below is that of the typed object.
+  - `forked` takes them and puts their `copied` values in a **base layer**, outermost (`subshell=True`), only when there are some. Outermost, so that a caller's export of the same name still wins and `del $X` of it uncovers the copy.
+  - `Layer.originals: dict[str, object]`: for each name of a base layer, the global's object when the copy was made. The cell counts only while the namespace still holds that object. So after a function's `global XPATH; XPATH = XPATH + [d]`, which reaches outside (accepted), the subshell sees the new list too: `( add("/g"); add("/h"); echo $XPATH )` prints both. `_cell`, `_cells` and `names` apply this rule; `_copy` keeps `originals`.
+  - `hides`: a cell that does not count is skipped; it does not end the search.
+  - Bare reads need no compiler change: the guard asks `hides`.
+  - Without a `Session` (`tests/backend/` starts pipelines without one) there are no lists. `subshell` and `Fork` get them from the backend's bound variables, not from a module global.
+- **Do**, locals (`compiler/subshells.py`):
+  - `rewrite_variables` passes the set that `export_locals` returns to `read_layers`, and calls it when that set is not empty too.
+  - A read (`x`, `$x`, or a word's part) of an exported local, from any scope other than the function it is a local of, lambdas included, becomes `(__xoxo__.own('x', lambda: x) if __xoxo_n__ else x)`, with `own_env` and `own_part` for `$x`. Not in a scope that declares it `nonlocal`, and not the read in the lambda that `Ops.export` takes the cell from (mark it).
+  - Only reads: `del` and `+=` keep the rule of `_is_written`. The names that `_is_written` finds keep their unguarded form.
+  - `Ops.own`, `own_env`, `own_part`: outside a subshell, the local.
+- **Do**, threads: `xonsh_env._changed_in_place` also allows the replacement in a subshell, whose cells are its thread's own. Today, with `def g(): $MANPATH.append("/n")`, `{ MANPATH = "/m"; g(); echo $MANPATH } | cat` prints `/m` (the same in `( … )` prints `/m:/n`): make it a row.
+- **Tests**: `groups.xo`, each printing the list inside, where it is changed, then outside, where it is not:
+  - a global by `export XPATH`, and one named like an inherited variable: bare and `$`, in `( … )`, `$(…)`, a stage, a job, a nested subshell, a commands-only body, a called function;
+  - a caller's `local -x ZPATH`: the same, from its own function, a function nested in it, and a called one;
+  - `printenv XPATH` in the subshell after the change; `( add("/g"); add("/h"); echo $XPATH )` as above; `nonlocal ZPATH; ZPATH = […]` reaches the function;
+  - `xs = [1]; ( xs.append(2) )`, not exported, reaches outside (on lines of their own).
+  - `tests/compiler/test_variables.py`: the lowering of a nested read. `-m perf`: `test_variables_perf.py` unchanged.
+- **Docs**: architecture.md, "The subshell is fork-less": the base layer.
+- **Done**: the rows pass, those with a thread 20 times under load. One session.
 
 ### [ ] T68 Aliases of a subshell
 
-- **Concern**: `( alias x='echo hi' ); x` prints `hi`. bash and zsh keep `alias` and `unalias` inside `( … )`.
-- **Do**: each shell has its own alias table: a subshell, stage or job starts with a copy, so `alias` and `unalias` work inside and are gone at its end. The copy is cheap (2 µs for 37 aliases). Only if this turns out costly to build: `alias NAME=…` and `unalias` fail there with a clear message, and listing still works.
-- **Done**: rows for `( … )`, `$(…)`, a stage, a job and a nested subshell; `alias | cat` lists.
+- **Concern**: `( alias x='echo hi' ); x` prints `hi`; so do `$(…)`, a stage, a job, `aliases["x"] = …` in a body, `alias x='echo hi' | cat`, and the aliases of `( source-bash f.sh )`. bash and zsh keep them inside.
+- **Do**:
+  - `runtime/xonsh_aliases.py`: Xonsh keeps the table in `Aliases._raw` and `_docs`. In `XoxoAliases` both become properties: the running subshell's table if there is one, else the object's own. The running table is a module `ContextVar` that holds `(owner, raw, docs)`; a table of another owner is ignored, as `aliases | {…}` makes other objects. So `aliases`, `XSH.aliases`, `alias`, `unalias`, `source-bash` and Xonsh's lookups follow with no other change. `_system` stays shared.
+  - `Backend.forked_aliases()`: copies both dicts now, and returns a callable that gives the context manager under which the copy is the running table. `subshell()` uses both at once; `Fork` copies in `__init__` and enters in `_run`. `tests/fakes.py`: a `nullcontext`.
+  - The copy leaves out the `__xoxo_stage_N` entries. A stage's copy is taken while they are in the table, and `{ alias; } | cat` lists one today.
+  - `alias` and `unalias` as a stage, or with `&`, run as a user's function alias does there: `XoxoAliases.get` gives a `_Guarded` for them, unless the user replaced them. Without it their thread has an empty context: `( alias x=…; alias | cat )` would list the shell's table, and `alias x=… | cat` would write to it. The other builtins as stages stay as they are (agent-proposed, "A builtin as a stage is no subshell": take `alias` and `unalias` as done there).
+  - `interpreter/aliases.py`, `compile`: `exec(alias.code, scope, found)` with a dict of its own for `found`, instead of a name put in the namespace and popped, on which two threads can collide.
+- **Tests**: `aliases.xo`: for each of `( … )`, `$(…)`, a stage, a job and a nested subshell, an alias defined there runs there and is not found after; `unalias` of an outer alias inside, which still works after; `aliases["x"] = "…"` and a function alias in a body; a subshell sees the outer aliases; `alias | cat` lists, also inside a subshell that defined one; `alias x=… | cat` leaves nothing; `{ alias; } | cat` has no `__xoxo_stage_`. `test_sources.py`: the aliases of `source-bash` and `source-zsh` in a subshell (skip without zsh). `test_xonsh_compat.py`: `Aliases` keeps its entries in `_raw` and `_docs` only.
+- **Docs**: architecture.md, State owners: the alias table.
+- **Done**: the rows pass; `test_a_subshell_costs_little` holds. One session.
 
 ### [ ] T69 `source` in a subshell stays inside
 
-- **Concern**: after `y = "outer"`, `( source inc.xo )` with `y = "sourced"` in the file leaves `y` as `sourced`. In bash nothing gets out.
-- **Do**: what a sourced `.xo` file binds, defines or sets in a subshell, stage or job is gone at its end; the rest of the body sees it. Check `source-bash` and `source-zsh` for the same, aliases included.
-- **Done**: rows for a variable, a function, an export and an alias of a sourced file; `source` outside a subshell as before.
-
+- **Concern**: after `y = "outer"`, `( source inc.xo )` with `y = "sourced"` in the file leaves `y` as `sourced`; in a job, the shell sees it while the job runs. `( y = 1; source inc.xo; echo $y )` prints 1: the file neither sees nor sets the body's `y`. The variables of `source-bash` and `source-zsh` already stay inside, their aliases with T68. `source-xonsh` (so `source f.xsh`) binds in the session as xoxo's does.
+- **Rule**: in a subshell, a sourced file runs as if its top level were the body's. What it binds, exports, or defines is the subshell's:
+  - the rest of the body sees it, and so do the functions called there and nested subshells;
+  - the file reads and assigns the body's own names (`( y = 1; source inc.xo; echo $y )` prints `sourced`), then the session's globals, which it does not change;
+  - a function of the file keeps working on the subshell's names, its `global n; n += 1` included;
+  - inherited variables are variables there: `EDITOR = "vim"` in the file reaches the subshell's commands;
+  - a local of a *function* around the subshell stays unseen by the file, and hides what the file binds, as for a `source` outside a subshell.
+- **Do**, the namespace (`runtime/variables.py`, or a module next to it):
+  - `Sourced(dict)`: the globals of the files that a subshell sources. Its own items are what they bound, plus `__builtins__` and `__xoxo_n__` = 1 (code there always asks the layers). It is a field of the subshell's own `Layer`, made at the first `source`; `_count` counts a layer that has one. `_copy` gives a nested subshell a new `Sourced` with the same items (`copied` for an exported one).
+  - `__missing__`: the layers' cell (`KeyError` when `DELETED`), then the body's local, then the session's namespace. CPython calls it for a dict subclass in functions and at module level. In a class body it goes from the globals' own items straight to the builtins: so `__builtins__` is a `Builtins` whose `variable` does the same lookup, then the environment. Checked on 3.13 and 3.14.
+  - `__setitem__`, which module-level code calls: a dunder name or `_` is a plain item. Else, if the body has a local of that name, or the layers a cell, assign it and drop the plain item; else a plain item. A `DELETED` cell in the subshell's own layer is dropped first, so that `del h`, then `def h`, does not export `h`.
+  - `__delitem__`: `KeyError` when the name is not found; else drop the item and empty the body's cell, and `unset_in_subshell` only if the session has the name or it is an inherited variable.
+  - `__contains__`, `get`, `keys` and `__iter__` answer for the whole chain (`Variables`, Xonsh's parser). `STORE_GLOBAL` and `dict.update` write plain items directly: fine.
+  - `Variables.namespace` becomes the running shell's: the innermost `Sourced` of the stack, else the session's dict, which `lists`, `Sourced` and the `originals` of T67 use under another name. `$x`, bind on write and `export x` then follow. `Session.namespace` stays the session's dict: the prompt, completion and jedi read that.
+  - `Variables.export` in a subshell: a name that is a local of the body exports its cell. `Variables.unset`: nothing to do when the running namespace is a `Sourced`.
+  - `hides` is true, and `Ops.read` answers, for a plain item of a `Sourced` in the stack, after the cells. Test it in the same loop (`layer.sourced is not None and …`): a second loop broke the 10× budget.
+- **Do**, the body's locals:
+  - `Ops.inherit` gets them all already: keep every cell in the own layer's `locals`, next to `inherited`. `_copy` copies those that have a value, sharing the new cell with `cells` for an inherited one.
+  - `compiler/subshells.py`: T67's guarded read also applies to a name bound by a *subshell's body* and read from any other scope. `Ops.own` looks in the layers, then in `locals`, then calls the lambda. Else `( y = 1; ( source inc.xo; echo $y ) )` prints 1.
+- **Do**, who runs files:
+  - `run_source` executes in the running subshell's `Sourced`, made if there is none, else in `session.namespace`.
+  - Xonsh's `source` executes in `XSH.ctx`: a property on `XSH`'s class that gives the same answer. Not a swap of the attribute, which is the process's.
+  - `pipeline.py`: `not_found_message` gets the running namespace (the hint "`fn` is a Python name").
+- **Known limits**, in `Sourced`'s docstring: a function defined *outside* the subshell that does `global n; n = …` writes the session's `n` (accepted), and does not see its own write if a file bound `n` in the subshell. `:=` in a comprehension of the file does not reach the body's local of that name.
+- **Tests**: `tests/interpreter/test_sources.py`, with files in `tmp_path`, each looking inside, then outside:
+  - a variable, a function, a class whose body reads a session global, an import, `$X = v`, `export y`, an alias; in `( … )`, `$(…)`, a stage, a job (the shell does not see them *while* it runs) and a nested subshell;
+  - the body's local, read and set by the file, assigned again after (`printenv` when it is exported), and from a nested subshell;
+  - `EDITOR = "vim"` with `EDITOR` inherited; after `$y = "mine"`; after `del $EDITOR`; `del` in the file of its own name and of the session's;
+  - a counter with `global`, called twice; two nested `source`s of the file that defines it;
+  - `source` in a function, called in a subshell, then outside; an alias and a function alias that source a file, as stages;
+  - `source f.xsh`; `source-bash` and `source-zsh`: a variable, an alias;
+  - a file that raises, and one that runs `exit 3`: nothing is left;
+  - `source` outside a subshell: the existing tests, unchanged.
+- **Docs**: architecture.md: State owners (the user namespace) and "The subshell is fork-less".
+- **Done**: the rows pass, those with a thread 20 times under load; the full suite on 3.14 and 3.13 and `-m perf`, as this is the last task. One long session.
 
 ## Wish list
 

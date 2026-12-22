@@ -2,7 +2,7 @@
 
 The PO's design, written up with Opus after discussions from 2026-12-16 to 2026-12-21. It replaces [2026-12-19c](2026-12-19c_variables-and-env-design.md) and settles the name and isolation questions of [2026-12-16](2026-12-16_subshells-and-threads.md) and [2026-12-17](2026-12-17_subshell-fork-experiments.md). The constraints of the OS, Python and Xonsh are in [general_knowledge/2026-12-20](../general_knowledge/2026-12-20_os-python-xonsh-scoping-limits.md). Decision 206 (shared descriptors) comes from the same discussion.
 
-§1–§6 are agreed, and the PO accepted the defaults of §8 on 2026-12-22, with the changes marked there. §7 is the plan, split into tasks in `project/TASKS.md`. Revised on 2026-12-22 from the PO's answers: the words "subshell" and "group", the mode rules of a body (§6), `NAME=word` (§3), inherited names in a subshell (§4), `del` (§3).
+§1–§6 are agreed, and the PO accepted the defaults of §8 on 2026-12-22, with the changes marked there. §7 is the plan, split into tasks in `project/TASKS.md`. Revised on 2026-12-22 from the PO's answers: the words "subshell" and "group", the mode rules of a body (§6), `NAME=word` (§3), inherited names in a subshell (§4), `del` (§3). Later that day, from the PO's three additions (T67–T69): a subshell's own exported lists, aliases and `source` (§6, §8.8).
 
 Words, as in bash: `( … )` is a **subshell**, `{ … }` a **group**. The **body** is the statements inside either, or inside `$(…)`, `${ … }`, `<(…)`, `![…]`, `$[…]`.
 
@@ -135,11 +135,14 @@ How the statements of a body are read:
 
 What a body does:
 
-- **`( … )`, `$(…)` and `<(…)`** start a shell with a copy of the caller's function exports and shell variables. The body is compiled as one nested function, so its assignments are its own locals (shell and process variables aside, §5). `nonlocal` and `global` still reach outside, on purpose. Exports, shell variables and process variables set inside stay inside, and a `$X = v` that finds no binding creates `X` in the subshell's environment. A mutation such as `xs.append(…)` reaches the caller.
+- **`( … )`, `$(…)` and `<(…)`** start a shell with a copy of the caller's function exports and shell variables. The body is compiled as one nested function, so its assignments are its own locals (shell and process variables aside, §5). `nonlocal` and `global` still reach outside, on purpose. Exports, shell variables and process variables set inside stay inside, and a `$X = v` that finds no binding creates `X` in the subshell's environment.
+  - An exported variable is a copy, however it is named: `( XPATH.append(…) )` leaves the caller's list alone. A change in place of any other object, such as `xs.append(…)`, reaches the caller.
+  - The alias table is a copy: `alias` and `unalias` inside stay inside.
+  - A file that the body sources runs as if its top level were the body's: what it binds, exports or defines is the subshell's.
 - **Standalone `( … )` and `$(…)`** run on the calling thread, which keeps job control, signal handlers and objects bound to a thread (`sqlite3`, asyncio). The cwd and the umask are restored when the subshell ends, as today. The environment snapshot of `runtime/subshell.py` goes away, because writes now go to the subshell's own layer.
 - **`{ … }`** runs in the current scope. When it is a statement, its statements are lowered inline. When it is an expression, it becomes a nested function whose assigned names are declared `nonlocal` or `global`.
 - **A pipeline stage or a `&` that runs Python code** (a subshell, a group or a function alias) runs in its own thread:
-  - the thread starts with a copy of the caller's function exports, shell variables and `contextvars` context (`copy_context().run`);
+  - the thread starts with a copy of the caller's exported variables, shell variables, aliases and `contextvars` context (`copy_context().run`);
   - on Linux, it calls `os.unshare(os.CLONE_FS)` first, so its `cd` and umask are its own and its children's. Decision 203's race between stages goes away;
   - on other systems, `cd` in such a thread is an error. The backlog item "`cd` in a subshell thread outside Linux" in `../../ws-xoxo/backlog/agent-proposed.md` becomes a comment next to that error;
   - descriptors are shared (decision 206).
@@ -196,7 +199,7 @@ Opus chose these where the discussion stopped. The PO accepted them, and changed
 5. `local` without `-x` isn't part of the design: an assignment already makes a local.
 6. Standalone `( … )` and `$(…)` run on the calling thread, and only stages and `&` get a thread (§6).
 7. Inside a subshell, `export X` of an outer global puts its current value in the subshell's environment, and doesn't flag the outer global.
-8. `source` is unchanged. 19c's "runs in the caller's scope" is dropped for now.
+8. `source` is unchanged outside a subshell. 19c's "runs in the caller's scope" is dropped for now. In a subshell, its effects stay inside (§6). Changed by the PO, 2026-12-22.
 
 The PO also answered two questions met while building T50–T55:
 
