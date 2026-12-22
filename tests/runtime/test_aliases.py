@@ -399,7 +399,7 @@ def test_a_list_alias_anywhere_else_is_an_error_with_a_hint(
 
 
 @pytest.mark.parametrize("index", [0, 1])
-def test_a_list_alias_in_a_pipeline_that_runs_is_a_group_stage(index: int) -> None:
+def test_a_list_alias_in_a_pipeline_that_runs_is_a_stage(index: int) -> None:
     cmds = [Command(("cat",)), Command(("cat",))]
     cmds[index] = Command(("up", "x"), env={"A": "1"})
     resolved = resolve(cmds, ["|"], lookup_of(list_alias("up")), whole=True)  # type: ignore[arg-type]
@@ -410,7 +410,7 @@ def test_a_list_alias_in_a_pipeline_that_runs_is_a_group_stage(index: int) -> No
     assert (stage.argv, stage.env, resolved[1]) == (("up",), {"A": "1"}, ["|"])
 
 
-def test_words_for_a_list_alias_that_ends_in_a_group_are_an_error() -> None:
+def test_words_for_a_list_alias_that_ends_in_a_compound_are_an_error() -> None:
     with pytest.raises(AliasError, match="takes no words: x"):
         resolve(
             [Command(("up", "x"))], [], lookup_of(list_alias("up", False)), whole=True

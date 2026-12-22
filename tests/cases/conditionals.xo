@@ -96,7 +96,7 @@ $d = "a*"
 #> 6
 #> 7
 
-# operators, groups and `!`
+# operators, parentheses and `!`
 [[ ( -n a || -n "" ) && ! ( b == c ) ]] && echo 1
 [[ a < b && b > a ]] && echo 2
 [[ ! -n "" ]] && echo 3

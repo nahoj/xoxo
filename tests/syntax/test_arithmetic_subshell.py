@@ -1,5 +1,5 @@
 """`((…))` at the start of a command is an error; other `((` are nested
-groups."""
+subshells."""
 
 import pytest
 
@@ -8,7 +8,9 @@ from xoxo.syntax import SourceFile, XoxoSyntaxError, parse
 from xoxo.syntax.sexpr import sexpr
 
 MESSAGE = "`((…))` is bash's arithmetic"
-HINT = "write arithmetic as `@(n + 1)`; a group in a group needs a space: `( (…) )`"
+HINT = (
+    "write arithmetic as `@(n + 1)`; a subshell in a subshell needs a space: `( (…) )`"
+)
 
 # (text, span of the error: from the first `(` to the last `)`)
 ERRORS = [
@@ -38,8 +40,8 @@ def test_arithmetic_is_an_error(text: str, span: tuple[int, int]) -> None:
     assert (diagnostic.span.start, diagnostic.span.end) == span
 
 
-# Nested groups: not adjacent at the start, or not adjacent at the end
-GROUPS = [
+# Nested subshells: not adjacent at the start, or not adjacent at the end
+NESTED = [
     "( (a) )",
     "( (a))",
     "((a) )",
@@ -54,8 +56,8 @@ GROUPS = [
 ]
 
 
-@pytest.mark.parametrize("text", GROUPS)
-def test_nested_groups_parse(text: str) -> None:
+@pytest.mark.parametrize("text", NESTED)
+def test_nested_subshells_parse(text: str) -> None:
     assert parse(SourceFile("t", text))
 
 
@@ -66,13 +68,13 @@ def test_a_parenthesis_in_a_word_is_still_an_error_elsewhere() -> None:
 
 
 def test_the_error_does_not_depend_on_what_follows() -> None:
-    """A prefix that ends after the inner `)` reads nested groups: more typing decides."""
+    """A prefix that ends after the inner `)` reads nested subshells: more typing decides."""
     assert "ERROR" not in show("((i++)", stop=6)
     assert "ERROR" in show("((i++))", stop=7)
 
 
-def test_a_group_of_a_group_has_its_shape() -> None:
+def test_a_subshell_of_a_subshell_has_its_shape() -> None:
     text = "((a) )"
     assert sexpr(parse(SourceFile("t", text))) == (
-        "(module (ulist (pipe (group (ulist:group (pipe (group (ulist:group (pipe (cmd a))))))))))"
+        "(module (ulist (pipe (subshell (ulist:compound (pipe (subshell (ulist:compound (pipe (cmd a))))))))))"
     )

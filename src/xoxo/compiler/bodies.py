@@ -1,4 +1,5 @@
-"""The bodies of groups and forms that hold Python statements, as nested functions.
+"""The bodies of subshells, groups and forms that hold Python statements, as nested
+functions.
 
 Where such a body is a thunk, ``lower_u`` leaves a lambda that holds its statements
 (``xoxo_body``), says whether what they assign is their own (``xoxo_scope``:
@@ -147,7 +148,7 @@ class _Lifting:
         for node in itertools.chain.from_iterable(map(_own, statements)):
             hint = None
             if isinstance(node, ast.Return):
-                message = "`return` cannot leave a group"
+                message = f"`return` cannot leave {function.form}"
                 if function.subshell:
                     hint = "`exit N` ends a subshell with status N"
             elif isinstance(node, ast.Await | ast.Yield | ast.YieldFrom):

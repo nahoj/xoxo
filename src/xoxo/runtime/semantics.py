@@ -283,21 +283,21 @@ def subshell(
 ) -> object:
     """`( L ; M )`: the thunks in turn in a subshell with the redirections applied
     (language reference, Operators); the value of the last. `exit` inside ends the
-    group with its status as a ``Result``, without raising: ``(exit 3)`` is
+    subshell with its status as a ``Result``, without raising: ``(exit 3)`` is
     `<returncode=3>`.
 
     As a stage of a chain, a ``stdin`` value is written to a temp file of
-    the call that the group reads ahead of its own redirections, and ``capture``
+    the call that the subshell reads ahead of its own redirections, and ``capture``
     does what ``result`` does around the subshell. With ``bang`` (`! ( L )`) the
     ``Result`` is inverted and becomes ``$?``.
     """
-    return _group(session, thunks, redirects, stdin, capture, bang, subshell=True)
+    return _compound(session, thunks, redirects, stdin, capture, bang, subshell=True)
 
 
 def stage(thunks: Sequence[Thunk]) -> Thunk:
-    """The body of a group that is a stage of a pipeline (decision 203): the thunks in
-    turn, the value of the last. ``pipeline.Plan`` runs it as a subshell, in xonsh's
-    thread, with the stage's streams."""
+    """The body of a subshell or a group that is a stage of a pipeline (decision
+    203): the thunks in turn, the value of the last. ``pipeline.Plan`` runs it as a
+    subshell, in xonsh's thread, with the stage's streams."""
     return lambda: _in_turn(thunks)
 
 
@@ -311,7 +311,7 @@ def block(
 ) -> object:
     """`{ L ; M }`: what ``subshell`` does, in the current context: a `cd` inside
     stays, and `exit` leaves the shell (2026-11-22)."""
-    return _group(session, thunks, redirects, stdin, capture, bang, subshell=False)
+    return _compound(session, thunks, redirects, stdin, capture, bang, subshell=False)
 
 
 def check[T](value: T) -> T:
@@ -374,7 +374,7 @@ def _run_group(
     return outcome
 
 
-def _group(
+def _compound(
     session: "Session",
     thunks: Sequence[Thunk],
     redirects: Sequence[list[Redirect]],
@@ -384,11 +384,11 @@ def _group(
     *,
     subshell: bool,
 ) -> object:
-    def run_group() -> object:
+    def run() -> object:
         with _redirections(session, redirects, stdin) as flat:
             return _in_context(session, thunks, flat, subshell=subshell)
 
-    value = _capturing(session, run_group, capture)
+    value = _capturing(session, run, capture)
     if bang and isinstance(value, Result):  # `! ( L )`: the status is inverted
         value = value.inverted()
         session.last_result = value
@@ -409,8 +409,8 @@ def redirected(
 def _redirections(
     session: "Session", redirects: Sequence[list[Redirect]], stdin: object
 ) -> Iterator[list[Redirect]]:
-    """The redirections of a group as ``destination`` takes them, with the temp files
-    that they and a ``stdin`` value need, for the extent of the ``with``."""
+    """The redirections of a subshell or group as ``destination`` takes them, with the
+    temp files that they and a ``stdin`` value need, for the extent of the ``with``."""
     with TempFiles(session.temp) as files:
         flat = list(write_here_strings(tuple(r for g in redirects for r in g), files))
         files.adopt(  # `{ L } < <(M)`: the files of the targets

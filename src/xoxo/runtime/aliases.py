@@ -55,8 +55,8 @@ class Threaded:
 
 # Set while a function alias runs in xonsh's thread (a stage of a pipeline, `!(…)`,
 # `&`: decision 137), None elsewhere. Descriptors 0-2 are process-wide, so no swap
-# may happen there: a capture or a redirected group changes ``fds`` instead, and the
-# commands it starts are given them as `/dev/fd/N` redirections (decision 176).
+# may happen there: a capture or a redirected subshell or group changes ``fds`` instead,
+# and the commands it starts are given them as `/dev/fd/N` redirections (decision 176).
 THREADED: ContextVar[Threaded | None] = ContextVar("xoxo_threaded_alias", default=None)
 
 
@@ -80,8 +80,9 @@ class TextAlias:
     alias, ``args`` (the command's words after its name, already expanded) added to the
     last command. ``kind`` is `command` (one command), `pipeline` (several) or `list`
     (several commands: ``build(args)`` runs them and returns the last ``Result``).
-    ``takes_args`` is False when the last command of a list is a group. ``open``: the
-    text ends in an operator (`cd .. &&`), and ``args`` are the command after it.
+    ``takes_args`` is False when the last command of a list is a subshell or a group.
+    ``open``: the text ends in an operator (`cd .. &&`), and ``args`` are the command
+    after it.
     """
 
     name: str
@@ -187,7 +188,7 @@ def resolve(
 
     An alias of several commands is a ``Group`` when ``whole`` (the pipeline is the
     caller's whole, run to completion) and it is the pipeline's one command; a stage
-    of a longer pipeline that runs to completion is a group stage (``Command.stage``,
+    of a longer pipeline that runs to completion is a `{ … }` stage (``Command.stage``,
     decision 203); anywhere else (`&`, `!(…)`) it is an ``AliasError``. A function
     alias is a ``Group`` in the first case and is left to the backend anywhere else.
     """
@@ -221,8 +222,8 @@ def _list_alias(
         )
     if args and not alias.takes_args:
         raise AliasError(
-            f"{name} ({alias.text}) ends in a group, which takes no words: "
-            f"{shlex.join(args)}"
+            f"{name} ({alias.text}) ends in a subshell or a group, which takes no "
+            f"words: {shlex.join(args)}"
         )
     if not whole:  # a stage: its body runs in xonsh's thread, as a function alias
 

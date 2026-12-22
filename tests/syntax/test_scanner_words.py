@@ -301,12 +301,15 @@ PARENS = [
     ("echo f(x)", f"{S} W_TEXT[echo] W_TEXT[f] ERROR[(x)]"),
     ("echo f(a|b)", f"{S} W_TEXT[echo] W_TEXT[f] ERROR[(a|b)]"),
     ("echo f()", f"{S} W_TEXT[echo] W_TEXT[f] ERROR[(] ERROR[)]"),
-    ("(cd x)", f"{S} GROUP_OPEN[(] {S} W_TEXT[cd] W_TEXT[x] CLOSE[)]"),
-    ("( (a) )", f"{S} GROUP_OPEN[(] {S} GROUP_OPEN[(] {S} W_TEXT[a] CLOSE[)] CLOSE[)]"),
+    ("(cd x)", f"{S} SUBSHELL_OPEN[(] {S} W_TEXT[cd] W_TEXT[x] CLOSE[)]"),
+    (
+        "( (a) )",
+        f"{S} SUBSHELL_OPEN[(] {S} SUBSHELL_OPEN[(] {S} W_TEXT[a] CLOSE[)] CLOSE[)]",
+    ),
     # `((…))` is bash's arithmetic: an error over the whole form
     (
         "((a))",
-        f"{S} GROUP_OPEN[(] {S} GROUP_OPEN[(] {S} W_TEXT[a] CLOSE[)] ERROR[((a))] CLOSE[)]",
+        f"{S} SUBSHELL_OPEN[(] {S} SUBSHELL_OPEN[(] {S} W_TEXT[a] CLOSE[)] ERROR[((a))] CLOSE[)]",
     ),
 ]
 
@@ -341,7 +344,7 @@ AT = [
      f'{S} W_TEXT[echo] DQ_OPEN["] VAR[$p] DQ_CLOSE["] PSUBST_OPEN[@] PY[d] CLOSE'),
     ("echo @x;", f"{S} W_TEXT[echo] PSUBST_OPEN[@] PY[x] CLOSE SEMI[;]"),
     ("(echo @x)",
-     f"{S} GROUP_OPEN[(] {S} W_TEXT[echo] PSUBST_OPEN[@] PY[x] CLOSE CLOSE[)]"),
+     f"{S} SUBSHELL_OPEN[(] {S} W_TEXT[echo] PSUBST_OPEN[@] PY[x] CLOSE CLOSE[)]"),
     ("echo >@x", f"{S} W_TEXT[echo] REDIR[>] PSUBST_OPEN[@] PY[x] CLOSE"),
     # literal: not followed by a letter or `_`, after other text, in quotes, the
     # first word (a decorator)

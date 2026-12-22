@@ -102,9 +102,10 @@ def test_lists(text: str, expected: str) -> None:
     assert unparse(text, interactive=True) == expected.replace("O.", "__xoxo__.")
 
 
-# Groups (T6.4): (source, script, interactive top level when it differs: it displays).
-# The lists of a group are checked when the statement that holds it is.
-GROUPS = [
+# Subshells and groups (T6.4): (source, script, interactive top level when it differs:
+# it displays).
+# Their lists are checked when the statement that holds them is.
+COMPOUNDS = [
     ("(cd src && make)",
      "O.check(O.subshell(lambda: O.run([O.cmd(['cd', 'src'])])"
      " and O.check(O.run([O.cmd(['make'])]))))",
@@ -158,8 +159,8 @@ GROUPS = [
 ]  # fmt: skip
 
 
-@pytest.mark.parametrize(("text", "script", "interactive"), GROUPS)
-def test_groups(text: str, script: str, interactive: str | None) -> None:
+@pytest.mark.parametrize(("text", "script", "interactive"), COMPOUNDS)
+def test_subshells_and_groups(text: str, script: str, interactive: str | None) -> None:
     assert unparse(text) == script.replace("O.", "__xoxo__.")
     assert unparse(text, interactive=True) == (interactive or script).replace(
         "O.", "__xoxo__."
@@ -451,7 +452,7 @@ def test_a_failed_first_operand_skips_the_rest_of_an_and() -> None:
     assert backend.started == [(Command(("false",)),)]
 
 
-def test_exit_in_a_group_sets_the_status_and_the_script_goes_on() -> None:
+def test_exit_in_a_subshell_sets_the_status_and_the_script_goes_on() -> None:
     backend = FakeBackend([(3,)])
     backend.exit_status = 3
     session = Session(backend, {})
@@ -463,12 +464,12 @@ def test_exit_in_a_group_sets_the_status_and_the_script_goes_on() -> None:
     assert namespace["x"] == 3
 
 
-def test_a_failing_command_in_a_group_stops_a_script() -> None:
+def test_a_failing_command_in_a_subshell_stops_a_script() -> None:
     with pytest.raises(CommandError, match="false: exit status 1"):
         run("(false; echo x)", FakeBackend([(1,)]))
 
 
-def test_a_group_runs_its_commands_in_turn() -> None:
+def test_a_subshell_runs_its_commands_in_turn() -> None:
     backend, _ = run("(a; b && c)")
     assert backend.started == [
         (Command(("a",)),),
@@ -631,9 +632,9 @@ ERRORS = [
         "yield from y",
     ),
     # a body with Python statements
-    ("( x = 1\n  return )", "`return` cannot leave a group", "return"),
-    ("def f():\n    ![ return 1 ]", "`return` cannot leave a group", "return 1"),
-    ("( yield 1 )", "`yield` is not supported inside a group yet", "yield 1"),
+    ("( x = 1\n  return )", "`return` cannot leave a subshell", "return"),
+    ("def f():\n    ![ return 1 ]", "`return` cannot leave `![…]`", "return 1"),
+    ("( yield 1 )", "`yield` is not supported inside a subshell yet", "yield 1"),
     ("![ x = await y ]", "`await` is not supported inside `![…]` yet", "await y"),
     (
         "[![i = 1] for i in z]",
@@ -985,14 +986,14 @@ FAILURES = [
     ("x = $(false)", [(1,)], True, True),  # a value that failed
     ("x = $(false |-e)", [(1,)], True, True),
     ("if $ false: pass", [(1,)], False, False),  # `$ L` as a value
-    ("(false; true)", [(1,), (0,)], True, True),  # the lists of a group
+    ("(false; true)", [(1,), (0,)], True, True),  # the lists of a subshell
     ("(true; false)", [(0,), (1,)], True, True),
     ("false |> len", [(1,)], True, True),  # a chain ending in P
     ("@ x = $(echo) |> len", [(1,)], True, True),
     ("cat <| 'x'", [(1,)], True, True),  # `p <| x`
     ("@ 'x' |$ cat", [(1,)], True, True),  # `|$` as a P statement
     ("@ str(1) |$ cat", [(1,)], True, True),
-    ("(false; echo in) || echo x", [(1,), (0,)], False, False),  # group lists: last operand only
+    ("(false; echo in) || echo x", [(1,), (0,)], False, False),  # a subshell's lists: last operand only
     ("(false; echo in) && echo x", [(1,), (0,), (0,)], False, False),
     ("echo a && (false; echo b)", [(0,), (1,)], True, True),
     ("x |$ cat", [(0,), (1,)], True, True),  # `|$` as a U statement
@@ -1024,7 +1025,7 @@ DISPLAYS = [
     ("@ 'a'", [], b"", "'a'\n"),
     ("echo hi |> len", [(0,)], b"hi\n", "2\n"),  # a chain ending in P
     ("ls", [], b"", ""),  # a pipeline
-    ("(ls)", [], b"", ""),  # a group
+    ("(ls)", [], b"", ""),  # a subshell
     ("a && b", [], b"", ""),
     ("a || b", [(1,), (0,)], b"", ""),
     ("x |$ cat", [], b"", ""),
@@ -1166,7 +1167,7 @@ def test_a_job_at_the_prompt_is_displayed(capsys: pytest.CaptureFixture[str]) ->
     assert capsys.readouterr().out == "<job 'make' done>\n"  # `make &` shows nothing
 
 
-def test_a_group_as_a_chain_stage_gives_the_output_of_every_list(
+def test_a_subshell_as_a_chain_stage_gives_the_output_of_every_list(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     backend = FakeBackend([(0,), (0,)], stdout=[b"a\n", b"b\n"])
@@ -1178,7 +1179,7 @@ def test_a_group_as_a_chain_stage_gives_the_output_of_every_list(
     assert capsys.readouterr().out == "3\n"  # "a\nb"
 
 
-def test_a_group_after_a_value_pipe_runs_both_lists() -> None:
+def test_a_subshell_after_a_value_pipe_runs_both_lists() -> None:
     backend, namespace = run('@ r = "hi" |$ (cat; echo z)', FakeBackend([(0,), (0,)]))
     assert [cmds[0].argv for cmds in backend.started] == [("cat",), ("echo", "z")]
     assert isinstance(namespace["r"], Result)

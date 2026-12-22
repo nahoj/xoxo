@@ -10,7 +10,7 @@ In Unix-shell code, a basic command is a ***list*** (`L`) of words. A **word** i
 - `${NAME:-default}`: the value, or `default` when unset or empty
 - `$?`: the exit status of the last command, as a string
 - `$(L)`, `${ L }`: the value of the list `L`, converted to arguments. Captured text is one argument.
-- `<(L)`: the path of a temp file that holds what the list `L` writes to stdout (bash's process substitution, as a file rather than a stream). `L` runs to the end first, as in `$(L)` (a subshell; a failure raises before the command runs), and the file is removed when the command that names it ends (a background job: when it is waited for). Part of a word as `$(L)` is: `--file=<(ls)`; not inside `"…"`. `cat < <(L)` redirects from it. In P, `<(` is a comparison
+- `<(L)`: the path of a temp file that holds what the list `L` writes to stdout (bash's process substitution, as a file rather than a stream). `L` runs to the end first, as in `$(L)` (in a subshell; a failure raises before the command runs), and the file is removed when the command that names it ends (a background job: when it is waited for). Part of a word as `$(L)` is: `--file=<(ls)`; not inside `"…"`. `cat < <(L)` redirects from it. In P, `<(` is a comparison
 - `@(X)`: the value of the Python expression `X`, converted to arguments
 - `@name`, `@name(args)`: `@(name)` and `@(name(args))`; see below
 - `*` `?` `[…]` `**`: glob; `(N.)` at the end of a word: glob qualifiers (Expansion, step 5)
@@ -18,7 +18,7 @@ In Unix-shell code, a basic command is a ***list*** (`L`) of words. A **word** i
 - `{a,b}`, `{1..5}`, `{a..e}`: brace expansion; `{}` and `{x}` are literal
 - strings: see Strings
 
-`$` followed by anything else (whitespace, end of word) is an error: write `\$` or quote it. `$((` is an error too, in a word and in `"…"`: arithmetic is written `@(n + 1)`, and `$(L)` is already a subshell, so a group right inside it is written with a blank, `$( (…) )`.
+`$` followed by anything else (whitespace, end of word) is an error: write `\$` or quote it. `$((` is an error too, in a word and in `"…"`: arithmetic is written `@(n + 1)`, and `$(L)` already runs in a subshell, so a subshell right inside it is written with a blank, `$( (…) )`.
 
 `@` is special only in `@(` and in `@name`. Elsewhere it is literal: `user@host`, `HEAD@{1}`, `--o=@x`, `@~2` need no quoting.
 
@@ -38,7 +38,7 @@ curl -d @f(1)"x"          # the value of `f(1)`, then `x`
 
 `(` inside a word is an error, except in `$(`, `@(`, in a glob class (below), in glob qualifiers (Expansion, step 5), and in the first word of a statement, which it makes P.
 
-**Brackets match.** In U text, every `(`, `)`, `[`, `]`, `{`, `}` that is not quoted, escaped, in a comment, in the default of `${NAME:-default}` or inside a glob class must be matched by one of its kind, properly nested (`[{]}` is an error), within its command: one still open at a `;`, `|`, `&&`, `||` or at the closer of the form around it is an error, and so is a closer that matches nothing (`echo }`, `echo a]`, `tr { [`: write `\}`, `'['`). A newline inside an open bracket continues the line, as a blank (`[ -f x` then `]` on the next line). Each form has its own brackets: `$(…)`, `@(…)` and `"…"` hide theirs from the word around them. Once matched, a bracket plays the role its context gives it: `(` opens a group or a form; `[` is a glob class, the command `[` and its last argument `]`, or opens `![`; `{` is a brace expansion, a literal pair (`{}`, `{x}`, `HEAD@{1}`, `{{ .Title }}`), a group `{ L }` or `${ L }`. A command name follows the same rule and needs nothing else: `{}` is a command name like any word.
+**Brackets match.** In U text, every `(`, `)`, `[`, `]`, `{`, `}` that is not quoted, escaped, in a comment, in the default of `${NAME:-default}` or inside a glob class must be matched by one of its kind, properly nested (`[{]}` is an error), within its command: one still open at a `;`, `|`, `&&`, `||` or at the closer of the form around it is an error, and so is a closer that matches nothing (`echo }`, `echo a]`, `tr { [`: write `\}`, `'['`). A newline inside an open bracket continues the line, as a blank (`[ -f x` then `]` on the next line). Each form has its own brackets: `$(…)`, `@(…)` and `"…"` hide theirs from the word around them. Once matched, a bracket plays the role its context gives it: `(` opens a subshell or a form; `[` is a glob class, the command `[` and its last argument `]`, or opens `![`; `{` is a brace expansion, a literal pair (`{}`, `{x}`, `HEAD@{1}`, `{{ .Title }}`), a group `{ L }` or `${ L }`. A command name follows the same rule and needs nothing else: `{}` is a command name like any word.
 
 A **glob class** is a `[` and the `]` that ends it in the same piece of bare text, as bash and the wcmatch library read it:
 

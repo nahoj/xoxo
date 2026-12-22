@@ -1,6 +1,6 @@
-# `((` at the start of a command: bash's arithmetic is an error, nested groups run. Format: tests/xocases.py.
+# `((` at the start of a command: bash's arithmetic is an error, nested subshells run. Format: tests/xocases.py.
 
-# runs: a group in a group
+# runs: a subshell in a subshell
 ((true || false) && echo a)
 ( (echo b) )
 (((echo c) ) )

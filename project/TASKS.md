@@ -70,7 +70,7 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
 - **Docs**: reference.md: "Statements in groups and forms" (the rule, its examples), and the one-line `for` examples of "Python statements in a body". Use `$($ import shot.png)` (ImageMagick) for a command named like a keyword: xoxo has no `type` command.
 - **Done**: the rows pass. One session.
 
-### [ ] T65 "Subshell" and "group" as bash says them
+### [x] T65 "Subshell" and "group" as bash says them
 
 - **Concern**: the docs and the code call `( … )` a group; in bash, `( … )` is a subshell and `{ … }` a group. No behaviour changes.
 - **Words**: `( L )` is a **subshell**, `{ L }` a **group**, "a subshell or a group" for both, **body** for the statements inside these or a form. `$(…)` still *runs in* a subshell.

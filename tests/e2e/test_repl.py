@@ -572,7 +572,7 @@ def test_a_failure_in_a_function_at_the_prompt_keeps_its_message(
     assert "xoxo: false: exit status 1" in capfd.readouterr().err
 
 
-def test_a_group_and_a_job_at_the_prompt(
+def test_a_subshell_and_a_job_at_the_prompt(
     repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
 ) -> None:
     shell, pipe = repl

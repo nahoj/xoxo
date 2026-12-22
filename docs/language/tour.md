@@ -59,7 +59,7 @@ Reference: [words](words.md).
 
 ### Brackets match
 
-Unquoted `( ) [ ] { }` come in pairs within their command, as in Xonsh: `echo }`, `echo a]` and `tr { [` are errors, so write `\}` or `'['`. A newline inside an open bracket continues the line. A glob class's content does not count (`*.[(]`, `[]a]`), and neither does a `${X:-…}` default. Matched, a bracket does what its place says: a glob, the command `[ … ]`, a brace expansion, a literal `{}` or `HEAD@{1}`, a group.
+Unquoted `( ) [ ] { }` come in pairs within their command, as in Xonsh: `echo }`, `echo a]` and `tr { [` are errors, so write `\}` or `'['`. A newline inside an open bracket continues the line. A glob class's content does not count (`*.[(]`, `[]a]`), and neither does a `${X:-…}` default. Matched, a bracket does what its place says: a glob, the command `[ … ]`, a brace expansion, a literal `{}` or `HEAD@{1}`, a subshell, a group.
 
 ```xoxo
 find . -name '*.orig' -exec rm {} \;
@@ -96,7 +96,7 @@ $PATH.append("/opt/bin")
 
 ### Redirections
 
-bash's: `< > >> 2> 2>> &> &>> 2>&1 1>&2 <<<`. Xonsh's `e>` family is an error that shows the bash spelling. Groups take redirections too.
+bash's: `< > >> 2> 2>> &> &>> 2>&1 1>&2 <<<`. Xonsh's `e>` family is an error that shows the bash spelling. Subshells and groups take redirections too.
 
 ```xoxo
 make 2> err.log
@@ -232,7 +232,7 @@ jq '.[] | .name' <| json.dumps(rows)
 
 Reference: [the function side](reference.md#the-function-side-of--and-).
 
-### Groups and subshells
+### Subshells and groups
 
 `( … )` and `$(…)` run in a subshell: the directory, the environment and the umask come back after it.
 
@@ -242,7 +242,7 @@ root = $(cd @(d) && git rev-parse --show-toplevel)
 (cd src && pwd); pwd      # prints .../src, then the directory we were in
 ```
 
-`{ … }` and `${ … }` are the same without the subshell, as in bash: a `cd` inside stays, `exit` leaves the shell. `{` is a word followed by a space; the `}` that matches it closes, so the `;` before it is optional. `${ … }` is a value, like `$(…)`: the word goes on after its `}`.
+`{ … }`, a group, and `${ … }` are the same without the subshell, as in bash: a `cd` inside stays, `exit` leaves the shell. `{` is a word followed by a space; the `}` that matches it closes, so the `;` before it is optional. `${ … }` is a value, like `$(…)`: the word goes on after its `}`.
 
 ```xoxo
 { make; make test } > build.log
@@ -415,7 +415,7 @@ Reference: [where things end](reference.md#where-things-end).
 
 ### Aliases
 
-`aliases["ll"] = "ls -la"` and `alias ll='ls -la'` define a string alias, which is xoxo text compiled when it is set (a bad text is an error there). A one-command alias replaces the command and the words you type go after it. A pipeline alias is spliced into your pipeline: with `alias psg='ps aux | grep'`, `psg ssh | wc -l` is `ps aux | grep ssh | wc -l`. An alias of several commands (`alias up='cd .. && ls'`) runs alone as a group, so its `cd` stays; used as a stage of a pipeline it is a group in a pipeline (a subshell, so its `cd` is undone); with `&` or in `!(…)` it is an error with a hint (`$(up) |$ …` captures it). Arguments always go at the end: there is no `$args`.
+`aliases["ll"] = "ls -la"` and `alias ll='ls -la'` define a string alias, which is xoxo text compiled when it is set (a bad text is an error there). A one-command alias replaces the command and the words you type go after it. A pipeline alias is spliced into your pipeline: with `alias psg='ps aux | grep'`, `psg ssh | wc -l` is `ps aux | grep ssh | wc -l`. An alias of several commands (`alias up='cd .. && ls'`) runs alone as a group, so its `cd` stays; used as a stage of a pipeline it runs in a subshell (so its `cd` is undone); with `&` or in `!(…)` it is an error with a hint (`$(up) |$ …` captures it). Arguments always go at the end: there is no `$args`.
 
 ```xoxo
 alias ll='ls -la'

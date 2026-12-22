@@ -53,7 +53,7 @@ _FORMS = frozenset(
     {Tok.SUBST_OPEN, Tok.PSUBST_OPEN, Tok.RESULT_OPEN, Tok.JOB_OPEN, Tok.CAPTURE_FLAGS}
     | {Tok.CSUBST_OPEN, Tok.UNCAPTURED_OPEN, Tok.PROC_OPEN}
 )
-_GROUPS = frozenset({Tok.GROUP_OPEN, Tok.BRACE_OPEN})
+_COMPOUNDS = frozenset({Tok.SUBSHELL_OPEN, Tok.BRACE_OPEN})
 # After these a command name may follow.
 _COMMAND_NEXT = frozenset(
     {
@@ -77,7 +77,7 @@ _OPERATOR_CLASS = {
     Tok.SEMI: "u.operator",
     Tok.AMP: "u.operator",
     Tok.BANG: "u.operator",
-    Tok.GROUP_OPEN: "u.operator",
+    Tok.SUBSHELL_OPEN: "u.operator",
     Tok.BRACE_OPEN: "u.operator",
     Tok.TEST_OPEN: "u.operator",
     Tok.TEST_CLOSE: "u.operator",
@@ -115,10 +115,10 @@ _NOT_AFTER_SOFT = frozenset(
 class _List:
     """The state of one U list while the tokens are read."""
 
-    __slots__ = ("body", "cmd_pos", "group", "in_word", "redir", "word")
+    __slots__ = ("body", "cmd_pos", "compound", "in_word", "redir", "word")
 
-    def __init__(self, *, group: bool = False, body: bool = False) -> None:
-        self.group = group  # opened by a group's `(`, closed by its `)`
+    def __init__(self, *, compound: bool = False, body: bool = False) -> None:
+        self.compound = compound  # opened by a subshell's `(` or a group's `{`
         self.body = body  # holds statements, each with a list of its own
         self.cmd_pos = True  # the next word is a command name
         self.in_word = False  # the previous token was part of a word
@@ -251,7 +251,7 @@ def spans(
             if len(stack) > 1:
                 stack.pop()
             cls = "p.string"
-        elif kind in _FORMS or kind in _GROUPS:
+        elif kind in _FORMS or kind in _COMPOUNDS:
             cls = _open_form(stack, token)
         elif kind in _WORD_CLASS or kind in _INSIDE_QUOTES:
             cls = _word_part(stack[-1], token)
@@ -285,7 +285,7 @@ def _new_statement(stack: list[_List]) -> None:
     are kept."""
     while len(stack) > 1 and not stack[-1].body:
         stack.pop()
-    stack[-1] = _List(group=stack[-1].group, body=stack[-1].body)
+    stack[-1] = _List(compound=stack[-1].compound, body=stack[-1].body)
 
 
 @dataclass(slots=True)
@@ -295,21 +295,21 @@ class _PythonState:
 
 
 def _open_form(stack: list[_List], token: Token) -> str:
-    """`$(`, `${`, `![`, `$[`, `!(`, `@(`, the flags after them, and a group's `(` or
-    `{`: a form starts (or continues) a word in the list it is in; all but the flags
-    also open a list."""
+    """`$(`, `${`, `![`, `$[`, `!(`, `@(`, the flags after them, and the `(` or `{`
+    of a subshell or a group: a form starts (or continues) a word in the list it is
+    in; all but the flags also open a list."""
     kind = token.kind
     top = stack[-1]
     if kind is Tok.CAPTURE_FLAGS:
         return "form"
-    group = kind in _GROUPS
-    if group:
-        top.cmd_pos = False  # the group stands where a command would
+    compound = kind in _COMPOUNDS
+    if compound:
+        top.cmd_pos = False  # it stands where a command would
         top.in_word = False
     else:
         _start_or_continue_word(top, token)
-    stack.append(_List(group=group, body=kind in BODY_OPENERS))
-    return "u.operator" if group else "form"
+    stack.append(_List(compound=compound, body=kind in BODY_OPENERS))
+    return "u.operator" if compound else "form"
 
 
 def _close(stack: list[_List]) -> str:
@@ -317,7 +317,7 @@ def _close(stack: list[_List]) -> str:
     on."""
     if len(stack) == 1:
         return "u.operator"  # an unbalanced closer; the scanner reports it
-    return "u.operator" if stack.pop().group else "form"
+    return "u.operator" if stack.pop().compound else "form"
 
 
 def _start_or_continue_word(top: _List, token: Token) -> None:

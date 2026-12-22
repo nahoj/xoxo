@@ -426,7 +426,7 @@ def _read_for(fd: int, seconds: float) -> bytes:
     return shown
 
 
-@pytest.mark.parametrize("stage", ["group", "alias", "last"])
+@pytest.mark.parametrize("stage", ["subshell", "alias", "last"])
 def test_ctrl_c_ends_the_commands_a_thread_stage_started(
     tmp_path: Path, stage: str
 ) -> None:
@@ -437,15 +437,19 @@ def test_ctrl_c_ends_the_commands_a_thread_stage_started(
     import subprocess
 
     state, env = _pty_env(tmp_path)
-    marker = f"sleep 30.{ {'group': 5, 'alias': 6, 'last': 8}[stage] }"
+    marker = f"sleep 30.{ {'subshell': 5, 'alias': 6, 'last': 8}[stage] }"
     rc = Path(env["XDG_CONFIG_HOME"]) / "xoxo" / "rc.xo"
     rc.write_text(
         f"def f():\n    $ {marker}\n    $ echo no\naliases['f'] = f\n"
         if stage == "alias"
         else ""
     )
-    group = f"({marker}; echo no)"
-    lines = {"group": f"{group} | cat", "alias": "f | cat", "last": f"echo a | {group}"}
+    subshell = f"({marker}; echo no)"
+    lines = {
+        "subshell": f"{subshell} | cat",
+        "alias": "f | cat",
+        "last": f"echo a | {subshell}",
+    }
     line = f"{lines[stage]}\r".encode()
     pid, fd = spawn_on_a_pty(state, env)
     try:

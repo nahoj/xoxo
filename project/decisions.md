@@ -48,17 +48,17 @@ Why: PEP 701 lexing matches `ast.parse` on both versions.
 
 Why: the cwd is process-global and there is no fork.
 
-## 26. `await`, `yield` in a function side, a group or a form
+## 26. `await`, `yield` in a function side or a body
 
-Compile error, except in a `{ … }` that is a whole statement, which is part of the code around it (decision 208). `:=` is legal in a group or a form, where it binds by the form's rule, and still an error in a value pipe's function side.
+Compile error, except in a `{ … }` that is a whole statement, which is part of the code around it (decision 208). `:=` is legal in a body, where it binds by the rule of what holds it, and still an error in a value pipe's function side.
 
 Why: lambdas would misbehave silently.
 
-## 28. `2>&1`, `1>&2` order; group redirections
+## 28. `2>&1`, `1>&2` order; redirections of subshells and groups
 
-`2>&1` merges into wherever stdout finally goes, whatever the order (Xonsh): `2>&1 > f` differs from bash. `1>&2` goes to the stderr the command started with: `2> f 1>&2` sends stdout to the terminal (bash: to `f`). Groups apply their redirections in the written order, as bash.
+`2>&1` merges into wherever stdout finally goes, whatever the order (Xonsh): `2>&1 > f` differs from bash. `1>&2` goes to the stderr the command started with: `2> f 1>&2` sends stdout to the terminal (bash: to `f`). Subshells and groups apply their redirections in the written order, as bash.
 
-Why: Xonsh's semantics, pinned by compat tests. Rewriting `2> f 1>&2` into `> f 2>&1` fixes a spelling nobody writes; copying Xonsh's order into groups would copy a deviation into new code.
+Why: Xonsh's semantics, pinned by compat tests. Rewriting `2> f 1>&2` into `> f 2>&1` fixes a spelling nobody writes; copying Xonsh's order into them would copy a deviation into new code.
 
 ## 33. `&` followed by text
 
@@ -126,7 +126,7 @@ Options: a separate repository (would freeze internal modules into a versioned A
 
 A string alias is compiled when set and runs in the session's namespace. A command alias replaces the command, a pipeline alias is spliced into the user's pipeline, a list alias runs as a group when it is the whole pipeline. A text may end in `|`, `|&`, `&&`, `||` or `;` (the user's words are the command after it) or in a blank (the next word is an alias too).
 
-Options: bash's textual expansion before parsing: the scanner and highlighting would depend on the alias table, and a file compiles whole before its `alias` lines run. A list alias as a stage of a pipeline runs as a group stage (decision 203).
+Options: bash's textual expansion before parsing: the scanner and highlighting would depend on the alias table, and a file compiles whole before its `alias` lines run. A list alias as a stage of a pipeline runs in a subshell (decision 203).
 
 ## 137. Function aliases
 
@@ -262,9 +262,9 @@ On the left of `|$` and the right of `<|`, a dict is one line of JSON, and in an
 
 Options: one JSON array for a list of containers (a list is one line per element everywhere else); `str()` (Python's repr, which no tool reads).
 
-## 203. Groups as stages of a pipeline
+## 203. Subshells and groups as stages of a pipeline
 
-`( L ) | c`, `a | { L }` and a list alias as a stage run as a function-alias stage (decisions 137, 176): in Xonsh's thread with the stage's streams, as a subshell in both forms (bash runs every stage in one). The cwd and the environment are the process's while it runs: a `cd` inside is seen by the stages started meanwhile, and undone when it ends.
+`( L ) | c`, `a | { L }` and a list alias as a stage run as a function-alias stage (decisions 137, 176): in Xonsh's thread with the stage's streams, in a subshell, a group too (bash runs every stage in one). The cwd and the environment are the process's while it runs: a `cd` inside is seen by the stages started meanwhile, and undone when it ends.
 
 Options: refuse (the first version); a child xoxo process (loses the session's Python values).
 

@@ -44,10 +44,10 @@ whichever of its own first error and the plan's first diagnostic starts first; t
 scanner's come before both. A nested header on a continuation line of a bracketed header
 takes its column on its own physical line.
 
-The statements of a body (of a group, `$(`, etc.) are a text of their own: they are
+The statements of a body (of a subshell, `$(`, etc.) are a text of their own: they are
 planned apart from those around them, with the same stack. Columns are still counted in
 the source; the indentations written out start from the body's base, the column of its
-own statements (language reference, Statements in a group), so that the region of a body
+own statements (language reference, Statements in a body), so that the region of a body
 parses on its own.
 
     if a: for f in fs: g(f)        if a:

@@ -161,8 +161,8 @@ ERRORS = [
     ("()", "missing command", (0, 2)),
     ("(\n)", "missing command", (0, 3)),
     ("(a", "unclosed `(`", (0, 1)),
-    ("(a) x", "a group takes redirections, not arguments", (4, 5)),
-    ("(a) > f x", "a group takes redirections, not arguments", (8, 9)),
+    ("(a) x", "a subshell takes redirections, not arguments", (4, 5)),
+    ("(a) > f x", "a subshell takes redirections, not arguments", (8, 9)),
     ("(a) &", "`&` can only follow one pipeline of commands", (4, 5)),
     ("(a) | b &", "`&` can only follow one pipeline of commands", (8, 9)),
     ("j = !( (a) )", "`!(…)` holds one pipeline of commands", (7, 10)),
@@ -377,48 +377,49 @@ LIST_TABLE = [
 ]  # fmt: skip
 
 
-# Groups (T6.4): `(group LISTS… REDIRECTS…)`, one list per `;` or newline.
-GROUP_TABLE = [
+# Subshells and groups (T6.4): `(subshell LISTS… REDIRECTS…)` or `(block …)`, one list
+# per `;` or newline.
+COMPOUND_TABLE = [
     ("(cd src && make)",
-     "(module (ulist (pipe (group (ulist:group (and (pipe (cmd cd src)) (pipe (cmd make))))))))"),
+     "(module (ulist (pipe (subshell (ulist:compound (and (pipe (cmd cd src)) (pipe (cmd make))))))))"),
     ("(cd src; make) > log",
-     "(module (ulist (pipe (group (ulist:group (pipe (cmd cd src))) (ulist:group (pipe (cmd make))) (redir 1 > log)))))"),
+     "(module (ulist (pipe (subshell (ulist:compound (pipe (cmd cd src))) (ulist:compound (pipe (cmd make))) (redir 1 > log)))))"),
     ("(a; b) &> f",
-     "(module (ulist (pipe (group (ulist:group (pipe (cmd a))) (ulist:group (pipe (cmd b))) (redir 1 &> f)))))"),
+     "(module (ulist (pipe (subshell (ulist:compound (pipe (cmd a))) (ulist:compound (pipe (cmd b))) (redir 1 &> f)))))"),
     ("(a\nb)",
-     "(module (ulist (pipe (group (ulist:group (pipe (cmd a))) (ulist:group (pipe (cmd b)))))))"),
+     "(module (ulist (pipe (subshell (ulist:compound (pipe (cmd a))) (ulist:compound (pipe (cmd b)))))))"),
     ("(a;\n b;)",
-     "(module (ulist (pipe (group (ulist:group (pipe (cmd a))) (ulist:group (pipe (cmd b)))))))"),
+     "(module (ulist (pipe (subshell (ulist:compound (pipe (cmd a))) (ulist:compound (pipe (cmd b)))))))"),
     ("(a # c\n b)",
-     "(module (ulist (pipe (group (ulist:group (pipe (cmd a))) (ulist:group (pipe (cmd b)))))))"),
+     "(module (ulist (pipe (subshell (ulist:compound (pipe (cmd a))) (ulist:compound (pipe (cmd b)))))))"),
     ("(a) 2>&1 > f",
-     "(module (ulist (pipe (group (ulist:group (pipe (cmd a))) (redir 2 dup 1) (redir 1 > f)))))"),
+     "(module (ulist (pipe (subshell (ulist:compound (pipe (cmd a))) (redir 2 dup 1) (redir 1 > f)))))"),
     ("(a) < in 2> err",
-     "(module (ulist (pipe (group (ulist:group (pipe (cmd a))) (redir 0 < in) (redir 2 > err)))))"),
+     "(module (ulist (pipe (subshell (ulist:compound (pipe (cmd a))) (redir 0 < in) (redir 2 > err)))))"),
     ("((a; b); c)",
-     "(module (ulist (pipe (group (ulist:group (pipe (group (ulist:group (pipe (cmd a))) (ulist:group (pipe (cmd b)))))) (ulist:group (pipe (cmd c)))))))"),
+     "(module (ulist (pipe (subshell (ulist:compound (pipe (subshell (ulist:compound (pipe (cmd a))) (ulist:compound (pipe (cmd b)))))) (ulist:compound (pipe (cmd c)))))))"),
     ("(a) && (b) || c",
-     "(module (ulist (or (and (pipe (group (ulist:group (pipe (cmd a))))) (pipe (group (ulist:group (pipe (cmd b)))))) (pipe (cmd c)))))"),
+     "(module (ulist (or (and (pipe (subshell (ulist:compound (pipe (cmd a))))) (pipe (subshell (ulist:compound (pipe (cmd b)))))) (pipe (cmd c)))))"),
     ("(a | b)",
-     "(module (ulist (pipe (group (ulist:group (pipe (cmd a) (cmd b)))))))"),
+     "(module (ulist (pipe (subshell (ulist:compound (pipe (cmd a) (cmd b)))))))"),
     ("(a); b",
-     "(module (ulist (pipe (group (ulist:group (pipe (cmd a)))))) \"; \" (ulist (pipe (cmd b))))"),
+     "(module (ulist (pipe (subshell (ulist:compound (pipe (cmd a)))))) \"; \" (ulist (pipe (cmd b))))"),
     ("x = $( (cd /; pwd) )",
-     '(module "x = " (capture (ulist:capture (pipe (group (ulist:group (pipe (cmd cd /))) (ulist:group (pipe (cmd pwd))))))))'),
+     '(module "x = " (capture (ulist:capture (pipe (subshell (ulist:compound (pipe (cmd cd /))) (ulist:compound (pipe (cmd pwd))))))))'),
     ("if $ (cd x && make): y()",
-     '(module "if " (ulist:open (pipe (group (ulist:group (and (pipe (cmd cd x)) (pipe (cmd make))))))) ": y()")'),
+     '(module "if " (ulist:open (pipe (subshell (ulist:compound (and (pipe (cmd cd x)) (pipe (cmd make))))))) ": y()")'),
     ("(a) > f 2> g",
-     "(module (ulist (pipe (group (ulist:group (pipe (cmd a))) (redir 1 > f) (redir 2 > g)))))"),
+     "(module (ulist (pipe (subshell (ulist:compound (pipe (cmd a))) (redir 1 > f) (redir 2 > g)))))"),
     # `{ L }` (2026-11-22): a group in the current context, closed by a word `}`
     ("{ cd src; make; } > log",
-     "(module (ulist (pipe (block (ulist:group (pipe (cmd cd src))) (ulist:group (pipe (cmd make))) (redir 1 > log)))))"),
-    ("{ a\nb }", "(module (ulist (pipe (block (ulist:group (pipe (cmd a))) (ulist:group (pipe (cmd b)))))))"),
-    ("{ a; b;}", "(module (ulist (pipe (block (ulist:group (pipe (cmd a))) (ulist:group (pipe (cmd b)))))))"),
-    ("{ echo a}", "(module (ulist (pipe (block (ulist:group (pipe (cmd echo a)))))))"),
-    ("{ ls |> f}", '(module (ulist (pipe (block (ulist:group (pregion expr (pipe (cmd ls)) " " |> " f"))))))'),
-    ("{ echo [ a ] {x} }", "(module (ulist (pipe (block (ulist:group (pipe (cmd echo [ a ] {x})))))))"),
-    ("x = $[{ ls []a] }]", '(module "x = " (uncaptured (ulist:uncaptured (pipe (block (ulist:group (pipe (cmd ls []a]))))))))'),
-    ("x = ![{ ls []a] }]", '(module "x = " (result (ulist:result (pipe (block (ulist:group (pipe (cmd ls []a]))))))))'),
+     "(module (ulist (pipe (block (ulist:compound (pipe (cmd cd src))) (ulist:compound (pipe (cmd make))) (redir 1 > log)))))"),
+    ("{ a\nb }", "(module (ulist (pipe (block (ulist:compound (pipe (cmd a))) (ulist:compound (pipe (cmd b)))))))"),
+    ("{ a; b;}", "(module (ulist (pipe (block (ulist:compound (pipe (cmd a))) (ulist:compound (pipe (cmd b)))))))"),
+    ("{ echo a}", "(module (ulist (pipe (block (ulist:compound (pipe (cmd echo a)))))))"),
+    ("{ ls |> f}", '(module (ulist (pipe (block (ulist:compound (pregion expr (pipe (cmd ls)) " " |> " f"))))))'),
+    ("{ echo [ a ] {x} }", "(module (ulist (pipe (block (ulist:compound (pipe (cmd echo [ a ] {x})))))))"),
+    ("x = $[{ ls []a] }]", '(module "x = " (uncaptured (ulist:uncaptured (pipe (block (ulist:compound (pipe (cmd ls []a]))))))))'),
+    ("x = ![{ ls []a] }]", '(module "x = " (result (ulist:result (pipe (block (ulist:compound (pipe (cmd ls []a]))))))))'),
     ("x = ![ls *.[ch] [(] [{]]",
      '(module "x = " (result (ulist:result (pipe (cmd ls *.[ch] [(] [{])))))'),  # a glob class escapes its content
     ("![ls [[:alpha:]]]", "(module (result (ulist:result (pipe (cmd ls [[:alpha:]])))))"),
@@ -429,24 +430,24 @@ GROUP_TABLE = [
     ("echo ${X:-a]}", "(module (ulist (pipe (cmd echo (word ${X:-a]})))))"),  # the default is not matched
     ("{}", "(module (ulist (pipe (cmd {}))))"),  # a command name like any word
     ("{ { a; }; b }",
-     "(module (ulist (pipe (block (ulist:group (pipe (block (ulist:group (pipe (cmd a)))))) (ulist:group (pipe (cmd b)))))))"),
+     "(module (ulist (pipe (block (ulist:compound (pipe (block (ulist:compound (pipe (cmd a)))))) (ulist:compound (pipe (cmd b)))))))"),
     ("{ a; } && { b; }",
-     "(module (ulist (and (pipe (block (ulist:group (pipe (cmd a))))) (pipe (block (ulist:group (pipe (cmd b))))))))"),
+     "(module (ulist (and (pipe (block (ulist:compound (pipe (cmd a))))) (pipe (block (ulist:compound (pipe (cmd b))))))))"),
     ("x |$ { cat; echo z }",
-     '(module (ulist (pregion expr (pipe (cmd x)) " " |$ (rhs (pipe (block (ulist:group (pipe (cmd cat))) (ulist:group (pipe (cmd echo z)))))))))'),
-    ("{ a | b } |> f", '(module (ulist (pregion expr (pipe (block (ulist:group (pipe (cmd a) (cmd b))))) " " |> " f")))'),
+     '(module (ulist (pregion expr (pipe (cmd x)) " " |$ (rhs (pipe (block (ulist:compound (pipe (cmd cat))) (ulist:compound (pipe (cmd echo z)))))))))'),
+    ("{ a | b } |> f", '(module (ulist (pregion expr (pipe (block (ulist:compound (pipe (cmd a) (cmd b))))) " " |> " f")))'),
     ("r = ![{ a; b }]",
-     '(module "r = " (result (ulist:result (pipe (block (ulist:group (pipe (cmd a))) (ulist:group (pipe (cmd b))))))))'),
-    ("x = $( { a; } )", '(module "x = " (capture (ulist:capture (pipe (block (ulist:group (pipe (cmd a))))))))'),
+     '(module "r = " (result (ulist:result (pipe (block (ulist:compound (pipe (cmd a))) (ulist:compound (pipe (cmd b))))))))'),
+    ("x = $( { a; } )", '(module "x = " (capture (ulist:capture (pipe (block (ulist:compound (pipe (cmd a))))))))'),
     ("echo { b }", "(module (ulist (pipe (cmd echo { b }))))"),  # not at command position
     ("{x}", "(module (ulist (pipe (cmd {x}))))"),
-    # a group in a pipeline, `! ( L )` (decision 203)
+    # a subshell or a group in a pipeline, `! ( L )` (decision 203)
     ("(a) | b",
-     "(module (ulist (pipe (group (ulist:group (pipe (cmd a)))) (cmd b))))"),
+     "(module (ulist (pipe (subshell (ulist:compound (pipe (cmd a)))) (cmd b))))"),
     ("a |& { b; } > f",
-     "(module (ulist (pipe (cmd a) |& (block (ulist:group (pipe (cmd b))) (redir 1 > f)))))"),
+     "(module (ulist (pipe (cmd a) |& (block (ulist:compound (pipe (cmd b))) (redir 1 > f)))))"),
     ("! (a)",
-     "(module (ulist (pipe ! (group (ulist:group (pipe (cmd a)))))))"),
+     "(module (ulist (pipe ! (subshell (ulist:compound (pipe (cmd a)))))))"),
     # `${ L }` (2026-11-22): `$(L)` in the current context
     ("x = ${ cd /; pwd; }",
      '(module "x = " (capture-here (ulist:capture (pipe (cmd cd /))) (ulist:capture (pipe (cmd pwd)))))'),
@@ -459,20 +460,21 @@ GROUP_TABLE = [
 ]  # fmt: skip
 
 
-@pytest.mark.parametrize(("text", "expected"), GROUP_TABLE)
-def test_groups(text: str, expected: str) -> None:
+@pytest.mark.parametrize(("text", "expected"), COMPOUND_TABLE)
+def test_subshells_and_groups(text: str, expected: str) -> None:
     assert sexpr(parse(SourceFile("t", text))) == expected
 
 
-def test_a_group_may_redirect_what_a_command_may_not() -> None:
-    """The rule on redirected pipeline stages is about xonsh's commands: xoxo swaps the fds of a group itself."""
+def test_a_subshell_may_redirect_what_a_command_may_not() -> None:
+    """The rule on redirected pipeline stages is about xonsh's commands: xoxo swaps the
+    fds of a subshell or a group itself."""
     parse(SourceFile("t", "(a) > f 2> g 2>&1"))
 
 
-def test_spans_of_a_group() -> None:
+def test_spans_of_a_subshell() -> None:
     module = parse(SourceFile("t", "(a; b) > f"))
-    group = module.body.pieces[0].node.operands[0].pieces[0].node.elements[0]  # type: ignore[union-attr]
-    assert (group.span.start, group.span.end) == (0, 10)
+    node = module.body.pieces[0].node.operands[0].pieces[0].node.elements[0]  # type: ignore[union-attr]
+    assert (node.span.start, node.span.end) == (0, 10)
 
 
 # Value pipes (T6.5): `|>`, `<|`, `|$` are pieces of their own, `(rhs P)` is the U side
@@ -636,7 +638,9 @@ NOT_A_WORD_HINT = (
     "a Result is not an argument; run it as a statement, or `$(…)` for the output"
 )
 ARITH = "`$((…))` is bash's arithmetic"
-ARITH_HINT = "write arithmetic as `@(n + 1)`; a group in `$(` needs a space: `$( (…) )`"
+ARITH_HINT = (
+    "write arithmetic as `@(n + 1)`; a subshell in `$(` needs a space: `$( (…) )`"
+)
 
 QUALIFIER_HINT = (
     "the glob qualifiers are `N D . / @ * F n ^ -`; to keep the parentheses, "
@@ -679,12 +683,12 @@ FORM_ERRORS = [
      "quote a command named `-e`: `| '-e'`", (12, 15)),
     ("$(|-e)", "missing command", None, (0, 6)),
     ("!(a && b)", "`!(…)` holds one pipeline of commands",
-     "use `![…]` for a list, a group or `!`", (2, 8)),
+     "use `![…]` for a list, a subshell, a group or `!`", (2, 8)),
     ("!((a; b))", "`!(…)` holds one pipeline of commands",
-     "use `![…]` for a list, a group or `!`", (2, 8)),
+     "use `![…]` for a list, a subshell, a group or `!`", (2, 8)),
     ("!(! a)", "`!(…)` holds one pipeline of commands",
-     "use `![…]` for a list, a group or `!`", (2, 5)),
-    ("!(a; b)", "`!(…)` holds one pipeline", "use `![…]` or a group", (5, 6)),
+     "use `![…]` for a list, a subshell, a group or `!`", (2, 5)),
+    ("!(a; b)", "`!(…)` holds one pipeline", "use `![…]`, a subshell or a group", (5, 6)),
     ("!(ls |> len)", "`!(…)` must end in a command, not Python code",
      "write `!(ls) |> len`", (2, 11)),
     ("![ls |> len]", "`![…]` must end in a command, not Python code",
@@ -762,10 +766,10 @@ FORM_ERRORS = [
 ]  # fmt: skip
 
 
-def test_a_group_in_a_capture_needs_a_space() -> None:
+def test_a_subshell_in_a_capture_needs_a_space() -> None:
     assert p("echo $( (echo hi) )") == (
         "(module (ulist (pipe (cmd echo (word (capture (ulist:capture "
-        "(pipe (group (ulist:group (pipe (cmd echo hi))))))))))))"
+        "(pipe (subshell (ulist:compound (pipe (cmd echo hi))))))))))))"
     )
 
 
@@ -1223,13 +1227,13 @@ def test_regions_in(src: str, expected: list[str]) -> None:
     assert [src[r.span.start : r.span.end] for r in regions] == expected
 
 
-# --- Python statements in groups and forms (decision 208) ---------------------------
+# --- Python statements in a body (decision 208) ---------------------------
 
 X = '(pregion module "x = 2; " (ulist (pipe (cmd echo a))) " ")'
 
 BODY_TABLE = [
     # each form: an assignment and a list
-    ("( x = 2; echo a )", f"(module (ulist (pipe (group {X}))))"),
+    ("( x = 2; echo a )", f"(module (ulist (pipe (subshell {X}))))"),
     ("{ x = 2; echo a }", f"(module (ulist (pipe (block {X}))))"),
     ("$( x = 2; echo a )", f"(module (ulist (pipe (cmd (word (capture {X}))))))"),
     ("${ x = 2; echo a }", f"(module (ulist (pipe (cmd (word (capture-here {X}))))))"),
@@ -1237,26 +1241,26 @@ BODY_TABLE = [
     ("![ x = 2; echo a ]", f"(module (result {X}))"),
     ("$[ x = 2; echo a ]", f"(module (uncaptured {X}))"),
     # a call, a one-line `for` and what is in its block
-    ("( f(x) )", '(module (ulist (pipe (group (pregion module "f(x) ")))))'),
+    ("( f(x) )", '(module (ulist (pipe (subshell (pregion module "f(x) ")))))'),
     (
         "( for f in x: $ echo @(f); echo a )",
-        '(module (ulist (pipe (group (pregion module "for f in x: " (ulist (pipe '
+        '(module (ulist (pipe (subshell (pregion module "for f in x: " (ulist (pipe '
         '(cmd echo (word (py "f"))))) "; " (ulist (pipe (cmd echo a))) " ")))))',
     ),
     # after `;`: Python without `@ ` ends there; `@ ` and `$ ` carry over
     (
         "( x = 2; locale )",
-        '(module (ulist (pipe (group (pregion module "x = 2; " (ulist (pipe '
+        '(module (ulist (pipe (subshell (pregion module "x = 2; " (ulist (pipe '
         '(cmd locale))) " ")))))',
     ),
     (
         '( echo a; @ x = "bc"; y, z = x; print(z) )',
-        '(module (ulist (pipe (group (pregion module (ulist (pipe (cmd echo a))) '
+        '(module (ulist (pipe (subshell (pregion module (ulist (pipe (cmd echo a))) '
         '"; " "x = \\"bc\\"; y, z = x; print(z) ")))))',
     ),
     (
         "( @ x = 1; $ echo a; echo b )",
-        '(module (ulist (pipe (group (pregion module "x = 1; " (ulist (pipe (cmd '
+        '(module (ulist (pipe (subshell (pregion module "x = 1; " (ulist (pipe (cmd '
         'echo a))) "; " (ulist (pipe (cmd echo b))) " ")))))',
     ),
     (
@@ -1274,19 +1278,19 @@ BODY_TABLE = [
     # a comment, a `;` after Python
     (
         "(\n  # c\n  x = 1  # d\n)",
-        '(module (ulist (pipe (group (pregion module "x = 1  # d\\n")))))',
+        '(module (ulist (pipe (subshell (pregion module "x = 1  # d\\n")))))',
     ),
-    ("( x = 1; )", '(module (ulist (pipe (group (pregion module "x = 1; ")))))'),
+    ("( x = 1; )", '(module (ulist (pipe (subshell (pregion module "x = 1; ")))))'),
     # a body in a body: the outer one holds no Python of its own
     (
         "( $( x = 2; echo a ) )",
-        "(module (ulist (pipe (group (ulist:group (pipe (cmd (word (capture "
+        "(module (ulist (pipe (subshell (ulist:compound (pipe (cmd (word (capture "
         f"{X})))))))))",
     ),
     (
         "( x = 2; ( a ) )",
-        '(module (ulist (pipe (group (pregion module "x = 2; " (ulist (pipe (group '
-        '(ulist:group (pipe (cmd a)))))) " ")))))',
+        '(module (ulist (pipe (subshell (pregion module "x = 2; " (ulist (pipe (subshell '
+        '(ulist:compound (pipe (cmd a)))))) " ")))))',
     ),
     # a form in Python text
     ("f($( x = 1 ))", '(module "f(" (capture (pregion module "x = 1 ")) ")")'),
@@ -1338,7 +1342,7 @@ def bodies(node: object) -> list[nodes.Body]:
     return found
 
 
-def test_the_body_of_a_group_with_python_statements() -> None:
+def test_the_body_of_a_subshell_with_python_statements() -> None:
     module = parse(SourceFile("t", "( x = 2; echo a )"))
     (body,) = bodies(module)
     assert body.lists == ()
@@ -1374,7 +1378,7 @@ def test_the_region_of_a_body_parses_on_its_own(text: str) -> None:
 
 
 BODY_ERRORS = [
-    ("( x = 1\n y = 2\nz )", "this line is left of the first line of the group", (15, 16)),
+    ("( x = 1\n y = 2\nz )", "this line is left of the first line of the body", (15, 16)),
     ("( x = 1; ; y )", "empty statement", (9, 10)),
     ("( ; x = 1 )", "empty statement", (2, 3)),
     ("( x = 1\n  ; y = 2 )", "empty statement", (10, 11)),
@@ -1386,7 +1390,7 @@ BODY_ERRORS = [
     ("$[ x = 1\n|-e ]", "capture flags only end `$(…)`, `![…]` or `!(…)`", (9, 12)),
     ("![ x = 1; a |-e && b ]", "capture flags end the form", (12, 15)),
     ("( x = 1", "unclosed `(`", (0, 1)),
-    ("( x = 1 ) y", "a group takes redirections, not arguments", (10, 11)),
+    ("( x = 1 ) y", "a subshell takes redirections, not arguments", (10, 11)),
 ]  # fmt: skip
 
 

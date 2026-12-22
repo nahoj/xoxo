@@ -256,7 +256,7 @@ status = "mvp"
 
 [[row]]
 domain = "running"
-topic = "subshell group"
+topic = "subshell, group"
 xonsh = "–"
 xoxo = "`(cd src && make)`, `( … ) > log`, `( a; b ) | c`, `a | { b; c; }`, `! ( … )`, Python inside: `( x = 2; echo @(x) )`"
 notes = "bash"
@@ -773,7 +773,7 @@ status = "mvp"
 domain = "pipes"
 topic = "`2>&1` order"
 xonsh = "stderr follows stdout's final target whatever the order"
-xoxo = "same on commands (runtime); bash's order on groups"
+xoxo = "same on commands (runtime); bash's order on subshells and groups"
 reasons = ["runtime"]
 decisions = [28]
 status = "mvp"
@@ -999,7 +999,7 @@ status = "mvp"
 domain = "shell"
 topic = "string alias: arguments and kinds"
 xonsh = "a list alias gets the arguments appended; an `ExecAlias` gets them as `$args`, `$arg0`… only; any alias runs anywhere (an `ExecAlias` as a callable, in a thread)"
-xoxo = "arguments appended to the alias's last command (a text ending in `|`, `&&`, `;`… takes them as its last command; a trailing blank makes the next word an alias too, as in bash), no `$args`. A one-command alias replaces the command; a pipeline alias is spliced into the user's pipeline (`psg x | wc -l` is `ps aux | grep x | wc -l`); an alias of several commands (`cd .. && ls`) runs alone as a group in the current context, as a stage of a pipeline as a group stage (a subshell), and with `&` or in `!(…)` it is an error"
+xoxo = "arguments appended to the alias's last command (a text ending in `|`, `&&`, `;`… takes them as its last command; a trailing blank makes the next word an alias too, as in bash), no `$args`. A one-command alias replaces the command; a pipeline alias is spliced into the user's pipeline (`psg x | wc -l` is `ps aux | grep x | wc -l`); an alias of several commands (`cd .. && ls`) runs alone as a group in the current context, as a stage of a pipeline in a subshell, and with `&` or in `!(…)` it is an error"
 notes = "bash reads an alias's text into the line, so `up | wc` is `cd .. && ls | wc`; xoxo keeps bash's meaning where it is clear, and `up | wc` is `(cd .. && ls) | wc`."
 reasons = ["bash", "robustness"]
 decisions = [135]
@@ -1027,7 +1027,7 @@ status = "mvp"
 domain = "shell"
 topic = "function aliases"
 xonsh = "`aliases[k] = f`: always run as a callable in a thread; `print` follows the pipe, the commands it runs do not, and a program it starts has no terminal; an exception prints `Exception in thread {…}`"
-xoxo = "same protocol (`args`, `stdin`, `stdout`, … ; return values). Alone (`f a`, `f > log`, `$(f)`), called on the main thread like a group: its commands, programs and `cd` behave as at the prompt, an exception is a Python exception; `spec` and `stack` are `None`. In a pipeline: Xonsh's thread, an exception reported by xoxo in one line (`xoxo: NAME: Type: message`; `$XONSH_DEBUG` keeps Xonsh's); its commands and `sys.stdin` read, and its commands write, the stage's streams, and a capture or a redirected group inside it applies to it only. ^C also stops its Python code, when it is a stage of the foreground pipeline"
+xoxo = "same protocol (`args`, `stdin`, `stdout`, … ; return values). Alone (`f a`, `f > log`, `$(f)`), called on the main thread like a group: its commands, programs and `cd` behave as at the prompt, an exception is a Python exception; `spec` and `stack` are `None`. In a pipeline: Xonsh's thread, an exception reported by xoxo in one line (`xoxo: NAME: Type: message`; `$XONSH_DEBUG` keeps Xonsh's); its commands and `sys.stdin` read, and its commands write, the stage's streams, and a capture or a redirected subshell or group inside it applies to it only. ^C also stops its Python code, when it is a stage of the foreground pipeline"
 reasons = ["robustness"]
 decisions = [137, 176]
 status = "mvp"
@@ -1091,8 +1091,8 @@ status = "mvp"
 domain = "words"
 topic = "`$((`"
 xonsh = "`$((1+2))` is a subshell running a command named `1+2`"
-xoxo = "an error: arithmetic is written `@(n + 1)`; a group right inside `$(` is written with a blank, `$( (…) )`"
-notes = "`$(L)` is a subshell already, so `$((cd d && ls))` equals `$(cd d && ls)`. OSH also reads `$((` as arithmetic only."
+xoxo = "an error: arithmetic is written `@(n + 1)`; a subshell right inside `$(` is written with a blank, `$( (…) )`"
+notes = "`$(L)` runs in a subshell already, so `$((cd d && ls))` equals `$(cd d && ls)`. OSH also reads `$((` as arithmetic only."
 reasons = ["bash", "robustness"]
 decisions = []
 status = "mvp"

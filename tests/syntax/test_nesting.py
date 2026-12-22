@@ -386,7 +386,7 @@ def test_forms_with_newlines_are_one_line() -> None:
     assert shown == "if a:\n······for f in $(ls\n  b): g(f)\nelse: z()"
 
 
-def test_a_group_with_newlines_is_one_line() -> None:
+def test_a_subshell_with_newlines_is_one_line() -> None:
     assert skeleton("if a: if b: (cd x\n  ls)\nelse: y()") == (
         "if a:\n······if b: (cd x\n  ls)\nelse: y()"
     )

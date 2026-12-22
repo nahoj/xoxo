@@ -2,7 +2,7 @@
 
 One instance per session, bound to ``__xoxo__`` in every namespace the shell executes
 in: words, `NAME=value` prefixes and redirections, pipelines and jobs, captures,
-groups, `![…]` results, and the checks and display of statements.
+subshells, groups, `![…]` results, and the checks and display of statements.
 
 The methods that stand for a form (``run``, ``capture``, ``subshell``…) only pass the
 session to its definition in ``semantics``.

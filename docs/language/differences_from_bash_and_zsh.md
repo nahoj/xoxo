@@ -117,10 +117,10 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
 - `$` before a non-name is literal (`$1`, `$$`, `$'…'`)
   - xoxo: an error: write `\$` or quote it
 
-- `((cd d && ls))`, `$((a && b))`: arithmetic, or (bash) a group in `$( )` `( )`,
+- `((cd d && ls))`, `$((a && b))`: arithmetic, or (bash) a subshell in `$( )` `( )`,
   - xoxo: an error with the hint `@(1 + 2)`.
-    - A group right inside `$(` is written with a blank: `$( (cd d) )`
-    - A group in a group is either written with a blank: `( (cd d) )`, or does not end in `))`: `((a || b) && c)`
+    - A subshell right inside `$(` is written with a blank: `$( (cd d) )`
+    - A subshell in a subshell is either written with a blank: `( (cd d) )`, or does not end in `))`: `((a || b) && c)`
 
 - `x=3` alone sets a shell variable
   - xoxo: an error, so a Python assignment without spaces does not silently do the wrong thing

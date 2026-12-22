@@ -1,6 +1,6 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-T50–T55 are closed, T64 is done (not reviewed). Your answers of 2026-12-22 are in the design (`notes/2026-12-21_…`), decisions 208 and 209 and the tasks; nothing waits for you. Next: T65, T56, T57, T66, T58–T63, in the order of TASKS.md. Found on the way, not fixed, in ws-xoxo `backlog/agent-proposed.md`: a rule-1 hole in an unterminated f-string (T53), a stage that is abandoned in `spin | true` (T55), a `case` in `( … )` without its hint (R4), ^C on `fg` of a job with a thread stage (R1).
+T50–T55 are closed, T64 and T65 are done (not reviewed). Your answers of 2026-12-22 are in the design (`notes/2026-12-21_…`), decisions 208 and 209 and the tasks; nothing waits for you. Next: T56, T57, T66, T58–T63, in the order of TASKS.md. Found on the way, not fixed, in ws-xoxo `backlog/agent-proposed.md`: a rule-1 hole in an unterminated f-string (T53), a stage that is abandoned in `spin | true` (T55), a `case` in `( … )` without its hint (R4), ^C on `fg` of a job with a thread stage (R1).
 
 - Your questions:
   - the `;`: nothing was wrong with your example. In `( x = 2; locale )`, the top level's rule would make `locale` Python. Now `@ ` and `$ ` carry over `;` in a body, as in your `@(s; ![c; @(s)])`, and Python recognized without `@ ` ends at its `;` (T64).

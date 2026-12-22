@@ -85,7 +85,8 @@ def rewrite(
     ``Rewritten.holes``. For a language server: the result is not what the lowering
     parses.
 
-    Python does not allow the statements of a body (of a group or a form) in a call.
+    Python does not allow the statements of a body (of a subshell, a group or a form)
+    in a call.
     A hole that holds some, and is all that its line has left, is written as its bare
     placeholder followed by lines of its indentation: the body's statements, and the
     other regions in parentheses, in source order. Where lines cannot be added (after

@@ -17,7 +17,7 @@ def marks(
     text: str, default: Mode = Mode.U, stop: int | None = None, *, errors: bool = False
 ) -> str:
     """Only the statement markers and sigils of ``text`` (and ERRORs on request),
-    leaving out what the bodies of its groups and forms hold."""
+    leaving out what the bodies of its subshells, groups and forms hold."""
     wanted = MARKERS | {Tok.ERROR} if errors else MARKERS
     tokens = scanned(text, default, stop).tokens
     module = (tokens[i] for i in levels(tokens)[0].indices)
@@ -210,12 +210,12 @@ CALLS = [
     ("f(x) |> str", Mode.U, "STMT_P"),
     ('print(\n"a")', Mode.U, "STMT_P"),  # the look-ahead stops at the line end
     ("print(", Mode.U, "STMT_P"),
-    ("f (x)", Mode.U, "STMT_U"),  # the group error stays
+    ("f (x)", Mode.U, "STMT_U"),  # the subshell error stays
     ("$(which python) -V", Mode.U, "STMT_U"),
     ("@(cmd) a", Mode.U, "STMT_U"),
     ("'f(x)'", Mode.U, "STMT_U"),
     ("f\\(x\\)", Mode.U, "STMT_U"),
-    ("(cd src)", Mode.U, "STMT_U"),  # a group
+    ("(cd src)", Mode.U, "STMT_U"),  # a subshell
     ("echo f(x)", Mode.U, "STMT_U"),  # not the first word: the U error
     ("os.getc", Mode.U, "STMT_U"),  # only the first word decides, and only at the `(`
     ("a; f(x)", Mode.U, "STMT_U STMT_P"),

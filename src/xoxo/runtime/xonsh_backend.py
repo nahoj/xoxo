@@ -70,12 +70,12 @@ from xoxo.runtime.xonsh_jobtable import (
 )
 from xoxo.runtime.xonsh_shell import Render, install
 
-_STAGES = itertools.count(1)  # the names of the aliases that stand for group stages
+_STAGES = itertools.count(1)  # names of the aliases for subshell and group stages
 
 
 def _stage_function(command: Command) -> Callable[[], int]:
-    """The function that xonsh runs for a group stage: the stage with the command's
-    `NAME=value` set meanwhile; the status of the ``Result`` it gives."""
+    """The function that xonsh runs for a subshell or group stage: the stage with the
+    command's `NAME=value` set meanwhile; the status of the ``Result`` it gives."""
     stage = command.stage
     assert stage is not None
 
@@ -351,7 +351,7 @@ class XonshBackend:
         self._aliases.set_hooks(compile, report)
 
     def start(self, commands: Sequence[Command], *, background: bool) -> Proc:
-        # A group stage runs in this process: it checks its commands as it starts them
+        # A subshell or group stage runs here, and checks its commands as it starts them
         if children := [c.env.keys() for c in commands if c.stage is None]:
             check_texts(XSH.env, set(children[0]).intersection(*children[1:]))
         staged: list[str] = []
@@ -366,7 +366,7 @@ class XonshBackend:
     ) -> Proc:
         resolved: list[Command] = []
         for index, command in enumerate(commands):
-            if command.stage is not None:  # a group stage: a function alias
+            if command.stage is not None:  # a subshell or a group: a function alias
                 name = f"__xoxo_stage_{next(_STAGES)}"
                 self._aliases[name] = FuncAlias(name, _stage_function(command))
                 staged.append(name)

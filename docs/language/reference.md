@@ -15,7 +15,7 @@ Text is U:
 
 - at the start of a top-level statement;
 - after `$ `, and inside `!(…)`;
-- at the start of a statement in the body of `( … )`, `{ … }`, `$(…)`, `${ … }`, `<(…)`, `![…]` and `$[…]` (Statements in groups and forms);
+- at the start of a statement in the body of `( … )`, `{ … }`, `$(…)`, `${ … }`, `<(…)`, `![…]` and `$[…]` (Statements in a body);
 - after `|`, `|&`, `|$ `, `&&`, `||`.
 
 Text is P everywhere else, in particular after `@ `, inside `@(…)`, and after `|>`, `<|`.
@@ -46,7 +46,7 @@ The rows are tried in this order:
 - A first word containing an unquoted `(` other than in `$(` or `@(`, or starting with `![` or `$[`: P.
 - Anything else: the **default mode** of the context.
 
-**Calls at statement start.** The first word is lexed with U rules; when it contains a `(` that does not open `$(` or `@(`, the statement is P: `print(x)`, `os.chdir(d)`, `$PATH.append(p)`, `json.loads(s)["k"]`, `!(make)`. The same holds for a first word starting with `![` (`![make |-e].err`) or `$[`. Elsewhere in a U word these are errors, so the rule gives a meaning to text that had none. A statement starting with `(` is a group, and one starting with `@(` is a command.
+**Calls at statement start.** The first word is lexed with U rules; when it contains a `(` that does not open `$(` or `@(`, the statement is P: `print(x)`, `os.chdir(d)`, `$PATH.append(p)`, `json.loads(s)["k"]`, `!(make)`. The same holds for a first word starting with `![` (`![make |-e].err`) or `$[`. Elsewhere in a U word these are errors, so the rule gives a meaning to text that had none. A statement starting with `(` is a subshell, and one starting with `@(` is a command.
 
 **Assignments.** A statement whose first whitespace-delimited word is followed by a standalone assignment operator (`=`, `+=`, `-=`, …) is a P assignment: `x = 5`, `$EDITOR = "vim"`, `d["k"] += 1`. Targets containing spaces (`a, b = …`, `x: int = …`) need `@ `.
 
@@ -65,7 +65,7 @@ echo user@host HEAD@{1}   # U: `@` is special only in `@(`
 
 The default mode is **U at top level** and **P inside a block** (including function bodies). `$ ` and `@ ` are valid everywhere, so marked code can be moved in and out of blocks unchanged.
 
-After `;`, the default mode of the next statement is the mode the previous statement started in, whatever made it so (sigil, keyword, assignment, call, default). The other rows still apply. So `@ x = 3; print(x)` and `import os; os.getcwd()` are P throughout, `ls; cd src` is U throughout, and in a block `$ make; echo done` runs two commands. At the start of a line, the default mode is the context's again. [In a body](#statements-in-groups-and-forms), less carries over `;`.
+After `;`, the default mode of the next statement is the mode the previous statement started in, whatever made it so (sigil, keyword, assignment, call, default). The other rows still apply. So `@ x = 3; print(x)` and `import os; os.getcwd()` are P throughout, `ls; cd src` is U throughout, and in a block `$ make; echo done` runs two commands. At the start of a line, the default mode is the context's again. [In a body](#statements-in-a-body), less carries over `;`.
 
 ```xoxo
 ls -la                     # top level: U by default
@@ -80,7 +80,7 @@ A U statement is a list (see Expressions). `$ L` as a statement is the same as `
 
 **Switching the top-level default.** A line containing only `@@` makes P the default for the following top-level statements; a line containing only `$$` restores U. The directive is allowed at top level only; blocks are always P by default. A Python-heavy script starts with `@@`. The interactive shell exposes the current default so the prompt can show it, and records it with each history entry.
 
-### Statements in groups and forms
+### Statements in a body
 
 The body of `( … )`, `{ … }`, `$(…)`, `${ … }`, `<(…)`, `![…]` and `$[…]` is a sequence of statements separated by `;` or newlines. What Python code binds in a body, the body's value and its checks: [Subshells](#subshells).
 
@@ -225,17 +225,17 @@ stage     := pipeline                          # U
            | p_stage                           # P
            | '@ ' p_stage                      # P, as an operand of && / ||
 pipeline  := [ '!' ] element ( ('|' | '|&') element )*
-element   := command | group
-group     := '(' body ')' redirect*
+element   := command | compound
+compound  := '(' body ')' redirect*
            | '{' body '}' redirect*
-body      := statement ( ( ';' | NEWLINE ) statement )*   # Statements in groups and forms
+body      := statement ( ( ';' | NEWLINE ) statement )*   # Statements in a body
 form      := '$(' body ')' | '${ ' body '}' | '<(' body ')' | '![' body ']' | '$[' body ']'    # flags aside
 command   := env_assign* word ( word | redirect )*
 env_assign:= NAME '=' word
 p_stage   := a Python expression made of `|` (bitwise or) and tighter operators
 ```
 
-A `list` starts in U. It appears as a U statement, after `$ `, and inside `$(…)`, `![…]`, `$[…]`, `!(…)`, `${ … }` and groups. `&&` and `||` exist only in a list: in P text they are a syntax error, with a hint to use `and`/`or`. So `if found && size > limit:` is rejected instead of running the command `size` with its output redirected to a file named `limit`.
+A `list` starts in U. It appears as a U statement, after `$ `, and inside `$(…)`, `![…]`, `$[…]`, `!(…)`, `${ … }`, subshells and groups. `&&` and `||` exist only in a list: in P text they are a syntax error, with a hint to use `and`/`or`. So `if found && size > limit:` is rejected instead of running the command `size` with its output redirected to a file named `limit`.
 
 The mode of the first stage of a chain comes from the context. The mode of every other stage comes from the operator before it.
 
@@ -269,11 +269,11 @@ Precedence, tightest first:
 - `a || b` (U list)
   - Python's `or`
 - `! p` (U)
-  - the `Result` of `p`, a pipeline of commands and groups, with its status inverted, as in bash: `! ( grep -q x f )`
+  - the `Result` of `p`, a pipeline of commands, subshells and groups, with its status inverted, as in bash: `! ( grep -q x f )`
 - `NAME=v cmd`
   - `cmd` with `NAME` added to its environment
 - `( L )` (U)
-  - run `L` as a subshell
+  - run `L` in a subshell
 - `{ L }` (U)
   - run `L` in the current context
 - `[[ E ]]` (U)
@@ -305,7 +305,7 @@ Operands are evaluated left to right. `&&` and `||` short-circuit. The words of 
 
 A pipeline is one job: its commands run concurrently, connected by pipes. Its words are expanded command by command, left to right. Whether a command is started before the words of the following commands are expanded is unspecified.
 
-The **current destination** is where the stdout of commands goes by default. It is the terminal, except during the evaluation of a form that captures stdout (a capture buffer) and of a redirected group (`( L ) > file`). It is dynamically scoped: it also applies to commands run by functions called during that evaluation, and Python's `sys.stdout` follows it. It is fixed when a job is started, so a background job keeps the destination it started with.
+The **current destination** is where the stdout of commands goes by default. It is the terminal, except during the evaluation of a form that captures stdout (a capture buffer) and of a redirected subshell or group (`( L ) > file`). It is dynamically scoped: it also applies to commands run by functions called during that evaluation, and Python's `sys.stdout` follows it. It is fixed when a job is started, so a background job keeps the destination it started with.
 
 For each pipeline the wiring is read from the text:
 
@@ -352,11 +352,11 @@ build = ["make", "-j8"]
 - `!(p)`
   - the current destination, unless flags; a `Job`: `p` is started and not waited for
 - `$(L)`
-  - captured; runs as a subshell; the captured text, a `str`, trailing newlines stripped
+  - captured; runs in a subshell; the captured text, a `str`, trailing newlines stripped
 - `${ L }`
   - captured, in the current context; the same as `$(L)`
 
-Each delimited form has one type: `$(…)` is a `str`, `![…]` a `Result`, `!(…)` a `Job`. So `L` must end in a U stage there; a list ending in P is an error whose hint moves the P part out (`$(ls) |> .splitlines()`). In `!(p)`, `p` is one pipeline of commands (no `&&`, `||`, group or value pipe), like a background statement.
+Each delimited form has one type: `$(…)` is a `str`, `![…]` a `Result`, `!(…)` a `Job`. So `L` must end in a U stage there; a list ending in P is an error whose hint moves the P part out (`$(ls) |> .splitlines()`). In `!(p)`, `p` is one pipeline of commands (no `&&`, `||`, subshell, group or value pipe), like a background statement.
 
 `![L]` is the delimited form of `$ L`. Like `$(…)` it may hold several lists separated by `;` or newlines (`![make; make test |-o]`): they run in turn, a capture covers all of them, and the value is the `Result` of the last. Where an open form is not allowed (an assignment value, inside brackets), `![L]` is used:
 
@@ -435,16 +435,16 @@ j = !(pytest -x)          # j.wait().out and .err
 
 ### Subshells
 
-A group `( L )` and `$(L)` run as a **subshell**, without a fork: the working directory, the environment variables and the directory stack are saved before and restored after. `exit` inside a subshell leaves the subshell with that status. Python objects are shared: a P operand that mutates one has a visible effect. A global that is an environment variable ([Variables](#variables)) is restored; what the Python statements of a body bind is below.
+A **subshell** `( L )`, and `$(L)`, run without a fork: the working directory, the environment variables and the directory stack are saved before and restored after. `exit` inside a subshell leaves the subshell with that status. Python objects are shared: a P operand that mutates one has a visible effect. A global that is an environment variable ([Variables](#variables)) is restored; what the Python statements of a body bind is below.
 
 ```xoxo
 (cd src && make)
 (cd build && cmake .. && make) > build.log
 ```
 
-`((` followed by `))` is an error where a command starts, as `$((` is: bash reads `((i++))` and `(( n > 3 ))` as arithmetic, which is written `@(n + 1)` here. The rule is bash's: it applies when the group that opens right after the first `(` ends right before the last `)`, so `((cd d && ls))` is an error too, while `((a || b) && c)`, `((a); (b))` and `( (cd d) )` are groups in a group. A parenthesis in quotes does not count.
+`((` followed by `))` is an error where a command starts, as `$((` is: bash reads `((i++))` and `(( n > 3 ))` as arithmetic, which is written `@(n + 1)` here. The rule is bash's: it applies when the subshell that opens right after the first `(` ends right before the last `)`, so `((cd d && ls))` is an error too, while `((a || b) && c)`, `((a); (b))` and `( (cd d) )` are subshells in a subshell. A parenthesis in quotes does not count.
 
-A group in a pipeline (`( a; b ) | c`, `a | { b; c }`, `a |& ( b )`) runs as a function alias does in one (Aliases): in a thread of the shell, with the stage's streams (`sys.stdin` and `input()` read its input), as a subshell, `{ L }` too (bash runs every stage in one): a `cd` inside is seen by the commands started while it runs and undone when it ends, and `exit` inside ends the stage. Its status is that of its last list, at its place in `pipestatus`. Its lists but the last are checked as a group's (as the statement that holds the pipeline is: not in `![…]`, `&&` operands, …), and a failing one ends the stage; the last one only sets the status. A group cannot be run in the background (`( a ) | b &`, `!( … )`): an error.
+A subshell or a group in a pipeline (`( a; b ) | c`, `a | { b; c }`, `a |& ( b )`) runs as a function alias does in one (Aliases): in a thread of the shell, with the stage's streams (`sys.stdin` and `input()` read its input), in a subshell, a group too (bash runs every stage in one): a `cd` inside is seen by the commands started while it runs and undone when it ends, and `exit` inside ends the stage. Its status is that of its last list, at its place in `pipestatus`. Its lists but the last are checked as a subshell's (as the statement that holds the pipeline is: not in `![…]`, `&&` operands, …), and a failing one ends the stage; the last one only sets the status. Neither can be run in the background (`( a ) | b &`, `!( … )`): an error.
 
 ```xoxo
 (echo a; echo b) | tr a-z A-Z        # A, B
@@ -454,18 +454,18 @@ make 2>&1 | { head -3; tail -3; }    # the first and last lines
 
 ^C ends the stages of the foreground pipeline, a function alias's too: their commands get `SIGINT`, and their Python code a `KeyboardInterrupt` (the status is 130, nothing is printed). The exception takes effect at the next Python instruction, not inside a blocking read or `time.sleep`, which end first. A job (`&`, `!(…)`) is not interrupted.
 
-A group `{ L }` outside a pipeline runs `L` in the **current context**, as bash's `{ L; }`: a `cd` or an assignment inside stays, and `exit` leaves the shell. It takes redirections like `( L )`: `{ make; make test; } > log`. `{` opens it only as a whole word at command position, followed by whitespace; it ends at the `}` that matches it, so the `;` before it is optional and the `}` may touch the last word (`{ a; b }`, `{ a; b; }`, `{ a; b}`). A `{` or `}` of a word inside is matched like any other (`{ echo {x} }`); escape or quote one that is alone (`{ echo \} }`). As with `( L )`, a statement that starts with `{` where the default mode is P (a block) is Python, a dict or set display: write `$ { … }` there.
+A **group** `{ L }` outside a pipeline runs `L` in the **current context**, as bash's `{ L; }`: a `cd` or an assignment inside stays, and `exit` leaves the shell. It takes redirections like `( L )`: `{ make; make test; } > log`. `{` opens it only as a whole word at command position, followed by whitespace; it ends at the `}` that matches it, so the `;` before it is optional and the `}` may touch the last word (`{ a; b }`, `{ a; b; }`, `{ a; b}`). A `{` or `}` of a word inside is matched like any other (`{ echo {x} }`); escape or quote one that is alone (`{ echo \} }`). As with `( L )`, a statement that starts with `{` where the default mode is P (a block) is Python, a dict or set display: write `$ { … }` there.
 
 `${ L }` captures like `$(L)` but in the current context, as ksh93's and bash 5.3's `${ cmd; }`. It is told apart from `${NAME}` by the whitespace after `{`. It ends at the `}` that matches it, and the word around it goes on: `"${ pwd; }/x"`, `${ pwd}/x`, `${ ls }.splitlines()`. It takes no capture flags.
 
 A deferred command is a function: `def deploy(): $ make && git push`.
 
-#### Python statements in a body
+#### What Python binds in a body
 
 A body that has a Python statement, or a `:=`, is one piece of Python code. What it binds depends on the form:
 
-- **Subshell forms**: `( … )`, `$(…)`, `<(…)`, and any group that is a stage of a pipeline. The body is a nested function, so what it assigns is its own. It reads outer names as a function does; `nonlocal` and `global` reach outside. after `x = 1`, `( x = x + 1 )` raises `UnboundLocalError`.
-- **Current-scope forms**: `{ … }`, `${ … }`, `![…]`, `$[…]`. The names they assign belong to the scope around. A `{ … }` that is a whole statement (no `!`, `|`, `&&`, `||` or `|>` around it) is part of the code around it, so `return`, `yield` and `break` work in it. Elsewhere the body is a nested function that declares what it assigns `nonlocal` or `global`: it cannot assign a name bound by a comprehension or lambda around the form, nor, for now, assign in a class body.
+- **In a subshell**: `( … )`, `$(…)`, `<(…)`, and any group that is a stage of a pipeline. The body is a nested function, so what it assigns is its own. It reads outer names as a function does; `nonlocal` and `global` reach outside. after `x = 1`, `( x = x + 1 )` raises `UnboundLocalError`.
+- **In the current scope**: `{ … }`, `${ … }`, `![…]`, `$[…]`. The names they assign belong to the scope around. A `{ … }` that is a whole statement (no `!`, `|`, `&&`, `||` or `|>` around it) is part of the code around it, so `return`, `yield` and `break` work in it. Elsewhere the body is a nested function that declares what it assigns `nonlocal` or `global`: it cannot assign a name bound by a comprehension or lambda around the form, nor, for now, assign in a class body.
 
 ```xoxo
 ( x = 2; echo @(x) )          # prints 2; `x` outside is unchanged
@@ -531,10 +531,10 @@ A string alias (`aliases["ll"] = "ls -la"`, or `alias ll='ls -la'`) is xoxo U te
 - a **pipeline** (two or more commands joined by `|`, `|&`)
   - its commands replace the one command in its pipeline: `psg ssh | wc -l` with `alias psg='ps aux | grep'` is `ps aux | grep ssh | wc -l`
   - the command's words and redirections go to the alias's last command, its `NAME=value` to every command of the alias
-- a **list** (anything else: `&&`, `||`, `;`, a newline, a group, `!`, a value pipe)
+- a **list** (anything else: `&&`, `||`, `;`, a newline, a subshell, a group, `!`, a value pipe)
   - it runs as a group `{ L }` in the current context, with the command's words after its last command, the command's redirections and stdin on the group, and its `NAME=value` set for the duration of the group
-  - as the whole pipeline it runs as a group; as a stage of a pipeline it is a group stage (Subshells); in `!(…)` or with `&` it is an error (bash reads its text into the pipeline)
-  - a list whose last command is a group takes no words
+  - as the whole pipeline it runs as a group; as a stage of a pipeline it runs in a subshell (Subshells); in `!(…)` or with `&` it is an error (bash reads its text into the pipeline)
+  - a list whose last command is a subshell or a group takes no words
 
 A text may also end in an operator that needs a command (`|`, `|&`, `&&`, `||`, `;`): the command's words are then that command, looked up as an alias again (`alias x='cd .. &&'`: `x ls` is `cd .. && ls`; `x` alone is an error). A text that ends in a blank (`alias sudo='sudo '`) makes the next word an alias too, and so on while the replacement ends in a blank (`sudo sudo ll`), as in bash, when that alias is words only (no redirection, no `NAME=value`).
 
@@ -560,7 +560,7 @@ A function alias (`aliases["f"] = f`, `@aliases.register("f")`) follows Xonsh's 
 
 When the command is the whole pipeline (`f a`, `f > log`, `$(f)`, `![f |-o]`, `x |$ f`), `f` is called in the current context like a group. Its `print`, its commands and the programs they start have the destination and the terminal. `stdout` and `stderr` are `sys.stdout` and `sys.stderr`, `stdin` is `sys.stdin` when the command's stdin is redirected (else `None`), `spec` and `stack` are `None`, and an exception propagates as from a call.
 
-As a stage of a pipeline, in `!(…)` or with `&`, it runs in Xonsh's thread with the stage's streams as `stdin`/`stdout`/`stderr`. The commands it runs read and write the stage's streams. Its Python code reads the stage's input too (`sys.stdin`, `input()`), when the stage has one (the first of a pipeline reads the process's). Captures and redirected groups inside it apply to it only. An exception is reported and gives status 1.
+As a stage of a pipeline, in `!(…)` or with `&`, it runs in Xonsh's thread with the stage's streams as `stdin`/`stdout`/`stderr`. The commands it runs read and write the stage's streams. Its Python code reads the stage's input too (`sys.stdin`, `input()`), when the stage has one (the first of a pipeline reads the process's). Captures, redirected subshells and redirected groups inside it apply to it only. An exception is reported and gives status 1.
 
 ```xoxo
 def hello(args, stdin=None):
@@ -701,7 +701,7 @@ f = lambda x: x + 1       # use this
 
 From Coconut: partial application `f$(x)` and iterator slicing `x$[a:b]` (they collide with `$(` and `$[`), starred and none-aware pipes, composition `..`, none-aware operators, implicit lambdas `(=> _ + 1)`, implicit application `f x`, operator functions, pattern matching, `data`, `where`, tail call optimization.
 
-From Xonsh: `@$(…)` is an error whose hint gives `@($(…).split())`; `${expr}`, macros, `?`/`??` help suffixes, backquote globs (write `g"…"`, see Glob strings), `and`/`or` between commands, decorator aliases, the `e>o` family of redirections, and extended globs (`*.@(py|md)`: `@(` is always Python; use braces or one glob per pattern). `! (…)` with a space is a negated group. See [Differences From Xonsh](differences_from_xonsh.g.md).
+From Xonsh: `@$(…)` is an error whose hint gives `@($(…).split())`; `${expr}`, macros, `?`/`??` help suffixes, backquote globs (write `g"…"`, see Glob strings), `and`/`or` between commands, decorator aliases, the `e>o` family of redirections, and extended globs (`*.@(py|md)`: `@(` is always Python; use braces or one glob per pattern). `! (…)` with a space is a negated subshell. See [Differences From Xonsh](differences_from_xonsh.g.md).
 
 ```xoxo
 @$(ls)                    # error: write `@($(ls).split())`
@@ -760,7 +760,7 @@ All rules apply to unquoted text outside brackets opened in the region.
 - `|>`, `|$ `, `<|`
 - `&&`, `||`
 - `;`, a standalone `&`, end of line
-- the `)` closing the enclosing `$(`, `!(`, `@(` or group, the `]` closing the enclosing `![`, or the word `}` closing the enclosing `{ … }` or `${ … }`
+- the `)` closing the enclosing `$(`, `!(`, `@(` or subshell, the `]` closing the enclosing `![`, or the word `}` closing the enclosing `{ … }` or `${ … }`
 - in the header of a compound statement: a `:` followed by whitespace or end of line
 
 Nothing else ends it. `,`, `==`, `and`, `in`, `is`, `>`, `]`, `}` are command text:
@@ -879,7 +879,7 @@ A failed `Result` raises `CommandError`, which carries it, where the code drops 
 
 - Not dropped, so nothing raises: a `Result` that is tested (`if`, `while`, `not`, an operand of `&&` or `||` but the last, `! p`) or used (assigned, passed, returned, stored, in a tuple: `![a], ![b]`). A failed `Result` is false, and `$?` holds it.
 - `$(L)`, `${ L }` and `@$(L)` always raise when their value is a failed `Result`; so does a failed pipeline left of `|>` or `|$`.
-- `$(…)`, `${ … }`, `![…]` and `$[…]` check every list but the last as a statement, whatever the form is used for: `$(echo a; false; echo b)` raises at `false`. The last list is dropped, tested or used as the form is. The lists of a group (`( … )`, `{ … }`) are checked as the statement that holds the group is: `(false; true)` raises, `(false; echo in) || echo x` prints `in`, as in bash. In a body with Python statements these are the rules of the lists at its own level ([Subshells](#python-statements-in-a-body)).
+- `$(…)`, `${ … }`, `![…]` and `$[…]` check every list but the last as a statement, whatever the form is used for: `$(echo a; false; echo b)` raises at `false`. The last list is dropped, tested or used as the form is. The lists of a subshell or a group are checked as the statement that holds it is: `(false; true)` raises, `(false; echo in) || echo x` prints `in`, as in bash. In a body with Python statements these are the rules of the lists at its own level ([Subshells](#what-python-binds-in-a-body)).
 - The prompt raises as a script does, then catches the error at the top level: it prints nothing (`$?` holds the `Result`) and skips the rest of the input, so `false; echo hi` does not reach `echo`. A failure raised inside a function keeps its message.
 - A command that does not exist is a `Result` with status 127. An error in expanding a word is an exception.
 
@@ -911,7 +911,7 @@ The value is laid out to the terminal's width, and a list of rows is a table (`c
 
 - Source text is UTF-8. A file or standard input that is not gets one error line naming the line and the byte, and status 2.
 - `#` starts a comment in both modes (in U, at the start of a word: `echo a#b` prints `a#b`).
-- U text continues on the next line after a trailing `|`, `|&`, `|>`, `|$`, `<|`, `&&`, `||` or backslash, and inside an unclosed quote, `$(`, `${ `, `![`, `!(`, `@(`, group (`( … )`, `{ … }`) or bracket of a word (`[`, `{`). A comment may end a line that goes on (`ls | # c`).
+- U text continues on the next line after a trailing `|`, `|&`, `|>`, `|$`, `<|`, `&&`, `||` or backslash, and inside an unclosed quote, `$(`, `${ `, `![`, `!(`, `@(`, subshell (`(`), group (`{ `) or bracket of a word (`[`, `{`). A comment may end a line that goes on (`ls | # c`).
 - P follows Python's rules, plus continuation after the same trailing operators (except `|`).
 - Blocks use Python's indentation rules; continuation lines are exempt. After a line of nested headers, an indented block belongs to the innermost one and is indented past its column (see One-line blocks).
 

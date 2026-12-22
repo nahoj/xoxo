@@ -1,7 +1,7 @@
 """U nodes to Python AST.
 
-Lists, pipelines, groups, captures, `![…]`, `!(…)` and the words of commands, with the
-checks that the failure rules ask for. For example:
+Lists, pipelines, subshells, groups, captures, `![…]`, `!(…)` and the words of
+commands, with the checks that the failure rules ask for. For example:
 
     ls -la | grep py  ->  __xoxo__.run([__xoxo__.cmd(['ls', '-la']),
                                         __xoxo__.cmd(['grep', 'py'])], joins=('|',))
@@ -11,9 +11,9 @@ checks that the failure rules ask for. For example:
 A word without expansion is a constant; any other is a call of ``__xoxo__.word`` on its
 parts, which gives a list of words.
 
-A group or form runs the thunks of its body: a lambda per list; for a body with Python
-statements, or a `:=`, one lambda that holds statements, which ``bodies`` turns into a
-function.
+A subshell, a group or a form runs the thunks of its body: a lambda per list; for a
+body with Python statements, or a `:=`, one lambda that holds statements, which
+``bodies`` turns into a function.
 """
 
 import ast
@@ -29,11 +29,11 @@ from xoxo.syntax.nodes import (
     Body,
     Brace,
     Capture,
+    Compound,
     CondOp,
     EnvAssign,
     GlobQual,
     GlobString,
-    Group,
     Hole,
     JobForm,
     Lit,
@@ -79,8 +79,8 @@ class ULowering:
         self._statements = statements
         self._alias = alias
         self.has_bodies = False  # a lambda that ``bodies`` has to lift was made
-        # Whether the group lists of the chain being lowered are checked: ``run`` and
-        # ``feed`` are called back by the chain's fold, which cannot pass it on.
+        # Whether the lists of the chain's subshells and groups are checked: ``run``
+        # and ``feed`` are called back by the chain's fold, which cannot pass it on.
         self._chain_checked = False
         # The command of a list alias that ends in the words of the command that names
         # the alias: its words end in ``abi.ALIAS_ARGS``.
@@ -208,7 +208,8 @@ class ULowering:
         lambda for all when it holds Python statements or a `:=`. The last list is
         checked as ``checked`` says, the others as ``leading`` (``checked`` when
         None): a form that holds a value checks them, whatever it is used for; a
-        group does as the statement that holds it does, so a tested `(false; x) || y`
+        subshell or a group does as the statement that holds it does, so a tested
+        `(false; x) || y`
         goes on, as in bash. A ``value`` form must not end in a list that ends in
         Python."""
         leading = checked if leading is None else leading
@@ -253,9 +254,9 @@ class ULowering:
         self.has_bodies = True
         return thunk
 
-    def _subshell(
+    def _compound(
         self,
-        group: Group,
+        node: Compound,
         *,
         checked: bool,
         capture: str = "",
@@ -263,15 +264,15 @@ class ULowering:
         bang: bool = False,
     ) -> ast.Call:
         """`( A ; B ) > f` as `O.subshell(lambda: A, lambda: B, redirects=[…])`, `{ A ;
-        B }` as `O.block(…)`; the lists are checked when the statement that holds the
-        group is. As a stage of a chain it also takes the value of `<|`/`|$`
+        B }` as `O.block(…)`; the lists are checked when the statement that holds it
+        is. As a stage of a chain it also takes the value of `<|`/`|$`
         (``stdin``, evaluated before the redirect targets) and the ``capture`` of a
         value that is read. With ``bang`` (`! ( A )`) the status is inverted and the
         lists are not checked: the statement tests it."""
         thunks = self._thunks(
-            group.body,
-            "a group",
-            "subshell" if group.subshell else "block",
+            node.body,
+            "a subshell" if node.subshell else "a group",
+            "subshell" if node.subshell else "block",
             checked=checked and not bang,
         )
         keywords: list[ast.keyword] = []
@@ -279,32 +280,34 @@ class ULowering:
             keywords.append(ast.keyword("bang", ast.Constant(True)))
         if stdin is not None:
             keywords.append(ast.keyword("stdin", stdin))
-        if group.redirects:
+        if node.redirects:
             redirects = ast.List(
-                elts=[self._redir(r) for r in group.redirects], ctx=ast.Load()
+                elts=[self._redir(r) for r in node.redirects], ctx=ast.Load()
             )
             keywords.append(ast.keyword("redirects", redirects))
         if capture:
             keywords.append(ast.keyword("capture", ast.Constant(capture)))
-        name = abi.SUBSHELL if group.subshell else abi.BLOCK
-        return self.at(call(name, thunks, keywords), group.span)
+        name = abi.SUBSHELL if node.subshell else abi.BLOCK
+        return self.at(call(name, thunks, keywords), node.span)
 
-    def _stage(self, group: Group, *, checked: bool) -> ast.Call:
+    def _stage(self, node: Compound, *, checked: bool) -> ast.Call:
         """`( A ; B ) | c` as `O.stage(lambda: A, lambda: B, shown=…, redirects=[…])`
-        among the commands: a command that runs the group as a function alias stage
-        does (decision 203). As in a group, the lists but the last are checked when the
-        statement that holds the pipeline is checked; the pipeline tests the last."""
+        among the commands: a command that runs it as a function alias stage does
+        (decision 203). As outside a pipeline, the lists but the last are checked when
+        the statement that holds the pipeline is checked; the pipeline tests the
+        last."""
+        form = "a subshell" if node.subshell else "a group"
         thunks = self._thunks(
-            group.body, "a group", "subshell", checked=False, leading=checked
+            node.body, form, "subshell", checked=False, leading=checked
         )
-        shown = "( … )" if group.subshell else "{ … }"
+        shown = "( … )" if node.subshell else "{ … }"
         keywords = [ast.keyword("shown", ast.Constant(shown))]
-        if group.redirects:
+        if node.redirects:
             redirects = ast.List(
-                elts=[self._redir(r) for r in group.redirects], ctx=ast.Load()
+                elts=[self._redir(r) for r in node.redirects], ctx=ast.Load()
             )
             keywords.append(ast.keyword("redirects", redirects))
-        return self.at(call(abi.STAGE, thunks, keywords), group.span)
+        return self.at(call(abi.STAGE, thunks, keywords), node.span)
 
     def _operand(self, operand: PRegion, *, checked: bool) -> ast.expr:
         """A plain pipeline runs; a chain is a Python expression with the pipeline as
@@ -315,8 +318,9 @@ class ULowering:
         return self._chain(operand, checked=checked)
 
     def _chain(self, region: PRegion, *, checked: bool) -> ast.expr:
-        """A Python region that may hold a chain, lowered with the group lists of
-        its stages checked or not. Chains nest through `$(…)`: the flag is restored."""
+        """A Python region that may hold a chain, lowered with the lists of the
+        subshells and groups of its stages checked or not. Chains nest through `$(…)`:
+        the flag is restored."""
         saved, self._chain_checked = self._chain_checked, checked
         try:
             return self._expression(region)
@@ -338,9 +342,9 @@ class ULowering:
 
     def feed(self, value: ast.expr, pipeline: UPipeline, *, capture: bool) -> ast.expr:
         """`v |$ p` as `O.feed(V, [cmds], …)`: ``V`` comes before the words of `p`."""
-        if isinstance(group := pipeline.elements[0], Group) and not pipeline.joins:
-            run = self._subshell(
-                group,
+        if isinstance(node := pipeline.elements[0], Compound) and not pipeline.joins:
+            run = self._compound(
+                node,
                 checked=self._chain_checked,
                 capture="out" if capture else "",
                 stdin=value,
@@ -366,9 +370,9 @@ class ULowering:
         capture: str = "",
         stdin: ast.expr | None = None,
     ) -> ast.Call:
-        if isinstance(group := pipeline.elements[0], Group) and not pipeline.joins:
-            return self._subshell(
-                group, checked=checked, capture=capture, stdin=stdin, bang=pipeline.bang
+        if isinstance(node := pipeline.elements[0], Compound) and not pipeline.joins:
+            return self._compound(
+                node, checked=checked, capture=capture, stdin=stdin, bang=pipeline.bang
             )
         cmds, keywords = self._pipeline_args(
             pipeline, capture, stdin, checked=checked and not pipeline.bang
@@ -425,16 +429,17 @@ class ULowering:
     ) -> ast.Call:
         """`O.block(lambda: L, …)` for an alias of several commands: the
         lists are checked as those of a group are; the words of the alias's user end
-        ``target``'s (None: the last element is a group, which takes none)."""
+        ``target``'s (None: the last element is a subshell or a group, which takes
+        none)."""
         self._args_target = target
         body = Body(Span(0, len(self.src.text)), lists)
         thunks = self._thunks(body, "an alias", "block", checked=True)
         return call(abi.BLOCK, thunks, [])
 
-    def _cmd(self, command: UCommand | Group | UTest, *, checked: bool) -> ast.Call:
+    def _cmd(self, command: UCommand | Compound | UTest, *, checked: bool) -> ast.Call:
         if isinstance(command, UTest):
             return self._test(command)
-        if isinstance(command, Group):
+        if isinstance(command, Compound):
             return self._stage(command, checked=checked)
         assert isinstance(command, UCommand)
         words = ast.List(elts=[self._word(w) for w in command.words], ctx=ast.Load())

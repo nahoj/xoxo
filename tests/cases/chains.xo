@@ -1,4 +1,4 @@
-# Chains: pipes, `;`, `&&`, `||`, `!`, groups, value pipes (docs/language.md, "Chains"). Format: tests/xocases.py.
+# Chains: pipes, `;`, `&&`, `||`, `!`, subshells, groups, value pipes (docs/language.md, "Chains"). Format: tests/xocases.py.
 
 #: interactive
 
@@ -11,12 +11,12 @@ a; b
 O.check(O.run([O.cmd(['a'])]))
 O.check(O.run([O.cmd(['b'])]))
 
-# a group is an element of a pipeline (decision 203): `O.stage` is a command that runs it
+# a subshell is an element of a pipeline (decision 203): `O.stage` is a command that runs it
 (a; b) | c
 #=
 O.check(O.run([O.stage(lambda: O.check(O.run([O.cmd(['a'])])), lambda: O.run([O.cmd(['b'])]), shown='( … )'), O.cmd(['c'])], joins=('|',)))
 
-# a stage's lists but the last are checked as a group's: not in a tested or used pipeline
+# a stage's lists but the last are checked as a subshell's: not in a tested or used pipeline
 r = ![(a; b) | c]
 #=
 r = O.result(lambda: O.run([O.stage(lambda: O.run([O.cmd(['a'])]), lambda: O.run([O.cmd(['b'])]), shown='( … )'), O.cmd(['c'])], joins=('|',)))
@@ -76,7 +76,7 @@ echo a; echo b | cat
 #> a
 #> b
 
-# groups as stages (decision 203)
+# subshells and groups as stages (decision 203)
 
 (echo a; echo b) | cat
 #> a

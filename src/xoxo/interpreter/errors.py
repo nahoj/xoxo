@@ -22,7 +22,7 @@ from xoxo.syntax import SourceFile, Span, XoxoSyntaxError
 from xoxo.syntax.diagnostics import location_lines
 
 _PACKAGE_DIR = os.path.dirname(os.path.abspath(xoxo.__file__)) + os.sep
-# The function of a group's body with statements (``compiler.bodies``).
+# The function of a body with statements (``compiler.bodies``).
 _BODY_FUNCTION = re.compile(r"__xoxo_b\d+__")
 
 
@@ -73,7 +73,7 @@ def report(
     )
     for entry in formatted.stack:
         if _BODY_FUNCTION.fullmatch(entry.name):
-            entry.name = "<lambda>"  # what a group's commands run in
+            entry.name = "<lambda>"  # what a body's commands run in
     print("".join(formatted.format()), end="", file=sys.stderr)
     if isinstance(exc, NameError) and exc.name:
         where = _innermost_source_position(exc.__traceback__)

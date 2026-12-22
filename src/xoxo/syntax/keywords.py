@@ -7,8 +7,8 @@ that the meaning of a script does not change with the Python version.
 import re
 
 # Names that the compiler makes up in the Python text of a region: `__xh{n}__`
-# stands for a hole, the others for value pipes and groups. A user name of this form
-# would be taken for one of them, so the parser refuses it (T7.10).
+# stands for a hole, the others for value pipes, subshells and groups. A user name of
+# this form would be taken for one of them, so the parser refuses it (T7.10).
 RESERVED_NAME = re.compile(r"(?<!\w)(?:__xh\d+__|__xoxo_(?:vp|lp|up|it|paren)__)(?!\w)")
 
 # Words that make a statement Python when they start it: the **Keywords.** paragraph of

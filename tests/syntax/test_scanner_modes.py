@@ -301,7 +301,7 @@ STAGE_ENDS = [
     ("echo $(ls |> len\nls)",
      f"{S} W_TEXT[echo] SUBST_OPEN[$(] {S} W_TEXT[ls] VPIPE[|>] PY[len] NEWLINE[\\n] {S} W_TEXT[ls] "
      "CLOSE[)]"),
-    ("(ls |> len)", f"{S} GROUP_OPEN[(] {S} W_TEXT[ls] VPIPE[|>] PY[len] CLOSE[)]"),
+    ("(ls |> len)", f"{S} SUBSHELL_OPEN[(] {S} W_TEXT[ls] VPIPE[|>] PY[len] CLOSE[)]"),
     ("echo $(a |$ b |> f)",
      f"{S} W_TEXT[echo] SUBST_OPEN[$(] {S} W_TEXT[a] UPIPE[|$] W_TEXT[b] VPIPE[|>] PY[f] "
      "CLOSE[)]"),
@@ -514,11 +514,11 @@ def test_the_text_of_every_flag_opener_is_known() -> None:
     assert set(FLAG_OPENER_TEXT) == FLAG_OPENERS
 
 
-# --- Python statements in groups and forms (decision 208) ---------------------------
+# --- Python statements in a body (decision 208) ---------------------------
 
 # (opener, closer, the tokens before the body, the closer's token)
 BODIES = [
-    ("(", ")", f"{S} GROUP_OPEN[(]", "CLOSE[)]"),
+    ("(", ")", f"{S} SUBSHELL_OPEN[(]", "CLOSE[)]"),
     ("{", "}", f"{S} BRACE_OPEN[{{]", "CLOSE[}]"),
     ("echo $(", ")", f"{S} W_TEXT[echo] SUBST_OPEN[$(]", "CLOSE[)]"),
     ("echo ${", "}", f"{S} W_TEXT[echo] CSUBST_OPEN[${{]", "CLOSE[}]"),
@@ -560,14 +560,14 @@ BODY_TEXTS = [
     # a block: the base is U, a deeper line is Python by default
     (
         "(\n  for f in x:\n      f.go\n  ls\n)",
-        f"{S} GROUP_OPEN[(] NEWLINE[\\n] INDENT[  ] {P} PY[for] PY[f] PY[in] PY[x] "
+        f"{S} SUBSHELL_OPEN[(] NEWLINE[\\n] INDENT[  ] {P} PY[for] PY[f] PY[in] PY[x] "
         f"HEADER_COLON[:] NEWLINE[\\n] INDENT[      ] {P} PY[f] PY[.] PY[go] "
         f"NEWLINE[\\n] INDENT[  ] {S} W_TEXT[ls] NEWLINE[\\n] CLOSE[)]",
     ),
     # an opener's line that opens a block: its first statement gives the base
     (
         "( if a:\n      b\n  c )",
-        f"{S} GROUP_OPEN[(] {P} PY[if] PY[a] HEADER_COLON[:] NEWLINE[\\n] "
+        f"{S} SUBSHELL_OPEN[(] {P} PY[if] PY[a] HEADER_COLON[:] NEWLINE[\\n] "
         f"INDENT[      ] {P} PY[b] NEWLINE[\\n] INDENT[  ] {S} W_TEXT[c] CLOSE[)]",
     ),
     # a body in a body: its lines are its own
@@ -580,7 +580,7 @@ BODY_TEXTS = [
     # `$ ` keeps a command named like a keyword one
     (
         "($ type ls; type x)",
-        f"{S} GROUP_OPEN[(] {S} OPEN_U[$] W_TEXT[type] W_TEXT[ls] SEMI[;] "
+        f"{S} SUBSHELL_OPEN[(] {S} OPEN_U[$] W_TEXT[type] W_TEXT[ls] SEMI[;] "
         f"{P} PY[type] PY[x] CLOSE[)]",
     ),
     # flags on a line of their own are no statement
@@ -665,9 +665,9 @@ LEFT_OF_BASE = [
 def test_a_line_left_of_the_base_is_an_error(text: str, word: str, base: int) -> None:
     (diagnostic,) = scanned(text).diagnostics
     assert text[diagnostic.span.start : diagnostic.span.end] == word
-    assert diagnostic.message == "this line is left of the first line of the group"
+    assert diagnostic.message == "this line is left of the first line of the body"
     assert diagnostic.hint == (
-        f"the group's lines start at column {base}; a block's go past it"
+        f"the body's lines start at column {base}; a block's go past it"
     )
 
 

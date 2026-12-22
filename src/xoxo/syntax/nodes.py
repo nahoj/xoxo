@@ -141,7 +141,9 @@ class UList:
     ops: tuple[Literal["&&", "||"], ...]
     tail: PRegion | None  # `@ X` as last operand
     background: bool  # trailing `&`
-    context: Literal["stmt", "open", "capture", "result", "uncaptured", "job", "group"]
+    context: Literal[
+        "stmt", "open", "capture", "result", "uncaptured", "job", "compound"
+    ]
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,7 +152,7 @@ class UPipeline:
 
     span: Span
     bang: bool
-    elements: tuple[UCommand | Group | UTest, ...]
+    elements: tuple[UCommand | Compound | UTest, ...]
     joins: tuple[Literal["|", "|&"], ...]
 
 
@@ -193,9 +195,10 @@ class EnvAssign:
 
 @dataclass(frozen=True, slots=True)
 class Body:
-    """The statements of a group or a form. When every one is a Unix list, ``lists``
-    holds them and ``region`` is None; else ``lists`` is empty and ``region`` is the
-    Python text of the statements (kind="module"), the lists among them its holes."""
+    """The statements of a subshell, a group or a form. When every one is a Unix
+    list, ``lists`` holds them and ``region`` is None; else ``lists`` is empty and
+    ``region`` is the Python text of the statements (kind="module"), the lists among
+    them its holes."""
 
     span: Span  # between the opener and the closer or the capture flags
     lists: tuple[UList, ...]
@@ -203,9 +206,9 @@ class Body:
 
 
 @dataclass(frozen=True, slots=True)
-class Group:
-    """`( L ; L … )` with its redirections, a subshell; `{ L ; L … }` when not
-    ``subshell``: the statements run in the current context."""
+class Compound:
+    """`( L ; L … )` with its redirections, a subshell; `{ L ; L … }`, a group, when
+    not ``subshell``: the statements run in the current context."""
 
     span: Span
     body: Body

@@ -13,8 +13,8 @@ concern each: ``scan_module`` (between statements), ``scan_ops`` and ``scan_u``
 
 Frames (one handler each): ``MODULE`` (the default mode, U, or P after ``@@``; between
 statements it is alone on the stack, so ``scan(stop=n)`` always knows the default),
-``BODY`` (between the statements of a group, ``$(``, ``![``, etc.: the module frame
-again, inside its closer),
+``BODY`` (between the statements of a body: of a subshell, ``$(``, ``![``, etc.:
+the module frame again, inside its closer),
 ``U_LIST`` (a command list: a U statement, ``$ ``, ``!(``; or only a pipeline after
 ``|$ ``), ``U_DQ`` and ``U_SQ`` (quotes in U), ``U_GLOB`` (the
 word of a g-string), ``U_TEST`` (``[[ … ]]``), ``P_REGION`` (Python text: a P

@@ -751,7 +751,7 @@ def test_subshell_reads_a_stdin_value_from_a_temp_file_that_is_removed() -> None
     assert list(session.temp._path.iterdir()) == []  # type: ignore[union-attr]
 
 
-def test_a_stdin_value_comes_ahead_of_the_redirections_of_the_group(
+def test_a_stdin_value_comes_ahead_of_the_redirections_of_the_subshell(
     tmp_path: Path,
 ) -> None:
     _, session = make()
@@ -784,7 +784,7 @@ def test_subshell_without_capture_gives_a_result_that_did_not_capture() -> None:
         _ = value.out  # type: ignore[attr-defined]
 
 
-def test_a_cd_inside_a_captured_group_does_not_stay(tmp_path: Path) -> None:
+def test_a_cd_inside_a_captured_subshell_does_not_stay(tmp_path: Path) -> None:
     backend, session = make()
     o = session.ops
     before = Path.cwd()
@@ -1336,7 +1336,7 @@ def test_a_failed_capture_leaves_last_return_code_at_its_status() -> None:
     assert session.last_result.returncode == 1
 
 
-def test_a_failed_group_leaves_last_return_code_at_its_status() -> None:
+def test_a_failed_subshell_leaves_last_return_code_at_its_status() -> None:
     backend, session = make((1,))
     o = session.ops
     o.subshell(lambda: o.run([o.cmd(["false"])]))

@@ -110,9 +110,9 @@ def _inherit(
 def _subshelled(
     session: "Session", stage: Callable[[], object] | None
 ) -> Callable[[], object] | None:
-    """A group stage run as a subshell (decision 203): what it changes in the
-    directory and the environment is undone when it ends, and `exit` inside ends the
-    stage with its status."""
+    """A subshell or group stage run as a subshell (decision 203): what it changes in
+    the directory and the environment is undone when it ends, and `exit` inside ends
+    the stage with its status."""
     if stage is None:
         return None
 

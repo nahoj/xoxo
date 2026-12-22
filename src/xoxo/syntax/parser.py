@@ -1,8 +1,8 @@
 """Tokens to xoxo AST.
 
-The module is a P region whose holes are the U forms (lists of pipelines, groups,
-captures, jobs), value pipes and guards. The first scanner error in the text and
-every construct the language does not have yet raise ``XoxoSyntaxError``.
+The module is a P region whose holes are the U forms (lists of pipelines, subshells,
+groups, captures, jobs), value pipes and guards. The first scanner error in the text
+and every construct the language does not have yet raise ``XoxoSyntaxError``.
 """
 
 import itertools
@@ -21,12 +21,12 @@ from xoxo.syntax.nodes import (
     Body,
     Brace,
     Capture,
+    Compound,
     CondOp,
     EnvAssign,
     EnvRef,
     GlobQual,
     GlobString,
-    Group,
     Guard,
     Hole,
     JobForm,
@@ -131,7 +131,7 @@ _CLOSERS_OF = {
     "${ ": " }",
     "{ ": " }",
 }
-_GROUP_OPENERS = frozenset({Tok.GROUP_OPEN, Tok.BRACE_OPEN})
+_COMPOUND_OPENERS = frozenset({Tok.SUBSHELL_OPEN, Tok.BRACE_OPEN})
 # The operators of `[[ … ]]` that are not words, as the scanner gives them.
 _COND_OPS: dict[str, Literal["&&", "||", "!", "(", ")", "<", ">"]] = {
     "&&": "&&", "||": "||", "!": "!", "(": "(", ")": ")", "<": "<", ">": ">",
@@ -483,13 +483,13 @@ class _Parser:
 
     def _background(self, ulist: UList, amp: Token) -> UList:
         """`p &`: the statement starts the pipeline in the background. Only one
-        pipeline of commands can: no list, group, value pipe or `!`."""
+        pipeline of commands can: no list, subshell, group, value pipe or `!`."""
         if not _commands_only(_single_pipeline(ulist)):
             raise self._fail(
                 amp,
                 "`&` can only follow one pipeline of commands",
-                "use `!(p)` for a job you keep; a list or a group cannot run "
-                "in the background yet",
+                "use `!(p)` for a job you keep; a list, a subshell or a group "
+                "cannot run in the background yet",
             )
         self.i += 1
         span = Span(ulist.span.start, amp.end)
@@ -518,7 +518,9 @@ class _Parser:
         lists = body.lists  # `!(` is a U list: it holds no Python statement
         if len(lists) > 1:
             raise self._fail_span(
-                lists[1].span, "`!(…)` holds one pipeline", "use `![…]` or a group"
+                lists[1].span,
+                "`!(…)` holds one pipeline",
+                "use `![…]`, a subshell or a group",
             )
         pipeline = self._job_pipeline(lists[0])
         return Hole(whole, JobForm(whole, pipeline, streams))
@@ -570,15 +572,15 @@ class _Parser:
         return text + " " if opener.kind in BRACE_OPENERS else text
 
     def _job_pipeline(self, ulist: UList) -> UPipeline:
-        """The pipeline of commands that `!(…)` holds: no `&&`, `||`, `@ X`, group,
-        value pipe or `!`."""
+        """The pipeline of commands that `!(…)` holds: no `&&`, `||`, `@ X`, subshell,
+        group, value pipe or `!`."""
         pipeline = _single_pipeline(ulist)
         if pipeline is not None and _commands_only(pipeline):
             return pipeline
         raise self._fail_span(
             ulist.span,
             "`!(…)` holds one pipeline of commands",
-            "use `![…]` for a list, a group or `!`",
+            "use `![…]` for a list, a subshell, a group or `!`",
         )
 
     def _streams(self, token: Token, form: str, default: Streams) -> Streams:
@@ -612,7 +614,7 @@ class _Parser:
         self,
         previous: Token,
         context: Literal[
-            "stmt", "open", "capture", "result", "uncaptured", "job", "group"
+            "stmt", "open", "capture", "result", "uncaptured", "job", "compound"
         ],
         start: int | None = None,
     ) -> UList:
@@ -705,7 +707,8 @@ class _Parser:
         return region
 
     def _pipeline(self, start: Token) -> UPipeline:
-        """[`!`] element (`|` or `|&` element)*: a command, a group or `[[ … ]]`."""
+        """[`!`] element (`|` or `|&` element)*: a command, a subshell,
+        a group or `[[ … ]]`."""
         first = self._peek()
         bang = first if first is not None and first.kind is Tok.BANG else None
         if bang is not None:
@@ -736,11 +739,11 @@ class _Parser:
         span = Span(begin, elements[-1].span.end)
         return UPipeline(span, bang is not None, tuple(elements), tuple(joins))
 
-    def _element(self, previous: Token) -> UCommand | Group | UTest:
-        """A group or a `[[ … ]]` where one starts, else a command."""
+    def _element(self, previous: Token) -> UCommand | Compound | UTest:
+        """A subshell, a group or a `[[ … ]]` where one starts, else a command."""
         token = self._peek()
-        if token is not None and token.kind in _GROUP_OPENERS:
-            return self._group()
+        if token is not None and token.kind in _COMPOUND_OPENERS:
+            return self._compound()
         if token is not None and token.kind is Tok.TEST_OPEN:
             return self._test()
         return self._command(previous)
@@ -780,12 +783,13 @@ class _Parser:
                 )
             starts = isinstance(item, CondOp) and item.op in _UNARY_AFTER
 
-    def _group(self) -> Group:
+    def _compound(self) -> Compound:
         """`( L ; L … )` or `{ L ; L … }` and the redirections after the closer."""
         opener = self._next()
+        subshell = opener.kind is Tok.SUBSHELL_OPEN
         form = self._form_text(opener)
         self._forms.append(form)
-        body = self._body(opener, "group")
+        body = self._body(opener, "compound")
         self._forms.pop()
         closer = self._peek()
         if closer is None:
@@ -798,10 +802,10 @@ class _Parser:
             redirects.append(self._redirect())
         token = self._peek()
         if token is not None and token.kind in _WORD_START:
-            raise self._fail(token, "a group takes redirections, not arguments")
+            what = "a subshell" if subshell else "a group"
+            raise self._fail(token, f"{what} takes redirections, not arguments")
         end = redirects[-1].span.end if redirects else closer.end
-        subshell = opener.kind is Tok.GROUP_OPEN
-        return Group(Span(opener.start, end), body, tuple(redirects), subshell)
+        return Compound(Span(opener.start, end), body, tuple(redirects), subshell)
 
     def _command(self, previous: Token) -> UCommand:
         """Env assignments and words up to the next operator; ``previous`` is the
@@ -1004,7 +1008,7 @@ class _Parser:
     def _body(
         self,
         opener: Token,
-        context: Literal["capture", "result", "uncaptured", "job", "group"],
+        context: Literal["capture", "result", "uncaptured", "job", "compound"],
     ) -> Body:
         """The statements after ``opener``, up to its closer or its capture flags (not
         consumed): lists, or a region when one of them is Python."""
@@ -1047,7 +1051,7 @@ class _Parser:
     def _lists(
         self,
         opener: Token,
-        context: Literal["capture", "result", "uncaptured", "job", "group"],
+        context: Literal["capture", "result", "uncaptured", "job", "compound"],
     ) -> tuple[UList, ...]:
         """The lists up to the closer of ``opener``'s form, its capture flags (neither
         consumed) or the end of the tokens. `;` and newlines separate them, comments
@@ -1147,7 +1151,7 @@ def _no_statement(body: Body) -> bool:
 
 
 def _commands_only(pipeline: UPipeline | None) -> TypeGuard[UPipeline]:
-    """Whether ``pipeline`` has no `!` and no group."""
+    """Whether ``pipeline`` has no `!`, subshell or group."""
     return (
         pipeline is not None
         and not pipeline.bang
@@ -1259,7 +1263,8 @@ class _Flow:
 
 
 def _reads_stdin(pipeline: UPipeline) -> Redir | None:
-    """The stdin redirection of the first command of a pipeline, or of its group."""
+    """The stdin redirection of the first command of a pipeline, or of its subshell
+    or group."""
     first = pipeline.elements[0]
     return next((r for r in first.redirects if r.fd == 0), None)
 

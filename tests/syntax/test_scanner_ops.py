@@ -25,7 +25,7 @@ OPERATORS = [
     ("a &; b", f"{S} W_TEXT[a] AMP[&] SEMI[;] {S} W_TEXT[b]"),
     ("a & b", f"{S} W_TEXT[a] AMP[&] {S} W_TEXT[b]"),
     ("a &\nb", f"{S} W_TEXT[a] AMP[&] NEWLINE[\\n] {S} W_TEXT[b]"),
-    ("(a &)", f"{S} GROUP_OPEN[(] {S} W_TEXT[a] AMP[&] CLOSE[)]"),
+    ("(a &)", f"{S} SUBSHELL_OPEN[(] {S} W_TEXT[a] AMP[&] CLOSE[)]"),
 ]  # fmt: skip
 
 
@@ -147,7 +147,7 @@ UNTARGETED = [
     ("make 2>", f"{S} W_TEXT[make] REDIR[2>] ERROR[2>]"),
     ("make &>", f"{S} W_TEXT[make] REDIR[&>] ERROR[&>]"),
     ("make -j8 &>", f"{S} W_TEXT[make] W_TEXT[-j8] REDIR[&>] ERROR[&>]"),
-    ("(make -j8 &>)", f"{S} GROUP_OPEN[(] {S} W_TEXT[make] W_TEXT[-j8] REDIR[&>] ERROR[&>] CLOSE[)]"),
+    ("(make -j8 &>)", f"{S} SUBSHELL_OPEN[(] {S} W_TEXT[make] W_TEXT[-j8] REDIR[&>] ERROR[&>] CLOSE[)]"),
     ("make 2> && x", f"{S} W_TEXT[make] REDIR[2>] ERROR[2>] AND_AND[&&] W_TEXT[x]"),
     ("a | b 2>", f"{S} W_TEXT[a] PIPE[|] W_TEXT[b] REDIR[2>] ERROR[2>]"),
     ("a 2> | b", f"{S} W_TEXT[a] REDIR[2>] ERROR[2>] PIPE[|] W_TEXT[b]"),
@@ -209,23 +209,23 @@ def test_continuation(text: str, expected: str) -> None:
     assert show(text) == expected
 
 
-# A newline inside a group or `$(` ends a statement, unless something continues.
-NEWLINES_IN_GROUPS = [
-    ("(a\nb)", f"{S} GROUP_OPEN[(] {S} W_TEXT[a] NEWLINE[\\n] {S} W_TEXT[b] CLOSE[)]"),
-    ("(a;\nb)", f"{S} GROUP_OPEN[(] {S} W_TEXT[a] SEMI[;] NEWLINE[\\n] {S} W_TEXT[b] CLOSE[)]"),
-    ("(\na)", f"{S} GROUP_OPEN[(] NEWLINE[\\n] {S} W_TEXT[a] CLOSE[)]"),
-    ("(a |\nb)", f"{S} GROUP_OPEN[(] {S} W_TEXT[a] PIPE[|] CONT[\\n] W_TEXT[b] CLOSE[)]"),
-    ("(a\n\nb)", f"{S} GROUP_OPEN[(] {S} W_TEXT[a] NEWLINE[\\n] NEWLINE[\\n] {S} W_TEXT[b] CLOSE[)]"),
-    ("(a\n)", f"{S} GROUP_OPEN[(] {S} W_TEXT[a] NEWLINE[\\n] CLOSE[)]"),
+# A newline inside a subshell or `$(` ends a statement, unless something continues.
+NEWLINES_IN_BODIES = [
+    ("(a\nb)", f"{S} SUBSHELL_OPEN[(] {S} W_TEXT[a] NEWLINE[\\n] {S} W_TEXT[b] CLOSE[)]"),
+    ("(a;\nb)", f"{S} SUBSHELL_OPEN[(] {S} W_TEXT[a] SEMI[;] NEWLINE[\\n] {S} W_TEXT[b] CLOSE[)]"),
+    ("(\na)", f"{S} SUBSHELL_OPEN[(] NEWLINE[\\n] {S} W_TEXT[a] CLOSE[)]"),
+    ("(a |\nb)", f"{S} SUBSHELL_OPEN[(] {S} W_TEXT[a] PIPE[|] CONT[\\n] W_TEXT[b] CLOSE[)]"),
+    ("(a\n\nb)", f"{S} SUBSHELL_OPEN[(] {S} W_TEXT[a] NEWLINE[\\n] NEWLINE[\\n] {S} W_TEXT[b] CLOSE[)]"),
+    ("(a\n)", f"{S} SUBSHELL_OPEN[(] {S} W_TEXT[a] NEWLINE[\\n] CLOSE[)]"),
     ("echo $(a\nb)",
      f"{S} W_TEXT[echo] SUBST_OPEN[$(] {S} W_TEXT[a] NEWLINE[\\n] {S} W_TEXT[b] CLOSE[)]"),
-    ("(a; b)", f"{S} GROUP_OPEN[(] {S} W_TEXT[a] SEMI[;] {S} W_TEXT[b] CLOSE[)]"),
-    ("(a) x", f"{S} GROUP_OPEN[(] {S} W_TEXT[a] CLOSE[)] W_TEXT[x]"),
+    ("(a; b)", f"{S} SUBSHELL_OPEN[(] {S} W_TEXT[a] SEMI[;] {S} W_TEXT[b] CLOSE[)]"),
+    ("(a) x", f"{S} SUBSHELL_OPEN[(] {S} W_TEXT[a] CLOSE[)] W_TEXT[x]"),
 ]  # fmt: skip
 
 
-@pytest.mark.parametrize(("text", "expected"), NEWLINES_IN_GROUPS)
-def test_newlines_in_groups(text: str, expected: str) -> None:
+@pytest.mark.parametrize(("text", "expected"), NEWLINES_IN_BODIES)
+def test_newlines_in_bodies(text: str, expected: str) -> None:
     assert show(text) == expected
 
 
@@ -254,10 +254,10 @@ HEADER_COLONS = [
     ("while not $ ping -c1 host > /dev/null: sleep()",
      "STMT_P PY[while] PY[not] OPEN_U[$] W_TEXT[ping] W_TEXT[-c1] W_TEXT[host] REDIR[>] "
      "W_TEXT[/dev/null] HEADER_COLON[:] STMT_P PY[sleep] PY_OPEN[(] PY_CLOSE[)]"),
-    # a statement's `$ ` is not in a header; groups hide the colon
+    # a statement's `$ ` is not in a header; subshells hide the colon
     ("$ scp host: x", f"{S} OPEN_U[$] W_TEXT[scp] W_TEXT[host:] W_TEXT[x]"),
     ("if $ (a: b): x",
-     "STMT_P PY[if] OPEN_U[$] GROUP_OPEN[(] STMT_U W_TEXT[a:] W_TEXT[b] CLOSE[)] "
+     "STMT_P PY[if] OPEN_U[$] SUBSHELL_OPEN[(] STMT_U W_TEXT[a:] W_TEXT[b] CLOSE[)] "
      "HEADER_COLON[:] STMT_P PY[x]"),
 ]  # fmt: skip
 
@@ -287,7 +287,7 @@ ENV_ONLY = [
     ("FOO=1 > f",
      f"{S} ENV_ASSIGN[FOO=] W_TEXT[1] REDIR[>] W_TEXT[f] ERROR[FOO=1 > f]"),
     ("a | FOO=1", f"{S} W_TEXT[a] PIPE[|] ENV_ASSIGN[FOO=] W_TEXT[1] ERROR[FOO=1]"),
-    ("(FOO=1)", f"{S} GROUP_OPEN[(] {S} ENV_ASSIGN[FOO=] W_TEXT[1] ERROR[FOO=1] CLOSE[)]"),
+    ("(FOO=1)", f"{S} SUBSHELL_OPEN[(] {S} ENV_ASSIGN[FOO=] W_TEXT[1] ERROR[FOO=1] CLOSE[)]"),
 ]  # fmt: skip
 
 

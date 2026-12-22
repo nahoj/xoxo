@@ -33,7 +33,7 @@ ROWS = [
     ("ls > out 2> err", "u.command[ls] u.redirect[>] u.word[out] u.redirect[2>] u.word[err]"),
     ("ls 2>&1 | cat", "u.command[ls] u.redirect[2>&1] u.operator[|] u.command[cat]"),
     ("> f cat", "u.redirect[>] u.word[f] u.command[cat]"),
-    # `!`, groups, substitutions
+    # `!`, subshells, groups, substitutions
     ("! grep x f", "u.operator[!] u.command[grep] u.word[x] u.word[f]"),
     ("(cd src; ls)", "u.operator[(] u.command[cd] u.word[src] u.operator[;] u.command[ls] u.operator[)]"),
     ("(a) > f", "u.operator[(] u.command[a] u.operator[)] u.redirect[>] u.word[f]"),

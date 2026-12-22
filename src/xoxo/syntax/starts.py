@@ -208,7 +208,7 @@ def _close_paren(text: str, start: int) -> int:
 
 def _has_call_paren(text: str, pos: int, word_end: int) -> bool:
     """Whether the first word holds a `(` outside quotes, escapes, `$(…)` and `@(…)`.
-    A `(` at the very start is a group, which rule 6 does not look at."""
+    A `(` at the very start is a subshell, which rule 6 does not look at."""
     if text[pos] == "(" or "(" not in text[pos:word_end]:
         return False
     i = pos

@@ -24,15 +24,17 @@ The words xoxo's docs, code and tests use, one meaning each. When a name in the 
 
 **Expansion**: turning words into arguments: variables, `$(…)`, `@(…)`, `~`, globs, braces. Done when evaluation reaches the command.
 
-**Pipeline**: commands or groups joined by `|` or `|&`, running at the same time (`UPipeline`). Its value is a `Result`.
+**Pipeline**: commands, subshells or groups joined by `|` or `|&`, running at the same time (`UPipeline`). Its value is a `Result`.
 
 **List**: pipelines joined by `&&` and `||` (`UList`). A U statement is a list.
 
 **Operand**: one element of a list, between `&&` and `||`.
 
-**Group**: `( L )`, a subshell, or `{ L }`, run in the current context (`Group`).
+**Group**: `{ L }`: `L` run in the current context (`Compound`).
 
-**Subshell**: what `( L )` and `$(…)` run in: changes to the working directory and environment do not outlive it. xoxo does not fork for it.
+**Subshell**: `( L )` (`Compound`): changes to the working directory and environment do not outlive it. `$(…)` also runs in one. xoxo does not fork for it.
+
+**Body**: the statements inside a subshell, a group or a form (`Body`).
 
 **Stream pipe**: `|` and `|&`: commands connected by OS pipes.
 
@@ -48,7 +50,7 @@ The words xoxo's docs, code and tests use, one meaning each. When a name in the 
 
 **Uncaptured form**: `$[L]`: `![L]` with its stdout and stderr on the shell's own, whatever captures or redirections surround it: output that no caller can capture.
 
-**Current destination**: where the stdout of commands goes when nothing in the text says otherwise: the terminal, a capture buffer, or the file of a redirected group. Dynamically scoped: it also applies to commands run from functions called meanwhile.
+**Current destination**: where the stdout of commands goes when nothing in the text says otherwise: the terminal, a capture buffer, or the file of a redirected subshell or group. Dynamically scoped: it also applies to commands run from functions called meanwhile.
 
 **Wiring**: where the stdin, stdout and stderr of a pipeline go, as read from the operators around it.
 

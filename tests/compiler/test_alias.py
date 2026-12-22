@@ -221,7 +221,7 @@ TAKES_ARGS = [
 
 
 @pytest.mark.parametrize(("text", "takes"), TAKES_ARGS, ids=[t for t, _ in TAKES_ARGS])
-def test_a_list_alias_that_ends_in_a_group_takes_no_words(
+def test_a_list_alias_that_ends_in_a_subshell_or_a_group_takes_no_words(
     text: str, takes: bool
 ) -> None:
     assert compile_alias(src(text)).takes_args is takes

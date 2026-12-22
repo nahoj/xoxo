@@ -153,7 +153,7 @@ def test_a_child_inherits_the_swapped_descriptor_but_not_the_saved_one(
     assert set(target.read_text().split()) - {"0", "1", "2", "3"} == set()
 
 
-# --- the modes of a group's redirections (T6.3) ---------------------------------------
+# --- the modes of a subshell's or a group's redirections (T6.3) -----------------------
 
 
 def test_append_keeps_what_the_file_holds(tmp_path: Path) -> None:

@@ -35,7 +35,7 @@ EXAMPLES = [
 ]
 
 # The lines of EXAMPLES that are pure Unix text: M3 runs them (the others need `&&`,
-# groups, `@(…)`, captures or Python, from M5).
+# subshells, `@(…)`, captures or Python, from M5).
 PURE_U = [
     "ls -la | grep py",
     "EDITOR=vim git rebase -i HEAD~3",

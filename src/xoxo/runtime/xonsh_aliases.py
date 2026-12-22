@@ -264,10 +264,11 @@ def _point(fd: int, n: int) -> Callable[[], None]:
 
 
 class _Guarded(FuncAlias):  # type: ignore[misc]
-    """A user's function alias, or a group stage, as xonsh's thread runs it: an
-    exception is reported on the stage's stderr in xoxo's words (``report``), not by
-    xonsh's `Exception in thread {…}` line, and is the status 1 (a ``CommandError``'s
-    own status). ^C ends it silently with status 130 (``ThreadProcs``)."""
+    """A user's function alias, or a subshell or group stage, as xonsh's thread runs
+    it: an exception is reported on the stage's stderr in xoxo's words (``report``),
+    not by xonsh's `Exception in thread {…}` line, and is the status 1 (a
+    ``CommandError``'s own status). ^C ends it silently with status 130
+    (``ThreadProcs``)."""
 
     def __init__(self, alias: FuncAlias, report: "ReportHook") -> None:
         super().__init__(alias.name, alias.func)

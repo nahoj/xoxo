@@ -54,7 +54,7 @@ class Tok(_Enum):
     BANG = auto()
     REDIR = auto()  # a redirection; the target is the next word
     ENV_ASSIGN = auto()  # `NAME=` at command position
-    GROUP_OPEN = auto()  # `(` at command position
+    SUBSHELL_OPEN = auto()  # `(` at command position
     BRACE_OPEN = auto()  # `{` alone at command position, closed by a word `}`
     TEST_OPEN = auto()  # `[[` at command position, closed by the word `]]`
     TEST_CLOSE = auto()  # the word `]]` that closes it
@@ -119,7 +119,7 @@ class FrameKind(_Enum):
     """What an open frame of the scanner's stack is."""
 
     MODULE = auto()  # the root: always stack[0], holds the file's default mode
-    BODY = auto()  # between the statements of a group or a form
+    BODY = auto()  # between the statements of a body
     U_LIST = auto()  # statement, `$ `, `!(`, or `|$ ` pipeline
     U_DQ = auto()  # inside "…" / """…"""
     U_SQ = auto()  # inside an unclosed '…'
@@ -133,10 +133,10 @@ class FrameKind(_Enum):
 
 # The U lists closed by a word `}` (`{ L }`, `${ L }`, 2026-11-22).
 BRACE_OPENERS = frozenset({Tok.BRACE_OPEN, Tok.CSUBST_OPEN})
-# The openers of the bodies (groups and forms that hold statements), each with its
+# The openers of the bodies (subshells, groups and forms), each with its
 # closer. `!(` holds one pipeline: a U list, not a body.
 BODY_CLOSERS = {
-    Tok.GROUP_OPEN: ")",
+    Tok.SUBSHELL_OPEN: ")",
     Tok.SUBST_OPEN: ")",
     Tok.PROC_OPEN: ")",
     Tok.RESULT_OPEN: "]",
@@ -193,17 +193,18 @@ class LineState:
 
 @dataclass(slots=True, kw_only=True)
 class BodyFrame(Frame):
-    """Between the statements of a body: of a group, `$(`, `${ `, `<(`, `![` or `$[`.
+    """Between the statements of a body: of a subshell, a group,
+    `$(`, `${ `, `<(`, `![` or `$[`.
     Like the module frame, it marks each statement start and pushes its frame."""
 
     kind: FrameKind = field(default=FrameKind.BODY, init=False)
     outer: LineState
     # The column of the lines that hold the body's own statements (language reference,
-    # Statements in a group), and of its first statement.
+    # Statements in a body), and of its first statement.
     base: int | None = None
     column: int | None = None
     at_base: bool = True  # the line is the opener's or at the base, not in a block
-    # For a group: where the group that opened right after its `(` ended, to see
+    # For a subshell: where the one that opened right after its `(` ended, to see
     # whether the `)` that closes this one follows it at once: `((…))`.
     inner_end: int = -1
 

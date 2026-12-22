@@ -44,7 +44,7 @@ _P_FRAMES = frozenset(
 
 
 def _closed_by_paren(frame: Frame) -> bool:
-    """Whether a `)` ends ``frame``: `$(`, `!(`, a group, `@(`, a bracket."""
+    """Whether a `)` ends ``frame``: `$(`, `!(`, a subshell, `@(`, a bracket."""
     if isinstance(frame, BodyFrame):
         assert frame.opener is not None
         return BODY_CLOSERS[frame.opener] == ")"

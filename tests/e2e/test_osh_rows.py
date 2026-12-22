@@ -36,7 +36,7 @@ ROWS = [
     ),
     ("def f(): $ true\n@ f() || echo x", "", 1, "`||` is only valid in a Unix list"),
     ("(false; echo in) || echo x", "in\n", 0, ""),  # bash's rule, lexical
-    # `$((` is always arithmetic's, never a group in a capture
+    # `$((` is always arithmetic's, never a subshell in a capture
     ("echo $((1+2))", "", 1, "`$((…))` is bash's arithmetic"),
     ("echo $((cd /tmp && pwd))", "", 1, "`$((…))` is bash's arithmetic"),
     ("echo $( (echo hi) )", "hi\n", 0, ""),

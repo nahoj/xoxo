@@ -193,5 +193,5 @@ def test_an_env_assignment_value_is_not_brace_parsed() -> None:
 def test_a_brace_alone_at_a_command_start_is_a_group() -> None:
     assert (
         sexpr(parse(SourceFile("t", "{ a; }")))
-        == "(module (ulist (pipe (block (ulist:group (pipe (cmd a)))))))"
+        == "(module (ulist (pipe (block (ulist:compound (pipe (cmd a)))))))"
     )

@@ -502,7 +502,7 @@ def test_command_not_found_stops_a_script_like_any_failure(xoxo) -> None:  # typ
     assert (done.stdout, done.returncode) == ("", 127)
 
 
-def test_a_group_runs_in_a_subshell_with_its_redirections(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+def test_a_subshell_applies_its_redirections(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
     done = xoxo("-c", "(cd / && pwd) > out\ncat out\npwd")
     assert (done.stdout, done.returncode) == (f"/\n{tmp_path}\n", 0), done.stderr
     done = xoxo("-c", "(echo a; sh -c 'echo b >&2') &> both\ncat both")
@@ -511,7 +511,7 @@ def test_a_group_runs_in_a_subshell_with_its_redirections(xoxo, tmp_path: Path) 
     assert done.stdout == "a\nb\nc\n"
     done = xoxo("-c", "(false; echo not-reached)")
     assert (done.stdout, done.returncode) == ("", 1)
-    done = xoxo("-c", "(exit 3); echo not-reached")  # a failed group stops a script
+    done = xoxo("-c", "(exit 3); echo not-reached")  # a failed subshell stops a script
     assert (done.stdout, done.returncode) == ("", 3)
     done = xoxo("-c", "(exit 3) || echo after")
     assert (done.stdout, done.returncode) == ("after\n", 0)
@@ -656,7 +656,7 @@ def test_the_runnable_lines_of_spec_14(xoxo, tmp_path: Path) -> None:  # type: i
         "Hello bob, you have 2 items",
         "exit status: 0",
         "make ",  # `(cd src && make)`
-        tmp_path.name,  # and the group did not move the shell
+        tmp_path.name,  # and the subshell did not move the shell
         "8",
         "git commit -m wip 7",
         "a",

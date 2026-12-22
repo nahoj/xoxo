@@ -46,8 +46,8 @@ def sexpr(node: object) -> str:
             return f"(job{_streams(streams, n.BOTH_STREAMS)} {sexpr(pipeline)})"
         case n.UPipeline(bang=bang, elements=elements, joins=joins):
             return f"(pipe{' !' if bang else ''}{_joined(elements, joins)})"
-        case n.Group(body=body, redirects=redirects, subshell=subshell):
-            name = "group" if subshell else "block"
+        case n.Compound(body=body, redirects=redirects, subshell=subshell):
+            name = "subshell" if subshell else "block"
             return f"({name}{_body(body)}{_items(redirects)})"
         case n.UTest(items=items, redirects=redirects):
             return f"(test{_items(items)}{_items(redirects)})"

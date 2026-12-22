@@ -1,5 +1,6 @@
 """Scanning between statements: lines, indentation and statement starts, at the top
-level (the ``MODULE`` frame) and in the body of a group or a form (``BODY``)."""
+level (the ``MODULE`` frame) and in the body of a subshell, a group or a form
+(``BODY``)."""
 
 import re
 
@@ -155,8 +156,8 @@ def _body_line(state: ScanState, frame: BodyFrame) -> None:
         state.error_at(
             pos,
             word.end() if word else pos + 1,
-            "this line is left of the first line of the group",
-            f"the group's lines start at column {frame.base}; a block's go past it",
+            "this line is left of the first line of the body",
+            f"the body's lines start at column {frame.base}; a block's go past it",
         )
 
 
@@ -167,29 +168,30 @@ def _column(text: str, pos: int) -> int:
 def _close_body(state: ScanState, frame: BodyFrame, pos: int) -> None:
     """The closer of the body: its `CLOSE` token carries the base, for the nesting
     plan."""
-    if frame.opener is Tok.GROUP_OPEN:
-        _group_ends(state, frame, pos)
+    if frame.opener is Tok.SUBSHELL_OPEN:
+        _subshell_ends(state, frame, pos)
     state.close_body(frame)
     state.emit(Tok.CLOSE, pos, pos + 1, state.mode_of(state.top), frame.base)
 
 
-def _group_ends(state: ScanState, frame: BodyFrame, pos: int) -> None:
-    """The `)` at ``pos`` ends the group. A group whose first command is a group that
-    ended right before this `)` is `((…))`, which bash reads as arithmetic when it
-    starts a command: an error; any other `((` is nested groups."""
+def _subshell_ends(state: ScanState, frame: BodyFrame, pos: int) -> None:
+    """The `)` at ``pos`` ends the subshell. A subshell whose first command is a
+    subshell that ended right before this `)` is `((…))`, which bash reads as
+    arithmetic when it starts a command: an error; any other `((` is nested
+    subshells."""
     if frame.inner_end == pos:
         state.error_at(
             frame.start,
             pos + 1,
             "`((…))` is bash's arithmetic",
-            "write arithmetic as `@(n + 1)`; a group in a group needs a "
-            "space: `( (…) )`",
+            "write arithmetic as `@(n + 1)`; a subshell in a subshell needs "
+            "a space: `( (…) )`",
         )
-    # Below the group, the statement it is in, then the body around.
+    # Below the subshell, the statement it is in, then the body around.
     outer = state.stack[-3] if len(state.stack) > 2 else None
     if (
         isinstance(outer, BodyFrame)
-        and outer.opener is Tok.GROUP_OPEN
+        and outer.opener is Tok.SUBSHELL_OPEN
         and frame.start == outer.start + 1
     ):
         outer.inner_end = pos + 1

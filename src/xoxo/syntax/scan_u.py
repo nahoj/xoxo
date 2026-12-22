@@ -58,7 +58,7 @@ _DQ_TEXT = {
 }
 
 
-# The U lists that run to the end of their statement (not `$(…)`, `![…]`, a group).
+# The U lists that run to the end of their statement (not `$(…)`, `![…]`, a subshell).
 _STATEMENT_LISTS = frozenset({Tok.STMT_U, Tok.OPEN_U, Tok.UPIPE})
 _CLAUSE_WORDS = CLAUSE_KEYWORDS | {"except*"}
 
@@ -408,9 +408,9 @@ _NO_QUALIFIERS_AFTER = frozenset({Tok.GLOB_OPEN, Tok.REDIR, Tok.ENV_ASSIGN})
 
 def _paren(state: ScanState, frame: UListFrame, pos: int) -> None:
     if frame.cmd_pos and not frame.redir_pending:
-        emit_u(state, frame, Tok.GROUP_OPEN, pos, pos + 1)
+        emit_u(state, frame, Tok.SUBSHELL_OPEN, pos, pos + 1)
         frame.cmd_pos = False
-        state.open_body(pos, Tok.GROUP_OPEN)
+        state.open_body(pos, Tok.SUBSHELL_OPEN)
     elif not _qualifiers(state, frame, pos):
         state.error(
             pos,
@@ -551,7 +551,7 @@ def _dollar(
                 pos,
                 pos + 3,
                 "`$((…))` is bash's arithmetic",
-                "write arithmetic as `@(n + 1)`; a group in `$(` needs a "
+                "write arithmetic as `@(n + 1)`; a subshell in `$(` needs a "
                 "space: `$( (…) )`",
             )
     elif nxt == "?":
