@@ -12,13 +12,21 @@ from collections.abc import (
 )
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Literal, TextIO
+from typing import TYPE_CHECKING, Literal, TextIO
 
 from xoxo.runtime.aliases import FunctionAlias, TextAlias, builtin_alias
 from xoxo.runtime.definitions import Definition
 from xoxo.runtime.jobs import JobRow
 from xoxo.runtime.types import Command, Redirect
-from xoxo.runtime.variables import Variables
+from xoxo.runtime.variables import COUNT, Variables
+
+if TYPE_CHECKING:
+    from xoxo.runtime.session import Session
+
+
+def namespace_for(session: "Session", **names: object) -> dict[str, object]:
+    """A namespace for compiled code that is not ``session``'s own."""
+    return {"__xoxo__": session.ops, COUNT: 0, **names}
 
 
 class FakeProc:
@@ -245,6 +253,9 @@ class FakeBackend:
                     self.env.pop(name, None)
                 else:
                     self.env[name] = value
+
+    def env_typed(self, name: str, value: object) -> object:
+        return value
 
     def env_str(self, name: str) -> str | None:
         value = self.env.get(name)

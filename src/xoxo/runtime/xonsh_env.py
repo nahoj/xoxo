@@ -51,7 +51,7 @@ import xoxo.runtime.variables as variables
 from xoxo.runtime.types import ExpansionError
 from xoxo.syntax.shell_names import is_process_name
 
-__all__ = ["bind", "check_texts", "detyped_value", "install", "text_of"]
+__all__ = ["as_typed", "bind", "check_texts", "detyped_value", "install", "text_of"]
 
 
 class _Vars(dict[str, Any]):
@@ -246,9 +246,29 @@ class _Live(Mapping[str, object]):
 LIVE = _Live()
 
 
+def as_typed(env: Env, name: str, value: object) -> object:
+    """``value`` as ``env`` types the variable ``name``: itself for a name without a
+    type."""
+    var = _var_of(env, name)
+    if var is None or var.convert is None or var.validate(value):
+        return value
+    return var.convert(value)
+
+
+def _changed_in_place(typed: object, value: object) -> bool:
+    """Whether ``value`` must be replaced by ``typed`` for a change in place
+    (`$PATH.append(…)`) to stay: a path written as a string or a list. On the main
+    thread only, the others only read."""
+    if typed is value or not isinstance(value, str | list | tuple):
+        return False
+    mutable = isinstance(typed, MutableSequence | MutableMapping | MutableSet)
+    return mutable and threading.current_thread() is threading.main_thread()
+
+
 class _Bound(Mapping[str, object]):
     """``LIVE``, then the session's exported globals, typed as ``env`` types them: the
-    map of the session's environment. A global that cannot be typed does not show."""
+    map of the session's environment. A global that cannot be typed does not show; a
+    layer's value that cannot is given as it is."""
 
     def __init__(self, env: Env, session: variables.Variables) -> None:
         self.env = env
@@ -257,26 +277,26 @@ class _Bound(Mapping[str, object]):
 
     def __getitem__(self, key: str) -> object:
         try:
-            return LIVE[key]
+            value = LIVE[key]
         except KeyError:
             if variables.STORE_ONLY.get():
                 raise
-        value = self.session.lookup(key)
-        var = _var_of(self.env, key)
-        if var is None or var.convert is None:
+            value = self.session.lookup(key)
+            try:
+                typed = as_typed(self.env, key, value)
+            except Exception:
+                raise KeyError(key) from None
+            if _changed_in_place(typed, value):
+                self.session.retype(key, value, typed)
+            return typed
+        if value is Env.DELETE_VAR:
             return value
         try:
-            if var.validate(value):
-                return value
-            typed = var.convert(value)
+            typed = as_typed(self.env, key, value)
         except Exception:
-            raise KeyError(key) from None
-        # For a change in place (`$PATH.append(…)`) to stay, a global written as a
-        # path list takes the type; on the main thread, the others only read.
-        mutable = isinstance(typed, MutableSequence | MutableMapping | MutableSet)
-        main = threading.current_thread() is threading.main_thread()
-        if main and mutable and isinstance(value, str | list | tuple):
-            self.session.retype(key, value, typed)
+            return value
+        if _changed_in_place(typed, value) and (cell := variables.find(key)):
+            cell.cell_contents = typed
         return typed
 
     def __iter__(self) -> Iterator[str]:

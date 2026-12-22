@@ -28,7 +28,7 @@ def test_the_sources_are_those_of_the_backend_and_the_namespace() -> None:
     assert sources.env_str("NOPE") is None
     assert sources.env_doc("HOME") == "The home directory."
     assert sources.env_doc("N") is None
-    assert set(sources.namespace()) == {"x", "__builtins__"}
+    assert set(sources.namespace()) == {"x", "__builtins__", "__xoxo_n__"}
     assert sources.namespace()["x"] == 1
 
 

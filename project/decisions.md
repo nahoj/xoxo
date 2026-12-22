@@ -286,9 +286,9 @@ Options: `CLONE_FILES` (Linux): a `dup2` in the thread would reach only that thr
 
 ## 207. Exported locals are cells, seen by Xonsh through its own dict
 
-A function's exported local stays a Python local: the thread's stack of layers holds its closure cell, so the function, its callees and the children share one value. The stack is read inside Xonsh's `InternalEnvironDict`, between its thread-local layer and its global one (`runtime/xonsh_env.py`), and Xonsh's own writes go through it.
+A function's exported local stays a Python local: the thread's stack of layers holds its closure cell, so the function, its callees and the children share one value. The stack is read inside Xonsh's `InternalEnvironDict`, between its thread-local layer and its global one (`runtime/xonsh_env.py`), and Xonsh's own writes go through it. `@.env.swap` is such a layer too. For bare names, the compiled code guards each read of a global (`compiler/guard.py`).
 
-Options: `Env.swap(overlay=…)`, as the design note says: an overlay wins over `NAME=v cmd`, and a write goes under it to the global layer (a `cd` in a subshell would set the outer `$PWD`); values copied to the environment before each command (two stores to keep in step).
+Options: `Env.swap(overlay=…)`, as the design note says: an overlay wins over `NAME=v cmd`, and a write goes under it to the global layer (a `cd` in a subshell would set the outer `$PWD`); values copied to the environment before each command (two stores to keep in step); a globals mapping that looks at the exports first, instead of the guard (11× on every global read, export or none).
 
 ## 208. Python statements in a body
 

@@ -3,15 +3,16 @@
 Python cannot fork a shell cheaply, so a subshell is the same process with the state a
 command can change taken back afterwards: the directory, the environment, the
 directory stack and the umask. The session's globals that are variables are not this
-module's: ``variables.Variables.kept`` goes around it.
+module's: ``variables.Variables.kept`` goes around it. Under a function's exports, the
+body runs in a copy of them.
 """
 
 import os
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 
 from xoxo.runtime.backend import Backend
-from xoxo.runtime.variables import copied, unlayered
+from xoxo.runtime.variables import STACK, copied, pushed, snapshot, unlayered
 
 # Like `$?`, it keeps the status of what ran inside, so a subshell does not restore it.
 LAST_RETURN_CODE = "LAST_RETURN_CODE"
@@ -36,8 +37,11 @@ def subshell(backend: Backend) -> Iterator[None]:
     dirstack = list(backend.dirstack)
     umask = os.umask(0)
     os.umask(umask)
+    # A copy of the exports: what the body writes must not reach the callers' cells.
+    layered = pushed(snapshot()) if STACK.get() else nullcontext()
     try:
-        yield
+        with layered:
+            yield
     finally:
         os.umask(umask)
         backend.dirstack[:] = dirstack

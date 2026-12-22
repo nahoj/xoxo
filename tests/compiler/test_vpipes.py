@@ -4,7 +4,7 @@ import ast
 
 import pytest
 
-from tests.fakes import FakeBackend
+from tests.fakes import FakeBackend, namespace_for
 from xoxo.compiler import compile_xoxo
 from xoxo.compiler.lower import lower_module
 from xoxo.runtime import Session
@@ -157,7 +157,7 @@ def shown(
     monkeypatch.setattr("sys.displayhook", values.append)
     session = Session(backend, {})
     code = compile_xoxo(SourceFile("<xoxo-1>", text), interactive=True)
-    exec(code, {"__xoxo__": session.ops})
+    exec(code, namespace_for(session))
     return values
 
 
@@ -185,7 +185,7 @@ def test_a_failed_first_stage_raises_and_the_function_is_not_called() -> None:
     called: list[object] = []
     backend = FakeBackend([(1,)])
     session = Session(backend, {})
-    namespace = {"__xoxo__": session.ops, "f": called.append}
+    namespace = namespace_for(session, f=called.append)
     code = compile_xoxo(SourceFile("<xoxo-1>", "false |> f"), interactive=True)
     with pytest.raises(CommandError):
         exec(code, namespace)
@@ -205,7 +205,7 @@ def test_the_function_is_evaluated_before_the_value() -> None:
         return 1
 
     session = Session(FakeBackend(), {})
-    namespace = {"__xoxo__": session.ops, "f": f, "v": v}
+    namespace = namespace_for(session, f=f, v=v)
     code = compile_xoxo(SourceFile("<xoxo-1>", "@ y = v() |> f()"), interactive=False)
     exec(code, namespace)
     assert seen == ["f", "v"]
@@ -260,7 +260,7 @@ def test_the_value_comes_before_the_words_of_a_feed() -> None:
         return "w"
 
     session = Session(FakeBackend(), {})
-    namespace = {"__xoxo__": session.ops, "value": value, "word": word}
+    namespace = namespace_for(session, value=value, word=word)
     code = compile_xoxo(
         SourceFile("<xoxo-1>", "@ value() |$ echo @(word())"), interactive=False
     )
@@ -281,7 +281,7 @@ def test_the_words_come_before_the_stdin_of_a_run() -> None:
         return "w"
 
     session = Session(FakeBackend(), {})
-    namespace = {"__xoxo__": session.ops, "value": value, "word": word}
+    namespace = namespace_for(session, value=value, word=word)
     code = compile_xoxo(
         SourceFile("<xoxo-1>", "echo @(word()) <| value()"), interactive=False
     )
@@ -295,7 +295,7 @@ def test_status_is_set_by_a_stdin_pipe(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("sys.displayhook", lambda value: None)
     code = compile_xoxo(SourceFile("<xoxo-1>", "@ 'x' |$ cat"), interactive=True)
     with pytest.raises(CommandError):
-        exec(code, {"__xoxo__": session.ops})
+        exec(code, namespace_for(session))
     assert session.last_result.returncode == 4
 
 

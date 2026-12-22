@@ -11,7 +11,7 @@ from xoxo.runtime.ops import Ops
 from xoxo.runtime.streams import TempDir
 from xoxo.runtime.subshell import LAST_RETURN_CODE
 from xoxo.runtime.types import Result
-from xoxo.runtime.variables import Builtins, Variables
+from xoxo.runtime.variables import Builtins, Variables, count_in
 
 
 class Options(Protocol):
@@ -45,6 +45,7 @@ class Session:
         self.variables = Variables(namespace, backend)
         backend.bind_variables(self.variables)
         namespace["__builtins__"] = Builtins(backend.env_value)
+        count_in(namespace)
         self.temp = TempDir()
         self.last_result = Result(0)
         self.interactive = False  # set by `start_session`: announce `p &`

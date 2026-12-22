@@ -1001,6 +1001,20 @@ def test_name_word_alone_assigns_at_the_prompt(
     assert shell.session.namespace["x"] == "3"
 
 
+def test_an_exported_local_across_inputs(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    """Each input is a compilation of its own: the guard of one reads the export
+    that another's function makes."""
+    shell, pipe = repl
+    pipe.send_text(f'x = "global"{ENTER}@ def g(): print(x){ENTER}{ENTER}')
+    pipe.send_text(f'def f():{ENTER}x = "f"{ENTER}$x = "exported"{ENTER}g(){ENTER}')
+    pipe.send_text(f"{ENTER}f(){ENTER}g(){ENTER}{CTRL_D}")
+    shell.run()
+    captured = capfd.readouterr()
+    assert (captured.out, captured.err) == ("exported\nglobal\n", "")
+
+
 def test_there_is_no_history_command(
     repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
 ) -> None:

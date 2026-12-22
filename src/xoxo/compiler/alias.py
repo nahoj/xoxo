@@ -15,6 +15,7 @@ from typing import Literal
 
 from xoxo.compiler import abi
 from xoxo.compiler.bash_forms import explain
+from xoxo.compiler.guard import guard_reads
 from xoxo.compiler.lower import lower_alias, lower_alias_list
 from xoxo.compiler.posmap import source_syntax_error
 from xoxo.syntax import Mode, SourceFile, Span, XoxoSyntaxError, parse
@@ -84,6 +85,7 @@ def build_alias(src: SourceFile) -> AliasCode:
     except XoxoSyntaxError as error:
         raise explain(error) from None
     ast.fix_missing_locations(tree)
+    guard_reads(tree)
     try:
         code = compile(tree, src.name, "exec")
     except SyntaxError as error:

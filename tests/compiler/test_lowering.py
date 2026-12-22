@@ -7,7 +7,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from tests.fakes import FakeBackend
+from tests.fakes import FakeBackend, namespace_for
 from tests.programs import ALL, EXAMPLES, PURE_U
 from tests.syntax.test_rule1 import FRAGMENTS
 from tests.xocases import Case, lowering_cases, lowering_dump
@@ -327,7 +327,7 @@ def test_display_shows_what_displayhook_shows(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     session = Session(FakeBackend(), {})
-    namespace: dict[str, object] = {"__xoxo__": session.ops}
+    namespace: dict[str, object] = namespace_for(session)
     code = compile_xoxo(
         SourceFile("<t>", "@ 1 + 1\n@ None\n@ True and $ true"), interactive=True
     )
@@ -352,7 +352,7 @@ def test_locations_follow_the_source() -> None:
 def test_exec_against_ops_over_fake_backend() -> None:
     backend = FakeBackend([(0, 0), (0,)])
     session = Session(backend, {})
-    namespace = {"__xoxo__": session.ops}
+    namespace = namespace_for(session)
     code = compile_xoxo(
         SourceFile("<xoxo-1>", "ls -la | grep py; echo done"), interactive=True
     )
@@ -370,7 +370,7 @@ def run(
     """Compile ``text`` (a script) and run it over a fake backend."""
     backend = backend or FakeBackend()
     session = Session(backend, {})
-    namespace: dict[str, object] = {"__xoxo__": session.ops}
+    namespace: dict[str, object] = namespace_for(session)
     exec(compile_xoxo(SourceFile("<xoxo-1>", text), interactive=False), namespace)
     return backend, namespace
 
@@ -456,7 +456,7 @@ def test_exit_in_a_subshell_sets_the_status_and_the_script_goes_on() -> None:
     backend = FakeBackend([(3,)])
     backend.exit_status = 3
     session = Session(backend, {})
-    namespace: dict[str, object] = {"__xoxo__": session.ops}
+    namespace: dict[str, object] = namespace_for(session)
     code = compile_xoxo(
         SourceFile("<xoxo-1>", "r = ![(exit 3)]\nx = r.returncode"), interactive=True
     )
@@ -524,7 +524,7 @@ def test_the_interactive_top_level_raises_and_sets_the_status() -> None:
     code = compile_xoxo(
         SourceFile("<xoxo-1>", "false\n@ rc = $?.returncode"), interactive=True
     )
-    namespace: dict[str, object] = {"__xoxo__": session.ops}
+    namespace: dict[str, object] = namespace_for(session)
     with pytest.raises(CommandError):
         exec(code, namespace)
     assert "rc" not in namespace  # the rest of the input is skipped
@@ -964,7 +964,7 @@ def run_as(
 ) -> FakeBackend:
     backend = FakeBackend(statuses)
     session = Session(backend, {"__xoxo__": None})
-    namespace: dict[str, object] = {"__xoxo__": session.ops}
+    namespace: dict[str, object] = namespace_for(session)
     code = compile_xoxo(SourceFile("<xoxo-1>", text), interactive=interactive)
     exec(code, namespace)
     return backend
@@ -1049,7 +1049,7 @@ def test_display_rules(
     backend = FakeBackend(statuses, stdout=[stdout] if stdout else [])
     session = Session(backend, {})
     code = compile_xoxo(SourceFile("<xoxo-1>", text), interactive=True)
-    exec(code, {"__xoxo__": session.ops})
+    exec(code, namespace_for(session))
     assert capsys.readouterr().out == shown
 
 
@@ -1163,7 +1163,7 @@ def test_a_job_is_not_a_truth_value_nor_a_result() -> None:
 def test_a_job_at_the_prompt_is_displayed(capsys: pytest.CaptureFixture[str]) -> None:
     session = Session(FakeBackend(), {})
     code = compile_xoxo(SourceFile("<xoxo-1>", "!(make)\nmake &"), interactive=True)
-    exec(code, {"__xoxo__": session.ops})
+    exec(code, namespace_for(session))
     assert capsys.readouterr().out == "<job 'make' done>\n"  # `make &` shows nothing
 
 
@@ -1175,7 +1175,7 @@ def test_a_subshell_as_a_chain_stage_gives_the_output_of_every_list(
     code = compile_xoxo(
         SourceFile("<xoxo-1>", "(echo a; echo b) |> len"), interactive=True
     )
-    exec(code, {"__xoxo__": session.ops})
+    exec(code, namespace_for(session))
     assert capsys.readouterr().out == "3\n"  # "a\nb"
 
 

@@ -9,13 +9,17 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from xoxo.runtime.variables import (
+    COUNT,
     DELETED,
     STACK,
     STORE_ONLY,
     Builtins,
     Layer,
     Variables,
+    count_in,
+    export,
     find,
+    hides,
     lookup,
     pushed,
     remove,
@@ -71,10 +75,10 @@ def test_a_cell_is_the_locals_own() -> None:
     assert function() == ("written", "assigned")
 
 
-def test_an_empty_cell_says_nothing_and_takes_a_write() -> None:
+def test_an_empty_cell_is_unset_and_takes_a_write() -> None:
     empty = Layer({"A": CellType()})
     with pushed(layer(A="outer")), pushed(empty):
-        assert lookup("A") == "outer" and visible() == {"A": "outer"}
+        assert lookup("A") is DELETED and visible() == {"A": DELETED}
         assert write("A", "inner")
         assert lookup("A") == "inner"
     assert empty.cells["A"].cell_contents == "inner"
@@ -133,6 +137,7 @@ def test_a_snapshot_copies_what_is_visible() -> None:
     assert {name: cell.cell_contents for name, cell in copy.cells.items()} == {
         "A": "inner",
         "D": DELETED,
+        "E": DELETED,
         "L": ["x"],
     }
     assert copy.cells["L"] is not outer.cells["L"]
@@ -147,6 +152,55 @@ def test_layers_are_removed_after_an_exception() -> None:
     with pytest.raises(RuntimeError), pushed(layer()), pushed(layer()):
         raise RuntimeError
     assert STACK.get() == ()
+
+
+def test_the_layers_with_a_cell_are_counted() -> None:
+    namespace: dict[str, Any] = {}
+    count_in(namespace)
+    start = namespace[COUNT]
+    empty, own = Layer(call=True), layer(subshell=True)
+    with pushed(own), pushed(empty), pushed(layer(A=1)):
+        assert namespace[COUNT] == start + 1
+        export("B", CellType(2))
+        export("C", CellType(3))  # the same layer
+        assert namespace[COUNT] == start + 2 and empty.cells.keys() == {"B", "C"}
+        assert write("D", 4)  # none of the reachable layers has it: the subshell's
+        assert namespace[COUNT] == start + 3
+    assert namespace[COUNT] == start
+
+
+def test_an_export_does_not_leave_a_subshell_started_in_the_call() -> None:
+    call, own, cell = Layer(call=True), layer(subshell=True), CellType(1)
+    with pushed(call):
+        with pushed(own):
+            export("A", cell)
+        assert not call.cells and own.cells == {"A": cell}
+
+
+def test_blocks_left_out_of_order_take_their_own_layer() -> None:
+    """A generator suspended in a `swap` may close after a later block opened."""
+    first, second = pushed(layer(A=1)), pushed(layer(B=2))
+    first.__enter__()
+    second.__enter__()
+    first.__exit__(None, None, None)
+    assert visible() == {"B": 2}
+    second.__exit__(None, None, None)
+    assert STACK.get() == ()
+
+
+@pytest.mark.parametrize(
+    ("name", "cell", "hidden"),
+    [
+        ("A", CellType(1), True),
+        ("A", CellType(), True),  # unset: no global shows
+        ("len", CellType(1), True),
+        ("len", CellType(), False),  # unset: the builtin does
+    ],
+)
+def test_what_hides_a_global(name: str, cell: CellType, hidden: bool) -> None:
+    assert not hides(name)
+    with pushed(Layer({name: cell})):
+        assert hides(name) is hidden
 
 
 def test_unlayered_hides_every_layer_for_its_body() -> None:

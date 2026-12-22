@@ -93,6 +93,11 @@ class Backend(Protocol):
         then what was there before."""
         ...
 
+    def env_typed(self, name: str, value: object) -> object:
+        """``value`` as the environment types the variable ``name``: itself for a name
+        without a type."""
+        ...
+
     def env_str(self, name: str) -> str | None:
         """The string a child process sees for ``name``, or None when it gets none;
         ``ExpansionError`` when the value has no text."""

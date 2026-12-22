@@ -9,6 +9,7 @@ The lowering marks, with ``xoxo_env``, what stands for a read or a `del` of a
 `$NAME`: a subscript of ``__xoxo__.env``, and the `("env", …)` part of a word. Where
 NAME is a local or a closure, it becomes the Python name itself, so that `$x` and `x`
 are looked up the same way; elsewhere the runtime looks it up (``runtime.variables``).
+Assigning the `$NAME` of a local or a closure exports it (``exports``).
 
 `del x` of a global is followed by ``Ops.unset('x')``: the name is then no variable
 any more. Every other way of binding a name needs nothing, as the environment reads
@@ -21,6 +22,7 @@ from collections.abc import Iterator
 
 from xoxo.compiler import abi
 from xoxo.compiler.checks import span_of
+from xoxo.compiler.exports import export_locals, is_subshell
 from xoxo.compiler.lower_u import call
 from xoxo.compiler.scopes import Scope, Scopes, analyse
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
@@ -50,13 +52,15 @@ def env_name(node: ast.AST) -> str | None:
 
 def rewrite_variables(tree: ast.Module, src: SourceFile) -> None:
     """Rewrite ``tree``, the lowering of the module ``src``, in place."""
+    # first: `_Locals` reads the names that it makes
+    exported = export_locals(tree, src)
     if any(env_name(node) is not None for node in ast.walk(tree)):
         _Locals(analyse(tree)).visit(tree)
         ast.fix_missing_locations(tree)
     if any(map(_names_a_shell_variable, ast.walk(tree))):
         scopes = analyse(tree)
         _refuse_bindings(tree, scopes, src)
-        _warn_plain_locals(tree, scopes, src)
+        _warn_plain_locals(tree, scopes, exported, src)
         _ShellNames(scopes).visit(tree)
         ast.fix_missing_locations(tree)
     # after `_Locals`: a `del $x` that became `del x` makes `x` a local
@@ -105,13 +109,8 @@ def _in_environment(scopes: Scopes, node: ast.AST, name: str) -> bool:
         return False
     binder = scopes.binder(scopes.scope_of(node), name)
     return binder.kind == "module" or (
-        _is_subshell(binder) and name not in binder.parameters
+        is_subshell(binder) and name not in binder.parameters
     )
-
-
-def _is_subshell(scope: Scope) -> bool:
-    """Whether ``scope`` is the function of a subshell's body (``bodies``)."""
-    return hasattr(scope.node, "xoxo_subshell")
 
 
 def _bindings(node: ast.AST) -> Iterator[tuple[ast.AST, str, str]]:
@@ -185,9 +184,14 @@ def _refuse_bindings(tree: ast.Module, scopes: Scopes, src: SourceFile) -> None:
     raise XoxoSyntaxError(diagnostic, src)
 
 
-def _warn_plain_locals(tree: ast.Module, scopes: Scopes, src: SourceFile) -> None:
+def _warn_plain_locals(
+    tree: ast.Module,
+    scopes: Scopes,
+    exported: set[tuple[int, str]],
+    src: SourceFile,
+) -> None:
     """A `SyntaxWarning` for each shell name that a function assigns as a local of its
-    own, at the first assignment."""
+    own and does not export, at the first assignment."""
     seen: set[tuple[Scope, str]] = set()
     stored = (
         node
@@ -202,8 +206,9 @@ def _warn_plain_locals(tree: ast.Module, scopes: Scopes, src: SourceFile) -> Non
         binder = scopes.binder(scopes.scope_of(node), name)
         if (
             binder.kind not in ("function", "lambda")
-            or _is_subshell(binder)
+            or is_subshell(binder)
             or name in binder.parameters
+            or (id(binder.node), name) in exported
             or (binder, name) in seen
         ):
             continue

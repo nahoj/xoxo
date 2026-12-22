@@ -9,7 +9,7 @@ import pytest
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-from tests.fakes import FakeBackend
+from tests.fakes import FakeBackend, namespace_for
 from xoxo.compiler import compile_xoxo
 from xoxo.completion.analyze import analyze
 from xoxo.completion.contexts import CmdArg
@@ -223,7 +223,7 @@ def run_command(text: str, monkeypatch: pytest.MonkeyPatch, cwd: Path) -> Comman
     session = Session(backend, {})
     try:
         code = compile_xoxo(SourceFile("<test>", text), interactive=True)
-        exec(code, {"__xoxo__": session.ops})
+        exec(code, namespace_for(session))
     finally:
         session.close()
     (command,) = backend.started[0]

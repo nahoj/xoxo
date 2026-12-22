@@ -46,7 +46,10 @@ LOCALS = [
     ("x = []\n    $x.append($y)", "x = []\nO.check(x.append(O.env['y']))"),
     ("x = 1\n    del $x", "x = 1\ndel x"),
     ("del $x", "del O.env['x']"),
-    ("x = 1\n    $x = 2", "x = 1\nO.env['x'] = 2"),  # T58's
+    (
+        "x = 1\n    $x = 2",
+        "with O.exports():\n    x = 1\n    x = 2\n    O.export('x', lambda: x)",
+    ),
     (
         "global x\n    x = 1\n    @ print($x)",
         "global x\nx = 1\nO.check(print(O.env['x']))",
@@ -67,6 +70,118 @@ def test_env_of_a_local(body: str, expected: str) -> None:
     assert [ast.unparse(s) for s in function.body] == [
         ast.unparse(s) for s in ast.parse(expected).body
     ]
+
+
+# `$x = v` of a local or a closure exports it: the source, then the lowering.
+EXPORTS = [
+    (
+        "def f():\n    'doc'\n    x = 1\n    $x += 2",
+        "def f():\n    'doc'\n    with O.exports():\n        x = 1\n        x += 2\n"
+        "        O.export('x', lambda: x)",
+    ),
+    (
+        "def f():\n    for $x, $y in a: pass",
+        "def f():\n    for O.env['x'], O.env['y'] in a:\n        pass",
+    ),
+    (
+        "def f(x, *y):\n    for $x, *$y in a: pass",
+        "def f(x, *y):\n    with O.exports():\n        for x, *y in a:\n"
+        "            O.export('x', lambda: x)\n            O.export('y', lambda: y)\n"
+        "            pass",
+    ),
+    (
+        "def f(x):\n    def g():\n        $x = 1",
+        "def f(x):\n\n    def g():\n        with O.exports():\n            nonlocal x\n"
+        "            x = 1\n            O.export('x', lambda: x)",
+    ),
+    # a class body: in the layer of the function around it
+    (
+        "def f(x):\n    class C:\n        $x = 1",
+        "def f(x):\n    with O.exports():\n\n        class C:\n            nonlocal x\n"
+        "            x = 1\n            O.export('x', lambda: x)",
+    ),
+    # no local of a function: the environment's
+    ("$x = 1", "O.env['x'] = 1"),
+    ("x = 1\n$x = 2", "x = 1\nO.env['x'] = 2"),
+    ("def f():\n    $x = 1", "def f():\n    O.env['x'] = 1"),
+    (
+        "def f():\n    global x\n    $x = 1",
+        "def f():\n    global x\n    O.env['x'] = 1",
+    ),
+    ("class C:\n    x = 1\n    $x = 2", "class C:\n    x = 1\n    O.env['x'] = 2"),
+]
+
+
+@pytest.mark.parametrize(("source", "expected"), EXPORTS, ids=[r[0] for r in EXPORTS])
+def test_export(source: str, expected: str) -> None:
+    lowered = dump(SourceFile("<t>", source), "python").replace("__xoxo__", "O")
+    assert ast.unparse(ast.parse(lowered)) == ast.unparse(ast.parse(expected))
+
+
+# In the body of a subshell (`( … )`, a stage, `$(…)`), a name from outside it is not
+# exported: its `$x = v` is the environment's. A `{ … }` is part of the function around
+# it.
+BODIES = [
+    ("def f(x):\n    $ (\n        $x = 1\n    )", "O.env['x'] = 1"),
+    ("def f(x):\n    $ {\n        $x = 1\n    } | a", "O.env['x'] = 1"),
+    ("def f(x):\n    $ a && {\n        $x = 1\n    }", "O.exports(True)"),
+    ("def f():\n    $ (\n        x = 1\n        $x = 2\n    )", "O.export('x'"),
+]
+
+
+@pytest.mark.parametrize(("source", "found"), BODIES, ids=[r[0] for r in BODIES])
+def test_export_in_a_body(source: str, found: str) -> None:
+    lowered = dump(SourceFile("<t>", source), "python").replace("__xoxo__", "O")
+    assert found in lowered
+    assert ("O.export(" in lowered) == (not found.startswith("O.env"))
+
+
+# The source, the line of the error, what cannot export and at what.
+SUSPENDED = [
+    ("def f(x):\n    $x = 1\n    yield", 2, "a generator", "yield"),
+    ("def f(x):\n    yield from a\n    $x += 1", 3, "a generator", "yield"),
+    ("async def f(x):\n    $x = 1", 2, "an `async` function", "await"),
+    (
+        "def f(x):\n    $ a && {\n        $x = 1\n    }\n    yield",
+        3,
+        "a generator",
+        "yield",
+    ),
+    (
+        "def f(x):\n    def g():\n        $x = 1\n        yield",
+        3,
+        "a generator",
+        "yield",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("source", "line", "what", "word"), SUSPENDED, ids=[r[0] for r in SUSPENDED]
+)
+def test_a_suspended_function_cannot_export(
+    source: str, line: int, what: str, word: str
+) -> None:
+    src = SourceFile("<t>", source)
+    error = check(src)
+    assert error is not None
+    assert error.diagnostic.message == (
+        f"{what} cannot export a local: the value would leak at each `{word}`"
+    )
+    assert error.diagnostic.hint == "`@.env.swap(x=…)`"
+    assert src.line_col(error.diagnostic.span.start)[0] == line
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "def f(x):\n    def g():\n        yield\n    $x = 1",
+        "def f(x):\n    yield\n    def g():\n        y = 1\n        $y = 2",
+        "def f():\n    $x = 1\n    yield",
+    ],
+)
+def test_only_the_function_that_exports_matters(source: str) -> None:
+    assert check(SourceFile("<t>", source)) is None
 
 
 # A shell or process name that is no local of a function; `O` stands for `__xoxo__`.
@@ -174,6 +289,7 @@ WARNED = [
     ("class C:\n    HOME = 'a'", []),
     ("$ (\n    HOME = 'a'\n)", []),
     ("def f():\n    $HOME = 'a'", []),
+    ("def f():\n    HOME = 'a'\n    $HOME = 'b'", []),
     ("def f():\n    $ PATH=a", [(2, "PATH")]),
     ("def f():\n    $ true && PATH=a", [(2, "PATH")]),
 ]

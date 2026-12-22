@@ -5,20 +5,27 @@ environment variables (``Variables``). And the namespace's builtins, through whi
 bare name reaches the environment (``Builtins``).
 
 A layer holds cells. An exported local's cell is the function's own closure cell, so the
-function, its callees and the children share one value. ``runtime.xonsh_env`` reads the
-stack inside Xonsh's environment, then the session's globals. Under them is the
-environment's own store, which this module never writes: ``write``, ``remove``,
-``Variables.assign`` and ``Variables.remove`` say when the caller has to.
+function, its callees and the children share one value; while it is empty (after `del`)
+the name is unset for the callees and the children. `@.env.swap` pushes a layer too.
+``runtime.xonsh_env`` reads the stack inside Xonsh's environment, then the session's
+globals. Under them is the environment's own store, which this module never writes:
+``write``, ``remove``, ``Variables.assign`` and ``Variables.remove`` say when the caller
+has to.
 
 A subshell's layer starts with a copy of everything below it and hides those layers:
 nothing done in the subshell reaches their cells.
 
 The shell and process variables (``syntax.shell_names``) have no global: the
 environment alone holds them.
+
+How many pushed layers have a cell is mirrored in the session's namespace
+(``count_in``): while it is 0, generated code reads globals as plain Python does
+(``compiler.guard``).
 """
 
 import builtins
 import copy
+import threading
 from collections.abc import (
     Callable,
     Iterator,
@@ -27,7 +34,7 @@ from collections.abc import (
     MutableSequence,
     MutableSet,
 )
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from types import CellType
@@ -36,6 +43,7 @@ from typing import Any, Final, Protocol
 from xoxo.syntax.shell_names import is_shell_name
 
 __all__ = [
+    "COUNT",
     "DELETED",
     "STACK",
     "STORE_ONLY",
@@ -44,7 +52,11 @@ __all__ = [
     "Store",
     "Variables",
     "copied",
+    "count_in",
+    "export",
     "find",
+    "has_export_layer",
+    "hides",
     "lookup",
     "pushed",
     "remove",
@@ -64,25 +76,82 @@ DELETED: Final = _Deleted()
 """What a cell holds for a name that is unset: the store's value does not show."""
 
 
-@dataclass
+@dataclass(eq=False)
 class Layer:
     cells: dict[str, CellType] = field(default_factory=dict)
     subshell: bool = False
     """A subshell's own layer: a write that finds no cell creates one here."""
+    call: bool = False
+    """The layer of a function's call: where its exports go."""
+    counted: bool = field(default=False, init=False)
 
 
 STACK: ContextVar[tuple[Layer, ...]] = ContextVar("xoxo_variables", default=())
 """The layers of the running thread, outermost first."""
 
+COUNT: Final = "__xoxo_n__"
+"""The global of the namespace that says how many pushed layers have a cell."""
+
+
+class _Count:
+    lock = threading.RLock()  # reentrant: a signal handler may export too
+    layers = 0
+    namespace: dict[str, Any] | None = None
+
+    @classmethod
+    def change(cls, layer: Layer, counted: bool) -> None:
+        with cls.lock:
+            if layer.counted == counted:
+                return
+            layer.counted = counted
+            cls.layers += 1 if counted else -1
+            if cls.namespace is not None:
+                cls.namespace[COUNT] = cls.layers
+
+
+def count_in(namespace: dict[str, Any]) -> None:
+    """Keep ``COUNT`` of ``namespace`` up to date: one namespace at a time, the last
+    one given, as the environment has one session."""
+    with _Count.lock:
+        _Count.namespace = namespace
+        namespace[COUNT] = _Count.layers
+
+
+def _count(layer: Layer) -> None:
+    """Count ``layer``, a pushed one, once it has a cell."""
+    if layer.cells and not layer.counted:
+        _Count.change(layer, True)
+
 
 @contextmanager
 def pushed(layer: Layer) -> Iterator[Layer]:
     """``layer`` innermost while the body runs."""
-    token = STACK.set((*STACK.get(), layer))
+    STACK.set((*STACK.get(), layer))
     try:
+        _count(layer)
         yield layer
     finally:
-        STACK.reset(token)
+        # not `reset`: generators may leave their blocks out of order
+        STACK.set(tuple(other for other in STACK.get() if other is not layer))
+        _Count.change(layer, False)
+
+
+def _target() -> Layer | None:
+    """Where an export goes: the layer of the running call, or that of the subshell
+    started since, which its cells must not leave."""
+    return next((x for x in reversed(STACK.get()) if x.call or x.subshell), None)
+
+
+def has_export_layer() -> bool:
+    return _target() is not None
+
+
+def export(name: str, cell: CellType) -> None:
+    """Put ``cell``, a local's, in the layer of the running call (``_target``)."""
+    layer = _target()
+    assert layer is not None  # the compiler gives the function one (``exports``)
+    layer.cells[name] = cell
+    _count(layer)
 
 
 STORE_ONLY: ContextVar[bool] = ContextVar("xoxo_store_only", default=False)
@@ -114,18 +183,39 @@ def find(name: str) -> CellType | None:
         cell = layer.cells.get(name)
         if cell is not None:
             return cell
+        if layer.subshell:
+            break
     return None
 
 
+def _value(cell: CellType) -> object:
+    try:
+        return cell.cell_contents
+    except ValueError:  # a local without a value
+        return DELETED
+
+
 def lookup(name: str) -> object:
-    """What the layers hold for ``name``, ``DELETED`` included; ``KeyError`` when they
-    say nothing. An empty cell (a local without a value) says nothing."""
-    for layer in _reachable():
-        cell = layer.cells.get(name)
-        if cell is not None:
-            with suppress(ValueError):
-                return cell.cell_contents
-    raise KeyError(name)
+    """What the layers hold for ``name``, ``DELETED`` included (an empty cell too);
+    ``KeyError`` when they say nothing."""
+    cell = find(name)
+    if cell is None:
+        raise KeyError(name)
+    return _value(cell)
+
+
+def hides(name: str) -> bool:
+    """Whether a read of the global ``name`` is the layers' to answer: they hold it,
+    or it is unset there and no builtin."""
+    # every global read under an export comes here, most often for a name that no
+    # layer has: that answer first, at the least cost
+    for layer in STACK.get():
+        if name in layer.cells:
+            cell = find(name)  # None: under a subshell's layer
+            if cell is None:
+                return False
+            return name not in vars(builtins) or _value(cell) is not DELETED
+    return False
 
 
 def visible() -> dict[str, object]:
@@ -133,8 +223,7 @@ def visible() -> dict[str, object]:
     found: dict[str, object] = {}
     for layer in reversed(list(_reachable())):
         for name, cell in list(layer.cells.items()):
-            with suppress(ValueError):
-                found[name] = cell.cell_contents
+            found[name] = _value(cell)
     return found
 
 
@@ -154,6 +243,7 @@ def write(name: str, value: object) -> bool:
     if own is None:
         return False
     own.cells[name] = CellType(value)
+    _count(own)
     return True
 
 
@@ -168,6 +258,7 @@ def remove(name: str) -> bool:
     if own is None:
         return False
     own.cells[name] = CellType(DELETED)
+    _count(own)
     return True
 
 
@@ -261,7 +352,10 @@ class Variables(MutableMapping[str, object]):
     def __getitem__(self, name: str) -> object:
         if self._unexported(name):
             return self.namespace[name]
-        return self.store.env[name]
+        try:
+            return self.store.env[name]
+        except KeyError:  # xonsh's words for an unset export are about its own marker
+            raise KeyError(f"Unknown environment variable: ${name}") from None
 
     def __contains__(self, name: object) -> bool:
         return self._unexported(name) or name in self.store.env

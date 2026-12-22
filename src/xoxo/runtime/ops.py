@@ -10,11 +10,12 @@ session to its definition in ``semantics``.
 
 import pathlib
 from collections.abc import Callable, MutableMapping, Sequence
-from contextlib import AbstractContextManager
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import replace
+from types import FunctionType
 from typing import TYPE_CHECKING, Literal
 
-from xoxo.runtime import conditional, semantics
+from xoxo.runtime import conditional, semantics, variables
 from xoxo.runtime.expand import GlobOptions, Part, expand_word, temps_of
 from xoxo.runtime.pipeline import NO_STDIN
 from xoxo.runtime.types import (
@@ -80,6 +81,39 @@ class Ops:
         """What follows `del NAME` of a global: it is no environment variable any
         more (``Variables.unset``)."""
         self._session.variables.unset(name)
+
+    def exports(self, inside: bool = False) -> AbstractContextManager[object]:
+        """Around the body of a function that exports a local: the layer of the call.
+        ``inside``: the function of a `{ … }` in it, which has a layer of its own only
+        where there is none for its exports (a stage's thread)."""
+        if inside and variables.has_export_layer():
+            return nullcontext()
+        return variables.pushed(variables.Layer(call=True))
+
+    def export(self, name: str, local: FunctionType) -> None:
+        """What follows `$NAME = v` of a local: the callees and the children of the
+        call see it; ``local``, `lambda: NAME`, gives its cell."""
+        assert local.__closure__ is not None
+        cell = local.__closure__[0]
+        try:
+            value = cell.cell_contents
+        except ValueError:  # no value: nothing to type
+            pass
+        else:  # as a global that is written through the environment
+            cell.cell_contents = self._session.backend.env_typed(name, value)
+        variables.export(name, cell)
+
+    # Whether a read of the global `name` is `read`'s. The function itself: a method
+    # around it would cost a frame for each read under an export.
+    hides = staticmethod(variables.hides)
+
+    def read(self, name: str) -> object:
+        """The global ``name`` as an export of a calling function, or a `swap`, has
+        it."""
+        value = variables.lookup(name)
+        if value is variables.DELETED:
+            raise NameError(f"name {name!r} is not defined", name=name)
+        return value
 
     def one_word(self, name: str, words: Sequence[str]) -> str:
         """The value of `NAME=word`: the one word that the word expands to."""

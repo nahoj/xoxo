@@ -1,6 +1,5 @@
 """xoxo AST to Python AST to code. Standard library and ``syntax`` only."""
 
-import ast
 import linecache
 from dataclasses import dataclass
 from types import CodeType
@@ -8,6 +7,7 @@ from types import CodeType
 from xoxo.compiler import pywarnings
 from xoxo.compiler.alias import AliasCode, alias_kind, build_alias
 from xoxo.compiler.bash_forms import explain
+from xoxo.compiler.guard import guard_reads
 from xoxo.compiler.lower import lower_module
 from xoxo.compiler.posmap import source_syntax_error
 from xoxo.compiler.variables import rewrite_variables
@@ -130,7 +130,7 @@ def _compile(module: Module, src: SourceFile, *, interactive: bool) -> CodeType:
     except XoxoSyntaxError as error:
         raise explain(error) from None
     rewrite_variables(tree, src)
-    ast.fix_missing_locations(tree)
+    guard_reads(tree)
     try:
         return compile(tree, src.name, "exec")
     except SyntaxError as error:  # `return` outside a function, `nonlocal` at top

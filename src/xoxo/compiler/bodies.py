@@ -119,6 +119,8 @@ class _Lifting:
         record = _Function(node, thunk, scope == "subshell", form, holder)
         if record.subshell:  # its body has a shell of its own (`compiler.variables`)
             node.xoxo_subshell = True  # type: ignore[attr-defined]
+        else:  # part of the function around it (`compiler.exports`)
+            node.xoxo_block = True  # type: ignore[attr-defined]
         self.functions.append(record)
         node.body = self.suite(statements, node)
         self.refuse_leaving(node.body, record)

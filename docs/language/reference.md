@@ -714,11 +714,12 @@ ls *.@(py|md)             # error: write `*.{py,md}`
 `x` and `$x` are looked up the same way:
 
 1. locals, then enclosing functions;
-2. the module's globals;
-3. builtins, for a bare name only: an unset `$dir` is not the function;
-4. the environment: `print(HOME)` reads the variable.
+2. what the functions that are calling export ([Exported locals](#exported-locals)), innermost first, and what `@.env.swap` sets;
+3. the module's globals;
+4. builtins, for a bare name only: an unset `$dir` is not the function;
+5. the environment: `print(HOME)` reads the variable.
 
-- A local read before it is assigned raises `UnboundLocalError`, for `$x` too. The exception is `$x = v`, which does not assign a local.
+- A local read before it is assigned raises `UnboundLocalError`, for `$x` too.
 - The environment is not in `globals()`: `dir()` and completion stay Python's.
 - A builtin added after start-up is seen; one replaced (`builtins.open = …`) is not.
 
@@ -740,14 +741,33 @@ A command receives each variable as text:
   - in a word that reads it, `$x: a list has no text form here`; `@(x)` gives the value as it is;
   - when a command starts, whether or not the command uses it, for a variable that commands receive: `$x: a list has no text form; a command cannot receive it`
 
-A global that is a path variable takes Xonsh's type once the environment is read: after `XDG_DATA_DIRS = "/a"`, `XDG_DATA_DIRS` is soon a list, and `$XDG_DATA_DIRS.append(…)` changes it.
+#### Exported locals
+
+In a function, `$x = v` (or `+=`, `for $x in …`, etc.), where `x` is a local of this function or of one around it, assigns it and **exports** it: until this call ends, the functions it calls see it, as `x` and as `$x`, and so do their commands. It stays the one variable: a later `x = w` changes what they see, and a `$x = w` of a callee changes the function's `x`.
+
+```xoxo
+def sorted_c():
+    LC_ALL = ""
+    $LC_ALL = "C"          # `sort`, `h` and h's commands get C until `sorted_c` returns
+    $ sort file
+    h()
+def h():
+    $ echo $LC_ALL         # C when `sorted_c` calls it
+```
+
+- Otherwise `$x = v` assigns the export of a calling function, if there is one, else it is as at the top level (below): it outlives the call.
+- `del x` or `del $x` of the function's own export unsets the name for its callees and their commands until it is assigned again. `del $x` of a caller's export removes it: what is under it shows.
+- A generator or an `async` function cannot export a local, as the value would leak at each `yield` or `await`: a compile error. Use `with @.env.swap(x=…):`.
+- A subshell's writes to an export stay in the subshell. A function alias, a `( … )` or a `{ … }` that runs as a pipeline stage does not see the exports of its caller.
+
+A global that is a path variable takes Xonsh's type once the environment is read: after `XDG_DATA_DIRS = "/a"`, `XDG_DATA_DIRS` is soon a list, and `$XDG_DATA_DIRS.append(…)` changes it. So does an exported local.
 
 Some names have no Python global. Assigning one acts at once:
 
 - **Shell variables**, `PATH`, `PWD`, `OLDPWD`, `CDPATH` and `HOME`, decide what the shell does.
 - **Process variables**, `LANG`, `TZ` and every `LC_…`, decide what the process does: setting one also sets `os.environ` and the locale or time zone of the C library. A locale that cannot be set is a warning, and the value stays. `NAME=v cmd` and `@.env.swap` are for commands only: the process does not change.
 
-At the top level, in a subshell's body and after `global`, `PATH = "/bin"` is `$PATH = "/bin"`, typed as Xonsh types it (`$PATH.append(…)` works), and `del PATH` unsets the variable. They are only assigned: binding one with `for`, `import`, `def`, `with`, etc. is a compile error. In a function such a name is a plain local, which commands do not see: assigning it there raises a `SyntaxWarning`.
+At the top level, in a subshell's body and after `global`, `PATH = "/bin"` is `$PATH = "/bin"`, typed as Xonsh types it (`$PATH.append(…)` works), and `del PATH` unsets the variable. They are only assigned: binding one with `for`, `import`, `def`, `with`, etc. is a compile error. In a function such a name is a plain local, which commands do not see: assigning it there raises a `SyntaxWarning`, unless the function exports it (`$PATH = …`).
 
 #### `NAME=word` alone
 
@@ -769,7 +789,7 @@ dir=~/src n=$(ls | wc -l)      # two strings
 `@.` followed by a name, where a Python operand starts (after `=`, `(`, `,`, an operator, `return`, `|>`, inside `@(…)`, in an f-string field, after `@ `), is xoxo's session object, in the spelling that Xonsh uses. It has three attributes:
 
 - `env`
-  - the environment as a mapping: `[]`, `get`, `in`, `del`, iteration. `swap(**values)` is a context manager that sets the values for the running thread and the commands it starts and, on exit (also after an exception), restores the previous ones or removes the names that were unset. `help(name)` prints what the runtime documents about the variable.
+  - the environment as a mapping: `[]`, `get`, `in`, `del`, iteration. `swap(**values)` is a context manager that exports the values for its block, as a function does its [exported locals](#exported-locals): to the code it runs, the functions called and the commands, in the running thread. On exit (also after an exception) each name has what it had before, or is unset if it was. `help(name)` prints what the runtime documents about the variable.
 - `imp`
   - inline import: `@.imp.json.dumps(x)`, `@.imp.os.path.join(a, b)`. The attribute is the module that `importlib.import_module` gives; a missing attribute of a module is its submodule, imported on the spot (`@.imp.xml.etree.ElementTree`). `@.imp.m` stands for the module: attributes read and set go to it, and `importlib.reload` takes `sys.modules['m']`.
 - `lastcmd`

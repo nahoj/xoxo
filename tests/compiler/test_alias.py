@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from tests.fakes import FakeBackend
+from tests.fakes import FakeBackend, namespace_for
 from xoxo.compiler import abi, alias_kind, compile_alias, source_of
 from xoxo.runtime import Session
 from xoxo.runtime.types import Command, Redirect
@@ -99,7 +99,7 @@ def test_the_error_names_the_alias_and_draws_carets() -> None:
 def build(text: str, args: list[str], **namespace: Any) -> tuple[Any, ...]:
     """Run the module of ``text`` and call its function with ``args``."""
     session = Session(FakeBackend(), {})
-    scope = {abi.OPS: session.ops, **namespace}
+    scope = namespace_for(session, **namespace)
     try:
         code = compile_alias(src(text))
         exec(code.code, scope)

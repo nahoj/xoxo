@@ -34,6 +34,13 @@ UNSET = "unset"  # after `del x` of a global: it is no environment variable any 
 ONE_WORD = "one_word"  # the value of `NAME=word` alone
 ASSIGNED = "assigned"  # `NAME=word` as an operand: a success
 ASSIGN = "assign"  # its assignment, for a name that has no Python global
+EXPORTS = "exports"  # around the body of a function that exports a local
+EXPORT = "export"  # after `$NAME = v` of a local
+HIDES = "hides"  # whether a read of a global is `READ`'s
+READ = "read"  # a global as an export has it
+# A global of the namespace, not a method: how many exports are active
+# (``runtime.variables``).
+LAYERS = "__xoxo_n__"
 
 # The function a string alias's module defines, and its one parameter: the words that
 # the command that names the alias adds.
@@ -73,5 +80,9 @@ METHODS = (
     ONE_WORD,
     ASSIGNED,
     ASSIGN,
+    EXPORTS,
+    EXPORT,
+    HIDES,
+    READ,
 )
 ATTRIBUTES = (ENV,)

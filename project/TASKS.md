@@ -128,7 +128,7 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
 - **Tests**: `test_scanner_ops.py` (`ENV_ONLY`), `test_parser.py`, `test_lowering.py`, `test_highlight.py`, `test_shadow.py`, `contexts.py`: a row per form and error. `variables.xo`: `x=3` then `@ print(repr(x))` → `'3'` and `echo $x`; `@ x=3` gives an `int`; `A=1 B=$A`; `x=$(echo a b)`; `x="a b"`; `x=~/a`; `x=*` is `*`; `[[ -n $u ]] || u=d`; `x= && echo ok`; `EDITOR=vim` then `printenv EDITOR`; `PATH=/nowhere` then `ls` → 127; `( x=3; echo $x )` leaves the outer `x`; `{ x=3; }` sets it; `def f(): $ x=3` is a local. In `modes.xo` the row that expects an error changes. Properties with seeds 1–6; `-m perf`.
 - **Done**: the rows pass; typed at the prompt too. One session.
 
-### [ ] T58 Exported locals and `$X = v` in a function
+### [x] T58 Exported locals and `$X = v` in a function
 
 - **Concern**: §3 in a function, and level 2 of §2. The meaning, reached by `$X = v`; the keywords are T59.
 - **Do**:

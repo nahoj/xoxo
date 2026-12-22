@@ -9,12 +9,12 @@ import importlib
 import sys
 from collections.abc import Callable, Iterator, MutableMapping
 from contextlib import contextmanager
-from types import ModuleType
+from types import CellType, ModuleType
 from typing import Any, Final
 
 from xoxo.runtime.backend import Backend
 from xoxo.runtime.types import Result
-from xoxo.runtime.variables import Variables
+from xoxo.runtime.variables import Layer, Variables, pushed
 
 ATTRIBUTES: Final = ("env", "imp", "lastcmd")
 # The attributes of xonsh's `XSH` that xonsh code reaches through `@.`.
@@ -65,10 +65,14 @@ class EnvView(MutableMapping[str, object]):
 
     @contextmanager
     def swap(self, **values: object) -> Iterator["EnvView"]:
-        """Set the variables for the duration of the block, in the running thread.
+        """Export the variables for the duration of the block, in the running thread.
         On exit, also on an exception, each one has the value it had before, or is
-        removed if it was unset."""
-        with self._backend.override_env(values):
+        unset if it was."""
+        cells = {
+            name: CellType(self._backend.env_typed(name, value))
+            for name, value in values.items()
+        }
+        with pushed(Layer(cells)):
             yield self
 
     def help(self, name: str) -> None:

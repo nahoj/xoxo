@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests.fakes import FakeBackend
+from tests.fakes import FakeBackend, namespace_for
 from xoxo.compiler import compile_xoxo
 from xoxo.compiler.lower import lower_module
 from xoxo.runtime import Session
@@ -27,7 +27,7 @@ def failing_position(text: str) -> tuple[int, int, int, int]:
         exec(
             code,
             {
-                "__xoxo__": session.ops,
+                **namespace_for(session),
                 "__xoxo_at__": AtSession(
                     backend, session.variables, lambda: session.last_result
                 ),
@@ -142,7 +142,7 @@ def test_a_syntax_warning_follows_the_users_filters() -> None:
 
 
 # What a script needs of the runtime for a dropped value (`Ops.check`).
-NAMESPACE = {"__xoxo__": SimpleNamespace(check=lambda value: value)}
+NAMESPACE = {"__xoxo__": SimpleNamespace(check=lambda value: value), "__xoxo_n__": 0}
 
 
 # One-line nested blocks (T9.5): errors and tracebacks point at the source line.

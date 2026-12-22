@@ -10,7 +10,7 @@ import pytest
 from tests.fakes import FakeBackend
 from xoxo.runtime.at_session import ATTRIBUTES, AtSession
 from xoxo.runtime.types import Result
-from xoxo.runtime.variables import Variables
+from xoxo.runtime.variables import Variables, visible
 
 
 def make(**env: object) -> tuple[AtSession, FakeBackend, list[Result]]:
@@ -73,27 +73,20 @@ def test_an_unset_name_is_xoxos_key_error_not_the_backends() -> None:
     assert "NOPE" not in at.env
 
 
-def test_swap_sets_then_restores_set_and_unset_names() -> None:
+def test_swap_is_a_layer_for_its_block() -> None:
+    """The store is not written (`tests/cases/variables.xo`: what the block reads)."""
     at, backend, _ = make(A="old")
     with at.env.swap(A="new", B="made") as inside:
-        assert (backend.env["A"], backend.env["B"]) == ("new", "made")
+        assert visible() == {"A": "new", "B": "made"}
         assert inside is at.env
-    assert backend.env["A"] == "old"
-    assert "B" not in backend.env
+    assert visible() == {} and backend.env == {"A": "old"}
 
 
-def test_swap_restores_on_an_exception() -> None:
+def test_swap_ends_on_an_exception() -> None:
     at, backend, _ = make(A="old")
     with pytest.raises(RuntimeError), at.env.swap(A="new", B="made"):
         raise RuntimeError
-    assert backend.env == {"A": "old"}
-
-
-def test_swap_restores_a_name_the_block_removed() -> None:
-    at, backend, _ = make(A="old")
-    with at.env.swap(A="new"):
-        del at.env["A"]
-    assert backend.env["A"] == "old"
+    assert visible() == {} and backend.env == {"A": "old"}
 
 
 def test_help_prints_the_backends_doc(capsys: pytest.CaptureFixture[str]) -> None:

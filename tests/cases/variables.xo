@@ -707,3 +707,308 @@ def __xoxo_b0__():
     x = '1'
     return O.reset()
 O.check(O.subshell(__xoxo_b0__))
+
+# Exported locals: `$NAME = v` of a local or a closure. `f` calls `g`: `g` does not
+# see a plain local of `f`, sees an exported one, and so do its children
+x = "global"
+def f():
+    x = "plain"
+    g()
+    $x = "exported"
+    g()
+    x = "assigned"
+    g()
+def g():
+    $ echo $x
+    @ print(x, @.env["x"], "x" in @.env)
+    $ printenv x || echo none
+f()
+g()
+#> global
+#> global global True
+#> none
+#> exported
+#> exported exported True
+#> exported
+#> assigned
+#> assigned assigned True
+#> assigned
+#> global
+#> global global True
+#> none
+
+# …until `f` returns, also by an exception
+def f():
+    q = "plain"
+    $q = "exported"
+    g()
+def g(): raise ValueError
+try: f()
+except ValueError: pass
+printenv q
+#? 1
+
+# `$X = v` in a callee changes the caller's local
+def f():
+    x = "f"
+    $x = x
+    g()
+    $ echo $x
+    @ print(x)
+def g():
+    $x = "g"
+f()
+#> g
+#> g
+
+# …but a plain local of the callee's is its own export
+def f():
+    x = "f"
+    $x = x
+    g()
+    $ echo $x
+def g():
+    x = "g"
+    $x += "!"
+    $ printenv x
+f()
+#> g!
+#> f
+
+# a global that a callee reads is hidden by a caller's export
+A = "global"
+def f():
+    A = "export"
+    $A = A
+    g()
+def g():
+    @ print(A, [A for _ in "a"], (lambda: A)())
+    class C:
+        @ print(A)
+f()
+g()
+#> export ['export'] export
+#> export
+#> global ['global'] global
+#> global
+
+# so is a builtin
+def f():
+    len = "three"
+    $len = len
+    g()
+def g(): @ print(len)
+f()
+@ print(len("ab"))
+#> three
+#> 2
+
+# recursion: each call has its own
+def f(n):
+    depth = n
+    $depth = depth
+    if n: f(n - 1)
+    $ printenv depth
+f(2)
+#> 0
+#> 1
+#> 2
+
+# `$x = v` where no caller exports the name and `x` is no local: the shell's, for the
+# rest of the session
+def f():
+    $MODE = "fast"
+f()
+printenv MODE
+#> fast
+
+# every way of assigning it
+def f():
+    x = "a"
+    $x += "b"
+    $ printenv x
+    n, $x = 1, x + "c"
+    $ printenv x
+    $x: str = "d"
+    $ printenv x
+    for $x in ["e", "f"]: $ printenv x
+    class Manager:
+        def __enter__(self): return "g"
+        def __exit__(self, *_): pass
+    with Manager() as $x: $ printenv x
+f()
+#> ab
+#> abc
+#> d
+#> e
+#> f
+#> g
+
+# typed as the environment types the name
+def f():
+    PATH = ""
+    $PATH = "/nowhere:/bin"
+    $PATH.append("/usr/bin")
+    $ printenv PATH
+    @ print(type(PATH).__name__)
+f()
+@ print("/nowhere" in $PATH)
+#> /nowhere:/bin:/usr/bin
+#> EnvPath
+#> False
+
+# a closure: the local of the function around it, exported by this call
+def outer():
+    q = "outer"
+    def inner():
+        $q = "inner"
+        $ printenv q
+    inner()
+    $ printenv q || echo "not exported"
+    @ print(q)
+outer()
+#> inner
+#> not exported
+#> inner
+
+# a `{ … }` in a function is part of it
+def f():
+    y = "f"
+    $ { $y = "group"; }
+    $ printenv y
+    $ true && { $y = "operand"; printenv y; }
+    $ printenv y
+    g()
+def g(): $ echo $y
+f()
+#> group
+#> operand
+#> operand
+#> operand
+
+# …but what a subshell or a stage does to an export stays there
+def f():
+    y = "f"
+    $y = y
+    $ ( $y = "subshell"; printenv y )
+    x = $($y = "captured"; printenv y)
+    $ echo $x
+    $ { $y = "stage"; printenv y; } | cat
+    g()
+def g(): $ echo $y
+f()
+#> subshell
+#> captured
+#> stage
+#> f
+
+# `del` of its own export unsets the name for the callees and the children, until it
+# is assigned again
+A = "global"
+def f():
+    A = "export"
+    $A = A
+    del $A
+    g()
+    A = "again"
+    g()
+def g():
+    @ print("A" in @.env)
+    $ printenv A || echo unset
+    try:
+        @ print(A)
+    except NameError as error:
+        print(error)
+f()
+g()
+#> False
+#> unset
+#> name 'A' is not defined
+#> True
+#> again
+#> again
+#> True
+#> unset
+#> global
+
+# `swap` exports for its block, as a local would
+x = "global"
+def g():
+    @ print(x, $x)
+    $ printenv x
+with @.env.swap(x=1): g()
+g()
+#> 1 1
+#> 1
+#> global global
+#? 1
+
+# …a callee's `$x = v` changes it, and a `del` in the block ends it
+$y = "outer"
+def g():
+    $y = "from g"
+with @.env.swap(y="swapped"):
+    g()
+    $ echo $y
+    del $y
+    $ echo $y
+echo $y
+#> from g
+#> outer
+#> outer
+
+# `NAME=v cmd` wins over an export
+def f():
+    x = "export"
+    $x = x
+    g()
+def g():
+    $ x=prefix printenv x
+    $ printenv x
+f()
+#> prefix
+#> export
+
+# another thread sees nothing
+@ import threading
+x = "global"
+def f():
+    x = "export"
+    $x = x
+    thread = threading.Thread(target=g)
+    thread.start()
+    thread.join()
+def g():
+    @ print(x, $x)
+f()
+#> global global
+
+# a file run by `source` under a call sees its exports
+printf '@ print(x)\n$x = "sourced"\n' > lib.xo
+def f():
+    x = "export"
+    $x = x
+    $ source lib.xo
+    @ print(x)
+f()
+#> export
+#> sourced
+
+# `super()` still finds its class
+class B:
+    def m(self): return "B"
+class C(B):
+    def m(self): return "C" + super().m()
+with @.env.swap(z=1):
+    @ print(C().m())
+#> CB
+
+# a subshell's own name
+def f():
+    $ (
+        x = "sub"
+        $x += "!"
+        printenv x
+    )
+f()
+#> sub!

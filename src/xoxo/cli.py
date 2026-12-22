@@ -39,7 +39,8 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--dump",
         choices=["tokens", "ast", "python"],
-        help="print a compilation stage of CODE or FILE instead of running it",
+        help="print a compilation stage of CODE or FILE instead of running it "
+        "(python: without the guard on global reads)",
     )
     parser.add_argument("file", nargs="?", help="a script to run")
     parser.add_argument("args", nargs=argparse.REMAINDER, help="script arguments")

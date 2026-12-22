@@ -51,6 +51,7 @@ from xoxo.runtime.xonsh_builtins import (
     sync_pwd,
 )
 from xoxo.runtime.xonsh_env import (  # its import patches xonsh's `Env`
+    as_typed,
     bind,
     check_texts,
     detyped_value,
@@ -447,6 +448,9 @@ class XonshBackend:
         self, values: Mapping[str, object]
     ) -> AbstractContextManager[object]:
         return XSH.env.swap(dict(values))  # type: ignore[no-any-return]
+
+    def env_typed(self, name: str, value: object) -> object:
+        return as_typed(XSH.env, name, value)
 
     def env_str(self, name: str) -> str | None:
         value = detyped_value(XSH.env, name)
