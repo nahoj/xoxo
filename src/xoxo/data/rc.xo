@@ -101,6 +101,7 @@ $CARAPACE_BRIDGES = "fish"
 # u.command u.command.unknown u.word u.string u.escape u.variable u.operator
 # u.redirect u.assign u.keyword
 # p.keyword p.builtin p.number p.string p.operator p.name p.variable
+# p.name.environment (read from a variable; `p.variable`'s by default) p.name.unknown
 # sigil form pipe comment error; a mode alone (`xoxo.u`, `xoxo.p`) tints all of its.
 # config.style = {"u.command": "bold ansiblue", "comment": "italic ansibrightblack"}
 # A command that does not exist is red; `{"u.command.unknown": ""}` turns it off.

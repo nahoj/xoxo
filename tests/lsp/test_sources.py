@@ -7,7 +7,13 @@ from pathlib import Path
 
 import pytest
 
-from xoxo.lsp.sources import EditorSources, PathIndex, root_for, session_commands
+from xoxo.lsp.sources import (
+    SESSION_BUILTINS,
+    EditorSources,
+    PathIndex,
+    root_for,
+    session_commands,
+)
 
 
 def make(directory: Path, name: str, *, executable: bool) -> Path:
@@ -61,6 +67,19 @@ def test_session_commands_are_those_of_a_session_without_rc() -> None:
         "update SESSION_COMMANDS or session_commands in xoxo/lsp/sources.py: "
         f"missing {sorted(actual - expected)}, extra {sorted(expected - actual)}"
     )
+
+
+def test_session_builtins_are_those_a_session_adds() -> None:
+    code = (
+        "import builtins; python = set(dir(builtins));"
+        "from xoxo.interpreter.startup import start_session;"
+        "s = start_session(interactive=False);"
+        "print(*sorted(set(s.namespace['__builtins__']) - python))"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=60
+    )
+    assert frozenset(done.stdout.split()) == SESSION_BUILTINS, done.stderr
 
 
 @pytest.mark.parametrize(

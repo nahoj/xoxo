@@ -178,8 +178,8 @@ def test_every_class_that_spans_can_have_has_a_default_style() -> None:
     expected = {
         "u.command", "u.command.unknown", "u.word", "u.string", "u.escape",
         "u.variable", "u.operator", "u.redirect", "u.assign", "u.keyword", "p.keyword", "p.builtin", "p.number", "p.string",
-        "p.operator", "p.name", "p.variable", "sigil", "form", "pipe", "comment",
-        "error",
+        "p.operator", "p.name", "p.name.unknown", "p.variable", "sigil", "form", "pipe",
+        "comment", "error",
     }  # fmt: skip
     assert set(DEFAULT_STYLE) == expected
 
@@ -267,6 +267,104 @@ def test_a_new_snapshot_changes_the_invalidation_hash() -> None:
     assert lexer.invalidation_hash() == first
     current[0] = frozenset({"git", "gti"})
     assert lexer.invalidation_hash() != first
+
+
+# --- a name that Python does not find ----------------------------------------------
+
+_SET = "class:xoxo.p class:xoxo.p.name.environment"
+_UNSET = "class:xoxo.p class:xoxo.p.name.unknown"
+
+
+def variable(name: str) -> bool | None:
+    """`defined` is Python's; `HOME` and `editor` are set; no other name is."""
+    return None if name == "defined" else name in ("HOME", "editor")
+
+
+def names_marked(text: str) -> str:
+    """The marked names of ``text``: `name` when its variable is set, `name?` when
+    it is not."""
+    lexer = XoxoLexer(ScanCache(), variables=variable)
+    get_line = lexer.lex_document(Document(text))
+    return " ".join(
+        piece + ("?" if style == _UNSET else "")
+        for n in range(text.count("\n") + 1)
+        for style, piece, *_ in get_line(n)
+        if style in (_SET, _UNSET)
+    )
+
+
+NAME_ROWS = [
+    ("print(HOME + editor + nope + defined + len(x))", "HOME editor nope? x?"),
+    ("print(nope, 1)", ""),  # before `,`: it may be a target
+    ("@ nope", "nope?"),
+    ("echo @(nope) $(echo @(HOME))", "nope? HOME"),
+    ("@ a |> b", "a? b?"),
+    # not a read of a name of its own
+    ("@ defined.attr.other(key=1) # nope", ""),
+    ("@ x.\\\n  y", "x?"),
+    ("@ print(_)", ""),
+    # no mark for a name that the buffer binds, wherever it does
+    ("x = 1\nprint(x, y)", "y?"),
+    ("print(x)\nx = 1", ""),
+    ("def f(a, b=1, *c, d, **e):\n    print(a, b, c, d, e, f)", ""),
+    ("g = lambda q, r=2: q + r + s", "s?"),
+    ("from m.n import (c as d,\n e)\nprint(c, d, e, m)", ""),
+    ("import m\nm()", ""),
+    ("@ (a, b) = t\nprint(a, b)", "t?"),
+    ("@ a, *b = t\nprint(a, b)", "t?"),
+    ("for i, j in pairs:\n    print(i, j)", "pairs?"),
+    ("@ [v for v in seq]", "seq?"),
+    ("with o() as (p, q):\n    print(p, q)", "o?"),
+    ("try:\n    pass\nexcept ValueError as err:\n    print(err)", ""),
+    ("class C:\n    pass\nC()", ""),
+    ("if (n := 3): print(n)", ""),
+    ("n += 1\nprint(n)", ""),
+    ("global g\nprint(g)", ""),
+    ("match defined:\n    case [u, *w] if u:\n        print(w)", ""),
+    ("type T = int\nprint(T)", ""),
+    ("$y = 2\nprint(y)", ""),
+    ("x=3\n@ print(x)", ""),
+    ("export z = 1\nexport w=1\n@ print(z, w)", ""),
+    ("A=1 cmd\n@ print(A)", ""),
+]
+
+
+@pytest.mark.parametrize(("text", "names"), NAME_ROWS)
+def test_a_name_that_python_does_not_find_is_marked(text: str, names: str) -> None:
+    assert names_marked(text) == names
+
+
+def test_names_read_from_the_environment_look_like_a_variable() -> None:
+    def style(overrides: dict[str, str], cls: str) -> Any:
+        return make_style(overrides).get_attrs_for_style_str(fragment_style(cls))
+
+    assert style({}, "p.name.environment").color == "ansicyan"
+    assert style({"p.variable": "ansired"}, "p.name.environment").color == "ansired"
+    given = {"p.variable": "ansired", "p.name.environment": "ansiblue"}
+    assert style(given, "p.name.environment").color == "ansiblue"
+    unknown = style({"p.name": "ansigreen"}, "p.name.unknown")  # the plain name's
+    assert unknown.underline is True and unknown.color == "ansigreen"
+
+
+def test_the_repl_marks_names_and_looks_again_after_an_input() -> None:
+    with create_pipe_input() as pipe:
+        shell = make_repl(pipe)
+    backend = shell.session.backend
+    assert isinstance(backend, FakeBackend)
+    lexer = shell.prompt.lexer
+    assert isinstance(lexer, XoxoLexer)
+
+    def style() -> str:
+        return lexer.lex_document(Document("@ later"))(0)[-1][0]
+
+    assert style() == _UNSET
+    before = lexer.invalidation_hash()
+    backend.env["later"] = "1"
+    assert style() == _SET
+    shell.session.namespace["later"] = 1
+    assert style() == "class:xoxo.p class:xoxo.p.name"
+    shell._execute("@ pass")
+    assert lexer.invalidation_hash() != before
 
 
 # --- in the REPL -------------------------------------------------------------------

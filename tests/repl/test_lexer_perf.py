@@ -54,6 +54,20 @@ def test_f8_a_keystroke_with_a_snapshot_of_command_names() -> None:
     assert p99_ms(keystroke) <= 6.0  # 3 x 2 ms
 
 
+def test_f8_a_keystroke_with_names_that_nothing_defines() -> None:
+    """Each name is looked up, and the buffer's bindings are read once."""
+    base = mixed_text(10_000)
+    lexer = XoxoLexer(ScanCache(), variables=lambda name: False)
+    texts = [base, base + "x"]
+    keystroke_and_render(lexer, base)
+    count = iter(range(10**6))
+
+    def keystroke() -> object:
+        return keystroke_and_render(lexer, texts[next(count) % 2])
+
+    assert p99_ms(keystroke) <= 6.0  # 3 x 2 ms
+
+
 def test_f8_a_keystroke_in_one_long_literal() -> None:
     """One statement of 300 lines with no checkpoint inside (T9.0b): the 40 visible
     lines read its tokens once, not once per line (171 ms before)."""

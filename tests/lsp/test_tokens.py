@@ -3,9 +3,10 @@
 import pytest
 
 from tests.programs import mixed_text
+from xoxo.lsp.diagnostics import analyse_document, store
 from xoxo.lsp.documents import Document
 from xoxo.lsp.positions import Encoding
-from xoxo.lsp.server import semantic_range_data
+from xoxo.lsp.server import semantic_data, semantic_range_data
 from xoxo.lsp.tokens import CLASSES, TOKEN_MODIFIERS, TOKEN_TYPES, UNMAPPED, encode
 from xoxo.syntax.highlight import spans
 from xoxo.syntax.scan_cache import ScanCache
@@ -132,3 +133,21 @@ def test_a_range_is_the_full_tokens_that_touch_it(
 
     touching = [t for t in full if offset(t)[0] < end and offset(t)[1] > start]
     assert ranged == touching
+
+
+def test_a_name_read_from_the_environment_is_a_property() -> None:
+    text = "@ a = 1\n@ print(a, HOME_DIR, a.b)\n"
+    document = Document("file:///t.xo", "/t.xo", text, 1)
+    property_ = TOKEN_TYPES.index("property")
+
+    def properties() -> int:
+        data = semantic_data(document, Encoding.UTF16)
+        ranged = semantic_range_data(document, 0, len(document.text), Encoding.UTF16)
+        assert ranged == data
+        return data[3::5].count(property_)
+
+    assert properties() == 0  # not checked yet
+    store(document, analyse_document(document), 1)
+    assert properties() == 1  # `HOME_DIR`
+    document.text = "@ z = 2\n" + text  # until the next check, it moves with the text
+    assert properties() == 1

@@ -5,7 +5,8 @@ buffer once through the scan cache that completion shares, and builds the fragme
 a line only when prompt_toolkit asks for that line. It imports nothing from
 ``completion``, so the first prompt stays as fast as F5 says. It reads
 ``config.highlight`` at each render, so `shopt -u highlight` applies at once. Given a
-snapshot of the command names (``known``), it marks a command that is not in it.
+snapshot of the command names (``known``), it marks a command that is not in it; given
+``variables``, a Python name that neither Python nor the buffer defines.
 """
 
 from bisect import bisect_right
@@ -17,6 +18,7 @@ from prompt_toolkit.lexers import Lexer
 from prompt_toolkit.styles import Style
 
 from xoxo.config import config
+from xoxo.syntax.bound_names import bound_names
 from xoxo.syntax.highlight import Styled, spans, window
 from xoxo.syntax.scan_cache import ScanCache
 
@@ -39,6 +41,8 @@ DEFAULT_STYLE: dict[str, str] = {
     "p.string": "ansiyellow",
     "p.operator": "",
     "p.name": "",
+    # a name that nothing defines; `p.name.environment` is `p.variable`'s (make_style)
+    "p.name.unknown": "underline",
     "p.variable": "ansicyan",
     "sigil": "bold ansimagenta",
     "form": "ansicyan",
@@ -50,10 +54,14 @@ DEFAULT_STYLE: dict[str, str] = {
 
 def make_style(overrides: Mapping[str, str] | None = None) -> Style:
     """The default style, updated by ``overrides``: class names (`u.command`) to
-    prompt_toolkit style strings. A name may carry the `xoxo.` prefix."""
+    prompt_toolkit style strings. A name may carry the `xoxo.` prefix.
+
+    Unless it is given, `p.name.environment`, a name read from a variable that is set,
+    has the style of `$NAME` (`p.variable`)."""
     rules = dict(DEFAULT_STYLE)
     for name, value in (overrides or {}).items():
         rules[name.removeprefix("xoxo.")] = value
+    rules.setdefault("p.name.environment", rules["p.variable"])
     return Style.from_dict({f"xoxo.{name}": value for name, value in rules.items()})
 
 
@@ -92,19 +100,58 @@ def mark_unknown(text: str, found: list[Styled], known: frozenset[str]) -> list[
     return out
 
 
+def mark_names(
+    text: str,
+    found: list[Styled],
+    variable: Callable[[str], bool | None],
+    bound: Callable[[str], bool],
+) -> list[Styled]:
+    """``found`` with the names that are read from the environment as
+    `p.name.environment`, and those that nothing defines as `p.name.unknown`.
+    ``variable``: whether a variable of that name is set, or None for a name that Python
+    finds; ``bound``: whether the buffer binds it."""
+    out = list(found)
+    for i, span in enumerate(found):
+        if span.cls != "p.name":
+            continue
+        name = text[span.start : span.end]
+        if not name.isidentifier() or name == "_" or _is_attribute(text, span.start):
+            continue
+        is_set = variable(name)
+        if is_set is None or bound(name):
+            continue
+        cls = "p.name.environment" if is_set else "p.name.unknown"
+        out[i] = Styled(span.start, span.end, cls)
+    return out
+
+
+def _is_attribute(text: str, start: int) -> bool:
+    """Whether a `.` comes before the name at ``start``, blanks aside."""
+    i = start - 1
+    while i >= 0 and text[i] in " \t\n\\":
+        i -= 1
+    return i >= 0 and text[i] == "."
+
+
 class XoxoLexer(Lexer):
     """Colors the buffer by its scan: no runtime state, no parser.
 
     ``known`` gives the current snapshot of the command names, or None while there is
-    none (nothing is marked then)."""
+    none (no command is marked then). ``variables`` is ``mark_names``'s ``variable``
+    (None: no name is marked), and ``turn`` changes when its answers may have: after
+    each input."""
 
     def __init__(
         self,
         cache: ScanCache,
         known: Callable[[], frozenset[str] | None] = lambda: None,
+        variables: Callable[[str], bool | None] | None = None,
+        turn: Callable[[], int] = lambda: 0,
     ) -> None:
         self._cache = cache
         self._known = known
+        self._variables = variables
+        self._turn = turn
         # The snapshot last seen and how many were: ptk caches the fragments by text
         # and ``invalidation_hash``, so a new snapshot must change the hash (the
         # object is kept, so that its ``id`` cannot be reused meanwhile).
@@ -134,6 +181,13 @@ class XoxoLexer(Lexer):
         # literal is one statement). Local to this call: ptk caches the result per
         # document, and the lexer holds no state.
         read: dict[tuple[int, int], list[Styled]] = {}
+        # The names the buffer binds, read once, and only if one is not defined.
+        binds: list[frozenset[str]] = []
+
+        def bound(name: str) -> bool:
+            if not binds:
+                binds.append(bound_names(text, result))
+            return name in binds[0]
 
         def get_line(number: int) -> StyleAndTextTuples:
             if not 0 <= number < len(lines):
@@ -145,9 +199,11 @@ class XoxoLexer(Lexer):
             key = window(result, begin, end)
             if key not in read:
                 found = spans(text, result, *key)
-                read[key] = (
-                    found if snapshot is None else mark_unknown(text, found, snapshot)
-                )
+                if snapshot is not None:
+                    found = mark_unknown(text, found, snapshot)
+                if self._variables is not None:
+                    found = mark_names(text, found, self._variables, bound)
+                read[key] = found
             return _fragments(text, read[key], begin, end)
 
         return get_line
@@ -156,7 +212,7 @@ class XoxoLexer(Lexer):
         # ptk caches the fragments by text and this hash: a change of
         # `config.highlight` recolors the line already typed.
         self._current()
-        return (id(self), config.highlight, self._generation)
+        return (id(self), config.highlight, self._generation, self._turn())
 
 
 def _fragments(

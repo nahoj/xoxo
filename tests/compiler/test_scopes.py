@@ -14,7 +14,10 @@ from pathlib import Path
 
 import pytest
 
+from xoxo.compiler.lower import lower_module
 from xoxo.compiler.scopes import Scope, Scopes, analyse
+from xoxo.compiler.unresolved import unresolved_names
+from xoxo.syntax import SourceFile, parse
 
 
 def path(scope: Scope) -> str:
@@ -124,6 +127,63 @@ def test_scope_of(source: str, expected: str) -> None:
     for entry in expected.split():
         name, _, where = entry.partition("@")
         assert places[name] == set(where.split(",")), name
+
+
+# (rule or exclusion, source, the names that `unresolved` gives, in source order)
+UNRESOLVED = [
+    ("a read that nothing binds", "print(a, B)", "a B"),
+    ("each read, in source order", "def f():\n b\n a\nb", "b a b"),
+    ("bound at module level, in any order", "def f(): x\ny\nx = 1\nfor y in z: pass", "z"),
+    ("every binding form", "import a.b\nfrom c import d as e\ndef f(): pass\nclass C: pass\nwith w() as g: pass\n(h := 1)\ndel i\nj += 1\nprint(a, e, f, C, g, h, i, j)", "w"),
+    ("bound through `global`", "def f():\n global x\n x = 1\nx", ""),
+    ("`global` that no code binds", "def f():\n global x\n x", "x"),
+    ("locals and closures", "def f(a):\n b = 1\n return lambda: (a, b, [c for c in a])", ""),
+    ("a function's local is not the module's", "def f():\n x = 1\nx", "x"),
+    ("a method does not see its class's names", "class C:\n a = 1\n b = a\n def m(self): a", "a"),
+    ("builtins", "print(len, open, ValueError)", ""),
+    ("shell and process names", "print(PATH, HOME, PWD, OLDPWD, CDPATH, LANG, TZ, LC_ALL)", ""),
+    ("dunder names", "print(__name__, __file__, __xoxo__)", ""),
+    ("what is provided", "print(provided, other)", "other"),
+    ("`from … import *`", "from os import *\nfoo", ""),
+    ("`exec`", "exec(s)\nfoo", ""),
+    ("`globals()`", "globals()['a'] = 1\na", ""),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"), [r[1:] for r in UNRESOLVED], ids=[r[0] for r in UNRESOLVED]
+)
+def test_unresolved(source: str, expected: str) -> None:
+    found = analyse(ast.parse(source)).unresolved({"provided"})
+    assert " ".join(node.id for node in found) == expected
+
+
+# The same, over xoxo's own forms (``compiler.unresolved``)
+XOXO_UNRESOLVED = [
+    ("`$NAME =` and `export NAME=`", "$a = 1\nexport b = 2\nexport c=3\n@ print(a, b, c)", ""),
+    ("`NAME=word`", "a=1\nb=2 && echo\n@ print(a, b)", ""),
+    ("`NAME=word cmd` is the command's", "a=1 cmd\n@ print(a)", "a"),
+    ("`$NAME` says where it reads", "echo $a ${b:-c}\n@ print($d)", ""),
+    ("`@(name)`", "echo @(a)", "a"),
+    ("a subshell's names are its own", "( a = 1 )\n@ print(a)", "a"),
+    ("a group's are the module's", "{ a = 1 }\n@ print(a)", ""),
+    ("`source`", "source f\n@ print(a)", ""),
+    ("`source-bash` in a form", "x = $(source-bash f)\n@ print(a)", ""),
+    ("`source` as an argument", "echo source\n@ print(a)", "a"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [r[1:] for r in XOXO_UNRESOLVED],
+    ids=[r[0] for r in XOXO_UNRESOLVED],
+)
+def test_unresolved_in_xoxo(source: str, expected: str) -> None:
+    src = SourceFile("t", source)
+    tree = lower_module(parse(src), src, interactive=False, reset=True)
+    found = unresolved_names(tree, src, ())
+    assert " ".join(name for name, _ in found) == expected
+    assert [source[span.start : span.end] for _, span in found] == expected.split()
 
 
 # Modules of the standard library (paths from its root): together they use most of

@@ -1,5 +1,6 @@
 """The interactive input loop."""
 
+import builtins
 import contextlib
 import os
 import sys
@@ -159,6 +160,7 @@ class Repl:
         # The command names that highlighting checks against; None until the
         # completion warm-up ends.
         self._known: frozenset[str] | None = None
+        self.count = 0  # the inputs run
         self.completer = completer or LazyCompleter(
             lambda: session_completer(session, self._show_markers, self.cache),
             self._on_warm,
@@ -189,9 +191,12 @@ class Repl:
                 "history": history,
                 "auto_suggest": AutoSuggestFromHistory(),
                 "enable_history_search": True,
-                "lexer": XoxoLexer(
-                    self.cache, lambda: self._known
-                ),  # plain when `config.highlight` is off
+                "lexer": XoxoLexer(  # plain when `config.highlight` is off
+                    self.cache,
+                    lambda: self._known,
+                    self._variable,
+                    lambda: self.count,
+                ),
                 "style": make_style(config.style),
                 "prompt_continuation": continuation,
                 **options,
@@ -206,7 +211,6 @@ class Repl:
             completer=self.completer,
             bindings=event_bindings,
         )
-        self.count = 0
         self._prefill = ""  # the next prompt's buffer
         self._echo = _EchoOff()
         self._prompt_state = PromptState()
@@ -215,6 +219,22 @@ class Repl:
         # Markers show in the bottom toolbar until the next keystroke.
         self.prompt.default_buffer.on_text_changed += self._clear_markers
         self.prompt.default_buffer.on_cursor_position_changed += self._clear_markers
+
+    def _variable(self, name: str) -> bool | None:
+        """For highlighting: whether a variable ``name`` is set, or None when Python
+        finds the name (the namespace, the builtins)."""
+        namespace = self.session.namespace
+        if (
+            name in namespace
+            or name in namespace["__builtins__"]
+            or hasattr(builtins, name)  # one added since
+        ):
+            return None
+        try:
+            self.session.backend.env_value(name)
+        except KeyError:
+            return False
+        return True
 
     def _on_warm(self) -> None:
         """The warm-up is done (in its thread): the command names are known now."""

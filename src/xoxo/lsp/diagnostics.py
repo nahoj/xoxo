@@ -14,8 +14,9 @@ from dataclasses import dataclass
 from xoxo.compiler import analyse
 from xoxo.compiler.file_shadow import FileShadow, file_shadow
 from xoxo.lsp.documents import Document
-from xoxo.lsp.sources import EditorSources
+from xoxo.lsp.sources import SESSION_BUILTINS, EditorSources
 from xoxo.syntax import Diagnostic
+from xoxo.syntax.source import Span
 from xoxo.syntax.tokens import ScanResult
 
 # Seconds between the last change and the compile check; tests lower it.
@@ -61,25 +62,29 @@ def kept_warnings(
 
 @dataclass(frozen=True, slots=True)
 class Analysis:
-    """What the check of a text found: its compile error, Python's warnings and, when
-    it parsed, its shadow."""
+    """What the check of a text found: its compile error, its warnings, when it parsed
+    its shadow and, when it could be lowered, the names read from the environment."""
 
     compiled: Diagnostic | None
     shadow: FileShadow | None
     warnings: tuple[Diagnostic, ...] = ()
+    text: str = ""  # the text that was checked
+    environment: tuple[Span, ...] | None = None
 
 
 def analyse_document(document: Document) -> Analysis:
     """The compile error of the document's current text, or None, and its shadow when
     it parses (one parse for both)."""
-    checked = analyse(document.src, warnings=True)
+    checked = analyse(document.src, warnings=True, provided=SESSION_BUILTINS)
     compiled = checked.error.diagnostic if checked.error is not None else None
     shadow = None
     if checked.module is not None:
         shadow = file_shadow(
             checked.module, document.text, EditorSources(None).env_is_sequence
         )
-    return Analysis(compiled, shadow, checked.warnings)
+    return Analysis(
+        compiled, shadow, checked.warnings, document.text, checked.environment
+    )
 
 
 def store(current: Document, analysis: Analysis, version: int) -> bool:
@@ -94,6 +99,9 @@ def store(current: Document, analysis: Analysis, version: int) -> bool:
     current.compiled = analysis.compiled
     current.warnings = analysis.warnings
     current.analysed = version
+    if analysis.environment is not None:  # else the last ones found stay
+        current.environment = analysis.environment
+        current.environment_of = analysis.text
     return True
 
 
@@ -127,17 +135,20 @@ def pull_report(document: Document, previous: str | None) -> PullReport:
 
 class CheckScheduler:
     """One debounced compile check per document. Every method runs on the loop; the
-    check itself runs in ``executor`` (the default one when None)."""
+    check itself runs in ``executor`` (the default one when None). ``recolor`` is
+    called when a check changes which names are read from the environment."""
 
     def __init__(
         self,
         documents: Mapping[str, Document],
         publish: Publish,
         executor: Executor | None = None,
+        recolor: Callable[[], None] = lambda: None,
     ) -> None:
         self._documents = documents
         self._publish = publish
         self._executor = executor
+        self._recolor = recolor
         self._timers: dict[str, asyncio.TimerHandle] = {}
         self._tasks: set[asyncio.Task[None]] = set()
 
@@ -182,8 +193,11 @@ class CheckScheduler:
         current = self._documents.get(uri)
         if current is None:
             return
+        served = current.environment_spans()
         if not store(current, analysis, version):
             return  # a newer text has its own check
+        if current.environment_spans() != served:
+            self._recolor()
         self._publish(
             uri,
             version,

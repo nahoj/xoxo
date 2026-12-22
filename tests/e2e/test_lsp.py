@@ -14,7 +14,7 @@ from pygls.lsp.client import LanguageClient as _LanguageClient
 
 from xoxo import __version__
 from xoxo.lsp.positions import Encoding
-from xoxo.lsp.tokens import encode
+from xoxo.lsp.tokens import TOKEN_TYPES, encode
 from xoxo.syntax.highlight import spans
 from xoxo.syntax.scan_cache import ScanCache
 from xoxo.syntax.source import SourceFile
@@ -869,3 +869,74 @@ print("BAD", bad)
     )
     assert done.returncode == 0, done.stderr
     assert done.stdout.strip().endswith("BAD []"), done.stdout
+
+
+async def refreshing_session(text: str, pulls: bool) -> list[list[int]]:
+    """A client that takes a semantic tokens refresh opens ``text`` (and pulls its
+    diagnostics when it ``pulls``), then waits for the refresh: its tokens then."""
+    client = LanguageClient("test-client", "0")
+    refreshed = asyncio.Event()
+
+    @client.feature(types.WORKSPACE_SEMANTIC_TOKENS_REFRESH)
+    def refresh(params: None) -> None:
+        refreshed.set()
+
+    await client.start_io(sys.executable, "-m", "xoxo.lsp")
+    uri = "file:///tmp/r.xo"
+    ident = types.TextDocumentIdentifier(uri=uri)
+    try:
+        diagnostic = types.DiagnosticClientCapabilities() if pulls else None
+        await client.bounded(
+            client.initialize_async(
+                types.InitializeParams(
+                    capabilities=types.ClientCapabilities(
+                        workspace=types.WorkspaceClientCapabilities(
+                            semantic_tokens=types.SemanticTokensWorkspaceClientCapabilities(
+                                refresh_support=True
+                            )
+                        ),
+                        text_document=types.TextDocumentClientCapabilities(
+                            diagnostic=diagnostic
+                        ),
+                    ),
+                    root_uri=None,
+                )
+            ),
+            timeout=30,
+        )
+        client.initialized(types.InitializedParams())
+        client.text_document_did_open(
+            types.DidOpenTextDocumentParams(
+                text_document=types.TextDocumentItem(
+                    uri=uri, language_id="xoxo", version=1, text=text
+                )
+            )
+        )
+        if pulls:
+            await client.bounded(
+                client.text_document_diagnostic_async(
+                    types.DocumentDiagnosticParams(text_document=ident)
+                ),
+                timeout=30,
+            )
+        await client.bounded(refreshed.wait(), timeout=30)
+        found = await client.bounded(
+            client.text_document_semantic_tokens_full_async(
+                types.SemanticTokensParams(text_document=ident)
+            ),
+            timeout=30,
+        )
+        assert found is not None
+        await client.shutdown_async(None)
+        client.exit(None)
+    finally:
+        await client.stop()
+    data = list(found.data)
+    return [data[i : i + 5] for i in range(0, len(data), 5)]
+
+
+@pytest.mark.parametrize("pulls", [False, True], ids=["push", "pull"])
+def test_the_tokens_are_refreshed_once_the_names_are_known(pulls: bool) -> None:
+    tokens = asyncio.run(refreshing_session("@ print(foo)\n", pulls))
+    # `foo`, one character after `(`: a property
+    assert [0, 1, 3, TOKEN_TYPES.index("property"), 0] in tokens

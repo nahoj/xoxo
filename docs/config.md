@@ -55,13 +55,15 @@ config.failglob = False   # the same as shopt -u failglob
 
 ### Style classes
 
-`config.style` overrides the default colors (ANSI color names, no backgrounds) of these classes: `u.command`, `u.command.unknown`, `u.word`, `u.string`, `u.escape`, `u.variable`, `u.operator`, `u.redirect`, `u.assign`, `u.keyword`, `p.keyword`, `p.builtin`, `p.number`, `p.string`, `p.operator`, `p.name`, `p.variable`, `sigil`, `form`, `pipe`, `comment` and `error`. A mode alone (`xoxo.u`, `xoxo.p`) tints all of its classes.
+`config.style` overrides the default colors (ANSI color names, no backgrounds) of these classes: `u.command`, `u.command.unknown`, `u.word`, `u.string`, `u.escape`, `u.variable`, `u.operator`, `u.redirect`, `u.assign`, `u.keyword`, `p.keyword`, `p.builtin`, `p.number`, `p.string`, `p.operator`, `p.name`, `p.name.environment`, `p.name.unknown`, `p.variable`, `sigil`, `form`, `pipe`, `comment` and `error`. A mode alone (`xoxo.u`, `xoxo.p`) tints all of its classes.
 
 ```xoxo
 config.style = {"u.command": "bold ansiblue", "comment": "italic ansibrightblack"}
 ```
 
 `u.command.unknown` is a command name that does not exist (red by default; it takes `u.command`'s style under its own); `config.style = {"u.command.unknown": ""}` turns it off.
+
+`p.name.environment` is a Python name that is read from a variable that is set (the style of `p.variable` unless you give it one), and `p.name.unknown` one that nothing defines (underlined).
 
 ### prompt_toolkit options
 

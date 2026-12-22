@@ -741,6 +741,7 @@ ls *.@(py|md)             # error: write `*.{py,md}`
 
 - A local read before it is assigned raises `UnboundLocalError`, for `$x` too.
 - The environment is not in `globals()`: `dir()` and completion stay Python's.
+- So, as in bash, a name that you forgot to define may be read from the environment. The [prompt](../interactive.md#highlighting) and the [language server](../xoxo-lsp.md) mark such names.
 - A builtin added after start-up is seen; one replaced (`builtins.open = …`) is not.
 
 At the top level (the prompt, a script, a sourced file):

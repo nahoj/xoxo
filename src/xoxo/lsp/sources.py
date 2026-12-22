@@ -15,6 +15,15 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
+# The Python names that a session adds to the builtins (xonsh's, `aliases` among them):
+# defined, though no code of a file binds them. A test compares them with a real one.
+SESSION_BUILTINS = frozenset(
+    {
+        "XonshCalledProcessError", "XonshError", "__xonsh__", "aliases",
+        "default_aliases", "events", "print_color", "printx",
+    }
+)  # fmt: skip
+
 # The `alias` names every platform has in a session without rc (`start_session(
 # interactive=False).backend.command_names()`): xoxo's builtins and xonsh's
 # default aliases. `session_commands` adds the platform's own. A test compares the

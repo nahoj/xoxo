@@ -41,7 +41,7 @@ from xoxo.lsp.python import (
 )
 from xoxo.lsp.sources import root_for
 from xoxo.lsp.symbols import Symbol, symbols
-from xoxo.lsp.tokens import TOKEN_MODIFIERS, TOKEN_TYPES, encode
+from xoxo.lsp.tokens import TOKEN_MODIFIERS, TOKEN_TYPES, encode, marked
 from xoxo.syntax import Diagnostic
 from xoxo.syntax.highlight import spans
 from xoxo.syntax.source import SourceFile, Span
@@ -59,9 +59,12 @@ class XoxoLanguageServer(LanguageServer):
         self.documents: dict[str, Document] = {}
         self.main_loop: asyncio.AbstractEventLoop | None = None
         self.completion_lock = threading.Lock()
-        self.checks = CheckScheduler(self.documents, self.publish, executor=None)
+        self.checks = CheckScheduler(
+            self.documents, self.publish, executor=None, recolor=self.refresh_tokens
+        )
         self.initial_options: dict[str, bool] = {}
         self.pulls = False  # the client pulls diagnostics: nothing is pushed
+        self.refreshes_tokens = False  # the client takes a semantic tokens refresh
 
     @property
     def encoding(self) -> Encoding:
@@ -78,6 +81,11 @@ class XoxoLanguageServer(LanguageServer):
         document.text = text.source
         document.version = version if version is not None else (text.version or 0)
         return document
+
+    def refresh_tokens(self) -> None:
+        """Ask the client for its semantic tokens again (called on the loop)."""
+        if self.refreshes_tokens:
+            self.workspace_semantic_tokens_refresh(None)
 
     def lsp_diagnostics(
         self,
@@ -140,7 +148,8 @@ LEGEND = types.SemanticTokensLegend(
 
 def semantic_data(document: Document, enc: Encoding) -> list[int]:
     """The ``data`` of the document's semantic tokens (its scan is cached)."""
-    return encode(document.src, spans(document.text, document.scan()), enc)
+    found = spans(document.text, document.scan())
+    return encode(document.src, marked(found, document.environment_spans()), enc)
 
 
 def semantic_range_data(
@@ -148,7 +157,8 @@ def semantic_range_data(
 ) -> list[int]:
     """The ``data`` of the tokens that touch ``text[start:end]``, encoded from the
     document's start, as LSP says."""
-    return encode(document.src, spans(document.text, document.scan(), start, end), enc)
+    found = spans(document.text, document.scan(), start, end)
+    return encode(document.src, marked(found, document.environment_spans()), enc)
 
 
 @server.feature(types.TEXT_DOCUMENT_DID_OPEN)
@@ -208,7 +218,11 @@ def diagnostic_pull(
     document = server.documents.get(params.text_document.uri)
     if document is None:
         return types.RelatedFullDocumentDiagnosticReport(items=[])
+    served = document.environment_spans()
     report = pull_report(document, params.previous_result_id)
+    loop = server.main_loop  # this is a worker thread
+    if loop is not None and document.environment_spans() != served:
+        loop.call_soon_threadsafe(server.refresh_tokens)
     if report.found is None:
         return types.RelatedUnchangedDocumentDiagnosticReport(
             result_id=report.result_id
@@ -246,6 +260,9 @@ def initialize(params: types.InitializeParams) -> None:
     server.main_loop = asyncio.get_running_loop()
     capability = params.capabilities.text_document
     server.pulls = capability is not None and capability.diagnostic is not None
+    workspace = params.capabilities.workspace
+    tokens = workspace.semantic_tokens if workspace is not None else None
+    server.refreshes_tokens = bool(tokens and tokens.refresh_support)
     server.initial_options = options_from(params.initialization_options)
     apply_options(server.initial_options)
 

@@ -1,6 +1,8 @@
 """xoxo AST to Python AST to code. Standard library and ``syntax`` only."""
 
+import ast
 import linecache
+from collections.abc import Collection
 from dataclasses import dataclass
 from types import CodeType
 
@@ -10,6 +12,7 @@ from xoxo.compiler.bash_forms import explain
 from xoxo.compiler.guard import guard_reads
 from xoxo.compiler.lower import lower_module
 from xoxo.compiler.posmap import source_syntax_error
+from xoxo.compiler.unresolved import unresolved_names
 from xoxo.compiler.variables import rewrite_variables
 from xoxo.syntax import Diagnostic, Module, SourceFile, Span, XoxoSyntaxError, parse
 
@@ -60,40 +63,65 @@ def compile_alias(src: SourceFile) -> AliasCode:
 class Checked:
     """What ``analyse`` found: the error of the compilation, if any, the parse when
     it succeeded (a file can parse and still not compile: `return` at the top) and, when
-    asked, Python's warnings of the source."""
+    asked for warnings, those and the names read from the environment."""
 
     error: XoxoSyntaxError | None
     module: Module | None
     warnings: tuple[Diagnostic, ...] = ()
+    environment: tuple[Span, ...] | None = None
+    """The reads of names that the file does not bind (``unresolved``); None when not
+    asked for, or when the file could not be lowered."""
 
 
-def analyse(src: SourceFile, *, warnings: bool = False) -> Checked:
-    """``check``, and the parse it made. The source is registered nowhere. With
-    ``warnings``, Python's `SyntaxWarning`s of the check come back as diagnostics, each
-    on its line; it needs ``pywarnings.install()``."""
+def analyse(
+    src: SourceFile, *, warnings: bool = False, provided: Collection[str] = ()
+) -> Checked:
+    """``check``, and the parse it made. The source is registered nowhere.
+
+    With ``warnings``: the names that are read from the environment or defined nowhere
+    (``provided``: those that the session defines), and as diagnostics Python's
+    `SyntaxWarning`s of the check, each on its line, and one for each such name with a
+    lowercase letter. It needs ``pywarnings.install()``."""
     if not warnings:
-        return _analyse(src)
+        return _analyse(src, None)
     assert pywarnings.installed(), "analyse(warnings=True) needs pywarnings.install()"
     with pywarnings.collecting() as caught:
-        checked = _analyse(src)
+        checked = _analyse(src, provided)
     found = tuple(
         _warning(src, message, line)
         for message, name, line in caught
         if name == src.name
     )
-    return Checked(checked.error, checked.module, found)
+    undefined = tuple(
+        Diagnostic(
+            span,
+            f"`{name}` is not defined here: it would be read from the environment",
+        )
+        for span in checked.environment or ()
+        # an uppercase name is meant to come from the environment
+        if any(map(str.islower, name := src.text[span.start : span.end]))
+    )
+    return Checked(
+        checked.error, checked.module, found + undefined, checked.environment
+    )
 
 
-def _analyse(src: SourceFile) -> Checked:
+def _analyse(src: SourceFile, provided: Collection[str] | None) -> Checked:
+    """``provided``: None when the names read from the environment are not asked for."""
     try:
         module = _parse(src)
     except XoxoSyntaxError as error:
         return Checked(error, None)
+    environment = None
     try:
-        _compile(module, src, interactive=False)
+        tree = _lower(module, src, interactive=False)
+        if provided is not None:  # before the tree is rewritten
+            found = unresolved_names(tree, src, provided)
+            environment = tuple(span for _, span in found)
+        _finish(tree, src)
     except XoxoSyntaxError as error:
-        return Checked(error, module)
-    return Checked(None, module)
+        return Checked(error, module, environment=environment)
+    return Checked(None, module, environment=environment)
 
 
 def _warning(src: SourceFile, message: str, line: int) -> Diagnostic:
@@ -125,10 +153,18 @@ def _parse(src: SourceFile) -> Module:
 
 
 def _compile(module: Module, src: SourceFile, *, interactive: bool) -> CodeType:
+    return _finish(_lower(module, src, interactive=interactive), src)
+
+
+def _lower(module: Module, src: SourceFile, *, interactive: bool) -> ast.Module:
     try:
-        tree = lower_module(module, src, interactive=interactive, reset=True)
+        return lower_module(module, src, interactive=interactive, reset=True)
     except XoxoSyntaxError as error:
         raise explain(error) from None
+
+
+def _finish(tree: ast.Module, src: SourceFile) -> CodeType:
+    """The code object of the lowered ``tree``, which it rewrites in place."""
     rewrite_variables(tree, src)
     guard_reads(tree)
     try:

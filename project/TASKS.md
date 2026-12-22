@@ -195,7 +195,7 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
 - **Tests**: `groups.xo`: the example above prints the shell's directory, then `/usr`; two stages that `cd` at once; `( umask 077; … ) | cat` leaves the umask; a stage started in `sorted_c` sees `LC_ALL=C`; `$X = v` in a stage changes neither the caller's cell nor the other stage; a `ContextVar` set by the caller is read in the stage; `(sleep 0.1; echo a) &` then `echo b; sleep 0.5` prints `b`, `a`; `own_cwd` patched to False gives the error.
 - **Done**: the rows pass, those with two threads 20 times under load. One session.
 
-### [ ] T62 Tools: names that come from the environment, or from nowhere
+### [x] T62 Tools: names that come from the environment, or from nowhere
 
 - **Concern**: §2 and §7, step 6: a forgotten name silently reads the environment. Tools mark it.
 - **Do**:

@@ -3,6 +3,7 @@
 import asyncio
 import threading
 import time
+from importlib.resources import files
 
 import pytest
 
@@ -16,8 +17,9 @@ from xoxo.lsp.diagnostics import (
     merged,
     pull_report,
     scanner_diagnostics,
+    store,
 )
-from xoxo.lsp.documents import Document
+from xoxo.lsp.documents import Document, moved
 from xoxo.syntax import Diagnostic
 from xoxo.syntax.source import Span
 
@@ -403,3 +405,70 @@ def test_an_edit_after_a_warning_keeps_it_and_one_before_drops_it() -> None:
     assert kept_warnings(warned, WARNED, WARNED + "y = 1\n") == warned
     assert kept_warnings(warned, WARNED, "# c\n" + WARNED) == ()
     assert kept_warnings(warned, WARNED, WARNED.replace("x", "xy", 1)) == ()
+
+
+def warned(text: str) -> list[tuple[str, str]]:
+    """Each warning of the check of ``text``: what it marks, and its message."""
+    analysis = analyse_document(Document(URI, "/t.xo", text, 1))
+    return [(text[d.span.start : d.span.end], d.message) for d in analysis.warnings]
+
+
+def test_an_undefined_lowercase_name_is_a_warning() -> None:
+    message = "`foo` is not defined here: it would be read from the environment"
+    assert warned("@ print(foo, FOO, aliases, PATH)\n") == [("foo", message)]
+    assert [name for name, _ in warned("@ print(Foo_1, _1)\n")] == ["Foo_1"]
+
+
+def test_the_example_rc_file_gives_no_warning() -> None:
+    assert warned((files("xoxo") / "data" / "rc.xo").read_text()) == []
+
+
+def test_the_names_of_the_last_text_that_lowered_stay() -> None:
+    document = Document(URI, "/t.xo", "@ print(foo)\n", 1)
+    store(document, analyse_document(document), 1)
+    assert document.environment_spans() == {(8, 11)}
+    document.text, document.version = "@ print(foo)\n@ (\n", 2
+    store(document, analyse_document(document), 2)
+    assert document.environment_spans() == {(8, 11)}
+    document.text, document.version = "@ foo = 1\n@ print(foo)\n", 3
+    store(document, analyse_document(document), 3)
+    assert document.environment_spans() == set()
+
+
+# (edit, old, new, where the spans of the names `ab` and `cd` of `ab + cd` then are)
+MOVED = [
+    ("none", "ab + cd", "ab + cd", {(0, 2), (5, 7)}),
+    ("between", "ab + cd", "ab - 1 + cd", {(0, 2), (9, 11)}),
+    ("before", "ab + cd", "x + ab + cd", {(4, 6), (9, 11)}),
+    ("after", "ab + cd", "ab + cd\n", {(0, 2), (5, 7)}),
+    ("inside a name", "ab + cd", "axb + cd", {(6, 8)}),
+    # (0, 2) is no name of the new text, so it colors nothing
+    ("a name grows", "ab + cd", "abc + cd", {(0, 2), (6, 8)}),
+    ("removed", "ab + cd", "", set()),
+]
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "expected"), [r[1:] for r in MOVED], ids=[r[0] for r in MOVED]
+)
+def test_moved(old: str, new: str, expected: set[tuple[int, int]]) -> None:
+    assert moved((Span(0, 2), Span(5, 7)), old, new) == expected
+
+
+def test_a_check_that_changes_the_names_asks_for_the_colors() -> None:
+    recolored: list[None] = []
+
+    async def scenario() -> None:
+        documents = {URI: Document(URI, "/t.xo", "@ print(foo)", 1)}
+        scheduler = CheckScheduler(
+            documents,
+            lambda *published: None,
+            recolor=lambda: recolored.append(None),
+        )
+        for version, text in enumerate(["@ print(foo)", "@ print(foo)  "], 1):
+            documents[URI].text, documents[URI].version = text, version
+            scheduler.start(URI, 0)
+            await asyncio.sleep(0.5)
+
+    asyncio.run(scenario())
+    assert len(recolored) == 1

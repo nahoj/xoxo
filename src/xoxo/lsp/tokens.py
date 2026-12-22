@@ -34,6 +34,7 @@ CLASSES: dict[str, tuple[str, tuple[str, ...]]] = {
     "u.variable": ("property", ()),
     "p.variable": ("property", ()),
     "u.assign": ("property", ()),
+    "p.name.environment": ("property", ()),  # a name that the file does not bind
     "u.operator": ("operator", ()),
     "p.operator": ("operator", ()),
     "u.redirect": ("operator", ()),
@@ -50,6 +51,19 @@ _ENTRIES = {
     cls: (_TYPE_INDEX[kind], sum(_MODIFIER_BIT[m] for m in modifiers))
     for cls, (kind, modifiers) in CLASSES.items()
 }
+
+
+def marked(styled: list[Styled], environment: set[tuple[int, int]]) -> list[Styled]:
+    """``styled`` with the Python names at the offsets of ``environment`` as
+    `p.name.environment`."""
+    if not environment:
+        return styled
+    return [
+        Styled(span.start, span.end, "p.name.environment")
+        if span.cls == "p.name" and (span.start, span.end) in environment
+        else span
+        for span in styled
+    ]
 
 
 def encode(src: SourceFile, styled: list[Styled], enc: Encoding) -> list[int]:

@@ -2,14 +2,19 @@
 source text, and a lowered tree has none).
 
 Only bindings and declarations are recorded; ``Scopes.kind`` resolves a name when it
-is asked. An annotation counts as evaluated in the scope around (Python 3.14 makes it
-lazy, in a scope of its own that sees the same names). The tree need not compile: what
-Python refuses is left to ``compile``.
+is asked, and ``Scopes.unresolved`` gives the reads that nothing of the module binds.
+An annotation counts as evaluated in the scope around (Python 3.14 makes it lazy, in a
+scope of its own that sees the same names). The tree need not compile: what Python
+refuses is left to ``compile``.
 """
 
 import ast
+import builtins
+from collections.abc import Container
 from dataclasses import dataclass, field
 from typing import Literal
+
+from xoxo.syntax.shell_names import is_shell_name
 
 Kind = Literal["local", "free", "global"]
 
@@ -23,6 +28,9 @@ _OWN = "__xoxo"  # the names xoxo generates: not the user's variables
 _SHARED = (ast.expr_context, ast.boolop, ast.operator, ast.unaryop, ast.cmpop)
 
 _COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)
+
+# Builtins that can bind any name of the module.
+_BINDS_ANYTHING = frozenset({"exec", "globals"})
 
 
 @dataclass(eq=False, slots=True)
@@ -95,6 +103,41 @@ class Scopes:
         ):
             outer = outer.parent
         return outer or self.scopes[0]
+
+    def unresolved(self, provided: Container[str] = ()) -> list[ast.Name]:
+        """The reads of names that the module does not bind, in source order: a
+        global's, bound neither by the module's own code nor through `global`, and
+        neither a builtin, a shell or process name, a dunder nor in ``provided``.
+        None when the module may bind anything (`from … import *`, `exec`,
+        `globals()`)."""
+        nodes = list(ast.walk(self.scopes[0].node))
+        if any(map(_binds_anything, nodes)):
+            return []
+        bound = set(self.scopes[0].bound)
+        for scope in self.scopes:
+            bound |= scope.bound & scope.declared_global
+        found = [
+            node
+            for node in nodes
+            if isinstance(node, ast.Name)
+            and isinstance(node.ctx, ast.Load)
+            and not node.id.startswith("__")
+            and node.id not in bound
+            and node.id not in provided
+            and not hasattr(builtins, node.id)
+            and not is_shell_name(node.id)
+            and self.kind(self.scope_of(node), node.id) == "global"
+        ]
+        return sorted(found, key=lambda node: (node.lineno, node.col_offset))
+
+
+def _binds_anything(node: ast.AST) -> bool:
+    match node:
+        case ast.ImportFrom():
+            return any(alias.name == "*" for alias in node.names)
+        case ast.Name(ctx=ast.Load()):
+            return node.id in _BINDS_ANYTHING
+    return False
 
 
 def analyse(tree: ast.Module) -> Scopes:
