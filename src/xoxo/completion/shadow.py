@@ -55,7 +55,7 @@ _CLOSERS = frozenset({Tok.PY_CLOSE, Tok.CLOSE, Tok.PATH_CLOSE, Tok.GLOB_CLOSE})
 _PIPES = frozenset({Tok.VPIPE, Tok.LPIPE, Tok.UPIPE})
 # Tokens before a statement's first word that are not part of it.
 _STATEMENT_GAPS = frozenset(
-    {Tok.INDENT, Tok.OPEN_P, Tok.NEWLINE, Tok.SEMI, Tok.COMMENT}
+    {Tok.INDENT, Tok.OPEN_P, Tok.EXPORT, Tok.NEWLINE, Tok.SEMI, Tok.COMMENT}
 )
 _CONSTANTS = frozenset({"None", "True", "False"})
 # Tokens that end a primary, so that a `(`, `[` or `.` after them is a trailer.
@@ -68,7 +68,7 @@ _FOREIGN = _PIPES | {Tok.PSUBST_OPEN, Tok.SUBSHELL_OPEN, Tok.BRACE_OPEN, Tok.ERR
 _BOUNDARY_TOKENS = frozenset(
     {
         Tok.STMT_U, Tok.STMT_P, Tok.OPEN_U, Tok.OPEN_P, Tok.DECORATOR_AT, Tok.INDENT,
-        Tok.HEADER_COLON, Tok.NEWLINE, Tok.SEMI, Tok.AMP,
+        Tok.HEADER_COLON, Tok.NEWLINE, Tok.SEMI, Tok.AMP, Tok.EXPORT,
     }
 )  # fmt: skip
 _BOUNDARY_WORDS = frozenset(

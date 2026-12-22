@@ -49,6 +49,12 @@ def test_names_are_the_namespace_builtins_and_keywords() -> None:
     assert result.marker is None
 
 
+@pytest.mark.parametrize("start", [True, False])
+def test_export_and_local_x_at_a_statement_start(start: bool) -> None:
+    found = names(run(Names(start)))
+    assert ({"export", "local -x"} <= found) is start
+
+
 def test_the_namespace_comes_before_the_builtins() -> None:
     result = run(Names(), "len", len="mine")
     assert next((c.name, c.meta) for c in result.candidates) == ("len", "str")

@@ -144,7 +144,7 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
 - **Perf**: a `-m perf` budget on T56's loop: at most 2.5× plain Python with no export active, 10× with one. Measured on 2026-12-21, guard and mapping together: 1.1–1.7× (1.2–2.2× on 3.13), then 2.5–5× with one active.
 - **Done**: the rows and the budget pass. One session.
 
-### [ ] T59 `export` and `local -x`
+### [x] T59 `export` and `local -x`
 
 - **Concern**: §3's statements. Today both are "command not found" with a hint.
 - **Rule**: at a statement start, `export` or `local -x` followed by a blank and a name:

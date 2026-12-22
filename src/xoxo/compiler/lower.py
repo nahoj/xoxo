@@ -26,6 +26,7 @@ from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.nodes import (
     Capture,
     EnvRef,
+    Exports,
     GlobString,
     Hole,
     JobForm,
@@ -175,10 +176,9 @@ class _Lowering:
         """The expression that a hole stands for, in a Load, Store or Del position."""
         node = hole.node
         if isinstance(node, EnvRef):
-            env = ast.Attribute(ast.Name(abi.OPS, ast.Load()), abi.ENV, ast.Load())
-            target = ast.Subscript(env, ast.Constant(node.name), context)
-            target.xoxo_env = True  # type: ignore[attr-defined]  # `compiler.variables`
-            return self.u.at(target, hole.span)
+            if node.how == "local":  # `local -x X = v`: `X = v`, then exported
+                return self.u.declared(node.name, context, hole.span)
+            return self.u.env_item(node.name, context, hole.span)
         if not isinstance(context, ast.Load):
             verb = "assign to" if isinstance(context, ast.Store) else "delete"
             raise self.error(hole, f"cannot {verb} `{self.source_of(hole)}`")
@@ -292,16 +292,21 @@ class _Substitution(ast.NodeTransformer):
             self._refuse_leftovers(found)
         return result
 
+    def _assignments(self, node: object) -> list[ast.stmt] | None:
+        """The statements of a U statement that runs no command: `A=1 B=2`,
+        `export X`."""
+        if isinstance(node, Exports):
+            return self._lowering.u.exports(node)
+        if isinstance(node, UList) and (found := lone_assigns(node)) is not None:
+            return self._lowering.u.assignments(found)
+        return None
+
     def visit_Expr(self, node: ast.Expr) -> ast.AST | list[ast.stmt]:
         """An expression statement: a U statement as it is; a Python expression is
         displayed at the interactive top level, and must have an effect elsewhere."""
         hole = self._placeholder(node.value)
-        if (
-            hole
-            and isinstance(hole.node, UList)
-            and (assigns := lone_assigns(hole.node)) is not None
-        ):
-            statements = self._lowering.u.assignments(assigns)
+        statements = self._assignments(hole.node) if hole else None
+        if statements is not None:
             self._u_statements.update(map(id, statements))  # `$?` stays
             return statements
         shown = self._lowering.interactive and id(node) in self._top_level

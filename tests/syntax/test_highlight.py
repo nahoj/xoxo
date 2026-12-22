@@ -37,6 +37,13 @@ ROWS = [
     ("a && x=; B=1 b", "u.command[a] u.operator[&&] u.variable[x] u.operator[=] u.operator[;] u.assign[B=] u.word[1] u.command[b]"),
     ("(x=1; a)", "u.operator[(] u.variable[x] u.operator[=] u.word[1] u.operator[;] u.command[a] u.operator[)]"),
     ("x=1\nls", "u.variable[x] u.operator[=] u.word[1] u.command[ls]"),
+    # `export` and `local -x`: a keyword, then variables
+    ("export A B=1", "u.keyword[export] u.variable[A] u.variable[B] u.operator[=] u.word[1]"),
+    ("export X=$(y)\nls", "u.keyword[export] u.variable[X] u.operator[=] form[$(] u.command[y] form[)] u.command[ls]"),
+    ("local -x X; ls x", "u.keyword[local -x] u.variable[X] u.operator[;] u.command[ls] u.word[x]"),
+    ("export X = f(1)", "p.keyword[export] p.variable[X] p.operator[=] p.name[f] p.operator[(] p.number[1] p.operator[)]"),
+    ("local -x X = v", "p.keyword[local -x] p.variable[X] p.operator[=] p.name[v]"),
+    ("$ export A", "sigil[$] u.command[export] u.word[A]"),
     # redirections and their targets are not the command
     ("cat < f.txt | wc -l", "u.command[cat] u.redirect[<] u.word[f.txt] u.operator[|] u.command[wc] u.word[-l]"),
     ("ls > out 2> err", "u.command[ls] u.redirect[>] u.word[out] u.redirect[2>] u.word[err]"),

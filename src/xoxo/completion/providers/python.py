@@ -27,6 +27,7 @@ from xoxo.completion.providers._static import (
 from xoxo.completion.rank import matches
 from xoxo.completion.results import Candidate, Kind, ProviderResult
 from xoxo.completion.sources import Sources
+from xoxo.syntax.keywords import SOFT_STATEMENT_STARTS
 
 _MISSING = object()
 
@@ -36,7 +37,7 @@ def provide(ctx: Py, sources: Sources) -> ProviderResult:
     base = ctx.base
     marker = None
     if isinstance(base, Names):
-        found = _names(sources.namespace(), sources.runtime_builtins())
+        found = _names(sources.namespace(), sources.runtime_builtins(), base.start)
     elif isinstance(base, Typed):
         found = _members(base.cls)
     elif isinstance(base, Expr):
@@ -63,14 +64,16 @@ def warm_up() -> None:
 _Found = Iterator[tuple[str, Kind, str]]  # (name, kind, meta)
 
 
-def _names(namespace: Mapping[str, object], hidden: frozenset[str]) -> _Found:
+def _names(
+    namespace: Mapping[str, object], hidden: frozenset[str], start: bool
+) -> _Found:
     for name, value in namespace.items():
         if not name.startswith("__xoxo_b"):  # the compiler's functions of bodies
             yield name, "py", type_name(value)
     for name, value in vars(builtins).items():
         if name not in hidden:
             yield name, "py", type_name(value)
-    for word in keyword.kwlist:
+    for word in (*keyword.kwlist, *(SOFT_STATEMENT_STARTS if start else ())):
         yield word, "keyword", ""
 
 

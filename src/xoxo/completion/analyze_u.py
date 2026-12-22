@@ -20,7 +20,7 @@ _BOUNDARIES = frozenset(
     {
         Tok.STMT_U, Tok.OPEN_U, Tok.PIPE, Tok.PIPE_AMP, Tok.AND_AND, Tok.OR_OR,
         Tok.SEMI, Tok.AMP, Tok.UPIPE, Tok.NEWLINE, Tok.VPIPE, Tok.LPIPE,
-        Tok.OPEN_P, Tok.CAPTURE_FLAGS,
+        Tok.OPEN_P, Tok.CAPTURE_FLAGS, Tok.EXPORT,
     }
 )  # fmt: skip
 _PARTS = frozenset(

@@ -18,7 +18,7 @@ from xoxo.completion.rank import rank
 from xoxo.completion.results import Candidate, Completion, Completions
 from xoxo.completion.routes import route
 from xoxo.completion.sources import Sources
-from xoxo.syntax.keywords import STATEMENT_KEYWORDS
+from xoxo.syntax.keywords import SOFT_STATEMENT_STARTS, STATEMENT_KEYWORDS
 from xoxo.syntax.scan_cache import ScanCache
 
 
@@ -41,7 +41,8 @@ class Engine:
         if not _is_empty_name(ctx):
             return None
         count = len(self._sources.commands())
-        return count + len(STATEMENT_KEYWORDS) if ctx.stmt_start else count
+        keywords = len(STATEMENT_KEYWORDS) + len(SOFT_STATEMENT_STARTS)
+        return count + keywords if ctx.stmt_start else count
 
     def complete(
         self, text: str, cursor: int, *, all_names: bool = True

@@ -177,7 +177,7 @@ def test_every_class_that_spans_can_have_has_a_default_style() -> None:
     """The style classes."""
     expected = {
         "u.command", "u.command.unknown", "u.word", "u.string", "u.escape",
-        "u.variable", "u.operator", "u.redirect", "u.assign", "p.keyword", "p.builtin", "p.number", "p.string",
+        "u.variable", "u.operator", "u.redirect", "u.assign", "u.keyword", "p.keyword", "p.builtin", "p.number", "p.string",
         "p.operator", "p.name", "p.variable", "sigil", "form", "pipe", "comment",
         "error",
     }  # fmt: skip

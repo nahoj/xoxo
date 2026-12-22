@@ -1,10 +1,14 @@
-"""`$X = v` of a local: an exported local.
+"""Exported locals: `$X = v` of a local, `export X` and `local -x X`.
 
 In a function where `X` is local or a closure, the lowering's write of the environment
 becomes `X = v` followed by ``Ops.export('X', lambda: X)``, and the body of the function
 runs in ``Ops.exports()``, the layer that holds what it exports. A `{ … }` with
 statements is part of the function around it. A subshell's body is not: there, the
 write of a name from outside it stays one of the environment.
+
+`export X` exports the local or the closure that `X` is; else it is
+``Ops.export_name('X')``, which flags the global. `local -x X` makes `X` a local of the
+function and exports it, assigned or not.
 
 A generator or an `async` function cannot: a `XoxoSyntaxError`. Standard library only.
 """
@@ -17,9 +21,10 @@ from xoxo.compiler.checks import span_of
 from xoxo.compiler.lower_u import call
 from xoxo.compiler.scopes import Scope, Scopes, analyse
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
+from xoxo.syntax.shell_names import is_shell_name
 from xoxo.syntax.source import SourceFile
 
-__all__ = ["export_locals", "is_subshell"]
+__all__ = ["export_locals", "in_environment", "is_subshell"]
 
 _FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
@@ -33,18 +38,34 @@ def _is_block(scope: Scope) -> bool:
     return hasattr(scope.node, "xoxo_block")
 
 
+def in_environment(scopes: Scopes, node: ast.AST, name: str) -> bool:
+    """Whether ``name``, used by ``node``, is the environment's variable."""
+    if not is_shell_name(name):
+        return False
+    binder = scopes.binder(scopes.scope_of(node), name)
+    return binder.kind == "module" or (
+        is_subshell(binder) and name not in binder.parameters
+    )
+
+
 def _written(node: ast.AST) -> str | None:
-    """The NAME when ``node`` is the lowering's target of `$NAME = …`."""
+    """The NAME when ``node`` is the lowering's target of `$NAME = …` or of
+    `local -x NAME = …`."""
     match node:
         case ast.Subscript(slice=ast.Constant(str() as name), ctx=ast.Store()):
             return name if hasattr(node, "xoxo_env") else None
+        case ast.Name(id=name, ctx=ast.Store()):
+            return name if hasattr(node, "xoxo_local") else None
     return None
 
 
 def export_locals(tree: ast.Module, src: SourceFile) -> set[tuple[int, str]]:
     """Rewrite ``tree``, the lowering of the module ``src``, in place; the names that
     are exported, each with the ``id`` of the function it is a local of."""
-    if not any(_written(node) is not None for node in ast.walk(tree)):
+    if not any(
+        _written(node) is not None or hasattr(node, "xoxo_export")
+        for node in ast.walk(tree)
+    ):
         return set()
     exports = _Exports(analyse(tree), src)
     exports.visit(tree)
@@ -62,6 +83,44 @@ class _Exports(ast.NodeTransformer):
         self._layers: dict[ast.AST, bool] = {}
         # The closures each function or class body assigns: to declare `nonlocal`.
         self._nonlocals: dict[ast.AST, set[str]] = {}
+
+    def visit_Expr(self, node: ast.Expr) -> ast.stmt | list[ast.stmt]:
+        """`export NAME` or `local -x NAME`, with no value: a marked read of
+        `$NAME`."""
+        self.generic_visit(node)
+        marker = node.value
+        how = getattr(marker, "xoxo_export", None)
+        if how is None:
+            return node
+        assert isinstance(marker, ast.Subscript)
+        assert isinstance(marker.slice, ast.Constant)
+        name = marker.slice.value
+        assert isinstance(name, str)
+        if how == "local":
+            if not self._declare(marker, name):  # the environment's: exported
+                return ast.copy_location(ast.Pass(), node)
+            return self._export_call(marker, name)
+        scope = self._scopes.scope_of(marker)
+        if self._scopes.kind(scope, name) == "global" or in_environment(
+            self._scopes, marker, name
+        ):
+            args: list[ast.expr] = [ast.copy_location(ast.Constant(name), marker)]
+            flag = ast.copy_location(call(abi.EXPORT_NAME, args, []), marker)
+            return ast.copy_location(ast.Expr(flag), node)
+        binder = self._scopes.binder(scope, name)
+        if binder.kind == "class":
+            raise self._error(
+                marker, "`export` of a class variable: not implemented yet"
+            )
+        read = ast.copy_location(ast.Name(name, ast.Load()), marker)
+        if _crosses_subshell(scope, binder):  # a copy, in the subshell's environment
+            copy = ast.Subscript(marker.value, marker.slice, ast.Store())
+            assign = ast.Assign([ast.copy_location(copy, marker)], read)
+            return ast.copy_location(assign, node)
+        self._layer(scope, binder, marker, name)
+        # read first: one with no value raises Python's `UnboundLocalError`
+        check = ast.copy_location(ast.Expr(read), node)
+        return [check, self._export_call(marker, name)]
 
     def visit_Assign(self, node: ast.Assign) -> list[ast.stmt]:
         self.generic_visit(node)
@@ -113,44 +172,80 @@ class _Exports(ast.NodeTransformer):
             case ast.Starred():
                 target.value = self._target(target.value, found)
             case _ if (name := _written(target)) is not None:
-                if self._export(target, name):
-                    lambda_ = ast.Lambda(
-                        ast.arguments([], [], None, [], [], None, []),
-                        ast.Name(name, ast.Load()),
-                    )
-                    arguments: list[ast.expr] = [ast.Constant(name), lambda_]
-                    export = ast.Expr(call(abi.EXPORT, arguments, []))
-                    found.append(ast.copy_location(export, target))
+                check = self._declare if isinstance(target, ast.Name) else self._export
+                if check(target, name):
+                    found.append(self._export_call(target, name))
                     return ast.copy_location(ast.Name(name, ast.Store()), target)
         return target
+
+    def _export_call(self, node: ast.expr, name: str) -> ast.stmt:
+        """``Ops.export('NAME', lambda: NAME)``, at ``node``."""
+        lambda_ = ast.Lambda(
+            ast.arguments([], [], None, [], [], None, []), ast.Name(name, ast.Load())
+        )
+        arguments: list[ast.expr] = [ast.Constant(name), lambda_]
+        export = ast.Expr(call(abi.EXPORT, arguments, []))
+        return ast.copy_location(export, node)
 
     def _export(self, node: ast.expr, name: str) -> bool:
         """Whether ``node``, a `$NAME` that is assigned, exports a local; notes what
         the functions around it then need."""
         scope = self._scopes.scope_of(node)
         kind = self._scopes.kind(scope, name)
-        if kind == "global":
+        if kind == "global" or in_environment(self._scopes, node, name):
             return False
         binder = self._scopes.binder(scope, name)
-        if binder.kind != "function":
+        if binder.kind != "function" or _crosses_subshell(scope, binder):
             return False
-        inner: Scope | None = scope
-        while inner is not None and inner is not binder:
-            if is_subshell(inner):
-                return False
-            inner = inner.parent
-        holder: Scope | None = scope
-        while holder is not None and (holder.kind == "class" or _is_block(holder)):
-            if _is_block(holder):
-                self._layers[holder.node] = True
-            holder = holder.parent
-        assert holder is not None and holder.kind == "function"
-        self._refuse_suspended(holder, node, name)
-        self._layers[holder.node] = False
+        self._layer(scope, binder, node, name)
         if kind == "free" and name not in scope.declared_nonlocal:
             self._nonlocals.setdefault(scope.node, set()).add(name)
-        self.exported.add((id(binder.node), name))
         return True
+
+    def _declare(self, node: ast.expr, name: str) -> bool:
+        """``_export`` for `local -x`, whose name must be a local of the function;
+        False for one that is the environment's in a subshell."""
+        scope = self._scopes.scope_of(node)
+        holder = _function_of(scope)
+        if holder is None:
+            raise self._error(
+                node,
+                "`local -x` is for the locals of a function",
+                f"`export {name} …`",
+            )
+        for declared, names in (
+            ("global", holder.declared_global),
+            ("nonlocal", holder.declared_nonlocal),
+        ):
+            if name in names:
+                raise self._error(
+                    node,
+                    f"`{name}` is declared `{declared}` here: it is no local",
+                    f"`export {name} …`",
+                )
+        if in_environment(self._scopes, node, name):
+            return False
+        self._layer(scope, holder, node, name)
+        return True
+
+    def _layer(self, scope: Scope, binder: Scope, node: ast.expr, name: str) -> None:
+        """Note that ``node``, in ``scope``, exports the local ``name`` of
+        ``binder``."""
+        inner: Scope | None = scope
+        while inner is not None and (inner.kind == "class" or _is_block(inner)):
+            if _is_block(inner):
+                self._layers[inner.node] = True
+            inner = inner.parent
+        assert inner is not None and inner.kind == "function"
+        self._refuse_suspended(inner, node, name)
+        self._layers[inner.node] = False
+        self.exported.add((id(binder.node), name))
+
+    def _error(
+        self, node: ast.expr, message: str, hint: str | None = None
+    ) -> XoxoSyntaxError:
+        diagnostic = Diagnostic(span_of(node, self._src), message, hint)
+        return XoxoSyntaxError(diagnostic, self._src)
 
     def _refuse_suspended(self, holder: Scope, node: ast.expr, name: str) -> None:
         function = holder.node
@@ -185,6 +280,25 @@ class _Exports(ast.NodeTransformer):
             layer = ast.withitem(call(abi.EXPORTS, arguments, []))
             body = node.body[at:]
             node.body[at:] = [ast.copy_location(ast.With([layer], body), body[0])]
+
+
+def _function_of(scope: Scope) -> Scope | None:
+    """The function whose locals are those of ``scope``, a `{ … }` being part of the
+    one around it; None at the top level and in a class body."""
+    found: Scope | None = scope
+    while found is not None and _is_block(found):
+        found = found.parent
+    return found if found is not None and found.kind == "function" else None
+
+
+def _crosses_subshell(scope: Scope, binder: Scope) -> bool:
+    """Whether a subshell's body stands between ``scope`` and ``binder``."""
+    inner: Scope | None = scope
+    while inner is not None and inner is not binder:
+        if is_subshell(inner):
+            return True
+        inner = inner.parent
+    return False
 
 
 def _after_docstring(body: list[ast.stmt]) -> int:

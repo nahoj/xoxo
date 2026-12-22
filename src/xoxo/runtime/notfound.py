@@ -10,14 +10,14 @@ from collections.abc import Mapping
 
 _HINTS = {
     "export": (
-        'set a variable with `$NAME = "value"`, or `NAME=value cmd` for one command'
+        "`export X` or `export X = v` starts a line; `NAME=value cmd` for one command"
     ),
     "unset": "`del $NAME`",
     "history": "the history is prompt_toolkit's: Up, and ^R to search",
     "type": "`which NAME` says what a name runs",
     "until": "`while not $ cmd: …`",
     "function": "`def name(): $ cmd`",
-    "local": "write a variable as `a = 1`; `$NAME = …` for the environment",
+    "local": ("an assignment already makes a local; `local -x X = v` starts a line"),
     "declare": "write a variable as `a = 1`; `$NAME = …` for the environment",
     "typeset": "write a variable as `a = 1`; `$NAME = …` for the environment",
     "select": "no `select`: print the choices, then `input()`",

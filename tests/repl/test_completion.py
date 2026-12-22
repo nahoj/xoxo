@@ -21,7 +21,7 @@ from xoxo.completion.sources import Sources
 from xoxo.repl.completer import LazyCompleter, XoxoCompleter
 from xoxo.repl.loop import Repl
 from xoxo.runtime import Session
-from xoxo.syntax.keywords import STATEMENT_KEYWORDS
+from xoxo.syntax.keywords import SOFT_STATEMENT_STARTS, STATEMENT_KEYWORDS
 
 TAB, ENTER, CTRL_D, CTRL_U = "\t", "\r", "\x04", "\x15"
 CLEAR = "\x05" + CTRL_U  # ^E ^U: also what autopair put after the cursor
@@ -263,9 +263,8 @@ class Recording(XoxoCompleter):
 
 
 NAMES = {"alpha": "executable", "beta": "alias", "gamma": "executable"}
-QUESTION = (
-    f"Display all {len(NAMES) + len(STATEMENT_KEYWORDS)} possibilities? (y or n)\n"
-)
+KEYWORDS = len(STATEMENT_KEYWORDS) + len(SOFT_STATEMENT_STARTS)
+QUESTION = f"Display all {len(NAMES) + KEYWORDS} possibilities? (y or n)\n"
 PROBE = 0.4  # time for a completion thread to answer
 
 
@@ -300,7 +299,7 @@ def test_yes_opens_the_menu_of_every_name(
 ) -> None:
     shell, out = tab_then("", answer, capfd)
     assert out == QUESTION
-    assert shell.sizes == [len(NAMES) + len(STATEMENT_KEYWORDS)]
+    assert shell.sizes == [len(NAMES) + KEYWORDS]
 
 
 def test_the_question_is_asked_again_by_the_next_tab(
@@ -339,12 +338,12 @@ def test_no_question_with_something_typed_or_for_an_argument(
 
 def test_the_engine_counts_and_withholds_the_names() -> None:
     engine = Engine(FakeSources(commands=NAMES))
-    assert engine.empty_name_count("", 0) == len(NAMES) + len(STATEMENT_KEYWORDS)
+    assert engine.empty_name_count("", 0) == len(NAMES) + KEYWORDS
     assert engine.empty_name_count("ls | ", 5) == len(NAMES)
     assert engine.empty_name_count("a", 1) is None
     assert engine.empty_name_count("ls ", 3) is None
     assert engine.complete("", 0, all_names=False).items == ()
-    assert len(engine.complete("", 0).items) == len(NAMES) + len(STATEMENT_KEYWORDS)
+    assert len(engine.complete("", 0).items) == len(NAMES) + KEYWORDS
     assert len(engine.complete("a", 1, all_names=False).items) > 0
 
 

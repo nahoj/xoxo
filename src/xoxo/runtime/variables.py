@@ -418,6 +418,15 @@ class Variables(MutableMapping[str, object]):
         self.flagged.add(name)
         return True
 
+    def export(self, name: str) -> None:
+        """`export NAME` where no local is ``name``: the global is flagged; a name
+        that only the environment has, a caller's export included, needs nothing."""
+        if not _private(name) and name in self.namespace:
+            self._keep(name)
+            self.flagged.add(name)
+        elif name not in self.store.env:
+            raise NameError(f"name {name!r} is not defined")
+
     def remove(self, name: str) -> bool:
         """`del` through the environment: an exported global is deleted and its flag
         dropped; then the caller removes the name from the store. Else False."""

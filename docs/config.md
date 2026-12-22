@@ -55,7 +55,7 @@ config.failglob = False   # the same as shopt -u failglob
 
 ### Style classes
 
-`config.style` overrides the default colors (ANSI color names, no backgrounds) of these classes: `u.command`, `u.command.unknown`, `u.word`, `u.string`, `u.escape`, `u.variable`, `u.operator`, `u.redirect`, `u.assign`, `p.keyword`, `p.builtin`, `p.number`, `p.string`, `p.operator`, `p.name`, `p.variable`, `sigil`, `form`, `pipe`, `comment` and `error`. A mode alone (`xoxo.u`, `xoxo.p`) tints all of its classes.
+`config.style` overrides the default colors (ANSI color names, no backgrounds) of these classes: `u.command`, `u.command.unknown`, `u.word`, `u.string`, `u.escape`, `u.variable`, `u.operator`, `u.redirect`, `u.assign`, `u.keyword`, `p.keyword`, `p.builtin`, `p.number`, `p.string`, `p.operator`, `p.name`, `p.variable`, `sigil`, `form`, `pipe`, `comment` and `error`. A mode alone (`xoxo.u`, `xoxo.p`) tints all of its classes.
 
 ```xoxo
 config.style = {"u.command": "bold ansiblue", "comment": "italic ansibrightblack"}

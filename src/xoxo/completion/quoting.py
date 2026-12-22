@@ -33,6 +33,7 @@ from xoxo.completion.contexts import (
     Context,
     EnvAssignVal,
     EnvVar,
+    ExportName,
     Nothing,
     Py,
     PyStrPath,
@@ -86,7 +87,7 @@ def insertion(cand: Candidate, ctx: Context) -> tuple[str, int]:
             return cand.name + "/", span.start
         case CaptureFlags(span=span):
             return cand.name, span.start
-        case Py(span=span):
+        case Py(span=span) | ExportName(span=span):
             return cand.name, span.start
         case PyStrPath(prefix, quote, span):
             return _python_string(cand, prefix, quote, span.start)

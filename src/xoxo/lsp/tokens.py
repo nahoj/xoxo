@@ -23,6 +23,7 @@ CLASSES: dict[str, tuple[str, tuple[str, ...]]] = {
     "u.command": ("function", ()),
     "p.builtin": ("function", ("defaultLibrary",)),
     "p.keyword": ("keyword", ()),
+    "u.keyword": ("keyword", ()),
     "sigil": ("keyword", ()),
     "form": ("macro", ()),
     "u.string": ("string", ()),

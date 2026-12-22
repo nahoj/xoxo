@@ -41,6 +41,7 @@ The rows are tried in this order:
 - `$ `: a U statement.
 - `@ `: a P statement.
 - `@name` (a decorator line, nothing after it) and `@.name` (the session object): P.
+- `export` or `local -x`, then a blank: [the statement](#export-and-local--x), P in its `export X = v` form, else U. `export = 1` and `export(x)` are an assignment and a call.
 - `WORD = …`, `WORD += …` and the other assignments: a P assignment. `match = …` and `type = …` are assignments.
 - A Python keyword (list below): P.
 - A first word containing an unquoted `(` other than in `$(` or `@(`, or starting with `![` or `$[`: P.
@@ -50,7 +51,7 @@ The rows are tried in this order:
 
 **Assignments.** A statement whose first whitespace-delimited word is followed by a standalone assignment operator (`=`, `+=`, `-=`, …) is a P assignment: `x = 5`, `$EDITOR = "vim"`, `d["k"] += 1`. Targets containing spaces (`a, b = …`, `x: int = …`) need `@ `.
 
-**Keywords.** The list is fixed by xoxo, not taken from the running interpreter, so that the meaning of a script does not change with the Python version: `False` `None` `True` `assert` `async` `await` `break` `case` `class` `continue` `def` `del` `elif` `else` `except` `finally` `for` `from` `global` `if` `import` `lambda` `match` `nonlocal` `not` `pass` `raise` `return` `try` `type` `while` `with` `yield`. `and`, `as`, `in`, `is` and `or` cannot start a Python statement: at the start of a statement they are command names. A command with one of these names is run with `$ `. Outside the start of a statement, Python keywords mean nothing in U.
+**Keywords.** The list is fixed by xoxo, not taken from the running interpreter, so that the meaning of a script does not change with the Python version: `False` `None` `True` `assert` `async` `await` `break` `case` `class` `continue` `def` `del` `elif` `else` `except` `finally` `for` `from` `global` `if` `import` `lambda` `match` `nonlocal` `not` `pass` `raise` `return` `try` `type` `while` `with` `yield`. `and`, `as`, `in`, `is` and `or` cannot start a Python statement: at the start of a statement they are command names. A command with one of these names is run with `$ `. Outside the start of a statement, Python keywords mean nothing in U. Two more words are soft keywords, names except where they start [a statement of their own](#export-and-local--x): `export` and `local`.
 
 ```xoxo
 ls -la                    # U: the default at top level
@@ -743,12 +744,11 @@ A command receives each variable as text:
 
 #### Exported locals
 
-In a function, `$x = v` (or `+=`, `for $x in …`, etc.), where `x` is a local of this function or of one around it, assigns it and **exports** it: until this call ends, the functions it calls see it, as `x` and as `$x`, and so do their commands. It stays the one variable: a later `x = w` changes what they see, and a `$x = w` of a callee changes the function's `x`.
+In a function, `$x = v` (or `+=`, `for $x in …`, etc.), where `x` is a local of this function or of one around it, assigns it and **exports** it, as do [`export` and `local -x`](#export-and-local--x): until this call ends, the functions it calls see it, as `x` and as `$x`, and so do their commands. It stays the one variable: a later `x = w` changes what they see, and a `$x = w` of a callee changes the function's `x`.
 
 ```xoxo
 def sorted_c():
-    LC_ALL = ""
-    $LC_ALL = "C"          # `sort`, `h` and h's commands get C until `sorted_c` returns
+    local -x LC_ALL = "C"  # `sort`, `h` and h's commands get C until `sorted_c` returns
     $ sort file
     h()
 def h():
@@ -767,7 +767,28 @@ Some names have no Python global. Assigning one acts at once:
 - **Shell variables**, `PATH`, `PWD`, `OLDPWD`, `CDPATH` and `HOME`, decide what the shell does.
 - **Process variables**, `LANG`, `TZ` and every `LC_…`, decide what the process does: setting one also sets `os.environ` and the locale or time zone of the C library. A locale that cannot be set is a warning, and the value stays. `NAME=v cmd` and `@.env.swap` are for commands only: the process does not change.
 
-At the top level, in a subshell's body and after `global`, `PATH = "/bin"` is `$PATH = "/bin"`, typed as Xonsh types it (`$PATH.append(…)` works), and `del PATH` unsets the variable. They are only assigned: binding one with `for`, `import`, `def`, `with`, etc. is a compile error. In a function such a name is a plain local, which commands do not see: assigning it there raises a `SyntaxWarning`, unless the function exports it (`$PATH = …`).
+At the top level, in a subshell's body and after `global`, `PATH = "/bin"` is `$PATH = "/bin"`, typed as Xonsh types it (`$PATH.append(…)` works), and `del PATH` unsets the variable. They are only assigned: binding one with `for`, `import`, `def`, `with`, etc. is a compile error. In a function such a name is a plain local, which commands do not see: assigning it there raises a `SyntaxWarning`, unless the function exports it (`local -x PATH = …`, `$PATH = …`).
+
+#### `export` and `local -x`
+
+bash's two statements, for those who prefer them to `$x = v`:
+
+```xoxo
+export EDITOR = "vim"           # `$EDITOR = "vim"`: Python after the `=`
+export PATH="$PATH:/opt/bin"    # no blank before the `=`: a word, as in bash
+export A B=1                    # several names and `NAME=word`
+def f():
+    local -x n = 3              # a local that commands see: an int for Python
+    local -x LANG               # declared now, exported whatever it is given later
+```
+
+- `export X = v` is `$X = v`, and `local -x X = v` assigns the local `X` and exports it ([Exported locals](#exported-locals)).
+- `export X=word` and `local -x X=word`: `word` is read and expanded as in [`NAME=word` alone](#nameword-alone); the value is a `str`.
+- `export X` exports what `X` names: a local (of this function or of one around it); a global, which commands receive from then on; or a name that only the environment has, which needs nothing. No such name is a `NameError`, a local that has no value yet included.
+- `local -x X` makes `X` a local of the function (or of the subshell's body) and exports it, assigned or not: commands see each value that it is given later; until then they have no `X`.
+- `local -x` at the top level, in a class body or for a name declared `global` or `nonlocal` is a compile error.
+- Each is a whole statement: `&&`, `||`, `|`, `&` or a redirection after it is not implemented, and after one of these `export` is a command name. `$ export` always is. In an alias they are refused.
+- Not in the language: `export -n X` (write `del $X`), the other options, `export` alone, and `local` without `-x`: an assignment already makes a local.
 
 #### `NAME=word` alone
 

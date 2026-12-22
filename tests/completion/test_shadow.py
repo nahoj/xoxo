@@ -12,6 +12,14 @@ AT = "from xoxo.runtime.at_session import AtSession\n__xoxo_s0__: AtSession\n"
 # (text with the cursor, source of the shadow, free names, env)
 ROWS: list[tuple[str, str, tuple[str, ...], tuple[tuple[str, str], ...]]] = [
     (f"@ f(x).{CURSOR}", "f(x).", ("f", "x"), ()),
+    (f"export x = f(a).sp{CURSOR}", "f(a).sp", ("f", "a"), ()),
+    (f"export x = $PATH.{CURSOR}", "__xoxo_s0__.", (), (("__xoxo_s0__", "PATH"),)),
+    (
+        f"local -x d = a |> f |> .sp{CURSOR}",
+        "__xoxo_v0__ = a\n__xoxo_v1__ = f(__xoxo_v0__)\nit = __xoxo_v1__\nit.sp",
+        ("a", "f"),
+        (),
+    ),
     (f'@ d["k"][0].up{CURSOR}', 'd["k"][0].up', ("d",), ()),
     (f'@ "a b".spl{CURSOR}', '"a b".spl', (), ()),
     (f"@ Path(p).parent.na{CURSOR}", "Path(p).parent.na", ("Path", "p"), ()),

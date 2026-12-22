@@ -45,6 +45,9 @@ from xoxo.compiler import abi
 from xoxo.compiler.posmap import PosMap
 from xoxo.syntax.nodes import (
     Assigns,
+    EnvAssign,
+    EnvRef,
+    Exports,
     Guard,
     Hole,
     Nest,
@@ -168,6 +171,13 @@ class _Writer:
         """``lines``: lines of their own can follow the placeholder."""
         if self.nested:
             match hole.node:
+                case EnvRef(name=name, how="export" | "local"):  # `X = v`, as typed
+                    self.posmap.copy(hole.span.end - len(name), name)
+                    self.parts.append(name)
+                    return
+                case Exports() as exports:
+                    self._exports(exports, lines=lines)
+                    return
                 case UList() as ulist if (found := lone_assigns(ulist)) is not None:
                     self._assigns(found, " = ", "; ", lines=lines)
                     return
@@ -220,6 +230,24 @@ class _Writer:
                 self.hole(Hole(value, item), lines=lines and last)
             else:
                 _emit(self.posmap, self.parts, '""', value)
+            end = item.span.end
+
+    def _exports(self, node: Exports, *, lines: bool) -> None:
+        """`export …` and `local -x …` as Python that binds or reads the names:
+        `X = ""`, or `X` alone."""
+        end = node.span.start
+        for index, item in enumerate(node.items):
+            if index:
+                _emit(self.posmap, self.parts, "; ", Span(end, item.span.start))
+            if item.value is None:
+                self.posmap.copy(item.span.start, item.name)
+                self.parts.append(item.name)
+            else:
+                assign = EnvAssign(item.span, item.name, item.value)
+                last = index == len(node.items) - 1
+                self._assigns(
+                    Assigns(item.span, (assign,)), " = ", "", lines=lines and last
+                )
             end = item.span.end
 
     def _line(self) -> str:

@@ -9,7 +9,11 @@ import keyword as _pykeyword
 import re
 from dataclasses import dataclass
 
-from xoxo.syntax.keywords import HEADER_KEYWORDS, STATEMENT_KEYWORDS
+from xoxo.syntax.keywords import (
+    HEADER_KEYWORDS,
+    SOFT_STATEMENT_KEYWORDS,
+    STATEMENT_KEYWORDS,
+)
 from xoxo.syntax.tokens import Mode, Tok
 
 _WHITESPACE = " \t\n"
@@ -25,6 +29,14 @@ _ASSIGNMENT = re.compile(_ASSIGNMENT_OPERATOR)
 _LATER_ASSIGNMENT = re.compile(rf"[ \t]{_ASSIGNMENT_OPERATOR}(?=[ \t]|$)", re.MULTILINE)
 _FIRST_WORD_ENDS = " \t\n;|&<>)"
 _PLAIN_WORD = re.compile(r"[^ \t\n;|&<>)'\"\\$@]*")
+# `export` or `local` with nothing glued to it but the end of the command.
+_DECLARE = re.compile(rf"(?:{'|'.join(sorted(SOFT_STATEMENT_KEYWORDS))})")
+_DECLARE_ENDS = "\n;|&<>)"
+_NAME = re.compile(r"[^\W\d]\w*")
+_BLANKS = re.compile(r"[ \t]*")
+_OPTION = re.compile(r"-[-A-Za-z][^ \t\n;|&<>)]*")
+# Words that make `export …` or `local …` a Python expression in a Python block.
+_PYTHON_OPERATOR_WORDS = frozenset({"and", "if", "in", "is", "not", "or"})
 
 ASSIGNMENT_HINT = "start the statement with `@ ` to write Python here"
 # `@` and a dotted name: a decorator, or the start of xonsh's decorator alias.
@@ -46,6 +58,21 @@ _ALIAS_HINTS = {
 _ALIAS_HINT_DEFAULT = _PIPE + "`cmd |> f`"
 
 
+# The error of a refused `export` or `local`: where it ends, message, hint.
+_Refused = tuple[int, str, str | None]
+
+
+@dataclass(frozen=True, slots=True)
+class Declaration:
+    """An `export` or `local -x` statement: its keyword is ``text[start:end]``.
+    ``refused`` is the error of a form that is not one."""
+
+    how: str  # "export" or "local"
+    start: int
+    end: int
+    refused: _Refused | None = None
+
+
 @dataclass(frozen=True, slots=True)
 class Start:
     """How a statement starts. ``sigil`` is the token of an explicit mode switch."""
@@ -59,6 +86,7 @@ class Start:
         None  # `@name text`: (start, end, name) of text
     )
     at_keyword: str = ""  # `@if …`: the hard keyword typed right after the `@`
+    declaration: Declaration | None = None
 
 
 def classify_statement(
@@ -90,7 +118,14 @@ def classify_statement(
                 word += 1
             keyword = _keyword(text, word, eof_is_eol) if word < len(text) else ""
             header = _header(text, word, keyword)
-            return Start(Mode.P, Tok.OPEN_P, pos + 1, header=header)
+            # `@ export X = v`: the Python form; `@ export X` stays Python's.
+            found = _declaration(text, word, Mode.P, eof_is_eol, closer)
+            declaration = None
+            if found and found[0] is Mode.P and not found[1].refused:
+                declaration = found[1]
+            return Start(
+                Mode.P, Tok.OPEN_P, pos + 1, header=header, declaration=declaration
+            )
         return Start(Mode.P, Tok.OPEN_P, pos + 1)
     if char == "@":
         # Rule 2: `@@`; `@@.name` is a decorator that starts with `@.`. Rule 3: a
@@ -113,6 +148,10 @@ def classify_statement(
     # Rule 6, its `![` and `!(` half: a form that makes a process object (`$[` too).
     if text.startswith(("![", "!(", "$["), pos):
         return Start(Mode.P)
+    # `export` and `local -x` (T59), before a blank and what they take.
+    if char in "el" and (found := _declaration(text, pos, default, eof_is_eol, closer)):
+        mode, declaration = found
+        return Start(mode, declaration=declaration)
     word_end = _first_word_end(text, pos)
     # Rule 4: assignment (OPEN-1).
     if _is_assignment(text, word_end, eof_is_eol):
@@ -131,6 +170,117 @@ def classify_statement(
     if mode is Mode.U and _has_call_paren(text, pos, word_end):
         mode = Mode.P
     return Start(mode, header=_header(text, pos, keyword))
+
+
+def _declaration(
+    text: str, pos: int, default: Mode, eof_is_eol: bool, closer: str
+) -> tuple[Mode, Declaration] | None:
+    """The `export` or `local -x` statement at ``pos``, and its mode: P in its `X = v`
+    form, else U. None for any other statement: `export = 1`, `export(x)`, `local`
+    alone, or a word that may still grow into one of those."""
+    found = _DECLARE.match(text, pos)
+    if found is None:
+        return None
+    how, after = found.group(), found.end()
+    ends = _DECLARE_ENDS + closer
+    if after < len(text) and text[after] not in " \t" + ends:
+        return None
+    i = _skip_blanks(text, after)
+    operator = _ASSIGNMENT.match(text, i)
+    if operator and text[operator.end() : operator.end() + 1] in ("", *_WHITESPACE):
+        return None  # rule 4: `export = 1`
+    if how == "local":
+        return _local(text, pos, i, default, eof_is_eol, ends)
+
+    def declared(
+        mode: Mode, refused: _Refused | None = None
+    ) -> tuple[Mode, Declaration]:
+        return mode, Declaration("export", pos, after, refused)
+
+    char = text[i : i + 1]
+    if not char or char == "#" or char in ends:
+        if not char and not eof_is_eol:
+            return None if i == after else declared(Mode.U)
+        return declared(Mode.U, (after, "`export` alone: not implemented yet", None))
+    if char == "(":
+        return None
+    if option := _OPTION.match(text, i):
+        if option.end() == len(text) and not eof_is_eol:
+            return declared(Mode.U)  # the option may grow
+        if option.group() == "-n":
+            name = _NAME.match(text, _skip_blanks(text, option.end()))
+            refused: _Refused = (
+                name.end() if name else option.end(),
+                "`export -n` is not in the language",
+                f"`del ${name.group() if name else 'X'}`",
+            )
+        else:
+            refused = (option.end(), "`export` options: not implemented yet", None)
+        return declared(Mode.U, refused)
+    name = _NAME.match(text, i)
+    if name is None:  # `export $x`: the parser says what it takes
+        return declared(Mode.U) if default is Mode.U or char in "'\"$" else None
+    if default is Mode.P and name.group() in _PYTHON_OPERATOR_WORDS:
+        return None
+    return declared(_declaration_mode(text, name.end(), eof_is_eol))
+
+
+def _local(
+    text: str, pos: int, i: int, default: Mode, eof_is_eol: bool, ends: str
+) -> tuple[Mode, Declaration] | None:
+    """``_declaration`` for `local`, whose next word is at ``i``: `local -x`, or the
+    error of a `local` that xoxo does not have."""
+    after = pos + len("local")
+
+    def declared(
+        mode: Mode, end: int, refused: _Refused | None = None
+    ) -> tuple[Mode, Declaration]:
+        return mode, Declaration("local", pos, end, refused)
+
+    if option := _OPTION.match(text, i):
+        if option.end() == len(text) and not eof_is_eol:
+            return None  # `local -x` may grow
+        if option.group() != "-x":
+            refused = (option.end(), "`local` options: not implemented yet", None)
+            return declared(Mode.U, after, refused)
+        end = option.end()
+        j = _skip_blanks(text, end)
+        char = text[j : j + 1]
+        if not char or char == "#" or char in ends:
+            if not char and not eof_is_eol:
+                return declared(Mode.U, end)
+            return declared(Mode.U, end, (end, "`local -x` needs a name", None))
+        name = _NAME.match(text, j)
+        mode = _declaration_mode(text, name.end(), eof_is_eol) if name else Mode.U
+        return declared(mode, end)
+    name = _NAME.match(text, i)
+    if name is None or i == after:
+        return None
+    if default is Mode.P and name.group() in _PYTHON_OPERATOR_WORDS:
+        return None
+    rest = text[name.end() : name.end() + 1]
+    if rest and rest not in " \t=" + ends:
+        return None
+    line = re.split(r"[\n;&|#]", text[i:], maxsplit=1)[0].strip()
+    cut = any(line.count(quote) % 2 for quote in "'\"")  # the split broke a string
+    hint = line if "=" in line and not cut else f"{name.group()} = …"
+    message = "an assignment already makes a local"
+    return declared(Mode.U, after, (name.end(), message, f"`{hint}`"))
+
+
+def _declaration_mode(text: str, name_end: int, eof_is_eol: bool) -> Mode:
+    """P when a blank then `=` follow the name that ends at ``name_end``: Python
+    after the `=`; else U words."""
+    i = _skip_blanks(text, name_end)
+    if i == name_end or not text.startswith("=", i) or text.startswith("==", i):
+        return Mode.U
+    return Mode.P if eof_is_eol or i + 1 < len(text) else Mode.U
+
+
+def _skip_blanks(text: str, pos: int) -> int:
+    found = _BLANKS.match(text, pos)
+    assert found is not None  # it may be empty
+    return found.end()
 
 
 def _session_name(text: str, pos: int) -> bool:

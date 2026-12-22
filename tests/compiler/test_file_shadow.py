@@ -83,6 +83,10 @@ ROWS = [
         call("__xh0__", RESULT) + bare("__xh1__", RESULT),
     ),
     ("$X = 'a'", "__xh0__ = 'a'", bare("__xh0__", "str")),
+    # `export X = v` is `X = v`, so that the name is typed (T59)
+    ("export x = 1; local -x y = 2", "x = 1; y = 2", ""),
+    ("export A=1 B; local -x C", 'A = ""; B; C', ""),
+    ("export x=$(ls)", "x = __xh0__((__xh1__))", call("__xh0__", "str") + bare("__xh1__", RESULT)),
     (
         'for f in g"*.md": print(f)',
         "for f in __xh0__: print(f)",

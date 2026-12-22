@@ -32,6 +32,7 @@ DEFAULT_STYLE: dict[str, str] = {
     "u.operator": "ansiblue",
     "u.redirect": "ansiblue",
     "u.assign": "ansicyan",
+    "u.keyword": "bold ansimagenta",  # `export X`, `local -x X`
     "p.keyword": "bold ansimagenta",
     "p.builtin": "ansicyan",
     "p.number": "ansimagenta",

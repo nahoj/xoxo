@@ -22,6 +22,12 @@ STATEMENT_KEYWORDS = frozenset(
     }
 )  # fmt: skip
 
+# Soft keywords: a statement only before a blank and what they take (`export X`,
+# `local -x X`, `syntax.starts`); `export = 1` and `export(x)` are Python's.
+SOFT_STATEMENT_KEYWORDS = frozenset({"export", "local"})
+# What completion offers for them: `local` alone is refused.
+SOFT_STATEMENT_STARTS = ("export", "local -x")
+
 # Statement-starting words whose first `:` at depth 0 ends a compound header.
 HEADER_KEYWORDS = frozenset(
     {

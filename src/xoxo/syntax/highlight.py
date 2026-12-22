@@ -86,6 +86,7 @@ _OPERATOR_CLASS = {
     Tok.ENV_ASSIGN: "u.assign",
     Tok.OPEN_U: "sigil",
     Tok.OPEN_P: "sigil",
+    Tok.EXPORT: "p.keyword",
     Tok.DECORATOR_AT: "sigil",
     Tok.FILE_DEFAULT_P: "sigil",
     Tok.SESSION: "p.name",
@@ -105,6 +106,7 @@ _OPERATOR_CLASS = {
 
 _SOFT_KEYWORDS = frozenset({"match", "case", "type"})
 _BUILTIN_VALUES = frozenset({"True", "False", "None"})
+_DECLARED = "\1"  # as `_PythonState.previous`: the next chunk is an exported name
 _BUILTINS = frozenset(dir(builtins))
 # What may follow a soft keyword that is really a name (`match = 3`, `match.x`).
 _NOT_AFTER_SOFT = frozenset(
@@ -116,7 +118,8 @@ class _List:
     """The state of one U list while the tokens are read."""
 
     __slots__ = (
-        "assigns", "body", "cmd_pos", "compound", "in_word", "redir", "word",
+        "assigns", "body", "cmd_pos", "compound", "declaring", "in_word", "redir",
+        "word",
     )  # fmt: skip
 
     def __init__(self, *, compound: bool = False, body: bool = False) -> None:
@@ -125,7 +128,8 @@ class _List:
         self.cmd_pos = True  # the next word is a command name
         self.in_word = False  # the previous token was part of a word
         self.redir = False  # the next word is a redirection target
-        self.word = "arg"  # the word being read: command, arg or target
+        self.word = "arg"  # the word being read: command, arg, name or target
+        self.declaring = False  # after `export` or `local -x`: words are names
         # The starts of the `NAME=` of the command whose name has not come.
         self.assigns: list[int] = []
 
@@ -141,6 +145,8 @@ def _python_class(token: Token, text: str, previous: str, soft: bool) -> str:
     """The class of a Python chunk: from its text, the one thing that is not a token
     kind (the scanner does not split keywords from names)."""
     word = text[token.start : token.end]
+    if previous == _DECLARED:  # `export X = v`
+        return "p.variable"
     if word in _BUILTIN_VALUES:
         return "p.builtin"
     if previous == ".":
@@ -274,6 +280,8 @@ def spans(
                 py = _PythonState(statement_start=py.statement_start)
             elif kind is Tok.DECORATOR_AT:
                 py = _PythonState()
+            elif kind is Tok.EXPORT:
+                py = _PythonState(previous=_DECLARED)
             elif token.mode is Mode.P:
                 py = _PythonState(previous="\0")  # not a name, not the start
         if cls is None or token.start == token.end:
@@ -370,6 +378,8 @@ def _word_part(top: _List, token: Token) -> str:
     cls = _WORD_CLASS[kind]
     if top.word == "command" and cls != "u.escape":
         return "u.command"
+    if top.word == "name" and kind is Tok.W_TEXT:
+        return "u.variable"
     return cls
 
 
@@ -382,7 +392,7 @@ def _next_word_kind(top: _List) -> str:
     if top.cmd_pos:
         top.cmd_pos = False
         return "command"
-    return "arg"
+    return "name" if top.declaring else "arg"
 
 
 def _after_operator(top: _List, kind: Tok) -> None:
@@ -390,7 +400,11 @@ def _after_operator(top: _List, kind: Tok) -> None:
     if kind in _COMMAND_NEXT:
         top.cmd_pos = True
         top.redir = False
+        top.declaring = False
         top.assigns.clear()
+    elif kind is Tok.EXPORT:
+        top.cmd_pos = False
+        top.declaring = True
     elif kind is Tok.REDIR:
         top.redir = True
     elif kind is Tok.TEST_OPEN:  # the words of `[[ … ]]` are operands, not commands

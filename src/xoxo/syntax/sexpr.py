@@ -86,8 +86,12 @@ def sexpr(node: object) -> str:
             return "(brace" + "".join(" " + _alternative(a) for a in alternatives) + ")"
         case n.GlobQual(text=text):
             return f"(qual {text})"
-        case n.EnvRef(name=name):
-            return f"${name}"
+        case n.EnvRef(name=name, how=how):
+            return f"${name}" if how == "env" else f"({how} {name})"
+        case n.Exports(how=how, items=items):
+            return f"({how}{_items(items)})"
+        case n.ExportItem(name=name, value=value):
+            return name if value is None else f"(set {name} {sexpr(value)})"
         case n.StatusRef():
             return "$?"
         case n.Status(in_dq=in_dq):

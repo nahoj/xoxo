@@ -109,6 +109,26 @@ EXPORTS = [
         "def f():\n    global x\n    O.env['x'] = 1",
     ),
     ("class C:\n    x = 1\n    $x = 2", "class C:\n    x = 1\n    O.env['x'] = 2"),
+    # `export` and `local -x` (T59)
+    ("export X = 1", "O.env['X'] = 1"),
+    ("export X=a", "O.env['X'] = 'a'"),
+    ("x = 1\nexport x y", "x = 1\nO.export_name('x')\nO.export_name('y')"),
+    ("def f():\n    export x", "def f():\n    O.export_name('x')"),
+    (
+        "def f(x):\n    export x",
+        "def f(x):\n    with O.exports():\n        x\n        O.export('x', lambda: x)",
+    ),
+    (
+        "def f():\n    local -x x = 1",
+        "def f():\n    with O.exports():\n        x = 1\n"
+        "        O.export('x', lambda: x)",
+    ),
+    (
+        "def f():\n    local -x x y=2",
+        "def f():\n    with O.exports():\n        O.export('x', lambda: x)\n"
+        "        if False:\n            x = None\n        y = '2'\n"
+        "        O.export('y', lambda: y)",
+    ),
 ]
 
 
@@ -126,7 +146,54 @@ BODIES = [
     ("def f(x):\n    $ {\n        $x = 1\n    } | a", "O.env['x'] = 1"),
     ("def f(x):\n    $ a && {\n        $x = 1\n    }", "O.exports(True)"),
     ("def f():\n    $ (\n        x = 1\n        $x = 2\n    )", "O.export('x'"),
+    ("def f(x):\n    $ ( export x )", "O.env['x'] = x"),
+    ("def f():\n    $ ( local -x x = 1 )", "O.export('x'"),
+    ("def f():\n    $ { local -x x = 1; }", "O.export('x'"),
+    # a shell name in a subshell is its environment's, whatever assigns it
+    ("def f():\n    $ ( PATH = 'a'; $PATH = 'b' )", "O.env['PATH'] = 'b'"),
+    ("def f():\n    $ ( local -x PATH=a )", "O.env['PATH'] = 'a'"),
 ]
+
+
+# The source, the line of the error, its message and its hint.
+NOT_LOCAL = "`local -x` is for the locals of a function"
+REFUSED = [
+    ("local -x x = 1", 1, NOT_LOCAL, "`export x …`"),
+    ("local -x x", 1, NOT_LOCAL, "`export x …`"),
+    ("$ { local -x x=1; }", 1, NOT_LOCAL, "`export x …`"),
+    ("class C:\n    local -x x", 2, NOT_LOCAL, "`export x …`"),
+    (
+        "def f():\n    global x\n    local -x x = 1",
+        3,
+        "`x` is declared `global` here: it is no local",
+        "`export x …`",
+    ),
+    (
+        "def f():\n    x = 1\n    def g():\n        nonlocal x\n        local -x x",
+        5,
+        "`x` is declared `nonlocal` here: it is no local",
+        "`export x …`",
+    ),
+    (
+        "class C:\n    x = 1\n    export x",
+        3,
+        "`export` of a class variable: not implemented yet",
+        None,
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("source", "line", "message", "hint"), REFUSED, ids=[r[0] for r in REFUSED]
+)
+def test_what_cannot_be_exported(
+    source: str, line: int, message: str, hint: str | None
+) -> None:
+    src = SourceFile("<t>", source)
+    error = check(src)
+    assert error is not None
+    assert (error.diagnostic.message, error.diagnostic.hint) == (message, hint)
+    assert src.line_col(error.diagnostic.span.start)[0] == line
 
 
 @pytest.mark.parametrize(("source", "found"), BODIES, ids=[r[0] for r in BODIES])
@@ -153,6 +220,8 @@ SUSPENDED = [
         "a generator",
         "yield",
     ),
+    ("def f(x):\n    export x\n    yield", 2, "a generator", "yield"),
+    ("async def f():\n    local -x x", 2, "an `async` function", "await"),
 ]
 
 

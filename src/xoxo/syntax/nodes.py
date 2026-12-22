@@ -57,6 +57,7 @@ class Hole:
         | UPipeRHS
         | GlobString
         | EnvAssign  # the value of an `Assigns` item, in a shadow (`prewrite`)
+        | Exports
     )
 
 
@@ -386,10 +387,30 @@ class GlobString:
 
 @dataclass(frozen=True, slots=True)
 class EnvRef:
-    """`$NAME` in P."""
+    """`$NAME` in P; with ``how``, the `export NAME` or `local -x NAME` before the `=`
+    of the Python form, which is then the target."""
 
     span: Span
     name: str
+    how: Literal["env", "export", "local"] = "env"
+
+
+@dataclass(frozen=True, slots=True)
+class ExportItem:
+    """`NAME` or `NAME=word` after `export` or `local -x`."""
+
+    span: Span
+    name: str
+    value: Word | None
+
+
+@dataclass(frozen=True, slots=True)
+class Exports:
+    """`export …` or `local -x …` in Unix text: a whole statement."""
+
+    span: Span
+    how: Literal["export", "local"]
+    items: tuple[ExportItem, ...]
 
 
 @dataclass(frozen=True, slots=True)

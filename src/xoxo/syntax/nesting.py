@@ -408,7 +408,7 @@ def plan(text: str, tokens: list[Token]) -> NestPlan:
     diagnostics: list[Diagnostic] = []
     for level in levels(tokens):
         own = [tokens[i] for i in level.indices]
-        if level.body and not any(t.kind is Tok.STMT_P for t in own):
+        if level.body and not any(t.kind in (Tok.STMT_P, Tok.EXPORT) for t in own):
             continue  # Unix lists only: no Python text to lay out
         base = level.base
         if base is None:  # every statement is on the opener's line

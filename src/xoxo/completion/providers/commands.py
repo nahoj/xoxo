@@ -4,7 +4,7 @@ from xoxo.completion.contexts import CmdName
 from xoxo.completion.rank import matches
 from xoxo.completion.results import Candidate, ProviderResult
 from xoxo.completion.sources import Sources
-from xoxo.syntax.keywords import STATEMENT_KEYWORDS
+from xoxo.syntax.keywords import SOFT_STATEMENT_STARTS, STATEMENT_KEYWORDS
 
 
 def provide(ctx: CmdName, sources: Sources) -> ProviderResult:
@@ -19,7 +19,7 @@ def provide(ctx: CmdName, sources: Sources) -> ProviderResult:
     if ctx.stmt_start:
         found += [
             Candidate(word, "keyword")
-            for word in STATEMENT_KEYWORDS
+            for word in (*STATEMENT_KEYWORDS, *SOFT_STATEMENT_STARTS)
             if matches(word, prefix)
         ]
     return ProviderResult(tuple(found))

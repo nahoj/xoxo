@@ -29,6 +29,7 @@ from xoxo.completion.contexts import (
     Context,
     EnvAssignVal,
     EnvVar,
+    ExportName,
     Nothing,
     Quote,
     Redir,
@@ -190,6 +191,11 @@ class _Reader:
             start = current.tokens[0].end
             word, prefix, span = self._typed(current.tokens[1:], start)
             return EnvAssignVal(name, word, prefix, self.quote, span)
+        if self.view.boundary is Tok.EXPORT:
+            word, prefix, span = self._typed(current.tokens, current.start)
+            if word.value is None:
+                return Nothing("not a variable name")
+            return ExportName(prefix, span)
         return self._argument(current)
 
     def _is_flag_word(self, words: list[WordView]) -> bool:
@@ -236,6 +242,8 @@ class _Reader:
         if self.view.redirect_pending:
             return Redir(Word("", ""), "", "", span)
         args = self.view.args
+        if self.view.boundary is Tok.EXPORT:
+            return ExportName("", span)
         if self.view.boundary is Tok.TEST_CLOSE and not args:
             return Nothing("only an operator or a redirection may follow `]]`")
         if not args and not self.view.glob:

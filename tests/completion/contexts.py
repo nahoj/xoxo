@@ -17,6 +17,7 @@ from xoxo.completion.contexts import (
     Context,
     EnvAssignVal,
     EnvVar,
+    ExportName,
     Expr,
     Module,
     Names,
@@ -111,6 +112,11 @@ def assign(
     return lambda c: EnvAssignVal(var, word, prefix, quote, _span(c, raw))
 
 
+def exported(prefix: str = "") -> Expected:
+    """A name after `export` or `local -x`."""
+    return lambda c: ExportName(prefix, _span(c, prefix))
+
+
 def env(prefix: str = "", *, braced: bool = False, in_dq: bool = False) -> Expected:
     return lambda c: EnvVar(prefix, braced, in_dq, _span(c, prefix))
 
@@ -132,8 +138,9 @@ def py(base: PyBase, prefix: str = "") -> Expected:
     return lambda c: Py(base, prefix, _span(c, prefix))
 
 
-def names(prefix: str = "") -> Expected:
-    return py(Names(), prefix)
+def names(prefix: str = "", *, start: bool = False) -> Expected:
+    """``start``: the name starts a statement."""
+    return py(Names(start), prefix)
 
 
 def attr(*chain: str, prefix: str = "") -> Expected:
@@ -174,6 +181,18 @@ def sub(raw: str) -> Word:
 # (study row, text, expected)
 U_TABLE: list[tuple[str, str, Expected]] = [
     ("1", f"{CURSOR}", name(start=True)),
+    # `export` and `local -x`: names, then `NAME=word`
+    ("-", f"export {CURSOR}", exported()),
+    ("-", f"export PA{CURSOR}", exported("PA")),
+    ("-", f"export A=1 B{CURSOR}", exported("B")),
+    ("-", f"local -x {CURSOR}", exported()),
+    ("-", f"( export {CURSOR}", exported()),
+    ("-", f"export X={CURSOR}", assign("X")),
+    ("-", f"export A X=/tm{CURSOR}", assign("X", "/tm")),
+    ("-", f"export X=$HO{CURSOR}", env("HO")),
+    ("-", f"export{CURSOR}", name("export", start=True)),
+    ("-", f"export a; ec{CURSOR}", name("ec", start=True)),
+    ("-", f"$ export {CURSOR}", arg("export", "")),
     ("2", f"im{CURSOR}", name("im", start=True)),
     ("3", f"if{CURSOR}", name("if", start=True)),
     ("4", f"fo{CURSOR}", name("fo", start=True)),
@@ -276,8 +295,8 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("-", f"x = $( for f in y: $ ec{CURSOR}", name("ec")),
     ("-", f"(\n  x = 1\n  ls {CURSOR}", arg("ls", "")),
     # after `@ ` or a header's colon, Python
-    ("-", f"( @ x = 1; y{CURSOR}", names("y")),
-    ("-", f"( for f in y: f{CURSOR}", names("f")),
+    ("-", f"( @ x = 1; y{CURSOR}", names("y", start=True)),
+    ("-", f"( for f in y: f{CURSOR}", names("f", start=True)),
     ("-", f"echo ${{ ma{CURSOR}", name("ma", start=True)),  # `${ L }`
     ("-", f'echo "${{ ls sr{CURSOR}', arg("ls", "sr", prefix="sr")),
     ("24", f"ls |{CURSOR}", name()),
@@ -360,6 +379,10 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("5", f"x = os.pa{CURSOR}", attr("os", prefix="pa")),
     ("5", f"x = os.path.jo{CURSOR}", attr("os", "path", prefix="jo")),
     ("5", f"x = os.{CURSOR}", attr("os")),
+    ("-", f"export X = {CURSOR}", names()),
+    ("-", f"local -x X = pa{CURSOR}", names("pa")),
+    ("-", f"def f():\n    loc{CURSOR}", names("loc", start=True)),
+    ("-", f"def f():\n    local -x X = os.{CURSOR}", attr("os")),
     ("5", f"x = pa{CURSOR}", names("pa")),
     ("7", f"@ os.pa{CURSOR}", attr("os", prefix="pa")),
     ("7", f"@@\nos.pa{CURSOR}", attr("os", prefix="pa")),
@@ -375,8 +398,8 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("32", f"ls |> f | gr{CURSOR}", names("gr")),
     ("34", f"print($(ls |> .sp{CURSOR}", typed(str, "sp")),
     ("35", f"n = $(git rev-list --count HEAD |> in{CURSOR}", names("in")),
-    ("37", f"if $ git diff --quiet: pr{CURSOR}", names("pr")),
-    ("39", f"for f in files: wc{CURSOR}", names("wc")),
+    ("37", f"if $ git diff --quiet: pr{CURSOR}", names("pr", start=True)),
+    ("39", f"for f in files: wc{CURSOR}", names("wc", start=True)),
     # in a body with Python statements
     ("5", f"( x = os.pa{CURSOR}", attr("os", prefix="pa")),
     ("5", f"{{\n    for p in ps:\n        p.na{CURSOR}", attr("p", prefix="na")),
@@ -393,9 +416,9 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("47", f"x = $?.r{CURSOR}", typed(Result, "r")),
     ("54", f"@ $?.pi{CURSOR}", typed(Result, "pi")),
     ("54", f"@ ![ls].re{CURSOR}", typed(Result, "re")),
-    ("53", f"@ x = 3; pr{CURSOR}", names("pr")),
+    ("53", f"@ x = 3; pr{CURSOR}", names("pr", start=True)),
     ("53", f"import os; os.getc{CURSOR}", attr("os", prefix="getc")),
-    ("41", f"print(x); pr{CURSOR}", names("pr")),
+    ("41", f"print(x); pr{CURSOR}", names("pr", start=True)),
     ("55", f"@my_deco{CURSOR}", names("my_deco")),
     ("56", f"import o{CURSOR}", module("", "o")),
     ("56", f"import os.pa{CURSOR}", module("os", "pa")),
@@ -525,15 +548,15 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("-", f"x = {CURSOR}", names()),
     ("-", f"x = f({CURSOR}", names()),
     ("-", f"x = a +{CURSOR}", names()),
-    ("-", f"if x:\n    {CURSOR}", names()),
+    ("-", f"if x:\n    {CURSOR}", names(start=True)),
     ("-", f"if x:\n    y = os.{CURSOR}", attr("os")),
-    ("-", f"if x: {CURSOR}", names()),
+    ("-", f"if x: {CURSOR}", names(start=True)),
     # after header colons (M9): the default after a colon is P
-    ("91", f"if a: for f in fs: {CURSOR}", names()),
-    ("91", f"if a: for f in fs: pri{CURSOR}", names("pri")),
-    ("91", f"else: for x in y: {CURSOR}", names()),
+    ("91", f"if a: for f in fs: {CURSOR}", names(start=True)),
+    ("91", f"if a: for f in fs: pri{CURSOR}", names("pri", start=True)),
+    ("91", f"else: for x in y: {CURSOR}", names(start=True)),
     # after a clause that follows a statement (T12.4)
-    ("102", f"if a: x() else: pri{CURSOR}", names("pri")),
+    ("102", f"if a: x() else: pri{CURSOR}", names("pri", start=True)),
     ("102", f"if a: x() else: $ gi{CURSOR}", name("gi")),
     ("102", f"try: x() except OSE{CURSOR}", names("OSE")),
     (

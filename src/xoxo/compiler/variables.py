@@ -22,7 +22,7 @@ from collections.abc import Iterator
 
 from xoxo.compiler import abi
 from xoxo.compiler.checks import span_of
-from xoxo.compiler.exports import export_locals, is_subshell
+from xoxo.compiler.exports import export_locals, in_environment, is_subshell
 from xoxo.compiler.lower_u import call
 from xoxo.compiler.scopes import Scope, Scopes, analyse
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
@@ -84,7 +84,7 @@ class _Locals(ast.NodeTransformer):
         scope = self._scopes.scope_of(node)
         if self._scopes.kind(scope, name) == "global":
             return None
-        return None if _in_environment(self._scopes, node, name) else name
+        return None if in_environment(self._scopes, node, name) else name
 
     def visit_Subscript(self, node: ast.Subscript) -> ast.expr:
         self.generic_visit(node)
@@ -101,16 +101,6 @@ class _Locals(ast.NodeTransformer):
             value = ast.copy_location(ast.Name(name, ast.Load()), node)
             node.elts = [kind, written, value, *default]
         return node
-
-
-def _in_environment(scopes: Scopes, node: ast.AST, name: str) -> bool:
-    """Whether ``name``, used by ``node``, is the environment's variable."""
-    if not is_shell_name(name):
-        return False
-    binder = scopes.binder(scopes.scope_of(node), name)
-    return binder.kind == "module" or (
-        is_subshell(binder) and name not in binder.parameters
-    )
 
 
 def _bindings(node: ast.AST) -> Iterator[tuple[ast.AST, str, str]]:
@@ -173,7 +163,7 @@ def _refuse_bindings(tree: ast.Module, scopes: Scopes, src: SourceFile) -> None:
         (shown, name, word)
         for node in ast.walk(tree)
         for shown, name, word in _bindings(node)
-        if _in_environment(scopes, shown, name)
+        if in_environment(scopes, shown, name)
     ]
     if not found:
         return
@@ -227,7 +217,7 @@ class _ShellNames(ast.NodeTransformer):
         self._scopes = scopes
 
     def visit_Name(self, node: ast.Name) -> ast.expr:
-        if not _in_environment(self._scopes, node, node.id):
+        if not in_environment(self._scopes, node, node.id):
             return node
         ops = ast.Name(abi.OPS, ast.Load())
         env = ast.Attribute(ops, abi.ENV, ast.Load())
@@ -238,7 +228,7 @@ class _ShellNames(ast.NodeTransformer):
         """The `:=` that the lowering made of `PATH=word` is a call of ``Ops.assign``
         where the name has no global."""
         name = node.target.id
-        if not hasattr(node, "xoxo_assign") or not _in_environment(
+        if not hasattr(node, "xoxo_assign") or not in_environment(
             self._scopes, node.target, name
         ):
             self.generic_visit(node)
@@ -261,7 +251,7 @@ class _ShellNames(ast.NodeTransformer):
             name
             for name in node.names
             if self._scopes.binder(scope, name).kind == "module"  # Python's error
-            or not _in_environment(self._scopes, node, name)
+            or not in_environment(self._scopes, node, name)
         ]
         return node if node.names else ast.copy_location(ast.Pass(), node)
 

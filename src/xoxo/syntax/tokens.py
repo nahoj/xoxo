@@ -46,6 +46,9 @@ class Tok(_Enum):
     DECORATOR_AT = auto()  # `@` directly followed by a name at statement start
     FILE_DEFAULT_P = auto()  # `@@` as first statement of a file
     SESSION = auto()  # the `@` of `@.name` where a Python operand starts
+    EXPORT = (
+        auto()
+    )  # `export` or `local -x` starting a statement; .value the first word
     # U operators
     PIPE = auto()
     PIPE_AMP = auto()
@@ -227,6 +230,7 @@ class UListFrame(Frame):
     brackets: list[tuple[str, int, bool]] = field(default_factory=list)
     after: Tok | None = None  # previous significant token
     after_python: bool = False  # the list follows Python code on its line (T17.1)
+    exporting: bool = False  # the words of `export` or `local -x`: `NAME=` in each
 
     @property
     def list_ctx(self) -> bool:

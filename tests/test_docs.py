@@ -219,13 +219,15 @@ def test_status_stays_short() -> None:
 
 
 def test_keywords_paragraph_is_the_statement_keywords() -> None:
-    from xoxo.syntax.keywords import STATEMENT_KEYWORDS
+    from xoxo.syntax.keywords import SOFT_STATEMENT_KEYWORDS, STATEMENT_KEYWORDS
 
     text = (ROOT / "docs/language/reference.md").read_text(encoding="utf-8")
     paragraph = next(p for p in text.splitlines() if p.startswith("**Keywords.**"))
     listed = paragraph.split("`False`", 1)[1].split("`yield`", 1)[0]
     words = {"False", "yield"} | set(re.findall(r"`(\w+)`", listed))
     assert words == STATEMENT_KEYWORDS
+    soft = paragraph.split("soft keywords", 1)[1]  # listed apart
+    assert set(re.findall(r"`(\w+)`", soft)) == SOFT_STATEMENT_KEYWORDS
 
 
 def test_site_builds(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

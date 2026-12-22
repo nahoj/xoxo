@@ -36,6 +36,8 @@ from xoxo.syntax.nodes import (
     Compound,
     CondOp,
     EnvAssign,
+    ExportItem,
+    Exports,
     GlobQual,
     GlobString,
     Hole,
@@ -150,6 +152,46 @@ class ULowering:
             found.append(self.at(assign, item.span))
         return found
 
+    def exports(self, node: Exports) -> list[ast.stmt]:
+        """`export …` and `local -x …` in U (``compiler.exports``): an item with a
+        value assigns `$NAME`, or `NAME` for `local -x`; one without is a marked read
+        of `$NAME`, after which `local -x` declares the local."""
+        self._refuse_in_alias(node.span)
+        found: list[ast.stmt] = []
+        for item in node.items:
+            if item.value is not None:
+                write = self.declared if node.how == "local" else self.env_item
+                target = write(item.name, ast.Store(), item.span)
+                assign = ast.Assign([target], self._value_text(item))
+                found.append(self.at(assign, item.span))
+                continue
+            marker = self.env_item(item.name, ast.Load(), item.span)
+            marker.xoxo_export = node.how  # type: ignore[attr-defined]
+            found.append(self.at(ast.Expr(marker), item.span))
+            if node.how == "local":  # `if False: NAME = None`: `NAME` is a local
+                name = self.at(ast.Name(item.name, ast.Store()), item.span)
+                name.xoxo_declaration = True  # type: ignore[attr-defined]
+                nothing = self.at(ast.Constant(None), item.span)
+                assign = self.at(ast.Assign([name], nothing), item.span)
+                never = self.at(ast.Constant(False), item.span)
+                found.append(self.at(ast.If(never, [assign], []), item.span))
+        return found
+
+    def env_item(self, name: str, context: ast.expr_context, span: Span) -> ast.expr:
+        """`$NAME` in a Load, Store or Del position."""
+        ops = self.at(ast.Name(abi.OPS, ast.Load()), span)
+        env = self.at(ast.Attribute(ops, abi.ENV, ast.Load()), span)
+        key = self.at(ast.Constant(name), span)
+        item = self.at(ast.Subscript(env, key, context), span)
+        item.xoxo_env = True  # type: ignore[attr-defined]  # `compiler.variables`
+        return item
+
+    def declared(self, name: str, context: ast.expr_context, span: Span) -> ast.Name:
+        """The target of `local -x NAME = …`."""
+        target = self.at(ast.Name(name, context), span)
+        target.xoxo_local = True  # type: ignore[attr-defined]  # `compiler.exports`
+        return target
+
     def _assigned(self, node: Assigns) -> ast.Call:
         """`A=1` as an operand of `&&` and `||`: `O.assigned((A := '1'))`, a
         success."""
@@ -170,8 +212,9 @@ class ULowering:
         span = Span(item.span.start, item.span.start + len(item.name))
         return self.at(ast.Name(item.name, ast.Store()), span)
 
-    def _value_text(self, item: EnvAssign) -> ast.expr:
+    def _value_text(self, item: EnvAssign | ExportItem) -> ast.expr:
         """The `str` that `NAME=word` alone assigns: the word as a prefix expands it."""
+        assert item.value is not None
         value = self._word(item.value, glob=False)
         if isinstance(value, ast.Constant):
             return value

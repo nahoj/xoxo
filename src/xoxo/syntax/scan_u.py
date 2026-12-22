@@ -229,6 +229,10 @@ def _bare(state: ScanState, frame: UListFrame, pos: int, boundary: bool) -> None
             _bad_closer(state, frame, pos)
             return
     text = source[pos:end]
+    if frame.exporting and boundary and (assign := _ENV_ASSIGN.match(text)):
+        _begin_word(frame)  # `export A=1 B=2`: each word may be a `NAME=word`
+        emit_u(state, frame, Tok.ENV_ASSIGN, pos, pos + assign.end(), assign[0][:-1])
+        return
     if command_word:
         if assign := _ENV_ASSIGN.match(text):
             _env_assign(state, frame, pos, pos + assign.end(), assign.group()[:-1])

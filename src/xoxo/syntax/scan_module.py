@@ -256,6 +256,7 @@ def _statement(state: ScanState, pos: int, start: Start) -> None:
         state.push(u_frame)
         _sigil(state, u_frame, start)
         _misplaced(state, pos, start)
+        _declare(state, u_frame, start)
     else:
         state.emit(Tok.STMT_P, pos, pos, Mode.P)
         p_frame = PRegionFrame(
@@ -283,6 +284,27 @@ def _statement(state: ScanState, pos: int, start: Start) -> None:
         elif start.alias is not None:
             begin, end, name = start.alias
             state.error(begin, end, ALIAS_MESSAGE, alias_hint(name))
+        else:
+            _declare(state, p_frame, start)
+
+
+def _declare(state: ScanState, frame: UListFrame | PRegionFrame, start: Start) -> None:
+    """The token of the `export` or `local -x` that starts the statement, or its
+    error."""
+    declaration = start.declaration
+    if declaration is None:
+        return
+    if declaration.refused is None:
+        state.emit(
+            Tok.EXPORT, declaration.start, declaration.end, start.mode, declaration.how
+        )
+    else:
+        end, message, hint = declaration.refused
+        state.error(declaration.start, end, message, hint)
+    frame.after = Tok.EXPORT
+    if isinstance(frame, UListFrame):
+        frame.exporting = True
+        frame.cmd_pos = False
 
 
 def _carries_over(state: ScanState, start: Start) -> bool:

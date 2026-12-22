@@ -99,7 +99,7 @@ $CARAPACE_BRIDGES = "fish"
 
 # Class name -> prompt_toolkit style, over the defaults (ANSI color names). Classes:
 # u.command u.command.unknown u.word u.string u.escape u.variable u.operator
-# u.redirect u.assign
+# u.redirect u.assign u.keyword
 # p.keyword p.builtin p.number p.string p.operator p.name p.variable
 # sigil form pipe comment error; a mode alone (`xoxo.u`, `xoxo.p`) tints all of its.
 # config.style = {"u.command": "bold ansiblue", "comment": "italic ansibrightblack"}

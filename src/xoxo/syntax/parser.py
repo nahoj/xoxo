@@ -26,6 +26,8 @@ from xoxo.syntax.nodes import (
     CondOp,
     EnvAssign,
     EnvRef,
+    ExportItem,
+    Exports,
     GlobQual,
     GlobString,
     Guard,
@@ -94,6 +96,10 @@ _WORD_START = frozenset(
         Tok.VAR_BRACED, Tok.VAR_DEFAULT, Tok.STATUS, Tok.SUBST_OPEN, Tok.PSUBST_OPEN,
         Tok.CSUBST_OPEN, Tok.PROC_OPEN, Tok.GLOB_QUAL,
     }
+)  # fmt: skip
+# What ends the words of `export` and `local -x`.
+_EXPORT_ENDS = frozenset(
+    {Tok.NEWLINE, Tok.SEMI, Tok.COMMENT, Tok.CLOSE, Tok.CAPTURE_FLAGS}
 )  # fmt: skip
 # After these, a `;` has no statement before it.
 _NO_STATEMENT = BODY_OPENERS | {
@@ -323,6 +329,9 @@ class _Parser:
                     glob = self._glob_string(token)
                     pieces.hole(Hole(glob.span, glob))
                     continue
+                case Tok.EXPORT:
+                    pieces.hole(self._export_target())
+                    continue
                 case Tok.VAR:
                     node: EnvRef | StatusRef = EnvRef(_span(token), str(token.value))
                     pieces.hole(Hole(_span(token), node))
@@ -463,6 +472,8 @@ class _Parser:
         (the comment, `;` and newline after it stay text)."""
         start = self._next()
         following = self._peek()
+        if following and following.kind is Tok.EXPORT:
+            return self._exports()
         opener = self._next() if following and following.kind is Tok.OPEN_U else start
         first = opener.start if opener.kind is Tok.OPEN_U else None
         ulist = self._list(opener, "stmt", first)
@@ -481,6 +492,67 @@ class _Parser:
                 self.src,
             )
         return Hole(ulist.span, ulist)
+
+    def _export_target(self) -> Hole:
+        """`export X` or `local -x X` before the `=` of the Python form: a hole in the
+        place of the target."""
+        start = self._next()
+        how = _how(start)
+        name = self._next()  # a `PY` chunk: the scanner saw a name, a blank and `=`
+        operator = self._peek()
+        assert operator is not None
+        self._exported_name(name, self._text(name))
+        span = Span(start.start, name.end)
+        return Hole(span, EnvRef(span, self._text(name), how))
+
+    def _exports(self) -> Hole:
+        """`export` or `local -x` and the names and `NAME=word` items after it, up to
+        the end of the statement."""
+        start = self._next()
+        how = _how(start)
+        keyword_text = self._text(start)
+        items: list[ExportItem] = []
+        while (token := self._peek()) is not None and token.kind not in _EXPORT_ENDS:
+            if token.kind is Tok.ENV_ASSIGN:
+                assign = self._env_assign()
+                self._exported_name(token, assign.name)
+                items.append(ExportItem(assign.span, assign.name, assign.value))
+                continue
+            following = (
+                self.tokens[self.i + 1] if self.i + 1 < len(self.tokens) else None
+            )
+            glued = (
+                following is not None
+                and following.kind in _WORD_START
+                and not following.space_before
+            )
+            text = self._text(token)
+            if token.kind is not Tok.W_TEXT or not text.isidentifier() or glued:
+                if token.kind in _WORD_START:
+                    raise self._fail(
+                        token, f"`{keyword_text}` takes `X`, `X=word` or `X = value`"
+                    )
+                raise self._fail(
+                    token, f"`{text}` after `{keyword_text}`: not implemented yet"
+                )
+            self.i += 1
+            self._exported_name(token, text)
+            items.append(ExportItem(_span(token), text, None))
+        if not items:
+            raise self._fail(start, f"`{keyword_text}` needs a name")
+        span = Span(start.start, items[-1].span.end)
+        return Hole(span, Exports(span, how, tuple(items)))
+
+    def _exported_name(self, token: Token, name: str) -> None:
+        """``name`` must be one that Python binds."""
+        if keyword.iskeyword(name):
+            raise self._fail(
+                token,
+                f"`{name}` is a Python keyword: it cannot be assigned",
+                f"`${name} = …` sets the environment variable",
+            )
+        if RESERVED_NAME.search(name):
+            raise self._fail(token, f"`{name}` is a name reserved by xoxo")
 
     def _background(self, ulist: UList, amp: Token) -> UList:
         """`p &`: the statement starts the pipeline in the background. Only one
@@ -1059,7 +1131,7 @@ class _Parser:
                 if not depth:
                     break
                 depth -= 1
-            elif token.kind is Tok.STMT_P and not depth:
+            elif token.kind in (Tok.STMT_P, Tok.EXPORT) and not depth:
                 return True
         return False
 
@@ -1163,6 +1235,10 @@ def _single_pipeline(ulist: UList) -> UPipeline | None:
 
 def _no_statement(body: Body) -> bool:
     return not body.lists and body.region is None
+
+
+def _how(token: Token) -> Literal["export", "local"]:
+    return "local" if token.value == "local" else "export"
 
 
 def _commands_only(pipeline: UPipeline | None) -> TypeGuard[UPipeline]:

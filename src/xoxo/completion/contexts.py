@@ -122,6 +122,15 @@ class EnvAssignVal:
 
 
 @dataclass(frozen=True, slots=True)
+class ExportName:
+    """A name after `export` or `local -x`: a variable of the session or of the
+    environment."""
+
+    prefix: str
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
 class EnvVar:
     """A variable name after `$` or `${`; ``span`` is the name only."""
 
@@ -154,7 +163,10 @@ class CaptureFlags:
 
 @dataclass(frozen=True, slots=True)
 class Names:
-    """Python names: the namespace, builtins, keywords."""
+    """Python names: the namespace, builtins, keywords; at a statement ``start`` also
+    `export` and `local -x`."""
+
+    start: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -242,6 +254,7 @@ Located = (
     | CmdArg
     | Redir
     | EnvAssignVal
+    | ExportName
     | EnvVar
     | User
     | CaptureFlags

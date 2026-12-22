@@ -183,6 +183,21 @@ def test_open_form_tokens() -> None:
 
 # --- list operators and `&` in Python text -----------------------------------------
 
+DECLARED = [
+    ("export A B=1", f"{S} EXPORT[export] W_TEXT[A] ENV_ASSIGN[B=] W_TEXT[1]"),
+    ("local -x X", f"{S} EXPORT[local -x] W_TEXT[X]"),
+    ("export X = [1]", f"{P} EXPORT[export] PY[X] PY[=] PY_OPEN[[] PY[1] PY_CLOSE[]]"),
+    ("local -x X = v", f"{P} EXPORT[local -x] PY[X] PY[=] PY[v]"),
+    ("export X; ls", f"{S} EXPORT[export] W_TEXT[X] SEMI[;] {S} W_TEXT[ls]"),
+    ("export X=1; ls", f"{S} EXPORT[export] ENV_ASSIGN[X=] W_TEXT[1] SEMI[;] {S} W_TEXT[ls]"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), DECLARED)
+def test_export_and_local_x(text: str, expected: str) -> None:
+    assert show(text) == expected
+
+
 LIST_OPERATORS = [
     # a stage of a U list ends at `&&` and `||`
     ("ls |> f && x", f"{S} W_TEXT[ls] VPIPE[|>] PY[f] AND_AND[&&] W_TEXT[x]"),

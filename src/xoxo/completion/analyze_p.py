@@ -41,6 +41,9 @@ from xoxo.syntax.tokens import (
 )
 
 _INFERENCE = NEEDS_INFERENCE
+# Where a Python statement may start: in these frames, first or after these tokens.
+_STATEMENT_FRAMES = frozenset({FrameKind.MODULE, FrameKind.BODY, FrameKind.P_REGION})
+_BEFORE_STATEMENT = frozenset({Tok.INDENT, Tok.NEWLINE, Tok.SEMI, Tok.HEADER_COLON})
 # The fixed type of each delimited form: what a value pipe or a `.` after it works on.
 _FORM_TYPES: dict[Tok, Typed] = {
     Tok.SUBST_OPEN: Typed(str),
@@ -125,7 +128,14 @@ class _Reader:
             return (
                 base if isinstance(base, Nothing) else Py(base, self.prefix, self.span)
             )
-        return Py(Names(), self.prefix, self.span)
+        return Py(Names(self._starts_statement()), self.prefix, self.span)
+
+    def _starts_statement(self) -> bool:
+        """Whether the name being typed is the first word of a Python statement."""
+        top = self.result.stack[-1]
+        if top.kind not in _STATEMENT_FRAMES:
+            return False
+        return not self.before or self.before[-1].kind in _BEFORE_STATEMENT
 
     # --- tokens -------------------------------------------------------------------
 

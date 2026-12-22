@@ -279,9 +279,9 @@ See [Differences From Bash and Zsh](language/differences_from_bash_and_zsh.md) f
 - `builtin` - `command NAME` runs NAME with no alias in the way, a builtin as itself.
 - `caller`, `enable`, `suspend`
 - `compgen`, `complete`, `compopt` - For completion in xoxo, see [interactive.md](interactive.md).
-- `declare`, `local`, `typeset` - Hint: write a variable as `a = 1`; `$NAME = …` for the environment.
+- `declare`, `typeset` - Hint: write a variable as `a = 1`; `$NAME = …` for the environment.
 - `eval`
-- `export` - Hint: `$NAME = "value"`, or `NAME=value cmd` for one command.
+- `export`, `local` - Not commands: `export X` and `local -x X` are statements ([reference](language/reference.md#export-and-local--x)); in an `&&` list or a pipeline they are not found.
 - `fc` - The history is prompt_toolkit's, or atuin's: see [interactive.md](interactive.md).
 - `function` - Hint: `def name(): $ cmd`.
 - `getopts` - In a script, `sys.argv` and `argparse`.

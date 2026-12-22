@@ -723,3 +723,75 @@ NESTED_MODES = [
 @pytest.mark.parametrize(("text", "expected"), NESTED_MODES)
 def test_the_mode_of_each_statement_of_a_nested_line(text: str, expected: str) -> None:
     assert marks(text, errors=True) == expected
+
+
+# --- `export` and `local -x` (T59) -------------------------------------------------
+
+DECLARATIONS = [
+    # P in the `X = v` form: a blank before the `=`
+    ("export X = 1", Mode.U, "STMT_P"),
+    ("export X =v", Mode.U, "STMT_P"),
+    ("local -x X = v", Mode.U, "STMT_P"),
+    ("@ export X = 1", Mode.U, "STMT_P OPEN_P"),
+    # else U words, whatever the default
+    ("export X=word", Mode.P, "STMT_U"),
+    ("export X", Mode.P, "STMT_U"),
+    ("local -x X", Mode.P, "STMT_U"),
+    ("local -x X=word", Mode.P, "STMT_U"),
+    ("export A B=1", Mode.P, "STMT_U"),
+    ("export X == 1", Mode.U, "STMT_U"),
+    ("if a: export X", Mode.U, "STMT_P STMT_U"),
+    ("( export X )", Mode.U, "STMT_U"),
+    # not the statement: soft keywords
+    ("export = 1", Mode.U, "STMT_P"),
+    ("export += 1", Mode.U, "STMT_P"),
+    ("local = 1", Mode.U, "STMT_P"),
+    ("export(x)", Mode.U, "STMT_P"),
+    ("local(x)", Mode.U, "STMT_P"),
+    ("export.x()", Mode.U, "STMT_P"),
+    ("exports x", Mode.P, "STMT_P"),
+    ("export_x y", Mode.U, "STMT_U"),
+    ("export if x else y", Mode.P, "STMT_P"),
+    ("local in x", Mode.P, "STMT_P"),
+    ("local", Mode.P, "STMT_P"),
+    ("local", Mode.U, "STMT_U"),
+    ("$ export X", Mode.U, "STMT_U OPEN_U"),
+    ("$ local x", Mode.U, "STMT_U OPEN_U"),
+    ("f && export X", Mode.U, "STMT_U"),
+    # refused
+    ("export", Mode.P, "STMT_U ERROR"),
+    ("export -n X", Mode.U, "STMT_U ERROR"),
+    ("local X = 1", Mode.U, "STMT_U ERROR"),
+]
+
+
+@pytest.mark.parametrize(("text", "default", "expected"), DECLARATIONS)
+def test_export_and_local_x(text: str, default: Mode, expected: str) -> None:
+    assert marks(text, default, errors=True) == expected
+
+
+REFUSED = [
+    ("export", "`export` alone: not implemented yet", None),
+    ("export # all", "`export` alone: not implemented yet", None),
+    ("export | grep X", "`export` alone: not implemented yet", None),
+    ("export -n X", "`export -n` is not in the language", "`del $X`"),
+    ("export -p", "`export` options: not implemented yet", None),
+    ("local -r x", "`local` options: not implemented yet", None),
+    ("local -x", "`local -x` needs a name", None),
+    ("local X = 1", "an assignment already makes a local", "`X = 1`"),
+    ("local X=1; ls", "an assignment already makes a local", "`X=1`"),
+    ("local X", "an assignment already makes a local", "`X = …`"),
+]
+
+
+@pytest.mark.parametrize(("text", "message", "hint"), REFUSED)
+def test_a_refused_export_or_local(text: str, message: str, hint: str | None) -> None:
+    (diagnostic, *_) = scanned(text).diagnostics
+    assert (diagnostic.message, diagnostic.hint) == (message, hint)
+
+
+@pytest.mark.parametrize("text", ["export", "local -x", "local -", "local x"])
+def test_a_prefix_may_still_grow(text: str) -> None:
+    """While it is typed, the word is a command name or its argument."""
+    result = scanned(text, stop=len(text))
+    assert not any(t.kind is Tok.EXPORT for t in result.tokens)

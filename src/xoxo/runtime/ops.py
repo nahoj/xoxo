@@ -103,6 +103,10 @@ class Ops:
             cell.cell_contents = self._session.backend.env_typed(name, value)
         variables.export(name, cell)
 
+    def export_name(self, name: str) -> None:
+        """`export NAME` where no local is ``name`` (``Variables.export``)."""
+        self._session.variables.export(name)
+
     # Whether a read of the global `name` is `read`'s. The function itself: a method
     # around it would cost a frame for each read under an export.
     hides = staticmethod(variables.hides)

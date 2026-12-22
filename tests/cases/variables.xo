@@ -1012,3 +1012,143 @@ def f():
     )
 f()
 #> sub!
+
+# `export` and `local -x` (T59)
+x = 1
+n=1
+export x
+printenv x
+printenv n || echo none
+#> 1
+#> none
+
+def sorted_c():
+    local -x LC_ALL = "C"
+    $ printf 'b\na\n' | sort
+    h()
+def h():
+    $ echo $LC_ALL
+sorted_c()
+printenv LC_ALL || echo none
+#> a
+#> b
+#> C
+#> none
+
+export A=1 B=$(echo 2)
+printenv A B
+#> 1
+#> 2
+
+export PATH="$PATH:/x"
+@ print($PATH[-1])
+#> /x
+
+# a blank before the `=`: Python after it; none: a word
+export X = 1 + 1; @ print($X)
+export Y=1+1; printenv Y
+#> 2
+#> 1+1
+
+export E F="a b"; printenv E F
+#? 1
+
+x = "global"
+def f(x): export x; $ printenv x
+f("parameter")
+printenv x || echo none
+#> parameter
+#> none
+
+# a global is flagged; a name that only the environment has needs nothing
+x = 1
+def f():
+    export x
+    $ printenv x
+f()
+x = 2
+printenv x
+export HOME PATH
+#> 1
+#> 2
+
+# declared, then exported whatever it is given
+def f():
+    local -x x
+    $ printenv x || echo unset
+    x = 1
+    $ printenv x
+    x = 2
+    $ { local -x y=3; }
+    $ printenv x y
+f()
+printenv x y || echo none
+#> unset
+#> 1
+#> 2
+#> 3
+#> none
+
+# in a subshell, the export is the subshell's
+x = 1
+( export x; printenv x )
+( local -x y=2; printenv y )
+( export z=3 )
+printenv x || echo none
+printenv y || echo none
+printenv z || echo none
+#> 1
+#> 2
+#> none
+#> none
+#> none
+
+def f():
+    x = 1
+    $ ( export x; printenv x )
+    $ printenv x || echo none
+f()
+#> 1
+#> none
+
+# `$ export` is the command; `export = 1` and `export(x)` are Python
+export = 1
+def local(x): print(x)
+local(export)
+$ export X || echo $?
+#> 1
+#> 127
+
+# nothing to export
+export nothing
+#? 1
+
+def f():
+    export x
+    x = 1
+f()
+#? 1
+
+# errors
+local x = 1
+#? 1
+
+export -n x
+#? 1
+
+export -p
+#? 1
+
+export
+#? 1
+
+local -x x = 1
+#? 1
+
+local -x x
+#? 1
+
+def f():
+    local -x x
+    yield
+#? 1
