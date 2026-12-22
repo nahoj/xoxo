@@ -11,9 +11,12 @@ commands, with the checks that the failure rules ask for. For example:
 A word without expansion is a constant; any other is a call of ``__xoxo__.word`` on its
 parts, which gives a list of words.
 
+`NAME=word` with no command (``Assigns``) is Python's `NAME = …`; as an operand, a
+`:=` in a call of ``__xoxo__.assigned``.
+
 A subshell, a group or a form runs the thunks of its body: a lambda per list; for a
-body with Python statements, or a `:=`, one lambda that holds statements, which
-``bodies`` turns into a function.
+body with Python statements, an assignment or a `:=`, one lambda that holds
+statements, which ``bodies`` turns into a function.
 """
 
 import ast
@@ -26,6 +29,7 @@ from xoxo.compiler.checks import check_function_side, has_walrus
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.nodes import (
     STDOUT,
+    Assigns,
     Body,
     Brace,
     Capture,
@@ -51,6 +55,7 @@ from xoxo.syntax.nodes import (
     Var,
     Word,
     WordPart,
+    lone_assigns,
 )
 from xoxo.syntax.source import SourceFile, Span
 
@@ -135,6 +140,44 @@ class ULowering:
             folded = self.at(folded, ulist.span)
         return folded
 
+    def assignments(self, node: Assigns) -> list[ast.stmt]:
+        """`A=1 B=$A` as a statement: `A = '1'`, then `B = …`, each bound as Python
+        binds it here. It runs no command: `$?` stays."""
+        self._refuse_in_alias(node.span)
+        found: list[ast.stmt] = []
+        for item in node.items:
+            assign = ast.Assign([self._target(item)], self._value_text(item))
+            found.append(self.at(assign, item.span))
+        return found
+
+    def _assigned(self, node: Assigns) -> ast.Call:
+        """`A=1` as an operand of `&&` and `||`: `O.assigned((A := '1'))`, a
+        success."""
+        self._refuse_in_alias(node.span)
+        values: list[ast.expr] = []
+        for item in node.items:
+            value = ast.NamedExpr(self._target(item), self._value_text(item))
+            value.xoxo_assign = True  # type: ignore[attr-defined]  # `variables`
+            values.append(self.at(value, item.span))
+        return self.at(call(abi.ASSIGNED, values, []), node.span)
+
+    def _refuse_in_alias(self, span: Span) -> None:
+        if self._alias:
+            diagnostic = Diagnostic(span, "an alias is commands, not Python")
+            raise XoxoSyntaxError(diagnostic, self.src)
+
+    def _target(self, item: EnvAssign) -> ast.Name:
+        span = Span(item.span.start, item.span.start + len(item.name))
+        return self.at(ast.Name(item.name, ast.Store()), span)
+
+    def _value_text(self, item: EnvAssign) -> ast.expr:
+        """The `str` that `NAME=word` alone assigns: the word as a prefix expands it."""
+        value = self._word(item.value, glob=False)
+        if isinstance(value, ast.Constant):
+            return value
+        args: list[ast.expr] = [ast.Constant(item.name), value]
+        return self.at(call(abi.ONE_WORD, args, []), item.value.span)
+
     def capture(self, node: Capture) -> ast.Call:
         """`$(A; B)` as `O.capture(lambda: A, lambda: B)`, `${ A }` with
         `subshell=False`; no `await` or `yield` in the lists."""
@@ -205,13 +248,12 @@ class ULowering:
         value: bool = False,
     ) -> list[ast.expr]:
         """One lambda per list of ``body``, which may not use `await` or `yield`; one
-        lambda for all when it holds Python statements or a `:=`. The last list is
-        checked as ``checked`` says, the others as ``leading`` (``checked`` when
-        None): a form that holds a value checks them, whatever it is used for; a
-        subshell or a group does as the statement that holds it does, so a tested
-        `(false; x) || y`
-        goes on, as in bash. A ``value`` form must not end in a list that ends in
-        Python."""
+        lambda for all when it holds Python statements, an assignment or a `:=`. The
+        last list is checked as ``checked`` says, the others as ``leading``
+        (``checked`` when None): a form that holds a value checks them, whatever it is
+        used for; a subshell or a group does as the statement that holds it does, so a
+        tested `(false; x) || y` goes on, as in bash. A ``value`` form must not end in
+        a list that ends in Python."""
         leading = checked if leading is None else leading
         if body.region is not None:
             if self._alias:
@@ -225,13 +267,24 @@ class ULowering:
                 raise XoxoSyntaxError(Diagnostic(last.span, message), self.src)
             return [self._nested(statements, what, scope, body.span)]
         last_index = len(body.lists) - 1
-        values = [
-            self.ulist(ulist, checked=checked if index == last_index else leading)
-            for index, ulist in enumerate(body.lists)
-        ]
-        if not self._alias and any(has_walrus(v) for v in values):
-            statements = [ast.copy_location(ast.Expr(v), v) for v in values]
-            statements[-1].xoxo_value = True  # type: ignore[attr-defined]
+        values: list[ast.expr] = []
+        statements = []  # of the whole body, when one lambda holds them
+        binds = False
+        for index, ulist in enumerate(body.lists):
+            if (assigns := lone_assigns(ulist)) is not None:
+                statements += self.assignments(assigns)
+                binds = True
+                continue
+            expression = self.ulist(
+                ulist, checked=checked if index == last_index else leading
+            )
+            values.append(expression)
+            statement = ast.copy_location(ast.Expr(expression), expression)
+            if index == last_index:
+                statement.xoxo_value = True  # type: ignore[attr-defined]
+            statements.append(statement)
+            binds = binds or has_walrus(expression)
+        if binds and not self._alias:  # in an alias, `check_function_side` says no
             return [self._nested(statements, what, scope, body.span)]
         thunks: list[ast.expr] = []
         for ulist, expression in zip(body.lists, values, strict=True):
@@ -370,7 +423,9 @@ class ULowering:
         capture: str = "",
         stdin: ast.expr | None = None,
     ) -> ast.Call:
-        if isinstance(node := pipeline.elements[0], Compound) and not pipeline.joins:
+        if isinstance(node := pipeline.elements[0], Assigns):
+            return self._assigned(node)
+        if isinstance(node, Compound) and not pipeline.joins:
             return self._compound(
                 node, checked=checked, capture=capture, stdin=stdin, bang=pipeline.bang
             )
@@ -436,7 +491,9 @@ class ULowering:
         thunks = self._thunks(body, "an alias", "block", checked=True)
         return call(abi.BLOCK, thunks, [])
 
-    def _cmd(self, command: UCommand | Compound | UTest, *, checked: bool) -> ast.Call:
+    def _cmd(
+        self, command: UCommand | Compound | UTest | Assigns, *, checked: bool
+    ) -> ast.Call:
         if isinstance(command, UTest):
             return self._test(command)
         if isinstance(command, Compound):

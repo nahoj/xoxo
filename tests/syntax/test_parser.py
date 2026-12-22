@@ -50,6 +50,12 @@ PARSE_TABLE = [
     ("a\n\n  \nb\n", f'(module {ls("a")} "\\n\\n  \\n" {ls("b")} "\\n")'),
     ("ls # list", f'(module {ls("ls")} " # list")'),
     ("# c\nls", f'(module "# c\\n" {ls("ls")})'),
+    # `NAME=value` with no command (decision 209)
+    ("x=3", "(module (ulist (pipe (assigns (set x 3)))))"),
+    ("A=1 B=$A", "(module (ulist (pipe (assigns (set A 1) (set B (word $A))))))"),
+    ("a && x= || b",
+     "(module (ulist (or (and (pipe (cmd a)) (pipe (assigns (set x (word)))))"
+     " (pipe (cmd b)))))"),
     ("a # x\n# y\nb", f'(module {ls("a")} " # x\\n# y\\n" {ls("b")})'),
     ("  \n\t\nls | wc", '(module "  \\n\\t\\n" (ulist (pipe (cmd ls) (cmd wc))))'),
 ]  # fmt: skip
@@ -222,7 +228,7 @@ ERRORS = [
     ("cat <<< a(N)", "a `<<<` string is not globbed", (9, 12)),
     ("$ *(.)", "a glob cannot be a command name", (2, 3)),
     # the earliest error in the text, though the other is found first
-    ("FOO=$(x $)", "`NAME=value` alone does nothing", (0, 10)),
+    ("FOO=$(x $) | a", "`NAME=value` alone has no effect here", (0, 10)),
 ]
 
 
@@ -1400,3 +1406,35 @@ def test_errors_in_a_body(text: str, message: str, span: tuple[int, int]) -> Non
         parse(SourceFile("t", text))
     diagnostic = caught.value.diagnostic
     assert (diagnostic.message, diagnostic.span) == (message, Span(*span))
+
+
+# A `(` in the first word, or blanks around the `=`: Python's (decision 209).
+PYTHON_ASSIGNMENTS = ["x = 3", "x=int(3)", "x=(1, 2)", "@ x=3"]
+
+
+@pytest.mark.parametrize("text", PYTHON_ASSIGNMENTS)
+def test_a_python_assignment_is_no_assigns(text: str) -> None:
+    assert "assigns" not in p(text)
+
+
+def test_a_word_with_plus_equals_is_a_command() -> None:
+    assert p("x+=3") == f"(module {ls('x+=3')})"
+
+
+KEYWORD_ASSIGNMENTS = [
+    ("def=3", "def", (0, 5)),
+    ("true && None=1", "None", (8, 14)),
+    ("A=1 class=2", "class", (4, 11)),
+]
+
+
+@pytest.mark.parametrize(("text", "name", "span"), KEYWORD_ASSIGNMENTS)
+def test_a_keyword_cannot_be_assigned(
+    text: str, name: str, span: tuple[int, int]
+) -> None:
+    with pytest.raises(XoxoSyntaxError) as info:
+        parse(SourceFile("t", text))
+    diagnostic = info.value.diagnostic
+    assert diagnostic.message == f"`{name}` is a Python keyword: it cannot be assigned"
+    assert diagnostic.hint == f"`${name} = …` sets the environment variable"
+    assert diagnostic.span == Span(*span)

@@ -9,6 +9,7 @@ import re
 from xoxo.syntax.scan_state import AFTER_AMPERSAND, VALUE_PIPES, ScanState
 from xoxo.syntax.scan_u import (
     emit_u,
+    end_assigns,
     ends_header,
     process_substitution,
     word_boundary,
@@ -32,7 +33,6 @@ _ANY_REDIRECT = ("&>>", "&>", "<<<", "<", ">&2", ">>", ">")
 
 # Previous tokens after which a newline continues the list (language reference, Lines).
 _CONTINUES_LINE = frozenset({Tok.PIPE, Tok.PIPE_AMP, Tok.AND_AND, Tok.OR_OR, Tok.UPIPE})
-_ENV_ONLY_HINT = "use `$NAME = …` to set an environment variable"
 # xonsh's named redirections: `e> f`, `o>>f`, `err>out`, `a>&o`.
 _STREAM_NAMES = {
     "e": "err", "err": "err", "o": "out", "out": "out", "a": "all", "all": "all",
@@ -102,10 +102,17 @@ def finish_u(state: ScanState) -> None:
 # --- ends of commands and lists ----------------------------------------------------
 
 
-def ends_command(state: ScanState, frame: UListFrame, *, at_end: bool = False) -> None:
-    """A command ends: a pending redirection has no target; `NAME=v` alone is bad; a
-    `[` or `{` still open is an error at its opener. At the end of the text the open
-    brackets stay: the input may go on (the parser reports them)."""
+def ends_command(
+    state: ScanState,
+    frame: UListFrame,
+    *,
+    at_end: bool = False,
+    effectless: bool = False,
+) -> None:
+    """A command ends: a pending redirection has no target; `NAME=v` alone is checked
+    (``end_assigns``; ``effectless``: what ends it pipes or backgrounds it); a `[` or
+    `{` still open is an error at its opener. At the end of the text the open brackets
+    stay: the input may go on (the parser reports them)."""
     if frame.brackets and not at_end:
         for char, start, command_word in frame.brackets:
             hint = (
@@ -119,13 +126,14 @@ def ends_command(state: ScanState, frame: UListFrame, *, at_end: bool = False) -
         frame.redir_pending = False
         _untargeted_redirect(state)
     if frame.assigns:
-        frame.assigns = False
-        state.error_at(
-            frame.assign_start,
-            state.tokens[-1].end,
-            "`NAME=value` alone does nothing",
-            _ENV_ONLY_HINT,
-        )
+        end_assigns(state, frame, effectless=effectless)
+
+
+def _next_operand(frame: UListFrame) -> None:
+    """After `&&`, `||`, `;` or a newline: a command that nothing before it pipes or
+    negates."""
+    frame.cmd_pos = True
+    frame.effectless = False
 
 
 def _untargeted_redirect(state: ScanState) -> None:
@@ -150,14 +158,14 @@ def _newline(state: ScanState, frame: UListFrame, pos: int) -> None:
     else:
         ends_command(state, frame)
         state.emit(Tok.SEMI, pos, pos + 1, Mode.U)  # a newline is a `;` here (G1)
-        frame.cmd_pos = True
+        _next_operand(frame)
         frame.after = Tok.SEMI
 
 
 def _semicolon(state: ScanState, frame: UListFrame, pos: int) -> None:
     if frame.delimited:
         emit_u(state, frame, Tok.SEMI, pos, pos + 1)
-        frame.cmd_pos = True
+        _next_operand(frame)
     else:
         state.pop()
 
@@ -224,9 +232,10 @@ def _flags_word(
 
 
 def _pipe(state: ScanState, frame: UListFrame, pos: int, kind: Tok, width: int) -> None:
-    ends_command(state, frame)
+    ends_command(state, frame, effectless=True)
     emit_u(state, frame, kind, pos, pos + width)
     frame.cmd_pos = True
+    frame.effectless = True
 
 
 def _list_operator(
@@ -238,12 +247,12 @@ def _list_operator(
         state.pop()
         return
     emit_u(state, frame, kind, pos, pos + width)
-    frame.cmd_pos = True
+    _next_operand(frame)
 
 
 def _value_pipe(state: ScanState, frame: UListFrame, pos: int, operator: str) -> None:
     """`|>`, `<|` (a Python stage follows) and `|$ ` (a pipeline follows)."""
-    ends_command(state, frame)
+    ends_command(state, frame, effectless=True)
     if frame.pipeline_only:
         state.pop()  # value pipes are left associative: the pipeline ends here
         return
@@ -294,7 +303,7 @@ def _ampersand(state: ScanState, frame: UListFrame, pos: int) -> None:
                 "`2>&1` is written without spaces",
             )
         bad = inside_form and text_follows
-        ends_command(state, frame)
+        ends_command(state, frame, effectless=True)
         if bad:
             state.error(pos, pos + 1, "`&` must end the command", "`&&` joins commands")
         elif frame.delimited:
@@ -366,6 +375,7 @@ def _redirect_op(state: ScanState, frame: UListFrame, pos: int, op: str) -> None
         _untargeted_redirect(state)
         frame.redir_pending = False
     emit_u(state, frame, Tok.REDIR, pos, pos + len(op), op)
+    frame.effectless = True
     if not op.endswith(("&1", "&2")):  # `2>&1`, `1>&2`, `>&2` have no target
         frame.redir_pending = True
 

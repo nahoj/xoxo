@@ -562,3 +562,148 @@ $ ( LANG = "POSIX" )
 @ import os
 @ print(os.environ["LANG"])
 #> C
+
+# `NAME=word` alone assigns a string (decision 209)
+x=3
+@ print(repr(x))
+echo $x
+printenv x
+#> '3'
+#> 3
+#? 1
+
+# in Python text it is Python's
+@ x=3
+@ print(repr(x))
+#> 3
+
+# from left to right
+A=1 B=$A
+echo $A $B
+#> 1 1
+
+# the word of a prefix: substitutions, quotes, `~`, no globbing, no splitting
+x=$(echo a b)
+@ print(repr(x))
+x="a b" y=~/a z=*
+@ import os
+@ print(x, y == os.environ["HOME"] + "/a", z)
+x=@(3) e=""
+x=$e
+@ print(repr(x))
+#> 'a b'
+#> a b True *
+#> ''
+
+x=@([1, 2])
+#? 1
+
+# an operand of `&&` and `||` is true, even for ""
+x= && echo ok
+@ print(repr(x))
+u=""
+[[ -n $u ]] || u=d
+echo $u
+#> ok
+#> ''
+#> d
+
+# `$?` stays
+! true
+x=1
+echo $?
+false || x=2
+echo $?
+#> 1
+#> 0
+
+# bind on write, and shell variables
+EDITOR=vim
+printenv EDITOR
+true && EDITOR=ed
+printenv EDITOR
+#> vim
+#> ed
+
+PATH=/nowhere
+ls
+#? 127
+
+true && PATH=/nowhere
+ls
+#? 127
+
+# a subshell's, a group's and a function's
+x=1
+( x=3; echo $x )
+echo $x
+echo $(x=4; echo $x) $x
+{ x=5; }
+echo $x
+true && { x=6; }
+echo $x
+y = ${ x=7 }
+echo $x
+( true && x=8; echo $x )
+echo $x
+#> 3
+#> 1
+#> 4 1
+#> 5
+#> 6
+#> 7
+#> 8
+#> 7
+
+x=1
+def f():
+    $ x=3
+    $ true && x=${x}4
+    $ echo $x
+f()
+echo $x
+#> 34
+#> 1
+
+# as `NAME = v` there: a shell name is a plain local in a function
+def f():
+    $ true && PATH=/nowhere
+    @ print(PATH)
+f()
+ls /dev/null
+#> /nowhere
+#> /dev/null
+
+# errors
+x==3
+#? 1
+
+x=1 &
+#? 1
+
+def=1
+#? 1
+
+alias a='x=1'
+#? 1
+
+alias a='true && x=1'
+#? 1
+
+A=1 B=$A
+#=
+A = '1'
+B = O.one_word('B', O.word(('env', 'A'), glob=False))
+
+a && x=1 y=$x
+#? 127
+#=
+O.run([O.cmd(['a'])]) and O.check(O.assigned(x := '1',
+    y := O.one_word('y', O.word(('env', 'x'), glob=False))))
+
+( x=1 )
+#=
+def __xoxo_b0__():
+    x = '1'
+    return O.reset()
+O.check(O.subshell(__xoxo_b0__))

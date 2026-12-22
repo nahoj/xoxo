@@ -690,9 +690,9 @@ unlearn = true
 domain = "env"
 topic = "`NAME=value` alone"
 xonsh = "–"
-xoxo = "error: write `$NAME = \"value\"`"
-reasons = ["robustness"]
-decisions = []
+xoxo = "assigns the string, as `NAME = v` would there (`x=3` gives `\"3\"`); with a pipe, `&` or a redirection it is an error"
+reasons = ["bash"]
+decisions = [209]
 status = "mvp"
 
 [[row]]

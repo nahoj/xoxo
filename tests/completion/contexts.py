@@ -251,6 +251,13 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("21", f"FOO=ba{CURSOR}", assign("FOO", "ba")),
     ("21", f'FOO="a b{CURSOR}', assign("FOO", "a b", '"')),
     ("22", f"FOO=bar gi{CURSOR}", name("gi")),
+    # `NAME=value` with no command (decision 209): its value is a prefix's
+    ("-", f"x=1 y={CURSOR}", assign("y")),
+    ("-", f"a || x=fo{CURSOR}", assign("x", "fo")),
+    ("-", f"x={CURSOR} && a", assign("x")),
+    ("-", f"( x=fo{CURSOR}", assign("x", "fo")),
+    ("-", f"x=1 && gr{CURSOR}", name("gr")),
+    ("-", f"x=1; {CURSOR}", name(start=True)),
     ("22", f"A=1 B=2 {CURSOR}", name()),
     ("23", f"sudo gi{CURSOR}", arg("sudo", "gi", prefix="gi")),
     ("23", f"time {CURSOR}", arg("time", "")),

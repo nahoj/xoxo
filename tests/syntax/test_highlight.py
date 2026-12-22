@@ -28,6 +28,15 @@ ROWS = [
     # `NAME=value` prefixes are skipped
     ("FOO=1 make -j4", "u.assign[FOO=] u.word[1] u.command[make] u.word[-j4]"),
     ("FOO=$(x) cmd", "u.assign[FOO=] form[$(] u.command[x] form[)] u.command[cmd]"),
+    ("A=1 B= \\\ncmd", "u.assign[A=] u.word[1] u.assign[B=] u.command[cmd]"),
+    ("> f A=1 c", "u.redirect[>] u.word[f] u.assign[A=] u.word[1] u.command[c]"),
+    # with no command, an assignment (decision 209)
+    ("x=1", "u.variable[x] u.operator[=] u.word[1]"),
+    ("x=$(y)", "u.variable[x] u.operator[=] form[$(] u.command[y] form[)]"),
+    ("x=a FOO=1 && b", "u.variable[x] u.operator[=] u.word[a] u.variable[FOO] u.operator[=] u.word[1] u.operator[&&] u.command[b]"),
+    ("a && x=; B=1 b", "u.command[a] u.operator[&&] u.variable[x] u.operator[=] u.operator[;] u.assign[B=] u.word[1] u.command[b]"),
+    ("(x=1; a)", "u.operator[(] u.variable[x] u.operator[=] u.word[1] u.operator[;] u.command[a] u.operator[)]"),
+    ("x=1\nls", "u.variable[x] u.operator[=] u.word[1] u.command[ls]"),
     # redirections and their targets are not the command
     ("cat < f.txt | wc -l", "u.command[cat] u.redirect[<] u.word[f.txt] u.operator[|] u.command[wc] u.word[-l]"),
     ("ls > out 2> err", "u.command[ls] u.redirect[>] u.word[out] u.redirect[2>] u.word[err]"),
@@ -112,7 +121,7 @@ ROWS = [
     # errors: the scanner's diagnostics, over what they overlap
     ("echo e> f", "u.command[echo] error[e>] u.word[f]"),
     ("ls {a,b}", "u.command[ls] u.word[{a,b}]"),
-    ("x=1", "error[x=1]"),
+    ("x==1", "error[x==1]"),
     (")", "error[)]"),
     # after a header colon or a `;` (M9): errors on the keyword
     ("if a: else: b()", "p.keyword[if] p.name[a] p.operator[:] error[else] p.operator[:] p.name[b] p.operator[(] p.operator[)]"),

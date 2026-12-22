@@ -81,9 +81,21 @@ SHELL_NAMES = [
     ("def f(HOME):\n    HOME = 'a'", "HOME = 'a'"),
     ("def f():\n    @ print(HOME)", "O.check(print(O.env['HOME']))"),
     ("class C:\n    HOME = 'a'", "HOME = 'a'"),
+    # `NAME=word` alone (T66): a statement, then an operand, which has no `:=`
+    ("PATH=a", "O.env['PATH'] = 'a'"),
+    (
+        "true && PATH=a x=b",
+        "O.run([O.cmd(['true'])]) and O.check(O.assigned("
+        "O.assign('PATH', 'a'), x := 'b'))",
+    ),
+    (
+        "def f():\n    $ true && PATH=a",
+        "O.run([O.cmd(['true'])]) and O.check(O.assigned(PATH := 'a'))",
+    ),
 ]
 
 
+@pytest.mark.filterwarnings("ignore:.*is a plain local here:SyntaxWarning")
 @pytest.mark.parametrize(
     ("source", "expected"), SHELL_NAMES, ids=[r[0] for r in SHELL_NAMES]
 )
@@ -162,6 +174,8 @@ WARNED = [
     ("class C:\n    HOME = 'a'", []),
     ("$ (\n    HOME = 'a'\n)", []),
     ("def f():\n    $HOME = 'a'", []),
+    ("def f():\n    $ PATH=a", [(2, "PATH")]),
+    ("def f():\n    $ true && PATH=a", [(2, "PATH")]),
 ]
 
 

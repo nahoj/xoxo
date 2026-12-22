@@ -219,6 +219,9 @@ class UListFrame(Frame):
     redir_pending: bool = False  # the next word is a redirect target
     assigns: bool = False  # `NAME=v` seen, no command word yet
     assign_start: int = 0  # offset of the first of them
+    comparison: int = -1  # offset of the first of them written `NAME==…`
+    # The operand has a `!`, a pipe or a redirection: `NAME=v` alone has no effect.
+    effectless: bool = False
     # The `[` and `{` of the current command not closed yet, with their offsets and
     # whether the `{` started a command word (2026-11-22: brackets match in U).
     brackets: list[tuple[str, int, bool]] = field(default_factory=list)

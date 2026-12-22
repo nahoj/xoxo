@@ -22,6 +22,7 @@ from xoxo.compiler.posmap import PosMap
 from xoxo.compiler.prewrite import Rewritten, rewrite
 from xoxo.syntax.nodes import (
     Capture,
+    EnvAssign,
     EnvRef,
     GlobString,
     Hole,
@@ -179,7 +180,7 @@ def _number(item: tuple[str, Hole]) -> int:
 def _type(hole: Hole, is_sequence: Callable[[str], bool]) -> str:
     """What a form evaluates to, as text of the preamble."""
     match hole.node:
-        case Capture():
+        case Capture() | EnvAssign():
             return "str"
         case JobForm():
             return _JOB

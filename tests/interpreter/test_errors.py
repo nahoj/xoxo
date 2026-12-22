@@ -228,3 +228,25 @@ def test_a_body_with_python_is_a_lambda_in_the_traceback(
         "    ^^^^",
     ]
     assert lines[-1].startswith("NameError: name 'nope' is not defined")
+
+
+UNBOUND_HINT = (
+    "hint: `x` is assigned in this subshell, so it has no value before; "
+    "`$x = …` changes the inherited one"
+)
+
+
+@pytest.mark.parametrize(
+    ("text", "hinted"),
+    [
+        ("x=1\n( x=$x:b; echo $x )", True),
+        ("x=1\necho $( x=${x}b; echo $x )", True),
+        ("def f():\n    $ y=$y:b\nf()", False),  # Python's own rule, no subshell
+    ],
+)
+def test_an_unbound_local_of_a_subshell_has_a_hint(
+    capsys: pytest.CaptureFixture[str], text: str, hinted: bool
+) -> None:
+    lines = errors(capsys, text)
+    assert any("UnboundLocalError" in line for line in lines)
+    assert (UNBOUND_HINT in lines) is hinted

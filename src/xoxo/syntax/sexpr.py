@@ -53,6 +53,8 @@ def sexpr(node: object) -> str:
             return f"(test{_items(items)}{_items(redirects)})"
         case n.CondOp(op=op):
             return op
+        case n.Assigns(items=items):
+            return f"(assigns{_items(items)})"
         case n.UCommand(assigns=assigns, words=words, redirects=redirects):
             return f"(cmd{_items(assigns)}{_items(words)}{_items(redirects)})"
         case n.Redir(fd=fd, op=op, target=target):

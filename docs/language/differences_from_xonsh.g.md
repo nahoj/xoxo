@@ -135,7 +135,7 @@ Copying from Xonsh's own documentation: its examples are written after a `@ ` pr
 | typed values (`$PATH` is a list, `*PATH`/`*DIRS` are `EnvPath`) | yes | same: the values live in Xonsh's `Env` | runtime |  |
 | a path variable assigned a reference to itself | `$PATH = "/opt/bin:$PATH"` keeps the entry `$PATH`, expanded at each read: `RecursionError` in every later command | the entry stands for the old entries, as in bash | bash, robustness |  |
 | unset in Python | `KeyError` | `KeyError` | python |  |
-| `NAME=value` alone | – | error: write `$NAME = "value"` | robustness |  |
+| `NAME=value` alone | – | assigns the string, as `NAME = v` would there (`x=3` gives `"3"`); with a pipe, `&` or a redirection it is an error | bash | #209 |
 | temporary change | `with @.env.swap(FOO=1):` | `with @.env.swap(FOO=1):`, same spelling, xoxo's own object (restores the previous values on exit, also after an exception, and removes a name that was unset); `__xonsh__.env.swap(…)` still happens to work (Xonsh links `__xonsh__` into builtins; undocumented) | runtime | #119 |
 | documentation | `$VAR?`, `@.env.help(…)` | shown by completion after `$` | intent |  |
 

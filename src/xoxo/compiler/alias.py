@@ -20,6 +20,7 @@ from xoxo.compiler.posmap import source_syntax_error
 from xoxo.syntax import Mode, SourceFile, Span, XoxoSyntaxError, parse
 from xoxo.syntax.diagnostics import Diagnostic
 from xoxo.syntax.nodes import (
+    Assigns,
     Compound,
     Hole,
     Module,
@@ -90,7 +91,7 @@ def build_alias(src: SourceFile) -> AliasCode:
     return AliasCode(kind, takes_args, code, opened)
 
 
-def _last_element(ulist: UList) -> UCommand | Compound | UTest | None:
+def _last_element(ulist: UList) -> UCommand | Compound | UTest | Assigns | None:
     """The last command, subshell or group of the list's last operand: where the
     words of the alias's user go. None for an operand that does not end in one."""
     for piece in reversed(ulist.operands[-1].pieces):

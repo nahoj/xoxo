@@ -13,6 +13,7 @@ from xoxo.syntax.pylex import (
 )
 from xoxo.syntax.scan_state import NAME, ScanState
 from xoxo.syntax.tokens import (
+    PAREN_OPENERS,
     CondFrame,
     FrameKind,
     GlobFrame,
@@ -102,6 +103,51 @@ def _begin_word(frame: UListFrame) -> None:
 # --- word parts --------------------------------------------------------------------
 
 
+def end_assigns(state: ScanState, frame: UListFrame, *, effectless: bool) -> None:
+    """A command made of `NAME=value` items only ends. It assigns them (decision 209),
+    which has no effect in a pipeline, after `!`, with `&` or a redirection, or in
+    `!(…)`; and `x==3` is a comparison typed without blanks."""
+    frame.assigns = False
+    if effectless or frame.effectless or frame.opener in (Tok.JOB_OPEN, Tok.UPIPE):
+        state.error_at(
+            frame.assign_start,
+            _code_end(state),
+            "`NAME=value` alone has no effect here",
+        )
+    elif frame.comparison >= 0:
+        _comparison_error(state, frame.comparison)
+
+
+def _code_end(state: ScanState) -> int:
+    """The end of the last token that is not a comment nor a line continuation."""
+    tokens = state.tokens
+    index = len(tokens) - 1
+    while tokens[index].kind in (Tok.COMMENT, Tok.CONT):
+        index -= 1
+    return tokens[index].end
+
+
+def _comparison_error(state: ScanState, start: int) -> None:
+    """The error of the word `NAME==…` at ``start``, a command of its own."""
+    tokens = state.tokens
+    index = len(tokens) - 1
+    while tokens[index].start != start or tokens[index].kind is not Tok.ENV_ASSIGN:
+        index -= 1
+    end, depth = tokens[index].end, 0
+    for token in tokens[index + 1 :]:
+        if not depth and token.space_before:
+            break
+        depth += (token.kind in PAREN_OPENERS) - (token.kind is Tok.CLOSE)
+        end = token.end
+    name, _, value = state.text[start:end].partition("==")
+    state.error_at(
+        start,
+        end,
+        f"`{name}=={value}` is no comparison here",
+        f"`@ {name} == {value}`",
+    )
+
+
 def word_part(
     state: ScanState,
     frame: UListFrame,
@@ -189,6 +235,7 @@ def _bare(state: ScanState, frame: UListFrame, pos: int, boundary: bool) -> None
             return
         if text == "!" and state.space_after(end):
             emit_u(state, frame, Tok.BANG, pos, end)
+            frame.effectless = True
             return
     if frame.in_header and text.endswith(":") and ends_header(state, end - 1):
         end -= 1  # the colon that ends the header is not part of the word
@@ -347,6 +394,9 @@ def _env_assign(
 ) -> None:
     if not frame.assigns:
         frame.assign_start = pos
+        frame.comparison = -1
+    if frame.comparison < 0 and state.text.startswith("=", end):
+        frame.comparison = pos
     frame.assigns = True
     frame.cmd_pos = False
     emit_u(state, frame, Tok.ENV_ASSIGN, pos, end, name)
@@ -371,6 +421,8 @@ def _escape(state: ScanState, frame: UListFrame, pos: int) -> None:
 def _brace_group(state: ScanState, frame: UListFrame, pos: int) -> None:
     """`{ L }` at command position: a group run in the current context, closed by the
     `}` that matches it (2026-11-22). The `{` is followed by whitespace, as in bash."""
+    if frame.assigns:  # `x=1 { cmd; }`: no prefix of a group
+        end_assigns(state, frame, effectless=True)
     emit_u(state, frame, Tok.BRACE_OPEN, pos, pos + 1)
     frame.cmd_pos = False
     state.open_body(pos, Tok.BRACE_OPEN)
@@ -408,6 +460,8 @@ _NO_QUALIFIERS_AFTER = frozenset({Tok.GLOB_OPEN, Tok.REDIR, Tok.ENV_ASSIGN})
 
 def _paren(state: ScanState, frame: UListFrame, pos: int) -> None:
     if frame.cmd_pos and not frame.redir_pending:
+        if frame.assigns:  # `x=1 (cmd)`: no prefix of a subshell
+            end_assigns(state, frame, effectless=True)
         emit_u(state, frame, Tok.SUBSHELL_OPEN, pos, pos + 1)
         frame.cmd_pos = False
         state.open_body(pos, Tok.SUBSHELL_OPEN)

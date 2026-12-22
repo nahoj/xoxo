@@ -153,9 +153,10 @@ STATUS_TABLE = [
     # errors that more lines cannot fix
     ("echo $", X),
     ("echo ${", X),
-    ("x=5", X),
+    ("x==5", X),
     ("(a))", X),
     ("{ a; }", C),
+    ("x=5", C),  # an assignment (decision 209)
     ("{ a }", C),
     ("{ a;", I),
     ("{ a; b }x", C),  # `x` is an argument: the parser's error

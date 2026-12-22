@@ -44,6 +44,7 @@ from dataclasses import dataclass
 from xoxo.compiler import abi
 from xoxo.compiler.posmap import PosMap
 from xoxo.syntax.nodes import (
+    Assigns,
     Guard,
     Hole,
     Nest,
@@ -54,6 +55,9 @@ from xoxo.syntax.nodes import (
     Reindent,
     Session,
     Text,
+    UList,
+    UPipeline,
+    lone_assigns,
     regions_in,
 )
 from xoxo.syntax.source import Span
@@ -162,6 +166,14 @@ class _Writer:
 
     def hole(self, hole: Hole, *, lines: bool) -> None:
         """``lines``: lines of their own can follow the placeholder."""
+        if self.nested:
+            match hole.node:
+                case UList() as ulist if (found := lone_assigns(ulist)) is not None:
+                    self._assigns(found, " = ", "; ", lines=lines)
+                    return
+                case UPipeline(elements=(Assigns() as found,)):
+                    self._assigns(found, " := ", ", ", lines=lines)
+                    return
         name = PLACEHOLDER.format(next(self.names))
         self.holes[name] = hole
         inner = regions_in(hole.node) if self.nested else []
@@ -190,6 +202,25 @@ class _Writer:
                 )
             self.region(region)
         _emit(self.posmap, self.parts, ")", Span(inner[-1].span.end, hole.span.end))
+
+    def _assigns(self, node: Assigns, sign: str, joint: str, *, lines: bool) -> None:
+        """`NAME=word` items as Python that binds a `str`: `x = ""`, or a placeholder
+        for a value that holds code. ``sign`` binds: `:=` in an operand."""
+        end = node.span.start
+        for item in node.items:
+            if item is not node.items[0]:
+                _emit(self.posmap, self.parts, joint, Span(end, item.span.start))
+            self.posmap.copy(item.span.start, item.name)
+            self.parts.append(item.name)
+            name_end = item.span.start + len(item.name)
+            value = item.value.span
+            _emit(self.posmap, self.parts, sign, Span(name_end, value.start))
+            if regions_in(item.value):
+                last = item is node.items[-1]
+                self.hole(Hole(value, item), lines=lines and last)
+            else:
+                _emit(self.posmap, self.parts, '""', value)
+            end = item.span.end
 
     def _line(self) -> str:
         """What is written of the current line. Read from the end: joining all the

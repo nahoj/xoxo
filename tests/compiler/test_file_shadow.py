@@ -71,6 +71,17 @@ ROWS = [
         call("__xh0__", RESULT) + bare("__xh1__", RESULT),
     ),
     ("x = $HOME", "x = __xh0__", bare("__xh0__", "str")),
+    # `NAME=word` alone binds a `str` (decision 209)
+    ("x=3", 'x = ""', ""),
+    ("A=1 B=$A", 'A = ""; B = ""', ""),
+    ("for p in q: $ x=", 'for p in q: x = ""', ""),
+    ("x=@(a)", "x = __xh0__((a))", call("__xh0__", "str")),
+    ("x=$(ls)", "x = __xh0__((__xh1__))", call("__xh0__", "str") + bare("__xh1__", RESULT)),
+    (
+        "a && x=1 y=2",
+        '__xh0__((__xh1__), (x := "", y := ""))',
+        call("__xh0__", RESULT) + bare("__xh1__", RESULT),
+    ),
     ("$X = 'a'", "__xh0__ = 'a'", bare("__xh0__", "str")),
     (
         'for f in g"*.md": print(f)',

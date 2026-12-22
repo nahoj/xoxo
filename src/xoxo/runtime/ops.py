@@ -81,6 +81,19 @@ class Ops:
         more (``Variables.unset``)."""
         self._session.variables.unset(name)
 
+    def one_word(self, name: str, words: Sequence[str]) -> str:
+        """The value of `NAME=word`: the one word that the word expands to."""
+        return _exactly_one(words, f"{name}=")
+
+    def assign(self, name: str, value: str) -> None:
+        """`PATH=word` as an operand, for a name that has no Python global."""
+        self.env[name] = value
+
+    def assigned(self, *values: object) -> Result:
+        """`NAME=word` as an operand of `&&` and `||`, its ``values`` assigned by now:
+        a success, which is `$?`."""
+        return self.reset()
+
     def word(self, *parts: Part, glob: bool = True) -> list[str]:
         """Expand a word (language reference, Expansion): the parts that
         `compiler.lower_u` builds (see `runtime.expand`).
@@ -148,7 +161,7 @@ class Ops:
         prefixes: dict[str, str] = {}
         for name, value in env:
             values = [value] if isinstance(value, str) else value
-            prefixes[name] = _exactly_one(values, f"{name}=")
+            prefixes[name] = self.one_word(name, values)
         flat = tuple(r for group in redirects for r in group)
         owners = [*words, *prefixes.values(), *(r.target for r in flat)]
         temps = tuple(t for w in owners if isinstance(w, Owning) for t in w.temps)

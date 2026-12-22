@@ -133,7 +133,7 @@ def _bindings(node: ast.AST) -> Iterator[tuple[ast.AST, str, str]]:
             yield node, node.name, "class"
         case ast.ExceptHandler(name=str(found)):
             yield node, found, "except"
-        case ast.NamedExpr():
+        case ast.NamedExpr() if not hasattr(node, "xoxo_assign"):
             yield node, node.target.id, ":="
         case (
             ast.MatchAs(name=str(found))
@@ -228,6 +228,20 @@ class _ShellNames(ast.NodeTransformer):
         env = ast.Attribute(ops, abi.ENV, ast.Load())
         item = ast.Subscript(env, ast.Constant(node.id), node.ctx)
         return ast.copy_location(item, node)
+
+    def visit_NamedExpr(self, node: ast.NamedExpr) -> ast.expr:
+        """The `:=` that the lowering made of `PATH=word` is a call of ``Ops.assign``
+        where the name has no global."""
+        name = node.target.id
+        if not hasattr(node, "xoxo_assign") or not _in_environment(
+            self._scopes, node.target, name
+        ):
+            self.generic_visit(node)
+            return node
+        value = self.visit(node.value)
+        assert isinstance(value, ast.expr)
+        assign = call(abi.ASSIGN, [ast.Constant(name), value], [])
+        return ast.copy_location(assign, node)
 
     def visit_AnnAssign(self, node: ast.AnnAssign) -> ast.stmt:
         self.generic_visit(node)

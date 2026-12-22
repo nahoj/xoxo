@@ -24,6 +24,7 @@ from xoxo.syntax.diagnostics import location_lines
 _PACKAGE_DIR = os.path.dirname(os.path.abspath(xoxo.__file__)) + os.sep
 # The function of a body with statements (``compiler.bodies``).
 _BODY_FUNCTION = re.compile(r"__xoxo_b\d+__")
+_UNBOUND = re.compile(r"local variable '(\w+)'")
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,7 +49,8 @@ def report(
     a failed command at the interactive top level, which prints nothing. Other
     exceptions are tracebacks without the frames inside the xoxo package. A
     ``NameError`` at the prompt on a name for which ``is_command`` holds gets the
-    ``$ `` hint (a command typed in a block reads as Python).
+    ``$ `` hint (a command typed in a block reads as Python), and an
+    ``UnboundLocalError`` in a subshell's body says why the name has no value.
     """
     if isinstance(exc, XoxoSyntaxError):
         print(exc.render(), file=sys.stderr)
@@ -75,6 +77,12 @@ def report(
         if _BODY_FUNCTION.fullmatch(entry.name):
             entry.name = "<lambda>"  # what a body's commands run in
     print("".join(formatted.format()), end="", file=sys.stderr)
+    if isinstance(exc, UnboundLocalError) and (name := _unbound_in_subshell(exc)):
+        print(
+            f"hint: `{name}` is assigned in this subshell, so it has no value before; "
+            f"`${name} = …` changes the inherited one",
+            file=sys.stderr,
+        )
     if isinstance(exc, NameError) and exc.name:
         where = _innermost_source_position(exc.__traceback__)
         if where is not None:
@@ -84,6 +92,18 @@ def report(
                 print(f"hint: {hint}", file=sys.stderr)
             elif interactive and is_command(exc.name):
                 print(f"hint: {COMMAND_HINT}", file=sys.stderr)
+
+
+def _unbound_in_subshell(exc: UnboundLocalError) -> str | None:
+    """The name that ``exc`` says is unbound, when the frame that raised it is a
+    subshell's body: the only body that has locals of its own."""
+    last = None
+    for entry in _entries(exc.__traceback__):
+        last = entry.tb_frame.f_code.co_name
+    if last is None or not _BODY_FUNCTION.fullmatch(last):
+        return None
+    found = _UNBOUND.search(str(exc))  # the exception has no `name`
+    return None if found is None else found[1]
 
 
 def _inside_xoxo(filename: str) -> bool:

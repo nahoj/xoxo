@@ -110,7 +110,7 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
 - **Tests**: `variables.xo`: `PATH = "/nowhere"` then `ls` → 127, and `PATH = ["/bin", "/usr/bin"]` works; `PATH += ["/x"]`; `TZ = "Asia/Tokyo"` then `time.tzname`, `os.environ["TZ"]` and `date +%Z` agree; `LANG` in a function with `global LANG`; `HOME = "/x"` then `echo ~`; the error of each binding form; the warning, once, with its line; a parameter named `HOME` gives none. Restore the locale and `TZ` in the test process.
 - **Done**: the rows pass. One session.
 
-### [ ] T66 `NAME=word` assigns a string
+### [x] T66 `NAME=word` assigns a string
 
 - **Concern**: §3, decision 209. `x=3` as a U statement is an error today.
 - **Rule**: a command made only of `NAME=word` items assigns each, from left to right, as `NAME = v` would there. `v` is the word expanded as in `NAME=word cmd` (no globbing), always a `str`; `x=` is `""`.

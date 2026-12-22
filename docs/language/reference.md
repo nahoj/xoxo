@@ -272,6 +272,8 @@ Precedence, tightest first:
   - the `Result` of `p`, a pipeline of commands, subshells and groups, with its status inverted, as in bash: `! ( grep -q x f )`
 - `NAME=v cmd`
   - `cmd` with `NAME` added to its environment
+- `NAME=v` (U)
+  - assign the string `v` to `NAME` ([`NAME=word` alone](#nameword-alone))
 - `( L )` (U)
   - run `L` in a subshell
 - `{ L }` (U)
@@ -291,12 +293,11 @@ Lexical details:
 
 Restrictions:
 
-- A statement made only of `NAME=value` is an error (use `$NAME = …`), so that a Python assignment typed without spaces does not silently become an environment variable.
 - A command whose first word starts with `$NAME=` is an error with the hint `NAME=value cmd`: it is Xonsh's spelling of the environment prefix, and would otherwise run a command named after the value of `$NAME`.
 - A pipeline that receives stdin twice (`x |$ a <| y`, `x |$ a < file`) is an error.
 - `>(` and backquotes are reserved in U; `<<(` is an error (`cat < <(L)` has a blank).
 
-    x=3                       # error: use `$x = "3"`, or `x = 3` for Python
+    x=3 | cat                 # error: `NAME=value` alone has no effect here
     echo `ls`                 # error: backquotes are reserved, the hint is `$(ls)`
 
 ### Evaluation and wiring
@@ -723,7 +724,7 @@ ls *.@(py|md)             # error: write `*.{py,md}`
 
 At the top level (the prompt, a script, a sourced file):
 
-- `x = v` is a Python global: commands do not receive it.
+- `x = v`, or `x=v`, is a Python global: commands do not receive it.
 - `$x = v`, or any other write to the environment (`@.env["x"] = v`, what a builtin sets), assigns the global `x` when there is one, and exports it. Without one, it sets the environment variable.
 - A global whose name is set in the environment is that variable (bind on write): after `EDITOR = "vim"` where `EDITOR` was inherited, commands receive `vim`.
   - This holds however the global is bound (`for`, `import`, `def`, `with`, `:=`, etc.).
@@ -747,6 +748,21 @@ Some names have no Python global. Assigning one acts at once:
 - **Process variables**, `LANG`, `TZ` and every `LC_…`, decide what the process does: setting one also sets `os.environ` and the locale or time zone of the C library. A locale that cannot be set is a warning, and the value stays. `NAME=v cmd` and `@.env.swap` are for commands only: the process does not change.
 
 At the top level, in a subshell's body and after `global`, `PATH = "/bin"` is `$PATH = "/bin"`, typed as Xonsh types it (`$PATH.append(…)` works), and `del PATH` unsets the variable. They are only assigned: binding one with `for`, `import`, `def`, `with`, etc. is a compile error. In a function such a name is a plain local, which commands do not see: assigning it there raises a `SyntaxWarning`.
+
+#### `NAME=word` alone
+
+A command made only of `NAME=word` items assigns each, from left to right, as `NAME = v` would there: a global at the top level, a local in a function (`$ n=3`), the subshell's own in a subshell. `v` is the word expanded as in `NAME=word cmd` (no globbing), always a `str`: `n=3` gives `"3"`, `n = 3` gives `3`.
+
+```xoxo
+dir=~/src n=$(ls | wc -l)      # two strings
+[[ -n $u ]] || u=default       # an operand of `&&` and `||`
+@ count=3                      # in Python: an int
+```
+
+- It is a whole statement or an operand of `&&` and `||`, where it is true. As a statement it leaves `$?` as it was.
+- With a pipe, `!`, `&`, a redirection or in `!(…)` it would have no effect: an error. So is `x==3`, a comparison typed without blanks, and the assignment of a Python keyword.
+- In an alias it is an error: an alias is commands, not Python.
+- A `(` in the first word means Python (`x=int(3)`), and `x+=3` is a command name.
 
 ### The session object `@.`
 

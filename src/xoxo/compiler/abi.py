@@ -31,6 +31,9 @@ DISPLAY = "display"
 PATH = "path"  # `p"…"`: the path that a p-string stands for
 ENV = "env"  # an attribute: the typed environment, subscripted by `$NAME`
 UNSET = "unset"  # after `del x` of a global: it is no environment variable any more
+ONE_WORD = "one_word"  # the value of `NAME=word` alone
+ASSIGNED = "assigned"  # `NAME=word` as an operand: a success
+ASSIGN = "assign"  # its assignment, for a name that has no Python global
 
 # The function a string alias's module defines, and its one parameter: the words that
 # the command that names the alias adds.
@@ -67,5 +70,8 @@ METHODS = (
     DISPLAY,
     PATH,
     UNSET,
+    ONE_WORD,
+    ASSIGNED,
+    ASSIGN,
 )
 ATTRIBUTES = (ENV,)

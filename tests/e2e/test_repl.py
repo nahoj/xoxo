@@ -989,6 +989,18 @@ def test_a_python_name_used_as_a_command_gets_a_hint(
     )
 
 
+def test_name_word_alone_assigns_at_the_prompt(
+    repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    """Decision 209: nothing is shown, and the global lasts."""
+    shell, pipe = repl
+    pipe.send_text(f"x=3{ENTER}A=1 B=$A{ENTER}echo $x $B{ENTER}{CTRL_D}")
+    shell.run()
+    captured = capfd.readouterr()
+    assert (captured.out, captured.err) == ("3 1\n", "")
+    assert shell.session.namespace["x"] == "3"
+
+
 def test_there_is_no_history_command(
     repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
 ) -> None:

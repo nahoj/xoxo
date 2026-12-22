@@ -56,6 +56,7 @@ class Hole:
         | StatusRef
         | UPipeRHS
         | GlobString
+        | EnvAssign  # the value of an `Assigns` item, in a shadow (`prewrite`)
     )
 
 
@@ -152,7 +153,7 @@ class UPipeline:
 
     span: Span
     bang: bool
-    elements: tuple[UCommand | Compound | UTest, ...]
+    elements: tuple[UCommand | Compound | UTest | Assigns, ...]
     joins: tuple[Literal["|", "|&"], ...]
 
 
@@ -191,6 +192,15 @@ class EnvAssign:
     span: Span
     name: str
     value: Word
+
+
+@dataclass(frozen=True, slots=True)
+class Assigns:
+    """`NAME=value` items with no command, which assign the names (decision 209): the
+    only element of its pipeline."""
+
+    span: Span
+    items: tuple[EnvAssign, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -395,6 +405,19 @@ class UPipeRHS:
 
     span: Span
     pipeline: UPipeline
+
+
+def lone_assigns(ulist: UList) -> Assigns | None:
+    """The `Assigns` that ``ulist`` is nothing but: a whole statement."""
+    match ulist:
+        case UList(
+            operands=(
+                PRegion(pieces=(Hole(node=UPipeline(elements=(Assigns() as found,))),)),
+            ),
+            tail=None,
+        ):
+            return found
+    return None
 
 
 def regions_in(node: object) -> list[PRegion]:

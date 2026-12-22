@@ -276,29 +276,65 @@ def test_a_colon_at_the_end_of_a_prefix_is_still_a_word() -> None:
 
 # --- `NAME=value` alone -------------------------------------------------------------
 
-ENV_ONLY = [
-    ("x=5", f"{S} ENV_ASSIGN[x=] W_TEXT[5] ERROR[x=5]"),
-    ("FOO=bar", f"{S} ENV_ASSIGN[FOO=] W_TEXT[bar] ERROR[FOO=bar]"),
-    ("A=1 B=2", f"{S} ENV_ASSIGN[A=] W_TEXT[1] ENV_ASSIGN[B=] W_TEXT[2] ERROR[A=1 B=2]"),
-    ("FOO=1 | grep",
-     f"{S} ENV_ASSIGN[FOO=] W_TEXT[1] ERROR[FOO=1] PIPE[|] W_TEXT[grep]"),
-    ("FOO=1; ls", f"{S} ENV_ASSIGN[FOO=] W_TEXT[1] ERROR[FOO=1] SEMI[;] {S} W_TEXT[ls]"),
-    ("FOO=1\nls", f"{S} ENV_ASSIGN[FOO=] W_TEXT[1] ERROR[FOO=1] NEWLINE[\\n] {S} W_TEXT[ls]"),
-    ("FOO=1 > f",
-     f"{S} ENV_ASSIGN[FOO=] W_TEXT[1] REDIR[>] W_TEXT[f] ERROR[FOO=1 > f]"),
-    ("a | FOO=1", f"{S} W_TEXT[a] PIPE[|] ENV_ASSIGN[FOO=] W_TEXT[1] ERROR[FOO=1]"),
-    ("(FOO=1)", f"{S} SUBSHELL_OPEN[(] {S} ENV_ASSIGN[FOO=] W_TEXT[1] ERROR[FOO=1] CLOSE[)]"),
+A1 = f"{S} ENV_ASSIGN[FOO=] W_TEXT[1]"
+# an assignment (decision 209): no error
+ENV_ALONE = [
+    ("x=5", f"{S} ENV_ASSIGN[x=] W_TEXT[5]"),
+    ("A=1 B=2", f"{S} ENV_ASSIGN[A=] W_TEXT[1] ENV_ASSIGN[B=] W_TEXT[2]"),
+    ("FOO=1; ls", f"{A1} SEMI[;] {S} W_TEXT[ls]"),
+    ("FOO=1\nls", f"{A1} NEWLINE[\\n] {S} W_TEXT[ls]"),
+    ("FOO=1 && a", f"{A1} AND_AND[&&] W_TEXT[a]"),
+    ("a || FOO=1", f"{S} W_TEXT[a] OR_OR[||] ENV_ASSIGN[FOO=] W_TEXT[1]"),
+    ("(FOO=1)", f"{S} SUBSHELL_OPEN[(] {S} ENV_ASSIGN[FOO=] W_TEXT[1] CLOSE[)]"),
+    ("a | b && FOO=1",
+     f"{S} W_TEXT[a] PIPE[|] W_TEXT[b] AND_AND[&&] ENV_ASSIGN[FOO=] W_TEXT[1]"),
+    ("x='=3'", f"{S} ENV_ASSIGN[x=] W_SQ['=3']"),
 ]  # fmt: skip
 
 
-@pytest.mark.parametrize(("text", "expected"), ENV_ONLY)
-def test_env_assignment_alone_is_an_error(text: str, expected: str) -> None:
+@pytest.mark.parametrize(("text", "expected"), ENV_ALONE)
+def test_env_assignment_alone(text: str, expected: str) -> None:
     assert show(text) == expected
 
 
-def test_env_only_hint() -> None:
-    (diagnostic,) = scanned("x=5").diagnostics
-    assert diagnostic.hint == "use `$NAME = …` to set an environment variable"
+NO_EFFECT = "`NAME=value` alone has no effect here"
+# (text, message, the text under the error)
+ENV_ERRORS = [
+    ("FOO=1 | grep", NO_EFFECT, "FOO=1"),
+    ("FOO=1 |& grep", NO_EFFECT, "FOO=1"),
+    ("a | FOO=1", NO_EFFECT, "FOO=1"),
+    ("a |& FOO=1", NO_EFFECT, "FOO=1"),
+    ("FOO=1 |$ a", NO_EFFECT, "FOO=1"),
+    ("a |$ FOO=1", NO_EFFECT, "FOO=1"),
+    ("a && FOO=1 <| x", NO_EFFECT, "FOO=1"),
+    ("FOO=1 |> len", NO_EFFECT, "FOO=1"),
+    ("! FOO=1", NO_EFFECT, "FOO=1"),
+    ("FOO=1 &", NO_EFFECT, "FOO=1"),
+    ("FOO=1 & ls", NO_EFFECT, "FOO=1"),
+    ("( FOO=1 & )", NO_EFFECT, "FOO=1"),
+    ("FOO=1 > f", NO_EFFECT, "FOO=1 > f"),
+    ("FOO=1 2>&1 # c", NO_EFFECT, "FOO=1 2>&1"),
+    (">f FOO=1", NO_EFFECT, "FOO=1"),
+    ("!(FOO=1)", NO_EFFECT, "FOO=1"),
+    ("FOO=1 (a)", NO_EFFECT, "FOO=1"),
+    ("FOO=1 { a; }", NO_EFFECT, "FOO=1"),
+    ("x==3", "`x==3` is no comparison here", "x==3"),
+    ("a && x== && b", "`x==` is no comparison here", "x=="),
+    ("x=1 y==$(a b) # c", "`y==$(a b)` is no comparison here", "y==$(a b)"),
+    ("(x==3)", "`x==3` is no comparison here", "x==3"),
+]
+
+
+@pytest.mark.parametrize(("text", "message", "under"), ENV_ERRORS)
+def test_env_assignment_alone_errors(text: str, message: str, under: str) -> None:
+    (diagnostic,) = scanned(text).diagnostics
+    span = diagnostic.span
+    assert (diagnostic.message, text[span.start : span.end]) == (message, under)
+
+
+def test_the_hint_of_a_comparison_without_blanks() -> None:
+    (diagnostic,) = scanned("x==3").diagnostics
+    assert diagnostic.hint == "`@ x == 3`"
 
 
 ENV_WITH_COMMAND = [
@@ -307,6 +343,9 @@ ENV_WITH_COMMAND = [
     "A=1 B=2 cmd",
     "a | FOO=1 b",
     "FOO=1 cmd; x=2 y",
+    "x==3 cmd",
+    ">f FOO=1 cmd",
+    "! FOO=1 a | b",
 ]
 
 

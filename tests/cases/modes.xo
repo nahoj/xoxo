@@ -210,8 +210,9 @@ if x: v = 1 if x else 2 else: v = 0
 print(v)
 #> 1
 
-# `NAME=value` alone, and xonsh's `$NAME=v cmd`, are errors with a hint
-NAME=value
+# `NAME=value` alone assigns (variables.xo); with a pipe it is an error, as is
+# xonsh's `$NAME=v cmd`
+NAME=value | cat
 #? 1
 
 $NAME=v echo hi

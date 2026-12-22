@@ -115,7 +115,9 @@ _NOT_AFTER_SOFT = frozenset(
 class _List:
     """The state of one U list while the tokens are read."""
 
-    __slots__ = ("body", "cmd_pos", "compound", "in_word", "redir", "word")
+    __slots__ = (
+        "assigns", "body", "cmd_pos", "compound", "in_word", "redir", "word",
+    )  # fmt: skip
 
     def __init__(self, *, compound: bool = False, body: bool = False) -> None:
         self.compound = compound  # opened by a subshell's `(` or a group's `{`
@@ -124,6 +126,8 @@ class _List:
         self.in_word = False  # the previous token was part of a word
         self.redir = False  # the next word is a redirection target
         self.word = "arg"  # the word being read: command, arg or target
+        # The starts of the `NAME=` of the command whose name has not come.
+        self.assigns: list[int] = []
 
 
 def _glob_list() -> _List:
@@ -230,6 +234,7 @@ def spans(
     errors: list[tuple[int, int]] = []
     stack = [_List()]
     py = _PythonState()
+    prefixes: set[int] = set()  # the starts of the `NAME=` that a command follows
     for i in _token_range(result, start, stop):
         token = tokens[i]
         kind = token.kind
@@ -252,12 +257,17 @@ def spans(
                 stack.pop()
             cls = "p.string"
         elif kind in _FORMS or kind in _COMPOUNDS:
+            top = stack[-1]
             cls = _open_form(stack, token)
+            _command_named(top, prefixes)
         elif kind in _WORD_CLASS or kind in _INSIDE_QUOTES:
             cls = _word_part(stack[-1], token)
+            _command_named(stack[-1], prefixes)
         else:
             cls = _OPERATOR_CLASS.get(kind)
             _after_operator(stack[-1], kind)
+            if kind is Tok.ENV_ASSIGN:
+                stack[-1].assigns.append(token.start)
             if (
                 kind is Tok.OPEN_P
             ):  # `@ match x:` as `match x:` (language reference, Statements)
@@ -277,7 +287,30 @@ def spans(
             errors.append((token.start, token.end))
         elif token.end > start and token.start < stop:
             out.append(Styled(token.start, token.end, cls))
+    out = _lone_assigns(out, prefixes)
     return [s for s in _with_errors(out, errors) if s.end > start and s.start < stop]
+
+
+def _command_named(top: _List, prefixes: set[int]) -> None:
+    """If the word just read is the command's name, the `NAME=` before it are its
+    prefixes."""
+    if top.assigns and not top.cmd_pos and top.word == "command":
+        prefixes.update(top.assigns)
+        top.assigns.clear()
+
+
+def _lone_assigns(out: list[Styled], prefixes: set[int]) -> list[Styled]:
+    """``out`` where a `NAME=` that no command follows, an assignment (decision 209),
+    is the name as a variable and `=` as an operator."""
+    result: list[Styled] = []
+    for span in out:
+        if span.cls != "u.assign" or span.start in prefixes:
+            result.append(span)
+            continue
+        sign = span.end - 1
+        result.append(Styled(span.start, sign, "u.variable"))
+        result.append(Styled(sign, span.end, "u.operator"))
+    return result
 
 
 def _new_statement(stack: list[_List]) -> None:
@@ -357,6 +390,7 @@ def _after_operator(top: _List, kind: Tok) -> None:
     if kind in _COMMAND_NEXT:
         top.cmd_pos = True
         top.redir = False
+        top.assigns.clear()
     elif kind is Tok.REDIR:
         top.redir = True
     elif kind is Tok.TEST_OPEN:  # the words of `[[ … ]]` are operands, not commands

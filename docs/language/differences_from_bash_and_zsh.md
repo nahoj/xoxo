@@ -123,7 +123,7 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
     - A subshell in a subshell is either written with a blank: `( (cd d) )`, or does not end in `))`: `((a || b) && c)`
 
 - `x=3` alone sets a shell variable
-  - xoxo: an error, so a Python assignment without spaces does not silently do the wrong thing
+  - xoxo: the same, but a local in a function: a Python variable that commands do not receive. `x==3` is an error
 
 - `{a,b}`, `{1..5}`
   - xoxo: very similar to bash (the [bracex](https://facelessuser.github.io/bracex/) library), but a brace command name and more than 1000 words are errors

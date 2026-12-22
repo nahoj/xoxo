@@ -18,6 +18,7 @@ from xoxo.syntax.nodes import (
     BOTH_STREAMS,
     NO_STREAMS,
     STDOUT,
+    Assigns,
     Body,
     Brace,
     Capture,
@@ -739,7 +740,7 @@ class _Parser:
         span = Span(begin, elements[-1].span.end)
         return UPipeline(span, bang is not None, tuple(elements), tuple(joins))
 
-    def _element(self, previous: Token) -> UCommand | Compound | UTest:
+    def _element(self, previous: Token) -> UCommand | Compound | UTest | Assigns:
         """A subshell, a group or a `[[ … ]]` where one starts, else a command."""
         token = self._peek()
         if token is not None and token.kind in _COMPOUND_OPENERS:
@@ -807,9 +808,9 @@ class _Parser:
         end = redirects[-1].span.end if redirects else closer.end
         return Compound(Span(opener.start, end), body, tuple(redirects), subshell)
 
-    def _command(self, previous: Token) -> UCommand:
+    def _command(self, previous: Token) -> UCommand | Assigns:
         """Env assignments and words up to the next operator; ``previous`` is the
-        token before them."""
+        token before them. Assignments alone are not a command."""
         assigns: list[EnvAssign] = []
         words: list[Word] = []
         redirects: list[Redir] = []
@@ -828,6 +829,8 @@ class _Parser:
                 words.append(self._word())
             else:
                 break
+        if assigns and not words and not redirects:
+            return self._assigns(assigns)
         if not words:
             if redirects:  # a redirection needs a command to apply to
                 raise self._fail_span(redirects[0].span, "missing command")
@@ -849,6 +852,18 @@ class _Parser:
         items: list[EnvAssign | Word | Redir] = [*assigns, *words, *redirects]
         span = Span(min(i.span.start for i in items), max(i.span.end for i in items))
         return UCommand(span, tuple(assigns), tuple(words), tuple(redirects))
+
+    def _assigns(self, items: list[EnvAssign]) -> Assigns:
+        """`NAME=value` items with no command: each name must be one Python binds."""
+        for item in items:
+            if keyword.iskeyword(item.name):
+                raise self._fail_span(
+                    item.span,
+                    f"`{item.name}` is a Python keyword: it cannot be assigned",
+                    f"`${item.name} = …` sets the environment variable",
+                )
+        span = Span(items[0].span.start, items[-1].span.end)
+        return Assigns(span, tuple(items))
 
     def _check_command_name(self, word: Word) -> None:
         """A glob or a brace expansion in command position is an error (language
@@ -1266,6 +1281,8 @@ def _reads_stdin(pipeline: UPipeline) -> Redir | None:
     """The stdin redirection of the first command of a pipeline, or of its subshell
     or group."""
     first = pipeline.elements[0]
+    if isinstance(first, Assigns):
+        return None
     return next((r for r in first.redirects if r.fd == 0), None)
 
 

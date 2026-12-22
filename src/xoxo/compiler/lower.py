@@ -14,6 +14,7 @@ import itertools
 import re
 import warnings
 from collections.abc import Iterator
+from typing import Any
 
 from xoxo.compiler import abi, pywarnings, vpipes
 from xoxo.compiler.bodies import lift_bodies
@@ -36,6 +37,7 @@ from xoxo.syntax.nodes import (
     UList,
     UPipeline,
     UPipeRHS,
+    lone_assigns,
 )
 from xoxo.syntax.source import SourceFile
 
@@ -114,7 +116,7 @@ class _Lowering:
         """Rewrite, parse, move to source positions, substitute the holes."""
         rewritten = rewrite(region, self.names)
         tree = self._parse(rewritten, region)
-        return _Substitution(self, rewritten).visit(tree)
+        return _Substitution(self, rewritten).visit(tree)  # type: ignore[no-any-return]
 
     def expression(self, region: PRegion) -> ast.expr:
         """The expression of an `expr` region (`@(X)`)."""
@@ -283,15 +285,25 @@ class _Substitution(ast.NodeTransformer):
         node.body = body
         return node
 
-    def visit(self, node: ast.AST) -> ast.AST:
+    def visit(self, node: ast.AST) -> Any:
         result = super().visit(node)
-        self._refuse_leftovers(result)
-        return result  # type: ignore[no-any-return]
+        # a list: the statements of `A=1 B=2`
+        for found in result if isinstance(result, list) else [result]:
+            self._refuse_leftovers(found)
+        return result
 
-    def visit_Expr(self, node: ast.Expr) -> ast.AST:
+    def visit_Expr(self, node: ast.Expr) -> ast.AST | list[ast.stmt]:
         """An expression statement: a U statement as it is; a Python expression is
         displayed at the interactive top level, and must have an effect elsewhere."""
         hole = self._placeholder(node.value)
+        if (
+            hole
+            and isinstance(hole.node, UList)
+            and (assigns := lone_assigns(hole.node)) is not None
+        ):
+            statements = self._lowering.u.assignments(assigns)
+            self._u_statements.update(map(id, statements))  # `$?` stays
+            return statements
         shown = self._lowering.interactive and id(node) in self._top_level
         if hole and isinstance(hole.node, UList | ResultForm | JobForm | Capture):
             self._u_statements.add(id(node))
