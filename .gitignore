@@ -7,3 +7,5 @@ __pycache__/
 .ruff_cache/
 .venv-py313/
 _site/
+# Notes to a running workflow (.claude/workflows/xoxo-milestones.js)
+/project/INBOX*.md

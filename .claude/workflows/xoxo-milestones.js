@@ -1,8 +1,9 @@
 export const meta = {
   name: 'xoxo-milestones',
   description: 'xoxo: take a list of tasks (a milestone, a few loose tasks, or a request in words) to done: plan if needed, implement in Sonnet sessions, review with Opus, fix, check, close',
-  whenToUse: 'Unattended xoxo runs on project/TASKS.md; resumes from TASKS.md, STATUS.md and git',
+  whenToUse: 'Unattended xoxo runs on project/TASKS.md; resumes from TASKS.md, STATUS.md and git. To change the plan of a running run, write to project/INBOX.md',
   phases: [
+    { title: 'Intake', detail: 'Opus folds project/INBOX.md into the plan, when the manager wrote there', model: 'opus' },
     { title: 'Plan', detail: 'Sonnet reads TASKS/STATUS/git: what comes next', model: 'sonnet' },
     { title: 'Write', detail: 'Opus writes, details or designs tasks the goal needs', model: 'opus' },
     { title: 'Implement', detail: 'Sonnet, 1-4 tasks per session, one commit per task', model: 'sonnet' },
@@ -33,6 +34,12 @@ export const meta = {
 // stops on a quota (agent unavailable), after args.maxReviews reviews, or when the
 // token budget runs low.
 //
+// The manager (the session that launched the run) changes the plan without stopping
+// it: it appends to project/INBOX.md (git-ignored; plain words: tasks to add, change or
+// drop, review feedback, "stop after X") and edits no tracked file while the run goes.
+// The janitor and the planner report that the file is there, and an "intake" step
+// folds it into TASKS.md before what comes next. An agent already at work is not told.
+//
 // args: a string is the PO's goal (same as { goal }), or an object, all optional:
 //   goal              the PO's goal in their words: task ids or ranges ("T26.1-T26.4",
 //                     "T24.9, T27.2"), a milestone ("M26"), backlog items ("the
@@ -49,7 +56,7 @@ export const meta = {
 
 const A = typeof args === 'string' ? { goal: args } : (args || {})
 const GOAL = (A.goal || '').trim()
-const MAX_REVIEWS = A.maxReviews || 3
+let maxReviews = A.maxReviews || 3 // one more for each intake that adds tasks
 const FIX_ROUNDS = A.fixRounds || 2
 const REPO = '/home/jg/perso/soft/shell/xoxo'
 const GP = 'general-purpose'
@@ -78,8 +85,12 @@ only channel back, and project/STATUS.md is what they read when they return.
 const SONNET_COMMON = `${COMMON} \`${SONNET_TRAILER}\`.`
 const OPUS_COMMON = `${COMMON} \`${OPUS_TRAILER}\`.`
 
+const added = [] // what the intake steps added to the goal
+let inbox = false // the janitor saw notes in project/INBOX.md
+
 function goalText() {
-  return GOAL ? `\nThe PO's goal for this run: "${GOAL}"\n` : '\nThe PO gave no goal: the work is the startable unticked tasks of project/TASKS.md.\n'
+  const goal = GOAL ? `\nThe PO's goal for this run: "${GOAL}"\n` : '\nThe PO gave no goal: the work is the startable unticked tasks of project/TASKS.md.\n'
+  return added.length ? `${goal}Added to the goal during the run: ${added.join('; ')}\n` : goal
 }
 
 // ----------------------------------------------------------------- schemas
@@ -97,8 +108,21 @@ const PLAN_SCHEMA = {
     },
     write: { type: 'string', description: 'write only: what to write, detail or design' },
     reason: { type: 'string', description: 'one line' },
+    inbox: { type: 'boolean', description: 'project/INBOX.md holds text' },
   },
-  required: ['state', 'unit', 'tasks', 'batches', 'reason'],
+  required: ['state', 'unit', 'tasks', 'batches', 'reason', 'inbox'],
+}
+
+const INTAKE_SCHEMA = {
+  type: 'object',
+  properties: {
+    commit: { type: 'string', description: '"" if nothing was committed' },
+    tasks: { type: 'array', items: { type: 'string' }, description: 'ids of the tasks and review fixes added or reopened' },
+    goal: { type: 'string', description: 'one line: what is now part of the run; "" if nothing' },
+    stop: { type: 'boolean', description: 'true only if a note asks the run to stop now' },
+    summary: { type: 'string' },
+  },
+  required: ['commit', 'tasks', 'goal', 'stop', 'summary'],
 }
 
 const WRITE_SCHEMA = {
@@ -181,8 +205,9 @@ const HYGIENE_SCHEMA = {
     killed: { type: 'array', items: { type: 'string' } },
     real_home: { type: 'array', items: { type: 'string' }, description: 'step 4: "mtime path" lines, empty if none' },
     notes: { type: 'string' },
+    inbox: { type: 'boolean', description: 'step 5' },
   },
-  required: ['tree', 'killed', 'real_home', 'notes'],
+  required: ['tree', 'killed', 'real_home', 'notes', 'inbox'],
 }
 
 // ----------------------------------------------------------------- prompts
@@ -220,7 +245,24 @@ Answer the first that applies:
   not worth doing now (say which). When unsure between "done" and starting something
   the goal may not cover, "done".
 Output: state, unit, tasks (ids of the unit), batches ([] unless implement), write (if
-write), reason (one line).`
+write), reason (one line), inbox (whether ${REPO}/project/INBOX.md exists and holds
+text; its content is not yours to act on).`
+}
+
+function intakePrompt() {
+  return `The manager of this xoxo run left notes in project/INBOX.md: the PO's feedback and
+instructions, to fold into the plan. You plan; you don't implement.
+${OPUS_COMMON}${goalText()}
+1. \`mv project/INBOX.md project/INBOX.taken.md\` (the manager may write a new INBOX.md
+   meanwhile). An INBOX.taken.md already there is from an interrupted intake: take both.
+2. Read the notes, project/TASKS.md, project/STATUS.md, \`git log --oneline -20\`, and
+   the docs and code the notes touch. Put each note where the run will act on it: a new,
+   changed or deleted task in the running unit's section; an item of its "Review fixes"
+   list if that list is open; a new section if the unit is closed. Write task texts as
+   the others: an implementer follows them to the letter. A note that changes intent
+   also goes to the design and project/decisions.md.
+3. Commit \`Plan: <topic>\`, your files by path. Delete project/INBOX.taken.md.
+Output: commit, tasks, goal, stop, summary.`
 }
 
 function writePrompt(what) {
@@ -366,8 +408,9 @@ const HYGIENE_PROMPT = `Check ${REPO} after a session; you are a janitor, not a 
    and report its lines as they are. Do not open, change or delete these files (the
    PO uses xoxo too). The history file is left out on purpose: xoxo is the PO's login
    shell, so it changes all the time.
+5. \`test -s ${REPO}/project/INBOX.md\`: inbox is true if it succeeds. Leave the file.
 Output: tree ("clean" or the status lines), killed (one "pid cmd" per entry), real_home
-(step 4's lines), notes.`
+(step 4's lines), notes, inbox.`
 
 // ----------------------------------------------------------------- loop
 
@@ -392,9 +435,25 @@ async function hygiene(after) {
     model: 'haiku', effort: 'low', agentType: GP,
   })
   if (!h) return
+  if (h.inbox) inbox = true
   history.push({ step: 'hygiene', what: after, result: h.tree })
   if (h.tree !== 'clean') log(`tree not clean after ${after}: ${h.tree}`)
   if (h.real_home.length) log(`real home changed (last 3 h) after ${after}: ${h.real_home.length} entries`)
+}
+
+// Folds the manager's notes into the plan. Returns null, or a stop() result.
+async function intake() {
+  inbox = false
+  const r = await agent(intakePrompt(), {
+    label: 'intake', phase: 'Intake', schema: INTAKE_SCHEMA, model: 'opus', agentType: GP,
+  })
+  if (!r) return stop('agent unavailable (intake): see project/INBOX.md and INBOX.taken.md')
+  history.push({ step: 'intake', what: r.tasks.join(', '), result: r.commit })
+  log(`intake: ${r.summary}`)
+  if (r.goal) added.push(r.goal)
+  if (r.tasks.length) maxReviews++
+  await hygiene('intake')
+  return r.stop ? stop(`asked by the manager: ${r.summary}`) : null
 }
 
 // One Sonnet session (implement or fix), with up to two arbitrations on a block.
@@ -463,6 +522,13 @@ for (let round = 0; round < 40; round++) {
   log(`${plan.unit}: ${plan.state}${plan.batches.length ? ' ' + JSON.stringify(plan.batches) : ''} (${plan.reason})`)
   const unit = plan.unit
 
+  // Before anything, "done" included: the notes may change what comes next.
+  if (plan.inbox || inbox) {
+    const s = await intake()
+    if (s) return s
+    continue
+  }
+
   if (plan.state === 'done') return stop(plan.reason)
 
   if (plan.state === 'write') {
@@ -482,12 +548,13 @@ for (let round = 0; round < 40; round++) {
       const s = await session('implement', unit, `impl ${batch.join('+')}`, extra => implPrompt(unit, batch, extra))
       if (s) return s
       if (lowBudget()) return stop('token budget low')
+      if (inbox) break // plan again: the later batches may be stale
     }
     continue
   }
 
   if (plan.state === 'review') {
-    if (reviews >= MAX_REVIEWS) return stop(`review cap (${MAX_REVIEWS}) reached; next: review ${unit}`)
+    if (reviews >= maxReviews) return stop(`review cap (${maxReviews}) reached; next: review ${unit}`)
     const rv = await agent(reviewPrompt(unit, plan.tasks, reports, arbitrations), {
       label: `review ${unit}`, phase: 'Review', schema: REVIEW_SCHEMA, model: 'opus', agentType: GP,
     })
@@ -496,6 +563,10 @@ for (let round = 0; round < 40; round++) {
     history.push({ step: 'review', what: unit, result: `${rv.next} ${rv.commit}; fixes ${rv.fixes.join(' ')}` })
     await hygiene(`review ${unit}`)
     if (rv.next === 'stop') return stop(`review of ${unit}: ${rv.summary}`, { review: rv })
+    if (inbox) { // notes sent during the review can join its fixes
+      const s = await intake()
+      if (s) return s
+    }
     if (rv.next === 'fix') {
       const f = await finish(unit, 1)
       if (f) return f
