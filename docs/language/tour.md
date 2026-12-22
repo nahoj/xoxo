@@ -156,7 +156,7 @@ Reference: [glob strings](reference.md#glob-strings).
 
 ### Glob qualifiers
 
-zsh's qualifiers: a `(…)` glued to the end of a glob restricts and orders its matches. `.` regular files, `/` directories, `@` symbolic links, `*` executable files, `F` non-empty directories, `^` negates, `-` looks through links, `D` includes dotfiles, `n` sorts numerically, `N` gives nothing instead of an error when there is no match. The word is a glob even with no glob character (`f(N)`). Any other qualifier is an error; `*.(py|md)` is not implemented yet (use braces, `*.{py,md}(.)`).
+zsh's qualifiers: a `(…)` glued to the end of a glob restricts and orders its matches. `.` regular files, `/` directories, `@` symbolic links, `*` executable files, `F` non-empty directories, `^` negates, `-` looks through links, `D` includes dotfiles, `n` sorts numerically, `N` gives nothing instead of an error when there is no match. Tab after the `(` lists them. The word is a glob even with no glob character (`f(N)`). Any other qualifier is an error; `*.(py|md)` is not implemented yet (use braces, `*.{py,md}(.)`).
 
 ```xoxo
 ls *(.)                   # files only

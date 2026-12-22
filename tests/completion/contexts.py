@@ -19,6 +19,7 @@ from xoxo.completion.contexts import (
     EnvVar,
     ExportName,
     Expr,
+    GlobQualifiers,
     Module,
     Names,
     Nothing,
@@ -134,6 +135,11 @@ def program(prefix: str) -> Expected:
 def flags(opener: str = "$(", typed: str = "") -> Expected:
     """The flag word after `$(`, `![`, `!(`: one more letter at the cursor."""
     return lambda c: CaptureFlags("", Span(c, c), opener, typed)
+
+
+def qualifiers(typed: str = "") -> Expected:
+    """One more glob qualifier after `(` and ``typed``."""
+    return lambda c: GlobQualifiers("", Span(c, c), typed)
 
 
 def nothing(reason: str) -> Expected:
@@ -611,6 +617,23 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("-", f"@ x = $ {CURSOR}", nothing("`$ ` is not allowed here")),
 ]
 
+U_TABLE += [
+    # glob qualifiers, in a list that is not closed yet
+    ("-", f"ls *({CURSOR}", qualifiers()),
+    ("-", f"echo **/*.log({CURSOR}", qualifiers()),
+    ("-", f"ls f({CURSOR}", qualifiers()),
+    ("-", f'ls "a b"*({CURSOR}', qualifiers()),
+    ("-", f'x = g"*({CURSOR}', qualifiers()),
+    ("-", f"cat < *({CURSOR}", qualifiers()),
+    ("-", f"ls *(.{CURSOR}", qualifiers(".")),
+    ("-", f"ls *(^{CURSOR}", qualifiers("^")),
+    ("-", f"ls *(x{CURSOR}", nothing("`(` inside a word")),
+    ("-", f"ls *(.)({CURSOR}", nothing("`(` inside a word")),
+    ("-", f"ls ({CURSOR}", nothing("`(` inside a word")),
+    ("-", f"[[ a == f*({CURSOR}", arg("", "")),  # an operand: paths
+    ("-", f"export A=*({CURSOR}", nothing("`(` inside a word")),
+]
+
 # Rows for features that come later: they must fail until then.
 LATER: list[tuple[str, str, Expected, str]] = [
     ("51", f"ls *.p{CURSOR}", nothing("a glob"), "later: glob completion"),
@@ -637,4 +660,7 @@ P8_PAIRS: list[tuple[str, str]] = [
     ),
     (f'x = f"{{os.pa{CURSOR}}}"', f'x = f"{{os.pa{CURSOR}'),
     (f'$EDITOR = "vi{CURSOR}"', f'$EDITOR = "vi{CURSOR}'),
+    (f"ls *({CURSOR})", f"ls *({CURSOR}"),
+    (f"ls *(.{CURSOR})", f"ls *(.{CURSOR}"),
+    (f'x = g"*({CURSOR})"', f'x = g"*({CURSOR}'),
 ]

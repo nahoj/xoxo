@@ -34,6 +34,7 @@ from xoxo.completion.contexts import (
     EnvAssignVal,
     EnvVar,
     ExportName,
+    GlobQualifiers,
     Nothing,
     Program,
     Py,
@@ -88,7 +89,7 @@ def insertion(cand: Candidate, ctx: Context) -> tuple[str, int]:
             return cand.name + "/", span.start
         case Program(span=span):
             return cand.name + " ", span.start
-        case CaptureFlags(span=span):
+        case CaptureFlags(span=span) | GlobQualifiers(span=span):
             return cand.name, span.start
         case Py(span=span) | ExportName(span=span):
             return cand.name, span.start

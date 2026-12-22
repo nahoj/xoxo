@@ -31,6 +31,7 @@ from xoxo.completion.contexts import (
     EnvAssignVal,
     EnvVar,
     ExportName,
+    GlobQualifiers,
     Nothing,
     Program,
     Quote,
@@ -55,6 +56,9 @@ from xoxo.syntax.tokens import (
     Token,
     UListFrame,
 )
+
+# What is typed of a list of glob qualifiers that is not closed yet (`*(.`).
+_OPEN_QUALIFIERS = re.compile(r"\([NnD./@*F^-]*")
 
 
 class Analyzer:
@@ -109,7 +113,11 @@ def _context(text: str, cursor: int, result: ScanResult) -> Context:
     if last is not None and last.end == cursor:
         if last.kind is Tok.COMMENT:
             return Nothing("a comment")
-        if last.kind is Tok.ERROR:
+        # a `(` in a word may open glob qualifiers: the reader decides
+        if last.kind is Tok.ERROR and not (
+            text[last.start : cursor] == "("
+            and result.stack[-1].kind in (FrameKind.U_LIST, FrameKind.U_GLOB)
+        ):
             assert last.diagnostic is not None
             return Nothing(last.diagnostic.message)
     top = result.stack[-1]
@@ -182,7 +190,7 @@ class _Reader:
         current = words[-1]
         assert self.last is not None
         if (error := current.error) is not None:
-            return Nothing(error.message)
+            return self._qualifiers(current) or Nothing(error.message)
         if self.last.kind in (Tok.VAR, Tok.VAR_BRACED, Tok.VAR_DEFAULT, Tok.STATUS):
             return self._variable(current, self.last)
         if program := self._program(current):
@@ -216,6 +224,24 @@ class _Reader:
         if not EQUALS_WORD.fullmatch(self.text, start, self.cursor):
             return None
         return Program(self.text[start + 1 : self.cursor], Span(start + 1, self.cursor))
+
+    def _qualifiers(self, current: WordView) -> GlobQualifiers | None:
+        """The word's error is a `(` glued to it, with nothing but qualifiers up to
+        the cursor, where a word is a glob. The scanner reads qualifiers once the
+        `)` is there, so completion alone reads this form."""
+        if (
+            current.role == "assign"
+            or (current.role == "arg" and self.view.boundary is Tok.EXPORT)
+            or self.frame.kind is FrameKind.U_TEST
+        ):
+            return None
+        paren = next(t for t in current.tokens if t.kind is Tok.ERROR)
+        if paren is current.tokens[0]:
+            return None
+        if not _OPEN_QUALIFIERS.fullmatch(self.text, paren.start, self.cursor):
+            return None
+        typed = self.text[paren.start + 1 : self.cursor]
+        return GlobQualifiers("", Span(self.cursor, self.cursor), typed)
 
     def _is_flag_word(self, words: list[WordView]) -> bool:
         """Whether the only word of the command is `-` and letters, after a `|` in a

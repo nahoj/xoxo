@@ -84,7 +84,7 @@ For all: a user-visible change is written in the doc named by the task, in the s
 - **Docs**: `docs/interactive.md`, "What Tab completes" (the sentence and one example) and "What each position offers".
 - **Done**: `uv run xoxo --complete 'ls -l =pyth'` lists `python3 `; the suite and `-m perf` pass.
 
-### [ ] T70.4 Completion of the glob qualifiers, with descriptions
+### [x] T70.4 Completion of the glob qualifiers, with descriptions
 
 - **Concern**: after `ls *(⇥` there is only the marker "`(` inside a word", because the scanner sees an unfinished form.
 - **Examples** (the menu shows each letter with its description):

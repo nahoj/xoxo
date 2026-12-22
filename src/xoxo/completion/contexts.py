@@ -173,6 +173,16 @@ class CaptureFlags:
 
 
 @dataclass(frozen=True, slots=True)
+class GlobQualifiers:
+    """The qualifiers of a glob being typed (`*(.`): one more letter. ``span`` is
+    empty, at the cursor. ``typed`` is what follows the `(`."""
+
+    prefix: str
+    span: Span
+    typed: str = ""
+
+
+@dataclass(frozen=True, slots=True)
 class Names:
     """Python names: the namespace, builtins, keywords; at a statement ``start`` also
     `export` and `local -x`."""
@@ -270,6 +280,7 @@ Located = (
     | User
     | Program
     | CaptureFlags
+    | GlobQualifiers
     | Py
     | PyStrPath
 )

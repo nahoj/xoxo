@@ -117,12 +117,13 @@ The prompt also fires three of Xonsh's events: `on_precommand` (`cmd`, the input
 
 ### What Tab completes
 
-Command names, paths (also after `--opt=`), `$VARIABLES`, `~user`, program names after `=`, capture flags, and Python names and attributes of what you defined or imported. Arguments of commands come from [carapace](https://carapace.sh) when it is installed. A prefix with no uppercase letter also matches other cases (`myfile` finds `MYFILE.md`, after the exact matches); one with an uppercase letter matches exactly. When a completion has nothing to offer, the bottom line says why until the next key.
+Command names, paths (also after `--opt=`), `$VARIABLES`, `~user`, program names after `=`, capture flags, glob qualifiers, and Python names and attributes of what you defined or imported. Arguments of commands come from [carapace](https://carapace.sh) when it is installed. A prefix with no uppercase letter also matches other cases (`myfile` finds `MYFILE.md`, after the exact matches); one with an uppercase letter matches exactly. When a completion has nothing to offer, the bottom line says why until the next key.
 
 ```xoxo
 ls ~/.con⇥                # ~/.config/
 echo $HO⇥                 # $HOME
 ls -l =pyth⇥              # =python3, the program's path when run
+ls *(⇥                    # the glob qualifiers, each with what it selects
 @ os.pa⇥                  # os.path (after `import os`)
 myfile⇥                   # MYFILE.md, when no `myfile` file exists
 ```
@@ -141,6 +142,8 @@ The position comes from the text before the cursor, with no guessing and nothing
   - the command's external completer (carapace), else paths; an alias's arguments as those of what it expands to (`ll -⇥` as `ls -l -⇥`); inside `alias NAME='TEXT` the text is completed as a command line, with no trailing space (`alias ll='ls --col⇥`)
 - after `=` and a first letter, in an argument, a redirection's target or an assigned value (`=gi`, `A==gi`)
   - programs of `$PATH`, not aliases nor builtins
+- after the `(` of glob qualifiers (`*(`, `*(.`), in an argument or a redirection's target
+  - the qualifiers, with their descriptions: not one already typed (but `^` and `-`), and right after `^` or `-` only what it affects
 - after `$`
   - environment variables
 - Python (after `@ `, `@(`, `|>`, `<|`, in a block)

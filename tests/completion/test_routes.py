@@ -19,6 +19,7 @@ from xoxo.completion.contexts import (
     EnvVar,
     ExportName,
     Expr,
+    GlobQualifiers,
     Nothing,
     Program,
     Py,
@@ -31,7 +32,7 @@ from xoxo.completion.results import ProviderResult
 
 NAMES = (
     "commands", "env", "users", "python", "paths", "directories", "executables",
-    "carapace", "flags", "jedi", "exported", "programs",
+    "carapace", "flags", "jedi", "exported", "programs", "qualifiers",
 )  # fmt: skip
 
 
@@ -63,6 +64,7 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> Counter[str]:
             User: fakes["users"],
             Program: fakes["programs"],
             CaptureFlags: fakes["flags"],
+            GlobQualifiers: fakes["qualifiers"],
             Py: fakes["python"],
             Nothing: None,
         },
@@ -104,6 +106,8 @@ def expected_provider(ctx: Context) -> str | None:
             return "programs"
         case CaptureFlags():
             return "flags"
+        case GlobQualifiers():
+            return "qualifiers"
         case Py():
             return "jedi" if isinstance(ctx.base, Expr) else "python"
     return None
@@ -153,6 +157,7 @@ def test_every_kind_of_context_is_in_the_table() -> None:
         User,
         Program,
         CaptureFlags,
+        GlobQualifiers,
         Py,
         PyStrPath,
         Nothing,

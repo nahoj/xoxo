@@ -22,6 +22,7 @@ from xoxo.completion.contexts import (
     EnvVar,
     ExportName,
     Expr,
+    GlobQualifiers,
     Nothing,
     Program,
     Py,
@@ -38,6 +39,7 @@ from xoxo.completion.providers import (
     jedi,
     paths,
     python,
+    qualifiers,
     users,
 )
 from xoxo.completion.results import ProviderResult
@@ -52,6 +54,7 @@ ENV: Provider = env.provide
 EXPORTED: Provider = env.provide_exported
 USERS: Provider = users.provide
 FLAGS: Provider = flags.provide
+QUALIFIERS: Provider = qualifiers.provide
 PYTHON: Provider = python.provide
 JEDI: Provider = jedi.provide
 PATHS: Provider = paths.provide
@@ -78,6 +81,7 @@ ROUTES: dict[type[Context], Provider | None] = {
     User: USERS,
     Program: PROGRAMS,
     CaptureFlags: FLAGS,
+    GlobQualifiers: QUALIFIERS,
     Py: PYTHON,
     Nothing: None,
 }

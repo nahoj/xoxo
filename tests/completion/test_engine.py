@@ -18,6 +18,7 @@ from xoxo.completion.engine import Engine
 from xoxo.completion.providers import carapace, python
 from xoxo.completion.results import Candidate, Completion, ProviderResult
 from xoxo.completion.sources import Sources
+from xoxo.syntax import scan_u
 
 
 @pytest.fixture(autouse=True)
@@ -112,6 +113,44 @@ def test_the_flag_letters_have_a_description() -> None:
         ("e", "capture stderr (adds it)"),
         ("O", "do not capture stdout (removes it)"),
     ]
+
+
+QUALIFIERS = [
+    ("ls *(", ". / @ * F ^ - D N n"),
+    ("ls *(.", "/ @ * F ^ - D N n"),
+    ("ls *(^", ". / @ * F -"),
+    ("ls *(-", ". / @ * F ^"),
+    ("ls *(.^", "/ @ * F -"),
+    ("ls *(^.", "/ @ * F ^ - D N n"),
+    ("ls *(./@*F^-DNn", "^ -"),
+]
+
+
+@pytest.mark.parametrize(("text", "letters"), QUALIFIERS)
+def test_complete_a_glob_qualifier(text: str, letters: str) -> None:
+    at = len(text)
+    assert complete(text) == [(letter, at, at) for letter in letters.split()]
+
+
+def test_the_qualifiers_have_a_description() -> None:
+    result = Engine(sources()).complete("ls *(", 5)
+    assert [(c.display, c.meta) for c in result.items] == [
+        (".", "regular files"),
+        ("/", "directories"),
+        ("@", "symbolic links"),
+        ("*", "executable files"),
+        ("F", "non-empty directories"),
+        ("^", "negate the tests after it"),
+        ("-", "test what a link points to, for the tests after it"),
+        ("D", "include dotfiles"),
+        ("N", "nothing instead of an error when there is no match"),
+        ("n", "numeric order: `f2` before `f10`"),
+    ]
+
+
+def test_the_offered_qualifiers_are_those_of_the_scanner() -> None:
+    offered = {text for text, _, _ in complete("ls *(")}
+    assert offered == scan_u._QUAL_LETTERS
 
 
 def test_display_and_meta() -> None:

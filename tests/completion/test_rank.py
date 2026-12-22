@@ -66,6 +66,12 @@ def test_hidden_names_come_last_even_when_ordered() -> None:
     assert names(rank(cands, ".", ordered=True)) == [".b", ".a"]
 
 
+def test_a_flag_is_never_hidden() -> None:
+    cands = [Candidate(name, "flag") for name in (".", "/", "_")]
+    assert names(rank(cands, "", ordered=True)) == [".", "/", "_"]
+    assert names(rank(cands, "")) == [".", "/", "_"]
+
+
 words = st.text(alphabet="abAB_.é ", max_size=4)
 
 
