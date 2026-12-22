@@ -1,0 +1,61 @@
+docs/language/reference.md
+  s_c00d7fd8de6c11::t_17df886f6c3888 440,465-474,771
+docs/technical/architecture.md
+  s_c00d7fd8de6c11::t_6addde627833cf 109,113
+project/STATUS.md
+  s_c00d7fd8de6c11::t_dd8a180c67d845 3,11-13,15
+project/TASKS.md
+  s_c00d7fd8de6c11::t_a05855b729b2ce 166
+project/decisions.md
+  s_c00d7fd8de6c11::t_48b36e8d7e633c 289
+src/xoxo/compiler/abi.py
+  s_c00d7fd8de6c11::t_46d57b3bd674eb 33,42-48,96-101
+src/xoxo/compiler/exports.py
+  s_c00d7fd8de6c11::t_bb0e4ed70d25fa 7-8,117-122,186,242-243,287-290
+src/xoxo/compiler/subshells.py
+  s_c00d7fd8de6c11::t_4637c3e0739755 1-192
+src/xoxo/compiler/variables.py
+  s_c00d7fd8de6c11::t_a5d915b84b97fd 16-18,30,60-62,76-77,289-296,299-302,311-314
+src/xoxo/runtime/ops.py
+  s_c00d7fd8de6c11::t_739a0722753d81 80,82-96,119-155
+src/xoxo/runtime/pipeline.py
+  s_c00d7fd8de6c11::t_53496fbd829391 120
+src/xoxo/runtime/semantics.py
+  s_c00d7fd8de6c11::t_fffeb5bbf847da 472
+src/xoxo/runtime/session.py
+  s_c00d7fd8de6c11::t_29b78b3c5bc0fa 36-38
+src/xoxo/runtime/subshell.py
+  s_c00d7fd8de6c11::t_5d288ca6dff932 3-6,11,14-15,20-22,27-31,33,38
+src/xoxo/runtime/variables.py
+  s_c00d7fd8de6c11::t_c7f606de2ad21e 15-18,62-63,65,67,70-71,93-95,97,132-142,155,159-187,203,207-223,246-273,289-290,300-301,306-316,319-326,345-352,355-360,364,464-465,484-485,508,510-523,527-538
+src/xoxo/runtime/xonsh_env.py
+  s_c00d7fd8de6c11::t_3470591a855923 268-275,287-290,301-330,422,437-439,491,574-586,613,615-616
+tests/cases/groups.xo
+  s_c00d7fd8de6c11::t_a80f70757198e0 340-497
+tests/compiler/test_variables.py
+  s_c00d7fd8de6c11::t_ba5ca9efa691cd 149,203-205
+tests/interpreter/test_variables_perf.py
+  s_c00d7fd8de6c11::t_601c2e0e3b1a68 3-4,8-9,61-90
+tests/runtime/test_ops.py
+  s_c00d7fd8de6c11::t_7a333096441e4d 591,649,653
+tests/runtime/test_subshell.py
+  s_c00d7fd8de6c11::t_3448bce4db27d4 1-2,5,7-8,11-12,15-21,25-27,29-45,48-55,57-60,62,65-71,74-84,87-95,98-109,112-120,123-154,156-171,174,177,180
+tests/runtime/test_variables.py
+  s_c00d7fd8de6c11::t_a66ae7b5771009 23,26,29,122-142,144-147,150,153-179,265-267,303-320
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bc1b7c695b1ca36333778f417aa70448e3d880f6",
+  "prompts": {},
+  "sessions": {
+    "s_c00d7fd8de6c11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "45097a50-6ae9-4941-80d1-4ca581a91b26",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
