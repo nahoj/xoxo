@@ -1,0 +1,67 @@
+tests/cases/groups.xo
+  s_c00d7fd8de6c11::t_d47eedcff4efb1 1-254
+  s_c00d7fd8de6c11::t_eb22c08130b156 255
+src/xoxo/compiler/bodies.py
+  s_c00d7fd8de6c11::t_13934112ff36e1 1-395
+  s_c00d7fd8de6c11::t_cccb800f156a5b 396-397
+docs/language/differences_from_xonsh.g.html
+  s_c00d7fd8de6c11::t_2bcf4500a6b874 73
+docs/language/differences_from_xonsh.g.md
+  s_c00d7fd8de6c11::t_d04fca33985cf6 67
+docs/language/differences_from_xonsh.toml
+  s_c00d7fd8de6c11::t_20e1299eb9ff06 261
+docs/language/reference.md
+  s_c00d7fd8de6c11::t_3373a0e209fafe 85,224,430,453-471,872
+project/STATUS.md
+  s_c00d7fd8de6c11::t_ff41d2b78b8b67 3,6-7,15
+project/TASKS.md
+  s_c00d7fd8de6c11::t_83625471e759db 119
+project/decisions.md
+  s_c00d7fd8de6c11::t_421ff8aa4d4c8a 51,53,295
+src/xoxo/compiler/abi.py
+  s_c00d7fd8de6c11::t_877adf39cc4e24 28,64
+src/xoxo/compiler/checks.py
+  s_c00d7fd8de6c11::t_609b6eb3caed24 40,46,61-66,78,98-99
+src/xoxo/compiler/file_shadow.py
+  s_c00d7fd8de6c11::t_b958de382f9dbe 168
+src/xoxo/compiler/lower.py
+  s_c00d7fd8de6c11::t_fa3e7cd1e6439c 19,54-55,57-58,68,77-78,100-105,110,125-136,246-248,250-256,259-260,266-271,300-303
+src/xoxo/compiler/lower_u.py
+  s_c00d7fd8de6c11::t_bd6b31a8a60282 13-16,22,25,57-62,66-67,70-75,79-81,140-148,182-187,189-190,199,201,205,207-210,212-234,236-238,241-255,272-275,298,430-431,560-565,639-643
+src/xoxo/compiler/prewrite.py
+  s_c00d7fd8de6c11::t_53e4b65c86abae 67-68,73,86-93,96-97,109-110,119,124,138,142-143,149-163,167-171,175,193-259
+src/xoxo/completion/providers/python.py
+  s_c00d7fd8de6c11::t_afabe27754754e 68-69
+src/xoxo/interpreter/errors.py
+  s_c00d7fd8de6c11::t_bdb0ffc05c819e 10,25-26,74-76
+src/xoxo/runtime/ops.py
+  s_c00d7fd8de6c11::t_4cb9ac2de0cf6f 13,272-278,295-300
+src/xoxo/runtime/semantics.py
+  s_c00d7fd8de6c11::t_89a6e951a4a9d1 16,388,398-423
+tests/compiler/test_file_shadow.py
+  s_c00d7fd8de6c11::t_a437153b41d0b9 99-115
+tests/compiler/test_lowering.py
+  s_c00d7fd8de6c11::t_903d03dfdd6a31 633-637,639-641,644-651
+tests/completion/contexts.py
+  s_c00d7fd8de6c11::t_79657b8cd4b41c 370-377
+tests/interpreter/test_errors.py
+  s_c00d7fd8de6c11::t_7a1104e753d1cd 219-230
+tests/xocases.py
+  s_c00d7fd8de6c11::t_70a729098d1e02 29,77-87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7d14bbba8c07d8613c1bb1bed667cfe7b2123bed",
+  "prompts": {},
+  "sessions": {
+    "s_c00d7fd8de6c11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "45097a50-6ae9-4941-80d1-4ca581a91b26",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
