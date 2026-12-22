@@ -574,9 +574,9 @@ class ULowering:
             case Lit(text=text, quoted=quoted):
                 items = ("lit" if quoted else "bare", text)
             case Var(name=name, default=None):
-                items = ("env", name)
+                return self._env(part.span, "env", name)
             case Var(name=name, default=str() as default):
-                items = ("env_default", name, default)
+                return self._env(part.span, "env_default", name, default)
             case Status():
                 items = ("status",)
             case GlobQual(text=text):
@@ -591,6 +591,12 @@ class ULowering:
             case _:
                 raise self.unsupported(part.span, "this word form")
         return ast.Tuple(elts=[ast.Constant(i) for i in items], ctx=ast.Load())
+
+    def _env(self, span: Span, *items: str) -> ast.Tuple:
+        """The part of a `$NAME`, marked for ``compiler.variables``."""
+        part = ast.Tuple(elts=[ast.Constant(i) for i in items], ctx=ast.Load())
+        part.xoxo_env = True  # type: ignore[attr-defined]
+        return self.at(part, span)
 
 
 # The `streams` and `capture` argument of the runtime for the streams of a form.

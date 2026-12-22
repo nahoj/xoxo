@@ -1,6 +1,8 @@
 """The shell's variables above the environment's store: the exported locals of the
 calls running on this thread and the variables of subshells (the layers, decision
-207), and the session's globals that are environment variables (``Variables``).
+207), and the session's globals, which `$NAME` reads and some of which are
+environment variables (``Variables``). And the namespace's builtins, through which a
+bare name reaches the environment (``Builtins``).
 
 A layer holds cells. An exported local's cell is the function's own closure cell, so the
 function, its callees and the children share one value. ``runtime.xonsh_env`` reads the
@@ -12,8 +14,10 @@ A subshell's layer starts with a copy of everything below it and hides those lay
 nothing done in the subshell reaches their cells.
 """
 
+import builtins
 import copy
 from collections.abc import (
+    Callable,
     Iterator,
     Mapping,
     MutableMapping,
@@ -30,6 +34,7 @@ __all__ = [
     "DELETED",
     "STACK",
     "STORE_ONLY",
+    "Builtins",
     "Layer",
     "Store",
     "Variables",
@@ -181,12 +186,21 @@ def copied(value: object) -> object:
 
 
 class Store(Protocol):
-    """The environment's own variables, under everything (``Backend``)."""
+    """The environment, as ``Variables`` uses it (``Backend``)."""
+
+    @property
+    def env(self) -> MutableMapping[str, object]: ...
 
     @property
     def global_env(self) -> Mapping[str, object]: ...
 
     def delete_global_env(self, name: str) -> None: ...
+
+    def env_overridden(self, name: str) -> bool: ...
+
+    def env_str(self, name: str) -> str | None: ...
+
+    def env_text(self, name: str, value: object) -> str | None: ...
 
 
 _MISSING: Final = object()
@@ -200,12 +214,17 @@ def _private(name: object) -> bool:
     return name.startswith("__") and name.endswith("__")
 
 
-class Variables:
-    """The session's globals that are environment variables: those flagged, and
-    every global whose name is set in the store. The namespace stays the one home of
-    their values, so every way of binding a name counts.
+class Variables(MutableMapping[str, object]):
+    """The shell's variables, as `$NAME` reads and writes them where `NAME` is no
+    local: what the layers, a `swap` or a `NAME=v` say; else the session's global;
+    else the environment (builtins are never in it). Writes go to the environment,
+    which assigns a global of that name (``assign``). Iteration lists the environment:
+    a global that is not exported is reached by its name only.
 
-    A library's globals are not the session's: they stay private to it."""
+    The globals that are environment variables are those flagged, and every global
+    whose name is set in the store. The namespace stays the one home of their values,
+    so every way of binding a name counts. A library's globals are not the session's:
+    they stay private to it."""
 
     def __init__(self, namespace: dict[str, Any], store: Store) -> None:
         self.namespace = namespace
@@ -219,6 +238,50 @@ class Variables:
         return not _private(name) and (
             name in self.flagged or name in self.store.global_env
         )
+
+    def _unexported(self, name: object) -> bool:
+        """Whether `$name` is a global that the environment does not have: one that
+        is not exported and that nothing above the globals hides."""
+        if not isinstance(name, str) or name not in self.namespace:
+            return False
+        if STORE_ONLY.get() or self._is_exported(name):
+            return False
+        try:
+            lookup(name)
+        except KeyError:
+            return not self.store.env_overridden(name)
+        return False
+
+    def __getitem__(self, name: str) -> object:
+        if self._unexported(name):
+            return self.namespace[name]
+        return self.store.env[name]
+
+    def __contains__(self, name: object) -> bool:
+        return self._unexported(name) or name in self.store.env
+
+    def __setitem__(self, name: str, value: object) -> None:
+        self.store.env[name] = value
+
+    def __delitem__(self, name: str) -> None:
+        if self._unexported(name):
+            self._keep(name)
+            del self.namespace[name]
+        else:
+            del self.store.env[name]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self.store.env)
+
+    def __len__(self) -> int:
+        return len(self.store.env)
+
+    def text(self, name: str) -> str | None:
+        """``self[name]`` as the text a child would get, or None when unset or when
+        a child gets none; ``ExpansionError`` when the value has no text."""
+        if self._unexported(name):
+            return self.store.env_text(name, self.namespace[name])
+        return self.store.env_str(name)
 
     def lookup(self, name: str) -> object:
         """The value of the global ``name`` if it is exported, else ``KeyError``."""
@@ -296,3 +359,25 @@ class Variables:
                     same = before is value or value == before
                     self.namespace[name] = value if same else before
                 (self.flagged.add if flagged else self.flagged.discard)(name)
+
+
+class Builtins(dict[str, Any]):
+    """The ``__builtins__`` of the namespace: Python's builtins, then the variables
+    that are set, so that a bare name reaches one (`print(HOME)`), also in functions,
+    lambdas, comprehensions and class bodies.
+
+    It is a copy of ``builtins`` without `_` (the last value displayed, which
+    changes). A builtin *added* later is found; one *replaced* later
+    (``builtins.open = …``) is not seen by xoxo code."""
+
+    def __init__(self, variable: Callable[[str], object]) -> None:
+        """``variable``: the value of a variable that is set, else ``KeyError``."""
+        super().__init__(vars(builtins))
+        self.pop("_", None)
+        self._variable = variable
+
+    def __missing__(self, name: str) -> object:
+        try:
+            return vars(builtins)[name]
+        except KeyError:
+            return self._variable(name)

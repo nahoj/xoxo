@@ -364,6 +364,27 @@ def test_session_env_of_an_unset_name_is_a_plain_key_error(xoxo) -> None:  # typ
     assert "xonsh" not in done.stderr
 
 
+# A bare name that no scope, builtin or variable has, and `$x` of a local without a
+# value: Python's own errors, the caret on the name as written.
+@pytest.mark.parametrize(
+    ("source", "name", "error"),
+    [
+        ("@ print(nope_xoxo)", "nope_xoxo", "NameError"),
+        ("def f():\n    $ echo $y\n    y = 1\nf()", "$y", "UnboundLocalError"),
+    ],
+)
+def test_an_unknown_name_has_its_caret(
+    xoxo, source: str, name: str, error: str
+) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", source)
+    assert done.returncode == 1
+    lines = done.stderr.rstrip().splitlines()
+    assert lines[-1].startswith(f"{error}: ")
+    text, caret = lines[-3], lines[-2]
+    assert caret.strip() == "^" * len(name)
+    assert text[caret.index("^") :].startswith(name)
+
+
 def test_script_syntax_error_names_the_file(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
     script = tmp_path / "bad.xo"
     script.write_text("echo ok\necho >(a)\n")

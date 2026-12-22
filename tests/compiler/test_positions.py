@@ -28,7 +28,9 @@ def failing_position(text: str) -> tuple[int, int, int, int]:
             code,
             {
                 "__xoxo__": session.ops,
-                "__xoxo_at__": AtSession(backend, lambda: session.last_result),
+                "__xoxo_at__": AtSession(
+                    backend, session.variables, lambda: session.last_result
+                ),
             },
         )
     traceback = raised.value.__traceback__

@@ -14,6 +14,7 @@ from typing import Any, Final
 
 from xoxo.runtime.backend import Backend
 from xoxo.runtime.types import Result
+from xoxo.runtime.variables import Variables
 
 ATTRIBUTES: Final = ("env", "imp", "lastcmd")
 # The attributes of xonsh's `XSH` that xonsh code reaches through `@.`.
@@ -27,35 +28,37 @@ _XONSH_NAMES = frozenset(
 
 
 class EnvView(MutableMapping[str, object]):
-    """The backend's environment: `[]`, `get`, `in`, `del`, and the two methods that
-    xonsh's environment has and shell code uses, ``swap`` and ``help``."""
+    """The shell's variables, as `$NAME` outside a function (``Variables``): `[]`,
+    `get`, `in`, `del`, and the two methods that xonsh's environment has and shell
+    code uses, ``swap`` and ``help``."""
 
-    def __init__(self, backend: Backend) -> None:
+    def __init__(self, backend: Backend, variables: Variables) -> None:
         self._backend = backend
+        self._variables = variables
 
     def __getitem__(self, name: str) -> object:
         try:
-            return self._backend.env[name]
+            return self._variables[name]
         except KeyError:  # not the backend's own message and frame (`$NOPE` in xonsh)
             raise KeyError(name) from None
 
     def __setitem__(self, name: str, value: object) -> None:
-        self._backend.env[name] = value
+        self._variables[name] = value
 
     def __delitem__(self, name: str) -> None:
         try:
-            del self._backend.env[name]
+            del self._variables[name]
         except KeyError:
             raise KeyError(name) from None
 
     def __iter__(self) -> Iterator[str]:
-        return iter(self._backend.env)
+        return iter(self._variables)
 
     def __len__(self) -> int:
-        return len(self._backend.env)
+        return len(self._variables)
 
     def __contains__(self, name: object) -> bool:
-        return name in self._backend.env
+        return name in self._variables
 
     def __repr__(self) -> str:
         return f"<xoxo environment: {len(self)} variables>"
@@ -146,8 +149,10 @@ class AtSession:
     _imp: InlineImporter
     _last: Callable[[], Result]
 
-    def __init__(self, backend: Backend, last: Callable[[], Result]) -> None:
-        object.__setattr__(self, "_env", EnvView(backend))
+    def __init__(
+        self, backend: Backend, variables: Variables, last: Callable[[], Result]
+    ) -> None:
+        object.__setattr__(self, "_env", EnvView(backend, variables))
         object.__setattr__(self, "_imp", InlineImporter())
         object.__setattr__(self, "_last", last)
 

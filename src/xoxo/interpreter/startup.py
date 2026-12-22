@@ -1,13 +1,13 @@
 """Building a session: the only place that picks a backend."""
 
 import atexit
-import builtins
 import os
 import signal
 import sys
 from datetime import date
 from importlib.resources import files
 from types import FrameType
+from typing import Any
 
 from xoxo.compiler import abi
 from xoxo.config import config, rc_path
@@ -27,7 +27,7 @@ def start_session(*, interactive: bool) -> Session:
     Runs no rc file: the REPL runs ``rc.xo`` itself, through ``run_rc``, once SIGINT is
     caught.
     """
-    namespace = {"__name__": "__main__", "__builtins__": builtins}
+    namespace: dict[str, Any] = {"__name__": "__main__"}
     backend = XonshBackend(namespace)
     backend.set_color_printer(print_tokens)
     session = Session(backend, namespace)
@@ -41,7 +41,9 @@ def start_session(*, interactive: bool) -> Session:
     atexit.register(session.close)
     try:
         namespace[abi.OPS] = session.ops
-        namespace[abi.SESSION] = AtSession(backend, lambda: session.last_result)
+        namespace[abi.SESSION] = AtSession(
+            backend, session.variables, lambda: session.last_result
+        )
         install_exit_signals(session, hang_up_jobs=interactive)
         if interactive:
             session.interactive = True

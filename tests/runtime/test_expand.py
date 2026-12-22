@@ -26,6 +26,9 @@ class Env:
     def env_str(self, name: str) -> str | None:
         return self.variables.get(name)
 
+    def var_str(self, name: str, value: object) -> str | None:
+        return None if value is None else str(value)
+
     def last_status(self) -> int:
         return self.status
 
@@ -59,6 +62,8 @@ PARTS: list[tuple[list[Part], list[str]]] = [
     ([lit("a b")], ["a b"]),
     ([bare("plain")], ["plain"]),
     ([("env", "X")], ["a b  c"]),  # never split
+    ([("var", "n", 3)], ["3"]),  # a local's value, in place
+    ([("var_default", "n", None, "d")], ["d"]),
     ([("env", "EMPTY")], [""]),
     ([("env_default", "X", "d")], ["a b  c"]),
     ([("env_default", "EMPTY", "d")], ["d"]),  # empty counts as unset

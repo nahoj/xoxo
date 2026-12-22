@@ -28,7 +28,8 @@ def test_the_sources_are_those_of_the_backend_and_the_namespace() -> None:
     assert sources.env_str("NOPE") is None
     assert sources.env_doc("HOME") == "The home directory."
     assert sources.env_doc("N") is None
-    assert sources.namespace() == {"x": 1}
+    assert set(sources.namespace()) == {"x", "__builtins__"}
+    assert sources.namespace()["x"] == 1
 
 
 def test_child_env_is_what_a_child_process_sees() -> None:

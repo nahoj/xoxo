@@ -1,5 +1,6 @@
 """``variables``: the layers over the environment's store."""
 
+import builtins
 import threading
 from contextvars import copy_context
 from types import CellType
@@ -11,6 +12,7 @@ from xoxo.runtime.variables import (
     DELETED,
     STACK,
     STORE_ONLY,
+    Builtins,
     Layer,
     Variables,
     find,
@@ -231,3 +233,17 @@ def test_unlayered_hides_the_session_too() -> None:
     with unlayered():
         assert STORE_ONLY.get()
     assert not STORE_ONLY.get()
+
+
+def test_the_builtins_of_the_namespace(monkeypatch: pytest.MonkeyPatch) -> None:
+    variables = {"HOME": "/h", "print": "inherited"}
+    mapping = Builtins(variables.__getitem__)
+    namespace: dict[str, Any] = {"__builtins__": mapping}
+    assert eval("HOME", namespace) == "/h"
+    assert eval("print", namespace) is print  # a builtin comes first
+    with pytest.raises(NameError, match="'nope'"):
+        eval("nope", namespace)
+    # `_` changes, and a builtin may come later: both are looked up as they are then
+    monkeypatch.setattr(builtins, "_", "shown", raising=False)
+    monkeypatch.setattr(builtins, "added_xoxo", 1, raising=False)
+    assert eval("(_, added_xoxo)", namespace) == ("shown", 1)

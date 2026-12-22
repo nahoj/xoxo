@@ -30,6 +30,7 @@ each inherited variable. This version scans
 ``_find_var_pattern`` against this one.
 """
 
+import builtins
 import contextlib
 import os
 import threading
@@ -385,25 +386,27 @@ def _pop(self: InternalEnvironDict, key: str, *default: object) -> object:
 _PLAIN = (str, int, float, os.PathLike)
 
 
-def _no_text(name: str, value: object, hint: str | None) -> ExpansionError:
+class _NoText(Exception):
+    """A value with no text form: the caller says what that means."""
+
+
+def _no_text(name: str, value: object, where: str, hint: str) -> ExpansionError:
     kind = type(value).__name__
     article = "an" if kind[0].lower() in "aeiou" else "a"
     return ExpansionError(
-        f"${name}: {article} {kind} has no text form; a command cannot receive it\n"
-        f"hint: {hint or f'`@({name})`'}"
+        f"${name}: {article} {kind} has no text form{where}\nhint: {hint}"
     )
 
 
-def text_of(env: Env, name: str, value: object, hint: str | None = None) -> str | None:
+def _converted(env: Env, name: str, value: object) -> str | None:
     """The text of the variable ``name`` for a child process, or None when a child
-    does not get it; ``ExpansionError``, with ``hint``, when ``value`` has none. A name
-    that xonsh registers or matches by a pattern goes through its converter and
-    detyper."""
+    does not get it; ``_NoText`` when ``value`` has none. A name that xonsh registers
+    or matches by a pattern goes through its converter and detyper."""
     if value is None or value is Env.DELETE_VAR:
         return None
     var = _var_of(env, name)
     if var is None and not isinstance(value, _PLAIN):
-        raise _no_text(name, value, hint)
+        raise _NoText
     detyper = env.get_detyper(name)  # of a name xonsh does not know: `str`
     if detyper is None:
         return None
@@ -412,15 +415,25 @@ def text_of(env: Env, name: str, value: object, hint: str | None = None) -> str 
             value = var.convert(value)
         return detyper(value)  # type: ignore[no-any-return]
     except Exception:
-        raise _no_text(name, value, hint) from None
+        raise _NoText from None
+
+
+def text_of(env: Env, name: str, value: object, hint: str | None = None) -> str | None:
+    """The text that a word gets for the variable ``name``, which holds ``value``;
+    None when a child process would not get it. ``ExpansionError``, with ``hint``
+    (`@(name)`, which reads the value as it is), when it has no text."""
+    try:
+        return _converted(env, name, value)
+    except _NoText:
+        raise _no_text(name, value, " here", hint or f"`@({name})`") from None
 
 
 def _text(env: Env, key: str, value: object) -> str | None:
-    """``text_of``, where a value with no text is one that a child does not get:
+    """``_converted``, where a value with no text is one that a child does not get:
     ``check_texts`` says it before a command starts."""
     try:
-        return text_of(env, key, value)
-    except ExpansionError:
+        return _converted(env, key, value)
+    except _NoText:
         return None
 
 
@@ -445,8 +458,12 @@ def check_texts(env: Env, replaced: Container[str] = ()) -> None:
         if key not in replaced:
             var = _var_of(env, str(key))
             if var is None or not var.validate(value):
-                hint = f"`del ${key}`, or another name for the value"
-                text_of(env, str(key), value, hint)
+                try:
+                    _converted(env, str(key), value)
+                except _NoText:
+                    where = "; a command cannot receive it"
+                    hint = f"`del ${key}`, or another name for the value"
+                    raise _no_text(str(key), value, where, hint) from None
 
 
 def _detype(self: Env) -> dict[str, str]:
@@ -499,11 +516,12 @@ def detyped_value(env: Env, name: str) -> str | None:
 
 
 def _read(env: Env, name: str, value: object) -> str | None:
-    """``text_of`` with the hint for a word: `@(name)` reads the session's global, and
-    `@($name)` the variable when there is none."""
+    """``text_of`` for a variable of the environment: a builtin's name (`dir`) does
+    not reach it, `@($name)` does."""
     bound = _BOUND
     known = bound is not None and name in bound.session.namespace
-    return text_of(env, name, value, f"`@({name})`" if known else f"`@(${name})`")
+    hint = f"`@(${name})`" if not known and hasattr(builtins, name) else None
+    return text_of(env, name, value, hint)
 
 
 def _unpinning(original: Any) -> Any:

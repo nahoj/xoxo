@@ -10,13 +10,15 @@ import pytest
 from tests.fakes import FakeBackend
 from xoxo.runtime.at_session import ATTRIBUTES, AtSession
 from xoxo.runtime.types import Result
+from xoxo.runtime.variables import Variables
 
 
 def make(**env: object) -> tuple[AtSession, FakeBackend, list[Result]]:
     backend = FakeBackend()
     backend.env.update(env)
     last = [Result(0)]
-    return AtSession(backend, lambda: last[-1]), backend, last
+    variables = Variables({}, backend)
+    return AtSession(backend, variables, lambda: last[-1]), backend, last
 
 
 def test_env_is_a_view_of_the_backends_environment() -> None:

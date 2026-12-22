@@ -7,6 +7,8 @@ A word reaches here as the tuples that `compiler.lower_u` builds:
     ("bare", s)                unquoted source text: tilde and glob characters active
     ("env", name)              `$NAME`
     ("env_default", name, d)   `${NAME:-d}`
+    ("var", name, x)           `$NAME` where NAME is a local or a closure: its value
+    ("var_default", name, x, d)  the same of `${NAME:-d}`
     ("status",)                `$?`
     ("value", x)               `@(X)` or `$(L)`: any value of the language
                            reference, Conversions; lists multiply
@@ -98,6 +100,10 @@ class ExpandEnv(Protocol):
     def env_str(self, name: str) -> str | None:
         """The string a child process sees for the variable, or None when unset;
         ``ExpansionError`` when its value has no text."""
+        ...
+
+    def var_str(self, name: str, value: object) -> str | None:
+        """``env_str`` of the variable ``name`` if it held ``value``."""
         ...
 
     def last_status(self) -> int:
@@ -196,7 +202,9 @@ def expand_operand(
 
 
 # The parts of an operand whose text is read as a pattern or a regular expression.
-_ACTIVE = frozenset({"bare", "env", "env_default", "status", "value"})
+_ACTIVE = frozenset(
+    {"bare", "env", "env_default", "var", "var_default", "status", "value"}
+)
 
 
 def _braces(parts: Sequence[Part]) -> list[list[Part]]:
@@ -361,9 +369,13 @@ def _options(part: Part, env: ExpandEnv) -> list[tuple[str, _Pieces]]:
         case ("bare", str() as text):
             return [(text, ((True, text),))]
         case ("env", str() as name):
-            return _literal(_variable(name, env))
+            return _literal(_set(name, env.env_str(name)))
         case ("env_default", str() as name, str() as default):
             return _literal(env.env_str(name) or default)
+        case ("var", str() as name, value):
+            return _literal(_set(name, env.var_str(name, value)))
+        case ("var_default", str() as name, value, str() as default):
+            return _literal(env.var_str(name, value) or default)
         case ("status",):
             return _literal(str(env.last_status()))
         case ("value", value):
@@ -373,8 +385,8 @@ def _options(part: Part, env: ExpandEnv) -> list[tuple[str, _Pieces]]:
     raise ValueError(f"unknown word part {part!r}")
 
 
-def _variable(name: str, env: ExpandEnv) -> str:
-    value = env.env_str(name)
+def _set(name: str, value: str | None) -> str:
+    """``value``, the text of the variable ``name``, which must be set."""
     if value is None:
         raise ExpansionError(f"${name} is not set")
     return value

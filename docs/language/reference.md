@@ -581,7 +581,7 @@ P is Python (the version of the running interpreter) plus the operators above an
 - `$(L)`, `${ L }`, `![L]`, `$[L]`, `!(p)`
   - see Running and capturing
 - `$NAME`
-  - the environment variable, as the typed Python value that the runtime holds (`$PATH` is a list). It can be assigned and deleted. In a path variable, an entry that is only a reference to the variable (`$PATH = "/opt/bin:$PATH"`, `$PATH = ["/opt/bin", "$PATH"]`) stands for the entries it held before. See [Variables](#variables).
+  - the variable `NAME`, looked up as [Variables](#variables) says, as the typed Python value that the runtime holds (`$PATH` is a list). It can be assigned and deleted. In a path variable, an entry that is only a reference to the variable (`$PATH = "/opt/bin:$PATH"`, `$PATH = ["/opt/bin", "$PATH"]`) stands for the entries it held before. See [Variables](#variables).
 - `$?`
   - the `Result` of the last command
 
@@ -605,7 +605,7 @@ A string with a `p` prefix is a path: `p"~/notes"` is a `pathlib.Path`. The pref
 The value is `pathlib.Path(s)`, where `s` is the literal's value (after its fields, for `pf`) expanded as Xonsh's p-strings are:
 
 - `$NAME`
-  - replaced by the variable when it is set; an unset name stays as typed (`p"$NOPE/a"` is `Path("$NOPE/a")`, where the word `$NOPE/a` is an error). `${NAME}` is not replaced. Only while `$EXPAND_ENV_VARS` is true (the default).
+  - replaced by the environment variable when it is set; an unset name stays as typed (`p"$NOPE/a"` is `Path("$NOPE/a")`, where the word `$NOPE/a` is an error). `${NAME}` is not replaced. Only while `$EXPAND_ENV_VARS` is true (the default).
 - `~` and `~user`
   - at the start, and after the first `=` and after each `:` that follows it (`p"a=~/x:~/y"`), while `$XONSH_SUBPROC_ARG_EXPANDUSER` is true (the default).
 - `pr"\d"`
@@ -710,6 +710,17 @@ ls *.@(py|md)             # error: write `*.{py,md}`
 
 ### Variables
 
+`x` and `$x` are looked up the same way:
+
+1. locals, then enclosing functions;
+2. the module's globals;
+3. builtins, for a bare name only: an unset `$dir` is not the function;
+4. the environment: `print(HOME)` reads the variable.
+
+- A local read before it is assigned raises `UnboundLocalError`, for `$x` too. The exception is `$x = v`, which does not assign a local.
+- The environment is not in `globals()`: `dir()` and completion stay Python's.
+- A builtin added after start-up is seen; one replaced (`builtins.open = …`) is not.
+
 At the top level (the prompt, a script, a sourced file):
 
 - `x = v` is a Python global: commands do not receive it.
@@ -717,14 +728,16 @@ At the top level (the prompt, a script, a sourced file):
 - A global whose name is set in the environment is that variable (bind on write): after `EDITOR = "vim"` where `EDITOR` was inherited, commands receive `vim`.
   - This holds however the global is bound (`for`, `import`, `def`, `with`, `:=`, etc.).
   - A default that Xonsh registers (`$TITLE`) is not set. `_` and dunder names are never bound, and a module's globals stay its own.
-- `del x` of such a global, and `del $x`, remove both the global and the variable.
+- `del x` of such a global, and `del $x`, remove both the global and the variable. `del $x` also removes a global that is not exported.
 
 A command receives each variable as text:
 
 - a name that Xonsh knows (`$PATH`, any `*PATH` or `*DIRS`, etc.): as Xonsh converts it
 - else a string, number, truth value or path: as `str()` gives it
 - `None`: not at all
-- anything else (a function, a list) is an error in a word that reads it, and when a command starts, whether or not the command uses it: `$FOO: a list has no text form; a command cannot receive it`
+- anything else (a function, a list) is an error:
+  - in a word that reads it, `$x: a list has no text form here`; `@(x)` gives the value as it is;
+  - when a command starts, whether or not the command uses it, for a variable that commands receive: `$x: a list has no text form; a command cannot receive it`
 
 A global that is a path variable takes Xonsh's type once the environment is read: after `PATH = "/bin"`, `PATH` is soon a list, and `$PATH.append(…)` changes it.
 

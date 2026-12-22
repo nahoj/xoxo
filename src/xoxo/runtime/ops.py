@@ -46,7 +46,10 @@ class _ExpansionEnv:
     def env_str(self, name: str) -> str | None:
         if name == "PWD":
             self._session.backend.sync_pwd()
-        return self._session.backend.env_str(name)
+        return self._session.variables.text(name)
+
+    def var_str(self, name: str, value: object) -> str | None:
+        return self._session.backend.env_text(name, value)
 
     def last_status(self) -> int:
         return self._session.last_result.returncode
@@ -68,9 +71,10 @@ class Ops:
 
     @property
     def env(self) -> MutableMapping[str, object]:
-        """The backend's typed environment, with `$PWD` synced first (decision 143)."""
+        """What `$NAME` reads and writes in P where it is no local: the shell's
+        variables (``Variables``), with `$PWD` synced first (decision 143)."""
         self._session.backend.sync_pwd()
-        return self._session.backend.env
+        return self._session.variables
 
     def unset(self, name: str) -> None:
         """What follows `del NAME` of a global: it is no environment variable any

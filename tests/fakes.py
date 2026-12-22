@@ -250,6 +250,15 @@ class FakeBackend:
         value = self.env.get(name)
         return None if value is None else str(value)
 
+    def env_text(self, name: str, value: object) -> str | None:
+        return None if value is None else str(value)
+
+    def env_value(self, name: str) -> object:
+        return self.env[name]
+
+    def env_overridden(self, name: str) -> bool:
+        return False
+
     def env_strings(self) -> dict[str, str]:
         return {name: str(value) for name, value in self.env.items()}
 

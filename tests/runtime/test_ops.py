@@ -439,12 +439,18 @@ def test_run_checks_the_joins(count: int, joins: tuple[str, ...]) -> None:
         session.ops.run(cmds, joins=joins)  # type: ignore[arg-type]
 
 
-def test_env_is_the_backends() -> None:
+def test_env_writes_to_the_backends_and_reads_the_globals() -> None:
     backend, session = make()
     session.ops.env["X"] = "1"
     assert backend.env["X"] == "1"
     assert backend.env["LAST_RETURN_CODE"] == 0
-    assert session.ops.env is backend.env
+    session.namespace["g"] = [1]
+    assert session.ops.env["g"] == [1] and "g" in session.ops.env
+    assert "g" not in backend.env and "g" not in list(session.ops.env)
+    del session.ops.env["g"]
+    assert "g" not in session.namespace
+    with pytest.raises(KeyError):
+        session.ops.env["dir"]  # builtins are no variables
 
 
 def test_exit_raises_system_exit_after_setting_last() -> None:

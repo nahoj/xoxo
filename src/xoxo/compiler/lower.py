@@ -175,6 +175,7 @@ class _Lowering:
         if isinstance(node, EnvRef):
             env = ast.Attribute(ast.Name(abi.OPS, ast.Load()), abi.ENV, ast.Load())
             target = ast.Subscript(env, ast.Constant(node.name), context)
+            target.xoxo_env = True  # type: ignore[attr-defined]  # `compiler.variables`
             return self.u.at(target, hole.span)
         if not isinstance(context, ast.Load):
             verb = "assign to" if isinstance(context, ast.Store) else "delete"

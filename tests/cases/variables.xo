@@ -84,14 +84,14 @@ def EDITOR(): pass
 del $EDITOR
 true
 
-# in a word the hint reads the value: `@($x)` without a global `x`
+# in a word the hint reads the value
 $FOO = [1, 2]
 try:
     $ echo $FOO
 except Exception as error:
     print(error)
-#> $FOO: a list has no text form; a command cannot receive it
-#> hint: `@($FOO)`
+#> $FOO: a list has no text form here
+#> hint: `@(FOO)`
 
 FOO = 0
 $FOO = [1, 2]
@@ -99,7 +99,7 @@ try:
     $ echo "${FOO:-d}"
 except Exception as error:
     print(error)
-#> $FOO: a list has no text form; a command cannot receive it
+#> $FOO: a list has no text form here
 #> hint: `@(FOO)`
 
 # those hints work where no child gets the variable
@@ -263,3 +263,186 @@ printenv x
 #> out
 #> py
 #? 1
+
+# `$x` and `x` are looked up the same way: a global that is not exported
+x = 1
+echo $x "${x}" ${x:-d}
+@ print($x, @.env["x"], "x" in @.env, "x" in list(@.env))
+printenv x
+#> 1 1 1
+#> 1 1 True False
+#? 1
+
+# a local, a parameter, a closure
+def f(n):
+    m = "local"
+    $ echo $n $m ${m:-d}
+    def g():
+        $ echo $n $m
+    g()
+    print($n, f"{$m}", [$n for _ in "a"], (lambda: $m)())
+f("p")
+#> p local local
+#> p local
+#> p local ['p'] local
+
+def f():
+    for p in "ab":
+        print($p)
+    class C:
+        q = 3
+        print($q, $p)
+f()
+#> a
+#> b
+#> 3 b
+
+# a subshell's own name, and one of the function around it
+def f(n):
+    $ ( w = 1; echo $n $w )
+f(0)
+( z = 2; echo $z )
+#> 0 1
+#> 2
+
+# `$i` of a comprehension in a body reads it
+print([$(z = 1; echo $i) for i in "ab"])
+#> ['a', 'b']
+
+# bare names reach the environment, after builtins, wherever Python looks a name up
+@ print(EDITOR)
+@ print([EDITOR for _ in "a"], (lambda: EDITOR)())
+def f(): return EDITOR
+print(f())
+class C:
+    print(EDITOR)
+@ print("EDITOR" in globals())
+#> inherited
+#> ['inherited'] inherited
+#> inherited
+#> inherited
+#> False
+
+$print = "env"
+$v = "env"
+@ print(v)
+v = "global"
+@ print(v)
+#> env
+#> global
+
+# a builtin added later is found
+@ import builtins
+@ builtins.added = "later"
+@ print(added)
+#> later
+
+# `${x:-d}` with a local, a global, nothing
+g = "global"
+e = ""
+def f():
+    l = "local"
+    $ echo ${l:-d} ${g:-d} ${nothing:-d} ${e:-d}
+f()
+#> local global d d
+
+# the environment's own variables are typed
+$PATH.append("/x")
+@ print($PATH[-1])
+#> /x
+
+# builtins are no variables
+echo $dir
+#? 1
+
+@ print($dir)
+#? 1
+
+echo $nope
+#? 1
+
+@ print(nope)
+#? 1
+
+# a value without a text form
+x = [1]
+try:
+    $ echo $x
+except Exception as error:
+    print(error)
+echo @(x)
+#> $x: a list has no text form here
+#> hint: `@(x)`
+#> 1
+
+def f():
+    n = [2]
+    $ echo $n
+try:
+    f()
+except Exception as error:
+    print(error)
+#> $n: a list has no text form here
+#> hint: `@(n)`
+
+$dir = [1]
+try:
+    $ echo $dir
+except Exception as error:
+    print(error)
+#> $dir: a list has no text form here
+#> hint: `@($dir)`
+
+# a local read before it is assigned: Python's error
+def f():
+    $ echo $y
+    y = 1
+y = "global"
+try:
+    f()
+except UnboundLocalError as error:
+    print(error.name or "unbound")
+#> unbound
+
+def f():
+    print($y)
+    y = 1
+f()
+#? 1
+
+# `del $x`: of a local, then of a global that is not exported
+def f():
+    n = 1
+    del $n
+    print("n" in locals())
+f()
+x = 1
+del $x
+@ print("x" in globals())
+#> False
+#> False
+
+# …which a subshell undoes
+x = 1
+(del $x)
+@ print(x)
+#> 1
+
+# `swap` hides a global for the block
+x = 1
+with @.env.swap(x="b"):
+    $ echo $x
+echo $x
+#> b
+#> 1
+
+# `global` reads the global
+x = 1
+def f():
+    global x
+    $ echo $x
+    x = 2
+f()
+echo $x
+#> 1
+#> 2

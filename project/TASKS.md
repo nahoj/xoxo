@@ -83,7 +83,7 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
 - **Tests**: those of the messages; `tests/test_docs.py`.
 - **Done**: `rg -iw 'groups?' src docs` has no line where the word means `( … )`; the suite and `-m perf` pass. One session.
 
-### [ ] T56 `$x` and `x` are looked up the same way
+### [x] T56 `$x` and `x` are looked up the same way
 
 - **Concern**: §2. Today `x = 1; echo $x` is "`$x` is not set" and `print(HOME)` a `NameError`. The guard for exported locals is T58's.
 - **Do**:

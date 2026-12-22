@@ -54,6 +54,7 @@ from xoxo.runtime.xonsh_env import (  # its import patches xonsh's `Env`
     bind,
     check_texts,
     detyped_value,
+    text_of,
 )
 from xoxo.runtime.xonsh_jobtable import (
     SILENT,
@@ -450,6 +451,19 @@ class XonshBackend:
     def env_str(self, name: str) -> str | None:
         value = detyped_value(XSH.env, name)
         return None if value is None else str(value)
+
+    def env_text(self, name: str, value: object) -> str | None:
+        text = text_of(XSH.env, name, value)
+        return None if text is None else str(text)
+
+    def env_value(self, name: str) -> object:
+        if not (name in XSH.env._d or self.env_overridden(name)):
+            raise KeyError(name)
+        return XSH.env[name]
+
+    def env_overridden(self, name: str) -> bool:
+        env = XSH.env
+        return name in env._d._local or any(name in o for o in env._overlay_stack)
 
     def env_strings(self) -> dict[str, str]:
         return {str(k): str(v) for k, v in XSH.env.detype().items()}

@@ -98,6 +98,19 @@ class Backend(Protocol):
         ``ExpansionError`` when the value has no text."""
         ...
 
+    def env_text(self, name: str, value: object) -> str | None:
+        """``env_str`` of the variable ``name`` if it held ``value``."""
+        ...
+
+    def env_value(self, name: str) -> object:
+        """The value of the variable ``name`` if it is set (a default that the
+        runtime registers is not), else ``KeyError``."""
+        ...
+
+    def env_overridden(self, name: str) -> bool:
+        """Whether the running thread has ``name`` from ``override_env``."""
+        ...
+
     def env_strings(self) -> dict[str, str]:
         """The whole environment as a child process sees it."""
         ...

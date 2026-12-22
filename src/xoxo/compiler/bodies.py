@@ -32,6 +32,7 @@ from xoxo.compiler import abi
 from xoxo.compiler.checks import span_of
 from xoxo.compiler.lower_u import call
 from xoxo.compiler.scopes import Scope, Scopes, analyse
+from xoxo.compiler.variables import env_name
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.source import SourceFile
 
@@ -366,15 +367,19 @@ def _reads_from_outside(
     own = opened[id(node)]
     found: set[str] = set()
     for child in ast.walk(node):
-        if not (isinstance(child, ast.Name) and isinstance(child.ctx, ast.Load)):
+        if isinstance(child, ast.Name) and isinstance(child.ctx, ast.Load):
+            name = child.id
+        elif (env := env_name(child)) is not None:  # `$x` of a local reads it
+            name = env
+        else:
             continue
         scope: Scope | None = scopes.scope_of(child)
         assert scope is not None
-        kind = scopes.kind(scope, child.id)
+        kind = scopes.kind(scope, name)
         if kind == "free":
             scope = scope.parent
             while scope is not None and (
-                scope.kind == "class" or child.id not in scope.bound
+                scope.kind == "class" or name not in scope.bound
             ):
                 scope = scope.parent
         elif kind == "global":
@@ -382,7 +387,7 @@ def _reads_from_outside(
         while scope is not None and scope is not own:
             scope = scope.parent
         if scope is None:
-            found.add(child.id)
+            found.add(name)
     return found
 
 
