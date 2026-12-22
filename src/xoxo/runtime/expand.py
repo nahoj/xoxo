@@ -96,7 +96,8 @@ class ExpandEnv(Protocol):
     """What expansion reads from the session."""
 
     def env_str(self, name: str) -> str | None:
-        """The string a child process sees for the variable, or None when unset."""
+        """The string a child process sees for the variable, or None when unset;
+        ``ExpansionError`` when its value has no text."""
         ...
 
     def last_status(self) -> int:

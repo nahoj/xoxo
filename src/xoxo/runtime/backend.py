@@ -94,7 +94,8 @@ class Backend(Protocol):
         ...
 
     def env_str(self, name: str) -> str | None:
-        """The string a child process sees for ``name``."""
+        """The string a child process sees for ``name``, or None when it gets none;
+        ``ExpansionError`` when the value has no text."""
         ...
 
     def env_strings(self) -> dict[str, str]:

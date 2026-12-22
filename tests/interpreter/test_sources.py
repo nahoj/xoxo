@@ -109,3 +109,16 @@ def test_path_of_the_real_backend_is_a_sequence(xonsh_session: object) -> None:
     session = Session(xonsh_session, {})
     assert SessionSources(session).env_is_sequence("PATH") is True
     assert SessionSources(session).env_is_sequence("HOME") is False
+
+
+def test_a_variable_without_a_text_is_nothing_to_complete_from(
+    xonsh_session: object,
+) -> None:
+    from xoxo.completion import Engine
+    from xoxo.runtime.xonsh_backend import XonshBackend
+
+    assert isinstance(xonsh_session, XonshBackend)
+    sources = SessionSources(Session(xonsh_session, {}))
+    with xonsh_session.override_env({"XOXO_LIST": [1, 2]}):
+        found = Engine(sources).complete("ls $XOXO_LIST/", 14)
+    assert (found.items, found.markers) == ((), ("paths: $XOXO_LIST is not set",))

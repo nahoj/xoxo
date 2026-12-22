@@ -5,6 +5,7 @@ from collections.abc import Iterable, Mapping, Sequence
 
 from xoxo.runtime.aliases import TextAlias
 from xoxo.runtime.session import Session
+from xoxo.runtime.types import ExpansionError
 
 
 class SessionSources:
@@ -20,7 +21,10 @@ class SessionSources:
         return list(self._session.backend.env)
 
     def env_str(self, name: str) -> str | None:
-        return self._session.backend.env_str(name)
+        try:
+            return self._session.backend.env_str(name)
+        except ExpansionError:  # no text: nothing to complete from
+            return None
 
     def env_is_sequence(self, name: str) -> bool:
         value = self._session.backend.env.get(name)
@@ -40,7 +44,7 @@ class SessionSources:
         try:
             return os.getcwd()
         except OSError:  # the directory was removed under us
-            return self._session.backend.env_str("PWD") or "/"
+            return self.env_str("PWD") or "/"
 
     def child_env(self) -> Mapping[str, str]:
         return self._session.backend.env_strings()

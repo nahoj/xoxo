@@ -716,7 +716,7 @@ A command receives each variable as text:
 - a name that Xonsh knows (`$PATH`, any `*PATH` or `*DIRS`, etc.): as Xonsh converts it
 - else a string, number, truth value or path: as `str()` gives it
 - `None`: not at all
-- anything else (a function, a list) is an error when a command starts, whether or not the command uses it: `$FOO: a list has no text form; a command cannot receive it`
+- anything else (a function, a list) is an error in a word that reads it, and when a command starts, whether or not the command uses it: `$FOO: a list has no text form; a command cannot receive it`
 
 A global that is a path variable takes Xonsh's type once the environment is read: after `PATH = "/bin"`, `PATH` is soon a list, and `$PATH.append(…)` changes it.
 

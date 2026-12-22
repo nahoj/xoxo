@@ -78,7 +78,58 @@ try:
 except Exception as error:
     print(error)
 #> $EDITOR: a function has no text form; a command cannot receive it
-#> hint: `@(EDITOR)`
+#> hint: `del $EDITOR`, or another name for the value
+
+def EDITOR(): pass
+del $EDITOR
+true
+
+# in a word the hint reads the value: `@($x)` without a global `x`
+$FOO = [1, 2]
+try:
+    $ echo $FOO
+except Exception as error:
+    print(error)
+#> $FOO: a list has no text form; a command cannot receive it
+#> hint: `@($FOO)`
+
+FOO = 0
+$FOO = [1, 2]
+try:
+    $ echo "${FOO:-d}"
+except Exception as error:
+    print(error)
+#> $FOO: a list has no text form; a command cannot receive it
+#> hint: `@(FOO)`
+
+# those hints work where no child gets the variable
+$FOO = [1, 2]
+FOO=3 echo @($FOO)
+#> 1 2
+
+FOO = 0
+$FOO = [1, 2]
+FOO=3 echo @(FOO)
+#> 1 2
+
+$FOO = ["/"]
+cd @($FOO)
+@ print(__import__("os").getcwd())
+#> /
+
+# else the command then says what to do
+$FOO = [1, 2]
+try:
+    $ echo @($FOO)
+except Exception as error:
+    print(error)
+#> $FOO: a list has no text form; a command cannot receive it
+#> hint: `del $FOO`, or another name for the value
+
+$FOO = [1, 2]
+del $FOO
+echo ok
+#> ok
 
 # also for a variable that is no global
 $FOO = [1, 2]
