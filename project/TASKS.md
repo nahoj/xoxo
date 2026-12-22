@@ -263,7 +263,7 @@ Added by the PO during the run of 2026-12-22. The PO's aim: a subshell behaves a
 - **Docs**: architecture.md, State owners: the alias table.
 - **Done**: the rows pass; `test_a_subshell_costs_little` holds. One session.
 
-### [ ] T69 `source` in a subshell stays inside
+### [x] T69 `source` in a subshell stays inside
 
 - **Concern**: after `y = "outer"`, `( source inc.xo )` with `y = "sourced"` in the file leaves `y` as `sourced`; in a job, the shell sees it while the job runs. `( y = 1; source inc.xo; echo $y )` prints 1: the file neither sees nor sets the body's `y`. The variables of `source-bash` and `source-zsh` already stay inside, their aliases with T68. `source-xonsh` (so `source f.xsh`) binds in the session as xoxo's does.
 - **Rule**: in a subshell, a sourced file runs as if its top level were the body's. What it binds, exports, or defines is the subshell's:

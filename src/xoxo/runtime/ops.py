@@ -12,6 +12,7 @@ import pathlib
 from collections.abc import Callable, MutableMapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import replace
+from functools import partial
 from types import FunctionType
 from typing import TYPE_CHECKING, Literal
 
@@ -87,13 +88,13 @@ class Ops:
             self._session.variables.unset(name)
 
     def inherit(self, /, **names: FunctionType) -> None:
-        """At the start of a subshell's body: those of its locals that are variables
-        (``Variables.inherited``) are the subshell's; each value, `lambda: NAME`,
-        gives the cell."""
+        """At the start of a subshell's body: its locals, of which those that are
+        variables (``Variables.inherited``) are the subshell's; each value,
+        `lambda: NAME`, gives the cell."""
         for name, local in names.items():
-            if self._session.variables.inherited(name):
-                assert local.__closure__ is not None
-                variables.inherit(name, local.__closure__[0])
+            assert local.__closure__ is not None
+            inherited = self._session.variables.inherited(name)
+            variables.inherit(name, local.__closure__[0], inherited)
 
     def exports(self, inside: bool = False) -> AbstractContextManager[object]:
         """Around the body of a function that exports a local: the layer of the call.
@@ -116,42 +117,66 @@ class Ops:
             cell.cell_contents = self._session.backend.env_typed(name, value)
         variables.export(name, cell)
 
-    def export_name(self, name: str, local: Callable[[], object] | None = None) -> None:
+    def export_name(self, name: str, local: FunctionType | None = None) -> None:
         """`export NAME` where no local is ``name``, or, in a subshell, one of a
         function around it, which ``local`` gives (``Variables.export``)."""
-        self._session.variables.export(name, local)
+        found = None if local is None else partial(self._as_here, name, local)
+        self._session.variables.export(name, found)
 
-    def own(self, name: str, local: Callable[[], object]) -> object:
+    def _as_here(self, name: str, local: FunctionType) -> object:
+        """The local around that ``local``, `lambda: NAME`, gives, as the running
+        subshell has it: its copy of a body's local, else the local."""
+        assert local.__closure__ is not None
+        cell = variables.copy_of_local(name, local.__closure__[0])
+        if cell is None or (value := variables.value_of(cell)) is variables.DELETED:
+            return local()
+        return value
+
+    def _says(self, name: str) -> bool:
+        """Whether the layers, or a `$name = …` of what a sourced file bound, say
+        something about ``name``, before any local around."""
+        if variables.find(name) is not None:
+            return True
+        files = variables.sourced()
+        return files is not None and name in files.assigned
+
+    def own(self, name: str, local: FunctionType) -> object:
         """A read of a local of a function around, which a subshell may have a copy
-        of: in a subshell, what the layers say, else the local."""
+        of: in a subshell, what the layers say, else its copy of the local."""
         if not variables.in_subshell():
             return local()
         try:
             value = variables.lookup(name)
         except KeyError:
-            return local()
+            if not self._says(name):
+                return self._as_here(name, local)
+            value = variables.sourced_item(name)
         if value is variables.DELETED:
             raise NameError(f"name {name!r} is not defined", name=name)
         return value
 
-    def own_env(self, name: str, local: Callable[[], object]) -> object:
+    def own_env(self, name: str, local: FunctionType) -> object:
         """``own`` for `$NAME`."""
-        if variables.in_subshell() and variables.find(name) is not None:
+        if not variables.in_subshell():
+            return local()
+        if self._says(name):
             return self.env[name]
-        return local()
+        return self._as_here(name, local)
 
-    def own_part(self, part: Part, name: str, local: Callable[[], object]) -> Part:
+    def own_part(self, part: Part, name: str, local: FunctionType) -> Part:
         """``own`` for ``part``, a word's read of `$NAME` (``word``)."""
-        if variables.in_subshell() and variables.find(name) is not None:
+        here = variables.in_subshell()
+        if here and self._says(name):
             return part
+        value = self._as_here(name, local) if here else local()
         kind, _, *default = part
-        return ("var" if kind == "env" else "var_default", name, local(), *default)
+        return ("var" if kind == "env" else "var_default", name, value, *default)
 
-    def seed(self, name: str, local: Callable[[], object]) -> None:
+    def seed(self, name: str, local: FunctionType) -> None:
         """Before `$NAME += …` in a subshell: the layers get a copy of the local, when
         they say nothing."""
-        if variables.find(name) is None:
-            variables.write(name, variables.copied(local()))
+        if not self._says(name):
+            variables.write(name, variables.copied(self._as_here(name, local)))
 
     def drop(self, name: str) -> None:
         """`del $NAME` in a subshell of a local of a function around it: unset for the
@@ -164,8 +189,11 @@ class Ops:
 
     def read(self, name: str) -> object:
         """The global ``name`` as an export of a calling function, or a `swap`, has
-        it."""
-        value = variables.lookup(name)
+        it, or as a sourced file of the subshell bound it."""
+        try:
+            value = variables.lookup(name)
+        except KeyError:
+            return variables.sourced_item(name)
         if value is variables.DELETED:
             raise NameError(f"name {name!r} is not defined", name=name)
         return value

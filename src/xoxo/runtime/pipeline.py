@@ -243,7 +243,7 @@ def report_not_found(session: "Session", proc: Proc, plan: Plan) -> None:
     if proc.not_found is None:
         return
     name = proc.not_found_name or plan.wired[proc.not_found].argv[0]
-    text = not_found_message(name, session.namespace).encode()
+    text = not_found_message(name, session.variables.namespace).encode()
     target = stderr_file(plan.wired[proc.not_found])
     if target is not None:
         path, mode = target

@@ -67,6 +67,7 @@ INTERNAL: dict[str, tuple[str, ...]] = {
     ),
     "xoxo.runtime.xonsh_env": (
         "xoxo.runtime.process_variables",
+        "xoxo.runtime.sourced",
         "xoxo.runtime.types",
         "xoxo.runtime.variables",
         "xoxo.syntax.shell_names",

@@ -12,6 +12,7 @@ from xoxo.interpreter.errors import report
 from xoxo.runtime import Session
 from xoxo.runtime.aliases import AliasError
 from xoxo.runtime.convert import exit_status
+from xoxo.runtime.sourced import source_namespace
 from xoxo.runtime.types import CommandError, Result
 from xoxo.syntax import SourceFile, XoxoSyntaxError
 
@@ -28,7 +29,8 @@ __all__ = [  # for `cli`
 def run_source(
     session: Session, src: SourceFile, *, interactive: bool, hint: str | None = None
 ) -> int:
-    """Compile and run ``src``; return the exit status of ``$?`` afterwards.
+    """Compile and run ``src``, in a subshell in the namespace of its own
+    (``source_namespace``); return the exit status of ``$?`` afterwards.
 
     An uncaught exception is reported and gives 1, except a failed command (a
     ``CommandError``), which gives its own status. `exit N` raises
@@ -37,7 +39,7 @@ def run_source(
     """
     try:
         code = compile_xoxo(src, interactive=interactive)
-        exec(code, session.namespace)
+        exec(code, source_namespace(session.variables))
     except Exception as error:  # includes XoxoSyntaxError
         report(
             error,

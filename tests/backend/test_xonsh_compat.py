@@ -467,6 +467,16 @@ def test_aliases_keep_their_entries_in_raw_and_docs_only() -> None:
     assert vars(table) == {"_raw": {"a": ["ls"]}, "_docs": {"a": "d"}}
 
 
+def test_xonsh_sources_a_file_in_ctx(xonsh_session: XonshBackend) -> None:
+    """``xonsh_env`` makes `XSH.ctx` a property, for a subshell's `source-xonsh`."""
+    from xonsh.aliases import source_alias_fn
+    from xonsh.built_ins import XSH, XonshSession
+
+    assert "ctx = XSH.ctx" in inspect.getsource(source_alias_fn)
+    assert isinstance(vars(XonshSession)["ctx"], property)  # ours: xonsh has none
+    assert "ctx" in vars(XSH)
+
+
 def test_the_default_table_holds_no_string() -> None:
     """`XoxoAliases.__setitem__` runs for these inside `XSH.load`, before the compile
     hook exists: a `str` there would be refused."""

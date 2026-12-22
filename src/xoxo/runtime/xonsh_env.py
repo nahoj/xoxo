@@ -1,4 +1,4 @@
-"""Patches of xonsh's ``Env``:
+"""Patches of xonsh's ``Env``, and of ``XSH.ctx``:
 
 - its variable patterns without a scan of every variable (T25.2, decision 151);
 - a path variable assigned a value that refers to itself;
@@ -6,7 +6,8 @@
   that are variables, between its thread-local variables and its global ones, for
   reads, writes and what children get;
 - the text of a value for a child, or an error (``text_of``);
-- no key left in the thread-local variables after a ``swap``.
+- no key left in the thread-local variables after a ``swap``;
+- `XSH.ctx`, where xonsh runs a sourced file, is a subshell's own namespace in it.
 
 Reserved to the backend, which imports it for its effect.
 
@@ -41,10 +42,12 @@ from collections.abc import (
 )
 from typing import Any
 
+from xonsh.built_ins import XonshSession
 from xonsh.environ import Env, EnvPath, InternalEnvironDict, VarPattern
 
 import xoxo.runtime.process_variables as process
 import xoxo.runtime.variables as variables
+from xoxo.runtime.sourced import source_namespace
 from xoxo.runtime.types import ExpansionError
 from xoxo.syntax.shell_names import is_process_name
 
@@ -316,10 +319,13 @@ class _Bound(Mapping[str, object]):
                     typed = as_typed(self.env, key, value)
                 except Exception:
                     raise KeyError(key) from None
-                if variables.in_subshell():
+                files = variables.sourced()
+                # what a file of the subshell bound is its own already
+                own = files is not None and files.binds(key)
+                if variables.in_subshell() and not own:
                     kept = variables.copied(typed)
                     if isinstance(kept, variables.MUTABLE):
-                        namespace = self.session.namespace
+                        namespace = self.session.session_namespace
                         variables.keep_copy(key, kept, value, namespace)
                     return kept
                 if _changed_in_place(typed, value):
@@ -427,7 +433,7 @@ def _extra_keys(data: InternalEnvironDict) -> dict[str, None]:
     keys = variables.names()
     session = _session_of(data)
     if session is not None:
-        keys.update((n, None) for n in list(session.flagged) if n in session.namespace)
+        keys.update((n, None) for n in list(session.flags()) if n in session.namespace)
     keys.update(dict.fromkeys(data._local))
     return keys
 
@@ -675,6 +681,20 @@ def _unpinning(original: Any) -> Any:
     return swap
 
 
+def _ctx(xsh: XonshSession) -> Any:
+    """``XSH.ctx`` of the bound session's shell that runs (``source_namespace``). A
+    property, not a swap of the attribute, which is the process's."""
+    ctx = xsh.__dict__["ctx"]
+    bound = _BOUND
+    if bound is None or ctx is not bound.session.session_namespace:
+        return ctx
+    return source_namespace(bound.session)
+
+
+def _set_ctx(xsh: XonshSession, ctx: Any) -> None:
+    xsh.__dict__["ctx"] = ctx
+
+
 def install() -> None:
     """Replace the methods; once."""
     if getattr(Env, "_xoxo_patterns", False):
@@ -702,6 +722,8 @@ def install() -> None:
     Env._vars = _TrackedVars()
     Env._xonsh_find_var_pattern = Env._find_var_pattern
     Env._find_var_pattern = _find_var_pattern
+    # a data descriptor: it wins over the attribute that `__init__` and `load` set
+    XonshSession.ctx = property(_ctx, _set_ctx)
     Env._xoxo_patterns = True
 
 

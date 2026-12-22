@@ -418,3 +418,11 @@ def test_a_read_of_an_exported_local_from_another_scope(
     assert "\n".join(map(ast.unparse, nested.body)) == ast.unparse(ast.parse(expected))
     assert "own" not in ast.unparse(own)  # the function's own reads are Python's
     assert "O.export('x', lambda: x)" in lowered
+
+
+def test_a_read_of_a_bodys_local_from_another_scope() -> None:
+    """A subshell has its own copy of it, which a sourced file may assign."""
+    source = "( y = 1; ( print(y) ); print(y) )"
+    lowered = dump(SourceFile("<t>", source), "python").replace("__xoxo__", "O")
+    assert lowered.count("O.own('y', lambda: y) if __xoxo_n__ else y") == 1
+    assert "O.inherit(y=lambda: y)" in lowered
