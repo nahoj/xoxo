@@ -1,0 +1,25 @@
+project/STATUS.md
+  s_14ed71a5ef6b6c::t_02a1748fa95a2b 3
+project/TASKS.md
+  s_14ed71a5ef6b6c::t_3641cd0cbe17e4 53
+tests/conftest.py
+  s_14ed71a5ef6b6c::t_2fa00ed0cb517c 11,80-100
+tests/repl/test_completion.py
+  s_14ed71a5ef6b6c::t_a0d3d7116e7b0a 98-101,109-119
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2d2355e16e28886e260d96943f17fb246b5cc5f2",
+  "prompts": {},
+  "sessions": {
+    "s_14ed71a5ef6b6c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "aab52c1f-12fa-4a0f-afc4-2347cd42ee4f",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
