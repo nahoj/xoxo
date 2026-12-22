@@ -123,6 +123,23 @@ def job_number(pipeline: Any) -> int | None:
     return None
 
 
+def add_thread_job(pipeline: Any, command: str) -> None:
+    """The job of a background pipeline of threads only (`( L ) &`, `f &`), which
+    xonsh leaves out of its table: put there, it has a number and `jobs` lists it. It
+    has no process of its own: no pid and no process group to signal."""
+    xonsh_jobs.add_job(
+        {
+            "cmds": [command],
+            "pids": [],
+            "status": "running",
+            "obj": pipeline.proc,
+            "bg": True,
+            "pipeline": pipeline,
+            "pgrp": None,
+        }
+    )
+
+
 def live_jobs() -> list[int]:
     """The numbers of the jobs that have not ended, the current one first. Not the
     foreground pipeline that is asking (see ``is_running_foreground``)."""

@@ -255,7 +255,8 @@ class ULowering:
     def _start(
         self, pipeline: UPipeline, capture: str, span: Span, *, announce: bool = False
     ) -> ast.Call:
-        cmds, keywords = self._pipeline_args(pipeline, capture, checked=False)
+        # A subshell or group that is a job checks its lists as a subshell does.
+        cmds, keywords = self._pipeline_args(pipeline, capture, checked=True)
         if announce:  # `p &`: the interactive shell says when it ends
             keywords.append(ast.keyword("announce", ast.Constant(True)))
         return self.at(call(abi.START, [cmds], keywords), span)

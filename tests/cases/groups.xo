@@ -495,3 +495,145 @@ printenv EDITOR
 #> c
 #> CommandError
 #> nano
+
+# a stage that runs Python code has its own directory and umask
+cd /
+(cd /usr; sleep 0.4; pwd) | { sleep 0.3; pwd; cat; }
+( cd /usr; sleep 0.3; pwd ) | { cd /etc; sleep 0.1; pwd; cat; }
+pwd
+#> /
+#> /usr
+#> /etc
+#> /usr
+#> /
+
+import os
+_ = os.umask(0o022)
+( @ os.umask(0o077); $ sleep 0.2; sh -c umask ) | { @ os.umask(0o007); $ cat; sh -c umask; }
+sh -c umask
+#> 0077
+#> 0007
+#> 0022
+
+# its variables, those of the caller when the pipeline starts
+def sorted_c():
+    local -x LC_ALL = "C"
+    $ true | { printenv LC_ALL; }
+def f():
+    local -x X = "f"
+    $ ( $X = "a"; sleep 0.2; echo $X ) | { sleep 0.1; echo $X; cat; }
+    $ echo $X
+sorted_c()
+f()
+#> C
+#> f
+#> a
+#> f
+
+import contextvars
+v = contextvars.ContextVar("v", default="unset")
+_ = v.set("set")
+( @ print(v.get()); @ _ = v.set("stage") ) | cat
+@ print(v.get())
+#> set
+#> set
+
+# a function alias too, as a stage or with `&`
+def g(args):
+    $ cd /etc
+    $G = "v"
+    $ pwd
+aliases["g"] = g
+cd /
+g | cat
+g &
+sleep 1
+pwd
+printenv G || echo unset
+#> /etc
+#> /etc
+#> /
+#> unset
+
+# a subshell or a group as a job
+(sleep 0.5; echo a) &
+echo b; sleep 1.5
+echo c
+#> b
+#> a
+#> c
+
+# it starts with what the shell has then
+cd /
+$HOME = "/then"
+( sleep 0.3; pwd; echo $HOME ) &
+cd /usr
+$HOME = "/later"
+sleep 1.5
+echo $HOME
+pwd
+#> /
+#> /then
+#> /later
+#> /usr
+
+x = 1
+{ x = 2; echo $x } &
+sleep 1
+echo $x
+#> 2
+#> 1
+
+# its lists are checked, as a subshell's, and `exit` ends it only
+( false; echo no ) &
+( exit 3 ) &
+sleep 0.5
+echo after
+#> after
+
+# it has no process: `fg` and `bg` do not act on it
+( sleep 2 ) > /dev/null &
+jobs
+fg 2> err || cat err
+bg %1 2> err || cat err
+#> [1]+  Running                 ( … ) &
+#> fg: no current job
+#> bg: %1: runs in a thread of the shell, no process
+
+# a stage inside a subshell starts with what the subshell set
+( $X = 1; true | { printenv X; } )
+def h(args):
+    $ printenv X
+aliases["h"] = h
+( $X = 2; h | cat )
+def f():
+    local -x X = "f"
+    $ h | cat
+f()
+#> 1
+#> 2
+#> f
+
+# `exit` in a subshell inside a stage or a job sets `$?`, and does not leave the shell
+( (exit 5; echo no) || echo $? ) | cat
+( (exit 6) || echo $?; echo on ) | cat
+true | { (exit 7) || echo $?; }
+( exit 3 ) &
+sleep 1
+echo after
+#> 5
+#> 6
+#> on
+#> 7
+#> after
+
+( a; b ) &
+#=
+O.start(
+    [O.stage(lambda: O.check(O.run([O.cmd(['a'])])), lambda: O.run([O.cmd(['b'])]), shown='( … )')],
+    announce=True,
+)
+
+{ a } &
+#=
+O.start([O.stage(lambda: O.run([O.cmd(['a'])]), shown='{ … }')], announce=True)

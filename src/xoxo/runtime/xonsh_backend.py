@@ -8,6 +8,7 @@ import builtins
 import dataclasses
 import itertools
 import os
+import shlex
 import signal
 import sys
 import threading
@@ -26,6 +27,7 @@ from xonsh.procs.proxies import ProcProxyThread
 from xonsh.procs.specs import run_subproc
 from xonsh.tools import XonshError, expand_path
 
+import xoxo.runtime.subshell as subshell
 import xoxo.runtime.variables as variables
 from xoxo.runtime.aliases import (
     THREADED,
@@ -37,12 +39,14 @@ from xoxo.runtime.aliases import (
 from xoxo.runtime.backend import Proc
 from xoxo.runtime.definitions import Definition
 from xoxo.runtime.jobs import JobRow
+from xoxo.runtime.subshell import NO_OWN_CWD, Fork
 from xoxo.runtime.types import Command, Redirect, RedirectError, Result
 from xoxo.runtime.xonsh_aliases import (
     XoxoAliases,
     install_alias_errors,
     install_shared_redirects,
     keep_foreign_texts,
+    take_thread_exit,
 )
 from xoxo.runtime.xonsh_builtins import (
     Builtins,
@@ -60,6 +64,7 @@ from xoxo.runtime.xonsh_env import (  # its import patches xonsh's `Env`
 from xoxo.runtime.xonsh_jobtable import (
     SILENT,
     THREAD_PROCS,
+    add_thread_job,
     ctrl_c_left_the_line_open,
     install_locked_waitpid,
     install_silent_job_print,
@@ -232,6 +237,11 @@ def _output_is_unread(pipeline: Any) -> bool:
     )
 
 
+def _is_thread_job(pipeline: Any) -> bool:
+    """Whether a background pipeline runs in threads and xonsh gave it no job."""
+    return job_number(pipeline) is None and isinstance(pipeline.proc, ProcProxyThread)
+
+
 def _redirect(redirect: Redirect) -> tuple[str, ...]:
     if redirect.mode == "dup":
         assert isinstance(redirect.target, int)
@@ -245,6 +255,7 @@ class XonshBackend:
     def __init__(self, namespace: dict[str, Any]) -> None:
         before = set(vars(builtins))
         self._aliases = XoxoAliases(make_default_aliases())
+        self._aliases.set_fork(lambda: Fork(self).run)
         keep_foreign_texts()
         XSH.load(
             ctx=namespace, execer=Execer(filename="<xonsh>"), aliases=self._aliases
@@ -397,7 +408,8 @@ class XonshBackend:
             cmds.append("&")
             envs.append(None)
         SILENT.on = background
-        if not background and THREADED.get() is None:  # the main thread waits here
+        waits = not background and THREADED.get() is None  # the main thread waits here
+        if waits:
             THREAD_PROCS.since = THREAD_PROCS.snapshot()
         # only the main thread may set a handler, and only there is one set
         main = threading.current_thread() is threading.main_thread()
@@ -410,9 +422,14 @@ class XonshBackend:
         except SystemExit as exit_:  # `exit`: reported through take_exit
             code = exit_.code
             return _ExitedProc(code if isinstance(code, int) else int(bool(code)))
+        else:
+            if background and _is_thread_job(pipeline):
+                shown = (c.shown or shlex.join(c.argv) for c in resolved)
+                add_thread_job(pipeline, " | ".join(shown))
         finally:
             SILENT.on = False
-            THREAD_PROCS.since = None
+            if waits:  # not a stage's or a job's thread, whose pipelines run meanwhile
+                THREAD_PROCS.since = None
             if sigint is not None:
                 restore_sigint(sigint, pipeline)
         at_prompt = XSH.env.get("XONSH_INTERACTIVE") and not background
@@ -480,6 +497,8 @@ class XonshBackend:
         return DIRSTACK  # type: ignore[no-any-return]
 
     def chdir(self, path: str) -> None:
+        if not subshell.own_cwd():
+            raise OSError(NO_OWN_CWD)
         previous = os.getcwd()
         os.chdir(path)
         XSH.env["OLDPWD"] = previous
@@ -511,6 +530,11 @@ class XonshBackend:
         )
 
     def take_exit(self) -> int | None:
+        if threading.current_thread() is not threading.main_thread():
+            if (status := take_thread_exit()) is not None:
+                return status
+            if THREADED.get() is not None:  # the process's `exit` is not a stage's
+                return None
         status = XSH.exit
         XSH.exit = None
         return None if status is None else int(status)

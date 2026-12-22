@@ -17,12 +17,14 @@ _STATUS_WIDTH = 24  # bash pads the status to this column: `[1]+  Done` + spaces
 class JobRow:
     """A job of the runtime's table, as data. ``mark``: `+`, `-` or a space. ``state``:
     bash's word (`Running`, `Stopped`). ``command``: the command line, with ` &` for
-    a running background job."""
+    a running background job. ``thread``: it runs in threads of the shell only, with no
+    process that `fg` or `bg` could act on."""
 
     number: int
     mark: str
     state: str
     command: str
+    thread: bool = False
 
 
 @dataclass(frozen=True, slots=True)

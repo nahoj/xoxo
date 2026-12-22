@@ -556,17 +556,27 @@ class _Parser:
 
     def _background(self, ulist: UList, amp: Token) -> UList:
         """`p &`: the statement starts the pipeline in the background. Only one
-        pipeline of commands can: no list, subshell, group, value pipe or `!`."""
-        if not _commands_only(_single_pipeline(ulist)):
+        pipeline of commands, or one subshell or group alone: no list, value pipe or
+        `!`."""
+        pipeline = _single_pipeline(ulist)
+        if not (_commands_only(pipeline) or _lone_compound(pipeline)):
             raise self._fail(
                 amp,
-                "`&` can only follow one pipeline of commands",
-                "use `!(p)` for a job you keep; a list, a subshell or a group "
-                "cannot run in the background yet",
+                "`&` can only follow one pipeline of commands, a subshell or a group",
+                f"`{self._as_job(ulist)}` runs it all as one job",
             )
         self.i += 1
         span = Span(ulist.span.start, amp.end)
         return UList(span, ulist.operands, ulist.ops, ulist.tail, True, ulist.context)
+
+    def _as_job(self, ulist: UList) -> str:
+        """``ulist`` written as a background statement."""
+        text = self.src.text[ulist.span.start : ulist.span.end].strip()
+        if "\n" in text:
+            return "( … ) &"
+        if _lone_compound(_single_pipeline(ulist)):
+            return f"{text} &"
+        return f"( {text} ) &"
 
     def _open_form(self) -> Hole:
         """`$ L` in Python text: the list runs to the end of its frame (a header colon,
@@ -653,7 +663,7 @@ class _Parser:
         raise self._fail_span(
             ulist.span,
             "`!(…)` holds one pipeline of commands",
-            "use `![…]` for a list, a subshell, a group or `!`",
+            f"`{self._as_job(ulist)}` runs it as a job, `![…]` runs it and waits",
         )
 
     def _streams(self, token: Token, form: str, default: Streams) -> Streams:
@@ -1247,6 +1257,16 @@ def _commands_only(pipeline: UPipeline | None) -> TypeGuard[UPipeline]:
         pipeline is not None
         and not pipeline.bang
         and all(isinstance(e, UCommand) for e in pipeline.elements)
+    )
+
+
+def _lone_compound(pipeline: UPipeline | None) -> bool:
+    """Whether ``pipeline`` is one subshell or group and nothing else (no `!`)."""
+    return (
+        pipeline is not None
+        and not pipeline.bang
+        and len(pipeline.elements) == 1
+        and isinstance(pipeline.elements[0], Compound)
     )
 
 

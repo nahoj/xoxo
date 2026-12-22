@@ -1,8 +1,9 @@
 """``subshell``: its own variables, and the directory, directory stack and umask
-restored."""
+restored. ``Fork``: the same for a thread of its own."""
 
 import os
-from collections.abc import Iterator
+import threading
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import CellType
 from typing import Any
@@ -11,10 +12,14 @@ import pytest
 from xonsh.built_ins import XSH
 from xonsh.environ import Env
 
-from xoxo.runtime.subshell import subshell
+from xoxo.runtime import subshell as subshells
+from xoxo.runtime.aliases import THREADED, Threaded
+from xoxo.runtime.subshell import Fork, own_cwd, subshell
+from xoxo.runtime.types import Command
 from xoxo.runtime.variables import Layer, Variables, inherit, pushed, unset
 from xoxo.runtime.xonsh_backend import XonshBackend
 from xoxo.runtime.xonsh_env import bind
+from xoxo.runtime.xonsh_jobtable import THREAD_PROCS
 
 A, B, NEW = "XOXO_SUB_A", "XOXO_SUB_B", "XOXO_SUB_NEW"
 # A variable with a mutable value that is no shell name, typed by its suffix.
@@ -182,3 +187,112 @@ def test_the_umask(env: Env, xonsh_session: XonshBackend) -> None:
         assert os.umask(0o022) == 0o022
     finally:
         os.umask(before)
+
+
+def _in_a_thread[T](body: Callable[[], T]) -> T:
+    found: list[T] = []
+    thread = threading.Thread(target=lambda: found.append(body()))
+    thread.start()
+    thread.join()
+    return found[0]
+
+
+def test_a_fork_starts_with_the_callers_variables_and_directory_of_then(
+    env: Env, xonsh_session: XonshBackend, tmp_path: Path
+) -> None:
+    (tmp_path / "sub").mkdir()
+    with pushed(Layer({NEW: CellType("then")}, call=True)) as call:
+        fork = Fork(xonsh_session)
+        call.cells[NEW].cell_contents = "later"
+        os.chdir(tmp_path / "sub")
+
+        def body() -> tuple[object, str, bool]:
+            seen = env[NEW]
+            env[NEW] = "inside"
+            return seen, os.getcwd(), own_cwd()
+
+        assert _in_a_thread(lambda: fork.run(body)) == ("then", str(tmp_path), True)
+        assert env[NEW] == "later"
+    assert Path.cwd() == tmp_path / "sub"
+
+
+def test_a_fork_restores_the_directory_stack(
+    env: Env, xonsh_session: XonshBackend
+) -> None:
+    before = list(xonsh_session.dirstack)
+    fork = Fork(xonsh_session)
+    _in_a_thread(lambda: fork.run(lambda: xonsh_session.dirstack.append("/more")))
+    assert xonsh_session.dirstack == before
+
+
+def test_a_thread_without_a_directory_of_its_own(
+    env: Env,
+    xonsh_session: XonshBackend,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Another system, or a sandbox that refuses `unshare`."""
+    monkeypatch.setattr(subshells, "_unshare_cwd", lambda: False)
+    fork = Fork(xonsh_session)
+
+    def body() -> str:
+        with pytest.raises(OSError, match="cannot change directory"):
+            xonsh_session.chdir("/")
+        here = os.getcwd()
+        with subshell(xonsh_session):
+            os.chdir("/")  # as the shell's own `cd` meanwhile
+        assert os.getcwd() == "/"  # not put back over it
+        return here
+
+    assert _in_a_thread(lambda: fork.run(body)) == str(tmp_path)
+    assert own_cwd()  # the thread's answer, not the process's
+
+
+def test_a_threads_pipeline_leaves_the_main_threads_interrupt_alone(
+    env: Env, xonsh_session: XonshBackend
+) -> None:
+    def body() -> None:
+        THREADED.set(Threaded("job", {}, lambda fd, n: lambda: None))
+        xonsh_session.start([Command(("true",))], background=False).wait()
+
+    fork = Fork(xonsh_session)
+    THREAD_PROCS.since = since = THREAD_PROCS.snapshot()
+    try:
+        _in_a_thread(lambda: fork.run(body))
+        assert THREAD_PROCS.since == since
+    finally:
+        THREAD_PROCS.since = None
+
+
+@pytest.mark.parametrize("name", ["cd", "pushd", "popd"])
+def test_the_directory_commands_refuse_without_a_directory_of_their_own(
+    env: Env,
+    xonsh_session: XonshBackend,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+) -> None:
+    monkeypatch.setattr(subshells, "own_cwd", lambda: False)
+    alias = XSH.aliases.raw(name)
+    out, err, status = getattr(alias, "func", alias)(["/"])
+    assert (out, status) == ("", 1)
+    assert err == (
+        f"{name}: a pipeline stage cannot change directory on this system\n"
+        "hint: put `( cd DIR; … )` alone, or use `git -C DIR`\n"
+    )
+    assert Path.cwd() == tmp_path
+
+
+def test_exit_in_a_threads_subshell_is_the_threads(
+    env: Env, xonsh_session: XonshBackend
+) -> None:
+    """Not the process's ``XSH.exit``, which the main thread reads."""
+
+    def body() -> tuple[object, int | None]:
+        THREADED.set(Threaded("job", {}, lambda fd, n: lambda: None))
+        xonsh_session.start([Command(("exit", "3"))], background=False).wait()
+        return XSH.exit, xonsh_session.take_exit()
+
+    fork = Fork(xonsh_session)
+    assert _in_a_thread(lambda: fork.run(body)) == (None, 3)
+    assert xonsh_session.take_exit() is None

@@ -147,7 +147,10 @@ def start(
         plan.files.discard()
         raise SystemExit(status)
     if announce and session.interactive and proc.job_number is not None:
-        print(f"[{proc.job_number}] {proc.pids[-1]}", file=sys.stderr, flush=True)
+        number = f"[{proc.job_number}]"
+        if proc.pids:  # a thread has none
+            number += f" {proc.pids[-1]}"
+        print(number, file=sys.stderr, flush=True)
         session.background.add(proc.job_number, proc, plan.display)
 
     def finish() -> Result:
@@ -296,8 +299,8 @@ def subshell(
 
 def stage(thunks: Sequence[Thunk]) -> Thunk:
     """The body of a subshell or a group that is a stage of a pipeline (decision
-    203): the thunks in turn, the value of the last. ``pipeline.Plan`` runs it as a
-    subshell, in xonsh's thread, with the stage's streams."""
+    203): the thunks in turn, the value of the last. The backend runs it in xonsh's
+    thread, with the stage's streams, in a subshell (``subshell.Fork``)."""
     return lambda: _in_turn(thunks)
 
 

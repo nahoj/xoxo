@@ -44,9 +44,9 @@ Why: PEP 701 lexing matches `ast.parse` on both versions.
 
 ## 8. `L &`
 
-`&` only on a statement that is one pipeline of commands, and for `!(p)`. `a && b &` and `( … ) &` are errors.
+`&` on a statement that is one pipeline of commands, or one subshell or group (decision 203); `!(p)` on commands only. `a && b &` is an error whose hint is `( a && b ) &`. A job that is a thread is in the job table, with a number and no pid; `fg` and `bg` do not act on it.
 
-Why: the cwd is process-global and there is no fork.
+Options: `&` after any list (the subshell says where the job starts); `fg` that waits for a thread job (^C could not interrupt the wait, and ^Z cannot stop the thread).
 
 ## 26. `await`, `yield` in a function side or a body
 
@@ -264,9 +264,9 @@ Options: one JSON array for a list of containers (a list is one line per element
 
 ## 203. Subshells and groups as stages of a pipeline
 
-`( L ) | c`, `a | { L }` and a list alias as a stage run as a function-alias stage (decisions 137, 176): in Xonsh's thread with the stage's streams, in a subshell, a group too (bash runs every stage in one). The cwd and the environment are the process's while it runs: a `cd` inside is seen by the stages started meanwhile, and undone when it ends.
+`( L ) | c`, `a | { L }`, a list alias as a stage, and `( L ) &` run as a function-alias stage does (decisions 137, 176): in Xonsh's thread with the stage's streams, each in a subshell of its own, a group and a function alias too (bash runs every stage in one), taken when the pipeline is built, as a fork would. The cwd and the umask are the thread's on Linux; elsewhere they are the process's and `cd` is an error.
 
-Options: refuse (the first version); a child xoxo process (loses the session's Python values).
+Options: refuse (the first version); a child xoxo process (loses the session's Python values); the process's cwd on every system (stages that run at once saw each other's `cd`).
 
 ## 204. Bytes, streaming and structured output
 

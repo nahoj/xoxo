@@ -239,7 +239,7 @@ domain = "running"
 topic = "background"
 xonsh = "`cmd &`"
 xoxo = "`cmd &`; `j = !(cmd)`, `j.wait()`"
-notes = "`&` and `!(…)` only on a single pipeline. At the prompt, `cmd &` prints bash's `[1] PID` and later `[1]+  Done …` instead of Xonsh's job dict."
+notes = "`&` follows one pipeline of commands, subshell or group; `!(…)` holds one pipeline of commands. At the prompt, `cmd &` prints bash's `[1] PID` and later `[1]+  Done …` instead of Xonsh's job dict. A job that runs Python code (`( … ) &`, `f &`) is a thread: `[1]`, no pid."
 reasons = ["bash"]
 decisions = [8]
 status = "mvp"
@@ -258,7 +258,7 @@ status = "mvp"
 domain = "running"
 topic = "subshell, group"
 xonsh = "–"
-xoxo = "`(cd src && make)`, `( … ) > log`, `( a; b ) | c`, `a | { b; c; }`, `! ( … )`, Python inside: `( x = 2; echo @(x) )`"
+xoxo = "`(cd src && make)`, `( … ) > log`, `( a; b ) | c`, `a | { b; c; }`, `( … ) &`, `! ( … )`, Python inside: `( x = 2; echo @(x) )`"
 notes = "bash"
 reasons = ["bash"]
 decisions = []
@@ -1027,7 +1027,7 @@ status = "mvp"
 domain = "shell"
 topic = "function aliases"
 xonsh = "`aliases[k] = f`: always run as a callable in a thread; `print` follows the pipe, the commands it runs do not, and a program it starts has no terminal; an exception prints `Exception in thread {…}`"
-xoxo = "same protocol (`args`, `stdin`, `stdout`, … ; return values). Alone (`f a`, `f > log`, `$(f)`), called on the main thread like a group: its commands, programs and `cd` behave as at the prompt, an exception is a Python exception; `spec` and `stack` are `None`. In a pipeline: Xonsh's thread, an exception reported by xoxo in one line (`xoxo: NAME: Type: message`; `$XONSH_DEBUG` keeps Xonsh's); its commands and `sys.stdin` read, and its commands write, the stage's streams, and a capture or a redirected subshell or group inside it applies to it only. ^C also stops its Python code, when it is a stage of the foreground pipeline"
+xoxo = "same protocol (`args`, `stdin`, `stdout`, … ; return values). Alone (`f a`, `f > log`, `$(f)`), called on the main thread like a group: its commands, programs and `cd` behave as at the prompt, an exception is a Python exception; `spec` and `stack` are `None`. In a pipeline or with `&`: Xonsh's thread, in a subshell of its own (its `cd` and variables do not reach the shell), an exception reported by xoxo in one line (`xoxo: NAME: Type: message`; `$XONSH_DEBUG` keeps Xonsh's); its commands and `sys.stdin` read, and its commands write, the stage's streams, and a capture or a redirected subshell or group inside it applies to it only. ^C also stops its Python code, when it is a stage of the foreground pipeline"
 reasons = ["robustness"]
 decisions = [137, 176]
 status = "mvp"

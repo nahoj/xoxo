@@ -22,9 +22,13 @@ def jobs_builtin(backend: Backend, args: Sequence[str]) -> Run:
 
 def _target(backend: Backend, name: str, args: Sequence[str]) -> tuple[int, str, str]:
     """The job `fg` or `bg` (``name``) acts on: its number, mark and command line
-    (no ` &`). Raises ``JobError``."""
+    (no ` &`). Raises ``JobError``. A job in a thread is not one they can act on."""
     rows = backend.jobs()
-    number = resolve_job(name, list(args), [row.number for row in rows])
+    threads = {str(row.number) for row in rows if row.thread}
+    if len(args) == 1 and args[0].removeprefix("%") in threads:
+        raise JobError(f"{name}: {args[0]}: runs in a thread of the shell, no process")
+    live = [row.number for row in rows if not row.thread]
+    number = resolve_job(name, list(args), live)
     row = next(row for row in rows if row.number == number)
     return number, row.mark, row.command.removesuffix(" &")
 

@@ -267,6 +267,7 @@ $(cmd)       # stdout as a string, no trailing newline
 $[cmd]       # like ![cmd], on the shell's own stdout and stderr: no capture around it catches the output
 !(cmd)       # starts it, captures stdout and stderr, gives a Job: .wait(), .done, .pid
 cmd &        # in the background; the shell says when it ends
+( a; b ) &   # a subshell or a group too: it runs in a thread of the shell
 ```
 
 Flags last in the form, after a `|`, choose what is captured: `-o` stdout, `-e` stderr, a capital removes. `![cmd |-oe]` keeps both; `$(cmd |-e)` is both streams as text; `!(cmd)` captures both (`|-OE` leaves the terminal to an interactive program). `$(…)` and `![…]` take several commands, separated by `;` or newlines; `&` and `!(…)` take one pipeline only.
@@ -424,7 +425,7 @@ ll src          # ls -la src
 up | cat        # the output of `cd .. && ls`, the directory unchanged after
 ```
 
-A function alias (`aliases["f"] = f`) gets `args`, `stdin`, … as in xonsh. When it is the whole command (`f a`, `f > log`, `$(f)`), it runs in the shell's own thread: its commands and the programs they start behave as at the prompt, and an exception is a Python exception. As a stage of a pipeline, or with `&`, it runs in Xonsh's thread and an exception is reported on the stage's stderr. `command NAME` skips aliases.
+A function alias (`aliases["f"] = f`) gets `args`, `stdin`, … as in xonsh. When it is the whole command (`f a`, `f > log`, `$(f)`), it runs in the shell's own thread: its commands and the programs they start behave as at the prompt, and an exception is a Python exception. As a stage of a pipeline, or with `&`, it runs in Xonsh's thread, as a subshell (its `cd` does not reach the shell), and an exception is reported on the stage's stderr. `command NAME` skips aliases.
 
 Reference: [aliases](reference.md#aliases).
 

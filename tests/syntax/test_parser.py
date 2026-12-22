@@ -169,8 +169,11 @@ ERRORS = [
     ("(a", "unclosed `(`", (0, 1)),
     ("(a) x", "a subshell takes redirections, not arguments", (4, 5)),
     ("(a) > f x", "a subshell takes redirections, not arguments", (8, 9)),
-    ("(a) &", "`&` can only follow one pipeline of commands", (4, 5)),
-    ("(a) | b &", "`&` can only follow one pipeline of commands", (8, 9)),
+    (
+        "(a) | b &",
+        "`&` can only follow one pipeline of commands, a subshell or a group",
+        (8, 9),
+    ),
     ("j = !( (a) )", "`!(…)` holds one pipeline of commands", (7, 10)),
     ("j = !(a | (b))", "`!(…)` holds one pipeline of commands", (6, 13)),
     ("(a &)", "`&` is not allowed inside `(…)`", (3, 4)),
@@ -182,7 +185,7 @@ ERRORS = [
     ("echo a & & echo b", "`&` can only end a Unix pipeline", (9, 10)),
     (
         "echo a && sleep 1 & echo b",
-        "`&` can only follow one pipeline of commands",
+        "`&` can only follow one pipeline of commands, a subshell or a group",
         (18, 19),
     ),
     ("$(sleep 1 & echo b)", "`&` must end the command", (10, 11)),
@@ -689,11 +692,11 @@ FORM_ERRORS = [
      "quote a command named `-e`: `| '-e'`", (12, 15)),
     ("$(|-e)", "missing command", None, (0, 6)),
     ("!(a && b)", "`!(…)` holds one pipeline of commands",
-     "use `![…]` for a list, a subshell, a group or `!`", (2, 8)),
+     "`( a && b ) &` runs it as a job, `![…]` runs it and waits", (2, 8)),
     ("!((a; b))", "`!(…)` holds one pipeline of commands",
-     "use `![…]` for a list, a subshell, a group or `!`", (2, 8)),
+     "`(a; b) &` runs it as a job, `![…]` runs it and waits", (2, 8)),
     ("!(! a)", "`!(…)` holds one pipeline of commands",
-     "use `![…]` for a list, a subshell, a group or `!`", (2, 5)),
+     "`( ! a ) &` runs it as a job, `![…]` runs it and waits", (2, 5)),
     ("!(a; b)", "`!(…)` holds one pipeline", "use `![…]`, a subshell or a group", (5, 6)),
     ("!(ls |> len)", "`!(…)` must end in a command, not Python code",
      "write `!(ls) |> len`", (2, 11)),
@@ -800,6 +803,10 @@ BACKGROUND_TABLE = [
     ("a &; b", '(module (ulist& (pipe (cmd a))) "; " (ulist (pipe (cmd b))))'),
     ("a &\nb", '(module (ulist& (pipe (cmd a))) "\\n" (ulist (pipe (cmd b))))'),
     ("a; b &", '(module (ulist (pipe (cmd a))) "; " (ulist& (pipe (cmd b))))'),
+    ("(a; b) &",
+     "(module (ulist& (pipe (subshell (ulist:compound (pipe (cmd a))) (ulist:compound (pipe (cmd b)))))))"),
+    ("{ a } > f &",
+     "(module (ulist& (pipe (block (ulist:compound (pipe (cmd a))) (redir 1 > f)))))"),
     ("if $ a: $ b &",
      '(module "if " (ulist:open (pipe (cmd a))) ": " (ulist& (pipe (cmd b))))'),
 ]  # fmt: skip
@@ -818,14 +825,15 @@ def test_a_background_list_spans_its_ampersand() -> None:
 
 
 BACKGROUND_ERRORS = [
-    ("a && b &", "`&` can only follow one pipeline of commands", (7, 8)),
-    ("a || b &", "`&` can only follow one pipeline of commands", (7, 8)),
-    ("(a; b) &", "`&` can only follow one pipeline of commands", (7, 8)),
-    ("a && @ f() &", "`&` can only follow one pipeline of commands", (11, 12)),
-    ("ls |> len &", "`&` can only follow one pipeline of commands", (10, 11)),
-    ("ls <| x &", "`&` can only follow one pipeline of commands", (8, 9)),
-    ("x |$ cat &", "`&` can only follow one pipeline of commands", (9, 10)),
-    ("! a &", "`&` can only follow one pipeline of commands", (4, 5)),
+    ("a && b &", "`&` can only follow one pipeline of commands, a subshell or a group", (7, 8)),
+    ("a || b &", "`&` can only follow one pipeline of commands, a subshell or a group", (7, 8)),
+    ("(a) && b &", "`&` can only follow one pipeline of commands, a subshell or a group", (9, 10)),
+    ("! (a) &", "`&` can only follow one pipeline of commands, a subshell or a group", (6, 7)),
+    ("a && @ f() &", "`&` can only follow one pipeline of commands, a subshell or a group", (11, 12)),
+    ("ls |> len &", "`&` can only follow one pipeline of commands, a subshell or a group", (10, 11)),
+    ("ls <| x &", "`&` can only follow one pipeline of commands, a subshell or a group", (8, 9)),
+    ("x |$ cat &", "`&` can only follow one pipeline of commands, a subshell or a group", (9, 10)),
+    ("! a &", "`&` can only follow one pipeline of commands, a subshell or a group", (4, 5)),
     ("& a", "missing command before `&`", (0, 1)),
     ("a; & b", "missing command before `&`", (3, 4)),
     ("x = 1 &", "`&` can only end a Unix pipeline", (6, 7)),
@@ -844,6 +852,25 @@ def test_background_errors(text: str, message: str, span: tuple[int, int]) -> No
     diagnostic = info.value.diagnostic
     assert diagnostic.message == message
     assert (diagnostic.span.start, diagnostic.span.end) == span
+
+
+# (text, the job that the hint writes)
+BACKGROUND_HINTS = [
+    ("a && b &", "( a && b ) &"),
+    ("(a) && b &", "( (a) && b ) &"),
+    ("x |> len &", "( x |> len ) &"),
+    ("!(a && b)", "( a && b ) &"),
+    ("!( (a) )", "(a) &"),
+    ("!((a) |\n b)", "( … ) &"),
+]
+
+
+@pytest.mark.parametrize(("text", "job"), BACKGROUND_HINTS)
+def test_background_hints(text: str, job: str) -> None:
+    with pytest.raises(XoxoSyntaxError) as info:
+        parse(SourceFile("t", text))
+    hint = info.value.diagnostic.hint
+    assert hint is not None and hint.startswith(f"`{job}` runs ")
 
 
 # `@(X)` in words (T5.6): `(py …)` is the region, `dq` marks one inside "…".

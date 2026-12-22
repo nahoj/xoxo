@@ -107,7 +107,7 @@ ERROR_TABLE = [
     ("A=1 [[ a ]]", "`NAME=value` before `[[ … ]]`: not implemented yet", (4, 6)),
     ("[[ a ]] b", "unexpected `b`", (8, 9)),
     ("[[ a ]] ( b )", "`(` inside a word", (8, 9)),
-    ("[[ a ]] &", "`&` can only follow one pipeline of commands", (8, 9)),
+    ("[[ a ]] &", "`&` can only follow one pipeline of commands, a subshell or a group", (8, 9)),
 ]  # fmt: skip
 
 

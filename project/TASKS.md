@@ -182,7 +182,7 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
 - **Tests**: `groups.xo`: §1's last example (`locale` prints C, then nothing outlives it); the two cases above, with a child too; `export x; ( $x = 2 ); echo $x`; `( $NEW = "v" ); echo $NEW` an error; `( del $EDITOR; printenv EDITOR )` → status 1, set after; `del $X` of a caller's export in a subshell of the callee shows the global, twice is unset, and in a subshell of the exporting function is unset at once; `( EDITOR = "vim"; printenv EDITOR )` → vim, the shell's own after, the same with `EDITOR=vim`, with an outer global `export x`, in `$(…)` and through a function that runs `printenv`; `( printenv EDITOR; EDITOR = "vim" )` prints the inherited value; `( EDITOR = "a"; del EDITOR; printenv EDITOR )` → 1; `( new = "v"; printenv new )` → 1; `( $PATH.append("/x") )` leaves `$PATH` alone; `( source-bash f.sh )` leaves no variable; `( LC_ALL = "C" )` does not change `locale.setlocale(LC_ALL)`; nested subshells; an exception inside. `tests/runtime/test_subshell.py` rewritten for layers. A `-m perf` row: `$(true)` costs at most 2 ms more than `${ true }`.
 - **Done**: the rows pass; `_restore_env` is gone. One session.
 
-### [ ] T61 Stages and `&` in their own shell
+### [x] T61 Stages and `&` in their own shell
 
 - **Concern**: §6. The cwd is the process's, so `(cd /usr; sleep 0.4; pwd) | { sleep 0.3; pwd; cat; }` prints `/usr` twice (decision 203). Variables too are shared by the stages.
 - **Do**:

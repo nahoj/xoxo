@@ -27,6 +27,7 @@ from xonsh.tools import unthreadable
 
 import xoxo.runtime.ancestor_path as ancestor_path
 import xoxo.runtime.command_builtin as command_builtin
+import xoxo.runtime.subshell as subshell
 from xoxo.runtime.definitions import Definition, files_on
 from xoxo.runtime.jobs import JobRow
 from xoxo.runtime.xonsh_jobtable import (
@@ -61,9 +62,9 @@ def job_rows() -> list[JobRow]:
             job = table[number]
             state = job_state(job)
             tail = " &" if job["bg"] and state == "Running" else ""
-            rows.append(
-                JobRow(number, job_mark(number), state, job_command(job) + tail)
-            )
+            command = job_command(job) + tail
+            thread = not job["pids"]  # ``add_thread_job``
+            rows.append(JobRow(number, job_mark(number), state, command, thread))
     return rows
 
 
@@ -119,6 +120,25 @@ def synced(function: Any) -> Any:
     return run
 
 
+def _refusal(name: str) -> tuple[str, str, int]:
+    """What `cd`, `pushd` and `popd` give in a thread that has no directory of its
+    own."""
+    hint = f"hint: {subshell.NO_OWN_CWD_HINT}"
+    return "", f"{name}: {subshell.NO_OWN_CWD}\n{hint}\n", 1
+
+
+def in_own_cwd(name: str, function: Any) -> Any:
+    """``function`` (`pushd` or `popd`) where the thread may change directory."""
+
+    @functools.wraps(function)
+    def run(args: list[str], *rest: Any, **kwargs: Any) -> Any:
+        if not subshell.own_cwd():
+            return _refusal(name)
+        return function(args, *rest, **kwargs)
+
+    return run
+
+
 def wrap_cd(xonsh_cd: Any) -> Any:
     """xonsh's `cd` with bash's two differences on `cd -`: it prints the
     new directory, and before any `cd` (`$OLDPWD` unset, empty or `.`, xonsh's start
@@ -127,6 +147,8 @@ def wrap_cd(xonsh_cd: Any) -> Any:
     else, messages and statuses, is xonsh's."""
 
     def cd(args: list[str], stdin: Any = None) -> Any:
+        if not subshell.own_cwd():
+            return _refusal("cd")
         dash = list(args) == ["-"] and not os.path.isdir("-")
         if dash and str(XSH.env.get("OLDPWD", "")) in ("", "."):
             return "", "cd: OLDPWD not set\n", 1
@@ -217,6 +239,8 @@ class Builtins:
         XSH.aliases["cd"] = wrap_cd(XSH.aliases["cd"])
         for name in ("pushd", "popd", "dirs"):
             XSH.aliases[name] = synced(XSH.aliases[name])
+        for name in ("pushd", "popd"):
+            XSH.aliases[name] = in_own_cwd(name, XSH.aliases[name])
         self.names = frozenset(
             str(name) for name, value in XSH.aliases.items() if callable(value)
         )

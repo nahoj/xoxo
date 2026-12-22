@@ -358,7 +358,7 @@ build = ["make", "-j8"]
 - `${ L }`
   - captured, in the current context; the same as `$(L)`
 
-Each delimited form has one type: `$(…)` is a `str`, `![…]` a `Result`, `!(…)` a `Job`. So `L` must end in a U stage there; a list ending in P is an error whose hint moves the P part out (`$(ls) |> .splitlines()`). In `!(p)`, `p` is one pipeline of commands (no `&&`, `||`, subshell, group or value pipe), like a background statement.
+Each delimited form has one type: `$(…)` is a `str`, `![…]` a `Result`, `!(…)` a `Job`. So `L` must end in a U stage there; a list ending in P is an error whose hint moves the P part out (`$(ls) |> .splitlines()`). In `!(p)`, `p` is one pipeline of commands (no `&&`, `||`, subshell, group or value pipe).
 
 `![L]` is the delimited form of `$ L`. Like `$(…)` it may hold several lists separated by `;` or newlines (`![make; make test |-o]`): they run in turn, a capture covers all of them, and the value is the `Result` of the last. Where an open form is not allowed (an assignment value, inside brackets), `![L]` is used:
 
@@ -388,6 +388,15 @@ In a U word, `$(L)` gives the same value, converted to arguments, and `@(X)` is 
 ### Background
 
 `&` ends a statement like `;` does. The statement is then evaluated as a whole in the background and must end in a U stage. To keep the job as a value, use `!(p)`: `j = !(make)`, then `j.wait()` gives its `Result`. `&` inside `$(…)`, `![…]` or `!(…)` is an error. A redirection with no target before `&` (`make 2> &1`) is the error of the redirection, with the hint `2>&1`.
+
+`&` follows one pipeline of commands, or one [subshell or group](#subshells) alone: `a && b &` is an error whose hint is `( a && b ) &`. A job that is a subshell, a group or a function alias runs in a thread of the shell, and starts with the variables and the directory of that moment. It has a number and no pid: the shell says `[1]`, `jobs` lists it (`( … ) &`), and the shell says when it ends. It is not a process of its own:
+
+- it sees what the shell does later to the environment and to globals (Python objects are shared)
+- it writes where the shell writes at the time, a later capture or redirection included
+- `fg` and `bg` do not act on it, and there is nothing for `kill` to signal: kill its commands by pid
+- ^Z does not stop it. A ^C during Python code at the prompt sends `SIGINT` to its commands, but does not stop its Python code
+- leaving xoxo waits for it to end
+- a command of it that reads the terminal competes with the prompt
 
 A `Job` is not a `Result`: its truth value and the `Result` attributes (`.returncode`, `.out`, …) are errors whose hint is `.wait()` or `![…]`, so that no wait is hidden in an attribute access. `.pid` is the pid of the pipeline's last process, as bash's `$!`, or `None` when it has none of its own (a callable alias runs inside the shell).
 
@@ -446,7 +455,7 @@ A **subshell** `( L )`, and `$(L)`, run without a fork: they have their own vari
 
 `((` followed by `))` is an error where a command starts, as `$((` is: bash reads `((i++))` and `(( n > 3 ))` as arithmetic, which is written `@(n + 1)` here. The rule is bash's: it applies when the subshell that opens right after the first `(` ends right before the last `)`, so `((cd d && ls))` is an error too, while `((a || b) && c)`, `((a); (b))` and `( (cd d) )` are subshells in a subshell. A parenthesis in quotes does not count.
 
-A subshell or a group in a pipeline (`( a; b ) | c`, `a | { b; c }`, `a |& ( b )`) runs as a function alias does in one (Aliases): in a thread of the shell, with the stage's streams (`sys.stdin` and `input()` read its input), in a subshell, a group too (bash runs every stage in one): a `cd` inside is seen by the commands started while it runs and undone when it ends, and `exit` inside ends the stage. Its status is that of its last list, at its place in `pipestatus`. Its lists but the last are checked as a subshell's (as the statement that holds the pipeline is: not in `![…]`, `&&` operands, …), and a failing one ends the stage; the last one only sets the status. Neither can be run in the background (`( a ) | b &`, `!( … )`): an error.
+A subshell or a group in a pipeline (`( a; b ) | c`, `a | { b; c }`, `a |& ( b )`), or alone before `&` (`( a; b ) &`, `{ a; b; } > log &`), runs as a function alias does there (Aliases): in a thread of the shell, with the stage's streams (`sys.stdin` and `input()` read its input), in its own subshell, a group too (bash runs every stage in one). Its [variables](#a-subshells-variables) are its own, and on Linux its working directory and umask too: stages that run at once do not see each other's `cd`. Elsewhere than on Linux (or where a sandbox refuses `unshare`) such a thread shares the process's directory, and `cd`, `pushd` and `popd` in it are an error (status 1). `exit` inside ends the stage. Its status is that of its last list, at its place in `pipestatus`. Its lists but the last are checked as a subshell's (as the statement that holds the pipeline is: not in `![…]`, `&&` operands, …; in a job always), and a failing one ends it; the last one only sets the status.
 
 ```xoxo
 (echo a; echo b) | tr a-z A-Z        # A, B
@@ -464,7 +473,7 @@ A deferred command is a function: `def deploy(): $ make && git push`.
 
 #### A subshell's variables
 
-A subshell (`( … )`, `$(…)`, `<(…)` and a stage of a pipeline) starts with the environment, the exports and the shell and process variables of the code around it. What it writes stays in it:
+A subshell (`( … )`, `$(…)`, `<(…)`, a stage of a pipeline or a [job](#background) that runs Python code) starts with the environment, the exports and the shell and process variables of the code around it. What it writes stays in it:
 
 - `$x = v`, `export` and what a builtin or `source-bash` sets give the subshell its own `x`, read before the session's global and before a local of a function around: `( $x = 2; echo $x )` prints 2 whatever `x` is outside.
 - A change in place stays too: `( $PATH.append("/x") )` leaves `$PATH` alone.
@@ -476,7 +485,7 @@ A subshell (`( … )`, `$(…)`, `<(…)` and a stage of a pipeline) starts with
 
 A body that has a Python statement, or a `:=`, is one piece of Python code. What it binds depends on the form:
 
-- **In a subshell**: `( … )`, `$(…)`, `<(…)`, and any group that is a stage of a pipeline. The body is a nested function, so what it assigns is its own. It reads outer names as a function does; `nonlocal` and `global` reach outside. after `x = 1`, `( x = x + 1 )` raises `UnboundLocalError`.
+- **In a subshell**: `( … )`, `$(…)`, `<(…)`, and any group that is a stage of a pipeline or a job. The body is a nested function, so what it assigns is its own. It reads outer names as a function does; `nonlocal` and `global` reach outside. after `x = 1`, `( x = x + 1 )` raises `UnboundLocalError`.
 - **In the current scope**: `{ … }`, `${ … }`, `![…]`, `$[…]`. The names they assign belong to the scope around. A `{ … }` that is a whole statement (no `!`, `|`, `&&`, `||` or `|>` around it) is part of the code around it, so `return`, `yield` and `break` work in it. Elsewhere the body is a nested function that declares what it assigns `nonlocal` or `global`: it cannot assign a name bound by a comprehension or lambda around the form, nor, for now, assign in a class body.
 
 ```xoxo
@@ -572,7 +581,7 @@ A function alias (`aliases["f"] = f`, `@aliases.register("f")`) follows Xonsh's 
 
 When the command is the whole pipeline (`f a`, `f > log`, `$(f)`, `![f |-o]`, `x |$ f`), `f` is called in the current context like a group. Its `print`, its commands and the programs they start have the destination and the terminal. `stdout` and `stderr` are `sys.stdout` and `sys.stderr`, `stdin` is `sys.stdin` when the command's stdin is redirected (else `None`), `spec` and `stack` are `None`, and an exception propagates as from a call.
 
-As a stage of a pipeline, in `!(…)` or with `&`, it runs in Xonsh's thread with the stage's streams as `stdin`/`stdout`/`stderr`. The commands it runs read and write the stage's streams. Its Python code reads the stage's input too (`sys.stdin`, `input()`), when the stage has one (the first of a pipeline reads the process's). Captures, redirected subshells and redirected groups inside it apply to it only. An exception is reported and gives status 1.
+As a stage of a pipeline, in `!(…)` or with `&`, it runs in Xonsh's thread, in its own [subshell](#a-subshells-variables) (its `cd` and `$x = v` do not reach the shell; [the directory](#subshells) as for any stage), with the stage's streams as `stdin`/`stdout`/`stderr`. The commands it runs read and write the stage's streams. Its Python code reads the stage's input too (`sys.stdin`, `input()`), when the stage has one (the first of a pipeline reads the process's). Captures, redirected subshells and redirected groups inside it apply to it only. An exception is reported and gives status 1.
 
 ```xoxo
 def hello(args, stdin=None):
@@ -768,7 +777,7 @@ def h():
 - Otherwise `$x = v` assigns the export of a calling function, if there is one, else it is as at the top level (below): it outlives the call.
 - `del x` or `del $x` of the function's own export unsets the name for its callees and their commands until it is assigned again. `del $x` of a caller's export removes it: what is under it shows.
 - A generator or an `async` function cannot export a local, as the value would leak at each `yield` or `await`: a compile error. Use `with @.env.swap(x=…):`.
-- A subshell has [its own copy](#a-subshells-variables). A function alias, a `( … )` or a `{ … }` that runs as a pipeline stage does not see the exports of its caller.
+- A subshell, a pipeline stage and a job have [their own copy](#a-subshells-variables).
 
 A global that is a path variable takes Xonsh's type once the environment is read: after `XDG_DATA_DIRS = "/a"`, `XDG_DATA_DIRS` is soon a list, and `$XDG_DATA_DIRS.append(…)` changes it. So does an exported local.
 

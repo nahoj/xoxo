@@ -17,7 +17,6 @@ from xoxo.runtime.backend import Proc
 from xoxo.runtime.convert import exit_status, to_stdin_bytes
 from xoxo.runtime.notfound import not_found_message
 from xoxo.runtime.streams import TempFiles, flush_std
-from xoxo.runtime.subshell import subshell
 from xoxo.runtime.types import Command, Redirect, Result
 
 if TYPE_CHECKING:
@@ -107,22 +106,20 @@ def _inherit(
     return result
 
 
-def _subshelled(
-    session: "Session", stage: Callable[[], object] | None
+def _exiting(
+    stage: Callable[[], object] | None,
 ) -> Callable[[], object] | None:
-    """A subshell or group stage run as a subshell (decision 203): what it changes in
-    the directory and the environment is undone when it ends, and `exit` inside ends
-    the stage with its status."""
+    """`exit` in a subshell or group stage ends the stage with its status. (The stage
+    is a subshell by the thread that the backend runs it on: ``subshell.Fork``.)"""
     if stage is None:
         return None
 
     def run() -> object:
-        with subshell(session.backend):
-            try:
-                return stage()
-            except SystemExit as leaving:
-                status = exit_status(leaving)
-                return Result(status, (status,), cmd="exit")
+        try:
+            return stage()
+        except SystemExit as leaving:
+            status = exit_status(leaving)
+            return Result(status, (status,), cmd="exit")
 
     return run
 
@@ -189,7 +186,7 @@ class Plan:
                 replace(
                     c,
                     redirects=write_here_strings(c.redirects, self.files),
-                    stage=_subshelled(session, c.stage),
+                    stage=_exiting(c.stage),
                 )
                 for c in cmds
             ]

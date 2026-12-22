@@ -42,6 +42,7 @@ __all__ = [
     "install_alias_errors",
     "install_shared_redirects",
     "keep_foreign_texts",
+    "take_thread_exit",
 ]
 
 # xonsh's builtins that ``view`` gives as a ``FunctionAlias``, so that alone they run
@@ -60,6 +61,9 @@ _INTERRUPTED = 130
 
 CompileHook = Callable[[str, str], TextAlias]
 ReportHook = Callable[[BaseException, TextIO], None]
+# A new subshell for a thread that is about to be started: gives what runs a body in it
+# (``subshell.Fork.run``). Called on the thread that starts the pipeline.
+ForkHook = Callable[[], Callable[[Callable[[], Any]], Any]]
 
 
 class ForeignWords(list[str]):
@@ -157,6 +161,31 @@ class _ThreadStdin:
 
 
 _STDIN = _ThreadStdin()
+
+# The status that `exit` gave in a stage's or a job's thread, by thread: xonsh's
+# ``XSH.exit`` is the process's, and `( exit 3 ) &` could end the shell through it.
+_EXIT = threading.local()
+
+
+def take_thread_exit() -> int | None:
+    """The status of an `exit` run by the calling thread's subshell, once."""
+    status: int | None = _EXIT.__dict__.pop("status", None)
+    return status
+
+
+def _exit_into(taken: dict[str, Any]) -> FuncAlias:
+    """xonsh's `exit` for one thread's subshell, whose ``_EXIT`` is ``taken``: xonsh
+    runs it in a thread of its own."""
+
+    def exit(args: Sequence[str]) -> int:
+        try:
+            status = int(args[0]) if args else 0
+        except ValueError:
+            status = 1
+        taken["status"] = status
+        return status  # the command's own too: what `$?` shows after it
+
+    return FuncAlias("exit", exit)
 
 
 def _from_xonsh(name: str, alias: TextAlias) -> Callable[..., Any]:
@@ -265,15 +294,18 @@ def _point(fd: int, n: int) -> Callable[[], None]:
 
 class _Guarded(FuncAlias):  # type: ignore[misc]
     """A user's function alias, or a subshell or group stage, as xonsh's thread runs
-    it: an exception is reported on the stage's stderr in xoxo's words (``report``),
-    not by xonsh's `Exception in thread {…}` line, and is the status 1 (a
-    ``CommandError``'s own status). ^C ends it silently with status 130
-    (``ThreadProcs``)."""
+    it: in a subshell of its own (``fork``). An exception is reported on the stage's
+    stderr in xoxo's words (``report``), not by xonsh's `Exception in thread {…}` line,
+    and is the status 1 (a ``CommandError``'s own status). ^C ends it silently with
+    status 130 (``ThreadProcs``)."""
 
-    def __init__(self, alias: FuncAlias, report: "ReportHook") -> None:
+    def __init__(
+        self, alias: FuncAlias, report: "ReportHook | None", fork: ForkHook
+    ) -> None:
         super().__init__(alias.name, alias.func)
         self._report = report
-        # Made for each pipeline, by the thread that starts it, before the stage's own.
+        # Both made for each pipeline, by the thread that starts it, before the stage's.
+        self._shell = fork()
         self._order = THREAD_PROCS.order()
 
     # The parameters are xonsh's own (it passes the ones the signature names).
@@ -290,8 +322,36 @@ class _Guarded(FuncAlias):  # type: ignore[misc]
         called_alias_name: Any = None,
         env: Any = None,
     ) -> Any:
-        # This thread starts with no running alias: say which one runs, so that its own
-        # name inside it is no alias (as on the main thread).
+        return self._shell(
+            lambda: self._call(
+                args,
+                stdin,
+                stdout,
+                stderr,
+                spec,
+                stack,
+                decorators,
+                alias_name,
+                called_alias_name,
+                env,
+            )
+        )
+
+    def _call(
+        self,
+        args: Any,
+        stdin: Any,
+        stdout: Any,
+        stderr: Any,
+        spec: Any,
+        stack: Any,
+        decorators: Any,
+        alias_name: Any,
+        called_alias_name: Any,
+        env: Any,
+    ) -> Any:
+        # Say which alias runs, so that its own name inside it is no alias (as on the
+        # main thread).
         token = RUNNING.set(RUNNING.get() | {self.name})
         fds = _stage_fds(stdin, stdout, stderr)
         unregister = _STDIN.register(stdin) if 0 in fds else None
@@ -313,6 +373,8 @@ class _Guarded(FuncAlias):  # type: ignore[misc]
                         env,
                     )
                 except Exception as exc:
+                    if self._report is None:
+                        raise
                     self._report(exc, stderr or sys.stderr)
                     if isinstance(exc, CommandError):
                         return exc.result.returncode
@@ -333,6 +395,7 @@ class XoxoAliases(Aliases):  # type: ignore[misc]
 
     _compile: CompileHook | None = None
     _report: ReportHook | None = None
+    _fork: ForkHook | None = None
     # The entries xoxo and xonsh installed (builtins, xonsh's own functions): by
     # name, the object that was stored. A function alias that is another object is
     # the user's.
@@ -379,6 +442,10 @@ class XoxoAliases(Aliases):  # type: ignore[misc]
         self._compile = compile
         self._report = report
 
+    def set_fork(self, fork: ForkHook) -> None:
+        """How the thread of a function alias or a stage gets its subshell."""
+        self._fork = fork
+
     def __setitem__(self, key: str, val: Any) -> None:
         if isinstance(val, ForeignWords) and self._compile is not None:
             super().__setitem__(key, self._foreign(key, val))
@@ -413,6 +480,14 @@ class XoxoAliases(Aliases):  # type: ignore[misc]
         """xonsh's lookup, except that a name xoxo marked ``Unaliased`` is no alias and
         a text alias reached from xonsh's own code gets a runner that says it cannot."""
         name = key[0] if isinstance(key, list) else key
+        if (
+            name == "exit"
+            and THREADED.get() is not None
+            and threading.current_thread() is not threading.main_thread()
+            and self._system.get("exit") is self._raw.get("exit")
+        ):
+            rest = key[1:] if isinstance(key, list) else []
+            return [_exit_into(_EXIT.__dict__), *rest]
         if isinstance(name, Unaliased):
             if self.replaced_builtin(name):
                 rest = key[1:] if isinstance(key, list) else []
@@ -430,8 +505,8 @@ class XoxoAliases(Aliases):  # type: ignore[misc]
             return [_from_xonsh(str(name), raw), *rest]
         found = super().get(key, default, decorators)
         function = self._users_function(name)
-        if function is not None and self._report is not None and found:
-            guarded = _Guarded(function, self._report)
+        if function is not None and self._fork is not None and found:
+            guarded = _Guarded(function, self._report, self._fork)
             return [guarded if item is function else item for item in found]
         return found
 
@@ -480,6 +555,7 @@ class XoxoAliases(Aliases):  # type: ignore[misc]
         # unless `other` supplies one.
         result = type(self)()
         result._compile, result._report = self._compile, self._report
+        result._fork = self._fork
         result._system = self._system
         result._raw = self._raw.copy()
         result._docs = self._docs.copy()

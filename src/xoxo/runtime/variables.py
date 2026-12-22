@@ -12,7 +12,7 @@ globals. Under them is the environment's own store, which this module never writ
 ``write``, ``remove``, ``Variables.assign`` and ``Variables.remove`` say when the caller
 has to.
 
-A subshell (``pushed_subshell``) runs on a copy of each layer, then its own, so that
+A subshell (``forked``, ``entered``) runs on a copy of each layer, then its own, so that
 nothing done in it reaches the cells of its callers, the store or the session's
 globals. Its own layer holds what it writes, the shell and process variables by value
 at its start, and the cells of its body's locals that are inherited variables.
@@ -55,8 +55,10 @@ __all__ = [
     "Variables",
     "copied",
     "count_in",
+    "entered",
     "export",
     "find",
+    "forked",
     "has_export_layer",
     "hides",
     "in_subshell",
@@ -156,27 +158,39 @@ def pushed(layer: Layer) -> Iterator[Layer]:
         _Count.change(layer, False)
 
 
-@contextmanager
-def pushed_subshell(shell: Mapping[str, object]) -> Iterator[Layer]:
-    """The layers of a subshell while the body runs: a copy of each layer of now (new
+def forked(shell: Mapping[str, object]) -> tuple[Layer, ...]:
+    """The layers of a subshell that starts now: a copy of each layer of now (new
     cells, ``copied`` values), then its own, which starts with ``shell``, the shell and
     process variables of the store, by value."""
-    outer = STACK.get()
-    copies = tuple(map(_copy, outer))
+    copies = tuple(map(_copy, STACK.get()))
     # a name that a layer holds stays there: `del` uncovers the store's
     held = {name for layer in copies for name in layer.cells}
     values = {n: CellType(copied(v)) for n, v in shell.items() if n not in held}
-    own = Layer(values, subshell=True)
-    STACK.set((*copies, own))
+    return (*copies, Layer(values, subshell=True))
+
+
+@contextmanager
+def entered(layers: tuple[Layer, ...]) -> Iterator[Layer]:
+    """The body runs on ``layers``, those of a subshell (``forked``), instead of the
+    thread's; gives the subshell's own."""
+    outer = STACK.get()
+    STACK.set(layers)
     try:
-        for layer in (*copies, own):
+        for layer in layers:
             _count(layer)
-        yield own
+        yield layers[-1]
     finally:
         # a generator may have left a block of an outer layer meanwhile
         STACK.set(tuple(layer for layer in outer if not layer.closed))
-        for layer in (*copies, own):
+        for layer in layers:
             _Count.change(layer, False)
+
+
+@contextmanager
+def pushed_subshell(shell: Mapping[str, object]) -> Iterator[Layer]:
+    """``entered`` the layers of a subshell of the calling thread (``forked``)."""
+    with entered(forked(shell)) as own:
+        yield own
 
 
 def _copy(layer: Layer) -> Layer:

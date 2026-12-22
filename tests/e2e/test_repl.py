@@ -935,6 +935,19 @@ def test_a_background_job_is_announced_and_reported_when_it_ends(
     assert second == "[1]+  Done                    sleep 0.2"
 
 
+def test_a_job_in_a_thread_is_numbered_without_a_pid(
+    session: Session, repl: tuple[Repl, Any], capfd: pytest.CaptureFixture[str]
+) -> None:
+    session.interactive = True
+    shell, pipe = repl
+    pipe.send_text(f"( sleep 0.2 ) &{ENTER}")
+    send_later(pipe, f"true{ENTER}{CTRL_D}", delay=1.0)
+    shell.run()
+    first, second = capfd.readouterr().err.splitlines()[:2]
+    assert first == "[1]"
+    assert second == "[1]+  Done                    ( … )"
+
+
 # --- `$?` after an error at the prompt (T7.7, interim) ----------------------
 
 # (inputs, what `@ $?` shows afterwards)
