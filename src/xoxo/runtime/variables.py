@@ -12,8 +12,10 @@ globals. Under them is the environment's own store, which this module never writ
 ``write``, ``remove``, ``Variables.assign`` and ``Variables.remove`` say when the caller
 has to.
 
-A subshell's layer starts with a copy of everything below it and hides those layers:
-nothing done in the subshell reaches their cells.
+A subshell (``pushed_subshell``) runs on a copy of each layer, then its own, so that
+nothing done in it reaches the cells of its callers, the store or the session's
+globals. Its own layer holds what it writes, the shell and process variables by value
+at its start, and the cells of its body's locals that are inherited variables.
 
 The shell and process variables (``syntax.shell_names``) have no global: the
 environment alone holds them.
@@ -57,11 +59,16 @@ __all__ = [
     "find",
     "has_export_layer",
     "hides",
+    "in_subshell",
+    "inherit",
     "lookup",
+    "names",
     "pushed",
+    "pushed_subshell",
     "remove",
-    "snapshot",
     "unlayered",
+    "unset",
+    "unset_in_subshell",
     "visible",
     "write",
 ]
@@ -83,7 +90,11 @@ class Layer:
     """A subshell's own layer: a write that finds no cell creates one here."""
     call: bool = False
     """The layer of a function's call: where its exports go."""
+    inherited: dict[str, CellType] = field(default_factory=dict)
+    """In a subshell's own layer, the body's locals that were variables when it started.
+    One that has a value comes before ``cells``; one that has none says nothing."""
     counted: bool = field(default=False, init=False)
+    closed: bool = field(default=False, init=False)
 
 
 STACK: ContextVar[tuple[Layer, ...]] = ContextVar("xoxo_variables", default=())
@@ -118,9 +129,17 @@ def count_in(namespace: dict[str, Any]) -> None:
 
 
 def _count(layer: Layer) -> None:
-    """Count ``layer``, a pushed one, once it has a cell."""
-    if layer.cells and not layer.counted:
-        _Count.change(layer, True)
+    """Count ``layer``, a pushed one, once it has a cell; a subshell's once it has one
+    of a name that has a global (no shell or process one)."""
+    if layer.counted:
+        return
+    if layer.subshell:
+        names = (*layer.cells, *layer.inherited)
+        if all(map(is_shell_name, names)):
+            return
+    elif not layer.cells:
+        return
+    _Count.change(layer, True)
 
 
 @contextmanager
@@ -133,7 +152,37 @@ def pushed(layer: Layer) -> Iterator[Layer]:
     finally:
         # not `reset`: generators may leave their blocks out of order
         STACK.set(tuple(other for other in STACK.get() if other is not layer))
+        layer.closed = True
         _Count.change(layer, False)
+
+
+@contextmanager
+def pushed_subshell(shell: Mapping[str, object]) -> Iterator[Layer]:
+    """The layers of a subshell while the body runs: a copy of each layer of now (new
+    cells, ``copied`` values), then its own, which starts with ``shell``, the shell and
+    process variables of the store, by value."""
+    outer = STACK.get()
+    copies = tuple(map(_copy, outer))
+    # a name that a layer holds stays there: `del` uncovers the store's
+    held = {name for layer in copies for name in layer.cells}
+    values = {n: CellType(copied(v)) for n, v in shell.items() if n not in held}
+    own = Layer(values, subshell=True)
+    STACK.set((*copies, own))
+    try:
+        for layer in (*copies, own):
+            _count(layer)
+        yield own
+    finally:
+        # a generator may have left a block of an outer layer meanwhile
+        STACK.set(tuple(layer for layer in outer if not layer.closed))
+        for layer in (*copies, own):
+            _Count.change(layer, False)
+
+
+def _copy(layer: Layer) -> Layer:
+    """``layer`` as a subshell that starts now has it."""
+    cells = {name: CellType(copied(_value(cell))) for name, cell in _cells(layer)}
+    return Layer(cells, subshell=layer.subshell, call=layer.call)
 
 
 def _target() -> Layer | None:
@@ -151,7 +200,25 @@ def export(name: str, cell: CellType) -> None:
     layer = _target()
     assert layer is not None  # the compiler gives the function one (``exports``)
     layer.cells[name] = cell
+    layer.inherited.pop(name, None)
     _count(layer)
+
+
+def inherit(name: str, cell: CellType) -> None:
+    """``cell``, a local of the body of the running subshell, is the inherited variable
+    ``name``."""
+    own = _own()
+    assert own is not None  # a subshell's body runs in one
+    own.inherited[name] = cell
+    _count(own)
+
+
+def unset(name: str) -> None:
+    """What follows `del` of a local of a subshell's body: an inherited one, which has
+    no value any more, is unset rather than silent."""
+    own = _own()
+    if own is not None and name in own.inherited:
+        own.cells[name] = own.inherited.pop(name)
 
 
 STORE_ONLY: ContextVar[bool] = ContextVar("xoxo_store_only", default=False)
@@ -169,30 +236,39 @@ def unlayered() -> Iterator[None]:
         STORE_ONLY.reset(only)
 
 
-def _reachable() -> Iterator[Layer]:
-    """The layers a name is looked up in, innermost first."""
-    for layer in reversed(STACK.get()):
-        yield layer
-        if layer.subshell:
-            return
-
-
-def find(name: str) -> CellType | None:
-    """The innermost cell of ``name``."""
-    for layer in _reachable():
-        cell = layer.cells.get(name)
-        if cell is not None:
-            return cell
-        if layer.subshell:
-            break
-    return None
-
-
 def _value(cell: CellType) -> object:
     try:
         return cell.cell_contents
     except ValueError:  # a local without a value
         return DELETED
+
+
+def _cell(layer: Layer, name: str) -> CellType | None:
+    """What ``layer`` holds for ``name``."""
+    if layer.inherited:
+        cell = layer.inherited.get(name)
+        if cell is not None and _value(cell) is not DELETED:
+            return cell
+    return layer.cells.get(name)
+
+
+def _cells(layer: Layer) -> Iterator[tuple[str, CellType]]:
+    """``_cell`` for every name that ``layer`` holds."""
+    yield from list(layer.cells.items())
+    for name, cell in list(layer.inherited.items()):
+        if _value(cell) is not DELETED:
+            yield name, cell
+
+
+def find(name: str) -> CellType | None:
+    """The innermost cell of ``name``."""
+    # xonsh reads hundreds of unset names per command: no call per layer
+    for layer in reversed(STACK.get()):
+        if name in layer.cells or name in layer.inherited:
+            cell = _cell(layer, name)
+            if cell is not None:
+                return cell
+    return None
 
 
 def lookup(name: str) -> object:
@@ -210,8 +286,8 @@ def hides(name: str) -> bool:
     # every global read under an export comes here, most often for a name that no
     # layer has: that answer first, at the least cost
     for layer in STACK.get():
-        if name in layer.cells:
-            cell = find(name)  # None: under a subshell's layer
+        if name in layer.cells or name in layer.inherited:
+            cell = find(name)  # None: inherited, and not assigned yet
             if cell is None:
                 return False
             return name not in vars(builtins) or _value(cell) is not DELETED
@@ -221,15 +297,33 @@ def hides(name: str) -> bool:
 def visible() -> dict[str, object]:
     """``lookup`` for every name the layers say something about."""
     found: dict[str, object] = {}
-    for layer in reversed(list(_reachable())):
-        for name, cell in list(layer.cells.items()):
+    for layer in STACK.get():
+        for name, cell in _cells(layer):
             found[name] = _value(cell)
+    return found
+
+
+def names() -> dict[str, None]:
+    """The keys of ``visible``, at less cost: xonsh takes the length of the
+    environment for each entry of `$PATH` that it expands."""
+    found: dict[str, None] = {}
+    for layer in STACK.get():
+        found.update(dict.fromkeys(layer.cells))
+        if layer.inherited:
+            found.update((n, None) for n, c in _cells(layer) if n in layer.inherited)
     return found
 
 
 def _own() -> Layer | None:
     """The layer of the innermost subshell."""
-    return next((layer for layer in _reachable() if layer.subshell), None)
+    for layer in reversed(STACK.get()):
+        if layer.subshell:
+            return layer
+    return None
+
+
+def in_subshell() -> bool:
+    return _own() is not None
 
 
 def write(name: str, value: object) -> bool:
@@ -248,24 +342,29 @@ def write(name: str, value: object) -> bool:
 
 
 def remove(name: str) -> bool:
-    """``del`` as ``write`` assigns. A function's export is dropped from its layer,
-    and what is under it shows again; a subshell is left with ``DELETED``."""
-    for layer in _reachable():
-        if name in layer.cells and not layer.subshell:
+    """``del`` as ``write`` assigns, from the innermost layer out. A function's export
+    is dropped from its layer (in a subshell, from the copy), and what is under it
+    shows again. At a subshell's layer that has the name, or when no layer has it, the
+    innermost subshell's own layer gets ``DELETED``; False when there is none."""
+    for layer in reversed(STACK.get()):
+        if _cell(layer, name) is not None:
+            if layer.subshell:
+                break
             del layer.cells[name]
             return True
+    return unset_in_subshell(name)
+
+
+def unset_in_subshell(name: str) -> bool:
+    """``name`` is unset for the rest of the innermost subshell, whatever is below;
+    False outside one."""
     own = _own()
     if own is None:
         return False
+    own.inherited.pop(name, None)
     own.cells[name] = CellType(DELETED)
     _count(own)
     return True
-
-
-def snapshot() -> Layer:
-    """The layer of a subshell that starts now: every visible value, in new cells."""
-    cells = {name: CellType(copied(value)) for name, value in visible().items()}
-    return Layer(cells, subshell=True)
 
 
 def copied(value: object) -> object:
@@ -327,9 +426,6 @@ class Variables(MutableMapping[str, object]):
         self.namespace = namespace
         self.store = store
         self.flagged: set[str] = set()
-        # For each running subshell: what a global held, a copy of it made then, and
-        # whether it was flagged.
-        self._kept: list[dict[str, tuple[object, object, bool]]] = []
 
     def _is_exported(self, name: str) -> bool:
         return not _private(name) and (
@@ -365,8 +461,8 @@ class Variables(MutableMapping[str, object]):
 
     def __delitem__(self, name: str) -> None:
         if self._unexported(name):
-            self._keep(name)
-            del self.namespace[name]
+            if not unset_in_subshell(name):  # a subshell keeps the global
+                del self.namespace[name]
         else:
             del self.store.env[name]
 
@@ -385,7 +481,8 @@ class Variables(MutableMapping[str, object]):
 
     def lookup(self, name: str) -> object:
         """The value of the global ``name`` if it is exported, else ``KeyError``."""
-        if not self._is_exported(name):
+        # most variables are no global: that answer first, at the least cost
+        if name not in self.namespace or not self._is_exported(name):
             raise KeyError(name)
         return self.namespace[name]
 
@@ -399,40 +496,51 @@ class Variables(MutableMapping[str, object]):
                 found[name] = value
         return found
 
-    def _entry(self, name: str) -> tuple[object, object, bool]:
-        value = self.namespace.get(name, _MISSING)
-        return value, copied(value), name in self.flagged
-
-    def _keep(self, name: str) -> None:
-        for kept in self._kept:
-            if name not in kept:
-                kept[name] = self._entry(name)
-
     def assign(self, name: str, value: object) -> bool:
         """A write through the environment: when the session has a global ``name``,
         assigns and flags it; else False, and the store is to be written."""
         if _private(name) or name not in self.namespace:
             return False
-        self._keep(name)
         self.namespace[name] = value
         self.flagged.add(name)
         return True
 
-    def export(self, name: str) -> None:
+    def export(self, name: str, local: Callable[[], object] | None = None) -> None:
         """`export NAME` where no local is ``name``: the global is flagged; a name
-        that only the environment has, a caller's export included, needs nothing."""
-        if not _private(name) and name in self.namespace:
-            self._keep(name)
-            self.flagged.add(name)
+        that only the environment has, a caller's export included, needs nothing.
+
+        In a subshell, the current value is copied into its layer instead: that of
+        ``local`` when ``name`` is a local of a function around the body."""
+        own = in_subshell()
+        if own and (cell := find(name)) is not None and _value(cell) is not DELETED:
+            return
+        if local is not None:
+            write(name, copied(local()))
+        elif not _private(name) and name in self.namespace:
+            if own:
+                write(name, copied(self.namespace[name]))
+            else:
+                self.flagged.add(name)
         elif name not in self.store.env:
             raise NameError(f"name {name!r} is not defined")
+
+    def inherited(self, name: str) -> bool:
+        """Whether ``name`` is a variable: set in a layer or in the environment, or
+        an exported global."""
+        try:
+            return lookup(name) is not DELETED
+        except KeyError:
+            return (
+                (name in self.flagged and name in self.namespace)
+                or name in self.store.global_env
+                or self.store.env_overridden(name)
+            )
 
     def remove(self, name: str) -> bool:
         """`del` through the environment: an exported global is deleted and its flag
         dropped; then the caller removes the name from the store. Else False."""
         if name not in self.namespace or not self._is_exported(name):
             return False
-        self._keep(name)
         self.namespace.pop(name, None)
         self.flagged.discard(name)
         return True
@@ -449,25 +557,6 @@ class Variables(MutableMapping[str, object]):
         typed as the environment types it."""
         if self.namespace.get(name, _MISSING) is old:
             self.namespace[name] = new
-
-    @contextmanager
-    def kept(self) -> Iterator[None]:
-        """A subshell's: what its body does to a global that is a variable, or to
-        one through the environment, is undone when it ends."""
-        kept = {name: self._entry(name) for name in self.exported()}
-        self._kept.append(kept)
-        try:
-            yield
-        finally:
-            # by identity: two subshells' records may be equal
-            self._kept = [other for other in self._kept if other is not kept]
-            for name, (value, before, flagged) in kept.items():
-                if value is _MISSING:
-                    self.namespace.pop(name, None)
-                else:  # the same object unless it was changed in place
-                    same = before is value or value == before
-                    self.namespace[name] = value if same else before
-                (self.flagged.add if flagged else self.flagged.discard)(name)
 
 
 class Builtins(dict[str, Any]):

@@ -163,7 +163,7 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
 - **Tests**: `test_statement_start.py`, `test_scanner_modes.py`, `test_highlight.py`, `test_contexts.py`, `test_shadow.py`: a row per form. `variables.xo`: §1's `export x` and `sorted_c`; each error; `export A=1 B=$(echo 2)`; `export PATH="$PATH:/x"` then `@ print($PATH[-1])` → `/x`; `f(x): export x`. Properties with seeds 1–6; `-m perf`.
 - **Done**: the rows pass. One session.
 
-### [ ] T60 Subshells on the calling thread: a layer instead of a snapshot
+### [x] T60 Subshells on the calling thread: a layer instead of a snapshot
 
 - **Concern**: §6. `subshell()` copies every variable and compares them all on the way out (most of the 8 ms that `$(…)` adds to `${ … }`).
 - **Do**:

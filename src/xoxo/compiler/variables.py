@@ -13,7 +13,9 @@ Assigning the `$NAME` of a local or a closure exports it (``exports``).
 
 `del x` of a global is followed by ``Ops.unset('x')``: the name is then no variable
 any more. Every other way of binding a name needs nothing, as the environment reads
-the namespace. Standard library only.
+the namespace. What a subshell's body needs on top of that is in ``subshells``, and
+`del x` of one of its locals is followed by ``Ops.unset('x', True)``. Standard library
+only.
 """
 
 import ast
@@ -25,6 +27,7 @@ from xoxo.compiler.checks import span_of
 from xoxo.compiler.exports import export_locals, in_environment, is_subshell
 from xoxo.compiler.lower_u import call
 from xoxo.compiler.scopes import Scope, Scopes, analyse
+from xoxo.compiler.subshells import inherit_locals, is_private, read_layers
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.shell_names import is_shell_name
 from xoxo.syntax.source import SourceFile
@@ -54,6 +57,9 @@ def rewrite_variables(tree: ast.Module, src: SourceFile) -> None:
     """Rewrite ``tree``, the lowering of the module ``src``, in place."""
     # first: `_Locals` reads the names that it makes
     exported = export_locals(tree, src)
+    subshells = any(hasattr(node, "xoxo_subshell") for node in ast.walk(tree))
+    if subshells:
+        read_layers(tree)  # before `_Locals`, which makes `$x` of a closure `x`
     if any(env_name(node) is not None for node in ast.walk(tree)):
         _Locals(analyse(tree)).visit(tree)
         ast.fix_missing_locations(tree)
@@ -67,6 +73,8 @@ def rewrite_variables(tree: ast.Module, src: SourceFile) -> None:
     if any(isinstance(node, ast.Delete) for node in ast.walk(tree)):
         _Deletions(analyse(tree)).visit(tree)
         ast.fix_missing_locations(tree)
+    if subshells:  # last: what the body binds is settled
+        inherit_locals(tree)
 
 
 class _Locals(ast.NodeTransformer):
@@ -278,9 +286,20 @@ class _Deletions(ast.NodeTransformer):
         scope = self._scopes.scope_of(target)
         return target.id if self._scopes.kind(scope, target.id) == "global" else None
 
+    def _of_subshell(self, target: ast.expr) -> str | None:
+        """The name of ``target`` when it is a local of a subshell's body."""
+        if not isinstance(target, ast.Name) or is_private(target.id):
+            return None
+        scope = self._scopes.scope_of(target)
+        binder = self._scopes.binder(scope, target.id)
+        return target.id if is_subshell(binder) else None
+
     def visit_Delete(self, node: ast.Delete) -> ast.stmt | list[ast.stmt]:
         targets = _targets(node.targets)
-        if all(self._global(target) is None for target in targets):
+        if all(
+            self._global(target) is None and self._of_subshell(target) is None
+            for target in targets
+        ):
             return node
         # one `del` per target: one that raises leaves those before it unset too
         found: list[ast.stmt] = []
@@ -288,5 +307,9 @@ class _Deletions(ast.NodeTransformer):
             found.append(ast.copy_location(ast.Delete([target]), node))
             if name := self._global(target):
                 unset = ast.Expr(call(abi.UNSET, [ast.Constant(name)], []))
+                found.append(ast.copy_location(unset, node))
+            elif name := self._of_subshell(target):
+                args: list[ast.expr] = [ast.Constant(name), ast.Constant(True)]
+                unset = ast.Expr(call(abi.UNSET, args, []))
                 found.append(ast.copy_location(unset, node))
         return found

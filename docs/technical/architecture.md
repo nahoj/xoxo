@@ -106,11 +106,11 @@ Signals: SIGINT is at its default action until the session exists (a lost ^C bef
 
 **Aliases are resolved by xoxo, before the backend** (`runtime.aliases.resolve`), so that Xonsh's alias evaluation never sees a text alias. Xonsh keeps the one table (`runtime.xonsh_aliases.XoxoAliases`) and runs builtins and other callables.
 
-**The subshell is fork-less**: it snapshots and restores the cwd, the environment (in place: Xonsh holds references to the mapping; containers such as `$PATH` are deep-copied; the globals that are variables by `Variables.kept`), the directory stack and the umask, also on an exception. `exit` inside it is turned into a status.
+**The subshell is fork-less**: its variables are layers above the environment (`runtime/variables.py`, `pushed_subshell`), a copy of each of the caller's then its own, so that no write reaches the store, the session's globals or the callers' cells. A mutable value that it reads from under them is copied into its layer first (`runtime/xonsh_env.py`). The cwd, the umask and the directory stack are restored, also on an exception. `exit` inside it is turned into a status. Its compiled body reads the layers before a closure that it writes, and names its inherited locals (`compiler/subshells.py`).
 
 **State owners** (a new mutable thing says where it lives and who changes it):
 
-- The typed environment is `XSH.env` (through `backend.env`); the cwd is the process's, with `$PWD` synced by `Backend.sync_pwd` (before each prompt, by `cd` and the directory-stack builtins, and by `Ops` when a word or Python code reads `$PWD`; decision 143); the directory stack is Xonsh's `DIRSTACK`.
+- The typed environment is `XSH.env` (through `backend.env`): its store is the main shell's, and a subshell writes its own layer above; the cwd is the process's, with `$PWD` synced by `Backend.sync_pwd` (before each prompt, by `cd` and the directory-stack builtins, and by `Ops` when a word or Python code reads `$PWD`; decision 143); the directory stack is Xonsh's `DIRSTACK`.
 - `os.environ`, the C library's locale and time zone follow the shell's own process variables (`syntax/shell_names.py`): `runtime/process_variables.py`, under its lock, at each write to the environment's store.
 - The user namespace is `Session.namespace` (also `XSH.ctx`); the job table is Xonsh's; a pending `exit` is `XSH.exit`, read by `take_exit`.
 - Inputs compiled by `compile_xoxo` are in `linecache` and the compiler's registry; history is the REPL's `FileHistory` (decision 5; atuin is the PO's choice, through Xonsh's events).

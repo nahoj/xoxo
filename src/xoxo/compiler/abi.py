@@ -30,7 +30,7 @@ TEXT = "text"
 DISPLAY = "display"
 PATH = "path"  # `p"…"`: the path that a p-string stands for
 ENV = "env"  # an attribute: the typed environment, subscripted by `$NAME`
-UNSET = "unset"  # after `del x` of a global: it is no environment variable any more
+UNSET = "unset"  # after `del x` of a global or of a subshell's local
 ONE_WORD = "one_word"  # the value of `NAME=word` alone
 ASSIGNED = "assigned"  # `NAME=word` as an operand: a success
 ASSIGN = "assign"  # its assignment, for a name that has no Python global
@@ -39,6 +39,13 @@ EXPORT = "export"  # after `$NAME = v` of a local
 EXPORT_NAME = "export_name"  # `export NAME` where no local is `NAME`
 HIDES = "hides"  # whether a read of a global is `READ`'s
 READ = "read"  # a global as an export has it
+# In a subshell's body (``subshells``):
+INHERIT = "inherit"  # at its start: its locals that may be inherited variables
+OWN = "own"  # a local of a function around, which the body writes: the layers first
+OWN_ENV = "own_env"  # the same, read as `$NAME`
+OWN_PART = "own_part"  # the same, in a word
+SEED = "seed"  # before `$NAME += …` of it
+DROP = "drop"  # `del $NAME` of it
 # A global of the namespace, not a method: how many exports are active
 # (``runtime.variables``).
 LAYERS = "__xoxo_n__"
@@ -86,5 +93,11 @@ METHODS = (
     EXPORT_NAME,
     HIDES,
     READ,
+    INHERIT,
+    OWN,
+    OWN_ENV,
+    OWN_PART,
+    SEED,
+    DROP,
 )
 ATTRIBUTES = (ENV,)

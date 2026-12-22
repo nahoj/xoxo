@@ -265,6 +265,14 @@ def _changed_in_place(typed: object, value: object) -> bool:
     return mutable and threading.current_thread() is threading.main_thread()
 
 
+def _copy_in(key: str, value: object) -> object:
+    """``value``, a mutable one copied into the running subshell's layer first."""
+    kept = variables.copied(value)
+    if isinstance(kept, MutableSequence | MutableMapping | MutableSet):
+        variables.write(key, kept)
+    return kept
+
+
 class _Bound(Mapping[str, object]):
     """``LIVE``, then the session's exported globals, typed as ``env`` types them: the
     map of the session's environment. A global that cannot be typed does not show; a
@@ -276,19 +284,10 @@ class _Bound(Mapping[str, object]):
         self.session = session
 
     def __getitem__(self, key: str) -> object:
-        try:
-            value = LIVE[key]
-        except KeyError:
-            if variables.STORE_ONLY.get():
-                raise
-            value = self.session.lookup(key)
-            try:
-                typed = as_typed(self.env, key, value)
-            except Exception:
-                raise KeyError(key) from None
-            if _changed_in_place(typed, value):
-                self.session.retype(key, value, typed)
-            return typed
+        # nearly every read finds no cell: that answer first, at the least cost
+        if variables.find(key) is None:
+            return self._below(key)
+        value = LIVE[key]
         if value is Env.DELETE_VAR:
             return value
         try:
@@ -298,6 +297,36 @@ class _Bound(Mapping[str, object]):
         if _changed_in_place(typed, value) and (cell := variables.find(key)):
             cell.cell_contents = typed
         return typed
+
+    def _below(self, key: str) -> object:
+        """What is under the layers: the session's global; ``KeyError`` when the
+        store's own value will do. A subshell's read of a mutable value copies it into
+        its layer first, so that a change in place (`$MANPATH.append(…)`) stays
+        there."""
+        if variables.STORE_ONLY.get():
+            raise KeyError(key)
+        if key in self.session.namespace:
+            try:
+                value = self.session.lookup(key)
+            except KeyError:
+                pass
+            else:
+                try:
+                    typed = as_typed(self.env, key, value)
+                except Exception:
+                    raise KeyError(key) from None
+                if variables.in_subshell():
+                    return _copy_in(key, typed)
+                if _changed_in_place(typed, value):
+                    self.session.retype(key, value, typed)
+                return typed
+        stored = self.data._global.get(key)
+        if type(stored) in _SCALARS or not variables.in_subshell():
+            raise KeyError(key)
+        kept = _copy_in(key, stored)
+        if kept is stored:
+            raise KeyError(key)
+        return kept
 
     def __iter__(self) -> Iterator[str]:
         layered = variables.visible()
@@ -390,7 +419,7 @@ def _extra_keys(data: InternalEnvironDict) -> dict[str, None]:
     """The keys of ``data`` that may not be among its global variables. Without the
     values: a session global in the store is a key of it already, and xonsh takes
     the length of the environment for each entry of `$PATH` that it expands."""
-    keys = dict.fromkeys(variables.visible())
+    keys = variables.names()
     session = _session_of(data)
     if session is not None:
         keys.update((n, None) for n in list(session.flagged) if n in session.namespace)
@@ -405,8 +434,9 @@ def _iter(self: InternalEnvironDict) -> Iterator[str]:
 
 
 def _len(self: InternalEnvironDict) -> int:
-    stored = self._global
-    return len(stored) + sum(1 for key in _extra_keys(self) if key not in stored)
+    stored, extra = self._global, _extra_keys(self)
+    # over the few extra keys: a difference of key views would walk every variable
+    return len(stored) + sum(key not in stored for key in extra)
 
 
 def _setitem(self: InternalEnvironDict, key: str, value: object) -> None:
@@ -458,6 +488,7 @@ def _pop(self: InternalEnvironDict, key: str, *default: object) -> object:
 
 # Values that are text, or that `str()` gives the text of (`bool` is an `int`).
 _PLAIN = (str, int, float, os.PathLike)
+_SCALARS = frozenset({str, int, float, bool, type(None)})
 
 
 class _NoText(Exception):
@@ -540,6 +571,19 @@ def check_texts(env: Env, replaced: Container[str] = ()) -> None:
                     raise _no_text(str(key), value, where, hint) from None
 
 
+def _same(value: object, stored: object) -> bool:
+    """Whether ``value`` has the text that the store's copy gives ``stored``, known
+    without converting it: `$PATH` takes 1 ms. A mutable object that is the store's
+    own may have changed since that copy was made."""
+    if isinstance(value, EnvPath):
+        return (
+            isinstance(stored, EnvPath)
+            and value is not stored
+            and bool(value._l == stored._l)
+        )
+    return value is stored and type(value) in _SCALARS
+
+
 def _detype(self: Env) -> dict[str, str]:
     """xonsh's ``Env.detype``, where the copy it keeps holds the global variables only.
     The layers, the session's globals, the thread-local variables and the overlays are
@@ -566,7 +610,10 @@ def _detype(self: Env) -> dict[str, str]:
     if not over:
         return base
     result = dict(base)
+    stored = self._d._global
     for key, value in over.items():
+        if _same(value, stored.get(key)):  # a subshell's copy that it has not changed
+            continue
         name = key if isinstance(key, str) else str(key)
         text = _text(self, name, value)
         if text is None:

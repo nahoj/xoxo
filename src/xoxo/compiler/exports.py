@@ -4,7 +4,8 @@ In a function where `X` is local or a closure, the lowering's write of the envir
 becomes `X = v` followed by ``Ops.export('X', lambda: X)``, and the body of the function
 runs in ``Ops.exports()``, the layer that holds what it exports. A `{ … }` with
 statements is part of the function around it. A subshell's body is not: there, the
-write of a name from outside it stays one of the environment.
+write of a name from outside it stays one of the environment, and what the body exports
+of its own goes to the subshell's layer, which the body needs no ``Ops.exports()`` for.
 
 `export X` exports the local or the closure that `X` is; else it is
 ``Ops.export_name('X')``, which flags the global. `local -x X` makes `X` a local of the
@@ -113,10 +114,12 @@ class _Exports(ast.NodeTransformer):
                 marker, "`export` of a class variable: not implemented yet"
             )
         read = ast.copy_location(ast.Name(name, ast.Load()), marker)
-        if _crosses_subshell(scope, binder):  # a copy, in the subshell's environment
-            copy = ast.Subscript(marker.value, marker.slice, ast.Store())
-            assign = ast.Assign([ast.copy_location(copy, marker)], read)
-            return ast.copy_location(assign, node)
+        if _crosses_subshell(scope, binder):  # a copy, in the subshell's layer
+            value = ast.copy_location(ast.Lambda(_no_arguments(), read), marker)
+            args = [ast.copy_location(ast.Constant(name), marker), value]
+            copy = ast.copy_location(call(abi.EXPORT_NAME, args, []), marker)
+            copy.xoxo_copy = name  # type: ignore[attr-defined]
+            return ast.copy_location(ast.Expr(copy), node)
         self._layer(scope, binder, marker, name)
         # read first: one with no value raises Python's `UnboundLocalError`
         check = ast.copy_location(ast.Expr(read), node)
@@ -180,9 +183,7 @@ class _Exports(ast.NodeTransformer):
 
     def _export_call(self, node: ast.expr, name: str) -> ast.stmt:
         """``Ops.export('NAME', lambda: NAME)``, at ``node``."""
-        lambda_ = ast.Lambda(
-            ast.arguments([], [], None, [], [], None, []), ast.Name(name, ast.Load())
-        )
+        lambda_ = ast.Lambda(_no_arguments(), ast.Name(name, ast.Load()))
         arguments: list[ast.expr] = [ast.Constant(name), lambda_]
         export = ast.Expr(call(abi.EXPORT, arguments, []))
         return ast.copy_location(export, node)
@@ -238,7 +239,8 @@ class _Exports(ast.NodeTransformer):
             inner = inner.parent
         assert inner is not None and inner.kind == "function"
         self._refuse_suspended(inner, node, name)
-        self._layers[inner.node] = False
+        if not is_subshell(inner):  # the subshell's own layer takes it
+            self._layers[inner.node] = False
         self.exported.add((id(binder.node), name))
 
     def _error(
@@ -280,6 +282,10 @@ class _Exports(ast.NodeTransformer):
             layer = ast.withitem(call(abi.EXPORTS, arguments, []))
             body = node.body[at:]
             node.body[at:] = [ast.copy_location(ast.With([layer], body), body[0])]
+
+
+def _no_arguments() -> ast.arguments:
+    return ast.arguments([], [], None, [], [], None, [])
 
 
 def _function_of(scope: Scope) -> Scope | None:

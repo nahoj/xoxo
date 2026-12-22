@@ -337,3 +337,161 @@ seq 3 | { x = 1; cat }
 #> 1
 #> 2
 #> 3
+
+# a subshell's variables are its own: a layer above the shell's (language reference,
+# Subshells). The design's example first.
+$LANG = "C.UTF-8"
+( cd /; x = 2; LANG = "C"; locale | head -1; pwd )
+printenv LANG
+@ print("x" in globals())
+#> LANG=C
+#> /
+#> C.UTF-8
+#> False
+
+# `$x = v` writes the subshell's variable, read before the global or the closure
+x = 1
+( $x = 2; echo $x; printenv x )
+echo $x
+def f():
+    y = 1
+    $ ( echo $y; $y = 2; echo $y @(y) ${y:-none}; printenv y )
+    $ ( $y += 1; printenv y )
+    $ ( ( $y = 3 ); echo $y )
+    $ echo $y
+f()
+#> 2
+#> 2
+#> 1
+#> 1
+#> 2 2 2
+#> 2
+#> 2
+#> 1
+#> 1
+
+x = 1
+export x
+( $x = 2 )
+echo $x
+( export x; x2 = 2 )
+printenv x
+#> 1
+#> 1
+
+( $NEW = "v"; printenv NEW )
+echo $NEW
+#> v
+#? 1
+
+# `del $X` is bash's `unset`
+$EDITOR = "nano"
+( del $EDITOR; printenv EDITOR ) || echo $?
+printenv EDITOR
+x = 1
+( del $x; echo ${x:-unset} )
+echo $x
+#> 1
+#> nano
+#> unset
+#> 1
+
+x = "global"
+def callee():
+    $ ( del $x; echo $x; del $x; echo ${x:-unset} )
+def f():
+    local -x x = "export"
+    callee()
+    $ ( del $x; printenv x || echo unset; echo ${x:-none} )
+    $ printenv x
+f()
+#> global
+#> unset
+#> unset
+#> none
+#> export
+
+# an inherited name that the body assigns is that variable, in the subshell only
+$EDITOR = "nano"
+( EDITOR = "vim"; printenv EDITOR )
+( EDITOR=vim; printenv EDITOR )
+def show():
+    $ printenv EDITOR
+( EDITOR = "a"; show() )
+echo $(EDITOR = "b"; show())
+( printenv EDITOR; EDITOR = "vim" )
+( EDITOR = "a"; del EDITOR; printenv EDITOR ) || echo $?
+( new = "v"; printenv new ) || echo $?
+printenv EDITOR
+x = 1
+export x
+( x = 2; printenv x )
+printenv x
+#> vim
+#> vim
+#> a
+#> b
+#> nano
+#> 1
+#> 1
+#> nano
+#> 2
+#> 1
+
+# a callee reaches the subshell's variable, before and after the body assigns it
+$EDITOR = "nano"
+def change():
+    $EDITOR = "set"
+def forget():
+    del $EDITOR
+def show():
+    $ printenv EDITOR || echo unset
+( change(); show(); EDITOR = "vim"; show() )
+( EDITOR = "a"; change(); echo @(EDITOR) )
+( EDITOR = "a"; forget(); show() )
+show()
+#> set
+#> vim
+#> set
+#> unset
+#> nano
+
+# what changes a variable in place, or a file that does
+$PATH.append("/a")
+( $PATH.append("/b"); echo @($PATH[-1]) )
+echo @($PATH[-1])
+$MANPATH = "/m"
+( $MANPATH.append("/n"); echo $MANPATH )
+echo $MANPATH
+echo 'export FROM_FILE=1' > f.sh
+( source-bash f.sh; printenv FROM_FILE )
+printenv FROM_FILE || echo $?
+#> /b
+#> /a
+#> /m:/n
+#> /m
+#> 1
+#> 1
+
+import locale
+$LC_ALL = "C"
+( LC_ALL = "C.UTF-8"; printenv LC_ALL
+  @ print(locale.setlocale(locale.LC_ALL)) )
+printenv LC_ALL
+#> C.UTF-8
+#> C
+#> C
+
+# nested, and left by an exception
+$EDITOR = "nano"
+( EDITOR = "a"; ( EDITOR = "b"; printenv EDITOR ); printenv EDITOR )
+try:
+    $ ( export EDITOR=c; printenv EDITOR; false )
+except Exception as e:
+    print(type(e).__name__)
+printenv EDITOR
+#> b
+#> a
+#> c
+#> CommandError
+#> nano

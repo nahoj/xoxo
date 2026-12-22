@@ -437,7 +437,7 @@ j = !(pytest -x)          # j.wait().out and .err
 
 ### Subshells
 
-A **subshell** `( L )`, and `$(L)`, run without a fork: the working directory, the environment variables and the directory stack are saved before and restored after. `exit` inside a subshell leaves the subshell with that status. Python objects are shared: a P operand that mutates one has a visible effect. A global that is an environment variable ([Variables](#variables)) is restored; what the Python statements of a body bind is below.
+A **subshell** `( L )`, and `$(L)`, run without a fork: they have their own variables ([below](#a-subshells-variables)), and the working directory, the umask and the directory stack are restored after. `exit` inside a subshell leaves the subshell with that status. Python objects are shared: a P operand that mutates one has a visible effect. What the Python statements of a body bind is [below](#what-python-binds-in-a-body).
 
 ```xoxo
 (cd src && make)
@@ -461,6 +461,16 @@ A **group** `{ L }` outside a pipeline runs `L` in the **current context**, as b
 `${ L }` captures like `$(L)` but in the current context, as ksh93's and bash 5.3's `${ cmd; }`. It is told apart from `${NAME}` by the whitespace after `{`. It ends at the `}` that matches it, and the word around it goes on: `"${ pwd; }/x"`, `${ pwd}/x`, `${ ls }.splitlines()`. It takes no capture flags.
 
 A deferred command is a function: `def deploy(): $ make && git push`.
+
+#### A subshell's variables
+
+A subshell (`( … )`, `$(…)`, `<(…)` and a stage of a pipeline) starts with the environment, the exports and the shell and process variables of the code around it. What it writes stays in it:
+
+- `$x = v`, `export` and what a builtin or `source-bash` sets give the subshell its own `x`, read before the session's global and before a local of a function around: `( $x = 2; echo $x )` prints 2 whatever `x` is outside.
+- A change in place stays too: `( $PATH.append("/x") )` leaves `$PATH` alone.
+- A process variable (`LANG`, `LC_…`, `TZ`) reaches the subshell's commands only, not the process: the locale and time zone of xoxo do not change.
+- A name that the body assigns and that is a variable when the subshell starts (in the environment, or exported) is that variable: in `( EDITOR = "vim"; git commit )`, git gets `vim`. Before the assignment, commands get the inherited value.
+- `del $x` is bash's `unset`, for the rest of the subshell: a variable is unset there and unchanged outside. Of a caller's export, what is under it shows, as anywhere.
 
 #### What Python binds in a body
 
@@ -758,7 +768,7 @@ def h():
 - Otherwise `$x = v` assigns the export of a calling function, if there is one, else it is as at the top level (below): it outlives the call.
 - `del x` or `del $x` of the function's own export unsets the name for its callees and their commands until it is assigned again. `del $x` of a caller's export removes it: what is under it shows.
 - A generator or an `async` function cannot export a local, as the value would leak at each `yield` or `await`: a compile error. Use `with @.env.swap(x=…):`.
-- A subshell's writes to an export stay in the subshell. A function alias, a `( … )` or a `{ … }` that runs as a pipeline stage does not see the exports of its caller.
+- A subshell has [its own copy](#a-subshells-variables). A function alias, a `( … )` or a `{ … }` that runs as a pipeline stage does not see the exports of its caller.
 
 A global that is a path variable takes Xonsh's type once the environment is read: after `XDG_DATA_DIRS = "/a"`, `XDG_DATA_DIRS` is soon a list, and `$XDG_DATA_DIRS.append(…)` changes it. So does an exported local.
 

@@ -117,7 +117,7 @@ def _subshelled(
         return None
 
     def run() -> object:
-        with session.variables.kept(), subshell(session.backend):
+        with subshell(session.backend):
             try:
                 return stage()
             except SystemExit as leaving:

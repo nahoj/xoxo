@@ -20,11 +20,13 @@ from xoxo.runtime.variables import (
     export,
     find,
     hides,
+    inherit,
     lookup,
     pushed,
+    pushed_subshell,
     remove,
-    snapshot,
     unlayered,
+    unset,
     visible,
     write,
 )
@@ -117,35 +119,64 @@ def test_an_export_removed_in_a_subshell() -> None:
         assert remove("A") and lookup("A") is DELETED
 
 
-def test_a_subshell_layer_hides_those_under_it() -> None:
-    """Its copy is taken when it starts: nothing done in it reaches them."""
-    outer = Layer({"A": CellType("a"), "E": CellType()})
-    with pushed(outer), pushed(layer(subshell=True)):
-        assert find("A") is None and visible() == {}
+def test_a_subshell_runs_on_copies_then_its_own_layer() -> None:
+    """Nothing done in it reaches the cells of its callers."""
+    outer = Layer({"A": CellType("outer"), "E": CellType(), "L": CellType(["x"])})
+    inner = layer(A="inner", D=DELETED)
+    shell = {"PATH": ["/bin"], "A": "store"}
+    with pushed(outer), pushed(inner), pushed_subshell(shell) as own:
+        assert visible() == {
+            "A": "inner",
+            "D": DELETED,
+            "E": DELETED,
+            "L": ["x"],
+            "PATH": ["/bin"],
+        }
+        # by value; `A` is in a layer: its copy is what `del` uncovers
+        assert own.cells.keys() == {"PATH"}
+        assert lookup("PATH") is not shell["PATH"]
+        lookup("L").append("y")  # type: ignore[attr-defined]
+        with pushed_subshell({}):
+            assert lookup("L") == ["x", "y"]
+            assert write("A", "written") and remove("L")
+        assert (lookup("A"), lookup("L")) == ("inner", ["x", "y"])
         assert write("E", 1)
-        assert remove("A")
+        assert remove("A") and lookup("A") == "outer"
+    assert outer.cells["L"].cell_contents == ["x"]
+    assert outer.cells["A"].cell_contents == "outer"
+    assert inner.cells["A"].cell_contents == "inner"
     with pytest.raises(ValueError):
         _ = outer.cells["E"].cell_contents
-    assert outer.cells["A"].cell_contents == "a"
+    assert STACK.get() == ()
 
 
-def test_a_snapshot_copies_what_is_visible() -> None:
-    outer = Layer({"A": CellType("outer"), "E": CellType(), "L": CellType(["x"])})
-    with pushed(outer), pushed(layer(A="inner", D=DELETED)):
-        copy = snapshot()
-    assert copy.subshell
-    assert {name: cell.cell_contents for name, cell in copy.cells.items()} == {
-        "A": "inner",
-        "D": DELETED,
-        "E": DELETED,
-        "L": ["x"],
-    }
-    assert copy.cells["L"] is not outer.cells["L"]
-    with pushed(copy):
-        lookup("L").append("y")  # type: ignore[attr-defined]
-        again = snapshot()
-    assert outer.cells["L"].cell_contents == ["x"]
-    assert again.cells["L"].cell_contents == ["x", "y"]
+def test_an_inherited_local() -> None:
+    """It says nothing until it is assigned, and unset once it is deleted."""
+    cell = CellType()
+    with pushed(layer(A="caller")), pushed_subshell({}) as own:
+        inherit("A", cell)
+        assert lookup("A") == "caller" and visible() == {"A": "caller"}
+        assert write("A", "a callee's") and lookup("A") == "a callee's"
+        cell.cell_contents = "assigned"
+        assert lookup("A") == "assigned" and visible() == {"A": "assigned"}
+        with pushed_subshell({}) as inner:
+            assert inner.inherited == {} and lookup("A") == "assigned"
+        del cell.cell_contents
+        unset("A")
+        assert lookup("A") is DELETED and own.cells["A"] is cell
+        cell.cell_contents = "again"
+        assert lookup("A") == "again"
+
+
+def test_a_subshell_layer_of_shell_names_is_not_counted() -> None:
+    namespace: dict[str, Any] = {}
+    count_in(namespace)
+    start = namespace[COUNT]
+    with pushed_subshell({"PATH": [], "LC_ALL": "C"}):
+        assert namespace[COUNT] == start
+        assert write("A", 1)
+        assert namespace[COUNT] == start + 1
+    assert namespace[COUNT] == start
 
 
 def test_layers_are_removed_after_an_exception() -> None:
@@ -231,6 +262,9 @@ class Store:
     def __init__(self, **values: object) -> None:
         self.global_env: Mapping[str, object] = values
 
+    def env_overridden(self, name: str) -> bool:
+        return False
+
     def delete_global_env(self, name: str) -> None:
         assert isinstance(self.global_env, dict)
         self.global_env.pop(name, None)
@@ -266,20 +300,24 @@ def test_removing_and_unsetting() -> None:
     assert names.store.global_env == {"A": "old"} and names.exported() == {}
 
 
-def test_a_subshell_leaves_the_exported_globals_as_they_were() -> None:
-    flagged, mutable = [1], [2]
-    names = session({"A": flagged, "B": mutable, "C": 3, "D": 4}, B="", D="")
-    names.assign("A", flagged)
-    with names.kept():
-        mutable.append(5)
-        names.namespace["D"] = "changed"
-        names.assign("C", "written")
-        with names.kept():
-            names.assign("C", "again")
-            assert names.remove("A")
-        assert names.namespace["C"] == "written" and names.namespace["A"] is flagged
-    assert names.namespace == {"A": flagged, "B": [2], "C": 3, "D": 4}
-    assert names.namespace["A"] is flagged and names.flagged == {"A"}
+def test_export_in_a_subshell_copies_the_value() -> None:
+    mutable = [1]
+    names = session({"A": mutable, "B": 2}, A="")
+    with pushed_subshell({}):
+        names.export("A")
+        names.export("B")
+        names.export("C", lambda: "local")
+        assert lookup("A") == mutable and lookup("A") is not mutable
+        assert (lookup("B"), lookup("C")) == (2, "local")
+    assert names.flagged == set()
+
+
+def test_what_a_name_is_inherited_from() -> None:
+    names = session({"A": 1, "B": 2, "F": 3}, A="", S="")
+    names.flagged.add("F")
+    with pushed(layer(L=1, D=DELETED)):
+        found = [name for name in "ABDFLSZ" if names.inherited(name)]
+    assert found == ["A", "F", "L", "S"]
 
 
 def test_unlayered_hides_the_session_too() -> None:

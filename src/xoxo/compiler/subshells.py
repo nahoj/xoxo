@@ -1,0 +1,192 @@
+"""What the body of a subshell (``bodies``) needs for its variables, which the layer of
+the subshell holds (``runtime.variables``).
+
+A body that exports, assigns by `$X = …` or deletes by `del $X` a local of a function
+around it reads the layers before that local (``read_layers``): a closure would hide
+what the subshell did. A body's own locals that are inherited variables are variables of
+the subshell, so it starts with ``Ops.inherit`` of all that it binds
+(``inherit_locals``). Standard library only.
+"""
+
+import ast
+from collections.abc import Iterator
+
+from xoxo.compiler import abi
+from xoxo.compiler.exports import is_subshell
+from xoxo.compiler.lower_u import call
+from xoxo.compiler.scopes import Scope, Scopes, analyse
+from xoxo.syntax.shell_names import is_shell_name
+
+__all__ = ["inherit_locals", "is_private", "read_layers"]
+
+
+def is_private(name: str) -> bool:
+    """A name of a subshell's body that is never an inherited variable."""
+    return name == "_" or name.startswith("__") or is_shell_name(name)
+
+
+def read_layers(tree: ast.Module) -> None:
+    """Rewrite ``tree`` in place, before the `$NAME` of a closure becomes the name."""
+    scopes = analyse(tree)
+    names = _Names(scopes)
+    written = {
+        found for node in ast.walk(tree) if (found := names.written(node)) is not None
+    }
+    if written:
+        _Reads(names, written).visit(tree)
+        ast.fix_missing_locations(tree)
+
+
+# A variable that a subshell's body writes and a function around it holds: the body's
+# function and the scope that binds the name.
+_Key = tuple[ast.AST, ast.AST, str]
+
+
+class _Names:
+    def __init__(self, scopes: Scopes) -> None:
+        self.scopes = scopes
+
+    def bodies(self, scope: Scope, binder: Scope) -> Iterator[ast.AST]:
+        """The subshell bodies that stand between ``scope`` and ``binder``."""
+        inner: Scope | None = scope
+        while inner is not None and inner is not binder:
+            if is_subshell(inner):
+                yield inner.node
+            inner = inner.parent
+
+    def outer(self, node: ast.AST, name: str) -> Scope | None:
+        """The function that ``name``, used by ``node``, is a local of, if any."""
+        binder = self.scopes.binder(self.scopes.scope_of(node), name)
+        return None if binder.kind == "module" else binder
+
+    def written(self, node: ast.AST) -> _Key | None:
+        """The key when ``node`` writes a variable of a function around a subshell:
+        that of the innermost body."""
+        match node:
+            case ast.Subscript(
+                slice=ast.Constant(str() as name), ctx=ast.Store() | ast.Del()
+            ) if hasattr(node, "xoxo_env"):
+                pass
+            case ast.Call() if hasattr(node, "xoxo_copy"):
+                name = node.xoxo_copy
+            case _:
+                return None
+        binder = self.outer(node, name)
+        if binder is None:
+            return None
+        scope = self.scopes.scope_of(node)
+        body = next(self.bodies(scope, binder), None)
+        return None if body is None else (body, binder.node, name)
+
+
+class _Reads(ast.NodeTransformer):
+    """Each read, `del` and `+=` of a written variable, in its body and what is defined
+    there, goes through the layers."""
+
+    def __init__(self, names: _Names, written: set[_Key]) -> None:
+        self._names = names
+        self._written = written
+
+    def _is_written(self, node: ast.AST, name: str) -> bool:
+        binder = self._names.outer(node, name)
+        if binder is None:
+            return False
+        scope = self._names.scopes.scope_of(node)
+        return any(
+            (body, binder.node, name) in self._written
+            for body in self._names.bodies(scope, binder)
+        )
+
+    def _op(self, method: str, name: str, node: ast.AST, *before: ast.expr) -> ast.Call:
+        """``Ops.method(*before, 'NAME', lambda: NAME)``, at ``node``."""
+        arguments = ast.arguments([], [], None, [], [], None, [])
+        local = ast.Lambda(arguments, ast.Name(name, ast.Load()))
+        found = call(method, [*before, ast.Constant(name), local], [])
+        for part in ast.walk(found):
+            if not hasattr(part, "lineno"):
+                ast.copy_location(part, node)
+        return found
+
+    def visit_Name(self, node: ast.Name) -> ast.expr:
+        if isinstance(node.ctx, ast.Load) and self._is_written(node, node.id):
+            return self._op(abi.OWN, node.id, node)
+        return node
+
+    def visit_Lambda(self, node: ast.Lambda) -> ast.expr:
+        if not hasattr(node, "xoxo_local_value"):
+            self.generic_visit(node)
+        return node
+
+    def visit_Call(self, node: ast.Call) -> ast.expr:
+        if hasattr(node, "xoxo_copy"):  # its lambda gives the local itself
+            return node
+        self.generic_visit(node)
+        return node
+
+    def visit_Subscript(self, node: ast.Subscript) -> ast.expr:
+        self.generic_visit(node)
+        match node:
+            case ast.Subscript(slice=ast.Constant(str() as name), ctx=ast.Load()) if (
+                hasattr(node, "xoxo_env") and self._is_written(node, name)
+            ):
+                return self._op(abi.OWN_ENV, name, node)
+        return node
+
+    def visit_Tuple(self, node: ast.Tuple) -> ast.expr:
+        """A part of a word that reads `$NAME`."""
+        self.generic_visit(node)
+        match node:
+            case ast.Tuple(elts=[_, ast.Constant(str() as name), *_]) if hasattr(
+                node, "xoxo_env"
+            ) and self._is_written(node, name):
+                part = ast.copy_location(ast.Tuple(node.elts, ast.Load()), node)
+                return self._op(abi.OWN_PART, name, node, part)
+        return node
+
+    def visit_AugAssign(self, node: ast.AugAssign) -> ast.stmt | list[ast.stmt]:
+        self.generic_visit(node)
+        match node.target:
+            case ast.Subscript(slice=ast.Constant(str() as name)) if hasattr(
+                node.target, "xoxo_env"
+            ) and self._is_written(node.target, name):
+                seed = ast.Expr(self._op(abi.SEED, name, node.target))
+                return [ast.copy_location(seed, node), node]
+        return node
+
+    def visit_Delete(self, node: ast.Delete) -> ast.stmt | list[ast.stmt]:
+        self.generic_visit(node)
+        found: list[ast.stmt] = []
+        for target in node.targets:
+            match target:
+                case ast.Subscript(slice=ast.Constant(str() as name)) if hasattr(
+                    target, "xoxo_env"
+                ) and self._is_written(target, name):
+                    drop = call(abi.DROP, [ast.Constant(name)], [])
+                    for part in ast.walk(drop):
+                        ast.copy_location(part, target)
+                    found.append(ast.copy_location(ast.Expr(drop), node))
+                case _:
+                    found.append(ast.copy_location(ast.Delete([target]), node))
+        return found
+
+
+def inherit_locals(tree: ast.Module) -> None:
+    """Start each subshell body that binds names with ``Ops.inherit`` of them."""
+    for scope in analyse(tree).scopes:
+        if not is_subshell(scope):
+            continue
+        node = scope.node
+        assert isinstance(node, ast.FunctionDef)
+        own = scope.bound - scope.declared_global - scope.declared_nonlocal
+        names = sorted(n for n in own - scope.parameters if not is_private(n))
+        if not names:
+            continue
+        arguments = ast.arguments([], [], None, [], [], None, [])
+        keywords = [
+            ast.keyword(name, ast.Lambda(arguments, ast.Name(name, ast.Load())))
+            for name in names
+        ]
+        inherit = ast.Expr(call(abi.INHERIT, [], keywords))
+        for part in ast.walk(inherit):
+            ast.copy_location(part, node)
+        node.body.insert(0, inherit)

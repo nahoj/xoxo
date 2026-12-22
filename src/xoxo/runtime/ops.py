@@ -77,10 +77,23 @@ class Ops:
         self._session.backend.sync_pwd()
         return self._session.variables
 
-    def unset(self, name: str) -> None:
+    def unset(self, name: str, local: bool = False) -> None:
         """What follows `del NAME` of a global: it is no environment variable any
-        more (``Variables.unset``)."""
-        self._session.variables.unset(name)
+        more (``Variables.unset``). With ``local``, of a local of a subshell's body
+        (``variables.unset``)."""
+        if local:
+            variables.unset(name)
+        else:
+            self._session.variables.unset(name)
+
+    def inherit(self, /, **names: FunctionType) -> None:
+        """At the start of a subshell's body: those of its locals that are variables
+        (``Variables.inherited``) are the subshell's; each value, `lambda: NAME`,
+        gives the cell."""
+        for name, local in names.items():
+            if self._session.variables.inherited(name):
+                assert local.__closure__ is not None
+                variables.inherit(name, local.__closure__[0])
 
     def exports(self, inside: bool = False) -> AbstractContextManager[object]:
         """Around the body of a function that exports a local: the layer of the call.
@@ -103,9 +116,43 @@ class Ops:
             cell.cell_contents = self._session.backend.env_typed(name, value)
         variables.export(name, cell)
 
-    def export_name(self, name: str) -> None:
-        """`export NAME` where no local is ``name`` (``Variables.export``)."""
-        self._session.variables.export(name)
+    def export_name(self, name: str, local: Callable[[], object] | None = None) -> None:
+        """`export NAME` where no local is ``name``, or, in a subshell, one of a
+        function around it, which ``local`` gives (``Variables.export``)."""
+        self._session.variables.export(name, local)
+
+    def own(self, name: str, local: Callable[[], object]) -> object:
+        """In a subshell, a local of a function around it that the body writes: what
+        the layers say, else the local."""
+        try:
+            value = variables.lookup(name)
+        except KeyError:
+            return local()
+        if value is variables.DELETED:
+            raise NameError(f"name {name!r} is not defined", name=name)
+        return value
+
+    def own_env(self, name: str, local: Callable[[], object]) -> object:
+        """``own`` for `$NAME`."""
+        return self.env[name] if variables.find(name) is not None else local()
+
+    def own_part(self, part: Part, name: str, local: Callable[[], object]) -> Part:
+        """``own`` for ``part``, a word's read of `$NAME` (``word``)."""
+        if variables.find(name) is not None:
+            return part
+        kind, _, *default = part
+        return ("var" if kind == "env" else "var_default", name, local(), *default)
+
+    def seed(self, name: str, local: Callable[[], object]) -> None:
+        """Before `$NAME += …` in a subshell: the layers get a copy of the local, when
+        they say nothing."""
+        if variables.find(name) is None:
+            variables.write(name, variables.copied(local()))
+
+    def drop(self, name: str) -> None:
+        """`del $NAME` in a subshell of a local of a function around it: unset for the
+        rest of the subshell."""
+        variables.unset_in_subshell(name)
 
     # Whether a read of the global `name` is `read`'s. The function itself: a method
     # around it would cost a frame for each read under an export.

@@ -9,7 +9,6 @@ from xoxo.runtime.backend import Backend
 from xoxo.runtime.jobs import BackgroundJobs
 from xoxo.runtime.ops import Ops
 from xoxo.runtime.streams import TempDir
-from xoxo.runtime.subshell import LAST_RETURN_CODE
 from xoxo.runtime.types import Result
 from xoxo.runtime.variables import Builtins, Variables, count_in
 
@@ -32,6 +31,9 @@ class DefaultOptions:
     dotglob: bool = False
     nocaseglob: bool = False
     pipefail: bool = False
+
+
+LAST_RETURN_CODE = "LAST_RETURN_CODE"
 
 
 class Session:

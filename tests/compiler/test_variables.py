@@ -146,7 +146,7 @@ BODIES = [
     ("def f(x):\n    $ {\n        $x = 1\n    } | a", "O.env['x'] = 1"),
     ("def f(x):\n    $ a && {\n        $x = 1\n    }", "O.exports(True)"),
     ("def f():\n    $ (\n        x = 1\n        $x = 2\n    )", "O.export('x'"),
-    ("def f(x):\n    $ ( export x )", "O.env['x'] = x"),
+    ("def f(x):\n    $ ( export x )", "O.export_name('x', lambda: x)"),
     ("def f():\n    $ ( local -x x = 1 )", "O.export('x'"),
     ("def f():\n    $ { local -x x = 1; }", "O.export('x'"),
     # a shell name in a subshell is its environment's, whatever assigns it
@@ -200,7 +200,9 @@ def test_what_cannot_be_exported(
 def test_export_in_a_body(source: str, found: str) -> None:
     lowered = dump(SourceFile("<t>", source), "python").replace("__xoxo__", "O")
     assert found in lowered
-    assert ("O.export(" in lowered) == (not found.startswith("O.env"))
+    assert ("O.export(" in lowered) == (
+        not found.startswith(("O.env", "O.export_name"))
+    )
 
 
 # The source, the line of the error, what cannot export and at what.

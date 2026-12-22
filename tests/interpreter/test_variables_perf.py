@@ -1,9 +1,12 @@
 """What Python code pays for the variables (decision 207): a read of a global and of a
 builtin, through the guard (``compiler.guard``) and the namespace's ``Builtins``,
-against the same loop under plain Python, with no export active and with one."""
+against the same loop under plain Python, with no export active and with one. And what
+a subshell adds to a capture."""
 
 import builtins
 import gc
+import subprocess
+import sys
 from time import perf_counter
 from types import CellType, SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
@@ -55,3 +58,33 @@ def test_reading_a_global_and_a_builtin_costs_little() -> None:
     # when the builtins are a plain dict
     assert ours <= 2.5 * plain, f"{ours / plain:.2f} times plain Python"
     assert exporting <= 10 * plain, f"{exporting / plain:.2f} times plain Python"
+
+
+# `$(…)` and `${ … }` in turn, for both to meet the same load; the best of each.
+CAPTURES = """
+from time import perf_counter
+
+def sub():
+    x = $(true)
+
+def current():
+    x = ${ true }
+
+best = {sub: 9.0, current: 9.0}
+for _ in range(100):
+    for f in (sub, current):
+        start = perf_counter()
+        f()
+        best[f] = min(best[f], perf_counter() - start)
+print(1000 * (best[sub] - best[current]))
+"""
+
+
+@pytest.mark.perf
+def test_a_subshell_costs_little() -> None:
+    """A process of its own: the real environment, without the test's."""
+    command = [sys.executable, "-m", "xoxo", "-c", CAPTURES]
+    done = subprocess.run(command, capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stderr
+    # 1.6 ms measured on 2026-12-22
+    assert float(done.stdout) <= 2, f"$(true) costs {done.stdout.strip()} ms more"

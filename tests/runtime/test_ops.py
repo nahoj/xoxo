@@ -588,25 +588,17 @@ def test_exit_zero_inside_a_capture_is_an_empty_text() -> None:
     assert o.capture(lambda: o.run([o.cmd(["exit"])])) == ""
 
 
-def test_the_directory_and_the_environment_are_restored(tmp_path: Path) -> None:
+def test_the_directory_is_restored_after_a_capture(tmp_path: Path) -> None:
     backend, session = make()
     o = session.ops
     before = Path.cwd()
-    backend.env["A"] = "1"
 
     def inside() -> Result:
         backend.chdir(str(tmp_path))
-        backend.env["A"] = "2"
-        backend.env["NEW"] = "x"
         return Result(0)
 
     o.capture(inside)
     assert Path.cwd() == before
-    assert (
-        dict(backend.env) == {"A": "1", "PWD": backend.env.get("PWD")}
-        or "NEW" not in backend.env
-    )
-    assert backend.env["A"] == "1"
 
 
 def test_nothing_is_left_behind_and_stdout_is_back() -> None:
@@ -654,17 +646,12 @@ def test_subshell_gives_the_value_of_the_last_thunk() -> None:
     assert session.ops.subshell(lambda: 1, lambda: 2) == 2
 
 
-def test_subshell_restores_the_directory_and_the_environment(tmp_path: Path) -> None:
+def test_subshell_restores_the_directory(tmp_path: Path) -> None:
     backend, session = make()
     before = Path.cwd()
 
-    def inside() -> None:
-        backend.chdir(str(tmp_path))
-        backend.env["NEW"] = "x"
-
-    session.ops.subshell(inside)
+    session.ops.subshell(lambda: backend.chdir(str(tmp_path)))
     assert Path.cwd() == before
-    assert "NEW" not in backend.env
 
 
 def test_block_runs_in_the_current_context(tmp_path: Path) -> None:
