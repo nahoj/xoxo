@@ -1,0 +1,49 @@
+docs/technical/architecture.md
+  s_c00d7fd8de6c11::t_82c0a7e388bfe4 109
+project/STATUS.md
+  s_c00d7fd8de6c11::t_55a6f10c5017b7 3,7
+project/TASKS.md
+  s_c00d7fd8de6c11::t_181f94a45495a9 226
+src/xoxo/compiler/abi.py
+  s_c00d7fd8de6c11::t_d277cc6208a538 44
+src/xoxo/compiler/exports.py
+  s_c00d7fd8de6c11::t_73ba5321327561 187
+src/xoxo/compiler/subshells.py
+  s_c00d7fd8de6c11::t_ac8694d801e4e6 6-8,30-33,39-40,88-89,91-93,96-117,140-141,145-146,160,162,171,173
+src/xoxo/compiler/variables.py
+  s_c00d7fd8de6c11::t_522ef697f3e1e8 61-63
+src/xoxo/runtime/backend.py
+  s_c00d7fd8de6c11::t_ae49084a52745f 89-93
+src/xoxo/runtime/ops.py
+  s_c00d7fd8de6c11::t_83913cb23947cf 125-128,139-141,145
+src/xoxo/runtime/subshell.py
+  s_c00d7fd8de6c11::t_b22f3136f4b264 78-79,98-100
+src/xoxo/runtime/variables.py
+  s_c00d7fd8de6c11::t_e93f5e28cbfc52 18-20,52,69,91-93,105-110,174-180,185-195,216-218,220,227-239,257,277,308-310,316-318,372-374,396-401,406,411-423,445,456,481-482,565-582
+src/xoxo/runtime/xonsh_backend.py
+  s_c00d7fd8de6c11::t_4fe91669d2a0ed 257,463,466-469
+src/xoxo/runtime/xonsh_env.py
+  s_c00d7fd8de6c11::t_2fdea8d1195a31 258-259,262-266,272,320-324
+tests/cases/groups.xo
+  s_c00d7fd8de6c11::t_0372300c6d8ca6 640-757
+tests/compiler/test_variables.py
+  s_c00d7fd8de6c11::t_cecc527d2bd7c2 385-420
+tests/fakes.py
+  s_c00d7fd8de6c11::t_6286602d186d47 70,243
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1b8452063dcaaac668519765101a59bcab9a3ce3",
+  "prompts": {},
+  "sessions": {
+    "s_c00d7fd8de6c11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "45097a50-6ae9-4941-80d1-4ca581a91b26",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
