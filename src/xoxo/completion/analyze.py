@@ -23,6 +23,7 @@ from xoxo.completion.analyze_u import (
     read_command,
 )
 from xoxo.completion.contexts import (
+    EQUALS_WORD,
     CaptureFlags,
     CmdArg,
     CmdName,
@@ -31,6 +32,7 @@ from xoxo.completion.contexts import (
     EnvVar,
     ExportName,
     Nothing,
+    Program,
     Quote,
     Redir,
     User,
@@ -183,6 +185,8 @@ class _Reader:
             return Nothing(error.message)
         if self.last.kind in (Tok.VAR, Tok.VAR_BRACED, Tok.VAR_DEFAULT, Tok.STATUS):
             return self._variable(current, self.last)
+        if program := self._program(current):
+            return program
         if current.role == "target":
             word, prefix, span = self._typed(current.tokens, current.start)
             return Redir(word, prefix, self.quote, span)
@@ -197,6 +201,21 @@ class _Reader:
                 return Nothing("not a variable name")
             return ExportName(prefix, span)
         return self._argument(current)
+
+    def _program(self, current: WordView) -> Program | None:
+        """`=NAME` being typed where it is expanded: an argument, a redirection's
+        target or an assigned value. One letter at least: `=` alone is text."""
+        if self.view.glob or (
+            current.role == "arg" and self.view.boundary is Tok.EXPORT
+        ):
+            return None
+        tokens = current.tokens[1:] if current.role == "assign" else current.tokens
+        if len(tokens) != 1 or tokens[0].kind is not Tok.W_TEXT:
+            return None
+        start = tokens[0].start
+        if not EQUALS_WORD.fullmatch(self.text, start, self.cursor):
+            return None
+        return Program(self.text[start + 1 : self.cursor], Span(start + 1, self.cursor))
 
     def _is_flag_word(self, words: list[WordView]) -> bool:
         """Whether the only word of the command is `-` and letters, after a `|` in a

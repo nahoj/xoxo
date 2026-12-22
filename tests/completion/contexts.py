@@ -22,6 +22,7 @@ from xoxo.completion.contexts import (
     Module,
     Names,
     Nothing,
+    Program,
     Py,
     PyBase,
     PyStrPath,
@@ -123,6 +124,11 @@ def env(prefix: str = "", *, braced: bool = False, in_dq: bool = False) -> Expec
 
 def user(prefix: str = "") -> Expected:
     return lambda c: User(prefix, _span(c, prefix))
+
+
+def program(prefix: str) -> Expected:
+    """A program name after `=`."""
+    return lambda c: Program(prefix, _span(c, prefix))
 
 
 def flags(opener: str = "$(", typed: str = "") -> Expected:
@@ -233,7 +239,7 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("19", f"ls a=b{CURSOR}", arg("ls", "a=b", prefix="a=b", value=2)),
     ("19", f"ls --prefix=~/{CURSOR}", arg("ls", "--prefix=~/", prefix="--prefix=~/", value=9, tilde=True)),
     ("19", f"ls --prefix={CURSOR}", arg("ls", "--prefix=", prefix="--prefix=", value=9)),
-    ("19", f"ls =x{CURSOR}", arg("ls", "=x", prefix="=x")),  # a leading `=` is no option
+    ("19", f"ls =1{CURSOR}", arg("ls", "=1", prefix="=1")),  # a leading `=` is no option
     ("19", f"ls '--a=b{CURSOR}", arg("ls", Word("'--a=b", "--a=b"), prefix="--a=b", quote="'")),
     ("19", f"ls -x --o=/{CURSOR}", arg("ls", "-x", "--o=/", prefix="--o=/", value=4)),
     ("err", f"echo ![ls].{CURSOR}", nothing("`![…]` and `!(…)` are not words")),
@@ -372,6 +378,18 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("g", f'x = g"{{src,te{CURSOR}', brace("", raw="{src,te", prefix="te", head=0, glob='"')),
     ("g", f'x = g"$(ls s{CURSOR}', arg("ls", "s", prefix="s")),
     ("g", f'echo @(g"sr{CURSOR}', arg("", "sr", prefix="sr", glob='"')),
+    # `=NAME`: the path of a program (decision 200)
+    ("=", f"ls -l =pyth{CURSOR}", program("pyth")),
+    ("=", f"=gi{CURSOR}", program("gi")),
+    ("=", f"cat < =gi{CURSOR}", program("gi")),
+    ("=", f"A==gi{CURSOR}", program("gi")),
+    ("=", f"export A==gi{CURSOR}", program("gi")),
+    ("=", f"ls ={CURSOR}", arg("ls", "=", prefix="=")),
+    ("=", f"ls '=py{CURSOR}", arg("ls", Word("'=py", "=py"), prefix="=py", quote="'")),
+    ("=", f"ls \\=py{CURSOR}", arg("ls", Word("\\=py", "=py"), prefix="=py", raw="\\=py")),
+    ("=", f"[[ a == =py{CURSOR}", arg("", "a", "==", "=py", prefix="=py")),
+    ("=", f"ls --x=py{CURSOR}", arg("ls", "--x=py", prefix="--x=py", value=4)),
+    ("=", f'x = g"=py{CURSOR}', arg("", "=py", prefix="=py", glob='"')),
 ]  # fmt: skip
 
 # Rows of the table for Python positions.

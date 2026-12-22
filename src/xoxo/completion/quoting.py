@@ -35,6 +35,7 @@ from xoxo.completion.contexts import (
     EnvVar,
     ExportName,
     Nothing,
+    Program,
     Py,
     PyStrPath,
     Quote,
@@ -85,6 +86,8 @@ def insertion(cand: Candidate, ctx: Context) -> tuple[str, int]:
             return cand.name + ("}" if braced else ""), span.start
         case User(span=span):
             return cand.name + "/", span.start
+        case Program(span=span):
+            return cand.name + " ", span.start
         case CaptureFlags(span=span):
             return cand.name, span.start
         case Py(span=span) | ExportName(span=span):

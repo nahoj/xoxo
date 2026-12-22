@@ -33,3 +33,4 @@ Ideas, bugs and polish found by agents, not yet planned (the former "Later" of `
 
 - Xonsh's builtins are names of every session, so `@ ⇥` offers `aliases`, `events`, `printx`, `print_color`, `default_aliases`, `XonshError` among Python's
 - **Inconnues sur macOS** : les 6 tests de wait_for_child vérifient le nettoyage du temp dir et le HUP/TERM/^C des enfants. Le pty du REPL et le nom de processus (test_process_name, shebang) vérifient des comportements propres à Linux. Une fois les helpers portés, ils peuvent révéler de vrais écarts sur macOS, et le seul moyen de le savoir est un second run CI. https://github.com/nahoj/xoxo/actions/runs/46183530640/job/141098231038
+- **A flaky latency row** (found in T70.3, the same on 2d2355e): `tests/repl/test_lexer_perf.py::test_f8_a_keystroke_with_names_that_nothing_defines` measures a p99 of 6.1–6.5 ms against its 6 ms in about 1 run of 5, its file run alone.

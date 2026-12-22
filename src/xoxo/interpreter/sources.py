@@ -17,6 +17,9 @@ class SessionSources:
     def commands(self) -> Mapping[str, str]:
         return self._session.backend.command_names()
 
+    def programs(self) -> Iterable[str]:
+        return self._session.backend.program_names()
+
     def env_names(self) -> Iterable[str]:
         return list(self._session.backend.env)
 

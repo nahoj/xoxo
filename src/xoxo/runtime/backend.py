@@ -16,7 +16,7 @@ called from the completion and warm-up threads and must be thread-safe.
 interpreter on the main thread; the runner says what is wrong and the backend only
 gives the status."""
 
-from collections.abc import Callable, Mapping, MutableMapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from contextlib import AbstractContextManager
 from typing import TYPE_CHECKING, Literal, Protocol, TextIO
 
@@ -180,6 +180,10 @@ class Backend(Protocol):
 
     def command_names(self) -> Mapping[str, Literal["alias", "executable"]]:
         """Every command name known to the runtime, with its kind."""
+        ...
+
+    def program_names(self) -> Iterable[str]:
+        """The names of the programs on `$PATH`, aliased or not."""
         ...
 
     def env_doc(self, name: str) -> str | None:

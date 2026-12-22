@@ -7,10 +7,12 @@ import sys
 from pathlib import Path
 
 import pytest
+from xonsh.built_ins import XSH
 
 from tests.fakes import FakeBackend
 from xoxo.interpreter.sources import SessionSources
 from xoxo.runtime import Session
+from xoxo.runtime.xonsh_backend import XonshBackend
 
 
 def fake_session() -> tuple[FakeBackend, Session]:
@@ -33,6 +35,23 @@ def test_the_sources_are_those_of_the_backend_and_the_namespace() -> None:
     assert sources.env_doc("N") is None
     assert set(sources.namespace()) == {"x", "__builtins__", "__xoxo_n__"}
     assert sources.namespace()["x"] == 1
+
+
+def test_programs_are_the_executables_of_path_aliased_or_not(
+    xonsh_session: XonshBackend, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in ("zzprog", "zzboth"):
+        (tmp_path / name).write_text("#!/bin/sh\n")
+        (tmp_path / name).chmod(0o755)
+    monkeypatch.setitem(xonsh_session.env, "PATH", [str(tmp_path)])
+    XSH.aliases["zzboth"] = XSH.aliases["zzalias"] = ["echo"]
+    try:
+        sources = SessionSources(Session(xonsh_session, {}))
+        found = {n for n in sources.programs() if n.startswith("zz")}
+        assert found == {"zzprog", "zzboth"}
+        assert sources.commands()["zzboth"] == "alias"
+    finally:
+        del XSH.aliases["zzboth"], XSH.aliases["zzalias"]
 
 
 def test_child_env_is_what_a_child_process_sees() -> None:

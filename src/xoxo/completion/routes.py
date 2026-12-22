@@ -23,6 +23,7 @@ from xoxo.completion.contexts import (
     ExportName,
     Expr,
     Nothing,
+    Program,
     Py,
     PyStrPath,
     Redir,
@@ -46,6 +47,7 @@ from xoxo.completion.sources import Sources
 Provider = Callable[[Any, Sources], ProviderResult]
 
 COMMANDS: Provider = commands.provide
+PROGRAMS: Provider = commands.provide_programs
 ENV: Provider = env.provide
 EXPORTED: Provider = env.provide_exported
 USERS: Provider = users.provide
@@ -74,6 +76,7 @@ ROUTES: dict[type[Context], Provider | None] = {
     EnvVar: ENV,
     ExportName: EXPORTED,
     User: USERS,
+    Program: PROGRAMS,
     CaptureFlags: FLAGS,
     Py: PYTHON,
     Nothing: None,

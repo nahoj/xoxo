@@ -142,6 +142,9 @@ class EditorSources:
         found.update(dict.fromkeys(session_commands(path=path), "alias"))
         return found
 
+    def programs(self) -> Iterable[str]:
+        return self._index.names(self._environ.get("PATH", ""))
+
     def env_names(self) -> Iterable[str]:
         return list(self._environ)
 

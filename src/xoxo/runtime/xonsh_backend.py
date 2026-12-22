@@ -12,7 +12,7 @@ import shlex
 import signal
 import sys
 import threading
-from collections.abc import Callable, Mapping, MutableMapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from contextlib import AbstractContextManager
 from typing import Any, Literal, TextIO
 
@@ -572,6 +572,12 @@ class XonshBackend:
             )
         names.update(dict.fromkeys(XSH.aliases, "alias"))
         return names
+
+    def program_names(self) -> Iterable[str]:
+        with _COMMANDS_LOCK:  # as in `command_names`
+            commands = XSH.commands_cache.all_commands
+        # an entry is `(path, flag)`; `flag is True`: an alias with no program
+        return [name for name, (_, flag) in commands.items() if flag is not True]
 
     def env_doc(self, name: str) -> str | None:
         return XSH.env.get_docs(name).doc or None

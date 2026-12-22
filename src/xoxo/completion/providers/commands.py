@@ -1,6 +1,6 @@
-"""Command names."""
+"""Command names, and program names after `=`."""
 
-from xoxo.completion.contexts import CmdName
+from xoxo.completion.contexts import EQUALS_WORD, CmdName, Program
 from xoxo.completion.rank import matches
 from xoxo.completion.results import Candidate, ProviderResult
 from xoxo.completion.sources import Sources
@@ -23,3 +23,14 @@ def provide(ctx: CmdName, sources: Sources) -> ProviderResult:
             if matches(word, prefix)
         ]
     return ProviderResult(tuple(found))
+
+
+def provide_programs(ctx: Program, sources: Sources) -> ProviderResult:
+    """The programs that start with the prefix and that `=NAME` can name."""
+    return ProviderResult(
+        tuple(
+            Candidate(name, "command")
+            for name in sources.programs()
+            if matches(name, ctx.prefix) and EQUALS_WORD.fullmatch(f"={name}")
+        )
+    )

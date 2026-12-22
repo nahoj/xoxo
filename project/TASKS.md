@@ -64,7 +64,7 @@ For all: a user-visible change is written in the doc named by the task, in the s
 - **Done**: that test passes, and so does the full suite. If another test now fails with an exception that was hidden until now, report it: do not silence it.
 - **Files**: `tests/conftest.py`, `tests/repl/test_completion.py`.
 
-### [ ] T70.3 Completion of `=NAME`
+### [x] T70.3 Completion of `=NAME`
 
 - **Concern**: `=NAME` is the path of a program (decision 200), but `ls -l =py⇥` looks for files called `=py…` and offers nothing.
 - **Examples**: `ls -l =pyth⇥` → `=python3 `; `=gi⇥` (command name), `cat < =gi⇥`, `A==gi⇥` → `=git `. Unchanged: `ls '=py⇥` and `ls \=py⇥` (quoted: text), `[[ a == =py⇥` (not expanded there), `ls --x=py⇥` (a value after `=`).

@@ -13,6 +13,7 @@ from xoxo.completion.contexts import (
     CmdName,
     EnvAssignVal,
     EnvVar,
+    Program,
     Py,
     PyStrPath,
     Redir,
@@ -29,7 +30,7 @@ texts = st.lists(st.sampled_from([*FRAGMENTS, *ALL]), min_size=1, max_size=10).m
 )
 
 
-U_CONTEXTS = (CmdName, CmdArg, Redir, EnvAssignVal, EnvVar, User)
+U_CONTEXTS = (CmdName, CmdArg, Redir, EnvAssignVal, EnvVar, User, Program)
 P_CONTEXTS = (Py, PyStrPath)
 # Tokens after which the text is not of their own mode: structure (a newline, a `;`)
 # and the openers of a form of the other mode (`@(`, `$(`). Also the operators that

@@ -79,6 +79,8 @@ class FakeBackend:
         self.sync_pwd_calls = 0
         self.env_docs: dict[str, str] = {}
         self.commands: dict[str, Literal["alias", "executable"]] = {}
+        self.aliased_programs: set[str] = set()
+        """Names that are an alias in ``commands`` and a program too."""
         self.dirstack: list[str] = []
         self.exit_status: int | None = None
         self.interactive = False
@@ -320,6 +322,10 @@ class FakeBackend:
     def command_names(self) -> Mapping[str, Literal["alias", "executable"]]:
         return self.commands
 
+    def program_names(self) -> Iterable[str]:
+        both = (n for n, k in self.commands.items() if k == "executable")
+        return [*both, *self.aliased_programs]
+
     def runtime_builtins(self) -> frozenset[str]:
         return frozenset()
 
@@ -346,7 +352,9 @@ class FakeSources:
         cwd: str = "/",
         runtime_builtins: Iterable[str] = (),
         aliases: Mapping[str, str] | None = None,
+        aliased_programs: Iterable[str] = (),
     ) -> None:
+        self._aliased_programs = frozenset(aliased_programs)
         self._aliases = dict(aliases or {})
         self._runtime_builtins = frozenset(runtime_builtins)
         self._commands = dict(commands or {})
@@ -358,6 +366,10 @@ class FakeSources:
 
     def commands(self) -> Mapping[str, str]:
         return self._commands
+
+    def programs(self) -> Iterable[str]:
+        plain = (n for n, k in self._commands.items() if k == "executable")
+        return [*plain, *self._aliased_programs]
 
     def env_names(self) -> Iterable[str]:
         return list(self.env)

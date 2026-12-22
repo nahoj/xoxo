@@ -5,12 +5,15 @@ what its providers need: the prefix typed so far (unquoted), the quote it is in,
 the span of the text that a candidate replaces.
 """
 
+import re
 from dataclasses import dataclass
 from typing import Literal
 
 from xoxo.syntax.source import Span
 
 Quote = Literal["", "'", '"', "'''", '"""']  # the open quote, as written
+# A word that stands for the path of a program (decision 200).
+EQUALS_WORD = re.compile(r"=[A-Za-z_][A-Za-z0-9_.+-]*")
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,6 +152,14 @@ class User:
 
 
 @dataclass(frozen=True, slots=True)
+class Program:
+    """A program name after `=` (`=NAME`); ``span`` is the name only."""
+
+    prefix: str
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
 class CaptureFlags:
     """The flag word that ends `$(`, `![` or `!(` (`$(ls |-e`): one more letter.
     ``span`` is empty, at the cursor. ``opener`` is the form's opener and ``typed``
@@ -257,6 +268,7 @@ Located = (
     | ExportName
     | EnvVar
     | User
+    | Program
     | CaptureFlags
     | Py
     | PyStrPath

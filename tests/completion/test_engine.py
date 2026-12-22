@@ -76,6 +76,36 @@ def test_complete(text: str, expected: list[tuple[str, int, int]]) -> None:
     assert complete(text) == expected
 
 
+PROGRAMS = [
+    ("ls -l =gi", [("gist ", 7, 9), ("git ", 7, 9)]),
+    ("cat < =gis", [("gist ", 7, 10)]),
+    ("ls =gs", []),  # an alias only
+    ("ls =l", [("ls ", 4, 5)]),  # an alias with a program of its name
+    ("ls =2", []),
+    ("ls =", []),
+]
+
+
+@pytest.mark.parametrize(("text", "expected"), PROGRAMS)
+def test_complete_a_program_after_equals(
+    text: str, expected: list[tuple[str, int, int]]
+) -> None:
+    assert complete(text) == expected
+
+
+def test_a_program_name_that_equals_cannot_name_is_not_offered() -> None:
+    names = {"a2": "executable", "a[": "executable", "a b": "executable"}
+    result = Engine(FakeSources(commands=names)).complete("ls =a", 5)
+    assert [c.text for c in result.items] == ["a2 "]
+
+
+def test_an_aliased_program_is_offered_after_equals() -> None:
+    found = FakeSources(
+        commands={"ls": "alias", "la": "alias"}, aliased_programs=["ls"]
+    )
+    assert [c.text for c in Engine(found).complete("cat =l", 6).items] == ["ls "]
+
+
 def test_the_flag_letters_have_a_description() -> None:
     result = Engine(sources()).complete("$(ls |-", 8)
     assert [(c.display, c.meta) for c in result.items] == [

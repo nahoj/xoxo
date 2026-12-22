@@ -16,6 +16,10 @@ class Sources(Protocol):
         """Command names, each as `"alias"` or `"executable"`."""
         ...
 
+    def programs(self) -> Iterable[str]:
+        """The names of the executables of `$PATH`, aliased or not."""
+        ...
+
     def env_names(self) -> Iterable[str]:
         """The names of the environment variables."""
         ...
