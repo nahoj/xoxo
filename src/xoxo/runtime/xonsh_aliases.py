@@ -247,21 +247,23 @@ def _caller(
     def call(args: Sequence[str], stdin_redirected: bool) -> int:
         # the thread's own stream, which the function may hand to another thread
         stdin = _STDIN.own() if sys.stdin is _STDIN else sys.stdin
+        overlay: dict[str, object] = {}  # its `env`, as under xonsh's proxies
         try:
-            returned = run_alias_by_params(
-                func,
-                {
-                    "args": list(args),
-                    "stdin": stdin if stdin_redirected else None,
-                    "stdout": sys.stdout,
-                    "stderr": sys.stderr,
-                    "spec": None,
-                    "stack": None,
-                    "alias_name": getattr(func, "__alias_name__", name),
-                    "called_alias_name": name,
-                    "env": {},
-                },
-            )
+            with XSH.env.swap(overlay=overlay):
+                returned = run_alias_by_params(
+                    func,
+                    {
+                        "args": list(args),
+                        "stdin": stdin if stdin_redirected else None,
+                        "stdout": sys.stdout,
+                        "stderr": sys.stderr,
+                        "spec": None,
+                        "stack": None,
+                        "alias_name": getattr(func, "__alias_name__", name),
+                        "called_alias_name": name,
+                        "env": overlay,
+                    },
+                )
         except SystemExit as leaving:  # argparse's `--help`: ends the command only
             # (xonsh's proxies do the same; `exit` does not raise, it sets XSH.exit)
             code = leaving.code

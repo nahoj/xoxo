@@ -1386,3 +1386,21 @@ def test_a_background_function_alias_keeps_its_output(xoxo, code: str) -> None: 
     assert (sorted(done.stdout.split()), done.returncode) == (["p", "r", "s"], 0), (
         done.stderr
     )
+
+
+# Alone, in the calling thread; in a pipeline, under xonsh's proxy.
+ENV_ALIAS = """\
+def f(env):
+    env["WHO"] = "alias"
+    print($WHO)
+    $ printenv WHO
+aliases["f"] = f
+f
+f | cat
+print("WHO" in @.env)
+"""
+
+
+def test_a_function_alias_env_reaches_its_commands_only(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", ENV_ALIAS)
+    assert done.stdout == "alias\n" * 4 + "False\n", done.stderr
