@@ -50,7 +50,7 @@ For all: a user-visible change is written in the doc named by the task, in the s
 - **Done**: the whole suite passes with `env -u XDG_DATA_DIRS uv run tools/test.py -n auto`, and without the `env -u`.
 - **Files**: `tests/e2e/conftest.py`, `tests/cases/variables.xo`.
 
-### [ ] T70.2 Tests: an exception in a key binding fails the test
+### [x] T70.2 Tests: an exception in a key binding fails the test
 
 - **Concern**: a test types into `Repl` through a pipe. When a key binding raises, prompt_toolkit's `Application._handle_exception` prints the error and opens a "Press ENTER to continue" prompt on the same pipe, which fails and is handled the same way, without end: about 60 MB/s per worker, 64 GB filled once (2026-12-14).
 - **Choice**: replace that handler in the tests by one that ends the prompt with the exception (tried). Set aside:

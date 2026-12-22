@@ -8,7 +8,7 @@ import tempfile
 import threading
 from collections.abc import Iterator
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -75,6 +75,27 @@ def private_temp_dir(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]
         yield directory
     finally:
         tempfile.tempdir = saved
+
+
+@pytest.fixture(scope="session", autouse=True)
+def a_key_binding_that_raises_ends_the_prompt() -> Iterator[None]:
+    """An exception in prompt_toolkit's event loop ends the prompt with it. Its own
+    handler asks to press ENTER on the input, which in a test is a pipe: that fails and
+    is handled the same way, without end, at about 60 MB/s per worker (2026-12-14)."""
+    from asyncio import AbstractEventLoop
+
+    from prompt_toolkit.application import Application
+
+    def end_the_prompt(
+        app: Application[Any], loop: AbstractEventLoop, context: dict[str, Any]
+    ) -> None:
+        error = context.get("exception") or RuntimeError(context.get("message"))
+        if app.future is not None and not app.future.done():
+            app.exit(exception=error)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(Application, "_handle_exception", end_the_prompt)
+        yield
 
 
 # What a run must never change: xoxo's directories under the real home.

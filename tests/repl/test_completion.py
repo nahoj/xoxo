@@ -95,13 +95,26 @@ def run_repl(
 
         typist = threading.Thread(target=type_keys)
         typist.start()
-        shell.run()
-        typist.join()
+        try:
+            shell.run()
+        finally:
+            typist.join()  # before the pipe closes
     return backend
 
 
 def argvs(backend: FakeBackend) -> list[tuple[str, ...]]:
     return [commands[0].argv for commands in backend.started]
+
+
+def test_an_exception_in_a_key_binding_fails_the_test(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def boom(*_: object) -> None:
+        raise ValueError("boom")
+
+    monkeypatch.setattr("xoxo.repl.keys.handle_enter", boom)
+    with pytest.raises(ValueError, match="boom"):
+        run_repl([(0, "a"), (0.05, ENTER)])
 
 
 def test_tab_completes_a_command_and_enter_runs_it() -> None:
