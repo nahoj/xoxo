@@ -1,6 +1,6 @@
 # Name lookup: Python vs shell, reads only — 2026-12-19
 
-This is a discussion note, not a decision. It follows [2026-12-16_subshells-and-threads.md](../notes/2026-12-16_subshells-and-threads.md) and only covers reads. It assumes there are no nested functions in a session or module.
+This is a discussion note, not a decision. It follows [2026-12-16_subshells-and-threads.md](../notes/2026-12/var_env_subshell_design/2026-12-16_subshells-and-threads.md) and only covers reads. It assumes there are no nested functions in a session or module.
 
 The two models:
 

@@ -1,8 +1,8 @@
 # Variables, exports and subshells: design (2026-12-21)
 
-The PO's design, written up with Opus after discussions from 2026-12-16 to 2026-12-21. It replaces [2026-12-19c](2026-12-19c_variables-and-env-design.md) and settles the name and isolation questions of [2026-12-16](2026-12-16_subshells-and-threads.md) and [2026-12-17](2026-12-17_subshell-fork-experiments.md). The constraints of the OS, Python and Xonsh are in [general_knowledge/2026-12-20](../general_knowledge/2026-12-20_os-python-xonsh-scoping-limits.md). Decision 206 (shared descriptors) comes from the same discussion.
+The PO's design, written up with Opus after discussions from 2026-12-16 to 2026-12-21. It replaces [2026-12-19c](2026-12-19c_variables-and-env-design.md) and settles the name and isolation questions of [2026-12-16](2026-12-16_subshells-and-threads.md) and [2026-12-17](2026-12-17_subshell-fork-experiments.md). The constraints of the OS, Python and Xonsh are in [general_knowledge/2026-12-20](../../../general_knowledge/2026-12-20_os-python-xonsh-scoping-limits.md). Decision 206 (shared descriptors) comes from the same discussion.
 
-§1–§6 are agreed, and the PO accepted the defaults of §8 on 2026-12-22, with the changes marked there. §7 is the plan, split into tasks in `project/TASKS.md`. Revised on 2026-12-22 from the PO's answers: the words "subshell" and "group", the mode rules of a body (§6), `NAME=word` (§3), inherited names in a subshell (§4), `del` (§3). Later that day, from the PO's three additions (T67–T69): a subshell's own exported lists, aliases and `source` (§6, §8.8).
+§1–§6 are agreed, and the PO accepted the defaults of §8 on 2026-12-22, with the changes marked there. §7 is the plan, split into tasks in `../../../TASKS.md`. Revised on 2026-12-22 from the PO's answers: the words "subshell" and "group", the mode rules of a body (§6), `NAME=word` (§3), inherited names in a subshell (§4), `del` (§3). Later that day, from the PO's three additions (T67–T69): a subshell's own exported lists, aliases and `source` (§6, §8.8).
 
 Words, as in bash: `( … )` is a **subshell**, `{ … }` a **group**. The **body** is the statements inside either, or inside `$(…)`, `${ … }`, `<(…)`, `![…]`, `$[…]`.
 
@@ -110,7 +110,7 @@ Details of bind-on-write:
 - `del X` on a bound global unsets the variable, environment included.
 - **In a subshell**, the names that the body assigns play the part of the session's globals: one that the subshell inherits as a variable (set in the environment, or exported outside) is that variable, for what the body runs and calls. So git gets `vim` in `( EDITOR = "vim"; git commit )`. Before the assignment, children still get the inherited value.
 
-Xonsh's own code reads `XSH.env` on the calling thread, so the thread's function exports and its shell variables are put there as a swap on that thread (`Env.swap(overlay=…)`), as [general_knowledge/2026-12-20](../general_knowledge/2026-12-20_os-python-xonsh-scoping-limits.md) says.
+Xonsh's own code reads `XSH.env` on the calling thread, so the thread's function exports and its shell variables are put there as a swap on that thread (`Env.swap(overlay=…)`), as [general_knowledge/2026-12-20](../../../general_knowledge/2026-12-20_os-python-xonsh-scoping-limits.md) says.
 
 Plain Python code, such as `subprocess` without `env=`, `os.getenv` or `expanduser`, sees `os.environ`. Xonsh copies it at start-up and doesn't update it afterwards. Only the process variables are written back (§5). This must be documented.
 
@@ -169,11 +169,11 @@ The steps in order. Each can be one or more tasks.
 5. **Subshells and threads** (§6): standalone forms without the environment snapshot; stage threads with copied layers, `contextvars`, `CLONE_FS`, the error outside Linux, and `KeyboardInterrupt`.
 6. **Tools**: highlighting and the language server show a bare name with no Python binding in its scope differently ("from the environment, or undefined"). An undefined lowercase name gets a warning; an uppercase one doesn't, since it probably comes from the environment. The warnings may be wrong sometimes.
 7. **Docs**:
-   - `docs/language/reference.md` (keywords; `NAME=word`);
+   - `../../../../docs/language/reference.md` (keywords; `NAME=word`);
    - `differences_from_bash_and_zsh.md`: `x=3`, `export`, `local`, unbound locals;
    - `differences_from_xonsh.toml` (environment variables; `$x` reads Python names; bare names reach the environment) and its generator;
    - `tour.md`;
-   - `docs/technical/architecture.md`: "The subshell is fork-less" is rewritten;
+   - `../../../../docs/technical/architecture.md`: "The subshell is fork-less" is rewritten;
    - `config.md`: what `os.environ` sees.
 
 What tests must show: every example of §1, at the prompt and in a script, plus:

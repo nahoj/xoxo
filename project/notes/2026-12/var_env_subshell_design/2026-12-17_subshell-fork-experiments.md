@@ -1,6 +1,6 @@
 # Subshells by fork: experiments and opinions — 2026-12-17
 
-Follow-up to [2026-12-16_subshells-and-threads.md](2026-12-16_subshells-and-threads.md). A study, not a decision. Checkout `d93b599`, Python 3.14, xonsh 0.25.0. The prototype is a monkeypatch of `semantics._in_context` (`../../../ws-xoxo/scratch/forksub.py`, untracked): when `subshell=True` it forks, the child runs the thunks under `destination(redirects)`, pickles the last value (or the exception) to a pipe and calls `os._exit`; the parent skips the snapshot/restore.
+Follow-up to [2026-12-16_subshells-and-threads.md](2026-12-16_subshells-and-threads.md). A study, not a decision. Checkout `d93b599`, Python 3.14, xonsh 0.25.0. The prototype is a monkeypatch of `semantics._in_context` (`../../../../../ws-xoxo/scratch/forksub.py`, untracked): when `subshell=True` it forks, the child runs the thunks under `destination(redirects)`, pickles the last value (or the exception) to a pipe and calls `os._exit`; the parent skips the snapshot/restore.
 
 ## Results
 
@@ -46,7 +46,7 @@ Dependent:
 
 ### Mechanisms measured
 
-The scripts are in `../../../ws-xoxo/scratch/` (untracked).
+The scripts are in `../../../../../ws-xoxo/scratch` (untracked).
 
 - **Environment as a scope after builtins** (`onens.py`): `exec` with the session dict as globals and a `__builtins__` dict whose `__missing__` reads the environment. It works in functions, lambdas, comprehensions and class bodies.
   - Costs: a session global read stays at 13 ns, an environment read is ~100 ns, and a builtin call in session code goes from 21 to 45 ns (`onens3.py`: Python's fast path needs the real builtins dict). Imported modules are unaffected.

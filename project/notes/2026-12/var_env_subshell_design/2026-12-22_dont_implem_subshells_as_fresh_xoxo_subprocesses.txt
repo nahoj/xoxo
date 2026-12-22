@@ -1,0 +1,63 @@
+ ▐▛███▛█   Claude Code v2.1.354
+▝▜██████▀  Opus 5.6 · Claude Pro
+ ▝▝   ▝▝   ~/perso/soft/shell/ws-xoxo
+
+
+❯ other than perf, could subshells be implemented as running a xoxo subprocess
+  from scratch (not forking)
+
+● I'll check the existing subshell design before answering.
+
+  Ran 4 shell commands (ctrl+o to expand)
+
+● Not as a drop-in implementation: the problem is state, not perf. A fresh
+  process starts empty, whereas a subshell is expected to start as a copy of the
+  current shell. It would work for bodies that only use transferable state,
+  which would make it a different construct from ( … ).
+
+  What transfers fine: cwd, umask, fds, exported variables, shell and process
+  variables, string aliases, and plain data. State should go through a pipe
+  rather than the environment, because of size limits and types.
+
+  What breaks:
+  - Functions and closures. $(build x), with build defined at the prompt or in
+    the script, is basic shell usage. Standard pickle stores functions by
+    reference, so the child can't find them. cloudpickle copies many by value,
+    along with the globals they use, but fails if those include something
+    unpicklable.
+  - Live objects. Open files, sockets, DB connections, locks, generators and
+    Jobs mostly can't be sent. ( echo @(row) ) would work or fail depending on
+    what the names in the body hold.
+  - Rebuilding by re-execution. Rerunning the rc or the script's prefix repeats
+    side effects, and still misses what was typed or mutated since.
+  - Module state. Re-importing gives fresh modules, without monkeypatches,
+    configured loggers, caches or a seeded random.
+  - The way back. Results and exceptions must be serialised too. nonlocal,
+    global and xs.append(…) would no longer reach the caller, although the
+    reference currently says they do. For append, that is arguably closer to
+    bash.
+
+  What it would improve:
+  - cd in stages would work outside Linux.
+  - Each stage would have its own fds and locale.
+  - ( … ) could be a real job, with a PID, ^Z and kill.
+  - ^C could interrupt blocking Python code.
+  - There would be no GIL contention between stages.
+
+  Fork gives all of these too, and also inherits the functions and live objects.
+  Its own problem is forking a multithreaded process, which a fresh process
+  avoids.
+
+  PowerShell's Start-Job is a precedent for the fresh-process model: a new
+  process, $using:x to pass values, and deserialised copies coming back. It
+  works because it is explicit and separate from ordinary blocks.
+
+  My recommendation: keep the current fork-less design for ( … ) and $(…). If
+  you want real process isolation, fork is the better candidate. A fresh process
+  only makes sense as an explicit form with declared inputs, such as xoxo -c
+  plus a way to pass values. I would not choose it automatically when the state
+  happens to be picklable: adding a DB handle to a function would then change
+  the semantics of a subshell elsewhere. The 12-16 note rejects silent switching
+  for the same reason.
+
+✻ Baked for 29s · done 20:46
