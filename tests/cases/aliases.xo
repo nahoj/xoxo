@@ -525,3 +525,90 @@ true
 #> True
 #> True
 #> True
+
+# a subshell's aliases stay inside (decision 210): `( … )`, `$(…)`, a nested one
+( alias x='echo hi'; x )
+command -v x || echo no
+echo $(alias x='echo hi'; x)
+command -v x || echo no
+( ( alias x='echo hi'; x ); command -v x || echo no )
+#> hi
+#> no
+#> hi
+#> no
+#> hi
+#> no
+
+# a stage
+( alias x='echo hi'; x ) | cat
+command -v x || echo no
+echo y | { alias x='echo hi'; x; cat; }
+command -v x || echo no
+#> hi
+#> no
+#> hi
+#> y
+#> no
+
+# a job: not seen by the shell while it runs
+( alias x='echo hi'; x > out; sleep 1 ) &
+sleep 0.7
+command -v x || echo no
+sleep 0.8
+cat out
+command -v x || echo no
+#> no
+#> hi
+#> no
+
+# the outer aliases are seen, and an `unalias` of one stays inside
+alias x='echo hi'
+( x; unalias x; command -v x || echo no )
+x
+( x ) | cat
+#> hi
+#> no
+#> hi
+#> hi
+
+# `aliases` and a function alias in a body
+def f(args): print("fn", *args)
+( @ aliases["x"] = "echo hi"
+  @ aliases["f"] = f
+  x; f a; f b | cat )
+command -v x || echo no
+command -v f || echo no
+#> hi
+#> fn a
+#> fn b
+#> no
+#> no
+
+# the builtins that read the table see the subshell's, also in a thread of xonsh's
+( alias x='echo hi'; command -v x; command -v x | cat; which x | cat )
+( command alias x='echo hi'; x )
+command -v x || echo no
+#> alias x='echo hi'
+#> alias x='echo hi'
+#> echo hi
+#> hi
+#> no
+
+# `alias` as a stage lists the running table; what it defines there is its own
+alias x='echo hi'
+alias | grep "^alias x="
+( alias y='echo y'; alias | grep "^alias [xy]=" )
+alias y='echo y' | cat
+command -v y || echo no
+( unalias x | cat; x )
+alias y='echo y' &
+sleep 0.5
+command -v y || echo no
+{ alias; } | grep __xoxo || echo none
+#> alias x='echo hi'
+#> alias x='echo hi'
+#> alias y='echo y'
+#> no
+#> hi
+#> no
+#> none

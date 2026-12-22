@@ -1,6 +1,9 @@
 """``SessionSources`` over a fake backend and over xonsh."""
 
 import os
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -123,3 +126,21 @@ def test_a_variable_without_a_text_is_nothing_to_complete_from(
     with xonsh_session.override_env({"XOXO_LIST": [1, 2]}):
         found = Engine(sources).complete("ls $XOXO_LIST/", 14)
     assert (found.items, found.markers) == ((), ("paths: $XOXO_LIST is not set",))
+
+
+@pytest.mark.parametrize("shell", ["bash", "zsh"])
+def test_the_aliases_of_a_foreign_file_stay_in_the_subshell(
+    shell: str, tmp_path: Path
+) -> None:
+    if shutil.which(shell) is None:
+        pytest.skip(f"no {shell}")
+    (tmp_path / "f.sh").write_text("alias from_file='echo hi'\n")
+    text = f"( source-{shell} f.sh; from_file ); command -v from_file || echo no"
+    done = subprocess.run(
+        [sys.executable, "-m", "xoxo", "-c", text],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert (done.stdout, done.returncode) == ("hi\nno\n", 0), done.stderr

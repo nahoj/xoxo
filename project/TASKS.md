@@ -250,7 +250,7 @@ Added by the PO during the run of 2026-12-22. The PO's aim: a subshell behaves a
 - **Docs**: architecture.md, "The subshell is fork-less": the base layer.
 - **Done**: the rows pass, those with a thread 20 times under load. One session.
 
-### [ ] T68 Aliases of a subshell
+### [x] T68 Aliases of a subshell
 
 - **Concern**: `( alias x='echo hi' ); x` prints `hi`; so do `$(…)`, a stage, a job, `aliases["x"] = …` in a body, `alias x='echo hi' | cat`, and the aliases of `( source-bash f.sh )`. bash and zsh keep them inside.
 - **Do**:

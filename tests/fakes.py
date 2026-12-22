@@ -10,7 +10,7 @@ from collections.abc import (
     MutableMapping,
     Sequence,
 )
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, TextIO
 
@@ -142,6 +142,9 @@ class FakeBackend:
         for name, alias in self.aliases.items():
             found[name] = alias if isinstance(alias, TextAlias) else "a Python function"
         return found
+
+    def forked_aliases(self) -> Callable[[], AbstractContextManager[None]]:
+        return nullcontext
 
     def set_alias(self, name: str, text: str) -> None:
         assert self.alias_hooks is not None

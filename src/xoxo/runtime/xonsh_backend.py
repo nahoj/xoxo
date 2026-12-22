@@ -42,10 +42,12 @@ from xoxo.runtime.jobs import JobRow
 from xoxo.runtime.subshell import NO_OWN_CWD, Fork
 from xoxo.runtime.types import Command, Redirect, RedirectError, Result
 from xoxo.runtime.xonsh_aliases import (
+    STAGE_PREFIX,
     XoxoAliases,
     install_alias_errors,
     install_shared_redirects,
     keep_foreign_texts,
+    stages,
     take_thread_exit,
 )
 from xoxo.runtime.xonsh_builtins import (
@@ -346,6 +348,9 @@ class XonshBackend:
                 found[name] = entry
         return found
 
+    def forked_aliases(self) -> Callable[[], AbstractContextManager[None]]:
+        return self._aliases.forked()
+
     def set_alias(self, name: str, text: str) -> None:
         self._aliases[name] = text
 
@@ -381,7 +386,7 @@ class XonshBackend:
         resolved: list[Command] = []
         for index, command in enumerate(commands):
             if command.stage is not None:  # a subshell or a group: a function alias
-                name = f"__xoxo_stage_{next(_STAGES)}"
+                name = f"{STAGE_PREFIX}{next(_STAGES)}"
                 self._aliases[name] = FuncAlias(name, _stage_function(command))
                 staged.append(name)
                 resolved.append(dataclasses.replace(command, argv=(name,)))
@@ -417,7 +422,8 @@ class XonshBackend:
         sigint = signal.getsignal(signal.SIGINT) if main else None
         pipeline = None
         try:
-            pipeline = run_subproc(cmds, captured="hiddenobject", envs=envs)
+            with stages(background or len(commands) > 1):
+                pipeline = run_subproc(cmds, captured="hiddenobject", envs=envs)
         except XonshError as error:  # a redirect target that cannot be opened
             raise RedirectError(str(error).removeprefix("xonsh: ")) from error
         except SystemExit as exit_:  # `exit`: reported through take_exit

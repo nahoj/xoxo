@@ -31,9 +31,9 @@ class AliasHooks:
         that `@(x)` in the text reads the top level's `x` when the alias is used.
         """
         alias = compile_alias(SourceFile(f"<alias {name}>", text))
-        scope = self._session.namespace
-        exec(alias.code, scope)
-        function: Any = scope.pop(abi.ALIAS)
+        found: dict[str, Any] = {}  # its own: two threads may compile at once
+        exec(alias.code, self._session.namespace, found)
+        function: Any = found[abi.ALIAS]
 
         def build(args: list[str]) -> Any:
             return function(args)

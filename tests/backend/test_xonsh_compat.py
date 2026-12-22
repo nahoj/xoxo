@@ -458,6 +458,15 @@ def test_xsh_load_keeps_the_table_it_is_given(xonsh_session: XonshBackend) -> No
     assert builtins.aliases is XSH.aliases  # type: ignore[attr-defined]
 
 
+def test_aliases_keep_their_entries_in_raw_and_docs_only() -> None:
+    """``XoxoAliases`` makes both properties, so that a subshell's copy of the two is
+    a copy of the table."""
+    from xonsh.aliases import Aliases
+
+    table = Aliases({"a": {"alias": ["ls"], "doc": "d"}})
+    assert vars(table) == {"_raw": {"a": ["ls"]}, "_docs": {"a": "d"}}
+
+
 def test_the_default_table_holds_no_string() -> None:
     """`XoxoAliases.__setitem__` runs for these inside `XSH.load`, before the compile
     hook exists: a `str` there would be refused."""

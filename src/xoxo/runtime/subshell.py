@@ -1,7 +1,8 @@
 """A fork-less subshell.
 
 Python cannot fork a shell cheaply, so a subshell is the same process: its variables
-are layers above the environment (``variables``), and it has to take care of the state
+are layers above the environment (``variables``), its aliases a copy of the table
+(``Backend.forked_aliases``), and it has to take care of the state
 that is the process's or Xonsh's, the directory, the directory stack and the umask.
 
 On the calling thread (``subshell``: `( … )`, `$(…)`, `<(…)`) they are taken back
@@ -67,8 +68,8 @@ def _shell_variables(backend: Backend) -> dict[str, object]:
 
 @contextmanager
 def subshell(backend: Backend) -> Iterator[None]:
-    """Run the body on its own variables, then restore the directory, directory stack
-    and umask as they were: also when the body raises or calls `exit`
+    """Run the body on its own variables and aliases, then restore the directory,
+    directory stack and umask as they were: also when the body raises or calls `exit`
     (``SystemExit``)."""
     cwd = os.getcwd()
     dirstack = list(backend.dirstack)
@@ -76,7 +77,10 @@ def subshell(backend: Backend) -> Iterator[None]:
     os.umask(umask)
     try:
         shell = _shell_variables(backend)
-        with variables.pushed_subshell(shell, backend.bound_variables):
+        with (
+            variables.pushed_subshell(shell, backend.bound_variables),
+            backend.forked_aliases()(),
+        ):
             yield
     finally:
         backend.dirstack[:] = dirstack
@@ -90,7 +94,7 @@ def subshell(backend: Backend) -> Iterator[None]:
 class Fork:
     """The subshell of a thread that runs a stage or a `&` job: what it starts from is
     taken here, on the thread that builds the pipeline, as a fork would (the context,
-    a copy of the layers, the directory)."""
+    a copy of the layers and of the aliases, the directory)."""
 
     def __init__(self, backend: Backend) -> None:
         self._backend = backend
@@ -98,6 +102,7 @@ class Fork:
         self._layers = variables.forked(
             _shell_variables(backend), backend.bound_variables
         )
+        self._aliases = backend.forked_aliases()
         self._cwd: str | None = None
         with contextlib.suppress(OSError):  # the directory was removed
             self._cwd = os.getcwd()
@@ -119,7 +124,7 @@ class Fork:
             _SHARED_CWD.set(True)
         dirstack = list(self._backend.dirstack)
         try:
-            with variables.entered(self._layers):
+            with variables.entered(self._layers), self._aliases():
                 return body()
         finally:
             self._backend.dirstack[:] = dirstack

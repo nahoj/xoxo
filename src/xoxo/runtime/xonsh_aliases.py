@@ -2,11 +2,14 @@
 
 Reserved to the backend. ``XoxoAliases`` is given to ``XSH.load(aliases=…)``, so
 that `aliases`, `XSH.aliases` and the files that xonsh sources write through one object.
+A subshell has a copy of the table (``XoxoAliases.forked``), which that object reads
+and writes while the subshell runs (decision 210).
 A string is compiled as xoxo U when it is set; xoxo resolves text aliases itself
 (``runtime.aliases.resolve``), so xonsh never sees one in a command it starts.
 """
 
 import fcntl
+import functools
 import io
 import os
 import re
@@ -14,7 +17,9 @@ import shlex
 import stat
 import sys
 import threading
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import AbstractContextManager, contextmanager
+from contextvars import ContextVar
 from typing import Any, TextIO
 
 import xonsh.foreign_shells as foreign_shells
@@ -37,11 +42,13 @@ from xoxo.runtime.types import CommandError
 from xoxo.runtime.xonsh_jobtable import THREAD_PROCS
 
 __all__ = [
+    "STAGE_PREFIX",
     "ForeignWords",
     "XoxoAliases",
     "install_alias_errors",
     "install_shared_redirects",
     "keep_foreign_texts",
+    "stages",
     "take_thread_exit",
 ]
 
@@ -55,6 +62,34 @@ MAIN_THREAD_BUILTINS = frozenset(
         "source-bash", "source-zsh", "source-sh", "source-foreign",
     }
 )  # fmt: skip
+
+# The builtins that write the table: as a stage or with `&`, each runs in a subshell
+# of its own, as a user's function alias does there.
+_SUBSHELL_BUILTINS = frozenset({"alias", "unalias"})
+
+# The entries that the backend adds for the subshells and groups of one pipeline, for
+# the time it takes to build it: no part of a subshell's copy.
+STAGE_PREFIX = "__xoxo_stage_"
+
+# The table of the running subshell: the ``XoxoAliases`` it is a copy of, its entries
+# and their docs.
+_TABLE: ContextVar[tuple[object, dict[str, Any], dict[str, str]] | None] = ContextVar(
+    "xoxo_aliases", default=None
+)
+
+# Whether the pipeline being built has stages or ends in `&` (``stages``).
+_STAGED: ContextVar[bool] = ContextVar("xoxo_staged", default=False)
+
+
+@contextmanager
+def stages(staged: bool) -> Iterator[None]:
+    """While the body builds a pipeline: whether its commands are stages or a job."""
+    token = _STAGED.set(staged)
+    try:
+        yield
+    finally:
+        _STAGED.reset(token)
+
 
 # Status of a stage that ^C ended, as of a command (128 + SIGINT).
 _INTERRUPTED = 130
@@ -390,6 +425,24 @@ class _Guarded(FuncAlias):  # type: ignore[misc]
                 unregister()
 
 
+def _with_table(
+    alias: FuncAlias, table: tuple[object, dict[str, Any], dict[str, str]]
+) -> FuncAlias:
+    """A builtin as xonsh's thread runs it from a subshell: the thread's context is
+    empty, so it would read and write the shell's table."""
+    func = alias.func
+
+    @functools.wraps(func)  # xonsh reads the signature and the thread attributes
+    def run(*args: Any, **kwargs: Any) -> Any:
+        token = _TABLE.set(table)
+        try:
+            return func(*args, **kwargs)
+        finally:
+            _TABLE.reset(token)
+
+    return FuncAlias(alias.name, run)
+
+
 class XoxoAliases(Aliases):  # type: ignore[misc]
     """xonsh's ``Aliases`` where a ``str`` is compiled by xoxo."""
 
@@ -404,6 +457,46 @@ class XoxoAliases(Aliases):  # type: ignore[misc]
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self._system = {}
+
+    # Where ``Aliases`` keeps its entries and their docs (`test_xonsh_compat`): the
+    # running subshell's copy of this object's, else its own.
+
+    @property
+    def _raw(self) -> dict[str, Any]:
+        table = _TABLE.get()
+        return table[1] if table is not None and table[0] is self else self._own_raw
+
+    @_raw.setter
+    def _raw(self, entries: dict[str, Any]) -> None:
+        self._own_raw = entries
+
+    @property
+    def _docs(self) -> dict[str, str]:
+        table = _TABLE.get()
+        return table[2] if table is not None and table[0] is self else self._own_docs
+
+    @_docs.setter
+    def _docs(self, docs: dict[str, str]) -> None:
+        self._own_docs = docs
+
+    def forked(self) -> Callable[[], AbstractContextManager[None]]:
+        """Copy the table as it is now; gives what makes the copy the running table."""
+        entries = {
+            name: value
+            for name, value in self._raw.copy().items()
+            if not str(name).startswith(STAGE_PREFIX)
+        }
+        table = (self, entries, self._docs.copy())
+
+        @contextmanager
+        def running() -> Iterator[None]:
+            token = _TABLE.set(table)
+            try:
+                yield
+            finally:
+                _TABLE.reset(token)
+
+        return running
 
     def mark_system(self, name: str | None = None) -> None:
         """Say that the entry ``name`` (every entry now in the table when None) is not
@@ -476,6 +569,18 @@ class XoxoAliases(Aliases):  # type: ignore[misc]
         print(f"xoxo: alias {key}: {error}; kept as words", file=sys.stderr)
         return words
 
+    def _in_thread(self, name: str, item: Any) -> Any:
+        """``item`` of the lookup of ``name`` as xonsh runs it: a builtin that it may
+        run in a thread gets the subshell that it needs there."""
+        if not isinstance(item, FuncAlias) or self._system.get(name) is not item:
+            return item
+        if name in _SUBSHELL_BUILTINS and _STAGED.get() and self._fork is not None:
+            return _Guarded(item, self._report, self._fork)
+        table = _TABLE.get()
+        if table is None or table[0] is not self:
+            return item
+        return _with_table(item, table)
+
     def get(self, key: Any, default: Any = None, decorators: Any = None) -> Any:
         """xonsh's lookup, except that a name xoxo marked ``Unaliased`` is no alias and
         a text alias reached from xonsh's own code gets a runner that says it cannot."""
@@ -491,12 +596,14 @@ class XoxoAliases(Aliases):  # type: ignore[misc]
         if isinstance(name, Unaliased):
             if self.replaced_builtin(name):
                 rest = key[1:] if isinstance(key, list) else []
-                return self.eval_alias(
+                builtin = self.eval_alias(
                     self._system[str(name)],
                     seen_tokens={name},
                     decorators=decorators,
                     acc_args=rest,
                 )
+                builtin[0] = self._in_thread(str(name), builtin[0])
+                return builtin
             if not self.has_builtin(name):
                 return default
         raw = self._raw.get(name)
@@ -508,6 +615,8 @@ class XoxoAliases(Aliases):  # type: ignore[misc]
         if function is not None and self._fork is not None and found:
             guarded = _Guarded(function, self._report, self._fork)
             return [guarded if item is function else item for item in found]
+        if found:  # in place: the list may carry the `env` of a `return_command`
+            found[0] = self._in_thread(str(name), found[0])
         return found
 
     def view(self, name: str) -> TextAlias | FunctionAlias | None:
@@ -515,7 +624,7 @@ class XoxoAliases(Aliases):  # type: ignore[misc]
         words), a ``FunctionAlias`` for a function that the user set or one of
         ``MAIN_THREAD_BUILTINS``, or None (no alias, another builtin, any other
         callable)."""
-        raw = self._raw.get(name)
+        raw: Any = self._raw.get(name)
         function = self._users_function(name)
         if function is not None:
             return FunctionAlias(name, _caller(name, function))

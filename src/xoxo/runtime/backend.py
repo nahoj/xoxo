@@ -235,6 +235,11 @@ class Backend(Protocol):
         what it is (`a Python function`, `a xonsh alias`)."""
         ...
 
+    def forked_aliases(self) -> Callable[[], AbstractContextManager[None]]:
+        """Copy the alias table now, for a subshell; gives the context manager under
+        which the running thread reads and writes the copy."""
+        ...
+
     def set_alias(self, name: str, text: str) -> None:
         """`aliases[name] = text`: compiled by the hook (``set_alias_hooks``), which
         raises on a bad text."""
