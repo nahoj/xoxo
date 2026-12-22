@@ -1,0 +1,141 @@
+docs/language/differences_from_bash_and_zsh.md
+  s_c00d7fd8de6c11::t_b61669a7da70eb 120,122-123
+docs/language/differences_from_xonsh.g.html
+  s_c00d7fd8de6c11::t_63e6630b12eff2 73
+docs/language/differences_from_xonsh.g.md
+  s_c00d7fd8de6c11::t_dd33955dfcf467 67,125,151,190,193
+docs/language/differences_from_xonsh.toml
+  s_c00d7fd8de6c11::t_7ec2a987ec88ae 259,776,1002,1030,1094-1095
+docs/language/reference.md
+  s_c00d7fd8de6c11::t_42ccdf9d25cf24 18,49,68,83,228-229,231,238,272,276,308,355,359,438,445,447,457,463,467-468,534,536-537,563,704,763,882,914
+docs/language/tour.md
+  s_c00d7fd8de6c11::t_958d9e3f3ef9d7 62,99,235,245,418
+docs/language/words.md
+  s_c00d7fd8de6c11::t_4130de4ba6fd76 13,21,41
+docs/technical/architecture.md
+  s_c00d7fd8de6c11::t_c7da2e5f8f2d6e 92
+docs/technical/glossary.md
+  s_c00d7fd8de6c11::t_4c22fed693d64f 27,33,35-37,53
+project/STATUS.md
+  s_c00d7fd8de6c11::t_1c25c4988819f3 3
+project/TASKS.md
+  s_c00d7fd8de6c11::t_fbac277e21060d 73
+project/decisions.md
+  s_c00d7fd8de6c11::t_bb48f4f4d783c7 51,53,57,59,61,129,265,267
+src/xoxo/compiler/abi.py
+  s_c00d7fd8de6c11::t_f3e5f2efa28503 24
+src/xoxo/compiler/alias.py
+  s_c00d7fd8de6c11::t_e542cf6e03bbce 23,93-95
+src/xoxo/compiler/bodies.py
+  s_c00d7fd8de6c11::t_6be88f1c3f3463 1-2,151
+src/xoxo/compiler/lower_u.py
+  s_c00d7fd8de6c11::t_73218392c9f6bb 3-4,14-16,32,82-83,211-212,257,259,267-268,273-275,283,285,290-291,293,295-299,301,303,305,307,310,321-323,345-347,373-375,432-433,439,442
+src/xoxo/compiler/prewrite.py
+  s_c00d7fd8de6c11::t_dd4b3e37b829bb 88-89
+src/xoxo/completion/shadow.py
+  s_c00d7fd8de6c11::t_63c26c48f28884 64
+src/xoxo/interpreter/errors.py
+  s_c00d7fd8de6c11::t_97ef5933c35835 25,76
+src/xoxo/runtime/aliases.py
+  s_c00d7fd8de6c11::t_09de301f45d0b7 58-59,83-85,191,225-226
+src/xoxo/runtime/ops.py
+  s_c00d7fd8de6c11::t_7b371c3615cbde 5
+src/xoxo/runtime/pipeline.py
+  s_c00d7fd8de6c11::t_68d385ce733498 113-115
+src/xoxo/runtime/semantics.py
+  s_c00d7fd8de6c11::t_6ba018622bbc1e 286,290,294,298-300,314,377,387,391,412-413
+src/xoxo/runtime/types.py
+  s_c00d7fd8de6c11::t_523911e9bfcca5 52-54
+src/xoxo/runtime/xonsh_aliases.py
+  s_c00d7fd8de6c11::t_25ba5e93b6e89e 267-271
+src/xoxo/runtime/xonsh_backend.py
+  s_c00d7fd8de6c11::t_06cc7622aff1a4 73,77-78,354,369
+src/xoxo/syntax/highlight.py
+  s_c00d7fd8de6c11::t_842ae73f737680 56,80,118,120-121,254,288,298-300,305-307,311-312,320
+src/xoxo/syntax/keywords.py
+  s_c00d7fd8de6c11::t_4f319fa5f38641 10-11
+src/xoxo/syntax/nesting.py
+  s_c00d7fd8de6c11::t_3e8cbc6f9eb2d7 47,50
+src/xoxo/syntax/nodes.py
+  s_c00d7fd8de6c11::t_0efbd70ae7fbb7 144-146,155,198-201,209-211
+src/xoxo/syntax/parser.py
+  s_c00d7fd8de6c11::t_a7fc51af783e91 3-5,24,134,486,491-492,521-523,575-576,583,617,710-711,742-743,745-746,786,789,792,805-806,808,1011,1054,1154,1266-1267
+src/xoxo/syntax/scan_module.py
+  s_c00d7fd8de6c11::t_79c7baae06beae 2-3,159-160,171-172,177-181,187-188,190,194
+src/xoxo/syntax/scan_state.py
+  s_c00d7fd8de6c11::t_102c194ff62d48 47
+src/xoxo/syntax/scan_u.py
+  s_c00d7fd8de6c11::t_d7a2de65ee3afe 61,411,413,554
+src/xoxo/syntax/scanner.py
+  s_c00d7fd8de6c11::t_6e2c314600a976 16-17
+src/xoxo/syntax/sexpr.py
+  s_c00d7fd8de6c11::t_77ba4ef4123664 49-50
+src/xoxo/syntax/starts.py
+  s_c00d7fd8de6c11::t_318b5b2a67ef4a 211
+src/xoxo/syntax/tokens.py
+  s_c00d7fd8de6c11::t_fbdf15c5a08ef2 57,122,136,139,196-197,203,207
+tests/cases/arithmetic.xo
+  s_c00d7fd8de6c11::t_cf0f7f12d2565c 1,3
+tests/cases/chains.xo
+  s_c00d7fd8de6c11::t_8b70b33bbfee5b 1,14,19,79
+tests/cases/conditionals.xo
+  s_c00d7fd8de6c11::t_59bfc0ac89c882 99
+tests/cases/groups.xo
+  s_c00d7fd8de6c11::t_918c677e7edc89 1
+tests/compiler/test_alias.py
+  s_c00d7fd8de6c11::t_cf43f50a1a91a1 224
+tests/compiler/test_lowering.py
+  s_c00d7fd8de6c11::t_afb742fcef9ec5 105-108,162-163,455,467,472,635-637,989,996,1028,1170,1182
+tests/completion/test_properties.py
+  s_c00d7fd8de6c11::t_0326843aba7da0 43
+tests/e2e/test_osh_rows.py
+  s_c00d7fd8de6c11::t_6556e5b437ea22 39
+tests/e2e/test_pty.py
+  s_c00d7fd8de6c11::t_30cbd87733f1c3 429,440,447-452
+tests/e2e/test_repl.py
+  s_c00d7fd8de6c11::t_e0143daf657454 575
+tests/e2e/test_scripts.py
+  s_c00d7fd8de6c11::t_dc54c34ce22813 505,514,659
+tests/programs.py
+  s_c00d7fd8de6c11::t_6f59d7bee90fe8 38
+tests/runtime/test_aliases.py
+  s_c00d7fd8de6c11::t_711ac63cd93a33 402,413
+tests/runtime/test_destination.py
+  s_c00d7fd8de6c11::t_9a05a4dc58c1b7 156
+tests/runtime/test_ops.py
+  s_c00d7fd8de6c11::t_15d236d1b52e72 754,787,1339
+tests/syntax/test_arithmetic_subshell.py
+  s_c00d7fd8de6c11::t_339e1e3ea9715a 2,11-13,43-44,59-60,71,76,79
+tests/syntax/test_braces.py
+  s_c00d7fd8de6c11::t_e7f7c3f102a5ce 196
+tests/syntax/test_highlight.py
+  s_c00d7fd8de6c11::t_499c65e4427536 36
+tests/syntax/test_nesting.py
+  s_c00d7fd8de6c11::t_ca47490faab74e 389
+tests/syntax/test_parser.py
+  s_c00d7fd8de6c11::t_e7a32973bc0d67 164-165,380-382,384,386,388,390,392,394,396,398,400,402,404,406,408,410,412,415-422,433,435,437-438,440-441,444,446,448,450,463-464,468-470,474,476-477,641-643,686,688,690-691,769,772,1230,1236,1244,1247,1253,1258,1263,1281,1283,1287,1292-1293,1345,1381,1393
+tests/syntax/test_scanner_modes.py
+  s_c00d7fd8de6c11::t_fc1a2771596102 304,517,521,563,570,583,668,670
+tests/syntax/test_scanner_ops.py
+  s_c00d7fd8de6c11::t_f6fe2547c456e7 28,150,212-219,222-223,227-228,257,260,290
+tests/syntax/test_scanner_words.py
+  s_c00d7fd8de6c11::t_614d1c8376421e 304-308,312,347
+tests/syntax/test_statement_start.py
+  s_c00d7fd8de6c11::t_b806bba960cd00 20,213,218
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6676bf2b19774825d8d5f253b53fad9a4b5fced7",
+  "prompts": {},
+  "sessions": {
+    "s_c00d7fd8de6c11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "45097a50-6ae9-4941-80d1-4ca581a91b26",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
