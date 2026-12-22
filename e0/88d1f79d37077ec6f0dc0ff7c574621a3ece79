@@ -1,0 +1,25 @@
+project/STATUS.md
+  s_c00d7fd8de6c11::t_c03fa53525798c 3,8,15
+project/TASKS.md
+  s_c00d7fd8de6c11::t_b84e7af4aab6ad 166
+src/xoxo/compiler/bash_forms.py
+  s_c00d7fd8de6c11::t_12abb6f9ea7ef2 4-8,16,49,79-81,84-90,114,193-280,359-363,365
+tests/compiler/test_bash_forms.py
+  s_c00d7fd8de6c11::t_89ee1cd849ace2 151-205
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e088d1f79d37077ec6f0dc0ff7c574621a3ece79",
+  "prompts": {},
+  "sessions": {
+    "s_c00d7fd8de6c11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "45097a50-6ae9-4941-80d1-4ca581a91b26",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
