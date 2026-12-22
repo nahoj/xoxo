@@ -1239,9 +1239,30 @@ BODY_TABLE = [
     # a call, a one-line `for` and what is in its block
     ("( f(x) )", '(module (ulist (pipe (group (pregion module "f(x) ")))))'),
     (
-        "( for f in x: echo @(f); echo a )",
+        "( for f in x: $ echo @(f); echo a )",
         '(module (ulist (pipe (group (pregion module "for f in x: " (ulist (pipe '
         '(cmd echo (word (py "f"))))) "; " (ulist (pipe (cmd echo a))) " ")))))',
+    ),
+    # after `;`: Python without `@ ` ends there; `@ ` and `$ ` carry over
+    (
+        "( x = 2; locale )",
+        '(module (ulist (pipe (group (pregion module "x = 2; " (ulist (pipe '
+        '(cmd locale))) " ")))))',
+    ),
+    (
+        '( echo a; @ x = "bc"; y, z = x; print(z) )',
+        '(module (ulist (pipe (group (pregion module (ulist (pipe (cmd echo a))) '
+        '"; " "x = \\"bc\\"; y, z = x; print(z) ")))))',
+    ),
+    (
+        "( @ x = 1; $ echo a; echo b )",
+        '(module (ulist (pipe (group (pregion module "x = 1; " (ulist (pipe (cmd '
+        'echo a))) "; " (ulist (pipe (cmd echo b))) " ")))))',
+    ),
+    (
+        "{ $ echo a; for f in fs: g(f); h(f) }",
+        '(module (ulist (pipe (block (pregion module (ulist (pipe (cmd echo a))) '
+        '";" (nest "") "for f in fs: g(f); h(f) ")))))',
     ),
     # a multi-line block: the region is dedented to the base
     (

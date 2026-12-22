@@ -530,9 +530,9 @@ STATEMENTS = [
     ("x = 2", f"{P} PY[x] PY[=] PY[2]"),
     ("f(x)", f"{P} PY[f] PY_OPEN[(] PY[x] PY_CLOSE[)]"),
     (
-        "for i in r: echo @(i)",
+        "for i in r: $ echo @(i)",
         f"{P} PY[for] PY[i] PY[in] PY[r] HEADER_COLON[:] "
-        f"{S} W_TEXT[echo] PSUBST_OPEN[@(] PY[i] CLOSE[)]",
+        f"{S} OPEN_U[$] W_TEXT[echo] PSUBST_OPEN[@(] PY[i] CLOSE[)]",
     ),
     ("x = 2; echo a", f"{P} PY[x] PY[=] PY[2] SEMI[;] {S} W_TEXT[echo] W_TEXT[a]"),
     ("pass; ls", f"{P} PY[pass] SEMI[;] {S} W_TEXT[ls]"),
@@ -608,6 +608,47 @@ BODY_TEXTS = [
 def test_the_lines_of_a_body(text: str, expected: str) -> None:
     assert show(text) == expected
     assert not scanned(text).diagnostics
+
+
+# (the body, the modes of its statements in order): what each statement starts in
+BODY_MODES = [
+    # after `;`, Python without `@ ` ends at its `;`
+    ("x = 2; locale", "P U"),
+    ("pass; ls", "P U"),
+    ("f(x); ls", "P U"),
+    ("@x.y; ls", "P U"),
+    # `@ ` carries over, to the next `$ ` or the end of the line
+    ('echo a; @ x = "bc"; y, z = x; print(z)', "U P P P"),
+    ("@ x = 1; pass; ls", "P P P"),
+    ("@ x = 1; $ echo a; echo b", "P U U"),
+    ("$ echo a; x = 1; ls", "U P U"),
+    ("@ x = 1; y\nls", "P P U"),
+    # `&` is as `;`
+    ("a() &; b", "P U"),
+    ("@ a &; b", "P P"),
+    ("@ x = 1; $ a &; b", "P U U"),
+    # after a header's colon the block is P, `;` included
+    ('for f in g"*.py": $ wc -l @(f); echo done', "P U U"),
+    ('for f in g"*.py": print(f); echo done', "P P P"),
+    ("$ echo a; for f in fs: g(f); h(f)", "U P P P"),
+    ("if a: b\n", "P P"),
+    ("\n  if a:\n      b; c\n  d(); e\n", "P P P P U"),
+    # a body in a body starts in U, and gives the line around its mode back
+    ("\n  for f in x:\n      $ ( ls; y = 1; z )\n      g; h\n", "P U U P U P P"),
+    ("@ a; x = $( ls; y = 1; z ); b", "P P U P U P"),
+    ("for f in x: $( g(f); ls )", "P P P U"),
+]
+
+
+@pytest.mark.parametrize(("body", "expected"), BODY_MODES)
+@pytest.mark.parametrize(("opener", "closer", "before", "close"), BODIES)
+def test_the_modes_of_a_body(
+    opener: str, closer: str, before: str, close: str, body: str, expected: str
+) -> None:
+    result = scanned(f"{opener} {body} {closer}")
+    modes = [t.mode.name for t in result.tokens if t.kind in (Tok.STMT_U, Tok.STMT_P)]
+    assert " ".join(modes[1:]) == expected
+    assert not result.diagnostics
 
 
 # (text, the word the error covers, the base)

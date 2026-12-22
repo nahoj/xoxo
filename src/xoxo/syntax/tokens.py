@@ -202,7 +202,7 @@ class BodyFrame(Frame):
     # Statements in a group), and of its first statement.
     base: int | None = None
     column: int | None = None
-    at_base: bool = True  # the line is the opener's or at the base: U by default
+    at_base: bool = True  # the line is the opener's or at the base, not in a block
     # For a group: where the group that opened right after its `(` ended, to see
     # whether the `)` that closes this one follows it at once: `((…))`.
     inner_end: int = -1

@@ -43,7 +43,7 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
 - "Subshell" is `( … )`, "group" is `{ … }`, "body" is what is inside either or a form (T65).
 - Each task updates the paragraph of `docs/language/reference.md` that it changes; the other pages are T63's.
 
-### [ ] T64 The mode of a statement in a body
+### [x] T64 The mode of a statement in a body
 
 - **Concern**: §6, "How the statements of a body are read"; decision 208. T53 starts every statement of a body in U, also after `@ …;` and after a header's colon. `(echo hi; @ x = f(); a, b = x)` must be Python after the `@ `, and the block of a `for` is P.
 - **Rule**, for a statement in a body:

@@ -190,7 +190,7 @@ def _header_colon(state: ScanState, frame: PFrame, pos: int) -> bool:
     if frame.opener is Tok.STMT_P:
         state.emit(Tok.HEADER_COLON, pos, pos + 1, Mode.P)
         state.pop()
-        state.line_default = Mode.P
+        state.line_default = state.statement_mode = Mode.P
         state.line_colon = True
         _misplaced_header(state, frame)
         state.after_stmt = (Tok.HEADER_COLON, frame.header)

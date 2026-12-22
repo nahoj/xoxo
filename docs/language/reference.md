@@ -65,7 +65,7 @@ echo user@host HEAD@{1}   # U: `@` is special only in `@(`
 
 The default mode is **U at top level** and **P inside a block** (including function bodies). `$ ` and `@ ` are valid everywhere, so marked code can be moved in and out of blocks unchanged.
 
-After `;`, the default mode of the next statement is the mode the previous statement started in, whatever made it so (sigil, keyword, assignment, call, default). The other rows still apply. So `@ x = 3; print(x)` and `import os; os.getcwd()` are P throughout, `ls; cd src` is U throughout, and in a block `$ make; echo done` runs two commands. At the start of a line, the default mode is the context's again.
+After `;`, the default mode of the next statement is the mode the previous statement started in, whatever made it so (sigil, keyword, assignment, call, default). The other rows still apply. So `@ x = 3; print(x)` and `import os; os.getcwd()` are P throughout, `ls; cd src` is U throughout, and in a block `$ make; echo done` runs two commands. At the start of a line, the default mode is the context's again. [In a body](#statements-in-groups-and-forms), less carries over `;`.
 
 ```xoxo
 ls -la                     # top level: U by default
@@ -84,13 +84,21 @@ A U statement is a list (see Expressions). `$ L` as a statement is the same as `
 
 The body of `( … )`, `{ … }`, `$(…)`, `${ … }`, `<(…)`, `![…]` and `$[…]` is a sequence of statements separated by `;` or newlines. What Python code binds in a body, the body's value and its checks: [Subshells](#subshells).
 
-Each one starts as a statement at the start of a line does, with U as the default mode for **every** one of them, also after a `;` that follows Python, after the colon of a header, and whatever the mode around the form:
+Each one starts as a statement at the start of a line does ([How a statement starts](#how-a-statement-starts)). Its default mode:
+
+- **First in the body, or at the start of a line at the base** (below): U, whatever the mode around the form.
+- **After the colon of a header, and in the lines of its block**: P, as at the top level, `;` included.
+- **After `;` or `&` elsewhere**: the mode of the last `$ ` or `@ ` that started a statement on the line, else U. Python recognized without `@ ` (an assignment, a keyword, a call, etc.) ends at its `;`.
 
 ```xoxo
-( x = 2; echo a )                              # an assignment, then a command
-( for f in g"*.py": echo @(f); echo done )     # both `echo` are commands, in the loop
-$($ type ls)                                   # a command named like a keyword needs `$ `
+( x = 2; locale )                                 # `locale` is a command
+( echo a; @ x = "bc"; y, z = x; print(z) )        # Python from `@ ` on
+( @ x = 1; $ echo a; echo b )                     # `echo b` is a command
+( for f in g"*.py": $ wc -l @(f); echo done )     # `$ ` carries: `echo done` runs in the loop
+$($ import shot.png)                              # a command named like a keyword needs `$ `
 ```
+
+In `( for f in g"*.py": print(f); echo done )`, `echo done` is Python: an error.
 
 Lines are placed by the **base** of the body: the column of its first statement that is on a line of its own, or, when the line of the opener opens a block, of its first statement on that line.
 
@@ -456,7 +464,7 @@ A deferred command is a function: `def deploy(): $ make && git push`.
 
 A body that has a Python statement, or a `:=`, is one piece of Python code. What it binds depends on the form:
 
-- **Subshell forms**: `( … )`, `$(…)`, `<(…)`, and any group that is a stage of a pipeline. The body is a nested function, so what it assigns is its own. It reads outer names as a function does; `nonlocal` and `global` reach outside. `x = 1; ( x = x + 1 )` raises `UnboundLocalError`.
+- **Subshell forms**: `( … )`, `$(…)`, `<(…)`, and any group that is a stage of a pipeline. The body is a nested function, so what it assigns is its own. It reads outer names as a function does; `nonlocal` and `global` reach outside. after `x = 1`, `( x = x + 1 )` raises `UnboundLocalError`.
 - **Current-scope forms**: `{ … }`, `${ … }`, `![…]`, `$[…]`. The names they assign belong to the scope around. A `{ … }` that is a whole statement (no `!`, `|`, `&&`, `||` or `|>` around it) is part of the code around it, so `return`, `yield` and `break` work in it. Elsewhere the body is a nested function that declares what it assigns `nonlocal` or `global`: it cannot assign a name bound by a comprehension or lambda around the form, nor, for now, assign in a class body.
 
 ```xoxo
@@ -465,9 +473,9 @@ A body that has a Python statement, or a `:=`, is one piece of Python code. What
 ![ found = True; test -e @(path) ]
 ```
 
-A body that ends in a list has that list's value, as a body of commands does. One that ends in a Python statement has the value `<returncode=0>`, which is also `$?`; a capture still holds what its commands wrote: `$(for i in "ab": echo @(i))` is `"a\nb"`.
+A body that ends in a list has that list's value, as a body of commands does. One that ends in a Python statement has the value `<returncode=0>`, which is also `$?`; a capture still holds what its commands wrote: `$(for i in "ab": $ echo @(i))` is `"a\nb"`.
 
-The lists at the body's own level are checked as said above. A command inside a compound statement of the body is always checked, as in a function: `(for i in "a": false) || echo x` raises, where bash prints `x`.
+The lists at the body's own level are checked as said above. A command inside a compound statement of the body is always checked, as in a function: `(for i in "a": $ false) || echo x` raises, where bash prints `x`.
 
 `return` cannot leave a nested body (`exit N` ends a subshell with a status), and `await` and `yield` are not supported there. An alias cannot hold Python code.
 

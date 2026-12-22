@@ -98,7 +98,7 @@ ROWS = [
     ("if a: for b in c: print(b)", "if a:\n      for b in c: print(b)", ""),
     # the statements of a body are lines after the form's placeholder
     (
-        "y = $(for i in r: echo @(i))\nz = 1",
+        "y = $(for i in r: $ echo @(i))\nz = 1",
         "y = __xh0__\nfor i in r: __xh1__((__xh2__((i))))\n0\nz = 1",
         bare("__xh0__", "str")
         + call("__xh1__", RESULT)

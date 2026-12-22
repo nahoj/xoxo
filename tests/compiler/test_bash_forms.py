@@ -312,6 +312,11 @@ COMMAND_HINT = "prefix with `$ ` to run it as a command"
 COMMAND_ROWS = [
     "for i in range(2): echo hi",
     "for i in range(2):\n    echo $HOME",
+    # in a body, where only `@ ` and `$ ` carry over `;` (decision 208)
+    '( for f in g"*.py": print(f); echo done )',
+    "x = $(if True: echo a)",
+    "{ @ x = 1; echo a b }",
+    "echo $( ( for f in x: echo a ) )",
     "if x:\n    git status",
     "def f():\n    apt-get install x",
     "@@\necho hi",

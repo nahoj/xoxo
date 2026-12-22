@@ -98,11 +98,11 @@ y = ${ n = 3; echo a }
 @ print(y, n)
 #> a 3
 
-y = $(for i in [1, 2]: echo @(i))
+y = $(for i in [1, 2]: $ echo @(i))
 @ print(repr(y))
 #> '1\n2'
 
-y = $(if False: echo no)
+y = $(if False: $ echo no)
 @ print(repr(y), $?)
 #> '' <returncode=0>
 
@@ -130,9 +130,36 @@ while ![n += 1; test @(n) -lt 3]:
 #> 1
 #> 2
 
+# after `;`, Python without `@ ` ends at its `;` (decision 208)
+
+( x = 2; echo a )
+true && (echo hi; @ print(1); print(2))
+( echo b; @ x = "bc"; y, z = x; print(y, z) )
+( @ x = 1; $ echo c; echo d )
+#> a
+#> hi
+#> 1
+#> 2
+#> b
+#> b c
+#> c
+#> d
+
+# the block of a header is Python, on its line too; `$ ` carries over
+
+( for f in "ab": $ echo @(f); echo done )
+{ $ echo a; for f in "x": print(f); print("y") }
+#> a
+#> done
+#> b
+#> done
+#> a
+#> x
+#> y
+
 # inside a compound statement of a body, a command is checked
 
-(for i in "a": false) || echo x
+(for i in "a": $ false) || echo x
 #? 1
 
 ( x = 1; false ) || echo x
@@ -205,8 +232,8 @@ class C:
 #? 1
 
 class C:
-    a = $(if True: echo a)
-    b = [$(echo $(if True: echo b)) for i in "x"]
+    a = $(if True: $ echo a)
+    b = [$(echo $(if True: $ echo b)) for i in "x"]
 @ print(C.a, C.b)
 #> a ['b']
 

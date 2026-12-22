@@ -67,7 +67,7 @@ def _command_in_block(
         return error
     if not _statement_start_line(src, line_no):
         return error
-    for start in _command_starts(line, col):
+    for start in _command_starts(src, line_no, col):
         if _command_like(line, start, col):
             return XoxoSyntaxError(
                 Diagnostic(diagnostic.span, diagnostic.message, COMMAND_HINT), src
@@ -114,21 +114,21 @@ def _open_brackets(src: SourceFile, line_no: int) -> int:
     return depth
 
 
-def _command_starts(line: str, col: int) -> list[int]:
-    """Where a statement may start on ``line`` at or before ``col``: the first word,
-    the word after a top-level `;`, and the word after a top-level `: ` when the
-    line's first word is a compound header or clause word."""
-    first = len(line) - len(line.lstrip())
-    starts = _starts(line, col)
-    head = re.match(r"\w+", line[first:])
-    if head and head[0] in HEADER_KEYWORDS:
-        for i, char in _top_level(line):
-            if char == ":" and line[i + 1 : i + 2] == " ":
-                after = i + 1
-                while after < len(line) and line[after] == " ":
-                    after += 1
-                if after <= col and after < len(line):
-                    starts.append(after)
+def _command_starts(src: SourceFile, line_no: int, col: int) -> list[int]:
+    """Where a statement may start on line ``line_no`` at or before ``col``, also in a
+    body: ``_spans``, and the word after a `: ` of a statement whose first word is a
+    compound header or clause word."""
+    line = src.line_text(line_no)
+    starts = []
+    for first, end in _spans(src, line_no, col):
+        starts.append(first)
+        head = re.compile(r"\w+").match(line, first)
+        if head and head[0] in HEADER_KEYWORDS:
+            for i, char in _top_level(line[first:end]):
+                if char == ":" and line[first + i + 1 : first + i + 2] == " ":
+                    after = _word_at(line, first + i + 1)
+                    if after <= col and after < end:
+                        starts.append(after)
     return starts
 
 

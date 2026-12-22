@@ -77,7 +77,6 @@ def scan_body(state: ScanState, frame: BodyFrame) -> None:
             # The opener's line opens a block: its first statement gives the base.
             frame.base = frame.column
         _separator(state, char, pos, Mode.U)
-        frame.at_base = True
     elif char in _SEPARATORS:
         _separator(state, char, pos, Mode.U)
     elif char == "\\" and text.startswith("\n", pos + 1):
@@ -90,8 +89,7 @@ def scan_body(state: ScanState, frame: BodyFrame) -> None:
     else:
         if frame.column is None:
             frame.column = _column(text, pos)
-        default = Mode.U if frame.at_base else state.line_default
-        start = _classify(state, pos, default, closer=closer)
+        start = _classify(state, pos, state.line_default, closer=closer)
         if start is not None:
             _statement(state, pos, start)
 
@@ -246,7 +244,8 @@ def _classify(
 def _statement(state: ScanState, pos: int, start: Start) -> None:
     """Mark the statement at ``pos`` and push its frame."""
     state.follows, state.after_stmt = state.after_stmt, None
-    state.statement_mode = start.mode  # a `;` keeps it for the next one
+    if _carries_over(state, start):
+        state.statement_mode = start.mode
     if start.sigil is Tok.FILE_DEFAULT_P:
         state.emit(Tok.FILE_DEFAULT_P, pos, start.sigil_end, Mode.P)
     elif start.mode is Mode.U:
@@ -282,6 +281,15 @@ def _statement(state: ScanState, pos: int, start: Start) -> None:
         elif start.alias is not None:
             begin, end, name = start.alias
             state.error(begin, end, ALIAS_MESSAGE, alias_hint(name))
+
+
+def _carries_over(state: ScanState, start: Start) -> bool:
+    """Whether a `;` or `&` after this statement keeps its mode. In a body, on a line
+    at the base with no header colon before, Python without `@ ` ends at its `;`
+    (decision 208)."""
+    frame = state.top
+    strict = isinstance(frame, BodyFrame) and frame.at_base and not state.line_colon
+    return not strict or start.mode is Mode.U or start.sigil is Tok.OPEN_P
 
 
 def _misplaced(state: ScanState, pos: int, start: Start) -> bool:

@@ -266,8 +266,11 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     # a statement of a body, after Python too (decision 208)
     ("-", f"( x = 2; ec{CURSOR}", name("ec", start=True)),
     ("-", f"(\n  for f in y:\n      f()\n  ec{CURSOR}", name("ec", start=True)),
-    ("-", f"x = $( for f in y: ec{CURSOR}", name("ec", start=True)),
+    ("-", f"x = $( for f in y: $ ec{CURSOR}", name("ec")),
     ("-", f"(\n  x = 1\n  ls {CURSOR}", arg("ls", "")),
+    # after `@ ` or a header's colon, Python
+    ("-", f"( @ x = 1; y{CURSOR}", names("y")),
+    ("-", f"( for f in y: f{CURSOR}", names("f")),
     ("-", f"echo ${{ ma{CURSOR}", name("ma", start=True)),  # `${ L }`
     ("-", f'echo "${{ ls sr{CURSOR}', arg("ls", "sr", prefix="sr")),
     ("24", f"ls |{CURSOR}", name()),
@@ -372,7 +375,7 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("5", f"{{\n    for p in ps:\n        p.na{CURSOR}", attr("p", prefix="na")),
     (
         "34",
-        f"y = $(for s in a: echo @(s.up{CURSOR}",
+        f"y = $(for s in a: $ echo @(s.up{CURSOR}",
         expr("for s in a:\n    s.up", prefix="up", free=("a",)),
     ),
     ("40", f"for f in files: $ wc -l @(f{CURSOR}", names("f")),
