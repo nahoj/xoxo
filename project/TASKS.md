@@ -33,7 +33,11 @@ Citations: `../docs/technical/architecture.md` is cited by its heading ("ARCHITE
 To design and do only if it betters the project, ux+code. wishes can be split into multiple tasks.
 -->
 
-## [ ] T70 CI bug, Ubuntu, 3.13 and 3.14
+## M70 Misc. bugs and polish
+
+There are a number of bugs and polish candidates, work on them, start with the ones listed here then move to `backlog/agent-proposed.md#polish-candidates`
+
+### [ ] T70.1 CI bug, Ubuntu, 3.13 and 3.14
 
 FAILED tests/e2e/test_scripts.py::test_run_case[variables.xo:220 XDG_DATA_DIRS = ["/a", "/b"]] - AssertionError: variables.xo:220
   XDG_DATA_DIRS = ["/a", "/b"]
@@ -50,5 +54,13 @@ assert '#? 1' == '#> /a:/b'
   + #? 1
 
 
+Each a task:
+
+- **Tests: a runaway REPL test fills the RAM** (2026-12-14): an exception in a key binding, in a test that types into `Repl` through a pipe (`../../tests/repl/test_completion.py`'s `run_repl`), makes prompt_toolkit's "Press ENTER to continue" loop on the pipe; each worker grows by about 60 MB/s, and `-n auto` filled 64 GB. Options: a memory limit per worker in `tools/test.py` (`setrlimit` or a systemd scope), or a REPL built with `set_exception_handler=False` in tests so the exception fails the test.
+
+- **Completion after `=`** (after T38): `=py⇥` offers the programs of `$PATH`.
+
+- **Glob qualifiers** (T37): completion of the qualifier letters after `*(`.
+  - with each one's description would be great
 
 
