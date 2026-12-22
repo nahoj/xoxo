@@ -58,8 +58,9 @@ def rewrite_variables(tree: ast.Module, src: SourceFile) -> None:
     # first: `_Locals` reads the names that it makes
     exported = export_locals(tree, src)
     subshells = any(hasattr(node, "xoxo_subshell") for node in ast.walk(tree))
-    if subshells:
-        read_layers(tree)  # before `_Locals`, which makes `$x` of a closure `x`
+    if subshells or exported:
+        # before `_Locals`, which makes `$x` of a closure `x`
+        read_layers(tree, exported)
     if any(env_name(node) is not None for node in ast.walk(tree)):
         _Locals(analyse(tree)).visit(tree)
         ast.fix_missing_locations(tree)

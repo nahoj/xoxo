@@ -637,3 +637,121 @@ O.start(
 { a } &
 #=
 O.start([O.stage(lambda: O.run([O.cmd(['a'])]), shown='{ … }')], announce=True)
+
+# a subshell has its own copy of every exported list: a change in place stays there.
+# Globals, one flagged and one named like a variable of the environment
+XPATH = ["/a"]
+export XPATH
+$YPATH = "/a"
+YPATH = ["/a"]
+def add(d):
+    XPATH.append(d)
+    $YPATH.append(d)
+( XPATH.append("/s"); $YPATH.append("/s"); echo $XPATH $YPATH; printenv XPATH )
+( $XPATH.append("/d"); YPATH.append("/d"); echo $XPATH $YPATH )
+echo $(XPATH.append("/c"); $YPATH.append("/c"); echo $XPATH $YPATH)
+{ XPATH.append("/p"); $YPATH.append("/p"); echo $XPATH $YPATH } | cat
+( XPATH.append("/j"); $YPATH.append("/j"); echo $XPATH $YPATH ) &
+sleep 1
+( ( XPATH.append("/n"); echo $XPATH ); echo $XPATH )
+( echo @(XPATH.append("/l") or 1) $XPATH; echo @(YPATH.append("/l") or 1) $YPATH )
+( add("/f"); echo $XPATH $YPATH )
+echo $XPATH $YPATH
+printenv XPATH
+#> /a:/s /a:/s
+#> /a:/s
+#> /a:/d /a:/d
+#> /a:/c /a:/c
+#> /a:/p /a:/p
+#> /a:/j /a:/j
+#> /a:/n
+#> /a
+#> 1 /a:/l
+#> 1 /a:/l
+#> /a:/f /a:/f
+#> /a /a
+#> /a
+
+# a caller's `local -x`: from its own function, one nested in it and a called one
+def called():
+    ZPATH.append("/h")
+    $ZPATH.append("/i")
+def f():
+    local -x ZPATH = ["/a"]
+    def nested():
+        ZPATH.append("/g")
+        $ZPATH.append("/h")
+    $ ( ZPATH.append("/s"); echo $ZPATH; printenv ZPATH )
+    $ ( $ZPATH.append("/d"); echo $ZPATH )
+    $ echo $(ZPATH.append("/c"); echo $ZPATH)
+    $ { ZPATH.append("/p"); echo $ZPATH } | cat
+    $ ( $ZPATH.append("/j"); echo $ZPATH ) &
+    $ sleep 1
+    $ ( ( ZPATH.append("/n"); echo $ZPATH ); echo $ZPATH )
+    $ ( echo @(ZPATH.append("/l") or 1) $ZPATH )
+    $ ( nested(); echo $ZPATH @(ZPATH[-1]) x$ZPATH )
+    $ ( called(); echo $ZPATH )
+    nested()
+    called()
+    $ echo $ZPATH
+f()
+#> /a:/s
+#> /a:/s
+#> /a:/d
+#> /a:/c
+#> /a:/p
+#> /a:/j
+#> /a:/n
+#> /a
+#> 1 /a:/l
+#> /a:/g:/h /h x/a:/g:/h
+#> /a:/h:/i
+#> /a:/g:/h:/h:/i
+
+# `nonlocal` still reaches the function
+def f():
+    local -x ZPATH = ["/a"]
+    def reset():
+        nonlocal ZPATH
+        ZPATH = ["/z"]
+    $ ( reset() )
+    $ echo $ZPATH
+f()
+#> /z
+
+# a global assigned anew by a function reaches outside, and the subshell sees it
+XPATH = ["/a"]
+export XPATH
+def add(d):
+    global XPATH
+    XPATH = XPATH + [d]
+( add("/g"); add("/h"); echo $XPATH )
+( add("/i"); echo $XPATH; add("/j"); echo $XPATH; printenv XPATH )
+def reset():
+    global XPATH
+    XPATH = ["/r"]
+( $XPATH = ["/own"]; reset(); echo $XPATH )
+echo $XPATH
+#> /a:/g:/h
+#> /a:/g:/h:/i
+#> /a:/g:/h:/i:/j
+#> /a:/g:/h:/i:/j
+#> /own
+#> /r
+
+# a list that is no variable is the shell's object
+xs = [1]
+( xs.append(2) )
+@ print(xs)
+#> [1, 2]
+
+# a change in place from a stage's thread stays in its subshell
+def add():
+    $MANPATH.append("/n")
+$MANPATH = "/x"
+{ MANPATH = "/m"; add(); echo $MANPATH } | cat
+( MANPATH = "/m"; add(); echo $MANPATH )
+echo $MANPATH
+#> /m:/n
+#> /m:/n
+#> /x

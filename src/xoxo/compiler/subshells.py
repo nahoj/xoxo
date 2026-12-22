@@ -3,7 +3,9 @@ the subshell holds (``runtime.variables``).
 
 A body that exports, assigns by `$X = …` or deletes by `del $X` a local of a function
 around it reads the layers before that local (``read_layers``): a closure would hide
-what the subshell did. A body's own locals that are inherited variables are variables of
+what the subshell did. An exported local is read through the layers, guarded as a global
+is (``guard``), by all but its own function: a subshell, which may run any of them, has
+its own copy of it. A body's own locals that are inherited variables are variables of
 the subshell, so it starts with ``Ops.inherit`` of all that it binds
 (``inherit_locals``). Standard library only.
 """
@@ -25,15 +27,17 @@ def is_private(name: str) -> bool:
     return name == "_" or name.startswith("__") or is_shell_name(name)
 
 
-def read_layers(tree: ast.Module) -> None:
-    """Rewrite ``tree`` in place, before the `$NAME` of a closure becomes the name."""
+def read_layers(tree: ast.Module, exported: set[tuple[int, str]]) -> None:
+    """Rewrite ``tree`` in place, before the `$NAME` of a closure becomes the name;
+    ``exported``: the names that are exported, each with the ``id`` of the function it
+    is a local of (``exports.export_locals``)."""
     scopes = analyse(tree)
     names = _Names(scopes)
     written = {
         found for node in ast.walk(tree) if (found := names.written(node)) is not None
     }
-    if written:
-        _Reads(names, written).visit(tree)
+    if written or exported:
+        _Reads(names, written, exported).visit(tree)
         ast.fix_missing_locations(tree)
 
 
@@ -81,11 +85,36 @@ class _Names:
 
 class _Reads(ast.NodeTransformer):
     """Each read, `del` and `+=` of a written variable, in its body and what is defined
-    there, goes through the layers."""
+    there, goes through the layers; so does each read of an exported local from another
+    scope than its function, while something is exported."""
 
-    def __init__(self, names: _Names, written: set[_Key]) -> None:
+    def __init__(
+        self, names: _Names, written: set[_Key], exported: set[tuple[int, str]]
+    ) -> None:
         self._names = names
         self._written = written
+        self._exported = exported
+
+    def _is_exported(self, node: ast.AST, name: str) -> bool:
+        binder = self._names.outer(node, name)
+        if binder is None or (id(binder.node), name) not in self._exported:
+            return False
+        scope = self._names.scopes.scope_of(node)
+        return scope is not binder and name not in scope.declared_nonlocal
+
+    def _read(
+        self, node: ast.expr, name: str, method: str, *before: ast.expr
+    ) -> ast.expr:
+        """What the read ``node`` of ``name``, by ``Ops.method``, becomes."""
+        if self._is_written(node, name):
+            return self._op(method, name, node, *before)
+        if not self._is_exported(node, name):
+            return node
+        layers = ast.Name(abi.LAYERS, ast.Load())
+        guarded = ast.IfExp(layers, self._op(method, name, node, *before), node)
+        for part in (guarded, layers):
+            ast.copy_location(part, node)
+        return guarded
 
     def _is_written(self, node: ast.AST, name: str) -> bool:
         binder = self._names.outer(node, name)
@@ -108,12 +137,13 @@ class _Reads(ast.NodeTransformer):
         return found
 
     def visit_Name(self, node: ast.Name) -> ast.expr:
-        if isinstance(node.ctx, ast.Load) and self._is_written(node, node.id):
-            return self._op(abi.OWN, node.id, node)
+        if isinstance(node.ctx, ast.Load):
+            return self._read(node, node.id, abi.OWN)
         return node
 
     def visit_Lambda(self, node: ast.Lambda) -> ast.expr:
-        if not hasattr(node, "xoxo_local_value"):
+        # not the lambdas that give the local itself
+        if not (hasattr(node, "xoxo_local_value") or hasattr(node, "xoxo_cell")):
             self.generic_visit(node)
         return node
 
@@ -127,9 +157,9 @@ class _Reads(ast.NodeTransformer):
         self.generic_visit(node)
         match node:
             case ast.Subscript(slice=ast.Constant(str() as name), ctx=ast.Load()) if (
-                hasattr(node, "xoxo_env") and self._is_written(node, name)
+                hasattr(node, "xoxo_env")
             ):
-                return self._op(abi.OWN_ENV, name, node)
+                return self._read(node, name, abi.OWN_ENV)
         return node
 
     def visit_Tuple(self, node: ast.Tuple) -> ast.expr:
@@ -138,9 +168,9 @@ class _Reads(ast.NodeTransformer):
         match node:
             case ast.Tuple(elts=[_, ast.Constant(str() as name), *_]) if hasattr(
                 node, "xoxo_env"
-            ) and self._is_written(node, name):
+            ):
                 part = ast.copy_location(ast.Tuple(node.elts, ast.Load()), node)
-                return self._op(abi.OWN_PART, name, node, part)
+                return self._read(node, name, abi.OWN_PART, part)
         return node
 
     def visit_AugAssign(self, node: ast.AugAssign) -> ast.stmt | list[ast.stmt]:

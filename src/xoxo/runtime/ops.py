@@ -122,8 +122,10 @@ class Ops:
         self._session.variables.export(name, local)
 
     def own(self, name: str, local: Callable[[], object]) -> object:
-        """In a subshell, a local of a function around it that the body writes: what
-        the layers say, else the local."""
+        """A read of a local of a function around, which a subshell may have a copy
+        of: in a subshell, what the layers say, else the local."""
+        if not variables.in_subshell():
+            return local()
         try:
             value = variables.lookup(name)
         except KeyError:
@@ -134,11 +136,13 @@ class Ops:
 
     def own_env(self, name: str, local: Callable[[], object]) -> object:
         """``own`` for `$NAME`."""
-        return self.env[name] if variables.find(name) is not None else local()
+        if variables.in_subshell() and variables.find(name) is not None:
+            return self.env[name]
+        return local()
 
     def own_part(self, part: Part, name: str, local: Callable[[], object]) -> Part:
         """``own`` for ``part``, a word's read of `$NAME` (``word``)."""
-        if variables.find(name) is not None:
+        if variables.in_subshell() and variables.find(name) is not None:
             return part
         kind, _, *default = part
         return ("var" if kind == "env" else "var_default", name, local(), *default)

@@ -223,7 +223,7 @@ Added by the PO during the run of 2026-12-22. The PO's aim: a subshell behaves a
 
 **Order**: T67, T68, T69. The mechanisms below were tried together in a throwaway prototype on 3bd2053: the probes gave the expected output, the suite passed on 3.14 and the global-read budget held. "Subshell" below includes a stage and a job.
 
-### [ ] T67 A subshell's own copy of every exported list
+### [x] T67 A subshell's own copy of every exported list
 
 - **Concern**: a change in place reaches the caller through the names that do not go through the layers. On 3bd2053:
   - an exported global (`export XPATH`, or a global named like an inherited variable): `XPATH.append(…)` in `( … )`, a stage, a job, a nested subshell, or a function called there. `$XPATH.append(…)` stays inside: the environment copies on read (`xonsh_env._copy_in`).

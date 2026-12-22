@@ -86,6 +86,11 @@ class Backend(Protocol):
         part of the environment (``Variables``)."""
         ...
 
+    @property
+    def bound_variables(self) -> Variables | None:
+        """What ``bind_variables`` was last given."""
+        ...
+
     def override_env(
         self, values: Mapping[str, object]
     ) -> AbstractContextManager[object]:

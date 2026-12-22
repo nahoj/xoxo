@@ -38,9 +38,6 @@ from collections.abc import (
     Container,
     Iterator,
     Mapping,
-    MutableMapping,
-    MutableSequence,
-    MutableSet,
 )
 from typing import Any
 
@@ -258,17 +255,21 @@ def as_typed(env: Env, name: str, value: object) -> object:
 def _changed_in_place(typed: object, value: object) -> bool:
     """Whether ``value`` must be replaced by ``typed`` for a change in place
     (`$PATH.append(…)`) to stay: a path written as a string or a list. On the main
-    thread only, the others only read."""
+    thread, or in a subshell, whose cells are its thread's own; the other threads only
+    read."""
     if typed is value or not isinstance(value, str | list | tuple):
         return False
-    mutable = isinstance(typed, MutableSequence | MutableMapping | MutableSet)
-    return mutable and threading.current_thread() is threading.main_thread()
+    if not isinstance(typed, variables.MUTABLE):
+        return False
+    return (
+        threading.current_thread() is threading.main_thread() or variables.in_subshell()
+    )
 
 
 def _copy_in(key: str, value: object) -> object:
     """``value``, a mutable one copied into the running subshell's layer first."""
     kept = variables.copied(value)
-    if isinstance(kept, MutableSequence | MutableMapping | MutableSet):
+    if isinstance(kept, variables.MUTABLE):
         variables.write(key, kept)
     return kept
 
@@ -316,7 +317,11 @@ class _Bound(Mapping[str, object]):
                 except Exception:
                     raise KeyError(key) from None
                 if variables.in_subshell():
-                    return _copy_in(key, typed)
+                    kept = variables.copied(typed)
+                    if isinstance(kept, variables.MUTABLE):
+                        namespace = self.session.namespace
+                        variables.keep_copy(key, kept, value, namespace)
+                    return kept
                 if _changed_in_place(typed, value):
                     self.session.retype(key, value, typed)
                 return typed

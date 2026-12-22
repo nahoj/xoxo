@@ -75,7 +75,8 @@ def subshell(backend: Backend) -> Iterator[None]:
     umask = os.umask(0)
     os.umask(umask)
     try:
-        with variables.pushed_subshell(_shell_variables(backend)):
+        shell = _shell_variables(backend)
+        with variables.pushed_subshell(shell, backend.bound_variables):
             yield
     finally:
         backend.dirstack[:] = dirstack
@@ -94,7 +95,9 @@ class Fork:
     def __init__(self, backend: Backend) -> None:
         self._backend = backend
         self._context = contextvars.copy_context()
-        self._layers = variables.forked(_shell_variables(backend))
+        self._layers = variables.forked(
+            _shell_variables(backend), backend.bound_variables
+        )
         self._cwd: str | None = None
         with contextlib.suppress(OSError):  # the directory was removed
             self._cwd = os.getcwd()

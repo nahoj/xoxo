@@ -382,3 +382,39 @@ def test_a_plain_local_of_a_shell_name_warns(
         for line, name in expected
     ]
     assert all(w.category is SyntaxWarning and w.filename == "<t>" for w in caught)
+
+
+# What `f`'s exported `x` becomes where another scope reads it.
+NESTED = [
+    (
+        "def g():\n        print(x)",
+        "O.check(print(O.own('x', lambda: x) if __xoxo_n__ else x))",
+    ),
+    (
+        "def g():\n        print($x)",
+        "O.check(print(O.own_env('x', lambda: x) if __xoxo_n__ else x))",
+    ),
+    (
+        "def g():\n        $ a $x",
+        "O.check(O.run([O.cmd(['a', O.word(O.own_part(('env', 'x'), 'x', lambda: x) "
+        "if __xoxo_n__ else ('var', 'x', x))])]))",
+    ),
+    ("def g():\n        nonlocal x\n        print(x)", "nonlocal x\nO.check(print(x))"),
+]
+
+
+@pytest.mark.parametrize(("body", "expected"), NESTED, ids=[r[0] for r in NESTED])
+def test_a_read_of_an_exported_local_from_another_scope(
+    body: str, expected: str
+) -> None:
+    source = f"def f():\n    local -x x = 1\n    {body}\n    print(x)\n"
+    lowered = dump(SourceFile("<t>", source), "python").replace("__xoxo__", "O")
+    function = ast.parse(lowered).body[0]
+    assert isinstance(function, ast.FunctionDef)
+    (exports,) = function.body
+    assert isinstance(exports, ast.With)
+    *_, nested, own = exports.body
+    assert isinstance(nested, ast.FunctionDef)
+    assert "\n".join(map(ast.unparse, nested.body)) == ast.unparse(ast.parse(expected))
+    assert "own" not in ast.unparse(own)  # the function's own reads are Python's
+    assert "O.export('x', lambda: x)" in lowered

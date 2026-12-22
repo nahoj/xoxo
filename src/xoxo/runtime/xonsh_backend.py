@@ -254,6 +254,7 @@ class XonshBackend:
 
     def __init__(self, namespace: dict[str, Any]) -> None:
         before = set(vars(builtins))
+        self._variables: variables.Variables | None = None
         self._aliases = XoxoAliases(make_default_aliases())
         self._aliases.set_fork(lambda: Fork(self).run)
         keep_foreign_texts()
@@ -459,7 +460,12 @@ class XonshBackend:
                 del XSH.env[name]
 
     def bind_variables(self, session: variables.Variables) -> None:
+        self._variables = session
         bind(XSH.env, session)
+
+    @property
+    def bound_variables(self) -> variables.Variables | None:
+        return self._variables
 
     def override_env(
         self, values: Mapping[str, object]

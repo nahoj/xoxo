@@ -184,6 +184,7 @@ class _Exports(ast.NodeTransformer):
     def _export_call(self, node: ast.expr, name: str) -> ast.stmt:
         """``Ops.export('NAME', lambda: NAME)``, at ``node``."""
         lambda_ = ast.Lambda(_no_arguments(), ast.Name(name, ast.Load()))
+        lambda_.xoxo_cell = True  # type: ignore[attr-defined]  # not a read
         arguments: list[ast.expr] = [ast.Constant(name), lambda_]
         export = ast.Expr(call(abi.EXPORT, arguments, []))
         return ast.copy_location(export, node)

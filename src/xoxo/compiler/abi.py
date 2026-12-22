@@ -41,7 +41,7 @@ HIDES = "hides"  # whether a read of a global is `READ`'s
 READ = "read"  # a global as an export has it
 # In a subshell's body (``subshells``):
 INHERIT = "inherit"  # at its start: its locals that may be inherited variables
-OWN = "own"  # a local of a function around, which the body writes: the layers first
+OWN = "own"  # a local of a function around: in a subshell, the layers first
 OWN_ENV = "own_env"  # the same, read as `$NAME`
 OWN_PART = "own_part"  # the same, in a word
 SEED = "seed"  # before `$NAME += …` of it

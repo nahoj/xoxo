@@ -67,6 +67,7 @@ class FakeBackend:
         stderr: Sequence[bytes] = (),
     ) -> None:
         self.statuses = list(statuses)
+        self.bound_variables: Variables | None = None
         self.stdout = list(stdout)
         self.stderr = list(stderr)
         self.stdin_seen: list[bytes | None] = []
@@ -239,6 +240,7 @@ class FakeBackend:
 
     def bind_variables(self, variables: Variables) -> None:
         """Its `env` is a plain dict: the session's globals are not seen in it."""
+        self.bound_variables = variables
 
     @contextmanager
     def override_env(self, values: Mapping[str, object]) -> Iterator[None]:
