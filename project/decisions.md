@@ -290,10 +290,18 @@ A function's exported local stays a Python local: the thread's stack of layers h
 
 Options: `Env.swap(overlay=…)`, as the design note says: an overlay wins over `NAME=v cmd`, and a write goes under it to the global layer (a `cd` in a subshell would set the outer `$PWD`); values copied to the environment before each command (two stores to keep in step).
 
-## 208. Python statements in a group
+## 208. Python statements in a body
 
-Every statement of a group's or form's body starts in U, also after a `;` that follows Python. A body that holds a Python statement or a `:=` is a nested function placed before the statement that holds the form (inline for a `{ … }` that is a whole statement); one of commands only stays a lambda per list.
+A line of a body (`( … )`, `{ … }`, `$(…)`, etc.) starts in U. After `;` only an explicit `$ ` or `@ ` carries over; Python recognized without `@ ` ends at its `;`. After the colon of a header the block is P, as everywhere.
 
-Options: after `;`, the mode of the statement before, as at the top level (`( x = 2; locale )` would be a Python error); one expression built with `:=` (no `for`, `with` or `try`). Why: lists in a group start in U already, and the design's examples read so.
+Options: carry any mode, as at the top level (`( x = 2; locale )` would be a Python error); carry nothing (`( @ x = f(); a, b = x )` would be an error, though `@ ` reads as extending to the right); a shorter keyword list in a body, so that `$(import a.png)` runs ImageMagick (one more list to learn, for a few names that `$ ` already reaches). Why: a body is mostly commands, and the closest enclosure decides. By: the PO (2026-12-22) for the block after a header and for `@ `; the rest is ours.
 
-The same holds after the colon of a header on a line at the base (`( for p in ps: p.name )` runs a program, unlike at the top level). When the opener's line opens a block, its first statement gives the body's base column: else the first line of the block would be the base.
+A body that holds a Python statement or a `:=` is a nested function placed before the statement that holds the form (inline for a `{ … }` that is a whole statement); one of commands only stays a lambda per list. Option: one expression built with `:=` (no `for`, `with` or `try`).
+
+When the opener's line opens a block, its first statement gives the body's base column: else the first line of the block would be the base.
+
+## 209. `NAME=word` assigns a string
+
+As a U statement, `x=3` is `x = "3"`: the scope of a Python assignment, never exported by itself. By: the PO (2026-12-22).
+
+Options: an error, as before (a Python assignment typed without blanks silently gives a `str`); the shell's variable even in a function, as bash (`$ x=3` and `$ x = 3` would bind two different variables). `x==3` stays an error: bash assigns `=3`.

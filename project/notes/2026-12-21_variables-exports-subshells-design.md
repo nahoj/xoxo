@@ -2,17 +2,20 @@
 
 The PO's design, written up with Opus after discussions from 2026-12-16 to 2026-12-21. It replaces [2026-12-19c](2026-12-19c_variables-and-env-design.md) and settles the name and isolation questions of [2026-12-16](2026-12-16_subshells-and-threads.md) and [2026-12-17](2026-12-17_subshell-fork-experiments.md). The constraints of the OS, Python and Xonsh are in [general_knowledge/2026-12-20](../general_knowledge/2026-12-20_os-python-xonsh-scoping-limits.md). Decision 206 (shared descriptors) comes from the same discussion.
 
-§1–§6 are agreed. §8 lists the defaults Opus chose where the PO had not decided: the PO confirms or changes them before the tasks that depend on them. §7 is the plan the workflow can split into tasks.
+§1–§6 are agreed, and the PO accepted the defaults of §8 on 2026-12-22, with the changes marked there. §7 is the plan, split into tasks in `project/TASKS.md`. Revised on 2026-12-22 from the PO's answers: the words "subshell" and "group", the mode rules of a body (§6), `NAME=word` (§3), inherited names in a subshell (§4), `del` (§3).
+
+Words, as in bash: `( … )` is a **subshell**, `{ … }` a **group**. The **body** is the statements inside either, or inside `$(…)`, `${ … }`, `<(…)`, `![…]`, `$[…]`.
 
 "Shell" means the main shell or a subshell. "Session" means the prompt's namespace, or the namespace of the script run as main.
 
 ## 1. Examples
 
 ```xoxo
-$HOME                      # the environment's HOME
-HOME                       # the same: bare names reach the environment, after builtins
+echo $HOME                 # the environment's HOME
+@ print(HOME)              # the same: bare names reach the environment, after builtins
 x = 1
-$x                         # 1: `x` and `$x` are looked up the same way
+echo $x                    # 1: `x` and `$x` are looked up the same way
+n=1                        # Unix style, without blanks: the string "1"
 export x                   # children now get x=1
 EDITOR = "vim"             # EDITOR was inherited: this is that variable, so children get vim
 PATH = "/bin:/usr/bin"     # a shell variable: command lookup uses it at once
@@ -24,19 +27,20 @@ def f():
     y = "f"                # a plain local: not exported, not seen by g
     g()
 def g():
-    echo $y                # global
+    $ echo $y              # global
 
 def sorted_c():
     local -x LC_ALL = "C"  # an exported local: sort, h and h's children see C until sorted_c returns
-    sort file
+    $ sort file
     h()
 def h():
-    echo $LC_ALL           # C when called from sorted_c
+    $ echo $LC_ALL         # C when called from sorted_c
 
 def fast():
     $MODE = "fast"         # no caller exports MODE: the shell's variable, for the rest of the session
 
 ( cd /tmp; x = 2; LANG = "C"; locale )   # the subshell's own cwd, x and LANG: none outlives it
+( EDITOR = "vim"; git commit )           # EDITOR was inherited: git gets vim, the shell keeps its own
 ```
 
 ## 2. Reading a name
@@ -64,6 +68,10 @@ In a function:
   - if `X` is a local of this function, it becomes an exported local;
   - else, if a caller exports `X`, that caller's variable is assigned: the caller sees the new value;
   - else, it is the current shell's variable, and it outlives the call. In the main shell, that is the session global `X` if there is one, which becomes exported, else the main shell's environment. In a subshell, it is always the subshell's environment.
+- **`del $X`**, as bash's `unset`:
+  - of a caller's export: what is under it shows again, the next caller's or the session's variable, in a subshell too;
+  - of this function's own export: `X` is unset for its callees and their children until the function returns or assigns it again. In a subshell written in the function, only for the rest of that subshell;
+  - in a subshell, of any other variable: unset there, unchanged outside.
 - **`export X`**: exports what `X` names: a local becomes an exported local, a session global is flagged. On another module's global it is an error with the hint `$X = X`: only the session's globals are exported. **`export X = v`** is `$X = v`.
 - A generator or an `async` function cannot export a local (compile error): the value would leak at each `yield` or `await`.
 
@@ -74,7 +82,12 @@ At the top level:
 - **`export X`** flags an existing global. At the session's top level, it also works on a name that is only in the environment. **`export X = v`** is `$X = v`.
 - Inherited variables are exported.
 
-`NAME=value` alone stays an error (`docs/language/reference.md`, Restrictions). `export NAME=word` and `local -x NAME=word`, U style without blanks, are accepted: the keyword makes the meaning clear.
+**`NAME=word`** (no blanks) as a U statement is `NAME = v`, where `v` is the word's text, always a `str`: `n=3` gives `"3"`, `n = 3` gives `3`. It binds as `NAME = v` does in the same place: a global at the top level, a local in a function (`$ n=3`), the body's own name in a subshell. It is not exported, except as said in §4.
+
+- `A=1 B=$A` assigns from left to right. `[[ -n $x ]] || x=default` works: it may be an operand of `&&` and `||`, where it is true.
+- It is not a stage of a pipeline and takes no redirection or `&`: errors, since it would have no effect. So is `x==3`, a comparison typed without blanks.
+- In P, `x=3` is Python's: an `int`.
+- `export NAME=word` and `local -x NAME=word` take the same word.
 
 `@.env[X] = v` is `$X = v`, except that it cannot see the current function's locals. `with @.env.swap(X=v):` exports `X` for the block, as a `local -x` would.
 
@@ -95,6 +108,7 @@ Details of bind-on-write:
 - "Set" means set in the environment table, not a default that Xonsh registers (`TITLE`, `PROMPT`, …).
 - `_` is never bound: bash and zsh put `_` in every command's environment, so `for _ in …` would export it.
 - `del X` on a bound global unsets the variable, environment included.
+- **In a subshell**, the names that the body assigns play the part of the session's globals: one that the subshell inherits as a variable (set in the environment, or exported outside) is that variable, for what the body runs and calls. So git gets `vim` in `( EDITOR = "vim"; git commit )`. Before the assignment, children still get the inherited value.
 
 Xonsh's own code reads `XSH.env` on the calling thread, so the thread's function exports and its shell variables are put there as a swap on that thread (`Env.swap(overlay=…)`), as [general_knowledge/2026-12-20](../general_knowledge/2026-12-20_os-python-xonsh-scoping-limits.md) says.
 
@@ -113,10 +127,18 @@ The compiler knows these names, so it lowers their reads and writes to getters a
 
 A subshell is shell-like isolation in the same process, best effort: Python objects are shared.
 
+How the statements of a body are read:
+
+- Each line of a body is U by default, whatever is around the form. A statement start turns to Python as at the top level: an assignment, a keyword, a call, etc.
+- After `;`, only `$ ` and `@ ` carry over: `( @ x = f(); a, b = x )` is Python up to the `)`, or up to the next `$ `. Python that was recognized without `@ ` ends at its `;`: in `( x = 2; locale )`, `locale` is a command. At the top level it carries over too (`x = 2; locale` is a Python error): a body is stricter.
+- The closest enclosure decides. The block of a `for`, `def`, etc. is P by default, on the header's line too, even when the `for` is in a body: `( for f in g"*.py": $ wc -l @(f) )`. A body inside that block is U again.
+
+What a body does:
+
 - **`( … )`, `$(…)` and `<(…)`** start a shell with a copy of the caller's function exports and shell variables. The body is compiled as one nested function, so its assignments are its own locals (shell and process variables aside, §5). `nonlocal` and `global` still reach outside, on purpose. Exports, shell variables and process variables set inside stay inside, and a `$X = v` that finds no binding creates `X` in the subshell's environment. A mutation such as `xs.append(…)` reaches the caller.
 - **Standalone `( … )` and `$(…)`** run on the calling thread, which keeps job control, signal handlers and objects bound to a thread (`sqlite3`, asyncio). The cwd and the umask are restored when the subshell ends, as today. The environment snapshot of `runtime/subshell.py` goes away, because writes now go to the subshell's own layer.
 - **`{ … }`** runs in the current scope. When it is a statement, its statements are lowered inline. When it is an expression, it becomes a nested function whose assigned names are declared `nonlocal` or `global`.
-- **A pipeline stage or a `&` that runs Python code** (a group or a function alias) runs in its own thread:
+- **A pipeline stage or a `&` that runs Python code** (a subshell, a group or a function alias) runs in its own thread:
   - the thread starts with a copy of the caller's function exports, shell variables and `contextvars` context (`copy_context().run`);
   - on Linux, it calls `os.unshare(os.CLONE_FS)` first, so its `cd` and umask are its own and its children's. Decision 203's race between stages goes away;
   - on other systems, `cd` in such a thread is an error. The backlog item "`cd` in a subshell thread outside Linux" in `../../ws-xoxo/backlog/agent-proposed.md` becomes a comment next to that error;
@@ -140,11 +162,11 @@ The steps in order. Each can be one or more tasks.
    - the thread's stack of export layers;
    - bind-on-write and `del`.
    - Detyping must stay cheap with an export active. Xonsh rebuilds the whole detyped environment whenever its overlay stack isn't empty (14 ms, `runtime/xonsh_backend.py`, `_detyped`). Detype the cached base plus the overrides instead.
-4. **Python statements in groups and captures**, the lowering of §6, which `( x = 2; … )` needs. The backlog item "Python statements inside groups and U forms" becomes this task.
+4. **Python statements in bodies**, the lowering of §6, which `( x = 2; … )` needs. The backlog item "Python statements inside groups and U forms" becomes this task.
 5. **Subshells and threads** (§6): standalone forms without the environment snapshot; stage threads with copied layers, `contextvars`, `CLONE_FS`, the error outside Linux, and `KeyboardInterrupt`.
 6. **Tools**: highlighting and the language server show a bare name with no Python binding in its scope differently ("from the environment, or undefined"). An undefined lowercase name gets a warning; an uppercase one doesn't, since it probably comes from the environment. The warnings may be wrong sometimes.
 7. **Docs**:
-   - `docs/language/reference.md` (keywords; Restrictions keeps `NAME=value`);
+   - `docs/language/reference.md` (keywords; `NAME=word`);
    - `differences_from_bash_and_zsh.md`: `x=3`, `export`, `local`, unbound locals;
    - `differences_from_xonsh.toml` (environment variables; `$x` reads Python names; bare names reach the environment) and its generator;
    - `tour.md`;
@@ -160,17 +182,23 @@ What tests must show: every example of §1, at the prompt and in a script, plus:
 - a stage started inside `sorted_c` sees `LC_ALL=C`;
 - ^C stops a stage's Python loop;
 - an unset `$dir` is not the builtin function;
-- a `local -x` in a generator is a compile error.
+- a `local -x` in a generator is a compile error;
+- `( EDITOR = "vim"; … )` reaches the subshell's children only.
 
-## 8. Defaults to confirm (PO)
+## 8. Defaults (accepted by the PO, 2026-12-22)
 
-Opus chose these where the discussion stopped.
+Opus chose these where the discussion stopped. The PO accepted them, and changed 4.
 
 1. The lists in §5, and that only process variables are written back to `os.environ`.
 2. Builtins come before the environment, so an inherited `print=…` cannot replace `print`. `$x` skips builtins.
 3. `$y` before `y = …` in the same function raises `UnboundLocalError`, as bare `y` does (§2), unlike bash.
-4. `NAME=value` alone stays an error. `export NAME=word` and `local -x NAME=word` are accepted (§3).
+4. `export NAME=word` and `local -x NAME=word` are accepted (§3). Changed by the PO: `NAME=word` alone works in U and assigns a `str`; it was to stay an error.
 5. `local` without `-x` isn't part of the design: an assignment already makes a local.
 6. Standalone `( … )` and `$(…)` run on the calling thread, and only stages and `&` get a thread (§6).
 7. Inside a subshell, `export X` of an outer global puts its current value in the subshell's environment, and doesn't flag the outer global.
 8. `source` is unchanged. 19c's "runs in the caller's scope" is dropped for now.
+
+The PO also answered two questions met while building T50–T55:
+
+- An inherited name assigned in a subshell is exported there (§4).
+- The error for a variable without a text form keeps its one hint, `@(X)`; it does not suggest `del $X`.
