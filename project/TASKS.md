@@ -6,7 +6,7 @@ Citations: `../docs/technical/architecture.md` is cited by its heading ("ARCHITE
 
 ## State
 
-
+T50–T55 closed (`git show e088d1f:project/TASKS.md`: their texts and the review's fixes R1–R4).
 
 ## Conventions for implementers
 
@@ -31,10 +31,9 @@ Citations: `../docs/technical/architecture.md` is cited by its heading ("ARCHITE
 
 Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-subshells-design.md) ("§N" below is a section of it). Read it before any of these tasks: a task says how and where, the design says what. Where a task departs from it, the task says "Departs".
 
-**Order and prerequisites.** §8 lists defaults that the PO confirms or changes *before the tasks that depend on them* (the design's header). Those tasks say **Waits for §8.N**: do not start one until STATUS.md or this file records the answer. The others can start now.
+**Order and prerequisites.** §8 lists defaults that the PO confirms or changes *before the tasks that depend on them* (the design's header). Those tasks say **Waits for §8.N**: do not start one until STATUS.md or this file records the answer.
 
-- Start now: T50 → nothing; T51 → nothing; T52 → T50, T51; T53 → nothing; T54 → T53; T55 → nothing (before or after T61, not at the same time).
-- Wait for the PO: T56 → T50, T51 (§8.2, §8.3); T57 → T54, T56 (§8.1); T58 → T52, T56; T59 → T58 (§8.4, §8.5); T60 → T54, T57, T58 (§8.6, §8.7); T61 → T60 (§8.6); T62 → T56, T57, T59; T63 → all.
+- Wait for the PO: T56 → §8.2, §8.3; T57 → T56 (§8.1); T58 → T56; T59 → T58 (§8.4, §8.5); T60 → T57, T58 (§8.6, §8.7); T61 → T60 (§8.6); T62 → T56, T57, T59; T63 → all.
 - §8.8 (`source` unchanged) is no work: a file run by `source` runs in the session's namespace, as today.
 
 **Facts that hold for all of them** (checked on 2026-12-21, Python 3.13 and 3.14, `xonsh==0.25.0`):
@@ -43,130 +42,6 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
 - The design's examples are expressions: at a statement start, `HOME` and `$x` alone are commands. Rows use `@ print(HOME)`, `echo $x`.
 - After `;` a statement keeps the mode of the one before it (`LANG = "C"; locale` is a Python error at the top level). Inside a group it does not (T53).
 - Each task updates the paragraph of `docs/language/reference.md` that it changes; the other pages are T63's.
-
-### [x] T50 Scope analysis of the lowered tree
-
-- **Concern**: every later step asks "is `x` a local here, an enclosing function's, or a global?". Python's `symtable` reads source text only, and the lowered tree has no source.
-- **Do**: a new module `compiler/scopes.py`, standard library only, no change to what is generated.
-  - `analyse(tree: ast.Module) -> Scopes`. `Scopes.kind(scope, name)` is `"local"`, `"free"` (an enclosing function's) or `"global"`; `Scopes.scope_of(node)` is the scope a node is evaluated in. A scope is a module, function, lambda, comprehension or class, with its parent.
-  - Python's rules, all of them: every binding form (assignment, augmented and annotated, `for`, `with`, `except … as`, `import` and its dotted form, `def`, `class`, `:=` in a comprehension, `match` captures, `del`, parameters), `global`/`nonlocal`, class scopes skipped by the functions inside them, a comprehension's first iterable, a decorator, a default and an annotation evaluated in the outer scope, type parameters.
-  - Names of xoxo's own (`__xoxo…`) are ignored.
-- **Tests**: `tests/compiler/test_scopes.py`: a table, one row per rule above; and a property against the truth: for each file of a fixed sample of the standard library (`ast`, `argparse`, `contextlib`, `dataclasses`, `typing`, `asyncio/tasks`, …), `analyse(ast.parse(text))` agrees with `symtable.symtable(text, …)` for every scope and name.
-- **Done**: the table and the comparison pass on 3.13 and 3.14. One session.
-
-### [x] T51 xoxo's variables under Xonsh's environment
-
-- **Concern**: exported locals, a subshell's variables and bound globals must be seen by Xonsh's own code and by children, on the right thread, and Xonsh's own writes (`cd` sets `$PWD`, `source-bash`) must land in the right place. Decision 207 says how. Nothing pushes a layer yet, so no behaviour changes.
-- **Do**:
-  - `runtime/variables.py` (no Xonsh import):
-    - `Layer`: `cells: dict[str, CellType]` and `subshell: bool` (a subshell's own layer, where a write that finds nothing creates the name). A deleted name holds the marker `DELETED`.
-    - `STACK: ContextVar[tuple[Layer, ...]]`, outermost first, default `()`. `pushed(layer)` is the context manager that adds one and removes it, also on an exception.
-    - `find(name) -> CellType | None`: the innermost cell. `write(name, value) -> bool`: assigns that cell, else creates one in the innermost `subshell` layer, else returns False (the caller writes the store). `remove(name) -> bool`: the same for `del` (in a subshell it leaves `DELETED`, so that the outer value does not show through).
-    - `snapshot() -> Layer`: a new `subshell` layer holding a copy of every visible cell (new cells; a mutable container is deep-copied, `subshell._copy` moves here).
-  - `runtime/xonsh_env.py`, beside the patches that are there:
-    - `InternalEnvironDict.maps` is `[thread-local, LIVE, global]`. `LIVE` is a read-only `Mapping` over `STACK` (`DELETED` reads as Xonsh's `DELETE_VAR`). `__setitem__`, `__delitem__` and `pop` go to the thread-local layer when it holds the key, else to `variables.write`/`remove`, else to the global one. The order matters: `NAME=v cmd` is a thread-local swap and must win over an export.
-    - `Env.detype`: the cached copy holds the *global* layer only; the result is that copy plus the detyped `LIVE`, thread-local and overlay values, minus the deleted ones. Only the main thread stores the copy (T17.0f, the docstring of `_detyped`). `xonsh_backend._detyped` then becomes a plain call.
-    - `Env.swap` leaves its keys in the thread-local layer when it exits (0.25.0: `$FOO` stays pinned to the thread after `FOO=x cmd`, and would hide later exports). Wrap it: a key that was not thread-local before is removed after.
-  - `XonshBackend.env_str` reads and detypes one name instead of the whole environment.
-  - `Session.last_result`'s setter writes `$LAST_RETURN_CODE` straight to the global layer (a `Backend` method; `FakeBackend` sets its dict): it must outlive a subshell.
-- **Tests**: `tests/runtime/test_variables.py` over plain layers (find, write, remove, snapshot, nesting, an exception). `tests/backend/test_xonsh_env.py`: an export is read by `XSH.env[…]`, `in`, iteration and a child; `NAME=v cmd` wins over it and nothing stays pinned after; `cd` under a `subshell` layer sets that layer's `$PWD` and not the global one; another thread does not see it, `copy_context().run` does. `test_xonsh_compat.py`: rows that fail when the patched methods change in Xonsh. A `-m perf` row: `detype()` with one export active and the cache warm costs at most 1 ms (14 ms today).
-- **Done**: these pass and the suite is unchanged. One session.
-
-### [x] T52 A session global named like an environment variable is that variable
-
-- **Concern**: §4 bind-on-write, and §3 at the top level. Today `EDITOR = "vim"` then `printenv EDITOR` prints the inherited value.
-- **Do**:
-  - `Variables` in `runtime/variables.py`, one per session (`Session.variables`), over the namespace and the backend's global layer: `flagged: set[str]` and `exported() -> Mapping[str, object]`: the flagged globals, and each global whose name is set in the global layer. "Set" is presence in that layer, never a default Xonsh registers. `_` and dunder names are never in it. (T57 takes the shell and process names out of the namespace; until then they follow this rule.)
-  - `LIVE` (T51) looks in `STACK`, then in `exported()`. Nothing is copied: the namespace stays the one home of the value, so every kind of binding counts (`for`, `import`, `def`, `:=`) with no hook. The candidates are `namespace.keys() & global.keys()`.
-  - A write through the environment (`$X = v`, `@.env[X] = v`, or Xonsh's own) that finds no layer: when the namespace has `X`, it assigns that global and flags it; else the global layer, as today.
-  - `del X` of a session global (T50's kind `"global"`, module code or `global X`) is followed by `__xoxo__.unset('X')`, added by a new pass `compiler/variables.py` over the lowered tree, run by `_compile` after `lower_module` (T56–T60 extend it), which removes the flag and the variable from the global layer. `del $X` removes both, too.
-  - Text of a value, one function `text_of(name, value)` for children and (T56) for words: a name that Xonsh registers or matches by a pattern (`*PATH`, `*DIRS`) goes through Xonsh's converter and detyper; any other name takes `str`, `int`, `float`, `bool` and `os.PathLike` as `str()` does; `None` is not passed to children (as today); anything else is an `ExpansionError`: `$FOO: a list has no text form; a command cannot receive it`, hint `@(FOO)`. `XonshBackend.start` calls it before anything starts. This also changes `$FOO = [1, 2]`, which gives children `[1, 2]` today.
-- **Docs**: reference.md, a section **Variables** (which T56–T59 extend): the top-level rules.
-- **Tests**: a new `tests/cases/variables.xo`, with an inherited variable that the fixture sets:
-  - `EDITOR = "vim"` then `printenv EDITOR` → `vim`; `x = 1` then `printenv x` → status 1; `x = 1`, `$x = 2`, `@ print(x)` and `printenv x` → `2`, `2`;
-  - `for EDITOR in ["a", "b"]: $ printenv EDITOR` → `a`, `b`; `def EDITOR(): pass` then `true` → the error, which names `EDITOR`;
-  - `EDITOR = "vim"`, `del EDITOR`, `printenv EDITOR` → status 1; `for _ in "ab": pass` leaves the child's `_` alone;
-  - a Python module on `sys.path` with `EDITOR = "lib"`: importing it changes nothing for children.
-- **Done**: the rows pass. One session.
-
-### [x] T53 Python statements in groups and forms: scanner and parser
-
-- **Concern**: `( x = 2; echo $x )`, `{ print(1); echo b }` and `$(for i in r: echo @(i))` are errors: a group holds U lists only. (From the backlog; the PO's "regularity" wish, 2026-12-12.) The scanner and the parser here, the meaning in T54.
-- **Rule** (decision 208):
-  - The body of `( … )`, `{ … }`, `$(…)`, `${ … }`, `<(…)`, `![…]` and `$[…]` is a sequence of statements separated by `;` or newlines. Each is classified as a statement at the start of a line is (reference.md, How a statement starts), with U as the default mode **for every one of them**, also after a `;` that follows Python and whatever the mode around the form: `( x = 2; echo a )` runs `echo`. Lists in a group start in U today; this keeps it.
-  - `!(p)` still holds one pipeline, and a string alias U lists.
-  - A command named like a keyword needs `$ ` there, as at the top level: `$($ type ls)`. It is the one change for texts that run today.
-  - Lines: the column of the body's first statement on a line of its own is the body's base. A line at the base is a new statement (default U). A deeper line is in the block of a header above it (default P, as an indented line is). A line left of the base, other than the closer, is an error: "this line is left of the first line of the group".
-
-        ( for f in g"*.py": echo @(f); echo done )   # both `echo` are in the loop, as at the top level
-        {
-            for f in g"*.py":
-                print(f)
-            echo done                                # at the base: a command
-        } > log
-
-- **Do**:
-  - `syntax/tokens.py`: a frame kind `BODY` (a subclass of `Frame` with `base: int | None` and the opener), pushed by each opener above in place of the delimited `UListFrame`. It emits the same `STMT_U`, `STMT_P`, `SEMI`, `NEWLINE`, `INDENT` tokens as the module frame, and its closer ends it. `scan_module.py` serves both frames: move there what they share; do not copy it.
-  - A P statement in a body ends at the closer when its own brackets are closed: `scan_p._close` pops to the frame below, as it does for a stage inside `$(…)`. `![…]` ends at `]`, `{ … }` and `${ … }` at `}`.
-  - `|-e` flags, `((…))` as arithmetic, comments and an empty body keep their rules and messages.
-  - `syntax/nesting.py`: `plan` runs on each body's tokens too, columns counted in the source. `ScanCache` checkpoints stay between top-level statements, so a body is always scanned whole.
-  - `syntax/nodes.py`: `Body(span, lists, region)`. When every statement is a U list, `lists` is today's `tuple[UList, …]` and `region` is None; else `region` is a `PRegion` of kind `"module"`. `regions_in` sees it.
-  - `compiler/lower_u.py`: a body with a `region` is "Python statements in a group: not implemented yet" until T54.
-  - The other readers of `UListFrame.opener`: `status.py` (a REPL input goes on inside a body's block), `highlight.py`, `completion/analyze*.py` (a statement start inside a body completes as one at the top level), `sexpr.py`, `repl/keys.py` (auto-pairing and indentation).
-- **Tests**: `tests/syntax/test_scanner_modes.py` and `test_parser.py`: each opener with an assignment, a call, a one-line `for`, a multi-line block, `;` after Python, a comment, a nested body, the wrong-column error. Existing lowering cases stay as they are, byte for byte. Rule-1, statement-start and scan-cache properties with seeds 1–6; `-m perf` (F1, F8).
-- **Done**: these pass; `xoxo --dump ast -c '( x = 2; echo a )'` shows an assignment and a list. The largest task here: one long session. If the frame change does not fit, stop and report.
-
-### [x] T54 Python statements in groups and forms: meaning
-
-- **Concern**: §6, the body as a nested function, or inline. Follows T53; decision 208.
-- **Rule**:
-  - **Subshell forms** `( … )`, `$(…)`, `<(…)`, and any group that is a pipeline stage: the body is a nested function, so what it assigns is its own. `nonlocal` and `global` reach outside. `x = 1; ( x = x + 1 )` is an `UnboundLocalError`, as in a Python function.
-  - **Current-scope forms** `{ … }`, `${ … }`, `![…]`, `$[…]`: names assigned belong to the scope around. A `{ … }` that is a whole statement (no `!`, `|`, `&&`, `|>`) is lowered inline, so `return`, `yield`, `break` work in it. Anywhere else the body is a nested function whose assigned names are declared `nonlocal` (in a function) or `global` (at the top level).
-  - Value and status: a body that ends in a list has that list's value, as today. One that ends in Python has the value `<returncode=0>`, which is also `$?`: `$(for i in "ab": echo @(i))` is `"a\nb"`.
-  - Checks: the lists at the body's own level follow today's rule. A command inside a compound statement of the body is always checked, as in a function: `(for i in "a": false) || echo x` raises. (bash runs `echo x`; without the check the failure would be silent.)
-  - `return` in a nested body: "`return` cannot leave a group", hint `exit N` for a subshell form, none otherwise. `await` and `yield` stay errors there (decision 26); `:=` becomes legal.
-- **Do**:
-  - Lowering of a body with a `region`, or with `:=` in a list: `lower_u._thunks` returns one `ast.Lambda` whose attribute `xoxo_body` holds the statements and `xoxo_scope` is `"subshell"` or `"block"`. A body of lists only keeps its lambdas and today's golden cases.
-  - A new pass `compiler/bodies.py`, called at the end of `lower_module` when any such lambda exists: the statements become `def __xoxo_b{n}__(…)` placed just before the statement that holds the form (inside its suite; an `elif` is an `if` in an `orelse`, so it needs nothing special), and the lambda becomes the function's name. Names bound by the comprehensions and lambdas *between* the statement and the form (`[$(…) for i in xs]`, `it`) are not visible from there: those that the body reads are its parameters, and the lambda stays, `lambda: __xoxo_b0__(i)`. Assigning one of them in a `"block"` body is an error.
-  - A `nonlocal` name that the enclosing function never binds elsewhere needs a binding for Python: `if False: NAME = None` at the start of that function. A `"block"` body that assigns directly in a class body is an error "not implemented yet".
-  - The function's last statement: a list is `return <list>`; after Python, `return __xoxo__.reset()`, where `Ops.reset` now returns the `Result` it sets.
-  - The inline `{ … }` with redirections: `with __xoxo__.redirected([…]):` (new in `abi.py`, `Ops` and `semantics`: what `_group` does with redirections, as a context manager).
-  - `interpreter/errors.py`: a frame of `__xoxo_b{n}__` is shown as a lambda of a group is today.
-  - `compiler/file_shadow.py` and `completion/shadow.py`: a body's region is Python text at its place.
-- **Docs**: reference.md: Grammar (`group`, the forms), Where things end, Subshells ("Python state is not isolated" becomes the rule above), Evaluation details. Rewrite decision 26 (`await` and `yield` only). `differences_from_xonsh.toml`, the "subshell group" row, then `tools/gen_docs.py`.
-- **Tests**: a new `tests/cases/groups.xo`, with lowering and run rows: `( x = 2; echo @(x) )` then `@ print(x)` → `2` and the outer value; `{ x = 2; echo a }` keeps `x`; `{ x = 2; echo a } > f`; `{ x = 2; true } && echo @(x)` at the top level and in a function; `${ n = 3; echo a }`; `y = $(for i in [1, 2]: echo @(i))` → `1\n2`; `[$(n = i; echo @(n)) for i in range(2)]`; an `elif` and a `while` condition that hold a body; `(for i in "a": false) || echo x` raises; `return`, `yield` in both kinds; `( nonlocal x; x = 2; true )` in a function; `( x = 1; echo @(x) ) | cat`; `( cd /; x = 1 ); pwd`. Positions: an error on the second line of a body has its caret there.
-- **Done**: the rows pass; the backlog's three examples run. One session.
-
-### [x] T55 ^C stops the Python code of a stage
-
-- **Concern**: §6, last point. On ^C, xoxo ends the *commands* that a stage's thread started (`xonsh_jobtable.ThreadProcs`); a stage in a Python loop goes on. Independent of the other tasks.
-- **Do**: in `runtime/xonsh_jobtable.py`, `ThreadProcs` also records the thread of each stage or function alias that xoxo runs (`XoxoAliases._Guarded` registers `threading.get_ident()` on entry and removes it in its `finally`, under the lock). `interrupt(since)` also raises `KeyboardInterrupt` in the threads registered after `since`, with `ctypes.pythonapi.PyThreadState_SetAsyncExc(c_ulong(ident), py_object(KeyboardInterrupt))`, still under the lock so that a thread that has ended is not hit. `_Guarded` catches it: status 130, nothing printed.
-  - Today `interrupt` runs only when the pipeline's last *process* died of SIGINT. When the last stage is itself a thread (`cat f | { while True: pass }`), Xonsh's `ProcProxyThread._signal_int` takes the signal: call `interrupt` from there too (a wrapper, with a compat row).
-  - A background job (`f &`) is never interrupted: it is not in the foreground pipeline's `since`.
-  - It takes effect at the next bytecode, not inside a blocking read or `time.sleep`: say so in the docstring and in reference.md, Subshells.
-- **Tests**: `tests/e2e/test_pty.py`, beside `test_ctrl_c_ends_the_commands_a_thread_stage_started`: with `def spin(): …` looping in the rc and used as a function alias, `spin | cat` and `echo a | spin`: ^C gives the prompt back within 2 s and the thread has ended (the next command prints `threading.active_count()`); a `spin &` started before goes on. Until T54 a group cannot hold the loop: add the `{ … } | cat` row in the later of the two tasks.
-- **Done**: the rows pass 20 times in a loop under load (Conventions, Flaky tests). One session.
-
-### Review fixes (T50–T55)
-
-- [x] R1 ^C works after a pipeline with a stage in a thread
-  - What: after `f | cat` (`f` a function alias or a group), even one that ended normally, or `f &`, ^C no longer stops Python code on the main thread: `spin` alone then hangs the shell for good. xonsh's `ProcProxyThread.__init__` installs its SIGINT handler, and only `wait()`, called for the last stage alone, puts the old one back. (There before T55, but it is T55's concern.)
-  - Where: `XonshBackend._start`: on the main thread, read the handler before `run_subproc` and put it back in the `finally`, for a background start too. Checked by hand on a copy: it works.
-  - Also: when the last stage is a thread (`seq 2 | spin`), ^C leaves the next prompt on the line of the `^C`. Print the newline that `spin | cat` gets, at the prompt only.
-  - Proof: a case row: `signal.getsignal(SIGINT)` is the same after `g | cat`, `seq 2 | g`, `g | g`, `g &`. Rows in `test_pty.py`: `echo a | g` then `spin`, ^C; `spin | cat`, ^C, then `spin`, ^C; `tick &` then `spin`, ^C: the prompt is back each time; `echo a | spin`, ^C: the prompt starts a line. The ^C rows 20 times under load.
-- [x] R2 `sys.stdin` of a stage is the pipe
-  - What: `seq 3 | { import sys; for l in sys.stdin: print(l) }` prints nothing in a script and reads the *terminal* at the prompt; `input()` too. A group has no `stdin` parameter, so its Python code cannot read the pipe at all. (`( … ) < file` alone works.)
-  - Where: `runtime/xonsh_aliases.py`: a dispatcher for `sys.stdin` by thread, as xonsh has for stdout and stderr, registered by `_Guarded` for the stage's stdin when it has one, and by `_point` for fd 0 (`streams.py` calls it for 1 and 2 only), so that a group redirected inside a stage follows. The main thread and threads that are not a stage see the process's own stream: same `fileno()`, `isatty()`, `buffer`. A command started after a partial Python read gets what Python's buffer did not take, as with any program. `_caller`'s special case for fd 0 goes if the dispatcher covers it.
-  - Docs: reference.md, Function aliases ("its Python code reads the process's `sys.stdin`") and Subshells; decision 176; the "function aliases" row of `differences_from_xonsh.toml` if it says so.
-  - Proof: rows in `groups.xo`: the example above, `input()`, `( … )` as well as `{ … }`, two Python stages in a row, `seq 3 | { { for l in sys.stdin: … } < f; }`, a function alias that reads `sys.stdin`; `seq 3 | { x = 1; cat }` unchanged. At the prompt by hand: the example, then a command that reads the terminal.
-- [x] R3 A variable without a text says so in a word, with a hint that helps
-  - What: `$FOO = [1, 2]` then `echo $FOO` says "`$FOO` is not set", which is false. And `def EDITOR(): …` then `true` hints `@(EDITOR)`, which has nothing to do with `true`.
-  - Where: `detyped_value` (`runtime/xonsh_env.py`) raises `text_of`'s error; `interpreter/sources.py` `env_str` makes it None for completion, and the other callers of `env_str` are checked. In a word the hint stays `@(FOO)`, or `@($FOO)` when the session has no global `FOO` (`@(FOO)` is a `NameError` there). From `check_texts` it is: `del $FOO`, or another name for the value.
-  - Proof: rows in `variables.xo`: `echo $FOO`, `echo "${FOO:-d}"`, the hint in both cases and when a command starts, each hint tried; a completion row where such a variable is in the word.
-- [x] R4 The hints for bash forms work inside a body
-  - What: `( type ls )`, `$(type -p ls)`, `( for f in a b; do echo $f; done )`, `( if true; then echo a; fi )`, `( while true; do …; done )` say only "invalid syntax" (before T53: "command not found", with a hint for `type`). At the top level each has its message and hint.
-  - Where: `compiler/bash_forms.py`: `_starts` also gives the statement starts inside the bodies that are open at the error, and what a recogniser reads ends at the body's closer (the error of `( type ls )` is at the `)`). For `type`, no other change of words.
-  - Proof: rows in `test_bash_forms.py`: each form above in `( … )`, `{ … }` and `$(…)`, on one line and on lines of its own; a Python error in a body that is no bash form keeps its message.
 
 ### [ ] T56 `$x` and `x` are looked up the same way
 
