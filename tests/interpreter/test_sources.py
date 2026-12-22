@@ -1,5 +1,6 @@
 """``SessionSources`` over a fake backend and over xonsh."""
 
+import builtins
 import os
 import shutil
 import subprocess
@@ -172,6 +173,15 @@ def test_env_str_reads_what_word_expansion_reads(
         session.namespace["__xoxo__"] = session.ops
         run_source(session, SourceFile("<test>", script), interactive=False)
         assert SessionSources(session).env_str(name) == expected
+
+
+def test_pythons_exit_and_quit_are_no_builtins_of_the_runtime(
+    xonsh_session: XonshBackend,
+) -> None:
+    sources = SessionSources(Session(xonsh_session, {}))
+    assert {"exit", "quit"} & sources.runtime_builtins() == set()
+    assert callable(builtins.__dict__["exit"])
+    assert callable(builtins.__dict__["quit"])
 
 
 @pytest.mark.parametrize("shell", ["bash", "zsh"])

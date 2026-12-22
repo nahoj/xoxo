@@ -14,7 +14,7 @@ import sys
 import threading
 from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from contextlib import AbstractContextManager
-from typing import Any, Literal, TextIO
+from typing import Any, Literal, NoReturn, TextIO
 
 from xonsh.aliases import FuncAlias, make_default_aliases
 from xonsh.built_ins import XSH
@@ -251,6 +251,12 @@ def _redirect(redirect: Redirect) -> tuple[str, ...]:
     return (_REDIRECTS[(redirect.fd, redirect.mode)], str(redirect.target))
 
 
+def _python_exit(code: object = None) -> NoReturn:
+    """Python's `exit(code)` and `quit(code)`: raise ``SystemExit(code)``. Not
+    Python's own objects, which also close ``sys.stdin``, the shell's."""
+    raise SystemExit(code)
+
+
 class XonshBackend:
     """``Backend`` implemented with xonsh. Load it once per process."""
 
@@ -271,9 +277,12 @@ class XonshBackend:
         for name in ("execx", "evalx", "compilex"):
             if hasattr(builtins, name):
                 delattr(builtins, name)
+        # xonsh deletes Python's two, which its unload puts back.
+        builtins.exit = builtins.quit = _python_exit  # type: ignore[assignment]
         # What xonsh links into `builtins` for its own shell: usable, not offered by
         # completion. `aliases` is the way to define an alias.
-        self._builtins = frozenset(set(vars(builtins)) - before - {"aliases"})
+        python_names = {"aliases", "exit", "quit"}
+        self._builtins = frozenset(set(vars(builtins)) - before - python_names)
         # These two change what a "hiddenobject" pipeline does.
         XSH.env["XONSH_SUBPROC_CMD_RAISE_ERROR"] = False
         XSH.env["XONSH_CAPTURE_ALWAYS"] = False

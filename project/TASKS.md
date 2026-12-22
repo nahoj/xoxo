@@ -131,7 +131,7 @@ For all: a user-visible change is written in the doc named by the task, in the s
 - **Docs**: `docs/builtin_unix_commands.md`, `help`: one example, `help ls | grep sort`.
 - **Done**: the rows pass; by hand in the REPL, `help ls` alone still opens `man`, and `help ls | head -3` shows three lines and gives the prompt back.
 
-### [ ] T70.7 `exit(3)` and `quit()` in Python
+### [x] T70.7 `exit(3)` and `quit()` in Python
 
 - **Concern**: `@ exit(3)`, `exit(3)` and an `exit(3)` in a `def` are a `NameError`, where Python and the language server have the name. Xonsh deletes `builtins.exit` and `builtins.quit` when it starts.
 - **Do** (tried): in `XonshBackend.__init__`, once Xonsh is loaded and before `self._builtins` is computed, set `builtins.exit` and `builtins.quit` to a function of xoxo, `(code: object = None)`, that raises `SystemExit(code)`. In `builtins` and not in the session's copy, so that completion, highlighting and imported modules see it too. Not Python's own object, which also closes `sys.stdin`, the shell's: say so in the docstring.

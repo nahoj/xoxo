@@ -393,3 +393,19 @@ echo =nosuch
 
 echo '=nosuch'
 #> =nosuch
+
+@ exit(3)
+#? 3
+
+exit(4)
+#? 4
+
+def f():
+    exit(6)
+f()
+#? 6
+
+false || @ quit()
+
+( exit(5) )
+#? 5
