@@ -1,0 +1,49 @@
+tests/cases/design_variables.xo
+  s_c00d7fd8de6c11::t_bc7b3fc7149d41 1-102
+docs/config.md
+  s_c00d7fd8de6c11::t_6452e0abb45c43 93-96
+docs/language/differences_from_bash_and_zsh.md
+  s_c00d7fd8de6c11::t_644a9aa55b7a16 3,48-49,51-65,111-116,144-145
+docs/language/differences_from_xonsh.g.html
+  s_c00d7fd8de6c11::t_ef97fd7ea3ed57 73
+docs/language/differences_from_xonsh.g.md
+  s_c00d7fd8de6c11::t_fd230847859724 30-31,140-141
+docs/language/differences_from_xonsh.toml
+  s_c00d7fd8de6c11::t_f1260b45d328fd 679-716
+docs/language/reference.md
+  s_c00d7fd8de6c11::t_e95f3addaa3a90 488,749,756-757,780,785,790
+docs/language/tour.md
+  s_c00d7fd8de6c11::t_deb86ff5c38129 86,88-101,109-118,259,265-266
+docs/language/words.md
+  s_c00d7fd8de6c11::t_c74573b86c9ce5 9
+docs/technical/architecture.md
+  s_c00d7fd8de6c11::t_70a4400b1ff95d 80-82,113-114,116
+docs/technical/glossary.md
+  s_c00d7fd8de6c11::t_cb4fee2a90ec86 35-43
+project/STATUS.md
+  s_c00d7fd8de6c11::t_98a3118f43d928 3
+project/TASKS.md
+  s_c00d7fd8de6c11::t_27b9bf6fb4f5cf 208
+project/decisions.md
+  s_c00d7fd8de6c11::t_3eb814a3fe9e8c 289
+src/xoxo/data/rc.xo
+  s_c00d7fd8de6c11::t_a1dff27d2d5281 115
+tests/e2e/test_repl.py
+  s_c00d7fd8de6c11::t_95ffa73adf4dab 3,5,10,17,19,1036-1097
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ef411d7b033e4a96cede6c70c0720695818eb281",
+  "prompts": {},
+  "sessions": {
+    "s_c00d7fd8de6c11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "45097a50-6ae9-4941-80d1-4ca581a91b26",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
