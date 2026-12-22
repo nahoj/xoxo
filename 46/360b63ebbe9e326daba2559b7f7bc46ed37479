@@ -1,0 +1,14 @@
+project/STATUS.md
+  h_37cf0ca79efab3 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "46360b63ebbe9e326daba2559b7f7bc46ed37479",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
