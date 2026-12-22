@@ -33,7 +33,7 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
 
 **Order**: T64, T65, T56, T57, T66, T58, T59, T60, T61, T62, T63, as they stand below. Each needs those before it. Nothing waits for the PO: they accepted §8 on 2026-12-22, with the change that T66 builds.
 
-§8.8 (`source` unchanged) is no work: a file run by `source` runs in the session's namespace, as today.
+§8.8 (`source` unchanged) is no work: a file run by `source` runs in the session's namespace, as today. T69 changes this in a subshell.
 
 **Facts that hold for all of them** (checked on 2026-12-21, Python 3.13 and 3.14, `xonsh==0.25.0`):
 
@@ -214,6 +214,33 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
   - reference.md: read the **Variables** section as a whole.
   - architecture.md: threads, State owners and the rules of `XSH.env`, against the code as built.
 - **Done**: the full suite on 3.14 and 3.13, `-m perf`, `tests/test_docs.py`; decisions 207–209 say what was built. One session.
+
+T67–T69 were added by the PO during the run of 2026-12-22 and are part of it. The PO's aim: a subshell behaves as bash's, only cheaper, and the user need not know that nothing forks. Accepted as they are: a `global` or `nonlocal` written in Python reaches outside, and so does a change in place of an object that is no environment variable; `cd` as built. They need a design first (write the three at once).
+
+**They change what earlier tasks here built.** Where they differ, T67–T69 win, over the earlier task texts, the design and the docs as they stand:
+- Design §6, "a mutation such as `xs.append(…)` reaches the caller": no longer for an exported variable (T67, over what T60 and T61 built).
+- Aliases: T60 and T61 left one table for all shells (T68).
+- Design §8.8, "`source` is unchanged": no longer in a subshell, stage or job (T69).
+
+For the reviewer: judge T56–T66 as amended by these three; what they replace is not a finding. Each of T67–T69 also updates the design, the reference and the decisions that say otherwise.
+
+### [ ] T67 A subshell's own copy of every exported list
+
+- **Concern**: a change in place through some accesses reaches the caller. Tried on 415cd75 with `X.append(…)` and `$X.append(…)` in `( … )`: an exported global (`export XPATH`, or a global named like an inherited variable) is changed by `XPATH.append`, not by `$XPATH.append`; a caller's `local -x ZPATH` is changed by both, in its own function and in a called one. A stage `{ @ XPATH.append("/d") } | cat` changes it too.
+- **Do**: whatever names an exported variable in a subshell, a stage or a job (bare name or `$`, global, closure or export of a caller) gives the subshell's copy. Copying when the subshell starts is fine (Python has no copy-on-write).
+- **Done**: a row for each case above, and for a nested subshell.
+
+### [ ] T68 Aliases of a subshell
+
+- **Concern**: `( alias x='echo hi' ); x` prints `hi`. bash and zsh keep `alias` and `unalias` inside `( … )`.
+- **Do**: each shell has its own alias table: a subshell, stage or job starts with a copy, so `alias` and `unalias` work inside and are gone at its end. The copy is cheap (2 µs for 37 aliases). Only if this turns out costly to build: `alias NAME=…` and `unalias` fail there with a clear message, and listing still works.
+- **Done**: rows for `( … )`, `$(…)`, a stage, a job and a nested subshell; `alias | cat` lists.
+
+### [ ] T69 `source` in a subshell stays inside
+
+- **Concern**: after `y = "outer"`, `( source inc.xo )` with `y = "sourced"` in the file leaves `y` as `sourced`. In bash nothing gets out.
+- **Do**: what a sourced `.xo` file binds, defines or sets in a subshell, stage or job is gone at its end; the rest of the body sees it. Check `source-bash` and `source-zsh` for the same, aliases included.
+- **Done**: rows for a variable, a function, an export and an alias of a sourced file; `source` outside a subshell as before.
 
 
 ## Wish list
