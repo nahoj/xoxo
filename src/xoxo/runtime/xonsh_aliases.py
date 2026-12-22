@@ -34,6 +34,7 @@ from xoxo.runtime.aliases import (
     word_alias,
 )
 from xoxo.runtime.types import CommandError
+from xoxo.runtime.xonsh_jobtable import THREAD_PROCS
 
 __all__ = [
     "ForeignWords",
@@ -53,6 +54,9 @@ MAIN_THREAD_BUILTINS = frozenset(
         "source-bash", "source-zsh", "source-sh", "source-foreign",
     }
 )  # fmt: skip
+
+# Status of a stage that ^C ended, as of a command (128 + SIGINT).
+_INTERRUPTED = 130
 
 CompileHook = Callable[[str, str], TextAlias]
 ReportHook = Callable[[BaseException, TextIO], None]
@@ -202,13 +206,16 @@ def _point(fd: int, n: int) -> Callable[[], None]:
 
 
 class _Guarded(FuncAlias):  # type: ignore[misc]
-    """A user's function alias as xonsh's thread runs it: an exception is reported
-    on the stage's stderr in xoxo's words (``report``), not by xonsh's `Exception in
-    thread {…}` line, and is the status 1 (a ``CommandError``'s own status)."""
+    """A user's function alias, or a group stage, as xonsh's thread runs it: an
+    exception is reported on the stage's stderr in xoxo's words (``report``), not by
+    xonsh's `Exception in thread {…}` line, and is the status 1 (a ``CommandError``'s
+    own status). ^C ends it silently with status 130 (``ThreadProcs``)."""
 
     def __init__(self, alias: FuncAlias, report: "ReportHook") -> None:
         super().__init__(alias.name, alias.func)
         self._report = report
+        # Made for each pipeline, by the thread that starts it, before the stage's own.
+        self._order = THREAD_PROCS.order()
 
     # The parameters are xonsh's own (it passes the ones the signature names).
     def __call__(
@@ -229,22 +236,31 @@ class _Guarded(FuncAlias):  # type: ignore[misc]
         token = RUNNING.set(RUNNING.get() | {self.name})
         fds = _stage_fds(stdin, stdout, stderr)
         threaded = THREADED.set(Threaded(self.name, fds, _point))
+        order = 0 if getattr(spec, "background", False) else self._order
         try:
-            return super().__call__(
-                args,
-                stdin,
-                stdout,
-                stderr,
-                spec,
-                stack,
-                decorators,
-                alias_name,
-                called_alias_name,
-                env,
-            )
-        except Exception as exc:
-            self._report(exc, stderr or sys.stderr)
-            return exc.result.returncode if isinstance(exc, CommandError) else 1
+            with THREAD_PROCS.interruptible(order):
+                try:
+                    return super().__call__(
+                        args,
+                        stdin,
+                        stdout,
+                        stderr,
+                        spec,
+                        stack,
+                        decorators,
+                        alias_name,
+                        called_alias_name,
+                        env,
+                    )
+                except Exception as exc:
+                    self._report(exc, stderr or sys.stderr)
+                    if isinstance(exc, CommandError):
+                        return exc.result.returncode
+                    return 1
+        except KeyboardInterrupt:
+            if threading.current_thread() is threading.main_thread():
+                raise
+            return _INTERRUPTED
         finally:
             THREADED.reset(threaded)
             RUNNING.reset(token)

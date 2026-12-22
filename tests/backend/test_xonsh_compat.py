@@ -413,6 +413,27 @@ def test_a_pipeline_goes_through_the_waitpid_wrapper(
     assert calls
 
 
+def test_what_xoxo_wraps_to_reach_the_stages_on_ctrl_c(
+    xonsh_session: XonshBackend,
+) -> None:
+    """T55 (``xonsh_jobtable.ThreadProcs``): the SIGINT handler of a stage's thread is
+    the method ``_signal_int``, taken when the thread is made; the loop that waits for
+    a pipeline calls ``_prev_procs_done`` at each turn; the pipeline has the group it
+    gave the terminal to, and calls ``_close_prev_procs`` on itself."""
+    from xonsh.procs.pipelines import CommandPipeline
+    from xonsh.procs.proxies import ProcProxyThread
+
+    made = inspect.getsource(ProcProxyThread.__init__)
+    assert "signal.signal(signal.SIGINT, self._signal_int)" in made
+    assert "self._prev_procs_done()" in inspect.getsource(CommandPipeline.iterraw)
+    assert "self.term_pgid = pipeline_group" in inspect.getsource(
+        CommandPipeline.__init__
+    )
+    assert "self._close_prev_procs()" in inspect.getsource(CommandPipeline)
+    assert ProcProxyThread._signal_int.__wrapped__  # type: ignore[attr-defined]
+    assert CommandPipeline._prev_procs_done.__wrapped__  # type: ignore[attr-defined]
+
+
 # --- the alias table  (T21.3) ----------------------------------------
 
 

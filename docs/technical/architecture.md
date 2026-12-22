@@ -85,7 +85,7 @@ Rules for state shared between threads:
 - jedi swaps `sys.path` while it looks a module up: a narrow race with user code running at the same time (warm-up, a timed-out job).
 - A user thread that prints during `$(…)` writes into the capture: the destination is process-wide (Risks, 1).
 
-Signals: SIGINT is at its default action until the session exists (a lost ^C before that would leave a script running); SIGTERM and SIGHUP close the session (temp directory) and re-raise with the default handler, SIGHUP at the REPL after hanging up Xonsh's jobs; SIGINT, SIGTSTP, SIGTTIN and SIGTTOU stay Xonsh's (`interpreter.startup.install_exit_signals`).
+Signals: SIGINT is at its default action until the session exists (a lost ^C before that would leave a script running); SIGTERM and SIGHUP close the session (temp directory) and re-raise with the default handler, SIGHUP at the REPL after hanging up Xonsh's jobs; SIGINT, SIGTSTP, SIGTTIN and SIGTTOU stay Xonsh's (`interpreter.startup.install_exit_signals`). A ^C also raises `KeyboardInterrupt` in the stages' threads, between any two bytecodes (`xonsh_jobtable.ThreadProcs`): what runs there releases what it holds with `with` or `finally`.
 
 ## Invariants across modules
 

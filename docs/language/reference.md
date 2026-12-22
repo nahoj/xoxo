@@ -444,6 +444,8 @@ make 2>&1 | { head -3; tail -3; }    # the first and last lines
 { echo header; ls; } | less          # both are paged
 ```
 
+^C ends the stages of the foreground pipeline, a function alias's too: their commands get `SIGINT`, and their Python code a `KeyboardInterrupt` (the status is 130, nothing is printed). The exception takes effect at the next Python instruction, not inside a blocking read or `time.sleep`, which end first. A job (`&`, `!(…)`) is not interrupted.
+
 A group `{ L }` outside a pipeline runs `L` in the **current context**, as bash's `{ L; }`: a `cd` or an assignment inside stays, and `exit` leaves the shell. It takes redirections like `( L )`: `{ make; make test; } > log`. `{` opens it only as a whole word at command position, followed by whitespace; it ends at the `}` that matches it, so the `;` before it is optional and the `}` may touch the last word (`{ a; b }`, `{ a; b; }`, `{ a; b}`). A `{` or `}` of a word inside is matched like any other (`{ echo {x} }`); escape or quote one that is alone (`{ echo \} }`). As with `( L )`, a statement that starts with `{` where the default mode is P (a block) is Python, a dict or set display: write `$ { … }` there.
 
 `${ L }` captures like `$(L)` but in the current context, as ksh93's and bash 5.3's `${ cmd; }`. It is told apart from `${NAME}` by the whitespace after `{`. It ends at the `}` that matches it, and the word around it goes on: `"${ pwd; }/x"`, `${ pwd}/x`, `${ ls }.splitlines()`. It takes no capture flags.

@@ -1,19 +1,26 @@
-"""What xoxo reads and changes in xonsh's job table.
+"""What xoxo reads and changes in xonsh's job table, and what a ^C reaches that
+xonsh's own handling does not (``ThreadProcs``).
 
-Shared by the backend (starting a pipeline, the notices before a prompt) and by the job
-builtins (`jobs`, `fg`, `bg`, in ``xonsh_builtins``). Reserved to those two.
+Shared by the backend (starting a pipeline, the notices before a prompt), by the job
+builtins (`jobs`, `fg`, `bg`, in ``xonsh_builtins``) and by the function aliases
+(``xonsh_aliases``). Reserved to those three.
 """
 
 import contextlib
+import ctypes
 import functools
+import itertools
 import os
 import shlex
 import signal
 import threading
-from collections.abc import Callable, Mapping
+import time
+from collections.abc import Callable, Iterator, Mapping
 from typing import Any
 
 from xonsh.procs import jobs as xonsh_jobs
+from xonsh.procs.pipelines import CommandPipeline
+from xonsh.procs.proxies import ProcProxyThread
 
 # Status of a stopped (^Z) command, as in bash.
 STOPPED = 128 + signal.SIGTSTP
@@ -187,51 +194,133 @@ def job_state(job: Mapping[str, Any]) -> str:
     return "Running"
 
 
-class ThreadProcs:
-    """The processes that the stages running in xonsh's threads started.
+# How long a stage's thread that ``interrupt`` took waits for its exception to arrive.
+_DELIVERY = 0.05
 
-    xonsh puts them in xoxo's own process group (not the pipeline's: it keeps the
-    terminal with `less`, xonsh issue 4277), so a ^C, which the terminal sends to the
-    foreground group, does not reach them. A foreground pipeline that ^C killed sends
-    them SIGINT itself; the stage's next checked statement then fails and the stage
-    ends. ``run_subproc`` waits for a foreground pipeline, so the only moments to act
-    are when xonsh adds its job (the pipeline is started: ``add_job``) and when its
-    last process ends (xonsh then calls ``_close_prev_procs``, which joins the stages'
-    threads for 3 s).
+
+class ThreadProcs:
+    """The stages running in xonsh's threads, and the processes they started.
+
+    A ^C does not reach them by itself. xonsh puts the processes in xoxo's own process
+    group (not the pipeline's: it keeps the terminal with `less`, xonsh issue 4277), so
+    a ^C sent to a pipeline's group misses them, and no signal reaches Python code in a
+    thread. A foreground pipeline that ^C killed therefore sends them SIGINT itself and
+    raises ``KeyboardInterrupt`` in the threads. The exception takes effect at the
+    thread's next bytecode: not inside a blocking read or ``time.sleep``, which end
+    first.
+
+    ``run_subproc`` waits for a foreground pipeline, so the only moments to act are:
+
+    - when xonsh adds its job (the pipeline is started: ``add_job``);
+    - when its last process ends, or the last stage (xonsh then calls
+      ``_close_prev_procs``, which joins the stages' threads for 3 s);
+    - in the SIGINT handler of a stage's thread (``_signal_int``), which the main
+      thread runs;
+    - at each turn of the loop that waits for a threadable last stage
+      (``_prev_procs_done``).
+
+    What a ^C reaches is cut by ``since``, a ``snapshot`` taken before the pipeline
+    starts. Each thread and process has the order of the stage it descends from, so that
+    what an older job starts later is older than ``since`` too; a `&` job's is 0.
     """
 
     def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._procs: list[Any] = []  # Popens; the finished ones go on each add
-        #: set while the main thread starts a foreground pipeline: what ``_procs`` held
-        self.since: frozenset[int] | None = None
+        self._lock = threading.RLock()  # a signal handler takes it too
+        self._orders = itertools.count(1)
+        self._procs: list[tuple[int, Any]] = []  # the finished ones go on each add
+        # ident -> order, of the threads that run a stage. Not under ``_lock``: the
+        # thread and ``interrupt`` take an entry with ``pop``, which is atomic, and a
+        # thread that got its ``KeyboardInterrupt`` while taking a lock would keep it.
+        self._threads: dict[int, int] = {}
+        #: set while the main thread runs a foreground pipeline
+        self.since: int | None = None
+
+    def order(self) -> int:
+        """For what this thread is starting: its own if it runs a stage, else new."""
+        own = self._threads.get(threading.get_ident())
+        return next(self._orders) if own is None else own
+
+    @contextlib.contextmanager
+    def interruptible(self, order: int) -> Iterator[None]:
+        """Let ``interrupt`` raise ``KeyboardInterrupt`` in this thread, a stage's,
+        during the block. Not in the main thread, which ^C reaches by itself."""
+        ident = threading.get_ident()
+        main = threading.current_thread() is threading.main_thread()
+        if main or ident in self._threads:
+            yield
+            return
+        self._threads[ident] = order
+        try:
+            yield
+        finally:
+            if self._threads.pop(ident, None) is None:
+                # ``interrupt`` took it: the exception must arrive here at the latest,
+                # not later, in xonsh's code.
+                time.sleep(_DELIVERY)
 
     def add(self, pipeline: Any) -> None:
+        order = self.order()
         with self._lock:
-            self._procs = [p for p in self._procs if p.poll() is None]
-            self._procs += [p for p in pipeline.procs if p is not None and p.pid]
+            self._procs = [(o, p) for o, p in self._procs if p.poll() is None]
+            self._procs += [(order, p) for p in pipeline.procs if p and p.pid]
 
-    def snapshot(self) -> frozenset[int]:
-        """What is known now: ``interrupt`` leaves these alone."""
-        with self._lock:
-            return frozenset(id(p) for p in self._procs)
+    def snapshot(self) -> int:
+        """A ``since``: what starts from now on is after it."""
+        return next(self._orders)
 
-    def interrupt(self, since: frozenset[int]) -> None:
-        """SIGINT to the processes added after ``since`` that still run."""
+    def interrupt_threads(self, since: int) -> None:
+        """``KeyboardInterrupt`` in the stages' threads that are after ``since``."""
+        for ident, order in list(self._threads.items()):
+            # the ``pop`` also makes it once per thread
+            if order > since and self._threads.pop(ident, None) is not None:
+                ctypes.pythonapi.PyThreadState_SetAsyncExc(
+                    ctypes.c_ulong(ident), ctypes.py_object(KeyboardInterrupt)
+                )
+
+    def interrupt(self, since: int) -> None:
+        """^C for what is after ``since``: the threads, then SIGINT to the processes
+        that still run. The threads first, so that none reports its command's death."""
+        self.interrupt_threads(since)
         with self._lock:
-            procs = [p for p in self._procs if id(p) not in since and p.poll() is None]
+            procs = [p for o, p in self._procs if o > since and p.poll() is None]
         for proc in procs:
             with contextlib.suppress(OSError):  # gone meanwhile
                 os.kill(proc.pid, signal.SIGINT)
 
-    def watch(self, pipeline: Any, since: frozenset[int]) -> None:
-        """Interrupt the stages' commands when the last process of ``pipeline`` ends
-        killed by SIGINT. Wraps ``_close_prev_procs`` on this pipeline."""
+    def follow(self, pipeline: Any, since: int) -> None:
+        """For a pipeline with a stage that is a thread, while xonsh waits for it. xonsh
+        leaves the terminal with the processes' group: once they have ended, ^C would
+        reach nobody, so xoxo takes the terminal back. (Never giving it away would stop
+        a command that reads it, as in `cat | f`.) A ^C that came before killed one of
+        them."""
+        processes = [p for p in pipeline.procs if not isinstance(p, ProcProxyThread)]
+        if pipeline.term_pgid is None or not 0 < len(processes) < len(pipeline.procs):
+            return
+        if any(p.poll() is None for p in processes):
+            return
+        if getattr(pipeline, "xoxo_followed", False):
+            return
+        pipeline.xoxo_followed = True
+        # not `_return_terminal`, which also restores the modes that a stage's command
+        # (`less`) may have changed
+        xonsh_jobs.give_terminal_to(os.getpgid(0))
+        if any(p.returncode == -signal.SIGINT for p in processes):
+            self._interrupt_once(pipeline, since)
+
+    def _interrupt_once(self, pipeline: Any, since: int) -> None:
+        if not getattr(pipeline, "xoxo_interrupted", False):
+            pipeline.xoxo_interrupted = True  # one SIGINT for each process
+            self.interrupt(since)
+
+    def watch(self, pipeline: Any, since: int) -> None:
+        """Interrupt the stages when the last process of ``pipeline`` ends killed by
+        SIGINT, and ``follow`` it. Wraps ``_close_prev_procs`` on this pipeline."""
         close = pipeline._close_prev_procs
 
         def close_prev_procs() -> None:
             if getattr(pipeline.proc, "returncode", None) == -signal.SIGINT:
-                self.interrupt(since)
+                self._interrupt_once(pipeline, since)
+            self.follow(pipeline, since)  # before ``close`` waits for the threads
             close()
 
         pipeline._close_prev_procs = close_prev_procs
@@ -242,8 +331,8 @@ THREAD_PROCS = ThreadProcs()
 
 def install_thread_procs(in_stage: Callable[[], bool]) -> None:
     """Have ``THREAD_PROCS`` see the pipelines that a stage's thread starts
-    (``in_stage()`` is true in that thread) and watch the foreground ones of the
-    main thread."""
+    (``in_stage()`` is true in that thread), watch and follow the foreground ones of the
+    main thread, and hear the ^C that the main thread gets while a stage runs."""
     original = xonsh_jobs.add_job
     if getattr(original, "xoxo_wrapped", False):
         return
@@ -260,3 +349,28 @@ def install_thread_procs(in_stage: Callable[[], bool]) -> None:
 
     add_job.xoxo_wrapped = True  # type: ignore[attr-defined]
     xonsh_jobs.add_job = add_job
+
+    signal_int = ProcProxyThread._signal_int
+
+    # The handler of a stage's thread, when the main thread gets the ^C (no process to
+    # die of it: the last stage is a thread). The terminal then sent it to xoxo's
+    # process group, where the stages' processes are: only the threads are left.
+    @functools.wraps(signal_int)
+    def _signal_int(proxy: Any, signum: int, frame: Any) -> None:
+        if THREAD_PROCS.since is not None:
+            THREAD_PROCS.interrupt_threads(THREAD_PROCS.since)
+        signal_int(proxy, signum, frame)
+
+    ProcProxyThread._signal_int = _signal_int
+
+    prev_procs_done = CommandPipeline._prev_procs_done
+
+    @functools.wraps(prev_procs_done)
+    def _prev_procs_done(pipeline: Any) -> Any:
+        done = prev_procs_done(pipeline)
+        main = threading.current_thread() is threading.main_thread()
+        if main and THREAD_PROCS.since is not None:
+            THREAD_PROCS.follow(pipeline, THREAD_PROCS.since)
+        return done
+
+    CommandPipeline._prev_procs_done = _prev_procs_done

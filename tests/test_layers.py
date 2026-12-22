@@ -18,8 +18,8 @@ why. ``tools/test.py`` runs it first.
   ``runtime.expand``, all imported on first use; pygls and lsprotocol in ``lsp``.
   ``lsp.positions`` and ``lsp.tokens`` import the standard library only.
 - ``RESTRICTED`` keeps the seam closed: each ``xonsh_*`` module is imported by
-  ``xonsh_backend`` (and ``xonsh_jobtable`` also by ``xonsh_builtins``) and by nothing
-  else, and only ``interpreter.startup`` instantiates ``XonshBackend`` and imports the
+  ``xonsh_backend`` (and ``xonsh_jobtable`` also by ``xonsh_builtins`` and
+  ``xonsh_aliases``) and by nothing else, and only ``interpreter.startup`` instantiates ``XonshBackend`` and imports the
   package ``interpreter.builtins`` (the builtins written over the interpreter).
 - The package module ``xoxo`` imports ``runtime.types`` only, inside a module
   ``__getattr__``, so that ``import xoxo`` loads nothing more.
@@ -51,7 +51,11 @@ INTERNAL: dict[str, tuple[str, ...]] = {
         "xoxo.runtime.xonsh_jobtable",
         "xoxo.runtime.xonsh_shell",
     ),
-    "xoxo.runtime.xonsh_aliases": ("xoxo.runtime.aliases", "xoxo.runtime.types"),
+    "xoxo.runtime.xonsh_aliases": (
+        "xoxo.runtime.aliases",
+        "xoxo.runtime.types",
+        "xoxo.runtime.xonsh_jobtable",
+    ),
     "xoxo.runtime.xonsh_builtins": (
         "xoxo.runtime.ancestor_path",
         "xoxo.runtime.command_builtin",
@@ -146,6 +150,7 @@ RESTRICTED: dict[str, tuple[str, ...]] = {
     "xoxo.runtime.xonsh_builtins": ("xoxo.runtime.xonsh_backend",),
     "xoxo.runtime.xonsh_env": ("xoxo.runtime.xonsh_backend",),
     "xoxo.runtime.xonsh_jobtable": (
+        "xoxo.runtime.xonsh_aliases",
         "xoxo.runtime.xonsh_backend",
         "xoxo.runtime.xonsh_builtins",
     ),

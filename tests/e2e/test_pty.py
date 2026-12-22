@@ -426,23 +426,27 @@ def _read_for(fd: int, seconds: float) -> bytes:
     return shown
 
 
-@pytest.mark.parametrize("stage", ["group", "alias"])
+@pytest.mark.parametrize("stage", ["group", "alias", "last"])
 def test_ctrl_c_ends_the_commands_a_thread_stage_started(
     tmp_path: Path, stage: str
 ) -> None:
     """R2: the stage's commands run in xoxo's process group, not the pipeline's, so
-    the terminal's ^C does not reach them: the backend sends them SIGINT."""
+    the terminal's ^C does not reach them: the backend sends them SIGINT. T55: when the
+    stage is last and the processes before it have ended, xoxo has the terminal back,
+    else ^C would reach nothing."""
     import subprocess
 
     state, env = _pty_env(tmp_path)
-    marker = f"sleep 30.{5 if stage == 'group' else 6}"
+    marker = f"sleep 30.{ {'group': 5, 'alias': 6, 'last': 8}[stage] }"
     rc = Path(env["XDG_CONFIG_HOME"]) / "xoxo" / "rc.xo"
     rc.write_text(
         f"def f():\n    $ {marker}\n    $ echo no\naliases['f'] = f\n"
         if stage == "alias"
         else ""
     )
-    line = b"f | cat\r" if stage == "alias" else f"({marker}; echo no) | cat\r".encode()
+    group = f"({marker}; echo no)"
+    lines = {"group": f"{group} | cat", "alias": "f | cat", "last": f"echo a | {group}"}
+    line = f"{lines[stage]}\r".encode()
     pid, fd = spawn_on_a_pty(state, env)
     try:
         _drive(fd, [b"echo ready\r"])
@@ -470,6 +474,110 @@ def test_ctrl_c_ends_the_commands_a_thread_stage_started(
         assert b"no\r\n" not in shown
     finally:
         subprocess.run(["pkill", "-fx", marker])
+        with contextlib.suppress(ProcessLookupError, ChildProcessError):
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+        os.close(fd)
+
+
+# `spin` loops in Python. `tick` also does, and sleeps: a busy thread in the background
+# would slow every input of the row.
+SPIN = """
+import threading
+import time
+def spin():
+    while True:
+        pass
+def tick():
+    while True:
+        time.sleep(0.01)
+aliases['spin'] = spin
+aliases['tick'] = tick
+"""
+# one statement: a Python statement sets `$?` when it ends
+AFTER = (
+    b"@ print('stages:', sum(type(t).__name__ == 'ProcProxyThread' "
+    b"for t in threading.enumerate()), $?.pipestatus)\r"
+)
+
+
+def _ctrl_c_to_the_prompt(fd: int) -> bytes:
+    """Send ^C, and give what is shown until the prompt is back, within 2 s."""
+    os.write(fd, b"\x03")
+    t0 = time.monotonic()
+    shown = b""
+    while not _at_prompt(shown) and time.monotonic() - t0 < 2:
+        shown += _read_for(fd, 0.1)
+    assert _at_prompt(shown), ANSI.sub(b"", shown)
+    return shown
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "spin | cat",
+        "echo a | spin",
+        "sleep 30 | spin",
+        "spin | spin",
+        "spin | true",
+        "{ while True: pass } | cat",
+    ],
+)
+def test_ctrl_c_stops_the_python_loop_of_a_thread_stage(
+    tmp_path: Path, line: str
+) -> None:
+    """T55: ^C raises ``KeyboardInterrupt`` in the threads of the foreground pipeline,
+    silently and with status 130, and not in that of the job `tick &` started before."""
+    state, env = _pty_env(tmp_path)
+    (Path(env["XDG_CONFIG_HOME"]) / "xoxo" / "rc.xo").write_text(SPIN)
+    pid, fd = spawn_on_a_pty(state, env)
+    try:
+        _drive(fd, [b"tick &\r", line.encode() + b"\r"])
+        # the pipeline has started: a ^C while it does can be lost
+        _read_for(fd, 2.0)
+        shown = _ctrl_c_to_the_prompt(fd)
+        assert b"KeyboardInterrupt" not in shown and b"Exception" not in shown
+        os.write(fd, AFTER)
+        answer = re.compile(rb"stages: (\d+) (\([\d, ]*\))")
+        after, t0 = b"", time.monotonic()
+        while not (found := answer.search(ANSI.sub(b"", after))):
+            assert time.monotonic() - t0 < 20, ANSI.sub(b"", after)
+            after += _read_for(fd, 0.1)
+        assert found[1] == b"1" and b"130" in found[2], found[0]
+    finally:
+        with contextlib.suppress(ProcessLookupError, ChildProcessError):
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+        os.close(fd)
+
+
+def test_ctrl_c_spares_what_a_background_job_starts(tmp_path: Path) -> None:
+    """T55: a command that an older job starts while a pipeline runs is not one of the
+    pipeline's."""
+    import subprocess
+
+    def running(command: str) -> bool:
+        found = subprocess.run(["pgrep", "-fx", command], capture_output=True)
+        return bool(found.stdout.strip())
+
+    state, env = _pty_env(tmp_path)
+    job, front = "sleep 30.71", "sleep 30.72"
+    (Path(env["XDG_CONFIG_HOME"]) / "xoxo" / "rc.xo").write_text(
+        f"def f():\n    $ sleep 1.5\n    $ {job}\naliases['f'] = f\n"
+    )
+    pid, fd = spawn_on_a_pty(state, env)
+    try:
+        _drive(fd, [b"f &\r", f"{front} | cat\r".encode()])
+        t0 = time.monotonic()
+        while not (running(job) and running(front)):
+            assert time.monotonic() - t0 < 10
+            _read_for(fd, 0.1)
+        _ctrl_c_to_the_prompt(fd)
+        _read_for(fd, 0.5)
+        assert running(job) and not running(front)
+    finally:
+        subprocess.run(["pkill", "-fx", job])
+        subprocess.run(["pkill", "-fx", front])
         with contextlib.suppress(ProcessLookupError, ChildProcessError):
             os.kill(pid, signal.SIGKILL)
             os.waitpid(pid, 0)

@@ -137,7 +137,7 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
 - **Tests**: a new `tests/cases/groups.xo`, with lowering and run rows: `( x = 2; echo @(x) )` then `@ print(x)` → `2` and the outer value; `{ x = 2; echo a }` keeps `x`; `{ x = 2; echo a } > f`; `{ x = 2; true } && echo @(x)` at the top level and in a function; `${ n = 3; echo a }`; `y = $(for i in [1, 2]: echo @(i))` → `1\n2`; `[$(n = i; echo @(n)) for i in range(2)]`; an `elif` and a `while` condition that hold a body; `(for i in "a": false) || echo x` raises; `return`, `yield` in both kinds; `( nonlocal x; x = 2; true )` in a function; `( x = 1; echo @(x) ) | cat`; `( cd /; x = 1 ); pwd`. Positions: an error on the second line of a body has its caret there.
 - **Done**: the rows pass; the backlog's three examples run. One session.
 
-### [ ] T55 ^C stops the Python code of a stage
+### [x] T55 ^C stops the Python code of a stage
 
 - **Concern**: §6, last point. On ^C, xoxo ends the *commands* that a stage's thread started (`xonsh_jobtable.ThreadProcs`); a stage in a Python loop goes on. Independent of the other tasks.
 - **Do**: in `runtime/xonsh_jobtable.py`, `ThreadProcs` also records the thread of each stage or function alias that xoxo runs (`XoxoAliases._Guarded` registers `threading.get_ident()` on entry and removes it in its `finally`, under the lock). `interrupt(since)` also raises `KeyboardInterrupt` in the threads registered after `since`, with `ctypes.pythonapi.PyThreadState_SetAsyncExc(c_ulong(ident), py_object(KeyboardInterrupt))`, still under the lock so that a thread that has ended is not hit. `_Guarded` catches it: status 130, nothing printed.
