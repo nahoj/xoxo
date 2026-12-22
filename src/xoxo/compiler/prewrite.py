@@ -190,12 +190,22 @@ class _Writer:
             self.region(region)
         _emit(self.posmap, self.parts, ")", Span(inner[-1].span.end, hole.span.end))
 
+    def _line(self) -> str:
+        """What is written of the current line. Read from the end: joining all the
+        parts for each hole made a long file quadratic."""
+        found: list[str] = []
+        for part in reversed(self.parts):
+            found.append(part.rpartition("\n")[2])
+            if "\n" in part:
+                break
+        return "".join(reversed(found))
+
     def _ends_line(self, region: PRegion, index: int) -> bool:
         """Whether nothing of the statement follows the hole ``region.pieces[index]``
         and the line before it opens no bracket or block."""
         if not self.nested:
             return False
-        line = "".join(self.parts).rpartition("\n")[2]
+        line = self._line()
         brackets = sum(map(line.count, "([{")) - sum(map(line.count, ")]}"))
         match region.pieces[index + 1 : index + 3]:
             case []:
@@ -213,7 +223,7 @@ class _Writer:
 
     def _statements(self, name: str, hole: Hole) -> None:
         """The hole as its placeholder and the lines of what it holds."""
-        line = "".join(self.parts).rpartition("\n")[2]
+        line = self._line()
         indent = line[: len(line) - len(line.lstrip(" \t"))]
         units = list(_units(hole.node))
         _emit(

@@ -147,6 +147,27 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
 - **Tests**: `tests/e2e/test_pty.py`, beside `test_ctrl_c_ends_the_commands_a_thread_stage_started`: with `def spin(): …` looping in the rc and used as a function alias, `spin | cat` and `echo a | spin`: ^C gives the prompt back within 2 s and the thread has ended (the next command prints `threading.active_count()`); a `spin &` started before goes on. Until T54 a group cannot hold the loop: add the `{ … } | cat` row in the later of the two tasks.
 - **Done**: the rows pass 20 times in a loop under load (Conventions, Flaky tests). One session.
 
+### Review fixes (T50–T55)
+
+- [ ] R1 ^C works after a pipeline with a stage in a thread
+  - What: after `f | cat` (`f` a function alias or a group), even one that ended normally, or `f &`, ^C no longer stops Python code on the main thread: `spin` alone then hangs the shell for good. xonsh's `ProcProxyThread.__init__` installs its SIGINT handler, and only `wait()`, called for the last stage alone, puts the old one back. (There before T55, but it is T55's concern.)
+  - Where: `XonshBackend._start`: on the main thread, read the handler before `run_subproc` and put it back in the `finally`, for a background start too. Checked by hand on a copy: it works.
+  - Also: when the last stage is a thread (`seq 2 | spin`), ^C leaves the next prompt on the line of the `^C`. Print the newline that `spin | cat` gets, at the prompt only.
+  - Proof: a case row: `signal.getsignal(SIGINT)` is the same after `g | cat`, `seq 2 | g`, `g | g`, `g &`. Rows in `test_pty.py`: `echo a | g` then `spin`, ^C; `spin | cat`, ^C, then `spin`, ^C; `tick &` then `spin`, ^C: the prompt is back each time; `echo a | spin`, ^C: the prompt starts a line. The ^C rows 20 times under load.
+- [ ] R2 `sys.stdin` of a stage is the pipe
+  - What: `seq 3 | { import sys; for l in sys.stdin: print(l) }` prints nothing in a script and reads the *terminal* at the prompt; `input()` too. A group has no `stdin` parameter, so its Python code cannot read the pipe at all. (`( … ) < file` alone works.)
+  - Where: `runtime/xonsh_aliases.py`: a dispatcher for `sys.stdin` by thread, as xonsh has for stdout and stderr, registered by `_Guarded` for the stage's stdin when it has one, and by `_point` for fd 0 (`streams.py` calls it for 1 and 2 only), so that a group redirected inside a stage follows. The main thread and threads that are not a stage see the process's own stream: same `fileno()`, `isatty()`, `buffer`. A command started after a partial Python read gets what Python's buffer did not take, as with any program. `_caller`'s special case for fd 0 goes if the dispatcher covers it.
+  - Docs: reference.md, Function aliases ("its Python code reads the process's `sys.stdin`") and Subshells; decision 176; the "function aliases" row of `differences_from_xonsh.toml` if it says so.
+  - Proof: rows in `groups.xo`: the example above, `input()`, `( … )` as well as `{ … }`, two Python stages in a row, `seq 3 | { { for l in sys.stdin: … } < f; }`, a function alias that reads `sys.stdin`; `seq 3 | { x = 1; cat }` unchanged. At the prompt by hand: the example, then a command that reads the terminal.
+- [ ] R3 A variable without a text says so in a word, with a hint that helps
+  - What: `$FOO = [1, 2]` then `echo $FOO` says "`$FOO` is not set", which is false. And `def EDITOR(): …` then `true` hints `@(EDITOR)`, which has nothing to do with `true`.
+  - Where: `detyped_value` (`runtime/xonsh_env.py`) raises `text_of`'s error; `interpreter/sources.py` `env_str` makes it None for completion, and the other callers of `env_str` are checked. In a word the hint stays `@(FOO)`, or `@($FOO)` when the session has no global `FOO` (`@(FOO)` is a `NameError` there). From `check_texts` it is: `del $FOO`, or another name for the value.
+  - Proof: rows in `variables.xo`: `echo $FOO`, `echo "${FOO:-d}"`, the hint in both cases and when a command starts, each hint tried; a completion row where such a variable is in the word.
+- [ ] R4 The hints for bash forms work inside a body
+  - What: `( type ls )`, `$(type -p ls)`, `( for f in a b; do echo $f; done )`, `( if true; then echo a; fi )`, `( while true; do …; done )` say only "invalid syntax" (before T53: "command not found", with a hint for `type`). At the top level each has its message and hint.
+  - Where: `compiler/bash_forms.py`: `_starts` also gives the statement starts inside the bodies that are open at the error, and what a recogniser reads ends at the body's closer (the error of `( type ls )` is at the `)`). For `type`, no other change of words.
+  - Proof: rows in `test_bash_forms.py`: each form above in `( … )`, `{ … }` and `$(…)`, on one line and on lines of its own; a Python error in a body that is no bash form keeps its message.
+
 ### [ ] T56 `$x` and `x` are looked up the same way
 
 **Waits for §8.2** (builtins before the environment, skipped by `$x`) **and §8.3** (`$y` before `y = …` raises `UnboundLocalError`).
