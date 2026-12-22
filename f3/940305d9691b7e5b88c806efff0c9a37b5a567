@@ -1,0 +1,47 @@
+docs/interactive.md
+  s_14ed71a5ef6b6c::t_23582b8bd39971 120,126,145-146
+docs/language/tour.md
+  s_14ed71a5ef6b6c::t_ff436d8b3b9a9e 159
+project/STATUS.md
+  s_14ed71a5ef6b6c::t_8de1b77ba273c9 3
+project/TASKS.md
+  s_14ed71a5ef6b6c::t_c6ddde93516c76 87
+src/xoxo/completion/analyze.py
+  s_14ed71a5ef6b6c::t_69c8bc44fdae83 34,60-62,116-120,193,228-245
+src/xoxo/completion/contexts.py
+  s_14ed71a5ef6b6c::t_8e5f60479531b0 175-184,283
+src/xoxo/completion/providers/qualifiers.py
+  s_14ed71a5ef6b6c::t_733cea83eca75d 1-35
+src/xoxo/completion/quoting.py
+  s_14ed71a5ef6b6c::t_ff92e1f96495a6 37,92
+src/xoxo/completion/rank.py
+  s_14ed71a5ef6b6c::t_3e9c9a45fb47be 27-31,37-39,55,62
+src/xoxo/completion/routes.py
+  s_14ed71a5ef6b6c::t_5ae103fa156bab 25,42,57,84
+tests/completion/contexts.py
+  s_14ed71a5ef6b6c::t_b5a174e3dbe8cd 22,140-144,620-636,663-665
+tests/completion/test_engine.py
+  s_14ed71a5ef6b6c::t_edbe15bebc491b 21,118-155
+tests/completion/test_properties.py
+  s_14ed71a5ef6b6c::t_2b7aa1474fd136 16,34-43
+tests/completion/test_rank.py
+  s_14ed71a5ef6b6c::t_64860eb18ee092 69-74
+tests/completion/test_routes.py
+  s_14ed71a5ef6b6c::t_cec3daf6fb6dca 22,35,67,109-110,160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f3940305d9691b7e5b88c806efff0c9a37b5a567",
+  "prompts": {},
+  "sessions": {
+    "s_14ed71a5ef6b6c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "aab52c1f-12fa-4a0f-afc4-2347cd42ee4f",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
