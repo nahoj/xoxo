@@ -112,12 +112,13 @@ fg %9                     # fg: %9: no such job
 
 ### `help`
 
-xoxo's. `help NAME` prints what NAME runs, one line per definition in the words of bash's `type -a` (an alias, a builtin, a function alias, a file of the `$PATH`), then the documentation of the first: an alias's target, a function's docstring, a builtin's section of this page (then its parser's usage, else its docstring), a program's `man` page, else its `--help` (stdin from `/dev/null`) through `$PAGER` (`less` by default). A name that runs nothing, or an alias's target that does, is an error (status 1), with a hint when it is a Python name: `help(obj)` with a parenthesis is Python's help on an object. `help NAME | cmd` is an error, as `source` in a pipeline; `help NAME > f` and `$(help NAME)` work.
+xoxo's. `help NAME` prints what NAME runs, one line per definition in the words of bash's `type -a` (an alias, a builtin, a function alias, a file of the `$PATH`), then the documentation of the first: an alias's target, a function's docstring, a builtin's section of this page (then its parser's usage, else its docstring), a program's `man` page, else its `--help` (stdin from `/dev/null`) through `$PAGER` (`less` by default). A name that runs nothing, or an alias's target that does, is an error (status 1), with a hint when it is a Python name: `help(obj)` with a parenthesis is Python's help on an object. `help NAME | cmd`, `help NAME > f` and `$(help NAME)` work.
 
 ```xoxo
 help ll                   # ll is aliased to `ls -la', then ls's lines and `man ls`
 help cd                   # cd is a shell builtin, then its section of this page
 help(len)                 # Python's
+help ls | grep sort       # the lines about sorting
 ```
 
 ### `jobs`

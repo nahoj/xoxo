@@ -27,7 +27,7 @@ def define_builtins(session: Session, backend: Backend) -> None:
     """Register the builtins of the package on ``backend``."""
     backend.define_source("source", partial(source_file, session))
     backend.define_source("source-xoxo", partial(source_xoxo, session))
-    backend.define_source("help", partial(help_builtin, session))
+    backend.define_source("help", partial(help_builtin, session), threadable=True)
     shopt = Shopt(config)
     backend.define_builtin("shopt", shopt)
     backend.define_builtin("set", Set(shopt, partial(trace_calling_code, backend)))

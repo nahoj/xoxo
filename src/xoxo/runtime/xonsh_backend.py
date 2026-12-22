@@ -302,8 +302,14 @@ class XonshBackend:
         list's ``repr``."""
         install(render)
 
-    def define_source(self, name: str, run: Callable[[Sequence[str]], int]) -> None:
-        self._own.define_source(name, run)
+    def define_source(
+        self,
+        name: str,
+        run: Callable[[Sequence[str]], int],
+        *,
+        threadable: bool = False,
+    ) -> None:
+        self._own.define_source(name, run, threadable)
         self._aliases.mark_system(name)
         self._builtin_aliases[name] = FunctionAlias(name, lambda args, _: run(args))
 

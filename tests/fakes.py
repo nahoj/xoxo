@@ -115,7 +115,13 @@ class FakeBackend:
     def set_color_printer(self, render: Callable[..., None]) -> None:
         self.color_printer = render
 
-    def define_source(self, name: str, run: Callable[[Sequence[str]], int]) -> None:
+    def define_source(
+        self,
+        name: str,
+        run: Callable[[Sequence[str]], int],
+        *,
+        threadable: bool = False,
+    ) -> None:
         self.source_runners[name] = run
 
     def define_builtin(

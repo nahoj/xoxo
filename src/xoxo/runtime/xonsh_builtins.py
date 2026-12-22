@@ -245,15 +245,16 @@ class Builtins:
             str(name) for name, value in XSH.aliases.items() if callable(value)
         )
 
-    def define_source(self, name: str, run: Callable[[Sequence[str]], int]) -> None:
-        """`NAME ARGS…` calls ``run(ARGS)`` and takes its status; NAME joins
-        ``names``."""
+    def define_source(
+        self, name: str, run: Callable[[Sequence[str]], int], threadable: bool
+    ) -> None:
+        """`NAME ARGS…` calls ``run(ARGS)`` and takes its status, on the main thread
+        unless ``threadable``; NAME joins ``names``."""
 
-        @unthreadable  # type: ignore[untyped-decorator]
         def source(args: Sequence[str], stdin: Any = None) -> tuple[Any, ...]:
             return None, None, run(list(args))
 
-        XSH.aliases[name] = source
+        XSH.aliases[name] = source if threadable else unthreadable(source)
         self.names = self.names | {name}
 
     def define_builtin(

@@ -153,10 +153,17 @@ class Backend(Protocol):
         """Take terminal ownership and enable job control."""
         ...
 
-    def define_source(self, name: str, run: Callable[[Sequence[str]], int]) -> None:
-        """Make `NAME ARGS…` call ``run(ARGS)`` on the main thread and take its
-        status: xoxo's own `source` and `source-xoxo`. The text of its messages is the
-        runner's. `command NAME` runs it."""
+    def define_source(
+        self,
+        name: str,
+        run: Callable[[Sequence[str]], int],
+        *,
+        threadable: bool = False,
+    ) -> None:
+        """Make `NAME ARGS…` call ``run(ARGS)`` and take its status: xoxo's own
+        `source`, `help`, etc. The text of its messages is the runner's. `command NAME`
+        runs it. It runs on the main thread, unless it is ``threadable`` and has stages
+        or ends in `&`."""
         ...
 
     def define_builtin(

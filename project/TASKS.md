@@ -116,7 +116,7 @@ For all: a user-visible change is written in the doc named by the task, in the s
 - **Done**: those rows pass, and in the REPL `x = "/usr"` then `ls $x/li` Tab offers `lib/`.
 - **Files**: `src/xoxo/interpreter/sources.py`, its test.
 
-### [ ] T70.6 `help NAME | cmd`
+### [x] T70.6 `help NAME | cmd`
 
 - **Concern**: `help cd | head -2` is an error ("Callable alias 'help' is explicitly marked as unthreadable…"), while `help cd > f` and `$(help cd)` work.
 - **Do** (tried):

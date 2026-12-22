@@ -1,7 +1,19 @@
 # `help NAME`. Format: tests/xocases.py.
 
 help cd | head -1
-#? 1
+#> cd is a shell builtin
+
+help nosuch |& cat
+#> help: nosuch: not found
+
+printf '#!/bin/sh\necho "usage: xoxo-test-prog"\n' > xoxo-test-prog
+chmod +x xoxo-test-prog
+$PATH.insert(0, $PWD)
+help xoxo-test-prog | tail -1
+#> usage: xoxo-test-prog
+
+( help cd | head -1 )
+#> cd is a shell builtin
 
 help cd > out.txt
 head -1 out.txt
