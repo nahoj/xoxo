@@ -1,0 +1,24 @@
+project/general_knowledge/2026-12-19_name-lookup-python-vs-shell.md
+  h_37cf0ca79efab3 3
+project/notes/2026-12/var_env_subshell_design/2026-12-16_subshells-and-threads.md
+  h_37cf0ca79efab3 33,36-37
+project/notes/2026-12/var_env_subshell_design/2026-12-17_subshell-fork-experiments.md
+  h_37cf0ca79efab3 3,49
+project/notes/2026-12/var_env_subshell_design/2026-12-19c_variables-and-env-design.md
+  h_37cf0ca79efab3 3,5,186-187,189-190
+project/notes/2026-12/var_env_subshell_design/2026-12-21_IMPLEMENTED_variables-exports-subshells-design.md
+  h_37cf0ca79efab3 3,5,113,172,176
+project/notes/2026-12/var_env_subshell_design/2026-12-22_dont_implem_subshells_as_fresh_xoxo_subprocesses.txt
+  h_37cf0ca79efab3 1-63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c60de8505658347d2bd1b44e5697f01b94ab6288",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
