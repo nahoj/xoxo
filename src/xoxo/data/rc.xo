@@ -112,7 +112,7 @@ $CARAPACE_BRIDGES = "fish"
 
 # --- Environment and aliases --------------------------------------------------------
 # $EDITOR = "micro"
-# $PATH.insert(0, str(p"~/.local/bin"))   # $PATH is a list
+# export PATH="$HOME/.local/bin:$PATH"   # $PATH is a list: $PATH.append(…) works too
 
 # cd options
 # $AUTO_CD = False

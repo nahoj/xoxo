@@ -90,6 +90,10 @@ source-bash ~/.profile.d/something.sh
 
 `source FILE` runs a file in the session, in xoxo, Xonsh, bash, zsh or sh by its extension or `#!` line ([`source` doc](./builtin_unix_commands.md#source)). For a virtualenv, `source-bash .venv/bin/activate` (that file has neither, so `source` takes it for xoxo), or `source .venv/bin/activate.xsh` when it has one (it also gives `deactivate`).
 
+### What Python code sees of the environment
+
+`$X = v`, `export` and the other writes reach commands, `$X` and `@.env`. They do not change `os.environ`, which stays the copy that Python made as xoxo started: `os.getenv`, `os.path.expanduser` and `expandvars`, `Path.home()`, the `~` of a `p"…"` string and `subprocess` without `env=` still see that one. Only `LANG`, `TZ` and the `LC_…` variables are written there too, by the shell itself, not by a subshell. To give such code a value, set `os.environ["X"]` as well, or run the program as a command (`![…]`, `$(…)`).
+
 ### Libraries at the prompt
 
 Imports come from xoxo's own environment. Install libraries with it:

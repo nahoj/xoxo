@@ -485,7 +485,7 @@ A subshell (`( … )`, `$(…)`, `<(…)`, a stage of a pipeline or a [job](#bac
 
 A body that has a Python statement, or a `:=`, is one piece of Python code. What it binds depends on the form:
 
-- **In a subshell**: `( … )`, `$(…)`, `<(…)`, and any group that is a stage of a pipeline or a job. The body is a nested function, so what it assigns is its own. It reads outer names as a function does; `nonlocal` and `global` reach outside. after `x = 1`, `( x = x + 1 )` raises `UnboundLocalError`.
+- **In a subshell**: `( … )`, `$(…)`, `<(…)`, and any group that is a stage of a pipeline or a job. The body is a nested function, so what it assigns is its own. It reads outer names as a function does; `nonlocal` and `global` reach outside. After `x = 1`, `( x = x + 1 )` raises `UnboundLocalError`.
 - **In the current scope**: `{ … }`, `${ … }`, `![…]`, `$[…]`. The names they assign belong to the scope around. A `{ … }` that is a whole statement (no `!`, `|`, `&&`, `||` or `|>` around it) is part of the code around it, so `return`, `yield` and `break` work in it. Elsewhere the body is a nested function that declares what it assigns `nonlocal` or `global`: it cannot assign a name bound by a comprehension or lambda around the form, nor, for now, assign in a class body.
 
 ```xoxo
@@ -746,12 +746,14 @@ ls *.@(py|md)             # error: write `*.{py,md}`
 
 At the top level (the prompt, a script, a sourced file):
 
-- `x = v`, or `x=v`, is a Python global: commands do not receive it.
+- `x = v`, or `x=v`, is a Python global, not exported by itself.
 - `$x = v`, or any other write to the environment (`@.env["x"] = v`, what a builtin sets), assigns the global `x` when there is one, and exports it. Without one, it sets the environment variable.
 - A global whose name is set in the environment is that variable (bind on write): after `EDITOR = "vim"` where `EDITOR` was inherited, commands receive `vim`.
   - This holds however the global is bound (`for`, `import`, `def`, `with`, `:=`, etc.).
   - A default that Xonsh registers (`$TITLE`) is not set. `_` and dunder names are never bound, and a module's globals stay its own.
 - `del x` of such a global, and `del $x`, remove both the global and the variable. `del $x` also removes a global that is not exported.
+
+A global that is a path variable takes Xonsh's type once the environment is read: after `XDG_DATA_DIRS = "/a"`, `XDG_DATA_DIRS` is soon a list, and `$XDG_DATA_DIRS.append(…)` changes it. So does an exported local.
 
 A command receives each variable as text:
 
@@ -775,17 +777,17 @@ def h():
     $ echo $LC_ALL         # C when `sorted_c` calls it
 ```
 
-- Otherwise `$x = v` assigns the export of a calling function, if there is one, else it is as at the top level (below): it outlives the call.
+- Otherwise `$x = v` assigns the export of a calling function, if there is one, else it is as at the top level (above): it outlives the call.
 - `del x` or `del $x` of the function's own export unsets the name for its callees and their commands until it is assigned again. `del $x` of a caller's export removes it: what is under it shows.
 - A generator or an `async` function cannot export a local, as the value would leak at each `yield` or `await`: a compile error. Use `with @.env.swap(x=…):`.
 - A subshell, a pipeline stage and a job have [their own copy](#a-subshells-variables).
 
-A global that is a path variable takes Xonsh's type once the environment is read: after `XDG_DATA_DIRS = "/a"`, `XDG_DATA_DIRS` is soon a list, and `$XDG_DATA_DIRS.append(…)` changes it. So does an exported local.
+#### Shell and process variables
 
 Some names have no Python global. Assigning one acts at once:
 
 - **Shell variables**, `PATH`, `PWD`, `OLDPWD`, `CDPATH` and `HOME`, decide what the shell does.
-- **Process variables**, `LANG`, `TZ` and every `LC_…`, decide what the process does: setting one also sets `os.environ` and the locale or time zone of the C library. A locale that cannot be set is a warning, and the value stays. `NAME=v cmd` and `@.env.swap` are for commands only: the process does not change.
+- **Process variables**, `LANG`, `TZ` and every `LC_…`, decide what the process does: setting one also sets `os.environ` (which [no other write changes](../config.md#what-python-code-sees-of-the-environment)) and the locale or time zone of the C library. A locale that cannot be set is a warning, and the value stays. `NAME=v cmd` and `@.env.swap` are for commands only: the process does not change.
 
 At the top level, in a subshell's body and after `global`, `PATH = "/bin"` is `$PATH = "/bin"`, typed as Xonsh types it (`$PATH.append(…)` works), and `del PATH` unsets the variable. They are only assigned: binding one with `for`, `import`, `def`, `with`, etc. is a compile error. In a function such a name is a plain local, which commands do not see: assigning it there raises a `SyntaxWarning`, unless the function exports it (`local -x PATH = …`, `$PATH = …`).
 

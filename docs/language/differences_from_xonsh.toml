@@ -678,6 +678,44 @@ status = "mvp"
 
 [[row]]
 domain = "env"
+topic = "`$x` and Python names"
+xonsh = "`$x` is the environment only: after `x = 1`, `echo $x` prints `$x`"
+xoxo = "`$x` is looked up as `x` is: locals, enclosing functions, exported locals, globals, then the environment; after `x = 1`, `echo $x` prints `1` (language reference, Variables)"
+reasons = ["intent", "bash"]
+decisions = []
+status = "mvp"
+unlearn = true
+
+[[row]]
+domain = "env"
+topic = "a bare name that Python does not define"
+xonsh = "`print(HOME)` is a `NameError`"
+xoxo = "it reads the environment, after locals, globals and builtins; the prompt and `xoxo-lsp` mark such names"
+reasons = ["intent"]
+decisions = []
+status = "mvp"
+
+[[row]]
+domain = "env"
+topic = "a global named like a variable"
+xonsh = "after `EDITOR = \"vim\"`, commands still get the inherited `$EDITOR`: the global is Python's only"
+xoxo = "a global of an exported name is that variable: commands get `vim`. Another global reaches them only after `$x = …` or `export x`"
+reasons = ["intent", "bash"]
+decisions = []
+status = "mvp"
+unlearn = true
+
+[[row]]
+domain = "env"
+topic = "a value with no text form"
+xonsh = "commands get `str()` of it: `<built-in function print>`, `[1, 2]`"
+xoxo = "an error, in a word that reads it and when a command starts (`*PATH` and `*DIRS` lists and the other types Xonsh knows have a text form)"
+reasons = ["robustness"]
+decisions = []
+status = "mvp"
+
+[[row]]
+domain = "env"
 topic = "for one command"
 xonsh = "`$FOO='bar' cmd` (the value is a Python expression: `$FOO=bar cmd` is a `NameError`)"
 xoxo = "`FOO=bar cmd`; `$FOO=… cmd` is an error with a hint"

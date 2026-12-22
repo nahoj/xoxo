@@ -1,6 +1,6 @@
 # xoxo for bash and zsh users
 
-What changes for someone who knows bash or zsh, grouped by why. Every line was checked with `xoxo -c` on 2026-11-20, and against zsh 5.9 (`zsh -f -c`, `zsh -f -i -c` for prompt behaviours) on 2026-12-03; the rules are in [the language reference](reference.md). Most errors below come with a hint giving the xoxo form.
+What changes for someone who knows bash or zsh, grouped by why. Every line was checked with `xoxo -c` on 2026-11-20, and against zsh 5.9 (`zsh -f -c`, `zsh -f -i -c` for prompt behaviours) on 2026-12-03 (the lines on variables: 2026-12-22); the rules are in [the language reference](reference.md). Most errors below come with a hint giving the xoxo form.
 
 "(same as OSH)" marks a rule that OSH, the bash-compatible shell of the Oils project, takes too against bash (its `known-differences` list); "(same as OSH `strict_x`)", one that OSH has as a strict option, named. It is evidence that bash's behaviour was not worth keeping, not a promise to follow OSH.
 
@@ -45,11 +45,24 @@ xoxo is Python with commands in it: the following are written as in Python. A st
 - `f() { …; }`
   - xoxo: `def f(): $ …`
 
-- `x=3` (a shell variable)
-  - xoxo: `x = 3`
+- `x=3` (a variable that is not exported)
+  - xoxo: `x=3`, the string, or `x = 3`, an `int`. In a function either is a local, which commands do not receive, and the global stays (bash assigns the global unless the name is `local`)
 
-- `export X=1`, `unset X`, `local`, `declare`
-  - xoxo: `$X = "1"`, `del $X`; Python variables are local to functions already
+- `export X=1`, `local`, `declare`
+  - xoxo: `export X=1` and `export X` as in bash, or `$X = "1"`. No `local` without `-x`, since an assignment in a function makes a local already; `local -x X=1` is an exported local. No `declare`, `typeset`, `readonly` or `export -n`
+
+- `unset X`
+  - bash: of a caller's local, the variable under it shows
+  - zsh: it stays unset until that caller returns
+  - xoxo: `del $X`, as bash
+
+- in a function, `local X=2` or `X=2` where `X` is exported
+  - bash: commands receive `2`
+  - zsh: with `local`, commands receive no `X`
+  - xoxo: `X=2` is a plain local, which commands do not see: they still receive the outer value. `local -x X=2` or `$X = "2"` for them to receive `2`. For `PATH`, `HOME`, `LANG`, etc. a warning says so
+
+- `( for f in a b; do echo $f; done )`
+  - xoxo: `( for f in ["a", "b"]: $ echo $f )`: after a header's colon the line is Python, in a subshell too, and a command there needs `$ `
 
 - `cmd=ls; $cmd`
   - xoxo: `cmd = "ls"`, then `@(cmd)` on its own line (after `;` the line stays Python)
@@ -95,6 +108,12 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
 - `echo $NOPE` is empty
   - xoxo: an error; `${NOPE:-}` for an optional value
 
+- in a function, `$y` before `local y=…` reads the outer `y`
+  - xoxo: `UnboundLocalError`, as in Python
+
+- `x=1; (x=$x+1)` reads the outer `x`
+  - xoxo: `UnboundLocalError`: a name that a subshell assigns is its own from its start. `$x = …` changes the inherited one; `PATH`, `HOME`, `LANG`, etc. work as in bash
+
 - `echo *.nomatch` passes the pattern
   - zsh: "no matches found", status 1, as xoxo
   - xoxo: an error (`config.failglob = False` for bash's behaviour); in a word with braces, `*.{py,md}` drops the `*.md` that matches nothing and fails only when no glob matches
@@ -122,8 +141,8 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
     - A subshell right inside `$(` is written with a blank: `$( (cd d) )`
     - A subshell in a subshell is either written with a blank: `( (cd d) )`, or does not end in `))`: `((a || b) && c)`
 
-- `x=3` alone sets a shell variable
-  - xoxo: the same, but a local in a function: a Python variable that commands do not receive. `x==3` is an error
+- `x==3` assigns `=3`
+  - xoxo: an error
 
 - `{a,b}`, `{1..5}`
   - xoxo: very similar to bash (the [bracex](https://facelessuser.github.io/bracex/) library), but a brace command name and more than 1000 words are errors

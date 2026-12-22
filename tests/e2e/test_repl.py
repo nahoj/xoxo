@@ -1,17 +1,22 @@
 """The REPL driven by prompt_toolkit's pipe input, with a real xonsh session."""
 
+import locale
 import re
+import sys
 import threading
 import time
 from collections.abc import Iterator
 from functools import partial
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
 import pytest
 from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.output import DummyOutput
+from xonsh.built_ins import XSH
 
+from tests.xocases import Case, all_cases, run_expectations
 from xoxo.config import config
 from xoxo.interpreter.builtins.source import source_file, source_xoxo
 from xoxo.repl import loop as repl_module
@@ -1026,6 +1031,68 @@ def test_an_exported_local_across_inputs(
     shell.run()
     captured = capfd.readouterr()
     assert (captured.out, captured.err) == ("exported\nglobal\n", "")
+
+
+def _as_typed(text: str) -> str:
+    """The keys that type ``text``: auto-indent gives a block's lines their
+    indentation, and an empty line ends the block. For blocks one level deep."""
+    lines = [*text.split("\n"), ""]
+    keys = []
+    for line, after in pairwise(lines):
+        keys.append(line.lstrip() + ENTER)
+        if line.startswith(" ") and not after.startswith(" "):
+            keys.append(ENTER)
+    return "".join(keys)
+
+
+@pytest.fixture
+def design_env(
+    xonsh_session: XonshBackend, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[None]:
+    """What ``tests/cases/design_variables.xo`` expects of ``xoxo -c``, in this
+    process, which its writes must not outlive."""
+    env = XSH.env
+    path = list(env["PATH"])
+    names = ("HOME", "PWD", "EDITOR", "LANG", "NEW", "MODE")
+    saved = {name: env[name] for name in names if name in env}
+    locale_before = locale.setlocale(locale.LC_ALL)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    env.update(HOME=str(tmp_path / "home"), PWD=str(tmp_path), EDITOR="inherited")
+    try:
+        yield
+    finally:
+        sys.modules.pop("home_library", None)
+        for name in names:
+            env.pop(name, None)
+        env.update(saved)
+        env["PATH"] = path
+        locale.setlocale(locale.LC_ALL, locale_before)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        pytest.param(c, id=c.id)
+        for c in all_cases()
+        if c.path.name == "design_variables.xo"
+    ],
+)
+def test_the_designs_examples_typed_at_the_prompt(
+    design_env: None,
+    repl: tuple[Repl, Any],
+    capfd: pytest.CaptureFixture[str],
+    case: Case,
+) -> None:
+    shell, pipe = repl
+    pipe.send_text(_as_typed(case.text) + CTRL_D)
+    status = shell.run()
+    captured = capfd.readouterr()
+    assert case.stdout is not None
+    assert run_expectations(captured.out, status) == run_expectations(
+        case.stdout, case.status
+    ), captured.err
+    assert captured.err == ""
 
 
 def test_there_is_no_history_command(

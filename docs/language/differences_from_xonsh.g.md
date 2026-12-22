@@ -27,6 +27,8 @@ A row marked `[later]`, `[no]` or `[open]` in its text is not built.
 | split output into arguments | `@$(cmd)` | [later], spelling not fixed (`@($(cmd).split())` meanwhile).<br>`@$(…)` at the start of a word is an error with this hint; `x@$(cmd)` is `x@` + `$(cmd)`. | intent, robustness |  |
 |  | `echo "a\tb"` (tab) | `echo @("a\tb")`<br>Double quotes follow bash: `\t` stays two characters. | bash |  |
 |  | `echo '$HOME'` (xonsh expands it!) | `echo "$HOME"`<br>Single quotes are literal, as in bash. | bash |  |
+| `$x` and Python names | `$x` is the environment only: after `x = 1`, `echo $x` prints `$x` | `$x` is looked up as `x` is: locals, enclosing functions, exported locals, globals, then the environment; after `x = 1`, `echo $x` prints `1` (language reference, Variables) | intent, bash |  |
+| a global named like a variable | after `EDITOR = "vim"`, commands still get the inherited `$EDITOR`: the global is Python's only | a global of an exported name is that variable: commands get `vim`.<br>Another global reaches them only after `$x = …` or `export x` | intent, bash |  |
 | for one command | `$FOO='bar' cmd` (the value is a Python expression: `$FOO=bar cmd` is a `NameError`) | `FOO=bar cmd`; `$FOO=… cmd` is an error with a hint | bash |  |
 |  | `cmd e> err.txt`, `a>`, `e>o` | `2> err.txt`, `&>`, `2>&1`<br>an error with the bash spelling as hint, when the word before `>` is exactly `e o a err out all`; `e >f`, `'e'>f`, `x2> f` are ordinary. | bash |  |
 | `&&`, `\|\|` | between commands; also `and`/`or`; in Python mode `&&` means `and` | between commands only; in P they are errors with a hint for `and`/`or`; a Python operand only as the last one: `make && @ notify()`.<br>`cmd1 and cmd2` is not a chain: `and` and `or` are not operators between commands. | bash, robustness |  |
@@ -135,6 +137,8 @@ Copying from Xonsh's own documentation: its examples are written after a `@ ` pr
 | typed values (`$PATH` is a list, `*PATH`/`*DIRS` are `EnvPath`) | yes | same: the values live in Xonsh's `Env` | runtime |  |
 | a path variable assigned a reference to itself | `$PATH = "/opt/bin:$PATH"` keeps the entry `$PATH`, expanded at each read: `RecursionError` in every later command | the entry stands for the old entries, as in bash | bash, robustness |  |
 | unset in Python | `KeyError` | `KeyError` | python |  |
+| a bare name that Python does not define | `print(HOME)` is a `NameError` | it reads the environment, after locals, globals and builtins; the prompt and `xoxo-lsp` mark such names | intent |  |
+| a value with no text form | commands get `str()` of it: `<built-in function print>`, `[1, 2]` | an error, in a word that reads it and when a command starts (`*PATH` and `*DIRS` lists and the other types Xonsh knows have a text form) | robustness |  |
 | `NAME=value` alone | – | assigns the string, as `NAME = v` would there (`x=3` gives `"3"`); with a pipe, `&` or a redirection it is an error | bash | #209 |
 | temporary change | `with @.env.swap(FOO=1):` | `with @.env.swap(FOO=1):`, same spelling, xoxo's own object (restores the previous values on exit, also after an exception, and removes a name that was unset); `__xonsh__.env.swap(…)` still happens to work (Xonsh links `__xonsh__` into builtins; undocumented) | runtime | #119 |
 | documentation | `$VAR?`, `@.env.help(…)` | shown by completion after `$` | intent |  |

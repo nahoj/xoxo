@@ -205,7 +205,7 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
 - **Tests**: `test_scopes.py`: a row per exclusion. `tests/lsp/`: the token type, the warning for `foo`, none for `FOO`. `tests/repl/test_lexer.py`: the two styles, no mark inside a `def` for its parameters. `-m perf` (F8, L1).
 - **Done**: the rows pass. `rc.xo` and `tests/cases/*.xo` give no false warning, or the list of those left is in the report. One session.
 
-### [ ] T63 Docs, the design's examples as tests, close
+### [x] T63 Docs, the design's examples as tests, close
 
 - **Do**:
   - `tests/cases/design_variables.xo`: every example of §1 as a script, and as typed at the prompt in `tests/e2e/test_repl.py`; each point of §7's "What tests must show" is a row somewhere: list in the report which row proves which.

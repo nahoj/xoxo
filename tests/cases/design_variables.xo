@@ -1,0 +1,102 @@
+# Each example of §1 of the design (project/notes/2026-12-21_variables-exports-subshells-design.md) as a script, then what its §7 asks to be shown and no other file does. HOME is a temp directory named `home`, and EDITOR is inherited, with the value `inherited` (tests/e2e/conftest.py). The same at the prompt: tests/e2e/test_repl.py. Format: tests/xocases.py.
+
+# the environment's HOME, which bare names reach too
+echo $HOME | sed 's|.*/||'
+@ print(HOME.split("/")[-1])
+#> home
+#> home
+
+# `x` and `$x` are looked up the same way; `NAME=word` is a string; a global is not exported until `export`
+x = 1
+echo $x
+n=1
+@ print(repr(n))
+printenv x n || echo none
+export x
+printenv x
+#> 1
+#> '1'
+#> none
+#> 1
+
+# an inherited variable: the global is that variable
+EDITOR = "vim"
+printenv EDITOR
+#> vim
+
+# a shell variable, typed as Xonsh types it
+PATH = "/bin:/usr/bin"
+$PATH.append("/opt/bin")
+printenv PATH
+#> /bin:/usr/bin:/opt/bin
+
+# no binding anywhere: a new variable of the environment
+$NEW = "v"
+printenv NEW
+@ print("NEW" in globals())
+#> v
+#> False
+
+# a plain local is not exported, and the functions called do not see it
+y = "global"
+def f():
+    y = "f"
+    g()
+def g():
+    $ echo $y
+f()
+#> global
+
+# an exported local: `sort`, `h` and h's commands get C until `sorted_c` returns
+printf 'b\nB\na\n' > file
+def sorted_c():
+    local -x LC_ALL = "C"
+    $ sort file
+    h()
+def h():
+    $ echo $LC_ALL
+sorted_c()
+printenv LC_ALL || echo none
+#> B
+#> a
+#> b
+#> C
+#> none
+
+# no caller exports MODE: the shell's variable, for the rest of the session
+def fast():
+    $MODE = "fast"
+fast()
+echo $MODE
+printenv MODE
+#> fast
+#> fast
+
+# a subshell's own cwd, `x` and LANG: none outlives it
+$LANG = "C.UTF-8"
+x = 1
+start = ${ pwd }
+( cd /tmp; x = 2; LANG = "C"; locale ) > out
+grep ^LANG= out
+[[ $(pwd) == $start ]] && echo $x $LANG
+#> LANG=C
+#> 1 C.UTF-8
+
+# an inherited name assigned in a subshell: the subshell's children only (`git` is a stand-in)
+mkdir bin
+printf '#!/bin/sh\necho "$1 with $EDITOR"\n' > bin/git
+chmod +x bin/git
+$PATH.insert(0, $PWD + "/bin")
+( EDITOR = "vim"; git commit )
+printenv EDITOR
+#> commit with vim
+#> inherited
+
+# §7, bind on write is for the session's globals: a library's `HOME` is its own
+printf 'HOME = "library"\n' > home_library.py
+@ import sys; sys.path.insert(0, ".")
+import home_library
+@ print(home_library.HOME)
+echo $HOME | sed 's|.*/||'
+#> library
+#> home

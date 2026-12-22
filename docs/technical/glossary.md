@@ -32,7 +32,15 @@ The words xoxo's docs, code and tests use, one meaning each. When a name in the 
 
 **Group**: `{ L }`: `L` run in the current context (`Compound`).
 
-**Subshell**: `( L )` (`Compound`): changes to the working directory and environment do not outlive it. `$(…)` also runs in one. xoxo does not fork for it.
+**Subshell**: `( L )` (`Compound`): changes to the working directory, the environment and Python names do not outlive it. `$(…)`, `<(…)`, and a stage or job that runs Python code also run in one. xoxo does not fork for it.
+
+**Shell**: the main shell or a subshell, where the difference with the session matters.
+
+**Exported local**: a local of a function that the functions it calls and their commands see until the call ends (`local -x`, or `$x = v` or `export x` of a local).
+
+**Shell variable**: `PATH`, `PWD`, `OLDPWD`, `CDPATH`, `HOME`: what decides what the shell does. No Python global holds it, and each shell has its own.
+
+**Process variable**: `LANG`, `TZ`, `LC_…`: what decides what the process does. No Python global holds it, and the process has one value, the main shell's: `os.environ`, the locale and the time zone follow it.
 
 **Body**: the statements inside a subshell, a group or a form (`Body`).
 

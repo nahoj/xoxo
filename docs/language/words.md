@@ -6,7 +6,7 @@ In Unix-shell code, a basic command is a ***list*** (`L`) of words. A **word** i
 
 - bare text: literal
 - `\c`: before an ASCII character but a letter or a digit, that character, literal (`foo\ bar`, `\*`, `\$`, `\.`); before a letter, a digit or a non-ASCII character, the backslash is kept (`rg \bfoo\b`, `grep -E \d+`), where bash and zsh drop it. Backslash-newline joins lines.
-- `$NAME`, `${NAME}`: the value of the environment variable as a string, one argument. An error if unset.
+- `$NAME`, `${NAME}`: the value of the variable `NAME`, [looked up as the name is in Python](reference.md#variables), as text, one argument. An error if unset.
 - `${NAME:-default}`: the value, or `default` when unset or empty
 - `$?`: the exit status of the last command, as a string
 - `$(L)`, `${ L }`: the value of the list `L`, converted to arguments. Captured text is one argument.

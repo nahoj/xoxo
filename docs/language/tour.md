@@ -83,16 +83,38 @@ cp @src(1) @dir"/out"     # `@(src(1))`, `@(dir)"/out"`
 
 Reference: [conversions](reference.md#value-to-arguments).
 
-### Variables for one command
+### Variables
 
-`NAME=value cmd` sets a variable for that command. In Python, `$NAME` reads and assigns the environment.
+`$x` in a command and `x` in Python are looked up the same way, and a name that Python does not define is read from the environment. `NAME=word` alone assigns a string. A global is the shell's own: commands receive it after `export x` or `$x = …`, except that a global named like a variable that they already receive is that variable.
+
+```xoxo
+x = 1
+echo $x                       # prints 1
+n=3                           # the string "3"; `n = 3` is the int 3
+export x                      # commands receive x=1 from now on
+export GREETING=hello         # or `$GREETING = "hello"`
+EDITOR = "vim"                # EDITOR was inherited: commands get vim
+@ print(HOME)                 # the environment's HOME
+$PATH.append("/opt/bin")      # or `PATH = "/bin:/usr/bin"`: command lookup uses it at once
+```
+
+`NAME=value cmd` sets a variable for that command only.
 
 ```xoxo
 EDITOR=vim git rebase -i HEAD~3
 FOO=bar sh -c 'echo $FOO'     # prints bar
 echo ${FOO:-unset}            # prints unset: it was set for that command only
-$PATH.append("/opt/bin")
 ```
+
+In a function an assignment makes a local, which commands do not see. `local -x` exports one: the functions that this call runs and their commands see it until the call returns.
+
+```xoxo
+def sorted_c():
+    local -x LC_ALL = "C"     # `sort` gets it, and nothing after the call does
+    $ sort data.txt
+```
+
+Reference: [variables](reference.md#variables).
 
 ### Redirections
 
@@ -234,12 +256,14 @@ Reference: [the function side](reference.md#the-function-side-of--and-).
 
 ### Subshells and groups
 
-`( … )` and `$(…)` run in a subshell: the directory, the environment and the umask come back after it.
+`( … )` and `$(…)` run in a subshell: the directory, the environment, the umask and what Python assigns there do not outlive it.
 
 ```xoxo
 (cd src && make)
 root = $(cd @(d) && git rev-parse --show-toplevel)
 (cd src && pwd); pwd      # prints .../src, then the directory we were in
+( EDITOR = "vim"; git commit )   # git gets vim, the shell keeps its own
+( x = 2; echo $x )        # prints 2; `x` outside is unchanged
 ```
 
 `{ … }`, a group, and `${ … }` are the same without the subshell, as in bash: a `cd` inside stays, `exit` leaves the shell. `{` is a word followed by a space; the `}` that matches it closes, so the `;` before it is optional. `${ … }` is a value, like `$(…)`: the word goes on after its `}`.
