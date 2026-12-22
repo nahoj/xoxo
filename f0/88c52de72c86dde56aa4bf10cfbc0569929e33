@@ -1,0 +1,23 @@
+project/STATUS.md
+  s_c00d7fd8de6c11::t_013156c2ef4b1d 3,7,12
+project/TASKS.md
+  s_c00d7fd8de6c11::t_460e40004cd8cb 150-170
+src/xoxo/compiler/prewrite.py
+  s_c00d7fd8de6c11::t_a0fb8cb774f493 193-202,208,226
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f088c52de72c86dde56aa4bf10cfbc0569929e33",
+  "prompts": {},
+  "sessions": {
+    "s_c00d7fd8de6c11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "45097a50-6ae9-4941-80d1-4ca581a91b26",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
