@@ -1,0 +1,29 @@
+.claude/workflows/xoxo-milestones.js
+  s_c00d7fd8de6c11::t_24080782abf81d 37-42
+  s_c00d7fd8de6c11::t_6776884a037fac 526-531
+  s_c00d7fd8de6c11::t_d496511087a5ab 89-90,92-93
+  s_c00d7fd8de6c11::t_914113c433ffc6 567-569
+  s_c00d7fd8de6c11::t_5062cd5741b8a9 4,6
+  s_c00d7fd8de6c11::t_23b39ed0a9a37a 249-265
+  s_c00d7fd8de6c11::t_bf313a864489ed 445-458
+  s_c00d7fd8de6c11::t_823c4dba7f4fb7 112-123,125,210
+  s_c00d7fd8de6c11::t_437d88404a8cd0 59,88,111,208,248,411,413,438,444,525,551,557,566
+.gitignore
+  s_c00d7fd8de6c11::t_3f82f5097077d9 10-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "99afca0810172d701a194c9793360f71e19ae712",
+  "prompts": {},
+  "sessions": {
+    "s_c00d7fd8de6c11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "45097a50-6ae9-4941-80d1-4ca581a91b26",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
