@@ -1,0 +1,41 @@
+docs/technical/architecture.md
+  s_c00d7fd8de6c11::t_cf8accba9b6d7a 117
+project/STATUS.md
+  s_c00d7fd8de6c11::t_4799d84b836cff 3,7
+project/TASKS.md
+  s_c00d7fd8de6c11::t_b3c9e312973259 253
+src/xoxo/interpreter/aliases.py
+  s_c00d7fd8de6c11::t_e7755e4374a4c2 34-36
+src/xoxo/runtime/backend.py
+  s_c00d7fd8de6c11::t_a62fd508cbcb57 238-242
+src/xoxo/runtime/subshell.py
+  s_c00d7fd8de6c11::t_14b687e0f9e0dc 4-5,71-72,80-83,97,105,127
+src/xoxo/runtime/xonsh_aliases.py
+  s_c00d7fd8de6c11::t_64f3a05c4eeaf0 5-6,12,20-22,45,51,66-93,428-445,461-500,572-583,599,605-606,618-619,627
+src/xoxo/runtime/xonsh_backend.py
+  s_c00d7fd8de6c11::t_8a2d1d6b07679d 45,50,351-353,389,425-426
+tests/backend/test_xonsh_compat.py
+  s_c00d7fd8de6c11::t_1bc111cc85845f 461-469
+tests/cases/aliases.xo
+  s_c00d7fd8de6c11::t_6afb3dbb16e99e 528-614
+tests/fakes.py
+  s_c00d7fd8de6c11::t_4b8bbec426dc5e 13,146-148
+tests/interpreter/test_sources.py
+  s_c00d7fd8de6c11::t_e2a4922a713992 4-6,129-146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f0af430ab38afc22d22077223394063d298a2fd2",
+  "prompts": {},
+  "sessions": {
+    "s_c00d7fd8de6c11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "45097a50-6ae9-4941-80d1-4ca581a91b26",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
