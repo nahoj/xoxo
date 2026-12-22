@@ -192,12 +192,23 @@ class EnvAssign:
 
 
 @dataclass(frozen=True, slots=True)
+class Body:
+    """The statements of a group or a form. When every one is a Unix list, ``lists``
+    holds them and ``region`` is None; else ``lists`` is empty and ``region`` is the
+    Python text of the statements (kind="module"), the lists among them its holes."""
+
+    span: Span  # between the opener and the closer or the capture flags
+    lists: tuple[UList, ...]
+    region: PRegion | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class Group:
     """`( L ; L … )` with its redirections, a subshell; `{ L ; L … }` when not
-    ``subshell``: the lists run in the current context."""
+    ``subshell``: the statements run in the current context."""
 
     span: Span
-    body: tuple[UList, ...]
+    body: Body
     redirects: tuple[Redir, ...]
     subshell: bool = True
 
@@ -277,11 +288,11 @@ NO_STREAMS: Streams = frozenset()
 @dataclass(frozen=True, slots=True)
 class Capture:
     """`$(L)` or `$(L |-e)`, in a word (``in_dq`` says whether inside double quotes) or
-    in P. Without flags it captures stdout. `${ L }` when not ``subshell``: the lists
-    run in the current context."""
+    in P. Without flags it captures stdout. `${ L }` when not ``subshell``: the
+    statements run in the current context."""
 
     span: Span
-    body: tuple[UList, ...]
+    body: Body
     in_dq: bool = False
     streams: Streams = STDOUT
     subshell: bool = True
@@ -289,11 +300,11 @@ class Capture:
 
 @dataclass(frozen=True, slots=True)
 class ProcSub:
-    """`<(L)` in a word: the path of a temp file that holds what the lists write
+    """`<(L)` in a word: the path of a temp file that holds what the body writes
     (decision 197)."""
 
     span: Span
-    body: tuple[UList, ...]
+    body: Body
 
 
 @dataclass(frozen=True, slots=True)
@@ -335,7 +346,7 @@ class ResultForm:
     runs on the session's own streams, and has no flags."""
 
     span: Span
-    body: tuple[UList, ...]
+    body: Body
     streams: Streams = NO_STREAMS
     uncaptured: bool = False
 

@@ -66,7 +66,8 @@ ROWS = [
     ("![make |-oe", []),
     ("$(ls |-O", [("e", 8, 8)]),
     ("x = $(ls |-e ", []),
-    ("x = $(g", [("gist ", 6, 7), ("git ", 6, 7), ("gs ", 6, 7)]),
+    # a statement of a body: Python keywords too, as at the start of a line
+    ("x = $(g", [("gist ", 6, 7), ("git ", 6, 7), ("global ", 6, 7), ("gs ", 6, 7)]),
 ]
 
 

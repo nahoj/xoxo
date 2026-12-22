@@ -25,7 +25,7 @@ OPERATORS = [
     ("a &; b", f"{S} W_TEXT[a] AMP[&] SEMI[;] {S} W_TEXT[b]"),
     ("a & b", f"{S} W_TEXT[a] AMP[&] {S} W_TEXT[b]"),
     ("a &\nb", f"{S} W_TEXT[a] AMP[&] NEWLINE[\\n] {S} W_TEXT[b]"),
-    ("(a &)", f"{S} GROUP_OPEN[(] W_TEXT[a] AMP[&] CLOSE[)]"),
+    ("(a &)", f"{S} GROUP_OPEN[(] {S} W_TEXT[a] AMP[&] CLOSE[)]"),
 ]  # fmt: skip
 
 
@@ -87,35 +87,35 @@ REDIRECTIONS = [
     ("FOO=1 >f cmd", f"{S} ENV_ASSIGN[FOO=] W_TEXT[1] REDIR[>] W_TEXT[f] W_TEXT[cmd]"),
     # reserved forms
     ("a >(b)", f"{S} W_TEXT[a] ERROR[>(] W_TEXT[b] ERROR[)]"),
-    ("a <<(b)", f"{S} W_TEXT[a] ERROR[<<(] PROC_OPEN[<(] W_TEXT[b] CLOSE[)]"),
+    ("a <<(b)", f"{S} W_TEXT[a] ERROR[<<(] PROC_OPEN[<(] {S} W_TEXT[b] CLOSE[)]"),
     # `<(L)`: a word, or a part of one; the rules of `$(`
-    ("a <(b)", f"{S} W_TEXT[a] PROC_OPEN[<(] W_TEXT[b] CLOSE[)]"),
-    ("a --f=<(b)x", f"{S} W_TEXT[a] W_TEXT[--f=] PROC_OPEN[<(] W_TEXT[b] CLOSE[)] W_TEXT[x]"),
-    ("cat =(ls)", f"{S} W_TEXT[cat] ERROR[=(] W_TEXT[ls] CLOSE[)]"),
-    ("a < <(b)", f"{S} W_TEXT[a] REDIR[<] PROC_OPEN[<(] W_TEXT[b] CLOSE[)]"),
-    ("a <(b <(c))", f"{S} W_TEXT[a] PROC_OPEN[<(] W_TEXT[b] PROC_OPEN[<(] W_TEXT[c] CLOSE[)] CLOSE[)]"),
-    ("a <(b | c; d)", f"{S} W_TEXT[a] PROC_OPEN[<(] W_TEXT[b] PIPE[|] W_TEXT[c] SEMI[;] W_TEXT[d] CLOSE[)]"),
+    ("a <(b)", f"{S} W_TEXT[a] PROC_OPEN[<(] {S} W_TEXT[b] CLOSE[)]"),
+    ("a --f=<(b)x", f"{S} W_TEXT[a] W_TEXT[--f=] PROC_OPEN[<(] {S} W_TEXT[b] CLOSE[)] W_TEXT[x]"),
+    ("cat =(ls)", f"{S} W_TEXT[cat] ERROR[=(] {S} W_TEXT[ls] CLOSE[)]"),
+    ("a < <(b)", f"{S} W_TEXT[a] REDIR[<] PROC_OPEN[<(] {S} W_TEXT[b] CLOSE[)]"),
+    ("a <(b <(c))", f"{S} W_TEXT[a] PROC_OPEN[<(] {S} W_TEXT[b] PROC_OPEN[<(] {S} W_TEXT[c] CLOSE[)] CLOSE[)]"),
+    ("a <(b | c; d)", f"{S} W_TEXT[a] PROC_OPEN[<(] {S} W_TEXT[b] PIPE[|] W_TEXT[c] SEMI[;] {S} W_TEXT[d] CLOSE[)]"),
     ("a `b`", f"{S} W_TEXT[a] ERROR[`] W_TEXT[b] ERROR[`]"),
     # `{ L }` and `${ L }` (2026-11-22): `}` closes as a whole word
-    ("{ a; }", f"{S} BRACE_OPEN[{{] W_TEXT[a] SEMI[;] CLOSE[}}]"),
-    ("{ a }", f"{S} BRACE_OPEN[{{] W_TEXT[a] CLOSE[}}]"),
-    ("{ a }x }", f"{S} BRACE_OPEN[{{] W_TEXT[a] CLOSE[}}] W_TEXT[x] ERROR[}}]"),
-    ("{ a b} }", f"{S} BRACE_OPEN[{{] W_TEXT[a] W_TEXT[b] CLOSE[}}] ERROR[}}]"),
-    ("{ a {b} }", f"{S} BRACE_OPEN[{{] W_TEXT[a] W_TEXT[{{b}}] CLOSE[}}]"),
+    ("{ a; }", f"{S} BRACE_OPEN[{{] {S} W_TEXT[a] SEMI[;] CLOSE[}}]"),
+    ("{ a }", f"{S} BRACE_OPEN[{{] {S} W_TEXT[a] CLOSE[}}]"),
+    ("{ a }x }", f"{S} BRACE_OPEN[{{] {S} W_TEXT[a] CLOSE[}}] W_TEXT[x] ERROR[}}]"),
+    ("{ a b} }", f"{S} BRACE_OPEN[{{] {S} W_TEXT[a] W_TEXT[b] CLOSE[}}] ERROR[}}]"),
+    ("{ a {b} }", f"{S} BRACE_OPEN[{{] {S} W_TEXT[a] W_TEXT[{{b}}] CLOSE[}}]"),
     ("echo [a\nb]", f"{S} W_TEXT[echo] W_TEXT[[a] CONT[\\n] W_TEXT[b]]"),
     ("echo *.[(]x", f"{S} W_TEXT[echo] W_TEXT[*.[(]x]"),
-    ("{ a; }> f", f"{S} BRACE_OPEN[{{] W_TEXT[a] SEMI[;] CLOSE[}}] REDIR[>] W_TEXT[f]"),
+    ("{ a; }> f", f"{S} BRACE_OPEN[{{] {S} W_TEXT[a] SEMI[;] CLOSE[}}] REDIR[>] W_TEXT[f]"),
     ("{a; }", f"{S} W_TEXT[{{a] ERROR[{{] SEMI[;] {S} ERROR[}}]"),
     ("{;", f"{S} W_TEXT[{{] ERROR[{{] SEMI[;]"),
     ("echo { a }", f"{S} W_TEXT[echo] W_TEXT[{{] W_TEXT[a] W_TEXT[}}]"),
     ("echo a }", f"{S} W_TEXT[echo] W_TEXT[a] ERROR[}}]"),
-    ("echo ${ a; }", f"{S} W_TEXT[echo] CSUBST_OPEN[${{] W_TEXT[a] SEMI[;] CLOSE[}}]"),
-    ("echo ${ a }/x", f"{S} W_TEXT[echo] CSUBST_OPEN[${{] W_TEXT[a] CLOSE[}}] W_TEXT[/x]"),
-    ("echo ${ a b}x", f"{S} W_TEXT[echo] CSUBST_OPEN[${{] W_TEXT[a] W_TEXT[b] CLOSE[}}] W_TEXT[x]"),
+    ("echo ${ a; }", f"{S} W_TEXT[echo] CSUBST_OPEN[${{] {S} W_TEXT[a] SEMI[;] CLOSE[}}]"),
+    ("echo ${ a }/x", f"{S} W_TEXT[echo] CSUBST_OPEN[${{] {S} W_TEXT[a] CLOSE[}}] W_TEXT[/x]"),
+    ("echo ${ a b}x", f"{S} W_TEXT[echo] CSUBST_OPEN[${{] {S} W_TEXT[a] W_TEXT[b] CLOSE[}}] W_TEXT[x]"),
     ("echo ${HOME}", f"{S} W_TEXT[echo] VAR_BRACED[${{HOME}}]"),
-    ('echo "${ a; }/x"', f"{S} W_TEXT[echo] DQ_OPEN[\"] CSUBST_OPEN[${{] W_TEXT[a] SEMI[;] CLOSE[}}] DQ_TEXT[/x] DQ_CLOSE[\"]"),
-    ("{ x |$ cat }", f"{S} BRACE_OPEN[{{] W_TEXT[x] UPIPE[|$] W_TEXT[cat] CLOSE[}}]"),
-    ("{ $(a }) }", f"{S} BRACE_OPEN[{{] SUBST_OPEN[$(] W_TEXT[a] ERROR[}}] CLOSE[)] CLOSE[}}]"),
+    ('echo "${ a; }/x"', f"{S} W_TEXT[echo] DQ_OPEN[\"] CSUBST_OPEN[${{] {S} W_TEXT[a] SEMI[;] CLOSE[}}] DQ_TEXT[/x] DQ_CLOSE[\"]"),
+    ("{ x |$ cat }", f"{S} BRACE_OPEN[{{] {S} W_TEXT[x] UPIPE[|$] W_TEXT[cat] CLOSE[}}]"),
+    ("{ $(a }) }", f"{S} BRACE_OPEN[{{] {S} SUBST_OPEN[$(] {S} W_TEXT[a] ERROR[}}] CLOSE[)] CLOSE[}}]"),
 ]  # fmt: skip
 
 
@@ -147,7 +147,7 @@ UNTARGETED = [
     ("make 2>", f"{S} W_TEXT[make] REDIR[2>] ERROR[2>]"),
     ("make &>", f"{S} W_TEXT[make] REDIR[&>] ERROR[&>]"),
     ("make -j8 &>", f"{S} W_TEXT[make] W_TEXT[-j8] REDIR[&>] ERROR[&>]"),
-    ("(make -j8 &>)", f"{S} GROUP_OPEN[(] W_TEXT[make] W_TEXT[-j8] REDIR[&>] ERROR[&>] CLOSE[)]"),
+    ("(make -j8 &>)", f"{S} GROUP_OPEN[(] {S} W_TEXT[make] W_TEXT[-j8] REDIR[&>] ERROR[&>] CLOSE[)]"),
     ("make 2> && x", f"{S} W_TEXT[make] REDIR[2>] ERROR[2>] AND_AND[&&] W_TEXT[x]"),
     ("a | b 2>", f"{S} W_TEXT[a] PIPE[|] W_TEXT[b] REDIR[2>] ERROR[2>]"),
     ("a 2> | b", f"{S} W_TEXT[a] REDIR[2>] ERROR[2>] PIPE[|] W_TEXT[b]"),
@@ -209,18 +209,18 @@ def test_continuation(text: str, expected: str) -> None:
     assert show(text) == expected
 
 
-# A newline inside a group or `$(` is `;` (review G1), unless something continues.
+# A newline inside a group or `$(` ends a statement, unless something continues.
 NEWLINES_IN_GROUPS = [
-    ("(a\nb)", f"{S} GROUP_OPEN[(] W_TEXT[a] SEMI[\\n] W_TEXT[b] CLOSE[)]"),
-    ("(a;\nb)", f"{S} GROUP_OPEN[(] W_TEXT[a] SEMI[;] CONT[\\n] W_TEXT[b] CLOSE[)]"),
-    ("(\na)", f"{S} GROUP_OPEN[(] CONT[\\n] W_TEXT[a] CLOSE[)]"),
-    ("(a |\nb)", f"{S} GROUP_OPEN[(] W_TEXT[a] PIPE[|] CONT[\\n] W_TEXT[b] CLOSE[)]"),
-    ("(a\n\nb)", f"{S} GROUP_OPEN[(] W_TEXT[a] SEMI[\\n] CONT[\\n] W_TEXT[b] CLOSE[)]"),
-    ("(a\n)", f"{S} GROUP_OPEN[(] W_TEXT[a] SEMI[\\n] CLOSE[)]"),
+    ("(a\nb)", f"{S} GROUP_OPEN[(] {S} W_TEXT[a] NEWLINE[\\n] {S} W_TEXT[b] CLOSE[)]"),
+    ("(a;\nb)", f"{S} GROUP_OPEN[(] {S} W_TEXT[a] SEMI[;] NEWLINE[\\n] {S} W_TEXT[b] CLOSE[)]"),
+    ("(\na)", f"{S} GROUP_OPEN[(] NEWLINE[\\n] {S} W_TEXT[a] CLOSE[)]"),
+    ("(a |\nb)", f"{S} GROUP_OPEN[(] {S} W_TEXT[a] PIPE[|] CONT[\\n] W_TEXT[b] CLOSE[)]"),
+    ("(a\n\nb)", f"{S} GROUP_OPEN[(] {S} W_TEXT[a] NEWLINE[\\n] NEWLINE[\\n] {S} W_TEXT[b] CLOSE[)]"),
+    ("(a\n)", f"{S} GROUP_OPEN[(] {S} W_TEXT[a] NEWLINE[\\n] CLOSE[)]"),
     ("echo $(a\nb)",
-     f"{S} W_TEXT[echo] SUBST_OPEN[$(] W_TEXT[a] SEMI[\\n] W_TEXT[b] CLOSE[)]"),
-    ("(a; b)", f"{S} GROUP_OPEN[(] W_TEXT[a] SEMI[;] W_TEXT[b] CLOSE[)]"),
-    ("(a) x", f"{S} GROUP_OPEN[(] W_TEXT[a] CLOSE[)] W_TEXT[x]"),
+     f"{S} W_TEXT[echo] SUBST_OPEN[$(] {S} W_TEXT[a] NEWLINE[\\n] {S} W_TEXT[b] CLOSE[)]"),
+    ("(a; b)", f"{S} GROUP_OPEN[(] {S} W_TEXT[a] SEMI[;] {S} W_TEXT[b] CLOSE[)]"),
+    ("(a) x", f"{S} GROUP_OPEN[(] {S} W_TEXT[a] CLOSE[)] W_TEXT[x]"),
 ]  # fmt: skip
 
 
@@ -257,8 +257,8 @@ HEADER_COLONS = [
     # a statement's `$ ` is not in a header; groups hide the colon
     ("$ scp host: x", f"{S} OPEN_U[$] W_TEXT[scp] W_TEXT[host:] W_TEXT[x]"),
     ("if $ (a: b): x",
-     "STMT_P PY[if] OPEN_U[$] GROUP_OPEN[(] W_TEXT[a:] W_TEXT[b] CLOSE[)] HEADER_COLON[:] "
-     "STMT_P PY[x]"),
+     "STMT_P PY[if] OPEN_U[$] GROUP_OPEN[(] STMT_U W_TEXT[a:] W_TEXT[b] CLOSE[)] "
+     "HEADER_COLON[:] STMT_P PY[x]"),
 ]  # fmt: skip
 
 
@@ -287,7 +287,7 @@ ENV_ONLY = [
     ("FOO=1 > f",
      f"{S} ENV_ASSIGN[FOO=] W_TEXT[1] REDIR[>] W_TEXT[f] ERROR[FOO=1 > f]"),
     ("a | FOO=1", f"{S} W_TEXT[a] PIPE[|] ENV_ASSIGN[FOO=] W_TEXT[1] ERROR[FOO=1]"),
-    ("(FOO=1)", f"{S} GROUP_OPEN[(] ENV_ASSIGN[FOO=] W_TEXT[1] ERROR[FOO=1] CLOSE[)]"),
+    ("(FOO=1)", f"{S} GROUP_OPEN[(] {S} ENV_ASSIGN[FOO=] W_TEXT[1] ERROR[FOO=1] CLOSE[)]"),
 ]  # fmt: skip
 
 
@@ -348,7 +348,7 @@ FRAMES = [
     ("ls |$ cat && x", ["MODULE", "U_LIST"]),
     ("make && @ x", ["MODULE", "U_LIST", "P_REGION"]),
     ("ls | grep", ["MODULE", "U_LIST"]),
-    ("(a | b", ["MODULE", "U_LIST", "U_LIST"]),
+    ("(a | b", ["MODULE", "U_LIST", "BODY", "U_LIST"]),
     ("if $ a", ["MODULE", "P_REGION", "U_LIST"]),
     ("if $ a:", ["MODULE"]),
     ("if $ a: b", ["MODULE", "P_REGION"]),

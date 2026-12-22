@@ -18,69 +18,69 @@ P_FORMS = [
     ("x = $? + 1", f"{P} PY[x] PY[=] STATUS[$?] PY[+] PY[1]"),
     ("if $?: pass",
      f"{P} PY[if] STATUS[$?] HEADER_COLON[:] {P} PY[pass]"),
-    ("x = $(ls)", f"{P} PY[x] PY[=] SUBST_OPEN[$(] W_TEXT[ls] CLOSE[)]"),
+    ("x = $(ls)", f"{P} PY[x] PY[=] SUBST_OPEN[$(] {S} W_TEXT[ls] CLOSE[)]"),
     ("x = ![make -j8]",
-     f"{P} PY[x] PY[=] RESULT_OPEN[![] W_TEXT[make] W_TEXT[-j8] CLOSE[]]"),
+     f"{P} PY[x] PY[=] RESULT_OPEN[![] {S} W_TEXT[make] W_TEXT[-j8] CLOSE[]]"),
     ("x = ![make -j8 |-oe]",
-     f"{P} PY[x] PY[=] RESULT_OPEN[![] W_TEXT[make] W_TEXT[-j8] CAPTURE_FLAGS[|-oe] CLOSE[]]"),
+     f"{P} PY[x] PY[=] RESULT_OPEN[![] {S} W_TEXT[make] W_TEXT[-j8] CAPTURE_FLAGS[|-oe] CLOSE[]]"),
     ("x = ![a; b |-oe]",
-     f"{P} PY[x] PY[=] RESULT_OPEN[![] W_TEXT[a] SEMI[;] W_TEXT[b] CAPTURE_FLAGS[|-oe] CLOSE[]]"),
+     f"{P} PY[x] PY[=] RESULT_OPEN[![] {S} W_TEXT[a] SEMI[;] {S} W_TEXT[b] CAPTURE_FLAGS[|-oe] CLOSE[]]"),
     ("j = !(pytest |-o)",
      f"{P} PY[j] PY[=] JOB_OPEN[!(] W_TEXT[pytest] CAPTURE_FLAGS[|-o] CLOSE[)]"),
     ("x = $(make |-eO)",
-     f"{P} PY[x] PY[=] SUBST_OPEN[$(] W_TEXT[make] CAPTURE_FLAGS[|-eO] CLOSE[)]"),
+     f"{P} PY[x] PY[=] SUBST_OPEN[$(] {S} W_TEXT[make] CAPTURE_FLAGS[|-eO] CLOSE[)]"),
     ("x = $(ls | -eO )",
-     f"{P} PY[x] PY[=] SUBST_OPEN[$(] W_TEXT[ls] CAPTURE_FLAGS[| -eO] CLOSE[)]"),
+     f"{P} PY[x] PY[=] SUBST_OPEN[$(] {S} W_TEXT[ls] CAPTURE_FLAGS[| -eO] CLOSE[)]"),
     ("x = $(ls |-e\n)",
-     f"{P} PY[x] PY[=] SUBST_OPEN[$(] W_TEXT[ls] CAPTURE_FLAGS[|-e] CONT[\\n] CLOSE[)]"),
+     f"{P} PY[x] PY[=] SUBST_OPEN[$(] {S} W_TEXT[ls] CAPTURE_FLAGS[|-e] NEWLINE[\\n] CLOSE[)]"),
     ("x = $(ls |\n-e)",
-     f"{P} PY[x] PY[=] SUBST_OPEN[$(] W_TEXT[ls] PIPE[|] CONT[\\n] W_TEXT[-e] CLOSE[)]"),
+     f"{P} PY[x] PY[=] SUBST_OPEN[$(] {S} W_TEXT[ls] PIPE[|] CONT[\\n] W_TEXT[-e] CLOSE[)]"),
     ("x = $(ls |$ cat |-e)",
-     f"{P} PY[x] PY[=] SUBST_OPEN[$(] W_TEXT[ls] UPIPE[|$] W_TEXT[cat] CAPTURE_FLAGS[|-e] CLOSE[)]"),
+     f"{P} PY[x] PY[=] SUBST_OPEN[$(] {S} W_TEXT[ls] UPIPE[|$] W_TEXT[cat] CAPTURE_FLAGS[|-e] CLOSE[)]"),
     ("x = $(ls |'-e')",
-     f"{P} PY[x] PY[=] SUBST_OPEN[$(] W_TEXT[ls] PIPE[|] W_SQ['-e'] CLOSE[)]"),
+     f"{P} PY[x] PY[=] SUBST_OPEN[$(] {S} W_TEXT[ls] PIPE[|] W_SQ['-e'] CLOSE[)]"),
     ("x = $(ls |-1)",
-     f"{P} PY[x] PY[=] SUBST_OPEN[$(] W_TEXT[ls] PIPE[|] W_TEXT[-1] CLOSE[)]"),
+     f"{P} PY[x] PY[=] SUBST_OPEN[$(] {S} W_TEXT[ls] PIPE[|] W_TEXT[-1] CLOSE[)]"),
     ("x = $(ls |-e.x)",
-     f"{P} PY[x] PY[=] SUBST_OPEN[$(] W_TEXT[ls] PIPE[|] W_TEXT[-e.x] CLOSE[)]"),
+     f"{P} PY[x] PY[=] SUBST_OPEN[$(] {S} W_TEXT[ls] PIPE[|] W_TEXT[-e.x] CLOSE[)]"),
     ("x = $(ls |&-e)",
-     f"{P} PY[x] PY[=] SUBST_OPEN[$(] W_TEXT[ls] PIPE_AMP[|&] W_TEXT[-e] CLOSE[)]"),
+     f"{P} PY[x] PY[=] SUBST_OPEN[$(] {S} W_TEXT[ls] PIPE_AMP[|&] W_TEXT[-e] CLOSE[)]"),
     ("x = $(ls || -e)",
-     f"{P} PY[x] PY[=] SUBST_OPEN[$(] W_TEXT[ls] OR_OR[||] W_TEXT[-e] CLOSE[)]"),
+     f"{P} PY[x] PY[=] SUBST_OPEN[$(] {S} W_TEXT[ls] OR_OR[||] W_TEXT[-e] CLOSE[)]"),
     ("x = ![[ -f x ]]",
-     f"{P} PY[x] PY[=] RESULT_OPEN[![] W_TEXT[[] W_TEXT[-f] W_TEXT[x] W_TEXT[]] CLOSE[]]"),
+     f"{P} PY[x] PY[=] RESULT_OPEN[![] {S} W_TEXT[[] W_TEXT[-f] W_TEXT[x] W_TEXT[]] CLOSE[]]"),
     ("x = ![ls *.[ch]]",
-     f"{P} PY[x] PY[=] RESULT_OPEN[![] W_TEXT[ls] W_TEXT[*.[ch]] CLOSE[]]"),
-    ("![ls].err", f"{P} RESULT_OPEN[![] W_TEXT[ls] CLOSE[]] PY[.] PY[err]"),
+     f"{P} PY[x] PY[=] RESULT_OPEN[![] {S} W_TEXT[ls] W_TEXT[*.[ch]] CLOSE[]]"),
+    ("![ls].err", f"{P} RESULT_OPEN[![] {S} W_TEXT[ls] CLOSE[]] PY[.] PY[err]"),
     ("x = $[ls]",
-     f"{P} PY[x] PY[=] UNCAPTURED_OPEN[$[] W_TEXT[ls] CLOSE[]]"),
-    ("$[ls]", f"{P} UNCAPTURED_OPEN[$[] W_TEXT[ls] CLOSE[]]"),
+     f"{P} PY[x] PY[=] UNCAPTURED_OPEN[$[] {S} W_TEXT[ls] CLOSE[]]"),
+    ("$[ls]", f"{P} UNCAPTURED_OPEN[$[] {S} W_TEXT[ls] CLOSE[]]"),
     ("x = $[a; b]",
-     f"{P} PY[x] PY[=] UNCAPTURED_OPEN[$[] W_TEXT[a] SEMI[;] W_TEXT[b] CLOSE[]]"),
+     f"{P} PY[x] PY[=] UNCAPTURED_OPEN[$[] {S} W_TEXT[a] SEMI[;] {S} W_TEXT[b] CLOSE[]]"),
     ("x = $[[ -f x ]]",
-     f"{P} PY[x] PY[=] UNCAPTURED_OPEN[$[] W_TEXT[[] W_TEXT[-f] W_TEXT[x] W_TEXT[]] CLOSE[]]"),
+     f"{P} PY[x] PY[=] UNCAPTURED_OPEN[$[] {S} W_TEXT[[] W_TEXT[-f] W_TEXT[x] W_TEXT[]] CLOSE[]]"),
     ("x = $[ls *.[ch]]",
-     f"{P} PY[x] PY[=] UNCAPTURED_OPEN[$[] W_TEXT[ls] W_TEXT[*.[ch]] CLOSE[]]"),
+     f"{P} PY[x] PY[=] UNCAPTURED_OPEN[$[] {S} W_TEXT[ls] W_TEXT[*.[ch]] CLOSE[]]"),
     ("x = $[ls |-o]",
-     f"{P} PY[x] PY[=] UNCAPTURED_OPEN[$[] W_TEXT[ls] CAPTURE_FLAGS[|-o] CLOSE[]]"),
+     f"{P} PY[x] PY[=] UNCAPTURED_OPEN[$[] {S} W_TEXT[ls] CAPTURE_FLAGS[|-o] CLOSE[]]"),
     ("x = $(-) $(-1)",
-     f"{P} PY[x] PY[=] SUBST_OPEN[$(] W_TEXT[-] CLOSE[)] SUBST_OPEN[$(] W_TEXT[-1] CLOSE[)]"),
+     f"{P} PY[x] PY[=] SUBST_OPEN[$(] {S} W_TEXT[-] CLOSE[)] SUBST_OPEN[$(] {S} W_TEXT[-1] CLOSE[)]"),
     ("x = $( -e ls)",
-     f"{P} PY[x] PY[=] SUBST_OPEN[$(] W_TEXT[-e] W_TEXT[ls] CLOSE[)]"),
-    ("x = $(ls -e)", f"{P} PY[x] PY[=] SUBST_OPEN[$(] W_TEXT[ls] W_TEXT[-e] CLOSE[)]"),
+     f"{P} PY[x] PY[=] SUBST_OPEN[$(] {S} W_TEXT[-e] W_TEXT[ls] CLOSE[)]"),
+    ("x = $(ls -e)", f"{P} PY[x] PY[=] SUBST_OPEN[$(] {S} W_TEXT[ls] W_TEXT[-e] CLOSE[)]"),
     ("x = $(ls |-e)",
-     f"{P} PY[x] PY[=] SUBST_OPEN[$(] W_TEXT[ls] CAPTURE_FLAGS[|-e] CLOSE[)]"),
-    ("echo $(make |-e)", f"{S} W_TEXT[echo] SUBST_OPEN[$(] W_TEXT[make] CAPTURE_FLAGS[|-e] CLOSE[)]"),
+     f"{P} PY[x] PY[=] SUBST_OPEN[$(] {S} W_TEXT[ls] CAPTURE_FLAGS[|-e] CLOSE[)]"),
+    ("echo $(make |-e)", f"{S} W_TEXT[echo] SUBST_OPEN[$(] {S} W_TEXT[make] CAPTURE_FLAGS[|-e] CLOSE[)]"),
     ('echo "$(ls |-e)"',
-     f"{S} W_TEXT[echo] DQ_OPEN[\"] SUBST_OPEN[$(] W_TEXT[ls] CAPTURE_FLAGS[|-e] CLOSE[)] DQ_CLOSE[\"]"),
+     f"{S} W_TEXT[echo] DQ_OPEN[\"] SUBST_OPEN[$(] {S} W_TEXT[ls] CAPTURE_FLAGS[|-e] CLOSE[)] DQ_CLOSE[\"]"),
     ("x = f($(ls), 1)",
-     f"{P} PY[x] PY[=] PY[f] PY_OPEN[(] SUBST_OPEN[$(] W_TEXT[ls] CLOSE[)] PY[,] PY[1] PY_CLOSE[)]"),
+     f"{P} PY[x] PY[=] PY[f] PY_OPEN[(] SUBST_OPEN[$(] {S} W_TEXT[ls] CLOSE[)] PY[,] PY[1] PY_CLOSE[)]"),
     ("n = $(git rev-list --count HEAD |> int)",
-     f"{P} PY[n] PY[=] SUBST_OPEN[$(] W_TEXT[git] W_TEXT[rev-list] W_TEXT[--count] "
+     f"{P} PY[n] PY[=] SUBST_OPEN[$(] {S} W_TEXT[git] W_TEXT[rev-list] W_TEXT[--count] "
      "W_TEXT[HEAD] VPIPE[|>] PY[int] CLOSE[)]"),
     ("x = a @ b @= c", f"{P} PY[x] PY[=] PY[a] PY[@] PY[b] PY[@=] PY[c]"),
     ("x = $(a) $(b)",
-     f"{P} PY[x] PY[=] SUBST_OPEN[$(] W_TEXT[a] CLOSE[)] SUBST_OPEN[$(] W_TEXT[b] CLOSE[)]"),
+     f"{P} PY[x] PY[=] SUBST_OPEN[$(] {S} W_TEXT[a] CLOSE[)] SUBST_OPEN[$(] {S} W_TEXT[b] CLOSE[)]"),
     ("x = a ? b", f"{P} PY[x] PY[=] PY[a] PY[?] PY[b]"),
     ("x = a < b | c", f"{P} PY[x] PY[=] PY[a] PY[<] PY[b] PY[|] PY[c]"),
     ("x |= 1", f"{P} PY[x] PY[|=] PY[1]"),
@@ -191,7 +191,7 @@ LIST_OPERATORS = [
     ("make && @ x || @ y",
      f"{S} W_TEXT[make] AND_AND[&&] OPEN_P[@] PY[x] OR_OR[||] OPEN_P[@] PY[y]"),
     ("echo $(a |> f && b)",
-     f"{S} W_TEXT[echo] SUBST_OPEN[$(] W_TEXT[a] VPIPE[|>] PY[f] AND_AND[&&] W_TEXT[b] "
+     f"{S} W_TEXT[echo] SUBST_OPEN[$(] {S} W_TEXT[a] VPIPE[|>] PY[f] AND_AND[&&] W_TEXT[b] "
      "CLOSE[)]"),
     ("if $ a |> f && b: c",
      f"{P} PY[if] OPEN_U[$] W_TEXT[a] VPIPE[|>] PY[f] AND_AND[&&] W_TEXT[b] "
@@ -297,16 +297,16 @@ STAGE_ENDS = [
     ("ls |> f; g", f"{S} W_TEXT[ls] VPIPE[|>] PY[f] SEMI[;] {S} W_TEXT[g]"),
     ("ls |> f\ng", f"{S} W_TEXT[ls] VPIPE[|>] PY[f] NEWLINE[\\n] {S} W_TEXT[g]"),
     ("echo $(ls |> len) x",
-     f"{S} W_TEXT[echo] SUBST_OPEN[$(] W_TEXT[ls] VPIPE[|>] PY[len] CLOSE[)] W_TEXT[x]"),
+     f"{S} W_TEXT[echo] SUBST_OPEN[$(] {S} W_TEXT[ls] VPIPE[|>] PY[len] CLOSE[)] W_TEXT[x]"),
     ("echo $(ls |> len\nls)",
-     f"{S} W_TEXT[echo] SUBST_OPEN[$(] W_TEXT[ls] VPIPE[|>] PY[len] SEMI[\\n] W_TEXT[ls] "
+     f"{S} W_TEXT[echo] SUBST_OPEN[$(] {S} W_TEXT[ls] VPIPE[|>] PY[len] NEWLINE[\\n] {S} W_TEXT[ls] "
      "CLOSE[)]"),
-    ("(ls |> len)", f"{S} GROUP_OPEN[(] W_TEXT[ls] VPIPE[|>] PY[len] CLOSE[)]"),
+    ("(ls |> len)", f"{S} GROUP_OPEN[(] {S} W_TEXT[ls] VPIPE[|>] PY[len] CLOSE[)]"),
     ("echo $(a |$ b |> f)",
-     f"{S} W_TEXT[echo] SUBST_OPEN[$(] W_TEXT[a] UPIPE[|$] W_TEXT[b] VPIPE[|>] PY[f] "
+     f"{S} W_TEXT[echo] SUBST_OPEN[$(] {S} W_TEXT[a] UPIPE[|$] W_TEXT[b] VPIPE[|>] PY[f] "
      "CLOSE[)]"),
     ("echo $(a |> f |$ b)",
-     f"{S} W_TEXT[echo] SUBST_OPEN[$(] W_TEXT[a] VPIPE[|>] PY[f] UPIPE[|$] W_TEXT[b] "
+     f"{S} W_TEXT[echo] SUBST_OPEN[$(] {S} W_TEXT[a] VPIPE[|>] PY[f] UPIPE[|$] W_TEXT[b] "
      "CLOSE[)]"),
     ("if $ ls |> len: x",
      f"{P} PY[if] OPEN_U[$] W_TEXT[ls] VPIPE[|>] PY[len] HEADER_COLON[:] {P} PY[x]"),
@@ -338,7 +338,7 @@ FSTRINGS = [
     ('x = f"{a} {$B:>5}"',
      f'{P} PY[x] PY[=] PY_STR[f"{{] PY[a] PY_STR[}} {{] VAR[$B] PY_STR[:>5}}"]'),
     ('x = f"{$(ls)}"',
-     f'{P} PY[x] PY[=] PY_STR[f"{{] ERROR[$(] W_TEXT[ls] CLOSE[)] PY_STR[}}"]'),
+     f'{P} PY[x] PY[=] PY_STR[f"{{] ERROR[$(] {S} W_TEXT[ls] CLOSE[)] PY_STR[}}"]'),
     ('x = f"{$ ls}"', f'{P} PY[x] PY[=] PY_STR[f"{{] ERROR[$] PY[ls] PY_STR[}}"]'),
     ('x = f"{$?}"', f'{P} PY[x] PY[=] PY_STR[f"{{] STATUS[$?] PY_STR[}}"]'),
     ('x = f"{x["$"]}"', f'{P} PY[x] PY[=] PY_STR[f"{{] PY[x] PY_OPEN[[] PY_STR["$"] PY_CLOSE[]] PY_STR[}}"]'),
@@ -438,9 +438,10 @@ NESTED_FRAMES = [
     ("echo @(os.pa", ["MODULE", "U_LIST", "P_REGION"]),
     ('echo "n=@(len(to', ["MODULE", "U_LIST", "U_DQ", "P_REGION", "P_BRACKET"]),
     # row 34
-    ("x = ![git st", ["MODULE", "P_REGION", "U_LIST"]),
+    ("x = ![git st", ["MODULE", "P_REGION", "BODY", "U_LIST"]),
     ("x = !(git st", ["MODULE", "P_REGION", "U_LIST"]),
-    ("x = print($(ls |> .sp", ["MODULE", "P_REGION", "P_BRACKET", "U_LIST", "P_REGION"]),
+    ("x = print($(ls |> .sp",
+     ["MODULE", "P_REGION", "P_BRACKET", "BODY", "U_LIST", "P_REGION"]),
     # row 33, 39, 40, 42, 46
     ("@ rows |> json.dumps |$ jq |", ["MODULE", "P_REGION", "U_LIST"]),
     ("for f in files: $ wc -l @(f", ["MODULE", "U_LIST", "P_REGION"]),
@@ -448,15 +449,19 @@ NESTED_FRAMES = [
     ("def f(): $ make && git pu", ["MODULE", "U_LIST"]),
     # row 63, bare and in double quotes
     ('echo @(f"{$(ls |> .sp',
-     ["MODULE", "U_LIST", "P_REGION", "P_STR", "P_FFIELD", "U_LIST", "P_REGION"]),
+     ["MODULE", "U_LIST", "P_REGION", "P_STR", "P_FFIELD", "BODY", "U_LIST",
+      "P_REGION"]),
     ('echo "@(f"{$(ls |> .sp',
-     ["MODULE", "U_LIST", "U_DQ", "P_REGION", "P_STR", "P_FFIELD", "U_LIST", "P_REGION"]),
+     ["MODULE", "U_LIST", "U_DQ", "P_REGION", "P_STR", "P_FFIELD", "BODY", "U_LIST",
+      "P_REGION"]),
     ('echo @(f"{$(ls)}', ["MODULE", "U_LIST", "P_REGION", "P_STR"]),
     ('echo @(f"{$(ls)}")', ["MODULE", "U_LIST"]),
     # a quote inside `$(` inside a quote
-    ('echo "$(echo "$(ls |> f', ["MODULE", "U_LIST", "U_DQ", "U_LIST", "U_DQ", "U_LIST", "P_REGION"]),
-    ("x = (a, $(ls |> .sp", ["MODULE", "P_REGION", "P_BRACKET", "U_LIST", "P_REGION"]),
-    ("x = $(a (b", ["MODULE", "P_REGION", "U_LIST"]),
+    ('echo "$(echo "$(ls |> f', ["MODULE", "U_LIST", "U_DQ", "BODY", "U_LIST", "U_DQ", "BODY", "U_LIST",
+      "P_REGION"]),
+    ("x = (a, $(ls |> .sp",
+     ["MODULE", "P_REGION", "P_BRACKET", "BODY", "U_LIST", "P_REGION"]),
+    ("x = $(a (b", ["MODULE", "P_REGION", "BODY", "U_LIST"]),
     ("x = (a, [b", ["MODULE", "P_REGION", "P_BRACKET", "P_BRACKET"]),
 ]  # fmt: skip
 
@@ -476,8 +481,8 @@ def test_nested_forms_close_in_order() -> None:
 
 MODES = [
     # an opener and its closer belong to the text that holds them
-    ("echo $(ls)", "UUUUU"),
-    ("x = $(ls)", "PPPPUP"),
+    ("echo $(ls)", "UUUUUU"),
+    ("x = $(ls)", "PPPPUUP"),
     ("x = $HOME", "PPPP"),
     ("echo @(x)", "UUUPU"),
     ("ls |> len", "UUUP"),
@@ -507,3 +512,142 @@ def test_the_text_of_every_flag_opener_is_known() -> None:
     from xoxo.syntax.tokens import FLAG_OPENER_TEXT, FLAG_OPENERS
 
     assert set(FLAG_OPENER_TEXT) == FLAG_OPENERS
+
+
+# --- Python statements in groups and forms (decision 208) ---------------------------
+
+# (opener, closer, the tokens before the body, the closer's token)
+BODIES = [
+    ("(", ")", f"{S} GROUP_OPEN[(]", "CLOSE[)]"),
+    ("{", "}", f"{S} BRACE_OPEN[{{]", "CLOSE[}]"),
+    ("echo $(", ")", f"{S} W_TEXT[echo] SUBST_OPEN[$(]", "CLOSE[)]"),
+    ("echo ${", "}", f"{S} W_TEXT[echo] CSUBST_OPEN[${{]", "CLOSE[}]"),
+    ("diff <(", ")", f"{S} W_TEXT[diff] PROC_OPEN[<(]", "CLOSE[)]"),
+    ("![", "]", f"{P} RESULT_OPEN[![]", "CLOSE[]]"),
+    ("$[", "]", f"{P} UNCAPTURED_OPEN[$[]", "CLOSE[]]"),
+]
+STATEMENTS = [
+    ("x = 2", f"{P} PY[x] PY[=] PY[2]"),
+    ("f(x)", f"{P} PY[f] PY_OPEN[(] PY[x] PY_CLOSE[)]"),
+    (
+        "for i in r: echo @(i)",
+        f"{P} PY[for] PY[i] PY[in] PY[r] HEADER_COLON[:] "
+        f"{S} W_TEXT[echo] PSUBST_OPEN[@(] PY[i] CLOSE[)]",
+    ),
+    ("x = 2; echo a", f"{P} PY[x] PY[=] PY[2] SEMI[;] {S} W_TEXT[echo] W_TEXT[a]"),
+    ("pass; ls", f"{P} PY[pass] SEMI[;] {S} W_TEXT[ls]"),
+    ("x = 2 # c\n", f"{P} PY[x] PY[=] PY[2] COMMENT[# c] NEWLINE[\\n]"),
+    (
+        "d = {1: (2, [3])}",
+        f"{P} PY[d] PY[=] PY_OPEN[{{] PY[1] PY[:] PY_OPEN[(] PY[2] PY[,] PY_OPEN[[] "
+        "PY[3] PY_CLOSE[]] PY_CLOSE[)] PY_CLOSE[}]",
+    ),
+]
+
+
+@pytest.mark.parametrize(("body", "tokens"), STATEMENTS)
+@pytest.mark.parametrize(("opener", "closer", "before", "close"), BODIES)
+def test_statements_in_a_body(
+    opener: str, closer: str, before: str, close: str, body: str, tokens: str
+) -> None:
+    text = f"{opener} {body} {closer}"
+    assert show(text) == f"{before} {tokens} {close}"
+    assert not scanned(text).diagnostics
+    assert frames(text)[2:] == []
+
+
+BODY_TEXTS = [
+    # a block: the base is U, a deeper line is Python by default
+    (
+        "(\n  for f in x:\n      f.go\n  ls\n)",
+        f"{S} GROUP_OPEN[(] NEWLINE[\\n] INDENT[  ] {P} PY[for] PY[f] PY[in] PY[x] "
+        f"HEADER_COLON[:] NEWLINE[\\n] INDENT[      ] {P} PY[f] PY[.] PY[go] "
+        f"NEWLINE[\\n] INDENT[  ] {S} W_TEXT[ls] NEWLINE[\\n] CLOSE[)]",
+    ),
+    # an opener's line that opens a block: its first statement gives the base
+    (
+        "( if a:\n      b\n  c )",
+        f"{S} GROUP_OPEN[(] {P} PY[if] PY[a] HEADER_COLON[:] NEWLINE[\\n] "
+        f"INDENT[      ] {P} PY[b] NEWLINE[\\n] INDENT[  ] {S} W_TEXT[c] CLOSE[)]",
+    ),
+    # a body in a body: its lines are its own
+    (
+        "{\n  x = $(\n    y = 1\n  )\n  ls\n}",
+        f"{S} BRACE_OPEN[{{] NEWLINE[\\n] INDENT[  ] {P} PY[x] PY[=] SUBST_OPEN[$(] "
+        f"NEWLINE[\\n] INDENT[    ] {P} PY[y] PY[=] PY[1] NEWLINE[\\n] "
+        f"CLOSE[)] NEWLINE[\\n] INDENT[  ] {S} W_TEXT[ls] NEWLINE[\\n] CLOSE[}}]",
+    ),
+    # `$ ` keeps a command named like a keyword one
+    (
+        "($ type ls; type x)",
+        f"{S} GROUP_OPEN[(] {S} OPEN_U[$] W_TEXT[type] W_TEXT[ls] SEMI[;] "
+        f"{P} PY[type] PY[x] CLOSE[)]",
+    ),
+    # flags on a line of their own are no statement
+    (
+        "x = $(a\n|-e)",
+        f"{P} PY[x] PY[=] SUBST_OPEN[$(] {S} W_TEXT[a] NEWLINE[\\n] "
+        "CAPTURE_FLAGS[|-e] CLOSE[)]",
+    ),
+    # the closer of the form, not of the statement: a P statement ends at it
+    (
+        "f($(x = 1), 2)",
+        f"{P} PY[f] PY_OPEN[(] SUBST_OPEN[$(] {P} PY[x] PY[=] PY[1] CLOSE[)] PY[,] "
+        "PY[2] PY_CLOSE[)]",
+    ),
+    # a body's statements are U by default in a file whose default is P
+    (
+        "@@\nx = $( ls )",
+        f"FILE_DEFAULT_P[@@] NEWLINE[\\n] {P} PY[x] PY[=] SUBST_OPEN[$(] {S} "
+        "W_TEXT[ls] CLOSE[)]",
+    ),
+]
+
+
+@pytest.mark.parametrize(("text", "expected"), BODY_TEXTS)
+def test_the_lines_of_a_body(text: str, expected: str) -> None:
+    assert show(text) == expected
+    assert not scanned(text).diagnostics
+
+
+# (text, the word the error covers, the base)
+LEFT_OF_BASE = [
+    ("( a\n  b\nc )", "c", 2),
+    ("{\n    x = 1\n  y = 2\n}", "y", 4),
+    ("x = $( if a:\n  b() )", "b", 7),
+    ("![\n    a\n  b\n    c\n]", "b", 4),
+    ("(\n  (\n    a\n  b\n  )\n)", "b", 4),
+]
+
+
+@pytest.mark.parametrize(("text", "word", "base"), LEFT_OF_BASE)
+def test_a_line_left_of_the_base_is_an_error(text: str, word: str, base: int) -> None:
+    (diagnostic,) = scanned(text).diagnostics
+    assert text[diagnostic.span.start : diagnostic.span.end] == word
+    assert diagnostic.message == "this line is left of the first line of the group"
+    assert diagnostic.hint == (
+        f"the group's lines start at column {base}; a block's go past it"
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "(\n    a\n)",  # the closer
+        "(\n    a\n  # c\n\n    b\n)",  # a comment, a blank line
+        "$(\n    a\n|-e)",  # capture flags
+        "(\n\ta\n        b\n)",  # tabs to the next multiple of 8
+        "( x = 1 +\\\n2\n)",  # a continuation is not a line of the body
+        "( x = f(a,\nb)\n)",  # nor what is in brackets
+        "( echo a |\ncat\n)",
+    ],
+)
+def test_what_may_stand_left_of_the_base(text: str) -> None:
+    assert not scanned(text).diagnostics
+
+
+def test_the_closer_restores_the_mode_around_the_body() -> None:
+    # after `;` a Python statement keeps the mode, whatever the body held
+    assert show("x = $(ls; ls); y").endswith(f"SEMI[;] {P} PY[y]")
+    assert show("ls $( x = 1 ); y").endswith(f"SEMI[;] {S} W_TEXT[y]")
+    assert show("if a: ( ls ); y").endswith(f"SEMI[;] {P} PY[y]")

@@ -1,7 +1,10 @@
-"""Scanning between statements: lines, indentation and statement starts."""
+"""Scanning between statements: lines, indentation and statement starts, at the top
+level (the ``MODULE`` frame) and in the body of a group or a form (``BODY``)."""
 
 import re
 
+from xoxo.syntax.nesting import indent_width
+from xoxo.syntax.scan_ops import FLAGS_AFTER_BAR, stray_paren
 from xoxo.syntax.scan_state import ScanState
 from xoxo.syntax.starts import (
     ALIAS_MESSAGE,
@@ -11,6 +14,8 @@ from xoxo.syntax.starts import (
     classify_statement,
 )
 from xoxo.syntax.tokens import (
+    BODY_CLOSERS,
+    BodyFrame,
     Mode,
     ModuleFrame,
     PRegionFrame,
@@ -19,57 +24,99 @@ from xoxo.syntax.tokens import (
 )
 
 _WORD = re.compile(r"\w+")
+_SEPARATORS = frozenset("\n;&#")
 
 
 def scan_module(state: ScanState, frame: ModuleFrame) -> None:
     """Read between statements: indentation, line ends, `;`, `&`, a statement start."""
-    text, pos = state.text, state.pos
-    if (pos == 0 or text[pos - 1] == "\n") and not _continued(state, pos):
-        _line_start(state, frame)
+    text = state.text
+    # After a header colon or a `;`, a backslash-newline is no line start.
+    if _at_line_start(state) and not (state.after_stmt and _continued(state)):
+        _line_start(state, frame.stmt_default)
     state.skip_blanks()
     pos = state.pos
     if pos >= state.n:
         return
     char = text[pos]
-    if char == "\n":
-        state.emit(Tok.NEWLINE, pos, pos + 1, state.line_default)
-        state.line_default = state.statement_mode = frame.stmt_default
-        state.after_stmt = None
-        state.line_colon = False
-        state.checkpoint(frame)
-    elif char == ";":
-        state.emit(Tok.SEMI, pos, pos + 1, state.line_default)
-        state.line_default = state.statement_mode
-        state.after_stmt = (Tok.SEMI, "")
+    if char in _SEPARATORS:
+        _separator(state, char, pos, frame.stmt_default)
+        if char == "\n":
+            state.checkpoint(frame)
     elif char == "\\" and state.after_stmt and text.startswith("\n", pos + 1):
         # A backslash-newline after a colon or a `;` is skipped before the statement
         # is classified (T9.2): what follows is the statement.
         state.emit(Tok.CONT, pos, pos + 2, state.line_default, "\\")
-    elif char == "&":
-        state.emit(Tok.AMP, pos, pos + 1, state.line_default)
-        state.line_default = state.statement_mode  # as after `;`
-        state.after_stmt = (Tok.AMP, "")
-    elif char == "#":
-        state.emit(Tok.COMMENT, pos, state.line_end(pos), state.line_default)
     elif char == ")":
         state.error(pos, pos + 1, "unexpected `)`")
     else:
-        _statement(state, frame, pos)
+        first, state.first_statement = state.first_statement, False
+        start = _classify(state, pos, state.line_default, first_in_file=first)
+        if start is not None:
+            _statement(state, pos, start)
+            if start.sigil is Tok.FILE_DEFAULT_P:
+                frame.stmt_default = Mode.P
 
 
-def _continued(state: ScanState, pos: int) -> bool:
-    """Whether ``pos`` follows the backslash-newline that skipped to the next line
-    after a header colon or a `;`: not a line start."""
+def scan_body(state: ScanState, frame: BodyFrame) -> None:
+    """Read between the statements of a body, up to its closer."""
+    text = state.text
+    if _at_line_start(state) and not _continued(state):
+        _body_line(state, frame)
+    state.skip_blanks()
+    pos = state.pos
+    if pos >= state.n:
+        return
+    char = text[pos]
+    assert frame.opener is not None
+    closer = BODY_CLOSERS[frame.opener]
+    if char == closer:
+        _close_body(state, frame, pos)
+    elif char == "\n":
+        follows = state.after_stmt
+        if frame.base is None and follows and follows[0] is Tok.HEADER_COLON:
+            # The opener's line opens a block: its first statement gives the base.
+            frame.base = frame.column
+        _separator(state, char, pos, Mode.U)
+        frame.at_base = True
+    elif char in _SEPARATORS:
+        _separator(state, char, pos, Mode.U)
+    elif char == "\\" and text.startswith("\n", pos + 1):
+        state.emit(Tok.CONT, pos, pos + 2, state.line_default, "\\")
+    elif char == ")":
+        stray_paren(state, pos, frame.opener)
+    elif flags := FLAGS_AFTER_BAR.match(text, pos):
+        # `|-e` on a line of its own: no statement, the form's flags.
+        state.emit(Tok.CAPTURE_FLAGS, pos, flags.end(), Mode.U, flags.group(1))
+    else:
+        if frame.column is None:
+            frame.column = _column(text, pos)
+        default = Mode.U if frame.at_base else state.line_default
+        start = _classify(state, pos, default, closer=closer)
+        if start is not None:
+            _statement(state, pos, start)
+
+
+def _at_line_start(state: ScanState) -> bool:
+    return state.pos == 0 or state.text[state.pos - 1] == "\n"
+
+
+def _continued(state: ScanState) -> bool:
+    """Whether the position follows a backslash-newline that this frame skipped."""
     last = state.tokens[-1] if state.tokens else None
-    return bool(state.after_stmt and last and last.kind is Tok.CONT and last.end == pos)
+    return last is not None and last.kind is Tok.CONT and last.end == state.pos
 
 
-def _line_start(state: ScanState, frame: ModuleFrame) -> None:
-    """Read the indentation of a line: an indented line is Python by default."""
-    text, start = state.text, state.pos
-    state.line_default = state.statement_mode = frame.stmt_default
+def _new_line(state: ScanState, default: Mode) -> None:
+    state.line_default = state.statement_mode = default
     state.after_stmt = None
     state.line_colon = False
+
+
+def _line_start(state: ScanState, default: Mode) -> None:
+    """Read the indentation of a line of the module: an indented line is Python by
+    default."""
+    text, start = state.text, state.pos
+    _new_line(state, default)
     state.skip_blanks()
     if state.pos == start:
         return
@@ -79,16 +126,112 @@ def _line_start(state: ScanState, frame: ModuleFrame) -> None:
             state.emit(Tok.INDENT, start, state.pos, Mode.P, state.pos - start)
 
 
-def _statement(state: ScanState, frame: ModuleFrame, pos: int) -> None:
-    """Classify the statement at ``pos``, mark it and push its frame."""
-    first, state.first_statement = state.first_statement, False
-    state.follows, state.after_stmt = state.after_stmt, None
+def _body_line(state: ScanState, frame: BodyFrame) -> None:
+    """Read the indentation of a line of a body: at the base it is U by default,
+    deeper it is in a block, Python by default. Left of the base only the closer may
+    stand (and the capture flags, which are the form's)."""
+    text, start = state.text, state.pos
+    state.skip_blanks()
+    pos = state.pos
+    width = indent_width(text[start:pos])
+    ignored = pos < state.n and text[pos] in "\n#"
+    assert frame.opener is not None
+    # the line of a statement: not blank, a comment, the closer's or the flags'
+    statement = not (
+        ignored
+        or pos >= state.n
+        or text[pos] == BODY_CLOSERS[frame.opener]
+        or FLAGS_AFTER_BAR.match(text, pos)
+    )
+    left = False
+    if statement:
+        if frame.base is None:
+            frame.base = width
+        left = width < frame.base
+    frame.at_base = ignored or frame.base is None or width <= frame.base
+    _new_line(state, Mode.U if frame.at_base else Mode.P)
+    if statement and pos > start:
+        state.emit(Tok.INDENT, start, pos, state.line_default, pos - start)
+    if left:
+        word = _WORD.match(text, pos)
+        state.error_at(
+            pos,
+            word.end() if word else pos + 1,
+            "this line is left of the first line of the group",
+            f"the group's lines start at column {frame.base}; a block's go past it",
+        )
+
+
+def _column(text: str, pos: int) -> int:
+    return indent_width(text[text.rfind("\n", 0, pos) + 1 : pos])
+
+
+def _close_body(state: ScanState, frame: BodyFrame, pos: int) -> None:
+    """The closer of the body: its `CLOSE` token carries the base, for the nesting
+    plan."""
+    if frame.opener is Tok.GROUP_OPEN:
+        _group_ends(state, frame, pos)
+    state.close_body(frame)
+    state.emit(Tok.CLOSE, pos, pos + 1, state.mode_of(state.top), frame.base)
+
+
+def _group_ends(state: ScanState, frame: BodyFrame, pos: int) -> None:
+    """The `)` at ``pos`` ends the group. A group whose first command is a group that
+    ended right before this `)` is `((…))`, which bash reads as arithmetic when it
+    starts a command: an error; any other `((` is nested groups."""
+    if frame.inner_end == pos:
+        state.error_at(
+            frame.start,
+            pos + 1,
+            "`((…))` is bash's arithmetic",
+            "write arithmetic as `@(n + 1)`; a group in a group needs a "
+            "space: `( (…) )`",
+        )
+    # Below the group, the statement it is in, then the body around.
+    outer = state.stack[-3] if len(state.stack) > 2 else None
+    if (
+        isinstance(outer, BodyFrame)
+        and outer.opener is Tok.GROUP_OPEN
+        and frame.start == outer.start + 1
+    ):
+        outer.inner_end = pos + 1
+
+
+def _separator(state: ScanState, char: str, pos: int, default: Mode) -> None:
+    """A newline, `;`, `&` or comment between statements; ``default`` is the mode of
+    a statement on the next line."""
+    if char == "\n":
+        state.emit(Tok.NEWLINE, pos, pos + 1, state.line_default)
+        _new_line(state, default)
+    elif char == ";":
+        state.emit(Tok.SEMI, pos, pos + 1, state.line_default)
+        state.line_default = state.statement_mode
+        state.after_stmt = (Tok.SEMI, "")
+    elif char == "&":
+        state.emit(Tok.AMP, pos, pos + 1, state.line_default)
+        state.line_default = state.statement_mode  # as after `;`
+        state.after_stmt = (Tok.AMP, "")
+    else:
+        state.emit(Tok.COMMENT, pos, state.line_end(pos), state.line_default)
+
+
+def _classify(
+    state: ScanState,
+    pos: int,
+    default: Mode,
+    *,
+    first_in_file: bool = False,
+    closer: str = "",
+) -> Start | None:
+    """How the statement at ``pos`` starts; None for a `@@` that may not stand there,
+    reported."""
     start = classify_statement(
         state.text,
         pos,
-        state.line_default,
+        default,
         eof_is_eol=state.eof_is_eol,
-        first_in_file=first,
+        first_in_file=first_in_file,
+        closer=closer,
     )
     if start is None:
         state.error(
@@ -97,11 +240,15 @@ def _statement(state: ScanState, frame: ModuleFrame, pos: int) -> None:
             "`@@` must be alone on the first statement line of a file",
             "write `@ ` before a Python statement",
         )
-        return
+    return start
+
+
+def _statement(state: ScanState, pos: int, start: Start) -> None:
+    """Mark the statement at ``pos`` and push its frame."""
+    state.follows, state.after_stmt = state.after_stmt, None
     state.statement_mode = start.mode  # a `;` keeps it for the next one
     if start.sigil is Tok.FILE_DEFAULT_P:
         state.emit(Tok.FILE_DEFAULT_P, pos, start.sigil_end, Mode.P)
-        frame.stmt_default = Mode.P
     elif start.mode is Mode.U:
         state.emit(Tok.STMT_U, pos, pos, Mode.U)
         u_frame = UListFrame(pos, Tok.STMT_U)

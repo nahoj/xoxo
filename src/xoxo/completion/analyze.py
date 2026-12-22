@@ -40,6 +40,8 @@ from xoxo.syntax.source import Span
 from xoxo.syntax.tokens import (
     FLAG_OPENER_TEXT,
     FLAG_OPENERS,
+    PAREN_OPENERS,
+    BodyFrame,
     Frame,
     FrameKind,
     GlobFrame,
@@ -71,13 +73,32 @@ def analyze(text: str, cursor: int) -> Context:
 
 
 def _statement_tokens(result: ScanResult) -> list[Token]:
-    """The tokens after the last checkpoint: the statement at the end of the text.
+    """The tokens after the last checkpoint: the statement at the end of the text; in
+    an open body, those of its last logical line, what a line of the module is.
 
     Nothing before it can say what is being typed (a checkpoint is a line start with
     no frame open), so the readers never walk the buffer.
     """
     checkpoints = result.checkpoints
-    return result.tokens[checkpoints[-1].tokens :] if checkpoints else result.tokens
+    tokens = result.tokens[checkpoints[-1].tokens :] if checkpoints else result.tokens
+    body = next((f for f in reversed(result.stack) if isinstance(f, BodyFrame)), None)
+    return tokens if body is None else tokens[_body_line(tokens, body) :]
+
+
+def _body_line(tokens: list[Token], body: BodyFrame) -> int:
+    """The index of the first token of the last logical line of the open ``body``."""
+    depth = 0  # in the closed forms of the line
+    for i in range(len(tokens) - 1, -1, -1):
+        token = tokens[i]
+        if token.start == body.start and token.kind is body.opener:
+            return i + 1
+        if token.kind is Tok.CLOSE:
+            depth += 1
+        elif token.kind in PAREN_OPENERS:
+            depth = max(depth - 1, 0)
+        elif token.kind is Tok.NEWLINE and not depth:
+            return i + 1
+    return 0
 
 
 def _context(text: str, cursor: int, result: ScanResult) -> Context:
@@ -89,7 +110,12 @@ def _context(text: str, cursor: int, result: ScanResult) -> Context:
             assert last.diagnostic is not None
             return Nothing(last.diagnostic.message)
     top = result.stack[-1]
-    if top.kind is FrameKind.MODULE:
+    if isinstance(top, BodyFrame) and last and last.kind is Tok.CAPTURE_FLAGS:
+        # `|-e` on a line of its own
+        if last.end == cursor and top.opener in FLAG_OPENERS:
+            return _flags(cursor, top.opener, str(last.value))
+        return Nothing("only the closer may follow the capture flags")
+    if top.kind in (FrameKind.MODULE, FrameKind.BODY):
         if result.next_default is Mode.P:
             return python_context(text, cursor, result, _statement_tokens(result))
         return CmdName(Word("", ""), "", "", Span(cursor, cursor), stmt_start=True)
@@ -104,6 +130,10 @@ def _context(text: str, cursor: int, result: ScanResult) -> Context:
     ):
         return python_context(text, cursor, result, tokens)
     return _Reader(text, cursor, result, frame, tokens).context()
+
+
+def _flags(cursor: int, opener: Tok, typed: str) -> CaptureFlags:
+    return CaptureFlags("", Span(cursor, cursor), FLAG_OPENER_TEXT[opener], typed)
 
 
 def _last_token(result: ScanResult) -> Token | None:
@@ -145,7 +175,7 @@ class _Reader:
             opener = self._flag_form()
             assert opener is not None
             typed = self.text[words[0].start + 1 : self.cursor]
-            return self._flags(opener, typed)
+            return _flags(self.cursor, opener, typed)
         current = words[-1]
         assert self.last is not None
         if (error := current.error) is not None:
@@ -181,23 +211,21 @@ class _Reader:
         blank (only the closer may follow)."""
         opener = self._flag_form()
         if flags.end == self.cursor and opener is not None:
-            return self._flags(opener, str(flags.value))
+            return _flags(self.cursor, opener, str(flags.value))
         return Nothing("only the closer may follow the capture flags")
-
-    def _flags(self, opener: Tok, typed: str) -> CaptureFlags:
-        span = Span(self.cursor, self.cursor)
-        return CaptureFlags("", span, FLAG_OPENER_TEXT[opener], typed)
 
     def _flag_form(self) -> Tok | None:
         """The opener of the form that a flag word here would end, if it takes flags:
         the frame of the command, or, for the pipeline after `|$ `, the one around
-        it."""
+        it; for a statement of a body, the body."""
         frames = iter(reversed(self.stack))
         frame = next(f for f in frames if f is self.frame)
         while frame.opener is Tok.UPIPE:
             frame = next(frames, frame)
             if not isinstance(frame, UListFrame):
                 return None
+        if frame.opener is Tok.STMT_U:
+            frame = next(frames, frame)
         return frame.opener if frame.opener in FLAG_OPENERS else None
 
     # --- positions ----------------------------------------------------------------

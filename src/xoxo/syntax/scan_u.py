@@ -328,7 +328,7 @@ def text_run(
                 frame.cmd_pos
                 and frame.after is None
                 and not frame.assigns
-                and not frame.delimited
+                and state.form_of(frame) is None
             )
             _begin_word(frame)
             state.error(
@@ -373,7 +373,7 @@ def _brace_group(state: ScanState, frame: UListFrame, pos: int) -> None:
     `}` that matches it (2026-11-22). The `{` is followed by whitespace, as in bash."""
     emit_u(state, frame, Tok.BRACE_OPEN, pos, pos + 1)
     frame.cmd_pos = False
-    state.push(UListFrame(pos, Tok.BRACE_OPEN))
+    state.open_body(pos, Tok.BRACE_OPEN)
 
 
 def _cond_open(state: ScanState, frame: UListFrame, pos: int) -> None:
@@ -410,7 +410,7 @@ def _paren(state: ScanState, frame: UListFrame, pos: int) -> None:
     if frame.cmd_pos and not frame.redir_pending:
         emit_u(state, frame, Tok.GROUP_OPEN, pos, pos + 1)
         frame.cmd_pos = False
-        state.push(UListFrame(pos, Tok.GROUP_OPEN))
+        state.open_body(pos, Tok.GROUP_OPEN)
     elif not _qualifiers(state, frame, pos):
         state.error(
             pos,
@@ -507,7 +507,7 @@ def scan_u_dq(state: ScanState, frame: QuoteFrame) -> None:
 
 def _zsh_temp_file(state: ScanState, frame: UListFrame, pos: int) -> None:
     """`=(` at the start of a word: zsh's temp-file substitution (decision 200), an
-    error; the list it opens is kept so that its `)` closes it and no error cascades."""
+    error; the body it opens is kept so that its `)` closes it and no error cascades."""
     _begin_word(frame)
     state.error(
         pos,
@@ -515,15 +515,15 @@ def _zsh_temp_file(state: ScanState, frame: UListFrame, pos: int) -> None:
         "`=(…)` is zsh's temp-file substitution",
         "write `<(…)`: it is a temp file already",
     )
-    state.push(UListFrame(pos, Tok.PROC_OPEN))
+    state.open_body(pos, Tok.PROC_OPEN)
 
 
 def process_substitution(state: ScanState, frame: UListFrame, pos: int) -> None:
-    """`<(`: a part of a word (`cat <(ls)`, `--file=<(ls)`), opening a U list that
-    the `)` closes, as `$(` does (decision 197)."""
+    """`<(`: a part of a word (`cat <(ls)`, `--file=<(ls)`), opening a body that the
+    `)` closes, as `$(` does (decision 197)."""
     _begin_word(frame)
     emit_u(state, frame, Tok.PROC_OPEN, pos, pos + 2)
-    state.push(UListFrame(pos, Tok.PROC_OPEN))
+    state.open_body(pos, Tok.PROC_OPEN)
 
 
 # --- `$` ---------------------------------------------------------------------------
@@ -545,7 +545,7 @@ def _dollar(
         _begin_word(frame)
     if nxt == "(":
         _emit_form(state, frame, Tok.SUBST_OPEN, pos, pos + 2)
-        state.push(UListFrame(pos, Tok.SUBST_OPEN))
+        state.open_body(pos, Tok.SUBST_OPEN)
         if text.startswith("(", pos + 2):  # the structure stays balanced: no cascade
             state.error_at(
                 pos,
@@ -558,7 +558,7 @@ def _dollar(
         _emit_form(state, frame, Tok.STATUS, pos, pos + 2)
     elif nxt == "{" and text[pos + 2 : pos + 3] in (" ", "\t", "\n"):
         _emit_form(state, frame, Tok.CSUBST_OPEN, pos, pos + 2)
-        state.push(UListFrame(pos, Tok.CSUBST_OPEN))
+        state.open_body(pos, Tok.CSUBST_OPEN)
     elif nxt == "{":
         _braced(state, frame, pos)
     elif nxt == "[" and boundary:

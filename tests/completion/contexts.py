@@ -180,7 +180,7 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("6", f"os.pa{CURSOR}", name("os.pa", start=True)),  # a command until the `(`
     ("53", f"ls; c{CURSOR}", name("c", start=True)),
     ("-", f"sleep 1 & ec{CURSOR}", name("ec", start=True)),
-    ("-", f"diff <(ec{CURSOR}", name("ec")),
+    ("-", f"diff <(ec{CURSOR}", name("ec", start=True)),
     ("-", f"diff <(sort a) <(ls {CURSOR}", arg("ls", "")),
     ("9", f"git ch{CURSOR}", arg("git", "ch", prefix="ch")),
     ("9", f"git {CURSOR}", arg("git", "")),
@@ -232,8 +232,8 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("cf", f"x = $(ls |$ cat |-{CURSOR}", flags()),  # the pipeline after `|$ `
     ("cf", f"x = $(ls |-e {CURSOR}", nothing("only the closer may follow the capture flags")),
     ("cf", f"x = ![make |-o {CURSOR}", nothing("only the closer may follow the capture flags")),
-    ("cf", f"x = $(-{CURSOR}", name("-")),  # right after the opener: a command
-    ("cf", f"x = $( -{CURSOR}", name("-")),
+    ("cf", f"x = $(-{CURSOR}", name("-", start=True)),  # right after the opener: a command
+    ("cf", f"x = $( -{CURSOR}", name("-", start=True)),
     ("cf", f"x = $(a -{CURSOR}", arg("a", "-", prefix="-")),  # not after a `|`
     ("cf", f"x = $(a |&-{CURSOR}", name("-")),  # `|&` has no flags
     ("cf", f"x = $( (ls |-{CURSOR}", name("-")),  # not the end of the form
@@ -259,11 +259,16 @@ U_TABLE: list[tuple[str, str, Expected]] = [
     ("24", f"make && {CURSOR}", name()),
     ("24", f"make || x; {CURSOR}", name(start=True)),
     ("24", f"(cd sr{CURSOR}", arg("cd", "sr", prefix="sr")),
-    ("-", f"{{ ma{CURSOR}", name("ma")),  # `{ L }` (2026-11-22)
+    ("-", f"{{ ma{CURSOR}", name("ma", start=True)),  # `{ L }` (2026-11-22)
     ("-", f"{{ cd sr{CURSOR}", arg("cd", "sr", prefix="sr")),
-    ("-", f"{{ a; ma{CURSOR}", name("ma")),
+    ("-", f"{{ a; ma{CURSOR}", name("ma", start=True)),
     ("-", f"{{ a; }} && ma{CURSOR}", name("ma")),
-    ("-", f"echo ${{ ma{CURSOR}", name("ma")),  # `${ L }`
+    # a statement of a body, after Python too (decision 208)
+    ("-", f"( x = 2; ec{CURSOR}", name("ec", start=True)),
+    ("-", f"(\n  for f in y:\n      f()\n  ec{CURSOR}", name("ec", start=True)),
+    ("-", f"x = $( for f in y: ec{CURSOR}", name("ec", start=True)),
+    ("-", f"(\n  x = 1\n  ls {CURSOR}", arg("ls", "")),
+    ("-", f"echo ${{ ma{CURSOR}", name("ma", start=True)),  # `${ L }`
     ("-", f'echo "${{ ls sr{CURSOR}', arg("ls", "sr", prefix="sr")),
     ("24", f"ls |{CURSOR}", name()),
     ("25", f"ls |$PA{CURSOR}", env("PA")),

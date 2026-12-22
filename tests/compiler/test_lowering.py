@@ -697,6 +697,25 @@ def test_syntax_errors_propagate() -> None:
         compile_xoxo(SourceFile("<xoxo-1>", "echo >(a)"), interactive=True)
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "( x = 1 )",
+        "{ x = 1 }",
+        "x = $( y = 1 )",
+        "![ y = 1 ]",
+        "$[ y = 1 ]",
+        "cat <( y = 1 )",
+        "a | ( y = 1 )",
+    ],
+)
+def test_python_in_a_body_has_no_meaning_yet(text: str) -> None:
+    with pytest.raises(XoxoSyntaxError) as raised:
+        compile_xoxo(SourceFile("<xoxo-1>", text), interactive=False)
+    message = "Python statements in a group: not implemented yet"
+    assert raised.value.diagnostic.message == message
+
+
 # the lines that are pure Unix text (M3 exit): source -> lowering.
 EXAMPLE_LINES = {
     "ls -la | grep py": (

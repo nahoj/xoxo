@@ -5,6 +5,7 @@ captures, jobs), value pipes and guards. The first scanner error in the text and
 every construct the language does not have yet raise ``XoxoSyntaxError``.
 """
 
+import itertools
 import keyword
 from dataclasses import dataclass, field
 from typing import Literal, TypeGuard
@@ -17,6 +18,7 @@ from xoxo.syntax.nodes import (
     BOTH_STREAMS,
     NO_STREAMS,
     STDOUT,
+    Body,
     Brace,
     Capture,
     CondOp,
@@ -59,6 +61,7 @@ from xoxo.syntax.redirect_rules import refused_redirect
 from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile, Span
 from xoxo.syntax.tokens import (
+    BODY_OPENERS,
     BRACE_OPENERS,
     FLAG_OPENERS,
     PAREN_OPENERS,
@@ -92,9 +95,9 @@ _WORD_START = frozenset(
     }
 )  # fmt: skip
 # After these, a `;` has no statement before it.
-_NO_STATEMENT = frozenset(
-    {None, Tok.SEMI, Tok.NEWLINE, Tok.COMMENT, Tok.INDENT, Tok.HEADER_COLON}
-)
+_NO_STATEMENT = BODY_OPENERS | {
+    None, Tok.SEMI, Tok.NEWLINE, Tok.COMMENT, Tok.INDENT, Tok.HEADER_COLON
+}  # fmt: skip
 # The value pipe operators.
 _VALUE_PIPES: dict[Tok, Literal["|>", "<|", "|$"]] = {
     Tok.VPIPE: "|>",
@@ -512,30 +515,31 @@ class _Parser:
     def _job_form(self) -> Hole:
         """`!(p)`, `!(p |-o)`: one pipeline of commands."""
         streams, body, whole = self._delimited(self._next(), "job")
-        if len(body) > 1:
+        lists = body.lists  # `!(` is a U list: it holds no Python statement
+        if len(lists) > 1:
             raise self._fail_span(
-                body[1].span, "`!(…)` holds one pipeline", "use `![…]` or a group"
+                lists[1].span, "`!(…)` holds one pipeline", "use `![…]` or a group"
             )
-        pipeline = self._job_pipeline(body[0])
+        pipeline = self._job_pipeline(lists[0])
         return Hole(whole, JobForm(whole, pipeline, streams))
 
     def _delimited(
         self,
         opener: Token,
         context: Literal["capture", "result", "uncaptured", "job"],
-    ) -> tuple[Streams, tuple[UList, ...], Span]:
-        """The form that ``opener`` (`$(`, `![`, `!(`, already read) starts: its lists,
-        its flags and its whole span, with the closer read. A form with no list, or
-        whose closer is missing, is an error."""
+    ) -> tuple[Streams, Body, Span]:
+        """The form that ``opener`` (`$(`, `![`, `!(`, already read) starts: its body,
+        its flags and its whole span, with the closer read. A form with no statement,
+        or whose closer is missing, is an error."""
         default = {"capture": STDOUT, "job": BOTH_STREAMS}.get(context, NO_STREAMS)
         form = self._form_text(opener)
         self._forms.append(form)
-        lists = self._lists(opener, context)
+        body = self._body(opener, context)
         flags = self._peek()
         streams = default
         if flags is not None and flags.kind is Tok.CAPTURE_FLAGS:
             self.i += 1
-            following = self._skip_comments()
+            following = self._skip_blank_lines()
             if following is not None and following.kind is not Tok.CLOSE:
                 raise self._misplaced_flags(flags, form)
             streams = self._streams(flags, form, default)
@@ -543,10 +547,10 @@ class _Parser:
         closer = self._peek()
         if closer is None:
             raise self._fail(opener, f"unclosed `{form.strip()}`")
-        if not lists:
+        if _no_statement(body):
             raise self._fail_span(Span(opener.start, closer.end), "missing command")
         self.i += 1
-        return streams, lists, Span(opener.start, closer.end)
+        return streams, body, Span(opener.start, closer.end)
 
     def _misplaced_flags(
         self, token: Token, form: str | None = None
@@ -644,6 +648,7 @@ class _Parser:
             flags is not None
             and flags.kind is Tok.CAPTURE_FLAGS
             and context not in _VALUE_FORMS
+            and not (context == "stmt" and self._forms)  # the flags of the body
         ):
             raise self._misplaced_flags(flags)
         if context in _VALUE_FORMS and tail is not None:
@@ -780,12 +785,12 @@ class _Parser:
         opener = self._next()
         form = self._form_text(opener)
         self._forms.append(form)
-        body = self._lists(opener, "group")
+        body = self._body(opener, "group")
         self._forms.pop()
         closer = self._peek()
         if closer is None:
             raise self._fail(opener, f"unclosed `{form.strip()}`")
-        if not body:
+        if _no_statement(body):
             raise self._fail_span(Span(opener.start, closer.end), "missing command")
         self.i += 1
         redirects: list[Redir] = []
@@ -935,8 +940,8 @@ class _Parser:
             case Tok.SUBST_OPEN | Tok.CSUBST_OPEN:
                 parts.append(self._capture(token, in_dq=False))
             case Tok.PROC_OPEN:
-                _, lists, whole = self._delimited(token, "capture")
-                parts.append(ProcSub(whole, lists))
+                _, body, whole = self._delimited(token, "capture")
+                parts.append(ProcSub(whole, body))
             case Tok.VAR | Tok.VAR_BRACED | Tok.VAR_DEFAULT | Tok.STATUS:
                 parts.append(self._substitution(token, in_dq=False))
             case _:
@@ -992,36 +997,96 @@ class _Parser:
     def _capture(self, opener: Token, *, in_dq: bool) -> Capture:
         """`$(L)`, `$(A; B)` (newlines separate too) or `${ L }`; the opener is
         read."""
-        streams, lists, whole = self._delimited(opener, "capture")
+        streams, body, whole = self._delimited(opener, "capture")
         subshell = opener.kind is Tok.SUBST_OPEN
-        return Capture(whole, lists, in_dq, streams, subshell)
+        return Capture(whole, body, in_dq, streams, subshell)
+
+    def _body(
+        self,
+        opener: Token,
+        context: Literal["capture", "result", "uncaptured", "job", "group"],
+    ) -> Body:
+        """The statements after ``opener``, up to its closer or its capture flags (not
+        consumed): lists, or a region when one of them is Python."""
+        lists: tuple[UList, ...] = ()
+        region = None
+        if self._holds_python():
+            first = self._skip_blank_lines()
+            assert first is not None  # a `STMT_P` follows
+            if first.kind is Tok.SEMI:
+                raise self._fail(first, "empty statement")
+            enders = frozenset({Tok.CLOSE, Tok.CAPTURE_FLAGS})
+            region = self._region("module", first.start, enders)
+        else:
+            lists = self._lists(opener, context)
+        token = self._peek()
+        if (
+            token is not None
+            and token.kind is Tok.CAPTURE_FLAGS
+            and opener.kind not in FLAG_OPENERS  # `${ L |-e }`
+        ):
+            raise self._misplaced_flags(token)
+        end = len(self.src.text) if token is None else token.start
+        return Body(Span(opener.end, end), lists, region)
+
+    def _holds_python(self) -> bool:
+        """Whether a statement of the body that starts here is Python (those of the
+        bodies inside it are theirs)."""
+        depth = 0
+        for token in itertools.islice(self.tokens, self.i, None):
+            if token.kind in PAREN_OPENERS:
+                depth += 1
+            elif token.kind is Tok.CLOSE:
+                if not depth:
+                    break
+                depth -= 1
+            elif token.kind is Tok.STMT_P and not depth:
+                return True
+        return False
 
     def _lists(
         self,
         opener: Token,
         context: Literal["capture", "result", "uncaptured", "job", "group"],
     ) -> tuple[UList, ...]:
-        """The lists up to the `)` that closes ``opener``'s form (not consumed) or the
-        end of the tokens. `;` and newlines separate them, comments may stand between
-        them, and a separator with no list before it is an error."""
+        """The lists up to the closer of ``opener``'s form, its capture flags (neither
+        consumed) or the end of the tokens. `;` and newlines separate them, comments
+        may stand between them, and a `;` with no list before it is an error."""
         lists: list[UList] = []
         previous = opener
         after_list = False
         while (token := self._skip_comments()) and token.kind is not Tok.CLOSE:
             if token.kind is Tok.CAPTURE_FLAGS:
-                if opener.kind not in FLAG_OPENERS:  # `${ L |-e }`
-                    raise self._misplaced_flags(token)
                 break  # the form reads it
-            if token.kind is not Tok.SEMI:
-                lists.append(self._list(previous, context))
-                after_list = True
-            elif after_list:
-                self.i += 1
-                previous = token
-                after_list = False
-            else:
-                raise self._fail(token, "empty statement")
+            match token.kind:
+                case Tok.STMT_U | Tok.INDENT:  # a list starts; a line is indented
+                    self.i += 1
+                case Tok.OPEN_U:  # `$ L`
+                    self.i += 1
+                    lists.append(self._list(token, context, token.start))
+                    after_list = True
+                case Tok.NEWLINE:
+                    self.i += 1
+                    previous = token
+                    after_list = False
+                case Tok.SEMI if after_list:
+                    self.i += 1
+                    previous = token
+                    after_list = False
+                case Tok.SEMI:
+                    raise self._fail(token, "empty statement")
+                case _:
+                    lists.append(self._list(previous, context))
+                    after_list = True
         return tuple(lists)
+
+    def _skip_blank_lines(self) -> Token | None:
+        """The next token that is not a comment, a newline or an indentation (not
+        consumed)."""
+        blank = (Tok.COMMENT, Tok.NEWLINE, Tok.INDENT)
+        while (token := self._peek()) is not None and token.kind in blank:
+            self.i += 1
+        return token
 
     def _skip_comments(self) -> Token | None:
         """The next token that is not a comment (not consumed)."""
@@ -1075,6 +1140,10 @@ def _single_pipeline(ulist: UList) -> UPipeline | None:
         ):
             return pipeline
     return None
+
+
+def _no_statement(body: Body) -> bool:
+    return not body.lists and body.region is None
 
 
 def _commands_only(pipeline: UPipeline | None) -> TypeGuard[UPipeline]:

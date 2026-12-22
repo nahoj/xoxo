@@ -18,6 +18,13 @@ from xoxo.syntax.status import (
 C, I, X = InputStatus.COMPLETE, InputStatus.INCOMPLETE, InputStatus.INVALID  # noqa: E741
 
 STATUS_TABLE = [
+    # statements in a body (decision 208): a block waits for its closer
+    ("( x = 1; echo a )", C),
+    ("( for f in y: f() )", C),
+    ("(\n  for f in y:", I),
+    ("(\n  for f in y:\n      f()\n", I),
+    ("x = $( if a:", I),
+    ("x = $(\n  if a:\n      b()\n)", C),
     # nothing to run
     ("", C),
     ("   ", C),
@@ -199,6 +206,8 @@ def test_a_prefix_of_a_program_is_never_stuck() -> None:
 
 # What the next line of an incomplete input starts with.
 INDENTS = [
+    ("(\n  for f in y:", "      "),  # in a body: past the header's column
+    ("{\n    if a:", " " * 8),
     ("ls |", ""),
     ("if x:", "    "),
     ("if x:\n", "    "),
@@ -286,6 +295,8 @@ def test_split_margin(text: str, expected: tuple[str, str]) -> None:
 
 # (text up to the cursor, closer, the indentation of the opener's line)
 CLOSER_INDENTS = [
+    ("(\n    x = 1\n    ", ")", ""),  # past a Python statement of a body
+    ("if a:\n    {\n        for f in y:\n            f()\n        ", "}", "    "),
     ("echo @(\n    ", ")", ""),
     ("echo @(\n    ", "]", None),
     ("if 1:\n    x = $(\n        ", ")", "    "),

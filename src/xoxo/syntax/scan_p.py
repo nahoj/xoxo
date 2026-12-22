@@ -14,6 +14,7 @@ from xoxo.syntax.pylex import StringScan, glob_start, scan_py_string, string_sta
 from xoxo.syntax.scan_state import BLANKS, ScanState
 from xoxo.syntax.tokens import (
     Frame,
+    FrameKind,
     GlobFrame,
     Mode,
     PBracketFrame,
@@ -130,7 +131,7 @@ def _starts_clause(state: ScanState, frame: PRegionFrame, word: str, end: int) -
         word not in CLAUSE_KEYWORDS
         or frame.in_header
         or frame.opener is not Tok.STMT_P
-        or len(state.stack) != 2
+        or state.stack[-2].kind not in (FrameKind.MODULE, FrameKind.BODY)
         or frame.after is None
     ):
         return False

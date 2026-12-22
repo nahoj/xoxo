@@ -3,6 +3,7 @@
 import pytest
 
 from tests.syntax.helpers import scanned, show
+from xoxo.syntax.nesting import levels
 from xoxo.syntax.starts import ASSIGNMENT_HINT, classify_statement
 from xoxo.syntax.tokens import Mode, Tok
 
@@ -15,10 +16,12 @@ MARKERS = {
 def marks(
     text: str, default: Mode = Mode.U, stop: int | None = None, *, errors: bool = False
 ) -> str:
-    """Only the statement markers and sigils of ``text`` (and ERRORs on request)."""
+    """Only the statement markers and sigils of ``text`` (and ERRORs on request),
+    leaving out what the bodies of its groups and forms hold."""
     wanted = MARKERS | {Tok.ERROR} if errors else MARKERS
-    result = scanned(text, default, stop)
-    return " ".join(t.kind.name for t in result.tokens if t.kind in wanted)
+    tokens = scanned(text, default, stop).tokens
+    module = (tokens[i] for i in levels(tokens)[0].indices)
+    return " ".join(t.kind.name for t in module if t.kind in wanted)
 
 
 # --- rule 1: `$ ` and `@ ` ---------------------------------------------------------

@@ -41,14 +41,14 @@ def sexpr(node: object) -> str:
             return f"({name} {_folded(ops, (*operands, *([tail] if tail else [])))})"
         case n.ResultForm(body=body, streams=streams, uncaptured=uncaptured):
             name = "uncaptured" if uncaptured else "result"
-            return f"({name}{_streams(streams, n.NO_STREAMS)}{_items(body)})"
+            return f"({name}{_streams(streams, n.NO_STREAMS)}{_body(body)})"
         case n.JobForm(pipeline=pipeline, streams=streams):
             return f"(job{_streams(streams, n.BOTH_STREAMS)} {sexpr(pipeline)})"
         case n.UPipeline(bang=bang, elements=elements, joins=joins):
             return f"(pipe{' !' if bang else ''}{_joined(elements, joins)})"
         case n.Group(body=body, redirects=redirects, subshell=subshell):
             name = "group" if subshell else "block"
-            return f"({name}{_items(body)}{_items(redirects)})"
+            return f"({name}{_body(body)}{_items(redirects)})"
         case n.UTest(items=items, redirects=redirects):
             return f"(test{_items(items)}{_items(redirects)})"
         case n.CondOp(op=op):
@@ -77,9 +77,9 @@ def sexpr(node: object) -> str:
         case n.Capture(body=body, in_dq=in_dq, streams=streams, subshell=subshell):
             shown = _streams(streams, n.STDOUT)
             name = "capture" if subshell else "capture-here"
-            return ("dq" if in_dq else "") + f"({name}{shown}{_items(body)})"
+            return ("dq" if in_dq else "") + f"({name}{shown}{_body(body)})"
         case n.ProcSub(body=body):
-            return f"(procsub{_items(body)})"
+            return f"(procsub{_body(body)})"
         case n.Brace(alternatives=alternatives):
             return "(brace" + "".join(" " + _alternative(a) for a in alternatives) + ")"
         case n.GlobQual(text=text):
@@ -107,6 +107,11 @@ def _alternative(parts: tuple[object, ...]) -> str:
     if len(parts) == 1:
         return sexpr(parts[0])
     return f"(word{_items(parts)})"
+
+
+def _body(body: n.Body) -> str:
+    """The lists of a body, or its region when it holds Python statements."""
+    return _items(body.lists) if body.region is None else f" {sexpr(body.region)}"
 
 
 def _streams(streams: frozenset[str], default: frozenset[str]) -> str:

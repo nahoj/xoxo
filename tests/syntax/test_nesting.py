@@ -9,10 +9,10 @@ from hypothesis import strategies as st
 
 from tests.programs import ALL
 from tests.syntax.test_rule1 import FRAGMENTS
-from xoxo.syntax.nesting import NestPlan, plan
+from xoxo.syntax.nesting import NestPlan, levels, plan
 from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile
-from xoxo.syntax.tokens import Tok
+from xoxo.syntax.tokens import BODY_OPENERS, Tok
 
 DOT = "·"
 
@@ -392,6 +392,28 @@ def test_a_group_with_newlines_is_one_line() -> None:
     )
 
 
+# --- bodies: a plan each (decision 208) ------------------------------------------------
+
+# the lines of a body with Python statements, dedented to its base
+BODY_PLANS = [
+    ("(\n    x()\n    y()\n)", "(\nx()\ny()\n)"),
+    ("{\n  for f in x:\n      f()\n}", "{\nfor f in x:\n····f()\n}"),
+    ("(\n  if a:\n      b()\n  else:\n      c()\n)", "(\nif a:\n····b()\nelse:\n····c()\n)"),
+    ("x = $(\n    y = 1\n)", "x = $(\ny = 1\n)"),
+    # one-line nesting inside a body, columns counted in the source
+    ("( if a: for f in x: g()\n  else: h() )", "( if a:\n······for f in x: g()\nelse: h() )"),
+    # a body of lists needs none, and its newlines do not split the line around it
+    ("if a: for f in $(ls\n  b): g(f)", "if a:\n······for f in $(ls\n  b): g(f)"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "shown"), BODY_PLANS)
+def test_the_plan_of_a_body(text: str, shown: str) -> None:
+    result, got = planned(text)
+    assert not result.diagnostics
+    assert got == shown
+
+
 # --- no nest point, no plan ------------------------------------------------------------
 
 
@@ -409,7 +431,8 @@ def has_something_to_plan(text: str) -> bool:
                 return True
         if before is Tok.HEADER_COLON:
             return True
-        if before not in (None, Tok.NEWLINE, Tok.INDENT, Tok.SEMI):
+        starts = {None, Tok.NEWLINE, Tok.INDENT, Tok.SEMI} | BODY_OPENERS
+        if before not in starts:
             return True
         if i + 1 < len(kinds) and kinds[i + 1] is Tok.OPEN_P:
             return True
@@ -419,7 +442,12 @@ def has_something_to_plan(text: str) -> bool:
 def check_empty(text: str) -> None:
     result, _ = planned(text)
     if not has_something_to_plan(text):
-        assert not result.nests and not result.reindents, text
+        tokens = [
+            t for t in scan(SourceFile("t", text)).tokens if t.kind is not Tok.CONT
+        ]
+        # the lines of a body are dedented to its base, nest point or not
+        of_the_module = set(levels(tokens)[0].indices) & set(result.reindents)
+        assert not result.nests and not of_the_module, text
 
 
 @pytest.mark.parametrize("text", ALL)

@@ -69,9 +69,8 @@ def bang(state: ScanState, frame: PFrame, pos: int) -> bool:
 
 
 def _open_list(state: ScanState, frame: PFrame, pos: int, kind: Tok) -> None:
-    """`$(`, `![`, `$[` or `!(`: a U list closed by `)` (`]`). Not yet allowed in
-    f-string fields, but scanned all the same, so that completion still sees where it
-    is."""
+    """`$(`, `${ `, `![` or `$[`: a body; `!(`: a U list. Not yet allowed in f-string
+    fields, but scanned all the same, so that completion still sees where it is."""
     if isinstance(frame, PFieldFrame):
         closer = (
             " }" if kind is Tok.CSUBST_OPEN else "]" if kind in SQUARE_OPENERS else ")"
@@ -81,7 +80,10 @@ def _open_list(state: ScanState, frame: PFrame, pos: int, kind: Tok) -> None:
     else:
         state.emit(kind, pos, pos + 2, Mode.P)
     state.touch(frame, kind)
-    state.push(UListFrame(pos, kind))
+    if kind is Tok.JOB_OPEN:
+        state.push(UListFrame(pos, kind))
+    else:
+        state.open_body(pos, kind)
 
 
 def _open_form(state: ScanState, frame: PFrame, pos: int) -> None:

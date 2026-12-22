@@ -39,6 +39,7 @@ CHECKPOINTS = [
     ("ls\npwd\n", [3, 7]),
     ("ls\n\n  # c\n", [3, 4, 10]),
     ("if x:\n  y\nz", [6, 10]),  # block lines are checkpoints too
+    ("(\n  a\n  x = 1\n)\n", [16]),  # not inside a body: it is scanned whole
     ("@@\nx = 1\n", [3, 9]),
     # Not checkpoints: the line start follows something that is still open.
     ("ls \\\npwd\n", [9]),  # after `\⏎` (the end of the continued line is one)

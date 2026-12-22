@@ -15,7 +15,7 @@ GLOBS = [
     ('x = g"$D/*.{py,md}"',
      f'{P} PY[x] PY[=] GLOB_OPEN[g"] VAR[$D] W_TEXT[/*.{{py,md}}] GLOB_CLOSE["]'),
     ('x = g"$(echo "a")*"',
-     f'{P} PY[x] PY[=] GLOB_OPEN[g"] SUBST_OPEN[$(] W_TEXT[echo] DQ_OPEN["] DQ_TEXT[a] '
+     f'{P} PY[x] PY[=] GLOB_OPEN[g"] SUBST_OPEN[$(] STMT_U W_TEXT[echo] DQ_OPEN["] DQ_TEXT[a] '
      'DQ_CLOSE["] CLOSE[)] W_TEXT[*] GLOB_CLOSE["]'),
     ("x = g'\"a b\"*'",
      f"{P} PY[x] PY[=] GLOB_OPEN[g'] DQ_OPEN[\"] DQ_TEXT[a b] DQ_CLOSE[\"] W_TEXT[*] "

@@ -27,7 +27,7 @@ from xoxo.syntax.tokens import (
 # Redirections that start with a digit: only at the start of a word.
 _FD_REDIRECT = re.compile(r"2>&1|1>&2|2>>|2>")
 # The flag word after a `|`: `-` and letters, then a word end.
-_FLAGS_AFTER_BAR = re.compile(r"\|[ \t]*-([A-Za-z]+)(?=[\s;|&<>)\]}]|$)")
+FLAGS_AFTER_BAR = re.compile(r"\|[ \t]*-([A-Za-z]+)(?=[\s;|&<>)\]}]|$)")
 _ANY_REDIRECT = ("&>>", "&>", "<<<", "<", ">&2", ">>", ">")
 
 # Previous tokens after which a newline continues the list (language reference, Lines).
@@ -85,12 +85,16 @@ def scan_u_list(state: ScanState, frame: UListFrame) -> None:
 
 
 def finish_u(state: ScanState) -> None:
-    """At the end of a complete text, the open statements end."""
-    for frame in reversed(state.stack):
+    """At the end of a complete text, the open statements end. Those of an open body
+    do not: its closer is missing, so the input may go on."""
+    stack = state.stack
+    for i in range(len(stack) - 1, 0, -1):
+        frame = stack[i]
         if (
             isinstance(frame, UListFrame)
             and not frame.delimited
             and frame.kind is not FrameKind.U_GLOB  # `scan_glob.finish_globs`
+            and not (frame.opener is Tok.STMT_U and stack[i - 1].kind is FrameKind.BODY)
         ):
             ends_command(state, frame, at_end=True)
 
@@ -159,46 +163,29 @@ def _semicolon(state: ScanState, frame: UListFrame, pos: int) -> None:
 
 
 def _close(state: ScanState, frame: UListFrame, pos: int) -> None:
-    """A `)`: it closes `$(`, `!(` and a group; `![` has its own closer, `]`, and
-    `{ L }` and `${ L }` theirs, `}`."""
+    """A `)`: it closes `!(`; anywhere else it is left to the form below that it
+    closes, a body or `@(`."""
     if frame.paren_closed:
-        _group_ends(state, frame, pos)
         state.pop()
         state.emit(Tok.CLOSE, pos, pos + 1, state.mode_of(state.top))
         return
     owner = frame.opener if frame.delimited else state.form_below()
-    if owner in SQUARE_OPENERS:  # `f(![a )])`: not the `)` of `f(`
-        form = "![…]" if owner is Tok.RESULT_OPEN else "$[…]"
-        state.error(pos, pos + 1, "unexpected `)`", f"`{form}` ends at `]`")
-    elif owner in BRACE_OPENERS:  # not the `$(` around: `$( { a ) }`
-        state.error(pos, pos + 1, "unexpected `)`", "`{ … }` and `${ … }` end at `}`")
+    if owner in SQUARE_OPENERS or owner in BRACE_OPENERS:
+        stray_paren(state, pos, owner)
     elif state.paren_closes_below():
         state.pop()  # the `)` belongs to a form below
     else:
         state.error(pos, pos + 1, "unexpected `)`")
 
 
-def _group_ends(state: ScanState, frame: UListFrame, pos: int) -> None:
-    """The `)` at ``pos`` ends ``frame``. A group whose first command is a group that
-    ended right before this `)` is `((…))`, which bash reads as arithmetic when it
-    starts a command: an error; any other `((` is nested groups."""
-    if frame.opener is not Tok.GROUP_OPEN:
-        return
-    if frame.inner_end == pos:
-        state.error_at(
-            frame.start,
-            pos + 1,
-            "`((…))` is bash's arithmetic",
-            "write arithmetic as `@(n + 1)`; a group in a group needs a "
-            "space: `( (…) )`",
-        )
-    parent = state.stack[-2]
-    if (
-        isinstance(parent, UListFrame)
-        and parent.opener is Tok.GROUP_OPEN
-        and frame.start == parent.start + 1
-    ):
-        parent.inner_end = pos + 1
+def stray_paren(state: ScanState, pos: int, owner: Tok | None) -> None:
+    """A `)` in a form that ends at another closer."""
+    if owner in SQUARE_OPENERS:  # `f(![a )])`: not the `)` of `f(`
+        form = "![…]" if owner is Tok.RESULT_OPEN else "$[…]"
+        hint = f"`{form}` ends at `]`"
+    else:  # not the `$(` around: `$( { a ) }`
+        hint = "`{ … }` and `${ … }` end at `}`"
+    state.error(pos, pos + 1, "unexpected `)`", hint)
 
 
 # --- operators ---------------------------------------------------------------------
@@ -216,7 +203,7 @@ def _bar(state: ScanState, frame: UListFrame, pos: int) -> None:
         _value_pipe(state, frame, pos, "|$ ")
     elif two == "|&":
         _pipe(state, frame, pos, Tok.PIPE_AMP, 2)
-    elif (flags := _FLAGS_AFTER_BAR.match(state.text, pos)) is not None:
+    elif (flags := FLAGS_AFTER_BAR.match(state.text, pos)) is not None:
         _flags_word(state, frame, pos, flags)
     else:
         _pipe(state, frame, pos, Tok.PIPE, 1)
@@ -285,11 +272,12 @@ def _ampersand(state: ScanState, frame: UListFrame, pos: int) -> None:
         _angle(state, frame, pos)
     else:
         rest = state.after_ampersand(pos)
+        form = state.form_of(frame)
         ends = (
             (*AFTER_AMPERSAND, "]")
-            if frame.opener in SQUARE_OPENERS
+            if form in SQUARE_OPENERS
             else (*AFTER_AMPERSAND, "}")
-            if frame.opener in BRACE_OPENERS
+            if form in BRACE_OPENERS
             else AFTER_AMPERSAND
         )
         # Text after `&` ends the statement as at `;`, except in a form (decision 33).

@@ -5,11 +5,14 @@ import re
 from xoxo.syntax.diagnostics import Diagnostic
 from xoxo.syntax.source import Span
 from xoxo.syntax.tokens import (
+    BODY_CLOSERS,
     BRACE_OPENERS,
     SQUARE_OPENERS,
+    BodyFrame,
     Checkpoint,
     Frame,
     FrameKind,
+    LineState,
     Mode,
     ModuleFrame,
     PBracketFrame,
@@ -42,6 +45,9 @@ _P_FRAMES = frozenset(
 
 def _closed_by_paren(frame: Frame) -> bool:
     """Whether a `)` ends ``frame``: `$(`, `!(`, a group, `@(`, a bracket."""
+    if isinstance(frame, BodyFrame):
+        assert frame.opener is not None
+        return BODY_CLOSERS[frame.opener] == ")"
     if isinstance(frame, UListFrame):
         return frame.paren_closed
     return frame.opener is Tok.PSUBST_OPEN or (
@@ -181,7 +187,7 @@ class ScanState:
         """The opener of the nearest form below the top frame that only its closer
         ends (None for a bracket of Python text or `@(`)."""
         for f in reversed(self.stack[:-1]):
-            if isinstance(f, UListFrame) and f.delimited:
+            if isinstance(f, BodyFrame) or (isinstance(f, UListFrame) and f.delimited):
                 return f.opener
             if isinstance(f, PBracketFrame) or f.opener is Tok.PSUBST_OPEN:
                 return None
@@ -199,12 +205,10 @@ class ScanState:
         return opener in BRACE_OPENERS
 
     def form_of(self, frame: UListFrame) -> Tok | None:
-        """The opener of the form that ends ``frame``'s list: its own, or the one below
-        for a pipeline after `|$ `; None for a statement."""
+        """The opener of the form that ends ``frame``'s list: its own for `!(`, else
+        the one below; None for a statement of the module."""
         if frame.delimited:
             return frame.opener
-        if frame.opener is Tok.STMT_U:
-            return None
         return self.form_below()
 
     # --- writing -------------------------------------------------------------------
@@ -269,6 +273,30 @@ class ScanState:
     def pop(self) -> None:
         self.stack.pop()
 
+    def open_body(self, start: int, opener: Tok) -> None:
+        """A body starts: its statements and lines are its own, U by default."""
+        outer = LineState(
+            self.line_default,
+            self.statement_mode,
+            self.after_stmt,
+            self.follows,
+            self.line_colon,
+        )
+        self.line_default = self.statement_mode = Mode.U
+        self.after_stmt = self.follows = None
+        self.line_colon = False
+        self.push(BodyFrame(start, opener, outer=outer))
+
+    def close_body(self, frame: BodyFrame) -> None:
+        """Pop the body on top and go back to the line around it."""
+        self.pop()
+        outer = frame.outer
+        self.line_default = outer.line_default
+        self.statement_mode = outer.statement_mode
+        self.after_stmt = outer.after_stmt
+        self.follows = outer.follows
+        self.line_colon = outer.line_colon
+
     def checkpoint(self, frame: ModuleFrame) -> None:
         """Record the line start at the position as a place where a scan can resume."""
         self.checkpoints.append(
@@ -282,10 +310,12 @@ class ScanState:
         )
 
     def result(self) -> ScanResult:
+        top = self.top
+        at_base = isinstance(top, BodyFrame) and top.at_base
         return ScanResult(
             self.tokens,
             self.stack,
             self.diagnostics,
-            self.line_default,
+            Mode.U if at_base else self.line_default,
             self.checkpoints,
         )

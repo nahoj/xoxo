@@ -11,7 +11,7 @@ import keyword
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
 
-from xoxo.syntax.tokens import Mode, ScanResult, Tok, Token
+from xoxo.syntax.tokens import BODY_OPENERS, Mode, ScanResult, Tok, Token
 
 __all__ = ["Styled", "spans"]
 
@@ -115,10 +115,11 @@ _NOT_AFTER_SOFT = frozenset(
 class _List:
     """The state of one U list while the tokens are read."""
 
-    __slots__ = ("cmd_pos", "group", "in_word", "redir", "word")
+    __slots__ = ("body", "cmd_pos", "group", "in_word", "redir", "word")
 
-    def __init__(self, *, group: bool = False) -> None:
+    def __init__(self, *, group: bool = False, body: bool = False) -> None:
         self.group = group  # opened by a group's `(`, closed by its `)`
+        self.body = body  # holds statements, each with a list of its own
         self.cmd_pos = True  # the next word is a command name
         self.in_word = False  # the previous token was part of a word
         self.redir = False  # the next word is a redirection target
@@ -233,7 +234,7 @@ def spans(
         token = tokens[i]
         kind = token.kind
         if kind in (Tok.STMT_U, Tok.STMT_P):
-            stack = [_List()]
+            _new_statement(stack)
             py = _PythonState(statement_start=kind is Tok.STMT_P)
             continue
         if kind is Tok.PY:
@@ -279,6 +280,14 @@ def spans(
     return [s for s in _with_errors(out, errors) if s.end > start and s.start < stop]
 
 
+def _new_statement(stack: list[_List]) -> None:
+    """A statement starts: of the module, or of the innermost body, whose own forms
+    are kept."""
+    while len(stack) > 1 and not stack[-1].body:
+        stack.pop()
+    stack[-1] = _List(group=stack[-1].group, body=stack[-1].body)
+
+
 @dataclass(slots=True)
 class _PythonState:
     previous: str = ""  # the text of the previous Python chunk, `.` makes a name
@@ -299,7 +308,7 @@ def _open_form(stack: list[_List], token: Token) -> str:
         top.in_word = False
     else:
         _start_or_continue_word(top, token)
-    stack.append(_List(group=group))
+    stack.append(_List(group=group, body=kind in BODY_OPENERS))
     return "u.operator" if group else "form"
 
 

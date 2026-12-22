@@ -62,13 +62,20 @@ class Start:
 
 
 def classify_statement(
-    text: str, pos: int, default: Mode, *, eof_is_eol: bool, first_in_file: bool
+    text: str,
+    pos: int,
+    default: Mode,
+    *,
+    eof_is_eol: bool,
+    first_in_file: bool,
+    closer: str = "",
 ) -> Start | None:
     """The classification of the statement that starts at ``pos``.
 
     ``default`` is the mode of a statement here by the indentation rule.
     ``eof_is_eol`` says whether the end of the text counts as a line end (a prefix
-    scanned for completion may continue). Returns None for a ``@@`` that is not
+    scanned for completion may continue). ``closer`` is that of the body around the
+    statement: it ends a keyword (`( x(); pass)`). Returns None for a ``@@`` that is not
     allowed here: the caller reports it.
     """
     char = text[pos]
@@ -111,7 +118,7 @@ def classify_statement(
     if _is_assignment(text, word_end, eof_is_eol):
         return Start(Mode.P)
     # Rule 5 comes first for `else: x = 1`: a keyword's colon is not a target's.
-    keyword = _keyword(text, pos, eof_is_eol)
+    keyword = _keyword(text, pos, eof_is_eol, closer)
     if (
         default is Mode.U
         and keyword not in STATEMENT_KEYWORDS
@@ -234,7 +241,7 @@ def _file_default(
     return None
 
 
-def _keyword(text: str, pos: int, eof_is_eol: bool) -> str:
+def _keyword(text: str, pos: int, eof_is_eol: bool, closer: str = "") -> str:
     """The word at ``pos`` if it is followed by what makes it a keyword, else ''."""
     match = _WORD.match(text, pos)
     if match is None or match.group()[0].isdigit():
@@ -242,7 +249,7 @@ def _keyword(text: str, pos: int, eof_is_eol: bool) -> str:
     end = match.end()
     if end == len(text):
         return match.group() if eof_is_eol else ""
-    return match.group() if text[end] in _AFTER_KEYWORD else ""
+    return match.group() if text[end] in _AFTER_KEYWORD + closer else ""
 
 
 def _first_word_end(text: str, pos: int) -> int:

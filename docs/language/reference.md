@@ -14,7 +14,8 @@ Evaluation is eager and goes left to right, as in Python: a command runs when ev
 Text is U:
 
 - at the start of a top-level statement;
-- after `$ `, and inside `$(…)`, `![…]`, `$[…]`, `!(…)`, `${ … }`, `( … )` and `{ … }` groups;
+- after `$ `, and inside `!(…)`;
+- at the start of a statement in the body of `( … )`, `{ … }`, `$(…)`, `${ … }`, `<(…)`, `![…]` and `$[…]` (Statements in groups and forms);
 - after `|`, `|&`, `|$ `, `&&`, `||`.
 
 Text is P everywhere else, in particular after `@ `, inside `@(…)`, and after `|>`, `<|`.
@@ -78,6 +79,36 @@ for h in hosts:            # P, block keyword
 A U statement is a list (see Expressions). `$ L` as a statement is the same as `L` in U mode.
 
 **Switching the top-level default.** A line containing only `@@` makes P the default for the following top-level statements; a line containing only `$$` restores U. The directive is allowed at top level only; blocks are always P by default. A Python-heavy script starts with `@@`. The interactive shell exposes the current default so the prompt can show it, and records it with each history entry.
+
+### Statements in groups and forms
+
+The body of `( … )`, `{ … }`, `$(…)`, `${ … }`, `<(…)`, `![…]` and `$[…]` is a sequence of statements separated by `;` or newlines. A body with a Python statement is read but does not run yet: "Python statements in a group: not implemented yet".
+
+Each one starts as a statement at the start of a line does, with U as the default mode for **every** one of them, also after a `;` that follows Python, after the colon of a header, and whatever the mode around the form:
+
+```xoxo
+( x = 2; echo a )                              # an assignment, then a command
+( for f in g"*.py": echo @(f); echo done )     # both `echo` are commands, in the loop
+$($ type ls)                                   # a command named like a keyword needs `$ `
+```
+
+Lines are placed by the **base** of the body: the column of its first statement that is on a line of its own, or, when the line of the opener opens a block, of its first statement on that line.
+
+- A line at the base is a new statement.
+- A deeper line is in the block of a header above it, P by default.
+- A line left of the base is an error, except the closer's.
+
+```xoxo
+{
+    for f in g"*.py":
+        print(f)
+    echo done              # at the base: a command
+} > log
+```
+
+A Python statement takes the rest of its line, so capture flags that follow one go on a line of their own.
+
+`!(p)` holds one pipeline, and a string alias holds U lists.
 
 ### Decorators
 
@@ -187,8 +218,9 @@ stage     := pipeline                          # U
            | '@ ' p_stage                      # P, as an operand of && / ||
 pipeline  := [ '!' ] element ( ('|' | '|&') element )*
 element   := command | group
-group     := '(' list ( ';' list )* ')' redirect*
-           | '{' list ( ';' list )* '}' redirect*
+group     := '(' body ')' redirect*
+           | '{' body '}' redirect*
+body      := statement ( ( ';' | NEWLINE ) statement )*   # Statements in groups and forms
 command   := env_assign* word ( word | redirect )*
 env_assign:= NAME '=' word
 p_stage   := a Python expression made of `|` (bitwise or) and tighter operators
@@ -411,7 +443,7 @@ make 2>&1 | { head -3; tail -3; }    # the first and last lines
 { echo header; ls; } | less          # both are paged
 ```
 
-A group `{ L }` outside a pipeline runs `L` in the **current context**, as bash's `{ L; }`: a `cd` or an assignment inside stays, and `exit` leaves the shell. It takes redirections like `( L )`: `{ make; make test; } > log`. `{` opens it only as a whole word at command position, followed by whitespace; it ends at the `}` that matches it, so the `;` before it is optional and the `}` may touch the last word (`{ a; b }`, `{ a; b; }`, `{ a; b}`). A `{` or `}` of a word inside is matched like any other (`{ echo {x} }`); escape or quote one that is alone (`{ echo \} }`). Lists inside are separated by `;` or newlines. As with `( L )`, a statement that starts with `{` where the default mode is P (a block) is Python, a dict or set display: write `$ { … }` there.
+A group `{ L }` outside a pipeline runs `L` in the **current context**, as bash's `{ L; }`: a `cd` or an assignment inside stays, and `exit` leaves the shell. It takes redirections like `( L )`: `{ make; make test; } > log`. `{` opens it only as a whole word at command position, followed by whitespace; it ends at the `}` that matches it, so the `;` before it is optional and the `}` may touch the last word (`{ a; b }`, `{ a; b; }`, `{ a; b}`). A `{` or `}` of a word inside is matched like any other (`{ echo {x} }`); escape or quote one that is alone (`{ echo \} }`). As with `( L )`, a statement that starts with `{` where the default mode is P (a block) is Python, a dict or set display: write `$ { … }` there.
 
 `${ L }` captures like `$(L)` but in the current context, as ksh93's and bash 5.3's `${ cmd; }`. It is told apart from `${NAME}` by the whitespace after `{`. It ends at the `}` that matches it, and the word around it goes on: `"${ pwd; }/x"`, `${ pwd}/x`, `${ ls }.splitlines()`. It takes no capture flags.
 

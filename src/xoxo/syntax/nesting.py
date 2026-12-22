@@ -44,6 +44,12 @@ whichever of its own first error and the plan's first diagnostic starts first; t
 scanner's come before both. A nested header on a continuation line of a bracketed header
 takes its column on its own physical line.
 
+The statements of a body (of a group, `$(`, etc.) are a text of their own: they are
+planned apart from those around them, with the same stack. Columns are still counted in
+the source; the indentations written out start from the body's base, the column of its
+own statements (language reference, Statements in a group), so that the region of a body
+parses on its own.
+
     if a: for f in fs: g(f)        if a:
     else: y()                      ······for f in fs: g(f)
                                    else: y()
@@ -58,7 +64,7 @@ from dataclasses import dataclass, field
 from xoxo.syntax.diagnostics import Diagnostic
 from xoxo.syntax.keywords import CLAUSE_KEYWORDS
 from xoxo.syntax.source import Span
-from xoxo.syntax.tokens import Tok, Token
+from xoxo.syntax.tokens import BODY_OPENERS, PAREN_OPENERS, Tok, Token
 
 _LOOPS = frozenset({"for", "while"})
 _STATEMENT_MARKERS = (Tok.STMT_U, Tok.STMT_P)
@@ -112,11 +118,14 @@ class _Statement:
 
 
 class _Plan:
-    """The state of one ``plan`` call."""
+    """The plan of one level: of the module's statements or of a body's."""
 
-    def __init__(self, text: str, tokens: list[Token]) -> None:
+    def __init__(self, text: str, tokens: list[Token], base: int = 0) -> None:
         self.text = text
         self.tokens = tokens
+        # A body's base: the width of its first line, and what the indentations
+        # written out start from. Widths and columns are those of the source.
+        self.base = base
         self.stack: list[_Entry] = []
         self.pending: _Entry | None = None  # the last line ended with its header colon
         self.nests: dict[int, str] = {}
@@ -143,7 +152,9 @@ class _Plan:
             return  # blank, comment only, or `@@`
         indented = tokens[first].kind is Tok.INDENT
         indent = self.text[tokens[first].start : tokens[first].end] if indented else ""
-        width = indent_width(indent)
+        width = indent_width(indent) if indented else self.base
+        if self.base:
+            indent = " " * max(width - self.base, 0)
         head = statements[0]
         entry: _Entry | None = None
         if head.kind in CLAUSE_KEYWORDS and head.colon >= 0:
@@ -152,6 +163,8 @@ class _Plan:
             self.check_block(head, width)
         if entry is None:
             entry = self.place(head, width, indent)
+        if self.base and indented:
+            self.reindents[first] = entry.indent
         base = next(i for i, e in enumerate(self.stack) if e is entry)
         current = entry.indent  # the rewritten indentation of the line being written
         header = entry if head.colon >= 0 else None
@@ -279,12 +292,12 @@ class _Plan:
         statement after a `;` joins: its entry is replaced by that one's."""
         keyword = self.tokens[statement.keyword]
         column = _column(self.text, keyword.start)
-        indent = current + " " * max(column - indent_width(current), 1)
+        indent = current + " " * max(column - self.base - indent_width(current), 1)
         self.mark_special(base)
         self.nests[statement.marker - 1] = indent
         self.stack.append(
             _Entry(
-                indent_width(indent),
+                indent_width(indent) + self.base,
                 column,
                 indent,
                 statement.kind if compound else "",
@@ -299,7 +312,7 @@ class _Plan:
         statement before the `;` (indentation ``current``), its column its keyword's."""
         keyword = self.tokens[statement.keyword]
         stack = self.stack
-        width = indent_width(current)
+        width = indent_width(current) + self.base
         while len(stack) > base + 1 and stack[-1].width > width:
             stack.pop()
         entry = _Entry(
@@ -388,18 +401,74 @@ class _Plan:
 
 
 def plan(text: str, tokens: list[Token]) -> NestPlan:
-    """The nesting plan of ``text`` from its parser tokens (no ``CONT``)."""
-    return _Plan(text, tokens).run()
+    """The nesting plan of ``text`` from its parser tokens (no ``CONT``): that of the
+    module's statements and that of each body's."""
+    nests: dict[int, str] = {}
+    reindents: dict[int, str] = {}
+    diagnostics: list[Diagnostic] = []
+    for level in levels(tokens):
+        own = [tokens[i] for i in level.indices]
+        if level.body and not any(t.kind is Tok.STMT_P for t in own):
+            continue  # Unix lists only: no Python text to lay out
+        base = level.base
+        if base is None:  # every statement is on the opener's line
+            base = next(
+                (_column(text, t.start) for t in own if t.kind in _STATEMENT_MARKERS),
+                0,
+            )
+        part = _Plan(text, own, base if level.body else 0).run()
+        nests.update((level.indices[i], v) for i, v in part.nests.items())
+        reindents.update((level.indices[i], v) for i, v in part.reindents.items())
+        diagnostics += part.diagnostics
+    diagnostics.sort(key=lambda d: d.span.start)
+    return NestPlan(nests, reindents, tuple(diagnostics))
 
 
-def open_header_column(text: str, tokens: list[Token]) -> int | None:
+def open_header_column(text: str, tokens: list[Token], base: int = 0) -> int | None:
     """The column of the header whose colon ends the last logical line of ``text`` (its
     keyword, after an `@ `; for a same-line clause, the header it binds to, as the plan
     binds it), None when that line does not end with a header colon. ``tokens`` are
-    the scanner's, without ``CONT``; the text may be incomplete."""
-    state = _Plan(text, tokens)
+    the scanner's, without ``CONT``; the text may be incomplete: the line is that of
+    the innermost body left open, whose base is ``base``."""
+    innermost = [t for t in levels(tokens) if t.open][-1]
+    state = _Plan(text, [tokens[i] for i in innermost.indices], base)
     state.run()
     return state.pending.column if state.pending is not None else None
+
+
+@dataclass(slots=True)
+class Level:
+    """The tokens of the module, or of one body: the bodies inside it are left out,
+    but for their opener and closer."""
+
+    body: bool
+    indices: list[int] = field(default_factory=list)
+    base: int | None = None  # as the body's `CLOSE` says
+    open: bool = True  # not closed by the end of the tokens
+
+
+def levels(tokens: list[Token]) -> list[Level]:
+    """The levels of ``tokens``: the module's first, then each body's, in the order
+    they open."""
+    found = [Level(body=False)]
+    current = found[0]
+    # What each `CLOSE` to come goes back to: the level around a body; the current
+    # one for `@(` and `!(`.
+    around: list[Level] = []
+    for i, token in enumerate(tokens):
+        if token.kind is Tok.CLOSE and around:
+            outer = around.pop()
+            if outer is not current:
+                current.base = None if token.value is None else int(token.value)
+                current.open = False
+                current = outer
+        current.indices.append(i)
+        if token.kind in PAREN_OPENERS:
+            around.append(current)
+            if token.kind in BODY_OPENERS:
+                current = Level(body=True)
+                found.append(current)
+    return found
 
 
 def _is_header_at(entry: _Entry, column: int) -> bool:

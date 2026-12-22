@@ -295,3 +295,5 @@ Options: `Env.swap(overlay=…)`, as the design note says: an overlay wins over 
 Every statement of a group's or form's body starts in U, also after a `;` that follows Python. A body that holds a Python statement is a nested function placed before the statement that holds the form (inline for a `{ … }` that is a whole statement); one of commands only stays a lambda per list.
 
 Options: after `;`, the mode of the statement before, as at the top level (`( x = 2; locale )` would be a Python error); one expression built with `:=` (no `for`, `with` or `try`). Why: lists in a group start in U already, and the design's examples read so.
+
+The same holds after the colon of a header on a line at the base (`( for p in ps: p.name )` runs a program, unlike at the top level). When the opener's line opens a block, its first statement gives the body's base column: else the first line of the block would be the base.

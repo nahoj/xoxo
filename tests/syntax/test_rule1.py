@@ -78,6 +78,7 @@ FRAGMENTS = [
     "{ ", " }", "${ ", "; }", "{ a; }", "[ch]", "[]a]", "[(]", "\\[", "\\}", "if a: ", "for x in y: ", "with open(p) as fh: ", "if a: if b: ", "for f in fs: $ ", ": for f in fs: ", "else: ", "match x: ", "case 1: ", "\\\n", "$ ls", "@ x", "if $ a:", "x = $(ls)", "p'", 'p"', 'pf"{', "Rp'", 'p"a" ', "print(", "f(a, b)", " else: ", " except E: ", "if a: x() else: ", "@ if a: ", "@ for x in y: ", "print(x)", "os.f(", "; ", "@thread x",
     "g'", 'g"', 'gp"', 'g"a b"', 'g"*.py"', 'g"$(ls)*"', "g'\"a\"'", 'g"{a,b}"', 'fg"', 'g"@(x)"',
     "[[ ", " ]]", "[[ a == ", " =~ ", "[[ $x =~ (a ", " && ! ",
+    "( x = 1; ", "( if a:\n", "{ for x in y: ", "\n  ", "![ pass ", "|-e",
 ]  # fmt: skip
 
 

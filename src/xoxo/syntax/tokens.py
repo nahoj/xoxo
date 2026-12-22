@@ -119,7 +119,8 @@ class FrameKind(_Enum):
     """What an open frame of the scanner's stack is."""
 
     MODULE = auto()  # the root: always stack[0], holds the file's default mode
-    U_LIST = auto()  # statement, `$ `, `$(`, `![`, `!(`, group, or `|$ ` pipeline
+    BODY = auto()  # between the statements of a group or a form
+    U_LIST = auto()  # statement, `$ `, `!(`, or `|$ ` pipeline
     U_DQ = auto()  # inside "…" / """…"""
     U_SQ = auto()  # inside an unclosed '…'
     U_GLOB = auto()  # inside g"…" / g'…': one U word, no blank
@@ -132,21 +133,20 @@ class FrameKind(_Enum):
 
 # The U lists closed by a word `}` (`{ L }`, `${ L }`, 2026-11-22).
 BRACE_OPENERS = frozenset({Tok.BRACE_OPEN, Tok.CSUBST_OPEN})
-# Openers of the U lists that end only at their closer (`)`, `]` for `![`, `}` for the
-# brace forms), and of every form that a ``Tok.CLOSE`` closes.
-DELIMITED_OPENERS = (
-    frozenset(
-        {
-            Tok.SUBST_OPEN,
-            Tok.PROC_OPEN,
-            Tok.RESULT_OPEN,
-            Tok.UNCAPTURED_OPEN,
-            Tok.JOB_OPEN,
-            Tok.GROUP_OPEN,
-        }
-    )
-    | BRACE_OPENERS
-)
+# The openers of the bodies (groups and forms that hold statements), each with its
+# closer. `!(` holds one pipeline: a U list, not a body.
+BODY_CLOSERS = {
+    Tok.GROUP_OPEN: ")",
+    Tok.SUBST_OPEN: ")",
+    Tok.PROC_OPEN: ")",
+    Tok.RESULT_OPEN: "]",
+    Tok.UNCAPTURED_OPEN: "]",
+    Tok.BRACE_OPEN: "}",
+    Tok.CSUBST_OPEN: "}",
+}
+BODY_OPENERS = frozenset(BODY_CLOSERS)
+# Openers of what ends only at its closer, and that a ``Tok.CLOSE`` closes.
+DELIMITED_OPENERS = BODY_OPENERS | {Tok.JOB_OPEN}
 PAREN_OPENERS = DELIMITED_OPENERS | {Tok.PSUBST_OPEN}
 # The openers whose list ends at a `]`.
 SQUARE_OPENERS = frozenset({Tok.RESULT_OPEN, Tok.UNCAPTURED_OPEN})
@@ -179,10 +179,38 @@ class ModuleFrame(Frame):
     stmt_default: Mode  # the mode of a statement outside indentation and headers
 
 
+@dataclass(frozen=True, slots=True)
+class LineState:
+    """What the scanner knows of the statement and the line around a body, restored
+    when the body closes (the fields of ``ScanState`` of the same names)."""
+
+    line_default: Mode
+    statement_mode: Mode
+    after_stmt: tuple[Tok, str] | None
+    follows: tuple[Tok, str] | None
+    line_colon: bool
+
+
+@dataclass(slots=True, kw_only=True)
+class BodyFrame(Frame):
+    """Between the statements of a body: of a group, `$(`, `${ `, `<(`, `![` or `$[`.
+    Like the module frame, it marks each statement start and pushes its frame."""
+
+    kind: FrameKind = field(default=FrameKind.BODY, init=False)
+    outer: LineState
+    # The column of the lines that hold the body's own statements (language reference,
+    # Statements in a group), and of its first statement.
+    base: int | None = None
+    column: int | None = None
+    at_base: bool = True  # the line is the opener's or at the base: U by default
+    # For a group: where the group that opened right after its `(` ended, to see
+    # whether the `)` that closes this one follows it at once: `((…))`.
+    inner_end: int = -1
+
+
 @dataclass(slots=True, kw_only=True)
 class UListFrame(Frame):
-    """A U list: a statement, `$ `, `$(`, `![`, `!(`, a group, or a pipeline after
-    `|$ `."""
+    """A U list: a statement, `$ `, `!(`, or a pipeline after `|$ `."""
 
     kind: FrameKind = field(default=FrameKind.U_LIST, init=False)
     in_header: bool = False  # inside a compound-statement header
@@ -195,9 +223,6 @@ class UListFrame(Frame):
     brackets: list[tuple[str, int, bool]] = field(default_factory=list)
     after: Tok | None = None  # previous significant token
     after_python: bool = False  # the list follows Python code on its line (T17.1)
-    # For a group: where the group that opened right after its `(` ended, to see
-    # whether the `)` that closes this one follows it at once: `((…))`.
-    inner_end: int = -1
 
     @property
     def list_ctx(self) -> bool:
@@ -211,12 +236,12 @@ class UListFrame(Frame):
 
     @property
     def delimited(self) -> bool:
-        """It ends only at its closer: `$(`, `![`, `!(`, `${`, or a group."""
+        """It ends only at its closer: `!(`."""
         return self.opener in DELIMITED_OPENERS
 
     @property
     def paren_closed(self) -> bool:
-        """It ends at a `)`: `$(`, `!(`, `( … )`."""
+        """It ends at a `)`."""
         return self.delimited and self.opener not in _NOT_PAREN_CLOSED
 
 

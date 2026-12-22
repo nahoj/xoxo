@@ -1,7 +1,10 @@
+import ast
 import dataclasses
+import itertools
 
 import pytest
 
+from xoxo.compiler.prewrite import rewrite
 from xoxo.syntax import Mode, SourceFile, Span, XoxoSyntaxError, nodes, parse
 from xoxo.syntax import parser as parser_module
 from xoxo.syntax.nodes import Hole, Lit, Word, regions_in
@@ -1218,3 +1221,157 @@ def test_regions_in(src: str, expected: list[str]) -> None:
     hole = next(p for p in module.body.pieces if isinstance(p, Hole))
     regions = regions_in(hole.node)
     assert [src[r.span.start : r.span.end] for r in regions] == expected
+
+
+# --- Python statements in groups and forms (decision 208) ---------------------------
+
+X = '(pregion module "x = 2; " (ulist (pipe (cmd echo a))) " ")'
+
+BODY_TABLE = [
+    # each form: an assignment and a list
+    ("( x = 2; echo a )", f"(module (ulist (pipe (group {X}))))"),
+    ("{ x = 2; echo a }", f"(module (ulist (pipe (block {X}))))"),
+    ("$( x = 2; echo a )", f"(module (ulist (pipe (cmd (word (capture {X}))))))"),
+    ("${ x = 2; echo a }", f"(module (ulist (pipe (cmd (word (capture-here {X}))))))"),
+    ("a <( x = 2; echo a )", f"(module (ulist (pipe (cmd a (word (procsub {X}))))))"),
+    ("![ x = 2; echo a ]", f"(module (result {X}))"),
+    ("$[ x = 2; echo a ]", f"(module (uncaptured {X}))"),
+    # a call, a one-line `for` and what is in its block
+    ("( f(x) )", '(module (ulist (pipe (group (pregion module "f(x) ")))))'),
+    (
+        "( for f in x: echo @(f); echo a )",
+        '(module (ulist (pipe (group (pregion module "for f in x: " (ulist (pipe '
+        '(cmd echo (word (py "f"))))) "; " (ulist (pipe (cmd echo a))) " ")))))',
+    ),
+    # a multi-line block: the region is dedented to the base
+    (
+        "{\n    for f in x:\n        f.go()\n    echo a\n} > log",
+        '(module (ulist (pipe (block (pregion module "for f in x:\\n" '
+        '(reindent "    ") "f.go()\\n" (reindent "") (ulist (pipe (cmd echo a))) '
+        '"\\n") (redir 1 > log)))))',
+    ),
+    # a comment, a `;` after Python
+    (
+        "(\n  # c\n  x = 1  # d\n)",
+        '(module (ulist (pipe (group (pregion module "x = 1  # d\\n")))))',
+    ),
+    ("( x = 1; )", '(module (ulist (pipe (group (pregion module "x = 1; ")))))'),
+    # a body in a body: the outer one holds no Python of its own
+    (
+        "( $( x = 2; echo a ) )",
+        "(module (ulist (pipe (group (ulist:group (pipe (cmd (word (capture "
+        f"{X})))))))))",
+    ),
+    (
+        "( x = 2; ( a ) )",
+        '(module (ulist (pipe (group (pregion module "x = 2; " (ulist (pipe (group '
+        '(ulist:group (pipe (cmd a)))))) " ")))))',
+    ),
+    # a form in Python text
+    ("f($( x = 1 ))", '(module "f(" (capture (pregion module "x = 1 ")) ")")'),
+    # the flags of the form, after its last statement
+    (
+        "$( x = 2; echo a |-e )",
+        "(module (ulist (pipe (cmd (word (capture err+out (pregion module "
+        '"x = 2; " (ulist (pipe (cmd echo a))) " ")))))))',
+    ),
+    (
+        "$( x = 2\n|-e )",
+        "(module (ulist (pipe (cmd (word (capture err+out (pregion module "
+        '"x = 2\\n")))))))',
+    ),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), BODY_TABLE)
+def test_statements_in_a_body(text: str, expected: str) -> None:
+    assert p(text) == expected
+
+
+# A body of lists alone keeps its lists, whatever its lines look like.
+LIST_BODIES = [
+    "( a\n\n  b\n)",
+    "( a;\n  b )",
+    "(\n  # c\n  a\n  # d\n)",
+    "$(\n    a\n    b\n|-e)",
+    "( $ a; $ b )",
+    "( a\n$ b\n)",
+]
+
+
+@pytest.mark.parametrize("text", LIST_BODIES)
+def test_a_body_of_lists_has_no_region(text: str) -> None:
+    (hole,) = parse(SourceFile("t", text)).body.pieces[:1]
+    assert isinstance(hole, Hole)
+    assert "pregion" not in sexpr(hole.node)
+
+
+def bodies(node: object) -> list[nodes.Body]:
+    """Every ``Body`` in ``node``, outer first."""
+    found = [node] if isinstance(node, nodes.Body) else []
+    if isinstance(node, tuple):
+        return [b for item in node for b in bodies(item)]
+    if dataclasses.is_dataclass(node):
+        for field in dataclasses.fields(node):
+            found += bodies(getattr(node, field.name))
+    return found
+
+
+def test_the_body_of_a_group_with_python_statements() -> None:
+    module = parse(SourceFile("t", "( x = 2; echo a )"))
+    (body,) = bodies(module)
+    assert body.lists == ()
+    assert body.region is not None
+    assert body.region.kind == "module"
+    assert regions_in(body) == [body.region]
+    assert body.span == Span(1, 16)
+
+
+# The region of a body parses on its own: dedented, its nest points laid out.
+REGIONS = [
+    "( x = 1\n  y = 2\n)",
+    "{\n    for f in x:\n        g(f)\n    a\n}",
+    "( if a:\n      b()\n  else:\n      c()\n)",
+    "( if a: x = 1\n  else: y = 2 )",
+    "( if a: for f in x: g()\n  else: h() )",
+    "( x = 1; for f in y: g() )",
+    "x = $(for f in y:\n          g(f))",
+    "(\n\tif a:\n\t\tg()\n)",
+    '( x = """\na\n"""\n  y = 1\n)',
+    "(\n    f(a,\n b)\n    y = 1\n)",
+    "(\n  @d\n  def f():\n      return 1\n)",
+    "if a:\n    z = $(\n        x = 1\n        y = 2\n    )\n",
+]
+
+
+@pytest.mark.parametrize("text", REGIONS)
+def test_the_region_of_a_body_parses_on_its_own(text: str) -> None:
+    found = [b.region for b in bodies(parse(SourceFile("t", text))) if b.region]
+    assert found
+    for region in found:
+        ast.parse(rewrite(region, itertools.count()).text)
+
+
+BODY_ERRORS = [
+    ("( x = 1\n y = 2\nz )", "this line is left of the first line of the group", (15, 16)),
+    ("( x = 1; ; y )", "empty statement", (9, 10)),
+    ("( ; x = 1 )", "empty statement", (2, 3)),
+    ("( x = 1\n  ; y = 2 )", "empty statement", (10, 11)),
+    ("( a\n ; b )", "empty statement", (5, 6)),
+    ("( x = 1 & )", "`&` can only end a Unix pipeline", (8, 9)),
+    ("( x = 1 && b )", "`&&` is only valid in a Unix list", (8, 10)),
+    ("( x = 1; a & )", "`&` is not allowed inside `(…)`", (11, 12)),
+    ("( x = 1; a |-e )", "capture flags only end `$(…)`, `![…]` or `!(…)`", (11, 14)),
+    ("$[ x = 1\n|-e ]", "capture flags only end `$(…)`, `![…]` or `!(…)`", (9, 12)),
+    ("![ x = 1; a |-e && b ]", "capture flags end the form", (12, 15)),
+    ("( x = 1", "unclosed `(`", (0, 1)),
+    ("( x = 1 ) y", "a group takes redirections, not arguments", (10, 11)),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "message", "span"), BODY_ERRORS)
+def test_errors_in_a_body(text: str, message: str, span: tuple[int, int]) -> None:
+    with pytest.raises(XoxoSyntaxError) as caught:
+        parse(SourceFile("t", text))
+    diagnostic = caught.value.diagnostic
+    assert (diagnostic.message, diagnostic.span) == (message, Span(*span))

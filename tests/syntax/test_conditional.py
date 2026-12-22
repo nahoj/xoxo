@@ -36,7 +36,7 @@ SCAN_TABLE = [
     # the substitutions, quotes and escapes of a word
     (
         '[[ "a b" == $(x) && @(y) == \\* ]]',
-        f"{S} {OPEN} DQ_OPEN[\"] DQ_TEXT[a b] DQ_CLOSE[\"] W_TEXT[==] SUBST_OPEN[$(] W_TEXT[x] CLOSE[)] "
+        f"{S} {OPEN} DQ_OPEN[\"] DQ_TEXT[a b] DQ_CLOSE[\"] W_TEXT[==] SUBST_OPEN[$(] {S} W_TEXT[x] CLOSE[)] "
         f"TEST_OP[&&] PSUBST_OPEN[@(] PY[y] CLOSE[)] W_TEXT[==] W_ESC[\\*] {CLOSE}",
     ),
     # a newline and a comment go on
@@ -51,13 +51,13 @@ SCAN_TABLE = [
     ("[[ a ]] &", f"{S} {OPEN} W_TEXT[a] {CLOSE} AMP[&]"),
     ("a && [[ b ]]", f"{S} W_TEXT[a] AND_AND[&&] {OPEN} W_TEXT[b] {CLOSE}"),
     ("a | [[ b ]]", f"{S} W_TEXT[a] PIPE[|] {OPEN} W_TEXT[b] {CLOSE}"),
-    ("$([[ a ]])", f"{S} SUBST_OPEN[$(] {OPEN} W_TEXT[a] {CLOSE} CLOSE[)]"),
+    ("$([[ a ]])", f"{S} SUBST_OPEN[$(] {S} {OPEN} W_TEXT[a] {CLOSE} CLOSE[)]"),
     ("if $ [[ a ]]: $ b", f"STMT_P PY[if] OPEN_U[$] {OPEN} W_TEXT[a] {CLOSE} HEADER_COLON[:] {S} OPEN_U[$] W_TEXT[b]"),
     # `[[` is the opener only as a word at command position
     ("echo [[ a ]]", f"{S} W_TEXT[echo] W_TEXT[[[] W_TEXT[a] W_TEXT[]]]"),
     ("echo [[:alpha:]]", f"{S} W_TEXT[echo] W_TEXT[[[:alpha:]]]"),
     ("[[a ]]", f"{S} W_TEXT[[[a] W_TEXT[]]]"),
-    ("![[ -f x ]]", "STMT_P RESULT_OPEN[![] W_TEXT[[] W_TEXT[-f] W_TEXT[x] W_TEXT[]] CLOSE[]]"),
+    ("![[ -f x ]]", "STMT_P RESULT_OPEN[![] STMT_U W_TEXT[[] W_TEXT[-f] W_TEXT[x] W_TEXT[]] CLOSE[]]"),
     # the right side of `=~` is a regular expression
     ("[[ $x =~ ^a+$ ]]", f"{S} {OPEN} VAR[$x] W_TEXT[=~] W_TEXT[^a+$] {CLOSE}"),
     ("[[ $x =~ ^(a|b)+$ ]]", f"{S} {OPEN} VAR[$x] W_TEXT[=~] W_TEXT[^(a|b)+$] {CLOSE}"),

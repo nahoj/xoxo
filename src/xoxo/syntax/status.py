@@ -8,11 +8,13 @@ import re
 from dataclasses import dataclass
 from enum import Enum, auto
 
-from xoxo.syntax.nesting import indent_width, open_header_column
+from xoxo.syntax.nesting import indent_width, levels, open_header_column
 from xoxo.syntax.scanner import scan
 from xoxo.syntax.source import SourceFile
 from xoxo.syntax.tokens import (
+    BODY_CLOSERS,
     PAREN_OPENERS,
+    BodyFrame,
     Frame,
     FrameKind,
     PBracketFrame,
@@ -36,18 +38,8 @@ _INSIGNIFICANT = frozenset({Tok.COMMENT, Tok.NEWLINE, Tok.INDENT})
 # that end at a closer (`$(`, `@(`, `![`, `$[`, `!(`, `${ `, `{ `, `( `) and a P
 # bracket.
 _HANGING_OPENERS = PAREN_OPENERS | {Tok.PY_OPEN}
-# The closer of each U frame opener (a P bracket carries its own).
-_CLOSER_OF = {
-    Tok.SUBST_OPEN: ")",
-    Tok.PROC_OPEN: ")",
-    Tok.JOB_OPEN: ")",
-    Tok.GROUP_OPEN: ")",
-    Tok.PSUBST_OPEN: ")",
-    Tok.RESULT_OPEN: "]",
-    Tok.UNCAPTURED_OPEN: "]",
-    Tok.BRACE_OPEN: "}",
-    Tok.CSUBST_OPEN: "}",
-}
+# The closer of each frame opener (a P bracket carries its own).
+_CLOSER_OF = {**BODY_CLOSERS, Tok.JOB_OPEN: ")", Tok.PSUBST_OPEN: ")"}
 # Frames that end only at their closer: the input goes on while one is open.
 _OPEN_UNTIL_CLOSED = frozenset(
     {FrameKind.U_DQ, FrameKind.U_SQ, FrameKind.P_BRACKET, FrameKind.P_FFIELD}
@@ -105,13 +97,15 @@ def status(text: str) -> InputStatus:
     if (verdict := _open_frames(result.stack[1:])) is not None:
         return verdict
     significant = [t for t in result.tokens if t.kind not in _INSIGNIFICANT]
+    # The bodies are closed: what they hold asks for nothing more.
+    module = [result.tokens[i] for i in levels(result.tokens)[0].indices]
     if significant:
         last = significant[-1].kind
         if last in _CONTINUING or last is Tok.HEADER_COLON:
             return InputStatus.INCOMPLETE  # an operator waits, or a header has no suite
-        if _ends_with_decorator(result):
+        if _ends_with_decorator(module):
             return InputStatus.INCOMPLETE
-    if _starts_block(result) and text.rsplit("\n", 1)[-1].strip():
+    if _starts_block(module) and text.rsplit("\n", 1)[-1].strip():
         return InputStatus.INCOMPLETE  # a block ends with an empty line
     return InputStatus.COMPLETE
 
@@ -132,7 +126,9 @@ def continuation_indent(text: str) -> str:
             return indent + INDENT_STEP
         return indent
     parser_tokens = [t for t in result.tokens if t.kind is not Tok.CONT]
-    column = open_header_column(text, parser_tokens)
+    body = next((f for f in reversed(result.stack) if isinstance(f, BodyFrame)), None)
+    base = None if body is None else body.column if body.base is None else body.base
+    column = open_header_column(text, parser_tokens, base or 0)
     if column is None:
         return indent
     colon_line = text.rfind("\n", 0, tokens[-1].start) + 1
@@ -150,7 +146,7 @@ def closer_indent(text: str, closer: str) -> str | None:
     the innermost open frame, the leading blanks of the line that holds that frame's
     opener; else None."""
     result = scan(SourceFile("<input>", text))
-    frame = result.stack[-1]
+    frame = _innermost(result.stack)
     frame_closer = (
         frame.closer
         if isinstance(frame, PBracketFrame)
@@ -162,6 +158,15 @@ def closer_indent(text: str, closer: str) -> str | None:
         return None
     line = text[text.rfind("\n", 0, frame.start) + 1 :]
     return line[: len(line) - len(line.lstrip(" \t"))]
+
+
+def _innermost(stack: list[Frame]) -> Frame:
+    """The frame of the innermost open construct: a statement of a body is not one of
+    its own, unless a bracket of its words is open."""
+    frame = stack[-1]
+    if isinstance(frame, UListFrame) and frame.brackets:
+        return frame
+    return stack[-2] if len(stack) > 1 and stack[-2].kind is FrameKind.BODY else frame
 
 
 def _ends_with_opener(result: ScanResult, last: Token, last_line_start: int) -> bool:
@@ -194,20 +199,17 @@ def _open_frames(frames: list[Frame]) -> InputStatus | None:
     return None
 
 
-def _ends_with_decorator(result: ScanResult) -> bool:
+def _ends_with_decorator(tokens: list[Token]) -> bool:
     """Whether the last statement is a decorator line: a definition must follow."""
-    markers = [
-        i for i, t in enumerate(result.tokens) if t.kind in (Tok.STMT_U, Tok.STMT_P)
-    ]
+    markers = [i for i, t in enumerate(tokens) if t.kind in (Tok.STMT_U, Tok.STMT_P)]
     if not markers:
         return False
-    following = result.tokens[markers[-1] + 1 : markers[-1] + 2]
+    following = tokens[markers[-1] + 1 : markers[-1] + 2]
     return bool(following) and following[0].kind is Tok.DECORATOR_AT
 
 
-def _starts_block(result: ScanResult) -> bool:
+def _starts_block(tokens: list[Token]) -> bool:
     """Whether a compound header ends its line: its suite follows on the next lines."""
-    tokens = result.tokens
     for i, token in enumerate(tokens):
         if token.kind is Tok.HEADER_COLON:
             after = i + 1
@@ -251,7 +253,7 @@ def pair_state(text: str) -> PairState:
         quote = quotes[:1]
         triple = quote * 3 if quotes.startswith(quote * 3) else quote
         return PairState(True, triple or None, frame.start)
-    return PairState(comment, _bracket_closer(frame), None)
+    return PairState(comment, _bracket_closer(_innermost(result.stack)), None)
 
 
 def _bracket_closer(frame: Frame) -> str | None:

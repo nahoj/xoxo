@@ -21,6 +21,7 @@ from xoxo.compiler.checks import check_function_side
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.nodes import (
     STDOUT,
+    Body,
     Brace,
     Capture,
     CondOp,
@@ -118,7 +119,7 @@ class ULowering:
         """`$(A; B)` as `O.capture(lambda: A, lambda: B)`, `${ A }` with
         `subshell=False`; no `await`, `yield` or `:=` in the lists."""
         form = "`$(…)`" if node.subshell else "`${ … }`"
-        thunks = self._thunks(node.body, form, checked=False, leading=True)
+        thunks = self._thunks(self._lists(node.body), form, checked=False, leading=True)
         keywords: list[ast.keyword] = []
         if node.streams != STDOUT:
             streams = ast.Constant(_STREAMS[node.streams])
@@ -152,14 +153,24 @@ class ULowering:
         `capture='both'`: not a subshell; every list but the last is checked.
         `$[A; B]` is `O.uncaptured(lambda: A, lambda: B)`."""
         if node.uncaptured:
-            thunks = self._thunks(node.body, "`$[…]`", checked=False, leading=True)
+            thunks = self._thunks(
+                self._lists(node.body), "`$[…]`", checked=False, leading=True
+            )
             return self.at(call(abi.UNCAPTURED, thunks, []), node.span)
-        thunks = self._thunks(node.body, "`![…]`", checked=False, leading=True)
+        thunks = self._thunks(
+            self._lists(node.body), "`![…]`", checked=False, leading=True
+        )
         keywords: list[ast.keyword] = []
         if node.streams:
             capture = ast.Constant(_STREAMS[node.streams])
             keywords.append(ast.keyword("capture", capture))
         return self.at(call(abi.RESULT, thunks, keywords), node.span)
+
+    def _lists(self, body: Body) -> tuple[UList, ...]:
+        """The lists of ``body``; one with Python statements has none yet."""
+        if body.region is not None:
+            raise self.unsupported(body.region.span, "Python statements in a group")
+        return body.lists
 
     def _thunks(
         self,
@@ -199,7 +210,9 @@ class ULowering:
         (``stdin``, evaluated before the redirect targets) and the ``capture`` of a
         value that is read. With ``bang`` (`! ( A )`) the status is inverted and the
         lists are not checked: the statement tests it."""
-        thunks = self._thunks(group.body, "a group", checked=checked and not bang)
+        thunks = self._thunks(
+            self._lists(group.body), "a group", checked=checked and not bang
+        )
         keywords: list[ast.keyword] = []
         if bang:
             keywords.append(ast.keyword("bang", ast.Constant(True)))
@@ -220,7 +233,9 @@ class ULowering:
         among the commands: a command that runs the group as a function alias stage
         does (decision 203). As in a group, the lists but the last are checked when the
         statement that holds the pipeline is checked; the pipeline tests the last."""
-        thunks = self._thunks(group.body, "a group", checked=False, leading=checked)
+        thunks = self._thunks(
+            self._lists(group.body), "a group", checked=False, leading=checked
+        )
         shown = "( … )" if group.subshell else "{ … }"
         keywords = [ast.keyword("shown", ast.Constant(shown))]
         if group.redirects:
@@ -479,7 +494,9 @@ class ULowering:
             case Capture(in_dq=in_dq):
                 return self._value(self.capture(part), in_dq=in_dq)
             case ProcSub(body=body):
-                thunks = self._thunks(body, "`<(…)`", checked=False, leading=True)
+                thunks = self._thunks(
+                    self._lists(body), "`<(…)`", checked=False, leading=True
+                )
                 call_ = self.at(call(abi.PROCSUB, thunks, []), part.span)
                 return self._value(call_, in_dq=False)
             case Lit(text=text, quoted=quoted):

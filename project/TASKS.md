@@ -89,7 +89,7 @@ Builds the PO's design, [notes/2026-12-21](notes/2026-12-21_variables-exports-su
   - a Python module on `sys.path` with `EDITOR = "lib"`: importing it changes nothing for children.
 - **Done**: the rows pass. One session.
 
-### [ ] T53 Python statements in groups and forms: scanner and parser
+### [x] T53 Python statements in groups and forms: scanner and parser
 
 - **Concern**: `( x = 2; echo $x )`, `{ print(1); echo b }` and `$(for i in r: echo @(i))` are errors: a group holds U lists only. (From the backlog; the PO's "regularity" wish, 2026-12-12.) The scanner and the parser here, the meaning in T54.
 - **Rule** (decision 208):

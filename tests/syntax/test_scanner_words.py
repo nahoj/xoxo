@@ -83,18 +83,18 @@ def test_quotes(text: str, expected: str) -> None:
 
 NESTED = [
     ('echo "$(ls)"',
-     f'{S} W_TEXT[echo] DQ_OPEN["] SUBST_OPEN[$(] W_TEXT[ls] CLOSE[)] DQ_CLOSE["]'),
+     f'{S} W_TEXT[echo] DQ_OPEN["] SUBST_OPEN[$(] {S} W_TEXT[ls] CLOSE[)] DQ_CLOSE["]'),
     ('echo "n=@(len(x))"',
      f'{S} W_TEXT[echo] DQ_OPEN["] DQ_TEXT[n=] PSUBST_OPEN[@(] PY[len] PY_OPEN[(] PY[x] '
      'PY_CLOSE[)] CLOSE[)] DQ_CLOSE["]'),
     ('echo "$(git log -1 --format="%h")"',
-     f'{S} W_TEXT[echo] DQ_OPEN["] SUBST_OPEN[$(] W_TEXT[git] W_TEXT[log] W_TEXT[-1] '
+     f'{S} W_TEXT[echo] DQ_OPEN["] SUBST_OPEN[$(] {S} W_TEXT[git] W_TEXT[log] W_TEXT[-1] '
      'W_TEXT[--format=] DQ_OPEN["] DQ_TEXT[%h] DQ_CLOSE["] CLOSE[)] DQ_CLOSE["]'),
-    ("echo $(ls)x", f"{S} W_TEXT[echo] SUBST_OPEN[$(] W_TEXT[ls] CLOSE[)] W_TEXT[x]"),
+    ("echo $(ls)x", f"{S} W_TEXT[echo] SUBST_OPEN[$(] {S} W_TEXT[ls] CLOSE[)] W_TEXT[x]"),
     ("echo @(a)@(b)",
      f"{S} W_TEXT[echo] PSUBST_OPEN[@(] PY[a] CLOSE[)] PSUBST_OPEN[@(] PY[b] CLOSE[)]"),
     ("echo $(echo $(ls))",
-     f"{S} W_TEXT[echo] SUBST_OPEN[$(] W_TEXT[echo] SUBST_OPEN[$(] W_TEXT[ls] CLOSE[)] "
+     f"{S} W_TEXT[echo] SUBST_OPEN[$(] {S} W_TEXT[echo] SUBST_OPEN[$(] {S} W_TEXT[ls] CLOSE[)] "
      "CLOSE[)]"),
 ]  # fmt: skip
 
@@ -113,7 +113,7 @@ DOLLAR = [
     ("echo ${HOME:-/tmp}", f"{S} W_TEXT[echo] VAR_DEFAULT[${{HOME:-/tmp}}]"),
     ("echo ${HOME:-}", f"{S} W_TEXT[echo] VAR_DEFAULT[${{HOME:-}}]"),
     ("echo $?", f"{S} W_TEXT[echo] STATUS[$?]"),
-    ("echo $(ls)", f"{S} W_TEXT[echo] SUBST_OPEN[$(] W_TEXT[ls] CLOSE[)]"),
+    ("echo $(ls)", f"{S} W_TEXT[echo] SUBST_OPEN[$(] {S} W_TEXT[ls] CLOSE[)]"),
     ("$HOME/bin/x", f"{S} VAR[$HOME] W_TEXT[/bin/x]"),
 ]
 
@@ -288,7 +288,7 @@ PARENS = [
     ("echo f(N)>o", f"{S} W_TEXT[echo] W_TEXT[f] GLOB_QUAL[(N)] REDIR[>] W_TEXT[o]"),
     (
         "echo $(ls f(N))",
-        f"{S} W_TEXT[echo] SUBST_OPEN[$(] W_TEXT[ls] W_TEXT[f] GLOB_QUAL[(N)] CLOSE[)]",
+        f"{S} W_TEXT[echo] SUBST_OPEN[$(] {S} W_TEXT[ls] W_TEXT[f] GLOB_QUAL[(N)] CLOSE[)]",
     ),
     (
         'echo "a"(N)',
@@ -301,12 +301,12 @@ PARENS = [
     ("echo f(x)", f"{S} W_TEXT[echo] W_TEXT[f] ERROR[(x)]"),
     ("echo f(a|b)", f"{S} W_TEXT[echo] W_TEXT[f] ERROR[(a|b)]"),
     ("echo f()", f"{S} W_TEXT[echo] W_TEXT[f] ERROR[(] ERROR[)]"),
-    ("(cd x)", f"{S} GROUP_OPEN[(] W_TEXT[cd] W_TEXT[x] CLOSE[)]"),
-    ("( (a) )", f"{S} GROUP_OPEN[(] GROUP_OPEN[(] W_TEXT[a] CLOSE[)] CLOSE[)]"),
+    ("(cd x)", f"{S} GROUP_OPEN[(] {S} W_TEXT[cd] W_TEXT[x] CLOSE[)]"),
+    ("( (a) )", f"{S} GROUP_OPEN[(] {S} GROUP_OPEN[(] {S} W_TEXT[a] CLOSE[)] CLOSE[)]"),
     # `((…))` is bash's arithmetic: an error over the whole form
     (
         "((a))",
-        f"{S} GROUP_OPEN[(] GROUP_OPEN[(] W_TEXT[a] CLOSE[)] ERROR[((a))] CLOSE[)]",
+        f"{S} GROUP_OPEN[(] {S} GROUP_OPEN[(] {S} W_TEXT[a] CLOSE[)] ERROR[((a))] CLOSE[)]",
     ),
 ]
 
@@ -341,7 +341,7 @@ AT = [
      f'{S} W_TEXT[echo] DQ_OPEN["] VAR[$p] DQ_CLOSE["] PSUBST_OPEN[@] PY[d] CLOSE'),
     ("echo @x;", f"{S} W_TEXT[echo] PSUBST_OPEN[@] PY[x] CLOSE SEMI[;]"),
     ("(echo @x)",
-     f"{S} GROUP_OPEN[(] W_TEXT[echo] PSUBST_OPEN[@] PY[x] CLOSE CLOSE[)]"),
+     f"{S} GROUP_OPEN[(] {S} W_TEXT[echo] PSUBST_OPEN[@] PY[x] CLOSE CLOSE[)]"),
     ("echo >@x", f"{S} W_TEXT[echo] REDIR[>] PSUBST_OPEN[@] PY[x] CLOSE"),
     # literal: not followed by a letter or `_`, after other text, in quotes, the
     # first word (a decorator)
@@ -464,13 +464,13 @@ FRAMES = [
     ('echo "abc', ["MODULE", "U_LIST", "U_DQ"]),
     ('echo """a"b', ["MODULE", "U_LIST", "U_DQ"]),
     ('echo "a $x', ["MODULE", "U_LIST", "U_DQ"]),
-    ('echo "$(ls', ["MODULE", "U_LIST", "U_DQ", "U_LIST"]),
-    ('echo "$(ls "x', ["MODULE", "U_LIST", "U_DQ", "U_LIST", "U_DQ"]),
+    ('echo "$(ls', ["MODULE", "U_LIST", "U_DQ", "BODY", "U_LIST"]),
+    ('echo "$(ls "x', ["MODULE", "U_LIST", "U_DQ", "BODY", "U_LIST", "U_DQ"]),
     ('echo "$(ls "x")', ["MODULE", "U_LIST", "U_DQ"]),
     ('echo "@(f(x', ["MODULE", "U_LIST", "U_DQ", "P_REGION", "P_BRACKET"]),
-    ("echo $(ls", ["MODULE", "U_LIST", "U_LIST"]),
+    ("echo $(ls", ["MODULE", "U_LIST", "BODY", "U_LIST"]),
     ("echo $(ls)", ["MODULE", "U_LIST"]),
-    ("(cd x", ["MODULE", "U_LIST", "U_LIST"]),
+    ("(cd x", ["MODULE", "U_LIST", "BODY", "U_LIST"]),
     ("echo @(a + ", ["MODULE", "U_LIST", "P_REGION"]),
     ("echo @(a + b)", ["MODULE", "U_LIST"]),
 ]
@@ -489,7 +489,7 @@ def test_quote_frames_remember_their_quote() -> None:
 def test_modes_of_word_parts() -> None:
     # An opener belongs to the text that holds it; its contents have their own mode.
     assert modes("echo @(x)") == "UUUPU"
-    assert modes('echo "$(ls)"') == "UUUUUUU"
+    assert modes('echo "$(ls)"') == "UUUUUUUU"
 
 
 def test_backslash_newline_keeps_the_boundary_before_the_backslash() -> None:
