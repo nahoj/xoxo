@@ -36,7 +36,7 @@ In the text of either prompt, two marks are shown as `$` (Unix) or `@` (Python) 
 | `echo a \⏎    @(` | `$@` |
 | `x = $(` | `$$` |
 
-The function still runs once per prompt, so it can be slow: xoxo replaces the marks itself.
+The function still runs once per prompt, so it can be slow: xoxo replaces the marks itself. Once entered, an input keeps the marks it had when you pressed Enter.
 
 ```xoxo
 config.prompt = lambda: $(starship prompt --status=@($?.returncode)) + "{line_mode}{cursor_mode} "

@@ -6,7 +6,7 @@ Citations: `../docs/technical/architecture.md` is cited by its heading ("ARCHITE
 
 ## State
 
-M71, then M72. Both are designed and can be built now; no task waits for the PO.
+Next: M72, designed, can be built now. M71 is done, its texts are in `git show 0eb112a:project/TASKS.md`; one question on it waits for the PO, and blocks nothing.
 
 ## Conventions for implementers
 
@@ -34,106 +34,14 @@ M71, then M72. Both are designed and can be built now; no task waits for the PO.
 To design and do only if it betters the project, ux+code. wishes can be split into multiple tasks.
 -->
 
-## M71 Prompt marks: the mode of the line and of the cursor
+## M71 Prompt marks: a question for the PO
 
-The PO's request, as written:
+Built and reviewed ([docs](../docs/interactive.md#mode-marks)); only this is open. What does the first mark show after a mode switch? The request says that an initial `@ ` or an automatic U→P changes the mode of the line; its six examples show the first mark unchanged (`$@ @ _`, `$@ import _`).
 
-> j'aimerais que le caractère $ du prompt change selon le mode (du début) de la ligne : @ pour P. Un '$ ' ou '@ ' initial, ou auto-changement U→P, change le mode de la ligne
->
-> et si possible un 2e caractère qui corresponde au mode *au curseur*. J'aimerais avoir les 2 côte à côte
->
-> ```console
-> repl$$ _
-> repl$@ @ _
-> repl$@ import _
-> repl@@ if True:
->            _
-> repl@$ if True:
->            $ _
-> repl$@ echo a \
->            @(_
-> ```
->
-> mais au niveau perf, il faudrait qu'un prompt starship soit généré une fois, puis que seul le caractere de mode change à chaque frappe (et encore, il faudra confirmer que c'est bien fluide). Est-ce qu'une lambda définie par l'utilisateur `config.prompt = lambda: my_template.format(line_mode=line_mode, cursor_mode=cursor_mode)` (avec 2 variables rendues disponibles) serait assez réactive, sans flicker ? auquel cas on pourrait exposer un setting pour rafraichir le prompt à chaque frappe, et le debounce de starship ou autre prompt "lent" peut se faire dans la conf utilisateur. ou alors le prompt configuré par l'utilisateur contient des variables/placeholder comme dans xonsh et xoxo remplace de façon plus efficace en interne. Un avantage de l'interne serait que si la lambda de l'utilisateur raise, ça ne lui fait pas une stack à chaque frappe, seul Entrée relance son code à lui.
->
-> related: `$ @ x` gets a hint; `@ ` does not switch to Python there (T70.8) → un début de statement pourrait être `([$@]\s+)*` et c'est le dernier qui compte. mais nice to have, pas d'ajout de complexité pour ça.
-
-### Design
-
-`config.prompt` and `config.right_prompt` may hold two **marks**, `{line_mode}` and `{cursor_mode}`. The user's function still runs once per prompt; xoxo replaces the marks by `$` or `@` at each keystroke. The default prompt becomes `xoxo{line_mode}{cursor_mode} `, so an empty line shows `xoxo$$ `. Why marks and not a function called at each keystroke: decision 211.
-
-```xoxo
-config.prompt = "{line_mode}{cursor_mode} "
-config.prompt = lambda: $(starship prompt --status=@($?.returncode)) + "{line_mode}{cursor_mode} "
-```
-
-**What each mark says**
-
-- `{line_mode}`: the default mode of the cursor's line, that is, how a statement that does not say is read there. A continued line (`\`, an open bracket) is part of the line that it continues.
-- `{cursor_mode}`: the mode of the text at the cursor, as read from what is before it (a prefix scan, as completion does).
-
-| Before the cursor | Shown |
-|---|---|
-| nothing, `ls `, `impor`, `import` | `$$` |
-| `@ `, `import `, `x = `, `print(` | `$@` |
-| `if True:⏎` and four spaces | `@@` |
-| the same, then `$ ` | `@$` |
-| `echo a \⏎    @(` | `$@` |
-| `x = $(` | `$$` |
-
-The mark turns to `@` when the text can no longer be a command: after the space of `import `, not before.
-
-**Question for the PO** (one function to change, T71.1): what does the first mark show after a mode switch? The request says that an initial `@ ` or an automatic U→P changes the mode of the line; its six examples show the first mark unchanged (`$@ @ _`, `$@ import _`).
-
-- A, built: the line's default, as in the six examples. The two marks say different things: what the line expects, and what is being typed.
+- A, built: the line's default, as in the examples. The two marks say different things: what the line expects, and what is being typed.
 - B: the mode of the statement, as in the sentence. `@ _` and `import _` show `@@`, and `$ _` in a block `$$`. The marks then differ only inside a form (`echo @(`).
 
-**Checked in a throwaway copy** (120 columns, a colored prompt, prompt_toolkit 3.0.53)
-
-- No flicker: prompt_toolkit writes only the cells that changed, one character for a mark.
-- It asks for the prompt 7 to 85 times per render. So the marks are computed once per (text, cursor), and the ANSI text is parsed once per prompt.
-- The marks then cost at most 0.2 ms p99 per keystroke, in a 10 kB buffer too. A user's function that does the same work at each call adds 1 ms per keystroke to a short line and 12 ms in 10 kB. Starship takes about 6 ms per call: too slow at any of these rates.
-
-**Left out**: `$ @ x` read as Python (`([$@]\s+)*`, the last one counts). The request wants no complexity for it, and it changes the tokens, the parser and the hint of T70.8. After `$ @ ` the marks show `$$`, which is what xoxo reads.
-
-### [x] T71.1 The scan says the mode of the line and of its end
-
-- **Concern**: a scan knows both modes and does not give them: `ScanResult.next_default` is the default after a `;`, not at the line's start.
-- **Do**:
-  - `syntax/scan_state.py`: `ScanState.line_mode`, the default mode at the start of the logical line, initialised to `default`. `scan_module._new_line` and the indented case of `_line_start` set it with `line_default`. `;` and `&` do not change it.
-  - `LineState` (`syntax/tokens.py`) gets the field too: `open_body` saves it, `close_body` restores it. `open_body` does not change it: `echo $(` is still on its line.
-  - `ScanResult` gets `line_mode` and `end_mode` (`mode_of(self.top)`), filled by `ScanState.result`.
-  - New `syntax/marks.py`: `modes_at(text: str, cursor: int, cache: ScanCache) -> tuple[Mode, Mode]`, the line's then the cursor's, from `cache.scan(before, stop=len(before))`. This is the function that the PO's answer would change.
-  - A leading blank only keeps the input out of the history: when the text before the cursor starts with a blank, scan `split_margin(before + "x")[1][:-1]`. The `x` keeps the indentation of a last line that is still empty.
-- **Tests**: a table in `tests/syntax/test_marks.py`, with `¦` for the cursor: every row above, and `ls; ¦` `$$`, `import os; ¦` `$@`, `@@⏎¦` `@@`, `$(⏎    ¦` `$$`, `$(⏎  if a:⏎     ¦` `@@`, `x = $(ls)¦` `$@`, `echo "a @(b¦` `$@`, `¦@ x` `$$`, ` ls¦` `$$`, ` if a:⏎     ¦` `@@`. One more test: a resumed scan (one cache, a text typed character by character) gives what a fresh cache gives.
-- **Done**: the tests pass, and `-m perf` (the scanner is a budgeted path).
-- **Files**: `src/xoxo/syntax/{scan_state,scan_module,tokens,marks}.py`, `tests/syntax/test_marks.py`.
-
-### [x] T71.2 The marks in the prompt
-
-After T71.1.
-
-- **Do**:
-  - `config.py`: `DEFAULT_PROMPT = "xoxo{line_mode}{cursor_mode} "`; the docstring of `prompt` names the marks.
-  - `repl/prompt.py`: a class `MarkedPrompt`, a callable that prompt_toolkit calls for the fragments.
-    - Built from the text and a function that gives the two modes. It replaces each mark by a noncharacter (U+FDD0, U+FDD1) and parses the ANSI text once. `ANSI` gives one fragment per character, so a mark keeps the style around it, and a call only swaps those characters.
-    - `_text` returns it when the text holds a mark, else `ANSI(text)` as today. The fallbacks go the same way, so a function that raises gives the default prompt with its marks.
-    - Only the exact texts `{line_mode}` and `{cursor_mode}` are replaced, with `str.replace`, never `str.format`: a prompt may hold other braces.
-  - `repl/loop.py`: `Repl` computes the modes of `self.prompt.default_buffer.document` with `modes_at`, and keeps the last result by (text, cursor). It uses a `ScanCache` of its own: the lexer scans the whole text and the marks a prefix, and on a shared cache each would undo the other's when the cursor is not at the end.
-  - No key binding and no `invalidate`: prompt_toolkit redraws after each key.
-- **Tests**:
-  - `tests/repl/test_prompt.py`: the default prompt; marks in a string, in a function's text and in the right prompt; the style kept around a mark; other braces untouched; the user's function called once while the modes change; a function that raises.
-  - `tests/repl/test_repl.py`: through a pipe input, the prompt after typing `@ x` shows `$@`.
-  - `tests/repl/test_lexer_perf.py`: a keystroke at the end of 10 kB, with the lexer and the marks, within F8's threshold. Add the marks to F8's line in `architecture.md`.
-  - `tests/e2e/test_pty.py` looks for `xoxo$` in several places: `_at_prompt` must look for `xoxo$$`, the others should too. `tests/e2e/README.md`: scenarios 1 and 28 (the continuation line now has seven blanks), and a new one that types the table above.
-- **Docs**:
-  - `docs/interactive.md`, The prompt text: the marks, the table, the Starship line of the design. In an f-string they are written `{{line_mode}}`. Written in `starship.toml` they work too, unless `STARSHIP_SHELL` is `xonsh` (Starship then doubles the braces) or another shell (it adds that shell's escapes).
-  - `docs/config.md`: the default of `prompt`.
-  - `src/xoxo/data/rc.xo`: the marks in the comment of the prompt section, and a commented Starship line that adds them. The active line stays as it is.
-  - `docs/language/differences_from_xonsh.toml`: the rows `Prompt` and `prompt`, then `uv run python tools/gen_docs.py`.
-  - `docs/language/reference.md`, "Switching the top-level default": it says that a line `$$` restores U, that `@@` may come later in a file, and that the prompt shows the default. None of it is built: `$$` is an error, and `@@` is only for the first statement line of a file (the glossary and the tour say so). Write what is built.
-- **Done**: the tests and the four checks pass, `-m perf` too, and the suite on 3.13. By hand in agent-tui with a temp home: the PO's six examples, then `config.prompt` set to the Starship line above.
-- **Files**: `src/xoxo/config.py`, `src/xoxo/repl/{prompt,loop}.py`, `src/xoxo/data/rc.xo`, the tests and docs above.
+One function to change for B: `modes_at` (`src/xoxo/syntax/marks.py`).
 
 ## M72 Ten bugs and polishes from the backlog
 
