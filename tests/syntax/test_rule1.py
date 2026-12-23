@@ -4,7 +4,8 @@ Scanning a prefix of a text gives the same modes as scanning the whole text, up 
 declared exceptions: a statement whose Unix or Python start depends on what follows
 (OPEN-1 and keywords), and the last token of the prefix, which may still grow
 (`|$` into `|$ `, `:` into a header colon, `&` into `&&`), which includes the few
-characters before the end.
+characters before the end. And the characters of an "unterminated string literal" of the
+whole text: it has no right reading, and a prefix of it can still be closed.
 """
 
 import pytest
@@ -44,6 +45,13 @@ def check_prefixes(text: str, default: Mode) -> None:
     full = scan(src, default=default)
     full_modes = char_modes(full, len(text))
     full_statements = statement_kinds(full)
+    unterminated = {
+        i
+        for t in full.tokens
+        if t.diagnostic is not None
+        and t.diagnostic.message == "unterminated string literal"
+        for i in range(t.start, t.end)
+    }
     boundaries = sorted({t.end for t in full.tokens if t.end > t.start})
     for n in boundaries:
         prefix = scan(src, default=default, stop=n)
@@ -64,6 +72,8 @@ def check_prefixes(text: str, default: Mode) -> None:
         # Only characters that both scans cover: one scan may leave whitespace bare
         # where the other has a token over it (an ERROR token for a whole literal).
         for i in range(limit):
+            if i in unterminated:
+                continue
             before, after = prefix_modes[i], full_modes[i]
             assert before is None or after is None or before is after, (text, n, i)
 
@@ -109,6 +119,8 @@ REGRESSIONS = [
     # rule 6 (a call in the first word) against rule 4's P2 error
     ("f(a, b)$(x = $(ls)", Mode.U),
     ('print(1, 2, sep = "-")', Mode.U),
+    # a whole that is one unterminated string; a prefix can still be closed
+    ('pf"{g"a b" }(\n', Mode.P),
 ]
 
 

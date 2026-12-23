@@ -1,6 +1,6 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-M71 (prompt marks) is done and reviewed. M72: T72.1–T72.5 and T72.10 done, not reviewed. Next: T72.6–T72.9; the suite on 3.13 again with the last. Nothing waits for you.
+M71 (prompt marks) is done and reviewed. M72: all done but T72.8 (next, with the suite on 3.13), not reviewed. Nothing waits for you.
 
 - **Question** (M71): after `@ ` or `import `, does the prompt's first character stay `$`, as in your six examples (built), or become `@`, as in your sentence?
 - Your performance question: no flicker found (not seen in a real terminal), and at most 0.2 ms per keystroke. A function of yours called at each keystroke would cost 1 to 12 ms, and Starship is too slow for it (decision 211).
@@ -10,5 +10,5 @@ M71 (prompt marks) is done and reviewed. M72: T72.1–T72.5 and T72.10 done, not
   - a background `( … ) &` reads `/dev/null`, not the terminal; a file that is its stdout or stderr is switched to append, for the shell too; a socket is not kept (`streams.job_streams`, reference.md, Background).
   - `set -x` at the prompt stays on until `set +x` (T72.8).
 - Found: ^Z does not stop a command such as `sleep 30` (backlog/agent-proposed.md, Polish). T72.4's `jobs` after a stop was checked with a SIGTSTP from outside.
-- **A test now fails here**: `test_rule1.py`, a scanner bug on `![:[]]` that hypothesis found and replays (backlog/agent-proposed.md, Language).
+- **A test still fails here**, on 3.14 and 3.13: `test_rule1.py`, a scanner bug on `![:[]]` that hypothesis replays without `--hypothesis-seed`; not in T72.9 (backlog/agent-proposed.md, Language).
 - T72.1's "the same in `${ … }`" is read as the rows run inside it (`exit` in its own body ends the shell). T72.2's part key also holds `statement_seen`, for the `@@` rule.

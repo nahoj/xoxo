@@ -137,7 +137,7 @@ After T72.4, or `jobs` shows the redirections that this task adds; and after T72
 - **Docs**: `docs/builtin_unix_commands.md`, `set` and `trace`.
 - **Files**: `src/xoxo/interpreter/line_trace.py`, `src/xoxo/interpreter/builtins/`, `src/xoxo/compiler/__init__.py`, tests, the doc.
 
-### [ ] T72.9 Rule 1's test: the exception of an unterminated string
+### [x] T72.9 Rule 1's test: the exception of an unterminated string
 
 - **Concern**: `tests/syntax/test_rule1.py` may fail under a rare hypothesis seed on `pf"{g"a b" }(⏎` with default P. The whole text is one ERROR, "unterminated string literal" (P); a prefix can still be closed, so it reads the g-string (U). The text is invalid and both readings are right: a test to correct, not the scanner.
 - **Do**: `check_prefixes` skips the characters that an "unterminated string literal" ERROR of the whole scan covers. The module docstring lists it with the declared exceptions.
