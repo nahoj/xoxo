@@ -139,7 +139,7 @@ After T71.1.
 
 The PO's request: "Do 10 bugs/polishes from agent-proposed.md".
 
-Nine tasks for ten items (T72.5 takes two), one short session each, in any order except T72.5 after T72.4. The changes were tried on de39ef4 in a throwaway copy, except where a task says otherwise (T72.9: only the failure). A user-visible change is written in the doc that the task names, in the same commit. The last task done also runs the suite on 3.13.
+T72.1–T72.9 are the ten items (T72.5 takes two); T72.10 is a bug found while planning them. One short session each, in any order except T72.5 after T72.4 and T72.10. The changes were tried on de39ef4 in a throwaway copy, except where a task says otherwise (T72.9: only the failure). A user-visible change is written in the doc that the task names, in the same commit. The last task done also runs the suite on 3.13.
 
 Chosen because the fix is clear and local. Left in the backlog: what needs a design (`export` after `||`, a stage that does not end) or contradicts a decision (`~` and `$x` in p-strings: decision 152).
 
@@ -184,7 +184,7 @@ Chosen because the fix is clear and local. Left in the backlog: what needs a des
 
 ### [ ] T72.5 A job that is a thread keeps the streams it started with
 
-After T72.4, or `jobs` shows the redirections that this task adds. Two backlog items.
+After T72.4, or `jobs` shows the redirections that this task adds; and after T72.10, whose bug it would spread to every such job. Two backlog items.
 
 - **Concern**: a job that is a subshell, a group or a function alias uses the descriptors of the shell as they are when each of its commands starts.
   - `( sleep .3; echo a ) &` then `x = $(sleep 1)` puts `a` in `x`: a wrong value, without an error.
@@ -236,3 +236,16 @@ After T72.4, or `jobs` shows the redirections that this task adds. Two backlog i
 - **Tests**: the text joins `REGRESSIONS`; it fails there without the change (checked).
 - **Done**: `tests/syntax` passes with seeds 1–6.
 - **Files**: `tests/syntax/test_rule1.py`.
+
+### [ ] T72.10 A failed command of a stage or a job reads as a success, under load
+
+Before T72.5. Not from the backlog: found while trying T72.5.
+
+- **Concern**: `( false; echo no $? ) 2>/dev/null | cat` sometimes prints `no 0`: 30 runs of 400, 24 at once. The same for a job whose streams are redirected (13 of 400).
+- **Cause**: the race that `install_locked_waitpid` (`runtime/xonsh_jobtable.py`) describes, on a path that it misses. A command whose output Xonsh reads in a thread is a `PopenThread`, a wrapper around the `Popen`:
+  - the lock is on the `Popen` (`proc.proc._waitpid_lock`), so the wrapper finds none and does not lock;
+  - `xonsh.procs.posix` imported `proc_untraced_waitpid` by name, so it still calls Xonsh's own.
+- **Do**: in `install_locked_waitpid`, take the lock of `proc.proc` when `proc` has none, and also replace the name in `xonsh.procs.posix`. Complete the comment above it.
+- **Tried**: 0 wrong of 1200 runs, 24 at once; `tests/backend` and `tests/e2e/test_scripts.py` pass.
+- **Tests**: `tests/backend/`: `proc_untraced_waitpid` is the wrapped one in both modules, and it takes the lock of a `PopenThread`'s process (a fake with a recording lock). The race itself is checked by hand with a loop under load, not by a row.
+- **Files**: `src/xoxo/runtime/xonsh_jobtable.py`, `tests/backend/`.
