@@ -1,0 +1,29 @@
+project/STATUS.md
+  s_20752ade8751df::t_4decc8d1ab4028 3
+project/TASKS.md
+  s_20752ade8751df::t_43a75a50003d34 59
+src/xoxo/runtime/xonsh_backend.py
+  s_20752ade8751df::t_cb243ed57d48b0 74,613
+src/xoxo/runtime/xonsh_jobtable.py
+  s_20752ade8751df::t_3a9841e5f351c8 124-145
+tests/backend/test_xonsh_compat.py
+  s_20752ade8751df::t_b3a10ecaa7beba 419-431
+tests/e2e/test_pty.py
+  s_20752ade8751df::t_25b9588fc1d220 481-517
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a521152476aed33897c3041d7de9740294029cdf",
+  "prompts": {},
+  "sessions": {
+    "s_20752ade8751df": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "baf62877-9ad2-47af-b082-0a839210f1b8",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
