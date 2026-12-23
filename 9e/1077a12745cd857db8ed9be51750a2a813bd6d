@@ -1,0 +1,19 @@
+tests/conftest.py
+  s_679fe00a993325::t_c88361d2462321 31-34,144-145,151-152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9e1077a12745cd857db8ed9be51750a2a813bd6d",
+  "prompts": {},
+  "sessions": {
+    "s_679fe00a993325": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "686937ad-dcdf-4952-9f55-66a8b2c114e8",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
