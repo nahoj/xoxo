@@ -425,3 +425,8 @@ def test_a_marker_shows_in_the_toolbar_until_the_next_key(tmp_path: Any) -> None
         typist.join()
     assert seen[0] is not None and "No such file or directory" in seen[0]
     assert seen[1] is None
+
+
+def test_exit_message_is_printed_once(capsys: pytest.CaptureFixture[str]) -> None:
+    run_repl([(0.3, '@ raise SystemExit("bye")\r')])  # no `exit` on the fake
+    assert capsys.readouterr().err.count("bye\n") == 1

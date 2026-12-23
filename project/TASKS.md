@@ -6,7 +6,7 @@ Citations: `../docs/technical/architecture.md` is cited by its heading ("ARCHITE
 
 ## State
 
-M70 is built and reviewed; its review fixes are left. Nothing waits for the PO.
+M70 is built, reviewed and fixed; it is left to check and close. Nothing waits for the PO.
 
 ## Conventions for implementers
 
@@ -174,7 +174,7 @@ For all: a user-visible change is written in the doc named by the task, in the s
 
 ### Review fixes
 
-- [ ] R1 `exit("message")` prints its message
+- [x] R1 `exit("message")` prints its message
   - **What**: `exit("bye")`, which T70.7 makes possible, ends with status 1 and prints nothing; so does `sys.exit("bye")`. Python prints the message on stderr. `exit("")` gives 0; Python prints an empty line and gives 1.
   - **Where**: `runtime/convert.py`, `exit_status`: 0 for None, the number for an `int`, else 1. Next to it, a function that prints `str(code)` to `sys.stderr` when the code is neither None nor an `int`, and returns `exit_status`; the module's docstring says "pure functions", so correct it or choose a better module.
     - Called once where a `SystemExit` ends something: `cli.py` (rc.xo), `interpreter/execute.py` (`guarded`), `repl/loop.py` (`run`), `runtime/semantics.py` (the subshell, inside `destination`), `runtime/pipeline.py` (`_exiting`), and `runtime/xonsh_backend.py` and `runtime/xonsh_aliases.py`, which copy the conversion today.

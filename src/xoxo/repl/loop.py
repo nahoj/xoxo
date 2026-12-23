@@ -38,7 +38,7 @@ from xoxo.repl.prompt import (
     right_prompt_text,
 )
 from xoxo.runtime import Session
-from xoxo.runtime.convert import exit_status
+from xoxo.runtime.convert import exit_status, report_exit
 from xoxo.runtime.types import Result
 from xoxo.syntax import SourceFile, lone_value, split_margin
 from xoxo.syntax.scan_cache import ScanCache
@@ -296,7 +296,7 @@ class Repl:
                 try:
                     self._execute(text)
                 except SystemExit as exit_:
-                    return exit_status(exit_)
+                    return report_exit(exit_)
         finally:
             sys.displayhook = previous_hook
             self._echo.restore()

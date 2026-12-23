@@ -37,6 +37,7 @@ from xoxo.runtime.aliases import (
     builtin_alias,
 )
 from xoxo.runtime.backend import Proc
+from xoxo.runtime.convert import report_exit
 from xoxo.runtime.definitions import Definition
 from xoxo.runtime.jobs import JobRow
 from xoxo.runtime.subshell import NO_OWN_CWD, Fork
@@ -442,8 +443,7 @@ class XonshBackend:
         except XonshError as error:  # a redirect target that cannot be opened
             raise RedirectError(str(error).removeprefix("xonsh: ")) from error
         except SystemExit as exit_:  # `exit`: reported through take_exit
-            code = exit_.code
-            return _ExitedProc(code if isinstance(code, int) else int(bool(code)))
+            return _ExitedProc(report_exit(exit_))
         else:
             if background and _is_thread_job(pipeline):
                 shown = (c.shown or shlex.join(c.argv) for c in resolved)

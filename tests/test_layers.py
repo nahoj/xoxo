@@ -41,6 +41,7 @@ INTERNAL: dict[str, tuple[str, ...]] = {
     "xoxo.runtime.xonsh_backend": (
         "xoxo.runtime.aliases",
         "xoxo.runtime.backend",
+        "xoxo.runtime.convert",
         "xoxo.runtime.definitions",
         "xoxo.runtime.jobs",
         "xoxo.runtime.subshell",
@@ -54,6 +55,7 @@ INTERNAL: dict[str, tuple[str, ...]] = {
     ),
     "xoxo.runtime.xonsh_aliases": (
         "xoxo.runtime.aliases",
+        "xoxo.runtime.convert",
         "xoxo.runtime.types",
         "xoxo.runtime.xonsh_jobtable",
     ),

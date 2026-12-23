@@ -1404,3 +1404,30 @@ print("WHO" in @.env)
 def test_a_function_alias_env_reaches_its_commands_only(xoxo) -> None:  # type: ignore[no-untyped-def]
     done = xoxo("-c", ENV_ALIAS)
     assert done.stdout == "alias\n" * 4 + "False\n", done.stderr
+
+
+_ALIAS = 'def g():\n    exit("bye")\naliases["g"] = g\n'
+
+# (code, stdout, stderr, status): what ends on `exit("bye")` prints the message once, as
+# Python, and has status 1
+EXIT_MESSAGE = [
+    ('exit("bye")', "", "bye\n", 1),
+    ('@ import sys; sys.exit("bye")', "", "bye\n", 1),
+    # `||`: else the script also reports the failed command
+    ('( exit("bye") ) || echo failed', "failed\n", "bye\n", 0),
+    (_ALIAS + "g || echo failed", "failed\n", "bye\n", 0),
+    (_ALIAS + "g |& cat", "bye\n", "", 0),
+    ('{ @ exit("bye") } |& cat', "bye\n", "", 0),
+]
+
+
+@pytest.mark.parametrize(("code", "out", "err", "status"), EXIT_MESSAGE)
+def test_exit_message(xoxo, code: str, out: str, err: str, status: int) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", code)
+    assert (done.stdout, done.stderr, done.returncode) == (out, err, status)
+
+
+def test_exit_message_of_a_subshell_is_redirected(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", '( exit("bye") ) 2> f || echo failed')
+    assert (done.stdout, done.stderr, done.returncode) == ("failed\n", "", 0)
+    assert (tmp_path / "f").read_text() == "bye\n"

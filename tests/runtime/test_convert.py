@@ -8,6 +8,7 @@ import pytest
 
 from xoxo.runtime.convert import (
     exit_status,
+    report_exit,
     strip_text,
     to_args,
     to_scalar,
@@ -167,6 +168,19 @@ def test_to_stdin_bytes(value: object, expected: bytes) -> None:
     assert to_stdin_bytes(value) == expected
 
 
-@pytest.mark.parametrize(("code", "status"), [(3, 3), (0, 0), (None, 0), ("boom", 1)])
+@pytest.mark.parametrize(
+    ("code", "status"), [(3, 3), (0, 0), (None, 0), ("boom", 1), ("", 1)]
+)
 def test_exit_status(code: object, status: int) -> None:
     assert exit_status(SystemExit(code)) == status
+
+
+@pytest.mark.parametrize(
+    ("code", "printed"), [("bye", "bye\n"), ("", "\n"), (3, ""), (None, "")]
+)
+def test_report_exit(
+    code: object, printed: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    leaving = SystemExit(code)
+    assert report_exit(leaving) == exit_status(leaving)
+    assert capsys.readouterr().err == printed

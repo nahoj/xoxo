@@ -90,7 +90,7 @@ sleep 30 &; disown 1      # the shell forgets job 1
 
 ### `exit`
 
-[Xonsh builtin](https://xon.sh/aliases.html#exit-quit-eof). `exit 3` ends with status 3. `exit(3)` and `quit(3)`, with parentheses, are Python's (`exit()` gives 0).
+[Xonsh builtin](https://xon.sh/aliases.html#exit-quit-eof). `exit 3` ends with status 3. `exit(3)` and `quit(3)`, with parentheses, are Python's (`exit()` gives 0); `exit("message")` prints it on stderr and gives 1.
 
 ```xoxo
 exit 3                    # the shell ends with status 3

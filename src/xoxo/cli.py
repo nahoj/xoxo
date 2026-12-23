@@ -136,7 +136,7 @@ def _dump(options: argparse.Namespace) -> int:
 
 
 def _repl(options: argparse.Namespace) -> int:
-    from xoxo.interpreter.execute import exit_status
+    from xoxo.interpreter.execute import report_exit
     from xoxo.interpreter.startup import run_rc, start_session
     from xoxo.repl.loop import Repl
 
@@ -149,5 +149,5 @@ def _repl(options: argparse.Namespace) -> int:
         if not options.no_rc:
             run_rc(session)
     except SystemExit as exit_:  # `exit N` in rc.xo
-        return exit_status(exit_)
+        return report_exit(exit_)
     return Repl(session).run()

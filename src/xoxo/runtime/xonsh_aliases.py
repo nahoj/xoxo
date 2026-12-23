@@ -38,6 +38,7 @@ from xoxo.runtime.aliases import (
     Unaliased,
     word_alias,
 )
+from xoxo.runtime.convert import report_exit
 from xoxo.runtime.types import CommandError
 from xoxo.runtime.xonsh_jobtable import THREAD_PROCS
 
@@ -265,10 +266,9 @@ def _caller(
                         "env": overlay,
                     },
                 )
-        except SystemExit as leaving:  # argparse's `--help`: ends the command only
-            # (xonsh's proxies do the same; `exit` does not raise, it sets XSH.exit)
-            code = leaving.code
-            return code if isinstance(code, int) else int(bool(code))
+        except SystemExit as leaving:  # `exit(…)`, argparse's `--help`: ends the
+            # command only, as under xonsh's proxies (the command `exit` sets XSH.exit)
+            return report_exit(leaving)
         status: int = parse_proxy_return(returned, sys.stdout, sys.stderr)
         return status
 
@@ -410,6 +410,8 @@ class _Guarded(FuncAlias):  # type: ignore[misc]
                         called_alias_name,
                         env,
                     )
+                except SystemExit as leaving:  # xonsh's proxy would print nothing
+                    return report_exit(leaving, stderr)
                 except Exception as exc:
                     if self._report is None:
                         raise

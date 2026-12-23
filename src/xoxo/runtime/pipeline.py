@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Literal
 
 from xoxo.runtime.aliases import THREADED, Group, resolve
 from xoxo.runtime.backend import Proc
-from xoxo.runtime.convert import exit_status, to_stdin_bytes
+from xoxo.runtime.convert import report_exit, to_stdin_bytes
 from xoxo.runtime.notfound import not_found_message
 from xoxo.runtime.streams import TempFiles, flush_std
 from xoxo.runtime.types import Command, Redirect, Result
@@ -118,7 +118,7 @@ def _exiting(
         try:
             return stage()
         except SystemExit as leaving:
-            status = exit_status(leaving)
+            status = report_exit(leaving)
             return Result(status, (status,), cmd="exit")
 
     return run

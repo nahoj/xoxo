@@ -11,15 +11,15 @@ from xoxo.compiler import compile_xoxo
 from xoxo.interpreter.errors import report
 from xoxo.runtime import Session
 from xoxo.runtime.aliases import AliasError
-from xoxo.runtime.convert import exit_status
+from xoxo.runtime.convert import report_exit
 from xoxo.runtime.sourced import source_namespace
 from xoxo.runtime.types import CommandError, Result
 from xoxo.syntax import SourceFile, XoxoSyntaxError
 
 __all__ = [  # for `cli`
-    "exit_status",
     "guarded",
     "open_script",
+    "report_exit",
     "run_file",
     "run_source",
     "run_stdin",
@@ -34,7 +34,7 @@ def run_source(
 
     An uncaught exception is reported and gives 1, except a failed command (a
     ``CommandError``), which gives its own status. `exit N` raises
-    ``SystemExit``, which the caller handles (see ``exit_status``). ``hint`` is one more
+    ``SystemExit``, which the caller handles (see ``report_exit``). ``hint`` is one more
     line printed after the report of a syntax error.
     """
     try:
@@ -126,7 +126,7 @@ def guarded(session: Session, run: Callable[[], int]) -> int:
     try:
         return run()
     except SystemExit as exit_:  # the `exit` command
-        return exit_status(exit_)
+        return report_exit(exit_)
     except KeyboardInterrupt:
         interrupted(session)
 

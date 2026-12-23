@@ -18,7 +18,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Literal
 
 from xoxo.runtime.aliases import RUNNING, Group
-from xoxo.runtime.convert import exit_status, strip_text, to_stdin_bytes
+from xoxo.runtime.convert import report_exit, strip_text, to_stdin_bytes
 from xoxo.runtime.pipeline import (
     NO_STDIN,
     Plan,
@@ -476,5 +476,5 @@ def _in_context(
         try:
             return _in_turn(thunks)
         except SystemExit as leaving:
-            status = exit_status(leaving)
+            status = report_exit(leaving)
             return Result(status, (status,), cmd="exit")

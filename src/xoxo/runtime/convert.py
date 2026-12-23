@@ -2,12 +2,15 @@
 
 The rules are the language reference's, Conversions.
 
-Pure functions of values; the expansion (``expand``) and ``Ops`` use them.
+Functions of values, pure but ``report_exit``, which also prints; the expansion
+(``expand``), ``Ops`` and whatever ends on a ``SystemExit`` use them.
 """
 
 import json
 import os
+import sys
 from collections.abc import Iterable, Mapping
+from typing import TextIO
 
 from xoxo.runtime.types import ExpansionError
 
@@ -57,7 +60,19 @@ def strip_text(text: str) -> str:
 def exit_status(leaving: SystemExit) -> int:
     """The status that a ``SystemExit`` stands for, as the process would exit."""
     code = leaving.code
-    return code if isinstance(code, int) else int(bool(code))
+    if isinstance(code, int):
+        return code
+    return 0 if code is None else 1
+
+
+def report_exit(leaving: SystemExit, stderr: TextIO | None = None) -> int:
+    """``exit_status`` of a ``SystemExit`` that ends something here; as Python, a code
+    that is neither None nor an `int` is a message, printed on ``stderr`` (default:
+    ``sys.stderr``)."""
+    code = leaving.code
+    if code is not None and not isinstance(code, int):
+        print(code, file=stderr or sys.stderr)
+    return exit_status(leaving)
 
 
 def to_stdin_bytes(value: object) -> bytes:
