@@ -1,6 +1,6 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-M73 is planned in TASKS.md (19 tasks); T73.1 is done, not yet reviewed.
+M73 is planned in TASKS.md (19 tasks); T73.1 and T73.2 are done, not yet reviewed.
 
 - **Closed**: "a script that ends while a thread job writes aborts" was fixed by T72.5 (0 bad runs in 12, 12 in 12 before it); T73.1 added a test.
 - **Set aside**, reasons in `backlog/agent-proposed.md`: `os.write` of a thread job, a job that sees later assignments, a callee's write of an exported variable in a subshell.

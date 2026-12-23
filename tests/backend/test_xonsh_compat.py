@@ -416,6 +416,19 @@ def test_what_xoxo_wraps_to_close_the_shells_end_of_a_pipe() -> None:
     channel.close()
 
 
+def test_what_xoxo_wraps_to_keep_the_suspend_key() -> None:
+    """``install_suspend_key``: a ``PopenThread`` disables the key and restores it
+    itself; ``CommandPipeline._return_terminal`` then puts back the saved terminal
+    state. If xonsh stops doing that, remove the wrapper."""
+    from xonsh.procs.pipelines import CommandPipeline
+
+    original = inspect.unwrap(CommandPipeline._return_terminal)
+    assert "self._term_state" in inspect.getsource(original)
+    popen = xonsh_posix.PopenThread
+    assert "self._disable_suspend_keybind()" in inspect.getsource(popen.__init__)
+    assert callable(popen._restore_suspend_keybind)
+
+
 def test_a_pipeline_goes_through_the_waitpid_wrapper(
     xonsh_session: XonshBackend, monkeypatch: pytest.MonkeyPatch
 ) -> None:

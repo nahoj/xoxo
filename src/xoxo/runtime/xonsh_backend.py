@@ -71,6 +71,7 @@ from xoxo.runtime.xonsh_jobtable import (
     ctrl_c_left_the_line_open,
     install_locked_waitpid,
     install_silent_job_print,
+    install_suspend_key,
     install_terminal_fd,
     install_thread_procs,
     job_mark,
@@ -609,6 +610,7 @@ class XonshBackend:
 
         _setup_controlling_terminal()
         install_terminal_fd()
+        install_suspend_key()
         ignore_sigtstp()
         XSH.env["XONSH_INTERACTIVE"] = True
 

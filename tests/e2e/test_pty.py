@@ -484,6 +484,43 @@ def test_ctrl_c_ends_the_commands_a_thread_stage_started(
         os.close(fd)
 
 
+def test_ctrl_z_stops_a_command_after_a_xonsh_capture(tmp_path: Path) -> None:
+    """T73.2: a xonsh ``$(…)`` run for the input (atuin's ``on_precommand`` handler)
+    left the terminal's suspend key disabled until the line ended."""
+    import subprocess
+
+    state, env = _pty_env(tmp_path)
+    handler = state / "precommand.xsh"
+    handler.write_text(
+        "@events.on_precommand\ndef _capture(cmd, **kw):\n    $FOO = $(echo hi)\n"
+    )
+    rc = Path(env["XDG_CONFIG_HOME"]) / "xoxo" / "rc.xo"
+    rc.write_text(f"source-xonsh {handler}\n")
+    marker = "sleep 9.732"
+    pid, fd = spawn_on_a_pty(state, env)
+    try:
+        _drive(fd, [b"echo ready\r"])
+        os.write(fd, f"{marker}\r".encode())
+        for _ in range(20):
+            _read_for(fd, 0.25)
+            running = subprocess.run(["pgrep", "-fx", marker], capture_output=True)
+            if running.stdout.strip():
+                break
+        assert running.stdout.strip(), "the command did not start"
+        os.write(fd, b"\x1a")
+        shown = _to_the_prompt(fd, 3)
+        assert b"Stopped" in ANSI.sub(b"", shown)
+        os.write(fd, b"jobs\r")
+        listed = ANSI.sub(b"", _read_for(fd, 2)).decode().replace("\r", "")
+        assert re.search(rf"\[1\]\+ +Stopped +{re.escape(marker)}", listed), listed
+    finally:
+        subprocess.run(["pkill", "-KILL", "-fx", marker])
+        with contextlib.suppress(ProcessLookupError, ChildProcessError):
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+        os.close(fd)
+
+
 # `spin` loops in Python. `tick` also does, and sleeps: a busy thread in the background
 # would slow every input of the row.
 SPIN = """

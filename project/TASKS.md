@@ -56,7 +56,7 @@ From the "Polish candidates" (T73.1–T73.9), then every "To do" of `backlog_xon
 - **Done**: the rows pass, and the bench shows no 100 ms step.
 - **Files**: `runtime/xonsh_backend.py`, tests, `performance.md`.
 
-### [ ] T73.2 ^Z stops a command after a `$(…)` of Xonsh
+### [x] T73.2 ^Z stops a command after a `$(…)` of Xonsh
 
 - **Concern**: `runtime/xonsh_jobtable.py`. Once a Xonsh `$(…)` has run (atuin's `on_precommand` handler, sourced by the rc file with `source-xonsh`), ^Z does nothing for the rest of the command, the PO's daily case. `PopenThread` disables the terminal's suspend key, `CommandPipeline` saves the terminal's state after that, and `_return_terminal` puts the disabled state back after `PopenThread` had restored the key.
 - **Do**: `install_suspend_key()`, called by `setup_interactive` after `install_terminal_fd()`: wrap `CommandPipeline._return_terminal` so that, after the original, a pipeline whose `proc` is a `PopenThread` calls its `_restore_suspend_keybind()`. Idempotent, as its neighbours. The docstring names T73.11's branch, whose release removes it.
