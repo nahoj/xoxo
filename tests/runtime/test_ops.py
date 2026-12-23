@@ -100,7 +100,9 @@ def test_a_here_string_file_is_removed_when_the_wait_is_interrupted() -> None:
             raise KeyboardInterrupt
 
     class Backend(FakeBackend):
-        def start(self, commands: Sequence[Command], *, background: bool) -> FakeProc:
+        def start(
+            self, commands: Sequence[Command], *, background: bool, line: str = ""
+        ) -> FakeProc:
             super().start(commands, background=background)
             return Interrupted((0,))
 
@@ -389,7 +391,9 @@ def test_bang_inverts_the_result_before_it_becomes_last() -> None:
 
 def test_temp_files_are_removed_when_the_backend_fails() -> None:
     class Failing(FakeBackend):
-        def start(self, commands: Sequence[Command], *, background: bool) -> FakeProc:
+        def start(
+            self, commands: Sequence[Command], *, background: bool, line: str = ""
+        ) -> FakeProc:
             self.started.append(tuple(commands))
             raise RedirectError("/nonexistent/x: no such file or directory")
 
@@ -1275,7 +1279,7 @@ def test_start_removes_its_temp_files_when_the_backend_refuses(
 ) -> None:
     backend, session = make()
 
-    def refuse(commands: object, *, background: bool) -> None:
+    def refuse(commands: object, *, background: bool, line: str = "") -> None:
         raise RedirectError("cannot open")
 
     monkeypatch.setattr(backend, "start", refuse)

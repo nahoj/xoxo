@@ -1,6 +1,7 @@
 import os
 import shutil
 import threading
+import time
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -9,6 +10,7 @@ from typing import Any, Literal
 import pytest
 from xonsh.built_ins import XSH
 
+from xoxo.compiler import compile_xoxo
 from xoxo.runtime import Session
 from xoxo.runtime.aliases import (
     FunctionAlias,
@@ -21,6 +23,7 @@ from xoxo.runtime.definitions import Definition
 from xoxo.runtime.types import Command, Redirect, RedirectError
 from xoxo.runtime.xonsh_aliases import MAIN_THREAD_BUILTINS
 from xoxo.runtime.xonsh_backend import XonshBackend
+from xoxo.syntax import SourceFile
 
 
 def sh(script: str, **env: str) -> Command:
@@ -868,6 +871,45 @@ def test_jobs_shows_a_stopped_job_without_the_ampersand(
         proc.wait()
 
 
+# (background source, its line in `jobs`)
+JOB_LINES = [
+    (
+        'sleep 0.2 > "a b" 2>&1 < /dev/null &',
+        "sleep 0.2 > 'a b' 2>&1 < /dev/null &",
+    ),
+    ('true "<" | sleep 0.2 &', "true '<' | sleep 0.2 &"),
+    ("sleep 0.2 | cat > f &", "sleep 0.2 | cat > f &"),
+    ("( sleep 0.2 ) > f &", "( … ) > f &"),
+    ("j = !(sleep 0.2 |-o)", "sleep 0.2 &"),
+]
+
+
+@pytest.mark.parametrize(("source", "line"), JOB_LINES)
+def test_jobs_lists_the_redirections_as_typed(
+    session: Session,
+    capfd: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    source: str,
+    line: str,
+) -> None:
+    from xonsh.procs import jobs as xonsh_jobs
+
+    monkeypatch.chdir(tmp_path)
+    code = compile_xoxo(SourceFile("<job>", source), interactive=False)
+    namespace: dict[str, Any] = {"__xoxo__": session.ops}
+    exec(code, namespace)
+    try:
+        capfd.readouterr()
+        run(session.backend, Command(("jobs",)))
+        assert f"  Running                 {line}\n" in capfd.readouterr().out
+    finally:
+        for job in list(xonsh_jobs.get_jobs().values()):
+            job["pipeline"].end()  # waits: a `| cat &` stays listed until then
+        if "j" in namespace:
+            namespace["j"].wait()
+
+
 def test_jobs_with_no_job_prints_nothing(
     xonsh_session: XonshBackend, capfd: pytest.CaptureFixture[str]
 ) -> None:
@@ -1419,7 +1461,6 @@ def test_a_background_function_alias_prints_while_the_job_runs(
 ) -> None:
     """T22.0e: xonsh reads a callable alias's pipe only in `end()`, which a background
     job reaches at `wait`."""
-    import time
 
     def f(args: list[str], stdout: Any) -> str:
         print("s", file=stdout, flush=True)

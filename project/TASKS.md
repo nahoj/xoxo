@@ -79,7 +79,7 @@ Chosen because the fix is clear and local. Left in the backlog: what needs a des
 - **Done**: these rows and `-m perf` pass.
 - **Files**: `src/xoxo/completion/providers/paths.py`, `tests/completion/test_paths.py`.
 
-### [ ] T72.4 `jobs` shows redirections as typed
+### [x] T72.4 `jobs` shows redirections as typed
 
 - **Concern**: `sleep 9 < f &` is listed as `sleep 9 '<' f &`. Xonsh's job holds one flat list of words, where a redirection can no longer be told from an argument.
 - **Do**: give the backend the text.

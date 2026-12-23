@@ -615,7 +615,7 @@ echo after
 jobs
 fg 2> err || cat err
 bg %1 2> err || cat err
-#> [1]+  Running                 ( … ) &
+#> [1]+  Running                 ( … ) > /dev/null &
 #> fg: no current job
 #> bg: %1: runs in a thread of the shell, no process
 

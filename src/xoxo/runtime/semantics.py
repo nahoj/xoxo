@@ -83,7 +83,7 @@ def _run(
     with plan.files:
         flush_std()
         session.backend.sync_pwd()
-        proc = session.backend.start(plan.wired, background=False)
+        proc = session.backend.start(plan.wired, background=False, line=plan.job_line)
         report_not_found(session, proc, plan)
         result = plan.result(proc.wait())
     if bang:
@@ -137,7 +137,7 @@ def start(
     try:
         flush_std()
         session.backend.sync_pwd()
-        proc = session.backend.start(plan.wired, background=True)
+        proc = session.backend.start(plan.wired, background=True, line=plan.job_line)
         report_not_found(session, proc, plan)
         status = session.backend.take_exit()
     except BaseException:
@@ -151,7 +151,7 @@ def start(
         if proc.pids:  # a thread has none
             number += f" {proc.pids[-1]}"
         print(number, file=sys.stderr, flush=True)
-        session.background.add(proc.job_number, proc, plan.display)
+        session.background.add(proc.job_number, proc, plan.job_line)
 
     def finish() -> Result:
         with plan.files:

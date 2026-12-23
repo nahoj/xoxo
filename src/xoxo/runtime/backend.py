@@ -56,9 +56,12 @@ class Proc(Protocol):
 class Backend(Protocol):
     """What xoxo needs from a process runtime."""
 
-    def start(self, commands: Sequence[Command], *, background: bool) -> Proc:
+    def start(
+        self, commands: Sequence[Command], *, background: bool, line: str = ""
+    ) -> Proc:
         """Start commands joined by `|`; RedirectError if a target cannot be opened,
-        ExpansionError if a variable has no text form."""
+        ExpansionError if a variable has no text form. ``line`` is how `jobs` lists
+        the job this makes, if any."""
         ...
 
     @property

@@ -75,6 +75,7 @@ from xoxo.runtime.xonsh_jobtable import (
     install_thread_procs,
     job_mark,
     job_number,
+    name_job,
     restore_sigint,
     status,
 )
@@ -385,19 +386,25 @@ class XonshBackend:
     ) -> None:
         self._aliases.set_hooks(compile, report)
 
-    def start(self, commands: Sequence[Command], *, background: bool) -> Proc:
+    def start(
+        self, commands: Sequence[Command], *, background: bool, line: str = ""
+    ) -> Proc:
         # A subshell or group stage runs here, and checks its commands as it starts them
         if children := [c.env.keys() for c in commands if c.stage is None]:
             check_texts(XSH.env, set(children[0]).intersection(*children[1:]))
         staged: list[str] = []
         try:
-            return self._start(commands, background, staged)
+            return self._start(commands, background, line, staged)
         finally:
             for name in staged:  # xonsh bound the function when it built the specs
                 del self._aliases[name]
 
     def _start(
-        self, commands: Sequence[Command], background: bool, staged: list[str]
+        self,
+        commands: Sequence[Command],
+        background: bool,
+        line: str,
+        staged: list[str],
     ) -> Proc:
         resolved: list[Command] = []
         for index, command in enumerate(commands):
@@ -447,7 +454,7 @@ class XonshBackend:
         else:
             if background and _is_thread_job(pipeline):
                 shown = (c.shown or shlex.join(c.argv) for c in resolved)
-                add_thread_job(pipeline, " | ".join(shown))
+                add_thread_job(pipeline, line or " | ".join(shown))
         finally:
             SILENT.on = False
             if waits:  # not a stage's or a job's thread, whose pipelines run meanwhile
@@ -457,8 +464,10 @@ class XonshBackend:
         at_prompt = XSH.env.get("XONSH_INTERACTIVE") and not background
         if at_prompt and ctrl_c_left_the_line_open(pipeline):
             print(file=sys.stderr)
-        number = job_number(pipeline) if background else None
-        proc = XonshProc(pipeline, len(commands), number)
+        number = job_number(pipeline)  # in the foreground: listed once stopped (^Z)
+        if number is not None and line:
+            name_job(number, line)
+        proc = XonshProc(pipeline, len(commands), number if background else None)
         if background and _output_is_unread(pipeline):
             proc.drain_in_background()
         return proc

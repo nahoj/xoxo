@@ -192,7 +192,9 @@ class FakeBackend:
     def fire_event(self, name: str, **kwargs: object) -> None:
         self.fired.append((name, kwargs))
 
-    def start(self, commands: Sequence[Command], *, background: bool) -> FakeProc:
+    def start(
+        self, commands: Sequence[Command], *, background: bool, line: str = ""
+    ) -> FakeProc:
         self.events.append("start")
         if len(commands) == 1 and commands[0].argv[0] in self.source_runners:
             run = self.source_runners[commands[0].argv[0]]

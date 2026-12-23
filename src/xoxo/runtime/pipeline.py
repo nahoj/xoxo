@@ -162,6 +162,25 @@ def _display(cmds: Sequence[Command], joins: Sequence[str]) -> str:
     return " ".join(parts)
 
 
+def _job_line(cmds: Sequence[Command], joins: Sequence[str]) -> str:
+    """The pipeline as `jobs` lists it: ``_display``, with each command's redirections
+    after its words."""
+    parts: list[str] = []
+    for join, cmd in zip(("", *joins), cmds, strict=True):
+        words = [join, cmd.shown or shlex.join(cmd.argv)]
+        parts += [*filter(None, words), *map(_redirection, cmd.redirects)]
+    return " ".join(parts)
+
+
+def _redirection(redirect: Redirect) -> str:
+    """One redirection as it is typed: `> 'a b'`, `2>&1`, `<<< word`."""
+    fd, mode, target = redirect.fd, redirect.mode, str(redirect.target)
+    if mode == "dup":
+        return f"{fd}>&{target}"
+    operator = {"r": "<", "w": ">", "a": ">>", "here": "<<<"}[mode]
+    return f"{'2' if fd == 2 else ''}{operator} {shlex.quote(target)}"
+
+
 class Plan:
     """A pipeline ready to start: the temp files of its captures, here-strings and
     stdin value, and the commands wired to them."""
@@ -197,6 +216,7 @@ class Plan:
             self.files.discard()
             raise
         self.display = _display(cmds, joins)
+        self.job_line = _job_line(cmds, joins)
         self._pipefail = session.options.pipefail
 
     def result(self, statuses: tuple[int, ...]) -> Result:

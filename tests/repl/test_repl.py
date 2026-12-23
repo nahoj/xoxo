@@ -20,7 +20,9 @@ from xoxo.runtime.types import Command
 class InterruptedOnce(FakeBackend):
     """Raises KeyboardInterrupt from the first pipeline it starts."""
 
-    def start(self, commands: Sequence[Command], *, background: bool) -> FakeProc:
+    def start(
+        self, commands: Sequence[Command], *, background: bool, line: str = ""
+    ) -> FakeProc:
         if not self.started:
             self.started.append(tuple(commands))
             raise KeyboardInterrupt

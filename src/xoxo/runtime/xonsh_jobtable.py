@@ -123,6 +123,16 @@ def job_number(pipeline: Any) -> int | None:
     return None
 
 
+# The key of a job table entry for the line that ``name_job`` gave it.
+_LINE = "xoxo_line"
+
+
+def name_job(number: int, line: str) -> None:
+    """``line`` is what ``job_command`` shows for the job: xonsh keeps one flat list of
+    words, where a redirection can no longer be told from an argument."""
+    xonsh_jobs.get_jobs()[number][_LINE] = line
+
+
 def add_thread_job(pipeline: Any, command: str) -> None:
     """The job of a background pipeline of threads only (`( L ) &`, `f &`), which
     xonsh leaves out of its table: put there, it has a number and `jobs` lists it. It
@@ -189,7 +199,10 @@ def job_mark(number: int) -> str:
 
 
 def job_command(job: Mapping[str, Any]) -> str:
-    """The job's command line as the shell would show it, without the `&`."""
+    """The job's command line as the shell would show it, without the `&`: the one
+    ``name_job`` gave, else (a job that xonsh's own code started) its words."""
+    if line := job.get(_LINE):
+        return str(line)
     words: list[str] = []
     for item in job["cmds"]:
         if item == "&":

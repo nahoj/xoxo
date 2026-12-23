@@ -123,7 +123,7 @@ help ls | grep sort       # the lines about sorting
 
 ### `jobs`
 
-xoxo's, replacing Xonsh's (https://xon.sh/aliases.html#id3): one bash line per job, `[1]+  Stopped                 sleep 30`, oldest first.
+xoxo's, replacing Xonsh's (https://xon.sh/aliases.html#id3): one bash line per job, `[1]+  Stopped                 sleep 30`, oldest first, with the command's redirections.
 
 ```xoxo
 sleep 30 &
