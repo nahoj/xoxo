@@ -1,0 +1,47 @@
+docs/builtin_unix_commands.md
+  s_14ed71a5ef6b6c::t_82d2bd5ae7271a 93
+project/STATUS.md
+  s_14ed71a5ef6b6c::t_a129b3b545d940 3
+project/TASKS.md
+  s_14ed71a5ef6b6c::t_51c5477f79c4b8 9,177
+src/xoxo/cli.py
+  s_14ed71a5ef6b6c::t_e1ff964932d5d0 139,152
+src/xoxo/interpreter/execute.py
+  s_14ed71a5ef6b6c::t_3ce210d617ac20 14,22,37,129
+src/xoxo/repl/loop.py
+  s_14ed71a5ef6b6c::t_67ca6beeecfdc3 41,299
+src/xoxo/runtime/convert.py
+  s_14ed71a5ef6b6c::t_6d39289d9afedf 5-6,11,13,63-75
+src/xoxo/runtime/pipeline.py
+  s_14ed71a5ef6b6c::t_1bcf45c8701daa 17,121
+src/xoxo/runtime/semantics.py
+  s_14ed71a5ef6b6c::t_ac18c235b4e9cf 21,479
+src/xoxo/runtime/xonsh_aliases.py
+  s_14ed71a5ef6b6c::t_5ce7770767c77d 41,269-271,413-414
+src/xoxo/runtime/xonsh_backend.py
+  s_14ed71a5ef6b6c::t_bec4c47c96e4f0 40,446
+tests/e2e/test_scripts.py
+  s_14ed71a5ef6b6c::t_c2d7d3c363c26b 1407-1433
+tests/repl/test_completion.py
+  s_14ed71a5ef6b6c::t_a6d8e2098055ac 428-432
+tests/runtime/test_convert.py
+  s_14ed71a5ef6b6c::t_29221a105cd00e 11,171-173,176-186
+tests/test_layers.py
+  s_14ed71a5ef6b6c::t_62df13604f09ba 44,58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "83e28ea72821cf063ce7b4f8b406aa92b47b6dc5",
+  "prompts": {},
+  "sessions": {
+    "s_14ed71a5ef6b6c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "aab52c1f-12fa-4a0f-afc4-2347cd42ee4f",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
