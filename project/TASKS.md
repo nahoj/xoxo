@@ -51,7 +51,7 @@ T72.1–T72.9 are the ten items (T72.5 takes two); T72.10 is a bug found while p
 
 Chosen because the fix is clear and local. Left in the backlog: what needs a design (`export` after `||`, a stage that does not end) or contradicts a decision (`~` and `$x` in p-strings: decision 152).
 
-### [ ] T72.1 `$?` after a subshell that Python ends
+### [x] T72.1 `$?` after a subshell that Python ends
 
 - **Concern**: `( @ import sys; sys.exit(5) ) || echo $?` prints 0; `( exit 5 ) || echo $?` prints 5. `semantics._in_context` makes a `Result` from the `SystemExit` and does not set `$?`.
 - **Do**: there, set `session.last_result` to that `Result` before returning it.

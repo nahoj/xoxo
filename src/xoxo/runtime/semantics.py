@@ -477,4 +477,5 @@ def _in_context(
             return _in_turn(thunks)
         except SystemExit as leaving:
             status = report_exit(leaving)
-            return Result(status, (status,), cmd="exit")
+            session.last_result = Result(status, (status,), cmd="exit")
+            return session.last_result

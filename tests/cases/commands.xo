@@ -409,3 +409,24 @@ false || @ quit()
 
 ( exit(5) )
 #? 5
+
+# what ends a subshell sets `$?`, as `( exit 5 )` does
+( @ exit(5) ) || echo $?
+#> 5
+
+( @ import sys; sys.exit("msg") ) 2>&1 || echo $?
+#> msg
+#> 1
+
+( false; @ exit(0) ) && echo $?
+#> 0
+
+echo ${ ( @ exit(5) ) || echo $? }
+#> 5
+
+echo ${ ( @ import sys; sys.exit("msg") ) 2>&1 || echo $? }
+#> msg
+#> 1
+
+echo ${ ( false; @ exit(0) ) && echo $? }
+#> 0
