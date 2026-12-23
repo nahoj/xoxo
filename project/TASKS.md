@@ -151,7 +151,7 @@ For all: a user-visible change is written in the doc named by the task, in the s
 - **Done**: `$ @ x` prints the hint.
 - **Files**: `src/xoxo/runtime/notfound.py`, its test.
 
-### [ ] T70.9 The hint of bash's `case` in `( … )` and `$(…)`
+### [x] T70.9 The hint of bash's `case` in `( … )` and `$(…)`
 
 - **Concern**: `( case $x in a) echo b;; esac )` says only "unexpected `)`", while the same in `{ … }`, or alone, has the hint about `match`. `compiler/bash_forms.py`, `_bodies`, takes the `)` of the pattern for the end of the body.
 - **Do** (tried): in `_bodies`, a `)` whose innermost open bracket is a body where, since one of its statement starts, the text matches `_CASE_HEAD` with no word `esac` before this `)`, ends a pattern: it closes nothing. This runs on an error path only, so nothing that compiles changes.

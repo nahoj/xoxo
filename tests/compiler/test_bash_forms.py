@@ -178,6 +178,16 @@ BODY_ROWS = [
         CASE,
         '`match x:` then `case "a": …` on the next lines',
     ),
+    # a pattern's `)` does not end the body
+    *(
+        (text, CASE, '`match x:` then `case "a": …` on the next lines')
+        for text in (
+            "( case $x in a) echo b;; esac )",
+            "x = $(case $x in a) echo b;; esac)",
+            "( case $x in a) echo b;; c) echo d;; esac ) > f",
+            "( ls; case $x in a) echo $(date);; esac; ls )",
+        )
+    ),
 ]
 
 
@@ -245,6 +255,8 @@ NEAR_MISSES_ERROR = [
     ("echo a(b", "`(` inside a word"),
     ("for f in fs: $ echo a; do (", None),
     ("echo 'a${#X}' )", None),
+    ("(ls))", "unexpected `)`"),
+    ("( echo case x in a) )", "unexpected `)`"),
 ]
 
 

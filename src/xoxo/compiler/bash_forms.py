@@ -238,7 +238,8 @@ def _opens_body(line: str, i: int, outer: _Bracket | None) -> bool:
 
 def _bodies(line: str) -> tuple[list[tuple[int, int, list[int]]], list[int]]:
     """The bodies opened on ``line``, as (opener, closer or the line's end, statement
-    starts), and where the line closes brackets that it did not open."""
+    starts), and where the line closes brackets that it did not open. The `)` of a
+    `case` pattern in a body closes nothing."""
     bodies: list[tuple[int, int, list[int]]] = []
     strays: list[int] = []
     stack: list[_Bracket] = []
@@ -262,7 +263,9 @@ def _bodies(line: str) -> tuple[list[tuple[int, int, list[int]]], list[int]]:
         elif char in _CLOSE:
             if not stack:
                 strays.append(i)
-            elif stack[-1].closer == char:  # else a `case` pattern's `)`, say
+            elif stack[-1].closer == char and not (
+                char == ")" and _ends_case_pattern(line, stack[-1], i)
+            ):
                 opened = stack.pop()
                 if opened.starts is not None:
                     bodies.append((opened.opener, i, opened.starts))
@@ -271,6 +274,15 @@ def _bodies(line: str) -> tuple[list[tuple[int, int, list[int]]], list[int]]:
         i += 1
     bodies += [(b.opener, len(line), b.starts) for b in stack if b.starts is not None]
     return bodies, strays
+
+
+def _ends_case_pattern(line: str, bracket: _Bracket, i: int) -> bool:
+    """The `)` at ``line[i]`` is a pattern's: since a statement start of the body of
+    ``bracket``, a ``case WORD in`` has no ``esac`` yet."""
+    return any(
+        _CASE_HEAD.match(line, start, i) and not _ESAC.search(line, start, i)
+        for start in bracket.starts or ()
+    )
 
 
 def _word_at(line: str, i: int) -> int:
@@ -550,6 +562,7 @@ def _if(line: str, start: int, next_line: str) -> Found | None:
 _CASE_WORD = r"[\w.*?-]+"
 _CASE_PATTERN = rf"\(?\s*({_CASE_WORD})\s*\)"
 _CASE_HEAD = re.compile(r"case\s+(\S+)\s+in\b(.*)")
+_ESAC = re.compile(r"\besac\b")
 _CASE_LOOKBACK = 50
 
 
