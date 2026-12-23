@@ -1,0 +1,23 @@
+project/TASKS.md
+  s_14ed71a5ef6b6c::t_67e469808ee1be 144
+src/xoxo/runtime/notfound.py
+  s_14ed71a5ef6b6c::t_eef9aa19d834a8 24-27
+tests/runtime/test_notfound.py
+  s_14ed71a5ef6b6c::t_16fd658860ada7 36-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "940fc5a1029e54ff25e2aa8c310ba8f02f3fed3a",
+  "prompts": {},
+  "sessions": {
+    "s_14ed71a5ef6b6c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "aab52c1f-12fa-4a0f-afc4-2347cd42ee4f",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
