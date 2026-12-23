@@ -160,7 +160,7 @@ For all: a user-visible change is written in the doc named by the task, in the s
 - **Done**: the rows pass.
 - **Files**: `src/xoxo/compiler/bash_forms.py`, its test.
 
-### [ ] T70.10 Backspace goes back one level in the indentation
+### [x] T70.10 Backspace goes back one level in the indentation
 
 - **Concern**: in a block at the prompt, leaving a level takes four Backspaces, and one alone gives "unindent does not match".
 - **Behaviour**: when only spaces precede the cursor on its line, and the line is not the first, Backspace deletes back to the nearest smaller indentation among the lines above. Else one character, as today.

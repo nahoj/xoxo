@@ -1,4 +1,4 @@
-"""Key bindings of the prompt: Enter, multiline input and pairs."""
+"""Key bindings of the prompt: Enter, multiline input, indentation and pairs."""
 
 import re
 from collections.abc import Callable
@@ -98,6 +98,24 @@ def opened_pair(buffer: Buffer) -> tuple[int, int] | None:
     if state.in_text or state.closer is None or not tail.startswith(state.closer):
         return None
     return len(head), len(text) - len(tail)
+
+
+def indent_to_delete(buffer: Buffer) -> int:
+    """How many spaces Backspace deletes to go back one level in the indentation: when
+    only spaces precede the cursor on its line, not the first and not in a string,
+    those past the indentation of the nearest non-blank line above that is indented
+    less, else past the input's margin. 0 when this does not apply: Backspace then
+    deletes one character."""
+    before = buffer.document.text_before_cursor
+    *above, line = before.split("\n")
+    if not above or not line or line.strip(" ") or _pair_state(before).in_text:
+        return 0
+    levels = (
+        len(text) - len(text.lstrip(" \t")) for text in reversed(above) if text.strip()
+    )
+    margin = len(split_margin(buffer.text)[0])
+    level = next((level for level in levels if level < len(line)), margin)
+    return max(len(line) - level, 0)
 
 
 def handle_opener(buffer: Buffer, char: str) -> None:
@@ -346,10 +364,10 @@ def make_bindings(
 ) -> KeyBindings:
     """Enter as above, Alt+Enter (always runs the input), Shift+Enter (always a
     newline; Shift+Space and Shift+Backspace are a space and a backspace), Tab with its
-    question, Alt+Right, Ctrl+Right (a word of the suggestion), and, while
-    ``autopair()``, openers with their closers and Backspace in an empty pair.
-    ``readline_like`` says, at each Tab, whether the session's ``complete_style`` is
-    ``READLINE_LIKE``."""
+    question, Alt+Right, Ctrl+Right (a word of the suggestion), Backspace in the
+    indentation (one level back), and, while ``autopair()``, openers with their closers
+    and Backspace in an empty pair. ``readline_like`` says, at each Tab, whether the
+    session's ``complete_style`` is ``READLINE_LIKE``."""
     bindings = KeyBindings()
     question = _Question()
     lister = name_lister(completer)
@@ -391,6 +409,20 @@ def make_bindings(
             """A closer typed on a line of blanks goes back to its opener's line."""
             handle_closer(event.current_buffer, event.data, autopair())
             event.current_buffer.insert_text(event.data * (event.arg - 1))
+
+    # Before the pairs' Backspace bindings: the last one that matches runs, and
+    # folding ``(⏎    |⏎)`` wins over this.
+    @bindings.add(
+        "backspace",
+        filter=insert_mode
+        & ~is_searching
+        & ~has_selection
+        & Condition(lambda: indent_to_delete(get_app().current_buffer) > 0),
+    )
+    def _(event: KeyPressEvent) -> None:
+        """Backspace in the indentation goes back one level."""
+        buffer = event.current_buffer
+        buffer.delete_before_cursor(indent_to_delete(buffer))
 
     pairing = insert_mode & ~is_searching & ~has_selection & Condition(autopair)
     pairing &= ~Condition(lambda: question.pending)

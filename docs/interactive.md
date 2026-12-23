@@ -45,6 +45,8 @@ x = [1,⏎                  # an open bracket: a new line
 
 After a line that ends with an opener (`$(`, `@(`, `![`, `!(`, `${ `, `(`, `[`, `{`), the next line is indented four more than that line, one step however many openers end it. A `)`, `]` or `}` typed on a line of blanks goes back to the line of the opener it closes. Xonsh keeps the line's indentation there and leaves the closer where it is typed.
 
+Backspace with only spaces before the cursor, past the first line, goes back to the nearest smaller indentation of the lines above (Xonsh deletes one space).
+
 ```xoxo
 echo @(⏎
     2 + 2⏎

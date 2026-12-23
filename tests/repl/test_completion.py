@@ -102,6 +102,29 @@ def run_repl(
     return backend
 
 
+def test_backspace_in_the_indentation_leaves_the_block() -> None:
+    backend = run_repl(
+        [
+            (0.3, "if True:\r"),
+            (0.1, "$ echo a\r"),
+            (0.1, "\x7f$ echo b\r"),
+            (0.1, "\r"),
+            (0.1, "\x04"),
+        ],
+        echo="/bin/echo",
+    )
+    assert argvs(backend) == [("echo", "a"), ("echo", "b")]
+
+
+def test_backspace_folds_a_pair_rather_than_going_back_a_level() -> None:
+    # `echo [⏎    |⏎]`, folded to `echo [|]`, then the empty pair deleted
+    backend = run_repl(
+        [(0.3, "echo ["), (0.1, "\r"), (0.1, "\x7f\x7fx\r"), (0.1, "\x04")],
+        echo="/bin/echo",
+    )
+    assert argvs(backend) == [("echo", "x")]
+
+
 def argvs(backend: FakeBackend) -> list[tuple[str, ...]]:
     return [commands[0].argv for commands in backend.started]
 

@@ -1026,6 +1026,15 @@ status = "mvp"
 
 [[row]]
 domain = "shell"
+topic = "Backspace in the indentation"
+xonsh = "deletes one character"
+xoxo = "goes back to the nearest smaller indentation of the lines above"
+reasons = ["intent"]
+decisions = []
+status = "mvp"
+
+[[row]]
+domain = "shell"
 topic = "aliases"
 xonsh = "`aliases[…] = …`; a string alias is xonsh code (`ExecAlias`) or a list split by xonsh's lexer"
 xoxo = "same mapping. **A string alias is xoxo U**, compiled when it is set (a syntax error is raised there, located in `<alias NAME>`), whoever sets it (also a `.xsh` file)"

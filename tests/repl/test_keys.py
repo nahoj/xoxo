@@ -17,6 +17,7 @@ from xoxo.repl.keys import (
     handle_enter,
     handle_opener,
     handle_tab,
+    indent_to_delete,
     make_bindings,
     opened_pair,
     suggestion_piece,
@@ -360,6 +361,46 @@ def test_a_closer_on_a_blank_line_steps_over_the_next_one(
     buffer = at_cursor(text)
     handle_closer(buffer, char, autopair=True)
     assert marked(buffer) == after
+
+
+# (text with the cursor, text after Backspace in the indentation)
+DEDENTS = [
+    ("if x:\n    |", "if x:\n|"),
+    ("if x:\n    if y:\n        z\n        |", "if x:\n    if y:\n        z\n    |"),
+    ("if x:\n    if y:\n        z\n    |", "if x:\n    if y:\n        z\n|"),
+    ("def f():\n  a\n  |", "def f():\n  a\n|"),  # a block indented by two
+    ("if x:\n    y\n      |", "if x:\n    y\n    |"),
+    ("if x:\n    a\ny\n      |", "if x:\n    a\ny\n|"),  # 4 is closed by `y`
+    ("if x:\n    y\n\n  \n    |", "if x:\n    y\n\n  \n|"),  # blank lines
+    ("x = [\n    |", "x = [\n|"),
+    (" if x:\n     |", " if x:\n |"),  # the margin
+    ("  if x:\n      y\n  |z", "  if x:\n      y\n  |z"),  # already at the margin
+    ("  a\n    |\nb", "  a\n  |\nb"),
+    ("if x:\n    |y()", "if x:\n|y()"),  # text after the cursor
+]
+
+
+@pytest.mark.parametrize(("text", "after"), DEDENTS)
+def test_backspace_goes_back_one_level(text: str, after: str) -> None:
+    buffer = at_cursor(text)
+    buffer.delete_before_cursor(indent_to_delete(buffer))
+    assert marked(buffer) == after
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "    |",  # the first line
+        "if x:\n|",  # no blank before the cursor
+        "if x:\n    y |",  # text before it
+        "if x:\n\t|",  # a tab
+        "if x:\n  \t  |",
+        'x = """\n    |',  # in a string
+        " if x:\n |",  # at the margin
+    ],
+)
+def test_backspace_deletes_one_character(text: str) -> None:
+    assert indent_to_delete(at_cursor(text)) == 0
 
 
 def test_closers_are_bound() -> None:

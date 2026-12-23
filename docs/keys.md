@@ -9,7 +9,7 @@ Every key xoxo binds or changes. The prompt is prompt_toolkit's, so its emacs ke
 | Shift+Enter | Always starts a new line. As Xonsh,<br>with the same [terminal support](https://xon.sh/keyboard_shortcuts.html). |
 | `(` `[` `{` `'` `"` | Insert the closer too, before a blank, a closer or the line's end; not in a string or a comment.<br>A third quote closes the triple-quoted string too.<br>`config.autopair`. |
 | `)` `]` `}` | Steps over the closer of the open bracket, also at the start of the next line from a line of blanks.<br>On a line of blanks, goes back to its opener's line ([how](interactive.md#enter-and-several-lines)). |
-| Backspace | In an empty pair, `(` `)`, deletes both; in a pair opened on three lines, folds it back. |
+| Backspace | In an empty pair, `(` `)`, deletes both; in a pair opened on three lines, folds it back.<br>In a line's indentation, goes back one level ([how](interactive.md#enter-and-several-lines)). |
 | Tab | Completes.<br>With several candidates a menu opens and Tab moves through it. |
 | Right, ^E, ^F | Take the whole grey suggestion (at the end of the line). |
 | Alt+Right, Ctrl+Right | Take one word of the grey suggestion.<br>Without one, Alt+Right moves a word forward. |
