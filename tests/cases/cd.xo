@@ -110,6 +110,7 @@ pwd
 
 # T72.6: as a stage, `cd`, `pushd` and `popd` stay in it
 $AUTO_PUSHD = False
+$PUSHD_SILENT = True
 cd /
 cd /tmp | cat
 pwd
@@ -117,7 +118,7 @@ pushd /tmp | cat
 pwd
 dirs
 cd /tmp | pwd
-pushd /tmp  # silent in `-c`
+pushd /tmp
 popd | cat
 pwd
 cd - | cat
