@@ -96,7 +96,7 @@ The mark turns to `@` when the text can no longer be a command: after the space 
 
 **Left out**: `$ @ x` read as Python (`([$@]\s+)*`, the last one counts). The request wants no complexity for it, and it changes the tokens, the parser and the hint of T70.8. After `$ @ ` the marks show `$$`, which is what xoxo reads.
 
-### [ ] T71.1 The scan says the mode of the line and of its end
+### [x] T71.1 The scan says the mode of the line and of its end
 
 - **Concern**: a scan knows both modes and does not give them: `ScanResult.next_default` is the default after a `;`, not at the line's start.
 - **Do**:

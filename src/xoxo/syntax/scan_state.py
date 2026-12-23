@@ -76,6 +76,8 @@ class ScanState:
         self.stack: list[Frame] = [ModuleFrame(0, stmt_default=default)]
         # The mode of a statement that starts on the current line (indentation rule).
         self.line_default = default
+        # That mode at the start of the logical line: a `;` or `&` does not change it.
+        self.line_mode = default
         # The mode a `;` or `&` gives to the next statement of the line: that of the
         # last statement, except as ``scan_module._carries_over`` says for a body. Not
         # in a checkpoint: a line start sets it again.
@@ -278,6 +280,7 @@ class ScanState:
         """A body starts: its statements and lines are its own, and it starts in U."""
         outer = LineState(
             self.line_default,
+            self.line_mode,
             self.statement_mode,
             self.after_stmt,
             self.follows,
@@ -293,6 +296,7 @@ class ScanState:
         self.pop()
         outer = frame.outer
         self.line_default = outer.line_default
+        self.line_mode = outer.line_mode
         self.statement_mode = outer.statement_mode
         self.after_stmt = outer.after_stmt
         self.follows = outer.follows
@@ -316,5 +320,7 @@ class ScanState:
             self.stack,
             self.diagnostics,
             self.line_default,
+            self.line_mode,
+            self.mode_of(self.top),
             self.checkpoints,
         )

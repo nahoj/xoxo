@@ -106,7 +106,7 @@ def _continued(state: ScanState) -> bool:
 
 
 def _new_line(state: ScanState, default: Mode) -> None:
-    state.line_default = state.statement_mode = default
+    state.line_default = state.line_mode = state.statement_mode = default
     state.after_stmt = None
     state.line_colon = False
 
@@ -120,7 +120,7 @@ def _line_start(state: ScanState, default: Mode) -> None:
     if state.pos == start:
         return
     if state.pos >= state.n or text[state.pos] not in "\n#":
-        state.line_default = state.statement_mode = Mode.P
+        state.line_default = state.line_mode = state.statement_mode = Mode.P
         if state.pos < state.n:
             state.emit(Tok.INDENT, start, state.pos, Mode.P, state.pos - start)
 
