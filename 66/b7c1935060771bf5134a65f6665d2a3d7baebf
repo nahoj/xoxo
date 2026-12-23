@@ -1,0 +1,33 @@
+docs/interactive.md
+  s_7a97437e177756::t_1d38c60c6c465a 27,33,35,38
+src/xoxo/config.py
+  s_7a97437e177756::t_e05d7157acb846 31-32
+src/xoxo/syntax/marks.py
+  s_7a97437e177756::t_69ed3bf6f64516 1-2,6,10-11,18-31
+src/xoxo/syntax/scan_module.py
+  s_7a97437e177756::t_8d0226fe92ae00 109,123
+tests/e2e/README.md
+  s_7a97437e177756::t_7e479b6297aa22 87
+tests/repl/test_repl.py
+  s_7a97437e177756::t_2ad1316b23bcb2 172
+tests/syntax/test_marks.py
+  s_7a97437e177756::t_65bbdb199397fb 1,11,17-20,22,26,30,32-34
+src/xoxo/data/rc.xo
+  s_7a97437e177756::t_9c9d17f1393c25 41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "66b7c1935060771bf5134a65f6665d2a3d7baebf",
+  "prompts": {},
+  "sessions": {
+    "s_7a97437e177756": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "893cd22e-4633-4ea9-8c15-85c515e44101",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
