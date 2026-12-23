@@ -183,7 +183,7 @@ Execute the contents of shell files in a supported language in the current conte
 
 Each file's language is detected using its extension, or, if ambiguous, its `#!` line. Files whose `#!` line names `osh` are treated as bash. Files whose type is not detected are executed as xoxo.
 
-All files in a `source FILES` command must be in the same language, or nothing runs.
+All files in a `source FILES` command must be in the same language, or nothing runs. `source FILES | cmd` is an error.
 
 The output of the executed code is shown.
 

@@ -6,7 +6,7 @@ Citations: `../docs/technical/architecture.md` is cited by its heading ("ARCHITE
 
 ## State
 
-M70 is planned, nothing waits for the PO.
+M70 is built and reviewed; its review fixes are left. Nothing waits for the PO.
 
 ## Conventions for implementers
 
@@ -171,3 +171,14 @@ For all: a user-visible change is written in the doc named by the task, in the s
 - **Tests**: `tests/repl/test_keys.py`: a table of the examples and the cases that stay at one character; one test through `run_repl`, or the bindings' order, that the pair opened on three lines still folds.
 - **Docs**: `docs/keys.md`, the Backspace row; `docs/interactive.md`, "Enter and several lines": one sentence. If Xonsh differs (it deletes one character), a row in `docs/language/differences_from_xonsh.toml`, then `uv run python tools/gen_docs.py`.
 - **Done**: in the REPL, `for i in range(2):` Enter, `print(i)` Enter, Backspace, `print("x")` Enter: the last line is at column 0.
+
+### Review fixes
+
+- [ ] R1 `exit("message")` prints its message
+  - **What**: `exit("bye")`, which T70.7 makes possible, ends with status 1 and prints nothing; so does `sys.exit("bye")`. Python prints the message on stderr. `exit("")` gives 0; Python prints an empty line and gives 1.
+  - **Where**: `runtime/convert.py`, `exit_status`: 0 for None, the number for an `int`, else 1. Next to it, a function that prints `str(code)` to `sys.stderr` when the code is neither None nor an `int`, and returns `exit_status`; the module's docstring says "pure functions", so correct it or choose a better module.
+    - Called once where a `SystemExit` ends something: `cli.py` (rc.xo), `interpreter/execute.py` (`guarded`), `repl/loop.py` (`run`), `runtime/semantics.py` (the subshell, inside `destination`), `runtime/pipeline.py` (`_exiting`), and `runtime/xonsh_backend.py` and `runtime/xonsh_aliases.py`, which copy the conversion today.
+    - Not in `Repl._execute`, which reads the status for the history and raises again: the message would come twice.
+  - **Tests**: `tests/runtime/test_convert.py`: `""` gives 1. Rows for the message on stderr, printed once, and status 1: `exit("bye")`, `@ import sys; sys.exit("bye")`, `( exit("bye") )`, a function alias that calls it, alone and in `g |& cat`, `{ @ exit("bye") } |& cat`; `( exit("bye") ) 2> f` writes to `f`. One for the REPL (`run_repl` or `tests/repl/`): once.
+  - **Docs**: `docs/builtin_unix_commands.md`, `exit`: add to the sentence on `exit(3)` that `exit("message")` prints it on stderr and gives 1.
+  - **Done**: the rows pass, and the suite on 3.14 and 3.13. `-m perf` is not needed.
