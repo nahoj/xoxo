@@ -63,6 +63,9 @@ _DQ_TEXT = {
 _STATEMENT_LISTS = frozenset({Tok.STMT_U, Tok.OPEN_U, Tok.UPIPE})
 _CLAUSE_WORDS = CLAUSE_KEYWORDS | {"except*"}
 
+# Start, end, message and hint of an error, for ``ScanState.error_at``.
+type _Error = tuple[int, int, str, str]
+
 
 def word_boundary(state: ScanState, frame: UListFrame, pos: int) -> bool:
     """Whether a word starts at ``pos``; the word after `NAME=v` is a command."""
@@ -223,12 +226,28 @@ def _bare(state: ScanState, frame: UListFrame, pos: int, boundary: bool) -> None
         if command_word and text == "[[" and state.space_after(end):
             _cond_open(state, frame, pos)
             return
-        end = _brackets(state, frame, pos, end, command_word)
+        end, ambiguous = _brackets(state, frame, pos, end, command_word)
         if end == pos:  # a `]` or `}` that closes nothing open
             _begin_word(frame)
             _bad_closer(state, frame, pos)
             return
-    text = source[pos:end]
+        _bare_text(state, frame, pos, end, command_word, boundary)
+        for error in ambiguous:  # after the token of their text, which starts first
+            state.error_at(*error)
+        return
+    _bare_text(state, frame, pos, end, command_word, boundary)
+
+
+def _bare_text(
+    state: ScanState,
+    frame: UListFrame,
+    pos: int,
+    end: int,
+    command_word: bool,
+    boundary: bool,
+) -> None:
+    """The tokens of the unquoted text from ``pos`` to ``end``."""
+    text = state.text[pos:end]
     if frame.exporting and boundary and (assign := _ENV_ASSIGN.match(text)):
         _begin_word(frame)  # `export A=1 B=2`: each word may be a `NAME=word`
         emit_u(state, frame, Tok.ENV_ASSIGN, pos, pos + assign.end(), assign[0][:-1])
@@ -284,18 +303,21 @@ def _python_word(
 
 def _brackets(
     state: ScanState, frame: UListFrame, pos: int, end: int, command_word: bool
-) -> int:
+) -> tuple[int, list[_Error]]:
     """The end of the bare text that starts at ``pos`` (``end`` as `_BARE` read it),
     with its `[`, `]`, `{` and `}` matched on ``frame.brackets`` (2026-11-22). A glob
     class (`[ch]`, `[]a]`, `[(]`) is read whole and its content is no bracket; the
     text may then go on after it. The text stops before a closer that matches nothing
-    open: one that ends the form, or an error (``_bad_closer``)."""
+    open: one that ends the form, or an error (``_bad_closer``). Also the errors of its
+    glob classes, for ``error_at``."""
     text = state.text
+    errors: list[_Error] = []
     i = pos
     while i < end:
         char = text[i]
         if char == "[" and (glob_class := _GLOB_CLASS.match(text, i)):
-            _check_class(state, frame, i, glob_class.end())
+            if error := _ambiguous_class(state, frame, i, glob_class.end()):
+                errors.append(error)
             i = glob_class.end()
             if (more := _BARE.match(text, i)) is not None:
                 end = max(end, more.end())
@@ -305,22 +327,25 @@ def _brackets(
             frame.brackets.append((char, i, command_word and i == pos and char == "{"))
         elif char in "]}":
             if not frame.brackets or frame.brackets[-1][0] != _OPENER_OF[char]:
-                return i
+                return i, errors
             frame.brackets.pop()
         i += 1
-    return end
+    return end, errors
 
 
-def _check_class(state: ScanState, frame: UListFrame, start: int, end: int) -> None:
-    """A glob class whose first member is `]` (`[]a]`, `[!]a]`) where a `]` could also
-    close something (`![…]`, a `[` open): which one the user meant is not known."""
+def _ambiguous_class(
+    state: ScanState, frame: UListFrame, start: int, end: int
+) -> _Error | None:
+    """The error of a glob class whose first member is `]` (`[]a]`, `[!]a]`) where a
+    `]` could also close something (`![…]`, a `[` open): which one the user meant is
+    not known."""
     text = state.text
     first = start + 2 if text.startswith(("[!", "[^"), start) else start + 1
     if text[first] != "]":
-        return
+        return None
     open_square = any(char == "[" for char, _, _ in frame.brackets)
     if not open_square and not state.closes_form(frame, "]"):
-        return
+        return None
     opener = "$[" if state.form_of(frame) is Tok.UNCAPTURED_OPEN else "!["
     hint = (
         f"write the command in a group: `{opener}{{ ls []a] }}]`"
@@ -328,7 +353,7 @@ def _check_class(state: ScanState, frame: UListFrame, start: int, end: int) -> N
         else "a `]` there could also close the `[` before it"
     )
     message = "a glob class that starts with `]` is ambiguous here"
-    state.error_at(start, end, message, hint)
+    return start, end, message, hint
 
 
 def _bad_closer(state: ScanState, frame: UListFrame, pos: int) -> None:

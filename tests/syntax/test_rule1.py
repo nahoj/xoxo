@@ -9,7 +9,7 @@ whole text: it has no right reading, and a prefix of it can still be closed.
 """
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from tests.programs import ALL
@@ -150,6 +150,7 @@ def test_the_declared_exception_is_real() -> None:
 
 
 @given(text=st.text(alphabet="ab $@()[]{}|&;:<>'\"\\\n#=!?~*.f", max_size=30))
+@example("![:[]]")  # the error of the glob class, inside the word
 @settings(max_examples=300, deadline=None)
 def test_scanning_always_terminates_and_stays_in_order(text: str) -> None:
     for default in Mode:

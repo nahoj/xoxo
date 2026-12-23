@@ -140,9 +140,8 @@ def start(
     What ``run`` does up to the start; the job's ``wait`` does the rest: it reads and
     deletes the temp files, builds the ``Result`` and sets ``$?``, once. The job keeps
     the destination it started with: the descriptors are inherited here, by a process
-    for good; a job that is a thread is given copies (``streams.job_streams``).
-    The files
-    of the commands' `<(L)` words go when the job is waited for.
+    for good; a job that is a thread is given copies (``streams.job_streams``). The
+    files of the commands' `<(L)` words go when the job is waited for.
     """
     temps = [t for c in cmds for t in c.temps]
     try:

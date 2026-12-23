@@ -77,6 +77,13 @@ def test_code_that_python_makes_under_the_same_name_is_not_traced(xoxo) -> None:
     assert lines == {"3", "4", "5", "6"}
 
 
+def test_the_functions_of_a_file_are_not_traced(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    # as a prompt function of rc.xo, which would print at each prompt
+    (tmp_path / "f.xo").write_text("def f():\n    $ echo f\n")
+    done = xoxo("-c", "source-xoxo f.xo\nset -x\nf()\n")
+    assert (done.returncode, done.stderr, done.stdout) == (0, "", "<string>:3:f()\nf\n")
+
+
 def test_trace_stays_on_at_the_prompt_until_set_plus_x(
     repl,  # noqa: F811
     session: Session,  # noqa: F811

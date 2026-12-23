@@ -29,3 +29,9 @@ def test_too_deep(name: str, kind: str) -> None:
         error = raised.value
     assert error.diagnostic.message == "too many nested parentheses"
     assert src.text[error.diagnostic.span.start] in "($["
+
+
+def test_a_deep_expression_does_not_blame_its_brackets() -> None:
+    src = SourceFile("<test>", "print(" + "+".join(["1"] * 8000) + ")")
+    with pytest.raises(RecursionError):
+        compile_xoxo(src, interactive=False)

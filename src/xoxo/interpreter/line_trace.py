@@ -28,8 +28,7 @@ class _Tracer:
         self.last: tuple[str, int] | None = None
 
     def line(self, code: CodeType, number: int) -> object:
-        # by the code object, not its name: `dataclasses` names its own `<string>` too
-        if not is_compiled(code):
+        if not _is_traced(code):
             return sys.monitoring.DISABLE
         where = (code.co_filename, number)
         if where != self.last:
@@ -39,11 +38,18 @@ class _Tracer:
         return None
 
     def start(self, code: CodeType, offset: int) -> object:
-        if not is_compiled(code):
+        if not _is_traced(code):
             return sys.monitoring.DISABLE
         if _body_on_first_line(code):
             self.line(code, code.co_firstlineno)
         return None
+
+
+def _is_traced(code: CodeType) -> bool:
+    """Whether ``code`` is of an xoxo source that is not a file (a prompt function of
+    rc.xo runs at each prompt). The name does not say enough: `dataclasses` names its
+    own code `<string>` too."""
+    return code.co_filename.startswith("<") and is_compiled(code)
 
 
 def _body_on_first_line(code: CodeType) -> bool:

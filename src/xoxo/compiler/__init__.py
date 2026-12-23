@@ -181,6 +181,8 @@ def check(src: SourceFile) -> XoxoSyntaxError | None:
 
 _OPENERS = BODY_OPENERS | {Tok.PSUBST_OPEN, Tok.JOB_OPEN, Tok.PY_OPEN}
 _CLOSERS = frozenset({Tok.CLOSE, Tok.PY_CLOSE})
+# Fewer nested brackets than this are not why the parse was too deep (`f(1 + 1 + …)`).
+_DEEP = 20
 
 
 @contextmanager
@@ -198,7 +200,8 @@ def _nesting_reported(src: SourceFile) -> Iterator[None]:
 
 
 def _deepest_opener(src: SourceFile) -> Span | None:
-    """Found in the tokens: ``scan`` does not recurse."""
+    """None when nothing is deeply nested. Found in the tokens: ``scan`` does not
+    recurse."""
     depth = deepest = 0
     span = None
     for token in scan(src).tokens:
@@ -208,7 +211,7 @@ def _deepest_opener(src: SourceFile) -> Span | None:
                 deepest, span = depth, Span(token.start, token.end)
         elif token.kind in _CLOSERS:
             depth -= 1
-    return span
+    return span if deepest >= _DEEP else None
 
 
 def _build(src: SourceFile, *, interactive: bool) -> CodeType:
