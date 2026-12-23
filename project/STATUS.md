@@ -6,4 +6,5 @@ M73 is planned in TASKS.md: 19 tasks.
 - **Set aside**, reasons in `backlog/agent-proposed.md`: `os.write` of a thread job, a job that sees later assignments, a callee's write of an exported variable in a subshell.
 - **Found on the way**: `( source f.sh )` leaks its exports (T73.5); ^Z was broken by any Xonsh `$(…)`, atuin's included (T73.2, T73.11); `source-sh` loses aliases (T73.18).
 - **Choices**: a pipeline ends when all its stages have, as in bash, so `sleep 5 | true` takes 5 s (T73.3); `exit` and `source…` as a stage or a job act in a subshell (T73.4); the trace of `set -x` goes to standard error (T73.7); Xonsh's `detype()` gets the small fix, not a cache per layer (T73.15).
+- **Your atuin block in the default `rc.xo`** (8bbabf6) failed when `~/.config/xoxo` did not exist, and skipped the rest of the file: it now creates the directory. Path kept, though it ignores `$XDG_CONFIG_HOME`. `docs/interactive.md` § atuin still shows the older `execx` form.
 - **Question** (blocks nothing; no task): should `p"$x/a"` and `p"~"` expand as a word does (Python names, the `$HOME` set in xoxo)? Decision 152, yours, follows Xonsh. Options in `backlog/agent-proposed.md`.

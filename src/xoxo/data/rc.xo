@@ -61,6 +61,7 @@ if shutil.which("starship"):
 if shutil.which("atuin"):
     atuin_init = p"~/.config/xoxo/atuin-init.xsh"
     if not atuin_init.is_file():
+        atuin_init.parent.mkdir(parents=True, exist_ok=True)
         $ atuin init xonsh --disable-up-arrow >$atuin_init
     $ source-xonsh $atuin_init
 
