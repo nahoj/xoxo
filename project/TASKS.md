@@ -116,7 +116,7 @@ After T72.4, or `jobs` shows the redirections that this task adds; and after T72
 - **Docs**: if `docs/language/differences_from_bash_and_zsh.md` lists the difference, remove these three from it.
 - **Files**: `src/xoxo/runtime/xonsh_aliases.py`, `tests/cases/`.
 
-### [ ] T72.7 Too many nested brackets: an error, not a traceback
+### [x] T72.7 Too many nested brackets: an error, not a traceback
 
 - **Concern**: about 150 nested `( ` or `$(` give a `RecursionError` traceback of the parser. 250 `[` give Python's "too many nested parentheses", in one line.
 - **Do**: `compiler/__init__.py`: `compile_xoxo`, `compile_alias` and `_analyse` (the language server) turn a `RecursionError` into an `XoxoSyntaxError` with Python's words, "too many nested parentheses", at the deepest opener. One helper finds it by counting openers and closers in the tokens of `scan`, which does not recurse. Catch only around the parse, lowering and compilation, never around the run.

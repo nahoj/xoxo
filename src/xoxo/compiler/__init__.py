@@ -2,7 +2,8 @@
 
 import ast
 import linecache
-from collections.abc import Collection
+from collections.abc import Collection, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from types import CodeType
 
@@ -14,7 +15,16 @@ from xoxo.compiler.lower import lower_module
 from xoxo.compiler.posmap import source_syntax_error
 from xoxo.compiler.unresolved import unresolved_names
 from xoxo.compiler.variables import rewrite_variables
-from xoxo.syntax import Diagnostic, Module, SourceFile, Span, XoxoSyntaxError, parse
+from xoxo.syntax import (
+    Diagnostic,
+    Module,
+    SourceFile,
+    Span,
+    XoxoSyntaxError,
+    parse,
+    scan,
+)
+from xoxo.syntax.tokens import BODY_OPENERS, Tok
 
 __all__ = [
     "AliasCode",
@@ -43,7 +53,8 @@ def compile_xoxo(src: SourceFile, *, interactive: bool) -> CodeType:
     The source is registered in ``linecache`` under its name, so tracebacks show xoxo
     lines.
     """
-    code = _build(src, interactive=interactive)
+    with _nesting_reported(src):
+        code = _build(src, interactive=interactive)
     _register_source(src)
     _SOURCES[src.name] = src
     return code
@@ -53,7 +64,8 @@ def compile_alias(src: SourceFile) -> AliasCode:
     """Compile the text of a string alias (language reference, Aliases); raises
     ``XoxoSyntaxError`` at a span of ``src``, whose name is `<alias NAME>`. The source
     is registered like an input's, so that tracebacks show it."""
-    alias = build_alias(src)
+    with _nesting_reported(src):
+        alias = build_alias(src)
     _register_source(src)
     _SOURCES[src.name] = src
     return alias
@@ -109,6 +121,15 @@ def analyse(
 def _analyse(src: SourceFile, provided: Collection[str] | None) -> Checked:
     """``provided``: None when the names read from the environment are not asked for."""
     try:
+        with _nesting_reported(src):
+            return _parsed_and_compiled(src, provided)
+    except XoxoSyntaxError as error:
+        # too deeply nested: no parse, which its readers would recurse over
+        return Checked(error, None)
+
+
+def _parsed_and_compiled(src: SourceFile, provided: Collection[str] | None) -> Checked:
+    try:
         module = _parse(src)
     except XoxoSyntaxError as error:
         return Checked(error, None)
@@ -138,6 +159,38 @@ def check(src: SourceFile) -> XoxoSyntaxError | None:
     """The error ``compile_xoxo(src, interactive=False)`` raises, or None; the source is
     registered nowhere (for editors). Never executes anything."""
     return analyse(src).error
+
+
+_OPENERS = BODY_OPENERS | {Tok.PSUBST_OPEN, Tok.JOB_OPEN, Tok.PY_OPEN}
+_CLOSERS = frozenset({Tok.CLOSE, Tok.PY_CLOSE})
+
+
+@contextmanager
+def _nesting_reported(src: SourceFile) -> Iterator[None]:
+    """A ``RecursionError`` of the body, which only parses, lowers and compiles ``src``,
+    as Python's error for its own limit, at the deepest opener."""
+    try:
+        yield
+    except RecursionError:
+        span = _deepest_opener(src)
+        if span is None:  # not the nesting of brackets
+            raise
+        diagnostic = Diagnostic(span, "too many nested parentheses")
+        raise XoxoSyntaxError(diagnostic, src) from None
+
+
+def _deepest_opener(src: SourceFile) -> Span | None:
+    """Found in the tokens: ``scan`` does not recurse."""
+    depth = deepest = 0
+    span = None
+    for token in scan(src).tokens:
+        if token.kind in _OPENERS:
+            depth += 1
+            if depth > deepest:
+                deepest, span = depth, Span(token.start, token.end)
+        elif token.kind in _CLOSERS:
+            depth -= 1
+    return span
 
 
 def _build(src: SourceFile, *, interactive: bool) -> CodeType:
