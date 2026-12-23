@@ -1,0 +1,23 @@
+project/TASKS.md
+  s_7a97437e177756::t_6c8086dc1f9c7b 119
+src/xoxo/compiler/__init__.py
+  s_7a97437e177756::t_61f8e6056f2821 5-6,18-27,56-57,67-68,123-131,164-195
+tests/compiler/test_nesting_limit.py
+  s_7a97437e177756::t_764c937f59c80c 1-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "19ce99fae2031542dcd8c3efd3578f7b68d1ad8f",
+  "prompts": {},
+  "sessions": {
+    "s_7a97437e177756": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "893cd22e-4633-4ea9-8c15-85c515e44101",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
