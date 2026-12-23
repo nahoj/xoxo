@@ -1,0 +1,19 @@
+tests/cases/cd.xo
+  s_679fe00a993325::t_a5ef6f3872e28d 113,121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "91c451d62e532952c30cdf742f80e1f43855f51e",
+  "prompts": {},
+  "sessions": {
+    "s_679fe00a993325": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "686937ad-dcdf-4952-9f55-66a8b2c114e8",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
