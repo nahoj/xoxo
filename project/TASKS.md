@@ -71,7 +71,7 @@ Chosen because the fix is clear and local. Left in the backlog: what needs a des
 - **Done**: the row passes 20 times in a row, its file run alone; `-m perf` passes.
 - **Files**: `src/xoxo/syntax/bound_names.py`, `src/xoxo/repl/lexer.py`, `tests/syntax/`.
 
-### [ ] T72.3 Completion of `$NAME` in a p-string
+### [x] T72.3 Completion of `$NAME` in a p-string
 
 - **Concern**: `p"$HOME/⇥` says "No such file or directory: $HOME/", although `p"$HOME/x"` expands.
 - **Do**: `completion/providers/paths.py`, `_typed`: for a `PyStrPath` with `path`, replace `$NAME` and `${NAME}` in the directory part by `sources.env_str`. An unset name stays as typed, as Xonsh's `expand_path` leaves it (decision 152). `${NAME:-x}` is no form of p-strings: leave it. The name typed after the last `/` is not expanded.

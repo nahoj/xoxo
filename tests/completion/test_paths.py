@@ -94,6 +94,9 @@ ROWS = [
     ("x = pr'~/x¦", SUB),
     ('x = p"sub/¦', SUB),
     ('ls "~"/¦', TILDE_DIR),
+    ('x = p"$HOME/x¦', SUB),  # and `$NAME`, in the directory part
+    ('x = p"${HOME}/¦', SUB),
+    ('x = pf"$HOME/x¦', SUB),
     # a g-string is a word: its `~`, `$NAME` and quotes are a word's (T26.3)
     ('x = g"¦', HERE),
     ('x = g"su¦', {("sub", "dir")}),
@@ -155,6 +158,9 @@ MARKERS = [
     ("ls ~nosuchuserxyz/¦", "paths: no user nosuchuserxyz"),
     ("ls nosuch/¦", "paths: No such file or directory: nosuch/"),
     ("ls a.txt/¦", "paths: Not a directory: a.txt/"),
+    ('x = "$HOME/x¦', "paths: No such file or directory: $HOME/"),  # a plain string
+    ('x = p"$NOPE/¦', "paths: No such file or directory: $NOPE/"),
+    ('x = p"${HOME:-sub}/¦', "paths: No such file or directory: ${HOME:-sub}/"),
 ]
 
 

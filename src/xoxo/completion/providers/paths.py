@@ -94,7 +94,11 @@ def _wants_file(entry: os.DirEntry[str], *, dirs_only: bool, executables: bool) 
 
 def _typed(ctx: PathContext, sources: Sources) -> _Typed:
     if isinstance(ctx, PyStrPath):
-        return _split(_python_value(ctx.prefix, ctx.quote))
+        typed = _split(_python_value(ctx.prefix, ctx.quote))
+        if not ctx.path:
+            return typed
+        directory = _VARIABLE.sub(lambda m: _expanded(m, sources), typed.directory)
+        return _Typed(directory, typed.name)
     start = ctx.value_start if isinstance(ctx, CmdArg) else 0  # `--opt=value`
     prefix = ctx.prefix[start:]
     if not ctx.raw:
@@ -173,6 +177,16 @@ def _variable(match: re.Match[str], sources: Sources) -> str:
     if match["default"] is not None:
         return str(match["default"])
     raise _Refused(f"paths: ${name} is not set")
+
+
+def _expanded(match: re.Match[str], sources: Sources) -> str:
+    """A variable of a p-string as Xonsh's ``expand_path`` reads it (decision 152): an
+    unset name stays as typed, and `${NAME:-d}` is no form of it."""
+    if match["default"] is None:
+        value = sources.env_str(match["braced"] or match["plain"])
+        if value is not None:
+            return value
+    return match[0]
 
 
 # --- where to look -----------------------------------------------------------------
