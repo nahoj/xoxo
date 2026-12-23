@@ -21,6 +21,10 @@ _HINTS = {
     "declare": "write a variable as `a = 1`; `$NAME = …` for the environment",
     "typeset": "write a variable as `a = 1`; `$NAME = …` for the environment",
     "select": "no `select`: print the choices, then `input()`",
+    "@": (
+        "`@ ` starts Python at the start of a statement or after `&&` and `||`; "
+        "in a pipeline, `{ @ f() }`"
+    ),
 }
 
 # xonsh names that xoxo removed (docs/language/differences_from_xonsh.toml,

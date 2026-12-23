@@ -141,7 +141,7 @@ For all: a user-visible change is written in the doc named by the task, in the s
 - **Docs**: `docs/builtin_unix_commands.md`, `exit`: one line, `exit(3)` is Python's.
 - **Done**: the rows pass, and in the REPL `exit(3)` ends the shell with status 3.
 
-### [ ] T70.8 A hint for `$ @ x`
+### [x] T70.8 A hint for `$ @ x`
 
 - **Concern**: `$ @ x` and `echo a | @ print(1)` run a command named `@`: "`@`: command not found", with no hint. (`make && @ f()` is Python already.)
 - **Choice**: a hint. The other option, that `@ ` switches to Python there, would give `$ ` and `|` a second meaning: a language change, not built.

@@ -33,6 +33,12 @@ ROWS = [
     ("declare", False, MOVED),
     ("typeset", False, MOVED),
     ("select", False, "no `select`: print the choices, then `input()`"),
+    (
+        "@",
+        False,
+        "`@ ` starts Python at the start of a statement or after `&&` and `||`; "
+        "in a pipeline, `{ @ f() }`",
+    ),
     ("xreset", False, REMOVED),
     ("timeit", False, REMOVED),
     ("source-cmd", False, REMOVED),
