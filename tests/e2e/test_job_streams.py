@@ -102,3 +102,9 @@ def test_ten_jobs_leave_no_descriptor_open(xoxo) -> None:  # type: ignore[no-unt
     result = xoxo("-c", code)
 
     assert (result.stdout, result.returncode) == ("True\n", 0), result.stderr
+
+
+def test_a_background_pipeline_ends_while_nothing_polls_it(xoxo) -> None:  # type: ignore[no-untyped-def]
+    result = xoxo("-c", "sleep 0.2 | cat &\nsleep 1\njobs")
+
+    assert (result.stdout, result.stderr, result.returncode) == ("", "", 0)

@@ -397,6 +397,25 @@ def test_prev_proc_closer_still_polls() -> None:
     assert "proc.poll()" in inspect.getsource(PrevProcCloser.run)
 
 
+def test_what_xoxo_wraps_to_close_the_shells_end_of_a_pipe() -> None:
+    """``xonsh_backend._install_closed_pipes``: ``SubprocSpec.run`` starts one stage,
+    whose ``pipe_channels`` are its pipe to the next one; closing a write end twice,
+    as xonsh does after xoxo, is harmless."""
+    from xonsh.procs.pipes import PipeChannel
+    from xonsh.procs.specs import SubprocSpec
+
+    # the wrapper or xonsh's own: whether a backend was made before
+    assert "pipeline_group" in inspect.signature(SubprocSpec.run).parameters
+    source = inspect.getsource(SubprocSpec)
+    assert "self.pipe_channels = []" in source
+    assert "self.is_proxy = True" in source
+    channel = PipeChannel.from_pipe()
+    channel.close_writer()
+    channel.close_writer()
+    assert os.read(channel.read_fd, 1) == b""
+    channel.close()
+
+
 def test_a_pipeline_goes_through_the_waitpid_wrapper(
     xonsh_session: XonshBackend, monkeypatch: pytest.MonkeyPatch
 ) -> None:

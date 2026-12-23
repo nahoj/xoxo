@@ -1431,3 +1431,21 @@ def test_exit_message_of_a_subshell_is_redirected(xoxo, tmp_path: Path) -> None:
     done = xoxo("-c", '( exit("bye") ) 2> f || echo failed')
     assert (done.stdout, done.stderr, done.returncode) == ("failed\n", "", 0)
     assert (tmp_path / "f").read_text() == "bye\n"
+
+
+def test_a_thread_job_outlives_the_script_with_a_slow_reader(tmp_path: Path) -> None:
+    """It aborted with status 134 before T72.5."""
+    state = tmp_path / "home"
+    env = {**os.environ, **{name: str(state / name.lower()) for name in STATE_VARS}}
+    env["HOME"] = str(state)
+    shell = subprocess.Popen(
+        [sys.executable, "-m", "xoxo", "-c", "( seq 300000 ) 2>/dev/null &"],
+        stdout=subprocess.PIPE,
+        env=env,
+        cwd=tmp_path,
+    )
+    assert shell.stdout is not None
+    with shell.stdout:
+        time.sleep(1)  # the pipe fills: the script has ended and the job cannot write
+        lines = shell.stdout.read().count(b"\n")
+    assert (lines, shell.wait(timeout=60)) == (300000, 0)

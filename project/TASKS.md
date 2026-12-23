@@ -46,7 +46,7 @@ From the "Polish candidates" (T73.1–T73.9), then every "To do" of `backlog_xon
 - No push, no pull request, no issue. xoxo's own workaround stays until a Xonsh release has the fix.
 - The xoxo commit of the task: in `backlog_xonsh/xonsh.md`, the item moves from "To do" to "To submit", shortened to the bug, the branch, the worktree, what was measured or compared, what to remove from xoxo once released, and the next step (the PR); and the tick here.
 
-### [ ] T73.1 The shell closes its end of a pipe at once
+### [x] T73.1 The shell closes its end of a pipe at once
 
 - **Concern**: `runtime/xonsh_backend.py`. For `a | b` Xonsh keeps the shell's copy of the pipe's write end until it sees `a` ended, which it polls every 100 ms. So `sleep 0.005 | cat` takes 117 ms, and `sleep 1 | cat &` stays `Running` in `xoxo -c`, as nothing polls: `cat` never gets end of file.
 - **Do**: wrap `SubprocSpec.run`, as `_install_kernel_shebang` wraps its function (`_install_closed_pipes` in the prototype): after a stage that is a real program (`not spec.is_proxy`) and not the last, `close_writer()` on each of `spec.pipe_channels`. The child has its copy. A thread stage writes to the descriptor itself: Xonsh closes that one at its end, unchanged.

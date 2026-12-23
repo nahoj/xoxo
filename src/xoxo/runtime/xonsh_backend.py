@@ -121,6 +121,29 @@ def _install_kernel_shebang() -> None:
     xonsh_specs.get_script_subproc_command = get_script_subproc_command
 
 
+def _install_closed_pipes() -> None:
+    """Close the shell's copy of a pipe's write end once the program writing to it has
+    started, as other shells do.
+
+    xonsh keeps it until it sees the program ended, which it polls every 100 ms: the
+    next stage gets no end of file before, and never if nobody polls (a ``&`` job of a
+    script). A stage in a thread writes to that descriptor itself: left to xonsh.
+    """
+    original = xonsh_specs.SubprocSpec.run
+    if getattr(original, "xoxo_wrapped", False):
+        return
+
+    def run(spec: Any, *, pipeline_group: int | None = None) -> Any:
+        proc = original(spec, pipeline_group=pipeline_group)
+        if not spec.last_in_pipeline and not spec.is_proxy:
+            for channel in spec.pipe_channels:
+                channel.close_writer()
+        return proc
+
+    run.xoxo_wrapped = True  # type: ignore[attr-defined]
+    xonsh_specs.SubprocSpec.run = run
+
+
 # Redirect tuples understood by xonsh, by (fd, mode) and by (fd, target fd) for dups.
 _REDIRECTS = {
     (0, "r"): "<",
@@ -297,6 +320,7 @@ class XonshBackend:
         install_locked_waitpid()
         install_thread_procs(lambda: THREADED.get() is not None)
         _install_kernel_shebang()
+        _install_closed_pipes()
         # xoxo's own commands: what it wrote or wrapped in xonsh's alias table
         self._own = Builtins()
         # xoxo's builtins and sources, as ``Ops`` runs one alone (decision 145).

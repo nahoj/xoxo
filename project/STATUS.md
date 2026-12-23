@@ -1,8 +1,8 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-M73 is planned in TASKS.md: 19 tasks.
+M73 is planned in TASKS.md (19 tasks); T73.1 is done, not yet reviewed.
 
-- **Closed**: "a script that ends while a thread job writes aborts" was fixed by T72.5 (0 bad runs in 12, 12 in 12 before it); T73.1 adds a test.
+- **Closed**: "a script that ends while a thread job writes aborts" was fixed by T72.5 (0 bad runs in 12, 12 in 12 before it); T73.1 added a test.
 - **Set aside**, reasons in `backlog/agent-proposed.md`: `os.write` of a thread job, a job that sees later assignments, a callee's write of an exported variable in a subshell.
 - **Found on the way**: `( source f.sh )` leaks its exports (T73.5); ^Z was broken by any Xonsh `$(…)`, atuin's included (T73.2, T73.11); `source-sh` loses aliases (T73.18).
 - **Choices**: a pipeline ends when all its stages have, as in bash, so `sleep 5 | true` takes 5 s (T73.3); `exit` and `source…` as a stage or a job act in a subshell (T73.4); the trace of `set -x` goes to standard error (T73.7); Xonsh's `detype()` gets the small fix, not a cache per layer (T73.15).

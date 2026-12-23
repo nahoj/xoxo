@@ -2,7 +2,7 @@
 
 Execution speed is not optimized (architecture, Principles). This page measures where xoxo stands, and when it is faster: when Python in the shell replaces an external program.
 
-Measured 2026-12-13 at commit 61c598f, on Linux (8 cores), with bash 5.3, zsh 5.9 and nushell 0.117. Each snippet runs in a loop inside one shell process, timed by the shell; the best of 3 runs. Start-up is not included. To reproduce: `uv run python tools/bench_vs_shells.py [CASE-PREFIX…]`; its source holds the exact snippets.
+Measured 2026-12-13 at commit 61c598f, on Linux (8 cores), with bash 5.3, zsh 5.9 and nushell 0.117. Each snippet runs in a loop inside one shell process, timed by the shell; the best of 3 runs (the pipeline rows and the two that count files and words: 2026-12-24, with T73.1). Start-up is not included. To reproduce: `uv run python tools/bench_vs_shells.py [CASE-PREFIX…]`; its source holds the exact snippets.
 
 ## Start-up
 
@@ -16,8 +16,8 @@ Measured 2026-12-13 at commit 61c598f, on Linux (8 cores), with bash 5.3, zsh 5.
 | Capture an external, `$(/bin/echo hi)` | 2.4 ms | 2.4 ms | 2.8 ms | 13 ms |
 | `echo hi` to `/dev/null` | 6 µs | 4 µs | | 8 ms |
 | `[ -f f ]` | 3 µs | 3 µs | 6 µs | 8 ms |
-| Two-stage pipe, `echo hi \| tr a-z A-Z` | 3.0 ms | 3.0 ms | 4.4 ms | 14 ms |
-| Three-stage pipe, `echo hi \| cat \| cat` | 3.8 ms | 3.9 ms | 5.8 ms | 118 ms |
+| Two-stage pipe, `echo hi \| tr a-z A-Z` | 2.8 ms | 2.8 ms | 4.1 ms | 16 ms |
+| Three-stage pipe, `echo hi \| cat \| cat` | 3.5 ms | 3.5 ms | 5.4 ms | 25 ms |
 | Glob 2000 files into a list | 0.9 ms | 0.7 ms | 4.6 ms | 4.3 ms |
 | `**/*.py` in the Xonsh repository | | 3.0 ms | 76 ms | 5.6 ms |
 | `cd d; cd ..` | 11 µs | 11 µs | 20 µs | 284 µs |
@@ -25,7 +25,7 @@ Measured 2026-12-13 at commit 61c598f, on Linux (8 cores), with bash 5.3, zsh 5.
 
 - A command costs xoxo 3 to 15 ms, five times bash. This is not felt at the prompt; it adds up in a loop.
 - `echo` and `test` are programs in xoxo, builtins in bash, zsh and nu. Python's `print` and `os.path.isfile` take under 2 µs.
-- A pipeline whose next-to-last stage is still running when the last one ends costs about 100 ms more (three stages above; `sleep 0.005 | cat` takes 117 ms). It is Xonsh's: its `PrevProcCloser` thread polls every `min(1000 × $XONSH_PROC_FREQUENCY, 0.1)` s, and the last stage gets end of file only once that thread has closed the shell's copy of the pipe. `$XONSH_PROC_FREQUENCY = 1e-5` brings it down to about 10 ms.
+- A stage costs about what a command does: the shell closes its end of a pipe as soon as the program writing to it has started. Xonsh alone does it up to 100 ms later.
 
 ## An external tool against the shell itself
 
@@ -43,7 +43,7 @@ In bash and zsh the easy way to do many small tasks is an external tool: 1 to 4 
 | A key of a `k=v` file, `grep \| cut` | 3.3 ms | 134 µs (`while read`) | 264 µs | 12 µs |
 | `basename`, `stat -c %s`, `head -n1` | 2.5–2.8 ms | 3–8 µs (some) | 1–115 µs | 0.3–10 µs |
 | `grep -c` in a 100-line file | 1.1 ms | | 390 µs | 23 µs |
-| Top 5 words of 1000 lines, `sort \| uniq -c \| sort -rn \| head` | 6.9 ms | | 1.2 ms | 125 µs |
+| Top 5 words of 1000 lines, `sort \| uniq -c \| sort -rn \| head` | 6.4 ms | | 913 µs | 109 µs |
 
 The Python forms:
 
@@ -61,10 +61,10 @@ top = Counter(open(f).read().split()).most_common(5)
 
 The gap is per call, so it grows with the number of calls. Counting the files that contain a word, among 2000:
 
-- bash, `grep -q` on each file in a loop: 1.74 s.
-- bash, one call, `grep -l needle files/* | wc -l`: 11 ms; in xoxo the same line takes 130 ms (the pipeline delay above).
-- xoxo, `sum("needle" in open(f).read() for f in g"files/*")`: 26 ms
-- nu, `glob | where {open --raw … | str contains}`: 77 ms.
+- bash, `grep -q` on each file in a loop: 1.50 s.
+- bash, one call, `grep -l needle files/* | wc -l`: 9 ms; in xoxo the same line takes 33 ms.
+- xoxo, `sum("needle" in open(f).read() for f in g"files/*")`: 23 ms
+- nu, `glob | where {open --raw … | str contains}`: 34 ms.
 
 Reading the EXIF date of 200 photos:
 

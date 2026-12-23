@@ -246,3 +246,17 @@ true & echo b
 
 cat <| [{"a": 1}]
 #> {"a": 1}
+
+# a function as the first, a middle or the last stage: the output is whole (T73.1)
+@ def gen(args, stdin, stdout): stdout.write("a\n" * 100000)
+@ def up(args, stdin, stdout): stdout.write(stdin.read().upper())
+@ aliases['gen'] = gen
+@ aliases['up'] = up
+gen | cat | wc -l
+seq 100000 | up | wc -l
+seq 100000 | cat | up | tail -1
+up <<< x | cat
+#> 100000
+#> 100000
+#> 100000
+#> X
