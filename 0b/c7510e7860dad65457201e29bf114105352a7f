@@ -1,0 +1,27 @@
+docs/interactive.md
+  s_7a97437e177756::t_e12f6a3f9edf97 39
+project/STATUS.md
+  s_7a97437e177756::t_4a3c13671976eb 3,5-6,9
+project/TASKS.md
+  s_7a97437e177756::t_3725b76a85f5a8 9,37,39,41,44
+project/backlog/agent-proposed.md
+  s_7a97437e177756::t_7580c96d3bb12e 7
+tests/e2e/README.md
+  s_7a97437e177756::t_16cc4b0baa5d70 85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0bc7510e7860dad65457201e29bf114105352a7f",
+  "prompts": {},
+  "sessions": {
+    "s_7a97437e177756": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "893cd22e-4633-4ea9-8c15-85c515e44101",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
