@@ -28,6 +28,10 @@ STATE_VARS = (
     "XDG_STATE_HOME",
 )
 
+# Settings of the default `rc.xo` (set or suggested there). A xoxo session exports them
+# to the tests it starts, where they would change results that CI sees without them.
+RC_VARS = ("AUTO_CD", "AUTO_PUSHD", "CARAPACE_BRIDGES", "CDPATH", "PUSHD_SILENT")
+
 
 def pytest_configure(config: pytest.Config) -> None:
     """Register the markers used by the suite."""
@@ -137,12 +141,15 @@ def isolated_home(
     tmp_path_factory: pytest.TempPathFactory, real_home_is_left_alone: None
 ) -> Iterator[Path]:
     """A temp dir standing in for HOME and every xonsh/XDG directory, for every test
-    and every process a test starts (they inherit the environment)."""
+    and every process a test starts (they inherit the environment), which gets none of
+    ``RC_VARS`` either."""
     home = tmp_path_factory.mktemp("home")
     with pytest.MonkeyPatch.context() as patch:
         for name in STATE_VARS:
             patch.setenv(name, str(home / name.lower()))
         patch.setenv("HOME", str(home))
+        for name in RC_VARS:
+            patch.delenv(name, raising=False)
         # An empty rc: an interactive shell would otherwise create one from the default.
         rc = home / "xdg_config_home" / "xoxo" / "rc.xo"
         rc.parent.mkdir(parents=True)
