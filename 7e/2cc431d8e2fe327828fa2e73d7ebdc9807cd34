@@ -1,0 +1,25 @@
+project/TASKS.md
+  s_7a97437e177756::t_94df4ae1225477 62
+src/xoxo/repl/lexer.py
+  s_7a97437e177756::t_50e108e263396f 21,155,183,190
+src/xoxo/syntax/bound_names.py
+  s_7a97437e177756::t_3d22aff87d3bbd 5-6,12,14,37-66
+tests/syntax/test_bound_names.py
+  s_7a97437e177756::t_b0166b80623914 1-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7e2cc431d8e2fe327828fa2e73d7ebdc9807cd34",
+  "prompts": {},
+  "sessions": {
+    "s_7a97437e177756": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "893cd22e-4633-4ea9-8c15-85c515e44101",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
