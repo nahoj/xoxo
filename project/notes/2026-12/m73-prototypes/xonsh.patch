@@ -1,0 +1,59 @@
+diff -ruN -x __pycache__ a/xonsh/environ.py b/xonsh/environ.py
+--- a/xonsh/environ.py	2026-12-24 00:12:37.729656824 +0100
++++ b/xonsh/environ.py	2026-12-24 00:12:37.737188260 +0100
+@@ -2563,7 +2563,9 @@
+         Note! If env variable wasn't explicitly set (e.g. the value has default value in ``Xettings``)
+         it will be not in this list.
+         """
+-        if self._detyped is not None and not self._overlay_stack:
++        # The cache holds the values every thread shares, not a thread's own.
++        shared = not self._overlay_stack and not self._d._local
++        if shared and self._detyped is not None:
+             return self._detyped
+         ctx = {}
+         items = dict(self._d)
+@@ -2589,7 +2591,7 @@
+                 # cannot be detyped
+                 continue
+             ctx[key] = deval
+-        if not self._overlay_stack:
++        if shared:
+             self._detyped = ctx
+         return ctx
+
+diff -ruN -x __pycache__ a/xonsh/procs/pipelines.py b/xonsh/procs/pipelines.py
+--- a/xonsh/procs/pipelines.py	2026-12-24 00:12:37.731286649 +0100
++++ b/xonsh/procs/pipelines.py	2026-12-24 00:12:37.738677572 +0100
+@@ -195,6 +195,9 @@
+                 mod.decorate_spec_pre_run(self, spec, i)
+             if self.starttime is None:
+                 self.starttime = time.time()
++            if pipeline_group is None and not spec.is_proxy:
++                # Before the start: a PopenThread disables the suspend key.
++                self._save_term_state()
+             try:
+                 proc = spec.run(pipeline_group=pipeline_group)
+             except Exception:
+@@ -224,7 +227,6 @@
+                     pipeline_group, background
+                 ):
+                     self.term_pgid = pipeline_group
+-                    self._save_term_state()
+             self.procs.append(proc)
+         self.proc = self.procs[-1]
+         self._pgid = pipeline_group  # process group for interrupt handling
+diff -ruN -x __pycache__ a/xonsh/procs/specs.py b/xonsh/procs/specs.py
+--- a/xonsh/procs/specs.py	2026-12-24 00:12:37.731355277 +0100
++++ b/xonsh/procs/specs.py	2026-12-24 00:12:37.738753567 +0100
+@@ -642,6 +642,11 @@
+             self.prep_preexec_fn(kwargs, pipeline_group=pipeline_group)
+             self._fix_null_cmd_bytes()
+             p = self._run_binary(kwargs)
++            if not self.last_in_pipeline:
++                # The child has its copy: with the shell's closed too, the next
++                # command gets EOF as soon as this one ends.
++                for ch in self.pipe_channels:
++                    ch.close_writer()
+         p.spec = self
+         p.last_in_pipeline = self.last_in_pipeline
+         p.captured_stdout = self.captured_stdout

@@ -59,7 +59,7 @@ A performance regression since `VarPattern` (#6223, `c100c593`, in 0.23.0 and la
 - Fix: `Env` keeps the names of its pattern variables up to date where `_vars` and `_d` change, and scans only those (option (a)). xoxo patches it another way (option (b)): a cached list of the defaults that are a pattern, and `_d` scanned only once a `VarPattern` was stored in it.
 - Once a Xonsh release has it: remove the pattern part of `runtime/xonsh_env.py` and its compat rows.
 
-### bug: `Env._detyped` ignores per-thread values (found 2026-12-20, not reproduced)
+### bug: `Env._detyped` ignores per-thread values (found 2026-12-20, reproduced 2026-12-24)
 
 `Env.detype()` (`environ.py`) skips the cache only under an overlay. It reads `dict(self._d)`, which includes the calling thread's `swap` values, and stores the result for every thread. Leaks: another thread calling `detype()` during a swap; `set_swapped_values` (`procs/proxies.py`, `procs/posix.py`) changes the per-thread layer without emptying the cache.
 
@@ -77,6 +77,14 @@ when a stage before the last is still running when the last one ends, the pipeli
 ### test: `test_tracer.py` leaks `XONSH_SHOW_TRACEBACK` into the test process (found 2026-12-20)
 
 `tests/built_ins/test_tracer.py` (lines 32–34 and 83): `env = os.environ` then `env["XONSH_SHOW_TRACEBACK"] = "1"` writes into the pytest process's own environment, for every later test (any `Env()` built from `os.environ` sees it). Fix: `env = dict(os.environ)` or `monkeypatch.setenv`.
+
+### bug: ^Z does nothing after a `$(…)` (found 2026-12-23)
+
+At the prompt, after `x = $(echo hi)`, ^Z no longer stops a command (`stty -a`: `susp = <undef>`). `PopenThread.__init__` (`procs/posix.py`) disables the suspend key, `CommandPipeline` then saves the terminal's state (`_save_term_state`), and `_return_terminal` puts the disabled state back after the thread has restored the key. Fix: save the state before the process starts (T73.11).
+
+### bug: `source-sh` loses aliases (found 2026-12-24)
+
+dash's `alias` prints `zz='ls'` without the word `alias`, and `parse_aliases` (`foreign_shells.py`) keeps only lines that start with it (T73.18).
 
 
 ## Ideas

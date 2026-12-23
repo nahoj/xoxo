@@ -1,0 +1,608 @@
+diff -ruN -x __pycache__ -x '*.egg-info' a/src/xoxo/interpreter/builtins/source.py b/src/xoxo/interpreter/builtins/source.py
+--- a/src/xoxo/interpreter/builtins/source.py	2026-12-24 00:12:37.706008445 +0100
++++ b/src/xoxo/interpreter/builtins/source.py	2026-12-24 00:12:37.709035171 +0100
+@@ -13,6 +13,7 @@
+
+ from xoxo.interpreter.execute import open_script, run_source
+ from xoxo.runtime import Session
++from xoxo.runtime.aliases import FunctionAlias
+ from xoxo.runtime.types import Command
+
+ __all__ = ["source_file", "source_xoxo"]
+@@ -138,6 +139,9 @@
+         argv = (f"source-{language}", "--show-output")
+     # A name that starts with `-` would be read as an option by xonsh's commands.
+     paths = [f"./{p}" if p.startswith("-") else p for p in args]
++    alias = session.backend.alias(argv[0])
++    if isinstance(alias, FunctionAlias):  # in this thread: its variables, its aliases
++        return alias.call([*argv[1:], *paths], False)
+     statuses = session.backend.start(
+         [Command((*argv, *paths))], background=False
+     ).wait()
+diff -ruN -x __pycache__ -x '*.egg-info' a/src/xoxo/interpreter/line_trace.py b/src/xoxo/interpreter/line_trace.py
+--- a/src/xoxo/interpreter/line_trace.py	2026-12-24 00:12:37.705296443 +0100
++++ b/src/xoxo/interpreter/line_trace.py	2026-12-24 00:12:37.709172669 +0100
+@@ -34,7 +34,7 @@
+         if where != self.last:
+             self.last = where
+             text = linecache.getline(*where).rstrip()
+-            print(f"{code.co_filename}:{number}:{text}", flush=True)
++            print(f"{code.co_filename}:{number}:{text}", file=sys.stderr, flush=True)
+         return None
+
+     def start(self, code: CodeType, offset: int) -> object:
+diff -ruN -x __pycache__ -x '*.egg-info' a/src/xoxo/runtime/semantics.py b/src/xoxo/runtime/semantics.py
+--- a/src/xoxo/runtime/semantics.py	2026-12-24 00:12:37.699144128 +0100
++++ b/src/xoxo/runtime/semantics.py	2026-12-24 00:12:37.709909290 +0100
+@@ -14,6 +14,7 @@
+ import signal
+ import sys
+ from collections.abc import Callable, Iterator, Sequence
++from dataclasses import replace
+ from functools import partial
+ from typing import TYPE_CHECKING, Literal
+
+@@ -85,6 +86,8 @@
+     resolved = expand_aliases(session, cmds, joins, whole=True)
+     if isinstance(resolved, Group):
+         return _run_group(session, resolved, capture, stdin, bang)
++    if len(resolved[0]) > 1:
++        resolved = _own_stages(session, resolved[0]), resolved[1]
+     plan = Plan(session, *resolved, capture, stdin)
+     with plan.files:
+         flush_std()
+@@ -101,6 +104,32 @@
+     return result
+
+
++_IN_A_SUBSHELL = frozenset(
++    {
++        "exit", "source", "source-xoxo", "source-xonsh",
++        "source-bash", "source-zsh", "source-sh", "source-foreign",
++    }
++)  # fmt: skip
++
++
++def _own_stages(session: "Session", cmds: Sequence[Command]) -> list[Command]:
++    return [_as_stage(session, c) for c in cmds]
++
++
++def _as_stage(session: "Session", cmd: Command) -> Command:
++    name = cmd.argv[0]
++    if cmd.stage is not None or name not in _IN_A_SUBSHELL:
++        return cmd
++    if isinstance(name, Unaliased) or not any(
++        d.kind == "builtin" for d in session.backend.definitions(name)[:1]
++    ):
++        return cmd
++    alone = Command(cmd.argv)
++    return replace(
++        cmd, stage=stage([lambda: run(session, [alone], (), "", NO_STDIN, False)])
++    )
++
++
+ def _descendants(pid: int) -> list[int]:
+     """The children of ``pid``, and theirs (Linux's /proc; none elsewhere)."""
+     found: list[int] = []
+@@ -147,6 +176,7 @@
+     try:
+         resolved = expand_aliases(session, cmds, joins, whole=False)
+         assert not isinstance(resolved, Group)
++        resolved = _own_stages(session, resolved[0]), resolved[1]
+     except BaseException:
+         TempFiles(session.temp, temps).discard()
+         raise
+diff -ruN -x __pycache__ -x '*.egg-info' a/src/xoxo/runtime/session.py b/src/xoxo/runtime/session.py
+--- a/src/xoxo/runtime/session.py	2026-12-24 00:12:37.699292882 +0100
++++ b/src/xoxo/runtime/session.py	2026-12-24 00:12:37.709920987 +0100
+@@ -8,6 +8,7 @@
+ from xoxo.runtime.backend import Backend
+ from xoxo.runtime.jobs import BackgroundJobs
+ from xoxo.runtime.ops import Ops
++from xoxo.runtime.subshell import OWN_RESULT
+ from xoxo.runtime.streams import TempDir
+ from xoxo.runtime.types import Result
+ from xoxo.runtime.variables import Builtins, Variables, count_in
+@@ -61,13 +62,18 @@
+     @property
+     def last_result(self) -> Result:
+         """The result of the last pipeline: `$?`."""
+-        return self._last_result
++        own = OWN_RESULT.get()
++        return self.variables.last_result if own is None else own[0]
+
+     @last_result.setter
+     def last_result(self, result: Result) -> None:
+         """Set `$?`; `$LAST_RETURN_CODE` follows it, as an int, in the environment's
+         own store: it outlives a subshell."""
+-        self._last_result = result
++        if (own := OWN_RESULT.get()) is not None:
++            own[0] = result
++            self.backend.env[LAST_RETURN_CODE] = result.returncode
++            return
++        self.variables.last_result = result
+         self.backend.set_global_env(LAST_RETURN_CODE, result.returncode)
+
+     def close(self) -> None:
+diff -ruN -x __pycache__ -x '*.egg-info' a/src/xoxo/runtime/subshell.py b/src/xoxo/runtime/subshell.py
+--- a/src/xoxo/runtime/subshell.py	2026-12-24 00:12:37.699407210 +0100
++++ b/src/xoxo/runtime/subshell.py	2026-12-24 00:12:37.709947329 +0100
+@@ -19,6 +19,7 @@
+ import threading
+ from collections.abc import Callable, Iterator
+ from contextlib import contextmanager
++from typing import Any
+
+ from xoxo.runtime import variables
+ from xoxo.runtime.backend import Backend
+@@ -38,6 +39,14 @@
+ )
+
+
++OWN_RESULT: contextvars.ContextVar[list[Any] | None] = contextvars.ContextVar(
++    "xoxo_own_result", default=None
++)
++OWN_DIRSTACK: contextvars.ContextVar[list[str] | None] = contextvars.ContextVar(
++    "xoxo_own_dirstack", default=None
++)
++
++
+ def own_cwd() -> bool:
+     """Whether `cd` on the calling thread leaves the directory of the rest of the
+     shell alone: false in a stage's or a job's thread that shares the process's."""
+@@ -103,6 +112,10 @@
+             _shell_variables(backend), backend.bound_variables
+         )
+         self._aliases = backend.forked_aliases()
++        self._dirstack = list(backend.dirstack)
++        own = OWN_RESULT.get()
++        shell = backend.bound_variables
++        self._result = own[0] if own else shell.last_result if shell else None
+         self._cwd: str | None = None
+         with contextlib.suppress(OSError):  # the directory was removed
+             self._cwd = os.getcwd()
+@@ -122,9 +135,7 @@
+                     os.chdir(self._cwd)
+         else:
+             _SHARED_CWD.set(True)
+-        dirstack = list(self._backend.dirstack)
+-        try:
+-            with variables.entered(self._layers), self._aliases():
+-                return body()
+-        finally:
+-            self._backend.dirstack[:] = dirstack
++        OWN_RESULT.set([self._result])
++        OWN_DIRSTACK.set(self._dirstack)
++        with variables.entered(self._layers), self._aliases():
++            return body()
+diff -ruN -x __pycache__ -x '*.egg-info' a/src/xoxo/runtime/variables.py b/src/xoxo/runtime/variables.py
+--- a/src/xoxo/runtime/variables.py	2026-12-24 00:12:37.699230789 +0100
++++ b/src/xoxo/runtime/variables.py	2026-12-24 00:12:37.709968605 +0100
+@@ -45,7 +45,7 @@
+ from contextvars import ContextVar
+ from dataclasses import dataclass, field
+ from types import CellType
+-from typing import TYPE_CHECKING, Any, Final, Protocol
++from typing import Any, TYPE_CHECKING, Any, Final, Protocol
+
+ from xoxo.syntax.shell_names import is_shell_name
+
+@@ -619,6 +619,7 @@
+     they stay private to it."""
+
+     def __init__(self, namespace: dict[str, Any], store: Store) -> None:
++        self.last_result: Any = None
+         self.session_namespace = namespace
+         self.store = store
+         self.flagged: set[str] = set()
+diff -ruN -x __pycache__ -x '*.egg-info' a/src/xoxo/runtime/xonsh_aliases.py b/src/xoxo/runtime/xonsh_aliases.py
+--- a/src/xoxo/runtime/xonsh_aliases.py	2026-12-24 00:12:37.699432246 +0100
++++ b/src/xoxo/runtime/xonsh_aliases.py	2026-12-24 00:12:37.709985071 +0100
+@@ -394,7 +394,8 @@
+         fds = _stage_fds(stdin, stdout, stderr)
+         unregister = _STDIN.register(stdin) if 0 in fds else None
+         threaded = THREADED.set(Threaded(self.name, fds, _point))
+-        order = 0 if getattr(spec, "background", False) else self._order
++        background = getattr(spec, "background", False)
++        order = -self._order if background else self._order
+         try:
+             with THREAD_PROCS.interruptible(order):
+                 try:
+diff -ruN -x __pycache__ -x '*.egg-info' a/src/xoxo/runtime/xonsh_backend.py b/src/xoxo/runtime/xonsh_backend.py
+--- a/src/xoxo/runtime/xonsh_backend.py	2026-12-24 00:12:37.699511420 +0100
++++ b/src/xoxo/runtime/xonsh_backend.py	2026-12-24 00:12:37.710000490 +0100
+@@ -18,14 +18,14 @@
+
+ from xonsh.aliases import FuncAlias, make_default_aliases
+ from xonsh.built_ins import XSH
+-from xonsh.dirstack import DIRSTACK
++import xonsh.dirstack as xonsh_dirstack
+ from xonsh.execer import Execer
+ from xonsh.procs import jobs as xonsh_jobs
+ from xonsh.procs import specs as xonsh_specs
+ from xonsh.procs.executables import is_explicit_path, locate_executable
+ from xonsh.procs.proxies import ProcProxyThread
+ from xonsh.procs.specs import run_subproc
+-from xonsh.tools import XonshError, expand_path
++from xonsh.tools import XonshError, expand_path, print_color
+
+ import xoxo.runtime.subshell as subshell
+ import xoxo.runtime.variables as variables
+@@ -71,6 +71,7 @@
+     ctrl_c_left_the_line_open,
+     install_locked_waitpid,
+     install_silent_job_print,
++    install_suspend_key,
+     install_terminal_fd,
+     install_thread_procs,
+     job_mark,
+@@ -121,6 +122,22 @@
+     xonsh_specs.get_script_subproc_command = get_script_subproc_command
+
+
++def _install_closed_pipes() -> None:
++    original = xonsh_specs.SubprocSpec.run
++    if getattr(original, "xoxo_wrapped", False):
++        return
++
++    def run(spec: Any, *, pipeline_group: int | None = None) -> Any:
++        proc = original(spec, pipeline_group=pipeline_group)
++        if not spec.last_in_pipeline and not spec.is_proxy:
++            for channel in spec.pipe_channels:
++                channel.close_writer()
++        return proc
++
++    run.xoxo_wrapped = True  # type: ignore[attr-defined]
++    xonsh_specs.SubprocSpec.run = run
++
++
+ # Redirect tuples understood by xonsh, by (fd, mode) and by (fd, target fd) for dups.
+ _REDIRECTS = {
+     (0, "r"): "<",
+@@ -297,6 +314,7 @@
+         install_locked_waitpid()
+         install_thread_procs(lambda: THREADED.get() is not None)
+         _install_kernel_shebang()
++        _install_closed_pipes()
+         # xoxo's own commands: what it wrote or wrapped in xonsh's alias table
+         self._own = Builtins()
+         # xoxo's builtins and sources, as ``Ops`` runs one alone (decision 145).
+@@ -341,8 +359,12 @@
+         self._aliases.mark_system("trace")
+
+     def trace(self, filename: str, on: bool) -> None:
+-        from xonsh.tracer import tracer
++        from xonsh.tracer import TracerType, tracer
+
++        # xonsh's prints to standard output
++        TracerType.trace.__kwdefaults__["print_color"] = lambda line: print_color(
++            line, file=sys.stderr
++        )
+         if on:
+             tracer.start(filename)
+         else:
+@@ -443,7 +465,7 @@
+         SILENT.on = background
+         waits = not background and THREADED.get() is None  # the main thread waits here
+         if waits:
+-            THREAD_PROCS.since = THREAD_PROCS.snapshot()
++            THREAD_PROCS.reached = THREAD_PROCS.from_now()
+         # only the main thread may set a handler, and only there is one set
+         main = threading.current_thread() is threading.main_thread()
+         sigint = signal.getsignal(signal.SIGINT) if main else None
+@@ -462,7 +484,7 @@
+         finally:
+             SILENT.on = False
+             if waits:  # not a stage's or a job's thread, whose pipelines run meanwhile
+-                THREAD_PROCS.since = None
++                THREAD_PROCS.reached = None
+             if sigint is not None:
+                 restore_sigint(sigint, pipeline)
+         at_prompt = XSH.env.get("XONSH_INTERACTIVE") and not background
+@@ -534,7 +556,8 @@
+
+     @property
+     def dirstack(self) -> list[str]:
+-        return DIRSTACK  # type: ignore[no-any-return]
++        own = subshell.OWN_DIRSTACK.get()
++        return xonsh_dirstack.DIRSTACK if own is None else own  # type: ignore[no-any-return]
+
+     def chdir(self, path: str) -> None:
+         if not subshell.own_cwd():
+@@ -585,6 +608,7 @@
+
+         _setup_controlling_terminal()
+         install_terminal_fd()
++        install_suspend_key()
+         ignore_sigtstp()
+         XSH.env["XONSH_INTERACTIVE"] = True
+
+diff -ruN -x __pycache__ -x '*.egg-info' a/src/xoxo/runtime/xonsh_builtins.py b/src/xoxo/runtime/xonsh_builtins.py
+--- a/src/xoxo/runtime/xonsh_builtins.py	2026-12-24 00:12:37.699173212 +0100
++++ b/src/xoxo/runtime/xonsh_builtins.py	2026-12-24 00:12:37.710471842 +0100
+@@ -13,11 +13,13 @@
+ Reserved to the backend.
+ """
+
++import contextlib
+ import functools
+ import inspect
+ import os
+ import sys
+-from collections.abc import Callable, Sequence
++import threading
++from collections.abc import Callable, Iterator, Sequence
+ from typing import Any
+
+ from xonsh.built_ins import XSH
+@@ -25,6 +27,7 @@
+ from xonsh.procs.executables import locate_executable
+ from xonsh.tools import unthreadable
+
++import xonsh.dirstack as xonsh_dirstack
+ import xoxo.runtime.ancestor_path as ancestor_path
+ import xoxo.runtime.command_builtin as command_builtin
+ import xoxo.runtime.subshell as subshell
+@@ -32,6 +35,7 @@
+ from xoxo.runtime.jobs import JobRow
+ from xoxo.runtime.xonsh_jobtable import (
+     SILENT,
++    THREAD_PROCS,
+     job_command,
+     job_mark,
+     job_state,
+@@ -73,10 +77,13 @@
+     with xonsh_jobs.use_main_jobs():
+         job = xonsh_jobs.get_jobs()[number]
+         SILENT.on = True
++        if foreground:
++            THREAD_PROCS.reached = THREAD_PROCS.job(job["pipeline"])
+         try:
+             failure = xonsh_jobs.resume_job([str(number)], "fg" if foreground else "bg")
+         finally:
+             SILENT.on = False
++            THREAD_PROCS.reached = None
+         if failure is not None:  # xonsh's own refusal: not expected for a live job
+             print(failure[1], end="", file=sys.stderr)
+             return 1
+@@ -109,13 +116,34 @@
+     env["PWD"] = cwd
+
+
++_DIRSTACK_LOCK = threading.RLock()
++
++
++@contextlib.contextmanager
++def own_dirstack() -> Iterator[None]:
++    own = subshell.OWN_DIRSTACK.get()
++    with _DIRSTACK_LOCK:
++        if own is None:
++            yield
++            return
++        shell = xonsh_dirstack.DIRSTACK
++        xonsh_dirstack.DIRSTACK = own
++        try:
++            yield
++        finally:
++            own = xonsh_dirstack.DIRSTACK
++            xonsh_dirstack.DIRSTACK = shell
++            subshell.OWN_DIRSTACK.set(own)
++
++
+ def synced(function: Any) -> Any:
+     """``function`` (a directory alias of xonsh's) run after `sync_pwd`."""
+
+     @functools.wraps(function)
+     def run(args: list[str], *rest: Any, **kwargs: Any) -> Any:
+         sync_pwd()
+-        return function(args, *rest, **kwargs)
++        with own_dirstack():
++            return function(args, *rest, **kwargs)
+
+     return run
+
+@@ -161,7 +189,8 @@
+             ]
+         except ancestor_path.AncestorError as error:
+             return "", f"cd: {error}\n", 1
+-        result = xonsh_cd(args, stdin)
++        with own_dirstack():
++            result = xonsh_cd(args, stdin)
+         if dash and result[2] == 0:
+             return f"{XSH.env['PWD']}\n", result[1], 0
+         return result
+diff -ruN -x __pycache__ -x '*.egg-info' a/src/xoxo/runtime/xonsh_jobtable.py b/src/xoxo/runtime/xonsh_jobtable.py
+--- a/src/xoxo/runtime/xonsh_jobtable.py	2026-12-24 00:12:37.699311390 +0100
++++ b/src/xoxo/runtime/xonsh_jobtable.py	2026-12-24 00:12:37.710028322 +0100
+@@ -121,6 +121,22 @@
+     xonsh_jobs.give_terminal_to = give_terminal_to
+
+
++def install_suspend_key() -> None:
++    original = CommandPipeline._return_terminal
++    if getattr(original, "xoxo_wrapped", False):
++        return
++
++    @functools.wraps(original)
++    def _return_terminal(pipeline: Any) -> None:
++        original(pipeline)
++        last = getattr(pipeline, "proc", None)
++        if isinstance(last, xonsh_posix.PopenThread):
++            last._restore_suspend_keybind()
++
++    _return_terminal.xoxo_wrapped = True  # type: ignore[attr-defined]
++    CommandPipeline._return_terminal = _return_terminal
++
++
+ def status(code: int | None) -> int:
+     """xonsh gives -n for a command killed by signal n; shells report 128+n."""
+     if code is None:
+@@ -239,6 +255,10 @@
+
+ # How long a stage's thread that ``interrupt`` took waits for its exception to arrive.
+ _DELIVERY = 0.05
++_TURN = 0.05
++
++
++Reached = Callable[[int], bool]
+
+
+ class ThreadProcs:
+@@ -276,7 +296,7 @@
+         # thread that got its ``KeyboardInterrupt`` while taking a lock would keep it.
+         self._threads: dict[int, int] = {}
+         #: set while the main thread runs a foreground pipeline
+-        self.since: int | None = None
++        self.reached: Reached | None = None
+
+     def order(self) -> int:
+         """For what this thread is starting: its own if it runs a stage, else new."""
+@@ -307,30 +327,37 @@
+             self._procs = [(o, p) for o, p in self._procs if p.poll() is None]
+             self._procs += [(order, p) for p in pipeline.procs if p and p.pid]
+
+-    def snapshot(self) -> int:
+-        """A ``since``: what starts from now on is after it."""
+-        return next(self._orders)
++    def from_now(self) -> Reached:
++        """What starts from now on."""
++        since = next(self._orders)
++        return lambda order: order > since
++
++    def job(self, pipeline: Any) -> Reached:
++        """What the stages of ``pipeline`` that are threads started."""
++        idents = [getattr(p, "ident", None) for p in pipeline.procs]
++        orders = {self._threads.get(i) for i in idents if i is not None}
++        return lambda order: order in orders
+
+-    def interrupt_threads(self, since: int) -> None:
++    def interrupt_threads(self, reached: Reached) -> None:
+         """``KeyboardInterrupt`` in the stages' threads that are after ``since``."""
+         for ident, order in list(self._threads.items()):
+             # the ``pop`` also makes it once per thread
+-            if order > since and self._threads.pop(ident, None) is not None:
++            if reached(order) and self._threads.pop(ident, None) is not None:
+                 ctypes.pythonapi.PyThreadState_SetAsyncExc(
+                     ctypes.c_ulong(ident), ctypes.py_object(KeyboardInterrupt)
+                 )
+
+-    def interrupt(self, since: int) -> None:
++    def interrupt(self, reached: Reached) -> None:
+         """^C for what is after ``since``: the threads, then SIGINT to the processes
+         that still run. The threads first, so that none reports its command's death."""
+-        self.interrupt_threads(since)
++        self.interrupt_threads(reached)
+         with self._lock:
+-            procs = [p for o, p in self._procs if o > since and p.poll() is None]
++            procs = [p for o, p in self._procs if reached(o) and p.poll() is None]
+         for proc in procs:
+             with contextlib.suppress(OSError):  # gone meanwhile
+                 os.kill(proc.pid, signal.SIGINT)
+
+-    def follow(self, pipeline: Any, since: int) -> None:
++    def follow(self, pipeline: Any, reached: Reached) -> None:
+         """For a pipeline with a stage that is a thread, while xonsh waits for it. xonsh
+         leaves the terminal with the processes' group: once they have ended, ^C would
+         reach nobody, so xoxo takes the terminal back. (Never giving it away would stop
+@@ -348,25 +375,39 @@
+         # (`less`) may have changed
+         xonsh_jobs.give_terminal_to(os.getpgid(0))
+         if any(p.returncode == -signal.SIGINT for p in processes):
+-            self._interrupt_once(pipeline, since)
++            self._interrupt_once(pipeline, reached)
+
+-    def _interrupt_once(self, pipeline: Any, since: int) -> None:
++    def _wait_for_stages(self, pipeline: Any, reached: Reached) -> None:
++        """Wait for the stages before the last, as bash does: xonsh gives up after
++        3 s each. From the last one, whose pipe nobody reads now."""
++        if pipeline.proc is None or pipeline.proc.poll() is None:  # stopped (^Z)
++            return
++        stages = list(zip(pipeline.specs[:-1], pipeline.procs[:-1], strict=False))
++        for spec, proc in reversed(stages):
++            for channel in spec.pipe_channels:
++                channel.close_reader()
++            while proc.poll() is None and not getattr(proc, "suspended", False):
++                if isinstance(proc, ProcProxyThread):
++                    proc.join(_TURN)
++                else:
++                    xonsh_jobs.proc_untraced_waitpid(proc, hang=False)
++                    time.sleep(_TURN / 10)
++                self.follow(pipeline, reached)
++
++    def _interrupt_once(self, pipeline: Any, reached: Reached) -> None:
+         if not getattr(pipeline, "xoxo_interrupted", False):
+             pipeline.xoxo_interrupted = True  # one SIGINT for each process
+-            self.interrupt(since)
++            self.interrupt(reached)
+
+-    def watch(self, pipeline: Any, since: int) -> None:
+-        """Interrupt the stages when the last process of ``pipeline`` ends killed by
+-        SIGINT, and ``follow`` it. Wraps ``_close_prev_procs`` on this pipeline."""
+-        close = pipeline._close_prev_procs
+-
+-        def close_prev_procs() -> None:
+-            if getattr(pipeline.proc, "returncode", None) == -signal.SIGINT:
+-                self._interrupt_once(pipeline, since)
+-            self.follow(pipeline, since)  # before ``close`` waits for the threads
+-            close()
+-
+-        pipeline._close_prev_procs = close_prev_procs
++    def close_prev_procs(self, pipeline: Any, reached: Reached, close: Any) -> None:
++        last = pipeline.proc
++        if last is not None and last.poll() is None and getattr(last, "suspended", 0):
++            return  # ^Z: `fg` ends it
++        if getattr(last, "returncode", None) == -signal.SIGINT:
++            self._interrupt_once(pipeline, reached)
++        self.follow(pipeline, reached)  # before ``close`` waits for the threads
++        self._wait_for_stages(pipeline, reached)
++        close(pipeline)
+
+
+ THREAD_PROCS = ThreadProcs()
+@@ -386,8 +427,6 @@
+         if pipeline is not None:
+             if in_stage():
+                 THREAD_PROCS.add(pipeline)
+-            elif THREAD_PROCS.since is not None and not info.get("bg"):
+-                THREAD_PROCS.watch(pipeline, THREAD_PROCS.since)
+         return original(info)
+
+     add_job.xoxo_wrapped = True  # type: ignore[attr-defined]
+@@ -400,8 +439,8 @@
+     # process group, where the stages' processes are: only the threads are left.
+     @functools.wraps(signal_int)
+     def _signal_int(proxy: Any, signum: int, frame: Any) -> None:
+-        if THREAD_PROCS.since is not None:
+-            THREAD_PROCS.interrupt_threads(THREAD_PROCS.since)
++        if THREAD_PROCS.reached is not None:
++            THREAD_PROCS.interrupt_threads(THREAD_PROCS.reached)
+         signal_int(proxy, signum, frame)
+
+     ProcProxyThread._signal_int = _signal_int
+@@ -412,12 +451,24 @@
+     def _prev_procs_done(pipeline: Any) -> Any:
+         done = prev_procs_done(pipeline)
+         main = threading.current_thread() is threading.main_thread()
+-        if main and THREAD_PROCS.since is not None:
+-            THREAD_PROCS.follow(pipeline, THREAD_PROCS.since)
++        if main and THREAD_PROCS.reached is not None:
++            THREAD_PROCS.follow(pipeline, THREAD_PROCS.reached)
+         return done
+
+     CommandPipeline._prev_procs_done = _prev_procs_done
+
++    close = CommandPipeline._close_prev_procs
++
++    @functools.wraps(close)
++    def _close_prev_procs(pipeline: Any) -> None:
++        main = threading.current_thread() is threading.main_thread()
++        if main and THREAD_PROCS.reached is not None:
++            THREAD_PROCS.close_prev_procs(pipeline, THREAD_PROCS.reached, close)
++        else:
++            close(pipeline)
++
++    CommandPipeline._close_prev_procs = _close_prev_procs
++
+
+ def restore_sigint(handler: Any, pipeline: Any) -> None:
+     """Put back the SIGINT ``handler`` that ``run_subproc`` found. A stage's thread
