@@ -1,0 +1,45 @@
+docs/builtin_unix_commands.md
+  s_7a97437e177756::t_aa617311e1f291 126
+project/STATUS.md
+  s_7a97437e177756::t_aeb9ffc5155637 3,12
+project/TASKS.md
+  s_7a97437e177756::t_6eb157ec03d9c3 82
+project/backlog/agent-proposed.md
+  s_7a97437e177756::t_9729034bf676e1 14-15
+src/xoxo/runtime/backend.py
+  s_7a97437e177756::t_ac26314edee686 59-61,63-64
+src/xoxo/runtime/pipeline.py
+  s_7a97437e177756::t_b23b224cb86f58 165-183,219
+src/xoxo/runtime/semantics.py
+  s_7a97437e177756::t_843766df17d7d6 86,140,154
+src/xoxo/runtime/xonsh_backend.py
+  s_7a97437e177756::t_e2aa1f38e899c3 78,389-391,397,403-407,457,467-470
+src/xoxo/runtime/xonsh_jobtable.py
+  s_7a97437e177756::t_7743b438da909d 126-135,202-205
+tests/backend/test_xonsh_backend.py
+  s_7a97437e177756::t_b81b96cc74db2e 4,13,26,874-912
+tests/cases/groups.xo
+  s_7a97437e177756::t_588f744dc6f7a5 618
+tests/fakes.py
+  s_7a97437e177756::t_30431f258f4e54 195-197
+tests/repl/test_repl.py
+  s_7a97437e177756::t_7833b9a9b2a379 23-25
+tests/runtime/test_ops.py
+  s_7a97437e177756::t_743bb2fff443e4 103-105,394-396,1282
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9f6e5607eaccb409dfc7f660ed576363ee7829bf",
+  "prompts": {},
+  "sessions": {
+    "s_7a97437e177756": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "893cd22e-4633-4ea9-8c15-85c515e44101",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
