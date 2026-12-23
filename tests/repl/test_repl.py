@@ -169,4 +169,4 @@ def test_the_prompt_marks_follow_the_buffer(capfd: pytest.CaptureFixture[str]) -
             repl.run()
         finally:
             config.before_command.remove(look)
-    assert seen == ["xoxo$@ "]
+    assert seen == ["xoxo@@ "]

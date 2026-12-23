@@ -2,7 +2,6 @@
 
 M71 (prompt marks) and M72 (ten items of the backlog) are done and reviewed. Nothing is planned.
 
-- **Question** (M71): after `@ ` or `import `, does the prompt's first character stay `$`, as in your six examples (built), or become `@`, as in your sentence?
 - Your performance question: no flicker found (not seen in a real terminal), and at most 0.2 ms per keystroke. A function of yours called at each keystroke would cost 1 to 12 ms, and Starship is too slow for it (decision 211).
 - Choices you may want to change:
   - the default prompt becomes `xoxo$$ `; a Starship prompt shows the two characters only if you add them to `config.prompt` (docs/interactive.md, Mode marks).

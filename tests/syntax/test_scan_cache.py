@@ -22,7 +22,6 @@ def assert_same(cached: ScanResult, expected: ScanResult) -> None:
     assert cached.stack == expected.stack
     assert cached.diagnostics == expected.diagnostics
     assert cached.next_default == expected.next_default
-    assert cached.line_mode == expected.line_mode
     assert cached.end_mode == expected.end_mode
     assert cached.checkpoints == expected.checkpoints
 

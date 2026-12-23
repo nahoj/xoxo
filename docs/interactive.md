@@ -24,17 +24,18 @@ config.right_prompt = lambda: $(starship prompt --right --status=@($?.returncode
 
 In the text of either prompt, two marks are shown as `$` (Unix) or `@` (Python) and follow what you type:
 
-- `{line_mode}`: the default mode of the cursor's line, that is, how a statement that does not say is read there. A continued line (`\`, an open bracket) is part of the line that it continues.
+- `{line_mode}`: the mode of the statement at the cursor; between statements, that of one that would start there.
 - `{cursor_mode}`: the mode of the text at the cursor, as read from what is before it.
 
 | Before the cursor | Shown |
 |---|---|
 | nothing, `ls `, `impor`, `import` | `$$` |
-| `@ `, `import `, `x = `, `print(` | `$@` |
+| `@ `, `import `, `x = `, `print(` | `@@` |
 | `if True:⏎` and four spaces | `@@` |
-| the same, then `$ ` | `@$` |
+| the same, then `$ ` | `$$` |
 | `echo a \⏎    @(` | `$@` |
 | `x = $(` | `$$` |
+| `if $ grep ` | `@$` |
 
 The function still runs once per prompt, so it can be slow: xoxo replaces the marks itself. Once entered, an input keeps the marks it had when you pressed Enter.
 

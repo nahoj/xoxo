@@ -188,7 +188,6 @@ class LineState:
     when the body closes (the fields of ``ScanState`` of the same names)."""
 
     line_default: Mode
-    line_mode: Mode
     statement_mode: Mode
     after_stmt: tuple[Tok, str] | None
     follows: tuple[Tok, str] | None
@@ -350,6 +349,5 @@ class ScanResult:
     stack: list[Frame] = field(default_factory=list)
     diagnostics: list[Diagnostic] = field(default_factory=list)
     next_default: Mode = Mode.U  # the mode of a statement starting at the end
-    line_mode: Mode = Mode.U  # the default at the start of the last logical line
     end_mode: Mode = Mode.U  # the mode of the text at the end
     checkpoints: list[Checkpoint] = field(default_factory=list)  # by offset

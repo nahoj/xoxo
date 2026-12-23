@@ -1,4 +1,4 @@
-"""The modes the prompt's marks show: of the cursor's line, then at the cursor."""
+"""The modes the prompt's marks show: of the statement, then at the cursor."""
 
 import pytest
 
@@ -8,29 +8,30 @@ from xoxo.syntax.tokens import Mode
 
 SHOWN = {Mode.U: "$", Mode.P: "@"}
 
-# (text with `¦` for the cursor, the line's mode then the cursor's)
+# (text with `¦` for the cursor, the statement's mode then the cursor's)
 TABLE = [
     ("¦", "$$"),
     ("ls ¦", "$$"),
     ("impor¦", "$$"),
     ("import¦", "$$"),
-    ("@ ¦", "$@"),
-    ("import ¦", "$@"),
-    ("x = ¦", "$@"),
-    ("print(¦", "$@"),
+    ("@ ¦", "@@"),
+    ("import ¦", "@@"),
+    ("x = ¦", "@@"),
+    ("print(¦", "@@"),
     ("if True:\n    ¦", "@@"),
-    ("if True:\n    $ ¦", "@$"),
+    ("if True:\n    $ ¦", "$$"),
     ("echo a \\\n    @(¦", "$@"),
     ("x = $(¦", "$$"),
     ("ls; ¦", "$$"),
-    ("import os; ¦", "$@"),
+    ("import os; ¦", "@@"),
     ("@@\n¦", "@@"),
     ("$(\n    ¦", "$$"),
     ("$(\n  if a:\n     ¦", "@@"),
-    ("x = $(ls)¦", "$@"),
+    ("x = $(ls)¦", "@@"),
     ('echo "a @(b¦', "$@"),
-    ("x = (\n    ¦", "$@"),
-    ("if True:\n    x = $(¦", "@$"),
+    ("x = (\n    ¦", "@@"),
+    ("if True:\n    x = $(¦", "$$"),
+    ("if $ grep ¦", "@$"),
     ("¦@ x", "$$"),
     (" ls¦", "$$"),
     ("    ¦", "$$"),

@@ -33,12 +33,3 @@ Nothing is planned. M72 is done, its texts are in `git show 610d1b3:project/TASK
 
 To design and do only if it betters the project, ux+code. wishes can be split into multiple tasks.
 -->
-
-## M71 Prompt marks: a question for the PO
-
-Built and reviewed ([docs](../docs/interactive.md#mode-marks)); only this is open. What does the first mark show after a mode switch? The request says that an initial `@ ` or an automatic U→P changes the mode of the line; its six examples show the first mark unchanged (`$@ @ _`, `$@ import _`).
-
-- A, built: the line's default, as in the examples. The two marks say different things: what the line expects, and what is being typed.
-- B: the mode of the statement, as in the sentence. `@ _` and `import _` show `@@`, and `$ _` in a block `$$`. The marks then differ only inside a form (`echo @(`).
-
-One function to change for B: `modes_at` (`src/xoxo/syntax/marks.py`).
