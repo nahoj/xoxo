@@ -107,7 +107,7 @@ After T72.4, or `jobs` shows the redirections that this task adds; and after T72
 - **Docs**: `docs/language/reference.md`, Background: two items of the list change ("it writes where the shell writes at the time", "a command of it that reads the terminal"). A program started by such a job still has a terminal as its stdout.
 - **Files**: `src/xoxo/runtime/{semantics,pipeline}.py`, tests, the doc.
 
-### [ ] T72.6 `cd`, `pushd` and `popd` as a stage stay in it
+### [x] T72.6 `cd`, `pushd` and `popd` as a stage stay in it
 
 - **Concern**: `cd /tmp | cat` changes the shell's directory; in bash every stage is a subshell.
 - **Do**: add the three names to `_SUBSHELL_BUILTINS` (`runtime/xonsh_aliases.py`). They run on the main thread, where `Fork._run` already uses `subshell`.

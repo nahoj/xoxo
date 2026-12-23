@@ -107,3 +107,40 @@ cd /tmp
 cd \\/
 pwd
 #> /
+
+# T72.6: as a stage, `cd`, `pushd` and `popd` stay in it
+$AUTO_PUSHD = False
+cd /
+cd /tmp | cat
+pwd
+pushd /tmp | cat
+pwd
+dirs
+cd /tmp | pwd
+pushd /tmp  # silent in `-c`
+popd | cat
+pwd
+cd - | cat
+pwd
+#> /
+#> /
+#> /
+#> /
+#> /tmp
+#> /
+#> /tmp
+
+# T72.6: and with `&`
+cd /
+cd /tmp &
+sleep 0.5
+pwd
+#> /
+
+# T72.6: alone and in a group they still move the shell
+cd /tmp
+pwd
+{ cd /; }
+pwd
+#> /tmp
+#> /
