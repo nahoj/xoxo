@@ -1,0 +1,23 @@
+project/TASKS.md
+  s_7a97437e177756::t_9864e8e4c36526 54
+src/xoxo/runtime/semantics.py
+  s_7a97437e177756::t_fa3b9578ee8d57 480-481
+tests/cases/commands.xo
+  s_7a97437e177756::t_881389220528bf 412-432
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "be6242bae66e10178b214d527b658468149e5a71",
+  "prompts": {},
+  "sessions": {
+    "s_7a97437e177756": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "893cd22e-4633-4ea9-8c15-85c515e44101",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
