@@ -1166,6 +1166,16 @@ status = "mvp"
 
 [[row]]
 domain = "shell"
+topic = "`trace on` without a file"
+xonsh = "traces the calling script file; at the prompt it finds no file, and in `-c` it prints no line text"
+xoxo = "at the prompt, in `-c` and on standard input, traces every line typed or given there, functions defined before included, until `trace off` (or `set +x`)"
+notes = "In a script file it is Xonsh's."
+reasons = ["bash"]
+decisions = []
+status = "mvp"
+
+[[row]]
+domain = "shell"
 topic = "xoxo builtin `command`"
 xonsh = "no `command`"
 xoxo = "`command NAME ARGS…` runs NAME with no alias in the way (a builtin as itself, else the file in `$PATH`); `command -v NAME…` and `-V` say how a name runs, in bash's words; `-p` is an error"

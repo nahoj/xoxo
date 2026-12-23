@@ -1,5 +1,6 @@
 """The builtins xoxo writes (decision 115): `alias`, `unalias`, `command`, `help`,
-`jobs`, `fg`, `bg`, `set`, `shopt`, `source`, `source-xoxo`.
+`jobs`, `fg`, `bg`, `set`, `shopt`, `source`, `source-xoxo`, and `trace on` and
+`trace off` without a file.
 
 They reach the runtime through the ``Backend`` and the compiler, ``config`` or the
 session; ``interpreter.startup`` alone imports the package, through
@@ -30,7 +31,9 @@ def define_builtins(session: Session, backend: Backend) -> None:
     backend.define_source("help", partial(help_builtin, session), threadable=True)
     shopt = Shopt(config)
     backend.define_builtin("shopt", shopt)
-    backend.define_builtin("set", Set(shopt, partial(trace_calling_code, backend)))
+    trace = partial(trace_calling_code, backend)
+    backend.define_builtin("set", Set(shopt, trace))
+    backend.define_trace(trace)
     backend.define_builtin("alias", partial(alias_builtin, backend))
     backend.define_builtin("unalias", partial(unalias_builtin, backend))
     define_backend_builtins(backend)

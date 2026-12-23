@@ -131,6 +131,9 @@ class FakeBackend:
     ) -> None:
         self.builtins[name] = run
 
+    def define_trace(self, toggle: Callable[[bool], bool]) -> None:
+        self.trace_toggle = toggle
+
     def trace(self, filename: str, on: bool) -> None:
         self.traces.append((filename, on))
 

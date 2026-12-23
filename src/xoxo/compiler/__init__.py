@@ -34,17 +34,34 @@ __all__ = [
     "check",
     "compile_alias",
     "compile_xoxo",
+    "is_compiled",
     "source_of",
 ]
 
 # The source of every compiled input, by name: tracebacks name them, and so do the
 # error reports that draw carets under the source.
 _SOURCES: dict[str, SourceFile] = {}
+# The code object of each input that was compiled, by the same name (not the aliases').
+_CODES: dict[str, CodeType] = {}
 
 
 def source_of(filename: str) -> SourceFile | None:
     """The xoxo source compiled under ``filename``, or None for any other file."""
     return _SOURCES.get(filename)
+
+
+def is_compiled(code: CodeType) -> bool:
+    """Whether ``code`` is the code of an input that ``compile_xoxo`` compiled, or of
+    one of its functions and classes. Not for the other code that bears its name."""
+    top = _CODES.get(code.co_filename)
+    return top is not None and any(each is code for each in _nested(top))
+
+
+def _nested(code: CodeType) -> Iterator[CodeType]:
+    yield code
+    for const in code.co_consts:
+        if isinstance(const, CodeType):
+            yield from _nested(const)
 
 
 def compile_xoxo(src: SourceFile, *, interactive: bool) -> CodeType:
@@ -57,6 +74,7 @@ def compile_xoxo(src: SourceFile, *, interactive: bool) -> CodeType:
         code = _build(src, interactive=interactive)
     _register_source(src)
     _SOURCES[src.name] = src
+    _CODES[src.name] = code
     return code
 
 

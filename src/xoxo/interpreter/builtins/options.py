@@ -1,6 +1,6 @@
 """`shopt` and `set`: the boolean fields of ``config`` by name, with bash's flags, and
 `set` over them: `set -o NAME` is `shopt -s NAME`, `set -x` is `trace on` for the xoxo
-code that runs it.
+code that runs it (which `trace on` alone is too).
 
 Defined through ``Backend.define_builtin`` (``interpreter.builtins``): the runtime does
 not import ``config``.
@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from xoxo.compiler import source_of
 from xoxo.config import Config, config
+from xoxo.interpreter import line_trace
 from xoxo.runtime.backend import Backend
 
 if TYPE_CHECKING:
@@ -91,14 +92,18 @@ _LETTERS = {"e": "errexit", "u": "nounset"}
 
 
 def trace_calling_code(backend: Backend, on: bool) -> bool:
-    """Turn the tracer on or off for the file of the xoxo code that called `set`: the
-    first frame outward whose file is an xoxo source (not a string alias's). False when
-    there is none (a Python file, `python -c`)."""
+    """Turn tracing on or off for the xoxo code that called `set` or `trace`: that of
+    the first frame outward whose file is an xoxo source (not a string alias's). For a
+    file it is xonsh's tracer on that file, else ``line_trace``. False when there is no
+    such frame (a Python file, `python -c`)."""
     frame: FrameType | None = sys._getframe(1)
     while frame is not None:
         name = frame.f_code.co_filename
         if source_of(name) is not None and not name.startswith("<alias "):
-            backend.trace(name, on)
+            if name.startswith("<"):  # no file: `<xoxo-1>`, `<string>`, …
+                line_trace.switch(on)
+            else:
+                backend.trace(name, on)
             return True
         frame = frame.f_back
     return False

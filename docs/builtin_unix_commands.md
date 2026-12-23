@@ -144,12 +144,12 @@ jobs                      # [1]+  Running                 sleep 30 &
 
 ### `set`
 
-`set -o NAME` is `shopt -s NAME` and `set +o NAME` is `shopt -u NAME` (same errors, `set:` for `shopt:`). `set -o` alone lists as `shopt` does; `set +o` alone prints `set -o NAME` or `set +o NAME` lines. `set -x` and `set +x` are `trace on` and `trace off` for the file that runs them (it prints each line from the next one on). Letters combine (`set -xo dotglob`). `-e`, `-u`, `-o errexit` and `-o nounset` do nothing, so `set -euo pipefail` runs; `+e`, `+u` and the `+o` forms are errors (status 2) that say why. Any other option is status 2; `set` alone prints the usage. bash's `set NAME…` (the positional parameters) is not implemented.
+`set -o NAME` is `shopt -s NAME` and `set +o NAME` is `shopt -u NAME` (same errors, `set:` for `shopt:`). `set -o` alone lists as `shopt` does; `set +o` alone prints `set -o NAME` or `set +o NAME` lines. `set -x` and `set +x` are `trace on` and `trace off` without a file ([`trace`](#trace)). Letters combine (`set -xo dotglob`). `-e`, `-u`, `-o errexit` and `-o nounset` do nothing, so `set -euo pipefail` runs; `+e`, `+u` and the `+o` forms are errors (status 2) that say why. Any other option is status 2; `set` alone prints the usage. bash's `set NAME…` (the positional parameters) is not implemented.
 
 ```xoxo
 set -o dotglob       # shopt -s dotglob
 set +o dotglob
-set -x               # trace the next lines of this file
+set -x               # trace the next lines
 set +x
 ```
 
@@ -222,7 +222,16 @@ source-xoxo a.xo b.xo     # b.xo does not run if a.xo fails
 
 ### `trace`
 
-[Xonsh builtin](https://xon.sh/aliases.html#trace). `set -x` and `set +x` do the same for the file that runs them (bash's `set -o xtrace`).
+[Xonsh builtin](https://xon.sh/aliases.html#trace). `trace on` and `trace off` without a file, and `set -x` and `set +x` (bash's `set -o xtrace`), print each line, as `NAME:LINE:text` on standard output, from the next one on:
+
+- in a script file or a sourced file: the lines of that file;
+- at the prompt, in `xoxo -c` and in a script on standard input: the lines of everything typed or given there, functions defined before included, until `set +x` (also when `set -x` ran in a subshell). Files and aliases are not traced.
+
+```xoxo
+set -x
+echo hi              # <xoxo-2>:1:echo hi
+set +x
+```
 
 ### `unalias`
 

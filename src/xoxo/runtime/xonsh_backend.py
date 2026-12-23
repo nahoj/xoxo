@@ -336,6 +336,10 @@ class XonshBackend:
         ):  # `start` rewrites `command NAME …`: it stays in the pipeline
             self._builtin_aliases[name] = builtin_alias(name, run)
 
+    def define_trace(self, toggle: Callable[[bool], bool]) -> None:
+        self._own.define_trace(toggle)
+        self._aliases.mark_system("trace")
+
     def trace(self, filename: str, on: bool) -> None:
         from xonsh.tracer import tracer
 

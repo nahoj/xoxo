@@ -169,6 +169,28 @@ def wrap_cd(xonsh_cd: Any) -> Any:
     return cd
 
 
+# --- trace -----------------------------------------------------------------------
+
+# `trace on` and `trace off` as xonsh's parser spells them, without a file
+_TRACE_ON = frozenset({"on", "start", "add"})
+_TRACE_OFF = frozenset({"off", "stop", "del", "rm"})
+
+
+def wrap_trace(xonsh_trace: Any, toggle: Callable[[bool], bool]) -> Any:
+    """xonsh's `trace`, but `trace on` and `trace off` alone go to ``toggle``: xonsh
+    looks for a file to trace, which the prompt and `-c` have not."""
+
+    @functools.wraps(xonsh_trace)
+    def trace(args: list[str], **kwargs: Any) -> Any:
+        if len(args) == 1 and args[0] in _TRACE_ON | _TRACE_OFF:
+            if toggle(args[0] in _TRACE_ON):
+                return None
+            return None, f"trace: {args[0]}: no xoxo code to trace\n", 1
+        return xonsh_trace(args, **kwargs)
+
+    return unthreadable(trace)
+
+
 # --- definitions (help) ----------------------------------------------------------
 
 
@@ -271,6 +293,10 @@ class Builtins:
 
         XSH.aliases[name] = builtin
         self.names = self.names | {name}
+
+    def define_trace(self, toggle: Callable[[bool], bool]) -> None:
+        """Wrap xonsh's `trace` with ``wrap_trace``."""
+        XSH.aliases["trace"] = wrap_trace(XSH.aliases["trace"], toggle)
 
     def definitions(self, name: str) -> list[Definition]:
         """The table's entry for ``name`` (if any), then the files of `$PATH`."""

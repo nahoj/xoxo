@@ -178,6 +178,12 @@ class Backend(Protocol):
         its standard error (None when empty) and its status. `command NAME` runs it."""
         ...
 
+    def define_trace(self, toggle: Callable[[bool], bool]) -> None:
+        """Make `trace on` and `trace off` without a file call ``toggle(on)``, which
+        says whether there was code to trace; `trace` with anything else stays the
+        runtime's."""
+        ...
+
     def trace(self, filename: str, on: bool) -> None:
         """`trace on FILE` or `trace off FILE`: xonsh's tracer prints each line run in
         ``filename``, the current frame's included."""

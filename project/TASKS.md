@@ -6,7 +6,7 @@ Citations: `../docs/technical/architecture.md` is cited by its heading ("ARCHITE
 
 ## State
 
-Next: M72, designed, can be built now. M71 is done, its texts are in `git show 0eb112a:project/TASKS.md`; one question on it waits for the PO, and blocks nothing.
+M72 is built, to review. M71 is done, its texts are in `git show 0eb112a:project/TASKS.md`; one question on it waits for the PO, and blocks nothing.
 
 ## Conventions for implementers
 
@@ -123,7 +123,7 @@ After T72.4, or `jobs` shows the redirections that this task adds; and after T72
 - **Tests**: `tests/compiler/`: 1000 nested `( `, `$(` and `[`, each a one-line error with status 1; an alias with such a text; `analyse` returns the error. Do not test the exact limit: it depends on the depth of the caller's stack.
 - **Files**: `src/xoxo/compiler/__init__.py`, tests.
 
-### [ ] T72.8 `set -x` and `trace on` at the prompt and in `xoxo -c`
+### [x] T72.8 `set -x` and `trace on` at the prompt and in `xoxo -c`
 
 - **Concern**: Xonsh's tracer follows files by absolute path. At the prompt each input is its own `<xoxo-N>`, so `set -x` traces nothing after its own input. In `xoxo -c` it prints `<string>:2:` without the line's text.
 - **Do**:
