@@ -6,7 +6,7 @@ Citations: `../docs/technical/architecture.md` is cited by its heading ("ARCHITE
 
 ## State
 
-Nothing is planned. M72 is done, its texts are in `git show 610d1b3:project/TASKS.md`; M71 too (`git show 0eb112a:project/TASKS.md`), and one question on it waits for the PO.
+
 
 ## Conventions for implementers
 
