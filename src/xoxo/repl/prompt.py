@@ -18,7 +18,7 @@ Modes = Callable[[], tuple[Mode, Mode]]
 """Gives the default mode of the cursor's line, then the mode at the cursor."""
 
 # Each mark's text, and the noncharacter that stands for it while ANSI is parsed.
-_MARKS = (("{line_mode}", "\ufdd0"), ("{cursor_mode}", "\ufdd1"))
+_MARKS = (("{statement_mode}", "\ufdd0"), ("{cursor_mode}", "\ufdd1"))
 _SIGNS = {Mode.U: "$", Mode.P: "@"}
 
 

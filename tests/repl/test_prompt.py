@@ -196,10 +196,10 @@ def test_right_prompt_interrupt_gives_nothing(
 
 
 MARKED = [
-    ("{line_mode}{cursor_mode} ", "@$ "),
-    ("{cursor_mode} {line_mode} {cursor_mode}", "$ @ $"),
-    ("{x} {} {{ }} {line_mode", "{x} {} {{ }} {line_mode"),  # not marks
-    ("{x}{line_mode}{0}", "{x}@{0}"),
+    ("{statement_mode}{cursor_mode} ", "@$ "),
+    ("{cursor_mode} {statement_mode} {cursor_mode}", "$ @ $"),
+    ("{x} {} {{ }} {statement_mode", "{x} {} {{ }} {statement_mode"),  # not marks
+    ("{x}{statement_mode}{0}", "{x}@{0}"),
 ]
 
 
@@ -215,7 +215,7 @@ def test_marks(text: str, expected: str, function: bool) -> None:
 
 
 def test_marks_in_the_right_prompt() -> None:
-    config.right_prompt = "[{line_mode}{cursor_mode}]"
+    config.right_prompt = "[{statement_mode}{cursor_mode}]"
     parts = to_formatted_text(
         prompt.right_prompt_text(make(), prompt.PromptState(), python_line)
     )
@@ -223,7 +223,7 @@ def test_marks_in_the_right_prompt() -> None:
 
 
 def test_a_mark_keeps_the_style_around_it() -> None:
-    config.prompt = "\x1b[1m{line_mode}\x1b[0m{cursor_mode}"
+    config.prompt = "\x1b[1m{statement_mode}\x1b[0m{cursor_mode}"
     (bold, first), (plain, second) = [p[:2] for p in formatted(make())]
     assert (first, second) == ("$", "$")
     assert "bold" in bold

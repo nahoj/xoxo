@@ -78,7 +78,7 @@ def test_f8_a_keystroke_with_the_prompt_marks() -> None:
     texts = [base, base + "x"]
     current = [base]
     marked = MarkedPrompt(
-        "xoxo{line_mode}{cursor_mode} ",
+        "xoxo{statement_mode}{cursor_mode} ",
         lambda: modes_at(current[0], len(current[0]), cache),
     )
     keystroke_and_render(lexer, base)

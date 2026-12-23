@@ -6,7 +6,7 @@ What the prompt does. The keys are in [keys.md](keys.md), the settings in [confi
 
 ### The prompt text
 
-The default prompt is `xoxo{line_mode}{cursor_mode} `, shown as `xoxo$$ ` on an empty line. `config.prompt` is a string, or a function that returns text (ANSI escapes allowed); commands the function runs do not change `$?`. Keys typed while the prompt is computed are not echoed; the next prompt reads them.
+The default prompt is `xoxo{statement_mode}{cursor_mode} `, shown as `xoxo$$ ` on an empty line. `config.prompt` is a string, or a function that returns text (ANSI escapes allowed); commands the function runs do not change `$?`. Keys typed while the prompt is computed are not echoed; the next prompt reads them.
 
 ```xoxo
 from xoxo.config import config
@@ -24,7 +24,7 @@ config.right_prompt = lambda: $(starship prompt --right --status=@($?.returncode
 
 In the text of either prompt, two marks are shown as `$` (Unix) or `@` (Python) and follow what you type:
 
-- `{line_mode}`: the mode of the statement at the cursor; between statements, that of one that would start there.
+- `{statement_mode}`: the mode of the statement at the cursor; between statements, that of one that would start there.
 - `{cursor_mode}`: the mode of the text at the cursor, as read from what is before it.
 
 | Before the cursor | Shown |
@@ -40,10 +40,10 @@ In the text of either prompt, two marks are shown as `$` (Unix) or `@` (Python) 
 The function still runs once per prompt, so it can be slow: xoxo replaces the marks itself. Once entered, an input keeps the marks it had when you pressed Enter.
 
 ```xoxo
-config.prompt = lambda: $(starship prompt --status=@($?.returncode)) + "{line_mode}{cursor_mode} "
+config.prompt = lambda: $(starship prompt --status=@($?.returncode)) + "{statement_mode}{cursor_mode} "
 ```
 
-In an f-string they are written `{{line_mode}}`. Written in `starship.toml` they work too, unless `$STARSHIP_SHELL` is `xonsh` (Starship then doubles the braces) or another shell (it adds that shell's escapes).
+In an f-string they are written `{{statement_mode}}`. Written in `starship.toml` they work too, unless `$STARSHIP_SHELL` is `xonsh` (Starship then doubles the braces) or another shell (it adds that shell's escapes).
 
 ### The rc file
 
