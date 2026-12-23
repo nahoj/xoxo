@@ -2,15 +2,16 @@
 
 For the prompt, which marks the names that nothing binds: a text being typed rarely
 parses, so this is no scope analysis. It reads every binding of the buffer as one of the
-whole buffer, and errs toward bound. Standard library only.
+whole buffer, and errs toward bound. ``BoundNames`` reads again only what changed (F8).
+Standard library only.
 """
 
 import keyword
 from collections.abc import Iterator
 
-from xoxo.syntax.tokens import ScanResult, Tok, Token
+from xoxo.syntax.tokens import Mode, ScanResult, Tok, Token
 
-__all__ = ["bound_names"]
+__all__ = ["BoundNames", "bound_names"]
 
 _ASSIGNS = frozenset(
     {"=", ":=", "+=", "-=", "*=", "/=", "//=", "%=", "**=", "@=", "&=", "|=", "^="}
@@ -31,6 +32,36 @@ def bound_names(text: str, result: ScanResult) -> frozenset[str]:
         colon = any(t.kind is Tok.HEADER_COLON for t in statement)
         found.update(_bound(words, colon))
     return frozenset(found)
+
+
+class BoundNames:
+    """``bound_names``, with the names of each part of the last text kept for the next.
+
+    A part lies between two checkpoints: no statement crosses one, and its tokens
+    depend only on the scanner's state at its start and on its text.
+    """
+
+    def __init__(self) -> None:
+        self._parts: dict[tuple[Mode, bool, str], frozenset[str]] = {}
+
+    def names(self, text: str, result: ScanResult) -> frozenset[str]:
+        """``bound_names(text, result)``; ``result`` is a scan of the whole ``text``."""
+        parts: dict[tuple[Mode, bool, str], frozenset[str]] = {}
+        # The state at the start of the part: `stmt_default`, `statement_seen`.
+        offset, tokens, mode, seen = 0, 0, Mode.U, False
+        for end in (*result.checkpoints, None):
+            stop = len(text) if end is None else end.offset
+            count = len(result.tokens) if end is None else end.tokens
+            key = (mode, seen, text[offset:stop])
+            found = self._parts.get(key)
+            if found is None:
+                found = bound_names(text, ScanResult(result.tokens[tokens:count]))
+            parts[key] = found
+            if end is not None:
+                offset, tokens = stop, count
+                mode, seen = end.stmt_default, end.statement_seen
+        self._parts = parts
+        return frozenset().union(*parts.values())
 
 
 def _statements(tokens: list[Token]) -> Iterator[list[Token]]:

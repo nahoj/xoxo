@@ -18,7 +18,7 @@ from prompt_toolkit.lexers import Lexer
 from prompt_toolkit.styles import Style
 
 from xoxo.config import config
-from xoxo.syntax.bound_names import bound_names
+from xoxo.syntax.bound_names import BoundNames
 from xoxo.syntax.highlight import Styled, spans, window
 from xoxo.syntax.scan_cache import ScanCache
 
@@ -152,6 +152,7 @@ class XoxoLexer(Lexer):
         self._known = known
         self._variables = variables
         self._turn = turn
+        self._bound_names = BoundNames()
         # The snapshot last seen and how many were: ptk caches the fragments by text
         # and ``invalidation_hash``, so a new snapshot must change the hash (the
         # object is kept, so that its ``id`` cannot be reused meanwhile).
@@ -179,14 +180,14 @@ class XoxoLexer(Lexer):
 
         # The spans of each window of statements, read once for all its lines (a long
         # literal is one statement). Local to this call: ptk caches the result per
-        # document, and the lexer holds no state.
+        # document.
         read: dict[tuple[int, int], list[Styled]] = {}
         # The names the buffer binds, read once, and only if one is not defined.
         binds: list[frozenset[str]] = []
 
         def bound(name: str) -> bool:
             if not binds:
-                binds.append(bound_names(text, result))
+                binds.append(self._bound_names.names(text, result))
             return name in binds[0]
 
         def get_line(number: int) -> StyleAndTextTuples:

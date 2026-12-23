@@ -59,7 +59,7 @@ Chosen because the fix is clear and local. Left in the backlog: what needs a des
 - **Done**: these rows and the suite pass.
 - **Files**: `src/xoxo/runtime/semantics.py`, `tests/cases/`.
 
-### [ ] T72.2 Highlighting: the names that a buffer binds, read by part
+### [x] T72.2 Highlighting: the names that a buffer binds, read by part
 
 - **Concern**: `test_f8_a_keystroke_with_names_that_nothing_defines` fails in about 1 run of 5 (p99 of 6.1–6.5 ms against 6). The budget is right: `bound_names` reads the tokens of the whole buffer at each keystroke, 60 % of the time.
 - **Do**: `syntax/bound_names.py`: a class `BoundNames` whose `names(text, result)` keeps the names of each part of the text between two checkpoints.
