@@ -1,0 +1,25 @@
+project/TASKS.md
+  s_7a97437e177756::t_6b563663949543 148
+project/backlog/agent-proposed.md
+  s_7a97437e177756::t_9399ec90e428fc 15
+src/xoxo/runtime/xonsh_jobtable.py
+  s_7a97437e177756::t_a25287960fdf17 22,57-60,74-75,78-81,83-84,88
+tests/backend/test_xonsh_compat.py
+  s_7a97437e177756::t_da68826607005c 9,12-13,17,710-747
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c912456ef610cc99a6eb13ac012cf35e9832ec6d",
+  "prompts": {},
+  "sessions": {
+    "s_7a97437e177756": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "893cd22e-4633-4ea9-8c15-85c515e44101",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
