@@ -1,0 +1,49 @@
+docs/builtin_unix_commands.md
+  s_7a97437e177756::t_2c3d7944e1197a 147,152,225-234
+docs/language/differences_from_xonsh.g.html
+  s_7a97437e177756::t_01ab5436e7d104 73
+docs/language/differences_from_xonsh.g.md
+  s_7a97437e177756::t_7c31b0e3094043 206
+docs/language/differences_from_xonsh.toml
+  s_7a97437e177756::t_f90d8b19cc5541 1167-1176
+project/STATUS.md
+  s_7a97437e177756::t_40124a658c9892 3,11,13
+project/TASKS.md
+  s_7a97437e177756::t_e436a7bba2500f 9,126
+project/backlog/agent-proposed.md
+  s_7a97437e177756::t_756ea320d135d6 17
+src/xoxo/compiler/__init__.py
+  s_7a97437e177756::t_b8287798cf0601 37,44-45,53-66,77
+src/xoxo/interpreter/builtins/__init__.py
+  s_7a97437e177756::t_6cfb3ad48501f6 2-3,34-36
+src/xoxo/interpreter/builtins/options.py
+  s_7a97437e177756::t_4a4f3f383fe445 3,16,95-98,103-106
+src/xoxo/interpreter/line_trace.py
+  s_7a97437e177756::t_5a5d641a637094 1-78
+src/xoxo/runtime/backend.py
+  s_7a97437e177756::t_3051d2813e5e5e 181-186
+src/xoxo/runtime/xonsh_backend.py
+  s_7a97437e177756::t_59ef86a1d1d036 339-342
+src/xoxo/runtime/xonsh_builtins.py
+  s_7a97437e177756::t_5ee140feb5b589 172-193,297-300
+tests/e2e/test_trace.py
+  s_7a97437e177756::t_963382d6378a14 1-3,9-13,24-97
+tests/fakes.py
+  s_7a97437e177756::t_bf5213f03424c7 134-136
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "610d1b3cc2c848cf223bdc574efc794cbb0777f5",
+  "prompts": {},
+  "sessions": {
+    "s_7a97437e177756": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "893cd22e-4633-4ea9-8c15-85c515e44101",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
