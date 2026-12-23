@@ -6,7 +6,7 @@ What the prompt does. The keys are in [keys.md](keys.md), the settings in [confi
 
 ### The prompt text
 
-The default prompt is `xoxo$ `. `config.prompt` is a string, or a function that returns text (ANSI escapes allowed); commands the function runs do not change `$?`. Keys typed while the prompt is computed are not echoed; the next prompt reads them.
+The default prompt is `xoxo{line_mode}{cursor_mode} `, shown as `xoxo$$ ` on an empty line. `config.prompt` is a string, or a function that returns text (ANSI escapes allowed); commands the function runs do not change `$?`. Keys typed while the prompt is computed are not echoed; the next prompt reads them.
 
 ```xoxo
 from xoxo.config import config
@@ -19,6 +19,30 @@ config.prompt = "> "      # a fixed prompt
 ```xoxo
 config.right_prompt = lambda: $(starship prompt --right --status=@($?.returncode))
 ```
+
+#### Mode marks
+
+In the text of either prompt, two marks are shown as `$` (Unix) or `@` (Python) and follow what you type:
+
+- `{line_mode}`: the default mode of the cursor's line, that is, how a statement that does not say is read there. A continued line (`\`, an open bracket) is part of the line that it continues.
+- `{cursor_mode}`: the mode of the text at the cursor, as read from what is before it.
+
+| Before the cursor | Shown |
+|---|---|
+| nothing, `ls `, `impor`, `import` | `$$` |
+| `@ `, `import `, `x = `, `print(` | `$@` |
+| `if True:⏎` and four spaces | `@@` |
+| the same, then `$ ` | `@$` |
+| `echo a \⏎    @(` | `$@` |
+| `x = $(` | `$$` |
+
+The function still runs once per prompt, so it can be slow: xoxo replaces the marks itself.
+
+```xoxo
+config.prompt = lambda: $(starship prompt --status=@($?.returncode)) + "{line_mode}{cursor_mode} "
+```
+
+In an f-string they are written `{{line_mode}}`. Written in `starship.toml` they work too, unless `$STARSHIP_SHELL` is `xonsh` (Starship then doubles the braces) or another shell (it adds that shell's escapes).
 
 ### The rc file
 

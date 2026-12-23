@@ -21,7 +21,7 @@ Check the temp directory (`ls $T/xoxo-*`) after each run that ends the shell: it
 
 Each gives the keys, then what to see.
 
-1. **Prompt.** Start: the prompt is `xoxo$ `. `echo hi` ⏎ prints `hi`; `@ $?` ⏎ shows `<returncode=0>`; `false` ⏎ then `@ $?` ⏎ shows `<returncode=1>`.
+1. **Prompt.** Start: the prompt is `xoxo$$ `. `echo hi` ⏎ prints `hi`; `@ $?` ⏎ shows `<returncode=0>`; `false` ⏎ then `@ $?` ⏎ shows `<returncode=1>`.
 
 2. **Tab on a command name.** `gzi` Tab completes to `gzip ` (or lists names starting with `gzi`). `l` Tab opens a menu; Tab again moves in it; Enter takes the candidate (a second Enter runs the line).
 
@@ -82,4 +82,6 @@ Each gives the keys, then what to see.
 
 27. **Bash habits** (M14). Type `echo $HOME` first (the temp one). Each line below is an error with one message and one `hint:` line, and the next prompt comes: `for f in *; do echo $f; done` ⏎ → "bash's `for … do … done` is not xoxo", `hint: for f in …: $ echo @(f)`; `if [ -f x ]; then echo y; fi` ⏎ → "bash's `if … then … fi` is not xoxo", `hint: if $ test -f x: …`; `cat <<EOF` ⏎ → "there are no heredocs", the `<<<` hint; `echo $((1+2))` ⏎ → `1+2: command not found`, ``hint: write arithmetic as `@(1+2)` ``; `@ d = {"a": 1}` ⏎, `d["a"]` ⏎ → `d[a]: command not found`, ``hint: `d` is a Python name: `@ ` before the line for its value``. A valid line with the same words (`echo for do done`, `echo '$((1+2))'`) runs. Automated: `tests/compiler/test_bash_forms.py`, `tests/e2e/test_pty.py` (the `if [` and `$((` rows).
 
-28. **A line wider than the screen** (T27.2). Run with `agent-tui run --cols 30 --rows 12` and `--no-rc`; type `echo $HOME` first (the temp one). Type `echo aaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbb cccc |` ⏎ then `echo 111111111111111111111111111111 2222` without ⏎: the screen shows `xoxo$ echo aaaaaaaaaaaaaaaaaa` on one row and `bbbbbbbbbbbbbbb cccc |` at column 0 on the next, then `      echo 1111111111111111111` (six blanks: the continuation line) and `11111111111 2222` at column 0. ⏎ prints `111111111111111111111111111111 2222`. ArrowLeft back over a wrap boundary and typing a letter there puts it where the cursor shows. Kill the session; no `xoxo-*` left in `$T`.
+28. **A line wider than the screen** (T27.2). Run with `agent-tui run --cols 30 --rows 12` and `--no-rc`; type `echo $HOME` first (the temp one). Type `echo aaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbb cccc |` ⏎ then `echo 111111111111111111111111111111 2222` without ⏎: the screen shows `xoxo$$ echo aaaaaaaaaaaaaaaaaa` on one row and `bbbbbbbbbbbbbbb cccc |` at column 0 on the next, then `      echo 1111111111111111111` (seven blanks: the continuation line) and `11111111111 2222` at column 0. ⏎ prints `111111111111111111111111111111 2222`. ArrowLeft back over a wrap boundary and typing a letter there puts it where the cursor shows. Kill the session; no `xoxo-*` left in `$T`.
+
+29. **Mode marks.** The two characters after `xoxo` are the line's mode and the cursor's. Type each, look, Ctrl+u: nothing, `ls `, `impor` and `import` show `$$`; `@ `, `import `, `x = ` and `print(` show `$@`; `x = $(` shows `$$`; `echo a \` ⏎ `@(` shows `$@`. `if True:` ⏎ shows `@@`; then `$ ` shows `@$`. ArrowLeft and ArrowRight change the second mark without typing. With scenario 17's Starship line followed by `+ "{line_mode}{cursor_mode} "`, the same, with no flicker.

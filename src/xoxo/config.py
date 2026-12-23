@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-DEFAULT_PROMPT = "xoxo$ "
+DEFAULT_PROMPT = "xoxo{line_mode}{cursor_mode} "
 
 
 def _default_history_path() -> Path:
@@ -27,6 +27,9 @@ class Config:
     """Settings that users may change from ``rc.xo``."""
 
     prompt: str | Callable[[], str] = DEFAULT_PROMPT
+    """A string, or a callable returning one, with ANSI escapes. `{line_mode}` and
+    `{cursor_mode}` in the text are shown as `$` or `@`: the default mode of the
+    cursor's line, and the mode at the cursor, at each keystroke."""
     right_prompt: str | Callable[[], str] = ""
     """Shown on the right of the prompt's first line, hidden when the input reaches it.
     As ``prompt``; empty: none (``prompt_toolkit["rprompt"]`` still works)."""

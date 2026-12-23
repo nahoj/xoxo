@@ -79,7 +79,7 @@ for h in hosts:            # P, block keyword
 
 A U statement is a list (see Expressions). `$ L` as a statement is the same as `L` in U mode.
 
-**Switching the top-level default.** A line containing only `@@` makes P the default for the following top-level statements; a line containing only `$$` restores U. The directive is allowed at top level only; blocks are always P by default. A Python-heavy script starts with `@@`. The interactive shell exposes the current default so the prompt can show it, and records it with each history entry.
+**Switching the top-level default.** `@@` alone on the first statement line of a file, or of an input at the prompt, makes P the default for its top-level statements; blocks are always P by default. A Python-heavy script starts with `@@`. The prompt can show the default ([mode marks](../interactive.md#mode-marks)).
 
 ### Statements in a body
 

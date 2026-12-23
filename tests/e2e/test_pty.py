@@ -99,7 +99,7 @@ def test_ctrl_d_during_the_warm_up_exits_and_leaves_no_temp_dir(tmp_path: Path) 
             seen += data
             if b"\x1b[6n" in data:
                 os.write(fd, b"\x1b[1;1R")  # the cursor position ptk asks for
-            if b"xoxo$" in ANSI.sub(b"", seen):
+            if b"xoxo$$" in ANSI.sub(b"", seen):
                 time.sleep(0.3)
                 os.write(fd, b"\x04")
                 sent = True
@@ -141,7 +141,7 @@ def test_the_child_has_the_pty_as_its_controlling_terminal(tmp_path: Path) -> No
             if b"\x1b[6n" in data:
                 os.write(fd, b"\x1b[1;1R")
             text = ANSI.sub(b"", seen)
-            if not sent and b"xoxo$" in text:
+            if not sent and b"xoxo$$" in text:
                 time.sleep(0.3)
                 os.write(
                     fd,
@@ -161,10 +161,10 @@ def test_the_child_has_the_pty_as_its_controlling_terminal(tmp_path: Path) -> No
 
 def _at_prompt(seen: bytes) -> bool:
     """The screen ends with a prompt. Not merely shows one: the echo of the line being
-    typed (`xoxo$ false`) contains it too, and input sent while the command still runs
+    typed (`xoxo$$ false`) contains it too, and input sent while the command still runs
     is flushed when ptk next sets the terminal mode (a lost ^D: the shell then never
     exits)."""
-    return ANSI.sub(b"", seen).rstrip(b" \t\r\n\x08").endswith(b"xoxo$")
+    return ANSI.sub(b"", seen).rstrip(b" \t\r\n\x08").endswith(b"xoxo$$")
 
 
 def _drain(fd: int) -> None:
@@ -550,7 +550,7 @@ def test_ctrl_c_stops_the_python_loop_of_a_thread_stage(
         shown = _ctrl_c_to_the_prompt(fd)
         assert b"KeyboardInterrupt" not in shown and b"Exception" not in shown
         if line != "spin | true":  # its last stage is no thread: `spin` is left
-            assert b"^C\r\nxoxo$" in ANSI.sub(b"", shown)
+            assert b"^C\r\nxoxo$$" in ANSI.sub(b"", shown)
         os.write(fd, AFTER)
         answer = re.compile(rb"stages: (\d+) (\([\d, ]*\))")
         after, t0 = b"", time.monotonic()

@@ -17,7 +17,7 @@ config.highlight = True
 
 | Field | Type, default | What it does |
 |---|---|---|
-| `prompt` | `str` or function, `"xoxo$ "` | The prompt text; a function may use ANSI escapes. |
+| `prompt` | `str` or function, `"xoxo{line_mode}{cursor_mode} "` | The prompt text; ANSI escapes and [mode marks](interactive.md#mode-marks). |
 | `right_prompt` | `str` or function, `""` | The right prompt, on the first line, hidden when the input reaches it.<br>As `prompt`. |
 | `history_path` | `Path`, `$XDG_STATE_HOME/xoxo/history` | The history file. |
 | `completion_timeout` | `float`, `2.0` | Seconds an external completer (carapace) may take. |

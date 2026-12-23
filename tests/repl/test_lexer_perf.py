@@ -12,6 +12,8 @@ from prompt_toolkit.document import Document
 from tests.programs import mixed_text
 from tests.syntax.test_scanner_perf import p99_ms
 from xoxo.repl.lexer import XoxoLexer
+from xoxo.repl.prompt import MarkedPrompt
+from xoxo.syntax.marks import modes_at
 from xoxo.syntax.scan_cache import ScanCache
 
 pytestmark = pytest.mark.perf
@@ -64,6 +66,28 @@ def test_f8_a_keystroke_with_names_that_nothing_defines() -> None:
 
     def keystroke() -> object:
         return keystroke_and_render(lexer, texts[next(count) % 2])
+
+    assert p99_ms(keystroke) <= 6.0  # 3 x 2 ms
+
+
+def test_f8_a_keystroke_with_the_prompt_marks() -> None:
+    """The marks scan up to the cursor on their own cache."""
+    base = mixed_text(10_000)
+    lexer = XoxoLexer(ScanCache())
+    cache = ScanCache()
+    texts = [base, base + "x"]
+    current = [base]
+    marked = MarkedPrompt(
+        "xoxo{line_mode}{cursor_mode} ",
+        lambda: modes_at(current[0], len(current[0]), cache),
+    )
+    keystroke_and_render(lexer, base)
+    marked()
+    count = iter(range(10**6))
+
+    def keystroke() -> object:
+        current[0] = texts[next(count) % 2]
+        return marked(), keystroke_and_render(lexer, current[0])
 
     assert p99_ms(keystroke) <= 6.0  # 3 x 2 ms
 

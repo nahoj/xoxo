@@ -146,3 +146,25 @@ def test_without_right_prompt_the_ptk_option_stands(restore_config: None) -> Non
     config.right_prompt = ""
     config.prompt_toolkit = {"rprompt": "U"}
     assert rprompt_during_a_prompt() == "U"
+
+
+def test_the_prompt_marks_follow_the_buffer(capfd: pytest.CaptureFixture[str]) -> None:
+    """The hook runs while the buffer still holds the input just accepted."""
+    session = Session(FakeBackend(), {})
+    session.namespace["__xoxo__"] = session.ops
+    seen: list[str] = []
+    pipe: Any
+    with create_pipe_input() as pipe:
+        pipe.send_text("@ x = 1\r\x04")
+        repl = Repl(session, input=pipe, output=DummyOutput())
+
+        def look(text: str) -> None:
+            parts = to_formatted_text(repl.prompt.message)
+            seen.append("".join(part[1] for part in parts))
+
+        config.before_command.append(look)
+        try:
+            repl.run()
+        finally:
+            config.before_command.remove(look)
+    assert seen == ["xoxo$@ "]

@@ -109,7 +109,7 @@ The mark turns to `@` when the text can no longer be a command: after the space 
 - **Done**: the tests pass, and `-m perf` (the scanner is a budgeted path).
 - **Files**: `src/xoxo/syntax/{scan_state,scan_module,tokens,marks}.py`, `tests/syntax/test_marks.py`.
 
-### [ ] T71.2 The marks in the prompt
+### [x] T71.2 The marks in the prompt
 
 After T71.1.
 

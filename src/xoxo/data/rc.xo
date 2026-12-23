@@ -37,7 +37,9 @@ from xoxo.config import config
 
 # --- Prompt -------------------------------------------------------------------------
 # A string, or a function returning text (ANSI escapes allowed). Commands the function
-# runs do not change `$?`. Default: "xoxo$ ".
+# runs do not change `$?`. In the text, `{line_mode}` and `{cursor_mode}` are shown as `$`
+# or `@`: the mode of the line and of the cursor, as you type.
+# Default: "xoxo{line_mode}{cursor_mode} ".
 
 # Starship (https://starship.rs): `$?` is the Result of the last statement.
 # A right prompt, on the first line, is hidden when the input reaches it; the same rules
@@ -45,6 +47,8 @@ from xoxo.config import config
 if shutil.which("starship"):
     config.prompt = lambda: $(starship prompt --status=@($?.returncode))
     config.right_prompt = lambda: $(starship prompt --right --status=@($?.returncode))
+    # The same with the mode marks:
+    # config.prompt = lambda: $(starship prompt --status=@($?.returncode)) + "{line_mode}{cursor_mode} "
 
 # --- History ------------------------------------------------------------------------
 # prompt_toolkit's file history. Default: $XDG_STATE_HOME/xoxo/history.

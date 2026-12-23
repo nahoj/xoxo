@@ -41,7 +41,9 @@ from xoxo.runtime import Session
 from xoxo.runtime.convert import exit_status, report_exit
 from xoxo.runtime.types import Result
 from xoxo.syntax import SourceFile, lone_value, split_margin
+from xoxo.syntax.marks import modes_at
 from xoxo.syntax.scan_cache import ScanCache
+from xoxo.syntax.tokens import Mode
 
 _SIGINT_STATUS = 128 + 2
 
@@ -157,6 +159,11 @@ class Repl:
         self.session = session
         # One scan of the buffer serves highlighting and completion.
         self.cache = ScanCache()
+        # The prompt's marks scan up to the cursor, highlighting the whole text: on
+        # one cache each would undo the other's when the cursor is not at the end.
+        self._marks_cache = ScanCache()
+        # The last text and cursor, and their modes.
+        self._last_modes: tuple[tuple[str, int], tuple[Mode, Mode]] | None = None
         # The command names that highlighting checks against; None until the
         # completion warm-up ends.
         self._known: frozenset[str] | None = None
@@ -236,6 +243,15 @@ class Repl:
             return False
         return True
 
+    def _modes(self) -> tuple[Mode, Mode]:
+        """For the prompt's marks, which prompt_toolkit asks for many times per
+        render: computed once per text and cursor."""
+        document = self.prompt.default_buffer.document
+        key = (document.text, document.cursor_position)
+        if self._last_modes is None or self._last_modes[0] != key:
+            self._last_modes = (key, modes_at(*key, self._marks_cache))
+        return self._last_modes[1]
+
     def _on_warm(self) -> None:
         """The warm-up is done (in its thread): the command names are known now."""
         self._refresh_known()
@@ -307,9 +323,9 @@ class Repl:
         ^C, ^D and errors: commands run without it (as xonsh does)."""
         if self._known is not None:  # the warm-up is done: new aliases, a new $PATH
             self._refresh_known()
-        message = prompt_text(self.session, self._prompt_state)
+        message = prompt_text(self.session, self._prompt_state, self._modes)
         rprompt = (
-            right_prompt_text(self.session, self._right_prompt_state)
+            right_prompt_text(self.session, self._right_prompt_state, self._modes)
             if config.right_prompt != ""
             else None
         )
