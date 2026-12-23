@@ -311,3 +311,9 @@ Options: an error, as before (a Python assignment typed without blanks silently 
 A subshell, stage or job has a copy of the alias table, and the files that it sources run in a namespace of its own, laid over the session's: it holds what they bind, and reads the rest from the body and the session. By: the PO (2026-12-22) for the effect.
 
 Options: put the session's namespace and aliases back at the end (a job's would show in the shell while it runs, and what the user defines meanwhile would be lost); a full copy of the namespace (what a function of the session writes with `global` would not be seen after); refuse `alias` and `source` there.
+
+## 211. The prompt's mode marks are replaced by xoxo
+
+`{line_mode}` and `{cursor_mode}` in the text of `config.prompt` become `$` or `@` at each keystroke. The user's function runs once per prompt.
+
+Options: the user's function called at each keystroke, with the two modes as arguments or variables (more general; but prompt_toolkit asks for the prompt 7 to 85 times per render, so each user would need a cache for Starship, and a function that raises would do so at each key); a setting that chooses between the two (the same costs, and one more thing to learn). Why: close to Xonsh's `{fields}`, and errors show once.

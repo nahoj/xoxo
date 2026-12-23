@@ -1,10 +1,12 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-M70 is closed; no task is planned. No question waits for you.
+M71 and M72 are planned, not built. Next: T71.1, T71.2, then M72 (T72.1–T72.9). Nothing waits for you.
 
-- `test_words_round_trip` ("text glued to @A") left the backlog without a task: I could not make it fail (24 seeds and 90,000 random names with `@` today; 6 seeds on 2ee4fce, the commit that noted it). If you see it again, keep the `Falsifying example`.
-- New in `backlog/agent-proposed.md`: `$?` is 0 after `( @ sys.exit(5) )`; a lexer latency budget (F8) fails now and then.
+- **Question** (M71, Design): after `@ ` or `import `, does the prompt's first character stay `$`, as in your six examples (built), or become `@`, as in your sentence?
+- Your performance question: no flicker, and at most 0.2 ms per keystroke. A function of yours called at each keystroke would also work, but at 1 to 12 ms, and Starship is too slow for it (M71, Design; decision 211).
 - Choices you may want to change:
-  - `ls =⇥` alone does not list every program, as zsh does: one letter first (T70.3).
-  - `$ @ x` gets a hint; `@ ` does not switch to Python there (T70.8).
-  - Backspace in the indentation goes back to the previous level of the lines above (T70.10).
+  - the default prompt becomes `xoxo$$ `; a Starship prompt shows the two characters only if you add them to `config.prompt` (T71.2).
+  - `$ @ x` still does not switch to Python: that touches the tokens and the parser (M71, Left out).
+  - a background `( … ) &` reads `/dev/null`, not the terminal (T72.5).
+  - `set -x` at the prompt stays on until `set +x` (T72.8).
+- Two homes disagree until T71.2: `reference.md` says that a line `$$` restores Unix mode and that `@@` may come later in a file; the code, the glossary and the tour do not.
