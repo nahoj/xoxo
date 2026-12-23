@@ -80,7 +80,8 @@ def _inherit(
     joins: Sequence[Literal["|", "|&"]],
     fds: Mapping[int, int],
 ) -> list[Command]:
-    """The commands with the streams of the function alias thread that starts them.
+    """The commands with the streams of the function alias thread that starts them, or
+    of the job that they are.
 
     Descriptors 0-2 are the process's; the stage's are elsewhere (``Threaded.fds``),
     and a command follows them only when xonsh's predictor captures it. So each
@@ -192,7 +193,11 @@ class Plan:
         joins: Sequence[Literal["|", "|&"]],
         capture: Literal["", "out", "err", "both"],
         stdin: object = NO_STDIN,
+        fds: Mapping[int, int] | None = None,
     ) -> None:
+        """``fds``: descriptors that stand for 0, 1 and 2 in the commands, a job's
+        own (``semantics.start``); by default those of the thread's function
+        alias."""
         if not cmds or len(joins) != len(cmds) - 1:
             raise ValueError("a pipeline needs one join between each pair of commands")
         feed = None if stdin is NO_STDIN else to_stdin_bytes(stdin)
@@ -210,8 +215,10 @@ class Plan:
                 for c in cmds
             ]
             self.wired = _wire(with_files, joins, stdin_file, self.out, self.err)
-            if (threaded := THREADED.get()) is not None and threaded.fds:
-                self.wired = _inherit(self.wired, joins, threaded.fds)
+            if fds is None and (threaded := THREADED.get()) is not None:
+                fds = threaded.fds
+            if fds:
+                self.wired = _inherit(self.wired, joins, fds)
         except BaseException:
             self.files.discard()
             raise

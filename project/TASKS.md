@@ -90,7 +90,7 @@ Chosen because the fix is clear and local. Left in the backlog: what needs a des
 - **Tests**: `tests/backend/test_xonsh_backend.py`: `sleep 5 > "a b" 2>&1 < /dev/null &`, `sleep 5 "<" &` (stays quoted), `sleep 5 | cat > f &`, `( sleep 5 ) > f &`, `!(sleep 5 |-o)` (no temp file shown). The row `( sleep 2 ) > /dev/null &` of `tests/cases/groups.xo` now lists its `> /dev/null`. By hand: ^Z on `sleep 30 < /dev/null`, then `jobs`, `fg`.
 - **Files**: `src/xoxo/runtime/{pipeline,semantics,backend,xonsh_backend,xonsh_jobtable}.py`, `tests/fakes.py`, tests.
 
-### [ ] T72.5 A job that is a thread keeps the streams it started with
+### [x] T72.5 A job that is a thread keeps the streams it started with
 
 After T72.4, or `jobs` shows the redirections that this task adds; and after T72.10, whose bug it would spread to every such job. Two backlog items.
 

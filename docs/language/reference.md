@@ -392,11 +392,12 @@ In a U word, `$(L)` gives the same value, converted to arguments, and `@(X)` is 
 `&` follows one pipeline of commands, or one [subshell or group](#subshells) alone: `a && b &` is an error whose hint is `( a && b ) &`. A job that is a subshell, a group or a function alias runs in a thread of the shell, and starts with the variables and the directory of that moment. It has a number and no pid: the shell says `[1]`, `jobs` lists it (`( … ) &`), and the shell says when it ends. It is not a process of its own:
 
 - it sees what the shell does later to the environment and to globals (Python objects are shared)
-- it writes where the shell writes at the time, a later capture or redirection included
+- its stdout and stderr stay where the shell's were at its start: a later capture or redirection does not take them. A program of it still has a terminal as its stdout, when the shell's was one. To keep this, a file that is one of them is from then on appended to, by the shell too. A socket, which cannot be opened again, is not kept: the job writes where the shell writes at the time
+- its stdin is `/dev/null` unless redirected, as for a background command of a bash script
 - `fg` and `bg` do not act on it, and there is nothing for `kill` to signal: kill its commands by pid
 - ^Z does not stop it. A ^C during Python code at the prompt sends `SIGINT` to its commands, but does not stop its Python code
 - leaving xoxo waits for it to end
-- a command of it that reads the terminal competes with the prompt
+- a program of it that opens the terminal itself (`sudo`, `ssh`) competes with the prompt
 
 A `Job` is not a `Result`: its truth value and the `Result` attributes (`.returncode`, `.out`, …) are errors whose hint is `.wait()` or `![…]`, so that no wait is hidden in an attribute access. `.pid` is the pid of the pipeline's last process, as bash's `$!`, or `None` when it has none of its own (a callable alias runs inside the shell).
 

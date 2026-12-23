@@ -1,14 +1,17 @@
 """Temp files and file descriptors.
 
 ``destination(redirects)`` is a context manager over file descriptors 0, 1 and 2 and
-the only code that touches the process's descriptors: see its docstring for the rules.
+the only code that swaps the process's descriptors: see its docstring for the rules.
+``job_streams`` copies them for a background job that is a thread.
 ``TempDir`` is one private directory per session, made on first use and removed by
 ``Session.close``; ``TempFiles`` are one pipeline's files, removed when it ends.
 """
 
+import fcntl
 import itertools
 import os
 import shutil
+import stat
 import sys
 import tempfile
 import time
@@ -122,6 +125,35 @@ _OPEN_FLAGS = {
     "w": os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
     "a": os.O_WRONLY | os.O_CREAT | os.O_APPEND,
 }
+
+
+@contextmanager
+def job_streams() -> Iterator[dict[int, int]]:
+    """The descriptors that a job which is a thread keeps: copies of 1 and 2 as they
+    are, and `/dev/null` as 0, as a background command of a bash script has. They are
+    closed on the way out: the backend has opened its own by then.
+
+    Its commands are given them as `/dev/fd/N` paths, opened anew:
+
+    - a regular file is set to append, here and so for every writer of it, or the
+      job and the shell, each at its own offset, would write over one another;
+    - a stream that cannot be opened by a path (a socket, a terminal of another
+      user) is left out: the job's commands use the shell's of the time.
+    """
+    fds = {0: os.open(os.devnull, os.O_RDONLY)}
+    try:
+        for fd in (1, 2):
+            with suppress(OSError):
+                flags = os.O_WRONLY | os.O_APPEND | os.O_NOCTTY | os.O_NONBLOCK
+                os.close(os.open(f"/dev/fd/{fd}", flags))
+                if stat.S_ISREG(os.fstat(fd).st_mode):
+                    old = fcntl.fcntl(fd, fcntl.F_GETFL)
+                    fcntl.fcntl(fd, fcntl.F_SETFL, old | os.O_APPEND)
+                fds[fd] = os.dup(fd)
+        yield fds
+    finally:
+        for n in fds.values():
+            os.close(n)
 
 
 @contextmanager

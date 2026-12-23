@@ -17,7 +17,7 @@ from collections.abc import Callable, Iterator, Sequence
 from functools import partial
 from typing import TYPE_CHECKING, Literal
 
-from xoxo.runtime.aliases import RUNNING, Group
+from xoxo.runtime.aliases import RUNNING, THREADED, FunctionAlias, Group, Unaliased
 from xoxo.runtime.convert import report_exit, strip_text, to_stdin_bytes
 from xoxo.runtime.pipeline import (
     NO_STDIN,
@@ -28,7 +28,13 @@ from xoxo.runtime.pipeline import (
     temporary_env,
     write_here_strings,
 )
-from xoxo.runtime.streams import TempFiles, destination, flush_std, follow
+from xoxo.runtime.streams import (
+    TempFiles,
+    destination,
+    flush_std,
+    follow,
+    job_streams,
+)
 from xoxo.runtime.subshell import subshell as _subshell
 from xoxo.runtime.types import (
     Command,
@@ -108,6 +114,17 @@ def _descendants(pid: int) -> list[int]:
     return found
 
 
+def _is_thread(session: "Session", cmd: Command) -> bool:
+    """Whether the backend runs ``cmd`` in a thread of the shell: a subshell or group
+    stage, or a function alias."""
+    if cmd.stage is not None:
+        return True
+    name = cmd.argv[0]
+    if isinstance(name, Unaliased):
+        return False
+    return isinstance(session.backend.alias(name), FunctionAlias)
+
+
 def start(
     session: "Session",
     cmds: Sequence[Command],
@@ -122,27 +139,41 @@ def start(
 
     What ``run`` does up to the start; the job's ``wait`` does the rest: it reads and
     deletes the temp files, builds the ``Result`` and sets ``$?``, once. The job keeps
-    the destination it started with: the descriptors are inherited here. The files
+    the destination it started with: the descriptors are inherited here, by a process
+    for good; a job that is a thread is given copies (``streams.job_streams``).
+    The files
     of the commands' `<(L)` words go when the job is waited for.
     """
     temps = [t for c in cmds for t in c.temps]
     try:
         resolved = expand_aliases(session, cmds, joins, whole=False)
         assert not isinstance(resolved, Group)
-        plan = Plan(session, *resolved, capture)
     except BaseException:
         TempFiles(session.temp, temps).discard()
         raise
-    plan.files.adopt(temps)
-    try:
-        flush_std()
-        session.backend.sync_pwd()
-        proc = session.backend.start(plan.wired, background=True, line=plan.job_line)
-        report_not_found(session, proc, plan)
-        status = session.backend.take_exit()
-    except BaseException:
-        plan.files.discard()
-        raise
+    # A thread follows the shell's descriptors: it is given its own, unless it starts
+    # in a function alias's thread, which has its own already (``Plan``).
+    threaded = THREADED.get() is None and any(
+        _is_thread(session, c) for c in resolved[0]
+    )
+    with job_streams() if threaded else contextlib.nullcontext() as fds:
+        try:
+            plan = Plan(session, *resolved, capture, fds=fds)
+        except BaseException:
+            TempFiles(session.temp, temps).discard()
+            raise
+        plan.files.adopt(temps)
+        try:
+            flush_std()
+            session.backend.sync_pwd()
+            proc = session.backend.start(
+                plan.wired, background=True, line=plan.job_line
+            )
+            report_not_found(session, proc, plan)
+            status = session.backend.take_exit()
+        except BaseException:
+            plan.files.discard()
+            raise
     if status is not None:  # `exit &`: nothing to wait for
         plan.files.discard()
         raise SystemExit(status)

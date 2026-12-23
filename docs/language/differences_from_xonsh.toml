@@ -239,7 +239,7 @@ domain = "running"
 topic = "background"
 xonsh = "`cmd &`"
 xoxo = "`cmd &`; `j = !(cmd)`, `j.wait()`"
-notes = "`&` follows one pipeline of commands, subshell or group; `!(…)` holds one pipeline of commands. At the prompt, `cmd &` prints bash's `[1] PID` and later `[1]+  Done …` instead of Xonsh's job dict. A job that runs Python code (`( … ) &`, `f &`) is a thread: `[1]`, no pid."
+notes = "`&` follows one pipeline of commands, subshell or group; `!(…)` holds one pipeline of commands. At the prompt, `cmd &` prints bash's `[1] PID` and later `[1]+  Done …` instead of Xonsh's job dict. A job that runs Python code (`( … ) &`, `f &`) is a thread: `[1]`, no pid; it keeps the stdout and stderr of its start and reads `/dev/null`."
 reasons = ["bash"]
 decisions = [8]
 status = "mvp"
