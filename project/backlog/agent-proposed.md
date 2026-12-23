@@ -12,6 +12,7 @@ Ideas, bugs and polish found by agents, not yet planned (the former "Later" of `
 ## Polish candidates
 
 - **^Z does not stop `sleep 30`** (found in T72.4, there before it): at the prompt, in a pty, `^Z` is echoed and the command goes on. Xonsh disables `VSUSP` while it reads a threadable command (`xonsh/procs/posix.py`, `PopenThread`). `tests/e2e/README.md`, scenario 9, expects `Stopped`.
+- **A script that ends while a thread job writes aborts** (found in T72.10, there before it): `( seq 300000 ) 2>/dev/null &` then the end of `xoxo -c` exits 134, `Fatal Python error: _enter_buffered_busy … <stdout>`: the job's daemon threads at interpreter shutdown.
 - **`sleep 1 | cat &` stays `Running`** (found in T72.4): in `xoxo -c`, `jobs` still lists it after it ended, until something waits for it.
 - **A stage before the last that does not end is abandoned** (T55, there before it): `spin | true`, `spin` looping in Python, gives the prompt back after xonsh's 3 s join (`CommandPipeline._close_prev_procs`) and the thread goes on, out of ^C's reach. bash waits for every stage.
 - **^C on `fg` of a job with a thread stage** (R1): it ends the job's processes, and `fg` returns after xonsh's 3 s join, but the thread goes on, out of ^C's reach (before R1, `fg` never returned).

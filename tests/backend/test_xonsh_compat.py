@@ -6,11 +6,15 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+from xonsh.procs import jobs as xonsh_jobs
+from xonsh.procs import posix as xonsh_posix
 
 from xoxo.runtime.types import Command
 from xoxo.runtime.xonsh_backend import XonshBackend
+from xoxo.runtime.xonsh_jobtable import install_locked_waitpid
 
 
 def test_xonsh_version_range(xonsh_session: XonshBackend) -> None:
@@ -703,3 +707,41 @@ def test_expand_path_is_what_xonshs_p_strings_expand(
     monkeypatch.setitem(env, "EXPAND_ENV_VARS", True)
     monkeypatch.setitem(env, "XONSH_SUBPROC_ARG_EXPANDUSER", False)
     assert expand("~/$EVAR") == "~/1"
+
+
+class _RecordingLock:
+    def __init__(self, free: bool) -> None:
+        self.free = free
+        self.calls: list[tuple[str, bool]] = []
+
+    def acquire(self, blocking: bool = True) -> bool:
+        self.calls.append(("acquire", blocking))
+        return self.free
+
+    def release(self) -> None:
+        self.calls.append(("release", True))
+
+
+@pytest.mark.parametrize(
+    ("hang", "free", "calls"),
+    [
+        (True, True, [("acquire", True), ("release", True)]),
+        (False, True, [("acquire", False), ("release", True)]),
+        (False, False, [("acquire", False)]),
+    ],
+)
+def test_waitpid_takes_the_lock_of_a_popen_thread(
+    hang: bool, free: bool, calls: list[tuple[str, bool]]
+) -> None:
+    """T72.10 (``install_locked_waitpid``): a ``PopenThread`` is a wrapper around the
+    ``Popen`` whose lock guards the waitpid, and ``procs.posix`` has its own name."""
+    install_locked_waitpid()
+    wrapped = xonsh_jobs.proc_untraced_waitpid
+    assert getattr(wrapped, "xoxo_wrapped", False)
+    assert xonsh_posix.proc_untraced_waitpid is wrapped
+
+    lock = _RecordingLock(free)
+    # No pid: xonsh's function returns at once.
+    popen = SimpleNamespace(pid=None, _waitpid_lock=lock)
+    wrapped(SimpleNamespace(pid=None, proc=popen), hang=hang)
+    assert lock.calls == calls

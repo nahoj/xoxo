@@ -145,7 +145,7 @@ After T72.4, or `jobs` shows the redirections that this task adds; and after T72
 - **Done**: `tests/syntax` passes with seeds 1–6.
 - **Files**: `tests/syntax/test_rule1.py`.
 
-### [ ] T72.10 A failed command of a stage or a job reads as a success, under load
+### [x] T72.10 A failed command of a stage or a job reads as a success, under load
 
 Before T72.5. Not from the backlog: found while trying T72.5.
 
