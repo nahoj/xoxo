@@ -146,7 +146,7 @@ From the "Polish candidates" (T73.1–T73.9), then every "To do" of `backlog_xon
 - **Tests**: `tests/procs/test_pipelines_llm.py`: in a pty, `x = $(echo hi)` then the terminal's `VSUSP` is what it was. It fails on `upstream/main`.
 - **Done**: by hand in plain Xonsh (`--no-rc`, pty): `x = $(echo hi)`, `sleep 30`, ^Z → stopped. To remove from xoxo once released: `install_suspend_key` (T73.2).
 
-### [ ] T73.12 Xonsh: a pipeline does not wait 100 ms
+### [x] T73.12 Xonsh: a pipeline does not wait 100 ms
 
 - **Branch** `perf/close-pipe-at-start`, worktree `../xonsh-close-pipe`. **Item**: "perf: Pipelines wait up to 100 ms".
 - **Do**: in `SubprocSpec.run` (`procs/specs.py`), after `_run_binary`, close the write end of the stage's pipe channels when it is not the last (`xonsh.patch`). `PrevProcCloser` stays, for the other stages.

@@ -1,6 +1,6 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-M73 is planned in TASKS.md (19 tasks); T73.1–T73.11 are done, not yet reviewed.
+M73 is planned in TASKS.md (19 tasks); T73.1–T73.12 are done, not yet reviewed.
 
 - **Flaky**, for T73.3's review: `test_pty.py::test_ctrl_z_and_fg_of_a_pipeline_whose_first_stage_runs` failed 1 of 2 full runs and 1 of 30 runs under load: after `^Z`, only `^Z` shows within 2 s. Slow or a lost `^Z`: not checked.
 - **Closed**: "a script that ends while a thread job writes aborts" was fixed by T72.5 (0 bad runs in 12, 12 in 12 before it); T73.1 added a test.

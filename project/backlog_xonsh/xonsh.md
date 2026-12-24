@@ -56,6 +56,14 @@ fixes 6 out of 11 tests that fail on main on this machine.
 - Next step: the PR.
 
 
+### perf: a pipeline waits up to 100 ms (T73.12)
+
+The shell kept its copy of a pipe's write end until it saw the writing program ended, which it polls every 100 ms. Branch `perf/close-pipe-at-start` (worktree `../xonsh-close-pipe`, from `upstream/main`), one commit, which closes it right after the start. Plain Xonsh `--no-rc -c`, over `-c true`, before → after: `echo hi | cat | cat` 134 → 30 ms, `sleep 0.05 | cat` 117 → 49 ms (`sleep 0.005 | cat` and `yes | head -1` unchanged, about 20 ms). No time bound in its tests: a reader that ends with nobody polling says it. Xonsh's suite (3.14, temporary HOME) fails the same 13 tests as `upstream/main`.
+
+- Once a Xonsh release has it: remove `_install_closed_pipes` (T73.1) and its compat row.
+- Next step: the PR.
+
+
 ## To do
 ### feat: disown args
 
@@ -82,13 +90,6 @@ A performance regression since `VarPattern` (#6223, `c100c593`, in 0.23.0 and la
 - Fix: one detyped dict per layer (global, each swap frame), updated one key at a time on write; `detype()` merges the layers bottom up, `DELETE_VAR` removing its key. Carry each layer's cache along in `get_swapped_values`/`set_swapped_values`.
 - Trap: `EnvPath` items are expanded at read time from `XSH.env` (`_expandpath`: `$EXPAND_ENV_VARS`, `~`), so the detyped `$PATH` depends on other variables and on the calling thread's layers. Don't cache values that can change in place (`EnvPath`, lists, dicts) or overlays (the alias may mutate its dict): detype them at each merge. That also removes the empty-on-read of `__getitem__`.
 - Trap: registering a `Var` or `VarPattern` changes how existing keys are detyped in every layer: global generation counter.
-
-### perf: Pipelines wait up to 100 ms** (found 2026-12-13, `../../docs/technical/performance.md`)
-
-when a stage before the last is still running when the last one ends, the pipeline takes about 100 ms more (`sleep 0.005 | cat`: 117 ms; `echo hi | cat | cat`: 118 ms, bash 4 ms). Cause: for `a | b` the shell keeps the pipe's write end (`procs/specs.py`, the `"|"` redirect) and closes it in `_prev_procs_done()` (`procs/pipelines.py`) only once it sees that `a` has exited; `PrevProcCloser` checks that every `min(1000 × $XONSH_PROC_FREQUENCY, 0.1)` s, so `b` gets end of file up to 100 ms late. `$XONSH_PROC_FREQUENCY = 1e-5` gives about 10 ms, but it is not the fix: the same variable paces `iterraw`'s reading loop and the readers' timeouts (more wake-ups for every running command; CPU cost not measured), and a delay remains.
-
-  - Proposed fix: as bash does, close the shell's write end right after starting a stage that is a real program (plain `Popen`); the child has its copy. A function alias run in a thread writes to the fd itself, so its end stays open until the thread ends (`procs/proxies.py` closes it then). Smaller alternative: `PrevProcCloser` blocks on each previous stage and closes its pipe at once, with no sleep.
-  - Next step: prototype in `../xonsh`, run it under xoxo, re-run `tools/bench_vs_shells.py A5 A6 B2 B12` and Xonsh's tests; then the PR.
 
 ### bug: `source-sh` loses aliases (found 2026-12-24)
 
