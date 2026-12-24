@@ -21,7 +21,7 @@ https://github.com/xonsh/xonsh/pull/6706
 
 fix/swap-thread-local-leftover ≈ Commit 1 without the rest = keep until PR merged just in case.
 
-Two cases still leave a key in the thread's values, and keep xoxo's `_unpinning` (`runtime/xonsh_env.py`): the current name of a deprecated variable (`swap(RAISE_SUBPROC_ERROR=True)`), and the variables set before one whose value cannot be converted.
+The cases it leaves are fixed apart: T74, below.
 
 ### test: don't read real rc files, and use C locale
 
@@ -39,7 +39,7 @@ fixes 6 out of 11 tests that fail on main on this machine.
 
 ## To submit
 
-The branches of T73.10 to T73.18 are stacked in that order in `xoxo_patches_rolling_rebase` (2026-12-24), one merge each: each starts from the merge before it, no longer from `upstream/main`. To open a PR: `git rebase --onto upstream/main BRANCH~1 BRANCH`.
+The branches of T73.10 to T73.18, then T74 and T75, are stacked in that order in `xoxo_patches_rolling_rebase` (2026-12-24), one merge each: each starts from the merge before it, no longer from `upstream/main`. To open a PR: `git rebase --onto upstream/main BRANCH~1 BRANCH`.
 
 xoxo depends on a tag of that branch (decision 212) and no longer works around what it fixes. When the branch changes: a new tag `xoxo-DATE` (`xoxo-DATE-2` for a second one that day), pushed, then the tag in `pyproject.toml` and `uv lock`.
 
@@ -56,6 +56,8 @@ xoxo on a Xonsh without a fix (its runtime tests, on `main` plus only the three 
   - `$PATH = "$PATH:/x"` (T73.13): `RecursionError` at every command after it.
   - the suspend key (T73.11): with atuin, whose handler runs a `$(…)` of Xonsh, ^Z never works.
   - function aliases in a pipeline (PR 6703): output lost now and then.
+  - the lost exit status (T75): serious but rare. A last command that fails reads as a success, silently (`$?`, `&&`, `if`): 16 of about 5,000 pipelines on an overloaded machine, 0 of 452 on a quiet one.
+  - what a swap leaves (T74): serious but unusual. After one `RAISE_SUBPROC_ERROR=1 cmd`, every command that fails raises `CalledProcessError`; after a `FOO=1 XONSH_HISTORY_SIZE='x y' cmd`, refused, `$FOO` stays 1.
 - Little or nothing for xoxo: the others.
 
 ### fix+perf: `source` through the script cache (2026-12-19)
@@ -135,6 +137,23 @@ A callable alias started in a thread from inside an alias with `env` did not see
 
 dash and `bash --posix` print `name='value'` without the word `alias`, and `parse_aliases` dropped such lines. Branch `fix/source-sh-aliases` (worktree `../xonsh-source-sh-aliases`, from `upstream/main`), one commit: for the `sh` family the output is read as shell words, so a value may hold quotes or span lines. By hand in plain Xonsh, `source-sh` of `alias zz='echo ran'` then `zz`: command not found → `ran`. Xonsh's suite (3.14, temporary HOME) fails the same 12 tests as `upstream/main`, and xoxo's passes on the branch.
 
+- Next step: the PR.
+
+
+### bug: a swap leaves values in its thread (T74)
+
+`Env.swap` restored only the names it was given. Stayed in the thread, hiding later changes: the variable a name is synced with (`$RAISE_SUBPROC_ERROR` and `$XONSH_SUBPROC_CMD_RAISE_ERROR`, both ways, so after each `check_output()` too), the variables set before one whose value cannot be converted, and a name given both in the dict and as a keyword. Branch `fix/swap-leftovers` (worktree `../xonsh-swap-leftovers`), one commit. Xonsh's suite (3.14, temporary HOME): nothing new fails (run with T75).
+
+- Needs PR 6706, whose `swap` it changes: open it once that one is merged, or add the commit to it.
+- Rebased on `upstream/main`, `tests/test_environ_llm.py` conflicts (keep only the tests of the commit).
+- Next step: the PR.
+
+
+### bug: the exit status of a pipeline's last command is lost (T75)
+
+`proc_untraced_waitpid` called `os.waitpid` without the lock of the `Popen`: a `poll()` of another thread, before the return code was set, set it to 0. Known upstream with no fix (PR 6634's last commit, "Lost exit status"). Branch `fix/waitpid-lock` (worktree `../xonsh-waitpid-lock`), one commit, which holds the lock over both. `sh -c 'exit 0' | cat | sh -c 'exit 5'` through xoxo, 12 processes at once on 8 cores, before → after: 16 wrong of about 5,000 → 0 of about 4,900, in the same time. Xonsh's suite (3.14, temporary HOME): nothing new fails (run with T74).
+
+- Rebased on `upstream/main`, `tests/procs/test_jobs_llm.py` conflicts (keep only the tests of the commit).
 - Next step: the PR.
 
 

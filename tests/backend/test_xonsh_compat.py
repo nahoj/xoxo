@@ -6,15 +6,11 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
-from xonsh.procs import jobs as xonsh_jobs
-from xonsh.procs import posix as xonsh_posix
 
 from xoxo.runtime.types import Command
 from xoxo.runtime.xonsh_backend import XonshBackend
-from xoxo.runtime.xonsh_jobtable import install_locked_waitpid
 
 
 def test_xonsh_version_range(xonsh_session: XonshBackend) -> None:
@@ -270,7 +266,7 @@ def test_a_job_has_the_keys_and_statuses_xoxo_reads(
         for pid in proc.pids:
             os.kill(pid, 9)
         proc.wait()
-    assert '"stopped"' in inspect.getsource(jobs.proc_untraced_waitpid)
+    assert '"stopped"' in inspect.getsource(jobs._waitpid_and_update)
 
 
 def test_xonshs_cd_returns_the_triple_and_has_no_threading_attribute() -> None:
@@ -304,16 +300,6 @@ def test_the_builtins_xonsh_links_are_known() -> None:
             "printx",
         ]
     )
-
-
-def test_proc_untraced_waitpid_signature_and_lock(xonsh_session: XonshBackend) -> None:
-    """T12.0a: the wrapper installed by `XonshBackend` mirrors xonsh's function."""
-    from xonsh.procs import jobs
-
-    params = list(inspect.signature(jobs.proc_untraced_waitpid).parameters)
-    assert params == ["proc", "hang", "task", "raise_child_process_error"]
-    with subprocess.Popen(["true"]) as proc:  # `with` waits for it
-        assert hasattr(proc, "_waitpid_lock")
 
 
 def test_proc_proxy_reports_through_the_names_xoxo_patches(
@@ -377,7 +363,7 @@ def test_what_xoxo_wraps_to_reach_the_stages_on_ctrl_c(
     assert "self.old_int_handler = signal.signal(" in made
     assert "self._interrupted = False" in made
     assert "proc.signal = (os.WTERMSIG(wcode)" in inspect.getsource(
-        xonsh_jobs.proc_untraced_waitpid.__wrapped__  # type: ignore[attr-defined]
+        xonsh_jobs._waitpid_and_update
     )
     assert "self._prev_procs_done()" in inspect.getsource(CommandPipeline.iterraw)
     assert "self.term_pgid = pipeline_group" in inspect.getsource(
@@ -569,22 +555,17 @@ def test_the_dict_whose_methods_xoxo_replaces_is_unchanged() -> None:
     assert isinstance(Env()._default_patterns, tuple)
 
 
-@pytest.mark.parametrize(
-    ("name", "digest"),
-    [("_xonsh_detype", "a63f053964f1bd9e"), ("_xonsh_swap", "a544d61241e528a8")],
-)
-def test_the_env_methods_xoxo_replaces_are_unchanged(name: str, digest: str) -> None:
-    """`xonsh_env` rewrites `Env.detype` and wraps `Env.swap`, which pins to the thread
-    what it restores; if either changes, read the new code before updating the hash.
-    The dict's class is pinned by the test above."""
+def test_the_env_method_xoxo_replaces_is_unchanged() -> None:
+    """`xonsh_env` rewrites `Env.detype`; if it changes, read the new code before
+    updating the hash. The dict's class is pinned by the test above."""
     import hashlib
 
     from xonsh.environ import Env
 
     import xoxo.runtime.xonsh_env  # noqa: F401  (the patch)
 
-    source = inspect.getsource(getattr(Env, name))
-    assert hashlib.sha256(source.encode()).hexdigest()[:16] == digest
+    source = inspect.getsource(Env._xonsh_detype)  # type: ignore[attr-defined]
+    assert hashlib.sha256(source.encode()).hexdigest()[:16] == "a63f053964f1bd9e"
 
 
 def test_expand_path_is_what_xonshs_p_strings_expand(
@@ -612,44 +593,6 @@ def test_expand_path_is_what_xonshs_p_strings_expand(
     monkeypatch.setitem(env, "EXPAND_ENV_VARS", True)
     monkeypatch.setitem(env, "XONSH_SUBPROC_ARG_EXPANDUSER", False)
     assert expand("~/$EVAR") == "~/1"
-
-
-class _RecordingLock:
-    def __init__(self, free: bool) -> None:
-        self.free = free
-        self.calls: list[tuple[str, bool]] = []
-
-    def acquire(self, blocking: bool = True) -> bool:
-        self.calls.append(("acquire", blocking))
-        return self.free
-
-    def release(self) -> None:
-        self.calls.append(("release", True))
-
-
-@pytest.mark.parametrize(
-    ("hang", "free", "calls"),
-    [
-        (True, True, [("acquire", True), ("release", True)]),
-        (False, True, [("acquire", False), ("release", True)]),
-        (False, False, [("acquire", False)]),
-    ],
-)
-def test_waitpid_takes_the_lock_of_a_popen_thread(
-    hang: bool, free: bool, calls: list[tuple[str, bool]]
-) -> None:
-    """T72.10 (``install_locked_waitpid``): a ``PopenThread`` is a wrapper around the
-    ``Popen`` whose lock guards the waitpid, and ``procs.posix`` has its own name."""
-    install_locked_waitpid()
-    wrapped = xonsh_jobs.proc_untraced_waitpid
-    assert getattr(wrapped, "xoxo_wrapped", False)
-    assert xonsh_posix.proc_untraced_waitpid is wrapped
-
-    lock = _RecordingLock(free)
-    # No pid: xonsh's function returns at once.
-    popen = SimpleNamespace(pid=None, _waitpid_lock=lock)
-    wrapped(SimpleNamespace(pid=None, proc=popen), hang=hang)
-    assert lock.calls == calls
 
 
 def test_the_directory_builtins_read_the_modules_stack(

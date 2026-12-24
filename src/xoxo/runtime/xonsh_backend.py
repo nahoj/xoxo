@@ -69,7 +69,6 @@ from xoxo.runtime.xonsh_jobtable import (
     THREAD_PROCS,
     add_thread_job,
     ctrl_c_left_the_line_open,
-    install_locked_waitpid,
     install_silent_job_print,
     install_terminal_fd,
     install_thread_procs,
@@ -299,7 +298,6 @@ class XonshBackend:
         XSH.env["XONSH_INTERACTIVE"] = False
         install_silent_job_print()
         install_alias_errors()
-        install_locked_waitpid()
         install_thread_procs(lambda: THREADED.get() is not None)
         _install_kernel_shebang()
         # xoxo's own commands: what it wrote or wrapped in xonsh's alias table

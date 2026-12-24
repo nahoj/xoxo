@@ -6,7 +6,7 @@ Citations: `../docs/technical/architecture.md` is cited by its heading ("ARCHITE
 
 ## State
 
-M73 is done and reviewed; its tasks: `git show 9693d33:project/TASKS.md`. Next: T74 and T75, bugs of Xonsh that xoxo still works around (decision 212).
+M73 is done and reviewed; its tasks: `git show 9693d33:project/TASKS.md`. T74 and T75, the last bugs of Xonsh that xoxo worked around (decision 212), are done, not reviewed.
 
 ## Conventions for implementers
 
@@ -28,7 +28,7 @@ M73 is done and reviewed; its tasks: `git show 9693d33:project/TASKS.md`. Next: 
 - **Flaky tests.** A fix for a flaky row is checked by running that row (or its file) in a loop under load, for example `for i in $(seq 20); do uv run tools/test.py -n auto tests/…::row || break; done` with a full `tools/test.py -n auto` started beside it. Repeated full runs on a quiet machine are not an exit criterion: M19's sixteen found nothing, while M18's failure showed only under a load of 16–18 (PO, 2026-11-22). Otherwise one full run, plus the warnings summary check, is enough.
 - **Tests first-class.** Table-driven, one row per behavior (`.xo` case files and tables: `tests/xocases.py`, `project/skills/xoxo-testing`). No test may touch the user's Xonsh or xoxo configuration: the autouse session fixture `isolated_home` sets `HOME`, `XONSH_*` and `XDG_*` to a temp dir for every test and every process a test starts, and a session check fails the run if the real home's xoxo directories changed.
 
-## [ ] T74 Xonsh: `swap` leaves no key in the thread's values, in the two cases left
+## [x] T74 Xonsh: `swap` leaves no key in the thread's values, in the two cases left
 
 `Env.swap` still leaves a key in the thread's values, where it hides what is set afterwards:
 
@@ -41,7 +41,7 @@ What to do:
 - **The stack**: merge the branch again into `xoxo_patches_rolling_rebase`, a new tag, xoxo's pin (`backlog_xonsh/xonsh.md`, "To submit"). Only the PO pushes, Xonsh's tag before xoxo.
 - **xoxo**: remove `_unpinning`, `_xonsh_swap` and its hash in `test_xonsh_compat.py`, the line of the docstring of `runtime/xonsh_env.py`, and the sentence "Two cases still leave a key…" of the backlog. Keep the two tests of `test_xonsh_env.py` (`test_a_swap_of_a_deprecated_name_pins_neither`, `test_a_swap_that_fails_pins_nothing`): they must pass without the workaround.
 
-## [ ] T75 Xonsh: the last command of a pipeline is reaped once
+## [x] T75 Xonsh: the last command of a pipeline is reaped once
 
 Under load, a last command that failed can read as a success. `proc_untraced_waitpid` (`xonsh/procs/jobs.py`) calls `os.waitpid` without the lock of the `Popen`: when another thread's `poll()` (`PrevProcCloser`) comes between that call and the assignment of `returncode`, it gets `ECHILD` and `Popen` stores 0. xoxo works around it (`install_locked_waitpid`, `runtime/xonsh_jobtable.py`, whose comment has the details and a measure). Known upstream, with no fix: PR 6634's last commit describes it under "Lost exit status", with rates for macOS and Linux.
 

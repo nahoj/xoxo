@@ -4,14 +4,12 @@
   that are variables, between its thread-local variables and its global ones, for
   reads, writes and what children get;
 - the text of a value for a child, or an error (``text_of``);
-- no key left in the thread-local variables after a ``swap``;
 - `XSH.ctx`, where xonsh runs a sourced file, is a subshell's own namespace in it.
 
 Reserved to the backend, which imports it for its effect.
 """
 
 import builtins
-import contextlib
 import os
 import threading
 from collections.abc import (
@@ -477,32 +475,6 @@ def _read(env: Env, name: str, value: object) -> str | None:
     return text_of(env, name, value, hint)
 
 
-def _unpinning(original: Any) -> Any:
-    """``Env.swap`` that leaves no key in the thread-local variables, where it would
-    hide what is set afterwards. xonsh leaves two: the current name of a deprecated
-    one, and those set before one whose value cannot be converted."""
-
-    @contextlib.contextmanager
-    def swap(
-        self: Env, other: Any = None, overlay: Any = None, **kwargs: Any
-    ) -> Iterator[Env]:
-        local = self._d._local
-        names = [*(other or ()), *kwargs]
-        names += [  # a deprecated name sets its other one too
-            var.sync for name in names if (var := self._vars.get(name)) and var.sync
-        ]
-        added = [name for name in names if name not in local]
-        try:
-            with original(self, other, overlay, **kwargs):
-                yield self
-        finally:
-            for name in added:
-                local.pop(name, None)
-
-    swap.__doc__ = original.__doc__
-    return swap
-
-
 def _ctx(xsh: XonshSession) -> Any:
     """``XSH.ctx`` of the bound session's shell that runs (``source_namespace``). A
     property, not a swap of the attribute, which is the process's."""
@@ -530,8 +502,6 @@ def install() -> None:
     cls.__setitem__ = _setitem
     Env._xonsh_detype = Env.detype
     Env.detype = _detype
-    Env._xonsh_swap = Env.swap
-    Env.swap = _unpinning(Env.swap)
     # a data descriptor: it wins over the attribute that `__init__` and `load` set
     XonshSession.ctx = property(_ctx, _set_ctx)
     Env._xoxo_layers = True

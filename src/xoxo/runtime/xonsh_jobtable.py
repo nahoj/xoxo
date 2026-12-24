@@ -19,7 +19,6 @@ from collections.abc import Callable, Iterator, Mapping
 from typing import Any
 
 from xonsh.procs import jobs as xonsh_jobs
-from xonsh.procs import posix as xonsh_posix
 from xonsh.procs.pipelines import CommandPipeline
 from xonsh.procs.proxies import ProcProxyThread
 
@@ -45,47 +44,6 @@ def install_silent_job_print() -> None:
 
     print_one_job.xoxo_wrapped = True  # type: ignore[attr-defined]
     xonsh_jobs.print_one_job = print_one_job
-
-
-# xonsh reaps the last process of a pipeline twice: the main thread's
-# `proc_untraced_waitpid` (a raw `os.waitpid`, then `proc.returncode = ...`) and the
-# `PrevProcCloser` thread's `proc.poll()`. When the main thread reaps first, the poll
-# gets ECHILD and CPython's `Popen` sets `returncode = 0`, so under load a failed last
-# command read as success (400 runs of a 3-command pipeline with 12 busy loops: 10
-# wrong). Holding the `Popen`'s own lock across the waitpid and the assignment makes it
-# one step: a concurrent `poll()` (non-blocking acquire) returns None and tries again.
-# A command whose output Xonsh reads in a thread is a `PopenThread`, a wrapper: the
-# lock is that of its `.proc`. The thread's own loop (`xonsh.procs.posix`, which
-# imported the function by name) must not wait for the lock: the main thread holds it
-# while the command runs, and the thread has its pipes to empty.
-def install_locked_waitpid() -> None:
-    original = xonsh_jobs.proc_untraced_waitpid
-    if getattr(original, "xoxo_wrapped", False):
-        return
-
-    @functools.wraps(original)
-    def proc_untraced_waitpid(
-        proc: Any,
-        hang: bool,
-        task: Any = None,
-        raise_child_process_error: bool = False,
-    ) -> Any:
-        lock = getattr(proc, "_waitpid_lock", None)
-        if lock is None:
-            lock = getattr(getattr(proc, "proc", None), "_waitpid_lock", None)
-        if lock is None:
-            return original(proc, hang, task, raise_child_process_error)
-        if not lock.acquire(blocking=hang):
-            # Someone else is reaping it: nothing is known yet, as for `poll()`.
-            return {"backgrounded": False, "signal": None, "signal_name": None}
-        try:
-            return original(proc, hang, task, raise_child_process_error)
-        finally:
-            lock.release()
-
-    proc_untraced_waitpid.xoxo_wrapped = True  # type: ignore[attr-defined]
-    xonsh_jobs.proc_untraced_waitpid = proc_untraced_waitpid
-    xonsh_posix.proc_untraced_waitpid = proc_untraced_waitpid
 
 
 # xonsh gives the terminal with `tcsetpgrp(FD_STDERR, ...)`. In `$(... |-e)` or

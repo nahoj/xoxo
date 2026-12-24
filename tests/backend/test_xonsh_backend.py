@@ -1230,8 +1230,8 @@ def test_a_path_that_exists_but_cannot_run_is_xonshs_message_without_the_hint(
     assert capfd.readouterr().err == ""
 
 
-# T12.0a: xonsh reaps a pipeline's last process twice; the installed wrapper of
-# `proc_untraced_waitpid` holds the Popen's lock so a concurrent poll() cannot see ECHILD.
+# T12.0a: xonsh reaps a pipeline's last process twice; our branch of it (decision 212)
+# holds the Popen's lock so a concurrent poll() cannot see ECHILD.
 def test_untraced_waitpid_excludes_a_concurrent_poll(
     xonsh_session: XonshBackend, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1261,17 +1261,6 @@ def test_untraced_waitpid_excludes_a_concurrent_poll(
         release.set()
         thread.join(10)
     assert proc.returncode == 5
-
-
-def test_untraced_waitpid_passes_what_has_no_lock(
-    xonsh_session: XonshBackend,
-) -> None:
-    from xonsh.procs import jobs
-
-    class NoLock:
-        pid = None
-
-    assert jobs.proc_untraced_waitpid(NoLock(), hang=False)["backgrounded"] is False
 
 
 REMOVED = ("completer", "source-cmd", "timeit", "xonfig", "xreset", "xxonsh")
