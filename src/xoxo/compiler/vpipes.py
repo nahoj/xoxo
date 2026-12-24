@@ -142,9 +142,9 @@ def _join(parts: list[ast.expr]) -> ast.expr:
 def _apply(value: ast.expr, stage: ast.expr, src: SourceFile) -> ast.expr:
     """``value |> stage``."""
     replaced = _Dotted(value)
-    stage = replaced.visit(stage)
+    filled: ast.expr = replaced.visit(stage)
     if replaced.found:
-        return stage
+        return filled
     if free_it(stage):
         check_function_side(stage, src, "a value pipe")
         arguments = ast.arguments([], [ast.arg("it")], None, [], [], None, [])
