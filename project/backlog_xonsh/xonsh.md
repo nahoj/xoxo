@@ -99,6 +99,14 @@ Since `VarPattern` (#6223, 0.23.0), each typed read, write or detype of a variab
 - Next step: the PR.
 
 
+### bug: an alias's `env` did not reach the threads it starts (T73.17)
+
+A callable alias started in a thread from inside an alias with `env` did not see its values, while an external command did. Branch `fix/overlay-in-threads` (worktree `../xonsh-overlay-in-threads`, from `upstream/main`), one commit: `get_swapped_values` carries the overlay stack. By hand in plain Xonsh, `inner: <unset>` → `inner: 1`. Xonsh's suite (3.14, temporary HOME) fails the same 13 tests as `upstream/main`, and xoxo's passes on both.
+
+- To say in the PR: inside such an alias, `$X=2 other-alias | cat` now prints the overlay's `X`, not 2, as `$X=2 sh -c …` already did there (an overlay shadows a command's prefix; not changed).
+- Next step: the PR.
+
+
 ## To do
 ### bug: `source-sh` loses aliases (found 2026-12-24)
 
@@ -127,32 +135,6 @@ differences from bash and the system's found in `../notes/2026-11/2026-11-23_xor
 after "function aliases in a pipeline lose their output"
 
 1-line bug fix, xoxo-ws Shelf + agent session
-
-### bug: Overlay values not copied to new threads
-
-```xonsh
-def inner(args):
-    print("inner:", ${...}.get("X", "<unset>"))
-    aliases["al-inner"] = inner
-def outer(args, env):
-    env["X"] = "1"
-    print("outer:", $X)
-    al-inner | cat
-    sh -c 'echo "child: ${X-<unset>}"'
-aliases["al-outer"] = outer
-al-outer
-
-outer: 1
-inner: <unset>
-child: 1
-```
-
-- The documented meaning: the docstring in aliases.py says the env overlay is active "during the function body" and affects "subprocesses the alias runs inline". The nested al-inner is one of those, yet it doesn't see X, while the external sh does.
-- Two features written years apart: copying swap values into new threads dates from 2021 (#4465, "Env swap thread safety"). The overlay was added in April 2026 (#6245), and that change didn't extend get_swapped_values/set_swapped_values to the overlay stack.
-
-The fix:
-- Have get_swapped_values return the overlay stack too, and set_swapped_values install it in the new thread. Both are used in procs/proxies.py and procs/posix.py.
-- Copy the stack itself, but keep the same dicts inside it. The alias may change its env dict during the call, and the docstring says those changes should be seen.
 
 ### bug: Concurrent `$()` in function-alias threads (found 2026-12-10; no effect on xoxo, whose `$()` is its own)
 

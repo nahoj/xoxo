@@ -183,7 +183,7 @@ From the "Polish candidates" (T73.1–T73.9), then every "To do" of `backlog_xon
 - **Docs**: `docs/aliases.rst` (`disown`, `fg`, `bg`) and the docstrings.
 - **Done**: also in the item: xoxo's `docs/builtin_unix_commands.md` (`disown`) changes once released.
 
-### [ ] T73.17 Xonsh: an alias's `env` reaches the threads it starts
+### [x] T73.17 Xonsh: an alias's `env` reaches the threads it starts
 
 - **Branch** `fix/overlay-in-threads`, worktree `../xonsh-overlay-in-threads`. **Item**: "bug: Overlay values not copied to new threads" (section "Runtime, xoxo not affected"; the planner reproduced it on `upstream/main`).
 - **Do**: the item's fix: `get_swapped_values` gives the overlay stack too (a copy of the stack, the same dicts), and `set_swapped_values` installs it. Look at the callers in `procs/proxies.py` and `procs/posix.py`, and at any test that reads the returned dict; keep a plain dict accepted by `set_swapped_values`.
