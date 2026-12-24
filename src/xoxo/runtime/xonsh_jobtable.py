@@ -261,6 +261,11 @@ def job_state(job: Mapping[str, Any]) -> str:
 
 # How long a stage's thread that ``interrupt`` took waits for its exception to arrive.
 _DELIVERY = 0.05
+# How long one turn of the wait for a stage lasts.
+_TURN = 0.05
+
+# Whether ^C reaches a thread or a process, by its order.
+Reached = Callable[[int], bool]
 
 
 class ThreadProcs:
@@ -276,17 +281,17 @@ class ThreadProcs:
 
     ``run_subproc`` waits for a foreground pipeline, so the only moments to act are:
 
-    - when xonsh adds its job (the pipeline is started: ``add_job``);
     - when its last process ends, or the last stage (xonsh then calls
-      ``_close_prev_procs``, which joins the stages' threads for 3 s);
+      ``_close_prev_procs``, where ``end_stages`` waits for the other stages);
     - in the SIGINT handler of a stage's thread (``_signal_int``), which the main
       thread runs;
     - at each turn of the loop that waits for a threadable last stage
       (``_prev_procs_done``).
 
-    What a ^C reaches is cut by ``since``, a ``snapshot`` taken before the pipeline
-    starts. Each thread and process has the order of the stage it descends from, so that
-    what an older job starts later is older than ``since`` too; a `&` job's is 0.
+    What a ^C reaches is said by ``reached``: ``from_now`` for a foreground pipeline,
+    ``job`` for `fg`. Each thread and process has the order of the stage it descends
+    from, so that what an older job starts later is older than the pipeline too; a `&`
+    job's stage has a negative one.
     """
 
     def __init__(self) -> None:
@@ -298,7 +303,7 @@ class ThreadProcs:
         # thread that got its ``KeyboardInterrupt`` while taking a lock would keep it.
         self._threads: dict[int, int] = {}
         #: set while the main thread runs a foreground pipeline
-        self.since: int | None = None
+        self.reached: Reached | None = None
 
     def order(self) -> int:
         """For what this thread is starting: its own if it runs a stage, else new."""
@@ -329,30 +334,37 @@ class ThreadProcs:
             self._procs = [(o, p) for o, p in self._procs if p.poll() is None]
             self._procs += [(order, p) for p in pipeline.procs if p and p.pid]
 
-    def snapshot(self) -> int:
-        """A ``since``: what starts from now on is after it."""
-        return next(self._orders)
+    def from_now(self) -> Reached:
+        """What starts from now on."""
+        since = next(self._orders)
+        return lambda order: order > since
 
-    def interrupt_threads(self, since: int) -> None:
-        """``KeyboardInterrupt`` in the stages' threads that are after ``since``."""
+    def job(self, pipeline: Any) -> Reached:
+        """What the stages of ``pipeline`` that are threads run."""
+        idents = [getattr(p, "ident", None) for p in pipeline.procs]
+        orders = {self._threads.get(i) for i in idents if i is not None}
+        return lambda order: order in orders
+
+    def interrupt_threads(self, reached: Reached) -> None:
+        """``KeyboardInterrupt`` in the stages' threads that ``reached`` says."""
         for ident, order in list(self._threads.items()):
             # the ``pop`` also makes it once per thread
-            if order > since and self._threads.pop(ident, None) is not None:
+            if reached(order) and self._threads.pop(ident, None) is not None:
                 ctypes.pythonapi.PyThreadState_SetAsyncExc(
                     ctypes.c_ulong(ident), ctypes.py_object(KeyboardInterrupt)
                 )
 
-    def interrupt(self, since: int) -> None:
-        """^C for what is after ``since``: the threads, then SIGINT to the processes
+    def interrupt(self, reached: Reached) -> None:
+        """^C for what ``reached`` says: the threads, then SIGINT to the processes
         that still run. The threads first, so that none reports its command's death."""
-        self.interrupt_threads(since)
+        self.interrupt_threads(reached)
         with self._lock:
-            procs = [p for o, p in self._procs if o > since and p.poll() is None]
+            procs = [p for o, p in self._procs if reached(o) and p.poll() is None]
         for proc in procs:
             with contextlib.suppress(OSError):  # gone meanwhile
                 os.kill(proc.pid, signal.SIGINT)
 
-    def follow(self, pipeline: Any, since: int) -> None:
+    def follow(self, pipeline: Any, reached: Reached) -> None:
         """For a pipeline with a stage that is a thread, while xonsh waits for it. xonsh
         leaves the terminal with the processes' group: once they have ended, ^C would
         reach nobody, so xoxo takes the terminal back. (Never giving it away would stop
@@ -370,25 +382,47 @@ class ThreadProcs:
         # (`less`) may have changed
         xonsh_jobs.give_terminal_to(os.getpgid(0))
         if any(p.returncode == -signal.SIGINT for p in processes):
-            self._interrupt_once(pipeline, since)
+            self._interrupt_once(pipeline, reached)
 
-    def _interrupt_once(self, pipeline: Any, since: int) -> None:
+    def _interrupt_once(self, pipeline: Any, reached: Reached) -> None:
         if not getattr(pipeline, "xoxo_interrupted", False):
             pipeline.xoxo_interrupted = True  # one SIGINT for each process
-            self.interrupt(since)
+            self.interrupt(reached)
 
-    def watch(self, pipeline: Any, since: int) -> None:
-        """Interrupt the stages when the last process of ``pipeline`` ends killed by
-        SIGINT, and ``follow`` it. Wraps ``_close_prev_procs`` on this pipeline."""
-        close = pipeline._close_prev_procs
+    def end_stages(
+        self, pipeline: Any, reached: Reached, close: Callable[[Any], None]
+    ) -> None:
+        """``_close_prev_procs`` (``close``) for a foreground pipeline, which ends
+        when all its stages have. A ^C that killed the last process interrupts the
+        others. After ^Z nothing is done: `fg` ends the pipeline."""
+        last = pipeline.proc
+        if last is not None and last.poll() is None:
+            if getattr(last, "suspended", False):
+                return
+        else:
+            if getattr(last, "returncode", None) == -signal.SIGINT:
+                self._interrupt_once(pipeline, reached)
+            self.follow(pipeline, reached)  # before the wait for the threads
+            self._wait_for_stages(pipeline, reached)
+        close(pipeline)
 
-        def close_prev_procs() -> None:
-            if getattr(pipeline.proc, "returncode", None) == -signal.SIGINT:
-                self._interrupt_once(pipeline, since)
-            self.follow(pipeline, since)  # before ``close`` waits for the threads
-            close()
-
-        pipeline._close_prev_procs = close_prev_procs
+    def _wait_for_stages(self, pipeline: Any, reached: Reached) -> None:
+        """Wait for the stages before the last, as bash does: xonsh gives up after
+        3 s each. From the last one, whose pipe nobody reads any more. A stopped
+        stage ends the wait."""
+        stages = list(zip(pipeline.specs[:-1], pipeline.procs[:-1], strict=False))
+        for spec, proc in reversed(stages):
+            for channel in spec.pipe_channels:
+                channel.close_reader()  # a program that still writes gets SIGPIPE
+            while proc is not None and proc.poll() is None:
+                if getattr(proc, "suspended", False):
+                    return
+                if isinstance(proc, ProcProxyThread):
+                    proc.join(_TURN)
+                else:
+                    xonsh_jobs.proc_untraced_waitpid(proc, hang=False)
+                    time.sleep(_TURN / 10)
+                self.follow(pipeline, reached)
 
 
 THREAD_PROCS = ThreadProcs()
@@ -396,7 +430,7 @@ THREAD_PROCS = ThreadProcs()
 
 def install_thread_procs(in_stage: Callable[[], bool]) -> None:
     """Have ``THREAD_PROCS`` see the pipelines that a stage's thread starts
-    (``in_stage()`` is true in that thread), watch and follow the foreground ones of the
+    (``in_stage()`` is true in that thread), end and follow the foreground ones of the
     main thread, and hear the ^C that the main thread gets while a stage runs."""
     original = xonsh_jobs.add_job
     if getattr(original, "xoxo_wrapped", False):
@@ -405,11 +439,8 @@ def install_thread_procs(in_stage: Callable[[], bool]) -> None:
     @functools.wraps(original)
     def add_job(info: Any) -> Any:
         pipeline = info.get("pipeline")
-        if pipeline is not None:
-            if in_stage():
-                THREAD_PROCS.add(pipeline)
-            elif THREAD_PROCS.since is not None and not info.get("bg"):
-                THREAD_PROCS.watch(pipeline, THREAD_PROCS.since)
+        if pipeline is not None and in_stage():
+            THREAD_PROCS.add(pipeline)
         return original(info)
 
     add_job.xoxo_wrapped = True  # type: ignore[attr-defined]
@@ -422,8 +453,8 @@ def install_thread_procs(in_stage: Callable[[], bool]) -> None:
     # process group, where the stages' processes are: only the threads are left.
     @functools.wraps(signal_int)
     def _signal_int(proxy: Any, signum: int, frame: Any) -> None:
-        if THREAD_PROCS.since is not None:
-            THREAD_PROCS.interrupt_threads(THREAD_PROCS.since)
+        if THREAD_PROCS.reached is not None:
+            THREAD_PROCS.interrupt_threads(THREAD_PROCS.reached)
         signal_int(proxy, signum, frame)
 
     ProcProxyThread._signal_int = _signal_int
@@ -434,11 +465,24 @@ def install_thread_procs(in_stage: Callable[[], bool]) -> None:
     def _prev_procs_done(pipeline: Any) -> Any:
         done = prev_procs_done(pipeline)
         main = threading.current_thread() is threading.main_thread()
-        if main and THREAD_PROCS.since is not None:
-            THREAD_PROCS.follow(pipeline, THREAD_PROCS.since)
+        if main and THREAD_PROCS.reached is not None:
+            THREAD_PROCS.follow(pipeline, THREAD_PROCS.reached)
         return done
 
     CommandPipeline._prev_procs_done = _prev_procs_done
+
+    close_prev_procs = CommandPipeline._close_prev_procs
+
+    # On the class: a pipeline of threads only has no job, so `add_job` never sees it.
+    @functools.wraps(close_prev_procs)
+    def _close_prev_procs(pipeline: Any) -> None:
+        main = threading.current_thread() is threading.main_thread()
+        if main and THREAD_PROCS.reached is not None:
+            THREAD_PROCS.end_stages(pipeline, THREAD_PROCS.reached, close_prev_procs)
+        else:
+            close_prev_procs(pipeline)
+
+    CommandPipeline._close_prev_procs = _close_prev_procs
 
 
 def restore_sigint(handler: Any, pipeline: Any) -> None:

@@ -394,7 +394,9 @@ class _Guarded(FuncAlias):  # type: ignore[misc]
         fds = _stage_fds(stdin, stdout, stderr)
         unregister = _STDIN.register(stdin) if 0 in fds else None
         threaded = THREADED.set(Threaded(self.name, fds, _point))
-        order = 0 if getattr(spec, "background", False) else self._order
+        # a job's: its own, below what ^C reaches from a foreground pipeline
+        background = getattr(spec, "background", False)
+        order = -abs(self._order) if background else self._order
         try:
             with THREAD_PROCS.interruptible(order):
                 try:

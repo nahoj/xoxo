@@ -256,12 +256,12 @@ def test_a_threads_pipeline_leaves_the_main_threads_interrupt_alone(
         xonsh_session.start([Command(("true",))], background=False).wait()
 
     fork = Fork(xonsh_session)
-    THREAD_PROCS.since = since = THREAD_PROCS.snapshot()
+    THREAD_PROCS.reached = reached = THREAD_PROCS.from_now()
     try:
         _in_a_thread(lambda: fork.run(body))
-        assert THREAD_PROCS.since == since
+        assert THREAD_PROCS.reached is reached
     finally:
-        THREAD_PROCS.since = None
+        THREAD_PROCS.reached = None
 
 
 @pytest.mark.parametrize("name", ["cd", "pushd", "popd"])

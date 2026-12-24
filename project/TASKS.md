@@ -64,7 +64,7 @@ From the "Polish candidates" (T73.1–T73.9), then every "To do" of `backlog_xon
 - **Done**: the row passes; scenario 9 of `tests/e2e/README.md` done by hand with that rc (`xoxo-hands-on`).
 - **Files**: `runtime/xonsh_jobtable.py`, `runtime/xonsh_backend.py`, tests.
 
-### [ ] T73.3 A pipeline ends when all its stages have
+### [x] T73.3 A pipeline ends when all its stages have
 
 - **Concern**: `runtime/xonsh_jobtable.py` (`THREAD_PROCS`). Xonsh waits 3 s for the stages before the last, then abandons them: `spin | true` (`spin` a Python loop in a function alias) gives the prompt back with the thread still running, out of ^C's reach; ^C on `fg` of a job with a thread stage leaves it running too; ^Z on `sleep 30 | cat` takes 3 s.
 - **Design**: as bash, a foreground pipeline ends when every stage has.

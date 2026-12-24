@@ -32,6 +32,7 @@ from xoxo.runtime.definitions import Definition, files_on
 from xoxo.runtime.jobs import JobRow
 from xoxo.runtime.xonsh_jobtable import (
     SILENT,
+    THREAD_PROCS,
     job_command,
     job_mark,
     job_state,
@@ -73,10 +74,14 @@ def resume_job(number: int, foreground: bool) -> int:
     with xonsh_jobs.use_main_jobs():
         job = xonsh_jobs.get_jobs()[number]
         SILENT.on = True
+        reached = THREAD_PROCS.reached
+        if foreground:  # ^C reaches the job's stages
+            THREAD_PROCS.reached = THREAD_PROCS.job(job["pipeline"])
         try:
             failure = xonsh_jobs.resume_job([str(number)], "fg" if foreground else "bg")
         finally:
             SILENT.on = False
+            THREAD_PROCS.reached = reached
         if failure is not None:  # xonsh's own refusal: not expected for a live job
             print(failure[1], end="", file=sys.stderr)
             return 1

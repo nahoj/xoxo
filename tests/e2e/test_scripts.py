@@ -1449,3 +1449,21 @@ def test_a_thread_job_outlives_the_script_with_a_slow_reader(tmp_path: Path) -> 
         time.sleep(1)  # the pipe fills: the script has ended and the job cannot write
         lines = shell.stdout.read().count(b"\n")
     assert (lines, shell.wait(timeout=60)) == (300000, 0)
+
+
+@pytest.mark.parametrize(
+    "first",
+    [
+        "( sleep 3.5; echo late > out )",  # a thread
+        "bash -c 'sleep 3.5; echo late > out'",  # a program
+    ],
+)
+def test_a_pipeline_ends_when_all_its_stages_have(xoxo, tmp_path, first: str) -> None:  # type: ignore[no-untyped-def]
+    """T73.3: xonsh gives up on the stages before the last after 3 s."""
+    done = xoxo("-c", f"cd {tmp_path}\n{first} | true\ncat out\n")
+    assert (done.stdout, done.returncode) == ("late\n", 0), done.stderr
+
+
+def test_a_stage_that_writes_to_an_ended_pipeline_is_stopped(xoxo) -> None:  # type: ignore[no-untyped-def]
+    done = xoxo("-c", "yes | head -1\n( yes ) 2>/dev/null | head -1\necho end\n")
+    assert done.stdout == "y\ny\nend\n", done.stderr

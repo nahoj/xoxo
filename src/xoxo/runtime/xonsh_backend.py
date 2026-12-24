@@ -468,7 +468,7 @@ class XonshBackend:
         SILENT.on = background
         waits = not background and THREADED.get() is None  # the main thread waits here
         if waits:
-            THREAD_PROCS.since = THREAD_PROCS.snapshot()
+            THREAD_PROCS.reached = THREAD_PROCS.from_now()
         # only the main thread may set a handler, and only there is one set
         main = threading.current_thread() is threading.main_thread()
         sigint = signal.getsignal(signal.SIGINT) if main else None
@@ -487,7 +487,7 @@ class XonshBackend:
         finally:
             SILENT.on = False
             if waits:  # not a stage's or a job's thread, whose pipelines run meanwhile
-                THREAD_PROCS.since = None
+                THREAD_PROCS.reached = None
             if sigint is not None:
                 restore_sigint(sigint, pipeline)
         at_prompt = XSH.env.get("XONSH_INTERACTIVE") and not background

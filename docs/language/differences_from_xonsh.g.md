@@ -150,6 +150,7 @@ Copying from Xonsh's own documentation: its examples are written after a `@ ` pr
 |---|---|---|---|---|
 | stream pipes | `\|` (no `\|&`) | `\|`, `\|&` | bash |  |
 | Python function in a pipeline | `cmd \| @(lambda args, stdin: …)`, callable aliases | value pipes: `cmd \|> f`, `cmd \|> it.upper()`, `data \|$ cmd`, `cmd <\| data` (language reference, The function side); callable *aliases* (named) still work | intent |  |
+| when a pipeline ends | when its last command has ended and the others had 3 s more, then they are left running (`sleep 5 \| true` takes 3 s) | when all its stages have ended (`sleep 5 \| true` takes 5 s); ^C reaches them until then<br>bash | bash, robustness |  |
 | `!` negation | – (syntax error) | `! cmd` | bash |  |
 | redirections | `> >> < 2> 2>&1 &>`; Xonsh-only `e> o> a> all> err> out> e>o …` | bash's: `< > >> 2> 2>> &> &>> 2>&1 1>&2 >&2 <<<`; the `e>` family is an error with a hint | bash |  |
 | `2>&1` order | stderr follows stdout's final target whatever the order | same on commands (runtime); bash's order on subshells and groups | runtime | #28 |

@@ -791,6 +791,16 @@ status = "mvp"
 
 [[row]]
 domain = "pipes"
+topic = "when a pipeline ends"
+xonsh = "when its last command has ended and the others had 3 s more, then they are left running (`sleep 5 | true` takes 3 s)"
+xoxo = "when all its stages have ended (`sleep 5 | true` takes 5 s); ^C reaches them until then"
+notes = "bash"
+reasons = ["bash", "robustness"]
+decisions = []
+status = "mvp"
+
+[[row]]
+domain = "pipes"
 topic = "`!` negation"
 xonsh = "– (syntax error)"
 xoxo = "`! cmd`"

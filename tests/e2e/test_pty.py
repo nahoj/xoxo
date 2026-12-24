@@ -661,3 +661,84 @@ def test_ctrl_c_spares_what_a_background_job_starts(tmp_path: Path) -> None:
             os.kill(pid, signal.SIGKILL)
             os.waitpid(pid, 0)
         os.close(fd)
+
+
+def _running(command: str) -> bool:
+    import subprocess
+
+    found = subprocess.run(["pgrep", "-fx", command], capture_output=True)
+    return bool(found.stdout.strip())
+
+
+def _until_running(fd: int, command: str) -> None:
+    t0 = time.monotonic()
+    while not _running(command):
+        assert time.monotonic() - t0 < 10, f"{command!r} did not start"
+        _read_for(fd, 0.1)
+
+
+def _answer(fd: int) -> "re.Match[bytes]":
+    """What ``AFTER`` prints."""
+    os.write(fd, AFTER)
+    pattern = re.compile(rb"stages: (\d+) (\([\d, ]*\))")
+    shown, t0 = b"", time.monotonic()
+    while not (found := pattern.search(ANSI.sub(b"", shown))):
+        assert time.monotonic() - t0 < 20, ANSI.sub(b"", shown)
+        shown += _read_for(fd, 0.1)
+    return found
+
+
+def test_ctrl_z_and_fg_of_a_pipeline_whose_first_stage_runs(tmp_path: Path) -> None:
+    """T73.3: ^Z does not wait 3 s for the first stage, and `fg` ends the pipeline."""
+    import subprocess
+
+    state, env = _pty_env(tmp_path)
+    (Path(env["XDG_CONFIG_HOME"]) / "xoxo" / "rc.xo").write_text(SPIN)
+    marker = "sleep 20.737"
+    pid, fd = spawn_on_a_pty(state, env)
+    try:
+        _drive(fd, [b"echo ready\r"])
+        os.write(fd, f"{marker} | cat\r".encode())
+        _until_running(fd, marker)
+        for line in (None, b"fg\r"):
+            if line:
+                os.write(fd, line)
+                _read_for(fd, 1.0)  # it is in the foreground again
+            os.write(fd, b"\x1a")
+            assert b"Stopped" in ANSI.sub(b"", _to_the_prompt(fd, 2))
+        os.write(fd, b"fg\r")
+        _read_for(fd, 1.0)
+        _ctrl_c_to_the_prompt(fd)
+        assert not _running(marker)
+        found = _answer(fd)
+        assert found[1] == b"0" and b"130" in found[2], found[0]
+    finally:
+        subprocess.run(["pkill", "-KILL", "-fx", marker])
+        with contextlib.suppress(ProcessLookupError, ChildProcessError):
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+        os.close(fd)
+
+
+def test_ctrl_c_on_fg_of_a_job_ends_its_thread_stage(tmp_path: Path) -> None:
+    """T73.3: the stage's thread of a job is one of what ^C reaches after `fg`."""
+    import subprocess
+
+    state, env = _pty_env(tmp_path)
+    (Path(env["XDG_CONFIG_HOME"]) / "xoxo" / "rc.xo").write_text(SPIN)
+    marker = "sleep 50.737"
+    pid, fd = spawn_on_a_pty(state, env)
+    try:
+        _drive(fd, [b"echo ready\r", f"tick | {marker} &\r".encode()])
+        _until_running(fd, marker)
+        os.write(fd, b"fg\r")
+        _read_for(fd, 2.0)  # it is in the foreground
+        _ctrl_c_to_the_prompt(fd)
+        assert not _running(marker)
+        assert _answer(fd)[1] == b"0"
+    finally:
+        subprocess.run(["pkill", "-KILL", "-fx", marker])
+        with contextlib.suppress(ProcessLookupError, ChildProcessError):
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+        os.close(fd)
