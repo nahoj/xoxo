@@ -104,7 +104,7 @@ From the "Polish candidates" (T73.1–T73.9), then every "To do" of `backlog_xon
 - **Docs**: `architecture.md`, where what a thread owns is listed; `reference.md`, Background, only if it says otherwise.
 - **Files**: `runtime/subshell.py`, `session.py`, `variables.py`, `xonsh_backend.py`, `xonsh_builtins.py`, tests.
 
-### [ ] T73.7 The trace of `set -x` goes to standard error
+### [x] T73.7 The trace of `set -x` goes to standard error
 
 - **Concern**: `interpreter/line_trace.py`, `XonshBackend.trace`. After `set -x`, `y = $(…)` holds the trace of its lines. bash writes it to standard error.
 - **Do**: `line_trace.py` prints to `sys.stderr`, looked up at each line, flushed. For files, which Xonsh traces: in `XonshBackend.trace`, `TracerType.trace.__kwdefaults__["print_color"]` becomes a function that calls `print_color(line, file=sys.stderr)` (`type(tracer)` is a `LazyObject`: use `TracerType`).

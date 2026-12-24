@@ -1186,6 +1186,15 @@ status = "mvp"
 
 [[row]]
 domain = "shell"
+topic = "the trace of `trace on`"
+xonsh = "goes to standard output, so `$(…)` of a traced script holds it"
+xoxo = "goes to standard error"
+reasons = ["bash"]
+decisions = []
+status = "mvp"
+
+[[row]]
+domain = "shell"
 topic = "xoxo builtin `command`"
 xonsh = "no `command`"
 xoxo = "`command NAME ARGS…` runs NAME with no alias in the way (a builtin as itself, else the file in `$PATH`); `command -v NAME…` and `-V` say how a name runs, in bash's words; `-p` is an error"

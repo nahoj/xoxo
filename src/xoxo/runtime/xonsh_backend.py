@@ -24,7 +24,7 @@ from xonsh.procs import specs as xonsh_specs
 from xonsh.procs.executables import is_explicit_path, locate_executable
 from xonsh.procs.proxies import ProcProxyThread
 from xonsh.procs.specs import run_subproc
-from xonsh.tools import XonshError, expand_path
+from xonsh.tools import XonshError, expand_path, print_color
 
 import xoxo.runtime.subshell as subshell
 import xoxo.runtime.variables as variables
@@ -98,6 +98,11 @@ def _stage_function(command: Command) -> Callable[[], int]:
         return value.returncode if isinstance(value, Result) else 0
 
     return run
+
+
+def _print_trace_line(line: object) -> None:
+    """What xonsh's tracer prints a line with: tokens, or a string without colours."""
+    print_color(line, file=sys.stderr)
 
 
 def _install_kernel_shebang() -> None:
@@ -368,8 +373,10 @@ class XonshBackend:
         self._aliases.mark_system("trace")
 
     def trace(self, filename: str, on: bool) -> None:
-        from xonsh.tracer import tracer
+        from xonsh.tracer import TracerType, tracer
 
+        # xonsh's prints to standard output; bash's trace goes to standard error
+        TracerType.trace.__kwdefaults__["print_color"] = _print_trace_line
         if on:
             tracer.start(filename)
         else:

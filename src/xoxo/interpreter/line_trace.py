@@ -2,7 +2,8 @@
 `<string>` of `-c`, `<stdin>`. xonsh's tracer follows files by their path, so it does
 not serve them. On or off for all of them at once.
 
-It prints `NAME:LINE:text` as xonsh's does, once when the same line comes twice in a
+It prints `NAME:LINE:text` as xonsh's does, but to standard error as bash does (the
+`sys.stderr` of the thread that runs the line), once when the same line comes twice in a
 row. Built on ``sys.monitoring``: the lines and calls of any other code cost one event
 each.
 
@@ -34,7 +35,7 @@ class _Tracer:
         if where != self.last:
             self.last = where
             text = linecache.getline(*where).rstrip()
-            print(f"{code.co_filename}:{number}:{text}", flush=True)
+            print(f"{code.co_filename}:{number}:{text}", file=sys.stderr, flush=True)
         return None
 
     def start(self, code: CodeType, offset: int) -> object:

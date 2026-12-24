@@ -224,7 +224,7 @@ source-xoxo a.xo b.xo     # b.xo does not run if a.xo fails
 
 ### `trace`
 
-[Xonsh builtin](https://xon.sh/aliases.html#trace). `trace on` and `trace off` without a file, and `set -x` and `set +x` (bash's `set -o xtrace`), print each line, as `NAME:LINE:text` on standard output, from the next one on:
+[Xonsh builtin](https://xon.sh/aliases.html#trace). `trace on` and `trace off` without a file, and `set -x` and `set +x` (bash's `set -o xtrace`), print each line, as `NAME:LINE:text` on standard error, from the next one on:
 
 - in a script file or a sourced file: the lines of that file;
 - at the prompt, in `xoxo -c` and in a script on standard input: the lines of everything typed or given there, functions defined before included, until `set +x` (also when `set -x` ran in a subshell). Files and aliases are not traced.

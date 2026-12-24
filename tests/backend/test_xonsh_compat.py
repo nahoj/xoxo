@@ -788,3 +788,11 @@ def test_the_directory_builtins_read_the_modules_stack(
     monkeypatch.setattr(dirstack, "DIRSTACK", ["/elsewhere"])
     monkeypatch.setitem(dirstack.XSH.env, "PWD", "/here")
     assert dirstack.dirs_fn(long=True) == ("/here /elsewhere\n", None, 0)
+
+
+def test_the_tracer_prints_through_a_keyword_default() -> None:
+    """``XonshBackend.trace`` replaces it, to send the trace of a file to stderr."""
+    from xonsh.tracer import TracerType
+
+    assert TracerType.trace.__kwdefaults__ is not None
+    assert "print_color" in TracerType.trace.__kwdefaults__
