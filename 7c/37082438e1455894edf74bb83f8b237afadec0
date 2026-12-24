@@ -1,0 +1,23 @@
+project/STATUS.md
+  s_20752ade8751df::t_0fafa7d2387d3e 3,10
+project/TASKS.md
+  s_20752ade8751df::t_d285501620ff21 170
+project/backlog_xonsh/xonsh.md
+  s_20752ade8751df::t_4f73202a0f05c9 82,84,86-91,94-97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7c37082438e1455894edf74bb83f8b237afadec0",
+  "prompts": {},
+  "sessions": {
+    "s_20752ade8751df": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "baf62877-9ad2-47af-b082-0a839210f1b8",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
