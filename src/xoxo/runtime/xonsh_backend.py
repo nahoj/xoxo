@@ -18,7 +18,6 @@ from typing import Any, Literal, NoReturn, TextIO
 
 from xonsh.aliases import FuncAlias, make_default_aliases
 from xonsh.built_ins import XSH
-from xonsh.dirstack import DIRSTACK
 from xonsh.execer import Execer
 from xonsh.procs import jobs as xonsh_jobs
 from xonsh.procs import specs as xonsh_specs
@@ -40,6 +39,7 @@ from xoxo.runtime.backend import Proc
 from xoxo.runtime.convert import report_exit
 from xoxo.runtime.definitions import Definition
 from xoxo.runtime.jobs import JobRow
+from xoxo.runtime.last_result import LastResult
 from xoxo.runtime.subshell import NO_OWN_CWD, Fork
 from xoxo.runtime.types import Command, Redirect, RedirectError, Result
 from xoxo.runtime.xonsh_aliases import (
@@ -53,6 +53,7 @@ from xoxo.runtime.xonsh_aliases import (
 )
 from xoxo.runtime.xonsh_builtins import (
     Builtins,
+    dirstack,
     job_rows,
     resume_job,
     sync_pwd,
@@ -289,6 +290,7 @@ class XonshBackend:
     def __init__(self, namespace: dict[str, Any]) -> None:
         before = set(vars(builtins))
         self._variables: variables.Variables | None = None
+        self._last_result: LastResult | None = None
         self._aliases = XoxoAliases(make_default_aliases())
         self._aliases.set_fork(lambda: Fork(self).run)
         keep_foreign_texts()
@@ -526,6 +528,13 @@ class XonshBackend:
     def bound_variables(self) -> variables.Variables | None:
         return self._variables
 
+    def bind_last_result(self, last_result: LastResult) -> None:
+        self._last_result = last_result
+
+    @property
+    def bound_last_result(self) -> LastResult | None:
+        return self._last_result
+
     def override_env(
         self, values: Mapping[str, object]
     ) -> AbstractContextManager[object]:
@@ -559,7 +568,7 @@ class XonshBackend:
 
     @property
     def dirstack(self) -> list[str]:
-        return DIRSTACK  # type: ignore[no-any-return]
+        return dirstack()
 
     def chdir(self, path: str) -> None:
         if not subshell.own_cwd():

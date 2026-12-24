@@ -44,6 +44,7 @@ INTERNAL: dict[str, tuple[str, ...]] = {
         "xoxo.runtime.convert",
         "xoxo.runtime.definitions",
         "xoxo.runtime.jobs",
+        "xoxo.runtime.last_result",
         "xoxo.runtime.subshell",
         "xoxo.runtime.types",
         "xoxo.runtime.variables",

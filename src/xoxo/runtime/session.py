@@ -7,6 +7,7 @@ from typing import Any, Protocol
 
 from xoxo.runtime.backend import Backend
 from xoxo.runtime.jobs import BackgroundJobs
+from xoxo.runtime.last_result import LastResult
 from xoxo.runtime.ops import Ops
 from xoxo.runtime.streams import TempDir
 from xoxo.runtime.types import Result
@@ -33,9 +34,6 @@ class DefaultOptions:
     pipefail: bool = False
 
 
-LAST_RETURN_CODE = "LAST_RETURN_CODE"
-
-
 class Session:
     """The backend, the execution namespace, the shell's variables (which the
     namespace's builtins reach), `$?`, the temp directory and the ``Ops`` of generated
@@ -49,6 +47,8 @@ class Session:
         namespace["__builtins__"] = Builtins(backend.env_value)
         count_in(namespace)
         self.temp = TempDir()
+        self._last_result = LastResult(backend)
+        backend.bind_last_result(self._last_result)
         self.last_result = Result(0)
         self.interactive = False  # set by `start_session`: announce `p &`
         # Copies of descriptors 1 and 2 as the session found them (`start_session`):
@@ -60,15 +60,12 @@ class Session:
 
     @property
     def last_result(self) -> Result:
-        """The result of the last pipeline: `$?`."""
-        return self._last_result
+        """The result of the last pipeline: `$?` (``runtime.last_result``)."""
+        return self._last_result.get()
 
     @last_result.setter
     def last_result(self, result: Result) -> None:
-        """Set `$?`; `$LAST_RETURN_CODE` follows it, as an int, in the environment's
-        own store: it outlives a subshell."""
-        self._last_result = result
-        self.backend.set_global_env(LAST_RETURN_CODE, result.returncode)
+        self._last_result.set(result)
 
     def close(self) -> None:
         """Remove what the session left on disk, and close its own streams."""

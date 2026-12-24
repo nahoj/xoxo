@@ -8,8 +8,8 @@ that is the process's or Xonsh's, the directory, the directory stack and the uma
 On the calling thread (``subshell``: `( … )`, `$(…)`, `<(…)`) they are taken back
 afterwards. In a thread of its own (``Fork``: a pipeline stage or a `&` job that runs
 Python code) the directory and the umask are the thread's where the system allows it
-(Linux), so that nothing is restored but Xonsh's one directory stack; elsewhere they are
-the process's, and `cd` is refused (``own_cwd``).
+(Linux), so that nothing is restored; elsewhere they are the process's, and `cd` is
+refused (``own_cwd``). Its directory stack and `$?` are its own copies.
 """
 
 import contextlib
@@ -24,7 +24,14 @@ from xoxo.runtime import variables
 from xoxo.runtime.backend import Backend
 from xoxo.syntax.shell_names import is_shell_name
 
-__all__ = ["NO_OWN_CWD", "NO_OWN_CWD_HINT", "Fork", "own_cwd", "subshell"]
+__all__ = [
+    "NO_OWN_CWD",
+    "NO_OWN_CWD_HINT",
+    "OWN_DIRSTACK",
+    "Fork",
+    "own_cwd",
+    "subshell",
+]
 
 # Without `os.unshare(CLONE_FS)`, a thread has no directory of its own, so `cd` in a
 # stage's is an error. macOS seems to have a per-thread directory (the
@@ -35,6 +42,12 @@ NO_OWN_CWD_HINT = "put `( cd DIR; … )` alone, or use `git -C DIR`"
 
 _SHARED_CWD: contextvars.ContextVar[bool] = contextvars.ContextVar(
     "xoxo_shared_cwd", default=False
+)
+
+# The directory stack of the running stage's or job's thread; None: the shell's.
+# ``Backend.dirstack`` gives the caller's.
+OWN_DIRSTACK: contextvars.ContextVar[list[str] | None] = contextvars.ContextVar(
+    "xoxo_own_dirstack", default=None
 )
 
 
@@ -94,7 +107,8 @@ def subshell(backend: Backend) -> Iterator[None]:
 class Fork:
     """The subshell of a thread that runs a stage or a `&` job: what it starts from is
     taken here, on the thread that builds the pipeline, as a fork would (the context,
-    a copy of the layers and of the aliases, the directory)."""
+    a copy of the layers, of the aliases and of the directory stack, the directory,
+    `$?`)."""
 
     def __init__(self, backend: Backend) -> None:
         self._backend = backend
@@ -103,6 +117,9 @@ class Fork:
             _shell_variables(backend), backend.bound_variables
         )
         self._aliases = backend.forked_aliases()
+        self._dirstack = list(backend.dirstack)
+        last = backend.bound_last_result
+        self._enter_result = None if last is None else last.forked()
         self._cwd: str | None = None
         with contextlib.suppress(OSError):  # the directory was removed
             self._cwd = os.getcwd()
@@ -122,9 +139,8 @@ class Fork:
                     os.chdir(self._cwd)
         else:
             _SHARED_CWD.set(True)
-        dirstack = list(self._backend.dirstack)
-        try:
-            with variables.entered(self._layers), self._aliases():
-                return body()
-        finally:
-            self._backend.dirstack[:] = dirstack
+        OWN_DIRSTACK.set(self._dirstack)
+        with variables.entered(self._layers), self._aliases():
+            if self._enter_result is not None:
+                self._enter_result()
+            return body()

@@ -25,8 +25,9 @@ from xoxo.runtime.definitions import Definition
 from xoxo.runtime.types import Command
 from xoxo.runtime.variables import Variables
 
-if TYPE_CHECKING:  # runtime.jobs imports this module
+if TYPE_CHECKING:  # both import this module
     from xoxo.runtime.jobs import JobRow
+    from xoxo.runtime.last_result import LastResult
 
 
 class Proc(Protocol):
@@ -94,6 +95,15 @@ class Backend(Protocol):
         """What ``bind_variables`` was last given."""
         ...
 
+    def bind_last_result(self, last_result: "LastResult") -> None:
+        """The session's `$?`, of which each stage's or job's thread gets its own."""
+        ...
+
+    @property
+    def bound_last_result(self) -> "LastResult | None":
+        """What ``bind_last_result`` was last given."""
+        ...
+
     def override_env(
         self, values: Mapping[str, object]
     ) -> AbstractContextManager[object]:
@@ -136,7 +146,8 @@ class Backend(Protocol):
 
     @property
     def dirstack(self) -> list[str]:
-        """The directory stack, mutable (for subshells)."""
+        """The caller's directory stack, mutable (a stage's or job's thread has its own:
+        for subshells)."""
         ...
 
     def chdir(self, path: str) -> None:

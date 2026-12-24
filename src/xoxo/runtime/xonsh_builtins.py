@@ -13,13 +13,16 @@ parts go in a module with no xonsh (``runtime.jobs``, ``runtime.command_builtin`
 Reserved to the backend.
 """
 
+import contextlib
 import functools
 import inspect
 import os
 import sys
-from collections.abc import Callable, Sequence
+import threading
+from collections.abc import Callable, Iterator, Sequence
 from typing import Any
 
+import xonsh.dirstack as xonsh_dirstack
 from xonsh.built_ins import XSH
 from xonsh.procs import jobs as xonsh_jobs
 from xonsh.procs.executables import locate_executable
@@ -93,7 +96,7 @@ def resume_job(number: int, foreground: bool) -> int:
     return statuses[-1] if statuses else 0
 
 
-# --- cd --------------------------------------------------------------------------
+# --- $PWD ------------------------------------------------------------------------
 
 
 def sync_pwd() -> None:
@@ -114,13 +117,51 @@ def sync_pwd() -> None:
     env["PWD"] = cwd
 
 
+# --- the directory stack ---------------------------------------------------------
+
+# Xonsh's builtins use the module's global `DIRSTACK`, and rebind it (`dirs -c`): the
+# one of a stage's or job's thread is put there while they run.
+_DIRSTACK_LOCK = threading.RLock()
+
+
+@contextlib.contextmanager
+def own_dirstack() -> Iterator[None]:
+    """Run the body, a directory builtin of xonsh's, on the caller's stack."""
+    with _DIRSTACK_LOCK:
+        own = subshell.OWN_DIRSTACK.get()
+        if own is None:
+            yield
+            return
+        shell = xonsh_dirstack.DIRSTACK
+        xonsh_dirstack.DIRSTACK = own
+        try:
+            yield
+        finally:
+            own[:] = xonsh_dirstack.DIRSTACK  # it may have been rebound
+            xonsh_dirstack.DIRSTACK = shell
+
+
+def dirstack() -> list[str]:
+    """The caller's directory stack, to be changed in place."""
+    own = subshell.OWN_DIRSTACK.get()
+    if own is not None:
+        return own
+    with _DIRSTACK_LOCK:  # no thread's is in its place
+        return xonsh_dirstack.DIRSTACK  # type: ignore[no-any-return]
+
+
+# --- cd --------------------------------------------------------------------------
+
+
 def synced(function: Any) -> Any:
-    """``function`` (a directory alias of xonsh's) run after `sync_pwd`."""
+    """``function`` (a directory alias of xonsh's) run after `sync_pwd`, on the
+    caller's directory stack."""
 
     @functools.wraps(function)
     def run(args: list[str], *rest: Any, **kwargs: Any) -> Any:
         sync_pwd()
-        return function(args, *rest, **kwargs)
+        with own_dirstack():
+            return function(args, *rest, **kwargs)
 
     return run
 
@@ -166,7 +207,8 @@ def wrap_cd(xonsh_cd: Any) -> Any:
             ]
         except ancestor_path.AncestorError as error:
             return "", f"cd: {error}\n", 1
-        result = xonsh_cd(args, stdin)
+        with own_dirstack():
+            result = xonsh_cd(args, stdin)
         if dash and result[2] == 0:
             return f"{XSH.env['PWD']}\n", result[1], 0
         return result

@@ -777,3 +777,14 @@ def test_waitpid_takes_the_lock_of_a_popen_thread(
     popen = SimpleNamespace(pid=None, _waitpid_lock=lock)
     wrapped(SimpleNamespace(pid=None, proc=popen), hang=hang)
     assert lock.calls == calls
+
+
+def test_the_directory_builtins_read_the_modules_stack(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``own_dirstack`` puts a thread's list in the place of `DIRSTACK`."""
+    from xonsh import dirstack
+
+    monkeypatch.setattr(dirstack, "DIRSTACK", ["/elsewhere"])
+    monkeypatch.setitem(dirstack.XSH.env, "PWD", "/here")
+    assert dirstack.dirs_fn(long=True) == ("/here /elsewhere\n", None, 0)

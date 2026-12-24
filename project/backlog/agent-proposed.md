@@ -19,6 +19,7 @@ Ideas, bugs and polish found by agents, not yet planned (the former "Later" of `
 - **A callee's write of an exported variable, in a subshell** (T67). Set aside in M73, not probed: rare, and the second adds work to every read of a global under an export:
   - in a function nested in the exporter, `$X = v` compiles to `nonlocal X`, so called from a subshell it assigns the exporter's local outside (there since T58; design §3 says the subshell's copy). Since T67 the subshell then still reads its old copy, as after a Python `nonlocal` (`compiler/exports.py`, `_Exports._export`; `runtime/ops.py`, `own`).
   - after a `global X` and `X = …`, a bare `X.append(…)` reaches outside until a `$X` or a command has copied the new list: `runtime/variables.py`, `hides` could copy it at the read.
+- **`on_chdir` under the directory-stack lock** (T73.6): `cd` holds it while the handlers run, so a handler that waits for a stage or job that calls `cd`, `pushd` or `dirs` blocks for good. `runtime/xonsh_builtins.py`, `own_dirstack`.
 
 ## PO temporary excludes (agents: don't add items here)
 

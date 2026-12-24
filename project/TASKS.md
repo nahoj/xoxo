@@ -94,7 +94,7 @@ From the "Polish candidates" (T73.1–T73.9), then every "To do" of `backlog_xon
 - **Tests** (cases): the example with `.sh`; an alias defined in the file, not left either; the same file sourced outside a subshell still sets both; a failing file keeps its status and error.
 - **Done**: the cases pass. **Files**: `interpreter/builtins/source.py`, cases.
 
-### [ ] T73.6 A job has its own `$?` and directory stack
+### [x] T73.6 A job has its own `$?` and directory stack
 
 - **Concern**: `runtime/subshell.py` (`Fork`), `runtime/session.py`. With `( sleep 1; false ) &`, `true`, then `echo $?` after the job ends prints 1. `pushd /usr` typed while a job runs is lost when it ends: `Fork._run` puts the old stack back.
 - **Design**: both become the job's (or stage's) own, a copy taken at its start, in a `ContextVar` as its working directory is; the shell's is never swapped for long.

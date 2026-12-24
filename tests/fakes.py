@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Literal, TextIO
 from xoxo.runtime.aliases import FunctionAlias, TextAlias, builtin_alias
 from xoxo.runtime.definitions import Definition
 from xoxo.runtime.jobs import JobRow
+from xoxo.runtime.last_result import LastResult
 from xoxo.runtime.types import Command, Redirect
 from xoxo.runtime.variables import COUNT, Variables
 
@@ -68,6 +69,7 @@ class FakeBackend:
     ) -> None:
         self.statuses = list(statuses)
         self.bound_variables: Variables | None = None
+        self.bound_last_result: LastResult | None = None
         self.stdout = list(stdout)
         self.stderr = list(stderr)
         self.stdin_seen: list[bytes | None] = []
@@ -257,6 +259,9 @@ class FakeBackend:
     def bind_variables(self, variables: Variables) -> None:
         """Its `env` is a plain dict: the session's globals are not seen in it."""
         self.bound_variables = variables
+
+    def bind_last_result(self, last_result: LastResult) -> None:
+        self.bound_last_result = last_result
 
     @contextmanager
     def override_env(self, values: Mapping[str, object]) -> Iterator[None]:

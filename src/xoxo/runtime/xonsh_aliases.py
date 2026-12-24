@@ -64,10 +64,12 @@ MAIN_THREAD_BUILTINS = frozenset(
     }
 )  # fmt: skip
 
-# The builtins that write the table or the directory, or start commands (`help` runs
-# `man`): as a stage or with `&`, each runs in a subshell of its own, as a user's
-# function alias does there.
-_SUBSHELL_BUILTINS = frozenset({"alias", "unalias", "help", "cd", "pushd", "popd"})
+# The builtins that write the table or the directory, read the directory stack, or
+# start commands (`help` runs `man`): as a stage or with `&`, each runs in a subshell of
+# its own, as a user's function alias does there.
+_SUBSHELL_BUILTINS = frozenset(
+    {"alias", "unalias", "help", "cd", "pushd", "popd", "dirs"}
+)
 
 # The entries that the backend adds for the subshells and groups of one pipeline, for
 # the time it takes to build it: no part of a subshell's copy.

@@ -799,3 +799,59 @@ echo $MANPATH
 #> /m:/n
 #> /m:/n
 #> /x
+
+# a job's `$?` is its own: in a block, where no statement resets it
+import time
+( sleep 0.2; false ) &
+if True:
+    $ true
+    time.sleep(1.5)
+    $ echo $? $LAST_RETURN_CODE
+#> 0 0
+
+# it starts as the caller's, and `$LAST_RETURN_CODE` follows it
+import time
+if True:
+    $ ! true
+    $ ( echo $? $LAST_RETURN_CODE; sh -c 'exit 7' || echo $? $LAST_RETURN_CODE ) &
+    $ true
+    time.sleep(1.5)
+    $ echo $? $LAST_RETURN_CODE
+#> 1 1
+#> 7 7
+#> 0 0
+
+(exit 4) || ( echo $? $LAST_RETURN_CODE ) | cat
+( exit 3 ) | true; echo $?
+#> 4 4
+#> 0
+
+# `pushd` while a job runs stays, and the job's stack is the one of its start
+$AUTO_PUSHD = False
+cd /
+( sleep 0.5; pushd /dev >/dev/null; dirs ) &
+pushd /usr >/dev/null
+sleep 1.5
+dirs
+#> /dev /
+#> /usr /
+
+# the stack of a stage is its own, `dirs` alone as a stage too
+$AUTO_PUSHD = False
+cd /
+( pushd /dev >/dev/null; pushd /usr >/dev/null; dirs; dirs | cat ) | cat
+( pushd /usr >/dev/null; dirs -c; dirs ) | cat
+dirs
+#> /usr /dev /
+#> /usr /dev /
+#> /usr
+#> /
+
+# `$AUTO_PUSHD` in a stage
+$AUTO_PUSHD = False
+cd /
+$AUTO_PUSHD = True
+( cd /usr; dirs ) | cat
+dirs
+#> /usr /
+#> /
