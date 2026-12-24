@@ -492,6 +492,31 @@ printenv FROM_FILE || echo $?
 #> 1
 #> 1
 
+# `source` of a shell file stays in the subshell as `source-bash` does
+# (with a `#!`: `source-sh` loses aliases)
+printf '#!/bin/bash\nexport BV=1; alias zz=ls\n' > b.sh
+( source ./b.sh; printenv BV; command -v zz )
+printenv BV || echo unset
+command -v zz || echo no
+source ./b.sh
+printenv BV
+command -v zz
+#> 1
+#> alias zz='ls'
+#> unset
+#> no
+#> 1
+#> alias zz='ls'
+
+# a file that fails: its status, in a subshell or not
+echo 'echo out; false' > bad.sh
+( source ./bad.sh ) || echo status $?
+source ./bad.sh || echo status $?
+#> out
+#> status 1
+#> out
+#> status 1
+
 import locale
 $LC_ALL = "C"
 ( LC_ALL = "C.UTF-8"; printenv LC_ALL

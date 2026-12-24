@@ -13,6 +13,7 @@ from typing import Literal
 
 from xoxo.interpreter.execute import open_script, run_source
 from xoxo.runtime import Session
+from xoxo.runtime.aliases import FunctionAlias
 from xoxo.runtime.types import Command
 
 __all__ = ["source_file", "source_xoxo"]
@@ -138,6 +139,11 @@ def source_file(session: Session, args: Sequence[str]) -> int:
         argv = (f"source-{language}", "--show-output")
     # A name that starts with `-` would be read as an option by xonsh's commands.
     paths = [f"./{p}" if p.startswith("-") else p for p in args]
+    # Called here, not started by the backend: in a subshell, what the file sets and
+    # the aliases it defines must reach the subshell's own, as with `source-bash`.
+    alias = session.backend.alias(argv[0])
+    if isinstance(alias, FunctionAlias):
+        return alias.call([*argv[1:], *paths], False)
     statuses = session.backend.start(
         [Command((*argv, *paths))], background=False
     ).wait()

@@ -11,6 +11,7 @@ Ideas, bugs and polish found by agents, not yet planned (the former "Later" of `
 
 ## Polish candidates
 
+- **`source NAME.sh` of a file in the current directory** (found in T73.5): with no `/` and no `#!`, `sh: 2: .: b.sh: not found`, as dash's `.` searches `$PATH` only. `source_file` could give `./NAME`, as `source-xoxo` takes paths.
 - **A thread job's Python writes to descriptors** (T72.5): `os.system` or `os.write` in a function alias run with `&` follows the shell's descriptors; only `print` and its commands keep the job's. Set aside in M73: it follows from decision 206 (no descriptor table per thread).
 - **`$x` of a Python name in a p-string** (T56): `p"$x/a"` goes through Xonsh (`Backend.expand_path`, decision 152), so a global that is not exported (or a local) stays as typed. Set aside in M73: decision 152 is the PO's (asked in `../STATUS.md`). Option: a p-string expands `$NAME` and `~` as a word does; it changes `semantics.path` and `docs/config.md`.
 - **`p"~"` ignores `$HOME = …`** (found in T63): after `$HOME = "/x"`, `echo ~` prints `/x` but `p"~"` is the home that xoxo started with: p-strings go through Xonsh's `expand_path`, so Python's `expanduser` and `os.environ` (`runtime/xonsh_backend.py`, `expand_path`). `docs/config.md` says so. Set aside in M73, with the one above.

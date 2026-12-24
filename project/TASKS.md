@@ -87,7 +87,7 @@ From the "Polish candidates" (T73.1–T73.9), then every "To do" of `backlog_xon
 - **Docs**: `reference.md` (Subshells, Background), one sentence; `builtin_unix_commands.md` (`exit`, `source`) if it says otherwise; `differences_from_xonsh.toml` if a row covers it.
 - **Files**: `runtime/semantics.py`, cases, docs.
 
-### [ ] T73.5 `source FILE.sh` in a subshell stays in it
+### [x] T73.5 `source FILE.sh` in a subshell stays in it
 
 - **Concern**: `interpreter/builtins/source.py`. `( source ~/b.sh ); echo $BV`, where `b.sh` exports `BV=1`, prints 1; the reference (A subshell's variables) says nothing is left. `source_file` runs `source-bash` through `session.backend.start`, past the wrapper that keeps a subshell's writes. `source-bash b.sh` itself is right, and `.xsh` files too.
 - **Do**: when `session.backend.alias(argv[0])` is a `FunctionAlias`, call it (`alias.call([*argv[1:], *paths], False)`), as the prototype does.
