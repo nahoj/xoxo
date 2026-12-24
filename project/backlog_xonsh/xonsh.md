@@ -48,6 +48,14 @@ fixes 6 out of 11 tests that fail on main on this machine.
 - Next step: the PR.
 
 
+### bug: ^Z does nothing after a `$(…)` (T73.11)
+
+`CommandPipeline` saved the terminal's state after `PopenThread` had disabled the suspend key, and `_return_terminal` put that state back. Branch `fix/suspend-key-after-capture` (worktree `../xonsh-suspend-key`, from `upstream/main`), one commit, which saves the state before the start. Its test fails on `upstream/main`; by hand, `sleep 30` stops at ^Z after a `$(…)`. Xonsh's suite (3.14, temporary HOME) has 12 failures, the same tests as without the change.
+
+- Once a Xonsh release has it: remove `install_suspend_key` (T73.2).
+- Next step: the PR.
+
+
 ## To do
 ### feat: disown args
 
@@ -81,10 +89,6 @@ when a stage before the last is still running when the last one ends, the pipeli
 
   - Proposed fix: as bash does, close the shell's write end right after starting a stage that is a real program (plain `Popen`); the child has its copy. A function alias run in a thread writes to the fd itself, so its end stays open until the thread ends (`procs/proxies.py` closes it then). Smaller alternative: `PrevProcCloser` blocks on each previous stage and closes its pipe at once, with no sleep.
   - Next step: prototype in `../xonsh`, run it under xoxo, re-run `tools/bench_vs_shells.py A5 A6 B2 B12` and Xonsh's tests; then the PR.
-
-### bug: ^Z does nothing after a `$(…)` (found 2026-12-23)
-
-At the prompt, after `x = $(echo hi)`, ^Z no longer stops a command (`stty -a`: `susp = <undef>`). `PopenThread.__init__` (`procs/posix.py`) disables the suspend key, `CommandPipeline` then saves the terminal's state (`_save_term_state`), and `_return_terminal` puts the disabled state back after the thread has restored the key. Fix: save the state before the process starts (T73.11).
 
 ### bug: `source-sh` loses aliases (found 2026-12-24)
 

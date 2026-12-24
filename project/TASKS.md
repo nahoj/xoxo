@@ -139,7 +139,7 @@ From the "Polish candidates" (T73.1–T73.9), then every "To do" of `backlog_xon
 - **Do**: in `test_trace_in_script`, `env = os.environ.copy()`, as the next test does; the same in any other place of the file that writes to `os.environ` itself.
 - **Done**: after the file's tests, `XONSH_SHOW_TRACEBACK` is not in `os.environ` (checked by hand); the file passes.
 
-### [ ] T73.11 Xonsh: the suspend key works again after `$(…)`
+### [x] T73.11 Xonsh: the suspend key works again after `$(…)`
 
 - **Branch** `fix/suspend-key-after-capture`, worktree `../xonsh-suspend-key`. **Item**: "bug: ^Z does nothing after a `$(…)`".
 - **Do**: in `CommandPipeline.__init__` (`procs/pipelines.py`), call `_save_term_state()` before `spec.run(…)`, for the first stage that is a real program, not after (`xonsh.patch`).
