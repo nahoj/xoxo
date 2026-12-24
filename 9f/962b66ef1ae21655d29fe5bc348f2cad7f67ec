@@ -1,0 +1,23 @@
+project/backlog_xonsh/xonsh.md
+  s_e83bf0a40748ad::t_54d89dab0a9dbc 5-10,44
+pyproject.toml
+  s_e83bf0a40748ad::t_f0f9f99367544e 13
+uv.lock
+  s_e83bf0a40748ad::t_af519953a10fba 722,766
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9f962b66ef1ae21655d29fe5bc348f2cad7f67ec",
+  "prompts": {},
+  "sessions": {
+    "s_e83bf0a40748ad": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "65ca9981-eb21-4d1a-8b63-0051abae3439",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
