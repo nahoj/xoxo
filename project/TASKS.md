@@ -160,7 +160,7 @@ From the "Polish candidates" (T73.1–T73.9), then every "To do" of `backlog_xon
 - **Tests**: `tests/test_environ_llm.py`, parametrized: string and list forms, both spellings, the reference first, last and alone, `"$PATH/x"` and `$OTHER` unchanged, stored entries (`~/bin`) not expanded, in a `swap`.
 - **Done**: in plain Xonsh `$PATH = "$PATH:/x"` then `echo hi` works; the xoxo removal note is the item's.
 
-### [ ] T73.14 Xonsh: the variable-pattern lookup does not scan the environment
+### [x] T73.14 Xonsh: the variable-pattern lookup does not scan the environment
 
 - **Branch** `perf/env-var-patterns`, worktree `../xonsh-env-var-patterns`. **Item**: "perf: `Env`'s variable-pattern lookup…".
 - **Do**: the item's option (a): `Env` knows the names of its pattern variables, kept up to date wherever `_vars` (`register`, `deregister`) and `_d` change, and `_find_var_pattern` and `_find_var_pattern_name` look only at those. `_d` changes in several places, the thread-local layer included (`swap`, `set_local_overrides`): put the bookkeeping in `InternalEnvironDict`, not at the callers. A name may stay in the set after its value is no longer a pattern: the lookup checks the value. The order of the answers does not change (user values first, then the defaults not overridden; insertion order).

@@ -71,17 +71,18 @@ An entry `$PATH` was stored as text and expanded to itself at each read. Branch 
 - Next step: the PR.
 
 
+### perf: `Env`'s variable-pattern lookup scans every variable (T73.14)
+
+Since `VarPattern` (#6223, 0.23.0), each typed read, write or detype of a variable outside the defaults scanned every value and default. Branch `perf/env-var-patterns` (worktree `../xonsh-env-var-patterns`, from `upstream/main`), one commit, where `Env` keeps the names of its pattern variables. `Env()` with 100 variables, before → after: `Env()` 11.3 → 0.8 ms, one write 164 → 7 µs, `detype()` 5.7 → 0.2 ms. Xonsh's suite (3.14, temporary HOME) fails 11 tests: the 8 of `upstream/main`, and 3 of `test_pip_completer.py` that fail in that worktree without the change too.
+
+- Once a Xonsh release has it: remove the pattern part of `runtime/xonsh_env.py` and its compat rows.
+- Next step: the PR.
+
+
 ## To do
 ### feat: disown args
 
 Accept the same % args as bg/fg: `disown %N`, `%+`, `%-`, `%%`.
-
-### perf: `Env`'s variable-pattern lookup scans every variable (T25.2, decision 151)
-
-A performance regression since `VarPattern` (#6223, `c100c593`, in 0.23.0 and later). Its answers are right. `Env._find_var_pattern` scans every value of `_d` and every default (159) for each typed read, write or detype of a variable outside the defaults, several times per write, and `Env()` scans once per inherited variable. Measured under xoxo before its patch: `Env()` 15 ms, one write 385 µs; patched, 1.3 ms and 9 µs. `_find_var_pattern_name` scans the same way, but only for the error message when a write fails to convert: fix it in the same change, for consistency.
-
-- Fix: `Env` keeps the names of its pattern variables up to date where `_vars` and `_d` change, and scans only those (option (a)). xoxo patches it another way (option (b)): a cached list of the defaults that are a pattern, and `_d` scanned only once a `VarPattern` was stored in it.
-- Once a Xonsh release has it: remove the pattern part of `runtime/xonsh_env.py` and its compat rows.
 
 ### bug: `Env._detyped` ignores per-thread values (found 2026-12-20, reproduced 2026-12-24)
 
