@@ -43,6 +43,21 @@ The branches of T73.10 to T73.18 are stacked in that order in `xoxo_patches_roll
 
 xoxo depends on a tag of that branch (decision 212) and no longer works around what it fixes. When the branch changes: a new tag `xoxo-DATE` (`xoxo-DATE-2` for a second one that day), pushed, then the tag in `pyproject.toml` and `uv lock`.
 
+#### What each fix is worth to xoxo
+
+xoxo on a Xonsh without a fix (its runtime tests, on `main` plus only the three fixes of the first group, 2026-12-24):
+
+- Worse than for Xonsh, because xoxo's code calls what the fix adds:
+  - variable patterns (T73.14): xoxo does not start.
+  - `swap` (PR 6706): xoxo does not start (`Var.apply_to_process`). Without that call, an `LC_…` variable set in a subshell, which is a thread, would change the whole shell's locale.
+  - `source-sh` (T73.18): every `source-bash`, `source-zsh`, etc. that brings aliases fails.
+- Bad for both:
+  - the shell's end of a pipe (T73.12): 50 to 110 ms more per short pipeline, and `a | b &` in a script stays `Running`. A pipeline also hung once in the tests, not traced.
+  - `$PATH = "$PATH:/x"` (T73.13): `RecursionError` at every command after it.
+  - the suspend key (T73.11): with atuin, whose handler runs a `$(…)` of Xonsh, ^Z never works.
+  - function aliases in a pipeline (PR 6703): output lost now and then.
+- Little or nothing for xoxo: the others.
+
 ### fix+perf: `source` through the script cache (2026-12-19)
 
 `source FILE` parses the file at every run, while the rc files and `.xsh` imports and xontribs use `$XONSH_CACHE_SCRIPTS` (xonsh PR #6167, 0.23.0, which closed issue #5276 "Cache xonshrc and imports"; no issue or PR covers `source`). Xonsh's parser is slow: with the PO's rc, the two `source-xonsh` files cost about 140 ms of a 750 ms terminal start; cached, 6 ms. Branch `perf/source-script-cache` (worktree `../xonsh-source-cache`, from `upstream/main`), two commits, with tests in `tests/aliases/test_source_llm.py`:
