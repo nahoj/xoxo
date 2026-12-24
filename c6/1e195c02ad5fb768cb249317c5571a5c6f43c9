@@ -1,0 +1,27 @@
+project/STATUS.md
+  s_20752ade8751df::t_745d2edbffe5e6 3,5
+project/TASKS.md
+  s_20752ade8751df::t_fd72f56e459306 115
+project/backlog/agent-proposed.md
+  s_20752ade8751df::t_7496e16606438f 9
+src/xoxo/compiler/__init__.py
+  s_20752ade8751df::t_35e80bbdb2016e 27,145,186-187,193-194,198-200,202-210,215-229
+tests/compiler/test_nesting_limit.py
+  s_20752ade8751df::t_59d103c7c383ef 1,5,35-62,64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c61e195c02ad5fb768cb249317c5571a5c6f43c9",
+  "prompts": {},
+  "sessions": {
+    "s_20752ade8751df": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "baf62877-9ad2-47af-b082-0a839210f1b8",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
