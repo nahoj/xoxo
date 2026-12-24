@@ -1,0 +1,19 @@
+project/backlog_xonsh/xonsh.md
+  s_6c96b1acae76ce::t_adecf3bf3751eb 24-27,45,63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "90302ed0f3f5efb2c55039b67aaac7258dca76aa",
+  "prompts": {},
+  "sessions": {
+    "s_6c96b1acae76ce": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8fef7e9e-949e-49f2-8b1f-cf50dd2255c1",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
