@@ -796,6 +796,8 @@ class _Parser:
         bang = first if first is not None and first.kind is Tok.BANG else None
         if bang is not None:
             self.i += 1
+        if start.kind in _LIST_OPS and self._at_export():
+            return self._export_operand(bang)
         elements = [self._element(bang or start)]
         joins: list[Literal["|", "|&"]] = []
         while (token := self._peek()) is not None:
@@ -821,6 +823,85 @@ class _Parser:
         begin = elements[0].span.start if bang is None else bang.start
         span = Span(begin, elements[-1].span.end)
         return UPipeline(span, bang is not None, tuple(elements), tuple(joins))
+
+    def _at_export(self) -> bool:
+        """Whether the word at the current token is a plain `export`."""
+        token = self._peek()
+        if token is None or token.kind is not Tok.W_TEXT:
+            return False
+        following = self.tokens[self.i + 1] if self.i + 1 < len(self.tokens) else None
+        return self._text(token) == "export" and (
+            following is None
+            or following.kind not in _WORD_START
+            or following.space_before
+        )
+
+    def _export_operand(self, bang: Token | None) -> UPipeline:
+        """`export NAME NAME=word …` as an operand of `&&` or `||`: its words, read as
+        a command's, are the `Exports` that is the whole pipeline."""
+        if bang is not None:
+            raise self._fail(bang, "`!` before `export`: not implemented yet")
+        start = self._next()
+        items: list[ExportItem] = []
+        while (token := self._peek()) is not None and token.kind in _WORD_START:
+            word = self._word(braces=False)
+            items.append(self._export_word(token, word, items))
+        if token is not None:
+            if token.kind is Tok.REDIR:
+                message = "a redirection of `export`: not implemented yet"
+                raise self._fail(token, message)
+            if (
+                token.kind in _JOINS
+                or token.kind in _VALUE_PIPES
+                or token.kind is Tok.AMP
+            ):
+                message = f"`{self._text(token)}` after `export`: not implemented yet"
+                raise self._fail(token, message)
+            if token.kind not in _U_ENDS:
+                raise self._not_implemented(token)
+        if not items:
+            raise self._fail(start, "`export` alone: not implemented yet")
+        span = Span(start.start, items[-1].span.end)
+        exports = Exports(span, "export", tuple(items))
+        return UPipeline(span, False, (exports,), ())
+
+    def _export_word(
+        self, token: Token, word: Word, before: list[ExportItem]
+    ) -> ExportItem:
+        """The item that ``word``, which starts at ``token``, is, split at the first
+        `=` of its leading unquoted text."""
+        first = word.parts[0]
+        if isinstance(first, Lit) and not first.quoted:
+            name, sign, rest = first.text.partition("=")
+            if name.isidentifier() and (sign or len(word.parts) == 1):
+                self._exported_name(token, name)
+                if not sign:
+                    return ExportItem(word.span, name, None)
+                start = first.span.start + len(name) + 1
+                parts = word.parts[1:]
+                if rest:
+                    lit = Lit(Span(start, first.span.end), rest, False, False)
+                    parts = (lit, *parts)
+                end = word.span.end if parts else start
+                value = Word(Span(start, end), parts)
+                self._no_qualifiers(value, "the value of `NAME=value` is not globbed")
+                return ExportItem(word.span, name, value)
+        text = self.src.text[word.span.start : word.span.end]
+        if text == "-n":
+            message = "`export -n` is not in the language"
+            raise self._fail_span(word.span, message, "`del $X`")
+        if text.startswith("-"):
+            message = "`export` options: not implemented yet"
+            raise self._fail_span(word.span, message)
+        hint = None
+        if text == "=" and before and before[-1].value is None:
+            following = self._peek()
+            value_text = ""
+            if following is not None and following.kind in _WORD_START:
+                span = self._word(braces=False).span
+                value_text = self.src.text[span.start : span.end]
+            hint = f"`export {before[-1].name}={value_text}`"
+        raise self._fail_span(word.span, "`export` takes `X` or `X=word` here", hint)
 
     def _element(self, previous: Token) -> UCommand | Compound | UTest | Assigns:
         """A subshell, a group or a `[[ … ]]` where one starts, else a command."""
@@ -1377,7 +1458,7 @@ def _reads_stdin(pipeline: UPipeline) -> Redir | None:
     """The stdin redirection of the first command of a pipeline, or of its subshell
     or group."""
     first = pipeline.elements[0]
-    if isinstance(first, Assigns):
+    if isinstance(first, Assigns | Exports):
         return None
     return next((r for r in first.redirects if r.fd == 0), None)
 

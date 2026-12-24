@@ -23,6 +23,7 @@ from xoxo.syntax.diagnostics import Diagnostic
 from xoxo.syntax.nodes import (
     Assigns,
     Compound,
+    Exports,
     Hole,
     Module,
     PySubst,
@@ -93,7 +94,9 @@ def build_alias(src: SourceFile) -> AliasCode:
     return AliasCode(kind, takes_args, code, opened)
 
 
-def _last_element(ulist: UList) -> UCommand | Compound | UTest | Assigns | None:
+def _last_element(
+    ulist: UList,
+) -> UCommand | Compound | UTest | Assigns | Exports | None:
     """The last command, subshell or group of the list's last operand: where the
     words of the alias's user go. None for an operand that does not end in one."""
     for piece in reversed(ulist.operands[-1].pieces):

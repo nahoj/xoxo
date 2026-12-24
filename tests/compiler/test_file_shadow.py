@@ -82,6 +82,11 @@ ROWS = [
         '__xh0__((__xh1__), (x := "", y := ""))',
         call("__xh0__", RESULT) + bare("__xh1__", RESULT),
     ),
+    (
+        "a && export X=1 Y",
+        '__xh0__((__xh1__), (X := "", Y))',
+        call("__xh0__", RESULT) + bare("__xh1__", RESULT),
+    ),
     ("$X = 'a'", "__xh0__ = 'a'", bare("__xh0__", "str")),
     # `export X = v` is `X = v`, so that the name is typed (T59)
     ("export x = 1; local -x y = 2", "x = 1; y = 2", ""),

@@ -120,7 +120,7 @@ From the "Polish candidates" (T73.1–T73.9), then every "To do" of `backlog_xon
 - **Tests**: `tests/compiler/test_nesting_limit.py`: `test_a_deep_expression_does_not_blame_its_brackets` expects the new error, for the three kinds, and that the span is on the long line of a text of three lines.
 - **Done**: `xoxo -c` of such a text prints one error of a few lines, status 1. **Files**: `compiler/__init__.py`, the test.
 
-### [ ] T73.9 `export` after `&&` and `||`
+### [x] T73.9 `export` after `&&` and `||`
 
 - **Concern**: `syntax/parser.py`, `compiler/lower_u.py`, `compiler/exports.py`. `[[ -n $x ]] || export X=1`, as bash scripts write it, runs a command `export`, which is not found.
 - **Design**: as an operand after `&&` or `||`, `export` followed by `NAME` and `NAME=word` items assigns and exports as the statement does, and is a success, like `NAME=word` alone (T66).

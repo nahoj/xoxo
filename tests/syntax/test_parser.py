@@ -56,9 +56,55 @@ PARSE_TABLE = [
     ("a && x= || b",
      "(module (ulist (or (and (pipe (cmd a)) (pipe (assigns (set x (word)))))"
      " (pipe (cmd b)))))"),
+    # `export` after `&&` or `||` assigns as the statement does
+    ("a || export X=1 Y",
+     "(module (ulist (or (pipe (cmd a)) (pipe (export (set X 1) Y)))))"),
+    ('a && export A="x y"$B C= && b',
+     '(module (ulist (and (and (pipe (cmd a)) (pipe (export (set A (word "x y" $B))'
+     " (set C (word))))) (pipe (cmd b)))))"),
+    ("a &&\n export X=1",
+     "(module (ulist (and (pipe (cmd a)) (pipe (export (set X 1))))))"),
+    # not `export`: not after `&&` or `||`, or not the plain word
+    ("a | export X", "(module (ulist (pipe (cmd a) (cmd export X))))"),
     ("a # x\n# y\nb", f'(module {ls("a")} " # x\\n# y\\n" {ls("b")})'),
     ("  \n\t\nls | wc", '(module "  \\n\\t\\n" (ulist (pipe (cmd ls) (cmd wc))))'),
 ]  # fmt: skip
+
+
+EXPORT_OPERAND_ERRORS = [
+    ("f && export", "`export` alone: not implemented yet", None),
+    ("f && export -p", "`export` options: not implemented yet", None),
+    ("f && export -n X", "`export -n` is not in the language", "`del $X`"),
+    ("f && export X = v", "`export` takes `X` or `X=word` here", "`export X=v`"),
+    ('f && export "X"=1', "`export` takes `X` or `X=word` here", None),
+    ("f && export X+=1", "`export` takes `X` or `X=word` here", None),
+    ("f && export X | cat", "`|` after `export`: not implemented yet", None),
+    ("f && export X=1 |& cat", "`|&` after `export`: not implemented yet", None),
+    ("f && export X |> len", "`|>` after `export`: not implemented yet", None),
+    ("f && export X &", "`&` after `export`: not implemented yet", None),
+    ("f && ! export X", "`!` before `export`: not implemented yet", None),
+    ("f && export X > o", "a redirection of `export`: not implemented yet", None),
+    (
+        "f && export for=1",
+        "`for` is a Python keyword: it cannot be assigned",
+        "`$for = …` sets the environment variable",
+    ),
+    (
+        "f && export X=*(.)",
+        "the value of `NAME=value` is not globbed",
+        "quote the parentheses",
+    ),
+]
+
+
+@pytest.mark.parametrize(("text", "message", "hint"), EXPORT_OPERAND_ERRORS)
+def test_export_operand_errors(text: str, message: str, hint: str | None) -> None:
+    with pytest.raises(XoxoSyntaxError) as info:
+        parse(SourceFile("t", text))
+    assert (info.value.diagnostic.message, info.value.diagnostic.hint) == (
+        message,
+        hint,
+    )
 
 
 @pytest.mark.parametrize(("text", "expected"), PARSE_TABLE)

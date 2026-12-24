@@ -1152,3 +1152,85 @@ def f():
     local -x x
     yield
 #? 1
+
+# `export` after `&&` and `||` is the statement's: at the top level, several items
+false || export A=1 B="a b" C=
+printenv A B C
+x = "g"
+true && export x && printenv x
+true && export x=$x$x && echo $x
+false && export x=no
+printenv x
+false || export y=1; echo $?
+#> 1
+#> a b
+#>
+#> g
+#> gg
+#> gg
+#> 0
+
+# in a function: a local of its own, and one of a function around
+def f():
+    x = "loc"
+    $ true && export x
+    $ printenv x
+    $ false || export x=$x$x z=1
+    $ printenv x z
+    def g():
+        $ true && export x=in
+        $ printenv x
+    g()
+    print(x)
+f()
+printenv x || echo none
+#> loc
+#> locloc
+#> 1
+#> in
+#> in
+#> none
+
+# in a subshell, nothing is left outside; `$(…)` and `<(…)` too
+x = "1"
+( true && export x y=2 && printenv x y )
+y = $(true && export y=3 && printenv y)
+print(y)
+def f():
+    z = "a"
+    $ ( true && export z=b && printenv z )
+    $ cat <(true && export z && printenv z)
+    $ printenv z || echo $z
+f()
+printenv x || echo none
+#> 1
+#> 2
+#> 3
+#> b
+#> a
+#> a
+#> none
+
+false || export X=1
+#=
+O.run([O.cmd(['false'])]) or O.check(O.assigned(O.env.__setitem__('X', '1')))
+
+false || export X
+#=
+O.run([O.cmd(['false'])]) or O.check(O.assigned(O.env['X']))
+
+def f():
+    true && export NOPE
+#? 1
+
+true && export NOPE
+#? 1
+
+def f():
+    $ true && export x=1
+    x = 2
+    yield
+#? 1
+
+alias a='true && export x=1'
+#? 1

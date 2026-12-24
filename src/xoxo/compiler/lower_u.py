@@ -12,7 +12,8 @@ A word without expansion is a constant; any other is a call of ``__xoxo__.word``
 parts, which gives a list of words.
 
 `NAME=word` with no command (``Assigns``) is Python's `NAME = …`; as an operand, a
-`:=` in a call of ``__xoxo__.assigned``.
+`:=` in a call of ``__xoxo__.assigned``. `export` as an operand (``Exports``) is that
+call too, of marked items that ``compiler.exports`` rewrites.
 
 A subshell, a group or a form runs the thunks of its body: a lambda per list; for a
 body with Python statements, an assignment or a `:=`, one lambda that holds
@@ -203,6 +204,29 @@ class ULowering:
             values.append(self.at(value, item.span))
         return self.at(call(abi.ASSIGNED, values, []), node.span)
 
+    def _exported(self, node: Exports) -> ast.Call:
+        """`export A=1 B` as an operand of `&&` and `||`: `O.assigned(…)` of a marked
+        item each, a write of the environment or a read of `$B`, which
+        ``compiler.exports`` changes where the name is a local."""
+        self._refuse_in_alias(node.span)
+        values: list[ast.expr] = []
+        for item in node.items:
+            marker: ast.expr
+            if item.value is None:
+                marker = self.env_item(item.name, ast.Load(), item.span)
+            else:
+                ops = self.at(ast.Name(abi.OPS, ast.Load()), item.span)
+                env = self.at(ast.Attribute(ops, abi.ENV, ast.Load()), item.span)
+                setter = self.at(
+                    ast.Attribute(env, "__setitem__", ast.Load()), item.span
+                )
+                name = self.at(ast.Constant(item.name), item.span)
+                args = [name, self._value_text(item)]
+                marker = self.at(ast.Call(setter, args, []), item.span)
+            marker.xoxo_export = "operand"  # type: ignore[attr-defined]
+            values.append(marker)
+        return self.at(call(abi.ASSIGNED, values, []), node.span)
+
     def _refuse_in_alias(self, span: Span) -> None:
         if self._alias:
             diagnostic = Diagnostic(span, "an alias is commands, not Python")
@@ -331,6 +355,7 @@ class ULowering:
             binds = (
                 binds
                 or has_walrus(expression)
+                or _holds_export(expression)  # which may bind, or copy, a local
                 or (scope == "subshell" and _holds_block(expression))
             )
         if binds and not self._alias:  # in an alias, `check_function_side` says no
@@ -474,6 +499,8 @@ class ULowering:
     ) -> ast.Call:
         if isinstance(node := pipeline.elements[0], Assigns):
             return self._assigned(node)
+        if isinstance(node, Exports):
+            return self._exported(node)
         if isinstance(node, Compound) and not pipeline.joins:
             return self._compound(
                 node, checked=checked, capture=capture, stdin=stdin, bang=pipeline.bang
@@ -541,7 +568,10 @@ class ULowering:
         return call(abi.BLOCK, thunks, [])
 
     def _cmd(
-        self, command: UCommand | Compound | UTest | Assigns, *, checked: bool
+        self,
+        command: UCommand | Compound | UTest | Assigns | Exports,
+        *,
+        checked: bool,
     ) -> ast.Call:
         if isinstance(command, UTest):
             return self._test(command)
@@ -762,6 +792,11 @@ def _holds_block(expression: ast.expr) -> bool:
     """Whether a group or form in ``expression``, not in a subshell of its own, holds
     statements: their names are those of the body around."""
     return any(getattr(n, "xoxo_scope", None) == "block" for n in ast.walk(expression))
+
+
+def _holds_export(expression: ast.expr) -> bool:
+    """Whether ``expression`` has an `export` operand."""
+    return any(hasattr(node, "xoxo_export") for node in ast.walk(expression))
 
 
 def _bang(operand: PRegion) -> bool:

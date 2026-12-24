@@ -11,6 +11,7 @@ Ideas, bugs and polish found by agents, not yet planned (the former "Later" of `
 
 ## Polish candidates
 
+- **`export` as an operand** (T73.9): it is highlighted as a command and `X=word` after it as a plain word (`syntax/highlight.py`), and completion does not know `X` before the line runs (`syntax/bound_names.py`). Set aside: the task kept the scanner's tokens.
 - **`source NAME.sh` of a file in the current directory** (found in T73.5): with no `/` and no `#!`, `sh: 2: .: b.sh: not found`, as dash's `.` searches `$PATH` only. `source_file` could give `./NAME`, as `source-xoxo` takes paths.
 - **A thread job's Python writes to descriptors** (T72.5): `os.system` or `os.write` in a function alias run with `&` follows the shell's descriptors; only `print` and its commands keep the job's. Set aside in M73: it follows from decision 206 (no descriptor table per thread).
 - **`$x` of a Python name in a p-string** (T56): `p"$x/a"` goes through Xonsh (`Backend.expand_path`, decision 152), so a global that is not exported (or a local) stays as typed. Set aside in M73: decision 152 is the PO's (asked in `../STATUS.md`). Option: a p-string expands `$NAME` and `~` as a word does; it changes `semantics.path` and `docs/config.md`.

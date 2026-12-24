@@ -129,6 +129,19 @@ EXPORTS = [
         "        if False:\n            x = None\n        y = '2'\n"
         "        O.export('y', lambda: y)",
     ),
+    # after `&&` or `||` (T73.9): expressions, `:=` for a local
+    (
+        "true && export X=1 y",
+        "O.run([O.cmd(['true'])]) and O.check(O.assigned("
+        "O.env.__setitem__('X', '1'), O.export_name('y')))",
+    ),
+    (
+        "def f():\n    x = 1\n    $ true && export x=2 x Y=3",
+        "def f():\n    with O.exports():\n        x = 1\n"
+        "        O.run([O.cmd(['true'])]) and O.check(O.assigned("
+        "(x := '2'), O.export('x', lambda: x), x, O.export('x', lambda: x), "
+        "O.env.__setitem__('Y', '3')))",
+    ),
 ]
 
 

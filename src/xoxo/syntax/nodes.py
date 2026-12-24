@@ -154,7 +154,7 @@ class UPipeline:
 
     span: Span
     bang: bool
-    elements: tuple[UCommand | Compound | UTest | Assigns, ...]
+    elements: tuple[UCommand | Compound | UTest | Assigns | Exports, ...]
     joins: tuple[Literal["|", "|&"], ...]
 
 
@@ -406,7 +406,8 @@ class ExportItem:
 
 @dataclass(frozen=True, slots=True)
 class Exports:
-    """`export …` or `local -x …` in Unix text: a whole statement."""
+    """`export …` or `local -x …` in Unix text: a whole statement, or, for `export`,
+    the only element of a pipeline that is an operand of `&&` or `||`."""
 
     span: Span
     how: Literal["export", "local"]

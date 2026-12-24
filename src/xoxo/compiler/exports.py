@@ -7,6 +7,9 @@ statements is part of the function around it. A subshell's body is not: there, t
 write of a name from outside it stays one of the environment, and what the body exports
 of its own goes to the subshell's layer, which the body needs no ``Ops.exports()`` for.
 
+After `&&` or `||`, `export` is an argument of ``Ops.assigned``: each item is rewritten
+there as the statement would be, as expressions, with `(X := v)` for the assignment.
+
 `export X` exports the local or the closure that `X` is; else it is
 ``Ops.export_name('X')``, which flags the global. `local -x X` makes `X` a local of the
 function and exports it, assigned or not.
@@ -94,20 +97,49 @@ class _Exports(ast.NodeTransformer):
         if how is None:
             return node
         assert isinstance(marker, ast.Subscript)
-        assert isinstance(marker.slice, ast.Constant)
-        name = marker.slice.value
-        assert isinstance(name, str)
+        name = _marked(marker)
         if how == "local":
             if not self._declare(marker, name):  # the environment's: exported
                 return ast.copy_location(ast.Pass(), node)
-            return self._export_call(marker, name)
+            return ast.copy_location(ast.Expr(self._export_call(marker, name)), node)
+        return [
+            ast.copy_location(ast.Expr(value), node)
+            for value in self._named(marker, name)
+        ]
+
+    def visit_Call(self, node: ast.Call) -> ast.Call:
+        """The items of an `export` after `&&` or `||`."""
+        self.generic_visit(node)
+        if not any(hasattr(item, "xoxo_export") for item in node.args):
+            return node
+        values: list[ast.expr] = []
+        for item in node.args:
+            match item:
+                case ast.Subscript():
+                    values += self._named(item, _marked(item))
+                case ast.Call(args=[ast.Constant(str() as name), value]):
+                    values += self._valued(item, name, value)
+        node.args = values
+        return node
+
+    def _valued(self, item: ast.Call, name: str, value: ast.expr) -> list[ast.expr]:
+        """``item``, the write of `$NAME` that an `export NAME=word` operand is, or
+        the assignment and the export of the local ``name``."""
+        if not self._export(item, name):
+            return [item]
+        target = ast.copy_location(ast.Name(name, ast.Store()), item)
+        assign = ast.copy_location(ast.NamedExpr(target, value), item)
+        assign.xoxo_assign = True  # type: ignore[attr-defined]  # `variables`
+        return [assign, self._export_call(item, name)]
+
+    def _named(self, marker: ast.Subscript, name: str) -> list[ast.expr]:
+        """What `export NAME`, with no value, evaluates."""
         scope = self._scopes.scope_of(marker)
         if self._scopes.kind(scope, name) == "global" or in_environment(
             self._scopes, marker, name
         ):
             args: list[ast.expr] = [ast.copy_location(ast.Constant(name), marker)]
-            flag = ast.copy_location(call(abi.EXPORT_NAME, args, []), marker)
-            return ast.copy_location(ast.Expr(flag), node)
+            return [ast.copy_location(call(abi.EXPORT_NAME, args, []), marker)]
         binder = self._scopes.binder(scope, name)
         if binder.kind == "class":
             raise self._error(
@@ -119,11 +151,10 @@ class _Exports(ast.NodeTransformer):
             args = [ast.copy_location(ast.Constant(name), marker), value]
             copy = ast.copy_location(call(abi.EXPORT_NAME, args, []), marker)
             copy.xoxo_copy = name  # type: ignore[attr-defined]
-            return ast.copy_location(ast.Expr(copy), node)
+            return [copy]
         self._layer(scope, binder, marker, name)
         # read first: one with no value raises Python's `UnboundLocalError`
-        check = ast.copy_location(ast.Expr(read), node)
-        return [check, self._export_call(marker, name)]
+        return [read, self._export_call(marker, name)]
 
     def visit_Assign(self, node: ast.Assign) -> list[ast.stmt]:
         self.generic_visit(node)
@@ -177,17 +208,17 @@ class _Exports(ast.NodeTransformer):
             case _ if (name := _written(target)) is not None:
                 check = self._declare if isinstance(target, ast.Name) else self._export
                 if check(target, name):
-                    found.append(self._export_call(target, name))
+                    export = ast.Expr(self._export_call(target, name))
+                    found.append(ast.copy_location(export, target))
                     return ast.copy_location(ast.Name(name, ast.Store()), target)
         return target
 
-    def _export_call(self, node: ast.expr, name: str) -> ast.stmt:
+    def _export_call(self, node: ast.expr, name: str) -> ast.expr:
         """``Ops.export('NAME', lambda: NAME)``, at ``node``."""
         lambda_ = ast.Lambda(_no_arguments(), ast.Name(name, ast.Load()))
         lambda_.xoxo_cell = True  # type: ignore[attr-defined]  # not a read
         arguments: list[ast.expr] = [ast.Constant(name), lambda_]
-        export = ast.Expr(call(abi.EXPORT, arguments, []))
-        return ast.copy_location(export, node)
+        return ast.copy_location(call(abi.EXPORT, arguments, []), node)
 
     def _export(self, node: ast.expr, name: str) -> bool:
         """Whether ``node``, a `$NAME` that is assigned, exports a local; notes what
@@ -287,6 +318,13 @@ class _Exports(ast.NodeTransformer):
 
 def _no_arguments() -> ast.arguments:
     return ast.arguments([], [], None, [], [], None, [])
+
+
+def _marked(marker: ast.Subscript) -> str:
+    """The NAME of the marked read of `$NAME`."""
+    assert isinstance(marker.slice, ast.Constant)
+    assert isinstance(marker.slice.value, str)
+    return marker.slice.value
 
 
 def _function_of(scope: Scope) -> Scope | None:

@@ -812,7 +812,8 @@ def f():
 - `export X` exports what `X` names: a local (of this function or of one around it); a global, which commands receive from then on; or a name that only the environment has, which needs nothing. No such name is a `NameError`, a local that has no value yet included.
 - `local -x X` makes `X` a local of the function (or of the subshell's body) and exports it, assigned or not: commands see each value that it is given later; until then they have no `X`.
 - `local -x` at the top level, in a class body or for a name declared `global` or `nonlocal` is a compile error.
-- Each is a whole statement: `&&`, `||`, `|`, `&` or a redirection after it is not implemented, and after one of these `export` is a command name. `$ export` always is. In an alias they are refused.
+- Each can be a whole statement. `export` in its `X` and `X=word` forms can also be an operand of `&&` and `||`, as in `[[ -n $x ]] || export X=1`: it does what the statement does, and is true. `export X = v` and `local -x` cannot.
+- With `export` or `local -x`, `|`, `&`, `!` and redirections are not implemented. After `|`, and as `$ export`, `export` is a command name. In an alias they are refused.
 - Not in the language: `export -n X` (write `del $X`), the other options, `export` alone, and `local` without `-x`: an assignment already makes a local.
 
 #### `NAME=word` alone

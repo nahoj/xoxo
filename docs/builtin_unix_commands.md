@@ -293,7 +293,7 @@ See [Differences From Bash and Zsh](language/differences_from_bash_and_zsh.md) f
 - `compgen`, `complete`, `compopt` - For completion in xoxo, see [interactive.md](interactive.md).
 - `declare`, `typeset` - Hint: write a variable as `a = 1`; `$NAME = …` for the environment.
 - `eval`
-- `export`, `local` - Not commands: `export X` and `local -x X` are statements ([reference](language/reference.md#export-and-local--x)); in an `&&` list or a pipeline they are not found.
+- `export`, `local` - Not commands: `export X` and `local -x X` are statements ([reference](language/reference.md#export-and-local--x)), and `export X=word` an operand of `&&` and `||`; in a pipeline they are not found.
 - `fc` - The history is prompt_toolkit's, or atuin's: see [interactive.md](interactive.md).
 - `function` - Hint: `def name(): $ cmd`.
 - `getopts` - In a script, `sys.argv` and `argparse`.

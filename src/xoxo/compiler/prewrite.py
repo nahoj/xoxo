@@ -176,13 +176,16 @@ class _Writer:
                     self.parts.append(name)
                     return
                 case Exports() as exports:
-                    self._exports(exports, lines=lines)
+                    self._exports(exports, " = ", "; ", lines=lines)
                     return
                 case UList() as ulist if (found := lone_assigns(ulist)) is not None:
                     self._assigns(found, " = ", "; ", lines=lines)
                     return
                 case UPipeline(elements=(Assigns() as found,)):
                     self._assigns(found, " := ", ", ", lines=lines)
+                    return
+                case UPipeline(elements=(Exports() as exports,)):
+                    self._exports(exports, " := ", ", ", lines=lines)
                     return
         name = PLACEHOLDER.format(next(self.names))
         self.holes[name] = hole
@@ -232,13 +235,13 @@ class _Writer:
                 _emit(self.posmap, self.parts, '""', value)
             end = item.span.end
 
-    def _exports(self, node: Exports, *, lines: bool) -> None:
+    def _exports(self, node: Exports, sign: str, joint: str, *, lines: bool) -> None:
         """`export …` and `local -x …` as Python that binds or reads the names:
-        `X = ""`, or `X` alone."""
+        `X = ""`, or `X` alone; ``sign`` and ``joint`` as for ``_assigns``."""
         end = node.span.start
         for index, item in enumerate(node.items):
             if index:
-                _emit(self.posmap, self.parts, "; ", Span(end, item.span.start))
+                _emit(self.posmap, self.parts, joint, Span(end, item.span.start))
             if item.value is None:
                 self.posmap.copy(item.span.start, item.name)
                 self.parts.append(item.name)
@@ -246,7 +249,7 @@ class _Writer:
                 assign = EnvAssign(item.span, item.name, item.value)
                 last = index == len(node.items) - 1
                 self._assigns(
-                    Assigns(item.span, (assign,)), " = ", "", lines=lines and last
+                    Assigns(item.span, (assign,)), sign, "", lines=lines and last
                 )
             end = item.span.end
 
