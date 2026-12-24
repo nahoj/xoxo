@@ -175,7 +175,7 @@ From the "Polish candidates" (T73.1–T73.9), then every "To do" of `backlog_xon
 - **Tests**: `tests/test_environ_llm.py`: the two leaks, with threads synchronised by events, and a swap that ends; the cache is still used without local values (same object twice).
 - **Done**: the time of `$A=1 true` in a loop before and after. The branch `fix/swap-process-wide-effects` (PR 6706) changes code nearby in `environ.py`: check with `git merge-tree` that they merge, and say so in the item.
 
-### [ ] T73.16 Xonsh: `disown` takes `%N`, `%+`, `%-`, `%%`
+### [x] T73.16 Xonsh: `disown` takes `%N`, `%+`, `%-`, `%%`
 
 - **Branch** `feat/job-specs`, worktree `../xonsh-job-specs`. **Item**: "feat: disown args".
 - **Do**: in `procs/jobs.py`. The item says "as bg/fg", but `resume_job` takes only `N`, `+` and `-`: one function reads a job argument for the three commands: `N`, `%N`; `+`, `%+`, `%%` the last job used; `-`, `%-` the one before; else an error. `disown_fn` takes strings, the completer stays. All arguments of `disown` are read before any job is removed, as `+` and `-` change with each removal. The error messages of `fg` and `bg` do not change.

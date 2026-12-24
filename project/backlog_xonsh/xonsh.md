@@ -91,11 +91,15 @@ Since `VarPattern` (#6223, 0.23.0), each typed read, write or detype of a variab
 - Next step: the PR.
 
 
+### feat: `disown`, `fg` and `bg` take `%N`, `%+`, `%-`, `%%` (T73.16)
+
+`disown` took numbers only, and `fg` and `bg` only `N`, `+` and `-`. Branch `feat/job-specs` (worktree `../xonsh-job-specs`, from `upstream/main`), one commit: one function reads a job for the three, and `disown` reads all its arguments before it removes a job. By hand in plain Xonsh (pty), `disown %1 %+`, `%%`, `%9` and `--help` answer as expected. Xonsh's suite (3.14, temporary HOME) fails the same 12 tests as `upstream/main`.
+
+- xoxo's `fg` and `bg` pass a number: nothing changes for them. Once a Xonsh release has it: `disown` in `../../docs/builtin_unix_commands.md`.
+- Next step: the PR.
+
+
 ## To do
-### feat: disown args
-
-Accept the same % args as bg/fg: `disown %N`, `%+`, `%-`, `%%`.
-
 ### bug: `source-sh` loses aliases (found 2026-12-24)
 
 dash's `alias` prints `zz='ls'` without the word `alias`, and `parse_aliases` (`foreign_shells.py`) keeps only lines that start with it (T73.18).
@@ -110,6 +114,11 @@ Xonsh's `cd` takes `-P` but not `-L`, bash's default (`cd -L /tmp`: no such dire
 ### Xonsh's coreutils** (`pwd`, `tee`, …)
 
 differences from bash and the system's found in `../notes/2026-11/2026-11-23_xoreutils-comparison.md` (`$PWD` not checked against `getcwd()`, `tee` not streaming and text-only, options read loosely). Not sorted into proposals yet.
+
+
+### `disown`'s messages run together
+
+`disown` of two jobs prints `Removed job 1 (running)Removed job 3 (running)`: its messages are joined without newlines (seen in T73.16, not changed).
 
 
 ## Runtime, xoxo not affected
