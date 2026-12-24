@@ -32,8 +32,6 @@ Citations: `../docs/technical/architecture.md` is cited by its heading ("ARCHITE
 
 From the "Polish candidates" (T73.1–T73.9), then every "To do" of `backlog_xonsh/xonsh.md` (T73.10–T73.16), then two more small Xonsh bugs (T73.17, T73.18). Each task is one session. Do them in order: T73.1–T73.3 and T73.6 touch the same files (`runtime/xonsh_backend.py`, `runtime/xonsh_jobtable.py`).
 
-**Prototypes.** `project/notes/2026-12/m73-prototypes/xoxo.patch` applies to `b8129bc` and holds T73.1–T73.7 mixed together, as tried by the planner. Take from it the hunks of your task, by hand. It is a proof, not finished code: docstrings are missing, `mypy` reports 3 errors and `ruff` 6, and private names may be better placed. With all of it the suite (3.14) had 10 failures: the 8 rows of `tests/e2e/test_trace.py` that T73.7 changes, `test_pty.py::test_the_default_rc_runs_cleanly` (a missing directory in the default `rc.xo`, not the prototype; fixed before T73.1) and `test_repl.py::test_lone_name_shows_its_value`, probably due to the copy's long path outside the sandbox (not checked: it must pass here). 3.13 and `-m perf` were not run on it. `xonsh.patch`, next to it, applies to Xonsh's `upstream/main` (`45021962`) and holds T73.11, T73.12 and T73.15 (not run on Xonsh's tests).
-
 **Tests with time.** A row that waits uses the helpers of `project/skills/xoxo-testing`, with a bound well under the delay it proves absent, and is run in a loop under load ("Flaky tests" above).
 
 **Tasks on Xonsh** (T73.10–T73.18):
@@ -197,7 +195,7 @@ From the "Polish candidates" (T73.1–T73.9), then every "To do" of `backlog_xon
 - **Tests**: `tests/test_foreign_shells_llm.py`: both formats, a value with a quote, with `=` and with several words.
 - **Done**: with a file `alias zz='ls'`, `source-sh FILE` then `zz` runs in plain Xonsh.
 
-### [ ] T73.19 Closing checks
+### [x] T73.19 Closing checks
 
 - **Do**: the suite on 3.13 and 3.14, `-m perf`, seeds 1–6 (conventions above); `uv run python tools/gen_docs.py` leaves no change; `git -C ../xonsh status` and its branch are as before the milestone. Delete `project/notes/2026-12/m73-prototypes/`. Rewrite `project/STATUS.md`.
 - **Done**: all green, or each failure explained in STATUS.md.
