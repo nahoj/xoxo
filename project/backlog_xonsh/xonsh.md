@@ -2,6 +2,12 @@ Issues and changes considered for submission to Xonsh.
 
 
 ## Open pull requests
+### roian6's: fix(procs): bind subprocess error checks to their own pipeline
+
+https://github.com/xonsh/xonsh/pull/6634 (issue 6632)
+
+Not ours: the first merge of `xoxo_patches_rolling_rebase`, at b23b9076. When the PR moves or is merged, the stack is rebuilt on it.
+
 ### fix: function aliases in a pipeline lose their output
 
 https://github.com/xonsh/xonsh/pull/6703
@@ -35,7 +41,7 @@ fixes 6 out of 11 tests that fail on main on this machine.
 
 The branches of T73.10 to T73.18 are stacked in that order in `xoxo_patches_rolling_rebase` (2026-12-24), one merge each: each starts from the merge before it, no longer from `upstream/main`. To open a PR: `git rebase --onto upstream/main BRANCH~1 BRANCH`.
 
-xoxo depends on a tag of that branch (decision 212) and no longer works around what it fixes. When the branch changes: a new tag `xoxo-DATE`, pushed, then the tag in `pyproject.toml` and `uv lock`.
+xoxo depends on a tag of that branch (decision 212) and no longer works around what it fixes. When the branch changes: a new tag `xoxo-DATE` (`xoxo-DATE-2` for a second one that day), pushed, then the tag in `pyproject.toml` and `uv lock`.
 
 ### fix+perf: `source` through the script cache (2026-12-19)
 

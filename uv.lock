@@ -719,7 +719,7 @@ wheels = [
 [[package]]
 name = "xonsh"
 version = "0.25.0"
-source = { git = "https://github.com/nahoj/xonsh?rev=xoxo-2026-12-24#6e2f18a6e6c94f092cbb832dfbde10f8f6481e52" }
+source = { git = "https://github.com/nahoj/xonsh?rev=xoxo-2026-12-24-2#f3da45d65539b00c852e08f171ac709346622b3b" }
 
 [[package]]
 name = "xoxo"
@@ -763,7 +763,7 @@ requires-dist = [
     { name = "pygments", specifier = ">=2" },
     { name = "rich", specifier = ">=13" },
     { name = "wcmatch", specifier = ">=13.0.1,<14" },
-    { name = "xonsh", git = "https://github.com/nahoj/xonsh?rev=xoxo-2026-12-24" },
+    { name = "xonsh", git = "https://github.com/nahoj/xonsh?rev=xoxo-2026-12-24-2" },
 ]
 provides-extras = ["jc"]
 
