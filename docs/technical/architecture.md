@@ -133,7 +133,7 @@ Signals: SIGINT is at its default action until the session exists (a lost ^C bef
 - "Not found" is decided before `run_subproc`, with `xonsh.procs.executables.locate_executable` (the function Xonsh launches with, not the commands cache, so the two cannot disagree).
 - Xonsh reaps the last process of a pipeline of two or more commands twice, so under load its status could read 0: `runtime.xonsh_jobtable.install_locked_waitpid` wraps `proc_untraced_waitpid` (T12.0a).
 - The builtins are in two places (decision 115): those xoxo writes (`alias`, `unalias`, `command`, `help`, `jobs`, `fg`, `bg`, `set`, `shopt`, `source`, `source-xoxo`) are the package `interpreter.builtins`, which `interpreter.startup` alone imports; they reach the job table through `Backend.jobs` and `Backend.resume`, and `command -v` answers from `Backend.definitions`. Xonsh's that xoxo keeps or wraps (`cd`, `pushd`, `popd`, `dirs`, `disown`, `exit`, …) are in `runtime.xonsh_builtins`. Their pure rules are `runtime.jobs`, `runtime.command_builtin` and `runtime.ancestor_path`.
-- `../../tests/backend/test_xonsh_compat.py` fails loudly when anything xoxo relies on in Xonsh changes: its version, `run_subproc` and the redirect tuple forms, the job table, private functions, etc. The Xonsh pin (`xonsh==0.25.*`) moves only with a passing compat file.
+- `../../tests/backend/test_xonsh_compat.py` fails loudly when anything xoxo relies on in Xonsh changes: its version, `run_subproc` and the redirect tuple forms, the job table, private functions, etc. The Xonsh pin (a tag, decision 212) moves only with a passing compat file.
 
 A second backend (a pure-Python runtime on `os.posix_spawn`, with Oils' `core/process.py` as the reference) is a possibility, not a plan (PO, 2026-11-17): nothing is deferred to it. A feature Xonsh's runtime cannot carry is done on Xonsh or left out.
 
@@ -182,7 +182,7 @@ No key assumption failed. E3 and E9 were dropped.
 ## Risks
 
 1. **fd-level destination and threads.** A user thread printing during `$(…)` writes into the capture. Acceptable for a single-threaded shell; documented.
-2. **Xonsh internals.** `_setup_controlling_terminal` is private; `run_subproc`, the redirect tuple forms, `XSH.exit` and `DIRSTACK` are internal. Mitigation: the exact version range and `test_xonsh_compat.py`. Xonsh's own threads can race with its main thread (the double reaper, above).
+2. **Xonsh internals.** `_setup_controlling_terminal` is private; `run_subproc`, the redirect tuple forms, `XSH.exit` and `DIRSTACK` are internal. Mitigation: the exact pin and `test_xonsh_compat.py`. Xonsh's own threads can race with its main thread (the double reaper, above).
 3. **Per-command overhead.** About 28 ms per `/bin/true` on Xonsh (E1; the Oils study saw 17 to 36 ms). Loops over many commands in scripts feel slow. Accepted; the `Backend` seam is where a faster runtime goes.
 4. **Error messages from Python's parser** mention rewritten text. Sentinel names are stripped, but some messages may still read oddly for xoxo-specific input.
 5. **Redirections on xonsh.** `2>&1` and `1>&2` order differs from bash (decision 28); a few bash-valid forms are errors (decision 46). Both are rare spellings.

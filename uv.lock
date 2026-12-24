@@ -719,14 +719,7 @@ wheels = [
 [[package]]
 name = "xonsh"
 version = "0.25.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/35/e3/b0632485c281227e04f6d0fd215df09cf37d7eee247928f1dd7e14a4dc4b/xonsh-0.25.0.tar.gz", hash = "sha256:87949263855c7b5338092c57b573ee8b959f001352a5631f98cef413995d5c7b", size = 1229907, upload-time = "2026-10-22T21:14:20.928Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/4a/47/b92992142549d9df59d2f0432fd8b723d5a7eee819c09126538524148797/xonsh-0.25.0-py311-none-any.whl", hash = "sha256:421f4fd049e838f89b9863b1aca82525a63a7839ed21478d010dc0102aeb1490", size = 825008, upload-time = "2026-10-22T21:14:19.05Z" },
-    { url = "https://files.pythonhosted.org/packages/3b/df/fc9e1a632537f95e10f4ab033381c9b7bd3dcc33643c494e62e3b9809a43/xonsh-0.25.0-py312-none-any.whl", hash = "sha256:d3cb73993800f3fa021a5f7a23eb7e7a5dcedb1ef943bd15a18cfb66ff6d19a3", size = 825050, upload-time = "2026-10-22T21:13:26.583Z" },
-    { url = "https://files.pythonhosted.org/packages/95/9c/9ec1d96d7837d4dc6b26b2e5aeaf994f726b4f767d7f1dcf355b15f7330c/xonsh-0.25.0-py313-none-any.whl", hash = "sha256:959d4411c7552e69c01e878c6355865c19ef8068f700d9122f5943e8f3f6feb1", size = 825495, upload-time = "2026-10-22T21:13:31.167Z" },
-    { url = "https://files.pythonhosted.org/packages/a5/53/ee6f8494722e742baeddeefec8ce03a5d30e22a11fd2d9fa7c5d97d32322/xonsh-0.25.0-py314-none-any.whl", hash = "sha256:c3a87b6c84cfc551bfac5ea4b573810ad3593bc0acfe476a2335442469bfb7b9", size = 825439, upload-time = "2026-10-22T21:13:38.371Z" },
-]
+source = { git = "https://github.com/nahoj/xonsh?rev=xoxo-2026-12-24#6e2f18a6e6c94f092cbb832dfbde10f8f6481e52" }
 
 [[package]]
 name = "xoxo"
@@ -770,7 +763,7 @@ requires-dist = [
     { name = "pygments", specifier = ">=2" },
     { name = "rich", specifier = ">=13" },
     { name = "wcmatch", specifier = ">=13.0,<14" },
-    { name = "xonsh", specifier = "==0.25.*" },
+    { name = "xonsh", git = "https://github.com/nahoj/xonsh?rev=xoxo-2026-12-24" },
 ]
 provides-extras = ["jc"]
 

@@ -9,7 +9,8 @@ description = "A shell language mixing Unix shell syntax and Python, built on th
 readme = "README.md"
 requires-python = ">=3.13,<3.15"
 dependencies = [
-    "xonsh==0.25.*",
+    # xonsh 0.25 and fixes not in a release yet (decision 212)
+    "xonsh @ git+https://github.com/nahoj/xonsh@xoxo-2026-12-24",
     "prompt_toolkit>=3.0.50",
     "jedi>=0.20.2,<0.21",
     "bracex>=3.2.4,<4",
@@ -39,6 +40,9 @@ dev = [
     "pytest-xdist>=3.9.0",
     "jc>=1.25",
 ]
+
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [tool.hatch.version]
 path = "src/xoxo/__init__.py"

@@ -174,12 +174,6 @@ Left out, none needed by the design: a `lines` helper, `$'…'`, `>(…)`, strea
 
 Why: each is a feature to add when someone needs it, compatible with the grammar.
 
-## 151. Xonsh's variable-pattern lookup is replaced
-
-`runtime/xonsh_env.py` replaces `Env._find_var_pattern` with a version that answers as Xonsh's does but scans only what can hold a `VarPattern` (the 2 defaults that are one, and `_d` once a pattern was stored in it). `test_xonsh_compat` fails when Xonsh's method or writers change.
-
-Options: a fix in Xonsh, xoxo pinning the release (an agent cannot make the pull request); a cache keyed on the key (the same tracking, more memory). Why: a write outside the defaults cost 385 us and `Env()` 15 ms; now 9 us and 1.3 ms. Remove the module when Xonsh keeps the pattern names itself.
-
 ## 152. p-strings in P
 
 `p"…"` works in P as in Xonsh: the value is `pathlib.Path(backend.expand_path(s))`, so the expansion is Xonsh's by construction. A plain `Path`, not `XonshPathLiteral` (no `.cd()`). A p-string next to another string on a line is a scanner error. In a word, a p prefix glued to a quote is an error.
@@ -317,3 +311,11 @@ Options: put the session's namespace and aliases back at the end (a job's would 
 `{statement_mode}` and `{cursor_mode}` in the text of `config.prompt` become `$` or `@` at each keystroke. The user's function runs once per prompt.
 
 Options: the user's function called at each keystroke, with the two modes as arguments or variables (more general; but prompt_toolkit asks for the prompt 7 to 85 times per render, so each user would need a cache for Starship, and a function that raises would do so at each key); a setting that chooses between the two (the same costs, and one more thing to learn). Why: close to Xonsh's `{fields}`, and errors show once.
+
+## 212. xoxo depends on its own branch of Xonsh
+
+The dependency is a tag `xoxo-DATE` of `github.com/nahoj/xonsh`, on the branch `xoxo_patches_rolling_rebase`: Xonsh's `main` and the fixes sent or to be sent to it (`backlog_xonsh/xonsh.md`). A bug of Xonsh is fixed there, not worked around in xoxo; a patch of Xonsh in `runtime/` is for what xoxo wants different.
+
+A tag, not the branch: the branch is rebased, and a commit that no ref holds can disappear from GitHub, which would break the older versions of xoxo. The tags are never moved or deleted.
+
+Cost: xoxo cannot be published on PyPI, which refuses a direct reference, until a Xonsh release has the fixes.

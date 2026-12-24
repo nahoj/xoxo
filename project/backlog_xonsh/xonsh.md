@@ -6,7 +6,7 @@ Issues and changes considered for submission to Xonsh.
 
 https://github.com/xonsh/xonsh/pull/6703
 
-Found through the flaky `aliases.xo` case `g | g2 | cat` (2026-12-10); plain Xonsh shows it too. Branch `fix/proxy-redirect-refcount` in `../xonsh`. Until a Xonsh release has it, the case keeps failing now and then (2 runs in 200 locally).
+Found through the flaky `aliases.xo` case `g | g2 | cat` (2026-12-10); plain Xonsh shows it too. Branch `fix/proxy-redirect-refcount` in `../xonsh`.
 
 ### fix: keep swap values to their thread
 
@@ -14,6 +14,8 @@ fix/swap-process-wide-effects
 https://github.com/xonsh/xonsh/pull/6706
 
 fix/swap-thread-local-leftover ≈ Commit 1 without the rest = keep until PR merged just in case.
+
+Two cases still leave a key in the thread's values, and keep xoxo's `_unpinning` (`runtime/xonsh_env.py`): the current name of a deprecated variable (`swap(RAISE_SUBPROC_ERROR=True)`), and the variables set before one whose value cannot be converted.
 
 ### test: don't read real rc files, and use C locale
 
@@ -30,6 +32,11 @@ fixes 6 out of 11 tests that fail on main on this machine.
 
 
 ## To submit
+
+The branches of T73.10 to T73.18 are stacked in that order in `xoxo_patches_rolling_rebase` (2026-12-24), one merge each: each starts from the merge before it, no longer from `upstream/main`. To open a PR: `git rebase --onto upstream/main BRANCH~1 BRANCH`.
+
+xoxo depends on a tag of that branch (decision 212) and no longer works around what it fixes. When the branch changes: a new tag `xoxo-DATE`, pushed, then the tag in `pyproject.toml` and `uv lock`.
+
 ### fix+perf: `source` through the script cache (2026-12-19)
 
 `source FILE` parses the file at every run, while the rc files and `.xsh` imports and xontribs use `$XONSH_CACHE_SCRIPTS` (xonsh PR #6167, 0.23.0, which closed issue #5276 "Cache xonshrc and imports"; no issue or PR covers `source`). Xonsh's parser is slow: with the PO's rc, the two `source-xonsh` files cost about 140 ms of a 750 ms terminal start; cached, 6 ms. Branch `perf/source-script-cache` (worktree `../xonsh-source-cache`, from `upstream/main`), two commits, with tests in `tests/aliases/test_source_llm.py`:
@@ -52,7 +59,6 @@ fixes 6 out of 11 tests that fail on main on this machine.
 
 `CommandPipeline` saved the terminal's state after `PopenThread` had disabled the suspend key, and `_return_terminal` put that state back. Branch `fix/suspend-key-after-capture` (worktree `../xonsh-suspend-key`, from `upstream/main`), one commit, which saves the state before the start. Its test fails on `upstream/main`; by hand, `sleep 30` stops at ^Z after a `$(…)`. Xonsh's suite (3.14, temporary HOME) has 12 failures, the same tests as without the change.
 
-- Once a Xonsh release has it: remove `install_suspend_key` (T73.2).
 - Next step: the PR.
 
 
@@ -60,14 +66,12 @@ fixes 6 out of 11 tests that fail on main on this machine.
 
 The shell kept its copy of a pipe's write end until it saw the writing program ended, which it polls every 100 ms. Branch `perf/close-pipe-at-start` (worktree `../xonsh-close-pipe`, from `upstream/main`), one commit, which closes it right after the start. Plain Xonsh `--no-rc -c`, over `-c true`, before → after: `echo hi | cat | cat` 134 → 30 ms, `sleep 0.05 | cat` 117 → 49 ms (`sleep 0.005 | cat` and `yes | head -1` unchanged, about 20 ms). No time bound in its tests: a reader that ends with nobody polling says it. Xonsh's suite (3.14, temporary HOME) fails the same 13 tests as `upstream/main`.
 
-- Once a Xonsh release has it: remove `_install_closed_pipes` (T73.1) and its compat row.
 - Next step: the PR.
 
 ### bug: `$PATH = "$PATH:…"` recurses forever (T73.13)
 
 An entry `$PATH` was stored as text and expanded to itself at each read. Branch `fix/path-self-reference` (worktree `../xonsh-path-self-reference`, from `upstream/main`), one commit, which replaces such an entry by those held, a list default included (`$CDPATH`). `$PATH="$PATH:/x" cmd` recursed too, and no longer does. A variable not set yet (`$MYPATH = "$MYPATH:/x"`) still recurses. Xonsh's suite (3.14, temporary HOME) fails the same 12 tests as `upstream/main`.
 
-- Once a Xonsh release has it: remove `_without_self_reference` and `_set_item` from `runtime/xonsh_env.py`; with the pattern fix also released, the whole module and its rows in `../../tests/backend/test_xonsh_env.py`. Keep `tests/e2e/test_repl.py::test_a_path_assigned_itself_keeps_its_entries`.
 - Next step: the PR.
 
 
@@ -75,7 +79,6 @@ An entry `$PATH` was stored as text and expanded to itself at each read. Branch 
 
 Since `VarPattern` (#6223, 0.23.0), each typed read, write or detype of a variable outside the defaults scanned every value and default. Branch `perf/env-var-patterns` (worktree `../xonsh-env-var-patterns`, from `upstream/main`), one commit, where `Env` keeps the names of its pattern variables. `Env()` with 100 variables, before → after: `Env()` 11.3 → 0.8 ms, one write 164 → 7 µs, `detype()` 5.7 → 0.2 ms. Xonsh's suite (3.14, temporary HOME) fails 11 tests: the 8 of `upstream/main`, and 3 of `test_pip_completer.py` that fail in that worktree without the change too.
 
-- Once a Xonsh release has it: remove the pattern part of `runtime/xonsh_env.py` and its compat rows.
 - Next step: the PR.
 
 
@@ -95,7 +98,7 @@ Since `VarPattern` (#6223, 0.23.0), each typed read, write or detype of a variab
 
 `disown` took numbers only, and `fg` and `bg` only `N`, `+` and `-`. Branch `feat/job-specs` (worktree `../xonsh-job-specs`, from `upstream/main`), one commit: one function reads a job for the three, and `disown` reads all its arguments before it removes a job. By hand in plain Xonsh (pty), `disown %1 %+`, `%%`, `%9` and `--help` answer as expected. Xonsh's suite (3.14, temporary HOME) fails the same 12 tests as `upstream/main`.
 
-- xoxo's `fg` and `bg` pass a number: nothing changes for them. Once a Xonsh release has it: `disown` in `../../docs/builtin_unix_commands.md`.
+- xoxo's `fg` and `bg` pass a number: nothing changes for them.
 - Next step: the PR.
 
 
@@ -111,7 +114,6 @@ A callable alias started in a thread from inside an alias with `env` did not see
 
 dash and `bash --posix` print `name='value'` without the word `alias`, and `parse_aliases` dropped such lines. Branch `fix/source-sh-aliases` (worktree `../xonsh-source-sh-aliases`, from `upstream/main`), one commit: for the `sh` family the output is read as shell words, so a value may hold quotes or span lines. By hand in plain Xonsh, `source-sh` of `alias zz='echo ran'` then `zz`: command not found → `ran`. Xonsh's suite (3.14, temporary HOME) fails the same 12 tests as `upstream/main`, and xoxo's passes on the branch.
 
-- Once a Xonsh release has it: `_parse_aliases` (`runtime/xonsh_aliases.py`) repeats the reading of the `alias ` lines, so under dash these aliases stay plain lists, with no text for xoxo to compile (`~`, `|`, `&&`): make it read the new format.
 - Next step: the PR.
 
 

@@ -1498,6 +1498,11 @@ def test_source_foreign_keeps_the_text_of_the_aliases_it_splits(
     assert (parsed["l"], parsed["l"].text) == (["ls", "|", "wc", "-l"], "ls | wc -l")
     assert parsed["q"].text == "echo '$X'"
     assert not isinstance(parsed["s"], list)  # run by the shell, as xonsh does
+    # dash: no `alias` word, and a value may span lines
+    output = "__XONSH_ALIAS_BEG__\nl='ls | wc -l'\nm='a\nb'\n__XONSH_ALIAS_END__\n"
+    parsed = foreign_shells.parse_aliases(output, "sh")
+    assert (parsed["l"], parsed["l"].text) == (["ls", "|", "wc", "-l"], "ls | wc -l")
+    assert parsed["m"].text == "a\nb"
 
 
 def test_foreign_words_are_compiled_from_their_text_else_kept(

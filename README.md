@@ -156,7 +156,7 @@ You can now run: `xoxo`.
 See [docs/config.md#libraries-at-the-prompt](https://nahoj.github.io/xoxo/config.html#libraries-at-the-prompt).
 
 > [!NOTE]
-> xoxo brings its own Xonsh (`xonsh==0.25.*`): do not install it into an existing Xonsh environment; the two coexist, and xoxo does not read Xonsh's rc files.)
+> xoxo brings its own Xonsh (0.25 and [fixes](https://github.com/nahoj/xonsh/commits/xoxo_patches_rolling_rebase) not released yet): do not install it into an existing Xonsh environment; the two coexist, and xoxo does not read Xonsh's rc files.)
 
 #### CLI usage
 

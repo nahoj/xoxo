@@ -74,7 +74,7 @@ pushd /tmp; dirs          # prints /tmp and the previous directory
 
 ### `disown`
 
-[Xonsh builtin](https://xon.sh/aliases.html#disown). It takes a plain number: `disown 1` works, `disown %1` is an error (`fg` and `bg` accept `%1`).
+[Xonsh builtin](https://xon.sh/aliases.html#disown). It takes job numbers and specs, as `fg` and `bg` do: `1`, `%1`, `%+`, `%-`.
 
 ```xoxo
 sleep 30 &; disown 1      # the shell forgets job 1

@@ -332,101 +332,10 @@ def test_proc_proxy_reports_through_the_names_xoxo_patches(
     assert getattr(proxies.get_proc_proxy_name, "xoxo_wrapped", False)
 
 
-def test_stages_threads_share_sys_stdout_whatever_the_order_they_end(
-    xonsh_session: XonshBackend,
-) -> None:
-    """R3: `ProcProxyThread.run` enters `xt.redirect_stdout(STDOUT_DISPATCHER)` in
-    each thread (by that name, through the module). A thread that ends while another
-    still runs must not put the process's stream back under it."""
-    import sys
-
-    import xonsh.tools as xt
-    from xonsh.procs import proxies
-
-    assert "xt.redirect_stdout(STDOUT_DISPATCHER)" in inspect.getsource(
-        proxies.ProcProxyThread
-    )
-    assert "xt.redirect_stderr(STDERR_DISPATCHER)" in inspect.getsource(
-        proxies.ProcProxyThread
-    )
-    for stream, enter in (
-        ("stdout", xt.redirect_stdout),
-        ("stderr", xt.redirect_stderr),
-    ):
-        dispatcher = getattr(proxies, f"{stream.upper()}_DISPATCHER")
-        before = getattr(sys, stream)
-        first, second = enter(dispatcher), enter(dispatcher)
-        with first:
-            with second:
-                pass
-            assert getattr(sys, stream) is dispatcher  # `second` ended, `first` runs
-        assert getattr(sys, stream) is before
-        first, second = enter(dispatcher), enter(dispatcher)
-        with first:
-            second.__enter__()
-        assert getattr(sys, stream) is dispatcher  # `first` ended, `second` runs
-        second.__exit__(None, None, None)
-        assert getattr(sys, stream) is before
-
-
-def test_a_stage_thread_never_closes_the_processs_own_streams(
-    xonsh_session: XonshBackend, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """T49: `ProcProxyThread.run`'s own guard (`handle is sys.stderr`) misses the
-    process's stream while the dispatcher is `sys.stderr`, and the dispatcher once it
-    is not (`aliases.xo`, `a | b | cat`). A stand-in plays the process's stream, so a
-    failure closes only it."""
-    import io
-
-    from xonsh.procs import proxies
-
-    assert "safe_fdclose(sp_stderr)" in inspect.getsource(proxies.ProcProxyThread)
-    for stream in ("stdout", "stderr"):
-        dispatcher = getattr(proxies, f"{stream.upper()}_DISPATCHER")
-        monkeypatch.setattr(dispatcher, "default", io.StringIO())
-        monkeypatch.setattr(sys, stream, dispatcher)  # a stage is running
-        proxies.safe_fdclose(dispatcher.default)
-        monkeypatch.setattr(sys, stream, sys.__stdout__)  # no stage is running
-        proxies.safe_fdclose(dispatcher)  # its `close` closes its default
-        assert not dispatcher.default.closed
-
-
 def test_prev_proc_closer_still_polls() -> None:
     from xonsh.procs.pipelines import PrevProcCloser
 
     assert "proc.poll()" in inspect.getsource(PrevProcCloser.run)
-
-
-def test_what_xoxo_wraps_to_close_the_shells_end_of_a_pipe() -> None:
-    """``xonsh_backend._install_closed_pipes``: ``SubprocSpec.run`` starts one stage,
-    whose ``pipe_channels`` are its pipe to the next one; closing a write end twice,
-    as xonsh does after xoxo, is harmless."""
-    from xonsh.procs.pipes import PipeChannel
-    from xonsh.procs.specs import SubprocSpec
-
-    # the wrapper or xonsh's own: whether a backend was made before
-    assert "pipeline_group" in inspect.signature(SubprocSpec.run).parameters
-    source = inspect.getsource(SubprocSpec)
-    assert "self.pipe_channels = []" in source
-    assert "self.is_proxy = True" in source
-    channel = PipeChannel.from_pipe()
-    channel.close_writer()
-    channel.close_writer()
-    assert os.read(channel.read_fd, 1) == b""
-    channel.close()
-
-
-def test_what_xoxo_wraps_to_keep_the_suspend_key() -> None:
-    """``install_suspend_key``: a ``PopenThread`` disables the key and restores it
-    itself; ``CommandPipeline._return_terminal`` then puts back the saved terminal
-    state. If xonsh stops doing that, remove the wrapper."""
-    from xonsh.procs.pipelines import CommandPipeline
-
-    original = inspect.unwrap(CommandPipeline._return_terminal)
-    assert "self._term_state" in inspect.getsource(original)
-    popen = xonsh_posix.PopenThread
-    assert "self._disable_suspend_keybind()" in inspect.getsource(popen.__init__)
-    assert callable(popen._restore_suspend_keybind)
 
 
 def test_a_pipeline_goes_through_the_waitpid_wrapper(
@@ -643,62 +552,26 @@ def test_xonsh_which_joins_a_non_callable_alias_entry() -> None:
     assert '" ".join(alias)' in inspect.getsource(which.print_alias)
 
 
-# --- the variable patterns  (T25.2, decision 151) ---------------------
+# --- the environment ---------------------------------------------------
 
 
-def test_xonshs_find_var_pattern_is_the_one_xoxo_replaces() -> None:
-    """`xonsh_env` answers like this method with a cache; if its source, or the
-    methods that store into the environment's dict, or the writers of `Env._vars`
-    change, read decision 151 and the new xonsh code before updating the hash."""
+def test_the_dict_whose_methods_xoxo_replaces_is_unchanged() -> None:
+    """`xonsh_env` puts the layers in `InternalEnvironDict` and reads what the pattern
+    lookup keeps; if the class changes, read the new code before updating the hash."""
     import hashlib
 
     from xonsh.environ import Env, InternalEnvironDict
 
     import xoxo.runtime.xonsh_env  # noqa: F401  (the patch)
 
-    source = inspect.getsource(Env._xonsh_find_var_pattern)  # type: ignore[attr-defined]
-    assert hashlib.sha256(source.encode()).hexdigest()[:16] == "573feeec39ded749"
-    own = {
-        name
-        for name, value in vars(InternalEnvironDict).items()
-        if callable(value) or isinstance(value, property)
-    }
-    assert own == {
-        "__delitem__",
-        "__init__",
-        "__ior__",
-        "__iter__",  # xoxo's: ChainMap's would read the value of every session global
-        "__len__",  # xoxo's too
-        "__setitem__",
-        "_local",
-        "del_locally",
-        "get_local_overrides",
-        "maps",
-        "pop",
-        "popitem",
-        "set_local_overrides",
-        "set_locally",
-    }
-    env_source = inspect.getsource(inspect.getmodule(Env))  # type: ignore[arg-type]
-    import re
-
-    writers = re.findall(
-        r"self\._vars(?:\[[^\]]*\]\s*=[^=]|\.(?:pop|update|clear))", env_source
-    )
-    assert len(writers) == 3, (
-        writers
-    )  # __init__ (the "__THREAD_LOCAL__" key), register, deregister
-    # The whole class (a changed signature, a new writer) and the direct users of its
-    # maps outside it: Env reads `_d._local` once, and none writes.
     class_source = inspect.getsource(InternalEnvironDict)
-    assert hashlib.sha256(class_source.encode()).hexdigest()[:16] == "3fa5acdbc739274a"
-    direct = re.findall(r"_d\._(?:local|global)\b", env_source)
-    assert len(direct) == 1, direct
+    assert hashlib.sha256(class_source.encode()).hexdigest()[:16] == "bd3e48fa34d54646"
+    assert isinstance(Env()._default_patterns, tuple)
 
 
 @pytest.mark.parametrize(
     ("name", "digest"),
-    [("_xonsh_detype", "d15f314a8caeabdf"), ("_xonsh_swap", "a544d61241e528a8")],
+    [("_xonsh_detype", "a63f053964f1bd9e"), ("_xonsh_swap", "a544d61241e528a8")],
 )
 def test_the_env_methods_xoxo_replaces_are_unchanged(name: str, digest: str) -> None:
     """`xonsh_env` rewrites `Env.detype` and wraps `Env.swap`, which pins to the thread

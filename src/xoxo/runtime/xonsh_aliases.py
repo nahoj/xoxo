@@ -17,6 +17,7 @@ import shlex
 import stat
 import sys
 import threading
+import warnings
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager
 from contextvars import ContextVar
@@ -48,7 +49,6 @@ __all__ = [
     "ForeignWords",
     "XoxoAliases",
     "install_alias_errors",
-    "install_shared_redirects",
     "keep_foreign_texts",
     "stages",
     "take_thread_exit",
@@ -120,23 +120,27 @@ class ForeignWords(list[str]):
 _xonsh_parse_aliases = foreign_shells.parse_aliases
 
 
-def _parse_aliases(s: str, *args: Any, **kwargs: Any) -> dict[str, Any]:
+def _parse_aliases(s: str, shell: str, *args: Any, **kwargs: Any) -> dict[str, Any]:
     """xonsh's ``parse_aliases``, each list it makes a ``ForeignWords`` with the text it
-    split (its own reading of the `alias` lines, repeated here)."""
-    aliases: dict[str, Any] = _xonsh_parse_aliases(s, *args, **kwargs)
+    split."""
+    aliases: dict[str, Any] = _xonsh_parse_aliases(s, shell, *args, **kwargs)
     found = foreign_shells.ALIAS_RE.search(s)
     if found is None:
         return aliases
-    for line in found.group(1).replace("\\\n", " ").splitlines():
-        if not line.startswith("alias ") or "=" not in line:
-            continue
-        key, value = line[6:].split("=", 1)
-        value = value.replace("'\\''", "'")
-        if len(value) >= 2 and value[0] == "'" and value[-1] == "'":
-            value = value[1:-1]
+    names = foreign_shells.CANON_SHELL_NAMES
+    posix = (names.get(shell) or names.get(os.path.basename(shell))) == "sh"
+    read = (
+        foreign_shells._sh_alias_items
+        if posix
+        else foreign_shells._prefixed_alias_items
+    )
+    with warnings.catch_warnings():  # xonsh's own reading gave them
+        warnings.simplefilter("ignore")
+        texts = dict(read(found.group(1)))
+    for key, text in texts.items():
         words = aliases.get(key)
         if type(words) is list:
-            aliases[key] = ForeignWords(words, value)
+            aliases[key] = ForeignWords(words, text)
     return aliases
 
 
@@ -729,63 +733,3 @@ def install_alias_errors() -> None:
     get_proc_proxy_name.xoxo_wrapped = True  # type: ignore[attr-defined]
     proxies.get_proc_proxy_name = get_proc_proxy_name
     xonsh_tools.print_exception = print_exception
-
-
-def install_shared_redirects() -> None:
-    """Make the threads of xonsh's function aliases share ``sys.stdout`` and
-    ``sys.stderr`` safely (once per process).
-
-    ``ProcProxyThread.run`` enters ``xonsh.tools.redirect_stdout(STDOUT_DISPATCHER)``
-    in each thread. Each entry saves the current ``sys.stdout`` and its exit restores
-    it: with two stages, the second one saves the dispatcher itself, and when the
-    first (entered first) ends, ``sys.stdout`` is the process's again while the second
-    still runs: its ``print`` goes to the terminal instead of its pipe. Here the
-    first of the threads in the dispatcher saves, the last restores.
-
-    The thread then closes its ``sp_stdout`` and ``sp_stderr`` unless they are
-    ``sys.stdout`` or ``sys.stderr``. A stage whose stderr is not piped takes the
-    ``sys.stderr`` of the moment: the process's own or, while another stage runs, the
-    dispatcher (whose ``close`` closes the process's own). Either may no longer be
-    ``sys.stderr`` when the stage ends, so neither is ever closed (T49)."""
-    if getattr(xonsh_tools.redirect_stdout, "xoxo_wrapped", False):
-        return
-
-    def shared(base: type) -> type:
-        class Shared(base):  # type: ignore[misc]
-            xoxo_wrapped = True
-            _lock = threading.Lock()
-            _users = 0
-            _saved: Any = None
-
-            def __enter__(self) -> Any:
-                if not isinstance(self._new_target, proxies.FileThreadDispatcher):
-                    return super().__enter__()
-                with Shared._lock:
-                    if Shared._users == 0:
-                        Shared._saved = getattr(sys, self._stream)
-                        setattr(sys, self._stream, self._new_target)
-                    Shared._users += 1
-                return self._new_target
-
-            def __exit__(self, *exc: Any) -> None:
-                if not isinstance(self._new_target, proxies.FileThreadDispatcher):
-                    super().__exit__(*exc)
-                    return
-                with Shared._lock:
-                    Shared._users -= 1
-                    if Shared._users == 0:
-                        setattr(sys, self._stream, Shared._saved)
-                        Shared._saved = None
-
-        return Shared
-
-    close = proxies.safe_fdclose
-
-    def safe_fdclose(handle: Any, cache: Any = None) -> None:
-        dispatchers = (proxies.STDOUT_DISPATCHER, proxies.STDERR_DISPATCHER)
-        if all(handle is not d and handle is not d.default for d in dispatchers):
-            close(handle, cache)
-
-    proxies.safe_fdclose = safe_fdclose
-    xonsh_tools.redirect_stdout = shared(xonsh_tools.redirect_stdout)
-    xonsh_tools.redirect_stderr = shared(xonsh_tools.redirect_stderr)

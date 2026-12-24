@@ -121,28 +121,6 @@ def install_terminal_fd() -> None:
     xonsh_jobs.give_terminal_to = give_terminal_to
 
 
-# While a command's output is read in a thread (`PopenThread`), xonsh disables the
-# terminal's suspend key, then saves the terminal's state: `_return_terminal` puts the
-# disabled state back after the thread had restored the key, and ^Z does nothing until
-# the command line ends. So after any xonsh `$(…)`, such as atuin's in an
-# `on_precommand` handler. Fixed by xonsh's branch `fix/suspend-key-after-capture`
-# (T73.11, `backlog_xonsh/xonsh.md`): remove this once a release has it.
-def install_suspend_key() -> None:
-    original = CommandPipeline._return_terminal
-    if getattr(original, "xoxo_wrapped", False):
-        return
-
-    @functools.wraps(original)
-    def _return_terminal(pipeline: Any) -> None:
-        original(pipeline)
-        last = getattr(pipeline, "proc", None)
-        if isinstance(last, xonsh_posix.PopenThread):
-            last._restore_suspend_keybind()
-
-    _return_terminal.xoxo_wrapped = True  # type: ignore[attr-defined]
-    CommandPipeline._return_terminal = _return_terminal
-
-
 def status(code: int | None) -> int:
     """xonsh gives -n for a command killed by signal n; shells report 128+n."""
     if code is None:
