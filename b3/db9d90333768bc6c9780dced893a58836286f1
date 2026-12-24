@@ -1,0 +1,29 @@
+project/TASKS.md
+  s_6c96b1acae76ce::t_eafee0ae9d55c8 9,31,44
+project/backlog_xonsh/xonsh.md
+  s_6c96b1acae76ce::t_4ead2b4c780cb2 24,42,59-60,143-159
+pyproject.toml
+  s_6c96b1acae76ce::t_b1e876f68ff519 13
+tests/backend/test_xonsh_backend.py
+  s_6c96b1acae76ce::t_c0b1279b659daa 1233-1234
+tests/backend/test_xonsh_compat.py
+  s_6c96b1acae76ce::t_975459601a1926 269,366,558-560,567-568
+uv.lock
+  s_6c96b1acae76ce::t_691161dc5ddb00 722,766
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b3db9d90333768bc6c9780dced893a58836286f1",
+  "prompts": {},
+  "sessions": {
+    "s_6c96b1acae76ce": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8fef7e9e-949e-49f2-8b1f-cf50dd2255c1",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
