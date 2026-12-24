@@ -1,0 +1,41 @@
+README.md
+  s_e83bf0a40748ad::t_40efac9160eaef 159
+docs/builtin_unix_commands.md
+  s_e83bf0a40748ad::t_905c7c8dbd3de9 77
+docs/technical/architecture.md
+  s_e83bf0a40748ad::t_bad4a9c354f5a6 136,185
+project/backlog_xonsh/xonsh.md
+  s_e83bf0a40748ad::t_2554911e556745 9,18-19,35-39,101
+project/decisions.md
+  s_e83bf0a40748ad::t_1d8f7d6edc2c91 314-321
+pyproject.toml
+  s_e83bf0a40748ad::t_ccd6140ce7e278 12-13,44-46
+src/xoxo/runtime/xonsh_aliases.py
+  s_e83bf0a40748ad::t_f64dab3b082299 20,123,125-126,130-140,143
+src/xoxo/runtime/xonsh_env.py
+  s_e83bf0a40748ad::t_5505c9fc54ab3d 41-42,47,51,195-196,199,274,481-483,522,530,537
+tests/backend/test_xonsh_backend.py
+  s_e83bf0a40748ad::t_8493c6f0abfad1 1501-1505
+tests/backend/test_xonsh_compat.py
+  s_e83bf0a40748ad::t_92d27af7193844 555,558-560,568-569,574
+tests/backend/test_xonsh_env.py
+  s_e83bf0a40748ad::t_009c95fee88840 1,23-24,26-30,39,162-167
+uv.lock
+  s_e83bf0a40748ad::t_67fb2aae5cfa58 722,766
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5bbfc309f4ac55a8851936868a497e52c393e3a0",
+  "prompts": {},
+  "sessions": {
+    "s_e83bf0a40748ad": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "65ca9981-eb21-4d1a-8b63-0051abae3439",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
