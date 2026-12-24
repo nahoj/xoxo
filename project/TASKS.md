@@ -133,7 +133,7 @@ From the "Polish candidates" (T73.1–T73.9), then every "To do" of `backlog_xon
 - **When it does not fit**: if the export of a local cannot be an expression in one of these places, stop and report. Do not add a second way to lower lists.
 - **Files**: the four above, `runtime/ops.py` if an operation is missing, tests, docs.
 
-### [ ] T73.10 Xonsh: `test_tracer.py` leaves the environment alone
+### [x] T73.10 Xonsh: `test_tracer.py` leaves the environment alone
 
 - **Branch** `test/tracer-env-leak`, worktree `../xonsh-tracer-env-leak`. **Item**: "test: `test_tracer.py` leaks…".
 - **Do**: in `test_trace_in_script`, `env = os.environ.copy()`, as the next test does; the same in any other place of the file that writes to `os.environ` itself.

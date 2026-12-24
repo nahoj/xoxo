@@ -40,6 +40,14 @@ fixes 6 out of 11 tests that fail on main on this machine.
 - Next step: the PR (one, or the fix alone first).
 
 
+### test: `test_tracer.py` leaks `XONSH_SHOW_TRACEBACK` (T73.10)
+
+`test_trace_in_script` wrote into the test process's `os.environ`, so every later test saw the variable. Branch `test/tracer-env-leak` (worktree `../xonsh-tracer-env-leak`, from `upstream/main`), one commit. After the file's tests, the variable is in `os.environ` before the change and not after. Xonsh's suite (3.13, temporary HOME) fails the same 13 tests on the branch and on `upstream/main`.
+
+- Nothing to remove from xoxo.
+- Next step: the PR.
+
+
 ## To do
 ### feat: disown args
 
@@ -73,10 +81,6 @@ when a stage before the last is still running when the last one ends, the pipeli
 
   - Proposed fix: as bash does, close the shell's write end right after starting a stage that is a real program (plain `Popen`); the child has its copy. A function alias run in a thread writes to the fd itself, so its end stays open until the thread ends (`procs/proxies.py` closes it then). Smaller alternative: `PrevProcCloser` blocks on each previous stage and closes its pipe at once, with no sleep.
   - Next step: prototype in `../xonsh`, run it under xoxo, re-run `tools/bench_vs_shells.py A5 A6 B2 B12` and Xonsh's tests; then the PR.
-
-### test: `test_tracer.py` leaks `XONSH_SHOW_TRACEBACK` into the test process (found 2026-12-20)
-
-`tests/built_ins/test_tracer.py` (lines 32–34 and 83): `env = os.environ` then `env["XONSH_SHOW_TRACEBACK"] = "1"` writes into the pytest process's own environment, for every later test (any `Env()` built from `os.environ` sees it). Fix: `env = dict(os.environ)` or `monkeypatch.setenv`.
 
 ### bug: ^Z does nothing after a `$(…)` (found 2026-12-23)
 
