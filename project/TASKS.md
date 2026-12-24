@@ -153,7 +153,7 @@ From the "Polish candidates" (T73.1–T73.9), then every "To do" of `backlog_xon
 - **Tests**: `tests/procs/test_specs_llm.py` (new if absent): after the start of `a | b`, the shell's write end is closed; an alias in a thread as first, middle and last stage keeps its whole output; a bound on the time of `sleep 0.005 | cat`, wide enough for a slow CI, or none if it cannot be both.
 - **Done**: the times before and after in plain Xonsh, in the backlog item. To remove from xoxo once released: `_install_closed_pipes` (T73.1).
 
-### [ ] T73.13 Xonsh: `$PATH = "$PATH:/x"` keeps the path
+### [x] T73.13 Xonsh: `$PATH = "$PATH:/x"` keeps the path
 
 - **Branch** `fix/path-self-reference`, worktree `../xonsh-path-self-reference`. **Item**: "bug: `$PATH = "$PATH:…"` recurses forever".
 - **Do**: the item's fix, in `Env._set_item` (`environ.py`), after `_without_self_reference` of xoxo's `runtime/xonsh_env.py`: when the variable holds an `EnvPath`, an entry of the new value that is only `$NAME` or `${NAME}` is replaced by the entries held, as stored. A string is split at `os.pathsep`. Other references stay.

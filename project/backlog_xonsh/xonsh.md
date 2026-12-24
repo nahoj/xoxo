@@ -63,18 +63,18 @@ The shell kept its copy of a pipe's write end until it saw the writing program e
 - Once a Xonsh release has it: remove `_install_closed_pipes` (T73.1) and its compat row.
 - Next step: the PR.
 
+### bug: `$PATH = "$PATH:…"` recurses forever (T73.13)
+
+An entry `$PATH` was stored as text and expanded to itself at each read. Branch `fix/path-self-reference` (worktree `../xonsh-path-self-reference`, from `upstream/main`), one commit, which replaces such an entry by those held, a list default included (`$CDPATH`). `$PATH="$PATH:/x" cmd` recursed too, and no longer does. A variable not set yet (`$MYPATH = "$MYPATH:/x"`) still recurses. Xonsh's suite (3.14, temporary HOME) fails the same 12 tests as `upstream/main`.
+
+- Once a Xonsh release has it: remove `_without_self_reference` and `_set_item` from `runtime/xonsh_env.py`; with the pattern fix also released, the whole module and its rows in `../../tests/backend/test_xonsh_env.py`. Keep `tests/e2e/test_repl.py::test_a_path_assigned_itself_keeps_its_entries`.
+- Next step: the PR.
+
 
 ## To do
 ### feat: disown args
 
 Accept the same % args as bg/fg: `disown %N`, `%+`, `%-`, `%%`.
-
-### bug: `$PATH = "$PATH:…"` recurses forever (T35.2, decision 195; reproduced in plain Xonsh 2026-12-20)
-
-`$PATH = "$PATH:/x"` then `echo hi`: `RecursionError`, and every later command too, the prompt's completion included. Xonsh stores the entry `$PATH` as text and expands it at each read (`_expandpath`), so it reads itself. The bash habit (`$PATH = "/opt/bin:$PATH"`) breaks the shell. `$PATH = ["/opt/bin", "${PATH}"]` too.
-
-- Fix (what xoxo does in `Env._set_item`): in a path variable (an `EnvPath`) assigned a string or a list, an entry that is only `$NAME` or `${NAME}` is replaced by the entries the variable held, as stored, not expanded. Other embedded references (`"$PATH/x"`) stay as they are. Alternative: an error at the assignment.
-- Once a Xonsh release has it: remove `_without_self_reference` and `_set_item` from `runtime/xonsh_env.py`; with the pattern fix also released, the whole module and its rows in `../../tests/backend/test_xonsh_env.py`. Keep `tests/e2e/test_repl.py::test_a_path_assigned_itself_keeps_its_entries`.
 
 ### perf: `Env`'s variable-pattern lookup scans every variable (T25.2, decision 151)
 
