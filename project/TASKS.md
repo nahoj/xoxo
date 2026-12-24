@@ -6,7 +6,7 @@ Citations: `../docs/technical/architecture.md` is cited by its heading ("ARCHITE
 
 ## State
 
-M73 is done and reviewed; its tasks: `git show 9693d33:project/TASKS.md`.
+M73 is done and reviewed; its tasks: `git show 9693d33:project/TASKS.md`. Next: T74 and T75, bugs of Xonsh that xoxo still works around (decision 212).
 
 ## Conventions for implementers
 
@@ -27,6 +27,30 @@ M73 is done and reviewed; its tasks: `git show 9693d33:project/TASKS.md`.
 - **Parallel tests.** Parametrize ids must not depend on the hash seed (no `repr` of a set: sort it), or xdist's workers collect different tests. A test that fails only under `-n` is fixed; if it cannot be, pin it with `@pytest.mark.xdist_group("name")` and write the reason next to it (the config would need `--dist loadgroup`).
 - **Flaky tests.** A fix for a flaky row is checked by running that row (or its file) in a loop under load, for example `for i in $(seq 20); do uv run tools/test.py -n auto tests/…::row || break; done` with a full `tools/test.py -n auto` started beside it. Repeated full runs on a quiet machine are not an exit criterion: M19's sixteen found nothing, while M18's failure showed only under a load of 16–18 (PO, 2026-11-22). Otherwise one full run, plus the warnings summary check, is enough.
 - **Tests first-class.** Table-driven, one row per behavior (`.xo` case files and tables: `tests/xocases.py`, `project/skills/xoxo-testing`). No test may touch the user's Xonsh or xoxo configuration: the autouse session fixture `isolated_home` sets `HOME`, `XONSH_*` and `XDG_*` to a temp dir for every test and every process a test starts, and a session check fails the run if the real home's xoxo directories changed.
+
+## [ ] T74 Xonsh: `swap` leaves no key in the thread's values, in the two cases left
+
+`Env.swap` still leaves a key in the thread's values, where it hides what is set afterwards:
+
+- the current name of a deprecated variable: `swap(RAISE_SUBPROC_ERROR=True)` sets the name it is synced with too, and only the name given is restored;
+- a swap that fails: the variables are set before the `try`, so those set before one whose value cannot be converted stay.
+
+What to do:
+
+- **Xonsh**: a commit on `fix/swap-process-wide-effects` (PR 6706, worktree `../xonsh-swap-process-wide`). What to restore includes the synced name (`Var.sync`), and the values are set inside the `try`. Tests in `tests/test_environ_llm.py`: both cases, with the key held by the thread before the swap and not. Read `../xonsh/AI_POLICY.md`.
+- **The stack**: merge the branch again into `xoxo_patches_rolling_rebase`, a new tag, xoxo's pin (`backlog_xonsh/xonsh.md`, "To submit"). Only the PO pushes, Xonsh's tag before xoxo.
+- **xoxo**: remove `_unpinning`, `_xonsh_swap` and its hash in `test_xonsh_compat.py`, the line of the docstring of `runtime/xonsh_env.py`, and the sentence "Two cases still leave a key…" of the backlog. Keep the two tests of `test_xonsh_env.py` (`test_a_swap_of_a_deprecated_name_pins_neither`, `test_a_swap_that_fails_pins_nothing`): they must pass without the workaround.
+
+## [ ] T75 Xonsh: the last command of a pipeline is reaped once
+
+Under load, a last command that failed can read as a success. `proc_untraced_waitpid` (`xonsh/procs/jobs.py`) calls `os.waitpid` without the lock of the `Popen`: when another thread's `poll()` (`PrevProcCloser`) comes between that call and the assignment of `returncode`, it gets `ECHILD` and `Popen` stores 0. xoxo works around it (`install_locked_waitpid`, `runtime/xonsh_jobtable.py`, whose comment has the details and a measure). Known upstream, with no fix: PR 6634's last commit describes it under "Lost exit status", with rates for macOS and Linux.
+
+What to do:
+
+- **Xonsh**: a branch `fix/waitpid-lock` and its worktree, from the tip of `xoxo_patches_rolling_rebase`. The body of `install_locked_waitpid` moves into `proc_untraced_waitpid`: the lock of the `Popen`, or of a `PopenThread`'s `.proc`, held from the waitpid to the assignment; without `hang`, a lock already taken means that nothing is known yet. Tests in `tests/procs/`: the interleaving, forced with events rather than load, for a `Popen` and a `PopenThread`; `hang=False` does not wait for the lock. Read `../xonsh/AI_POLICY.md`.
+- **The stack**: merge it, a new tag, xoxo's pin, as in T74 (one tag for both if they are done together). An item in `backlog_xonsh/xonsh.md`, "To submit".
+- **xoxo**: remove `install_locked_waitpid`, its call in `xonsh_backend.py` and its tests in `test_xonsh_compat.py` (`test_what_xoxo_wraps_to_reach_the_stages_on_ctrl_c` reads the function through `__wrapped__`).
+- **Done**: the measure of the comment, before and after without the workaround: a 3-command pipeline whose last command fails, 400 runs, with 12 busy loops (it was 10 wrong of 400).
 
 <!--
 ## Wish list
