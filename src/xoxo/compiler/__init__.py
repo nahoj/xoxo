@@ -24,7 +24,7 @@ from xoxo.syntax import (
     parse,
     scan,
 )
-from xoxo.syntax.tokens import BODY_OPENERS, Tok
+from xoxo.syntax.tokens import BODY_OPENERS, Tok, Token
 
 __all__ = [
     "AliasCode",
@@ -142,7 +142,7 @@ def _analyse(src: SourceFile, provided: Collection[str] | None) -> Checked:
         with _nesting_reported(src):
             return _parsed_and_compiled(src, provided)
     except XoxoSyntaxError as error:
-        # too deeply nested: no parse, which its readers would recurse over
+        # too deeply nested or too long: no parse, which its readers would recurse over
         return Checked(error, None)
 
 
@@ -183,20 +183,48 @@ _OPENERS = BODY_OPENERS | {Tok.PSUBST_OPEN, Tok.JOB_OPEN, Tok.PY_OPEN}
 _CLOSERS = frozenset({Tok.CLOSE, Tok.PY_CLOSE})
 # Fewer nested brackets than this are not why the parse was too deep (`f(1 + 1 + …)`).
 _DEEP = 20
+# A line with fewer characters is not why it was (`1+1+…` takes hundreds of terms).
+_LONG = 200
 
 
 @contextmanager
 def _nesting_reported(src: SourceFile) -> Iterator[None]:
     """A ``RecursionError`` of the body, which only parses, lowers and compiles ``src``,
-    as Python's error for its own limit, at the deepest opener."""
+    as an error of the source: Python's for its own limit, at the deepest opener, or
+    else that of a long expression (`1+1+…`), at the longest line."""
     try:
         yield
     except RecursionError:
+        # Python's recursion limit is not raised for the compilation, though Python
+        # itself compiles longer expressions: the readers of the tree of ``analyse``
+        # (highlighting, completion) recurse over it too.
         span = _deepest_opener(src)
-        if span is None:  # not the nesting of brackets
+        if span is not None:
+            diagnostic = Diagnostic(span, "too many nested parentheses")
+        elif (start := _long_line_start(src)) is not None:
+            diagnostic = Diagnostic(
+                start,
+                "expression too long to compile",
+                "split it into several statements",
+            )
+        else:  # the caller's stack is what is deep (a file that sources itself)
             raise
-        diagnostic = Diagnostic(span, "too many nested parentheses")
         raise XoxoSyntaxError(diagnostic, src) from None
+
+
+def _long_line_start(src: SourceFile) -> Span | None:
+    """The first token of the logical line that has the most tokens; None when that
+    line is short."""
+    lines: list[list[Token]] = [[]]
+    for token in scan(src).tokens:
+        if token.kind is Tok.NEWLINE:
+            lines.append([])
+        elif token.end > token.start and token.kind is not Tok.INDENT:
+            lines[-1].append(token)
+    longest = max(lines, key=len)
+    if not longest or longest[-1].end - longest[0].start < _LONG:
+        return None
+    return Span(longest[0].start, longest[0].end)
 
 
 def _deepest_opener(src: SourceFile) -> Span | None:

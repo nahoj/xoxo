@@ -112,7 +112,7 @@ From the "Polish candidates" (T73.1–T73.9), then every "To do" of `backlog_xon
 - **Docs**: `builtin_unix_commands.md`, `trace` ("on standard error") ; a row of `differences_from_xonsh.toml` (then `tools/gen_docs.py`): Xonsh's goes to standard output.
 - **Files**: the two above, tests, docs.
 
-### [ ] T73.8 An expression too long to compile: an error, not a traceback
+### [x] T73.8 An expression too long to compile: an error, not a traceback
 
 - **Concern**: `compiler/__init__.py`, `_nesting_reported`. `print(1+1+…)` with 500 terms prints a `RecursionError` traceback of xoxo's own code.
 - **Do**: when `_deepest_opener` finds nothing, raise an `XoxoSyntaxError` "expression too long to compile", hint "split it into several statements", at the first token of the logical line that has the most tokens (from `scan`, which does not recurse). For `compile_xoxo`, `compile_alias` and `analyse` alike.
