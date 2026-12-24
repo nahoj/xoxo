@@ -21,7 +21,10 @@ https://github.com/xonsh/xonsh/pull/6706
 
 fix/swap-thread-local-leftover ≈ Commit 1 without the rest = keep until PR merged just in case.
 
-The cases it leaves are fixed apart: T74, below.
+T74 is added at its end (two commits, not pushed yet): `swap` restored only the names it was given. Stayed in the thread, hiding later changes: the variable a name is synced with (`$RAISE_SUBPROC_ERROR` and `$XONSH_SUBPROC_CMD_RAISE_ERROR`, both ways, so after each `check_output()` too), the variables set before one whose value cannot be converted, and a name given both in the dict and as a keyword.
+
+- `xoxo_patches_rolling_rebase` has the same change as a branch of its own, `fix/swap-leftovers` (worktree `../xonsh-swap-leftovers`), merged after the others: not to submit. When the stack is rebuilt on the PR's branch, that merge goes.
+- Next step: push the branch, and add the three cases to the PR's description.
 
 ### test: don't read real rc files, and use C locale
 
@@ -39,7 +42,7 @@ fixes 6 out of 11 tests that fail on main on this machine.
 
 ## To submit
 
-The branches of T73.10 to T73.18, then T74 and T75, are stacked in that order in `xoxo_patches_rolling_rebase` (2026-12-24), one merge each: each starts from the merge before it, no longer from `upstream/main`. To open a PR: `git rebase --onto upstream/main BRANCH~1 BRANCH`.
+The branches of T73.10 to T73.18, then T74 (now in PR 6706) and T75, are stacked in that order in `xoxo_patches_rolling_rebase` (2026-12-24), one merge each: each starts from the merge before it, no longer from `upstream/main`. To open a PR: `git rebase --onto upstream/main BRANCH~1 BRANCH`.
 
 xoxo depends on a tag of that branch (decision 212) and no longer works around what it fixes. When the branch changes: a new tag `xoxo-DATE` (`xoxo-DATE-2` for a second one that day), pushed, then the tag in `pyproject.toml` and `uv lock`.
 
@@ -57,7 +60,7 @@ xoxo on a Xonsh without a fix (its runtime tests, on `main` plus only the three 
   - the suspend key (T73.11): with atuin, whose handler runs a `$(…)` of Xonsh, ^Z never works.
   - function aliases in a pipeline (PR 6703): output lost now and then.
   - the lost exit status (T75): serious but rare. A last command that fails reads as a success, silently (`$?`, `&&`, `if`): 16 of about 5,000 pipelines on an overloaded machine, 0 of 452 on a quiet one.
-  - what a swap leaves (T74): serious but unusual. After one `RAISE_SUBPROC_ERROR=1 cmd`, every command that fails raises `CalledProcessError`; after a `FOO=1 XONSH_HISTORY_SIZE='x y' cmd`, refused, `$FOO` stays 1.
+  - what a swap leaves (T74, in PR 6706): serious but unusual. After one `RAISE_SUBPROC_ERROR=1 cmd`, every command that fails raises `CalledProcessError`; after a `FOO=1 XONSH_HISTORY_SIZE='x y' cmd`, refused, `$FOO` stays 1.
 - Little or nothing for xoxo: the others.
 
 ### fix+perf: `source` through the script cache (2026-12-19)
@@ -137,15 +140,6 @@ A callable alias started in a thread from inside an alias with `env` did not see
 
 dash and `bash --posix` print `name='value'` without the word `alias`, and `parse_aliases` dropped such lines. Branch `fix/source-sh-aliases` (worktree `../xonsh-source-sh-aliases`, from `upstream/main`), one commit: for the `sh` family the output is read as shell words, so a value may hold quotes or span lines. By hand in plain Xonsh, `source-sh` of `alias zz='echo ran'` then `zz`: command not found → `ran`. Xonsh's suite (3.14, temporary HOME) fails the same 12 tests as `upstream/main`, and xoxo's passes on the branch.
 
-- Next step: the PR.
-
-
-### bug: a swap leaves values in its thread (T74)
-
-`Env.swap` restored only the names it was given. Stayed in the thread, hiding later changes: the variable a name is synced with (`$RAISE_SUBPROC_ERROR` and `$XONSH_SUBPROC_CMD_RAISE_ERROR`, both ways, so after each `check_output()` too), the variables set before one whose value cannot be converted, and a name given both in the dict and as a keyword. Branch `fix/swap-leftovers` (worktree `../xonsh-swap-leftovers`), one commit. Xonsh's suite (3.14, temporary HOME): nothing new fails (run with T75).
-
-- Needs PR 6706, whose `swap` it changes: open it once that one is merged, or add the commit to it.
-- Rebased on `upstream/main`, `tests/test_environ_llm.py` conflicts (keep only the tests of the commit).
 - Next step: the PR.
 
 
