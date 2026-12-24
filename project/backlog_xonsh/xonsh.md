@@ -88,7 +88,7 @@ Since `VarPattern` (#6223, 0.23.0), each typed read, write or detype of a variab
 - Merges: `environ.py` merges cleanly with PR 6706 (its tests and ours pass) and with `perf/env-var-patterns`; `tests/test_environ_llm.py` conflicts with both, each appending at its end (keep both).
 - Not done: a cache per layer (global, each swap frame), updated per key and merged in `detype()`: faster for a thread with local values, but a full `detype()` is 2.2 ms after T73.14. It must not cache values that change in place (`EnvPath`, lists, dicts, overlays; `$PATH` also expands by the thread's variables), and registering a `Var` or `VarPattern` must invalidate every layer.
 - Nothing to remove from xoxo.
-- Next step: the PR.
+- Next step: the PR (its commit lacks the `Co-Authored-By` line the others have).
 
 
 ### feat: `disown`, `fg` and `bg` take `%N`, `%+`, `%-`, `%%` (T73.16)

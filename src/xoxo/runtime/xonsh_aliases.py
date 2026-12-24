@@ -39,6 +39,7 @@ from xoxo.runtime.aliases import (
     word_alias,
 )
 from xoxo.runtime.convert import report_exit
+from xoxo.runtime.subshell import OWN_DIRSTACK
 from xoxo.runtime.types import CommandError
 from xoxo.runtime.xonsh_jobtable import THREAD_PROCS
 
@@ -441,15 +442,18 @@ def _with_table(
     alias: FuncAlias, table: tuple[object, dict[str, Any], dict[str, str]]
 ) -> FuncAlias:
     """A builtin as xonsh's thread runs it from a subshell: the thread's context is
-    empty, so it would read and write the shell's table."""
+    empty, so it would read and write the shell's table and directory stack."""
     func = alias.func
+    dirstack = OWN_DIRSTACK.get()
 
     @functools.wraps(func)  # xonsh reads the signature and the thread attributes
     def run(*args: Any, **kwargs: Any) -> Any:
         token = _TABLE.set(table)
+        own = OWN_DIRSTACK.set(dirstack)
         try:
             return func(*args, **kwargs)
         finally:
+            OWN_DIRSTACK.reset(own)
             _TABLE.reset(token)
 
     return FuncAlias(alias.name, run)

@@ -2,7 +2,7 @@
 
 Execution speed is not optimized (architecture, Principles). This page measures where xoxo stands, and when it is faster: when Python in the shell replaces an external program.
 
-Measured 2026-12-13 at commit 61c598f, on Linux (8 cores), with bash 5.3, zsh 5.9 and nushell 0.117. Each snippet runs in a loop inside one shell process, timed by the shell; the best of 3 runs (the pipeline rows and the two that count files and words: 2026-12-24, with T73.1). Start-up is not included. To reproduce: `uv run python tools/bench_vs_shells.py [CASE-PREFIX…]`; its source holds the exact snippets.
+Measured 2026-12-13 at commit 61c598f, on Linux (8 cores), with bash 5.3, zsh 5.9 and nushell 0.117. Each snippet runs in a loop inside one shell process, timed by the shell; the best of 3 runs (the pipeline rows and the two that count files and words: 2026-12-24). Start-up is not included. To reproduce: `uv run python tools/bench_vs_shells.py [CASE-PREFIX…]`; its source holds the exact snippets.
 
 ## Start-up
 

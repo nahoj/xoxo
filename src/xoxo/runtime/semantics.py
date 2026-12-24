@@ -217,7 +217,8 @@ def start(
         number = f"[{proc.job_number}]"
         if proc.pids:  # a thread has none
             number += f" {proc.pids[-1]}"
-        print(number, file=sys.stderr, flush=True)
+        # in one write: the job may print meanwhile
+        print(f"{number}\n", end="", file=sys.stderr, flush=True)
         session.background.add(proc.job_number, proc, plan.job_line)
 
     def finish() -> Result:

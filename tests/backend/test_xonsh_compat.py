@@ -788,6 +788,11 @@ def test_the_directory_builtins_read_the_modules_stack(
     monkeypatch.setattr(dirstack, "DIRSTACK", ["/elsewhere"])
     monkeypatch.setitem(dirstack.XSH.env, "PWD", "/here")
     assert dirstack.dirs_fn(long=True) == ("/here /elsewhere\n", None, 0)
+    # what xoxo wraps to give the stack back while the `on_chdir` handlers run
+    change = inspect.unwrap(dirstack._change_working_directory)
+    assert "on_chdir.fire(" in inspect.getsource(change)
+    for builtin in (dirstack.cd, dirstack.pushd_fn, dirstack.popd_fn):
+        assert "_change_working_directory(" in inspect.getsource(builtin)
 
 
 def test_the_tracer_prints_through_a_keyword_default() -> None:

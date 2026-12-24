@@ -677,6 +677,23 @@ def _until_running(fd: int, command: str) -> None:
         _read_for(fd, 0.1)
 
 
+def _until_in_the_foreground(fd: int, shell: int, stages: int) -> None:
+    """Until ``stages`` processes have the terminal and run: a ^Z that comes between
+    the start of two stages, or before `fg` has continued them, stops some or none, and
+    the pipeline goes on."""
+    import subprocess
+
+    t0 = time.monotonic()
+    while True:
+        group = os.tcgetpgrp(fd)
+        command = ["pgrep", "-g", str(group), "-r", "R,S"]
+        found = subprocess.run(command, capture_output=True).stdout.split()
+        if group != shell and len(found) == stages:
+            return
+        assert time.monotonic() - t0 < 10, (group, found)
+        _read_for(fd, 0.05)
+
+
 def _answer(fd: int) -> "re.Match[bytes]":
     """What ``AFTER`` prints."""
     os.write(fd, AFTER)
@@ -703,11 +720,11 @@ def test_ctrl_z_and_fg_of_a_pipeline_whose_first_stage_runs(tmp_path: Path) -> N
         for line in (None, b"fg\r"):
             if line:
                 os.write(fd, line)
-                _read_for(fd, 1.0)  # it is in the foreground again
+            _until_in_the_foreground(fd, pid, 2)
             os.write(fd, b"\x1a")
             assert b"Stopped" in ANSI.sub(b"", _to_the_prompt(fd, 2))
         os.write(fd, b"fg\r")
-        _read_for(fd, 1.0)
+        _until_in_the_foreground(fd, pid, 2)
         _ctrl_c_to_the_prompt(fd)
         assert not _running(marker)
         found = _answer(fd)

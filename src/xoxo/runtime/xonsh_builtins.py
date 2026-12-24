@@ -121,24 +121,59 @@ def sync_pwd() -> None:
 
 # Xonsh's builtins use the module's global `DIRSTACK`, and rebind it (`dirs -c`): the
 # one of a stage's or job's thread is put there while they run.
-_DIRSTACK_LOCK = threading.RLock()
+_DIRSTACK_LOCK = threading.Lock()
+# `.shell`, on the thread that has the lock: the shell's stack.
+_HOLDER = threading.local()
+
+
+def _take_dirstack() -> None:
+    _DIRSTACK_LOCK.acquire()
+    _HOLDER.shell = xonsh_dirstack.DIRSTACK
+    own = subshell.OWN_DIRSTACK.get()
+    if own is not None:
+        xonsh_dirstack.DIRSTACK = own
+
+
+def _give_dirstack() -> None:
+    if not hasattr(_HOLDER, "shell"):  # ^C while waiting to take it again
+        return
+    own = subshell.OWN_DIRSTACK.get()
+    if own is not None:
+        own[:] = xonsh_dirstack.DIRSTACK  # it may have been rebound
+        xonsh_dirstack.DIRSTACK = _HOLDER.shell
+    del _HOLDER.shell
+    _DIRSTACK_LOCK.release()
 
 
 @contextlib.contextmanager
 def own_dirstack() -> Iterator[None]:
     """Run the body, a directory builtin of xonsh's, on the caller's stack."""
-    with _DIRSTACK_LOCK:
-        own = subshell.OWN_DIRSTACK.get()
-        if own is None:
-            yield
-            return
-        shell = xonsh_dirstack.DIRSTACK
-        xonsh_dirstack.DIRSTACK = own
+    _take_dirstack()
+    try:
+        yield
+    finally:
+        _give_dirstack()
+
+
+def _install_unlocked_chdir() -> None:
+    """Let go of the stack while xonsh changes the directory: it runs the `on_chdir`
+    handlers there, which may call `cd`, or wait for a stage or a job that does."""
+    original = xonsh_dirstack._change_working_directory
+    if getattr(original, "xoxo_wrapped", False):
+        return
+
+    @functools.wraps(original)
+    def change(*args: Any, **kwargs: Any) -> Any:
+        if not hasattr(_HOLDER, "shell"):  # not called by a builtin
+            return original(*args, **kwargs)
+        _give_dirstack()
         try:
-            yield
+            return original(*args, **kwargs)
         finally:
-            own[:] = xonsh_dirstack.DIRSTACK  # it may have been rebound
-            xonsh_dirstack.DIRSTACK = shell
+            _take_dirstack()
+
+    change.xoxo_wrapped = True  # type: ignore[attr-defined]
+    xonsh_dirstack._change_working_directory = change
 
 
 def dirstack() -> list[str]:
@@ -305,6 +340,7 @@ class Builtins:
         # `source` is xoxo's (`define_source`): `source-xonsh` is the name
         # that keeps meaning "a xonsh file".
         XSH.aliases["source-xonsh"] = XSH.aliases["source"]
+        _install_unlocked_chdir()
         XSH.aliases["cd"] = wrap_cd(XSH.aliases["cd"])
         for name in ("pushd", "popd", "dirs"):
             XSH.aliases[name] = synced(XSH.aliases[name])

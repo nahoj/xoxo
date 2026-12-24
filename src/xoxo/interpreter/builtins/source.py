@@ -137,8 +137,9 @@ def source_file(session: Session, args: Sequence[str]) -> int:
         argv: tuple[str, ...] = ("source-xonsh", "-e")
     else:  # what the file prints is shown, as when bash sources it
         argv = (f"source-{language}", "--show-output")
-    # A name that starts with `-` would be read as an option by xonsh's commands.
-    paths = [f"./{p}" if p.startswith("-") else p for p in args]
+    # A bare name: the shells look it up in `$PATH`, and xonsh's commands read one that
+    # starts with `-` as an option.
+    paths = [f"./{p}" if p.startswith("-") or "/" not in p else p for p in args]
     # Called here, not started by the backend: in a subshell, what the file sets and
     # the aliases it defines must reach the subshell's own, as with `source-bash`.
     alias = session.backend.alias(argv[0])

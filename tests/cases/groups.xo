@@ -495,10 +495,10 @@ printenv FROM_FILE || echo $?
 # `source` of a shell file stays in the subshell as `source-bash` does
 # (with a `#!`: `source-sh` loses aliases)
 printf '#!/bin/bash\nexport BV=1; alias zz=ls\n' > b.sh
-( source ./b.sh; printenv BV; command -v zz )
+( source b.sh; printenv BV; command -v zz )
 printenv BV || echo unset
 command -v zz || echo no
-source ./b.sh
+source b.sh
 printenv BV
 command -v zz
 #> 1
@@ -510,8 +510,8 @@ command -v zz
 
 # a file that fails: its status, in a subshell or not
 echo 'echo out; false' > bad.sh
-( source ./bad.sh ) || echo status $?
-source ./bad.sh || echo status $?
+( source bad.sh ) || echo status $?
+source bad.sh || echo status $?
 #> out
 #> status 1
 #> out
@@ -855,3 +855,23 @@ $AUTO_PUSHD = True
 dirs
 #> /usr /
 #> /
+
+# so with `command`, which xonsh runs in a thread of its own
+$AUTO_PUSHD = False
+cd /
+( command pushd /usr >/dev/null; dirs ) | cat
+dirs
+#> /usr /
+#> /
+
+# an `on_chdir` handler may call `cd`, and wait for a stage that does
+$AUTO_PUSHD = False
+cd /
+@events.on_chdir
+def show(olddir, newdir, **kw):
+    if newdir == "/usr":
+        $ ( pushd /dev >/dev/null; dirs ) | cat
+        $ cd /etc
+pushd /usr
+#> /dev /usr /
+#> /etc /
