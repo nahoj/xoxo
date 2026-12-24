@@ -90,7 +90,7 @@ sleep 30 &; disown 1      # the shell forgets job 1
 
 ### `exit`
 
-[Xonsh builtin](https://xon.sh/aliases.html#exit-quit-eof). `exit 3` ends with status 3. `exit(3)` and `quit(3)`, with parentheses, are Python's (`exit()` gives 0); `exit("message")` prints it on stderr and gives 1.
+[Xonsh builtin](https://xon.sh/aliases.html#exit-quit-eof). `exit 3` ends with status 3. `exit(3)` and `quit(3)`, with parentheses, are Python's (`exit()` gives 0); `exit("message")` prints it on stderr and gives 1. As a stage of a pipeline or before `&`, `exit` ends only that.
 
 ```xoxo
 exit 3                    # the shell ends with status 3
@@ -183,7 +183,9 @@ Execute the contents of shell files in a supported language in the current conte
 
 Each file's language is detected using its extension, or, if ambiguous, its `#!` line. Files whose `#!` line names `osh` are treated as bash. Files whose type is not detected are executed as xoxo.
 
-All files in a `source FILES` command must be in the same language, or nothing runs. `source FILES | cmd` is an error.
+All files in a `source FILES` command must be in the same language, or nothing runs.
+
+As a stage of a pipeline or before `&`, `source` and every `source-*` command run in a [subshell](language/reference.md#subshells): the output is piped, and nothing the files set is left.
 
 The output of the executed code is shown.
 

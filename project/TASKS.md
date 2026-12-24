@@ -78,7 +78,7 @@ From the "Polish candidates" (T73.1–T73.9), then every "To do" of `backlog_xon
 - **Docs**: `reference.md` (where a pipeline's ending or ^C on a job is described; "`fg` and `bg` do not act on it" stays true of a job that is one thread).
 - **Files**: the four above, tests, docs.
 
-### [ ] T73.4 `exit` and `source…` as a stage or a job act in a subshell
+### [x] T73.4 `exit` and `source…` as a stage or a job act in a subshell
 
 - **Concern**: `runtime/semantics.py`. `source-xoxo FILE &` does nothing, silently (`source`, `source-xonsh`, `source-bash`, etc. too); `source f | cat` is Xonsh's "unthreadable" error; `exit 3 | cat` and `exit 3 &` end the shell.
 - **Design**: such a builtin that is a stage of a pipeline of several, or a job, is `( CMD )` (decision 203 already says what a subshell stage does). So nothing leaks and `exit` ends only the stage. A name that the user has redefined is theirs, unchanged.

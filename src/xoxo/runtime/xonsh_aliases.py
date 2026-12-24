@@ -204,6 +204,9 @@ _STDIN = _ThreadStdin()
 _EXIT = threading.local()
 
 
+_EXITS = ("exit", "quit", "EOF")  # xonsh's names for the one builtin
+
+
 def take_thread_exit() -> int | None:
     """The status of an `exit` run by the calling thread's subshell, once."""
     status: int | None = _EXIT.__dict__.pop("status", None)
@@ -593,10 +596,10 @@ class XoxoAliases(Aliases):  # type: ignore[misc]
         a text alias reached from xonsh's own code gets a runner that says it cannot."""
         name = key[0] if isinstance(key, list) else key
         if (
-            name == "exit"
+            name in _EXITS
             and THREADED.get() is not None
             and threading.current_thread() is not threading.main_thread()
-            and self._system.get("exit") is self._raw.get("exit")
+            and self._system.get(str(name)) is self._raw.get(str(name))
         ):
             rest = key[1:] if isinstance(key, list) else []
             return [_exit_into(_EXIT.__dict__), *rest]

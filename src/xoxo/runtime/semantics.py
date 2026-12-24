@@ -14,6 +14,7 @@ import pathlib
 import signal
 import sys
 from collections.abc import Callable, Iterator, Sequence
+from dataclasses import replace
 from functools import partial
 from typing import TYPE_CHECKING, Literal
 
@@ -85,6 +86,8 @@ def _run(
     resolved = expand_aliases(session, cmds, joins, whole=True)
     if isinstance(resolved, Group):
         return _run_group(session, resolved, capture, stdin, bang)
+    if len(resolved[0]) > 1:
+        resolved = [_as_stage(session, c) for c in resolved[0]], resolved[1]
     plan = Plan(session, *resolved, capture, stdin)
     with plan.files:
         flush_std()
@@ -99,6 +102,39 @@ def _run(
     if status is not None:  # the pipeline was `exit`: unwind like Python's exit
         raise SystemExit(status)
     return result
+
+
+# The builtins that change the shell they run in: as a stage of a pipeline or a job,
+# each runs in a subshell, as any stage does (decision 203).
+_IN_A_SUBSHELL = frozenset(
+    {
+        "exit",
+        "quit",
+        "EOF",
+        "source",
+        "source-xoxo",
+        "source-xonsh",
+        "source-bash",
+        "source-zsh",
+        "source-sh",
+        "source-foreign",
+    }
+)
+
+
+def _as_stage(session: "Session", cmd: Command) -> Command:
+    """``cmd`` as `( CMD )` when it is one of ``_IN_A_SUBSHELL``, not redefined by the
+    user; its redirections and `NAME=v` stay on the stage."""
+    name = cmd.argv[0]
+    if name not in _IN_A_SUBSHELL or cmd.stage is not None:
+        return cmd
+    if isinstance(name, Unaliased):
+        return cmd
+    if [d.kind for d in session.backend.definitions(name)[:1]] != ["builtin"]:
+        return cmd
+    alone = Command(cmd.argv)
+    body = stage([lambda: run(session, [alone], (), "", NO_STDIN, False)])
+    return replace(cmd, stage=body)
 
 
 def _descendants(pid: int) -> list[int]:
@@ -147,6 +183,7 @@ def start(
     try:
         resolved = expand_aliases(session, cmds, joins, whole=False)
         assert not isinstance(resolved, Group)
+        resolved = [_as_stage(session, c) for c in resolved[0]], resolved[1]
     except BaseException:
         TempFiles(session.temp, temps).discard()
         raise
@@ -173,7 +210,7 @@ def start(
         except BaseException:
             plan.files.discard()
             raise
-    if status is not None:  # `exit &`: nothing to wait for
+    if status is not None:  # `command exit &`: not a stage, nothing to wait for
         plan.files.discard()
         raise SystemExit(status)
     if announce and session.interactive and proc.job_number is not None:

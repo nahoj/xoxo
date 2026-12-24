@@ -967,6 +967,24 @@ def test_a_job_in_a_thread_is_numbered_without_a_pid(
     assert second == "[1]+  Done                    ( … )"
 
 
+def test_a_sourced_file_in_the_background_is_a_job(
+    session: Session,
+    repl: tuple[Repl, Any],
+    capfd: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    session.interactive = True
+    shell, pipe = repl
+    file = tmp_path / "f.xo"
+    file.write_text("sleep 0.2\n")
+    pipe.send_text(f"source-xoxo {file} &{ENTER}")
+    send_later(pipe, f"true{ENTER}{CTRL_D}", delay=1.0)
+    shell.run()
+    first, second = capfd.readouterr().err.splitlines()[:2]
+    assert first == "[1]"
+    assert second.startswith("[1]+  Done ")
+
+
 # --- `$?` after an error at the prompt (T7.7, interim) ----------------------
 
 # (inputs, what `@ $?` shows afterwards)

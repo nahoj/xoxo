@@ -260,3 +260,44 @@ up <<< x | cat
 #> 100000
 #> 100000
 #> X
+
+# `exit` as a stage or a job ends that alone (T73.4)
+echo a | exit 3 || echo after $?
+#> after 3
+
+quit 4 | cat
+true | EOF 2 || echo $?
+#> 2
+
+exit 3 & echo after
+#> after
+
+print(!(exit 3).wait().returncode)
+#> 3
+
+# `source…` as a stage or a job runs in a subshell
+echo 'export A=1; echo in-f; alias zz=ls' > f
+source-xoxo f &
+sleep 0.5
+source f | cat
+source-bash --show-output f | cat
+alias s='source f'
+s | tr a-z A-Z
+echo ${A:-unset}
+command -v zz || echo no
+#> in-f
+#> in-f
+#> in-f
+#> IN-F
+#> unset
+#> no
+
+# its `NAME=v` reaches the stage
+echo 'echo $B' > f
+B=2 source f | cat
+#> 2
+
+# a function alias named `source` is the user's
+@ aliases['source'] = lambda args: "mine\n"
+source | cat
+#> mine
