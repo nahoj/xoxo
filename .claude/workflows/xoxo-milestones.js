@@ -16,8 +16,9 @@ export const meta = {
 }
 
 // ---------------------------------------------------------------------------
-// A run takes work to done, unit by unit. A *unit* is what one review covers: a
-// milestone, or a few loose tasks reviewed together. For each unit:
+// A run takes work to done, unit by unit. A *unit* is what one review covers: about
+// five tasks, at the planner's judgement: a part of a milestone, a small milestone, or
+// a few loose tasks, without mixing repos or unrelated concerns. For each unit:
 //   [write tasks] -> implement (sessions) -> review -> fix -> check -> ... -> closed
 // "Closed" means: tasks done, reviewed, review fixes done and checked, task texts
 // deleted from TASKS.md (AGENTS.md). Review fixes are not left for later work: a
@@ -47,7 +48,7 @@ export const meta = {
 //                     two"), a request with no task yet ("p-strings like xonsh's"),
 //                     stops ("no review", "stop after T26.2"). Empty: the startable
 //                     unticked tasks of TASKS.md.
-//   maxReviews        units reviewed before stopping (default 3)
+//   maxReviews        units reviewed before stopping (default 10)
 //   fixRounds         fix + check rounds per unit before what is left is moved out
 //                     (default 2)
 //   firstInstruction  text appended to the first implementer's prompt
@@ -56,7 +57,7 @@ export const meta = {
 
 const A = typeof args === 'string' ? { goal: args } : (args || {})
 const GOAL = (A.goal || '').trim()
-let maxReviews = A.maxReviews || 3 // one more for each intake that adds tasks
+let maxReviews = A.maxReviews || 10 // one more for each intake that adds tasks
 const FIX_ROUNDS = A.fixRounds || 2
 const REPO = '/home/jg/perso/soft/shell/xoxo'
 const GP = 'general-purpose'
@@ -87,6 +88,7 @@ const OPUS_COMMON = `${COMMON} \`${OPUS_TRAILER}\`.`
 
 const added = [] // what the intake steps added to the goal
 let inbox = false // the janitor saw notes in project/INBOX.md
+let openUnit = '' // the unit the planner last chose, until it closes
 
 function goalText() {
   const goal = GOAL ? `\nThe PO's goal for this run: "${GOAL}"\n` : '\nThe PO gave no goal: the work is the startable unticked tasks of project/TASKS.md.\n'
@@ -219,13 +221,17 @@ function planPrompt(history) {
 ${goalText()}
 Steps already taken in this run: ${done.length ? done.join('; ') : '(none)'}
 Read ${REPO}/project/TASKS.md, project/STATUS.md and \`git log --oneline -30\`.
-Backlog items the goal names are in project/backlog/ (nahoj.md, agent-proposed.md); they
+${openUnit ? `Open unit, chosen earlier in this run: ${openUnit}. Keep its boundary unless there is a reason to move it.\n` : ''}Backlog items the goal names are in project/backlog/ (nahoj.md, agent-proposed.md); they
 have no task text until the "write" step makes them tasks.
-Find the current *unit*: the work one review covers. A milestone is one unit. Loose
-tasks (small, unrelated, from the backlog, or across milestones) taken together in this run
-are one unit, named by their ids; split them only if together they would be too much
-for one careful review. The goal bounds everything: never a task, review or step
-outside it.
+Find the current *unit*: the work one review covers. Use judgement: usually about 5
+tasks, fewer when they are large or risky, more when they are small and alike. A unit
+never mixes repos (xoxo's tasks and Xonsh's are separate units) or unrelated concerns,
+and reviewing early is better when later tasks build on these. A milestone may thus be
+several units, cut in TASKS.md order; a small one is one unit. Loose tasks are grouped
+the same way. A closed unit's task texts are gone from TASKS.md, so the current unit is
+among the texts still there: the ticked ones not yet reviewed, then the unticked ones up
+to the boundary. Name it "M26" (a whole milestone), "M26 T26.1-T26.5" (part of one) or
+by its task ids. The goal bounds everything: never a task, review or step outside it.
 Answer the first that applies:
 - "fix": the unit has a "Review <unit>" commit and an unticked item in its "Review
   fixes" list in TASKS.md.
@@ -281,7 +287,8 @@ behaviour (\`uv run xoxo -c …\`, \`--dump tokens\`).
 - Tasks: each says where the new behaviour goes (docs, case files or tables, code) and
   ends with what proves it done. Mark a task that applies only after a PO answer.
 - A feature that takes several tasks is a milestone, numbered as the Conventions say
-  ("Milestones"); the design they share goes at the top of its section.
+  ("Milestones"); the design they share goes at the top of its section. Order its tasks
+  so that it cuts into review units of about 5: a concern together, Xonsh apart from xoxo.
 - If the work is small and clear once written, say so in the task ("one session").
 - A backlog item (project/backlog/) made into a task: as its file's header says, in the
   same commit. Unrelated tasks stay loose: no milestone to hold them.
@@ -330,6 +337,9 @@ Output: decision, instruction (precise: what to do, which files, that your edits
 its commit), recorded.`
 }
 
+const CHECKS = `Run the checks the Conventions ask; those for the end of a milestone
+   only in its last unit, before that the ones the changes call for.`
+
 function reviewPrompt(unit, tasks, reports, arbitrations) {
   return `You review xoxo unit ${unit} (tasks ${tasks.join(', ')}). Sonnet implementers wrote
 it. Your job is to bring it to done, not to plan later work.
@@ -341,8 +351,9 @@ Implementers' reports: ${reports.length ? reports.join('\n---\n') : '(none colle
 Arbitrations: ${arbitrations.length ? arbitrations.join('\n---\n') : '(none)'}
 1. Review against the tasks and AGENTS.md: correctness, the everyday-shell experience,
    each fact in its home and not repeated, concision (AGENTS.md, Writing), layering,
-   tests that can fail, dead code. Try the program. Run the checks the Conventions ask at the end of a unit. Judge each
-   deviation: accept it (recorded where it belongs) or make it a fix.
+   tests that can fail, dead code. Try the program. Judge each deviation: accept it
+   (recorded where it belongs) or make it a fix. ${CHECKS}
+   If earlier units of the milestone are closed, review how this one fits them, not them.
 2. Each finding is one of:
    - a fix: written in TASKS.md, in the milestone's section (loose tasks: in a section
      \`## Review fixes: ${unit}\` after them), as a list "Review fixes" of unticked items \`- [ ] R1 <title>\`, each with what, where and what proves it done,
@@ -355,7 +366,7 @@ Arbitrations: ${arbitrations.length ? arbitrations.join('\n---\n') : '(none)'}
    STATUS.md (the fixes are in TASKS.md: point to them).
 4. One commit \`Review ${unit}\`, a bullet body.
 Closing a unit: delete the texts of its tasks (and of its Review fixes list) from
-TASKS.md; its "State" line says where git keeps them (\`git show <hash>:project/TASKS.md\`,
+TASKS.md (a milestone's heading and shared text stay until its last unit closes); its "State" line says where git keeps them (\`git show <hash>:project/TASKS.md\`,
 the commit before the deletion); a task kept for the PO (waiting for their reading or
 answer) stays. Rewrite STATUS.md.
 Output: verdict, commit, next ("fix"; "closed"; "stop" if the unit should not go on,
@@ -382,10 +393,10 @@ function checkPrompt(unit, round, lastRound) {
 ${OPUS_COMMON}
 Read the "Review fixes" list in TASKS.md, the review commit and the fix commits since it
 (\`git log --oneline\`). For each item: is it done as written, does what proves it pass?
-Run the checks the Conventions ask at the end of a unit (and try the program where an
-item changed behaviour).
+Try the program where an item changed behaviour. ${CHECKS}
 - All good, or only trivial things you fix and check yourself: close the unit (delete
-  the texts of its tasks and of its Review fixes list from TASKS.md, its "State" line
+  the texts of its tasks and of its Review fixes list from TASKS.md (a milestone's
+  heading and shared text stay until its last unit closes), its "State" line
   says where git keeps them; a task kept for the PO stays; STATUS.md rewritten). One commit \`Close ${unit}\`.
 ${lastRound
   ? `- This is the last round: do not add fixes. What is still wrong is moved: a new task
@@ -509,11 +520,12 @@ async function finish(unit, round) {
 }
 
 function resetUnit() {
+  openUnit = ''
   reports = []
   arbitrations = []
 }
 
-for (let round = 0; round < 40; round++) {
+for (let round = 0; round < 80; round++) {
   if (lowBudget()) return stop('token budget low')
   const plan = await agent(planPrompt(history), {
     label: `plan #${round}`, phase: 'Plan', schema: PLAN_SCHEMA,
@@ -523,6 +535,7 @@ for (let round = 0; round < 40; round++) {
   history.push({ step: 'plan', what: plan.unit, result: plan.state })
   log(`${plan.unit}: ${plan.state}${plan.batches.length ? ' ' + JSON.stringify(plan.batches) : ''} (${plan.reason})`)
   const unit = plan.unit
+  if (plan.state !== 'done') openUnit = `${unit} (tasks ${plan.tasks.join(', ')})`
 
   // Before anything, "done" included: the notes may change what comes next.
   if (plan.inbox || inbox) {
@@ -540,6 +553,7 @@ for (let round = 0; round < 40; round++) {
     if (!w) return stop('agent unavailable (write)')
     history.push({ step: 'write', what: w.tasks.join(', '), result: w.commit })
     await hygiene(`write ${unit}`)
+    openUnit = ''
     if (!w.safe_to_build) return stop('the written tasks wait for the PO', { write: w })
     continue
   }
