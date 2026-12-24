@@ -167,7 +167,7 @@ From the "Polish candidates" (T73.1–T73.9), then every "To do" of `backlog_xon
 - **Tests**: `tests/test_environ_llm.py`: a pattern set by the user, one registered and deregistered, one disabled with `None`, one replaced by a plain value, one set in a `swap` (gone after, unseen by another thread). Existing pattern tests stay as they are.
 - **Done**: times before and after of `Env()` with 100 variables, one write, one `detype()` (planner, plain Xonsh, before: 10 ms, 190 µs, 6 ms).
 
-### [ ] T73.15 Xonsh: `Env.detype()` does not share a thread's own values
+### [x] T73.15 Xonsh: `Env.detype()` does not share a thread's own values
 
 - **Branch** `fix/detype-per-thread`, worktree `../xonsh-detype-per-thread`. **Item**: "bug: `Env._detyped` ignores per-thread values". Reproduced on `upstream/main`, both leaks: during `env.swap(A="swapped")` in one thread, `detype()["A"]` in another is `swapped`; a thread given swapped values by `set_swapped_values` gets the global one.
 - **Do**: the cache holds only what all threads share: `detype()` reads and fills it only when the calling thread has no overlay and no local values (`xonsh.patch`).

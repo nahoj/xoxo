@@ -79,18 +79,22 @@ Since `VarPattern` (#6223, 0.23.0), each typed read, write or detype of a variab
 - Next step: the PR.
 
 
+### bug: `detype()` shares a thread's own values (T73.15)
+
+`Env.detype()` cached a thread's swapped values for every thread, and gave the shared ones to a thread that had values of its own. Branch `fix/detype-per-thread` (worktree `../xonsh-detype-per-thread`, from `upstream/main`), one commit: only a thread with neither overlay nor local values reads or fills the cache. Xonsh's suite (3.14, temporary HOME) fails the same 13 tests as `upstream/main`.
+
+- `$A=1 true` in a loop (100 more variables), before → after: 5.8 → 5.8 ms with T73.14's branch, 38 → 38 ms without (every command detypes anyway).
+- Until PR 6706 is merged, a thread that has swapped keeps local values, so it no longer uses the cache.
+- Merges: `environ.py` merges cleanly with PR 6706 (its tests and ours pass) and with `perf/env-var-patterns`; `tests/test_environ_llm.py` conflicts with both, each appending at its end (keep both).
+- Not done: a cache per layer (global, each swap frame), updated per key and merged in `detype()`: faster for a thread with local values, but a full `detype()` is 2.2 ms after T73.14. It must not cache values that change in place (`EnvPath`, lists, dicts, overlays; `$PATH` also expands by the thread's variables), and registering a `Var` or `VarPattern` must invalidate every layer.
+- Nothing to remove from xoxo.
+- Next step: the PR.
+
+
 ## To do
 ### feat: disown args
 
 Accept the same % args as bg/fg: `disown %N`, `%+`, `%-`, `%%`.
-
-### bug: `Env._detyped` ignores per-thread values (found 2026-12-20, reproduced 2026-12-24)
-
-`Env.detype()` (`environ.py`) skips the cache only under an overlay. It reads `dict(self._d)`, which includes the calling thread's `swap` values, and stores the result for every thread. Leaks: another thread calling `detype()` during a swap; `set_swapped_values` (`procs/proxies.py`, `procs/posix.py`) changes the per-thread layer without emptying the cache.
-
-- Fix: one detyped dict per layer (global, each swap frame), updated one key at a time on write; `detype()` merges the layers bottom up, `DELETE_VAR` removing its key. Carry each layer's cache along in `get_swapped_values`/`set_swapped_values`.
-- Trap: `EnvPath` items are expanded at read time from `XSH.env` (`_expandpath`: `$EXPAND_ENV_VARS`, `~`), so the detyped `$PATH` depends on other variables and on the calling thread's layers. Don't cache values that can change in place (`EnvPath`, lists, dicts) or overlays (the alias may mutate its dict): detype them at each merge. That also removes the empty-on-read of `__getitem__`.
-- Trap: registering a `Var` or `VarPattern` changes how existing keys are detyped in every layer: global generation counter.
 
 ### bug: `source-sh` loses aliases (found 2026-12-24)
 
