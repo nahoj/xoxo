@@ -1,0 +1,47 @@
+docs/builtin_unix_commands.md
+  s_20752ade8751df::t_29519258e9b54e 296
+docs/language/reference.md
+  s_20752ade8751df::t_ad5a87e9daefcf 815-816
+project/STATUS.md
+  s_20752ade8751df::t_550cf69c61b964 3,10
+project/TASKS.md
+  s_20752ade8751df::t_cfdf66712b004b 123
+project/backlog/agent-proposed.md
+  s_20752ade8751df::t_bd87cb6425b6f0 14
+src/xoxo/compiler/alias.py
+  s_20752ade8751df::t_d77d05b0a68809 26,97-99
+src/xoxo/compiler/exports.py
+  s_20752ade8751df::t_989e38ed889b7c 10-12,100,104-136,142,154,157,211-212,216,221,323-329
+src/xoxo/compiler/lower_u.py
+  s_20752ade8751df::t_1151b62829b56d 15-16,207-229,358,502-503,571-574,797-801
+src/xoxo/compiler/prewrite.py
+  s_20752ade8751df::t_ac8a325d12b90b 179,187-189,238,240,244,252
+src/xoxo/syntax/nodes.py
+  s_20752ade8751df::t_1583d48269a312 157,409-410
+src/xoxo/syntax/parser.py
+  s_20752ade8751df::t_a4011a019a3d44 799-800,827-905,1461
+tests/cases/variables.xo
+  s_20752ade8751df::t_89f7ea790e297d 1155-1236
+tests/compiler/test_file_shadow.py
+  s_20752ade8751df::t_f18b863385c1e5 85-89
+tests/compiler/test_variables.py
+  s_20752ade8751df::t_23cea464248bc1 132-144
+tests/syntax/test_parser.py
+  s_20752ade8751df::t_1dfd094bd9092b 59-68,74-109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d59b169354231c1d51bd7415c01414ac395673fa",
+  "prompts": {},
+  "sessions": {
+    "s_20752ade8751df": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "baf62877-9ad2-47af-b082-0a839210f1b8",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
