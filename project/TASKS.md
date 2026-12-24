@@ -190,7 +190,7 @@ From the "Polish candidates" (T73.1–T73.9), then every "To do" of `backlog_xon
 - **Tests**: the item's example in `tests/procs/test_proxies_llm.py`; the nested thread's own overlay does not reach back.
 - **Done**: `inner: 1` in plain Xonsh; the suite of xoxo with the worktree's Xonsh has no new failure (it wraps `Env` in `runtime/xonsh_env.py`).
 
-### [ ] T73.18 Xonsh: `source-sh` imports aliases
+### [x] T73.18 Xonsh: `source-sh` imports aliases
 
 - **Branch** `fix/source-sh-aliases`, worktree `../xonsh-source-sh-aliases`. **Item**: "bug: `source-sh` loses aliases".
 - **Do**: in `parse_aliases` (`foreign_shells.py`): dash's `alias` prints `zz='ls'`, without the `alias ` that bash prints, and such lines are dropped. Accept both when `shell` is of the `sh` family. dash writes a quote inside a value as `'"'"'`, not bash's `'\''`: read it right, or show that `shlex` already does.

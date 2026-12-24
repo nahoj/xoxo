@@ -107,10 +107,15 @@ A callable alias started in a thread from inside an alias with `env` did not see
 - Next step: the PR.
 
 
-## To do
-### bug: `source-sh` loses aliases (found 2026-12-24)
+### bug: `source-sh` loses aliases (T73.18)
 
-dash's `alias` prints `zz='ls'` without the word `alias`, and `parse_aliases` (`foreign_shells.py`) keeps only lines that start with it (T73.18).
+dash and `bash --posix` print `name='value'` without the word `alias`, and `parse_aliases` dropped such lines. Branch `fix/source-sh-aliases` (worktree `../xonsh-source-sh-aliases`, from `upstream/main`), one commit: for the `sh` family the output is read as shell words, so a value may hold quotes or span lines. By hand in plain Xonsh, `source-sh` of `alias zz='echo ran'` then `zz`: command not found → `ran`. Xonsh's suite (3.14, temporary HOME) fails the same 12 tests as `upstream/main`, and xoxo's passes on the branch.
+
+- Once a Xonsh release has it: `_parse_aliases` (`runtime/xonsh_aliases.py`) repeats the reading of the `alias ` lines, so under dash these aliases stay plain lists, with no text for xoxo to compile (`~`, `|`, `&&`): make it read the new format.
+- Next step: the PR.
+
+
+## To do
 
 
 ## Ideas
