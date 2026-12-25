@@ -1,30 +1,37 @@
 Issues and changes considered for submission to Xonsh.
 
 
-## Open pull requests
+
+
+
+## External commits part of xoxo_patches_rolling_rebase
 ### roian6's: fix(procs): bind subprocess error checks to their own pipeline
 
 https://github.com/xonsh/xonsh/pull/6634 (issue 6632)
 
-Not ours: the first merge of `xoxo_patches_rolling_rebase`, at b23b9076. When the PR moves or is merged, the stack is rebuilt on it.
+The first merge of `xoxo_patches_rolling_rebase`, at b23b9076. When the PR moves or is merged, the stack is rebuilt on it.
 
+
+
+
+
+## Open pull requests
 ### fix: function aliases in a pipeline lose their output
 
 https://github.com/xonsh/xonsh/pull/6703
 
 Found through the flaky `aliases.xo` case `g | g2 | cat` (2026-12-10); plain Xonsh shows it too. Branch `fix/proxy-redirect-refcount` in `../xonsh`.
 
-### fix: keep swap values to their thread
+### fix(umask): unescaped - in regex
+
+https://github.com/xonsh/xonsh/pull/6704
+
+### fix: keep swap values to their thread (xoxo does not start without this (`Var.apply_to_process`))
 
 fix/swap-process-wide-effects
 https://github.com/xonsh/xonsh/pull/6706
 
-fix/swap-thread-local-leftover ≈ Commit 1 without the rest = keep until PR merged just in case.
-
-T74 is added at its end (two commits, not pushed yet): `swap` restored only the names it was given. Stayed in the thread, hiding later changes: the variable a name is synced with (`$RAISE_SUBPROC_ERROR` and `$XONSH_SUBPROC_CMD_RAISE_ERROR`, both ways, so after each `check_output()` too), the variables set before one whose value cannot be converted, and a name given both in the dict and as a keyword.
-
 - `xoxo_patches_rolling_rebase` has the same change as a branch of its own, `fix/swap-leftovers` (worktree `../xonsh-swap-leftovers`), merged after the others: not to submit. When the stack is rebuilt on the PR's branch, that merge goes.
-- Next step: push the branch, and add the three cases to the PR's description.
 
 ### test: don't read real rc files, and use C locale
 
@@ -32,12 +39,25 @@ https://github.com/xonsh/xonsh/pull/6707
 
 fixes 5 out of 11 tests that fail on main on this machine.
 
-### fix(commands_cache): predict versioned Pythons like python3
+### FIXME: fix(commands_cache): predict versioned Pythons like python3
 
 https://github.com/xonsh/xonsh/issues/6708
 https://github.com/xonsh/xonsh/pull/6709
 
 fixes 6 out of 11 tests that fail on main on this machine.
+
+### fix(foreign-shells): keep the aliases sourced by source-sh (T73.18)
+
+https://github.com/xonsh/xonsh/pull/6722
+
+Necessary for source-bash in xoxo which calls code added in the fix.
+
+### perf(env): do not scan every variable to find a VarPattern (T73.14)
+
+https://github.com/xonsh/xonsh/pull/6723
+
+
+
 
 
 ## To submit
@@ -52,8 +72,6 @@ xoxo on a Xonsh without a fix (its runtime tests, on `main` plus only the three 
 
 - Worse than for Xonsh, because xoxo's code calls what the fix adds:
   - variable patterns (T73.14): xoxo does not start.
-  - `swap` (PR 6706): xoxo does not start (`Var.apply_to_process`). Without that call, an `LC_…` variable set in a subshell, which is a thread, would change the whole shell's locale.
-  - `source-sh` (T73.18): every `source-bash`, `source-zsh`, etc. that brings aliases fails.
 - Bad for both:
   - the shell's end of a pipe (T73.12): 50 to 110 ms more per short pipeline, and `a | b &` in a script stays `Running`. A pipeline also hung once in the tests, not traced.
   - `$PATH = "$PATH:/x"` (T73.13): `RecursionError` at every command after it.
@@ -100,14 +118,6 @@ An entry `$PATH` was stored as text and expanded to itself at each read. Branch 
 
 - Next step: the PR.
 
-
-### perf: `Env`'s variable-pattern lookup scans every variable (T73.14)
-
-Since `VarPattern` (#6223, 0.23.0), each typed read, write or detype of a variable outside the defaults scanned every value and default. Branch `perf/env-var-patterns` (worktree `../xonsh-env-var-patterns`, from `upstream/main`), one commit, where `Env` keeps the names of its pattern variables. `Env()` with 100 variables, before → after: `Env()` 11.3 → 0.8 ms, one write 164 → 7 µs, `detype()` 5.7 → 0.2 ms. Xonsh's suite (3.14, temporary HOME) fails 11 tests: the 8 of `upstream/main`, and 3 of `test_pip_completer.py` that fail in that worktree without the change too.
-
-- Next step: the PR.
-
-
 ### bug: `detype()` shares a thread's own values (T73.15)
 
 `Env.detype()` cached a thread's swapped values for every thread, and gave the shared ones to a thread that had values of its own. Branch `fix/detype-per-thread` (worktree `../xonsh-detype-per-thread`, from `upstream/main`), one commit: only a thread with neither overlay nor local values reads or fills the cache. Xonsh's suite (3.14, temporary HOME) fails the same 13 tests as `upstream/main`.
@@ -117,8 +127,7 @@ Since `VarPattern` (#6223, 0.23.0), each typed read, write or detype of a variab
 - Merges: `environ.py` merges cleanly with PR 6706 (its tests and ours pass) and with `perf/env-var-patterns`; `tests/test_environ_llm.py` conflicts with both, each appending at its end (keep both).
 - Not done: a cache per layer (global, each swap frame), updated per key and merged in `detype()`: faster for a thread with local values, but a full `detype()` is 2.2 ms after T73.14. It must not cache values that change in place (`EnvPath`, lists, dicts, overlays; `$PATH` also expands by the thread's variables), and registering a `Var` or `VarPattern` must invalidate every layer.
 - Nothing to remove from xoxo.
-- Next step: the PR (its commit lacks the `Co-Authored-By` line the others have).
-
+- Next step: the PR.
 
 ### feat: `disown`, `fg` and `bg` take `%N`, `%+`, `%-`, `%%` (T73.16)
 
@@ -136,13 +145,6 @@ A callable alias started in a thread from inside an alias with `env` did not see
 - Next step: the PR.
 
 
-### bug: `source-sh` loses aliases (T73.18)
-
-dash and `bash --posix` print `name='value'` without the word `alias`, and `parse_aliases` dropped such lines. Branch `fix/source-sh-aliases` (worktree `../xonsh-source-sh-aliases`, from `upstream/main`), one commit: for the `sh` family the output is read as shell words, so a value may hold quotes or span lines. By hand in plain Xonsh, `source-sh` of `alias zz='echo ran'` then `zz`: command not found → `ran`. Xonsh's suite (3.14, temporary HOME) fails the same 12 tests as `upstream/main`, and xoxo's passes on the branch.
-
-- Next step: the PR.
-
-
 ### bug: the exit status of a pipeline's last command is lost (T75)
 
 `proc_untraced_waitpid` called `os.waitpid` without the lock of the `Popen`: a `poll()` of another thread, before the return code was set, set it to 0. Known upstream with no fix (PR 6634's last commit, "Lost exit status"). Branch `fix/waitpid-lock` (worktree `../xonsh-waitpid-lock`), one commit, which holds the lock over both. `sh -c 'exit 0' | cat | sh -c 'exit 5'` through xoxo, 12 processes at once on 8 cores, before → after: 16 wrong of about 5,000 → 0 of about 4,900, in the same time. Xonsh's suite (3.14, temporary HOME): nothing new fails (run with T74).
@@ -151,7 +153,15 @@ dash and `bash --posix` print `name='value'` without the word `alias`, and `pars
 - Next step: the PR.
 
 
+
+
+
 ## To do
+### `disown`'s messages run together
+
+`disown` of two jobs prints `Removed job 1 (running)Removed job 3 (running)`: its messages are joined without newlines (seen in T73.16, not changed).
+
+
 
 
 ## Ideas
@@ -165,9 +175,7 @@ Xonsh's `cd` takes `-P` but not `-L`, bash's default (`cd -L /tmp`: no such dire
 differences from bash and the system's found in `../notes/2026-11/2026-11-23_xoreutils-comparison.md` (`$PWD` not checked against `getcwd()`, `tee` not streaming and text-only, options read loosely). Not sorted into proposals yet.
 
 
-### `disown`'s messages run together
 
-`disown` of two jobs prints `Removed job 1 (running)Removed job 3 (running)`: its messages are joined without newlines (seen in T73.16, not changed).
 
 
 ## Runtime, xoxo not affected
