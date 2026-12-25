@@ -1,0 +1,16 @@
+project/backlog/agent-proposed.md
+  h_37cf0ca79efab3 24-25
+project/backlog_xonsh/xonsh.md
+  h_37cf0ca79efab3 4-7,12-14,16-18,25,27,29,31-32,42,49-61,130,156-158,160-164
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c2172de706f9c1dec33730b5f688e8c23cfe8b71",
+  "prompts": {},
+  "humans": {
+    "h_37cf0ca79efab3": {
+      "author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
