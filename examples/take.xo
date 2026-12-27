@@ -1,0 +1,51 @@
+# Make and cd into a directory, or fetch and cd into a git repo or an archive.
+# A port of Oh My Zsh's `take`. Try it with `source take.xo`, or source it from your rc.xo:
+#
+#     take foo/bar
+#     take https://github.com/nahoj/xontrib-take.git
+#     take https://github.com/nahoj/xontrib-take/archive/refs/heads/main.zip
+#
+# A command that fails stops the function: no `cd` after a failed download.
+
+import re
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+@aliases.register("mkcd")
+@aliases.register("takedir")
+def mkcd(args):
+    $ mkdir -p @args
+    $ cd @(args[-1])
+
+@aliases.register("takeurl")
+def takeurl(args):
+    with NamedTemporaryFile() as archive:
+        $ curl -fL @(args[0]) > @(archive.name)
+        $ tar xf @(archive.name)
+        root = $(tar tf @(archive.name)) |> .split("/")[0]
+    $ cd @root
+
+@aliases.register("takezip")
+def takezip(args):
+    with NamedTemporaryFile() as archive:
+        $ curl -fL @(args[0]) > @(archive.name)
+        $ unzip @(archive.name)
+        root = $(unzip -Z1 @(archive.name)) |> .split("/")[0]
+    $ cd @root
+
+@aliases.register("takegit")
+def takegit(args):
+    $ git clone @(args[0])
+    $ cd @(Path(args[0]).stem)
+
+@aliases.register("take")
+def take(args):
+    match args:
+        case [url, *_] if re.match(r"(https?|ftp).*\.(tar\.(gz|bz2|xz)|tgz)$", url):
+            $ takeurl @url
+        case [url, *_] if re.match(r"(https?|ftp).*\.zip$", url):
+            $ takezip @url
+        case [url, *_] if re.match(r"([A-Za-z0-9]+@|https?|git|ssh|ftps?|rsync).*\.git/?$", url):
+            $ takegit @url
+        case _:
+            $ mkcd @args

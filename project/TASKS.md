@@ -52,8 +52,47 @@ What to do:
 - **xoxo**: remove `install_locked_waitpid`, its call in `xonsh_backend.py` and its tests in `test_xonsh_compat.py` (`test_what_xoxo_wraps_to_reach_the_stages_on_ctrl_c` reads the function through `__wrapped__`).
 - **Done**: the measure of the comment, before and after without the workaround: a 3-command pipeline whose last command fails, 400 runs, with 12 busy loops (it was 10 wrong of 400).
 
-<!--
-## Wish list
 
-To design and do only if it betters the project, ux+code. wishes can be split into multiple tasks.
--->
+
+After reviewing above:
+
+- implement coconut ways to define lambdas, at least x => x + 1 and (=> _ + 1). No x -> x (deprecated). Drop `it` on the rhs of |>, replaced by such lambdas.
+
+- the xoxo README intro + examples should be rewritten. First an intro for people who don't know xonsh "xoxo is an experimental shell ... It is a rework of Xonsh ...", then an "If you know Xonsh" intro. The first examples in the readme should be replaced with a new tape gif. To the extent possible, it and further text examples should show a realistic shell scenario rather than forced examples like "a" |> print.
+  - the "if you know Xonsh" part can take inspi from https://github.com/xonsh/xonsh/discussions/6702 but shorter, and should briefly mention P NAME == U $NAME, inheritance of caller dyn env, and subshell isolation (experimental).
+
+- there should be in the docs/ an intro to xoxo coming from Xonsh, either as a separate doc of as a static (md-defined) intro to the differences md and html docs.
+  - should have a "survival kit" like:
+    source-xonsh file.xsh  # An alias to Xonsh's native `source` command
+    source file.xsh        # Detects file type
+    @.imp.xonsh.built_ins.XSH.builtins.evalx("Xonsh expression")
+    from xonsh.built_ins import XSH
+    XSH.builtins.execx("Xonsh code")
+
+- :
+
+@@ TZ = ZoneInfo("Europe/Paris")
+xoxo: prompt: ExpansionError: $TZ: a ZoneInfo has no text form; a command cannot receive it
+hint: `del $TZ`, or another name for the value
+xoxo: right prompt: ExpansionError: $TZ: a ZoneInfo has no text form; a command cannot receive it
+hint: `del $TZ`, or another name for the value
+xoxo$$ echo hi
+File "<xoxo-9>", line 1
+echo hi
+^^^^^^^
+xoxo: $TZ: a ZoneInfo has no text form; a command cannot receive it
+hint: `del $TZ`, or another name for the value
+
+→ could check on assign that the value detypes to an str?
+
+- **`__file__` in a script**: `d = __file__ |> os.path.dirname` in `xoxo s.xo` is a `NameError`; Python and xonsh scripts have it (seen with xoxo 0.1.0, 2026-12-27; not looked into).
+
+- (from plumbum) accepted exit codes: a command where 1 is an answer (`grep`, `diff`) should still raise on 2 (Plumbum: `retcode=(0, 1)`). Today: capture a `Result` and test `.returncode`. `Result.check_returncode` (`runtime/types.py`) could take the codes, for a start.
+
+- agent-proposed polish candidates
+
+- Background functions and subshells: f & and ( … ) & are jobs without a pid, and fg and bg refuse them.
+  - fg, bg and disown, as xoxo builtins, should have some way to work on threaded subshells if doable
+
+- `local -x PATH="$PATH:/x"` and `( P=$P:/x; cmd )` raise, with a hint: the name is new from the start of the function or subshell (design §8.3). `export PATH=…` and `$P = …` work.
+  - find a sensible design in which it works
