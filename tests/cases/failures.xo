@@ -253,3 +253,43 @@ which --bogus 2> /dev/null; echo after
 
 which --bogus 2> /dev/null || echo "status $?"
 #> status 2
+
+# `check_returncode(ok=…)`: the exit statuses accepted
+r = ![sh -c 'exit 0']
+r.check_returncode(ok=(0, 1))
+@ (r := ![sh -c 'exit 1']).check_returncode(ok=(0, 1))
+echo ok
+#> ok
+
+r = ![sh -c 'exit 2']
+r.check_returncode(ok=(0, 1))
+echo not-reached
+#? 2
+
+r = ![sh -c 'exit 1']
+r.check_returncode(ok=range(2))
+echo ok
+#> ok
+
+r = ![true]
+r.check_returncode(ok=(1,))
+echo not-reached
+#? 1
+
+# a refused 0 is the status 1, as of a stage that it stops
+def f():
+    r = ![true]
+    r.check_returncode(ok=(1,))
+aliases["f"] = f
+true | f || echo $?
+#> 1
+
+r = ![sh -c 'exit 7']
+r.check_returncode()
+echo not-reached
+#? 7
+
+# it returns nothing, so the statement drops no failed `Result`
+![sh -c 'exit 1'].check_returncode(ok=(0, 1))
+echo ok
+#> ok

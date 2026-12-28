@@ -47,9 +47,15 @@ The captured stdout, decoded; an error when it was not captured.
 
 The captured stderr, decoded; an error when it was not captured.
 
-### `check_returncode()` → `None`
+### `check_returncode(ok: Container[int] = (0,))` → `None`
 
-Raise `CommandError` when it failed (`CompletedProcess`'s name).
+Raise `CommandError` when the exit status is not in `ok`, the whole list of those accepted (by default, success only).
+
+```xoxo
+r = ![grep -c TODO notes.txt |-o]
+r.check_returncode(ok=(0, 1))     # raises on 2, as `$ grep …` would
+print(r.out if r else "none")
+```
 
 ### `parse(parser: str | None = None)` → `object`
 
@@ -110,6 +116,10 @@ except CommandError as e: print("no commit:", e.returncode)
 ### `result`: `Result`
 
 The `Result` of the failed command.
+
+### `exit_status`: `int`
+
+What a script or a stage that this error stops exits with: `returncode`, but 1 when that is 0 (refused by `check_returncode(ok=…)`).
 
 ## The session object `@.`
 

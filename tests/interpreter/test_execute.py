@@ -382,3 +382,10 @@ def test_file_is_the_absolute_path_of_the_script(
     path = str(tmp_path / name)
     assert backend.started[0][0].argv == ("echo", path, path)
     assert "__file__" not in session.namespace
+
+
+def test_a_refused_success_is_a_failure_at_the_prompt() -> None:
+    _, session = make((0,))
+    text = "r = ![true]\nr.check_returncode(ok=(1,))"
+    assert run_source(session, SourceFile("<test>", text), interactive=True) == 1
+    assert session.last_result.returncode == 1

@@ -1,7 +1,7 @@
 """Values that cross the backend seam and reach users."""
 
 import subprocess
-from collections.abc import Callable, Generator, Iterator, Mapping
+from collections.abc import Callable, Container, Generator, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -133,9 +133,19 @@ class Result:
     def __bool__(self) -> bool:
         return self.returncode == 0
 
-    def check_returncode(self) -> None:
-        """Raise ``CommandError`` when it failed (``CompletedProcess``'s name)."""
-        if self.returncode != 0:
+    def check_returncode(self, ok: Container[int] = (0,)) -> None:
+        """Raise ``CommandError`` when the exit status is not in ``ok``, the whole list
+        of those accepted (by default, success only).
+
+        ```xoxo
+        r = ![grep -c TODO notes.txt |-o]
+        r.check_returncode(ok=(0, 1))     # raises on 2, as `$ grep …` would
+        print(r.out if r else "none")
+        ```
+        """
+        # Returns None, not self: in `![…].check_returncode(ok=(0, 1))` as a statement,
+        # a failed `Result` returned would be dropped, and raise (decision 188).
+        if self.returncode not in ok:
             raise CommandError(self)
 
     def inverted(self) -> "Result":
@@ -319,6 +329,12 @@ class CommandError(subprocess.CalledProcessError):
 
     def __str__(self) -> str:
         return f"{self.result.cmd}: exit status {self.result.returncode}"
+
+    @property
+    def exit_status(self) -> int:
+        """What a script or a stage that this error stops exits with: ``returncode``,
+        but 1 when that is 0 (refused by ``check_returncode(ok=…)``)."""
+        return self.result.returncode or 1
 
 
 class ExpansionError(Exception):

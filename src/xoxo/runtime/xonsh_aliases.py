@@ -429,7 +429,7 @@ class _Guarded(FuncAlias):  # type: ignore[misc]
                         raise
                     self._report(exc, stderr or sys.stderr)
                     if isinstance(exc, CommandError):
-                        return exc.result.returncode
+                        return exc.exit_status
                     return 1
         except KeyboardInterrupt:
             if threading.current_thread() is threading.main_thread():

@@ -84,7 +84,7 @@ def _exec_file(code: CodeType, namespace: dict[str, Any], path: str) -> None:
 def _status_of(error: Exception) -> int:
     """The exit status that an uncaught exception gives."""
     if isinstance(error, CommandError):
-        return error.result.returncode
+        return error.exit_status
     return 2 if isinstance(error, AliasError) else 1
 
 
@@ -94,7 +94,9 @@ def _status_after(error: Exception) -> Result | None:
     one function to change). A run-time error that is not a failed command is
     `<returncode=1>`; a failed command's ``Result`` is already `$?`; a syntax error ran
     nothing."""
-    if isinstance(error, CommandError | XoxoSyntaxError):
+    if isinstance(error, XoxoSyntaxError):
+        return None
+    if isinstance(error, CommandError) and error.result.returncode != 0:
         return None
     if isinstance(error, AliasError):
         return Result(2, (2,))

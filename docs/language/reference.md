@@ -1006,12 +1006,14 @@ A failed `Result` raises `CommandError`, which carries it, where the code drops 
 - `$(…)`, `${ … }`, `![…]` and `$[…]` check every list but the last as a statement, whatever the form is used for: `$(echo a; false; echo b)` raises at `false`. The last list is dropped, tested or used as the form is. The lists of a subshell or a group are checked as the statement that holds it is: `(false; true)` raises, `(false; echo in) || echo x` prints `in`, as in bash. In a body with Python statements these are the rules of the lists at its own level ([Subshells](#what-python-binds-in-a-body)).
 - The prompt raises as a script does, then catches the error at the top level: it prints nothing (`$?` holds the `Result`) and skips the rest of the input, so `false; echo hi` does not reach `echo`. A failure raised inside a function keeps its message.
 - A command that does not exist is a `Result` with status 127. An error in expanding a word is an exception.
+- [`r.check_returncode(ok=(0, 1))`](../python_api.g.md) raises when the status of `r` is not in `ok`: for `grep` or `diff`, where 1 is an answer.
 
 ```xoxo
 false && true; echo $?    # prints 1, and nothing is raised
 true && false             # raises CommandError
 ![false]                  # raises: the Result is dropped
 r = ![false]              # a Result, nothing raised
+r.check_returncode(ok=(0, 1))    # raises on a status other than 0 and 1
 if ![false]: pass         # tested: nothing raised
 j = !(false); j.wait()    # raises
 x = $(false)              # raises CommandError

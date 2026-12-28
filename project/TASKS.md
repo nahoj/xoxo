@@ -81,7 +81,7 @@ Six loose tasks, each one session, in any order. Each was tried in a prototype o
 - **Done**: the note's line works in a script; the rows pass.
 - **Files**: `interpreter/{execute,startup}.py`, `interpreter/builtins/source.py`, tests, docs.
 
-## [ ] T80 `check_returncode(ok=…)`: accept some exit codes
+## [x] T80 `check_returncode(ok=…)`: accept some exit codes
 
 - **Concern**: for `grep` or `diff`, 1 is an answer and 2 an error. Today: capture the `Result` and compare `.returncode` by hand; `|| true` hides the 2 as well.
 - **What the user writes**:
