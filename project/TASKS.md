@@ -79,7 +79,7 @@ Jobs that are threads (T84, then T85), then names that read their old value (T86
 - **Files**: `runtime/{xonsh_jobtable,xonsh_builtins,xonsh_backend,jobs,backend}.py`, `interpreter/builtins/{__init__,jobs}.py`, tests, docs.
 - **Question for the PO**: ^Z under `fg` of such a job. Built: the prompt comes back and the job goes on. Options: ^Z does nothing (only ^C leaves `fg`); its commands stay stopped until `fg` or `bg`, while its Python code runs on until it next waits for one (closest to bash, but `jobs` could not say truly whether the job is stopped).
 
-## [ ] T85 `disown`, xoxo's own
+## [x] T85 `disown`, xoxo's own
 
 After T84.
 

@@ -167,7 +167,7 @@ def xonsh_session(isolated_home: Path) -> "XonshBackend":
     from xoxo.interpreter.builtins import define_backend_builtins
 
     backend = XonshBackend({"__name__": "__main__"})
-    define_backend_builtins(backend, BackgroundJobs())  # `jobs`, `fg`, `bg`, `command`
+    define_backend_builtins(backend, BackgroundJobs())  # job builtins, `command`
     return backend
 
 

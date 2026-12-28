@@ -18,6 +18,7 @@ from xonsh.built_ins import XSH
 
 from tests.xocases import Case, all_cases, run_expectations
 from xoxo.config import config
+from xoxo.interpreter.builtins import define_backend_builtins
 from xoxo.interpreter.builtins.source import source_file, source_xoxo
 from xoxo.repl import loop as repl_module
 from xoxo.repl.loop import Repl
@@ -965,6 +966,24 @@ def test_a_job_in_a_thread_is_numbered_without_a_pid(
     first, second = capfd.readouterr().err.splitlines()[:2]
     assert first == "[1]"
     assert second == "[1]+  Done                    ( … )"
+
+
+@pytest.mark.parametrize("command", ["sleep 0.2", "( sleep 0.2 )"])
+def test_a_disowned_job_is_not_reported(
+    command: str,
+    session: Session,
+    repl: tuple[Repl, Any],
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    session.interactive = True
+    define_backend_builtins(session.backend, session.background)
+    shell, pipe = repl
+    pipe.send_text(f"{command} &{ENTER}disown{ENTER}")
+    send_later(pipe, f"true{ENTER}{CTRL_D}", delay=1.0)
+    shell.run()
+    err = capfd.readouterr().err
+    assert err.startswith("[1]")
+    assert "Done" not in err
 
 
 def test_a_sourced_file_in_the_background_is_a_job(

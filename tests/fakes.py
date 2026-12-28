@@ -93,6 +93,9 @@ class FakeBackend:
         """What `jobs()` answers: the current job first."""
         self.resumed: list[tuple[int, bool]] = []
         self.resume_status = 0
+        self.disowned: list[int] = []
+        self.disown_group: int | None = 4321
+        """What `disown` answers for a job that is not threads."""
         self.missing: set[str] = set()
         """Command names that are "not found": nothing starts, every status is 127."""
         self.defined: dict[str, list[Definition]] = {}
@@ -187,6 +190,12 @@ class FakeBackend:
     def resume(self, number: int, foreground: bool) -> int:
         self.resumed.append((number, foreground))
         return self.resume_status
+
+    def disown(self, number: int) -> int | None:
+        self.disowned.append(number)
+        (row,) = (r for r in self.job_rows if r.number == number)
+        self.job_rows.remove(row)
+        return None if row.thread else self.disown_group
 
     def stopped_jobs(self) -> int:
         return self.stopped

@@ -1,7 +1,7 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-- T84 is done, not yet reviewed. Next: T85 (or T86: the two pairs are independent). Nothing in T85 to T87 waits for an answer.
-- **Choices**: `disown` of a job that is a thread works, with a warning that leaving xoxo still waits for it (T85); in a function, only the value of `local -x X = v` reads the outer `X`, not the lines before it (decision 216).
+- T84 and T85 are done, not yet reviewed. Next: T86, then T87; neither waits for an answer.
+- **Choices**: `disown` of a job that is a thread works, with a warning that leaving xoxo still waits for it (`docs/builtin_unix_commands.md`), and no such warning for a mixed job (`cmd | f &`), which also waits for its threads; in a function, only the value of `local -x X = v` reads the outer `X`, not the lines before it (decision 216).
 - **T84, beyond its text**: after ^Z the whole process group is continued, not the one command (its own children are stopped too), and also when xonsh waits in a `PopenThread`.
 - **Question** (T84, blocks nothing): `fg` on `( … ) &`, then ^Z: the prompt comes back and the job goes on, as a thread cannot be stopped. Is that right?
 - **Question** (T86, blocks nothing): in a subshell, a name has its outside value until it is assigned, for Python too: `( n = n + 1 )` works. It replaces Python's rule there (design §8.3). Is that right?

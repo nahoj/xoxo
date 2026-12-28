@@ -240,6 +240,11 @@ class Backend(Protocol):
         and 130 (a second ^C) or 148 (^Z) say that it goes on."""
         ...
 
+    def disown(self, number: int) -> int | None:
+        """Take job ``number`` (one of ``jobs``) out of the table, leaving it as it
+        is. The process group of its processes, None for a job that is threads."""
+        ...
+
     def stopped_jobs(self) -> int:
         """How many jobs are stopped (^Z)."""
         ...

@@ -58,13 +58,15 @@ def notice_line(number: int, mark: str, code: int, cmd: str) -> str:
 
 
 class JobError(Exception):
-    """A job argument of `fg` or `bg` that names no job; the message is bash's."""
+    """A job argument of `fg`, `bg` or `disown` that names no job; the message is
+    bash's."""
 
 
 def resolve_job(name: str, args: Sequence[str], live: Sequence[int]) -> int:
-    """The job number that `fg`/`bg` (``name``) act on: no argument or `+`, `%+`, `%%`
-    is the current job, `-`/`%-` the previous one, `N`/`%N` job N. ``live`` holds the
-    numbers of the jobs that have not ended, the current one first."""
+    """The job number that `fg`, `bg` or `disown` (``name``) acts on: no argument or
+    `+`, `%+`, `%%` is the current job, `-`/`%-` the previous one, `N`/`%N` job N.
+    ``live`` holds the numbers of the jobs that have not ended, the current one
+    first."""
     if len(args) > 1:
         raise JobError(f"{name}: too many arguments")
     arg = args[0] if args else "+"
@@ -87,21 +89,29 @@ class BackgroundJobs:
 
     def __init__(self) -> None:
         self._jobs: list[_Announced] = []
+        # forgotten while they ran: waited for once ended, to release their files
+        self._silent: list[Proc] = []
 
     def add(self, number: int, proc: Proc, cmd: str) -> None:
         self._jobs.append(_Announced(number, proc, cmd))
 
     def forget(self, number: int) -> None:
-        """Job ``number`` is not to be reported (`fg` saw it end). If it has ended,
-        its statuses are read, as ``reap`` does."""
+        """Job ``number`` is not to be reported (`fg` saw it end, or it is disowned).
+        Its statuses are still read once it has ended, as ``reap`` does."""
         for job in [j for j in self._jobs if j.number == number]:
             self._jobs.remove(job)
-            if job.proc.done:
-                job.proc.wait()
+            self._silent.append(job.proc)
+        self._release()
+
+    def _release(self) -> None:
+        for proc in [p for p in self._silent if p.done]:
+            self._silent.remove(proc)
+            proc.wait()
 
     def reap(self, backend: Backend) -> Sequence[str]:
         """The notice of each job that ended since the last call, oldest first. Reads
         the statuses; `$?` is not touched (nothing waited for the job)."""
+        self._release()
         lines = []
         for job in [j for j in self._jobs if j.proc.done]:
             self._jobs.remove(job)

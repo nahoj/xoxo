@@ -1,10 +1,15 @@
-"""`jobs`, `fg`, `bg` and `command -v` over the fake backend."""
+"""`jobs`, `fg`, `bg`, `disown` and `command -v` over the fake backend."""
 
 import pytest
 
 from tests.fakes import FakeBackend
 from xoxo.interpreter.builtins.command import command_builtin_run, kind_of
-from xoxo.interpreter.builtins.jobs import bg_builtin, fg_builtin, jobs_builtin
+from xoxo.interpreter.builtins.jobs import (
+    bg_builtin,
+    disown_builtin,
+    fg_builtin,
+    jobs_builtin,
+)
 from xoxo.runtime.definitions import Definition
 from xoxo.runtime.jobs import BackgroundJobs, JobRow
 
@@ -146,6 +151,67 @@ def test_fg_on_a_job_that_is_threads(
     assert backend.resumed == [(1, True)]
     assert proc.waited == forgotten
     assert len(background.reap(backend)) == (not forgotten)
+
+
+_THREAD = "runs in the shell: leaving xoxo still waits for it\n"
+
+# (args, jobs disowned, stderr, status); jobs: 3 threads (current), 2 stopped
+# (previous), 1 running
+DISOWNS = [
+    ([], [3], f"disown: warning: job 3 {_THREAD}", 0),
+    (["%1"], [1], None, 0),
+    (
+        ["2"],
+        [2],
+        "disown: warning: job 2 is stopped; kill -CONT -4321 continues it\n",
+        0,
+    ),
+    # all the names are read first: `-` stays job 2 after `+` has gone
+    (
+        ["%+", "-", "%2"],
+        [3, 2],
+        f"disown: warning: job 3 {_THREAD}"
+        "disown: warning: job 2 is stopped; kill -CONT -4321 continues it\n",
+        0,
+    ),
+    (["%9", "1"], [1], "disown: %9: no such job\n", 1),
+    (["-h"], [], "disown: -h: invalid option\n", 2),
+    (["1", "-a"], [], "disown: -a: invalid option\n", 2),
+]
+
+
+@pytest.mark.parametrize(("args", "disowned", "said", "status"), DISOWNS)
+def test_disown(
+    args: list[str], disowned: list[int], said: str | None, status: int
+) -> None:
+    backend = FakeBackend()
+    backend.job_rows = [
+        JobRow(3, "+", "Running", "( … ) &", thread=True),
+        JobRow(2, "-", "Stopped", "vim f"),
+        JobRow(1, " ", "Running", "sleep 30 &"),
+    ]
+    out, err, code = disown_builtin(backend, BackgroundJobs(), args)
+    assert (out, code, backend.disowned) == (None, status, disowned)
+    assert err == said
+
+
+def test_disown_with_no_job() -> None:
+    said = "disown: no current job\n"
+    assert disown_builtin(FakeBackend(), BackgroundJobs(), []) == (None, said, 1)
+
+
+def test_a_disowned_job_is_not_reported_but_is_waited_for_once_ended() -> None:
+    backend = two_jobs()
+    background = BackgroundJobs()
+    proc = _Ended()
+    proc.done = False
+    background.add(1, proc, "sleep 30")
+    disown_builtin(backend, background, ["%1"])
+    assert (background.reap(backend), proc.waited) == ([], 0)
+    proc.done = True
+    assert (background.reap(backend), proc.waited) == ([], 1)
+    background.reap(backend)
+    assert proc.waited == 1
 
 
 # (definitions, kind)

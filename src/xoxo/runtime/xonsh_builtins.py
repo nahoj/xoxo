@@ -1,10 +1,10 @@
 """Xonsh's builtins that xoxo keeps or wraps (decision 115): `cd`, `pushd`, `popd`,
-`dirs`, `source-xonsh`, `disown`, `exit`, … They are entries of xonsh's alias table;
+`dirs`, `source-xonsh`, `exit`, … They are entries of xonsh's alias table;
 the language never sees them (decision 150), `$ cmd` runs them like any command.
 
-Also here: the two views of xonsh's job table that the `Backend` gives (``job_rows``,
-``resume_job``), for the builtins `jobs`, `fg` and `bg`, which xoxo writes in
-``interpreter.builtins`` with the rest of its own (`command`, `alias`, …). The full
+Also here: what the `Backend` does on xonsh's job table (``job_rows``, ``resume_job``,
+``disown_job``), for the builtins `jobs`, `fg`, `bg` and `disown`, which xoxo writes
+in ``interpreter.builtins`` with the rest of its own (`command`, `alias`, …). The full
 list is `docs/builtin_unix_commands.md`.
 
 To keep or wrap one: register it in ``Builtins.__init__`` before the snapshot of
@@ -113,6 +113,17 @@ def resume_job(number: int, foreground: bool) -> int:
             return 0
     statuses = tuple(status(code) for code in job["pipeline"].pipestatus)
     return statuses[-1] if statuses else 0
+
+
+def disown_job(number: int) -> int | None:
+    """``Backend.disown``."""
+    with xonsh_jobs.use_main_jobs():
+        job = xonsh_jobs.get_jobs().pop(number)
+        xonsh_jobs.get_tasks().remove(number)
+    if not job["pids"]:  # ``add_thread_job``
+        return None
+    # no group of its own when the shell is not interactive: it is in xoxo's
+    return job["pgrp"] or os.getpgrp()
 
 
 # --- $PWD ------------------------------------------------------------------------

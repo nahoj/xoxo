@@ -53,6 +53,7 @@ from xoxo.runtime.xonsh_aliases import (
 from xoxo.runtime.xonsh_builtins import (
     Builtins,
     dirstack,
+    disown_job,
     job_rows,
     resume_job,
     sync_pwd,
@@ -573,6 +574,9 @@ class XonshBackend:
 
     def resume(self, number: int, foreground: bool) -> int:
         return resume_job(number, foreground)
+
+    def disown(self, number: int) -> int | None:
+        return disown_job(number)
 
     def hangup_jobs(self) -> None:
         xonsh_jobs.hup_all_jobs()

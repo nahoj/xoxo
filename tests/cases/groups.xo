@@ -653,6 +653,13 @@ fg || echo $?
 #> ( … )
 #> 4
 
+# `disown` of a job that is threads takes it out of the list, with a warning
+( sleep 1 ) > /dev/null &
+disown 2> err
+cat err
+jobs
+#> disown: warning: job 1 runs in the shell: leaving xoxo still waits for it
+
 # a job of function aliases that are stages
 def f():
     $ sleep 1

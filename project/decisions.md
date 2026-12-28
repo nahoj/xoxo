@@ -108,7 +108,7 @@ Why: bash habits (`cp f{,.bak}`); a maintained library instead of a parser; erro
 
 ## 115. Where the builtins live
 
-The builtins xoxo writes are the package `interpreter.builtins`, which `interpreter.startup` alone imports to register them: `jobs`, `fg` and `bg` reach the job table through `Backend.jobs` and `Backend.resume`, `command` answers from `Backend.definitions`. Xonsh's builtins that xoxo keeps or wraps (`cd`, `pushd`, `popd`, `dirs`, `disown`, `exit`, …) stay entries of its table, wrapped in `runtime.xonsh_builtins`. Pure rules: `runtime.jobs`, `runtime.command_builtin`, `runtime.ancestor_path`.
+The builtins xoxo writes are the package `interpreter.builtins`, which `interpreter.startup` alone imports to register them: `jobs`, `fg`, `bg` and `disown` reach the job table through the `Backend`, `command` answers from `Backend.definitions`. Xonsh's builtins that xoxo keeps or wraps (`cd`, `pushd`, `popd`, `dirs`, `exit`, …) stay entries of its table, wrapped in `runtime.xonsh_builtins`. Pure rules: `runtime.jobs`, `runtime.command_builtin`, `runtime.ancestor_path`.
 
 Options: Xonsh's wrapped builtins in the package too (the seam would carry Xonsh's functions). Why: only `runtime.xonsh_*` may import Xonsh, `runtime` may not import `interpreter`, and `completion` reads `runtime.ancestor_path`. By: the PO (one package, 2026-12-12).
 

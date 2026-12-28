@@ -74,10 +74,14 @@ pushd /tmp; dirs          # prints /tmp and the previous directory
 
 ### `disown`
 
-[Xonsh builtin](https://xon.sh/aliases.html#disown). It takes job numbers and specs, as `fg` and `bg` do: `1`, `%1`, `%+`, `%-`.
+xoxo's, replacing Xonsh's (https://xon.sh/aliases.html#disown): `disown [JOB…]`, each job named as for `fg`, none for the current one. `jobs` no longer lists the job, its end is not reported and a hang-up of the shell does not signal it. No option is supported (status 2).
+
+It prints a warning for a stopped job, with the `kill` that continues it, and for a [job that is threads](language/reference.md#background): leaving xoxo still waits for that one.
 
 ```xoxo
-sleep 30 &; disown 1      # the shell forgets job 1
+sleep 30 &
+disown %1                 # the shell forgets job 1
+disown %9                 # disown: %9: no such job, status 1
 ```
 
 ### `EOF`

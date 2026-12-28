@@ -1128,6 +1128,15 @@ status = "mvp"
 
 [[row]]
 domain = "shell"
+topic = "builtin `disown`"
+xonsh = "prints `Removed job 1 (running)`; `-c` or `$AUTO_CONTINUE` continues a stopped job"
+xoxo = "bash's: prints nothing, `%N`, `%+`, `%%`, `%-` accepted, no option; warns for a stopped job and for a job that is threads (leaving xoxo still waits for it); `$AUTO_CONTINUE` is not read"
+reasons = ["bash"]
+decisions = []
+status = "mvp"
+
+[[row]]
+domain = "shell"
 topic = "builtin `cd` with ancestor names"
 xonsh = "no such form: `\\src` is a file name"
 xoxo = "(to be split out of xoxo's core)  `cd \\src\\me` is `cd ../..` when `src` and `me` are the names of `$PWD`'s parent and grandparent (the root is `/`), else an error"

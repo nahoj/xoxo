@@ -1,6 +1,6 @@
-"""The builtins `jobs`, `fg` and `bg`, over ``Backend.jobs`` and ``Backend.resume``
-(decision 115). bash's words and messages; the rules of the arguments are
-``runtime.jobs``."""
+"""The builtins `jobs`, `fg`, `bg` and `disown`, over ``Backend.jobs``,
+``Backend.resume`` and ``Backend.disown`` (decision 115). bash's words and messages;
+the rules of the arguments are ``runtime.jobs``."""
 
 import sys
 from collections.abc import Sequence
@@ -14,7 +14,7 @@ from xoxo.runtime.jobs import (
     resolve_job,
 )
 
-__all__ = ["bg_builtin", "fg_builtin", "jobs_builtin"]
+__all__ = ["bg_builtin", "disown_builtin", "fg_builtin", "jobs_builtin"]
 
 Run = tuple[str | None, str | None, int]  # standard output, standard error, status
 
@@ -66,3 +66,37 @@ def bg_builtin(backend: Backend, args: Sequence[str]) -> Run:
         return None, f"bg: job {row.number} already in background\n", 0
     print(f"[{row.number}]{row.mark} {command} &", flush=True)
     return None, None, backend.resume(row.number, False)
+
+
+def disown_builtin(
+    backend: Backend, background: BackgroundJobs, args: Sequence[str]
+) -> Run:
+    """bash's `disown`: takes each named job (none: the current one) out of the table,
+    so that it is no longer listed, announced or hung up. All names are read before
+    the first job goes, as `+` and `-` change with each."""
+    for arg in args:
+        if len(arg) > 1 and arg.startswith("-"):  # a lone `-` is the previous job
+            return None, f"disown: {arg}: invalid option\n", 2
+    rows = {row.number: row for row in backend.jobs()}
+    live = list(rows)  # the current job first
+    numbers: dict[int, None] = {}  # in order, a job named twice once
+    said: list[str] = []
+    status = 0
+    for names in [[arg] for arg in args] or [[]]:
+        try:
+            numbers[resolve_job("disown", names, live)] = None
+        except JobError as error:
+            said.append(f"{error}\n")
+            status = 1
+    for number in numbers:
+        row = rows[number]
+        group = backend.disown(number)
+        background.forget(number)
+        warning = f"disown: warning: job {number}"
+        if row.thread:
+            said.append(
+                f"{warning} runs in the shell: leaving xoxo still waits for it\n"
+            )
+        elif row.state == "Stopped":
+            said.append(f"{warning} is stopped; kill -CONT -{group} continues it\n")
+    return None, "".join(said) or None, status
