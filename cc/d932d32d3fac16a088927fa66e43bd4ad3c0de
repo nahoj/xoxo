@@ -1,0 +1,27 @@
+docs/language/reference.md
+  s_45a5ed25bd3857::t_f5a187e1b3df7e 487
+project/STATUS.md
+  s_45a5ed25bd3857::t_526e6e02e236d4 3,7
+project/TASKS.md
+  s_45a5ed25bd3857::t_11de9c59ab1aa3 114-124
+project/backlog/agent-proposed.md
+  s_45a5ed25bd3857::t_e390abc2e5cb80 26
+tests/cases/groups.xo
+  s_45a5ed25bd3857::t_b6f550a0f44c28 563-573
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ccd932d32d3fac16a088927fa66e43bd4ad3c0de",
+  "prompts": {},
+  "sessions": {
+    "s_45a5ed25bd3857": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a3f49966-4c17-42a0-bf38-40eb1f688f22",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
