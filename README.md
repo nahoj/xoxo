@@ -1,59 +1,74 @@
 > ⚠️ This project is not stable and this README and other docs are a draft. Use at your own risk! ⚠️
 
-**xoxo** is a shell that offers both Unix shell syntax and Python. It is much inspired by [Xonsh](https://xon.sh/) with a
-few key operators from [Coconut](https://coconut-lang.org/).
+**xoxo** is an experimental shell that mixes Unix commands and Python. A line is a command, as in bash (`ls -la | grep py`), unless it plainly is Python (`for …:`, `x = 1`, `print(x)`) or starts with `@ `. Commands and Python chain from left to right, so you rarely go back to what is already typed.
 
-Typing a command should flow from left to right, without going back to what is already written. So there are two syntaxes, side by side and clearly delimited: a line is Unix by default (`ls -la | grep py`), and you switch to Python explicitly (`@ x = 1`), or by what the line plainly is (`print(x)`, `for …:`, `x = 1`). A completion that is predictable and fast comes with it.
+It is a rework of [Xonsh](https://xon.sh/), whose runtime it uses, with a few operators from [Coconut](https://coconut-lang.org/).
 
-xoxo takes the aim of Xonsh, the power and cleanliness of Python without a loss of productivity at the prompt, and leaves its attempt to make the two syntaxes one. It owes much to Xonsh and to Coconut (value pipes). It is not POSIX-compatible.
+![A xoxo session: a Python loop renames photos with mv, deletes the merged git branches, then filters a JSON log into a table of slow requests](docs/assets/demo.gif)
 
-## What you can do with it
+Learn more in the [docs](https://nahoj.github.io/xoxo/index.html): the language, the prompt, the differences from bash and Xonsh, etc.
 
-Learn more in the [docs/](https://nahoj.github.io/xoxo/index.html): the language, the prompt, differences from bash and Xonsh, etc.
+## A few examples
+
+Commands are written as in bash:
 
 ```console
-$ ls -la | grep py              # Run a Unix command: pipes, quotes, $VAR, ~, globs
--rw-rw-r--  1 nahoj nahoj   2247 Nov 23 21:08 pyproject.toml
-
-$ @ from math import *          # Run Python after `@ `
-
-$ print(sqrt(2))                # A method call doesn't need @
-1.4142135623730951
-
-$ for f in g"src/**/*.py":      # Nor does a Python statement starting with a keyword, actually.
-      if $(basename @(f)).startswith('cli'):  # Did you notice the glob string
-          $ wc -l @(f)          # And the Python inside Unix inside Python
-152 src/xoxo/cli.py
-
-$ # You can nest Python clauses on a single line (who would have thought of that?)
-$ for f in g"src/**/*.py": if $(basename @(f)).startswith('cli'): $ wc -l @(f)
-152 src/xoxo/cli.py
-
-$ @ 2 |> sqrt |> print          # Pipe a Python value to a Python method!
-1.4142135623730951              # You may recognize |> from F# or Coconut
-
-$ ls |> .splitlines() |> len |$ cat >file_count  # Pipe Unix to Python to Unix
-
-$ j = !(time -p sleep 10 |-e)   # A running Job, with an option to capture stderr
-$ @ j.pid
-1542831
-
-$ r = j.wait()                  # A Result
-$ @ print(r.err)
-real 10.00
-user 0.00
-sys 0.00
-
-$ @ r.returncode
-0
-
-$ # Use Shift+Enter to add to line that is already a complete command
-$ for f in g"src/**/*.py": if $(basename @(f)).startswith('cli'): $ wc -l @(f) # Shift+Enter
-                           else:
-                               print("This if/else is called a fashion statement.")
-  else: pass  # Gotcha: the non-indented `else` is connected to the `for`
-# output not shown
+$ jq .status logs/access.jsonl | sort | uniq -c
+      2 200
+      1 404
+      1 500
+$ git diff --quiet && echo clean
+clean
+$ (cd photos && ls)
+beach.jpeg  cat.jpeg  sunset.jpeg
 ```
+
+Who commits most? Python takes over where `uniq -c | sort -rn` would:
+
+```console
+$ from collections import Counter
+$ git log --format=%an |> .splitlines() |> Counter |> .most_common(3)
+ Alice   2
+ Carol   1
+ Bob     1
+```
+
+A command can be a Python condition, after `$ `:
+
+```console
+$ if $ git diff --quiet: print("no unstaged changes")
+no unstaged changes
+```
+
+Python data goes to a command with `|$`:
+
+```console
+$ import json
+$ rows = $(jq -s . logs/access.jsonl) |> json.loads
+$ @ [r for r in rows if r["status"] >= 500] |$ jq -r .path
+/search
+```
+
+Run the tests in the background while linting:
+
+```console
+$ tests = !(make test)
+$ make lint
+$ if not tests.wait(): print("tests failed")
+tests failed
+```
+
+## If you know Xonsh
+
+- The mode of a text is read from left to right, never from what is defined; `$ ` and `@ ` switch it without a closing bracket.
+- There are value pipes (`|>`, `<|`, `|$`), and blocks fit on one line.
+- `![…]` gives a `Result`, `!(…)` a `Job`; there is no `@thread` or `@unthread`.
+- Commands are closer to bash and zsh: `NAME=v cmd`, `{a,b}`, `${X:-y}`, `<(…)`, glob qualifiers, `\ `.
+- `NAME` in Python and `$NAME` in a command are the same variable.
+- A function's exported locals (`local -x NAME = …`) reach the functions and commands it calls, and end with it.
+- Subshells `( … )` and `$(…)` (experimental): a `cd`, a variable or an alias set inside does not leak out.
+
+More in [Coming from Xonsh](https://nahoj.github.io/xoxo/language/coming_from_xonsh.html) and [all the differences](https://nahoj.github.io/xoxo/language/differences_from_xonsh.g.html).
 
 ## What xoxo is not
 

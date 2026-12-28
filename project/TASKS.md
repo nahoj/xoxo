@@ -123,7 +123,7 @@ Every example is run before it is written, and its output is pasted, not imagine
 - **Done**: extract frames (`ffmpeg -ss N -i docs/assets/demo.gif -frames:v 1 x.png`) and look at them: no traceback, no wrapped line, no path or name of the real machine. No `vhs`, `ttyd` or xoxo that you started still runs, and the temp directory is removed.
 - **Files**: `tools/demo.tape`, `tools/demo_setup.sh`, `docs/assets/demo.gif`, `tests/test_docs.py`.
 
-### [ ] T77.5 The README: intro, "If you know Xonsh", examples; close
+### [x] T77.5 The README: intro, "If you know Xonsh", examples; close
 
 - **Concern**: the README opens by comparing xoxo to Xonsh and Coconut, and its examples are forced (`2 |> sqrt |> print`).
 - **Do**: replace what is between the warning at the top and "What xoxo is not". The rest stays, except a sentence that would now say the same thing twice.
