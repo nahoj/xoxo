@@ -13,8 +13,8 @@ Welcome to xoxo documentation!
 - [Configuration](config.md): `config` setting and the init file `rc.xo` (see the default one [../src/xoxo/data/rc.xo](https://github.com/nahoj/xoxo/blob/main/src/xoxo/data/rc.xo)).
 - [Language Reference](language/reference.md): the language's exact rules.
   - [Words](language/words.md): the parts of a U command word and their expansion.
-  - [Differences From Bash and Zsh](language/differences_from_bash_and_zsh.md)
-  - [Differences From Xonsh](language/differences_from_xonsh.g.md)
+  - [Differences from Bash and Zsh](language/differences_from_bash_and_zsh.md)
+  - [Differences from Xonsh](language/differences_from_xonsh.g.md)
 - ([Python Builtins](python_builtins.md): draft.)
 
 ### The Interactive Shell

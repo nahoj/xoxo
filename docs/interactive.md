@@ -105,7 +105,7 @@ gi                        # grey after the cursor: `t status -sb`; Right takes i
 
 ### atuin
 
-xoxo has no atuin code. It fires Xonsh's `on_precommand`, `on_postcommand` and `on_ptk_create` events (see Hooks), which is all atuin's own Xonsh script needs. The [default rc file](../src/xoxo/data/rc.xo) has these lines already; put them in yours if it is older or your own:
+xoxo has no atuin code. It fires Xonsh's `on_precommand`, `on_postcommand` and `on_ptk_create` events (see Hooks), which is all atuin's own Xonsh script needs. The [default rc file](../src/xoxo/data/rc.xo) has these lines; put them in yours if it does not:
 
 ```xoxo
 import shutil

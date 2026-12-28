@@ -61,6 +61,6 @@ XSH.builtins.execx("aliases['ll'] = 'ls -la'")
 
 ## More
 
-- [Differences From Xonsh](differences_from_xonsh.g.md): all of them.
+- [Differences from Xonsh](differences_from_xonsh.g.md): all of them.
 - [Language Tour](tour.md)
 - [Configuration](../config.md): `config` and `rc.xo`.

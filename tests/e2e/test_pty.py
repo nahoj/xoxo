@@ -14,6 +14,8 @@ import pytest
 from tests.conftest import STATE_VARS
 from tests.real_tools import real_binary
 
+ROOT = Path(__file__).resolve().parents[2]
+
 pytestmark = pytest.mark.e2e
 
 ANSI = re.compile(rb"\x1b(\[[0-?]*[ -/]*[@-~]|\][^\x07]*\x07|.)")
@@ -209,8 +211,9 @@ def _drive(fd: int, steps: list[bytes], *, drain_after: float = 0.0) -> str:
 
 
 def test_atuin_records_each_input_with_its_status(tmp_path: Path) -> None:
-    """T13.6, T18.1: with atuin's own xonsh script loaded by the rc file, ``echo one``
-    and ``false`` reach the real atuin's database (temp home) with statuses 0 and 1."""
+    """T13.6, T18.1: with the rc lines of ``docs/interactive.md`` ("atuin"), which are
+    the default rc file's, ``echo one`` and ``false`` reach the real atuin's database
+    (temp home) with statuses 0 and 1."""
     import subprocess
 
     atuin = ATUIN
@@ -219,12 +222,11 @@ def test_atuin_records_each_input_with_its_status(tmp_path: Path) -> None:
     state, env = _pty_env(tmp_path)
     env["PATH"] = os.pathsep.join([str(Path(atuin).parent), env.get("PATH", "")])
     rc = Path(env["XDG_CONFIG_HOME"]) / "xoxo" / "rc.xo"
-    rc.write_text(
-        "import shutil\n"
-        "from xonsh.built_ins import XSH\n"
-        'if shutil.which("atuin"):\n'
-        "    XSH.builtins.execx($(atuin init xonsh --disable-up-arrow))\n"
-    )
+    page = (ROOT / "docs/interactive.md").read_text(encoding="utf-8")
+    lines = page.split("### atuin\n")[1].split("```xoxo\n")[1].split("```")[0]
+    default_rc = (ROOT / "src/xoxo/data/rc.xo").read_text(encoding="utf-8")
+    assert lines.removeprefix("import shutil\n") in default_rc
+    rc.write_text(lines, encoding="utf-8")
     pid, fd = spawn_on_a_pty(state, env)
     try:
         _drive(fd, [b"echo one\r", b"false\r", b"\x04"])
