@@ -1460,3 +1460,63 @@ def f():
 f()
 #? 1
 
+
+# `local -x X = v` reads the outer `X` after `del X`, too
+$P = "out"
+def word():
+    local -x P="a"
+    del P
+    local -x P="$P:b"
+    $ echo $P
+def python():
+    local -x P="a"
+    del P
+    local -x P = $P + ":b"
+    $ echo $P
+word()
+python()
+#> out:b
+#> out:b
+
+# and after `local -x X` with no value
+$P = "out"
+def word():
+    local -x P
+    local -x P="$P:b"
+    $ echo $P
+def python():
+    local -x P
+    local -x P = $P + ":b"
+    $ echo $P
+word()
+python()
+def inner():
+    local -x P
+    local -x P="$P:b"
+    $ echo $P
+def caller():
+    local -x P="caller"
+    inner()
+caller()
+#> out:b
+#> out:b
+#> caller:b
+
+# `${X:-d}` and `$(…)` read it too; `del` alone still unsets it for the commands
+$P = "out"
+def f():
+    local -x P="a"
+    del P
+    local -x P="${P:-d}:$(echo $P)"
+    $ echo $P
+    del P
+    $ printenv P || echo unset
+f()
+#> out:out
+#> unset
+
+def f():
+    local -x nowhere
+    local -x nowhere = nowhere + "x"
+f()
+#? 1

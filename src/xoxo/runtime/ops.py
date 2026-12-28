@@ -121,12 +121,13 @@ class Ops:
         cell = local.__closure__[0]
         if variables.value_of(cell) is not variables.DELETED:
             return
-        try:
-            value = self.env[name]
-        except KeyError:
-            return
-        if self._session.variables.inherited(name):
-            value = variables.copied(value)
+        with variables.without(name, cell):  # which, empty, would hide `$NAME`
+            try:
+                value = self.env[name]
+            except KeyError:
+                return
+            if self._session.variables.inherited(name):
+                value = variables.copied(value)
         cell.cell_contents = value
 
     def maybe(self, local: Callable[[], object]) -> object:

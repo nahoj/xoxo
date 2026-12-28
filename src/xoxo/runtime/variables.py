@@ -92,6 +92,7 @@ __all__ = [
     "unset_in_subshell",
     "value_of",
     "visible",
+    "without",
     "write",
 ]
 
@@ -280,6 +281,20 @@ def _target() -> Layer | None:
 
 def has_export_layer() -> bool:
     return _target() is not None
+
+
+@contextmanager
+def without(name: str, cell: CellType) -> Iterator[None]:
+    """The body reads ``name`` as if the running call had not exported ``cell``."""
+    layer = _target()
+    if layer is None or layer.cells.get(name) is not cell:
+        yield
+        return
+    del layer.cells[name]
+    try:
+        yield
+    finally:
+        layer.cells[name] = cell
 
 
 def export(name: str, cell: CellType) -> None:
