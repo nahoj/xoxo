@@ -44,9 +44,9 @@ Why: PEP 701 lexing matches `ast.parse` on both versions.
 
 ## 8. `L &`
 
-`&` on a statement that is one pipeline of commands, or one subshell or group (decision 203); `!(p)` on commands only. `a && b &` is an error whose hint is `( a && b ) &`. A job that is a thread is in the job table, with a number and no pid; `fg` and `bg` do not act on it.
+`&` on a statement that is one pipeline of commands, or one subshell or group (decision 203); `!(p)` on commands only. `a && b &` is an error whose hint is `( a && b ) &`. A job that is a thread is in the job table, with a number and no pid. `fg` waits for it; ^C interrupts it, and a second one leaves it running. ^Z gives the prompt back and the job goes on, as a thread cannot be stopped.
 
-Options: `&` after any list (the subshell says where the job starts); `fg` that waits for a thread job (^C could not interrupt the wait, and ^Z cannot stop the thread).
+Options: `&` after any list (the subshell says where the job starts). For `fg` on a thread: a refusal; ^Z ignored (no way back to the prompt but ^C); ^Z that leaves the job's commands stopped (its Python code would run on, and `jobs` could not say which it is).
 
 ## 26. `await`, `yield` in a body
 
@@ -335,3 +335,15 @@ Options, for that global: a check after each top-level statement (the global is 
 As Xonsh's `source`: all files share one namespace, so it is set before a file runs and put back after. A function of a sourced file that reads it when called gets its caller's, or a `NameError`.
 
 Options: a constant put in by the compiler (right in functions, as each Python module's own; but `globals()["__file__"]`, `$__file__` and `exec` would not see it).
+
+## 215. A subshell's names start with their outside value
+
+`( P=$P:/x; cmd )`, `( n = n + 1 )`: a name that a subshell's body binds has, until then, the value it has around the subshell. In a function, a read before the assignment stays Python's error.
+
+Options: Python's rule for functions, as before (common shell lines fail); the outside value only in the value of the assignment (`( echo $P; P=2 )` fails, and a name assigned under a condition may have none). Why: a subshell stands for a copy of the shell, and that is what a fork gives.
+
+## 216. The value of `local -x X = v` reads the `X` around
+
+In `v`, `X` is the function's own if it has a value, else the one outside; a read before the statement stays an error.
+
+Options: the outside value from the function's start, as a subshell (two rules for a function's locals, depending on a statement further down; and `local -x X` alone would have to unset `X`, as in bash, or keep the value, as in dash). When `X` is a local of a function around, `v` raises: only code outside the function can read that one.

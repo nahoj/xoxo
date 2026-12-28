@@ -24,6 +24,8 @@ Ideas, bugs and polish found by agents, not yet planned (the former "Later" of `
   - in a function nested in the exporter, `$X = v` compiles to `nonlocal X`, so called from a subshell it assigns the exporter's local outside (there since T58; design §3 says the subshell's copy). Since T67 the subshell then still reads its old copy, as after a Python `nonlocal` (`compiler/exports.py`, `_Exports._export`; `runtime/ops.py`, `own`).
   - after a `global X` and `X = …`, a bare `X.append(…)` reaches outside until a `$X` or a command has copied the new list: `runtime/variables.py`, `hides` could copy it at the read.
 
+- **A subshell's job is shown as `( … )`** (found designing T84): `jobs`, `fg` and the end notice do not tell two of them apart; bash shows the text. `compiler/lower_u.py` (`shown`) and `Plan.job_line`; to decide: how a long or multi-line body is cut.
+
 ## PO temporary excludes (agents: don't add items here)
 
 - **`$x` of a Python name in a p-string** (T56): `p"$x/a"` goes through Xonsh (`Backend.expand_path`, decision 152), so a global that is not exported (or a local) stays as typed. Set aside in M73: decision 152 is the PO's (asked in `../STATUS.md`). Option: a p-string expands `$NAME` and `~` as a word does; it changes `semantics.path` and `docs/config.md`.
