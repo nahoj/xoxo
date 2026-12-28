@@ -1,0 +1,29 @@
+project/STATUS.md
+  s_45a5ed25bd3857::t_49f9ba2b5fe6c9 3,5
+project/TASKS.md
+  s_45a5ed25bd3857::t_b2047edc12520e 120
+src/xoxo/repl/keys.py
+  s_45a5ed25bd3857::t_946da1bd225634 72-73,81-82,133-134,155-163,261-270,291-300
+src/xoxo/syntax/status.py
+  s_45a5ed25bd3857::t_046f69588bffd9 261-262,269-270
+tests/repl/test_keys.py
+  s_45a5ed25bd3857::t_1d06dd542205cc 13,211-214,234-237,336-338,345-371
+tests/syntax/test_status.py
+  s_45a5ed25bd3857::t_6460c536a31553 374-376
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1ceec699a32224fdbb26945565562d203674c6bc",
+  "prompts": {},
+  "sessions": {
+    "s_45a5ed25bd3857": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a3f49966-4c17-42a0-bf38-40eb1f688f22",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
