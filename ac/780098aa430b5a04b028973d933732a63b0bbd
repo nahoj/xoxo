@@ -1,0 +1,41 @@
+docs/language/differences_from_bash_and_zsh.md
+  s_45a5ed25bd3857::t_8a7c9d8522f7b8 112
+docs/language/reference.md
+  s_45a5ed25bd3857::t_c20a88228dde21 829,836
+docs/language/tour.md
+  s_45a5ed25bd3857::t_79eb2ba30d09c8 114
+project/STATUS.md
+  s_45a5ed25bd3857::t_3635bbf441290e 3
+project/TASKS.md
+  s_45a5ed25bd3857::t_18609990c7dc06 83
+src/xoxo/compiler/abi.py
+  s_45a5ed25bd3857::t_faee391911c1e2 41,97
+src/xoxo/compiler/exports.py
+  s_45a5ed25bd3857::t_3586510d0d942e 15-18,164-168,171-200
+src/xoxo/compiler/subshells.py
+  s_45a5ed25bd3857::t_d31440234dda59 24,187-191,194-204,232-250
+src/xoxo/compiler/variables.py
+  s_45a5ed25bd3857::t_b08dac2320844a 13-14,33-38,119-122
+src/xoxo/runtime/ops.py
+  s_45a5ed25bd3857::t_133e96e6ead803 116-131
+tests/compiler/test_variables.py
+  s_45a5ed25bd3857::t_83ae61aebe36d1 123-124,129-130,172-181
+tests/cases/variables.xo
+  s_45a5ed25bd3857::t_c1131c1b75f597 1366-1462
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ac780098aa430b5a04b028973d933732a63b0bbd",
+  "prompts": {},
+  "sessions": {
+    "s_45a5ed25bd3857": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a3f49966-4c17-42a0-bf38-40eb1f688f22",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
