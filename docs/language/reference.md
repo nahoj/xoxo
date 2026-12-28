@@ -714,7 +714,7 @@ A failed command left of `|>` or `|$` raises `CommandError`, like `$(…)`.
 
 ### Arrow lambdas
 
-`x => expr` and `(x, y) => expr` are meant to be `lambda x: expr` and `lambda x, y: expr`. They are not built: the scanner reports "arrow lambdas: not implemented yet". Use `lambda`.
+`x => expr` and `(x, y) => expr` are meant to be `lambda x: expr` and `lambda x, y: expr`. They are not built: the error is "arrow lambdas: not implemented yet". Use `lambda`.
 
 ```xoxo
 f = x => x + 1            # error: arrow lambdas: not implemented yet

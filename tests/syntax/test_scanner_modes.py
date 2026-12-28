@@ -282,9 +282,9 @@ VALUE_PIPES = [
     ("@ x |$ a | b", f"{P} OPEN_P[@] PY[x] UPIPE[|$] W_TEXT[a] PIPE[|] W_TEXT[b]"),
     ("@ x |>\n f", f"{P} OPEN_P[@] PY[x] VPIPE[|>] CONT[\\n] PY[f]"),
     ("@ x |$\n cat", f"{P} OPEN_P[@] PY[x] UPIPE[|$] CONT[\\n] W_TEXT[cat]"),
-    ("x = f => 1", f"{P} PY[x] PY[=] PY[f] ERROR[=>] PY[1]"),
+    ("x = f => 1", f"{P} PY[x] PY[=] PY[f] ARROW[=>] PY[1]"),
     ("ls |> (x => x)",
-     f"{S} W_TEXT[ls] VPIPE[|>] PY_OPEN[(] PY[x] ERROR[=>] PY[x] PY_CLOSE[)]"),
+     f"{S} W_TEXT[ls] VPIPE[|>] PY_OPEN[(] PY[x] ARROW[=>] PY[x] PY_CLOSE[)]"),
 ]  # fmt: skip
 
 
@@ -293,9 +293,56 @@ def test_value_pipes(text: str, expected: str) -> None:
     assert show(text) == expected
 
 
-def test_arrow_lambdas_are_not_implemented_yet() -> None:
-    (diagnostic,) = scanned("x = f => 1").diagnostics
-    assert diagnostic.message == "arrow lambdas: not implemented yet"
+ARROWS = [
+    ("f(x=>1)",
+     f"{P} PY[f] PY_OPEN[(] PY[x] ARROW[=>] PY[1] PY_CLOSE[)]"),
+    ("x = a == b >= c",
+     f"{P} PY[x] PY[=] PY[a] PY[==] PY[b] PY[>=] PY[c]"),
+    ("x = x => @.env",
+     f"{P} PY[x] PY[=] PY[x] ARROW[=>] SESSION[@] PY[.] PY[env]"),
+    ('x = f"{3:=>10}"', f'{P} PY[x] PY[=] PY_STR[f"{{3:=>10}}"]'),
+    ('x = f"{$HOME:=>40}"',
+     f'{P} PY[x] PY[=] PY_STR[f"{{] VAR[$HOME] PY_STR[:=>40}}"]'),
+    ('x = f"{y => y}"',
+     f'{P} PY[x] PY[=] PY_STR[f"{{] PY[y] ARROW[=>] PY[y] PY_STR[}}"]'),
+    ("x = y =>\nz", f"{P} PY[x] PY[=] PY[y] ARROW[=>] NEWLINE[\\n] {S} W_TEXT[z]"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "expected"), ARROWS)
+def test_arrows(text: str, expected: str) -> None:
+    assert show(text) == expected
+
+
+def test_an_arrow_is_no_assignment() -> None:
+    assert not scanned("if f => not $ x", stop=5).diagnostics
+    assert show("x => 1", Mode.P) == f"{P} PY[x] ARROW[=>] PY[1]"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "@ x => $ ls",
+        "if xs |> x => $ ls: pass",
+        "if xs |> x => not $ ls: pass",
+        "while x => a and $ ls: pass",
+    ],
+)
+def test_no_open_form_in_the_body_of_an_arrow(text: str) -> None:
+    (diagnostic, *_) = scanned(text).diagnostics
+    assert diagnostic.message == "`$ ` is not allowed here"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "if xs |> x => x |> bool and $ ls: pass",
+        "if any(x => x) and not $ ls: pass",
+        "x => 1; y = 2\nif $ ls: pass",
+    ],
+)
+def test_an_open_form_after_the_body_of_an_arrow(text: str) -> None:
+    assert not scanned(text).diagnostics
 
 
 # `x >= y` and `x == y` contain `=` and `>`, but no arrow.

@@ -79,6 +79,7 @@ from xoxo.syntax.tokens import (
 # What the user sees for a token kind the parser does not handle yet.
 _NOT_IMPLEMENTED = {
     Tok.OPEN_U: "`$ `",
+    Tok.ARROW: "arrow lambdas",
 }
 # The redirection operators as (fd, operation, fd merged into when it is a `dup`).
 _REDIRECTS: dict[str, tuple[int, RedirOp, int | None]] = {

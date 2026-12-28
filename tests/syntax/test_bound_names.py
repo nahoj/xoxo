@@ -1,5 +1,6 @@
 """``BoundNames`` gives the results of ``bound_names``."""
 
+import pytest
 from hypothesis import given, settings
 
 from tests.programs import ALL
@@ -13,6 +14,20 @@ from xoxo.syntax.source import SourceFile
 def check(text: str, cache: ScanCache, kept: BoundNames) -> None:
     fresh = bound_names(text, scan(SourceFile("t", text)))
     assert kept.names(text, cache.scan(text)) == fresh, text
+
+
+@pytest.mark.parametrize(
+    ("text", "names"),
+    [
+        ("@ f(x => x)", {"x"}),
+        ("@ f((a, *b, **c) => a)", {"a", "b", "c"}),
+        ("@ a |> => _", {"_"}),
+        ("@ a |> x =>", {"x"}),
+    ],
+)
+def test_the_parameters_of_an_arrow_are_bound(text: str, names: set[str]) -> None:
+    assert bound_names(text, scan(SourceFile("t", text))) == names
+    assert BoundNames().names(text, scan(SourceFile("t", text))) == names
 
 
 def test_the_programs_edited_at_several_places() -> None:

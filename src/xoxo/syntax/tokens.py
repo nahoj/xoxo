@@ -67,6 +67,7 @@ class Tok(_Enum):
     VPIPE = auto()  # `|>`
     LPIPE = auto()  # `<|`
     UPIPE = auto()  # `|$ `
+    ARROW = auto()  # `=>` of an arrow lambda, in P text
     # U word parts
     W_TEXT = auto()  # unquoted literal text (glob/tilde/brace active)
     W_ESC = auto()  # `\c`
@@ -299,6 +300,7 @@ class PRegionFrame(PFrame):
     header: str = ""  # the compound keyword that starts the statement
     assign_seen: bool = False  # an assignment operator at depth 0
     lambdas: int = 0  # `lambda`s waiting for their colon
+    arrow: bool = False  # a `=>` since the last value pipe
     implicit: bool = False  # the region of `@name` or `@name(…)`: no `(` of its own
 
 

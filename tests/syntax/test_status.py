@@ -188,6 +188,11 @@ def test_status(text: str, expected: InputStatus) -> None:
     assert status(text) is expected
 
 
+@pytest.mark.parametrize("text", ["f = x =>", "f = (x =>", "ls |> x =>"])
+def test_an_unfinished_arrow_is_as_an_unfinished_lambda(text: str) -> None:
+    assert status(text) is status(text.replace("x =>", "lambda x:"))
+
+
 def test_the_spec_examples_are_complete_inputs() -> None:
     for line in [*EXAMPLES, *FORMS]:
         assert status(line) in (C, X), line  # never INCOMPLETE on a whole line

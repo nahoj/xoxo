@@ -1,7 +1,7 @@
 """The xoxo forms inside Python text.
 
-`$NAME`, `$?`, `$(`, `![`, `!(`, the open form `$ `, the value pipes, `|$ `, and the
-operators `&&`, `||`, `&` that end a Python stage of a Unix list. ``scan_p`` calls
+`$NAME`, `$?`, `$(`, `![`, `!(`, the open form `$ `, the value pipes, `|$ `, `=>`, and
+the operators `&&`, `||`, `&` that end a Python stage of a Unix list. ``scan_p`` calls
 these; each returns whether it read the operator at ``pos``, when it may not.
 """
 
@@ -118,6 +118,7 @@ def _open_form_legal(frame: PFrame) -> bool:
         not isinstance(frame, PRegionFrame)
         or frame.opener is not Tok.STMT_P
         or frame.assign_seen
+        or frame.arrow  # as in a `lambda`'s body
     ):
         return False
     if frame.after is None:
@@ -132,7 +133,7 @@ def _open_form_legal(frame: PFrame) -> bool:
 
 # The tokens after which a Python operand starts, besides an operator or a keyword.
 _OPERAND_FOLLOWS = frozenset(
-    {Tok.OPEN_P, Tok.DECORATOR_AT, Tok.PY_OPEN, Tok.VPIPE, Tok.LPIPE}
+    {Tok.OPEN_P, Tok.DECORATOR_AT, Tok.PY_OPEN, Tok.VPIPE, Tok.LPIPE, Tok.ARROW}
 )
 _VALUE_WORDS = frozenset({"True", "False", "None"})
 # Soft keywords after which an operand starts (`match @.x:`); not
@@ -145,7 +146,9 @@ def session(state: ScanState, frame: PFrame, pos: int) -> bool:
     for a matmul (`a @.5`, which Python reads as `a @ 0.5`) or any other `@`. A `@.`
     that ends the text counts: a name may follow it (completion)."""
     text = state.text
-    if not text.startswith("@.", pos) or not _operand_starts(frame):
+    if not text.startswith("@.", pos) or not operand_follows(
+        frame.after, frame.after_text
+    ):
         return False
     following = text[pos + 2 : pos + 3]
     if following and not (following.isalpha() or following == "_"):
@@ -155,10 +158,10 @@ def session(state: ScanState, frame: PFrame, pos: int) -> bool:
     return True
 
 
-def _operand_starts(frame: PFrame) -> bool:
-    """Whether the token before, in Python text, leaves room for an operand: the start
-    of the region or of a bracket, an operator or a keyword such as `return`."""
-    after, word = frame.after, frame.after_text
+def operand_follows(after: Tok | None, word: str) -> bool:
+    """Whether the token before, in Python text (its kind, and its text when it is a
+    keyword or an operator), leaves room for an operand: the start of the region or of
+    a bracket, an operator or a keyword such as `return`."""
     if after is None or after in _OPERAND_FOLLOWS:
         return True
     if after is not Tok.PY:
@@ -176,6 +179,13 @@ def _operand_starts(frame: PFrame) -> bool:
 def _value_pipe(state: ScanState, frame: PFrame, pos: int, kind: Tok) -> None:
     state.emit(kind, pos, pos + 2, Mode.P)
     state.touch(frame, kind)
+    _leave_arrow(frame)
+
+
+def _leave_arrow(frame: PFrame) -> None:
+    """A value pipe ends the body of a lambda that is a stage."""
+    if isinstance(frame, PRegionFrame):
+        frame.arrow = False
 
 
 def bar(state: ScanState, frame: PFrame, pos: int) -> bool:
@@ -186,6 +196,7 @@ def bar(state: ScanState, frame: PFrame, pos: int) -> bool:
     elif two == "|$" and state.space_after(pos + 2):
         state.emit(Tok.UPIPE, pos, pos + 2, Mode.P)
         state.touch(frame, Tok.UPIPE)
+        _leave_arrow(frame)
         header = isinstance(frame, PRegionFrame) and frame.in_header
         state.push(
             UListFrame(
@@ -251,9 +262,12 @@ def _in_list(state: ScanState, frame: PFrame) -> bool:
 # --- arrows ------------------------------------------------------------------------
 
 
-def arrow(state: ScanState, pos: int) -> bool:
-    """`=>` (arrow lambdas) is not implemented yet."""
-    if state.text.startswith("=>", pos):
-        state.not_implemented(pos, pos + 2, "arrow lambdas")
-        return True
-    return False
+def arrow(state: ScanState, frame: PFrame, pos: int) -> bool:
+    """`=>`, of an arrow lambda."""
+    if not state.text.startswith("=>", pos):
+        return False
+    state.emit(Tok.ARROW, pos, pos + 2, Mode.P)
+    state.touch(frame, Tok.ARROW)
+    if isinstance(frame, PRegionFrame):
+        frame.arrow = True
+    return True

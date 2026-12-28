@@ -9,6 +9,7 @@ Standard library only.
 import keyword
 from collections.abc import Iterator
 
+from xoxo.syntax.arrows import Arrow, arrows
 from xoxo.syntax.tokens import Mode, ScanResult, Tok, Token
 
 __all__ = ["BoundNames", "bound_names"]
@@ -31,6 +32,8 @@ def bound_names(text: str, result: ScanResult) -> frozenset[str]:
         words = [text[t.start : t.end] for t in statement if t.kind in _PYTHON]
         colon = any(t.kind is Tok.HEADER_COLON for t in statement)
         found.update(_bound(words, colon))
+    for arrow in arrows(text, result.tokens):
+        found.update(_parameters(text, result.tokens, arrow))
     return frozenset(found)
 
 
@@ -94,6 +97,14 @@ def _assigned(text: str, statement: list[Token]) -> Iterator[str]:
 
 def _names(words: list[str]) -> Iterator[str]:
     return (w for w in words if w.isidentifier() and not keyword.iskeyword(w))
+
+
+def _parameters(text: str, tokens: list[Token], arrow: Arrow) -> Iterator[str]:
+    """What an arrow lambda binds: every name of its parameters, or `_`."""
+    if not arrow.params:
+        return iter(("_",))
+    params = (tokens[i] for i in arrow.params)
+    return _names([text[t.start : t.end] for t in params if t.kind is Tok.PY])
 
 
 def _bound(words: list[str], colon: bool) -> Iterator[str]:

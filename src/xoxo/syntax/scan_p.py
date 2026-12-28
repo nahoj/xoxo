@@ -39,7 +39,7 @@ _ASSIGNMENT_OPERATORS = frozenset(
      "<<=", ":="}
 )  # fmt: skip
 _FORM = re.compile(
-    r"\$|!\[|!\(|@\.|(?<!\w)(?:[rRfF]{0,2}p[rRfF]{0,2}|[fF]?g[fF]?p?[fF]?|[fF]?p[fF]?g[fF]?)[\"']"
+    r"\$|!\[|!\(|@\.|=>|(?<!\w)(?:[rRfF]{0,2}p[rRfF]{0,2}|[fF]?g[fF]?p?[fF]?|[fF]?p[fF]?g[fF]?)[\"']"
 )  # the start of a xoxo form (a p-string, a g-string) inside an f-string field
 _CLOSERS = {"(": ")", "[": "]", "{": "}"}
 # Previous tokens after which a line ends without ending the P statement. (A line
@@ -157,7 +157,7 @@ def _operator(state: ScanState, frame: PFrame, pos: int, char: str) -> None:
         or (char == "|" and scan_pforms.bar(state, frame, pos))
         or (char == "<" and scan_pforms.angle(state, frame, pos))
         or (char == "&" and scan_pforms.ampersand(state, frame, pos))
-        or scan_pforms.arrow(state, pos)
+        or scan_pforms.arrow(state, frame, pos)
     ):
         return
     match = _OPERATOR.match(state.text, pos)
@@ -314,7 +314,8 @@ def _string(state: ScanState, frame: PFrame, pos: int) -> None:
     if literal.path:
         start = literal.body_start - len(literal.quote)  # the literal from its quote
         state.emit(Tok.PATH_OPEN, pos, start, Mode.P, literal.prefix.replace("p", ""))
-    has_forms = any(_FORM.search(text, f.start, f.end) for f in literal.fields)
+    # In the expressions only: `{x:=>10}` is a format spec.
+    has_forms = any(_FORM.search(text, f.start, f.expr_end) for f in literal.fields)
     if literal.fields and (has_forms or not literal.closed):
         state.push(PStringFrame(pos, string=literal))
         return

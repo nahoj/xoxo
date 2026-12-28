@@ -53,6 +53,7 @@ if $ whoami |> u => u == "root": print("careful")
   - (a) as in Coconut, it takes all that follows, pipes included: `a |> x => b |> c` is `a |> (x => b |> c)`. The same result when `b` is a plain call, but `5 |> x => x > 3 |> print` is `x > (3 |> print)`: Coconut prints 3, then raises a `TypeError` (tried). A `|$ cmd` after it would run inside the lambda, so the statement would no longer end in a command (display, `$?`, checks).
   - (b) **chosen**: it ends at the next value pipe of its level, so a chain reads left to right: `5 |> x => x > 3 |> print` prints True. Comparisons, `and`, `if … else` are in the lambda, so `|> x => x if x else []` needs no parentheses. The cost: the stage lambda's `x` is not visible in the stages after it, and Coconut code that relies on that must add parentheses.
   - Only a lambda that is itself a stage ends there: in `f = x => x |> g` and `a |> (x => x |> g)` the pipe is in the lambda.
+  - A lambda nested in a stage lambda, outside brackets, ends where it does: `a |> x => y => x |> g` pipes into `g` after both (built in T76.1; for the reference in T76.2).
 - **`it` is an ordinary name.** The function side is a callable, or starts with `.name` (kept: it is Coconut's too, and the shortest form). `f(it, 1)` becomes `x => f(x, 1)`. A `NameError` on `it` in a line with a value pipe gets a hint.
 - **Not taken**: `->`, Coconut's statement lambdas (`def (x) => …`), `⇒`, a bare `lambda x: …` as a stage (parentheses, as today).
 
@@ -60,7 +61,7 @@ if $ whoami |> u => u == "root": print("careful")
 
 **How it is built.** One module, `syntax/arrows.py`, reads the tokens and says for each `=>` where its parameters start and its body ends. The parser, the names of the buffer and completion all use it: none finds the bounds itself. The parser turns them into pieces, `compiler/prewrite.py` writes these as `lambda`, and `ast.parse` does the rest. No new AST node, nothing at run time.
 
-### [ ] T76.1 The `=>` token and the bounds of an arrow lambda
+### [x] T76.1 The `=>` token and the bounds of an arrow lambda
 
 - **Concern**: `syntax/`. `=>` is an `ERROR` token "arrow lambdas: not implemented yet" (`scan_pforms.arrow`).
 - **Do**, scanner:

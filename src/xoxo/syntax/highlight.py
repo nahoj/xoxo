@@ -93,6 +93,7 @@ _OPERATOR_CLASS = {
     Tok.VPIPE: "pipe",
     Tok.LPIPE: "pipe",
     Tok.UPIPE: "pipe",
+    Tok.ARROW: "p.operator",
     Tok.COMMENT: "comment",
     Tok.PY_STR: "p.string",
     Tok.PATH_OPEN: "p.string",
@@ -110,7 +111,7 @@ _DECLARED = "\1"  # as `_PythonState.previous`: the next chunk is an exported na
 _BUILTINS = frozenset(dir(builtins))
 # What may follow a soft keyword that is really a name (`match = 3`, `match.x`).
 _NOT_AFTER_SOFT = frozenset(
-    {"=", ".", ",", ":", ")", "]", "}", ";", "+=", "-=", "*=", "/=", "|=", "&="}
+    {"=", "=>", ".", ",", ":", ")", "]", "}", ";", "+=", "-=", "*=", "/=", "|=", "&="}
 )
 
 
