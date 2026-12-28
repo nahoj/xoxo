@@ -81,7 +81,7 @@ if $ whoami |> u => u == "root": print("careful")
 - **Done**: the suite, seeds 1–6, `-m perf`; `rg -n '`+it\b|\|> *it\b|\bit(\.\w|\[)|"it"|\bit = |\bIT\b|free_it|_it__|lambda it' src tests docs project/decisions.md project/skills README.md` finds nothing about the placeholder.
 - **Files**: those above, `compiler/abi.py`, `compiler/prewrite.py`, tests, docs, `decisions.md`.
 
-### [ ] T76.5 Arrow lambdas: the tour, by hand, close
+### [x] T76.5 Arrow lambdas: the tour, by hand, close
 
 - **Do**:
   - `docs/language/tour.md`, value pipes: one or two examples with a stage lambda and one with `key=x => …`, in what a user would type. `docs/interactive.md`, `docs/config.md` and `src/xoxo/data/rc.xo` keep `lambda` where it stands, except one function setting in `config.md` shown as `() => …`, to say that it works.
