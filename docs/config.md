@@ -38,7 +38,7 @@ In an rc file:
 
 ```xoxo
 from pathlib import Path
-config.prompt = lambda: f"{Path.cwd().name} $ "      # a function: called for each prompt
+config.prompt = () => f"{Path.cwd().name} $ "        # a function, called for each prompt
 config.completion_timeout = 5.0       # a slow carapace completer gets 5 seconds
 config.carapace = False               # paths only after a command's name
 config.before_command.append(lambda text: print("run:", text.strip()))

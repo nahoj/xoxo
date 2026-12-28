@@ -181,19 +181,16 @@ echo a && (false; echo not-reached)
 { exit 4; }; echo not-reached
 #? 4
 
-# the function side of `|>`: a callable, `it`, a leading `.` (language reference, The function side)
+# the function side of `|>`: a callable or a leading `.` (language reference, The function side)
 
 echo ab |> str.upper |> print
-#> AB
-
-echo ab |> it.upper() |> print
 #> AB
 
 echo ab |> .upper() |> print
 #> AB
 
-# `it` bound by a lambda is not free: the lambda is the callable
-echo ab |> (lambda it: it + "!") |> print
+# a `lambda` in parentheses is a callable like another
+echo ab |> (lambda v: v + "!") |> print
 #> ab!
 
 # a stage stops before a comparison; a parenthesized stage may hold `if … else`
@@ -201,8 +198,8 @@ x = $(echo ab) |> len > 1
 print(x)
 #> True
 
-echo "" |> (it if it else "empty") |> print
-#> empty
+echo "" |> (len if False else repr) |> print
+#> ''
 
 # one level, left associative: the pipe applies to the stdout of `cat <| …`
 cat <| "[1]" |> .strip() |> print
@@ -232,8 +229,98 @@ try: @ "a" |$ false |> print
 except Exception as e: print(type(e).__name__)
 #> CommandError
 
-# arrow lambdas are not built
-print((x => x + 1)(2))
+# in an f-string field
+print(f"{'ab' |> len}{len <| 'abc'}")
+#> 23
+
+# arrow lambdas (language reference, Arrow lambdas)
+
+f = x => x + 1
+add = (x, y=1, *rest) => x + y
+g = () => "no argument"
+print(f(1), add(1), add(1, 2, 3), g())
+#> 2 2 3 no argument
+
+every = (a, /, b, *, c=3, **kw) => (a, b, c, kw)
+print(every(1, 2, d=4))
+#> (1, 2, 3, {'d': 4})
+
+# implicit: one argument or none; `() => _` reads the outer `_`
+print((=> _)(), (=> _ + 1)(1), list(map(=> _ + 1, [1, 2])))
+#> None 2 [2, 3]
+
+_ = "outer"
+print((() => _)())
+#> outer
+
+echo ab |> x => x.upper() |$ cat
+#> AB
+
+echo ab |> => _.upper() |> print
+#> AB
+
+@ 5 |> x => x > 3 |> print
+#> True
+
+@ "a" |> x => y => x + y |> f => f("b") |> print
+#> ab
+
+@ print <| x => x * 0 + 2 <| 1
+#? 1
+
+print(sorted([1, 3, 2], key=x => -x), [x => x for _ in "a"][0](1))
+#> [3, 2, 1] 1
+
+print({"k": x => x}["k"](2), "abc"[(=> 1)():], 3 if [1] |> x => x else 4)
+#> 2 bc 3
+
+print(f"{(x => x)(5)}", $(echo @((x => x)("a"))))
+#> 5 a
+
+print(((x=1 |> str) => x)())
+#> 1
+
+h = (a,
+     b) => a
+print(h(1, 2))
+#> 1
+
+def ret(): return(x) => x
+print(ret()(5))
+#> 5
+
+if $ echo root |> u => u == "root": print("careful")
+#> careful
+
+true && @ print((x => x)("and"))
+#> and
+
+echo hi |> x => $(echo $x)
+#=
+O.display((lambda x: O.capture(lambda: O.run([O.cmd(['echo', O.word(('env', 'x'))])])))(O.text(O.run([O.cmd(['echo', 'hi'])], capture='out'))))
+
+( x=5; @ print((y => $(echo $x $y))(6)) )
+#> 5 6
+
+aliases['dbl'] = 'echo @(list(map(x => x * 2, [1, 2])))'
+dbl
+#> 2 4
+
+# `=>` in a command is text
+echo a => b
+#? 0
+
+# each error
+@ f(x) => 1
+#? 1
+
+f = x =>
+#? 1
+
+f = (x: int) => x
+#? 1
+
+print(f"{(x => x)(1)=}")
 #? 1
 
 # `&` ends a statement: the next one runs at once
@@ -301,3 +388,17 @@ B=2 source f | cat
 @ aliases['source'] = lambda args: "mine\n"
 source | cat
 #> mine
+
+# a stage is evaluated where the pipe is: `:=` binds there, `await` is the enclosing
+# function's
+
+def add(n): return lambda v: v + n
+@ print(1 |> add(y := 2), y)
+#> 3 2
+
+import asyncio
+def add(n): return lambda v: v + n
+async def one(): return 1
+async def main(): return 1 |> add(await one())
+@ print(asyncio.run(main()))
+#> 2

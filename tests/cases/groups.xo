@@ -297,7 +297,7 @@ $(x = 1; ls |> len)
 alias a="( x = 1; echo )"
 #? 1
 
-x = "a" |> ![it = 2; true]
+x = "a" |> ![y = 2; true]
 #? 1
 
 # `sys.stdin` of a stage is the pipe

@@ -31,6 +31,7 @@ ROWS: list[tuple[str, list[object]]] = [
     ("if a: def g(): pass\n", ["g"]),
     ("$X = 1\nls\n", []),
     ("x = 1\nx = 2\n", ["x"]),
+    ("f = x => x\n", ["f"]),
     ("def f():\n    y = 1\n", ["f"]),
     ("def f():\n    def g(): pass\n    class K: pass\n", [("f", ["g", "K(class)"])]),
     ("@ a, b = 1, 2\n", ["a", "b"]),

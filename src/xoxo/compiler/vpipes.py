@@ -7,7 +7,10 @@ them are joined back with `|`: they are one stage), and folds from the left:
 
     x |> f          ->  f(x)
     x |> .m(a)      ->  x.m(a)
-    x |> g(it, 1)   ->  (lambda it: g(it, 1))(x)
+    x |> g(1)       ->  g(1)(x)
+
+A stage that is an arrow lambda comes in parentheses, so it is one operand:
+`x |> y => f(y, 1)` is `(lambda y: f(y, 1))(x)`.
 
 A U pipeline is a stage too: `p` takes no input, `p <| x` takes `x` on stdin, and
 `v |$ p` takes `v`; its output is the text that follows when a `|>` or `|$` comes
@@ -19,7 +22,6 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from xoxo.compiler import abi
-from xoxo.compiler.checks import check_function_side, free_it
 from xoxo.syntax.nodes import UPipeline
 from xoxo.syntax.source import SourceFile
 
@@ -115,9 +117,9 @@ def fold(
             if isinstance(state, _Pending):
                 state = _Pending(state.pipeline, stage, None)
             else:
-                state = _apply(stage, state, src)
+                state = _apply(stage, state)
         else:
-            state = _apply(_value(state, low), stage, src)
+            state = _apply(_value(state, low), stage)
     if isinstance(state, _Pending):
         return state.build(low, capture=False), state.pipeline
     return state, None
@@ -139,30 +141,24 @@ def _join(parts: list[ast.expr]) -> ast.expr:
     return joined
 
 
-def _apply(value: ast.expr, stage: ast.expr, src: SourceFile) -> ast.expr:
+def _apply(value: ast.expr, stage: ast.expr) -> ast.expr:
     """``value |> stage``."""
     replaced = _Dotted(value)
     filled: ast.expr = replaced.visit(stage)
     if replaced.found:
         return filled
-    if free_it(stage):
-        check_function_side(stage, src, "a value pipe")
-        arguments = ast.arguments([], [ast.arg("it")], None, [], [], None, [])
-        func: ast.expr = ast.copy_location(ast.Lambda(arguments, stage), stage)
-    else:
-        func = stage
-    return ast.copy_location(ast.Call(func, [value], []), stage)
+    return ast.copy_location(ast.Call(stage, [value], []), stage)
 
 
 class _Dotted(ast.NodeTransformer):
-    """Puts the value where a stage that starts with `.name` has the placeholder."""
+    """Puts the value before the dot of a stage that starts with `.name`."""
 
     def __init__(self, value: ast.expr) -> None:
         self._value = value
         self.found = False
 
     def visit_Name(self, node: ast.Name) -> ast.AST:
-        if node.id != abi.IT:
+        if node.id != abi.DOTTED:
             return node
         self.found = True
         return self._value

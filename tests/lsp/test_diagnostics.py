@@ -258,6 +258,12 @@ def test_a_document_that_never_parsed_has_no_shadow() -> None:
     assert analysis.compiled is not None
 
 
+def test_an_arrow_lambda_has_no_diagnostic() -> None:
+    analysis = analyse_document(Document(URI, "/t.xo", "f = x => x\n", 1))
+    assert analysis.compiled is None
+    assert not analysis.warnings
+
+
 def test_a_file_that_parses_but_does_not_compile_has_a_shadow() -> None:
     analysis = analyse_document(Document(URI, "/t.xo", "return 1\n", 1))
     assert analysis.compiled is not None

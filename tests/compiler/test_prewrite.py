@@ -43,23 +43,38 @@ ROWS = [
 ]  # fmt: skip
 
 
-# Value pipes (T6.5): sentinel names, `it` before a `.name`, a guard for a grouping `(`
+# Value pipes (T6.5): sentinel names, a name before a `.name`, a guard for a grouping `(`
 PIPE_ROWS = [
     ("@ ls |> .splitlines() |> len",
-     "ls | __xoxo_vp__ | __xoxo_it__.splitlines() | __xoxo_vp__ | len", {}),
+     "ls | __xoxo_vp__ | __xoxo_dot__.splitlines() | __xoxo_vp__ | len", {}),
     ("@ rows |> json.dumps |$ jq .",
      "rows | __xoxo_vp__ | json.dumps | __xoxo_up__ | __xh0__", {"__xh0__": "(rhs (pipe (cmd jq .)))"}),
     ("@ f <| g(x)", "f | __xoxo_lp__ | g(x)", {}),
     ("@ (x |> f) | y", "__xoxo_paren__(x | __xoxo_vp__ | f) | y", {}),
     ("@ f(x |> g) | y", "f(x | __xoxo_vp__ | g) | y", {}),
     ("@ x |>\n    len", "x | __xoxo_vp__ |len", {}),
-    ("@ x |> .5 * it", "x | __xoxo_vp__ | .5 * it", {}),
+    ("@ x |> .5", "x | __xoxo_vp__ | .5", {}),
     ("@ x |> . a", "x | __xoxo_vp__ | . a", {}),
-    ("@ x |> ._p", "x | __xoxo_vp__ | __xoxo_it__._p", {}),
+    ("@ x |> ._p", "x | __xoxo_vp__ | __xoxo_dot__._p", {}),
     ("@ x |> f.g", "x | __xoxo_vp__ | f.g", {}),
     ("@ x <| .a", "x | __xoxo_lp__ | .a", {}),
     ('@ s = "a |> b"', 's = "a |> b"', {}),
     ("x = $(git log) |> len", "x = __xh0__ | __xoxo_vp__ | len", {"__xh0__": "(capture (ulist:capture (pipe (cmd git log))))"}),
+]  # fmt: skip
+
+
+# Arrow lambdas
+ARROW_ROWS = [
+    ("@ f = x => x", "f = lambda x :  x", {}),
+    ("@ f = (x, y=1) => x", "f = lambda x, y=1:  x", {}),
+    ("@ f = () => 1", "f = lambda :  1", {}),
+    ("@ f = => _", "f = lambda _=None:  _", {}),
+    ("@ return(x) => x", "return lambda x:  x", {}),
+    ("@ x if c else=> 1", "x if c else lambda _=None:  1", {}),
+    ("@ a |> x => x", "a | __xoxo_vp__ | (lambda x :  x)", {}),
+    ("@ (x=a |> f) => x", "lambda x=a | __xoxo_vp__ | f:  x", {}),
+    ("@ f = (x,\n y) => x", "f = (lambda x,\n y:  x)", {}),
+    ("@ f = x => $HOME", "f = lambda x :  __xh0__", {"__xh0__": "$HOME"}),
 ]  # fmt: skip
 
 
@@ -75,7 +90,8 @@ SESSION_ROWS = [
 
 
 @pytest.mark.parametrize(
-    ("text", "expected", "expected_holes"), [*ROWS, *PIPE_ROWS, *SESSION_ROWS]
+    ("text", "expected", "expected_holes"),
+    [*ROWS, *PIPE_ROWS, *ARROW_ROWS, *SESSION_ROWS],
 )
 def test_rewrite(text: str, expected: str, expected_holes: dict[str, str]) -> None:
     result = rewritten(text)
@@ -126,10 +142,10 @@ def test_an_expr_region_with_a_hole() -> None:
 
 def test_the_map_leads_back_to_the_source_through_pipes() -> None:
     result = rewritten("@ x |> .a")
-    assert result.text == "x | __xoxo_vp__ | __xoxo_it__.a"
+    assert result.text == "x | __xoxo_vp__ | __xoxo_dot__.a"
     assert result.posmap.to_source(0) == 2  # `x`
     assert result.posmap.to_source(4) == 4  # the sentinel stands for `|>`
-    assert result.posmap.to_source(result.text.index("__xoxo_it__")) == 7  # the dot
+    assert result.posmap.to_source(result.text.index("__xoxo_dot__")) == 7  # the dot
     assert result.posmap.to_source(len(result.text) - 1) == 8  # `a`
 
 

@@ -48,9 +48,7 @@ The words xoxo's docs, code and tests use, one meaning each. When a name in the 
 
 **Value pipe**: `|>`, `<|`, `|$`: the left side ends, its value is passed to the right side.
 
-**Function side**: the P side of `|>` or `<|`: a callable, an expression using `it`, or `.attr` shorthand.
-
-**`it`**: the value of the nearest enclosing value pipe, inside its function side.
+**Function side**: the P side of `|>` or `<|`: a callable, or `.attr` shorthand.
 
 **Capture**: collecting output as text instead of letting it reach the current destination: `$(…)`, `${ … }`, capture flags (`![… |-oe]`).
 

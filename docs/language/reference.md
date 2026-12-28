@@ -7,7 +7,7 @@ The exact rules of the language, for when [the tour](tour.md) is not enough: how
 A xoxo program is a Python program with two additions:
 
 - **Unix stages (U).** A command written in shell syntax (`cmd arg <input`) is an operand of an expression. Evaluating it runs the command; its value is a `Result`.
-- **Operators that chain stages.** Some come from the shell (`|`, `|&`, `&&`, `||`), some are functional (`|>`, `<|`, `|$`). The Python side (P) also gets the placeholder `it` and one-line nested blocks.
+- **Operators that chain stages.** Some come from the shell (`|`, `|&`, `&&`, `||`), some are functional (`|>`, `<|`, `|$`). The Python side (P) also gets arrow lambdas and one-line nested blocks.
 
 Evaluation is eager and goes left to right, as in Python: a command runs when evaluation reaches it. The language waits for it immediately, unless the list ends with `&`.
 
@@ -234,6 +234,7 @@ form      := '$(' body ')' | '${ ' body '}' | '<(' body ')' | '![' body ']' | '$
 command   := env_assign* word ( word | redirect )*
 env_assign:= NAME '=' word
 p_stage   := a Python expression made of `|` (bitwise or) and tighter operators
+           | arrow lambda                     # Arrow lambdas
 ```
 
 A `list` starts in U. It appears as a U statement, after `$ `, and inside `$(…)`, `![…]`, `$[…]`, `!(…)`, `${ … }`, subshells and groups. `&&` and `||` exist only in a list: in P text they are a syntax error: use `and`/`or`. So `if found && size > limit:` is rejected instead of running the command `size` with its output redirected to a file named `limit`.
@@ -245,7 +246,7 @@ Precedence, tightest first:
 1. inside a command: words and redirections;
 2. inside a P stage: Python's arithmetic and bitwise operators;
 3. `|` `|&` `|>` `|$` `<|`: one level, left associative;
-4. Python's comparisons, `not`, `and`, `or`, conditional expression, lambda;
+4. Python's comparisons, `not`, `and`, `or`, conditional expression, lambda, arrow lambda (but see [a stage](#arrow-lambdas));
 5. `&&` `||`: equal precedence, left associative, as in bash;
 6. `&`, `;`.
 
@@ -689,24 +690,20 @@ A g-string is an expression, never a pattern: `case g"x":` is an error, "a xoxo 
 
 `x |> f` and `f <| x` apply the function side `f` to the value `x`. It is one of:
 
-- an expression that contains a free occurrence of the name `it`
-  - evaluated with `it` bound to the value
 - an expression that starts with `.`
-  - shorthand for `it.…`: `.splitlines()`, `.name`
+  - an attribute or a method of the value: `.name`, `.splitlines()`
 - any other expression
-  - it must evaluate to a callable, which is called with the value
-
-An occurrence of `it` is free when it is not bound inside the function side by a lambda, a comprehension or a nested value pipe, so `x |> (lambda it: it * 2)` calls the lambda with `x`. `it` is bound by the nearest enclosing value pipe; elsewhere it is an ordinary name.
+  - it must evaluate to a callable, which is called with the value; an [arrow lambda](#arrow-lambdas) names it
 
 ```xoxo
 ls -la |> .splitlines() |> len
-curl -s $API/items |> json.loads |> it["items"][:3]
+curl -s $API/items |> json.loads |> d => d["items"][:3]
 jq '.[] | .name' <| json.dumps(rows)
 @ rows |> json.dumps |$ jq '.[] | .name' |> .splitlines()
 ![make -j8 |-e] |> .err.splitlines() |> len
 ```
 
-A P stage stops before a comparison, `not`, `and`, `or`, `if … else` and lambda: `ls |> len > 3` is `(ls |> len) > 3`. A stage that needs one of these is parenthesized: `x |> (it if it else [])`.
+A P stage stops before a comparison, `not`, `and`, `or`, `if … else` and lambda: `ls |> len > 3` is `(ls |> len) > 3`. A stage that needs one of these is parenthesized: `x |> (f if c else g)`. An [arrow lambda](#arrow-lambdas) is a stage without parentheses, and holds them: `ls |> x => len(x) > 3` compares in the lambda.
 
 All value pipes are at one level and left associative: `jq . <| data |> json.loads` is `(jq . <| data) |> json.loads`. A second `<|` in a chain is an error: write `x |> g |> f`.
 
@@ -714,16 +711,39 @@ A failed command left of `|>` or `|$` raises `CommandError`, like `$(…)`.
 
 ### Arrow lambdas
 
-`x => expr` and `(x, y) => expr` are meant to be `lambda x: expr` and `lambda x, y: expr`. They are not built: the error is "arrow lambdas: not implemented yet". Use `lambda`.
+`x => expr` is Python's `lambda x: expr`, with its precedence, scopes and errors: `x => y => x + y` nests to the right, and `1 + x => x` is refused.
 
 ```xoxo
-f = x => x + 1            # error: arrow lambdas: not implemented yet
-f = lambda x: x + 1       # use this
+f = x => x + 1
+add = (x, y=1, *rest) => x + y
+config.prompt = () => f"{Path.cwd().name} $ "
+@ sorted(files, key=p => p.stat().st_size)
+@ map(=> _ + 1, xs) |> list
+ls |> x => x.upper() |$ wc -l
+ls |> => _.upper() |> print
+curl -s $API |> json.loads |> d => d["items"][:3]
+if $ whoami |> u => u == "root": print("careful")
+```
+
+**Parameters.** One name, or a parenthesized list of all that `lambda` accepts, `()` included. No annotations.
+
+**Implicit.** With no parameters before it, `=> expr` is `lambda _=None: expr`: it takes one argument or none. `_` in it is that argument, not the last value of the prompt; `() => _` reads the outer `_`. After a keyword argument's `=` it needs a blank, `key= => -_`: `==>` starts with `==`.
+
+**As a stage.** After `|>` or `<|`, a lambda needs no parentheses and ends at the next value pipe of its level: `@ 5 |> x => x > 3 |> print` prints `True`. So its parameters are not seen by the later stages. Coconut differs: its lambda takes the rest of the chain.
+
+- Only a lambda that is itself a stage ends there: in `f = x => x |> g` and `a |> (x => x |> g)` the pipe is in the lambda.
+- A lambda nested in a stage lambda, outside brackets, ends where it does: `a |> x => y => x |> g` pipes into `g` after both.
+
+**Python only.** In a command, `=>` is text: `x => 1` typed as a statement runs `x` with the argument `=` and its output redirected to a file `1`; `@ x => 1` is the lambda. As in a `lambda`, `$ ` cannot open a command in the body (use `$(…)`), and `{…=}` in an f-string cannot show an arrow lambda yet.
+
+```xoxo
+f(x) => 1                 # error: `=>` needs a name or a parenthesized list of parameters before it
+(x: int) => x             # error: a lambda's parameters have no annotations
 ```
 
 ### Not included
 
-From Coconut: partial application `f$(x)` and iterator slicing `x$[a:b]` (they collide with `$(` and `$[`), starred and none-aware pipes, composition `..`, none-aware operators, implicit lambdas `(=> _ + 1)`, implicit application `f x`, operator functions, pattern matching, `data`, `where`, tail call optimization.
+From Coconut: partial application `f$(x)` and iterator slicing `x$[a:b]` (they collide with `$(` and `$[`), starred and none-aware pipes, composition `..`, none-aware operators, `->`, statement lambdas `def (x) => …`, implicit application `f x`, operator functions, pattern matching, `data`, `where`, tail call optimization.
 
 From Xonsh: `@$(…)` is an error (write `@($(…).split())`); `${expr}`, macros, `?`/`??` help suffixes, backquote globs (write `g"…"`, see Glob strings), `and`/`or` between commands, decorator aliases, the `e>o` family of redirections, and extended globs (`*.@(py|md)`: `@(` is always Python; use braces or one glob per pattern). `! (…)` with a space is a negated subshell. See [Differences From Xonsh](differences_from_xonsh.g.md).
 
@@ -871,7 +891,7 @@ Nothing else ends it. `,`, `==`, `and`, `in`, `is`, `>`, `]`, `}` are command te
 ```xoxo
 if $ whoami == "root":      # WRONG: runs `whoami == root`
 if $(whoami) == "root":
-if $ whoami |> it == "root":
+if $ whoami |> u => u == "root":
 ```
 
 So that a Python word is never an argument by mistake, a word that Python could read as the rest of the line (`and`, `or`, `not`, `in`, `is`, `if`, `else`, `elif`, `except`, `except*`, `finally`, `as`) cannot start an unquoted word of a `$ ` command that follows Python code on its line: after a header colon, in a header, as an operand. `if $ echo and True:` and `if a: $ rm x else: y()` are errors; quote the word (`"and"`) or write the command as `![…]`. The word's unquoted start is what counts: `and$(f)` is refused, `android` and `-and` pass. Other keywords stay words (`if a: $ echo for while`), and after `;` the rule does not apply.
@@ -956,7 +976,7 @@ This is the conversion of the left side of `|$` and the right side of `<|`.
 - anything else (`3`, `None`, a path)
   - its `str()`, as a `str`
 
-When the left side of `|$` is a pipeline, the value is its captured stdout. The newline rule makes `ls |> it.upper() |$ wc -l` count every line, as `<<<` does in bash.
+When the left side of `|$` is a pipeline, the value is its captured stdout. The newline rule makes `ls |> x => x.upper() |$ wc -l` count every line, as `<<<` does in bash.
 
 ```xoxo
 @ "hi" |$ cat             # prints hi

@@ -241,7 +241,7 @@ Reference: [expressions](reference.md#expressions).
 
 ### Value pipes
 
-`|>` feeds a command's output, as text, to a Python function; `|$` feeds a Python value to a command's stdin; `<|` is the same with the command on the left. A leading `.` calls a method.
+`|>` feeds a command's output, as text, to a Python function; `|$` feeds a Python value to a command's stdin; `<|` is the same with the command on the left. A leading `.` calls a method, and a lambda names the value: `x => …` is Python's `lambda x: …`, and `=> …` calls its argument `_`.
 
 ```xoxo
 ls -la |> .splitlines() |> len        # shows the number of lines
@@ -249,9 +249,11 @@ import json
 @ [1, 2, 3] |> json.dumps |$ cat      # prints [1, 2, 3]
 jq '.[] | .name' <| json.dumps(rows)
 @ rows |$ jq .name                    # a list of dicts is one line of JSON each
+git log --format=%an |> s => sorted(set(s.splitlines()))    # the authors, once each
+@ sorted(gp"*.log", key=p => p.stat().st_size)              # smallest first
 ```
 
-Reference: [the function side](reference.md#the-function-side-of--and-).
+Reference: [the function side](reference.md#the-function-side-of--and-), [arrow lambdas](reference.md#arrow-lambdas).
 
 ### Subshells and groups
 

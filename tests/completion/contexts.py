@@ -415,10 +415,8 @@ P_TABLE: list[tuple[str, str, Expected]] = [
     ("16", f"echo @(os.pa{CURSOR}", attr("os", prefix="pa")),
     ("17", f'echo "n=@(len(to{CURSOR}', names("to")),
     ("27", f"ls |> .sp{CURSOR}", typed(str, "sp")),
-    ("27", f"ls |> it.sp{CURSOR}", typed(str, "sp")),
     ("27", f"ls |> .{CURSOR}", typed(str)),
     ("30", f"@ x |> .{CURSOR}", attr("x")),
-    ("30", f"@ x |> it.sp{CURSOR}", attr("x", prefix="sp")),
     ("32", f"ls |> f | gr{CURSOR}", names("gr")),
     ("34", f"print($(ls |> .sp{CURSOR}", typed(str, "sp")),
     ("35", f"n = $(git rev-list --count HEAD |> in{CURSOR}", names("in")),
@@ -542,29 +540,29 @@ P_TABLE: list[tuple[str, str, Expected]] = [
         "-",
         f"ls |> f |> .sp{CURSOR}",
         expr(
-            "__xoxo_v0__: str\n__xoxo_v1__ = f(__xoxo_v0__)\nit = __xoxo_v1__\nit.sp",
+            "__xoxo_v0__: str\n__xoxo_v1__ = f(__xoxo_v0__)\n__xoxo_v1__.sp",
             prefix="sp",
             free=("f",),
         ),
     ),
     (
         "-",
-        f"ls |> it[0].st{CURSOR}",
-        expr("__xoxo_v0__: str\nit = __xoxo_v0__\nit[0].st", prefix="st"),
+        f"ls |> x => x[0].st{CURSOR}",
+        expr("__xoxo_v0__: str\nx = __xoxo_v0__\nx[0].st", prefix="st"),
     ),
     ("-", f"x = (1).b{CURSOR}", expr("(1).b", prefix="b")),
     (
         "28",
-        f"ls |> .splitlines() |> it[0].st{CURSOR}",
+        f"ls |> .splitlines() |> x => x[0].st{CURSOR}",
         expr(
-            "__xoxo_v0__: str\n__xoxo_v1__ = __xoxo_v0__.splitlines()\nit = __xoxo_v1__\nit[0].st",
+            "__xoxo_v0__: str\n__xoxo_v1__ = __xoxo_v0__.splitlines()\nx = __xoxo_v1__\nx[0].st",
             prefix="st",
         ),
     ),
     (
         "31",
         f"@ foo() |> .{CURSOR}",
-        expr("__xoxo_v0__ = foo()\nit = __xoxo_v0__\nit.", free=("foo",)),
+        expr("__xoxo_v0__ = foo()\n__xoxo_v0__.", free=("foo",)),
     ),
     ("-", f"x = f(a){CURSOR}", nothing("nothing to complete here")),
     ("-", f"x = 'a'{CURSOR}", nothing("nothing to complete here")),
@@ -588,6 +586,38 @@ P_TABLE: list[tuple[str, str, Expected]] = [
         f"with open(p) as fh: fh.re{CURSOR}",
         expr("with open(p) as fh:\n    fh.re", prefix="re", free=("open", "p")),
     ),
+    # arrow lambdas: the first parameter of a stage is the value of its pipe
+    ("=>", f"ls |> x => x.sp{CURSOR}", typed(str, "sp")),
+    ("=>", f"ls |> x =>x.{CURSOR}", typed(str)),
+    ("=>", f"ls |> (x => x.sp{CURSOR}", typed(str, "sp")),
+    ("=>", f"ls |> => _.sp{CURSOR}", typed(str, "sp")),
+    ("=>", f"ls |> (=> _.sp{CURSOR}", typed(str, "sp")),
+    ("=>", f"@ x |> y => y.sp{CURSOR}", attr("x", prefix="sp")),
+    ("=>", f"@ a |> (x, y=1) => x.{CURSOR}", attr("a")),
+    ("=>", f"@ a |> x => y => x.{CURSOR}", attr("a")),
+    (
+        "=>",
+        f"ls |> x => x.a.{CURSOR}",
+        expr("__xoxo_v0__: str\nx = __xoxo_v0__\nx.a."),
+    ),
+    # the other parameters, and a lambda that is no stage: as a `lambda`'s
+    ("58", f"f = (x, y) => x.{CURSOR}", attr("x")),
+    ("=>", f"@ a |> (x, y) => y.{CURSOR}", attr("y")),
+    ("=>", f"@ a |> x => x => x.{CURSOR}", attr("x")),
+    ("=>", f"@ f <| x => x.{CURSOR}", attr("x")),
+    ("=>", f"ls |> map(x => x.{CURSOR}", attr("x")),
+    ("=>", f"f = x => x |> .{CURSOR}", attr("x")),
+    # walking left, a stage lambda is crossed whole
+    (
+        "=>",
+        f"ls |> x => x > 3 |> .{CURSOR}",
+        expr(
+            "__xoxo_v0__: str\n__xoxo_v1__ = (lambda x: x > 3)(__xoxo_v0__)\n__xoxo_v1__."
+        ),
+    ),
+    # a name after `=>` is like one after any operator
+    ("=>", f"f = x => pr{CURSOR}", names("pr")),
+    ("=>", f"ls |> x => {CURSOR}", names()),
     # a name that a header of the line binds is inferred, with the headers (T9.7)
     (
         "91",
@@ -637,8 +667,6 @@ U_TABLE += [
 # Rows for features that come later: they must fail until then.
 LATER: list[tuple[str, str, Expected, str]] = [
     ("51", f"ls *.p{CURSOR}", nothing("a glob"), "later: glob completion"),
-    ("58", f"f = (x, y) => x.{CURSOR}", names(), "later: arrow lambdas"),
-    ("59", f"ls |> (it => it.sp{CURSOR}", names(), "later: arrow lambdas"),
 ]
 
 # P8: closers that the editor inserted after the cursor change nothing.

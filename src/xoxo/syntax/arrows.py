@@ -6,14 +6,14 @@ language reference, Arrow lambdas. Standard library only.
 """
 
 import keyword
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from xoxo.syntax.diagnostics import Diagnostic
 from xoxo.syntax.scan_pforms import operand_follows
 from xoxo.syntax.source import Span
 from xoxo.syntax.tokens import BODY_OPENERS, Mode, Tok, Token
 
-__all__ = ["Arrow", "arrows"]
+__all__ = ["Arrow", "arrows", "needs_parentheses", "parameter_names"]
 
 _BLANK = frozenset({Tok.CONT, Tok.COMMENT})
 _PIPES = frozenset({Tok.VPIPE, Tok.LPIPE, Tok.UPIPE})
@@ -33,6 +33,7 @@ _U_ENDS = frozenset(
     | {Tok.CAPTURE_FLAGS, Tok.STMT_U, Tok.STMT_P}
 )
 _CLAUSES = frozenset({"for", "async", "as", "from"})
+_IN_DEBUG_FIELD = "`=>` in a `{…=}` field: not implemented yet"
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,16 +53,54 @@ def arrows(text: str, tokens: list[Token]) -> list[Arrow]:
     if not found:
         return []
     opened = _parentheses(text, tokens)
+    debug = _debug_fields(text, tokens)
     out: list[Arrow] = []
     stages: list[int] = []  # where the body of each stage lambda ends
     for i in found:
         # In the body of a stage, at its level, a lambda ends where the stage does.
         limit = min((end for end in stages if i < end), default=len(tokens))
         arrow = _arrow(text, tokens, opened, i, limit)
+        if arrow.diagnostic is None and any(i in field for field in debug):
+            # Python would copy the rewritten text into the value
+            arrow = replace(arrow, diagnostic=_at(tokens[i], _IN_DEBUG_FIELD))
         if arrow.pipe is not None:
             stages.append(arrow.end)
         out.append(arrow)
     return out
+
+
+def parameter_names(text: str, tokens: list[Token], arrow: Arrow) -> list[str]:
+    """The names of the parameters of ``arrow``, in order; `_` for an implicit one."""
+    if not arrow.params:
+        return ["_"]
+    if len(arrow.params) == 1:
+        return [_text(text, tokens[arrow.params.start])]
+    names: list[str] = []
+    depth, previous = 0, ""
+    for token in (tokens[i] for i in arrow.params):
+        if token.kind in _BLANK:
+            continue
+        word = _text(text, token)
+        if token.kind in _OPENERS:
+            depth += 1
+        elif token.kind in _CLOSERS:
+            depth -= 1
+        elif depth == 1 and previous in ("(", ",", "*", "**") and _is_name(text, token):
+            names.append(word)
+        previous = word
+    return names
+
+
+def needs_parentheses(text: str, tokens: list[Token], arrow: Arrow) -> bool:
+    """Whether its `lambda` is written in parentheses: a stage, or parameters over
+    several lines (the list's own parentheses are gone). Else Python's precedence
+    says."""
+    if arrow.pipe is not None:
+        return True
+    if not arrow.params:
+        return False
+    first, last = tokens[arrow.params[0]], tokens[arrow.params[-1]]
+    return "\n" in text[first.start : last.end]
 
 
 def _arrow(
@@ -86,11 +125,12 @@ def _arrow(
     end = _body_end(text, tokens, index, limit, stage=pipe is not None)
     if message is None and end == index + 1:
         message = "`=>` needs an expression after it"
-    diagnostic = None
-    if message is not None:
-        span = Span(tokens[index].start, tokens[index].end)
-        diagnostic = Diagnostic(span, message, hint)
+    diagnostic = None if message is None else _at(tokens[index], message, hint)
     return Arrow(index, params, pipe, end, diagnostic)
+
+
+def _at(token: Token, message: str, hint: str | None = None) -> Diagnostic:
+    return Diagnostic(Span(token.start, token.end), message, hint)
 
 
 def _text(text: str, token: Token) -> str:
@@ -111,6 +151,23 @@ def _field_bounds(text: str, token: Token) -> tuple[bool, bool]:
     one: a field has no bracket token."""
     piece = _text(text, token)
     return piece.startswith(("}", "!", ":", "=")), piece.endswith("{")
+
+
+def _debug_fields(text: str, tokens: list[Token]) -> list[range]:
+    """The tokens of each f-string field written `{…=}`."""
+    found: list[range] = []
+    opened: list[int] = []
+    for i, token in enumerate(tokens):
+        if token.kind is not Tok.PY_STR:
+            continue
+        closes, opens = _field_bounds(text, token)
+        if closes and opened:
+            first = opened.pop()
+            if _text(text, tokens[_before(tokens, i)]) == "=":
+                found.append(range(first, i))
+        if opens:
+            opened.append(i)
+    return found
 
 
 def _leaves_room(text: str, tokens: list[Token], index: int) -> bool:

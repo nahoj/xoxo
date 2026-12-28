@@ -83,7 +83,7 @@ KINDS = [
     ("type parameters", "def f[T, *U, **V](): T, U, V", "types.f:x=global types.f:T=free types.f:U=free types.f:V=free types:T=local"),
     ("type parameters of a class", "class C[T]:\n def m(self): T", "types.C:T=free types.C.m:T=free"),
     ("type parameters see their class", "def f():\n a = 1\n class C:\n  a = 2\n  def m[T: a](self): pass", "f.C.types.types:a=global"),
-    ("xoxo's names", "def f(__xoxo_it__):\n __xoxo_x__ = 1", "f:__xoxo_x__=global f:__xoxo_it__=global"),
+    ("xoxo's names", "def f(__xoxo_dot__):\n __xoxo_x__ = 1", "f:__xoxo_x__=global f:__xoxo_dot__=global"),
 ]  # fmt: skip
 
 

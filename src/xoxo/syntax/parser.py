@@ -1,7 +1,8 @@
 """Tokens to xoxo AST.
 
 The module is a P region whose holes are the U forms (lists of pipelines, subshells,
-groups, captures, jobs), value pipes and guards. The first scanner error in the text
+groups, captures, jobs), value pipes, guards and the heads and parentheses of arrow
+lambdas. The first scanner error in the text
 and every construct the language does not have yet raise ``XoxoSyntaxError``.
 """
 
@@ -11,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import Literal, TypeGuard
 
 from xoxo.syntax import nesting
+from xoxo.syntax.arrows import arrows, needs_parentheses
 from xoxo.syntax.braces import BraceError, has_unquoted_brace, parse_braces
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.keywords import RESERVED_NAME
@@ -33,11 +35,14 @@ from xoxo.syntax.nodes import (
     Guard,
     Hole,
     JobForm,
+    LambdaColon,
+    LambdaHead,
     Lit,
     Module,
     Nest,
     PathClose,
     PathOpen,
+    Piece,
     Pipe,
     PRegion,
     ProcSub,
@@ -59,6 +64,8 @@ from xoxo.syntax.nodes import (
     Var,
     Word,
     WordPart,
+    WrapClose,
+    WrapOpen,
 )
 from xoxo.syntax.redirect_rules import refused_redirect
 from xoxo.syntax.scanner import scan
@@ -79,7 +86,6 @@ from xoxo.syntax.tokens import (
 # What the user sees for a token kind the parser does not handle yet.
 _NOT_IMPLEMENTED = {
     Tok.OPEN_U: "`$ `",
-    Tok.ARROW: "arrow lambdas",
 }
 # The redirection operators as (fd, operation, fd merged into when it is a `dup`).
 _REDIRECTS: dict[str, tuple[int, RedirOp, int | None]] = {
@@ -152,6 +158,7 @@ _P_TEXT = frozenset(
     {
         Tok.PY, Tok.PY_STR, Tok.PY_OPEN, Tok.PY_CLOSE, Tok.INDENT, Tok.NEWLINE,
         Tok.COMMENT, Tok.HEADER_COLON, Tok.DECORATOR_AT, Tok.SEMI, Tok.STMT_P,
+        Tok.ARROW,
     }
 )  # fmt: skip
 
@@ -215,7 +222,9 @@ class _Parser:
         self.default = default
         self.file_default_p = False  # `@@` was seen
         self.i = 0
-        self.guards = _guard_indices(src.text, tokens)
+        self.lambdas = _Lambdas(src.text, tokens)
+        # the parentheses of a lambda's parameters do not group, whatever they hold
+        self.guards = _guard_indices(src.text, tokens) - self.lambdas.heads.keys()
         self.nesting = nesting.plan(src.text, tokens)
         self.flow = _Flow()  # of the region read last
         self._forms: list[str] = []  # the openers of the `$(`, `![`, `!(` being read
@@ -283,7 +292,9 @@ class _Parser:
             pieces.hole(leading)
             if isinstance(leading.node, UPipeline):
                 flow.left = leading.node
+        wrapped: list[int] = []  # where the body of each open `WrapOpen` ends
         while (token := self._peek()) is not None and token.kind not in enders:
+            self._close_wraps(pieces, wrapped)
             indent = self.nesting.reindents.get(self.i) if kind == "module" else None
             if indent is not None:
                 stop = token.end if token.kind is Tok.INDENT else token.start
@@ -292,6 +303,7 @@ class _Parser:
                 self._value_pipe(token, pieces, flow)
                 continue
             flow.left = None
+            self._lambda_pieces(pieces, wrapped)
             match token.kind:
                 case Tok.HEADER_COLON if nest := self.nesting.nests.get(self.i):
                     self.i += 1
@@ -355,6 +367,8 @@ class _Parser:
                     raise self._lone_amp(token)
                 case Tok.CAPTURE_FLAGS:
                     raise self._misplaced_flags(token)
+                case Tok.ARROW if error := self.lambdas.arrows[self.i].diagnostic:
+                    raise XoxoSyntaxError(error, self.src)
                 case Tok.PY_OPEN if self.i in self.guards:
                     pieces.guard(Guard(_span(token)))
                     flow.open_brackets.append(False)
@@ -377,10 +391,32 @@ class _Parser:
                 case _:
                     raise self._not_implemented(token)
             self.i += 1
+        self._close_wraps(pieces, wrapped)
         end = len(self.src.text) if token is None else token.start
         self.flow = flow
         ends_in_u = flow.ends_in_u or leading is None
         return PRegion(Span(start, end), pieces.finish(end), kind, ends_in_u)
+
+    def _lambda_pieces(self, pieces: "_Pieces", wrapped: list[int]) -> None:
+        """What the arrow lambdas put in place of the current token, or before it."""
+        token = self.tokens[self.i]
+        if (arrow := self.lambdas.heads.get(self.i)) is not None:
+            if needs_parentheses(self.src.text, self.tokens, arrow):
+                pieces.add(WrapOpen(Span(token.start, token.start)))
+                wrapped.append(arrow.end)
+            if arrow.params:
+                stop = token.end if len(arrow.params) > 1 else token.start
+                pieces.add(LambdaHead(Span(token.start, stop)))
+        if (arrow := self.lambdas.colons.get(self.i)) is not None:
+            stop = self.tokens[arrow.index].end
+            pieces.add(LambdaColon(Span(token.start, stop), not arrow.params))
+
+    def _close_wraps(self, pieces: "_Pieces", wrapped: list[int]) -> None:
+        """The `)` of the wrapped lambdas whose body the tokens read so far end."""
+        for end in [end for end in wrapped if end <= self.i]:
+            wrapped.remove(end)
+            at = self.tokens[end - 1].end
+            pieces.add(WrapClose(Span(at, at)))
 
     def _value_pipe(self, token: Token, pieces: "_Pieces", flow: "_Flow") -> None:
         """A `|>`, `<|` or `|$` (and the U pipeline after it) in a region, with the
@@ -1371,7 +1407,18 @@ def _lone_subst_pipeline(ulist: UList) -> UPipeline | None:
     return None
 
 
-Piece = Text | Hole | Pipe | Guard | Nest | Reindent | Session | PathOpen | PathClose
+class _Lambdas:
+    """The arrow lambdas of a text by the tokens where the rewriting touches them;
+    one with a diagnostic is only in ``arrows``."""
+
+    def __init__(self, text: str, tokens: list[Token]) -> None:
+        found = arrows(text, tokens)
+        self.arrows = {a.index: a for a in found}
+        good = [a for a in found if a.diagnostic is None]
+        # by the first token of the parameters, or the `=>` when implicit
+        self.heads = {a.params.start if a.params else a.index: a for a in good}
+        # by the `)` of a parameter list, else by the `=>`
+        self.colons = {a.params[-1] if len(a.params) > 1 else a.index: a for a in good}
 
 
 class _Pieces:
@@ -1421,6 +1468,11 @@ class _Pieces:
         """A clause line's indentation at ``reindent.span``, in place of its text."""
         self.drop(reindent.span.start, reindent.span.end)
         self._pieces.append(reindent)
+
+    def add(self, piece: LambdaHead | LambdaColon | WrapOpen | WrapClose) -> None:
+        """A piece of an arrow lambda, in place of the text of its span."""
+        self.drop(piece.span.start, piece.span.end)
+        self._pieces.append(piece)
 
     def text(self, at: int, text: str) -> None:
         """Text the source does not hold, at ``at``, after a hole that ends there."""

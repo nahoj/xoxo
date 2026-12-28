@@ -148,7 +148,7 @@ Copying from Xonsh's own documentation: its examples are written after a `@ ` pr
 |  | xonsh | xoxo | why | decisions |
 |---|---|---|---|---|
 | stream pipes | `\|` (no `\|&`) | `\|`, `\|&` | bash |  |
-| Python function in a pipeline | `cmd \| @(lambda args, stdin: …)`, callable aliases | value pipes: `cmd \|> f`, `cmd \|> it.upper()`, `data \|$ cmd`, `cmd <\| data` (language reference, The function side); callable *aliases* (named) still work | intent |  |
+| Python function in a pipeline | `cmd \| @(lambda args, stdin: …)`, callable aliases | value pipes: `cmd \|> f`, `cmd \|> x => x.upper()`, `data \|$ cmd`, `cmd <\| data` (language reference, The function side); callable *aliases* (named) still work | intent |  |
 | when a pipeline ends | when its last command has ended and the others had 3 s more, then they are left running (`sleep 5 \| true` takes 3 s) | when all its stages have ended (`sleep 5 \| true` takes 5 s); ^C reaches them until then<br>bash | bash, robustness |  |
 | `!` negation | – (syntax error) | `! cmd` | bash |  |
 | redirections | `> >> < 2> 2>&1 &>`; Xonsh-only `e> o> a> all> err> out> e>o …` | bash's: `< > >> 2> 2>> &> &>> 2>&1 1>&2 >&2 <<<`; the `e>` family is an error | bash |  |
@@ -160,7 +160,7 @@ Copying from Xonsh's own documentation: its examples are written after a `@ ` pr
 
 ## 8. Python side (P)
 
-P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)`, `![…]`, `!(…)`, `$ L` in a few positions (language reference, Where things end), the value pipes and `it`.
+P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)`, `![…]`, `!(…)`, `$ L` in a few positions (language reference, Where things end), the value pipes and arrow lambdas.
 
 |  | xonsh | xoxo | why | decisions |
 |---|---|---|---|---|
@@ -171,7 +171,7 @@ P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)
 | Macros `f!(…)`, `with! …` | yes | [no] | simplicity |  |
 | Inline import `@.imp.json` | yes | same (`@.imp.json.dumps(x)`); a submodule is imported when it is missing (`@.imp.xml.etree.ElementTree`) | intent | #119 |
 | One-line nested blocks | a syntax error (one compound statement per line, as Python) | `with open(p) as fh: for line in fh: print(line)`.<br>A clause on the next line lines up with its header as in Python (`if a: for f in fs: g(f)` ⏎ `else:` is the `if`'s, `      else:` the loop's; after `@ if`, at the column of `if`); on the same line it takes the innermost header that can (`if a: if b: x() else: y()`); a block after such a line is indented past its header's column, by any width; a compound statement may follow `;` too (`x(); if a: y()`) | intent |  |
-| Arrow lambdas `x => …` | – | [later] | intent | #39 |
+| Arrow lambdas `x => …` | – | `lambda x: …`; `=> …` is `lambda _=None: …`; a stage of `\|>` needs no parentheses | intent | #39 |
 | `&&`/`\|\|` in Python | `and`/`or` | syntax error | robustness |  |
 
 

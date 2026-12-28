@@ -20,7 +20,7 @@ def check(text: str, cache: ScanCache, kept: BoundNames) -> None:
     ("text", "names"),
     [
         ("@ f(x => x)", {"x"}),
-        ("@ f((a, *b, **c) => a)", {"a", "b", "c"}),
+        ("@ f((a, *b, c=d, **e) => a)", {"a", "b", "c", "e"}),
         ("@ a |> => _", {"_"}),
         ("@ a |> x =>", {"x"}),
     ],

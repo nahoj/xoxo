@@ -2,7 +2,7 @@
 
 Only what the text shows is used: a chain of plain names (`os.path`), the fixed types
 of `$(…)`, `![…]`, `!(…)`, `$?` and of the left side of a value pipe that is a Unix
-pipeline.
+pipeline. The first parameter of a stage lambda is the value of its pipe.
 A base that needs inference (a call, a subscript, a literal) is the shadow of its
 expression (``completion.shadow``), for jedi; so is the input of a value-pipe stage
 after Python stages (T8.6: the shadow of the chain up to the stage).
@@ -26,10 +26,17 @@ from xoxo.completion.contexts import (
     PyStrPath,
     Typed,
 )
-from xoxo.completion.shadow import NEEDS_INFERENCE, header_names, shadow_of
+from xoxo.completion.shadow import (
+    NEEDS_INFERENCE,
+    binding_stage,
+    header_names,
+    shadow_of,
+    stage_pipe,
+)
 from xoxo.runtime.at_session import ATTRIBUTES as SESSION_ATTRIBUTES
 from xoxo.runtime.at_session import AtSession, EnvView
 from xoxo.runtime.types import Job, Result
+from xoxo.syntax.arrows import arrows
 from xoxo.syntax.source import Span
 from xoxo.syntax.tokens import (
     PAREN_OPENERS,
@@ -112,6 +119,7 @@ class _Reader:
             self.prefix = self._text(self.real[-1])
             end -= 1
         self.before = self.real[:end]  # the tokens before the name being typed
+        self.arrows = arrows(text, self.real)
         self.span = Span(cursor - len(self.prefix), cursor)
 
     def context(self) -> Context:
@@ -165,7 +173,7 @@ class _Reader:
             return Typed(list)
         if token.kind is Tok.CLOSE:
             return self._closed_form(i)
-        if token.kind in _PIPES:  # `|> .name`: the shorthand for `it.name`
+        if token.kind in _PIPES:  # `|> .name`: an attribute of the value
             return self._inferred(self._pipe_value(i))
         if self._is_name(token):
             return self._name_chain(i)
@@ -185,7 +193,8 @@ class _Reader:
         return self._expr() if base is _INFERENCE else base
 
     def _name_chain(self, i: int, *, infer: bool = True) -> PyBase | Nothing:
-        """`a.b.c` ending at ``self.real[i]``; `it` after a value pipe is its value."""
+        """`a.b.c` ending at ``self.real[i]``; the parameter of a stage lambda in its
+        body is the pipe's value."""
         names = [self._text(self.real[i])]
         while (
             i >= 2
@@ -204,13 +213,11 @@ class _Reader:
         if i >= 1 and self._is_dot(self.real[i - 1]):
             # the chain starts after a call or a subscript
             return self._expr() if infer else _INFERENCE
-        if (
-            names[0] == "it"
-            and len(names) == 1
-            and i >= 1
-            and self.real[i - 1].kind in _PIPES
-        ):
-            return self._inferred(self._pipe_value(i - 1))
+        pipe = binding_stage(self.text, self.real, self.arrows, names[0], i)
+        if pipe is not None:
+            if len(names) == 1:
+                return self._inferred(self._pipe_value(pipe))
+            return self._expr() if infer else _INFERENCE
         if names[0] in keyword.kwlist and names[0] not in ("None", "True", "False"):
             return _INFERENCE
         if names[0] in header_names(self.text, self.real):
@@ -257,7 +264,7 @@ class _Reader:
             return Typed(Path)
         if left.kind is Tok.GLOB_CLOSE:
             return Typed(list)
-        if not self._is_name(left):
+        if not self._is_name(left) or self._in_stage_lambda(i - 1):
             return _INFERENCE
         base = self._name_chain(i - 1, infer=False)
         # a chain that is itself the result of an earlier pipe is not a plain name
@@ -265,6 +272,13 @@ class _Reader:
         if start >= 1 and self.real[start - 1].kind in _PIPES:
             return _INFERENCE
         return base
+
+    def _in_stage_lambda(self, i: int) -> bool:
+        """Whether ``real[i]`` is in the body of a lambda applied to a pipe's value."""
+        return any(
+            a.index < i < a.end and stage_pipe(self.text, self.real, a) is not None
+            for a in self.arrows
+        )
 
     def _is_stage_of_unix_stage(self, pipe: Token) -> bool:
         """Whether ``pipe`` opened a Python stage after a Unix pipeline."""

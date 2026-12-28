@@ -16,7 +16,7 @@ ROWS: list[tuple[str, str, tuple[str, ...], tuple[tuple[str, str], ...]]] = [
     (f"export x = $PATH.{CURSOR}", "__xoxo_s0__.", (), (("__xoxo_s0__", "PATH"),)),
     (
         f"local -x d = a |> f |> .sp{CURSOR}",
-        "__xoxo_v0__ = a\n__xoxo_v1__ = f(__xoxo_v0__)\nit = __xoxo_v1__\nit.sp",
+        "__xoxo_v0__ = a\n__xoxo_v1__ = f(__xoxo_v0__)\n__xoxo_v1__.sp",
         ("a", "f"),
         (),
     ),
@@ -61,21 +61,35 @@ ROWS: list[tuple[str, str, tuple[str, ...], tuple[tuple[str, str], ...]]] = [
     (f"@ f(x).\n@ g(y).{CURSOR}", "g(y).", ("g", "y"), ()),
     (f"if a:\n    f(\n        x, y).{CURSOR}", "f(\n        x, y).", ("f", "x", "y"), ()),
     # the stages before the one at the cursor (T8.6)
-    (f'@ json.loads(s) |> it["items"][0].{CURSOR}', '__xoxo_v0__ = json.loads(s)\nit = __xoxo_v0__\nit["items"][0].', ("json", "s"), ()),
-    (f"@ x |> f |> .{CURSOR}", "__xoxo_v0__ = x\n__xoxo_v1__ = f(__xoxo_v0__)\nit = __xoxo_v1__\nit.", ("x", "f"), ()),
-    (f"@ A |> f |> .m() |> it[0].{CURSOR}", "__xoxo_v0__ = A\n__xoxo_v1__ = f(__xoxo_v0__)\n__xoxo_v2__ = __xoxo_v1__.m()\nit = __xoxo_v2__\nit[0].", ("A", "f"), ()),
-    (f"ls |> .splitlines() |> it[0].st{CURSOR}", "__xoxo_v0__: str\n__xoxo_v1__ = __xoxo_v0__.splitlines()\nit = __xoxo_v1__\nit[0].st", (), ()),
-    (f"ls | grep x |> .a.b().{CURSOR}", "__xoxo_v0__: str\nit = __xoxo_v0__\nit.a.b().", (), ()),
-    (f'y = d |> .get("k") |> .{CURSOR}', '__xoxo_v0__ = d\n__xoxo_v1__ = __xoxo_v0__.get("k")\nit = __xoxo_v1__\nit.', ("d",), ()),
-    (f"if xs |> len |> .bit{CURSOR}", "__xoxo_v0__ = xs\n__xoxo_v1__ = len(__xoxo_v0__)\nit = __xoxo_v1__\nit.bit", ("xs", "len"), ()),
-    (f"@ x |$ wc |> .{CURSOR}", "__xoxo_v0__ = x\n__xoxo_v1__: str\nit = __xoxo_v1__\nit.", ("x",), ()),
-    (f"@ f <| x |> .a.{CURSOR}", "__xoxo_v0__ = f\n__xoxo_v1__ = __xoxo_v0__(x)\nit = __xoxo_v1__\nit.a.", ("f", "x"), ()),
-    (f"@ x |> (lambda y: y)  |> .{CURSOR}", "__xoxo_v0__ = x\n__xoxo_v1__ = ((lambda y: y))(__xoxo_v0__)\nit = __xoxo_v1__\nit.", ("x",), ()),
-    (f"@ x |> g(it[0]).{CURSOR}", "__xoxo_v0__ = x\nit = __xoxo_v0__\ng(it[0]).", ("x", "g"), ()),
-    (f"@ x |> it[0] |> it.up{CURSOR}", "__xoxo_v0__ = x\nit = __xoxo_v0__\n__xoxo_v1__ = it[0]\nit = __xoxo_v1__\nit.up", ("x",), ()),
-    (f"@ (x |> f |> .a.{CURSOR}", "__xoxo_v0__ = x\n__xoxo_v1__ = f(__xoxo_v0__)\nit = __xoxo_v1__\nit.a.", ("x", "f"), ()),
-    (f"@ $(ls) |> .strip() |> .{CURSOR}", "__xoxo_s0__: str\n__xoxo_v0__ = __xoxo_s0__\n__xoxo_v1__ = __xoxo_v0__.strip()\nit = __xoxo_v1__\nit.", (), ()),
-    (f"@ $HOME |> f |> .{CURSOR}", "__xoxo_v0__ = __xoxo_s0__\n__xoxo_v1__ = f(__xoxo_v0__)\nit = __xoxo_v1__\nit.", ("f",), (("__xoxo_s0__", "HOME"),)),
+    (f'@ json.loads(s) |> d => d["items"][0].{CURSOR}', '__xoxo_v0__ = json.loads(s)\nd = __xoxo_v0__\nd["items"][0].', ("json", "s"), ()),
+    (f"@ x |> f |> .{CURSOR}", "__xoxo_v0__ = x\n__xoxo_v1__ = f(__xoxo_v0__)\n__xoxo_v1__.", ("x", "f"), ()),
+    (f"@ A |> f |> .m() |> x => x[0].{CURSOR}", "__xoxo_v0__ = A\n__xoxo_v1__ = f(__xoxo_v0__)\n__xoxo_v2__ = __xoxo_v1__.m()\nx = __xoxo_v2__\nx[0].", ("A", "f"), ()),
+    (f"ls |> .splitlines() |> d => d[0].st{CURSOR}", "__xoxo_v0__: str\n__xoxo_v1__ = __xoxo_v0__.splitlines()\nd = __xoxo_v1__\nd[0].st", (), ()),
+    (f"ls | grep x |> .a.b().{CURSOR}", "__xoxo_v0__: str\n__xoxo_v0__.a.b().", (), ()),
+    (f'y = d |> .get("k") |> .{CURSOR}', '__xoxo_v0__ = d\n__xoxo_v1__ = __xoxo_v0__.get("k")\n__xoxo_v1__.', ("d",), ()),
+    (f"if xs |> len |> .bit{CURSOR}", "__xoxo_v0__ = xs\n__xoxo_v1__ = len(__xoxo_v0__)\n__xoxo_v1__.bit", ("xs", "len"), ()),
+    (f"@ x |$ wc |> .{CURSOR}", "__xoxo_v0__ = x\n__xoxo_v1__: str\n__xoxo_v1__.", ("x",), ()),
+    (f"@ f <| x |> .a.{CURSOR}", "__xoxo_v0__ = f\n__xoxo_v1__ = __xoxo_v0__(x)\n__xoxo_v1__.a.", ("f", "x"), ()),
+    (f"@ x |> (lambda y: y)  |> .{CURSOR}", "__xoxo_v0__ = x\n__xoxo_v1__ = ((lambda y: y))(__xoxo_v0__)\n__xoxo_v1__.", ("x",), ()),
+    (f"@ (x |> f |> .a.{CURSOR}", "__xoxo_v0__ = x\n__xoxo_v1__ = f(__xoxo_v0__)\n__xoxo_v1__.a.", ("x", "f"), ()),
+    (f"@ $(ls) |> .strip() |> .{CURSOR}", "__xoxo_s0__: str\n__xoxo_v0__ = __xoxo_s0__\n__xoxo_v1__ = __xoxo_v0__.strip()\n__xoxo_v1__.", (), ()),
+    (f"@ $HOME |> f |> .{CURSOR}", "__xoxo_v0__ = __xoxo_s0__\n__xoxo_v1__ = f(__xoxo_v0__)\n__xoxo_v1__.", ("f",), (("__xoxo_s0__", "HOME"),)),
+    # arrow lambdas: a stage one that reads its parameter, at the cursor
+    (f"@ x |> y => g(y).{CURSOR}", "__xoxo_v0__ = x\ny = __xoxo_v0__\ng(y).", ("x", "g"), ()),
+    (f"@ x |> x => x.a.{CURSOR}", "__xoxo_v0__ = x\nx = __xoxo_v0__\nx.a.", ("x",), ()),
+    (f"ls |> => _[0].{CURSOR}", "__xoxo_v0__: str\n_ = __xoxo_v0__\n_[0].", (), ()),
+    (f"ls |> (x => x[0].{CURSOR}", "__xoxo_v0__: str\nx = __xoxo_v0__\nx[0].", (), ()),
+    (f"ls |> .splitlines() |> x => x[0].st{CURSOR}", "__xoxo_v0__: str\n__xoxo_v1__ = __xoxo_v0__.splitlines()\nx = __xoxo_v1__\nx[0].st", (), ()),
+    (f"@ a |> x => x.b() |> y => y.c().{CURSOR}", "__xoxo_v0__ = a\n__xoxo_v1__ = (lambda x: x.b())(__xoxo_v0__)\ny = __xoxo_v1__\ny.c().", ("a",), ()),
+    (f"for p in ps: p |> x => x.a.{CURSOR}", "for p in ps:\n    __xoxo_v0__ = p\n    x = __xoxo_v0__\n    x.a.", ("ps",), ()),
+    # … and before the cursor: a function applied to the value
+    (f"@ $(ls) |> x => x.split() |> .{CURSOR}", "__xoxo_s0__: str\n__xoxo_v0__ = __xoxo_s0__\n__xoxo_v1__ = (lambda x: x.split())(__xoxo_v0__)\n__xoxo_v1__.", (), ()),
+    (f"@ a |> => _ + b |> .{CURSOR}", "__xoxo_v0__ = a\n__xoxo_v1__ = (lambda _=None: _ + b)(__xoxo_v0__)\n__xoxo_v1__.", ("a", "b"), ()),
+    (f"@ a |> (x, y=c) => x > y |> .{CURSOR}", "__xoxo_v0__ = a\n__xoxo_v1__ = (lambda x, y=c: x > y)(__xoxo_v0__)\n__xoxo_v1__.", ("a", "c"), ()),
+    (f"for p in xs |> x => x.y(): p.{CURSOR}", "__xoxo_v0__ = xs\n__xoxo_v1__ = (lambda x: x.y())(__xoxo_v0__)\nfor p in __xoxo_v1__:\n    p.", ("xs",), ()),
+    # elsewhere, a `lambda`
+    (f"@ (=> _)(a).{CURSOR}", "(lambda _=None: _)(a).", ("a",), ()),
+    (f"@ (() => a)().{CURSOR}", "(lambda : a)().", ("a",), ()),
     # the headers of the line before the statement (M9)
     (f"for p in ps: p.na{CURSOR}", "for p in ps:\n    p.na", ("ps",), ()),
     (f"with open(f) as fh: for line in fh: print(line.st{CURSOR}", "with open(f) as fh:\n    for line in fh:\n        line.st", ("open", "f"), ()),
@@ -88,7 +102,7 @@ ROWS: list[tuple[str, str, tuple[str, ...], tuple[tuple[str, str], ...]]] = [
     (f"for p in ps: x = 1; p.na{CURSOR}", "for p in ps:\n    p.na", ("ps",), ()),
     (f"x(); for p in ps: p.na{CURSOR}", "for p in ps:\n    p.na", ("ps",), ()),  # T43
     (f"if a: x(); for p in ps: p.na{CURSOR}", "if a:\n    for p in ps:\n        p.na", ("a", "ps"), ()),
-    (f"for p in ps: p |> f |> .a{CURSOR}", "for p in ps:\n    __xoxo_v0__ = p\n    __xoxo_v1__ = f(__xoxo_v0__)\n    it = __xoxo_v1__\n    it.a", ("ps", "f"), ()),
+    (f"for p in ps: p |> f |> .a{CURSOR}", "for p in ps:\n    __xoxo_v0__ = p\n    __xoxo_v1__ = f(__xoxo_v0__)\n    __xoxo_v1__.a", ("ps", "f"), ()),
     (f"for p in $PATH: p.up{CURSOR}", "for p in __xoxo_s0__:\n    p.up", (), (("__xoxo_s0__", "PATH"),)),
     # a clause after a statement goes at its header's level after a `pass` body, and
     # the headers it closes are dropped (T12.4)
@@ -110,7 +124,7 @@ ROWS = [row for row in ROWS if row[1] is not None]
 
 NO_SHADOW = [
     f"@ |> .{CURSOR}",  # no first operand
-    f"@ x <| .{CURSOR}",  # `<|` does not bind `it`
+    f"@ x <| .{CURSOR}",  # `<|` has no `.` stage
     f"@ (x |> f).{CURSOR}",  # a value pipe inside the expression
     f"@ lambda.{CURSOR}",
 ]

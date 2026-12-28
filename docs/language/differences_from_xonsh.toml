@@ -41,7 +41,7 @@ title = "Pipes, lists, redirections"
 [[domain]]
 id = "python"
 title = "Python side (P)"
-intro = "P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)`, `![…]`, `!(…)`, `$ L` in a few positions (language reference, Where things end), the value pipes and `it`."
+intro = "P is plain Python parsed by the running interpreter, plus `$NAME`, `$?`, `$(…)`, `![…]`, `!(…)`, `$ L` in a few positions (language reference, Where things end), the value pipes and arrow lambdas."
 
 [[domain]]
 id = "shell"
@@ -775,7 +775,7 @@ unlearn = true
 domain = "pipes"
 topic = "Python function in a pipeline"
 xonsh = "`cmd | @(lambda args, stdin: …)`, callable aliases"
-xoxo = "value pipes: `cmd |> f`, `cmd |> it.upper()`, `data |$ cmd`, `cmd <| data` (language reference, The function side); callable *aliases* (named) still work"
+xoxo = "value pipes: `cmd |> f`, `cmd |> x => x.upper()`, `data |$ cmd`, `cmd <| data` (language reference, The function side); callable *aliases* (named) still work"
 reasons = ["intent"]
 decisions = []
 status = "mvp"
@@ -912,10 +912,10 @@ status = "mvp"
 domain = "python"
 topic = "Arrow lambdas `x => …`"
 xonsh = "–"
-xoxo = "[later]"
+xoxo = "`lambda x: …`; `=> …` is `lambda _=None: …`; a stage of `|>` needs no parentheses"
 reasons = ["intent"]
 decisions = [39]
-status = "later"
+status = "mvp"
 
 [[row]]
 domain = "python"

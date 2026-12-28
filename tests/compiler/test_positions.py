@@ -78,11 +78,23 @@ def test_a_name_error_in_a_function_side_points_at_the_name() -> None:
     assert failing_position(line) == (1, 1, start, start + len("undefined_f"))
 
 
-def test_a_name_error_in_a_stage_with_it_points_at_the_name() -> None:
-    line = "@ y = 5 |> f(it, undefined_é)"
+@pytest.mark.parametrize(
+    "line",
+    ["@ y = 'é' |> x => x + undefined_é", "@ y = 'é' |> (x, z=undefined_é) => x"],
+    ids=["body", "default"],
+)
+def test_a_name_error_in_an_arrow_lambda_points_at_the_name(line: str) -> None:
     start = len(line[: line.index("undefined_é")].encode())
     width = len("undefined_é".encode())
-    assert failing_position(f"f = print\n{line}") == (2, 2, start, start + width)
+    assert failing_position(line) == (1, 1, start, start + width)
+
+
+def test_a_syntax_error_in_an_arrow_body_is_at_the_source() -> None:
+    with pytest.raises(XoxoSyntaxError) as raised:
+        compile_xoxo(SourceFile("<xoxo-1>", "a |> x => 1 +"), interactive=False)
+    diagnostic = raised.value.diagnostic
+    assert "__xoxo" not in diagnostic.message
+    assert diagnostic.span.start == len("a |> x => 1 +")
 
 
 def test_a_name_error_after_a_u_first_stage_points_at_the_function() -> None:
