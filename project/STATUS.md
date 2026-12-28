@@ -1,6 +1,6 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-- T86 and T87 are reviewed and fixed; next: the checker closes the unit (its task texts are still in TASKS.md).
+- T84 to T87 are closed. Nothing is planned after them: the next tasks come from the PO or `backlog/`.
 - **Choices**: `disown` of a job that is a thread works, with a warning that leaving xoxo still waits for it (`docs/builtin_unix_commands.md`), and no such warning for a mixed job (`cmd | f &`), which also waits for its threads; in a function, only the value of `local -x X = v` reads the outer `X`, not the lines before it (decision 216).
 - **T84, beyond its text**: after ^Z the whole process group is continued, not the one command (its own children are stopped too), and also when xonsh waits in a `PopenThread`.
 - **Question** (T84, blocks nothing): `fg` on `( … ) &`, then ^Z: the prompt comes back and the job goes on, as a thread cannot be stopped. Is that right? Decision 8 has the options.
