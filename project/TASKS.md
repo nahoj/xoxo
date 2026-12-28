@@ -6,7 +6,7 @@ Citations: `../docs/technical/architecture.md` is cited by its heading ("ARCHITE
 
 ## State
 
-M73, T74, T75, M76, M77 and T78 to T83 are done and reviewed; their tasks: `git show 9693d33:project/TASKS.md` (M73), `git show 1a4bca9:project/TASKS.md` (T74, T75), `git show 5308616:project/TASKS.md` (T76.1 to T76.3), `git show d69bbb3:project/TASKS.md` (M76's design, T76.4, T76.5), `git show 8b416c8:project/TASKS.md` (M77), `git show 1ceec69:project/TASKS.md` (T78 to T83).
+M73, T74, T75, M76, M77 and T78 to T85 are done and reviewed; their tasks: `git show 9693d33:project/TASKS.md` (M73), `git show 1a4bca9:project/TASKS.md` (T74, T75), `git show 5308616:project/TASKS.md` (T76.1 to T76.3), `git show d69bbb3:project/TASKS.md` (M76's design, T76.4, T76.5), `git show 8b416c8:project/TASKS.md` (M77), `git show 1ceec69:project/TASKS.md` (T78 to T83), `git show e462675:project/TASKS.md` (T84, T85).
 
 ## Conventions for implementers
 
@@ -29,94 +29,9 @@ M73, T74, T75, M76, M77 and T78 to T83 are done and reviewed; their tasks: `git 
 - **Flaky tests.** A fix for a flaky row is checked by running that row (or its file) in a loop under load, for example `for i in $(seq 20); do uv run tools/test.py -n auto tests/…::row || break; done` with a full `tools/test.py -n auto` started beside it. Repeated full runs on a quiet machine are not an exit criterion: M19's sixteen found nothing, while M18's failure showed only under a load of 16–18 (PO, 2026-11-22). Otherwise one full run, plus the warnings summary check, is enough.
 - **Tests first-class.** Table-driven, one row per behavior (`.xo` case files and tables: `tests/xocases.py`, `project/skills/xoxo-testing`). No test may touch the user's Xonsh or xoxo configuration: the autouse session fixture `isolated_home` sets `HOME`, `XONSH_*` and `XDG_*` to a temp dir for every test and every process a test starts, and a session check fails the run if the real home's xoxo directories changed.
 
-## Next unit: T84 to T87
+## Next unit: T86, T87
 
-Jobs that are threads (T84, then T85), then names that read their old value (T86, then T87). Four loose tasks, each one session; the two pairs are independent. Each was tried in a prototype on 2026-12-28, whose results the examples show; not tried: T85, and in T84 `bg`'s message, the forgotten notice and the drain thread. Decisions 8, 215 and 216 have the options. The questions at the end of T84 and T86 block nothing.
-
-## [x] T84 `fg` and `bg` on a job that is a thread
-
-- **Concern**: `( … ) &` and `f &` have a number, but `fg` and `bg` refuse them. `fg` is how one waits for a job, interrupts it, or answers the password that one of its commands asks for.
-- **What the user gets**:
-
-  ```
-  $$ ( sleep 3; echo fin ) &
-  [1]
-  $$ fg
-  ( … )
-  ^Z
-  [1]+ ( … ) &
-  $$ fg
-  ( … )
-  fin
-  ```
-
-  - `fg` prints the command, waits for the job and gives its status. The job becomes the current one. Its commands can read the terminal meanwhile (`/dev/tty`: `sudo`, `ssh`); its stdin stays what it was.
-  - ^C interrupts it as a foreground stage: `SIGINT` for its commands, `KeyboardInterrupt` in its Python code; status 130. Python code that does not hear it (a `time.sleep(100)`, a blocking read) keeps `fg` waiting: a second ^C gives the prompt back, and the job goes on in the background.
-  - ^Z gives the prompt back and the job goes on in the background, as `^Z` then `bg` would do: a thread cannot be stopped. Status 148, and the line of `bg`.
-  - `bg` on a job that runs already, a thread or not: `bg: job 1 already in background` on stderr, status 0 (bash).
-  - A job that ended under `fg` is not reported again before the next prompt (`[1]+  Done …`), a process either (bash). Today it is.
-- **Do**:
-  - `runtime/xonsh_jobtable.py`, `wait_for_threads(pipeline) -> int | None`: joins the `ProcProxyThread`s of `pipeline.procs` by turns of `_TURN`, on the main thread. None when all have ended; 130 or 148 when the user left.
-    - First `KeyboardInterrupt`: `THREAD_PROCS.interrupt_threads(THREAD_PROCS.job(pipeline))`, then it goes on waiting. Not `interrupt`: the terminal has sent `SIGINT` to the commands, which are in xoxo's process group. The second one returns 130.
-    - Only when `$XONSH_INTERACTIVE`: a `SIGTSTP` handler that raises a private exception (148), and `VSUSP` set to `^Z` on descriptor 0, since a `PopenThread` of xonsh's may have disabled it. Both are put back in a `finally`; no terminal (`termios.error`) is no error.
-    - After ^C or ^Z it ends the line of the terminal's `^C` or `^Z` with a newline on stderr.
-  - Same module, a wrapper of xonsh's `proc_untraced_waitpid`, installed once like the others there: the terminal's ^Z also stops the job's commands, and the thread that waits for one would take it as ended with status 148 and run the next. In the thread of a `&` job (`THREADED` set and `THREAD_PROCS.order() < 0`), a process stopped by `SIGTSTP` is sent `SIGCONT`, `proc.suspended` and `task["status"]` are put back, and the wait goes on (without `hang`: "no change" is returned). Everywhere else nothing changes.
-  - `runtime/xonsh_builtins.py`, `resume_job`: a job with no `pids` never reaches xonsh's `resume_job`. In the foreground: it goes first in xonsh's task queue (the current job), `wait_for_threads`, then the drain thread of its output is joined, if it has one (`XonshProc._drain`: keep it on the pipeline too), and the status is the last of `pipestatus`.
-  - `runtime/jobs.py`, `BackgroundJobs.forget(number)`: drops the announced job; if it has ended, `proc.wait()` first, as `reap` does.
-  - `interpreter/builtins/jobs.py`: `_target` no longer refuses threads. `fg_builtin(backend, background, args)`: after the resume, if the number is no more in `backend.jobs()`, `background.forget(number)`; else, for a thread, it prints `[N]+ command &`. `bg_builtin`: the message above when the row's state is `Running`, with no resume. `define_backend_builtins` takes the session's `BackgroundJobs` (`tests/conftest.py` calls it too).
-  - `JobRow.thread` stays; its docstring, that of `add_thread_job` and of `Backend.resume` say what is now true.
-- **Tests**:
-  - `tests/interpreter/test_jobs_builtins.py` (`FakeBackend`): `fg` on a thread row that ends, and on one still listed after 148; `bg` on a running row (its current row with a `Stopped` job stays); the job forgotten.
-  - `tests/cases/groups.xo`, "it has no process: `fg` and `bg` do not act on it": becomes `( sleep 1; echo in ) &`, `jobs`, `bg %1`, `fg`, whose output comes before what follows; one with a status (`( exit 4 ) &` that sleeps first, `fg || echo $?`); one with `f | g &`, both function aliases that print.
-  - `tests/e2e/test_pty.py`, beside `test_ctrl_c_on_fg_of_a_job_ends_its_thread_stage`, with its helpers. For each, wait for a marker process (`_until_running`), not for a delay, before the key:
-    - ^Z in the second command of `( sleep A; sleep B; echo fin @($?.returncode) ) &`, then `jobs` says `Running`, then `fg` prints `fin 0`: this fails without the wrapper;
-    - ^C: the marker is gone, status 130, no `Interrupt` line after;
-    - `( __import__("time").sleep(30); echo fin ) &`: two ^C give the prompt and `jobs` still lists it;
-    - a job that runs `sh -c 'read x < /dev/tty; echo got $x'` gets the line typed under `fg`.
-  - `tests/backend/test_xonsh_compat.py`: the parameters of `proc_untraced_waitpid` and the keys of what it returns.
-- **Docs**: `docs/language/reference.md`, Background, the last three items of the list: what `fg`, ^C and ^Z do; `kill` still has nothing to signal; a ^C under `fg`, as one during Python code at the prompt, also reaches the commands of the other jobs that are threads. "A job is not interrupted, unless `fg` …" in Subshells is now true of all. `docs/builtin_unix_commands.md`, `bg` and `fg`. `docs/technical/architecture.md`, Signals: `SIGTSTP` is xoxo's during that wait. `differences_from_xonsh.toml`, "builtins `jobs`, `fg`, `bg`", then `tools/gen_docs.py`.
-- **Done**: the example above at a real prompt (xoxo-hands-on); the rows pass, the pty ones 20 times in a loop under load (Conventions, Flaky tests).
-- **Files**: `runtime/{xonsh_jobtable,xonsh_builtins,xonsh_backend,jobs,backend}.py`, `interpreter/builtins/{__init__,jobs}.py`, tests, docs.
-- **Question for the PO**: ^Z under `fg` of such a job. Built: the prompt comes back and the job goes on. Options: ^Z does nothing (only ^C leaves `fg`); its commands stay stopped until `fg` or `bg`, while its Python code runs on until it next waits for one (closest to bash, but `jobs` could not say truly whether the job is stopped).
-
-## [x] T85 `disown`, xoxo's own
-
-After T84.
-
-- **Concern**: Xonsh's `disown` accepts a job that is a thread, but prints `Removed job 1 (running)` with no newline, and the shell still says `[1]+  Done …` later. Leaving xoxo then waits for the job, with no word about it.
-- **What the user gets**, for every job:
-  - `disown [JOB…]`, each job named as for `fg`; none is the current job. It prints nothing (bash). `jobs` no longer lists the job, its end is not reported, and a hang-up of the shell does not signal it.
-  - A bad name: `disown: %9: no such job` or `disown: no current job`, status 1; the other jobs are still disowned. All names are read before the first job goes, as `+` and `-` change with each; a job named twice goes once.
-  - Any option: `disown: -h: invalid option`, status 2.
-  - A stopped job: `disown: warning: job 1 is stopped; kill -CONT -PGID continues it` on stderr, status 0. `$AUTO_CONTINUE` is no longer read.
-  - A thread: `disown: warning: job 1 runs in the shell: leaving xoxo still waits for it` on stderr, status 0. It cannot outlive the process.
-- **Do**:
-  - `Backend.disown(number) -> int | None`: takes the job out of the table and gives its process group, None for a thread. In `xonsh_builtins.py`, next to `resume_job`, under `use_main_jobs()`; `XonshBackend`, `tests/fakes.py`.
-  - `disown_builtin(backend, background, args)` in `interpreter/builtins/jobs.py`, with `resolve_job` for each name and `BackgroundJobs.forget`; registered with `define_builtin`.
-  - Decision 115 and the docstrings of `interpreter/builtins/__init__.py` and `runtime/xonsh_builtins.py`: `disown` goes from Xonsh's to xoxo's. `architecture.md` lists them too ("The builtins are in two places").
-- **Tests**: a table in `test_jobs_builtins.py` for the rules above; `tests/cases/groups.xo`: `( sleep 1 ) > /dev/null &`, `disown 2> err`, `cat err`, `jobs` prints nothing; `tests/e2e/test_repl.py`: a disowned `sleep 0.2 &` and a disowned `( sleep 0.2 ) &` give no `Done` line.
-- **Docs**: `docs/builtin_unix_commands.md`, `disown`; the item "leaving xoxo waits for it to end" of the reference's Background list: `disown` does not change that; a new row in `differences_from_xonsh.toml`, then `tools/gen_docs.py`.
-- **Done**: the rows pass; `help disown` shows the new section.
-- **Files**: `interpreter/builtins/{__init__,jobs}.py`, `runtime/{backend,xonsh_backend,xonsh_builtins}.py`, `tests/fakes.py`, tests, docs, decision 115.
-
-## Review fixes: T84, T85
-
-R1 to R3 were tried together in a prototype by hand (2026-12-28), with the results given here; the suite was not run on it.
-
-- [x] R1 `jobs` and `bg` see a job that was stopped by anything but ^Z, and `bg` only continues
-  - What: after `sleep 44 &` then `kill -STOP`, or `cat &` (stopped by SIGTTIN), `jobs` says `Running`, and since T84 `bg` answers `already in background` and leaves it stopped. Then `bg` on any stopped job goes through xonsh's `resume_job`, which gives the job the terminal and ends its pipeline: hence a stray `Stopped` line (`[1]+  Stopped …` for a `&` job, whose end is then never reported), and a prompt that comes back only at the end of the job for `( sh -c 'sleep 3; echo fini' ) | cat`, ^Z, `bg`.
-  - Where:
-    - `runtime/xonsh_jobtable.py`, `job_state`: also `Stopped` when `os.waitid(os.P_PID, pid, os.WSTOPPED | os.WNOHANG | os.WNOWAIT)` gives something for one of the job's `pids` (`ChildProcessError`: no). `WNOWAIT` leaves the event to xonsh. `XonshBackend.stopped_jobs` counts with `job_state`.
-    - `runtime/xonsh_builtins.py`, `resume_job`, in the background: no call to xonsh's `resume_job`. For each of the pipeline's `procs`, `suspended = False` and `signal = None`; `pipeline.suspended = False`; `job["bg"] = True`; `xonsh_jobs._continue(job)`; 0. The job also goes first in the task queue, as xonsh does today.
-  - Proof: a backend row, `sleep` stopped with `SIGSTOP`: `jobs` says `Stopped`, `bg` prints `[1]+ sleep … &`, `jobs` says `Running`. `tests/e2e/test_pty.py`: `sleep N`, ^Z, `bg`: no `Stopped` after the `[1]+ sleep N &` line, and `jobs` says `Running`; the same with `sleep N &`, `SIGSTOP`, `bg`, then `Done` once it ends; the `… | cat` example gets its prompt before `fini`. Each fails today.
-- [x] R2 A thread job that caught a ^C still goes on after ^Z
-  - What: with `f` a function alias `while True: try: $ sleep 7`, `except KeyboardInterrupt: $ echo caught`: `f &`, `fg`, ^C (`caught`), ^Z. The job dies with `sleep 7: exit status 148`. `ThreadProcs.interrupt_threads` takes the thread out of `_threads`, so `order()` no longer gives the job's negative order and `in_job_thread` is false.
-  - Where: `runtime/xonsh_jobtable.py`, `ThreadProcs`: `interruptible` also sets the order in a `threading.local`, deleted in its `finally`; `order()` reads that one. `_threads` only says which threads `interrupt` may still take.
-  - Proof: a pty row with this scenario: after ^Z, `[1]+ f &`, and `jobs` says `Running`. Fails today.
-- [x] R3 ^Z under `fg` sets a flag instead of raising
-  - What: a second ^Z that arrives while the first is handled, or while `_ctrl_z` puts things back, raises `_Suspended` out of `wait_for_threads`.
-  - Where: `runtime/xonsh_jobtable.py`: the handler of `_ctrl_z` records the key; what `_ctrl_z` gives returns whether it was pressed; `wait_for_threads` checks it at each turn (`_TURN` is 50 ms), then sends `SIGCONT` and leaves with `STOPPED`. `_Suspended` goes.
-  - Proof: the existing ^Z rows pass (loop under load: Conventions, Flaky tests).
+Names that read their old value: T86, then T87. Two loose tasks, each one session, tried in a prototype on 2026-12-28, whose results the examples show. Decisions 215 and 216 have the options. The question at the end of T86 blocks nothing.
 
 ## [ ] T86 In a subshell, a name has its outside value until it is assigned
 
@@ -194,5 +109,5 @@ After T86 (`Ops.maybe`, the read of the outside value).
   - `tests/cases/variables.xo`, run rows: `PATH` (its last entry) and an ordinary name, as a word and as Python; the loop; `${Z:-none}`; `$(…)` in the value, one with a `for` too; a function that extends `P` and calls another that does, then `printenv P` after both; the list; a name set nowhere (`UnboundLocalError`); a local of a function around (the same).
   - `tests/compiler/test_variables.py`, `test_export`: the rows `local -x x = 1` and `local -x x y=2` get the new line; a row in a subshell has none.
 - **Docs**: `docs/language/reference.md`, "`export` and `local -x`": one item and the first example. `docs/language/tour.md`, where `local -x` is: the `PATH` example. `differences_from_bash_and_zsh.md`, "in a function, `$y` before `local y=…`": still true; add that the value of `local -x y=…` reads the outer one.
-- **Done**: the PO's example works; the rows pass; the suite on 3.13 too (Conventions, Python versions), for the four tasks.
+- **Done**: the PO's example works; the rows pass; the suite on 3.13 too (Conventions, Python versions), for T84 to T87.
 - **Files**: `compiler/{exports,variables,abi}.py`, `runtime/ops.py`, tests, docs.
