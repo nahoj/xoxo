@@ -1,0 +1,19 @@
+tests/e2e/test_pty.py
+  s_45a5ed25bd3857::t_ea6408aa6aeb45 929-930
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "106fafdea1e27cd015a4303503e41d7ae0567e55",
+  "prompts": {},
+  "sessions": {
+    "s_45a5ed25bd3857": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a3f49966-4c17-42a0-bf38-40eb1f688f22",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
