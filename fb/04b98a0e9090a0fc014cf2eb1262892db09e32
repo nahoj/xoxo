@@ -1,0 +1,77 @@
+docs/language/differences_from_xonsh.g.html
+  s_2e99cdc2bdd545::t_7024b6bb9901df 73
+docs/language/differences_from_xonsh.g.md
+  s_2e99cdc2bdd545::t_c2a2ddb0161bef 152,164
+docs/language/differences_from_xonsh.toml
+  s_2e99cdc2bdd545::t_c379add96ec4e7 44,787
+docs/language/reference.md
+  s_2e99cdc2bdd545::t_de844201cf642f 10,694,696,700,706,894,979
+docs/technical/architecture.md
+  s_2e99cdc2bdd545::t_0b08cc2a9085aa 29
+docs/technical/glossary.md
+  s_2e99cdc2bdd545::t_346302a4e81f37 51
+project/STATUS.md
+  s_2e99cdc2bdd545::t_1e6ab9ee7c184d 3
+project/TASKS.md
+  s_2e99cdc2bdd545::t_1b628e0b8dbdb5 65
+project/decisions.md
+  s_2e99cdc2bdd545::t_286a41d3ea6a7f 51,53,161,163-165
+src/xoxo/compiler/abi.py
+  s_2e99cdc2bdd545::t_2cf3cebd294815 61
+src/xoxo/compiler/prewrite.py
+  s_2e99cdc2bdd545::t_cf7dd01076ae41 14,360
+src/xoxo/compiler/vpipes.py
+  s_2e99cdc2bdd545::t_1fc35f274cc8fe 10,120,122,144,150,154,161
+src/xoxo/completion/analyze_p.py
+  s_2e99cdc2bdd545::t_f3834d01f37aeb 176,196-197
+src/xoxo/completion/shadow.py
+  s_2e99cdc2bdd545::t_e213389035dfc8 18-20,96-97,104,384,405,584,596,702-704,706,709,720,722,728-734,741,766
+src/xoxo/syntax/keywords.py
+  s_2e99cdc2bdd545::t_3413244af54c57 12-14
+tests/cases/chains.xo
+  s_2e99cdc2bdd545::t_e48cc17fc3c48a 184,192-193,201-202,391-404
+tests/cases/groups.xo
+  s_2e99cdc2bdd545::t_57976054cf6106 300
+tests/compiler/test_abi.py
+  s_2e99cdc2bdd545::t_ab0282df93a9fd 15
+tests/compiler/test_checks.py
+  s_2e99cdc2bdd545::t_414d01c413dda5 7
+tests/compiler/test_prewrite.py
+  s_2e99cdc2bdd545::t_1dd5b63bed15cf 46,49,56,58,145,148
+tests/compiler/test_scopes.py
+  s_2e99cdc2bdd545::t_be663ce5554888 86
+tests/compiler/test_vpipes.py
+  s_2e99cdc2bdd545::t_45e0614097086e 33,46,69,113
+tests/completion/contexts.py
+  s_2e99cdc2bdd545::t_639390154c7665 543,550-551,556,558,565,615
+tests/completion/test_jedi.py
+  s_2e99cdc2bdd545::t_e70435be494b49 105
+tests/completion/test_jedi_perf.py
+  s_2e99cdc2bdd545::t_35e494d6ea9df3 36
+tests/completion/test_shadow.py
+  s_2e99cdc2bdd545::t_5f1e52ccbc0cc0 19,64-76,86-88,105,127
+tests/e2e/test_scripts.py
+  s_2e99cdc2bdd545::t_02071d68d2c7a0 546
+tests/programs.py
+  s_2e99cdc2bdd545::t_abd255d898e323 59
+tests/syntax/test_diagnostics.py
+  s_2e99cdc2bdd545::t_5775107654ac44 78,113
+tests/syntax/test_parser.py
+  s_2e99cdc2bdd545::t_2f655264e22c64 547
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fb04b98a0e9090a0fc014cf2eb1262892db09e32",
+  "prompts": {},
+  "sessions": {
+    "s_2e99cdc2bdd545": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "195d9052-4b99-416d-9c06-f1830f25bbd1",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
