@@ -365,3 +365,20 @@ def test_source_xoxo_alone_asks_for_a_file(
     _, session = make()
     assert source_xoxo(session, []) == 2
     assert capsys.readouterr().err == "source-xoxo: filename argument required\n"
+
+
+@pytest.mark.parametrize("name", ["s.xo", "link.xo"])
+def test_file_is_the_absolute_path_of_the_script(
+    name: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / "s.xo").write_text(
+        "import os\nos.chdir('/')\necho @(__file__) $__file__\n"
+    )
+    (tmp_path / "link.xo").symlink_to("s.xo")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["unchanged"])
+    backend, session = make((0,))
+    assert run_file(session, name, []) == 0
+    path = str(tmp_path / name)
+    assert backend.started[0][0].argv == ("echo", path, path)
+    assert "__file__" not in session.namespace

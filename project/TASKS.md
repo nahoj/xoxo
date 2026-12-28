@@ -63,7 +63,7 @@ Six loose tasks, each one session, in any order. Each was tried in a prototype o
 - **Done**: the PO's example gives the text above, and the next prompt and `echo hi` work; the rows pass.
 - **Files**: `runtime/{xonsh_env,xonsh_backend,backend,variables}.py`, `tests/fakes.py`, tests, docs.
 
-## [ ] T79 `__file__` in a file that xoxo runs
+## [x] T79 `__file__` in a file that xoxo runs
 
 - **Concern**: `d = __file__ |> os.path.dirname` in `xoxo s.xo` is a `NameError`. Python and Xonsh scripts have it.
 - **What the user gets**: `__file__` is the absolute path of the file that runs, links not resolved (Python's), in a script, a file run by `source` or `source-xoxo`, and `rc.xo`. After a sourced file, it is again what it was: the script's, or not defined at the prompt. With `-c`, at the prompt and for a script on standard input it is not defined. `__name__` stays `"__main__"`.

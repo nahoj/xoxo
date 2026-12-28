@@ -1467,3 +1467,13 @@ def test_a_pipeline_ends_when_all_its_stages_have(xoxo, tmp_path, first: str) ->
 def test_a_stage_that_writes_to_an_ended_pipeline_is_stopped(xoxo) -> None:  # type: ignore[no-untyped-def]
     done = xoxo("-c", "yes | head -1\n( yes ) 2>/dev/null | head -1\necho end\n")
     assert done.stdout == "y\ny\nend\n", done.stderr
+
+
+def test_file_is_defined_only_in_a_file(xoxo, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    script = tmp_path / "s.xo"
+    script.write_text("import os\nd = __file__ |> os.path.dirname\necho $d\n")
+    done = xoxo(str(script))
+    assert (done.stdout, done.returncode) == (f"{tmp_path}\n", 0), done.stderr
+    for done in (xoxo("-c", "@ print(__file__)"), xoxo(stdin="@ print(__file__)\n")):
+        assert done.returncode == 1
+        assert "NameError: name '__file__' is not defined" in done.stderr

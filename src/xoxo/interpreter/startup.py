@@ -104,7 +104,7 @@ def _run_rc(session: Session) -> None:
     src = open_script(str(path))
     if src is None:
         return
-    run_source(session, src, interactive=False)
+    run_source(session, src, interactive=False, path=str(path))
     session.last_result = Result(0)  # the user's first `$?` is not the rc's
 
 

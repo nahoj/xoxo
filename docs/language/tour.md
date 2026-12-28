@@ -457,7 +457,7 @@ Reference: [aliases](reference.md#aliases).
 
 ### Running files
 
-`xoxo script.xo args…` runs a file; arguments are in `sys.argv`. A script's first line `@@` makes Python the default at its top level.
+`xoxo script.xo args…` runs a file; arguments are in `sys.argv`, and `__file__` is its absolute path, as in Python. A script's first line `@@` makes Python the default at its top level.
 
 ```xoxo
 xoxo -c 'ls -la | grep py'

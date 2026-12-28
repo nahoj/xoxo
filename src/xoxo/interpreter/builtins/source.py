@@ -175,7 +175,9 @@ def _run_xoxo_files(
     status = 0
     for path, src in zip(paths, sources, strict=True):
         assert src is not None
-        status = run_source(session, src, interactive=False, hint=hints.get(path))
+        status = run_source(
+            session, src, interactive=False, hint=hints.get(path), path=path
+        )
         if status != 0:
             break
     return status

@@ -230,3 +230,13 @@ def test_run_rc_runs_the_rc_of_a_session_started_without(
     startup.run_rc(session)
     assert session.namespace["ran"] == 1
     session.close()
+
+
+def test_rc_has_its_path_as_file_while_it_runs(
+    backend: FakeBackend, config_home: Path
+) -> None:
+    write_rc(config_home, "seen = __file__\n")
+    session = start()
+    assert session.namespace["seen"] == str(config_home / "rc.xo")
+    assert "__file__" not in session.namespace
+    session.close()

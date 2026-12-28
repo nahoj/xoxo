@@ -216,7 +216,7 @@ Note: This command interprets arguments either as files to execute, or as argume
 
 ### `source-xoxo`
 
-Execute the contents of xoxo files in the current context. `source-xoxo FILES` executes the given files in order; the first that fails stops the others.
+Execute the contents of xoxo files in the current context. `source-xoxo FILES` executes the given files in order; the first that fails stops the others. `__file__` is the file while it runs, so a function that needs it later reads it into a name first (`HERE = __file__ |> os.path.dirname`).
 
 ```xoxo
 source-xoxo a.xo b.xo     # b.xo does not run if a.xo fails

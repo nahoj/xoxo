@@ -415,3 +415,37 @@ def test_a_foreign_file_sourced_in_a_subshell(shell: str, tmp_path: Path) -> Non
     )
     done = run_in(tmp_path, f'G = "g"\n{script}')
     assert done.stdout == "yes sourced\nhi\nno\nno-fali\n", done.stderr
+
+
+# `__file__` of a script and of the files it sources (decision 214). Each prints the
+# base name, `@(…)` being what the file that runs sees.
+SHOW = "@ print(__file__.removeprefix({here!r}))\n"
+
+
+def test_file_is_the_file_that_runs(tmp_path: Path) -> None:
+    show = SHOW.format(here=f"{tmp_path}/")
+    files = {
+        "s.xo": (
+            f"{show}source a.xo\n{show}"
+            f"( source b.xo; {show.strip()} )\n"
+            f"( source-xonsh f.xsh; {show.strip()} )\n"
+            "source-xonsh f.xsh\n"
+            f"{show}"
+            f"try:\n    $ source fail.xo\nexcept Exception:\n    pass\n{show}"
+        ),
+        "a.xo": f"{show}source b.xo\n{show}",
+        "b.xo": show,
+        "f.xsh": "pass\n",
+        "fail.xo": "del __file__\nraise ValueError\n",
+    }
+    for name, text in files.items():
+        (tmp_path / name).write_text(text)
+    done = subprocess.run(
+        [sys.executable, "-m", "xoxo", "s.xo"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    expected = "s.xo a.xo b.xo a.xo s.xo b.xo s.xo s.xo s.xo s.xo"
+    assert done.stdout.split() == expected.split(), done.stderr

@@ -5,7 +5,8 @@ import signal
 import sys
 from collections.abc import Callable
 from pathlib import Path
-from typing import NoReturn
+from types import CodeType
+from typing import Any, NoReturn
 
 from xoxo.compiler import compile_xoxo
 from xoxo.interpreter.errors import report
@@ -27,7 +28,12 @@ __all__ = [  # for `cli`
 
 
 def run_source(
-    session: Session, src: SourceFile, *, interactive: bool, hint: str | None = None
+    session: Session,
+    src: SourceFile,
+    *,
+    interactive: bool,
+    hint: str | None = None,
+    path: str | None = None,
 ) -> int:
     """Compile and run ``src``, in a subshell in the namespace of its own
     (``source_namespace``); return the exit status of ``$?`` afterwards.
@@ -35,11 +41,16 @@ def run_source(
     An uncaught exception is reported and gives 1, except a failed command (a
     ``CommandError``), which gives its own status. `exit N` raises
     ``SystemExit``, which the caller handles (see ``report_exit``). ``hint`` is one more
-    line printed after the report of a syntax error.
+    line printed after the report of a syntax error. ``path`` is the file that ``src``
+    was read from, when it is one: ``__file__`` while it runs.
     """
     try:
         code = compile_xoxo(src, interactive=interactive)
-        exec(code, source_namespace(session.variables))
+        namespace = source_namespace(session.variables)
+        if path is None:
+            exec(code, namespace)
+        else:
+            _exec_file(code, namespace, os.path.abspath(path))
     except Exception as error:  # includes XoxoSyntaxError
         report(
             error,
@@ -52,6 +63,22 @@ def run_source(
             session.last_result = status
         return _status_of(error)
     return session.last_result.returncode
+
+
+def _exec_file(code: CodeType, namespace: dict[str, Any], path: str) -> None:
+    """``exec`` with ``__file__`` set to ``path``, then what it was before (decision
+    214). The item itself: a ``Sourced`` answers `in` and `[]` for the session too."""
+    # Not a `@contextmanager`: its frames would show in the user's tracebacks.
+    was_set = dict.__contains__(namespace, "__file__")
+    previous = dict.get(namespace, "__file__")
+    namespace["__file__"] = path
+    try:
+        exec(code, namespace)
+    finally:
+        if was_set:
+            namespace["__file__"] = previous
+        else:
+            dict.pop(namespace, "__file__", None)
 
 
 def _status_of(error: Exception) -> int:
@@ -108,7 +135,7 @@ def run_file(session: Session, path: str, argv: list[str]) -> int:
     if src is None:
         return 2
     sys.argv = [path, *argv]
-    return run_source(session, src, interactive=False)
+    return run_source(session, src, interactive=False, path=path)
 
 
 def run_stdin(session: Session) -> int:
