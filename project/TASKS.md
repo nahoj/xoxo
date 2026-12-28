@@ -81,7 +81,7 @@ Every example is run before it is written, and its output is pasted, not imagine
 - **Done**: the tests of T77.1 cover it; the page regenerated.
 - **Files**: `src/xoxo/runtime/at_session.py`, `tools/gen_api.py`, `docs/python_api.g.md`, `docs/language/reference.md`, `docs/language/tour.md`. One short session.
 
-### [ ] T77.3 `docs/language/coming_from_xonsh.md`
+### [x] T77.3 `docs/language/coming_from_xonsh.md`
 
 - **Concern**: a Xonsh user has only a table of about 130 differences to start from.
 - **Do**: the page, about a screen and a half, title "Coming from Xonsh", in this order:

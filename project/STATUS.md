@@ -1,6 +1,6 @@
 # Ongoing stuff  (<= 15 lines; rewritten, not appended; older content is in git; what goes here: AGENTS.md)
 
-- M77: T77.3 (coming from Xonsh) is next. Nothing in it waits for the PO. TASKS.md's later notes are still under "To plan".
+- M77: T77.4 (the demo gif) is next. Nothing in it waits for the PO. TASKS.md's later notes are still under "To plan".
 - **Choices** (M77's design): the API page comes from the docstrings by a script of ours, not pdoc or Sphinx, and starts with `Result`, `Job`, `CommandError` and `@.`; "Coming from Xonsh" is a page of its own, and the differences page is retitled "Differences from Xonsh".
 - **Question** (blocks nothing): should `from xoxo import …` give `ExpansionError` too? Options in `backlog/agent-proposed.md`, "Errors importable from `xoxo`".
 - **Question** (M76, blocks nothing): does a lambda that is a stage end at the next value pipe (what is built), or take the rest of the chain, as in Coconut? Decision 39 has the options.

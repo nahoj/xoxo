@@ -105,16 +105,19 @@ gi                        # grey after the cursor: `t status -sb`; Right takes i
 
 ### atuin
 
-xoxo has no atuin code. It fires Xonsh's `on_precommand`, `on_postcommand` and `on_ptk_create` events (see Hooks), which is all atuin's own Xonsh script needs. Put these lines in the rc file:
+xoxo has no atuin code. It fires Xonsh's `on_precommand`, `on_postcommand` and `on_ptk_create` events (see Hooks), which is all atuin's own Xonsh script needs. The [default rc file](../src/xoxo/data/rc.xo) has these lines already; put them in yours if it is older or your own:
 
 ```xoxo
 import shutil
-from xonsh.built_ins import XSH
 if shutil.which("atuin"):
-    XSH.builtins.execx($(atuin init Xonsh --disable-up-arrow))
+    atuin_init = p"~/.config/xoxo/atuin-init.xsh"
+    if not atuin_init.is_file():
+        atuin_init.parent.mkdir(parents=True, exist_ok=True)
+        $ atuin init xonsh --disable-up-arrow >$atuin_init
+    $ source-xonsh $atuin_init
 ```
 
-Every input then goes to atuin with its status and duration, and ^R is atuin's search. `--disable-up-arrow` keeps Up as xoxo's prefix walk; without it atuin takes Up. Startup costs what these lines and atuin's script run: `atuin init`, `atuin uuid` and a background `prepare-search-index`, about 90 ms in all (M18 review). Other tools' Xonsh scripts that use only these three events may work the same way.
+Every input then goes to atuin with its status and duration, and ^R is atuin's search. `--disable-up-arrow` keeps Up as xoxo's prefix walk; without it atuin takes Up. `atuin init` runs only the first time: delete `atuin-init.xsh` after upgrading atuin. Other tools' Xonsh scripts that use only these three events may work the same way.
 
 ### mise
 

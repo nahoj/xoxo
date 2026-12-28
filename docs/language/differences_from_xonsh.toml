@@ -4,7 +4,7 @@
 # checks they are current).
 
 [meta]
-title = "xoxo for Xonsh users"
+title = "Differences from Xonsh"
 intro = "What changes, for someone who knows Xonsh, in what they type and what they get back. xoxo runs on the Xonsh runtime (processes, environment, aliases, builtins, job control), so much of what happens after parsing is the same; the syntax in front of it is not. Xonsh behaviour was checked on Xonsh 0.25 with `xonsh --no-rc`."
 
 [[domain]]

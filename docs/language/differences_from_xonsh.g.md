@@ -1,4 +1,6 @@
-# xoxo for Xonsh users
+# Differences from Xonsh
+
+New to xoxo? Start with [Coming from Xonsh](coming_from_xonsh.md).
 
 *Generated from `docs/language/differences_from_xonsh.toml` by `tools/gen_docs.py`; do not edit. Edit the TOML, then run `uv run python tools/gen_docs.py`.* The same rows can be sorted by reason and filtered in [differences_from_xonsh.g.html](differences_from_xonsh.g.html).
 

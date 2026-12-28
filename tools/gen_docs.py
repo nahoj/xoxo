@@ -23,6 +23,9 @@ OUTPUTS = (
     "docs/language/differences_from_xonsh.g.html",
 )
 COMMAND = "uv run python tools/gen_docs.py"
+# The hand-written page for a newcomer, beside the outputs: both link to it.
+INTRO = "coming_from_xonsh"
+INTRO_TITLE = "Coming from Xonsh"
 
 # id -> (what it means). The order is the legend's order.
 REASONS: dict[str, str] = {
@@ -160,6 +163,8 @@ def render_md(data: dict[str, Any]) -> str:
     out = [
         f"# {meta['title']}",
         "",
+        f"New to xoxo? Start with [{INTRO_TITLE}]({INTRO}.md).",
+        "",
         f"*Generated from `docs/language/differences_from_xonsh.toml` by `tools/gen_docs.py`; do not edit. "
         f"Edit the TOML, then run `{COMMAND}`.* "
         "The same rows can be sorted by reason and filtered in "
@@ -261,6 +266,7 @@ article .topic { font-weight: 600; }
 <body>
 <main>
 <h1 id="title"></h1>
+<p>New to xoxo? Start with <a href="__INTRO__.html">__INTRO_TITLE__</a>.</p>
 <p id="intro" class="muted"></p>
 <p class="muted">Generated from <code>docs/language/differences_from_xonsh.toml</code> by <code>tools/gen_docs.py</code>; do not edit.</p>
 <div class="controls">
@@ -379,7 +385,8 @@ def render_html(data: dict[str, Any]) -> str:
     }
     # `<` as an escape keeps the JSON from closing its own <script> element.
     text = json.dumps(payload, ensure_ascii=False, indent=None).replace("<", "\\u003c")
-    return _PAGE.replace("__TITLE__", _html_text(data["meta"]["title"])).replace(
+    page = _PAGE.replace("__INTRO__", INTRO).replace("__INTRO_TITLE__", INTRO_TITLE)
+    return page.replace("__TITLE__", _html_text(data["meta"]["title"])).replace(
         "__DATA__", text
     )
 

@@ -1,7 +1,7 @@
 """atuin's own ``atuin init xonsh`` script in the REPL, with a fake ``atuin``.
 
-The script (``tests/data/atuin_init_xonsh.xsh``, atuin 18.24.8) is run as the rc lines
-of ``docs/interactive.md`` do: ``XSH.builtins.execx``. It needs the REPL to fire
+The script (``tests/data/atuin_init_xonsh.xsh``, atuin 18.24.8) is run with
+``XSH.builtins.execx``. It needs the REPL to fire
 xonsh's ``on_precommand``, ``on_postcommand`` and ``on_ptk_create``."""
 
 import re

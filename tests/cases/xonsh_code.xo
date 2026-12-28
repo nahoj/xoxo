@@ -1,0 +1,35 @@
+# Running Xonsh code, as the survival kit of `docs/language/coming_from_xonsh.md` says.
+
+# `source-xonsh` brings what the file defines
+printf 'def greet(): return "hi"\n$KIT = "kit"\naliases["k"] = "echo k"\n' > file.xsh
+source-xonsh file.xsh
+print(greet(), $KIT)
+k
+#> hi kit
+#> k
+
+# `source` takes the language from the extension
+printf 'def greet(): return "hi"\n' > file.xsh
+source file.xsh
+print(greet())
+#> hi
+
+print(@.imp.xonsh.built_ins.XSH.builtins.evalx("$HOME") == $HOME)
+#> True
+
+from xonsh.built_ins import XSH
+XSH.builtins.execx("aliases['ll'] = 'ls -la'")
+alias ll
+#> alias ll='ls -la'
+
+# a name that `execx` assigns is lost at its end
+from xonsh.built_ins import XSH
+XSH.builtins.execx("a = 1")
+try: print(a)
+except NameError: print("lost")
+#> lost
+
+from xonsh.built_ins import XSH
+XSH.builtins.execx("a = 1", glbs=globals())
+print(a)
+#> 1
