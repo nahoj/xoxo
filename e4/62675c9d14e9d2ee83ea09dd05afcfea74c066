@@ -1,0 +1,27 @@
+project/STATUS.md
+  s_45a5ed25bd3857::t_49527131abdb3f 3,8
+project/TASKS.md
+  s_45a5ed25bd3857::t_6e07dbcbc7b439 116
+project/backlog/agent-proposed.md
+  s_45a5ed25bd3857::t_37971840816682 17
+project/skills/xoxo-testing/SKILL.md
+  s_45a5ed25bd3857::t_c01546be9738a8 15
+src/xoxo/runtime/xonsh_jobtable.py
+  s_45a5ed25bd3857::t_92ffd91ea76c13 390-394,396,399-401,403-404,417-420,424,447,450-453
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e462675c9d14e9d2ee83ea09dd05afcfea74c066",
+  "prompts": {},
+  "sessions": {
+    "s_45a5ed25bd3857": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a3f49966-4c17-42a0-bf38-40eb1f688f22",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
