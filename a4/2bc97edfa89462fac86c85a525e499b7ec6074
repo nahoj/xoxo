@@ -1,0 +1,65 @@
+docs/language/differences_from_xonsh.g.html
+  s_2e99cdc2bdd545::t_a98e98b8b055d2 73
+docs/language/differences_from_xonsh.g.md
+  s_2e99cdc2bdd545::t_2b5edf32cb0786 175
+docs/language/differences_from_xonsh.toml
+  s_2e99cdc2bdd545::t_1490989e83fb92 924,927
+docs/language/reference.md
+  s_2e99cdc2bdd545::t_c3983fb43b8eb1 237,249,710,718,721-745,750
+project/STATUS.md
+  s_2e99cdc2bdd545::t_74d23615f88735 3
+project/TASKS.md
+  s_2e99cdc2bdd545::t_c0b6db90a29020 87
+project/decisions.md
+  s_2e99cdc2bdd545::t_9f48eb19b2a975 69,71-73,167
+src/xoxo/compiler/prewrite.py
+  s_2e99cdc2bdd545::t_582ca1d0eebc0a 18-19,55-56,67-68,151-160,374-380
+src/xoxo/compiler/vpipes.py
+  s_2e99cdc2bdd545::t_b795b72af56de5 12-14
+src/xoxo/syntax/arrows.py
+  s_2e99cdc2bdd545::t_7d1ff93f409f24 9,36,56,63-65,94,98-101,122-138
+src/xoxo/syntax/nodes.py
+  s_2e99cdc2bdd545::t_3b534d37c0b7af 34,102-132,460-465
+src/xoxo/syntax/parser.py
+  s_2e99cdc2bdd545::t_0357ffd343e95d 4-5,15,38-39,45,67-68,161,225-227,295,297,306,370-371,394,400-420,1410-1432,1483-1487
+src/xoxo/syntax/sexpr.py
+  s_2e99cdc2bdd545::t_33bcdb684125b2 22-29
+tests/cases/chains.xo
+  s_2e99cdc2bdd545::t_1f6ca5d5380cdc 235-322
+tests/compiler/test_nested.py
+  s_2e99cdc2bdd545::t_5ac8b93eb7dd99 29,80-81
+tests/compiler/test_positions.py
+  s_2e99cdc2bdd545::t_27a23808547087 88-106
+tests/compiler/test_prewrite.py
+  s_2e99cdc2bdd545::t_82fc34877efcf1 66-80,93-94
+tests/compiler/test_vpipes.py
+  s_2e99cdc2bdd545::t_9a30039f469105 24-31,88-90,133-135
+tests/lsp/test_diagnostics.py
+  s_2e99cdc2bdd545::t_eea8359922f885 261-266
+tests/lsp/test_python.py
+  s_2e99cdc2bdd545::t_f0391dd7cf1915 56-57
+tests/lsp/test_symbols.py
+  s_2e99cdc2bdd545::t_49fda0ce7f49bf 34
+tests/programs.py
+  s_2e99cdc2bdd545::t_312432e3c36328 61-63
+tests/syntax/test_arrows.py
+  s_2e99cdc2bdd545::t_f8a76f2027b66f 13,123-125
+tests/syntax/test_parser.py
+  s_2e99cdc2bdd545::t_0f33a7ae933abc 569-576
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a42bc97edfa89462fac86c85a525e499b7ec6074",
+  "prompts": {},
+  "sessions": {
+    "s_2e99cdc2bdd545": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "195d9052-4b99-416d-9c06-f1830f25bbd1",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
