@@ -62,6 +62,9 @@ _STATEMENT_GAPS = frozenset(
     {Tok.INDENT, Tok.OPEN_P, Tok.EXPORT, Tok.NEWLINE, Tok.SEMI, Tok.COMMENT}
 )
 _CONSTANTS = frozenset({"None", "True", "False"})
+_BINARY_OPERATORS = frozenset(
+    {"+", "-", "*", "/", "//", "%", "**", "@", "<<", ">>", "&", "|", "^"}
+)
 # Tokens that end a primary, so that a `(`, `[` or `.` after them is a trailer.
 _ATOM_TOKENS = frozenset({Tok.PY_STR, Tok.VAR, Tok.STATUS, Tok.SESSION})
 # What cannot be inside a primary that is shadowed.
@@ -244,6 +247,18 @@ class _Walk:
                 return None
             return i
         return None
+
+
+def follows_binary_operator(text: str, tokens: list[Token], i: int) -> bool:
+    """Whether what starts at ``tokens[i]`` is the right side of a binary operator. A
+    sign or a star (`-x`, `*xs`, `**d`) has no primary before it."""
+    walk = _Walk(text, tokens)
+    return (
+        i >= 2
+        and tokens[i - 1].kind is Tok.PY
+        and walk.text_of(i - 1) in _BINARY_OPERATORS
+        and walk._ends_primary(i - 2)
+    )
 
 
 class _Render:

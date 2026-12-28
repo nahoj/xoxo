@@ -100,6 +100,14 @@ ROWS: list[tuple[str, dict[str, Any], dict[str, Any], set[str]]] = [
     ("@ x |> f(y).bi", {"f": len, "y": "s"}, {}, set()),  # a stage's base: no crash
     # the input of a value-pipe stage after Python stages (T8.6)
     ("if xs |> len |> .bit", {"xs": ["a"]}, {}, {"bit_length", "bit_count"}),
+    # the value of an operation (T82); a sign or a star is no binary operator
+    ("@ a + b |> .bit", {"a": 1, "b": 2}, {}, {"bit_length", "bit_count"}),
+    ("@ a + p.name |> .up", {"a": "x", "p": Path("y")}, {}, {"upper"}),
+    ("f(*xs |> .app", {"xs": []}, {}, {"append"}),
+    ("f(1, *xs |> .app", {"xs": []}, {}, {"append"}),
+    ("@ {**d |> .ke", {"d": {}}, {}, {"keys"}),
+    ("@ -x |> .bit", {"x": 1}, {}, {"bit_length", "bit_count"}),
+    ("@ a == x |> .bit", {"a": "x", "x": 1}, {}, {"bit_length", "bit_count"}),
     ("@ s |> str.upper |> .sp", {"s": "x"}, {}, {"split", "splitlines"}),
     ("@ x |$ wc |> .st", {"x": "a"}, {}, {"startswith", "strip"}),
     ("@ $(ls) |> .split() |> x => x[0].up", {}, {}, {"upper"}),
@@ -133,6 +141,11 @@ def test_shapes(
     done = complete(marked + CURSOR, namespace=namespace, **sources)
     assert expected <= names(done)
     assert not any(m.startswith("completion failed") for m in done.markers)
+
+
+def test_the_last_operand_of_an_operation_is_not_the_value_of_the_pipe() -> None:
+    done = complete(f"@ a + b |> .{CURSOR}", namespace={"a": 1, "b": "x"})
+    assert "split" not in names(done)
 
 
 def test_only_names_with_the_prefix_are_offered() -> None:

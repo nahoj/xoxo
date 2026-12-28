@@ -108,7 +108,7 @@ Six loose tasks, each one session, in any order. Each was tried in a prototype o
 - **Checks**: seeds 1–6 (Conventions).
 - **Files**: `syntax/parser.py`, cases.
 
-## [ ] T82 Completion after a value pipe whose left side is an operation
+## [x] T82 Completion after a value pipe whose left side is an operation
 
 - **Concern**: `@ a + b |> .⇥` offers the attributes of `b`, though the value is `a + b`.
 - **Do**: in `_Reader._pipe_value` (`completion/analyze_p.py`), when the chain of names before the pipe follows a binary operator, return `_INFERENCE`: the shadow has the whole operand. Binary: the token before the chain is one of `+ - * / // % ** @ << >> & | ^`, and the one before that ends a primary (`_Walk._ends_primary` in `completion/shadow.py`, so the function goes there, next to `_Walk`). A sign or a star (`-x |> .`, `f(*xs |> .`, `{**d |> .`) is no binary operator and stays as it is: the shadow cannot type them.

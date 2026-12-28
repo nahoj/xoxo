@@ -29,6 +29,7 @@ from xoxo.completion.contexts import (
 from xoxo.completion.shadow import (
     NEEDS_INFERENCE,
     binding_stage,
+    follows_binary_operator,
     header_names,
     shadow_of,
     stage_pipe,
@@ -271,6 +272,10 @@ class _Reader:
         start = i - 1 - 2 * (len(base.chain) - 1) if isinstance(base, Attr) else i
         if start >= 1 and self.real[start - 1].kind in _PIPES:
             return _INFERENCE
+        if isinstance(base, Attr) and follows_binary_operator(
+            self.text, self.real, start
+        ):
+            return _INFERENCE  # the value is the operation, not its last operand
         return base
 
     def _in_stage_lambda(self, i: int) -> bool:
