@@ -1004,9 +1004,12 @@ def test_bg_of_a_pipeline_that_ends_in_a_command_does_not_wait_for_it(
 def test_ctrl_z_of_a_thread_job_that_caught_a_ctrl_c_leaves_it_running(
     tmp_path: Path,
 ) -> None:
-    marker = "sleep 7.746"
+    marker = "sleep 3.746"
+    # ^C must not kill the command: it could end, and fail `f`, before the
+    # ``KeyboardInterrupt`` is there
+    command = f"sh -c 'trap \"\" INT; exec {marker}'"
     state_rc = (
-        f"def f():\n    while True:\n        try:\n            $ {marker}\n"
+        f"def f():\n    while True:\n        try:\n            $ {command}\n"
         "        except KeyboardInterrupt:\n            $ echo caught\n"
         "aliases['f'] = f\n"
     )
