@@ -1,0 +1,23 @@
+README.md
+  s_45a5ed25bd3857::t_e8932da7709da9 3,5,7,9,11-13,16-26,28-34,36,38-41,43,45-50,52,54-59,61,63-69,71
+project/STATUS.md
+  s_45a5ed25bd3857::t_084f055db7883c 3-4
+project/TASKS.md
+  s_45a5ed25bd3857::t_374871b92519e2 126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8b416c81b244034654af91377f1243ef43887401",
+  "prompts": {},
+  "sessions": {
+    "s_45a5ed25bd3857": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a3f49966-4c17-42a0-bf38-40eb1f688f22",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
