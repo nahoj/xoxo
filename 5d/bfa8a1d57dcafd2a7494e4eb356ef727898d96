@@ -1,0 +1,33 @@
+docs/index.md
+  s_45a5ed25bd3857::t_d41ec3bf4661e1 11
+docs/language/reference.md
+  s_45a5ed25bd3857::t_1fb7c7706b52bb 391,403,438
+docs/language/tour.md
+  s_45a5ed25bd3857::t_2e1f946cb5d8a6 312,322,328
+docs/python_api.g.md
+  s_45a5ed25bd3857::t_732bf245796bee 1-112
+project/TASKS.md
+  s_45a5ed25bd3857::t_a1f784bc7ed79d 51
+src/xoxo/runtime/types.py
+  s_45a5ed25bd3857::t_c6a5c47df3c049 65-66,69-75,78-81,84-87,89,153-155,196-208,229,235-237,258-264,282,300-310
+tests/test_docs.py
+  s_45a5ed25bd3857::t_5294d3f0ee8aaa 1,8,27,34,119-181
+tools/gen_api.py
+  s_45a5ed25bd3857::t_f14f3bfbea9ebc 1-246
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5dbfa8a1d57dcafd2a7494e4eb356ef727898d96",
+  "prompts": {},
+  "sessions": {
+    "s_45a5ed25bd3857": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a3f49966-4c17-42a0-bf38-40eb1f688f22",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
