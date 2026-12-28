@@ -33,7 +33,7 @@ M73, T74, T75, M76, M77 and T78 to T85 are done and reviewed; their tasks: `git 
 
 Names that read their old value: T86, then T87. Two loose tasks, each one session, tried in a prototype on 2026-12-28, whose results the examples show. Decisions 215 and 216 have the options. The question at the end of T86 blocks nothing.
 
-## [ ] T86 In a subshell, a name has its outside value until it is assigned
+## [x] T86 In a subshell, a name has its outside value until it is assigned
 
 - **Concern**: `( P=$P:/x; cmd )`, common shell, raises `UnboundLocalError`: a name that the body assigns is new from the body's start (Python's rule for functions). But a subshell stands for a copy of the shell, not for a function.
 - **What the user gets** (decision 215): each name that a subshell's body binds starts with the value that it has around the subshell, if it has one. Nothing done to it reaches outside, as today.

@@ -265,6 +265,7 @@ root = $(cd @(d) && git rev-parse --show-toplevel)
 (cd src && pwd); pwd      # prints .../src, then the directory we were in
 ( EDITOR = "vim"; git commit )   # git gets vim, the shell keeps its own
 ( x = 2; echo $x )        # prints 2; `x` outside is unchanged
+( PATH=$PATH:/opt/x/bin; make )   # a name starts with its outside value
 ```
 
 `{ … }`, a group, and `${ … }` are the same without the subshell, as in bash: a `cd` inside stays, `exit` leaves the shell. `{` is a word followed by a space; the `}` that matches it closes, so the `;` before it is optional. `${ … }` is a value, like `$(…)`: the word goes on after its `}`.

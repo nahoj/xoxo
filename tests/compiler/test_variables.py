@@ -433,6 +433,22 @@ def test_a_read_of_an_exported_local_from_another_scope(
     assert "O.export('x', lambda: x)" in lowered
 
 
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        (
+            '@ print([$(f=$f.bak; echo $f) for f in "ab"])',
+            "O.inherit(__xoxo_outer__, f=lambda: f)",
+        ),
+        ("( x = 2 )", "O.inherit(x=lambda: x)"),
+        ("( P=${P:-d} )", "('var_default', 'P', O.maybe(lambda: P), 'd')"),
+    ],
+)
+def test_the_outside_values_of_a_subshells_names(source: str, expected: str) -> None:
+    lowered = dump(SourceFile("<t>", source), "python").replace("__xoxo__", "O")
+    assert expected in lowered
+
+
 def test_a_read_of_a_bodys_local_from_another_scope() -> None:
     """A subshell has its own copy of it, which a sourced file may assign."""
     source = "( y = 1; ( print(y) ); print(y) )"

@@ -482,14 +482,16 @@ A subshell (`( … )`, `$(…)`, `<(…)`, a stage of a pipeline or a [job](#bac
 - `alias` and `unalias` act on the subshell's own table.
 - A file that it runs with `source` acts as if written in the body: the rest of the body sees what the file binds, defines, exports or aliases, and nothing of it is left at the end. As for any `source`, a local of a function around is not the file's to read or assign.
 - A process variable (`LANG`, `LC_…`, `TZ`) reaches the subshell's commands only, not the process: the locale and time zone of xoxo do not change.
-- A name that the body assigns and that is a variable when the subshell starts (in the environment, or exported) is that variable: in `( EDITOR = "vim"; git commit )`, git gets `vim`. Before the assignment, commands get the inherited value.
+- A name that the body binds (`x = …`, `x=word`, `+=`, `for`, `del`, etc.) starts with the value that `$x` has around the subshell, if it has one: a local around, a caller's export, a global or the environment, not a builtin. So `( PATH=$PATH:/x; … )` and `( n = n + 1 )` work, and nothing done to the name reaches outside. The value is the object itself, as in Python (`xs.append(…)` is seen outside), except for an exported variable, which is a copy.
+- With no value around, the name has none until the body assigns it: reading it raises `UnboundLocalError`, and `${x:-default}` gives the default.
+- A name that the body binds and that is a variable when the subshell starts (in the environment, or exported) is that variable: in `( EDITOR = "vim"; git commit )`, git gets `vim`. Before the assignment, commands get the inherited value.
 - `del $x` is bash's `unset`, for the rest of the subshell: a variable is unset there and unchanged outside. Of a caller's export, what is under it shows, as anywhere.
 
 #### What Python binds in a body
 
 A body that has a Python statement, or a `:=`, is one piece of Python code. What it binds depends on the form:
 
-- **In a subshell**: `( … )`, `$(…)`, `<(…)`, and any group that is a stage of a pipeline or a job. The body is a nested function, so what it assigns is its own. It reads outer names as a function does; `nonlocal` and `global` reach outside. After `x = 1`, `( x = x + 1 )` raises `UnboundLocalError`.
+- **In a subshell**: `( … )`, `$(…)`, `<(…)`, and any group that is a stage of a pipeline or a job. The body is a nested function, so what it assigns is its own. It reads outer names as a function does; `nonlocal` and `global` reach outside. A name that it binds starts with its outside value ([below](#a-subshells-variables)).
 - **In the current scope**: `{ … }`, `${ … }`, `![…]`, `$[…]`. The names they assign belong to the scope around. A `{ … }` that is a whole statement (no `!`, `|`, `&&`, `||` or `|>` around it) is part of the code around it, so `return`, `yield` and `break` work in it. Elsewhere the body is a nested function that declares what it assigns `nonlocal` or `global`: it cannot assign a name bound by a comprehension or lambda around the form, nor, for now, assign in a class body.
 
 ```xoxo
@@ -762,7 +764,7 @@ ls *.@(py|md)             # error: write `*.{py,md}`
 4. builtins, for a bare name only: an unset `$dir` is not the function;
 5. the environment: `print(HOME)` reads the variable.
 
-- A local read before it is assigned raises `UnboundLocalError`, for `$x` too.
+- In a function, a local read before it is assigned raises `UnboundLocalError`, for `$x` too. A [subshell's names](#a-subshells-variables) start with their outside value.
 - The environment is not in `globals()`: `dir()` and completion stay Python's.
 - So, as in bash, a name that you forgot to define may be read from the environment.
 - A builtin added after start-up is seen; one replaced (`builtins.open = …`) is not.
@@ -831,7 +833,7 @@ def f():
 - `export X = v` is `$X = v`, and `local -x X = v` assigns the local `X` and exports it ([Exported locals](#exported-locals)).
 - `export X=word` and `local -x X=word`: `word` is read and expanded as in [`NAME=word` alone](#nameword-alone); the value is a `str`.
 - `export X` exports what `X` names: a local (of this function or of one around it); a global, which commands receive from then on; or a name that only the environment has, which needs nothing. No such name is a `NameError`, a local that has no value yet included.
-- `local -x X` makes `X` a local of the function (or of the subshell's body) and exports it, assigned or not: commands see each value that it is given later; until then they have no `X`.
+- `local -x X` makes `X` a local of the function (or of the subshell's body) and exports it, assigned or not: commands see each value that it is given later; until then they have no `X`. In a subshell's body, `X` starts with its [outside value](#a-subshells-variables), if it has one, which is exported at once.
 - `local -x` at the top level, in a class body or for a name declared `global` or `nonlocal` is a compile error.
 - Each can be a whole statement. `export` in its `X` and `X=word` forms can also be an operand of `&&` and `||`, as in `[[ -n $x ]] || export X=1`: it does what the statement does, and is true. `export X = v` and `local -x` cannot.
 - With `export` or `local -x`, `|`, `&`, `!` and redirections are not implemented. After `|`, and as `$ export`, `export` is a command name. In an alias they are refused.

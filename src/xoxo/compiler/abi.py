@@ -6,6 +6,8 @@ The compiler does not import the runtime. ``tests/compiler/test_abi.py`` checks 
 
 OPS = "__xoxo__"  # the ``Ops`` instance, bound in every execution namespace
 SESSION = "__xoxo_at__"  # the object `@.` stands for, bound next to it
+# The parameter of a subshell's body that gives the locals around of what it binds.
+OUTER = "__xoxo_outer__"
 
 CMD = "cmd"
 TEST = "test"  # `[[ … ]]`: the command that runs it in bash
@@ -40,7 +42,8 @@ EXPORT_NAME = "export_name"  # `export NAME` where no local is `NAME`
 HIDES = "hides"  # whether a read of a global is `READ`'s
 READ = "read"  # a global as an export has it
 # In a subshell's body (``subshells``):
-INHERIT = "inherit"  # at its start: its locals that may be inherited variables
+INHERIT = "inherit"  # at its start: its locals get their outside values
+MAYBE = "maybe"  # one of them in `${NAME:-d}`, which may have none
 OWN = "own"  # a local of a function around: in a subshell, the layers first
 OWN_ENV = "own_env"  # the same, read as `$NAME`
 OWN_PART = "own_part"  # the same, in a word
@@ -94,6 +97,7 @@ METHODS = (
     HIDES,
     READ,
     INHERIT,
+    MAYBE,
     OWN,
     OWN_ENV,
     OWN_PART,

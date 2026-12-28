@@ -111,9 +111,6 @@ bash quietly does something when a line is probably wrong; xoxo stops with an er
 - in a function, `$y` before `local y=…` reads the outer `y`
   - xoxo: `UnboundLocalError`, as in Python
 
-- `x=1; (x=$x+1)` reads the outer `x`
-  - xoxo: `UnboundLocalError`: a name that a subshell assigns is its own from its start. `$x = …` changes the inherited one; `PATH`, `HOME`, `LANG`, etc. work as in bash
-
 - `echo *.nomatch` passes the pattern
   - zsh: "no matches found", status 1, as xoxo
   - xoxo: an error (`config.failglob = False` for bash's behaviour); in a word with braces, `*.{py,md}` drops the `*.md` that matches nothing and fails only when no glob matches

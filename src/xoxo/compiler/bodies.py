@@ -11,7 +11,10 @@ carries ``xoxo_value``. ``lift_bodies`` then does three things:
 - any other body becomes a ``def __xoxo_b{n}__`` before the statement that holds the
   form, and the lambda becomes its name. Names that the comprehensions and lambdas in
   between bind are not visible from there: those that the body reads are its
-  parameters, and the lambda stays, ``lambda: __xoxo_b0__(i)``;
+  parameters, and the lambda stays, ``lambda: __xoxo_b0__(i)``. A subshell's body
+  also starts with the outside value of what it binds (``subshells``): where that is
+  a local around, which the body's own name hides, the lambda passes a table of
+  lambdas, ``lambda: __xoxo_b0__({'f': lambda: f})``, as the last argument;
 - a "block" body declares `global` or `nonlocal` what it assigns.
 
 For example `x = $(y = 1; echo @(y))`:
@@ -32,6 +35,7 @@ from xoxo.compiler import abi
 from xoxo.compiler.checks import span_of
 from xoxo.compiler.lower_u import call
 from xoxo.compiler.scopes import Scope, Scopes, analyse
+from xoxo.compiler.subshells import body_locals
 from xoxo.compiler.variables import env_name
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.source import SourceFile
@@ -257,7 +261,6 @@ def _resolve(tree: ast.Module, functions: list[_Function], src: SourceFile) -> N
     """Give each function its parameters, and a "block" one the declarations of what
     it assigns. ``functions`` are outer ones first."""
     scopes = analyse(tree)
-    opened = {id(scope.node): scope for scope in scopes.scopes}
     generated = {id(f.node): f for f in functions}
     for function in functions:
         scope = scopes.scope_of(function.thunk)
@@ -268,6 +271,11 @@ def _resolve(tree: ast.Module, functions: list[_Function], src: SourceFile) -> N
         around = generated.get(id(function.holder))
         if around is not None and not around.subshell:  # its names are those around
             function.between |= around.between
+    tables = _outer_tables(functions, scopes, generated)
+    if tables:  # they read names, which may have to be parameters
+        scopes = analyse(tree)
+    opened = {id(scope.node): scope for scope in scopes.scopes}
+    for function in functions:
         if function.between:
             reads = _reads_from_outside(function.node, scopes, opened)
             function.parameters = sorted(function.between & reads)
@@ -312,14 +320,66 @@ def _resolve(tree: ast.Module, functions: list[_Function], src: SourceFile) -> N
     for holder, names in bindings.values():
         _bind(holder, sorted(names))
     for function in functions:
-        if function.parameters:
-            function.node.args = _arguments(function.parameters)
+        table = tables.get(function)
+        if not function.parameters and table is None:
+            continue
+        reference = function.thunk.body
+        assert isinstance(reference, ast.Call)
+        reference.args = [
+            ast.copy_location(ast.Name(n, ast.Load()), reference)
+            for n in function.parameters
+        ]
+        parameters = list(function.parameters)
+        if table is not None:
+            reference.args.append(table)
+            parameters.append(abi.OUTER)
+        function.node.args = _arguments(parameters)
+
+
+def _outer_tables(
+    functions: list[_Function], scopes: Scopes, generated: dict[int, _Function]
+) -> dict[_Function, ast.Dict]:
+    """For each subshell's function that binds names which are no global where it is
+    called, ``{'NAME': lambda: NAME, …}``."""
+    opened = {id(scope.node): scope for scope in scopes.scopes}
+    found: dict[_Function, ast.Dict] = {}
+    for function in functions:
+        if not function.subshell:
+            continue
+        called_in = scopes.scope_of(function.thunk)
+        # what a comprehension or lambda binds around it or a function that holds it
+        between = set(function.between)
+        scope: Scope | None = called_in
+        while scope is not None:
+            if (holder := generated.get(id(scope.node))) is not None:
+                between |= holder.between
+            scope = scope.parent
+        names = sorted(
+            name
+            for name in body_locals(opened[id(function.node)])
+            if name in between or scopes.binder(called_in, name).kind != "module"
+        )
+        if names:
+            found[function] = _table(names, function.thunk)
+            # already where the thunk is, for the next `analyse`
             reference = function.thunk.body
             assert isinstance(reference, ast.Call)
-            reference.args = [
-                ast.copy_location(ast.Name(n, ast.Load()), reference)
-                for n in function.parameters
-            ]
+            reference.args = [found[function]]
+    return found
+
+
+def _table(names: list[str], at: ast.expr) -> ast.Dict:
+    keys: list[ast.expr | None] = []
+    values: list[ast.expr] = []
+    for name in names:
+        value = ast.Lambda(_arguments([]), ast.Name(name, ast.Load()))
+        value.xoxo_local_value = True  # type: ignore[attr-defined]  # `subshells`
+        keys.append(ast.Constant(name))
+        values.append(value)
+    table = ast.Dict(keys, values)
+    for part in ast.walk(table):
+        ast.copy_location(part, at)
+    return table
 
 
 def _error(

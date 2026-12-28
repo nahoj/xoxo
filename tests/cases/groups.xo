@@ -56,6 +56,22 @@ def __xoxo_b0__(i):
     return O.run([O.cmd(['true'])])
 v = [O.result(lambda: __xoxo_b0__(i)) for i in z]
 
+# a name that a subshell's body binds starts with its outside value, which a
+# comprehension's table gives where the body's own name hides it (`Ops.inherit` is
+# added later: tests/compiler/test_variables.py)
+
+@ print([$(f=$f.bak; echo $f) for f in "ab"])
+( x = 2 )
+#=
+def __xoxo_b0__(__xoxo_outer__):
+    f = O.one_word('f', O.word(('env', 'f'), ('bare', '.bak'), glob=False))
+    return O.run([O.cmd(['echo', O.word(('env', 'f'))])])
+O.display(print([O.capture(lambda: __xoxo_b0__({'f': lambda: f})) for f in 'ab']))
+def __xoxo_b1__():
+    x = 2
+    return O.reset()
+O.check(O.subshell(__xoxo_b1__))
+
 # run rows
 
 ( x = 2; echo @(x) )
@@ -70,8 +86,10 @@ x = 1
 #> 1
 
 x = 1
-( x = x + 1 )
-#? 1
+( x = x + 1; echo $x )
+@ print(x)
+#> 2
+#> 1
 
 { x = 2; echo a }
 @ print(x)
@@ -456,6 +474,95 @@ printenv x
 #> nano
 #> 2
 #> 1
+
+# …and so is any name that the body binds: it starts with its outside value
+$P = "out"
+( P=$P:/x; printenv P )
+n = 1
+( n = n + 1; echo $n ); echo $n
+( n += 1; echo $n )
+( echo $P; P=2; echo $P )
+( [[ -n $P ]] && P=$P:2; echo $P )
+( Z=${Z:-d}:1; echo $Z )
+( del P; echo ${P:-gone} )
+( P=$P:s; echo $P ) | cat
+( P=$P:j; echo $P ) &
+sleep 0.5
+( $P = "in"; P=$P:after; echo $P )
+printenv P
+#> out:/x
+#> 2
+#> 1
+#> 2
+#> out
+#> 2
+#> out:2
+#> d:1
+#> gone
+#> out:s
+#> out:j
+#> in:after
+#> out
+
+@ print([$(f=$f.bak; echo $f) for f in "ab"])
+@ print([$( ( P=$P.bak; echo $P ); Q=1; echo $P$Q ) for P in "ab"])
+#> ['a.bak', 'b.bak']
+#> ['a.bak\na1', 'b.bak\nb1']
+
+# a parameter and a local of a function around; nested subshells
+def f(a):
+    b = "loc"
+    $ ( a=$a:x; b=$b:y; echo $a $b; ( a=$a:z; b=$b:w; echo $a $b ); echo $a $b )
+    $ echo $a $b
+f("arg")
+#> arg:x loc:y
+#> arg:x:z loc:y:w
+#> arg:x loc:y
+#> arg loc
+
+x = "gx"
+( for x in []: pass
+  echo @(x) )
+def g():
+    global x
+    $ ( x=$x:g; echo $x )
+g()
+class C:
+    x = 5
+    $ ( x=$x:c; echo $x )
+#> gx
+#> gx:g
+#> gx:c
+
+# after a `source` that sets it
+P = "global"
+echo 'P = "src"' > s.xo
+( source s.xo; P=$P:after; echo $P )
+#> src:after
+
+# an exported list is the subshell's copy; any other object is the one around
+XPATH = ["a"]
+export XPATH
+( XPATH.append("b"); XPATH = XPATH + ["c"]; echo @(XPATH) )
+echo @(XPATH)
+xs = [1]
+( xs.append(2); xs = xs + [3]; echo @(xs) )
+echo @(xs)
+#> a b c
+#> a
+#> 1 2 3
+#> 1 2
+
+def f():
+    local -x E = "exp"
+    $ ( local -x E; printenv E; E=$E:2; printenv E )
+f()
+#> exp
+#> exp:2
+
+# set nowhere: Python's error
+( print(nowhere); nowhere = 1 )
+#? 1
 
 # a callee reaches the subshell's variable, before and after the body assigns it
 $EDITOR = "nano"

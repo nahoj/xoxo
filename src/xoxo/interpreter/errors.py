@@ -79,8 +79,8 @@ def report(
     print("".join(formatted.format()), end="", file=sys.stderr)
     if isinstance(exc, UnboundLocalError) and (name := _unbound_in_subshell(exc)):
         print(
-            f"hint: `{name}` is assigned in this subshell, so it has no value before; "
-            f"`${name} = …` changes the inherited one",
+            f"hint: `{name}` has no value yet, in this subshell or around it; "
+            f"`${{{name}:-default}}` reads a name that may have none",
             file=sys.stderr,
         )
     if isinstance(exc, NameError) and exc.name:

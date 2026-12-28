@@ -9,6 +9,7 @@ NOT_OPS_NAMES = (
     "ALIAS",
     "ALIAS_ARGS",
     "SESSION",
+    "OUTER",
     "METHODS",
     "ATTRIBUTES",
     "PIPE_SENTINELS",

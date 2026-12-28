@@ -87,14 +87,39 @@ class Ops:
         else:
             self._session.variables.unset(name)
 
-    def inherit(self, /, **names: FunctionType) -> None:
-        """At the start of a subshell's body: its locals, of which those that are
-        variables (``Variables.inherited``) are the subshell's; each value,
-        `lambda: NAME`, gives the cell."""
+    def inherit(
+        self,
+        outer: dict[str, FunctionType] | None = None,
+        /,
+        **names: FunctionType,
+    ) -> None:
+        """At the start of a subshell's body: its locals, each `lambda: NAME` giving
+        the cell. Each gets the value that its name has around the subshell, if any:
+        that of a local around, which ``outer`` gives, else what `$NAME` reads. Those
+        that are variables (``Variables.inherited``) are the subshell's, a copy."""
         for name, local in names.items():
             assert local.__closure__ is not None
+            cell = local.__closure__[0]
             inherited = self._session.variables.inherited(name)
-            variables.inherit(name, local.__closure__[0], inherited)
+            around = None if outer is None else outer.get(name)
+            try:
+                if around is not None and around.__closure__ is not None:
+                    value = self.own(name, around)
+                else:  # a global or the environment: its lambda has no cell
+                    value = self.env[name]
+            except (NameError, KeyError):
+                pass
+            else:
+                cell.cell_contents = variables.copied(value) if inherited else value
+            variables.inherit(name, cell, inherited)
+
+    def maybe(self, local: Callable[[], object]) -> object:
+        """A local of a subshell's body in `${NAME:-d}`; None, which is unset, when
+        it has no value. ``local``, `lambda: NAME`, gives it."""
+        try:
+            return local()
+        except NameError:
+            return None
 
     def exports(self, inside: bool = False) -> AbstractContextManager[object]:
         """Around the body of a function that exports a local: the layer of the call.

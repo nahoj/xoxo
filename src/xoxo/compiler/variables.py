@@ -9,6 +9,8 @@ The lowering marks, with ``xoxo_env``, what stands for a read or a `del` of a
 `$NAME`: a subscript of ``__xoxo__.env``, and the `("env", …)` part of a word. Where
 NAME is a local or a closure, it becomes the Python name itself, so that `$x` and `x`
 are looked up the same way; elsewhere the runtime looks it up (``runtime.variables``).
+A local of a subshell's body has no value when its name has none outside either: its
+`${NAME:-d}` reads it through ``Ops.maybe``.
 Assigning the `$NAME` of a local or a closure exports it (``exports``).
 
 `del x` of a global is followed by ``Ops.unset('x')``: the name is then no variable
@@ -107,9 +109,26 @@ class _Locals(ast.NodeTransformer):
             part, written, *default = node.elts
             assert isinstance(part, ast.Constant) and isinstance(part.value, str)
             kind = ast.copy_location(ast.Constant(_LOCAL_PARTS[part.value]), part)
-            value = ast.copy_location(ast.Name(name, ast.Load()), node)
+            value: ast.expr = ast.copy_location(ast.Name(name, ast.Load()), node)
+            if part.value == "env_default" and self._of_subshell(node, name):
+                value = _maybe(value)
             node.elts = [kind, written, value, *default]
         return node
+
+    def _of_subshell(self, node: ast.AST, name: str) -> bool:
+        """Whether ``name`` is a local of a subshell's body."""
+        binder = self._scopes.binder(self._scopes.scope_of(node), name)
+        return is_subshell(binder) and name not in binder.parameters
+
+
+def _maybe(read: ast.expr) -> ast.expr:
+    """``Ops.maybe(lambda: NAME)``, for ``read``, a read of NAME."""
+    arguments = ast.arguments([], [], None, [], [], None, [])
+    found = call(abi.MAYBE, [ast.Lambda(arguments, read)], [])
+    for part in ast.walk(found):
+        if not hasattr(part, "lineno"):
+            ast.copy_location(part, read)
+    return found
 
 
 def _bindings(node: ast.AST) -> Iterator[tuple[ast.AST, str, str]]:

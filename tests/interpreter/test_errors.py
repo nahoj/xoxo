@@ -231,16 +231,16 @@ def test_a_body_with_python_is_a_lambda_in_the_traceback(
 
 
 UNBOUND_HINT = (
-    "hint: `x` is assigned in this subshell, so it has no value before; "
-    "`$x = …` changes the inherited one"
+    "hint: `x` has no value yet, in this subshell or around it; "
+    "`${x:-default}` reads a name that may have none"
 )
 
 
 @pytest.mark.parametrize(
     ("text", "hinted"),
     [
-        ("x=1\n( x=$x:b; echo $x )", True),
-        ("x=1\necho $( x=${x}b; echo $x )", True),
+        ("( x=$x:b; echo $x )", True),
+        ("echo $( x=${x}b; echo $x )", True),
         ("def f():\n    $ y=$y:b\nf()", False),  # Python's own rule, no subshell
     ],
 )

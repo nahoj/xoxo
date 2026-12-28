@@ -5,10 +5,11 @@ A body that exports, assigns by `$X = …` or deletes by `del $X` a local of a f
 around it reads the layers before that local (``read_layers``): a closure would hide
 what the subshell did. An exported local, and a local of a body, is read through the
 layers, guarded as a global is (``guard``), by all but its own function: a subshell,
-which may run any of them, has its own copy of it. A body's own locals that are
-inherited variables are variables of the subshell, and a file that it sources reads and
-assigns them all, so it starts with ``Ops.inherit`` of all that it binds
-(``inherit_locals``). Standard library only.
+which may run any of them, has its own copy of it. A body's own locals start with the
+value that the name has around the subshell, those that are inherited variables are
+variables of the subshell, and a file that it sources reads and assigns them all, so it
+starts with ``Ops.inherit`` of all that it binds (``inherit_locals``). Standard library
+only.
 """
 
 import ast
@@ -20,7 +21,7 @@ from xoxo.compiler.lower_u import call
 from xoxo.compiler.scopes import Scope, Scopes, analyse
 from xoxo.syntax.shell_names import is_shell_name
 
-__all__ = ["inherit_locals", "is_private", "read_layers"]
+__all__ = ["body_locals", "inherit_locals", "is_private", "read_layers"]
 
 
 def is_private(name: str) -> bool:
@@ -41,14 +42,14 @@ def read_layers(tree: ast.Module, exported: set[tuple[int, str]]) -> None:
         (id(scope.node), name)
         for scope in scopes.scopes
         if is_subshell(scope)
-        for name in _body_locals(scope)
+        for name in body_locals(scope)
     }
     if written or shared:
         _Reads(names, written, shared).visit(tree)
         ast.fix_missing_locations(tree)
 
 
-def _body_locals(scope: Scope) -> set[str]:
+def body_locals(scope: Scope) -> set[str]:
     """The names that the body of a subshell, whose scope is ``scope``, binds."""
     own = scope.bound - scope.declared_global - scope.declared_nonlocal
     return {name for name in own - scope.parameters if not is_private(name)}
@@ -220,7 +221,7 @@ def inherit_locals(tree: ast.Module) -> None:
             continue
         node = scope.node
         assert isinstance(node, ast.FunctionDef)
-        names = sorted(_body_locals(scope))
+        names = sorted(body_locals(scope))
         if not names:
             continue
         arguments = ast.arguments([], [], None, [], [], None, [])
@@ -228,7 +229,10 @@ def inherit_locals(tree: ast.Module) -> None:
             ast.keyword(name, ast.Lambda(arguments, ast.Name(name, ast.Load())))
             for name in names
         ]
-        inherit = ast.Expr(call(abi.INHERIT, [], keywords))
+        outer: list[ast.expr] = []  # the table of the locals around (``bodies``)
+        if any(a.arg == abi.OUTER for a in node.args.args):
+            outer.append(ast.Name(abi.OUTER, ast.Load()))
+        inherit = ast.Expr(call(abi.INHERIT, outer, keywords))
         for part in ast.walk(inherit):
             ast.copy_location(part, node)
         node.body.insert(0, inherit)
