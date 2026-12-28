@@ -323,3 +323,15 @@ The dependency is a tag `xoxo-DATE` of `github.com/nahoj/xonsh`, on the branch `
 A tag, not the branch: the branch is rebased, and a commit that no ref holds can disappear from GitHub, which would break the older versions of xoxo. The tags are never moved or deleted.
 
 Cost: xoxo cannot be published on PyPI, which refuses a direct reference, until a Xonsh release has the fixes.
+
+## 213. A value with no text form is refused where xoxo writes the environment
+
+`$X = [1]`, `TZ = ZoneInfo(…)`, `export x`, `@.env.swap(…)` raise at once. By: the PO's suggestion (2026-12-28). A global that is a variable by its name alone (`EDITOR = [1]` where `EDITOR` was inherited) is still reported when a command starts: Python binds it in a plain dict, and nothing of xoxo runs then.
+
+Options, for that global: a check after each top-level statement (the global is bound already: the next commands fail all the same, unless the old value is put back); commands get the inherited value (silent). For all: `str()`, as Xonsh (`<function f at 0x…>` in a child's environment).
+
+## 214. `__file__` is a global set while the file runs
+
+As Xonsh's `source`: all files share one namespace, so it is set before a file runs and put back after. A function of a sourced file that reads it when called gets its caller's, or a `NameError`.
+
+Options: a constant put in by the compiler (right in functions, as each Python module's own; but `globals()["__file__"]`, `$__file__` and `exec` would not see it).
