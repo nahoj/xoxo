@@ -22,6 +22,7 @@ M73, T74 and T75 are done and reviewed; their tasks: `git show 9693d33:project/T
 - **One commit per task.** Message: `T<id>: <title>`, a blank line, optionally a short body, then `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`. Tick the task's checkbox in this file in the same commit.
 - **When the plan is wrong.** If a task shows that the code, ARCHITECTURE.md, a decision or the task itself is wrong, ambiguous or incomplete, stop and report (what, where, options you see). Do not improvise a design. AGENTS.md says where each kind of fact lives.
 - **Scope.** Do only what the task says. A construct the task does not cover is a diagnostic "not implemented yet", never a different reading (ARCHITECTURE.md, Principles, 5).
+- **No compatibility with earlier versions of xoxo** (PO, 2026-12-28), as a general rule: xoxo is past its MVP but experimental (0.x.y). What changes or goes leaves nothing behind: no alias, fallback, deprecation, hint about the old form, test that it is gone, or "no longer" in the docs.
 - **Clean code.** One concern per module, said in its docstring; respect the import rules in `tests/test_layers.py` (it states and enforces them). When a change does not fit the current structure, restructure instead of piling on. Type every public function.
 - **Python versions.** 3.13 and 3.14 (decision 6). `-m perf` runs on 3.14 only. The last task of a milestone and its review also run the suite on 3.13, in the sandbox: `UV_PROJECT_ENVIRONMENT=.venv-py313 uv run --python 3.13 tools/test.py -n auto` (a venv under `/tmp` is hidden by the sandbox; a bare `pytest` fails at teardown when the PO's own xoxo session writes its history meanwhile).
 - **Parallel tests.** Parametrize ids must not depend on the hash seed (no `repr` of a set: sort it), or xdist's workers collect different tests. A test that fails only under `-n` is fixed; if it cannot be, pin it with `@pytest.mark.xdist_group("name")` and write the reason next to it (the config would need `--dist loadgroup`).
@@ -54,7 +55,7 @@ if $ whoami |> u => u == "root": print("careful")
   - (b) **chosen**: it ends at the next value pipe of its level, so a chain reads left to right: `5 |> x => x > 3 |> print` prints True. Comparisons, `and`, `if … else` are in the lambda, so `|> x => x if x else []` needs no parentheses. The cost: the stage lambda's `x` is not visible in the stages after it, and Coconut code that relies on that must add parentheses.
   - Only a lambda that is itself a stage ends there: in `f = x => x |> g` and `a |> (x => x |> g)` the pipe is in the lambda.
   - A lambda nested in a stage lambda, outside brackets, ends where it does: `a |> x => y => x |> g` pipes into `g` after both (built in T76.1; for the reference in T76.2).
-- **`it` is an ordinary name.** The function side is a callable, or starts with `.name` (kept: it is Coconut's too, and the shortest form). `f(it, 1)` becomes `x => f(x, 1)`. A `NameError` on `it` in a line with a value pipe gets a hint.
+- **`it` goes, with every reference to it in the code, the tests and the docs** (PO), and no hint for it (Conventions, No compatibility). The function side is a callable, or starts with `.name` (kept: it is Coconut's too, and the shortest form). `f(it, 1)` becomes `x => f(x, 1)`.
 - **Not taken**: `->`, Coconut's statement lambdas (`def (x) => …`), `⇒`, a bare `lambda x: …` as a stage (parentheses, as today).
 
 **Question for the PO** (blocks nothing; (b) is built): does a stage lambda end at the next value pipe (b), or take the rest of the chain as in Coconut (a)? Going from (b) to (a) changes one rule of `syntax/arrows.py`, plus the display and checks of a chain that ends in `|$`.
@@ -140,30 +141,30 @@ if $ whoami |> u => u == "root": print("careful")
 - **Done**: the suite, seeds 1–6, `-m perf`; by hand in the REPL (`xoxo-hands-on`): `ls |> x => x.sp`, Tab, and `ls |> => _.sp`, Tab.
 - **Files**: the two above, tests.
 
-### [ ] T76.4 `it` is an ordinary name
+### [ ] T76.4 Remove `it`
 
-- **Concern**: `compiler/vpipes.py`, `compiler/checks.py`, `completion/`.
+- **Concern**: `compiler/vpipes.py`, `compiler/checks.py`, `completion/`. After this task nothing in the code, the tests or the docs refers to the placeholder.
 - **Do**:
   - `_apply`: a `.name` stage as today; anything else is called with the value. Remove `free_it` and the call of `check_function_side`: no stage is turned into a lambda any more, so `await`, `yield` and `:=` in one mean what Python says. `check_function_side` stays for the bodies of forms.
-  - `abi.IT` keeps its use (the value before `.name`) under a name that does not say `it`.
+  - `abi.IT` keeps its use (the value before `.name`), but its name and its value (`__xoxo_it__`) no longer say `it`.
   - Completion: remove the readings of `it` (`_name_chain`, `shadow_of`, `_bound_names`, `drop`). For `|> .a.` the shadow writes `__xoxo_v1__.a.`, with no line `it = …`.
-  - Hint: in `compiler/bash_forms.py`, next to `at_name_hint`, for a `NameError` on `it` in a line that holds `|>` or `<|`: "`it` is no longer the value of a pipe: `|> x => x.upper()`, or `|> => _.upper()`". The function side is evaluated first, so the command on the left has not run: a row says so.
-- **Tests**: the rows with `it` in `test_vpipes.py`, `test_checks.py`, `test_parser.py`, `test_positions.py`, `test_shadow.py`, `contexts.py`, `test_jedi.py`, `test_jedi_perf.py`, `test_scripts.py`, `programs.py`, `chains.xo` become arrow lambdas, or go when T76.2 or T76.3 has the same. New: `it = str.upper`, then `@ "a" |> it` prints `A`; `x |> f(await g())` in an `async def`; `x |> f(y := 2)` binds `y`; the hint, and none for `it` in a line without a pipe.
-- **Docs**: `reference.md`: "The function side" (a callable, or `.name`, with the examples as lambdas; a comparison after a stage is outside it, unless the stage is an arrow lambda), "Operators that chain stages" in the introduction, `if $ whoami |> it == "root":`, the `|$ wc -l` example; `glossary.md` ("Function side"; the entry `it` goes); `architecture.md` (the pipeline drawing); `differences_from_xonsh.toml` (two rows), then `tools/gen_docs.py`. `rg -w it` over `docs/` and `src/`, for the backquoted ones, finds nothing else. Decision 26: only bodies are left in it, and its title loses "a function side". Decision 147 becomes
+  - No hint, and no special case for the name `it` anywhere: it is a name like any other.
+- **Tests**: the rows with `it` in `test_vpipes.py`, `test_checks.py`, `test_parser.py`, `test_positions.py`, `test_shadow.py`, `contexts.py`, `test_jedi.py`, `test_jedi_perf.py`, `test_scripts.py`, `test_prewrite.py`, `test_abi.py`, `programs.py`, `chains.xo` become arrow lambdas, or go when T76.2 or T76.3 has the same. New: `x |> f(await g())` in an `async def`; `x |> f(y := 2)` binds `y`. No row about `it`.
+- **Docs**: `reference.md`: "The function side" (a callable, or `.name`, with the examples as lambdas; a comparison after a stage is outside it, unless the stage is an arrow lambda), "Operators that chain stages" in the introduction, `if $ whoami |> it == "root":`, the `|$ wc -l` example; `glossary.md` ("Function side"; the entry `it` goes); `architecture.md` (the pipeline drawing); `differences_from_xonsh.toml` (two rows), then `tools/gen_docs.py`. Comments and docstrings too. Decision 26: only bodies are left in it, and its title loses "a function side". Decision 147 becomes
 
       ## 147. The function side of a value pipe has no placeholder
 
       It is a callable, or starts with `.name`. A lambda names the value: `x => f(x, 1)`, `=> f(_, 1)`. By: the PO (2026-12).
 
-      Options: a name that stands for the value, `it` (built until M76) or `_`: a free `it` turned the whole stage into a lambda, one more rule to learn next to arrow lambdas.
-- **Done**: the suite, seeds 1–6, `-m perf`.
-- **Files**: those above, `interpreter/errors.py`, tests, docs, `decisions.md`.
+      Options: a name that stands for the value and turns the whole stage into a lambda: one more rule to learn next to arrow lambdas.
+- **Done**: the suite, seeds 1–6, `-m perf`; `rg -n '`+it\b|\|> *it\b|\bit(\.\w|\[)|"it"|\bit = |\bIT\b|free_it|_it__|lambda it' src tests docs project/decisions.md project/skills README.md` finds nothing about the placeholder.
+- **Files**: those above, `compiler/abi.py`, `compiler/prewrite.py`, tests, docs, `decisions.md`.
 
 ### [ ] T76.5 Arrow lambdas: the tour, by hand, close
 
 - **Do**:
   - `docs/language/tour.md`, value pipes: one or two examples with a stage lambda and one with `key=x => …`, in what a user would type. `docs/interactive.md`, `docs/config.md` and `src/xoxo/data/rc.xo` keep `lambda` where it stands, except one function setting in `config.md` shown as `() => …`, to say that it works.
-  - By hand (`xoxo-hands-on`), as a user would type them, spacing varied: the design's examples; a block pasted with a lambda over two lines; `aliases['up'] = args => print(*args)`; colours of `=>` and of the parameters while typing; `x |> it.upper()` and its hint. What is wrong and small is fixed here with a row; the rest is a line in STATUS.md.
+  - By hand (`xoxo-hands-on`), as a user would type them, spacing varied: the design's examples; a block pasted with a lambda over two lines; `aliases['up'] = args => print(*args)`; colours of `=>` and of the parameters while typing. What is wrong and small is fixed here with a row; the rest is a line in STATUS.md.
   - The suite on 3.14 and 3.13 (Conventions), `-m perf`, seeds 1–6.
 - **Files**: docs, tests for what is found.
 
