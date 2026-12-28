@@ -1,0 +1,25 @@
+project/STATUS.md
+  s_45a5ed25bd3857::t_efd8229063efa9 3,8
+project/TASKS.md
+  s_45a5ed25bd3857::t_f1a94bf4d74171 102-120
+project/backlog/agent-proposed.md
+  s_45a5ed25bd3857::t_0009ab46a635ff 16-17
+tests/e2e/test_pty.py
+  s_45a5ed25bd3857::t_657a92c10b1cc4 56-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b46047efdb7bb8e05d16a2e21dbdf7ebe5908726",
+  "prompts": {},
+  "sessions": {
+    "s_45a5ed25bd3857": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a3f49966-4c17-42a0-bf38-40eb1f688f22",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
