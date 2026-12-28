@@ -21,6 +21,14 @@ def unparse(text: str, *, interactive: bool = False) -> str:
 # (source, lowering of the statement); `@` statements are P, the others U
 CHAINS = [
     ("@ y = x |> f", "y = f(x)"),
+    ("@ y = a |> x => x + 1 |> f", "y = f((lambda x: x + 1)(a))"),
+    ("@ y = a |> x => x > 3 |> f", "y = f((lambda x: x > 3)(a))"),
+    ("@ y = a |> => _ + 1", "y = (lambda _=None: _ + 1)(a)"),
+    ("@ f = x => x |> g", "f = lambda x: g(x)"),
+    ("@ y = a |> (x => x |> g) |> h", "y = h((lambda x: g(x))(a))"),
+    ("@ y = a |> x => y => x + y", "y = (lambda x: lambda y: x + y)(a)"),
+    ("@ y = a |> x => x | 1 |> g", "y = g((lambda x: x | 1)(a))"),
+    ("@ y = f <| x => x", "y = f(lambda x: x)"),
     ("@ y = x |> g |> f", "y = f(g(x))"),
     ("@ y = x |> f(it, 1)", "y = (lambda it: f(it, 1))(x)"),
     ("@ y = x |> (lambda v: v)", "y = (lambda v: v)(x)"),
@@ -77,6 +85,9 @@ CHAINS = [
     ("ls |> it.upper() |$ wc -l",
      "O.check(O.feed((lambda it: it.upper())(O.text(O.run([O.cmd(['ls'])], capture='out'))),"
      " [O.cmd(['wc', '-l'])]))"),
+    ("ls |> x => x.upper() |$ wc -l",
+     "O.check(O.feed((lambda x: x.upper())(O.text(O.run([O.cmd(['ls'])], capture='out'))),"
+     " [O.cmd(['wc', '-l'])]))"),
     ("p <| x |$ q",
      "O.check(O.feed(O.text(O.run([O.cmd(['p'])], capture='out', stdin=x)), [O.cmd(['q'])]))"),
     ("@ x |$ a |> f",  # the output of `x |$ a` is the value
@@ -119,6 +130,9 @@ STATEMENTS = [
      "len(O.text(O.run([O.cmd(['ls', '-la'])], capture='out')).splitlines())"),
     ("@ x |> f", "O.display(f(x))", "O.check(f(x))"),
     ("@ x |> .name", "O.display(x.name)", "O.check(x.name)"),  # a value pipe has an effect
+    ("ls |> x => x.upper() |$ wc -l",  # it ends in a command: nothing is displayed
+     "O.check(O.feed((lambda x: x.upper())(O.text(O.run([O.cmd(['ls'])], capture='out'))), [O.cmd(['wc', '-l'])]))",
+     "O.check(O.feed((lambda x: x.upper())(O.text(O.run([O.cmd(['ls'])], capture='out'))), [O.cmd(['wc', '-l'])]))"),
     ("a; ls |> len",
      "O.check(O.run([O.cmd(['a'])]))\nO.display(len(O.text(O.run([O.cmd(['ls'])], capture='out'))))",
      "O.check(O.run([O.cmd(['a'])]))\nlen(O.text(O.run([O.cmd(['ls'])], capture='out')))"),

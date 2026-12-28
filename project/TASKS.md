@@ -84,7 +84,7 @@ if $ whoami |> u => u == "root": print("careful")
 - **Done**: the suite, seeds 1–6 (Conventions), `-m perf` (the scanner is a budgeted path).
 - **Files**: `syntax/{tokens,scan_pforms,scan_p,arrows,highlight,bound_names,parser}.py`, tests.
 
-### [ ] T76.2 Arrow lambdas compile
+### [x] T76.2 Arrow lambdas compile
 
 - **Concern**: `syntax/parser.py`, `syntax/nodes.py`, `compiler/prewrite.py`.
 - **Do**: the parser computes `arrows` once, as `_guard_indices`, and raises an arrow's diagnostic when it reaches it. New pieces, named after what they are, handled wherever pieces are matched (`sexpr.py`, `prewrite.py`, `nodes.PRegion`; look for `Guard`):

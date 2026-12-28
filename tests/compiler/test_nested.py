@@ -26,6 +26,7 @@ from xoxo.syntax import SourceFile, XoxoSyntaxError, parse
 from xoxo.syntax.nodes import (
     Guard,
     Hole,
+    LambdaColon,
     Nest,
     Pipe,
     PRegion,
@@ -76,8 +77,8 @@ def test_no_nest_point_no_change(text: str) -> None:
         module = parse(SourceFile("t", text))
     except XoxoSyntaxError:
         return
-    if any(isinstance(p, Nest | Reindent) for p in module.body.pieces):
-        return  # this text has a nest point (or a block under one)
+    if any(isinstance(p, Nest | Reindent | LambdaColon) for p in module.body.pieces):
+        return  # a nest point (or a block under one), or an arrow lambda
     new = rewrite(module.body, itertools.count())
     old = old_rewrite(module.body, itertools.count())
     assert new.text == old.text

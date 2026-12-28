@@ -53,6 +53,8 @@ ROWS: list[tuple[str, str | None]] = [
         block("def greet(name: str, n=1)") + "\n\nSay hello.",
     ),
     ("import os\nprint(o¦s)", block("module os")),
+    ("def f(name: str):\n    g = x => na¦me", block("name: str")),
+    ("f = (n=1) => n¦", block("n: int")),
     ("r = ![make]\nprint(r¦)", block("r: Result")),
     ('p = p"~/a"\nprint(p¦)', block("p: Path")),
     ('for f in g"*.md":\n    print(f¦)', block("f: str")),

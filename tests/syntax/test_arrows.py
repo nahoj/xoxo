@@ -10,6 +10,7 @@ from xoxo.syntax.tokens import Token
 _NAME = "`=>` needs a name or a parenthesized list of parameters before it"
 _ANNOTATED = "a lambda's parameters have no annotations"
 _EMPTY = "`=>` needs an expression after it"
+_DEBUG = "`=>` in a `{…=}` field: not implemented yet"
 
 
 def render(text: str) -> str:
@@ -119,6 +120,9 @@ ROWS = [
     ("a |> x => |> f", _EMPTY),
     ("f = x =>\n1", _EMPTY),
     ("f(x =>, 1)", _EMPTY),
+    ('x = f"{(x => x)(1)=}"', _DEBUG),
+    ('x = f"{x => x = !r}"', _DEBUG),
+    ('x = f"{(x => x)(1)!r}{a=}"', "x => x"),
     ("@ f(x) => 1", _NAME),
     ("@ a.x => 1", _NAME),
     ("@ 1 => 1", _NAME),

@@ -566,6 +566,14 @@ CHAIN_TABLE = [
     ("@ y = x |> len > 3", '(module "y = x " |> " len > 3")'),
     ("@ x |> f  # c", '(module "x " |> " f  # c")'),
     ('@ s = "a |> b"', '(module "s = \\"a |> b\\"")'),
+    # arrow lambdas: a head, a colon, and the parentheses of those that need them
+    ("@ f = x => x", '(module "f = " (lambda) "x " => " x")'),
+    ("@ f = (x, y) => x", '(module "f = " (lambda) "x, y" => " x")'),
+    ("@ f = => _", '(module "f = " (implicit) " _")'),
+    ("@ a |> x => x |> g", '(module "a " |> " " (open) (lambda) "x " => " x" (close) " " |> " g")'),
+    ("@ a |> => _", '(module "a " |> " " (open) (implicit) " _" (close))'),
+    ("@ (x=a |> f) => x", '(module (lambda) "x=a " |> " f" => " x")'),
+    ("@ f = (x,\n y) => x", '(module "f = " (open) (lambda) "x,\\n y" => " x" (close))'),
     ("@ (x |$ a) + 1", '(module (guard) "x " |$ (rhs (pipe (cmd a))) ") + 1")'),
 ]  # fmt: skip
 

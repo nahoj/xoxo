@@ -15,6 +15,8 @@ The rewriting, by piece:
 - a P bracket whose contents hold a value pipe at depth 0: ``__xoxo_paren__(``, so the
   AST keeps the grouping (unwrapped in lowering);
 - a newline continued by a trailing value pipe: a space;
+- arrow lambdas: ``LambdaHead`` as ``lambda ``, ``LambdaColon`` as ``: `` or, when
+  implicit, ``lambda _=None: ``, ``WrapOpen`` and ``WrapClose`` as parentheses;
 - ``Nest(span, indent)``: a newline and ``indent``; ``Reindent(span, indent)``:
   ``indent``;
 - ``Session(span)``, the ``@`` of ``@.``: ``abi.SESSION``;
@@ -50,6 +52,8 @@ from xoxo.syntax.nodes import (
     Exports,
     Guard,
     Hole,
+    LambdaColon,
+    LambdaHead,
     Nest,
     PathClose,
     PathOpen,
@@ -60,6 +64,8 @@ from xoxo.syntax.nodes import (
     Text,
     UList,
     UPipeline,
+    WrapClose,
+    WrapOpen,
     lone_assigns,
     regions_in,
 )
@@ -142,6 +148,16 @@ class _Writer:
                     _emit(posmap, parts, ")", span)
                 case Guard(span=span):
                     _emit(posmap, parts, f"{abi.PAREN}(", span)
+                case LambdaHead(span=span):
+                    _emit(posmap, parts, _apart(parts, "lambda "), span)
+                case LambdaColon(span=span, implicit=implicit):
+                    # the blank: `=>=` must not become `:=`
+                    head = _apart(parts, "lambda _=None: ") if implicit else ": "
+                    _emit(posmap, parts, head, span)
+                case WrapOpen(span=span):
+                    _emit(posmap, parts, "(", span)
+                case WrapClose(span=span):
+                    _emit(posmap, parts, ")", span)
                 case Nest(span=span, indent=indent):
                     _emit(posmap, parts, "\n" + self.indent + indent, span)
                 case Reindent(span=span, indent=indent):
@@ -353,6 +369,13 @@ def _glued(text: str) -> bool:
     """Whether ``text``, right after a hole, would join the placeholder's name
     (`$(echo a)if x else y`): a keyword needs a blank in front."""
     return text[:1] == "_" or text[:1].isalnum()
+
+
+def _apart(parts: list[str], word: str) -> str:
+    """``word``, with a blank in front if what is written ends in a word
+    (`return(x) => x`)."""
+    last = next((part[-1] for part in reversed(parts) if part), "")
+    return f" {word}" if last == "_" or last.isalnum() else word
 
 
 def _starts_name(char: str) -> bool:

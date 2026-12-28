@@ -921,10 +921,10 @@ status = "mvp"
 domain = "python"
 topic = "Arrow lambdas `x => …`"
 xonsh = "–"
-xoxo = "[later]"
+xoxo = "`lambda x: …`; `=> …` is `lambda _=None: …`; a stage of `|>` needs no parentheses"
 reasons = ["intent"]
 decisions = [39]
-status = "later"
+status = "mvp"
 
 [[row]]
 domain = "python"

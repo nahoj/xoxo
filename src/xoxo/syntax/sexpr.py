@@ -19,6 +19,14 @@ def sexpr(node: object) -> str:
             return "@"
         case n.Guard():
             return "(guard)"
+        case n.LambdaHead():
+            return "(lambda)"
+        case n.LambdaColon(implicit=implicit):
+            return "(implicit)" if implicit else "=>"
+        case n.WrapOpen():
+            return "(open)"
+        case n.WrapClose():
+            return "(close)"
         case n.Nest(indent=indent):
             return f"(nest {json.dumps(indent)})"
         case n.Reindent(indent=indent):

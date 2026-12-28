@@ -9,6 +9,9 @@ them are joined back with `|`: they are one stage), and folds from the left:
     x |> .m(a)      ->  x.m(a)
     x |> g(it, 1)   ->  (lambda it: g(it, 1))(x)
 
+A stage that is an arrow lambda comes in parentheses, so it is one operand:
+`x |> y => f(y, 1)` is `(lambda y: f(y, 1))(x)`.
+
 A U pipeline is a stage too: `p` takes no input, `p <| x` takes `x` on stdin, and
 `v |$ p` takes `v`; its output is the text that follows when a `|>` or `|$` comes
 next. Anything that is not a ``|>`` on the left of `<|` is the function side.

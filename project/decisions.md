@@ -66,9 +66,11 @@ Why: Xonsh's semantics, pinned by compat tests. Rewriting `2> f 1>&2` into `> f 
 
 Options: an error for any text after `&`. Why: a U `&` has no other reading, and the typo is caught by the missing target. By: the PO.
 
-## 39. Arrow lambdas
+## 39. An arrow lambda that is a stage ends at the next value pipe
 
-Not built (error "not implemented yet"). When built: `x => expr` is `lambda x: expr`, with `lambda`'s precedence.
+`a |> x => b |> c` is `(a |> (x => b)) |> c`. Anywhere else an arrow lambda has `lambda`'s precedence.
+
+Options: Coconut's, where it takes the rest of the chain: `5 |> x => x > 3 |> print` compares 5 with what `print` returns, and a `|$ cmd` runs inside the lambda. The stage lambda's name is then visible in the later stages.
 
 ## 46. Redirections Xonsh cannot run
 
@@ -162,7 +164,7 @@ Options: `_` (Coconut's implicit lambdas): it collides with the throwaway variab
 
 ## 148. Coconut and Xonsh syntax xoxo does not take
 
-From Coconut: partial application `f$(x)` and iterator slicing `x$[a:b]` (they collide with `$(` and `$[`). Left for later, compatible with the grammar: starred and none-aware pipes, composition `..`, none-aware operators, implicit lambdas. Not planned: implicit application `f x`, operator functions, pattern matching, `data`, `where`, tail call optimization. From Xonsh: `${expr}`, macros, `?`/`??` help suffixes, backquote globs (`g"…"` instead), `and`/`or` between commands, the `e>o` redirections, `@$(…)`. The errors carry a hint that names the xoxo form.
+From Coconut: partial application `f$(x)` and iterator slicing `x$[a:b]` (they collide with `$(` and `$[`). Left for later, compatible with the grammar: starred and none-aware pipes, composition `..`, none-aware operators. Not planned: `->`, statement lambdas `def (x) => …`, implicit application `f x`, operator functions, pattern matching, `data`, `where`, tail call optimization. From Xonsh: `${expr}`, macros, `?`/`??` help suffixes, backquote globs (`g"…"` instead), `and`/`or` between commands, the `e>o` redirections, `@$(…)`. The errors carry a hint that names the xoxo form.
 
 ## 149. `$?` is a `Result`, and it does not compare with an `int`
 

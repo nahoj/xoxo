@@ -31,10 +31,7 @@ class PRegion:
     """Python source with holes for xoxo forms."""
 
     span: Span
-    pieces: tuple[
-        Text | Hole | Pipe | Guard | Nest | Reindent | Session | PathOpen | PathClose,
-        ...,
-    ]
+    pieces: tuple[Piece, ...]
     kind: Literal["module", "expr"]
     # A list operand: whether the value is a command's (a plain pipeline, `x |$ p`,
     # `p <| x`) and not Python's (`ls |> len`); only the parser knows.
@@ -98,6 +95,37 @@ class Pipe:
 class Guard:
     """A P `(` whose bracket holds a ``Pipe`` at its own depth (`(x |> f) | y`): the
     rewritten text keeps the grouping in the AST."""
+
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
+class LambdaHead:
+    """The start of an arrow lambda's parameters, lowered to `lambda `: the `(` of a
+    list, or nothing before a single name."""
+
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
+class LambdaColon:
+    """The `=>` of an arrow lambda, with the `)` of its parameters if they are a
+    list: lowered to `: `. ``implicit``: it has none, and this is its whole head."""
+
+    span: Span
+    implicit: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class WrapOpen:
+    """Zero width, before an arrow lambda that needs parentheses: lowered to `(`."""
+
+    span: Span
+
+
+@dataclass(frozen=True, slots=True)
+class WrapClose:
+    """Zero width, after the body of a lambda that ``WrapOpen`` starts: `)`."""
 
     span: Span
 
@@ -427,6 +455,12 @@ class UPipeRHS:
 
     span: Span
     pipeline: UPipeline
+
+
+Piece = (
+    Text | Hole | Pipe | Guard | Nest | Reindent | Session | PathOpen | PathClose
+    | LambdaHead | LambdaColon | WrapOpen | WrapClose
+)  # fmt: skip
 
 
 def lone_assigns(ulist: UList) -> Assigns | None:

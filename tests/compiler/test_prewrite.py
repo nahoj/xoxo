@@ -63,6 +63,21 @@ PIPE_ROWS = [
 ]  # fmt: skip
 
 
+# Arrow lambdas
+ARROW_ROWS = [
+    ("@ f = x => x", "f = lambda x :  x", {}),
+    ("@ f = (x, y=1) => x", "f = lambda x, y=1:  x", {}),
+    ("@ f = () => 1", "f = lambda :  1", {}),
+    ("@ f = => _", "f = lambda _=None:  _", {}),
+    ("@ return(x) => x", "return lambda x:  x", {}),
+    ("@ x if c else=> 1", "x if c else lambda _=None:  1", {}),
+    ("@ a |> x => x", "a | __xoxo_vp__ | (lambda x :  x)", {}),
+    ("@ (x=a |> f) => x", "lambda x=a | __xoxo_vp__ | f:  x", {}),
+    ("@ f = (x,\n y) => x", "f = (lambda x,\n y:  x)", {}),
+    ("@ f = x => $HOME", "f = lambda x :  __xh0__", {"__xh0__": "$HOME"}),
+]  # fmt: skip
+
+
 # `@.` (T16.1): the `@` becomes the name of the session object, the rest is copied
 SESSION_ROWS = [
     ("@.env['X'] = 'c-t'", "__xoxo_at__.env['X'] = 'c-t'", {}),
@@ -75,7 +90,8 @@ SESSION_ROWS = [
 
 
 @pytest.mark.parametrize(
-    ("text", "expected", "expected_holes"), [*ROWS, *PIPE_ROWS, *SESSION_ROWS]
+    ("text", "expected", "expected_holes"),
+    [*ROWS, *PIPE_ROWS, *ARROW_ROWS, *SESSION_ROWS],
 )
 def test_rewrite(text: str, expected: str, expected_holes: dict[str, str]) -> None:
     result = rewritten(text)
