@@ -1,0 +1,47 @@
+docs/language/reference.md
+  s_2e99cdc2bdd545::t_179f2e5b8cdecd 717
+project/STATUS.md
+  s_2e99cdc2bdd545::t_ead018ed3c90f7 3
+project/TASKS.md
+  s_2e99cdc2bdd545::t_8dc77845184b37 56,64
+src/xoxo/syntax/arrows.py
+  s_2e99cdc2bdd545::t_d9bf5b28717638 1-215
+src/xoxo/syntax/bound_names.py
+  s_2e99cdc2bdd545::t_71f0c332f7b052 12,35-36,102-109
+src/xoxo/syntax/highlight.py
+  s_2e99cdc2bdd545::t_5181d7de0ea050 96,114
+src/xoxo/syntax/parser.py
+  s_2e99cdc2bdd545::t_b8f5c273dc1148 82
+src/xoxo/syntax/scan_p.py
+  s_2e99cdc2bdd545::t_cce8900283a747 42,160,317-318
+src/xoxo/syntax/scan_pforms.py
+  s_2e99cdc2bdd545::t_df8fa02caa91a0 3-4,121,136,149-151,161-164,182-188,199,265-273
+src/xoxo/syntax/tokens.py
+  s_2e99cdc2bdd545::t_4dd3d24d21ecc0 70,303
+tests/syntax/test_arrows.py
+  s_2e99cdc2bdd545::t_4bbec51ffe9371 1-142
+tests/syntax/test_bound_names.py
+  s_2e99cdc2bdd545::t_7db2f9dd36360d 3,19-32
+tests/syntax/test_highlight.py
+  s_2e99cdc2bdd545::t_d75fc2b58f0277 154-157
+tests/syntax/test_scanner_modes.py
+  s_2e99cdc2bdd545::t_0b5f4865bc048d 285,287,296-345
+tests/syntax/test_status.py
+  s_2e99cdc2bdd545::t_20439ed4a03c39 191-195
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "543c9aa133d9d079bff90f9740a2ec20a316b75c",
+  "prompts": {},
+  "sessions": {
+    "s_2e99cdc2bdd545": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "195d9052-4b99-416d-9c06-f1830f25bbd1",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
