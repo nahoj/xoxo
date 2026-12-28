@@ -1,0 +1,61 @@
+docs/builtin_unix_commands.md
+  s_45a5ed25bd3857::t_d0addfdd345d78 25,102
+docs/language/differences_from_xonsh.g.html
+  s_45a5ed25bd3857::t_64609b5351b5af 74
+docs/language/differences_from_xonsh.g.md
+  s_45a5ed25bd3857::t_29b1a2f359bd50 206
+docs/language/differences_from_xonsh.toml
+  s_45a5ed25bd3857::t_b256c6227d2111 1142
+docs/language/reference.md
+  s_45a5ed25bd3857::t_984ee0cd93b2f0 398-399,401
+docs/technical/architecture.md
+  s_45a5ed25bd3857::t_1b25e05c8c5cfb 89
+project/STATUS.md
+  s_45a5ed25bd3857::t_d795c259404063 3,5,8
+project/TASKS.md
+  s_45a5ed25bd3857::t_141e98d5c4dac6 36
+project/backlog/agent-proposed.md
+  s_45a5ed25bd3857::t_35240b3ca90427 16-17
+src/xoxo/interpreter/builtins/__init__.py
+  s_45a5ed25bd3857::t_72e13b50226722 23,40,43-45,47
+src/xoxo/interpreter/builtins/jobs.py
+  s_45a5ed25bd3857::t_50161dbca025ab 9-15,29-31,33,35,38-40,42-44,46,51-56,62,65-68
+src/xoxo/runtime/backend.py
+  s_45a5ed25bd3857::t_5900c2cd6e0e45 237-240
+src/xoxo/runtime/jobs.py
+  s_45a5ed25bd3857::t_79a9bb05a7809f 21,94-101
+src/xoxo/runtime/xonsh_backend.py
+  s_45a5ed25bd3857::t_1ef4ebf88625c3 170
+src/xoxo/runtime/xonsh_builtins.py
+  s_45a5ed25bd3857::t_00ff5a60dda6ef 44,76-88,90-91,94-97
+src/xoxo/runtime/xonsh_jobtable.py
+  s_45a5ed25bd3857::t_01ffd6938f6458 5-6,17-18,24,26,115-116,373-496,500-501,515
+tests/backend/test_xonsh_backend.py
+  s_45a5ed25bd3857::t_247db1c71e1ca4 1009-1010,1012-1013,1015-1019
+tests/backend/test_xonsh_compat.py
+  s_45a5ed25bd3857::t_e954cf7d85daa4 249-265
+tests/cases/groups.xo
+  s_45a5ed25bd3857::t_c9ee6d68c555e2 638-639,641-669
+tests/conftest.py
+  s_45a5ed25bd3857::t_02336bf89d7862 163,170
+tests/e2e/test_pty.py
+  s_45a5ed25bd3857::t_ee70c01093c252 24-26,32-36,46,48-50,802-942
+tests/interpreter/test_jobs_builtins.py
+  s_45a5ed25bd3857::t_00ad25de4fea82 9,50,62,71,85-150
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bc718b010080f86e422a813fa449c487a7693187",
+  "prompts": {},
+  "sessions": {
+    "s_45a5ed25bd3857": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a3f49966-4c17-42a0-bf38-40eb1f688f22",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
