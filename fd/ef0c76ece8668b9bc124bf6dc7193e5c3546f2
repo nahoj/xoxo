@@ -1,0 +1,23 @@
+project/TASKS.md
+  s_45a5ed25bd3857::t_5c2763fb4fa955 117
+src/xoxo/compiler/subshells.py
+  s_45a5ed25bd3857::t_dcb9e3fb2f34c5 189-190
+tests/cases/groups.xo
+  s_45a5ed25bd3857::t_ce46f061debed4 578-587
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fdef0c76ece8668b9bc124bf6dc7193e5c3546f2",
+  "prompts": {},
+  "sessions": {
+    "s_45a5ed25bd3857": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a3f49966-4c17-42a0-bf38-40eb1f688f22",
+        "model": "unknown"
+      },
+      "human_author": "Claude <nahoj@crans.org>"
+    }
+  }
+}
