@@ -26,7 +26,7 @@ from collections.abc import Callable
 from typing import Literal
 
 from xoxo.compiler import abi
-from xoxo.compiler.checks import check_function_side, has_walrus
+from xoxo.compiler.checks import check_lambda_body, has_walrus
 from xoxo.syntax.diagnostics import Diagnostic, XoxoSyntaxError
 from xoxo.syntax.nodes import (
     STDOUT,
@@ -358,11 +358,11 @@ class ULowering:
                 or _holds_export(expression)  # which may bind, or copy, a local
                 or (scope == "subshell" and _holds_block(expression))
             )
-        if binds and not self._alias:  # in an alias, `check_function_side` says no
+        if binds and not self._alias:  # in an alias, `check_lambda_body` says no
             return [self._nested(statements, what, scope, body.span)]
         thunks: list[ast.expr] = []
         for ulist, expression in zip(body.lists, values, strict=True):
-            check_function_side(expression, self.src, what)
+            check_lambda_body(expression, self.src, what)
             thunks.append(self.at(self._lambda(expression), ulist.span))
         return thunks
 

@@ -1,10 +1,10 @@
-"""``check_function_side``: what cannot be inside a `$(…)` body."""
+"""``check_lambda_body``: what cannot be inside a `$(…)` body."""
 
 import ast
 
 import pytest
 
-from xoxo.compiler.checks import check_effect, check_function_side
+from xoxo.compiler.checks import check_effect, check_lambda_body
 from xoxo.syntax import SourceFile, XoxoSyntaxError
 
 WHERE = "`$(…)`"
@@ -30,7 +30,7 @@ def test_refused(code: str, what: str, covered: str) -> None:
     src = SourceFile("t", code)
     body = ast.parse(code, mode="eval").body
     with pytest.raises(XoxoSyntaxError) as raised:
-        check_function_side(body, src, WHERE)
+        check_lambda_body(body, src, WHERE)
     diagnostic = raised.value.diagnostic
     assert diagnostic.message == f"{what} is not supported inside {WHERE} yet"
     assert code[diagnostic.span.start : diagnostic.span.end] == covered
@@ -38,7 +38,7 @@ def test_refused(code: str, what: str, covered: str) -> None:
 
 @pytest.mark.parametrize("code", FINE)
 def test_fine(code: str) -> None:
-    check_function_side(ast.parse(code, mode="eval").body, SourceFile("t", code), WHERE)
+    check_lambda_body(ast.parse(code, mode="eval").body, SourceFile("t", code), WHERE)
 
 
 # (statement, refused)

@@ -389,8 +389,8 @@ B=2 source f | cat
 source | cat
 #> mine
 
-# no stage is turned into a lambda: `:=` binds where the pipe is, `await` is the
-# enclosing function's
+# a stage is evaluated where the pipe is: `:=` binds there, `await` is the enclosing
+# function's
 
 def add(n): return lambda v: v + n
 @ print(1 |> add(y := 2), y)

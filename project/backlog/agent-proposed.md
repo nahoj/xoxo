@@ -14,6 +14,7 @@ Ideas, bugs and polish found by agents, not yet planned (the former "Later" of `
 
 ## Polish candidates
 
+- **`yield` in parentheses with a value pipe** (found in M76's review, older than it): `a = (yield x |> f)` is "invalid syntax"; `a = yield x |> f` works. The guard writes `__xoxo_paren__(yield …)` (`compiler/prewrite.py`), and a call's argument cannot be a bare `yield`: it needs parentheses of its own.
 - **Completion after a value pipe whose left side is an operation** (found in M76's review, older than it): `@ a + b |> .⇥` offers the attributes of `b`. `_Reader._pipe_value` (`completion/analyze_p.py`) looks at the last name alone; after an arithmetic operator it should ask for inference, whose shadow has the whole operand. Mind the `*` of `f(*xs |> .⇥`, which is no operator.
 - **Autopairing of `[[`** (found in M73's review): typing `[[ -n $x ]]` at the prompt leaves a `]` at the end of the line, so the input is an error. The first `[` inserts its `]`, the second does not, and neither typed `]` moves over it: `pair_state` has no closer for a `[[` (`repl/keys.py`, `handle_opener` and `handle_closer`). Mind Backspace in `[[|]]`, and `[[ $a == [ab] ]]`.
 - **`export` as an operand** (T73.9): it is highlighted as a command and `X=word` after it as a plain word (`syntax/highlight.py`), and completion does not know `X` before the line runs (`syntax/bound_names.py`). Set aside: the task kept the scanner's tokens.

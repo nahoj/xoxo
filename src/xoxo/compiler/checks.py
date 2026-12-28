@@ -50,7 +50,7 @@ def check_effect(stmt: ast.Expr, src: SourceFile, *, capture: bool = False) -> N
     raise XoxoSyntaxError(diagnostic, src)
 
 
-def check_function_side(expr: ast.expr, src: SourceFile, where: str) -> None:
+def check_lambda_body(expr: ast.expr, src: SourceFile, where: str) -> None:
     """Refuse `await`, `yield`, `yield from` and `:=` in ``expr``, which will be the
     body of a lambda (``where`` names the construct: "`$(…)`"). A lambda of the
     user's own is its own scope and is not looked into."""
